@@ -64,6 +64,7 @@ class Doubles:
 
     account: User | None = None
     count: int = 0
+    count_after_collision: int | None = None
     dispatch: MailDispatch | Exception = field(
         default_factory=lambda: MailDispatch(DispatchStatus.QUEUED, "mail-1")
     )
@@ -105,6 +106,8 @@ class Doubles:
     async def count_since(self, normalized_email: str, since: datetime) -> int:
         self.calls.append("count_since")
         self.arguments["count_since"] = (normalized_email, since)
+        if self.count_after_collision is not None and "rollback" in self.calls:
+            return self.count_after_collision
         return self.count
 
     async def invalidate_open_for_email(self, normalized_email: str, now: datetime) -> int:
@@ -306,6 +309,7 @@ async def test_a_collision_on_the_open_request_index_redoes_the_insert_once() ->
         *WORK[:6],
         "commit",
         "rollback",
+        "count_since",
         "invalidate_open_for_email",
         "add",
         "commit",
@@ -315,6 +319,29 @@ async def test_a_collision_on_the_open_request_index_redoes_the_insert_once() ->
     first, second = doubles.added
     assert first.id != second.id and first.token_hash != second.token_hash
     assert hash_token(doubles.mails[0].text.split("#token=", 1)[1].split()[0]) == second.token_hash
+
+
+@pytest.mark.parametrize("kind", ["active", "none"])
+async def test_a_collision_that_leaves_the_limit_reached_stops_before_the_retry(
+    kind: str,
+) -> None:
+    collision = IntegrityError("INSERT", {}, Exception("unique"))
+    doubles = Doubles(
+        account=_account(kind), count=4, count_after_collision=5, commit_errors=[collision]
+    )
+
+    result = await _submit(doubles)
+
+    assert doubles.calls == [
+        *WORK[:6],
+        "commit",
+        "rollback",
+        "count_since",
+        "commit",
+    ]
+    assert result == RegistrationAcceptedData(email="user@example.com")
+    assert len(doubles.added) == 1
+    assert (doubles.mails, doubles.composed) == ([], [])
 
 
 async def test_a_second_collision_is_an_internal_error_and_nothing_is_mailed() -> None:

@@ -145,7 +145,8 @@ class RegistrationService:
         and commit, then queue one mail. Only the mail differs: a link for a new Email,
         an existing-account notice without a link otherwise. When the hourly limit is
         reached the steps stop after the count and nothing is stored or mailed, yet
-        the result is the same.
+        the result is the same; the count is repeated before the one retry of a
+        colliding insert, so a race cannot exceed the limit.
 
         Args:
             name: The trimmed display name.
@@ -180,7 +181,11 @@ class RegistrationService:
         if await self._limit_reached(normalized, now):
             await self._db.commit()
             return RegistrationAcceptedData(email=normalized)
-        row, raw_token = await self._store(normalized, name, hashed, now)
+        stored = await self._store(normalized, name, hashed, now)
+        if stored is None:
+            await self._db.commit()
+            return RegistrationAcceptedData(email=normalized)
+        row, raw_token = stored
         if account is None:
             message = composer.verification(normalized, name, composer.link_for(raw_token))
         else:
@@ -270,12 +275,17 @@ class RegistrationService:
 
     async def _store(
         self, normalized: str, name: str, hashed: str, now: datetime
-    ) -> tuple[AccountRegistrationRequest, str]:
-        """Invalidate the open links, insert a new row and commit; redo once on a collision."""
+    ) -> tuple[AccountRegistrationRequest, str] | None:
+        """Invalidate the open links, insert a new row and commit; redo once on a collision.
+
+        Returns ``None`` when, after a collision, the hourly limit is found reached.
+        """
         try:
             return await self._insert(normalized, name, hashed, now)
         except IntegrityError:
             await self._db.rollback()
+        if await self._limit_reached(normalized, now):
+            return None
         try:
             return await self._insert(normalized, name, hashed, now)
         except IntegrityError:
