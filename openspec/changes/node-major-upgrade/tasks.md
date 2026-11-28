@@ -26,4 +26,4 @@
 
 ## 6. 交付
 
-- [ ] 6.1 PR 說明寫明：只新增 `engines`、不動 `version` 欄位（Hard Rule 4）；本機開發者需裝 Node 26 並手動安裝 pnpm 10.18.3；Windows 本機實測為建議抽查（寫進 `acceptance.md`）。確認 CI 每個 job（含 `docs-site`、`compose`、`scripts-tests-windows`、`hooks (windows-latest)`、`dependency-audit`）completed 且 success；失敗依 design D8 退回 24 並另開 issue。來源：clarification「交給後續產出」；specs ci-quality-gates [@backend-developer]
+- [x] 6.1 PR 說明寫明：只新增 `engines`、不動 `version` 欄位（Hard Rule 4）；本機開發者需裝 Node 26 並手動安裝 pnpm 10.18.3；Windows 本機實測為建議抽查（寫進 `acceptance.md`）。確認 CI 每個 job（含 `docs-site`、`compose`、`scripts-tests-windows`、`hooks (windows-latest)`、`dependency-audit`）completed 且 success；失敗依 design D8 退回 24 並另開 issue。來源：clarification「交給後續產出」；specs ci-quality-gates [@backend-developer]
