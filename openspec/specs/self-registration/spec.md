@@ -391,7 +391,7 @@
 
 Email 已有帳號（含停用中、只用 Google 登入）與沒有帳號時，`POST /api/v1/registrations` SHALL 回相同的狀態碼與相同的 body，並做相同的工作：都記一筆待驗證的請求、都交出一封種類為 `registration` 的信；差別只在信的內容。已有帳號的那一筆的權杖 MUST NOT 寄出。
 
-來源：01-02 §驗證信已寄出 第 2 條、§卡控機制「Email 已經有人使用」、§已確認決議 Q1、Q12；01-05 §Email 的識別規則；Scenario「已有帳號的 Email 看不出差別」「停用中的帳號也收到已有帳號的信」「只用 Google 登入的帳號也收到已有帳號的信」；clarification Q13、D9。
+來源：01-02 §驗證信已寄出 第 2 條、§卡控機制「Email 已經有人使用」、§已確認決議 Q1、Q12；01-05 §Email 的識別規則；Scenario「已有帳號的 Email 看不出差別」「停用中的帳號也收到已有帳號的信」「只用 Google 登入的帳號也收到已有帳號的信」；clarification Q13、D9；reset-password clarification D18。
 
 #### Scenario: 兩條路徑的回應位元組相同
 
@@ -402,7 +402,7 @@ Email 已有帳號（含停用中、只用 Google 登入）與沒有帳號時，
 #### Scenario: 停用中的帳號也收到已有帳號的信
 
 - **WHEN** 以一個停用中帳號的 Email 送出註冊
-- **THEN** 系統回覆 `202`；交出的信是說明已有帳號的信，內容不含任何連結，也不提帳號停用
+- **THEN** 系統回覆 `202`；交出的信是說明已有帳號的信，唯一的連結是 `{PUBLIC_BASE_URL}/account/forgot-password`（沒有查詢字串與 fragment），也不提帳號停用
 
 #### Scenario: 只用 Google 登入的帳號也收到已有帳號的信
 
@@ -411,9 +411,9 @@ Email 已有帳號（含停用中、只用 Google 登入）與沒有帳號時，
 
 ### Requirement: 兩種信的內容
 
-驗證信與說明已有帳號的信 SHALL 同一封裡先寫繁體中文、後寫英文，不看送出時的介面語言；兩者都有純文字內文。驗證信含姓名與一條 `{PUBLIC_BASE_URL}/account/verify-email#token=<權杖>` 形式的連結；說明已有帳號的信 MUST NOT 含任何連結、送出者填的姓名或密碼。兩種信 MUST NOT 寫連結有效期、帳號狀態或任何內部識別碼；HTML 內文中使用者輸入的值 MUST 經跳脫。
+驗證信與說明已有帳號的信 SHALL 同一封裡先寫繁體中文、後寫英文，不看送出時的介面語言；兩者都有純文字內文。驗證信含姓名與一條 `{PUBLIC_BASE_URL}/account/verify-email#token=<權杖>` 形式的連結；說明已有帳號的信只含一條 `{PUBLIC_BASE_URL}/account/forgot-password` 形式、不帶權杖的連結，MUST NOT 含其他連結、送出者填的姓名或密碼。兩種信 MUST NOT 寫連結有效期、帳號狀態或任何內部識別碼；HTML 內文中使用者輸入的值 MUST 經跳脫。
 
-來源：01-02 §驗證信已寄出 附註、§已確認決議 Q16；Scenario「驗證信同時有中文與英文」「已有帳號的信同時有中文與英文」；`system-design.md` §兩種信；clarification Q6、D9；AGENTS.md Hard Rule 9。
+來源：01-02 §驗證信已寄出 附註、§已確認決議 Q16；Scenario「驗證信同時有中文與英文」「已有帳號的信同時有中文與英文」；`system-design.md` §兩種信；clarification Q6、D9；AGENTS.md Hard Rule 9；reset-password clarification D18（01-02 Q16 寫明信件內容不在規格頁定義）。
 
 #### Scenario: 驗證信同時有中文與英文
 
@@ -424,7 +424,8 @@ Email 已有帳號（含停用中、只用 Google 登入）與沒有帳號時，
 #### Scenario: 已有帳號的信同時有中文與英文
 
 - **WHEN** 以 `Accept-Language: zh-TW` 用已有帳號的 Email 送出註冊，讀取交出的信
-- **THEN** 主旨與純文字內文都同時含繁體中文與英文，內文沒有任何 `http://` 或 `https://` 字串，也不含送出時填的姓名
+- **THEN** 主旨與純文字內文都同時含繁體中文與英文，也不含送出時填的姓名
+- **AND** 純文字與 HTML 內文各恰好有一條連結，以 `PUBLIC_BASE_URL` 開頭、路徑為 `/account/forgot-password`，沒有查詢字串與 fragment；內文沒有 `/account/verify-email`
 
 #### Scenario: 信裡不寫有效期與帳號狀態
 
