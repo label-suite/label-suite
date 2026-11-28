@@ -261,19 +261,26 @@ function matchGroup(text, open, openCh, closeCh, what, shell) {
 }
 const matchParen = (t, o) => matchGroup(t, o, '(', ')', '命令替換的 $( 沒有對應的 )，無法切詞', true);
 const matchBrace = (t, o) => matchGroup(t, o, '{', '}', '${ 沒有對應的 }，無法切詞', false);
-const matchArith = (t, o) => matchGroup(t, o, '(', ')', '算術式 (( 沒有對應的 ))，無法切詞', false);
 
 // `((` at text[open] is arithmetic only when the inner `(` closes right
 // before the outer one, `((...))`. Otherwise, as in `((cmd) )` or
-// `((a);(b))`, bash reads nested subshells. Returns the outer close, or -1.
+// `((a);(b))`, the shell reads nested subshells. Returns the outer close, or
+// -1. A region holding a quote, backtick or backslash is never arithmetic
+// here: zsh finds the closing parens without regard to quotes and bash does
+// not, so where they could disagree it is read as subshells and judged.
 function arithEnd(text, open) {
-  try {
-    const e = matchArith(text, open);
-    return matchArith(text, open + 1) === e - 1 ? e : -1;
-  } catch (err) {
-    if (err instanceof ParseError) return -1;
-    throw err;
+  let depth = 0, inner = -1;
+  for (let k = open; k < text.length; k += 1) {
+    const d = text[k];
+    if (d === "'" || d === '"' || d === '`' || d === '\\') return -1;
+    if (d === '(') depth += 1;
+    else if (d === ')') {
+      depth -= 1;
+      if (depth === 1 && inner < 0) inner = k;
+      if (depth === 0) return inner === k - 1 ? k : -1;
+    }
   }
+  return -1;
 }
 
 // `$(...)` opening at text[i]. `$((...))` is arithmetic, not a command.
@@ -292,7 +299,7 @@ function scanExpansions(text, nested) {
     if (d === '\\') { k += 2; continue; }
     if (d === '$' && text[k + 1] === '(') {
       const r = dollarParen(text, k);
-      if (r.arith) scanExpansions(r.inner, nested); else nested.push(r.inner);
+      nested.push(r.arith ? { text: r.inner, arith: true } : r.inner);
       k = r.end; continue;
     }
     if (d === '$' && text[k + 1] === '{') { const e = matchBrace(text, k + 1); scanExpansions(text.slice(k + 2, e), nested); k = e + 1; continue; }
@@ -316,17 +323,16 @@ function lexer() {
 }
 
 const ARITH_LEAD = new Set(['for', 'if', 'while', 'until', '!', 'elif', 'then', 'do', 'else', '{', 'time']);
-function lexBash(text) {
+function lexBash(text, arith) {
   const s = lexer();
   const heredocs = [];
   const n = text.length;
   const substParen = (i) => {
     const r = dollarParen(text, i);
-    const before = s.nested.length;
-    if (r.arith) scanExpansions(r.inner, s.nested); else s.nested.push(r.inner);
+    s.nested.push(r.arith ? { text: r.inner, arith: true } : r.inner);
     const tok = s.t();
     tok.literal = false;
-    if (s.nested.length > before) tok.subst = true;
+    if (!r.arith) tok.subst = true;
     tok.value += text.slice(i, r.end);
     return r.end;
   };
@@ -389,7 +395,7 @@ function lexBash(text) {
     if (c === '`') { i = substTick(i); continue; }
     if (c === '$') { s.t().literal = false; s.tok.value += c; i += 1; continue; }
     if (c === '#' && s.tok === null) { while (i < n && text[i] !== '\n') i += 1; continue; }
-    if (c === '<' && text[i + 1] === '<') {
+    if (!arith && c === '<' && text[i + 1] === '<') {
       if (text[i + 2] === '<') { s.t().value += '<<<'; i += 3; continue; }   // a here-string
       s.endTok(); i = readHeredocOp(i + 2); continue;
     }
@@ -397,10 +403,10 @@ function lexBash(text) {
     if (c === '&' && ((s.tok && /[<>]$/.test(s.tok.value)) || text[i + 1] === '>')) { s.t().value += c; i += 1; continue; }
     if (c === '(' && text[i + 1] === '(' && s.tok === null && s.cmd.every((t) => t.literal && ARITH_LEAD.has(t.value))
         && arithEnd(text, i) >= 0) {
-      // An arithmetic command, `((...))` or `for ((...))`: `<<` in it is a
-      // shift, and only its $(...) and backticks can run anything.
+      // An arithmetic command, `((...))` or `for ((...))`: analysed in
+      // arithmetic mode, where `<<` is a shift.
       const e = arithEnd(text, i);
-      scanExpansions(text.slice(i + 2, e - 1), s.nested);
+      s.nested.push({ text: text.slice(i + 2, e - 1), arith: true });
       s.endCmd(); i = e + 1; continue;
     }
     if (';&|()'.includes(c)) { s.endCmd(); i += 1; continue; }
@@ -576,20 +582,25 @@ function lexPs(text) {
 // ── Driving the analysis ──────────────────────────────────────────────
 
 const LEX = { bash: lexBash, cmd: lexCmd, ps: lexPs };
-function analyse(shell, text, depth) {
+// Arithmetic text (`((...))`, `$((...))`) is analysed too, with `<<` as a
+// shift and a substitution allowed where a command name would be: neither
+// shell runs it as commands, but judging it costs nothing and keeps a line
+// that only looks like arithmetic from passing unread.
+function analyse(shell, text, depth, arith) {
   let lexed;
-  try { lexed = LEX[shell](text); } catch (e) {
+  try { lexed = LEX[shell](text, arith); } catch (e) {
     if (e instanceof ParseError) { undecidable(e.message); return; }
     throw e;
   }
-  for (const c of lexed.commands) JUDGE[shell](c, depth);
+  for (const c of lexed.commands) JUDGE[shell](c, depth, arith);
   for (const inner of lexed.nested) nest(shell, inner, depth);
 }
 // One level down. Running out of levels blocks; it never skips.
 const TOO_DEEP = `巢狀超過 ${MAX_DEPTH} 層，無法靜態分析`;
-function nest(shell, text, depth) {
+function nest(shell, inner, depth) {
   if (depth <= 0) { undecidable(TOO_DEEP); return; }
-  analyse(shell, text, depth - 1);
+  if (typeof inner === 'string') analyse(shell, inner, depth - 1, false);
+  else analyse(shell, inner.text, depth - 1, inner.arith);
 }
 function nestTokens(tokens, depth) {
   if (!tokens.length) return;
@@ -604,7 +615,7 @@ function delegate(shell, parts, what, depth) {
 }
 
 const BASH_RESERVED = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{']);
-function judgeBash(tokens, depth) {
+function judgeBash(tokens, depth, arith) {
   tokens = tokens.slice();
   for (;;) {
     if (!tokens.length) return;
@@ -614,7 +625,7 @@ function judgeBash(tokens, depth) {
     if (tokens[0].literal && v === 'function') { tokens.splice(0, 2); continue; }
     break;
   }
-  if (tokens[0].subst) { undecidable('命令位置本身是命令替換'); return; }
+  if (tokens[0].subst && !arith) { undecidable('命令位置本身是命令替換'); return; }
   judgeProgram(tokens, 'bash', depth);
 }
 

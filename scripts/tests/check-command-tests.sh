@@ -250,6 +250,22 @@ block "$WORK" 'x=$( ((rm -rf /tmp/x) ) )'                '#838: rm -rf in ((cmd)
 block "$WORK" 'echo $((rm -rf /tmp/x) )'                 '#838: $((cmd) ) was taken for arithmetic instead of a command substitution'
 block "$WORK" 'if ((rm -rf /tmp/x) ); then :; fi'        '#838: ((cmd) ) after if was taken for arithmetic'
 block "$WORK" '((1)) && ((rm -rf /tmp/x) )'              '#838: ((cmd) ) after real arithmetic was taken for arithmetic'
+# bash and zsh must both be covered. zsh finds the parens closing `((`
+# without regard to quotes, so a quoted paren can turn what bash reads as
+# arithmetic into subshells that zsh runs; a region with a quote is never
+# taken for arithmetic.
+block "$WORK" "((rm -rf /tmp/x ')' ))"                   '#838: a quoted paren inside ((...)) let rm -rf through under zsh'
+block "$WORK" '((rm -rf /tmp/x; echo ")" ))'             '#838: a double-quoted paren inside ((...)) let rm -rf through'
+block "$WORK" "((rm -rf /tmp/x \$')' ))"                 "#838: a \$'...' paren inside ((...)) let rm -rf through"
+block "$WORK" "if ((rm -rf /tmp/x ')' )); then :; fi"    '#838: a quoted paren inside ((...)) after if let rm -rf through'
+block "$WORK" "echo \$((rm -rf /tmp/x ')' ))"            '#838: a quoted paren inside $((...)) let rm -rf through'
+block "$WORK" 'echo $((rm -rf /tmp/x ")" ))'             '#838: a double-quoted paren inside $((...)) let rm -rf through'
+block "$WORK" "echo \"\$((rm -rf /tmp/x ')' ))\""        '#838: a quoted paren inside a double-quoted $((...)) let rm -rf through'
+# Arithmetic text is judged too, so a command dressed as arithmetic still
+# reads as one.
+block "$WORK" '(( (rm -rf /tmp/x) ))'                    '#838: rm -rf inside real arithmetic parens was not judged'
+allow "$WORK" 'echo $((1<<2)) $((3>>1))'                 '#838: two arithmetic shifts were blocked'
+allow "$WORK" 'x=$(( $(wc -l < notes.txt) + 1 ))'        '#838: a harmless substitution inside arithmetic was blocked'
 # bash 3.2 ends a heredoc inside $(...) at `EOF)`, later versions do not.
 block "$WORK" "$(printf "x=\$(cat <<'EOF'\nhi\nEOF)\nrm -rf /tmp/x\ny=\$(cat <<'EOF'\nEOF\n)")" \
               '#838: a heredoc closed by EOF) inside $(...) was not treated as undecidable'
