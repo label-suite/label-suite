@@ -106,7 +106,7 @@ FastAPI 的 `status_code=202` 讓 `openapi.json` 的成功回應落在 `202`；O
 
 - 一個 Alembic revision，`down_revision` 接在 `create_admin_permission_tables` 之後，建 `account_registration_request` 與四個索引（唯一 `token_hash`、`(email, created_at)`、`expires_at`、部分唯一 `(email)`；部分索引寫法同 `users.is_seeder` 的 `postgresql_where`／`sqlite_where`）與 `CHECK length(name) BETWEEN 1 AND 100`；每欄都有 comment（`database-migration`「每張資料表與每個欄位都有非空說明」）
 - `downgrade` 直接 `drop_table`；欄位、限制以 `data-table-dictionary.mdx` §`account_registration_request` 為準
-- 字典 §待決 第 4 列（有效期、作廢、次數上限尚未寫進 01-02）已由 01-02 Q11、Q14 解掉：`[@dba]` 依實作把該列移除或標已解決、把 `email` 列的「提案」字樣拿掉、標記這張表已落地與 revision 編號，再同步 ER 並跑 `pnpm check:er`
+- 字典 §待決 舊第 4 列（有效期、作廢、次數上限尚未寫進 01-02）已由 01-02 Q11、Q14 解掉，並在規劃階段移除：`[@dba]` 在字典決策紀錄加一列說明移除依據（01-02 Q11、Q14），現第 4 列（全域清除排程，#726）保留；另把 `email` 列的「提案」字樣拿掉、標記這張表已落地與 revision 編號，再同步 ER 並跑 `pnpm check:er`
 
 ### D12 前端：路由、元件與落地頁的「平台沒有回應」狀態
 
