@@ -19,7 +19,7 @@ description: 把某個版本的 design/prototype/ 連同它的規格與導覽文
 ## 何時不使用
 
 - 要寫元件規格本身 → [`design-system-setup`](../design-system-setup/SKILL.md)
-- 要改 prototype 的畫面 → 那是**畫面修正**，先走 `AGENTS.md` 的 Ready gate（提案畫成 artifact 給維護者看過才能開工）
+- 要改 prototype 的畫面 → 那是**畫面修正**，先走 `AGENTS.md` 的 Ready gate（規格與 prototype 有落差的部分要畫成 artifact 給維護者看過才能開工）
 - 要查某個色票或字級的值 → [`label-suite-design`](../label-suite-design/SKILL.md)
 - 要寫業務規格 → [`spec-writing`](../spec-writing/SKILL.md)
 

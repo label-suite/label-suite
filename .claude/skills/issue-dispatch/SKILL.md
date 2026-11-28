@@ -94,7 +94,7 @@ gh pr list --state all --search "${N}" --json number,title,state,headRefName
 
 拿不準屬於哪一類，就當作範圍外——**但碰 `backend/`、`frontend/`、`e2e/` 的一律歸 SDD 派工**，不因為它會改到畫面就改判範圍外。
 
-**實作畫面的 `frontend/` issue 歸 SDD 派工，不是範圍外。** 「範圍外」擋的是改 `design/` 底下那份設計來源，不是擋實作它的程式。畫面改動的那道關卡在 `AGENTS.md` 的 Ready gate——維護者看過 artifact 才移 Ready——卡片已經在 Ready，那道關卡就已經過了；這個 skill 不重判，也不替它畫 artifact。
+**實作畫面的 `frontend/` issue 歸 SDD 派工，不是範圍外。** 「範圍外」擋的是改 `design/` 底下那份設計來源，不是擋實作它的程式。畫面改動的那道關卡在 `AGENTS.md` 的 Ready gate——主 session 比對規格與 prototype 後留下對照紀錄，有落差的部分則要維護者看過 artifact——才移 Ready——卡片已經在 Ready，那道關卡就已經過了；這個 skill 不重判，也不替它畫 artifact。
 
 ### 產品程式碼單的大小檢查
 
@@ -367,6 +367,7 @@ gh project item-edit --project-id PVT_kwDOEWdNqs4BoCOI --id "$ITEM" \
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-11-29 | 改畫面的 issue 只有規格與 prototype 有落差時才要維護者看 artifact；完全一致由主 session 留對照紀錄後移 Ready（[步驟 5](#步驟-5-派工) 的畫面說明；`AGENTS.md` Ready gate） | 每張改畫面的 issue 都要維護者看過 artifact 才移 Ready | [#843](https://github.com/label-suite/label-suite/issues/843) |
 | 2026-11-19 | 驗收不再停下來等維護者；`ops` 在合併前跑 `/opsx:archive`，歸檔改動與程式進同一張 PR（[步驟 5](#步驟-5-派工) 的 §SDD 類、[步驟 7](#步驟-7-合併)） | §待決 原本第 1 列：「產品程式的 SDD change 要怎麼接進來：誰歸檔、什麼時候歸檔」 | [#464](https://github.com/label-suite/label-suite/issues/464) |
 | 2026-11-20 | 六類 PR 新增**程式 PR**（`backend/`、`frontend/`、`e2e/`，連帶該 change 的 `openspec/` 產出），見 `spec-migration.mdx`；派工範圍加入產品程式碼，走 `label-suite-sdd` 全流程；clarification 有 Q 項就以檢查點留言停在 In Progress，派工改做別張；程式類一波只排一張（[步驟 3](#步驟-3-分類)、[步驟 4](#步驟-4-排波次)、[步驟 5](#步驟-5-派工)） | 「只派文件、工具與 `openspec/` 目錄下的 issue」，以及把產品程式算成範圍外 | [#525](https://github.com/label-suite/label-suite/issues/525) |
 | 2026-11-25 | 每個 Epic 移到 Done 之後，對它動過的程式跑一次架構審查：新開的審查者找新舊寫法並存、重複實作、模組互依，結果開成一張彙總 issue（工作項為 checkbox、放 Todo），由維護者決定拆哪些（[步驟 7](#步驟-7-合併) 的 §Epic 結束時的架構審查） | 只靠 lint 與單張 PR 的審查，沒有跨 PR 的整體檢查 | [#564](https://github.com/label-suite/label-suite/issues/564) |

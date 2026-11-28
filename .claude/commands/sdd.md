@@ -73,7 +73,7 @@ apply（接續，不停）
 另外三件**不在 `/sdd` 的授權範圍**，遇到就停下來問（合併**在**授權範圍內，見下面第三點）：
 
 - 要改 `docs/specs/` 的需求（走 `spec-writing`，而那些頁面由維護者擁有）
-- 要改 `docs/specs/00-prd.mdx` 或 `design/prototype/`（任何情況都不在這個 change 裡改）。**介面的改動有自己的閘，而且在 Ready 之前**：先畫 artifact 給維護者看，**他說可以了那張卡才移 Ready**（`AGENTS.md` §Project Board and Dispatch 的 Ready gate）
+- 要改 `docs/specs/00-prd.mdx` 或 `design/prototype/`（任何情況都不在這個 change 裡改）。**介面的改動有自己的閘，而且在 Ready 之前**：主 session 先比對規格與 `design/prototype/`：完全一致就在 issue 留對照紀錄後移 Ready；有落差就只把落差畫成 artifact 給維護者看，**他說可以了那張卡才移 Ready**（`AGENTS.md` §Project Board and Dispatch 的 Ready gate）
 - 要發版，或要手動關閉 issue（issue 由 PR 的 `Closes #N` 關掉）。**合併本身不在此列**：驗收通過、CI 每一個 job 都 completed 且 success、`code-reviewer` 無未解決的阻斷意見時就合併
 
 ## 參數
