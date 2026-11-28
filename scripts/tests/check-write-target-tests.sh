@@ -57,6 +57,22 @@ blocked 'keys/my_id_rsa_backup'   'an id_rsa-shaped name was not refused'
 blocked 'credentials.json'        'credentials.json was not refused'
 blocked 'config/credentials.json' 'a nested credentials.json was not refused'
 
+# #838: names compare in lower case. On a case-insensitive file system `.ENV`
+# is `.env`, and while `.env` does not exist there is nothing on disk to
+# resolve the spelling against. The repo here has no `.env`, which is the
+# case that used to slip through.
+[ -e "$REPO/.env" ] && fail "#838: the fixture repo must not hold a .env for these cases"
+blocked '.ENV'                    '#838: .ENV was not refused while .env does not exist'
+blocked 'config/.Env'             '#838: a nested mixed-case .Env was not refused'
+blocked '.ENV.LOCAL'              '#838: an upper-case dotted .env form was not refused'
+blocked 'certs/SERVER.PEM'        '#838: an upper-case .PEM was not refused'
+blocked 'certs/server.Key'        '#838: a mixed-case .Key was not refused'
+blocked 'keys/ID_RSA'             '#838: an upper-case ID_RSA was not refused'
+blocked 'Credentials.JSON'        '#838: a mixed-case credentials.json was not refused'
+# The exceptions keep their exact spelling, so folding the deny list cannot
+# turn a refused name into an allowed one.
+blocked '.ENV.EXAMPLE'            '#838: an upper-case .EXAMPLE was taken for the *.example exception'
+
 # ── The exceptions, which are checked first ──────────────────────────
 
 allowed '.env.example'                      'the .env.example exception did not survive the .env rules'
