@@ -38,8 +38,8 @@
 
 ## 4. 後端：已有帳號說明信加申請頁連結
 
-- [ ] 4.1 `service/registration_mail.py` 的 `RegistrationMailComposer.existing_account` 在純文字與 HTML 內文加一條 `{PUBLIC_BASE_URL}/account/forgot-password` 連結（不帶權杖、查詢字串或 fragment，HTML 經 `html.escape`），放在「忘記密碼的話，可以重設密碼」那一句旁（design D12、clarification D18）。先改測試：`specs/self-registration` MODIFIED「兩種信的內容」全部 Scenario（含「已有帳號的信同時有中文與英文」的新斷言）與 MODIFIED「兩條 Email 路徑的回應與工作量相同」全部 Scenario（停用中帳號那封唯一的連結是申請頁）；既有驗證信的測試不改斷言照樣通過。驗證：後端兩輪測試與後端靜態檢查通過 [@backend-developer]
-- [ ] 4.2 重新匯出 `openapi.json` 並重新產生前端型別，確認與 `api-contract.md` 一致：本群組沒有改變任何端點，前後端兩條契約漂移檢查指令都以 0 結束 [@backend-developer]
+- [x] 4.1 `service/registration_mail.py` 的 `RegistrationMailComposer.existing_account` 在純文字與 HTML 內文加一條 `{PUBLIC_BASE_URL}/account/forgot-password` 連結（不帶權杖、查詢字串或 fragment，HTML 經 `html.escape`），放在「忘記密碼的話，可以重設密碼」那一句旁（design D12、clarification D18）。先改測試：`specs/self-registration` MODIFIED「兩種信的內容」全部 Scenario（含「已有帳號的信同時有中文與英文」的新斷言）與 MODIFIED「兩條 Email 路徑的回應與工作量相同」全部 Scenario（停用中帳號那封唯一的連結是申請頁）；既有驗證信的測試不改斷言照樣通過。驗證：後端兩輪測試與後端靜態檢查通過 [@backend-developer]
+- [x] 4.2 重新匯出 `openapi.json` 並重新產生前端型別，確認與 `api-contract.md` 一致：本群組沒有改變任何端點，前後端兩條契約漂移檢查指令都以 0 結束 [@backend-developer]
 
 ## 5. ADR 決策紀錄
 

@@ -93,7 +93,8 @@ async def test_an_inactive_or_google_only_account_gets_the_existing_account_mail
         reference.text,
         reference.html,
     )
-    assert "http" not in mail.text and "停用" not in mail.text and "Google" not in mail.text
+    assert re.findall(r"https?://\S+", mail.text) == [f"{PUBLIC_BASE_URL}/account/forgot-password"]
+    assert "停用" not in mail.text and "Google" not in mail.text
 
 
 # --- 兩種信的內容（端點層） ------------------------------------------------------------
@@ -121,7 +122,7 @@ async def test_the_verification_mail_is_bilingual_whatever_the_page_language(
     assert hash_token(parts.fragment.removeprefix("token=")) == row.token_hash
 
 
-async def test_the_existing_account_mail_is_bilingual_without_links_or_the_name(
+async def test_the_existing_account_mail_is_bilingual_with_only_the_forgot_password_link(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
     await add_user(account_db, email=TAKEN, name="帳號本人")
@@ -132,8 +133,11 @@ async def test_the_existing_account_mail_is_bilingual_without_links_or_the_name(
     assert _chinese_first(mail.subject, "帳號", "account")
     assert _chinese_first(mail.text, "已經有帳號", "already has an account")
     assert mail.html is not None
+    link = f"{PUBLIC_BASE_URL}/account/forgot-password"
+    assert re.findall(r"https?://[^\s<>\"']+", mail.text) == [link]
+    assert re.findall(r"https?://[^\s<>\"']+", mail.html) == [link]
+    assert "verify-email" not in mail.text + mail.html
     for part in (mail.subject, mail.text, mail.html):
-        assert "http://" not in part and "https://" not in part
         assert BODY["name"] not in part and "帳號本人" not in part
 
 
