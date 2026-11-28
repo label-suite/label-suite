@@ -6,7 +6,7 @@
  * the stub. Reopening a used link, invitee links and expired links are
  * reset-password.spec.ts.
  */
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, ConsoleMessage, Page } from "@playwright/test";
 
 import { createAccount, sessionsOf, type TestAccount } from "../shared/accounts.ts";
 import { expect, test, type Mailbox } from "../shared/fixtures/index.ts";
@@ -197,3 +197,178 @@ async function horizontalOverflow(page: Page): Promise<number> {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
 }
+
+// ---------------------------------------------------------------------------
+// Acceptance additions (reset-password acceptance): the request page's
+// requests, its states, the CSRF rule for a signed-in caller and the
+// byte-identical answer, against the real backend. Only the request endpoint
+// is intercepted, and only to hold or fail an answer.
+// ---------------------------------------------------------------------------
+
+const REQUESTS = "/api/v1/password-reset-requests";
+const CURRENT = "/api/v1/current-session";
+const REFRESH = "/api/v1/session-refreshes";
+
+/** Collects console errors and failed requests, leaving out the signed-out guard's 401s. */
+function collectFaults(page: Page): string[] {
+  const faults: string[] = [];
+  page.on("console", (message: ConsoleMessage) => {
+    if (message.type() !== "error") {
+      return;
+    }
+    const where = message.location().url;
+    if ((where.endsWith(CURRENT) || where.endsWith(REFRESH)) && message.text().includes("401")) {
+      return;
+    }
+    faults.push(`console: ${message.text()} @ ${where}`);
+  });
+  page.on("requestfailed", (request) => {
+    const failure = request.failure()?.errorText ?? "";
+    if (request.method() === "GET" && failure.includes("ERR_ABORTED")) {
+      return;
+    }
+    faults.push(`requestfailed: ${request.method()} ${request.url()} ${failure}`);
+  });
+  return faults;
+}
+
+/** Opens the request page and returns the API origin the page talks to. */
+async function openAndFindApi(page: Page): Promise<string> {
+  const guard = page.waitForRequest(`**${CURRENT}`);
+  await page.goto(FORGOT_PAGE_PATH);
+  return new URL((await guard).url()).origin;
+}
+
+test("申請頁只送一次申請、body 是去空白的 Email，沒有失敗請求與 JS 錯誤", async ({ page }) => {
+  const faults = collectFaults(page);
+  const bodies: (string | null)[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname === REQUESTS) {
+      bodies.push(request.postData());
+    }
+  });
+  await page.goto(FORGOT_PAGE_PATH);
+  const email = unknownEmail();
+  await requestReset(page, `  ${email}  `);
+  await expect(forgotCard(page).getByRole("status")).toContainText(SENT_SENTENCE);
+  expect(bodies).toHaveLength(1);
+  expect(JSON.parse(bodies[0] ?? "null")).toEqual({ email });
+  expect(await forgotCard(page).innerText(), "the Email is never shown").not.toContain(email);
+  expect(faults).toEqual([]);
+});
+
+test("申請頁的送出中與平台沒有回應：轉圈、整頁凍結、只送一次；503 顯示我們的句子並保留 Email", async ({
+  page,
+}) => {
+  let calls = 0;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(`**${REQUESTS}`, async (route) => {
+    calls += 1;
+    await held;
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({
+        success: false,
+        code: "SERVICE_UNAVAILABLE",
+        message: "CANARY-backend-message",
+        data: null,
+        errors: null,
+        timestamp: new Date().toISOString(),
+        traceId: "00000000-0000-4000-8000-000000000000",
+      }),
+    });
+  });
+  await page.goto(FORGOT_PAGE_PATH);
+  const form = forgotForm(page);
+  const email = unknownEmail();
+  await form.email.fill(email);
+  await form.submit.click();
+
+  const busy = forgotCard(page).getByRole("button", { name: "載入中" });
+  await expect(busy).toBeDisabled();
+  await expect(form.email).toBeDisabled();
+  await expect(page.getByRole("button", { name: /ZH/ })).toBeDisabled();
+  await busy.click({ force: true });
+  await form.back.click({ force: true });
+  await expect(page).toHaveURL(pathIs(FORGOT_PAGE_PATH));
+
+  release();
+  const banner = page.getByRole("alert");
+  await expect(banner).toContainText("平台暫時沒有回應，請稍後再試。");
+  await expect(banner).toBeFocused();
+  await expect(form.email).toHaveValue(email);
+  await expect(form.submit).toBeEnabled();
+  await expect(page.getByText("CANARY-backend-message")).toHaveCount(0);
+  await expect(page.getByText(SENT_SENTENCE)).toHaveCount(0);
+  expect(calls, "one request however often it is pressed").toBe(1);
+});
+
+test("已登入的人開申請頁被帶去儀表板 (無權限狀態)", async ({ page }) => {
+  const account = createAccount({ name: "已登入申請頁" });
+  await signIn(page, account.email, account.passphrase);
+  await page.goto(FORGOT_PAGE_PATH);
+  await expect(page).toHaveURL(pathIs(LANDING_PATH));
+  await expect(forgotCard(page)).toHaveCount(0);
+});
+
+test("帶登入 cookie 送出重設申請沒有 CSRF 標頭時回 403 CSRF_FAILED 且不寄信；沒有 cookie 時照常受理", async ({
+  page,
+  playwright,
+  mailbox,
+}) => {
+  const apiOrigin = await openAndFindApi(page);
+  const account = createAccount({ name: "CSRF 申請" });
+  await signIn(page, account.email, account.passphrase);
+
+  const refused = await page.evaluate(
+    async ({ origin, path, email }) => {
+      const response = await fetch(`${origin}${path}`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      return { status: response.status, body: (await response.json()) as { code: string } };
+    },
+    { origin: apiOrigin, path: REQUESTS, email: account.email },
+  );
+  expect(refused.status).toBe(403);
+  expect(refused.body.code).toBe("CSRF_FAILED");
+
+  // Barrier: a cookie-less request for the same Email is accepted and mails once,
+  // so the refused one would have mailed by now if it had gone through.
+  const client = await playwright.request.newContext();
+  const accepted = await client.post(`${apiOrigin}${REQUESTS}`, { data: { email: account.email } });
+  expect(accepted.status()).toBe(202);
+  await client.dispose();
+  await expect.poll(async () => (await mailbox.messagesTo(account.email)).length).toBe(1);
+});
+
+test("申請端點對有帳號與沒有帳號的 Email 回應位元組相同，沒有 Set-Cookie 與 Location", async ({
+  page,
+  playwright,
+}) => {
+  const apiOrigin = await openAndFindApi(page);
+  const known = createAccount({ name: "位元組對照" });
+  const client = await playwright.request.newContext();
+  const answers = [];
+  for (const email of [known.email, unknownEmail()]) {
+    const response = await client.post(`${apiOrigin}${REQUESTS}`, { data: { email } });
+    const text = await response.text();
+    const body = JSON.parse(text) as { data: unknown; timestamp: string; traceId: string };
+    answers.push({
+      status: response.status(),
+      data: body.data,
+      bytes: text.replace(body.timestamp, "T").replace(body.traceId, "X"),
+      cookie: response.headers()["set-cookie"] ?? null,
+      location: response.headers()["location"] ?? null,
+    });
+  }
+  await client.dispose();
+  expect(answers[0]).toEqual(answers[1]);
+  expect(answers[0]).toMatchObject({ status: 202, data: {}, cookie: null, location: null });
+});
