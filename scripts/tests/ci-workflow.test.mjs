@@ -996,6 +996,11 @@ describe("one Node major version from .nvmrc (#827)", () => {
     assert.equal(from[1], nvmrc());
     assert.ok(!/corepack/i.test(dockerfile), "the Dockerfile must not mention corepack");
     assert.ok(!/pnpm@\d/.test(dockerfile), "the pnpm version must come from packageManager");
+    assert.match(
+      dockerfile,
+      /^RUN npm install -g "pnpm@\$\(node -p [^\n]*packageManager[^\n]*\)"/m,
+      "the Dockerfile must install pnpm at the version read from packageManager",
+    );
   });
 
   test("each package.json declares engines.node with the .nvmrc major as the floor", () => {
