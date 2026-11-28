@@ -266,15 +266,45 @@ const matchBrace = (t, o) => matchGroup(t, o, '{', '}', '${ 沒有對應的 }，
 // `((` at text[open] is arithmetic only when the inner `(` closes right
 // before the outer one, `((...))`. Otherwise, as in `((cmd) )` or
 // `((a);(b))`, the shell reads nested subshells. Returns the outer close, or
-// -1. A region holding a quote, backtick or backslash is undecidable: zsh
-// finds the closing parens without regard to quotes and bash does not, so
-// the two shells can disagree on what runs.
-const ARITH_QUOTED = '(( 或 $[ 裡有引號、反引號或反斜線，bash 與 zsh 讀法不同，無法切詞';
+// -1. zsh finds the closing parens without regard to quotes and bash does
+// not, so a quoted span, backslash or $(...) that would move a paren is
+// undecidable; see arithSkip.
+const ARITH_QUOTED = '(( 或 $[ 裡被引號、反斜線或命令替換包住的括號，bash 與 zsh 讀法不同，無法切詞';
+// At text[k] inside (( )) or $[ ]: the index past a quoted span, a
+// backslash pair or a $(...), or -1 when none starts here. It throws when
+// that span holds one of `closers`, or when the $(...)'s parens only
+// balance with quotes respected: there the two shells end the region in
+// different places.
+function arithSkip(text, k, closers) {
+  const d = text[k];
+  const holds = (from, to) => [...text.slice(from, to)].some((ch) => closers.includes(ch));
+  if (d === '\\') {
+    if (closers.includes(text[k + 1] ?? '')) throw new ParseError(ARITH_QUOTED);
+    return k + 2;
+  }
+  if (d === "'" || d === '"' || d === '`' || (d === '$' && text[k + 1] === "'")) {
+    const end = skipQuoted(text, k);
+    if (holds(k, end)) throw new ParseError(ARITH_QUOTED);
+    return end;
+  }
+  if (d === '$' && text[k + 1] === '(' && text[k + 2] !== '(') {
+    const close = matchParen(text, k + 1);
+    let depth = 0, blind = -1;
+    for (let j = k + 1; j <= close; j += 1) {
+      if (text[j] === '(') depth += 1;
+      else if (text[j] === ')') { depth -= 1; if (depth === 0) { blind = j; break; } }
+    }
+    if (blind !== close) throw new ParseError(ARITH_QUOTED);
+    return close + 1;
+  }
+  return -1;
+}
 function arithEnd(text, open) {
   let depth = 0, inner = -1;
   for (let k = open; k < text.length; k += 1) {
+    const skip = arithSkip(text, k, '()');
+    if (skip >= 0) { k = skip - 1; continue; }
     const d = text[k];
-    if (d === "'" || d === '"' || d === '`' || d === '\\') throw new ParseError(ARITH_QUOTED);
     if (d === '(') depth += 1;
     else if (d === ')') {
       depth -= 1;
@@ -285,12 +315,17 @@ function arithEnd(text, open) {
   return -1;
 }
 
-// `$[...]`, the old spelling of `$((...))`, opening at text[i].
+// `$[...]`, the old spelling of `$((...))`, opening at text[i]. A paren
+// anywhere in it is undecidable: bash 3.2 does not treat $[ as nesting, so
+// a `)` inside it closes whatever encloses it, a $(...), a subshell or an
+// array, and later versions do not.
 function dollarBracket(text, i) {
   let depth = 0;
   for (let k = i + 1; k < text.length; k += 1) {
+    const skip = arithSkip(text, k, '()[]');
+    if (skip >= 0) { k = skip - 1; continue; }
     const d = text[k];
-    if (d === "'" || d === '"' || d === '`' || d === '\\') throw new ParseError(ARITH_QUOTED);
+    if (d === '(' || d === ')') throw new ParseError('$[...] 裡有括號，各版 bash 讀法不同，無法切詞');
     if (d === '[') depth += 1;
     else if (d === ']') { depth -= 1; if (depth === 0) return { end: k + 1, inner: text.slice(i + 2, k) }; }
   }
@@ -445,11 +480,13 @@ function lexBash(text, arith) {
       s.nested.push({ text: text.slice(i + 2, e - 1), arith: true });
       s.endCmd(); i = e + 1; continue;
     }
-    if (c === '(' && s.tok !== null && !/[<>=]$/.test(s.tok.value)) {
+    if (c === '(' && s.tok !== null && !/[<>=!@?+]$/.test(s.tok.value)) {
       // A paren touching a word: zsh glob qualifiers `*(e:...:)` and
-      // `*(+fn)` run code taken from the word.
+      // `*(+fn)` run code taken from the word. bash extglob `!(...)`,
+      // `@(...)` and the like are patterns, and a qualifier comes before
+      // any `*` or `|` that a pattern would hold.
       const inner = text.slice(i + 1, matchParen(text, i));
-      if (/(?:^|[^\\])(?:e[^\w\s|)]|\+[A-Za-z_])/.test(inner)) {
+      if (/^[^*|]*?(?:^|[^\\])(?:e[^\w\s|)]|\+[A-Za-z_])/.test(inner)) {
         throw new ParseError('zsh 的 glob 限定式 (e:…:) 或 (+…) 會執行程式碼，無法靜態分析');
       }
     }

@@ -278,6 +278,22 @@ block "$WORK" 'echo $[ 1 #$(rm -rf /tmp/x) ]'            '#838: a substitution i
 allow "$WORK" 'echo $(( 16#ff ))'                        '#838: a base-16 number in arithmetic was read as a comment'
 allow "$WORK" '(( (1+2)*3 ))'                            '#838: grouping parens in arithmetic were blocked'
 allow "$WORK" 'echo $[ 1 + 2 ]'                          '#838: plain $[...] arithmetic was blocked'
+# bash 3.2 does not nest $[: a `)` inside it closes the enclosing $(...),
+# subshell or array, and what follows runs.
+block "$WORK" "$(printf 'echo $(echo $[ )\n$(printf rm) -rf /tmp/x\n#] )')" '#838: a ) inside $[ inside $(...) hid the next line'
+block "$WORK" "$(printf 'x=( $[ )\n$(printf rm) -rf /tmp/x\n#] )')"         '#838: a ) inside $[ inside an array hid the next line'
+# Quotes, backslashes and $(...) in arithmetic are fine unless they hide a
+# paren, the only place bash and zsh can disagree on where it ends.
+allow "$WORK" '(( "$a" > 1 )) && echo big'               '#838: a quoted variable in ((...)) was blocked'
+allow "$WORK" 'echo $(( "$a" + 1 ))'                     '#838: a quoted variable in $((...)) was blocked'
+allow "$WORK" "count=\$(( count + \$(echo '3') ))"       '#838: a quoted word in a substitution inside $((...)) was blocked'
+allow "$WORK" "echo \$(echo \$(( 1 + \$(printf '%d' 2) )))" '#838: nested substitution and arithmetic were blocked'
+allow "$WORK" 'echo $(( x \* 2 ))'                       '#838: a backslash in $((...)) was blocked'
+allow "$WORK" 'n=$(( $(wc -l < "$f") + 1 ))'             '#838: a quoted path in a substitution inside $((...)) was blocked'
+allow "$WORK" "total=\$(( \$(jq '.items | length' f.json) * 2 ))" '#838: a quoted jq filter inside $((...)) was blocked'
+# bash extglob patterns are not zsh glob qualifiers.
+allow "$WORK" 'ls !(*.e2e.ts)'                           '#838: an extglob !(...) was taken for a glob qualifier'
+allow "$WORK" 'ls @(*.e2e.ts|*.spec.ts)'                 '#838: an extglob @(...) was taken for a glob qualifier'
 
 # zsh spellings that run a command: precommand modifiers, repeat, always,
 # a brace body after [[ ]], =cmd, and code taken from a word.

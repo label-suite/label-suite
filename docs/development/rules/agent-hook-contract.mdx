@@ -169,7 +169,7 @@ updatedAt: '2026-11-28'
    | | 寫法 |
    | :--- | :--- |
    | **拆開再判斷** | 命令替換 `$(...)` 與反引號（含雙引號內、未加引號的 heredoc 內、`${...}` 內，以及巢狀）；`$'...'` 解碼；反斜線換行；`eval`、`sh`／`bash -c`（含 `-lc` 這類組合旗標）；`cmd /c`（含 Git Bash 的 `//c`）；`powershell`／`pwsh` 的 `-Command` 與 `-EncodedCommand`（解碼後判斷）；`Invoke-Expression`；`sudo`、`env`（含 `-S`）、`xargs`、`timeout`、`nice`、`find -exec` 等包裝；`then`、`do`、`{` 等 shell 關鍵字之後的命令；zsh 的 `noglob`、`nocorrect`、`-`、`repeat`、`always`、`[[ ... ]] { ... }` 與 `=cmd`；cmd 的 `call`。`((...))`、`$((...))`、`$[...]` 算術式的內容也會判斷，其中 `<<` 是位移、`#` 是進位而不是註解，`$(...)` 裡加引號的 heredoc 內文是文字，PowerShell 參數前的連字號也認 en dash、em dash 與 horizontal bar |
-   | **無法判斷而擋下** | 引號、命令替換、反引號或區塊註解沒有收尾；heredoc 找不到結束標記；算術式裡有引號、反引號或反斜線；zsh 的 glob 限定式 `(e:…:)`、`(+…)` 與 `${(e)…}`、bash 的 `${…@P}`；命令位置本身含命令替換；交給 `eval`、`bash -c`、`cmd /c`、PowerShell 的字串不是字面字串；`-EncodedCommand` 解不開；巢狀超過 8 層 |
+   | **無法判斷而擋下** | 引號、命令替換、反引號或區塊註解沒有收尾；heredoc 找不到結束標記；算術式裡被引號、反斜線或命令替換包住的括號，以及 `$[...]` 裡的括號；zsh 的 glob 限定式 `(e:…:)`、`(+…)` 與 `${(e)…}`、bash 的 `${…@P}`；命令位置本身含命令替換；交給 `eval`、`bash -c`、`cmd /c`、PowerShell 的字串不是字面字串；`-EncodedCommand` 解不開；巢狀超過 8 層 |
    | **刻意不涵蓋** | 命令位置的變數展開（`$RM -rf`、`& $cmd`）；alias 與函式的間接呼叫；經 stdin 或腳本檔交給 shell 的命令（`\| bash`、`powershell -File`、`-Command -`）；`-EncodedCommand` 以外的編碼；`Start-Process` 這類以參數轉交的程式；bash 在算術式裡對變數內容中陣列下標的求值；`find -delete`、`git clean` 等規則表以外的刪除途徑 |
 
    **承接**：H2 擋**明顯**的情況並寫明它不是安全邊界；真正的保護靠平台權限層（Claude 的 `permissions.deny`、Codex 的 sandbox 與權限設定）與 **branch protection**。驗收要涵蓋複合命令、引號、參數變體與「文件裡提到命令」這幾類，「刻意不涵蓋」的每一類也各有一個放行的回歸測試，哪一類改成擋下時要同時改這張表與檢查器的說明。
