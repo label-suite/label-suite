@@ -40,11 +40,13 @@ payload() { # payload <repo> <command>
   # environment value that starts with `/` on its way to a Windows program, so
   # `/bin/rm -rf x` reached the payload as `C:/Program Files/Git/usr/bin/rm
   # -rf x` (#830). The repository path is meant to be converted; it is the cwd
-  # a Windows agent would send.
+  # a Windows agent would send. The bytes are decoded as UTF-8 outright:
+  # Python on Windows reads stdin in the ANSI code page, which would mangle
+  # the en dash cases below into characters that are not dashes (#838).
   printf '%s' "$2" | REPO="$1" python3 -c '
 import json, os, sys
 print(json.dumps({"cwd": os.environ["REPO"], "hook_event_name": "PreToolUse",
-                  "tool_name": "Bash", "tool_input": {"command": sys.stdin.read()}}))'
+                  "tool_name": "Bash", "tool_input": {"command": sys.stdin.buffer.read().decode("utf-8")}}))'
 }
 
 run() { # run <repo> <command> -> exit code, stderr in $TMP/err
@@ -230,6 +232,26 @@ allow "$WORK" "$(printf "cat <<'EOF'\n\$(rm -rf /tmp/x)\nEOF\n")" '#838: $(...) 
 # the real command on the next line along with it.
 block "$WORK" "$(printf 'echo "<<EOF"\nrm -rf /tmp/x')" '#838: a quoted <<EOF hid the next line'
 block "$WORK" "$(printf 'cat <<< x\nrm -rf /tmp/x')"    '#838: a here-string hid the next line'
+# `<<` in arithmetic is a shift, and a heredoc's delimiter is read as bash
+# reads it; neither may swallow the command on the next line.
+block "$WORK" "$(printf '((a = 1<<2))\nrm -rf /tmp/x')"   '#838: an arithmetic shift was read as a heredoc and hid the next line'
+block "$WORK" "$(printf '((a = 1<<2))\nrm -rf /tmp/x\n2')" '#838: an arithmetic shift ended a fake heredoc on a later line'
+block "$WORK" "$(printf 'for ((i=0; i<<1; i++)); do :; done\nrm -rf /tmp/x')" '#838: a shift in for ((...)) hid the next line'
+block "$WORK" "$(printf "cat <<\$'E'\nhi\nE\nrm -rf /tmp/x")" "#838: a \$'E' heredoc delimiter was read as \$E and hid the next line"
+block "$WORK" "$(printf 'cat <<EOF\nnever closed\nrm -rf /tmp/x')" '#838: a heredoc with no closing delimiter was not treated as undecidable'
+allow "$WORK" 'echo "$((1<<2))"'                         '#838: a shift in $((...)) was read as a heredoc'
+# The usual way to pass a commit message or PR body: a quoted heredoc inside
+# $(...). Its body is prose, apostrophes, stray parens and backticks included.
+allow "$WORK" "$(printf "git commit -m \"\$(cat <<'EOF'\nfix: the user's input\nEOF\n)\"")" \
+              "#838: an apostrophe in a quoted heredoc inside \$(...) was blocked"
+allow "$WORK" "$(printf "git commit -m \"\$(cat <<'EOF'\n- Don't do it\nEOF\n)\"")" \
+              "#838: Don't in a quoted heredoc inside \$(...) was blocked"
+allow "$WORK" "$(printf "git commit -m \"\$(cat <<'EOF'\n- step (see below\nEOF\n)\"")" \
+              '#838: an unbalanced paren in a quoted heredoc inside $(...) was blocked'
+allow "$WORK" "$(printf "git commit -m \"\$(cat <<'EOF'\n- one \` backtick\nEOF\n)\"")" \
+              '#838: an odd backtick in a quoted heredoc inside $(...) was blocked'
+block "$WORK" "$(printf "git commit -m \"\$(cat <<'EOF'\nfix\nEOF\n)\" && rm -rf /tmp/x")" \
+              '#838: rm -rf after a heredoc-in-$(...) commit was not blocked'
 
 # $'...' is decoded, and a backslash-newline joins words, as bash does.
 block "$WORK" "\$'rm' -rf /tmp/x"                  "#838: rm spelled \$'rm' was not blocked"
@@ -273,6 +295,9 @@ allow "$WORK" "echo 'rm -rf /tmp/x' | bash"        '#838 limit: a command fed to
 allow "$WORK" 'bash ./cleanup.sh'                  '#838 limit: a script file is not read'
 allow "$WORK" 'find . -name x -delete'             '#838 limit: find -delete is not on the rule table'
 allow "$WORK" 'git clean -fdx'                     '#838 limit: git clean is not on the rule table'
+allow "$WORK" 'echo cm0gLXJmIHgK | base64 -d | bash' '#838 limit: an encoding other than -EncodedCommand is not decoded'
+allow "$WORK" "powershell -c 'Start-Process cmd -ArgumentList \"/c rd /s /q build\"'" \
+              '#838 limit: a program that passes a command on as an argument is not followed'
 run "$WORK" 'echo "$(rm -rf /tmp/x)"' >/dev/null
 grep -q '刻意不涵蓋' "$TMP/err" || fail "#838: the refusal did not list the forms it leaves alone"
 grep -q 'stdin' "$TMP/err"      || fail "#838: the list of forms left alone did not name stdin"
@@ -292,6 +317,7 @@ block "$WORK" 'CMD.EXE /C "RD /S /Q build"'        '#838: CMD.EXE /C RD /S /Q in
 block "$WORK" 'cmd //c "rd/s/q build"'             '#838: rd with glued switches was not blocked'
 block "$WORK" 'cmd /c "if exist build rd /s /q build"' '#838: rd /s after a cmd if condition was not blocked'
 block "$WORK" 'cmd /c "echo hi & rd /s /q build"'  '#838: rd /s after & inside cmd was not blocked'
+block "$WORK" 'cmd /c call rd /s /q build'         '#838: rd /s behind call was not blocked'
 grep -q '10' "$TMP/err" || fail "#838: the cmd refusal did not name hard rule 10"
 allow "$WORK" 'cmd /c "rd build"'                  '#838: a non-recursive rd was blocked'
 allow "$WORK" 'cmd //c del notes.tmp'              '#838: a non-recursive del was blocked'
@@ -308,6 +334,11 @@ block "$WORK" "powershell 'Get-ChildItem build | ForEach-Object { Remove-Item \$
 block "$WORK" "powershell -c 'iex \"Remove-Item -r build\"'" '#838: Remove-Item -r through Invoke-Expression was not blocked'
 block "$WORK" "powershell -c 'cmd /c rd /s /q build'" '#838: cmd rd /s called from PowerShell was not blocked'
 block "$WORK" "pwsh -c 'git push --force origin x'" '#838: a forced push from PowerShell was not blocked'
+# PowerShell takes an en dash, em dash or horizontal bar for the hyphen.
+block "$WORK" "powershell -c 'Remove-Item $(printf '\342\200\223')Recurse build'" '#838: -Recurse spelled with an en dash was not blocked'
+block "$WORK" "powershell -c 'Remove-Item $(printf '\342\200\224')Recurse build'" '#838: -Recurse spelled with an em dash was not blocked'
+block "$WORK" "powershell $(printf '\342\200\223')Command 'Remove-Item -Recurse build'" '#838: -Command spelled with an en dash was not blocked'
+block "$WORK" "powershell -c 'iex $(printf '\342\200\225')Command \"Remove-Item -r build\"'" '#838: iex -Command spelled with a horizontal bar was not blocked'
 # "Remove-Item -Recurse x", UTF-16LE, base64: what -EncodedCommand carries.
 block "$WORK" 'powershell -EncodedCommand UgBlAG0AbwB2AGUALQBJAHQAZQBtACAALQBSAGUAYwB1AHIAcwBlACAAeAA=' \
               '#838: Remove-Item -Recurse in -EncodedCommand was not blocked'

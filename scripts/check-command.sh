@@ -8,9 +8,9 @@
 # Fail-closed by construction (D7): the guards below all exit 2, an unexpected
 # abort exits 2 through the trap, and every undecidable shape (a quote,
 # substitution or block comment left open, a substitution in command position,
-# a non-literal string handed to eval/bash -c/cmd /c/powershell, an encoded
-# command that does not decode, nesting deeper than the analyser goes) exits 2
-# as well. Nothing on the verdict path swallows a non-zero status.
+# a heredoc whose delimiter never comes, a non-literal string handed to
+# eval/bash -c/cmd /c/powershell, an encoded command that does not decode,
+# nesting deeper than the analyser goes) exits 2 as well. Nothing on the verdict path swallows a non-zero status.
 #
 # What it takes apart before judging (#838): command substitution `$(...)` and
 # backticks, inside double quotes and unquoted heredocs too; `$'...'`; line
@@ -171,7 +171,7 @@ function skipQuoted(text, j) {
     const d = text[k];
     if (d === '\\') { k += 2; continue; }
     if (d === '"') return k + 1;
-    if (d === '$' && text[k + 1] === '(') { k = matchParen(text, k + 1) + 1; continue; }
+    if (d === '$' && text[k + 1] === '(') { k = dollarParen(text, k).end; continue; }
     if (d === '$' && text[k + 1] === '{') { k = matchBrace(text, k + 1) + 1; continue; }
     if (d === '`') { k = readBacktick(text, k + 1).end; continue; }
     k += 1;
@@ -179,21 +179,90 @@ function skipQuoted(text, j) {
   throw new ParseError(QUOTE);
 }
 
+// The delimiter word of a heredoc operator, read from just after `<<`. Any
+// quoting makes the body prose; `$'..'` and `$".."` count as quoting, with
+// the `$` dropped, as bash reads them.
+function readHeredocDelim(text, i) {
+  let strip = false, delim = '', quoted = false;
+  if (text[i] === '-') { strip = true; i += 1; }
+  while (text[i] === ' ' || text[i] === '\t') i += 1;
+  while (i < text.length && !/[\s;&|()<>]/.test(text[i])) {
+    let ch = text[i];
+    if (ch === '$' && text[i + 1] === "'") { const r = readAnsiC(text, i + 2); delim += r.value; quoted = true; i = r.end; continue; }
+    if (ch === '$' && text[i + 1] === '"') { i += 1; ch = '"'; }
+    if (ch === "'" || ch === '"') {
+      const e = text.indexOf(ch, i + 1);
+      if (e < 0) throw new ParseError(QUOTE);
+      delim += text.slice(i + 1, e); quoted = true; i = e + 1; continue;
+    }
+    if (ch === '\\') { delim += text[i + 1] ?? ''; quoted = true; i += 2; continue; }
+    delim += ch; i += 1;
+  }
+  if (!delim) throw new ParseError('heredoc 沒有結束標記，無法切詞');
+  return { heredoc: { delim, quoted, strip }, end: i };
+}
+
+// Skips the bodies of the pending heredocs, which start at pos; each runs
+// through the line equal to its delimiter. A delimiter that never comes is
+// undecidable: guessing where the body ends could hide the next command.
+function skipHeredocBodies(text, pos, pending, onBody) {
+  for (const h of pending) {
+    const body = [];
+    let found = false;
+    while (pos < text.length) {
+      let e = text.indexOf('\n', pos);
+      if (e < 0) e = text.length;
+      const line = text.slice(pos, e);
+      pos = e + 1;
+      if ((h.strip ? line.replace(/^\t+/, '') : line).replace(/\r$/, '') === h.delim) { found = true; break; }
+      body.push(line);
+    }
+    if (!found) throw new ParseError('heredoc 找不到結束標記，無法切詞');
+    if (onBody) onBody(h, body.join('\n'));
+  }
+  pending.length = 0;
+  return Math.min(pos, text.length);
+}
+
 // Index of the bracket that closes the one at text[open], quotes respected.
-function matchGroup(text, open, openCh, closeCh, what) {
+// With `shell` set it also reads what a command substitution can hold: a
+// heredoc body is skipped whole, so an apostrophe or a stray paren in a
+// commit message is prose; `((...))` is arithmetic, where `<<` is a shift;
+// and a comment runs to the end of its line.
+function matchGroup(text, open, openCh, closeCh, what, shell) {
   let depth = 0;
+  const pending = [];
   for (let k = open; k < text.length;) {
     const d = text[k];
     if (d === '\\') { k += 2; continue; }
     if (d === "'" || d === '"' || d === '`' || (d === '$' && text[k + 1] === "'")) { k = skipQuoted(text, k); continue; }
+    if (shell && k !== open && d === '(' && text[k + 1] === '(') { k = matchArith(text, k) + 1; continue; }
+    if (shell && d === '<' && text[k + 1] === '<') {
+      if (text[k + 2] === '<') { k += 3; continue; }
+      const r = readHeredocDelim(text, k + 2);
+      pending.push(r.heredoc); k = r.end; continue;
+    }
+    if (shell && d === '\n' && pending.length) { k = skipHeredocBodies(text, k + 1, pending); continue; }
+    if (shell && d === '#' && k > open && /[\s;&|(]/.test(text[k - 1])) { while (k < text.length && text[k] !== '\n') k += 1; continue; }
     if (d === openCh) depth += 1;
     else if (d === closeCh) { depth -= 1; if (depth === 0) return k; }
     k += 1;
   }
   throw new ParseError(what);
 }
-const matchParen = (t, o) => matchGroup(t, o, '(', ')', '命令替換的 $( 沒有對應的 )，無法切詞');
-const matchBrace = (t, o) => matchGroup(t, o, '{', '}', '${ 沒有對應的 }，無法切詞');
+const matchParen = (t, o) => matchGroup(t, o, '(', ')', '命令替換的 $( 沒有對應的 )，無法切詞', true);
+const matchBrace = (t, o) => matchGroup(t, o, '{', '}', '${ 沒有對應的 }，無法切詞', false);
+const matchArith = (t, o) => matchGroup(t, o, '(', ')', '算術式 (( 沒有對應的 ))，無法切詞', false);
+
+// `$(...)` opening at text[i]. `$((...))` is arithmetic, not a command.
+function dollarParen(text, i) {
+  if (text[i + 2] === '(') {
+    const e = matchArith(text, i + 1);
+    return { end: e + 1, inner: text.slice(i + 3, e - 1), arith: true };
+  }
+  const e = matchParen(text, i + 1);
+  return { end: e + 1, inner: text.slice(i + 2, e), arith: false };
+}
 
 // The command substitutions bash still expands where quotes are not quotes:
 // an unquoted heredoc body, and the inside of ${...}.
@@ -201,7 +270,11 @@ function scanExpansions(text, nested) {
   for (let k = 0; k < text.length;) {
     const d = text[k];
     if (d === '\\') { k += 2; continue; }
-    if (d === '$' && text[k + 1] === '(') { const e = matchParen(text, k + 1); nested.push(text.slice(k + 2, e)); k = e + 1; continue; }
+    if (d === '$' && text[k + 1] === '(') {
+      const r = dollarParen(text, k);
+      if (r.arith) scanExpansions(r.inner, nested); else nested.push(r.inner);
+      k = r.end; continue;
+    }
     if (d === '$' && text[k + 1] === '{') { const e = matchBrace(text, k + 1); scanExpansions(text.slice(k + 2, e), nested); k = e + 1; continue; }
     if (d === '`') { const r = readBacktick(text, k + 1); nested.push(r.inner); k = r.end; continue; }
     k += 1;
@@ -222,15 +295,20 @@ function lexer() {
   return s;
 }
 
+const ARITH_LEAD = new Set(['for', 'if', 'while', 'until', '!', 'elif', 'then', 'do', 'else', '{', 'time']);
 function lexBash(text) {
   const s = lexer();
   const heredocs = [];
   const n = text.length;
   const substParen = (i) => {
-    const e = matchParen(text, i + 1);
-    s.nested.push(text.slice(i + 2, e));
-    Object.assign(s.t(), { literal: false, subst: true }).value += text.slice(i, e + 1);
-    return e + 1;
+    const r = dollarParen(text, i);
+    const before = s.nested.length;
+    if (r.arith) scanExpansions(r.inner, s.nested); else s.nested.push(r.inner);
+    const tok = s.t();
+    tok.literal = false;
+    if (s.nested.length > before) tok.subst = true;
+    tok.value += text.slice(i, r.end);
+    return r.end;
   };
   const substBrace = (i) => {
     const e = matchBrace(text, i + 1);
@@ -248,42 +326,11 @@ function lexBash(text) {
     Object.assign(s.t(), { literal: false, subst: true }).value += text.slice(i, r.end);
     return r.end;
   };
-  const readHeredocOp = (i) => {
-    let strip = false, delim = '', quoted = false;
-    if (text[i] === '-') { strip = true; i += 1; }
-    while (text[i] === ' ' || text[i] === '\t') i += 1;
-    while (i < n && !/[\s;&|()<>]/.test(text[i])) {
-      const ch = text[i];
-      if (ch === "'" || ch === '"') {
-        const e = text.indexOf(ch, i + 1);
-        if (e < 0) throw new ParseError(QUOTE);
-        delim += text.slice(i + 1, e); quoted = true; i = e + 1; continue;
-      }
-      if (ch === '\\') { delim += text[i + 1] ?? ''; quoted = true; i += 2; continue; }
-      delim += ch; i += 1;
-    }
-    if (!delim) throw new ParseError('heredoc 沒有結束標記，無法切詞');
-    heredocs.push({ delim, quoted, strip });
-    return i;
-  };
   // A heredoc body starts on the line after its operator. A quoted delimiter
   // makes it prose; an unquoted one still expands $(...) and backticks.
-  const readHeredocBodies = (pos) => {
-    for (const h of heredocs) {
-      const body = [];
-      while (pos < n) {
-        let e = text.indexOf('\n', pos);
-        if (e < 0) e = n;
-        const line = text.slice(pos, e);
-        pos = e + 1;
-        if ((h.strip ? line.replace(/^\t+/, '') : line).replace(/\r$/, '') === h.delim) break;
-        body.push(line);
-      }
-      if (!h.quoted) scanExpansions(body.join('\n'), s.nested);
-    }
-    heredocs.length = 0;
-    return Math.min(pos, n);
-  };
+  const readHeredocOp = (i) => { const r = readHeredocDelim(text, i); heredocs.push(r.heredoc); return r.end; };
+  const readHeredocBodies = (pos) => skipHeredocBodies(text, pos, heredocs,
+    (h, body) => { if (!h.quoted) scanExpansions(body, s.nested); });
 
   let quote = false;
   for (let i = 0; i < n;) {
@@ -328,11 +375,19 @@ function lexBash(text) {
     }
     if (c === '\n') { s.endCmd(); i = readHeredocBodies(i + 1); continue; }
     if (c === '&' && ((s.tok && /[<>]$/.test(s.tok.value)) || text[i + 1] === '>')) { s.t().value += c; i += 1; continue; }
+    if (c === '(' && text[i + 1] === '(' && s.tok === null && s.cmd.every((t) => t.literal && ARITH_LEAD.has(t.value))) {
+      // An arithmetic command, `((...))` or `for ((...))`: `<<` in it is a
+      // shift, and only its $(...) and backticks can run anything.
+      const e = matchArith(text, i);
+      scanExpansions(text.slice(i + 2, e - 1), s.nested);
+      s.endCmd(); i = e + 1; continue;
+    }
     if (';&|()'.includes(c)) { s.endCmd(); i += 1; continue; }
     if (c === ' ' || c === '\t' || c === '\r') { s.endTok(); i += 1; continue; }
     s.t().value += c; i += 1;
   }
   if (quote) throw new ParseError(QUOTE);
+  if (heredocs.length) throw new ParseError('heredoc 找不到結束標記，無法切詞');
   s.endCmd();
   return s;
 }
@@ -544,7 +599,7 @@ function judgeBash(tokens, depth) {
 
 function judgeCmd(tokens, depth) {
   tokens = tokens.slice();
-  while (tokens.length && tokens[0].literal && ['do', 'else'].includes(tokens[0].value.toLowerCase())) tokens.shift();
+  while (tokens.length && tokens[0].literal && ['do', 'else', 'call'].includes(tokens[0].value.toLowerCase())) tokens.shift();
   if (!tokens.length) return;
   if (tokens[0].value.toLowerCase() === 'if') {
     // `if exist d rd /s /q d`: the command follows the condition directly.
@@ -633,6 +688,11 @@ function judgeCmdCli(tokens, depth) {
   }
 }
 
+// PowerShell takes an en dash, em dash or horizontal bar wherever it takes a
+// hyphen in front of a parameter.
+const PS_DASH = /^[-\u2013\u2014\u2015]/;
+const PS_DASH_OR_SLASH = /^[-\u2013\u2014\u2015/]/;
+
 // powershell.exe / pwsh options that take a value, by name and by the
 // abbreviations both accept.
 const PS_VALUE_OPTS = ['executionpolicy', 'ep', 'ex', 'windowstyle', 'w', 'workingdirectory', 'wd',
@@ -645,8 +705,8 @@ function judgePsCli(tokens, depth) {
     if (a === '-') return;                                         // reads stdin: not judged
     // A bare operand is a command to Windows PowerShell and a file to pwsh;
     // reading it as a command blocks more, never less.
-    if (!/^[-/]/.test(a)) { delegate('ps', args.slice(j), 'powershell', depth); return; }
-    const opt = a.replace(/^(--?|\/)/, '').split(':')[0].toLowerCase();
+    if (!PS_DASH_OR_SLASH.test(a)) { delegate('ps', args.slice(j), 'powershell', depth); return; }
+    const opt = a.replace(/^([-\u2013\u2014\u2015]{1,2}|\/)/, '').split(':')[0].toLowerCase();
     if (!opt) continue;
     if ('command'.startsWith(opt)) {
       const rest = args.slice(j + 1);
@@ -675,8 +735,8 @@ function judgeIex(tokens, depth) {
   const args = tokens.slice(1);
   for (let j = 0; j < args.length; j += 1) {
     const a = args[j].value;
-    if (/^-c(o(m(m(a(nd?)?)?)?)?)?$/i.test(a)) { delegate('ps', args.slice(j + 1, j + 2), 'Invoke-Expression', depth); return; }
-    if (a.startsWith('-')) continue;
+    if (/^[-\u2013\u2014\u2015]c(o(m(m(a(nd?)?)?)?)?)?$/i.test(a)) { delegate('ps', args.slice(j + 1, j + 2), 'Invoke-Expression', depth); return; }
+    if (PS_DASH.test(a)) continue;
     delegate('ps', [args[j]], 'Invoke-Expression', depth);
     return;
   }
@@ -737,7 +797,7 @@ function judgeProgram(tokens, shell, depth) {
   // read-only items. `rm.exe` named outright is GNU rm, judged further down.
   if (shell === 'ps' && !hasExe && PS_REMOVE.has(name)) {
     for (const a of argv.slice(1)) {
-      const m = /^-(r|re|rec|recu|recur|recurs|recurse)(?::(.*))?$/i.exec(a);
+      const m = /^[-\u2013\u2014\u2015](r|re|rec|recu|recur|recurs|recurse)(?::(.*))?$/i.exec(a);
       if (m && !/^(\$false|0)$/i.test(m[2] ?? '')) { block(HR10, 'PowerShell Remove-Item 的遞迴刪除（-Recurse）'); break; }
     }
     return;
