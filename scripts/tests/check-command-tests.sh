@@ -265,6 +265,35 @@ block "$WORK" "echo \"\$((rm -rf /tmp/x ')' ))\""        '#838: a quoted paren i
 # reads as one.
 block "$WORK" '(( (rm -rf /tmp/x) ))'                    '#838: rm -rf inside real arithmetic parens was not judged'
 allow "$WORK" 'echo $((1<<2)) $((3>>1))'                 '#838: two arithmetic shifts were blocked'
+# Arithmetic has no comments; `#` there is a number base. A substitution
+# after it still runs.
+block "$WORK" '(( 1 #$(rm -rf /tmp/x) ))'                '#838: a # inside ((...)) hid a substitution'
+block "$WORK" 'echo $(( 1 #$(rm -rf /tmp/x) ))'          '#838: a # inside $((...)) hid a substitution'
+block "$WORK" 'echo "$(( 1 #$(rm -rf /tmp/x) ))"'        '#838: a # inside a double-quoted $((...)) hid a substitution'
+block "$WORK" '(( 1 #`rm -rf /tmp/x` ))'                 '#838: a # and backticks inside ((...)) were not treated as undecidable'
+block "$WORK" 'for (( i=0 #$(rm -rf /tmp/x); i<1; i++ )); do :; done' '#838: a # inside for ((...)) hid a substitution'
+block "$WORK" '(( 1 #"$(rm -rf /tmp/x)" ))'              '#838: a quoted substitution after # inside ((...)) was not blocked'
+block "$WORK" '(( 1 #"x" $(rm -rf /tmp/x) ))'            '#838: a quote inside ((...)) was not treated as undecidable'
+block "$WORK" 'echo $[ 1 #$(rm -rf /tmp/x) ]'            '#838: a substitution inside $[...] was not judged'
+allow "$WORK" 'echo $(( 16#ff ))'                        '#838: a base-16 number in arithmetic was read as a comment'
+allow "$WORK" '(( (1+2)*3 ))'                            '#838: grouping parens in arithmetic were blocked'
+allow "$WORK" 'echo $[ 1 + 2 ]'                          '#838: plain $[...] arithmetic was blocked'
+
+# zsh spellings that run a command: precommand modifiers, repeat, always,
+# a brace body after [[ ]], =cmd, and code taken from a word.
+block "$WORK" 'noglob rm -rf /tmp/x'                     '#838: rm -rf behind zsh noglob was not blocked'
+block "$WORK" 'nocorrect rm -rf /tmp/x'                  '#838: rm -rf behind zsh nocorrect was not blocked'
+block "$WORK" '- rm -rf /tmp/x'                          '#838: rm -rf behind the zsh - modifier was not blocked'
+block "$WORK" 'repeat 1 rm -rf /tmp/x'                   '#838: rm -rf behind zsh repeat was not blocked'
+block "$WORK" '{ :; } always { rm -rf /tmp/x }'          '#838: rm -rf in a zsh always block was not blocked'
+block "$WORK" 'if [[ 1 ]] { rm -rf /tmp/x; }'            '#838: rm -rf in a zsh [[ ]] { } body was not blocked'
+block "$WORK" '=rm -rf /tmp/x'                           '#838: zsh =rm was not read as rm'
+block "$WORK" "echo *(e:'rm -rf /tmp/x':)"               '#838: a zsh (e:...:) glob qualifier was not treated as undecidable'
+block "$WORK" 'echo *(+nuke)'                            '#838: a zsh (+fn) glob qualifier was not treated as undecidable'
+block "$WORK" "x='\$(rm -rf /tmp/x)'; echo \${(e)x}"     '#838: zsh ${(e)x} was not treated as undecidable'
+block "$WORK" "x='\$(rm -rf /tmp/x)'; echo \${x@P}"      '#838: bash ${x@P} was not treated as undecidable'
+allow "$WORK" 'diff <(sort a.example) <(sort b)'         '#838: a process substitution was taken for a glob qualifier'
+allow "$WORK" "x='a[\$(rm -rf /tmp/x)]'; (( x ))"        '#838 limit: an array subscript inside a variable is not followed'
 allow "$WORK" 'x=$(( $(wc -l < notes.txt) + 1 ))'        '#838: a harmless substitution inside arithmetic was blocked'
 # bash 3.2 ends a heredoc inside $(...) at `EOF)`, later versions do not.
 block "$WORK" "$(printf "x=\$(cat <<'EOF'\nhi\nEOF)\nrm -rf /tmp/x\ny=\$(cat <<'EOF'\nEOF\n)")" \

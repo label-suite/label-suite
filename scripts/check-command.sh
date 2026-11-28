@@ -242,6 +242,7 @@ function matchGroup(text, open, openCh, closeCh, what, shell) {
     const d = text[k];
     if (d === '\\') { k += 2; continue; }
     if (d === "'" || d === '"' || d === '`' || (d === '$' && text[k + 1] === "'")) { k = skipQuoted(text, k); continue; }
+    if (shell && d === '$' && text[k + 1] === '[') { k = dollarBracket(text, k).end; continue; }
     if (shell && k !== open && d === '(' && text[k + 1] === '(') {
       const e = arithEnd(text, k);
       if (e >= 0) { k = e + 1; continue; }
@@ -265,14 +266,15 @@ const matchBrace = (t, o) => matchGroup(t, o, '{', '}', '${ 沒有對應的 }，
 // `((` at text[open] is arithmetic only when the inner `(` closes right
 // before the outer one, `((...))`. Otherwise, as in `((cmd) )` or
 // `((a);(b))`, the shell reads nested subshells. Returns the outer close, or
-// -1. A region holding a quote, backtick or backslash is never arithmetic
-// here: zsh finds the closing parens without regard to quotes and bash does
-// not, so where they could disagree it is read as subshells and judged.
+// -1. A region holding a quote, backtick or backslash is undecidable: zsh
+// finds the closing parens without regard to quotes and bash does not, so
+// the two shells can disagree on what runs.
+const ARITH_QUOTED = '(( 或 $[ 裡有引號、反引號或反斜線，bash 與 zsh 讀法不同，無法切詞';
 function arithEnd(text, open) {
   let depth = 0, inner = -1;
   for (let k = open; k < text.length; k += 1) {
     const d = text[k];
-    if (d === "'" || d === '"' || d === '`' || d === '\\') return -1;
+    if (d === "'" || d === '"' || d === '`' || d === '\\') throw new ParseError(ARITH_QUOTED);
     if (d === '(') depth += 1;
     else if (d === ')') {
       depth -= 1;
@@ -281,6 +283,24 @@ function arithEnd(text, open) {
     }
   }
   return -1;
+}
+
+// `$[...]`, the old spelling of `$((...))`, opening at text[i].
+function dollarBracket(text, i) {
+  let depth = 0;
+  for (let k = i + 1; k < text.length; k += 1) {
+    const d = text[k];
+    if (d === "'" || d === '"' || d === '`' || d === '\\') throw new ParseError(ARITH_QUOTED);
+    if (d === '[') depth += 1;
+    else if (d === ']') { depth -= 1; if (depth === 0) return { end: k + 1, inner: text.slice(i + 2, k) }; }
+  }
+  throw new ParseError('$[ 沒有對應的 ]，無法切詞');
+}
+
+// zsh's ${(e)...} flag and bash's ${x@P} evaluate the value as code.
+function checkBraceFlags(inner) {
+  if (/^\([^)]*e/.test(inner)) throw new ParseError('zsh 的 ${(e)…} 會把內容當程式碼展開，無法靜態分析');
+  if (/@P$/.test(inner)) throw new ParseError('bash 的 ${…@P} 會把內容當提示字串展開並執行命令替換，無法靜態分析');
 }
 
 // `$(...)` opening at text[i]. `$((...))` is arithmetic, not a command.
@@ -302,7 +322,12 @@ function scanExpansions(text, nested) {
       nested.push(r.arith ? { text: r.inner, arith: true } : r.inner);
       k = r.end; continue;
     }
-    if (d === '$' && text[k + 1] === '{') { const e = matchBrace(text, k + 1); scanExpansions(text.slice(k + 2, e), nested); k = e + 1; continue; }
+    if (d === '$' && text[k + 1] === '[') { const r = dollarBracket(text, k); nested.push({ text: r.inner, arith: true }); k = r.end; continue; }
+    if (d === '$' && text[k + 1] === '{') {
+      const e = matchBrace(text, k + 1);
+      checkBraceFlags(text.slice(k + 2, e));
+      scanExpansions(text.slice(k + 2, e), nested); k = e + 1; continue;
+    }
     if (d === '`') { const r = readBacktick(text, k + 1); nested.push(r.inner); k = r.end; continue; }
     k += 1;
   }
@@ -338,6 +363,7 @@ function lexBash(text, arith) {
   };
   const substBrace = (i) => {
     const e = matchBrace(text, i + 1);
+    checkBraceFlags(text.slice(i + 2, e));
     const before = s.nested.length;
     scanExpansions(text.slice(i + 2, e), s.nested);
     const tok = s.t();
@@ -345,6 +371,13 @@ function lexBash(text, arith) {
     if (s.nested.length > before) tok.subst = true;
     tok.value += text.slice(i, e + 1);
     return e + 1;
+  };
+  const substBracket = (i) => {
+    const r = dollarBracket(text, i);
+    s.nested.push({ text: r.inner, arith: true });
+    s.t().literal = false;
+    s.tok.value += text.slice(i, r.end);
+    return r.end;
   };
   const substTick = (i) => {
     const r = readBacktick(text, i + 1);
@@ -374,6 +407,7 @@ function lexBash(text, arith) {
       }
       if (c === '$' && text[i + 1] === '(') { i = substParen(i); continue; }
       if (c === '$' && text[i + 1] === '{') { i = substBrace(i); continue; }
+      if (c === '$' && text[i + 1] === '[') { i = substBracket(i); continue; }
       if (c === '`') { i = substTick(i); continue; }
       if (c === '$') s.tok.literal = false;
       s.tok.value += c; i += 1; continue;
@@ -392,9 +426,11 @@ function lexBash(text, arith) {
     if (c === '"') { s.t(); quote = true; i += 1; continue; }
     if (c === '$' && text[i + 1] === '(') { i = substParen(i); continue; }
     if (c === '$' && text[i + 1] === '{') { i = substBrace(i); continue; }
+    if (c === '$' && text[i + 1] === '[') { i = substBracket(i); continue; }
     if (c === '`') { i = substTick(i); continue; }
     if (c === '$') { s.t().literal = false; s.tok.value += c; i += 1; continue; }
-    if (c === '#' && s.tok === null) { while (i < n && text[i] !== '\n') i += 1; continue; }
+    // Arithmetic has no comments: `#` there is a base, as in 16#ff.
+    if (!arith && c === '#' && s.tok === null) { while (i < n && text[i] !== '\n') i += 1; continue; }
     if (!arith && c === '<' && text[i + 1] === '<') {
       if (text[i + 2] === '<') { s.t().value += '<<<'; i += 3; continue; }   // a here-string
       s.endTok(); i = readHeredocOp(i + 2); continue;
@@ -408,6 +444,14 @@ function lexBash(text, arith) {
       const e = arithEnd(text, i);
       s.nested.push({ text: text.slice(i + 2, e - 1), arith: true });
       s.endCmd(); i = e + 1; continue;
+    }
+    if (c === '(' && s.tok !== null && !/[<>=]$/.test(s.tok.value)) {
+      // A paren touching a word: zsh glob qualifiers `*(e:...:)` and
+      // `*(+fn)` run code taken from the word.
+      const inner = text.slice(i + 1, matchParen(text, i));
+      if (/(?:^|[^\\])(?:e[^\w\s|)]|\+[A-Za-z_])/.test(inner)) {
+        throw new ParseError('zsh 的 glob 限定式 (e:…:) 或 (+…) 會執行程式碼，無法靜態分析');
+      }
     }
     if (';&|()'.includes(c)) { s.endCmd(); i += 1; continue; }
     if (c === ' ' || c === '\t' || c === '\r') { s.endTok(); i += 1; continue; }
@@ -614,7 +658,8 @@ function delegate(shell, parts, what, depth) {
   nest(shell, parts.map((p) => p.value).join(' '), depth);
 }
 
-const BASH_RESERVED = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{']);
+// Includes zsh's `always` and a `}` that has more words after it.
+const BASH_RESERVED = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', '}', 'always']);
 function judgeBash(tokens, depth, arith) {
   tokens = tokens.slice();
   for (;;) {
@@ -626,6 +671,13 @@ function judgeBash(tokens, depth, arith) {
     break;
   }
   if (tokens[0].subst && !arith) { undecidable('命令位置本身是命令替換'); return; }
+  // zsh: `if [[ ... ]] { cmd }` runs what follows the condition.
+  if (tokens[0].literal && tokens[0].value === '[[') {
+    const close = tokens.findIndex((t) => t.value === ']]');
+    if (close >= 0 && close + 1 < tokens.length) { judgeBash(tokens.slice(close + 1), depth, arith); return; }
+  }
+  // zsh: `=cmd` expands to the path of cmd.
+  if (tokens[0].literal && /^=./.test(tokens[0].value)) tokens[0] = { ...tokens[0], value: tokens[0].value.slice(1) };
   judgeProgram(tokens, 'bash', depth);
 }
 
@@ -663,6 +715,7 @@ const WRAPPERS = {
   doas: { value: ['-u', '-C'] },
   env: { value: ['-u', '-C', '--unset', '--chdir'], assign: true, split: true },
   command: {}, builtin: {}, nohup: {}, exec: { value: ['-a'] },
+  noglob: {}, nocorrect: {}, '-': {}, repeat: { skip: 1 },        // zsh
   time: { value: ['-f', '-o', '--format', '--output'] },
   nice: { value: ['-n', '--adjustment'] },
   timeout: { value: ['-s', '-k', '--signal', '--kill-after'], skip: 1 },
@@ -944,7 +997,7 @@ fi
 # The forms this analyser leaves alone on purpose. Each is either dynamic,
 # so no string analysis can see the command, or another program's own
 # behaviour; agent-hook-contract.mdx lists the same forms.
-LIMITS="刻意不涵蓋：命令位置的變數展開（\$RM -rf 或 & \$cmd 這類）、alias 與函式的間接呼叫、經 stdin 或腳本檔交給 shell 的命令（| bash、powershell -File、-Command -）、-EncodedCommand 以外的編碼、Start-Process 等以參數轉交的程式，以及 find -delete、git clean 這類其他刪除途徑。"
+LIMITS="刻意不涵蓋：命令位置的變數展開（\$RM -rf 或 & \$cmd 這類）、alias 與函式的間接呼叫、經 stdin 或腳本檔交給 shell 的命令（| bash、powershell -File、-Command -）、-EncodedCommand 以外的編碼、Start-Process 等以參數轉交的程式、bash 在算術式裡對變數內容中陣列下標的求值（例如 x='a[\$(...)]' 之後的 (( x ))），以及 find -delete、git clean 這類其他刪除途徑。"
 
 verdict=0
 while IFS=$'\x1f' read -r kind rule detail; do
