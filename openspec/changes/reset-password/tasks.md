@@ -70,10 +70,10 @@
 
 ## 10. 整合驗證
 
-- [ ] 10.1 後端整體：工作區乾淨的狀態下執行後端靜態檢查（lint-imports、ruff check、ruff format --check、mypy --strict）、後端兩輪測試（SQLite 回報 skipped 數，PostgreSQL 為 0 skipped），以及 SQLite 與 PostgreSQL 各一次 `uv run alembic upgrade head && uv run alembic downgrade base && uv run alembic upgrade head`；全部以 0 結束，結果附進 PR [@backend-developer]
-- [ ] 10.2 契約與資料文件：執行後端契約漂移（`export_openapi` 後 `openapi.json` 與 `docs/diagrams/architecture/api.openapi.json` 無差異）、`pnpm check:er`、`pnpm check:specs`；全部以 0 結束，`openapi.json` 的 operation 與 `api-contract.md` §端點總覽 逐列相符（13 個 operation，新增 3 個） [@backend-developer]
-- [ ] 10.3 前端整體與 e2e：執行前端全套（lint、typecheck、test、build）、前端契約漂移（Orval 重新產生後 `frontend/src/api/generated` 無差異）、`pnpm --filter e2e test:static` 與完整的 `pnpm --filter e2e test`（含收信替身的重設旅程、受邀者與過期連結、註冊旅程與 #719 移交的旅程）；全部以 0 結束，結果附進 PR [@frontend-developer]
-- [ ] 10.4 semgrep：在最後一個實作 commit 上以 docker `semgrep/semgrep:1.186.0` 執行 CI `semgrep` job 的三個步驟（`semgrep --test .semgrep/`、`label-suite.yml` 掃 `backend/ frontend/ e2e/`、`test-boundaries.yml` 加 `--x-ignore-semgrepignore-files` 掃 `backend/`），三步都 0 findings 且以 0 結束，輸出附進 PR [@backend-developer]
+- [x] 10.1 後端整體：工作區乾淨的狀態下執行後端靜態檢查（lint-imports、ruff check、ruff format --check、mypy --strict）、後端兩輪測試（SQLite 回報 skipped 數，PostgreSQL 為 0 skipped），以及 SQLite 與 PostgreSQL 各一次 `uv run alembic upgrade head && uv run alembic downgrade base && uv run alembic upgrade head`；全部以 0 結束，結果附進 PR [@backend-developer]
+- [x] 10.2 契約與資料文件：執行後端契約漂移（`export_openapi` 後 `openapi.json` 與 `docs/diagrams/architecture/api.openapi.json` 無差異）、`pnpm check:er`、`pnpm check:specs`；全部以 0 結束，`openapi.json` 的 operation 與 `api-contract.md` §端點總覽 逐列相符（13 個 operation，新增 3 個） [@backend-developer]
+- [x] 10.3 前端整體與 e2e：執行前端全套（lint、typecheck、test、build）、前端契約漂移（Orval 重新產生後 `frontend/src/api/generated` 無差異）、`pnpm --filter e2e test:static` 與完整的 `pnpm --filter e2e test`（含收信替身的重設旅程、受邀者與過期連結、註冊旅程與 #719 移交的旅程）；全部以 0 結束，結果附進 PR [@frontend-developer]
+- [x] 10.4 semgrep：在最後一個實作 commit 上以 docker `semgrep/semgrep:1.186.0` 執行 CI `semgrep` job 的三個步驟（`semgrep --test .semgrep/`、`label-suite.yml` 掃 `backend/ frontend/ e2e/`、`test-boundaries.yml` 加 `--x-ignore-semgrepignore-files` 掃 `backend/`），三步都 0 findings 且以 0 結束，輸出附進 PR [@backend-developer]
 
 ## 範圍外（另案處理，不在本 change 實作）
 
