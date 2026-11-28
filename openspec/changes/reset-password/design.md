@@ -7,7 +7,7 @@
 - 後端分層、元件、三個請求的步驟與交易、序列圖、資料模型、權限檢查點：`system-design.md`
 - 端點欄位、錯誤碼、遮蔽、信中連結與用途標記：`api-contract.md`
 - 路由、元件樹、資料來源、畫面狀態、i18n 字串、無障礙：`ui-design.md`
-- 規格需求的決議（01-03 Q12–Q19）、維護者層級決議 Q8–Q10 與技術預設 D1–D23：`clarification.md`
+- 規格需求的決議（01-03 Q12–Q19）、維護者層級決議 Q8–Q10 與技術預設 D1–D24：`clarification.md`（D15 已由 D24 取代）
 
 上游四份寫於 clarification 之前，凡標「SA #N 暫用值」「暫定（SA #N）」「T 建議」的地方，一律以 clarification 的決議為準；兩者相同的不再註明，不同的列在 [D1](#d1-上游暫用值依-clarification-定案)。
 
@@ -52,7 +52,8 @@
 
 - 依賴工廠 `get_password_reset_service` 從 `request.app.state` 取得 `mail_service` 與 `settings.public_base_url`，組好 `PasswordResetMailComposer` 與 `PasswordResetPolicy` 再注入；`get_password_link_service` 注入 `SessionService` 與 `PasswordHasher`。service 不讀 `app.state`，單元測試直接以替身建構（同 self-register D1）
 - `PasswordResetPolicy` 的值：`link_ttl` 30 分鐘（01-03 Q1）、`max_per_window` 5、`window` 1 小時（01-03 Q17；01-05 Q3）。不做成環境變數：規格定的是業務規則，不是部署選項
-- `PasswordLinkPurpose = Literal["reset", "invite"]` 同時是 schema 的型別與 `account_password_token.purpose` 的 CHECK 值，兩處以同一個常數元組產生，避免分歧
+- 計次的邊界：`window_start(now) = now - window`，`count_since` 只數 `created_at > window_start` 的列，`purge_before` 刪 `created_at <= window_start` 的列；恰好一小時前的那筆不再計入，對應 `specs/password-reset`「一小時後恢復受理」的「滿一小時」
+- 用途的常數元組放在 `app/modules/account/schemas.py`：`PasswordLinkPurpose = Literal["reset", "invite"]` 與由它取出的 `PASSWORD_LINK_PURPOSES`（`typing.get_args`）定義在同一處；schema 的型別用前者，`models.py` 的 `account_password_token.purpose` CHECK 值 import 後者。`schemas` 是模組分層的最底層（`backend/pyproject.toml`「Module layers」），`models` 引用它不違反分層；兩處不各寫一份字面值，避免分歧
 
 替代方案：把申請與兌換放進同一個 `PasswordResetService`。不採用：檢查與兌換同時服務受邀連結（01-03 Q6），與「申請重設」是兩件事，`system-design.md` §元件清單 已分開。
 
@@ -76,7 +77,7 @@
 | router 單元測試（`backend/tests/unit/`）             | 以記錄呼叫的 `MailService` 替身組 app，斷言 `enqueue` 在 router 回傳回應之後才被呼叫（以 `BackgroundTasks` 執行前後的呼叫紀錄比對），且沒有帳號時 `add_task` 照樣被呼叫一次                                                                                   |
 | 整合測試（`backend/tests/integration/`，兩種資料庫） | 以真實端點送出有帳號與沒有帳號的 Email，斷言回應 body 除 `timestamp`、`traceId` 外位元組相同；寄出的信以 `tests/support/mail.py` 的 `PublishSpy`（替換第三方 `kombu.Producer.publish`，testing-agent-rules T6）攔下；時間以 service 的可注入 `now` 驗，不睡眠 |
 
-整合測試**不得** monkeypatch `app` 底下的任何物件、**不得**寫 `app.dependency_overrides`（`.semgrep/test-boundaries.yml`）；要讓某一步失敗（例如 `specs/password-reset`「改動中途失敗全部回到原狀」）時，在單元測試以替身建構 service，或在整合測試直接以 service 建構子注入一個會丟例外的協作者（`test_registration_submit_timing.py` 的寫法），不經 app。
+整合測試**不得** monkeypatch `app` 底下的任何物件、**不得**寫 `app.dependency_overrides`（`.semgrep/test-boundaries.yml`）。要讓某一步失敗時，在整合測試直接以 service 建構子注入一個會丟例外的協作者（`test_registration_submit_timing.py` 的寫法），不經 app。`specs/password-reset`「改動中途失敗全部回到原狀」照這個寫法以**兩種資料庫的整合測試**驗：直接建構 `PasswordLinkService`，注入一個 `revoke_all` 會丟例外的 `SessionService`（其餘協作者用真的），呼叫 `redeem` 確認例外往上丟，再以另一個 session 經真實的 repository 讀回帳號的密碼雜湊與 `credential_version`、這條連結的 `used_at`／`invalidated_at`、帳號原本的登入狀態，三者都與呼叫前相同。只用單元測試的替身驗不出交易真的回滾，所以不以單元測試代替。
 
 替代方案：量兩條路的回應時間分佈。不採用：CI 上不穩定，且 clarification D5 已定不量時間。
 
@@ -120,7 +121,8 @@
 依 clarification Q10：開頁檢查沒有回應時的重試狀態照 `ui-design.md` UQ-3 與 §畫面狀態「重設頁：連結檢查」的「檢查沒有回應」「重試中」兩列實作，畫面以維護者確認的 artifact 為準（https://claude.ai/artifact/6Hb2kG6X8mLkMKBUqF6jN4）。為了讓「確認前不合併」只卡住這一塊：
 
 - `useResetPasswordController` 的結果型別在主要 task 就包含 `checking | ready | unusable | unavailable | success` 五種；主要 task 先讓 `unavailable` 顯示 `OneTimeLinkRetryPanel`（改名與「句子由呼叫端傳入」是共用元件的重構，落地頁同時改用，不屬 Q10 範圍）
-- 重試狀態的元件測試、副標「連結尚未確認」（`resetPassword.subtitlePending`）的最終文案、版面細節與 `specs/password-reset`「開頁檢查沒有回應時可以重試」三條 Scenario 的驗收，放在 `tasks.md` 一個標明「Q10，待維護者確認 artifact」的獨立 task
+- 重試狀態的元件測試、副標「連結尚未確認」（`resetPassword.subtitlePending`）的最終文案、版面細節與 `specs/password-reset`「開頁檢查沒有回應時可以重試」四條 Scenario 的驗收，放在 `tasks.md` 一個標明「Q10，待維護者確認 artifact」的獨立 task
+- 重試狀態不分連結種類，卡片標題與頁籤一律用重設的「重設密碼」（clarification D24）；所以 artifact 的 R3（受邀者標題的重試狀態）不需要，維護者只確認 R1、R2、R4
 - 那個 task 的勾選條件包含「維護者已在 Issue #724 確認 artifact」；主 session 合併前必須核對它已勾選，其餘 task 照常實作、審查與驗收
 
 替代方案：Q10 確認前完全不做重試狀態，檢查沒有回應時暫時顯示失效面板。不採用：會讓連結其實可用的人去重新申請、反而把連結作廢（`ui-design.md` UQ-3 理由），而且之後要改 controller 的分流。
@@ -142,7 +144,8 @@
 - 申請成功句用「若此電子郵件已註冊，重設連結已寄出，請查收信箱。」（01-03 Q19）；沒有 A6「申請次數過多」狀態（01-03 Q17）
 - 受邀者文案照 01-03 Q14、Q15；所有裝置那一句照 01-03 Q16；確認欄切換鈕「顯示確認密碼／隱藏確認密碼」（clarification D22）、前置圖示 `Lock`（D23）
 - `RESET_REQUEST_PATH` 從 `features/auth/index.ts` 匯出，新增 `RESET_PASSWORD_PATH = "/account/reset-password"`；兩條路由包在 `PublicOnlyRoute`（clarification D10）
-- 讀連結值的函式與 512 字元上限從 `use-verify-email-controller.ts` 抽成 `features/auth/one-time-link-token.ts`，多讀一個 `purpose`；落地頁改用它，行為不變（既有測試不改斷言照樣通過）
+- 讀連結值的函式與 512 字元上限從 `use-verify-email-controller.ts` 抽成 `features/auth/one-time-link-token.ts`，只讀 `token`、不讀 fragment 的其他值；落地頁改用它，行為不變（既有測試不改斷言照樣通過）
+- 文案的種類只由檢查回應決定（clarification D24，取代 D15；`api-contract.md` §共用約定「信中連結」、`ui-design.md` UQ-1）：`set-password-variant.ts` 只在結果為 `ready`（及之後的送出中、`success`）時讀檢查或設定回應的 `purpose`；`checking`、`unavailable`、`unusable` 三種結果一律回重設的鍵（`resetPassword.title`、`resetPassword.pageName`），不論連結原本是哪一種。替代方案：網址片段帶 `&purpose=invite` 讓未確認狀態也顯示受邀標題（原 D15）。不採用：失效時依標記顯示不同標題，等於把連結的種類透露給持有人，違反 01-03 §資料欄位「連結不能用時畫面不分種類」
 - `verify-retry-panel.tsx` 改名為 `one-time-link-retry-panel.tsx`（`OneTimeLinkRetryPanel`），句子改由呼叫端傳入（型別限 `FormErrorSentence`）；`FormErrorBanner` 的 `FormErrorSentence` 加兩個鍵；`StatePanelAction` 加選填的前置圖示
 - 兩欄檢查放 `features/auth/set-password-rules.ts`，密碼組成直接 import `register-rules.ts` 的 `passwordMeetsPolicy` 與 `MAX_PASSWORD_LENGTH`
 - `design/` 底下沒有任何檔案引用 `verify-retry-panel.tsx`，改名不必動 `design/`；`frontend-routes.mdx` 已在規劃階段寫成 `OneTimeLinkRetryPanel`，實作後只校正
@@ -151,8 +154,8 @@
 
 依 clarification D6 與 `system-design.md` T8：
 
-- `e2e/shared/account_db.py` 加兩個指令：`invite`（建一個沒有本地密碼、啟用的帳號並寫一列 `purpose="invite"`、24 小時的連結，標準輸出回 JSON：Email 與權杖原文）與 `expire-link`（把指定帳號所有未用的連結的 `expires_at` 移到現在之前）；模組 docstring 的「never mints a token」改成「不發登入 cookie；一次性連結列只供設定密碼頁的旅程」
-- 新增 `e2e/account/forgot-password.spec.ts`（#719 移交的「點忘記密碼前往重設」、申請頁的通用訊息、沒有帳號時不寄信）與 `e2e/account/reset-password.spec.ts`（從收信替身取連結走完重設、再開同一條連結看到失效面板、受邀者連結、過期連結）；沿用 #723 的收信替身與 fixture，不新增 `webServer`
+- `e2e/shared/account_db.py` 加兩個指令：`invite`（建一個沒有本地密碼、啟用的帳號並寫一列 `purpose="invite"`、24 小時的連結，標準輸出回 JSON：Email 與權杖原文）與 `expire-link`（以 `--purpose reset|invite` 建一個新的啟用帳號，並**新寫一列** `expires_at` 已在現在之前、`used_at` 與 `invalidated_at` 為空的連結，標準輸出同樣回 Email 與權杖原文）。不改既有列的 `expires_at`：資料表字典把這一欄標為寫入後不可改；每次建新帳號也避開部分唯一索引 `(user_id) WHERE used_at IS NULL AND invalidated_at IS NULL` 與既有的未用連結相撞；模組 docstring 的「never mints a token」改成「不發登入 cookie；一次性連結列只供設定密碼頁的旅程」
+- 新增 `e2e/account/forgot-password.spec.ts`（#719 移交的「點忘記密碼前往重設」、申請頁的通用訊息、沒有帳號時不寄信）與 `e2e/account/reset-password.spec.ts`（從收信替身取連結走完重設、再開同一條連結看到失效面板、受邀者連結、過期的重設與受邀者連結；後兩者斷言卡片標題與瀏覽器標題都是「重設密碼」）；沿用 #723 的收信替身與 fixture，不新增 `webServer`
 - 旅程從信的純文字內文取連結，只取路徑與 fragment 以相對路徑開啟（`e2e-testing`「位址設定只集中在一處」）；只用條件式等待
 
 ### D15 避開 hardcoded-secret 規則的字面形狀

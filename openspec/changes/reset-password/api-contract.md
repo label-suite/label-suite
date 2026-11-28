@@ -29,7 +29,7 @@ operationId 由 `generate_operation_id` 依「method 加 `/api/v1` 之後最後�
 
 **只收 JSON**：三個 `POST` 的 body 一律 `Content-Type: application/json`，讓跨站表單送不出、`fetch` 必定觸發 CORS 預檢；其他 Content-Type 回 `422 VALIDATION_FAILED`。
 
-**未知欄位**：request body 繼承 `RequestModel`，只收 camelCase、未宣告的欄位回 `422`（`extra_forbidden`）。**前端不得送 `confirmPassword`**：確認密碼只在前端比對（字典 §`account` 組不進表的推導值）；也不得送用途標記 `purpose`。三個端點都沒有 query 參數，送了會被忽略，不支援。
+**未知欄位**：request body 繼承 `RequestModel`，只收 camelCase、未宣告的欄位回 `422`（`extra_forbidden`）。**前端不得送 `confirmPassword`**：確認密碼只在前端比對（字典 §`account` 組不進表的推導值）；也不得送 `purpose`。三個端點都沒有 query 參數，送了會被忽略，不支援。
 
 **CSRF**：`createPasswordResetRequest` 照預設——請求帶著 access cookie 時要帶 `X-CSRF-Token`（前端 mutator 自動帶），沒有 access cookie 的訪客不驗。`createPasswordLinkCheck`、`createPasswordLinkRedemption` 加進 `CsrfMiddleware` 的放行清單（T5），理由同 `createRegistrationVerification`。
 
@@ -39,11 +39,11 @@ operationId 由 `generate_operation_id` 依「method 加 `/api/v1` 之後最後�
 
 **通用錯誤**：每個端點另外可能回父 router 宣告的 `404`、`405`、`406`、`500`，下面各段不重列。
 
-**信中連結與用途標記（UQ-1、T7）**：
+**信中連結（D24）**：連結一律不帶 `purpose`，種類只由 `createPasswordLinkCheck` 的回應決定：
 
 - 重設連結：`{PUBLIC_BASE_URL}/account/reset-password#token=<token>`
-- 受邀者的設定密碼連結（由 #728 產生）：`{PUBLIC_BASE_URL}/account/reset-password#token=<token>&purpose=invite`
-- 沒有標記或值不認得時當成重設。標記與權杖一起從片段讀出、一起從網址清掉；**標記不送後端、後端也不讀**。連結能用時以 `createPasswordLinkCheck` 回的 `purpose` 為準；標記只在連結不能用、或檢查沒有回應時決定畫面標題，被竄改也只會換一組文案
+- 受邀者的設定密碼連結（由 #728 產生）：形式相同，同樣 `{PUBLIC_BASE_URL}/account/reset-password#token=<token>`，不帶任何標記
+- 前端只從片段讀出權杖並清掉網址。檢查中、檢查沒有回應、連結無法使用三種狀態一律用重設的字面文案；只有檢查回可用（回應帶 `purpose`）後才依 `purpose` 切成受邀者文案
 - 沒有設定寄信服務的部署，連結經伺服器的專用紀錄管道交給部署者；`PUBLIC_BASE_URL` 沒設時只有路徑加片段（SA #12 暫用值）。`PUBLIC_BASE_URL` 是環境變數，不是 API 欄位
 - 路由路徑 `/account/reset-password` 以 `ui-design.md` 為準
 
