@@ -231,7 +231,7 @@ classDiagram
 
 ### 最終失敗不新增表（Q3）
 
-最終失敗只寫一行不含內容的 log（`mailId`、`kind`、`outcome=failed`、`reason`），`ignore_result=True`，無 migration。spec delta 寫明寄信 task 對 B9「結果與失敗狀態寫進資料庫」「只傳識別資訊」的例外與理由；接受連結在 worker 取走前短暫停在 Redis（不發布埠、ack 後即刪、`argsrepr` 遮蔽、`ignore_result`）。出事時從 worker log 以 `mailId` 查，消費者要追蹤就自己存 `enqueue()` 回的 `mail_id`。
+最終失敗只寫一行不含內容的 log（`mailId`、`kind`、`outcome=failed`、`reason`），`ignore_result=True`，無 migration。spec delta 寫明寄信 task 對 B9「結果與失敗狀態寫進資料庫」「只傳識別資訊」的例外與理由；接受連結在 worker 取走前短暫停在 Redis（不發布埠、ack 後即刪、`ignore_result`；`argsrepr` 遮蔽只擋 header、事件與 log，`inspect` 仍讀得到原始參數，Q10）。出事時從 worker log 以 `mailId` 查，消費者要追蹤就自己存 `enqueue()` 回的 `mail_id`。
 
 捨棄：寄信紀錄表（多一張含 PII 的表、一次性連結落地）；各消費者以 `link_error` 回呼自己的資料（入口多一套回呼協定與跨模組 import 規則）。
 
@@ -471,7 +471,7 @@ sequenceDiagram
 做法：
 
 - 入口的錯誤型別都不帶文字，丟出時 `from None`。理由：Celery 自己的失敗紀錄格式是 `Task <name>[<id>] <description>: <exc>`，會印出例外的 `str()`；重試紀錄也會印 `Retry in 60s: <exc>`
-- `apply_async` 帶 `argsrepr="()"`、`kwargsrepr="{redacted}"`：Celery 在 DEBUG 等級的 `Received task` 紀錄、`celery inspect active` 與事件裡用的是這兩個欄位，不是原始參數
+- `apply_async` 帶 `argsrepr="()"`、`kwargsrepr="{redacted}"`：task 訊息的 header、事件與 Celery 在 DEBUG 等級的 `Received task` 紀錄都只用這兩個欄位，不印原始參數。**但 `celery inspect active`（未帶 `safe`）、`inspect scheduled`、`inspect reserved` 讀的是原始參數，會印出收件者、主旨與一次性連結**（acceptance-verifier 2026-11-28 以 Celery 5.7.0 實測）。這是 clarification Q3、Q10 已接受的風險：能下 inspect 的人必須能進容器或連上 Redis（Redis 不對外發布埠），本來就讀得到佇列中的明文；關掉 remote control 會連帶重做 worker healthcheck 與 CI 的 `inspect ping`，所以不採用
 - `ignore_result=True`：task 不回傳值，result backend 不存任何寄信資料；Celery 的 `succeeded in …s: None` 也就只印 `None`
 - worker 設 `worker_hijack_root_logger=False`，在 `setup_logging` signal 呼叫既有的 `configure_logging`，worker 的紀錄與 API 一樣經 `KeyValueFormatter`（第三方帶 `exc_info` 時只寫 `excType`）
 - `httpx` 的 logger 在 INFO 會印出請求的 URL（`HTTP Request: POST https://api.resend.com/emails "HTTP/1.1 200 OK"`），不含金鑰與本文；比照 `sqlalchemy` 把 `httpx`、`httpcore` 加進 `PINNED_WARNING_LOGGERS`，`LOG_LEVEL=DEBUG` 時也不會印出標頭（DEBUG 的 `httpcore` 會寫送出的標頭，含 `Authorization`）
@@ -573,16 +573,16 @@ worker 是唯一讀測試集答案的程序（S6），寄信 task 與之後的�
 
 以下是 sd 新增的題目；全部已在 `clarification.md` 決議或定案，沒有待決。
 
-| #   | 結論                                                                                                                                                                       | 出處                     |
-| :-- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------- |
-| T1  | 已決議：寄信 task 放入口套件 `app/mail/tasks.py`；B3、B9 的適用路徑文字隨本卡修正。捨棄：`app/modules/mail/`、`app/core/`                                                  | clarification Q8         |
-| T2  | 已定案：新增 `WorkerSettings`，worker 不要求 `CORS_ALLOWED_ORIGINS`、`AUTH_SECRET`                                                                                         | clarification 技術預設表 |
-| T3  | 已決議：`celery`、`kombu`、`redis` 歸一般套件，不新增 B12 入口；`ENTRY_THIRD_PARTY[MAIL]` 維持禁止 `resend`、`smtplib`、`aiosmtplib`。捨棄：把背景工作列為 B12 第 8 項入口 | clarification Q7         |
-| T4  | 已決議：接受連結在 worker 取走前短暫停在 Redis（不發布埠、ack 後即刪、`argsrepr` 遮蔽、`ignore_result`）；B9「只傳識別資訊」的例外寫進 spec delta。捨棄：把內容存進資料庫  | clarification Q3         |
-| T5  | 已決議：維持 ADR-003 D8 不另包 executor，以 socket 逾時 2 秒與發送重試上限壓住最壞情況；不觸發 D8 重新討論。捨棄：`enqueue` 一律包進 thread                                | clarification Q4         |
-| T6  | 已定案：router 不得 import `app.mail`；`app.mail` 不得 import `app.modules`；`app/worker.py` 列進三條入口契約與 `CHECKED_PACKAGES`                                         | clarification 技術預設表 |
-| T7  | 已定案：`--concurrency 2`，healthcheck 每 30 秒 `inspect ping`                                                                                                             | clarification 技術預設表 |
-| T8  | 已定案：CI `compose` 只驗 worker `inspect ping`；整封信經佇列的驗證交給第一個消費者的 e2e                                                                                  | clarification 技術預設表 |
-| T9  | 已定案：本卡不把 worker 放進 `dev.mjs`；Windows 走真佇列時用 `--pool=solo`，寫進 `local-development.mdx`                                                                   | clarification 技術預設表 |
-| T10 | 已定案：常駐文件由 apply 的 task 更新，排在實作群組最後一個 task 之前（見 §常駐文件異動）                                                                                  | clarification 技術預設表 |
-| T11 | 已決議：`httpx`、`httpcore` 的 logger 固定 `WARNING`（DEBUG 的 `httpcore` 會印出 `Authorization` 標頭）                                                                    | clarification Q5         |
+| #   | 結論                                                                                                                                                                                         | 出處                     |
+| :-- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------- |
+| T1  | 已決議：寄信 task 放入口套件 `app/mail/tasks.py`；B3、B9 的適用路徑文字隨本卡修正。捨棄：`app/modules/mail/`、`app/core/`                                                                    | clarification Q8         |
+| T2  | 已定案：新增 `WorkerSettings`，worker 不要求 `CORS_ALLOWED_ORIGINS`、`AUTH_SECRET`                                                                                                           | clarification 技術預設表 |
+| T3  | 已決議：`celery`、`kombu`、`redis` 歸一般套件，不新增 B12 入口；`ENTRY_THIRD_PARTY[MAIL]` 維持禁止 `resend`、`smtplib`、`aiosmtplib`。捨棄：把背景工作列為 B12 第 8 項入口                   | clarification Q7         |
+| T4  | 已決議：接受連結在 worker 取走前短暫停在 Redis（不發布埠、ack 後即刪、`ignore_result`；`argsrepr` 遮蔽不擋 `inspect`，Q10）；B9「只傳識別資訊」的例外寫進 spec delta。捨棄：把內容存進資料庫 | clarification Q3         |
+| T5  | 已決議：維持 ADR-003 D8 不另包 executor，以 socket 逾時 2 秒與發送重試上限壓住最壞情況；不觸發 D8 重新討論。捨棄：`enqueue` 一律包進 thread                                                  | clarification Q4         |
+| T6  | 已定案：router 不得 import `app.mail`；`app.mail` 不得 import `app.modules`；`app/worker.py` 列進三條入口契約與 `CHECKED_PACKAGES`                                                           | clarification 技術預設表 |
+| T7  | 已定案：`--concurrency 2`，healthcheck 每 30 秒 `inspect ping`                                                                                                                               | clarification 技術預設表 |
+| T8  | 已定案：CI `compose` 只驗 worker `inspect ping`；整封信經佇列的驗證交給第一個消費者的 e2e                                                                                                    | clarification 技術預設表 |
+| T9  | 已定案：本卡不把 worker 放進 `dev.mjs`；Windows 走真佇列時用 `--pool=solo`，寫進 `local-development.mdx`                                                                                     | clarification 技術預設表 |
+| T10 | 已定案：常駐文件由 apply 的 task 更新，排在實作群組最後一個 task 之前（見 §常駐文件異動）                                                                                                    | clarification 技術預設表 |
+| T11 | 已決議：`httpx`、`httpcore` 的 logger 固定 `WARNING`（DEBUG 的 `httpcore` 會印出 `Authorization` 標頭）                                                                                      | clarification Q5         |

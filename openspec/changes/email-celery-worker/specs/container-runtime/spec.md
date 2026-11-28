@@ -36,8 +36,8 @@
 
 #### Scenario: Redis 沒有對應的主機埠
 
-- **WHEN** Lite 編排已起，分別執行 `docker compose port redis 6379` 與 `docker compose port worker 6379`
-- **THEN** 兩個指令的輸出都為空，Redis 與 worker 沒有對應到任何主機埠
+- **WHEN** Lite 編排已起，分別對 `redis` 與 `worker` 容器執行 `docker inspect`，讀取 `HostConfig.PortBindings`
+- **THEN** 兩者的 `PortBindings` 都為空；若改以 `docker compose port redis 6379` 檢查，輸出 MUST NOT 是 `host:port` 形式（Compose 對宣告但未發布的埠可能印出 `invalid IP:0`），Redis 與 worker 沒有對應到任何主機埠
 
 #### Scenario: 非檔案路徑回前端頁面
 

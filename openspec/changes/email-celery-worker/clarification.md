@@ -116,6 +116,15 @@
 - **已回修**：`design.md`、`proposal.md` 的 Risks 改指本題；ADR-003 決策紀錄記一筆（tasks 排入）
 - **日期**：2026-11-28
 
+### Q10. Celery inspect 會顯示寄信工作的原始參數
+
+- **來源**：acceptance-verifier 2026-11-28 實測（Celery 5.7.0）
+- **問題**：`argsrepr`／`kwargsrepr` 遮蔽了訊息 header、事件與 log，但 `inspect active`（未帶 safe）、`inspect scheduled`、`inspect reserved` 讀原始參數，會印出收件者、主旨與一次性連結；設計原本以為 inspect 也看不到
+- **決議**：接受現況，改正文件。視為與 Q3 同一個已接受的風險：能下 inspect 的人必須能進容器或連上 Redis（Redis 不對外發布埠），本來就讀得到佇列中的明文
+- **理由**：關掉 remote control 會連帶重做 worker healthcheck 與 CI 的 `inspect ping`；改成佇列只傳識別碼會推翻 Q3
+- **已回修**：`design.md` D6、`system-design.md` §log 脫敏、`backend/app/mail/tasks.py` 的 `KWARGS_REPR` docstring、`docs/development/architecture.mdx`、`docs/diagrams/architecture/backend-modules.mdx`（寫明 inspect 會顯示參數，事件與 log 已遮蔽）
+- **日期**：2026-11-28
+
 ## 告知
 
 - **03-03 缺定義（SA 17）**：03-03 的 Email 邀請沒有定義「沒設寄信服務」與「寄不出」時的行為；不影響本卡，#766 動工前由維護者以 `spec-writing` 補
