@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Converts design/prototype/assets/tokens.css into the Design System Artifact's
-// project/tokens.json. Node 22 built-ins only.
+// project/tokens.json. Node 26 built-ins only.
 //
 //   node scripts/build-design-artifact-tokens.mjs             write tokens.json
 //   node scripts/build-design-artifact-tokens.mjs --check     verify tokens.json against tokens.css

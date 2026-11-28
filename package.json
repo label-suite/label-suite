@@ -2,6 +2,9 @@
   "name": "label-suite-workspace",
   "private": true,
   "packageManager": "pnpm@10.18.3",
+  "engines": {
+    "node": ">=26.0.0"
+  },
   "scripts": {
     "check:specs": "node scripts/check-specs.mjs docs",
     "check:flows": "node scripts/check-flows.mjs",

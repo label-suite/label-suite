@@ -25,6 +25,7 @@ tags: [architecture, fastapi, react, adr]
 | API client | Orval，見 [§API 契約](#api-契約) |
 | 測試 | pytest、Vitest 加 React Testing Library、Playwright |
 | 套件管理 | uv（Python）、pnpm（JavaScript） |
+| Node.js | 26（Active LTS）；版本單一來源是根目錄 `.nvmrc`，CI 的 `setup-node` 讀它，前端建置映像的主版本由測試斷言與它一致。只用於建置與開發（前端建置、pnpm、NoteCraft、E2E），不進 runtime：[ADR-005](adr/005-frontend-architecture.mdx) 的前端以靜態檔交給 Nginx（[ADR-008](adr/008-deployment-and-operations.mdx)）。Node 26 不附 corepack，pnpm 一律以 `npm install -g pnpm@<版本>` 安裝，版本取自 `packageManager` |
 | 部署 | Docker Compose 加 Nginx，前面可接 Cloudflare |
 
 :::note{title="目錄結構（目標）" collapsible}
@@ -550,3 +551,5 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 | 2026-11-28 | 寄信有當場寄與排入背景兩種寄法並存，共用同一個寄信入口與失敗分類；沒有設定寄信服務才印連結，設定了但寄不出回報給呼叫端（[§容器視圖](#容器視圖c4-第二層)、[§寄信的共用流程](#寄信的共用流程)、[§部署與維運](#部署與維運)） | 「信由 API 直接寄出還是送進 `default` 佇列由 worker 寄，本文沒有規定」 | [#756](https://github.com/label-suite/label-suite/issues/756)；email-celery-worker clarification Q1、Q2 |
 | 2026-11-28 | 寄信 task 不寫資料庫、參數是信件本身、不重查權限，最終失敗只留 log；佇列中的信隨 Redis 遺失時不重開 ADR-003 D8（[§寄信的共用流程](#寄信的共用流程)） | —（B9 原本沒有寄信 task 的例外） | [#756](https://github.com/label-suite/label-suite/issues/756)；email-celery-worker clarification Q3、Q9 |
 | 2026-11-28 | 兩層 Compose 一律有 `redis` 與 `worker`；`pnpm run dev` 與 e2e 預設在後端行程內執行背景工作，容器不得設，`DATABASE_URL` 有設時拒絕；寄信設定 `RESEND_API_KEY` 與 `MAIL_FROM` 全有或全無（[§部署與維運](#部署與維運)） | 「不得有 Redis 或 worker」的範圍排除寫法；`RESEND_API_KEY` 單獨決定有沒有設定寄信服務 | [#756](https://github.com/label-suite/label-suite/issues/756)；email-celery-worker clarification P1、Q6 |
+| 2026-11-28 | Node 主版本定為 26，版本單一來源為 `.nvmrc`；前端建置映像與本機都以 `npm install -g pnpm@<版本>` 安裝 pnpm（[§技術選型](#技術選型)） | 各 job 與映像各自寫死的 Node 版本（含兩個 Node 20 的 job），以及 `corepack enable pnpm` | [#827](https://github.com/label-suite/label-suite/issues/827)；node-major-upgrade clarification Q1、Q3 |
+| 2026-11-28 | 建置工具的全域安裝（Dockerfile 與本機的 `npm install -g pnpm@<版本>`）不屬於 `AGENTS.md` Hard Rule 3：它不寫入任何 `package.json` 或 lockfile，不是專案相依（[§技術選型](#技術選型)） | —（Hard Rule 3 字面上禁止 `npm install`，原本沒有解讀） | [#827](https://github.com/label-suite/label-suite/issues/827)；node-major-upgrade clarification Q2 |
