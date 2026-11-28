@@ -7,7 +7,7 @@
 // assertions here; this file currently covers C1, C2, C3, C4, C5, C6, C7, C8, C9, C10 and C11.
 // C7 includes the header comparison, the production browser check and the failure-only report upload.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -957,5 +957,67 @@ describe("hooks: three platforms, Windows under bash (#830)", () => {
     const suites = requireStep("hooks", /scripts\/tests\/\*-tests\.sh/);
     assert.ok(shim < suites, "the python3 shim must come before the suites that need it");
     assert.equal(job("hooks").steps[shim].if, "runner.os == 'Windows'");
+  });
+});
+
+describe("one Node major version from .nvmrc (#827)", () => {
+  const root = fileURLToPath(new URL("../../", import.meta.url));
+  const read = (path) => readFileSync(root + path, "utf8");
+  const readOptional = (path) => (existsSync(root + path) ? read(path) : null);
+  const nvmrc = () => read(".nvmrc").trim();
+  const manifests = ["package.json", "frontend/package.json", "e2e/package.json"];
+
+  test(".nvmrc is a bare major version number", () => {
+    assert.match(read(".nvmrc"), /^\d+\s*$/);
+  });
+
+  test("every setup-node step reads .nvmrc, with a checkout before it", () => {
+    let count = 0;
+    for (const [name, def] of Object.entries(workflow.jobs)) {
+      const steps = def.steps ?? [];
+      steps.forEach((step, i) => {
+        if (!String(step.uses ?? "").startsWith("actions/setup-node@")) return;
+        count += 1;
+        assert.equal(step.with?.["node-version-file"], ".nvmrc", `${name} must use .nvmrc`);
+        assert.equal(step.with?.["node-version"], undefined, `${name} must not pin node-version`);
+        const checkout = steps.findIndex((s) =>
+          String(s.uses ?? "").startsWith("actions/checkout@"),
+        );
+        assert.ok(checkout !== -1 && checkout < i, `${name} must check out before setup-node`);
+      });
+    }
+    assert.ok(count >= 15, `expected at least 15 setup-node steps, found ${count}`);
+  });
+
+  test("the frontend Dockerfile base image matches .nvmrc and installs pnpm without corepack", () => {
+    const dockerfile = read("frontend/Dockerfile");
+    const from = dockerfile.match(/^FROM node:(\d+)-alpine@sha256:[0-9a-f]{64}\b/m);
+    assert.ok(from, "the builder stage must be node:<N>-alpine pinned by digest");
+    assert.equal(from[1], nvmrc());
+    assert.ok(!/corepack/i.test(dockerfile), "the Dockerfile must not mention corepack");
+    assert.ok(!/pnpm@\d/.test(dockerfile), "the pnpm version must come from packageManager");
+  });
+
+  test("each package.json declares engines.node with the .nvmrc major as the floor", () => {
+    for (const path of manifests) {
+      const engines = JSON.parse(read(path)).engines;
+      assert.ok(engines?.node, `${path} needs engines.node`);
+      assert.equal(engines.node.match(/(\d+)/)[1], nvmrc(), `${path} engines.node floor`);
+    }
+  });
+
+  test("engine-strict is not set", () => {
+    const npmrc = readOptional(".npmrc");
+    if (npmrc !== null) assert.ok(!/engine-strict\s*=\s*true/.test(npmrc));
+  });
+
+  test("packageManager is pnpm@<x.y.z>", () => {
+    assert.match(JSON.parse(read("package.json")).packageManager, /^pnpm@\d+\.\d+\.\d+$/);
+  });
+
+  test("the pre-commit message names the .nvmrc major", () => {
+    const message = read("scripts/git-hooks/pre-commit").match(/Node (\d+)[^"\n]* is needed/);
+    assert.ok(message, "the pre-commit node message must name a Node version");
+    assert.equal(message[1], nvmrc());
   });
 });

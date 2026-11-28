@@ -34,7 +34,7 @@ cd "$TOP"
 # still fails the commit and is never skipped.
 if [ -f "$TOP/.lintstagedrc.mjs" ]; then
   if ! command -v node >/dev/null 2>&1; then
-    echo "pre-commit: node is not on PATH; Node 22.22.1 or later is needed to run lint-staged." >&2
+    echo "pre-commit: node is not on PATH; Node 26 or later is needed to run lint-staged." >&2
     exit 1
   fi
 

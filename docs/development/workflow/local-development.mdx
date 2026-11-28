@@ -12,6 +12,12 @@ tags: [workflow, local-development, docker, environment]
 
 ## 第一次設定
 
+先備好 Node 26 與 pnpm（版本來源是根目錄 `.nvmrc`）：
+
+- **Node 26**：nvm、fnm 在專案根目錄執行 `nvm use` 或 `fnm use` 就會讀 `.nvmrc`；nvm-windows 不讀，要手動 `nvm use 26`
+- **pnpm 10.18.3**：Node 26 不附 corepack，先執行 `npm install -g pnpm@10.18.3`；這是安裝建置工具，不屬於 `AGENTS.md` Hard Rule 3 管的專案相依（見 [architecture.mdx 的決策紀錄](../architecture.mdx#決策紀錄)）
+- **Windows**：在 Git Bash 執行下面的指令
+
 clone 之後做一次，之後只要 `.env` 有改才需要回來看：
 
 ```bash

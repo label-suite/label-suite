@@ -8,14 +8,10 @@
 # node_modules, no Playwright (system-design D6).
 
 # --- builder: install the locked workspace dependencies and build dist/ -------
-FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS builder
+FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS builder
 
-# pnpm comes from the packageManager field through Corepack, and the prompt is
-# turned off so the build is not interactive. Never npm install (Hard Rule 3).
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
-    CI=true
-
-RUN corepack enable pnpm
+# CI keeps pnpm from prompting or watching files during the build.
+ENV CI=true
 
 WORKDIR /src
 
@@ -26,6 +22,13 @@ WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY frontend/package.json ./frontend/
 COPY e2e/package.json ./e2e/
+
+# Node 26 no longer bundles a package-manager shim, so pnpm is installed globally
+# with the npm that ships in the base image. The version is read from the
+# packageManager field, so package.json stays the only place that names it. This
+# global install of a build tool is the one npm use in the repository, and it
+# never touches the lockfile.
+RUN npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
 
 # --frozen-lockfile fails instead of rewriting pnpm-lock.yaml. `frontend...`
 # resolves to the frontend package plus its workspace dependencies, so e2e's
