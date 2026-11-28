@@ -4,7 +4,7 @@ description: 'main 上每個 /api/v1 端點開給誰：系統角色、任務成�
 category: '架構'
 tags: [架構, 後端, API, 授權]
 createdAt: '2026-11-23'
-updatedAt: '2026-11-28'
+updatedAt: '2026-11-29'
 ---
 
 # 端點授權
@@ -50,7 +50,7 @@ updatedAt: '2026-11-28'
 | [`deleteCurrentSession`](/view/diagrams/architecture/api.openapi#op/deleteCurrentSession) | `DELETE /api/v1/current-session` | 不檢查；登入狀態不能驗證時也要能清 cookie | 不檢查 | 依系統角色：01 帳號，`E (o)`（結束自己這一台的登入狀態）；不能驗證時只清本機 cookie | 無；`204` 沒有 body | `app/modules/account/router.py` 的 `delete_current_session`；沒有授權依賴，在 CSRF 放行清單；`openspec/specs/` 的 `login-session` |
 | [`getGoogleAuthorization`](/view/diagrams/architecture/api.openapi#op/getGoogleAuthorization) | `GET /api/v1/google-authorization` | 不檢查 | 不檢查 | 無對應的格：PRD 權限矩陣管的是登入之後的功能，登入前的訪客對不到任何一列（規格 01-01 §使用角色） | 無；只回 Google 的授權網址，PKCE verifier 只在 httpOnly cookie | `app/modules/account/router.py` 的 `get_google_authorization`；沒有授權依賴；`openspec/specs/` 的 `account-login` |
 | [`createGoogleSession`](/view/diagrams/architecture/api.openapi#op/createGoogleSession) | `POST /api/v1/google-sessions` | 不檢查；持有同一個瀏覽器的 Google 流程 cookie | 不檢查 | 無對應的格：PRD 權限矩陣管的是登入之後的功能，登入前的訪客對不到任何一列（規格 01-01 §使用角色） | 無依角色的遮蔽；回應只明列 `user.id`、`user.name`、`user.email`、`user.role`，都是登入者自己的資料；`hashed_password`、`google_subject`、`credential_version`、`is_seeder` 與登入狀態的 `sid` 一律不在回應裡；不讀任務、資料集或答案；Google 那一側的 `sub`、Email 與 `email_verified` 也不回 | `app/modules/account/router.py` 的 `create_google_session`；沒有授權依賴，在 CSRF 放行清單；`openspec/specs/` 的 `account-login` |
-| [`createRegistration`](/view/diagrams/architecture/api.openapi#op/createRegistration) | `POST /api/v1/registrations` | 不檢查；未登入的訪客送出註冊，不讀登入身分。部署沒有設定寄信服務時任何人都回 `409` | 不檢查 | 無對應的格：PRD 權限矩陣管的是登入之後的功能，登入前的訪客對不到任何一列（規格 01-02 §使用角色） | 無依角色的遮蔽；回應只明列正規化後的 `email`，Email 已有帳號與沒有帳號時回應相同；帳號是否存在、帳號狀態、待驗證請求的識別碼、權杖與密碼雜湊一律不在回應裡；不讀任務、資料集或答案 | `app/modules/account/router.py` 的 `create_registration` 掛 `require_self_registration`，沒有授權依賴；`openspec/specs/` 承接 01-02 的 capability |
+| [`createRegistration`](/view/diagrams/architecture/api.openapi#op/createRegistration) | `POST /api/v1/registrations` | 不檢查；未登入的訪客送出註冊，不讀登入身分。部署沒有設定寄信服務時任何人都回 `409` | 不檢查 | 無對應的格：PRD 權限矩陣管的是登入之後的功能，登入前的訪客對不到任何一列（規格 01-02 §使用角色） | 無依角色的遮蔽；回應只明列正規化後的 `email`，Email 已有帳號與沒有帳號時回應相同；帳號是否存在、帳號狀態、待驗證請求的識別碼、權杖與密碼雜湊一律不在回應裡；不讀任務、資料集或答案 | `app/modules/account/router.py` 的 `create_registration` 以路由的 `dependencies` 掛 `require_self_registration`（先於 body 驗證），沒有授權依賴；`openspec/specs/` 承接 01-02 的 capability |
 | [`createRegistrationVerification`](/view/diagrams/architecture/api.openapi#op/createRegistrationVerification) | `POST /api/v1/registration-verifications` | 不檢查；持有驗證連結權杖的人，不讀登入身分，也不檢查有沒有設定寄信服務 | 不檢查 | 無對應的格：PRD 權限矩陣管的是登入之後的功能，登入前的訪客對不到任何一列（規格 01-02 §使用角色） | 無依角色的遮蔽；回應只明列 `user.id`、`user.name`、`user.email`、`user.role`（一律 `user`），都是剛建立的帳號自己的資料；`hashed_password`、`google_subject`、`credential_version`、`is_seeder`、登入狀態的 `sid` 與權杖雜湊一律不在回應裡；連結不能用時不說明原因；不讀任務、資料集或答案 | `app/modules/account/router.py` 的 `create_registration_verification`；沒有授權依賴，在 CSRF 放行清單；`openspec/specs/` 承接 01-02 的 capability |
 
 :::note{title="各欄怎麼填" collapsible}
@@ -94,3 +94,4 @@ updatedAt: '2026-11-28'
 | 2026-11-26 | 依實作校正帳號模組七列的出處（handler 名稱與授權依賴）（[§端點](#端點)） | 本文 2026-11-26 依設計寫成的七列 | [#719](https://github.com/label-suite/label-suite/issues/719) |
 | 2026-11-27 | 已知限制的「授權四步的第 3、4 步」改成只剩任務範圍授權的資料來源：`require_permission` 與平台層的矩陣已落地、還沒有端點掛它；不在本表的路徑加上測試掛載的授權探測路由（[§已知限制](#已知限制)、[§不在本表的路徑](#不在本表的路徑)） | 已知限制的「授權四步的第 3、4 步」 | [#755](https://github.com/label-suite/label-suite/issues/755) |
 | 2026-11-28 | 新增自行註冊的兩個端點 `createRegistration`、`createRegistrationVerification`，都不檢查角色、對不到 PRD 權限矩陣的格；點驗證連結加進 CSRF 放行清單，理由同密碼登入（規劃，待實作後校正；[§端點](#端點)） | — | [#723](https://github.com/label-suite/label-suite/issues/723) |
+| 2026-11-29 | 依送出註冊的實作校正 `createRegistration` 一列：`require_self_registration` 以路由的 `dependencies` 掛上、先於 body 驗證；放行的角色與遮蔽和規劃一致（已落地並依實作校正；[§端點](#端點)） | — | [#723](https://github.com/label-suite/label-suite/issues/723) |

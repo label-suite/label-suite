@@ -2,7 +2,9 @@
 
 The router turns HTTP into service calls: it builds ``SourceInfo``, sets and clears the
 login cookies through ``SessionCookies`` (the only place that writes cookies), adds
-``Location`` to the ``201`` responses and wraps data in the envelope. Handler docstrings
+``Location`` to the ``201`` responses and wraps data in the envelope. The registration
+submit answers ``202`` with neither ``Location`` nor a cookie, and never reads who is
+signed in. Handler docstrings
 become the published operation descriptions, so they stay free of internal names.
 """
 
@@ -22,6 +24,8 @@ from app.modules.account.schemas import (
     LoginOptionsData,
     LoginRequest,
     RefreshRequest,
+    RegistrationAcceptedData,
+    RegistrationRequest,
     SessionData,
 )
 from app.modules.account.service import (
@@ -32,6 +36,7 @@ from app.modules.account.service import (
     IssuedSession,
     LoginOptionsService,
     PasswordLoginService,
+    RegistrationService,
     SessionExpiredError,
     SessionInvalidError,
     SessionService,
@@ -39,7 +44,9 @@ from app.modules.account.service import (
     get_google_login_service,
     get_login_options_service,
     get_password_login_service,
+    get_registration_service,
     get_session_service,
+    require_self_registration,
     session_data,
 )
 
@@ -169,3 +176,19 @@ async def create_google_session(
     _deliver(response, issued, now)
     SessionCookies.clear_oidc_flow(response)
     return ok(session_data(issued.user), request)
+
+
+@router.post(
+    "/registrations",
+    status_code=202,
+    dependencies=[Depends(require_self_registration)],
+    responses={409: _ERROR, 503: _ERROR},
+)
+async def create_registration(
+    request: Request,
+    body: RegistrationRequest,
+    service: Annotated[RegistrationService, Depends(get_registration_service)],
+) -> ApiResponse[RegistrationAcceptedData]:
+    """Submit a self-registration and mail its link; the answer never reveals an account."""
+    data = await service.submit(body.name, body.email, body.password, _now())
+    return ok(data, request)

@@ -156,6 +156,58 @@ export interface LoginRequest {
  */
 export interface RefreshRequest { [key: string]: never }
 
+/**
+ * ``data`` of an accepted registration; the same for every Email.
+ *
+ * Attributes:
+ *     email: The normalised Email the caller submitted. Nothing says whether it
+ *         already has an account.
+ */
+export interface RegistrationAcceptedData {
+  email: string;
+}
+
+export interface RegistrationAcceptedDataResponse {
+  code: string;
+  data: RegistrationAcceptedData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * A self-registration submission.
+ *
+ * The confirmation password and any role are not fields, so sending them fails with
+ * ``extra_forbidden``. The custom error messages never repeat the submitted value.
+ *
+ * Attributes:
+ *     name: 1 to 100 characters once surrounding whitespace is removed; stored trimmed.
+ *     email: 1 to 320 characters once trimmed, matching the shared shape rule
+ *         (``email_shape``) and at most 254 characters once normalised
+ *         (``email_too_long``); holds the normalised value after validation.
+ *     password: 8 to 1024 characters with an upper-case letter, a lower-case letter
+ *         and a digit (``password_policy``); taken as typed, never trimmed.
+ */
+export interface RegistrationRequest {
+  /**
+     * @minLength 1
+     * @maxLength 320
+     */
+  email: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  /**
+     * @minLength 8
+     * @maxLength 1024
+     */
+  password: string;
+}
+
 export type SessionUserDataRole = typeof SessionUserDataRole[keyof typeof SessionUserDataRole];
 
 

@@ -31,6 +31,8 @@ import type {
   LoginOptionsDataResponse,
   LoginRequest,
   RefreshRequest,
+  RegistrationAcceptedDataResponse,
+  RegistrationRequest,
   SessionDataResponse
 } from './label-suite.schemas.ts';
 
@@ -618,6 +620,76 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
 
 
 
+
+/**
+ * Submit a self-registration and mail its link; the answer never reveals an account.
+ * @summary Create Registration
+ */
+export const createRegistration = (
+    registrationRequest: BodyType<RegistrationRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<RegistrationAcceptedDataResponse>(
+      {url: `/api/v1/registrations`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: registrationRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateRegistrationMutationKey = () => ['createRegistration'] as const;
+
+export const getCreateRegistrationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRegistration>>, TError,CreateRegistrationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createRegistration>>, TError,CreateRegistrationMutationVariables, TContext> => {
+
+const mutationKey = getCreateRegistrationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createRegistration>>, CreateRegistrationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createRegistration(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateRegistrationMutationResult = NonNullable<Awaited<ReturnType<typeof createRegistration>>>
+    export type CreateRegistrationMutationBody = BodyType<RegistrationRequest>
+    export type CreateRegistrationMutationError = ErrorType<ErrorResponse>
+    export type CreateRegistrationMutationVariables = {data: BodyType<RegistrationRequest>}
+
+    /**
+ * Submit a self-registration and mail its link; the answer never reveals an account.
+ * @summary Create Registration
+ */
+export const useCreateRegistration = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRegistration>>, TError,CreateRegistrationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createRegistration>>,
+        TError,
+        CreateRegistrationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateRegistrationMutationOptions(options), queryClient);
+    }
 
 /**
  * Extend the session of this device and rotate its credentials. The body is ``{}``.

@@ -4,7 +4,7 @@ description: 'main 上後端會回的每一個錯誤碼：HTTP 狀態、i18n 訊
 category: '架構'
 tags: [架構, 後端, API, 錯誤碼]
 createdAt: '2026-11-23'
-updatedAt: '2026-11-28'
+updatedAt: '2026-11-29'
 ---
 
 # 錯誤碼
@@ -79,9 +79,9 @@ updatedAt: '2026-11-28'
 | `ACCOUNT_GOOGLE_UNAVAILABLE` | `409` | `account.google_unavailable` | `GoogleLoginService.begin`、`complete` | [`getGoogleAuthorization`](/view/diagrams/architecture/api.openapi#op/getGoogleAuthorization)、[`createGoogleSession`](/view/diagrams/architecture/api.openapi#op/createGoogleSession)：部署沒有設定 Google |
 | `ACCOUNT_GOOGLE_FLOW_INVALID` | `400` | `account.google_flow_invalid` | `GoogleLoginService.complete` | [`createGoogleSession`](/view/diagrams/architecture/api.openapi#op/createGoogleSession)：流程 cookie 不在、簽章不對或已過期、`state` 不符、換 token 或驗 `id_token` 失敗；回應清掉流程 cookie |
 | `ACCOUNT_GOOGLE_REJECTED` | `401` | `account.google_rejected` | `GoogleLoginService.complete` | [`createGoogleSession`](/view/diagrams/architecture/api.openapi#op/createGoogleSession)：沒有已連結的帳號，且 Google 的 Email 未驗證、正規化後超過 254 字、沒有 Email 相同的帳號，或 Email 相同的帳號已連結另一個 Google 帳號；也含停用與已匿名化的帳號（維護者 N2），不分原因；回應清掉流程 cookie |
-| `ACCOUNT_REGISTRATION_UNAVAILABLE` | `409` | `account.registration_unavailable` | `require_self_registration`（`service/registration.py` 的依賴） | [`createRegistration`](/view/diagrams/architecture/api.openapi#op/createRegistration)：部署沒有設定寄信服務；body 是可解析的 JSON 時先回 `409`；JSON 解析失敗仍是 `422`，同樣什麼都不寫、不寄。說的是部署狀態，與任何 Email 無關 |
-| `ACCOUNT_REGISTRATION_QUEUE_UNAVAILABLE` | `503` | `account.registration_queue_unavailable` | `RegistrationService.submit` | [`createRegistration`](/view/diagrams/architecture/api.openapi#op/createRegistration)：寄信佇列收不下這封信；剛寫的待驗證請求同時刪掉。Email 已有帳號與沒有帳號兩條路失敗得一樣。訊息 zh-TW 為「平台暫時沒有回應，請稍後再試。」，英文為 `The platform is not responding. Please try again later.` |
-| `ACCOUNT_LINK_UNUSABLE` | `400` | `account.link_unusable` | `RegistrationService.verify` | [`createRegistrationVerification`](/view/diagrams/architecture/api.openapi#op/createRegistrationVerification)：權杖查不到、已過期、已用過、已作廢，或那個 Email 在點的當下已有帳號，不分原因；不建帳號、不動 cookie。名稱不帶「註冊」，一次性連結共用 |
+| `ACCOUNT_REGISTRATION_UNAVAILABLE` | `409` | `account.registration_unavailable` | `require_self_registration`（`service/registration.py` 的依賴，以路由的 `dependencies` 掛上，先於 body 驗證）；依賴工廠 `get_registration_service` 在 `PUBLIC_BASE_URL` 沒設時也丟它（設定層已保證不會發生） | [`createRegistration`](/view/diagrams/architecture/api.openapi#op/createRegistration)：部署沒有設定寄信服務；body 是可解析的 JSON 時先回 `409`；JSON 解析失敗仍是 `422`，同樣什麼都不寫、不寄。說的是部署狀態，與任何 Email 無關。訊息 zh-TW 為「目前不開放自行註冊」，英文為 `Self-registration is closed` |
+| `ACCOUNT_REGISTRATION_QUEUE_UNAVAILABLE` | `503` | `account.registration_queue_unavailable` | `RegistrationService.submit` | [`createRegistration`](/view/diagrams/architecture/api.openapi#op/createRegistration)：寄信佇列收不下這封信，或排信時回報沒有寄信服務（設定在送出途中被換掉）；剛寫的待驗證請求另開交易刪掉，不算進送出次數，已作廢的舊連結不復原。Email 已有帳號與沒有帳號兩條路失敗得一樣。訊息 zh-TW 為「平台暫時沒有回應，請稍後再試。」，英文為 `The platform is not responding. Please try again later.` |
+| `ACCOUNT_LINK_UNUSABLE` | `400` | `account.link_unusable` | `RegistrationService.verify` | [`createRegistrationVerification`](/view/diagrams/architecture/api.openapi#op/createRegistrationVerification)：權杖查不到、已過期、已用過、已作廢，或那個 Email 在點的當下已有帳號，不分原因；不建帳號、不動 cookie。名稱不帶「註冊」，一次性連結共用。訊息 zh-TW 為「連結無法使用，請重新申請」，英文為 `This link can no longer be used. Please request a new one.` |
 
 ## 已知限制
 
@@ -101,3 +101,4 @@ updatedAt: '2026-11-28'
 | 2026-11-27 | 新增通用碼 `PERMISSION_DENIED`（`403`），授權第 3 步拒絕時回（已落地：`app/core/authz.py` 的 `PermissionDeniedError`） | 已知限制的「權限不足的 `403` 與狀態轉換的 `409`」縮成只剩 `409` | [#755](https://github.com/label-suite/label-suite/issues/755) |
 | 2026-11-27 | 授權各步的拒絕：第 2 步與第 4 步看不到的資源回 `404 NOT_FOUND`，第 3 步回 `403 PERMISSION_DENIED`；`NOT_FOUND` 加上授權依賴這個產生位置，含路徑參數無法轉換（已落地：`app/core/authz.py`） | 已知限制的「授權各步回 `403` 還是 `404` 由第一批端點落定」 | [#755 的 clarification Q3](https://github.com/label-suite/label-suite/issues/755) |
 | 2026-11-28 | `account` 新增三個碼：`ACCOUNT_REGISTRATION_UNAVAILABLE`（409）、`ACCOUNT_REGISTRATION_QUEUE_UNAVAILABLE`（503）、`ACCOUNT_LINK_UNUSABLE`（400）；`VALIDATION_FAILED` 與 `CSRF_FAILED` 的端點欄加上自行註冊的兩個端點（規劃，待實作後校正；[§account](#account)、[§通用碼](#通用碼)） | `CSRF_FAILED` 的「目前沒有」 | [#723](https://github.com/label-suite/label-suite/issues/723) |
+| 2026-11-29 | 依送出註冊的實作校正：`ACCOUNT_REGISTRATION_UNAVAILABLE` 由路由層的依賴丟出、先於 body 驗證，依賴工廠缺 `PUBLIC_BASE_URL` 時也丟它；`ACCOUNT_REGISTRATION_QUEUE_UNAVAILABLE` 也涵蓋排信時回報沒有寄信服務；三個碼都寫出兩種語言的訊息（已落地並依實作校正；[§account](#account)） | — | [#723](https://github.com/label-suite/label-suite/issues/723) |

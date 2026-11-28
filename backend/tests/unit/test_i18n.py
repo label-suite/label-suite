@@ -25,7 +25,10 @@ from app.modules.account.service import (
     GoogleLoginRejectedError,
     GoogleUnavailableError,
     InvalidCredentialsError,
+    LinkUnusableError,
     RefreshConflictError,
+    RegistrationQueueUnavailableError,
+    RegistrationUnavailableError,
     SessionExpiredError,
     SessionInvalidError,
 )
@@ -163,6 +166,16 @@ EXPECTED_MESSAGES = {
         "這個平台沒有開放 Google 登入",
         "Google sign-in is not available on this platform.",
     ),
+    # self-register task 3.1; the sentences follow design D5 (01-02 Q18 for the 503).
+    "account.registration_unavailable": ("目前不開放自行註冊", "Self-registration is closed"),
+    "account.registration_queue_unavailable": (
+        "平台暫時沒有回應，請稍後再試。",
+        "The platform is not responding. Please try again later.",
+    ),
+    "account.link_unusable": (
+        "連結無法使用，請重新申請",
+        "This link can no longer be used. Please request a new one.",
+    ),
 }
 
 
@@ -197,6 +210,9 @@ def test_every_app_error_message_key_exists_in_the_catalog() -> None:
         GoogleLoginRejectedError(),
         GoogleFlowInvalidError(),
         GoogleUnavailableError(),
+        RegistrationUnavailableError(),
+        RegistrationQueueUnavailableError(),
+        LinkUnusableError(),
     ):
         assert error.message_key in catalog.keys()
 

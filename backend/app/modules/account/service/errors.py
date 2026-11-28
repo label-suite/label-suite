@@ -11,7 +11,10 @@ __all__ = [
     "GoogleLoginRejectedError",
     "GoogleUnavailableError",
     "InvalidCredentialsError",
+    "LinkUnusableError",
     "RefreshConflictError",
+    "RegistrationQueueUnavailableError",
+    "RegistrationUnavailableError",
     "SessionExpiredError",
     "SessionInvalidError",
 ]
@@ -71,3 +74,31 @@ class GoogleUnavailableError(AppError):
     status_code = 409
     code = "ACCOUNT_GOOGLE_UNAVAILABLE"
     message_key = "account.google_unavailable"
+
+
+class RegistrationUnavailableError(AppError):
+    """``409``: this deployment has no mail service, so self-registration is closed."""
+
+    status_code = 409
+    code = "ACCOUNT_REGISTRATION_UNAVAILABLE"
+    message_key = "account.registration_unavailable"
+
+
+class RegistrationQueueUnavailableError(AppError):
+    """``503``: the mail queue could not take the mail; the submission was withdrawn."""
+
+    status_code = 503
+    code = "ACCOUNT_REGISTRATION_QUEUE_UNAVAILABLE"
+    message_key = "account.registration_queue_unavailable"
+
+
+class LinkUnusableError(AppError):
+    """``400``: a one-time link cannot be used; one code for every reason.
+
+    Unknown, expired, used, invalidated, or its Email already has an account. The name
+    does not say "registration": the password-reset links (#724) reuse it.
+    """
+
+    status_code = 400
+    code = "ACCOUNT_LINK_UNUSABLE"
+    message_key = "account.link_unusable"
