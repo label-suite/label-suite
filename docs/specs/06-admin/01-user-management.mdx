@@ -4,14 +4,14 @@ description: '系統管理員在這頁管理全平台帳號、系統角色與帳
 category: '規格書'
 tags: [規格書, 系統管理, 已定案]
 createdAt: '2026-11-04'
-updatedAt: '2026-11-25'
+updatedAt: '2026-11-29'
 ---
 
 import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 06-01 使用者管理
 
-:badge[已定案]{variant="success"} :badge[變更 #551]{variant="warning" href="https://github.com/label-suite/label-suite/issues/551"} :badge[系統管理]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #724]{variant="warning" href="https://github.com/label-suite/label-suite/issues/724"} :badge[系統管理]{variant="neutral"}
 
 > 來源：舊規格 `specs/admin/006-user-management/spec.md` v1.4.0（`label-suite` repo，2026-10-12），以及 2026-10-29 的決議（#17）；依 Issue #32 改寫為新的章節結構
 > 參考畫面：`design/prototype/pages/admin/user-management.html`
@@ -39,7 +39,7 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 | 受邀的使用者 | 剛被新增、尚未設定密碼：**無權限**；只會收到設定密碼信，在信中的連結設定自己的密碼 | **對不到任何一列**：PRD §使用者角色 沒有這個角色 |
 
 - R 需要角色設定中的「進入使用者管理頁」權限；C、E 另需要「新增／編輯／停用使用者、指派系統角色」權限
-- <mark>這兩項權限對系統管理員**固定開啟**、對平台成員**固定關閉**，角色設定裡改不動（見[規格 06-02 §固定格不能改](./02-role-settings.mdx#固定格不能改)），所以每一位系統管理員都同時有這兩項權限</mark><sup>[#551](https://github.com/label-suite/label-suite/issues/551)</sup>
+- 這兩項權限對系統管理員**固定開啟**、對平台成員**固定關閉**，角色設定裡改不動（見[規格 06-02 §固定格不能改](./02-role-settings.mdx#固定格不能改)），所以每一位系統管理員都同時有這兩項權限
 - 帳號不能刪除，只能停用，所以沒有 D
 - :ref[任務角色]{id="term.task-role"}不在本頁指派，任何人都不能在這頁指派任務角色
 
@@ -259,7 +259,7 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 - **新增帳號**
   - 新增時郵件服務暫時無法寄信 → 不建立帳號，表單保留，系統管理員可以稍後再按一次「儲存」
   - 這個部署沒有設定寄信服務 → 帳號建立，那一列出現「信未寄出」，系統管理員從伺服器紀錄取出連結轉給對方
-  - 受邀的使用者在 24 小時後才開啟連結 → 顯示「連結無法使用」，需請系統管理員重發
+  - 受邀的使用者在 24 小時後才開啟連結 → 顯示「連結無法使用」，<mark>可重新申請，或請系統管理員重發</mark><sup>[#724](https://github.com/label-suite/label-suite/issues/724)</sup>
   - 同一條連結被開啟兩次 → 第一次設定成功，第二次顯示「連結無法使用」
 - **新增與編輯的欄位長度**
   - 姓名剛好 100 字、Email 剛好 254 字 → 可以儲存
@@ -465,6 +465,7 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#724](https://github.com/label-suite/label-suite/issues/724) | 2026-11-29 | 頁首、§邊界情況（新增帳號：受邀者 24 小時後才開啟連結）、§Q&A「為什麼連結失效時不說明是過期還是被作廢？」的答案（同一句改寫，不改規則、不加標示）；清掉上一輪（#551）的變更標示，內容不變 | 受邀者的連結失效時「需請系統管理員重發」；Q&A 答案寫「只要請系統管理員重發即可」 | 「可重新申請，或請系統管理員重發」：失效面板與重設相同，受邀者可以從申請頁自己拿到重設連結 | 無新決議（見 [規格 01-03](../01-account/03-reset-password.mdx#已確認決議) Q12、Q13，主 session 建議，依維護者 2026-11-29 授權定案） |
 | [#651](https://github.com/label-suite/label-suite/issues/651) | 2026-11-25 | 頁首來源、§規格 | §規格 有 8 個 `###`，除資料欄位外每節各嵌一次 prototype（共 7 次），重發設定密碼信排在停用與啟用之後，「信未寄出」標記那一條引的是 Q9，頁首來源寫「本次依 Issue #32 改寫」 | 依使用者任務合成 7 個 `###`：新增 **邀請新帳號**，底下以 `####` 收新增帳號與重發設定密碼信（標題、錨點與條號不變），其餘節不變；prototype 只在 §規格 開頭嵌一次；標記那一條改引裁定它的 Q10，頁首拿掉已不成立的「本次」。沒有錨點消失，#551 那一輪的標示保留 | **無新決議，規則一條未改** |
 | [#620](https://github.com/label-suite/label-suite/issues/620) | 2026-11-24 | §規格 | 七個大項（存取與分頁切換、帳號列表、新增帳號、編輯帳號、停用與啟用、重發設定密碼信、異動紀錄）寫成 `- **大項**` 粗體條列，內容縮排兩格，PRD Site Map 讀不到功能 | 七個大項改成 `###` 小節，標題文字不變；條文、編號與順序一字未改，只拿掉大項內容的縮排。原有的 `#規格` 連結仍有效，沒有連結需要改 | **無新決議，條文一字未改** |
 | [#551](https://github.com/label-suite/label-suite/issues/551) | 2026-11-24 | 頁首、§使用角色、§規格（存取與分頁切換）、§卡控機制、§驗收標準、§已確認決議、§附錄 | 兩項權限寫成「只能在系統管理員之內收窄」；另有一條規格條列（只有進入權限、沒有管理權限的系統管理員只能查看）、兩條卡控（系統管理員沒有進入權限就擋下；只有進入權限時送出異動就擋下），以及 Scenario「只有查看權限的系統管理員新增帳號」 | 兩項權限對系統管理員固定開啟、對平台成員固定關閉；那一條規格條列、兩條卡控與那個 Scenario 刪除，舊編號 FR-002 的說明改寫。§卡控機制 原本的第 5 條起各往前移兩號 | **新增 Q12**（維護者裁定 2026-11-24） |
@@ -488,7 +489,7 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 :::
 
 :::tip{title="為什麼連結失效時不說明是過期還是被作廢？" collapsible}
-只顯示「連結無法使用」，拿到連結的人就無法從訊息推測帳號的狀態；受邀的使用者只要請系統管理員重發即可。
+只顯示「連結無法使用」，拿到連結的人就無法從訊息推測帳號的狀態；受邀的使用者可重新申請，或請系統管理員重發。
 :::
 
 ## 附錄：舊編號對照
