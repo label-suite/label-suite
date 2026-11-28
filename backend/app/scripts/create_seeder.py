@@ -21,7 +21,6 @@ contains the password or its hash.
 import argparse
 import asyncio
 import getpass
-import re
 import sys
 from collections.abc import Callable, Sequence
 from typing import TextIO
@@ -30,21 +29,15 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.config import ConfigError, DatabaseSettings, load_settings
 from app.core.db import create_engine
-from app.core.email_identity import EmailTooLongError, normalize_email
-from app.modules.account.service import (
-    MAX_PASSWORD_LENGTH,
-    SeederCheck,
-    SeederConflictError,
-    SeederService,
-    password_meets_policy,
-)
+from app.core.email_identity import EmailTooLongError, email_has_valid_shape, normalize_email
+from app.core.passwords import MAX_PASSWORD_LENGTH, password_meets_policy
+from app.modules.account.service import SeederCheck, SeederConflictError, SeederService
 
 __all__ = ["main", "run"]
 
 EXIT_OK = 0
 EXIT_REFUSED = 2
 _NAME_LIMIT = 100
-_EMAIL_SHAPE = re.compile(r"[^@\s]+@[^@\s]+")
 _REFUSALS = {
     SeederCheck.OTHER_SEEDER: "another Seeder admin already exists; nothing was changed",
     SeederCheck.EMAIL_TAKEN: (
@@ -80,7 +73,7 @@ def _identity(args: argparse.Namespace) -> tuple[str, str]:
         email = normalize_email(args.email)
     except EmailTooLongError:
         raise _Refused("the Email is longer than 254 characters") from None
-    if not _EMAIL_SHAPE.fullmatch(email):
+    if not email_has_valid_shape(email):
         raise _Refused("the Email is not an Email address")
     name = args.name.strip()
     if not 1 <= len(name) <= _NAME_LIMIT:

@@ -10,7 +10,10 @@ from app.modules.account.service.errors import (
     GoogleLoginRejectedError,
     GoogleUnavailableError,
     InvalidCredentialsError,
+    LinkUnusableError,
     RefreshConflictError,
+    RegistrationQueueUnavailableError,
+    RegistrationUnavailableError,
     SessionExpiredError,
     SessionInvalidError,
 )
@@ -25,12 +28,17 @@ from app.modules.account.service.login import (
     get_login_options_service,
     get_password_login_service,
 )
+from app.modules.account.service.registration import (
+    RegistrationPolicy,
+    RegistrationService,
+    get_registration_service,
+    require_self_registration,
+)
+from app.modules.account.service.registration_mail import RegistrationMailComposer
 from app.modules.account.service.seeder import (
-    MAX_PASSWORD_LENGTH,
     SeederCheck,
     SeederConflictError,
     SeederService,
-    password_meets_policy,
 )
 from app.modules.account.service.session import (
     AccountPrincipalLoader,
@@ -43,7 +51,6 @@ from app.modules.account.service.session import (
 )
 
 __all__ = [
-    "MAX_PASSWORD_LENGTH",
     "AccountPrincipalLoader",
     "GoogleAuthorization",
     "GoogleFlowInvalidError",
@@ -52,9 +59,15 @@ __all__ = [
     "GoogleUnavailableError",
     "InvalidCredentialsError",
     "IssuedSession",
+    "LinkUnusableError",
     "LoginOptionsService",
     "PasswordLoginService",
     "RefreshConflictError",
+    "RegistrationMailComposer",
+    "RegistrationPolicy",
+    "RegistrationQueueUnavailableError",
+    "RegistrationService",
+    "RegistrationUnavailableError",
     "SeederCheck",
     "SeederConflictError",
     "SeederService",
@@ -66,7 +79,8 @@ __all__ = [
     "get_google_login_service",
     "get_login_options_service",
     "get_password_login_service",
+    "get_registration_service",
     "get_session_service",
-    "password_meets_policy",
+    "require_self_registration",
     "session_data",
 ]

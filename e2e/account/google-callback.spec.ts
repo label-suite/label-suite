@@ -3,9 +3,10 @@
  * 「Google 驗證沒通過時安靜回到登入頁」 and the screen half of 「Google 登入被拒一律同
  * 一句」 and 「Google 登入只登入或連結既有帳號」 (login-auth-guard acceptance).
  *
- * No journey talks to Google. This run's backend has no Google settings, so the
- * completion endpoint's answer is stubbed with the exact codes of
- * api-contract.md; the backend side of every Google Scenario is covered by the
+ * No journey talks to Google. This run's backend has Google configured with
+ * placeholder credentials only (self-register design D14), which can never
+ * complete a real sign-in, so the completion endpoint's answer is stubbed with
+ * the exact codes of api-contract.md; the backend side of every Google Scenario is covered by the
  * integration tests with a fake OIDC client and by the live API acceptance.
  */
 import type { Page } from "@playwright/test";
@@ -68,9 +69,8 @@ for (const mail of [false, true]) {
   test(`Google 帳號沒有對應的平台帳號 (mail service ${mail ? "set" : "not set"})`, async ({
     page,
   }) => {
-    if (mail) {
-      await stubAuthOptions(page, { selfRegistrationEnabled: true, googleEnabled: true });
-    }
+    // The real backend has both set; the "not set" deployment is stubbed.
+    await stubAuthOptions(page, { selfRegistrationEnabled: mail, googleEnabled: true });
     const visited: string[] = [];
     page.on("framenavigated", (frame) => {
       if (frame === page.mainFrame()) {

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+import { FieldError } from "./field-error";
 import { guardLink } from "./guard-link";
 import { PasswordInput } from "./password-input";
 import { RESET_REQUEST_PATH, REGISTER_PATH } from "./paths";
@@ -152,29 +153,5 @@ function PasswordField({ controller, frozen }: FieldProps) {
         {t("login.passwordRequired")}
       </FieldError>
     </div>
-  );
-}
-
-/** Props of {@link FieldError}. */
-interface FieldErrorProps {
-  /** The id the field's aria-describedby points at. */
-  id: string;
-  /** The prototype's data-testid for this message. */
-  testId: string;
-  /** Whether the message is shown. */
-  show: boolean;
-  /** The message. */
-  children: string;
-}
-
-/** A field's "required" message, below the field in the error colour (design/system Input `.field-error`). */
-function FieldError({ id, testId, show, children }: FieldErrorProps) {
-  if (!show) {
-    return null;
-  }
-  return (
-    <span id={id} data-testid={testId} className="text-(length:--text-label) text-error">
-      {children}
-    </span>
   );
 }

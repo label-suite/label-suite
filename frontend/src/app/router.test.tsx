@@ -4,7 +4,7 @@
  * the shared "current session" query starts empty, as on a fresh page load.
  */
 import type { QueryClient } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { isValidElement, type ReactNode } from "react";
@@ -17,6 +17,7 @@ import { server } from "@/test/msw-server";
 import {
   CURRENT_SESSION_URL,
   SESSIONS_URL,
+  REGISTRATION_VERIFICATIONS_URL,
   SESSION_REFRESH_URL,
   SPEC_MEMBER,
   accountErrorResponse,
@@ -202,6 +203,28 @@ describe("signed-in visitors", () => {
     expect(countOf(`GET ${CURRENT_SESSION_URL}`)).toBe(1);
   });
 
+  it("已登入的人開註冊頁直接進儀表板: are sent from the register page without keeping history", async () => {
+    const before = window.history.length;
+
+    const current = openAt("/account/register");
+
+    await expectPath(current, "/dashboard/dashboard");
+    expect(await screen.findByRole("heading", { level: 1, name: "儀表板" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "建立帳號" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("確認密碼")).not.toBeInTheDocument();
+    expect(window.history.length).toBe(before);
+  });
+
+  it("沒有設定寄信服務時已登入者開註冊頁前往儀表板: never see the closed notice", async () => {
+    server.use(authOptionsHandler({ googleEnabled: false, selfRegistrationEnabled: false }));
+
+    const current = openAt("/account/register");
+
+    await expectPath(current, "/dashboard/dashboard");
+    expect(await screen.findByRole("heading", { level: 1, name: "儀表板" })).toBeInTheDocument();
+    expect(screen.queryByText("目前不開放自行註冊")).not.toBeInTheDocument();
+  });
+
   it("are sent from the Google callback to the landing page", async () => {
     const current = openAt("/account/google/callback?code=abc&state=xyz");
 
@@ -340,8 +363,10 @@ describe("passive sign-out", () => {
     const current = openAt("/dashboard/dashboard");
     expect(await screen.findByRole("alert")).toHaveTextContent("登入已過期，請重新登入");
 
-    // Registration is not registered yet, so the link comes back through / (U7).
+    // Out to the register page and back: the sign-in page opens clean.
     await user.click(await screen.findByRole("link", { name: "前往註冊" }));
+    await expectPath(current, "/account/register");
+    await user.click(await screen.findByRole("link", { name: "返回登入" }));
 
     await expectPath(current, "/account/login");
     expect(await screen.findByRole("region", { name: "登入" })).toBeInTheDocument();
@@ -378,6 +403,65 @@ describe("passive sign-out", () => {
   });
 });
 
+describe("驗證連結落地頁不經過守門", () => {
+  /** Every pathname the router passes through from now on. */
+  function visited(current: AppRouter): string[] {
+    const paths: string[] = [current.state.location.pathname];
+    current.subscribe((state) => {
+      paths.push(state.location.pathname);
+    });
+    return paths;
+  }
+
+  /** The verification request never answers, so the page stays where the guards left it. */
+  function verificationPending(): void {
+    server.use(
+      http.post(REGISTRATION_VERIFICATIONS_URL, async () => {
+        await delay("infinite");
+        return HttpResponse.error();
+      }),
+    );
+  }
+
+  it("已登入的人開驗證連結落地頁不被帶走: stays and sends the verification once", async () => {
+    server.use(signedInHandler(SPEC_MEMBER));
+    verificationPending();
+
+    const current = openAt("/account/verify-email#token=still-usable");
+    const paths = visited(current);
+
+    await waitFor(() => {
+      expect(countOf(`POST ${REGISTRATION_VERIFICATIONS_URL}`)).toBe(1);
+    });
+    expect(current.state.location.pathname).toBe("/account/verify-email");
+    expect(screen.getByRole("heading", { level: 1, name: "完成註冊" })).toBeInTheDocument();
+    expect(paths).not.toContain("/dashboard/dashboard");
+  });
+
+  it("未登入的人開驗證連結落地頁不被帶回登入頁: stays without any cookie", async () => {
+    server.use(...signedOutHandlers());
+    verificationPending();
+
+    const current = openAt("/account/verify-email#token=anything");
+    const paths = visited(current);
+
+    await waitFor(() => {
+      expect(countOf(`POST ${REGISTRATION_VERIFICATIONS_URL}`)).toBe(1);
+    });
+    expect(current.state.location.pathname).toBe("/account/verify-email");
+    expect(paths).not.toContain("/account/login");
+  });
+
+  it("is a route of its own under AppRoot, outside both guards", () => {
+    const current = createAppRouter();
+    router = current;
+
+    const routes: readonly RouteNode[] = current.routes;
+    const children = routes.flatMap((route) => route.children ?? []);
+    expect(children.map((route) => route.path)).toContain("/account/verify-email");
+  });
+});
+
 describe("browser titles", () => {
   it("names the sign-in page and follows the language", async () => {
     server.use(...signedOutHandlers());
@@ -391,6 +475,48 @@ describe("browser titles", () => {
     await user.click(screen.getByRole("button", { name: /ZH/ }));
     await waitFor(() => {
       expect(document.title).toBe("Label Suite — Sign In");
+    });
+  });
+
+  it("註冊頁的瀏覽器標題: names the register page and follows the language", async () => {
+    server.use(...signedOutHandlers());
+    const user = userEvent.setup();
+
+    openAt("/account/register");
+
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — 建立帳號");
+    });
+    await user.click(await screen.findByRole("button", { name: /ZH/ }));
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — Create Account");
+    });
+  });
+
+  it("註冊頁的瀏覽器標題: is the same while the closed notice is shown", async () => {
+    server.use(
+      ...signedOutHandlers(),
+      authOptionsHandler({ googleEnabled: false, selfRegistrationEnabled: false }),
+    );
+
+    openAt("/account/register");
+
+    expect(await screen.findByRole("heading", { name: "目前不開放自行註冊" })).toBeInTheDocument();
+    expect(document.title).toBe("Label Suite — 建立帳號");
+  });
+
+  it("驗證連結落地頁的瀏覽器標題: names the landing page and follows the language", async () => {
+    server.use(...signedOutHandlers());
+    const user = userEvent.setup();
+
+    openAt("/account/verify-email");
+
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — 完成註冊");
+    });
+    await user.click(await screen.findByRole("button", { name: /ZH/ }));
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — Finish Signing Up");
     });
   });
 
@@ -478,6 +604,18 @@ describe("createAppRouter in a production build", () => {
     expect(await screen.findByRole("region", { name: "登入" })).toBeInTheDocument();
     expect(countOf(`GET ${CURRENT_SESSION_URL}`)).toBe(1);
     expect(countOf(`GET ${HEALTH_URL}`)).toBe(0);
+  });
+
+  it("正式建置含註冊頁與驗證連結落地頁: opens both pages without signing in", async () => {
+    const register = openAt("/account/register");
+    expect(await screen.findByRole("heading", { level: 1, name: "建立帳號" })).toBeInTheDocument();
+    expect(register.state.location.pathname).toBe("/account/register");
+    cleanup();
+    register.dispose();
+
+    const landing = openAt("/account/verify-email");
+    expect(await screen.findByRole("heading", { level: 1, name: "完成註冊" })).toBeInTheDocument();
+    expect(landing.state.location.pathname).toBe("/account/verify-email");
   });
 
   it.each(["/dev/health", "/dev/gallery"])("does not register %s", async (path) => {

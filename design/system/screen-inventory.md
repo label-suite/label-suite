@@ -66,7 +66,7 @@
 | [Review Status Track](components/review-status-track.md) | `components-showcase` | **（b2 無）** | `annotation/annotation-workspace` | **（b4 無）** | 2 | 尚未實作 |
 | [Skeleton](components/skeleton.md) | `account/profile` · `components-showcase` | `dashboard/dashboard` · `task-management/task-detail` | **（b3 無）** | **（b4 無）** | 4 | `frontend/src/components/ui/skeleton.tsx` |
 | [Spinner](components/spinner.md) | `account/login` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 1 | `frontend/src/components/ui/button.tsx`（`loading`） |
-| [State Panel](components/state-panel.md) | `account/forgot-password` · `account/reset-password` · `account/verify-email` · `components-showcase` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 4 | 尚未實作 |
+| [State Panel](components/state-panel.md) | `account/forgot-password` · `account/reset-password` · `account/verify-email` · `components-showcase` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 4 | `frontend/src/features/auth/state-panel.tsx` |
 | [Status Pill](components/status-pill.md) | `components-showcase` | **（b2 無）** | `annotation/annotation-list` | **（b4 無）** | 2 | 尚未實作 |
 | [Step Indicator](components/step-indicator.md) | **（b1 無）** | `task-management/task-new` | **（b3 無）** | **（b4 無）** | 1 | 尚未實作 |
 | [Theme Toggle](components/theme-toggle.md) | `shared/app-shell` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 1 | `frontend/src/components/theme-toggle.tsx` |

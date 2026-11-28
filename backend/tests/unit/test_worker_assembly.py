@@ -1,8 +1,10 @@
 """The worker's assembly point ``app.worker`` (design D1, D2).
 
 Spec ``runtime-config`` "worker 只需要自己的設定" and "寄信服務只看有沒有設定" (the worker
-half): importing ``app.worker`` reads ``WorkerSettings`` from the environment, so it is
-run in a subprocess with a scrubbed environment instead of the test process.
+half), and the worker halves of "信中連結的對外網址在啟動時驗證" and "寄信服務位址只在非正式層
+可覆寫" (self-register task 2.2): importing ``app.worker`` reads ``WorkerSettings`` from
+the environment, so it is run in a subprocess with a scrubbed environment instead of the
+test process.
 """
 
 import os
@@ -24,6 +26,8 @@ _SCRUBBED = (
     "MAIL_FROM",
     "CELERY_TASK_ALWAYS_EAGER",
     "TEST_DATABASE_URL",
+    "PUBLIC_BASE_URL",
+    "RESEND_API_BASE_URL",
 )
 _PROBE = """
 from app import worker
@@ -80,3 +84,24 @@ def test_the_worker_refuses_a_bad_log_level_without_echoing_it(tmp_path: Path) -
     assert result.returncode != 0
     assert "LOG_LEVEL" in result.stderr
     assert "CANARY-verbose" not in result.stderr
+
+
+def test_the_worker_needs_no_public_base_url(tmp_path: Path) -> None:
+    result = _import_worker(tmp_path, RESEND_API_KEY="re_test", MAIL_FROM="noreply@example.test")
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_the_worker_refuses_a_resend_api_base_url_on_the_production_tier(
+    tmp_path: Path,
+) -> None:
+    result = _import_worker(
+        tmp_path,
+        DATABASE_URL="postgresql://user:CANARY-pw@db/app",
+        RESEND_API_BASE_URL="http://mail-stub:8025",
+    )
+
+    assert result.returncode != 0
+    assert "RESEND_API_BASE_URL" in result.stderr
+    assert "CANARY-pw" not in result.stderr
+    assert "mail-stub" not in result.stderr

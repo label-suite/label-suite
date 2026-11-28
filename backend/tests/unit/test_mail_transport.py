@@ -2,9 +2,13 @@
 
 The stand-in replaces ``httpx.Client.send`` for Resend's endpoint only. Covers the
 request shape (sender, recipient, subject, bodies, bearer key, idempotency key), the
-classification into success, ``TransientMailError`` and ``PermanentMailError``, and that
-no exception chains the original error or carries the provider's answer.
+target address (Resend's production endpoint, or ``<RESEND_API_BASE_URL>/emails`` on a
+non-production tier, self-register design D7), the classification into success,
+``TransientMailError`` and ``PermanentMailError``, and that no exception chains the
+original error or carries the provider's answer.
 """
+
+from pathlib import Path
 
 import httpx
 import pytest
@@ -12,8 +16,9 @@ from pydantic import SecretStr
 
 from app.mail.errors import PermanentMailError, TransientMailError
 from app.mail.message import MailMessage
-from app.mail.transport import TIMEOUT_SECONDS, ResendTransport
-from tests.support.resend import FakeResend
+from app.mail.transport import RESEND_API_BASE_URL, TIMEOUT_SECONDS, ResendTransport
+from tests.support.mail import worker_settings
+from tests.support.resend import RESEND_EMAILS_URL, FakeResend
 
 SENDER = "Label Suite <noreply@example.test>"
 MAIL_ID = "0b6f6d1e-6f0c-4a55-9d8c-6a2b7f4f9a10"
@@ -151,3 +156,48 @@ def test_a_409_without_the_concurrent_name_is_permanent(resend: FakeResend, body
 
     with pytest.raises(PermanentMailError):
         _transport().send(_message(), MAIL_ID)
+
+
+# --- the provider address (mail-delivery 寄信服務的位址可在非正式層換成替身) ------------
+
+
+def test_the_production_base_address_is_resends_api() -> None:
+    assert RESEND_API_BASE_URL == "https://api.resend.com"
+
+
+def test_from_settings_sends_to_the_production_endpoint_by_default(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    catch_all = FakeResend(intercept_all=True)
+    catch_all.install(monkeypatch)
+
+    ResendTransport.from_settings(worker_settings(tmp_path)).send(_message(), MAIL_ID)
+
+    assert [request.url for request in catch_all.requests] == [RESEND_EMAILS_URL]
+
+
+def test_from_settings_sends_to_the_configured_base_address(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    catch_all = FakeResend(intercept_all=True)
+    catch_all.install(monkeypatch)
+    settings = worker_settings(tmp_path).model_copy(
+        update={"resend_api_base_url": "http://127.0.0.1:8025"}
+    )
+
+    ResendTransport.from_settings(settings).send(_message(html="<p>body</p>"), MAIL_ID)
+
+    assert len(catch_all.requests) == 1
+    request = catch_all.requests[0]
+    assert request.url == "http://127.0.0.1:8025/emails"
+    assert request.headers["authorization"] == "Bearer re_CANARY-key"
+    assert request.headers["idempotency-key"] == MAIL_ID
+    assert request.body["to"] == ["user@example.com"]
+
+
+def test_the_base_address_stays_out_of_the_transport_repr(tmp_path: Path) -> None:
+    settings = worker_settings(tmp_path).model_copy(
+        update={"resend_api_base_url": "http://CANARY-stub:8025"}
+    )
+
+    assert "CANARY-stub" not in repr(ResendTransport.from_settings(settings))

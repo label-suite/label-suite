@@ -4,16 +4,39 @@ Hashing and verifying take tens of milliseconds of CPU, so both run in a worker 
 instead of blocking the event loop. ``verify_dummy`` does one full verification against a
 stand-in hash, so a login for an account that does not exist costs as much as one that
 does, and the response time does not reveal which.
+
+``password_meets_policy`` and ``MAX_PASSWORD_LENGTH`` are the composition rule and the
+upper limit for a password being set; the Seeder command and the registration request
+share them (self-register design D9).
 """
 
 import asyncio
 import functools
+import re
 import secrets
 
 from argon2 import PasswordHasher as Argon2Hasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
-__all__ = ["PasswordHasher"]
+__all__ = ["MAX_PASSWORD_LENGTH", "PasswordHasher", "password_meets_policy"]
+
+_MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_LENGTH = 1024
+"""The longest password accepted; the same limit as ``LoginRequest.password``."""
+
+
+def password_meets_policy(raw: str) -> bool:
+    """Return whether ``raw`` meets the account password rule (spec 01-02 Q5).
+
+    At least 8 characters with an upper-case letter, a lower-case letter and a digit.
+    The upper limit ``MAX_PASSWORD_LENGTH`` is checked separately by the caller.
+    """
+    return (
+        len(raw) >= _MIN_PASSWORD_LENGTH
+        and re.search(r"[A-Z]", raw) is not None
+        and re.search(r"[a-z]", raw) is not None
+        and re.search(r"[0-9]", raw) is not None
+    )
 
 
 @functools.cache

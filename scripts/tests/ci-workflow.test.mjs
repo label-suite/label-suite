@@ -623,6 +623,17 @@ describe("C7: changes and compose", () => {
     }
   });
 
+  test("the static assertions pass PUBLIC_BASE_URL to the backend only and RESEND_API_BASE_URL to nobody", () => {
+    // self-register design D6, D7; spec runtime-config "兩層編排把佇列與寄信設定傳進後端與 worker".
+    const run = stepsOf()[indexes(STATIC)[0]].run;
+    assert.match(run, /\.services\.backend\.environment \| has\("PUBLIC_BASE_URL"\)/);
+    assert.match(run, /\.services\.worker\.environment \| has\("PUBLIC_BASE_URL"\) \| not/);
+    assert.match(
+      run,
+      /\[\.services\[\] \| \(\.environment \/\/ \{\}\) \| has\("RESEND_API_BASE_URL"\)\] \| any \| not/,
+    );
+  });
+
   test("each tier pings its worker once, after its health check and before its headers", () => {
     const [liteHealth, prodHealth] = indexes(HEALTH);
     for (const [ping, health, headers, down] of [

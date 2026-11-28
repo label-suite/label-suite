@@ -41,6 +41,7 @@ def worker_settings(
         redis_url=redis_url,
         resend_api_key=SecretStr("re_CANARY-key") if configured else None,
         mail_from=SENDER if configured else None,
+        resend_api_base_url=None,
         celery_task_always_eager=eager,
         log_level="DEBUG",
     )

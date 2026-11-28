@@ -4,7 +4,7 @@ description: 'API 契約與前端 client 的十條規範（A1 至 A10）：路�
 category: '開發說明'
 tags: [開發說明, Agent, 規範, API, 前端]
 createdAt: '2026-11-10'
-updatedAt: '2026-11-27'
+updatedAt: '2026-11-29'
 ---
 
 # API 契約與前端 Client 規範
@@ -42,7 +42,7 @@ envelope 是 `{ success, code, message, data, timestamp, traceId }`，成功與�
 | :--- | :--- |
 | **適用路徑** | `backend/app/modules/**` 的 router、`openspec/changes/*/api-contract.md` |
 | **禁止** | 端點不帶 `/api/v1` 前綴；路徑在 `/api/v1` 之後插一段模組名；operationId 與既有端點撞名卻不處理；手寫或逐個覆寫 operationId；讓 operationId 從 Python 函式名推導；自由心證地擴大 envelope 的例外；非 CRUD 動作用動詞式路徑而不在 api-contract 寫理由；建立成功回 `200`、刪除成功回 `200` 帶 body |
-| **正例** | `GET /api/v1/tasks` → `listTasks`；集合端點用複數名詞；**operationId 全專案唯一**；非 CRUD 動作寫成 subresource（`/tasks/{id}/assignments`）、狀態轉移資源（`/submissions/{id}/status-changes`）或命令資源（`/exports`）。成功 status：讀取與更新 `200`、**建立 `201` 並帶 `Location` header**、刪除 `204` 無 body。`200` 的回應包一層 envelope `{ success, code, message, data, timestamp, traceId }`；`204`、檔案與串流在 api-contract 標成例外 |
+| **正例** | `GET /api/v1/tasks` → `listTasks`；集合端點用複數名詞；**operationId 全專案唯一**；非 CRUD 動作寫成 subresource（`/tasks/{id}/assignments`）、狀態轉移資源（`/submissions/{id}/status-changes`）或命令資源（`/exports`）。成功 status：讀取與更新 `200`、**建立 `201` 並帶 `Location` header**、刪除 `204` 無 body；請求已受理、在背景處理，且回應不得確認建立了什麼時回 `202`，仍包 envelope、不帶 `Location`（正例 `createRegistration`）。`200`、`201`、`202` 的回應都包一層 envelope `{ success, code, message, data, timestamp, traceId }`；`204`、檔案與串流在 api-contract 標成例外 |
 
 :::note{title="A1 的反例、例外與檢查方式" collapsible}
 | | |
@@ -389,3 +389,4 @@ server state 只放 TanStack Query，query key 一律來自 Orval 產物匯出�
 | 2026-11-20 | 錯誤回應套同一個外層（`success: false`、`code`、`data: null`），`422` 的逐欄位錯誤放 `errors`；人讀訊息從 `detail` 改為外層的 `message`（[A7](#a7-錯誤處理與安全訊息)、[A8](#a8-i18n-的兩層分工)） | 錯誤 body 用 `{ detail }`、`422` 的 `detail` 是 `ErrorDetail[]` | [#503](https://github.com/label-suite/label-suite/issues/503) |
 | 2026-11-20 | API JSON 欄位一律 camelCase，Python 內部維持 snake_case，由共用 base 的 alias generator 在一處轉換（[A2](#a2-request-驗證與-response-建模)、[A3](#a3-分頁)） | A3 原本七個欄位寫成 `has_more`、`total_pages`、`next_offset` | [#503](https://github.com/label-suite/label-suite/issues/503) |
 | 2026-11-27 | 介面描述檔依後端模組分組：一個模組一個 tag、名稱等於模組目錄名、每個 operation 恰好一個，頂層宣告附英文說明，順序照規格章節且 `health` 最後；在 `create_app` 掛載時帶上，缺 tag、未宣告與空說明由測試擋、名稱由審查把關（[A1 §OpenAPI tag](#openapi-tag)） | —（原本沒有分組規則，所有 operation 落在 Swagger UI 的 `default`） | [#765](https://github.com/label-suite/label-suite/issues/765) |
+| 2026-11-29 | 成功碼清單加 `202`：請求已受理、在背景處理、回應不得確認建立了什麼；仍包 envelope、不帶 `Location`，正例 `createRegistration`（[A1](#a1-路由http-statusoperationid-與回應外層)） | 成功碼只有 `200`、`201`、`204` | `self-register` 的 clarification Q12 |

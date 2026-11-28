@@ -9,9 +9,12 @@ be returned (security-agent-rules S4). Tokens travel only in cookies.
 
 from typing import Annotated
 
-from pydantic import Field, StringConstraints
+from pydantic import Field, StringConstraints, field_validator
+from pydantic_core import PydanticCustomError
 
 from app.core.auth import SystemRole
+from app.core.email_identity import EmailTooLongError, email_has_valid_shape, normalize_email
+from app.core.passwords import MAX_PASSWORD_LENGTH, password_meets_policy
 from app.core.schemas import RequestModel, ResponseModel
 
 __all__ = [
@@ -20,6 +23,9 @@ __all__ = [
     "LoginOptionsData",
     "LoginRequest",
     "RefreshRequest",
+    "RegistrationAcceptedData",
+    "RegistrationRequest",
+    "RegistrationVerificationRequest",
     "SessionData",
     "SessionUserData",
 ]
@@ -53,6 +59,72 @@ class GoogleSessionRequest(RequestModel):
 
     code: Annotated[str, Field(min_length=1, max_length=2048)]
     state: Annotated[str, Field(min_length=1, max_length=512)]
+
+
+class RegistrationRequest(RequestModel):
+    """A self-registration submission.
+
+    The confirmation password and any role are not fields, so sending them fails with
+    ``extra_forbidden``. The custom error messages never repeat the submitted value.
+
+    Attributes:
+        name: 1 to 100 characters once surrounding whitespace is removed; stored trimmed.
+        email: 1 to 320 characters once trimmed, matching the shared shape rule
+            (``email_shape``) and at most 254 characters once normalised
+            (``email_too_long``); holds the normalised value after validation.
+        password: 8 to 1024 characters with an upper-case letter, a lower-case letter
+            and a digit (``password_policy``); taken as typed, never trimmed.
+    """
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    email: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=320)]
+    password: Annotated[str, Field(min_length=8, max_length=MAX_PASSWORD_LENGTH)]
+
+    @field_validator("email", mode="after")
+    @classmethod
+    def _normalised_email_with_shape(cls, value: str) -> str:
+        try:
+            normalised = normalize_email(value)
+        except EmailTooLongError:
+            raise PydanticCustomError(
+                "email_too_long", "Email must be at most 254 characters once normalised"
+            ) from None
+        if not email_has_valid_shape(normalised):
+            raise PydanticCustomError("email_shape", "Email must look like name@domain")
+        return normalised
+
+    @field_validator("password", mode="after")
+    @classmethod
+    def _password_with_composition(cls, value: str) -> str:
+        if not password_meets_policy(value):
+            raise PydanticCustomError(
+                "password_policy",
+                "Password needs an upper-case letter, a lower-case letter and a digit",
+            )
+        return value
+
+
+class RegistrationVerificationRequest(RequestModel):
+    """Using a registration link from the verification mail.
+
+    Attributes:
+        token: The token from the link, 1 to 512 characters; the character set is not
+            checked, so a mangled link gets the same "link unusable" answer as an
+            unknown one.
+    """
+
+    token: Annotated[str, Field(min_length=1, max_length=512)]
+
+
+class RegistrationAcceptedData(ResponseModel):
+    """``data`` of an accepted registration; the same for every Email.
+
+    Attributes:
+        email: The normalised Email the caller submitted. Nothing says whether it
+            already has an account.
+    """
+
+    email: str
 
 
 class SessionUserData(ResponseModel):

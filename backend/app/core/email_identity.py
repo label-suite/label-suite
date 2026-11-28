@@ -6,11 +6,18 @@ second pass keeps the result stable when normalised again). The format is not ch
 here. The 254-character limit is counted on the normalised value, so two spellings of
 one address always get the same answer. Storing the normalised value means comparisons
 never depend on a database's ``lower()``, so SQLite and PostgreSQL agree.
+
+``email_has_valid_shape`` is the one shape rule for an Email: some text, one ``@`` and
+more text, with no whitespace. The Seeder command and the registration request share it
+(self-register design D9), and the frontend check uses the same pattern.
 """
 
+import re
 import unicodedata
 
-__all__ = ["MAX_EMAIL_LENGTH", "EmailTooLongError", "normalize_email"]
+__all__ = ["MAX_EMAIL_LENGTH", "EmailTooLongError", "email_has_valid_shape", "normalize_email"]
+
+_EMAIL_SHAPE = re.compile(r"[^@\s]+@[^@\s]+")
 
 MAX_EMAIL_LENGTH = 254
 """The longest normalised Email accepted, in characters."""
@@ -36,3 +43,11 @@ def normalize_email(raw: str) -> str:
     if len(folded) > MAX_EMAIL_LENGTH:
         raise EmailTooLongError(f"the normalised Email exceeds {MAX_EMAIL_LENGTH} characters")
     return folded
+
+
+def email_has_valid_shape(value: str) -> bool:
+    r"""Return whether the whole of ``value`` matches ``[^@\s]+@[^@\s]+``.
+
+    Callers pass the normalised Email; the rule does not strip or normalise.
+    """
+    return _EMAIL_SHAPE.fullmatch(value) is not None

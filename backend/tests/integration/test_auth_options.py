@@ -37,8 +37,11 @@ _ENV = (
     "MAIL_FROM",
     "REDIS_URL",
     "CELERY_TASK_ALWAYS_EAGER",
+    "PUBLIC_BASE_URL",
+    "RESEND_API_BASE_URL",
 )
 MAIL_FROM = "Label Suite <noreply@example.test>"
+PUBLIC_BASE_URL = "https://labels.example.test"
 
 
 @asynccontextmanager
@@ -73,6 +76,7 @@ async def test_mail_without_google(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
         AUTH_SECRET=TEST_AUTH_SECRET,
         RESEND_API_KEY="re_test",
         MAIL_FROM=MAIL_FROM,
+        PUBLIC_BASE_URL=PUBLIC_BASE_URL,
     )
 
     assert await _options() == {"selfRegistrationEnabled": True, "googleEnabled": False}
@@ -128,6 +132,7 @@ async def test_options_need_no_cookie_and_reveal_no_settings(
         AUTH_SECRET=TEST_AUTH_SECRET,
         RESEND_API_KEY="re_CANARY",
         MAIL_FROM="CANARY-from@example.test",
+        PUBLIC_BASE_URL="https://CANARY-public.example.test",
     )
 
     async with _serve(create_app()) as http:
@@ -135,6 +140,7 @@ async def test_options_need_no_cookie_and_reveal_no_settings(
 
     assert "re_CANARY" not in response.text
     assert "CANARY-from" not in response.text
+    assert "CANARY-public" not in response.text
     assert set(response.json()["data"]) == {"selfRegistrationEnabled", "googleEnabled"}
 
 

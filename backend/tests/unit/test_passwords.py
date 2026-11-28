@@ -2,7 +2,9 @@
 
 The hash is argon2id, verification runs off the event loop, and a login for an account
 that does not exist still pays for one full verification, so the response time does not
-tell whether the account exists.
+tell whether the account exists. The password composition rule and its upper limit are
+shared by the Seeder command and the registration request (self-register design D9); the
+frontend check reuses the same input table (task 6.2).
 """
 
 import secrets
@@ -11,7 +13,7 @@ import threading
 import pytest
 from argon2 import PasswordHasher as Argon2Hasher
 
-from app.core.passwords import PasswordHasher
+from app.core.passwords import MAX_PASSWORD_LENGTH, PasswordHasher, password_meets_policy
 
 PLAIN = "Correct-Horse-7"
 
@@ -84,3 +86,28 @@ async def test_verify_dummy_runs_one_full_argon2_verification(
     assert result is None
     assert len(calls) == 1
     assert calls[0].startswith("$argon2id$")
+
+
+# --- the password composition rule (self-register task 2.1, spec 01-02 Q5) -------------
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("Ab1cde", False),  # shorter than 8
+        ("abcdefg1", False),  # no upper-case letter
+        ("ABCDEFG1", False),  # no lower-case letter
+        ("Abcdefgh", False),  # no digit
+        ("Abcdefg1", True),
+        ("A1" + "a" * 1022, True),  # 1024 characters
+        ("A1" + "a" * 1023, True),  # 1025: the composition still holds, the limit does not
+    ],
+)
+def test_password_meets_policy(raw: str, expected: bool) -> None:
+    assert password_meets_policy(raw) is expected
+
+
+def test_the_longest_accepted_password_is_1024_characters() -> None:
+    assert MAX_PASSWORD_LENGTH == 1024
+    assert len("A1" + "a" * 1022) <= MAX_PASSWORD_LENGTH
+    assert len("A1" + "a" * 1023) > MAX_PASSWORD_LENGTH

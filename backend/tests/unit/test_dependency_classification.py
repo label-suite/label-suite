@@ -30,6 +30,8 @@ GENERAL_PACKAGES = {
     "jwt",
     "kombu",
     "pydantic",
+    # Pydantic's own core; schemas raise its PydanticCustomError for custom error codes.
+    "pydantic_core",
     "pydantic_settings",
     "redis",
     "sqlalchemy",

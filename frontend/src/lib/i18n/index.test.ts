@@ -71,6 +71,45 @@ describe("initI18n", () => {
   });
 });
 
+describe("註冊頁與落地頁的文字在 auth 語言檔 (the register page's half)", () => {
+  it("has the register title and the closed notice's title at start-up, in both languages", () => {
+    const instance = mod.initI18n();
+
+    expect(instance.t("register.title", { ns: "auth", lng: "zh-TW" })).toBe("建立帳號");
+    expect(instance.t("register.title", { ns: "auth", lng: "en" })).toBe("Create Account");
+    expect(instance.t("register.closed.title", { ns: "auth", lng: "zh-TW" })).toBe(
+      "目前不開放自行註冊",
+    );
+    expect(instance.t("register.closed.title", { ns: "auth", lng: "en" })).toBe(
+      "Self-registration is closed",
+    );
+  });
+
+  it("keeps no mail subject in the auth namespace", () => {
+    const instance = mod.initI18n();
+
+    for (const language of ["zh-TW", "en"]) {
+      const bundle: unknown = instance.getResourceBundle(language, "auth");
+      expect(JSON.stringify(bundle)).not.toMatch(/subject/i);
+    }
+  });
+});
+
+describe("註冊頁與落地頁的文字在 auth 語言檔 (the landing page's half)", () => {
+  it("has the landing card title and the link-unusable sentence at start-up, in both languages", () => {
+    const instance = mod.initI18n();
+
+    expect(instance.t("verifyEmail.title", { ns: "auth", lng: "zh-TW" })).toBe("完成註冊");
+    expect(instance.t("verifyEmail.title", { ns: "auth", lng: "en" })).toBe("Finish Signing Up");
+    expect(instance.t("oneTimeLink.unusable", { ns: "auth", lng: "zh-TW" })).toBe(
+      "連結無法使用，請重新申請",
+    );
+    expect(instance.t("oneTimeLink.unusable", { ns: "auth", lng: "en" })).toBe(
+      "This link can no longer be used. Please request a new one.",
+    );
+  });
+});
+
 describe("a key missing from the current language (sidebar-nav P1, design D10)", () => {
   it("shows the Traditional Chinese text, never the key name", async () => {
     const i18n = mod.initI18n();

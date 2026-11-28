@@ -10,7 +10,7 @@ import { AuthLayout } from "./auth-layout";
 import { FormErrorBanner } from "./form-error-banner";
 import { GoogleSignIn } from "./google-sign-in-button";
 import { LoginForm } from "./login-form";
-import { readNoticeState, type LoginNotice } from "./notice";
+import { noticeKey, readNoticeState, type LoginNotice } from "./notice";
 import { clearSessionNotice, useSessionState } from "./session-query";
 import { useLoginController } from "./use-login-controller";
 
@@ -66,7 +66,9 @@ export function LoginView() {
   return (
     <AuthLayout frozen={frozen} onLanguageChange={controller.languageChanged}>
       <AuthCard label={t("login.region")} title={t("login.title")} subtitle={t("login.subtitle")}>
-        <FormErrorBanner notice={controller.notice} />
+        <FormErrorBanner
+          sentence={controller.notice === null ? null : noticeKey(controller.notice)}
+        />
         {googleEnabled ? <GoogleSignIn disabled={frozen} onStart={controller.startGoogle} /> : null}
         <LoginForm controller={controller} showRegister={registerEnabled} />
       </AuthCard>

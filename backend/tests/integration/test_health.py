@@ -276,6 +276,8 @@ def _clear_service_environment(monkeypatch: pytest.MonkeyPatch) -> None:
         "MAIL_FROM",
         "REDIS_URL",
         "CELERY_TASK_ALWAYS_EAGER",
+        "PUBLIC_BASE_URL",
+        "RESEND_API_BASE_URL",
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("CORS_ALLOWED_ORIGINS", ALLOWED_ORIGIN)

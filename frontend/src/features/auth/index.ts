@@ -5,7 +5,15 @@
 export { AuthLayout } from "./auth-layout";
 export { GoogleCallbackHandler } from "./google-callback-handler";
 export { LoginView } from "./login-view";
-export { GOOGLE_CALLBACK_PATH, LANDING_PATH, LOGIN_PATH } from "./paths";
+export {
+  GOOGLE_CALLBACK_PATH,
+  LANDING_PATH,
+  LOGIN_PATH,
+  REGISTER_PATH,
+  VERIFY_EMAIL_PATH,
+} from "./paths";
+export { RegisterView } from "./register-view";
 export { PublicOnlyRoute, RequireAuthRoute, RootRedirect } from "./route-guards";
 export { useSessionState, type SessionState } from "./session-query";
 export { useSignOut, type SignOut } from "./use-sign-out";
+export { VerifyEmailView } from "./verify-email-view";

@@ -1,0 +1,111 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: 介面文字只取自語言檔
+
+每個頁面的所有介面文字 SHALL 取自語言檔的翻譯鍵，依模組分為 `common`、`auth`、`appShell`、`dashboard`、`systemHealth`、`devGallery` 六組；`common` 放跨頁共用與共用元件的文字，`auth` 放登入頁、Google 回調、註冊頁、驗證連結落地頁與一次性連結共用的「連結無法使用」那一句，`appShell` 放登入後外殼的文字，`dashboard` 放儀表板的文字，這四組啟動時載入；`systemHealth`、`devGallery` 只在對應的開發頁載入時才載入，正式建置輸出 MUST NOT 含這兩組的文字；`zh-TW` 與 `en` 兩份語言檔的鍵集 MUST 完全相同，任何一份多出或缺少鍵時測試失敗。元件展示頁上 variant 的值名稱原樣顯示、不翻譯。驗證信與說明已有帳號的信的文字 MUST NOT 放在前端語言檔。
+
+來源：architecture.mdx §i18n 兩層；api-agent-rules A8；`brand.md` 鐵律 10；login-auth-guard `ui-design.md` §元件樹；規格 07-01 §語言切換 第 1、4 條；sidebar-nav `ui-design.md` §文案；規格 02-01 §這一頁顯示哪一種版面 第 8 條、§導覽、語言與登出不在這一頁 第 3 條；dashboard-shell `ui-design.md` §文案、§交給 `planner`／`sd` 的明確事項（新增啟動時載入的 `dashboard`，暫時落點的文字隨暫時落點移除）；規格 01-02 §語言切換、§驗證信已寄出 附註、§已確認決議 Q16；規格 01-03 §連結無法使用；self-register `ui-design.md` §i18n 字串、clarification D10。
+
+#### Scenario: 兩份語言檔的鍵集一致
+
+- **WHEN** 比對 `zh-TW` 與 `en` 六組語言檔的所有鍵
+- **THEN** 兩份語言檔的鍵集完全相同
+
+#### Scenario: 語言檔缺鍵時測試失敗
+
+- **WHEN** `en` 的 `auth` 語言檔少了一個 `zh-TW` 有的鍵，執行鍵集一致測試
+- **THEN** 測試失敗，訊息列出缺少的鍵名
+
+#### Scenario: 開發頁的語言檔不進正式建置
+
+- **WHEN** 執行正式建置後搜尋建置輸出的所有 JavaScript 與 HTML 檔案
+- **THEN** 找不到 `systemHealth`、`devGallery` 兩組語言檔的文字，例如 `DEV ONLY`、「系統健康檢查」、「元件展示」
+- **AND** 找得到 `appShell` 的文字，例如「一般使用者」，也找得到 `dashboard` 的文字，例如「掌握任務進度與團隊協作狀態」
+
+#### Scenario: 開發頁載入後才有該頁的文字
+
+- **WHEN** 應用啟動後尚未開啟任何開發頁，查詢 `systemHealth` 的任一個翻譯鍵
+- **THEN** 查不到該鍵的翻譯
+- **AND** 開啟健康檢查頁後，頁面以 `systemHealth` 的文字顯示，h1 為「系統健康檢查」
+
+#### Scenario: 儀表板的語言檔啟動時就在
+
+- **WHEN** 應用啟動後尚未開啟任何頁面，分別以 `zh-TW` 與 `en` 查詢 `dashboard` 的頁首主標題翻譯鍵
+- **THEN** 分別查到「儀表板」與「Dashboard」
+- **AND** `auth` 語言檔沒有「你已登入」或「儀表板還在建置中」的文字
+
+#### Scenario: 註冊頁與落地頁的文字在 auth 語言檔
+
+- **WHEN** 應用啟動後尚未開啟任何頁面，分別以 `zh-TW` 與 `en` 查詢 `auth` 語言檔中註冊頁標題、說明卡標題、落地頁卡片標題與「連結無法使用」那一句的鍵
+- **THEN** 分別查到「建立帳號」／`Create Account`、「目前不開放自行註冊」／`Self-registration is closed`、「完成註冊」／`Finish Signing Up`、「連結無法使用，請重新申請」／`This link can no longer be used. Please request a new one.`
+- **AND** 兩份 `auth` 語言檔都沒有驗證信或說明已有帳號的信的主旨
+
+### Requirement: 後端回的訊息原樣顯示
+
+畫面要顯示後端錯誤外層的說明時，SHALL 原樣顯示 `message`，不經前端翻譯；它的語言由送出的語言偏好決定。帳號頁（登入頁、Google 回調、註冊頁、驗證連結落地頁）的錯誤橫幅與面板只顯示語言檔的句子，MUST NOT 顯示後端的 `message`。
+
+來源：architecture.mdx §i18n 兩層；api-agent-rules A8；`ui-design.md` §資料來源；`docs/diagrams/architecture/frontend-routes.mdx` §登入相關頁面的行為；self-register clarification D16。
+
+#### Scenario: 英文介面顯示後端回的英文訊息
+
+- **WHEN** 介面語言為 `en`，後端以 `503` 回應 `message` 為 `The database is temporarily unavailable. Please try again later.` 的錯誤外層
+- **THEN** 健康檢查頁顯示的後端說明正好是 `The database is temporarily unavailable. Please try again later.`
+
+#### Scenario: 註冊頁的錯誤橫幅不顯示後端訊息
+
+- **WHEN** 註冊送出收到 `503`、`message` 為 `CANARY-backend-message` 的錯誤外層
+- **THEN** 錯誤橫幅顯示「平台暫時沒有回應，請稍後再試。」，畫面上沒有 `CANARY-backend-message`
+
+### Requirement: 介面語言預設繁體中文並記住使用者的選擇
+
+前端 SHALL 在啟動時讀取瀏覽器記住的語言選擇：值為 `zh-TW` 或 `en` 時用它，沒有值、讀不到或是其他值時一律為 `zh-TW`，不看瀏覽器回報的語言。使用者在登入頁或註冊頁的頁首、或登入後外殼的側欄（寬度 767px 以下為上方品牌列）切換語言後，介面語言即時改變並記住，之後開啟任何頁面、重新整理都沿用。開發頁 MUST NOT 提供語言切換控制項。
+
+來源：規格 01-01 §語言切換 第 1–3 條、§資料欄位「語言」、§邊界情況、§已確認決議 Q5；規格 07-01 §語言切換 第 3 條與註、§已確認決議 Q7；architecture.mdx §i18n 兩層；api-agent-rules A8；Scenario「第一次來的人看到繁體中文」「記住的語言值無效時用繁體中文」「第一次登入預設繁體中文」「重新整理後語言保持」；規格 01-01 Scenario「切換語言後到註冊頁仍是同一種語言」「從註冊頁回到登入頁仍是同一種語言」（Issue #723 §從 #719 移交的驗收）；規格 01-02 §語言切換 第 4 條。
+
+#### Scenario: 第一次來的人看到繁體中文
+
+- **WHEN** 瀏覽器語言為 `en-US`、沒有記住過語言，開啟登入頁
+- **THEN** 介面語言為 `zh-TW`，登入卡的副標為「登入你的帳號」
+- **AND** 登入頁設定請求的 `Accept-Language` 為 `zh-TW`
+
+#### Scenario: 記住的語言值無效時用繁體中文
+
+- **WHEN** 瀏覽器記住的語言值分別為 `ja`、空字串、`EN-us`，開啟登入頁
+- **THEN** 三次的介面語言都是 `zh-TW`，畫面沒有出現錯誤
+
+#### Scenario: 切換後的語言跨頁沿用
+
+- **WHEN** 使用者在登入頁切換為英文後登入，到達 `/dashboard/dashboard`
+- **THEN** 落點與側欄以英文顯示，請求的 `Accept-Language` 為 `en`
+
+#### Scenario: 切換語言後到註冊頁仍是同一種語言
+
+- **WHEN** 這個部署有設定寄信服務，使用者在登入頁切換為英文後點 `Register`
+- **THEN** 網址變成 `/account/register`，註冊頁以英文顯示，標題為 `Create Account`
+
+#### Scenario: 從註冊頁回到登入頁仍是同一種語言
+
+- **WHEN** 使用者在登入頁切換為英文後前往註冊頁，再從註冊頁點 `Sign in` 回到登入頁
+- **THEN** 登入頁仍以英文顯示，語言切換鈕顯示 `EN`
+
+#### Scenario: 重新開啟後沿用記住的語言
+
+- **WHEN** 使用者在登入頁切換為英文後重新整理頁面
+- **THEN** 登入頁仍以英文顯示，語言切換鈕顯示 `EN`
+
+#### Scenario: 開發頁沒有語言切換控制項但沿用記住的語言
+
+- **WHEN** 瀏覽器記住的語言為 `en`，開啟健康檢查頁與元件展示頁
+- **THEN** 兩頁都以英文介面顯示，都沒有可切換介面語言的控制項
+
+#### Scenario: 第一次登入預設繁體中文
+
+- **WHEN** 瀏覽器語言為 `en-US`、從來沒有切換過語言的使用者第一次登入，到達 `/dashboard/dashboard`
+- **THEN** 側欄與落點都是繁體中文，第一個導覽項為「儀表板」
+
+#### Scenario: 重新整理後語言保持
+
+- **WHEN** 使用者在 `/dashboard/dashboard` 以側欄的語言切換改為英文，接著重新整理頁面
+- **THEN** 側欄與落點仍是英文，第一個導覽項為「Dashboard」

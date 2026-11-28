@@ -344,3 +344,100 @@ def test_redis_credentials_are_hidden_from_the_settings_repr(
         assert "CANARY-pw" not in repr(settings)
         assert "CANARY-pw" not in str(settings)
         assert settings.broker_url() == "redis://:CANARY-pw@redis:6379/0"
+
+
+# --- RESEND_API_BASE_URL (runtime-config 寄信服務位址只在非正式層可覆寫; design D7) -------
+
+PRODUCTION_RESEND_BASE = "https://api.resend.com"
+
+
+@pytest.mark.parametrize("value", [None, ""])
+@pytest.mark.parametrize("cls", [Settings, WorkerSettings])
+def test_resend_api_base_url_defaults_to_the_production_address(
+    monkeypatch: pytest.MonkeyPatch, cls: type[WorkerSettings], value: str | None
+) -> None:
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", VALID_ORIGIN)
+    if value is not None:
+        monkeypatch.setenv("RESEND_API_BASE_URL", value)
+
+    settings = load_settings(cls)
+
+    assert settings.resend_api_base_url is None
+    assert settings.resend_base_url() == PRODUCTION_RESEND_BASE
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("http://127.0.0.1:8025", "http://127.0.0.1:8025"),
+        ("http://localhost:8025/", "http://localhost:8025"),
+        ("https://mail-stub.example.test", "https://mail-stub.example.test"),
+    ],
+)
+@pytest.mark.parametrize("cls", [Settings, WorkerSettings])
+def test_the_lite_tier_may_override_the_resend_api_base_url(
+    monkeypatch: pytest.MonkeyPatch, cls: type[WorkerSettings], value: str, expected: str
+) -> None:
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", VALID_ORIGIN)
+    monkeypatch.setenv("RESEND_API_BASE_URL", value)
+
+    settings = load_settings(cls)
+
+    assert settings.resend_api_base_url == expected
+    assert settings.resend_base_url() == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "CANARY-host:8025",
+        "http://CANARY-host:8025/emails",
+        "http://u:p@CANARY-host:8025",
+        "http://CANARY-host:8025?x=1",
+        "http://CANARY-host:8025#x",
+        "ftp://CANARY-host:8025",
+        "http://CANARY-host:notaport",
+        "http://",
+    ],
+)
+@pytest.mark.parametrize("cls", [Settings, WorkerSettings])
+def test_bad_resend_api_base_url_fails_without_echoing_it(
+    monkeypatch: pytest.MonkeyPatch, cls: type[DatabaseSettings], value: str
+) -> None:
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", VALID_ORIGIN)
+    monkeypatch.setenv("RESEND_API_BASE_URL", value)
+
+    error = _load_error(cls)
+
+    assert str(error).startswith("RESEND_API_BASE_URL: ")
+    assert "CANARY-host" not in str(error)
+
+
+@pytest.mark.parametrize("value", ["http://mail-stub:8025", PRODUCTION_RESEND_BASE])
+@pytest.mark.parametrize("cls", [Settings, WorkerSettings])
+def test_the_production_tier_refuses_any_resend_api_base_url(
+    monkeypatch: pytest.MonkeyPatch, cls: type[DatabaseSettings], value: str
+) -> None:
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", VALID_ORIGIN)
+    monkeypatch.setenv("AUTH_SECRET", "a" * 40)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:CANARY-pw@db/app")
+    monkeypatch.setenv("RESEND_API_BASE_URL", value)
+
+    error = _load_error(cls)
+
+    lines = str(error).splitlines()
+    assert len(lines) == 1
+    assert lines[0].startswith("RESEND_API_BASE_URL: ")
+    assert "CANARY-pw" not in str(error)
+    assert "mail-stub" not in str(error)
+
+
+@pytest.mark.parametrize("cls", [Settings, WorkerSettings])
+def test_the_production_tier_accepts_an_empty_resend_api_base_url(
+    monkeypatch: pytest.MonkeyPatch, cls: type[WorkerSettings]
+) -> None:
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", VALID_ORIGIN)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pw@db/app")
+    monkeypatch.setenv("RESEND_API_BASE_URL", "")
+
+    assert load_settings(cls).resend_base_url() == PRODUCTION_RESEND_BASE

@@ -795,7 +795,8 @@ jobs:
       # seconds to stop, waits for redis and the migration, and pings itself every
       # 30 seconds; backend and worker get REDIS_URL, RESEND_API_KEY and MAIL_FROM;
       # no service gets CELERY_TASK_ALWAYS_EAGER, although .env.example sets it for
-      # `pnpm run dev`. The Lite worker mounts the backend's data volume; the
+      # `pnpm run dev`; the backend gets PUBLIC_BASE_URL and the worker does not; no
+      # service gets RESEND_API_BASE_URL (self-register design D6, D7). The Lite worker mounts the backend's data volume; the
       # production worker mounts no named volume.
       - name: Assert the structure of both orchestration files
         run: |
@@ -812,6 +813,8 @@ jobs:
             jq -e '.services.worker.depends_on.redis.condition == "service_healthy" and .services.worker.depends_on.migrate.condition == "service_completed_successfully" and .services.backend.depends_on.redis.condition == "service_healthy"' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: worker must wait for redis and migrate, backend for redis"; exit 1; }
             jq -e '[.services.backend, .services.worker] | all(.environment.REDIS_URL == "redis://redis:6379" and (.environment | has("RESEND_API_KEY")) and (.environment | has("MAIL_FROM")))' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: backend and worker need REDIS_URL, RESEND_API_KEY and MAIL_FROM"; exit 1; }
             jq -e '[.services[] | (.environment // {}) | has("CELERY_TASK_ALWAYS_EAGER")] | any | not' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: no container may get CELERY_TASK_ALWAYS_EAGER"; exit 1; }
+            jq -e '(.services.backend.environment | has("PUBLIC_BASE_URL")) and (.services.worker.environment | has("PUBLIC_BASE_URL") | not)' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: backend must get PUBLIC_BASE_URL and worker must not"; exit 1; }
+            jq -e '[.services[] | (.environment // {}) | has("RESEND_API_BASE_URL")] | any | not' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: no container may get RESEND_API_BASE_URL"; exit 1; }
             jq -e '.services.frontend.depends_on.backend.condition == "service_healthy"' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: frontend must wait for a healthy backend"; exit 1; }
             jq -e '.services.backend.healthcheck.interval == "30s" and (.services.backend.healthcheck.test | join(" ") | contains("/api/v1/health"))' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: backend health check must poll /api/v1/health every 30s"; exit 1; }
           done

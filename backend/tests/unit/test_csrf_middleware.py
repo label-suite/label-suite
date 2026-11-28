@@ -113,6 +113,7 @@ def test_the_header_name_and_the_exempt_list_are_fixed() -> None:
         ("POST", "/api/v1/sessions"),
         ("POST", "/api/v1/session-refreshes"),
         ("POST", "/api/v1/google-sessions"),
+        ("POST", "/api/v1/registration-verifications"),
         ("DELETE", "/api/v1/current-session"),
     }
 

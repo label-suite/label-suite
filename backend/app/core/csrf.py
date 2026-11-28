@@ -7,10 +7,12 @@ the ``X-CSRF-Token`` header must equal the ``__Host-ls_csrf`` cookie and both mu
 expiry ignored). A write without the access cookie has no identity to borrow and goes to
 routing unchecked; an endpoint that needs a caller refuses it with ``401``.
 
-Four operations are exempt, listed here and nowhere else (system-design T2,
-security-agent-rules S2): password sign-in, Google sign-in completion and refresh happen
-before a session exists or after its access token expired, accept only JSON and so always
-trigger a CORS preflight; sign-out must work even when the session no longer verifies.
+Five operations are exempt, listed here and nowhere else (system-design T2,
+security-agent-rules S2): password sign-in, Google sign-in completion, the registration
+link and refresh happen before a session exists, replace it, or come after its access
+token expired, accept only JSON and so always trigger a CORS preflight; the registration
+link also needs a token only the mail's recipient has. Sign-out must work even when the
+session no longer verifies.
 Every write endpoint added later is checked by default.
 """
 
@@ -36,6 +38,7 @@ CSRF_EXEMPT_OPERATIONS: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/v1/sessions"),
         ("POST", "/api/v1/session-refreshes"),
         ("POST", "/api/v1/google-sessions"),
+        ("POST", "/api/v1/registration-verifications"),
         ("DELETE", "/api/v1/current-session"),
     }
 )
@@ -57,7 +60,7 @@ class CsrfMiddleware:
 
     Mount it just inside ``LocaleMiddleware`` so the ``403`` envelope is localised and
     still passes through the access log, CORS and the correlation ID. Non-HTTP scopes,
-    reads, writes without ``__Host-ls_at`` and the four exempt operations pass through
+    reads, writes without ``__Host-ls_at`` and the five exempt operations pass through
     unchanged.
 
     Args:
