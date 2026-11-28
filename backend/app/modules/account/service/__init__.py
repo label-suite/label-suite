@@ -28,6 +28,14 @@ from app.modules.account.service.login import (
     get_login_options_service,
     get_password_login_service,
 )
+from app.modules.account.service.password_reset import (
+    PasswordResetPolicy,
+    PasswordResetService,
+    PendingResetMail,
+    ResetRequestOutcome,
+    get_password_reset_service,
+)
+from app.modules.account.service.password_reset_mail import PasswordResetMailComposer
 from app.modules.account.service.registration import (
     RegistrationPolicy,
     RegistrationService,
@@ -62,12 +70,17 @@ __all__ = [
     "LinkUnusableError",
     "LoginOptionsService",
     "PasswordLoginService",
+    "PasswordResetMailComposer",
+    "PasswordResetPolicy",
+    "PasswordResetService",
+    "PendingResetMail",
     "RefreshConflictError",
     "RegistrationMailComposer",
     "RegistrationPolicy",
     "RegistrationQueueUnavailableError",
     "RegistrationService",
     "RegistrationUnavailableError",
+    "ResetRequestOutcome",
     "SeederCheck",
     "SeederConflictError",
     "SeederService",
@@ -79,6 +92,7 @@ __all__ = [
     "get_google_login_service",
     "get_login_options_service",
     "get_password_login_service",
+    "get_password_reset_service",
     "get_registration_service",
     "get_session_service",
     "require_self_registration",

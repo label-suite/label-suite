@@ -290,7 +290,7 @@ sequenceDiagram
 | `session.py` | `SessionService`（含點驗證連結時撤銷這一台舊登入狀態的 `end_on_this_device`，以及 Google 自動連結與設定密碼成功時撤銷全部登入狀態的 `revoke_all`）、`SessionPolicy`、`SourceInfo`、`IssuedSession`、實作 `core.auth.PrincipalLoader` 的 `AccountPrincipalLoader`、`session_data`、`may_sign_in`、依賴工廠 `get_session_service` |
 | `registration.py` | `RegistrationService`（`submit`、`verify`）、`RegistrationPolicy`（連結有效期、再送出是否作廢舊連結、送出次數上限與時間窗、過期列保留期；作廢舊連結只接受真，有效期加保留期短於時間窗時建構就丟 `ValueError`）、依賴工廠 `get_registration_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`、以 `get_session_service` 取 `SessionService`，組好再注入；本身不拒絕，`PUBLIC_BASE_URL` 沒設時不組 `RegistrationMailComposer`，這時 `submit` 一開始就丟 `409`、什麼都不寫（設定層已保證有寄信服務時一定有設），`verify` 照常可用）與部署沒有寄信服務時丟 `409` 的依賴 `require_self_registration`。`submit` 的時間由呼叫端傳入；Email 已有帳號與沒有帳號兩條路做同樣的查詢、雜湊、計次、寫入與排信，只差組哪一封信；commit 之後才排信，排信失敗或回報沒有寄信服務時另開交易刪掉剛寫的那列並丟 `503`；開放中請求的部分唯一索引撞到時重做一次作廢與寫入，再撞到就往上丟（`500`）。`verify` 的時間同樣由呼叫端傳入，一筆交易做完使用連結、建帳號、作廢同一 Email 其餘未用的請求、以 `end_on_this_device` 撤銷這一台原本的登入狀態、開始新的登入狀態，最後 commit 一次；不讀 `mail_configured()`。連結不能用（查不到、條件式 `UPDATE` 沒搶到、那個 Email 已有帳號、`users.email` 唯一限制撞到）一律 rollback 後丟 `400`，這一台原本的登入狀態因此不動；已 commit 之後再送同一個權杖只會拿到 `400`，不重放登入狀態 |
 | `registration_mail.py` | `RegistrationMailComposer`：組驗證信與已有帳號說明信（都是中英雙語、`kind` 都是 `registration`）與信中連結；只組內容，寄送交給 `app.mail` |
-| `password_reset.py` | `PasswordResetService`（`request`、`deliver`）、`PasswordResetPolicy`（重設連結有效期、申請次數上限與時間窗）、`PendingResetMail`（要寄的收件者與連結權杖原文，只活在記憶體）與依賴工廠 `get_password_reset_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`，`PUBLIC_BASE_URL` 沒設時組出只有路徑的連結）。`request` 的時間由呼叫端傳入；Email 正規化後超過 254 字就什麼都不寫、直接回同一個結果；否則一筆交易依序清掉超過時間窗的申請紀錄、查帳號、計次（已達上限就只 commit 清除、不寫不寄）、寫一列申請紀錄，帳號存在、啟用且未匿名化時再作廢這個帳號所有可用的連結並寫一條 `reset` 連結，commit 一次；有帳號與沒有帳號的回應相同，**不在請求內排信**。開放中連結的部分唯一索引撞到時重做一次計次、作廢與寫入，再撞到就往上丟（`500`）。`deliver` 在回應送出之後執行：沒有要寄的就什麼都不做；有就組信、`enqueue`，回報沒有寄信服務時把連結交給 `record_unsent_link`，佇列收不下時只記一行警告；它不碰資料庫，也不丟例外 |
+| `password_reset.py` | `PasswordResetService`（`request`、`deliver`）、`PasswordResetPolicy`（重設連結有效期、申請次數上限與時間窗；次數上限小於 1 或時長不為正時建構就丟 `ValueError`）、`ResetRequestOutcome`（回應的 `data` 與要寄的信）、`PendingResetMail`（要寄的收件者與連結權杖原文，只活在記憶體，`repr` 不顯示兩者）與依賴工廠 `get_password_reset_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`，`PUBLIC_BASE_URL` 沒設時組出只有路徑的連結）。`request` 的時間由呼叫端傳入；Email 正規化後超過 254 字就什麼都不寫、直接回同一個結果；否則一筆交易依序清掉超過時間窗的申請紀錄、查帳號、計次（已達上限就只 commit 清除、不寫不寄）、寫一列申請紀錄，帳號存在、啟用且未匿名化時再作廢這個帳號所有可用的連結並寫一條 `reset` 連結，commit 一次；有帳號與沒有帳號的回應相同，**不在請求內排信**。開放中連結的部分唯一索引撞到時 rollback，從清除開始重做一次清除、查帳號、計次、寫申請紀錄、作廢與寫連結，再撞到就 rollback 後往上丟（`500`）。`deliver` 在回應送出之後執行：沒有要寄的就什麼都不做；有就組信、`enqueue` 一次，回報沒有寄信服務時把連結交給 `record_unsent_link`（由建構子注入，預設就是它），佇列收不下時只記一行不含收件者與連結的警告；它不碰資料庫，也不丟例外 |
 | `password_reset_mail.py` | `PasswordResetMailComposer`：組重設密碼信（中英雙語、`kind` 是 `password_reset`）與信中連結 `{PUBLIC_BASE_URL}/account/reset-password#token=<權杖>`（`PUBLIC_BASE_URL` 沒設時只有路徑；受邀者的連結同一個路徑、同一個形式，不帶用途標記，種類只由檢查回應的 `purpose` 決定）；只組內容，寄送交給 `app.mail` |
 | `password_link.py` | `PasswordLinkService`（`check`、`redeem`）與依賴工廠 `get_password_link_service`（以 `get_session_service` 取 `SessionService`）。`check` 只讀不寫：權杖查得到、未用、未作廢、未過期，而且所屬帳號啟用且未匿名化，才回連結用途，否則丟 `400`。`redeem` 先在任何寫入之前雜湊新密碼，再於一筆交易做完：條件式 `UPDATE` 使用連結、確認帳號啟用且未匿名化、寫入新的密碼雜湊並把 `credential_version` 加一、作廢這個帳號其餘可用的連結、以 `revoke_all` 撤銷全部登入狀態，commit 一次；連結不能用時一律 rollback 後丟 `400`，密碼、連結與登入狀態都不變。兩種用途走同一段，不讀 `mail_configured()` |
 | `seeder.py` | `SeederService`、`SeederCheck`、`SeederConflictError`（密碼規則改用 `core.passwords.password_meets_policy`）；只有初始化指令呼叫，見 [§Seeder 初始化指令](#seeder-初始化指令) |
@@ -411,6 +411,11 @@ classDiagram
     +request(email str, now datetime) ResetRequestOutcome
     +deliver(pending PendingResetMail | None) None
   }
+  class ResetRequestOutcome {
+    <<value object>>
+    +data PasswordResetAcceptedData
+    +pending PendingResetMail | None
+  }
   class PasswordResetPolicy {
     <<value object>>
     +link_ttl timedelta
@@ -474,6 +479,7 @@ classDiagram
   PasswordResetService --> UserRepository
   PasswordResetService --> PasswordResetMailComposer
   PasswordResetService --> MailService
+  PasswordResetService ..> ResetRequestOutcome
   PasswordLinkService --> PasswordTokenRepository
   PasswordLinkService --> SessionService
   PasswordLoginService --> UserRepository
@@ -1059,7 +1065,7 @@ cd backend && uv run python -m app.scripts.export_openapi
 
 ### 背景工作與寄信
 
-背景工作用 Celery 加 Redis，理由見 [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)。現在只有一個 task：`app/mail/tasks.py` 的 `send_mail`。寄信的入口套件 `app/mail/` 站在 Service 之下、和 Repository 平行：只有消費者的 service 會呼叫它，router 不碰它，它也不碰資料庫與 `app.modules`，所以在 import 圖上到不了任何業務資料與測試集答案。目前的消費者是 `account` 模組的 `RegistrationService` 與 `PasswordResetService`。`RegistrationService` 用排入背景寄法，不呼叫 `record_unsent_link`（沒有設定寄信服務時自行註冊整條關閉）。`PasswordResetService.deliver` 由 router 以 FastAPI 的 `BackgroundTasks` 排在回應送出之後執行，只做 `enqueue` 這一次發布，長時間的工作仍走 Celery；回報沒有寄信服務時把重設連結交給 `record_unsent_link`（規格要求連結留在伺服器紀錄），佇列收不下時只記一行警告，不丟例外。
+背景工作用 Celery 加 Redis，理由見 [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)。現在只有一個 task：`app/mail/tasks.py` 的 `send_mail`。寄信的入口套件 `app/mail/` 站在 Service 之下、和 Repository 平行：只有消費者的 service 會呼叫它，router 不碰它，它也不碰資料庫與 `app.modules`，所以在 import 圖上到不了任何業務資料與測試集答案。目前的消費者是 `account` 模組的 `RegistrationService` 與 `PasswordResetService`。`RegistrationService` 用排入背景寄法，不呼叫 `record_unsent_link`（沒有設定寄信服務時自行註冊整條關閉）。`PasswordResetService.deliver` 由 router 以 FastAPI 的 `BackgroundTasks` 排在回應送出之後執行，只做 `enqueue` 這一次發布，長時間的工作仍走 Celery；回報沒有寄信服務時把重設連結交給 `record_unsent_link`（規格要求連結留在伺服器紀錄），佇列收不下時只記一行不含收件者與連結的警告，不丟例外；這次申請照樣計次，被作廢的舊連結不復原。
 
 | 檔案 | 做什麼 |
 | :--- | :--- |
@@ -1355,3 +1361,4 @@ worker 端的設定說沒有寄信服務時（API 與 worker 的設定不一致�
 | 2026-11-29 | 依送出註冊的實作校正 `account` 一節：`create_registration` 以路由的 `dependencies` 掛 `require_self_registration`，handler 沒有對應參數；Class 圖加 `RegistrationPolicy`（含 `window_start`、`purge_before`）；`registration.py` 寫明補償也涵蓋回報沒有寄信服務、索引撞到重做一次與依賴工廠在缺 `PUBLIC_BASE_URL` 時拒絕；`email_identity.py` 寫出 `email_has_valid_shape`（已落地並依實作校正；[§account](#account)、[§`core/` 各模組](#core-各模組)） | — | [#723](https://github.com/label-suite/label-suite/issues/723) |
 | 2026-11-29 | 依點驗證連結的實作校正 `account` 一節與基礎建設：`registration.py` 寫出 `verify` 的一筆交易與 rollback，依賴工廠改成以 `get_session_service` 注入 `SessionService`、缺 `PUBLIC_BASE_URL` 時不拒絕（改由 `submit` 拒絕），讓點連結在寄信設定拿掉後照常可用；「點驗證連結後帳號才建立」序列圖補上查帳號、`end_on_this_device` 寫的欄位與新登入狀態的寫入；請求管線表的 CSRF 放行清單改成五條（已落地並依實作校正；[§account](#account)、[§請求管線](#請求管線)） | 本文同日「依賴工廠在缺 `PUBLIC_BASE_URL` 時拒絕」 | [#723](https://github.com/label-suite/label-suite/issues/723) |
 | 2026-11-29 | `account` 加用一次性連結設定密碼：三個端點 `createPasswordResetRequest`、`createPasswordLinkCheck`、`createPasswordLinkRedemption`，`PasswordResetService`、`PasswordResetPolicy`、`PasswordResetMailComposer`、`PasswordLinkService`、`PasswordTokenRepository`、`PasswordResetRequestRepository`、`AccountPasswordToken`、`AccountPasswordResetRequest`，主要情境加「用連結設定新密碼後所有裝置重新登入」；表的歸屬加 `account_password_reset_request`（44 張）；CSRF 放行清單加檢查連結與用連結設定密碼（七條）；申請重設的信在回應送出之後以 `BackgroundTasks` 排入，讓有帳號與沒有帳號的回應耗時不因寄信而不同（規劃，待實作後校正；[§account](#account)、[§`core/` 各模組](#core-各模組)、[§請求管線](#請求管線)、[§背景工作與寄信](#背景工作與寄信)） | §預定模組與資料表歸屬 `account` 列的「7 張、model 只有 3 張」 | [#724](https://github.com/label-suite/label-suite/issues/724) |
+| 2026-11-29 | 依申請重設的實作校正 `account` 一節與背景工作：`password_reset.py` 寫出 `ResetRequestOutcome`、`PasswordResetPolicy` 建構時的檢查、索引撞到時從清除開始整段重做一次、`deliver` 的 `record_unsent_link` 由建構子注入與警告不含收件者與連結；Class 圖加 `ResetRequestOutcome`；背景工作寫明佇列收不下時照樣計次、不復原舊連結（已落地並依實作校正；[§account](#account)、[§背景工作與寄信](#背景工作與寄信)） | 本文同日依設計寫成的「重做一次計次、作廢與寫入」 | [#724](https://github.com/label-suite/label-suite/issues/724) |

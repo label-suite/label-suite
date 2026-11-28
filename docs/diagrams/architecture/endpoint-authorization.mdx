@@ -100,3 +100,4 @@ updatedAt: '2026-11-29'
 | 2026-11-29 | 依送出註冊的實作校正 `createRegistration` 一列：`require_self_registration` 以路由的 `dependencies` 掛上、先於 body 驗證；放行的角色與遮蔽和規劃一致（已落地並依實作校正；[§端點](#端點)） | — | [#723](https://github.com/label-suite/label-suite/issues/723) |
 | 2026-11-29 | 依點驗證連結的實作校正 `createRegistrationVerification` 一列：不掛授權依賴與 `require_self_registration`，在 CSRF 放行清單（共五條）；refresh cookie 只用來撤銷這一台舊的登入狀態；放行的角色與遮蔽和規劃一致（已落地並依實作校正；[§端點](#端點)） | — | [#723](https://github.com/label-suite/label-suite/issues/723) |
 | 2026-11-29 | 新增用一次性連結設定密碼的三個端點 `createPasswordResetRequest`、`createPasswordLinkCheck`、`createPasswordLinkRedemption`，都不檢查角色、對不到 PRD 權限矩陣的格；檢查連結與用連結設定密碼加進 CSRF 放行清單（七條），理由同點驗證連結；申請重設照預設（規劃，待實作後校正；[§端點](#端點)） | — | [#724](https://github.com/label-suite/label-suite/issues/724) |
+| 2026-11-29 | 依申請重設的實作核對 `createPasswordResetRequest` 一列：沒有授權依賴、不讀登入身分、不在 CSRF 放行清單，`data` 是空物件；放行的角色與遮蔽和規劃一致（已落地並依實作校正；[§端點](#端點)） | — | [#724](https://github.com/label-suite/label-suite/issues/724) |

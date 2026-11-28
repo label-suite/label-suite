@@ -15,6 +15,7 @@ import type {
   GoogleAuthorizationDataResponse,
   HealthDataResponse,
   LoginOptionsDataResponse,
+  PasswordResetAcceptedDataResponse,
   RegistrationAcceptedDataResponse,
   SessionDataResponse
 } from './label-suite.schemas';
@@ -29,6 +30,8 @@ export const getGetGoogleAuthorizationResponseMock = (overrideResponse: Partial<
 export const getCreateGoogleSessionResponseMock = (overrideResponse: Partial<Extract<SessionDataResponse, object>> = {}): SessionDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {user: {email: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(['user','super_admin'] as const)}}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getGetHealthResponseMock = (overrideResponse: Partial<Extract<HealthDataResponse, object>> = {}): HealthDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {database: faker.helpers.arrayElement(Object.values(HealthStatus)), status: faker.helpers.arrayElement(Object.values(HealthStatus))}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getCreatePasswordResetRequestResponseMock = (overrideResponse: Partial<Extract<PasswordResetAcceptedDataResponse, object>> = {}): PasswordResetAcceptedDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getCreateRegistrationVerificationResponseMock = (overrideResponse: Partial<Extract<SessionDataResponse, object>> = {}): SessionDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {user: {email: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(['user','super_admin'] as const)}}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 

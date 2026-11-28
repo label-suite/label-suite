@@ -152,6 +152,41 @@ export interface LoginRequest {
 }
 
 /**
+ * ``data`` of an accepted password-reset request: always the empty object.
+ *
+ * Nothing says whether the Email has an account, whether the request was counted or
+ * whether a mail was queued.
+ */
+export interface PasswordResetAcceptedData { [key: string]: never }
+
+export interface PasswordResetAcceptedDataResponse {
+  code: string;
+  data: PasswordResetAcceptedData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * A password-reset request from the forgot-password page.
+ *
+ * The shape of the Email is not checked, so any value of the right length gets the
+ * same answer (spec 01-03); the service normalises it.
+ *
+ * Attributes:
+ *     email: 1 to 1024 characters once surrounding whitespace is removed; stored
+ *         trimmed, not yet normalised.
+ */
+export interface PasswordResetRequest {
+  /**
+     * @minLength 1
+     * @maxLength 1024
+     */
+  email: string;
+}
+
+/**
  * The body of a refresh: always the empty object ``{}``.
  */
 export interface RefreshRequest { [key: string]: never }

@@ -313,6 +313,69 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "PasswordResetAcceptedData": {
+        "additionalProperties": false,
+        "description": "``data`` of an accepted password-reset request: always the empty object.\n\nNothing says whether the Email has an account, whether the request was counted or\nwhether a mail was queued.",
+        "properties": {},
+        "title": "PasswordResetAcceptedData",
+        "type": "object"
+      },
+      "PasswordResetAcceptedDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PasswordResetAcceptedData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "PasswordResetAcceptedDataResponse",
+        "type": "object"
+      },
+      "PasswordResetRequest": {
+        "additionalProperties": false,
+        "description": "A password-reset request from the forgot-password page.\n\nThe shape of the Email is not checked, so any value of the right length gets the\nsame answer (spec 01-03); the service normalises it.\n\nAttributes:\n    email: 1 to 1024 characters once surrounding whitespace is removed; stored\n        trimmed, not yet normalised.",
+        "properties": {
+          "email": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "PasswordResetRequest",
+        "type": "object"
+      },
       "RefreshRequest": {
         "additionalProperties": false,
         "description": "The body of a refresh: always the empty object ``{}``.",
@@ -957,6 +1020,88 @@
         "summary": "Get Health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/password-reset-requests": {
+      "post": {
+        "description": "Request a password reset link by mail; the answer never reveals an account.",
+        "operationId": "createPasswordResetRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordResetAcceptedDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Create Password Reset Request",
+        "tags": [
+          "account"
         ]
       }
     },
