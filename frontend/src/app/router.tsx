@@ -3,7 +3,8 @@
  * §頁面與路由, §元件樹 › 守門).
  *
  * The sign-in page, the Google callback, the register page, the dashboard and `/`
- * exist in every build and go through the page guards; the signed-in pages
+ * exist in every build and go through the page guards; the verification-link
+ * landing page exists in every build outside the guards; the signed-in pages
  * are drawn inside the app shell (sidebar-nav D1, D4); any other path is
  * replaced by `/`, which redirects by session (U7, until 07-03's not-found
  * page). The two developer pages are added only when `import.meta.env.DEV` is
@@ -21,9 +22,11 @@ import {
   REGISTER_PATH,
   RequireAuthRoute,
   RootRedirect,
+  VERIFY_EMAIL_PATH,
 } from "@/features/auth";
 import { LoginPage } from "@/pages/account-login";
 import { RegisterPage } from "@/pages/account-register";
+import { VerifyEmailPage } from "@/pages/account-verify-email";
 import { DashboardPage } from "@/pages/dashboard";
 import { GoogleCallbackPage } from "@/pages/google-callback";
 
@@ -63,6 +66,9 @@ const appRoutes: RouteObject[] = [
       { path: REGISTER_PATH, element: <RegisterPage /> },
     ],
   },
+  // Outside both guards: a signed-in visitor's link is handled too, and the
+  // success must not be redirected away before its panel shows (spec 01-02 Q15).
+  { path: VERIFY_EMAIL_PATH, element: <VerifyEmailPage /> },
   {
     element: <RequireAuthRoute />,
     children: [

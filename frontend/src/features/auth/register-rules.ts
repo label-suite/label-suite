@@ -34,6 +34,12 @@ export const MAX_NAME_LENGTH = 100;
 /** The longest Email accepted, in characters (spec 01-05 §Email 的識別規則). */
 export const MAX_EMAIL_LENGTH = 254;
 
+/**
+ * The longest password accepted, in characters: the backend's
+ * `MAX_PASSWORD_LENGTH` (clarification D18).
+ */
+export const MAX_PASSWORD_LENGTH = 1024;
+
 const MIN_PASSWORD_LENGTH = 8;
 
 /** The backend's shape rule `[^@\s]+@[^@\s]+`, matched against the whole value. */
@@ -59,8 +65,8 @@ export function emailHasValidShape(value: string): boolean {
 
 /**
  * Whether `raw` has at least 8 characters with an upper-case letter, a
- * lower-case letter and a digit (spec 01-02 Q5). The 1024-character upper
- * limit is the backend's alone, as in `password_meets_policy`.
+ * lower-case letter and a digit (spec 01-02 Q5). Like the backend's
+ * `password_meets_policy`, it leaves the upper limit to the caller.
  */
 export function passwordMeetsPolicy(raw: string): boolean {
   return (
@@ -95,7 +101,10 @@ function passwordError(raw: string): RegisterFieldError | null {
   if (raw === "") {
     return "passwordRequired";
   }
-  return passwordMeetsPolicy(raw) ? null : "passwordRule";
+  // Over the backend's limit shares the rule sentence (clarification D18).
+  return characterCount(raw) <= MAX_PASSWORD_LENGTH && passwordMeetsPolicy(raw)
+    ? null
+    : "passwordRule";
 }
 
 function confirmPasswordError(password: string, confirmation: string): RegisterFieldError | null {

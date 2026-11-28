@@ -208,3 +208,6 @@ export function registrationAcceptedBody(email: string): RegistrationAcceptedDat
 export function registrationAcceptedResponse(email: string): Response {
   return HttpResponse.json(registrationAcceptedBody(email), { status: 202 });
 }
+
+/** POST that uses a verification link (createRegistrationVerification, self-register api-contract.md). */
+export const REGISTRATION_VERIFICATIONS_URL = `${TEST_API_BASE_URL}/api/v1/registration-verifications`;

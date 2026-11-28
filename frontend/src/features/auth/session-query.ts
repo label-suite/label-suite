@@ -114,9 +114,18 @@ export function clearSessionNotice(queryClient: QueryClient): void {
  * request (ui-design §畫面狀態 › 暫時落點：登出).
  */
 export function markSignedOut(queryClient: QueryClient): void {
+  removeQueriesOtherThanSession(queryClient);
+  const signedOut: SessionState = { kind: "signedOut", notice: null };
+  queryClient.setQueryData(sessionQueryKey, signedOut);
+}
+
+/**
+ * Drops every cached query except the session itself, so nothing of the
+ * account that was signed in stays behind (sign-out; a verification link
+ * that signs a new account in, self-register design D13).
+ */
+export function removeQueriesOtherThanSession(queryClient: QueryClient): void {
   queryClient.removeQueries({
     predicate: (query) => query.queryKey[0] !== sessionQueryKey[0],
   });
-  const signedOut: SessionState = { kind: "signedOut", notice: null };
-  queryClient.setQueryData(sessionQueryKey, signedOut);
 }

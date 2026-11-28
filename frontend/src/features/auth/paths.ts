@@ -10,3 +10,5 @@ export const GOOGLE_CALLBACK_PATH = "/account/google/callback";
 export const RESET_REQUEST_PATH = "/account/forgot-password";
 /** Registration, registered by 01-02. */
 export const REGISTER_PATH = "/account/register";
+/** The verification link's landing page, registered by 01-02 (self-register ui-design §頁面與路由). */
+export const VERIFY_EMAIL_PATH = "/account/verify-email";

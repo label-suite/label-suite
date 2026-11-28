@@ -4,7 +4,7 @@
  * the shared "current session" query starts empty, as on a fresh page load.
  */
 import type { QueryClient } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { isValidElement, type ReactNode } from "react";
@@ -17,6 +17,7 @@ import { server } from "@/test/msw-server";
 import {
   CURRENT_SESSION_URL,
   SESSIONS_URL,
+  REGISTRATION_VERIFICATIONS_URL,
   SESSION_REFRESH_URL,
   SPEC_MEMBER,
   accountErrorResponse,
@@ -402,6 +403,65 @@ describe("passive sign-out", () => {
   });
 });
 
+describe("驗證連結落地頁不經過守門", () => {
+  /** Every pathname the router passes through from now on. */
+  function visited(current: AppRouter): string[] {
+    const paths: string[] = [current.state.location.pathname];
+    current.subscribe((state) => {
+      paths.push(state.location.pathname);
+    });
+    return paths;
+  }
+
+  /** The verification request never answers, so the page stays where the guards left it. */
+  function verificationPending(): void {
+    server.use(
+      http.post(REGISTRATION_VERIFICATIONS_URL, async () => {
+        await delay("infinite");
+        return HttpResponse.error();
+      }),
+    );
+  }
+
+  it("已登入的人開驗證連結落地頁不被帶走: stays and sends the verification once", async () => {
+    server.use(signedInHandler(SPEC_MEMBER));
+    verificationPending();
+
+    const current = openAt("/account/verify-email#token=still-usable");
+    const paths = visited(current);
+
+    await waitFor(() => {
+      expect(countOf(`POST ${REGISTRATION_VERIFICATIONS_URL}`)).toBe(1);
+    });
+    expect(current.state.location.pathname).toBe("/account/verify-email");
+    expect(screen.getByRole("heading", { level: 1, name: "完成註冊" })).toBeInTheDocument();
+    expect(paths).not.toContain("/dashboard/dashboard");
+  });
+
+  it("未登入的人開驗證連結落地頁不被帶回登入頁: stays without any cookie", async () => {
+    server.use(...signedOutHandlers());
+    verificationPending();
+
+    const current = openAt("/account/verify-email#token=anything");
+    const paths = visited(current);
+
+    await waitFor(() => {
+      expect(countOf(`POST ${REGISTRATION_VERIFICATIONS_URL}`)).toBe(1);
+    });
+    expect(current.state.location.pathname).toBe("/account/verify-email");
+    expect(paths).not.toContain("/account/login");
+  });
+
+  it("is a route of its own under AppRoot, outside both guards", () => {
+    const current = createAppRouter();
+    router = current;
+
+    const routes: readonly RouteNode[] = current.routes;
+    const children = routes.flatMap((route) => route.children ?? []);
+    expect(children.map((route) => route.path)).toContain("/account/verify-email");
+  });
+});
+
 describe("browser titles", () => {
   it("names the sign-in page and follows the language", async () => {
     server.use(...signedOutHandlers());
@@ -443,6 +503,21 @@ describe("browser titles", () => {
 
     expect(await screen.findByRole("heading", { name: "目前不開放自行註冊" })).toBeInTheDocument();
     expect(document.title).toBe("Label Suite — 建立帳號");
+  });
+
+  it("驗證連結落地頁的瀏覽器標題: names the landing page and follows the language", async () => {
+    server.use(...signedOutHandlers());
+    const user = userEvent.setup();
+
+    openAt("/account/verify-email");
+
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — 完成註冊");
+    });
+    await user.click(await screen.findByRole("button", { name: /ZH/ }));
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — Finish Signing Up");
+    });
   });
 
   it("儀表板的瀏覽器標題: names the dashboard and follows the language", async () => {
@@ -529,6 +604,18 @@ describe("createAppRouter in a production build", () => {
     expect(await screen.findByRole("region", { name: "登入" })).toBeInTheDocument();
     expect(countOf(`GET ${CURRENT_SESSION_URL}`)).toBe(1);
     expect(countOf(`GET ${HEALTH_URL}`)).toBe(0);
+  });
+
+  it("正式建置含註冊頁與驗證連結落地頁: opens both pages without signing in", async () => {
+    const register = openAt("/account/register");
+    expect(await screen.findByRole("heading", { level: 1, name: "建立帳號" })).toBeInTheDocument();
+    expect(register.state.location.pathname).toBe("/account/register");
+    cleanup();
+    register.dispose();
+
+    const landing = openAt("/account/verify-email");
+    expect(await screen.findByRole("heading", { level: 1, name: "完成註冊" })).toBeInTheDocument();
+    expect(landing.state.location.pathname).toBe("/account/verify-email");
   });
 
   it.each(["/dev/health", "/dev/gallery"])("does not register %s", async (path) => {

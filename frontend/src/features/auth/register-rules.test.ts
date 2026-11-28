@@ -96,6 +96,29 @@ describe("checkRegistration", () => {
     expect(checkRegistration({ ...VALID, email: at255 }).email).toBe("emailInvalid");
   });
 
+  it("refuses a password over 1024 characters with the rule sentence (clarification D18)", () => {
+    const at1024 = "A1" + "a".repeat(1022);
+    const at1025 = "A1" + "a".repeat(1023);
+
+    expect(
+      checkRegistration({ ...VALID, password: at1024, confirmPassword: at1024 }).password,
+    ).toBeNull();
+    expect(
+      checkRegistration({ ...VALID, password: at1025, confirmPassword: at1025 }),
+    ).toMatchObject({ password: "passwordRule", confirmPassword: null });
+    // Characters, not UTF-16 code units, as the backend's len() counts them.
+    const astralAt1025 = "A1a" + "😀".repeat(1022);
+    expect(
+      checkRegistration({ ...VALID, password: astralAt1025, confirmPassword: astralAt1025 })
+        .password,
+    ).toBe("passwordRule");
+    const astralAt1024 = "A1a" + "😀".repeat(1021);
+    expect(
+      checkRegistration({ ...VALID, password: astralAt1024, confirmPassword: astralAt1024 })
+        .password,
+    ).toBeNull();
+  });
+
   it("does not trim the passwords", () => {
     expect(checkRegistration({ ...VALID, password: "   " }).password).toBe("passwordRule");
     expect(
