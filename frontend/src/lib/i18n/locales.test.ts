@@ -403,3 +403,46 @@ describe("dashboard namespace preload (frontend-i18n 儀表板的語言檔啟動
     window.localStorage.clear();
   });
 });
+
+describe("the no-response sentence (self-register design D12)", () => {
+  /** Reads a dotted key from a locale tree. */
+  function lookup(tree: unknown, path: string): unknown {
+    return path.split(".").reduce<unknown>((node, part) => {
+      if (typeof node !== "object" || node === null) {
+        return undefined;
+      }
+      const entries: [string, unknown][] = Object.entries(node);
+      return entries.find(([key]) => key === part)?.[1];
+    }, tree);
+  }
+
+  it.each(LANGUAGES)(
+    "is the same words for sign-in, register and the landing page in %s",
+    (language) => {
+      const auth = files[`./locales/${language}/auth.json`];
+      const login = lookup(auth, "login.error.unavailable");
+
+      expect(typeof login).toBe("string");
+      expect(lookup(auth, "register.error.unavailable")).toBe(login);
+      expect(lookup(auth, "verifyEmail.unavailable")).toBe(login);
+    },
+  );
+
+  it("is the sentence clarification D13 settled", () => {
+    expect(lookup(files["./locales/zh-TW/auth.json"], "register.error.unavailable")).toBe(
+      "平台暫時沒有回應，請稍後再試。",
+    );
+    expect(lookup(files["./locales/en/auth.json"], "register.error.unavailable")).toBe(
+      "The platform is not responding. Please try again later.",
+    );
+  });
+
+  it("uses the settled name-length sentence (clarification D13)", () => {
+    expect(lookup(files["./locales/zh-TW/auth.json"], "register.error.nameTooLong")).toBe(
+      "姓名最多 100 字",
+    );
+    expect(lookup(files["./locales/en/auth.json"], "register.error.nameTooLong")).toBe(
+      "Name must be 100 characters or fewer",
+    );
+  });
+});

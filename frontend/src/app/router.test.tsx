@@ -202,6 +202,28 @@ describe("signed-in visitors", () => {
     expect(countOf(`GET ${CURRENT_SESSION_URL}`)).toBe(1);
   });
 
+  it("已登入的人開註冊頁直接進儀表板: are sent from the register page without keeping history", async () => {
+    const before = window.history.length;
+
+    const current = openAt("/account/register");
+
+    await expectPath(current, "/dashboard/dashboard");
+    expect(await screen.findByRole("heading", { level: 1, name: "儀表板" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "建立帳號" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("確認密碼")).not.toBeInTheDocument();
+    expect(window.history.length).toBe(before);
+  });
+
+  it("沒有設定寄信服務時已登入者開註冊頁前往儀表板: never see the closed notice", async () => {
+    server.use(authOptionsHandler({ googleEnabled: false, selfRegistrationEnabled: false }));
+
+    const current = openAt("/account/register");
+
+    await expectPath(current, "/dashboard/dashboard");
+    expect(await screen.findByRole("heading", { level: 1, name: "儀表板" })).toBeInTheDocument();
+    expect(screen.queryByText("目前不開放自行註冊")).not.toBeInTheDocument();
+  });
+
   it("are sent from the Google callback to the landing page", async () => {
     const current = openAt("/account/google/callback?code=abc&state=xyz");
 
@@ -340,8 +362,10 @@ describe("passive sign-out", () => {
     const current = openAt("/dashboard/dashboard");
     expect(await screen.findByRole("alert")).toHaveTextContent("登入已過期，請重新登入");
 
-    // Registration is not registered yet, so the link comes back through / (U7).
+    // Out to the register page and back: the sign-in page opens clean.
     await user.click(await screen.findByRole("link", { name: "前往註冊" }));
+    await expectPath(current, "/account/register");
+    await user.click(await screen.findByRole("link", { name: "返回登入" }));
 
     await expectPath(current, "/account/login");
     expect(await screen.findByRole("region", { name: "登入" })).toBeInTheDocument();
@@ -392,6 +416,33 @@ describe("browser titles", () => {
     await waitFor(() => {
       expect(document.title).toBe("Label Suite — Sign In");
     });
+  });
+
+  it("註冊頁的瀏覽器標題: names the register page and follows the language", async () => {
+    server.use(...signedOutHandlers());
+    const user = userEvent.setup();
+
+    openAt("/account/register");
+
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — 建立帳號");
+    });
+    await user.click(await screen.findByRole("button", { name: /ZH/ }));
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — Create Account");
+    });
+  });
+
+  it("註冊頁的瀏覽器標題: is the same while the closed notice is shown", async () => {
+    server.use(
+      ...signedOutHandlers(),
+      authOptionsHandler({ googleEnabled: false, selfRegistrationEnabled: false }),
+    );
+
+    openAt("/account/register");
+
+    expect(await screen.findByRole("heading", { name: "目前不開放自行註冊" })).toBeInTheDocument();
+    expect(document.title).toBe("Label Suite — 建立帳號");
   });
 
   it("儀表板的瀏覽器標題: names the dashboard and follows the language", async () => {

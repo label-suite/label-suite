@@ -2,7 +2,7 @@
  * The app router (frontend-skeleton design D6; login-auth-guard ui-design
  * §頁面與路由, §元件樹 › 守門).
  *
- * The sign-in page, the Google callback, the dashboard and `/`
+ * The sign-in page, the Google callback, the register page, the dashboard and `/`
  * exist in every build and go through the page guards; the signed-in pages
  * are drawn inside the app shell (sidebar-nav D1, D4); any other path is
  * replaced by `/`, which redirects by session (U7, until 07-03's not-found
@@ -18,10 +18,12 @@ import {
   LANDING_PATH,
   LOGIN_PATH,
   PublicOnlyRoute,
+  REGISTER_PATH,
   RequireAuthRoute,
   RootRedirect,
 } from "@/features/auth";
 import { LoginPage } from "@/pages/account-login";
+import { RegisterPage } from "@/pages/account-register";
 import { DashboardPage } from "@/pages/dashboard";
 import { GoogleCallbackPage } from "@/pages/google-callback";
 
@@ -58,6 +60,7 @@ const appRoutes: RouteObject[] = [
     children: [
       { path: LOGIN_PATH, element: <LoginPage /> },
       { path: GOOGLE_CALLBACK_PATH, element: <GoogleCallbackPage /> },
+      { path: REGISTER_PATH, element: <RegisterPage /> },
     ],
   },
   {

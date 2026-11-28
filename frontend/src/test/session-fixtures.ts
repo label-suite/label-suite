@@ -11,6 +11,7 @@ import { http, HttpResponse, type HttpHandler } from "msw";
 
 import type {
   ErrorResponse,
+  RegistrationAcceptedDataResponse,
   SessionDataResponse,
   SessionUserData,
 } from "@/api/generated/label-suite.schemas";
@@ -53,6 +54,9 @@ export type AccountErrorCode =
   | "ACCOUNT_SESSION_EXPIRED"
   | "ACCOUNT_SESSION_INVALID"
   | "ACCOUNT_REFRESH_CONFLICT"
+  | "ACCOUNT_REGISTRATION_UNAVAILABLE"
+  | "ACCOUNT_REGISTRATION_QUEUE_UNAVAILABLE"
+  | "ACCOUNT_LINK_UNUSABLE"
   | "CSRF_FAILED";
 
 /** An error envelope with `code`. The message is a fixed placeholder: the UI never shows it. */
@@ -183,4 +187,24 @@ export function sessionCreatedResponse(user: SessionUserData = SAMPLE_MEMBER): R
 /** An error envelope response with `code` and `status`. */
 export function accountErrorResponse(code: AccountErrorCode, status: number): Response {
   return HttpResponse.json(accountErrorBody(code), { status });
+}
+
+/** POST of a self-registration (createRegistration, self-register api-contract.md). */
+export const REGISTRATIONS_URL = `${TEST_API_BASE_URL}/api/v1/registrations`;
+
+/** The 202 body of an accepted registration: only the normalised Email comes back. */
+export function registrationAcceptedBody(email: string): RegistrationAcceptedDataResponse {
+  return {
+    success: true,
+    code: "OK",
+    message: "成功",
+    data: { email },
+    timestamp: "2026-11-29T08:00:00.000Z",
+    traceId: "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+  };
+}
+
+/** A 202 answer accepting a registration for `email`. */
+export function registrationAcceptedResponse(email: string): Response {
+  return HttpResponse.json(registrationAcceptedBody(email), { status: 202 });
 }

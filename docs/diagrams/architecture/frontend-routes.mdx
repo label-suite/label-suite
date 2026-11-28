@@ -59,7 +59,7 @@ change 的 `ui-design.md` 仍然寫這次頁面的元件樹、資料來源、畫
 | `DevHealthPage` | `HealthStatusPanel`（`features/system-health/`） | `useGetHealth`（`getHealth`） | `systemHealth` |
 | `DevGalleryPage` | 無；直接列出 `components/ui/` 的原語 | 無，不送任何請求 | `devGallery` |
 | `LoginPage` | `LoginView`（`features/auth/`）：`AuthLayout`（頁首；品牌標誌 `BrandMark` 與語言切換 `LanguageToggle` 取自 `components/`）、`AuthCard`、`FormErrorBanner`、`GoogleSignIn`、`LoginForm`（含 `PasswordInput`）；送出與 Google 開始由 `useLoginController` 處理 | `useGetAuthOptions`（`getAuthOptions`）；請求函式 `createSession`、`getGoogleAuthorization`；登入成功後重查 `getCurrentSession` | `auth` |
-| `RegisterPage` | `RegisterView`（`features/auth/`）：`AuthLayout`、`AuthCard`、`FormErrorBanner`、`RegisterSentNotice`（`components/ui/alert` 的 success 變體）、`RegisterForm`（含 `PasswordInput`、`FieldError`）、`RegistrationClosedNotice`；送出由 `useRegisterController` 處理 | `useGetAuthOptions`（`getAuthOptions`，與登入頁共用快取，讀 `selfRegistrationEnabled`）；`createRegistration` | `auth` |
+| `RegisterPage` | `RegisterView`（`features/auth/`）：`AuthLayout`、`AuthCard`（不帶副標）、`RegisterCardSkeleton`（`components/ui/skeleton`）、`FormErrorBanner`、`RegisterSentNotice`（`components/ui/alert` 的 success 變體）、`RegisterForm`（含 `PasswordInput`，確認密碼欄以 Lucide `LockKeyhole` 為前置圖示、切換鈕用自己的名稱；`FieldError` 與登入表單共用）、`RegistrationClosedNotice`；四欄的檢查規則在 `register-rules.ts`，與後端的密碼組成與 Email 形狀規則同一組條件；送出由 `useRegisterController` 處理 | `useGetAuthOptions`（`getAuthOptions`，與登入頁共用快取，讀 `selfRegistrationEnabled`）；請求函式 `createRegistration`；送出被拒成說明卡時使 `getAuthOptions` 失效 | `auth` |
 | `VerifyEmailPage` | `VerifyEmailView`（`features/auth/`）：`AuthLayout`、`AuthCard`、`StatePanel`、`OneTimeLinkUnusablePanel`、`VerifyRetryPanel`；讀連結值與送出由 `useVerifyEmailController` 處理 | `createRegistrationVerification`；成功後清掉其他查詢快取、重查 `getCurrentSession` | `auth` |
 | `GoogleCallbackPage` | `GoogleCallbackHandler`（`features/auth/`） | 請求函式 `createGoogleSession`；成功後重查 `getCurrentSession` | 無畫面文案 |
 | `AppShellLayout`（layout，不是頁面） | `AppShell`（`components/app-shell/`，只負責畫；導覽項模型、任務角色來源、收合偏好與擋下說明在 `features/app-shell/`）：品牌區（`BrandMark`、`LanguageToggle` 取自 `components/`）、導覽項與系統管理次選單、底部工具列（快捷鍵入口、`ThemeToggle` 取自 `components/`）、使用者晶片與登出、快捷鍵總覽（`components/ui/dialog`）、只在取得焦點時看得到的收合鈕；登入者與登出由 `AppShellLayout` 向 `features/auth` 取得後以 props 傳入 | `getCurrentSession`（與守門共用同一份快取）；登出經 `features/auth` 的 `useSignOut`（`deleteCurrentSession`） | `appShell`、`common` |
@@ -73,13 +73,14 @@ change 的 `ui-design.md` 仍然寫這次頁面的元件樹、資料來源、畫
 
 :::note{title="登入相關頁面的行為" collapsible}
 - 登入頁：登入頁設定回來前、或取不到時，Google 按鈕、「或」分隔線與「前往註冊」都不畫，也不顯示橫幅；`googleEnabled` 為假時不畫 Google 按鈕與分隔線，`selfRegistrationEnabled` 為假時不畫「前往註冊」整列
-- 錯誤橫幅的文字依 `LoginNotice` 取 `auth` 語言檔的 `login.error.*`，不顯示後端的 `message`；五種：`invalidCredentials`、`googleRejected`、`sessionExpired`、`sessionInvalid`、`unavailable`
+- 錯誤橫幅（`FormErrorBanner`）只收 `auth` 語言檔的鍵，不收任意字串，所以顯示不了後端的 `message`；登入頁依 `LoginNotice` 取 `login.error.*` 五種：`invalidCredentials`、`googleRejected`、`sessionExpired`、`sessionInvalid`、`unavailable`。橫幅可帶一個次要動作（按鈕放在句子下方，進行中時原生停用、名稱為「載入中」），也可由頁面把焦點移到橫幅
 - 登入頁開啟時顯示的那一句：導覽狀態帶來的（Google 回調的 E2、沒有回應）優先，其次是守門查詢帶的；讀一次就清掉，同一次造訪重開登入頁不再出現
 - Google 回調：網址有 `error`、或缺 `code`、`state` 時不呼叫後端，安靜回登入頁；`ACCOUNT_GOOGLE_FLOW_INVALID` 安靜回登入頁（E1），`ACCOUNT_GOOGLE_REJECTED` 帶 Google 那一句（E2），其他失敗帶「沒有回應」那一句；同一組 `code`、`state` 只送一次，回調網址一律以取代的方式離開歷史紀錄
 - 登出：側欄的登出鈕（桌機、已收合、手機三個位置共用一個送出狀態）經 `useSignOut` 送出，送出期間不再接受按鍵；不論結果都清掉其他查詢快取、把登入狀態記成未登入，由守門帶回登入頁
 - 登入頁與落點在進入時設定 `document.title`
-- 註冊頁：部署設定回來前畫卡片骨架；`selfRegistrationEnabled` 為真時畫四欄表單，為假時畫說明卡與「回到登入」；送出被拒成「目前不開放自行註冊」時換成說明卡並使部署設定的查詢失效
-- 註冊頁的錯誤橫幅與欄位錯誤只取 `auth` 語言檔的句子，不顯示後端的 `message`；送出成功一律顯示同一個「驗證信已寄出」橫幅，不因那個 Email 原本有沒有帳號而不同
+- 註冊頁：部署設定回來前畫卡片骨架（無障礙名稱「載入中」）；`selfRegistrationEnabled` 為真、或部署設定取不到時畫四欄表單，為假時畫說明卡與「回到登入」；送出被拒成「目前不開放自行註冊」（`409 ACCOUNT_REGISTRATION_UNAVAILABLE`）時換成說明卡、焦點移到說明卡標題，並使部署設定的查詢失效
+- 註冊頁的四欄只在送出時檢查，每個有問題的欄位各自顯示一句，焦點移到第一個；在某一欄輸入只清掉那一欄的錯誤與橫幅；送出中只停用「建立帳號」鈕（同步旗標擋住同一輪渲染前的第二次送出），四欄、語言切換與「返回登入」照常可用；請求只帶去掉前後空白的姓名、Email 與原樣的密碼，不帶確認密碼
+- 註冊頁的錯誤橫幅與欄位錯誤只取 `auth` 語言檔的句子，不顯示後端的 `message`：表單只送出前端檢查通過的值，所以 `422` 與連不上、逾時、回應不是外層、`5xx`、`403` 一樣顯示「平台暫時沒有回應」；送出成功一律顯示同一個「驗證信已寄出」橫幅（Email 以文字呈現，焦點移到橫幅），四欄停用、「建立帳號」鈕拿掉，不因那個 Email 原本有沒有帳號而不同；切換語言時清掉欄位錯誤與錯誤橫幅，「驗證信已寄出」留著並換語言
 - 驗證連結落地頁：連結值只交給後端，讀到即以取代的方式從網址移除，同一個連結值只送一次；網址沒有連結值時不送請求，直接顯示「連結無法使用」面板；沒有收到回應時顯示錯誤橫幅與「重試」（`VerifyRetryPanel`），重新整理後視為沒有連結值
 - 註冊頁與驗證連結落地頁在進入時設定 `document.title`
 :::
@@ -242,3 +243,4 @@ frontend/
 | 2026-11-27 | 元件展示頁的測試改經共用的 `renderGallery()` 以 `MemoryRouter` 包住展示頁（[§元件展示頁](#元件展示頁)）；理由是「無權限與找不到」一節的返回連結是 React Router 的 `Link`，離開 Router 畫不出來 | 各測試檔直接 render `DevGalleryPage` | [#721](https://github.com/label-suite/label-suite/issues/721) |
 | 2026-11-28 | `/dashboard/dashboard` 換成儀表板 `DashboardPage`，路徑不變：頁首、其下的擋下說明、版面決定、骨架與錯誤、三張連到最終路徑的行動入口卡、系統管理員的「平台使用者統計」（固定示範值）；不新增請求，任務角色沿用前端的任務角色來源並補上讀取中與失敗兩種狀態；新增 `features/dashboard/`、預載 namespace `dashboard`、原語 `metric` 與骨架的光帶動畫；token 抽取加讀資料色 `data-palette.css`；側欄與儀表板共用的路由位址搬到 `lib/route-paths`；系統角色無效的 `200` 對成未登入（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)、[§前端骨架](#前端骨架)、[§登入狀態與守門](#登入狀態與守門)、[§已知限制](#已知限制)）；理由是規格 02-01 定了登入後第一頁的樣子，而任務成員資料與平台統計的算法都還不存在；路由位址要讓兩個 feature 共用、只能往下放；任何 `200` 都當已登入時，角色無效的登入者會在登入頁與落點之間來回 | 暫時落點 `DashboardPlaceholderPage`（「你已登入」卡片）；token 抽取只讀 `tokens.css`；路由位址常數放在 `features/app-shell/`；任何 `200` 都對成已登入 | [#722](https://github.com/label-suite/label-suite/issues/722) |
 | 2026-11-28 | 加上註冊頁 `/account/register`（包在 `PublicOnlyRoute`）與驗證連結落地頁 `/account/verify-email`（不經守門），兩頁的功能元件放 `features/auth/`；路徑常數加 `REGISTER_PATH`、`VERIFY_EMAIL_PATH`（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)）；理由是規格 01-02 定了自行註冊與落地頁，而已登入的人點驗證連結也要照常處理 | — | [#723](https://github.com/label-suite/label-suite/issues/723) |
+| 2026-11-29 | 帳號頁的錯誤橫幅 `FormErrorBanner` 改收 `auth` 語言檔的鍵（登入、註冊、落地頁三處的句子），並可帶一個次要動作；欄位錯誤 `FieldError` 抽成登入與註冊表單共用；`PasswordInput` 的切換鈕名稱與前置圖示改由呼叫端傳入（[§頁面與功能元件](#頁面與功能元件)）；理由是註冊頁與落地頁要沿用同一個橫幅與密碼欄，而橫幅只收鍵才擋得住後端的 `message` | 橫幅只收 `LoginNotice`；`FieldError` 寫在登入表單裡 | [#723](https://github.com/label-suite/label-suite/issues/723) |
