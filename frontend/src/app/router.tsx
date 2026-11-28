@@ -2,9 +2,10 @@
  * The app router (frontend-skeleton design D6; login-auth-guard ui-design
  * §頁面與路由, §元件樹 › 守門).
  *
- * The sign-in page, the Google callback, the register page, the dashboard and `/`
- * exist in every build and go through the page guards; the verification-link
- * landing page exists in every build outside the guards; the signed-in pages
+ * The sign-in page, the Google callback, the register page, the
+ * forgot-password page, the dashboard and `/` exist in every build and go
+ * through the page guards; the verification-link landing page exists in every
+ * build outside the guards; the signed-in pages
  * are drawn inside the app shell (sidebar-nav D1, D4); any other path is
  * replaced by `/`, which redirects by session (U7, until 07-03's not-found
  * page). The two developer pages are added only when `import.meta.env.DEV` is
@@ -20,10 +21,12 @@ import {
   LOGIN_PATH,
   PublicOnlyRoute,
   REGISTER_PATH,
+  RESET_REQUEST_PATH,
   RequireAuthRoute,
   RootRedirect,
   VERIFY_EMAIL_PATH,
 } from "@/features/auth";
+import { ForgotPasswordPage } from "@/pages/account-forgot-password";
 import { LoginPage } from "@/pages/account-login";
 import { RegisterPage } from "@/pages/account-register";
 import { VerifyEmailPage } from "@/pages/account-verify-email";
@@ -64,6 +67,7 @@ const appRoutes: RouteObject[] = [
       { path: LOGIN_PATH, element: <LoginPage /> },
       { path: GOOGLE_CALLBACK_PATH, element: <GoogleCallbackPage /> },
       { path: REGISTER_PATH, element: <RegisterPage /> },
+      { path: RESET_REQUEST_PATH, element: <ForgotPasswordPage /> },
     ],
   },
   // Outside both guards: a signed-in visitor's link is handled too, and the

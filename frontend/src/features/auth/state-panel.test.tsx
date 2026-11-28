@@ -5,6 +5,7 @@
  */
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ArrowLeft } from "lucide-react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
@@ -69,6 +70,29 @@ describe("StatePanel", () => {
     renderPanel({ variant: "success", title: "帳號已建立" });
 
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("draws the action's optional leading icon, hidden from assistive technology", () => {
+    renderPanel({
+      variant: "success",
+      title: "若此電子郵件已註冊，重設連結已寄出，請查收信箱。",
+      action: { label: "返回登入", to: "/next", icon: ArrowLeft },
+    });
+
+    const link = screen.getByRole("link", { name: "返回登入" });
+    const icon = link.querySelector("svg.lucide-arrow-left");
+    expect(icon).not.toBeNull();
+    expect(icon).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("draws no icon in the action when none is given", () => {
+    renderPanel({
+      variant: "success",
+      title: "帳號已建立",
+      action: { label: "前往儀表板", to: "/next" },
+    });
+
+    expect(screen.getByRole("link", { name: "前往儀表板" }).querySelector("svg")).toBeNull();
   });
 
   it("follows the action, replacing the entry when the caller asks for it", async () => {

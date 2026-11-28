@@ -11,6 +11,7 @@ import { http, HttpResponse, type HttpHandler } from "msw";
 
 import type {
   ErrorResponse,
+  PasswordResetAcceptedDataResponse,
   RegistrationAcceptedDataResponse,
   SessionDataResponse,
   SessionUserData,
@@ -211,3 +212,23 @@ export function registrationAcceptedResponse(email: string): Response {
 
 /** POST that uses a verification link (createRegistrationVerification, self-register api-contract.md). */
 export const REGISTRATION_VERIFICATIONS_URL = `${TEST_API_BASE_URL}/api/v1/registration-verifications`;
+
+/** POST of a reset request from the forgot-password page (createPasswordResetRequest, reset-password api-contract.md). */
+export const PASSWORD_RESET_REQUESTS_URL = `${TEST_API_BASE_URL}/api/v1/password-reset-requests`;
+
+/** The 202 body of an accepted reset request: the same empty `data` whatever the Email. */
+export function passwordResetAcceptedBody(): PasswordResetAcceptedDataResponse {
+  return {
+    success: true,
+    code: "OK",
+    message: "成功",
+    data: {},
+    timestamp: "2026-11-29T08:00:00.000Z",
+    traceId: "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a",
+  };
+}
+
+/** A 202 answer accepting a reset request. */
+export function passwordResetAcceptedResponse(): Response {
+  return HttpResponse.json(passwordResetAcceptedBody(), { status: 202 });
+}

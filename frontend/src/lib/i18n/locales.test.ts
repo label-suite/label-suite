@@ -123,6 +123,101 @@ describe("auth locale text", () => {
   });
 });
 
+describe("forgot-password and set-password locale text (reset-password task 6.2)", () => {
+  /** Reads one dotted key from the auth locale file, or undefined when it is absent. */
+  function text(language: string, key: string): unknown {
+    let node: unknown = files[`./locales/${language}/auth.json`];
+    for (const part of key.split(".")) {
+      node = isRecord(node) ? node[part] : undefined;
+    }
+    return node;
+  }
+
+  it.each([
+    ["forgotPassword.pageName", "忘記密碼", "Forgot Password"],
+    ["forgotPassword.region", "忘記密碼", "Forgot Password"],
+    ["forgotPassword.title", "忘記密碼", "Forgot Password"],
+    [
+      "forgotPassword.subtitle",
+      "輸入你的電子郵件，我們將寄送重設連結",
+      "Enter your email and we'll send you a reset link",
+    ],
+    ["forgotPassword.subtitleSent", "請查看你的信箱", "Check your inbox"],
+    ["forgotPassword.email", "電子郵件", "Email"],
+    ["forgotPassword.emailPlaceholder", "name@example.com", "name@example.com"],
+    ["forgotPassword.submit", "寄送重設連結", "Send Reset Link"],
+    ["forgotPassword.backToLogin", "返回登入", "Back to Login"],
+    ["forgotPassword.error.emailRequired", "請輸入電子郵件", "Email is required"],
+    [
+      "forgotPassword.sent",
+      "若此電子郵件已註冊，重設連結已寄出，請查收信箱。",
+      "If this email is registered, a reset link has been sent. Please check your inbox.",
+    ],
+    ["resetPassword.pageName", "重設密碼", "Reset Password"],
+    ["resetPassword.region", "重設密碼", "Reset Password"],
+    ["resetPassword.title", "重設密碼", "Reset Password"],
+    ["resetPassword.subtitle", "設定新密碼以完成重設", "Set a new password to complete your reset"],
+    ["resetPassword.subtitleDone", "密碼已更新", "Password updated"],
+    ["resetPassword.subtitleInvalid", "連結無效", "Invalid link"],
+    ["resetPassword.subtitlePending", "連結尚未確認", "Link not yet confirmed"],
+    ["resetPassword.newPassword", "新密碼", "New Password"],
+    ["resetPassword.confirmPassword", "確認新密碼", "Confirm New Password"],
+    ["resetPassword.passwordPlaceholder", "••••••••", "••••••••"],
+    ["resetPassword.submit", "更新密碼", "Update Password"],
+    ["resetPassword.backToLogin", "返回登入", "Back to Login"],
+    ["resetPassword.error.newPasswordRequired", "請輸入新密碼", "Please enter a new password"],
+    [
+      "resetPassword.error.confirmPasswordRequired",
+      "請輸入確認密碼",
+      "Please confirm your password",
+    ],
+    ["resetPassword.error.passwordMismatch", "密碼不一致", "Passwords do not match"],
+    [
+      "resetPassword.success",
+      "密碼重設成功，請重新登入。",
+      "Password reset successfully. Please sign in.",
+    ],
+    [
+      "resetPassword.successAllDevices",
+      "所有裝置上的登入狀態都已失效，請用新密碼重新登入。",
+      "You have been signed out on all devices. Please sign in with your new password.",
+    ],
+    ["resetPassword.goToLogin", "前往登入", "Go to Login"],
+    ["resetPassword.requestNewLink", "重新申請", "Request New Link"],
+    ["setPassword.pageName", "設定密碼", "Set Password"],
+    ["setPassword.region", "設定密碼", "Set Password"],
+    ["setPassword.title", "設定密碼", "Set Password"],
+    ["setPassword.subtitle", "設定密碼以啟用你的帳號", "Set a password to activate your account"],
+    ["setPassword.subtitleDone", "密碼已設定", "Password set"],
+    ["setPassword.submit", "設定密碼", "Set Password"],
+    [
+      "setPassword.success",
+      "密碼設定完成，請登入。",
+      "Your password has been set. Please sign in.",
+    ],
+  ])("has the settled text for %s (clarification Q3, Q5, D3)", (key, zhTW, en) => {
+    expect(text("zh-TW", key)).toBe(zhTW);
+    expect(text("en", key)).toBe(en);
+  });
+
+  it.each(["forgotPassword.error.unavailable", "resetPassword.error.unavailable"])(
+    "words %s exactly as login.error.unavailable in both languages",
+    (key) => {
+      for (const language of LANGUAGES) {
+        expect(text(language, key)).toBe(text(language, "login.error.unavailable"));
+      }
+    },
+  );
+
+  it("has no rate-limit sentence for the request page (01-03 Q17)", () => {
+    for (const language of LANGUAGES) {
+      const page = text(language, "forgotPassword");
+      expect(isRecord(page)).toBe(true);
+      expect(JSON.stringify(page)).not.toMatch(/次數|too many|limit/i);
+    }
+  });
+});
+
 describe("appShell and common locale text", () => {
   /** Reads one dotted key from a namespace's locale file, or undefined when it is absent. */
   function text(language: string, namespace: string, key: string): unknown {

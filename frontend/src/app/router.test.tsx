@@ -160,6 +160,18 @@ describe("signed-out visitors", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("點忘記密碼前往重設: reach the request page's form from the sign-in page", async () => {
+    const user = userEvent.setup();
+    const current = openAt("/account/login");
+    await screen.findByRole("region", { name: "登入" });
+
+    await user.click(screen.getByRole("link", { name: "忘記密碼？" }));
+
+    await expectPath(current, "/account/forgot-password");
+    expect(await screen.findByLabelText("電子郵件")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "寄送重設連結" })).toBeInTheDocument();
+  });
+
   it("go to the landing page after signing in, wherever they started", async () => {
     const user = userEvent.setup();
     let signedIn = false;
@@ -212,6 +224,18 @@ describe("signed-in visitors", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "儀表板" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "建立帳號" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("確認密碼")).not.toBeInTheDocument();
+    expect(window.history.length).toBe(before);
+  });
+
+  it("已登入的人開申請頁直接進儀表板: are sent from the request page without keeping history", async () => {
+    const before = window.history.length;
+
+    const current = openAt("/account/forgot-password");
+
+    await expectPath(current, "/dashboard/dashboard");
+    expect(await screen.findByRole("heading", { level: 1, name: "儀表板" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "忘記密碼" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("電子郵件")).not.toBeInTheDocument();
     expect(window.history.length).toBe(before);
   });
 
@@ -517,6 +541,21 @@ describe("browser titles", () => {
     await user.click(await screen.findByRole("button", { name: /ZH/ }));
     await waitFor(() => {
       expect(document.title).toBe("Label Suite — Finish Signing Up");
+    });
+  });
+
+  it("申請頁的瀏覽器標題: names the request page and follows the language", async () => {
+    server.use(...signedOutHandlers());
+    const user = userEvent.setup();
+
+    openAt("/account/forgot-password");
+
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — 忘記密碼");
+    });
+    await user.click(await screen.findByRole("button", { name: /ZH/ }));
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — Forgot Password");
     });
   });
 

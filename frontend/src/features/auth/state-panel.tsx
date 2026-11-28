@@ -1,4 +1,4 @@
-import { Check, CircleAlert } from "lucide-react";
+import { Check, CircleAlert, type LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { cn } from "@/lib/utils";
@@ -16,6 +16,8 @@ export interface StatePanelAction {
   replace?: boolean;
   /** The prototype's data-testid, where the page's prototype gives one. */
   testId?: string;
+  /** A decorative icon before the text (ArrowLeft on 「返回登入」); left out, none is drawn. */
+  icon?: LucideIcon;
 }
 
 /** Props of {@link StatePanel}. */
@@ -56,7 +58,7 @@ const VARIANTS = {
  * The account pages' State Panel (design/system/components/state-panel.md):
  * it replaces the card's content once the outcome is known. A round icon, a
  * line in the variant's colour, an optional quieter line and an optional
- * link. The success variant is announced politely; the error variant as an
+ * link, which may lead with a decorative icon. The success variant is announced politely; the error variant as an
  * alert. It never takes focus itself.
  */
 export function StatePanel({ variant, title, description, action }: StatePanelProps) {
@@ -88,8 +90,15 @@ export function StatePanel({ variant, title, description, action }: StatePanelPr
           to={action.to}
           replace={action.replace}
           data-testid={action.testId}
-          className={cn("rounded-(--radius-md) outline-none", look.action)}
+          className={cn(
+            "rounded-(--radius-md) outline-none",
+            action.icon === undefined ? null : "inline-flex items-center gap-(--space-xs)",
+            look.action,
+          )}
         >
+          {action.icon === undefined ? null : (
+            <action.icon aria-hidden="true" className="size-3.5" />
+          )}
           {action.label}
         </Link>
       )}
