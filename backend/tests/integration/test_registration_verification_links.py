@@ -10,19 +10,19 @@ and the verification half of "註冊不碰任務資料"; spec ``login-session`` 
 import asyncio
 import re
 import secrets
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
 from fastapi import FastAPI
 from kombu.exceptions import OperationalError
-from sqlalchemy import event, update
+from sqlalchemy import Connection, event, insert, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cookies import ACCESS_COOKIE, CSRF_COOKIE, REFRESH_COOKIE
 from app.core.tokens import hash_token
-from app.modules.account.models import AccountRegistrationRequest
-from app.modules.account.repository import UserRepository
+from app.modules.account.models import AccountRegistrationRequest, User
 from tests.factories.accounts import add_user, sessions_of
 from tests.support.browser import SESSION_COOKIES, Browser, set_cookies
 from tests.support.mail import PublishSpy
@@ -145,24 +145,36 @@ async def test_two_tabs_posting_one_link_together_create_one_account(
 
 async def test_hitting_the_unique_email_at_insert_rolls_back_and_is_unusable(
     registration_client: httpx.AsyncClient,
+    registration_app: FastAPI,
     account_db: AsyncSession,
     publish: PublishSpy,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Another path creates the account between the lookup and the insert.
+    # Another path creates the account between the lookup and the insert: the rival row is
+    # written on the request's own connection just before the service's INSERT INTO users,
+    # so the real unique constraint fires.
     token = await submitted_token(registration_client, publish, NEW_EMAIL)
-    await add_user(account_db, email=NEW_EMAIL)
+    fired: list[bool] = []
 
-    async def nobody(_self: UserRepository, _normalized: str) -> None:
-        return None
+    def rival(conn: Connection, _cursor: object, statement: str, *_: object) -> None:
+        if fired or not statement.lower().lstrip().startswith("insert into users"):
+            return
+        fired.append(True)
+        conn.execute(
+            insert(User.__table__).values(
+                id=uuid.uuid4(), email=NEW_EMAIL, name="rival", role="user", is_active=True
+            )
+        )
 
-    monkeypatch.setattr(UserRepository, "get_by_email", nobody)
+    engine = registration_app.state.engine.sync_engine
+    event.listen(engine, "before_cursor_execute", rival)
+    try:
+        response = await _verify(registration_client, token)
+    finally:
+        event.remove(engine, "before_cursor_execute", rival)
 
-    response = await _verify(registration_client, token)
-
+    assert fired == [True]
     _unusable(response)
-    monkeypatch.undo()
-    assert await user_count(account_db) == 1
+    assert await user_count(account_db) == 0
     [row] = await registration_rows(account_db)
     assert (row.used_at, row.invalidated_at) == (None, None)
 
