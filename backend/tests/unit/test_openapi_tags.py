@@ -134,6 +134,7 @@ EXPECTED_OPERATION_TAGS = {
     ("GET", "/api/v1/google-authorization"): ["account"],
     ("POST", "/api/v1/google-sessions"): ["account"],
     ("POST", "/api/v1/registrations"): ["account"],
+    ("POST", "/api/v1/registration-verifications"): ["account"],
 }
 
 

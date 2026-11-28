@@ -295,3 +295,74 @@ async def test_logout_of_an_expired_session_records_no_logout(db: AsyncSession) 
     (row,) = await sessions_of(db, user.id)
     assert row.revoked_at is None
     assert row.logged_out_at is None
+
+
+# --- end_on_this_device ----------------------------------------------------------------------
+
+
+async def test_replacing_this_device_ends_its_session_without_recording_a_logout(
+    db: AsyncSession,
+) -> None:
+    # login-session: 被新註冊的帳號取代不記成登出 (service layer).
+    user = await add_user(db)
+    raw, _ = await _signed_in(db, user)
+    await _signed_in(db, user)
+
+    await _service(db).end_on_this_device(raw, NOW + timedelta(hours=1))
+    await db.commit()
+
+    mine, other = await sessions_of(db, user.id)
+    assert mine.revoked_at == NOW + timedelta(hours=1)
+    assert mine.logged_out_at is None
+    assert other.revoked_at is None
+
+
+async def test_replacing_this_device_does_not_commit(db: AsyncSession) -> None:
+    user = await add_user(db)
+    user_id = user.id
+    raw, _ = await _signed_in(db, user)
+
+    await _service(db).end_on_this_device(raw, NOW + timedelta(hours=1))
+    await db.rollback()
+
+    (row,) = await sessions_of(db, user_id)
+    assert row.revoked_at is None
+
+
+@pytest.mark.parametrize("raw", ["", "unknown-value"])
+async def test_replacing_this_device_without_a_known_token_writes_nothing(
+    db: AsyncSession, raw: str
+) -> None:
+    user = await add_user(db)
+    await _signed_in(db, user)
+
+    await _service(db).end_on_this_device(raw, NOW + timedelta(hours=1))
+    await db.commit()
+
+    (row,) = await sessions_of(db, user.id)
+    assert row.revoked_at is None
+
+
+async def test_replacing_an_already_ended_session_changes_nothing(db: AsyncSession) -> None:
+    user = await add_user(db)
+    raw, _ = await _signed_in(db, user)
+    await _service(db).revoke_all(user.id, NOW + timedelta(minutes=1))
+    await db.commit()
+
+    await _service(db).end_on_this_device(raw, NOW + timedelta(minutes=2))
+    await db.commit()
+
+    (row,) = await sessions_of(db, user.id)
+    assert row.revoked_at == NOW + timedelta(minutes=1)
+    assert row.logged_out_at is None
+
+
+async def test_replacing_an_expired_session_changes_nothing(db: AsyncSession) -> None:
+    user = await add_user(db)
+    raw, _ = await _signed_in(db, user)
+
+    await _service(db).end_on_this_device(raw, NOW + timedelta(days=8))
+    await db.commit()
+
+    (row,) = await sessions_of(db, user.id)
+    assert (row.revoked_at, row.logged_out_at) == (None, None)

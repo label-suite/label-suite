@@ -25,6 +25,7 @@ from app.modules.account.service import (
     RegistrationPolicy,
     RegistrationQueueUnavailableError,
     RegistrationService,
+    RegistrationUnavailableError,
 )
 
 NOW = datetime(2026, 11, 29, 8, 0, tzinfo=UTC)
@@ -149,6 +150,7 @@ def _service(doubles: Doubles, policy: RegistrationPolicy | None = None) -> Regi
     return RegistrationService(
         stand_in,
         policy=policy or RegistrationPolicy(),
+        sessions=stand_in,
         composer=RecordingComposer(doubles),
         mail=stand_in,
         hasher=stand_in,
@@ -324,3 +326,23 @@ async def test_a_second_collision_is_an_internal_error_and_nothing_is_mailed() -
 
     assert doubles.calls[-2:] == ["commit", "rollback"]
     assert "enqueue" not in doubles.calls
+
+
+async def test_without_a_public_address_submit_refuses_before_any_work() -> None:
+    doubles = Doubles()
+    stand_in = cast(Any, doubles)
+    service = RegistrationService(
+        stand_in,
+        policy=RegistrationPolicy(),
+        sessions=stand_in,
+        composer=None,
+        mail=stand_in,
+        hasher=stand_in,
+        users=stand_in,
+        requests=stand_in,
+    )
+
+    with pytest.raises(RegistrationUnavailableError):
+        await service.submit("王小明", "user@example.com", "Secret123", NOW)
+
+    assert doubles.calls == []

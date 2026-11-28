@@ -208,6 +208,22 @@ export interface RegistrationRequest {
   password: string;
 }
 
+/**
+ * Using a registration link from the verification mail.
+ *
+ * Attributes:
+ *     token: The token from the link, 1 to 512 characters; the character set is not
+ *         checked, so a mangled link gets the same "link unusable" answer as an
+ *         unknown one.
+ */
+export interface RegistrationVerificationRequest {
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  token: string;
+}
+
 export type SessionUserDataRole = typeof SessionUserDataRole[keyof typeof SessionUserDataRole];
 
 

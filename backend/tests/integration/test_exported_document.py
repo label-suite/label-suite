@@ -69,3 +69,30 @@ def test_committed_document_matches_the_code(tmp_path: Path) -> None:
     assert main(["--output", str(fresh)]) == 0
 
     assert DEFAULT_OUTPUT.read_bytes() == fresh.read_bytes()
+
+
+def test_mail_adds_no_operation_an_annotator_could_reach(exported: dict[str, Any]) -> None:
+    # mail-delivery: 寄信能力不新增標記員能到達的端點.
+    operations = [
+        (path, operation)
+        for path, item in exported["paths"].items()
+        for operation in item.values()
+        if isinstance(operation, dict) and "operationId" in operation
+    ]
+
+    assert operations
+    assert not [path for path, _ in operations if "/mail" in path]
+    assert not [path for path, op in operations if "mail" in op.get("tags", [])]
+
+
+def test_the_registration_verification_reuses_the_session_response(
+    exported: dict[str, Any],
+) -> None:
+    operation = exported["paths"]["/api/v1/registration-verifications"]["post"]
+    body = operation["requestBody"]["content"]["application/json"]["schema"]
+    created = operation["responses"]["201"]["content"]["application/json"]["schema"]
+
+    assert operation["operationId"] == "createRegistrationVerification"
+    assert body == {"$ref": COMPONENT_REF + "RegistrationVerificationRequest"}
+    assert created == {"$ref": COMPONENT_REF + "SessionDataResponse"}
+    assert set(operation["responses"]) >= {"201", "400", "422"}

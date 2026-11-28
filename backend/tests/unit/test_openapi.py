@@ -428,6 +428,8 @@ ACCOUNT_OPERATION_IDS = {
     ("DELETE", "/api/v1/current-session"): "deleteCurrentSession",
     ("GET", "/api/v1/google-authorization"): "getGoogleAuthorization",
     ("POST", "/api/v1/google-sessions"): "createGoogleSession",
+    ("POST", "/api/v1/registrations"): "createRegistration",
+    ("POST", "/api/v1/registration-verifications"): "createRegistrationVerification",
 }
 
 

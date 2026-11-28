@@ -249,6 +249,30 @@ class SessionService:
         if await self._sessions.revoke(session.id, now, logged_out=True):
             await self._db.commit()
 
+    async def end_on_this_device(self, raw_refresh: str, now: datetime) -> None:
+        """End the active session ``raw_refresh`` belongs to, without recording a logout.
+
+        Used when a new account created on this device replaces the session it had
+        (spec 01-02 Q15): the session ends, but this is not a logout (spec 01-05
+        §登出紀錄只記真正的登出). Does nothing when the token is empty or unknown, or its
+        session has already ended or expired.
+
+        Side effects:
+            Stages ``revoked_at`` on that session; never writes ``logged_out_at`` and
+            does not commit (the caller owns the transaction).
+        """
+        if not raw_refresh:
+            return
+        found = await self._tokens.get_with_session(hash_token(raw_refresh))
+        if found is None:
+            return
+        _, session, _ = found
+        if session.revoked_at is not None:
+            return
+        if self._policy.is_expired(session.started_at, session.last_seen_at, now):
+            return
+        await self._sessions.revoke(session.id, now, logged_out=False)
+
     async def current(self, principal: Principal) -> SessionData:
         """Return the four response fields of the caller ``get_current_principal`` found.
 

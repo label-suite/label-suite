@@ -275,7 +275,7 @@ sequenceDiagram
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| Router | `router.py` | 九個 handler：`get_auth_options`、`create_session`、`get_current_session`、`create_session_refresh`、`delete_current_session`、`get_google_authorization`、`create_google_session`、`create_registration`（`202`）、`create_registration_verification`。組 `SourceInfo`、發與清 cookie 一律經 `core.cookies.SessionCookies`、在三個建立登入狀態的 `201` 回應加 `Location: /api/v1/current-session`；錯誤回應也要清 cookie 時，在接住後重丟的錯誤上設 `response_hook`（見 [§錯誤怎麼對到 envelope](#錯誤怎麼對到-envelope)） |
+| Router | `router.py` | 九個 handler：`get_auth_options`、`create_session`、`get_current_session`、`create_session_refresh`、`delete_current_session`、`get_google_authorization`、`create_google_session`、`create_registration`（`202`）、`create_registration_verification`。組 `SourceInfo`、發與清 cookie 一律經 `core.cookies.SessionCookies`、在四個建立登入狀態的 `201` 回應（密碼登入、延續、Google 登入完成、點驗證連結）加 `Location: /api/v1/current-session`；錯誤回應也要清 cookie 時，在接住後重丟的錯誤上設 `response_hook`（見 [§錯誤怎麼對到 envelope](#錯誤怎麼對到-envelope)） |
 | Service | `service/`（套件） | 合起來超過 400 行（B11），所以拆成套件；import-linter 仍把 `app.modules.account.service` 當成同一層，呼叫端只從 `service/__init__.py` import。交易都由這一層 commit，依賴工廠也在這裡，各檔見下表 |
 | Repository | `repository.py` | `UserRepository`、`AccountSessionRepository`、`RefreshTokenRepository`、`RegistrationRequestRepository`；只查與寫，不 commit。延續的「消耗」、寬限期重發與驗證連結的「使用」都是單一條件式 `UPDATE ... WHERE`，以 rowcount 判斷誰搶到，兩種資料庫行為相同 |
 | Models | `models.py` | `User`、`AccountSession`、`AccountRefreshToken`、`AccountRegistrationRequest`；欄位見[候選資料表字典](./data-table-dictionary.mdx)的 `account` 組 |
@@ -287,7 +287,7 @@ sequenceDiagram
 | `login.py` | `PasswordLoginService`、`LoginOptionsService`，與依賴工廠 `get_password_login_service`、`get_login_options_service` |
 | `google.py` | `GoogleLoginService`、`GoogleAuthorization`、依賴工廠 `get_google_login_service` |
 | `session.py` | `SessionService`（含點驗證連結時撤銷這一台舊登入狀態的 `end_on_this_device`）、`SessionPolicy`、`SourceInfo`、`IssuedSession`、實作 `core.auth.PrincipalLoader` 的 `AccountPrincipalLoader`、`session_data`、`may_sign_in`、依賴工廠 `get_session_service` |
-| `registration.py` | `RegistrationService`（`submit`、`verify`）、`RegistrationPolicy`（連結有效期、再送出是否作廢舊連結、送出次數上限與時間窗、過期列保留期；作廢舊連結只接受真，有效期加保留期短於時間窗時建構就丟 `ValueError`）、依賴工廠 `get_registration_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL` 組好再注入；`PUBLIC_BASE_URL` 沒設時丟 `409`，設定層已保證不會發生）與部署沒有寄信服務時丟 `409` 的依賴 `require_self_registration`。`submit` 的時間由呼叫端傳入；Email 已有帳號與沒有帳號兩條路做同樣的查詢、雜湊、計次、寫入與排信，只差組哪一封信；commit 之後才排信，排信失敗或回報沒有寄信服務時另開交易刪掉剛寫的那列並丟 `503`；開放中請求的部分唯一索引撞到時重做一次作廢與寫入，再撞到就往上丟（`500`） |
+| `registration.py` | `RegistrationService`（`submit`、`verify`）、`RegistrationPolicy`（連結有效期、再送出是否作廢舊連結、送出次數上限與時間窗、過期列保留期；作廢舊連結只接受真，有效期加保留期短於時間窗時建構就丟 `ValueError`）、依賴工廠 `get_registration_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`、以 `get_session_service` 取 `SessionService`，組好再注入；本身不拒絕，`PUBLIC_BASE_URL` 沒設時不組 `RegistrationMailComposer`，這時 `submit` 一開始就丟 `409`、什麼都不寫（設定層已保證有寄信服務時一定有設），`verify` 照常可用）與部署沒有寄信服務時丟 `409` 的依賴 `require_self_registration`。`submit` 的時間由呼叫端傳入；Email 已有帳號與沒有帳號兩條路做同樣的查詢、雜湊、計次、寫入與排信，只差組哪一封信；commit 之後才排信，排信失敗或回報沒有寄信服務時另開交易刪掉剛寫的那列並丟 `503`；開放中請求的部分唯一索引撞到時重做一次作廢與寫入，再撞到就往上丟（`500`）。`verify` 的時間同樣由呼叫端傳入，一筆交易做完使用連結、建帳號、作廢同一 Email 其餘未用的請求、以 `end_on_this_device` 撤銷這一台原本的登入狀態、開始新的登入狀態，最後 commit 一次；不讀 `mail_configured()`。連結不能用（查不到、條件式 `UPDATE` 沒搶到、那個 Email 已有帳號、`users.email` 唯一限制撞到）一律 rollback 後丟 `400`，這一台原本的登入狀態因此不動；已 commit 之後再送同一個權杖只會拿到 `400`，不重放登入狀態 |
 | `registration_mail.py` | `RegistrationMailComposer`：組驗證信與已有帳號說明信（都是中英雙語、`kind` 都是 `registration`）與信中連結；只組內容，寄送交給 `app.mail` |
 | `seeder.py` | `SeederService`、`SeederCheck`、`SeederConflictError`（密碼規則改用 `core.passwords.password_meets_policy`）；只有初始化指令呼叫，見 [§Seeder 初始化指令](#seeder-初始化指令) |
 | `errors.py` | 十個繼承 `AppError` 的帳號錯誤，都不帶參數；登入失敗的幾種原因共用同一個錯誤碼，不分是帳號不存在、密碼錯誤還是停用。碼與 HTTP 狀態見[錯誤碼](./error-codes.mdx#account) |
@@ -516,22 +516,27 @@ sequenceDiagram
   participant SS as SessionService
   participant DB as 資料庫
   C->>R: POST /api/v1/registration-verifications（token；CSRF middleware 對這條放行）
+  R->>R: 讀這一台的 refresh cookie（可能沒有）
   R->>S: verify(raw_token, source, now, replaced_refresh)
   S->>Q: get_by_token_hash(hash_token(raw))、use_if_usable(id, now)
   Q->>DB: SELECT、UPDATE SET used_at WHERE 未用、未作廢、未過期
+  S->>U: get_by_email(email)
+  U->>DB: SELECT users
   alt 查不到、rowcount 0，或那個 Email 已有帳號
-    S->>DB: rollback
+    S->>DB: rollback（used_at 不留下）
     R-->>C: 400 ACCOUNT_LINK_UNUSABLE，不說明原因、不動 cookie
   end
-  S->>U: add(User：role user、啟用、密碼雜湊取自請求列)
-  U->>DB: INSERT users（撞到 Email 唯一限制也回 400）
+  S->>U: add(User：role user、啟用、姓名與密碼雜湊取自請求列)
+  U->>DB: INSERT users、flush（撞到 Email 唯一限制也 rollback 並回 400）
   S->>Q: invalidate_open_for_email(email, now)
-  opt 這一台原本已登入
+  opt 這一台送來 refresh cookie
     S->>SS: end_on_this_device(replaced_refresh, now)
+    SS->>DB: UPDATE account_session SET revoked_at（不寫 logged_out_at；查不到或已失效就不動）
   end
   S->>SS: start(user, source, now)
+  SS->>DB: INSERT account_session、account_refresh_token（不 commit）
   S->>DB: commit
-  R->>R: SessionCookies.set_session 並加 Location
+  R->>R: SessionCookies.set_session（蓋掉舊的三個 cookie）並加 Location
   R-->>C: 201 成功外層，data 只有 user 的 id、name、email、role
 ```
 
@@ -766,7 +771,7 @@ import BackendRequestPipeline from '@notes/components/backend-request-pipeline'
 | 3 | `AccessLogMiddleware`（只作用在 `/api/v1`） | 回應送完後寫一行存取紀錄到 `app.access`：method、路由模板（沒有模板記 `<unmatched>`）、狀態、耗時；2xx／3xx 記 INFO、4xx 記 WARNING、5xx 記 ERROR。請求已被標記為記過，或 2xx 且路由在 `quiet_success_routes` 裡（健康檢查）時不寫。耗時從進入這一層到最後一段 body 送出，一位小數；路由模板由 `route_template` 以 `iter_route_contexts` 對照（含 `/api/v1` 前綴）。內層拋例外時照同一套判斷（還沒開始回應的記 `500`），再原樣往外拋 | 無 |
 | 4 | `UnhandledExceptionMiddleware` | 攔下沒有 handler 的例外，記一筆 ERROR，並標記這個請求已記過 | `500 INTERNAL_ERROR` |
 | 5 | `LocaleMiddleware`（只作用在 `/api/v1`） | 解析 `Accept-Language`，回應時加 `Content-Language` | `406 NOT_ACCEPTABLE`，一律 zh-TW |
-| 5a | `CsrfMiddleware`（只作用在 `POST`、`PUT`、`PATCH`、`DELETE`） | 在路由之前判定。請求**沒有** access cookie 時不驗、直接交給路由；有時要 `X-CSRF-Token` 標頭與 CSRF cookie 都在，且兩者都等於以 access token 裡的 `sid`（驗簽章、不看到期）算出的 `HMAC(csrf key, sid)`。放行清單 `CSRF_EXEMPT_OPERATIONS` 以 method 加完整路徑比對，四條：Email 與密碼登入、Google 登入完成、延續、登出 | `403 CSRF_FAILED` |
+| 5a | `CsrfMiddleware`（只作用在 `POST`、`PUT`、`PATCH`、`DELETE`） | 在路由之前判定。請求**沒有** access cookie 時不驗、直接交給路由；有時要 `X-CSRF-Token` 標頭與 CSRF cookie 都在，且兩者都等於以 access token 裡的 `sid`（驗簽章、不看到期）算出的 `HMAC(csrf key, sid)`。放行清單 `CSRF_EXEMPT_OPERATIONS` 以 method 加完整路徑比對，五條：Email 與密碼登入、Google 登入完成、點驗證連結、延續、登出 | `403 CSRF_FAILED` |
 | 6 | Starlette `ExceptionMiddleware` | 執行註冊的 exception handler | `404`、`405`、`422` 與各 `AppError` |
 | 7 | Router → Service → Repository | 模組內分層 | 成功外層，由 Router 的 `ok()` 組 |
 
@@ -1262,3 +1267,4 @@ worker 端的設定說沒有寄信服務時（API 與 worker 的設定不一致�
 | 2026-11-28 | 文件改寫成 `argsrepr`、`kwargsrepr` 只遮蔽訊息 header、事件與 log，`inspect active`、`scheduled`、`reserved` 仍印原始參數：Celery 5.7 實測如此，接受這個風險，因為能下 inspect 的人本來就讀得到 Redis，而 Redis 不對外發布埠（[§背景工作與寄信](#背景工作與寄信)） | 關掉 remote control；佇列只傳識別碼 | 驗收實測 |
 | 2026-11-28 | `account` 加自行註冊：兩個端點、`RegistrationService`、`RegistrationMailComposer`、`RegistrationRequestRepository` 與 `AccountRegistrationRequest`，`SessionService` 加 `end_on_this_device`，表的歸屬加 `account_registration_request`（43 張）；基礎建設的密碼規則與 Email 形狀規則移進 `core`、CSRF 放行清單加點驗證連結、`Settings` 加 `PUBLIC_BASE_URL`、`WorkerSettings` 加只在非正式層可覆寫的 `RESEND_API_BASE_URL`（規劃，待實作後校正；[§account](#account)、[§`core/` 各模組](#core-各模組)、[§設定](#設定)、[§背景工作與寄信](#背景工作與寄信)） | §Seeder 初始化指令的「沒有任何端點能建立帳號」 | [#723](https://github.com/label-suite/label-suite/issues/723) |
 | 2026-11-29 | 依送出註冊的實作校正 `account` 一節：`create_registration` 以路由的 `dependencies` 掛 `require_self_registration`，handler 沒有對應參數；Class 圖加 `RegistrationPolicy`（含 `window_start`、`purge_before`）；`registration.py` 寫明補償也涵蓋回報沒有寄信服務、索引撞到重做一次與依賴工廠在缺 `PUBLIC_BASE_URL` 時拒絕；`email_identity.py` 寫出 `email_has_valid_shape`（已落地並依實作校正；[§account](#account)、[§`core/` 各模組](#core-各模組)） | — | [#723](https://github.com/label-suite/label-suite/issues/723) |
+| 2026-11-29 | 依點驗證連結的實作校正 `account` 一節與基礎建設：`registration.py` 寫出 `verify` 的一筆交易與 rollback，依賴工廠改成以 `get_session_service` 注入 `SessionService`、缺 `PUBLIC_BASE_URL` 時不拒絕（改由 `submit` 拒絕），讓點連結在寄信設定拿掉後照常可用；「點驗證連結後帳號才建立」序列圖補上查帳號、`end_on_this_device` 寫的欄位與新登入狀態的寫入；請求管線表的 CSRF 放行清單改成五條（已落地並依實作校正；[§account](#account)、[§請求管線](#請求管線)） | 本文同日「依賴工廠在缺 `PUBLIC_BASE_URL` 時拒絕」 | [#723](https://github.com/label-suite/label-suite/issues/723) |

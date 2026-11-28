@@ -33,6 +33,7 @@ import type {
   RefreshRequest,
   RegistrationAcceptedDataResponse,
   RegistrationRequest,
+  RegistrationVerificationRequest,
   SessionDataResponse
 } from './label-suite.schemas.ts';
 
@@ -620,6 +621,76 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
 
 
 
+
+/**
+ * Complete a self-registration with the link from the mail and start a session.
+ * @summary Create Registration Verification
+ */
+export const createRegistrationVerification = (
+    registrationVerificationRequest: BodyType<RegistrationVerificationRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<SessionDataResponse>(
+      {url: `/api/v1/registration-verifications`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: registrationVerificationRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateRegistrationVerificationMutationKey = () => ['createRegistrationVerification'] as const;
+
+export const getCreateRegistrationVerificationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRegistrationVerification>>, TError,CreateRegistrationVerificationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createRegistrationVerification>>, TError,CreateRegistrationVerificationMutationVariables, TContext> => {
+
+const mutationKey = getCreateRegistrationVerificationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createRegistrationVerification>>, CreateRegistrationVerificationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createRegistrationVerification(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateRegistrationVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof createRegistrationVerification>>>
+    export type CreateRegistrationVerificationMutationBody = BodyType<RegistrationVerificationRequest>
+    export type CreateRegistrationVerificationMutationError = ErrorType<ErrorResponse>
+    export type CreateRegistrationVerificationMutationVariables = {data: BodyType<RegistrationVerificationRequest>}
+
+    /**
+ * Complete a self-registration with the link from the mail and start a session.
+ * @summary Create Registration Verification
+ */
+export const useCreateRegistrationVerification = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRegistrationVerification>>, TError,CreateRegistrationVerificationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createRegistrationVerification>>,
+        TError,
+        CreateRegistrationVerificationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateRegistrationVerificationMutationOptions(options), queryClient);
+    }
 
 /**
  * Submit a self-registration and mail its link; the answer never reveals an account.

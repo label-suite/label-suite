@@ -1,10 +1,12 @@
-"""Self-registration: submitting the form (spec ``self-registration``; design D1, D2, D4).
+"""Self-registration: submitting the form and using the link (spec ``self-registration``).
 
 ``RegistrationService.submit`` owns the submit transaction and hands the mail to
 ``app.mail`` only after the commit (backend-agent-rules B4). Both Email paths, with or
 without an account, do the same work in the same order; only the mail that is composed
-differs (system-design §防止從回應或時間推知帳號是否存在). The values the specification
-fixes live in ``RegistrationPolicy``.
+differs (system-design §防止從回應或時間推知帳號是否存在). ``RegistrationService.verify``
+owns the link transaction: the account is created only there, together with its first
+session (system-design §點連結：步驟與交易). The values the specification fixes live in
+``RegistrationPolicy``.
 """
 
 import uuid
@@ -22,14 +24,21 @@ from app.core.email_identity import normalize_email
 from app.core.passwords import PasswordHasher
 from app.core.tokens import hash_token, new_opaque_token
 from app.mail import DispatchStatus, MailMessage, MailQueueUnavailableError, MailService
-from app.modules.account.models import AccountRegistrationRequest
+from app.modules.account.models import AccountRegistrationRequest, User
 from app.modules.account.repository import RegistrationRequestRepository, UserRepository
 from app.modules.account.schemas import RegistrationAcceptedData
 from app.modules.account.service.errors import (
+    LinkUnusableError,
     RegistrationQueueUnavailableError,
     RegistrationUnavailableError,
 )
 from app.modules.account.service.registration_mail import RegistrationMailComposer
+from app.modules.account.service.session import (
+    IssuedSession,
+    SessionService,
+    SourceInfo,
+    get_session_service,
+)
 
 __all__ = [
     "RegistrationPolicy",
@@ -89,12 +98,15 @@ class RegistrationPolicy:
 
 
 class RegistrationService:
-    """Accepts self-registration submissions; owns the submit transaction.
+    """Accepts self-registration submissions and their links; owns both transactions.
 
     Args:
         db: The request's session; committed here, never by the repositories.
         policy: The link lifetime, the hourly limit and the purge period.
-        composer: Builds the two mails and the link.
+        sessions: Starts the new account's session and ends the one it replaces; it
+            never commits on these paths.
+        composer: Builds the two mails and the link; ``None`` when ``PUBLIC_BASE_URL``
+            is unset, which only ``verify`` tolerates.
         mail: The mail entry; ``enqueue`` is called only after the commit.
         hasher: Hashes the password; a default ``PasswordHasher`` when omitted.
         users: Looks the Email up; built over ``db`` when omitted.
@@ -106,7 +118,8 @@ class RegistrationService:
         db: AsyncSession,
         *,
         policy: RegistrationPolicy,
-        composer: RegistrationMailComposer,
+        sessions: SessionService,
+        composer: RegistrationMailComposer | None,
         mail: MailService,
         hasher: PasswordHasher | None = None,
         users: UserRepository | None = None,
@@ -114,6 +127,7 @@ class RegistrationService:
     ) -> None:
         self._db = db
         self._policy = policy
+        self._sessions = sessions
         self._composer = composer
         self._mail = mail
         self._hasher = hasher or PasswordHasher()
@@ -149,10 +163,16 @@ class RegistrationService:
             links stay invalidated.
 
         Raises:
+            RegistrationUnavailableError: No composer, because ``PUBLIC_BASE_URL`` is
+                unset; settings require it whenever mail is configured, so this only
+                fails closed. Nothing is written.
             RegistrationQueueUnavailableError: The mail could not be queued.
             IntegrityError: The open-request index collided twice in a row (two
                 simultaneous submissions for one Email on PostgreSQL); answered ``500``.
         """
+        composer = self._composer
+        if composer is None:
+            raise RegistrationUnavailableError
         normalized = normalize_email(email)
         await self._requests.purge_expired(self._policy.purge_before(now))
         account = await self._users.get_by_email(normalized)
@@ -162,13 +182,84 @@ class RegistrationService:
             return RegistrationAcceptedData(email=normalized)
         row, raw_token = await self._store(normalized, name, hashed, now)
         if account is None:
-            message = self._composer.verification(
-                normalized, name, self._composer.link_for(raw_token)
-            )
+            message = composer.verification(normalized, name, composer.link_for(raw_token))
         else:
-            message = self._composer.existing_account(normalized)
+            message = composer.existing_account(normalized)
         await self._enqueue_or_withdraw(message, row.id)
         return RegistrationAcceptedData(email=normalized)
+
+    async def verify(
+        self,
+        raw_token: str,
+        source: SourceInfo,
+        now: datetime,
+        replaced_refresh: str | None,
+    ) -> IssuedSession:
+        """Use a registration link: create the account and start its session.
+
+        One transaction: use the link with a conditional update, check the Email has no
+        account yet, add the account (role ``user``, active, the submitted name and
+        password hash), invalidate the Email's other open links, end the session this
+        device had, start the new one and commit. Whether mail is configured is not
+        read, so links mailed before the mail service was removed still work. A repeat
+        of an already committed call finds the link used and fails; no session is
+        replayed.
+
+        Args:
+            raw_token: The token from the link, as posted.
+            source: Where the request came from, stored on the new session.
+            now: The current time; injected so tests never wait.
+            replaced_refresh: The refresh cookie this device sent, if any; its session
+                ends without a logout being recorded.
+
+        Returns:
+            The new session's credentials and the new account.
+
+        Side effects:
+            Commits on success. On failure everything is rolled back: the link stays
+            unused and the device's session is untouched.
+
+        Raises:
+            LinkUnusableError: Unknown, expired, used or invalidated link, or the Email
+                already has an account (found by the lookup or by the unique index on
+                ``users.email`` when another path created it at the same moment).
+        """
+        try:
+            user = await self._use_and_create(raw_token, now)
+        except LinkUnusableError:
+            await self._db.rollback()
+            raise
+        await self._requests.invalidate_open_for_email(user.email, now)
+        if replaced_refresh:
+            await self._sessions.end_on_this_device(replaced_refresh, now)
+        issued = await self._sessions.start(user, source, now)
+        await self._db.commit()
+        return issued
+
+    async def _use_and_create(self, raw_token: str, now: datetime) -> User:
+        """Use the link and add its account; raise ``LinkUnusableError`` for any refusal."""
+        row = await self._requests.get_by_token_hash(hash_token(raw_token))
+        if row is None:
+            raise LinkUnusableError
+        email, name, hashed = row.email, row.name, row.hashed_password
+        if not await self._requests.use_if_usable(row.id, now):
+            raise LinkUnusableError
+        if await self._users.get_by_email(email) is not None:
+            raise LinkUnusableError
+        user = User(
+            id=uuid.uuid4(),
+            email=email,
+            name=name,
+            hashed_password=hashed,
+            role="user",
+            is_active=True,
+        )
+        self._users.add(user)
+        try:
+            await self._db.flush()
+        except IntegrityError as exc:
+            raise LinkUnusableError from exc
+        return user
 
     async def _limit_reached(self, normalized: str, now: datetime) -> bool:
         limit = self._policy.max_per_window
@@ -245,23 +336,24 @@ def require_self_registration(request: Request) -> None:
 
 
 def get_registration_service(
-    request: Request, db: Annotated[AsyncSession, Depends(get_db)]
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    sessions: Annotated[SessionService, Depends(get_session_service)],
 ) -> RegistrationService:
     """FastAPI dependency: a ``RegistrationService`` over the request's session.
 
     Takes the mail service from ``app.state.mail_service`` and ``PUBLIC_BASE_URL`` from
     ``app.state.settings``; the service itself never reads ``app.state`` (design D1).
-
-    Raises:
-        RegistrationUnavailableError: ``PUBLIC_BASE_URL`` is unset. Settings require it
-            whenever mail is configured, so this only fails closed.
+    Never refuses: with ``PUBLIC_BASE_URL`` unset there is no composer, ``submit``
+    refuses and ``verify`` still works, so links mailed before the mail settings were
+    removed stay usable.
     """
     settings: Settings = request.app.state.settings
-    if settings.public_base_url is None:
-        raise RegistrationUnavailableError
+    base_url = settings.public_base_url
     return RegistrationService(
         db,
         policy=RegistrationPolicy(),
-        composer=RegistrationMailComposer(settings.public_base_url),
+        sessions=sessions,
+        composer=None if base_url is None else RegistrationMailComposer(base_url),
         mail=request.app.state.mail_service,
     )

@@ -1,4 +1,4 @@
-"""Helpers for the self-registration integration tests (self-register task 3.3).
+"""Helpers for the self-registration integration tests (self-register tasks 3.3, 4.2).
 
 The app is the production assembly with a mail service configured; queued mail is caught
 by ``PublishSpy`` at ``kombu.Producer.publish`` (third-party code only, testing-agent-rules
@@ -25,6 +25,7 @@ from tests.conftest import make_test_settings
 from tests.support.mail import CLOSED_PORT_REDIS_URL, SENDER, PublishSpy
 
 REGISTRATIONS_PATH = "/api/v1/registrations"
+VERIFICATIONS_PATH = "/api/v1/registration-verifications"
 PUBLIC_BASE_URL = "https://labels.example.test"
 BODY: dict[str, str] = {"name": "王小明", "email": "user@example.com", "password": "Secret123"}
 
@@ -58,6 +59,22 @@ def queued_mails(publish: PublishSpy) -> list[MailMessage]:
         MailMessage.from_task_payload(json.loads(json.dumps(body))[1]["payload"])
         for body, _ in publish.calls
     ]
+
+
+def link_token(mail: MailMessage) -> str:
+    """Return the raw token in the verification link of ``mail``."""
+    found = re.search(r"#token=([A-Za-z0-9_-]+)", mail.text)
+    assert found is not None, "the mail holds no verification link"
+    return found.group(1)
+
+
+async def submitted_token(
+    http: httpx.AsyncClient, publish: PublishSpy, email: str = "user@example.com"
+) -> str:
+    """Submit ``BODY`` for ``email`` through the API and return the mailed link token."""
+    response = await http.post(REGISTRATIONS_PATH, json={**BODY, "email": email})
+    assert response.status_code == 202, response.text
+    return link_token(queued_mails(publish)[-1])
 
 
 async def registration_rows(db: AsyncSession) -> list[AccountRegistrationRequest]:

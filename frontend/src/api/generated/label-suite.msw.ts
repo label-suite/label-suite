@@ -17,6 +17,7 @@ import type {
 import {
   getCreateGoogleSessionResponseMock,
   getCreateRegistrationResponseMock,
+  getCreateRegistrationVerificationResponseMock,
   getCreateSessionRefreshResponseMock,
   getCreateSessionResponseMock,
   getGetAuthOptionsResponseMock,
@@ -34,10 +35,11 @@ import type {
   RefreshRequest,
   RegistrationAcceptedDataResponse,
   RegistrationRequest,
+  RegistrationVerificationRequest,
   SessionDataResponse
 } from './label-suite.schemas';
 
-export { getGetAuthOptionsResponseMock, getGetCurrentSessionResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock } from './label-suite.faker.ts';
+export { getGetAuthOptionsResponseMock, getGetCurrentSessionResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock } from './label-suite.faker.ts';
 
 
 export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<LoginOptionsDataResponse> | LoginOptionsDataResponse), options?: RequestHandlerOptions) => {
@@ -110,6 +112,18 @@ export const getGetHealthMockHandler = (overrideResponse?: HealthDataResponse | 
   }, options)
 }
 
+export const getCreateRegistrationVerificationMockHandler = (overrideResponse?: SessionDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, RegistrationVerificationRequest>>[0]) => Promise<SessionDataResponse> | SessionDataResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, RegistrationVerificationRequest>('*/api/v1/registration-verifications', async (info: Parameters<HttpResponseResolver<PathParams, RegistrationVerificationRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateRegistrationVerificationResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
 export const getCreateRegistrationMockHandler = (overrideResponse?: RegistrationAcceptedDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, RegistrationRequest>>[0]) => Promise<RegistrationAcceptedDataResponse> | RegistrationAcceptedDataResponse), options?: RequestHandlerOptions) => {
   return http.post<PathParams, RegistrationRequest>('*/api/v1/registrations', async (info: Parameters<HttpResponseResolver<PathParams, RegistrationRequest>>[0]) => {
 
@@ -152,6 +166,7 @@ export const getLabelSuiteAPIMock = () => [
   getGetGoogleAuthorizationMockHandler(),
   getCreateGoogleSessionMockHandler(),
   getGetHealthMockHandler(),
+  getCreateRegistrationVerificationMockHandler(),
   getCreateRegistrationMockHandler(),
   getCreateSessionRefreshMockHandler(),
   getCreateSessionMockHandler()

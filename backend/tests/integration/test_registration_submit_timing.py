@@ -8,16 +8,18 @@ is chosen by the test, so nothing sleeps. Spec ``self-registration`` "同一個 
 real endpoint, to show the partial unique index does not trip on it.
 """
 
+import secrets
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
 import pytest
 from kombu.exceptions import OperationalError
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.celery_app import create_celery_app
-from app.core.tokens import hash_token, new_opaque_token
+from app.core.tokens import AccessTokenCodec, TokenKeys, hash_token, new_opaque_token
 from app.mail import MailService
 from app.modules.account.models import AccountRegistrationRequest
 from app.modules.account.service import (
@@ -25,6 +27,7 @@ from app.modules.account.service import (
     RegistrationPolicy,
     RegistrationQueueUnavailableError,
     RegistrationService,
+    SessionService,
 )
 from tests.support.mail import PublishSpy
 from tests.support.registration import (
@@ -41,6 +44,7 @@ pytestmark = pytest.mark.integration
 T0 = datetime(2026, 11, 29, 8, 0, tzinfo=UTC)
 EMAIL = "fresh@example.com"
 STORED_HASH = "$argon2id$stand-in"
+KEYS = TokenKeys.derive(SecretStr(secrets.token_urlsafe(48)))
 
 
 def _service(db: AsyncSession, tmp_path: Path) -> RegistrationService:
@@ -48,6 +52,7 @@ def _service(db: AsyncSession, tmp_path: Path) -> RegistrationService:
     return RegistrationService(
         db,
         policy=RegistrationPolicy(),
+        sessions=SessionService(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf),
         composer=RegistrationMailComposer(PUBLIC_BASE_URL),
         mail=MailService(settings, create_celery_app(settings)),
     )
