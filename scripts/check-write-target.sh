@@ -128,6 +128,12 @@ for (const [hit, label] of EXCEPTIONS) {
 
 // The deny list, quoted from the spec. `**/.env` and `**/.env.*` are two
 // patterns, not one: the dotted form does not match the bare name.
+// It compares the name in lower case (#838). On a case-insensitive file
+// system (macOS, Windows) `.ENV` is `.env`, and when `.env` does not exist
+// yet there is no file on disk to resolve the spelling against. Folding on
+// every platform blocks more on a case-sensitive one, never less. The
+// exceptions above keep their exact spelling, so folding cannot widen them.
+const folded = base.toLowerCase();
 const DENY = [
   [(r, b) => b === '.env', '**/.env'],
   [(r, b) => b.startsWith('.env.'), '**/.env.*'],
@@ -137,7 +143,7 @@ const DENY = [
   [(r, b) => b.endsWith('credentials.json'), '*credentials.json'],
 ];
 for (const [hit, label] of DENY) {
-  if (hit(rel, base)) {
+  if (hit(rel, folded)) {
     process.stdout.write(`DENY\t${resolved}\t${label}\n`);
     process.exit(0);
   }

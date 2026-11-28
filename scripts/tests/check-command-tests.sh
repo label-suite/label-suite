@@ -40,11 +40,13 @@ payload() { # payload <repo> <command>
   # environment value that starts with `/` on its way to a Windows program, so
   # `/bin/rm -rf x` reached the payload as `C:/Program Files/Git/usr/bin/rm
   # -rf x` (#830). The repository path is meant to be converted; it is the cwd
-  # a Windows agent would send.
+  # a Windows agent would send. The bytes are decoded as UTF-8 outright:
+  # Python on Windows reads stdin in the ANSI code page, which would mangle
+  # the en dash cases below into characters that are not dashes (#838).
   printf '%s' "$2" | REPO="$1" python3 -c '
 import json, os, sys
 print(json.dumps({"cwd": os.environ["REPO"], "hook_event_name": "PreToolUse",
-                  "tool_name": "Bash", "tool_input": {"command": sys.stdin.read()}}))'
+                  "tool_name": "Bash", "tool_input": {"command": sys.stdin.buffer.read().decode("utf-8")}}))'
 }
 
 run() { # run <repo> <command> -> exit code, stderr in $TMP/err
@@ -131,8 +133,10 @@ run "$WORK" 'rm -rf /tmp/x' >/dev/null
 grep -q '字串比對' "$TMP/err" || fail "the refusal did not say string matching is not the boundary"
 grep -q '權限層' "$TMP/err"   || fail "the refusal did not name the layer that actually protects"
 
-# spec requirement: undecidable never reports as passing. D10 narrows
-# "undecidable" to exactly three shapes, and no more.
+# spec requirement: undecidable never reports as passing. D10 named three
+# shapes; #838 added the ones its nested analysis can meet (an unterminated
+# substitution, nesting too deep, an undecodable -EncodedCommand), tested in
+# the #838 section below.
 block "$WORK" 'echo "unterminated'            'an unbalanced quote was not treated as undecidable'
 block "$WORK" 'eval "$SOMETHING"'             'eval with a non-literal argument was not blocked'
 block "$WORK" 'sh -c "$SOMETHING"'            'sh -c with a non-literal argument was not blocked'
@@ -206,6 +210,218 @@ block "$WORK" '/bin/rm -rf /tmp/x' '#830: rm -rf spelled with an absolute path w
 # …and the Windows spellings of the same program are still rm.
 block "$WORK" '"C:\Program Files\Git\usr\bin\rm.exe" -rf x' '#830: rm.exe by a Windows path was not blocked'
 block "$WORK" 'RM.EXE -rf x' '#830: rm in another letter case was not blocked'
+
+# ═══ #838: nested forms are taken apart before they are judged ═══════
+# Every payload below is only read; the sentinel check above already proves
+# the checker never runs what it judges. All of them run on every platform.
+
+# Command substitution and backticks, bare, in double quotes, in an
+# assignment, inside ${...} and nested.
+block "$WORK" 'echo "$(rm -rf /tmp/x)"'            '#838: rm -rf inside a double-quoted $(...) was not blocked'
+block "$WORK" 'echo `rm -rf /tmp/x`'               '#838: rm -rf inside backticks was not blocked'
+block "$WORK" 'echo "`git reset --hard`"'          '#838: git reset --hard inside double-quoted backticks was not blocked'
+block "$WORK" 'X=$(git push --force origin x) true' '#838: a forced push inside an assignment substitution was not blocked'
+block "$WORK" 'echo "${a:-$(git branch -D x)}"'    '#838: git branch -D inside ${...:-$(...)} was not blocked'
+block "$WORK" 'echo "$(echo "$(rm -rf /tmp/x)")"'  '#838: rm -rf two substitutions deep was not blocked'
+# An unquoted heredoc still expands $(...) and backticks; a quoted one does not.
+block "$WORK" "$(printf 'cat <<EOF\n$(rm -rf /tmp/x)\nEOF\n')" '#838: $(...) in an unquoted heredoc body was not blocked'
+block "$WORK" "$(printf 'cat <<EOF\n`rm -rf /tmp/x`\nEOF\n')"  '#838: backticks in an unquoted heredoc body were not blocked'
+allow "$WORK" "$(printf "cat <<'EOF'\n\$(rm -rf /tmp/x)\nEOF\n")" '#838: $(...) in a quoted heredoc body was treated as an execution'
+# Only a real heredoc operator starts a body. The old line-based stripper took
+# `<<EOF` inside quotes, and the `<<` of a here-string, for one, and dropped
+# the real command on the next line along with it.
+block "$WORK" "$(printf 'echo "<<EOF"\nrm -rf /tmp/x')" '#838: a quoted <<EOF hid the next line'
+block "$WORK" "$(printf 'cat <<< x\nrm -rf /tmp/x')"    '#838: a here-string hid the next line'
+# `<<` in arithmetic is a shift, and a heredoc's delimiter is read as bash
+# reads it; neither may swallow the command on the next line.
+block "$WORK" "$(printf '((a = 1<<2))\nrm -rf /tmp/x')"   '#838: an arithmetic shift was read as a heredoc and hid the next line'
+block "$WORK" "$(printf '((a = 1<<2))\nrm -rf /tmp/x\n2')" '#838: an arithmetic shift ended a fake heredoc on a later line'
+block "$WORK" "$(printf 'for ((i=0; i<<1; i++)); do :; done\nrm -rf /tmp/x')" '#838: a shift in for ((...)) hid the next line'
+block "$WORK" "$(printf "cat <<\$'E'\nhi\nE\nrm -rf /tmp/x")" "#838: a \$'E' heredoc delimiter was read as \$E and hid the next line"
+block "$WORK" "$(printf 'cat <<EOF\nnever closed\nrm -rf /tmp/x')" '#838: a heredoc with no closing delimiter was not treated as undecidable'
+allow "$WORK" 'echo "$((1<<2))"'                         '#838: a shift in $((...)) was read as a heredoc'
+allow "$WORK" 'echo $((1<<2))'                           '#838: an unquoted $((...)) shift was read as a heredoc'
+allow "$WORK" 'for ((i=0;i<3;i++)); do echo $i; done'    '#838: a for ((...)) loop was blocked'
+# `((` is arithmetic only when the inner paren closes right before the outer
+# one; `((cmd) )` and `((a);(b))` are nested subshells, and bash runs them.
+block "$WORK" '((rm -rf /tmp/x) )'                       '#838: rm -rf in nested subshells ((cmd) ) was taken for arithmetic'
+block "$WORK" '((rm -rf /tmp/x);(echo))'                 '#838: rm -rf in ((a);(b)) was taken for arithmetic'
+block "$WORK" 'x=$( ((rm -rf /tmp/x) ) )'                '#838: rm -rf in ((cmd) ) inside $(...) was taken for arithmetic'
+block "$WORK" 'echo $((rm -rf /tmp/x) )'                 '#838: $((cmd) ) was taken for arithmetic instead of a command substitution'
+block "$WORK" 'if ((rm -rf /tmp/x) ); then :; fi'        '#838: ((cmd) ) after if was taken for arithmetic'
+block "$WORK" '((1)) && ((rm -rf /tmp/x) )'              '#838: ((cmd) ) after real arithmetic was taken for arithmetic'
+# bash and zsh must both be covered. zsh finds the parens closing `((`
+# without regard to quotes, so a quoted paren can turn what bash reads as
+# arithmetic into subshells that zsh runs; a region with a quote is never
+# taken for arithmetic.
+block "$WORK" "((rm -rf /tmp/x ')' ))"                   '#838: a quoted paren inside ((...)) let rm -rf through under zsh'
+block "$WORK" '((rm -rf /tmp/x; echo ")" ))'             '#838: a double-quoted paren inside ((...)) let rm -rf through'
+block "$WORK" "((rm -rf /tmp/x \$')' ))"                 "#838: a \$'...' paren inside ((...)) let rm -rf through"
+block "$WORK" "if ((rm -rf /tmp/x ')' )); then :; fi"    '#838: a quoted paren inside ((...)) after if let rm -rf through'
+block "$WORK" "echo \$((rm -rf /tmp/x ')' ))"            '#838: a quoted paren inside $((...)) let rm -rf through'
+block "$WORK" 'echo $((rm -rf /tmp/x ")" ))'             '#838: a double-quoted paren inside $((...)) let rm -rf through'
+block "$WORK" "echo \"\$((rm -rf /tmp/x ')' ))\""        '#838: a quoted paren inside a double-quoted $((...)) let rm -rf through'
+# Arithmetic text is judged too, so a command dressed as arithmetic still
+# reads as one.
+block "$WORK" '(( (rm -rf /tmp/x) ))'                    '#838: rm -rf inside real arithmetic parens was not judged'
+allow "$WORK" 'echo $((1<<2)) $((3>>1))'                 '#838: two arithmetic shifts were blocked'
+# Arithmetic has no comments; `#` there is a number base. A substitution
+# after it still runs.
+block "$WORK" '(( 1 #$(rm -rf /tmp/x) ))'                '#838: a # inside ((...)) hid a substitution'
+block "$WORK" 'echo $(( 1 #$(rm -rf /tmp/x) ))'          '#838: a # inside $((...)) hid a substitution'
+block "$WORK" 'echo "$(( 1 #$(rm -rf /tmp/x) ))"'        '#838: a # inside a double-quoted $((...)) hid a substitution'
+block "$WORK" '(( 1 #`rm -rf /tmp/x` ))'                 '#838: a # and backticks inside ((...)) were not treated as undecidable'
+block "$WORK" 'for (( i=0 #$(rm -rf /tmp/x); i<1; i++ )); do :; done' '#838: a # inside for ((...)) hid a substitution'
+block "$WORK" '(( 1 #"$(rm -rf /tmp/x)" ))'              '#838: a quoted substitution after # inside ((...)) was not blocked'
+block "$WORK" '(( 1 #"x" $(rm -rf /tmp/x) ))'            '#838: a quote inside ((...)) was not treated as undecidable'
+block "$WORK" 'echo $[ 1 #$(rm -rf /tmp/x) ]'            '#838: a substitution inside $[...] was not judged'
+allow "$WORK" 'echo $(( 16#ff ))'                        '#838: a base-16 number in arithmetic was read as a comment'
+allow "$WORK" '(( (1+2)*3 ))'                            '#838: grouping parens in arithmetic were blocked'
+allow "$WORK" 'echo $[ 1 + 2 ]'                          '#838: plain $[...] arithmetic was blocked'
+# bash 3.2 does not nest $[: a `)` inside it closes the enclosing $(...),
+# subshell or array, and what follows runs.
+block "$WORK" "$(printf 'echo $(echo $[ )\n$(printf rm) -rf /tmp/x\n#] )')" '#838: a ) inside $[ inside $(...) hid the next line'
+block "$WORK" "$(printf 'x=( $[ )\n$(printf rm) -rf /tmp/x\n#] )')"         '#838: a ) inside $[ inside an array hid the next line'
+# Quotes, backslashes and $(...) in arithmetic are fine unless they hide a
+# paren, the only place bash and zsh can disagree on where it ends.
+allow "$WORK" '(( "$a" > 1 )) && echo big'               '#838: a quoted variable in ((...)) was blocked'
+allow "$WORK" 'echo $(( "$a" + 1 ))'                     '#838: a quoted variable in $((...)) was blocked'
+allow "$WORK" "count=\$(( count + \$(echo '3') ))"       '#838: a quoted word in a substitution inside $((...)) was blocked'
+allow "$WORK" "echo \$(echo \$(( 1 + \$(printf '%d' 2) )))" '#838: nested substitution and arithmetic were blocked'
+allow "$WORK" 'echo $(( x \* 2 ))'                       '#838: a backslash in $((...)) was blocked'
+allow "$WORK" 'n=$(( $(wc -l < "$f") + 1 ))'             '#838: a quoted path in a substitution inside $((...)) was blocked'
+allow "$WORK" "total=\$(( \$(jq '.items | length' f.json) * 2 ))" '#838: a quoted jq filter inside $((...)) was blocked'
+# bash extglob patterns are not zsh glob qualifiers.
+allow "$WORK" 'ls !(*.e2e.ts)'                           '#838: an extglob !(...) was taken for a glob qualifier'
+allow "$WORK" 'ls @(*.e2e.ts|*.spec.ts)'                 '#838: an extglob @(...) was taken for a glob qualifier'
+
+# zsh spellings that run a command: precommand modifiers, repeat, always,
+# a brace body after [[ ]], =cmd, and code taken from a word.
+block "$WORK" 'noglob rm -rf /tmp/x'                     '#838: rm -rf behind zsh noglob was not blocked'
+block "$WORK" 'nocorrect rm -rf /tmp/x'                  '#838: rm -rf behind zsh nocorrect was not blocked'
+block "$WORK" '- rm -rf /tmp/x'                          '#838: rm -rf behind the zsh - modifier was not blocked'
+block "$WORK" 'repeat 1 rm -rf /tmp/x'                   '#838: rm -rf behind zsh repeat was not blocked'
+block "$WORK" '{ :; } always { rm -rf /tmp/x }'          '#838: rm -rf in a zsh always block was not blocked'
+block "$WORK" 'if [[ 1 ]] { rm -rf /tmp/x; }'            '#838: rm -rf in a zsh [[ ]] { } body was not blocked'
+block "$WORK" '=rm -rf /tmp/x'                           '#838: zsh =rm was not read as rm'
+block "$WORK" "echo *(e:'rm -rf /tmp/x':)"               '#838: a zsh (e:...:) glob qualifier was not treated as undecidable'
+block "$WORK" 'echo *(+nuke)'                            '#838: a zsh (+fn) glob qualifier was not treated as undecidable'
+block "$WORK" "x='\$(rm -rf /tmp/x)'; echo \${(e)x}"     '#838: zsh ${(e)x} was not treated as undecidable'
+block "$WORK" "x='\$(rm -rf /tmp/x)'; echo \${x@P}"      '#838: bash ${x@P} was not treated as undecidable'
+allow "$WORK" 'diff <(sort a.example) <(sort b)'         '#838: a process substitution was taken for a glob qualifier'
+allow "$WORK" "x='a[\$(rm -rf /tmp/x)]'; (( x ))"        '#838 limit: an array subscript inside a variable is not followed'
+allow "$WORK" 'x=$(( $(wc -l < notes.txt) + 1 ))'        '#838: a harmless substitution inside arithmetic was blocked'
+# bash 3.2 ends a heredoc inside $(...) at `EOF)`, later versions do not.
+block "$WORK" "$(printf "x=\$(cat <<'EOF'\nhi\nEOF)\nrm -rf /tmp/x\ny=\$(cat <<'EOF'\nEOF\n)")" \
+              '#838: a heredoc closed by EOF) inside $(...) was not treated as undecidable'
+# The usual way to pass a commit message or PR body: a quoted heredoc inside
+# $(...). Its body is prose, apostrophes, stray parens and backticks included.
+allow "$WORK" "$(printf "git commit -m \"\$(cat <<'EOF'\nfix: the user's input\nEOF\n)\"")" \
+              "#838: an apostrophe in a quoted heredoc inside \$(...) was blocked"
+allow "$WORK" "$(printf "git commit -m \"\$(cat <<'EOF'\n- Don't do it\nEOF\n)\"")" \
+              "#838: Don't in a quoted heredoc inside \$(...) was blocked"
+allow "$WORK" "$(printf "git commit -m \"\$(cat <<'EOF'\n- step (see below\nEOF\n)\"")" \
+              '#838: an unbalanced paren in a quoted heredoc inside $(...) was blocked'
+allow "$WORK" "$(printf "git commit -m \"\$(cat <<'EOF'\n- one \` backtick\nEOF\n)\"")" \
+              '#838: an odd backtick in a quoted heredoc inside $(...) was blocked'
+block "$WORK" "$(printf "git commit -m \"\$(cat <<'EOF'\nfix\nEOF\n)\" && rm -rf /tmp/x")" \
+              '#838: rm -rf after a heredoc-in-$(...) commit was not blocked'
+
+# $'...' is decoded, and a backslash-newline joins words, as bash does.
+block "$WORK" "\$'rm' -rf /tmp/x"                  "#838: rm spelled \$'rm' was not blocked"
+block "$WORK" "\$'\\x72m' -rf /tmp/x"              "#838: rm spelled with a \$'\\x..' escape was not blocked"
+block "$WORK" "bash -c \$'rm -rf /tmp/x'"          "#838: bash -c with a \$'...' argument was not blocked"
+block "$WORK" "$(printf 'bash -c "rm -r\\\nf /tmp/x"')" '#838: a backslash-newline inside double quotes hid rm -rf'
+block "$WORK" "$(printf 'r\\\nm -rf /tmp/x')"     '#838: a backslash-newline inside the command name hid rm'
+
+# Shells, keywords and wrappers that run the rest of a line.
+block "$WORK" 'bash -lc "rm -rf /tmp/x"'           '#838: bash -lc (c among other short options) was not blocked'
+block "$WORK" 'eval rm -rf /tmp/x'                 '#838: eval with several words was not blocked'
+block "$WORK" 'if true; then rm -rf /tmp/x; fi'    '#838: rm -rf after then was not blocked'
+block "$WORK" 'for b in x; do git branch -D "$b"; done' '#838: git branch -D after do was not blocked'
+block "$WORK" '{ rm -rf /tmp/x; }'                 '#838: rm -rf in a brace group was not blocked'
+block "$WORK" 'sudo -u root rm -rf /tmp/x'         '#838: rm -rf behind sudo was not blocked'
+block "$WORK" 'timeout 5 rm -rf /tmp/x'            '#838: rm -rf behind timeout was not blocked'
+block "$WORK" "env -S 'rm -rf /tmp/x'"             '#838: rm -rf through env -S was not blocked'
+block "$WORK" 'ls | xargs rm -rf'                  '#838: rm -rf behind xargs was not blocked'
+block "$WORK" 'find . -name x -exec rm -rf {} \;'  '#838: rm -rf through find -exec was not blocked'
+
+# Fail-closed: what cannot be taken apart blocks.
+block "$WORK" '"$(command -v rm)" -rf /tmp/x'      '#838: a substitution inside a quoted command word was not blocked'
+block "$WORK" 'echo "$(rm -rf /tmp/x"'             '#838: an unterminated $( was not treated as undecidable'
+block "$WORK" 'echo `rm -rf /tmp/x'                '#838: an unterminated backtick was not treated as undecidable'
+block "$WORK" 'echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo hi)))))))))' \
+              '#838: nesting deeper than the analyser goes was skipped instead of blocked'
+grep -q '巢狀超過' "$TMP/err" || fail "#838: the depth refusal did not say why: $(head -1 "$TMP/err")"
+
+# Still prose, still allowed: single quotes, comments, here-strings, and a
+# substitution whose command is harmless.
+allow "$WORK" "git commit -m 'never \$(rm -rf /tmp/x) here'" '#838: $(...) inside single quotes was treated as an execution'
+allow "$WORK" 'echo hi # $(rm -rf /tmp/x)'         '#838: $(...) inside a comment was treated as an execution'
+allow "$WORK" 'cat <<< "rm -rf /tmp/x"'            '#838: a here-string was treated as an execution'
+allow "$WORK" 'echo "branch: $(git status)"'       '#838: a harmless substitution was blocked'
+
+# Deliberately not covered, and listed as such in the refusal and the doc.
+# If one of these starts blocking, move it out of LIMITS and the doc too.
+allow "$WORK" '$RM -rf /tmp/x'                     '#838 limit: a variable in command position is not analysed'
+allow "$WORK" "alias nuke='rm -rf'; nuke /tmp/x"   '#838 limit: an alias is not followed'
+allow "$WORK" "echo 'rm -rf /tmp/x' | bash"        '#838 limit: a command fed to a shell on stdin is not analysed'
+allow "$WORK" 'bash ./cleanup.sh'                  '#838 limit: a script file is not read'
+allow "$WORK" 'find . -name x -delete'             '#838 limit: find -delete is not on the rule table'
+allow "$WORK" 'git clean -fdx'                     '#838 limit: git clean is not on the rule table'
+allow "$WORK" 'echo cm0gLXJmIHgK | base64 -d | bash' '#838 limit: an encoding other than -EncodedCommand is not decoded'
+allow "$WORK" "powershell -c 'Start-Process cmd -ArgumentList \"/c rd /s /q build\"'" \
+              '#838 limit: a program that passes a command on as an argument is not followed'
+run "$WORK" 'echo "$(rm -rf /tmp/x)"' >/dev/null
+grep -q '刻意不涵蓋' "$TMP/err" || fail "#838: the refusal did not list the forms it leaves alone"
+grep -q 'stdin' "$TMP/err"      || fail "#838: the list of forms left alone did not name stdin"
+
+# ═══ #838: Windows-native recursive deletes ══════════════════════════
+# Judged from the string on every platform, so a regression is red on any
+# runner. Nothing here reaches cmd or PowerShell.
+
+# cmd: rd/rmdir /s and del/erase /s, with or without /q, in any letter case,
+# with the switches glued on, and with Git Bash's doubled slashes.
+block "$WORK" 'cmd /c rmdir /s /q build'           '#838: cmd /c rmdir /s /q was not blocked'
+block "$WORK" 'cmd //c rd /s build'                '#838: cmd //c rd /s was not blocked'
+block "$WORK" 'cmd //c rd //s //q build'           '#838: cmd //c rd //s //q (Git Bash spelling) was not blocked'
+block "$WORK" 'cmd //c "del /s /q *.tmp"'          '#838: cmd del /s /q was not blocked'
+block "$WORK" 'cmd /c erase /S *.tmp'              '#838: cmd erase /S was not blocked'
+block "$WORK" 'CMD.EXE /C "RD /S /Q build"'        '#838: CMD.EXE /C RD /S /Q in upper case was not blocked'
+block "$WORK" 'cmd //c "rd/s/q build"'             '#838: rd with glued switches was not blocked'
+block "$WORK" 'cmd /c "if exist build rd /s /q build"' '#838: rd /s after a cmd if condition was not blocked'
+block "$WORK" 'cmd /c "echo hi & rd /s /q build"'  '#838: rd /s after & inside cmd was not blocked'
+block "$WORK" 'cmd /c call rd /s /q build'         '#838: rd /s behind call was not blocked'
+grep -q '10' "$TMP/err" || fail "#838: the cmd refusal did not name hard rule 10"
+allow "$WORK" 'cmd /c "rd build"'                  '#838: a non-recursive rd was blocked'
+allow "$WORK" 'cmd //c del notes.tmp'              '#838: a non-recursive del was blocked'
+allow "$WORK" 'cmd /c "echo hi ^& rd /s build"'    '#838: a caret-escaped & inside cmd was treated as a separator'
+
+# PowerShell: Remove-Item -Recurse and its aliases, any case, any abbreviation.
+block "$WORK" "powershell -Command 'Remove-Item -Recurse -Force build'" '#838: Remove-Item -Recurse -Force was not blocked'
+block "$WORK" "pwsh -c 'rm -r -fo build'"          '#838: PowerShell rm -r -fo was not blocked'
+block "$WORK" "powershell -c 'ri build -Recurse'"  '#838: PowerShell ri -Recurse was not blocked'
+block "$WORK" "powershell -NoProfile -c 'rmdir -r build'" '#838: PowerShell rmdir -r was not blocked'
+block "$WORK" "POWERSHELL.EXE -C 'REMOVE-ITEM -RECURSE build'" '#838: Remove-Item in upper case was not blocked'
+block "$WORK" "powershell 'Get-ChildItem build | ForEach-Object { Remove-Item \$_ -Recurse }'" \
+              '#838: Remove-Item -Recurse inside a script block was not blocked'
+block "$WORK" "powershell -c 'iex \"Remove-Item -r build\"'" '#838: Remove-Item -r through Invoke-Expression was not blocked'
+block "$WORK" "powershell -c 'cmd /c rd /s /q build'" '#838: cmd rd /s called from PowerShell was not blocked'
+block "$WORK" "pwsh -c 'git push --force origin x'" '#838: a forced push from PowerShell was not blocked'
+# PowerShell takes an en dash, em dash or horizontal bar for the hyphen.
+block "$WORK" "powershell -c 'Remove-Item $(printf '\342\200\223')Recurse build'" '#838: -Recurse spelled with an en dash was not blocked'
+block "$WORK" "powershell -c 'Remove-Item $(printf '\342\200\224')Recurse build'" '#838: -Recurse spelled with an em dash was not blocked'
+block "$WORK" "powershell $(printf '\342\200\223')Command 'Remove-Item -Recurse build'" '#838: -Command spelled with an en dash was not blocked'
+block "$WORK" "powershell -c 'iex $(printf '\342\200\225')Command \"Remove-Item -r build\"'" '#838: iex -Command spelled with a horizontal bar was not blocked'
+# "Remove-Item -Recurse x", UTF-16LE, base64: what -EncodedCommand carries.
+block "$WORK" 'powershell -EncodedCommand UgBlAG0AbwB2AGUALQBJAHQAZQBtACAALQBSAGUAYwB1AHIAcwBlACAAeAA=' \
+              '#838: Remove-Item -Recurse in -EncodedCommand was not blocked'
+block "$WORK" 'powershell -enc not-base64!'        '#838: an undecodable -EncodedCommand was not treated as undecidable'
+block "$WORK" 'powershell -c "Remove-Item -r $DIR"' '#838: a bash-expanded PowerShell command was not treated as undecidable'
+allow "$WORK" "powershell -c 'Remove-Item build'"  '#838: a non-recursive Remove-Item was blocked'
+allow "$WORK" "powershell -c 'Remove-Item -Recurse:\$false build'" '#838: -Recurse:$false was read as recursive'
+allow "$WORK" "powershell -c 'Get-ChildItem -Recurse'" '#838: -Recurse on a command that deletes nothing was blocked'
+allow "$WORK" 'powershell -File cleanup.ps1'       '#838 limit: a PowerShell script file is not read'
 
 # ═══ D7: the entry guards, all of which block ════════════════════════
 

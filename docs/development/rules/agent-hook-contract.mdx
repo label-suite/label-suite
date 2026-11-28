@@ -47,9 +47,9 @@ updatedAt: '2026-11-28'
 
 | | |
 | :--- | :--- |
-| **目的** | 在動作**發生前**擋下 `AGENTS.md` 硬性規則 2、3、10 會禁止的事：commit／push 到 `main`、`git push --force`、`rm -rf`、`git reset --hard`、`git branch -D`、用 `pip install`／`npm install` 取代 `uv add`／`pnpm add` |
+| **目的** | 在動作**發生前**擋下 `AGENTS.md` 硬性規則 2、3、10 會禁止的事：commit／push 到 `main`、`git push --force`、`rm -rf`、`git reset --hard`、`git branch -D`、用 `pip install`／`npm install` 取代 `uv add`／`pnpm add`。遞迴刪除也包含 Windows 的原生寫法：`cmd` 的 `rd`／`rmdir`／`del`／`erase` 加 `/s`，以及 PowerShell 的 `Remove-Item -Recurse` 與其別名 `rm`、`ri`、`rmdir`、`rd`、`del`、`erase`（不分大小寫、接受參數縮寫；`-Recurse` 本身就會不經確認刪掉整棵樹，所以不要求再加 `-Force`） |
 | **事件** | `PreToolUse`。Claude matcher `Bash`；Codex matcher `Bash`。寫檔目標的保護另註冊一組：Claude `Edit|Write|NotebookEdit`，Codex `apply_patch` |
-| **適用路徑／角色** | 命令那組不分路徑；寫檔那組只看目標路徑。清單**沿用**參考 settings 的 `permissions.deny`，加上裸檔名 `.env` 共六類：`**/.env`、`**/.env.*`、`*.pem`、`*.key`、`*id_rsa*`、`*credentials.json`。**合法例外**：`.env.example` 與其他 `*.example`、`*.pub`、`scripts/tests/fixtures/` 底下的假憑證——這些要放行，否則連範例設定檔都寫不了。`docs/specs/00-prd.mdx` **不在**受保護清單（見[決策紀錄](#決策紀錄)） |
+| **適用路徑／角色** | 命令那組不分路徑；寫檔那組只看目標路徑。清單**沿用**參考 settings 的 `permissions.deny`，加上裸檔名 `.env` 共六類：`**/.env`、`**/.env.*`、`*.pem`、`*.key`、`*id_rsa*`、`*credentials.json`，檔名一律不分大小寫比對（不分大小寫的檔案系統上 `.ENV` 就是 `.env`，而 `.env` 還不存在時沒有實體檔可以對照拼法）。**合法例外**：`.env.example` 與其他 `*.example`、`*.pub`、`scripts/tests/fixtures/` 底下的假憑證——這些要放行，否則連範例設定檔都寫不了；例外維持原拼法比對，所以不分大小寫只會多擋、不會多放行。`docs/specs/00-prd.mdx` **不在**受保護清單（見[決策紀錄](#決策紀錄)） |
 | **payload 欄位** | `tool_name`、`tool_input`（Bash 取 `command`；寫檔取檔案路徑）、`tool_use_id`、`cwd` |
 | **共用檢查器** | `scripts/check-command.sh`、`scripts/check-write-target.sh`（**兩者已存在並註冊到 `PreToolUse`**，各自吃命令類與寫檔類的工具名） |
 | **timeout** | **5 秒**。這支擋在每個工具呼叫前面，不能慢 |
@@ -164,7 +164,15 @@ updatedAt: '2026-11-28'
 1. **Codex 的 hook 信任模型讓 hook 不能單獨作為必要 gate。** 非 managed 的 hook 在被信任前是 skipped，而信任綁 hash——意思是**每次改 hook，所有開發者那邊都會重新變成未信任而跳過**，而版控裡的檔案看起來是好的。
    **承接**：必要 gate 一律在 **CI（H7）** 再跑一次；hook 只負責「早一點講」。另外在 H1 的環境檢查裡回報「hook 是否實際生效」，讓跳過這件事看得見而不是靜悄悄。
 2. **字串比對不是完整的命令安全邊界。** H2 讀的是 `tool_input.command` 的字串。複合命令、引號、變數展開、`eval`、`git -C <path>`、refspec 寫法、base64 之類的編碼都能繞過字串規則；反過來，Issue 本文或 commit body 裡**提到** `rm -rf` 的文字也可能被誤判成正在執行。
-   **承接**：H2 擋**明顯**的情況並寫明它不是安全邊界；真正的保護靠平台權限層（Claude 的 `permissions.deny`、Codex 的 sandbox 與權限設定）與 **branch protection**。驗收要涵蓋複合命令、引號、參數變體與「文件裡提到命令」這幾類。
+   `check-command.sh` 先把看得出來的包裝拆開再判斷，拆不開就擋下；刻意不涵蓋的寫法列在下表，同一份清單也印在擋下時的 stderr。分析器的讀法必須同時符合 bash 與 zsh，兩者讀法不同的地方一律擋下。
+
+   | | 寫法 |
+   | :--- | :--- |
+   | **拆開再判斷** | 命令替換 `$(...)` 與反引號（含雙引號內、未加引號的 heredoc 內、`${...}` 內，以及巢狀）；`$'...'` 解碼；反斜線換行；`eval`、`sh`／`bash -c`（含 `-lc` 這類組合旗標）；`cmd /c`（含 Git Bash 的 `//c`）；`powershell`／`pwsh` 的 `-Command` 與 `-EncodedCommand`（解碼後判斷）；`Invoke-Expression`；`sudo`、`env`（含 `-S`）、`xargs`、`timeout`、`nice`、`find -exec` 等包裝；`then`、`do`、`{` 等 shell 關鍵字之後的命令；zsh 的 `noglob`、`nocorrect`、`-`、`repeat`、`always`、`[[ ... ]] { ... }` 與 `=cmd`；cmd 的 `call`。`((...))`、`$((...))`、`$[...]` 算術式的內容也會判斷，其中 `<<` 是位移、`#` 是進位而不是註解，`$(...)` 裡加引號的 heredoc 內文是文字，PowerShell 參數前的連字號也認 en dash、em dash 與 horizontal bar |
+   | **無法判斷而擋下** | 引號、命令替換、反引號或區塊註解沒有收尾；heredoc 找不到結束標記；算術式裡被引號、反斜線或命令替換包住的括號，以及 `$[...]` 裡的括號；zsh 的 glob 限定式 `(e:…:)`、`(+…)` 與 `${(e)…}`、bash 的 `${…@P}`；命令位置本身含命令替換；交給 `eval`、`bash -c`、`cmd /c`、PowerShell 的字串不是字面字串；`-EncodedCommand` 解不開；巢狀超過 8 層 |
+   | **刻意不涵蓋** | 命令位置的變數展開（`$RM -rf`、`& $cmd`）；alias 與函式的間接呼叫；經 stdin 或腳本檔交給 shell 的命令（`\| bash`、`powershell -File`、`-Command -`）；`-EncodedCommand` 以外的編碼；`Start-Process` 這類以參數轉交的程式；bash 在算術式裡對變數內容中陣列下標的求值；`find -delete`、`git clean` 等規則表以外的刪除途徑 |
+
+   **承接**：H2 擋**明顯**的情況並寫明它不是安全邊界；真正的保護靠平台權限層（Claude 的 `permissions.deny`、Codex 的 sandbox 與權限設定）與 **branch protection**。驗收要涵蓋複合命令、引號、參數變體與「文件裡提到命令」這幾類，「刻意不涵蓋」的每一類也各有一個放行的回歸測試，哪一類改成擋下時要同時改這張表與檢查器的說明。
 3. **Codex 攔不住讀取。** 沒有 `Read`／`Grep`／`Glob` 工具名，讀檔走 shell，所以「不要讀 `.env` 的值」在 Codex 上沒有 hook 層的攔截點。
    **承接**：平台權限層的宣告式機制——Codex 的 `filesystem = "deny"`、Claude 的 `permissions.deny`；`AGENTS.md` 硬性規則 8 本來就要求 secret 從環境變數來。**本 change 沒有設定權限層**，所以這個缺口目前沒有實際的承接者。**不宣稱 Codex 有等價攔截。**
 4. **`PostToolUse` 在兩邊都撤銷不了編輯**，能做的只是替換 model 看到的結果，所以 H3 一律當提醒。真正的 gate 在 H4、H5、H7。
@@ -378,3 +386,4 @@ Codex 的 `command` 欄位是**字串，不是陣列**——官方文件的範�
 | 2026-11-28 | CI 新增不列入必過的 `scripts-tests-windows` job，`hooks` 維持 ubuntu 與 macOS，hook 檢查器移植到 Windows 另案處理，e2e 不跑 Windows（[§H7](#h7-ci重跑必要檢查)） | `scripts-tests` 與 `hooks` 都沒有 Windows 平台 | [#824](https://github.com/label-suite/label-suite/issues/824)、[#830](https://github.com/label-suite/label-suite/issues/830) |
 | 2026-11-28 | CI 的條件 job 依 `changes` job 的路徑表略過，只改文件的 PR 不跑後端、前端、`coverage` 與 `e2e`（[§H7](#h7-ci重跑必要檢查)） | 除 `compose` 外每個 job 每次都跑 | [#823](https://github.com/label-suite/label-suite/issues/823) |
 | 2026-11-28 | `hooks` 加跑 Windows（Git Bash），三個平台都不列入必過（[§H7](#h7-ci重跑必要檢查)） | `hooks` 只跑 ubuntu 與 macOS，hook 檢查器的 Windows 移植另案處理 | [#830](https://github.com/label-suite/label-suite/issues/830) |
+| 2026-11-28 | H2 命令那組先拆開巢狀寫法再判斷、加入 Windows 原生遞迴刪除，刻意不涵蓋的寫法列表並印在 stderr；寫檔那組的受保護檔名不分大小寫比對（[§H2](#h2-工具執行前破壞性命令與受保護目標)、[§能力缺口與承接](#能力缺口與承接)第 2 條） | 只看命令字串的表層切詞，命令替換、反引號、`$'...'`、`cmd`／PowerShell 的刪除都不在判斷範圍；`.env` 不存在時 `.ENV` 會放行 | [#838](https://github.com/label-suite/label-suite/issues/838) |
