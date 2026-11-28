@@ -243,3 +243,41 @@ describe("the mail and Google settings in the resolved config", () => {
     assert.deepEqual(findHostsAndPorts(readE2eFiles(E2E_ROOT, stubFiles)), []);
   });
 });
+
+describe("the one-time link commands of shared/account_db.py (reset-password design D14)", () => {
+  const source = readE2eFiles(E2E_ROOT, ["shared/account_db.py"])[0]?.content ?? "";
+
+  /** The body of the Python function `name`, up to the next top-level definition. */
+  const functionBody = (/** @type {string} */ name) => {
+    const start = source.indexOf(`async def ${name}(`);
+    assert.ok(start >= 0, `${name} exists`);
+    const rest = source.slice(start + 1);
+    const next = rest.search(/\n(?:async def |def |if __name__)/);
+    return next < 0 ? rest : rest.slice(0, next);
+  };
+
+  it("registers the invite and expire-link commands", () => {
+    assert.match(source, /add_parser\(\s*"invite"/);
+    assert.match(source, /add_parser\(\s*"expire-link"/);
+    assert.match(source, /"--purpose", choices=sorted\(_LIFETIMES\)/);
+    assert.match(source, /_LIFETIMES = \{"reset": [^}]+, "invite": [^}]+\}/);
+  });
+
+  it("prints only the Email and the raw link value, never a cookie", () => {
+    for (const name of ["_invite", "_expire_link"]) {
+      const body = functionBody(name);
+      assert.match(body, /return \{"email": user\.email, "token": raw\}/, `${name} answers`);
+      assert.doesNotMatch(body, /cookie|AccountSession|encode_access|set_cookie/i, name);
+    }
+    assert.doesNotMatch(source, /set_cookie|access_cookie|refresh_cookie/i);
+  });
+
+  it("inserts a new expired row and never updates expires_at on an existing one", () => {
+    const body = functionBody("_expire_link");
+    assert.match(body, /_new_link_holder\(/, "a new account each time");
+    assert.match(body, /db\.add\(/, "a new row");
+    assert.doesNotMatch(body, /update\(/);
+    assert.doesNotMatch(source, /update\(AccountPasswordToken/);
+    assert.doesNotMatch(source, /\.expires_at\s*=/);
+  });
+});

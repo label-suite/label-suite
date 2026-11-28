@@ -4,9 +4,11 @@
  * journeys stay independent when Playwright runs them in parallel.
  *
  * The rows are written by shared/account_db.py into this run's SQLite file,
- * through the backend's ORM and real argon2id hashing. Nothing here mints a
- * token or a cookie: every journey still signs in through the real page or
- * endpoint, so the authorisation path under test is the real one.
+ * through the backend's ORM and real argon2id hashing. Nothing here issues a
+ * sign-in cookie: every journey still signs in through the real page or
+ * endpoint, so the authorisation path under test is the real one. The only
+ * link values it writes are one-time password links, for the set-password
+ * page's journeys (reset-password design D14).
  */
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -122,4 +124,68 @@ export interface SessionRow {
 /** Lists the account's sessions, oldest first. */
 export function sessionsOf(email: string): SessionRow[] {
   return runHelper(["sessions", "--email", email]) as SessionRow[];
+}
+
+/** What kind of one-time password link the helper writes (reset-password design D14). */
+export type LinkPurpose = "reset" | "invite";
+
+/** An account the helper created together with one one-time password link. */
+export interface LinkHolder {
+  /** The account's Email, as stored and as typed on the sign-in page. */
+  email: string;
+  /**
+   * The link as the set-password page receives it: the path and the fragment
+   * only, opened relative to baseURL. Like the mail's link it carries no
+   * purpose (clarification D24).
+   */
+  linkPath: string;
+}
+
+/** The set-password page; the only place this file names it. */
+const LINK_PAGE_PATH = "/account/reset-password";
+
+/** Reads the helper's `{ email, token }` answer into a LinkHolder. */
+function linkHolderFrom(answer: unknown): LinkHolder {
+  if (
+    typeof answer !== "object" ||
+    answer === null ||
+    !("email" in answer) ||
+    typeof answer.email !== "string" ||
+    !("token" in answer) ||
+    typeof answer.token !== "string"
+  ) {
+    throw new Error("account_db.py answered something other than an Email and a link value.");
+  }
+  const fragment = new URLSearchParams({ token: answer.token });
+  return { email: answer.email, linkPath: `${LINK_PAGE_PATH}#${fragment.toString()}` };
+}
+
+/**
+ * Creates an invitee: an active account with no local password and one usable
+ * invite link, 24 hours long. No sign-in cookie is issued.
+ */
+export function createInvitee(): LinkHolder {
+  const tag = randomBytes(6).toString("hex");
+  return linkHolderFrom(
+    runHelper(["invite", "--email", `invitee-${tag}@example.com`, "--name", "受邀旅程"]),
+  );
+}
+
+/**
+ * Creates a new active account with one link of `purpose` that has already
+ * expired. The row is inserted expired; no existing row is changed.
+ */
+export function createExpiredLink(purpose: LinkPurpose): LinkHolder {
+  const tag = randomBytes(6).toString("hex");
+  return linkHolderFrom(
+    runHelper([
+      "expire-link",
+      "--email",
+      `expired-${purpose}-${tag}@example.com`,
+      "--name",
+      "過期連結旅程",
+      "--purpose",
+      purpose,
+    ]),
+  );
 }

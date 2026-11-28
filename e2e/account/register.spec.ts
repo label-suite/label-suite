@@ -2,6 +2,8 @@
  * The register page against the real backend and the mail stub (spec
  * e2e-testing 「自行註冊旅程」; spec 01-02 「送出成功顯示驗證信已寄出」「已有帳
  * 號的 Email 看不出差別」). Following the link in the mail is verify-email.spec.ts.
+ * The existing account's mail carries only the forgot-password link
+ * (reset-password clarification D18).
  *
  * The acceptance journeys below (self-register acceptance) add the guard for
  * signed-in visitors, the closed notice, the four screen states and the three
@@ -21,6 +23,7 @@ import {
   stubAuthOptions,
 } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
+import { FORGOT_PAGE_PATH, linksIn } from "../shared/password-reset.ts";
 import {
   newRegistrant,
   registerCard,
@@ -73,7 +76,16 @@ test("已有帳號的 Email 送出時畫面相同且信不帶連結", async ({ p
   await expect(page.getByRole("status")).toHaveText(sentNoticeText(existing.email));
   await expect.poll(async () => (await mailbox.messagesTo(existing.email)).length).toBe(1);
   const [mail] = await mailbox.messagesTo(existing.email);
-  expect(mail?.text ?? "").not.toContain("/account/verify-email");
+  const text = mail?.text ?? "";
+  expect(text).not.toContain("/account/verify-email");
+  // Its one link is the forgot-password page, with no fragment (clarification D18).
+  const links = linksIn(text);
+  expect(new Set(links.map((link) => link.href)).size, "exactly one distinct link").toBe(1);
+  for (const link of links) {
+    expect(link.pathname).toBe(FORGOT_PAGE_PATH);
+    expect(link.hash).toBe("");
+    expect(link.search).toBe("");
+  }
 });
 
 /** Signs in through the page and waits for the landing page. */
