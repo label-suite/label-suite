@@ -43,7 +43,7 @@
 
 ## 5. ADR 決策紀錄
 
-- [ ] 5.1 `docs/development/adr/003-backend-architecture.mdx` §決策紀錄 加一列：申請重設密碼以 FastAPI `BackgroundTasks` 在回應送出之後發布一次 `.delay()`，寄送、重試與逾時仍全由 Celery 處理，D8 候選 D 不採用的理由不受影響；依據 reset-password clarification Q8（`BackgroundTasks` 只延後發布、不執行任務本體）；正文 D8 不改，`updatedAt` 更新（design D3）。驗證：決策紀錄描述的呼叫方式與 `backend/app/modules/account/router.py` 的 `create_password_reset_request` 一致，`pnpm check:specs` 通過，本 PR 的 CI `docs-site` job 通過 [@technical-writer]
+- [x] 5.1 `docs/development/adr/003-backend-architecture.mdx` §決策紀錄 加一列：申請重設密碼以 FastAPI `BackgroundTasks` 在回應送出之後發布一次 `.delay()`，寄送、重試與逾時仍全由 Celery 處理，D8 候選 D 不採用的理由不受影響；依據 reset-password clarification Q8（`BackgroundTasks` 只延後發布、不執行任務本體）；正文 D8 不改，`updatedAt` 更新（design D3）。驗證：決策紀錄描述的呼叫方式與 `backend/app/modules/account/router.py` 的 `create_password_reset_request` 一致，`pnpm check:specs` 通過，本 PR 的 CI `docs-site` job 通過 [@technical-writer]
 
 ## 6. 前端：共用元件與申請頁
 
