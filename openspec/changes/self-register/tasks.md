@@ -40,7 +40,7 @@
 
 ## 5. 規則文件
 
-- [ ] 5.1 `docs/development/rules/api-agent-rules.mdx` A1 的成功碼清單加 `202`：適用條件為「已受理、在背景處理、回應不得確認建立了什麼」，仍包 envelope、不帶 `Location`，以 `createRegistration` 為正例；§決策紀錄加一列（依據 clarification Q12）；`updatedAt` 更新。驗證：條文描述與 `backend/openapi.json` 中 `createRegistration` 的成功回應一致，`pnpm check:specs` 通過，本 PR 的 CI `docs-site` job 通過（design D3） [@technical-writer]
+- [x] 5.1 `docs/development/rules/api-agent-rules.mdx` A1 的成功碼清單加 `202`：適用條件為「已受理、在背景處理、回應不得確認建立了什麼」，仍包 envelope、不帶 `Location`，以 `createRegistration` 為正例；§決策紀錄加一列（依據 clarification Q12）；`updatedAt` 更新。驗證：條文描述與 `backend/openapi.json` 中 `createRegistration` 的成功回應一致，`pnpm check:specs` 通過，本 PR 的 CI `docs-site` job 通過（design D3） [@technical-writer]
 
 ## 6. 前端：註冊頁
 
