@@ -66,7 +66,7 @@
 
 ## 9. Q10：開頁檢查沒有回應時的重試狀態（待維護者確認 artifact，確認前不合併）
 
-- [ ] 9.1 前置條件：維護者已在 Issue #724 確認 artifact（https://claude.ai/artifact/6Hb2kG6X8mLkMKBUqF6jN4）；沒確認前不勾、PR 不合併。確認後依 artifact 完成重試狀態：副標 `resetPassword.subtitlePending`（「連結尚未確認」／`Link not yet confirmed`，若 artifact 字面不同以 artifact 為準並同步兩份語言檔）、`OneTimeLinkRetryPanel` 在設定密碼頁的版面、「重試」以 ref 中同一個權杖重送且送出中停用（同步旗標擋重複點擊）、焦點先移到橫幅、仍沒有回應時按鈕恢復可按、卡片標題與頁籤不分連結種類一律「重設密碼」，重試後檢查回可用且 `purpose` 為 `invite` 才換成受邀者文案（clarification Q10、D24，`ui-design.md` UQ-3、design D10；維護者只需確認 artifact 的 R1、R2、R4）。先以 Vitest 加 MSW 寫元件測試：`specs/password-reset`「開頁檢查沒有回應時可以重試」全部四條 Scenario（含「受邀者連結的重試狀態也用重設標題」）。驗證：前端全套通過；`frontend-routes.mdx` §登入相關頁面的行為 的重試敘述與實作一致，`pnpm check:specs` 通過 [@frontend-developer]
+- [x] 9.1 前置條件：維護者已在 Issue #724 確認 artifact（https://claude.ai/artifact/6Hb2kG6X8mLkMKBUqF6jN4）；沒確認前不勾、PR 不合併。確認後依 artifact 完成重試狀態：副標 `resetPassword.subtitlePending`（「連結尚未確認」／`Link not yet confirmed`，若 artifact 字面不同以 artifact 為準並同步兩份語言檔）、`OneTimeLinkRetryPanel` 在設定密碼頁的版面、「重試」以 ref 中同一個權杖重送且送出中停用（同步旗標擋重複點擊）、焦點先移到橫幅、仍沒有回應時按鈕恢復可按、卡片標題與頁籤不分連結種類一律「重設密碼」，重試後檢查回可用且 `purpose` 為 `invite` 才換成受邀者文案（clarification Q10、D24，`ui-design.md` UQ-3、design D10；維護者只需確認 artifact 的 R1、R2、R4）。先以 Vitest 加 MSW 寫元件測試：`specs/password-reset`「開頁檢查沒有回應時可以重試」全部四條 Scenario（含「受邀者連結的重試狀態也用重設標題」）。驗證：前端全套通過；`frontend-routes.mdx` §登入相關頁面的行為 的重試敘述與實作一致，`pnpm check:specs` 通過 [@frontend-developer]
 
 ## 10. 整合驗證
 
