@@ -80,7 +80,7 @@ eager 下 `self.retry` 會立即同步重跑，退避看不到；這只發生在
 
 依 `system-design.md` §log 脫敏、clarification Q3、Q5：
 
-- `apply_async(kwargs={"mail_id": ..., "payload": ...}, queue="default", argsrepr="()", kwargsrepr="{redacted}")`：Celery 的 `Received task`、訊息 header 與事件用的是這兩個欄位，顯示遮蔽後的 repr；`inspect active`（未帶 safe）、`inspect scheduled`、`inspect reserved` 讀的是原始參數，仍會印出收件者、主旨與一次性連結。能下 inspect 的人本來就能進容器或連上 Redis 讀到佇列明文，視為與 Q3 同一個已接受的風險（clarification Q10）
+- `apply_async(kwargs={"mail_id": ..., "payload": ...}, queue="default", argsrepr="()", kwargsrepr="{redacted}")`：Celery 的 `Received task`、訊息 header 與事件用的是這兩個欄位，顯示遮蔽後的 repr；`inspect active`、`inspect scheduled`、`inspect reserved` 讀的是原始參數，仍會印出收件者、主旨與一次性連結。能下 inspect 的人本來就能進容器或連上 Redis 讀到佇列明文，視為與 Q3 同一個已接受的風險（clarification Q10）
 - `shared_task(bind=True, ignore_result=True)`：result backend 不存任何寄信資料，`succeeded in …s: None`
 - 錯誤型別（`MailDeliveryError` 及其子類）沒有訊息文字、不繼承 `AppError`；Celery 的 `Retry in 60s: <exc>` 與 `raised unexpected: <exc>` 因此只印出空字串
 - `task_serializer="json"`、`accept_content=["json"]`、`result_serializer="json"`

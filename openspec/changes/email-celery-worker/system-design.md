@@ -471,7 +471,7 @@ sequenceDiagram
 做法：
 
 - 入口的錯誤型別都不帶文字，丟出時 `from None`。理由：Celery 自己的失敗紀錄格式是 `Task <name>[<id>] <description>: <exc>`，會印出例外的 `str()`；重試紀錄也會印 `Retry in 60s: <exc>`
-- `apply_async` 帶 `argsrepr="()"`、`kwargsrepr="{redacted}"`：task 訊息的 header、事件與 Celery 在 DEBUG 等級的 `Received task` 紀錄都只用這兩個欄位，不印原始參數。**但 `celery inspect active`（未帶 `safe`）、`inspect scheduled`、`inspect reserved` 讀的是原始參數，會印出收件者、主旨與一次性連結**（acceptance-verifier 2026-11-28 以 Celery 5.7.0 實測）。這是 clarification Q3、Q10 已接受的風險：能下 inspect 的人必須能進容器或連上 Redis（Redis 不對外發布埠），本來就讀得到佇列中的明文；關掉 remote control 會連帶重做 worker healthcheck 與 CI 的 `inspect ping`，所以不採用
+- `apply_async` 帶 `argsrepr="()"`、`kwargsrepr="{redacted}"`：task 訊息的 header、事件與 Celery 在 DEBUG 等級的 `Received task` 紀錄都只用這兩個欄位，不印原始參數。**但 `celery inspect active`、`inspect scheduled`、`inspect reserved` 讀的是原始參數，會印出收件者、主旨與一次性連結**（acceptance-verifier 2026-11-28 以 Celery 5.7.0 實測）。這是 clarification Q3、Q10 已接受的風險：能下 inspect 的人必須能進容器或連上 Redis（Redis 不對外發布埠），本來就讀得到佇列中的明文；關掉 remote control 會連帶重做 worker healthcheck 與 CI 的 `inspect ping`，所以不採用
 - `ignore_result=True`：task 不回傳值，result backend 不存任何寄信資料；Celery 的 `succeeded in …s: None` 也就只印 `None`
 - worker 設 `worker_hijack_root_logger=False`，在 `setup_logging` signal 呼叫既有的 `configure_logging`，worker 的紀錄與 API 一樣經 `KeyValueFormatter`（第三方帶 `exc_info` 時只寫 `excType`）
 - `httpx` 的 logger 在 INFO 會印出請求的 URL（`HTTP Request: POST https://api.resend.com/emails "HTTP/1.1 200 OK"`），不含金鑰與本文；比照 `sqlalchemy` 把 `httpx`、`httpcore` 加進 `PINNED_WARNING_LOGGERS`，`LOG_LEVEL=DEBUG` 時也不會印出標頭（DEBUG 的 `httpcore` 會寫送出的標頭，含 `Authorization`）

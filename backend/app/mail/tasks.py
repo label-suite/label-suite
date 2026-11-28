@@ -59,7 +59,7 @@ Every publish of ``send_mail`` passes both, the first one from ``MailService.enq
 and each retry from the task itself: Celery does not carry them over to a retried
 message, which would otherwise show the recipient, the content and any link in
 task events and worker logs while it waits (design D6). This masks message headers,
-events and logs only: ``inspect active`` (without ``--safe``), ``inspect scheduled``
+events and logs only: ``inspect active``, ``inspect scheduled``
 and ``inspect reserved`` read the raw arguments and still print them. Anyone who can
 run ``inspect`` can already read Redis, which publishes no port.
 """
