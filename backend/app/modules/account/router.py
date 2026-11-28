@@ -8,7 +8,9 @@ signed in; the registration link answers ``201`` with a new session, handing thi
 device's refresh cookie to the service so the session it replaces ends. The password-reset
 request answers ``202`` with an empty ``data`` on every path and always hands the
 service's ``deliver`` to ``BackgroundTasks``, so the mail is queued only after the response
-has been sent. Handler docstrings become the published operation descriptions, so they
+has been sent. The password-link check and redemption answer ``200`` with only the link's
+purpose and neither set nor clear a cookie, even though the redemption signs the account
+out everywhere. Handler docstrings become the published operation descriptions, so they
 stay free of internal names.
 """
 
@@ -27,6 +29,10 @@ from app.modules.account.schemas import (
     GoogleSessionRequest,
     LoginOptionsData,
     LoginRequest,
+    PasswordLinkCheckData,
+    PasswordLinkCheckRequest,
+    PasswordLinkRedemptionData,
+    PasswordLinkRedemptionRequest,
     PasswordResetAcceptedData,
     PasswordResetRequest,
     RefreshRequest,
@@ -42,6 +48,7 @@ from app.modules.account.service import (
     GoogleUnavailableError,
     IssuedSession,
     LoginOptionsService,
+    PasswordLinkService,
     PasswordLoginService,
     PasswordResetService,
     RegistrationService,
@@ -51,6 +58,7 @@ from app.modules.account.service import (
     SourceInfo,
     get_google_login_service,
     get_login_options_service,
+    get_password_link_service,
     get_password_login_service,
     get_password_reset_service,
     get_registration_service,
@@ -230,3 +238,23 @@ async def create_password_reset_request(
     outcome = await service.request(body.email, _now())
     background.add_task(service.deliver, outcome.pending)
     return ok(outcome.data, request)
+
+
+@router.post("/password-link-checks", responses={400: _ERROR})
+async def create_password_link_check(
+    request: Request,
+    body: PasswordLinkCheckRequest,
+    service: Annotated[PasswordLinkService, Depends(get_password_link_service)],
+) -> ApiResponse[PasswordLinkCheckData]:
+    """Check whether a password link from a mail can be used, without using it."""
+    return ok(await service.check(body.token, _now()), request)
+
+
+@router.post("/password-link-redemptions", responses={400: _ERROR})
+async def create_password_link_redemption(
+    request: Request,
+    body: PasswordLinkRedemptionRequest,
+    service: Annotated[PasswordLinkService, Depends(get_password_link_service)],
+) -> ApiResponse[PasswordLinkRedemptionData]:
+    """Set a new password with a password link from a mail; every device must sign in again."""
+    return ok(await service.redeem(body.token, body.password, _now()), request)

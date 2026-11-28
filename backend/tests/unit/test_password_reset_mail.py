@@ -65,7 +65,29 @@ def test_the_mail_is_bilingual_with_chinese_first() -> None:
     assert _chinese_first(text, "設定新密碼", "set a new password")
     assert _chinese_first(html, "設定新密碼", "set a new password")
     assert _chinese_first(text, "所有裝置", "all devices")
-    assert _chinese_first(text, "請忽略這封信", "ignore this email")
+    assert _chinese_first(text, "可以忽略這封信", "ignore this email")
+
+
+E1_SENTENCES = (
+    "我們收到重設這個帳號密碼的申請。",
+    "如果不是你申請的，可以忽略這封信，你的密碼不會改變。",
+    "We received a request to reset the password for this account.",
+    "If you did not request this, you can ignore this email; your password will not change.",
+)
+"""The sentences of the approved draft E1 the mail keeps (its lifetime sentence is left out)."""
+
+
+def test_the_mail_follows_the_approved_draft() -> None:
+    _, text, html = _parts(_mail())
+
+    for body in (text, html):
+        for sentence in E1_SENTENCES:
+            assert sentence in body
+        assert "所有裝置" in body and "all devices" in body
+    assert ">設定新密碼</a>" in html
+    assert "<body>\n<p><strong>Label Suite</strong></p>" in html
+    assert text.startswith("Label Suite\n")
+    assert "你好" not in text and "Hello" not in text
 
 
 def test_the_mail_kind_and_recipient() -> None:

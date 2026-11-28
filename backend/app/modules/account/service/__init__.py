@@ -28,6 +28,10 @@ from app.modules.account.service.login import (
     get_login_options_service,
     get_password_login_service,
 )
+from app.modules.account.service.password_link import (
+    PasswordLinkService,
+    get_password_link_service,
+)
 from app.modules.account.service.password_reset import (
     PasswordResetPolicy,
     PasswordResetService,
@@ -69,6 +73,7 @@ __all__ = [
     "IssuedSession",
     "LinkUnusableError",
     "LoginOptionsService",
+    "PasswordLinkService",
     "PasswordLoginService",
     "PasswordResetMailComposer",
     "PasswordResetPolicy",
@@ -91,6 +96,7 @@ __all__ = [
     "SourceInfo",
     "get_google_login_service",
     "get_login_options_service",
+    "get_password_link_service",
     "get_password_login_service",
     "get_password_reset_service",
     "get_registration_service",

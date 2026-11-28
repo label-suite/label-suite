@@ -16,6 +16,8 @@ import type {
 
 import {
   getCreateGoogleSessionResponseMock,
+  getCreatePasswordLinkCheckResponseMock,
+  getCreatePasswordLinkRedemptionResponseMock,
   getCreatePasswordResetRequestResponseMock,
   getCreateRegistrationResponseMock,
   getCreateRegistrationVerificationResponseMock,
@@ -33,6 +35,10 @@ import type {
   HealthDataResponse,
   LoginOptionsDataResponse,
   LoginRequest,
+  PasswordLinkCheckDataResponse,
+  PasswordLinkCheckRequest,
+  PasswordLinkRedemptionDataResponse,
+  PasswordLinkRedemptionRequest,
   PasswordResetAcceptedDataResponse,
   PasswordResetRequest,
   RefreshRequest,
@@ -42,7 +48,7 @@ import type {
   SessionDataResponse
 } from './label-suite.schemas';
 
-export { getGetAuthOptionsResponseMock, getGetCurrentSessionResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock } from './label-suite.faker.ts';
+export { getGetAuthOptionsResponseMock, getGetCurrentSessionResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock } from './label-suite.faker.ts';
 
 
 export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<LoginOptionsDataResponse> | LoginOptionsDataResponse), options?: RequestHandlerOptions) => {
@@ -115,6 +121,30 @@ export const getGetHealthMockHandler = (overrideResponse?: HealthDataResponse | 
   }, options)
 }
 
+export const getCreatePasswordLinkCheckMockHandler = (overrideResponse?: PasswordLinkCheckDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, PasswordLinkCheckRequest>>[0]) => Promise<PasswordLinkCheckDataResponse> | PasswordLinkCheckDataResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, PasswordLinkCheckRequest>('*/api/v1/password-link-checks', async (info: Parameters<HttpResponseResolver<PathParams, PasswordLinkCheckRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreatePasswordLinkCheckResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCreatePasswordLinkRedemptionMockHandler = (overrideResponse?: PasswordLinkRedemptionDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, PasswordLinkRedemptionRequest>>[0]) => Promise<PasswordLinkRedemptionDataResponse> | PasswordLinkRedemptionDataResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, PasswordLinkRedemptionRequest>('*/api/v1/password-link-redemptions', async (info: Parameters<HttpResponseResolver<PathParams, PasswordLinkRedemptionRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreatePasswordLinkRedemptionResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getCreatePasswordResetRequestMockHandler = (overrideResponse?: PasswordResetAcceptedDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, PasswordResetRequest>>[0]) => Promise<PasswordResetAcceptedDataResponse> | PasswordResetAcceptedDataResponse), options?: RequestHandlerOptions) => {
   return http.post<PathParams, PasswordResetRequest>('*/api/v1/password-reset-requests', async (info: Parameters<HttpResponseResolver<PathParams, PasswordResetRequest>>[0]) => {
 
@@ -181,6 +211,8 @@ export const getLabelSuiteAPIMock = () => [
   getGetGoogleAuthorizationMockHandler(),
   getCreateGoogleSessionMockHandler(),
   getGetHealthMockHandler(),
+  getCreatePasswordLinkCheckMockHandler(),
+  getCreatePasswordLinkRedemptionMockHandler(),
   getCreatePasswordResetRequestMockHandler(),
   getCreateRegistrationVerificationMockHandler(),
   getCreateRegistrationMockHandler(),

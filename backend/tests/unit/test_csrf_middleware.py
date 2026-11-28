@@ -114,8 +114,11 @@ def test_the_header_name_and_the_exempt_list_are_fixed() -> None:
         ("POST", "/api/v1/session-refreshes"),
         ("POST", "/api/v1/google-sessions"),
         ("POST", "/api/v1/registration-verifications"),
+        ("POST", "/api/v1/password-link-checks"),
+        ("POST", "/api/v1/password-link-redemptions"),
         ("DELETE", "/api/v1/current-session"),
     }
+    assert len(CSRF_EXEMPT_OPERATIONS) == 7
 
 
 @pytest.mark.parametrize("method", ["GET", "HEAD", "OPTIONS"])

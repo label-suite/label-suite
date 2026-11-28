@@ -6,7 +6,10 @@ bilingual in one message, Traditional Chinese first, whatever language the page 
 here rather than in ``messages.json``, which picks one language per request. The HTML
 body is a fixed skeleton whose only inserted value is the link, through ``html.escape``
 (Hard Rule 9). The mail never states the link lifetime, an account state, a name or an
-internal identifier, so the same text goes to every account that may sign in.
+internal identifier, so the same text goes to every account that may sign in. The
+wording follows the approved draft E1 of the #724 artifact, without its lifetime sentence
+(spec ``password-reset`` "信裡不寫有效期與帳號狀態") and with the all-devices sentence of
+design D9 added.
 """
 
 from html import escape
@@ -23,21 +26,19 @@ RESET_PAGE_PATH = "/account/reset-password"
 
 _SUBJECT = "重設你的 Label Suite 密碼 / Reset your Label Suite password"
 
-_TEXT = """你好：
+_TEXT = """Label Suite
 
-我們收到重設你 Label Suite 密碼的申請。請開啟下面的連結設定新密碼。
+我們收到重設這個帳號密碼的申請。開啟下方連結設定新密碼。
 
 {link}
 
 設定成功後，所有裝置上的登入狀態都會失效，請用新密碼重新登入。
 
-如果你沒有申請重設密碼，請忽略這封信，你的密碼不會變更。
+如果不是你申請的，可以忽略這封信，你的密碼不會改變。
 
 ----
 
-Hello,
-
-We received a request to reset your Label Suite password. Open the link below to \
+We received a request to reset the password for this account. Open the link below to \
 set a new password.
 
 {link}
@@ -45,32 +46,30 @@ set a new password.
 Once the new password is set, you will be signed out on all devices; sign in again \
 with your new password.
 
-If you did not request a password reset, ignore this email; your password will not change.
+If you did not request this, you can ignore this email; your password will not change.
 """
 
 _HTML = """<!DOCTYPE html>
 <html lang="zh-Hant">
 <head><meta charset="utf-8"><title>{subject}</title></head>
 <body>
+<p><strong>Label Suite</strong></p>
 <div lang="zh-Hant">
-<p>你好：</p>
-<p>我們收到重設你 Label Suite 密碼的申請。請開啟下面的連結設定新密碼。</p>
+<p>我們收到重設這個帳號密碼的申請。點下方按鈕設定新密碼。</p>
 <p><a href="{link}">設定新密碼</a></p>
 <p>如果按鈕無法開啟，請複製這個網址到瀏覽器：<br>{link}</p>
 <p>設定成功後，所有裝置上的登入狀態都會失效，請用新密碼重新登入。</p>
-<p>如果你沒有申請重設密碼，請忽略這封信，你的密碼不會變更。</p>
+<p>如果不是你申請的，可以忽略這封信，你的密碼不會改變。</p>
 </div>
 <hr>
 <div lang="en">
-<p>Hello,</p>
-<p>We received a request to reset your Label Suite password. Open the link below to
-set a new password.</p>
+<p>We received a request to reset the password for this account. Click the button below
+to set a new password.</p>
 <p><a href="{link}">Set a new password</a></p>
 <p>If the button does not open, copy this address into your browser:<br>{link}</p>
 <p>Once the new password is set, you will be signed out on all devices; sign in again
 with your new password.</p>
-<p>If you did not request a password reset, ignore this email; your password will not
-change.</p>
+<p>If you did not request this, you can ignore this email; your password will not change.</p>
 </div>
 </body>
 </html>

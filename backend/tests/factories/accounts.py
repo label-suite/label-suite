@@ -5,13 +5,20 @@ Seeder command writes one; nothing here bypasses a security check of the API.
 """
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.passwords import PasswordHasher
-from app.modules.account.models import AccountRefreshToken, AccountSession, User
+from app.core.tokens import hash_token, new_opaque_token
+from app.modules.account.models import (
+    AccountPasswordToken,
+    AccountRefreshToken,
+    AccountSession,
+    User,
+)
+from app.modules.account.schemas import PasswordLinkPurpose
 
 PLAIN = "Correct-Horse-7"
 """The password every test account gets unless a test says otherwise."""
@@ -44,6 +51,41 @@ async def add_user(
     db.add(user)
     await db.commit()
     return user
+
+
+async def add_password_link(
+    db: AsyncSession,
+    user: User,
+    *,
+    purpose: PasswordLinkPurpose = "reset",
+    created_at: datetime | None = None,
+    lifetime: timedelta | None = None,
+    used: bool = False,
+    invalidated: bool = False,
+) -> str:
+    """Insert and commit a one-time password link of ``user`` and return its raw value.
+
+    The row is written directly, the way #728 will write an invitee's link; only the
+    hash is stored. ``lifetime`` defaults to 30 minutes for ``reset`` and 24 hours for
+    ``invite``; ``created_at`` defaults to now.
+    """
+    created = created_at or datetime.now(UTC)
+    default = timedelta(minutes=30) if purpose == "reset" else timedelta(hours=24)
+    raw = new_opaque_token()
+    db.add(
+        AccountPasswordToken(
+            id=uuid.uuid4(),
+            user_id=user.id,
+            purpose=purpose,
+            token_hash=hash_token(raw),
+            expires_at=created + (lifetime or default),
+            used_at=created if used else None,
+            invalidated_at=created if invalidated else None,
+            created_at=created,
+        )
+    )
+    await db.commit()
+    return raw
 
 
 async def sessions_of(db: AsyncSession, user_id: uuid.UUID) -> list[AccountSession]:
