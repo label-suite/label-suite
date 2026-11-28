@@ -628,7 +628,6 @@ ENOENT: no such file or directory, rename
 | 2026-11-09 | 「已確認決議」的五種依據改成機械檢查（`check-specs.mjs`）（[§「已確認決議」的五種依據](#已確認決議的五種依據)） | 只靠人與獨立審查判斷依據 | [#90](https://github.com/label-suite/label-suite/issues/90) |
 | 2026-11-09 | 方法論理由（「規格只寫業務」）算第五種依據，只限範圍決定；06-01 的 Q1、Q2 由維護者兩句話結案，「依據待補」標記清零 | 06-01 的 Q1–Q8 當時沒有寫出依據（那一頁最早搬，那張表當時還不存在） | [#203](https://github.com/label-suite/label-suite/issues/203) |
 | 2026-11-09 | 18 頁搬移全部完成，新開的 PR 多半落在畫面修正 PR 與流程設定 PR（[§PR 的變更範圍](#pr-的變更範圍)） | — | — |
-| 2026-11-29 | Ready gate 改為先比對規格與 prototype，只有落差才畫 artifact 給維護者看（[§PR 的變更範圍](#pr-的變更範圍)） | 每張改畫面的卡片都要畫 artifact | [#843](https://github.com/label-suite/label-suite/issues/843) |
 | 2026-11-10 | 改畫面的卡片要先過 Ready 之前的 artifact 關卡，規則本體在 `AGENTS.md`（[§PR 的變更範圍](#pr-的變更範圍)） | — | `AGENTS.md` §Project Board and Dispatch |
 | 2026-11-10 | 文件 PR 可以帶連帶修到的 `AGENTS.md`／`CLAUDE.md`（[§PR 的變更範圍](#pr-的變更範圍)） | #221 補五類表時只給流程設定 PR 連帶條款、文件 PR 沒有，#224 一度掉在五類之間；#105 工作項 1 的結構決定了索引與被索引的文件必須同一張 PR 落地 | [#224](https://github.com/label-suite/label-suite/pull/224) |
 | 2026-11-11 | `.notecraft/plugins.json` 算文件 PR；`.notecraft/plugins/<id>/` 不算、另開相依套件 PR 先合併（[§PR 的變更範圍](#pr-的變更範圍)） | 原本 `plugins.json` 不在任何一類裡：五類表只收了 `.notecraft/components/` | [#246](https://github.com/label-suite/label-suite/pull/246)、[#245](https://github.com/label-suite/label-suite/pull/245) |
@@ -640,3 +639,4 @@ ENOENT: no such file or directory, rename
 | 2026-11-20 | 文件 PR 可以同時動 `design/system/`，限兩種（修掉被打成假的斷言、把本次決議記成該頁的狀態註記），每一處都要在 PR body 列出並寫明是哪一種；反過來不成立（[§PR 的變更範圍](#pr-的變更範圍)） | 六類表只給 `AGENTS.md`／`CLAUDE.md` 連帶條款，`design/system/` 不在文件 PR 的清單裡，#472 一度掉在文件 PR 與設計系統 PR 之間 | 維護者口頭裁定（記錄於 [#496](https://github.com/label-suite/label-suite/issues/496)），判例 [#472](https://github.com/label-suite/label-suite/pull/472) |
 | 2026-11-20 | `.claude/settings.json` 的接線與 `.codex/` 算流程設定 PR 的連帶路徑，每一處都要在 PR body 列出並寫明服務的目的；兩份註冊必須同一張 PR 落地（[§PR 的變更範圍](#pr-的變更範圍)） | 六類表的 `.claude/` 只列 `agents/`、`skills/`、`commands/`，`.codex/` 在六類表出現 0 次，#111 的兩份 hook 註冊設定兩類都收不了 | 維護者裁定（記錄於 [#111](https://github.com/label-suite/label-suite/issues/111)） |
 | 2026-11-20 | 六類表新增**程式 PR**：`backend/`、`frontend/`、`e2e/`，連帶 `openspec/changes/<change>/` 與 `openspec/specs/`（[§PR 的變更範圍](#pr-的變更範圍)） | 六類表裡 `backend/`、`frontend/`、`e2e/` 出現 0 次，所以 `issue-dispatch` 收產品程式碼之後，合併閘的逐檔比對沒有可比的清單 | 維護者裁定，記錄於 [#525](https://github.com/label-suite/label-suite/issues/525) |
+| 2026-11-29 | Ready gate 改為先比對規格與 prototype，只有落差才畫 artifact 給維護者看（[§PR 的變更範圍](#pr-的變更範圍)） | 取代 2026-11-10 那列「每張改畫面的卡片都要畫 artifact」的關卡 | [#843](https://github.com/label-suite/label-suite/issues/843) |
