@@ -4,14 +4,14 @@ description: '沒有帳號的人自行填寫姓名、Email 與密碼建立帳號
 category: '規格書'
 tags: [規格書, 帳號, 已定案]
 createdAt: '2026-11-05'
-updatedAt: '2026-11-26'
+updatedAt: '2026-11-28'
 ---
 
 import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 01-02 註冊
 
-:badge[已定案]{variant="success"} :badge[變更 #683]{variant="warning" href="https://github.com/label-suite/label-suite/issues/683"} :badge[帳號]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #723]{variant="warning" href="https://github.com/label-suite/label-suite/issues/723"} :badge[帳號]{variant="neutral"}
 
 > 來源：舊 repo `specs/account/003-register-email-password/spec.md`（26 條），釘在 `singyichen/label-suite@faf83356`，見 `docs/specs/legacy/01-02-register.ids` 的首行
 > 參考畫面：`design/prototype/pages/account/register.html` 與 `design/prototype/pages/account/verify-email.html`。
@@ -20,7 +20,7 @@ import PrototypeFrame from '@notes/components/prototype-frame';
 
 ## 目標
 
-- 讓還沒有帳號的人自己建立帳號成為 :ref[平台成員]{id="term.platform-member"}，不必等 :ref[系統管理員]{id="term.system-admin"} 邀請；<mark>這個部署沒有設定寄信服務、寄不出驗證信時，不開放自行註冊，直接說明原因與去路</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
+- 讓還沒有帳號的人自己建立帳號成為 :ref[平台成員]{id="term.platform-member"}，不必等 :ref[系統管理員]{id="term.system-admin"} 邀請；這個部署沒有設定寄信服務、寄不出驗證信時，不開放自行註冊，直接說明原因與去路
 - 在送出之前就把填錯的地方指出來，讓使用者不必送出失敗才知道哪裡要改
 - 把密碼的組成規則寫在欄位旁邊，讓使用者第一次就設得出合格的密碼
 
@@ -34,16 +34,17 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 
 | 角色 | 這一頁能做什麼 | PRD §權限矩陣的上限 |
 | :--- | :--- | :--- |
-| 未登入的訪客 | R（只有這一頁本身的內容）／C（建立一個自己的帳號<mark>；這個部署沒有設定寄信服務時沒有 C，只能看到說明卡</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>） | **對不到任何一列**：PRD §使用者角色 沒有「訪客」，§權限矩陣 的兩張表也沒有這一欄——矩陣管的是登入之後的功能 |
+| 未登入的訪客 | R（只有這一頁本身的內容）／C（建立一個自己的帳號；這個部署沒有設定寄信服務時沒有 C，只能看到說明卡） | **對不到任何一列**：PRD §使用者角色 沒有「訪客」，§權限矩陣 的兩張表也沒有這一欄——矩陣管的是登入之後的功能 |
 | :ref[平台成員]{id="term.platform-member"} | 自行註冊建立的帳號，:ref[系統角色]{id="term.system-role"} 一律是平台成員（PRD §使用者角色） | **對不到任何一列**：「01 帳號」那一列的範圍是「自己的帳號與個人設定」，不含註冊這個動作 |
 | :ref[系統管理員]{id="term.system-admin"} | **不從這一頁產生** | 同上，這一列講的是這一頁不產生什麼角色 |
 | :ref[Seeder 管理員]{id="term.seeder-admin"} | **不從這一頁產生**；他由平台部署時建立（PRD §使用者角色） | 矩陣**沒有這一欄** |
 
 - 未登入的訪客讀不到任何既有資料，也不能編輯或刪除任何東西
 - 這一頁**不能選角色**
-- <mark>這個部署沒有設定寄信服務時，沒有任何角色能從這一頁建立帳號；帳號只能由系統管理員邀請（[規格 06-01 §已確認決議](../06-admin/01-user-management.mdx#已確認決議) Q9），Google 帳號也不能在這裡建立新帳號</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
+- 這個部署沒有設定寄信服務時，沒有任何角色能從這一頁建立帳號；帳號只能由系統管理員邀請（[規格 06-01 §已確認決議](../06-admin/01-user-management.mdx#已確認決議) Q9），Google 帳號也不能在這裡建立新帳號
 - 管理員要替別人開帳號走 [規格 06-01 使用者管理](../06-admin/01-user-management.mdx)
 - 已經登入的人直接開這一頁 → **直接前往儀表板**，比照 [規格 01-01 §已確認決議](./01-login.mdx#已確認決議) Q3
+- <mark>已經登入的人點驗證信裡的連結 → 驗證連結落地的那一頁照常處理，不會被帶去儀表板；連結可用時帳號照樣建立，新帳號的登入取代目前的登入（[§已確認決議](#已確認決議) Q15）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
 
 ## 業務流程
 
@@ -55,11 +56,11 @@ prompt: |
   核心洞察：註冊把檢查分成兩層——能在使用者打字時就擋下的（必填、格式、密碼規則、兩次密碼一致）全部在送出前擋，只有「這個 Email 是不是已經有人用了」必須送出後才知道。
   泳道：未登入的訪客、系統
   流程：
-    開啟註冊頁：觸發 沒有帳號的人開啟註冊頁；主流程 開啟註冊頁 → 這個部署有設定寄信服務嗎？→ 是：顯示註冊表單，流程結束（接送出註冊表單）；E1 沒有設定寄信服務 → 不顯示表單，改顯示「目前不開放自行註冊」說明卡與「回到登入」，流程結束；E2 沒有設定寄信服務時有人繞過畫面直接送出註冊 → 一律拒絕、不建立帳號、不記待驗證的請求，流程結束
-    送出註冊表單：觸發 沒有帳號的人想加入平台；主流程 填姓名、Email、密碼、確認密碼 → 點「建立帳號」→ 四欄都通過檢查嗎？→ 是：停用送出按鈕、寄出驗證信、顯示「驗證信已寄出」（不論那個 Email 原本有沒有帳號都同一句），流程結束；E1 有欄位沒填、Email 格式不對、密碼不合規則、姓名超過 100 字、或兩次密碼不一致 → 在對應欄位旁顯示說明，停在註冊頁，流程結束；E2 送出後平台沒有回應 → 顯示可以重試的說明、四欄內容保留，停在註冊頁，流程結束
-    用驗證連結完成註冊：觸發 使用者收到驗證信；主流程 點信裡的連結 → 連結可用嗎？→ 可用：帳號在這一刻才建立、直接進入儀表板，流程結束；E1 連結過期、已用過或已被作廢 → 與規格 01-03 的一次性連結同一套訊息，流程結束
+    開啟註冊頁：觸發 沒有帳號的人開啟註冊頁；主流程 開啟註冊頁 → 這個部署有設定寄信服務嗎？→ 是：顯示註冊表單，流程結束（接送出註冊表單）；A1 讀不到這個部署有沒有設定寄信服務 → 先顯示註冊表單，送出時才判斷，流程結束（接送出註冊表單）；E1 沒有設定寄信服務 → 不顯示表單，改顯示「目前不開放自行註冊」說明卡與「回到登入」，流程結束；E2 沒有設定寄信服務時有人繞過畫面直接送出註冊 → 一律拒絕、不建立帳號、不記待驗證的請求，流程結束
+    送出註冊表單：觸發 沒有帳號的人想加入平台；主流程 填姓名、Email、密碼、確認密碼 → 點「建立帳號」→ 四欄都通過檢查嗎？→ 是：停用送出按鈕、寄出驗證信、顯示「驗證信已寄出」（不論那個 Email 原本有沒有帳號都同一句），流程結束；E1 有欄位沒填、Email 格式不對、密碼不合規則、姓名超過 100 字、或兩次密碼不一致 → 在對應欄位旁顯示說明，停在註冊頁，流程結束；A1 同一個 Email 這一小時已經送出過 5 次 → 不寄信，畫面照樣顯示「驗證信已寄出」，流程結束；E2 送出後平台沒有回應或當下無法受理寄信 → 顯示「平台暫時沒有回應，請稍後再試。」、四欄內容保留，停在註冊頁，流程結束；E3 開頁時沒讀到寄信設定、而這個部署其實沒有設定寄信服務 → 送出被拒、卡片換成說明卡，流程結束
+    用驗證連結完成註冊：觸發 使用者收到驗證信；主流程 點信裡的連結 → 連結可用嗎？→ 可用：帳號在這一刻才建立、直接進入儀表板，流程結束；A1 點連結的人已經登入 → 照常處理，新帳號的登入取代目前的登入；E1 連結過期、已用過、已被作廢，或那個 Email 已經有帳號 → 與規格 01-03 的一次性連結同一句訊息、按鈕「重新註冊」，流程結束；E2 檢查連結時平台沒有回應 → 顯示「平台暫時沒有回應，請稍後再試。」與「重試」，點「重試」回到檢查連結
     改正後重送：觸發 使用者看到錯誤要修正；主流程 在任一欄重新輸入 → 該欄的錯誤與卡片上方的說明都清掉 → 重新點「建立帳號」→ 回到送出註冊表單的檢查；A1 使用者改切換語言 → 所有錯誤與說明也一併清掉，文字換成新語言
-  走查對應：依驗收標準的 Scenario 名稱（沒有設定寄信服務時註冊頁顯示說明卡、說明卡上沒有註冊表單、說明卡點回到登入、說明卡的文字隨語言切換、沒有設定寄信服務時繞過畫面的註冊被拒絕、有設定寄信服務時註冊頁照舊、註冊頁顯示四個欄位與返回登入、姓名只填空白字元、Email 格式不合法、密碼不符組成規則、兩次密碼不一致、重新輸入就清掉錯誤、姓名超過一百字、送出成功顯示驗證信已寄出、已有帳號的 Email 看不出差別、點驗證連結後帳號才建立、寄信服務後來被拿掉時已寄出的連結仍可用、點驗證連結後直接進儀表板、驗證連結不能用時的訊息、送出中按鈕停用、切換語言清掉所有錯誤、切換語言後回到登入頁仍是同一種語言）
+  走查對應：依驗收標準的 Scenario 名稱（沒有設定寄信服務時註冊頁顯示說明卡、說明卡上沒有註冊表單、說明卡點回到登入、說明卡的文字隨語言切換、沒有設定寄信服務時繞過畫面的註冊被拒絕、有設定寄信服務時註冊頁照舊、註冊頁顯示四個欄位與返回登入、姓名只填空白字元、Email 格式不合法、密碼不符組成規則、兩次密碼不一致、重新輸入就清掉錯誤、姓名超過一百字、送出成功顯示驗證信已寄出、已有帳號的 Email 看不出差別、同一個 Email 每小時第六次不寄信、無法受理寄信時顯示平台沒有回應、讀不到寄信設定而部署沒有寄信服務時送出被拒、點驗證連結後帳號才建立、寄信服務後來被拿掉時已寄出的連結仍可用、點驗證連結後直接進儀表板、驗證連結不能用時的訊息、點連結時那個 Email 已經有帳號、已登入者點驗證連結照常建立帳號、落地頁平台沒有回應時可以重試、送出中按鈕停用、切換語言清掉所有錯誤、切換語言後回到登入頁仍是同一種語言）
 caption: 切換流程看不同情境；選「逐步走查」依序看主流程、替代與例外流程
 status: generated
 */}
@@ -67,33 +68,36 @@ status: generated
 import GeneratedFrame from '@/components/GeneratedFrame.astro'
 import Spec0102RegisterFlow from '@notes/components/spec-01-02-register-flow'
 
-<GeneratedFrame id="spec-01-02-register-flow" type="motion" prompt={"骨架：.claude/skills/spec-writing/references/flow-skeleton.tsx（複製後只改【流程】）。\n核心洞察：註冊把檢查分成兩層——能在使用者打字時就擋下的（必填、格式、密碼規則、兩次密碼一致）全部在送出前擋，只有「這個 Email 是不是已經有人用了」必須送出後才知道。\n泳道：未登入的訪客、系統\n流程：\n  開啟註冊頁：觸發 沒有帳號的人開啟註冊頁；主流程 開啟註冊頁 → 這個部署有設定寄信服務嗎？→ 是：顯示註冊表單，流程結束（接送出註冊表單）；E1 沒有設定寄信服務 → 不顯示表單，改顯示「目前不開放自行註冊」說明卡與「回到登入」，流程結束；E2 沒有設定寄信服務時有人繞過畫面直接送出註冊 → 一律拒絕、不建立帳號、不記待驗證的請求，流程結束\n  送出註冊表單：觸發 沒有帳號的人想加入平台；主流程 填姓名、Email、密碼、確認密碼 → 點「建立帳號」→ 四欄都通過檢查嗎？→ 是：停用送出按鈕、寄出驗證信、顯示「驗證信已寄出」（不論那個 Email 原本有沒有帳號都同一句），流程結束；E1 有欄位沒填、Email 格式不對、密碼不合規則、姓名超過 100 字、或兩次密碼不一致 → 在對應欄位旁顯示說明，停在註冊頁，流程結束；E2 送出後平台沒有回應 → 顯示可以重試的說明、四欄內容保留，停在註冊頁，流程結束\n  用驗證連結完成註冊：觸發 使用者收到驗證信；主流程 點信裡的連結 → 連結可用嗎？→ 可用：帳號在這一刻才建立、直接進入儀表板，流程結束；E1 連結過期、已用過或已被作廢 → 與規格 01-03 的一次性連結同一套訊息，流程結束\n  改正後重送：觸發 使用者看到錯誤要修正；主流程 在任一欄重新輸入 → 該欄的錯誤與卡片上方的說明都清掉 → 重新點「建立帳號」→ 回到送出註冊表單的檢查；A1 使用者改切換語言 → 所有錯誤與說明也一併清掉，文字換成新語言\n走查對應：依驗收標準的 Scenario 名稱（沒有設定寄信服務時註冊頁顯示說明卡、說明卡上沒有註冊表單、說明卡點回到登入、說明卡的文字隨語言切換、沒有設定寄信服務時繞過畫面的註冊被拒絕、有設定寄信服務時註冊頁照舊、註冊頁顯示四個欄位與返回登入、姓名只填空白字元、Email 格式不合法、密碼不符組成規則、兩次密碼不一致、重新輸入就清掉錯誤、姓名超過一百字、送出成功顯示驗證信已寄出、已有帳號的 Email 看不出差別、點驗證連結後帳號才建立、寄信服務後來被拿掉時已寄出的連結仍可用、點驗證連結後直接進儀表板、驗證連結不能用時的訊息、送出中按鈕停用、切換語言清掉所有錯誤、切換語言後回到登入頁仍是同一種語言）\n"} caption="切換流程看不同情境；選「逐步走查」依序看主流程、替代與例外流程">
+<GeneratedFrame id="spec-01-02-register-flow" type="motion" prompt={"骨架：.claude/skills/spec-writing/references/flow-skeleton.tsx（複製後只改【流程】）。\n核心洞察：註冊把檢查分成兩層——能在使用者打字時就擋下的（必填、格式、密碼規則、兩次密碼一致）全部在送出前擋，只有「這個 Email 是不是已經有人用了」必須送出後才知道。\n泳道：未登入的訪客、系統\n流程：\n  開啟註冊頁：觸發 沒有帳號的人開啟註冊頁；主流程 開啟註冊頁 → 這個部署有設定寄信服務嗎？→ 是：顯示註冊表單，流程結束（接送出註冊表單）；A1 讀不到這個部署有沒有設定寄信服務 → 先顯示註冊表單，送出時才判斷，流程結束（接送出註冊表單）；E1 沒有設定寄信服務 → 不顯示表單，改顯示「目前不開放自行註冊」說明卡與「回到登入」，流程結束；E2 沒有設定寄信服務時有人繞過畫面直接送出註冊 → 一律拒絕、不建立帳號、不記待驗證的請求，流程結束\n  送出註冊表單：觸發 沒有帳號的人想加入平台；主流程 填姓名、Email、密碼、確認密碼 → 點「建立帳號」→ 四欄都通過檢查嗎？→ 是：停用送出按鈕、寄出驗證信、顯示「驗證信已寄出」（不論那個 Email 原本有沒有帳號都同一句），流程結束；E1 有欄位沒填、Email 格式不對、密碼不合規則、姓名超過 100 字、或兩次密碼不一致 → 在對應欄位旁顯示說明，停在註冊頁，流程結束；A1 同一個 Email 這一小時已經送出過 5 次 → 不寄信，畫面照樣顯示「驗證信已寄出」，流程結束；E2 送出後平台沒有回應或當下無法受理寄信 → 顯示「平台暫時沒有回應，請稍後再試。」、四欄內容保留，停在註冊頁，流程結束；E3 開頁時沒讀到寄信設定、而這個部署其實沒有設定寄信服務 → 送出被拒、卡片換成說明卡，流程結束\n  用驗證連結完成註冊：觸發 使用者收到驗證信；主流程 點信裡的連結 → 連結可用嗎？→ 可用：帳號在這一刻才建立、直接進入儀表板，流程結束；A1 點連結的人已經登入 → 照常處理，新帳號的登入取代目前的登入；E1 連結過期、已用過、已被作廢，或那個 Email 已經有帳號 → 與規格 01-03 的一次性連結同一句訊息、按鈕「重新註冊」，流程結束；E2 檢查連結時平台沒有回應 → 顯示「平台暫時沒有回應，請稍後再試。」與「重試」，點「重試」回到檢查連結\n  改正後重送：觸發 使用者看到錯誤要修正；主流程 在任一欄重新輸入 → 該欄的錯誤與卡片上方的說明都清掉 → 重新點「建立帳號」→ 回到送出註冊表單的檢查；A1 使用者改切換語言 → 所有錯誤與說明也一併清掉，文字換成新語言\n走查對應：依驗收標準的 Scenario 名稱（沒有設定寄信服務時註冊頁顯示說明卡、說明卡上沒有註冊表單、說明卡點回到登入、說明卡的文字隨語言切換、沒有設定寄信服務時繞過畫面的註冊被拒絕、有設定寄信服務時註冊頁照舊、註冊頁顯示四個欄位與返回登入、姓名只填空白字元、Email 格式不合法、密碼不符組成規則、兩次密碼不一致、重新輸入就清掉錯誤、姓名超過一百字、送出成功顯示驗證信已寄出、已有帳號的 Email 看不出差別、同一個 Email 每小時第六次不寄信、無法受理寄信時顯示平台沒有回應、讀不到寄信設定而部署沒有寄信服務時送出被拒、點驗證連結後帳號才建立、寄信服務後來被拿掉時已寄出的連結仍可用、點驗證連結後直接進儀表板、驗證連結不能用時的訊息、點連結時那個 Email 已經有帳號、已登入者點驗證連結照常建立帳號、落地頁平台沒有回應時可以重試、送出中按鈕停用、切換語言清掉所有錯誤、切換語言後回到登入頁仍是同一種語言）\n"} caption="切換流程看不同情境；選「逐步走查」依序看主流程、替代與例外流程">
   <Spec0102RegisterFlow client:visible />
 </GeneratedFrame>
 
 - **開啟註冊頁**
-  - <mark>觸發：沒有帳號的人開啟註冊頁</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
-  - <mark>前置條件：無</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
-  - <mark>主流程：</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
-    1. <mark>使用者開啟註冊頁 → 系統判斷這個部署有沒有設定寄信服務</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
-    2. <mark>有設定 → 顯示註冊表單，接下一段「送出註冊表單」</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
-  - <mark>替代流程：無</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
-  - <mark>例外流程：</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
-    - <mark>E1（第 1 步）這個部署沒有設定寄信服務 → 不顯示表單，改顯示說明卡與「回到登入」，流程結束（見 [§規格 › 註冊頁](#註冊頁)）</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
-    - <mark>E2（任何時候）這個部署沒有設定寄信服務，而有人繞過畫面直接送出註冊 → 一律拒絕：不建立帳號、不記待驗證的請求，結果是「目前不開放自行註冊」，流程結束</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
-  - <mark>結果：有設定寄信服務的部署，使用者看到可填的註冊表單；沒有設定的部署，使用者知道為什麼不能註冊、該找誰，而且不會有任何帳號被建立</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
+  - 觸發：沒有帳號的人開啟註冊頁
+  - 前置條件：無
+  - 主流程：
+    1. 使用者開啟註冊頁 → 系統判斷這個部署有沒有設定寄信服務
+    2. 有設定 → 顯示註冊表單，接下一段「送出註冊表單」
+  - 替代流程：
+    - <mark>A1（第 1 步）讀不到這個部署有沒有設定寄信服務 → 先顯示註冊表單，接「送出註冊表單」；送出時才判斷（見該段的 E3）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
+  - 例外流程：
+    - E1（第 1 步）這個部署沒有設定寄信服務 → 不顯示表單，改顯示說明卡與「回到登入」，流程結束（見 [§規格 › 註冊頁](#註冊頁)）
+    - E2（任何時候）這個部署沒有設定寄信服務，而有人繞過畫面直接送出註冊 → 一律拒絕：不建立帳號、不記待驗證的請求，結果是「目前不開放自行註冊」，流程結束
+  - 結果：有設定寄信服務的部署，使用者看到可填的註冊表單；沒有設定的部署，使用者知道為什麼不能註冊、該找誰，而且不會有任何帳號被建立
 
 - **送出註冊表單**
   - 觸發：沒有帳號的人想加入平台
-  - 前置條件：使用者在註冊頁<mark>，而且這個部署有設定寄信服務</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
+  - 前置條件：使用者在註冊頁，而且這個部署有設定寄信服務
   - 主流程：
     1. 使用者填姓名、Email、密碼、確認密碼 → 點「建立帳號」
     2. 系統確認四欄都通過檢查 → 停用送出按鈕，避免重複送出
     3. 系統寄出驗證信 → 顯示「驗證信已寄出」、停用所有欄位；**不論那個 Email 原本有沒有帳號都顯示同一句話**（見 [§規格 › 驗證信已寄出](#驗證信已寄出)）
-  - 替代流程：無
+  - 替代流程：
+    - <mark>A1（第 3 步）同一個 Email 這一小時內已經送出過 5 次 → 這一次不寄信，畫面照樣顯示「驗證信已寄出」，流程結束</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
   - 例外流程：
     - E1（第 2 步）有欄位沒填、Email 格式不對、密碼不合組成規則、姓名超過 100 字，或兩次密碼不一致 → 在對應欄位旁顯示說明，停在註冊頁，流程結束（見 [§規格 › 填寫與送出](#填寫與送出)）
-    - E2（第 2 步）送出之後平台沒有回應 → 顯示一句可以重試的說明，四欄已填的內容保留，停在註冊頁，流程結束
+    - E2（第 2 步）送出之後平台沒有回應<mark>，或平台當下無法受理寄出這封信</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> → 顯示<mark>「平台暫時沒有回應，請稍後再試。」</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>，四欄已填的內容保留，停在註冊頁，流程結束
+    - <mark>E3（第 2 步）開頁時沒讀到寄信設定，而這個部署其實沒有設定寄信服務 → 送出被拒絕，卡片換成「目前不開放自行註冊」說明卡，流程結束（見 [§規格 › 註冊頁](#註冊頁)）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
   - 結果：使用者停在「驗證信已寄出」，而**帳號還沒有建立**；失敗的人停在註冊頁，已填的內容都還在
 
 - **用驗證連結完成註冊**
@@ -103,9 +107,11 @@ import Spec0102RegisterFlow from '@notes/components/spec-01-02-register-flow'
     1. 使用者點信裡的連結 → 系統檢查這個連結還能不能用
     2. 連結可用 → **帳號在這一刻才建立**
     3. 使用者直接進入儀表板，不必再輸入一次密碼
-  - 替代流程：無
+  - 替代流程：
+    - <mark>A1（第 1 步）點連結的人已經登入 → 照常處理，連結可用時新帳號的登入取代目前的登入，接第 2 步</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
   - 例外流程：
-    - E1（第 1 步）連結不能用（過期、已用過、已被作廢）→ 顯示的訊息與處理方式與[規格 01-03](./03-reset-password.mdx)的一次性連結同一套，流程結束
+    - E1（第 1 步）連結不能用（過期、已用過、已被作廢<mark>，或那個 Email 已經有帳號</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>）→ 顯示的訊息與處理方式與[規格 01-03](./03-reset-password.mdx)的一次性連結同一套<mark>，按鈕是「重新註冊」</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>，流程結束
+    - <mark>E2（第 1 步）檢查連結時平台沒有回應 → 顯示「平台暫時沒有回應，請稍後再試。」與「重試」，點「重試」回到第 1 步</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
   - 結果：點過驗證連結的人有了一個平台成員帳號並進入儀表板
 
 - **改正後重送**
@@ -133,19 +139,20 @@ import Spec0102RegisterFlow from '@notes/components/spec-01-02-register-flow'
 4. 頁首的語言切換鈕上只顯示目前語言的代號：繁體中文顯示 `ZH`、英文顯示 `EN`
 5. 使用者點「返回登入」→ 前往 [規格 01-01 登入](./01-login.mdx)
 6. 使用者註冊成功 → 前往[儀表板](../02-dashboard/01-dashboard.mdx)
-7. <mark>這個部署沒有設定寄信服務 → 直接開網址也一樣，卡片不顯示四個欄位與「建立帳號」，改顯示說明卡：標題「目前不開放自行註冊」、說明「這個 Label Suite 還沒有設定寄信服務，無法寄出驗證信，所以暫停自行註冊。」、提示「需要帳號的話，請聯絡系統管理員為你建立帳號。」、主要按鈕「回到登入」（[§已確認決議](#已確認決議) Q10）</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
-8. <mark>使用者點「回到登入」→ 前往 [規格 01-01 登入](./01-login.mdx)；使用者切換語言 → 說明卡的標題、說明、提示與按鈕一起換</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
-9. <mark>沒有設定寄信服務時，有人繞過畫面直接送出註冊 → 一律拒絕：不建立帳號、不記待驗證的請求，結果是「目前不開放自行註冊」</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
+7. 這個部署沒有設定寄信服務 → 直接開網址也一樣，卡片不顯示四個欄位與「建立帳號」，改顯示說明卡：標題「目前不開放自行註冊」、說明「這個 Label Suite 還沒有設定寄信服務，無法寄出驗證信，所以暫停自行註冊。」、提示「需要帳號的話，請聯絡系統管理員為你建立帳號。」、主要按鈕「回到登入」（[§已確認決議](#已確認決議) Q10）
+8. 使用者點「回到登入」→ 前往 [規格 01-01 登入](./01-login.mdx)；使用者切換語言 → 說明卡的標題、說明、提示與按鈕一起換
+9. 沒有設定寄信服務時，有人繞過畫面直接送出註冊 → 一律拒絕：不建立帳號、不記待驗證的請求，結果是「目前不開放自行註冊」
+10. <mark>註冊頁開啟時讀不到這個部署有沒有設定寄信服務 → 先顯示註冊表單；點「建立帳號」時才判斷：有設定就照常寄信，沒有設定就拒絕送出、卡片換成第 7 條的說明卡（[§已確認決議](#已確認決議) Q20）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
 
-- <mark>「這個部署有沒有設定寄信服務」由部署決定，使用者在畫面上不能切換；登入頁、註冊頁與註冊的送出共用同一個判斷，用詞同 [規格 06-01 §已確認決議](../06-admin/01-user-management.mdx#已確認決議) Q9</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
-- <mark>第 9 條說的是部署狀態，不涉及任何 Email 有沒有帳號，所以不違反[§驗證信已寄出](#驗證信已寄出)不透露 Email 狀態的原則</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
-- <mark>已經寄出的驗證連結不受影響：寄信服務後來被拿掉時照常可用，點了就建立帳號（[§註冊成功](#註冊成功)）；只有新的送出被拒</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
-- <mark>只管註冊：換 Email 與忘記密碼在沒有設定寄信服務時的行為不在這一頁；Google 帳號登入不受影響，也不能建立新帳號</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
+- 「這個部署有沒有設定寄信服務」由部署決定，使用者在畫面上不能切換；登入頁、註冊頁與註冊的送出共用同一個判斷，用詞同 [規格 06-01 §已確認決議](../06-admin/01-user-management.mdx#已確認決議) Q9
+- 第 9 條說的是部署狀態，不涉及任何 Email 有沒有帳號，所以不違反[§驗證信已寄出](#驗證信已寄出)不透露 Email 狀態的原則
+- 已經寄出的驗證連結不受影響：寄信服務後來被拿掉時照常可用，點了就建立帳號（[§註冊成功](#註冊成功)）；只有新的送出被拒
+- 只管註冊：換 Email 與忘記密碼在沒有設定寄信服務時的行為不在這一頁；Google 帳號登入不受影響，也不能建立新帳號
 - prototype 用網址參數 `?sim_no_mail=1` 模擬「沒有設定寄信服務」；沒帶參數就是有設定，兩頁畫面與以前相同
 
 ### 填寫與送出
 
-未登入的訪客在註冊卡片填姓名、Email、密碼與確認密碼後點「建立帳號」。所有能在送出前就判斷的錯誤都在送出前擋下，而且顯示在出問題的那一欄旁邊。<mark>以下只適用於這個部署有設定寄信服務的情況；沒有設定時見[§註冊頁](#註冊頁)。</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
+未登入的訪客在註冊卡片填姓名、Email、密碼與確認密碼後點「建立帳號」。所有能在送出前就判斷的錯誤都在送出前擋下，而且顯示在出問題的那一欄旁邊。以下只適用於這個部署有設定寄信服務的情況；沒有設定時見[§註冊頁](#註冊頁)。
 
 1. 使用者看到密碼欄 → 下方直接顯示組成規則：**至少 8 個字元，含大寫英文、小寫英文與數字**
 2. 使用者切換語言 → 規則的提示也換成另一種語言
@@ -158,7 +165,7 @@ import Spec0102RegisterFlow from '@notes/components/spec-01-02-register-flow'
 9. 姓名超過 **100 字** → 姓名欄旁顯示長度的說明，不送出（[§已確認決議](#已確認決議) Q4）
 10. 使用者在報錯的欄位重新輸入 → 那一欄的錯誤立刻消失
 11. 四欄都通過檢查 → 送出按鈕停用並顯示進行中的指示，避免重複送出
-12. 送出之後平台沒有回應 → 顯示一句可以重試的說明，四欄已填的內容**保留**（[§已確認決議](#已確認決議) Q3）
+12. 送出之後平台沒有回應 → 顯示一句可以重試的說明，四欄已填的內容**保留**（[§已確認決議](#已確認決議) Q3）<mark>；這句說明是中文「平台暫時沒有回應，請稍後再試。」、英文 `The platform is not responding. Please try again later.`，與[規格 01-01 §用 Email 與密碼登入](./01-login.mdx#用-email-與密碼登入)同一句（[§已確認決議](#已確認決議) Q18）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
 13. 送出成功 → **一律顯示「驗證信已寄出」**，見[§驗證信已寄出](#驗證信已寄出)
 14. 第 13 條**不論那個 Email 原本有沒有帳號都顯示同一句話**（[§已確認決議](#已確認決議) Q1）
 15. 使用者點信裡的連結 → 帳號建立完成，見[§註冊成功](#註冊成功)
@@ -174,18 +181,22 @@ import Spec0102RegisterFlow from '@notes/components/spec-01-02-register-flow'
 - 這一頁顯示密碼規則；[規格 01-01 登入](./01-login.mdx) 刻意不顯示，因為登入不是設定密碼的時機
 - 送出按鈕停用期間使用者仍可以看到自己填的內容
 - 第 14 條是刻意的：**送出表單不等於完成註冊**，而且不透露那個 Email 的狀態
+- <mark>平台當下無法受理寄出這封信 → 畫面同第 12 條、四欄內容保留；不論那個 Email 有沒有帳號都是這一句（[§已確認決議](#已確認決議) Q17）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
 
 ### 驗證信已寄出
 
 送出表單只走到這裡，**帳號還沒有建立**。
 
 1. 送出成功 → 卡片換成「驗證信已寄出」的說明，四個欄位都停用
-2. 這一句**不論那個 Email 原本有沒有帳號都一樣**：有帳號的人收到的是一封說明已有帳號的信，沒有帳號的人收到的是驗證連結——**畫面上看不出差別**
+2. 這一句**不論那個 Email 原本有沒有帳號都一樣**：有帳號的人收到的是一封說明已有帳號的信<mark>（帳號停用中、或只用 Google 登入的帳號也一樣，[§已確認決議](#已確認決議) Q12）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>，沒有帳號的人收到的是驗證連結——**畫面上看不出差別**
 3. 使用者切換語言 → 這一段說明也跟著換
+4. <mark>同一個 Email 每小時最多寄 **5 次**；這一小時已經送出過 5 次 → 這一次不寄信，畫面照樣顯示「驗證信已寄出」，不說明被擋。不論那個 Email 有沒有帳號都一樣算（[§已確認決議](#已確認決議) Q14）；上限一併列在[規格 01-05 §登入與申請的嘗試次數](./05-login-state.mdx#登入與申請的嘗試次數)</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
+5. <mark>信已經交給平台寄出、最後卻沒有寄到 → 平台不另外通知，畫面維持「驗證信已寄出」；沒收到信的人可以再送出一次（[§已確認決議](#已確認決議) Q17）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
 
 - 帳號 Email 的長度上限與大小寫規則見 [規格 06-01 §資料欄位](../06-admin/01-user-management.mdx#資料欄位)：不分大小寫、最多 254 字。比對前要怎麼統一寫法（正規化的做法）由 [規格 01-05 §Email 的識別規則](./05-login-state.mdx#email-的識別規則) 定義，本頁不重複定義
 - 畫面上沒有「Email 已被使用」這種說明：它會揭露「某個 Email 已經在平台註冊過」，而 [規格 01-01 §用 Email 與密碼登入](./01-login.mdx#用-email-與密碼登入) 刻意不揭露同一件事——任何人在註冊頁輸入一個 Email 就能得到確答，登入頁的保護就失效
-- 這一段的文案：標題「驗證信已寄出」，說明「我們已經寄了一封信到 `{email}`。請打開信件並點裡面的連結，你的帳號會在那時候建立。」，另一行「沒收到的話，看一下垃圾郵件匣。」**刻意不提連結的有效期**——本頁沒有定義註冊這個連結能撐多久，寫上去就是憑空造一個數字。
+- <mark>驗證信與說明已有帳號的信一律同時寫中文與英文，不看使用者當時的介面語言；兩種信的內容不在本頁定義（[§已確認決議](#已確認決議) Q16）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
+- 這一段的文案：標題「驗證信已寄出」，說明「我們已經寄了一封信到 `{email}`。請打開信件並點裡面的連結，你的帳號會在那時候建立。」，另一行「沒收到的話，看一下垃圾郵件匣。」文案不提連結的有效期；有效期見[§註冊成功](#註冊成功)第 4 條。
 
 ### 註冊成功
 
@@ -193,11 +204,17 @@ import Spec0102RegisterFlow from '@notes/components/spec-01-02-register-flow'
 
 1. 使用者點驗證信裡的連結、而且連結可用 → **帳號在這一刻才建立**
 2. 接著 → 使用者**直接進入儀表板**，不必再輸入一次密碼（[§已確認決議](#已確認決議) Q2）
-3. 連結不能用（過期、已用過、已被作廢）→ 顯示的訊息與處理方式與[規格 01-03](./03-reset-password.mdx)的一次性連結**同一套**，見那一頁
+3. 連結不能用（過期、已用過、已被作廢<mark>，或點連結時那個 Email 已經有帳號（[§已確認決議](#已確認決議) Q13）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>）→ 顯示的訊息與處理方式與[規格 01-03](./03-reset-password.mdx)的一次性連結**同一套**，見那一頁
+4. <mark>驗證連結的有效期是 **30 分鐘**，而且**只能使用一次**，與[規格 01-03 §連結無法使用](./03-reset-password.mdx#連結無法使用)相同（[§已確認決議](#已確認決議) Q11）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
+5. <mark>同一個 Email 再送出一次 → 先前寄出的驗證連結一律作廢，只有最新那一封能用；帳號建立之後，這個 Email 其餘的驗證連結全部作廢（[§已確認決議](#已確認決議) Q11）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
+6. <mark>點連結的人已經登入 → 這一頁照常處理，不會被帶去儀表板；連結可用時帳號照樣建立，新帳號的登入取代目前的登入（[§已確認決議](#已確認決議) Q15）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
+7. <mark>檢查連結時平台沒有回應 → 顯示「平台暫時沒有回應，請稍後再試。」與一顆「重試」（[§已確認決議](#已確認決議) Q21）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
+8. <mark>使用者點「重試」→ 用同一個連結再檢查一次，檢查中「重試」停用；連結可用 → 同第 1、2 條，帳號建立並進入儀表板；連結不能用 → 同第 3 條的面板；平台仍然沒有回應 → 停在原本的畫面，可以再按「重試」</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
+9. <mark>使用者重新整理這一頁 → 不會再檢查同一個連結；要重試只能按「重試」，或回到信裡再點一次連結</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
 
 - 第 1 條把「帳號什麼時候存在」講清楚：**送出表單不建立帳號**，所以同一個 Email 連點兩次註冊不會產生兩個帳號
 - 上面的線框是**驗證連結落地的那一頁**（`design/prototype/pages/account/verify-email.html`），不是註冊表單。框裡只會停在面板：那一頁直接開啟時兩秒後會前往儀表板、也會寫下登入旗標，但被嵌在規格裡時兩件都不做，否則讀者看不到面板、還會被導離登入、註冊、忘記密碼與重設密碼四頁。**要直接開那一頁來看**，開檔時加 `?sim_hold=1` 可以停住那一次跳轉。
-- 這一節的文案：連結可用時顯示「帳號已建立」與「正在帶你前往儀表板…」；連結不能用時與 01-03 **共用同一句**「連結無法使用，請重新申請」，差別只在按鈕回**註冊頁**（01-03 那邊是回申請頁）。
+- 這一節的文案：連結可用時顯示「帳號已建立」與「正在帶你前往儀表板…」；<mark>平台沒有回應時，卡片標題沿用「完成註冊」、副標「連結尚未確認」（英文 `Link not yet confirmed`）、說明「平台暫時沒有回應，請稍後再試。」、按鈕「重試」（英文 `Try again`），是維護者 2026-11-28 看過畫面 artifact 後核可的</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>；連結不能用時與 01-03 **共用同一句**「連結無法使用，請重新申請」，差別只在按鈕：本頁是<mark>「重新註冊」（英文 `Sign up again`），點它回**註冊頁**（[§已確認決議](#已確認決議) Q19）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>，01-03 那邊是「重新申請」、回申請頁。
 
 ### 語言切換
 
@@ -246,13 +263,18 @@ import Spec0102RegisterFlow from '@notes/components/spec-01-02-register-flow'
 | Email 格式不合法 | 擋下送出，Email 欄旁顯示格式的說明 |
 | 密碼不符合組成規則 | 擋下送出，密碼欄旁顯示規則的說明 |
 | 確認密碼與密碼不一致 | 擋下送出，確認密碼欄旁顯示不一致的說明 |
-| Email 已經有人使用 | **畫面不得顯示任何不同**——一律是「驗證信已寄出」；那個 Email 收到的是一封說明已有帳號的信 |
+| Email 已經有人使用 | **畫面不得顯示任何不同**——一律是「驗證信已寄出」；那個 Email 收到的是一封說明已有帳號的信<mark>；帳號停用中或只用 Google 登入也一樣</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
 | 姓名超過 100 字 | 擋下，姓名欄旁顯示長度的說明 |
 | 送出表單 | **不建立帳號**；帳號只在驗證連結被點過之後才建立 |
 | 正在送出中 | 送出按鈕停用並顯示進行中的指示，只會送出一次 |
 | 註冊成功後 | 四個欄位都停用，不能再改 |
 | 使用者想選自己的系統角色 | 畫面上沒有這個選項；一律是平台成員 |
-| <mark>這個部署沒有設定寄信服務</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>不顯示註冊表單，改顯示說明卡；任何繞過畫面的送出一律拒絕，不建立帳號、不記待驗證的請求，結果是「目前不開放自行註冊」</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> |
+| 這個部署沒有設定寄信服務 | 不顯示註冊表單，改顯示說明卡；任何繞過畫面的送出一律拒絕，不建立帳號、不記待驗證的請求，結果是「目前不開放自行註冊」 |
+| <mark>同一個 Email 這一小時內已經送出過 5 次</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | 不寄信；畫面照樣顯示「驗證信已寄出」，不說明被擋，不論那個 Email 有沒有帳號 |
+| <mark>平台當下無法受理寄出驗證信</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | 顯示「平台暫時沒有回應，請稍後再試。」，四欄內容保留；不論那個 Email 有沒有帳號都是這一句 |
+| <mark>驗證連結寄出超過 30 分鐘、已經用過，或同一個 Email 之後又送出過一次</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | 連結無法使用：顯示「連結無法使用，請重新申請」與「重新註冊」，不建立帳號 |
+| <mark>點驗證連結時那個 Email 已經有帳號</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | 視同連結無法使用，不建立第二個帳號 |
+| <mark>帳號已經用某一封驗證連結建立</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | 這個 Email 其餘的驗證連結全部無法使用 |
 
 ## 邊界情況（Edge Case）
 
@@ -268,11 +290,21 @@ import Spec0102RegisterFlow from '@notes/components/spec-01-02-register-flow'
 | 送出後平台沒有回應 | 顯示一句可以重試的說明；四欄的內容都還在，使用者可以重試 |
 | 瀏覽器不讓平台記住語言，或記住的值不是兩種語言之一 | 當成繁體中文，不出現錯誤畫面 |
 | 兩個人幾乎同時用同一個 Email 送出 | 兩邊看到的都是同一句「驗證信已寄出」；帳號最多只會建立一個，而那要等其中一個連結被點過 |
-| <mark>這個部署沒有設定寄信服務，直接開註冊網址</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>顯示說明卡，沒有表單</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> |
-| <mark>沒有設定寄信服務時在說明卡上切換語言</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>說明卡的文字跟著換，不會消失</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> |
-| <mark>沒有設定寄信服務時，已經登入的人開註冊頁</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>直接前往儀表板，不顯示說明卡</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> |
-| <mark>先寄出驗證信、寄信服務後來被拿掉，使用者才點信裡的連結</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>連結照常可用，帳號建立並進入儀表板</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> |
-| <mark>沒有設定寄信服務時，有人繞過畫面直接送出註冊</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>被拒絕，結果是「目前不開放自行註冊」；沒有建立帳號，也沒有待驗證的請求</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> |
+| 這個部署沒有設定寄信服務，直接開註冊網址 | 顯示說明卡，沒有表單 |
+| 沒有設定寄信服務時在說明卡上切換語言 | 說明卡的文字跟著換，不會消失 |
+| 沒有設定寄信服務時，已經登入的人開註冊頁 | 直接前往儀表板，不顯示說明卡 |
+| 先寄出驗證信、寄信服務後來被拿掉，使用者才點信裡的連結 | 連結照常可用，帳號建立並進入儀表板 |
+| 沒有設定寄信服務時，有人繞過畫面直接送出註冊 | 被拒絕，結果是「目前不開放自行註冊」；沒有建立帳號，也沒有待驗證的請求 |
+| <mark>註冊頁開啟時讀不到這個部署有沒有設定寄信服務</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | 先顯示註冊表單；送出時才判斷，有設定就照常寄信，沒有設定就被拒絕、卡片換成說明卡 |
+| <mark>同一個 Email 在一小時內送出第 6 次</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | 畫面照樣顯示「驗證信已寄出」，但這一次沒有寄信 |
+| <mark>驗證信交給平台寄出之後，最後沒有寄到</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | 平台不另外通知，畫面維持「驗證信已寄出」；使用者可以再送出一次 |
+| <mark>同一個 Email 送出兩次，使用者點第一封信的連結</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | 連結無法使用，按鈕是「重新註冊」；只有第二封的連結能用 |
+| <mark>送出時還沒有帳號，點連結前那個 Email 已經有了帳號（例如管理員先邀請了他）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | 連結無法使用，不建立帳號 |
+| <mark>已經登入的人點驗證連結</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | 照常處理；連結可用時帳號建立，新帳號的登入取代目前的登入並進入儀表板 |
+| <mark>檢查驗證連結時平台沒有回應</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | 顯示「平台暫時沒有回應，請稍後再試。」與「重試」；點「重試」再檢查一次同一個連結 |
+| <mark>按「重試」之後平台仍然沒有回應</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | 停在原本的畫面，「重試」恢復可按 |
+| <mark>按「重試」時連結已經不能用（例如剛好過了 30 分鐘）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | 顯示連結無法使用的面板與「重新註冊」 |
+| <mark>平台沒有回應時使用者重新整理這一頁</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | 不會再檢查同一個連結；要重試只能按「重試」或回信裡再點一次 |
 
 ## 驗收標準
 
@@ -311,21 +343,50 @@ import Spec0102RegisterFlow from '@notes/components/spec-01-02-register-flow'
 | 點返回登入 | 使用者在註冊頁 | 點「返回登入」 | 前往登入頁 |
 | 送出後平台沒有回應 | 四欄都已填妥 | 點「建立帳號」後平台沒有回應 | 顯示一句可以重試的說明，四欄的內容都還在 |
 | 兩人同時用同一個 Email 註冊 | 兩位使用者幾乎同時用同一個 Email 送出 | 兩邊都點「建立帳號」 | 兩邊看到的都是「驗證信已寄出」；帳號最多只建立一個 |
-| 沒有設定寄信服務時註冊頁顯示說明卡 | <mark>這個部署沒有設定寄信服務</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>開啟註冊頁</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>顯示標題「目前不開放自行註冊」、說明「這個 Label Suite 還沒有設定寄信服務，無法寄出驗證信，所以暫停自行註冊。」、提示「需要帳號的話，請聯絡系統管理員為你建立帳號。」與主要按鈕「回到登入」</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> |
-| 說明卡上沒有註冊表單 | <mark>這個部署沒有設定寄信服務</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>開啟註冊頁查看整張卡片</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>沒有姓名、Email、密碼、確認密碼四欄，也沒有「建立帳號」按鈕</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> |
-| 說明卡點回到登入 | <mark>這個部署沒有設定寄信服務，使用者在說明卡</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>點「回到登入」</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>前往登入頁</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> |
-| 說明卡的文字隨語言切換 | <mark>這個部署沒有設定寄信服務，目前是繁體中文</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>點語言切換</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>標題、說明、提示與按鈕都變成英文，說明卡沒有消失</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> |
-| 沒有設定寄信服務時繞過畫面的註冊被拒絕 | <mark>這個部署沒有設定寄信服務</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>不經過註冊畫面直接送出一筆註冊</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>被拒絕、結果是「目前不開放自行註冊」，沒有建立帳號，也沒有待驗證的請求</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> |
-| 沒有設定寄信服務時已登入者開註冊頁前往儀表板 | <mark>這個部署沒有設定寄信服務，使用者已登入</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>開啟註冊頁</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>直接前往儀表板，不顯示說明卡</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> |
-| 有設定寄信服務時註冊頁照舊 | <mark>這個部署有設定寄信服務</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>開啟註冊頁</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>顯示四個欄位與「建立帳號」，沒有說明卡</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> |
-| 寄信服務後來被拿掉時已寄出的連結仍可用 | <mark>使用者已收到驗證信，之後這個部署不再設定寄信服務</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>點信裡還可用的連結</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> | <mark>帳號建立完成並進入儀表板</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup> |
+| 沒有設定寄信服務時註冊頁顯示說明卡 | 這個部署沒有設定寄信服務 | 開啟註冊頁 | 顯示標題「目前不開放自行註冊」、說明「這個 Label Suite 還沒有設定寄信服務，無法寄出驗證信，所以暫停自行註冊。」、提示「需要帳號的話，請聯絡系統管理員為你建立帳號。」與主要按鈕「回到登入」 |
+| 說明卡上沒有註冊表單 | 這個部署沒有設定寄信服務 | 開啟註冊頁查看整張卡片 | 沒有姓名、Email、密碼、確認密碼四欄，也沒有「建立帳號」按鈕 |
+| 說明卡點回到登入 | 這個部署沒有設定寄信服務，使用者在說明卡 | 點「回到登入」 | 前往登入頁 |
+| 說明卡的文字隨語言切換 | 這個部署沒有設定寄信服務，目前是繁體中文 | 點語言切換 | 標題、說明、提示與按鈕都變成英文，說明卡沒有消失 |
+| 沒有設定寄信服務時繞過畫面的註冊被拒絕 | 這個部署沒有設定寄信服務 | 不經過註冊畫面直接送出一筆註冊 | 被拒絕、結果是「目前不開放自行註冊」，沒有建立帳號，也沒有待驗證的請求 |
+| 沒有設定寄信服務時已登入者開註冊頁前往儀表板 | 這個部署沒有設定寄信服務，使用者已登入 | 開啟註冊頁 | 直接前往儀表板，不顯示說明卡 |
+| 有設定寄信服務時註冊頁照舊 | 這個部署有設定寄信服務 | 開啟註冊頁 | 顯示四個欄位與「建立帳號」，沒有說明卡 |
+| 寄信服務後來被拿掉時已寄出的連結仍可用 | 使用者已收到驗證信，之後這個部署不再設定寄信服務 | 點信裡還可用的連結 | 帳號建立完成並進入儀表板 |
+| 讀不到寄信設定時先顯示表單 | <mark>註冊頁開啟時讀不到這個部署有沒有設定寄信服務</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>開啟註冊頁</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>顯示四個欄位與「建立帳號」，沒有說明卡</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 讀不到寄信設定而部署沒有寄信服務時送出被拒 | <mark>註冊頁開啟時沒讀到寄信設定，這個部署其實沒有設定寄信服務，四欄已填妥</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點「建立帳號」</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>沒有寄信也沒有建立帳號，卡片換成「目前不開放自行註冊」說明卡</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 同一個 Email 每小時第六次不寄信 | <mark>同一個 Email 在這一小時內已經送出過 5 次</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>再送出一次</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>畫面顯示「驗證信已寄出」，但這一次沒有寄出任何信</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 超過上限時已有帳號的 Email 看不出差別 | <mark>送出的 Email 已經有人使用，而且這一小時內已經送出過 5 次</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>再送出一次</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>畫面與沒有帳號的 Email 超過上限時相同，都是「驗證信已寄出」，也都沒有寄信</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 停用中的帳號也收到已有帳號的信 | <mark>送出的 Email 屬於一個停用中的帳號</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點「建立帳號」</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>畫面顯示「驗證信已寄出」；那個 Email 收到說明已有帳號的信，不是驗證連結</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 只用 Google 登入的帳號也收到已有帳號的信 | <mark>送出的 Email 屬於一個只用 Google 登入、沒有密碼的帳號</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點「建立帳號」</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>畫面顯示「驗證信已寄出」；那個 Email 收到說明已有帳號的信，不是驗證連結</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 驗證信同時有中文與英文 | <mark>介面語言是英文的訪客用沒有帳號的 Email 送出註冊</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>打開收到的驗證信</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>信裡同時有中文與英文</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 已有帳號的信同時有中文與英文 | <mark>介面語言是繁體中文的訪客用已有帳號的 Email 送出註冊</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>打開收到的信</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>信裡同時有中文與英文</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 無法受理寄信時顯示平台沒有回應 | <mark>四欄已填妥，平台當下無法受理寄出驗證信</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點「建立帳號」</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>顯示「平台暫時沒有回應，請稍後再試。」，四欄的內容都還在</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 無法受理寄信時已有帳號的 Email 看不出差別 | <mark>送出的 Email 已經有人使用，平台當下無法受理寄信</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點「建立帳號」</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>顯示同一句「平台暫時沒有回應，請稍後再試。」，四欄的內容都還在</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 英文介面的平台沒有回應顯示英文那句 | <mark>介面語言是英文，四欄已填妥</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點「建立帳號」後平台沒有回應</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>顯示 `The platform is not responding. Please try again later.`</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 信最後寄不到時不另外通知 | <mark>送出成功，驗證信最後沒有寄到</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>使用者繼續停在註冊頁</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>畫面維持「驗證信已寄出」，沒有其他通知</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 驗證連結有效期三十分鐘 | <mark>驗證信寄出已超過 30 分鐘</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點信裡的連結</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>顯示「連結無法使用，請重新申請」與「重新註冊」，沒有建立帳號</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 同一個驗證連結點兩次 | <mark>已經用這個連結建立了帳號</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>再點同一個連結</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>顯示連結無法使用的面板</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 再送出讓先前的驗證連結作廢 | <mark>同一個 Email 送出過兩次</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點第一封信的連結</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>顯示連結無法使用的面板，沒有建立帳號</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 帳號建立後同一個 Email 的其他連結都不能用 | <mark>帳號已經用一封驗證信的連結建立</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點這個 Email 先前收到的另一封驗證信的連結</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>顯示連結無法使用的面板</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 點連結時那個 Email 已經有帳號 | <mark>送出註冊後、點連結前，那個 Email 已經有了帳號</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點信裡還沒過期的連結</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>顯示連結無法使用的面板，沒有建立第二個帳號</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 從失效面板重新註冊 | <mark>畫面上顯示連結無法使用的面板</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點「重新註冊」</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>前往註冊頁</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 失效面板的按鈕隨語言切換 | <mark>畫面上顯示連結無法使用的面板，目前是繁體中文</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點語言切換</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>按鈕變成 `Sign up again`</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 已登入者點驗證連結照常建立帳號 | <mark>使用者已經用另一個帳號登入，收到的驗證連結還可用</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點信裡的連結</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>帳號建立，新帳號的登入取代原本的登入並進入儀表板</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 落地頁平台沒有回應時可以重試 | <mark>點了還可用的驗證連結，檢查連結時平台沒有回應</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>等待結果</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>顯示「平台暫時沒有回應，請稍後再試。」與「重試」</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 落地頁點重試再檢查一次 | <mark>落地頁顯示「重試」，平台已經恢復，連結還可用</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點「重試」</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>帳號建立並進入儀表板</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 重試中按鈕停用 | <mark>落地頁顯示「重試」</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點「重試」後再連點</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>「重試」已停用，只檢查一次</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 重試時連結已不能用 | <mark>落地頁顯示「重試」，連結已經過期</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點「重試」</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>顯示連結無法使用的面板與「重新註冊」</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 重試後平台仍沒有回應 | <mark>落地頁顯示「重試」，平台仍然沒有回應</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點「重試」</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>停在原本的畫面，「重試」恢復可按</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 重新整理不會重試 | <mark>落地頁因平台沒有回應而顯示「重試」</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>重新整理這一頁</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>不會再檢查同一個連結，沒有建立帳號</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
+| 落地頁沒有回應的文字隨語言切換 | <mark>落地頁顯示「重試」，目前是繁體中文</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>點語言切換</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | <mark>副標變成 `Link not yet confirmed`、按鈕變成 `Try again`</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> |
 | 桌機能完整操作註冊頁 | 使用者在桌機 | 開啟註冊頁並操作 | 看得完整、點得到每一個控制項，沒有重疊、遮擋或左右滑動 |
 | 平板能完整操作註冊頁 | 使用者在平板 | 開啟註冊頁並操作 | 同上 |
 | 手機能完整操作註冊頁 | 使用者在手機 | 開啟註冊頁並操作 | 同上，卡片內的欄位、按鈕與文字都沒有被擠壓 |
 
 ## 待釐清
 
-**沒有未決問題。** 這一頁的十題全部定案：5 條來自來源自己**釘了日期的釐清紀錄**與 PRD、**Q1、Q2、Q3、Q4 於 2026-11-09 由維護者裁定**，<mark>Q10 於 2026-11-26 由維護者裁定</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>，都在[§已確認決議](#已確認決議)。題號**只增不重排**，所以後續若有新題目從 Q11 起算。
+**沒有未決問題。** 這一頁的二十一題全部定案：5 條來自來源自己**釘了日期的釐清紀錄**與 PRD、**Q1、Q2、Q3、Q4 於 2026-11-09 由維護者裁定**，Q10 於 2026-11-26 由維護者裁定，<mark>Q11–Q21 於 2026-11-28 由維護者裁定</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>，都在[§已確認決議](#已確認決議)。題號**只增不重排**，所以後續若有新題目從 Q22 起算。
+
+<mark>**與 prototype 的差異（規則與畫面都已定案）**：[§規格 › 註冊成功](#註冊成功)第 7–9 條的「重試」與「連結尚未確認」那一個狀態，prototype 的驗證連結落地頁（`design/prototype/pages/account/verify-email.html`）還沒有；畫面已由維護者 2026-11-28 看過 [artifact](https://claude.ai/artifact/AhRUHj8rAjWTJZuEEipLCN) 後核可（[§已確認決議](#已確認決議) Q21），prototype 另行補上，不在本頁。</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>
 
 ## 已確認決議
 
@@ -421,10 +482,100 @@ import Spec0102RegisterFlow from '@notes/components/spec-01-02-register-flow'
 > 6. 範圍：只管註冊；換 Email 在沒有寄信服務時的行為另開 [#704](https://github.com/label-suite/label-suite/issues/704)。
 > 來源：[Issue #683](https://github.com/label-suite/label-suite/issues/683)
 
+### Q11. 驗證連結能用多久？什麼時候作廢？（已定案，維護者裁定 2026-11-28）
+
+- [x] **比照 [規格 01-03](./03-reset-password.mdx#已確認決議) Q1 與 Q7**：30 分鐘、只能用一次；同一個 Email 再送出會讓先前的連結作廢，只有最新那一封能用；帳號建立之後，這個 Email 其餘的驗證連結全部作廢
+- [ ] 另訂一個效期
+
+> 理由：註冊的驗證連結與重設密碼的連結是同一種一次性連結，失效的畫面也共用同一句（[§註冊成功](#註冊成功)），規則跟著一致，使用者不必記兩套。
+> 來源：[Issue #723](https://github.com/label-suite/label-suite/issues/723)（維護者 2026-11-28 逐題裁定，見該 Issue 的「維護者裁定」檢查點）
+
+### Q12. 「已有帳號」包含哪些帳號？（已定案，維護者裁定 2026-11-28）
+
+- [x] **一律寄「已有帳號」的信**，不區分帳號是否停用、是否只用 Google 登入
+- [ ] 依帳號狀態寄不同的信
+
+> 理由：信裡的內容若隨帳號狀態不同，收得到信的人就能從信判斷帳號的狀態；一律同一封，不透露帳號狀態。
+> 來源：[Issue #723](https://github.com/label-suite/label-suite/issues/723)（維護者 2026-11-28 逐題裁定，見該 Issue 的「維護者裁定」檢查點）
+
+### Q13. 點驗證連結時那個 Email 已經有帳號怎麼辦？（已定案，維護者裁定 2026-11-28）
+
+- [x] **視為連結無法使用**，不建立帳號
+- [ ] 改成登入那個既有帳號
+
+> 理由：送出到點連結之間，那個 Email 可能已經由別的途徑建立帳號（例如管理員邀請）；同一個 Email 只能有一個帳號。
+> 來源：[Issue #723](https://github.com/label-suite/label-suite/issues/723)（維護者 2026-11-28 逐題裁定，見該 Issue 的「維護者裁定」檢查點）
+
+### Q14. 同一個 Email 能送出幾次註冊？（已定案，維護者裁定 2026-11-28）
+
+- [x] **每小時 5 次**；超過的那幾次不寄信，畫面照樣顯示「驗證信已寄出」，不說明被擋
+- [ ] 不限次數
+
+> 理由：沒有上限的話，任何人都能用註冊頁對某個信箱反覆寄信。數字與 [規格 01-05 §登入與申請的嘗試次數](./05-login-state.mdx#登入與申請的嘗試次數) 的申請重設密碼一致，並列進那一張表；不說明被擋，是因為「被擋」本身就透露這個 Email 最近被註冊過。
+> 來源：[Issue #723](https://github.com/label-suite/label-suite/issues/723)（維護者 2026-11-28 逐題裁定，見該 Issue 的「維護者裁定」檢查點）
+
+### Q15. 已經登入的人點驗證連結會怎樣？（已定案，維護者裁定 2026-11-28）
+
+- [x] **照常處理**：連結可用時帳號照樣建立，新帳號的登入取代目前的登入；驗證連結落地的那一頁不因為已經登入就把人帶走
+- [ ] 先要求登出
+
+> 理由：收到驗證信的人可能在同一台裝置上還登入著別的帳號；連結是他自己剛申請的，擋下來只會讓他多一道手續。
+> 來源：[Issue #723](https://github.com/label-suite/label-suite/issues/723)（維護者 2026-11-28 逐題裁定，見該 Issue 的「維護者裁定」檢查點）
+
+### Q16. 驗證信與「已有帳號」的信用什麼語言？（已定案，維護者裁定 2026-11-28）
+
+- [x] **一律中英雙語**，不看使用者當時的介面語言；兩種信的內容由平台組成，不在本頁定義
+- [ ] 依使用者送出時的介面語言
+
+> 理由：兩種信的內容必須看不出差別以外的任何資訊；固定雙語，信件的語言就不會因人而異。
+> 來源：[Issue #723](https://github.com/label-suite/label-suite/issues/723)（維護者 2026-11-28 逐題裁定，見該 Issue 的「維護者裁定」檢查點）
+
+### Q17. 驗證信寄不出去時使用者看到什麼？（已定案，維護者裁定 2026-11-28）
+
+- [x] **平台當下無法受理寄信 → 顯示可以重試的「平台沒有回應」說明（字面見 Q18），不論那個 Email 有沒有帳號都一樣；信交給平台寄出之後最後失敗 → 不通知，畫面維持「驗證信已寄出」**
+- [ ] 最後失敗時另外通知使用者
+
+> 理由：兩條路徑看起來必須一樣，否則畫面就透露了 Email 的狀態；最後失敗時沒有辦法在不透露帳號狀態的前提下通知，而使用者沒收到信可以再送出一次。
+> 來源：[Issue #723](https://github.com/label-suite/label-suite/issues/723)（維護者 2026-11-28 逐題裁定，見該 Issue 的「維護者裁定」檢查點）
+
+### Q18. 「平台沒有回應」那一句的字面是什麼？（已定案，維護者裁定 2026-11-28）
+
+- [x] **全站統一用 [規格 01-01](./01-login.mdx#已確認決議) Q13 的那一句**：中文「平台暫時沒有回應，請稍後再試。」、英文 `The platform is not responding. Please try again later.`
+- [ ] 註冊另訂一句
+
+> 理由：同一件事在不同頁用同一句，使用者一看就懂。
+> 來源：[Issue #723](https://github.com/label-suite/label-suite/issues/723)（維護者 2026-11-28 逐題裁定，見該 Issue 的「維護者裁定」檢查點）
+
+### Q19. 連結無法使用的面板上，按鈕寫什麼？（已定案，維護者裁定 2026-11-28）
+
+- [x] **「重新註冊」**，英文 `Sign up again`；點它回註冊頁
+- [ ] 沿用 01-03 的「重新申請」
+
+> 理由：面板上的說明與 01-03 共用同一句，但這裡要回去的是註冊頁，按鈕寫清楚去哪裡。同一次裁定也要求修正 §Q&A 裡把「送出成功」寫成「帳號已建立」的舊措辭（只改文字）。
+> 來源：[Issue #723](https://github.com/label-suite/label-suite/issues/723)（維護者 2026-11-28 逐題裁定，見該 Issue 的「維護者裁定」檢查點）
+
+### Q20. 註冊頁開啟時讀不到這個部署有沒有設定寄信服務，要顯示什麼？（已定案，維護者裁定 2026-11-28）
+
+- [x] **先顯示註冊表單**；送出時才判斷，沒有設定寄信服務就拒絕，畫面換成說明卡
+- [ ] 先顯示說明卡
+
+> 理由：送出時的判斷本來就一定會做（[§規格 › 註冊頁](#註冊頁)第 9 條），開頁時讀不到只影響畫面先顯示哪一個；先顯示表單，有設定寄信服務的部署不會因為一時讀不到就擋掉註冊。
+> 來源：[Issue #723](https://github.com/label-suite/label-suite/issues/723)（維護者 2026-11-28 逐題裁定，見該 Issue 的「維護者裁定」檢查點）
+
+### Q21. 驗證連結落地的那一頁檢查連結時平台沒有回應，要顯示什麼？（已定案，維護者裁定 2026-11-28）
+
+- [x] **顯示 Q18 那一句，加一顆「重試」**；點它用同一個連結再檢查一次，檢查中按鈕停用；結果依連結可用、不能用、仍無回應分別進入儀表板、失效面板或停在原畫面；重新整理不能重試
+- [ ] 只顯示那一句
+
+> 理由：連結本身可能還能用，只是平台一時沒有回應；給使用者一顆重試，不必回信箱再點一次。
+> 畫面：維護者 2026-11-28 看過[畫面 artifact](https://claude.ai/artifact/AhRUHj8rAjWTJZuEEipLCN)後核可，含卡片標題沿用「完成註冊」、副標「連結尚未確認」（`Link not yet confirmed`）與英文按鈕 `Try again`；prototype 還沒有這顆按鈕，見[§待釐清](#待釐清)。
+> 來源：[Issue #723](https://github.com/label-suite/label-suite/issues/723)（維護者 2026-11-28 逐題裁定，見該 Issue 的「維護者裁定」檢查點）
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#723](https://github.com/label-suite/label-suite/issues/723) | 2026-11-28 | 頁首、§使用角色、§業務流程（開啟註冊頁 A1、送出註冊表單 A1／E2／E3、用驗證連結完成註冊 A1／E1／E2，流程圖的 prompt 同步）、§規格（註冊頁第 10 條、填寫與送出第 12 條與一條附註、驗證信已寄出第 2／4／5 條與信件語言、註冊成功第 3–9 條、按鈕與沒有回應時的文案）、§卡控機制、§邊界情況、§驗收標準、§待釐清、§已確認決議、§Q&A | 驗證連結沒有效期與作廢規則；送出次數不設上限；「已有帳號」的範圍、點連結時已有帳號、已登入者點連結、信件語言、寄信失敗、讀不到寄信設定、落地頁沒有回應都沒有定義；失效面板的按鈕沒有字面；§驗證信已寄出 寫「本頁沒有定義連結能撐多久」；§Q&A 把送出成功寫成帳號已建立 | **新增 Q11–Q21**：連結 30 分鐘、單次，再送出作廢舊連結、帳號建立後其餘作廢（Q11）；停用中與只用 Google 的帳號一律寄已有帳號的信（Q12）；點連結時已有帳號視為無法使用（Q13）；同一 Email 每小時 5 次、超過靜默不寄（Q14，01-05 的表同步加一列）；已登入者照常處理（Q15）；兩種信一律中英雙語（Q16）；無法受理寄信時顯示「平台暫時沒有回應，請稍後再試。」、最後寄不到不通知（Q17、Q18）；按鈕「重新註冊」（Q19）；讀不到寄信設定先顯示表單（Q20）；落地頁沒有回應時加「重試」、重新整理不能重試（Q21，畫面經維護者 2026-11-28 看過 artifact 核可；prototype 尚未補上，差異記在§待釐清）。補卡控 5 列、邊界 10 列、Scenario 27 條。**不改規則的修正**（不加標示）：§驗證信已寄出 那句「本頁沒有定義連結能撐多久」改成指向§註冊成功；§Q&A 一題的標題與內容改成「顯示驗證信已寄出後」。另清掉上一輪（#683）的變更標示；業務流程圖的 prompt 已更新、元件待重新生成 | Q11–Q21（維護者裁定 2026-11-28） |
 | [#683](https://github.com/label-suite/label-suite/issues/683) | 2026-11-26 | 頁首、§目標、§使用角色、§業務流程（新增「開啟註冊頁」，送出註冊表單的前置條件）、§規格（註冊頁、填寫與送出的前提）、§卡控機制、§邊界情況、§驗收標準、§待釐清、§已確認決議 | 這個部署沒有設定寄信服務時，註冊頁照樣顯示表單、送出後卡在「驗證信已寄出」而帳號永遠建不起來；登入頁的註冊入口沒有條件 | **新增 Q10**：沒有設定寄信服務時關閉自行註冊。註冊頁不顯示表單、改顯示說明卡（標題「目前不開放自行註冊」、說明、提示與「回到登入」）；繞過畫面的送出一律拒絕、不建立帳號、不記待驗證的請求；已寄出的驗證連結仍可用；Google 不受影響；只管註冊。補卡控 1 列、邊界 5 列、Scenario 8 條。**另清掉上一輪（#291）的變更標示**，業務流程圖的 prompt 加上新的一段「開啟註冊頁」 | Q10（維護者裁定 2026-11-26） |
 | [#638](https://github.com/label-suite/label-suite/issues/638) | 2026-11-25 | §規格、§資料欄位、§業務流程的連結、§已確認決議 Q1 與 Q3 的條號、附錄 | §規格 依功能面向切成 10 個 `###`（註冊頁的內容、填寫與送出、欄位檢查與錯誤、密碼規則、驗證信已寄出、註冊成功、密碼的顯示與隱藏、導向其他頁面、語言切換、不同螢幕寬度的呈現），註冊頁的 prototype 嵌了 9 次；正文夾著演變說明（「原本的『Email 已被使用』那一段不存在了」、Q4 取代原本的 Q6、PR #301 何時落地、兩段文案「來源沒有，由維護者 2026-11-12 裁定」）；同一條規則重述時再引 Q1、Q4 | 依使用者任務合成 6 個 `###`：**註冊頁**（併入註冊頁的內容、導向其他頁面）、**填寫與送出**（併入欄位檢查與錯誤、密碼規則、密碼的顯示與隱藏）、驗證信已寄出、註冊成功、語言切換、不同螢幕寬度的呈現；註冊頁的 prototype 只在 §規格 開頭嵌一次，驗證連結落地頁在 §註冊成功 開頭嵌一次。演變說明移出正文：Q4 取代 Q6 由 Q4 與 Q6 承載，「Email 已被使用」那一段為何拿掉由 Q1 的理由承載，PR #301 與兩段文案的裁定日期由 #297、#291 兩列承載；§註冊成功 那句和 Q2 理由逐字相同的理由句改由 Q2 的理由承載；決議引用只留在規則第一次出現的地方；§已確認決議 原本就依題號排序。舊錨點 `#註冊頁的內容`、`#欄位檢查與錯誤`、`#密碼規則`、`#密碼的顯示與隱藏`、`#導向其他頁面` 不再存在，連進來的頁面已改連新錨點 | **無新決議，規則一條未改** |
 | [#415](https://github.com/label-suite/label-suite/issues/415) | 2026-11-18 | §使用角色 | 角色、權限與條件寫成條列 | 改成正典的三欄表格（角色／這一頁能做什麼／PRD §權限矩陣的上限），條件、理由與跨頁連結移到表格下方的條列。第三欄是**新增的資訊**：逐列指出 PRD §權限矩陣 的哪一列，對不到的寫出原因。形狀依 `spec-writing` 範本（[PR #417](https://github.com/label-suite/label-suite/pull/417)） | **無新決議，條文一字未改** |
@@ -448,11 +599,11 @@ import Spec0102RegisterFlow from '@notes/components/spec-01-02-register-flow'
 :::
 
 :::tip{title="為什麼沒有設定寄信服務就不開放自行註冊？" collapsible}
-<mark>驗證要靠寄信，沒有寄信服務就沒有驗證。訪客是陌生人，部署者沒辦法把伺服器紀錄裡的連結轉給他；照常開放只會讓訪客看到「驗證信已寄出」卻永遠註冊不成。所以這種部署只能由系統管理員邀請，邀請的連結由部署者從紀錄轉交（見 [規格 06-01 §已確認決議](../06-admin/01-user-management.mdx#已確認決議) Q9）。</mark><sup>[#683](https://github.com/label-suite/label-suite/issues/683)</sup>
+驗證要靠寄信，沒有寄信服務就沒有驗證。訪客是陌生人，部署者沒辦法把伺服器紀錄裡的連結轉給他；照常開放只會讓訪客看到「驗證信已寄出」卻永遠註冊不成。所以這種部署只能由系統管理員邀請，邀請的連結由部署者從紀錄轉交（見 [規格 06-01 §已確認決議](../06-admin/01-user-management.mdx#已確認決議) Q9）。
 :::
 
-:::tip{title="為什麼註冊成功後要把欄位停用？" collapsible}
-成功訊息顯示之後還有一段導向的時間。那段時間裡欄位如果還能改，使用者會以為自己還在編輯、改了有效，但帳號其實已經用剛才送出的內容建好了。停用欄位讓畫面和事實一致。
+:::tip{title="為什麼顯示「驗證信已寄出」之後要把欄位停用？" collapsible}
+送出已經完成，驗證信用的是剛才送出的內容。那時欄位如果還能改，使用者會以為自己還在編輯、改了有效，但點信裡的連結時，帳號仍是用送出那一刻的內容建立的。停用欄位讓畫面和事實一致。
 :::
 
 ## 附錄：舊編號對照
