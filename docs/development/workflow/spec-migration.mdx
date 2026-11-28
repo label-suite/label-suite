@@ -50,7 +50,7 @@ tags: [規格, 搬移, PR, CI]
   **連帶不等於夾帶**，而且這一條有程序掛勾（比照上面規則文件那條）：**`design/system/` 的每一處改動都要在 PR body 逐一列出，並寫明它屬於上面哪一種**。合併閘第 2 條是純路徑比對，`design/system/` 一進清單就機械上全部通過。**不得夾帶與這次條文改動無關的 `design/system/` 改寫**——那是設計系統 PR。
   **反過來不成立**：設計系統 PR 不因此可以動 `docs/`。
 - **程式 PR 的範圍就是那一個 change 的 `tasks.md`。** 它由 `label-suite-sdd` 的全流程產出，所以同一張 PR 裡會有程式、該 change 的 spec delta，以及 `ops` 的歸檔改動——`openspec/config.yaml` 要求歸檔與程式進同一張 PR，`AGENTS.md` §SDD Workflow 也寫明 main 不留「合併了但沒歸檔」的 change，所以那三樣是同一個目的，不是夾帶。
-  **不得夾帶 `tasks.md` 沒列的改動**——`AGENTS.md` §SDD Workflow 把 "work outside the scope of `tasks.md`" 列為要停下來的故障之一。畫面改動另有關卡：動到 `design/prototype/` 或介面的 issue，要維護者看過 artifact 才移 Ready（§Ready gate），那道關卡在 Ready 之前，不在 PR 階段。
+  **不得夾帶 `tasks.md` 沒列的改動**——`AGENTS.md` §SDD Workflow 把 "work outside the scope of `tasks.md`" 列為要停下來的故障之一。畫面改動另有關卡：動到 `design/prototype/` 或介面的 issue，規格與 prototype 有落差時，落差要畫成 artifact、維護者看過才移 Ready（§Ready gate），那道關卡在 Ready 之前，不在 PR 階段。
 - **工具 PR 可以動 `docs/specs/`，但只限修掉新檢查在既有頁面上抓到的違規**，而且要在 PR body 逐一列出；**不得新增或改寫規格條文**，也不得為了讓檢查器有東西可驗而去改真正的規格頁（測試資料放 `scripts/tests/`）。
   原因在 CI：`specs` job 會在 **PR 分支上**跑 `node scripts/check-specs.mjs docs`，所以新檢查一加上去，既有頁面的違規就讓**那張工具 PR 自己**變紅；不在同一張修掉就過不了。判例 #149、#151、#152、#153 四張都是這個形狀。
 - **畫面修正 PR 可以動 `design/prototype/`，但那道關卡在 Ready 之前、不在 PR 階段**：規則本體寫在 `AGENTS.md` §Project Board and Dispatch 的 **Ready gate**，這裡不複述以免兩份漂移。要記住的是：**卡片沒有合法地走過那道關卡，就不會有這一類 PR**；畫 artifact 不等於改畫面的授權。
@@ -63,7 +63,7 @@ tags: [規格, 搬移, PR, CI]
 - 文件 PR 與流程圖 PR **不得動 `scripts/`、`package.json`、`.github/`**。搬移途中發現檢查器有缺陷時，開一張 `[Bug]` issue 與它對應的工具 PR 處理，不要夾帶。
 - **設計系統 PR 的 `design-*` skill 是連帶，不是夾帶**，而且有程序掛勾（比照下面規則文件那條）：**那兩個 skill 的每一處改動都要在 PR body 逐一列出，並寫明它服務的是同一個目的**。原因同樣是合併閘第 2 條只比對路徑——`.claude/skills/design-*` 同時落在流程設定 PR 的 `.claude/` 清單裡，機械上分不出來。只寫 skill、還沒產出 `design/system/` 的那一段（判例：#248 的第一段）仍然是流程設定 PR。
 - **任何一類都不准動的**：`docs/specs/00-prd.mdx`。要動 PRD 時回報並建議用 `prd-writing`（見[附錄 §非目標](#非目標)）。
-- **`design/prototype/` 只有畫面修正 PR 能動，而且要先過上面那道 artifact 關卡。** 文件 PR、流程圖 PR、工具 PR、流程設定 PR 與設計系統 PR 都不准動它：搬移期間畫面與規格不一致時列入待釐清（見[附錄 §非目標](#非目標)），不要順手改畫面。
+- **`design/prototype/` 只有畫面修正 PR 能動，而且要先過上面那道 Ready gate（有落差才要 artifact）。** 文件 PR、流程圖 PR、工具 PR、流程設定 PR 與設計系統 PR 都不准動它：搬移期間畫面與規格不一致時列入待釐清（見[附錄 §非目標](#非目標)），不要順手改畫面。
 
 ## 「已確認決議」的五種依據
 
@@ -339,7 +339,7 @@ ENOENT: no such file or directory, rename
 
 - 不寫技術設計、資料庫設計、API 設計、元件拆分（那是 OpenSpec 的 design 與 spec delta）。
 - 不改 `docs/specs/00-prd.mdx`（PRD 已定稿；要動 PRD 時回報並建議用 `prd-writing`）。
-- 搬移期間不改 `design/prototype/`；畫面與規格不一致時列入待釐清。**搬移結束後**，依維護者的決定改畫面是「畫面修正 PR」的事，見 [§PR 的變更範圍](#pr-的變更範圍)——那一類有一道 artifact 前置關卡。
+- 搬移期間不改 `design/prototype/`；畫面與規格不一致時列入待釐清。**搬移結束後**，依維護者的決定改畫面是「畫面修正 PR」的事，見 [§PR 的變更範圍](#pr-的變更範圍)——那一類有一道 Ready 前的比對關卡。
 - 不搬舊 repo 的技術規範（見[附錄的「不搬的來源」](#不搬的來源)）。
 - 不在這件事裡做實作，也不開 OpenSpec change。
 
@@ -639,3 +639,4 @@ ENOENT: no such file or directory, rename
 | 2026-11-20 | 文件 PR 可以同時動 `design/system/`，限兩種（修掉被打成假的斷言、把本次決議記成該頁的狀態註記），每一處都要在 PR body 列出並寫明是哪一種；反過來不成立（[§PR 的變更範圍](#pr-的變更範圍)） | 六類表只給 `AGENTS.md`／`CLAUDE.md` 連帶條款，`design/system/` 不在文件 PR 的清單裡，#472 一度掉在文件 PR 與設計系統 PR 之間 | 維護者口頭裁定（記錄於 [#496](https://github.com/label-suite/label-suite/issues/496)），判例 [#472](https://github.com/label-suite/label-suite/pull/472) |
 | 2026-11-20 | `.claude/settings.json` 的接線與 `.codex/` 算流程設定 PR 的連帶路徑，每一處都要在 PR body 列出並寫明服務的目的；兩份註冊必須同一張 PR 落地（[§PR 的變更範圍](#pr-的變更範圍)） | 六類表的 `.claude/` 只列 `agents/`、`skills/`、`commands/`，`.codex/` 在六類表出現 0 次，#111 的兩份 hook 註冊設定兩類都收不了 | 維護者裁定（記錄於 [#111](https://github.com/label-suite/label-suite/issues/111)） |
 | 2026-11-20 | 六類表新增**程式 PR**：`backend/`、`frontend/`、`e2e/`，連帶 `openspec/changes/<change>/` 與 `openspec/specs/`（[§PR 的變更範圍](#pr-的變更範圍)） | 六類表裡 `backend/`、`frontend/`、`e2e/` 出現 0 次，所以 `issue-dispatch` 收產品程式碼之後，合併閘的逐檔比對沒有可比的清單 | 維護者裁定，記錄於 [#525](https://github.com/label-suite/label-suite/issues/525) |
+| 2026-11-29 | Ready gate 改為先比對規格與 prototype，只有落差才畫 artifact 給維護者看（[§PR 的變更範圍](#pr-的變更範圍)） | 取代 2026-11-10 那列「每張改畫面的卡片都要畫 artifact」的關卡 | [#843](https://github.com/label-suite/label-suite/issues/843) |

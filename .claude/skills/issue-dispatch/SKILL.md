@@ -94,7 +94,7 @@ gh pr list --state all --search "${N}" --json number,title,state,headRefName
 
 拿不準屬於哪一類，就當作範圍外——**但碰 `backend/`、`frontend/`、`e2e/` 的一律歸 SDD 派工**，不因為它會改到畫面就改判範圍外。
 
-**實作畫面的 `frontend/` issue 歸 SDD 派工，不是範圍外。** 「範圍外」擋的是改 `design/` 底下那份設計來源，不是擋實作它的程式。畫面改動的那道關卡在 `AGENTS.md` 的 Ready gate——維護者看過 artifact 才移 Ready——卡片已經在 Ready，那道關卡就已經過了；這個 skill 不重判，也不替它畫 artifact。
+**實作畫面的 `frontend/` issue 歸 SDD 派工，不是範圍外。** 「範圍外」擋的是改 `design/` 底下那份設計來源，不是擋實作它的程式。畫面改動的那道關卡在 `AGENTS.md` 的 Ready gate（主 session 先比對規格與 prototype 並留下對照紀錄；有落差的部分要維護者看過 artifact 才移 Ready）——卡片已經在 Ready，那道關卡就已經過了；這個 skill 不重判，也不替它畫 artifact。
 
 ### 產品程式碼單的大小檢查
 
@@ -372,6 +372,7 @@ gh project item-edit --project-id PVT_kwDOEWdNqs4BoCOI --id "$ITEM" \
 | 2026-11-25 | 每個 Epic 移到 Done 之後，對它動過的程式跑一次架構審查：新開的審查者找新舊寫法並存、重複實作、模組互依，結果開成一張彙總 issue（工作項為 checkbox、放 Todo），由維護者決定拆哪些（[步驟 7](#步驟-7-合併) 的 §Epic 結束時的架構審查） | 只靠 lint 與單張 PR 的審查，沒有跨 PR 的整體檢查 | [#564](https://github.com/label-suite/label-suite/issues/564) |
 | 2026-11-27 | 合併前核對 issue 本文沒有未勾的項目、程式類核對覆蓋表上每個 `#N` 都有移交清單；程式類 PR 改了 `docs/` 時另以 `doc-writing` 步驟 5 審那一部分（[步驟 6](#步驟-6-審查與開-pr)、[步驟 7](#步驟-7-合併)） | 移交驗收由主 session 合併後臨時補記；程式類 PR 只派 `code-reviewer` | [#744](https://github.com/label-suite/label-suite/issues/744) |
 | 2026-11-27 | 產品程式碼單新認領前先數大小，超過 `AGENTS.md` Size gate 的門檻就不認領、留檢查點並跳過（[步驟 3](#步驟-3-分類) 的 §產品程式碼單的大小檢查） | 產品程式碼單不論大小都直接認領，一頁規格一張單、一個 PR | [#753](https://github.com/label-suite/label-suite/issues/753) |
+| 2026-11-29 | 改畫面的 issue 只有規格與 prototype 有落差時才要維護者看 artifact；完全一致由主 session 留對照紀錄後移 Ready（[步驟 5](#步驟-5-派工) 的畫面說明；`AGENTS.md` Ready gate） | 每張改畫面的 issue 都要維護者看過 artifact 才移 Ready | [#843](https://github.com/label-suite/label-suite/issues/843) |
 
 ## 附錄：與原 skill 的對照
 
