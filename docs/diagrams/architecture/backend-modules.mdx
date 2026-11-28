@@ -1,10 +1,10 @@
 ---
 title: '後端模組與基礎建設'
-description: 'main 上後端現在的樣子：每個業務模組的分層、Class 圖與主要 Sequence 圖，預定模組與 42 張資料表的歸屬，以及全站共用的基礎建設（app factory、請求管線、錯誤外層、correlation id、log、i18n、設定、資料庫、OpenAPI 匯出）與已知限制。'
+description: 'main 上後端現在的樣子：每個業務模組的分層、Class 圖與主要 Sequence 圖，預定模組與 43 張資料表的歸屬，以及全站共用的基礎建設（app factory、請求管線、錯誤外層、correlation id、log、i18n、設定、資料庫、OpenAPI 匯出）與已知限制。'
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-11-27'
+updatedAt: '2026-11-28'
 ---
 
 # 後端模組與基礎建設
@@ -35,7 +35,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | 模組 | 資料夾 | 端點（operationId） | 行為的契約 |
 | :--- | :--- | :--- | :--- |
 | [health](#health) | `app/modules/health/` | `getHealth`（`GET /api/v1/health`） | `openspec/specs/health-check/` |
-| [account](#account) | `app/modules/account/` | `getAuthOptions`、`createSession`、`getCurrentSession`、`createSessionRefresh`、`deleteCurrentSession`、`getGoogleAuthorization`、`createGoogleSession`（路徑以 `backend/openapi.json` 為準） | `openspec/specs/` 的 `account-login`、`login-session`、`auth-guard`、`csrf-protection`；Seeder 指令是 `user-management` |
+| [account](#account) | `app/modules/account/` | `getAuthOptions`、`createSession`、`getCurrentSession`、`createSessionRefresh`、`deleteCurrentSession`、`getGoogleAuthorization`、`createGoogleSession`、`createRegistration`、`createRegistrationVerification`（路徑以 `backend/openapi.json` 為準） | `openspec/specs/` 的 `account-login`、`login-session`、`auth-guard`、`csrf-protection`；Seeder 指令是 `user-management` |
 | [admin](#admin) | `app/modules/admin/` | 沒有：只提供權限矩陣給授權依賴，`router.py` 沒有路由、不掛進 app | `openspec/specs/` 的 `role-permission-matrix`；授權怎麼用它見 `permission-authorization` |
 
 還沒有程式的模組與每張資料表歸哪個模組，見 [§預定模組與資料表歸屬](#預定模組與資料表歸屬)。
@@ -55,13 +55,13 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 
 `health` 不變、沒有表。07 共用介面不設後端模組：07-01、07-02 不持有業務資料（[字典 §逐欄要記的九項](./data-table-dictionary.mdx#逐欄要記的九項)），07-03 是前端畫面；07-04 通知事件沒有表，見 [§待決](#待決) 第 1 列。
 
-### 42 張表的歸屬
+### 43 張表的歸屬
 
 字典的九個分組照下表併進模組；每張表只屬一個模組。
 
 | 字典分組 | 表數 | 模組 |
 | :--- | ---: | :--- |
-| `account` | 7 | `account` |
+| `account` | 8 | `account` |
 | `admin` | 5 | `admin` 4 張；`audit_events` 放 `app/core/` |
 | `dataset` | 5 | `dataset` |
 | `task`、`run`、`annotation`、`review`、`export`、`work` | 25 | `task` |
@@ -72,7 +72,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 - `run` 組字典寫「03 加 04」，03 與 04 同在 `task`，不必再分
 - `admin` 組字典對應「06 系統管理」；06-01 的程式放 `account`，它讀寫的 `users`、`account_password_token` 本來就在 `account` 組，`admin` 組的表不變
 
-:::note{title="逐表對照（42 張）" collapsible}
+:::note{title="逐表對照（43 張）" collapsible}
 
 | # | 表 | 字典分組 | 模組 |
 | ---: | :--- | :--- | :--- |
@@ -81,43 +81,44 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | 3 | `account_refresh_token` | account | account |
 | 4 | `account_password_token` | account | account |
 | 5 | `account_email_change_request` | account | account |
-| 6 | `account_notification_preference` | account | account |
-| 7 | `user_deletion_request` | account | account |
-| 8 | `audit_events` | admin | core |
-| 9 | `admin_role_permission` | admin | admin |
-| 10 | `admin_role_permission_version` | admin | admin |
-| 11 | `ai_runs` | admin | admin |
-| 12 | `ai_run_events` | admin | admin |
-| 13 | `dataset` | dataset | dataset |
-| 14 | `dataset_version` | dataset | dataset |
-| 15 | `dataset_import_batch` | dataset | dataset |
-| 16 | `dataset_item` | dataset | dataset |
-| 17 | `dataset_item_private` | dataset | dataset |
-| 18 | `task` | task | task |
-| 19 | `task_config_version` | task | task |
-| 20 | `task_guideline_version` | task | task |
-| 21 | `task_membership` | task | task |
-| 22 | `task_reviewer_roster_member` | task | task |
-| 23 | `task_run_cycle` | run | task |
-| 24 | `task_trial_round` | run | task |
-| 25 | `task_trial_iaa_result` | run | task |
-| 26 | `task_sample_snapshot` | run | task |
-| 27 | `task_run` | run | task |
-| 28 | `task_run_item` | run | task |
-| 29 | `task_annotation_assignment` | run | task |
-| 30 | `task_annotation_exclusion` | run | task |
-| 31 | `submission` | run | task |
-| 32 | `annotation_record` | annotation | task |
-| 33 | `annotation_history_event` | annotation | task |
-| 34 | `annotation_review_draft` | review | task |
-| 35 | `annotation_review_submission` | review | task |
-| 36 | `annotation_review_submission_revision` | review | task |
-| 37 | `annotation_review_decision` | review | task |
-| 38 | `annotation_arbitration_vote` | review | task |
-| 39 | `annotation_exception_resolution` | review | task |
-| 40 | `task_export` | export | task |
-| 41 | `task_export_run` | export | task |
-| 42 | `task_work_interval` | work | task |
+| 6 | `account_registration_request` | account | account |
+| 7 | `account_notification_preference` | account | account |
+| 8 | `user_deletion_request` | account | account |
+| 9 | `audit_events` | admin | core |
+| 10 | `admin_role_permission` | admin | admin |
+| 11 | `admin_role_permission_version` | admin | admin |
+| 12 | `ai_runs` | admin | admin |
+| 13 | `ai_run_events` | admin | admin |
+| 14 | `dataset` | dataset | dataset |
+| 15 | `dataset_version` | dataset | dataset |
+| 16 | `dataset_import_batch` | dataset | dataset |
+| 17 | `dataset_item` | dataset | dataset |
+| 18 | `dataset_item_private` | dataset | dataset |
+| 19 | `task` | task | task |
+| 20 | `task_config_version` | task | task |
+| 21 | `task_guideline_version` | task | task |
+| 22 | `task_membership` | task | task |
+| 23 | `task_reviewer_roster_member` | task | task |
+| 24 | `task_run_cycle` | run | task |
+| 25 | `task_trial_round` | run | task |
+| 26 | `task_trial_iaa_result` | run | task |
+| 27 | `task_sample_snapshot` | run | task |
+| 28 | `task_run` | run | task |
+| 29 | `task_run_item` | run | task |
+| 30 | `task_annotation_assignment` | run | task |
+| 31 | `task_annotation_exclusion` | run | task |
+| 32 | `submission` | run | task |
+| 33 | `annotation_record` | annotation | task |
+| 34 | `annotation_history_event` | annotation | task |
+| 35 | `annotation_review_draft` | review | task |
+| 36 | `annotation_review_submission` | review | task |
+| 37 | `annotation_review_submission_revision` | review | task |
+| 38 | `annotation_review_decision` | review | task |
+| 39 | `annotation_arbitration_vote` | review | task |
+| 40 | `annotation_exception_resolution` | review | task |
+| 41 | `task_export` | export | task |
+| 42 | `task_export_run` | export | task |
+| 43 | `task_work_interval` | work | task |
 
 `user_deletion_request`、`ai_runs`、`ai_run_events` 三張在字典是「提案」，歸屬未決，見 [§待決](#待決) 第 2 列；表中先照字典的分組放。
 
@@ -268,26 +269,28 @@ sequenceDiagram
 
 ## account
 
-帳號：登入（Email 與密碼、Google）、一段登入狀態的開始、延續與結束、之後每個模組共用的「目前是誰」判定所需的資料讀取，以及建立第一位 Seeder 管理員的初始化指令。七個端點的資源直接接在 `/api/v1` 後面（api-agent-rules A1 不插模組段）；規格依據是 01-01、01-05 與 06-01。
+帳號：登入（Email 與密碼、Google）、自行註冊（送出與點驗證連結）、一段登入狀態的開始、延續與結束、之後每個模組共用的「目前是誰」判定所需的資料讀取，以及建立第一位 Seeder 管理員的初始化指令。九個端點的資源直接接在 `/api/v1` 後面（api-agent-rules A1 不插模組段）；規格依據是 01-01、01-02、01-05 與 06-01。
 
 登入失敗鎖定還沒有（見 [§已知限制](#已知限制)）；插入點在 `PasswordLoginService.login` 正規化 Email 之後、查帳號之前。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| Router | `router.py` | 七個 handler：`get_auth_options`、`create_session`、`get_current_session`、`create_session_refresh`、`delete_current_session`、`get_google_authorization`、`create_google_session`。組 `SourceInfo`、發與清 cookie 一律經 `core.cookies.SessionCookies`、在兩個 `201` 回應加 `Location: /api/v1/current-session`；錯誤回應也要清 cookie 時，在接住後重丟的錯誤上設 `response_hook`（見 [§錯誤怎麼對到 envelope](#錯誤怎麼對到-envelope)） |
+| Router | `router.py` | 九個 handler：`get_auth_options`、`create_session`、`get_current_session`、`create_session_refresh`、`delete_current_session`、`get_google_authorization`、`create_google_session`、`create_registration`（`202`）、`create_registration_verification`。組 `SourceInfo`、發與清 cookie 一律經 `core.cookies.SessionCookies`、在三個建立登入狀態的 `201` 回應加 `Location: /api/v1/current-session`；錯誤回應也要清 cookie 時，在接住後重丟的錯誤上設 `response_hook`（見 [§錯誤怎麼對到 envelope](#錯誤怎麼對到-envelope)） |
 | Service | `service/`（套件） | 合起來超過 400 行（B11），所以拆成套件；import-linter 仍把 `app.modules.account.service` 當成同一層，呼叫端只從 `service/__init__.py` import。交易都由這一層 commit，依賴工廠也在這裡，各檔見下表 |
-| Repository | `repository.py` | `UserRepository`、`AccountSessionRepository`、`RefreshTokenRepository`；只查與寫，不 commit。延續的「消耗」與寬限期重發是單一條件式 `UPDATE ... WHERE`，以 rowcount 判斷誰搶到，兩種資料庫行為相同 |
-| Models | `models.py` | `User`、`AccountSession`、`AccountRefreshToken`；欄位見[候選資料表字典](./data-table-dictionary.mdx)的 `account` 組 |
-| Schemas | `schemas.py` | request 有 `LoginRequest`、`RefreshRequest`（一律是空物件 `{}`）、`GoogleSessionRequest`；response 一律明列欄位（登入者自己的 `id`、`name`、`email`、`role`），**不回** `hashed_password`、`google_subject`、`credential_version`、`is_seeder` 與登入狀態的識別碼 |
+| Repository | `repository.py` | `UserRepository`、`AccountSessionRepository`、`RefreshTokenRepository`、`RegistrationRequestRepository`；只查與寫，不 commit。延續的「消耗」、寬限期重發與驗證連結的「使用」都是單一條件式 `UPDATE ... WHERE`，以 rowcount 判斷誰搶到，兩種資料庫行為相同 |
+| Models | `models.py` | `User`、`AccountSession`、`AccountRefreshToken`、`AccountRegistrationRequest`；欄位見[候選資料表字典](./data-table-dictionary.mdx)的 `account` 組 |
+| Schemas | `schemas.py` | request 有 `LoginRequest`、`RefreshRequest`（一律是空物件 `{}`）、`GoogleSessionRequest`、`RegistrationRequest`（不收確認密碼與角色）、`RegistrationVerificationRequest`；response 一律明列欄位（登入者自己的 `id`、`name`、`email`、`role`；送出註冊只回正規化後的 `email`），**不回** `hashed_password`、`google_subject`、`credential_version`、`is_seeder` 與登入狀態的識別碼 |
 
 | `service/` 裡的檔案 | 內容 |
 | :--- | :--- |
 | `__init__.py` | 對外唯一的 import 入口，re-export 下列各檔的公開名稱 |
 | `login.py` | `PasswordLoginService`、`LoginOptionsService`，與依賴工廠 `get_password_login_service`、`get_login_options_service` |
 | `google.py` | `GoogleLoginService`、`GoogleAuthorization`、依賴工廠 `get_google_login_service` |
-| `session.py` | `SessionService`、`SessionPolicy`、`SourceInfo`、`IssuedSession`、實作 `core.auth.PrincipalLoader` 的 `AccountPrincipalLoader`、`session_data`、`may_sign_in`、依賴工廠 `get_session_service` |
-| `seeder.py` | `SeederService`、`SeederCheck`、`SeederConflictError`、`password_meets_policy`；只有初始化指令呼叫，見 [§Seeder 初始化指令](#seeder-初始化指令) |
-| `errors.py` | 七個繼承 `AppError` 的帳號錯誤，都不帶參數；登入失敗的幾種原因共用同一個錯誤碼，不分是帳號不存在、密碼錯誤還是停用。碼與 HTTP 狀態見[錯誤碼](./error-codes.mdx#account) |
+| `session.py` | `SessionService`（含點驗證連結時撤銷這一台舊登入狀態的 `end_on_this_device`）、`SessionPolicy`、`SourceInfo`、`IssuedSession`、實作 `core.auth.PrincipalLoader` 的 `AccountPrincipalLoader`、`session_data`、`may_sign_in`、依賴工廠 `get_session_service` |
+| `registration.py` | `RegistrationService`（`submit`、`verify`）、`RegistrationPolicy`（連結有效期、再送出是否作廢舊連結、送出次數上限與時間窗、過期列保留期）、依賴工廠 `get_registration_service` 與部署沒有寄信服務時丟 `409` 的依賴 `require_self_registration`；送出時 commit 之後才排信，排信失敗時刪掉剛寫的那列 |
+| `registration_mail.py` | `RegistrationMailComposer`：組驗證信與已有帳號說明信（都是中英雙語、`kind` 都是 `registration`）與信中連結；只組內容，寄送交給 `app.mail` |
+| `seeder.py` | `SeederService`、`SeederCheck`、`SeederConflictError`（密碼規則改用 `core.passwords.password_meets_policy`）；只有初始化指令呼叫，見 [§Seeder 初始化指令](#seeder-初始化指令) |
+| `errors.py` | 十個繼承 `AppError` 的帳號錯誤，都不帶參數；登入失敗的幾種原因共用同一個錯誤碼，不分是帳號不存在、密碼錯誤還是停用。碼與 HTTP 狀態見[錯誤碼](./error-codes.mdx#account) |
 
 ### 分層與類別
 
@@ -305,6 +308,8 @@ classDiagram
     +delete_current_session(request, service) Response
     +get_google_authorization(request, response, service) ApiResponse~GoogleAuthorizationData~
     +create_google_session(request, response, body GoogleSessionRequest, service) ApiResponse~SessionData~
+    +create_registration(request, body RegistrationRequest, _ None, service) ApiResponse~RegistrationAcceptedData~
+    +create_registration_verification(request, response, body RegistrationVerificationRequest, service) ApiResponse~SessionData~
   }
   class PasswordLoginService {
     <<service>>
@@ -322,6 +327,7 @@ classDiagram
     +refresh(raw_refresh str, now datetime) IssuedSession
     +logout(raw_refresh str | None, now datetime) None
     +revoke_all(user_id UUID, now datetime) int
+    +end_on_this_device(raw_refresh str, now datetime) None
   }
   class AccountPrincipalLoader {
     <<service>>
@@ -361,6 +367,31 @@ classDiagram
     +consumed_at(token_id UUID) datetime | None
     +reissue_if_below(token_id UUID, limit int) bool
   }
+  class RegistrationService {
+    <<service>>
+    +submit(name str, email str, password str, now datetime) RegistrationAcceptedData
+    +verify(raw_token str, source SourceInfo, now datetime, replaced_refresh str | None) IssuedSession
+  }
+  class RegistrationMailComposer {
+    <<service>>
+    +link_for(raw_token str) str
+    +verification(to str, name str, link str) MailMessage
+    +existing_account(to str) MailMessage
+  }
+  class RegistrationRequestRepository {
+    <<repository>>
+    +add(row AccountRegistrationRequest) None
+    +get_by_token_hash(token_hash str) AccountRegistrationRequest | None
+    +count_since(normalized_email str, since datetime) int
+    +use_if_usable(request_id UUID, now datetime) bool
+    +delete(request_id UUID) None
+    +invalidate_open_for_email(normalized_email str, now datetime) int
+    +purge_expired(before datetime) int
+  }
+  class MailService {
+    <<entry app/mail>>
+    +enqueue(message MailMessage) MailDispatch
+  }
   class PrincipalLoader {
     <<protocol>>
     +load(claims AccessClaims, db AsyncSession) Principal
@@ -374,6 +405,12 @@ classDiagram
   AccountRouter --> GoogleLoginService : Depends
   AccountRouter --> SessionService : Depends
   AccountRouter --> LoginOptionsService : Depends
+  AccountRouter --> RegistrationService : Depends
+  RegistrationService --> RegistrationRequestRepository
+  RegistrationService --> UserRepository
+  RegistrationService --> SessionService
+  RegistrationService --> RegistrationMailComposer
+  RegistrationService --> MailService
   PasswordLoginService --> UserRepository
   PasswordLoginService --> SessionService
   GoogleLoginService --> GoogleOidcClient
@@ -455,9 +492,42 @@ sequenceDiagram
   G->>H: principal
 ```
 
+#### 點驗證連結後帳號才建立
+
+```mermaid
+sequenceDiagram
+  participant C as Client（落地頁）
+  participant R as create_registration_verification
+  participant S as RegistrationService
+  participant Q as RegistrationRequestRepository
+  participant U as UserRepository
+  participant SS as SessionService
+  participant DB as 資料庫
+  C->>R: POST /api/v1/registration-verifications（token；CSRF middleware 對這條放行）
+  R->>S: verify(raw_token, source, now, replaced_refresh)
+  S->>Q: get_by_token_hash(hash_token(raw))、use_if_usable(id, now)
+  Q->>DB: SELECT、UPDATE SET used_at WHERE 未用、未作廢、未過期
+  alt 查不到、rowcount 0，或那個 Email 已有帳號
+    S->>DB: rollback
+    R-->>C: 400 ACCOUNT_LINK_UNUSABLE，不說明原因、不動 cookie
+  end
+  S->>U: add(User：role user、啟用、密碼雜湊取自請求列)
+  U->>DB: INSERT users（撞到 Email 唯一限制也回 400）
+  S->>Q: invalidate_open_for_email(email, now)
+  opt 這一台原本已登入
+    S->>SS: end_on_this_device(replaced_refresh, now)
+  end
+  S->>SS: start(user, source, now)
+  S->>DB: commit
+  R->>R: SessionCookies.set_session 並加 Location
+  R-->>C: 201 成功外層，data 只有 user 的 id、name、email、role
+```
+
+送出註冊時已有帳號與沒有帳號兩條路做相同的工作（查帳號、雜湊、計次、寫一列、commit、排一封信），只差信的內容，回應都是 `202` 且位元組相同；不檢查寄信服務的只有點連結這一條，已寄出的連結在寄信服務拿掉後照常可用。
+
 ### Seeder 初始化指令
 
-第一位系統管理員只能由 `app/scripts/create_seeder.py` 建立，沒有任何端點能建立帳號；怎麼執行見[本機開發的「建立第一位系統管理員」](../../development/workflow/local-development.mdx#建立第一位系統管理員)。
+第一位系統管理員只能由 `app/scripts/create_seeder.py` 建立，沒有任何端點能建立系統管理員；怎麼執行見[本機開發的「建立第一位系統管理員」](../../development/workflow/local-development.mdx#建立第一位系統管理員)。
 
 | 項目 | 做法 |
 | :--- | :--- |
@@ -617,10 +687,10 @@ backend/
 | `authz.py` | 授權四步裡接在 `get_current_principal` 之後的部分，依序判斷、任一步不通過就停：任務範圍的操作先讀生效中的任務角色（沒有、或作用角色不是他的 → `404`），再判斷鍵在白名單且已啟用、層級相符、矩陣版本列在、每個生效角色的格都在且至少一個為開（否則 `403`），最後依序跑附加條件。生效角色是系統角色、任務角色的聯集，或指定作用角色時只有它。任務識別碼與作用角色只從端點宣告的路徑參數取，無法轉換時回 `404`；`app.state` 缺矩陣提供者、任務範圍的操作缺成員身分讀取者，或宣告的路徑參數不存在，都丟 `RuntimeError`。矩陣與任務成員身分經 Protocol 取得，由持有資料的模組實作、`app.main` 組裝，`core` 不 import 模組；不快取，每次都重讀 | `require_permission`（依賴工廠，參數 `task_id_param`、`acting_role_param`、`conditions`）、`Authorizer`（`authorize`、`check_conditions`）、`PermissionMatrixProvider`、`TaskMembershipReader`、`AccessCondition`（三者為 Protocol）、`ConditionKind`（七種，含預留的 `acting_role`）、`GroundTruthBarrier`、`AccessContext`、`AccessGrant`（含 `acting_role` 與 `matrix_version`）、`MatrixLookup`、`PermissionDeniedError` |
 | `tokens.py` | 從 `AUTH_SECRET` 以用途標籤衍生三把金鑰；access JWT 的簽發與驗證；不透明 token 與它的雜湊；綁定登入狀態的 CSRF 值；短期簽章 payload | `TokenKeys`（`derive`）、`AccessClaims`、`AccessTokenCodec`（`issue`、`decode`、給 CSRF 用的 `decode_ignoring_expiry`）、`InvalidAccessTokenError`、`new_opaque_token`、`hash_token`、`csrf_value_for`、`sign_payload`、`verify_payload` |
 | `cookies.py` | 發、清與讀登入 cookie 的唯一 helper（B12 入口 5）；四個 cookie 都是 `__Host-`、`Secure`、`Path=/`、`SameSite=Lax`，只有 CSRF cookie 不是 `HttpOnly` | `SessionCookies`：`set_session`（收 access、refresh、CSRF 三個純值與 `expires_at`、`now`）、`set_oidc_flow`、`clear`、`clear_oidc_flow`、`read_access`、`read_refresh`、`read_csrf`、`read_oidc_flow`；cookie 名稱常數與 `OIDC_FLOW_MAX_AGE`（600 秒） |
-| `csrf.py` | CSRF 驗證 middleware（B12 入口 6）；放行清單只寫在這裡 | `CsrfMiddleware`、`CsrfFailedError`、`CSRF_EXEMPT_OPERATIONS`、`CSRF_HEADER`（`X-CSRF-Token`） |
+| `csrf.py` | CSRF 驗證 middleware（B12 入口 6）；放行清單只寫在這裡，共五條：密碼登入、Google 登入完成、延續、登出、點驗證連結 | `CsrfMiddleware`、`CsrfFailedError`、`CSRF_EXEMPT_OPERATIONS`、`CSRF_HEADER`（`X-CSRF-Token`） |
 | `auth_secret.py` | `AUTH_SECRET` 的來源：有設就用；Lite 層沒設就在資料 volume 產生並重用；正式層沒設就失敗 | `resolve_auth_secret`、`KEY_FILE_NAME` |
-| `passwords.py` | argon2id 密碼雜湊與驗證，在 worker thread 執行，不擋 event loop | `PasswordHasher`：三個方法都是 async：`hash`、`verify`（雜湊格式不對回 `False`，不丟例外）、`verify_dummy`（帳號不存在時空跑一次驗證，讓回應時間不洩漏帳號是否存在） |
-| `email_identity.py` | Email 的正規化與長度上限（01-05 Q14，登入、註冊、邀請、換 Email 共用）；上限以正規化之後的值計算 | `normalize_email`、`MAX_EMAIL_LENGTH`（254）、`EmailTooLongError`（訊息不含 Email） |
+| `passwords.py` | argon2id 密碼雜湊與驗證，在 worker thread 執行，不擋 event loop | `PasswordHasher`：三個方法都是 async：`hash`、`verify`（雜湊格式不對回 `False`，不丟例外）、`verify_dummy`（帳號不存在時空跑一次驗證，讓回應時間不洩漏帳號是否存在）；設定密碼時的組成規則 `password_meets_policy`（至少 8 字元，含大寫、小寫與數字）與上限 `MAX_PASSWORD_LENGTH`（1024），註冊 schema 與 Seeder 共用 |
+| `email_identity.py` | Email 的正規化與長度上限（01-05 Q14，登入、註冊、邀請、換 Email 共用）；上限以正規化之後的值計算 | `normalize_email`、`MAX_EMAIL_LENGTH`（254）、`EmailTooLongError`（訊息不含 Email）；Email 形狀規則 `[^@\s]+@[^@\s]+`，註冊 schema 與 Seeder 共用 |
 
 `log_safety.py` 與 `paths.py` 不 import `app` 的任何東西，任何模組都能用而不產生循環；`envelope.py` 擁有 correlation id 的 contextvar，所以依賴方向只會是 middleware → envelope。`log_config.py` 只 import `envelope` 與 `config`，`middleware.py`、`errors.py` 與 `celery_app.py` 都能 import 它。
 
@@ -801,6 +871,7 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 | `AUTH_SECRET` | API | 正式層是 | 至少 32 字元；簽 access JWT、CSRF token 的 HMAC 與 Google 登入流程的短期 cookie，三者以不同的用途標籤各自衍生金鑰。有設 `DATABASE_URL`（正式層）而沒設就 `ConfigError`；Lite 層沒設時 `resolve_auth_secret` 讀或產生 `SQLITE_PATH` 同目錄的 `auth_secret`（權限 `0o600`，在資料 volume 裡，刪 volume 才會變），啟動時記一行 INFO 只寫來源與路徑，不印值 |
 | `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`、`GOOGLE_REDIRECT_URI` | API | 否 | 三個一起設或一起不設，只設一部分就 `ConfigError`；都沒設時 `google_configured()` 為 false |
 | `RESEND_API_KEY`、`MAIL_FROM` | worker | 否 | 寄信服務的金鑰與寄件人，兩個一起設或一起不設，只設一個就 `ConfigError` 並點名缺的那個；`MAIL_FROM` 含 CR 或 LF 就 `ConfigError`。兩個都有設時 `mail_configured()` 為 true：登入頁的 `selfRegistrationEnabled`、`MailService` 與 worker 端的 `send_mail` 都用這一個判斷 |
+| `PUBLIC_BASE_URL` | API | 設定寄信服務時是 | 信中連結的對外網址：`http(s)://host[:port]`，可帶路徑前綴，不得帶查詢字串、fragment、帳密、CR 或 LF，結尾的 `/` 去掉；`mail_configured()` 為 true 而沒設就 `ConfigError`，否則會寄出連不到的連結。worker 不需要，因為連結在 API 組好 |
 | `REDIS_URL` | worker | 否 | `redis://` 或 `rediss://` 加主機，可帶埠、帳密與查詢字串，路徑只能是空的或 `/`（不得帶資料庫編號），預設 `redis://localhost:6379`；佇列用 `/0`、工作結果用 `/1`（`broker_url()`、`result_backend_url()` 推導，保留查詢字串），`/2` 留給快取。不出現在 `repr` |
 | `CELERY_TASK_ALWAYS_EAGER` | worker | 否 | 布林，預設 `false`；`true` 時背景工作在呼叫的行程內同步執行、不經佇列。有設 `DATABASE_URL` 時為 `true` 就 `ConfigError`，所以只有 Lite 層能開；兩層編排檔都不傳它 |
 
@@ -883,7 +954,7 @@ cd backend && uv run python -m app.scripts.export_openapi
 
 ### 背景工作與寄信
 
-背景工作用 Celery 加 Redis，理由見 [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)。現在只有一個 task：`app/mail/tasks.py` 的 `send_mail`。寄信的入口套件 `app/mail/` 站在 Service 之下、和 Repository 平行：只有消費者的 service 會呼叫它，router 不碰它，它也不碰資料庫與 `app.modules`，所以在 import 圖上到不了任何業務資料與測試集答案。
+背景工作用 Celery 加 Redis，理由見 [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)。現在只有一個 task：`app/mail/tasks.py` 的 `send_mail`。寄信的入口套件 `app/mail/` 站在 Service 之下、和 Repository 平行：只有消費者的 service 會呼叫它，router 不碰它，它也不碰資料庫與 `app.modules`，所以在 import 圖上到不了任何業務資料與測試集答案。目前的消費者是 `account` 模組的 `RegistrationService`：用排入背景寄法，不呼叫 `record_unsent_link`（沒有設定寄信服務時自行註冊整條關閉）。
 
 | 檔案 | 做什麼 |
 | :--- | :--- |
@@ -1145,7 +1216,7 @@ worker 端的設定說沒有寄信服務時（API 與 worker 的設定不一致�
 
 | # | 問題 | 卡住什麼 | 誰決定 |
 | :--- | :--- | :--- | :--- |
-| 1 | 07-04 通知事件要求每位收件者各一份已讀狀態，但字典 42 張裡沒有任何一張以 07-04 為來源：通知的表放哪個模組（或像 `audit_events` 一樣放 `app/core/`） | 通知落地時寫通知的模組與讀開關的一方會多出跨模組呼叫，[§預期的跨模組呼叫](#預期的跨模組呼叫) 還沒算進去 | 維護者 |
+| 1 | 07-04 通知事件要求每位收件者各一份已讀狀態，但字典 43 張裡沒有任何一張以 07-04 為來源：通知的表放哪個模組（或像 `audit_events` 一樣放 `app/core/`） | 通知落地時寫通知的模組與讀開關的一方會多出跨模組呼叫，[§預期的跨模組呼叫](#預期的跨模組呼叫) 還沒算進去 | 維護者 |
 | 2 | `ai_runs`、`ai_run_events`（暫放 `admin`）與 `user_deletion_request`（暫放 `account`）的歸屬：字典標「提案」，寫入它們的流程沒有規格頁 | 這三張表的 model 放哪個模組，以及誰要跨模組呼叫它們 | 維護者 |
 | 3 | 受邀者登入後，成員資格從「邀請中」改成「啟用」放在 `account` 的登入流程，還是做成 `task` 的端點由前端登入後呼叫 | 放 `account` 就多一條 `account` → `task` 的 `ignore_imports`，`task` 與 `account` 也變成雙向依賴 | 維護者 |
 
@@ -1175,3 +1246,4 @@ worker 端的設定說沒有寄信服務時（API 與 worker 的設定不一致�
 | 2026-11-28 | 後端的 Celery 依賴寫成 `celery[redis]`，不寫裸 `celery`：kombu 的 Redis 傳輸層會 import `packaging`，執行期映像以 `uv sync --locked --no-dev` 安裝，只靠開發群組帶進來的套件測試全過、容器裡卻缺；`backend/tests/unit/test_runtime_dependencies.py` 從 `uv.lock` 走執行期依賴閉包（含 extras、不含開發群組），斷言 `celery`、`kombu`、`redis`、`packaging` 都在其中 | 裸 `celery` 加上開發群組偶然帶進來的 `packaging` | [#756](https://github.com/label-suite/label-suite/issues/756) |
 | 2026-11-28 | `send_mail` 重試時自己帶 `argsrepr`、`kwargsrepr`，兩個常數只定義在 `app/mail/tasks.py`，`MailService` 從那裡取：Celery 5.7 的 `Task.retry` 經 `signature_from_request` 重新排入，不沿用第一次的值，重試中的信會在事件與 log 裡露出完整參數（[§log 安全規則](#log-安全規則)、[§背景工作與寄信](#背景工作與寄信)） | 只在 `MailService.enqueue` 帶遮蔽值 | [#756](https://github.com/label-suite/label-suite/issues/756) 程式審查 |
 | 2026-11-28 | 文件改寫成 `argsrepr`、`kwargsrepr` 只遮蔽訊息 header、事件與 log，`inspect active`、`scheduled`、`reserved` 仍印原始參數：Celery 5.7 實測如此，接受這個風險，因為能下 inspect 的人本來就讀得到 Redis，而 Redis 不對外發布埠（[§背景工作與寄信](#背景工作與寄信)） | 關掉 remote control；佇列只傳識別碼 | 驗收實測 |
+| 2026-11-28 | `account` 加自行註冊：兩個端點、`RegistrationService`、`RegistrationMailComposer`、`RegistrationRequestRepository` 與 `AccountRegistrationRequest`，`SessionService` 加 `end_on_this_device`，表的歸屬加 `account_registration_request`（43 張）；基礎建設的密碼規則與 Email 形狀規則移進 `core`、CSRF 放行清單加點驗證連結、`Settings` 加 `PUBLIC_BASE_URL`（規劃，待實作後校正；[§account](#account)、[§`core/` 各模組](#core-各模組)、[§設定](#設定)、[§背景工作與寄信](#背景工作與寄信)） | §Seeder 初始化指令的「沒有任何端點能建立帳號」 | [#723](https://github.com/label-suite/label-suite/issues/723) |

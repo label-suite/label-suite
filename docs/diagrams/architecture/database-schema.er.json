@@ -1,8 +1,8 @@
 {
  "$schema": "https://raw.githubusercontent.com/SteveLin100132/notecraft/main/plugins/er-diagram-renderer/schema.json",
  "meta": {
-  "title": "Label Suite 候選資料表 ER 圖（42 張）",
-  "description": "**大部分是規劃結構。** 已落地業務表：**5**——`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`），以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`），其餘 37 張沒有 revision 也沒有 ORM model。要查「實際落地了什麼」，唯一的辦法是讀 Alembic revision 與資料庫 metadata，不是讀這張圖。\\n\\n本圖顯示 **42 張候選表、370 欄、42 個單欄 FK**。每一欄的中文意義、可空性與**規格來源**都來自[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)；哪些資料要存則來自[資料欄位盤點總帳](/notes/diagrams/architecture/data-field-inventory)。\\n\\n**這張圖畫不出來的東西有兩類，都在字典裡**：**複合 FK**（例如「父版本不得跨資料集」要 `(dataset_id, parent_version_id)` 兩欄一起比），以及**只能在應用層擋的限制**（例如版本來源不得形成循環、名冊的子集合關係）。逐條內容在字典各組的「組的關聯與限制」小節，以及幾張表自己的限制表裡。**圖上沒有線不代表沒有限制。**應用層的限制字典數得出來（**28 條落在 DB、24 條只能在應用層擋**，數法寫在字典的附錄）；**複合 FK 刻意不寫條數**，理由同樣在字典的附錄。\\n\\n**分析報告沒有表**：05-02 的 64 個欄位列全部即時計算，不建分析表（盤點總帳 D4），不是漏畫。",
+  "title": "Label Suite 候選資料表 ER 圖（43 張）",
+  "description": "**大部分是規劃結構。** 已落地業務表：**5**——`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`），以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`），其餘 38 張沒有 revision 也沒有 ORM model。要查「實際落地了什麼」，唯一的辦法是讀 Alembic revision 與資料庫 metadata，不是讀這張圖。\\n\\n本圖顯示 **43 張候選表、379 欄、42 個單欄 FK**。每一欄的中文意義、可空性與**規格來源**都來自[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)；哪些資料要存則來自[資料欄位盤點總帳](/notes/diagrams/architecture/data-field-inventory)。\\n\\n**這張圖畫不出來的東西有兩類，都在字典裡**：**複合 FK**（例如「父版本不得跨資料集」要 `(dataset_id, parent_version_id)` 兩欄一起比），以及**只能在應用層擋的限制**（例如版本來源不得形成循環、名冊的子集合關係）。逐條內容在字典各組的「組的關聯與限制」小節，以及幾張表自己的限制表裡。**圖上沒有線不代表沒有限制。**應用層的限制字典數得出來（**28 條落在 DB、24 條只能在應用層擋**，數法寫在字典的附錄）；**複合 FK 刻意不寫條數**，理由同樣在字典的附錄。\\n\\n**分析報告沒有表**：05-02 的 64 個欄位列全部即時計算，不建分析表（盤點總帳 D4），不是漏畫。",
   "source": "/notes/diagrams/architecture/data-table-dictionary",
   "backTo": "/notes/diagrams/architecture/data-field-inventory"
  },
@@ -56,7 +56,7 @@
   {
    "key": "account",
    "label": "帳號與登入",
-   "description": "對應模組 01 帳號。資料責任：帳號本身、登入狀態、一次性連結、通知開關、刪除請求。**全部是候選表，尚未進行資料庫遷移。**"
+   "description": "對應模組 01 帳號。資料責任：帳號本身、登入狀態、一次性連結、自行註冊的待驗證請求、通知開關、刪除請求。**全部是候選表，尚未進行資料庫遷移。**"
   },
   {
    "key": "admin",
@@ -474,6 +474,70 @@
     }
    ],
    "description": "**「同一時間最多一筆」是本專案規格明文，而原始規劃沒有對應的唯一限制。** 字典裡那條部分唯一索引是字典提議的落法——**是提議，還沒定案**。\n\n**規格來源**：[01-04](/notes/specs/01-account/04-profile#資料欄位)"
+  },
+  {
+   "name": "account_registration_request",
+   "label": "自行註冊的待驗證請求",
+   "group": "account",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "required": "required",
+     "note": "請求的識別碼；PK",
+     "pk": true
+    },
+    {
+     "name": "email",
+     "type": "varchar(254)",
+     "required": "required",
+     "note": "送出的 Email，存正規化之後的值；複合索引 (email, created_at)；部分唯一索引 WHERE used_at IS NULL AND invalidated_at IS NULL（提案）。來源：01-05：正規化後判重；01-02：最多 254 字"
+    },
+    {
+     "name": "name",
+     "type": "varchar(100)",
+     "required": "required",
+     "note": "送出的姓名；CHECK 長度 1–100。來源：01-02：去空白後 1–100 字"
+    },
+    {
+     "name": "hashed_password",
+     "type": "varchar",
+     "required": "required",
+     "note": "送出的密碼雜湊。來源：01-02；原文不得寫入資料庫；建立帳號時複製到 users.hashed_password"
+    },
+    {
+     "name": "token_hash",
+     "type": "char(64)",
+     "required": "required",
+     "note": "驗證連結權杖的雜湊；唯一。來源：原文不得寫入資料庫；01-02 §註冊成功 第 3 條：與 01-03 同一套，只能用一次",
+     "unique": true
+    },
+    {
+     "name": "expires_at",
+     "type": "timestamptz",
+     "required": "required",
+     "note": "連結到期時間；索引（清除用）。來源：01-02 §註冊成功 第 3 條；有效期見字典 §待決 第 4 列"
+    },
+    {
+     "name": "used_at",
+     "type": "timestamptz",
+     "required": "nullable",
+     "note": "連結成功使用、帳號建立的時間。空值＝尚未使用，不代表仍有效"
+    },
+    {
+     "name": "invalidated_at",
+     "type": "timestamptz",
+     "required": "nullable",
+     "note": "作廢時間。空值＝未作廢，仍須核對期限與 used_at；作廢條件見字典 §待決 第 4 列"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamptz",
+     "required": "system",
+     "note": "送出時間；與 email 組成複合索引。送出次數以它計，上限見字典 §待決 第 4 列"
+    }
+   ],
+   "description": "一列代表一次註冊送出：送出到點連結之間要記住的姓名、密碼雜湊與連結權杖。**帳號不在這裡**，點了連結才在 `users` 建立；這個部署沒有設定寄信服務時一列都不寫。\n\n**沒有 FK，也不被任何表參照**：建立帳號時把 `email`、`name`、`hashed_password` 複製到 `users`，不留參照。\n\n**規格依據寫在各欄的來源**（01-02、01-05），這張表不列入任何規格頁的資料規劃入口：帳號層的權威頁慣例見字典 §二 開頭。"
   },
   {
    "name": "account_notification_preference",
