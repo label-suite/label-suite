@@ -11,6 +11,9 @@ import { http, HttpResponse, type HttpHandler } from "msw";
 
 import type {
   ErrorResponse,
+  PasswordLinkCheckDataPurpose,
+  PasswordLinkCheckDataResponse,
+  PasswordLinkRedemptionDataResponse,
   PasswordResetAcceptedDataResponse,
   RegistrationAcceptedDataResponse,
   SessionDataResponse,
@@ -231,4 +234,48 @@ export function passwordResetAcceptedBody(): PasswordResetAcceptedDataResponse {
 /** A 202 answer accepting a reset request. */
 export function passwordResetAcceptedResponse(): Response {
   return HttpResponse.json(passwordResetAcceptedBody(), { status: 202 });
+}
+
+/** POST that checks a one-time link without using it (createPasswordLinkCheck, reset-password api-contract.md). */
+export const PASSWORD_LINK_CHECKS_URL = `${TEST_API_BASE_URL}/api/v1/password-link-checks`;
+
+/** POST that sets a password with a one-time link (createPasswordLinkRedemption, reset-password api-contract.md). */
+export const PASSWORD_LINK_REDEMPTIONS_URL = `${TEST_API_BASE_URL}/api/v1/password-link-redemptions`;
+
+/** The 200 body of a usable link check: only the link's purpose comes back. */
+export function passwordLinkCheckBody(
+  purpose: PasswordLinkCheckDataPurpose,
+): PasswordLinkCheckDataResponse {
+  return {
+    success: true,
+    code: "OK",
+    message: "成功",
+    data: { purpose },
+    timestamp: "2026-11-29T08:00:00.000Z",
+    traceId: "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b",
+  };
+}
+
+/** A 200 answer saying the link can be used for `purpose`. */
+export function passwordLinkCheckResponse(purpose: PasswordLinkCheckDataPurpose): Response {
+  return HttpResponse.json(passwordLinkCheckBody(purpose));
+}
+
+/** The 200 body of a password set with a link: only the link's purpose comes back. */
+export function passwordLinkRedemptionBody(
+  purpose: PasswordLinkCheckDataPurpose,
+): PasswordLinkRedemptionDataResponse {
+  return {
+    success: true,
+    code: "OK",
+    message: "成功",
+    data: { purpose },
+    timestamp: "2026-11-29T08:00:00.000Z",
+    traceId: "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c",
+  };
+}
+
+/** A 200 answer saying the password was set with a link for `purpose`. */
+export function passwordLinkRedemptionResponse(purpose: PasswordLinkCheckDataPurpose): Response {
+  return HttpResponse.json(passwordLinkRedemptionBody(purpose));
 }
