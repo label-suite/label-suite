@@ -131,8 +131,10 @@ run "$WORK" 'rm -rf /tmp/x' >/dev/null
 grep -q '字串比對' "$TMP/err" || fail "the refusal did not say string matching is not the boundary"
 grep -q '權限層' "$TMP/err"   || fail "the refusal did not name the layer that actually protects"
 
-# spec requirement: undecidable never reports as passing. D10 narrows
-# "undecidable" to exactly three shapes, and no more.
+# spec requirement: undecidable never reports as passing. D10 named three
+# shapes; #838 added the ones its nested analysis can meet (an unterminated
+# substitution, nesting too deep, an undecodable -EncodedCommand), tested in
+# the #838 section below.
 block "$WORK" 'echo "unterminated'            'an unbalanced quote was not treated as undecidable'
 block "$WORK" 'eval "$SOMETHING"'             'eval with a non-literal argument was not blocked'
 block "$WORK" 'sh -c "$SOMETHING"'            'sh -c with a non-literal argument was not blocked'
@@ -206,6 +208,115 @@ block "$WORK" '/bin/rm -rf /tmp/x' '#830: rm -rf spelled with an absolute path w
 # …and the Windows spellings of the same program are still rm.
 block "$WORK" '"C:\Program Files\Git\usr\bin\rm.exe" -rf x' '#830: rm.exe by a Windows path was not blocked'
 block "$WORK" 'RM.EXE -rf x' '#830: rm in another letter case was not blocked'
+
+# ═══ #838: nested forms are taken apart before they are judged ═══════
+# Every payload below is only read; the sentinel check above already proves
+# the checker never runs what it judges. All of them run on every platform.
+
+# Command substitution and backticks, bare, in double quotes, in an
+# assignment, inside ${...} and nested.
+block "$WORK" 'echo "$(rm -rf /tmp/x)"'            '#838: rm -rf inside a double-quoted $(...) was not blocked'
+block "$WORK" 'echo `rm -rf /tmp/x`'               '#838: rm -rf inside backticks was not blocked'
+block "$WORK" 'echo "`git reset --hard`"'          '#838: git reset --hard inside double-quoted backticks was not blocked'
+block "$WORK" 'X=$(git push --force origin x) true' '#838: a forced push inside an assignment substitution was not blocked'
+block "$WORK" 'echo "${a:-$(git branch -D x)}"'    '#838: git branch -D inside ${...:-$(...)} was not blocked'
+block "$WORK" 'echo "$(echo "$(rm -rf /tmp/x)")"'  '#838: rm -rf two substitutions deep was not blocked'
+# An unquoted heredoc still expands $(...) and backticks; a quoted one does not.
+block "$WORK" "$(printf 'cat <<EOF\n$(rm -rf /tmp/x)\nEOF\n')" '#838: $(...) in an unquoted heredoc body was not blocked'
+block "$WORK" "$(printf 'cat <<EOF\n`rm -rf /tmp/x`\nEOF\n')"  '#838: backticks in an unquoted heredoc body were not blocked'
+allow "$WORK" "$(printf "cat <<'EOF'\n\$(rm -rf /tmp/x)\nEOF\n")" '#838: $(...) in a quoted heredoc body was treated as an execution'
+# Only a real heredoc operator starts a body. The old line-based stripper took
+# `<<EOF` inside quotes, and the `<<` of a here-string, for one, and dropped
+# the real command on the next line along with it.
+block "$WORK" "$(printf 'echo "<<EOF"\nrm -rf /tmp/x')" '#838: a quoted <<EOF hid the next line'
+block "$WORK" "$(printf 'cat <<< x\nrm -rf /tmp/x')"    '#838: a here-string hid the next line'
+
+# $'...' is decoded, and a backslash-newline joins words, as bash does.
+block "$WORK" "\$'rm' -rf /tmp/x"                  "#838: rm spelled \$'rm' was not blocked"
+block "$WORK" "\$'\\x72m' -rf /tmp/x"              "#838: rm spelled with a \$'\\x..' escape was not blocked"
+block "$WORK" "bash -c \$'rm -rf /tmp/x'"          "#838: bash -c with a \$'...' argument was not blocked"
+block "$WORK" "$(printf 'bash -c "rm -r\\\nf /tmp/x"')" '#838: a backslash-newline inside double quotes hid rm -rf'
+block "$WORK" "$(printf 'r\\\nm -rf /tmp/x')"     '#838: a backslash-newline inside the command name hid rm'
+
+# Shells, keywords and wrappers that run the rest of a line.
+block "$WORK" 'bash -lc "rm -rf /tmp/x"'           '#838: bash -lc (c among other short options) was not blocked'
+block "$WORK" 'eval rm -rf /tmp/x'                 '#838: eval with several words was not blocked'
+block "$WORK" 'if true; then rm -rf /tmp/x; fi'    '#838: rm -rf after then was not blocked'
+block "$WORK" 'for b in x; do git branch -D "$b"; done' '#838: git branch -D after do was not blocked'
+block "$WORK" '{ rm -rf /tmp/x; }'                 '#838: rm -rf in a brace group was not blocked'
+block "$WORK" 'sudo -u root rm -rf /tmp/x'         '#838: rm -rf behind sudo was not blocked'
+block "$WORK" 'timeout 5 rm -rf /tmp/x'            '#838: rm -rf behind timeout was not blocked'
+block "$WORK" "env -S 'rm -rf /tmp/x'"             '#838: rm -rf through env -S was not blocked'
+block "$WORK" 'ls | xargs rm -rf'                  '#838: rm -rf behind xargs was not blocked'
+block "$WORK" 'find . -name x -exec rm -rf {} \;'  '#838: rm -rf through find -exec was not blocked'
+
+# Fail-closed: what cannot be taken apart blocks.
+block "$WORK" '"$(command -v rm)" -rf /tmp/x'      '#838: a substitution inside a quoted command word was not blocked'
+block "$WORK" 'echo "$(rm -rf /tmp/x"'             '#838: an unterminated $( was not treated as undecidable'
+block "$WORK" 'echo `rm -rf /tmp/x'                '#838: an unterminated backtick was not treated as undecidable'
+block "$WORK" 'echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo hi)))))))))' \
+              '#838: nesting deeper than the analyser goes was skipped instead of blocked'
+grep -q '巢狀超過' "$TMP/err" || fail "#838: the depth refusal did not say why: $(head -1 "$TMP/err")"
+
+# Still prose, still allowed: single quotes, comments, here-strings, and a
+# substitution whose command is harmless.
+allow "$WORK" "git commit -m 'never \$(rm -rf /tmp/x) here'" '#838: $(...) inside single quotes was treated as an execution'
+allow "$WORK" 'echo hi # $(rm -rf /tmp/x)'         '#838: $(...) inside a comment was treated as an execution'
+allow "$WORK" 'cat <<< "rm -rf /tmp/x"'            '#838: a here-string was treated as an execution'
+allow "$WORK" 'echo "branch: $(git status)"'       '#838: a harmless substitution was blocked'
+
+# Deliberately not covered, and listed as such in the refusal and the doc.
+# If one of these starts blocking, move it out of LIMITS and the doc too.
+allow "$WORK" '$RM -rf /tmp/x'                     '#838 limit: a variable in command position is not analysed'
+allow "$WORK" "alias nuke='rm -rf'; nuke /tmp/x"   '#838 limit: an alias is not followed'
+allow "$WORK" "echo 'rm -rf /tmp/x' | bash"        '#838 limit: a command fed to a shell on stdin is not analysed'
+allow "$WORK" 'bash ./cleanup.sh'                  '#838 limit: a script file is not read'
+allow "$WORK" 'find . -name x -delete'             '#838 limit: find -delete is not on the rule table'
+allow "$WORK" 'git clean -fdx'                     '#838 limit: git clean is not on the rule table'
+run "$WORK" 'echo "$(rm -rf /tmp/x)"' >/dev/null
+grep -q '刻意不涵蓋' "$TMP/err" || fail "#838: the refusal did not list the forms it leaves alone"
+grep -q 'stdin' "$TMP/err"      || fail "#838: the list of forms left alone did not name stdin"
+
+# ═══ #838: Windows-native recursive deletes ══════════════════════════
+# Judged from the string on every platform, so a regression is red on any
+# runner. Nothing here reaches cmd or PowerShell.
+
+# cmd: rd/rmdir /s and del/erase /s, with or without /q, in any letter case,
+# with the switches glued on, and with Git Bash's doubled slashes.
+block "$WORK" 'cmd /c rmdir /s /q build'           '#838: cmd /c rmdir /s /q was not blocked'
+block "$WORK" 'cmd //c rd /s build'                '#838: cmd //c rd /s was not blocked'
+block "$WORK" 'cmd //c rd //s //q build'           '#838: cmd //c rd //s //q (Git Bash spelling) was not blocked'
+block "$WORK" 'cmd //c "del /s /q *.tmp"'          '#838: cmd del /s /q was not blocked'
+block "$WORK" 'cmd /c erase /S *.tmp'              '#838: cmd erase /S was not blocked'
+block "$WORK" 'CMD.EXE /C "RD /S /Q build"'        '#838: CMD.EXE /C RD /S /Q in upper case was not blocked'
+block "$WORK" 'cmd //c "rd/s/q build"'             '#838: rd with glued switches was not blocked'
+block "$WORK" 'cmd /c "if exist build rd /s /q build"' '#838: rd /s after a cmd if condition was not blocked'
+block "$WORK" 'cmd /c "echo hi & rd /s /q build"'  '#838: rd /s after & inside cmd was not blocked'
+grep -q '10' "$TMP/err" || fail "#838: the cmd refusal did not name hard rule 10"
+allow "$WORK" 'cmd /c "rd build"'                  '#838: a non-recursive rd was blocked'
+allow "$WORK" 'cmd //c del notes.tmp'              '#838: a non-recursive del was blocked'
+allow "$WORK" 'cmd /c "echo hi ^& rd /s build"'    '#838: a caret-escaped & inside cmd was treated as a separator'
+
+# PowerShell: Remove-Item -Recurse and its aliases, any case, any abbreviation.
+block "$WORK" "powershell -Command 'Remove-Item -Recurse -Force build'" '#838: Remove-Item -Recurse -Force was not blocked'
+block "$WORK" "pwsh -c 'rm -r -fo build'"          '#838: PowerShell rm -r -fo was not blocked'
+block "$WORK" "powershell -c 'ri build -Recurse'"  '#838: PowerShell ri -Recurse was not blocked'
+block "$WORK" "powershell -NoProfile -c 'rmdir -r build'" '#838: PowerShell rmdir -r was not blocked'
+block "$WORK" "POWERSHELL.EXE -C 'REMOVE-ITEM -RECURSE build'" '#838: Remove-Item in upper case was not blocked'
+block "$WORK" "powershell 'Get-ChildItem build | ForEach-Object { Remove-Item \$_ -Recurse }'" \
+              '#838: Remove-Item -Recurse inside a script block was not blocked'
+block "$WORK" "powershell -c 'iex \"Remove-Item -r build\"'" '#838: Remove-Item -r through Invoke-Expression was not blocked'
+block "$WORK" "powershell -c 'cmd /c rd /s /q build'" '#838: cmd rd /s called from PowerShell was not blocked'
+block "$WORK" "pwsh -c 'git push --force origin x'" '#838: a forced push from PowerShell was not blocked'
+# "Remove-Item -Recurse x", UTF-16LE, base64: what -EncodedCommand carries.
+block "$WORK" 'powershell -EncodedCommand UgBlAG0AbwB2AGUALQBJAHQAZQBtACAALQBSAGUAYwB1AHIAcwBlACAAeAA=' \
+              '#838: Remove-Item -Recurse in -EncodedCommand was not blocked'
+block "$WORK" 'powershell -enc not-base64!'        '#838: an undecodable -EncodedCommand was not treated as undecidable'
+block "$WORK" 'powershell -c "Remove-Item -r $DIR"' '#838: a bash-expanded PowerShell command was not treated as undecidable'
+allow "$WORK" "powershell -c 'Remove-Item build'"  '#838: a non-recursive Remove-Item was blocked'
+allow "$WORK" "powershell -c 'Remove-Item -Recurse:\$false build'" '#838: -Recurse:$false was read as recursive'
+allow "$WORK" "powershell -c 'Get-ChildItem -Recurse'" '#838: -Recurse on a command that deletes nothing was blocked'
+allow "$WORK" 'powershell -File cleanup.ps1'       '#838 limit: a PowerShell script file is not read'
 
 # ═══ D7: the entry guards, all of which block ════════════════════════
 
