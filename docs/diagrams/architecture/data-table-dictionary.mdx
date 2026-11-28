@@ -1,10 +1,10 @@
 ---
 title: '候選資料表字典與關聯限制'
-description: '43 張候選資料表、379 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 4 張與系統管理組的權限矩陣 2 張已落地，其餘仍是規劃結構。'
+description: '44 張候選資料表、382 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 6 張與系統管理組的權限矩陣 2 張已落地，其餘仍是規劃結構。'
 category: '架構'
 tags: [架構, 資料模型, 字典, 關聯限制]
 createdAt: '2026-11-11'
-updatedAt: '2026-11-28'
+updatedAt: '2026-11-29'
 ---
 
 import PluginView from '@/components/PluginView.astro';
@@ -14,12 +14,12 @@ import PluginView from '@/components/PluginView.astro';
 [候選資料表 ER 圖](/view/diagrams/architecture/database-schema.er)由本文件產生，兩邊不一致時是圖要重新產生。複合 FK 與只能在應用層擋的限制只記在這裡：各組的「組的關聯與限制」小節（[`admin`](#admin-組的關聯與限制)、[`dataset`](#dataset-組的關聯與限制)、[`run`](#run-組的關聯與限制)、[`annotation` 與 `review`](#annotation-與-review-組的關聯與限制)），以及 `task_reviewer_roster_member` 與 `task_trial_round` 自己的限制表；**圖上沒有線不代表沒有限制**。
 
 :::warning{title="大部分的表還沒有落地"}
-目前只有六張已落地：`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）與 `account_registration_request`（Alembic revision `35fe8f207552`），ORM model 都在 `backend/app/modules/account/models.py`；以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`，ORM model 在 `backend/app/modules/admin/models.py`）。**其餘 37 張仍是候選設計**，沒有 revision 也沒有 model。
+目前只有八張已落地：`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）、`account_registration_request`（Alembic revision `35fe8f207552`）與 `account_password_token`、`account_password_reset_request`（Alembic revision `93afc46933b9`），ORM model 都在 `backend/app/modules/account/models.py`；以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`，ORM model 在 `backend/app/modules/admin/models.py`）。**其餘 36 張仍是候選設計**，沒有 revision 也沒有 model。
 
-表落地之後，由 `dba` 在該表標題下方加一行 `` **已落地**：Alembic revision `<revision id>` ``，ER 圖的表說明同步加上同一行；`pnpm check:er` 比對兩邊的標記，並確認每個 revision 真的在 `backend/alembic/versions/` 裡。**沒有這一行的表就是還沒落地**——目前有這一行的是上面那六張。標記只是索引，結構的最終依據仍是 Alembic revision 與資料庫 metadata。prototype 的 `localStorage` 與 fixture 也不是資料表。
+表落地之後，由 `dba` 在該表標題下方加一行 `` **已落地**：Alembic revision `<revision id>` ``，ER 圖的表說明同步加上同一行；`pnpm check:er` 比對兩邊的標記，並確認每個 revision 真的在 `backend/alembic/versions/` 裡。**沒有這一行的表就是還沒落地**——目前有這一行的是上面那八張。標記只是索引，結構的最終依據仍是 Alembic revision 與資料庫 metadata。prototype 的 `localStorage` 與 fixture 也不是資料表。
 :::
 
-<PluginView src="diagrams/architecture/database-schema.er.json" caption="候選資料表 ER 圖（43 張表，從本文件產生）" />
+<PluginView src="diagrams/architecture/database-schema.er.json" caption="候選資料表 ER 圖（44 張表，從本文件產生）" />
 
 ## 這份文件的邊界
 
@@ -36,15 +36,15 @@ import PluginView from '@/components/PluginView.astro';
 
 ### 規模
 
-字典收 **43 張候選表、379 欄、42 個單欄 FK**；其中 6 張已落地，其餘是規劃結構。
+字典收 **44 張候選表、382 欄、42 個單欄 FK**；其中 8 張已落地，其餘是規劃結構。
 
 | 項目 | 數 | 說明 |
 | :--- | ---: | :--- |
-| 候選表 | **43 張** | 分成九個領域，見[§九個領域分組](#九個領域分組) |
-| 欄位 | **379 欄** | 只收持久與內嵌；推導值列在各組的§不進表的推導值。算式見[附錄](#附錄統計與驗收對照) |
+| 候選表 | **44 張** | 分成九個領域，見[§九個領域分組](#九個領域分組) |
+| 欄位 | **382 欄** | 只收持久與內嵌；推導值列在各組的§不進表的推導值。算式見[附錄](#附錄統計與驗收對照) |
 | 單欄 FK | **42** | 畫在 ER 圖上 |
 | 複合 FK | 不寫條數 | 逐條在各組的§關聯與限制；為什麼不寫條數見[附錄](#附錄統計與驗收對照)的「計數方式」 |
-| 已落地 | **6 張** | `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`admin_role_permission`、`admin_role_permission_version`；落地的標法見開頭的警示框 |
+| 已落地 | **8 張** | `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`admin_role_permission`、`admin_role_permission_version`；落地的標法見開頭的警示框 |
 
 ### 收錄原則
 
@@ -75,7 +75,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 分組 | 張數 | 對應模組 | 資料責任 |
 | :--- | ---: | :--- | :--- |
-| `account` | 8 | 01 帳號 | 帳號本身、登入狀態與它的 refresh token、一次性連結、自行註冊的待驗證請求、通知開關、刪除請求（**提案**：放進這一組） |
+| `account` | 9 | 01 帳號 | 帳號本身、登入狀態與它的 refresh token、一次性連結與重設申請的計次、自行註冊的待驗證請求、通知開關、刪除請求（**提案**：放進這一組） |
 | `admin` | 5 | 06 系統管理 | 稽核事件、權限矩陣與它的版本、AI 輔助流程的 run 與事件（**提案**：放進這一組） |
 | `dataset` | 5 | 05 資料集 | 資料集、版本（含版本來源）、來源批次、項目與受保護紀錄 |
 | `task` | 5 | 03 任務管理 | 任務本體、設定版本、指引版本、成員、審核員名冊 |
@@ -109,7 +109,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ---
 
-## 二、`account` 帳號（8 張）
+## 二、`account` 帳號（9 張）
 
 **權威頁是 [01-05 登入狀態](../../specs/01-account/05-login-state.mdx#資料欄位)**——規格自己寫明它「不定義任何畫面欄位，上表是其他頁共用的規則依據」，而且「表中沒有任何一欄是使用者可以直接編輯的」。所以帳號層欄位的來源一律記 01-05，01-01 到 01-04 是讀它。
 
@@ -204,27 +204,52 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `account_password_token` — 密碼重設與邀請連結
 
-重設密碼與受邀設定密碼**共用一張一次性連結表**。
+**已落地**：Alembic revision `93afc46933b9`
+
+重設密碼與受邀設定密碼**共用一張一次性連結表**。一列代表一條寄出（或在沒有寄信服務的部署交給部署者）的連結；用途決定有效期與信的內容，使用連結的那一段兩種用途相同。
 
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `id` | 流水號 | `bigint` | NOT NULL | **PK** | — |
-| `user_id` | 連結所屬帳號 | `uuid` | NOT NULL | **FK → `users.id`，CASCADE**；索引 | — |
+| `id` | 連結的識別碼 | `uuid` | NOT NULL | **PK** | — |
+| `user_id` | 連結所屬帳號 | `uuid` | NOT NULL | **FK → `users.id`，CASCADE**；索引；**部分唯一索引** `WHERE used_at IS NULL AND invalidated_at IS NULL`：同一個帳號同時只有一條可用的連結，不分用途 | [01-03](../../specs/01-account/03-reset-password.mdx#連結無法使用) 第 6 條：再申請一次，先前的連結一律作廢；[06-01](../../specs/06-admin/01-user-management.mdx#資料欄位)：重發作廢舊連結 |
 | `purpose` | 用途 | `varchar` | NOT NULL | CHECK 限 `reset`／`invite` | [01-03](../../specs/01-account/03-reset-password.mdx#資料欄位) 重設；[06-01](../../specs/06-admin/01-user-management.mdx#資料欄位) 的「重發設定密碼信」 |
 | `token_hash` | 連結權杖的雜湊 | `char(64)` | NOT NULL | **唯一** | **原文不得寫入資料庫**。[01-03](../../specs/01-account/03-reset-password.mdx#資料欄位) 的連結只能用一次 |
-| `expires_at` | 到期時間 | `timestamptz` | NOT NULL | — | [01-03](../../specs/01-account/03-reset-password.mdx#資料欄位)：**有效期 30 分鐘** |
+| `expires_at` | 到期時間 | `timestamptz` | NOT NULL | — | 依用途：`reset` 自產生起 **30 分鐘**（[01-03](../../specs/01-account/03-reset-password.mdx#資料欄位)）；`invite` 自產生起 **24 小時**（[06-01](../../specs/06-admin/01-user-management.mdx#資料欄位)） |
 | `used_at` | 成功使用的時間 | `timestamptz` | **可空** | — | [01-03](../../specs/01-account/03-reset-password.mdx#資料欄位)：空值＝尚未成功使用，**不代表仍有效** |
 | `invalidated_at` | 作廢時間 | `timestamptz` | **可空** | — | [01-03](../../specs/01-account/03-reset-password.mdx#資料欄位)：空值＝未作廢，**仍須核對期限與 `used_at`** |
 | `created_at` | 寄出時間 | `timestamptz` | 系統寫入 | — | — |
 
 **三個欄位不能合成一個狀態欄。** [01-03](../../specs/01-account/03-reset-password.mdx#資料欄位) 的「重設連結的狀態」是**推導值**：不能用含過期、已用過、被作廢**三種**，而規格要求**畫面上不分原因**——那是顯示規則，不是儲存規則。稽核仍要分得出來是哪一種。
 
+**「可用」還要看帳號。** 連結本身未用、未作廢、未過期之外，所屬帳號在使用的當下也要啟用且未匿名化（[01-03](../../specs/01-account/03-reset-password.mdx#連結無法使用) 第 5 條「帳號被停用」）；這一條在應用層判斷，不寫進 `invalidated_at`，所以帳號重新啟用後，還沒過期的連結又能用。
+
 | | |
 | :--- | :--- |
-| **寫入者** | 全部系統寫入 |
-| **讀取權限** | **沒有任何使用者讀得到**；只有驗證流程比對雜湊 |
-| **不可變** | `token_hash`、`expires_at`、`purpose` |
+| **寫入者** | 全部系統寫入：申請重設時新增 `reset` 列，同一個帳號其餘可用的列一併寫 `invalidated_at`；06-01 新增帳號與重發時新增 `invite` 列，作廢規則相同；成功設定密碼時寫這一列的 `used_at`，同一個帳號其餘可用的列寫 `invalidated_at`。換 Email、在個人設定改密碼時，同一個帳號可用的列寫 `invalidated_at`（[01-03](../../specs/01-account/03-reset-password.mdx#連結無法使用) 第 5 條） |
+| **讀取權限** | **沒有任何使用者讀得到**；只有開啟連結與設定密碼的流程比對雜湊 |
+| **不可變** | `user_id`、`purpose`、`token_hash`、`expires_at`、`created_at`；`used_at`、`invalidated_at` 各只從空值寫一次 |
 | **保留** | 規格沒有定（01-05 的 13 個月規則只管登入狀態紀錄），待 [D3](./data-field-inventory.mdx#五裁定紀錄與待裁決) |
+
+### `account_password_reset_request` — 重設密碼的申請紀錄
+
+**已落地**：Alembic revision `93afc46933b9`
+
+一列代表一次被受理的重設申請，只用來數「同一個人一小時內申請了幾次」（[01-03](../../specs/01-account/03-reset-password.mdx#申請重設密碼) 第 9 條、[01-05](../../specs/01-account/05-login-state.mdx#登入與申請的嘗試次數)：每小時 5 次）。**沒有帳號的 Email 也寫一列**：申請頁對兩者做同樣的工作，回應才分不出這個 Email 有沒有帳號（[01-03](../../specs/01-account/03-reset-password.mdx#申請重設密碼) 第 5 條）。
+
+| 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `id` | 申請的識別碼 | `uuid` | NOT NULL | **PK** | — |
+| `email` | 申請時填的 Email；**存正規化之後的值** | `varchar(254)` | NOT NULL | 複合索引 `(email, created_at)` | [01-05](../../specs/01-account/05-login-state.mdx#email-的識別規則)：先正規化再比對；上限 254 字在正規化之後計算 |
+| `created_at` | 申請時間 | `timestamptz` | 系統寫入 | 與 `email` 組成複合索引 | 次數以它計：[01-03](../../specs/01-account/03-reset-password.mdx#申請重設密碼) 第 9 條「每小時 5 次」 |
+
+**不指向 `users`。** 沒有帳號的 Email 也要計次，所以這張表沒有 FK，也不被任何表參照；連結本身在 `account_password_token`。
+
+| | |
+| :--- | :--- |
+| **寫入者** | 全部**系統寫入**：每次被受理的申請新增一列；已達次數上限的申請不寫；正規化後超過 254 字的 Email 不可能有帳號，不寫 |
+| **讀取權限** | **沒有任何使用者讀得到**；只有申請流程計次 |
+| **不可變** | 全部欄位 |
+| **保留** | 超過計次時間窗（一小時）即整列刪除（**提案**：申請時順手清除）；全域清除排程見[§待決](#待決)第 5 列。這張表存著**沒有帳號的 Email**，不得無限保留 |
 
 ### `account_email_change_request` — Email 變更申請
 
@@ -319,7 +344,8 @@ import PluginView from '@/components/PluginView.astro';
 
 | 推導值 | 哪一頁 | 為什麼不存 |
 | :--- | :--- | :--- |
-| 重設連結的狀態 | [01-03](../../specs/01-account/03-reset-password.mdx#資料欄位) | 由 `expires_at`／`used_at`／`invalidated_at` 三欄推導。存成一個狀態欄會讓三個原因失去區別 |
+| 重設連結的狀態 | [01-03](../../specs/01-account/03-reset-password.mdx#資料欄位) | 由 `expires_at`／`used_at`／`invalidated_at` 三欄與所屬帳號是否啟用推導。存成一個狀態欄會讓三個原因失去區別 |
+| 同一個人一小時內的申請次數 | [01-03](../../specs/01-account/03-reset-password.mdx#申請重設密碼) | 由 `account_password_reset_request` 一小時內同一個 Email 的列數推導 |
 | 設定密碼狀態 | [06-01](../../specs/06-admin/01-user-management.mdx#資料欄位) | 由 `hashed_password` 有無推導。規格明寫「**不顯示成欄位**，只決定是否出現重發設定密碼信」 |
 | 語言、外觀模式、側欄收合狀態 | [01-04](../../specs/01-account/04-profile.mdx#資料欄位)、[07-01](../../specs/07-shared/01-sidebar.mdx#資料欄位) | **瀏覽器偏好**，規格明寫只記在這台瀏覽器 |
 | 自行註冊請求的狀態 | [01-02](../../specs/01-account/02-register.mdx#註冊成功) | 由 `account_registration_request` 的 `expires_at`／`used_at`／`invalidated_at` 推導，理由同重設連結的狀態 |
@@ -1354,9 +1380,9 @@ import PluginView from '@/components/PluginView.astro';
 
 | 項目 | 數 |
 | :--- | ---: |
-| 候選表 | **43 張**（原始 40 張，扣掉不收的 3 張，加 `submission`、ADR-008 的 3 張、`account_refresh_token` 與 `account_registration_request`） |
-| 欄位 | **379 欄** |
-| 算式 | 原始 37 張共 **330 欄** − **6 欄**（不收的原始欄位） ＋ **6 欄**（本專案新增） ＋ **12 欄**（`submission` 整張） ＋ **18 欄**（ADR-008：3 張新表 15 欄、既有表加 3 欄） ＋ **3 欄**（收回的 `users` 三欄） ＋ **7 欄**（`account_refresh_token`） ＋ **9 欄**（`account_registration_request`） = **379** |
+| 候選表 | **44 張**（原始 40 張，扣掉不收的 3 張，加 `submission`、ADR-008 的 3 張、`account_refresh_token`、`account_registration_request` 與 `account_password_reset_request`） |
+| 欄位 | **382 欄** |
+| 算式 | 原始 37 張共 **330 欄** − **6 欄**（不收的原始欄位） ＋ **6 欄**（本專案新增） ＋ **12 欄**（`submission` 整張） ＋ **18 欄**（ADR-008：3 張新表 15 欄、既有表加 3 欄） ＋ **3 欄**（收回的 `users` 三欄） ＋ **7 欄**（`account_refresh_token`） ＋ **9 欄**（`account_registration_request`） ＋ **3 欄**（`account_password_reset_request`） = **382** |
 | 本專案新增的欄位 | **6**：`account_session.last_seen_at`（閒置限制的起點，原始沒有）、`account_session.source_info`（01-05 的「登入來源資訊」，個資，原始沒有）、`task.archived_at` 與 `task.archived_by_user_id`（原始 `task` 沒有任何封存欄）、`task_membership.last_activity_at`（存成欄位，見 `task_membership`）、`task_run_cycle.rejection_reason`（03-03 的「退回原因」，原始沒有） |
 | 本專案不收的原始欄位 | **3**：`task_config_version` 的 `schema_version_no`／`schema_digest`／`schema_registry_version`（[§收錄原則](#收錄原則)）。`users` 的 `google_subject`／`is_seeder`／`credential_version` 收回的經過見[決策紀錄](#決策紀錄) |
 | 單欄 FK | **42** |
@@ -1398,6 +1424,7 @@ import PluginView from '@/components/PluginView.astro';
 | 2 | `user_deletion_request` 在備份之外那一份放在哪個儲存、怎麼同步 | 從備份還原後重新套用刪除 | 資料保留與匿名化的 change |
 | 3 | `dataset_version.withdrawal_reason` 是否必填 | 這一欄的可空性與 CHECK | — |
 | 4 | `account_registration_request` 的過期列只在送出時順手清除，沒有全域排程 | 長時間沒有人送出時過期列（含密碼雜湊）的清除時機 | 與第 1 列一起決定 |
+| 5 | `account_password_reset_request` 超過一小時的列只在申請重設時順手清除，沒有全域排程 | 長時間沒有人申請時舊列（含沒有帳號的 Email）的清除時機 | 與第 1 列一起決定 |
 
 ## 決策紀錄
 
@@ -1438,3 +1465,6 @@ import PluginView from '@/components/PluginView.astro';
 | 2026-11-28 | 新增 `account_registration_request`，自行註冊在送出時記一筆待驗證請求、點連結才建立帳號；權杖與密碼只存雜湊，沒有 FK，建立帳號時把三欄複製到 `users`（規劃，待 Alembic 落地後校正） | 表 42 → 43、欄 370 → 379、單欄 FK 不變 42；字典 `account` 組 7 → 8 張 | [#723](https://github.com/label-suite/label-suite/issues/723) |
 | 2026-11-29 | §待決 原第 4 列「`account_registration_request` 的有效期、作廢與次數上限尚未寫進規格 01-02」移除：[01-02 §已確認決議](../../specs/01-account/02-register.mdx#已確認決議) Q11 定了 30 分鐘有效期與再送出作廢舊連結，Q14 定了同一個 Email 每小時最多五次；`email` 的部分唯一索引因此不再是提案。過期列沒有全域清除排程的那一列保留，現為第 4 列（併入 [#726](https://github.com/label-suite/label-suite/issues/726)） | §待決 原第 4 列；`email` 列部分唯一索引的「提案」 | [#723](https://github.com/label-suite/label-suite/issues/723) |
 | 2026-11-29 | `account_registration_request` 落地：Alembic revision `35fe8f207552`，欄位、型別、可空性與限制都照本文件；四個索引的名稱為 `uq_account_registration_request_token_hash`、`ix_account_registration_request_email_created_at`、`ix_account_registration_request_expires_at`、`ix_account_registration_request_email_open`（部分唯一），兩種資料庫相同 | 已落地 5 張 → 6 張 | [#723](https://github.com/label-suite/label-suite/issues/723) |
+| 2026-11-29 | `account_password_token` 依重設密碼的設計校正（規劃，待 Alembic 落地後校正）：`id` 改成 `uuid`，與已落地的帳號表一致，SQLite 的 `bigint` 主鍵也不會自動遞增；`user_id` 加部分唯一索引 `WHERE used_at IS NULL AND invalidated_at IS NULL`，同一個帳號同時只有一條可用的連結、不分用途；`expires_at` 的來源補上 06-01 的 24 小時（受邀），30 分鐘只屬重設；連結可用還要所屬帳號啟用且未匿名化（應用層）；寫入者補上作廢的時機 | `id` 的 `bigint`；`expires_at` 只寫 01-03 的 30 分鐘 | [#724](https://github.com/label-suite/label-suite/issues/724) |
+| 2026-11-29 | 新增 `account_password_reset_request`，每次被受理的重設申請記一列、只用來計次；沒有帳號的 Email 也寫，申請頁對兩者做同樣的工作；沒有 FK，超過一小時即可刪除（規劃，待 Alembic 落地後校正） | 表 43 → 44、欄 379 → 382、單欄 FK 不變 42；字典 `account` 組 8 → 9 張 | [#724](https://github.com/label-suite/label-suite/issues/724) |
+| 2026-11-29 | `account_password_token`、`account_password_reset_request` 落地：Alembic revision `93afc46933b9`，欄位、型別、可空性與限制都照本文件；索引與約束的名稱為 `uq_account_password_token_token_hash`、`ck_account_password_token_purpose_allowed`、`fk_account_password_token_user_id_users`、`ix_account_password_token_user_id`、`ix_account_password_token_user_id_open`（部分唯一）與 `ix_account_password_reset_request_email_created_at`，兩種資料庫相同；`purpose` 的允許值由後端 `PASSWORD_LINK_PURPOSES` 一處定義 | 已落地 6 張 → 8 張；兩張表的「規劃，待 Alembic 落地後校正」 | [#724](https://github.com/label-suite/label-suite/issues/724) |

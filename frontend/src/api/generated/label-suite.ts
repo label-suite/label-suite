@@ -30,6 +30,12 @@ import type {
   HealthDataResponse,
   LoginOptionsDataResponse,
   LoginRequest,
+  PasswordLinkCheckDataResponse,
+  PasswordLinkCheckRequest,
+  PasswordLinkRedemptionDataResponse,
+  PasswordLinkRedemptionRequest,
+  PasswordResetAcceptedDataResponse,
+  PasswordResetRequest,
   RefreshRequest,
   RegistrationAcceptedDataResponse,
   RegistrationRequest,
@@ -621,6 +627,216 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
 
 
 
+
+/**
+ * Check whether a password link from a mail can be used, without using it.
+ * @summary Create Password Link Check
+ */
+export const createPasswordLinkCheck = (
+    passwordLinkCheckRequest: BodyType<PasswordLinkCheckRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<PasswordLinkCheckDataResponse>(
+      {url: `/api/v1/password-link-checks`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: passwordLinkCheckRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreatePasswordLinkCheckMutationKey = () => ['createPasswordLinkCheck'] as const;
+
+export const getCreatePasswordLinkCheckMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPasswordLinkCheck>>, TError,CreatePasswordLinkCheckMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPasswordLinkCheck>>, TError,CreatePasswordLinkCheckMutationVariables, TContext> => {
+
+const mutationKey = getCreatePasswordLinkCheckMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPasswordLinkCheck>>, CreatePasswordLinkCheckMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPasswordLinkCheck(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePasswordLinkCheckMutationResult = NonNullable<Awaited<ReturnType<typeof createPasswordLinkCheck>>>
+    export type CreatePasswordLinkCheckMutationBody = BodyType<PasswordLinkCheckRequest>
+    export type CreatePasswordLinkCheckMutationError = ErrorType<ErrorResponse>
+    export type CreatePasswordLinkCheckMutationVariables = {data: BodyType<PasswordLinkCheckRequest>}
+
+    /**
+ * Check whether a password link from a mail can be used, without using it.
+ * @summary Create Password Link Check
+ */
+export const useCreatePasswordLinkCheck = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPasswordLinkCheck>>, TError,CreatePasswordLinkCheckMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createPasswordLinkCheck>>,
+        TError,
+        CreatePasswordLinkCheckMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreatePasswordLinkCheckMutationOptions(options), queryClient);
+    }
+
+/**
+ * Set a new password with a password link from a mail; every device must sign in again.
+ * @summary Create Password Link Redemption
+ */
+export const createPasswordLinkRedemption = (
+    passwordLinkRedemptionRequest: BodyType<PasswordLinkRedemptionRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<PasswordLinkRedemptionDataResponse>(
+      {url: `/api/v1/password-link-redemptions`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: passwordLinkRedemptionRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreatePasswordLinkRedemptionMutationKey = () => ['createPasswordLinkRedemption'] as const;
+
+export const getCreatePasswordLinkRedemptionMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPasswordLinkRedemption>>, TError,CreatePasswordLinkRedemptionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPasswordLinkRedemption>>, TError,CreatePasswordLinkRedemptionMutationVariables, TContext> => {
+
+const mutationKey = getCreatePasswordLinkRedemptionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPasswordLinkRedemption>>, CreatePasswordLinkRedemptionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPasswordLinkRedemption(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePasswordLinkRedemptionMutationResult = NonNullable<Awaited<ReturnType<typeof createPasswordLinkRedemption>>>
+    export type CreatePasswordLinkRedemptionMutationBody = BodyType<PasswordLinkRedemptionRequest>
+    export type CreatePasswordLinkRedemptionMutationError = ErrorType<ErrorResponse>
+    export type CreatePasswordLinkRedemptionMutationVariables = {data: BodyType<PasswordLinkRedemptionRequest>}
+
+    /**
+ * Set a new password with a password link from a mail; every device must sign in again.
+ * @summary Create Password Link Redemption
+ */
+export const useCreatePasswordLinkRedemption = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPasswordLinkRedemption>>, TError,CreatePasswordLinkRedemptionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createPasswordLinkRedemption>>,
+        TError,
+        CreatePasswordLinkRedemptionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreatePasswordLinkRedemptionMutationOptions(options), queryClient);
+    }
+
+/**
+ * Request a password reset link by mail; the answer never reveals an account.
+ * @summary Create Password Reset Request
+ */
+export const createPasswordResetRequest = (
+    passwordResetRequest: BodyType<PasswordResetRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<PasswordResetAcceptedDataResponse>(
+      {url: `/api/v1/password-reset-requests`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: passwordResetRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreatePasswordResetRequestMutationKey = () => ['createPasswordResetRequest'] as const;
+
+export const getCreatePasswordResetRequestMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPasswordResetRequest>>, TError,CreatePasswordResetRequestMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPasswordResetRequest>>, TError,CreatePasswordResetRequestMutationVariables, TContext> => {
+
+const mutationKey = getCreatePasswordResetRequestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPasswordResetRequest>>, CreatePasswordResetRequestMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPasswordResetRequest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePasswordResetRequestMutationResult = NonNullable<Awaited<ReturnType<typeof createPasswordResetRequest>>>
+    export type CreatePasswordResetRequestMutationBody = BodyType<PasswordResetRequest>
+    export type CreatePasswordResetRequestMutationError = ErrorType<ErrorResponse>
+    export type CreatePasswordResetRequestMutationVariables = {data: BodyType<PasswordResetRequest>}
+
+    /**
+ * Request a password reset link by mail; the answer never reveals an account.
+ * @summary Create Password Reset Request
+ */
+export const useCreatePasswordResetRequest = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPasswordResetRequest>>, TError,CreatePasswordResetRequestMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createPasswordResetRequest>>,
+        TError,
+        CreatePasswordResetRequestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreatePasswordResetRequestMutationOptions(options), queryClient);
+    }
 
 /**
  * Complete a self-registration with the link from the mail and start a session.

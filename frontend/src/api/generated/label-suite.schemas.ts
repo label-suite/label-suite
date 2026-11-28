@@ -151,6 +151,136 @@ export interface LoginRequest {
   password: string;
 }
 
+export type PasswordLinkCheckDataPurpose = typeof PasswordLinkCheckDataPurpose[keyof typeof PasswordLinkCheckDataPurpose];
+
+
+export const PasswordLinkCheckDataPurpose = {
+  reset: 'reset',
+  invite: 'invite',
+} as const;
+
+/**
+ * ``data`` of a usable link check.
+ *
+ * Attributes:
+ *     purpose: What the link is for; the page picks its texts from it.
+ */
+export interface PasswordLinkCheckData {
+  purpose: PasswordLinkCheckDataPurpose;
+}
+
+export interface PasswordLinkCheckDataResponse {
+  code: string;
+  data: PasswordLinkCheckData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * Checking a one-time password link when the set-password page opens.
+ *
+ * Attributes:
+ *     token: The value from the link, 1 to 512 characters; the character set is not
+ *         checked, so a mangled link gets the same "link unusable" answer as an
+ *         unknown one.
+ */
+export interface PasswordLinkCheckRequest {
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  token: string;
+}
+
+export type PasswordLinkRedemptionDataPurpose = typeof PasswordLinkRedemptionDataPurpose[keyof typeof PasswordLinkRedemptionDataPurpose];
+
+
+export const PasswordLinkRedemptionDataPurpose = {
+  reset: 'reset',
+  invite: 'invite',
+} as const;
+
+/**
+ * ``data`` of a successful redemption.
+ *
+ * Attributes:
+ *     purpose: What the used link was for; the page picks its success texts from it.
+ */
+export interface PasswordLinkRedemptionData {
+  purpose: PasswordLinkRedemptionDataPurpose;
+}
+
+export interface PasswordLinkRedemptionDataResponse {
+  code: string;
+  data: PasswordLinkRedemptionData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * Setting a password with a one-time password link.
+ *
+ * The confirmation password and the purpose are not fields, so sending them fails
+ * with ``extra_forbidden``. The custom error message never repeats the password.
+ *
+ * Attributes:
+ *     token: The value from the link, 1 to 512 characters; the character set is not
+ *         checked.
+ *     password: 8 to 1024 characters with an upper-case letter, a lower-case letter
+ *         and a digit (``password_policy``); taken as typed, never trimmed.
+ */
+export interface PasswordLinkRedemptionRequest {
+  /**
+     * @minLength 8
+     * @maxLength 1024
+     */
+  password: string;
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  token: string;
+}
+
+/**
+ * ``data`` of an accepted password-reset request: always the empty object.
+ *
+ * Nothing says whether the Email has an account, whether the request was counted or
+ * whether a mail was queued.
+ */
+export interface PasswordResetAcceptedData { [key: string]: never }
+
+export interface PasswordResetAcceptedDataResponse {
+  code: string;
+  data: PasswordResetAcceptedData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * A password-reset request from the forgot-password page.
+ *
+ * The shape of the Email is not checked, so any value of the right length gets the
+ * same answer (spec 01-03); the service normalises it.
+ *
+ * Attributes:
+ *     email: 1 to 1024 characters once surrounding whitespace is removed; stored
+ *         trimmed, not yet normalised.
+ */
+export interface PasswordResetRequest {
+  /**
+     * @minLength 1
+     * @maxLength 1024
+     */
+  email: string;
+}
+
 /**
  * The body of a refresh: always the empty object ``{}``.
  */

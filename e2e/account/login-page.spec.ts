@@ -137,24 +137,6 @@ test.describe("entrances", () => {
     });
     expect(firstControl, "the first control in the card is the Email field").toBe("email");
   });
-
-  // Partial: the reset page does not exist yet (#724). Only the navigation to
-  // the target path is checked; the unregistered path then falls back through
-  // / to the sign-in page.
-  test("點忘記密碼前往重設 (partial: link target only)", async ({ page }) => {
-    const target = "/account/forgot-password";
-    await page.goto(LOGIN_PATH);
-    const visited: string[] = [];
-    page.on("framenavigated", (frame) => {
-      if (frame === page.mainFrame()) {
-        visited.push(new URL(frame.url()).pathname);
-      }
-    });
-    const link = card(page).getByRole("link", { name: "忘記密碼？" });
-    await expect(link).toHaveAttribute("href", target);
-    await link.click();
-    await expect.poll(() => visited).toContain(target);
-  });
 });
 
 /** The three widths of spec account-login, with the spec's window sizes. */

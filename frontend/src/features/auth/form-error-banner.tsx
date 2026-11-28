@@ -12,9 +12,13 @@ import type { LoginNotice } from "./notice";
  * string, keeps the backend's `message` out of it (self-register clarification D16).
  */
 export type FormErrorSentence =
-  `login.error.${LoginNotice}` | "register.error.unavailable" | "verifyEmail.unavailable";
+  | `login.error.${LoginNotice}`
+  | "register.error.unavailable"
+  | "verifyEmail.unavailable"
+  | "forgotPassword.error.unavailable"
+  | "resetPassword.error.unavailable";
 
-/** The one secondary action a banner may carry (the landing page's 「重試」, design D12). */
+/** The one secondary action a banner may carry (the one-time link pages' 「重試」, design D12). */
 export interface FormErrorBannerAction {
   /** The visible text, already translated. */
   label: string;

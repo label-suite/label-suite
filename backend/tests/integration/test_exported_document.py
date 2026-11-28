@@ -96,3 +96,49 @@ def test_the_registration_verification_reuses_the_session_response(
     assert body == {"$ref": COMPONENT_REF + "RegistrationVerificationRequest"}
     assert created == {"$ref": COMPONENT_REF + "SessionDataResponse"}
     assert set(operation["responses"]) >= {"201", "400", "422"}
+
+
+@pytest.mark.parametrize(
+    ("path", "operation_id", "request_name", "response_name"),
+    [
+        (
+            "/api/v1/password-link-checks",
+            "createPasswordLinkCheck",
+            "PasswordLinkCheckRequest",
+            "PasswordLinkCheckDataResponse",
+        ),
+        (
+            "/api/v1/password-link-redemptions",
+            "createPasswordLinkRedemption",
+            "PasswordLinkRedemptionRequest",
+            "PasswordLinkRedemptionDataResponse",
+        ),
+    ],
+)
+def test_the_password_link_operations_follow_the_contract(
+    exported: dict[str, Any], path: str, operation_id: str, request_name: str, response_name: str
+) -> None:
+    operation = exported["paths"][path]["post"]
+    body = operation["requestBody"]["content"]["application/json"]["schema"]
+    answered = operation["responses"]["200"]["content"]["application/json"]["schema"]
+    data = exported["components"]["schemas"][response_name.removesuffix("Response")]
+
+    assert operation["operationId"] == operation_id
+    assert operation["tags"] == ["account"]
+    assert body == {"$ref": COMPONENT_REF + request_name}
+    assert answered == {"$ref": COMPONENT_REF + response_name}
+    assert set(operation["responses"]) >= {"200", "400", "422"}
+    assert set(data["properties"]) == {"purpose"}
+    assert "201" not in operation["responses"]
+
+
+def test_the_api_has_thirteen_operations(exported: dict[str, Any]) -> None:
+    operations = [
+        operation
+        for item in exported["paths"].values()
+        for operation in item.values()
+        if isinstance(operation, dict) and "operationId" in operation
+    ]
+
+    assert len(operations) == 13
+    assert len({operation["operationId"] for operation in operations}) == 13

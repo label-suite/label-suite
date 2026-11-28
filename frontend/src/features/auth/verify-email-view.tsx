@@ -3,12 +3,12 @@ import { useTranslation } from "react-i18next";
 
 import { AuthCard } from "./auth-card";
 import { AuthLayout } from "./auth-layout";
+import { OneTimeLinkRetryPanel } from "./one-time-link-retry-panel";
 import { OneTimeLinkUnusablePanel } from "./one-time-link-unusable-panel";
 import { LANDING_PATH, REGISTER_PATH } from "./paths";
 import { StatePanel } from "./state-panel";
 import { useVerifyEmailController, type VerifyEmailOutcome } from "./use-verify-email-controller";
 import { VerifyPendingPanel } from "./verify-pending-panel";
-import { VerifyRetryPanel } from "./verify-retry-panel";
 
 /** The subtitle key per result; still checking shows none (ui-design §畫面狀態). */
 const SUBTITLE = {
@@ -60,7 +60,11 @@ export function VerifyEmailView() {
           />
         ) : null}
         {controller.outcome === "unavailable" ? (
-          <VerifyRetryPanel retrying={controller.retrying} onRetry={controller.retry} />
+          <OneTimeLinkRetryPanel
+            sentence="verifyEmail.unavailable"
+            retrying={controller.retrying}
+            onRetry={controller.retry}
+          />
         ) : null}
       </AuthCard>
     </AuthLayout>

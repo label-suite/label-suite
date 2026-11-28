@@ -16,12 +16,15 @@ import { HEALTH_URL, errorBody, healthOkHandler } from "@/test/envelope-fixtures
 import { server } from "@/test/msw-server";
 import {
   CURRENT_SESSION_URL,
+  PASSWORD_LINK_CHECKS_URL,
+  PASSWORD_LINK_REDEMPTIONS_URL,
   SESSIONS_URL,
   REGISTRATION_VERIFICATIONS_URL,
   SESSION_REFRESH_URL,
   SPEC_MEMBER,
   accountErrorResponse,
   authOptionsHandler,
+  passwordLinkCheckResponse,
   sessionBody,
   sessionCreatedResponse,
   signedInHandler,
@@ -160,6 +163,18 @@ describe("signed-out visitors", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("點忘記密碼前往重設: reach the request page's form from the sign-in page", async () => {
+    const user = userEvent.setup();
+    const current = openAt("/account/login");
+    await screen.findByRole("region", { name: "登入" });
+
+    await user.click(screen.getByRole("link", { name: "忘記密碼？" }));
+
+    await expectPath(current, "/account/forgot-password");
+    expect(await screen.findByLabelText("電子郵件")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "寄送重設連結" })).toBeInTheDocument();
+  });
+
   it("go to the landing page after signing in, wherever they started", async () => {
     const user = userEvent.setup();
     let signedIn = false;
@@ -213,6 +228,44 @@ describe("signed-in visitors", () => {
     expect(screen.queryByRole("region", { name: "建立帳號" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("確認密碼")).not.toBeInTheDocument();
     expect(window.history.length).toBe(before);
+  });
+
+  it("已登入的人開申請頁直接進儀表板: are sent from the request page without keeping history", async () => {
+    const before = window.history.length;
+
+    const current = openAt("/account/forgot-password");
+
+    await expectPath(current, "/dashboard/dashboard");
+    expect(await screen.findByRole("heading", { level: 1, name: "儀表板" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "忘記密碼" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("電子郵件")).not.toBeInTheDocument();
+    expect(window.history.length).toBe(before);
+  });
+
+  it("已登入的人點開重設連結時連結不被使用: never read or check the link, which still works signed out", async () => {
+    const linkValue = "a".repeat(40);
+    const linkUrl = `/account/reset-password#${new URLSearchParams({ token: linkValue }).toString()}`;
+    server.use(http.post(PASSWORD_LINK_CHECKS_URL, () => passwordLinkCheckResponse("reset")));
+    const before = window.history.length;
+
+    const current = openAt(linkUrl);
+
+    await expectPath(current, "/dashboard/dashboard");
+    expect(await screen.findByRole("heading", { level: 1, name: "儀表板" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("新密碼")).not.toBeInTheDocument();
+    expect(window.history.length).toBe(before);
+    expect(countOf(`POST ${PASSWORD_LINK_CHECKS_URL}`)).toBe(0);
+    expect(countOf(`POST ${PASSWORD_LINK_REDEMPTIONS_URL}`)).toBe(0);
+    cleanup();
+    current.dispose();
+
+    // Signed out, the same address opens the form: the link was never used.
+    server.use(...signedOutHandlers());
+    const again = openAt(linkUrl);
+
+    expect(await screen.findByLabelText("新密碼")).toBeInTheDocument();
+    expect(again.state.location.pathname).toBe("/account/reset-password");
+    expect(countOf(`POST ${PASSWORD_LINK_CHECKS_URL}`)).toBe(1);
   });
 
   it("沒有設定寄信服務時已登入者開註冊頁前往儀表板: never see the closed notice", async () => {
@@ -520,6 +573,36 @@ describe("browser titles", () => {
     });
   });
 
+  it("申請頁的瀏覽器標題: names the request page and follows the language", async () => {
+    server.use(...signedOutHandlers());
+    const user = userEvent.setup();
+
+    openAt("/account/forgot-password");
+
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — 忘記密碼");
+    });
+    await user.click(await screen.findByRole("button", { name: /ZH/ }));
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — Forgot Password");
+    });
+  });
+
+  it("設定密碼頁的瀏覽器標題: names the set-password page and follows the language", async () => {
+    server.use(...signedOutHandlers());
+    const user = userEvent.setup();
+
+    openAt("/account/reset-password");
+
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — 重設密碼");
+    });
+    await user.click(await screen.findByRole("button", { name: /ZH/ }));
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — Reset Password");
+    });
+  });
+
   it("儀表板的瀏覽器標題: names the dashboard and follows the language", async () => {
     server.use(signedInHandler(SPEC_MEMBER));
     const user = userEvent.setup();
@@ -616,6 +699,18 @@ describe("createAppRouter in a production build", () => {
     const landing = openAt("/account/verify-email");
     expect(await screen.findByRole("heading", { level: 1, name: "完成註冊" })).toBeInTheDocument();
     expect(landing.state.location.pathname).toBe("/account/verify-email");
+  });
+
+  it("正式建置含申請頁與設定密碼頁: opens both pages without signing in", async () => {
+    const request = openAt("/account/forgot-password");
+    expect(await screen.findByRole("heading", { level: 1, name: "忘記密碼" })).toBeInTheDocument();
+    expect(request.state.location.pathname).toBe("/account/forgot-password");
+    cleanup();
+    request.dispose();
+
+    const reset = openAt("/account/reset-password");
+    expect(await screen.findByText("連結無法使用，請重新申請")).toBeInTheDocument();
+    expect(reset.state.location.pathname).toBe("/account/reset-password");
   });
 
   it.each(["/dev/health", "/dev/gallery"])("does not register %s", async (path) => {

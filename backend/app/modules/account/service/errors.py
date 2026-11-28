@@ -95,8 +95,10 @@ class RegistrationQueueUnavailableError(AppError):
 class LinkUnusableError(AppError):
     """``400``: a one-time link cannot be used; one code for every reason.
 
-    Unknown, expired, used, invalidated, or its Email already has an account. The name
-    does not say "registration": the password-reset links (#724) reuse it.
+    Shared by the registration link and the password links (reset and invitee). Unknown,
+    malformed, expired, used or invalidated; for a registration link also an Email that
+    already has an account, for a password link also an account that is disabled or
+    anonymised. The answer never says which.
     """
 
     status_code = 400

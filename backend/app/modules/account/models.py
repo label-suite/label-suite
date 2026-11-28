@@ -1,7 +1,8 @@
 """ORM models of the ``account`` table group (data-table-dictionary §二).
 
-Four tables land here: ``users``, ``account_session``, ``account_refresh_token`` and
-``account_registration_request``. Columns, nullability and constraints follow the
+Six tables land here: ``users``, ``account_session``, ``account_refresh_token``,
+``account_registration_request``, ``account_password_token`` and
+``account_password_reset_request``. Columns, nullability and constraints follow the
 dictionary; constraint names come from ``NAMING_CONVENTION`` so SQLite and
 PostgreSQL carry the same names.
 
@@ -32,9 +33,12 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UtcDateTime
+from app.modules.account.schemas import PASSWORD_LINK_PURPOSES
 
 __all__ = [
     "SYSTEM_ROLES",
+    "AccountPasswordResetRequest",
+    "AccountPasswordToken",
     "AccountRefreshToken",
     "AccountRegistrationRequest",
     "AccountSession",
@@ -285,4 +289,89 @@ class AccountRegistrationRequest(Base):
         UtcDateTime,
         default=_utc_now,
         comment="When the request was submitted (UTC); submissions are counted by this.",
+    )
+
+
+class AccountPasswordToken(Base):
+    """One one-time password link, for a reset or an invitation (``account_password_token``).
+
+    Only the SHA-256 hash of the link token is stored, never the raw value. Whether a
+    link is usable is derived from ``expires_at``, ``used_at`` and ``invalidated_at``,
+    plus the owning account being active and not anonymised (checked in the service).
+    The partial unique index keeps at most one open link per account, whatever its
+    purpose. The allowed purposes come from ``PASSWORD_LINK_PURPOSES``.
+    """
+
+    __tablename__ = "account_password_token"
+    __table_args__ = (
+        CheckConstraint(
+            "purpose IN (" + ", ".join(f"'{purpose}'" for purpose in PASSWORD_LINK_PURPOSES) + ")",
+            name="purpose_allowed",
+        ),
+        Index(
+            "ix_account_password_token_user_id_open",
+            "user_id",
+            unique=True,
+            postgresql_where=text("used_at IS NULL AND invalidated_at IS NULL"),
+            sqlite_where=text("used_at IS NULL AND invalidated_at IS NULL"),
+        ),
+        {"comment": "One-time password reset and invitation links; readable by no user."},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, primary_key=True, default=uuid.uuid4, comment="Password link identifier."
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        comment="Account whose password this link sets.",
+    )
+    purpose: Mapped[str] = mapped_column(
+        String, comment="What the link is for: 'reset' or 'invite'; decides its lifetime."
+    )
+    token_hash: Mapped[str] = mapped_column(
+        CHAR(64),
+        unique=True,
+        comment="Hex SHA-256 of the link token; the raw token is never stored.",
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        UtcDateTime,
+        comment="When the link expires (UTC); 30 minutes for reset, 24 hours for invite.",
+    )
+    used_at: Mapped[datetime | None] = mapped_column(
+        UtcDateTime, comment="When the link was used to set a password (UTC); NULL if unused."
+    )
+    invalidated_at: Mapped[datetime | None] = mapped_column(
+        UtcDateTime, comment="When the link was invalidated (UTC); NULL if not invalidated."
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        UtcDateTime, default=_utc_now, comment="When the link was issued (UTC)."
+    )
+
+
+class AccountPasswordResetRequest(Base):
+    """One accepted password-reset request (``account_password_reset_request``).
+
+    Rows exist only to count requests per normalised Email within the hourly window,
+    including Emails that have no account, so the table has no foreign key and nothing
+    refers to it. Rows older than the window are deleted.
+    """
+
+    __tablename__ = "account_password_reset_request"
+    __table_args__ = (
+        Index("ix_account_password_reset_request_email_created_at", "email", "created_at"),
+        {"comment": "Accepted password-reset requests, kept only to count them per hour."},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, primary_key=True, default=uuid.uuid4, comment="Reset request identifier."
+    )
+    email: Mapped[str] = mapped_column(
+        String(254), comment="Requested mail address, stored already normalised (NFKC + casefold)."
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        UtcDateTime,
+        default=_utc_now,
+        comment="When the request was accepted (UTC); requests are counted by this.",
     )

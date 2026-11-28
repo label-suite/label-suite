@@ -430,6 +430,9 @@ ACCOUNT_OPERATION_IDS = {
     ("POST", "/api/v1/google-sessions"): "createGoogleSession",
     ("POST", "/api/v1/registrations"): "createRegistration",
     ("POST", "/api/v1/registration-verifications"): "createRegistrationVerification",
+    ("POST", "/api/v1/password-reset-requests"): "createPasswordResetRequest",
+    ("POST", "/api/v1/password-link-checks"): "createPasswordLinkCheck",
+    ("POST", "/api/v1/password-link-redemptions"): "createPasswordLinkRedemption",
 }
 
 

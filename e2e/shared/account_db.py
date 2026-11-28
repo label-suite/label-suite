@@ -1,11 +1,19 @@
 """Arrange account state for the e2e journeys directly in this run's database.
 
 The journeys need accounts the platform cannot create yet (a platform member, a
-deactivated account, one without a local password) and sessions that have aged
-past a limit. There is no endpoint for either until user management lands, so
-this helper writes the rows the same way the backend's own test factories do:
-through the ORM, with a real argon2id hash. It never mints a token or a cookie;
-every journey still signs in through the real sign-in page or endpoint.
+deactivated account, one without a local password), sessions that have aged
+past a limit, and one-time password links the platform cannot issue yet (an
+invitee's link, an already expired link). There is no endpoint for any of them
+until user management lands, so this helper writes the rows the same way the
+backend's own test factories do: through the ORM, with a real argon2id hash and
+the backend's own token hashing. It never issues a sign-in cookie; the
+one-time link rows exist only for the set-password page's journeys, and every
+journey still signs in through the real sign-in page or endpoint (reset-password
+design D14).
+
+``invite`` and ``expire-link`` always create a new account and insert a new
+link row. They never change ``expires_at`` on an existing row: the data
+dictionary marks that column immutable once written.
 
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the
 run's ``SQLITE_PATH`` (or ``DATABASE_URL``) in the environment, as the Seeder
@@ -27,7 +35,11 @@ from app.core.config import DatabaseSettings, load_settings
 from app.core.db import create_engine
 from app.core.email_identity import normalize_email
 from app.core.passwords import PasswordHasher
-from app.modules.account.models import AccountSession, User
+from app.core.tokens import hash_token, new_opaque_token
+from app.modules.account.models import AccountPasswordToken, AccountSession, User
+
+_LIFETIMES = {"reset": timedelta(minutes=30), "invite": timedelta(hours=24)}
+"""Each link purpose's lifetime (spec 01-03; data dictionary ``account_password_token``)."""
 
 
 async def _user_id(db: AsyncSession, email: str) -> uuid.UUID:
@@ -112,8 +124,80 @@ async def _sessions(db: AsyncSession, args: argparse.Namespace) -> object:
     ]
 
 
+async def _new_link_holder(db: AsyncSession, args: argparse.Namespace) -> User:
+    """Add an active account with no local password, for one link journey."""
+    user = User(
+        id=uuid.uuid4(),
+        email=normalize_email(args.email),
+        name=args.name,
+        hashed_password=None,
+        role="user",
+        is_active=True,
+        anonymized_at=None,
+        google_subject=None,
+        is_seeder=False,
+    )
+    db.add(user)
+    await db.flush()
+    return user
+
+
+def _link_row(user: User, purpose: str, issued: datetime, raw: str) -> AccountPasswordToken:
+    return AccountPasswordToken(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        purpose=purpose,
+        token_hash=hash_token(raw),
+        expires_at=issued + _LIFETIMES[purpose],
+        used_at=None,
+        invalidated_at=None,
+        created_at=issued,
+    )
+
+
+async def _invite(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Add an invitee with no local password and one usable invite link."""
+    user = await _new_link_holder(db, args)
+    raw = new_opaque_token()
+    db.add(_link_row(user, "invite", datetime.now(UTC), raw))
+    await db.commit()
+    return {"email": user.email, "token": raw}
+
+
+async def _expire_link(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Add a new account and one link of ``--purpose`` that has already expired.
+
+    The row is inserted already expired (issued one lifetime and a minute ago);
+    no existing row is touched.
+    """
+    user = await _new_link_holder(db, args)
+    raw = new_opaque_token()
+    issued = datetime.now(UTC) - _LIFETIMES[args.purpose] - timedelta(minutes=1)
+    db.add(_link_row(user, args.purpose, issued, raw))
+    await db.commit()
+    return {"email": user.email, "token": raw}
+
+
 async def _count(db: AsyncSession, _args: argparse.Namespace) -> object:
     return {"users": await db.scalar(select(func.count()).select_from(User))}
+
+
+def _add_link_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    """Add ``invite`` and ``expire-link``; both print the new Email and the raw link value."""
+    invite = commands.add_parser(
+        "invite", help="add an invitee with no local password and a usable invite link"
+    )
+    invite.add_argument("--email", required=True)
+    invite.add_argument("--name", required=True)
+    invite.set_defaults(run=_invite)
+
+    expire = commands.add_parser(
+        "expire-link", help="add a new account with an already expired link"
+    )
+    expire.add_argument("--email", required=True)
+    expire.add_argument("--name", required=True)
+    expire.add_argument("--purpose", choices=sorted(_LIFETIMES), required=True)
+    expire.set_defaults(run=_expire_link)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -148,6 +232,8 @@ def _parser() -> argparse.ArgumentParser:
     sessions = commands.add_parser("sessions", help="list the account's sessions")
     sessions.add_argument("--email", required=True)
     sessions.set_defaults(run=_sessions)
+
+    _add_link_commands(commands)
 
     count = commands.add_parser("count", help="count the accounts")
     count.set_defaults(run=_count)

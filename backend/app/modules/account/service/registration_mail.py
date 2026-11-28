@@ -6,22 +6,25 @@ bilingual in one message, Traditional Chinese first, whatever language the page 
 here rather than in ``messages.json``, which picks one language per request (system-design
 T11). The HTML bodies are fixed skeletons; the only values inserted are the name and the
 link, both through ``html.escape`` (Hard Rule 9). Neither mail states the link lifetime,
-an account state or an internal identifier, and the existing-account mail carries no
-link and nothing the submitter typed. Both use ``kind="registration"``, so the mail log
-does not tell them apart.
+an account state or an internal identifier; the existing-account mail carries one link,
+the token-free forgot-password page, and nothing the submitter typed. Both use
+``kind="registration"``, so the mail log does not tell them apart.
 """
 
 from html import escape
 
 from app.mail import MailMessage
 
-__all__ = ["MAIL_KIND", "VERIFY_EMAIL_PATH", "RegistrationMailComposer"]
+__all__ = ["FORGOT_PAGE_PATH", "MAIL_KIND", "VERIFY_EMAIL_PATH", "RegistrationMailComposer"]
 
 MAIL_KIND = "registration"
 """The log label of both mails; not a task type."""
 
 VERIFY_EMAIL_PATH = "/account/verify-email"
 """The frontend landing page the link opens (ui-design.md)."""
+
+FORGOT_PAGE_PATH = "/account/forgot-password"
+"""The frontend page that asks for a reset link; the existing-account mail links it."""
 
 _VERIFICATION_SUBJECT = "完成你的 Label Suite 註冊 / Complete your Label Suite registration"
 _EXISTING_SUBJECT = "你的 Label Suite 帳號 / Your Label Suite account"
@@ -76,6 +79,8 @@ _EXISTING_TEXT = """你好：
 有人用這個 Email 申請註冊 Label Suite，但這個 Email 已經有帳號了，不會再建立新的帳號。\
 你可以直接登入；忘記密碼的話，可以重設密碼。
 
+重設密碼 / Reset your password：{link}
+
 如果你沒有申請註冊，請忽略這封信，你的帳號不會有任何變更。
 
 ----
@@ -97,6 +102,7 @@ _EXISTING_HTML = """<!DOCTYPE html>
 <p>你好：</p>
 <p>有人用這個 Email 申請註冊 Label Suite，但這個 Email 已經有帳號了，不會再建立新的帳號。
 你可以直接登入；忘記密碼的話，可以重設密碼。</p>
+<p><a href="{link}">重設密碼 / Reset your password</a></p>
 <p>如果你沒有申請註冊，請忽略這封信，你的帳號不會有任何變更。</p>
 </div>
 <hr>
@@ -148,13 +154,14 @@ class RegistrationMailComposer:
     def existing_account(self, to: str) -> MailMessage:
         """Return the mail telling ``to`` that the Email already has an account.
 
-        It holds no link and no submitted value, and says the same for an inactive or a
-        Google-only account (spec 01-02 Q12).
+        It holds one link, ``{PUBLIC_BASE_URL}/account/forgot-password`` (no token, query
+        or fragment), once in each body, and no submitted value. It says the same for an
+        inactive or a Google-only account (spec 01-02 Q12).
 
         Raises:
             ValueError: From ``MailMessage`` when ``to`` is not a valid recipient.
         """
-        html = _EXISTING_HTML.format(subject=escape(_EXISTING_SUBJECT))
-        return MailMessage(
-            to=to, subject=_EXISTING_SUBJECT, text=_EXISTING_TEXT, html=html, kind=MAIL_KIND
-        )
+        link = f"{self._public_base_url}{FORGOT_PAGE_PATH}"
+        text = _EXISTING_TEXT.format(link=link)
+        html = _EXISTING_HTML.format(subject=escape(_EXISTING_SUBJECT), link=escape(link))
+        return MailMessage(to=to, subject=_EXISTING_SUBJECT, text=text, html=html, kind=MAIL_KIND)

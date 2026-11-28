@@ -110,6 +110,41 @@ describe("註冊頁與落地頁的文字在 auth 語言檔 (the landing page's h
   });
 });
 
+describe("申請頁與設定密碼頁的文字在 auth 語言檔", () => {
+  it("has the request page, the set-password page and the invitee texts at start-up, in both languages", () => {
+    const instance = mod.initI18n();
+    const expected = [
+      ["forgotPassword.title", "忘記密碼", "Forgot Password"],
+      [
+        "forgotPassword.sent",
+        "若此電子郵件已註冊，重設連結已寄出，請查收信箱。",
+        "If this email is registered, a reset link has been sent. Please check your inbox.",
+      ],
+      ["resetPassword.title", "重設密碼", "Reset Password"],
+      [
+        "resetPassword.successAllDevices",
+        "所有裝置上的登入狀態都已失效，請用新密碼重新登入。",
+        "You have been signed out on all devices. Please sign in with your new password.",
+      ],
+      ["setPassword.title", "設定密碼", "Set Password"],
+    ] as const;
+
+    for (const [key, zhTW, en] of expected) {
+      expect(instance.t(key, { ns: "auth", lng: "zh-TW" })).toBe(zhTW);
+      expect(instance.t(key, { ns: "auth", lng: "en" })).toBe(en);
+    }
+  });
+
+  it("keeps no reset mail subject in the auth namespace", () => {
+    const instance = mod.initI18n();
+
+    for (const language of ["zh-TW", "en"]) {
+      const bundle: unknown = instance.getResourceBundle(language, "auth");
+      expect(JSON.stringify(bundle)).not.toMatch(/subject|主旨/i);
+    }
+  });
+});
+
 describe("a key missing from the current language (sidebar-nav P1, design D10)", () => {
   it("shows the Traditional Chinese text, never the key name", async () => {
     const i18n = mod.initI18n();

@@ -4,12 +4,12 @@ description: '使用者登入後的登入狀態能撐多久、什麼時候會失
 category: '規格書'
 tags: [規格書, 帳號, 已定案]
 createdAt: '2026-11-05'
-updatedAt: '2026-11-28'
+updatedAt: '2026-11-29'
 ---
 
 # 01-05 登入狀態與安全
 
-:badge[已定案]{variant="success"} :badge[變更 #723]{variant="warning" href="https://github.com/label-suite/label-suite/issues/723"} :badge[帳號]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #724]{variant="warning" href="https://github.com/label-suite/label-suite/issues/724"} :badge[帳號]{variant="neutral"}
 
 > 來源：舊 repo `specs/account/020-auth-session-security/spec.md`（33 條），釘在 `singyichen/label-suite@faf83356`，見 `docs/specs/legacy/01-05-login-state.ids` 的首行
 > 參考畫面：**無**。PRD §Site Map 把本頁列為「不是獨立頁面」——它定的是其他每一頁背後共用的規則，使用者不會「打開登入狀態與安全」這一頁
@@ -236,6 +236,7 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 | :--- | :--- |
 | 新 Email 驗證成功 | [規格 01-04 §換 Email](./04-profile.mdx#換-email) |
 | 密碼重設成功 | [規格 01-03 §設定新密碼](./03-reset-password.mdx#設定新密碼) |
+| <mark>受邀者用設定密碼連結設定密碼成功</mark><sup>[#724](https://github.com/label-suite/label-suite/issues/724)</sup> | [規格 01-03 §設定新密碼](./03-reset-password.mdx#設定新密碼)（[規格 01-03 §已確認決議](./03-reset-password.mdx#已確認決議) Q15） |
 | 系統管理員改了這個帳號的 Email | [規格 06-01 §規格](../06-admin/01-user-management.mdx#規格) 的「編輯帳號」 |
 | 連結 Google 帳號成功 | 由[規格 01-04 個人設定](./04-profile.mdx)的**第五個區塊**擁有（[§已確認決議](#已確認決議) Q7）；在登入頁用 Google 登入而自動連結 Email 相同且已驗證的既有帳號時，也算這一種事件（[規格 01-01 §用 Google 帳號登入](./01-login.mdx#用-google-帳號登入)） |
 
@@ -245,6 +246,7 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 4. 這四種撤銷都**不算一次登出**
 
 - 和 [§改密碼只踢掉其他裝置](#改密碼只踢掉其他裝置) 的差別是刻意的：改密碼的人知道舊密碼、人就在這一台；這四種事件要麼登入用的識別變了，要麼帳號可能已經外流
+- <mark>受邀者設定密碼成功那一列和「密碼重設成功」同屬**用一次性連結設定密碼成功**這一種事件（兩條路共用 01-03 的同一個畫面），所以仍算四種</mark><sup>[#724](https://github.com/label-suite/label-suite/issues/724)</sup>
 - 三種結果的對照表在[規格 01-04 §密碼設定](./04-profile.mdx#密碼設定)，而那個差異**是刻意的**（[規格 01-04 §已確認決議](./04-profile.mdx#已確認決議) Q2，維護者裁定 2026-11-09）
 
 #### 這些改動要麼全部生效、要麼全部不生效
@@ -288,17 +290,17 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 
 #### 登入與申請的嘗試次數
 
-[規格 01-01 登入](./01-login.mdx) 與 [規格 01-03 用一次性連結設定密碼](./03-reset-password.mdx) 都把「重試／申請次數的限制」交給本頁<mark>；[規格 01-02 註冊](./02-register.mdx) 的送出次數也列在這裡，規則仍由 01-02 擁有</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>。
+[規格 01-01 登入](./01-login.mdx) 與 [規格 01-03 用一次性連結設定密碼](./03-reset-password.mdx) 都把「重試／申請次數的限制」交給本頁；[規格 01-02 註冊](./02-register.mdx) 的送出次數也列在這裡，規則仍由 01-02 擁有。
 
 1. 同一個人反覆嘗試登入、反覆申請重設密碼，或反覆延續登入狀態 → **不能無限次**
-2. <mark>四條路</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>的上限（[§已確認決議](#已確認決議) Q3<mark>；自行註冊那一列依 [規格 01-02 §已確認決議](./02-register.mdx#已確認決議) Q14</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup>）：
+2. 四條路的上限（[§已確認決議](#已確認決議) Q3；自行註冊那一列依 [規格 01-02 §已確認決議](./02-register.mdx#已確認決議) Q14<mark>；申請重設密碼「超過之後」那一格依 [規格 01-03 §已確認決議](./03-reset-password.mdx#已確認決議) Q17</mark><sup>[#724](https://github.com/label-suite/label-suite/issues/724)</sup>）：
 
 | 入口 | 上限 | 超過之後 |
 | :--- | :--- | :--- |
 | 登入 | 連續失敗 **10 次** | 擋住 **30 分鐘** |
-| 申請重設密碼 | **每小時 5 次** | 擋住到下一個小時 |
+| 申請重設密碼 | **每小時 5 次** | <mark>一小時內超過的那幾次不寄信、不產生新的連結，畫面照樣顯示同一句通用訊息，不說明被擋（見 [規格 01-03 §申請重設密碼](./03-reset-password.mdx#申請重設密碼)）</mark><sup>[#724](https://github.com/label-suite/label-suite/issues/724)</sup> |
 | 延續登入狀態 | **不計次** | 直接要求重新登入 |
-| <mark>自行註冊（同一個 Email）</mark><sup>[#723](https://github.com/label-suite/label-suite/issues/723)</sup> | **每小時 5 次** | 不寄信，畫面照樣顯示「驗證信已寄出」，不說明被擋（見 [規格 01-02 §驗證信已寄出](./02-register.mdx#驗證信已寄出)） |
+| 自行註冊（同一個 Email） | **每小時 5 次** | 不寄信，畫面照樣顯示「驗證信已寄出」，不說明被擋（見 [規格 01-02 §驗證信已寄出](./02-register.mdx#驗證信已寄出)） |
 
 3. 擋住的訊息和 [規格 01-01](./01-login.mdx) 的「帳號或密碼錯誤」一樣**不透露帳號存不存在**
 4. 第 2 條的「不計次」是刻意的：延續失敗代表這段登入狀態已經不能用了，再數次數沒有意義
@@ -399,7 +401,7 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 | 登入狀態結束滿 13 個月，且沒有標記作業引用 | 整筆清除 |
 | 登入狀態結束滿 13 個月，但仍被標記作業引用 | 只清掉登入來源資訊，保留開始時間、登出時間、這段登入狀態屬於哪個帳號與是否已失效 |
 | 登入連續失敗 10 次 | 擋住 30 分鐘；訊息不透露帳號存不存在 |
-| 同一個人每小時申請重設密碼超過 5 次 | 擋住到下一個小時；訊息不透露帳號存不存在 |
+| 同一個人每小時申請重設密碼超過 5 次 | <mark>超過的那幾次不寄信、不產生新的連結；畫面照樣顯示同一句通用訊息，不說明被擋</mark><sup>[#724](https://github.com/label-suite/label-suite/issues/724)</sup> |
 | 延續登入狀態失敗 | 不計次，直接要求重新登入 |
 
 ## 邊界情況（Edge Case）
@@ -448,6 +450,7 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 | 改密碼後其他裝置不能延續 | 同上，B 的登入狀態已被撤銷 | B 嘗試延續登入狀態 | 延續失敗，B 回到登入頁 |
 | 換 Email 驗證成功後所有裝置重新登入 | 帳號在兩台裝置都登入著 | 新 Email 驗證成功 | 兩台都被帶回登入頁，含操作者現在這一台 |
 | 密碼重設成功後所有裝置重新登入 | 帳號在兩台裝置都登入著 | 密碼重設成功 | 兩台都被帶回登入頁 |
+| 受邀者設定密碼成功後所有裝置重新登入 | <mark>受邀者的帳號已在另一台裝置用 Google 登入著</mark><sup>[#724](https://github.com/label-suite/label-suite/issues/724)</sup> | <mark>受邀者用設定密碼連結設定密碼成功</mark><sup>[#724](https://github.com/label-suite/label-suite/issues/724)</sup> | <mark>那一台下一次操作被帶回登入頁</mark><sup>[#724](https://github.com/label-suite/label-suite/issues/724)</sup> |
 | 管理員改了 Email 後所有裝置重新登入 | 某帳號在兩台裝置都登入著 | 系統管理員改掉那個帳號的 Email | 兩台都被帶回登入頁 |
 | 連結 Google 後所有裝置重新登入 | 帳號在兩台裝置都登入著 | 成功連結 Google 帳號 | 兩台都被帶回登入頁，含操作者現在這一台 |
 | 連結 Google 後不能再用密碼登入 | 帳號原本有密碼 | 成功連結 Google 帳號 | 原本的密碼被清掉，用 Email 與密碼登不進來，只能用 Google |
@@ -476,7 +479,7 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 | 清掉個資不讓登入狀態復活 | 一段已失效的登入狀態已被清掉登入來源資訊 | 拿它去操作 | 被拒絕並帶回登入頁，登出時間不變 |
 | 超過期限最多多留一天 | 一段登入狀態結束剛好滿 13 個月 | 清除工作每天執行一次 | 最晚在一天之內被清；超過一天仍留著才算違規 |
 | 登入連續失敗十次被擋 | 同一個人連續十次用錯的密碼登入 | 第十一次送出 | 被擋住 30 分鐘，訊息和帳號密碼錯誤一樣不透露帳號存不存在 |
-| 申請重設密碼每小時五次 | 同一個人在一小時內已申請五次 | 第六次送出 | 被擋住，訊息不透露帳號存不存在 |
+| 申請重設密碼每小時五次 | 同一個人在一小時內已申請五次 | 第六次送出 | <mark>沒有寄信，畫面照樣顯示同一句通用訊息，沒有說明被擋</mark><sup>[#724](https://github.com/label-suite/label-suite/issues/724)</sup> |
 | 延續登入狀態失敗不計次 | 延續失敗 | 查看結果 | 直接要求重新登入，沒有累計次數也沒有鎖定 |
 
 ## 待釐清
@@ -664,6 +667,7 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#724](https://github.com/label-suite/label-suite/issues/724) | 2026-11-29 | 頁首、§規格 › 四種改動讓所有裝置重新登入（新增一列與一條說明）、§規格 › 登入與申請的嘗試次數（申請重設密碼那一列的「超過之後」與第 2 條）、§卡控機制、§驗收標準；清掉上一輪（#723）的變更標示，內容不變 | 申請重設密碼超過上限寫「擋住到下一個小時」；四種改動的表沒有受邀者設定密碼 | 超過的那幾次不寄信、不產生連結，畫面照樣同一句、不說明被擋；表格加「受邀者用設定密碼連結設定密碼成功」一列，說明它和密碼重設成功同屬一種事件；補一條 Scenario | 無新決議（見 [規格 01-03](./03-reset-password.mdx#已確認決議) Q15、Q17，主 session 建議，依維護者 2026-11-29 授權定案） |
 | [#723](https://github.com/label-suite/label-suite/issues/723) | 2026-11-28 | 頁首、§規格 › 登入與申請的嘗試次數 | 嘗試次數的表只有登入、申請重設密碼、延續登入狀態三列 | 加上「自行註冊（同一個 Email）：每小時 5 次，超過不寄信、畫面照樣顯示驗證信已寄出」一列並連回 01-02；開頭說明與第 2 條改成四條路。另清掉上一輪（#719）的變更標示，內容不變 | 無新決議（見 [規格 01-02](./02-register.mdx#已確認決議) Q14，維護者裁定 2026-11-28） |
 | [#719](https://github.com/label-suite/label-suite/issues/719) | 2026-11-26 | 頁首、§規格 › 四種改動讓所有裝置重新登入（連結 Google 帳號那一列）、§規格 › 不能通行的登入狀態不說明原因（新增第 4 條）、§驗收標準、§已確認決議 新增 Q19；#705 的標示清掉，內容不變 | 連結 Google 帳號只寫由 01-04 第五個區塊擁有；被動登出的兩句只有中文 | 加上「在登入頁用 Google 登入而自動連結既有帳號時也算這一種事件」；新增兩句的英文（取自舊 repo 實作計畫）與兩條 Scenario | Q19（維護者裁定 2026-11-26；自動連結見 [規格 01-01](./01-login.mdx#已確認決議) Q11） |
 | [#705](https://github.com/label-suite/label-suite/issues/705) | 2026-11-26 | 頁首、§規格 › 沒有本地密碼的帳號第 1 條、§驗收標準（沒有本地密碼的人只能用 Google）、§已確認決議 Q16 的理由與新增 Q18（含「沒有對應帳號」的定義） | 第 1 條寫「用 Google 帳號註冊或登入進來的人」，其餘兩處也說「用 Google 註冊」，暗示 Google 能建立新帳號；#196 的標示未清 | 第 1 條改成「連結了 Google 帳號的人」，並寫明 Google 只登入或綁定既有帳號；Scenario 的前提與 Q16 的理由同步改。#196 的標示清掉，內容不變 | Q18（維護者裁定 2026-11-26） |

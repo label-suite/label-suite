@@ -5,14 +5,19 @@ login cookies through ``SessionCookies`` (the only place that writes cookies), a
 ``Location`` to the ``201`` responses and wraps data in the envelope. The registration
 submit answers ``202`` with neither ``Location`` nor a cookie, and never reads who is
 signed in; the registration link answers ``201`` with a new session, handing this
-device's refresh cookie to the service so the session it replaces ends. Handler docstrings
-become the published operation descriptions, so they stay free of internal names.
+device's refresh cookie to the service so the session it replaces ends. The password-reset
+request answers ``202`` with an empty ``data`` on every path and always hands the
+service's ``deliver`` to ``BackgroundTasks``, so the mail is queued only after the response
+has been sent. The password-link check and redemption answer ``200`` with only the link's
+purpose and neither set nor clear a cookie, even though the redemption signs the account
+out everywhere. Handler docstrings become the published operation descriptions, so they
+stay free of internal names.
 """
 
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 
 from app.core.auth import AuthenticationRequiredError, Principal, get_current_principal
 from app.core.cookies import SessionCookies
@@ -24,6 +29,12 @@ from app.modules.account.schemas import (
     GoogleSessionRequest,
     LoginOptionsData,
     LoginRequest,
+    PasswordLinkCheckData,
+    PasswordLinkCheckRequest,
+    PasswordLinkRedemptionData,
+    PasswordLinkRedemptionRequest,
+    PasswordResetAcceptedData,
+    PasswordResetRequest,
     RefreshRequest,
     RegistrationAcceptedData,
     RegistrationRequest,
@@ -37,7 +48,9 @@ from app.modules.account.service import (
     GoogleUnavailableError,
     IssuedSession,
     LoginOptionsService,
+    PasswordLinkService,
     PasswordLoginService,
+    PasswordResetService,
     RegistrationService,
     SessionExpiredError,
     SessionInvalidError,
@@ -45,7 +58,9 @@ from app.modules.account.service import (
     SourceInfo,
     get_google_login_service,
     get_login_options_service,
+    get_password_link_service,
     get_password_login_service,
+    get_password_reset_service,
     get_registration_service,
     get_session_service,
     require_self_registration,
@@ -210,3 +225,36 @@ async def create_registration_verification(
     )
     _deliver(response, issued, now)
     return ok(session_data(issued.user), request)
+
+
+@router.post("/password-reset-requests", status_code=202)
+async def create_password_reset_request(
+    request: Request,
+    background: BackgroundTasks,
+    body: PasswordResetRequest,
+    service: Annotated[PasswordResetService, Depends(get_password_reset_service)],
+) -> ApiResponse[PasswordResetAcceptedData]:
+    """Request a password reset link by mail; the answer never reveals an account."""
+    outcome = await service.request(body.email, _now())
+    background.add_task(service.deliver, outcome.pending)
+    return ok(outcome.data, request)
+
+
+@router.post("/password-link-checks", responses={400: _ERROR})
+async def create_password_link_check(
+    request: Request,
+    body: PasswordLinkCheckRequest,
+    service: Annotated[PasswordLinkService, Depends(get_password_link_service)],
+) -> ApiResponse[PasswordLinkCheckData]:
+    """Check whether a password link from a mail can be used, without using it."""
+    return ok(await service.check(body.token, _now()), request)
+
+
+@router.post("/password-link-redemptions", responses={400: _ERROR})
+async def create_password_link_redemption(
+    request: Request,
+    body: PasswordLinkRedemptionRequest,
+    service: Annotated[PasswordLinkService, Depends(get_password_link_service)],
+) -> ApiResponse[PasswordLinkRedemptionData]:
+    """Set a new password with a password link from a mail; every device must sign in again."""
+    return ok(await service.redeem(body.token, body.password, _now()), request)

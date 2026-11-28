@@ -135,6 +135,9 @@ EXPECTED_OPERATION_TAGS = {
     ("POST", "/api/v1/google-sessions"): ["account"],
     ("POST", "/api/v1/registrations"): ["account"],
     ("POST", "/api/v1/registration-verifications"): ["account"],
+    ("POST", "/api/v1/password-reset-requests"): ["account"],
+    ("POST", "/api/v1/password-link-checks"): ["account"],
+    ("POST", "/api/v1/password-link-redemptions"): ["account"],
 }
 
 

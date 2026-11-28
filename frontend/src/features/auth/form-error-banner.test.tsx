@@ -32,6 +32,15 @@ describe("FormErrorBanner", () => {
     expect(screen.getByTestId("error-banner")).toHaveTextContent("平台暫時沒有回應，請稍後再試。");
   });
 
+  it.each(["forgotPassword.error.unavailable", "resetPassword.error.unavailable"] as const)(
+    "shows the shared no-response sentence for %s (reset-password design D13)",
+    (sentence) => {
+      render(<FormErrorBanner sentence={sentence} />);
+
+      expect(screen.getByRole("alert")).toHaveTextContent("平台暫時沒有回應，請稍後再試。");
+    },
+  );
+
   it("carries one secondary action inside the banner", async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();

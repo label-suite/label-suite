@@ -17,14 +17,12 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { isApiError } from "@/api/api-error";
 import { createRegistrationVerification } from "@/api/generated/label-suite";
 
+import { readOneTimeLinkToken } from "./one-time-link-token";
 import { LANDING_PATH, VERIFY_EMAIL_PATH } from "./paths";
 import { reloadSessionState, removeQueriesOtherThanSession } from "./session-query";
 
 /** What the landing page shows: still checking, or one of the three results. */
 export type VerifyEmailOutcome = "pending" | "success" | "unusable" | "unavailable";
-
-/** The longest token sent, in characters, as the backend's request schema allows. */
-export const MAX_TOKEN_LENGTH = 512;
 
 /** How long the success panel stays before the dashboard replaces it (prototype verify-email.html:509). */
 export const SUCCESS_REDIRECT_DELAY_MS = 2000;
@@ -40,15 +38,6 @@ export interface VerifyEmailController {
   retrying: boolean;
   /** Sends the same token again; does nothing while a retry is in flight. */
   retry: () => void;
-}
-
-/** The fragment's `token`, or null when it is missing, empty or too long to send. */
-function readToken(hash: string): string | null {
-  const token = new URLSearchParams(hash.replace(/^#/u, "")).get("token");
-  if (token === null || token === "" || Array.from(token).length > MAX_TOKEN_LENGTH) {
-    return null;
-  }
-  return token;
 }
 
 /**
@@ -103,7 +92,7 @@ export function useVerifyEmailController(): VerifyEmailController {
       return;
     }
     started.current = true;
-    const value = readToken(location.hash);
+    const value = readOneTimeLinkToken(location.hash);
     if (location.hash !== "" || location.search !== "") {
       navigate(VERIFY_EMAIL_PATH, { replace: true });
     }

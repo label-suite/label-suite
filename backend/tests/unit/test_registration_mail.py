@@ -4,8 +4,8 @@ Spec ``self-registration`` "兩種信的內容" at the composer layer: both mail
 with Traditional Chinese first, have a plain-text and an HTML body, carry
 ``kind="registration"``, and leave out the link lifetime, account state and internal
 identifiers; the verification mail holds the escaped name and one link, the
-existing-account mail neither. Spec ``runtime-config`` "結尾斜線去掉後組成連結" for
-``link_for``.
+existing-account mail holds only the forgot-password link. Spec ``runtime-config``
+"結尾斜線去掉後組成連結" for ``link_for``.
 """
 
 import re
@@ -101,16 +101,43 @@ def test_the_verification_mail_says_the_account_is_created_on_click_and_to_ignor
     assert "If you did not sign up" in text
 
 
-def test_the_existing_account_mail_is_chinese_first_with_no_link_and_no_name() -> None:
+def test_the_existing_account_mail_is_chinese_first_with_no_name() -> None:
     subject, text, html = _parts(_existing())
 
     assert subject == "你的 Label Suite 帳號 / Your Label Suite account"
     assert _chinese_before_english(text, "已經有帳號", "already has an account")
     assert _chinese_before_english(html, "已經有帳號", "already has an account")
     for part in (subject, text, html):
-        assert "http://" not in part and "https://" not in part
         assert "王小明" not in part
-        assert "href" not in part
+    assert "http" not in subject
+
+
+def test_the_existing_account_mail_holds_exactly_the_one_forgot_password_link() -> None:
+    _, text, html = _parts(_existing())
+
+    link = f"{BASE}/account/forgot-password"
+    assert URL.findall(text) == [link]
+    assert URL.findall(html) == [link]
+    assert html.count("href=") == 1 and f'href="{link}"' in html
+    for part in (text, html):
+        parts = urlsplit(URL.findall(part)[0])
+        assert (parts.query, parts.fragment) == ("", "")
+        assert "verify-email" not in part and "token" not in part
+
+
+def test_the_forgot_password_link_sits_next_to_the_reset_sentence() -> None:
+    _, text, html = _parts(_existing())
+
+    for part in (text, html):
+        assert 0 < part.index(f"{BASE}/account/forgot-password") - part.index("忘記密碼的話") < 120
+
+
+def test_the_forgot_password_link_keeps_the_path_prefix_and_is_html_escaped() -> None:
+    message = RegistrationMailComposer('https://x.test/suite"&/').existing_account("a@example.com")
+
+    assert message.html is not None
+    assert 'href="https://x.test/suite&quot;&amp;/account/forgot-password"' in message.html
+    assert 'https://x.test/suite"&/account/forgot-password' in message.text
 
 
 def test_the_existing_account_mail_points_to_sign_in_and_password_reset() -> None:
