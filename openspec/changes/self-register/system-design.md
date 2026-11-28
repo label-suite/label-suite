@@ -44,7 +44,7 @@
 
 | 元件                               | 層                 | 職責                                                                                                                                                                                                           |
 | :--------------------------------- | :----------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `create_registration`              | Router             | 依賴 `require_self_registration`（沒有設定寄信服務就丟 `409`，先於 body 驗證）；回 `202` 與 envelope。不讀登入身分                                                                                             |
+| `create_registration`              | Router             | 依賴 `require_self_registration`（沒有設定寄信服務就丟 `409`；body 是可解析的 JSON 時先回 `409`；JSON 解析失敗仍是 `422`，同樣什麼都不寫）；回 `202` 與 envelope。不讀登入身分                                 |
 | `create_registration_verification` | Router             | 組 `SourceInfo`、讀這一台現有的 refresh cookie（可能沒有）交給 service；成功時經 `SessionCookies.set_session` 發三個 cookie（蓋掉舊的）、加 `Location: /api/v1/current-session`，回 `201`                      |
 | `RegistrationService.submit`       | Service            | 送出的整條路；擁有送出的交易，commit 之後才排信（B4）；排信失敗時開補償交易刪掉剛寫的那筆                                                                                                                      |
 | `RegistrationService.verify`       | Service            | 點連結的整條路；擁有點連結的交易；呼叫 `SessionService.start` 與 `end_on_this_device`（都不 commit）後自己 commit                                                                                              |
@@ -109,6 +109,7 @@ classDiagram
     +invalidate_open_for_email(normalized_email str, now datetime) int
     +purge_expired(before datetime) int
   }
+  note for RegistrationRequestRepository "invalidate_open_for_email：WHERE email = :e AND used_at IS NULL AND invalidated_at IS NULL，不看 expires_at（過期未用的列仍佔部分唯一索引）"
   class UserRepository {
     <<repository>>
     +get_by_email(normalized str) User | None
@@ -176,13 +177,13 @@ classDiagram
 
 | # | 步驟 | 已有帳號 | 沒有帳號 |
 | :-- | :--- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------- | :----------------------------- |
-| 0 | `require_self_registration`：`settings.mail_configured()` 為否 → `409 ACCOUNT_REGISTRATION_UNAVAILABLE`；先於 body 驗證，所以繞過畫面送什麼都是這一句，且什麼都不寫 | 同 | 同 |
+| 0 | `require_self_registration`：`settings.mail_configured()` 為否 → `409 ACCOUNT_REGISTRATION_UNAVAILABLE`；body 是可解析的 JSON 時先回 `409`；JSON 解析失敗仍是 `422`，同樣什麼都不寫（FastAPI 先解析 JSON 才跑依賴） | 同 | 同 |
 | 1 | schema 驗證（`422`）；Email 在 validator 內經 `normalize_email`，超過 254 字元也是 `422` | 同 | 同 |
 | 2 | `purge_expired(now - retention_after_expiry)`：刪掉早已過期的請求列（與這個 Email 無關） | 同 | 同 |
 | 3 | `UserRepository.get_by_email(normalized)` | 有列 | 沒有列 |
 | 4 | `PasswordHasher.hash(password)`：**兩條路都真的雜湊一次** | 同 | 同 |
 | 5 | `count_since(normalized, now - window)` ≥ `max_per_window` → **被擋**：不寫、不寄，直接到第 10 步（待決 #8） | 同 | 同 |
-| 6 | `supersede_previous` 為真時 `invalidate_open_for_email(normalized, now)`（待決 #4） | 同 | 同 |
+| 6 | `supersede_previous` 為真時 `invalidate_open_for_email(normalized, now)`（待決 #4）：`WHERE email = :e AND used_at IS NULL AND invalidated_at IS NULL`，**不看 `expires_at`**（已過期但未用的列仍佔著部分唯一索引 `(email) WHERE used_at IS NULL AND invalidated_at IS NULL`，不作廢會讓下一筆 INSERT 撞索引） | 同 | 同 |
 | 7 | `new_opaque_token()`、`add(AccountRegistrationRequest(...))`、commit：**兩條路都寫一列**（技術待決 T2） | 同 | 同 |
 | 8\* | `RegistrationMailComposer` 組信 | `existing_account(to)`：說明已有帳號，**不帶連結**（待決 #1、#2） | `verification(to, name, link)` |
 | 9 | `MailService.enqueue(message)` | 同 | 同 |
@@ -203,7 +204,7 @@ classDiagram
 2. `use_if_usable(id, now)`：`UPDATE account_registration_request SET used_at = :now WHERE id = :id AND used_at IS NULL AND invalidated_at IS NULL AND expires_at > :now`；rowcount 不是 1 → `LinkUnusableError`（過期、已用過、已作廢不分原因，規格 01-03 Q2）
 3. `UserRepository.get_by_email(row.email)` 有列 → `LinkUnusableError`（待決 #5：不建第二個帳號、不登入既有帳號）
 4. `UserRepository.add(User(email=row.email, name=row.name, hashed_password=row.hashed_password, role="user", is_active=True))`、flush；`users.email` 唯一限制撞到（兩條連結幾乎同時被點）→ 接住 `IntegrityError`、rollback → `LinkUnusableError`
-5. `invalidate_open_for_email(row.email, now)`：同一個 Email 其餘未用的請求一律作廢（待決 #4；不論 `supersede_previous`，帳號一旦建立，其餘連結都不能再用）
+5. `invalidate_open_for_email(row.email, now)`：同一個 Email 其餘未用的請求一律作廢，條件同送出 step 6（不看 `expires_at`）（待決 #4；不論 `supersede_previous`，帳號一旦建立，其餘連結都不能再用）
 6. `replaced_refresh` 不是空值時 `SessionService.end_on_this_device(replaced_refresh, now)`：撤銷這一台原本那段登入狀態（寫 `revoked_at`、不寫 `logged_out_at`；查不到或已失效就什麼都不做）（待決 #9）
 7. `SessionService.start(user, source, now)`（flush、不 commit）
 8. commit → 回 `IssuedSession` → router 發 cookie（蓋掉舊的三個）、回 `201`
@@ -352,7 +353,7 @@ sequenceDiagram
   Q->>DB: SELECT COUNT(*)
   DB-->>Q: 小於 5
   S->>Q: invalidate_open_for_email(normalized, now)
-  Q->>DB: UPDATE 同 Email 未用的列 SET invalidated_at
+  Q->>DB: UPDATE WHERE email=:e AND used_at IS NULL AND invalidated_at IS NULL（不看 expires_at） SET invalidated_at
   S->>Q: add(AccountRegistrationRequest：token_hash、hashed_password、expires_at)
   Q->>DB: INSERT
   S->>DB: commit（沒有建立 users 列）

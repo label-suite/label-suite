@@ -259,10 +259,10 @@ import PluginView from '@/components/PluginView.astro';
 | `name` | 送出的姓名 | `varchar(100)` | NOT NULL | CHECK 長度 1–100 | [01-02](../../specs/01-account/02-register.mdx#資料欄位)：去空白後 1–100 字 |
 | `hashed_password` | 送出的密碼雜湊 | `varchar` | NOT NULL | — | [01-02](../../specs/01-account/02-register.mdx#資料欄位)；**原文不得寫入資料庫**；建立帳號時複製到 `users.hashed_password` |
 | `token_hash` | 驗證連結權杖的雜湊 | `char(64)` | NOT NULL | **唯一** | **原文不得寫入資料庫**；[01-02 §註冊成功](../../specs/01-account/02-register.mdx#註冊成功) 第 3 條：與 01-03 的一次性連結同一套，只能用一次 |
-| `expires_at` | 連結到期時間 | `timestamptz` | NOT NULL | 索引（清除用） | [01-02 §註冊成功](../../specs/01-account/02-register.mdx#註冊成功) 第 3 條；有效期見[§待決](#待決)第 4 列 |
+| `expires_at` | 連結到期時間 | `timestamptz` | NOT NULL | 索引（清除用） | [01-02 §註冊成功](../../specs/01-account/02-register.mdx#註冊成功) 第 3 條；有效期 30 分鐘見 [01-02 §已確認決議](../../specs/01-account/02-register.mdx#已確認決議) Q11 |
 | `used_at` | 連結成功使用、帳號建立的時間 | `timestamptz` | **可空** | — | 空值＝尚未使用，**不代表仍有效** |
-| `invalidated_at` | 作廢時間 | `timestamptz` | **可空** | — | 空值＝未作廢，**仍須核對期限與 `used_at`**；作廢條件見[§待決](#待決)第 4 列 |
-| `created_at` | 送出時間 | `timestamptz` | 系統寫入 | 與 `email` 組成複合索引 | 送出次數以它計，上限見[§待決](#待決)第 4 列 |
+| `invalidated_at` | 作廢時間 | `timestamptz` | **可空** | — | 空值＝未作廢，**仍須核對期限與 `used_at`**；作廢條件見 [01-02 §已確認決議](../../specs/01-account/02-register.mdx#已確認決議) Q11 |
+| `created_at` | 送出時間 | `timestamptz` | 系統寫入 | 與 `email` 組成複合索引 | 送出次數以它計，上限見 [01-02 §已確認決議](../../specs/01-account/02-register.mdx#已確認決議) Q14 |
 
 **「可用」是推導值，不存狀態欄。** 過期、已使用、已作廢三種終點對使用者都是同一句「連結無法使用」，稽核仍要分得出來，理由同 `account_password_token`。
 
@@ -271,7 +271,7 @@ import PluginView from '@/components/PluginView.astro';
 | **寫入者** | 全部**系統寫入**：送出時新增（超過送出次數上限的送出不寫，排信失敗時刪掉剛寫的那列）；點連結時寫 `used_at`；同一個 Email 再送出或帳號建立時寫 `invalidated_at` |
 | **讀取權限** | **沒有任何使用者讀得到**；只有點連結的流程比對雜湊、送出的流程計次 |
 | **不可變** | `email`、`name`、`hashed_password`、`token_hash`、`expires_at`、`created_at`；`used_at`、`invalidated_at` 各只從空值寫一次 |
-| **保留** | 過期滿保留期即整列刪除（**提案**：送出時順手清除，列從送出起最多留一小時，涵蓋計次的時間窗）；全域清除排程見[§待決](#待決)第 5 列。這張表存著**還沒驗證過所有權的 Email 與密碼雜湊**，不得無限保留 |
+| **保留** | 過期滿保留期即整列刪除（**提案**：送出時順手清除，列從送出起最多留一小時，涵蓋計次的時間窗）；全域清除排程見[§待決](#待決)第 4 列。這張表存著**還沒驗證過所有權的 Email 與密碼雜湊**，不得無限保留 |
 
 ### `account_notification_preference` — 通知開關
 
@@ -1395,8 +1395,7 @@ import PluginView from '@/components/PluginView.astro';
 | 1 | `account_refresh_token` 的清除排程 | 這張表「保留」的清除時機 | 追蹤於 [#726](https://github.com/label-suite/label-suite/issues/726) |
 | 2 | `user_deletion_request` 在備份之外那一份放在哪個儲存、怎麼同步 | 從備份還原後重新套用刪除 | 資料保留與匿名化的 change |
 | 3 | `dataset_version.withdrawal_reason` 是否必填 | 這一欄的可空性與 CHECK | — |
-| 4 | 自行註冊連結的有效期、同一個 Email 再送出是否讓舊連結作廢、送出次數上限，規格 01-02 還沒有寫 | `account_registration_request.expires_at` 的值、部分唯一索引要不要留、`(email, created_at)` 的計次 | 自行註冊的 change，回寫規格 01-02 |
-| 5 | `account_registration_request` 的過期列只在送出時順手清除，沒有全域排程 | 長時間沒有人送出時過期列（含密碼雜湊）的清除時機 | 與第 1 列一起決定 |
+| 4 | `account_registration_request` 的過期列只在送出時順手清除，沒有全域排程 | 長時間沒有人送出時過期列（含密碼雜湊）的清除時機 | 與第 1 列一起決定 |
 
 ## 決策紀錄
 

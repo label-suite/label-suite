@@ -7,14 +7,13 @@
 - 後端分層、元件、兩個請求的步驟與交易、序列圖、資料模型、權限檢查點：`system-design.md`
 - 端點欄位、錯誤碼、遮蔽：`api-contract.md`
 - 路由、元件樹、資料來源、畫面狀態、i18n 字串、無障礙：`ui-design.md`
-- 規格需求的決議（01-02 Q11–Q21）與技術預設 D1–D16：`clarification.md`
+- 規格需求的決議（01-02 Q11–Q21）與技術預設 D1–D17：`clarification.md`
 
 現況限制：
 
 - `account` 模組已有登入狀態（`SessionService.start`）、守門（`PublicOnlyRoute`）與 `getAuthOptions` 的 `selfRegistrationEnabled`（#719）；寄信能力 `app.mail` 的 `MailService.enqueue` 已落地（#756），寄信服務的網址在 `app/mail/transport.py` 寫死為正式位址
 - 密碼組成規則在 `service/seeder.py`、Email 形狀規則在 `scripts/create_seeder.py`，schema 層 import 不到 service（import-linter 的 layers 契約）
 - e2e 自起的後端目前既沒有寄信服務也沒有 Google 設定，`e2e/account/login-page.spec.ts` 與 `login.spec.ts` 有斷言依賴「真實後端兩者都沒開」
-- `ui-design.md` 的落地頁仍把「平台沒有回應」標成 UQ-4 待決；clarification Q11（01-02 Q21）已定案，本份 D12 依 clarification 與 01-02 §註冊成功 第 7–9 條補上做法
 
 ## Goals / Non-Goals
 
@@ -74,8 +73,6 @@ FastAPI 的 `status_code=202` 讓 `openapi.json` 的成功回應落在 `202`；O
 | `ACCOUNT_REGISTRATION_QUEUE_UNAVAILABLE` | 平台暫時沒有回應，請稍後再試。 | The platform is not responding. Please try again later.    |
 | `ACCOUNT_LINK_UNUSABLE`                  | 連結無法使用，請重新申請       | This link can no longer be used. Please request a new one. |
 
-`api-contract.md` §createRegistration 的 `503` 列寫的是轉述字面「平台沒有回應，請稍後再試」並註明「以 clarification 定案為準」；clarification Q8（01-02 Q18）定為上表那一句，實作照上表，`error-codes.mdx` 也照上表寫。
-
 ### D6 `PUBLIC_BASE_URL` 只在 API 層的 `Settings`
 
 依 clarification D3 與 `system-design.md` §信中連結的對外網址：欄位加在 `Settings`，不加在 `WorkerSettings`（連結在 API 組好，worker 只寄組好的內容）。驗證放在 `Settings` 的 model validator：格式（`http`／`https`、有主機、無查詢字串／fragment／帳密／CR／LF）、去掉結尾 `/`、`mail_configured()` 為真時必填。錯誤沿用既有 `ConfigError` 只點名變數與原因、不回顯值的做法。
@@ -87,13 +84,14 @@ FastAPI 的 `status_code=202` 讓 `openapi.json` 的成功回應落在 `202`；O
 - `WorkerSettings` 加 `RESEND_API_BASE_URL`（API 與 worker 都會寄信，所以放在兩者共用的那一層）：未設或空字串為 `https://api.resend.com`；只收 `http`／`https` 加主機與連接埠，不得帶路徑、查詢字串、fragment、帳密；設了 `DATABASE_URL` 時有值即 `ConfigError`，與 `CELERY_TASK_ALWAYS_EAGER` 同一個護欄寫法
 - `ResendTransport.from_settings` 從設定取得基底位址，送到 `{base}/emails`；`RESEND_EMAILS_URL` 常數改成正式基底位址的常數。標頭、冪等鍵、分類、逾時都不變；API（`MailService`）與 worker（`send_mail`）都經 `from_settings` 建 transport，兩邊自然一致
 - 兩份編排檔都不傳這個變數；`.env.example` 在本機開發段落以註解列出
+- `docs/development/workflow/local-development.mdx` 與 `docs/development/architecture.mdx` §部署與維運「寄信」補 `PUBLIC_BASE_URL` 的用途與必填條件，以及 `RESEND_API_BASE_URL` 只限非正式層
 
 替代方案：(a)「點連結」只驗到整合測試層、e2e 不走完註冊。不採用：clarification D2 已選 e2e 收信替身，而且落地頁的守門、快取清除與跳轉只有 e2e 驗得到。(b) 用 `HTTPS_PROXY` 把對外請求導到替身。不採用：要替身做 TLS 中間人，且會攔到所有 `httpx` 請求。(c) 以環境變數覆寫完整的寄信 URL。不採用：基底加固定路徑讓驗證規則簡單（不得帶路徑），也不讓設定指到任意端點。
 
 ### D8 CSRF 與兩個端點的 router 細節
 
 - `CSRF_EXEMPT_OPERATIONS` 加 `("POST", "/api/v1/registration-verifications")`（clarification D5）；`createRegistration` 不放行
-- `create_registration` 以 `dependencies=[Depends(require_self_registration)]` 掛依賴，確保 `409` 先於 body 驗證（FastAPI 先解析路徑參數與依賴、再驗 body 的順序要以測試鎖住：`{}` body 在沒有寄信設定時回 `409` 不是 `422`）
+- `create_registration` 以 `dependencies=[Depends(require_self_registration)]` 掛依賴，確保 `409` 先於 body 驗證（FastAPI 先解析路徑參數與依賴、再驗 body 的順序要以測試鎖住：`{}` 與可解析但不合格的 body 在沒有寄信設定時回 `409` 不是 `422`；JSON 解析失敗發生在依賴之前，回 `422`）
 - `create_registration_verification` 讀 `__Host-ls_rt` cookie（可能沒有）交給 `verify(..., replaced_refresh=...)`；成功時沿用 `SessionCookies.set_session`，失敗時不碰 cookie
 
 ### D9 密碼組成與 Email 形狀規則移到 `core/`
@@ -112,14 +110,13 @@ FastAPI 的 `status_code=202` 讓 `openapi.json` 的成功回應落在 `202`；O
 
 ### D12 前端：路由、元件與落地頁的「平台沒有回應」狀態
 
-路由、守門、元件樹、資料來源、狀態放置、i18n 鍵與無障礙照 `ui-design.md`，`PublicOnlyRoute` 加 `RegisterPage`，`VerifyEmailPage` 不包守門。補上 `ui-design.md` 沒寫的落地頁第四種結果（clarification Q11、01-02 §註冊成功 第 7–9 條）：
+路由、守門、元件樹、資料來源、狀態放置、畫面狀態、i18n 鍵與無障礙照 `ui-design.md`，`PublicOnlyRoute` 加 `RegisterPage`，`VerifyEmailPage` 不包守門。落地頁「沒有回應」狀態的元件與版面照 `ui-design.md` §元件樹「驗證連結落地頁」的 `VerifyRetryPanel`（`features/auth/verify-retry-panel.tsx`）與 §畫面狀態「驗證連結落地頁」的「沒有回應（重試）」「重試中」兩列：以 `FormErrorBanner` 的錯誤橫幅組成，「重試」是橫幅內的次要動作、前置 `RefreshCw`，不是橫幅外另一顆主要按鈕；為此 `FormErrorBanner` 要能接一個次要動作（`tasks.md` 6.1）。視覺細節以維護者 2026-11-28 核可的 artifact 為準（https://claude.ai/artifact/AhRUHj8rAjWTJZuEEipLCN）。本份只定 controller 的狀態與分流規則（clarification Q11、01-02 §註冊成功 第 7–9 條）：
 
 - `useVerifyEmailController` 的結果是 `pending | success | unusable | unavailable` 四種；權杖讀出後存在 controller 的 ref（只在記憶體），網址立即以 `replace` 清掉 fragment
 - 驗證請求連線失敗、逾時、回應不是外層、`5xx` → `unavailable`；`400 ACCOUNT_LINK_UNUSABLE` 與 `422` → `unusable`（`422` 只會因為網址上的值被改壞，畫面上等同連結不能用）；權杖為空或超過 512 字元時不送請求，直接 `unusable`
-- `unavailable` 面板：卡片標題沿用「完成註冊」、副標「連結尚未確認」、說明為 Q18 那一句、按鈕「重試」；以 `StatePanel` 的 error 變體組成，放 `features/auth/verify-email-unavailable-panel.tsx`，面板 `role="alert"`。視覺細節以維護者 2026-11-28 核可的 artifact 為準（https://claude.ai/artifact/AhRUHj8rAjWTJZuEEipLCN）
-- 「重試」以 ref 裡的同一個權杖再送一次，送出中按鈕停用並顯示進行中指示（同步旗標擋同一輪渲染前的第二次點擊，同註冊頁送出）；結果再依上面規則分流
-- 新增 i18n 鍵（`auth`，中英同時）：`verifyEmail.subtitlePending`「連結尚未確認」／`Link not yet confirmed`、`verifyEmail.retry`「重試」／`Try again`、`verifyEmail.unavailable`；`register.error.unavailable` 與 `verifyEmail.unavailable` 的值都是 Q18 那一句，另以單元測試斷言這兩個鍵與登入頁既有的 `login.error.unavailable` 在兩種語言都逐字相同（同一概念全站一句）
-- 註冊頁的其他兩個 UQ 依 clarification：`register.error.nameTooLong` 用 D13 的字面；確認密碼欄前置圖示用 `LockKeyhole`（D15）；兩處 loading 用卡片骨架（D12）
+- `unavailable` 時顯示 `VerifyRetryPanel`；「重試」以 ref 裡的同一個權杖再送一次，送出中按鈕停用並顯示進行中指示（同步旗標擋同一輪渲染前的第二次點擊，同註冊頁送出）；結果再依上面規則分流，仍是 `unavailable` 時按鈕恢復可按
+- 重新整理時網址已沒有權杖、ref 也不在，與網址本來就沒有權杖同樣走 `unusable`（clarification D17）
+- `register.error.unavailable` 與 `verifyEmail.unavailable` 的值都是 Q18 那一句，另以單元測試斷言這兩個鍵與登入頁既有的 `login.error.unavailable` 在兩種語言都逐字相同（同一概念全站一句）
 
 替代方案：落地頁沒有回應時直接顯示「連結無法使用」。不採用：01-02 Q21 已定，且會讓連結其實可用的人去重新註冊。
 
@@ -153,7 +150,6 @@ FastAPI 的 `status_code=202` 讓 `openapi.json` 的成功回應落在 `202`；O
 - [`RESEND_API_BASE_URL` 若在正式部署被設，信會寄到別處] → 設了 `DATABASE_URL` 時拒絕啟動，編排檔不傳；Lite 層部署者自行設定才會生效
 - [e2e 後端改成開寄信與 Google 後，既有依賴「兩者都沒開」的 e2e 斷言會失敗] → D14 列出要改的檔案，排在同一個 task
 - [Lite 層 `CELERY_TASK_ALWAYS_EAGER` 時寄送在請求內同步發生，寄信服務慢時回應變慢] → 兩條路徑都寄一封，仍相同；正式層走 worker
-- [`ui-design.md` 沒有落地頁「平台沒有回應」狀態的元件與字串] → D12 依 clarification Q11 與 01-02 補上；視覺以核可的 artifact 為準；prototype 補畫另案（`tasks.md` §範圍外）
 
 ## Migration Plan
 

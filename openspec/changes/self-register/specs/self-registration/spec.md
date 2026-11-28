@@ -87,7 +87,7 @@
 
 #### Scenario: Email 前後空白不影響檢查
 
-- **WHEN** Email 填 `user@example.com`，其餘三欄合格，使用者點「建立帳號」
+- **WHEN** Email 填 `" user@example.com "`（前後各一個空白），其餘三欄合格，使用者點「建立帳號」
 - **THEN** Email 欄沒有錯誤，送出的請求 body 的 `email` 為 `user@example.com`
 
 #### Scenario: Email 超過 254 字視為格式不合法
@@ -212,7 +212,7 @@
 
 ### Requirement: 送出時平台沒有回應顯示可重試的說明
 
-送出連線失敗、逾時、回應不是外層、回 `5xx`（含 `503 ACCOUNT_REGISTRATION_QUEUE_UNAVAILABLE`）或 `403 CSRF_FAILED` 時，畫面 SHALL 在卡片上方的錯誤橫幅顯示「平台暫時沒有回應，請稍後再試。」（英文 `The platform is not responding. Please try again later.`），四欄內容保留、按鈕恢復可按。錯誤橫幅 MUST NOT 顯示後端回的 `message`。
+送出連線失敗、逾時、回應不是外層、回 `5xx`（含 `503 ACCOUNT_REGISTRATION_QUEUE_UNAVAILABLE`）、`403 CSRF_FAILED`，或前端檢查都通過卻收到 `422` 時，畫面 SHALL 在卡片上方的錯誤橫幅顯示「平台暫時沒有回應，請稍後再試。」（英文 `The platform is not responding. Please try again later.`），四欄內容保留、按鈕恢復可按。錯誤橫幅 MUST NOT 顯示後端回的 `message`。
 
 來源：01-02 §填寫與送出 第 12 條與附註、§邊界情況、§已確認決議 Q3、Q17、Q18；Scenario「送出後沒有回應保留已填」「送出後平台沒有回應」「無法受理寄信時顯示平台沒有回應」「無法受理寄信時已有帳號的 Email 看不出差別」「英文介面的平台沒有回應顯示英文那句」；clarification D16。
 
@@ -371,15 +371,21 @@
 
 ### Requirement: 沒有設定寄信服務時一律拒絕送出
 
-這個部署沒有設定寄信服務時，`POST /api/v1/registrations` SHALL 先於欄位驗證回 `409`、`code` 為 `ACCOUNT_REGISTRATION_UNAVAILABLE`，`message` 為「目前不開放自行註冊」（英文 `Self-registration is closed`），MUST NOT 建立帳號、記待驗證的請求或交出任何信，也 MUST NOT 把連結寫進任何紀錄。
+這個部署沒有設定寄信服務時，`POST /api/v1/registrations` SHALL 先於欄位驗證回 `409`、`code` 為 `ACCOUNT_REGISTRATION_UNAVAILABLE`，`message` 為「目前不開放自行註冊」（英文 `Self-registration is closed`），MUST NOT 建立帳號、記待驗證的請求或交出任何信，也 MUST NOT 把連結寫進任何紀錄。body 連 JSON 都解析不了時回 `422 VALIDATION_FAILED`，同樣 MUST NOT 寫入任何資料。
 
-來源：01-02 §註冊頁 第 9 條、§業務流程「開啟註冊頁」E2、§卡控機制、§邊界情況、§已確認決議 Q10 第 3 條；Scenario「沒有設定寄信服務時繞過畫面的註冊被拒絕」；`api-contract.md` §createRegistration 錯誤。
+來源：01-02 §註冊頁 第 9 條、§業務流程「開啟註冊頁」E2、§卡控機制、§邊界情況、§已確認決議 Q10 第 3 條；Scenario「沒有設定寄信服務時繞過畫面的註冊被拒絕」「沒有設定寄信服務時 body 能否解析決定 409 或 422」；`api-contract.md` §createRegistration 錯誤。
 
 #### Scenario: 沒有設定寄信服務時繞過畫面的註冊被拒絕
 
 - **WHEN** 這個部署沒有設定寄信服務，不經過畫面分別送出一筆合格的註冊與一筆 body 為 `{}` 的註冊
 - **THEN** 兩次都回覆 `409`，`code` 為 `ACCOUNT_REGISTRATION_UNAVAILABLE`，`message` 為「目前不開放自行註冊」
 - **AND** `users` 與待驗證的註冊請求都沒有新增，沒有任何信被交出，未寄出連結的專用紀錄管道沒有輸出
+
+#### Scenario: 沒有設定寄信服務時 body 能否解析決定 409 或 422
+
+- **WHEN** 這個部署沒有設定寄信服務，以 `Content-Type: application/json` 分別送出 body 為 `{"name": 1}`（可解析的 JSON、欄位不合格）與 body 為 `{"name":`（JSON 解析失敗）的註冊
+- **THEN** 前者回覆 `409`、`code` 為 `ACCOUNT_REGISTRATION_UNAVAILABLE`；後者回覆 `422`、`code` 為 `VALIDATION_FAILED`
+- **AND** 兩次之後 `users` 與待驗證的註冊請求都沒有新增，沒有任何信被交出
 
 ### Requirement: 兩條 Email 路徑的回應與工作量相同
 
@@ -423,7 +429,7 @@ Email 已有帳號（含停用中、只用 Google 登入）與沒有帳號時，
 #### Scenario: 信裡不寫有效期與帳號狀態
 
 - **WHEN** 讀取兩種信的主旨、純文字與 HTML 內文
-- **THEN** 都不含「30」「分鐘」「minutes」「停用」「disabled」「Google」，也不含帳號或請求的識別碼
+- **THEN** 都不含「30 分鐘」「30 minutes」「分鐘」「minutes」「停用」「disabled」「Google」，也不含帳號或請求的識別碼（只比對連結以外的文字，連結中的權杖不列入比對）
 
 #### Scenario: 姓名在 HTML 內文中被跳脫
 
@@ -489,7 +495,7 @@ Email 已有帳號（含停用中、只用 Google 登入）與沒有帳號時，
 
 一條驗證連結 SHALL 只在寄出後 30 分鐘內、而且只能用一次。同一個 Email 再被受理一次時，先前所有尚未使用的連結 SHALL 作廢，只有最新那一條能用；帳號用某一條連結建立後，這個 Email 其餘的連結全部作廢。兩人幾乎同時用同一個 Email 送出時，帳號最多建立一個。
 
-來源：01-02 §註冊成功 第 4、5 條、§卡控機制、§邊界情況、§已確認決議 Q11；Scenario「驗證連結有效期三十分鐘」「同一個驗證連結點兩次」「再送出讓先前的驗證連結作廢」「帳號建立後同一個 Email 的其他連結都不能用」「兩人同時用同一個 Email 註冊」；01-03 §已確認決議 Q1、Q7。
+來源：01-02 §註冊成功 第 4、5 條、§卡控機制、§邊界情況、§已確認決議 Q11；Scenario「驗證連結有效期三十分鐘」「同一個驗證連結點兩次」「再送出讓先前的驗證連結作廢」「帳號建立後同一個 Email 的其他連結都不能用」「兩人同時用同一個 Email 註冊」「連結過期後再送出照常寄信」；01-03 §已確認決議 Q1、Q7。
 
 #### Scenario: 驗證連結有效期三十分鐘
 
@@ -516,6 +522,12 @@ Email 已有帳號（含停用中、只用 Google 登入）與沒有帳號時，
 - **WHEN** 兩位使用者幾乎同時用同一個 Email 送出註冊，接著分別幾乎同時點各自收到的連結
 - **THEN** 兩次送出都回覆 `202`、畫面都顯示「驗證信已寄出」
 - **AND** 那個 Email 在 `users` 中最多只有一個帳號，沒建立帳號的那一方看到連結無法使用的面板
+
+#### Scenario: 連結過期後再送出照常寄信
+
+- **WHEN** 同一個 Email 第一次送出已被受理超過 30 分鐘、未滿 1 小時，那條連結沒有用過，以這個 Email 再送出一筆合格的註冊
+- **THEN** 系統回覆 `202`
+- **AND** 待驗證的註冊請求新增一列，交出一封信
 
 ### Requirement: 用驗證連結建立帳號並開始登入狀態
 
@@ -582,7 +594,7 @@ Email 已有帳號（含停用中、只用 Google 登入）與沒有帳號時，
 
 ### Requirement: 驗證連結落地頁讀出權杖後只送一次
 
-落地頁 `/account/verify-email` SHALL 從網址 fragment 的 `token` 讀出權杖，讀到後立刻以取代歷史紀錄的方式把網址換成不帶 fragment 的 `/account/verify-email`，再以讀到的權杖送出一次驗證；同一個權杖在頁面重複掛載時 MUST 只送一次。網址沒有權杖或為空字串時 MUST NOT 送出請求，直接顯示連結無法使用的面板。權杖 MUST NOT 出現在畫面或紀錄。
+落地頁 `/account/verify-email` SHALL 從網址 fragment 的 `token` 讀出權杖，讀到後立刻以取代歷史紀錄的方式把網址換成不帶 fragment 的 `/account/verify-email`，再以讀到的權杖送出一次驗證；同一個權杖在頁面重複掛載時 MUST 只送一次。網址沒有權杖、為空字串或超過 512 字元時 MUST NOT 送出請求，直接顯示連結無法使用的面板。權杖 MUST NOT 出現在畫面或紀錄。
 
 來源：01-02 §註冊成功 第 1、9 條；clarification D4；`ui-design.md` §資料來源、§進入、離開與返回；`system-design.md` §連結權杖。
 
@@ -601,11 +613,16 @@ Email 已有帳號（含停用中、只用 Google 登入）與沒有帳號時，
 - **WHEN** 開啟 `/account/verify-email`，沒有 fragment
 - **THEN** 沒有送出任何驗證請求，畫面顯示「連結無法使用，請重新申請」與「重新註冊」
 
+#### Scenario: 網址權杖超過 512 字元時不送請求並顯示連結無法使用
+
+- **WHEN** 開啟 `/account/verify-email#token=` 後接 513 個 `a` 的網址
+- **THEN** 沒有送出任何驗證請求，網址變成 `/account/verify-email`，畫面顯示「連結無法使用，請重新申請」與「重新註冊」
+
 ### Requirement: 落地頁的成功與連結無法使用
 
-落地頁確認中 SHALL 顯示卡片標題「完成註冊」與骨架。驗證成功時顯示副標「連結確認完成」與「帳號已建立」「正在帶你前往儀表板…」「前往儀表板」，2 秒後以取代歷史紀錄的方式前往儀表板。連結不能用時顯示副標「連結無效」、「連結無法使用，請重新申請」與「重新註冊」按鈕，點它前往註冊頁；不分原因。
+落地頁確認中 SHALL 顯示卡片標題「完成註冊」與骨架。驗證成功時顯示副標「連結確認完成」與「帳號已建立」「正在帶你前往儀表板…」「前往儀表板」，2 秒後以取代歷史紀錄的方式前往儀表板。連結不能用（驗證回 `400 ACCOUNT_LINK_UNUSABLE` 或 `422`）時顯示副標「連結無效」、「連結無法使用，請重新申請」與「重新註冊」按鈕，點它前往註冊頁；不分原因。
 
-來源：01-02 §註冊成功 第 1–3 條與文案、§已確認決議 Q2、Q19；01-03 §連結無法使用 第 3 條；Scenario「點驗證連結後直接進儀表板」「從失效面板重新註冊」「失效面板的按鈕隨語言切換」；clarification D10、D12。
+來源：01-02 §註冊成功 第 1–3 條與文案、§已確認決議 Q2、Q19；01-03 §連結無法使用 第 3 條；Scenario「點驗證連結後直接進儀表板」「從失效面板重新註冊」「失效面板的按鈕隨語言切換」「驗證回 `422` 時顯示連結無法使用」；clarification D10、D12。
 
 #### Scenario: 點驗證連結後直接進儀表板
 
@@ -621,6 +638,11 @@ Email 已有帳號（含停用中、只用 Google 登入）與沒有帳號時，
 
 - **WHEN** 畫面上顯示連結無法使用的面板，使用者點「重新註冊」
 - **THEN** 網址變成 `/account/register`
+
+#### Scenario: 驗證回 `422` 時顯示連結無法使用
+
+- **WHEN** 開啟帶權杖的落地頁，驗證請求回覆 `422 VALIDATION_FAILED`
+- **THEN** 畫面顯示副標「連結無效」、「連結無法使用，請重新申請」與「重新註冊」，不顯示「重試」，也不顯示後端的 `message`
 
 #### Scenario: 失效面板的按鈕隨語言切換
 
