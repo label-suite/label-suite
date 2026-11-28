@@ -27,10 +27,13 @@ ENV_VARS = (
     "MAIL_FROM",
     "REDIS_URL",
     "CELERY_TASK_ALWAYS_EAGER",
+    "PUBLIC_BASE_URL",
+    "RESEND_API_BASE_URL",
 )
 GOOGLE_VARS = ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI")
 VALID_ORIGIN = "http://localhost:5173"
 VALID_MAIL_FROM = "Label Suite <noreply@example.test>"
+VALID_PUBLIC_BASE_URL = "https://labels.example.test"
 
 
 @pytest.fixture(autouse=True)
@@ -412,6 +415,7 @@ def test_secret_settings_are_hidden_from_the_settings_repr(
     monkeypatch.setenv("GOOGLE_REDIRECT_URI", "http://localhost:8080/account/google/callback")
     monkeypatch.setenv("RESEND_API_KEY", "CANARY-resend")
     monkeypatch.setenv("MAIL_FROM", VALID_MAIL_FROM)
+    monkeypatch.setenv("PUBLIC_BASE_URL", VALID_PUBLIC_BASE_URL)
 
     text = repr(load_settings(Settings))
 
@@ -466,6 +470,7 @@ def test_api_key_and_sender_together_mean_mail_is_configured(
     monkeypatch.setenv("CORS_ALLOWED_ORIGINS", VALID_ORIGIN)
     monkeypatch.setenv("RESEND_API_KEY", "re_test")
     monkeypatch.setenv("MAIL_FROM", VALID_MAIL_FROM)
+    monkeypatch.setenv("PUBLIC_BASE_URL", VALID_PUBLIC_BASE_URL)
 
     assert load_settings(Settings).mail_configured() is True
 

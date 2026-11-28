@@ -670,7 +670,8 @@ backend/
 
 | 檔案 | 管什麼 | 主要介面 |
 | :--- | :--- | :--- |
-| `config.py` | 唯一的設定入口，三層見 [§設定](#設定) | `DatabaseSettings`、`WorkerSettings`（含 `mail_configured()`、`broker_url()`、`result_backend_url()`）、`Settings`（含 `google_configured()`）、`load_settings`、`ConfigError` |
+| `config.py` | 唯一的設定入口，三層見 [§設定](#設定) | `DatabaseSettings`、`WorkerSettings`（含 `mail_configured()`、`resend_base_url()`、`broker_url()`、`result_backend_url()`）、`Settings`（含 `google_configured()`）、`load_settings`、`ConfigError`、`DEFAULT_RESEND_API_BASE_URL` |
+| `config_shapes.py` | 設定值的格式判斷，只回真假或改寫已驗過的值，不丟例外、不碰設定值的訊息；`config.py` 的 validator 把假轉成點名變數的 `ConfigError` | `is_plain_origin`、`is_plain_base_url`（`allow_path` 決定可否帶路徑前綴）、`is_plain_redis_url`、`with_redis_database`、`is_trusted_proxy_entry` |
 | `celery_app.py` | 建 Celery app：佇列、序列化、逾時、eager 開關與 log 接線；不 import 任何 task | `create_celery_app(settings)`、`LabelSuiteCelery`（記著建它的設定）、`settings_of(app)`、`QUEUE_DEFAULT`（`default`）、`QUEUE_SCORING`（`scoring`） |
 | `db.py` | engine、request session、declarative base；時間欄位一律存 UTC | `create_engine`、`create_sessionmaker`、`get_db`、`Base`、`NAMING_CONVENTION`、`UtcDateTime`（SQLite 讀回的時間沒有時區，這個型別在讀寫時補成 UTC） |
 | `schemas.py` | 共用 schema 基底、外層、分頁 | `RequestModel`、`ResponseModel`、`ApiResponse`、`ErrorResponse`、`ErrorDetail`、`PaginatedResponse`、`PaginationParams` |
@@ -872,11 +873,11 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 | `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`、`GOOGLE_REDIRECT_URI` | API | 否 | 三個一起設或一起不設，只設一部分就 `ConfigError`；都沒設時 `google_configured()` 為 false |
 | `RESEND_API_KEY`、`MAIL_FROM` | worker | 否 | 寄信服務的金鑰與寄件人，兩個一起設或一起不設，只設一個就 `ConfigError` 並點名缺的那個；`MAIL_FROM` 含 CR 或 LF 就 `ConfigError`。兩個都有設時 `mail_configured()` 為 true：登入頁的 `selfRegistrationEnabled`、`MailService` 與 worker 端的 `send_mail` 都用這一個判斷 |
 | `PUBLIC_BASE_URL` | API | 設定寄信服務時是 | 信中連結的對外網址：`http(s)://host[:port]`，可帶路徑前綴，不得帶查詢字串、fragment、帳密、CR 或 LF，結尾的 `/` 去掉；`mail_configured()` 為 true 而沒設就 `ConfigError`，否則會寄出連不到的連結。worker 不需要，因為連結在 API 組好 |
-| `RESEND_API_BASE_URL` | worker | 否 | 寄信服務的位址，預設 `https://api.resend.com`，供 e2e 的收信替身使用；`ResendTransport` 以它組出 `{位址}/emails`。只在非正式層可覆寫：正式層設了就 `ConfigError`；不得帶查詢字串、fragment、帳密、CR 或 LF，結尾的 `/` 去掉；空字串等同沒設 |
+| `RESEND_API_BASE_URL` | worker | 否 | 寄信服務的位址覆寫，供本機與 e2e 的收信替身使用：`http(s)://host[:port]`，不得帶路徑、查詢字串、fragment、帳密或空白，結尾的 `/` 去掉；沒設或空字串時欄位為 `None`，`resend_base_url()` 回正式位址 `https://api.resend.com`；`ResendTransport` 以 `resend_base_url()` 組出 `{位址}/emails`。只在非正式層可覆寫：有設 `DATABASE_URL` 時有值（包括正式位址本身）就 `ConfigError`；兩層編排檔都不傳它 |
 | `REDIS_URL` | worker | 否 | `redis://` 或 `rediss://` 加主機，可帶埠、帳密與查詢字串，路徑只能是空的或 `/`（不得帶資料庫編號），預設 `redis://localhost:6379`；佇列用 `/0`、工作結果用 `/1`（`broker_url()`、`result_backend_url()` 推導，保留查詢字串），`/2` 留給快取。不出現在 `repr` |
 | `CELERY_TASK_ALWAYS_EAGER` | worker | 否 | 布林，預設 `false`；`true` 時背景工作在呼叫的行程內同步執行、不經佇列。有設 `DATABASE_URL` 時為 `true` 就 `ConfigError`，所以只有 Lite 層能開；兩層編排檔都不傳它 |
 
-變數名沒有前綴；`AUTH_SECRET`、三個 `GOOGLE_*`、`RESEND_API_KEY` 與 `MAIL_FROM` 的空字串等同沒設，`REDIS_URL` 的空字串套用預設值（Compose 以 `${VAR:-}` 傳入沒設的變數）。驗證失敗時 `ConfigError` 一行列一個「變數名：原因」，不含設定值。
+變數名沒有前綴；`AUTH_SECRET`、三個 `GOOGLE_*`、`RESEND_API_KEY`、`MAIL_FROM`、`PUBLIC_BASE_URL` 與 `RESEND_API_BASE_URL` 的空字串等同沒設，`REDIS_URL` 的空字串套用預設值（Compose 以 `${VAR:-}` 傳入沒設的變數）。驗證失敗時 `ConfigError` 一行列一個「變數名：原因」，不含設定值。
 
 ### 資料庫雙層
 

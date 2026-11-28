@@ -42,6 +42,8 @@ def clean_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         "API_DOCS_ENABLED",
         "REDIS_URL",
         "CELERY_TASK_ALWAYS_EAGER",
+        "PUBLIC_BASE_URL",
+        "RESEND_API_BASE_URL",
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("CORS_ALLOWED_ORIGINS", ALLOWED_ORIGIN)

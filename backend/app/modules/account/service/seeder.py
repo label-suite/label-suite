@@ -6,7 +6,6 @@ promotes an existing account and never creates a second Seeder admin.
 """
 
 import enum
-import re
 import uuid
 
 from sqlalchemy.exc import IntegrityError
@@ -16,30 +15,7 @@ from app.core.passwords import PasswordHasher
 from app.modules.account.models import User
 from app.modules.account.repository import UserRepository
 
-__all__ = [
-    "MAX_PASSWORD_LENGTH",
-    "SeederCheck",
-    "SeederConflictError",
-    "SeederService",
-    "password_meets_policy",
-]
-
-_MIN_PASSWORD_LENGTH = 8
-MAX_PASSWORD_LENGTH = 1024
-"""The longest password accepted; the same limit as ``LoginRequest.password``."""
-
-
-def password_meets_policy(raw: str) -> bool:
-    """Return whether ``raw`` meets the account password rule (spec 01-02 Q5).
-
-    At least 8 characters with an upper-case letter, a lower-case letter and a digit.
-    """
-    return (
-        len(raw) >= _MIN_PASSWORD_LENGTH
-        and re.search(r"[A-Z]", raw) is not None
-        and re.search(r"[a-z]", raw) is not None
-        and re.search(r"[0-9]", raw) is not None
-    )
+__all__ = ["SeederCheck", "SeederConflictError", "SeederService"]
 
 
 class SeederCheck(enum.Enum):

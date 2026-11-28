@@ -118,10 +118,10 @@ Lite 層的資料庫檔預設在 `backend/data/label_suite.db`，已被 Git 忽�
 4. 照常 `pnpm run dev`
 
 Windows 的 worker 加 `--pool=solo`：`cd backend && uv run celery -A app.worker worker --pool=solo`。
-worker 只讀自己終端機的環境變數，不讀 `.env`；`REDIS_URL` 沒設時兩邊都用 `redis://localhost:6379`，要換位址、帶寄信設定（`RESEND_API_KEY` 與 `MAIL_FROM`）或 `DATABASE_URL` 時，後端與 worker 要設成同一組值。
+worker 只讀自己終端機的環境變數，不讀 `.env`；`REDIS_URL` 沒設時兩邊都用 `redis://localhost:6379`，要換位址、帶寄信設定（`RESEND_API_KEY` 與 `MAIL_FROM`，以及要改寄到收信替身時的 `RESEND_API_BASE_URL`）或 `DATABASE_URL` 時，後端與 worker 要設成同一組值；`PUBLIC_BASE_URL` 只有後端讀，worker 不需要。
 起好之後 `cd backend && uv run celery -A app.worker inspect ping` 回 `pong` 就是 worker 連上了。
 
-設了 `DATABASE_URL` 時不可開 `CELERY_TASK_ALWAYS_EAGER`，後端與 worker 都會拒絕啟動，錯誤訊息點名 `CELERY_TASK_ALWAYS_EAGER`；對本機 PostgreSQL 開發就要走真佇列。
+設了 `DATABASE_URL` 時不可開 `CELERY_TASK_ALWAYS_EAGER`，後端與 worker 都會拒絕啟動，錯誤訊息點名 `CELERY_TASK_ALWAYS_EAGER`；對本機 PostgreSQL 開發就要走真佇列。`RESEND_API_BASE_URL` 也一樣只限沒有 `DATABASE_URL` 的時候：兩者同時設時後端與 worker 拒絕啟動，錯誤訊息點名 `RESEND_API_BASE_URL`。
 
 ## 建立第一位系統管理員
 
@@ -179,6 +179,8 @@ PostgreSQL 輪不應該有任何測試被跳過；CI 會用 `scripts/check-junit
 | `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`、`GOOGLE_REDIRECT_URI` | Google 登入；三個一起設或都不設，只設一部分時後端拒絕啟動。`GOOGLE_REDIRECT_URI` 是前端的回調頁，例 `http://localhost:8080/account/google/callback` | 都不設：登入頁不顯示 Google 按鈕；空字串等同沒設 | 後端、兩份編排檔 |
 | `RESEND_API_KEY` | 寄信服務的金鑰；與 `MAIL_FROM` 都有設才算設定了寄信服務，設定了時登入頁提供「前往註冊」。**升級注意（BREAKING）**：只設它、沒設 `MAIL_FROM` 時後端與 worker 拒絕啟動，錯誤訊息點名缺的那個 | 不設；空字串等同沒設 | 後端、worker、兩份編排檔 |
 | `MAIL_FROM` | 每封信的寄件人，例 `Label Suite <noreply@example.com>`；與 `RESEND_API_KEY` 一起設或都不設，只設它也拒絕啟動；必須在同一行，含換行時拒絕啟動 | 不設；空字串等同沒設 | 後端、worker、兩份編排檔 |
+| `PUBLIC_BASE_URL` | 信中連結（例如註冊的驗證連結）的對外網址：`http://` 或 `https://` 加使用者連進來的主機，可帶埠與路徑前綴，例 `https://labels.example.com`、`http://localhost:8080`；不得帶查詢字串、fragment 或 `帳號:密碼@`，結尾的 `/` 會去掉。**設定了寄信服務（`RESEND_API_KEY` 與 `MAIL_FROM` 都有設）時必填**，沒設或格式不對時後端拒絕啟動，錯誤訊息點名這個變數、不印設定值。**升級注意（BREAKING）**：已設寄信服務的部署升級前要補它 | 不設；空字串等同沒設；沒有設定寄信服務時可以不設 | 後端、兩份編排檔（只傳給 `backend`，不傳給 `worker`） |
+| `RESEND_API_BASE_URL` | 把信改寄到收信替身，只供本機開發與 e2e：`http://` 或 `https://` 加主機，可帶埠，不得帶路徑、查詢字串、fragment 或帳密；信一律送到它底下的 `/emails`。設了 `DATABASE_URL` 時有值就拒絕啟動，所以正式層用不了 | 不設：寄到寄信服務的正式位址；空字串等同沒設；`.env.example` 在本機開發段落以註解列出 | 後端、worker（兩份編排檔都不傳，容器裡一律寄到正式位址） |
 | `REDIS_URL` | 背景工作的佇列位址：`redis://` 或 `rediss://` 加主機，可帶埠、帳密與查詢字串，不帶資料庫編號（佇列固定用 DB 0、結果用 DB 1） | `redis://localhost:6379`；兩份編排檔固定為 `redis://redis:6379`，不讀它，所以 `.env.example` 把它註解掉 | 後端、worker（容器外跑時） |
 | `CELERY_TASK_ALWAYS_EAGER` | 為 `true` 時背景工作在後端行程內執行，不經 Redis 與 worker；與 `DATABASE_URL` 同時設時後端與 worker 拒絕啟動；編排檔不傳它，容器裡不得設。用法見 [§想走真佇列時](#想走真佇列時) | `false`；`.env.example` 給 `true`，只有 `pnpm run dev` 讀 | 後端、worker、`scripts/dev.mjs` |
 | `FRONTEND_PORT` | 前端容器在主機上公開的埠，是兩層唯一公開的埠 | `8080` | 兩份編排檔 |

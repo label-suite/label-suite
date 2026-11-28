@@ -179,7 +179,9 @@ def make_test_settings(tmp_path: Path) -> Settings:
         redis_url="redis://localhost:6379",
         resend_api_key=None,
         mail_from=None,
+        resend_api_base_url=None,
         celery_task_always_eager=False,
+        public_base_url=None,
     )
 
 

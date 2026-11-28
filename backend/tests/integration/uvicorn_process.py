@@ -33,6 +33,8 @@ _SCRUBBED = {
     "MAIL_FROM",
     "REDIS_URL",
     "CELERY_TASK_ALWAYS_EAGER",
+    "PUBLIC_BASE_URL",
+    "RESEND_API_BASE_URL",
 }
 
 

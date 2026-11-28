@@ -1,6 +1,9 @@
 """The only code that talks to the mail provider: Resend's HTTP API over ``httpx`` (design D3).
 
-``ResendTransport.send`` makes one synchronous ``POST /emails`` and sorts the outcome:
+``ResendTransport.send`` makes one synchronous ``POST {base}/emails`` and sorts the
+outcome. ``{base}`` is Resend's production address, or the stand-in address of
+``RESEND_API_BASE_URL`` on the Lite tier (self-register design D7); headers, the
+idempotency key, the body and the classification are the same either way:
 
 - accepted (``2xx``): returns the provider's message id;
 - worth a retry: a connection error, a timeout, ``429``, ``5xx`` or a ``409`` whose
@@ -21,14 +24,15 @@ from typing import Any, Protocol
 import httpx
 from pydantic import SecretStr
 
-from app.core.config import WorkerSettings
+from app.core.config import DEFAULT_RESEND_API_BASE_URL, WorkerSettings
 from app.mail.errors import PermanentMailError, TransientMailError
 from app.mail.message import MailMessage
 
-__all__ = ["RESEND_EMAILS_URL", "TIMEOUT_SECONDS", "MailTransport", "ResendTransport"]
+__all__ = ["RESEND_API_BASE_URL", "TIMEOUT_SECONDS", "MailTransport", "ResendTransport"]
 
-RESEND_EMAILS_URL = "https://api.resend.com/emails"
-"""Resend's send-one-mail endpoint."""
+RESEND_API_BASE_URL = DEFAULT_RESEND_API_BASE_URL
+"""Resend's production API address; the send-one-mail endpoint is ``<base>/emails``."""
+_EMAILS_PATH = "/emails"
 
 TIMEOUT_SECONDS = 10.0
 """The connect, read, write and pool timeout of one request."""
@@ -60,19 +64,24 @@ class ResendTransport:
     Args:
         api_key: ``RESEND_API_KEY``, sent as a bearer token.
         sender: ``MAIL_FROM``, already checked to be on one line.
+        base_url: The provider's base address without a trailing ``/``; Resend's
+            production address by default.
     """
 
-    def __init__(self, *, api_key: SecretStr, sender: str) -> None:
+    def __init__(
+        self, *, api_key: SecretStr, sender: str, base_url: str = RESEND_API_BASE_URL
+    ) -> None:
         self._api_key = api_key
         self._sender = sender
+        self._emails_url = f"{base_url}{_EMAILS_PATH}"
 
     def __repr__(self) -> str:
-        """Return a representation without the key or the sender."""
+        """Return a representation without the key, the sender or the address."""
         return "ResendTransport()"
 
     @classmethod
     def from_settings(cls, settings: WorkerSettings) -> "ResendTransport":
-        """Build the transport from configured settings.
+        """Build the transport from configured settings, sending to ``settings.resend_base_url()``.
 
         Raises:
             ValueError: When the mail service is not configured
@@ -80,7 +89,11 @@ class ResendTransport:
         """
         if settings.resend_api_key is None or settings.mail_from is None:
             raise ValueError("the mail service is not configured")
-        return cls(api_key=settings.resend_api_key, sender=settings.mail_from)
+        return cls(
+            api_key=settings.resend_api_key,
+            sender=settings.mail_from,
+            base_url=settings.resend_base_url(),
+        )
 
     def send(self, message: MailMessage, mail_id: str) -> str:
         """Send ``message`` once with ``mail_id`` as the idempotency key.
@@ -102,7 +115,7 @@ class ResendTransport:
         try:
             with httpx.Client(timeout=TIMEOUT_SECONDS) as client:
                 response = client.post(
-                    RESEND_EMAILS_URL,
+                    self._emails_url,
                     json=self._body(message),
                     headers={
                         "Authorization": f"Bearer {self._api_key.get_secret_value()}",

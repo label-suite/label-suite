@@ -2,12 +2,19 @@
 
 Spec 01-05 §Email 的識別規則: an Email is normalised (surrounding whitespace removed,
 NFKC, case folded) before it is compared, and the 254-character limit is counted after
-normalisation.
+normalisation. The shape rule (text, one ``@``, text, no whitespace) is shared by the
+Seeder command and the registration request (self-register design D9); the frontend
+check reuses the same input table (task 6.2).
 """
 
 import pytest
 
-from app.core.email_identity import MAX_EMAIL_LENGTH, EmailTooLongError, normalize_email
+from app.core.email_identity import (
+    MAX_EMAIL_LENGTH,
+    EmailTooLongError,
+    email_has_valid_shape,
+    normalize_email,
+)
 
 
 def test_the_limit_is_254_characters() -> None:
@@ -76,3 +83,25 @@ def test_the_error_does_not_echo_the_address() -> None:
         normalize_email(raw)
 
     assert "secret-person" not in str(caught.value)
+
+
+# --- the Email shape rule (self-register task 2.1, design D9, clarification D8) ---------
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("user.example.com", False),  # no @
+        ("a b@example.com", False),  # whitespace
+        ("@example.com", False),  # nothing before @
+        ("user@", False),  # nothing after @
+        ("user@example.com", True),
+    ],
+)
+def test_email_has_valid_shape(value: str, expected: bool) -> None:
+    assert email_has_valid_shape(value) is expected
+
+
+@pytest.mark.parametrize("value", ["a@b@c", "user@example.com\n", "user@exa mple.com"])
+def test_the_shape_must_match_the_whole_value(value: str) -> None:
+    assert email_has_valid_shape(value) is False

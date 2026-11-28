@@ -74,6 +74,11 @@ services:
       # worker. Set both mail values or neither, or the backend refuses to start.
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      # The public address the links in mail point to (self-register design D6);
+      # required once both mail values are set. Backend only: the worker sends mail
+      # already composed. RESEND_API_BASE_URL is deliberately not passed to any
+      # service, so a container always sends to the real mail service.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       REDIS_URL: redis://redis:6379
     volumes:
       - label-suite-data:/app/data

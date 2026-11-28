@@ -7,11 +7,13 @@ the API needs (email-celery-worker design D2):
 - ``DatabaseSettings`` holds ``DATABASE_URL`` and ``SQLITE_PATH`` and derives the
   async SQLAlchemy URL. Alembic's ``env.py`` reads only this class.
 - ``WorkerSettings`` extends it with what the Celery worker needs as well: the
-  queue address (``REDIS_URL``), the mail service (``RESEND_API_KEY`` and
-  ``MAIL_FROM``), the in-process switch ``CELERY_TASK_ALWAYS_EAGER`` and
-  ``LOG_LEVEL``. The worker reads only this class.
+  queue address (``REDIS_URL``), the mail service (``RESEND_API_KEY``,
+  ``MAIL_FROM`` and the non-production ``RESEND_API_BASE_URL``), the in-process
+  switch ``CELERY_TASK_ALWAYS_EAGER`` and ``LOG_LEVEL``. The worker reads only
+  this class.
 - ``Settings`` extends that with the CORS, API-docs, proxy and sign-in settings
-  the API needs (``AUTH_SECRET`` and the three ``GOOGLE_*``).
+  the API needs (``AUTH_SECRET`` and the three ``GOOGLE_*``) and the public
+  address mail links point to (``PUBLIC_BASE_URL``).
 
 An empty string counts as unset for the optional secrets and the mail and queue
 settings, because Compose passes an unset ``${VAR:-}`` as an empty string
@@ -22,15 +24,22 @@ into a ``ConfigError`` that names the environment variable and the reason but
 never echoes the configured value (security-agent-rules S9).
 """
 
-import ipaddress
 from pathlib import Path
 from typing import Annotated, Any, Literal
-from urllib.parse import urlsplit, urlunsplit
 
 from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode
 
+from app.core.config_shapes import (
+    is_plain_base_url,
+    is_plain_origin,
+    is_plain_redis_url,
+    is_trusted_proxy_entry,
+    with_redis_database,
+)
+
 __all__ = [
+    "DEFAULT_RESEND_API_BASE_URL",
     "ConfigError",
     "DatabaseSettings",
     "LogLevel",
@@ -44,16 +53,16 @@ LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
 _ASYNC_POSTGRES_SCHEME = "postgresql+asyncpg"
 _ACCEPTED_POSTGRES_SCHEMES = frozenset({"postgresql", "postgresql+asyncpg", "postgres"})
-_ORIGIN_SCHEMES = frozenset({"http", "https"})
 AUTH_SECRET_MIN_LENGTH = 32
 """The shortest accepted ``AUTH_SECRET``, in characters (login-auth-guard system-design)."""
 _GOOGLE_FIELDS = ("google_client_id", "google_client_secret", "google_redirect_uri")
 DEFAULT_REDIS_URL = "redis://localhost:6379"
 """The queue address used when ``REDIS_URL`` is unset or empty (runtime-config)."""
-_REDIS_SCHEMES = frozenset({"redis", "rediss"})
 _BROKER_DATABASE = 0
 _RESULT_BACKEND_DATABASE = 1
 _MAIL_FIELDS = ("resend_api_key", "mail_from")
+DEFAULT_RESEND_API_BASE_URL = "https://api.resend.com"
+"""Resend's production API address, used when ``RESEND_API_BASE_URL`` is unset or empty."""
 
 
 def _empty_is_none(value: Any) -> Any:
@@ -137,6 +146,13 @@ class WorkerSettings(DatabaseSettings):
             empty. It must not contain CR or LF (sender-header injection, Hard Rule
             9). ``RESEND_API_KEY`` and ``MAIL_FROM`` are set together or not at all;
             a partial set is rejected, naming the missing variable.
+        resend_api_base_url: ``RESEND_API_BASE_URL``, an override of the mail
+            provider's base address without a trailing ``/``: ``http://`` or
+            ``https://`` plus a host and an optional port, with no path, query
+            string, fragment or credentials. ``None`` when unset or empty. Any value
+            is rejected together with ``DATABASE_URL``, so only the Lite tier (local
+            development and e2e) can point mail at a stand-in (self-register design
+            D7). Use ``resend_base_url()`` instead of reading it.
         celery_task_always_eager: ``CELERY_TASK_ALWAYS_EAGER``; when true,
             background tasks run in the calling process instead of through the
             queue. False by default, and rejected together with ``DATABASE_URL``,
@@ -152,10 +168,11 @@ class WorkerSettings(DatabaseSettings):
     redis_url: str = Field(default=DEFAULT_REDIS_URL, repr=False)
     resend_api_key: SecretStr | None = None
     mail_from: str | None = None
+    resend_api_base_url: str | None = None
     celery_task_always_eager: bool = False
     log_level: LogLevel = "INFO"
 
-    @field_validator("resend_api_key", "mail_from", mode="before")
+    @field_validator("resend_api_key", "mail_from", "resend_api_base_url", mode="before")
     @classmethod
     def _empty_is_unset(cls, value: Any) -> Any:
         return _empty_is_none(value)
@@ -170,13 +187,25 @@ class WorkerSettings(DatabaseSettings):
     @field_validator("redis_url", mode="after")
     @classmethod
     def _plain_redis_url(cls, value: str) -> str:
-        if not _is_plain_redis_url(value):
+        if not is_plain_redis_url(value):
             raise ValueError(
                 "must be redis:// or rediss:// plus a host, with an optional port, "
                 'credentials and query string, and no path other than "/" '
                 "(the database numbers are fixed)"
             )
         return value
+
+    @field_validator("resend_api_base_url", mode="after")
+    @classmethod
+    def _plain_resend_api_base_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not is_plain_base_url(value, allow_path=False):
+            raise ValueError(
+                "must be http:// or https:// plus a host and an optional port, with no "
+                "path, query string, fragment or credentials"
+            )
+        return value.rstrip("/")
 
     @field_validator("mail_from", mode="after")
     @classmethod
@@ -207,6 +236,11 @@ class WorkerSettings(DatabaseSettings):
                 "CELERY_TASK_ALWAYS_EAGER: must not be true when DATABASE_URL is set; "
                 "running background tasks in the calling process is for the Lite tier only"
             )
+        if self.resend_api_base_url is not None and self.database_url is not None:
+            problems.append(
+                "RESEND_API_BASE_URL: must not be set when DATABASE_URL is set; pointing "
+                "mail at another address is for the Lite tier only"
+            )
         if problems:
             raise ValueError("\n".join(problems))
         return self
@@ -218,13 +252,20 @@ class WorkerSettings(DatabaseSettings):
         """
         return self.resend_api_key is not None and self.mail_from is not None
 
+    def resend_base_url(self) -> str:
+        """Return the mail provider's base address: the override, else Resend's production one.
+
+        ``ResendTransport`` sends to ``<this>/emails``; the address never goes into a log.
+        """
+        return self.resend_api_base_url or DEFAULT_RESEND_API_BASE_URL
+
     def broker_url(self) -> str:
         """Return the Celery broker URL: ``REDIS_URL`` with database 0, query string kept."""
-        return _with_redis_database(self.redis_url, _BROKER_DATABASE)
+        return with_redis_database(self.redis_url, _BROKER_DATABASE)
 
     def result_backend_url(self) -> str:
         """Return the Celery result backend URL: ``REDIS_URL`` with database 1, query kept."""
-        return _with_redis_database(self.redis_url, _RESULT_BACKEND_DATABASE)
+        return with_redis_database(self.redis_url, _RESULT_BACKEND_DATABASE)
 
 
 class Settings(WorkerSettings):
@@ -255,6 +296,12 @@ class Settings(WorkerSettings):
         google_redirect_uri: ``GOOGLE_REDIRECT_URI``; ``None`` when unset or empty.
             The three Google settings are set together or not at all; a partial set
             is rejected, naming each missing variable.
+        public_base_url: ``PUBLIC_BASE_URL``, the public address the links in mail
+            point to, without a trailing ``/``: ``http://`` or ``https://`` plus a
+            host, with an optional port and path prefix, and no query string,
+            fragment, credentials, CR or LF. ``None`` when unset or empty; required
+            when ``mail_configured()`` is true (self-register design D6). The worker
+            does not read it: links are composed in the API.
     """
 
     cors_allowed_origins: Annotated[list[str], NoDecode]
@@ -265,12 +312,14 @@ class Settings(WorkerSettings):
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
     google_redirect_uri: str | None = None
+    public_base_url: str | None = None
 
     @field_validator(
         "auth_secret",
         "google_client_id",
         "google_client_secret",
         "google_redirect_uri",
+        "public_base_url",
         mode="before",
     )
     @classmethod
@@ -283,6 +332,27 @@ class Settings(WorkerSettings):
         if value is not None and len(value.get_secret_value()) < AUTH_SECRET_MIN_LENGTH:
             raise ValueError(f"must be at least {AUTH_SECRET_MIN_LENGTH} characters")
         return value
+
+    @field_validator("public_base_url", mode="after")
+    @classmethod
+    def _plain_public_base_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not is_plain_base_url(value, allow_path=True):
+            raise ValueError(
+                "must be http:// or https:// plus a host, with an optional port and path "
+                "prefix, and no query string, fragment, credentials or line break"
+            )
+        return value.rstrip("/")
+
+    @model_validator(mode="after")
+    def _public_base_url_with_mail(self) -> "Settings":
+        if self.mail_configured() and self.public_base_url is None:
+            raise ValueError(
+                "PUBLIC_BASE_URL: required when RESEND_API_KEY and MAIL_FROM are set; it is "
+                "the public address the links in mail point to"
+            )
+        return self
 
     @model_validator(mode="after")
     def _google_all_or_nothing(self) -> "Settings":
@@ -317,7 +387,7 @@ class Settings(WorkerSettings):
         if any("*" in origin for origin in origins):
             raise ValueError('must not contain "*"; list every origin explicitly')
         for origin in origins:
-            if not _is_plain_origin(origin):
+            if not is_plain_origin(origin):
                 raise ValueError("each origin must be http(s)://host[:port] without a path")
         return origins
 
@@ -333,65 +403,13 @@ class Settings(WorkerSettings):
         if not items or items == [""]:
             raise ValueError("must list at least one IP address or network")
         for item in items:
-            if not _is_trusted_proxy_entry(item):
+            if not is_trusted_proxy_entry(item):
                 raise ValueError(
                     "each item must be a single IP address or a CIDR network with no host "
                     "bits set and a non-zero prefix length; "
                     '"*", hostnames and empty items are not accepted'
                 )
         return items
-
-
-def _is_trusted_proxy_entry(item: str) -> bool:
-    """Return whether ``item`` is a single IP address or a strict, non-zero-prefix network."""
-    try:
-        if "/" not in item:
-            ipaddress.ip_address(item)
-            return True
-        return ipaddress.ip_network(item, strict=True).prefixlen > 0
-    except ValueError:
-        return False
-
-
-def _is_plain_redis_url(url: str) -> bool:
-    """Return whether ``url`` is ``redis(s)://[credentials@]host[:port][/][?query]``."""
-    try:
-        parts = urlsplit(url)
-        _ = parts.port  # raises ValueError for a non-numeric or out-of-range port
-    except ValueError:
-        return False
-    return (
-        parts.scheme in _REDIS_SCHEMES
-        and bool(parts.hostname)
-        and parts.path in ("", "/")
-        and parts.fragment == ""
-        and "#" not in url
-    )
-
-
-def _with_redis_database(url: str, database: int) -> str:
-    """Return the validated ``REDIS_URL`` with path ``/<database>`` and its query kept."""
-    parts = urlsplit(url)
-    return urlunsplit((parts.scheme, parts.netloc, f"/{database}", parts.query, ""))
-
-
-def _is_plain_origin(origin: str) -> bool:
-    """Return whether ``origin`` is ``http(s)://host[:port]`` with nothing else."""
-    try:
-        parts = urlsplit(origin)
-        _ = parts.port  # raises ValueError for a non-numeric or out-of-range port
-    except ValueError:
-        return False
-    return (
-        parts.scheme in _ORIGIN_SCHEMES
-        and bool(parts.hostname)
-        and parts.username is None
-        and parts.password is None
-        and parts.path == ""
-        and parts.query == ""
-        and parts.fragment == ""
-        and not origin.endswith(("?", "#"))
-    )
 
 
 def load_settings[SettingsT: DatabaseSettings](cls: type[SettingsT]) -> SettingsT:
