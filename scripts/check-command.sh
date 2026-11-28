@@ -205,7 +205,9 @@ function readHeredocDelim(text, i) {
 // Skips the bodies of the pending heredocs, which start at pos; each runs
 // through the line equal to its delimiter. A delimiter that never comes is
 // undecidable: guessing where the body ends could hide the next command.
-function skipHeredocBodies(text, pos, pending, onBody) {
+// Inside $(...), bash 3.2 also ends a body at the delimiter followed by `)`
+// while later versions do not; that line is undecidable rather than a guess.
+function skipHeredocBodies(text, pos, pending, onBody, inSubst) {
   for (const h of pending) {
     const body = [];
     let found = false;
@@ -214,7 +216,11 @@ function skipHeredocBodies(text, pos, pending, onBody) {
       if (e < 0) e = text.length;
       const line = text.slice(pos, e);
       pos = e + 1;
-      if ((h.strip ? line.replace(/^\t+/, '') : line).replace(/\r$/, '') === h.delim) { found = true; break; }
+      const cmp = (h.strip ? line.replace(/^\t+/, '') : line).replace(/\r$/, '');
+      if (cmp === h.delim) { found = true; break; }
+      if (inSubst && cmp.startsWith(h.delim) && cmp[h.delim.length] === ')') {
+        throw new ParseError('heredoc 結束標記後緊接 )，各版 bash 讀法不同，無法切詞');
+      }
       body.push(line);
     }
     if (!found) throw new ParseError('heredoc 找不到結束標記，無法切詞');
@@ -236,13 +242,16 @@ function matchGroup(text, open, openCh, closeCh, what, shell) {
     const d = text[k];
     if (d === '\\') { k += 2; continue; }
     if (d === "'" || d === '"' || d === '`' || (d === '$' && text[k + 1] === "'")) { k = skipQuoted(text, k); continue; }
-    if (shell && k !== open && d === '(' && text[k + 1] === '(') { k = matchArith(text, k) + 1; continue; }
+    if (shell && k !== open && d === '(' && text[k + 1] === '(') {
+      const e = arithEnd(text, k);
+      if (e >= 0) { k = e + 1; continue; }
+    }
     if (shell && d === '<' && text[k + 1] === '<') {
       if (text[k + 2] === '<') { k += 3; continue; }
       const r = readHeredocDelim(text, k + 2);
       pending.push(r.heredoc); k = r.end; continue;
     }
-    if (shell && d === '\n' && pending.length) { k = skipHeredocBodies(text, k + 1, pending); continue; }
+    if (shell && d === '\n' && pending.length) { k = skipHeredocBodies(text, k + 1, pending, null, true); continue; }
     if (shell && d === '#' && k > open && /[\s;&|(]/.test(text[k - 1])) { while (k < text.length && text[k] !== '\n') k += 1; continue; }
     if (d === openCh) depth += 1;
     else if (d === closeCh) { depth -= 1; if (depth === 0) return k; }
@@ -254,12 +263,23 @@ const matchParen = (t, o) => matchGroup(t, o, '(', ')', '命令替換的 $( 沒�
 const matchBrace = (t, o) => matchGroup(t, o, '{', '}', '${ 沒有對應的 }，無法切詞', false);
 const matchArith = (t, o) => matchGroup(t, o, '(', ')', '算術式 (( 沒有對應的 ))，無法切詞', false);
 
+// `((` at text[open] is arithmetic only when the inner `(` closes right
+// before the outer one, `((...))`. Otherwise, as in `((cmd) )` or
+// `((a);(b))`, bash reads nested subshells. Returns the outer close, or -1.
+function arithEnd(text, open) {
+  try {
+    const e = matchArith(text, open);
+    return matchArith(text, open + 1) === e - 1 ? e : -1;
+  } catch (err) {
+    if (err instanceof ParseError) return -1;
+    throw err;
+  }
+}
+
 // `$(...)` opening at text[i]. `$((...))` is arithmetic, not a command.
 function dollarParen(text, i) {
-  if (text[i + 2] === '(') {
-    const e = matchArith(text, i + 1);
-    return { end: e + 1, inner: text.slice(i + 3, e - 1), arith: true };
-  }
+  const a = text[i + 2] === '(' ? arithEnd(text, i + 1) : -1;
+  if (a >= 0) return { end: a + 1, inner: text.slice(i + 3, a - 1), arith: true };
   const e = matchParen(text, i + 1);
   return { end: e + 1, inner: text.slice(i + 2, e), arith: false };
 }
@@ -375,10 +395,11 @@ function lexBash(text) {
     }
     if (c === '\n') { s.endCmd(); i = readHeredocBodies(i + 1); continue; }
     if (c === '&' && ((s.tok && /[<>]$/.test(s.tok.value)) || text[i + 1] === '>')) { s.t().value += c; i += 1; continue; }
-    if (c === '(' && text[i + 1] === '(' && s.tok === null && s.cmd.every((t) => t.literal && ARITH_LEAD.has(t.value))) {
+    if (c === '(' && text[i + 1] === '(' && s.tok === null && s.cmd.every((t) => t.literal && ARITH_LEAD.has(t.value))
+        && arithEnd(text, i) >= 0) {
       // An arithmetic command, `((...))` or `for ((...))`: `<<` in it is a
       // shift, and only its $(...) and backticks can run anything.
-      const e = matchArith(text, i);
+      const e = arithEnd(text, i);
       scanExpansions(text.slice(i + 2, e - 1), s.nested);
       s.endCmd(); i = e + 1; continue;
     }

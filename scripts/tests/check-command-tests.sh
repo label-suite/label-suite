@@ -240,6 +240,19 @@ block "$WORK" "$(printf 'for ((i=0; i<<1; i++)); do :; done\nrm -rf /tmp/x')" '#
 block "$WORK" "$(printf "cat <<\$'E'\nhi\nE\nrm -rf /tmp/x")" "#838: a \$'E' heredoc delimiter was read as \$E and hid the next line"
 block "$WORK" "$(printf 'cat <<EOF\nnever closed\nrm -rf /tmp/x')" '#838: a heredoc with no closing delimiter was not treated as undecidable'
 allow "$WORK" 'echo "$((1<<2))"'                         '#838: a shift in $((...)) was read as a heredoc'
+allow "$WORK" 'echo $((1<<2))'                           '#838: an unquoted $((...)) shift was read as a heredoc'
+allow "$WORK" 'for ((i=0;i<3;i++)); do echo $i; done'    '#838: a for ((...)) loop was blocked'
+# `((` is arithmetic only when the inner paren closes right before the outer
+# one; `((cmd) )` and `((a);(b))` are nested subshells, and bash runs them.
+block "$WORK" '((rm -rf /tmp/x) )'                       '#838: rm -rf in nested subshells ((cmd) ) was taken for arithmetic'
+block "$WORK" '((rm -rf /tmp/x);(echo))'                 '#838: rm -rf in ((a);(b)) was taken for arithmetic'
+block "$WORK" 'x=$( ((rm -rf /tmp/x) ) )'                '#838: rm -rf in ((cmd) ) inside $(...) was taken for arithmetic'
+block "$WORK" 'echo $((rm -rf /tmp/x) )'                 '#838: $((cmd) ) was taken for arithmetic instead of a command substitution'
+block "$WORK" 'if ((rm -rf /tmp/x) ); then :; fi'        '#838: ((cmd) ) after if was taken for arithmetic'
+block "$WORK" '((1)) && ((rm -rf /tmp/x) )'              '#838: ((cmd) ) after real arithmetic was taken for arithmetic'
+# bash 3.2 ends a heredoc inside $(...) at `EOF)`, later versions do not.
+block "$WORK" "$(printf "x=\$(cat <<'EOF'\nhi\nEOF)\nrm -rf /tmp/x\ny=\$(cat <<'EOF'\nEOF\n)")" \
+              '#838: a heredoc closed by EOF) inside $(...) was not treated as undecidable'
 # The usual way to pass a commit message or PR body: a quoted heredoc inside
 # $(...). Its body is prose, apostrophes, stray parens and backticks included.
 allow "$WORK" "$(printf "git commit -m \"\$(cat <<'EOF'\nfix: the user's input\nEOF\n)\"")" \
