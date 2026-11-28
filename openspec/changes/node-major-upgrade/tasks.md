@@ -6,7 +6,7 @@
 
 ## 2. 版本單一來源與一致性斷言（TDD）
 
-- [ ] 2.1 先在 `scripts/tests/ci-workflow.test.mjs` 新增 `describe`，依 specs 寫斷言並確認在現況下失敗：每個 `actions/setup-node@` 步驟只有 `node-version-file: .nvmrc`、無 `node-version`、其前有 checkout；`.nvmrc` 為純數字；Dockerfile `FROM node:<N>-alpine@sha256:` 的 N 等於 `.nvmrc`、檔內無 `corepack` 與明寫 pnpm 版本；三份 `package.json` 的 `engines.node` 存在且下限主版本等於 `.nvmrc`、`engine-strict` 未設；`packageManager` 格式為 `pnpm@<x.y.z>`；pre-commit 訊息主版本等於 `.nvmrc`。再新增 `.nvmrc`（內容 `26`）、三份 `package.json` 只加 `engines.node: ">=26.0.0"`（不動 `version`，Hard Rule 4）、`.github/workflows/ci.yml` 15 處 `setup-node` 改為 `node-version-file: .nvmrc`（缺 checkout 的 job 補上）、`scripts/git-hooks/pre-commit` 訊息與 `scripts/build-design-artifact-tokens.mjs` 檔頭註解改為 Node 26，使斷言通過。`pnpm test:scripts` 通過。來源：design D2、D4、D5；specs ci-quality-gates [@backend-developer]
+- [ ] 2.1 先在 `scripts/tests/ci-workflow.test.mjs` 新增 `describe`，依 specs 寫斷言並確認在現況下失敗：每個 `actions/setup-node@` 步驟只有 `node-version-file: .nvmrc`、無 `node-version`、其前有 checkout；`.nvmrc` 為純數字；Dockerfile `FROM node:<N>-alpine@sha256:` 的 N 等於 `.nvmrc`、檔內無 `corepack` 與明寫 pnpm 版本；三份 `package.json` 的 `engines.node` 存在且下限主版本等於 `.nvmrc`、`engine-strict` 未設；`packageManager` 格式為 `pnpm@<x.y.z>`；pre-commit 訊息主版本等於 `.nvmrc`。再新增 `.nvmrc`（內容 `26`）、三份 `package.json` 只加 `engines.node: ">=26.0.0"`（不動 `version`，Hard Rule 4）、`.github/workflows/ci.yml` 15 處 `setup-node` 改為 `node-version-file: .nvmrc`（15 個 job 的 `setup-node` 前現況都已有 checkout，斷言只守住順序，不需補 checkout；`.npmrc` 現況不存在，`engine-strict` 斷言須容許檔案不存在）、`scripts/git-hooks/pre-commit` 訊息與 `scripts/build-design-artifact-tokens.mjs` 檔頭註解改為 Node 26，使斷言通過。`pnpm test:scripts` 通過。來源：design D2、D4、D5；specs ci-quality-gates [@backend-developer]
 
 ## 3. 前端映像移除 corepack
 
@@ -22,7 +22,7 @@
 - [ ] 5.1 `docs/development/architecture.mdx`：§技術選型新增「Node.js」一列（主版本、版本來源 `.nvmrc`、只用於建置與開發不進 runtime）；§決策紀錄新增列：目標 Node 26、Dockerfile 以 npm 全域安裝 pnpm、Hard Rule 3 解讀（建置工具的全域安裝不屬於該規則）；正文只寫現況、不寫日期與 issue 編號，理由一句連到 ADR-005、ADR-008。來源：design D1、D3；clarification Q2 [@technical-writer]
 - [ ] 5.2 `docs/development/workflow/local-development.mdx` §第一次設定：新增先決條件，寫 Node 26、Node 26 沒有 corepack 需先 `npm install -g pnpm@10.18.3`、nvm-windows 不讀 `.nvmrc` 需手動 `nvm use 26`、Windows 在 Git Bash 執行。來源：design Risks；system-design §驗證設計 [@technical-writer]
 - [ ] 5.3 `docs/development/workflow/dependency-policy.mdx`：新增「Node 主版本」一節：Dependabot 不處理 Node 主版本，由維護者在 LTS 轉入 Maintenance（Node 26 為 2027-10-20）時整體評估，之前開評估單。來源：design D6；clarification Q4 [@technical-writer]
-- [ ] 5.4 `pnpm exec notecraftapp build docs --rebuild` 不在 worktree 本機執行；5.1 至 5.3 的格式與連結檢查交 CI 的 `docs-site` job，並跑 `pnpm check:specs`。來源：design D8 [@technical-writer]
+- [ ] 5.4 `pnpm exec notecraftapp build docs --rebuild` 不在 worktree 本機執行（worktree 建置會污染共用快取，見 D8）；5.1 至 5.3 的格式與連結檢查交 CI 的 `docs-site` job，並跑 `pnpm check:specs`。來源：design D8 [@technical-writer]
 
 ## 6. 交付
 

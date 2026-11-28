@@ -64,27 +64,16 @@ repo 根目錄 SHALL 有 `.nvmrc`，內容只含一個 Node 主版本號（`26`�
 
 ### Requirement: 全部 job 在目標 Node 版本下通過
 
-升到目標 Node 主版本後，`docs-site`、`frontend`、`e2e`、`compose`、`scripts-tests`、`scripts-tests-windows`、`dependency-audit`，以及在 Windows 執行的 `hooks` job SHALL 全部 completed 且 success。任一檢查在目標版本失敗且無法在本 change 內修正時，整體 MUST 退回上一個仍有 corepack 的主版本（24），MUST NOT 以 `pnpm.overrides` 繞過。
+升到 `.nvmrc` 指定的主版本後，`docs-site`、`frontend`、`e2e`、`compose`、`scripts-tests`、`scripts-tests-windows`、`dependency-audit`，以及在 Windows 執行的 `hooks` job SHALL 全部 completed 且 success。任一檢查在該版本失敗且無法在本 change 內修正時，整體 MUST 退回上一個仍有 corepack 的主版本（24），MUST NOT 以 `pnpm.overrides` 繞過。
 
 來源：clarification Q6；`dependency-policy.mdx`。
 
-#### Scenario: Node 26 下 CI 全綠
+#### Scenario: 升版後 CI 全綠
 
-- **WHEN** PR 把全部 CI job 的 Node 升到 `.nvmrc` 指定的 26
-- **THEN** 上列每個 job 都 completed 且 success，且 `package.json` 沒有新增 `pnpm.overrides`
+- **WHEN** PR 把全部 CI job 的 Node 升到 `.nvmrc` 指定的主版本
+- **THEN** 上列每個 job 都 completed 且 success，`compose` job 在該版本下建置並起來（沿用既有「容器編排在相關變更時驗證」），且 `package.json` 沒有新增 `pnpm.overrides`
 
-#### Scenario: 檢查在 Node 26 失敗時不以 overrides 繞過
+#### Scenario: 檢查在新版本失敗時不以 overrides 繞過
 
-- **WHEN** 某個檢查在 Node 26 失敗，且只能靠新增 `pnpm.overrides` 才能通過
-- **THEN** 該 PR 不得合併，改為 `.nvmrc`、Dockerfile 映像、三份 `engines` 與 pre-commit 訊息整體退回 24，並另開 issue 追蹤
-
-### Requirement: 容器編排驗證在目標 Node 版本下建置並起來
-
-CI 的容器編排驗證 SHALL 在目標 Node 版本下建置前端映像，Lite 與正式兩層都 MUST 能建置並到達健康狀態；前端映像建置 MUST NOT 因缺少 corepack 而失敗。
-
-來源：ADR-008 D1；clarification Q1、Q2；PR #802 的失敗。
-
-#### Scenario: Node 26 映像上兩層編排都能起來
-
-- **WHEN** 前端映像建置階段使用 `node:26-alpine`，CI 執行容器編排驗證
-- **THEN** Lite 層與正式層的前端映像都建置成功，所有服務到達健康狀態，`compose` job 為 success
+- **WHEN** 某個檢查在 `.nvmrc` 指定的主版本失敗，且只能靠新增 `pnpm.overrides` 才能通過
+- **THEN** 該 PR 不得合併，改為 `.nvmrc`、Dockerfile 映像、三份 `engines` 與 pre-commit 訊息整體退回 24（上一個仍有 corepack 的主版本），並另開 issue 追蹤
