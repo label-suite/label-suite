@@ -199,7 +199,7 @@ def test_each_landed_table_missing_from_the_metadata_is_named(missing: str) -> N
     assert problems == [f"{missing}: landed table is missing from the loaded metadata"]
 
 
-def test_the_landed_baseline_is_the_six_known_tables() -> None:
+def test_the_landed_baseline_is_the_eight_known_tables() -> None:
     assert LANDED_TABLES == {
         "users",
         "account_session",
@@ -207,6 +207,8 @@ def test_the_landed_baseline_is_the_six_known_tables() -> None:
         "admin_role_permission",
         "admin_role_permission_version",
         "account_registration_request",
+        "account_password_token",
+        "account_password_reset_request",
     }
     assert db_comments.is_blank(None)
     assert db_comments.is_blank("  ")

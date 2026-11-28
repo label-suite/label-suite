@@ -7,7 +7,7 @@ version, the Seeder flag and session identifiers are not in any schema, so they 
 be returned (security-agent-rules S4). Tokens travel only in cookies.
 """
 
-from typing import Annotated
+from typing import Annotated, Literal, get_args
 
 from pydantic import Field, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
@@ -18,10 +18,12 @@ from app.core.passwords import MAX_PASSWORD_LENGTH, password_meets_policy
 from app.core.schemas import RequestModel, ResponseModel
 
 __all__ = [
+    "PASSWORD_LINK_PURPOSES",
     "GoogleAuthorizationData",
     "GoogleSessionRequest",
     "LoginOptionsData",
     "LoginRequest",
+    "PasswordLinkPurpose",
     "RefreshRequest",
     "RegistrationAcceptedData",
     "RegistrationRequest",
@@ -29,6 +31,17 @@ __all__ = [
     "SessionData",
     "SessionUserData",
 ]
+
+PasswordLinkPurpose = Literal["reset", "invite"]
+"""What a one-time password link is for: a password reset or an invitation (spec 01-03)."""
+
+PASSWORD_LINK_PURPOSES: tuple[PasswordLinkPurpose, ...] = get_args(PasswordLinkPurpose)
+"""Allowed values of ``account_password_token.purpose``, taken from ``PasswordLinkPurpose``.
+
+The model's ``ck_account_password_token_purpose_allowed`` constraint is built from this
+tuple; the migration writes the same values as literals, so changing them needs a new
+migration.
+"""
 
 
 class LoginRequest(RequestModel):

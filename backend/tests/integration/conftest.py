@@ -2,7 +2,7 @@
 
 ``account_db`` is a session on the same migrated test database the ``client`` app
 uses (both are keyed on ``tmp_path``). PostgreSQL runs share one database, so the
-four account tables are emptied before and after each test; only this test's rows
+six account tables are emptied before and after each test; only this test's rows
 are ever removed. ``matrix_db`` rewrites the role permission matrix to the admin-group
 migration's initial cells and version before and after each test that writes it.
 ``google_client`` is the production app with Google configured, and ``google`` puts
@@ -27,6 +27,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.main import create_app
 from app.modules.account.models import (
+    AccountPasswordResetRequest,
+    AccountPasswordToken,
     AccountRefreshToken,
     AccountRegistrationRequest,
     AccountSession,
@@ -40,9 +42,17 @@ from tests.support.registration import mail_settings, serve
 
 
 async def clear_accounts(engine: AsyncEngine) -> None:
-    """Delete every row of the four account tables, children first."""
+    """Delete every row of the six account tables, children first."""
+    models = (
+        AccountPasswordResetRequest,
+        AccountPasswordToken,
+        AccountRegistrationRequest,
+        AccountRefreshToken,
+        AccountSession,
+        User,
+    )
     async with engine.begin() as conn:
-        for model in (AccountRegistrationRequest, AccountRefreshToken, AccountSession, User):
+        for model in models:
             await conn.execute(delete(model))
 
 
@@ -60,6 +70,9 @@ ACCOUNT_REVISION = "7bf0f909ce8f"
 
 ADMIN_REVISION = "4180e5b4471c"
 """The admin-group revision, whose literal seed ``reset_matrix`` writes back."""
+
+REGISTRATION_REVISION = "35fe8f207552"
+"""The registration-request revision; the password-link tables sit directly on top of it."""
 
 
 def _admin_seed() -> Callable[[datetime], list[dict[str, object]]]:
