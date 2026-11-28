@@ -33,6 +33,7 @@ LANDED_TABLES: frozenset[str] = frozenset(
         "account_refresh_token",
         "admin_role_permission",
         "admin_role_permission_version",
+        "account_registration_request",
     }
 )
 """Tables that already exist; the loaded metadata must contain all of them (subset check)."""

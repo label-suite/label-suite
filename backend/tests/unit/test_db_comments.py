@@ -188,13 +188,25 @@ def test_a_models_module_without_a_mapper_is_named() -> None:
     assert problems == ["app.modules.future.models: module has a models file but no mapped class"]
 
 
-def test_the_landed_baseline_is_the_five_known_tables() -> None:
+@pytest.mark.parametrize("missing", sorted(LANDED_TABLES))
+def test_each_landed_table_missing_from_the_metadata_is_named(missing: str) -> None:
+    metadata = MetaData()
+    for name in LANDED_TABLES - {missing}:
+        Table(name, metadata, Column("id", Integer, primary_key=True, comment="x"), comment="x")
+
+    problems = load_problems(metadata, set(), [], LANDED_TABLES)
+
+    assert problems == [f"{missing}: landed table is missing from the loaded metadata"]
+
+
+def test_the_landed_baseline_is_the_six_known_tables() -> None:
     assert LANDED_TABLES == {
         "users",
         "account_session",
         "account_refresh_token",
         "admin_role_permission",
         "admin_role_permission_version",
+        "account_registration_request",
     }
     assert db_comments.is_blank(None)
     assert db_comments.is_blank("  ")

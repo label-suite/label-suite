@@ -1,6 +1,6 @@
 ---
 title: '候選資料表字典與關聯限制'
-description: '43 張候選資料表、379 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 3 張與系統管理組的權限矩陣 2 張已落地，其餘仍是規劃結構。'
+description: '43 張候選資料表、379 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 4 張與系統管理組的權限矩陣 2 張已落地，其餘仍是規劃結構。'
 category: '架構'
 tags: [架構, 資料模型, 字典, 關聯限制]
 createdAt: '2026-11-11'
@@ -14,9 +14,9 @@ import PluginView from '@/components/PluginView.astro';
 [候選資料表 ER 圖](/view/diagrams/architecture/database-schema.er)由本文件產生，兩邊不一致時是圖要重新產生。複合 FK 與只能在應用層擋的限制只記在這裡：各組的「組的關聯與限制」小節（[`admin`](#admin-組的關聯與限制)、[`dataset`](#dataset-組的關聯與限制)、[`run`](#run-組的關聯與限制)、[`annotation` 與 `review`](#annotation-與-review-組的關聯與限制)），以及 `task_reviewer_roster_member` 與 `task_trial_round` 自己的限制表；**圖上沒有線不代表沒有限制**。
 
 :::warning{title="大部分的表還沒有落地"}
-目前只有五張已落地：`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`，ORM model 在 `backend/app/modules/account/models.py`），以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`，ORM model 在 `backend/app/modules/admin/models.py`）。**其餘 38 張仍是候選設計**，沒有 revision 也沒有 model。
+目前只有六張已落地：`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）與 `account_registration_request`（Alembic revision `35fe8f207552`），ORM model 都在 `backend/app/modules/account/models.py`；以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`，ORM model 在 `backend/app/modules/admin/models.py`）。**其餘 37 張仍是候選設計**，沒有 revision 也沒有 model。
 
-表落地之後，由 `dba` 在該表標題下方加一行 `` **已落地**：Alembic revision `<revision id>` ``，ER 圖的表說明同步加上同一行；`pnpm check:er` 比對兩邊的標記，並確認每個 revision 真的在 `backend/alembic/versions/` 裡。**沒有這一行的表就是還沒落地**——目前有這一行的是上面那五張。標記只是索引，結構的最終依據仍是 Alembic revision 與資料庫 metadata。prototype 的 `localStorage` 與 fixture 也不是資料表。
+表落地之後，由 `dba` 在該表標題下方加一行 `` **已落地**：Alembic revision `<revision id>` ``，ER 圖的表說明同步加上同一行；`pnpm check:er` 比對兩邊的標記，並確認每個 revision 真的在 `backend/alembic/versions/` 裡。**沒有這一行的表就是還沒落地**——目前有這一行的是上面那六張。標記只是索引，結構的最終依據仍是 Alembic revision 與資料庫 metadata。prototype 的 `localStorage` 與 fixture 也不是資料表。
 :::
 
 <PluginView src="diagrams/architecture/database-schema.er.json" caption="候選資料表 ER 圖（43 張表，從本文件產生）" />
@@ -36,7 +36,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ### 規模
 
-字典收 **43 張候選表、379 欄、42 個單欄 FK**；其中 5 張已落地，其餘是規劃結構。
+字典收 **43 張候選表、379 欄、42 個單欄 FK**；其中 6 張已落地，其餘是規劃結構。
 
 | 項目 | 數 | 說明 |
 | :--- | ---: | :--- |
@@ -44,7 +44,7 @@ import PluginView from '@/components/PluginView.astro';
 | 欄位 | **379 欄** | 只收持久與內嵌；推導值列在各組的§不進表的推導值。算式見[附錄](#附錄統計與驗收對照) |
 | 單欄 FK | **42** | 畫在 ER 圖上 |
 | 複合 FK | 不寫條數 | 逐條在各組的§關聯與限制；為什麼不寫條數見[附錄](#附錄統計與驗收對照)的「計數方式」 |
-| 已落地 | **5 張** | `users`、`account_session`、`account_refresh_token`、`admin_role_permission`、`admin_role_permission_version`；落地的標法見開頭的警示框 |
+| 已落地 | **6 張** | `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`admin_role_permission`、`admin_role_permission_version`；落地的標法見開頭的警示框 |
 
 ### 收錄原則
 
@@ -250,12 +250,14 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `account_registration_request` — 自行註冊的待驗證請求
 
+**已落地**：Alembic revision `35fe8f207552`
+
 一列代表一次註冊送出：送出到點連結之間要記住的姓名、密碼雜湊與連結權杖。**帳號不在這裡**，點了連結才在 `users` 建立（[01-02 §卡控機制](../../specs/01-account/02-register.mdx#卡控機制)「送出表單 不建立帳號」）。這個部署沒有設定寄信服務時一列都不寫（[01-02 §註冊頁](../../specs/01-account/02-register.mdx#註冊頁) 第 9 條「不記待驗證的請求」）。
 
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `id` | 請求的識別碼 | `uuid` | NOT NULL | **PK** | — |
-| `email` | 送出的 Email；**存正規化之後的值** | `varchar(254)` | NOT NULL | 複合索引 `(email, created_at)`；**部分唯一索引** `WHERE used_at IS NULL AND invalidated_at IS NULL`（**提案**：同一個 Email 同時只有一條可用的連結） | [01-05](../../specs/01-account/05-login-state.mdx#資料欄位)：正規化後判重；[01-02](../../specs/01-account/02-register.mdx#資料欄位)：最多 254 字 |
+| `email` | 送出的 Email；**存正規化之後的值** | `varchar(254)` | NOT NULL | 複合索引 `(email, created_at)`；**部分唯一索引** `WHERE used_at IS NULL AND invalidated_at IS NULL`：同一個 Email 同時只有一條可用的連結（01-02 Q11 定案作廢舊連結） | [01-05](../../specs/01-account/05-login-state.mdx#資料欄位)：正規化後判重；[01-02](../../specs/01-account/02-register.mdx#資料欄位)：最多 254 字 |
 | `name` | 送出的姓名 | `varchar(100)` | NOT NULL | CHECK 長度 1–100 | [01-02](../../specs/01-account/02-register.mdx#資料欄位)：去空白後 1–100 字 |
 | `hashed_password` | 送出的密碼雜湊 | `varchar` | NOT NULL | — | [01-02](../../specs/01-account/02-register.mdx#資料欄位)；**原文不得寫入資料庫**；建立帳號時複製到 `users.hashed_password` |
 | `token_hash` | 驗證連結權杖的雜湊 | `char(64)` | NOT NULL | **唯一** | **原文不得寫入資料庫**；[01-02 §註冊成功](../../specs/01-account/02-register.mdx#註冊成功) 第 3 條：與 01-03 的一次性連結同一套，只能用一次 |
@@ -1434,3 +1436,5 @@ import PluginView from '@/components/PluginView.astro';
 | 2026-11-26 | `users`、`account_session`、`account_refresh_token` 落地：Alembic revision `7bf0f909ce8f`，欄位、型別、可空性與限制都照本文件 | 已落地 0 張 → 3 張 | [#719](https://github.com/label-suite/label-suite/issues/719) |
 | 2026-11-27 | `admin_role_permission`、`admin_role_permission_version` 落地：Alembic revision `4180e5b4471c`，欄位、型別、可空性與限制都照本文件；同一個 revision 寫入 62 個適用格的初始值與版本列 | 已落地 3 張 → 5 張 | [#755](https://github.com/label-suite/label-suite/issues/755) |
 | 2026-11-28 | 新增 `account_registration_request`，自行註冊在送出時記一筆待驗證請求、點連結才建立帳號；權杖與密碼只存雜湊，沒有 FK，建立帳號時把三欄複製到 `users`（規劃，待 Alembic 落地後校正） | 表 42 → 43、欄 370 → 379、單欄 FK 不變 42；字典 `account` 組 7 → 8 張 | [#723](https://github.com/label-suite/label-suite/issues/723) |
+| 2026-11-29 | §待決 原第 4 列「`account_registration_request` 的有效期、作廢與次數上限尚未寫進規格 01-02」移除：[01-02 §已確認決議](../../specs/01-account/02-register.mdx#已確認決議) Q11 定了 30 分鐘有效期與再送出作廢舊連結，Q14 定了同一個 Email 每小時最多五次；`email` 的部分唯一索引因此不再是提案。過期列沒有全域清除排程的那一列保留，現為第 4 列（併入 [#726](https://github.com/label-suite/label-suite/issues/726)） | §待決 原第 4 列；`email` 列部分唯一索引的「提案」 | [#723](https://github.com/label-suite/label-suite/issues/723) |
+| 2026-11-29 | `account_registration_request` 落地：Alembic revision `35fe8f207552`，欄位、型別、可空性與限制都照本文件；四個索引的名稱為 `uq_account_registration_request_token_hash`、`ix_account_registration_request_email_created_at`、`ix_account_registration_request_expires_at`、`ix_account_registration_request_email_open`（部分唯一），兩種資料庫相同 | 已落地 5 張 → 6 張 | [#723](https://github.com/label-suite/label-suite/issues/723) |
