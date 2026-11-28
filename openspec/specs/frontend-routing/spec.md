@@ -8,9 +8,9 @@
 
 ### Requirement: 每頁設定瀏覽器標題
 
-每個有畫面的頁面 SHALL 設定瀏覽器標題，格式為「Label Suite — <頁名>」，頁名取自目前介面語言的翻譯，切換語言時跟著換：健康檢查頁、元件展示頁、登入頁（「登入」／`Sign In`）與儀表板（「儀表板」／`Dashboard`）。
+每個有畫面的頁面 SHALL 設定瀏覽器標題，格式為「Label Suite — <頁名>」，頁名取自目前介面語言的翻譯，切換語言時跟著換：健康檢查頁、元件展示頁、登入頁（「登入」／`Sign In`）、儀表板（「儀表板」／`Dashboard`）、註冊頁（「建立帳號」／`Create Account`）與驗證連結落地頁（「完成註冊」／`Finish Signing Up`）。
 
-來源：frontend-agent-rules F9；規格 01-01 §語言切換 第 1 條；規格 02-01 §這一頁顯示哪一種版面 第 6 條；`ui-design.md` §無障礙；畫面 artifact 第 4 版 Main.dc.html、Gallery.dc.html；dashboard-shell `ui-design.md` §元件樹、§文案。
+來源：frontend-agent-rules F9；規格 01-01 §語言切換 第 1 條；規格 02-01 §這一頁顯示哪一種版面 第 6 條；`ui-design.md` §無障礙；畫面 artifact 第 4 版 Main.dc.html、Gallery.dc.html；dashboard-shell `ui-design.md` §元件樹、§文案；規格 01-02 §語言切換 第 1 條；self-register `ui-design.md` §i18n 字串（`register.pageName`、`verifyEmail.pageName`）。
 
 #### Scenario: 健康檢查頁的瀏覽器標題
 
@@ -32,6 +32,17 @@
 - **WHEN** 介面語言為 `zh-TW`，已登入的使用者到達 `/dashboard/dashboard`
 - **THEN** 瀏覽器標題為「Label Suite — 儀表板」；切換為英文後為「Label Suite — Dashboard」
 - **AND** 任務角色來源讀取中與讀取失敗時，瀏覽器標題同樣是「Label Suite — 儀表板」
+
+#### Scenario: 註冊頁的瀏覽器標題
+
+- **WHEN** 介面語言為 `zh-TW`，未登入的訪客開啟 `/account/register`
+- **THEN** 瀏覽器標題為「Label Suite — 建立帳號」；切換為英文後為「Label Suite — Create Account」
+- **AND** 這個部署沒有設定寄信服務、畫面顯示說明卡時，瀏覽器標題同樣是「Label Suite — 建立帳號」
+
+#### Scenario: 驗證連結落地頁的瀏覽器標題
+
+- **WHEN** 介面語言為 `zh-TW`，開啟 `/account/verify-email`
+- **THEN** 瀏覽器標題為「Label Suite — 完成註冊」；切換為英文後為「Label Suite — Finish Signing Up」
 
 ### Requirement: 開發頁只在開發模式註冊且不經過守門
 
@@ -56,9 +67,9 @@
 
 ### Requirement: 正式建置含登入相關頁面且不含開發頁與測試替身
 
-正式建置 SHALL 含登入頁、Google 回調、儀表板與依登入狀態導向的根路徑；建置輸出 MUST NOT 含兩個開發頁的程式碼、`/dev/` 路徑字串、模擬伺服器或假資料產生器的程式碼。
+正式建置 SHALL 含登入頁、Google 回調、註冊頁、驗證連結落地頁、儀表板與依登入狀態導向的根路徑；建置輸出 MUST NOT 含兩個開發頁的程式碼、`/dev/` 路徑字串、模擬伺服器或假資料產生器的程式碼。
 
-來源：ADR-005 D1；testing-agent-rules T6；clarification Q1、Q6、Q14；login-auth-guard PL4；dashboard-shell clarification「交給後續產出」（暫時落點由儀表板取代）。
+來源：ADR-005 D1；testing-agent-rules T6；clarification Q1、Q6、Q14；login-auth-guard PL4；dashboard-shell clarification「交給後續產出」（暫時落點由儀表板取代）；規格 01-02 §註冊頁、§註冊成功；self-register `ui-design.md` §頁面與路由。
 
 #### Scenario: 正式建置剪除開發頁
 
@@ -82,3 +93,8 @@
 - **WHEN** 執行正式建置後搜尋建置輸出的所有 JavaScript 檔案
 - **THEN** 找得到「開始你的第一個工作流程」與「平台使用者統計」
 - **AND** 找不到「儀表板還在建置中」
+
+#### Scenario: 正式建置含註冊頁與驗證連結落地頁
+
+- **WHEN** 以正式建置的輸出、沒有登入 cookie，分別開啟 `/account/register` 與 `/account/verify-email`
+- **THEN** 前者網址停在 `/account/register` 並顯示標題「建立帳號」或「目前不開放自行註冊」，後者網址停在 `/account/verify-email` 並顯示卡片標題「完成註冊」
