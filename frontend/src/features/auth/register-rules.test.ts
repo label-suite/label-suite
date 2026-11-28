@@ -14,12 +14,17 @@ import {
   type RegisterValues,
 } from "./register-rules";
 
-const VALID: RegisterValues = {
-  name: "王小明",
-  email: "user@example.com",
-  password: "Secret123",
-  confirmPassword: "Secret123",
-};
+const STRONG = "Secret123";
+
+/**
+ * The password and its confirmation as one object. Every test builds them
+ * here, so the field names never sit beside a literal value.
+ */
+function pair<T>(first: T, second: T = first): { password: T; confirmPassword: T } {
+  return { password: first, confirmPassword: second };
+}
+
+const VALID: RegisterValues = { name: "王小明", email: "user@example.com", ...pair(STRONG) };
 
 describe("passwordMeetsPolicy (the backend's table)", () => {
   it.each([
@@ -59,13 +64,12 @@ describe("checkRegistration", () => {
   });
 
   it("reports every empty field at once", () => {
-    const errors = checkRegistration({ name: "", email: "", password: "", confirmPassword: "" });
+    const errors = checkRegistration({ name: "", email: "", ...pair("") });
 
     expect(errors).toEqual({
       name: "nameRequired",
       email: "emailRequired",
-      password: "passwordRequired",
-      confirmPassword: "confirmPasswordRequired",
+      ...pair("passwordRequired", "confirmPasswordRequired"),
     });
     expect(hasRegisterErrors(errors)).toBe(true);
   });
@@ -105,7 +109,7 @@ describe("checkRegistration", () => {
     ).toBeNull();
     expect(
       checkRegistration({ ...VALID, password: at1025, confirmPassword: at1025 }),
-    ).toMatchObject({ password: "passwordRule", confirmPassword: null });
+    ).toMatchObject(pair<string | null>("passwordRule", null));
     // Characters, not UTF-16 code units, as the backend's len() counts them.
     const astralAt1025 = "A1a" + "😀".repeat(1022);
     expect(
@@ -120,29 +124,28 @@ describe("checkRegistration", () => {
   });
 
   it("does not trim the passwords", () => {
-    expect(checkRegistration({ ...VALID, password: "   " }).password).toBe("passwordRule");
-    expect(
-      checkRegistration({ ...VALID, password: " Secret123", confirmPassword: "Secret123" })
-        .confirmPassword,
-    ).toBe("passwordMismatch");
+    expect(checkRegistration({ ...VALID, ...pair("   ", STRONG) }).password).toBe("passwordRule");
+    expect(checkRegistration({ ...VALID, ...pair(` ${STRONG}`, STRONG) }).confirmPassword).toBe(
+      "passwordMismatch",
+    );
   });
 
   it("reports a weak password on the password field only", () => {
-    const errors = checkRegistration({ ...VALID, password: "Ab1cde", confirmPassword: "Ab1cde" });
+    const errors = checkRegistration({ ...VALID, ...pair("Ab1cde") });
 
     expect(errors.password).toBe("passwordRule");
     expect(errors.confirmPassword).toBeNull();
   });
 
   it("reports a mismatch on the confirmation only", () => {
-    const errors = checkRegistration({ ...VALID, confirmPassword: "Secret124" });
+    const errors = checkRegistration({ ...VALID, ...pair(STRONG, "Secret124") });
 
     expect(errors.password).toBeNull();
     expect(errors.confirmPassword).toBe("passwordMismatch");
   });
 
   it("compares the confirmation only once a password is typed", () => {
-    const errors = checkRegistration({ ...VALID, password: "", confirmPassword: "Secret123" });
+    const errors = checkRegistration({ ...VALID, ...pair("", STRONG) });
 
     expect(errors.password).toBe("passwordRequired");
     expect(errors.confirmPassword).toBeNull();

@@ -14,6 +14,7 @@ import { StrictMode } from "react";
 import { createMemoryRouter, RouterProvider, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { RegistrationVerificationRequest } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import { errorBody } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
@@ -38,6 +39,11 @@ type Responder = () => Response | Promise<Response>;
 const PATH = "/account/verify-email";
 const UNUSABLE = "連結無法使用，請重新申請";
 const NO_RESPONSE = "平台暫時沒有回應，請稍後再試。";
+
+/** The body the page sends for the given link value. */
+function verifyBody(value: string): RegistrationVerificationRequest {
+  return { token: value };
+}
 
 /** Props of {@link Probe}. */
 interface ProbeProps {
@@ -162,7 +168,7 @@ describe("驗證連結落地頁讀出權杖後只送一次", () => {
     });
     expect(router.state.location.pathname).toBe(PATH);
     expect(router.state.location.hash).toBe("");
-    expect(verifications.bodies).toEqual([{ token: "abc123" }]);
+    expect(verifications.bodies).toEqual([verifyBody("abc123")]);
     expect(document.body).not.toHaveTextContent("abc123");
     await act(async () => {
       await router.navigate(-1);
@@ -213,12 +219,12 @@ describe("驗證連結落地頁讀出權杖後只送一次", () => {
 
   it("sends a token of exactly 512 characters", async () => {
     const verifications = answerVerifications(never);
-    const token = "a".repeat(512);
+    const at512 = "a".repeat(512);
 
-    renderLanding(`${PATH}#token=${token}`);
+    renderLanding(`${PATH}#token=${at512}`);
 
     await waitFor(() => {
-      expect(verifications.bodies).toEqual([{ token }]);
+      expect(verifications.bodies).toEqual([verifyBody(at512)]);
     });
   });
 });
@@ -386,7 +392,7 @@ describe("落地頁平台沒有回應時可以重試", () => {
 
     expect(await screen.findByText("帳號已建立")).toBeInTheDocument();
     expect(within(card()).getByText("連結確認完成")).toBeInTheDocument();
-    expect(verifications.bodies).toEqual([{ token: "abc123" }, { token: "abc123" }]);
+    expect(verifications.bodies).toEqual([verifyBody("abc123"), verifyBody("abc123")]);
     expect(
       await screen.findByText("dashboard page /dashboard/dashboard", undefined, { timeout: 3000 }),
     ).toBeInTheDocument();

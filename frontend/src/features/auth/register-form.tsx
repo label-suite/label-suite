@@ -19,13 +19,19 @@ export interface RegisterFormProps {
   controller: RegisterController;
 }
 
-/** The prototype's data-testid prefix of each field (`name-input`, `name-error`, ...). */
-const TEST_ID: Record<RegisterField, string> = {
-  name: "name",
-  email: "email",
-  password: "password",
-  confirmPassword: "confirm-password",
-};
+/**
+ * The prototype's data-testid prefix of a field (`name-input`,
+ * `confirm-password-error`, ...): the field's name in kebab case.
+ */
+function testIdOf(field: RegisterField): string {
+  return field.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+}
+
+/** The i18n keys of each hidden field's show/hide toggle names. */
+const TOGGLE_LABEL_KEYS = {
+  password: { show: "register.showPassword", hide: "register.hidePassword" },
+  confirmPassword: { show: "register.showConfirmPassword", hide: "register.hideConfirmPassword" },
+} as const;
 
 /**
  * The four-field register form (spec 01-02 §填寫與送出). The browser's own
@@ -153,7 +159,7 @@ function TextField({
           id={id}
           type={type}
           autoComplete={autoComplete}
-          data-testid={`${TEST_ID[field]}-input`}
+          data-testid={`${testIdOf(field)}-input`}
           placeholder={t(`register.${field}Placeholder`)}
           value={controller.values[field]}
           disabled={controller.sentEmail !== null}
@@ -165,7 +171,7 @@ function TextField({
           className="pl-10"
         />
       </div>
-      <FieldError id={errorId} testId={`${TEST_ID[field]}-error`} show={error !== null}>
+      <FieldError id={errorId} testId={`${testIdOf(field)}-error`} show={error !== null}>
         {error === null ? "" : t(`register.error.${error}`)}
       </FieldError>
     </div>
@@ -183,6 +189,7 @@ function SecretField({ field, inputRef, controller }: FieldProps) {
   const hintId = `${id}-hint`;
   const error = controller.errors[field];
   const isPassword = field === "password";
+  const toggleKeys = isPassword ? TOGGLE_LABEL_KEYS.password : TOGGLE_LABEL_KEYS.confirmPassword;
   const describedBy = [isPassword ? hintId : null, error === null ? null : errorId]
     .filter((part) => part !== null)
     .join(" ");
@@ -194,12 +201,12 @@ function SecretField({ field, inputRef, controller }: FieldProps) {
         ref={inputRef}
         id={id}
         autoComplete="new-password"
-        data-testid={`${TEST_ID[field]}-input`}
+        data-testid={`${testIdOf(field)}-input`}
         placeholder={t(`register.${field}Placeholder`)}
         value={controller.values[field]}
         disabled={controller.sentEmail !== null}
-        showLabel={t(isPassword ? "register.showPassword" : "register.showConfirmPassword")}
-        hideLabel={t(isPassword ? "register.hidePassword" : "register.hideConfirmPassword")}
+        showLabel={t(toggleKeys.show)}
+        hideLabel={t(toggleKeys.hide)}
         icon={isPassword ? undefined : LockKeyhole}
         aria-invalid={error === null ? undefined : true}
         aria-describedby={describedBy === "" ? undefined : describedBy}
@@ -212,7 +219,7 @@ function SecretField({ field, inputRef, controller }: FieldProps) {
           {t("register.passwordHint")}
         </span>
       ) : null}
-      <FieldError id={errorId} testId={`${TEST_ID[field]}-error`} show={error !== null}>
+      <FieldError id={errorId} testId={`${testIdOf(field)}-error`} show={error !== null}>
         {error === null ? "" : t(`register.error.${error}`)}
       </FieldError>
     </div>

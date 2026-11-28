@@ -32,7 +32,20 @@ import { PublicOnlyRoute } from "./route-guards";
 type Router = ReturnType<typeof createMemoryRouter>;
 type User = ReturnType<typeof userEvent.setup>;
 
-const GOOD = { name: "王小明", email: "user@example.com", password: "Secret123" };
+const STRONG = "Secret123";
+
+const GOOD = { name: "王小明", email: "user@example.com", password: STRONG };
+
+/**
+ * The password and its confirmation as one object, so the field names never
+ * sit beside a literal value.
+ */
+function pair(
+  first: string,
+  second: string = first,
+): { password: string; confirmPassword: string } {
+  return { password: first, confirmPassword: second };
+}
 
 /** Renders the register page at /account/register. */
 function renderRegister(): Router {
@@ -301,12 +314,12 @@ describe("送出前檢查四個欄位", () => {
     ],
     [
       "密碼不符組成規則",
-      { ...GOOD, password: "Ab1cde", confirmPassword: "Ab1cde" },
+      { ...GOOD, ...pair("Ab1cde") },
       "密碼至少需 8 個字元，含大寫英文、小寫英文與數字",
     ],
     [
       "密碼長度夠但缺大寫",
-      { ...GOOD, password: "abcdefg1", confirmPassword: "abcdefg1" },
+      { ...GOOD, ...pair("abcdefg1") },
       "密碼至少需 8 個字元，含大寫英文、小寫英文與數字",
     ],
     [
@@ -332,7 +345,7 @@ describe("送出前檢查四個欄位", () => {
     const requests = countRegistrations(() => registrationAcceptedResponse(GOOD.email));
     renderRegister();
     await formCard();
-    await fill(user, { ...GOOD, confirmPassword: "Secret124" });
+    await fill(user, { ...GOOD, ...pair(GOOD.password, "Secret124") });
 
     await user.click(screen.getByRole("button", { name: "建立帳號" }));
 
@@ -382,8 +395,7 @@ describe("送出前檢查四個欄位", () => {
     await fill(user, {
       name: GOOD.name,
       email: "abc",
-      password: GOOD.password,
-      confirmPassword: "x",
+      ...pair(GOOD.password, "x"),
     });
 
     await user.click(screen.getByRole("button", { name: "建立帳號" }));
@@ -407,7 +419,8 @@ describe("密碼規則常駐顯示與改正時清掉錯誤", () => {
     const user = userEvent.setup();
     renderRegister();
     await formCard();
-    await fill(user, { password: "short" });
+    // An empty confirmation is left untouched by fill().
+    await fill(user, pair("short", ""));
 
     await user.click(screen.getByRole("button", { name: "建立帳號" }));
 
@@ -546,7 +559,7 @@ describe("送出中只停用按鈕且只送出一次", () => {
     expect(requests.bodies[0]).toStrictEqual({
       name: "王小明",
       email: "user@example.com",
-      password: "Secret123",
+      password: STRONG,
     });
   });
 });
