@@ -1,7 +1,7 @@
 /**
  * Response shapes and route helpers for the journeys that need the backend to
- * answer in a way a healthy local run never does: a deployment with Google or
- * a mail service configured, a 5xx, a dropped connection, or a refresh
+ * answer in a way a healthy local run never does: a deployment without Google
+ * or without a mail service (the local run configures both), a 5xx, a dropped connection, or a refresh
  * conflict (login-auth-guard acceptance). Everything else goes to the real
  * backend. The shapes follow api-contract.md: the six-field success envelope
  * and the seven-field error envelope.

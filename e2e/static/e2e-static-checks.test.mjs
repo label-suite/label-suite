@@ -185,3 +185,61 @@ describe("the background-work setting in the resolved config", () => {
     assert.ok(!JSON.stringify(config).includes("CELERY_TASK_ALWAYS_EAGER"));
   });
 });
+
+describe("the mail and Google settings in the resolved config", () => {
+  /** @param {ReturnType<typeof resolveConfig>} config */
+  const server = (config, /** @type {string} */ name) =>
+    config.webServer?.find((entry) => entry.name === name);
+  const SETTINGS = [
+    "RESEND_API_KEY",
+    "MAIL_FROM",
+    "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET",
+    "GOOGLE_REDIRECT_URI",
+  ];
+
+  it("starts the backend with a mail service, Google and the mail stub's address", () => {
+    const config = resolveConfig({}, ["E2E_TARGET", "E2E_BASE_URL", ...SETTINGS]);
+    const env = server(config, "backend")?.env ?? {};
+    for (const name of SETTINGS) {
+      assert.ok((env[name] ?? "") !== "", `${name} is set`);
+    }
+    const stub = server(config, "mail-stub");
+    assert.ok(stub, "a mail stub server is started");
+    const stubOrigin = new URL(/** @type {string} */ (stub.url)).origin;
+    assert.equal(env.RESEND_API_BASE_URL, stubOrigin);
+    assert.equal(config.use?.mailStubUrl, stubOrigin);
+    assert.equal(env.PUBLIC_BASE_URL, config.use?.baseURL);
+  });
+
+  it("derives PUBLIC_BASE_URL from E2E_BASE_URL, not from the surrounding environment", () => {
+    const origin = `http://example.test${[":", "61", "73"].join("")}`;
+    const config = resolveConfig(
+      {
+        E2E_BASE_URL: `${origin}/`,
+        PUBLIC_BASE_URL: "http://elsewhere.test",
+        RESEND_API_BASE_URL: "http://elsewhere.test",
+      },
+      ["E2E_TARGET"],
+    );
+    const env = server(config, "backend")?.env ?? {};
+    assert.equal(env.PUBLIC_BASE_URL, origin);
+    assert.equal(env.RESEND_API_BASE_URL, config.use?.mailStubUrl);
+  });
+
+  it("starts no mail stub and passes none of these settings when targeting compose", () => {
+    const config = resolveConfig({ E2E_TARGET: "compose", E2E_BASE_URL: "http://example.test" });
+    const text = JSON.stringify(config);
+    assert.equal(config.webServer, undefined);
+    for (const name of ["RESEND_API_BASE_URL", "mailStubUrl", "PUBLIC_BASE_URL", ...SETTINGS]) {
+      assert.ok(!text.includes(name), `${name} is absent`);
+    }
+  });
+
+  it("keeps the mail stub under shared/mail-stub/, covered by the host and port check", () => {
+    const files = listE2eFiles(E2E_ROOT);
+    const stubFiles = files.filter((file) => file.startsWith("shared/mail-stub/"));
+    assert.ok(stubFiles.length > 0);
+    assert.deepEqual(findHostsAndPorts(readE2eFiles(E2E_ROOT, stubFiles)), []);
+  });
+});

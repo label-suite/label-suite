@@ -31,13 +31,31 @@
  * - A `setup` project runs first and creates the Seeder admin with the
  *   initialisation command; the chromium project depends on it (login-auth-guard
  *   design D11). In compose mode there is no setup: no journey signs in there.
+ * - The backend has a mail service and Google sign-in configured, with
+ *   placeholder credentials, so the sign-in page shows both entrances
+ *   (self-register design D14). Its mail goes to a third web server, the mail
+ *   stub under shared/mail-stub/, through RESEND_API_BASE_URL; the stub's
+ *   address is decided only here and reaches the journeys through the
+ *   `mailStubUrl` option. No journey reaches the real mail provider or Google.
+ *   Compose mode starts no stub and passes none of these values: the backend
+ *   accepts RESEND_API_BASE_URL only outside production, so compose files
+ *   never carry it.
  */
 import { defineConfig, devices, type PlaywrightTestConfig } from "@playwright/test";
 
-import { BACKEND_DIR, OUTPUT_DIR, SQLITE_PATH } from "./shared/run-paths.ts";
+import type { MailStubOptions } from "./shared/fixtures/index.ts";
+import { BACKEND_DIR, E2E_DIR, OUTPUT_DIR, SQLITE_PATH } from "./shared/run-paths.ts";
 
 const DEFAULT_BASE_URL = "http://localhost:5173";
 const DEFAULT_API_URL = "http://localhost:8000";
+/** The mail stub's address in the default run; not configurable, used nowhere else. */
+const MAIL_STUB_URL = new URL("http://127.0.0.1:4319");
+
+/**
+ * The value of every credential the backend needs only to count as configured:
+ * no journey reaches the mail provider or Google with it.
+ */
+const PLACEHOLDER = "e2e-placeholder";
 
 const isCI = Boolean(process.env.CI);
 
@@ -94,10 +112,13 @@ const shared = {
   retries: isCI ? 1 : 0,
   reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-} satisfies PlaywrightTestConfig;
+} satisfies PlaywrightTestConfig<MailStubOptions>;
+
+/** The config type, carrying this project's own `use` option. */
+type Config = PlaywrightTestConfig<MailStubOptions>;
 
 /** The browser options shared by both ways to run, for a given base URL. */
-function useFor(baseUrl: URL): PlaywrightTestConfig["use"] {
+function useFor(baseUrl: URL): Config["use"] {
   return {
     baseURL: baseUrl.origin,
     locale: "zh-TW",
@@ -110,7 +131,7 @@ function useFor(baseUrl: URL): PlaywrightTestConfig["use"] {
  * E2E_TARGET=compose: the public entry point is already up, so nothing is
  * started and only the journeys that need nginx in front run.
  */
-function composeConfig(): PlaywrightTestConfig {
+function composeConfig(): Config {
   const baseUrl = readUrl("E2E_BASE_URL");
   return {
     ...shared,
@@ -121,19 +142,28 @@ function composeConfig(): PlaywrightTestConfig {
 }
 
 /** The default: start the backend and the Vite dev server, skip public-entry/. */
-function devServerConfig(): PlaywrightTestConfig {
+function devServerConfig(): Config {
   const baseUrl = readUrl("E2E_BASE_URL", DEFAULT_BASE_URL);
   const apiUrl = readUrl("E2E_API_URL", DEFAULT_API_URL);
   return {
     ...shared,
     testMatch: "**/*.spec.ts",
     testIgnore: ["shared/**", "node_modules/**", "public-entry/**"],
-    use: useFor(baseUrl),
+    use: { ...useFor(baseUrl), mailStubUrl: MAIL_STUB_URL.origin },
     projects: [
       { name: "setup", testMatch: "**/*.setup.ts" },
       { name: "chromium", use: { ...devices["Desktop Chrome"] }, dependencies: ["setup"] },
     ],
     webServer: [
+      {
+        name: "mail-stub",
+        cwd: E2E_DIR,
+        command: `node shared/mail-stub/server.ts --host ${MAIL_STUB_URL.hostname} --port ${portOf(MAIL_STUB_URL)}`,
+        url: `${MAIL_STUB_URL.origin}/health`,
+        reuseExistingServer: !isCI,
+        timeout: 30_000,
+        gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
+      },
       {
         name: "backend",
         cwd: BACKEND_DIR,
@@ -145,6 +175,14 @@ function devServerConfig(): PlaywrightTestConfig {
           // Background work runs in the backend process: no Redis, no worker.
           // Fixed here, never read from the root .env (e2e-testing spec).
           CELERY_TASK_ALWAYS_EAGER: "true",
+          // A mail service and Google sign-in, both configured (design D14).
+          RESEND_API_KEY: PLACEHOLDER,
+          MAIL_FROM: "Label Suite <no-reply@example.com>",
+          RESEND_API_BASE_URL: MAIL_STUB_URL.origin,
+          PUBLIC_BASE_URL: baseUrl.origin,
+          GOOGLE_CLIENT_ID: PLACEHOLDER,
+          GOOGLE_CLIENT_SECRET: PLACEHOLDER,
+          GOOGLE_REDIRECT_URI: `${baseUrl.origin}/account/google/callback`,
         },
         reuseExistingServer: !isCI,
         timeout: 120_000,
@@ -169,4 +207,4 @@ function devServerConfig(): PlaywrightTestConfig {
 // before any test is collected or any server is started.
 const config = targetsCompose ? composeConfig() : devServerConfig();
 
-export default defineConfig(config);
+export default defineConfig<MailStubOptions>(config);

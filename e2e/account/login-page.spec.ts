@@ -4,10 +4,12 @@
  * (login-auth-guard acceptance). The sign-in journey itself lives in
  * login.spec.ts.
  *
- * This run's backend configures neither Google nor a mail service. Scenarios
- * about a deployment that has them, and the fault Scenarios (no response, a
+ * This run's backend configures both Google and a mail service (self-register
+ * design D14), so the real sign-in page shows both entrances. Scenarios about a
+ * deployment that lacks one of them, and the fault Scenarios (no response, a
  * 5xx), replace only that one response with page.route; every other request
- * goes to the real backend.
+ * goes to the real backend. The Scenarios of 「登入頁的註冊入口與 Google 按鈕在
+ * 真實部署下驗證」 replace nothing.
  *
  * Dev mode mounts each page twice (React StrictMode), which aborts the first
  * copy of each mount query. Counts here are of finished requests, the ones
@@ -28,6 +30,7 @@ import { expect, test } from "../shared/fixtures/index.ts";
 
 const LOGIN_PATH = "/account/login";
 const LANDING_PATH = "/dashboard/dashboard";
+const REGISTER_PATH = "/account/register";
 const SESSIONS = "/api/v1/sessions";
 
 /** Matches a path on the base URL with no query string. */
@@ -121,15 +124,9 @@ test.describe("entrances", () => {
     }
   });
 
-  test("沒有設定 Google 登入時登入頁不顯示 Google 入口 (real backend: neither set)", async ({
-    page,
-  }) => {
-    const options = page.waitForResponse("**/api/v1/auth-options");
+  test("沒有設定 Google 登入時登入頁不顯示 Google 入口", async ({ page }) => {
+    await stubAuthOptions(page, { selfRegistrationEnabled: false, googleEnabled: false });
     await page.goto(LOGIN_PATH);
-    const body: unknown = await (await options).json();
-    expect(body).toMatchObject({
-      data: { selfRegistrationEnabled: false, googleEnabled: false },
-    });
     const region = card(page);
     await expect(region.getByLabel("電子郵件")).toBeVisible();
     await expect(region.getByRole("button", { name: /Google/ })).toHaveCount(0);
@@ -141,27 +138,102 @@ test.describe("entrances", () => {
     expect(firstControl, "the first control in the card is the Email field").toBe("email");
   });
 
-  // Partial: the two target pages do not exist yet (#724, #723). Only the
-  // navigation to the target path is checked; the unregistered path then falls
-  // back through / to the sign-in page.
-  for (const [name, label, target] of [
-    ["點忘記密碼前往重設 (partial: link target only)", "忘記密碼？", "/account/forgot-password"],
-    ["點前往註冊 (partial: link target only)", "前往註冊", "/account/register"],
-  ] as const) {
-    test(name, async ({ page }) => {
-      await stubAuthOptions(page, { selfRegistrationEnabled: true, googleEnabled: false });
+  // Partial: the reset page does not exist yet (#724). Only the navigation to
+  // the target path is checked; the unregistered path then falls back through
+  // / to the sign-in page.
+  test("點忘記密碼前往重設 (partial: link target only)", async ({ page }) => {
+    const target = "/account/forgot-password";
+    await page.goto(LOGIN_PATH);
+    const visited: string[] = [];
+    page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame()) {
+        visited.push(new URL(frame.url()).pathname);
+      }
+    });
+    const link = card(page).getByRole("link", { name: "忘記密碼？" });
+    await expect(link).toHaveAttribute("href", target);
+    await link.click();
+    await expect.poll(() => visited).toContain(target);
+  });
+});
+
+/** The three widths of spec account-login, with the spec's window sizes. */
+const VIEWPORTS = [
+  { name: "desktop", width: 1280, height: 800 },
+  { name: "tablet", width: 768, height: 1024 },
+  { name: "phone", width: 375, height: 667 },
+] as const;
+
+test.describe("the real deployment's entrances (nothing intercepted)", () => {
+  test("真實後端回報兩個開關都開", async ({ page }) => {
+    const options = page.waitForResponse("**/api/v1/auth-options");
+    await page.goto(LOGIN_PATH);
+    const body: unknown = await (await options).json();
+    expect(body).toMatchObject({
+      data: { selfRegistrationEnabled: true, googleEnabled: true },
+    });
+  });
+
+  for (const viewport of VIEWPORTS) {
+    test(`三種寬度都看得到並點得到 Google 與前往註冊 (${viewport.name} ${String(viewport.width)}×${String(viewport.height)})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.goto(LOGIN_PATH);
-      const visited: string[] = [];
-      page.on("framenavigated", (frame) => {
-        if (frame === page.mainFrame()) {
-          visited.push(new URL(frame.url()).pathname);
-        }
-      });
-      await expect(card(page).getByRole("link", { name: label })).toHaveAttribute("href", target);
-      await card(page).getByRole("link", { name: label }).click();
-      await expect.poll(() => visited).toContain(target);
+      const region = card(page);
+      for (const control of [
+        region.getByRole("button", { name: "使用 Google 帳號繼續登入" }),
+        region.getByRole("link", { name: "前往註冊" }),
+      ]) {
+        // On a phone the card is taller than the window: scroll it into view first.
+        await control.scrollIntoViewIfNeeded();
+        await expect(control).toBeVisible();
+        await expect(control).toBeInViewport();
+        // A trial click checks that it is enabled and not covered, without clicking.
+        await control.click({ trial: true });
+      }
+      await expect(region.getByRole("button", { name: "使用 Google 帳號繼續登入" })).toHaveText(
+        "使用 Google 帳號繼續",
+      );
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, "no horizontal scrolling").toBeLessThanOrEqual(0);
     });
   }
+
+  test("點前往註冊", async ({ page }) => {
+    await page.goto(LOGIN_PATH);
+    await card(page).getByRole("link", { name: "前往註冊" }).click();
+    await expect(page).toHaveURL(pathIs(REGISTER_PATH));
+    const register = card(page, "建立帳號");
+    for (const field of [
+      register.getByLabel("姓名"),
+      register.getByLabel("電子郵件"),
+      register.getByLabel("密碼", { exact: true }),
+      register.getByLabel("確認密碼", { exact: true }),
+      register.getByRole("button", { name: "建立帳號" }),
+    ]) {
+      await expect(field).toBeVisible();
+    }
+  });
+
+  test("切換語言後到註冊頁仍是同一種語言 / 從註冊頁回到登入頁仍是同一種語言", async ({ page }) => {
+    await page.goto(LOGIN_PATH);
+    await page.getByRole("button", { name: /ZH/ }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await card(page, "Sign in").getByRole("link", { name: "Register" }).click();
+
+    await expect(page).toHaveURL(pathIs(REGISTER_PATH));
+    const register = card(page, "Create account");
+    await expect(register.getByRole("heading", { level: 1 })).toHaveText("Create Account");
+    await expect(page.getByRole("button", { name: /EN/ })).toHaveText("EN");
+
+    await register.getByRole("link", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(pathIs(LOGIN_PATH));
+    await expect(card(page, "Sign in").getByText("Sign in to your account")).toBeVisible();
+    await expect(page.getByRole("button", { name: /EN/ })).toHaveText("EN");
+  });
 });
 
 test.describe("required fields", () => {

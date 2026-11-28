@@ -1,9 +1,10 @@
 /**
  * The sign-in journeys (spec e2e-testing 「登入到落點再登出的旅程」; spec
  * account-login 「登入頁在三種螢幕寬度都能完整操作」). They sign in as the
- * Seeder admin the setup project created for this run; no journey talks to
- * Google, and this deployment configures neither Google nor a mail service,
- * so neither the Google button nor the register row is on the page.
+ * Seeder admin the setup project created for this run. This deployment
+ * configures both Google (placeholder credentials) and a mail service
+ * (self-register design D14), so the Google button and the register row are
+ * on the page; no journey here presses either, and none talks to Google.
  */
 import type { Locator, Page } from "@playwright/test";
 
@@ -87,11 +88,13 @@ function cardContents(card: Locator): Locator[] {
   return [
     card.getByRole("heading", { level: 1 }),
     card.getByText("登入你的帳號"),
+    card.getByRole("button", { name: "使用 Google 帳號繼續登入" }),
     card.getByLabel("電子郵件"),
     card.getByRole("link", { name: "忘記密碼？" }),
     card.getByLabel("密碼", { exact: true }),
     card.getByRole("button", { name: "顯示密碼" }),
     card.getByRole("button", { name: "登入", exact: true }),
+    card.getByRole("link", { name: "前往註冊" }),
   ];
 }
 
@@ -135,6 +138,7 @@ for (const viewport of VIEWPORTS) {
       expect(box.x).toBeGreaterThanOrEqual(cardBox.x);
       expect(box.x + box.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
     }
+    // Every control after the heading and the subtitle; none is pressed.
     for (const control of cardContents(card).slice(2)) {
       await control.click({ trial: true });
     }
