@@ -43,7 +43,7 @@ model: opus
 - [ ] 列出所有 Scenario，每個轉成一條驗收項目（WHEN／THEN）與預定的證據來源（API 呼叫、E2E、既有測試）
 - [ ] 確認沒有漏掉的 Scenario，也記錄 spec 沒描述但實作出現的額外行為
 - [ ] Scenario 名稱與 `docs/specs/` 的驗收標準對得起來；對不起來的記成缺陷（規格與 spec 脫節）
-- [ ] **反向核對規格頁**：列出本張範圍內每一份規格頁的**全部**驗收標準，每條標一個去處——「已驗證」「部分驗證 → #N」「clarification 移出 → #N」（後者取自 `clarification.md` 的「移出本次的驗收標準」表）。只做 change 的 Scenario → 規格頁這一個方向，被移出或沒寫成 Scenario 的條文就看不到；沒有去處的那一條記為缺陷。「部分驗證 → #N」的 `#N` 是已經涵蓋那段行為、還開著的既有 issue（例如同一個 Epic 底下的兄弟 issue）；找不到就不編號、不開新 issue，記進報告的「待處理」並停下，交主 session 決定。標「部分驗證 → #N」且該頁已有 ID 欄時，在 `scenario-ledger.json` 寫一筆 `status: "partial"`、`issue: N`
+- [ ] **反向核對規格頁**：列出本張範圍內每一份規格頁的**全部**驗收標準，每條標一個去處——「已驗證」「部分驗證 → #N」「clarification 移出 → #N」（後者取自 `clarification.md` 的「移出本次的驗收標準」表）。只做 change 的 Scenario → 規格頁這一個方向，被移出或沒寫成 Scenario 的條文就看不到；沒有去處的那一條記為缺陷。「部分驗證 → #N」的 `#N` 是已經涵蓋那段行為、還開著的既有 issue（例如同一個 Epic 底下的兄弟 issue）；找不到就不編號、不開新 issue，記進報告的「待處理」並停下，交主 session 決定。標「部分驗證 → #N」且該頁已有 ID 欄時，在 `scenario-ledger.json` 寫一筆：`id`（依 Scenario 名稱查該頁 ID 欄）、`status: "partial"`、`issue: N`、一句 `note`
 
 ### 2. Decision Table
 

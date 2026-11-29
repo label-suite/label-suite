@@ -94,7 +94,7 @@ number  = 2*DIGIT                    ; 至少兩位，例 07、100
 - **並列**：一個測試涵蓋多條時寫成 `[01-01-S16][01-01-S17][01-01-S18] …`，標籤之間不留空白
 - **字面值**：每個 ID 都以完整字面值出現在原始碼裡，不得以運算組出（例如 `` `01-01-S${n}` ``），否則檢查器搜不到。迴圈每次驗同一條時，ID 寫在標題字面部分的開頭；每次驗不同條時，把每次的 ID 以字面值放進該 spec 檔自己的迭代資料（例如 `tag` 欄位），標題以 `${row.tag} ` 開頭；pytest 參數化把函式涵蓋的全部 ID 並列在 docstring 開頭，不放進 `pytest.param(id=…)`
 - **掃描範圍**：`backend/tests/unit`、`backend/tests/integration`、`frontend/src` 的測試檔與 `e2e` 的 spec 檔；寫在其他位置（標題中段、註解）的合格標籤不計入
-- **Vitest 元件測試**：目前只有 01-01 有 ID 欄，這段試跑期間 Vitest 元件測試一律不標，01-01 的主責層是 pytest 與 Playwright；日後某條只有 Vitest 涵蓋時再標
+- **Vitest 元件測試**：不標 ID，主責層是 pytest 與 Playwright；只有某條驗收標準唯一涵蓋它的是 Vitest 時，才在 Vitest 測試標 ID
 
 `scenario-ledger.json` 只記例外，每筆有 `id` 與一句 `note`：
 
@@ -348,7 +348,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 | 來源條文 | 處理 | 說明 |
 | :--- | :--- | :--- |
 | L1／L2／L2-contract／L3 分層與「**選能證明這個行為的最低層**」 | **沿用原則** | 本 repo 是三層（unit／integration／e2e），L2-contract 的「決定性替身、不連真實第三方」落在 T6 |
-| owner layer：每個 Scenario 只有一個主責層，其他層只能寫補充（`[ID+]`）**不能取代** | **沿用原則** | 成為 T3 |
+| owner layer：每個 Scenario 只有一個主責層，其他層只能寫補充（`[ID+]`）**不能取代** | **沿用原則** | 成為 T3（不採用 `[ID+]` 標記） |
 | `testing-ledger.yaml`：每個 Scenario ID 一筆 `ownerLayer`，只記歸屬、不記通過與否 | **採用輕量版：只借 owner layer 與 ledger 概念** | 成為 T3 的 `scenario-ledger.json`：只記例外（兩個以上位置都標註時的 `owner`、`moved`／`partial` 豁免），不是每個 ID 一筆；補充測試不標，不採用 `[ID+]`。查證版本：`main` `fed7ecd61a798690930302f0a35ce4b9de2362d2`，查證日 2026-11-29（`testing-ledger.yaml`、`tools/testing/ledger.ts`、`.claude/rules/testing-architecture.md`） |
 | `[CAP-…-000]` ID 格式、骨架產生器與 `@signature` | **不採用** | ID 改用 `NN-NN-S<n>`；骨架產生器是工具，見上方「刻意不採用的來源條文」 |
 | 禁止 `.only`／`.skip`／`xit`，ESLint 與 pre-commit 都擋 | **沿用** | 成為 T11 |
