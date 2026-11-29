@@ -100,6 +100,23 @@ test.describe("元件展示頁的無權限與找不到", () => {
     expect(apiRequests).toEqual([]);
   });
 
+  test("窄視窗時目錄在內容上方", async ({ page }) => {
+    // component-gallery 「窄視窗時目錄在內容上方」, measured in a real browser
+    // (jsdom has no layout; workspace-tabs acceptance.md).
+    await page.setViewportSize({ width: 767, height: 900 });
+    await page.goto("/dev/gallery");
+
+    const nav = page.getByRole("navigation", { name: "元件目錄" });
+    const title = page.getByRole("heading", { level: 1, name: "元件展示" });
+    await expect(nav).toBeVisible();
+    await expect(title).toBeVisible();
+    const navBox = await nav.boundingBox();
+    const titleBox = await title.boundingBox();
+    expect(navBox).not.toBeNull();
+    expect(titleBox).not.toBeNull();
+    expect((navBox?.y ?? 0) + (navBox?.height ?? 0)).toBeLessThanOrEqual(titleBox?.y ?? 0);
+  });
+
   for (const width of [375, 1280]) {
     test(`長識別碼樣本在 ${width}px 寬時完整換行，不撐破樣本與區塊`, async ({ page }) => {
       const apiRequests = recordApiRequests(page);

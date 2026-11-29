@@ -1095,3 +1095,78 @@ test.describe("answers never reach the stored tabs", () => {
     expect(requests.filter((request) => request !== "GET /api/v1/current-session")).toEqual([]);
   });
 });
+
+test.describe("acceptance additions (workspace-tabs acceptance.md)", () => {
+  test("切到別的頁籤後仍記得未儲存", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page);
+    await openCatalog(page);
+    await closeTab(page, "儀表板");
+    await fromCatalog(page, "示範新增任務");
+    await typeDraft(page);
+
+    // Switching away asks nothing: no dialog, the catalog is drawn.
+    await toCatalog(page);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    for (const slot of ["A", "B", "C", "D", "E", "F"]) {
+      await fromCatalog(page, `示範頁面 ${slot}`);
+    }
+    await expect(tabBar(page).getByRole("tab")).toHaveCount(8);
+
+    // The ninth page: the new-task tab is the least recently used, yet it stays; A goes.
+    await fromCatalog(page, "示範頁面 G");
+
+    await expect(tabBar(page).getByRole("tab")).toHaveCount(8);
+    await expect(tab(page, "示範新增任務")).toHaveCount(1);
+    await expect(tab(page, "示範頁面 A")).toHaveCount(0);
+    await expectActive(page, "示範頁面 G");
+  });
+
+  test("the tab layer sends no request, fails none, logs no error and keeps no credential in storage", async ({
+    page,
+  }) => {
+    const failed: string[] = [];
+    const errors: string[] = [];
+    const api: string[] = [];
+    await page.setViewportSize(DESKTOP);
+    await signIn(page);
+    await openCatalog(page);
+    // Listen from here: the sign-in and the page load before it are not the tab layer's.
+    page.on("requestfailed", (request) => failed.push(request.url()));
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname.startsWith("/api/")) api.push(`${request.method()} ${url.pathname}`);
+    });
+
+    await fromCatalog(page, "示範頁面 A");
+    await fromCatalog(page, "任務詳情", "T-1001");
+    await tab(page, "示範頁面 A").click();
+    await closeTab(page, CATALOG);
+    await (await openOverview(page)).getByRole("button", { name: "重開剛關閉的" }).click();
+    await expectActive(page, CATALOG);
+    await page.keyboard.press("Alt+Digit1");
+    await expectActive(page, "儀表板");
+
+    // Opening, switching, closing and reopening tabs ask the backend nothing.
+    expect(api.filter((entry) => entry !== "GET /api/v1/current-session")).toEqual([]);
+    expect(failed).toEqual([]);
+    expect(errors).toEqual([]);
+
+    const cookies = await page.context().cookies();
+    const session = cookies.filter((cookie) => cookie.httpOnly);
+    expect(session.length).toBeGreaterThan(0);
+    const readable = await page.evaluate(() => ({
+      cookie: document.cookie,
+      stored: JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }),
+    }));
+    for (const cookie of session) {
+      expect(readable.cookie).not.toContain(cookie.name);
+      expect(readable.stored).not.toContain(cookie.value);
+    }
+  });
+});
