@@ -1,0 +1,79 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: 開發頁只在開發模式註冊且不經過守門
+
+前端 SHALL 只在開發模式註冊 `/dev/health`（健康檢查頁）與 `/dev/gallery`（元件展示頁）兩條路由，兩頁不經過登入守門。工作頁籤的開發用夾具頁（`/dev/tabs` 與其下的夾具頁）是唯一的例外：同樣只在開發模式註冊，但 SHALL 經過登入守門、畫在登入後外殼裡，未登入時與其他需要登入的路由一樣導向登入頁。`/` 與任何未註冊的路徑在開發模式與正式建置都 SHALL 依登入狀態導向（見 `auth-guard`），不再導向 `/dev/health`。
+
+來源：ADR-005 D1；clarification Q1、Q14；畫面 artifact 第 4 版 Main.dc.html、Gallery.dc.html；login-auth-guard PL4、決定表 U7；workspace-tabs clarification Q1、`ui-design.md` §頁面與路由；規格 07-02 §頁籤列的位置 第 1 條（頁籤列只存在登入後外殼）。
+
+#### Scenario: 開發模式可直接開啟健康檢查頁
+
+- **WHEN** 在開發模式、沒有登入 cookie，開啟 `/dev/health`
+- **THEN** 畫面顯示健康檢查頁，網址維持 `/dev/health`，沒有被導向登入頁
+
+#### Scenario: 開發模式下根路徑依登入狀態導向
+
+- **WHEN** 在開發模式、沒有登入 cookie，開啟 `/`
+- **THEN** 網址變為 `/account/login`，不是 `/dev/health`
+
+#### Scenario: 開發模式可直接開啟元件展示頁
+
+- **WHEN** 在開發模式開啟 `/dev/gallery`
+- **THEN** 畫面顯示元件展示頁，網址維持 `/dev/gallery`
+
+#### Scenario: 開發模式的頁籤夾具頁經過登入守門
+
+- **WHEN** 在開發模式、沒有登入 cookie，開啟 `/dev/tabs`
+- **THEN** 網址變為 `/account/login`，畫面沒有夾具頁的內容
+
+#### Scenario: 開發模式的頁籤夾具頁畫在外殼裡
+
+- **WHEN** 在開發模式，已登入的平台成員開啟 `/dev/tabs`
+- **THEN** 網址維持 `/dev/tabs`，畫面有側欄，主要內容區上方的工作頁籤列有作用中的「頁籤夾具」頁籤，內容區是夾具目錄頁
+
+### Requirement: 正式建置含登入相關頁面且不含開發頁與測試替身
+
+正式建置 SHALL 含登入頁、Google 回調、註冊頁、驗證連結落地頁、申請頁、設定密碼頁、儀表板與依登入狀態導向的根路徑；建置輸出 MUST NOT 含兩個開發頁與工作頁籤夾具頁的程式碼、`/dev/` 路徑字串、模擬伺服器或假資料產生器的程式碼。
+
+來源：ADR-005 D1；testing-agent-rules T6；clarification Q1、Q6、Q14；login-auth-guard PL4；dashboard-shell clarification「交給後續產出」（暫時落點由儀表板取代）；規格 01-02 §註冊頁、§註冊成功；self-register `ui-design.md` §頁面與路由；規格 01-03 §申請重設密碼、§設定新密碼；reset-password `ui-design.md` §頁面與路由；workspace-tabs clarification Q1。
+
+#### Scenario: 正式建置剪除開發頁
+
+- **WHEN** 執行正式建置後搜尋建置輸出的所有 JavaScript 與 HTML 檔案
+- **THEN** 找不到 `/dev/health`、`/dev/gallery`、`/dev/tabs` 字串
+- **AND** 找不到工作頁籤夾具頁的文字，例如「頁籤夾具」「示範頁面 A」
+- **AND** 找不到模擬伺服器套件與假資料產生器套件的程式碼
+
+#### Scenario: 正式建置開啟根路徑依登入狀態導向
+
+- **WHEN** 以正式建置的輸出、沒有登入 cookie，開啟 `/`
+- **THEN** 只送出 `GET /api/v1/current-session` 一個查詢登入狀態的請求，網址變為 `/account/login`（這個請求數不含 `frontend-api-client` 在收到 `401 AUTH_REQUIRED` 時送出的那一次延續請求 `POST /api/v1/session-refreshes`）
+- **AND** 頁面沒有健康檢查頁或元件展示頁的內容
+
+#### Scenario: 正式建置在開發頁路徑也不顯示開發頁
+
+- **WHEN** 以正式建置的輸出、沒有登入 cookie，開啟 `/dev/health`
+- **THEN** 網址變為 `/account/login`，頁面沒有健康檢查頁的內容
+
+#### Scenario: 正式建置沒有頁籤夾具頁
+
+- **WHEN** 以正式建置的輸出，已登入的使用者開啟 `/dev/tabs`
+- **THEN** 網址變為 `/dashboard/dashboard`，頁面沒有夾具頁的內容，工作頁籤列沒有「頁籤夾具」頁籤
+
+#### Scenario: 正式建置含儀表板的文字
+
+- **WHEN** 執行正式建置後搜尋建置輸出的所有 JavaScript 檔案
+- **THEN** 找得到「開始你的第一個工作流程」與「平台使用者統計」
+- **AND** 找不到「儀表板還在建置中」
+
+#### Scenario: 正式建置含註冊頁與驗證連結落地頁
+
+- **WHEN** 以正式建置的輸出、沒有登入 cookie，分別開啟 `/account/register` 與 `/account/verify-email`
+- **THEN** 前者網址停在 `/account/register` 並顯示標題「建立帳號」或「目前不開放自行註冊」，後者網址停在 `/account/verify-email` 並顯示卡片標題「完成註冊」
+
+#### Scenario: 正式建置含申請頁與設定密碼頁
+
+- **WHEN** 以正式建置的輸出、沒有登入 cookie，分別開啟 `/account/forgot-password` 與 `/account/reset-password`（沒有 fragment）
+- **THEN** 前者網址停在 `/account/forgot-password` 並顯示卡片標題「忘記密碼」，後者網址停在 `/account/reset-password` 並顯示「連結無法使用，請重新申請」

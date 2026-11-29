@@ -26,6 +26,12 @@ function forgetLanguage(): void {
 forgetLanguage();
 initI18n();
 
+if (hasDom) {
+  // jsdom has no layout and reports window.scrollTo as not implemented; the
+  // shell restores the tab's scroll position with it (workspace-tabs design D7).
+  window.scrollTo = () => undefined;
+}
+
 beforeAll(() => {
   // MSW 3 renamed `onUnhandledRequest` to `onUnhandledFrame`; same "error" behaviour.
   server.listen({ onUnhandledFrame: "error" });

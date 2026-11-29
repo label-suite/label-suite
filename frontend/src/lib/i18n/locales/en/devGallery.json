@@ -15,6 +15,8 @@
     "metric": "Metric",
     "separator": "Separator",
     "dialog": "Dialog",
+    "popover": "Popover",
+    "toast": "Toast",
     "states": "Skeleton · Empty",
     "blocked": "Denied and not found",
     "tokens": "Token mapping"
@@ -71,6 +73,21 @@
     "body": "Content area",
     "close": "Close",
     "confirm": "Confirm"
+  },
+  "popover": {
+    "meta": "The caller picks the first focus; Esc closes it and focus returns to the open button",
+    "open": "Open popover",
+    "title": "Popover title",
+    "body": "Anchored beside the open button; click outside or press Esc to close."
+  },
+  "toast": {
+    "sample": "{{variant}}: {{message}}",
+    "samples": {
+      "success": "Saved",
+      "info": "Notice",
+      "warning": "Heads up",
+      "error": "Something went wrong"
+    }
   },
   "states": {
     "meta": "Shared components for the four screen states",

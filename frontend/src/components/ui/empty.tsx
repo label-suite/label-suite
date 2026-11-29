@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { Inbox } from "lucide-react";
+import { Inbox, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -14,6 +14,8 @@ export interface EmptyProps extends Omit<React.ComponentProps<"div">, "title"> {
   description: React.ReactNode;
   /** An optional next step, usually a Button. */
   action?: React.ReactNode;
+  /** The Lucide icon; Inbox when omitted. */
+  icon?: LucideIcon;
 }
 
 /**
@@ -21,7 +23,14 @@ export interface EmptyProps extends Omit<React.ComponentProps<"div">, "title"> {
  * a description and an optional action (empty-state.md §變體 `.empty-state-panel`;
  * icon chosen in Q19 UI-5).
  */
-export function Empty({ title, description, action, className, ...props }: EmptyProps) {
+export function Empty({
+  title,
+  description,
+  action,
+  icon: Icon = Inbox,
+  className,
+  ...props
+}: EmptyProps) {
   return (
     <div
       data-slot="empty"
@@ -31,7 +40,7 @@ export function Empty({ title, description, action, className, ...props }: Empty
       )}
       {...props}
     >
-      <Inbox aria-hidden="true" className="size-10 text-muted-foreground" />
+      <Icon aria-hidden="true" className="size-10 text-muted-foreground" />
       <p className="text-(length:--text-caption) font-semibold text-foreground">{title}</p>
       <p className="text-(length:--text-caption) text-muted-foreground">{description}</p>
       {action === undefined ? null : <div className="mt-(--space-sm)">{action}</div>}

@@ -380,10 +380,53 @@ describe("the shortcut overview's key (07-01 §快捷鍵總覽; design D12)", ()
       within(dialog)
         .getAllByRole("heading", { level: 3 })
         .map((h) => h.textContent),
-    ).toEqual(["全域"]);
+    ).toEqual(["全域", "頁籤"]);
     await user.keyboard("{Escape}");
 
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(dashboard).toHaveFocus();
+  });
+
+  it("快捷鍵總覽有頁籤那一組: three rows with Alt key caps, no ⌥", async () => {
+    const user = userEvent.setup();
+    await openLanding();
+
+    await user.click(screen.getByRole("button", { name: "快捷鍵" }));
+    const dialog = await screen.findByRole("dialog", { name: "目前頁面可用快捷鍵" });
+    const tabs = within(dialog).getByRole("heading", { name: "頁籤" }).closest("section");
+    if (tabs === null) throw new Error("the tabs group is a section");
+
+    expect(
+      within(tabs)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["切換至對應位置頁籤", "關閉作用中頁籤", "重開剛關閉的頁籤"]);
+    expect(
+      within(tabs)
+        .getAllByRole("definition")
+        .map((row) => row.textContent),
+    ).toEqual(["Alt1-8", "AltW", "AltShiftT"]);
+    expect(dialog).not.toHaveTextContent("⌥");
+  });
+
+  it("快捷鍵總覽只列目前頁面可用的: the tab keys work on this page", async () => {
+    const user = userEvent.setup();
+    await openLanding();
+    await user.click(screen.getByRole("button", { name: "快捷鍵" }));
+    const dialog = await screen.findByRole("dialog", { name: "目前頁面可用快捷鍵" });
+    expect(
+      within(dialog)
+        .getAllByRole("heading", { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual(["全域", "頁籤"]);
+    await user.keyboard("{Escape}");
+    document.body.focus();
+
+    await user.keyboard("{Alt>}w{/Alt}");
+    expect(screen.queryByRole("tab", { name: "儀表板" })).toBeNull();
+    await user.keyboard("{Alt>}{Shift>}t{/Shift}{/Alt}");
+    expect(await screen.findByRole("tab", { name: "儀表板" })).toBeInTheDocument();
+    await user.keyboard("{Alt>}1{/Alt}");
+    expect(screen.getByRole("tab", { name: "儀表板" })).toHaveAttribute("aria-selected", "true");
   });
 });

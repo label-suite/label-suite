@@ -98,6 +98,9 @@ const EXPECTED_LIGHT_MAPPING: Record<string, string> = {
   "--card-shadow": "var(--shadow-card)",
   // The sidebar's current-location background (sidebar-nav ui-design §元件與 design token, D14).
   "--nav-active": "var(--nav-active-bg)",
+  // The workspace tab's active and hover backgrounds (workspace-tabs clarification D10).
+  "--tab-active": "var(--color-tab-active-bg)",
+  "--tab-hover": "var(--color-tab-hover-bg)",
 };
 
 /**
@@ -219,6 +222,8 @@ describe("index.css, the Tailwind entry", () => {
   it("still generates the semantic utilities of the mapping layer", async () => {
     const css = await buildUtilities([
       "bg-nav-active",
+      "bg-tab-active",
+      "hover:bg-tab-hover",
       "bg-primary",
       "text-muted-foreground",
       "border-input",
@@ -236,6 +241,9 @@ describe("index.css, the Tailwind entry", () => {
     expect(css).toContain("var(--icon-accent)");
     expect(css).toContain(".bg-nav-active");
     expect(css).toContain("var(--nav-active)");
+    expect(css).toContain(".bg-tab-active");
+    expect(css).toContain("var(--tab-active)");
+    expect(css).toContain("var(--tab-hover)");
   });
 
   it("imports Tailwind and the mapping layer", () => {

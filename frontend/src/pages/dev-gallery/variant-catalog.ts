@@ -4,20 +4,21 @@
  * a value added to a primitive must be added here too; the page renders from
  * these records, and the completeness test compares their keys with the
  * arrays at run time. The values below without a primitive array (Button
- * states, Input states, Card parts, the Metric, Dialog and Empty samples) are
- * declared by the catalog itself.
+ * states, Input states, Card parts, the Metric, Dialog, Popover and Empty
+ * samples) are declared by the catalog itself.
  */
 import type { AlertVariant } from "@/components/ui/alert";
 import type { BadgeVariant } from "@/components/ui/badge";
 import type { ButtonSize, ButtonVariant } from "@/components/ui/button";
 import type { SeparatorOrientation } from "@/components/ui/separator";
 import type { SkeletonAnimation } from "@/components/ui/skeleton";
+import type { ToastVariant } from "@/components/ui/toast";
 
 /** How the gallery shows one declared value. */
 export interface Demo {
   /** devGallery key of a translated visible name; without it the value itself is the name. */
   labelKey?: string;
-  /** devGallery key of sample text shown after the name (the Alert messages). */
+  /** devGallery key of sample text shown after the name (the Alert and Toast messages). */
   sampleKey?: string;
 }
 
@@ -33,6 +34,8 @@ export const cardPartValues = ["header", "content", "footer"] as const;
 export const metricSampleValues = ["tile"] as const;
 /** The Dialog sample: one button that opens a sample dialog. */
 export const dialogSampleValues = ["basic"] as const;
+/** The Popover sample: one button that opens a sample popover (workspace-tabs D11). */
+export const popoverSampleValues = ["basic"] as const;
 /** The Empty sample: the panel-sized empty state. */
 export const emptySampleValues = ["panel"] as const;
 /** The BlockedScreen samples (design D8): both kinds, then a long identifier. */
@@ -53,6 +56,7 @@ export type LabelSample = (typeof labelSampleValues)[number];
 export type CardPart = (typeof cardPartValues)[number];
 export type MetricSample = (typeof metricSampleValues)[number];
 export type DialogSample = (typeof dialogSampleValues)[number];
+export type PopoverSample = (typeof popoverSampleValues)[number];
 export type EmptySample = (typeof emptySampleValues)[number];
 export type BlockedSample = (typeof blockedSampleValues)[number];
 
@@ -109,6 +113,17 @@ export const variantCatalog = {
   dialog: {
     sample: { basic: {} } satisfies Record<DialogSample, Demo>,
   },
+  popover: {
+    sample: { basic: {} } satisfies Record<PopoverSample, Demo>,
+  },
+  toast: {
+    variant: {
+      success: { sampleKey: "toast.samples.success" },
+      info: { sampleKey: "toast.samples.info" },
+      warning: { sampleKey: "toast.samples.warning" },
+      error: { sampleKey: "toast.samples.error" },
+    } satisfies Record<ToastVariant, Demo>,
+  },
   skeleton: {
     animation: { pulse: {}, shimmer: {} } satisfies Record<SkeletonAnimation, Demo>,
   },
@@ -131,7 +146,7 @@ export function galleryItem(component: string, axis: string, value: string): str
   return `${component}:${axis}:${value}`;
 }
 
-/** The twelve sections, in page order; ids are the anchors the nav links to. */
+/** The fourteen sections, in page order; ids are the anchors the nav links to. */
 export const gallerySections = [
   "button",
   "input",
@@ -142,6 +157,8 @@ export const gallerySections = [
   "metric",
   "separator",
   "dialog",
+  "popover",
+  "toast",
   "states",
   "blocked",
   "tokens",

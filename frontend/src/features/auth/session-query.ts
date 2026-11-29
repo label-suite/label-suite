@@ -88,6 +88,16 @@ export function useSessionState() {
 }
 
 /**
+ * Reads the session query's cached answer without ever asking the backend
+ * (workspace-tabs design D10): an observer with the query disabled, on the
+ * same key. AppRoot wraps every route, developer pages included, so it must
+ * not add a request of its own; it only hears what the guards already know.
+ */
+export function useCachedSessionState(): SessionState | undefined {
+  return useQuery({ ...sessionQueryOptions(), enabled: false }).data;
+}
+
+/**
  * Asks the backend again after a sign-in and resolves once the cache holds
  * the answer; the guards then move the page on their own.
  */

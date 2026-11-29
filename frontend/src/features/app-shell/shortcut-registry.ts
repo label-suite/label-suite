@@ -2,8 +2,9 @@
  * The shortcut overview's list and its `?` key (sidebar-nav design D12,
  * clarification Q3; spec 07-01 §快捷鍵總覽). The overview lists only what the
  * current page can use: the fixed Global group, then the groups the matched
- * routes declare in `handle.shortcutGroups`. No route declares one yet;
- * #725 (tabs) and #780 (workspace, review) add theirs.
+ * routes declare in `handle.shortcutGroups`. The shell's layout route
+ * declares the Tabs group, so every signed-in page lists it; #780
+ * (workspace, review) adds its own.
  */
 import { useEffect } from "react";
 
@@ -20,6 +21,20 @@ export const GLOBAL_SHORTCUT_GROUP: ShellShortcutGroup = {
   shortcuts: [
     { keys: ["?"], labelKey: "shortcuts.actions.openOverview" },
     { keys: ["Esc"], labelKey: "shortcuts.actions.closeDialog" },
+  ],
+};
+
+/**
+ * The workspace tabs' group (workspace-tabs design D8, clarification D2): the
+ * key caps always say `Alt`, never `⌥`. The shell's layout route declares it.
+ */
+export const WORKSPACE_TAB_SHORTCUT_GROUP: ShellShortcutGroup = {
+  id: "tabs",
+  titleKey: "shortcuts.groups.tabs",
+  shortcuts: [
+    { keys: ["Alt", "1-8"], labelKey: "shortcuts.actions.switchTab" },
+    { keys: ["Alt", "W"], labelKey: "shortcuts.actions.closeTab" },
+    { keys: ["Alt", "Shift", "T"], labelKey: "shortcuts.actions.reopenTab" },
   ],
 };
 
@@ -68,10 +83,11 @@ export function shortcutGroupsFor(handles: readonly unknown[]): ShellShortcutGro
   return groups;
 }
 
-/** Fields where `?` is typing, not a shortcut. */
+/** Fields where a key is typing, not a shortcut. */
 const EDITABLE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 
-function isEditable(target: EventTarget | null): boolean {
+/** Whether a key press on `target` is typing (shared by `?` and the tab keys). */
+export function isEditable(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(EDITABLE) !== null;
 }
 

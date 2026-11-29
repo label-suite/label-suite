@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { Layers } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
 import { Empty } from "./empty";
@@ -9,6 +10,12 @@ describe("Empty", () => {
 
     expect(screen.getByText("No data yet")).toBeVisible();
     expect(screen.getByText("Why it is empty, and what to do next")).toBeVisible();
+  });
+
+  it("draws another Lucide icon when one is given", () => {
+    const { container } = render(<Empty icon={Layers} title="t" description="d" />);
+
+    expect(container.querySelector("svg")).toHaveClass("lucide-layers");
   });
 
   it("uses the Lucide Inbox icon, hidden from assistive technology", () => {

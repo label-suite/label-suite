@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 
-const NAMESPACES = ["appShell", "auth", "common", "dashboard", "devGallery", "systemHealth"];
+const NAMESPACES = [
+  "appShell",
+  "auth",
+  "common",
+  "dashboard",
+  "devGallery",
+  "devTabFixtures",
+  "systemHealth",
+];
 const LANGUAGES = ["en", "zh-TW"];
 
 /** Every locale file, read straight from disk (not through i18next). */

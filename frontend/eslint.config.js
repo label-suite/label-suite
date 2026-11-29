@@ -208,6 +208,8 @@ export default defineConfig(
             "buttonSizeValues",
             "separatorOrientationValues",
             "skeletonAnimationValues",
+            "toastDurations",
+            "toastVariantValues",
           ],
         },
       ],

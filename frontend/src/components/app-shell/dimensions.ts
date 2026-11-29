@@ -23,3 +23,21 @@ export const MOBILE_CONTENT_INSET = "pt-16 pb-21";
 
 /** The height of the desktop tool buttons (prototype `.sidebar-utility-btn`, 42px). */
 export const TOOL_BUTTON_HEIGHT = "h-10.5";
+
+/** The overview menu from 768px: 320px wide (workspace-tabs clarification D10). */
+export const OVERVIEW_MENU_WIDTH = "w-80";
+
+/** The overview menu below 768px: the screen's width less its margins, never wider. */
+export const OVERVIEW_MENU_WIDTH_MOBILE =
+  "w-[calc(100vw-var(--space-lg))] max-w-[calc(100vw-var(--space-lg))]";
+
+/**
+ * Where the notice sits: the bottom centre of the main content area, so its
+ * horizontal centre moves by half the sidebar's width; on a phone it sits
+ * above the 84px bottom navigation (workspace-tabs ui-design UQ-5).
+ */
+export const NOTICE_POSITION = {
+  expanded: "bottom-(--space-lg) left-[calc(50%+120px)]",
+  collapsed: "bottom-(--space-lg) left-[calc(50%+44px)]",
+  mobile: "bottom-25 left-1/2",
+} as const;

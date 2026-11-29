@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { BlockedSection } from "./blocked-section";
 import { GalleryNav } from "./gallery-nav";
 import { GallerySection } from "./gallery-section";
+import { PopoverSection, ToastSection } from "./overlay-sections";
 import {
   DialogSection,
   LabelSection,
@@ -260,6 +261,10 @@ export function DevGalleryPage() {
           <SeparatorSection />
 
           <DialogSection />
+
+          <PopoverSection />
+
+          <ToastSection />
 
           <GallerySection id="states" title={t("sections.states")} meta={t("states.meta")}>
             <SkeletonSamples />

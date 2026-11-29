@@ -77,3 +77,66 @@ export interface ShellUser {
   /** appShell key of the role label, resolved from task roles (e.g. `role.generalUser`). */
   roleLabelKey: string;
 }
+
+/** The four chip tones a page may declare; each maps to one token pair (workspace-tabs D2). */
+export type ShellChipTone = "neutral" | "warning" | "primary" | "info";
+
+/** One workspace tab as the view draws it; every text is already resolved. */
+export interface ShellWorkspaceTab {
+  /** Stable id; also builds the tab element's DOM id. */
+  id: string;
+  /** The plain-text title, "chip name" or the page name: hover title, row text, close name. */
+  title: string;
+  /** The kind chip, or null for a page without one. */
+  chip: { text: string; tone: ShellChipTone } | null;
+  /** The name after the chip (the page name when there is no chip); truncated on the tab. */
+  name: string;
+  /** The sidebar item whose icon the tab shows. */
+  iconNavKey: NavKey;
+}
+
+/** How a close was asked for. */
+export interface ShellTabCloseOptions {
+  /** Focus was on that tab's own close button (a keyboard close). */
+  closeButtonFocused: boolean;
+  /** The tab strip, or a row of the overview menu. */
+  source: "tab" | "overview";
+}
+
+/** The workspace tabs the shell draws, and what the user can do with them. */
+export interface ShellWorkspaceTabs {
+  /** Open tabs, left to right. */
+  tabs: readonly ShellWorkspaceTab[];
+  /** The active tab, or null when none is open. */
+  activeId: string | null;
+  /** The recently closed list is not empty. */
+  canReopen: boolean;
+  /** Switch to a tab. */
+  onActivate: (id: string) => void;
+  /** Close a tab (the closing rules decide whether a confirmation comes first). */
+  onClose: (id: string, options: ShellTabCloseOptions) => void;
+  /** Reopen the most recently closed tab. */
+  onReopen: () => void;
+  /** Close every tab without unsaved changes. */
+  onCloseAll: () => void;
+  /** The overview menu is open. */
+  overviewOpen: boolean;
+  /** Open or close the overview menu. */
+  onOverviewOpenChange: (open: boolean) => void;
+  /** Whether the overview filter keeps tab `id` for `query` (decided by features/app-shell). */
+  matchesFilter: (query: string, id: string) => boolean;
+  /** No tab is open: the content area shows the empty state instead of the page. */
+  empty: boolean;
+  /** The empty state's way back. */
+  onBackToDashboard: () => void;
+}
+
+/** The one notice the shell shows (UXC-07: one per page, a new key replaces the old). */
+export interface ShellNotice {
+  /** Toast variant. */
+  variant: "success" | "info" | "warning" | "error";
+  /** The message text. */
+  message: string;
+  /** A new key per notice. */
+  key: number;
+}

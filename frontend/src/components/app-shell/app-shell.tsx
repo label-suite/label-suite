@@ -4,15 +4,18 @@ import { cn } from "@/lib/utils";
 
 import { BrandBar } from "./brand-bar";
 import { CollapseControl } from "./collapse-control";
-import { MOBILE_CONTENT_INSET, SIDEBAR_PADDING, SIDEBAR_WIDTH } from "./dimensions";
+import { SIDEBAR_PADDING, SIDEBAR_WIDTH } from "./dimensions";
+import { ShellMain, ShellOverview } from "./shell-main";
 import { ShortcutOverview } from "./shortcut-overview";
 import { SidebarNav } from "./sidebar-nav";
 import type {
   ShellNavClickHandler,
   ShellNavItem,
+  ShellNotice,
   ShellShortcutGroup,
   ShellUser,
   ShellViewport,
+  ShellWorkspaceTabs,
 } from "./types";
 import { UserSummary } from "./user-summary";
 import { UtilityRow } from "./utility-row";
@@ -45,13 +48,66 @@ export interface AppShellProps {
   signingOut: boolean;
   /** Starts signing out. */
   onSignOut: () => void;
+  /** The workspace tabs (workspace-tabs task 3.2); without them the page is drawn alone. */
+  workspaceTabs?: ShellWorkspaceTabs;
+  /** The one notice on show, or null. */
+  notice?: ShellNotice | null;
+  /** The notice closed. */
+  onNoticeDismiss?: () => void;
   /** The page. */
   children: ReactNode;
+}
+
+/** Props of {@link SidebarFooter}. */
+interface SidebarFooterProps {
+  /** The desktop sidebar is collapsed. */
+  collapsed: boolean;
+  /** The sidebar's id, which the collapse control names. */
+  sidebarId: string;
+  /** Collapses or expands the sidebar. */
+  onToggleCollapsed: () => void;
+  /** Opens the shortcut overview. */
+  onOpenShortcuts: () => void;
+  /** The signed-in person. */
+  user: ShellUser;
+  /** Where the profile link goes. */
+  profileHref: string;
+  /** The sign-out request is in flight. */
+  signingOut: boolean;
+  /** Starts signing out. */
+  onSignOut: () => void;
+}
+
+/** The desktop sidebar's lower part: collapse control, tools and the user area. */
+function SidebarFooter(props: SidebarFooterProps) {
+  return (
+    <>
+      <CollapseControl
+        collapsed={props.collapsed}
+        sidebarId={props.sidebarId}
+        onToggle={props.onToggleCollapsed}
+      />
+      <div className="flex flex-col gap-(--space-md) border-t border-border pt-(--space-lg)">
+        <UtilityRow collapsed={props.collapsed} onOpenShortcuts={props.onOpenShortcuts} />
+        <UserSummary
+          user={props.user}
+          profileHref={props.profileHref}
+          collapsed={props.collapsed}
+          signingOut={props.signingOut}
+          onSignOut={props.onSignOut}
+        />
+      </div>
+    </>
+  );
 }
 
 /** Controls a click on the sidebar's empty space must not collapse it through (prototype sidebar.js:528). */
 const INTERACTIVE =
   'a, button, input, select, textarea, label, [contenteditable="true"], [role="button"]';
+
+function noop(): void {
+  // No notice host listener: nothing to do.
+}
 
 function isInteractive(target: EventTarget): boolean {
   return target instanceof Element && target.closest(INTERACTIVE) !== null;
@@ -100,6 +156,11 @@ export function AppShell(props: AppShellProps) {
           brandHref={props.brandHref}
           signingOut={props.signingOut}
           onSignOut={props.onSignOut}
+          overviewTrigger={
+            !desktop && props.workspaceTabs !== undefined ? (
+              <ShellOverview viewport={viewport} tabs={props.workspaceTabs} />
+            ) : null
+          }
         />
         <SidebarNav
           items={navItems}
@@ -108,33 +169,29 @@ export function AppShell(props: AppShellProps) {
           onNavClick={onNavClick}
         />
         {desktop ? (
-          <>
-            <CollapseControl
-              collapsed={isCollapsed}
-              sidebarId={sidebarId}
-              onToggle={onToggleCollapsed}
-            />
-            <div className="flex flex-col gap-(--space-md) border-t border-border pt-(--space-lg)">
-              <UtilityRow
-                collapsed={isCollapsed}
-                onOpenShortcuts={() => {
-                  props.onShortcutsOpenChange(true);
-                }}
-              />
-              <UserSummary
-                user={user}
-                profileHref={props.profileHref}
-                collapsed={isCollapsed}
-                signingOut={props.signingOut}
-                onSignOut={props.onSignOut}
-              />
-            </div>
-          </>
+          <SidebarFooter
+            collapsed={isCollapsed}
+            sidebarId={sidebarId}
+            onToggleCollapsed={onToggleCollapsed}
+            onOpenShortcuts={() => {
+              props.onShortcutsOpenChange(true);
+            }}
+            user={user}
+            profileHref={props.profileHref}
+            signingOut={props.signingOut}
+            onSignOut={props.onSignOut}
+          />
         ) : null}
       </header>
-      <main className={cn("min-w-0 flex-1", !desktop && MOBILE_CONTENT_INSET)}>
+      <ShellMain
+        viewport={viewport}
+        collapsed={isCollapsed}
+        workspaceTabs={props.workspaceTabs}
+        notice={props.notice ?? null}
+        onNoticeDismiss={props.onNoticeDismiss ?? noop}
+      >
         {props.children}
-      </main>
+      </ShellMain>
       <ShortcutOverview
         open={props.shortcutsOpen}
         onOpenChange={props.onShortcutsOpenChange}

@@ -113,6 +113,26 @@ function countSessionQueries(page: Page): () => number {
   return () => seen.length;
 }
 
+/**
+ * The workspace tab strip tops the main content area, with the active
+ * 「儀表板」 tab and the overview trigger at its right end (app-shell-sidebar
+ * MODIFIED 「登入後頁面在每一種螢幕寬度都拿得到完整導覽」).
+ */
+async function expectWorkspaceTabBarOnTop(
+  page: Page,
+  mainBox: { x: number; y: number; width: number },
+): Promise<void> {
+  const tabBar = page.getByTestId("workspace-tab-bar");
+  await expect(tabBar.getByRole("tab", { name: "儀表板", selected: true })).toBeVisible();
+  const trigger = tabBar.getByTestId("workspace-tab-overview-trigger");
+  await expect(trigger).toBeVisible();
+  const tabBarBox = await boxOf(tabBar);
+  expect(tabBarBox.y).toBe(mainBox.y);
+  const triggerBox = await boxOf(trigger);
+  expect(triggerBox.x + triggerBox.width).toBeLessThanOrEqual(tabBarBox.x + tabBarBox.width);
+  expect(triggerBox.x + triggerBox.width).toBeGreaterThan(tabBarBox.x + tabBarBox.width - 64);
+}
+
 test.describe("every width has the full navigation", () => {
   test("桌機能完整導覽", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
@@ -132,11 +152,13 @@ test.describe("every width has the full navigation", () => {
     await expect(bar.getByRole("button", { name: "登出" })).toBeVisible();
     const mainBox = await boxOf(page.getByRole("main"));
     expect(mainBox.x).toBeGreaterThanOrEqual(barBox.x + barBox.width);
+    await expectWorkspaceTabBarOnTop(page, mainBox);
     await expectNoSideScroll(page);
 
     await bar.getByRole("button", { name: "登出" }).click();
     await expect(page).toHaveURL(pathIs(LOGIN_PATH));
     await expect(mainNav(page)).toHaveCount(0);
+    await expect(page.getByTestId("workspace-tab-bar")).toHaveCount(0);
   });
 
   test("平板能完整導覽", async ({ page }) => {
@@ -156,6 +178,7 @@ test.describe("every width has the full navigation", () => {
     await expect(bar.getByRole("button", { name: "登出" })).toBeVisible();
     const mainBox = await boxOf(page.getByRole("main"));
     expect(mainBox.x).toBeGreaterThanOrEqual(barBox.x + barBox.width);
+    await expectWorkspaceTabBarOnTop(page, mainBox);
     await expectNoSideScroll(page);
   });
 
@@ -169,6 +192,15 @@ test.describe("every width has the full navigation", () => {
     await expect(topBar.getByTestId("lang-toggle")).toBeVisible();
     await expect(topBar.getByRole("button", { name: "切換為深色模式" })).toBeVisible();
     await expect(topBar.getByRole("button", { name: "登出" })).toBeVisible();
+    // The workspace-tab overview trigger sits between the appearance switch and sign-out.
+    const trigger = topBar.getByRole("button", { name: "已開啟 1 頁" });
+    await expect(trigger).toHaveText("1 頁");
+    const themeBox = await boxOf(topBar.getByRole("button", { name: "切換為深色模式" }));
+    const triggerBox = await boxOf(trigger);
+    const signOutBox = await boxOf(topBar.getByRole("button", { name: "登出" }));
+    expect(triggerBox.x).toBeGreaterThan(themeBox.x);
+    expect(signOutBox.x).toBeGreaterThan(triggerBox.x);
+    await expect(page.getByTestId("workspace-tab-bar")).toHaveCount(0);
     await expect(page.getByText("王小明", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "快捷鍵" })).toHaveCount(0);
 
@@ -426,6 +458,13 @@ test.describe("language and appearance", () => {
   });
 });
 
+/** One group of the shortcut overview, by its heading. */
+function shortcutSection(dialog: Locator, title: string): Locator {
+  return dialog.locator("section").filter({
+    has: dialog.page().getByRole("heading", { level: 3, name: title, exact: true }),
+  });
+}
+
 test.describe("shortcut overview", () => {
   test("桌機開啟快捷鍵總覽", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
@@ -437,7 +476,7 @@ test.describe("shortcut overview", () => {
 
     const dialog = page.getByRole("dialog", { name: "目前頁面可用快捷鍵" });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["全域"]);
+    await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["全域", "頁籤"]);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(dashboard).toBeFocused();
@@ -450,15 +489,44 @@ test.describe("shortcut overview", () => {
     await page.getByRole("button", { name: "快捷鍵" }).click();
 
     const dialog = page.getByRole("dialog", { name: "目前頁面可用快捷鍵" });
-    await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["全域"]);
-    await expect(dialog.getByRole("term")).toHaveText(["開啟快捷鍵總覽", "關閉視窗或取消選取"]);
-    await expect(dialog.getByRole("definition")).toHaveText(["?", "Esc"]);
-    await expect(dialog).not.toContainText(/審核|工作區|頁籤/);
+    await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["全域", "頁籤"]);
+    const global = shortcutSection(dialog, "全域");
+    await expect(global.getByRole("term")).toHaveText(["開啟快捷鍵總覽", "關閉視窗或取消選取"]);
+    await expect(global.getByRole("definition")).toHaveText(["?", "Esc"]);
+    await expect(dialog).not.toContainText(/審核|工作區/);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await page.locator("main").click({ position: { x: 5, y: 5 } });
     await page.keyboard.press("?");
     await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+
+    // The Tabs group's three keys work on this page too.
+    const tab = page.getByRole("tab", { name: "儀表板" });
+    await page.keyboard.press("Alt+KeyW");
+    await expect(tab).toHaveCount(0);
+    await page.keyboard.press("Alt+Shift+KeyT");
+    await expect(tab).toBeVisible();
+    await page.keyboard.press("Alt+Digit1");
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("快捷鍵總覽有頁籤那一組", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, createAccount());
+
+    await page.getByRole("button", { name: "快捷鍵" }).click();
+
+    const dialog = page.getByRole("dialog", { name: "目前頁面可用快捷鍵" });
+    const tabs = shortcutSection(dialog, "頁籤");
+    await expect(tabs.getByRole("term")).toHaveText([
+      "切換至對應位置頁籤",
+      "關閉作用中頁籤",
+      "重開剛關閉的頁籤",
+    ]);
+    await expect(tabs.getByRole("definition")).toHaveText(["Alt1-8", "AltW", "AltShiftT"]);
+    await expect(dialog).not.toContainText("⌥");
   });
 
   test("手機沒有快捷鍵總覽入口", async ({ page }) => {

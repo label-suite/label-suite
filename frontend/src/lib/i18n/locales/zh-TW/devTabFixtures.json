@@ -1,0 +1,66 @@
+{
+  "pageName": {
+    "catalog": "頁籤夾具",
+    "plainA": "示範頁面 A",
+    "plainB": "示範頁面 B",
+    "plainC": "示範頁面 C",
+    "plainD": "示範頁面 D",
+    "plainE": "示範頁面 E",
+    "plainF": "示範頁面 F",
+    "plainG": "示範頁面 G",
+    "plainH": "示範頁面 H",
+    "taskNew": "示範新增任務",
+    "analysisList": "示範分析列表"
+  },
+  "catalog": {
+    "description": "開發用夾具：開出各種頁面種類的頁籤，並在背景改變夾具任務的權限、存在與名稱。夾具資料只有示意文字。",
+    "plainHeading": "其餘頁面",
+    "taskHeading": "夾具任務",
+    "pagesHeading": "頁面名稱夾具",
+    "detail": "任務詳情",
+    "dryRun": "試標 R1",
+    "official": "正式",
+    "annotate": "標記",
+    "review": "審核",
+    "exception": "例外處置",
+    "analysis": "資料集分析詳情",
+    "taskNew": "示範新增任務",
+    "analysisList": "示範分析列表",
+    "revoke": "收回權限",
+    "remove": "刪除",
+    "restore": "恢復",
+    "hideName": "讓名稱查不到",
+    "seconds": "秒數",
+    "restoreLater": "秒後在背景恢復"
+  },
+  "view": {
+    "heading": "目前的檢視狀態",
+    "state": "子分頁 {{view}}，篩選 {{q}}，第 {{page}} 頁",
+    "none": "無",
+    "tabs": "子分頁",
+    "overview": "總覽",
+    "members": "成員",
+    "filterAlpha": "篩選 alpha",
+    "previous": "上一頁",
+    "next": "下一頁",
+    "section": "可展開的區段",
+    "sectionBody": "展開後才看得到的內容，展開與否不寫進網址。",
+    "row": "第 {{n}} 列示意內容",
+    "loading": "載入中"
+  },
+  "unsaved": {
+    "label": "示意作答欄",
+    "submit": "示意送出",
+    "confirmTitle": "要捨棄還沒送出的內容嗎？",
+    "confirmDescription": "關閉這個頁籤會丟掉這一頁還沒送出的內容。",
+    "discard": "捨棄並關閉",
+    "keep": "繼續編輯"
+  },
+  "blocked": {
+    "deniedTitle": "無權限檢視此任務",
+    "deniedDescription": "你目前無權限檢視任務代碼 <identifier/>，請回到儀表板或聯絡管理員。",
+    "notFoundTitle": "找不到這個任務",
+    "notFoundDescription": "任務代碼 <identifier/> 不存在，請確認網址或回到儀表板重新選擇任務。",
+    "back": "回儀表板"
+  }
+}

@@ -8,13 +8,13 @@
 
 ### Requirement: 介面文字只取自語言檔
 
-每個頁面的所有介面文字 SHALL 取自語言檔的翻譯鍵，依模組分為 `common`、`auth`、`appShell`、`dashboard`、`systemHealth`、`devGallery` 六組；`common` 放跨頁共用與共用元件的文字，`auth` 放登入頁、Google 回調、註冊頁、驗證連結落地頁、申請頁、設定密碼頁（含受邀者文案）與一次性連結共用的「連結無法使用」那一句，`appShell` 放登入後外殼的文字，`dashboard` 放儀表板的文字，這四組啟動時載入；`systemHealth`、`devGallery` 只在對應的開發頁載入時才載入，正式建置輸出 MUST NOT 含這兩組的文字；`zh-TW` 與 `en` 兩份語言檔的鍵集 MUST 完全相同，任何一份多出或缺少鍵時測試失敗。元件展示頁上 variant 的值名稱原樣顯示、不翻譯。驗證信、說明已有帳號的信與重設密碼信的文字 MUST NOT 放在前端語言檔。
+每個頁面的所有介面文字 SHALL 取自語言檔的翻譯鍵，依模組分為 `common`、`auth`、`appShell`、`dashboard`、`systemHealth`、`devGallery`、`devTabFixtures` 七組；`common` 放跨頁共用與共用元件的文字，`auth` 放登入頁、Google 回調、註冊頁、驗證連結落地頁、申請頁、設定密碼頁（含受邀者文案）與一次性連結共用的「連結無法使用」那一句，`appShell` 放登入後外殼的文字（含工作頁籤列、總覽選單、空狀態、頁籤說明、小標籤、規格 07-02 §頁籤的標題 第 2 條全部九種頁面的名稱與頁面種類名稱），`dashboard` 放儀表板的文字，這四組啟動時載入；`systemHealth`、`devGallery` 只在對應的開發頁載入時才載入，`devTabFixtures` 只在開發模式啟動時載入（夾具頁沒有掛載時，它們的頁籤標題也要畫得出來），正式建置輸出 MUST NOT 含這三組的文字；`zh-TW` 與 `en` 兩份語言檔的鍵集 MUST 完全相同，任何一份多出或缺少鍵時測試失敗。元件展示頁上 variant 的值名稱原樣顯示、不翻譯。驗證信、說明已有帳號的信與重設密碼信的文字 MUST NOT 放在前端語言檔。
 
-來源：architecture.mdx §i18n 兩層；api-agent-rules A8；`brand.md` 鐵律 10；login-auth-guard `ui-design.md` §元件樹；規格 07-01 §語言切換 第 1、4 條；sidebar-nav `ui-design.md` §文案；規格 02-01 §這一頁顯示哪一種版面 第 8 條、§導覽、語言與登出不在這一頁 第 3 條；dashboard-shell `ui-design.md` §文案、§交給 `planner`／`sd` 的明確事項（新增啟動時載入的 `dashboard`，暫時落點的文字隨暫時落點移除）；規格 01-02 §語言切換、§驗證信已寄出 附註、§已確認決議 Q16；規格 01-03 §連結無法使用；self-register `ui-design.md` §i18n 字串、clarification D10；規格 01-03 §語言切換、§設定新密碼 第 13、14 條、§已確認決議 Q14、Q16、Q18、Q19；reset-password `ui-design.md` §i18n 字串。
+來源：architecture.mdx §i18n 兩層；api-agent-rules A8；`brand.md` 鐵律 10；login-auth-guard `ui-design.md` §元件樹；規格 07-01 §語言切換 第 1、4 條；sidebar-nav `ui-design.md` §文案；規格 02-01 §這一頁顯示哪一種版面 第 8 條、§導覽、語言與登出不在這一頁 第 3 條；dashboard-shell `ui-design.md` §文案、§交給 `planner`／`sd` 的明確事項（新增啟動時載入的 `dashboard`，暫時落點的文字隨暫時落點移除）；規格 01-02 §語言切換、§驗證信已寄出 附註、§已確認決議 Q16；規格 01-03 §連結無法使用；self-register `ui-design.md` §i18n 字串、clarification D10；規格 01-03 §語言切換、§設定新密碼 第 13、14 條、§已確認決議 Q14、Q16、Q18、Q19；reset-password `ui-design.md` §i18n 字串；規格 07-02 §頁籤的標題、§已確認決議 Q19–Q21；workspace-tabs `ui-design.md` §語言檔的鍵（頁籤列要畫沒有掛載的頁面的名稱，所以放啟動時載入的 `appShell`）、clarification Q1。
 
 #### Scenario: 兩份語言檔的鍵集一致
 
-- **WHEN** 比對 `zh-TW` 與 `en` 六組語言檔的所有鍵
+- **WHEN** 比對 `zh-TW` 與 `en` 七組語言檔的所有鍵
 - **THEN** 兩份語言檔的鍵集完全相同
 
 #### Scenario: 語言檔缺鍵時測試失敗
@@ -25,14 +25,25 @@
 #### Scenario: 開發頁的語言檔不進正式建置
 
 - **WHEN** 執行正式建置後搜尋建置輸出的所有 JavaScript 與 HTML 檔案
-- **THEN** 找不到 `systemHealth`、`devGallery` 兩組語言檔的文字，例如 `DEV ONLY`、「系統健康檢查」、「元件展示」
-- **AND** 找得到 `appShell` 的文字，例如「一般使用者」，也找得到 `dashboard` 的文字，例如「掌握任務進度與團隊協作狀態」
+- **THEN** 找不到 `systemHealth`、`devGallery`、`devTabFixtures` 三組語言檔的文字，例如 `DEV ONLY`、「系統健康檢查」、「元件展示」、「頁籤夾具」、「示範頁面 A」
+- **AND** 找得到 `appShell` 的文字，例如「一般使用者」與「沒有開啟的頁籤」，也找得到 `dashboard` 的文字，例如「掌握任務進度與團隊協作狀態」
 
 #### Scenario: 開發頁載入後才有該頁的文字
 
 - **WHEN** 應用啟動後尚未開啟任何開發頁，查詢 `systemHealth` 的任一個翻譯鍵
 - **THEN** 查不到該鍵的翻譯
 - **AND** 開啟健康檢查頁後，頁面以 `systemHealth` 的文字顯示，h1 為「系統健康檢查」
+
+#### Scenario: 夾具頁沒有掛載時夾具頁籤的標題仍畫得出來
+
+- **WHEN** 在開發模式登入後開啟 `/dev/tabs/plain/a`，再切到「儀表板」頁籤並重新整理瀏覽器
+- **THEN** 工作頁籤列上那個夾具頁籤的標題是「示範頁面 A」，不是翻譯鍵名
+- **AND** 以正式建置的輸出開啟任何頁面時，查詢 `devTabFixtures` 的任一個翻譯鍵都查不到
+
+#### Scenario: 工作頁籤的文字啟動時就在
+
+- **WHEN** 應用啟動後尚未開啟任何頁面，分別以 `zh-TW` 與 `en` 查詢 `appShell` 中頁籤列空狀態、儀表板與資料匯入與版本的頁面名稱、標記工作區頁面種類名稱與例外處置小標籤的鍵
+- **THEN** 分別查到「沒有開啟的頁籤」／`No open tabs`、「儀表板」／`Dashboard`、「資料匯入與版本」／`Data Import & Versions`、「標記工作區」／`Annotation Workspace`、「例外處置」／`Exception Disposition`
 
 #### Scenario: 儀表板的語言檔啟動時就在
 

@@ -148,6 +148,7 @@ test("the browser holds no token, sends cookies with every API call, and gets no
   const storage = await page.evaluate(() => ({
     local: JSON.stringify({ ...window.localStorage }),
     session: JSON.stringify({ ...window.sessionStorage }),
+    sessionKeys: Object.keys(window.sessionStorage),
     cookie: document.cookie,
   }));
   const cookies = await page.context().cookies();
@@ -161,7 +162,9 @@ test("the browser holds no token, sends cookies with every API call, and gets no
   }
   expect(byName.get("__Host-ls_csrf")?.httpOnly).toBe(false);
   expect(storage.local).not.toMatch(/token|jwt|eyJ/i);
-  expect(storage.session).toBe("{}");
+  // sessionStorage holds only the workspace tabs (workspace-tabs design D1), never a token.
+  expect(storage.sessionKeys).toEqual(["labelsuite.workspaceTabs"]);
+  expect(storage.session).not.toMatch(/token|jwt|eyJ/i);
 
   const allowed = new Set([
     "GET /api/v1/current-session",
@@ -399,7 +402,8 @@ test.describe("acceptance: layouts and copy", () => {
     await expect(entrySection(page).getByRole("article")).toHaveCount(3);
     await expect(page.getByText("平台使用者統計")).toHaveCount(0);
     await expect(page.getByRole("main").getByRole("combobox")).toHaveCount(0);
-    await expect(page.getByRole("main").getByRole("tab")).toHaveCount(0);
+    // The shell's workspace tab strip is not part of the page; the page itself has no tabs.
+    await expect(page.getByRole("tabpanel").getByRole("tab")).toHaveCount(0);
     await expect(page.getByRole("main").getByRole("radio")).toHaveCount(0);
   });
 
@@ -634,8 +638,14 @@ test.describe("acceptance: keyboard", () => {
     await recordHistory(page);
     await signInAs(page, "user");
 
-    // Leave the sidebar: its last control is 登出; the next Tab enters the content area.
+    // Leave the sidebar: its last control is 登出; the next Tabs cross the
+    // workspace tab strip (the tab, its close button, the overview trigger)
+    // and then enter the page.
     await page.getByRole("banner").getByRole("button", { name: "登出" }).focus();
+    for (const name of ["儀表板", "關閉 儀表板", "已開啟 1 頁"]) {
+      await page.keyboard.press("Tab");
+      await expect(page.locator(":focus")).toHaveAccessibleName(name);
+    }
     for (const [index, name] of CARD_CTAS.entries()) {
       await page.keyboard.press("Tab");
       const focused = page.locator(":focus");

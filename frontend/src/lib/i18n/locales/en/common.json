@@ -5,5 +5,10 @@
   "theme": {
     "switchToDark": "Switch to dark mode",
     "switchToLight": "Switch to light mode"
+  },
+  "notification": {
+    "close": "Dismiss notification",
+    "label": "Notification",
+    "region": "Notifications ({hotkey})"
   }
 }

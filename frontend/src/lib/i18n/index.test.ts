@@ -110,6 +110,21 @@ describe("註冊頁與落地頁的文字在 auth 語言檔 (the landing page's h
   });
 });
 
+describe("工作頁籤的文字啟動時就在 (workspace-tabs task 2.4)", () => {
+  it.each([
+    ["workspaceTabs.emptyBar", "沒有開啟的頁籤", "No open tabs"],
+    ["workspaceTabs.pageName.dashboard", "儀表板", "Dashboard"],
+    ["workspaceTabs.pageName.dataImport", "資料匯入與版本", "Data Import & Versions"],
+    ["workspaceTabs.kindName.annotationWorkspace", "標記工作區", "Annotation Workspace"],
+    ["workspaceTabs.chip.exceptionDisposition", "例外處置", "Exception Disposition"],
+  ])("has %s in appShell at start-up, in both languages", (key, zhTW, en) => {
+    const instance = mod.initI18n();
+
+    expect(instance.t(key, { ns: "appShell", lng: "zh-TW" })).toBe(zhTW);
+    expect(instance.t(key, { ns: "appShell", lng: "en" })).toBe(en);
+  });
+});
+
 describe("申請頁與設定密碼頁的文字在 auth 語言檔", () => {
   it("has the request page, the set-password page and the invitee texts at start-up, in both languages", () => {
     const instance = mod.initI18n();

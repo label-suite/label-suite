@@ -8,7 +8,8 @@ import type { AdminSubKey, NavKey } from "@/components/app-shell/types";
 
 import type { SidebarRouteDeclaration } from "./sidebar-nav-model";
 
-const NAV_KEYS: readonly NavKey[] = [
+/** Every sidebar item key, the values a declaration may name. */
+export const NAV_KEYS: readonly NavKey[] = [
   "dashboard",
   "taskManagement",
   "annotation",
