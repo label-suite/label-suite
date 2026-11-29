@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearWorkspaceTabs,
   dismissToast,
+  getWorkspaceTabsSnapshot,
   registerUnsavedConfirm,
   reportBlocked,
   reportUnsaved,
@@ -615,6 +616,68 @@ describe("the tab keys (design D8)", () => {
 
     expect(url()).toBe("/dashboard/dashboard");
     expect(await screen.findByRole("button", { name: "已開啟 2 頁" })).toBeInTheDocument();
+  });
+});
+
+describe("the scroll position (design D7)", () => {
+  /** Sets the window's scroll position as the browser would, optionally firing `scroll`. */
+  function scrollWindowTo(y: number, fire: boolean): void {
+    Object.defineProperty(window, "scrollY", { configurable: true, value: y });
+    if (fire) window.dispatchEvent(new Event("scroll"));
+  }
+
+  afterEach(() => {
+    scrollWindowTo(0, false);
+    window.scrollTo = () => undefined;
+  });
+
+  it("keeps the left tab's position when a link leaves it, though the browser clamped the scroll", async () => {
+    const scrollTo = vi.fn();
+    window.scrollTo = scrollTo;
+    const user = userEvent.setup();
+    openAt("/p/a");
+    await screen.findByRole("heading", { name: "page a" });
+    await visit("/dashboard/dashboard");
+    await user.click(screen.getByRole("tab", { name: "任務列表" }));
+    await screen.findByRole("heading", { name: "page a" });
+    scrollWindowTo(600, true);
+
+    // The new page replaces the old one; by the time the shell judges the
+    // location, the browser has clamped the scroll of the shorter page.
+    scrollWindowTo(0, false);
+    await user.click(screen.getByRole("link", { name: "儀表板" }));
+    await screen.findByRole("heading", { name: "page dashboard" });
+
+    const left = getWorkspaceTabsSnapshot().state.tabs.find((each) => each.url === "/p/a");
+    expect(left?.scrollY).toBe(600);
+    scrollTo.mockClear();
+    await user.click(screen.getByRole("tab", { name: "任務列表" }));
+    await waitFor(() => {
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 600);
+    });
+  });
+
+  it("restores the position after a refused open sends the user back to the same tab", async () => {
+    const scrollTo = vi.fn();
+    window.scrollTo = scrollTo;
+    const user = userEvent.setup();
+    openAt("/u/1");
+    for (const slot of ["1", "2", "3", "4", "5", "6", "7", "8"]) {
+      if (slot !== "1") await visit(`/u/${slot}`);
+      await user.type(await screen.findByLabelText("draft"), "x");
+    }
+    scrollWindowTo(450, true);
+    scrollWindowTo(0, false);
+    scrollTo.mockClear();
+
+    await visit("/p/new");
+
+    await waitFor(() => {
+      expect(url()).toBe("/u/8");
+    });
+    await waitFor(() => {
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 450);
+    });
   });
 });
 

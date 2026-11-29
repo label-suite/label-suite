@@ -409,6 +409,27 @@ test.describe("switching back restores the view", () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(600);
   });
 
+  test("leaving by a sidebar link keeps the scroll position for the way back", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page);
+    await openCatalog(page);
+    await fromCatalog(page, "示範頁面 A");
+    await page.evaluate(() => {
+      window.scrollTo(0, 600);
+    });
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(600);
+
+    await page
+      .getByRole("navigation", { name: "主導覽" })
+      .getByRole("link", { name: "儀表板" })
+      .click();
+    await expectActive(page, "儀表板");
+    await tab(page, "示範頁面 A").click();
+
+    await expect(heading(page, "示範頁面 A")).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(600);
+  });
+
   test("已載入過的頁籤不顯示載入中", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await signIn(page);

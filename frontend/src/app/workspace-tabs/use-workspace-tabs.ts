@@ -5,7 +5,7 @@
  * what components/app-shell draws. features/app-shell holds the rules; this
  * file only connects them to the router, the store and the translations.
  */
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useMatches, useNavigate, useNavigationType } from "react-router-dom";
 
 import type { ShellViewport, ShellWorkspaceTabs } from "@/components/app-shell/types";
@@ -81,17 +81,46 @@ function useReconcile(ownerId: string | null, effects: TabEffects): boolean {
   return judged;
 }
 
-/** design D7: once the active tab's page is on screen, scroll to where it was left. */
-function useScrollRestore(showPage: boolean, active: WorkspaceTab | undefined): void {
-  const restoredFor = useRef<string | null>(null);
+/**
+ * design D7: keeps the active page's scroll position while it is on screen
+ * (a passive listener, ignored while the page is hidden, so the browser's
+ * clamping of a shorter page is never recorded), and restores a position
+ * whenever a page comes on screen: the tab's remembered one when another tab
+ * became active, the live one when the same tab comes back (a refused open
+ * or an in-tab change redrew it).
+ */
+function useScrollKeeping(
+  showPage: boolean,
+  active: WorkspaceTab | undefined,
+  liveScrollY: { current: number },
+): void {
+  const onScreen = useRef(false);
+  const shownId = useRef<string | null>(null);
+
+  useEffect(() => {
+    const onScroll = () => {
+      if (onScreen.current) liveScrollY.current = window.scrollY;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [liveScrollY]);
+
   useLayoutEffect(() => {
-    if (!showPage || active === undefined || restoredFor.current === active.id) return;
-    restoredFor.current = active.id;
-    const y = active.scrollY;
+    if (!showPage || active === undefined) {
+      onScreen.current = false;
+      return;
+    }
+    if (onScreen.current && shownId.current === active.id) return;
+    const y = shownId.current === active.id ? liveScrollY.current : active.scrollY;
+    shownId.current = active.id;
+    onScreen.current = true;
+    liveScrollY.current = y;
     requestAnimationFrame(() => {
       window.scrollTo(0, y);
     });
-  }, [showPage, active]);
+  }, [showPage, active, liveScrollY]);
 }
 
 /** The tab keys' handlers (design D8): switch by position, close the active tab, reopen. */
@@ -129,7 +158,8 @@ export function useWorkspaceTabs(
     setOverviewOpen(false);
     closeDialogs();
   }, [closeDialogs]);
-  const effects = useTabEffects({ closeOverlays });
+  const liveScrollY = useRef(0);
+  const effects = useTabEffects({ closeOverlays, liveScrollY });
   const judged = useReconcile(ownerId, effects);
   const declared = readWorkspaceTabDeclaration(useMatches().map((match) => match.handle)) !== null;
 
@@ -139,7 +169,7 @@ export function useWorkspaceTabs(
   // declaration (none should exist; the router test fails on one) draws as is.
   const showPage = judged && (!declared || (active !== undefined && active.url === url));
   const empty = judged && declared && snapshot.state.activeId === null;
-  useScrollRestore(showPage, active);
+  useScrollKeeping(showPage, active, liveScrollY);
   usePendingFocus(effects, `${url} ${String(snapshot.state.activeId)} ${String(empty)}`);
 
   const actions = useTabActions({ effects, snapshot, inStep: showPage, viewport, closeOverview });

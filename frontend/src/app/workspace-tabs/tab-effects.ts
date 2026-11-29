@@ -50,6 +50,12 @@ function elementFor(target: ShellFocusTarget): HTMLElement | null {
 export interface TabEffectsOptions {
   /** Closes the overview menu and any shell dialog before a notice shows (UXC-07). */
   closeOverlays: () => void;
+  /**
+   * The active page's last scroll position, kept while it is on screen. By the
+   * time a location change is judged the old page is gone and the browser has
+   * clamped window.scrollY, so the tab being left is recorded from this.
+   */
+  liveScrollY: { current: number };
 }
 
 /** The effect helpers. */
@@ -91,7 +97,7 @@ export function usePendingFocus(effects: TabEffects, tick: string): void {
 }
 
 /** The effect helpers; usePendingFocus applies the focus target. */
-export function useTabEffects({ closeOverlays }: TabEffectsOptions): TabEffects {
+export function useTabEffects({ closeOverlays, liveScrollY }: TabEffectsOptions): TabEffects {
   const navigate = useNavigate();
   const { t } = useTranslation("appShell");
   const expectedUrl = useRef<string | null>(null);
@@ -101,15 +107,18 @@ export function useTabEffects({ closeOverlays }: TabEffectsOptions): TabEffects 
     setPendingFocus(null);
   }, []);
 
-  const commit = useCallback((next: WorkspaceTabsState) => {
-    const { state } = getWorkspaceTabsSnapshot();
-    const leaving = state.activeId;
-    const withScroll =
-      leaving !== null && next.activeId !== leaving
-        ? rememberScroll(next, leaving, window.scrollY)
-        : next;
-    if (withScroll !== state) commitWorkspaceTabs(withScroll);
-  }, []);
+  const commit = useCallback(
+    (next: WorkspaceTabsState) => {
+      const { state } = getWorkspaceTabsSnapshot();
+      const leaving = state.activeId;
+      const withScroll =
+        leaving !== null && next.activeId !== leaving
+          ? rememberScroll(next, leaving, liveScrollY.current)
+          : next;
+      if (withScroll !== state) commitWorkspaceTabs(withScroll);
+    },
+    [liveScrollY],
+  );
 
   const go = useCallback(
     (url: string | null) => {
