@@ -1,6 +1,7 @@
 // Regression tests for scripts/check-specs.mjs. Run: node --test scripts/tests/*.test.mjs
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -1368,4 +1369,216 @@ test("parseScenarioId keys an ID by page and numeric value", () => {
   assert.equal(parseScenarioId("01-01-S7"), null);
   assert.equal(parseScenarioId("01-01-s07"), null);
   assert.ok(SCENARIO_ID_RE.test("01-01-S00"), "S00 has the shape; the from-1 rule rejects it");
+});
+
+// --- issued IDs are append-only, checked against a git base (#820) ---
+
+const SCRIPT = join(import.meta.dirname, "..", "check-specs.mjs");
+const PAGE_0102 = "specs/01-user-management/02-user-new.mdx";
+
+const git = (cwd, ...args) =>
+  execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", ...args], {
+    cwd,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+// A throwaway repository whose one commit holds `before` under docs/; the
+// working tree is then rewritten to `after`, so HEAD is the base.
+function repoWith(before, after) {
+  const root = mkdtempSync(join(tmpdir(), "check-specs-git-"));
+  const write = (files) => {
+    for (const [path, content] of Object.entries(files)) {
+      const full = join(root, "docs", path);
+      mkdirSync(dirname(full), { recursive: true });
+      if (content === null) rmSync(full, { force: true });
+      else writeFileSync(full, content);
+    }
+  };
+  git(root, "init", "--quiet");
+  write(before);
+  git(root, "add", "-A");
+  git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "base");
+  write(after);
+  return root;
+}
+
+const withBase = (before, after, base = "HEAD") => {
+  const root = repoWith(before, after);
+  return checkDocs(join(root, "docs"), root, { base });
+};
+
+const idSpec = (rows, changelog = "") =>
+  spec({ 驗收標準: idTable(...rows), ...(changelog ? { 變更紀錄: changelog } : {}) });
+
+const NAMES = ["甲", "乙", "丙", "丁", "戊"];
+const issued = (...numbers) =>
+  numbers.map((n) => [`01-01-S${String(n).padStart(2, "0")}`, NAMES[n - 1] ?? `條目${n}`]);
+
+test("a new ID below the highest issued number is reported", () => {
+  const errors = withBase(
+    { [SPEC]: idSpec(issued(1, 2, 4, 5)) },
+    { [SPEC]: idSpec([...issued(1, 2, 4, 5), ["01-01-S03", "新條目"]]) },
+  ).join("\n");
+  assert.match(
+    errors,
+    /ID "01-01-S03" is new but not above 01-01-S05, the highest number this page has issued/,
+  );
+});
+
+test("a removed ID that the changelog does not mention is reported", () => {
+  const errors = withBase(
+    { [SPEC]: idSpec(issued(1, 2, 3)) },
+    { [SPEC]: idSpec(issued(1, 3)) },
+  ).join("\n");
+  assert.match(errors, /ID "01-01-S02" was removed; record its removal in ## 變更紀錄/);
+});
+
+test("a removed ID recorded in the changelog passes", () => {
+  assert.deepEqual(
+    withBase(
+      { [SPEC]: idSpec(issued(1, 2, 3)) },
+      {
+        [SPEC]: idSpec(
+          issued(1, 3),
+          "- 2026-11-29：刪除 `01-01-S02`（乙），規則已併入 01-01-S03。",
+        ),
+      },
+    ),
+    [],
+  );
+});
+
+test("a deleted top number recorded in the changelog cannot be issued again", () => {
+  const log = "- 2026-11-28：刪除 01-01-S05。";
+  const errors = withBase(
+    { [SPEC]: idSpec(issued(1, 2, 3, 4), log) },
+    { [SPEC]: idSpec([...issued(1, 2, 3, 4), ["01-01-S05", "重發的條目"]], log) },
+  ).join("\n");
+  assert.match(errors, /ID "01-01-S05" is new but not above 01-01-S05/);
+});
+
+test("a Scenario that changes its ID is reported", () => {
+  const errors = withBase(
+    { [SPEC]: idSpec([...issued(1, 2, 3), ["01-01-S04", "沒填密碼就送出"]]) },
+    { [SPEC]: idSpec([...issued(1, 2, 3), ["01-01-S05", "沒填密碼就送出"]], "刪除 01-01-S04") },
+  ).join("\n");
+  assert.match(
+    errors,
+    /Scenario "沒填密碼就送出" moved from 01-01-S04 to 01-01-S05; an issued ID never changes/,
+  );
+});
+
+test("renaming a Scenario under the same ID passes", () => {
+  assert.deepEqual(
+    withBase(
+      { [SPEC]: idSpec([...issued(1, 2, 3), ["01-01-S04", "沒填密碼就送出"]]) },
+      { [SPEC]: idSpec([...issued(1, 2, 3), ["01-01-S04", "密碼空白就送出"]]) },
+    ),
+    [],
+  );
+});
+
+test("adding the ID column for the first time accepts any backfill", () => {
+  assert.deepEqual(
+    withBase(
+      { [SPEC]: spec() },
+      {
+        [SPEC]: idSpec([
+          ["01-01-S01", "新增使用者"],
+          ["01-01-S02", "停用使用者"],
+        ]),
+      },
+    ),
+    [],
+  );
+});
+
+test("a page without an ID column in either version gets no append-only check", () => {
+  const two =
+    "| Scenario | Given | When | Then |\n| --- | --- | --- | --- |\n| 甲 | a | b | c |\n| 乙 | a | b | c |";
+  const one = "| Scenario | Given | When | Then |\n| --- | --- | --- | --- |\n| 甲 | a | b | c |";
+  assert.deepEqual(
+    withBase({ [PAGE_0102]: spec({ 驗收標準: two }) }, { [PAGE_0102]: spec({ 驗收標準: one }) }),
+    [],
+  );
+});
+
+test("a new spec page without an ID column is reported", () => {
+  const errors = withBase({ [SPEC]: idSpec(issued(1)) }, { [PAGE_0102]: spec() }).join("\n");
+  assert.match(errors, /02-user-new\.mdx:\d+: a new spec page starts with the ID column/);
+});
+
+test("a new spec page with an ID column passes", () => {
+  assert.deepEqual(
+    withBase(
+      { [SPEC]: idSpec(issued(1)) },
+      { [PAGE_0102]: spec({ 驗收標準: idTable(["01-02-S01", "甲"]) }) },
+    ),
+    [],
+  );
+});
+
+const run = (cwd, ...args) =>
+  spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: "utf8" });
+
+test("without --base the append-only rules are said to be unchecked", () => {
+  const root = repoWith({ [SPEC]: idSpec(issued(1, 2)) }, {});
+  const notes = [];
+  assert.deepEqual(checkDocs(join(root, "docs"), root, { notes }), []);
+  assert.deepEqual(notes, ["check-specs: append-only rules not checked (no --base)"]);
+  const out = run(root, "docs");
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.stdout, /^check-specs: append-only rules not checked \(no --base\)$/m);
+});
+
+test("without --base and without any ID column nothing extra is printed", () => {
+  const root = repoWith({ [SPEC]: spec() }, {});
+  const out = run(root, "docs");
+  assert.equal(out.status, 0, out.stderr);
+  assert.doesNotMatch(out.stdout, /not checked/);
+});
+
+test("with --base the unchecked line is not printed", () => {
+  const root = repoWith({ [SPEC]: idSpec(issued(1, 2)) }, {});
+  const out = run(root, "docs", "--base", "HEAD");
+  assert.equal(out.status, 0, out.stderr);
+  assert.doesNotMatch(out.stdout, /not checked/);
+  assert.match(out.stdout, /check-specs: docs OK/);
+});
+
+test("a base that is not a commit exits 2 and says so", () => {
+  const root = repoWith({ [SPEC]: idSpec(issued(1, 2)) }, {});
+  const out = run(root, "docs", "--base", "no-such-ref");
+  assert.equal(out.status, 2);
+  assert.match(out.stderr, /base ref no-such-ref is not a commit/);
+  assert.throws(
+    () => checkDocs(join(root, "docs"), root, { base: "no-such-ref" }),
+    /base ref no-such-ref is not a commit/,
+  );
+});
+
+test("a stray -- before --base is skipped and the base is still used", () => {
+  const root = repoWith({ [SPEC]: idSpec(issued(1, 2, 3)) }, { [SPEC]: idSpec(issued(1, 3)) });
+  for (const args of [
+    ["docs", "--", "--base", "HEAD"],
+    ["--", "docs", "--base", "HEAD"],
+    ["docs", "--base", "HEAD"],
+  ]) {
+    const out = run(root, ...args);
+    assert.equal(out.status, 1, `${args.join(" ")}: ${out.stderr}`);
+    assert.match(out.stderr, /ID "01-01-S02" was removed/, args.join(" "));
+  }
+});
+
+test("other unknown arguments are still usage errors", () => {
+  const root = repoWith({ [SPEC]: spec() }, {});
+  for (const args of [
+    ["docs", "--bogus"],
+    ["docs", "--base"],
+    ["docs", "other-dir"],
+  ]) {
+    const out = run(root, ...args);
+    assert.equal(out.status, 2, `${args.join(" ")}: ${out.stdout}${out.stderr}`);
+  }
 });
