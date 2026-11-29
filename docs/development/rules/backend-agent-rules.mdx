@@ -4,7 +4,7 @@ description: '後端的分層與允許 import、docstring 與指令、session �
 category: '開發說明'
 tags: [開發說明, Agent, 規範, 後端]
 createdAt: '2026-11-10'
-updatedAt: '2026-11-29'
+updatedAt: '2026-11-30'
 ---
 
 # 後端開發規範
@@ -13,7 +13,7 @@ updatedAt: '2026-11-29'
 跨領域的規範（先搜尋再新增、最小變更、衝突處理等）在 [agent-rules.mdx](agent-rules.mdx)，技術選型與 ADR 效力在 [architecture.mdx](../architecture.mdx)。
 後端落實 [R1](agent-rules.mdx#r1-先搜尋再新增) 時，新增 helper、util、常數、例外或依賴之前，先查 `app/core/` 的共用模組（清單見 [backend-modules.mdx 的 §`core/` 各模組](../../diagrams/architecture/backend-modules.mdx#core-各模組)）與相鄰模組；這一條靠人工／獨立審查，沒有自動檢查。
 
-**`backend/` 已存在，但只有 B1、B2、B6、B7、B11 與 B12 的一部分檢查在 CI 跑**（job 與指令寫在各條的「檢查方式」；B7 含資料庫表與欄位說明的覆蓋檢查）；B12 已建置的只有寄信、Google OIDC、對外 HTTP 客戶端三項入口契約、兩條跨模組契約與兩條寄信入口的依賴方向契約，其餘四項仍標「待建置」；B8 與上面 R1 的後端落點靠人工／獨立審查，B13 與其餘各條仍標「待建置」（B13 目前由 code-reviewer 審查）。標「待建置」就是字面意思：那些檢查還沒有寫，**不得因為這份文件存在就宣稱架構已被強制**。
+**`backend/` 已存在，但只有 B1、B2、B6、B7、B11 與 B12 的一部分檢查在 CI 跑**（job 與指令寫在各條的「檢查方式」；B7 含資料庫表與欄位說明的覆蓋檢查）；B12 已建置的只有寄信、Google OIDC、對外 HTTP 客戶端三項入口契約、兩條跨模組契約與兩條寄信入口的依賴方向契約，其餘四項仍標「待建置」；B8、B13 與上面 R1 的後端落點靠人工／獨立審查（B13 的機械檢查待建置），其餘各條仍標「待建置」。標「待建置」就是字面意思：那些檢查還沒有寫，**不得因為這份文件存在就宣稱架構已被強制**。
 
 每條規範的反例與檢查方式收在摺疊區塊，預設收起；適用路徑、禁止、正例與例外在表裡。
 
@@ -266,7 +266,7 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 
 :::note{title="B13 的反例與檢查方式" collapsible}
 - **反例**：service 內直接 `int(time.time())` 判斷到期，測試無法控制時間；各 model 檔案各自定義 `_utc_now` 給 `default=`
-- **檢查方式**：**待建置**，目前由 code-reviewer 審查。尚未有機械檢查，不得宣稱已被強制
+- **檢查方式**：**人工／獨立審查**，由 code-reviewer 審查。機械檢查待建置，不得宣稱已被強制
 :::
 
 ## 附錄：刻意不採用的來源條文
@@ -300,7 +300,7 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 | B10 | `AGENTS.md` 硬性規則 8（祕密只從環境變數）與硬性規則 9（輸入驗證）；ADR-035 Google SSO 可選；寄信降級的維護者裁定（見[決策紀錄](#決策紀錄)）。「自行印出密碼或重設連結」是要防的，降級的做法未決時不自己決定 |
 | B11 | issue [#561](https://github.com/label-suite/label-suite/issues/561)、Epic [#560](https://github.com/label-suite/label-suite/issues/560)；`clarification.md` Q1（與「不採用機械行數門檻」並存）、Q5（檔案行數 400 與例外表）、Q6（複雜度 10、敘述 30、分支 10）、Q7（`alembic/versions/` 例外）、T2。不是來自參考來源，而是本 repo 維護者裁定 |
 | B12 | issue [#563](https://github.com/label-suite/label-suite/issues/563)、Epic [#560](https://github.com/label-suite/label-suite/issues/560)；[ADR-003 的 D3](../adr/003-backend-architecture.mdx#d3-後端採模組內分層)（業務模組之間不互相 import）、[D12](../adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式) 與 [D13](../adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)（跨模組的放行形式、寫入的 commit、import 寫法、稽核紀錄放在 core）、[ADR-004 的 D3](../adr/004-auth-and-security.mdx#d3-csrf-用綁定-session-的-double-submit-token) 與 D4（CSRF、Google SSO）、[ADR-008 的 D3](../adr/008-deployment-and-operations.mdx#d3-寄信用-resend沒設-key-時把連結印到-log)（寄信）；[security-agent-rules.mdx](security-agent-rules.mdx) 的 S1、S2；B3；`clarification.md` Q1 至 Q10。不是來自參考來源，而是本 repo 維護者裁定 |
-| B13 | issue [#809](https://github.com/label-suite/label-suite/issues/809)；[agent-rules.mdx](agent-rules.mdx) 的 R1、R4；前端 [F10](frontend-agent-rules.mdx#f10-日期時區與可測的時鐘)；`clarification.md` Q1（單調計時列為例外）、Q5（編號與適用範圍）、Q6（檢查方式待建置）。不是來自參考來源，而是本 repo 維護者裁定 |
+| B13 | issue [#809](https://github.com/label-suite/label-suite/issues/809)；[agent-rules.mdx](agent-rules.mdx) 的 R1、R4；前端 [F10](frontend-agent-rules.mdx#f10-日期時區與可測的時鐘)；[`clarification.md`](../../../openspec/changes/archive/2026-11-29-utc-clock/clarification.md) Q1（單調計時列為例外，例外列的理由也出自這一題）、Q5（編號與適用範圍）、Q6（不加機械檢查，由 code-reviewer 審查）。不是來自參考來源，而是本 repo 維護者裁定 |
 
 ### 原始 repo（`singyichen/label-suite`）
 
@@ -376,3 +376,4 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 | 2026-11-28 | 寄信 task 對 B9 的「結果寫進資料庫」「只傳識別資訊」「重查權限」三項例外（[B9](#b9-celery-的界線)） | —（B9 原本沒有例外） | [#756](https://github.com/label-suite/label-suite/issues/756)；email-celery-worker clarification Q3 |
 | 2026-11-28 | B12 的例外改寫成兩個入口 `app/oidc/` 與 `app/mail/`，新增兩條寄信入口的依賴方向契約；清單仍為七項，`app/mail/` 直接用 `httpx` 列為允許（[B12](#b12-單一入口)） | 「今天 `backend/app/` 沒有任何入口」 | [#756](https://github.com/label-suite/label-suite/issues/756)；email-celery-worker clarification P2、Q7 |
 | 2026-11-28 | 新增 B13：後端牆上時間只經 `app.core.clock.utc_now`，要判斷時間的 service 注入 `clock`，單調計時列為例外；檢查方式待建置，目前由 code-reviewer 審查 | 後端沒有取得現在時間的單一入口，各處各自呼叫 | [#809](https://github.com/label-suite/label-suite/issues/809)（維護者 2026-11-28 於 #809 裁定新增此規則） |
+| 2026-11-30 | B13 的檢查方式歸入人工／獨立審查（由 code-reviewer 審查，機械檢查待建置），與 B8 和 R1 的後端落點同一類；規則內容不變（[B13](#b13-可測的時鐘)） | 「檢查方式待建置，目前由 code-reviewer 審查」與 B8、R1 分在不同類 | [#849](https://github.com/label-suite/label-suite/issues/849) |
