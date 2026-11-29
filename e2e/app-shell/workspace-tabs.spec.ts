@@ -676,13 +676,21 @@ test.describe("access lost while away", () => {
     await expect(tab(page, `詳情 ${NEWS}`)).toBeVisible();
   });
 
-  /** Revokes T-1001, asks for a background restore after 2 seconds, and returns to the blocked tab. */
+  /**
+   * How long the background restore waits. Long enough that the re-check on
+   * switching back always runs before it, even on a slow machine.
+   */
+  const RESTORE_SECONDS = 8;
+  /** How long after the restore the blocked screen must still be there. */
+  const HOLD_AFTER_RESTORE_MS = 2000;
+
+  /** Revokes T-1001, asks for a background restore, and returns to the blocked tab. */
   async function blockedWithRestorePending(page: Page): Promise<number> {
     await openCatalog(page);
     await fromCatalog(page, "任務詳情", "T-1001");
     await expect(heading(page, `任務詳情 ${NEWS}`)).toBeVisible();
     await control(page, "收回權限", "T-1001");
-    await page.getByLabel("秒數 T-1001").fill("2");
+    await page.getByLabel("秒數 T-1001").fill(String(RESTORE_SECONDS));
     await page.getByRole("button", { name: "秒後在背景恢復 T-1001" }).click();
     const asked = Date.now();
     await tab(page, `詳情 ${NEWS}`).click();
@@ -690,20 +698,25 @@ test.describe("access lost while away", () => {
     return asked;
   }
 
-  /** Waits until well after the restore, failing at once if the blocked screen goes away. */
+  /**
+   * Waits until the restore has fired and a margin has passed, failing as
+   * soon as the blocked screen goes away. The threshold follows the delay.
+   */
   async function expectStillBlockedAfterRestore(page: Page, asked: number): Promise<void> {
+    const until = RESTORE_SECONDS * 1000 + HOLD_AFTER_RESTORE_MS;
     await expect
       .poll(
         async () => {
           if (!(await heading(page, "無權限檢視此任務").isVisible())) return "gone";
-          return Date.now() - asked > 4000 ? "held" : "waiting";
+          return Date.now() - asked > until ? "held" : "waiting";
         },
-        { timeout: 15_000, intervals: [250] },
+        { timeout: until + 10_000, intervals: [250] },
       )
       .toBe("held");
   }
 
   test("不主動推播權限變更", async ({ page }) => {
+    test.slow();
     await page.setViewportSize(DESKTOP);
     await signIn(page);
     const asked = await blockedWithRestorePending(page);
@@ -717,6 +730,7 @@ test.describe("access lost while away", () => {
   });
 
   test("視窗回焦時不重新檢查", async ({ page }) => {
+    test.slow();
     await page.setViewportSize(DESKTOP);
     await signIn(page);
     const asked = await blockedWithRestorePending(page);
