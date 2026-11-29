@@ -129,7 +129,7 @@ test.describe("signed-out visitors", () => {
 });
 
 test.describe("signed-in visitors", () => {
-  test("已登入的人開登入頁直接進儀表板 / 兩種路由共用同一次查詢", async ({ page }) => {
+  test("[01-01-S44] 已登入的人開登入頁直接進儀表板 / 兩種路由共用同一次查詢", async ({ page }) => {
     const account = createAccount();
     await signIn(page, account);
     const queries = countFinished(page, "GET", CURRENT);

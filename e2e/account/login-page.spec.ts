@@ -74,7 +74,7 @@ async function holdSignIn(page: Page) {
 }
 
 test.describe("entrances", () => {
-  test("登入頁顯示完整的登入入口", async ({ page }) => {
+  test("[01-01-S01] 登入頁顯示完整的登入入口", async ({ page }) => {
     await stubAuthOptions(page, { selfRegistrationEnabled: true, googleEnabled: true });
     await page.goto(LOGIN_PATH);
     const region = card(page);
@@ -107,7 +107,7 @@ test.describe("entrances", () => {
     await expect(page.getByRole("checkbox")).toHaveCount(0);
   });
 
-  test("沒有設定寄信服務時登入頁不顯示前往註冊", async ({ page }) => {
+  test("[01-01-S40] 沒有設定寄信服務時登入頁不顯示前往註冊", async ({ page }) => {
     await stubAuthOptions(page, { selfRegistrationEnabled: false, googleEnabled: true });
     await page.goto(LOGIN_PATH);
     const region = card(page);
@@ -124,7 +124,7 @@ test.describe("entrances", () => {
     }
   });
 
-  test("沒有設定 Google 登入時登入頁不顯示 Google 入口", async ({ page }) => {
+  test("[01-01-S25] 沒有設定 Google 登入時登入頁不顯示 Google 入口", async ({ page }) => {
     await stubAuthOptions(page, { selfRegistrationEnabled: false, googleEnabled: false });
     await page.goto(LOGIN_PATH);
     const region = card(page);
@@ -184,7 +184,7 @@ test.describe("the real deployment's entrances (nothing intercepted)", () => {
     });
   }
 
-  test("點前往註冊", async ({ page }) => {
+  test("[01-01-S41] 點前往註冊", async ({ page }) => {
     await page.goto(LOGIN_PATH);
     await card(page).getByRole("link", { name: "前往註冊" }).click();
     await expect(page).toHaveURL(pathIs(REGISTER_PATH));
@@ -200,7 +200,9 @@ test.describe("the real deployment's entrances (nothing intercepted)", () => {
     }
   });
 
-  test("切換語言後到註冊頁仍是同一種語言 / 從註冊頁回到登入頁仍是同一種語言", async ({ page }) => {
+  test("[01-01-S34][01-01-S35] 切換語言後到註冊頁仍是同一種語言 / 從註冊頁回到登入頁仍是同一種語言", async ({
+    page,
+  }) => {
     await page.goto(LOGIN_PATH);
     await page.getByRole("button", { name: /ZH/ }).click();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -219,7 +221,7 @@ test.describe("the real deployment's entrances (nothing intercepted)", () => {
 });
 
 test.describe("required fields", () => {
-  test("沒填 Email 就送出", async ({ page }) => {
+  test("[01-01-S03] 沒填 Email 就送出", async ({ page }) => {
     const signIns = countSignIns(page);
     await page.goto(LOGIN_PATH);
     const f = form(page);
@@ -231,7 +233,7 @@ test.describe("required fields", () => {
     expect(signIns()).toBe(0);
   });
 
-  test("沒填密碼就送出", async ({ page }) => {
+  test("[01-01-S04] 沒填密碼就送出", async ({ page }) => {
     const signIns = countSignIns(page);
     await page.goto(LOGIN_PATH);
     const f = form(page);
@@ -243,7 +245,7 @@ test.describe("required fields", () => {
     expect(signIns()).toBe(0);
   });
 
-  test("兩欄都沒填", async ({ page }) => {
+  test("[01-01-S05] 兩欄都沒填", async ({ page }) => {
     await page.goto(LOGIN_PATH);
     const f = form(page);
     await f.submit.click();
@@ -251,7 +253,7 @@ test.describe("required fields", () => {
     await expect(f.secret).toHaveAccessibleDescription("請輸入密碼");
   });
 
-  test("只填空白字元的 Email", async ({ page }) => {
+  test("[01-01-S06] 只填空白字元的 Email", async ({ page }) => {
     const signIns = countSignIns(page);
     await page.goto(LOGIN_PATH);
     const f = form(page);
@@ -262,7 +264,7 @@ test.describe("required fields", () => {
     expect(signIns()).toBe(0);
   });
 
-  test("重新輸入就清掉錯誤", async ({ page }) => {
+  test("[01-01-S07] 重新輸入就清掉錯誤", async ({ page }) => {
     await page.goto(LOGIN_PATH);
     const f = form(page);
     await f.submit.click();
@@ -274,7 +276,9 @@ test.describe("required fields", () => {
 });
 
 test.describe("sign-in failures", () => {
-  test("失敗時不清空已填的內容 + 改在任一欄輸入就收起失敗訊息", async ({ page }) => {
+  test("[01-01-S11][01-01-S30] 失敗時不清空已填的內容 + 改在任一欄輸入就收起失敗訊息", async ({
+    page,
+  }) => {
     const account = createAccount();
     await page.goto(LOGIN_PATH);
     const f = form(page);
@@ -290,7 +294,7 @@ test.describe("sign-in failures", () => {
     await expect(banner).toHaveCount(0);
   });
 
-  test("錯誤後再送出成功", async ({ page }) => {
+  test("[01-01-S42] 錯誤後再送出成功", async ({ page }) => {
     const account = createAccount();
     await page.goto(LOGIN_PATH);
     const f = form(page);
@@ -307,7 +311,7 @@ test.describe("sign-in failures", () => {
     await expect(page).toHaveURL(pathIs(LANDING_PATH));
   });
 
-  test("送出後平台沒有回應 (connection refused)", async ({ page }) => {
+  test("[01-01-S43] 送出後平台沒有回應 (connection refused)", async ({ page }) => {
     await page.route(`**${SESSIONS}`, (route) => route.abort("connectionrefused"));
     await page.goto(LOGIN_PATH);
     const f = form(page);
@@ -320,7 +324,7 @@ test.describe("sign-in failures", () => {
     await expect(f.submit).toBeEnabled();
   });
 
-  test("送出後平台沒有回應 (English)", async ({ page }) => {
+  test("[01-01-S43] 送出後平台沒有回應 (English)", async ({ page }) => {
     await page.addInitScript(() => window.localStorage.setItem("labelsuite.lang", "en"));
     await page.route(`**${SESSIONS}`, (route) => route.abort("timedout"));
     await page.goto(LOGIN_PATH);
@@ -345,7 +349,7 @@ test.describe("sign-in failures", () => {
 });
 
 test.describe("while submitting", () => {
-  test("送出中點語言切換沒反應", async ({ page }) => {
+  test("[01-01-S12] 送出中點語言切換沒反應", async ({ page }) => {
     await page.goto(LOGIN_PATH);
     const f = form(page);
     await f.email.fill("someone@example.com");
@@ -361,7 +365,7 @@ test.describe("while submitting", () => {
     await expect(page.getByRole("alert")).toHaveText("帳號或密碼錯誤，請再試一次");
   });
 
-  test("送出中點底部連結沒反應", async ({ page }) => {
+  test("[01-01-S13] 送出中點底部連結沒反應", async ({ page }) => {
     await stubAuthOptions(page, { selfRegistrationEnabled: true, googleEnabled: true });
     await page.goto(LOGIN_PATH);
     const f = form(page);
@@ -385,7 +389,7 @@ test.describe("while submitting", () => {
     await expect(page).toHaveURL(pathIs(LOGIN_PATH));
   });
 
-  test("送出中重複點擊只送出一次", async ({ page }) => {
+  test("[01-01-S15] 送出中重複點擊只送出一次", async ({ page }) => {
     const account = createAccount();
     const signIns = countSignIns(page);
     // Counts changes of page. Dev-mode StrictMode runs <Navigate>'s effect
@@ -422,7 +426,7 @@ test.describe("while submitting", () => {
     expect(await page.evaluate(() => window.history.length)).toBe(historyBefore);
   });
 
-  test("送出中的進行中指示有名稱 (zh-TW)", async ({ page }) => {
+  test("[01-01-S14] 送出中的進行中指示有名稱 (zh-TW)", async ({ page }) => {
     await page.goto(LOGIN_PATH);
     const f = form(page);
     await f.email.fill("someone@example.com");
@@ -434,7 +438,7 @@ test.describe("while submitting", () => {
     await expect(page.getByRole("alert")).toBeVisible();
   });
 
-  test("送出中的進行中指示有名稱 (en)", async ({ page }) => {
+  test("[01-01-S14] 送出中的進行中指示有名稱 (en)", async ({ page }) => {
     await page.addInitScript(() => window.localStorage.setItem("labelsuite.lang", "en"));
     await page.goto(LOGIN_PATH);
     await page.getByLabel("Email").fill("someone@example.com");
@@ -448,7 +452,9 @@ test.describe("while submitting", () => {
 });
 
 test.describe("password visibility", () => {
-  test("密碼可切換顯示 / 密碼再點一次變回遮住 / 密碼顯示中切換語言", async ({ page }) => {
+  test("[01-01-S16][01-01-S17][01-01-S18] 密碼可切換顯示 / 密碼再點一次變回遮住 / 密碼顯示中切換語言", async ({
+    page,
+  }) => {
     await page.goto(LOGIN_PATH);
     const secret = form(page).secret;
     await secret.fill("abc123");
@@ -471,7 +477,7 @@ test.describe("Google sign-in (Google answers stubbed; the real Google is never 
   const AUTHORIZE =
     "https://accounts.google.com/o/oauth2/v2/auth?state=s1&nonce=n1&code_challenge=c1&code_challenge_method=S256";
 
-  test("點 Google 帳號登入 / 快速連點 Google 按鈕", async ({ page }) => {
+  test("[01-01-S19][01-01-S47] 點 Google 帳號登入 / 快速連點 Google 按鈕", async ({ page }) => {
     await stubAuthOptions(page, { selfRegistrationEnabled: true, googleEnabled: true });
     let urlRequests = 0;
     await page.route("**/api/v1/google-authorization", async (route) => {
@@ -497,14 +503,14 @@ test.describe("Google sign-in (Google answers stubbed; the real Google is never 
 });
 
 test.describe("language switch", () => {
-  test("語言切換鈕只顯示代號 / 說明文字包含代號", async ({ page }) => {
+  test("[01-01-S02][01-01-S29] 語言切換鈕只顯示代號 / 說明文字包含代號", async ({ page }) => {
     await page.goto(LOGIN_PATH);
     const toggle = page.getByRole("button", { name: /ZH/ });
     await expect(toggle).toHaveText("ZH");
     await expect(toggle).toHaveAccessibleName(/ZH/);
   });
 
-  test("Google 按鈕的文字隨語言切換", async ({ page }) => {
+  test("[01-01-S31] Google 按鈕的文字隨語言切換", async ({ page }) => {
     await stubAuthOptions(page, { selfRegistrationEnabled: true, googleEnabled: true });
     await page.goto(LOGIN_PATH);
     await page.getByRole("button", { name: /ZH/ }).click();
@@ -512,7 +518,9 @@ test.describe("language switch", () => {
     await expect(google).toHaveText("Continue with Google");
   });
 
-  test("切換語言整頁即時更新 / 切換語言可以切回來 / 登入頁的瀏覽器標題", async ({ page }) => {
+  test("[01-01-S32][01-01-S33] 切換語言整頁即時更新 / 切換語言可以切回來 / 登入頁的瀏覽器標題", async ({
+    page,
+  }) => {
     await page.goto(LOGIN_PATH);
     await expect(page).toHaveTitle("Label Suite — 登入");
     await page.evaluate(() => {
@@ -538,7 +546,7 @@ test.describe("language switch", () => {
     await expect(page.getByRole("button", { name: "顯示密碼" })).toBeVisible();
   });
 
-  test("切換語言會清掉欄位錯誤", async ({ page }) => {
+  test("[01-01-S36] 切換語言會清掉欄位錯誤", async ({ page }) => {
     await page.goto(LOGIN_PATH);
     await form(page).submit.click();
     await expect(page.getByText("請輸入電子郵件")).toBeVisible();
@@ -557,7 +565,9 @@ test.describe("language switch", () => {
   });
 
   for (const stored of ["ja", "", "EN-us"]) {
-    test(`記住的語言值無效時用繁體中文 (${JSON.stringify(stored)})`, async ({ page }) => {
+    test(`[01-01-S38] 記住的語言值無效時用繁體中文 (${JSON.stringify(stored)})`, async ({
+      page,
+    }) => {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await page.addInitScript(
@@ -575,7 +585,7 @@ test.describe("language switch", () => {
 test.describe("first visit with an English browser", () => {
   test.use({ locale: "en-US" });
 
-  test("第一次來的人看到繁體中文", async ({ page }) => {
+  test("[01-01-S37] 第一次來的人看到繁體中文", async ({ page }) => {
     const seen = recordApiRequests(page);
     await page.goto(LOGIN_PATH);
     expect(await page.evaluate(() => navigator.language)).toBe("en-US");

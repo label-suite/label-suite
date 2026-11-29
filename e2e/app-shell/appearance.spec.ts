@@ -176,7 +176,7 @@ test("登出後登入頁沿用外觀", async ({ page }) => {
   expect(reloaded.log.every((value) => value === "dark")).toBe(true);
 });
 
-test("登入頁沿用已儲存的外觀", async ({ page }) => {
+test("[01-01-S48] 登入頁沿用已儲存的外觀", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto(LOGIN_PATH);
   await storeTheme(page, "dark");

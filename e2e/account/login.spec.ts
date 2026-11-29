@@ -26,7 +26,7 @@ function pathIs(pathname: string): RegExp {
   return new RegExp(`^[^?#]*${pathname.replaceAll("/", "\\/")}$`);
 }
 
-test("signs in, reaches the landing page and signs out", async ({ page }) => {
+test("[01-01-S08] signs in, reaches the landing page and signs out", async ({ page }) => {
   const account = readSeederAccount();
 
   await page.goto("/");
@@ -57,7 +57,7 @@ test("signs in, reaches the landing page and signs out", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("stays on the sign-in page after a wrong password", async ({ page }) => {
+test("[01-01-S09] stays on the sign-in page after a wrong password", async ({ page }) => {
   const account = readSeederAccount();
   await page.goto(LOGIN_PATH);
 
@@ -70,9 +70,9 @@ test("stays on the sign-in page after a wrong password", async ({ page }) => {
 
 /** The three widths of spec account-login, with the spec's window sizes. */
 const VIEWPORTS = [
-  { name: "desktop", width: 1280, height: 800 },
-  { name: "tablet", width: 768, height: 1024 },
-  { name: "phone", width: 375, height: 667 },
+  { name: "desktop", width: 1280, height: 800, tag: "[01-01-S49]" },
+  { name: "tablet", width: 768, height: 1024, tag: "[01-01-S50]" },
+  { name: "phone", width: 375, height: 667, tag: "[01-01-S51]" },
 ] as const;
 
 /** The header's controls. */
@@ -108,7 +108,7 @@ async function boxOf(locator: Locator, what: string) {
 }
 
 for (const viewport of VIEWPORTS) {
-  test(`the sign-in page works at ${viewport.name} width (${String(viewport.width)}×${String(viewport.height)})`, async ({
+  test(`${viewport.tag} the sign-in page works at ${viewport.name} width (${String(viewport.width)}×${String(viewport.height)})`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
