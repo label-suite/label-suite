@@ -4,7 +4,7 @@ description: '三層測試的範圍與生命週期、TDD、行為測試與自證
 category: '開發說明'
 tags: [開發說明, Agent, 規範, 測試]
 createdAt: '2026-11-10'
-updatedAt: '2026-11-28'
+updatedAt: '2026-11-29'
 ---
 
 # 測試與交付證據規範
@@ -12,7 +12,7 @@ updatedAt: '2026-11-28'
 本文說明測試與交付證據的十二條規範，由 `AGENTS.md` 的 Agent Rules Index 指過來；`AGENTS.md` 是規則本體，兩邊說法不同時以 `AGENTS.md` 為準，並回報給維護者。
 跨領域的規範在 [agent-rules.mdx](agent-rules.mdx)、後端在 [backend-agent-rules.mdx](backend-agent-rules.mdx)、授權與答案隔離在 [security-agent-rules.mdx](security-agent-rules.mdx)、API 契約在 [api-agent-rules.mdx](api-agent-rules.mdx)、前端在 [frontend-agent-rules.mdx](frontend-agent-rules.mdx)，這裡不重複。
 
-**`backend/`、`frontend/` 與 `e2e/` 都已存在，但在 CI 跑的只有 T1 的 e2e 位置檢查、T4 的雙資料庫兩輪（含資料庫表與欄位說明的覆蓋檢查）、測試替身邊界檢查與 harness 組裝比對、T6 的後端部分（與 T4 同一個測試替身邊界檢查）、T8 的固定等待與寫死主機埠號檢查、T9 七項 gate 中的六項，以及 T10 的「不得下降」**（job 與指令寫在各條的「檢查方式」）；T2 沒有機械檢查，其餘各條與上述各條沒建的部分（含 T6 的前端）仍標「待建置」。標「待建置」就是字面意思：**不得因為這份文件存在就宣稱測試或 gate 已經在跑**，因為本文件談的正是「怎麼證明事情做完了」。
+**`backend/`、`frontend/` 與 `e2e/` 都已存在，但在 CI 跑的只有 T1 的 e2e 位置檢查、T4 的雙資料庫兩輪（含資料庫表與欄位說明的覆蓋檢查）、測試替身邊界檢查與 harness 組裝比對、T6 的後端部分（與 T4 同一個測試替身邊界檢查）、T8 的固定等待與寫死主機埠號檢查、T9 七項 gate 中的六項，以及 T10 的「不得下降」**（job 與指令寫在各條的「檢查方式」）；T2 沒有機械檢查，其餘各條與上述各條沒建的部分（含 T6 的前端）仍標「待建置」。CI 另有 T3 的 Scenario 對照報告（`scenario-coverage` job），**它只報告、不是 gate**：發現再多也以 0 結束，只有輸入讀不懂時才失敗（見 T3 的檢查方式）。標「待建置」就是字面意思：**不得因為這份文件存在就宣稱測試或 gate 已經在跑**，因為本文件談的正是「怎麼證明事情做完了」。
 
 每條規範的反例與檢查方式收在摺疊區塊，預設收起；適用路徑、禁止、正例與例外在表裡。各條的來源在文末附錄。
 
@@ -71,12 +71,40 @@ updatedAt: '2026-11-28'
 | :--- | :--- |
 | **適用路徑** | 所有測試 |
 | **禁止** | 用「原始碼含有某個字串」、regex 或 AST 片段、函式簽章存在、設定鍵存在這類**自證測試**充當功能驗收；把架構或政策的靜態檢查混在功能測試裡而不標明；斷言實作細節（私有方法被呼叫幾次、內部狀態）；**快照測試**——它破了也沒有意圖，不能當行為驗收 |
-| **正例** | 斷言**可觀察的結果**：HTTP 回應的欄位值、資料庫裡那一列的內容、畫面上使用者看得到的文字與狀態、稽核事件有沒有寫進去。測試名稱**寫行為與預期**（「審核員刪任務回 403」）而不是實作細節；**一個測試只驗一件事**（一個邏輯行為一個斷言，共用 setup 時才合併成一個測試）。同一個 Scenario 跨層都有覆蓋時，**只有一層是主責**，其他層寫的是補充、**不能取代主責那一層**。架構與政策檢查**可以**用靜態分析，但要放在獨立的 lint 工作並**標成 lint**（例如「import 邊界 lint」），不計入功能驗收 |
+| **正例** | 斷言**可觀察的結果**：HTTP 回應的欄位值、資料庫裡那一列的內容、畫面上使用者看得到的文字與狀態、稽核事件有沒有寫進去。測試名稱**寫行為與預期**（「審核員刪任務回 403」）而不是實作細節；**一個測試只驗一件事**（一個邏輯行為一個斷言，共用 setup 時才合併成一個測試）。同一個 Scenario 跨層都有覆蓋時，**只有一層是主責**，其他層寫的是補充、**不能取代主責那一層**。完整驗證規格頁某條驗收標準 Then 的測試，在標題或 docstring 的字串開頭帶 Scenario ID 前綴 `[NN-NN-S<n>]`，三層同一種寫法（文法見下方摺疊區塊）；兩個以上位置都標了同一個 ID 時，**主責層由 repo 根目錄 `scenario-ledger.json` 該 ID 的 `owner` 記錄**，只驗一部分的補充測試不標。架構與政策檢查**可以**用靜態分析，但要放在獨立的 lint 工作並**標成 lint**（例如「import 邊界 lint」），不計入功能驗收 |
 | **例外** | 架構與政策的靜態檢查本身是合法且必要的（見 T9），只是不能冒充行為測試。生成產物的 drift 比對（[api-agent-rules.mdx](api-agent-rules.mdx) A5）同樣屬 lint 類 |
 
 :::note{title="T3 的反例與檢查方式" collapsible}
 - **反例**：`assert "credentials" in Path("frontend/src/api/mutator.ts").read_text()`（證明的是字串存在，不是 cookie 真的被送出）；`assert hasattr(service, "anonymize_user")`；把「每個 router 都有 `response_model=`」寫成一個 `test_api_contract` 放進功能測試的計數裡
-- **檢查方式**：**待建置**。可用命名與目錄把 lint 類與行為類分開（例如 `backend/tests/lint/`），讓計數與報表分得清楚；判斷某個測試是不是自證仍要靠審查
+- **檢查方式**：自證測試的區分**待建置**。可用命名與目錄把 lint 類與行為類分開（例如 `backend/tests/lint/`），讓計數與報表分得清楚；判斷某個測試是不是自證仍要靠審查。Scenario ID 的對照由 `scenario-coverage` job 執行 `node scripts/check-scenario-coverage.mjs` 印報告（沒對到、重複標註缺 `owner`、豁免失效等），印出報告就以 0 結束；`specs` job 的 `node scripts/check-scenario-coverage.mjs --check-input` 只在規格 ID、ledger 結構或測試位置讀不懂時失敗
+- **哪些測試要標**：只標完整驗證該條 Then 的測試，判斷靠實作角色與 `code-reviewer`
+:::
+
+:::note{title="T3 的 Scenario ID 前綴與 ledger" collapsible}
+前綴的文法：
+
+```text
+prefix  = tag { tag } SP title
+tag     = "[" page "-S" number "]"
+page    = 2DIGIT "-" 2DIGIT          ; 規格編號，例 01-01
+number  = 2*DIGIT                    ; 至少兩位，例 07、100
+```
+
+- **位置**：緊接在字串的開頭引號之後——Playwright 的 `test`／`test.describe` 標題、Vitest 的 `it`／`describe` 標題、pytest 測試函式 docstring 的 `"""` 之後
+- **並列**：一個測試涵蓋多條時寫成 `[01-01-S16][01-01-S17][01-01-S18] …`，標籤之間不留空白
+- **字面值**：每個 ID 都以完整字面值出現在原始碼裡，不得以運算組出（例如 `` `01-01-S${n}` ``），否則檢查器搜不到。迴圈每次驗同一條時，ID 寫在標題字面部分的開頭；每次驗不同條時，把每次的 ID 以字面值放進該 spec 檔自己的迭代資料（例如 `tag` 欄位），標題以 `${row.tag} ` 開頭；pytest 參數化把函式涵蓋的全部 ID 並列在 docstring 開頭，不放進 `pytest.param(id=…)`
+- **掃描範圍**：`backend/tests/unit`、`backend/tests/integration`、`frontend/src` 的測試檔與 `e2e` 的 spec 檔；寫在其他位置（標題中段、註解）的合格標籤不計入
+- **Vitest 元件測試**：目前只有 01-01 有 ID 欄，這段試跑期間 Vitest 元件測試一律不標，01-01 的主責層是 pytest 與 Playwright；日後某條只有 Vitest 涵蓋時再標
+
+`scenario-ledger.json` 只記例外，每筆有 `id` 與一句 `note`：
+
+| 情形 | 寫什麼 |
+| :--- | :--- |
+| 兩個以上位置都標了同一個 ID | `owner`：`unit`、`integration`、`e2e` 之一 |
+| 驗收標準移出本次、由另一張 issue 接手 | `status: "moved"` 與接手的 `issue` |
+| 驗收只部分驗證、由另一張 issue 補上 | `status: "partial"` 與接手的 `issue` |
+
+只有一個位置標註的 ID 不寫 `owner`。`moved`／`partial` 的豁免只在接手 issue 開著時有效；補上測試的那張 issue 移除對應的那一筆。
 :::
 
 ### T4 integration 的真實邊界
@@ -254,11 +282,11 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 | `createTestApp()` 的 `listen(0)`／`closeTestApp()` 生命週期修法 | scaffold `integration-test-http.md` 鐵律一、二 | NestJS 與 supertest 的框架細節，pytest 沒有對應問題，起草工作項明文不得逐字搬 |
 | Jest mock 佇列的 `rounds` 寫法 | duty-mate `jest-mock-queue.md` | 同上。它的**紀律**（紅燈原因未確認前不改實作）沿用在 T2 |
 | 診斷用的 `lsof` 埠號指紋與 `ps` 行程檢查 | scaffold `integration-test-http.md` 鐵律五、六 | 那是 Node 與 supertest 的臨時埠問題。「同時只跑一個共用 test DB 的行程」與「輸出先落檔」兩條原則沿用在 T5 |
-| `testing-ledger.yaml`、Scenario ID 格式與骨架產生器 | `trendlink/trendlink-portal` `testing-architecture.md` | 那是**工具**，要另開可追溯的 Issue。owner layer 的原則沿用在 T3 |
+| `[CAP-…-000]` Scenario ID 格式、骨架產生器與 `@signature` | `trendlink/trendlink-portal` `testing-architecture.md` | ID 改用本 repo 規格頁的 `NN-NN-S<n>`；骨架產生器與 `@signature` 是**工具**，不採用。同一份來源的 `testing-ledger.yaml` 採用輕量版：只借 owner layer 與 ledger 概念，見下方 trendlink-portal 來源對照 |
 
 ## 附錄：來源對照
 
-比對的版本：原始 repo `faf83356`、duty-mate `c53cc453`（`develop`）；scaffold 與 trendlink-portal 未記固定版本。
+比對的版本：原始 repo `faf83356`、duty-mate `c53cc453`（`develop`）；trendlink-portal 只有 `testing-ledger.yaml` 那一列記了查證版本（見該列），其餘列與 scaffold 未記固定版本。
 
 ### 各條規範的來源
 
@@ -266,7 +294,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 | :--- | :--- |
 | T1 | [architecture.mdx](../architecture.mdx) §測試分層（工具、範圍、位置、三層不重疊）**沿用**；ADR-009、012、034。**「用 Supertest 打 API 叫 integration，不叫 e2e」**來自 scaffold `testing.md` §測試名詞**沿用**（本 repo 換成 httpx）；原始 repo 的位置慣例**部分沿用**：後端 `tests/[module]/test_[file].py` 與 e2e `e2e/[module]/[page].spec.ts` **沿用**；**前端的 `src/[module]/__tests__/[file].test.tsx` 不採用**——本 repo 是與原始碼同目錄，見 [ADR-007 的 D3](../adr/007-testing-strategy.mdx#d3-前端測試與原始碼放同一個目錄) |
 | T2 | ADR-009 與 [architecture.mdx](../architecture.mdx)（TDD、測試與實作同一個 task）**沿用**；scaffold `testing.md` §TDD 的三步與「**測試紅了先判斷是測試缺陷還是實作缺陷，未確認前不改實作**」**沿用**；「不以測試數量代替驗收行為」是起草工作項的明文，本條照收 |
-| T3 | 起草工作項列的四種自證形式（source includes、regex／AST 片段、簽章、config key 存在），本條照收。**owner layer 的概念取自 `trendlink/trendlink-portal` 的 `.claude/rules/testing-architecture.md`**（每個 Scenario 只有一個主責層，其他層只能寫補充、不能取代），本文件沿用它的**原則**；它的 ledger 與骨架產生器是工具，要另開可追溯的 Issue，不在這份文件偷渡實作 |
+| T3 | 起草工作項列的四種自證形式（source includes、regex／AST 片段、簽章、config key 存在），本條照收。**owner layer 的概念取自 `trendlink/trendlink-portal` 的 `.claude/rules/testing-architecture.md`**（每個 Scenario 只有一個主責層，其他層只能寫補充、不能取代），本文件沿用它的**原則**；它的 `testing-ledger.yaml` 採用輕量版、骨架產生器不採用（見下方 trendlink-portal 來源對照）。Scenario ID 前綴與 `scenario-ledger.json` 是本 repo 的對照工具（見[決策紀錄](#決策紀錄)） |
 | T4 | 原始 repo `testing-backend.md` 的「**資料庫測試要用真的 test DB，不 mock ORM 層**」**沿用**；scaffold `integration-test-http.md` **鐵律三「harness 不得比 production 寬鬆」與鐵律四「真 test db、schema 以 migration 建立」沿用**（含「反向與外部替身不在此限」那句例外）；雙資料庫來自 ADR-024 與 [backend-agent-rules.mdx](backend-agent-rules.mdx) B6、B7。**它的 `AUTH_MODE=dev` 測試 token 不採用**，見上表。測試替身邊界檢查與組裝比對：issue [#562](https://github.com/label-suite/label-suite/issues/562)、Epic [#560](https://github.com/label-suite/label-suite/issues/560)；`clarification.md` Q1 至 Q9。不是來自參考來源，而是本 repo 維護者裁定 |
 | T5 | 原始 repo `testing-backend.md` 的 fixture 慣例**沿用**；scaffold `integration-test-http.md` 的**紀律沿用**（同時只跑一個共用 test DB 的行程、輸出先落檔再讀、`--detectOpenHandles` 綠燈不代表沒有 open handle、間歇性問題要能重現才算結案），**它的 NestJS 生命週期修法與 duty-mate 的 Jest 佇列修法都不逐字搬**，為起草工作項的明文 |
 | T6 | `AGENTS.md` 硬性規則 6（測試集答案不外露）與 8（祕密只從環境變數來）；ADR-013、ADR-035 與寄信降級的決定（見[決策紀錄](#決策紀錄)）；scaffold `testing.md` 的「web 端以 MSW handler 模擬 API（優先用 Orval 產生的 mock），**不 mock `fetch` 本身**」**沿用**；`trendlink/trendlink-portal` `testing-architecture.md` 的 **L2-contract 層**（決定性替身、不連真實第三方）**沿用原則**。「MSW 不代替真後端的授權驗證」是起草工作項的明文。後端的自我替換檢查與前端未納入：issue [#562](https://github.com/label-suite/label-suite/issues/562)、Epic [#560](https://github.com/label-suite/label-suite/issues/560)；`clarification.md` Q1 至 Q9（前端為 Q5，三種擋不住的寫法為 N5） |
@@ -321,7 +349,8 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 | :--- | :--- | :--- |
 | L1／L2／L2-contract／L3 分層與「**選能證明這個行為的最低層**」 | **沿用原則** | 本 repo 是三層（unit／integration／e2e），L2-contract 的「決定性替身、不連真實第三方」落在 T6 |
 | owner layer：每個 Scenario 只有一個主責層，其他層只能寫補充（`[ID+]`）**不能取代** | **沿用原則** | 成為 T3 |
-| `testing-ledger.yaml`、`[CAP-…-000]` ID 格式、骨架產生器與 `@signature` | **不採用** | 工具，見上方「刻意不採用的來源條文」 |
+| `testing-ledger.yaml`：每個 Scenario ID 一筆 `ownerLayer`，只記歸屬、不記通過與否 | **採用輕量版：只借 owner layer 與 ledger 概念** | 成為 T3 的 `scenario-ledger.json`：只記例外（兩個以上位置都標註時的 `owner`、`moved`／`partial` 豁免），不是每個 ID 一筆；補充測試不標，不採用 `[ID+]`。查證版本：`main` `fed7ecd61a798690930302f0a35ce4b9de2362d2`，查證日 2026-11-29（`testing-ledger.yaml`、`tools/testing/ledger.ts`、`.claude/rules/testing-architecture.md`） |
+| `[CAP-…-000]` ID 格式、骨架產生器與 `@signature` | **不採用** | ID 改用 `NN-NN-S<n>`；骨架產生器是工具，見上方「刻意不採用的來源條文」 |
 | 禁止 `.only`／`.skip`／`xit`，ESLint 與 pre-commit 都擋 | **沿用** | 成為 T11 |
 | pre-commit 遇到「相關測試含 L2 而資料庫連不上」時擋下並提示，不默默略過 | **沿用** | 成為 T11 |
 | 「不用 `--no-verify` 繞過；真的要繞先說明理由」 | **沿用原則** | 與 T11 的「不得關掉規則讓 CI 變綠」同向；hook 的實作屬 T9 的 CI 與 hook 建置 |
@@ -356,3 +385,4 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 | 2026-11-26 | starter-kit 的 `hooks/` 六份腳本與 `settings-snippet.json` 不納入來源對照：它是維護者本機的參考資料，不在 repo 裡，也無法重現 | 原 §待決 第 1 列「要不要納入來源對照」 | [#689](https://github.com/label-suite/label-suite/issues/689) |
 | 2026-11-26 | 關鍵路徑 90% 分支覆蓋先建「認證」「授權與權限檢查」兩項，清單在 `critical-coverage.json`、檢查在 `scripts/check-critical-coverage.mjs`，跑在 `coverage` job；其餘三項仍未建（[T9](#t9-開發前要落實的自動-gate)、[T10](#t10-覆蓋率)） | T9、T10 的「五項關鍵路徑的 90% 分支覆蓋沒有建」 | [#719 留言](https://github.com/label-suite/label-suite/issues/719#issuecomment-7187190476) |
 | 2026-11-28 | 資料庫表與欄位說明的覆蓋檢查列入已建置：它是現有雙資料庫兩輪裡的 pytest 測試，T9 的 gate 表維持原樣 | 該檢查原本不在已建置清單，也沒有說明歸哪一列 gate | [#822](https://github.com/label-suite/label-suite/issues/822) |
+| 2026-11-29 | 測試以 `[NN-NN-S<n>]` 前綴標出完整驗證的驗收標準，主責層由 `scenario-ledger.json` 的 `owner` 記錄，01-01 試跑期間 Vitest 元件測試不標；trendlink-portal 的 `testing-ledger.yaml` 改為採用輕量版，查證版本 `fed7ecd6`（2026-11-29）；Scenario 對照報告只報告、不是 gate（[T3](#t3-測行為不測自己)） | 附錄把 `testing-ledger.yaml` 標為不採用、T3 來源寫「ledger 是工具，要另開可追溯的 Issue」 | [#820](https://github.com/label-suite/label-suite/issues/820)、[#813](https://github.com/label-suite/label-suite/issues/813) |

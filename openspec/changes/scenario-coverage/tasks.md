@@ -69,7 +69,7 @@
 
 ## 9. `testing-agent-rules.mdx`
 
-- [ ] 9.1 先以有權限的 `gh` 帳號重新讀 trendlink-portal（私有）`main` 的最新 commit，確認 `testing-ledger.yaml`、`tools/testing/ledger.ts` 的現況，記下 40 位 sha 與查證日期；讀不到就停下回報主 session，不沿用 sa 2026-11-29 的探查結果。再改 `docs/development/rules/testing-agent-rules.mdx`：附錄「刻意不採用的來源條文」表與 trendlink-portal 來源對照表中 `testing-ledger.yaml` 的那兩列（現為第 257、324 行，以檔案實際位置為準）由「不採用」改為「採用輕量版：只借 owner layer 與 ledger 概念」，ID 格式改為本專案的 `NN-NN-S<n>`，骨架產生器與 `@signature` 仍不採用，附 sha 與日期；T3 補「主責層由 `scenario-ledger.json` 的 `owner` 記錄」與前綴寫法（三層同一種、字串開頭、可並列、不得以運算組出）；文首 CI 檢查清單加對照報告，寫明它只報告、不是 gate；文件結尾決策紀錄加一列（design D12；clarification Q14）。驗證：`specs/scenario-coverage`「附錄改為採用輕量版」成立；`pnpm check:specs` 通過；不在本機建置 NoteCraft，以 CI `docs-site` job 為證據 [@technical-writer]
+- [x] 9.1 先以有權限的 `gh` 帳號重新讀 trendlink-portal（私有）`main` 的最新 commit，確認 `testing-ledger.yaml`、`tools/testing/ledger.ts` 的現況，記下 40 位 sha 與查證日期；讀不到就停下回報主 session，不沿用 sa 2026-11-29 的探查結果。再改 `docs/development/rules/testing-agent-rules.mdx`：附錄「刻意不採用的來源條文」表與 trendlink-portal 來源對照表中 `testing-ledger.yaml` 的那兩列（現為第 257、324 行，以檔案實際位置為準）由「不採用」改為「採用輕量版：只借 owner layer 與 ledger 概念」，ID 格式改為本專案的 `NN-NN-S<n>`，骨架產生器與 `@signature` 仍不採用，附 sha 與日期；T3 補「主責層由 `scenario-ledger.json` 的 `owner` 記錄」與前綴寫法（三層同一種、字串開頭、可並列、不得以運算組出）；文首 CI 檢查清單加對照報告，寫明它只報告、不是 gate；文件結尾決策紀錄加一列（design D12；clarification Q14）。驗證：`specs/scenario-coverage`「附錄改為採用輕量版」成立；`pnpm check:specs` 通過；不在本機建置 NoteCraft，以 CI `docs-site` job 為證據 [@technical-writer]
 
 ## 10. 移交流程文件
 
