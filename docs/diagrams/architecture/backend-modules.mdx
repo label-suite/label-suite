@@ -4,7 +4,7 @@ description: 'main 上後端現在的樣子：每個業務模組的分層、Clas
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-11-29'
+updatedAt: '2026-11-30'
 ---
 
 # 後端模組與基礎建設
@@ -286,7 +286,7 @@ sequenceDiagram
 | :--- | :--- |
 | `__init__.py` | 對外唯一的 import 入口，re-export 下列各檔的公開名稱 |
 | `login.py` | `PasswordLoginService`、`LoginOptionsService`，與依賴工廠 `get_password_login_service`、`get_login_options_service` |
-| `google.py` | `GoogleLoginService`（建構子帶 `clock`，預設 `core.clock.utc_now`；`begin` 簽發流程到期時刻、讀流程時判斷是否過期都取自它，以整數秒比較，到期那一秒算過期；`complete` 的 `now` 只用於寫入資料庫的時間）、`GoogleAuthorization`、依賴工廠 `get_google_login_service` |
+| `google.py` | `GoogleLoginService`（建構子帶可注入的 `clock`，見下方摺疊區塊）、`GoogleAuthorization`、依賴工廠 `get_google_login_service` |
 | `session.py` | `SessionService`（含點驗證連結時撤銷這一台舊登入狀態的 `end_on_this_device`，以及 Google 自動連結與設定密碼成功時撤銷全部登入狀態的 `revoke_all`）、`SessionPolicy`、`SourceInfo`、`IssuedSession`、實作 `core.auth.PrincipalLoader` 的 `AccountPrincipalLoader`、`session_data`、`may_sign_in`、依賴工廠 `get_session_service` |
 | `registration.py` | `RegistrationService`（`submit`、`verify`）、`RegistrationPolicy`（連結有效期、再送出是否作廢舊連結、送出次數上限與時間窗、過期列保留期；作廢舊連結只接受真，有效期加保留期短於時間窗時建構就丟 `ValueError`）、依賴工廠 `get_registration_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`、以 `get_session_service` 取 `SessionService`，組好再注入；本身不拒絕，`PUBLIC_BASE_URL` 沒設時不組 `RegistrationMailComposer`，這時 `submit` 一開始就丟 `409`、什麼都不寫（設定層已保證有寄信服務時一定有設），`verify` 照常可用）與部署沒有寄信服務時丟 `409` 的依賴 `require_self_registration`。`submit` 的時間由呼叫端傳入；Email 已有帳號與沒有帳號兩條路做同樣的查詢、雜湊、計次、寫入與排信，只差組哪一封信；commit 之後才排信，排信失敗或回報沒有寄信服務時另開交易刪掉剛寫的那列並丟 `503`；開放中請求的部分唯一索引撞到時重做一次作廢與寫入，再撞到就往上丟（`500`）。`verify` 的時間同樣由呼叫端傳入，一筆交易做完使用連結、建帳號、作廢同一 Email 其餘未用的請求、以 `end_on_this_device` 撤銷這一台原本的登入狀態、開始新的登入狀態，最後 commit 一次；不讀 `mail_configured()`。連結不能用（查不到、條件式 `UPDATE` 沒搶到、那個 Email 已有帳號、`users.email` 唯一限制撞到）一律 rollback 後丟 `400`，這一台原本的登入狀態因此不動；已 commit 之後再送同一個權杖只會拿到 `400`，不重放登入狀態 |
 | `registration_mail.py` | `RegistrationMailComposer`：組驗證信與已有帳號說明信（都是中英雙語、`kind` 都是 `registration`）與信中連結；已有帳號說明信帶一條連到忘記密碼頁（`/account/forgot-password`）的連結，不帶 token；只組內容，寄送交給 `app.mail` |
@@ -295,6 +295,12 @@ sequenceDiagram
 | `password_link.py` | `PasswordLinkService`（`check`、`redeem`）與依賴工廠 `get_password_link_service`（以 `get_session_service` 取 `SessionService`）。`check` 只讀不寫、不 commit：權杖查得到、未用、未作廢、現在早於 `expires_at`，而且所屬帳號啟用且未匿名化，才回連結用途，否則丟 `400`。`redeem` 先在任何寫入之前雜湊新密碼（連結不能用時也雜湊），再於一筆交易做完：條件式 `UPDATE` 使用連結、確認帳號啟用且未匿名化、寫入新的密碼雜湊並把 `credential_version` 加一、作廢這個帳號其餘可用的連結（不分用途）、以 `revoke_all` 撤銷全部登入狀態，commit 一次；任何一步失敗（含連結不能用與撤銷登入狀態失敗）都先 rollback 再往上丟，連結不能用一律是 `400`，密碼、連結與登入狀態都不變。`SessionService`、`PasswordHasher` 與 `PasswordTokenRepository` 都由建構子注入（後兩者省略時自己建），測試因此能直接建構它、注入會失敗的協作者。兩種用途走同一段，只把用途交回給前端選文案，不讀 `mail_configured()` |
 | `seeder.py` | `SeederService`、`SeederCheck`、`SeederConflictError`（密碼規則改用 `core.passwords.password_meets_policy`）；只有初始化指令呼叫，見 [§Seeder 初始化指令](#seeder-初始化指令) |
 | `errors.py` | 十個繼承 `AppError` 的帳號錯誤，都不帶參數（`LinkUnusableError` 由自行註冊與設定密碼共用）；登入失敗的幾種原因共用同一個錯誤碼，不分是帳號不存在、密碼錯誤還是停用。碼與 HTTP 狀態見[錯誤碼](./error-codes.mdx#account) |
+
+:::note{title="Google 登入流程的時間取得（GoogleLoginService）" collapsible}
+- 建構子帶 `clock`，預設 `core.clock.utc_now`
+- `begin` 簽發流程到期時刻、讀流程時判斷是否過期，都取自 `clock`；以整數秒比較，到期那一秒算過期
+- `complete` 的 `now` 只用於寫入資料庫的時間
+:::
 
 ### 分層與類別
 
