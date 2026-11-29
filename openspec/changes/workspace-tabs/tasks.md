@@ -61,7 +61,7 @@
 
 ## 8. 整合驗證
 
-- [ ] 8.1 在乾淨的工作區依序執行並附上輸出：前端全套；前端契約漂移（Orval）以 0 結束，且 `git fetch origin main && git diff --exit-code origin/main...HEAD -- backend/ frontend/src/api/generated` 沒有差異（本 change 無 API 變更，`api-contract.md`）；元件重用指令以 0 結束、`design/system/components/toast.md` 與 `screen-inventory.md` 的「程式實作」都指向 `frontend/src/components/ui/toast.tsx`；完整 E2E 通過（含 `e2e/app-shell/workspace-tabs.spec.ts` 與 `sidebar.spec.ts`）；`pnpm check:specs` 通過；CI `semgrep` job 的三個步驟都以 0 結束；`grep -rn 'nosemgrep' frontend/ e2e/` 沒有本 change 新增的命中；`git stash list` 與開工前相同（儲存庫共用一份 stash 清單，開工前已有一筆 `feat/agent-hook-wiring` 的舊 stash，不是本 change 的；本 change 不得新增 stash）。不在本機或 worktree 執行 NoteCraft 建置，`docs-site` 以 PR 的 CI 結果為證 [@frontend-developer]
+- [x] 8.1 在乾淨的工作區依序執行並附上輸出：前端全套；前端契約漂移（Orval）以 0 結束，且 `git fetch origin main && git diff --exit-code origin/main...HEAD -- backend/ frontend/src/api/generated` 沒有差異（本 change 無 API 變更，`api-contract.md`）；元件重用指令以 0 結束、`design/system/components/toast.md` 與 `screen-inventory.md` 的「程式實作」都指向 `frontend/src/components/ui/toast.tsx`；完整 E2E 通過（含 `e2e/app-shell/workspace-tabs.spec.ts` 與 `sidebar.spec.ts`）；`pnpm check:specs` 通過；CI `semgrep` job 的三個步驟都以 0 結束；`grep -rn 'nosemgrep' frontend/ e2e/` 沒有本 change 新增的命中；`git stash list` 與開工前相同（儲存庫共用一份 stash 清單，開工前已有一筆 `feat/agent-hook-wiring` 的舊 stash，不是本 change 的；本 change 不得新增 stash）。不在本機或 worktree 執行 NoteCraft 建置，`docs-site` 以 PR 的 CI 結果為證 [@frontend-developer]
 
 ## Workflow follow-up
 
