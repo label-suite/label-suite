@@ -150,7 +150,7 @@
 
 ### Requirement: 測試以 Scenario ID 前綴標出涵蓋的驗收標準
 
-完整驗證某條驗收標準 Then 的測試 SHALL 在標題或說明的字串開頭帶 `[NN-NN-S<n>]`：Playwright 的 `test`／`test.describe` 標題、Vitest 的 `it`／`describe` 標題、pytest 測試函式 docstring，三層同一寫法；涵蓋多條時並列成 `[a][b]`，標籤之間不留空白。每個 ID MUST 以完整字面值出現在原始碼。對照檢查器 SHALL 只在 `backend/tests/unit`、`backend/tests/integration`、`frontend/src` 的測試檔與 `e2e` 的 spec 檔中，認定字串開頭引號後緊接的標籤。
+完整驗證某條驗收標準 Then 的測試 SHALL 在標題或說明的字串開頭帶 `[NN-NN-S<n>]`：Playwright 的 `test`／`test.describe` 標題、Vitest 的 `it`／`describe` 標題、pytest 測試函式 docstring，三層同一寫法；01-01 試跑期間 Vitest 元件測試不標，除非該條只有 Vitest 涵蓋；涵蓋多條時並列成 `[a][b]`，標籤之間不留空白。每個 ID MUST 以完整字面值出現在原始碼。對照檢查器 SHALL 只在 `backend/tests/unit`、`backend/tests/integration`、`frontend/src` 的測試檔與 `e2e` 的 spec 檔中，認定字串開頭引號後緊接的標籤。
 
 來源：issue #820 §任務項目 第 2 項；#813「維護者裁定（2026-11-28）」第 3 項；testing-agent-rules T1。
 

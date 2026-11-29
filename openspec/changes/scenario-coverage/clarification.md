@@ -95,6 +95,13 @@ Q1、Q12 由維護者 2026-11-29 以問答裁定；其餘 12 題為技術預設�
 - **決議**：主責層與前綴文法寫進 `testing-agent-rules.mdx` T3 與附錄；ID 編號規則寫進 `spec-writing` 的 writing-guide；不寫進 `docs/specs/` 的需求
 - **日期**：2026-11-29（採用主 session 建議）
 
+### Q15. Vitest 元件測試要不要標 ID（實作期補充）
+
+- **來源**：tasks 7.1 實作時 `frontend-developer` 回報，`login-view.test.tsx` 有約 20 個測試在元件層看起來完整驗證了 Then，與 sa §現況盤點 把 Vitest 整欄列為補充不一致
+- **決議**：照 sa：本試跑 Vitest 一律不標 ID；01-01 的主責層是 pytest 與 Playwright，Vitest 元件測試以假的網路回應驗畫面，不算端到端完整驗證 Then；ledger 維持約 6 筆 `owner` 加 1 筆豁免。日後某條只有 Vitest 涵蓋時再標
+- **理由**：維持 #813 裁定的「薄 ledger」；照 (b) 會多約 20 筆 `owner`，等於把 Vitest 補充層全數列管
+- **日期**：2026-11-29（採用主 session 建議）
+
 ## 已修正（P）
 
 | 編號 | 位置                | 問題                                    | 修正                                 |

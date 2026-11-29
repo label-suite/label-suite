@@ -65,7 +65,7 @@ ID 規則、只增不重排、前綴、ledger 與報告放進新的 `scenario-co
 
 ### D6：只有完整驗證該條 Then 的測試帶 ID
 
-clarification Q6；sd §哪些測試要標。多個位置群組都完整驗證時都標，ledger 以 `owner` 記主責層；補充測試不標。01-01 預估約 6 筆 `owner`（pytest 與 Playwright 並存的 S08、S09、S19、S21、S24、S26），pytest 側的預期以 sa §現況盤點 的判斷為準（只有 pytest 涵蓋的 S10、S22、S27、S28、S45 與參數化涵蓋的 S21 都算完整驗證）；實作時若判斷某條只有補充測試，代表 Q2 的基準不成立，屬故障、停下回報，不改 ledger 或基準。
+clarification Q6；sd §哪些測試要標。多個位置群組都完整驗證時都標，ledger 以 `owner` 記主責層；補充測試不標。依 clarification Q15，本試跑 Vitest 元件測試一律不標（它以假的網路回應驗畫面，不算端到端完整驗證 Then），01-01 的主責層是 pytest 與 Playwright；日後某條只有 Vitest 涵蓋時再標。01-01 預估約 6 筆 `owner`（pytest 與 Playwright 並存的 S08、S09、S19、S21、S24、S26），pytest 側的預期以 sa §現況盤點 的判斷為準（只有 pytest 涵蓋的 S10、S22、S27、S28、S45 與參數化涵蓋的 S21 都算完整驗證）；實作時若判斷某條只有補充測試，代表 Q2 的基準不成立，屬故障、停下回報，不改 ledger 或基準。
 
 - 替代方案：每層相關測試都標（`owner` 會到約 27 筆，ledger 不再薄）；補充測試用另一種記號（等於改掉裁定第 4 項）
 
