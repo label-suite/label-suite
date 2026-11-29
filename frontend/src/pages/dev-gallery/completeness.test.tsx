@@ -17,6 +17,7 @@ import { badgeVariantValues } from "@/components/ui/badge";
 import { buttonSizeValues, buttonVariantValues } from "@/components/ui/button";
 import { separatorOrientationValues } from "@/components/ui/separator";
 import { skeletonAnimationValues } from "@/components/ui/skeleton";
+import { toastVariantValues } from "@/components/ui/toast";
 
 import { renderGallery } from "./render-gallery.test-helper";
 import {
@@ -28,6 +29,7 @@ import {
   inputStateValues,
   labelSampleValues,
   metricSampleValues,
+  popoverSampleValues,
   variantCatalog,
 } from "./variant-catalog";
 
@@ -45,6 +47,8 @@ const PRIMITIVE_SECTIONS: Record<string, string> = {
   "metric.tsx": "metric",
   "separator.tsx": "separator",
   "dialog.tsx": "dialog",
+  "popover.tsx": "popover",
+  "toast.tsx": "toast",
   "skeleton.tsx": "states",
   "empty.tsx": "states",
 };
@@ -86,6 +90,8 @@ const DECLARED: Declared[] = [
   { component: "metric", axis: "sample", values: metricSampleValues },
   { component: "separator", axis: "orientation", values: separatorOrientationValues },
   { component: "dialog", axis: "sample", values: dialogSampleValues },
+  { component: "popover", axis: "sample", values: popoverSampleValues },
+  { component: "toast", axis: "variant", values: toastVariantValues },
   { component: "skeleton", axis: "animation", values: skeletonAnimationValues },
   { component: "empty", axis: "sample", values: emptySampleValues },
   { component: "blocked-screen", axis: "kind", values: blockedSampleValues },
@@ -136,6 +142,8 @@ describe("variant catalog (layer 1)", () => {
     ["metric sample", variantCatalog.metric.sample, metricSampleValues],
     ["separator orientation", variantCatalog.separator.orientation, separatorOrientationValues],
     ["dialog sample", variantCatalog.dialog.sample, dialogSampleValues],
+    ["popover sample", variantCatalog.popover.sample, popoverSampleValues],
+    ["toast variant", variantCatalog.toast.variant, toastVariantValues],
     ["skeleton animation", variantCatalog.skeleton.animation, skeletonAnimationValues],
     ["empty sample", variantCatalog.empty.sample, emptySampleValues],
   ] as const)("has exactly the declared %s values", (_label, demos, values) => {
@@ -223,6 +231,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
       Alert: "variant × 4",
       Card: "header · content · footer",
       Separator: "horizontal · vertical",
+      Toast: "variant × 4",
       無權限與找不到: "樣本 × 3",
     };
     for (const [section, count] of Object.entries(counts)) {
@@ -230,7 +239,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     }
   });
 
-  it("names each of the twelve sections with an h2, in order", () => {
+  it("names each of the fourteen sections with an h2, in order", () => {
     renderGallery();
 
     const titles = [
@@ -243,6 +252,8 @@ describe("DevGalleryPage completeness (layer 2)", () => {
       "Metric",
       "Separator",
       "Dialog",
+      "Popover",
+      "Toast",
       "Skeleton · Empty",
       "無權限與找不到",
       "Token 對照",

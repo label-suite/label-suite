@@ -15,6 +15,8 @@
     "metric": "Metric",
     "separator": "Separator",
     "dialog": "Dialog",
+    "popover": "Popover",
+    "toast": "Toast",
     "states": "Skeleton · Empty",
     "blocked": "無權限與找不到",
     "tokens": "Token 對照"
@@ -71,6 +73,21 @@
     "body": "內容區",
     "close": "關閉",
     "confirm": "確認"
+  },
+  "popover": {
+    "meta": "由使用端決定初始焦點，Esc 關閉後焦點回到開啟按鈕",
+    "open": "開啟浮層",
+    "title": "浮層標題",
+    "body": "錨定在開啟按鈕旁，點外面或按 Esc 關閉。"
+  },
+  "toast": {
+    "sample": "{{variant}}：{{message}}",
+    "samples": {
+      "success": "已儲存",
+      "info": "提示訊息",
+      "warning": "請留意",
+      "error": "發生錯誤"
+    }
   },
   "states": {
     "meta": "四種畫面狀態的共用元件",
