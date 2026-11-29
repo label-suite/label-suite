@@ -48,6 +48,12 @@ export {
 } from "./workspace-tabs/reconcile-location";
 export { reopenTab, type ReopenResult } from "./workspace-tabs/reopen-tab";
 export {
+  readTabShortcut,
+  useTabShortcuts,
+  type TabShortcut,
+  type TabShortcutHandlers,
+} from "./workspace-tabs/tab-shortcuts";
+export {
   WORKSPACE_TABS_STORAGE_KEY,
   clearWorkspaceTabs,
   commitWorkspaceTabs,
@@ -94,6 +100,7 @@ export {
 } from "./workspace-tabs/tab-title";
 export {
   GLOBAL_SHORTCUT_GROUP,
+  WORKSPACE_TAB_SHORTCUT_GROUP,
   shortcutGroupsFor,
   useShortcutOverviewKey,
 } from "./shortcut-registry";

@@ -458,6 +458,13 @@ test.describe("language and appearance", () => {
   });
 });
 
+/** One group of the shortcut overview, by its heading. */
+function shortcutSection(dialog: Locator, title: string): Locator {
+  return dialog.locator("section").filter({
+    has: dialog.page().getByRole("heading", { level: 3, name: title, exact: true }),
+  });
+}
+
 test.describe("shortcut overview", () => {
   test("桌機開啟快捷鍵總覽", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
@@ -469,7 +476,7 @@ test.describe("shortcut overview", () => {
 
     const dialog = page.getByRole("dialog", { name: "目前頁面可用快捷鍵" });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["全域"]);
+    await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["全域", "頁籤"]);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(dashboard).toBeFocused();
@@ -482,15 +489,44 @@ test.describe("shortcut overview", () => {
     await page.getByRole("button", { name: "快捷鍵" }).click();
 
     const dialog = page.getByRole("dialog", { name: "目前頁面可用快捷鍵" });
-    await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["全域"]);
-    await expect(dialog.getByRole("term")).toHaveText(["開啟快捷鍵總覽", "關閉視窗或取消選取"]);
-    await expect(dialog.getByRole("definition")).toHaveText(["?", "Esc"]);
-    await expect(dialog).not.toContainText(/審核|工作區|頁籤/);
+    await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["全域", "頁籤"]);
+    const global = shortcutSection(dialog, "全域");
+    await expect(global.getByRole("term")).toHaveText(["開啟快捷鍵總覽", "關閉視窗或取消選取"]);
+    await expect(global.getByRole("definition")).toHaveText(["?", "Esc"]);
+    await expect(dialog).not.toContainText(/審核|工作區/);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await page.locator("main").click({ position: { x: 5, y: 5 } });
     await page.keyboard.press("?");
     await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+
+    // The Tabs group's three keys work on this page too.
+    const tab = page.getByRole("tab", { name: "儀表板" });
+    await page.keyboard.press("Alt+KeyW");
+    await expect(tab).toHaveCount(0);
+    await page.keyboard.press("Alt+Shift+KeyT");
+    await expect(tab).toBeVisible();
+    await page.keyboard.press("Alt+Digit1");
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("快捷鍵總覽有頁籤那一組", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, createAccount());
+
+    await page.getByRole("button", { name: "快捷鍵" }).click();
+
+    const dialog = page.getByRole("dialog", { name: "目前頁面可用快捷鍵" });
+    const tabs = shortcutSection(dialog, "頁籤");
+    await expect(tabs.getByRole("term")).toHaveText([
+      "切換至對應位置頁籤",
+      "關閉作用中頁籤",
+      "重開剛關閉的頁籤",
+    ]);
+    await expect(tabs.getByRole("definition")).toHaveText(["Alt1-8", "AltW", "AltShiftT"]);
+    await expect(dialog).not.toContainText("⌥");
   });
 
   test("手機沒有快捷鍵總覽入口", async ({ page }) => {

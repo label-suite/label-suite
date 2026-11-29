@@ -28,6 +28,7 @@ import {
   RootRedirect,
   VERIFY_EMAIL_PATH,
 } from "@/features/auth";
+import { WORKSPACE_TAB_SHORTCUT_GROUP } from "@/features/app-shell";
 import { ForgotPasswordPage } from "@/pages/account-forgot-password";
 import { LoginPage } from "@/pages/account-login";
 import { RegisterPage } from "@/pages/account-register";
@@ -86,6 +87,8 @@ const appRoutes: RouteObject[] = [
         // Every signed-in route lives in the shell and declares its sidebar item
         // (sidebar-nav D4) and its workspace tab (workspace-tabs D2).
         element: <AppShellLayout />,
+        // Every signed-in page lists the Tabs shortcut group (workspace-tabs D8).
+        handle: { shortcutGroups: [WORKSPACE_TAB_SHORTCUT_GROUP] },
         children: [
           {
             path: LANDING_PATH,

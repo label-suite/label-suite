@@ -437,11 +437,11 @@ describe("closing", () => {
     expect(await tabNames()).toEqual(["儀表板"]);
   });
 
-  it("有未儲存變更的頁籤失去權限後仍關得掉, from the tab and from the overview row", async () => {
+  it("有未儲存變更的頁籤失去權限後仍關得掉, from the tab, Alt+W and the overview row", async () => {
     const user = userEvent.setup();
     openAt("/dashboard/dashboard");
     await tabNames();
-    for (const via of ["tab", "overview"] as const) {
+    for (const via of ["tab", "altW", "overview"] as const) {
       await visit("/u/1");
       await user.type(await screen.findByLabelText("draft"), "x");
       await user.click(screen.getByRole("button", { name: "lose access" }));
@@ -449,6 +449,8 @@ describe("closing", () => {
 
       if (via === "tab") {
         await user.click(screen.getByRole("button", { name: "關閉 新增任務" }));
+      } else if (via === "altW") {
+        await user.keyboard("{Alt>}w{/Alt}");
       } else {
         await user.click(screen.getByRole("button", { name: /^已開啟 \d+ 頁$/ }));
         const menu = await screen.findByTestId("workspace-tab-overview-menu");
@@ -524,6 +526,95 @@ describe("the overview menu", () => {
     await waitFor(() => {
       expect(document.activeElement?.getAttribute("role")).toBe("tab");
     });
+  });
+});
+
+describe("the tab keys (design D8)", () => {
+  it("Alt 加數字切換頁籤, and a position with no tab does nothing", async () => {
+    const user = userEvent.setup();
+    openAt("/dashboard/dashboard");
+    await tabNames();
+    await visit("/p/a", "/u/1");
+    await user.click(screen.getByRole("tab", { name: "儀表板" }));
+    document.body.focus();
+
+    await user.keyboard("{Alt>}3{/Alt}");
+    await waitFor(() => {
+      expect(url()).toBe("/u/1");
+    });
+    await user.keyboard("{Alt>}5{/Alt}");
+    expect(url()).toBe("/u/1");
+    expect(await tabNames()).toHaveLength(3);
+  });
+
+  it("修飾鍵改變字元時仍能切換: Digit1 that types ¡", async () => {
+    openAt("/dashboard/dashboard");
+    await tabNames();
+    await visit("/p/a");
+
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { code: "Digit1", key: "¡", altKey: true, bubbles: true }),
+      );
+    });
+
+    await waitFor(() => {
+      expect(url()).toBe("/dashboard/dashboard");
+    });
+  });
+
+  it("Alt+W 關閉作用中頁籤, focus on the next tab; 按 Alt+Shift+T 重開", async () => {
+    const user = userEvent.setup();
+    openAt("/dashboard/dashboard");
+    await tabNames();
+    await visit("/p/a", "/u/1");
+    await user.click(screen.getByRole("tab", { name: "儀表板" }));
+
+    await user.keyboard("{Alt>}w{/Alt}");
+    await waitFor(() => {
+      expect(url()).toBe("/p/a");
+    });
+    expect(await tabNames()).toEqual(["任務列表", "新增任務"]);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole("tab", { name: "任務列表" }));
+    });
+
+    await user.keyboard("{Alt>}{Shift>}t{/Shift}{/Alt}");
+    await waitFor(() => {
+      expect(url()).toBe("/dashboard/dashboard");
+    });
+    expect(await tabNames()).toContain("儀表板");
+  });
+
+  it("輸入框內不攔截數字鍵、關閉鍵與重開鍵", async () => {
+    const user = userEvent.setup();
+    openAt("/dashboard/dashboard");
+    await tabNames();
+    await visit("/p/a", "/u/1");
+    await user.click(screen.getByRole("button", { name: "關閉 任務列表" }));
+    const draft = await screen.findByLabelText("draft");
+    draft.focus();
+
+    await user.keyboard("{Alt>}1{/Alt}");
+    await user.keyboard("{Alt>}w{/Alt}");
+    await user.keyboard("{Alt>}{Shift>}t{/Shift}{/Alt}");
+
+    expect(url()).toBe("/u/1");
+    expect(await tabNames()).toEqual(["儀表板", "新增任務"]);
+  });
+
+  it("小螢幕不攔截頁籤快捷鍵", async () => {
+    const user = userEvent.setup();
+    stubPhone();
+    openAt("/p/a");
+    await screen.findByRole("heading", { name: "page a" });
+    await visit("/dashboard/dashboard");
+
+    await user.keyboard("{Alt>}1{/Alt}");
+    await user.keyboard("{Alt>}w{/Alt}");
+
+    expect(url()).toBe("/dashboard/dashboard");
+    expect(await screen.findByRole("button", { name: "已開啟 2 頁" })).toBeInTheDocument();
   });
 });
 

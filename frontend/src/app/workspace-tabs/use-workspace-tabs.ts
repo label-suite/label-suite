@@ -15,13 +15,14 @@ import {
   loadWorkspaceTabs,
   readWorkspaceTabDeclaration,
   reconcileLocation,
+  useTabShortcuts,
   useWorkspaceTabs as useWorkspaceTabsSnapshot,
   type WorkspaceTab,
 } from "@/features/app-shell";
 import { DASHBOARD_HREF } from "@/lib/route-paths";
 
 import { modelContext, usePendingFocus, useTabEffects, type TabEffects } from "./tab-effects";
-import { useTabActions } from "./use-tab-actions";
+import { useTabActions, type TabActions } from "./use-tab-actions";
 import { useTabView } from "./tab-view";
 
 /** What {@link useWorkspaceTabs} returns. */
@@ -93,6 +94,23 @@ function useScrollRestore(showPage: boolean, active: WorkspaceTab | undefined): 
   }, [showPage, active]);
 }
 
+/** The tab keys' handlers (design D8): switch by position, close the active tab, reopen. */
+function useShortcutHandlers(actions: TabActions) {
+  const { activate, close, reopen } = actions;
+  const switchTo = useCallback(
+    (position: number) => {
+      const tab = getWorkspaceTabsSnapshot().state.tabs[position - 1];
+      if (tab !== undefined) activate(tab.id, false);
+    },
+    [activate],
+  );
+  const closeActive = useCallback(() => {
+    const { activeId } = getWorkspaceTabsSnapshot().state;
+    if (activeId !== null) close(activeId, { closeButtonFocused: false, source: "tab" });
+  }, [close]);
+  return { switchTo, closeActive, reopen };
+}
+
 /** The workspace tabs of signed-in user `ownerId`; nothing is judged while it is null. */
 export function useWorkspaceTabs(
   ownerId: string | null,
@@ -125,6 +143,7 @@ export function useWorkspaceTabs(
   usePendingFocus(effects, `${url} ${String(snapshot.state.activeId)} ${String(empty)}`);
 
   const actions = useTabActions({ effects, snapshot, inStep: showPage, viewport, closeOverview });
+  useTabShortcuts(viewport, useShortcutHandlers(actions));
   const view = useTabView({
     snapshot,
     actions,
