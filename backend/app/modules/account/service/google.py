@@ -8,7 +8,6 @@ happens before the transaction opens; a failure there opens none.
 
 import hmac
 import json
-import time
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Any
@@ -16,6 +15,7 @@ from typing import Annotated, Any
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import Clock, utc_now
 from app.core.config import Settings
 from app.core.cookies import OIDC_FLOW_MAX_AGE
 from app.core.db import get_db
@@ -68,16 +68,26 @@ class GoogleLoginService:
         sessions: Starts the session and revokes the old ones on linking.
         settings: The running app's settings.
         flow_key: ``TokenKeys.oidc_flow``.
+        clock: Returns the current UTC time for the flow's expiry; tests pass a fixed one.
+            The flow expiry and the database time (``now`` in ``complete``) are two
+            separate clock reads, and the flow is compared in whole seconds.
     """
 
     def __init__(
-        self, db: AsyncSession, sessions: SessionService, settings: Settings, flow_key: bytes
+        self,
+        db: AsyncSession,
+        sessions: SessionService,
+        settings: Settings,
+        flow_key: bytes,
+        *,
+        clock: Clock = utc_now,
     ) -> None:
         self._db = db
         self._users = UserRepository(db)
         self._sessions = sessions
         self._settings = settings
         self._flow_key = flow_key
+        self._clock = clock
 
     def _client(self) -> GoogleOidcClient:
         settings = self._settings
@@ -108,7 +118,7 @@ class GoogleLoginService:
                 "state": flow.state,
                 "nonce": flow.nonce,
                 "verifier": flow.verifier,
-                "exp": int(time.time()) + OIDC_FLOW_MAX_AGE,
+                "exp": int(self._clock().timestamp()) + OIDC_FLOW_MAX_AGE,
             }
         )
         url = await client.authorization_url(
@@ -158,7 +168,7 @@ class GoogleLoginService:
         try:
             data: dict[str, Any] = json.loads(payload)
             flow = _Flow(state=data["state"], nonce=data["nonce"], verifier=data["verifier"])
-            expired = int(data["exp"]) <= int(time.time())
+            expired = int(data["exp"]) <= int(self._clock().timestamp())
         except (ValueError, KeyError, TypeError):
             raise GoogleFlowInvalidError from None
         if expired or not hmac.compare_digest(flow.state.encode(), state.encode()):

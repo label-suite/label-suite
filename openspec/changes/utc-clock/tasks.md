@@ -14,8 +14,8 @@
 
 ## 2. GoogleLoginService 注入時鐘與到期測試（backend-developer）
 
-- [ ] 2.1 `modules/account/service/google.py`：建構子加 keyword-only `clock: Clock = utc_now`；`begin()` 與 `_read_flow()` 用 `self._clock()`，保持整數秒比較（`exp <= now_s` 為過期，簽發與檢查時刻各自捨去小數），移除 `import time`；`complete(..., now)` 與 `get_google_login_service` 簽章不變；不新增 client factory 注入點；docstring 寫明流程過期與資料庫時間是兩次時鐘讀取。`tests/unit/` 加測試（design 決定 3，選項 (a)）：(1) 固定時鐘簽發於 T.9 秒，`_read_flow` 在 (T+599).1 回傳流程、在 (T+600).1 與 (T+601).1 丟 `GoogleFlowInvalidError`；(2) `begin()` 以帶 Google 設定的設定物件與固定時鐘建構（`db`／`sessions` 為不會被碰到的替身，不 monkeypatch），用 `verify_payload` 解開 flow cookie，斷言 `exp` 等於固定時間的整數秒加 `OIDC_FLOW_MAX_AGE`；(3) 過期的 flow cookie 交給 `complete` 在流程檢查就丟 `GoogleFlowInvalidError`。測試不斷言有沒有呼叫 Google（specs/account-login 三個流程到期 Scenario）[@backend-developer]
-- [ ] 2.2 搜尋 `backend/app/` 的 `datetime.now(`、`datetime.utcnow(`、`time.time(`，確認只有 `clock.py` 定義取得現在時間，其他檔案一律沒有（`time.perf_counter` 不在此限）（specs/backend-code-boundaries「應用程式碼沒有另外定義的取時間函式」「應用程式碼不直接呼叫牆上時間來源」）[@backend-developer]
+- [x] 2.1 `modules/account/service/google.py`：建構子加 keyword-only `clock: Clock = utc_now`；`begin()` 與 `_read_flow()` 用 `self._clock()`，保持整數秒比較（`exp <= now_s` 為過期，簽發與檢查時刻各自捨去小數），移除 `import time`；`complete(..., now)` 與 `get_google_login_service` 簽章不變；不新增 client factory 注入點；docstring 寫明流程過期與資料庫時間是兩次時鐘讀取。`tests/unit/` 加測試（design 決定 3，選項 (a)）：(1) 固定時鐘簽發於 T.9 秒，`_read_flow` 在 (T+599).1 回傳流程、在 (T+600).1 與 (T+601).1 丟 `GoogleFlowInvalidError`；(2) `begin()` 以帶 Google 設定的設定物件與固定時鐘建構（`db`／`sessions` 為不會被碰到的替身，不 monkeypatch），用 `verify_payload` 解開 flow cookie，斷言 `exp` 等於固定時間的整數秒加 `OIDC_FLOW_MAX_AGE`；(3) 過期的 flow cookie 交給 `complete` 在流程檢查就丟 `GoogleFlowInvalidError`。測試不斷言有沒有呼叫 Google（specs/account-login 三個流程到期 Scenario）[@backend-developer]
+- [x] 2.2 搜尋 `backend/app/` 的 `datetime.now(`、`datetime.utcnow(`、`time.time(`，確認只有 `clock.py` 定義取得現在時間，其他檔案一律沒有（`time.perf_counter` 不在此限）（specs/backend-code-boundaries「應用程式碼沒有另外定義的取時間函式」「應用程式碼不直接呼叫牆上時間來源」）[@backend-developer]
 
 ## 3. 規則與 agent 定義文件（可平行：與群組 1、2 平行，必須在群組 5 之前完成）
 
