@@ -96,7 +96,7 @@ DevTabFixturePage（pages/dev-tab-fixtures/）  一個頁面元件，依路由�
 │  夾具自己的確認對話（dialog.md：沿用 frontend/src/components/ui/dialog.tsx）
 ├─ 夾具任務被收回權限或刪除時：BlockedScreen（沿用 frontend/src/components/blocked-screen.tsx）取代以上
 └─ 目錄頁 /dev/tabs：各夾具的連結；每個夾具任務的「收回權限」「刪除」「恢復」「讓名稱查不到」；
-   「N 秒後在背景恢復」控制（輸入秒數，按下後留在目前頁，N 秒後把指定夾具任務的權限或資料恢復，驗切回時重新檢查）
+   「N 秒後在背景恢復」控制（輸入秒數，按下後留在目前頁，N 秒後把指定夾具任務的權限或資料恢復，驗「不主動推播權限變更」與「視窗回焦時不重新檢查」；切回頁籤時才重新檢查，由收回權限、刪除等其他控制驗）
 ```
 
 | 夾具路由                                                 | 宣告的頁面種類 | 小標籤                                                         | 同一性                                                      | 回報未儲存 | 所屬導覽項（圖示） |
@@ -112,7 +112,7 @@ DevTabFixturePage（pages/dev-tab-fixtures/）  一個頁面元件，依路由�
 
 夾具的頁面名稱放 `devTabFixtures`，小標籤沿用 `appShell` 的 `workspaceTabs.chip.*`（與正式頁面同一組鍵）。夾具任務至少要有：中英文名都有的（例「新聞情緒標記／News Sentiment」）、只有中文名的（驗英文退回中文）、名稱特別長的（驗截斷）、三種以上不同任務（湊滿 8 個頁籤與第 9 個）。「讓名稱查不到」驗「退回記下的名稱、再退回任務編號」。夾具資料是示意文字，不含任何作答或答案。
 
-`/dev/tabs/pages/:pageKey` 的八個 `pageKey` 與頁面名稱鍵：`profile` 個人設定、`taskList` 任務列表、`taskNew` 新增任務、`annotationList` 標記清單、`datasetAnalysisList` 資料集分析列表、`userManagement` 使用者管理、`roleSettings` 角色設定、`dataImport` 資料匯入與版本。其中 `userManagement`、`roleSettings` 兩頁在宣告裡帶 `navKey: systemAdmin`、`adminSubKey` 與 `roleIndicator`（驗頁籤列與系統管理的側欄群組、角色指示共存）；`dataImport` 沒有小標籤。名稱走 `pageName.*`，驗英文介面的頁面名稱。
+`/dev/tabs/pages/:pageKey` 的八個 `pageKey` 與頁面名稱鍵：`profile` 個人設定、`task-list` 任務列表、`task-new` 新增任務、`annotation-list` 標記清單、`dataset-analysis-list` 資料集分析列表、`user-management` 使用者管理、`role-settings` 角色設定、`data-import` 資料匯入與版本（路徑用 kebab-case，各自對應的語言檔鍵仍是 camelCase 的 `pageName.*`）。其中 `user-management`、`role-settings` 兩頁在宣告裡帶 `navKey: systemAdmin`、`adminSubKey` 與 `roleIndicator`（驗頁籤列與系統管理的側欄群組、角色指示共存）；`data-import` 沒有小標籤。名稱走 `pageName.*`，驗英文介面的頁面名稱。
 
 **設計系統的程式實作欄**：`design/system/components/toast.md` 目前寫「程式實作：尚未實作」，實作後要改指向 `frontend/src/components/ui/toast.tsx`（`scripts/check-component-reuse.mjs` 以這一欄判斷共用元件）；Popover 在 `design/system/components/` 沒有元件規格，屬 shadcn 原語，不補。
 
@@ -301,7 +301,7 @@ DevTabFixturePage（pages/dev-tab-fixtures/）  一個頁面元件，依路由�
 
 `common` namespace 加 `notification.close`：「關閉通知」／「Dismiss notification」（提示的關閉鈕；toast.md 的 `aria-label`，提示是共用原語，不放 `appShell`）。
 
-規格 07-02 §頁籤的標題 第 2 條的頁面名稱，九個鍵（`pageName.dashboard` 之外另八個）在本 change 一次加入，字面照規格：`pageName.profile` 個人設定／Profile、`pageName.taskList` 任務列表／Task List、`pageName.taskNew` 新增任務／New Task、`pageName.annotationList` 標記清單／Annotation List、`pageName.datasetAnalysisList` 資料集分析列表／Dataset Analysis List、`pageName.userManagement` 使用者管理／User Management、`pageName.roleSettings` 角色設定／Role Settings、`pageName.dataImport` 資料匯入與版本／Data Import & Versions（共九個含 `dashboard`，中英都有）。夾具頁的控制項字面放開發用的 `devTabFixtures` namespace，由夾具頁的入口註冊，正式建置不含。
+規格 07-02 §頁籤的標題 第 2 條的頁面名稱，九個鍵（`pageName.dashboard` 之外另八個）在本 change 一次加入，字面照規格：`pageName.profile` 個人設定／Profile、`pageName.taskList` 任務列表／Task List、`pageName.taskNew` 新增任務／New Task、`pageName.annotationList` 標記清單／Annotation List、`pageName.datasetAnalysisList` 資料集分析列表／Dataset Analysis List、`pageName.userManagement` 使用者管理／User Management、`pageName.roleSettings` 角色設定／Role Settings、`pageName.dataImport` 資料匯入與版本／Data Import & Versions（共九個含 `dashboard`，中英都有）。夾具頁的控制項字面放開發用的 `devTabFixtures` namespace，在啟動時由 `router.tsx` 的開發分支註冊（`design.md` D9），正式建置不含。
 
 頁籤標題的組法：有小標籤時「小標籤＋空格＋名稱」，沒有時只有名稱；總覽選單與窄螢幕的列、滑鼠停留提示、可讀名稱、篩選比對都用這個純文字（規格 07-02 §頁籤的標題 末條）。篩選另比對頁面種類名稱（有小標籤的種類用 `kindName.*`，沒有的用頁面名稱），不分大小寫，不比對網址。換語言時整列一起換；任務的英文名缺漏時退回中文名，再退回記下的名稱、任務編號。
 

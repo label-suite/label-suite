@@ -27,7 +27,7 @@
 範本只有後端章節；以下只記與前端實作有關、且 `ui-design.md` 與 `frontend-routes.mdx`（ui-ux 負責）不會涵蓋的技術前提。畫面、路由與元件一律以那兩份為準，這裡不重複。
 
 - **儲存位置**：`sessionStorage`，鍵值只含頁籤清單、作用中頁籤、捲動位置、最近關閉清單（上限 8 與 10 是業務決定，見 07-02 Q4）。不使用 `localStorage`，所以不跨瀏覽器分頁、關掉分頁即消失。瀏覽器不讓寫入時退回只有目前這一頁的單頁籤（07-02 Scenario「瀏覽器不讓記東西時退回單頁籤」），不拋錯。
-- **登出清空的觸發點（系統分析待決 11，clarification Q11 已定案）**：以登入狀態從 `signedIn` 變成 `signedOut` 為準，而不是掛在登出按鈕上。主動登出（`use-sign-out.ts` 的 `markSignedOut`）、被動登出（`session-query.ts` 的過期與失效路徑）因此走同一條，頁籤層訂閱 session query 的狀態，離開 `signedIn` 就清空頁籤、捲動位置、最近關閉。不新增 API 呼叫，也不依賴登出請求成功與否（`onSettled` 後一律已是 `signedOut`）。此做法已由 clarification 定案，改點只在這個訂閱。
+- **登出清空的觸發點（系統分析待決 11，clarification Q5 已定案）**：以登入狀態從 `signedIn` 變成 `signedOut` 為準，而不是掛在登出按鈕上。主動登出（`use-sign-out.ts` 的 `markSignedOut`）、被動登出（`session-query.ts` 的過期與失效路徑）因此走同一條，頁籤層訂閱 session query 的狀態，離開 `signedIn` 就清空頁籤、捲動位置、最近關閉。不新增 API 呼叫，也不依賴登出請求成功與否（`onSettled` 後一律已是 `signedOut`）。此做法已由 clarification 定案，改點只在這個訂閱。
 - **頁籤只存網址、不存頁面狀態**（07-02 Q6）：非作用中的頁籤沒有掛載；切回時重新掛載並重新讀取，由頁面自己的查詢決定顯示內容或兩種攔阻畫面。會顯示攔阻畫面的查詢不在視窗回焦時自動重查（#721 移交第 2 點），這是各頁查詢設定，不是頁籤層的行為。
 - **頁面種類由頁面宣告**（Hard Rule 5）：頁面種類、小標籤、同一性規則沿用 `frontend/src/features/app-shell/route-declaration.ts` 的宣告方式，殼層不列舉頁面。
 - **未儲存只追旗標**（維護者裁示）：頁籤層只保存「有未儲存變更」旗標，該旗標在頁面卸載後仍保留，直到那一頁回報清除；內容本身由各頁保留。
