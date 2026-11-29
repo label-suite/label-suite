@@ -4,11 +4,17 @@
 // .claude/skills/spec-writing/SKILL.md; this script enforces the parts of them
 // that a machine can verify.
 //
-// Usage: node scripts/check-specs.mjs [docs-dir]   (default: docs)
+// Usage: node scripts/check-specs.mjs [docs-dir] [--base <git-ref>]   (default: docs)
 //        node scripts/check-specs.mjs --extract-legacy <legacy spec.md>
-// The first form exits 1 when any ERROR is reported. The second prints the
-// IDs a legacy spec defines, one per line, to seed docs/specs/legacy/*.ids.
+// The first form exits 1 when any ERROR is reported and 2 on a usage error or
+// when <git-ref> is not a commit. With --base, every spec page is also compared
+// with its version at <git-ref> so issued Scenario IDs stay append-only (#820);
+// without it, a line says those rules were not checked whenever a page has an
+// ID column. A lone "--" (as pnpm may forward it) is skipped. The second form
+// prints the IDs a legacy spec defines, one per line, to seed
+// docs/specs/legacy/*.ids.
 
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -295,18 +301,125 @@ function tableRows(text, start, end) {
   return rows;
 }
 
-// Scenario names from the first column of the acceptance table, header excluded.
-export function scenarios(text) {
-  const range = chapterRange(text, ACCEPTANCE_CHAPTER);
-  if (!range) return [];
-  return tableRows(text, range[0], range[1])
-    .slice(1)
-    .map(({ cells, line }) => ({ name: cells[0] ?? "", line }));
+// Scenario IDs (#820): NN-NN-S<n>, the page number then at least two digits.
+// Uniqueness is by value, so S07 and S007 are the same number; S00 has the
+// shape but is rejected by checkScenarios, since numbering starts at 1.
+export const SCENARIO_ID_RE = /^(\d{2}-\d{2})-S(\d{2,})$/;
+
+// "01-01-S007" -> { page: "01-01", number: 7, key: "01-01-S7" }; null when the
+// text is not a Scenario ID at all.
+export function parseScenarioId(id) {
+  const m = SCENARIO_ID_RE.exec(id);
+  if (!m) return null;
+  const number = Number(m[2]);
+  return { page: m[1], number, key: `${m[1]}-S${number}` };
 }
 
-function checkScenarios(file, text, report) {
+const NO_SCENARIO_COLUMN = "the acceptance table has no Scenario column";
+
+// Thrown by acceptanceTable() for a header without a Scenario column, so that
+// no caller can fall back to reading the first cell.
+export class AcceptanceTableError extends Error {
+  constructor(message, line) {
+    super(message);
+    this.name = "AcceptanceTableError";
+    this.line = line;
+  }
+}
+
+// The first table in "## 驗收標準", located by its header: the cell reading
+// "Scenario" is the name column and the cell reading "ID", when present, is the
+// ID column. `text` is expected to have been through stripIgnored() already, so
+// rows inside MDX comments and fences are gone. Returns null when the page has
+// no acceptance chapter or the chapter has no table; throws
+// AcceptanceTableError when the header has no Scenario column.
+export function acceptanceTable(text) {
+  const range = chapterRange(text, ACCEPTANCE_CHAPTER);
+  if (!range) return null;
+  // Offsets of the first run of "|" lines inside the chapter.
+  const isRow = (l) => /^\s*\|/.test(l);
+  let start = -1;
+  let end = range[1];
+  let at = range[0];
+  for (const l of text.slice(range[0], range[1]).split("\n")) {
+    if (start < 0 && isRow(l)) start = at;
+    else if (start >= 0 && !isRow(l)) {
+      end = at;
+      break;
+    }
+    at += l.length + 1;
+  }
+  if (start < 0) return null;
+  const [head, ...rest] = tableRows(text, start, Math.min(end, range[1]));
+  if (!head) return null;
+  const scenarioColumn = head.cells.indexOf("Scenario");
+  if (scenarioColumn < 0) throw new AcceptanceTableError(NO_SCENARIO_COLUMN, head.line);
+  const idColumn = head.cells.indexOf("ID");
+  return {
+    header: head.cells,
+    headerLine: head.line,
+    scenarioColumn,
+    idColumn,
+    rows: rest.map(({ cells, line }) => ({
+      id: idColumn < 0 ? null : (cells[idColumn] ?? ""),
+      name: cells[scenarioColumn] ?? "",
+      line,
+    })),
+  };
+}
+
+// Every row of the acceptance table as { id, name, line }; id is null on a page
+// without an ID column. An empty array when there is no table; throws
+// AcceptanceTableError when the header has no Scenario column.
+export function scenarios(text) {
+  const table = acceptanceTable(text);
+  if (!table) return [];
+  return table.rows;
+}
+
+function checkScenarioIds(file, rows, page, report) {
   const seen = new Map();
-  for (const { name, line } of scenarios(text)) {
+  for (const { id, line } of rows) {
+    if (!id) {
+      report.error(file, line, "a Scenario row has no ID");
+      continue;
+    }
+    const parsed = parseScenarioId(id);
+    if (!parsed) {
+      report.error(file, line, `ID "${id}" is not NN-NN-S<n> with at least two digits`);
+      continue;
+    }
+    if (parsed.number < 1) {
+      report.error(file, line, `ID "${id}" must be numbered from 1`);
+      continue;
+    }
+    if (page && parsed.page !== page) {
+      report.error(file, line, `ID "${id}" belongs to ${parsed.page}, this page is ${page}`);
+      continue;
+    }
+    const before = seen.get(parsed.key);
+    if (before)
+      report.error(
+        file,
+        line,
+        `ID "${id}" is the same number as "${before.id}" on line ${before.line}`,
+      );
+    else seen.set(parsed.key, { id, line });
+  }
+}
+
+function checkScenarios(file, text, report, page = null) {
+  let table;
+  try {
+    table = acceptanceTable(text);
+  } catch (err) {
+    if (!(err instanceof AcceptanceTableError)) throw err;
+    report.error(file, err.line, err.message);
+    return new Set();
+  }
+  const rows = table ? table.rows : [];
+  const seen = new Map();
+  for (const { name, line } of rows) {
     if (!name) {
       report.error(file, line, "a Scenario row has no name");
       continue;
@@ -315,6 +428,7 @@ function checkScenarios(file, text, report) {
       report.error(file, line, `Scenario "${name}" is already used on line ${seen.get(name)}`);
     else seen.set(name, line);
   }
+  if (table && table.idColumn >= 0) checkScenarioIds(file, rows, page, report);
   return new Set(seen.keys());
 }
 
@@ -444,7 +558,7 @@ function listMdx(dir) {
 
 // "02-task-management/01-task-list.mdx" -> the reference number "02-01" and
 // the legacy list name "02-01-task-list"; null when the path is not a spec.
-function specParts(path) {
+export function specParts(path) {
   const parts = path.split("/");
   if (parts.length !== 3 || parts[0] !== "specs") return null;
   const [, dir, file] = parts;
@@ -903,9 +1017,148 @@ function checkCitedNames(files, docsRel, repoRoot, repo, report) {
   }
 }
 
-export function checkDocs(docsDir, repoRoot = dirname(resolve(docsDir))) {
+// --- issued Scenario IDs are append-only (#820) -------------------------------
+
+// Raised when --base does not name a commit: a broken tool or CI setup, which
+// must never pass as "no base, nothing to compare".
+export class BaseRefError extends Error {}
+
+export const APPEND_ONLY_UNCHECKED = "check-specs: append-only rules not checked (no --base)";
+
+const ANY_SCENARIO_ID_RE = /(?<![\w-])(\d{2}-\d{2})-S(\d{2,})(?![\w])/g;
+
+function gitIn(cwd, args) {
+  return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+}
+
+/** Throw BaseRefError unless `ref` resolves to a commit in the repository at `cwd`. */
+export function verifyBaseRef(ref, cwd) {
+  try {
+    gitIn(cwd, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
+  } catch {
+    throw new BaseRefError(`base ref ${ref} is not a commit`);
+  }
+}
+
+/**
+ * The text of `path` (relative to `cwd`) at commit `ref`, or null when the file
+ * does not exist there. `ref` must already have passed verifyBaseRef().
+ */
+export function readBaseText(ref, path, cwd) {
+  try {
+    gitIn(cwd, ["cat-file", "-e", `${ref}:./${path}`]);
+  } catch {
+    return null;
+  }
+  return gitIn(cwd, ["show", `${ref}:./${path}`]);
+}
+
+// This page's Scenario IDs that a piece of text mentions, keyed by value.
+function idsMentioned(text, page) {
+  const out = new Map();
+  for (const m of text.matchAll(ANY_SCENARIO_ID_RE)) {
+    const parsed = parseScenarioId(`${m[1]}-S${m[2]}`);
+    if (parsed && parsed.page === page) out.set(parsed.key, parsed);
+  }
+  return out;
+}
+
+function rowsOf(text) {
+  try {
+    return acceptanceTable(stripIgnored(text));
+  } catch (err) {
+    if (err instanceof AcceptanceTableError) return null;
+    throw err;
+  }
+}
+
+/**
+ * Rules A0-A3 for one spec page. `raw` is the current text, `baseRaw` the text
+ * at the base (null for a page the base does not have). A0 applies to every
+ * page; A1-A3 only to a page whose current table has an ID column.
+ */
+export function checkAppendOnly(file, raw, baseRaw, page, report) {
+  const current = rowsOf(raw);
+  const hasIds = current !== null && current.idColumn >= 0;
+  if (baseRaw === null) {
+    if (!hasIds)
+      report.error(file, current?.headerLine ?? 1, "a new spec page starts with the ID column");
+    return;
+  }
+  if (!hasIds) return;
+  const base = rowsOf(baseRaw);
+  const baseRows = base !== null && base.idColumn >= 0 ? base.rows : [];
+  const range = chapterRange(raw, CHANGELOG_CHAPTER);
+  const changelog = range ? raw.slice(range[0], range[1]) : "";
+  const recorded = idsMentioned(changelog, page);
+
+  const parsedRows = (rows) =>
+    rows.flatMap((r) => {
+      const parsed = r.id ? parseScenarioId(r.id) : null;
+      return parsed && parsed.page === page ? [{ ...r, ...parsed }] : [];
+    });
+  const now = parsedRows(current.rows);
+  const then = parsedRows(baseRows);
+  const nowKeys = new Set(now.map((r) => r.key));
+  const thenKeys = new Set(then.map((r) => r.key));
+
+  // A1: the high-water mark is the larger of the base table's highest number
+  // and the highest of this page's IDs the base changelog mentions. The base
+  // changelog, not the current one: this change may log the very ID it adds.
+  const baseRange = chapterRange(baseRaw, CHANGELOG_CHAPTER);
+  const baseRecorded = idsMentioned(
+    baseRange ? baseRaw.slice(baseRange[0], baseRange[1]) : "",
+    page,
+  );
+  let high = null;
+  for (const r of [...then, ...baseRecorded.values()])
+    if (high === null || r.number > high.number) high = r;
+  for (const r of now) {
+    if (thenKeys.has(r.key)) continue;
+    if (high !== null && r.number <= high.number)
+      report.error(
+        file,
+        r.line,
+        `ID "${r.id}" is new but not above ${high.page}-S${String(high.number).padStart(2, "0")}, the highest number this page has issued`,
+      );
+  }
+  // A2: an ID that disappeared has to be recorded in the changelog.
+  for (const r of then) {
+    if (!nowKeys.has(r.key) && !recorded.has(r.key))
+      report.error(
+        file,
+        range ? lineOf(raw, range[0]) : 1,
+        `ID "${r.id}" was removed; record its removal in ## ${CHANGELOG_CHAPTER}`,
+      );
+  }
+  // A3: a Scenario kept under the same name keeps its ID.
+  const thenByName = new Map(then.map((r) => [r.name, r]));
+  for (const r of now) {
+    const before = thenByName.get(r.name);
+    if (before && before.key !== r.key)
+      report.error(
+        file,
+        r.line,
+        `Scenario "${r.name}" moved from ${before.id} to ${r.id}; an issued ID never changes`,
+      );
+  }
+}
+
+/**
+ * Check every page under `docsDir`; return the ERROR lines.
+ *
+ * options.base: a git ref to compare spec pages against for the append-only
+ * rules; throws BaseRefError when it is not a commit. options.notes: an array
+ * that receives informational lines, such as APPEND_ONLY_UNCHECKED.
+ */
+export function checkDocs(docsDir, repoRoot = dirname(resolve(docsDir)), options = {}) {
   const errors = [];
   const report = { error: (file, line, msg) => errors.push(`${file}:${line}: ${msg}`) };
+
+  const { base = null, notes = [] } = options;
+  const docsAbs = resolve(docsDir);
+  if (base !== null) verifyBaseRef(base, docsAbs);
+  let anyIdColumn = false;
 
   const files = listMdx(docsDir).map((p) => {
     const raw = readFileSync(p, "utf8");
@@ -932,7 +1185,10 @@ export function checkDocs(docsDir, repoRoot = dirname(resolve(docsDir))) {
       if (!spec) continue;
       checkFrontmatter(f.rel, f.raw, report);
       checkChapterOrder(f.rel, f.text, SPEC_CHAPTERS, MAPPING_CHAPTER, report);
-      const names = checkScenarios(f.rel, f.text, report);
+      const names = checkScenarios(f.rel, f.text, report, spec.number);
+      if (rowsOf(f.raw)?.idColumn >= 0) anyIdColumn = true;
+      if (base !== null)
+        checkAppendOnly(f.rel, f.raw, readBaseText(base, f.path, docsAbs), spec.number, report);
       checkDecisionBases(f.rel, f.raw, report);
       const legacy = readLegacyIds(join(docsDir, "specs", "legacy", `${spec.legacyName}.ids`));
       checkMapping(f.rel, f.text, legacy, names, specNumbers, spec.number, report);
@@ -949,16 +1205,60 @@ export function checkDocs(docsDir, repoRoot = dirname(resolve(docsDir))) {
   checkStaleUnwritten(files, specPathByNumber, report);
   checkQuestions(files, report);
   checkTerms(files, relative(process.cwd(), join(docsDir, GLOSSARY_PATH)), report);
+  if (base === null && anyIdColumn) notes.push(APPEND_ONLY_UNCHECKED);
   return errors;
+}
+
+/**
+ * Parse the check form's arguments: at most one docs directory and an optional
+ * `--base <ref>`. A lone "--" is skipped, since a package manager may forward
+ * one; anything else unexpected throws.
+ */
+export function parseCheckArgs(argv) {
+  let dir = null;
+  let base = null;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--") continue;
+    if (arg === "--base") {
+      const value = argv[i + 1];
+      if (value === undefined || value.startsWith("-")) throw new Error("--base needs a git ref");
+      base = value;
+      i += 1;
+    } else if (arg.startsWith("-")) {
+      throw new Error(`unknown option ${arg}`);
+    } else if (dir === null) {
+      dir = arg;
+    } else {
+      throw new Error(`unexpected argument ${arg}`);
+    }
+  }
+  return { dir: dir ?? "docs", base };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === "--extract-legacy") {
   const text = stripIgnored(readFileSync(process.argv[3], "utf8"));
   for (const id of legacyIdsIn(text)) console.log(id);
 } else if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const dir = process.argv[2] ?? "docs";
-  const errors = checkDocs(dir);
+  let args;
+  try {
+    args = parseCheckArgs(process.argv.slice(2));
+  } catch (err) {
+    console.error(`check-specs: ${err.message}`);
+    console.error("usage: node scripts/check-specs.mjs [docs-dir] [--base <git-ref>]");
+    process.exit(2);
+  }
+  const notes = [];
+  let errors;
+  try {
+    errors = checkDocs(args.dir, undefined, { base: args.base, notes });
+  } catch (err) {
+    if (!(err instanceof BaseRefError)) throw err;
+    console.error(`check-specs: ${err.message}`);
+    process.exit(2);
+  }
   for (const e of errors) console.error(`ERROR ${e}`);
+  for (const n of notes) console.log(n);
   if (errors.length > 0) process.exit(1);
-  console.log(`check-specs: ${dir} OK`);
+  console.log(`check-specs: ${args.dir} OK`);
 }

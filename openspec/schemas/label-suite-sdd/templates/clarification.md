@@ -44,7 +44,8 @@
 ## 移出本次的驗收標準
 
 <!-- 決議把規格頁的驗收標準移出本次時必填，一條一列；沒有就寫「無」。
-     acceptance-verifier 依這張表填覆蓋表，ops 依它在接手 issue 寫移交清單。 -->
+     acceptance-verifier 依這張表填覆蓋表，ops 依它在接手 issue 寫移交清單。
+     該規格頁已有 ID 欄時，每條移出的驗收標準在 scenario-ledger.json 寫一筆：id（依 Scenario 名稱查該頁 ID 欄）、status: "moved"、issue 為接手 issue、一句 note。 -->
 
 | 規格頁 | Scenario 名稱 | 接手 issue |
 | :--- | :--- | :--- |

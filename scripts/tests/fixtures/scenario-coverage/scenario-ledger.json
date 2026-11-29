@@ -1,0 +1,11 @@
+{
+  "$comment": "Fixture ledger for scripts/tests/check-scenario-coverage.test.mjs.",
+  "entries": [
+    {
+      "id": "01-01-S06",
+      "status": "moved",
+      "issue": 726,
+      "note": "The lockout was moved to a later change."
+    }
+  ]
+}

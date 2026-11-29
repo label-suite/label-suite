@@ -1,0 +1,41 @@
+{
+  "$comment": "Exceptions to the spec-scenario-to-test mapping (issue #820). One entry per scenario ID that needs one: owner when two or more test locations carry the ID, status moved|partial with the issue that takes it over. Read by scripts/check-scenario-coverage.mjs.",
+  "entries": [
+    {
+      "id": "01-01-S46",
+      "status": "moved",
+      "issue": 726,
+      "note": "The ten-failure lockout was moved out of this change by the archived login-auth-guard clarification and is tracked in #726."
+    },
+    {
+      "id": "01-01-S08",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because arriving on the dashboard is something only the browser journey can observe."
+    },
+    {
+      "id": "01-01-S09",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the Then is what the user sees on screen and that they stay out of the platform."
+    },
+    {
+      "id": "01-01-S19",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the hand-off to Google and the arrival on the dashboard are a browser journey."
+    },
+    {
+      "id": "01-01-S21",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the error banner text and the absence of a redirect to sign-up are seen in the browser."
+    },
+    {
+      "id": "01-01-S24",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the e2e test stubs the completion step, so the real linked-account lookup runs only in the API test."
+    },
+    {
+      "id": "01-01-S26",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because auto-linking and signing other devices out happen on the server."
+    }
+  ]
+}

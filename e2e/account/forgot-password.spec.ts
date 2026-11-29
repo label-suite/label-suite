@@ -69,7 +69,7 @@ async function newestResetLink(mailbox: Mailbox, email: string, count: number): 
 }
 
 // Handed over from #719: the login page's link now reaches a real page.
-test("點忘記密碼前往重設", async ({ page }) => {
+test("[01-01-S39] 點忘記密碼前往重設", async ({ page }) => {
   await page.goto(LOGIN_PATH);
   await page
     .getByRole("region", { name: "登入" })

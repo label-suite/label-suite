@@ -1,6 +1,7 @@
 // Regression tests for scripts/check-specs.mjs. Run: node --test scripts/tests/*.test.mjs
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -9,9 +10,13 @@ import {
   PRD_CHAPTERS,
   SPEC_CHAPTERS,
   MAPPING_CHAPTER,
+  SCENARIO_ID_RE,
   checkDocs,
   legacyIdsIn,
+  parseScenarioId,
+  scenarios,
   slug,
+  stripIgnored,
 } from "../check-specs.mjs";
 
 function docs(files) {
@@ -1225,6 +1230,365 @@ test("a .md page is not mistaken for a spec page", () => {
   // SPEC_FILE_RE for the wrong reason and the extension goes untested.
   assert.deepEqual(
     errorsFor({ [SPEC]: spec(), "specs/01-user-management/02-notes.md": "# 筆記\n\n一句話。\n" }),
+    [],
+  );
+});
+
+// --- the acceptance table is read by its header, and the ID column (#820) ---
+
+const idTable = (...rows) =>
+  "| ID | Scenario | Given | When | Then |\n| :--- | :--- | :--- | :--- | :--- |\n" +
+  rows.map(([id, name]) => `| ${id} | ${name} | a | b | c |`).join("\n");
+
+const lineWith = (text, needle) => text.split("\n").findIndex((l) => l.includes(needle)) + 1;
+
+test("a spec page with an ID column passes and its Scenario names come from the second column", () => {
+  const text = spec({
+    驗收標準: idTable(["01-01-S01", "新增使用者"], ["01-01-S02", "停用使用者"]),
+  });
+  assert.deepEqual(errorsFor({ [SPEC]: text }), []);
+  const rows = scenarios(stripIgnored(text));
+  assert.deepEqual(
+    rows.map(({ id, name }) => ({ id, name })),
+    [
+      { id: "01-01-S01", name: "新增使用者" },
+      { id: "01-01-S02", name: "停用使用者" },
+    ],
+  );
+  assert.equal(rows[0].line, lineWith(text, "01-01-S01"));
+});
+
+test("a spec page with an ID column resolves a legacy mapping by the Scenario column", () => {
+  const legacy = "FR-001\n";
+  const text = spec(
+    { 驗收標準: idTable(["01-01-S01", "新增使用者"]) },
+    `## ${MAPPING_CHAPTER}\n\n| 舊編號 | 新位置 | 說明 |\n| --- | --- | --- |\n| FR-001 | Scenario：新增使用者 | |\n`,
+  );
+  assert.deepEqual(errorsFor({ [SPEC]: text, [LEGACY]: legacy }), []);
+});
+
+test("a spec page without an ID column passes and gets no ID checks", () => {
+  const text = spec();
+  assert.deepEqual(errorsFor({ [SPEC]: text }), []);
+  const rows = scenarios(stripIgnored(text));
+  assert.deepEqual(
+    rows.map(({ id, name }) => ({ id, name })),
+    [
+      { id: null, name: "新增使用者" },
+      { id: null, name: "停用使用者" },
+    ],
+  );
+});
+
+test("an acceptance table whose header has no Scenario column fails the structure check", () => {
+  const table =
+    "| 名稱 | Given | When | Then |\n| --- | --- | --- | --- |\n| 新增使用者 | a | b | c |";
+  const text = spec({ 驗收標準: table });
+  const errors = errorsFor({ [SPEC]: text }).join("\n");
+  assert.match(
+    errors,
+    new RegExp(
+      `01-user-list\\.mdx:${lineWith(text, "| 名稱 |")}: the acceptance table has no Scenario column`,
+    ),
+  );
+  assert.throws(() => scenarios(stripIgnored(text)), /the acceptance table has no Scenario column/);
+});
+
+test("an acceptance section with no table at all yields no scenarios and does not throw", () => {
+  assert.deepEqual(scenarios("## 驗收標準\n\n還沒有表格。\n"), []);
+  assert.deepEqual(scenarios("## 目標\n\n沒有驗收標準這一章。\n"), []);
+});
+
+test("a row with an empty ID cell is reported with its line", () => {
+  const text = spec({ 驗收標準: idTable(["01-01-S01", "新增使用者"], ["", "停用使用者"]) });
+  const errors = errorsFor({ [SPEC]: text }).join("\n");
+  assert.match(
+    errors,
+    new RegExp(`:${lineWith(text, "| 停用使用者 |")}: a Scenario row has no ID`),
+  );
+});
+
+test("an ID with too few digits or a malformed page prefix is reported once per row", () => {
+  const text = spec({ 驗收標準: idTable(["01-01-S7", "新增使用者"], ["1-01-S08", "停用使用者"]) });
+  const errors = errorsFor({ [SPEC]: text });
+  const format = errors.filter((e) => /is not NN-NN-S<n> with at least two digits/.test(e));
+  assert.equal(format.length, 2, JSON.stringify(errors));
+  assert.match(format.join("\n"), /ID "01-01-S7"/);
+  assert.match(format.join("\n"), /ID "1-01-S08"/);
+});
+
+test("an ID numbered S00 is reported", () => {
+  const errors = errorsFor({ [SPEC]: spec({ 驗收標準: idTable(["01-01-S00", "新增使用者"]) }) });
+  assert.match(errors.join("\n"), /ID "01-01-S00" must be numbered from 1/);
+});
+
+test("an ID carrying another page's number is reported", () => {
+  const errors = errorsFor({ [SPEC]: spec({ 驗收標準: idTable(["01-02-S03", "新增使用者"]) }) });
+  assert.match(errors.join("\n"), /ID "01-02-S03" belongs to 01-02, this page is 01-01/);
+});
+
+test("two IDs with the same number are duplicates whatever their digit count", () => {
+  const text = spec({
+    驗收標準: idTable(["01-01-S07", "新增使用者"], ["01-01-S007", "停用使用者"]),
+  });
+  const errors = errorsFor({ [SPEC]: text }).join("\n");
+  assert.match(
+    errors,
+    new RegExp(
+      `:${lineWith(text, "01-01-S007")}: ID "01-01-S007" is the same number as "01-01-S07" on line ${lineWith(text, "| 01-01-S07 |")}`,
+    ),
+  );
+});
+
+test("IDs past 99 grow a digit and still pass", () => {
+  const page = "specs/03-task-management/03-task-detail.mdx";
+  const text = spec({
+    驗收標準: idTable(["03-03-S99", "甲"], ["03-03-S100", "乙"], ["03-03-S101", "丙"]),
+  });
+  assert.deepEqual(errorsFor({ [page]: text }), []);
+});
+
+test("an ID cell wrapped in a change mark is not a valid ID", () => {
+  const errors = errorsFor({
+    [SPEC]: spec({ 驗收標準: idTable(["<mark>01-01-S05</mark>", "新增使用者"]) }),
+  });
+  assert.match(
+    errors.join("\n"),
+    /ID "<mark>01-01-S05<\/mark>" is not NN-NN-S<n> with at least two digits/,
+  );
+});
+
+test("parseScenarioId keys an ID by page and numeric value", () => {
+  assert.deepEqual(parseScenarioId("01-01-S07"), { page: "01-01", number: 7, key: "01-01-S7" });
+  assert.deepEqual(parseScenarioId("01-01-S007"), { page: "01-01", number: 7, key: "01-01-S7" });
+  assert.deepEqual(parseScenarioId("03-03-S100"), {
+    page: "03-03",
+    number: 100,
+    key: "03-03-S100",
+  });
+  assert.equal(parseScenarioId("01-01-S7"), null);
+  assert.equal(parseScenarioId("01-01-s07"), null);
+  assert.ok(SCENARIO_ID_RE.test("01-01-S00"), "S00 has the shape; the from-1 rule rejects it");
+});
+
+// --- issued IDs are append-only, checked against a git base (#820) ---
+
+const SCRIPT = join(import.meta.dirname, "..", "check-specs.mjs");
+const PAGE_0102 = "specs/01-user-management/02-user-new.mdx";
+
+const git = (cwd, ...args) =>
+  execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", ...args], {
+    cwd,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+// A throwaway repository whose one commit holds `before` under docs/; the
+// working tree is then rewritten to `after`, so HEAD is the base.
+function repoWith(before, after) {
+  const root = mkdtempSync(join(tmpdir(), "check-specs-git-"));
+  const write = (files) => {
+    for (const [path, content] of Object.entries(files)) {
+      const full = join(root, "docs", path);
+      mkdirSync(dirname(full), { recursive: true });
+      if (content === null) rmSync(full, { force: true });
+      else writeFileSync(full, content);
+    }
+  };
+  git(root, "init", "--quiet");
+  write(before);
+  git(root, "add", "-A");
+  git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "base");
+  write(after);
+  return root;
+}
+
+const withBase = (before, after, base = "HEAD") => {
+  const root = repoWith(before, after);
+  return checkDocs(join(root, "docs"), root, { base });
+};
+
+const idSpec = (rows, changelog = "") =>
+  spec({ 驗收標準: idTable(...rows), ...(changelog ? { 變更紀錄: changelog } : {}) });
+
+const NAMES = ["甲", "乙", "丙", "丁", "戊"];
+const issued = (...numbers) =>
+  numbers.map((n) => [`01-01-S${String(n).padStart(2, "0")}`, NAMES[n - 1] ?? `條目${n}`]);
+
+test("a new ID below the highest issued number is reported", () => {
+  const errors = withBase(
+    { [SPEC]: idSpec(issued(1, 2, 4, 5)) },
+    { [SPEC]: idSpec([...issued(1, 2, 4, 5), ["01-01-S03", "新條目"]]) },
+  ).join("\n");
+  assert.match(
+    errors,
+    /ID "01-01-S03" is new but not above 01-01-S05, the highest number this page has issued/,
+  );
+});
+
+test("a removed ID that the changelog does not mention is reported", () => {
+  const errors = withBase(
+    { [SPEC]: idSpec(issued(1, 2, 3)) },
+    { [SPEC]: idSpec(issued(1, 3)) },
+  ).join("\n");
+  assert.match(errors, /ID "01-01-S02" was removed; record its removal in ## 變更紀錄/);
+});
+
+test("a removed ID recorded in the changelog passes", () => {
+  assert.deepEqual(
+    withBase(
+      { [SPEC]: idSpec(issued(1, 2, 3)) },
+      {
+        [SPEC]: idSpec(
+          issued(1, 3),
+          "- 2026-11-29：刪除 `01-01-S02`（乙），規則已併入 01-01-S03。",
+        ),
+      },
+    ),
+    [],
+  );
+});
+
+test("a deleted top number recorded in the changelog cannot be issued again", () => {
+  const log = "- 2026-11-28：刪除 01-01-S05。";
+  const errors = withBase(
+    { [SPEC]: idSpec(issued(1, 2, 3, 4), log) },
+    { [SPEC]: idSpec([...issued(1, 2, 3, 4), ["01-01-S05", "重發的條目"]], log) },
+  ).join("\n");
+  assert.match(errors, /ID "01-01-S05" is new but not above 01-01-S05/);
+});
+
+test("a Scenario that changes its ID is reported", () => {
+  const errors = withBase(
+    { [SPEC]: idSpec([...issued(1, 2, 3), ["01-01-S04", "沒填密碼就送出"]]) },
+    { [SPEC]: idSpec([...issued(1, 2, 3), ["01-01-S05", "沒填密碼就送出"]], "刪除 01-01-S04") },
+  ).join("\n");
+  assert.match(
+    errors,
+    /Scenario "沒填密碼就送出" moved from 01-01-S04 to 01-01-S05; an issued ID never changes/,
+  );
+});
+
+test("renaming a Scenario under the same ID passes", () => {
+  assert.deepEqual(
+    withBase(
+      { [SPEC]: idSpec([...issued(1, 2, 3), ["01-01-S04", "沒填密碼就送出"]]) },
+      { [SPEC]: idSpec([...issued(1, 2, 3), ["01-01-S04", "密碼空白就送出"]]) },
+    ),
+    [],
+  );
+});
+
+test("adding the ID column for the first time accepts any backfill", () => {
+  assert.deepEqual(
+    withBase(
+      { [SPEC]: spec() },
+      {
+        [SPEC]: idSpec([
+          ["01-01-S01", "新增使用者"],
+          ["01-01-S02", "停用使用者"],
+        ]),
+      },
+    ),
+    [],
+  );
+});
+
+test("a page without an ID column in either version gets no append-only check", () => {
+  const two =
+    "| Scenario | Given | When | Then |\n| --- | --- | --- | --- |\n| 甲 | a | b | c |\n| 乙 | a | b | c |";
+  const one = "| Scenario | Given | When | Then |\n| --- | --- | --- | --- |\n| 甲 | a | b | c |";
+  assert.deepEqual(
+    withBase({ [PAGE_0102]: spec({ 驗收標準: two }) }, { [PAGE_0102]: spec({ 驗收標準: one }) }),
+    [],
+  );
+});
+
+test("a new spec page without an ID column is reported", () => {
+  const errors = withBase({ [SPEC]: idSpec(issued(1)) }, { [PAGE_0102]: spec() }).join("\n");
+  assert.match(errors, /02-user-new\.mdx:\d+: a new spec page starts with the ID column/);
+});
+
+test("a new spec page with an ID column passes", () => {
+  assert.deepEqual(
+    withBase(
+      { [SPEC]: idSpec(issued(1)) },
+      { [PAGE_0102]: spec({ 驗收標準: idTable(["01-02-S01", "甲"]) }) },
+    ),
+    [],
+  );
+});
+
+const run = (cwd, ...args) =>
+  spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: "utf8" });
+
+test("without --base the append-only rules are said to be unchecked", () => {
+  const root = repoWith({ [SPEC]: idSpec(issued(1, 2)) }, {});
+  const notes = [];
+  assert.deepEqual(checkDocs(join(root, "docs"), root, { notes }), []);
+  assert.deepEqual(notes, ["check-specs: append-only rules not checked (no --base)"]);
+  const out = run(root, "docs");
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.stdout, /^check-specs: append-only rules not checked \(no --base\)$/m);
+});
+
+test("without --base and without any ID column nothing extra is printed", () => {
+  const root = repoWith({ [SPEC]: spec() }, {});
+  const out = run(root, "docs");
+  assert.equal(out.status, 0, out.stderr);
+  assert.doesNotMatch(out.stdout, /not checked/);
+});
+
+test("with --base the unchecked line is not printed", () => {
+  const root = repoWith({ [SPEC]: idSpec(issued(1, 2)) }, {});
+  const out = run(root, "docs", "--base", "HEAD");
+  assert.equal(out.status, 0, out.stderr);
+  assert.doesNotMatch(out.stdout, /not checked/);
+  assert.match(out.stdout, /check-specs: docs OK/);
+});
+
+test("a base that is not a commit exits 2 and says so", () => {
+  const root = repoWith({ [SPEC]: idSpec(issued(1, 2)) }, {});
+  const out = run(root, "docs", "--base", "no-such-ref");
+  assert.equal(out.status, 2);
+  assert.match(out.stderr, /base ref no-such-ref is not a commit/);
+  assert.throws(
+    () => checkDocs(join(root, "docs"), root, { base: "no-such-ref" }),
+    /base ref no-such-ref is not a commit/,
+  );
+});
+
+test("a stray -- before --base is skipped and the base is still used", () => {
+  const root = repoWith({ [SPEC]: idSpec(issued(1, 2, 3)) }, { [SPEC]: idSpec(issued(1, 3)) });
+  for (const args of [
+    ["docs", "--", "--base", "HEAD"],
+    ["--", "docs", "--base", "HEAD"],
+    ["docs", "--base", "HEAD"],
+  ]) {
+    const out = run(root, ...args);
+    assert.equal(out.status, 1, `${args.join(" ")}: ${out.stderr}`);
+    assert.match(out.stderr, /ID "01-01-S02" was removed/, args.join(" "));
+  }
+});
+
+test("other unknown arguments are still usage errors", () => {
+  const root = repoWith({ [SPEC]: spec() }, {});
+  for (const args of [
+    ["docs", "--bogus"],
+    ["docs", "--base"],
+    ["docs", "other-dir"],
+  ]) {
+    const out = run(root, ...args);
+    assert.equal(out.status, 2, `${args.join(" ")}: ${out.stdout}${out.stderr}`);
+  }
+});
+
+test("a new ID that this change also writes into the changelog passes", () => {
+  assert.deepEqual(
+    withBase(
+      { [SPEC]: idSpec(issued(1, 2)) },
+      { [SPEC]: idSpec([...issued(1, 2), ["01-01-S03", "丙"]], "- 2026-11-29：新增 01-01-S03。") },
+    ),
     [],
   );
 });

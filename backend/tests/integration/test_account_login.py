@@ -33,6 +33,8 @@ async def _post(client: httpx.AsyncClient, body: object, **kwargs: object) -> ht
 async def test_sign_in_returns_201_with_the_four_user_fields(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-01-S08] Signing in returns 201 with the four user fields."""
+
     user = await add_user(account_db)
 
     response = await _post(client, {"email": "user@example.com", "password": PLAIN})
@@ -81,6 +83,8 @@ async def test_sign_in_with_upper_case_email(
 async def test_sign_in_does_not_check_password_composition(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-01-S45] Sign-in does not apply the password composition rules."""
+
     await add_user(account_db, plain="abcdef")
 
     response = await _post(client, {"email": "user@example.com", "password": "abcdef"})
@@ -117,6 +121,8 @@ async def _assert_invalid(response: httpx.Response) -> None:
 async def test_unknown_email_and_wrong_password_fail_the_same_way(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-01-S09] An unknown email and a wrong password fail the same way."""
+
     await add_user(account_db)
 
     await _assert_invalid(await _post(client, {"email": "nobody@example.com", "password": PLAIN}))
@@ -135,6 +141,8 @@ async def test_unknown_email_and_wrong_password_fail_the_same_way(
 async def test_accounts_that_may_not_sign_in_fail_the_same_way(
     client: httpx.AsyncClient, account_db: AsyncSession, account: dict[str, object]
 ) -> None:
+    """[01-01-S10] A deactivated account fails like a bad credential."""
+
     user = await add_user(account_db, **account)  # type: ignore[arg-type]
 
     response = await _post(client, {"email": "user@example.com", "password": PLAIN})

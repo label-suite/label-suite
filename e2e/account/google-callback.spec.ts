@@ -38,7 +38,7 @@ async function answerCompletion(page: Page, status: number, code: string): Promi
   return () => answered;
 }
 
-test("Google 驗證沒通過回到登入頁", async ({ page }) => {
+test("[01-01-S20] Google 驗證沒通過回到登入頁", async ({ page }) => {
   const completions = await answerCompletion(page, 400, "ACCOUNT_GOOGLE_FLOW_INVALID");
   let posted = 0;
   page.on("request", (request) => {
@@ -65,8 +65,11 @@ test("同一組回調只送出一次 / state 不符時安靜回到登入頁", as
   expect(completions()).toBe(1);
 });
 
-for (const mail of [false, true]) {
-  test(`Google 帳號沒有對應的平台帳號 (mail service ${mail ? "set" : "not set"})`, async ({
+for (const { mail, tag } of [
+  { mail: false, tag: "[01-01-S23]" },
+  { mail: true, tag: "[01-01-S21]" },
+]) {
+  test(`${tag} Google 帳號沒有對應的平台帳號 (mail service ${mail ? "set" : "not set"})`, async ({
     page,
   }) => {
     // The real backend has both set; the "not set" deployment is stubbed.
@@ -86,7 +89,7 @@ for (const mail of [false, true]) {
   });
 }
 
-test("Google 登入成功後前往落點，沒有任何連結通知 (completion stubbed with a real session)", async ({
+test("[01-01-S24][01-01-S26] Google 登入成功後前往落點，沒有任何連結通知 (completion stubbed with a real session)", async ({
   page,
   playwright,
 }) => {
