@@ -4,15 +4,15 @@
 
 **畫面依據**：規格 07-02 Q14 裁定本頁不嵌 `PrototypeFrame`，畫面以 `design/prototype/pages/shared/sidebar.js`、`sidebar.css` 為準；本次另有**維護者核可的畫面 artifact**（Issue #725 留言，面板 A1–G2），它照規格畫了與 prototype 不一致的 5 處（例外處置頁籤、關閉非作用中的未儲存頁籤、空狀態、四句說明、頁面名稱）。版面與文案以 artifact 為準，artifact 沒畫的照 prototype；元件與狀態以 `design/system/components/app-shell.md` 為準。下文的「面板 X」都指這份 artifact。
 
-**依據的裁示**：維護者 2026-11-29 的四點（Size gate 以 73 條計、關閉非作用中的未儲存頁籤先切過去再由該頁問、空狀態照面板 D3、頁籤層只追未儲存旗標），與主 session 給的暫定值（頁面種類由路由 `handle` 宣告、以開發模式的外殼內夾具頁驗收、頁面名稱照規格字面、四句說明照 artifact、快捷鍵一律寫 `Alt`、淘汰不提示、窄螢幕按鈕寫「N 頁」、任何登入狀態結束都清空、切回先顯示上次內容再重新檢查）。暫定值在 clarification 定案前，本文照暫定值寫，被推翻時改對應的段落。
+**依據的裁示**：維護者 2026-11-29 的裁定（clarification Q1–Q12）：關閉非作用中的未儲存頁籤先切過去再由該頁問、空狀態照面板 D3、頁籤層只追未儲存旗標；頁面種類由路由 `handle` 宣告；以開發模式的外殼內夾具頁驗收；頁面名稱照規格字面（九個名稱鍵在本 change 落地）；四句說明照 artifact；快捷鍵一律寫 `Alt`；淘汰不提示；窄螢幕按鈕寫「N 頁」；任何登入狀態結束都清空；切回先顯示上次內容再重新檢查。規格回寫後共 84 條加 6 條，仍是一張卡、不拆單。
 
 ## 頁面與路由
 
-| 路由                       | 頁面                                                                                                                       | 對應的規格                                                                                                 | 需要的角色                                                                                                  |
-| :------------------------- | :------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------- |
-| 所有包在登入後外殼裡的路由 | `AppShellLayout`：頁籤列（桌機）、頂部總覽按鈕（窄螢幕）、總覽選單、內容區的空狀態、頁籤說明的提示、快捷鍵總覽的「頁籤」組 | 規格 07-02 全頁；規格 07-01 §工作頁籤的位置 第 1～4 條、§快捷鍵總覽 末條；規格 07-03 §無權限的畫面 第 3 條 | 已登入的平台成員、系統管理員、Seeder 管理員；任務角色不影響能不能用頁籤。未登入沒有頁籤列（登入頁沒有外殼） |
-| `/dashboard/dashboard`     | `DashboardPage`：只多一個頁面種類宣告（沒有小標籤，頁面名稱「儀表板」），畫面不變                                          | 規格 07-02 §頁籤的標題 第 2 條                                                                             | 同上                                                                                                        |
-| `/dev/tabs` 與其下六種夾具 | `DevTabFixturePage`（開發模式才註冊，經登入守門、畫在外殼裡）                                                              | 規格 07-02 的驗收夾具，本身沒有規格                                                                        | 任何已登入的系統角色；只在開發模式                                                                          |
+| 路由                                                           | 頁面                                                                                                                       | 對應的規格                                                                                                 | 需要的角色                                                                                                  |
+| :------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------- |
+| 所有包在登入後外殼裡的路由                                     | `AppShellLayout`：頁籤列（桌機）、頂部總覽按鈕（窄螢幕）、總覽選單、內容區的空狀態、頁籤說明的提示、快捷鍵總覽的「頁籤」組 | 規格 07-02 全頁；規格 07-01 §工作頁籤的位置 第 1～4 條、§快捷鍵總覽 末條；規格 07-03 §無權限的畫面 第 3 條 | 已登入的平台成員、系統管理員、Seeder 管理員；任務角色不影響能不能用頁籤。未登入沒有頁籤列（登入頁沒有外殼） |
+| `/dashboard/dashboard`                                         | `DashboardPage`：只多一個頁面種類宣告（沒有小標籤，頁面名稱「儀表板」），畫面不變                                          | 規格 07-02 §頁籤的標題 第 2 條                                                                             | 同上                                                                                                        |
+| `/dev/tabs` 與其下各夾具（含 `/dev/tabs/pages/:pageKey` 八種） | `DevTabFixturePage`（開發模式才註冊，經登入守門、畫在外殼裡）                                                              | 規格 07-02 的驗收夾具，本身沒有規格                                                                        | 任何已登入的系統角色；只在開發模式                                                                          |
 
 進入、離開與返回依 `docs/specs/07-shared/index.mdx` §Logic Flow，本次不另推：
 
@@ -31,14 +31,14 @@
 
 - 常駐文件：`docs/diagrams/architecture/frontend-routes.mdx`
 
-| 節                     | 異動       | 摘要                                                                                                                                                                                                                                                                                                                          |
-| :--------------------- | :--------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| §路由                  | 修改、新增 | 開頭一段加上 `/dev/tabs` 夾具頁「只在開發模式註冊但經守門、畫在外殼裡」；表格加 `/dev/tabs` 與五列夾具；儀表板那一列加頁面種類宣告與規格 07-02 §頁籤的標題 第 2 條、共用模組 P2；「登入後外殼」一段加上 `handle` 的頁面種類宣告與外殼層宣告「頁籤」快捷鍵組；新增「工作頁籤」一段（位置、存放、清空、換頁經開啟規則、空狀態） |
-| §頁面與功能元件        | 修改、新增 | `AppShellLayout` 那一列加頁籤列、總覽選單、空狀態與提示；新增 `DevTabFixturePage` 一列                                                                                                                                                                                                                                        |
-| §前端骨架 › 目錄       | 修改       | `components/` 的說明加上工作頁籤列                                                                                                                                                                                                                                                                                            |
-| §前端骨架 › 元件展示頁 | 修改       | 原語清單加 `popover`、`toast`                                                                                                                                                                                                                                                                                                 |
-| §已知限制              | 修改、新增 | 開頭一句加「工作頁籤列」；新增「工作頁籤的多數頁面種類」一列                                                                                                                                                                                                                                                                  |
-| 決策紀錄               | 新增       | 一列，來源 #725                                                                                                                                                                                                                                                                                                               |
+| 節                     | 異動       | 摘要                                                                                                                                                                                                                                                                                                                                                           |
+| :--------------------- | :--------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| §路由                  | 修改、新增 | 開頭一段加上 `/dev/tabs` 夾具頁「只在開發模式註冊但經守門、畫在外殼裡」；表格加 `/dev/tabs`、五列夾具與 `/dev/tabs/pages/:pageKey` 一列；儀表板那一列加頁面種類宣告與規格 07-02 §頁籤的標題 第 2 條、共用模組 P2；「登入後外殼」一段加上 `handle` 的頁面種類宣告與外殼層宣告「頁籤」快捷鍵組；新增「工作頁籤」一段（位置、存放、清空、換頁經開啟規則、空狀態） |
+| §頁面與功能元件        | 修改、新增 | `AppShellLayout` 那一列加頁籤列、總覽選單、空狀態與提示；新增 `DevTabFixturePage` 一列                                                                                                                                                                                                                                                                         |
+| §前端骨架 › 目錄       | 修改       | `components/` 的說明加上工作頁籤列                                                                                                                                                                                                                                                                                                                             |
+| §前端骨架 › 元件展示頁 | 修改       | 原語清單加 `popover`、`toast`                                                                                                                                                                                                                                                                                                                                  |
+| §已知限制              | 修改、新增 | 開頭一句加「工作頁籤列」；新增「工作頁籤的多數頁面種類」一列                                                                                                                                                                                                                                                                                                   |
+| 決策紀錄               | 新增       | 一列，來源 #725                                                                                                                                                                                                                                                                                                                                                |
 
 ## 元件樹
 
@@ -89,24 +89,30 @@ AppShellLayout（src/app/）  向 features/app-shell 取頁籤狀態、目前路
 DevTabFixturePage（pages/dev-tab-fixtures/）  一個頁面元件，依路由傳入的夾具種類畫
 ├─ 頁首：夾具名稱與目前網址上的檢視狀態（子分頁、篩選、頁碼、階段或模式）
 ├─ 子分頁與篩選的連結列（改網址；可用來撞到另一個已開頁籤）
+├─ 上一頁、下一頁連結：寫網址的 `page` 參數（驗「只換 `page` 仍是同一個頁籤」）
+├─ 可展開的區段（plain、任務詳情夾具）：展開狀態是純 UI 狀態，不寫網址（驗「切回時展開狀態是否還原」）
 ├─ 長清單（讓頁面可以捲動，驗捲動還原）
 ├─ 標記工作區、新增任務夾具：示意輸入欄（輸入即回報有未儲存變更）、示意送出鈕（清除）、
 │  夾具自己的確認對話（dialog.md：沿用 frontend/src/components/ui/dialog.tsx）
 ├─ 夾具任務被收回權限或刪除時：BlockedScreen（沿用 frontend/src/components/blocked-screen.tsx）取代以上
-└─ 目錄頁 /dev/tabs：各夾具的連結；每個夾具任務的「收回權限」「刪除」「恢復」「讓名稱查不到」
+└─ 目錄頁 /dev/tabs：各夾具的連結；每個夾具任務的「收回權限」「刪除」「恢復」「讓名稱查不到」；
+   「N 秒後在背景恢復」控制（輸入秒數，按下後留在目前頁，N 秒後把指定夾具任務的權限或資料恢復，驗切回時重新檢查）
 ```
 
-| 夾具路由                                      | 宣告的頁面種類 | 小標籤                                                         | 同一性                                                      | 回報未儲存 | 所屬導覽項（圖示） |
-| :-------------------------------------------- | :------------- | :------------------------------------------------------------- | :---------------------------------------------------------- | :--------- | :----------------- |
-| `/dev/tabs`                                   | 其餘頁面       | 無，名稱「頁籤夾具」                                           | 完整檢視狀態                                                | 否         | 儀表板             |
-| `/dev/tabs/plain/:slot`（`slot` 為 `a`～`h`） | 其餘頁面       | 無，名稱「示範頁面 A」～「H」                                  | 完整檢視狀態（路徑加 `view`、`q`、`page`）                  | 否         | 任務管理           |
-| `/dev/tabs/tasks/:taskId/detail`              | 任務詳情       | `stage` 無→詳情；`dry_run`＋`round`→試標 R`n`；`official`→正式 | 完整檢視狀態（任務、`stage`、`round`、`view`、`q`、`page`） | 否         | 任務管理           |
-| `/dev/tabs/tasks/:taskId/workspace`           | 標記工作區     | `mode`：`annotate`→標記、`review`→審核、`exception`→例外處置   | 任務加模式（`item` 等其他參數不算）                         | 是         | 標記作業           |
-| `/dev/tabs/task-new`                          | 新增任務       | 無，名稱「示範新增任務」                                       | 永遠一個                                                    | 是         | 任務管理           |
-| `/dev/tabs/tasks/:taskId/analysis`            | 資料集分析詳情 | 分析                                                           | 完整檢視狀態                                                | 否         | 資料集分析         |
-| `/dev/tabs/analysis-list`                     | 其餘頁面       | 無，名稱「示範分析列表」                                       | 完整檢視狀態                                                | 否         | 資料集分析         |
+| 夾具路由                                                 | 宣告的頁面種類 | 小標籤                                                         | 同一性                                                      | 回報未儲存 | 所屬導覽項（圖示） |
+| :------------------------------------------------------- | :------------- | :------------------------------------------------------------- | :---------------------------------------------------------- | :--------- | :----------------- |
+| `/dev/tabs`                                              | 其餘頁面       | 無，名稱「頁籤夾具」                                           | 完整檢視狀態                                                | 否         | 儀表板             |
+| `/dev/tabs/plain/:slot`（`slot` 為 `a`～`h`）            | 其餘頁面       | 無，名稱「示範頁面 A」～「H」                                  | 完整檢視狀態（路徑加 `view`、`q`、`page`）                  | 否         | 任務管理           |
+| `/dev/tabs/tasks/:taskId/detail`                         | 任務詳情       | `stage` 無→詳情；`dry_run`＋`round`→試標 R`n`；`official`→正式 | 完整檢視狀態（任務、`stage`、`round`、`view`、`q`、`page`） | 否         | 任務管理           |
+| `/dev/tabs/tasks/:taskId/workspace`                      | 標記工作區     | `mode`：`annotate`→標記、`review`→審核、`exception`→例外處置   | 任務加模式（`item` 等其他參數不算）                         | 是         | 標記作業           |
+| `/dev/tabs/task-new`                                     | 新增任務       | 無，名稱「示範新增任務」                                       | 永遠一個                                                    | 是         | 任務管理           |
+| `/dev/tabs/tasks/:taskId/analysis`                       | 資料集分析詳情 | 分析                                                           | 完整檢視狀態                                                | 否         | 資料集分析         |
+| `/dev/tabs/analysis-list`                                | 其餘頁面       | 無，名稱「示範分析列表」                                       | 完整檢視狀態                                                | 否         | 資料集分析         |
+| `/dev/tabs/pages/:pageKey`（`pageKey` 為八個之一，見下） | 其餘頁面       | 無，名稱依 `pageKey` 取 `pageName.*`                           | 完整檢視狀態                                                | 否         | 依 `pageKey`       |
 
 夾具的頁面名稱放 `devTabFixtures`，小標籤沿用 `appShell` 的 `workspaceTabs.chip.*`（與正式頁面同一組鍵）。夾具任務至少要有：中英文名都有的（例「新聞情緒標記／News Sentiment」）、只有中文名的（驗英文退回中文）、名稱特別長的（驗截斷）、三種以上不同任務（湊滿 8 個頁籤與第 9 個）。「讓名稱查不到」驗「退回記下的名稱、再退回任務編號」。夾具資料是示意文字，不含任何作答或答案。
+
+`/dev/tabs/pages/:pageKey` 的八個 `pageKey` 與頁面名稱鍵：`profile` 個人設定、`taskList` 任務列表、`taskNew` 新增任務、`annotationList` 標記清單、`datasetAnalysisList` 資料集分析列表、`userManagement` 使用者管理、`roleSettings` 角色設定、`dataImport` 資料匯入與版本。其中 `userManagement`、`roleSettings` 兩頁在宣告裡帶 `navKey: systemAdmin`、`adminSubKey` 與 `roleIndicator`（驗頁籤列與系統管理的側欄群組、角色指示共存）；`dataImport` 沒有小標籤。名稱走 `pageName.*`，驗英文介面的頁面名稱。
 
 **設計系統的程式實作欄**：`design/system/components/toast.md` 目前寫「程式實作：尚未實作」，實作後要改指向 `frontend/src/components/ui/toast.tsx`（`scripts/check-component-reuse.mjs` 以這一欄判斷共用元件）；Popover 在 `design/system/components/` 沒有元件規格，屬 shadcn 原語，不補。
 
@@ -224,31 +230,33 @@ DevTabFixturePage（pages/dev-tab-fixtures/）  一個頁面元件，依路由�
 
 圖示一律 Lucide：頁面種類圖示沿用側欄導覽項的 `LayoutDashboard`、`CirclePlus`、`PenLine`、`LayoutGrid`、`Settings`、`User`（prototype `WORKSPACE_TAB_ICON_NAV_KEY` 的對照，由各頁宣告的所屬導覽項決定）；關閉 `X`；總覽按鈕 `PanelTop`；篩選框 `Search`；空狀態 `Layers`；提示 `Info`（info）與 `TriangleAlert`（warning，沿用 toast.md 的語意）。
 
-| 用途                                       | 語意 token                                                                                                                                                                      |
-| :----------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 頁籤列底色、下框線                         | `--color-white`（`bg-card`）、`--color-border`                                                                                                                                  |
-| 頁籤文字（一般／作用中）                   | `--color-ink-muted`／`--color-ink`                                                                                                                                              |
-| 作用中頁籤底色、下緣主色線                 | `--color-tab-active-bg`、`--color-primary`（面板 A1）                                                                                                                           |
-| 非作用中頁籤滑鼠停留底色                   | `--color-tab-hover-bg`                                                                                                                                                          |
-| 頁籤之間的分隔線                           | `--color-border`                                                                                                                                                                |
-| 頁籤寬度                                   | `--workspace-tab-min-width`、`--workspace-tab-max-width`                                                                                                                        |
-| 頁籤字級、內距、間距                       | `--text-label`；`--space-xs`、`--space-sm`（UQ-9）                                                                                                                              |
-| 小標籤（中性：標記、例外處置、詳情、分析） | 文字 `--color-text-soft`、底 `--color-border-muted`，圓角 `--radius-sm`                                                                                                         |
-| 小標籤（試標 R`n`）                        | 文字 `--color-warning`、底 `--color-warning-bg`                                                                                                                                 |
-| 小標籤（正式）                             | 文字 `--color-primary-strong`、底 `--color-primary-soft-bg`                                                                                                                     |
-| 小標籤（審核）                             | 文字 `--color-info`、底 `--color-info-bg`                                                                                                                                       |
-| 關閉鈕滑鼠停留底色                         | `--color-border-muted`                                                                                                                                                          |
-| 總覽按鈕                                   | 底 `--color-white`、框 `--color-border`、文字 `--color-ink-muted`、圓角 `--radius-sm`                                                                                           |
-| 頁籤列黏頂、選單、提示的層級               | `--z-sticky`、`--z-dropdown`、`--z-toast`                                                                                                                                       |
-| 總覽選單                                   | 底 `--color-white`、框 `--color-border`、圓角 `--radius-lg`、陰影 `--shadow-card`（UQ-9）                                                                                       |
-| 選單列分隔、作用中的列、反白的列           | `--color-border`；`--color-primary-soft-bg`；左側條 `--color-primary`                                                                                                           |
-| 選單內距與間距                             | `--space-xs`、`--space-sm`、`--space-md`                                                                                                                                        |
-| 「重開剛關閉的」停用                       | 沿用 `button.tsx` 的停用樣式                                                                                                                                                    |
-| 頁籤列空狀態那一句、內容區空狀態說明       | `--color-ink-muted`                                                                                                                                                             |
-| 內容區空狀態標題、圖示                     | `--color-ink`；`--color-ink-muted`                                                                                                                                              |
-| 提示（info／warning）                      | `--color-info`、`--color-info-bg`、`--color-info-border`／`--color-warning`、`--color-warning-bg`、`--color-warning-border`；`--radius-md`、`--shadow-md`、`--dur-fast`（UQ-5） |
-| 動態                                       | `--dur-fast`、`--ease-standard`                                                                                                                                                 |
-| 焦點環                                     | 既有的 `--ring`（→ `--color-primary`）                                                                                                                                          |
+| 用途                                 | 語意 token                                                                                                                                                                      |
+| :----------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 頁籤列底色、下框線                   | `--color-white`（`bg-card`）、`--color-border`                                                                                                                                  |
+| 頁籤文字（一般／作用中）             | `--color-ink-muted`／`--color-ink`                                                                                                                                              |
+| 作用中頁籤底色、下緣主色線           | `--color-tab-active-bg`、`--color-primary`（面板 A1）                                                                                                                           |
+| 非作用中頁籤滑鼠停留底色             | `--color-tab-hover-bg`                                                                                                                                                          |
+| 頁籤之間的分隔線                     | `--color-border`                                                                                                                                                                |
+| 頁籤寬度                             | `--workspace-tab-min-width`、`--workspace-tab-max-width`                                                                                                                        |
+| 頁籤字級、內距、間距                 | `--text-label`；`--space-xs`、`--space-sm`（UQ-9）                                                                                                                              |
+| 小標籤 `tone: neutral`（頁面宣告）   | 文字 `--color-text-soft`、底 `--color-border-muted`，圓角 `--radius-sm`                                                                                                         |
+| 小標籤 `tone: warning`               | 文字 `--color-warning`、底 `--color-warning-bg`                                                                                                                                 |
+| 小標籤 `tone: primary`               | 文字 `--color-primary-strong`、底 `--color-primary-soft-bg`                                                                                                                     |
+| 小標籤 `tone: info`                  | 文字 `--color-info`、底 `--color-info-bg`                                                                                                                                       |
+| 關閉鈕滑鼠停留底色                   | `--color-border-muted`                                                                                                                                                          |
+| 總覽按鈕                             | 底 `--color-white`、框 `--color-border`、文字 `--color-ink-muted`、圓角 `--radius-sm`                                                                                           |
+| 頁籤列黏頂、選單、提示的層級         | `--z-sticky`、`--z-dropdown`、`--z-toast`                                                                                                                                       |
+| 總覽選單                             | 底 `--color-white`、框 `--color-border`、圓角 `--radius-lg`、陰影 `--shadow-card`（UQ-9）                                                                                       |
+| 選單列分隔、作用中的列、反白的列     | `--color-border`；`--color-primary-soft-bg`；左側條 `--color-primary`                                                                                                           |
+| 選單內距與間距                       | `--space-xs`、`--space-sm`、`--space-md`                                                                                                                                        |
+| 「重開剛關閉的」停用                 | 沿用 `button.tsx` 的停用樣式                                                                                                                                                    |
+| 頁籤列空狀態那一句、內容區空狀態說明 | `--color-ink-muted`                                                                                                                                                             |
+| 內容區空狀態標題、圖示               | `--color-ink`；`--color-ink-muted`                                                                                                                                              |
+| 提示（info／warning）                | `--color-info`、`--color-info-bg`、`--color-info-border`／`--color-warning`、`--color-warning-bg`、`--color-warning-border`；`--radius-md`、`--shadow-md`、`--dur-fast`（UQ-5） |
+| 動態                                 | `--dur-fast`、`--ease-standard`                                                                                                                                                 |
+| 焦點環                               | 既有的 `--ring`（→ `--color-primary`）                                                                                                                                          |
+
+小標籤的色調由各頁在 `handle` 宣告的 `tone`（`neutral`／`warning`／`primary`／`info`）決定，頁籤層只依 `tone` 取上列 token，不內建「哪個小標籤用哪個色」的對照表；目前宣告為：標記、例外處置、詳情、分析 `neutral`，試標 R`n` `warning`，正式 `primary`，審核 `info`。
 
 `--color-tab-active-bg`、`--color-tab-hover-bg` 在 `styles/theme.css` 還沒有對照；比照側欄的 `--nav-active` 加兩個只指向既有 token 的語意變數，不新增 token、不寫色碼。兩者在深色主題刻意不同值（`tokens.css` 已處理），元件不依主題判斷。
 
@@ -293,7 +301,7 @@ DevTabFixturePage（pages/dev-tab-fixtures/）  一個頁面元件，依路由�
 
 `common` namespace 加 `notification.close`：「關閉通知」／「Dismiss notification」（提示的關閉鈕；toast.md 的 `aria-label`，提示是共用原語，不放 `appShell`）。
 
-規格 07-02 §頁籤的標題 第 2 條其餘頁面的名稱，由各頁落地時以同一組鍵加入，字面照規格（暫定值「頁面名稱照規格字面」）：`pageName.profile` 個人設定、`pageName.taskList` 任務列表、`pageName.taskNew` 新增任務、`pageName.annotationList` 標記清單、`pageName.datasetAnalysisList` 資料集分析列表、`pageName.userManagement` 使用者管理、`pageName.roleSettings` 角色設定；英文譯名見 UQ-8。夾具頁的頁面名稱與控制項字面放開發用的 `devTabFixtures` namespace，由夾具頁的入口註冊，正式建置不含。
+規格 07-02 §頁籤的標題 第 2 條的頁面名稱，九個鍵（`pageName.dashboard` 之外另八個）在本 change 一次加入，字面照規格：`pageName.profile` 個人設定／Profile、`pageName.taskList` 任務列表／Task List、`pageName.taskNew` 新增任務／New Task、`pageName.annotationList` 標記清單／Annotation List、`pageName.datasetAnalysisList` 資料集分析列表／Dataset Analysis List、`pageName.userManagement` 使用者管理／User Management、`pageName.roleSettings` 角色設定／Role Settings、`pageName.dataImport` 資料匯入與版本／Data Import & Versions（共九個含 `dashboard`，中英都有）。夾具頁的控制項字面放開發用的 `devTabFixtures` namespace，由夾具頁的入口註冊，正式建置不含。
 
 頁籤標題的組法：有小標籤時「小標籤＋空格＋名稱」，沒有時只有名稱；總覽選單與窄螢幕的列、滑鼠停留提示、可讀名稱、篩選比對都用這個純文字（規格 07-02 §頁籤的標題 末條）。篩選另比對頁面種類名稱（有小標籤的種類用 `kindName.*`，沒有的用頁面名稱），不分大小寫，不比對網址。換語言時整列一起換；任務的英文名缺漏時退回中文名，再退回記下的名稱、任務編號。
 
@@ -324,7 +332,7 @@ prototype 與規格的 5 處差異已由 artifact 照規格畫、維護者核可
 | UQ-7  | 篩選框與清單的可讀名稱。畫面上篩選框只有提示字「已開啟 N 頁」，提示字不算標籤，輸入後也會消失                                                                                                                                                                           | 篩選框可讀名稱「篩選頁籤」、清單可讀名稱「已開啟的頁籤」，畫面不顯示；提示字照 artifact                                                                                                                                                                                                                                             |
 | UQ-8  | 篩選比對用的頁面種類名稱與英文頁面名稱。規格 07-02 §頁籤總覽選單 第 5 條要比對「頁面種類名稱」，但規格與 prototype 只給了一部分（prototype 有 Task Detail，沒有標記工作區、資料集分析詳情的種類名稱）；§頁籤的標題 第 2 條的頁面名稱沒有英文                            | 種類名稱用各頁規格的頁面標題：任務詳情／Task Detail、標記工作區／Annotation Workspace、資料集分析詳情／Dataset Analysis Detail；英文頁面名稱：Dashboard、Profile、Task List、New Task、Annotation List、Dataset Analysis List、User Management、Role Settings。本次只落地儀表板與三個種類名稱，其餘由各頁加入                       |
 | UQ-9  | prototype 的字面值不是 token：小標籤字級 10.5px、頁籤內距 6px／10px、圖示與文字間距 6px、選單寬 320px、窄螢幕選單左右 8px、選單陰影 `rgba(30,27,75,0.14)`                                                                                                               | 不新增 token：小標籤字級用 `--text-label`（加粗）、頁籤內距與間距用 `--space-xs`／`--space-sm`、窄螢幕邊距用 `--space-sm`、選單陰影用 `--shadow-card`（與 Dialog 相同）；選單寬 320px 放 `components/app-shell/dimensions.ts`（同 G-24 的做法）。高度與觀感的差異由 `design-reviewer` 對照 artifact 確認                            |
-| UQ-10 | 夾具頁的位置與字面。暫定值選了「外殼內、經守門的開發用夾具頁」，但頁面、控制項與夾具任務都沒有畫面                                                                                                                                                                      | 照 §元件樹 的結構與表格；字面放 `devTabFixtures`，只在開發模式；不畫 artifact（不是產品畫面）。clarification 若改成其他驗收方式，本節與 `frontend-routes.mdx` 的夾具列一起拿掉                                                                                                                                                      |
+| UQ-10 | 夾具頁的位置與字面。選了「外殼內、經守門的開發用夾具頁」，但頁面、控制項與夾具任務都沒有畫面                                                                                                                                                                            | 照 §元件樹 的結構與表格；字面放 `devTabFixtures`，只在開發模式；不畫 artifact（不是產品畫面）。clarification 若改成其他驗收方式，本節與 `frontend-routes.mdx` 的夾具列一起拿掉                                                                                                                                                      |
 | UQ-11 | 滑鼠停留提示的形式。artifact 畫成墨色的提示框；prototype 用原生 `title`；`design/system/components/tooltip.md` 是欄位說明的「?」泡泡，不是這一種                                                                                                                        | 用原生 `title` 顯示純文字標題（prototype 的做法）：鍵盤與讀屏器已經從可讀名稱拿到全文，不必再引入一個 Tooltip 原語                                                                                                                                                                                                                  |
 | UQ-12 | 在總覽選單裡關閉某一列之後，選單與焦點怎麼辦。規格 07-01 的焦點規則寫的是頁籤列，窄螢幕沒有頁籤列                                                                                                                                                                       | 選單維持開著，焦點移到補上那個位置的列（被關的是最後一列就移到上一列），清單變空時移到篩選框；作用中的頁籤照 §關閉 換。需要確認對話的那一種先關選單                                                                                                                                                                                 |
 | UQ-13 | 從總覽選單按「重開剛關閉的」或「全部關閉」之後，選單要不要關。規格沒寫                                                                                                                                                                                                  | 都關閉選單，焦點移到新的作用中頁籤（窄螢幕還給總覽按鈕）；和「點某一列就切換並關閉選單」一致                                                                                                                                                                                                                                        |
