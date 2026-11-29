@@ -65,7 +65,7 @@
 
 ## 8. ledger 與 01-01 試跑
 
-- [ ] 8.1 執行 `pnpm check:scenarios --offline`，依報告把 ledger 補齊：S46 一筆 `{ "id": "01-01-S46", "status": "moved", "issue": 726, "note": "…" }`（來由：歸檔的 login-auth-guard clarification 移出本次）；每個 `NO_OWNER` 的 ID 一筆 `owner`（主責層依 testing-agent-rules T3 判斷，`note` 寫一句理由，預估約 6 筆）；不為只有一層標註的 ID 寫 `owner`（design D6、D7）。若報告有 `UNMATCHED`：屬群組 6、7 漏標，停下回報主 session 派回原角色，不在本 task 改測試；若判斷某條確實只有補充測試，代表 clarification Q2 的基準（涵蓋 50）不成立，屬故障——停下回報主 session，不改 ledger、不改基準、不以豁免或 `partial` 補洞。驗證：`node scripts/check-scenario-coverage.mjs --check-input` 通過；`pnpm check:scenarios`（#726 開著、`gh` 已登入）輸出含 `01-01  51 scenarios  covered 50  partial 0  exempt 1  unmatched 0  undetermined 0` 且 `0 finding(s)`，以 0 結束（`specs/scenario-coverage`「01-01 試跑的摘要與基準一致」） [@backend-developer]
+- [x] 8.1 執行 `pnpm check:scenarios --offline`，依報告把 ledger 補齊：S46 一筆 `{ "id": "01-01-S46", "status": "moved", "issue": 726, "note": "…" }`（來由：歸檔的 login-auth-guard clarification 移出本次）；每個 `NO_OWNER` 的 ID 一筆 `owner`（主責層依 testing-agent-rules T3 判斷，`note` 寫一句理由，預估約 6 筆）；不為只有一層標註的 ID 寫 `owner`（design D6、D7）。若報告有 `UNMATCHED`：屬群組 6、7 漏標，停下回報主 session 派回原角色，不在本 task 改測試；若判斷某條確實只有補充測試，代表 clarification Q2 的基準（涵蓋 50）不成立，屬故障——停下回報主 session，不改 ledger、不改基準、不以豁免或 `partial` 補洞。驗證：`node scripts/check-scenario-coverage.mjs --check-input` 通過；`pnpm check:scenarios`（#726 開著、`gh` 已登入）輸出含 `01-01  51 scenarios  covered 50  partial 0  exempt 1  unmatched 0  undetermined 0` 且 `0 finding(s)`，以 0 結束（`specs/scenario-coverage`「01-01 試跑的摘要與基準一致」） [@backend-developer]
 
 ## 9. `testing-agent-rules.mdx`
 

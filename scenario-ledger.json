@@ -1,4 +1,41 @@
 {
   "$comment": "Exceptions to the spec-scenario-to-test mapping (issue #820). One entry per scenario ID that needs one: owner when two or more test locations carry the ID, status moved|partial with the issue that takes it over. Read by scripts/check-scenario-coverage.mjs.",
-  "entries": []
+  "entries": [
+    {
+      "id": "01-01-S46",
+      "status": "moved",
+      "issue": 726,
+      "note": "The ten-failure lockout was moved out of this change by the archived login-auth-guard clarification and is tracked in #726."
+    },
+    {
+      "id": "01-01-S08",
+      "owner": "e2e",
+      "note": "The Then is arriving on the dashboard, which only the browser journey observes; the API test supplements it."
+    },
+    {
+      "id": "01-01-S09",
+      "owner": "e2e",
+      "note": "The Then is the on-screen message and staying out of the platform; the API test covers the shared 401 only."
+    },
+    {
+      "id": "01-01-S19",
+      "owner": "e2e",
+      "note": "The Then is the hand-off to Google and arrival on the dashboard; the API test covers only the authorize URL and flow cookie."
+    },
+    {
+      "id": "01-01-S21",
+      "owner": "e2e",
+      "note": "The Then is the error banner text and no redirect to a sign-up page; the API test supplements it with the 401 and no new account."
+    },
+    {
+      "id": "01-01-S24",
+      "owner": "integration",
+      "note": "The e2e test stubs the completion step, so the real linked-account lookup that ignores the email is verified by the API test."
+    },
+    {
+      "id": "01-01-S26",
+      "owner": "integration",
+      "note": "Auto-linking and signing other devices out happen on the server; the e2e test stubs the completion step and only checks no link notice shows."
+    }
+  ]
 }
