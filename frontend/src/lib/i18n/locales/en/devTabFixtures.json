@@ -1,0 +1,66 @@
+{
+  "pageName": {
+    "catalog": "Tab fixtures",
+    "plainA": "Sample page A",
+    "plainB": "Sample page B",
+    "plainC": "Sample page C",
+    "plainD": "Sample page D",
+    "plainE": "Sample page E",
+    "plainF": "Sample page F",
+    "plainG": "Sample page G",
+    "plainH": "Sample page H",
+    "taskNew": "Sample new task",
+    "analysisList": "Sample analysis list"
+  },
+  "catalog": {
+    "description": "Development fixtures: open tabs of every page kind, and change the sample tasks' access, existence and names in the background. The data is sample text only.",
+    "plainHeading": "Other pages",
+    "taskHeading": "Sample tasks",
+    "pagesHeading": "Page name fixtures",
+    "detail": "Task detail",
+    "dryRun": "Dry run R1",
+    "official": "Official",
+    "annotate": "Annotate",
+    "review": "Review",
+    "exception": "Exception disposition",
+    "analysis": "Dataset analysis detail",
+    "taskNew": "Sample new task",
+    "analysisList": "Sample analysis list",
+    "revoke": "Revoke access",
+    "remove": "Delete",
+    "restore": "Restore",
+    "hideName": "Hide the name",
+    "seconds": "Seconds",
+    "restoreLater": "Restore in the background after"
+  },
+  "view": {
+    "heading": "Current view state",
+    "state": "Sub-tab {{view}}, filter {{q}}, page {{page}}",
+    "none": "none",
+    "tabs": "Sub-tabs",
+    "overview": "Overview",
+    "members": "Members",
+    "filterAlpha": "Filter alpha",
+    "previous": "Previous",
+    "next": "Next",
+    "section": "Expandable section",
+    "sectionBody": "Shown only when expanded; whether it is expanded is not written to the URL.",
+    "row": "Sample row {{n}}",
+    "loading": "Loading"
+  },
+  "unsaved": {
+    "label": "Sample answer field",
+    "submit": "Sample submit",
+    "confirmTitle": "Discard what you have not sent?",
+    "confirmDescription": "Closing this tab drops what this page has not sent yet.",
+    "discard": "Discard and close",
+    "keep": "Keep editing"
+  },
+  "blocked": {
+    "deniedTitle": "You cannot view this task",
+    "deniedDescription": "You cannot view task <identifier/> right now. Go back to the dashboard or ask an administrator.",
+    "notFoundTitle": "This task was not found",
+    "notFoundDescription": "Task <identifier/> does not exist. Check the URL or go back to the dashboard and pick a task again.",
+    "back": "Back to dashboard"
+  }
+}

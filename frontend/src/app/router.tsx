@@ -10,7 +10,8 @@
  * are drawn inside the app shell (sidebar-nav D1, D4); any other path is
  * replaced by `/`, which redirects by session (U7, until 07-03's not-found
  * page). The two developer pages are added only when `import.meta.env.DEV` is
- * true and are not guarded. A production build replaces that flag with
+ * true and are not guarded; the workspace-tab fixtures are added in the same
+ * branch but inside the guard and the shell. A production build replaces that flag with
  * `false`, so Vite drops the branch, the lazy page chunks and the page
  * namespaces they register.
  */
@@ -35,6 +36,10 @@ import { RegisterPage } from "@/pages/account-register";
 import { ResetPasswordPage } from "@/pages/account-reset-password";
 import { VerifyEmailPage } from "@/pages/account-verify-email";
 import { DashboardPage } from "@/pages/dashboard";
+import {
+  devTabFixtureRoutes,
+  registerDevTabFixtureText,
+} from "@/pages/dev-tab-fixtures/fixture-routes";
 import { GoogleCallbackPage } from "@/pages/google-callback";
 
 import { AppRoot } from "./app-root";
@@ -63,62 +68,73 @@ function devRoutes(): RouteObject[] {
   ];
 }
 
-/** The routes of every build. */
-const appRoutes: RouteObject[] = [
-  {
-    element: <PublicOnlyRoute />,
-    children: [
-      { path: LOGIN_PATH, element: <LoginPage /> },
-      { path: GOOGLE_CALLBACK_PATH, element: <GoogleCallbackPage /> },
-      { path: REGISTER_PATH, element: <RegisterPage /> },
-      { path: RESET_REQUEST_PATH, element: <ForgotPasswordPage /> },
-      // Inside the guard: a signed-in visitor goes to the dashboard before the
-      // page reads the link, so the link is not used (clarification D10).
-      { path: RESET_PASSWORD_PATH, element: <ResetPasswordPage /> },
-    ],
-  },
-  // Outside both guards: a signed-in visitor's link is handled too, and the
-  // success must not be redirected away before its panel shows (spec 01-02 Q15).
-  { path: VERIFY_EMAIL_PATH, element: <VerifyEmailPage /> },
-  {
-    element: <RequireAuthRoute />,
-    children: [
-      {
-        // Every signed-in route lives in the shell and declares its sidebar item
-        // (sidebar-nav D4) and its workspace tab (workspace-tabs D2).
-        element: <AppShellLayout />,
-        // Every signed-in page lists the Tabs shortcut group (workspace-tabs D8).
-        handle: { shortcutGroups: [WORKSPACE_TAB_SHORTCUT_GROUP] },
-        children: [
-          {
-            path: LANDING_PATH,
-            element: <DashboardPage />,
-            handle: {
-              navKey: "dashboard",
-              // workspace-tabs design D2: no chip, one tab per view state, no unsaved work.
-              workspaceTab: {
-                kind: "dashboard",
-                title: "workspaceTabs.pageName.dashboard",
-                iconNavKey: "dashboard",
-                identity: "viewState",
-                reportsUnsaved: false,
+/**
+ * The routes of every build; `devShellRoutes` (the tab fixtures, development
+ * only) join the dashboard under the signed-in shell.
+ */
+function appRoutes(devShellRoutes: RouteObject[]): RouteObject[] {
+  return [
+    {
+      element: <PublicOnlyRoute />,
+      children: [
+        { path: LOGIN_PATH, element: <LoginPage /> },
+        { path: GOOGLE_CALLBACK_PATH, element: <GoogleCallbackPage /> },
+        { path: REGISTER_PATH, element: <RegisterPage /> },
+        { path: RESET_REQUEST_PATH, element: <ForgotPasswordPage /> },
+        // Inside the guard: a signed-in visitor goes to the dashboard before the
+        // page reads the link, so the link is not used (clarification D10).
+        { path: RESET_PASSWORD_PATH, element: <ResetPasswordPage /> },
+      ],
+    },
+    // Outside both guards: a signed-in visitor's link is handled too, and the
+    // success must not be redirected away before its panel shows (spec 01-02 Q15).
+    { path: VERIFY_EMAIL_PATH, element: <VerifyEmailPage /> },
+    {
+      element: <RequireAuthRoute />,
+      children: [
+        {
+          // Every signed-in route lives in the shell and declares its sidebar item
+          // (sidebar-nav D4) and its workspace tab (workspace-tabs D2).
+          element: <AppShellLayout />,
+          // Every signed-in page lists the Tabs shortcut group (workspace-tabs D8).
+          handle: { shortcutGroups: [WORKSPACE_TAB_SHORTCUT_GROUP] },
+          children: [
+            {
+              path: LANDING_PATH,
+              element: <DashboardPage />,
+              handle: {
+                navKey: "dashboard",
+                // workspace-tabs design D2: no chip, one tab per view state, no unsaved work.
+                workspaceTab: {
+                  kind: "dashboard",
+                  title: "workspaceTabs.pageName.dashboard",
+                  iconNavKey: "dashboard",
+                  identity: "viewState",
+                  reportsUnsaved: false,
+                },
               },
             },
-          },
-        ],
-      },
-    ],
-  },
-  { path: "/", element: <RootRedirect /> },
-  { path: "*", element: <Navigate replace to="/" /> },
-];
+            ...devShellRoutes,
+          ],
+        },
+      ],
+    },
+    { path: "/", element: <RootRedirect /> },
+    { path: "*", element: <Navigate replace to="/" /> },
+  ];
+}
 
 /**
- * Builds the browser router; development mode adds the two developer pages.
- * AppRoot wraps every route, so its session-check mark outlives the shell
- * (design D6).
+ * Builds the browser router. Development mode adds the two developer pages,
+ * outside the guards, and the tab fixtures, inside the signed-in shell, and
+ * registers the fixtures' namespace now so their tabs have titles before any
+ * fixture page loads (workspace-tabs design D9). AppRoot wraps every route,
+ * so its session-check mark outlives the shell (design D6).
  */
 export function createAppRouter(): AppRouter {
-  const routes = import.meta.env.DEV ? [...devRoutes(), ...appRoutes] : appRoutes;
+  if (import.meta.env.DEV) registerDevTabFixtureText();
+  const routes = import.meta.env.DEV
+    ? [...devRoutes(), ...appRoutes(devTabFixtureRoutes())]
+    : appRoutes([]);
   return createBrowserRouter([{ element: <AppRoot />, children: routes }]);
 }

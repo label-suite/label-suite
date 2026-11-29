@@ -10,7 +10,11 @@ import { delay, http, HttpResponse } from "msw";
 import { isValidElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readRouteDeclaration, readWorkspaceTabDeclaration } from "@/features/app-shell";
+import {
+  clearWorkspaceTabs,
+  readRouteDeclaration,
+  readWorkspaceTabDeclaration,
+} from "@/features/app-shell";
 import { LANGUAGE_STORAGE_KEY, i18n, readStoredLanguage } from "@/lib/i18n";
 import { HEALTH_URL, errorBody, healthOkHandler } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
@@ -92,6 +96,9 @@ afterEach(() => {
   delete document.documentElement.dataset.theme;
   document.title = "";
   window.history.replaceState(null, "", "/");
+  // Each test starts as a fresh browser tab: no stored or remembered workspace tabs.
+  window.sessionStorage.clear();
+  clearWorkspaceTabs();
 });
 
 describe("the guard while the session is being checked", () => {
@@ -674,6 +681,33 @@ describe("createAppRouter in development mode", () => {
   });
 });
 
+describe("the tab fixtures in development mode (workspace-tabs design D9)", () => {
+  it("開發模式的頁籤夾具頁經過登入守門", async () => {
+    server.use(...signedOutHandlers());
+    const current = openAt("/dev/tabs");
+
+    await expectPath(current, "/account/login");
+    expect(screen.queryByText("頁籤夾具")).not.toBeInTheDocument();
+  });
+
+  it("開發模式的頁籤夾具頁畫在外殼裡", async () => {
+    server.use(signedInHandler(SPEC_MEMBER));
+    const current = openAt("/dev/tabs");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "頁籤夾具" })).toBeInTheDocument();
+    expect(current.state.location.pathname).toBe("/dev/tabs");
+    expect(screen.getByRole("navigation", { name: "主導覽" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "頁籤夾具", selected: true })).toBeInTheDocument();
+  });
+
+  it("夾具頁沒有掛載時夾具頁籤的標題仍畫得出來: the namespace is registered with the router", () => {
+    router = createAppRouter();
+
+    expect(i18n.t("pageName.plainA", { ns: "devTabFixtures", lng: "zh-TW" })).toBe("示範頁面 A");
+    expect(i18n.t("pageName.plainA", { ns: "devTabFixtures", lng: "en" })).toBe("Sample page A");
+  });
+});
+
 describe("createAppRouter in a production build", () => {
   beforeEach(() => {
     vi.stubEnv("DEV", false);
@@ -713,7 +747,16 @@ describe("createAppRouter in a production build", () => {
     expect(reset.state.location.pathname).toBe("/account/reset-password");
   });
 
-  it.each(["/dev/health", "/dev/gallery"])("does not register %s", async (path) => {
+  it("正式建置沒有頁籤夾具頁: a signed-in visit to /dev/tabs lands on the dashboard", async () => {
+    server.use(signedInHandler(SPEC_MEMBER));
+    const current = openAt("/dev/tabs");
+
+    await expectPath(current, "/dashboard/dashboard");
+    expect(await screen.findByRole("tab", { name: "儀表板" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "頁籤夾具" })).not.toBeInTheDocument();
+  });
+
+  it.each(["/dev/health", "/dev/gallery", "/dev/tabs"])("does not register %s", async (path) => {
     const current = openAt(path);
 
     await expectPath(current, "/account/login");
@@ -741,8 +784,15 @@ interface RouteNode {
   element?: ReactNode;
   /** Its declaration for the shell. */
   handle?: unknown;
+  /** A lazily loaded page (the developer fixtures). */
+  lazy?: unknown;
   /** Child routes. */
   children?: RouteNode[];
+}
+
+/** The route draws a page, eagerly or lazily. */
+function drawsPage(route: RouteNode): boolean {
+  return route.element !== undefined || route.lazy !== undefined;
 }
 
 function drawsShell(route: RouteNode): boolean {
@@ -762,7 +812,7 @@ function routesMissingNavKey(routes: readonly RouteNode[], insideShell = false):
   return routes.flatMap((route) => {
     const inside = insideShell || drawsShell(route);
     const own =
-      insideShell && route.element !== undefined && !declaresNavKey(route.handle)
+      insideShell && drawsPage(route) && !declaresNavKey(route.handle)
         ? [route.path ?? "(no path)"]
         : [];
     return [...own, ...routesMissingNavKey(route.children ?? [], inside)];
@@ -782,7 +832,7 @@ function routesMissingWorkspaceTab(routes: readonly RouteNode[], insideShell = f
   return routes.flatMap((route) => {
     const inside = insideShell || drawsShell(route);
     const own =
-      insideShell && route.element !== undefined && !declaresWorkspaceTab(route.handle)
+      insideShell && drawsPage(route) && !declaresWorkspaceTab(route.handle)
         ? [route.path ?? "(no path)"]
         : [];
     return [...own, ...routesMissingWorkspaceTab(route.children ?? [], inside)];
@@ -873,9 +923,18 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
       .flatMap((route) => route.children ?? [])
       .flatMap((route) => route.children ?? [])
       .find(drawsShell);
-    expect(
-      shell?.children?.map((route) => [route.path, readRouteDeclaration([route.handle])]),
-    ).toEqual([["/dashboard/dashboard", { navKey: "dashboard" }]]);
+    const [landing, ...fixtures] = shell?.children ?? [];
+    expect([landing?.path, readRouteDeclaration([landing?.handle])]).toEqual([
+      "/dashboard/dashboard",
+      { navKey: "dashboard" },
+    ]);
+    // Development mode adds the tab fixtures (workspace-tabs design D9), each with a declaration.
+    expect(fixtures.length).toBe(22);
+    for (const fixture of fixtures) {
+      expect(fixture.path?.startsWith("/dev/tabs")).toBe(true);
+      expect(declaresNavKey(fixture.handle)).toBe(true);
+      expect(declaresWorkspaceTab(fixture.handle)).toBe(true);
+    }
   });
 
   it("fails and names the path when a route under the shell declares no navKey", () => {
