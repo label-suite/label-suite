@@ -24,9 +24,9 @@
 
 ## 4. 常駐文件校正（在群組 2 之後）
 
-- [ ] 4.1 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`：§後端基礎建設 `core/` 新增 `clock.py` 一列、account 分層表與 Class Diagram（`GoogleLoginService` 的 `clock` 參數、`AccountPrincipalLoader` 預設時鐘、Router 不再有 `_now`）、§新增業務模組檢查清單新增一項；正文只寫現況，不出現 issue 編號與決議代號，依據寫在結尾「決策紀錄」留一筆（design 決定 6）[@backend-developer]
+- [x] 4.1 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`：§後端基礎建設 `core/` 新增 `clock.py` 一列、account 分層表與 Class Diagram（`GoogleLoginService` 的 `clock` 參數、`AccountPrincipalLoader` 預設時鐘、Router 不再有 `_now`）、§新增業務模組檢查清單新增一項；正文只寫現況，不出現 issue 編號與決議代號，依據寫在結尾「決策紀錄」留一筆（design 決定 6）[@backend-developer]
 
 ## 5. 整合驗證（最後）
 
-- [ ] 5.1 在 `backend/` 執行並確認全過：`uv run pytest`（SQLite 與 PostgreSQL 兩層）、`uv run lint-imports`、ruff（check 與 format check）、`uv run alembic check` 無差異；重新匯出 `openapi.json` 並確認與匯出前逐字相同（`git diff --exit-code`），與 `api-contract.md`「本次無 API 變更」一致（specs/backend-code-boundaries「既有 API 輸出不變」；system-design T3）[@backend-developer]
-- [ ] 5.2 在 repo 根目錄執行 `pnpm check:specs`，並依 CI 執行三個 semgrep 步驟；確認注意事項的三條沒被違反（無 `nosemgrep`、無 `password:`／`token:`／`secret:` 字串字面值形狀）；不跑本機 NoteCraft build [@backend-developer]
+- [x] 5.1 在 `backend/` 執行並確認全過：`uv run pytest`（SQLite 與 PostgreSQL 兩層）、`uv run lint-imports`、ruff（check 與 format check）、`uv run alembic check` 無差異；重新匯出 `openapi.json` 並確認與匯出前逐字相同（`git diff --exit-code`），與 `api-contract.md`「本次無 API 變更」一致（specs/backend-code-boundaries「既有 API 輸出不變」；system-design T3）[@backend-developer]
+- [x] 5.2 在 repo 根目錄執行 `pnpm check:specs`，並依 CI 執行三個 semgrep 步驟；確認注意事項的三條沒被違反（無 `nosemgrep`、無 `password:`／`token:`／`secret:` 字串字面值形狀）；不跑本機 NoteCraft build [@backend-developer]
