@@ -213,6 +213,33 @@ describe("WorkspaceTabBar", () => {
     expect(tabNamed("儀表板").querySelector("[data-tone]")).toBeNull();
   });
 
+  it("作用中頁籤不在可見範圍時只捲頁籤條: scrolls the strip, never the window", () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal("scrollTo", scrollTo);
+    const bar = (activeId: string) => (
+      <WorkspaceTabBar
+        tabs={ABC}
+        activeId={activeId}
+        onActivate={vi.fn()}
+        onClose={vi.fn()}
+        overviewTrigger={null}
+      />
+    );
+    const { rerender } = render(bar("A"));
+    const strip = screen.getByTestId("workspace-tab-strip");
+    const item = tabNamed("頁面 C").parentElement;
+    if (item === null) throw new Error("the tab has its wrapper");
+    strip.scrollLeft = 0;
+    vi.spyOn(strip, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 30));
+    vi.spyOn(item, "getBoundingClientRect").mockReturnValue(new DOMRect(400, 0, 120, 30));
+
+    rerender(bar("C"));
+
+    expect(strip.scrollLeft).toBe(220);
+    expect(scrollTo).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
   it("says 沒有開啟的頁籤 instead of a tablist when no tab is open, keeping the trigger", () => {
     renderBar({ tabs: [], activeId: null });
 
