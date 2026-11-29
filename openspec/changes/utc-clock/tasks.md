@@ -7,10 +7,10 @@
 
 ## 1. 時鐘入口與取代 7 處（`google.py` 第 8 處在群組 2；backend-developer 與 dba，同一組提交）
 
-- [ ] 1.1 新增 `backend/app/core/clock.py`，提供零參數 `utc_now() -> datetime`（回傳 `datetime.now(UTC)`）與 `Clock = Callable[[], datetime]`，只 import 標準庫；`tests/unit/` 加測試：回傳值帶時區且 UTC 位移為 0（specs/backend-code-boundaries「共用時鐘入口回傳帶時區的 UTC 時間」；design 決定 1）[@backend-developer]
-- [ ] 1.2 取代 `core/envelope.py`（2 處）、`core/auth.py`（1 處）、`modules/account/router.py`（刪除 `_now`，9 處改呼叫 `utc_now()`）、`modules/account/service/session.py`（`AccountPrincipalLoader` 預設時鐘改為 `utc_now`，仍可注入）；`core/middleware.py` 不動；既有測試不改（design 決定 1、4；clarification Q2、Q3）[@backend-developer]
-- [ ] 1.3 `modules/account/models.py`、`modules/admin/models.py`：刪除各自的 `_utc_now`，`default=`／`onupdate=` 直接指向 `utc_now`（不包 lambda／partial），欄位型別、註解、約束不動；`uv run alembic check` 無差異（design 決定 1、風險；system-design §資料模型異動）[@dba]
-- [ ] 1.4 以 `uv run lint-imports` 確認無新增 `ignore_imports`，並搜尋 `backend/app/` 的 `datetime.now`、`datetime.utcnow`、`time.time`（排除 `google.py`），確認只剩 `clock.py`（`perf_counter` 不在此限）（specs/backend-code-boundaries「共用時鐘入口不破壞分層檢查」）[@backend-developer]
+- [x] 1.1 新增 `backend/app/core/clock.py`，提供零參數 `utc_now() -> datetime`（回傳 `datetime.now(UTC)`）與 `Clock = Callable[[], datetime]`，只 import 標準庫；`tests/unit/` 加測試：回傳值帶時區且 UTC 位移為 0（specs/backend-code-boundaries「共用時鐘入口回傳帶時區的 UTC 時間」；design 決定 1）[@backend-developer]
+- [x] 1.2 取代 `core/envelope.py`（2 處）、`core/auth.py`（1 處）、`modules/account/router.py`（刪除 `_now`，9 處改呼叫 `utc_now()`）、`modules/account/service/session.py`（`AccountPrincipalLoader` 預設時鐘改為 `utc_now`，仍可注入）；`core/middleware.py` 不動；既有測試不改（design 決定 1、4；clarification Q2、Q3）[@backend-developer]
+- [x] 1.3 `modules/account/models.py`、`modules/admin/models.py`：刪除各自的 `_utc_now`，`default=`／`onupdate=` 直接指向 `utc_now`（不包 lambda／partial），欄位型別、註解、約束不動；`uv run alembic check` 無差異（design 決定 1、風險；system-design §資料模型異動）[@dba]
+- [x] 1.4 以 `uv run lint-imports` 確認無新增 `ignore_imports`，並搜尋 `backend/app/` 的 `datetime.now`、`datetime.utcnow`、`time.time`（排除 `google.py`），確認只剩 `clock.py`（`perf_counter` 不在此限）（specs/backend-code-boundaries「共用時鐘入口不破壞分層檢查」）[@backend-developer]
 
 ## 2. GoogleLoginService 注入時鐘與到期測試（backend-developer）
 

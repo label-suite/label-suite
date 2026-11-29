@@ -10,13 +10,14 @@ import json
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Annotated, get_args
 
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import AuthenticationRequiredError, Principal, SystemRole
+from app.core.clock import utc_now
 from app.core.db import get_db
 from app.core.tokens import (
     AccessClaims,
@@ -387,7 +388,7 @@ class AccountPrincipalLoader:
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._policy = policy or SessionPolicy()
-        self._clock = clock or (lambda: datetime.now(UTC))
+        self._clock = clock or utc_now
 
     async def load(self, claims: AccessClaims, db: AsyncSession) -> Principal:
         """Return the caller when the session and the account still allow access.
