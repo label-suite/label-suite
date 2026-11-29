@@ -156,8 +156,12 @@ export function registerUnsavedConfirm(confirm: UnsavedConfirm): () => void {
   const id = snapshot.state.activeId;
   if (id === null) return () => undefined;
   confirms.set(id, confirm);
+  // A new snapshot, so the shell waiting to close this tab hears of it (design D4).
+  publish({ ...snapshot });
   return () => {
-    if (confirms.get(id) === confirm) confirms.delete(id);
+    if (confirms.get(id) !== confirm) return;
+    confirms.delete(id);
+    publish({ ...snapshot });
   };
 }
 

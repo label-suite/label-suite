@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
@@ -22,16 +23,26 @@ export interface BrandBarProps {
   signingOut: boolean;
   /** Starts signing out. */
   onSignOut: () => void;
+  /** The phone's workspace-tab overview trigger, between the appearance switch and sign-out. */
+  overviewTrigger?: ReactNode;
 }
 
 /**
  * The brand area (design/system App Shell 「側欄本體」 品牌區): the brand link
  * with the shared Brand Mark and the wordmark, and the shared language
  * switch. On a phone it is the fixed top bar and also holds the compact
- * appearance switch and the sign-out button; it never shows the user's name
- * and has no shortcut entry (ui-design §響應式).
+ * appearance switch, the workspace-tab overview trigger and the sign-out
+ * button; it never shows the user's name and has no shortcut entry
+ * (ui-design §響應式; workspace-tabs clarification D4).
  */
-export function BrandBar({ viewport, collapsed, brandHref, signingOut, onSignOut }: BrandBarProps) {
+export function BrandBar({
+  viewport,
+  collapsed,
+  brandHref,
+  signingOut,
+  onSignOut,
+  overviewTrigger,
+}: BrandBarProps) {
   const { t } = useTranslation("common");
   const desktop = viewport === "desktop";
 
@@ -77,6 +88,7 @@ export function BrandBar({ viewport, collapsed, brandHref, signingOut, onSignOut
       {desktop ? null : (
         <>
           <ThemeToggle compact />
+          {overviewTrigger}
           <SignOutButton placement="phone" signingOut={signingOut} onSignOut={onSignOut} />
         </>
       )}

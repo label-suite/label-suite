@@ -113,6 +113,26 @@ function countSessionQueries(page: Page): () => number {
   return () => seen.length;
 }
 
+/**
+ * The workspace tab strip tops the main content area, with the active
+ * 「儀表板」 tab and the overview trigger at its right end (app-shell-sidebar
+ * MODIFIED 「登入後頁面在每一種螢幕寬度都拿得到完整導覽」).
+ */
+async function expectWorkspaceTabBarOnTop(
+  page: Page,
+  mainBox: { x: number; y: number; width: number },
+): Promise<void> {
+  const tabBar = page.getByTestId("workspace-tab-bar");
+  await expect(tabBar.getByRole("tab", { name: "儀表板", selected: true })).toBeVisible();
+  const trigger = tabBar.getByTestId("workspace-tab-overview-trigger");
+  await expect(trigger).toBeVisible();
+  const tabBarBox = await boxOf(tabBar);
+  expect(tabBarBox.y).toBe(mainBox.y);
+  const triggerBox = await boxOf(trigger);
+  expect(triggerBox.x + triggerBox.width).toBeLessThanOrEqual(tabBarBox.x + tabBarBox.width);
+  expect(triggerBox.x + triggerBox.width).toBeGreaterThan(tabBarBox.x + tabBarBox.width - 64);
+}
+
 test.describe("every width has the full navigation", () => {
   test("桌機能完整導覽", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
@@ -132,11 +152,13 @@ test.describe("every width has the full navigation", () => {
     await expect(bar.getByRole("button", { name: "登出" })).toBeVisible();
     const mainBox = await boxOf(page.getByRole("main"));
     expect(mainBox.x).toBeGreaterThanOrEqual(barBox.x + barBox.width);
+    await expectWorkspaceTabBarOnTop(page, mainBox);
     await expectNoSideScroll(page);
 
     await bar.getByRole("button", { name: "登出" }).click();
     await expect(page).toHaveURL(pathIs(LOGIN_PATH));
     await expect(mainNav(page)).toHaveCount(0);
+    await expect(page.getByTestId("workspace-tab-bar")).toHaveCount(0);
   });
 
   test("平板能完整導覽", async ({ page }) => {
@@ -156,6 +178,7 @@ test.describe("every width has the full navigation", () => {
     await expect(bar.getByRole("button", { name: "登出" })).toBeVisible();
     const mainBox = await boxOf(page.getByRole("main"));
     expect(mainBox.x).toBeGreaterThanOrEqual(barBox.x + barBox.width);
+    await expectWorkspaceTabBarOnTop(page, mainBox);
     await expectNoSideScroll(page);
   });
 
@@ -169,6 +192,15 @@ test.describe("every width has the full navigation", () => {
     await expect(topBar.getByTestId("lang-toggle")).toBeVisible();
     await expect(topBar.getByRole("button", { name: "切換為深色模式" })).toBeVisible();
     await expect(topBar.getByRole("button", { name: "登出" })).toBeVisible();
+    // The workspace-tab overview trigger sits between the appearance switch and sign-out.
+    const trigger = topBar.getByRole("button", { name: "已開啟 1 頁" });
+    await expect(trigger).toHaveText("1 頁");
+    const themeBox = await boxOf(topBar.getByRole("button", { name: "切換為深色模式" }));
+    const triggerBox = await boxOf(trigger);
+    const signOutBox = await boxOf(topBar.getByRole("button", { name: "登出" }));
+    expect(triggerBox.x).toBeGreaterThan(themeBox.x);
+    expect(signOutBox.x).toBeGreaterThan(triggerBox.x);
+    await expect(page.getByTestId("workspace-tab-bar")).toHaveCount(0);
     await expect(page.getByText("王小明", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "快捷鍵" })).toHaveCount(0);
 

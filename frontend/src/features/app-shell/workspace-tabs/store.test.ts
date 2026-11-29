@@ -314,6 +314,17 @@ describe("the page-facing reports", () => {
     expect(unsavedConfirmFor("B")).toBeUndefined();
   });
 
+  it("tells subscribers when a confirmation is registered or unregistered", () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeWorkspaceTabs(listener);
+
+    const unregister = registerUnsavedConfirm(() => Promise.resolve(true));
+    unregister();
+    unsubscribe();
+
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
   it("marks and unmarks the active tab as blocked, keeping its unsaved flag", () => {
     reportUnsaved(true);
     reportBlocked(true);

@@ -6,6 +6,7 @@ import type { ShellNavClickHandler } from "@/components/app-shell/types";
 import {
   NO_TASK_ROLE,
   blockedNoticeState,
+  dismissToast,
   buildSidebarNav,
   readRouteDeclaration,
   shortcutGroupsFor,
@@ -13,12 +14,14 @@ import {
   useShortcutOverviewKey,
   useSidebarCollapsed,
   useTaskRoleSource,
+  useToast,
   type SidebarNavModel,
 } from "@/features/app-shell";
 import { useSessionState, useSignOut } from "@/features/auth";
 import { DASHBOARD_HREF } from "@/lib/route-paths";
 
 import { useSessionCheckOnArrival } from "./session-check";
+import { useWorkspaceTabs } from "./workspace-tabs/use-workspace-tabs";
 
 /** A plain left click: modified and middle clicks are the browser's (new tab, new window). */
 function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
@@ -56,6 +59,8 @@ function useBlockedClick(model: SidebarNavModel): ShellNavClickHandler {
  * features/app-shell (the navigation rules and state) meet. It hands the
  * result to components/app-shell, which only draws, and draws the page in
  * its Outlet. It sits under RequireAuthRoute, so a session is known here.
+ * It also wires the workspace tabs (workspace-tabs task 3.2) and hosts the
+ * shell's single notice (design D11).
  */
 export function AppShellLayout() {
   const session = useSessionState();
@@ -66,6 +71,7 @@ export function AppShellLayout() {
   const { collapsed, toggle } = useSidebarCollapsed(viewport);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const handles = useMatches().map((match) => match.handle);
+  const notice = useToast();
 
   // While this runs, the previous answer keeps the sidebar as it was (D6).
   const refetchSession = useCallback(() => {
@@ -76,9 +82,13 @@ export function AppShellLayout() {
   const openShortcuts = useCallback(() => {
     setShortcutsOpen(true);
   }, []);
+  const closeShortcuts = useCallback(() => {
+    setShortcutsOpen(false);
+  }, []);
   useShortcutOverviewKey(viewport, openShortcuts);
 
   const signedInUser = session.data?.kind === "signedIn" ? session.data.user : null;
+  const tabs = useWorkspaceTabs(signedInUser?.id ?? null, viewport, closeShortcuts);
   const model = buildSidebarNav({
     systemRole: signedInUser?.role ?? "user",
     // Until the source has answered, the sidebar reads as holding no task role (dashboard-shell D2).
@@ -111,8 +121,12 @@ export function AppShellLayout() {
       onShortcutsOpenChange={setShortcutsOpen}
       signingOut={signingOut}
       onSignOut={signOut}
+      workspaceTabs={tabs.view}
+      notice={notice}
+      onNoticeDismiss={dismissToast}
     >
-      <Outlet />
+      {/* Not drawn while the tabs and the URL are out of step (design D3). */}
+      {tabs.showPage ? <Outlet /> : null}
     </AppShell>
   );
 }

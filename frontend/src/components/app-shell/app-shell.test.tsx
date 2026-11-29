@@ -14,7 +14,7 @@ import { changeInterfaceLanguage, i18n } from "@/lib/i18n";
 import enAppShell from "@/lib/i18n/locales/en/appShell.json";
 
 import { AppShell, type AppShellProps } from "./app-shell";
-import type { ShellNavItem, ShellShortcutGroup } from "./types";
+import type { ShellNavItem, ShellShortcutGroup, ShellWorkspaceTabs } from "./types";
 
 const DASHBOARD: ShellNavItem = {
   key: "dashboard",
@@ -756,5 +756,55 @@ describe("AppShell in English", () => {
       i18n.removeResourceBundle("en", "appShell");
       i18n.addResourceBundle("en", "appShell", enAppShell);
     }
+  });
+});
+
+describe("the workspace tabs in the shell (workspace-tabs task 3.2; app-shell-sidebar MODIFIED)", () => {
+  const TABS: ShellWorkspaceTabs = {
+    tabs: [{ id: "d", title: "儀表板", chip: null, name: "儀表板", iconNavKey: "dashboard" }],
+    activeId: "d",
+    canReopen: false,
+    onActivate: vi.fn(),
+    onClose: vi.fn(),
+    onReopen: vi.fn(),
+    onCloseAll: vi.fn(),
+    overviewOpen: false,
+    onOverviewOpenChange: vi.fn(),
+    matchesFilter: () => true,
+    empty: false,
+    onBackToDashboard: vi.fn(),
+  };
+
+  it("桌機能完整導覽: the tab strip tops the main area with the active 儀表板 tab and the trigger at its end", () => {
+    render(<ShellHarness workspaceTabs={TABS} />);
+
+    const main = screen.getByRole("main");
+    const bar = within(main).getByTestId("workspace-tab-bar");
+    expect(main.querySelector('[data-testid="workspace-tab-bar"]')).toBe(bar);
+    expect(within(bar).getByRole("tab", { name: "儀表板", selected: true })).toBeInTheDocument();
+    expect(within(bar).getByRole("button", { name: "已開啟 1 頁" })).toBeInTheDocument();
+    expect(screen.getByRole("tabpanel", { name: "儀表板" })).toHaveTextContent("Page content");
+  });
+
+  it("手機能完整導覽: no tab strip; the brand bar's 1 頁 trigger sits between the appearance switch and sign-out", () => {
+    render(<ShellHarness viewport="mobile" workspaceTabs={TABS} />);
+
+    expect(screen.queryByRole("tablist")).toBeNull();
+    const trigger = screen.getByRole("button", { name: "已開啟 1 頁" });
+    expect(trigger).toHaveTextContent(/^1 頁$/);
+    const bar = trigger.parentElement;
+    const controls = Array.from(bar?.querySelectorAll("button") ?? []).map(
+      (button) => button.getAttribute("aria-label") ?? button.textContent,
+    );
+    const at = controls.indexOf("已開啟 1 頁");
+    expect(controls[at - 1]).toBe("切換為深色模式");
+    expect(controls[at + 1]).toBe("登出");
+  });
+
+  it("draws the empty state instead of the page when no tab is open", () => {
+    render(<ShellHarness workspaceTabs={{ ...TABS, tabs: [], activeId: null, empty: true }} />);
+
+    expect(screen.queryByText("Page content")).toBeNull();
+    expect(screen.getByRole("button", { name: "回儀表板" })).toBeInTheDocument();
   });
 });

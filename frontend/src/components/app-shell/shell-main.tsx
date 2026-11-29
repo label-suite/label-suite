@@ -1,0 +1,114 @@
+import type { ReactNode } from "react";
+
+import { Toast, ToastProvider, ToastViewport } from "@/components/ui/toast";
+import { cn } from "@/lib/utils";
+
+import { MOBILE_CONTENT_INSET, NOTICE_POSITION } from "./dimensions";
+import type { ShellNotice, ShellViewport, ShellWorkspaceTabs } from "./types";
+import { WorkspaceTabBar } from "./workspace-tab-bar";
+import { WORKSPACE_TAB_PANEL_ID, workspaceTabDomId } from "./workspace-tab-ids";
+import { WorkspaceTabOverview } from "./workspace-tab-overview";
+import { WorkspaceTabsEmpty } from "./workspace-tabs-empty";
+
+/** Props of {@link ShellMain}. */
+export interface ShellMainProps {
+  /** Which layout. */
+  viewport: ShellViewport;
+  /** The desktop sidebar is collapsed (moves the notice's centre). */
+  collapsed: boolean;
+  /** The workspace tabs; without them the page is drawn alone. */
+  workspaceTabs?: ShellWorkspaceTabs;
+  /** The one notice on show, or null. */
+  notice: ShellNotice | null;
+  /** The notice closed (its button or its lifetime). */
+  onNoticeDismiss: () => void;
+  /** The page, or nothing while the tabs and the URL are not in step. */
+  children: ReactNode;
+}
+
+/** Props of {@link ShellOverview}. */
+export interface ShellOverviewProps {
+  /** Which layout. */
+  viewport: ShellViewport;
+  /** The workspace tabs. */
+  tabs: ShellWorkspaceTabs;
+}
+
+/** The overview trigger and menu for this layout. */
+export function ShellOverview({ viewport, tabs }: ShellOverviewProps) {
+  return (
+    <WorkspaceTabOverview
+      viewport={viewport}
+      tabs={tabs.tabs}
+      activeId={tabs.activeId}
+      canReopen={tabs.canReopen}
+      open={tabs.overviewOpen}
+      onOpenChange={tabs.onOverviewOpenChange}
+      onActivate={tabs.onActivate}
+      onClose={tabs.onClose}
+      onReopen={tabs.onReopen}
+      onCloseAll={tabs.onCloseAll}
+      matchesFilter={tabs.matchesFilter}
+    />
+  );
+}
+
+/**
+ * The main content area (workspace-tabs ui-design §元件樹): the shell's single
+ * notice host (design D11), the tab strip on top from 768px, and the tab
+ * panel named by the active tab holding the page, or the empty state when no
+ * tab is open.
+ */
+export function ShellMain(props: ShellMainProps) {
+  const { viewport, workspaceTabs: tabs } = props;
+  const desktop = viewport === "desktop";
+  const active = tabs?.tabs.find((tab) => tab.id === tabs.activeId) ?? null;
+  const position = desktop
+    ? NOTICE_POSITION[props.collapsed ? "collapsed" : "expanded"]
+    : NOTICE_POSITION.mobile;
+
+  return (
+    <main className={cn("min-w-0 flex-1", !desktop && MOBILE_CONTENT_INSET)}>
+      <ToastProvider>
+        {props.notice === null ? null : (
+          <Toast
+            key={props.notice.key}
+            variant={props.notice.variant}
+            message={props.notice.message}
+            onOpenChange={(open) => {
+              if (!open) props.onNoticeDismiss();
+            }}
+          />
+        )}
+        <ToastViewport className={position} />
+      </ToastProvider>
+      {tabs === undefined ? (
+        props.children
+      ) : (
+        <>
+          {desktop ? (
+            <WorkspaceTabBar
+              tabs={tabs.tabs}
+              activeId={tabs.activeId}
+              onActivate={tabs.onActivate}
+              onClose={tabs.onClose}
+              overviewTrigger={<ShellOverview viewport={viewport} tabs={tabs} />}
+            />
+          ) : null}
+          <div
+            role="tabpanel"
+            id={WORKSPACE_TAB_PANEL_ID}
+            aria-labelledby={desktop && active !== null ? workspaceTabDomId(active.id) : undefined}
+            aria-label={!desktop && active !== null ? active.title : undefined}
+          >
+            {tabs.empty ? (
+              <WorkspaceTabsEmpty viewport={viewport} onBackToDashboard={tabs.onBackToDashboard} />
+            ) : (
+              props.children
+            )}
+          </div>
+        </>
+      )}
+    </main>
+  );
+}

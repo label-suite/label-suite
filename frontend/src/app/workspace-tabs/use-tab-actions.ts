@@ -1,0 +1,204 @@
+/**
+ * What the user does with the tabs (workspace-tabs design D4, D6): switch,
+ * close (with the page's own confirmation for unsaved changes, switching to
+ * an inactive tab first), close all and reopen. Every result goes through
+ * the shared effects: commit, replace navigation, focus and notice.
+ */
+import { useCallback, useEffect, useRef } from "react";
+
+import type { ShellTabCloseOptions, ShellViewport } from "@/components/app-shell/types";
+import {
+  activateTab,
+  closeAfterConfirm,
+  closeAll,
+  closeTab,
+  getWorkspaceTabsSnapshot,
+  reopenTab,
+  requestClose,
+  unsavedConfirmFor,
+  type CloseResult,
+  type WorkspaceTabsSnapshot,
+} from "@/features/app-shell";
+
+import { modelContext, type ShellFocusTarget, type TabEffects } from "./tab-effects";
+
+/** What {@link useTabActions} reads. */
+export interface TabActionsOptions {
+  /** The shared effects. */
+  effects: TabEffects;
+  /** The store snapshot, so a pending close hears of the page's confirmation. */
+  snapshot: WorkspaceTabsSnapshot;
+  /** The page on screen is the active tab's page. */
+  inStep: boolean;
+  /** Which layout; decides where focus goes after a menu action. */
+  viewport: ShellViewport;
+  /** Closes the overview menu. */
+  closeOverview: () => void;
+}
+
+/** The handlers the view calls. */
+export interface TabActions {
+  /** Switches to a tab; `fromOverview` moves focus by design D6. */
+  activate: (id: string, fromOverview: boolean) => void;
+  /** Closes a tab by the closing rules. */
+  close: (id: string, options: ShellTabCloseOptions) => void;
+  /** Closes every tab without unsaved changes. */
+  closeAllTabs: () => void;
+  /** Reopens the most recently closed tab. */
+  reopen: () => void;
+}
+
+/** An inactive unsaved tab the shell switched to, waiting for its page to ask. */
+interface PendingClose {
+  /** The tab to close. */
+  tabId: string;
+  /** The tab to go back to after confirming. */
+  returnToId: string | null;
+}
+
+/** What {@link useCloseFlow} hands back. */
+interface CloseFlow {
+  /** Commits a finished close, navigates, and moves focus when asked. */
+  finish: (result: CloseResult, moveFocus: boolean) => void;
+  /** Asks tab `tabId`'s page, then closes it (and goes back when `viaPending`). */
+  confirmThenClose: (
+    tabId: string,
+    returnToId: string | null,
+    viaPending: boolean,
+  ) => Promise<void>;
+  /** The inactive unsaved tab being switched to, or null. */
+  pending: { current: PendingClose | null };
+  /** A confirmation dialog is open: further closes are ignored. */
+  confirming: { current: boolean };
+}
+
+/**
+ * The close flow of design D4: ask the page's own confirmation (never a
+ * second dialog), and for an inactive unsaved tab wait until its page is on
+ * screen, then ask it, or close it at once when it shows the blocked screen.
+ * A page that registered no confirmation is never closed.
+ */
+function useCloseFlow(
+  effects: TabEffects,
+  snapshot: WorkspaceTabsSnapshot,
+  inStep: boolean,
+): CloseFlow {
+  const pending = useRef<PendingClose | null>(null);
+  const confirming = useRef(false);
+
+  const finish = useCallback(
+    (result: CloseResult, moveFocus: boolean) => {
+      effects.commit(result.state);
+      effects.go(result.navigateTo);
+      if (moveFocus) effects.focus(result.focus);
+    },
+    [effects],
+  );
+
+  const confirmThenClose = useCallback(
+    async (tabId: string, returnToId: string | null, viaPending: boolean) => {
+      const confirm = unsavedConfirmFor(tabId);
+      if (confirm === undefined || confirming.current) return;
+      confirming.current = true;
+      const ok = await confirm();
+      confirming.current = false;
+      if (!ok) return;
+      const { state } = getWorkspaceTabsSnapshot();
+      finish(
+        viaPending
+          ? closeAfterConfirm(state, tabId, returnToId, modelContext())
+          : closeTab(state, tabId, modelContext()),
+        true,
+      );
+    },
+    [finish],
+  );
+
+  useEffect(() => {
+    const waiting = pending.current;
+    if (waiting === null || !inStep || snapshot.state.activeId !== waiting.tabId) return;
+    if (snapshot.state.blockedIds.includes(waiting.tabId)) {
+      pending.current = null;
+      finish(
+        closeAfterConfirm(snapshot.state, waiting.tabId, waiting.returnToId, modelContext()),
+        true,
+      );
+    } else if (unsavedConfirmFor(waiting.tabId) !== undefined) {
+      pending.current = null;
+      void confirmThenClose(waiting.tabId, waiting.returnToId, true);
+    }
+  }, [snapshot, inStep, finish, confirmThenClose]);
+
+  return { finish, confirmThenClose, pending, confirming };
+}
+
+export function useTabActions(options: TabActionsOptions): TabActions {
+  const { effects, snapshot, inStep, viewport, closeOverview } = options;
+  const { finish, confirmThenClose, pending, confirming } = useCloseFlow(effects, snapshot, inStep);
+  const menuFocus = useCallback(
+    (target: ShellFocusTarget): ShellFocusTarget =>
+      viewport === "desktop" || target.type === "emptyTitle" ? target : { type: "overviewTrigger" },
+    [viewport],
+  );
+
+  const close = useCallback(
+    (id: string, closeOptions: ShellTabCloseOptions) => {
+      if (confirming.current || pending.current !== null) return;
+      const fromOverview = closeOptions.source === "overview";
+      const { state } = getWorkspaceTabsSnapshot();
+      const request = requestClose(state, id, modelContext(), {
+        closeButtonFocused: closeOptions.closeButtonFocused,
+      });
+      if (request.type === "closed") {
+        // In the menu, the menu itself moves focus to the next row (design D6).
+        finish(request, !fromOverview);
+        return;
+      }
+      if (request.type === "ignored") return;
+      if (fromOverview) closeOverview();
+      if (request.type === "confirm") {
+        void confirmThenClose(id, null, false);
+        return;
+      }
+      pending.current = { tabId: request.tabId, returnToId: request.returnToId };
+      effects.commit(request.state);
+      effects.go(request.navigateTo);
+    },
+    [closeOverview, confirmThenClose, effects, finish, pending, confirming],
+  );
+
+  const activate = useCallback(
+    (id: string, fromOverview: boolean) => {
+      const result = activateTab(getWorkspaceTabsSnapshot().state, id, Date.now());
+      effects.commit(result.state);
+      effects.go(result.navigateTo);
+      if (fromOverview) effects.focus(menuFocus({ type: "tab", tabId: id }));
+    },
+    [effects, menuFocus],
+  );
+
+  const closeAllTabs = useCallback(() => {
+    const result = closeAll(getWorkspaceTabsSnapshot().state, modelContext());
+    closeOverview();
+    effects.commit(result.state);
+    effects.go(result.navigateTo);
+    effects.focus(menuFocus(result.focus));
+    if (result.skipped > 0) effects.notify("closeAllSkipped", result.skipped);
+  }, [closeOverview, effects, menuFocus]);
+
+  const reopen = useCallback(() => {
+    const { state, singleTab } = getWorkspaceTabsSnapshot();
+    const result = reopenTab(state, modelContext(), { singleTab });
+    if (result.type === "empty") return;
+    closeOverview();
+    effects.commit(result.state);
+    effects.go(result.navigateTo);
+    if (result.type === "blocked") {
+      effects.notify("capBlocked");
+      return;
+    }
+    effects.focus(menuFocus(result.focus));
+  }, [closeOverview, effects, menuFocus]);
+
+  return { activate, close, closeAllTabs, reopen };
+}

@@ -60,6 +60,14 @@
    * separate dark value; no new token.
    */
   --nav-active: var(--nav-active-bg);
+
+  /*
+   * The workspace tab's active and hover backgrounds (workspace-tabs
+   * clarification D10). They only point at tokens.css's existing tab tokens,
+   * which tokens.css gives separate dark values; no new token.
+   */
+  --tab-active: var(--color-tab-active-bg);
+  --tab-hover: var(--color-tab-hover-bg);
 }
 
 /*
@@ -118,5 +126,7 @@ html[data-theme="dark"] {
   --color-surface-subtle: var(--surface-subtle);
   --color-icon-accent: var(--icon-accent);
   --color-nav-active: var(--nav-active);
+  --color-tab-active: var(--tab-active);
+  --color-tab-hover: var(--tab-hover);
   --shadow-card: var(--card-shadow);
 }

@@ -75,6 +75,7 @@ export {
   RECENTLY_CLOSED_CAP,
   TAB_CAP,
   emptyWorkspaceTabs,
+  findTab,
   type ClosedTab,
   type FocusTarget,
   type ModelContext,
@@ -119,3 +120,10 @@ export {
   type SidebarCollapsed,
 } from "./use-sidebar-collapsed";
 export { useShellViewport } from "./use-shell-viewport";
+export {
+  dismissToast,
+  showToast,
+  useToast,
+  type ToastEntry,
+  type ToastRequest,
+} from "./toast-store";
