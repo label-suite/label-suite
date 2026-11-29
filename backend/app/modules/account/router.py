@@ -14,12 +14,13 @@ out everywhere. Handler docstrings become the published operation descriptions, 
 stay free of internal names.
 """
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 
 from app.core.auth import AuthenticationRequiredError, Principal, get_current_principal
+from app.core.clock import utc_now
 from app.core.cookies import SessionCookies
 from app.core.envelope import ok
 from app.core.paths import API_V1_PREFIX
@@ -75,10 +76,6 @@ CURRENT_SESSION_LOCATION = f"{API_V1_PREFIX}/current-session"
 _ERROR: dict[str, object] = {"model": ErrorResponse}
 
 
-def _now() -> datetime:
-    return datetime.now(UTC)
-
-
 def _source(request: Request) -> SourceInfo:
     address = request.client.host if request.client is not None else ""
     return SourceInfo(address=address, user_agent=request.headers.get("user-agent", ""))
@@ -113,7 +110,7 @@ async def create_session(
     service: Annotated[PasswordLoginService, Depends(get_password_login_service)],
 ) -> ApiResponse[SessionData]:
     """Sign in with Email and password and start a session on this device."""
-    now = _now()
+    now = utc_now()
     issued = await service.login(body.email, body.password, _source(request), now)
     _deliver(response, issued, now)
     return ok(session_data(issued.user), request)
@@ -140,7 +137,7 @@ async def create_session_refresh(
     raw = SessionCookies.read_refresh(request)
     if raw is None:
         raise AuthenticationRequiredError
-    now = _now()
+    now = utc_now()
     try:
         issued = await service.refresh(raw, now)
     except (SessionExpiredError, SessionInvalidError) as exc:
@@ -156,7 +153,7 @@ async def delete_current_session(
     service: Annotated[SessionService, Depends(get_session_service)],
 ) -> Response:
     """Sign this device out. Always answers 204 and clears the session cookies."""
-    await service.logout(SessionCookies.read_refresh(request), _now())
+    await service.logout(SessionCookies.read_refresh(request), utc_now())
     response = Response(status_code=204)
     SessionCookies.clear(response)
     return response
@@ -182,7 +179,7 @@ async def create_google_session(
     service: Annotated[GoogleLoginService, Depends(get_google_login_service)],
 ) -> ApiResponse[SessionData]:
     """Finish Google sign-in with the code and state Google returned, and start a session."""
-    now = _now()
+    now = utc_now()
     try:
         issued = await service.complete(
             body.code, body.state, SessionCookies.read_oidc_flow(request), _source(request), now
@@ -207,7 +204,7 @@ async def create_registration(
     service: Annotated[RegistrationService, Depends(get_registration_service)],
 ) -> ApiResponse[RegistrationAcceptedData]:
     """Submit a self-registration and mail its link; the answer never reveals an account."""
-    data = await service.submit(body.name, body.email, body.password, _now())
+    data = await service.submit(body.name, body.email, body.password, utc_now())
     return ok(data, request)
 
 
@@ -219,7 +216,7 @@ async def create_registration_verification(
     service: Annotated[RegistrationService, Depends(get_registration_service)],
 ) -> ApiResponse[SessionData]:
     """Complete a self-registration with the link from the mail and start a session."""
-    now = _now()
+    now = utc_now()
     issued = await service.verify(
         body.token, _source(request), now, SessionCookies.read_refresh(request)
     )
@@ -235,7 +232,7 @@ async def create_password_reset_request(
     service: Annotated[PasswordResetService, Depends(get_password_reset_service)],
 ) -> ApiResponse[PasswordResetAcceptedData]:
     """Request a password reset link by mail; the answer never reveals an account."""
-    outcome = await service.request(body.email, _now())
+    outcome = await service.request(body.email, utc_now())
     background.add_task(service.deliver, outcome.pending)
     return ok(outcome.data, request)
 
@@ -247,7 +244,7 @@ async def create_password_link_check(
     service: Annotated[PasswordLinkService, Depends(get_password_link_service)],
 ) -> ApiResponse[PasswordLinkCheckData]:
     """Check whether a password link from a mail can be used, without using it."""
-    return ok(await service.check(body.token, _now()), request)
+    return ok(await service.check(body.token, utc_now()), request)
 
 
 @router.post("/password-link-redemptions", responses={400: _ERROR})
@@ -257,4 +254,4 @@ async def create_password_link_redemption(
     service: Annotated[PasswordLinkService, Depends(get_password_link_service)],
 ) -> ApiResponse[PasswordLinkRedemptionData]:
     """Set a new password with a password link from a mail; every device must sign in again."""
-    return ok(await service.redeem(body.token, body.password, _now()), request)
+    return ok(await service.redeem(body.token, body.password, utc_now()), request)

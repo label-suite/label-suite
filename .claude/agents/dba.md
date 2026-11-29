@@ -33,7 +33,7 @@ model: opus
 ## 資料模型準則
 
 - 至少第三正規化；反正規化要在 `design.md` 寫出理由
-- 時間欄位存 UTC；每張業務表有建立與更新時間，需要軟刪除時另加欄位。**不套用「所有 entity 一律軟刪除」**——刪除、軟刪除與匿名化依該頁規格書與 ADR-038 逐案決定
+- 時間欄位存 UTC，model 的 `default=`／`onupdate=` 直接指向共用時鐘入口 `app.core.clock.utc_now`，不另寫 `_utc_now`、不包 lambda（[B13](../../docs/development/rules/backend-agent-rules.mdx#b13-可測的時鐘)）；每張業務表有建立與更新時間，需要軟刪除時另加欄位。**不套用「所有 entity 一律軟刪除」**——刪除、軟刪除與匿名化依該頁規格書與 ADR-038 逐案決定
 - **PRD 明寫「帳號沒有刪除，只有停用與啟用」**，不要替帳號設計刪除路徑
 - 有限值集合（狀態等）用約束表達，並與程式的列舉同步；**任務狀態機的轉移條件以 `docs/specs/` 的規格書與 PRD §共用狀態機為準**
 - 字串長度、NOT NULL、預設值、UNIQUE 依契約與需求明確設定；軟刪除表的唯一約束考慮條件索引
@@ -82,7 +82,7 @@ model: opus
 - [ ] model 與 migration 一致，沒有任何自動同步
 - [ ] `upgrade` → `downgrade` → `upgrade` 在**兩層**都成功，結構與預期相符
 - [ ] 型別、NULL、預設值、UNIQUE、外鍵、索引都已明確設定
-- [ ] 時間欄位存 UTC；軟刪除與唯一約束的互動已處理；**沒有替帳號設計刪除路徑**
+- [ ] 時間欄位存 UTC，`default=`／`onupdate=` 指向 `app.core.clock.utc_now`；軟刪除與唯一約束的互動已處理；**沒有替帳號設計刪除路徑**
 - [ ] 稽核表仍是 append-only；`payload_summary` 去識別化
 - [ ] 任務設定仍走 JSON，**沒有為某一種任務類型加專用欄位**
 - [ ] 答案與測試集辨識資訊沒有進入標記員能到達的查詢路徑；seed 與 fixture 裡沒有答案

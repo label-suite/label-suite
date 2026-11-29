@@ -13,7 +13,7 @@ command (capability ``user-management``).
 """
 
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import (
     CHAR,
@@ -32,6 +32,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.clock import utc_now
 from app.core.db import Base, UtcDateTime
 from app.modules.account.schemas import PASSWORD_LINK_PURPOSES
 
@@ -51,10 +52,6 @@ SYSTEM_ROLES: tuple[str, ...] = ("user", "super_admin")
 The ``ck_users_role_allowed`` constraint lists the same values; changing one
 without the other needs a new migration.
 """
-
-
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
 
 
 class User(Base):
@@ -115,12 +112,12 @@ class User(Base):
         Boolean, comment="Whether the account may sign in; deactivation ends every session."
     )
     created_at: Mapped[datetime] = mapped_column(
-        UtcDateTime, default=_utc_now, comment="When the account was created (UTC); immutable."
+        UtcDateTime, default=utc_now, comment="When the account was created (UTC); immutable."
     )
     updated_at: Mapped[datetime] = mapped_column(
         UtcDateTime,
-        default=_utc_now,
-        onupdate=_utc_now,
+        default=utc_now,
+        onupdate=utc_now,
         comment="When the account was last changed (UTC).",
     )
     anonymized_at: Mapped[datetime | None] = mapped_column(
@@ -287,7 +284,7 @@ class AccountRegistrationRequest(Base):
     )
     created_at: Mapped[datetime] = mapped_column(
         UtcDateTime,
-        default=_utc_now,
+        default=utc_now,
         comment="When the request was submitted (UTC); submissions are counted by this.",
     )
 
@@ -346,7 +343,7 @@ class AccountPasswordToken(Base):
         UtcDateTime, comment="When the link was invalidated (UTC); NULL if not invalidated."
     )
     created_at: Mapped[datetime] = mapped_column(
-        UtcDateTime, default=_utc_now, comment="When the link was issued (UTC)."
+        UtcDateTime, default=utc_now, comment="When the link was issued (UTC)."
     )
 
 
@@ -372,6 +369,6 @@ class AccountPasswordResetRequest(Base):
     )
     created_at: Mapped[datetime] = mapped_column(
         UtcDateTime,
-        default=_utc_now,
+        default=utc_now,
         comment="When the request was accepted (UTC); requests are counted by this.",
     )

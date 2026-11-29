@@ -286,7 +286,7 @@ sequenceDiagram
 | :--- | :--- |
 | `__init__.py` | 對外唯一的 import 入口，re-export 下列各檔的公開名稱 |
 | `login.py` | `PasswordLoginService`、`LoginOptionsService`，與依賴工廠 `get_password_login_service`、`get_login_options_service` |
-| `google.py` | `GoogleLoginService`、`GoogleAuthorization`、依賴工廠 `get_google_login_service` |
+| `google.py` | `GoogleLoginService`（建構子帶 `clock`，預設 `core.clock.utc_now`；`begin` 簽發流程到期時刻、讀流程時判斷是否過期都取自它，以整數秒比較，到期那一秒算過期；`complete` 的 `now` 只用於寫入資料庫的時間）、`GoogleAuthorization`、依賴工廠 `get_google_login_service` |
 | `session.py` | `SessionService`（含點驗證連結時撤銷這一台舊登入狀態的 `end_on_this_device`，以及 Google 自動連結與設定密碼成功時撤銷全部登入狀態的 `revoke_all`）、`SessionPolicy`、`SourceInfo`、`IssuedSession`、實作 `core.auth.PrincipalLoader` 的 `AccountPrincipalLoader`、`session_data`、`may_sign_in`、依賴工廠 `get_session_service` |
 | `registration.py` | `RegistrationService`（`submit`、`verify`）、`RegistrationPolicy`（連結有效期、再送出是否作廢舊連結、送出次數上限與時間窗、過期列保留期；作廢舊連結只接受真，有效期加保留期短於時間窗時建構就丟 `ValueError`）、依賴工廠 `get_registration_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`、以 `get_session_service` 取 `SessionService`，組好再注入；本身不拒絕，`PUBLIC_BASE_URL` 沒設時不組 `RegistrationMailComposer`，這時 `submit` 一開始就丟 `409`、什麼都不寫（設定層已保證有寄信服務時一定有設），`verify` 照常可用）與部署沒有寄信服務時丟 `409` 的依賴 `require_self_registration`。`submit` 的時間由呼叫端傳入；Email 已有帳號與沒有帳號兩條路做同樣的查詢、雜湊、計次、寫入與排信，只差組哪一封信；commit 之後才排信，排信失敗或回報沒有寄信服務時另開交易刪掉剛寫的那列並丟 `503`；開放中請求的部分唯一索引撞到時重做一次作廢與寫入，再撞到就往上丟（`500`）。`verify` 的時間同樣由呼叫端傳入，一筆交易做完使用連結、建帳號、作廢同一 Email 其餘未用的請求、以 `end_on_this_device` 撤銷這一台原本的登入狀態、開始新的登入狀態，最後 commit 一次；不讀 `mail_configured()`。連結不能用（查不到、條件式 `UPDATE` 沒搶到、那個 Email 已有帳號、`users.email` 唯一限制撞到）一律 rollback 後丟 `400`，這一台原本的登入狀態因此不動；已 commit 之後再送同一個權杖只會拿到 `400`，不重放登入狀態 |
 | `registration_mail.py` | `RegistrationMailComposer`：組驗證信與已有帳號說明信（都是中英雙語、`kind` 都是 `registration`）與信中連結；已有帳號說明信帶一條連到忘記密碼頁（`/account/forgot-password`）的連結，不帶 token；只組內容，寄送交給 `app.mail` |
@@ -324,6 +324,8 @@ classDiagram
   }
   class GoogleLoginService {
     <<service>>
+    -_clock Clock
+    +__init__(db AsyncSession, sessions SessionService, settings Settings, flow_key bytes, *, clock Clock = utc_now)
     +begin() GoogleAuthorization
     +complete(code str, state str, flow_cookie str | None, source SourceInfo, now datetime) IssuedSession
   }
@@ -338,6 +340,8 @@ classDiagram
   }
   class AccountPrincipalLoader {
     <<service>>
+    -_clock Clock
+    +__init__(*, policy SessionPolicy | None, clock Clock | None)
     +load(claims AccessClaims, db AsyncSession) Principal
   }
   class LoginOptionsService {
@@ -793,6 +797,7 @@ backend/
 | `openapi.py` | operationId、唯一性檢查、API 文件後處理、版號 | `generate_operation_id`、`assert_unique_operation_ids`、`install_openapi`、`get_app_version` |
 | `log_safety.py` | 把來自請求的值轉成安全的一行 log | `escape_for_log` |
 | `paths.py` | 路徑常數 | `API_V1_PREFIX`（`/api/v1`） |
+| `clock.py` | 唯一的「現在的 UTC 時間」入口，純 Python、只用標準庫；回傳帶時區的 UTC `datetime`。後端程式取得現在時間一律經這裡，不直接呼叫 `datetime.now` 或 `time.time`（量經過時間的 `time.perf_counter` 不算）；model 的 `default=`、`onupdate=` 直接指向 `utc_now`（零參數的可呼叫物件）。需要在測試控制時間的類別以建構子參數接 `Clock`，預設 `utc_now`，不替換全域 | `utc_now`、`Clock`（`Callable[[], datetime]` 的別名） |
 | `auth.py` | 取得目前使用者（B12 入口 4）；授權四步的第 1、2 步 | `Principal`、`SystemRole`、`PrincipalLoader`（Protocol）、`get_current_principal`、`AuthenticationRequiredError` |
 | `permissions.py` | 權限鍵白名單：24 個鍵各自的層級（`system`／`task`）、06-02 的所屬段落、是否啟用、固定格與初始值，登錄表唯讀；矩陣的 62 個適用格與初始值只由這裡推出 | `PermissionKey`（`StrEnum`）、`PermissionLayer`、`PermissionSection`、`TaskRole`、`SYSTEM_ROLES`、`TASK_ROLES`、`PermissionSpec`、`PERMISSION_REGISTRY`、`MatrixCell`、`applicable_cells` |
 | `authz.py` | 授權四步裡接在 `get_current_principal` 之後的部分，依序判斷、任一步不通過就停：任務範圍的操作先讀生效中的任務角色（沒有、或作用角色不是他的 → `404`），再判斷鍵在白名單且已啟用、層級相符、矩陣版本列在、每個生效角色的格都在且至少一個為開（否則 `403`），最後依序跑附加條件。生效角色是系統角色、任務角色的聯集，或指定作用角色時只有它。任務識別碼與作用角色只從端點宣告的路徑參數取，無法轉換時回 `404`；`app.state` 缺矩陣提供者、任務範圍的操作缺成員身分讀取者，或宣告的路徑參數不存在，都丟 `RuntimeError`。矩陣與任務成員身分經 Protocol 取得，由持有資料的模組實作、`app.main` 組裝，`core` 不 import 模組；不快取，每次都重讀 | `require_permission`（依賴工廠，參數 `task_id_param`、`acting_role_param`、`conditions`）、`Authorizer`（`authorize`、`check_conditions`）、`PermissionMatrixProvider`、`TaskMembershipReader`、`AccessCondition`（三者為 Protocol）、`ConditionKind`（七種，含預留的 `acting_role`）、`GroundTruthBarrier`、`AccessContext`、`AccessGrant`（含 `acting_role` 與 `matrix_version`）、`MatrixLookup`、`PermissionDeniedError` |
@@ -1285,6 +1290,7 @@ worker 端的設定說沒有寄信服務時（API 與 worker 的設定不一致�
 - [ ] 需要登入的端點掛 `Depends(get_current_principal)`（`app.core.auth`），不自己讀 cookie；角色一律取 `Principal.role`，不讀 JWT 的 `role`
 - [ ] 需要權限的端點掛 `Depends(require_permission(<PermissionKey>, ...))`（`app.core.authz`），不自己讀矩陣、不自己比對角色；任務範圍的端點宣告 `task_id_param`（工作區另宣告 `acting_role_param`），需要讀那一筆才能判斷的條件由 service 呼叫 `Authorizer.check_conditions`；router 另宣告 `403` 與 `404` 回應。新的權限鍵只加在 `app/core/permissions.py`，預設 `enabled=False`
 - [ ] 第一個掛任務層鍵的模組在 `create_app` 放進 `app.state.task_membership_reader`（實作 `core.authz.TaskMembershipReader`）；沒放時任務範圍的端點一律回 `500 INTERNAL_ERROR`，不會退回成 `404`
+- [ ] 取得現在時間一律經 `app.core.clock`：model 的 `default=`、`onupdate=` 指向 `utc_now`，router 呼叫 `utc_now()` 後把 `now` 傳給 service，需要在測試控制時間的 service 以 `clock: Clock = utc_now` 接收；不直接呼叫 `datetime.now` 或 `time.time`
 - [ ] service 擁有交易：需要寫入時自己 commit，`get_db` 不會幫你 commit
 - [ ] 要寄信時由 service 從 `app.state.mail_service` 取 `MailService`，commit 之後才呼叫 `enqueue` 或 `send_now`；`enqueue` 丟的 `MailQueueUnavailableError` 要處理，不得吞掉；router 不得 import `app.mail`（`lint-imports` 會擋）
 - [ ] 要新增 Celery task 時，task 模組登記進 `app/worker.py` 的 `TASK_MODULES`；task 只收可 JSON 序列化的參數
@@ -1365,3 +1371,4 @@ worker 端的設定說沒有寄信服務時（API 與 worker 的設定不一致�
 | 2026-11-29 | 依申請重設的實作校正 `account` 一節與背景工作：`password_reset.py` 寫出 `ResetRequestOutcome`、`PasswordResetPolicy` 建構時的檢查、索引撞到時從清除開始整段重做一次、`deliver` 的 `record_unsent_link` 由建構子注入與警告不含收件者與連結；Class 圖加 `ResetRequestOutcome`；背景工作寫明佇列收不下時照樣計次、不復原舊連結（已落地並依實作校正；[§account](#account)、[§背景工作與寄信](#背景工作與寄信)） | 本文同日依設計寫成的「重做一次計次、作廢與寫入」 | [#724](https://github.com/label-suite/label-suite/issues/724) |
 | 2026-11-29 | 依檢查與設定密碼的實作校正 `account` 一節：`password_link.py` 寫明 `check` 不 commit、`redeem` 任何一步失敗（不只連結不能用）都先 rollback 再往上丟、協作者由建構子注入；「用連結設定新密碼後所有裝置重新登入」序列圖寫明欄位驗證在 request schema、成功不發也不清 cookie、失敗時整筆 rollback；`password_reset_mail.py` 寫明字面依 E1 草稿；請求管線的 CSRF 放行清單七條與程式一致（已落地並依實作校正；[§account](#account)、[§請求管線](#請求管線)） | 本文同日依設計寫成的「連結不能用時一律 rollback」 | [#724](https://github.com/label-suite/label-suite/issues/724) |
 | 2026-11-29 | 已有帳號說明信帶一條連到忘記密碼頁的連結，不帶 token，`registration_mail.py` 一列寫明（已落地並依實作校正；[§account](#account)） | 說明信沒有連結 | [#724](https://github.com/label-suite/label-suite/issues/724) |
+| 2026-11-29 | 後端取得現在時間一律經 `app/core/clock.py` 的 `utc_now`：基礎建設加 `clock.py` 一列、`account` 一節的 `GoogleLoginService` 與 `AccountPrincipalLoader` 帶可注入的 `clock`、檢查清單加一項（[§`core/` 各模組](#core-各模組)、[§account](#account)、[§新增業務模組的檢查清單](#新增業務模組的檢查清單)） | 各模組自己寫的 `_utc_now`、`_now` 與直接呼叫 `datetime.now`、`time.time` | [#809](https://github.com/label-suite/label-suite/issues/809) |

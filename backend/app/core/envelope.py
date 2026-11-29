@@ -16,12 +16,12 @@ middlewares build envelopes, so the dependency only points middleware -> envelop
 import uuid
 from collections.abc import Mapping
 from contextvars import ContextVar
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
+from app.core.clock import utc_now
 from app.core.schemas import ApiResponse, ErrorDetail, ErrorResponse
 
 if TYPE_CHECKING:
@@ -90,7 +90,7 @@ def success[T](
         code=SUCCESS_CODE,
         message=catalog.translate(message_key, _locale(catalog, state)),
         data=data,
-        timestamp=datetime.now(UTC),
+        timestamp=utc_now(),
         trace_id=current_trace_id(),
     )
 
@@ -147,7 +147,7 @@ def error_response(
         code=code,
         message=catalog.translate(message_key, locale, params),
         data=None,
-        timestamp=datetime.now(UTC),
+        timestamp=utc_now(),
         trace_id=current_trace_id(),
         errors=errors,
     )

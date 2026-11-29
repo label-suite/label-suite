@@ -13,11 +13,12 @@ no write that bypasses the application can change them (spec 06-02 §固定格�
 The initial 62 cells and the version row are written by the Alembic data migration.
 """
 
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import Boolean, CheckConstraint, Integer, SmallInteger, String
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.clock import utc_now
 from app.core.db import Base, UtcDateTime
 
 __all__ = [
@@ -47,10 +48,6 @@ keys; changing one without the other needs a new migration.
 
 ALWAYS_ALLOWED_PERMISSION_KEYS: tuple[str, ...] = ("dashboard.view",)
 """Keys whose cells are fixed on for every role that has them (spec 06-02 Q13)."""
-
-
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
 
 
 def _sql_list(values: tuple[str, ...]) -> str:
@@ -101,8 +98,8 @@ class AdminRolePermission(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         UtcDateTime,
-        default=_utc_now,
-        onupdate=_utc_now,
+        default=utc_now,
+        onupdate=utc_now,
         comment="When the cell was last changed (UTC).",
     )
 
@@ -134,7 +131,7 @@ class AdminRolePermissionVersion(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         UtcDateTime,
-        default=_utc_now,
-        onupdate=_utc_now,
+        default=utc_now,
+        onupdate=utc_now,
         comment="When the matrix was last saved (UTC).",
     )

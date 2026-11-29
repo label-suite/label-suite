@@ -43,6 +43,7 @@ model: opus
 - [ ] 看不到的資源回 **404**，沒有用 403 洩漏它存在；錯誤訊息沒有內部識別碼或堆疊
 - [ ] API 的 async session 與 worker 的 sync session **分離**，沒有跨請求或跨 task 共用可變 session
 - [ ] 符合 SOLID：單一職責、依賴注入、沒有循環依賴或萬能 Service
+- [ ] **後端沒有繞過共用時鐘**（[B13](../../docs/development/rules/backend-agent-rules.mdx#b13-可測的時鐘)）：`backend/app/` 沒有直接呼叫 `datetime.now`、`datetime.utcnow`、`time.time`，也沒有另定義取得現在時間的函式；要判斷時間的 service 可注入 `clock`；model 的 `default=`／`onupdate=` 指向 `utc_now`；單調計時除外。B13 尚無機械檢查，靠這一項審查
 - [ ] **新增的 helper、util、常數、例外或依賴沒有重做 `app/core/` 或相鄰模組已有的實作**；確實新增時，commit body 或 PR 寫明搜過什麼（[R1](../../docs/development/rules/agent-rules.mdx#r1-先搜尋再新增) 的例外條件，沒寫就列為審查意見）
 - [ ] **目錄分層是模組內分層** `app/modules/<module>/`，而且與該 change 的 `system-design.md` 一致
 - [ ] request schema 有型別、範圍與未知欄位的驗證；query 參數有轉型

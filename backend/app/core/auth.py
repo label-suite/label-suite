@@ -19,13 +19,13 @@ including answer isolation) come after this, in ``app.core.authz``.
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Literal, Protocol
 from uuid import UUID
 
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import utc_now
 from app.core.cookies import SessionCookies
 from app.core.db import get_db
 from app.core.errors import AppError
@@ -113,7 +113,7 @@ async def get_current_principal(
     if raw is None:
         raise AuthenticationRequiredError
     try:
-        claims = codec.decode(raw, now=datetime.now(UTC))
+        claims = codec.decode(raw, now=utc_now())
     except InvalidAccessTokenError:
         raise AuthenticationRequiredError from None
     return await loader.load(claims, db)
