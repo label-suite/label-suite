@@ -10,7 +10,7 @@ import { delay, http, HttpResponse } from "msw";
 import { isValidElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readRouteDeclaration } from "@/features/app-shell";
+import { readRouteDeclaration, readWorkspaceTabDeclaration } from "@/features/app-shell";
 import { LANGUAGE_STORAGE_KEY, i18n, readStoredLanguage } from "@/lib/i18n";
 import { HEALTH_URL, errorBody, healthOkHandler } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
@@ -769,6 +769,86 @@ function routesMissingNavKey(routes: readonly RouteNode[], insideShell = false):
   });
 }
 
+/** The same check the tab layer uses, so a typo or a missing tone fails here. */
+function declaresWorkspaceTab(handle: unknown): boolean {
+  return readWorkspaceTabDeclaration([handle]) !== null;
+}
+
+/**
+ * Every route with an element under the shell layout whose `handle.workspaceTab`
+ * is missing or invalid, named by its path (workspace-tabs design D2).
+ */
+function routesMissingWorkspaceTab(routes: readonly RouteNode[], insideShell = false): string[] {
+  return routes.flatMap((route) => {
+    const inside = insideShell || drawsShell(route);
+    const own =
+      insideShell && route.element !== undefined && !declaresWorkspaceTab(route.handle)
+        ? [route.path ?? "(no path)"]
+        : [];
+    return [...own, ...routesMissingWorkspaceTab(route.children ?? [], inside)];
+  });
+}
+
+describe("the shell's routes declare their workspace tab (workspace-tabs design D2)", () => {
+  it("has a valid workspaceTab on every route under the shell; the dashboard's is its page name", () => {
+    const current = createAppRouter();
+    router = current;
+
+    const routes: readonly RouteNode[] = current.routes;
+    expect(routesMissingWorkspaceTab(routes)).toEqual([]);
+    const shell = routes
+      .flatMap((route) => route.children ?? [])
+      .flatMap((route) => route.children ?? [])
+      .find(drawsShell);
+    const dashboard = shell?.children?.find((route) => route.path === "/dashboard/dashboard");
+    expect(readWorkspaceTabDeclaration([dashboard?.handle])).toEqual({
+      kind: "dashboard",
+      title: "workspaceTabs.pageName.dashboard",
+      iconNavKey: "dashboard",
+      identity: "viewState",
+      reportsUnsaved: false,
+    });
+  });
+
+  it("fails and names the path of a route under the shell with no or an invalid workspaceTab", () => {
+    const valid = {
+      kind: "dashboard",
+      title: "workspaceTabs.pageName.dashboard",
+      iconNavKey: "dashboard",
+      identity: "viewState",
+      reportsUnsaved: false,
+    };
+    const tree: RouteNode[] = [
+      {
+        element: <AppShellLayout />,
+        children: [
+          { path: "/dashboard/dashboard", element: <p />, handle: { workspaceTab: valid } },
+          { path: "/task-management/task-list", element: <p />, handle: { navKey: "dashboard" } },
+          {
+            path: "/annotation/annotation-workspace",
+            element: <p />,
+            handle: {
+              workspaceTab: {
+                ...valid,
+                title: {
+                  chip: { param: "mode", values: {}, fallback: { key: "k", tone: "danger" } },
+                  kindNameKey: "k",
+                },
+              },
+            },
+          },
+        ],
+      },
+      { path: "/account/login", element: <p /> },
+    ];
+
+    expect(routesMissingWorkspaceTab(tree)).toEqual([
+      "/task-management/task-list",
+      "/annotation/annotation-workspace",
+    ]);
+  });
+});
+
 describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
   it("wraps every route, developer pages and * included, in AppRoot", () => {
     const current = createAppRouter();
@@ -793,9 +873,9 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
       .flatMap((route) => route.children ?? [])
       .flatMap((route) => route.children ?? [])
       .find(drawsShell);
-    expect(shell?.children?.map((route) => [route.path, route.handle])).toEqual([
-      ["/dashboard/dashboard", { navKey: "dashboard" }],
-    ]);
+    expect(
+      shell?.children?.map((route) => [route.path, readRouteDeclaration([route.handle])]),
+    ).toEqual([["/dashboard/dashboard", { navKey: "dashboard" }]]);
   });
 
   it("fails and names the path when a route under the shell declares no navKey", () => {

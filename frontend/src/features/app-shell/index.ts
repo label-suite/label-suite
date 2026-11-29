@@ -1,7 +1,8 @@
 /**
  * The app-shell feature's public boundary (frontend-agent-rules F1): the
- * sidebar's rules and state (sidebar-nav design D1). It never imports
- * features/auth; the two meet only in src/app/.
+ * sidebar's rules and state (sidebar-nav design D1) and the workspace tabs'
+ * model, store and page-facing reports (workspace-tabs design D1–D4, D6). It
+ * never imports features/auth; the two meet only in src/app/.
  */
 export { BlockedNotice } from "./blocked-notice";
 export {
@@ -12,6 +13,84 @@ export {
   type BlockedNoticeState,
 } from "./blocked-notice-state";
 export { readRouteDeclaration } from "./route-declaration";
+export {
+  chipTones,
+  readWorkspaceTabDeclaration,
+  type ChipRule,
+  type ChipTitle,
+  type ChipTone,
+  type ChipValue,
+  type IdentityRule,
+  type WorkspaceTabDeclaration,
+} from "./workspace-tabs/declaration";
+export { closeAll, type CloseAllResult } from "./workspace-tabs/close-all";
+export {
+  closeAfterConfirm,
+  closeTab,
+  requestClose,
+  type CloseOptions,
+  type CloseRequest,
+  type CloseResult,
+} from "./workspace-tabs/close-tab";
+export { identityKey } from "./workspace-tabs/identity";
+export {
+  openOrSwitch,
+  type Arrival,
+  type OpenOptions,
+  type OpenOutcome,
+} from "./workspace-tabs/open-tab";
+export {
+  reconcileLocation,
+  type NavigationKind,
+  type ReconcileInput,
+  type ReconcileResult,
+  type TabNotice,
+} from "./workspace-tabs/reconcile-location";
+export { reopenTab, type ReopenResult } from "./workspace-tabs/reopen-tab";
+export {
+  WORKSPACE_TABS_STORAGE_KEY,
+  clearWorkspaceTabs,
+  commitWorkspaceTabs,
+  getWorkspaceTabsSnapshot,
+  loadWorkspaceTabs,
+  registerUnsavedConfirm,
+  reportBlocked,
+  reportTaskName,
+  reportUnsaved,
+  subscribeWorkspaceTabs,
+  unsavedConfirmFor,
+  useWorkspaceTabs,
+  type UnsavedConfirm,
+  type WorkspaceTabsSnapshot,
+} from "./workspace-tabs/store";
+export {
+  activateTab,
+  rememberScroll,
+  setBlocked,
+  setTaskName,
+  setUnsaved,
+  type TaskNameReport,
+} from "./workspace-tabs/tab-flags";
+export {
+  RECENTLY_CLOSED_CAP,
+  TAB_CAP,
+  emptyWorkspaceTabs,
+  type ClosedTab,
+  type FocusTarget,
+  type ModelContext,
+  type TabDisplay,
+  type TaskName,
+  type WorkspaceTab,
+  type WorkspaceTabsState,
+} from "./workspace-tabs/tab-model";
+export {
+  matchesTabFilter,
+  resolveTaskName,
+  tabKindName,
+  tabTitle,
+  type TitleSource,
+  type Translate,
+} from "./workspace-tabs/tab-title";
 export {
   GLOBAL_SHORTCUT_GROUP,
   shortcutGroupsFor,

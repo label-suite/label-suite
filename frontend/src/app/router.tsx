@@ -83,13 +83,24 @@ const appRoutes: RouteObject[] = [
     element: <RequireAuthRoute />,
     children: [
       {
-        // Every signed-in route lives in the shell and declares its sidebar item (design D4).
+        // Every signed-in route lives in the shell and declares its sidebar item
+        // (sidebar-nav D4) and its workspace tab (workspace-tabs D2).
         element: <AppShellLayout />,
         children: [
           {
             path: LANDING_PATH,
             element: <DashboardPage />,
-            handle: { navKey: "dashboard" },
+            handle: {
+              navKey: "dashboard",
+              // workspace-tabs design D2: no chip, one tab per view state, no unsaved work.
+              workspaceTab: {
+                kind: "dashboard",
+                title: "workspaceTabs.pageName.dashboard",
+                iconNavKey: "dashboard",
+                identity: "viewState",
+                reportsUnsaved: false,
+              },
+            },
           },
         ],
       },
