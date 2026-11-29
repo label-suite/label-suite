@@ -85,6 +85,8 @@ export function parseArgs(argv) {
   const options = { offline: false, json: false, checkInput: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
+    // A lone "--" is what pnpm may forward before the script's own options.
+    if (arg === "--") continue;
     if (FLAGS.includes(arg)) {
       options[{ "--offline": "offline", "--json": "json", "--check-input": "checkInput" }[arg]] =
         true;

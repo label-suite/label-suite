@@ -1582,3 +1582,13 @@ test("other unknown arguments are still usage errors", () => {
     assert.equal(out.status, 2, `${args.join(" ")}: ${out.stdout}${out.stderr}`);
   }
 });
+
+test("a new ID that this change also writes into the changelog passes", () => {
+  assert.deepEqual(
+    withBase(
+      { [SPEC]: idSpec(issued(1, 2)) },
+      { [SPEC]: idSpec([...issued(1, 2), ["01-01-S03", "丙"]], "- 2026-11-29：新增 01-01-S03。") },
+    ),
+    [],
+  );
+});

@@ -1103,9 +1103,15 @@ export function checkAppendOnly(file, raw, baseRaw, page, report) {
   const thenKeys = new Set(then.map((r) => r.key));
 
   // A1: the high-water mark is the larger of the base table's highest number
-  // and the highest of this page's IDs the changelog mentions.
+  // and the highest of this page's IDs the base changelog mentions. The base
+  // changelog, not the current one: this change may log the very ID it adds.
+  const baseRange = chapterRange(baseRaw, CHANGELOG_CHAPTER);
+  const baseRecorded = idsMentioned(
+    baseRange ? baseRaw.slice(baseRange[0], baseRange[1]) : "",
+    page,
+  );
   let high = null;
-  for (const r of [...then, ...recorded.values()])
+  for (const r of [...then, ...baseRecorded.values()])
     if (high === null || r.number > high.number) high = r;
   for (const r of now) {
     if (thenKeys.has(r.key)) continue;

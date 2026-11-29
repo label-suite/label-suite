@@ -523,3 +523,9 @@ test("the checker imports nothing but Node built-ins", () => {
   for (const m of source.matchAll(/^import .* from "([^"]+)";$/gm))
     assert.ok(m[1].startsWith("node:") || m[1].startsWith("./"), m[1]);
 });
+
+test("a lone -- forwarded by pnpm is skipped", () => {
+  assert.equal(parseArgs(["--", "--offline"]).offline, true);
+  const { code } = run(["--", "--root", repo(), "--offline"]);
+  assert.equal(code, 0);
+});
