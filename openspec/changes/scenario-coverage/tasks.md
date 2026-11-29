@@ -77,7 +77,7 @@
 
 ## 11. 整合驗證
 
-- [ ] 11.1 在工作區乾淨的分支頂端依序執行並記錄每一項的輸出摘要：`node --test scripts/tests/`；`bash scripts/tests/ci-wiring-tests.sh`；`git fetch origin main && pnpm check:specs --base origin/main`（以 0 結束，且沒有「not checked」那一行）；`pnpm check:flows`；`pnpm check:scenarios`（01-01 摘要為 51／涵蓋 50／部分 0／豁免 1／沒對到 0／無法判斷 0、`0 finding(s)`）；後端 lint、格式、SQLite 與 PostgreSQL 兩輪測試（附 skipped 數）；前端 lint、typecheck、test、build；`pnpm --filter e2e test`；CI `semgrep` job 的三個步驟。**不在本機或 worktree 執行 NoteCraft 建置**，`docs/` 的建置以 PR 的 CI `docs-site` job 為證據。驗證：每一項都通過；PR 上 `specs`、`scenario-coverage`、`semgrep`、`docs-site` 與其他 job 都 completed 且 success [@backend-developer]
+- [x] 11.1 在工作區乾淨的分支頂端依序執行並記錄每一項的輸出摘要：`node --test scripts/tests/`；`bash scripts/tests/ci-wiring-tests.sh`；`git fetch origin main && pnpm check:specs --base origin/main`（以 0 結束，且沒有「not checked」那一行）；`pnpm check:flows`；`pnpm check:scenarios`（01-01 摘要為 51／涵蓋 50／部分 0／豁免 1／沒對到 0／無法判斷 0、`0 finding(s)`）；後端 lint、格式、SQLite 與 PostgreSQL 兩輪測試（附 skipped 數）；前端 lint、typecheck、test、build；`pnpm --filter e2e test`；CI `semgrep` job 的三個步驟。**不在本機或 worktree 執行 NoteCraft 建置**，`docs/` 的建置以 PR 的 CI `docs-site` job 為證據。驗證：每一項都通過；PR 上 `specs`、`scenario-coverage`、`semgrep`、`docs-site` 與其他 job 都 completed 且 success [@backend-developer]
 
 ## Workflow follow-up
 
