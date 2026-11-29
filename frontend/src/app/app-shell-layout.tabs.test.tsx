@@ -8,7 +8,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { useEffect, useState } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { createMemoryRouter, Link, RouterProvider, useParams } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -207,10 +207,13 @@ function openAt(...entries: string[]) {
     initialEntries: entries,
     initialIndex: entries.length - 1,
   });
+  // StrictMode as in src/main.tsx: its double-run effects re-register a page's confirmation.
   render(
-    <AppProviders client={createQueryClient()}>
-      <RouterProvider router={current} />
-    </AppProviders>,
+    <StrictMode>
+      <AppProviders client={createQueryClient()}>
+        <RouterProvider router={current} />
+      </AppProviders>
+    </StrictMode>,
   );
   return current;
 }
@@ -671,6 +674,21 @@ describe("a close interrupted by switching away (design D4)", () => {
     await user.click(screen.getByRole("button", { name: "關閉 儀表板" }));
 
     expect(await tabNames()).toEqual(["角色設定", "任務列表"]);
+  });
+
+  it("closes an inactive unsaved tab on discard, though StrictMode re-registered its confirmation", async () => {
+    const user = userEvent.setup();
+    openAt("/u/1");
+    await user.type(await screen.findByLabelText("draft"), "x");
+    await visit("/dashboard/dashboard");
+    await screen.findByRole("heading", { name: "page dashboard" });
+
+    await user.click(screen.getByRole("button", { name: "關閉 新增任務" }));
+    await user.click(await screen.findByRole("button", { name: "discard" }));
+
+    await waitFor(async () => {
+      expect(await tabNames()).toEqual(["儀表板"]);
+    });
   });
 
   it("still closes after its page went away with the confirmation open", async () => {

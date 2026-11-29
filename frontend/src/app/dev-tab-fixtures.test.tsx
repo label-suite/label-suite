@@ -9,6 +9,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { StrictMode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -47,10 +48,13 @@ function openAt(path: string) {
     ],
     { initialEntries: [path] },
   );
+  // StrictMode as in src/main.tsx: its double-run effects re-register a page's confirmation.
   render(
-    <AppProviders client={createQueryClient()}>
-      <RouterProvider router={current} />
-    </AppProviders>,
+    <StrictMode>
+      <AppProviders client={createQueryClient()}>
+        <RouterProvider router={current} />
+      </AppProviders>
+    </StrictMode>,
   );
   return current;
 }

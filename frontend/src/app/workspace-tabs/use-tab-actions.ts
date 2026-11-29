@@ -61,9 +61,9 @@ interface PendingClose {
 }
 
 /**
- * Calls a page's confirmation, settling as cancelled if the page unregisters
- * it before answering (it unmounted with the dialog open, e.g. after a tab
- * key), so the close flow is never left waiting.
+ * Calls a page's confirmation, settling as cancelled if the page goes away
+ * before answering (it unmounted with the dialog open and no confirmation is
+ * registered for the tab any more), so the close flow is never left waiting.
  */
 function askWhileRegistered(tabId: string, confirm: UnsavedConfirm): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
@@ -75,7 +75,11 @@ function askWhileRegistered(tabId: string, confirm: UnsavedConfirm): Promise<boo
       resolve(answer);
     };
     const unsubscribe = subscribeWorkspaceTabs(() => {
-      if (unsavedConfirmFor(tabId) !== confirm) settle(false);
+      // Checked a moment later: StrictMode unregisters and registers again in
+      // the same commit while the page (and its open dialog) stays mounted.
+      queueMicrotask(() => {
+        if (unsavedConfirmFor(tabId) === undefined) settle(false);
+      });
     });
     confirm().then(settle, () => {
       settle(false);
