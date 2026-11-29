@@ -18,6 +18,6 @@ export {
 export { RegisterView } from "./register-view";
 export { ResetPasswordView } from "./reset-password-view";
 export { PublicOnlyRoute, RequireAuthRoute, RootRedirect } from "./route-guards";
-export { useSessionState, type SessionState } from "./session-query";
+export { useCachedSessionState, useSessionState, type SessionState } from "./session-query";
 export { useSignOut, type SignOut } from "./use-sign-out";
 export { VerifyEmailView } from "./verify-email-view";

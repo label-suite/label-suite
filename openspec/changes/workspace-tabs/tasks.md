@@ -48,7 +48,7 @@
 
 ## 5. 登入狀態結束時清空頁籤
 
-- [ ] 5.1 `features/auth` 加一個只讀既有登入狀態快取、不發請求的 hook（`useQuery` 加 `enabled: false`，同一個 `sessionQueryKey`），經 `features/auth/index.ts` 匯出；`src/app/app-root.tsx` 用它，登入狀態為 `signedOut` 時呼叫 `features/app-shell` 匯出的清空（頁籤、捲動、最近關閉、擁有者，可重複呼叫）；`AppShellLayout` 讀頁籤時帶入登入者 id，擁有者不同就當作空的並清掉；`features/app-shell` 仍不 import `features/auth`（design D10）。先寫測試（MSW 回應登入狀態，不 `vi.mock` 本專案模組）：`markSignedOut` 之後清空、重查回 `signedOut`（`401`）之後清空、重新載入時登入狀態已失效也清空、擁有者 id 不同時不顯示前一位的頁籤；開啟 `/dev/health` 時登入狀態請求數與改動前相同（AppRoot 不多送 `GET /api/v1/current-session`）。對應 `specs/workspace-tabs`「登出後下一位從空白開始」「登入狀態失效後頁籤清空」的元件層。驗證：前端全套通過 [@frontend-developer]
+- [x] 5.1 `features/auth` 加一個只讀既有登入狀態快取、不發請求的 hook（`useQuery` 加 `enabled: false`，同一個 `sessionQueryKey`），經 `features/auth/index.ts` 匯出；`src/app/app-root.tsx` 用它，登入狀態為 `signedOut` 時呼叫 `features/app-shell` 匯出的清空（頁籤、捲動、最近關閉、擁有者，可重複呼叫）；`AppShellLayout` 讀頁籤時帶入登入者 id，擁有者不同就當作空的並清掉；`features/app-shell` 仍不 import `features/auth`（design D10）。先寫測試（MSW 回應登入狀態，不 `vi.mock` 本專案模組）：`markSignedOut` 之後清空、重查回 `signedOut`（`401`）之後清空、重新載入時登入狀態已失效也清空、擁有者 id 不同時不顯示前一位的頁籤；開啟 `/dev/health` 時登入狀態請求數與改動前相同（AppRoot 不多送 `GET /api/v1/current-session`）。對應 `specs/workspace-tabs`「登出後下一位從空白開始」「登入狀態失效後頁籤清空」的元件層。驗證：前端全套通過 [@frontend-developer]
 
 ## 6. 開發用夾具頁與常駐文件
 
