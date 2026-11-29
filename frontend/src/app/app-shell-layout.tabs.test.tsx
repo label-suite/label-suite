@@ -691,6 +691,29 @@ describe("a close interrupted by switching away (design D4)", () => {
     });
   });
 
+  it("still closes after a same-path POP redrew the page with its confirmation open", async () => {
+    const user = userEvent.setup();
+    const memory = openAt("/u/1", "/u/1?view=2");
+    await user.type(await screen.findByLabelText("draft"), "x");
+    await user.click(screen.getByRole("button", { name: "關閉 新增任務" }));
+    await screen.findByRole("dialog", { name: "discard?" });
+
+    await act(async () => {
+      await memory.navigate(-1);
+    });
+    await waitFor(() => {
+      expect(url()).toBe("/u/1");
+    });
+    await screen.findByLabelText("draft");
+    expect(screen.queryByRole("dialog", { name: "discard?" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "關閉 新增任務" }));
+    await user.click(await screen.findByRole("button", { name: "discard" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("tablist")).toBeNull();
+    });
+  });
+
   it("still closes after its page went away with the confirmation open", async () => {
     const user = userEvent.setup();
     openAt("/u/1");

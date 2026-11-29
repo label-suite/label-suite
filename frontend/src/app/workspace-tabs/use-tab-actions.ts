@@ -62,10 +62,16 @@ interface PendingClose {
 
 /**
  * Calls a page's confirmation, settling as cancelled if the page goes away
- * before answering (it unmounted with the dialog open and no confirmation is
- * registered for the tab any more), so the close flow is never left waiting.
+ * before answering, so the close flow is never left waiting: when no
+ * confirmation is registered for the tab any more, or when `cancel` is
+ * called (the page left the screen, even if a new instance of it then
+ * registered again, as after a same-path POP).
  */
-function askWhileRegistered(tabId: string, confirm: UnsavedConfirm): Promise<boolean> {
+function askWhileRegistered(
+  tabId: string,
+  confirm: UnsavedConfirm,
+  onCancelReady: (cancel: () => void) => void,
+): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     let settled = false;
     const settle = (answer: boolean) => {
@@ -80,6 +86,9 @@ function askWhileRegistered(tabId: string, confirm: UnsavedConfirm): Promise<boo
       queueMicrotask(() => {
         if (unsavedConfirmFor(tabId) === undefined) settle(false);
       });
+    });
+    onCancelReady(() => {
+      settle(false);
     });
     confirm().then(settle, () => {
       settle(false);
@@ -116,6 +125,7 @@ function useCloseFlow(
 ): CloseFlow {
   const pending = useRef<PendingClose | null>(null);
   const confirming = useRef(false);
+  const cancelAsk = useRef<(() => void) | null>(null);
 
   const finish = useCallback(
     (result: CloseResult, moveFocus: boolean) => {
@@ -131,7 +141,10 @@ function useCloseFlow(
       const confirm = unsavedConfirmFor(tabId);
       if (confirm === undefined || confirming.current) return;
       confirming.current = true;
-      const ok = await askWhileRegistered(tabId, confirm);
+      const ok = await askWhileRegistered(tabId, confirm, (cancel) => {
+        cancelAsk.current = cancel;
+      });
+      cancelAsk.current = null;
       confirming.current = false;
       if (!ok) return;
       const { state } = getWorkspaceTabsSnapshot();
@@ -144,6 +157,11 @@ function useCloseFlow(
     },
     [finish],
   );
+
+  // StrictMode never takes the page off screen, so leaving it always cancels.
+  useEffect(() => {
+    if (!inStep) cancelAsk.current?.();
+  }, [inStep]);
 
   useEffect(() => {
     const waiting = pending.current;
