@@ -125,7 +125,8 @@ export function reconcileLocation(input: ReconcileInput, context: ModelContext):
   if (pathOf(arrival.url) === pathOf(active.url)) {
     return withinActivePath(input, active.id, context);
   }
-  if (input.navigationType === "POP") {
+  // In the single-tab mode there is no other tab to protect: a POP opens like any page change.
+  if (input.navigationType === "POP" && input.singleTab !== true) {
     return { action: "redirect", state, navigateTo: active.url, notice: null };
   }
   return fromOpen(openOrSwitch(state, arrival, context, options), true);

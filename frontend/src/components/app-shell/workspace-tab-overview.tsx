@@ -51,6 +51,7 @@ export function WorkspaceTabOverview(props: WorkspaceTabOverviewProps) {
   const count = props.tabs.length;
   const countText = t("workspaceTabs.overview.count", { count });
   const returnFocus = useRef(false);
+  const filterRef = useRef<HTMLInputElement>(null);
 
   return (
     <Popover open={props.open} onOpenChange={props.onOpenChange}>
@@ -76,9 +77,7 @@ export function WorkspaceTabOverview(props: WorkspaceTabOverviewProps) {
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           returnFocus.current = false;
-          document
-            .querySelector<HTMLInputElement>('[data-testid="workspace-tab-overview-filter"]')
-            ?.focus();
+          filterRef.current?.focus();
         }}
         onEscapeKeyDown={() => {
           returnFocus.current = true;
@@ -93,6 +92,7 @@ export function WorkspaceTabOverview(props: WorkspaceTabOverviewProps) {
           activeId={props.activeId}
           canReopen={props.canReopen}
           countText={countText}
+          filterRef={filterRef}
           matchesFilter={props.matchesFilter}
           onSelect={(id) => {
             props.onOpenChange(false);

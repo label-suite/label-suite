@@ -123,20 +123,28 @@ function useScrollKeeping(
   }, [showPage, active, liveScrollY]);
 }
 
-/** The tab keys' handlers (design D8): switch by position, close the active tab, reopen. */
+/**
+ * The tab keys' handlers (design D8): switch by position, close the active
+ * tab, reopen; all ignored while a page's confirmation is open.
+ */
 function useShortcutHandlers(actions: TabActions) {
-  const { activate, close, reopen } = actions;
+  const { activate, close, reopen: reopenTab, busy } = actions;
   const switchTo = useCallback(
     (position: number) => {
       const tab = getWorkspaceTabsSnapshot().state.tabs[position - 1];
-      if (tab !== undefined) activate(tab.id, false);
+      if (tab !== undefined && !busy()) activate(tab.id, false);
     },
-    [activate],
+    [activate, busy],
   );
   const closeActive = useCallback(() => {
     const { activeId } = getWorkspaceTabsSnapshot().state;
-    if (activeId !== null) close(activeId, { closeButtonFocused: false, source: "tab" });
-  }, [close]);
+    if (activeId !== null && !busy()) {
+      close(activeId, { closeButtonFocused: false, source: "tab" });
+    }
+  }, [close, busy]);
+  const reopen = useCallback(() => {
+    if (!busy()) reopenTab();
+  }, [reopenTab, busy]);
   return { switchTo, closeActive, reopen };
 }
 

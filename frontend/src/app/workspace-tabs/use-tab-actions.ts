@@ -15,8 +15,10 @@ import {
   getWorkspaceTabsSnapshot,
   reopenTab,
   requestClose,
+  subscribeWorkspaceTabs,
   unsavedConfirmFor,
   type CloseResult,
+  type UnsavedConfirm,
   type WorkspaceTabsSnapshot,
 } from "@/features/app-shell";
 
@@ -46,6 +48,8 @@ export interface TabActions {
   closeAllTabs: () => void;
   /** Reopens the most recently closed tab. */
   reopen: () => void;
+  /** A page's confirmation is open: the tab keys stay out of its way. */
+  busy: () => boolean;
 }
 
 /** An inactive unsaved tab the shell switched to, waiting for its page to ask. */
@@ -54,6 +58,29 @@ interface PendingClose {
   tabId: string;
   /** The tab to go back to after confirming. */
   returnToId: string | null;
+}
+
+/**
+ * Calls a page's confirmation, settling as cancelled if the page unregisters
+ * it before answering (it unmounted with the dialog open, e.g. after a tab
+ * key), so the close flow is never left waiting.
+ */
+function askWhileRegistered(tabId: string, confirm: UnsavedConfirm): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const settle = (answer: boolean) => {
+      if (settled) return;
+      settled = true;
+      unsubscribe();
+      resolve(answer);
+    };
+    const unsubscribe = subscribeWorkspaceTabs(() => {
+      if (unsavedConfirmFor(tabId) !== confirm) settle(false);
+    });
+    confirm().then(settle, () => {
+      settle(false);
+    });
+  });
 }
 
 /** What {@link useCloseFlow} hands back. */
@@ -100,7 +127,7 @@ function useCloseFlow(
       const confirm = unsavedConfirmFor(tabId);
       if (confirm === undefined || confirming.current) return;
       confirming.current = true;
-      const ok = await confirm();
+      const ok = await askWhileRegistered(tabId, confirm);
       confirming.current = false;
       if (!ok) return;
       const { state } = getWorkspaceTabsSnapshot();
@@ -116,7 +143,12 @@ function useCloseFlow(
 
   useEffect(() => {
     const waiting = pending.current;
-    if (waiting === null || !inStep || snapshot.state.activeId !== waiting.tabId) return;
+    if (waiting === null || !inStep) return;
+    if (snapshot.state.activeId !== waiting.tabId) {
+      // The user went elsewhere before the page could ask: the close is dropped.
+      pending.current = null;
+      return;
+    }
     if (snapshot.state.blockedIds.includes(waiting.tabId)) {
       pending.current = null;
       finish(
@@ -200,5 +232,7 @@ export function useTabActions(options: TabActionsOptions): TabActions {
     effects.focus(menuFocus(result.focus));
   }, [closeOverview, effects, menuFocus]);
 
-  return { activate, close, closeAllTabs, reopen };
+  const busy = useCallback(() => confirming.current, [confirming]);
+
+  return { activate, close, closeAllTabs, reopen, busy };
 }

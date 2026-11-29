@@ -26,6 +26,8 @@ export interface WorkspaceTabOverviewMenuProps {
   canReopen: boolean;
   /** 「已開啟 N 頁」, shown at the top. */
   countText: string;
+  /** The filter input; the trigger's popover focuses it on open. */
+  filterRef: RefObject<HTMLInputElement | null>;
   /** Whether the filter keeps tab `id` for `query`. */
   matchesFilter: (query: string, id: string) => boolean;
   /** A row was chosen (click or Enter). */
@@ -51,7 +53,7 @@ export function WorkspaceTabOverviewMenu(props: WorkspaceTabOverviewMenuProps) {
   const baseId = useId();
   const [query, setQuery] = useState("");
   const [highlightId, setHighlightId] = useState<string | null>(null);
-  const filterRef = useRef<HTMLInputElement>(null);
+  const { filterRef } = props;
   const rootRef = useRef<HTMLDivElement>(null);
   const closedIndex = useRef<number | null>(null);
   const visible = tabs.filter((tab) => matchesFilter(query, tab.id));
@@ -68,7 +70,7 @@ export function WorkspaceTabOverviewMenu(props: WorkspaceTabOverviewMenuProps) {
     setHighlightId(next?.id ?? null);
     if (next === undefined) filterRef.current?.focus();
     else document.getElementById(`${baseId}-close-${next.id}`)?.focus();
-  }, [tabs, query, matchesFilter, baseId]);
+  }, [tabs, query, matchesFilter, baseId, filterRef]);
 
   const { onFilterKeyDown, onRootKeyDown } = useMenuKeyboard({
     visible,

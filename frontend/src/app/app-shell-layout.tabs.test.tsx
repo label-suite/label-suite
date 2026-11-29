@@ -133,6 +133,38 @@ function UnsavedPage() {
   );
 }
 
+/** An unsaved page that registers its confirmation only once it is ready (slow to load). */
+function SlowPage() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!ready) return undefined;
+    return registerUnsavedConfirm(() => Promise.resolve(true));
+  }, [ready]);
+  return (
+    <div>
+      <h1>slow page</h1>
+      <label>
+        slow draft
+        <input
+          onChange={() => {
+            reportUnsaved(true);
+          }}
+        />
+      </label>
+      <button
+        type="button"
+        onClick={() => {
+          setReady(true);
+        }}
+      >
+        ready
+      </button>
+    </div>
+  );
+}
+
+const SLOW_TAB = { ...UNSAVED_TAB, kind: "testSlow", title: "workspaceTabs.pageName.roleSettings" };
+
 function routes() {
   return [
     {
@@ -155,6 +187,11 @@ function routes() {
               path: "/u/:slot",
               element: <UnsavedPage />,
               handle: { navKey: "taskManagement", workspaceTab: UNSAVED_TAB },
+            },
+            {
+              path: "/s/:slot",
+              element: <SlowPage />,
+              handle: { navKey: "taskManagement", workspaceTab: SLOW_TAB },
             },
           ],
         },
@@ -616,6 +653,45 @@ describe("the tab keys (design D8)", () => {
 
     expect(url()).toBe("/dashboard/dashboard");
     expect(await screen.findByRole("button", { name: "已開啟 2 頁" })).toBeInTheDocument();
+  });
+});
+
+describe("a close interrupted by switching away (design D4)", () => {
+  it("still closes other tabs after leaving a tab whose page had not registered its confirmation", async () => {
+    const user = userEvent.setup();
+    openAt("/s/1");
+    await user.type(await screen.findByLabelText("slow draft"), "x");
+    await visit("/dashboard/dashboard");
+    await visit("/p/a");
+
+    await user.click(screen.getByRole("button", { name: "關閉 角色設定" }));
+    await screen.findByRole("heading", { name: "slow page" });
+    await user.click(screen.getByRole("tab", { name: "任務列表" }));
+    await screen.findByRole("heading", { name: "page a" });
+    await user.click(screen.getByRole("button", { name: "關閉 儀表板" }));
+
+    expect(await tabNames()).toEqual(["角色設定", "任務列表"]);
+  });
+
+  it("still closes after its page went away with the confirmation open", async () => {
+    const user = userEvent.setup();
+    openAt("/u/1");
+    await user.type(await screen.findByLabelText("draft"), "x");
+    await visit("/dashboard/dashboard");
+    await user.click(screen.getByRole("button", { name: "關閉 新增任務" }));
+    await screen.findByRole("dialog", { name: "discard?" });
+
+    await user.keyboard("{Alt>}1{/Alt}");
+    expect(screen.getByRole("dialog", { name: "discard?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "儀表板" }));
+    await screen.findByRole("heading", { name: "page dashboard" });
+
+    await user.click(screen.getByRole("button", { name: "關閉 新增任務" }));
+    expect(await screen.findByRole("dialog", { name: "discard?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "discard" }));
+    await waitFor(async () => {
+      expect(await tabNames()).toEqual(["儀表板"]);
+    });
   });
 });
 

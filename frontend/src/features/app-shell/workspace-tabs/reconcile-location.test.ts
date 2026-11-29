@@ -156,6 +156,21 @@ describe("reconcileLocation, row 4: POP to another path within the same mount", 
   });
 });
 
+describe("reconcileLocation in the single-tab mode", () => {
+  it("opens the POP target as the one tab instead of going back to it", () => {
+    const state = stateOf([tab("B", "/p/B")], "B");
+
+    const result = reconcileLocation(
+      input(state, "/p/A", { navigationType: "POP", singleTab: true }),
+      context(),
+    );
+
+    expect(result.action).toBe("open");
+    expect(result.state.tabs.map((each) => each.url)).toEqual(["/p/A"]);
+    expect(result.navigateTo).toBeNull();
+  });
+});
+
 describe("reconcileLocation, row 5: any other page change", () => {
   it("switches silently to an open tab", () => {
     const result = reconcileLocation(input(threeTabs(), "/p/A"), context());
