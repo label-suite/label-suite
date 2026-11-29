@@ -73,7 +73,7 @@
 
 ## 10. 移交流程文件
 
-- [ ] 10.1 在 `.claude/skills/clarify/SKILL.md`「移出本次的驗收標準」那一條、`openspec/schemas/label-suite-sdd/templates/clarification.md` 的「移出本次的驗收標準」段、`openspec/schemas/label-suite-sdd/schema.yaml` 的 clarification 指示，加「該規格頁已有 ID 欄時，每條移出的驗收標準在 `scenario-ledger.json` 寫一筆 `status: "moved"`、`issue` 為接手 issue」；在 `.claude/agents/acceptance-verifier.md` 的覆蓋表那一條與 `openspec/config.yaml` `operations.apply.guidance` 的覆蓋表那一條，加「標『部分驗證 → #N』且該頁已有 ID 欄時，寫一筆 `status: "partial"`、`issue: N`」；在 `.claude/agents/ops.md` 的移交清單說明與 `openspec/config.yaml` `operations.archive.guidance` 的移交那一條，加「補上測試的那張單移除 ledger 中對應的那一筆」（design D12；clarification Q11）。只加這幾句，不改其他流程。驗證：`specs/scenario-coverage`「移出本次的驗收標準要寫 ledger」「部分驗證要寫 ledger」成立；`pnpm exec openspec validate scenario-coverage --strict` 仍通過；`node --test scripts/tests/` 通過 [@technical-writer]
+- [x] 10.1 在 `.claude/skills/clarify/SKILL.md`「移出本次的驗收標準」那一條、`openspec/schemas/label-suite-sdd/templates/clarification.md` 的「移出本次的驗收標準」段、`openspec/schemas/label-suite-sdd/schema.yaml` 的 clarification 指示，加「該規格頁已有 ID 欄時，每條移出的驗收標準在 `scenario-ledger.json` 寫一筆 `status: "moved"`、`issue` 為接手 issue」；在 `.claude/agents/acceptance-verifier.md` 的覆蓋表那一條與 `openspec/config.yaml` `operations.apply.guidance` 的覆蓋表那一條，加「標『部分驗證 → #N』且該頁已有 ID 欄時，寫一筆 `status: "partial"`、`issue: N`」；在 `.claude/agents/ops.md` 的移交清單說明與 `openspec/config.yaml` `operations.archive.guidance` 的移交那一條，加「補上測試的那張單移除 ledger 中對應的那一筆」（design D12；clarification Q11）。只加這幾句，不改其他流程。驗證：`specs/scenario-coverage`「移出本次的驗收標準要寫 ledger」「部分驗證要寫 ledger」成立；`pnpm exec openspec validate scenario-coverage --strict` 仍通過；`node --test scripts/tests/` 通過 [@technical-writer]
 
 ## 11. 整合驗證
 
