@@ -558,7 +558,7 @@ function listMdx(dir) {
 
 // "02-task-management/01-task-list.mdx" -> the reference number "02-01" and
 // the legacy list name "02-01-task-list"; null when the path is not a spec.
-function specParts(path) {
+export function specParts(path) {
   const parts = path.split("/");
   if (parts.length !== 3 || parts[0] !== "specs") return null;
   const [, dir, file] = parts;

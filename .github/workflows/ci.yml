@@ -285,6 +285,12 @@ jobs:
       - name: Flow checker regression tests
         run: node --test scripts/tests/check-flows.test.mjs
 
+      # Gates the coverage checker's own behaviour, not the coverage report:
+      # no network, no dependencies, so it also proves the checker uses only
+      # Node built-ins.
+      - name: Scenario coverage checker regression tests
+        run: node --test scripts/tests/check-scenario-coverage.test.mjs
+
       - name: Prototype server tests
         run: node --test scripts/tests/serve-prototype.test.mjs
 

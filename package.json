@@ -8,6 +8,7 @@
   "scripts": {
     "check:specs": "node scripts/check-specs.mjs docs",
     "check:flows": "node scripts/check-flows.mjs",
+    "check:scenarios": "node scripts/check-scenario-coverage.mjs",
     "check:er": "node scripts/check-er-data.mjs",
     "gen:site-map": "node scripts/gen-site-map-data.mjs",
     "check:site-map": "node scripts/gen-site-map-data.mjs --check",
