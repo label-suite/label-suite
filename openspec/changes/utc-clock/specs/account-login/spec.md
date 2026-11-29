@@ -4,7 +4,7 @@
 
 使用者在 Google 那一側取消或驗證沒通過、流程 cookie 不在或過期、`state` 不符，或授權碼換不到有效身分時，畫面 SHALL 回到登入頁、不顯示錯誤，使用者可以改用 Email 與密碼登入；流程中的後端回應為 `400 ACCOUNT_GOOGLE_FLOW_INVALID`，並清掉流程 cookie。
 
-來源：規格 01-01 §業務流程「用 Google 帳號登入」E1；Scenario「Google 驗證沒通過回到登入頁」；ADR-004 D4；issue #809；agent-rules R4、R1；clarification Q4（本次只新增三個以時間控制的 Scenario，要求本身不變）。
+來源：規格 01-01 §業務流程「用 Google 帳號登入」E1；Scenario「Google 驗證沒通過回到登入頁」；ADR-004 D4；issue #809；agent-rules R4、R1（本次只新增三個以時間控制的 Scenario，要求本身不變）。
 
 #### Scenario: Google 驗證沒通過回到登入頁
 
@@ -24,14 +24,14 @@
 #### Scenario: Google 登入流程在到期前完成
 
 - **WHEN** 登入流程自簽發時起經過 599 秒（流程有效 600 秒），呼叫端送出 `POST /api/v1/google-sessions`，簽章、`state` 與其餘條件都正確
-- **THEN** 系統不以流程過期拒絕，繼續向 Google 兌換授權碼並完成登入
+- **THEN** 系統不以流程過期拒絕這次請求
 
 #### Scenario: Google 登入流程剛好到期即視為過期
 
-- **WHEN** 登入流程自簽發時起剛好經過 600 秒（整數秒相同，不論當秒的小數部分），呼叫端送出 `POST /api/v1/google-sessions`，簽章與 `state` 都正確
-- **THEN** 系統回覆 `400`，`code` 為 `"ACCOUNT_GOOGLE_FLOW_INVALID"`，回應清掉 `__Host-ls_oidc`，沒有向 Google 兌換授權碼，沒有設定任何登入憑證的 cookie
+- **WHEN** 登入流程自簽發時起剛好經過 600 秒（整數秒相同，不論當秒的小數部分），呼叫端送出 `POST /api/v1/google-sessions`，簽章與 `state` 都正確。簽發時刻與檢查時刻各自捨去小數、以整數秒比較，不是以實際經過的時間比較：簽發於 T.9 秒、檢查於 (T+600).1 秒，也算剛好到期
+- **THEN** 系統回覆 `400`，`code` 為 `"ACCOUNT_GOOGLE_FLOW_INVALID"`，回應清掉 `__Host-ls_oidc`，沒有設定任何登入憑證的 cookie
 
 #### Scenario: Google 登入流程過期
 
 - **WHEN** 登入流程自簽發時起已超過 600 秒（例如 601 秒），呼叫端送出 `POST /api/v1/google-sessions`，簽章與 `state` 都正確
-- **THEN** 系統回覆 `400`，`code` 為 `"ACCOUNT_GOOGLE_FLOW_INVALID"`，回應與簽章不符、`state` 不符的回應相同（不洩漏原因），回應清掉 `__Host-ls_oidc`，沒有向 Google 兌換授權碼
+- **THEN** 系統回覆 `400`，`code` 為 `"ACCOUNT_GOOGLE_FLOW_INVALID"`，回應與簽章不符、`state` 不符的回應相同（不洩漏原因），回應清掉 `__Host-ls_oidc`

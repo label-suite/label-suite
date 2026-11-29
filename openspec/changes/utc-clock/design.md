@@ -4,7 +4,7 @@
 
 動機與範圍見 `proposal.md`（Why、What Changes）；可測行為見 `specs/backend-code-boundaries/spec.md` 與 `specs/account-login/spec.md`。這是行為不變的後端內部重構：沒有 schema 變更、沒有 migration、沒有 API 契約變動（`api-contract.md` 寫明本次無異動），沒有 UI（`ui-design.md`）。
 
-現況（`system-design.md` §設計決定、§分層與類別）：取得現在 UTC 時間的寫法散在 8 處，其中 `google.py` 用 `int(time.time())`，無法在測試中控制。技術決策的完整推導在 `system-design.md` D1–D4，本文只記錄採用的決定、取捨與落地順序，不重抄。
+現況（`system-design.md` §設計決定、§分層與類別）：取得現在 UTC 時間的寫法散在 8 處（`google.py` 之外 7 處在 models 兩份、router、envelope、auth、session，加上 `google.py` 第 8 處），其中 `google.py` 用 `int(time.time())`，無法在測試中控制。技術決策的完整推導在 `system-design.md` D1–D4，本文只記錄採用的決定、取捨與落地順序，不重抄。
 
 限制：
 
@@ -50,7 +50,13 @@
 對應 SD D3、Q2。簽發與判定都用 `int(clock().timestamp())`，`exp <= now_s` 為過期。
 
 - 替代方案：小數秒。不採用：到期那一秒的後半段會變成未過期，行為與現況不同，也與整數秒的 cookie `max_age` 不對齊。
-- 三個邊界以固定時鐘簽發後，用晚 `OIDC_FLOW_MAX_AGE - 1`、`OIDC_FLOW_MAX_AGE`、`OIDC_FLOW_MAX_AGE + 1` 秒的時鐘驗證，同時涵蓋 `begin` 與 `_read_flow` 的接線。測試放 `tests/unit/`，以測試替身取代 `AsyncSession` 與 `GoogleOidcClient`，不需資料庫，且不 monkeypatch 本專案物件。
+- 比較的是簽發時刻與檢查時刻「各自捨去小數」後的整數秒，不是實際經過的時間：簽發於 T.9、檢查於 (T+600).1 也算剛好到期。
+
+**測試做法（選項 (a)，主 session 於 2026-11-29 依維護者 2026-11-25 授權決定；clarification 不改）**：`GoogleLoginService._client()` 在內部直接建構 `GoogleOidcClient`，沒有可放測試替身的縫。不新增 client factory 注入點（那是選項 (b)，超出範圍）。改成：
+
+- 到期判斷的單元測試止於 `_read_flow`：以固定時鐘簽發，晚 `OIDC_FLOW_MAX_AGE - 1` 秒（599）回傳流程；晚 600、601 秒丟 `GoogleFlowInvalidError`。測試只斷言「不因過期被拒」，不斷言有沒有呼叫 Google。
+- `begin` 的接線：`tests/integration/test_google_login.py` 目前靠兩個機制避開真的 Google：`google_client` fixture 以設定（`google_client_id`、`google_client_secret`、`google_redirect_uri`）建出真的 app，`FakeGoogle` 在網路層替換 `httpx.AsyncClient.send`（只攔 Google 的 token 與 keys 端點）。`authorization_url` 不發網路請求，所以 `begin` 的測試不需要 `FakeGoogle`，也不需 monkeypatch：在 `tests/unit/` 以帶 Google 設定的設定物件、固定時鐘與不會被碰到的 `db`／`sessions` 替身直接建構 `GoogleLoginService`，呼叫 `begin()`，用 `verify_payload` 解開回傳的 flow cookie，斷言 `exp == int(固定時間.timestamp()) + OIDC_FLOW_MAX_AGE`。
+- `complete` 到流程檢查為止：以過期的 flow cookie 呼叫 `complete`，在 `_read_flow` 就丟 `GoogleFlowInvalidError`，不需 Google。不為「到期前」案例走完整個 `complete`。
 
 ### 4. 依賴方向：入口放 `app/core`，不新增契約
 
@@ -67,7 +73,7 @@
 ## Risks / Trade-offs
 
 - [`default=` 被包成 lambda 或 partial 後 SQLAlchemy 把它當成帶 execution context 的函式] → 任務明確寫零參數直接引用；`alembic check` 與雙資料庫 `uv run pytest` 會抓到。
-- [取代 8 處時漏掉一處，規則形同虛設] → 實作後以 `grep` 搜 `backend/app/` 的 `datetime.now`、`datetime.utcnow`、`time.time`，只剩 `clock.py`；`system-analysis.md` 的清單做對照。
+- [取代 8 處時漏掉一處，規則形同虛設] → 群組 1 結束時 grep（排除 `google.py`）、群組 2 結束時完整 grep：`backend/app/` 的 `datetime.now`、`datetime.utcnow`、`time.time` 只剩 `clock.py`；以 `system-analysis.md` 的清單做對照。
 - [B13 沒有機械檢查，日後會被繞過] → 標明「待建置」不宣稱強制，`code-reviewer.md` 清單加一項；是否補檢查另開 issue。
 - [測試寫法踩 #723、#724 的坑] → tasks 開頭列出：不寫 `password:`／`token:`／`secret:` 加字串字面值的形狀，不用 `nosemgrep`，整合測試不 monkeypatch 本專案物件。
 - [整數秒比較與資料庫時間兩次取時] → 與現況相同，行為不變，寫進 docstring。

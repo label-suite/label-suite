@@ -4,7 +4,7 @@
 
 `backend/app/` 底下的程式需要「現在的 UTC 時間」時，SHALL 一律經過 `app/core` 內唯一的共用時鐘入口取得，回傳值 MUST 是帶時區的 UTC 時間；`backend/app/` MUST NOT 另行定義取得現在時間的函式，也 MUST NOT 直接呼叫牆上時間來源（`datetime.now`、`datetime.utcnow`、`time.time`）。單調計時（`time.perf_counter`、`time.monotonic`）量的是經過時間，不在此限。需要在測試中控制時間的類別 SHALL 以建構時傳入的時鐘取得時間，未傳入時使用共用入口。適用範圍是 `backend/app/**`，不含 `backend/alembic/` 與 `backend/tests/`；目前沒有機械檢查，由 code-reviewer 審查，規則文件 MUST NOT 宣稱已被工具強制。
 
-來源：issue #809；agent-rules R4、R1；backend-agent-rules B13（新）；clarification Q1、Q2、Q5、Q6。
+來源：issue #809；agent-rules R4、R1；backend-agent-rules B13（新）。
 
 #### Scenario: 共用時鐘入口回傳帶時區的 UTC 時間
 

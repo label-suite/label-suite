@@ -11,7 +11,7 @@
 對應 issue #809 的待辦，逐項如下：
 
 - 在 `backend/app/core` 新增共用的 UTC 時鐘入口（SD 建議：模組 `clock.py`，提供零參數函式 `utc_now()` 與型別別名 `Clock`；最終形式見待決問題）。
-- 以共用入口取代各處自己的寫法（SA 盤點共 8 處）：
+- 以共用入口取代各處自己的寫法（SA 盤點共 8 處：`google.py` 之外 7 處在 `account/models.py`、`admin/models.py`、`router.py`、`envelope.py`、`auth.py`、`session.py`，加上 `google.py` 第 8 處）：
   - `account/models.py`、`admin/models.py`：刪除各自的 `_utc_now`，`default=`／`onupdate=` 改指向共用入口，欄位型別與約束不動。
   - `account/router.py`：刪除 `_now`，9 處呼叫改用共用入口。
   - `core/envelope.py`（2 處）、`core/auth.py`（1 處）：改用共用入口。
