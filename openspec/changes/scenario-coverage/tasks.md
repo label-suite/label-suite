@@ -56,7 +56,7 @@
 
 ## 6. 後端測試回填 ID
 
-- [ ] 6.1 在 `backend/tests/integration/test_account_login.py`、`backend/tests/integration/test_google_login.py` 中，對完整驗證 01-01 某條 Then 的測試函式，在 docstring 開頭加 `[01-01-Snn]`（沒有 docstring 就新增一行；參數化函式把涵蓋的全部 ID 並列在開頭，例如 `test_every_rejection_is_the_same_401_and_creates_no_account` 以 `[01-01-S21][01-01-S22][01-01-S27][01-01-S28]` 開頭；不放進 `pytest.param(id=…)`）。預期結果以 sa §現況盤點 的判斷為準：pytest 欄的 S08、S09、S10、S19、S21、S22、S24、S26、S27、S28、S45 都標；其中只有 pytest 涵蓋的 S10、S22、S27、S28、S45，以及經 GL 參數化測試涵蓋的 S21，一律視為完整驗證並標上（design D5、D6；sd §測試前綴的文法、§迴圈與參數化）。讀測試時若判斷某條只驗了一部分、與 sa 的判斷不同，停下回報主 session，不自行少標。驗證：後端 lint、格式與 SQLite、PostgreSQL 兩輪測試通過（附 skipped 數，PostgreSQL 為 0）；semgrep 三步通過；`pnpm check:scenarios --offline` 沒有 `MALFORMED` 或 `UNKNOWN_ID` [@backend-developer]
+- [x] 6.1 在 `backend/tests/integration/test_account_login.py`、`backend/tests/integration/test_google_login.py` 中，對完整驗證 01-01 某條 Then 的測試函式，在 docstring 開頭加 `[01-01-Snn]`（沒有 docstring 就新增一行；參數化函式把涵蓋的全部 ID 並列在開頭，例如 `test_every_rejection_is_the_same_401_and_creates_no_account` 以 `[01-01-S21][01-01-S22][01-01-S27][01-01-S28]` 開頭；不放進 `pytest.param(id=…)`）。預期結果以 sa §現況盤點 的判斷為準：pytest 欄的 S08、S09、S10、S19、S21、S22、S24、S26、S27、S28、S45 都標；其中只有 pytest 涵蓋的 S10、S22、S27、S28、S45，以及經 GL 參數化測試涵蓋的 S21，一律視為完整驗證並標上（design D5、D6；sd §測試前綴的文法、§迴圈與參數化）。讀測試時若判斷某條只驗了一部分、與 sa 的判斷不同，停下回報主 session，不自行少標。驗證：後端 lint、格式與 SQLite、PostgreSQL 兩輪測試通過（附 skipped 數，PostgreSQL 為 0）；semgrep 三步通過；`pnpm check:scenarios --offline` 沒有 `MALFORMED` 或 `UNKNOWN_ID` [@backend-developer]
 
 ## 7. 前端與 e2e 測試回填 ID
 

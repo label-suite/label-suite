@@ -38,6 +38,8 @@ async def _count(db: AsyncSession) -> int:
 async def test_starting_returns_only_the_url_and_sets_the_flow_cookie(
     google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
 ) -> None:
+    """[01-01-S19] Starting Google sign-in returns only the URL and sets the flow cookie."""
+
     response = await google_client.get(AUTHORIZE)
 
     assert response.status_code == 200
@@ -72,6 +74,8 @@ async def test_without_google_configured_both_endpoints_refuse(
 async def test_a_linked_account_signs_in_even_with_another_email(
     google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
 ) -> None:
+    """[01-01-S24] A linked account signs in even when the Google email differs."""
+
     await add_user(account_db, email="platform@example.com", google_subject="google-sub-1")
     google.email = "someone-else@gmail.com"
     browser = Browser(google_client)
@@ -92,6 +96,8 @@ async def test_a_linked_account_signs_in_even_with_another_email(
 async def test_a_verified_email_links_the_account_and_signs_other_devices_out(
     google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
 ) -> None:
+    """[01-01-S26] A verified email links the account and signs other devices out."""
+
     user = await add_user(account_db)
     other_device = Browser(google_client)
     assert (await other_device.sign_in()).status_code == 201
@@ -156,6 +162,8 @@ REJECTIONS = [
 async def test_every_rejection_is_the_same_401_and_creates_no_account(
     google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle, case: str
 ) -> None:
+    """[01-01-S21][01-01-S22][01-01-S27][01-01-S28] Every rejection is the same 401."""
+
     response, before = await _rejection(google_client, account_db, google, case)
 
     body = response.json()
@@ -171,6 +179,8 @@ async def test_every_rejection_is_the_same_401_and_creates_no_account(
 async def test_an_unverified_email_does_not_link(
     google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
 ) -> None:
+    """[01-01-S22] An unverified Google email does not link the account."""
+
     await _rejection(google_client, account_db, google, "unverified")
 
     user = await UserRepository(account_db).get_by_email("user@example.com")
