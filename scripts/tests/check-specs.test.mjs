@@ -9,9 +9,13 @@ import {
   PRD_CHAPTERS,
   SPEC_CHAPTERS,
   MAPPING_CHAPTER,
+  SCENARIO_ID_RE,
   checkDocs,
   legacyIdsIn,
+  parseScenarioId,
+  scenarios,
   slug,
+  stripIgnored,
 } from "../check-specs.mjs";
 
 function docs(files) {
@@ -1227,4 +1231,141 @@ test("a .md page is not mistaken for a spec page", () => {
     errorsFor({ [SPEC]: spec(), "specs/01-user-management/02-notes.md": "# 筆記\n\n一句話。\n" }),
     [],
   );
+});
+
+// --- the acceptance table is read by its header, and the ID column (#820) ---
+
+const idTable = (...rows) =>
+  "| ID | Scenario | Given | When | Then |\n| :--- | :--- | :--- | :--- | :--- |\n" +
+  rows.map(([id, name]) => `| ${id} | ${name} | a | b | c |`).join("\n");
+
+const lineWith = (text, needle) => text.split("\n").findIndex((l) => l.includes(needle)) + 1;
+
+test("a spec page with an ID column passes and its Scenario names come from the second column", () => {
+  const text = spec({
+    驗收標準: idTable(["01-01-S01", "新增使用者"], ["01-01-S02", "停用使用者"]),
+  });
+  assert.deepEqual(errorsFor({ [SPEC]: text }), []);
+  const rows = scenarios(stripIgnored(text));
+  assert.deepEqual(
+    rows.map(({ id, name }) => ({ id, name })),
+    [
+      { id: "01-01-S01", name: "新增使用者" },
+      { id: "01-01-S02", name: "停用使用者" },
+    ],
+  );
+  assert.equal(rows[0].line, lineWith(text, "01-01-S01"));
+});
+
+test("a spec page with an ID column resolves a legacy mapping by the Scenario column", () => {
+  const legacy = "FR-001\n";
+  const text = spec(
+    { 驗收標準: idTable(["01-01-S01", "新增使用者"]) },
+    `## ${MAPPING_CHAPTER}\n\n| 舊編號 | 新位置 | 說明 |\n| --- | --- | --- |\n| FR-001 | Scenario：新增使用者 | |\n`,
+  );
+  assert.deepEqual(errorsFor({ [SPEC]: text, [LEGACY]: legacy }), []);
+});
+
+test("a spec page without an ID column passes and gets no ID checks", () => {
+  const text = spec();
+  assert.deepEqual(errorsFor({ [SPEC]: text }), []);
+  const rows = scenarios(stripIgnored(text));
+  assert.deepEqual(
+    rows.map(({ id, name }) => ({ id, name })),
+    [
+      { id: null, name: "新增使用者" },
+      { id: null, name: "停用使用者" },
+    ],
+  );
+});
+
+test("an acceptance table whose header has no Scenario column fails the structure check", () => {
+  const table =
+    "| 名稱 | Given | When | Then |\n| --- | --- | --- | --- |\n| 新增使用者 | a | b | c |";
+  const text = spec({ 驗收標準: table });
+  const errors = errorsFor({ [SPEC]: text }).join("\n");
+  assert.match(
+    errors,
+    new RegExp(
+      `01-user-list\\.mdx:${lineWith(text, "| 名稱 |")}: the acceptance table has no Scenario column`,
+    ),
+  );
+  assert.throws(() => scenarios(stripIgnored(text)), /the acceptance table has no Scenario column/);
+});
+
+test("an acceptance section with no table at all yields no scenarios and does not throw", () => {
+  assert.deepEqual(scenarios("## 驗收標準\n\n還沒有表格。\n"), []);
+  assert.deepEqual(scenarios("## 目標\n\n沒有驗收標準這一章。\n"), []);
+});
+
+test("a row with an empty ID cell is reported with its line", () => {
+  const text = spec({ 驗收標準: idTable(["01-01-S01", "新增使用者"], ["", "停用使用者"]) });
+  const errors = errorsFor({ [SPEC]: text }).join("\n");
+  assert.match(
+    errors,
+    new RegExp(`:${lineWith(text, "| 停用使用者 |")}: a Scenario row has no ID`),
+  );
+});
+
+test("an ID with too few digits or a malformed page prefix is reported once per row", () => {
+  const text = spec({ 驗收標準: idTable(["01-01-S7", "新增使用者"], ["1-01-S08", "停用使用者"]) });
+  const errors = errorsFor({ [SPEC]: text });
+  const format = errors.filter((e) => /is not NN-NN-S<n> with at least two digits/.test(e));
+  assert.equal(format.length, 2, JSON.stringify(errors));
+  assert.match(format.join("\n"), /ID "01-01-S7"/);
+  assert.match(format.join("\n"), /ID "1-01-S08"/);
+});
+
+test("an ID numbered S00 is reported", () => {
+  const errors = errorsFor({ [SPEC]: spec({ 驗收標準: idTable(["01-01-S00", "新增使用者"]) }) });
+  assert.match(errors.join("\n"), /ID "01-01-S00" must be numbered from 1/);
+});
+
+test("an ID carrying another page's number is reported", () => {
+  const errors = errorsFor({ [SPEC]: spec({ 驗收標準: idTable(["01-02-S03", "新增使用者"]) }) });
+  assert.match(errors.join("\n"), /ID "01-02-S03" belongs to 01-02, this page is 01-01/);
+});
+
+test("two IDs with the same number are duplicates whatever their digit count", () => {
+  const text = spec({
+    驗收標準: idTable(["01-01-S07", "新增使用者"], ["01-01-S007", "停用使用者"]),
+  });
+  const errors = errorsFor({ [SPEC]: text }).join("\n");
+  assert.match(
+    errors,
+    new RegExp(
+      `:${lineWith(text, "01-01-S007")}: ID "01-01-S007" is the same number as "01-01-S07" on line ${lineWith(text, "| 01-01-S07 |")}`,
+    ),
+  );
+});
+
+test("IDs past 99 grow a digit and still pass", () => {
+  const page = "specs/03-task-management/03-task-detail.mdx";
+  const text = spec({
+    驗收標準: idTable(["03-03-S99", "甲"], ["03-03-S100", "乙"], ["03-03-S101", "丙"]),
+  });
+  assert.deepEqual(errorsFor({ [page]: text }), []);
+});
+
+test("an ID cell wrapped in a change mark is not a valid ID", () => {
+  const errors = errorsFor({
+    [SPEC]: spec({ 驗收標準: idTable(["<mark>01-01-S05</mark>", "新增使用者"]) }),
+  });
+  assert.match(
+    errors.join("\n"),
+    /ID "<mark>01-01-S05<\/mark>" is not NN-NN-S<n> with at least two digits/,
+  );
+});
+
+test("parseScenarioId keys an ID by page and numeric value", () => {
+  assert.deepEqual(parseScenarioId("01-01-S07"), { page: "01-01", number: 7, key: "01-01-S7" });
+  assert.deepEqual(parseScenarioId("01-01-S007"), { page: "01-01", number: 7, key: "01-01-S7" });
+  assert.deepEqual(parseScenarioId("03-03-S100"), {
+    page: "03-03",
+    number: 100,
+    key: "03-03-S100",
+  });
+  assert.equal(parseScenarioId("01-01-S7"), null);
+  assert.equal(parseScenarioId("01-01-s07"), null);
+  assert.ok(SCENARIO_ID_RE.test("01-01-S00"), "S00 has the shape; the from-1 rule rejects it");
 });

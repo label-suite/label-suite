@@ -9,6 +9,12 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import {
+  AcceptanceTableError,
+  scenarios as acceptanceScenarios,
+  stripIgnored,
+} from "./check-specs.mjs";
+
 // The two banner comments that bracket the part a component must copy
 // verbatim. Matching on the banners, never on a line number, because the
 // skeleton grows -- and never on the bare 【流程】 string, which also appears
@@ -652,12 +658,12 @@ function chapter(text, title) {
 
 export function readPage(path, rel) {
   const text = readFileSync(path, "utf8");
-  const acceptance = chapter(text, "驗收標準");
+  // The Scenario column is found by the table header, through the one parser
+  // check-specs owns; a header without a Scenario column throws instead of
+  // letting the first cell stand in for the name.
   const scenarios = new Set(
-    acceptance
-      .split("\n")
-      .filter((l) => l.startsWith("| ") && !l.startsWith("| :") && !l.includes("Scenario |"))
-      .map((l) => l.split("|")[1]?.trim())
+    acceptanceScenarios(stripIgnored(text))
+      .map((row) => row.name)
       .filter(Boolean),
   );
   const processChapter = chapter(text, "業務流程");
@@ -794,7 +800,14 @@ export function checkFlowsIn({
       report.error(`${base}: no spec page matches this component name`);
       continue;
     }
-    const page = readPage(located.path, located.rel);
+    let page;
+    try {
+      page = readPage(located.path, located.rel);
+    } catch (err) {
+      if (!(err instanceof AcceptanceTableError)) throw err;
+      report.error(`${base}: ${located.rel}: ${err.message}`);
+      continue;
+    }
     // flow ids repeat across files (`enter` is in both 05-01 and 05-02), so
     // every message carries the component name
     const scoped = { error: (m) => errors.push(`${base}: ${m}`) };

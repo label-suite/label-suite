@@ -32,8 +32,8 @@
 
 ## 1. 驗收標準表依表頭讀取與 ID 欄驗證
 
-- [ ] 1.1 `scripts/check-specs.mjs`：新增依表頭找 `Scenario` 欄與 `ID` 欄的表格解析（沿用 `chapterRange()`、`tableRows()`、`stripIgnored()`），`scenarios()` 改回傳每列的 ID、名稱與行號；表頭沒有 `Scenario` 欄報錯；有 ID 欄時逐列驗證格式 `NN-NN-S<n>`（至少兩位、從 1 起）、頁碼前綴等於本頁編號、以頁碼加數值判斷唯一；匯出 ID 的格式與解析供其他腳本使用（design D2、D3；sd §ID 欄：表格形狀與依表頭找欄、§ID 的驗證）。先在 `scripts/tests/check-specs.test.mjs` 寫 `specs/scenario-coverage`「驗收標準表依表頭讀取 Scenario 欄」的「規格頁加上 ID 欄後結構檢查與流程圖檢查照樣通過」（結構檢查部分）、「沒有 ID 欄的規格頁照舊通過」、「表頭沒有 Scenario 欄時結構檢查失敗」，以及「Scenario ID 的格式與唯一」全部七個 Scenario。驗證：`node --test scripts/tests/check-specs.test.mjs` 與 `pnpm check:specs` 通過（現有 20 頁都是四欄，應無新錯誤） [@backend-developer]
-- [ ] 1.2 `scripts/check-flows.mjs`：`readPage()` 不再自己讀 §驗收標準 的第一格，改匯入 `check-specs.mjs` 的 `scenarios()` 與 `stripIgnored()` 取名稱集合；表頭沒有 `Scenario` 欄時，經共用的 `scenarios()` 一樣以錯誤失敗，不退回讀第一格（design D2；sd §ID 欄 的 `readPage()` 片段）。先在 `scripts/tests/check-flows.test.mjs` 寫五欄表頭的正例（「規格頁加上 ID 欄後結構檢查與流程圖檢查照樣通過」的流程圖部分）、「表頭沒有 Scenario 欄時流程圖檢查也失敗」與「註解裡的表格列不算進流程圖對應」。驗證：`node --test scripts/tests/check-flows.test.mjs` 與 `pnpm check:flows` 通過 [@backend-developer]
+- [x] 1.1 `scripts/check-specs.mjs`：新增依表頭找 `Scenario` 欄與 `ID` 欄的表格解析（沿用 `chapterRange()`、`tableRows()`、`stripIgnored()`），`scenarios()` 改回傳每列的 ID、名稱與行號；表頭沒有 `Scenario` 欄報錯；有 ID 欄時逐列驗證格式 `NN-NN-S<n>`（至少兩位、從 1 起）、頁碼前綴等於本頁編號、以頁碼加數值判斷唯一；匯出 ID 的格式與解析供其他腳本使用（design D2、D3；sd §ID 欄：表格形狀與依表頭找欄、§ID 的驗證）。先在 `scripts/tests/check-specs.test.mjs` 寫 `specs/scenario-coverage`「驗收標準表依表頭讀取 Scenario 欄」的「規格頁加上 ID 欄後結構檢查與流程圖檢查照樣通過」（結構檢查部分）、「沒有 ID 欄的規格頁照舊通過」、「表頭沒有 Scenario 欄時結構檢查失敗」，以及「Scenario ID 的格式與唯一」全部七個 Scenario。驗證：`node --test scripts/tests/check-specs.test.mjs` 與 `pnpm check:specs` 通過（現有 20 頁都是四欄，應無新錯誤） [@backend-developer]
+- [x] 1.2 `scripts/check-flows.mjs`：`readPage()` 不再自己讀 §驗收標準 的第一格，改匯入 `check-specs.mjs` 的 `scenarios()` 與 `stripIgnored()` 取名稱集合；表頭沒有 `Scenario` 欄時，經共用的 `scenarios()` 一樣以錯誤失敗，不退回讀第一格（design D2；sd §ID 欄 的 `readPage()` 片段）。先在 `scripts/tests/check-flows.test.mjs` 寫五欄表頭的正例（「規格頁加上 ID 欄後結構檢查與流程圖檢查照樣通過」的流程圖部分）、「表頭沒有 Scenario 欄時流程圖檢查也失敗」與「註解裡的表格列不算進流程圖對應」。驗證：`node --test scripts/tests/check-flows.test.mjs` 與 `pnpm check:flows` 通過 [@backend-developer]
 
 ## 2. 只增不重排
 

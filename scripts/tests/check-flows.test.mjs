@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
@@ -990,4 +990,95 @@ test("checkLogicFlowsIn refuses to pass by checking nothing", () => {
 test("every Logic Flow component in the repository passes the layout check", () => {
   const { errors } = checkLogicFlowsIn();
   assert.deepEqual(errors, []);
+});
+
+// --- the acceptance table is read through check-specs' header-aware parser (#820) ---
+
+const REAL_DOCS = join(import.meta.dirname, "..", "..", "docs");
+const TASK_LIST_PAGE = "specs/03-task-management/01-task-list.mdx";
+const TASK_LIST_FLOW = "spec-03-01-task-list-flow";
+
+// A docs tree holding only the 03-01 page, rewritten by `edit`, next to a copy
+// of its flow component, so checkFlowsIn runs the real pipeline on the fixture.
+function taskListFixture(edit) {
+  const dir = mkdtempSync(join(tmpdir(), "check-flows-spec-"));
+  const docsDir = join(dir, "docs");
+  mkdirSync(join(docsDir, "specs", "03-task-management"), { recursive: true });
+  const page = readFileSync(join(REAL_DOCS, TASK_LIST_PAGE), "utf8");
+  writeFileSync(join(docsDir, TASK_LIST_PAGE), edit(page));
+  const source = skeletonDerived().find((f) => f.endsWith(`${TASK_LIST_FLOW}.tsx`));
+  const copy = join(dir, `${TASK_LIST_FLOW}.tsx`);
+  writeFileSync(copy, readFileSync(source, "utf8"));
+  return { docsDir, files: [copy], page: join(docsDir, TASK_LIST_PAGE) };
+}
+
+// Prefix every row of the acceptance table with an ID cell, numbered in order.
+function withIdColumn(page) {
+  const at = page.indexOf("## 驗收標準");
+  const end = page.indexOf("\n## ", at + 1);
+  let n = 0;
+  const table = page
+    .slice(at, end)
+    .split("\n")
+    .map((l) => {
+      if (!l.startsWith("|")) return l;
+      if (l.startsWith("| Scenario |")) return `| ID ${l}`;
+      if (/^\|[\s:|-]+\|$/.test(l)) return `| :--- ${l}`;
+      n += 1;
+      return `| 03-01-S${String(n).padStart(2, "0")} ${l}`;
+    })
+    .join("\n");
+  return page.slice(0, at) + table + page.slice(end);
+}
+
+test("a spec page with an ID column passes the flow check, which reads the Scenario column", () => {
+  const fixture = taskListFixture(withIdColumn);
+  const text = readFileSync(fixture.page, "utf8");
+  assert.match(text, /^\| ID \| Scenario \| Given \| When \| Then \|$/m);
+  const page = readPage(fixture.page, TASK_LIST_PAGE);
+  assert.ok(page.scenarios.size > 0);
+  for (const name of page.scenarios) assert.doesNotMatch(name, /^03-01-S\d+$/);
+  const { errors } = checkFlowsIn({ files: fixture.files, docsDir: fixture.docsDir });
+  assert.deepEqual(errors, []);
+});
+
+test("an acceptance table with no Scenario column fails the flow check and names the file", () => {
+  const fixture = taskListFixture((page) => page.replace("| Scenario |", "| 名稱 |"));
+  const { errors } = checkFlowsIn({ files: fixture.files, docsDir: fixture.docsDir });
+  const missing = errors.filter((e) => /the acceptance table has no Scenario column/.test(e));
+  assert.equal(missing.length, 1, JSON.stringify(errors));
+  assert.ok(missing[0].includes(TASK_LIST_FLOW), missing[0]);
+  assert.ok(missing[0].includes(TASK_LIST_PAGE), missing[0]);
+  assert.ok(
+    !errors.some((e) => /is not in the acceptance table/.test(e)),
+    "the first cell must not be compared as if it were the Scenario name",
+  );
+});
+
+test("a table row inside an MDX comment does not count for the flow mapping", () => {
+  const dir = mkdtempSync(join(tmpdir(), "check-flows-"));
+  const file = join(dir, "p.mdx");
+  writeFileSync(
+    file,
+    [
+      "## 驗收標準",
+      "",
+      "| Scenario | Given | When | Then |",
+      "| :--- | :--- | :--- | :--- |",
+      "| 甲 | a | b | c |",
+      "{/*",
+      "| 乙 | a | b | c |",
+      "*/}",
+      "",
+      "## 待釐清",
+      "",
+    ].join("\n"),
+  );
+  const page = readPage(file, "p.mdx");
+  assert.deepEqual([...page.scenarios], ["甲"]);
+  const flow = { id: "f", label: "走一遍", lanes: [], steps: [{ scenarios: ["乙"] }] };
+  assert.match(
+    collect((r) => checkAgainstSpec(flow, { ...page, flowTitles: ["走一遍"] }, r)).join("\n"),
+    /scenario "乙" is not in the acceptance table of p\.mdx/,
+  );
 });

@@ -295,18 +295,125 @@ function tableRows(text, start, end) {
   return rows;
 }
 
-// Scenario names from the first column of the acceptance table, header excluded.
-export function scenarios(text) {
-  const range = chapterRange(text, ACCEPTANCE_CHAPTER);
-  if (!range) return [];
-  return tableRows(text, range[0], range[1])
-    .slice(1)
-    .map(({ cells, line }) => ({ name: cells[0] ?? "", line }));
+// Scenario IDs (#820): NN-NN-S<n>, the page number then at least two digits.
+// Uniqueness is by value, so S07 and S007 are the same number; S00 has the
+// shape but is rejected by checkScenarios, since numbering starts at 1.
+export const SCENARIO_ID_RE = /^(\d{2}-\d{2})-S(\d{2,})$/;
+
+// "01-01-S007" -> { page: "01-01", number: 7, key: "01-01-S7" }; null when the
+// text is not a Scenario ID at all.
+export function parseScenarioId(id) {
+  const m = SCENARIO_ID_RE.exec(id);
+  if (!m) return null;
+  const number = Number(m[2]);
+  return { page: m[1], number, key: `${m[1]}-S${number}` };
 }
 
-function checkScenarios(file, text, report) {
+const NO_SCENARIO_COLUMN = "the acceptance table has no Scenario column";
+
+// Thrown by acceptanceTable() for a header without a Scenario column, so that
+// no caller can fall back to reading the first cell.
+export class AcceptanceTableError extends Error {
+  constructor(message, line) {
+    super(message);
+    this.name = "AcceptanceTableError";
+    this.line = line;
+  }
+}
+
+// The first table in "## 驗收標準", located by its header: the cell reading
+// "Scenario" is the name column and the cell reading "ID", when present, is the
+// ID column. `text` is expected to have been through stripIgnored() already, so
+// rows inside MDX comments and fences are gone. Returns null when the page has
+// no acceptance chapter or the chapter has no table; throws
+// AcceptanceTableError when the header has no Scenario column.
+export function acceptanceTable(text) {
+  const range = chapterRange(text, ACCEPTANCE_CHAPTER);
+  if (!range) return null;
+  // Offsets of the first run of "|" lines inside the chapter.
+  const isRow = (l) => /^\s*\|/.test(l);
+  let start = -1;
+  let end = range[1];
+  let at = range[0];
+  for (const l of text.slice(range[0], range[1]).split("\n")) {
+    if (start < 0 && isRow(l)) start = at;
+    else if (start >= 0 && !isRow(l)) {
+      end = at;
+      break;
+    }
+    at += l.length + 1;
+  }
+  if (start < 0) return null;
+  const [head, ...rest] = tableRows(text, start, Math.min(end, range[1]));
+  if (!head) return null;
+  const scenarioColumn = head.cells.indexOf("Scenario");
+  if (scenarioColumn < 0) throw new AcceptanceTableError(NO_SCENARIO_COLUMN, head.line);
+  const idColumn = head.cells.indexOf("ID");
+  return {
+    header: head.cells,
+    headerLine: head.line,
+    scenarioColumn,
+    idColumn,
+    rows: rest.map(({ cells, line }) => ({
+      id: idColumn < 0 ? null : (cells[idColumn] ?? ""),
+      name: cells[scenarioColumn] ?? "",
+      line,
+    })),
+  };
+}
+
+// Every row of the acceptance table as { id, name, line }; id is null on a page
+// without an ID column. An empty array when there is no table; throws
+// AcceptanceTableError when the header has no Scenario column.
+export function scenarios(text) {
+  const table = acceptanceTable(text);
+  if (!table) return [];
+  return table.rows;
+}
+
+function checkScenarioIds(file, rows, page, report) {
   const seen = new Map();
-  for (const { name, line } of scenarios(text)) {
+  for (const { id, line } of rows) {
+    if (!id) {
+      report.error(file, line, "a Scenario row has no ID");
+      continue;
+    }
+    const parsed = parseScenarioId(id);
+    if (!parsed) {
+      report.error(file, line, `ID "${id}" is not NN-NN-S<n> with at least two digits`);
+      continue;
+    }
+    if (parsed.number < 1) {
+      report.error(file, line, `ID "${id}" must be numbered from 1`);
+      continue;
+    }
+    if (page && parsed.page !== page) {
+      report.error(file, line, `ID "${id}" belongs to ${parsed.page}, this page is ${page}`);
+      continue;
+    }
+    const before = seen.get(parsed.key);
+    if (before)
+      report.error(
+        file,
+        line,
+        `ID "${id}" is the same number as "${before.id}" on line ${before.line}`,
+      );
+    else seen.set(parsed.key, { id, line });
+  }
+}
+
+function checkScenarios(file, text, report, page = null) {
+  let table;
+  try {
+    table = acceptanceTable(text);
+  } catch (err) {
+    if (!(err instanceof AcceptanceTableError)) throw err;
+    report.error(file, err.line, err.message);
+    return new Set();
+  }
+  const rows = table ? table.rows : [];
+  const seen = new Map();
+  for (const { name, line } of rows) {
     if (!name) {
       report.error(file, line, "a Scenario row has no name");
       continue;
@@ -315,6 +422,7 @@ function checkScenarios(file, text, report) {
       report.error(file, line, `Scenario "${name}" is already used on line ${seen.get(name)}`);
     else seen.set(name, line);
   }
+  if (table && table.idColumn >= 0) checkScenarioIds(file, rows, page, report);
   return new Set(seen.keys());
 }
 
@@ -932,7 +1040,7 @@ export function checkDocs(docsDir, repoRoot = dirname(resolve(docsDir))) {
       if (!spec) continue;
       checkFrontmatter(f.rel, f.raw, report);
       checkChapterOrder(f.rel, f.text, SPEC_CHAPTERS, MAPPING_CHAPTER, report);
-      const names = checkScenarios(f.rel, f.text, report);
+      const names = checkScenarios(f.rel, f.text, report, spec.number);
       checkDecisionBases(f.rel, f.raw, report);
       const legacy = readLegacyIds(join(docsDir, "specs", "legacy", `${spec.legacyName}.ids`));
       checkMapping(f.rel, f.text, legacy, names, specNumbers, spec.number, report);
