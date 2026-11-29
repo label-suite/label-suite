@@ -4,7 +4,8 @@
 // which conditions they carry, and the order of their steps (design D14, D4 C1-C11).
 // Steps are found by the command they run, never by their display name, so renaming
 // a step does not break the test (design R10). Each task that adds a job adds its
-// assertions here; this file currently covers C1, C2, C3, C4, C5, C6, C7, C8, C9, C10 and C11.
+// assertions here; this file currently covers C1, C2, C3, C4, C5, C6, C7, C8, C9, C10 and C11,
+// plus the scenario-coverage wiring of #820.
 // C7 includes the header comparison, the production browser check and the failure-only report upload.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -27,6 +28,7 @@ const ALWAYS_RUN_JOBS = [
   "semgrep",
   "dependency-audit",
   "changes",
+  "scenario-coverage",
 ];
 
 /**
@@ -738,18 +740,95 @@ describe("dependency-audit", () => {
   });
 });
 
-describe("C10: new jobs use no secrets and no extra permissions", () => {
+/**
+ * The only jobs allowed to declare `permissions`, and the exact value each must
+ * declare (spec ci-quality-gates "CI 檢查只有讀取權限且不使用 secret", #820).
+ */
+const ISSUE_READ_JOBS = { "scenario-coverage": { contents: "read", issues: "read" } };
+
+const REPORT_STEP = /\bnode scripts\/check-scenario-coverage\.mjs\b/;
+const GITHUB_TOKEN = "${{ github.token }}";
+
+/**
+ * Every permission and token problem in a parsed workflow, as messages naming
+ * the job. Pure, so the negative cases can hand it a modified copy instead of
+ * editing ci.yml. Walks every job, existing ones included: checking only new
+ * jobs would let `specs` gain `issues: read` unnoticed.
+ */
+function permissionProblems(wf) {
+  const problems = [];
+  try {
+    assert.deepEqual(wf.permissions, { contents: "read" });
+  } catch {
+    problems.push(
+      `the workflow must grant contents: read only, not ${JSON.stringify(wf.permissions)}`,
+    );
+  }
+  for (const [name, found] of Object.entries(wf.jobs ?? {})) {
+    if (!("permissions" in found)) continue;
+    const allowed = ISSUE_READ_JOBS[name];
+    if (allowed === undefined) {
+      problems.push(
+        `${name} must inherit permissions, not declare ${JSON.stringify(found.permissions)}`,
+      );
+      continue;
+    }
+    try {
+      assert.deepEqual(found.permissions, allowed);
+    } catch {
+      problems.push(
+        `${name} permissions must be exactly ${JSON.stringify(allowed)}, not ${JSON.stringify(found.permissions)}`,
+      );
+    }
+  }
+  for (const name of Object.keys(ISSUE_READ_JOBS)) {
+    const found = wf.jobs?.[name];
+    if (!found) {
+      problems.push(`${name} is missing`);
+      continue;
+    }
+    if (!("permissions" in found)) problems.push(`${name} must declare its permissions`);
+    if (found.env && "GH_TOKEN" in found.env)
+      problems.push(`${name}: GH_TOKEN must be given to the report step only, not the job env`);
+    const steps = found.steps ?? [];
+    const reports = steps.filter(
+      (step) => typeof step.run === "string" && REPORT_STEP.test(step.run),
+    );
+    if (reports.length !== 1) problems.push(`${name} must have exactly one report step`);
+    for (const step of steps) {
+      const isReport = reports.includes(step);
+      const token = step.env?.GH_TOKEN;
+      if (!isReport && token !== undefined)
+        problems.push(`${name}: only the report step may have GH_TOKEN`);
+      if (isReport) {
+        if (token !== GITHUB_TOKEN)
+          problems.push(`${name}: the report step's GH_TOKEN must be ${GITHUB_TOKEN}`);
+        if (/--offline|--issues|--check-input/.test(step.run))
+          problems.push(`${name}: the report step must query issues, not run ${step.run}`);
+      }
+    }
+  }
+  return problems;
+}
+
+const cloneWorkflow = () => structuredClone(workflow);
+
+describe("C10: jobs use no secrets and only the report job reads issues", () => {
   const newJobs = () => Object.keys(workflow.jobs).filter((name) => !EXISTING_JOBS.includes(name));
 
   test("the workflow grants contents: read only", () => {
     assert.deepEqual(workflow.permissions, { contents: "read" });
   });
 
-  test("no new job references secrets. or widens its permissions", () => {
+  test("only scenario-coverage declares permissions, exactly contents and issues read", () => {
+    assert.deepEqual(permissionProblems(workflow), []);
+    assert.deepEqual(job("scenario-coverage").permissions, { contents: "read", issues: "read" });
+  });
+
+  test("no new job references secrets.", () => {
     assert.ok(newJobs().length >= ALWAYS_RUN_JOBS.length);
     for (const name of newJobs()) {
       assert.doesNotMatch(JSON.stringify(workflow.jobs[name]), /secrets\./, name);
-      assert.equal("permissions" in workflow.jobs[name], false, `${name} must inherit permissions`);
     }
   });
 
@@ -757,6 +836,86 @@ describe("C10: new jobs use no secrets and no extra permissions", () => {
     for (const name of newJobs()) {
       assert.doesNotMatch(JSON.stringify(workflow.jobs[name]), /hashFiles\(/, name);
     }
+  });
+
+  test("an existing job that gains issues: read is caught", () => {
+    const wf = cloneWorkflow();
+    wf.jobs.specs.permissions = { contents: "read", issues: "read" };
+    assert.match(permissionProblems(wf).join("\n"), /^specs must inherit permissions/m);
+  });
+
+  test("scenario-coverage asking for a write permission is caught", () => {
+    const wf = cloneWorkflow();
+    wf.jobs["scenario-coverage"].permissions = {
+      contents: "read",
+      issues: "read",
+      "pull-requests": "write",
+    };
+    assert.match(
+      permissionProblems(wf).join("\n"),
+      /^scenario-coverage permissions must be exactly/m,
+    );
+  });
+
+  test("GH_TOKEN moved to the job env of scenario-coverage is caught", () => {
+    const wf = cloneWorkflow();
+    const found = wf.jobs["scenario-coverage"];
+    found.env = { ...(found.env ?? {}), GH_TOKEN: GITHUB_TOKEN };
+    for (const step of found.steps) if (step.env) delete step.env.GH_TOKEN;
+    const problems = permissionProblems(wf).join("\n");
+    assert.match(problems, /GH_TOKEN must be given to the report step only, not the job env/);
+  });
+});
+
+describe("scenario coverage in CI (#820)", () => {
+  test("scenario-coverage runs the report with the built-in token on that step only", () => {
+    const found = job("scenario-coverage");
+    assert.equal("needs" in found, false, "the report job must not wait for changes");
+    assert.equal(found.env?.GH_TOKEN, undefined);
+    const index = requireStep("scenario-coverage", REPORT_STEP);
+    const step = found.steps[index];
+    assert.equal(step.run.trim(), "node scripts/check-scenario-coverage.mjs");
+    assert.equal(step.env?.GH_TOKEN, GITHUB_TOKEN);
+    assert.equal(step.env?.GH_REPO, "${{ github.repository }}");
+    for (const [i, other] of found.steps.entries())
+      if (i !== index) assert.equal(other.env?.GH_TOKEN, undefined, JSON.stringify(other));
+  });
+
+  test("scenario-coverage installs no dependencies and reads the Node version from .nvmrc", () => {
+    const found = job("scenario-coverage");
+    assert.doesNotMatch(JSON.stringify(found), /pnpm install|npm ci|uv sync/);
+    const setup = found.steps.find(
+      (step) => typeof step.uses === "string" && step.uses.startsWith("actions/setup-node@"),
+    );
+    assert.ok(setup, "scenario-coverage needs actions/setup-node");
+    assert.equal(setup.with?.["node-version-file"], ".nvmrc");
+    assert.equal(setup.with?.["package-manager-cache"], false);
+  });
+
+  test("specs checks out two commits and compares the specs with HEAD^1", () => {
+    const checkout = job("specs").steps.find(
+      (step) => typeof step.uses === "string" && step.uses.startsWith("actions/checkout@"),
+    );
+    assert.equal(checkout?.with?.["fetch-depth"], 2);
+    const index = requireStep("specs", /\bnode scripts\/check-specs\.mjs\b/);
+    assert.match(
+      job("specs").steps[index].run,
+      /^node scripts\/check-specs\.mjs docs --base HEAD\^1$/,
+    );
+  });
+
+  test("specs runs the checker's regression tests, then validates its inputs after the flows", () => {
+    const tests = requireStep(
+      "specs",
+      /node --test scripts\/tests\/check-scenario-coverage\.test\.mjs/,
+    );
+    const flows = requireStep("specs", /\bnode scripts\/check-flows\.mjs\b/);
+    const input = requireStep(
+      "specs",
+      /\bnode scripts\/check-scenario-coverage\.mjs --check-input\b/,
+    );
+    assert.ok(tests < input, "the regression tests must run before --check-input");
+    assert.ok(flows < input, "--check-input must run after the flow check");
   });
 });
 

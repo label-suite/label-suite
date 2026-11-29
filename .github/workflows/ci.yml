@@ -270,7 +270,11 @@ jobs:
     name: specs
     runs-on: ubuntu-latest
     steps:
+      # Depth 2 brings in HEAD^1, the base branch tip the pull request's merge
+      # commit sits on, so check-specs can compare Scenario IDs against it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -294,11 +298,19 @@ jobs:
       - name: Prototype server tests
         run: node --test scripts/tests/serve-prototype.test.mjs
 
+      # --base HEAD^1 also holds issued Scenario IDs append-only: a renumbered,
+      # reused or unrecorded removed ID fails here (#820).
       - name: Check PRD and module specs
-        run: node scripts/check-specs.mjs docs
+        run: node scripts/check-specs.mjs docs --base HEAD^1
 
       - name: Check the business flow diagrams
         run: node scripts/check-flows.mjs
+
+      # Fails (exit 2) only when an input of the coverage report is broken: a
+      # spec ID column, the ledger or a test location. The report itself runs
+      # in the scenario-coverage job, which alone may read issues.
+      - name: Check the scenario coverage inputs
+        run: node scripts/check-scenario-coverage.mjs --check-input
 
       - name: ER data checker regression tests
         run: node --test scripts/tests/check-er-data.test.mjs
@@ -636,6 +648,33 @@ jobs:
       # project-rule scan above is left unchanged.
       - name: Scan the tests for self-mocks (T4, T6)
         run: semgrep scan --error --x-ignore-semgrepignore-files --config .semgrep/test-boundaries.yml backend/
+
+  # Prints which spec Scenario IDs each test layer covers (#820). Findings never
+  # fail it; broken inputs are already caught by the specs job. It is the only
+  # job that declares permissions: issues: read lets the checker see whether
+  # the issue a ledger exemption names is still open, and the built-in token
+  # is given to the report step alone.
+  scenario-coverage:
+    name: scenario-coverage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          # No dependencies are installed, so skip the pnpm cache that
+          # packageManager in package.json would otherwise turn on.
+          package-manager-cache: false
+
+      - name: Report the scenario coverage
+        run: node scripts/check-scenario-coverage.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
 
   # pip-audit 2.10.1 has no severity flag, so any known vulnerability in the
   # backend environment fails the job. pnpm audit fails on high or above in the
