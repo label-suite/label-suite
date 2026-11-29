@@ -4,7 +4,7 @@ description: 'main 上前端現在的樣子：每條路由的頁面元件、對�
 category: '架構'
 tags: [架構, 前端, 路由, 骨架]
 createdAt: '2026-11-23'
-updatedAt: '2026-11-29'
+updatedAt: '2026-11-30'
 ---
 
 # 前端路由與骨架
@@ -53,7 +53,14 @@ change 的 `ui-design.md` 仍然寫這次頁面的元件樹、資料來源、畫
 | `/dev/tabs/tasks/:taskId/analysis`、`/dev/tabs/analysis-list` | 同上的「資料集分析詳情」（小標籤分析）與「資料集分析列表」（沒有小標籤，頁面名稱「示範分析列表」）夾具；任務詳情、標記工作區與資料集分析詳情三種夾具讀記憶體夾具任務，回報任務名稱，查不到名稱時回報「查不到」，收回權限或刪除時畫 `BlockedScreen` 並回報攔阻 | 開發模式；需要登入 | 規格 07-02 §頁籤的標題 第 2、5 條、§邊界情況「不同模組的頁籤互不影響」 | 共用模組 D5 |
 | `/dev/tabs/pages/profile` 等八條 | 同上的「其餘頁面」夾具，路徑最後一段為 `profile`、`task-list`、`task-new`、`annotation-list`、`dataset-analysis-list`、`user-management`、`role-settings`、`data-import`，各自一條路由，頁面名稱各取 `appShell` 對應的 `workspaceTabs.pageName.*`，都沒有小標籤；所屬導覽項依序為個人設定、任務管理、任務管理、標記作業、資料集分析、系統管理、系統管理、資料集分析，`user-management`、`role-settings` 另宣告系統管理的子項與角色指示 | 開發模式；需要登入 | 規格 07-02 §頁籤的標題 第 2 條 | 共用模組 D5 |
 
-**登入後外殼**：`RequireAuthRoute` 底下包一層沒有自己 path 的 layout route，元素是 `AppShellLayout`（`src/app/`），它向 `features/auth` 取登入者與登出、向 `features/app-shell` 取導覽項模型、收合狀態與工作頁籤，交給 `components/app-shell/` 的 `AppShell` 畫側欄與工作頁籤列，頁面畫在它的 `<Outlet>`。每一條包在外殼裡的路由都在 route 的 `handle` 宣告自己屬於哪個導覽項（`navKey`）與自己的頁面種類（`workspaceTab`：種類代號 `kind`、頁面名稱的語言檔鍵或小標籤規則 `title`（小標籤規則依哪個查詢參數取哪個小標籤鍵與色調，另帶篩選用的頁面種類名稱鍵）、任務編號取自哪個路徑參數 `taskIdParam`、圖示所屬的導覽項 `iconNavKey`、同一性規則 `identity`、會不會回報未儲存變更 `reportsUnsaved`）；系統管理的頁另外宣告次選單項（`adminSubKey`）與角色標示覆寫（`roleIndicator`）。外殼讀最深一層的宣告標出目前位置與這一頁的頁面種類，缺宣告時測試失敗；外殼本身不列舉任何頁面種類。外殼那一層 layout route 的 `handle` 另宣告快捷鍵總覽的「頁籤」組，所以每一個登入後頁面的總覽都有這一組。
+**登入後外殼**：`RequireAuthRoute` 底下包一層沒有自己 path 的 layout route，元素是 `AppShellLayout`（`src/app/`），它向 `features/auth` 取登入者與登出、向 `features/app-shell` 取導覽項模型、收合狀態與工作頁籤，交給 `components/app-shell/` 的 `AppShell` 畫側欄與工作頁籤列，頁面畫在它的 `<Outlet>`。每一條包在外殼裡的路由都在 route 的 `handle` 宣告自己屬於哪個導覽項與自己的頁面種類（欄位見下方「路由 `handle` 的宣告」摺疊區塊）；外殼讀最深一層的宣告標出目前位置與這一頁的頁面種類，缺宣告時測試失敗；外殼本身不列舉任何頁面種類。
+
+:::note{title="路由 handle 的宣告" collapsible}
+- `navKey`：屬於哪個導覽項
+- `workspaceTab`：頁面種類。種類代號 `kind`、頁面名稱的語言檔鍵或小標籤規則 `title`（小標籤規則依哪個查詢參數取哪個小標籤鍵與色調，另帶篩選用的頁面種類名稱鍵）、任務編號取自哪個路徑參數 `taskIdParam`、圖示所屬的導覽項 `iconNavKey`、同一性規則 `identity`、會不會回報未儲存變更 `reportsUnsaved`
+- 系統管理的頁另外宣告次選單項（`adminSubKey`）與角色標示覆寫（`roleIndicator`）
+- 外殼那一層 layout route 的 `handle` 另宣告快捷鍵總覽的「頁籤」組，所以每一個登入後頁面的總覽都有這一組
+:::
 
 **工作頁籤**：頁籤列在桌機畫在主要內容區最上方、隨頁面捲動時黏在頂端，窄螢幕（767px 以下）不畫頁籤列，總覽按鈕改放在頂部品牌列的外觀切換與登出之間。頁籤清單、作用中頁籤、各頁籤的捲動位置與最近關閉的清單只存在這個瀏覽器分頁的 `sessionStorage`（鍵 `labelsuite.workspaceTabs`），登入狀態一離開已登入就清空；寫不進去時只顯示目前這一頁的頁籤，不顯示錯誤。外殼裡的站內換頁（側欄、頁面裡的連結、儀表板入口、「回儀表板」）都先經頁籤的開啟規則決定切到既有頁籤或新開；按住 `Ctrl`／`⌘`、`Shift`、`Alt` 等任何修飾鍵，或用滑鼠中鍵、右鍵等非左鍵點的連結交給瀏覽器。關到一個頁籤都不剩時，內容區不畫網址那一頁，改畫空狀態，網址不變；重新整理時依網址重新開回那一頁。
 
@@ -76,8 +83,19 @@ change 的 `ui-design.md` 仍然寫這次頁面的元件樹、資料來源、畫
 | `ForgotPasswordPage` | `ForgotPasswordView`（`features/auth/`）：`AuthLayout`、`AuthCard`（副標隨結果換）、`FormErrorBanner`、`ForgotPasswordForm`（Email 欄、`FieldError`、「寄送重設連結」鈕、`BackToLoginLink`）、`StatePanel` 的 success 變體（「返回登入」帶前置 Lucide `ArrowLeft`）；只檢查 Email 有沒有填；送出由 `useForgotPasswordController` 處理 | 請求函式：送出重設申請（`createPasswordResetRequest`）；成功不使任何查詢失效 | `auth` |
 | `ResetPasswordPage` | `ResetPasswordView`（`features/auth/`）：`AuthLayout`、`AuthCard`（標題在檢查回可用且用途是受邀時才換成受邀文案、副標隨結果換）、`SetPasswordPendingPanel`（`components/ui/skeleton`）、`OneTimeLinkRetryPanel`（`FormErrorBanner` 帶「重試」次要動作，句子 `resetPassword.error.unavailable`）、`FormErrorBanner`、`SetPasswordForm`（兩個前置 Lucide `Lock` 的 `PasswordInput`，確認欄切換鈕名稱「顯示確認密碼／隱藏確認密碼」；常駐的密碼組成規則提示、`FieldError`、送出鈕、`BackToLoginLink`）、`StatePanel` 的 success 變體（重設另帶所有裝置那一行）、`OneTimeLinkUnusablePanel`（「重新申請」連到申請頁，`data-testid` `reapply-link`）；兩欄的檢查與錯誤句的鍵在 `set-password-rules.ts`，密碼組成與長度上限沿用 `register-rules.ts`；讀連結值、檢查與送出由 `useResetPasswordController` 處理，重設與受邀兩種文案由 `set-password-variant.ts` 決定 | 請求函式：檢查連結、用連結設定密碼兩個寫入（`createPasswordLinkCheck`、`createPasswordLinkRedemption`）；不進快取，成功不使任何查詢失效 | `auth` |
 | `GoogleCallbackPage` | `GoogleCallbackHandler`（`features/auth/`） | 請求函式 `createGoogleSession`；成功後重查 `getCurrentSession` | 無畫面文案 |
-| `AppShellLayout`（layout，不是頁面） | `AppShell`（`components/app-shell/`，只負責畫；導覽項模型、任務角色來源、收合偏好、擋下說明與工作頁籤的狀態、同一性與淘汰規則、快捷鍵在 `features/app-shell/`）：品牌區（`BrandMark`、`LanguageToggle` 取自 `components/`；窄螢幕另有頁籤總覽按鈕）、導覽項與系統管理次選單、底部工具列（快捷鍵入口、`ThemeToggle` 取自 `components/`）、使用者晶片與登出、快捷鍵總覽（`components/ui/dialog`）、只在取得焦點時看得到的收合鈕；工作頁籤列（`WorkspaceTabBar`：頁籤、小標籤、關閉鈕、空狀態那一句、總覽按鈕）、頁籤總覽選單（`WorkspaceTabOverview`，`components/ui/popover`）、沒有任何頁籤時的內容區空狀態（`WorkspaceTabsEmpty`，`components/ui/empty`），以及頁籤說明的單一提示（`ShellMain` 裡唯一的一組 `components/ui/toast`，目前這一則放 `features/app-shell` 的 `toast-store.ts`）；登入者與登出由 `AppShellLayout` 向 `features/auth` 取得後以 props 傳入；工作頁籤與路由的接線（位置判斷、頁籤層自己的取代導覽、捲動還原、焦點落點、關閉流程、三個快捷鍵）在 `src/app/workspace-tabs/` | `getCurrentSession`（與守門共用同一份快取）；登出經 `features/auth` 的 `useSignOut`（`deleteCurrentSession`）；工作頁籤不送任何請求 | `appShell`、`common` |
+| `AppShellLayout`（layout，不是頁面） | `AppShell`（`components/app-shell/`，只負責畫；狀態與規則在 `features/app-shell/`，工作頁籤與路由的接線在 `src/app/workspace-tabs/`）：外殼框架、快捷鍵總覽與工作頁籤的各元件，清單見下方「登入後外殼的元件」摺疊區塊；登入者與登出由 `AppShellLayout` 向 `features/auth` 取得後以 props 傳入 | `getCurrentSession`（與守門共用同一份快取）；登出經 `features/auth` 的 `useSignOut`（`deleteCurrentSession`）；工作頁籤不送任何請求 | `appShell`、`common` |
 | `DashboardPage` | `features/dashboard/`：`resolveDashboardView`（由系統角色與任務角色來源的狀態決定一種版面的純函式）、`DashboardHeader`、`DashboardSkeleton`、`DashboardLoadError`、`ActionEntrySection`（含三張 `ActionEntryCard`）、`PlatformUserStats`（以 `components/ui/metric` 畫四張指標卡）；`BlockedNotice`（`features/app-shell/`）。頁面向 `features/auth` 取系統角色、向 `features/app-shell` 取任務角色來源，交給 `features/dashboard` 畫 | `getCurrentSession`（與守門共用同一份快取），只用系統角色；任務角色取自 `features/app-shell` 的任務角色來源（讀取中、失敗附重試、完成三種狀態；目前恆為完成、沒有任務角色），平台使用者統計是語言檔的固定值，兩者都不送請求 | `dashboard`、`appShell`、`common` |
+
+:::note{title="登入後外殼的元件" collapsible}
+- `features/app-shell/` 放導覽項模型、任務角色來源、收合偏好、擋下說明與工作頁籤的狀態、同一性與淘汰規則、快捷鍵；`components/app-shell/` 只負責畫
+- 外殼框架：品牌區（`BrandMark`、`LanguageToggle` 取自 `components/`；窄螢幕另有頁籤總覽按鈕）、導覽項與系統管理次選單、底部工具列（快捷鍵入口、`ThemeToggle` 取自 `components/`）、使用者晶片與登出、只在取得焦點時看得到的收合鈕
+- 快捷鍵總覽（`components/ui/dialog`）
+- 工作頁籤列（`WorkspaceTabBar`）：頁籤、小標籤、關閉鈕、空狀態那一句、總覽按鈕
+- 頁籤總覽選單（`WorkspaceTabOverview`，`components/ui/popover`）
+- 沒有任何頁籤時的內容區空狀態（`WorkspaceTabsEmpty`，`components/ui/empty`）
+- 頁籤說明的單一提示：`ShellMain` 裡唯一的一組 `components/ui/toast`；正在顯示的那一則存在 `features/app-shell` 的 `toast-store.ts`，新的一則取代舊的
+- `src/app/workspace-tabs/` 的接線：位置判斷、頁籤層自己的取代導覽、捲動還原、焦點落點、關閉流程、三個快捷鍵
+:::
 
 :::note{title="健康檢查頁的四種狀態" collapsible}
 - `HealthStatusPanel` 用 `toHealthViewState` 把查詢結果轉成四種狀態之一：載入中、正常、後端錯誤（任何錯誤外層）、連不上
