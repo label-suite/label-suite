@@ -180,7 +180,7 @@ const names = new Set(
 );
 ```
 
-取代原本 `l.split("|")[1]` 與 `!l.includes("Scenario |")` 的寫法。行為差異只有一處：原本會連 MDX 註解裡的表格列一起讀，改用 `stripIgnored()` 後不會，這和 `check-specs.mjs` 一致，回歸測試補一例。
+取代原本 `l.split("|")[1]` 與 `!l.includes("Scenario |")` 的寫法。表頭沒有 `Scenario` 欄時，`check-flows.mjs` 也必須失敗，不得退回讀第一格或回傳空集合：共用的 `scenarios()` 在這種表上丟出錯誤（訊息同 `check-specs` 的「the acceptance table has no Scenario column」），`readPage()` 不攔截，由 `check-flows.mjs` 的錯誤回報印出檔名並以非 0 結束；`check-specs.mjs` 的 `checkScenarios()` 則捕捉同一個錯誤，改成一筆 `report.error`。回歸測試兩支各補一例。另一處行為差異：原本會連 MDX 註解裡的表格列一起讀，改用 `stripIgnored()` 後不會，這和 `check-specs.mjs` 一致，回歸測試補一例。
 
 ### ID 的驗證（`checkScenarios`，一律執行，是 gate）
 
@@ -234,7 +234,7 @@ node scripts/check-specs.mjs [docs-dir] [--base <git-ref>]
 | 另加一步 `git fetch --depth=1 origin <base.sha>` 再 `--base <base.sha>` | 多一步；事件裡的 `base.sha` 可能比合併 ref 的父 commit 舊，比較基準不如 `HEAD^1` 精確                                                                                                                   |
 | 不比 base，只做靜態檢查                                                 | 驗不到重排，「只增不重排」只剩審查守，與 system-analysis 待決問題 4 的建議 (b) 不符                                                                                                                     |
 
-本機：pre-commit 路由（`check-changed.sh`）照舊執行不帶 `--base` 的 `check-specs.mjs docs`，不改 hook。需要時手動跑 `pnpm check:specs -- --base origin/main`。
+本機：pre-commit 路由（`check-changed.sh`）照舊執行不帶 `--base` 的 `check-specs.mjs docs`，不改 hook。需要時手動跑 `pnpm check:specs --base origin/main`（pnpm 會把 `--` 原樣傳給腳本，所以命令裡不寫 `--`）。`check-specs.mjs` 的參數解析在最前面遇到單獨的 `--` 時跳過它，作為防護，避免 `--` 被當成 docs 目錄。
 
 ### 測試前綴的文法
 
@@ -420,7 +420,7 @@ check-scenario-coverage: 4 finding(s)
 
 訊息用英文，和 `check-specs.mjs`、`check-critical-coverage.mjs` 一致；Scenario 名稱是資料，照規格原文印出。`--json` 改印 `{ "pages": [...], "findings": [...] }`，欄位同類別圖的 `CoverageResult`，供日後要擋 CI 時直接讀。
 
-**`--check-input`**：只讀並驗證全部輸入（規格 ID 欄解析得出來、ledger 的結構、三個測試位置都存在且讀得到），不分類、不查 issue、不印報告；通過印一行 `check-scenario-coverage: inputs OK`。給 `specs` job 用，讓「輸入壞掉」在必要的 job 裡就失敗，而不必給那個 job 讀 issue 的權限。
+**`--check-input`**：只讀並驗證全部輸入（規格 ID 欄解析得出來、ledger 的結構、四個位置群組的測試目錄都存在且讀得到），不分類、不查 issue、不印報告；通過印一行 `check-scenario-coverage: inputs OK`。給 `specs` job 用，讓「輸入壞掉」在必要的 job 裡就失敗，而不必給那個 job 讀 issue 的權限。
 
 **結束碼**：
 
@@ -448,14 +448,14 @@ flowchart LR
 ```
 
 - 回歸測試 `node --test scripts/tests/check-scenario-coverage.test.mjs` 放在 `specs` job：那裡不裝相依套件，正好驗證檢查器沒有偷用第三方套件；在 `ci.yml` 點名後 `ci-wiring-tests.sh` 自然通過。它是 gate——擋的是檢查器自己的回歸，不是涵蓋報告
-- `scenario-coverage` 是新的一律執行的 job（不進 `CONDITIONAL_JOBS`）：issue 是在 PR 之外關掉的，任何一張 PR 都可能是第一個看到豁免失效的地方；它只花幾秒、不裝套件。它只有一步會用到 token，`GH_TOKEN` 只設在那一步的 `env`
+- `scenario-coverage` 是新的一律執行的 job（不進 `CONDITIONAL_JOBS`）：issue 是在 PR 之外關掉的，任何一張 PR 都可能是第一個看到豁免失效的地方；它只花幾秒、不裝套件。它只有一步會用到 token，`GH_TOKEN` 只設在那一步的 `env`，job 層的 `env` 不設
 - 本機：`package.json` 加 `"check:scenarios": "node scripts/check-scenario-coverage.mjs"`；不進 pre-commit 路由，也不進 `scripts/check.mjs` 的固定步驟
 
 `ci-workflow.test.mjs` 的修改：
 
 1. `ALWAYS_RUN_JOBS` 加 `scenario-coverage`
-2. C10「no new job … widens its permissions」改成：除了 `ISSUE_READ_JOBS = { "scenario-coverage": { contents: "read", issues: "read" } }` 以外的新 job 都不得有 `permissions`；這一個 job 的 `permissions` 必須 `deepEqual` 那組值；工作流程層仍是 `{ contents: "read" }`；不得引用 `secrets.`（`github.token` 不會命中 `/secrets\./`）
-3. `scenario-coverage` job 有一步執行 `check-scenario-coverage.mjs`，不帶 `--offline`、`--issues`、`--check-input`，該步的 `env.GH_TOKEN` 等於 `${{ github.token }}`
+2. C10 的權限斷言改成走**全部** job（`Object.keys(workflow.jobs)`），不再只看新 job：只有 `ISSUE_READ_JOBS = { "scenario-coverage": { contents: "read", issues: "read" } }` 裡的 job 可以宣告 `permissions`，且必須 `deepEqual` 那組值；其他任何 job（含 `specs` 這類既有 job）出現 `permissions` 就失敗；工作流程層仍是 `{ contents: "read" }`。`secrets.` 與 `hashFiles(` 兩項維持只檢查新 job（`github.token` 不會命中 `/secrets\./`）。補一個反例：把 `issues: read` 加到 `specs` job 的工作流程物件上，斷言權限檢查失敗——檢查函式抽成接受 workflow 物件的純函式，反例以複製後修改的物件呼叫，不改 `ci.yml`
+3. `scenario-coverage` job 有一步執行 `check-scenario-coverage.mjs`，不帶 `--offline`、`--issues`、`--check-input`，該步的 `env.GH_TOKEN` 等於 `${{ github.token }}`；job 層的 `env` 不得含 `GH_TOKEN`（token 只給報告那一步），其他步驟的 `env` 也不得含它
 4. `specs` job 的 checkout 有 `fetch-depth: 2`；執行 `check-specs.mjs` 的那一步帶 `--base HEAD^1`；`check-scenario-coverage` 的回歸測試步驟在 `--check-input` 步驟之前
 
 ## 關鍵情境
@@ -481,6 +481,10 @@ sequenceDiagram
   Caller->>CF: node scripts/check-flows.mjs
   CF->>FS: readPage()
   CF->>CS: scenarios(stripIgnored(text))
+  alt 表頭沒有 Scenario 欄
+    CS-->>CF: throw no Scenario column
+    CF-->>Caller: ERROR 檔名: the acceptance table has no Scenario column（exit 1）
+  end
   CS-->>CF: [{ id: "01-01-S01", name: "登入頁顯示完整的登入入口" }, …]
   CF->>CF: checkAgainstSpec(): 走查對應的名稱都在集合裡
   CF-->>Caller: OK（exit 0）

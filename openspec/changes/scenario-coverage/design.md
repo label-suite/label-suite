@@ -38,7 +38,7 @@ ID 規則、只增不重排、前綴、ledger 與報告放進新的 `scenario-co
 
 ### D2：表格解析收斂到規格結構檢查一處，依表頭找欄
 
-照 sd §ID 欄：表格形狀與依表頭找欄。規格結構檢查匯出表格解析，流程圖檢查與新檢查器都匯入它；表頭沒有 `Scenario` 欄就報錯，不退回讀第一格。
+照 sd §ID 欄：表格形狀與依表頭找欄。規格結構檢查匯出表格解析，流程圖檢查與新檢查器都匯入它；表頭沒有 `Scenario` 欄就報錯，不退回讀第一格；流程圖檢查經同一個解析，同樣失敗。
 
 - 替代方案：兩支各自改成「有 ID 欄就讀第二格」。不採用：仍是兩套解析，下一次改表頭又要改兩處（agent-rules R1）；前例是 `gen-site-map-data.mjs` 已經從同一支匯入
 - 副作用：流程圖檢查改用同一份前處理後，MDX 註解裡的表格列不再被讀進 Scenario 集合（sd T3）。今天沒有任何頁這樣寫，視為修正，回歸測試補一例（spec「註解裡的表格列不算進流程圖對應」）
@@ -51,21 +51,21 @@ ID 規則、只增不重排、前綴、ledger 與報告放進新的 `scenario-co
 
 ### D4：只增不重排以 `--base` 比對，CI 用 `fetch-depth: 2` 加 `HEAD^1`
 
-照 sd §只增不重排 的 A0～A3 與高水位定義（clarification Q4）。高水位把本頁 §變更紀錄 提到過的本頁 ID 算進去，擋住「上一張 PR 刪掉最大號、下一張 PR 重發」。沒給 `--base` 時印出「未檢查」；`--base` 指到的不是 commit 時以 2 結束。
+照 sd §只增不重排 的 A0～A3 與高水位定義（clarification Q4）。範圍：A0 對每一頁規格執行（基準中不存在、現在沒有 ID 欄的頁是錯誤），A1～A3 只對現在有 ID 欄的頁執行。高水位把本頁 §變更紀錄 提到過的本頁 ID 算進去，擋住「上一張 PR 刪掉最大號、下一張 PR 重發」。沒給 `--base` 時印出「未檢查」；`--base` 指到的不是 commit 時以 2 結束。
 
 - 替代方案（sd 的取捨表）：`fetch-depth: 0` 抓全部歷史（不必要）；另加一步 `git fetch` PR 事件的 `base.sha`（多一步，且可能比合併 ref 的父 commit 舊）；只做靜態檢查（驗不到重排）。採 `HEAD^1`：`pull_request` 只 checkout `refs/pull/N/merge`，它的第一個父 commit 就是合進去的 base 頂端，比對對象正好是「合併後」相對於「現在的 main」
-- 本機 pre-commit 照舊不帶 `--base`；需要時手動 `pnpm check:specs -- --base origin/main`
+- 本機 pre-commit 照舊不帶 `--base`；需要時手動 `pnpm check:specs --base origin/main`；參數解析略過開頭的 `--`，所以經 pnpm 多傳一個 `--` 也接受
 
 ### D5：測試前綴是字串字面值，檢查器以文字掃描認定
 
 照 sd §測試前綴的文法、§檢查器怎麼找前綴（clarification Q7）。只認字串開頭引號後緊接的標籤；格式像標籤卻不合格的報 `MALFORMED`；出現在其他位置的合格標籤不計入也不報。
 
 - 替代方案：pytest marker、Playwright tag、Vitest 自訂 meta 等框架機制。不採用：#813 裁定第 3 項定為三層同一種標題前綴，檢查器只要掃文字；框架機制三層各一套，解析要裝相依套件，而 `specs` job 不裝
-- 迴圈每次驗不同條時 ID 放進迭代資料列的字面值；pytest 參數化把全部 ID 並列在函式 docstring，不放進 `pytest.param(id=…)`，免得節點 ID 出現巢狀方括號（sd §迴圈與參數化）
+- 迴圈每次驗不同條時，在迭代資料加一個字面值 `tag` 欄位、標題讀那一列、斷言不變（例：`google-callback.spec.ts` 的 `[false, true]` 改成 `{ mail, tag }` 物件陣列，S23 與 S21 各一）；pytest 參數化把全部 ID 並列在函式 docstring，不放進 `pytest.param(id=…)`，免得節點 ID 出現巢狀方括號（sd §迴圈與參數化）
 
 ### D6：只有完整驗證該條 Then 的測試帶 ID
 
-clarification Q6；sd §哪些測試要標。多個位置群組都完整驗證時都標，ledger 以 `owner` 記主責層；補充測試不標。01-01 預估約 6 筆 `owner`（pytest 與 Playwright 並存的 S08、S09、S19、S21、S24、S26），實際筆數依實作角色對每條的判斷，以檢查器回報 0 則發現為準。
+clarification Q6；sd §哪些測試要標。多個位置群組都完整驗證時都標，ledger 以 `owner` 記主責層；補充測試不標。01-01 預估約 6 筆 `owner`（pytest 與 Playwright 並存的 S08、S09、S19、S21、S24、S26），pytest 側的預期以 sa §現況盤點 的判斷為準（只有 pytest 涵蓋的 S10、S22、S27、S28、S45 與參數化涵蓋的 S21 都算完整驗證）；實作時若判斷某條只有補充測試，代表 Q2 的基準不成立，屬故障、停下回報，不改 ledger 或基準。
 
 - 替代方案：每層相關測試都標（`owner` 會到約 27 筆，ledger 不再薄）；補充測試用另一種記號（等於改掉裁定第 4 項）
 
@@ -99,7 +99,7 @@ clarification Q6；sd §哪些測試要標。多個位置群組都完整驗證�
 | `scenario-coverage`（新、一律執行） | 執行檢查器印報告；只有這一步的 `env` 有 `GH_TOKEN: ${{ github.token }}` 與 `GH_REPO: ${{ github.repository }}` | job 層恰好 `contents: read`、`issues: read` |
 
 - 替代方案：報告放 `specs` job（sa 的建議）。不採用：`specs` 是必要檢查，給它 `issues: read` 比只給一個 job 寬；輸入壞掉仍由 `specs` 的 `--check-input` 擋下，所以 `scenario-coverage` 維持非必要也不會漏掉故障
-- `ci-workflow.test.mjs` 的修改照 sd §CI 接線 列的四點：`ALWAYS_RUN_JOBS` 加 `scenario-coverage`；C10 改成唯一例外的 `deepEqual`；報告步驟不帶 `--offline`、`--issues`、`--check-input` 且 `GH_TOKEN` 等於內建 token；`specs` 的 `fetch-depth: 2` 與 `--base HEAD^1`
+- `ci-workflow.test.mjs` 的修改：`ALWAYS_RUN_JOBS` 加 `scenario-coverage`；權限斷言走過**全部** job（不只新 job），宣告 `permissions` 的只能是 `scenario-coverage`、值必須 `deepEqual` `{ contents: "read", issues: "read" }`——否則既有 job（如 `specs`）在 `EXISTING_JOBS` 名單內，被加上 `issues: read` 也不會被擋；`secrets.` 與 `hashFiles(` 兩項維持只檢查新 job；`scenario-coverage` 的 job 層 `env` 不得有 `GH_TOKEN`，只有報告步驟的 `env` 有，值等於內建 token，且該步不帶 `--offline`、`--issues`、`--check-input`；`specs` 的 `fetch-depth: 2` 與 `--base HEAD^1`。負向案例以記憶體中改過的 workflow 物件驗證（`specs` 加 `issues: read`、`scenario-coverage` 多一項寫入權限、job 層放 `GH_TOKEN`）
 
 ### D11：01-01 只加欄、回填，不加變更標示
 
@@ -128,7 +128,7 @@ clarification Q11、Q14；sd §待決問題的處理 #14。
 - [`check-flows` 改用同一份前處理後行為差一處（sd T3）] → 今天沒有頁在註解裡放驗收表格列；回歸測試補一例
 - [trendlink-portal 是私有 repo，查證可能因權限失敗] → 查不到就停下回報主 session，不沿用 sa 2026-11-29 的探查結果，也不寫沒有查證的 sha
 - [測試標題改動觸發 semgrep 規則（#723、#724 的教訓）] → 只改字串開頭，不新增 `password:`／`token:`／`secret:` 加字串字面值的形狀，不用 `nosemgrep`；三步 semgrep 照 CI 跑
-- [`backend/`、`frontend/`、`e2e/` 的測試只改標題，但仍是產品目錄] → 各自的 lint、型別檢查與測試都要過。規劃時查過 `ci.yml`、根目錄與 `frontend/`、`e2e/` 的 `package.json`、`e2e/playwright.config.ts`、`backend/pyproject.toml`，都沒有依標題字串選測試（`--grep`、`-k`）的設定，改標題不影響哪些測試被執行
+- [`backend/`、`frontend/`、`e2e/` 的測試只改標題、`describe`、docstring 與迭代資料的 `tag` 欄位，但仍是產品目錄] → 各自的 lint、型別檢查與測試都要過。規劃時查過 `ci.yml`、根目錄與 `frontend/`、`e2e/` 的 `package.json`、`e2e/playwright.config.ts`、`backend/pyproject.toml`，都沒有依標題字串選測試（`--grep`、`-k`）的設定，改標題不影響哪些測試被執行
 
 ## Migration Plan
 
