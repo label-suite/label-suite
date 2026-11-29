@@ -19,8 +19,8 @@
 
 ## 3. 規則與 agent 定義文件（可平行：與群組 1、2 平行，必須在群組 5 之前完成）
 
-- [ ] 3.1 `docs/development/rules/backend-agent-rules.mdx`：新增 B13「可測的時鐘」，適用 `backend/app/**`，排除 `backend/alembic/` 與 `backend/tests/`，單調計時列為例外並寫理由，檢查方式標「待建置，目前由 code-reviewer 審查」；更新開頭的規則條數與「哪些條在 CI 跑」的敘述（B13 不在其中），並在決策紀錄留一筆「維護者 2026-11-28 於 #809 裁定新增此規則」；必要時同步 `updatedAt`（design 決定 5；clarification Q5、Q6）[@technical-writer]
-- [ ] 3.2 同步 `.claude/agents/backend-developer.md`（程式標準與完成清單：時間一律取自共用時鐘入口，不直接呼叫 `datetime.now`／`time.time`）、`.claude/agents/dba.md`（model 的 `default=`／`onupdate=` 指向共用入口）、`.claude/agents/code-reviewer.md`（清單加 B13 一項）（clarification §交給後續產出）[@technical-writer]
+- [x] 3.1 `docs/development/rules/backend-agent-rules.mdx`：新增 B13「可測的時鐘」，適用 `backend/app/**`，排除 `backend/alembic/` 與 `backend/tests/`，單調計時列為例外並寫理由，檢查方式標「待建置，目前由 code-reviewer 審查」；更新開頭的規則條數與「哪些條在 CI 跑」的敘述（B13 不在其中），並在決策紀錄留一筆「維護者 2026-11-28 於 #809 裁定新增此規則」；必要時同步 `updatedAt`（design 決定 5；clarification Q5、Q6）[@technical-writer]
+- [x] 3.2 同步 `.claude/agents/backend-developer.md`（程式標準與完成清單：時間一律取自共用時鐘入口，不直接呼叫 `datetime.now`／`time.time`）、`.claude/agents/dba.md`（model 的 `default=`／`onupdate=` 指向共用入口）、`.claude/agents/code-reviewer.md`（清單加 B13 一項）（clarification §交給後續產出）[@technical-writer]
 
 ## 4. 常駐文件校正（在群組 2 之後）
 
