@@ -30,7 +30,7 @@
     {
       "id": "01-01-S24",
       "owner": "integration",
-      "note": "The e2e test stubs the completion step, so the real linked-account lookup that ignores the email is verified by the API test."
+      "note": "Both layers fully verify the Then; integration owns it because the e2e test stubs the completion step, so the real linked-account lookup runs only in the API test."
     },
     {
       "id": "01-01-S26",
