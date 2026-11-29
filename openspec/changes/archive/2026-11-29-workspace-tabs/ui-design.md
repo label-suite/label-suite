@@ -42,7 +42,7 @@
 
 ## 元件樹
 
-元件規格的對照：工作頁籤列與總覽選單都在 [App Shell](../../../design/system/components/app-shell.md) 的結構表裡（`.workspace-tab-bar`），所以畫的部分沿用 App Shell 的程式實作位置 `frontend/src/components/app-shell/`，狀態與規則放 `frontend/src/features/app-shell/`（F5：`shared/app-shell` 自成一個 feature；它們只有外殼用）。檔名是建議，`design.md` 可以改名但不能改位置。
+元件規格的對照：工作頁籤列與總覽選單都在 [App Shell](../../../../design/system/components/app-shell.md) 的結構表裡（`.workspace-tab-bar`），所以畫的部分沿用 App Shell 的程式實作位置 `frontend/src/components/app-shell/`，狀態與規則放 `frontend/src/features/app-shell/`（F5：`shared/app-shell` 自成一個 feature；它們只有外殼用）。檔名是建議，`design.md` 可以改名但不能改位置。
 
 ```text
 AppShellLayout（src/app/）  向 features/app-shell 取頁籤狀態、目前路由的頁面種類宣告與動作，交給 AppShell
