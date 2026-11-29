@@ -53,7 +53,7 @@ change 的 `ui-design.md` 仍然寫這次頁面的元件樹、資料來源、畫
 | `/dev/tabs/tasks/:taskId/analysis`、`/dev/tabs/analysis-list` | 同上的「資料集分析詳情」（小標籤分析）與「資料集分析列表」（沒有小標籤，頁面名稱「示範分析列表」）夾具；任務詳情、標記工作區與資料集分析詳情三種夾具讀記憶體夾具任務，回報任務名稱，查不到名稱時回報「查不到」，收回權限或刪除時畫 `BlockedScreen` 並回報攔阻 | 開發模式；需要登入 | 規格 07-02 §頁籤的標題 第 2、5 條、§邊界情況「不同模組的頁籤互不影響」 | 共用模組 D5 |
 | `/dev/tabs/pages/profile` 等八條 | 同上的「其餘頁面」夾具，路徑最後一段為 `profile`、`task-list`、`task-new`、`annotation-list`、`dataset-analysis-list`、`user-management`、`role-settings`、`data-import`，各自一條路由，頁面名稱各取 `appShell` 對應的 `workspaceTabs.pageName.*`，都沒有小標籤；所屬導覽項依序為個人設定、任務管理、任務管理、標記作業、資料集分析、系統管理、系統管理、資料集分析，`user-management`、`role-settings` 另宣告系統管理的子項與角色指示 | 開發模式；需要登入 | 規格 07-02 §頁籤的標題 第 2 條 | 共用模組 D5 |
 
-**登入後外殼**：`RequireAuthRoute` 底下包一層沒有自己 path 的 layout route，元素是 `AppShellLayout`（`src/app/`），它向 `features/auth` 取登入者與登出、向 `features/app-shell` 取導覽項模型、收合狀態與工作頁籤，交給 `components/app-shell/` 的 `AppShell` 畫側欄與工作頁籤列，頁面畫在它的 `<Outlet>`。每一條包在外殼裡的路由都在 route 的 `handle` 宣告自己屬於哪個導覽項與自己的頁面種類（欄位見下方「路由 `handle` 的宣告」摺疊區塊）；外殼讀最深一層的宣告標出目前位置與這一頁的頁面種類，缺宣告時測試失敗；外殼本身不列舉任何頁面種類。
+**登入後外殼**：`RequireAuthRoute` 底下包一層沒有自己 path 的 layout route，元素是 `AppShellLayout`（`src/app/`），它向 `features/auth` 取登入者與登出、向 `features/app-shell` 取導覽項模型、收合狀態與工作頁籤，交給 `components/app-shell/` 的 `AppShell` 畫側欄與工作頁籤列，頁面畫在它的 `<Outlet>`。每一條包在外殼裡的路由都在 route 的 `handle` 宣告自己屬於哪個導覽項與自己的頁面種類（欄位見下方「路由 handle 的宣告」摺疊區塊）；外殼讀最深一層的宣告標出目前位置與這一頁的頁面種類，缺宣告時測試失敗；外殼本身不列舉任何頁面種類。
 
 :::note{title="路由 handle 的宣告" collapsible}
 - `navKey`：屬於哪個導覽項
