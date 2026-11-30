@@ -6,7 +6,7 @@ import { KeyRound, Lock, Mail, Server, Users } from "lucide-react";
 // C4 model level 2 (Container) for Label Suite.
 // Source of truth: docs/development/architecture.mdx §容器視圖 (the 容器/職責 table, two
 // columns) plus 技術選型, 認證與授權 (with 授權四步), API 契約, 測試集答案不外露, 資料庫雙層,
-// 非同步任務 and 部署與維運. The people and the optional external systems come from the
+// 非同步任務 and 部署與維運 (the scheduler and its line to Redis come from the last two). The people and the optional external systems come from the
 // PRD system context instead. Every node and edge traces back to one of those.
 
 // SVG colours: label-suite-design tokens
@@ -26,8 +26,8 @@ const C = {
 
 const FONT = "'Inter', 'Noto Sans TC', 'PingFang TC', -apple-system, sans-serif"; // --font-sans
 const W = 640;
-const H = 616;
-const BOUNDARY = { x: 12, y: 100, w: 604, h: 390 };
+const H = 666;
+const BOUNDARY = { x: 12, y: 100, w: 604, h: 440 };
 
 type Tier = "lite" | "prod";
 type Integration = "google" | "resend";
@@ -40,6 +40,7 @@ type NodeId =
   | "api"
   | "worker"
   | "redis"
+  | "scheduler"
   | "db"
   | "answers"
   | "google"
@@ -138,7 +139,7 @@ const NODES: CNode[] = [
       typeLabel: "容器・Celery",
       title: "背景 worker",
       short: "scoring／default 佇列",
-      desc: "Celery，和 API 共用同一個 image。評分走 scoring 佇列：parse_submission → load_answers → compute_metrics → write_results；雜務走 default。最多重試三次，退避 60、180、540 秒，單一評分工作上限 300 秒。",
+      desc: "Celery，和 API 共用同一個 image。評分走 scoring 佇列：parse_submission → load_answers → compute_metrics → write_results；雜務（排入背景的信、每日工作）走 default。最多重試三次，退避 60、180、540 秒，單一評分工作上限 300 秒。",
     },
     x: 44,
     y: 240,
@@ -157,6 +158,20 @@ const NODES: CNode[] = [
     x: 270,
     y: 240,
     w: 100,
+    h: 72,
+  },
+  {
+    id: "scheduler",
+    kind: "container",
+    text: {
+      typeLabel: "容器・Celery beat",
+      title: "scheduler",
+      short: "一個部署只有一個",
+      desc: "Celery beat，和 API、worker 共用同一個 image，一個部署只有一個。每天在 DAILY_JOBS_UTC_TIME（UTC，預設 18:00）把已登記的每日工作送進 default 佇列，由 worker 執行；定時觸發的維護工作單支上限 300 秒、必須冪等。只連 Redis，不連資料庫、不拿寄信設定與 AUTH_SECRET。停機錯過觸發時刻時依專用 volume 裡的狀態檔補觸發一次；健康檢查只代表 beat 活著，不代表每日工作成功。",
+    },
+    x: 254,
+    y: 334,
+    w: 132,
     h: 72,
   },
   {
@@ -180,8 +195,8 @@ const NODES: CNode[] = [
       lite: {
         typeLabel: "資料庫・Lite 層",
         title: "SQLite",
-        short: "./data 共用 volume",
-        desc: "依 DATABASE_URL 是否設定決定資料庫層。Lite 層是預設：SQLite 檔放在 ./data，API 用 aiosqlite、worker 用同步的 sqlite3。./data 必須是持久化 volume，而且 backend 與 worker 兩個 container 要掛同一個路徑，否則 worker 寫的資料 API 讀不到。",
+        short: "label-suite-data volume",
+        desc: "依 DATABASE_URL 是否設定決定資料庫層。Lite 層是預設：SQLite 檔放在具名 volume label-suite-data（掛在 /app/data），API 用 aiosqlite、worker 用同步的 sqlite3。migrate、backend 與 worker 都掛這個 volume，worker 寫的資料 API 才讀得到。",
       },
       prod: {
         typeLabel: "資料庫・正式層",
@@ -191,7 +206,7 @@ const NODES: CNode[] = [
       },
     },
     x: 44,
-    y: 370,
+    y: 420,
     w: 396,
     h: 100,
   },
@@ -206,7 +221,7 @@ const NODES: CNode[] = [
     },
     icon: <Lock size={14} />,
     x: 232,
-    y: 410,
+    y: 460,
     w: 192,
     h: 44,
   },
@@ -217,11 +232,11 @@ const NODES: CNode[] = [
       typeLabel: "外部系統・可選",
       title: "Google（OIDC）",
       short: "登入頁的 Google SSO",
-      desc: "登入頁的 Google SSO，由 API 走直接 OIDC 整合。GOOGLE_CLIENT_ID 沒設定時按鈕退回 no-op，Email 與密碼登入照常可用。",
+      desc: "登入頁的 Google SSO，由 API 走直接 OIDC 整合。GOOGLE_CLIENT_ID、GOOGLE_CLIENT_SECRET、GOOGLE_REDIRECT_URI 都不設時登入頁不顯示 Google 按鈕，Email 與密碼登入照常可用。",
     },
     icon: <KeyRound size={16} />,
     x: 200,
-    y: 528,
+    y: 578,
     w: 190,
     h: 72,
     optional: "google",
@@ -237,7 +252,7 @@ const NODES: CNode[] = [
     },
     icon: <Mail size={16} />,
     x: 406,
-    y: 528,
+    y: 578,
     w: 190,
     h: 72,
     optional: "resend",
@@ -310,12 +325,24 @@ const EDGES: CEdge[] = [
     from: "worker",
     to: "redis",
     short: "取任務",
-    full: "從 scoring 與 default 佇列取任務，結果寫回 result backend 留 24 小時",
+    full: "從 scoring 與 default 佇列取任務（含每日工作），結果寫回 result backend 留 24 小時",
     points: [
       [224, 276],
       [270, 276],
     ],
     label: { x: 247, y: 268, anchor: "middle" },
+  },
+  {
+    id: "scheduler-redis",
+    from: "scheduler",
+    to: "redis",
+    short: "每日觸發",
+    full: "每天在 DAILY_JOBS_UTC_TIME（UTC）把已登記的每日工作送進 default 佇列（/0），由 worker 取走執行",
+    points: [
+      [320, 334],
+      [320, 312],
+    ],
+    label: { x: 328, y: 328, anchor: "start" },
   },
   {
     id: "api-db",
@@ -328,9 +355,9 @@ const EDGES: CEdge[] = [
     },
     points: [
       [430, 312],
-      [430, 370],
+      [430, 420],
     ],
-    label: { x: 438, y: 346, anchor: "start" },
+    label: { x: 438, y: 366, anchor: "start" },
   },
   {
     id: "worker-db",
@@ -343,9 +370,9 @@ const EDGES: CEdge[] = [
     },
     points: [
       [80, 312],
-      [80, 370],
+      [80, 420],
     ],
-    label: { x: 88, y: 346, anchor: "start" },
+    label: { x: 88, y: 366, anchor: "start" },
   },
   {
     id: "worker-answers",
@@ -355,10 +382,10 @@ const EDGES: CEdge[] = [
     full: "load_answers() 只在 worker 行程內讀答案，答案不離開 worker",
     points: [
       [200, 312],
-      [200, 432],
-      [232, 432],
+      [200, 482],
+      [232, 482],
     ],
-    label: { x: 208, y: 346, anchor: "start" },
+    label: { x: 194, y: 404, anchor: "end" },
   },
   {
     id: "deployer-db",
@@ -369,8 +396,8 @@ const EDGES: CEdge[] = [
     points: [
       [44, 42],
       [26, 42],
-      [26, 450],
-      [44, 450],
+      [26, 500],
+      [44, 500],
     ],
     label: { x: 32, y: 226, anchor: "start" },
   },
@@ -382,11 +409,11 @@ const EDGES: CEdge[] = [
     full: "以 OIDC 驗證使用者的 Google 帳號",
     points: [
       [520, 312],
-      [520, 508],
-      [295, 508],
-      [295, 528],
+      [520, 558],
+      [295, 558],
+      [295, 578],
     ],
-    label: { x: 408, y: 513, anchor: "middle" },
+    label: { x: 408, y: 563, anchor: "middle" },
     requires: "google",
   },
   {
@@ -397,9 +424,9 @@ const EDGES: CEdge[] = [
     full: "交寄註冊驗證信、忘記密碼信與設定密碼信",
     points: [
       [572, 312],
-      [572, 528],
+      [572, 578],
     ],
-    label: { x: 580, y: 420, anchor: "start" },
+    label: { x: 580, y: 445, anchor: "start" },
     requires: "resend",
   },
   {
@@ -555,7 +582,7 @@ export default function ArchitectureContainerView() {
           viewBox={`0 0 ${W} ${H}`}
           width="100%"
           role="img"
-          aria-label="Label Suite 的容器圖：使用者以 HTTPS 連到 Nginx，Nginx 提供前端 SPA 的靜態檔，並把 /api/v1 反向代理到 API。API 把評分任務送進 Redis 佇列，背景 worker 從佇列取任務、讀測試集答案表、把結果寫回資料庫；資料庫在 Lite 層是 SQLite，正式層是 PostgreSQL。測試集答案表只有 worker 讀。API 以 OIDC 向 Google 驗證登入、透過 Resend 寄信，兩者都是可選的；Resend 未設定時設定密碼連結印在伺服器 log 由部署者轉交。部署者也直接把批次資料匯入資料庫。"
+          aria-label="Label Suite 的容器圖：使用者以 HTTPS 連到 Nginx，Nginx 提供前端 SPA 的靜態檔，並把 /api/v1 反向代理到 API。API 把評分任務送進 Redis 佇列，唯一的 scheduler 每天把已登記的每日工作送進同一個 Redis 佇列，背景 worker 從佇列取任務、讀測試集答案表、把結果寫回資料庫；資料庫在 Lite 層是 SQLite，正式層是 PostgreSQL。測試集答案表只有 worker 讀。API 以 OIDC 向 Google 驗證登入、透過 Resend 寄信，兩者都是可選的；Resend 未設定時設定密碼連結印在伺服器 log 由部署者轉交。部署者也直接把批次資料匯入資料庫。"
           style={{ minWidth: 560, fontFamily: FONT }}
         >
           <defs>

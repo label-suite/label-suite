@@ -1,12 +1,12 @@
 ---
 title: ADR-008 部署與維運
-description: 部署、維運與稽核的決定：Compose 加 Nginx 當 runtime、後端與 worker 共用 image、寄信用 Resend 並可降級、觀測性只做 ai_runs、AI 與使用者行為各一張只新增的稽核表、就地匿名化、CI 安全掃描做相依套件掃描與 Semgrep、備援只做正式層、worker 收到 SIGTERM 先做完手上的任務。
+description: 部署、維運與稽核的決定：Compose 加 Nginx 當 runtime、後端與 worker 共用 image、寄信用 Resend 並可降級、觀測性只做 ai_runs、AI 與使用者行為各一張只新增的稽核表、就地匿名化、CI 安全掃描做相依套件掃描與 Semgrep、備援只做正式層、worker 收到 SIGTERM 先做完手上的任務、每日排程用獨立的 scheduler 容器。
 tags: [adr, deployment, operations, audit, ci]
 ---
 
 # ADR-008 部署與維運
 
-這份 ADR 管系統怎麼部署與運作、出錯時看什麼、資料壞掉怎麼救、重啟時進行中的工作怎麼辦、AI 與使用者行為怎麼留下紀錄、個資怎麼匿名化，以及 CI 怎麼掃安全問題。認證與授權不在這裡，見 [ADR-004](004-auth-and-security.mdx)；資料庫與背景工作的選型見 [ADR-003](003-backend-architecture.mdx)；測試分層見 [ADR-007](007-testing-strategy.mdx)。
+這份 ADR 管系統怎麼部署與運作、出錯時看什麼、資料壞掉怎麼救、重啟時進行中的工作怎麼辦、每日排程放在哪裡、AI 與使用者行為怎麼留下紀錄、個資怎麼匿名化，以及 CI 怎麼掃安全問題。認證與授權不在這裡，見 [ADR-004](004-auth-and-security.mdx)；資料庫與背景工作的選型見 [ADR-003](003-backend-architecture.mdx)；測試分層見 [ADR-007](007-testing-strategy.mdx)。
 規則本體在 `AGENTS.md`、[security-agent-rules.mdx 的 S9](../rules/security-agent-rules.mdx#s9-稽核脫敏與保留) 與 [backend-agent-rules.mdx 的 B8](../rules/backend-agent-rules.mdx#b8-刪除軟刪除與匿名化)，落地的做法在 [architecture.mdx 的 §部署與維運](../architecture.mdx#部署與維運)與 [§稽核與可追溯](../architecture.mdx#稽核與可追溯)，本文只寫為什麼；衝突時的優先序見 [ADR 索引](index.mdx#衝突時以誰為準)。
 
 ## D1 Compose 加 Nginx 當 runtime，Cloudflare 可選
@@ -290,7 +290,7 @@ AI 輔助流程記在只新增、不更新也不刪除的 `ai_runs` 與 `ai_run_
 | :--- | :--- |
 | 稽核事件的行為人 | 事件保留 `user_id`，畫面顯示成「已刪除的使用者 #短碼」，同一個人做過的事仍然串得起來；短碼怎麼產生未定 |
 | 匿名化帳號的狀態 | `users` 加 `anonymized_at`（`timestamptz`，可為 null）；個資欄位清掉之後，這個帳號不能再登入；`email` 改寫成 `deleted-<id>@invalid`，`name` 改寫成「已刪除的使用者」 |
-| 清除工作的頻率 | 每天跑一次（Celery beat），實際保留最多只會比期限多一天 |
+| 清除工作的頻率 | 每天跑一次（Celery beat，放在哪裡見 [D11](#d11-每日排程用獨立的-scheduler-容器)），實際保留最多只會比期限多一天 |
 | 版本撤回 | 只標記撤回，不刪除：版本加 `withdrawn_at` 與 `withdrawal_reason`，定版之後只有這兩欄可以從 null 寫成一個值，其餘欄位仍不可變；撤回後不能再指派到新任務，已經跑過的 run 與帶答案的歷史 JSON 照舊保存，撤回本身記一筆稽核 |
 | 刪除請求的記錄 | 另記在同一個 PostgreSQL 裡一張只存 `user_id` 與時間的小表，不對 `users` 加 FK，並在備份之外另留一份（那一份放在哪個儲存、怎麼同步未定，留到資料保留與匿名化的 change）；從備份還原之後，要先依那一份把這些刪除重新套用一次，才能恢復服務（見 [D9](#d9-資料備援只做正式層備份產出到獨立-volume)） |
 
@@ -458,9 +458,56 @@ Celery worker 維持 warm shutdown：收到 SIGTERM 後不再領新任務，把�
 - 出現沒有時間上限的背景工作（例如大批次匯出），寬限期不可能涵蓋它時
 - 改成多副本滾動部署，需要舊副本邊收工邊讓新副本接手時
 
+## D11 每日排程用獨立的 scheduler 容器
+
+### 背景
+
+要決定 [D7](#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列) 的每日 Celery beat 放在部署的哪裡、停機錯過觸發時刻時怎麼辦，以及部署者怎麼知道它還在跑。
+
+| 限制 | 對選擇的影響 |
+| :--- | :--- |
+| 一個部署只能有一個 beat，否則同一天觸發兩次 | 觸發者不能跟著 worker 一起擴充 |
+| 清除工作要保證實際保留最多只比期限多一天（規格 01-05） | 停機跨過觸發時刻後要補觸發一次 |
+| 監控與告警本期不做（[D4](#d4-觀測性只做-ai_runs監控與錯誤追蹤本期不做)） | 部署者只能從 log 與容器健康狀態判斷排程是否還活著 |
+| 映像的 `/app` 屬於 root，beat 預設把狀態檔寫在工作目錄 | 狀態檔要有自己可寫、跨重啟保存的位置 |
+| 正式層的 `backend` 沒有 `label-suite-data` volume | 狀態檔不能借用 SQLite 的資料 volume，兩層要對稱 |
+
+### 考慮過的選項
+
+| 選項 | 好處 | 代價 | 結論 |
+| :--- | :--- | :--- | :--- |
+| A 獨立的 `scheduler` 容器，與 `backend`、`worker` 同一個映像 | 一個部署恰好一個 beat，worker 擴充不會重複觸發；容器健康檢查能單獨反映 beat 的死活；不必拿資料庫設定、寄信設定與 `AUTH_SECRET` | 每個部署多一個容器與一個狀態 volume | 採用 |
+| B worker 帶 `-B` 內嵌 beat | 不多一個容器 | worker 一擴充就重複觸發；健康檢查分不出 beat 與 worker 誰死了；Celery 文件不建議在正式環境這樣用 | 不採用 |
+| C 主機 cron 叫一次性指令 | 不必常駐行程 | 與 D7 的 Celery beat 不一致；Lite 層不再是一條指令起整套服務 | 不採用 |
+
+### 決定
+
+每個部署的兩份編排檔各有一個 `scheduler` 服務，是第七個容器：與 `backend`、`worker` 同一個映像（[D2](#d2-後端與-worker-共用一個-image)），只等 Redis 健康，不設副本、`worker` 不帶 `-B`，`restart: unless-stopped`。補觸發只靠 beat 的持久化狀態檔，放在每層一個專用的具名 volume；錯過幾天都只補一次，狀態檔不存在或壞掉時等同第一次啟動、不補。容器健康檢查讀 beat 每次 tick 更新的存活心跳檔，只代表 beat 活著，不代表每日工作成功；不用遠端控制的 ping，因為 beat 的 `BeatPidbox` 預設關閉。服務的設定與數值見 [architecture.mdx 的 §部署與維運](../architecture.mdx#部署與維運)，每日工作的界線見 [backend-agent-rules.mdx 的 B9](../rules/backend-agent-rules.mdx#b9-celery-的界線)。
+
+### 後果
+
+**變容易**
+
+- worker 可以擴充，不會重複觸發每日工作
+- 停機跨過觸發時刻後重新啟動會補觸發一次，不必為此新增資料表
+- 部署者看 `scheduler` 的容器健康狀態，就知道 beat 是否還活著
+
+**變困難**
+
+- 每個部署多一個容器與一個狀態 volume；狀態 volume 被刪後的第一次啟動不補觸發
+- 觸發時刻 Redis 連不上時，發布失敗讓 beat 行程結束，由 Docker 重起；重起後依狀態檔決定，結束前還沒記下這次就補觸發一次，已記下則當天的觸發遺失、隔天補上
+- 防重複觸發只靠「一個部署只有一個 beat」，有人手動 `--scale scheduler=2` 時就會重複，所以每日工作仍必須冪等
+- 容器健康不反映每日工作的成敗，失敗只留在 log
+
+### 什麼情況要重新討論
+
+- 開始做監控與告警（D4 重新討論），健康狀態需要反映每日工作的成敗時
+- 長的每日工作超過兩支，觸發時刻把排入背景的信擋住數分鐘時（錯開時刻或另開佇列）
+- 改成多副本或跨主機部署，一個部署不再只由一份編排檔起服務時
+
 ## 附錄：來源對照
 
-比對的版本：個人 repo（`singyichen/label-suite`）ADR-008、013、018、019、020、023、026、028、032、038 的現行內容（`docs/adr/` 最後異動的 commit 是 `9a5da8e`，2026-10-12），加上維護者裁定（[#105 的留言](https://github.com/label-suite/label-suite/issues/105#issuecomment-6755062393)第 4、6 列，以及 [#490](https://github.com/label-suite/label-suite/issues/490) 的四項裁定）。D9 與 D10 不是搬移：兩個 repo 都沒有裁定過它們，見下表。
+比對的版本：個人 repo（`singyichen/label-suite`）ADR-008、013、018、019、020、023、026、028、032、038 的現行內容（`docs/adr/` 最後異動的 commit 是 `9a5da8e`，2026-10-12），加上維護者裁定（[#105 的留言](https://github.com/label-suite/label-suite/issues/105#issuecomment-6755062393)第 4、6 列，以及 [#490](https://github.com/label-suite/label-suite/issues/490) 的四項裁定）。D9、D10 與 D11 不是搬移：兩個 repo 都沒有裁定過它們，見下表。
 
 | 決定 | 來源 |
 | :--- | :--- |
@@ -475,6 +522,7 @@ Celery worker 維持 warm shutdown：收到 SIGTERM 後不再領新任務，把�
 | D8 | 個人 repo ADR-028（Alternatives、Decision、Consequences）。「論文 demo、不對網際網路開放」依賴本 repo 沒有確認的前提；來源記錄 DAST 在系統對網際網路開放時重新討論，API fuzzing 在 OpenAPI schema 穩定後重新討論。選項 F 的歸屬出自來源（由測試 ADR 負責）。Dependabot 的邊界在 [dependency-policy.mdx](../workflow/dependency-policy.mdx)。選項 A 的代價、選項 C 至 E 的好處沒有記錄。Semgrep 已建成、後端 `pip-audit` 門檻比 high 嚴格是本 repo 的做法，與來源的 `--fail-on high` 與延後不同 |
 | D9 | **本 repo 新裁定**（[#490](https://github.com/label-suite/label-suite/issues/490)），個人 repo 沒有對應的 ADR。最接近的是 ADR-023：它在 Consequences 的 Harder 寫「production 備份必須複製到主資料碟以外或另一台主機，只放 `/data/label-suite/prod/backups` 不足以災難復原」，而「備份目的地與保留政策」列在它的 **Deferred Decisions**，從未裁定；而且 ADR-023 的地端伺服器計畫在 [D1](#d1-compose-加-nginx-當-runtimecloudflare-可選) 已不採用，那句約束所依附的主機規劃本 repo 沒有。兩層的形狀出自 [ADR-003 的 D7](003-backend-architecture.mdx#d7-資料庫分兩層)；「Lite 層不建議多人使用」也出自該節。選項 B 至 E 是從限制表推出的，來源沒有列過選項 |
 | D10 | **本 repo 新裁定**（[#490](https://github.com/label-suite/label-suite/issues/490)），兩個 repo 都沒有來源。個人 repo ADR-006 的 `graceful degradation when Redis is unavailable` 講的是 Redis 不可用時降級直接查資料庫，不是關機流程；ADR-023 的「零停機部署有限」與 Deferred Decisions 的 blue-green 講的是部署切換，而且同樣未裁定。300 秒上限、重試三次與 `stop_grace_period` 預設 10 秒出自 [architecture.mdx 的 §非同步任務](../architecture.mdx#非同步任務)與 Compose 的預設值；「偶爾在重啟時掉一個 task 可以接受」出自 [ADR-003 的 D8](003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis) 拒絕 RabbitMQ 的理由，本節只收斂其中 worker 重啟那一種。選項 A 至 D 全部是推論 |
+| D11 | **本 repo 新裁定**（[#857](https://github.com/label-suite/label-suite/issues/857)），個人 repo 沒有對應的 ADR。三個選項、補觸發、只留 log 與健康檢查的範圍出自 daily-scheduler 的 clarification Q1、Q2、Q4；不用 `BeatPidbox`、Redis 連不上時 beat 結束與 `restart: unless-stopped` 出自該 change 的 design D1、D2 與 Risks；「Celery 文件不建議在正式環境把 beat 嵌在 worker 裡」出自該 change 的 system-design。重新討論條件中，第一條出自 design D8 的替代方案、第二條出自 design 的 Risks，第三條是推論 |
 | — | 個人 repo ADR-026（i18n 兩層）不收：它管前後端的字串邊界，不是部署、維運或稽核；它的理由在 [ADR-003 的 D11](003-backend-architecture.mdx#d11-i18n-分前端與後端兩層)，做法在 [architecture.mdx 的 §i18n 兩層](../architecture.mdx#i18n-兩層) |
 
 備註：個人 repo ADR-023 要求 Cloudflare 用 Full (strict) TLS、禁用 Flexible，因為 Flexible 會破壞 secure cookie 與轉發協定；本 repo 採用 Full (strict)，見 [D1](#d1-compose-加-nginx-當-runtimecloudflare-可選)。本 repo 的 cookie 設定見 [ADR-004 的 D3](004-auth-and-security.mdx#d3-csrf-用綁定-session-的-double-submit-token)。
@@ -506,3 +554,4 @@ Celery worker 維持 warm shutdown：收到 SIGTERM 後不再領新任務，把�
 | 2026-11-26 | 六題欄位與表的細節：刪除請求小表放同一個 PostgreSQL、不對 `users` 加 FK、備份之外另留一份；匿名化時 `email` 改寫成 `deleted-<id>@invalid`、`name` 改寫成「已刪除的使用者」；`status` 為 `queued`／`running`／`succeeded`／`failed`／`cancelled`（後三者終態）；`ai_run_events` 加可為 null 的 `payload`，由終態事件帶（超出第 2 列字面的「status、at」，維護者已確認）；`dataset_version` 定版後只有撤回兩欄可從 null 寫一次；欄名與型別照草案（[D5](#d5-ai-可追溯用只新增的-ai_runs-表)、[D7](#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)） | —（補足上列八列未定的細節） | [#687 的回覆](https://github.com/label-suite/label-suite/issues/687#issuecomment-7183496309) |
 | 2026-11-26 | 沒設 key 時關閉自行註冊（[D3](#d3-寄信用-resend沒設-key-時把連結印到-log)） | —（原為 architecture §待決 第 2 列） | [#683](https://github.com/label-suite/label-suite/issues/683) |
 | 2026-11-28 | 寄信有當場寄與排入背景兩種寄法並存；設定了寄信服務但寄不出時不印連結；現行以 `httpx` 呼叫寄信服務的 HTTP API（[D3](#d3-寄信用-resend沒設-key-時把連結印到-log)） | D3 原本把「API 或 worker 寄」留給後端設計，也沒有寫設定了但寄不出的處理 | [#756](https://github.com/label-suite/label-suite/issues/756)；email-celery-worker clarification Q1、Q2、Q7 |
+| 2026-11-30 | 每日排程用獨立的 `scheduler` 容器（第七個容器），補觸發靠專用 volume 裡的 beat 狀態檔，容器健康只代表 beat 活著（[D11](#d11-每日排程用獨立的-scheduler-容器)） | —（新裁定；D7 只寫了「Celery beat」，沒有決定它放在哪裡） | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler clarification Q1、Q2、Q4 |

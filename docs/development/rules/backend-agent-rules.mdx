@@ -175,7 +175,8 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 | **禁止** | 把 HTTP 物件（request、response、`UploadFile`）或 DB session 塞進 task 參數；無界重試；task 的結果與失敗狀態不落地 |
 | **正例** | 只傳可序列化的識別資訊（`task_id`、`submission_id`）；task 在自己的行程裡**重新查權限與資料版本**；重試有上限、task 冪等（重跑同一個 task 不會產生第二筆結果）；結果與失敗狀態寫進資料庫 |
 | **例外：寄信 task** | `app/mail/tasks.py` 的 `send_mail` 對三件事例外：失敗狀態不寫進資料庫，最終失敗只留一行不含信件內容的 `ERROR` log；參數是信件本身（`mail_id` 與組好的內容），不是識別資訊；不重查權限與資料版本。重試上限、冪等（以 `mail_id` 當寄信服務的冪等鍵）與結果不落地照 B9 的其他規定。理由：信件不是需要事後查詢的業務資料，task 不開資料庫連線也不 import 業務模組，到不了業務資料與測試集答案 |
-| **既定界線** | Celery 只用於**長時間工作**（評分、IAA 計算、匯出）走 `scoring` 佇列；雜務（含寄信）走 `default`（`architecture.mdx`）。「重試有界」的數字也已定：**最多重試三次、退避 60／180／540 秒、單一評分工作硬上限 300 秒、結果在 result backend 留 24 小時**，不要另訂 |
+| **例外：每日工作** | 由每日排程觸發的工作（登記在 `app/worker.py` 的 `DAILY_JOBS`）觸發與結果只留固定欄位的 log、不寫進資料庫：log 行只有工作名稱、結果、耗時、次數與例外型別，不含 task 參數、結果、設定值與例外內容。其餘照 B9 的規定，冪等尤其不能省。理由：每次執行另建紀錄表或讓健康檢查反映成敗，等於開始做本期不做的監控（[ADR-008 的 D11](../adr/008-deployment-and-operations.mdx#d11-每日排程用獨立的-scheduler-容器)） |
+| **既定界線** | Celery 只用於**長時間工作**（評分、IAA 計算、匯出）走 `scoring` 佇列；雜務（含寄信）走 `default`（`architecture.mdx`）。**定時觸發的維護工作走 `default`、單支硬上限 300 秒、每天一次、必須冪等**（大表分批，做不完留給隔天）。「重試有界」的數字也已定：**最多重試三次、退避 60／180／540 秒、單一評分工作硬上限 300 秒、結果在 result backend 留 24 小時**，不要另訂 |
 
 「重新查權限」與授權規範相接，授權本身見 [security-agent-rules.mdx](security-agent-rules.mdx)。
 
@@ -193,7 +194,7 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 | **適用路徑** | `backend/app/core/config*`、所有讀環境變數的地方 |
 | **禁止** | 散落各處 `os.environ[...]`；必要設定缺失時用預設值悄悄啟動；**在未決的情況下自行把密碼或重設連結印出來** |
 | **正例** | 設定集中在一個 Pydantic Settings 類別驗證；必要設定缺失**明確失敗**（啟動就報錯，不是第一個請求才爆） |
-| **例外** | **可選整合的降級要維護者確認**。已確認的一例：沒設定 Google 時登入頁不顯示 Google 按鈕與「或」分隔線；寄信降級的做法為「連結印在伺服器 log，Lite 版的 log 視為敏感」 |
+| **例外** | **可選整合的降級要維護者確認**。已確認的一例：沒設定 Google 時登入頁不顯示 Google 按鈕與「或」分隔線；寄信降級的做法為「連結印在伺服器 log，Lite 版的 log 視為敏感」；背景工作在行程內執行時（`CELERY_TASK_ALWAYS_EAGER=true`，本機開發與 e2e）沒有每日觸發者，後端啟動寫一行 `WARNING`（`scheduler=disabled`），每日工作改用 `python -m app.scripts.run_daily_jobs` 手動觸發（用法見 [local-development.mdx](../workflow/local-development.mdx)） |
 
 :::note{title="B10 的反例與檢查方式" collapsible}
 - **反例**：`SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret")`——缺設定時靜默用弱預設值
@@ -377,3 +378,5 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 | 2026-11-28 | B12 的例外改寫成兩個入口 `app/oidc/` 與 `app/mail/`，新增兩條寄信入口的依賴方向契約；清單仍為七項，`app/mail/` 直接用 `httpx` 列為允許（[B12](#b12-單一入口)） | 「今天 `backend/app/` 沒有任何入口」 | [#756](https://github.com/label-suite/label-suite/issues/756)；email-celery-worker clarification P2、Q7 |
 | 2026-11-28 | 新增 B13：後端牆上時間只經 `app.core.clock.utc_now`，要判斷時間的 service 注入 `clock`，單調計時列為例外；檢查方式待建置，目前由 code-reviewer 審查 | 後端沒有取得現在時間的單一入口，各處各自呼叫 | [#809](https://github.com/label-suite/label-suite/issues/809)（維護者 2026-11-28 於 #809 裁定新增此規則） |
 | 2026-11-30 | B13 的檢查方式歸入人工／獨立審查（由 code-reviewer 審查，機械檢查待建置），與 B8 和 R1 的後端落點同一類；規則內容不變（[B13](#b13-可測的時鐘)） | 歸檔的 `2026-11-29-utc-clock` change 的 `clarification.md` Q6 定的字面「待建置，目前由 code-reviewer 審查」（不加機械檢查、由 code-reviewer 審查的實質不變） | [#849](https://github.com/label-suite/label-suite/issues/849) |
+| 2026-11-30 | 定時觸發的維護工作走 `default`、單支上限 300 秒、每天一次、必須冪等；每日工作對 B9 的「結果與失敗狀態寫進資料庫」例外，只留固定欄位的 log（[B9](#b9-celery-的界線)） | —（B9 原本沒有定時觸發的工作） | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler clarification Q4、T1 |
+| 2026-11-30 | 可選整合降級的已確認一例加上：行程內執行背景工作時啟動寫 `WARNING`，並提供 `run_daily_jobs` 手動觸發（[B10](#b10-設定與-secret)） | — | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler clarification Q3 |

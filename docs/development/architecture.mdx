@@ -58,16 +58,16 @@ label-suite/
 
 ## 容器視圖（C4 第二層）
 
-一個部署只有六個容器，只有 Nginx 對外。這是打開 [PRD 的系統情境](../specs/00-prd.mdx) 裡「Label Suite」方塊後看到的第二層；圖與正文不一致時以正文為準。
+一個部署只有七個容器，只有 Nginx 對外。這是打開 [PRD 的系統情境](../specs/00-prd.mdx) 裡「Label Suite」方塊後看到的第二層；圖與正文不一致時以正文為準。
 
 {/* @ai-visualize
 id: architecture-container-view
 type: interactive
 prompt: |
-  核心洞察：一個 Label Suite 部署只有六個容器，而且只有 Nginx 對外；讀測試集答案的只有 worker；資料庫層只換驅動與檔案位置，容器不變。
+  核心洞察：一個 Label Suite 部署只有七個容器，而且只有 Nginx 對外；讀測試集答案的只有 worker；每日工作只由唯一的 scheduler 送進佇列；資料庫層只換驅動與檔案位置，容器不變。
   互動：點容器或對象看說明與關係（其餘連線壓暗）；「資料庫層」切換 Lite（SQLite）與正式（PostgreSQL），資料庫與它的連線說明跟著換；「部署設定」切換 Google OIDC、Resend 是否設定，未設定的連線變灰虛線，Resend 未設定時亮出黃色虛線的替代路徑。
-  圖形：C4 第二層。上排是部署者與使用者，中間虛線框是 Label Suite，框內上排前端 SPA 與 Nginx、中排背景 worker、Redis、API、下排資料庫（內含加鎖的測試集答案表），框外下排是兩個可選外部系統。
-  資料：六個容器與它們的職責與本節表格逐項一致（那張表只有「容器」「職責」兩欄）；技術取自 §技術選型；API 與前端 SPA 的說明取自 §認證與授權（含 §授權四步）與 §API 契約；資料庫層與佇列取自 §資料庫雙層、§非同步任務；測試集答案表與讀它的那條連線取自 §測試集答案不外露；可選外部系統取自 §部署與維運；人與外部系統沿用 PRD 的系統情境，不畫第三層的模組。
+  圖形：C4 第二層。上排是部署者與使用者，中間虛線框是 Label Suite，框內上排前端 SPA 與 Nginx、中排背景 worker、Redis、API，Redis 正下方是 scheduler、只有一條往上連到 Redis 的線，下排資料庫（內含加鎖的測試集答案表），框外下排是兩個可選外部系統。
+  資料：七個容器與它們的職責與本節表格逐項一致（那張表只有「容器」「職責」兩欄）；技術取自 §技術選型；API 與前端 SPA 的說明取自 §認證與授權（含 §授權四步）與 §API 契約；資料庫層與佇列取自 §資料庫雙層、§非同步任務；scheduler 與它到 Redis 的連線取自 §非同步任務 與 §部署與維運；測試集答案表與讀它的那條連線取自 §測試集答案不外露；可選外部系統取自 §部署與維運；人與外部系統沿用 PRD 的系統情境，不畫第三層的模組。
 caption: 點容器看關係；切換「資料庫層」與「部署設定」看不同部署的樣子
 status: generated
 */}
@@ -75,7 +75,7 @@ status: generated
 import GeneratedFrame from '@/components/GeneratedFrame.astro'
 import ArchitectureContainerView from '@notes/components/architecture-container-view'
 
-<GeneratedFrame id="architecture-container-view" type="interactive" prompt={"核心洞察：一個 Label Suite 部署只有六個容器，而且只有 Nginx 對外；讀測試集答案的只有 worker；資料庫層只換驅動與檔案位置，容器不變。\n互動：點容器或對象看說明與關係（其餘連線壓暗）；「資料庫層」切換 Lite（SQLite）與正式（PostgreSQL），資料庫與它的連線說明跟著換；「部署設定」切換 Google OIDC、Resend 是否設定，未設定的連線變灰虛線，Resend 未設定時亮出黃色虛線的替代路徑。\n圖形：C4 第二層。上排是部署者與使用者，中間虛線框是 Label Suite，框內上排前端 SPA 與 Nginx、中排背景 worker、Redis、API、下排資料庫（內含加鎖的測試集答案表），框外下排是兩個可選外部系統。\n資料：六個容器與它們的職責與本節表格逐項一致（那張表只有「容器」「職責」兩欄）；技術取自 §技術選型；API 與前端 SPA 的說明取自 §認證與授權（含 §授權四步）與 §API 契約；資料庫層與佇列取自 §資料庫雙層、§非同步任務；測試集答案表與讀它的那條連線取自 §測試集答案不外露；可選外部系統取自 §部署與維運；人與外部系統沿用 PRD 的系統情境，不畫第三層的模組。\n"} caption="點容器看關係；切換「資料庫層」與「部署設定」看不同部署的樣子">
+<GeneratedFrame id="architecture-container-view" type="interactive" prompt={"核心洞察：一個 Label Suite 部署只有七個容器，而且只有 Nginx 對外；讀測試集答案的只有 worker；每日工作只由唯一的 scheduler 送進佇列；資料庫層只換驅動與檔案位置，容器不變。\n互動：點容器或對象看說明與關係（其餘連線壓暗）；「資料庫層」切換 Lite（SQLite）與正式（PostgreSQL），資料庫與它的連線說明跟著換；「部署設定」切換 Google OIDC、Resend 是否設定，未設定的連線變灰虛線，Resend 未設定時亮出黃色虛線的替代路徑。\n圖形：C4 第二層。上排是部署者與使用者，中間虛線框是 Label Suite，框內上排前端 SPA 與 Nginx、中排背景 worker、Redis、API，Redis 正下方是 scheduler、只有一條往上連到 Redis 的線，下排資料庫（內含加鎖的測試集答案表），框外下排是兩個可選外部系統。\n資料：七個容器與它們的職責與本節表格逐項一致（那張表只有「容器」「職責」兩欄）；技術取自 §技術選型；API 與前端 SPA 的說明取自 §認證與授權（含 §授權四步）與 §API 契約；資料庫層與佇列取自 §資料庫雙層、§非同步任務；scheduler 與它到 Redis 的連線取自 §非同步任務 與 §部署與維運；測試集答案表與讀它的那條連線取自 §測試集答案不外露；可選外部系統取自 §部署與維運；人與外部系統沿用 PRD 的系統情境，不畫第三層的模組。\n"} caption="點容器看關係；切換「資料庫層」與「部署設定」看不同部署的樣子">
   <ArchitectureContainerView client:visible />
 </GeneratedFrame>
 
@@ -84,7 +84,8 @@ import ArchitectureContainerView from '@notes/components/architecture-container-
 | Nginx | 唯一的公開入口：服務前端的 `/dist`，把 `/api/v1` 反向代理到 API，擋安全標頭並隔離內部服務 |
 | 前端 SPA | 在瀏覽器執行，經 Nginx 以 JSON 呼叫 `/api/v1`，身分放在 httpOnly cookie |
 | API | 認證、授權、業務邏輯；評分只送進佇列再回查狀態；以 OIDC 驗證 Google 登入、透過 Resend 寄信 |
-| 背景 worker | 與 API 共用同一個 image，從 `scoring`、`default` 佇列取任務，包含排入背景的信；只有它讀測試集答案 |
+| 背景 worker | 與 API 共用同一個 image，從 `scoring`、`default` 佇列取任務，包含排入背景的信與每日工作；只有它讀測試集答案 |
+| scheduler | 與 API 共用同一個 image 的 Celery beat，一個部署只有一個：每天在設定的 UTC 時刻把已登記的每日工作送進 `default` 佇列，由 worker 執行；只連 Redis，不連資料庫 |
 | Redis | broker、result backend、應用快取 |
 | 資料庫 | 業務資料與獨立、受存取控制的測試集答案表 |
 
@@ -117,7 +118,7 @@ import ArchitectureBackendLayers from '@notes/components/architecture-backend-la
 | Router | 路由、request／response schema、取得呼叫者、套用欄位遮蔽 | 不碰 Repository、不寫商業邏輯 |
 | Service | 查詢條件、狀態機轉移、權限以外的業務卡控、寫 `audit_events` | 不組 HTTP 回應、不自己讀 `Accept-Language` |
 | Repository 與 model | 資料存取；schema 只由 Alembic migration 管 | 不寫原生 SQL（migration DDL 例外） |
-| Celery task | 評分、IAA 計算、匯出等長時間工作；雜務（寄信）走 `default` 佇列 | 不處理 HTTP、不回傳使用者可見訊息 |
+| Celery task | 評分、IAA 計算、匯出等長時間工作；雜務（寄信）走 `default` 佇列；定時觸發的維護工作走 `default`、上限 300 秒、每天一次 | 不處理 HTTP、不回傳使用者可見訊息 |
 
 任務狀態機只實作在 service 層，轉移條件以 `docs/specs/` 與 PRD §共用狀態機為準，不以個人 repo ADR-022 的表為準。
 反向轉移只允許 `waiting_iaa_confirmation` 回 `draft` 與回 `dry_run_in_progress` 兩條，其他一律丟 `InvalidTransitionError`。
@@ -262,6 +263,7 @@ Redis 7 同時當 broker、result backend 與應用快取，用 DB 編號隔開�
 | 佇列 | 評分走 `scoring`，雜務走 `default` |
 | 重試 | 最多三次，退避 60、180、540 秒 |
 | 單一評分工作上限 | 300 秒 |
+| 定時觸發的維護工作 | 走 `default`、單支上限 300 秒、每天一次，由 `scheduler` 在 `DAILY_JOBS_UTC_TIME`（UTC，預設 `18:00`）觸發；必須冪等，不設過期時間 |
 | 結果保留 | result backend 留 24 小時 |
 | 收工寬限 | `worker` 的 `stop_grace_period` 大於 300 秒（`backend` 不適用這個值，見 [§部署與維運](#部署與維運)）；Celery 維持 warm shutdown，不設 `task_acks_late` |
 
@@ -387,7 +389,7 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 
 | 面向 | 做法 |
 | :--- | :--- |
-| 本機與 CI | `docker compose up`；CI 的 `backend-postgres` job 用 workflow 的 `postgres:16` service container 跑 PostgreSQL 那一輪測試，沒有 Redis，寄信與背景工作的測試以 `.apply()` 加 `httpx` 替身在行程內跑；`pnpm run dev` 與 e2e 的後端預設 `CELERY_TASK_ALWAYS_EAGER=true`，背景工作在後端行程內執行，不需要 Redis 與 worker，容器裡不得設，設了 `DATABASE_URL` 時後端與 worker 拒絕啟動。兩層 Compose 都多 `redis` 與 `worker` 兩個服務（`redis:7-alpine` 不發布埠；`worker` 與 `backend` 同一個 image，Lite 層掛同一個資料 volume）；`compose` job 只在 PR 動到編排、image 或它們執行的程式時跑，以 `docker compose up --build --wait` 實際啟動 Lite 與正式兩層，結構斷言檢查兩層的 `redis`、`worker`、`REDIS_URL`、`RESEND_API_KEY`、`MAIL_FROM`、只有 `backend` 帶 `PUBLIC_BASE_URL`，以及沒有任何服務帶 `CELERY_TASK_ALWAYS_EAGER` 或 `RESEND_API_BASE_URL`，兩層起來後各跑一次 `docker compose exec -T worker celery -A app.worker inspect ping` 要回 `pong`，經 Nginx 檢查健康，並在兩層以 `scripts/check-security-headers.sh` 比對公開入口的安全標頭：頁面殼、前端路由深層路徑、建置資源、後端成功、後端錯誤、Nginx 自產的 405、停後端後的 502 或 504，外加帶身分憑證的兩個變體；正式層另以 `E2E_TARGET=compose` 跑一條瀏覽器檢查，確認 CSP 不擋前端自己的資源。`compose` 不列必過。本機對任一層起來後，執行 `scripts/check-security-headers.sh http://localhost:<埠>`（停掉後端後加 `--backend-down`）即可複查。本機的日常步驟見 [本機開發](workflow/local-development.mdx)與 [API 契約日常流程](workflow/api-contract-workflow.mdx) |
+| 本機與 CI | `docker compose up`；CI 的 `backend-postgres` job 用 workflow 的 `postgres:16` service container 跑 PostgreSQL 那一輪測試，沒有 Redis，寄信與背景工作的測試以 `.apply()` 加 `httpx` 替身在行程內跑；`pnpm run dev` 與 e2e 的後端預設 `CELERY_TASK_ALWAYS_EAGER=true`，背景工作在後端行程內執行，不需要 Redis 與 worker，容器裡不得設，設了 `DATABASE_URL` 時後端與 worker 拒絕啟動。`pnpm run dev` 與 e2e 沒有每日觸發者：後端啟動時寫一行 `scheduler=disabled` 的 `WARNING`，每日工作以 `run_daily_jobs` 指令手動觸發（見 [本機開發](workflow/local-development.mdx)）。兩層 Compose 都多 `redis`、`worker` 與 `scheduler` 三個服務（`redis:7-alpine` 不發布埠；`worker` 與 `backend` 同一個 image，Lite 層掛同一個資料 volume；`scheduler` 也是同一個 image，只等 Redis 健康、環境變數只有 `LOG_LEVEL`、`REDIS_URL`、`DAILY_JOBS_UTC_TIME`，不設副本、`restart: unless-stopped`，排程狀態檔放在專用 volume 的 `/app/beat`（Lite `label-suite-beat`、正式 `beat-state`），健康檢查看 beat 的存活心跳檔，只代表 beat 活著、不代表每日工作成功，為什麼這樣放見 [ADR-008 的 D11](adr/008-deployment-and-operations.mdx#d11-每日排程用獨立的-scheduler-容器)）；`compose` job 只在 PR 動到編排、image 或它們執行的程式時跑，以 `docker compose up --build --wait` 實際啟動 Lite 與正式兩層，結構斷言檢查兩層的 `redis`、`worker`、`REDIS_URL`、`RESEND_API_KEY`、`MAIL_FROM`、只有 `backend` 帶 `PUBLIC_BASE_URL`，以及沒有任何服務帶 `CELERY_TASK_ALWAYS_EAGER` 或 `RESEND_API_BASE_URL`；`scheduler` 另檢查 image 與 `backend` 相同、指令含 `beat`、只依賴 Redis 健康、環境變數恰為上述三個、只有它帶 `DAILY_JOBS_UTC_TIME`、沒有埠與副本、`restart` 與健康檢查間隔、兩層各自的狀態 volume，以及除它之外沒有服務的指令含 `beat` 或 `-B`。兩層起來後各跑一次 `docker compose exec -T worker celery -A app.worker inspect ping` 要回 `pong`，確認 `scheduler` 的 log 有 `scheduler=enabled`，再以 `docker compose run --rm --no-deps -T backend python -m app.scripts.run_daily_jobs --job daily_heartbeat` 觸發一次，60 秒內 worker 的 log 要出現 `dailyJob=daily_heartbeat outcome=succeeded`（不等真實的觸發時刻），經 Nginx 檢查健康，並在兩層以 `scripts/check-security-headers.sh` 比對公開入口的安全標頭：頁面殼、前端路由深層路徑、建置資源、後端成功、後端錯誤、Nginx 自產的 405、停後端後的 502 或 504，外加帶身分憑證的兩個變體；正式層另以 `E2E_TARGET=compose` 跑一條瀏覽器檢查，確認 CSP 不擋前端自己的資源。`compose` 不列必過。本機對任一層起來後，執行 `scripts/check-security-headers.sh http://localhost:<埠>`（停掉後端後加 `--backend-down`）即可複查。本機的日常步驟見 [本機開發](workflow/local-development.mdx)與 [API 契約日常流程](workflow/api-contract-workflow.mdx) |
 | 正式環境 | Compose 加 Nginx；有的話用 Cloudflare 當 DNS、CDN 與 TLS 邊緣，Nginx 仍要擋安全標頭與隔離內部服務。HSTS 由 TLS 邊緣負責，Nginx 不發，所以正式層必須放在 TLS 後面（`Secure` 與 `__Host-` cookie 的前提）。邊緣代理可能改寫或移除 origin 的標頭，本 repo 只驗到 origin；部署後以 `curl -I https://<網域>/` 自查同一組標頭 |
 | 來源位址 | 後端只信任 Nginx 的 `X-Forwarded-For` 與 `X-Forwarded-Proto`：兩份編排檔把預設網路固定為子網段 `10.77.250.0/24`（動態配位限 `ip_range` `10.77.250.128/25`），`frontend` 釘在該網段內、`ip_range` 外的 `10.77.250.10`，後端的 `FORWARDED_ALLOW_IPS` 預設 `${FORWARDED_ALLOW_IPS:-10.77.250.10}`，所以只信任這一個位址，同網路其他容器偽造的標頭不被採信。比對由 uvicorn 內建的代理標頭處理做，取值是由右往左第一個不受信任的位址；`backend/Dockerfile` 的 `CMD` 不帶旗標。沒有 Nginx（本機 `pnpm run dev`、直接起後端）時未設變數，只信任 loopback。後端的 `Settings` 在啟動時驗證該變數，`*`、前綴長度 0、主機名稱與空項目讓服務拒絕啟動，錯誤訊息只含變數名；CI 的 `compose` job 靜態比對兩份編排檔的網路與預設值，並在 Lite 層送一般與偽造請求，確認回報的來源位址不是 `frontend` 的位址也不是偽造值 |
 | 登入的祕密 | 正式層必須設 `AUTH_SECRET`（至少 32 字元）：`docker-compose.prod.yml` 沒有它就不建任何容器，設了 `DATABASE_URL` 的後端沒有它就拒絕啟動。Lite 層可以不設：後端第一次啟動時產生一把，存成資料 volume `label-suite-data` 裡的 `/app/data/auth_secret`，之後重用；log 只寫來源與路徑。刪掉這個 volume（`docker compose down -v`）或這個檔案，所有登入狀態都驗不過，等於全部登出 |
@@ -398,7 +400,7 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 | 寄信 | Resend，以 `httpx` 呼叫它的 HTTP API；`RESEND_API_KEY` 與 `MAIL_FROM`（寄件人）一起設或都不設，只設一個時後端與 worker 拒絕啟動，所以已設 `RESEND_API_KEY` 的部署升級前要補 `MAIL_FROM`。設定了寄信服務時 `PUBLIC_BASE_URL`（信中連結的對外網址，`http`／`https` 加主機，可帶埠與路徑前綴，不帶查詢字串與 fragment）必填，缺少時後端拒絕啟動，所以已設寄信服務的部署升級前也要補它；它只傳給後端，連結在 API 組好，worker 只寄組好的信。`RESEND_API_BASE_URL` 把寄信服務的位址換成收信替身，只限非正式層（本機開發與 e2e）：設了 `DATABASE_URL` 時有值就讓後端與 worker 拒絕啟動，兩份編排檔都不傳，寄信紀錄也不寫這個位址。兩條寄法與共用流程見 [§寄信的共用流程](#寄信的共用流程)。沒有設定寄信服務時把設定密碼連結印在伺服器 log，由部署者轉給使用者，所以 Lite 層的 log 視為敏感，畫面要讓管理員知道信沒有寄出去（條文見[規格 06-01](../specs/06-admin/01-user-management.mdx#已確認決議) Q9–Q11）。沒設 key 時也關閉自行註冊：註冊頁與註冊的送出都拒絕，Lite 部署只能由系統管理員邀請（條文見[規格 01-02](../specs/01-account/02-register.mdx#已確認決議) Q10）。沒設 key 時也不開放自行換 Email：個人設定的「變更」不可點，要換請系統管理員改（條文見[規格 01-04](../specs/01-account/04-profile.mdx#已確認決議) Q21）。設定了寄信服務但寄不出不屬於「沒有設定」，不印連結，由呼叫端回報 |
 | 監控 | Prometheus、Grafana、Sentry 本期不做，與 PRD「研究原型、不是生產規模服務」的定位一致；代價是出錯時只能看 log，沒有告警 |
 | 備援 | 只做正式層：每日一次 `pg_dump -Fc`，寫到獨立的 backups volume，滾動保留 7 份。Lite 層不做自動備援：資料在具名 volume `label-suite-data`（掛在 `/app/data`），停掉服務再用 `docker compose cp` 把 `backend` 服務的 `/app/data` 複製出來，或在執行中用 `sqlite3 <db> "VACUUM INTO '<path>'"` 取一致副本 —— **不要在服務執行中直接複製檔案，會得到壞檔**。**備份只放在主資料碟上不足以災難復原，異地複製是部署者的責任**；備份檔含測試集答案與個資，存取控制比照原資料庫。為什麼這樣選見 [ADR-008 的 D9](adr/008-deployment-and-operations.mdx#d9-資料備援只做正式層備份產出到獨立-volume) |
-| 停機 | `worker` 的 `stop_grace_period` 要大於單一評分上限 300 秒，不能留在 Compose 預設的 10 秒（實際為 `330s`）；收到 SIGTERM 後不再領新任務，手上的跑完才退。`backend` 只要讓進行中的 HTTP 請求收尾，不是 300 秒等級的工作，`30s` 就夠。見 [ADR-008 的 D10](adr/008-deployment-and-operations.mdx#d10-worker-收到-sigterm-先做完手上的任務) |
+| 停機 | `worker` 的 `stop_grace_period` 要大於單一評分上限 300 秒，不能留在 Compose 預設的 10 秒（實際為 `330s`）；收到 SIGTERM 後不再領新任務，手上的跑完才退。`backend` 只要讓進行中的 HTTP 請求收尾，不是 300 秒等級的工作，`30s` 就夠。`scheduler` 不受 300 秒寬限約束、不設 `stop_grace_period`（Compose 預設 10 秒）：beat 不執行工作，收到 SIGTERM 同步狀態檔就退。見 [ADR-008 的 D10](adr/008-deployment-and-operations.mdx#d10-worker-收到-sigterm-先做完手上的任務) |
 | CI 安全掃描 | job `dependency-audit`：後端 `uv run pip-audit`（任何已知弱點都失敗）、前端 `pnpm audit --prod --audit-level high`。**後端比 high 嚴格**，因為 `pip-audit` 2.10.1 沒有嚴重度旗標。job `semgrep`：官方映像 `semgrep/semgrep:1.186.0`，`semgrep --test .semgrep/` 後跑 `semgrep scan --error --config .semgrep/label-suite.yml backend/ frontend/ e2e/` |
 | Compose 最低版本 | **v2.20.0**。`docker compose up --wait` 搭配一次性的 `migrate`（以 `service_completed_successfully` 被依賴）需要；較舊版本會把已結束的一次性容器當成 `--wait` 失敗。`.env.example`、兩份編排檔與 CI `compose` job 的版本檢查用同一個值；下限是保守值，實測在 v5.1.0（本機）與 v5.1.3（CI runner）通過 |
 | 相依套件 | dependabot 警示的升級邊界見 [相依套件政策](workflow/dependency-policy.mdx) |
@@ -436,7 +438,7 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 | [ADR-005](adr/005-frontend-architecture.mdx) | 前端架構 | D1–D6 |
 | [ADR-006](adr/006-task-config-and-answer-isolation.mdx) | 任務設定與答案隔離 | D1–D4 |
 | [ADR-007](adr/007-testing-strategy.mdx) | 測試策略 | D1–D5 |
-| [ADR-008](adr/008-deployment-and-operations.mdx) | 部署與維運 | D1–D10 |
+| [ADR-008](adr/008-deployment-and-operations.mdx) | 部署與維運 | D1–D11 |
 
 ## 附錄：個人 repo ADR 的對照
 
@@ -553,3 +555,4 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 | 2026-11-28 | 兩層 Compose 一律有 `redis` 與 `worker`；`pnpm run dev` 與 e2e 預設在後端行程內執行背景工作，容器不得設，`DATABASE_URL` 有設時拒絕；寄信設定 `RESEND_API_KEY` 與 `MAIL_FROM` 全有或全無（[§部署與維運](#部署與維運)） | 「不得有 Redis 或 worker」的範圍排除寫法；`RESEND_API_KEY` 單獨決定有沒有設定寄信服務 | [#756](https://github.com/label-suite/label-suite/issues/756)；email-celery-worker clarification P1、Q6 |
 | 2026-11-28 | Node 主版本定為 26，版本單一來源為 `.nvmrc`；前端建置映像與本機都以 `npm install -g pnpm@<版本>` 安裝 pnpm（[§技術選型](#技術選型)） | 各 job 與映像各自寫死的 Node 版本（含兩個 Node 20 的 job），以及 `corepack enable pnpm` | [#827](https://github.com/label-suite/label-suite/issues/827)；node-major-upgrade clarification Q1、Q3 |
 | 2026-11-28 | 建置工具的全域安裝（Dockerfile 與本機的 `npm install -g pnpm@<版本>`）不屬於 `AGENTS.md` Hard Rule 3：它不寫入任何 `package.json` 或 lockfile，不是專案相依（[§技術選型](#技術選型)） | —（Hard Rule 3 字面上禁止 `npm install`，原本沒有解讀） | [#827](https://github.com/label-suite/label-suite/issues/827)；node-major-upgrade clarification Q2 |
+| 2026-11-30 | 每日排程用獨立的 `scheduler` 容器，一個部署改為七個容器；定時觸發的維護工作走 `default`、上限 300 秒、每天一次；`pnpm run dev` 與 e2e 沒有每日觸發者，以 `run_daily_jobs` 手動觸發（[§容器視圖](#容器視圖c4-第二層)、[§非同步任務](#非同步任務)、[§部署與維運](#部署與維運)、[ADR-008 的 D11](adr/008-deployment-and-operations.mdx#d11-每日排程用獨立的-scheduler-容器)） | 容器視圖的容器數為六；B9 沒有定時觸發的工作 | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler clarification Q1、Q3、T1 |
