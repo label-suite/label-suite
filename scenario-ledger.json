@@ -263,6 +263,16 @@
       "status": "moved",
       "issue": 737,
       "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "01-05-S33",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because being refused as the same address is observed at the registration endpoint, the unit test only pins the normalisation."
+    },
+    {
+      "id": "01-05-S35",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the refusal is observed at the registration endpoint, the unit test only pins the 254-character check."
     }
   ]
 }
