@@ -22,6 +22,18 @@ from pathlib import Path
 import pytest
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
+DAILY_NAMES = (
+    "daily_heartbeat",
+    "purge_login_sessions",
+    "purge_refresh_tokens",
+    "purge_registration_requests",
+    "purge_password_reset_requests",
+)
+"""Spec ``account-retention`` "四支清除都登記為每日工作": the registered daily jobs, in order."""
+DAILY_TASKS = (
+    "app.scheduler.tasks.daily_heartbeat",
+    *(f"app.modules.account.tasks.{name}" for name in DAILY_NAMES[1:]),
+)
 _SCRUBBED = (
     "CORS_ALLOWED_ORIGINS",
     "AUTH_SECRET",
@@ -44,8 +56,10 @@ app = worker.celery_app
 print(sorted(app.conf.include))
 print(app.conf.broker_url)
 print(settings_of(app) is not None)
+modules_before_start = sorted(m for m in __import__("sys").modules if m.startswith("app.modules"))
 app.loader.import_default_modules()  # what the worker does at start-up
 print("app.mail.tasks.send_mail" in app.tasks)
+print(modules_before_start)
 """
 
 
@@ -71,10 +85,11 @@ def test_the_worker_loads_without_api_only_settings(
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == [
-        "['app.mail.tasks', 'app.scheduler.tasks']",
+        "['app.mail.tasks', 'app.modules.account.tasks', 'app.scheduler.tasks']",
         "redis://redis:6379/0",
         "True",
         "True",
+        "[]",
     ]
 
 
@@ -162,7 +177,8 @@ for body, kwargs in spy.calls[before:]:
     name = kwargs["headers"]["task"]
     queue = kwargs["routing_key"]
     published.append({"task": name, "queue": queue, "args": list(args), "kwargs": task_kwargs})
-    app.tasks[name].apply(args, task_kwargs)
+    if not name.startswith("app.modules."):  # the purges need a migrated database
+        app.tasks[name].apply(args, task_kwargs)
 monkeypatch.undo()
 print(json.dumps({
     "before": before,
@@ -171,6 +187,7 @@ print(json.dumps({
     "jobs": [job.name for job in worker.DAILY_JOBS],
     "registered": [job.task in app.tasks for job in worker.DAILY_JOBS],
     "ignore_result": [app.tasks[job.task].ignore_result for job in worker.DAILY_JOBS],
+    "limits": [[job.soft_time_limit, job.time_limit] for job in worker.DAILY_JOBS],
     "scheduler": app.conf.beat_scheduler is LabelSuiteScheduler,
     "deadline": app.conf.beat_cron_starting_deadline,
 }))
@@ -195,13 +212,8 @@ def test_at_the_trigger_time_each_daily_job_is_queued_and_run(tmp_path: Path) ->
     assert result.returncode == 0, result.stderr
     report = json.loads(result.stdout)
     assert report["before"] == 0
-    assert report["published"] == [
-        {
-            "task": "app.scheduler.tasks.daily_heartbeat",
-            "queue": "default",
-            "args": [],
-            "kwargs": {},
-        }
+    assert sorted(report["published"], key=lambda entry: entry["task"]) == [
+        {"task": task, "queue": "default", "args": [], "kwargs": {}} for task in sorted(DAILY_TASKS)
     ]
     messages = [line.split("msg=", 1)[1] for line in result.stderr.splitlines() if "msg=" in line]
     daily = [m for m in messages if m.startswith("dailyJob=")]
@@ -210,7 +222,7 @@ def test_at_the_trigger_time_each_daily_job_is_queued_and_run(tmp_path: Path) ->
         "dailyJob=daily_heartbeat outcome=alive",
     ]
     assert daily[2].startswith("dailyJob=daily_heartbeat outcome=succeeded durationMs=")
-    assert "scheduler=enabled at=18:00Z jobs=daily_heartbeat" in messages
+    assert f"scheduler=enabled at=18:00Z jobs={','.join(DAILY_NAMES)}" in messages
 
 
 def test_the_beat_schedule_matches_the_registered_daily_jobs(tmp_path: Path) -> None:
@@ -218,10 +230,11 @@ def test_the_beat_schedule_matches_the_registered_daily_jobs(tmp_path: Path) -> 
 
     assert result.returncode == 0, result.stderr
     report = json.loads(result.stdout)
-    assert report["jobs"] == ["daily_heartbeat"]
+    assert report["jobs"] == list(DAILY_NAMES)
     assert report["schedule"] == report["jobs"]
     assert all(report["registered"])
     assert all(report["ignore_result"])
+    assert report["limits"] == [[270, 300]] * len(DAILY_NAMES)
     assert report["scheduler"] is True
     assert report["deadline"] is None
 
@@ -231,10 +244,9 @@ def test_one_added_registration_is_triggered_with_the_others(tmp_path: Path) -> 
 
     assert result.returncode == 0, result.stderr
     report = json.loads(result.stdout)
-    assert sorted(entry["task"] for entry in report["published"]) == [
-        "app.scheduler.tasks.daily_heartbeat",
-        "tests.support.daily_jobs.probe_job",
-    ]
+    assert sorted(entry["task"] for entry in report["published"]) == sorted(
+        [*DAILY_TASKS, "tests.support.daily_jobs.probe_job"]
+    )
     assert "probe_job ran" in result.stderr
 
 
@@ -256,7 +268,7 @@ def test_the_worker_module_wires_the_scheduler_without_the_api_settings(tmp_path
     )
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout.split() == ["['daily_heartbeat']", "True"]
+    assert result.stdout.strip() == f"{list(DAILY_NAMES)} True"
 
 
 def test_the_worker_refuses_a_bad_daily_jobs_time_without_echoing_it(tmp_path: Path) -> None:

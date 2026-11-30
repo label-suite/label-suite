@@ -24,11 +24,21 @@ from app.scheduler.observability import install_daily_job_log
 
 __all__ = ["DAILY_JOBS", "TASK_MODULES", "celery_app"]
 
-TASK_MODULES = ["app.mail.tasks", "app.scheduler.tasks"]
+TASK_MODULES = ["app.mail.tasks", "app.scheduler.tasks", "app.modules.account.tasks"]
 """Modules whose tasks this worker runs; a new task module is registered here."""
 
 DAILY_JOBS: tuple[DailyJob, ...] = (
     DailyJob(name="daily_heartbeat", task="app.scheduler.tasks.daily_heartbeat"),
+    DailyJob(name="purge_login_sessions", task="app.modules.account.tasks.purge_login_sessions"),
+    DailyJob(name="purge_refresh_tokens", task="app.modules.account.tasks.purge_refresh_tokens"),
+    DailyJob(
+        name="purge_registration_requests",
+        task="app.modules.account.tasks.purge_registration_requests",
+    ),
+    DailyJob(
+        name="purge_password_reset_requests",
+        task="app.modules.account.tasks.purge_password_reset_requests",
+    ),
 )
 """The daily jobs beat triggers at ``DAILY_JOBS_UTC_TIME``, in registration order."""
 
