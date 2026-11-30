@@ -110,7 +110,7 @@ console.log(`${process.argv.length - 1} page(s) unchanged apart from the ID colu
 
 ## 8. 加 ID 欄：06 管理（06-01、06-02）
 
-- [ ] 8.1 依 `spec-writing` 改 `docs/specs/06-admin/01-user-management.mdx`、`02-role-settings.mdx`，做法同 3.1。驗證：加欄比對命令對這兩頁以 0 結束；`pnpm check:specs`、`pnpm check:specs --base origin/main`、`pnpm check:flows`、`pnpm check:scenarios --check-input` 以 0 結束 [@technical-writer]
+- [x] 8.1 依 `spec-writing` 改 `docs/specs/06-admin/01-user-management.mdx`、`02-role-settings.mdx`，做法同 3.1。驗證：加欄比對命令對這兩頁以 0 結束；`pnpm check:specs`、`pnpm check:specs --base origin/main`、`pnpm check:flows`、`pnpm check:scenarios --check-input` 以 0 結束 [@technical-writer]
 
 ## 9. 加 ID 欄：07 共用（07-01～07-04）
 
