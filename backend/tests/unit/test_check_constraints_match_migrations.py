@@ -1,0 +1,129 @@
+"""Unit tests that the model CHECK texts match the deployed migrations word for word.
+
+Alembic's ``compare_metadata`` does not compare CHECK conditions, and tests that
+build their database with ``Base.metadata.create_all`` take the condition straight
+from the model. The model constants behind these three CHECKs are derived from
+``app.core``, so a change to the registry would silently change the SQL; these
+tests read the condition each migration actually wrote and compare it with the
+model. The migrations are parsed with ``ast`` and never imported, so no literal is
+repeated here and no Alembic context is needed.
+"""
+
+import ast
+from pathlib import Path
+from typing import get_args
+
+import pytest
+from sqlalchemy import CheckConstraint, Table
+
+from app.core.auth import SystemRole
+from app.core.permissions import SYSTEM_ROLES
+from app.modules.account.models import User
+from app.modules.admin.models import AdminRolePermission
+
+VERSIONS_DIR = Path(__file__).resolve().parents[2] / "alembic" / "versions"
+ACCOUNT_MIGRATION = VERSIONS_DIR / "20261126_1844_7bf0f909ce8f_create_account_tables.py"
+ADMIN_MIGRATION = VERSIONS_DIR / "20261127_1427_4180e5b4471c_create_admin_permission_tables.py"
+
+
+def _is_check_constraint_call(node: ast.Call) -> bool:
+    func = node.func
+    return (
+        isinstance(func, ast.Attribute)
+        and func.attr == "CheckConstraint"
+        and isinstance(func.value, ast.Name)
+        and func.value.id == "sa"
+    )
+
+
+def _is_op_f_named(node: ast.expr, name: str) -> bool:
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "f"
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "op"
+        and len(node.args) == 1
+        and isinstance(node.args[0], ast.Constant)
+        and node.args[0].value == name
+    )
+
+
+def _module_level_string(tree: ast.Module, name: str) -> str:
+    for statement in tree.body:
+        if isinstance(statement, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == name for target in statement.targets
+        ):
+            value = ast.literal_eval(statement.value)
+            assert isinstance(value, str), f"{name} is not a string literal"
+            return value
+    pytest.fail(f"no module-level assignment of {name}")
+
+
+def migration_check_text(path: Path, constraint_name: str) -> str:
+    """Return the condition the migration passes to ``sa.CheckConstraint``.
+
+    Args:
+        path: The migration file to parse.
+        constraint_name: The name given as ``op.f("<constraint_name>")``.
+
+    Returns:
+        The condition text: the string constant itself, or the value of the
+        module-level assignment when the argument is a name.
+
+    Raises:
+        pytest.fail.Exception: When the call or the named assignment is missing,
+            or the first argument is neither a string constant nor a name.
+    """
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and _is_check_constraint_call(node)):
+            continue
+        if not any(
+            keyword.arg == "name" and _is_op_f_named(keyword.value, constraint_name)
+            for keyword in node.keywords
+        ):
+            continue
+        assert node.args, f"{constraint_name} has no condition argument"
+        condition = node.args[0]
+        if isinstance(condition, ast.Constant) and isinstance(condition.value, str):
+            return condition.value
+        if isinstance(condition, ast.Name):
+            return _module_level_string(tree, condition.id)
+        pytest.fail(f"{constraint_name} condition is neither a string nor a name")
+    pytest.fail(f"no sa.CheckConstraint named {constraint_name} in {path.name}")
+
+
+def model_check_text(table: Table, constraint_name: str) -> str:
+    """Return the condition text of the named CHECK on an ORM table."""
+    checks = [
+        constraint
+        for constraint in table.constraints
+        if isinstance(constraint, CheckConstraint) and constraint.name == constraint_name
+    ]
+    assert len(checks) == 1, f"expected one CHECK named {constraint_name}"
+    return str(checks[0].sqltext)
+
+
+@pytest.mark.parametrize(
+    ("table", "migration", "constraint_name"),
+    [
+        (User.__table__, ACCOUNT_MIGRATION, "ck_users_role_allowed"),
+        (
+            AdminRolePermission.__table__,
+            ADMIN_MIGRATION,
+            "ck_admin_role_permission_role_type_allowed",
+        ),
+        (AdminRolePermission.__table__, ADMIN_MIGRATION, "ck_admin_role_permission_fixed_cells"),
+    ],
+)
+def test_the_model_check_text_equals_the_migration_text(
+    table: Table, migration: Path, constraint_name: str
+) -> None:
+    assert model_check_text(table, constraint_name) == migration_check_text(
+        migration, constraint_name
+    )
+
+
+def test_the_system_role_tuple_and_type_hold_the_same_values() -> None:
+    assert set(SYSTEM_ROLES) == set(get_args(SystemRole))

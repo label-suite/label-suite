@@ -14,12 +14,14 @@ The initial 62 cells and the version row are written by the Alembic data migrati
 """
 
 from datetime import datetime
+from typing import get_args
 
 from sqlalchemy import Boolean, CheckConstraint, Integer, SmallInteger, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.clock import utc_now
 from app.core.db import Base, UtcDateTime
+from app.core.permissions import PERMISSION_REGISTRY, PermissionLayer
 
 __all__ = [
     "ADMIN_PERMISSION_KEYS",
@@ -29,25 +31,29 @@ __all__ = [
     "AdminRolePermissionVersion",
 ]
 
-ROLE_TYPES: tuple[str, ...] = ("system", "task")
+ROLE_TYPES: tuple[str, ...] = get_args(PermissionLayer)
 """Allowed values of ``admin_role_permission.role_type``: system roles or task roles."""
 
-ADMIN_PERMISSION_KEYS: tuple[str, ...] = (
-    "admin.user_management.view",
-    "admin.user_management.manage",
-    "admin.role_settings.view",
-    "admin.role_settings.manage",
-    "admin.platform_overview.view",
+ADMIN_PERMISSION_KEYS: tuple[str, ...] = tuple(
+    key.value
+    for key, spec in PERMISSION_REGISTRY.items()
+    if spec.fixed == {"user": False, "super_admin": True}
 )
-"""The five system-administration keys whose system-role cells are fixed.
+"""The system-administration keys whose system-role cells are fixed, in registry order.
 
-The system admin (``super_admin``) cell is always on and the platform member
-(``user``) cell always off. ``ck_admin_role_permission_fixed_cells`` lists the same
-keys; changing one without the other needs a new migration.
+Derived from the registry: the keys whose system admin (``super_admin``) cell is
+always on and platform member (``user``) cell always off.
+``ck_admin_role_permission_fixed_cells`` is built from this tuple, and its text must
+stay equal to the migration's (``tests/unit/test_check_constraints_match_migrations.py``);
+changing the registry's fixed cells or their order needs a new migration.
 """
 
-ALWAYS_ALLOWED_PERMISSION_KEYS: tuple[str, ...] = ("dashboard.view",)
-"""Keys whose cells are fixed on for every role that has them (spec 06-02 Q13)."""
+ALWAYS_ALLOWED_PERMISSION_KEYS: tuple[str, ...] = tuple(
+    key.value
+    for key, spec in PERMISSION_REGISTRY.items()
+    if spec.fixed and all(spec.fixed.values())
+)
+"""Keys whose cells are fixed on for every role that has them (spec 06-02 Q13), in order."""
 
 
 def _sql_list(values: tuple[str, ...]) -> str:

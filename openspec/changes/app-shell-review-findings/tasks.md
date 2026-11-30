@@ -61,7 +61,7 @@
 
 ## 2. 後端常數改由 core 推導
 
-- [ ] 2.1 依 TDD 順序：先寫 CHECK 文字比對測試，在未修改的 models 上跑過，再改常數。
+- [x] 2.1 依 TDD 順序：先寫 CHECK 文字比對測試，在未修改的 models 上跑過，再改常數。
 
   第一步，新增 `backend/tests/unit/test_check_constraints_match_migrations.py`：
   - 用 `ast` 解析 `alembic/versions/20261126_1844_7bf0f909ce8f_create_account_tables.py` 與 `20261127_1427_4180e5b4471c_create_admin_permission_tables.py` 的原始碼，不 import 它們。
@@ -85,7 +85,7 @@
   - 回報時附 SQLite 那輪的 skipped 數。
   - 依據：design D3、D4；clarification Q4。[@backend-developer]
 
-- [ ] 2.2 重新產生 openapi.json 與前端型別，並確認與 api-contract 一致：`cd backend && uv run python -m app.scripts.export_openapi`，接著 `pnpm --filter frontend api:generate`。`backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json`、`frontend/src/api/generated` 的 `git diff --exit-code` 與 `git status --porcelain` 都必須沒有輸出，符合 `api-contract.md`「本次無 API 變更」。全數通過後提交這一組。[@backend-developer]
+- [x] 2.2 重新產生 openapi.json 與前端型別，並確認與 api-contract 一致：`cd backend && uv run python -m app.scripts.export_openapi`，接著 `pnpm --filter frontend api:generate`。`backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json`、`frontend/src/api/generated` 的 `git diff --exit-code` 與 `git status --porcelain` 都必須沒有輸出，符合 `api-contract.md`「本次無 API 變更」。全數通過後提交這一組。[@backend-developer]
 
 ## 3. 真實儀表板上的 9 列 e2e
 
