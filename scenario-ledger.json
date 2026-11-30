@@ -36,6 +36,71 @@
       "id": "01-01-S26",
       "owner": "integration",
       "note": "Both layers fully verify the Then; integration owns it because auto-linking and signing other devices out happen on the server."
+    },
+    {
+      "id": "01-02-S16",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the two email paths answering byte-identical responses is what keeps the screen from revealing an existing account."
+    },
+    {
+      "id": "01-02-S18",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the journey follows the real mailed link and then signs in with the new account."
+    },
+    {
+      "id": "01-02-S19",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because arriving on the dashboard without typing the password again is a browser journey."
+    },
+    {
+      "id": "01-02-S55",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the Then is the unusable-link panel the user sees on reopening the link."
+    },
+    {
+      "id": "01-02-S56",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the Then is the unusable-link panel shown for the first mail's link in the browser."
+    },
+    {
+      "id": "01-02-S61",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because replacing the signed-in device's session and landing on the dashboard are seen in the browser."
+    },
+    {
+      "id": "01-03-S04",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because byte-identical answers for known and unknown emails are what make the two screens the same."
+    },
+    {
+      "id": "01-03-S13",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the Then is the unusable-link panel the user sees on reopening a used link."
+    },
+    {
+      "id": "01-03-S14",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the Then is the unusable-link panel shown after the password change, in the browser."
+    },
+    {
+      "id": "01-03-S37",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the Then is the sentence the user sees on opening an expired link."
+    },
+    {
+      "id": "01-03-S45",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because sending the reset mail to an account without a local password is decided on the server."
+    },
+    {
+      "id": "01-03-S46",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because completing the invite and killing the invite link happen on the server."
+    },
+    {
+      "id": "01-05-S06",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because being taken back to the sign-in page is something only the browser journey can observe."
     }
   ]
 }

@@ -167,7 +167,9 @@ test.describe("a failing session check counts as signed out", () => {
 });
 
 test.describe("passive sign-out (real backend answers)", () => {
-  test("登入已過期顯示中文那句 / 達到絕對上限就要重新登入 (screen)", async ({ page }) => {
+  test("[01-05-S06] 登入已過期顯示中文那句 / 達到絕對上限就要重新登入 (screen)", async ({
+    page,
+  }) => {
     const account = createAccount();
     await signIn(page, account);
     ageSessions(account.email, 90, 0);
@@ -189,7 +191,7 @@ test.describe("passive sign-out (real backend answers)", () => {
     expect(names).not.toContain("__Host-ls_rt");
   });
 
-  test("英文介面的登入已過期顯示英文那句", async ({ page }) => {
+  test("[01-05-S27] 英文介面的登入已過期顯示英文那句", async ({ page }) => {
     const account = createAccount();
     await signIn(page, account);
     await page.getByRole("button", { name: /ZH/ }).click();
@@ -199,7 +201,7 @@ test.describe("passive sign-out (real backend answers)", () => {
     await expect(page.getByRole("alert")).toHaveText("Session expired, please sign in again");
   });
 
-  test("英文介面的驗證失敗顯示英文那句", async ({ page }) => {
+  test("[01-05-S28] 英文介面的驗證失敗顯示英文那句", async ({ page }) => {
     const account = createAccount();
     await signIn(page, account);
     await page.getByRole("button", { name: /ZH/ }).click();
@@ -222,7 +224,7 @@ test.describe("passive sign-out (real backend answers)", () => {
 });
 
 test.describe("refresh conflicts (the 409 is stubbed; everything else is real)", () => {
-  test("慢的那個分頁自動重試一次", async ({ page }) => {
+  test("[01-05-S23] 慢的那個分頁自動重試一次", async ({ page }) => {
     const account = createAccount();
     await signIn(page, account);
     let refreshCalls = 0;
@@ -249,7 +251,7 @@ test.describe("refresh conflicts (the 409 is stubbed; everything else is real)",
     expect(originals()).toBe(2);
   });
 
-  test("重試仍失敗就帶回登入頁", async ({ page }) => {
+  test("[01-05-S24] 重試仍失敗就帶回登入頁", async ({ page }) => {
     const account = createAccount();
     await signIn(page, account);
     await page.route(`**${CURRENT}`, (route) => fulfillError(route, 401, "AUTH_REQUIRED"));

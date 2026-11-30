@@ -65,7 +65,7 @@ test("從登入頁前往註冊，送出後看到驗證信已寄出", async ({ pa
   expect(verificationPathIn(mail?.text ?? ""), "the mail carries a link").not.toBeNull();
 });
 
-test("已有帳號的 Email 送出時畫面相同且信不帶連結", async ({ page, mailbox }) => {
+test("[01-02-S16] 已有帳號的 Email 送出時畫面相同且信不帶連結", async ({ page, mailbox }) => {
   const existing = readSeederAccount();
   await page.goto(REGISTER_PATH);
 
@@ -196,7 +196,7 @@ test("已登入的人開註冊頁直接進儀表板", async ({ page }) => {
   await expect(registerCard(page)).toHaveCount(0);
 });
 
-test("沒有設定寄信服務時已登入者開註冊頁前往儀表板", async ({ page }) => {
+test("[01-02-S39] 沒有設定寄信服務時已登入者開註冊頁前往儀表板", async ({ page }) => {
   await stubAuthOptions(page, { selfRegistrationEnabled: false, googleEnabled: true });
   await signIn(page, createAccount());
   await page.goto(REGISTER_PATH);
@@ -205,7 +205,9 @@ test("沒有設定寄信服務時已登入者開註冊頁前往儀表板", async
   await expect(registerCard(page)).toHaveCount(0);
 });
 
-test("沒有設定寄信服務時註冊頁顯示說明卡、沒有表單，點回到登入前往登入頁", async ({ page }) => {
+test("[01-02-S34][01-02-S35][01-02-S36] 沒有設定寄信服務時註冊頁顯示說明卡、沒有表單，點回到登入前往登入頁", async ({
+  page,
+}) => {
   await stubAuthOptions(page, { selfRegistrationEnabled: false, googleEnabled: true });
   await page.goto(REGISTER_PATH);
 
@@ -225,7 +227,7 @@ test("沒有設定寄信服務時註冊頁顯示說明卡、沒有表單，點�
   await expect(page.getByRole("region", { name: "登入" })).toBeVisible();
 });
 
-test("讀取設定中只顯示骨架，讀不到寄信設定時先顯示表單", async ({ page }) => {
+test("[01-02-S42] 讀取設定中只顯示骨架，讀不到寄信設定時先顯示表單", async ({ page }) => {
   const held = gate();
   await page.route(`**${AUTH_OPTIONS}`, async (route) => {
     await held.opened;
@@ -282,10 +284,18 @@ test("讀不到寄信設定而部署沒有寄信服務時送出被拒，卡片�
 });
 
 for (const fault of [
-  { name: "送出後平台沒有回應保留已填 (connection dropped)", status: 0 },
-  { name: "無法受理寄信時顯示平台沒有回應 (503 queue unavailable)", status: 503 },
+  {
+    name: "送出後平台沒有回應保留已填 (connection dropped)",
+    status: 0,
+    tag: "[01-02-S14][01-02-S32]",
+  },
+  {
+    name: "無法受理寄信時顯示平台沒有回應 (503 queue unavailable)",
+    status: 503,
+    tag: "[01-02-S50]",
+  },
 ]) {
-  test(fault.name, async ({ page, mailbox }) => {
+  test(`${fault.tag} ${fault.name}`, async ({ page, mailbox }) => {
     const who = newRegistrant();
     await page.route(`**${REGISTRATIONS}`, async (route) => {
       if (fault.status === 0) {
@@ -311,13 +321,13 @@ for (const fault of [
 }
 
 const VIEWPORTS = [
-  { name: "desktop", width: 1280, height: 800 },
-  { name: "tablet", width: 768, height: 1024 },
-  { name: "phone", width: 375, height: 667 },
+  { name: "desktop", width: 1280, height: 800, tag: "[01-02-S11][01-02-S69]" },
+  { name: "tablet", width: 768, height: 1024, tag: "[01-02-S11][01-02-S70]" },
+  { name: "phone", width: 375, height: 667, tag: "[01-02-S11][01-02-S71]" },
 ] as const;
 
 for (const viewport of VIEWPORTS) {
-  test(`註冊頁在三種寬度都能完整操作 (${viewport.name} ${String(viewport.width)}×${String(viewport.height)})`, async ({
+  test(`${viewport.tag} 註冊頁在三種寬度都能完整操作 (${viewport.name} ${String(viewport.width)}×${String(viewport.height)})`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });

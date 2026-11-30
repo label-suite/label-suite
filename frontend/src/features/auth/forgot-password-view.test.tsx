@@ -113,7 +113,7 @@ afterEach(() => {
 });
 
 describe("申請頁的版面與導覽", () => {
-  it("申請頁顯示 Email 欄與返回登入: shows the card's parts in prototype order", async () => {
+  it("[01-03-S01] 申請頁顯示 Email 欄與返回登入: shows the card's parts in prototype order", async () => {
     renderPage();
     const region = await card();
 
@@ -162,7 +162,7 @@ describe("申請頁的版面與導覽", () => {
     expect(document.body).toHaveFocus();
   });
 
-  it("點返回登入: goes to the sign-in page", async () => {
+  it("[01-03-S30] 點返回登入: goes to the sign-in page", async () => {
     const user = userEvent.setup();
     const router = renderPage();
     await card();
@@ -194,7 +194,7 @@ describe("申請頁只檢查 Email 有沒有填", () => {
     ["empty", ""],
     ["only spaces", "   "],
   ])(
-    "沒填 Email 就申請 (%s): marks the field, focuses it and sends nothing",
+    "[01-03-S02] 沒填 Email 就申請 (%s): marks the field, focuses it and sends nothing",
     async (_case, typed) => {
       const user = userEvent.setup();
       const requests = answerRequests(passwordResetAcceptedResponse);
@@ -248,7 +248,7 @@ describe("申請頁只檢查 Email 有沒有填", () => {
 });
 
 describe("申請成功一律顯示同一句通用訊息", () => {
-  it("申請成功顯示通用訊息: hides the form, swaps the subtitle and focuses the title", async () => {
+  it("[01-03-S03] 申請成功顯示通用訊息: hides the form, swaps the subtitle and focuses the title", async () => {
     const user = userEvent.setup();
     answerRequests(passwordResetAcceptedResponse);
     renderPage();
@@ -334,7 +334,7 @@ describe("送出中全頁不可互動", () => {
     expect(screen.getByTestId("back-to-login-link")).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("送出中全頁不可互動: the language does not change while a request is in flight", async () => {
+  it("[01-03-S16] 送出中全頁不可互動: the language does not change while a request is in flight", async () => {
     const user = userEvent.setup();
     answerRequests(never);
     renderPage();
@@ -551,7 +551,7 @@ describe("兩頁的語言切換 (the request page)", () => {
     expect(within(region).getByRole("link", { name: "Back to Login" })).toBeInTheDocument();
   });
 
-  it("切換語言後回到登入頁仍是同一種語言", async () => {
+  it("[01-03-S27] 切換語言後回到登入頁仍是同一種語言", async () => {
     const user = userEvent.setup();
     renderPage();
     await card();
@@ -563,7 +563,7 @@ describe("兩頁的語言切換 (the request page)", () => {
     expect(screen.getByText("Sign in to your account")).toBeInTheDocument();
   });
 
-  it("第一次來的訪客看到繁體中文: an en-US browser with nothing remembered", async () => {
+  it("[01-03-S28] 第一次來的訪客看到繁體中文: an en-US browser with nothing remembered", async () => {
     vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
     await i18n.changeLanguage(readStoredLanguage());
     renderPage();
@@ -571,7 +571,7 @@ describe("兩頁的語言切換 (the request page)", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "忘記密碼" })).toBeInTheDocument();
   });
 
-  it("記住的語言值無效時用繁體中文: fr falls back to Traditional Chinese", async () => {
+  it("[01-03-S29] 記住的語言值無效時用繁體中文: fr falls back to Traditional Chinese", async () => {
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, "fr");
     await i18n.changeLanguage(readStoredLanguage());
     renderPage();

@@ -122,7 +122,7 @@ test("從來沒設定過外觀", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("跟隨系統依作業系統呈現", async ({ page }) => {
+test("[01-04-S61] 跟隨系統依作業系統呈現", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await signIn(page, createAccount());
   await storeTheme(page, "system");

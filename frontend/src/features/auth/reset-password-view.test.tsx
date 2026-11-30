@@ -277,7 +277,7 @@ describe("設定密碼頁讀出連結後先檢查", () => {
     expect(checks.count()).toBe(1);
   });
 
-  it("連結已經不能用: a 400 hides both fields and shows the panel with the invalid-link subtitle", async () => {
+  it("[01-03-S11] 連結已經不能用: a 400 hides both fields and shows the panel with the invalid-link subtitle", async () => {
     answerChecks(linkUnusable);
 
     renderPage(linkUrl(LINK_VALUE));
@@ -411,7 +411,7 @@ describe("開頁檢查沒有回應時的分流 (task 7.1)", () => {
 });
 
 describe("設定密碼頁的兩欄檢查", () => {
-  it("新密碼沒填: shows the sentence, focuses the field and sends nothing", async () => {
+  it("[01-03-S07] 新密碼沒填: shows the sentence, focuses the field and sends nothing", async () => {
     const user = userEvent.setup();
     await openForm("reset");
     const redemptions = answerRedemptions(done("reset"));
@@ -425,7 +425,7 @@ describe("設定密碼頁的兩欄檢查", () => {
     expect(redemptions.count()).toBe(0);
   });
 
-  it("確認密碼沒填: shows the sentence on the confirmation and sends nothing", async () => {
+  it("[01-03-S08] 確認密碼沒填: shows the sentence on the confirmation and sends nothing", async () => {
     const user = userEvent.setup();
     await openForm("reset");
     const redemptions = answerRedemptions(done("reset"));
@@ -438,7 +438,7 @@ describe("設定密碼頁的兩欄檢查", () => {
     expect(redemptions.count()).toBe(0);
   });
 
-  it("兩次密碼不一致: only the confirmation reports it", async () => {
+  it("[01-03-S09] 兩次密碼不一致: only the confirmation reports it", async () => {
     const user = userEvent.setup();
     await openForm("reset");
     const redemptions = answerRedemptions(done("reset"));
@@ -452,7 +452,7 @@ describe("設定密碼頁的兩欄檢查", () => {
     expect(redemptions.count()).toBe(0);
   });
 
-  it("新密碼不符組成規則: shows the register page's rule sentence and sends nothing", async () => {
+  it("[01-03-S33] 新密碼不符組成規則: shows the register page's rule sentence and sends nothing", async () => {
     const user = userEvent.setup();
     await openForm("reset");
     const redemptions = answerRedemptions(done("reset"));
@@ -502,7 +502,7 @@ describe("設定密碼頁的兩欄檢查", () => {
 });
 
 describe("兩個密碼欄可各自切換顯示", () => {
-  it("新密碼可切換顯示: the toggle shows the value and renames itself", async () => {
+  it("[01-03-S21] 新密碼可切換顯示: the toggle shows the value and renames itself", async () => {
     const user = userEvent.setup();
     await openForm("reset");
     await user.type(newField(), STRONG);
@@ -515,7 +515,7 @@ describe("兩個密碼欄可各自切換顯示", () => {
     expect(newField()).toHaveAttribute("type", "password");
   });
 
-  it("兩個密碼欄各自獨立切換: only the confirmation shows, with its own names", async () => {
+  it("[01-03-S22] 兩個密碼欄各自獨立切換: only the confirmation shows, with its own names", async () => {
     const user = userEvent.setup();
     await openForm("reset");
 
@@ -558,7 +558,7 @@ describe("重設成功面板", () => {
     expect(router.state.location.pathname).toBe("/account/login");
   });
 
-  it("英文介面的所有裝置那一句: the panel follows a language switch", async () => {
+  it("[01-03-S39] 英文介面的所有裝置那一句: the panel follows a language switch", async () => {
     const user = userEvent.setup();
     await openForm("reset");
     answerRedemptions(done("reset"));
@@ -592,7 +592,7 @@ describe("受邀者的設定密碼文案", () => {
     expect(document.title).toBe("Label Suite — 設定密碼");
   });
 
-  it("英文介面的受邀者文案: the invitee copy in English", async () => {
+  it("[01-03-S41] 英文介面的受邀者文案: the invitee copy in English", async () => {
     const user = userEvent.setup();
     await openForm("invite");
 
@@ -606,7 +606,7 @@ describe("受邀者的設定密碼文案", () => {
     expect(screen.getByRole("button", { name: "Set Password" })).toBeInTheDocument();
   });
 
-  it("受邀者設定成功顯示設定完成: no all-devices sentence", async () => {
+  it("[01-03-S42] 受邀者設定成功顯示設定完成: no all-devices sentence", async () => {
     const user = userEvent.setup();
     await openForm("invite");
     answerRedemptions(done("invite"));
@@ -712,7 +712,7 @@ describe("失效面板與重新申請", () => {
 });
 
 describe("送出中全頁不可互動", () => {
-  it("送出中顯示進行中的指示: freezes the page and sends once", async () => {
+  it("[01-03-S20] 送出中顯示進行中的指示: freezes the page and sends once", async () => {
     const user = userEvent.setup();
     const router = await openForm("reset");
     const hold = gate();
@@ -753,7 +753,7 @@ describe("送出中全頁不可互動", () => {
 });
 
 describe("送出後平台沒有回應", () => {
-  it("送出後平台沒有回應: the banner, both values kept, the button usable, focus on the banner", async () => {
+  it("[01-03-S31] 送出後平台沒有回應: the banner, both values kept, the button usable, focus on the banner", async () => {
     const user = userEvent.setup();
     await openForm("reset");
     answerRedemptions(() => HttpResponse.error());
@@ -808,7 +808,7 @@ describe("送出後平台沒有回應", () => {
 });
 
 describe("兩頁的語言切換 (設定密碼頁)", () => {
-  it("切換語言整頁即時更新: the title, subtitle, labels and button switch without a reload", async () => {
+  it("[01-03-S24] 切換語言整頁即時更新: the title, subtitle, labels and button switch without a reload", async () => {
     const user = userEvent.setup();
     const router = await openForm("reset");
 
@@ -844,7 +844,7 @@ describe("兩頁的語言切換 (設定密碼頁)", () => {
     expect(within(await card("Reset Password")).getByText("Invalid link")).toBeInTheDocument();
   });
 
-  it("切換語言會清掉欄位錯誤: the field sentences go away", async () => {
+  it("[01-03-S26] 切換語言會清掉欄位錯誤: the field sentences go away", async () => {
     const user = userEvent.setup();
     await openForm("reset");
     await user.click(screen.getByRole("button", { name: "更新密碼" }));
@@ -872,7 +872,7 @@ describe("兩頁的語言切換 (設定密碼頁)", () => {
     expect(screen.getByLabelText("New Password")).toHaveValue(STRONG);
   });
 
-  it("密碼顯示中切換語言: the field stays shown and only the toggle's name changes", async () => {
+  it("[01-03-S23] 密碼顯示中切換語言: the field stays shown and only the toggle's name changes", async () => {
     const user = userEvent.setup();
     await openForm("reset");
     await user.type(newField(), STRONG);

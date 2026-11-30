@@ -161,7 +161,7 @@ afterEach(() => {
 });
 
 describe("註冊頁依部署設定顯示表單或說明卡", () => {
-  it("註冊頁顯示四個欄位與返回登入: shows the card's parts in prototype order", async () => {
+  it("[01-02-S01] 註冊頁顯示四個欄位與返回登入: shows the card's parts in prototype order", async () => {
     renderRegister();
     const region = await formCard();
 
@@ -193,7 +193,7 @@ describe("註冊頁依部署設定顯示表單或說明卡", () => {
     expect(name).not.toHaveFocus();
   });
 
-  it("有設定寄信服務時註冊頁照舊: has the form and no closed notice", async () => {
+  it("[01-02-S40] 有設定寄信服務時註冊頁照舊: has the form and no closed notice", async () => {
     renderRegister();
     await formCard();
 
@@ -300,10 +300,18 @@ describe("註冊頁的導覽去路", () => {
 
 describe("送出前檢查四個欄位", () => {
   it.each([
-    ["任一欄沒填就送出", { ...GOOD, name: "", confirmPassword: GOOD.password }, "請輸入姓名"],
-    ["姓名只填空白字元", { ...GOOD, name: "   ", confirmPassword: GOOD.password }, "請輸入姓名"],
     [
-      "Email 格式不合法",
+      "[01-02-S03] 任一欄沒填就送出",
+      { ...GOOD, name: "", confirmPassword: GOOD.password },
+      "請輸入姓名",
+    ],
+    [
+      "[01-02-S04] 姓名只填空白字元",
+      { ...GOOD, name: "   ", confirmPassword: GOOD.password },
+      "請輸入姓名",
+    ],
+    [
+      "[01-02-S05] Email 格式不合法",
       { ...GOOD, email: "user.example.com", confirmPassword: GOOD.password },
       "請輸入有效的電子郵件格式",
     ],
@@ -313,17 +321,17 @@ describe("送出前檢查四個欄位", () => {
       "請輸入有效的電子郵件格式",
     ],
     [
-      "密碼不符組成規則",
+      "[01-02-S07] 密碼不符組成規則",
       { ...GOOD, ...pair("Ab1cde") },
       "密碼至少需 8 個字元，含大寫英文、小寫英文與數字",
     ],
     [
-      "密碼長度夠但缺大寫",
+      "[01-02-S08] 密碼長度夠但缺大寫",
       { ...GOOD, ...pair("abcdefg1") },
       "密碼至少需 8 個字元，含大寫英文、小寫英文與數字",
     ],
     [
-      "姓名超過一百字",
+      "[01-02-S13] 姓名超過一百字",
       { ...GOOD, name: "王".repeat(101), confirmPassword: GOOD.password },
       "姓名最多 100 字",
     ],
@@ -340,7 +348,7 @@ describe("送出前檢查四個欄位", () => {
     expect(requests.count()).toBe(0);
   });
 
-  it("兩次密碼不一致: marks the confirmation only", async () => {
+  it("[01-02-S09] 兩次密碼不一致: marks the confirmation only", async () => {
     const user = userEvent.setup();
     const requests = countRegistrations(() => registrationAcceptedResponse(GOOD.email));
     renderRegister();
@@ -359,7 +367,7 @@ describe("送出前檢查四個欄位", () => {
     expect(requests.count()).toBe(0);
   });
 
-  it("Email 前後空白不影響檢查: trims the Email it sends", async () => {
+  it("[01-02-S06] Email 前後空白不影響檢查: trims the Email it sends", async () => {
     const user = userEvent.setup();
     const requests = countRegistrations(() => registrationAcceptedResponse(GOOD.email));
     renderRegister();
@@ -375,7 +383,7 @@ describe("送出前檢查四個欄位", () => {
     expect(requests.bodies[0]).toMatchObject({ email: "user@example.com" });
   });
 
-  it("多個欄位同時出錯: shows both sentences together", async () => {
+  it("[01-02-S10] 多個欄位同時出錯: shows both sentences together", async () => {
     const user = userEvent.setup();
     renderRegister();
     await formCard();
@@ -431,7 +439,7 @@ describe("密碼規則常駐顯示與改正時清掉錯誤", () => {
     );
   });
 
-  it("重新輸入就清掉錯誤: clears only the field typed in", async () => {
+  it("[01-02-S12] 重新輸入就清掉錯誤: clears only the field typed in", async () => {
     const user = userEvent.setup();
     renderRegister();
     await formCard();
@@ -464,7 +472,7 @@ describe("密碼規則常駐顯示與改正時清掉錯誤", () => {
 });
 
 describe("密碼欄與確認密碼欄可各自切換顯示", () => {
-  it("密碼可切換顯示: shows the password and renames the toggle", async () => {
+  it("[01-02-S28] 密碼可切換顯示: shows the password and renames the toggle", async () => {
     const user = userEvent.setup();
     renderRegister();
     await formCard();
@@ -477,7 +485,7 @@ describe("密碼欄與確認密碼欄可各自切換顯示", () => {
     expect(screen.getByRole("button", { name: "隱藏密碼" })).toBeInTheDocument();
   });
 
-  it("兩個密碼欄各自獨立切換: the confirmation toggles alone, with its own icon", async () => {
+  it("[01-02-S29] 兩個密碼欄各自獨立切換: the confirmation toggles alone, with its own icon", async () => {
     const user = userEvent.setup();
     renderRegister();
     const region = await formCard();
@@ -491,7 +499,7 @@ describe("密碼欄與確認密碼欄可各自切換顯示", () => {
     expect(region.querySelectorAll("svg.lucide-lock")).toHaveLength(1);
   });
 
-  it("密碼顯示中切換語言: keeps the password shown and renames the toggle in English", async () => {
+  it("[01-02-S30] 密碼顯示中切換語言: keeps the password shown and renames the toggle in English", async () => {
     const user = userEvent.setup();
     renderRegister();
     await formCard();
@@ -507,7 +515,7 @@ describe("密碼欄與確認密碼欄可各自切換顯示", () => {
 });
 
 describe("送出中只停用按鈕且只送出一次", () => {
-  it("送出中按鈕停用: one request however often it is clicked; the rest stays usable", async () => {
+  it("[01-02-S22] 送出中按鈕停用: one request however often it is clicked; the rest stays usable", async () => {
     const user = userEvent.setup();
     const requests = countRegistrations(never);
     renderRegister();
@@ -565,7 +573,7 @@ describe("送出中只停用按鈕且只送出一次", () => {
 });
 
 describe("送出成功一律顯示驗證信已寄出", () => {
-  it("送出成功顯示驗證信已寄出: swaps the title, disables the fields and focuses the message", async () => {
+  it("[01-02-S15] 送出成功顯示驗證信已寄出: swaps the title, disables the fields and focuses the message", async () => {
     const user = userEvent.setup();
     countRegistrations(() => registrationAcceptedResponse(GOOD.email));
     renderRegister();
@@ -759,7 +767,7 @@ describe("送出時平台沒有回應顯示可重試的說明", () => {
     expect(document.body).not.toHaveTextContent("CANARY-backend-message");
   });
 
-  it("英文介面的平台沒有回應顯示英文那句", async () => {
+  it("[01-02-S52] 英文介面的平台沒有回應顯示英文那句", async () => {
     const user = userEvent.setup();
     countRegistrations(() => HttpResponse.error());
     renderRegister();
@@ -858,14 +866,14 @@ describe("送出時才發現沒有設定寄信服務就換成說明卡", () => {
 });
 
 describe("註冊頁的語言切換", () => {
-  it("語言切換鈕只顯示代號: the switch's visible text is ZH", async () => {
+  it("[01-02-S02] 語言切換鈕只顯示代號: the switch's visible text is ZH", async () => {
     renderRegister();
     await formCard();
 
     expect(screen.getByTestId("lang-toggle")).toHaveTextContent(/^ZH$/);
   });
 
-  it("切換語言清掉所有錯誤: field errors and the banner go away", async () => {
+  it("[01-02-S23] 切換語言清掉所有錯誤: field errors and the banner go away", async () => {
     const user = userEvent.setup();
     countRegistrations(() => HttpResponse.error());
     renderRegister();
@@ -892,7 +900,7 @@ describe("註冊頁的語言切換", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("切換語言整頁即時更新: text, placeholders, the rule and the tab title switch", async () => {
+  it("[01-02-S24] 切換語言整頁即時更新: text, placeholders, the rule and the tab title switch", async () => {
     const user = userEvent.setup();
     renderRegister();
     await formCard();
@@ -917,7 +925,7 @@ describe("註冊頁的語言切換", () => {
     });
   });
 
-  it("說明卡的文字隨語言切換: the closed notice stays and switches", async () => {
+  it("[01-02-S37] 說明卡的文字隨語言切換: the closed notice stays and switches", async () => {
     const user = userEvent.setup();
     server.use(authOptionsHandler({ googleEnabled: false, selfRegistrationEnabled: false }));
     renderRegister();
@@ -953,7 +961,7 @@ describe("註冊頁的語言切換", () => {
     expect(screen.getByText("Sign in to your account")).toBeInTheDocument();
   });
 
-  it("第一次來的訪客看到繁體中文: an en-US browser with nothing remembered", async () => {
+  it("[01-02-S26] 第一次來的訪客看到繁體中文: an en-US browser with nothing remembered", async () => {
     vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
     await i18n.changeLanguage(readStoredLanguage());
     renderRegister();
@@ -961,7 +969,7 @@ describe("註冊頁的語言切換", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "建立帳號" })).toBeInTheDocument();
   });
 
-  it("記住的語言值無效時用繁體中文: ja falls back to Traditional Chinese", async () => {
+  it("[01-02-S27] 記住的語言值無效時用繁體中文: ja falls back to Traditional Chinese", async () => {
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, "ja");
     await i18n.changeLanguage(readStoredLanguage());
     renderRegister();

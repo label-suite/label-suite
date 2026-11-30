@@ -70,7 +70,10 @@ async function expectDeadLink(page: Page): Promise<Locator> {
   return panel;
 }
 
-test("用過的連結再開顯示失效面板，點重新申請前往申請頁", async ({ page, mailbox }) => {
+test("[01-03-S10][01-03-S13][01-03-S14][01-03-S15] 用過的連結再開顯示失效面板，點重新申請前往申請頁", async ({
+  page,
+  mailbox,
+}) => {
   const account = createAccount({ name: "重用連結" });
   const link = await resetLinkFor(page, mailbox, account.email);
 
@@ -112,8 +115,11 @@ test("受邀者用設定密碼連結設定密碼後登入", async ({ page }) => 
   await signIn(page, invitee.email, fresh);
 });
 
-for (const purpose of ["invite", "reset"] as const) {
-  test(`過期的${purpose === "invite" ? "受邀者" : "重設"}連結顯示同一個失效面板與重設密碼標題`, async ({
+for (const { purpose, tag } of [
+  { purpose: "invite", tag: "[01-03-S44]" },
+  { purpose: "reset", tag: "[01-03-S37]" },
+] as const) {
+  test(`${tag} 過期的${purpose === "invite" ? "受邀者" : "重設"}連結顯示同一個失效面板與重設密碼標題`, async ({
     page,
   }) => {
     const holder = createExpiredLink(purpose);
@@ -123,9 +129,9 @@ for (const purpose of ["invite", "reset"] as const) {
 }
 
 const VIEWPORTS = [
-  { name: "desktop", width: 1280, height: 800 },
-  { name: "tablet", width: 768, height: 1024 },
-  { name: "phone", width: 375, height: 667 },
+  { name: "desktop", width: 1280, height: 800, tag: "[01-03-S06][01-03-S25]" },
+  { name: "tablet", width: 768, height: 1024, tag: "[01-03-S06][01-03-S25]" },
+  { name: "phone", width: 375, height: 667, tag: "[01-03-S06][01-03-S25]" },
 ] as const;
 
 /** How far the page scrolls sideways; zero or less means no horizontal scrollbar. */
@@ -171,7 +177,7 @@ async function expectNotClipped(text: Locator): Promise<void> {
 }
 
 for (const viewport of VIEWPORTS) {
-  test(`設定密碼頁在三種寬度都能完整操作 (${viewport.name} ${String(viewport.width)}×${String(viewport.height)})`, async ({
+  test(`${viewport.tag} 設定密碼頁在三種寬度都能完整操作 (${viewport.name} ${String(viewport.width)}×${String(viewport.height)})`, async ({
     page,
     mailbox,
   }) => {
@@ -342,7 +348,7 @@ async function answerUnavailable(route: Route): Promise<void> {
   });
 }
 
-test("受邀者連結：只送一次檢查與一次設定、body 合約、沒有失敗請求與 JS 錯誤、連結值不留在網址與儲存空間，用過再開顯示失效面板", async ({
+test("[01-03-S40] 受邀者連結：只送一次檢查與一次設定、body 合約、沒有失敗請求與 JS 錯誤、連結值不留在網址與儲存空間，用過再開顯示失效面板", async ({
   page,
 }) => {
   const faults = collectFaults(page, [CHECKS]);
@@ -533,7 +539,7 @@ test("已登入的人點開重設連結被帶去儀表板、連結不被檢查�
   await expect(setPasswordFields(card).first).toBeVisible();
 });
 
-test("受邀者申請重設讓設定密碼連結作廢，用重設連結設定成功即可登入，之後設定密碼連結顯示失效面板", async ({
+test("[01-03-S45][01-03-S46] 受邀者申請重設讓設定密碼連結作廢，用重設連結設定成功即可登入，之後設定密碼連結顯示失效面板", async ({
   page,
   mailbox,
 }) => {
