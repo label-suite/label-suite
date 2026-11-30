@@ -644,7 +644,7 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 - 實際加進 `backend/pyproject.toml` 的跨模組 `ignore_imports` 超過 7 條：[backend-modules.mdx](../../diagrams/architecture/backend-modules.mdx#預期的跨模組呼叫) 的 5 條確定項，加上看設計（`account` → `task`）與以後才需要（`dashboard` → `account`）的兩處；07-04 通知或 `ai_runs` 落地時新增的呼叫不算在內
 - 03 與 04 的 issue 並行派工時反覆在 `app/modules/task/` 發生衝突
 
-## D15 共用基礎建設的 Celery task 落在它的入口套件
+## D15 共用基礎建設的 Celery task 落在它自己的頂層套件
 
 ### 背景
 
@@ -666,7 +666,7 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 
 ### 決定
 
-共用基礎建設的 Celery task 落在它的入口套件，寄信的 `send_mail` 在 `app/mail/tasks.py`，由 `app/worker.py` 登記。業務 task 仍落在 `app/modules/<module>/`；寄信 task 對 B9 的例外見 [B9](../rules/backend-agent-rules.mdx#b9-celery-的界線)，流程見 [architecture.mdx 的 §非同步任務](../architecture.mdx#非同步任務)。
+共用基礎建設的 Celery task 落在它自己的頂層套件，由 `app/worker.py` 登記：可以是入口套件（寄信的 `send_mail` 在 `app/mail/tasks.py`），也可以是列在每條入口契約 `source_modules` 裡的非入口套件（每日排程的 `daily_heartbeat` 在 `app/scheduler/tasks.py`）；兩種都要有一條「不得 import `app.modules`」的依賴方向契約（[B12](../rules/backend-agent-rules.mdx#b12-單一入口)）。業務 task 仍落在 `app/modules/<module>/`；寄信 task 對 B9 的例外見 [B9](../rules/backend-agent-rules.mdx#b9-celery-的界線)，流程見 [architecture.mdx 的 §非同步任務](../architecture.mdx#非同步任務)。
 
 ### 後果
 
@@ -677,8 +677,8 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 
 **變困難**
 
-- 下一個要有 Celery task 的共用基礎建設要先有自己的入口套件，並同步 B12 的契約與登記
-- 入口套件裡的 task 不走「只傳識別資訊、重查權限」，每個例外都要像寄信 task 一樣在 B9 個別寫明
+- 下一個要有 Celery task 的共用基礎建設要先有自己的頂層套件，並同步 B12 的契約與登記
+- 共用基礎建設的 task 不走「只傳識別資訊、重查權限」，每個例外都要像寄信 task 一樣在 B9 個別寫明
 
 ### 什麼情況要重新討論
 
@@ -739,6 +739,7 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 | 2026-11-27 | 跨模組寫入照讀取的規則，被呼叫的 service 不 commit、由發起的 service 在同一個交易 commit；允許雙向依賴，只 import 模組；只准 service 對 service，router 只呼叫自己模組的 service（[D12](#d12-跨模組呼叫只走-service-對-service-的公開函式)） | D12 原本只寫讀取，沒有限制放行的左邊 | [#749 留言](https://github.com/label-suite/label-suite/issues/749#issuecomment-7208259754) |
 | 2026-11-27 | 後端分成 `account`（含 06-01）、`dashboard`、`task`（03 加 04）、`dataset`、`admin`（06-02）五個業務模組，42 張表的歸屬寫進 backend-modules.mdx（[D14](#d14-後端業務模組的切分)） | — | [#750 留言](https://github.com/label-suite/label-suite/issues/750#issuecomment-7208259366) |
 | 2026-11-27 | 02-01 用獨立的 `dashboard` 模組，沒有表、只呼叫 `task` 的 service（[D14](#d14-後端業務模組的切分)） | 方案比較的另兩種取法：端點放進 `task`、前端直接組合既有端點 | [#750 留言](https://github.com/label-suite/label-suite/issues/750#issuecomment-7208521478) |
-| 2026-11-28 | 共用基礎建設的 Celery task 落在它的入口套件，寄信的 `send_mail` 在 `app/mail/tasks.py`（[D15](#d15-共用基礎建設的-celery-task-落在它的入口套件)） | B3、B9 的適用路徑只寫 `app/modules/<module>/` | [#756](https://github.com/label-suite/label-suite/issues/756)；email-celery-worker clarification Q8 |
+| 2026-11-28 | 共用基礎建設的 Celery task 落在它的入口套件，寄信的 `send_mail` 在 `app/mail/tasks.py`（[D15](#d15-共用基礎建設的-celery-task-落在它自己的頂層套件)） | B3、B9 的適用路徑只寫 `app/modules/<module>/` | [#756](https://github.com/label-suite/label-suite/issues/756)；email-celery-worker clarification Q8 |
 | 2026-11-28 | Redis 掉寄信工作不重開 [D8](#d8-非同步任務用-celery-加-redis)：這些信使用者都能重新觸發（重寄、重新邀請），D8「評分之外出現必須保證不掉的工作」的條件不因寄信成立 | —（D8 的重新討論條件原本只針對評分） | [#756](https://github.com/label-suite/label-suite/issues/756)；email-celery-worker clarification Q9 |
 | 2026-11-29 | 申請重設密碼以 FastAPI `BackgroundTasks` 在回應送出之後發布一次 `.delay()`；寄送、重試與逾時仍全由 Celery 處理。[D8](#d8-非同步任務用-celery-加-redis) 不採用候選 D 的理由不受影響，因為 `BackgroundTasks` 只延後發布、不執行任務本體 | —（D8 原本沒有寫發布的時機） | [#724](https://github.com/label-suite/label-suite/issues/724)；reset-password clarification Q8 |
+| 2026-11-30 | 第二個有 task 的共用基礎建設 `app/scheduler/` 沿用 `include` 登記，做法仍適用：task 由 `app/worker.py` 的 `TASK_MODULES` 帶入，`app.core.celery_app` 仍不 import 任何 task。不同的是 `app/scheduler/` 不是入口套件，而是列在每條入口契約 `source_modules` 裡的非入口套件，另有契約 `Scheduler entry does not import modules`；D15 的落點因此改寫成「它自己的頂層套件」，入口套件與非入口套件兩種都可以（[D15](#d15-共用基礎建設的-celery-task-落在它自己的頂層套件)） | D15 只寫「落在它的入口套件」（「什麼情況要重新討論」第 1 條已觸發） | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler design D3、system-design T5 |

@@ -1,5 +1,5 @@
-# Production-tier orchestration: db (PostgreSQL), migrate, backend, redis, worker
-# and frontend (ADR-008 D1; backend-agent-rules B7; system-design D2, D4).
+# Production-tier orchestration: db (PostgreSQL), migrate, backend, redis, worker,
+# scheduler and frontend (ADR-008 D1, D11; backend-agent-rules B7; system-design D2, D4).
 #
 # A standalone file, not an overlay on docker-compose.yml: use it on its own,
 # `docker compose -f docker-compose.prod.yml up --build --wait --wait-timeout 300`.
@@ -9,8 +9,8 @@
 # on both files plus the compose smoke test in CI keep from drifting.
 #
 # Requires Docker Compose v2.20.0 or newer, for the same reason as the Lite file
-# (system-design D7). Both tiers run Redis and a Celery worker next to the backend
-# (email-celery-worker design D11).
+# (system-design D7). Both tiers run Redis, a Celery worker and the daily scheduler
+# next to the backend (email-celery-worker design D11; ADR-008 D11).
 #
 # POSTGRES_PASSWORD and AUTH_SECRET have no default: unset or empty makes Compose
 # fail interpolation before any container is created (system-design D4;
@@ -168,6 +168,44 @@ services:
     # (ADR-008 D10; architecture.mdx §部署與維運).
     stop_grace_period: 330s
 
+  # The daily scheduler: Celery beat on the backend image (ADR-008 D11; daily-scheduler
+  # design D1, D2). Exactly one per deployment - no replicas, and no other service runs
+  # beat or `worker -B` - so a scaled worker never triggers a daily job twice. It only
+  # publishes to Redis: no database, mail or sign-in settings. Its beat state (each
+  # job's last run) lives on its own named volume, so a restart after a missed
+  # trigger time catches up once. Beat connects to Redis at its first publish after
+  # starting; if that first connection fails, beat exits and Docker restarts it
+  # (unless-stopped). A publish that fails after the connection exists is only
+  # logged: that job is skipped for the day and runs again the next day.
+  scheduler:
+    <<: *backend-image
+    command: ["celery", "-A", "app.worker", "beat", "--schedule", "/app/beat/celerybeat-schedule"]
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      REDIS_URL: redis://redis:6379
+      # The UTC trigger time of every daily job; empty means 18:00. Passed to this
+      # service only.
+      DAILY_JOBS_UTC_TIME: ${DAILY_JOBS_UTC_TIME:-}
+    volumes:
+      - beat-state:/app/beat
+    healthcheck:
+      # Every beat tick touches this file and beat wakes at least once a minute, so
+      # a file older than 180 seconds means beat is stuck or gone. Healthy says
+      # nothing about whether a daily job succeeded.
+      test:
+        - CMD
+        - python
+        - -c
+        - import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime("/tmp/label-suite-beat.alive") < 180 else 1)
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+
   frontend:
     build:
       # The build context is the repository root, not frontend/
@@ -220,3 +258,6 @@ volumes:
   # The database files. `docker compose -f docker-compose.prod.yml down` keeps
   # it; adding -v removes it with the data.
   pg-data:
+  # The scheduler's beat state only, not part of the database backup. Losing it
+  # means the next start does not catch up a missed trigger time.
+  beat-state:

@@ -1,21 +1,42 @@
-"""The Celery worker's assembly point, the worker's counterpart of ``app.main``.
+"""The Celery worker's and the beat scheduler's assembly point, the counterpart of ``app.main``.
 
-Run it with ``celery -A app.worker worker -Q default,scoring``. Importing this module
-reads ``WorkerSettings`` from the environment (``load_settings``), so the worker needs
-the database, queue, mail and ``LOG_LEVEL`` settings only, never
-``CORS_ALLOWED_ORIGINS`` or ``AUTH_SECRET``; an invalid environment stops it with a
+Run the worker with ``celery -A app.worker worker -Q default,scoring`` and the daily
+scheduler with ``celery -A app.worker beat --schedule <state file>``. Importing this module
+reads ``WorkerSettings`` from the environment (``load_settings``), so both need the
+database, queue, mail, ``LOG_LEVEL`` and ``DAILY_JOBS_UTC_TIME`` settings only, never
+``CORS_ALLOWED_ORIGINS`` or ``AUTH_SECRET``; an invalid environment stops them with a
 ``ConfigError`` that names the variable. Task modules are listed in ``include`` as
 strings, so ``app.core`` never imports a task. Like ``app.main`` it is checked by every
 entry contract, so it never imports an entry's third-party package itself.
+
+A feature registers a daily job in two places here, and nowhere else: its task module in
+``TASK_MODULES`` and one ``DailyJob`` in ``DAILY_JOBS``. The task is named by string, so
+this module never imports a business module. Every daily job takes no argument, is
+idempotent, sets ``ignore_result=True`` and ends within 300 seconds.
 """
 
 from app.core.celery_app import LabelSuiteCelery, create_celery_app
+from app.core.clock import utc_now
 from app.core.config import WorkerSettings, load_settings
+from app.scheduler.beat import LabelSuiteScheduler
+from app.scheduler.jobs import DailyJob, build_beat_schedule
+from app.scheduler.observability import install_daily_job_log
 
-__all__ = ["TASK_MODULES", "celery_app"]
+__all__ = ["DAILY_JOBS", "TASK_MODULES", "celery_app"]
 
-TASK_MODULES = ["app.mail.tasks"]
+TASK_MODULES = ["app.mail.tasks", "app.scheduler.tasks"]
 """Modules whose tasks this worker runs; a new task module is registered here."""
 
-celery_app: LabelSuiteCelery = create_celery_app(load_settings(WorkerSettings))
+DAILY_JOBS: tuple[DailyJob, ...] = (
+    DailyJob(name="daily_heartbeat", task="app.scheduler.tasks.daily_heartbeat"),
+)
+"""The daily jobs beat triggers at ``DAILY_JOBS_UTC_TIME``, in registration order."""
+
+_settings = load_settings(WorkerSettings)
+celery_app: LabelSuiteCelery = create_celery_app(_settings)
 celery_app.conf.include = TASK_MODULES
+celery_app.conf.beat_schedule = build_beat_schedule(
+    DAILY_JOBS, _settings.daily_jobs_utc_time, utc_now
+)
+celery_app.conf.beat_scheduler = LabelSuiteScheduler
+install_daily_job_log(DAILY_JOBS)

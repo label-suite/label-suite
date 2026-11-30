@@ -24,6 +24,7 @@ from tests.unit.import_tree import (
     OIDC,
     ROUTER_MAIL,
     ROUTER_PROTECTED,
+    SCHEDULER_MODULES,
     append,
     build_tree,
     load_contracts,
@@ -48,6 +49,7 @@ EXPECTED_CONTRACTS = {
     ROUTER_PROTECTED,
     ROUTER_MAIL,
     MAIL_MODULES,
+    SCHEDULER_MODULES,
 }
 
 
@@ -283,3 +285,33 @@ def test_worker_assembly_importing_httpx_fails(tmp_path: Path) -> None:
 
     assert result.returncode != 0
     assert f"{HTTP_CLIENT} BROKEN" in result.stdout
+
+
+# --- the scheduler package contract (daily-scheduler design D3) -------------------------
+
+
+def test_scheduler_package_importing_a_module_fails(tmp_path: Path) -> None:
+    build_tree(tmp_path)
+    write(tmp_path, "app/scheduler/tasks.py", "from app.modules.health import repository\n")
+
+    result = run_lint_imports(tmp_path)
+
+    assert result.returncode != 0
+    assert f"{SCHEDULER_MODULES} BROKEN" in result.stdout
+
+
+def test_scheduler_package_reaching_a_module_through_a_relay_package_fails(
+    tmp_path: Path,
+) -> None:
+    build_tree(tmp_path)
+    write(tmp_path, "app/relay/__init__.py", "from app.modules.health import repository\n")
+    write(tmp_path, "app/scheduler/tasks.py", "import app.relay\n")
+
+    result = run_lint_imports(tmp_path)
+
+    assert result.returncode != 0
+    assert f"{SCHEDULER_MODULES} BROKEN" in result.stdout
+
+
+def test_the_real_backend_has_twelve_contracts() -> None:
+    assert len(load_contracts()) == 12

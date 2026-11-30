@@ -1,8 +1,9 @@
 """Worker and HTTP-client log output (email-celery-worker design D10).
 
 Spec ``server-logging``: "LOG_LEVEL 為 DEBUG 時也不輸出 HTTP 客戶端的標頭" (a real request
-through ``httpx`` and ``httpcore`` to a local stand-in server) and "worker 的紀錄與 API 用同一個
-格式" (the ``setup_logging`` signal is sent directly; no worker process is started).
+through ``httpx`` and ``httpcore`` to a local stand-in server), "worker 的紀錄與 API 用同一個
+格式" and "scheduler 的紀錄與 worker 用同一個格式" (the ``setup_logging`` signal is sent
+directly; no worker or beat process is started).
 """
 
 import io
@@ -20,6 +21,7 @@ from celery import signals
 from app.core.celery_app import create_celery_app
 from app.core.config import LogLevel, WorkerSettings
 from app.core.log_config import configure_logging, is_repo_handler
+from app.scheduler.beat import LabelSuiteScheduler
 
 LINE = re.compile(r"^timestamp=\S+Z level=INFO logger=\S+ traceId=- .*msg=.*$")
 
@@ -122,3 +124,48 @@ def test_worker_exception_records_carry_only_the_type(
     assert "excType=builtins.ValueError" in lines[0]
     assert "CANARY-exc" not in output
     assert "Traceback" not in output
+
+
+def test_scheduler_exception_records_carry_only_the_type(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    create_celery_app(_settings(tmp_path))
+    _send_setup_logging()
+
+    try:
+        raise ValueError("CANARY-beat")
+    except ValueError:
+        logging.getLogger("celery.beat").error("beat failed", exc_info=True)
+
+    output = capsys.readouterr().err
+    lines = [line for line in output.splitlines() if line]
+    assert len(lines) == 1
+    assert "logger=celery.beat " in lines[0]
+    assert "excType=builtins.ValueError" in lines[0]
+    assert "CANARY-beat" not in output
+    assert "Traceback" not in output
+
+
+def test_the_scheduler_follows_log_level(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    app = create_celery_app(_settings(tmp_path, "WARNING"))
+    app.conf.broker_url = "memory://"
+    _send_setup_logging()
+    scheduler = LabelSuiteScheduler(
+        app,
+        lazy=True,
+        schedule_filename=str(tmp_path / "beat"),
+        heartbeat_path=tmp_path / "alive",
+    )
+
+    scheduler.setup_schedule()
+    scheduler.close()
+    logging.getLogger("celery.beat").warning("beat warning")
+
+    lines = [line for line in capsys.readouterr().err.splitlines() if line]
+    assert not [line for line in lines if "level=INFO" in line]
+    (warning,) = [line for line in lines if "beat warning" in line]
+    assert re.match(
+        r"^timestamp=\S+Z level=WARNING logger=celery.beat traceId=- msg=beat warning$", warning
+    )

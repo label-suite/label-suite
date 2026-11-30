@@ -6,6 +6,7 @@ the environment at import time: ``create_app(None)`` does, through
 with no environment at all.
 """
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -61,6 +62,11 @@ The list order is the group order of the API docs. A new module adds its entry a
 chapter's position and is mounted with ``include_router(tags=["<module>"])``.
 """
 
+SCHEDULER_DISABLED_LINE = "scheduler=disabled reason=in_process_tasks hint=run_daily_jobs"
+"""The start-up ``WARNING`` when background tasks run in-process: nothing triggers daily jobs."""
+
+_log = logging.getLogger(__name__)
+
 CORS_ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
 CORS_ALLOWED_HEADERS = ["Content-Type", "Accept-Language", CORRELATION_ID_HEADER, CSRF_HEADER]
 CORS_EXPOSED_HEADERS = [CORRELATION_ID_HEADER]
@@ -97,6 +103,12 @@ def _attach_mail(app: FastAPI, settings: Settings) -> None:
     app.state.mail_service = MailService(settings, celery_app)
 
 
+def _flag_missing_scheduler(settings: Settings) -> None:
+    """Write the ``scheduler=disabled`` ``WARNING`` when background tasks run in-process."""
+    if settings.celery_task_always_eager:
+        _log.warning(SCHEDULER_DISABLED_LINE)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the API app.
 
@@ -107,6 +119,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         Configures the process-wide log output from ``LOG_LEVEL``
         (``configure_logging``) once the settings are valid; a repeated call
         replaces this repository's root handler rather than adding a second one.
+        When ``CELERY_TASK_ALWAYS_EAGER`` is true (local development and e2e, with
+        no queue and no beat), writes one ``WARNING``
+        ``scheduler=disabled reason=in_process_tasks hint=run_daily_jobs``: daily jobs
+        are not triggered there and run only through ``app.scripts.run_daily_jobs``.
         Resolves ``AUTH_SECRET`` (``resolve_auth_secret``): on the Lite tier
         without it, reads or creates ``auth_secret`` next to the SQLite file.
         Derives the purpose keys from it into ``app.state.token_keys`` and puts the
@@ -139,6 +155,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """
     loaded = settings if settings is not None else load_settings(Settings)
     configure_logging(loaded)
+    _flag_missing_scheduler(loaded)
     # Before any component is built, so every later reader sees the final secret.
     auth_secret = resolve_auth_secret(loaded)
     resolved = loaded.model_copy(update={"auth_secret": auth_secret})

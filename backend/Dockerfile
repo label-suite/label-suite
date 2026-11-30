@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# Backend image. One image serves the API, the one-off migration service and,
-# later, the Celery worker (ADR-008 D2). Two stages, so the runtime layer carries
+# Backend image. One image serves the API, the one-off migration service, the
+# Celery worker and the Celery beat scheduler (ADR-008 D2, D11). Two stages, so the runtime layer carries
 # neither uv nor any build cache (system-design component list, this file's row).
 
 # --- builder: turn the locked dependencies into a standalone virtualenv --------
@@ -34,12 +34,13 @@ ENV PATH=/opt/venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app
 
-# The process never runs as root. /app/data is created here and owned by the app
-# user so that the Lite-tier named volume mounted there inherits that ownership
-# and SQLite can write to it (system-design D3).
+# The process never runs as root. /app/data and /app/beat are created here and
+# owned by the app user so that the named volumes mounted there inherit that
+# ownership: SQLite writes its file to /app/data (system-design D3) and the
+# scheduler its beat state to /app/beat (daily-scheduler design D2).
 RUN groupadd --gid 10001 app \
     && useradd --uid 10001 --gid 10001 --home-dir /home/app --create-home app \
-    && install -d -o app -g app /app/data
+    && install -d -o app -g app /app/data /app/beat
 
 COPY --from=builder /opt/venv /opt/venv
 
