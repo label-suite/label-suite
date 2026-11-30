@@ -34,6 +34,8 @@ async def _signed_in(client: httpx.AsyncClient) -> Browser:
 async def test_signing_out_ends_only_this_device(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-05-S01][01-05-S02] Signing out ends only this device."""
+
     user = await add_user(account_db)
     device_a = await _signed_in(client)
     device_b = await _signed_in(client)

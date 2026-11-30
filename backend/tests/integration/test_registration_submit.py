@@ -67,6 +67,8 @@ async def test_an_accepted_submission_returns_only_the_normalised_email(
 async def test_submitting_twice_creates_no_account(
     registration_client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-02-S17] Submitting twice creates no account."""
+
     first = await registration_client.post(REGISTRATIONS_PATH, json=BODY)
     second = await registration_client.post(REGISTRATIONS_PATH, json=BODY)
 
@@ -202,6 +204,8 @@ async def test_without_mail_every_parseable_submission_gets_409(
     unsent_links: pytest.LogCaptureFixture,
     body: dict[str, str],
 ) -> None:
+    """[01-02-S38] Without mail every parseable submission gets 409."""
+
     response = await client.post(REGISTRATIONS_PATH, json=body)
 
     assert response.status_code == 409

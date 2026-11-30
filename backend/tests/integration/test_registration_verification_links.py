@@ -73,6 +73,8 @@ def _unusable(response: httpx.Response) -> None:
 async def test_a_second_post_of_the_same_link_is_unusable_and_replays_no_session(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
+    """[01-02-S55] A second post of the same link is unusable and replays no session."""
+
     token = await submitted_token(registration_client, publish, NEW_EMAIL)
 
     first = await _verify(registration_client, token)
@@ -86,6 +88,8 @@ async def test_a_second_post_of_the_same_link_is_unusable_and_replays_no_session
 async def test_a_resubmission_leaves_only_the_newest_link_usable(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
+    """[01-02-S56] A resubmission leaves only the newest link usable."""
+
     older = await submitted_token(registration_client, publish, NEW_EMAIL)
     newer = await submitted_token(registration_client, publish, NEW_EMAIL)
 
@@ -101,6 +105,8 @@ async def test_a_resubmission_leaves_only_the_newest_link_usable(
 async def test_once_the_account_exists_no_other_link_for_the_email_works(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
+    """[01-02-S57] Once the account exists no other link for the email works."""
+
     token = await submitted_token(registration_client, publish, NEW_EMAIL)
     assert (await _verify(registration_client, token)).status_code == 201
     # The existing-account mail carries no link, so plant an open row with a known token.
@@ -202,6 +208,8 @@ async def test_a_refused_resubmission_leaves_the_older_link_unusable(
 async def test_a_new_account_replaces_this_devices_session_only(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
+    """[01-02-S61] A new account replaces this device's session only."""
+
     account_a = await add_user(account_db, email="a@example.com")
     device_x, device_y = Browser(registration_client), Browser(registration_client)
     assert (await device_x.sign_in("a@example.com")).status_code == 201

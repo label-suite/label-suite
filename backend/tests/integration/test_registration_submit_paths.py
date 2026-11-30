@@ -53,6 +53,8 @@ async def _post(http: httpx.AsyncClient, email: str, **headers: str) -> httpx.Re
 async def test_both_paths_answer_the_same_bytes_and_do_the_same_work(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
+    """[01-02-S16] Both paths answer the same bytes and do the same work."""
+
     await add_user(account_db, email=TAKEN)
 
     taken = await _post(registration_client, TAKEN)
@@ -74,6 +76,8 @@ async def test_an_inactive_or_google_only_account_gets_the_existing_account_mail
     publish: PublishSpy,
     state: str,
 ) -> None:
+    """[01-02-S46][01-02-S47] An inactive or Google-only account gets the existing-account mail."""
+
     await add_user(
         account_db,
         email=TAKEN,
@@ -107,6 +111,8 @@ def _chinese_first(text: str, chinese: str, english: str) -> bool:
 async def test_the_verification_mail_is_bilingual_whatever_the_page_language(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
+    """[01-02-S48] The verification mail is bilingual whatever the page language."""
+
     await _post(registration_client, FRESH, **{"Accept-Language": "en"})
 
     [mail] = queued_mails(publish)
@@ -125,6 +131,8 @@ async def test_the_verification_mail_is_bilingual_whatever_the_page_language(
 async def test_the_existing_account_mail_is_bilingual_with_only_the_forgot_password_link(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
+    """[01-02-S49] The existing account mail is bilingual with only the forgot password link."""
+
     await add_user(account_db, email=TAKEN, name="帳號本人")
 
     await _post(registration_client, TAKEN, **{"Accept-Language": "zh-TW"})
@@ -173,6 +181,8 @@ async def test_a_trailing_slash_on_the_public_address_is_dropped_in_the_link(
 async def test_the_sixth_submission_within_the_hour_is_answered_but_not_mailed(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
+    """[01-02-S44] The sixth submission within the hour is answered but not mailed."""
+
     accepted = [await _post(registration_client, FRESH) for _ in range(5)]
 
     sixth = await _post(registration_client, FRESH)
@@ -186,6 +196,8 @@ async def test_the_sixth_submission_within_the_hour_is_answered_but_not_mailed(
 async def test_over_the_limit_both_paths_still_look_the_same(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
+    """[01-02-S45] Over the limit both paths still look the same."""
+
     await add_user(account_db, email=TAKEN)
     for _ in range(5):
         await _post(registration_client, TAKEN)

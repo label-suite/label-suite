@@ -105,6 +105,8 @@ async def test_requesting_again_makes_the_first_mails_link_unusable(
 async def test_an_invitee_who_resets_has_set_a_password_and_the_invite_link_dies(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
+    """[01-03-S46] An invitee who resets has set a password and the invite link dies."""
+
     invitee = await add_user(account_db, email=OWNER, plain=None)
     invite = await add_password_link(account_db, invitee, purpose="invite")
 

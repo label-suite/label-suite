@@ -62,6 +62,8 @@ def _unusable(response: httpx.Response, message: str = UNUSABLE_ZH) -> None:
 async def test_a_usable_link_creates_the_account_and_answers_201(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
+    """[01-02-S18] A usable link creates the account and answers 201."""
+
     token = await submitted_token(registration_client, publish, " User@Example.com ")
     assert await user_count(account_db) == 0
 
@@ -106,6 +108,8 @@ async def test_a_usable_link_creates_the_account_and_answers_201(
 async def test_verification_sets_the_same_three_cookies_as_signing_in(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
+    """[01-02-S19] Verification sets the same three cookies as signing in."""
+
     await add_user(account_db, email="someone@example.com")
     signed_in = await Browser(registration_client).sign_in("someone@example.com")
     token = await submitted_token(registration_client, publish, NEW_EMAIL)
@@ -152,6 +156,8 @@ async def test_a_mailed_link_still_works_after_the_mail_service_is_removed(
     publish: PublishSpy,
     tmp_path: Path,
 ) -> None:
+    """[01-02-S41] A mailed link still works after the mail service is removed."""
+
     token = await submitted_token(registration_client, publish, NEW_EMAIL)
     restarted = create_app(make_test_settings(tmp_path))
     assert not restarted.state.settings.mail_configured()
@@ -170,6 +176,8 @@ async def test_a_mailed_link_still_works_after_the_mail_service_is_removed(
 async def test_every_unusable_link_answers_the_same_bytes(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
+    """[01-02-S20] Every unusable link answers the same bytes."""
+
     used = await submitted_token(registration_client, publish, "used@example.com")
     assert (await _verify(registration_client, used)).status_code == 201
     invalidated = await submitted_token(registration_client, publish, "again@example.com")
@@ -204,6 +212,8 @@ async def test_the_unusable_message_follows_the_request_language(
 async def test_a_link_whose_email_got_an_account_meanwhile_is_unusable(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
+    """[01-02-S58] A link whose email got an account meanwhile is unusable."""
+
     token = await submitted_token(registration_client, publish, NEW_EMAIL)
     existing = await add_user(account_db, email=NEW_EMAIL, name="被邀請的人")
 

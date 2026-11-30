@@ -97,6 +97,8 @@ async def test_a_deactivated_account_cannot_refresh(
 async def test_an_invalid_token_is_refused_twenty_times_without_a_lockout(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-05-S47] An invalid token is refused twenty times without a lockout."""
+
     headers = {"Cookie": f"{REFRESH_COOKIE}=no-such-token"}
 
     codes = {_code(await client.post(REFRESH, json={}, headers=headers)) for _ in range(20)}
@@ -107,6 +109,8 @@ async def test_an_invalid_token_is_refused_twenty_times_without_a_lockout(
 async def test_the_absolute_limit_expires_the_session(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-05-S06][01-05-S37] The absolute limit expires the session."""
+
     user = await add_user(account_db)
     browser = await _signed_in(client)
     await _shift(account_db, user, started=timedelta(days=90), idle=timedelta(minutes=1))
@@ -123,6 +127,8 @@ async def test_the_absolute_limit_expires_the_session(
 async def test_seven_days_idle_expires_the_session(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-05-S07][01-05-S37] Seven days idle expires the session."""
+
     user = await add_user(account_db)
     browser = await _signed_in(client)
     await _shift(account_db, user, started=timedelta(days=8), idle=timedelta(days=7, minutes=1))
@@ -137,6 +143,8 @@ async def test_seven_days_idle_expires_the_session(
 async def test_daily_use_keeps_the_session_alive_on_day_ten(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-05-S08] Daily use keeps the session alive on day ten."""
+
     user = await add_user(account_db)
     browser = await _signed_in(client)
     await _shift(account_db, user, started=timedelta(days=10), idle=timedelta(days=1))
@@ -148,6 +156,8 @@ async def test_daily_use_keeps_the_session_alive_on_day_ten(
 async def test_extending_never_passes_the_absolute_limit(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-05-S09] Extending never passes the absolute limit."""
+
     user = await add_user(account_db)
     browser = await _signed_in(client)
     await _shift(account_db, user, started=timedelta(days=89), idle=timedelta(days=1))
@@ -185,6 +195,8 @@ async def test_two_tabs_refreshing_together_share_one_session(
 async def test_a_third_use_within_the_grace_conflicts_without_touching_cookies(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-05-S25] A third use within the grace conflicts without touching cookies."""
+
     user = await add_user(account_db)
     tab = await _signed_in(client)
     other_device = await _signed_in(client)
@@ -207,6 +219,8 @@ async def test_a_third_use_within_the_grace_conflicts_without_touching_cookies(
 async def test_reuse_outside_the_grace_signs_every_device_out(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-05-S26] Reuse outside the grace signs every device out."""
+
     user = await add_user(account_db)
     device_a = await _signed_in(client)
     device_b = await _signed_in(client)
