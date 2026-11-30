@@ -954,7 +954,7 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 | 寄信入口的錯誤都沒有文字（`args` 是空的），丟出時 `from None`，Celery 的 `Retry in 60s: <exc>` 與失敗紀錄因此印不出內容；排入時與每次重試重新排入時都帶 `argsrepr="()"`、`kwargsrepr="{redacted}"`（常數 `ARGS_REPR`、`KWARGS_REPR` 只定義在 `app/mail/tasks.py`；Celery 的 `retry` 不會沿用第一次的值，所以重試要自己再帶），worker 的收件紀錄、事件與 log 看不到參數，`inspect active`、`scheduled`、`reserved` 讀原始參數，仍會印出；能下 inspect 的人本來就讀得到 Redis，而 Redis 不對外發布埠；`ignore_result=True`，result backend 不存寄信資料 | `app/mail/errors.py`、`MailService.enqueue`、`send_mail` |
 | `REDIS_URL` 可能帶帳密，不出現在設定的 `repr` | `WorkerSettings` |
 | worker 不裝 Celery 自己的 handler（`worker_hijack_root_logger=False`），`setup_logging` signal 改呼叫 `configure_logging`，worker 的紀錄和 API 一樣是一行 `key=value`、`traceId=-` | `create_celery_app` |
-| 每日工作的紀錄只寫 `dailyJob`、`outcome`、`durationMs`、`attempt`／`attempts` 與 `excType`，不寫 task 的參數、結果、設定值與堆疊；Celery 自己對已登記每日工作寫的失敗、重試（`celery.app.trace`）與 beat 的送出失敗（`celery.beat` 的 `Message Error`）由 logging filter 改寫成只剩例外型別、去掉 `exc_info`；`run_daily_jobs` 的錯誤不回顯使用者輸入的參數與名稱 | `install_daily_job_log`、`run_daily_jobs` |
+| 每日工作的紀錄只寫 `dailyJob`、`outcome`、`durationMs`、`attempt`／`attempts` 與 `excType`，不寫 task 的參數、結果、設定值與堆疊；Celery 自己對已登記每日工作寫的失敗、重試（`celery.app.trace`）與 beat 的送出失敗（`celery.beat` 的 `Message Error`）由 logging filter 改寫成只剩例外型別、去掉 `exc_info`，成功紀錄只留耗時、去掉回傳值；`run_daily_jobs` 的錯誤不回顯使用者輸入的參數與名稱 | `install_daily_job_log`、`run_daily_jobs` |
 | `AUTH_SECRET` 只記來源與路徑，不記值、長度或雜湊；Google 交換或驗證失敗時丟出的錯誤不串接原例外，Google 的回應不會進 log | `resolve_auth_secret`、`GoogleOidcClient.exchange` |
 | engine 一律 `hide_parameters=True`，SQL 參數不會出現在例外訊息或 SQL echo | `db.create_engine` |
 | 設定錯誤只寫變數名與原因，不寫設定值；原本的 `ValidationError` 以 `from None` 丟掉 | `config.load_settings` |

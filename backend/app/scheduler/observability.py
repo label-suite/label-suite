@@ -15,7 +15,8 @@ It also hangs one filter on the ``celery.app.trace`` and ``celery.beat`` loggers
 writes a daily job's failure (``raised unexpected: <repr>`` with the traceback attached),
 its retry (``retry: <reason>``) and beat's publish failure (``Message Error: <exc>`` with
 the stack and the traceback) itself; the filter rewrites each of those records so that
-only the exception type is left, and drops the attached exception info. Celery's records
+only the exception type is left, and drops the attached exception info. Celery's
+success record of a daily job keeps its runtime but loses the return value. Celery's records
 for other tasks are left as they are. Every entry beat publishes is a daily job, so every
 ``Message Error`` record is rewritten.
 """
@@ -123,6 +124,14 @@ class _DailyJobLog:
             return True
         context = record.args
         if not isinstance(context, Mapping) or context.get("name") not in self.names:
+            return True
+        if "exc" not in context:
+            # The success record: keep it, without the task's return value.
+            if "return_value" in context:
+                runtime = context.get("runtime", _NO_TYPE)
+                self._rewrite(
+                    record, f"Task {context['name']}[{context.get('id')}] succeeded in {runtime}s"
+                )
             return True
         task_id = str(context.get("id", _NO_TYPE))
         stashed_id, exc_type = getattr(self.last_exc, "pair", (None, None))

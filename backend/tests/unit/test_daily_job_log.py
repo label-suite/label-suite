@@ -169,6 +169,20 @@ def test_celery_trace_records_of_a_daily_job_keep_only_the_exception_type(
         assert canary not in caplog.text
 
 
+def test_celery_success_record_of_a_daily_job_is_left_as_success(
+    app: LabelSuiteCelery, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+
+    run(app, DAILY_HEARTBEAT_TASK_NAME)
+
+    trace = [r.getMessage() for r in caplog.records if r.name == "celery.app.trace"]
+    assert len(trace) == 1
+    assert " succeeded in " in trace[0]
+    assert "retry" not in trace[0]
+    assert "excType" not in trace[0]
+
+
 def test_celery_trace_records_of_other_tasks_are_left_alone(
     app: LabelSuiteCelery, caplog: pytest.LogCaptureFixture
 ) -> None:

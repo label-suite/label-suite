@@ -41,7 +41,8 @@ EXIT_FAILED = 1
 EXIT_REFUSED = 2
 _PROG = "run_daily_jobs"
 
-_log = logging.getLogger(__name__)
+# A fixed name: run as ``python -m``, this module's __name__ is "__main__".
+_log = logging.getLogger("app.scripts.run_daily_jobs")
 
 
 class _Refused(Exception):
