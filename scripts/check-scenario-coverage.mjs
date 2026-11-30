@@ -7,6 +7,9 @@
 //     [--issues <file> | --offline]
 //     [--json]
 //     [--check-input]
+//     [--expand]
+//     [--page <NN-NN[,NN-NN...]>]
+//     [--kind <KIND[,KIND...]>]
 //
 // Reads every spec page under <root>/docs/specs whose acceptance table has an ID
 // column, scans the four test locations of testing-agent-rules T1 for tags of the
@@ -22,12 +25,20 @@
 // state other than a missing issue is reported as UNDETERMINED, never as a valid
 // exemption.
 //
+// The text report folds the UNMATCHED findings of each page into one line
+// ("UNMATCHED <page>  <n> of <total>  S01–S20, S25"); --expand lists them one
+// per line. --page keeps only those pages' summaries and findings, --kind only
+// those kinds of finding; with either, the last line reads "N finding(s) shown
+// of M". --json never folds, applies the same filters and adds totalFindings,
+// the count before filtering.
+//
 // --check-input only reads and validates the inputs (spec IDs, ledger, test
 // locations) and prints "check-scenario-coverage: inputs OK"; it asks about no
-// issue.
+// issue, and well-formed --page and --kind values have no effect on it.
 //
 // Exit codes: 0 the report was printed, whatever it found, or --check-input
-// passed; 2 usage error or an input that is missing or cannot be read. Findings
+// passed; 2 usage error (including a --page or --kind value that cannot be
+// used) or an input that is missing or cannot be read. Findings and filters
 // never change the exit code: this is a report, not a gate.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -74,22 +85,48 @@ const GH_TIMEOUT_MS = 15_000;
 
 const BANNER = "check-scenario-coverage: report only, findings do not fail the run";
 
+/** Every kind of finding classify() can produce; --kind accepts only these. */
+export const KINDS = [
+  "UNMATCHED",
+  "UNKNOWN_ID",
+  "MALFORMED",
+  "NO_OWNER",
+  "OWNER_UNTAGGED",
+  "OWNER_NOT_NEEDED",
+  "EXPIRED",
+  "ISSUE_MISSING",
+  "UNDETERMINED",
+  "LEDGER_UNKNOWN_ID",
+  "EXEMPT_WITH_TESTS",
+];
+const PAGE_RE = /^\d{2}-\d{2}$/;
+
 /** A usage error or an input that cannot be read; main() turns it into exit code 2. */
 export class InputError extends Error {}
 
-const FLAGS = ["--offline", "--json", "--check-input"];
-const VALUED = ["--root", "--ledger", "--issues"];
+const FLAGS = {
+  "--offline": "offline",
+  "--json": "json",
+  "--check-input": "checkInput",
+  "--expand": "expand",
+};
+const VALUED = ["--root", "--ledger", "--issues", "--page", "--kind"];
 
-/** Parse argv; throw InputError on an unknown option, a missing value or a conflict. */
+/**
+ * Parse argv; throw InputError on an unknown option, a missing value, a
+ * conflict, a --page entry that is not NN-NN or a --kind entry that is not a
+ * known kind. --page and --kind come back as arrays. Whether a --page entry is
+ * a page with an ID column is only known once the specs are read; see
+ * checkCoverage().
+ */
 export function parseArgs(argv) {
-  const options = { offline: false, json: false, checkInput: false };
+  const options = { offline: false, json: false, checkInput: false, expand: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     // A lone "--" is what pnpm may forward before the script's own options.
     if (arg === "--") continue;
-    if (FLAGS.includes(arg)) {
-      options[{ "--offline": "offline", "--json": "json", "--check-input": "checkInput" }[arg]] =
-        true;
+    if (Object.hasOwn(FLAGS, arg)) {
+      options[FLAGS[arg]] = true;
     } else if (VALUED.includes(arg)) {
       const value = argv[i + 1];
       if (value === undefined || value.startsWith("--"))
@@ -102,6 +139,17 @@ export function parseArgs(argv) {
   }
   if (options.offline && options.issues !== undefined)
     throw new InputError("--issues and --offline cannot be used together");
+  if (options.page !== undefined) {
+    options.page = options.page.split(",");
+    for (const page of options.page)
+      if (!PAGE_RE.test(page)) throw new InputError(`--page: "${page}" is not NN-NN`);
+  }
+  if (options.kind !== undefined) {
+    options.kind = options.kind.split(",");
+    for (const kind of options.kind)
+      if (!KINDS.includes(kind))
+        throw new InputError(`--kind: ${kind} is not a known kind (one of ${KINDS.join(", ")})`);
+  }
   return options;
 }
 
@@ -432,30 +480,114 @@ export function classify(pages, scan, entries, issues) {
 
 /**
  * Read every input under options.root and classify. options.resolver answers
- * issue states (default: GhIssueResolver). Throws InputError on a broken input.
+ * issue states (default: GhIssueResolver). options.pages, when given, lists the
+ * pages a --page filter asked for; each must be a page with an ID column, which
+ * is checked right after the specs are read, before any issue is asked about.
+ * Throws InputError on a broken input or such a page.
  */
-export function checkCoverage({ root = process.cwd(), ledger, resolver = new GhIssueResolver() }) {
+export function checkCoverage({
+  root = process.cwd(),
+  ledger,
+  resolver = new GhIssueResolver(),
+  pages: wanted,
+}) {
   const absRoot = resolve(root);
   const pages = readSpecIds(absRoot);
+  for (const page of wanted ?? [])
+    if (!pages.some((p) => p.page === page))
+      throw new InputError(`--page: ${page} is not a spec page with an ID column`);
   const scan = scanTestTags(absRoot);
   const entries = readLedger(ledger ?? join(absRoot, "scenario-ledger.json"));
   const numbers = entries.filter((e) => e.status !== undefined).map((e) => e.issue);
   return classify(pages, scan, entries, resolveIssues(numbers, resolver));
 }
 
-/** The text report: banner, one summary line per page, one line per finding, count. */
-export function formatText(result) {
+/**
+ * The page a finding belongs to, or null when none can be read. A finding with
+ * an ID (LEDGER_UNKNOWN_ID included) belongs to its ID's page; UNKNOWN_ID and
+ * MALFORMED to the NN-NN page their written tag starts with.
+ */
+function findingPage(finding) {
+  const text = finding.id ?? finding.detail;
+  return /^\[?(\d{2}-\d{2})-/.exec(text)?.[1] ?? null;
+}
+
+/**
+ * Narrow a classify() result to view.page (summaries and findings) and
+ * view.kind (findings only); either may be undefined for no filter. A finding
+ * whose page cannot be read is kept by any --page filter, so a broken tag is
+ * never hidden. Pure. Returns { pages, findings, totalFindings }, where
+ * totalFindings is the count before filtering.
+ */
+export function filterResult(result, view = {}) {
+  const { page, kind } = view;
+  const pages = page ? result.pages.filter((p) => page.includes(p.page)) : result.pages;
+  const findings = result.findings.filter((f) => {
+    if (kind && !kind.includes(f.kind)) return false;
+    if (!page) return true;
+    const owner = findingPage(f);
+    return owner === null || page.includes(owner);
+  });
+  return { pages, findings, totalFindings: result.findings.length };
+}
+
+/** Sort Scenario IDs by number and join consecutive runs: "S01–S20, S25". */
+function compressIds(ids) {
+  const sorted = ids
+    .map((id) => ({
+      number: parseScenarioId(id).number,
+      written: id.slice(id.lastIndexOf("-") + 1),
+    }))
+    .sort((a, b) => a.number - b.number);
+  const runs = [];
+  for (const id of sorted) {
+    const last = runs.at(-1);
+    if (last && id.number === last.to.number + 1) last.to = id;
+    else runs.push({ from: id, to: id });
+  }
+  return runs
+    .map(({ from, to }) => (from === to ? from.written : `${from.written}–${to.written}`))
+    .join(", ");
+}
+
+/**
+ * The text report: banner, one summary line per page, one line per finding,
+ * count. Unless options.expand is set, the UNMATCHED findings of a page share
+ * one line, printed where the page's first UNMATCHED would be. options.filtered
+ * turns the last line into "N finding(s) shown of M", with M taken from
+ * result.totalFindings. The count is always one per finding, folded or not.
+ */
+export function formatText(result, { expand = false, filtered = false } = {}) {
   const lines = [BANNER];
   for (const p of result.pages) {
     lines.push(
       `${p.page}  ${p.total} scenarios  covered ${p.covered}  partial ${p.partial}  exempt ${p.exempt}  unmatched ${p.unmatched}  undetermined ${p.undetermined}`,
     );
   }
+  const unmatchedByPage = new Map();
+  if (!expand)
+    for (const f of result.findings) {
+      if (f.kind !== "UNMATCHED") continue;
+      const page = findingPage(f);
+      if (!unmatchedByPage.has(page)) unmatchedByPage.set(page, []);
+      unmatchedByPage.get(page).push(f.id);
+    }
+  const folded = new Set();
   for (const f of result.findings) {
+    if (!expand && f.kind === "UNMATCHED") {
+      const page = findingPage(f);
+      if (folded.has(page)) continue;
+      folded.add(page);
+      const ids = unmatchedByPage.get(page);
+      const total = result.pages.find((p) => p.page === page)?.total ?? ids.length;
+      lines.push(`${f.kind.padEnd(19)}${page}  ${ids.length} of ${total}  ${compressIds(ids)}`);
+      continue;
+    }
     const subject = f.id ?? `${f.file}:${f.line}`;
     lines.push(`${f.kind.padEnd(19)}${subject}  ${f.detail}`);
   }
-  lines.push(`check-scenario-coverage: ${result.findings.length} finding(s)`);
+  const count = `check-scenario-coverage: ${result.findings.length} finding(s)`;
+  lines.push(filtered ? `${count} shown of ${result.totalFindings}` : count);
   return `${lines.join("\n")}\n`;
 }
 
@@ -482,8 +614,16 @@ export function main(
       stdout.write("check-scenario-coverage: inputs OK\n");
       return 0;
     }
-    const result = checkCoverage({ root, ledger, resolver });
-    stdout.write(options.json ? `${JSON.stringify(result, null, 2)}\n` : formatText(result));
+    const result = filterResult(checkCoverage({ root, ledger, resolver, pages: options.page }), {
+      page: options.page,
+      kind: options.kind,
+    });
+    const filtered = options.page !== undefined || options.kind !== undefined;
+    stdout.write(
+      options.json
+        ? `${JSON.stringify(result, null, 2)}\n`
+        : formatText(result, { expand: options.expand, filtered }),
+    );
     return 0;
   } catch (err) {
     if (!(err instanceof InputError)) throw err;
