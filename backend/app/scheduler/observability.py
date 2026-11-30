@@ -15,7 +15,10 @@ It also hangs one filter on the ``celery.app.trace`` and ``celery.beat`` loggers
 writes a daily job's failure (``raised unexpected: <repr>`` with the traceback attached),
 its retry (``retry: <reason>``) and beat's publish failure (``Message Error: <exc>`` with
 the stack and the traceback) itself; the filter rewrites each of those records so that
-only the exception type is left, and drops the attached exception info. Celery's
+only the exception type is left, and drops the attached exception info. On ``celery.beat``
+it does the same for every record that carries an exception, attached or as an argument,
+such as ``beat: Connection error: <exc>`` (whose text names the broker host and port)
+and ``beat raised exception``. Celery's
 success record of a daily job keeps its runtime but loses the return value. Celery's records
 for other tasks are left as they are. Every entry beat publishes is a daily job, so every
 ``Message Error`` record is rewritten.
@@ -38,7 +41,7 @@ LOGGER_NAME = "app.scheduler"
 
 _FILTERED_LOGGERS = ("celery.app.trace", "celery.beat")
 _RECEIVER_ID = "label-suite-daily-job-log"
-_BEAT_PUBLISH_FAILURE = "Message Error"
+_BEAT_FAILURES = ("Message Error", "beat: Connection error", "beat raised exception")
 _NO_TYPE = "-"
 
 _log = logging.getLogger(LOGGER_NAME)
@@ -118,9 +121,7 @@ class _DailyJobLog:
     def filter(self, record: logging.LogRecord) -> bool:
         """Rewrite Celery's record of a daily job to hold only the exception type; keep it."""
         if record.name == "celery.beat":
-            if isinstance(record.msg, str) and record.msg.startswith(_BEAT_PUBLISH_FAILURE):
-                failure = _type_name(record.exc_info[0] if record.exc_info else None)
-                self._rewrite(record, f"{_BEAT_PUBLISH_FAILURE}: excType={failure}")
+            self._filter_beat(record)
             return True
         context = record.args
         if not isinstance(context, Mapping) or context.get("name") not in self.names:
@@ -140,6 +141,25 @@ class _DailyJobLog:
         what = context.get("description", "retry")
         self._rewrite(record, f"Task {context['name']}[{task_id}] {what}: excType={exc_type}")
         return True
+
+    def _filter_beat(self, record: logging.LogRecord) -> None:
+        """Reduce a beat record that carries an exception to its label and the exception type.
+
+        Beat's records carry the exception either attached (``exc_info``) or as a format
+        argument (``beat: Connection error: <exc>``, whose text names the broker host and
+        port). The label is the message up to its first placeholder.
+        """
+        message = record.msg if isinstance(record.msg, str) else ""
+        args = record.args if isinstance(record.args, tuple) else ()
+        argument = next((arg for arg in args if isinstance(arg, BaseException)), None)
+        if not record.exc_info and argument is None and not message.startswith(_BEAT_FAILURES):
+            return
+        if record.exc_info and record.exc_info[0] is not None:
+            exc_type: type[BaseException] | None = record.exc_info[0]
+        else:
+            exc_type = type(argument) if argument is not None else None
+        label = message.split("%", 1)[0].rstrip(" :.\n") or "beat"
+        self._rewrite(record, f"{label}: excType={_type_name(exc_type)}")
 
     @staticmethod
     def _rewrite(record: logging.LogRecord, message: str) -> None:

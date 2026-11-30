@@ -150,8 +150,10 @@ services:
   # beat or `worker -B` - so a scaled worker never triggers a daily job twice. It only
   # publishes to Redis: no database, mail or sign-in settings. Its beat state (each
   # job's last run) lives on its own named volume, so a restart after a missed
-  # trigger time catches up once. Restarted by Docker when it exits on its own, for
-  # example when Redis is unreachable at the trigger time.
+  # trigger time catches up once. Beat connects to Redis at its first publish after
+  # starting; if that first connection fails, beat exits and Docker restarts it
+  # (unless-stopped). A publish that fails after the connection exists is only
+  # logged: that job is skipped for the day and runs again the next day.
   scheduler:
     <<: *backend-image
     command: ["celery", "-A", "app.worker", "beat", "--schedule", "/app/beat/celerybeat-schedule"]

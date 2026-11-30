@@ -230,6 +230,74 @@ def test_a_failed_beat_publish_keeps_only_the_exception_type(
         assert canary not in caplog.text
 
 
+def test_an_unreachable_broker_at_the_trigger_time_logs_no_address(
+    output: io.StringIO, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    beat_app = create_celery_app(_settings(tmp_path))
+    beat_app.conf.broker_connection_max_retries = 1
+    _register(beat_app)
+    install_daily_job_log(JOBS)
+    beat_app.conf.beat_schedule = build_beat_schedule(JOBS[1:2], time(3, 0), fake_utc_now)
+    set_fake_now(datetime(2026, 3, 10, 2, 59, tzinfo=UTC))
+    scheduler = LabelSuiteScheduler(
+        beat_app, lazy=True, schedule_filename=str(tmp_path / "beat"), heartbeat_path=tmp_path / "a"
+    )
+    scheduler.setup_schedule()
+    caplog.set_level(logging.INFO)
+    set_fake_now(datetime(2026, 3, 10, 3, 0, tzinfo=UTC))
+    try:
+        with pytest.raises(Exception, match=".") as raised:
+            scheduler.tick()
+    finally:
+        scheduler.close()
+
+    connection = [
+        line for line in lines_with(output, "logger=celery.beat") if "Connection error" in line
+    ]
+    assert len(connection) >= 1
+    assert all("excType=" in line for line in connection)
+    for leak in ("127.0.0.1:1", "127.0.0.1", "Traceback", "Connection refused"):
+        assert leak not in output.getvalue()
+        assert leak not in caplog.text
+    assert type(raised.value).__name__ == "OperationalError"
+
+
+@pytest.mark.parametrize(
+    ("message", "args", "label"),
+    [
+        (
+            "beat raised exception %s: %r",
+            (ValueError, ValueError("CANARY-raised")),
+            "beat raised exception",
+        ),
+        (
+            "Removing corrupted schedule file %r: %r",
+            ("/CANARY/file", ValueError("CANARY-x")),
+            "Removing corrupted schedule file",
+        ),
+    ],
+)
+def test_beat_records_with_an_exception_keep_only_its_type(
+    app: LabelSuiteCelery, output: io.StringIO, message: str, args: tuple[object, ...], label: str
+) -> None:
+    try:
+        raise ValueError("CANARY-attached")
+    except ValueError:
+        logging.getLogger("celery.beat").critical(message, *args, exc_info=True)
+
+    (line,) = lines_with(output, "logger=celery.beat")
+    assert line.endswith(f"msg={label}: excType=builtins.ValueError")
+    assert "CANARY" not in output.getvalue()
+    assert "Traceback" not in output.getvalue()
+
+
+def test_plain_beat_records_are_left_alone(app: LabelSuiteCelery, output: io.StringIO) -> None:
+    logging.getLogger("celery.beat").info("beat: Starting...")
+
+    (line,) = lines_with(output, "logger=celery.beat")
+    assert line.endswith("msg=beat: Starting...")
+
+
 # --- 一支每日工作失敗不影響其他每日工作 -------------------------------------------------------
 
 

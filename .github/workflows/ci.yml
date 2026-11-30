@@ -845,8 +845,9 @@ jobs:
       # production worker mounts no named volume. Both tiers run one scheduler
       # (daily-scheduler design D1, D2, D10): the backend image running beat, waiting
       # for redis only, with exactly LOG_LEVEL, REDIS_URL and DAILY_JOBS_UTC_TIME,
-      # restart unless-stopped, no replicas and a 30-second liveness check; no other
-      # service runs beat or gets DAILY_JOBS_UTC_TIME; its beat state is on its own
+      # restart unless-stopped, no replicas, a scale of 1 and a 30-second liveness
+      # check; no other service runs beat or gets DAILY_JOBS_UTC_TIME, not even inside
+      # a `sh -c` command element; its beat state is on its own
       # volume (label-suite-beat on Lite, beat-state on production) at /app/beat.
       - name: Assert the structure of both orchestration files
         run: |
@@ -871,9 +872,9 @@ jobs:
             jq -e '(.services.scheduler.depends_on | keys) == ["redis"] and .services.scheduler.depends_on.redis.condition == "service_healthy"' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: scheduler must wait for a healthy redis only"; exit 1; }
             jq -e '(.services.scheduler.environment | keys) == ["DAILY_JOBS_UTC_TIME", "LOG_LEVEL", "REDIS_URL"] and .services.scheduler.environment.REDIS_URL == "redis://redis:6379"' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: scheduler environment must be exactly LOG_LEVEL, REDIS_URL and DAILY_JOBS_UTC_TIME"; exit 1; }
             jq -e '[.services | to_entries[] | select(.value.environment // {} | has("DAILY_JOBS_UTC_TIME")) | .key] == ["scheduler"]' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: only scheduler may get DAILY_JOBS_UTC_TIME"; exit 1; }
-            jq -e '.services.scheduler.restart == "unless-stopped" and (.services.scheduler.deploy.replicas == null) and ((.services.scheduler.ports // []) | length == 0)' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: scheduler must restart unless-stopped, with no replicas and no ports"; exit 1; }
+            jq -e '.services.scheduler.restart == "unless-stopped" and (.services.scheduler.deploy.replicas == null) and ((.services.scheduler.scale // 1) == 1) and ((.services.scheduler.ports // []) | length == 0)' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: scheduler must restart unless-stopped, with no replicas, a scale of 1 and no ports"; exit 1; }
             jq -e '.services.scheduler.healthcheck.interval == "30s" and (.services.scheduler.healthcheck.test | join(" ") | contains("label-suite-beat.alive"))' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: scheduler must check its liveness file every 30s"; exit 1; }
-            jq -e '[.services | to_entries[] | select(.key != "scheduler") | (.value.command // []) | map(select(. == "beat" or . == "-B" or . == "--beat")) | length] | add == 0' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: no service but scheduler may run beat, -B or --beat"; exit 1; }
+            jq -e '[.services | to_entries[] | select(.key != "scheduler") | (.value.command // []) | (if type == "string" then [.] else . end) | map(select(test("(^|\\s)(-B|--beat|beat)(\\s|$)"))) | length] | add == 0' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: no service but scheduler may run beat, -B or --beat, also inside a shell command"; exit 1; }
           done
           jq -e '([.services.worker.volumes[]? | select(.type == "volume" and .source == "label-suite-data" and .target == "/app/data")] | length == 1) and .services.worker.environment.SQLITE_PATH == .services.backend.environment.SQLITE_PATH' "$RUNNER_TEMP/lite.json" > /dev/null || { echo "::error::lite: worker must mount label-suite-data at /app/data with the backend's SQLITE_PATH"; exit 1; }
           jq -e '[.services.worker.volumes[]? | select(.type == "volume")] | length == 0' "$RUNNER_TEMP/prod.json" > /dev/null || { echo "::error::prod: worker must not mount a named volume"; exit 1; }

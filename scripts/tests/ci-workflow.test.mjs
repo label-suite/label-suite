@@ -698,7 +698,10 @@ describe("C7: changes and compose", () => {
     assert.match(run, /\.services\.scheduler\.deploy\.replicas == null/);
     assert.match(run, /\.services\.scheduler\.healthcheck\.interval == "30s"/);
     assert.match(run, /label-suite-beat\.alive/);
-    assert.match(run, /\. == "-B" or \. == "--beat"/);
+    assert.match(run, /\(\.services\.scheduler\.scale \/\/ 1\) == 1/);
+    // Matched inside each command element, so `sh -c "... worker -B"` fails too.
+    assert.match(run, /test\("\(\^\|\\\\s\)\(-B\|--beat\|beat\)\(\\\\s\|\$\)"\)/);
+    assert.doesNotMatch(run, /\. == "-B" or \. == "--beat"/);
     assert.match(run, /lite:label-suite-beat prod:beat-state/);
     assert.match(run, /\/app\/beat/);
   });
