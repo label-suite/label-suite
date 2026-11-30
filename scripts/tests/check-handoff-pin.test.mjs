@@ -1,5 +1,6 @@
 // Regression tests for scripts/check-handoff-pin.mjs. Run: node --test scripts/tests/*.test.mjs
 //
+// Drift only ever warns (exit 0): the maintainer chose "rerun after merge".
 // Each test builds a throwaway git repository with a design/prototype/ tree and
 // a handoff manifest, so the verdicts are checked against real tree hashes
 // (issue #854).
@@ -63,13 +64,14 @@ describe("check-handoff-pin", () => {
     assert.equal(result.exitCode, 0);
   });
 
-  test("a change to the prototype without a rerun fails", () => {
+  test("a change to the prototype without a rerun only warns, naming this change", () => {
     const { root, base } = pinnedRepo();
     write(root, "design/prototype/pages/a.html", "<p>changed</p>\n");
     commit(root, "change the prototype");
     const result = checkHandoffPin({ root, base });
-    assert.equal(result.status, "FAIL");
-    assert.equal(result.exitCode, 1);
+    assert.equal(result.status, "WARN");
+    assert.equal(result.exitCode, 0);
+    assert.match(result.message, /This change touches design\/prototype\/ or the manifest/);
     assert.match(result.message, /design-handoff/);
   });
 
@@ -82,14 +84,16 @@ describe("check-handoff-pin", () => {
     assert.equal(checkHandoffPin({ root, base }).status, "PASS");
   });
 
-  test("a manifest edit that pins the wrong tree fails", () => {
+  test("a manifest edit that pins the wrong tree warns", () => {
     const { root, base } = pinnedRepo();
     pinManifest(root, "0".repeat(40));
     commit(root, "pin a wrong tree");
-    assert.equal(checkHandoffPin({ root, base }).status, "FAIL");
+    const result = checkHandoffPin({ root, base });
+    assert.equal(result.status, "WARN");
+    assert.match(result.message, /This change touches/);
   });
 
-  test("drift from an earlier merge only warns a change that touches neither", () => {
+  test("drift from an earlier merge warns and says so", () => {
     const { root } = pinnedRepo();
     write(root, "design/prototype/pages/a.html", "<p>changed</p>\n");
     const drifted = commit(root, "earlier merge without a rerun");
@@ -98,20 +102,42 @@ describe("check-handoff-pin", () => {
     const result = checkHandoffPin({ root, base: drifted });
     assert.equal(result.status, "WARN");
     assert.equal(result.exitCode, 0);
+    assert.match(result.message, /earlier merge/);
   });
 
-  test("without --base any drift fails", () => {
+  test("a branch behind its base does not count the base's later commits as its own", () => {
+    const { root } = pinnedRepo();
+    git(root, "branch", "-M", "main");
+    write(root, "design/prototype/pages/a.html", "<p>drift on main</p>\n");
+    commit(root, "earlier drift on main");
+    git(root, "switch", "-q", "-c", "feature");
+    write(root, "docs/unrelated.md", "x\n");
+    commit(root, "feature work");
+    git(root, "switch", "-q", "main");
+    write(root, "design/prototype/pages/b.html", "<p>later main change</p>\n");
+    commit(root, "later prototype change on main");
+    git(root, "switch", "-q", "feature");
+    const result = checkHandoffPin({ root, base: "main" });
+    assert.equal(result.status, "WARN");
+    assert.match(result.message, /earlier merge/);
+  });
+
+  test("without --base drift warns without naming a change", () => {
     const { root } = pinnedRepo();
     write(root, "design/prototype/pages/a.html", "<p>changed</p>\n");
     commit(root, "change the prototype");
-    assert.equal(checkHandoffPin({ root }).status, "FAIL");
+    const result = checkHandoffPin({ root });
+    assert.equal(result.status, "WARN");
+    assert.doesNotMatch(result.message, /This change/);
   });
 
-  test("a base that cannot be diffed counts as touching the pin", () => {
+  test("a base git cannot resolve still warns, saying it could not tell", () => {
     const { root } = pinnedRepo();
     write(root, "design/prototype/pages/a.html", "<p>changed</p>\n");
     commit(root, "change the prototype");
-    assert.equal(checkHandoffPin({ root, base: "no-such-ref" }).status, "FAIL");
+    const result = checkHandoffPin({ root, base: "no-such-ref" });
+    assert.equal(result.status, "WARN");
+    assert.match(result.message, /Could not tell/);
   });
 
   test("a missing manifest is an error, exit 2", () => {
@@ -133,11 +159,13 @@ describe("check-handoff-pin", () => {
 
     write(root, "design/prototype/pages/a.html", "<p>changed</p>\n");
     commit(root, "change the prototype");
-    const bad = spawnSync(process.execPath, [SCRIPT, "--root", root, "--base", base], {
+    const drift = spawnSync(process.execPath, [SCRIPT, "--root", root, "--base", base], {
       encoding: "utf8",
+      env: { ...process.env, GITHUB_ACTIONS: "true" },
     });
-    assert.equal(bad.status, 1);
-    assert.match(bad.stderr, /^FAIL: check-handoff-pin:/);
+    assert.equal(drift.status, 0, drift.stderr);
+    assert.match(drift.stderr, /^WARN: check-handoff-pin:/);
+    assert.match(drift.stdout, /^::warning title=/m);
   });
 
   test("an unknown argument is rejected with exit 2", () => {

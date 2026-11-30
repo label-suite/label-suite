@@ -356,13 +356,13 @@ jobs:
       - name: Handoff pin checker regression tests
         run: node --test scripts/tests/check-handoff-pin.test.mjs
 
-      # The trigger for rerunning design-handoff (#854). Fails when this pull
-      # request changes design/prototype/ or the handoff manifest and the
-      # manifest's source.prototypeTree is not the tree of design/prototype/ on
-      # the merge commit: the change has to rerun the handoff and re-verify the
-      # batches it marks. Drift that an earlier merge left behind, on a pull
-      # request that touches neither, only warns, so unrelated work is not
-      # blocked by it. HEAD^1 is the base tip the merge commit sits on.
+      # The trigger for rerunning design-handoff (#854). Warns, never blocks:
+      # when the manifest's source.prototypeTree is not the tree of
+      # design/prototype/ on the merge commit, it prints a ::warning:: saying
+      # whether this pull request caused the drift (rerun the handoff once it
+      # merges) or an earlier merge did. Only an unreadable manifest or
+      # prototype tree fails the step. HEAD^1 is the base tip the merge commit
+      # sits on, so it is also the merge base.
       - name: Check the design handoff pins the current prototype
         run: node scripts/check-handoff-pin.mjs --base HEAD^1
 

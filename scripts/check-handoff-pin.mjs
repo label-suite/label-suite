@@ -11,22 +11,26 @@
 // files behind because nothing triggered a rerun).
 //
 // The check compares that pin with the tree of design/prototype/ at --head
-// (default HEAD), both read from git, not from the working tree:
+// (default HEAD), both read from git, not from the working tree. It never
+// blocks a merge on drift: the maintainer chose "rerun after merge" (#854), so
+// drift is a warning that names who has to rerun.
 //
 //   same tree                                   PASS, exit 0
-//   different, and base..head touches
-//     design/prototype/ or the manifest         FAIL, exit 1: this change has to
-//                                               rerun the handoff (or pin it right)
-//   different, but base..head touches neither   WARN, exit 0: the drift came from
-//                                               an earlier merge, so an unrelated
-//                                               pull request is not blocked by it
-//   different, and no --base                    FAIL, exit 1 (local use: strict)
-//   base..head cannot be diffed                 treated as touched, so FAIL
-//   manifest or prototype tree unreadable       FAIL, exit 2
+//   different                                   WARN, exit 0. With --base, the
+//                                               message says whether this change
+//                                               touches design/prototype/ or the
+//                                               manifest (rerun once it merges)
+//                                               or the drift came from an
+//                                               earlier merge
+//   manifest or prototype tree unreadable       FAIL, exit 2: a broken input,
+//                                               not drift
 //
-// In CI it runs in the specs job as `--base HEAD^1` on the pull request's merge
-// commit, so base..head is exactly what the pull request changes. Under GitHub
-// Actions the warning is also printed as a ::warning:: annotation.
+// "This change" is merge-base(base, head)..head, so a local
+// `--base origin/main` on a branch that is behind main does not count main's
+// own later commits as this branch's. In CI it runs in the specs job as
+// `--base HEAD^1` on the pull request's merge commit, where the merge base is
+// HEAD^1 itself. Under GitHub Actions the warning is also printed as a
+// ::warning:: annotation.
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -68,16 +72,19 @@ export function readPin(root, head) {
 }
 
 /**
- * Whether base..head changes the prototype or the manifest. A diff that fails
- * counts as touched, so an unreadable base can only make the check stricter.
+ * Whether merge-base(base, head)..head changes the prototype or the manifest:
+ * true, false, or null when git cannot tell (an unknown base, unrelated
+ * histories).
  */
 export function touchesPin(root, base, head) {
   try {
+    const mergeBase = git(root, ["merge-base", base, head]);
     return (
-      git(root, ["diff", "--name-only", base, head, "--", PROTOTYPE_PATH, MANIFEST_PATH]) !== ""
+      git(root, ["diff", "--name-only", mergeBase, head, "--", PROTOTYPE_PATH, MANIFEST_PATH]) !==
+      ""
     );
   } catch {
-    return true;
+    return null;
   }
 }
 
@@ -101,20 +108,18 @@ export function checkHandoffPin({ root = ROOT, base = null, head = "HEAD" } = {}
     `${MANIFEST_PATH} pins prototype tree ${short(pin.pinned)} (commit ${short(pin.commit)}), ` +
     `but design/prototype at ${head} is tree ${short(pin.actual)}`;
   const fix =
-    "rerun the design-handoff skill (.claude/skills/design-handoff/SKILL.md) on this commit, " +
+    "rerun the design-handoff skill (.claude/skills/design-handoff/SKILL.md) on main, " +
     "then design-system-setup for the batches its coverage.md marks for re-verification";
-  if (base !== null && !touchesPin(root, base, head)) {
-    return {
-      status: "WARN",
-      exitCode: 0,
-      message: `${drift}. This change touches neither, so it is not blocked; ${fix}.`,
-    };
+  let who = "";
+  if (base !== null) {
+    const touched = touchesPin(root, base, head);
+    if (touched === true)
+      who = " This change touches design/prototype/ or the manifest, so rerun once it merges.";
+    else if (touched === false)
+      who = " This change touches neither; the drift came from an earlier merge.";
+    else who = ` Could not tell whether this change touches them (merge base of ${base} unknown).`;
   }
-  const why =
-    base === null
-      ? "no --base was given"
-      : `${base}..${head} changes design/prototype/ or the manifest`;
-  return { status: "FAIL", exitCode: 1, message: `${drift}, and ${why}: ${fix}.` };
+  return { status: "WARN", exitCode: 0, message: `${drift}.${who} To fix: ${fix}.` };
 }
 
 function parseArgs(argv) {

@@ -929,7 +929,7 @@ describe("scenario coverage in CI (#820)", () => {
     assert.equal(
       job("specs")["continue-on-error"],
       undefined,
-      "the pin check must be able to fail",
+      "a broken manifest must still fail the job",
     );
   });
 });
