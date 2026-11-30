@@ -29,11 +29,11 @@
 
 ## Impact
 
-- **後端**（`backend/app/modules/account/`）：`PasswordLoginService.login` 在正規化 Email 之後、查帳號之前接 `LoginLockoutService`；新增 `LoginFailureStore`（Redis 實作）、`AccountRetentionService`、`RetentionRepository`、`tasks.py` 四支每日工作與 `DAILY_JOBS` 登記；repository 拆成套件；`core/` 加 `lockout_redis_url()` 與第四把用途金鑰 `TokenKeys.lockout`；lifespan 建立與關閉 Redis 連線；`errors.py` 加 `LoginLockedError`（`429`）；i18n 加 `account.login_locked` 兩語系。
+- **後端**（`backend/app/modules/account/`）：`PasswordLoginService.login` 在正規化 Email 之後、查帳號之前接 `LoginLockoutService`；新增 `LoginFailureStore`（Redis 實作）、`AccountRetentionService`、`RetentionRepository`、`tasks.py` 四支每日工作與 `DAILY_JOBS` 登記；repository 拆成套件；`core/` 加 `lockout_redis_url()` 與第四把用途金鑰 `TokenKeys.lockout`；`create_app` 建立 `LoginFailureStore`，lifespan 關閉該實例；`errors.py` 加 `LoginLockedError`（`429`）；i18n 加 `account.login_locked` 兩語系。
 - **API**：`createSession` 多回 `429`（`ErrorResponse`）；重新匯出 `backend/openapi.json`、文件站副本與 Orval 產物，與契約同一個 commit。
 - **前端**：`frontend/src/features/auth/notice.ts`、登入頁 `LoginNotice` 由五種變六種（`locked`）、`login.error.locked` 兩語系；不改 `frontend-routes.mdx` 的路由與守門。
-- **CI 與測試**：`.github/workflows/ci.yml` 的 `backend-postgres` job 加 `redis:7-alpine` service 與 `TEST_REDIS_URL`，CI 連不上 Redis 時測試失敗不跳過；`tests/support/lockout.py` 的 `FakeLoginFailureStore`；`scenario-ledger.json` 登記 S42 `partial` 並指向 04-02 的 issue（待 clarification 確認 issue 編號）。
-- **常駐文件**：`backend-modules.mdx`、`data-table-dictionary.mdx`（`technical-writer` 在 apply 階段依 system-design §常駐文件異動修改）、`error-codes.mdx`（新碼）、`frontend-routes.mdx`（`LoginNotice` 六種）；`endpoint-authorization.mdx` 不改。另依 issue 修正 `docs/development/architecture.mdx` §非同步任務「Redis 分區與 Celery 參數」的 `allkeys-lru` 與「共用實例不設 `maxmemory`」互相矛盾（改成與 ADR-003 D8 一致：快取範圍只靠每個 key 的 TTL 管）。
+- **CI 與測試**：`.github/workflows/ci.yml` 的 `backend-postgres` job 加 `redis:7-alpine` service 與 `TEST_REDIS_URL`，CI 連不上 Redis 時測試失敗不跳過；`tests/support/lockout.py` 的 `FakeLoginFailureStore`；`scenario-ledger.json` 登記 S42 `partial` 並移交 #781。
+- **文件**：`backend-developer` 依實作校正 `backend-modules.mdx`、`error-codes.mdx` 與 `data-table-dictionary.mdx`，`frontend-developer` 依實作校正 `frontend-routes.mdx`；`endpoint-authorization.mdx` 不改。`technical-writer` 負責 `docs/development/architecture.mdx` §非同步任務（修正「Redis 分區與 Celery 參數」的 `allkeys-lru` 與「共用實例不設 `maxmemory`」矛盾，改成與 ADR-003 D8 一致：快取範圍只靠每個 key 的 TTL 管）、`backend-agent-rules.mdx` B10 與 ADR-004 D7。
 - **相依**：blocked-by #725、#857（每日排程）、#862（worker 資料庫連線）皆已關閉。被本單依賴的後續：#727、#728（撤銷事件需寫下失效時間，保留期限才能起算）、04-02（需接上引用判定）。
 - **部署**：不新增環境變數與編排檔異動；`pnpm run dev` 與 e2e 不起 Redis，鎖定永遠走放行並記 `WARNING`，列為已知限制。
 
@@ -49,4 +49,4 @@
 
 ## 待決問題
 
-system-analysis 的待決 #1、#3、#7、#8、#9、#10 與 system-design 的 T2、T4～T9 已由維護者在 Issue #726 的 2026-11-30 檢查點裁定，或依授權採用建議；本 proposal 沒有新增待決問題。仍列給 clarification 確認的只有：待決 #2（issue 的「裝置管理」讀成 S03 與 Q5，不新增裝置清單，已裁定）與待決 #5（S41、S42 的「被引用」分支以測試替身驗收，S42 記 `partial` 並指向的 04-02 接手 issue 編號）。
+無。所有原待決問題都已在 `clarification.md` 裁定或依授權採用；其中 S42 記 `partial` 並移交 #781。
