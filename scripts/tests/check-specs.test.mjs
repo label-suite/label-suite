@@ -1426,27 +1426,56 @@ test("a new ID below the highest issued number is reported", () => {
   );
 });
 
-test("a removed ID that the changelog does not mention is reported", () => {
-  const errors = withBase(
-    { [SPEC]: idSpec(issued(1, 2, 3)) },
-    { [SPEC]: idSpec(issued(1, 3)) },
-  ).join("\n");
-  assert.match(errors, /ID "01-01-S02" was removed; record its removal in ## 變更紀錄/);
+// A changelog table as the spec pages write it; each argument is the
+// 修改後 cell of one row.
+const LOG_HEAD =
+  "| Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |\n| :--- | :--- | :--- | :--- | :--- | :--- |";
+const logRow = (text) => `| #820 | 2026-11-30 | §驗收標準 | — | ${text} | 無新決議 |`;
+const changelog = (...rows) => [LOG_HEAD, ...rows.map(logRow)].join("\n");
+
+const REMOVED_S12 =
+  /ID "01-01-S12" was removed; record it as 刪除 `01-01-S12` in a new row of ## 變更紀錄/;
+const twelve = issued(...Array.from({ length: 12 }, (_, i) => i + 1));
+const withoutS12 = twelve.slice(0, 11);
+
+test("a removed ID that no new changelog row records is reported", () => {
+  const errors = withBase({ [SPEC]: idSpec(twelve) }, { [SPEC]: idSpec(withoutS12) }).join("\n");
+  assert.match(errors, REMOVED_S12);
 });
 
-test("a removed ID recorded in the changelog passes", () => {
+test("a removed ID recorded as 刪除 in a new changelog row passes", () => {
   assert.deepEqual(
     withBase(
-      { [SPEC]: idSpec(issued(1, 2, 3)) },
-      {
-        [SPEC]: idSpec(
-          issued(1, 3),
-          "- 2026-11-29：刪除 `01-01-S02`（乙），規則已併入 01-01-S03。",
-        ),
-      },
+      { [SPEC]: idSpec(twelve) },
+      { [SPEC]: idSpec(withoutS12, changelog("刪除 `01-01-S12`（條目12），規則已併入 01-01-S11")) },
     ),
     [],
   );
+});
+
+test("a removed ID that only an old changelog row mentions is not recorded", () => {
+  const old = changelog("新增 `01-01-S12`（條目12）");
+  const errors = withBase(
+    { [SPEC]: idSpec(twelve, old) },
+    { [SPEC]: idSpec(withoutS12, old) },
+  ).join("\n");
+  assert.match(errors, REMOVED_S12);
+});
+
+test("a removal written in another wording is not recorded", () => {
+  const errors = withBase(
+    { [SPEC]: idSpec(twelve) },
+    { [SPEC]: idSpec(withoutS12, changelog("移除 01-01-S12")) },
+  ).join("\n");
+  assert.match(errors, REMOVED_S12);
+});
+
+test("a removal outside the changelog table is not recorded", () => {
+  const errors = withBase(
+    { [SPEC]: idSpec(twelve) },
+    { [SPEC]: idSpec(withoutS12, "- 2026-11-30：刪除 `01-01-S12`（條目12）。") },
+  ).join("\n");
+  assert.match(errors, REMOVED_S12);
 });
 
 test("a deleted top number recorded in the changelog cannot be issued again", () => {
@@ -1469,11 +1498,127 @@ test("a Scenario that changes its ID is reported", () => {
   );
 });
 
-test("renaming a Scenario under the same ID passes", () => {
+test("renaming a Scenario under the same ID passes when a new changelog row names the ID", () => {
   assert.deepEqual(
     withBase(
       { [SPEC]: idSpec([...issued(1, 2, 3), ["01-01-S04", "沒填密碼就送出"]]) },
-      { [SPEC]: idSpec([...issued(1, 2, 3), ["01-01-S04", "密碼空白就送出"]]) },
+      {
+        [SPEC]: idSpec(
+          [...issued(1, 2, 3), ["01-01-S04", "密碼空白就送出"]],
+          changelog("`01-01-S04` 由「沒填密碼就送出」改名為「密碼空白就送出」"),
+        ),
+      },
+    ),
+    [],
+  );
+});
+
+// --- A4: a rename names the ID in a new changelog row (#820) ---
+
+const PAGE_0201 = "specs/02-dashboard/01-dashboard.mdx";
+const dash = (rows, log = "") =>
+  spec({ 驗收標準: idTable(...rows), ...(log ? { 變更紀錄: log } : {}) });
+const dashRows = (fifth) => [
+  ["02-01-S01", "子"],
+  ["02-01-S02", "丑"],
+  ["02-01-S03", "寅"],
+  ["02-01-S04", "卯"],
+  fifth,
+];
+const RENAMED_S05 =
+  /Scenario 02-01-S05 was renamed from "甲" to "乙"; record 02-01-S05 in a new row of ## 變更紀錄/;
+
+test("a rename without the ID in a new changelog row is reported", () => {
+  const errors = withBase(
+    { [PAGE_0201]: dash(dashRows(["02-01-S05", "甲"])) },
+    { [PAGE_0201]: dash(dashRows(["02-01-S05", "乙"]), changelog("調整儀表板的條目名稱")) },
+  ).join("\n");
+  assert.match(errors, RENAMED_S05);
+});
+
+test("a rename with the ID in a new changelog row passes", () => {
+  assert.deepEqual(
+    withBase(
+      { [PAGE_0201]: dash(dashRows(["02-01-S05", "甲"])) },
+      {
+        [PAGE_0201]: dash(
+          dashRows(["02-01-S05", "乙"]),
+          changelog("`02-01-S05` 由「甲」改名為「乙」"),
+        ),
+      },
+    ),
+    [],
+  );
+});
+
+test("a rename that only an old changelog row mentions is still reported", () => {
+  const old = changelog("新增 `02-01-S05`（甲）");
+  const errors = withBase(
+    { [PAGE_0201]: dash(dashRows(["02-01-S05", "甲"]), old) },
+    { [PAGE_0201]: dash(dashRows(["02-01-S05", "乙"]), old) },
+  ).join("\n");
+  assert.match(errors, RENAMED_S05);
+});
+
+test("an old changelog row realigned with other spacing is not a new row", () => {
+  const before = `${LOG_HEAD}\n| #9 | 2026-11-01 | §驗收標準 | — | 新增 \`02-01-S05\`（甲） | 無 |`;
+  const after = `${LOG_HEAD}\n|  #9  |  2026-11-01  |  §驗收標準  |  —  |  新增 \`02-01-S05\`（甲）  |  無  |`;
+  const errors = withBase(
+    { [PAGE_0201]: dash(dashRows(["02-01-S05", "甲"]), before) },
+    { [PAGE_0201]: dash(dashRows(["02-01-S05", "乙"]), after) },
+  ).join("\n");
+  assert.match(errors, RENAMED_S05);
+});
+
+test("without --base a rename is not checked and the unchecked line is printed", () => {
+  const root = repoWith(
+    { [PAGE_0201]: dash(dashRows(["02-01-S05", "甲"])) },
+    { [PAGE_0201]: dash(dashRows(["02-01-S05", "乙"])) },
+  );
+  const notes = [];
+  assert.deepEqual(checkDocs(join(root, "docs"), root, { notes }), []);
+  assert.deepEqual(notes, ["check-specs: append-only rules not checked (no --base)"]);
+});
+
+// --- A5: an ID recorded as removed is not still in the table (#820) ---
+
+test("an ID recorded as removed but still in the table is reported", () => {
+  const errors = withBase(
+    { [PAGE_0201]: dash(dashRows(["02-01-S05", "甲"])) },
+    { [PAGE_0201]: dash(dashRows(["02-01-S05", "另一條"]), changelog("刪除 `02-01-S05`（甲）")) },
+  ).join("\n");
+  assert.match(
+    errors,
+    /ID 02-01-S05 is recorded as removed in ## 變更紀錄 but is still in the table; issue a new number instead/,
+  );
+});
+
+test("an ID recorded as removed is matched by value whatever its digit count", () => {
+  const errors = withBase(
+    { [PAGE_0201]: dash(dashRows(["02-01-S05", "甲"])) },
+    { [PAGE_0201]: dash(dashRows(["02-01-S005", "另一條"]), changelog("刪除 `02-01-S05`（甲）")) },
+  ).join("\n");
+  assert.match(
+    errors,
+    /ID 02-01-S05 is recorded as removed in ## 變更紀錄 but is still in the table/,
+  );
+});
+
+test("the A2, A4 and A5 rules do not run when the base has no ID column", () => {
+  const plain =
+    "| Scenario | Given | When | Then |\n| --- | --- | --- | --- |\n| 子 | a | b | c |\n| 丑 | a | b | c |";
+  assert.deepEqual(
+    withBase(
+      { [PAGE_0201]: spec({ 驗收標準: plain }) },
+      {
+        [PAGE_0201]: dash(
+          [
+            ["02-01-S01", "子"],
+            ["02-01-S02", "丑"],
+          ],
+          changelog("表格最前面加一欄 ID；刪除 `02-01-S02` 只是示範字樣"),
+        ),
+      },
     ),
     [],
   );

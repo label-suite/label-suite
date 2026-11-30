@@ -1072,10 +1072,51 @@ function rowsOf(text) {
   }
 }
 
+// A removal written the one way the writing guide allows: 刪除 `NN-NN-Snn`.
+// Any other wording ("移除 01-01-S12") is not a removal record.
+export const REMOVAL_RE = /刪除\s*`?(\d{2}-\d{2}-S\d{2,})`?/g;
+
+// The changelog table rows of `text`, keyed by their trimmed cells joined
+// with "|", so realigning a row's padding does not make it a different row.
+function changelogKeys(text) {
+  const range = chapterRange(text, CHANGELOG_CHAPTER);
+  if (!range) return [];
+  return tableRows(text, range[0], range[1]).map((r) => ({ ...r, key: r.cells.join("|") }));
+}
+
+// The changelog table rows this change adds: the rows of `raw` minus the rows
+// of `baseRaw`, as a multiset. Only these rows can record this change, since
+// the base changelog may already mention the same number for another reason.
+function addedChangelogRows(raw, baseRaw) {
+  const left = new Map();
+  for (const { key } of changelogKeys(baseRaw)) left.set(key, (left.get(key) ?? 0) + 1);
+  return changelogKeys(raw).filter(({ key }) => {
+    const n = left.get(key) ?? 0;
+    if (n === 0) return true;
+    left.set(key, n - 1);
+    return false;
+  });
+}
+
+// This page's IDs that `rows` record as removed with REMOVAL_RE, keyed by
+// value, each with the ID as written.
+function removalsIn(rows, page) {
+  const out = new Map();
+  for (const { key: text } of rows)
+    for (const m of text.matchAll(REMOVAL_RE)) {
+      const parsed = parseScenarioId(m[1]);
+      if (parsed && parsed.page === page && !out.has(parsed.key))
+        out.set(parsed.key, { ...parsed, id: m[1] });
+    }
+  return out;
+}
+
 /**
- * Rules A0-A3 for one spec page. `raw` is the current text, `baseRaw` the text
+ * Rules A0-A5 for one spec page. `raw` is the current text, `baseRaw` the text
  * at the base (null for a page the base does not have). A0 applies to every
- * page; A1-A3 only to a page whose current table has an ID column.
+ * page; A1 and A3 to a page whose current table has an ID column; A2, A4 and
+ * A5 only when the base table has an ID column too, and they read only the
+ * changelog rows this change adds.
  */
 export function checkAppendOnly(file, raw, baseRaw, page, report) {
   const current = rowsOf(raw);
@@ -1087,10 +1128,12 @@ export function checkAppendOnly(file, raw, baseRaw, page, report) {
   }
   if (!hasIds) return;
   const base = rowsOf(baseRaw);
-  const baseRows = base !== null && base.idColumn >= 0 ? base.rows : [];
+  const baseHasIds = base !== null && base.idColumn >= 0;
+  const baseRows = baseHasIds ? base.rows : [];
   const range = chapterRange(raw, CHANGELOG_CHAPTER);
-  const changelog = range ? raw.slice(range[0], range[1]) : "";
-  const recorded = idsMentioned(changelog, page);
+  const added = baseHasIds ? addedChangelogRows(raw, baseRaw) : [];
+  const removals = removalsIn(added, page);
+  const named = idsMentioned(added.map((r) => r.key).join("\n"), page);
 
   const parsedRows = (rows) =>
     rows.flatMap((r) => {
@@ -1122,14 +1165,37 @@ export function checkAppendOnly(file, raw, baseRaw, page, report) {
         `ID "${r.id}" is new but not above ${high.page}-S${String(high.number).padStart(2, "0")}, the highest number this page has issued`,
       );
   }
-  // A2: an ID that disappeared has to be recorded in the changelog.
+  // A2: an ID that disappeared is recorded as 刪除 `ID` in a new changelog row.
   for (const r of then) {
-    if (!nowKeys.has(r.key) && !recorded.has(r.key))
+    if (!nowKeys.has(r.key) && !removals.has(r.key))
       report.error(
         file,
         range ? lineOf(raw, range[0]) : 1,
-        `ID "${r.id}" was removed; record its removal in ## ${CHANGELOG_CHAPTER}`,
+        `ID "${r.id}" was removed; record it as 刪除 \`${r.id}\` in a new row of ## ${CHANGELOG_CHAPTER}`,
       );
+  }
+  if (baseHasIds) {
+    // A4: a Scenario renamed under the same ID names that ID in a new row.
+    const thenByKey = new Map(then.map((r) => [r.key, r]));
+    for (const r of now) {
+      const before = thenByKey.get(r.key);
+      if (before && before.name !== r.name && !named.has(r.key))
+        report.error(
+          file,
+          r.line,
+          `Scenario ${r.id} was renamed from "${before.name}" to "${r.name}"; record ${r.id} in a new row of ## ${CHANGELOG_CHAPTER}`,
+        );
+    }
+    // A5: an ID a new row records as removed is not still in the table.
+    for (const r of now) {
+      const removed = removals.get(r.key);
+      if (removed)
+        report.error(
+          file,
+          r.line,
+          `ID ${removed.id} is recorded as removed in ## ${CHANGELOG_CHAPTER} but is still in the table; issue a new number instead`,
+        );
+    }
   }
   // A3: a Scenario kept under the same name keeps its ID.
   const thenByName = new Map(then.map((r) => [r.name, r]));
