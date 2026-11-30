@@ -194,7 +194,7 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 | **適用路徑** | `backend/app/core/config*`、所有讀環境變數的地方 |
 | **禁止** | 散落各處 `os.environ[...]`；必要設定缺失時用預設值悄悄啟動；**在未決的情況下自行把密碼或重設連結印出來** |
 | **正例** | 設定集中在一個 Pydantic Settings 類別驗證；必要設定缺失**明確失敗**（啟動就報錯，不是第一個請求才爆） |
-| **例外** | **可選整合的降級要維護者確認**。已確認的一例：沒設定 Google 時登入頁不顯示 Google 按鈕與「或」分隔線；寄信降級的做法為「連結印在伺服器 log，Lite 版的 log 視為敏感」；背景工作在行程內執行時（`CELERY_TASK_ALWAYS_EAGER=true`，本機開發與 e2e）沒有每日觸發者，後端啟動寫一行 `WARNING`（`scheduler=disabled`），每日工作改用 `python -m app.scripts.run_daily_jobs` 手動觸發（用法見 [local-development.mdx](../workflow/local-development.mdx)） |
+| **例外** | **可選整合的降級要維護者確認**。已確認的例子：沒設定 Google 時登入頁不顯示 Google 按鈕與「或」分隔線；寄信降級的做法為「連結印在伺服器 log，Lite 版的 log 視為敏感」；背景工作在行程內執行時（`CELERY_TASK_ALWAYS_EAGER=true`，本機開發與 e2e）沒有每日觸發者，後端啟動寫一行 `WARNING`（`scheduler=disabled`），每日工作改用 `python -m app.scripts.run_daily_jobs` 手動觸發（用法見 [local-development.mdx](../workflow/local-development.mdx)）；登入失敗的計數服務（Redis）連不上或逾時時放行登入、不計數，寫一行 `WARNING` `loginLockout=unavailable`，不含 Email、位址、鍵與 Redis 位址 |
 
 :::note{title="B10 的反例與檢查方式" collapsible}
 - **反例**：`SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret")`——缺設定時靜默用弱預設值
@@ -381,3 +381,4 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 | 2026-11-30 | 定時觸發的維護工作走 `default`、單支上限 300 秒、每天一次、必須冪等；每日工作對 B9 的「結果與失敗狀態寫進資料庫」例外，只留固定欄位的 log（[B9](#b9-celery-的界線)） | —（B9 原本沒有定時觸發的工作） | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler clarification Q4、T1 |
 | 2026-11-30 | 可選整合降級的已確認一例加上：行程內執行背景工作時啟動寫 `WARNING`，並提供 `run_daily_jobs` 手動觸發（[B10](#b10-設定與-secret)） | — | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler clarification Q3 |
 | 2026-11-30 | 共用基礎建設的 task 落在它自己的頂層套件：入口套件（`app/mail/`），或列在每條入口契約 `source_modules` 裡的非入口套件（`app/scheduler/`）；三條入口契約的 `source_modules` 加 `app.scheduler`，新增契約 `Scheduler entry does not import modules`（[B3](#b3-session-的生命週期)、[B9](#b9-celery-的界線)、[B12](#b12-單一入口)） | 「共用基礎建設的 task 落在它的入口套件」 | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler design D3、[PR #860](https://github.com/label-suite/label-suite/pull/860) 的審查 |
+| 2026-11-30 | 登入失敗的 Redis 計數服務連不上或逾時時放行登入、不計數，只寫不含敏感欄位的 `WARNING`（[B10](#b10-設定與-secret)） | — | [#726](https://github.com/label-suite/label-suite/issues/726) |

@@ -256,7 +256,7 @@ Lite 層的資料放在持久化的具名 volume `label-suite-data`（掛在 `/a
 3. `GET /api/v1/submissions/{id}/status` 回 `status`、`failure_code`、時間與結果指標，不回任何答案相關內容
 
 :::note{title="Redis 分區與 Celery 參數" collapsible}
-Redis 7 同時當 broker、result backend 與應用快取，用 DB 編號隔開：broker `/0`、result `/1`、cache `/2`。快取 DB 的淘汰策略是 `allkeys-lru`；共用實例不設 `maxmemory`。
+Redis 7 同時當 broker、result backend 與應用快取，用 DB 編號隔開：broker `/0`、result `/1`、cache 與登入失敗計數 `/2`。整個實例不設 `maxmemory`、不淘汰，快取範圍只靠每個 key 的 TTL 管；Redis 重啟或資料被清時，登入失敗計數會歸零，這是接受的風險。
 
 | 參數 | 值 |
 | :--- | :--- |
@@ -564,3 +564,4 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 | 2026-11-28 | Node 主版本定為 26，版本單一來源為 `.nvmrc`；前端建置映像與本機都以 `npm install -g pnpm@<版本>` 安裝 pnpm（[§技術選型](#技術選型)） | 各 job 與映像各自寫死的 Node 版本（含兩個 Node 20 的 job），以及 `corepack enable pnpm` | [#827](https://github.com/label-suite/label-suite/issues/827)；node-major-upgrade clarification Q1、Q3 |
 | 2026-11-28 | 建置工具的全域安裝（Dockerfile 與本機的 `npm install -g pnpm@<版本>`）不屬於 `AGENTS.md` Hard Rule 3：它不寫入任何 `package.json` 或 lockfile，不是專案相依（[§技術選型](#技術選型)） | —（Hard Rule 3 字面上禁止 `npm install`，原本沒有解讀） | [#827](https://github.com/label-suite/label-suite/issues/827)；node-major-upgrade clarification Q2 |
 | 2026-11-30 | 每日排程用獨立的 `scheduler` 容器，一個部署改為七個容器；定時觸發的維護工作走 `default`、上限 300 秒、每天一次；`pnpm run dev` 與 e2e 沒有每日觸發者，以 `run_daily_jobs` 手動觸發（[§容器視圖](#容器視圖c4-第二層)、[§非同步任務](#非同步任務)、[§部署與維運](#部署與維運)、[ADR-008 的 D11](adr/008-deployment-and-operations.mdx#d11-每日排程用獨立的-scheduler-容器)） | 容器視圖的容器數為六；B9 沒有定時觸發的工作 | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler clarification Q1、Q3、T1 |
+| 2026-11-30 | Redis 整個實例不設 `maxmemory`、不淘汰，登入失敗計數放 `/2`；重啟或清除資料造成計數歸零是接受的風險（[§非同步任務](#非同步任務)） | 「快取 DB 的淘汰策略是 `allkeys-lru`」 | [#726](https://github.com/label-suite/label-suite/issues/726) |
