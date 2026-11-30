@@ -82,6 +82,7 @@ testpaths = ["tests"]
 markers = [
     "integration: API-level tests through the real app assembly and a test database",
     "postgres: tests that only hold on PostgreSQL; the marker only selects them (-m postgres), and each test skips itself with its own skipif(TEST_DATABASE_URL is None)",
+    "redis: tests against a real Redis at TEST_REDIS_URL; skipped when TEST_REDIS_URL is unset and failing (not skipped) when it is set but unreachable; CI runs them only in backend-redis (-m redis)",
 ]
 
 [tool.importlinter]
