@@ -83,7 +83,7 @@ function html(page: Page) {
   return page.locator("html");
 }
 
-test("重新整理後外觀保持", async ({ page }) => {
+test("[07-01-S31] 重新整理後外觀保持", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await signIn(page, createAccount());
 
@@ -95,7 +95,7 @@ test("重新整理後外觀保持", async ({ page }) => {
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
 });
 
-test("外觀設定值無效", async ({ page }) => {
+test("[07-01-S34] 外觀設定值無效", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await signIn(page, createAccount());
 
@@ -122,7 +122,7 @@ test("從來沒設定過外觀", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("[01-04-S61] 跟隨系統依作業系統呈現", async ({ page }) => {
+test("[01-04-S61][07-01-S35] 跟隨系統依作業系統呈現", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await signIn(page, createAccount());
   await storeTheme(page, "system");
@@ -135,7 +135,7 @@ test("[01-04-S61] 跟隨系統依作業系統呈現", async ({ page }) => {
   await expect(html(page)).toHaveAttribute("data-theme", "light");
 });
 
-test("重新整理時不閃淺色", async ({ page }) => {
+test("[07-01-S33] 重新整理時不閃淺色", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await signIn(page, createAccount());
   await storeTheme(page, "dark");
@@ -150,7 +150,7 @@ test("重新整理時不閃淺色", async ({ page }) => {
   expect(record.log.every((value) => value === "dark")).toBe(true);
 });
 
-test("登出後登入頁沿用外觀", async ({ page }) => {
+test("[07-01-S32] 登出後登入頁沿用外觀", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await recordTheme(page);
   await signIn(page, createAccount());

@@ -46,7 +46,7 @@ function tabNamed(name: string): HTMLElement {
 }
 
 describe("WorkspaceTabBar", () => {
-  it("只讀文字也看得出作用中的頁籤: a named tablist with only the active tab selected", () => {
+  it("[07-02-S73] 只讀文字也看得出作用中的頁籤: a named tablist with only the active tab selected", () => {
     renderBar({ activeId: "B" });
 
     const list = screen.getByRole("tablist", { name: "工作頁籤" });
@@ -80,7 +80,7 @@ describe("WorkspaceTabBar", () => {
     ).toEqual([-1, 0, -1]);
   });
 
-  it("方向鍵移焦點但不切換, wrapping at the ends", async () => {
+  it("[07-02-S70] 方向鍵移焦點但不切換, wrapping at the ends", async () => {
     const user = userEvent.setup();
     const props = renderBar();
     tabNamed("頁面 A").focus();
@@ -95,7 +95,7 @@ describe("WorkspaceTabBar", () => {
     expect(props.onActivate).not.toHaveBeenCalled();
   });
 
-  it("頁籤上按 Enter 才切換 (and Space does too)", async () => {
+  it("[07-02-S71] 頁籤上按 Enter 才切換 (and Space does too)", async () => {
     const user = userEvent.setup();
     const props = renderBar();
     tabNamed("頁面 A").focus();
@@ -115,7 +115,7 @@ describe("WorkspaceTabBar", () => {
     expect(props.onActivate).toHaveBeenCalledWith("C");
   });
 
-  it("關閉按鈕有看得懂的名稱: 關閉 plus the plain-text title", () => {
+  it("[07-02-S72] 關閉按鈕有看得懂的名稱: 關閉 plus the plain-text title", () => {
     renderBar({ tabs: [chipped("D", "試標 R1", "新聞情緒標記", "warning")], activeId: "D" });
 
     expect(screen.getByRole("button", { name: "關閉 試標 R1 新聞情緒標記" })).toBeInTheDocument();

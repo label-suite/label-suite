@@ -728,7 +728,7 @@ describe("AppShell in English", () => {
     expect(within(profile).getByTestId("role-indicator")).toHaveTextContent("General user");
   });
 
-  it("術語缺少翻譯時顯示備用文字: a missing English name shows the Chinese one, never the key", async () => {
+  it("[07-01-S29] 術語缺少翻譯時顯示備用文字: a missing English name shows the Chinese one, never the key", async () => {
     const user = userEvent.setup();
     const onNavClick = vi.fn();
     const nav = Object.fromEntries(
