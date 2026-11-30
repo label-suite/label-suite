@@ -1,27 +1,25 @@
 """The single settings entry point (backend-agent-rules B10).
 
-Settings come only from environment variables (Hard Rule 8). They are split in
-three layers so that migrations and the worker can run without the settings only
-the API needs (email-celery-worker design D2):
+Settings come only from environment variables (Hard Rule 8). They are split in three layers so that
+migrations and the worker can run without the settings only the API needs (email-celery-worker
+design D2):
 
-- ``DatabaseSettings`` holds ``DATABASE_URL`` and ``SQLITE_PATH`` and derives the
-  async SQLAlchemy URL. Alembic's ``env.py`` reads only this class.
-- ``WorkerSettings`` extends it with what the Celery worker needs as well: the
-  queue address (``REDIS_URL``), the mail service (``RESEND_API_KEY``,
-  ``MAIL_FROM`` and the non-production ``RESEND_API_BASE_URL``), the in-process
-  switch ``CELERY_TASK_ALWAYS_EAGER``, ``LOG_LEVEL`` and ``DAILY_JOBS_UTC_TIME``.
-  The worker, beat and ``run_daily_jobs`` read only this class.
-- ``Settings`` extends that with the CORS, API-docs, proxy and sign-in settings
-  the API needs (``AUTH_SECRET`` and the three ``GOOGLE_*``) and the public
-  address mail links point to (``PUBLIC_BASE_URL``).
+- ``DatabaseSettings`` holds ``DATABASE_URL`` and ``SQLITE_PATH`` and derives the async (API)
+  and sync (worker) SQLAlchemy URLs. Alembic's ``env.py`` reads only this class.
+- ``WorkerSettings`` extends it with what the Celery worker needs as well: the queue address
+  (``REDIS_URL``), the mail service (``RESEND_API_KEY``, ``MAIL_FROM`` and the non-production
+  ``RESEND_API_BASE_URL``), the in-process switch ``CELERY_TASK_ALWAYS_EAGER``, ``LOG_LEVEL`` and
+  ``DAILY_JOBS_UTC_TIME``. The worker, beat and ``run_daily_jobs`` read only this class.
+- ``Settings`` extends that with the CORS, API-docs, proxy and sign-in settings the API needs
+  (``AUTH_SECRET`` and the three ``GOOGLE_*``) and the public address mail links point to
+  (``PUBLIC_BASE_URL``).
 
-An empty string counts as unset for the optional secrets and the mail and queue
-settings, because Compose passes an unset ``${VAR:-}`` as an empty string
-(login-auth-guard design D4).
+An empty string counts as unset for the optional secrets and the mail and queue settings, because
+Compose passes an unset ``${VAR:-}`` as an empty string (login-auth-guard design D4).
 
-Always build either class through ``load_settings`` so a validation failure turns
-into a ``ConfigError`` that names the environment variable and the reason but
-never echoes the configured value (security-agent-rules S9).
+Always build either class through ``load_settings`` so a validation failure turns into a
+``ConfigError`` that names the environment variable and the reason but never echoes the configured
+value (security-agent-rules S9).
 """
 
 from datetime import time
@@ -56,6 +54,7 @@ LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 """The accepted ``LOG_LEVEL`` values, upper case (clarification Q12)."""
 
 _ASYNC_POSTGRES_SCHEME = "postgresql+asyncpg"
+_SYNC_POSTGRES_SCHEME = "postgresql+psycopg2"
 _ACCEPTED_POSTGRES_SCHEMES = frozenset({"postgresql", "postgresql+asyncpg", "postgres"})
 AUTH_SECRET_MIN_LENGTH = 32
 """The shortest accepted ``AUTH_SECRET``, in characters (login-auth-guard system-design)."""
@@ -83,9 +82,8 @@ def _empty_is_none(value: Any) -> Any:
 class ConfigError(Exception):
     """Raised when the environment does not form a valid configuration.
 
-    The message holds one ``"<ENV_VAR>: <reason>"`` line per problem and never
-    contains a configured value. It is a start-up and migration error only and is
-    never turned into an HTTP response.
+    The message holds one ``"<ENV_VAR>: <reason>"`` line per problem and never contains a configured
+    value. It is a start-up and migration error only and is never turned into an HTTP response.
     """
 
 
@@ -93,8 +91,8 @@ class DatabaseSettings(BaseSettings):
     """Database settings shared by the API and the Alembic environment.
 
     Attributes:
-        database_url: The production-tier PostgreSQL URL, normalised to the
-            ``postgresql+asyncpg`` driver; ``None`` selects the Lite tier.
+        database_url: The production-tier PostgreSQL URL, normalised to the ``postgresql+asyncpg``
+            driver; ``None`` selects the Lite tier.
         sqlite_path: Absolute path of the Lite-tier SQLite file.
     """
 
@@ -133,43 +131,53 @@ class DatabaseSettings(BaseSettings):
             return self.database_url
         return f"sqlite+aiosqlite:///{self.sqlite_path}"
 
+    def sync_database_url(self) -> str:
+        """Return the SQLAlchemy sync URL the worker uses for the selected tier.
+
+        Lite tier: ``sqlite:///<absolute SQLITE_PATH>``. Otherwise ``async_database_url()`` with
+        only the driver swapped to ``postgresql+psycopg2``: host, credentials, database name and
+        query string are kept, so the query parameters in ``DATABASE_URL`` must be ones both
+        asyncpg and psycopg2 accept.
+        """
+        if self.database_url is None:
+            return f"sqlite:///{self.sqlite_path}"
+        rest = self.database_url.removeprefix(f"{_ASYNC_POSTGRES_SCHEME}://")
+        return f"{_SYNC_POSTGRES_SCHEME}://{rest}"
+
 
 class WorkerSettings(DatabaseSettings):
     """Settings the API and the Celery worker share: database, queue, mail and log level.
 
-    The worker builds this class (``load_settings(WorkerSettings)``), so it never
-    needs ``CORS_ALLOWED_ORIGINS`` or ``AUTH_SECRET`` (runtime-config "worker 只需要
-    自己的設定"). ``Settings`` extends it, so the API applies exactly the same checks.
+    The worker builds this class (``load_settings(WorkerSettings)``), so it never needs
+    ``CORS_ALLOWED_ORIGINS`` or ``AUTH_SECRET`` (runtime-config "worker 只需要自己的設定").
+    ``Settings`` extends it, so the API applies exactly the same checks.
 
     Attributes:
-        redis_url: ``REDIS_URL``, ``redis://`` or ``rediss://`` plus a host, with an
-            optional port, credentials and query string, and an empty path or ``/``
-            (no database number); ``redis://localhost:6379`` when unset or empty.
-            Use ``broker_url`` and ``result_backend_url`` instead of reading it.
-            Left out of ``repr``, because it may hold credentials.
+        redis_url: ``REDIS_URL``, ``redis://`` or ``rediss://`` plus a host, with an optional port,
+            credentials and query string, and an empty path or ``/`` (no database number);
+            ``redis://localhost:6379`` when unset or empty. Use ``broker_url`` and
+            ``result_backend_url`` instead of reading it. Left out of ``repr``, because it may hold
+            credentials.
         resend_api_key: ``RESEND_API_KEY``; ``None`` when unset or empty.
-        mail_from: ``MAIL_FROM``, the sender of every mail; ``None`` when unset or
-            empty. It must not contain CR or LF (sender-header injection, Hard Rule
-            9). ``RESEND_API_KEY`` and ``MAIL_FROM`` are set together or not at all;
-            a partial set is rejected, naming the missing variable.
-        resend_api_base_url: ``RESEND_API_BASE_URL``, an override of the mail
-            provider's base address without a trailing ``/``: ``http://`` or
-            ``https://`` plus a host and an optional port, with no path, query
-            string, fragment or credentials. ``None`` when unset or empty. Any value
-            is rejected together with ``DATABASE_URL``, so only the Lite tier (local
-            development and e2e) can point mail at a stand-in (self-register design
-            D7). Use ``resend_base_url()`` instead of reading it.
-        celery_task_always_eager: ``CELERY_TASK_ALWAYS_EAGER``; when true,
-            background tasks run in the calling process instead of through the
-            queue. False by default, and rejected together with ``DATABASE_URL``,
-            so only the Lite tier can turn it on.
-        log_level: The lowest level the whole backend writes, from
-            ``LOG_LEVEL``; case-insensitive, normalised to upper case and
-            ``INFO`` by default. The database engine, pool and driver loggers do
-            not follow it (``configure_logging`` pins them to ``WARNING``), and
+        mail_from: ``MAIL_FROM``, the sender of every mail; ``None`` when unset or empty. It must
+            not contain CR or LF (sender-header injection, Hard Rule 9). ``RESEND_API_KEY`` and
+            ``MAIL_FROM`` are set together or not at all; a partial set is rejected, naming the
+            missing variable.
+        resend_api_base_url: ``RESEND_API_BASE_URL``, an override of the mail provider's base
+            address without a trailing ``/``: ``http://`` or ``https://`` plus a host and an
+            optional port, with no path, query string, fragment or credentials. ``None`` when unset
+            or empty. Any value is rejected together with ``DATABASE_URL``, so only the Lite tier
+            (local development and e2e) can point mail at a stand-in (self-register design D7). Use
+            ``resend_base_url()`` instead of reading it.
+        celery_task_always_eager: ``CELERY_TASK_ALWAYS_EAGER``; when true, background tasks run in
+            the calling process instead of through the queue. False by default, and rejected
+            together with ``DATABASE_URL``, so only the Lite tier can turn it on.
+        log_level: The lowest level the whole backend writes, from ``LOG_LEVEL``; case-insensitive,
+            normalised to upper case and ``INFO`` by default. The database engine, pool and driver
+            loggers do not follow it (``configure_logging`` pins them to ``WARNING``), and
             ``DatabaseSettings`` (Alembic) never reads it.
-        daily_jobs_utc_time: ``DAILY_JOBS_UTC_TIME``, the UTC time every daily job is
-            triggered at: ``HH:MM`` (``is_plain_utc_time``), ``18:00`` when unset or empty.
+        daily_jobs_utc_time: ``DAILY_JOBS_UTC_TIME``, the UTC time every daily job is triggered at:
+            ``HH:MM`` (``is_plain_utc_time``), ``18:00`` when unset or empty.
     """
 
     # Hidden from repr: the URL may hold Redis credentials (security-agent-rules S9).
@@ -291,36 +299,31 @@ class Settings(WorkerSettings):
     """Full API settings: the worker layer plus CORS, API docs, proxies and sign-in.
 
     Attributes:
-        cors_allowed_origins: The explicit origin list (the only required
-            setting); each item is ``http(s)://host[:port]`` without a path, and
-            ``*`` is rejected (Hard Rule 7).
+        cors_allowed_origins: The explicit origin list (the only required setting); each item is
+            ``http(s)://host[:port]`` without a path, and ``*`` is rejected (Hard Rule 7).
         cors_allow_credentials: Whether CORS responses allow credentials.
-        api_docs_enabled: Whether the built-in ``/docs``, ``/docs/oauth2-redirect``,
-            ``/redoc`` and ``/openapi.json`` routes are served; the production
-            compose file pins it to false.
-        forwarded_allow_ips: The proxy addresses uvicorn trusts for
-            ``X-Forwarded-For`` and ``X-Forwarded-Proto``, from
-            ``FORWARDED_ALLOW_IPS``: a comma-separated list of single IP addresses or
-            CIDR networks, trimmed, ``["127.0.0.1", "::1"]`` by default. The backend
-            only validates it; uvicorn reads the same variable and does the matching.
-            ``*``, a zero-length prefix, host bits, hostnames, empty items and an
-            empty list are rejected because uvicorn would trust everyone or drop them
-            silently.
-        auth_secret: ``AUTH_SECRET``, at least 32 characters; ``None`` when unset or
-            empty. ``create_app`` replaces ``None`` with the value
-            ``resolve_auth_secret`` returns (generated on the Lite tier, required on
-            the production tier), so after start-up it is always set.
+        api_docs_enabled: Whether the built-in ``/docs``, ``/docs/oauth2-redirect``, ``/redoc`` and
+            ``/openapi.json`` routes are served; the production compose file pins it to false.
+        forwarded_allow_ips: The proxy addresses uvicorn trusts for ``X-Forwarded-For`` and
+            ``X-Forwarded-Proto``, from ``FORWARDED_ALLOW_IPS``: a comma-separated list of single IP
+            addresses or CIDR networks, trimmed, ``["127.0.0.1", "::1"]`` by default. The backend
+            only validates it; uvicorn reads the same variable and does the matching. ``*``, a
+            zero-length prefix, host bits, hostnames, empty items and an empty list are rejected
+            because uvicorn would trust everyone or drop them silently.
+        auth_secret: ``AUTH_SECRET``, at least 32 characters; ``None`` when unset or empty.
+            ``create_app`` replaces ``None`` with the value ``resolve_auth_secret`` returns
+            (generated on the Lite tier, required on the production tier), so after start-up it is
+            always set.
         google_client_id: ``GOOGLE_CLIENT_ID``; ``None`` when unset or empty.
         google_client_secret: ``GOOGLE_CLIENT_SECRET``; ``None`` when unset or empty.
-        google_redirect_uri: ``GOOGLE_REDIRECT_URI``; ``None`` when unset or empty.
-            The three Google settings are set together or not at all; a partial set
-            is rejected, naming each missing variable.
-        public_base_url: ``PUBLIC_BASE_URL``, the public address the links in mail
-            point to, without a trailing ``/``: ``http://`` or ``https://`` plus a
-            host, with an optional port and path prefix, and no query string,
-            fragment, credentials, CR or LF. ``None`` when unset or empty; required
-            when ``mail_configured()`` is true (self-register design D6). The worker
-            does not read it: links are composed in the API.
+        google_redirect_uri: ``GOOGLE_REDIRECT_URI``; ``None`` when unset or empty. The three Google
+            settings are set together or not at all; a partial set is rejected, naming each missing
+            variable.
+        public_base_url: ``PUBLIC_BASE_URL``, the public address the links in mail point to, without
+            a trailing ``/``: ``http://`` or ``https://`` plus a host, with an optional port and
+            path prefix, and no query string, fragment, credentials, CR or LF. ``None`` when unset
+            or empty; required when ``mail_configured()`` is true (self-register design D6). The
+            worker does not read it: links are composed in the API.
     """
 
     cors_allowed_origins: Annotated[list[str], NoDecode]
@@ -441,10 +444,9 @@ def load_settings[SettingsT: DatabaseSettings](cls: type[SettingsT]) -> Settings
         The validated settings instance.
 
     Raises:
-        ConfigError: When validation fails. The message has one
-            ``"<ENV_VAR>: <reason>"`` line per error, where ``<ENV_VAR>`` is the
-            upper-cased field name (there is no env prefix), and contains no
-            configured value. The original ``ValidationError`` is suppressed
+        ConfigError: When validation fails. The message has one ``"<ENV_VAR>: <reason>"`` line per
+            error, where ``<ENV_VAR>`` is the upper-cased field name (there is no env prefix), and
+            contains no configured value. The original ``ValidationError`` is suppressed
             (``from None``) because its text and traceback include the input.
     """
     try:
