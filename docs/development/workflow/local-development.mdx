@@ -189,6 +189,7 @@ docker run -d --name label-suite-test-pg -e POSTGRES_PASSWORD=devpass -p 55432:5
 docker rm -f label-suite-test-pg
 
 # Redis 輪：主機埠固定用 6380，只有明確讀 TEST_REDIS_URL 的測試會連到它
+docker rm -f label-suite-test-redis 2>/dev/null
 docker run -d --name label-suite-test-redis -p 6380:6379 redis:7-alpine
 (cd backend && TEST_REDIS_URL=redis://localhost:6380/2 uv run pytest -m redis)
 docker rm -f label-suite-test-redis
