@@ -123,7 +123,7 @@ console.log(`${process.argv.length - 1} page(s) unchanged apart from the ID colu
 
 ## 11. 回填前綴：02 儀表板（02-01）
 
-- [ ] 11.1 在 `e2e/dashboard/dashboard.spec.ts` 與 `frontend/src/features/dashboard/**`、`frontend/src/pages/dashboard/**` 的 Vitest（只在唯一完整驗證時，Q5）中，對完整驗證 02-01 某條 Then 的測試加前綴；後端若有完整驗證 02-01 的 pytest 測試，停下回報主 session 改派 `backend-developer`，不自行改 `backend/`。多個位置都完整驗證時寫 `owner`。已歸檔 `dashboard-shell` 標「部分驗證」與移出的條目照 Q4、Q6 不標、不寫 ledger。驗證：前端 lint、typecheck、test、build 與 `pnpm --filter e2e test` 通過；semgrep 三步通過；`pnpm check:scenarios --offline --page 02-01 --kind NO_OWNER,OWNER_UNTAGGED,OWNER_NOT_NEEDED,MALFORMED,UNKNOWN_ID` 顯示 0 則 [@frontend-developer]
+- [x] 11.1 在 `e2e/dashboard/dashboard.spec.ts` 與 `frontend/src/features/dashboard/**`、`frontend/src/pages/dashboard/**` 的 Vitest（只在唯一完整驗證時，Q5）中，對完整驗證 02-01 某條 Then 的測試加前綴；後端若有完整驗證 02-01 的 pytest 測試，停下回報主 session 改派 `backend-developer`，不自行改 `backend/`。多個位置都完整驗證時寫 `owner`。已歸檔 `dashboard-shell` 標「部分驗證」與移出的條目照 Q4、Q6 不標、不寫 ledger。驗證：前端 lint、typecheck、test、build 與 `pnpm --filter e2e test` 通過；semgrep 三步通過；`pnpm check:scenarios --offline --page 02-01 --kind NO_OWNER,OWNER_UNTAGGED,OWNER_NOT_NEEDED,MALFORMED,UNKNOWN_ID` 顯示 0 則 [@frontend-developer]
 
 ## 12. 回填前綴：06 管理（06-02 的零星）
 

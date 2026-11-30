@@ -272,7 +272,7 @@ describe("the header comes first (每一種版面最上方都有同一個頁首)
 });
 
 describe("loading and failing (讀取任務角色時顯示骨架並直接換成版面; 讀取失敗時顯示錯誤與重試)", () => {
-  it("讀完無縫換成實際內容: every commit shows the skeleton or the layout, and focus stays put", async () => {
+  it("[02-01-S12][02-01-S13] 讀完無縫換成實際內容: every commit shows the skeleton or the layout, and focus stays put", async () => {
     const source = scriptedSource(LOADING);
     const gaps: number[] = [];
     let commits = 0;
@@ -305,7 +305,7 @@ describe("loading and failing (讀取任務角色時顯示骨架並直接換成�
     expect(screen.getByRole("heading", { level: 2, name: ENTRY_TITLE })).not.toHaveFocus();
   });
 
-  it("讀取失敗不改用其他版面 / 讀取失敗不清掉登入狀態", async () => {
+  it("[02-01-S15] 讀取失敗不改用其他版面 / 讀取失敗不清掉登入狀態", async () => {
     const { current, client } = await renderPage(
       scriptedSource({ status: "error", retry: () => undefined }),
     );
@@ -329,7 +329,7 @@ describe("loading and failing (讀取任務角色時顯示骨架並直接換成�
     expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TITLE);
   });
 
-  it("重試後再失敗仍留在錯誤畫面: skeleton with focus on 載入中, then the error with focus on Retry", async () => {
+  it("[02-01-S17] 重試後再失敗仍留在錯誤畫面: skeleton with focus on 載入中, then the error with focus on Retry", async () => {
     const user = userEvent.setup();
     const source = scriptedSource(LOADING);
     await renderPage(source);

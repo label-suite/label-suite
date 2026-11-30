@@ -59,7 +59,7 @@ async function backDoesNotReturnTo(page: Page, path: string): Promise<void> {
 }
 
 test.describe("signed-out visitors", () => {
-  test("未登入開啟落點被帶回登入頁", async ({ page }) => {
+  test("[02-01-S09] 未登入開啟落點被帶回登入頁", async ({ page }) => {
     await page.goto(LANDING_PATH);
     await expect(page).toHaveURL(pathIs(LOGIN_PATH));
     await expect(page.getByRole("region", { name: "登入", exact: true })).toBeVisible();

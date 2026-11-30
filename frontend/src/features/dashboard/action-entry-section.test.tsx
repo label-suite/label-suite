@@ -215,7 +215,7 @@ describe("ActionEntrySection", () => {
     }
   });
 
-  it("shows the Chinese text where one English key is missing, the rest in English", async () => {
+  it("[02-01-S84] shows the Chinese text where one English key is missing, the rest in English", async () => {
     const { leader, ...otherCards } = enDashboard.entry.cards;
     const leaderWithoutTitle = Object.fromEntries(
       Object.entries(leader).filter(([key]) => key !== "title"),
