@@ -142,8 +142,8 @@
 - 01-01-S46、S52、S53 的 Then 是錯誤橫幅的文字，標在前端 `frontend/src/features/auth/login-view.test.tsx`（以 MSW 回 `429 ACCOUNT_LOGIN_LOCKED`）：e2e 沒有 Redis、無法真的鎖住，Vitest 是唯一看得到橫幅的地方（scenario-coverage「測試以 Scenario ID 前綴標出涵蓋的驗收標準」的元件測試例外）；「連續十次」與「與已註冊的一字不差」的後端那一半由 `test_login_lockout.py` 驗（見上一點）
 - 01-05-S39～S41、S43、S44 標在 `test_account_retention.py`；S42 只驗資料面，標 `partial` 不標完整驗證標籤
 - 01-05-S22 與 S03、S04、S05、S10、S29、S30、S32、S33、S35 在既有測試補標（system-analysis §範圍 的檔名對照），補標時確認 Then 每一句都有斷言，缺的補斷言，不改行為
-- 01-05-S31（管理員用大小寫不同的 Email 邀請）、S38（帳號被停用而失效不記成登出）**不在本單**：Given 的觸發事件是管理員邀請與停用帳號，屬規格 06-01，由 #728 交付（system-analysis §範圍「不在本單」同列 S11、S18），現在沒有可呼叫的路徑可驗；與 S13、S14、S21、S15、S19（#727）一樣，`scenario-ledger.json` 不加條目，`check:scenarios` 的 01-05 維持列為沒對到，由 #727、#728 各自的 change 補標籤。S33、S35 的後端邏輯（`fold_email` 與註冊路徑）本單已驗，不能代替 S31 的邀請路徑
-- `scenario-ledger.json`：刪 `01-01-S46` 的 `moved` 那筆；加 `01-05-S42` 的 `{"status": "partial", "issue": 781}`，note 寫明本單驗了時間欄位保留、耗時顯示由 #781 驗（clarification P2、§移出本次的驗收標準）。同一個 ID 若在兩個測試位置都完整驗證，依 scenario-coverage 加一筆 `owner`
+- 01-05-S31（管理員用大小寫不同的 Email 邀請）、S38（帳號被停用而失效不記成登出）**不在本單**：Given 的觸發事件是管理員邀請與停用帳號，屬規格 06-01，由 #728 交付（system-analysis §範圍「不在本單」同列 S11、S18），現在沒有可呼叫的路徑可驗；兩條各在 `scenario-ledger.json` 加一筆 `{"status": "moved", "issue": 728}`，因此 `check:scenarios` 的 01-05 剩餘沒對到條目不再列 S31、S38。S33、S35 的後端邏輯（`fold_email` 與註冊路徑）本單已驗，不能代替 S31 的邀請路徑
+- `scenario-ledger.json`：刪 `01-01-S46` 的 `moved` 那筆；加 `01-05-S42` 的 `{"status": "partial", "issue": 781}`，note 寫明本單驗了時間欄位保留、耗時顯示由 #781 驗（clarification P2、§移出本次的驗收標準）；另為 `01-05-S31`、`01-05-S38` 各加一筆 `{"status": "moved", "issue": 728}`，note 分別寫「規格 06-01：管理員用大小寫不同的 Email 邀請，由 #728 接手」與「規格 06-01：帳號被停用而失效，由 #728 接手」。同一個 ID 若在兩個測試位置都完整驗證，依 scenario-coverage 加一筆 `owner`
 
 ### D16 常駐文件由寫程式的角色校正
 
