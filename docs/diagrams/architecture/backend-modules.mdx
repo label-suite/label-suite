@@ -816,7 +816,7 @@ backend/
 | `csrf.py` | CSRF 驗證 middleware（B12 入口 6）；放行清單只寫在這裡，共七條：密碼登入、Google 登入完成、延續、登出、點驗證連結、檢查設定密碼連結、用連結設定密碼 | `CsrfMiddleware`、`CsrfFailedError`、`CSRF_EXEMPT_OPERATIONS`、`CSRF_HEADER`（`X-CSRF-Token`） |
 | `auth_secret.py` | `AUTH_SECRET` 的來源：有設就用；Lite 層沒設就在資料 volume 產生並重用；正式層沒設就失敗 | `resolve_auth_secret`、`KEY_FILE_NAME` |
 | `passwords.py` | argon2id 密碼雜湊與驗證，在 worker thread 執行，不擋 event loop | `PasswordHasher`：三個方法都是 async：`hash`、`verify`（雜湊格式不對回 `False`，不丟例外）、`verify_dummy`（帳號不存在時空跑一次驗證，讓回應時間不洩漏帳號是否存在）；設定密碼時的組成規則 `password_meets_policy`（至少 8 字元，含大寫、小寫與數字）與上限 `MAX_PASSWORD_LENGTH`（1024），註冊 schema 與 Seeder 共用 |
-| `email_identity.py` | Email 的正規化與長度上限（01-05 Q14，登入、註冊、邀請、換 Email 共用）；上限以正規化之後的值計算 | `normalize_email`、`MAX_EMAIL_LENGTH`（254）、`EmailTooLongError`（訊息不含 Email）；Email 形狀規則 `email_has_valid_shape`（`[^@\s]+@[^@\s]+`，比對正規化後的值），註冊 schema 與 Seeder 共用 |
+| `email_identity.py` | Email 的正規化與長度上限（01-05 Q14，登入、註冊、邀請、換 Email 共用）；上限以正規化之後的值計算 | `fold_email`（只做去空白、NFKC、casefold、再 NFKC，不檢查長度；登入失敗計數鍵用它，所以超過 254 字的 Email 也照樣計數）、`normalize_email`（呼叫 `fold_email` 再檢查上限）、`MAX_EMAIL_LENGTH`（254）、`EmailTooLongError`（訊息不含 Email）；Email 形狀規則 `email_has_valid_shape`（`[^@\s]+@[^@\s]+`，比對正規化後的值），註冊 schema 與 Seeder 共用 |
 
 :::note{title="WorkerDatabase 的行程與 fork 細節" collapsible}
 `WorkerDatabase` 的 engine 以行程為單位持有，fork 後由子行程重建。建構時只記設定、不建 engine、不開連線；第一次取 session 才建立 engine 與 `sessionmaker(expire_on_commit=False)`，並在鎖內記下行程編號。子行程發現行程編號不同時，丟掉繼承來的 pool 後在本行程重建；`dispose()` 釋放本行程的 engine 並回到未建立狀態，若 engine 從其他行程繼承而來則只丟棄，不關閉該行程的連線。建構子的 `pid` 參數可替換行程編號來源，測試以此模擬 fork；`engine` 是唯讀屬性，未建立時為 `None`。

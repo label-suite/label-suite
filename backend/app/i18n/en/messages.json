@@ -4,6 +4,7 @@
   "account.google_unavailable": "Google sign-in is not available on this platform.",
   "account.invalid_credentials": "Invalid email or password",
   "account.link_unusable": "This link can no longer be used. Please request a new one.",
+  "account.login_locked": "Too many sign-in attempts. Try again in 30 minutes.",
   "account.refresh_conflict": "Your session is being renewed. Please try again shortly.",
   "account.registration_queue_unavailable": "The platform is not responding. Please try again later.",
   "account.registration_unavailable": "Self-registration is closed",

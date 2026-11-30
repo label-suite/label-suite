@@ -13,6 +13,7 @@ from app.core.email_identity import (
     MAX_EMAIL_LENGTH,
     EmailTooLongError,
     email_has_valid_shape,
+    fold_email,
     normalize_email,
 )
 
@@ -109,3 +110,25 @@ def test_email_has_valid_shape(value: str, expected: bool) -> None:
 @pytest.mark.parametrize("value", ["a@b@c", "user@example.com\n", "user@exa mple.com"])
 def test_the_shape_must_match_the_whole_value(value: str) -> None:
     assert email_has_valid_shape(value) is False
+
+
+def test_fold_email_does_not_check_the_length() -> None:
+    raw = "A" * (255 - len("@example.com")) + "@Example.com"
+
+    folded = fold_email(raw)
+
+    assert len(folded) == 255
+    assert folded == folded.lower()
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "User@Example.com",
+        "  straße@example.com ",
+        "ＵＳＥＲ＠ＥＸＡＭＰＬＥ．ＣＯＭ",
+        "ﬁle@example.com",
+    ],
+)
+def test_fold_email_matches_normalize_email_within_the_limit(raw: str) -> None:
+    assert fold_email(raw) == normalize_email(raw)
