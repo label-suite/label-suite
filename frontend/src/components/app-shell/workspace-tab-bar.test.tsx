@@ -95,7 +95,7 @@ describe("WorkspaceTabBar", () => {
     expect(props.onActivate).not.toHaveBeenCalled();
   });
 
-  it("[07-02-S71] 頁籤上按 Enter 才切換 (and Space does too)", async () => {
+  it("頁籤上按 Enter 才切換 (and Space does too)", async () => {
     const user = userEvent.setup();
     const props = renderBar();
     tabNamed("頁面 A").focus();

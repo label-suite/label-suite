@@ -156,7 +156,7 @@ async def test_a_mailed_link_still_works_after_the_mail_service_is_removed(
     publish: PublishSpy,
     tmp_path: Path,
 ) -> None:
-    """[01-02-S41] A mailed link still works after the mail service is removed."""
+    """A mailed link still works after the mail service is removed."""
 
     token = await submitted_token(registration_client, publish, NEW_EMAIL)
     restarted = create_app(make_test_settings(tmp_path))
@@ -176,7 +176,7 @@ async def test_a_mailed_link_still_works_after_the_mail_service_is_removed(
 async def test_every_unusable_link_answers_the_same_bytes(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
-    """[01-02-S20] Every unusable link answers the same bytes."""
+    """Every unusable link answers the same bytes."""
 
     used = await submitted_token(registration_client, publish, "used@example.com")
     assert (await _verify(registration_client, used)).status_code == 201
@@ -212,7 +212,7 @@ async def test_the_unusable_message_follows_the_request_language(
 async def test_a_link_whose_email_got_an_account_meanwhile_is_unusable(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
-    """[01-02-S58] A link whose email got an account meanwhile is unusable."""
+    """A link whose email got an account meanwhile is unusable."""
 
     token = await submitted_token(registration_client, publish, NEW_EMAIL)
     existing = await add_user(account_db, email=NEW_EMAIL, name="被邀請的人")

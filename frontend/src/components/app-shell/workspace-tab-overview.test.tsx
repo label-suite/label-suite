@@ -143,7 +143,7 @@ describe("WorkspaceTabOverview", () => {
     expect(onActivate).not.toHaveBeenCalled();
   });
 
-  it("[07-02-S76] 選單內 Enter 切換 and closes the menu", async () => {
+  it("選單內 Enter 切換 and closes the menu", async () => {
     const user = userEvent.setup();
     const onActivate = vi.fn();
     render(<Harness onActivate={onActivate} />);

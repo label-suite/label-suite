@@ -105,7 +105,7 @@ async def test_a_resubmission_leaves_only_the_newest_link_usable(
 async def test_once_the_account_exists_no_other_link_for_the_email_works(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
-    """[01-02-S57] Once the account exists no other link for the email works."""
+    """Once the account exists no other link for the email works."""
 
     token = await submitted_token(registration_client, publish, NEW_EMAIL)
     assert (await _verify(registration_client, token)).status_code == 201
