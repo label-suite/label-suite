@@ -144,7 +144,7 @@ tasks 與 acceptance 的驗證步驟寫一段 `node --input-type=module -e` 命�
 
 **篩選**（`filterResult()`，文字與 `--json` 共用）：
 
-- `--page`：只留這些頁的 `PageSummary`；發現只留 `id` 屬於這些頁的，以及 `id` 為 `null`、`file` 在測試位置的發現（`UNKNOWN_ID`、`MALFORMED`）中標籤屬於這些頁的；`LEDGER_UNKNOWN_ID` 依其 `id` 的頁碼判斷
+- `--page`：只留這些頁的 `PageSummary`；發現只留 `id` 屬於這些頁的，以及 `id` 為 `null`、`file` 在測試位置的發現（`UNKNOWN_ID`、`MALFORMED`）中標籤屬於這些頁的（`UNKNOWN_ID` 依標籤的頁碼，`MALFORMED` 讀得出 `NN-NN` 頁碼時依該頁碼）；讀不出頁碼的 `MALFORMED` 一律保留；`LEDGER_UNKNOWN_ID` 依其 `id` 的頁碼判斷
 - `--kind`：只留這些種類的發現；摘要列不受 `--kind` 影響
 - `totalFindings` 永遠是篩選前的發現總數
 
@@ -161,10 +161,10 @@ tasks 與 acceptance 的驗證步驟寫一段 `node --input-type=module -e` 命�
 ```text
 check-scenario-coverage: report only, findings do not fail the run
 01-01  51 scenarios  covered 50  partial 0  exempt 1  unmatched 0  undetermined 0
-02-01  90 scenarios  covered 13  partial 10  exempt 0  unmatched 67  undetermined 0
+02-01  90 scenarios  covered 12  partial 10  exempt 0  unmatched 68  undetermined 0
 03-02  214 scenarios  covered 0  partial 0  exempt 0  unmatched 214  undetermined 0
 …
-UNMATCHED          02-01  67 of 90  S14–S20, S25, S31–S90
+UNMATCHED          02-01  68 of 90  S14–S20, S25, S31–S90
 UNMATCHED          03-02  214 of 214  S01–S214
 NO_OWNER           01-02-S07  tagged in backend/tests/integration, e2e; name an owner
 check-scenario-coverage: 1624 finding(s)
