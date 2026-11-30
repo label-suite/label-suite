@@ -83,7 +83,11 @@ test("[01-01-S39] 點忘記密碼前往重設", async ({ page }) => {
   await expect(page).toHaveTitle("Label Suite — 忘記密碼");
 });
 
-test("從申請到用新密碼登入，舊的登入狀態全部失效", async ({ page, browser, mailbox }) => {
+test("[01-03-S10][01-03-S38] 從申請到用新密碼登入，舊的登入狀態全部失效", async ({
+  page,
+  browser,
+  mailbox,
+}) => {
   const account = createAccount({ name: "重設旅程" });
   const elsewhere = await signInElsewhere(browser, account);
   const before = sessionsOf(account.email);
@@ -122,7 +126,7 @@ test("從申請到用新密碼登入，舊的登入狀態全部失效", async ({
   await expect(page).toHaveURL(pathIs(LANDING_PATH));
 });
 
-test("沒有帳號的 Email 畫面相同且不寄信", async ({ page, mailbox }) => {
+test("[01-03-S04] 沒有帳號的 Email 畫面相同且不寄信", async ({ page, mailbox }) => {
   const nobody = unknownEmail();
   await requestAndSeeSent(page, nobody);
   const unknownCard = await forgotCard(page).innerText();
@@ -138,13 +142,13 @@ test("沒有帳號的 Email 畫面相同且不寄信", async ({ page, mailbox })
 });
 
 const VIEWPORTS = [
-  { name: "desktop", width: 1280, height: 800 },
-  { name: "tablet", width: 768, height: 1024 },
-  { name: "phone", width: 375, height: 667 },
+  { name: "desktop", width: 1280, height: 800, tag: "[01-03-S05]" },
+  { name: "tablet", width: 768, height: 1024, tag: "[01-03-S05]" },
+  { name: "phone", width: 375, height: 667, tag: "[01-03-S05]" },
 ] as const;
 
 for (const viewport of VIEWPORTS) {
-  test(`申請頁在三種寬度都能完整操作 (${viewport.name} ${String(viewport.width)}×${String(viewport.height)})`, async ({
+  test(`${viewport.tag} 申請頁在三種寬度都能完整操作 (${viewport.name} ${String(viewport.width)}×${String(viewport.height)})`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -257,7 +261,7 @@ test("申請頁只送一次申請、body 是去空白的 Email，沒有失敗請
   expect(faults).toEqual([]);
 });
 
-test("申請頁的送出中與平台沒有回應：轉圈、整頁凍結、只送一次；503 顯示我們的句子並保留 Email", async ({
+test("[01-03-S17][01-03-S18] 申請頁的送出中與平台沒有回應：轉圈、整頁凍結、只送一次；503 顯示我們的句子並保留 Email", async ({
   page,
 }) => {
   let calls = 0;

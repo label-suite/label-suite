@@ -72,6 +72,8 @@ async def test_sign_in_sets_the_three_cookies_and_keeps_them_out_of_the_body(
 async def test_sign_in_with_upper_case_email(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-05-S34] Signing in with an upper-case email works."""
+
     await add_user(account_db)
 
     response = await _post(client, {"email": "  USER@EXAMPLE.COM ", "password": PLAIN})
@@ -141,7 +143,7 @@ async def test_unknown_email_and_wrong_password_fail_the_same_way(
 async def test_accounts_that_may_not_sign_in_fail_the_same_way(
     client: httpx.AsyncClient, account_db: AsyncSession, account: dict[str, object]
 ) -> None:
-    """[01-01-S10] A deactivated account fails like a bad credential."""
+    """[01-01-S10][01-05-S36] A deactivated account fails like a bad credential."""
 
     user = await add_user(account_db, **account)  # type: ignore[arg-type]
 

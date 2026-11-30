@@ -74,6 +74,8 @@ async def test_a_check_writes_nothing(client: httpx.AsyncClient, account_db: Asy
 async def test_failed_checks_look_the_same_and_carry_no_purpose(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-03-S34] Failed checks look the same and carry no purpose."""
+
     owner = await add_user(account_db, email="owner@example.com")
     invitee = await add_user(account_db, email="invitee@example.com", plain=None)
     used = await add_user(account_db, email="used@example.com")
@@ -118,6 +120,8 @@ async def test_an_account_that_may_not_sign_in_makes_its_link_unusable(
 async def test_a_reset_link_works_until_thirty_minutes_have_passed(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-03-S37] A reset link works until thirty minutes have passed."""
+
     user = await add_user(account_db)
     now = datetime.now(UTC)
     fresh = await add_password_link(account_db, user, created_at=now - timedelta(minutes=29))
@@ -148,6 +152,8 @@ async def test_an_invitee_link_works_for_twenty_four_hours(
 async def test_a_used_link_cannot_be_checked_again(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-03-S13] A used link cannot be checked again."""
+
     user = await add_user(account_db)
     raw = await add_password_link(account_db, user)
     assert (await redeem_link(client, raw)).status_code == 200

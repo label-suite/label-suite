@@ -86,6 +86,8 @@ def root_collector() -> Iterator[_Collector]:
 async def test_both_email_paths_answer_the_same_bytes(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
+    """[01-03-S04] Both email paths answer the same bytes."""
+
     await add_user(account_db, email=OWNER)
 
     owner = await _post(registration_client, OWNER)
@@ -111,6 +113,8 @@ async def test_exactly_one_reset_mail_is_handed_over_once_the_response_is_back(
 async def test_a_refused_queue_changes_nothing_in_the_answer_and_still_counts(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
+    """[01-03-S32] A refused queue changes nothing in the answer and still counts."""
+
     await add_user(account_db, email=OWNER)
     normal = await _post(registration_client, OWNER)
     publish.error = OperationalError("broker down")
@@ -244,6 +248,8 @@ async def test_an_account_without_a_local_password_still_gets_the_mail(
     publish: PublishSpy,
     state: str,
 ) -> None:
+    """[01-03-S45][01-03-S47] An account without a local password still gets the mail."""
+
     user = await add_user(
         account_db,
         email=OWNER,
@@ -267,6 +273,8 @@ async def test_an_account_that_may_not_sign_in_gets_no_mail_and_no_link(
     publish: PublishSpy,
     state: str,
 ) -> None:
+    """[01-03-S48][01-03-S49] An account that may not sign in gets no mail and no link."""
+
     await add_user(
         account_db,
         email=OWNER,
@@ -302,6 +310,8 @@ async def test_case_and_surrounding_spaces_do_not_affect_the_lookup(
 async def test_the_sixth_request_within_the_hour_is_answered_but_not_mailed(
     registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
 ) -> None:
+    """[01-03-S19][01-03-S36][01-05-S46] The sixth request in the hour is not mailed."""
+
     await add_user(account_db, email=OWNER)
     accepted = [await _post(registration_client, OWNER) for _ in range(5)]
     fifth_value = mailed_link_value(queued_mails(publish)[-1])

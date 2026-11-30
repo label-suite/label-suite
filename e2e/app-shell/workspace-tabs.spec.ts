@@ -225,7 +225,7 @@ test.describe("the tab strip everywhere", () => {
     await expectActive(page, "Data Import & Versions");
   });
 
-  test("頁籤列與總覽按鈕只有一個", async ({ page }) => {
+  test("[07-02-S02] 頁籤列與總覽按鈕只有一個", async ({ page }) => {
     await signIn(page);
     for (const viewport of [DESKTOP, TABLET]) {
       await page.setViewportSize(viewport);
@@ -241,7 +241,7 @@ test.describe("the tab strip everywhere", () => {
     ).toBeVisible();
   });
 
-  test("按住 Ctrl 點擊交給瀏覽器", async ({ page, context }) => {
+  test("[07-02-S05] 按住 Ctrl 點擊交給瀏覽器", async ({ page, context }) => {
     await page.setViewportSize(DESKTOP);
     await signIn(page);
     const link = page
@@ -570,7 +570,7 @@ test.describe("one browser tab only", () => {
     await other.close();
   });
 
-  test("瀏覽器不讓記東西時退回單頁籤", async ({ page }) => {
+  test("[07-02-S78] 瀏覽器不讓記東西時退回單頁籤", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await signIn(page);
     await page.addInitScript(() => {
@@ -857,7 +857,7 @@ test.describe("closing", () => {
     await expect(heading(page, "示範頁面 A")).toBeVisible();
   });
 
-  test("小螢幕的空狀態說明", async ({ page }) => {
+  test("[07-02-S41] 小螢幕的空狀態說明", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await signIn(page);
 

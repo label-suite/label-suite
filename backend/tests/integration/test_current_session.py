@@ -154,6 +154,8 @@ async def test_deactivation_refuses_every_device_and_sign_in(
 async def test_reactivation_does_not_revive_the_old_session(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-05-S12] Reactivation does not revive the old session."""
+
     user = await add_user(account_db)
     browser = await _signed_in(client)
     await _set_user(account_db, user, credential_version=1, is_active=False)

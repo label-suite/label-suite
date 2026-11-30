@@ -96,7 +96,7 @@ async def test_a_linked_account_signs_in_even_with_another_email(
 async def test_a_verified_email_links_the_account_and_signs_other_devices_out(
     google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
 ) -> None:
-    """[01-01-S26] A verified email links the account and signs other devices out."""
+    """[01-01-S26][01-05-S20] A verified email links the account and signs other devices out."""
 
     user = await add_user(account_db)
     other_device = Browser(google_client)

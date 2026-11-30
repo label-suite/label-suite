@@ -232,7 +232,13 @@ test("a missing ledger exits 2", () => {
 
 test("a scenario with no tag and no exemption is UNMATCHED and does not fail the run", () => {
   const root = repo({ [FRONTEND]: edit(FRONTEND, "[01-01-S04] ", "") });
-  const { code, out } = run(["--root", root, "--issues", join(root, "issues-open.json")]);
+  const { code, out } = run([
+    "--root",
+    root,
+    "--issues",
+    join(root, "issues-open.json"),
+    "--expand",
+  ]);
   assert.equal(code, 0);
   assert.match(out, /^UNMATCHED {10}01-01-S04 {2}沒填 Email 就送出$/m);
   assert.match(
@@ -504,7 +510,8 @@ test("--json prints the pages and findings as one object", () => {
   const { code, out } = run(["--root", root, "--json", "--issues", join(root, "issues-open.json")]);
   assert.equal(code, 0);
   const parsed = JSON.parse(out);
-  assert.deepEqual(Object.keys(parsed).sort(), ["findings", "pages"]);
+  assert.deepEqual(Object.keys(parsed).sort(), ["findings", "pages", "totalFindings"]);
+  assert.equal(parsed.totalFindings, parsed.findings.length);
   assert.equal(parsed.pages[0].page, "01-01");
   assert.equal(parsed.pages[0].unmatched, 1);
   assert.deepEqual(Object.keys(parsed.findings[0]).sort(), [
@@ -528,4 +535,254 @@ test("a lone -- forwarded by pnpm is skipped", () => {
   assert.equal(parseArgs(["--", "--offline"]).offline, true);
   const { code } = run(["--", "--root", repo(), "--offline"]);
   assert.equal(code, 0);
+});
+
+// --- larger pages, built inside each temporary copy ---
+// The shared fixture stays fully covered; pages with many unmatched rows are
+// written into the temporary copy a test works on, never into the fixture.
+
+const DASHBOARD = "docs/specs/02-dashboard/01-dashboard.mdx";
+const REGISTER = "docs/specs/01-account/02-register.mdx";
+const span = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+const sid = (pageId, k) => `${pageId}-S${String(k).padStart(2, "0")}`;
+
+// A spec page whose acceptance table has an ID column and rows named "第 k 條".
+function idPage(pageId, rows) {
+  const lines = ["---", "title: 頁", "---", "", "## 驗收標準", ""];
+  lines.push("| ID | Scenario | Given | When | Then |", "| :--- | :--- | :--- | :--- | :--- |");
+  for (const k of span(1, rows)) lines.push(`| ${sid(pageId, k)} | 第 ${k} 條 | a | b | c |`);
+  lines.push("", "## 待釐清", "");
+  return lines.join("\n");
+}
+
+// An e2e spec file with one test per ID.
+const e2eTags = (ids) => ids.map((id) => `test("[${id}] covered", async () => {});\n`).join("");
+
+// 02-01 has 90 rows; S14–S20, S25 and S31–S90 carry no tag (68 rows).
+const DASHBOARD_TAGGED = [...span(1, 13), ...span(21, 24), ...span(26, 30)];
+const dashboard = (extra = {}) => ({
+  [DASHBOARD]: idPage("02-01", 90),
+  "e2e/dashboard/dashboard.spec.ts": e2eTags(DASHBOARD_TAGGED.map((k) => sid("02-01", k))),
+  ...extra,
+});
+
+const lastLine = (out) => out.trimEnd().split("\n").at(-1);
+const summaryLines = (out) =>
+  out.split("\n").filter((l) => /^\d{2}-\d{2} {2}\d+ scenarios/.test(l));
+const findingLines = (out) =>
+  out
+    .trimEnd()
+    .split("\n")
+    .slice(1, -1)
+    .filter((l) => !/^\d{2}-\d{2} {2}\d+ scenarios/.test(l));
+const openIssues = (root) => ["--root", root, "--issues", join(root, "issues-open.json")];
+const closedIssues = (root) => ["--root", root, "--issues", join(root, "issues-closed.json")];
+
+// --- the text report folds the unmatched rows of a page ---
+
+test("the unmatched rows of one page fold into a single line", () => {
+  const root = repo(dashboard());
+  const { code, out } = run(openIssues(root));
+  assert.equal(code, 0);
+  const folded = out.split("\n").filter((l) => l.startsWith("UNMATCHED") && l.includes("02-01"));
+  assert.deepEqual(folded, ["UNMATCHED          02-01  68 of 90  S14–S20, S25, S31–S90"]);
+  assert.doesNotMatch(out, /^UNMATCHED\s+02-01-S14\b/m);
+  assert.equal(lastLine(out), "check-scenario-coverage: 68 finding(s)");
+});
+
+test("other kinds are still listed one per line", () => {
+  const ids = span(1, 9).map((k) => sid("01-02", k));
+  const root = repo({
+    [REGISTER]: idPage("01-02", 9),
+    "e2e/account/register.spec.ts": e2eTags(ids),
+    "backend/tests/integration/test_register.py":
+      'def test_a():\n    """[01-02-S07] a"""\n\n\ndef test_b():\n    """[01-02-S09] b"""\n',
+  });
+  const { code, out } = run(openIssues(root));
+  assert.equal(code, 0);
+  const noOwner = out.split("\n").filter((l) => l.startsWith("NO_OWNER"));
+  assert.equal(noOwner.length, 2);
+  assert.match(noOwner[0], /^NO_OWNER {11}01-02-S07 {2}/);
+  assert.match(noOwner[1], /^NO_OWNER {11}01-02-S09 {2}/);
+});
+
+test("--expand lists every unmatched row with its scenario name", () => {
+  const tagged = span(9, 51).filter((k) => k !== 12);
+  const root = repo({
+    [LOGIN]: idPage("01-01", 51),
+    "e2e/account/more.spec.ts": e2eTags(tagged.map((k) => sid("01-01", k))),
+  });
+  const expanded = run([...openIssues(root), "--expand"]);
+  assert.equal(expanded.code, 0);
+  assert.match(expanded.out, /^UNMATCHED {10}01-01-S12 {2}第 12 條$/m);
+  assert.doesNotMatch(expanded.out, /of 51/);
+  const folded = run(openIssues(root));
+  assert.match(folded.out, /^UNMATCHED {10}01-01 {2}1 of 51 {2}S12$/m);
+});
+
+test("folding changes neither the finding count nor the summaries", () => {
+  const root = repo(dashboard({ [INTEGRATION]: alsoInIntegration("01-01-S08") }));
+  const folded = run(openIssues(root));
+  const expanded = run([...openIssues(root), "--expand"]);
+  const json = JSON.parse(run([...openIssues(root), "--json"]).out);
+  assert.equal(lastLine(folded.out), lastLine(expanded.out));
+  assert.equal(lastLine(folded.out), `check-scenario-coverage: ${json.findings.length} finding(s)`);
+  assert.equal(json.findings.length, 69);
+  assert.deepEqual(summaryLines(folded.out), summaryLines(expanded.out));
+  const fromJson = json.pages.map(
+    (p) =>
+      `${p.page}  ${p.total} scenarios  covered ${p.covered}  partial ${p.partial}  exempt ${p.exempt}  unmatched ${p.unmatched}  undetermined ${p.undetermined}`,
+  );
+  assert.deepEqual(summaryLines(folded.out), fromJson);
+  assert.ok(json.findings.filter((f) => f.kind === "UNMATCHED").length > 1, "--json does not fold");
+});
+
+// --- the report can be narrowed to some pages and some kinds ---
+
+// 01-01 gets an UNMATCHED (S04) and a NO_OWNER (S08) next to the 68 of 02-01.
+const mixed = () =>
+  repo(
+    dashboard({
+      [FRONTEND]: edit(FRONTEND, "[01-01-S04] ", ""),
+      [INTEGRATION]: alsoInIntegration("01-01-S08"),
+    }),
+  );
+
+test("--page keeps only that page's summary and findings", () => {
+  const root = mixed();
+  const { code, out } = run([...openIssues(root), "--page", "02-01"]);
+  assert.equal(code, 0);
+  assert.deepEqual(
+    summaryLines(out).map((l) => l.slice(0, 5)),
+    ["02-01"],
+  );
+  for (const line of findingLines(out)) assert.match(line, /02-01/, line);
+  assert.doesNotMatch(out, /01-01/);
+  assert.equal(lastLine(out), "check-scenario-coverage: 68 finding(s) shown of 70");
+});
+
+test("--kind keeps every summary and only the findings of those kinds", () => {
+  const root = mixed();
+  const { code, out } = run([...closedIssues(root), "--kind", "NO_OWNER,EXPIRED"]);
+  assert.equal(code, 0);
+  assert.deepEqual(
+    summaryLines(out).map((l) => l.slice(0, 5)),
+    ["01-01", "02-01"],
+  );
+  const shown = findingLines(out).map((l) => l.split(/\s+/)[0]);
+  assert.deepEqual(shown.sort(), ["EXPIRED", "NO_OWNER"]);
+  assert.equal(lastLine(out), "check-scenario-coverage: 2 finding(s) shown of 71");
+});
+
+test("--json applies the filters, does not fold, and carries the total", () => {
+  const root = mixed();
+  const all = JSON.parse(run([...openIssues(root), "--json"]).out);
+  const { code, out } = run([...openIssues(root), "--json", "--page", "01-01"]);
+  assert.equal(code, 0);
+  const parsed = JSON.parse(out);
+  assert.deepEqual(
+    parsed.pages.map((p) => p.page),
+    ["01-01"],
+  );
+  assert.ok(parsed.findings.length > 0);
+  for (const f of parsed.findings) assert.ok(f.id.startsWith("01-01-"), JSON.stringify(f));
+  assert.ok(parsed.findings.some((f) => f.kind === "UNMATCHED" && f.id === "01-01-S04"));
+  assert.equal(parsed.totalFindings, all.findings.length);
+  assert.equal(parsed.totalFindings, 70);
+});
+
+test("findings without an ID are placed by the page their tag or entry names", () => {
+  const root = repo(
+    dashboard({
+      [E2E]: `${read(E2E)}test("[02-01-S999] 不存在的條目", async () => {});\n`,
+      [FRONTEND]: edit(FRONTEND, "[01-01-S04]", "[1-1-S7]"),
+      "scenario-ledger.json": ledger(MOVED, { id: "01-01-S88", owner: "e2e", note: "x" }),
+    }),
+  );
+  const parsed = JSON.parse(run([...openIssues(root), "--json", "--page", "02-01"]).out);
+  const kept = parsed.findings.filter((f) => f.kind !== "UNMATCHED");
+  assert.deepEqual(
+    kept.map((f) => [f.kind, f.detail]),
+    [
+      ["UNKNOWN_ID", "[02-01-S999]"],
+      ["MALFORMED", "[1-1-S7]"],
+    ],
+  );
+  const { out } = run([...openIssues(root), "--page", "02-01"]);
+  assert.match(out, /^UNKNOWN_ID .*\[02-01-S999\]$/m);
+  assert.match(out, /^MALFORMED .*\[1-1-S7\]$/m);
+  assert.doesNotMatch(out, /LEDGER_UNKNOWN_ID|01-01-S88/);
+});
+
+test("a malformed tag whose page can be read is filtered by that page", () => {
+  const root = repo(dashboard({ [FRONTEND]: edit(FRONTEND, "[01-01-S04]", "[01-01-S7]") }));
+  const other = run([...openIssues(root), "--page", "02-01"]);
+  assert.doesNotMatch(other.out, /MALFORMED/);
+  const same = run([...openIssues(root), "--page", "01-01"]);
+  assert.match(same.out, /^MALFORMED .*\[01-01-S7\]$/m);
+});
+
+test("without a filter the last line has no shown-of count", () => {
+  const { out } = run(openIssues(mixed()));
+  assert.match(lastLine(out), /^check-scenario-coverage: \d+ finding\(s\)$/);
+  assert.doesNotMatch(out, /shown of/);
+});
+
+// --- filter arguments that cannot be used are usage errors ---
+
+test("an unknown kind exits 2 without a report", () => {
+  const { code, out, err } = run(["--root", repo(), "--offline", "--kind", "UNMATCHD"]);
+  assert.equal(code, 2);
+  assert.match(err, /UNMATCHD is not a known kind/);
+  assert.equal(out, "");
+});
+
+test("a page that is not NN-NN or has no value exits 2", () => {
+  const bad = run(["--root", repo(), "--offline", "--page", "2-1"]);
+  assert.equal(bad.code, 2);
+  assert.match(bad.err, /--page: "2-1" is not NN-NN/);
+  const missing = run(["--root", repo(), "--offline", "--page"]);
+  assert.equal(missing.code, 2);
+  assert.match(missing.err, /--page needs a value/);
+  assert.throws(() => parseArgs(["--kind"]), /--kind needs a value/);
+  assert.throws(() => parseArgs(["--page", "01-01,"]), /--page: "" is not NN-NN/);
+});
+
+test("a page with no ID column exits 2 after the specs are read", () => {
+  const { code, out, err } = run(["--root", repo(), "--page", "08-01"], { resolver: NEVER });
+  assert.equal(code, 2);
+  assert.match(err, /08-01 is not a spec page with an ID column/);
+  assert.equal(out, "");
+  const register = run(["--root", repo(), "--page", "01-02"], { resolver: NEVER });
+  assert.equal(register.code, 2, "01-02 exists but has no ID column");
+});
+
+test("--check-input ignores well-formed filters", () => {
+  const { code, out, err } = run(
+    ["--root", repo(), "--check-input", "--page", "02-01", "--kind", "NO_OWNER"],
+    { resolver: NEVER },
+  );
+  assert.equal(code, 0, err);
+  assert.equal(out, "check-scenario-coverage: inputs OK\n");
+});
+
+test("--check-input still rejects a malformed filter", () => {
+  const { code, out, err } = run(["--root", repo(), "--check-input", "--kind", "UNMATCHD"]);
+  assert.equal(code, 2);
+  assert.match(err, /UNMATCHD is not a known kind/);
+  assert.equal(out, "");
+});
+
+test("--expand, --page and --kind are parsed", () => {
+  assert.deepEqual(
+    parseArgs(["--expand", "--page", "01-01,02-01", "--kind", "NO_OWNER,UNMATCHED"]),
+    {
+      offline: false,
+      json: false,
+      checkInput: false,
+      expand: true,
+      page: ["01-01", "02-01"],
+      kind: ["NO_OWNER", "UNMATCHED"],
+    },
+  );
 });

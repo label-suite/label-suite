@@ -102,6 +102,8 @@ async def test_a_successful_set_answers_only_the_purpose_and_changes_the_passwor
 async def test_an_invalidated_link_never_sets_the_password(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-03-S12] An invalidated link never sets the password."""
+
     user = await add_user(account_db)
     raw = await add_password_link(account_db, user, invalidated=True)
 
@@ -114,6 +116,8 @@ async def test_an_invalidated_link_never_sets_the_password(
 async def test_a_link_opened_then_invalidated_is_refused_on_submit(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-03-S12] A link opened then invalidated is refused on submit."""
+
     user = await add_user(account_db)
     first = await add_password_link(account_db, user)
     assert (await check_link(client, first)).status_code == 200
@@ -129,6 +133,8 @@ async def test_a_link_opened_then_invalidated_is_refused_on_submit(
 async def test_the_old_link_after_a_change_is_refused_and_the_new_password_stays(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-03-S13][01-03-S14] The old link after a change is refused and the new password stays."""
+
     user = await add_user(account_db)
     raw = await add_password_link(account_db, user)
     _redeemed(await redeem_link(client, raw))
@@ -208,6 +214,8 @@ async def test_two_tabs_redeeming_one_link_at_once_succeed_exactly_once(
 async def test_a_reset_signs_out_every_device_without_recording_a_logout(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-05-S16] A reset signs out every device without recording a logout."""
+
     user = await add_user(account_db)
     device_a = await _signed_in(client)
     device_b = await _signed_in(client)
@@ -255,6 +263,8 @@ async def test_an_unusable_link_leaves_the_sessions_alone(
 async def test_an_invitee_signed_in_with_google_is_signed_out_by_the_set(
     google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
 ) -> None:
+    """[01-03-S43][01-05-S17] An invitee signed in with Google is signed out by the set."""
+
     user = await add_user(account_db, plain=None, google_subject=google.subject)
     device = Browser(google_client)
     started = await device.request("GET", "/api/v1/google-authorization")

@@ -200,7 +200,7 @@ test.describe("the real deployment's entrances (nothing intercepted)", () => {
     }
   });
 
-  test("[01-01-S34][01-01-S35] 切換語言後到註冊頁仍是同一種語言 / 從註冊頁回到登入頁仍是同一種語言", async ({
+  test("[01-01-S34][01-01-S35][01-02-S25][01-02-S31] 切換語言後到註冊頁仍是同一種語言 / 從註冊頁回到登入頁仍是同一種語言", async ({
     page,
   }) => {
     await page.goto(LOGIN_PATH);

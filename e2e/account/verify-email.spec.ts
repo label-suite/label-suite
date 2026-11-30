@@ -34,7 +34,10 @@ function pathIs(pathname: string): RegExp {
   return new RegExp(`^[^?#]*${pathname.replaceAll("/", "\\/")}$`);
 }
 
-test("從登入頁註冊、點信裡的連結進入儀表板，再以同一組帳密登入", async ({ page, mailbox }) => {
+test("[01-02-S18][01-02-S19][01-02-S55] 從登入頁註冊、點信裡的連結進入儀表板，再以同一組帳密登入", async ({
+  page,
+  mailbox,
+}) => {
   const who = newRegistrant();
   await page.goto(LOGIN_PATH);
   await page.getByRole("region", { name: "登入" }).getByRole("link", { name: "前往註冊" }).click();
@@ -136,7 +139,7 @@ async function resolvedColour(page: Page, expression: string): Promise<string> {
   }, expression);
 }
 
-test("已登入者點驗證連結照常建立帳號，新帳號的登入取代原本的登入", async ({
+test("[01-02-S61] 已登入者點驗證連結照常建立帳號，新帳號的登入取代原本的登入", async ({
   page,
   browser,
   mailbox,
@@ -178,7 +181,7 @@ test("已登入者點驗證連結照常建立帳號，新帳號的登入取代�
   expect(new URL(page.url()).hash).toBe("");
 });
 
-test("再送出讓先前的驗證連結作廢，從失效面板重新註冊，最新的連結仍可用", async ({
+test("[01-02-S56][01-02-S59] 再送出讓先前的驗證連結作廢，從失效面板重新註冊，最新的連結仍可用", async ({
   page,
   mailbox,
 }) => {
@@ -200,7 +203,7 @@ test("再送出讓先前的驗證連結作廢，從失效面板重新註冊，�
   await expect(page).toHaveURL(pathIs(LANDING_PATH));
 });
 
-test("落地頁平台沒有回應時顯示重試狀態（artifact 樣式），點重試再檢查一次後進儀表板", async ({
+test("[01-02-S62][01-02-S63] 落地頁平台沒有回應時顯示重試狀態（artifact 樣式），點重試再檢查一次後進儀表板", async ({
   page,
   mailbox,
 }, testInfo) => {
@@ -281,7 +284,10 @@ test("落地頁平台沒有回應時顯示重試狀態（artifact 樣式），�
   expect(posts()).toBe(2);
 });
 
-test("落地頁沒有回應的文字隨語言切換，重新整理不會重試也不建立帳號", async ({ page, mailbox }) => {
+test("[01-02-S67][01-02-S68] 落地頁沒有回應的文字隨語言切換，重新整理不會重試也不建立帳號", async ({
+  page,
+  mailbox,
+}) => {
   const who = newRegistrant();
   const link = await registerAndReadLink(page, mailbox, who);
   await page.route(`**${VERIFICATIONS}`, async (route) => {

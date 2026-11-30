@@ -339,7 +339,7 @@ function paletteValue(name: string, block: "light" | "dark"): string {
 }
 
 test.describe("acceptance: layouts and copy", () => {
-  test("沒有任務角色的人拿到行動入口 / 行動入口卡文案與步驟 / 頁首 / 網址參數不能指定版面", async ({
+  test("[02-01-S02][02-01-S18] 沒有任務角色的人拿到行動入口 / 行動入口卡文案與步驟 / 頁首 / 網址參數不能指定版面", async ({
     page,
   }) => {
     await signInAs(page, "user");
@@ -407,7 +407,7 @@ test.describe("acceptance: layouts and copy", () => {
     await expect(page.getByRole("main").getByRole("radio")).toHaveCount(0);
   });
 
-  test("行動入口卡切換語言", async ({ page }) => {
+  test("[02-01-S19] 行動入口卡切換語言", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await signInAs(page, "user");
     const before = await page.evaluate(() => performance.getEntriesByType("navigation").length);
@@ -456,7 +456,7 @@ test.describe("acceptance: layouts and copy", () => {
     await expect(page).toHaveTitle("Label Suite — Dashboard");
   });
 
-  test("系統管理員的平台使用者統計 / 示範值標示出現在每一種版面 / 頁面內容隨語言一起換", async ({
+  test("[02-01-S21] 系統管理員的平台使用者統計 / 示範值標示出現在每一種版面 / 頁面內容隨語言一起換", async ({
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
@@ -851,7 +851,7 @@ test.describe("acceptance: a system role outside the contract (session answer st
     return () => ({ gets, deletes });
   }
 
-  test("角色無效時導向登入頁", async ({ page }) => {
+  test("[02-01-S08] 角色無效時導向登入頁", async ({ page }) => {
     const counts = await stubGuest(page);
     const seenHeading: boolean[] = [];
     await page.exposeFunction("__sawDashboard", (seen: boolean) => {

@@ -93,7 +93,7 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>, name?: string)
 }
 
 describe("WorkspaceTabOverview", () => {
-  it("總覽選單顯示頁籤數: trigger and menu say 已開啟 3 頁, three rows, active marked", async () => {
+  it("[07-02-S42] 總覽選單顯示頁籤數: trigger and menu say 已開啟 3 頁, three rows, active marked", async () => {
     const user = userEvent.setup();
     render(<Harness />);
     expect(trigger()).toHaveTextContent("已開啟 3 頁");
@@ -113,7 +113,7 @@ describe("WorkspaceTabOverview", () => {
     expect(within(menu).getByRole("button", { name: "全部關閉" })).toBeInTheDocument();
   });
 
-  it("展開選單焦點進篩選框, named 篩選頁籤 over a list named 已開啟的頁籤", async () => {
+  it("[07-02-S74] 展開選單焦點進篩選框, named 篩選頁籤 over a list named 已開啟的頁籤", async () => {
     const user = userEvent.setup();
     render(<Harness />);
     trigger().focus();
@@ -126,7 +126,7 @@ describe("WorkspaceTabOverview", () => {
     expect(screen.getByRole("listbox", { name: "已開啟的頁籤" })).toBeInTheDocument();
   });
 
-  it("選單內方向鍵移動反白, without switching", async () => {
+  it("[07-02-S75] 選單內方向鍵移動反白, without switching", async () => {
     const user = userEvent.setup();
     const onActivate = vi.fn();
     render(<Harness onActivate={onActivate} />);
@@ -166,7 +166,7 @@ describe("WorkspaceTabOverview", () => {
     expect(onActivate).toHaveBeenCalledWith("C");
   });
 
-  it("選單內 Esc 關閉, focus back on the trigger", async () => {
+  it("[07-02-S77] 選單內 Esc 關閉, focus back on the trigger", async () => {
     const user = userEvent.setup();
     render(<Harness />);
     await openMenu(user);

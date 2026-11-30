@@ -134,7 +134,7 @@ async function expectWorkspaceTabBarOnTop(
 }
 
 test.describe("every width has the full navigation", () => {
-  test("桌機能完整導覽", async ({ page }) => {
+  test("[07-01-S71] 桌機能完整導覽", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     const account = createAccount();
     await signIn(page, account);
@@ -161,7 +161,7 @@ test.describe("every width has the full navigation", () => {
     await expect(page.getByTestId("workspace-tab-bar")).toHaveCount(0);
   });
 
-  test("平板能完整導覽", async ({ page }) => {
+  test("[07-01-S72] 平板能完整導覽", async ({ page }) => {
     await page.setViewportSize(TABLET);
     await signIn(page, createAccount());
 
@@ -182,7 +182,7 @@ test.describe("every width has the full navigation", () => {
     await expectNoSideScroll(page);
   });
 
-  test("手機能完整導覽", async ({ page }) => {
+  test("[07-01-S73][07-02-S67] 手機能完整導覽", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await signIn(page, createAccount());
 
@@ -240,20 +240,20 @@ test.describe("every width has the full navigation", () => {
 });
 
 test.describe("items by role", () => {
-  test("平台成員看不到系統管理", async ({ page }) => {
+  test("[07-01-S01] 平台成員看不到系統管理", async ({ page }) => {
     await signIn(page, createAccount());
 
     await expectItems(page, MEMBER_ITEMS);
     await expect(page.getByRole("button", { name: "系統管理" })).toHaveCount(0);
   });
 
-  test("系統管理員看到系統管理", async ({ page }) => {
+  test("[07-01-S02] 系統管理員看到系統管理", async ({ page }) => {
     await signIn(page, createAccount({ name: "管理員", role: "super_admin" }));
 
     await expectItems(page, ADMIN_ITEMS);
   });
 
-  test("角色被改掉時側欄不立刻變", async ({ page }) => {
+  test("[07-01-S38] 角色被改掉時側欄不立刻變", async ({ page }) => {
     const account = createAccount({ name: "管理員", role: "super_admin" });
     await signIn(page, account);
     await expectItems(page, ADMIN_ITEMS);
@@ -277,7 +277,7 @@ test.describe("items by role", () => {
     expect(queries()).toBe(1);
   });
 
-  test("沒有任務角色時角色標示讀作一般使用者", async ({ page }) => {
+  test("[07-01-S07] 沒有任務角色時角色標示讀作一般使用者", async ({ page }) => {
     await signIn(page, createAccount({ name: "王小明" }));
 
     const profile = profileLink(page);
@@ -302,7 +302,7 @@ test.describe("items by role", () => {
 });
 
 test.describe("current location and blocking", () => {
-  test("每頁只有一個目前位置", async ({ page }) => {
+  test("[07-01-S10] 每頁只有一個目前位置", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await signIn(page, createAccount({ name: "管理員", role: "super_admin" }));
 
@@ -317,7 +317,7 @@ test.describe("current location and blocking", () => {
     await expect(current).toBeVisible();
   });
 
-  test("沒有任務角色時點擊標記作業", async ({ page }) => {
+  test("[07-01-S13] 沒有任務角色時點擊標記作業", async ({ page }) => {
     await signIn(page, createAccount());
     const link = page.getByRole("link", { name: "標記作業" });
     await expect(link).toHaveAttribute("href", "/annotation/annotation-list?entry=nav");
@@ -341,7 +341,7 @@ test.describe("current location and blocking", () => {
     await expect(page.getByText(BLOCKED_ANNOTATION)).toHaveCount(0);
   });
 
-  test("錯誤訊息不出現系統內部資訊", async ({ page }) => {
+  test("[07-01-S69] 錯誤訊息不出現系統內部資訊", async ({ page }) => {
     await signIn(page, createAccount());
     await page.route(`**${CURRENT}`, async (route) => {
       if (route.request().method() !== "GET") {
@@ -375,7 +375,7 @@ test.describe("current location and blocking", () => {
 });
 
 test.describe("System Administration submenu", () => {
-  test("展開系統管理次選單", async ({ page }) => {
+  test("[07-01-S20] 展開系統管理次選單", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await signIn(page, createAccount({ name: "管理員", role: "super_admin" }));
     const trigger = page.getByRole("button", { name: "系統管理" });
@@ -395,7 +395,7 @@ test.describe("System Administration submenu", () => {
     );
   });
 
-  test("按 Esc 關閉系統管理次選單", async ({ page }) => {
+  test("[07-01-S23] 按 Esc 關閉系統管理次選單", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await signIn(page, createAccount({ name: "管理員", role: "super_admin" }));
     const trigger = page.getByRole("button", { name: "系統管理" });
@@ -410,7 +410,7 @@ test.describe("System Administration submenu", () => {
 });
 
 test.describe("language and appearance", () => {
-  test("切換語言後整頁一起換", async ({ page }) => {
+  test("[07-01-S25] 切換語言後整頁一起換", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await signIn(page, createAccount());
 
@@ -429,7 +429,7 @@ test.describe("language and appearance", () => {
     await expect(page.getByRole("link", { name: "Go to Profile" })).toBeVisible();
   });
 
-  test("切換外觀立即生效", async ({ page }) => {
+  test("[07-01-S30] 切換外觀立即生效", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "light" });
     await signIn(page, createAccount());
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -441,7 +441,9 @@ test.describe("language and appearance", () => {
     await expect(sidebar(page).getByRole("button", { name: /切換為(深|淺)色模式/ })).toHaveCount(1);
   });
 
-  test("第一次登入預設繁體中文 / 重新整理後語言保持", async ({ browser }) => {
+  test("[07-01-S26][07-01-S27] 第一次登入預設繁體中文 / 重新整理後語言保持", async ({
+    browser,
+  }) => {
     const context = await browser.newContext({ locale: "en-US" });
     const page = await context.newPage();
     await signIn(page, createAccount());
@@ -466,7 +468,7 @@ function shortcutSection(dialog: Locator, title: string): Locator {
 }
 
 test.describe("shortcut overview", () => {
-  test("桌機開啟快捷鍵總覽", async ({ page }) => {
+  test("[07-01-S45] 桌機開啟快捷鍵總覽", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await signIn(page, createAccount());
     const dashboard = page.getByRole("link", { name: "儀表板" });
@@ -482,7 +484,7 @@ test.describe("shortcut overview", () => {
     await expect(dashboard).toBeFocused();
   });
 
-  test("快捷鍵總覽只列目前頁面可用的", async ({ page }) => {
+  test("[07-01-S52] 快捷鍵總覽只列目前頁面可用的", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await signIn(page, createAccount());
 
@@ -512,7 +514,7 @@ test.describe("shortcut overview", () => {
     await expect(tab).toHaveAttribute("aria-selected", "true");
   });
 
-  test("快捷鍵總覽有頁籤那一組", async ({ page }) => {
+  test("[07-01-S53] 快捷鍵總覽有頁籤那一組", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await signIn(page, createAccount());
 
@@ -529,14 +531,14 @@ test.describe("shortcut overview", () => {
     await expect(dialog).not.toContainText("⌥");
   });
 
-  test("手機沒有快捷鍵總覽入口", async ({ page }) => {
+  test("[07-01-S46] 手機沒有快捷鍵總覽入口", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await signIn(page, createAccount());
 
     await expect(page.getByRole("button", { name: "快捷鍵" })).toHaveCount(0);
   });
 
-  test("手機按問號不開啟快捷鍵總覽", async ({ page }) => {
+  test("[07-01-S47] 手機按問號不開啟快捷鍵總覽", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await signIn(page, createAccount());
 
@@ -547,7 +549,7 @@ test.describe("shortcut overview", () => {
 });
 
 test.describe("signing out", () => {
-  test("登出後回到登入頁", async ({ page, playwright }) => {
+  test("[07-01-S70] 登出後回到登入頁", async ({ page, playwright }) => {
     await signIn(page, createAccount());
     const before = await page.context().storageState();
     const signOut = page.waitForRequest((request) => request.method() === "DELETE");
@@ -567,7 +569,7 @@ test.describe("signing out", () => {
     await oldCookies.dispose();
   });
 
-  test("等待中的操作顯示進行中", async ({ page }) => {
+  test("[07-01-S68] 等待中的操作顯示進行中", async ({ page }) => {
     await signIn(page, createAccount());
     let deletes = 0;
     let release: () => void = () => undefined;
@@ -606,7 +608,7 @@ test.describe("collapsing", () => {
     await page.mouse.click(nav.x + nav.width / 2, y);
   }
 
-  test("點擊側欄空白區收合", async ({ page }) => {
+  test("[07-01-S54] 點擊側欄空白區收合", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await signIn(page, createAccount());
 
@@ -619,7 +621,7 @@ test.describe("collapsing", () => {
     await expectSidebarWidth(page, 88);
   });
 
-  test("點擊導覽連結不會收合", async ({ page }) => {
+  test("[07-01-S55] 點擊導覽連結不會收合", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await signIn(page, createAccount());
 
@@ -629,7 +631,7 @@ test.describe("collapsing", () => {
     await expectSidebarWidth(page, 240);
   });
 
-  test("點擊登出不會收合", async ({ page }) => {
+  test("[07-01-S56] 點擊登出不會收合", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     const account = createAccount();
     await signIn(page, account);
@@ -642,7 +644,7 @@ test.describe("collapsing", () => {
     await expectSidebarWidth(page, 240);
   });
 
-  test("重新整理後收合狀態保持", async ({ page }) => {
+  test("[07-01-S57] 重新整理後收合狀態保持", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await signIn(page, createAccount());
     await clickEmptySpace(page);
@@ -654,7 +656,7 @@ test.describe("collapsing", () => {
     await expectSidebarWidth(page, 88);
   });
 
-  test("手機不啟用收合", async ({ page }) => {
+  test("[07-01-S59] 手機不啟用收合", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await signIn(page, createAccount());
     await page.evaluate(() => {
@@ -695,7 +697,7 @@ test.describe("collapsing", () => {
 });
 
 test.describe("keyboard and motion", () => {
-  test("用鍵盤走過側欄所有控制項", async ({ page }) => {
+  test("[07-01-S65] 用鍵盤走過側欄所有控制項", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await signIn(page, createAccount({ name: "管理員", role: "super_admin" }));
     await page.locator("body").focus();
@@ -728,7 +730,7 @@ test.describe("keyboard and motion", () => {
     await expectSidebarWidth(page, 88);
   });
 
-  test("關閉動態效果時不播動畫", async ({ page }) => {
+  test("[07-01-S37] 關閉動態效果時不播動畫", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await signIn(page, createAccount({ name: "管理員", role: "super_admin" }));
@@ -753,7 +755,7 @@ test.describe("keyboard and motion", () => {
 
 test.describe("long English labels (clarification Q13)", () => {
   for (const viewport of [DESKTOP, PHONE]) {
-    test(`語言文字較長時導覽不截斷 (${viewport.width}px)`, async ({ page }) => {
+    test(`[07-01-S67] 語言文字較長時導覽不截斷 (${viewport.width}px)`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await signIn(page, createAccount({ name: "Admin", role: "super_admin" }));
       await sidebar(page).getByTestId("lang-toggle").click();

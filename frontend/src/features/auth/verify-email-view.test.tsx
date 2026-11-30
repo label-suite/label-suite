@@ -314,7 +314,7 @@ describe("落地頁的成功與連結無法使用", () => {
     expect(document.body).not.toHaveTextContent("CANARY-422");
   });
 
-  it("失效面板的按鈕隨語言切換: switches the button and the sentence to English", async () => {
+  it("[01-02-S60] 失效面板的按鈕隨語言切換: switches the button and the sentence to English", async () => {
     const user = userEvent.setup();
     renderLanding(PATH);
     await unusablePanel();
@@ -398,7 +398,7 @@ describe("落地頁平台沒有回應時可以重試", () => {
     ).toBeInTheDocument();
   });
 
-  it("重試中按鈕停用: disables the button, shows progress, moves focus and sends once", async () => {
+  it("[01-02-S64] 重試中按鈕停用: disables the button, shows progress, moves focus and sends once", async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -434,7 +434,7 @@ describe("落地頁平台沒有回應時可以重試", () => {
     expect(verifications.count()).toBe(2);
   });
 
-  it("重試時連結已不能用: a 400 on retry shows the unusable panel", async () => {
+  it("[01-02-S65] 重試時連結已不能用: a 400 on retry shows the unusable panel", async () => {
     const user = userEvent.setup();
     answerVerifications(unavailable503, unusable);
     renderLanding(`${PATH}#token=abc123`);
@@ -447,7 +447,7 @@ describe("落地頁平台沒有回應時可以重試", () => {
     expect(screen.queryByRole("button", { name: "重試" })).not.toBeInTheDocument();
   });
 
-  it("重試後平台仍沒有回應: stays put with the button usable again", async () => {
+  it("[01-02-S66] 重試後平台仍沒有回應: stays put with the button usable again", async () => {
     const user = userEvent.setup();
     const verifications = answerVerifications(unavailable503);
     renderLanding(`${PATH}#token=abc123`);
