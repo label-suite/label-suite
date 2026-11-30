@@ -128,7 +128,7 @@
 選擇：
 
 - 01-05-S45、S48～S56 標在後端整合測試（`test_login_lockout.py`，經 `POST /api/v1/sessions`）；S52 的 Google 登入走既有的 Google 替身（`tests/support/google_oidc.py`）
-- 01-01-S46、S53 的後端那一半（連續十次後第 11 次回 `429 ACCOUNT_LOGIN_LOCKED`；沒註冊與已註冊的 Email 回應逐字相同）也在 `test_login_lockout.py` 標 `[01-01-S46]`、`[01-01-S53]`，因為兩邊都完整驗證了該 Scenario 自己那一層的 Then；依 testing-agent-rules T3 與 `scenario-coverage`，`scenario-ledger.json` 為 `01-01-S46`、`01-01-S53` 各加一筆 `"owner": "unit"`，指定前端 Vitest 元件測試為主責層（橫幅文字是使用者看到的 Then）；選 `unit` 是因為 `scripts/check-scenario-coverage.mjs` 的 `frontend/src` 位置承載 `unit` 與 `integration`、`backend/tests/integration` 只承載 `integration`，寫 `integration` 會同時指到後端那一半
+- 01-01-S46、S53 的後端那一半（連續十次後第 11 次回 `429 ACCOUNT_LOGIN_LOCKED`；沒註冊與已註冊的 Email 回應逐字相同）也在 `test_login_lockout.py` 標 `[01-01-S46]`、`[01-01-S53]`，因為兩邊都完整驗證了該 Scenario 自己那一層的 Then；依 testing-agent-rules T1、T3 與 `scenario-coverage`，`scenario-ledger.json` 為 `01-01-S46`、`01-01-S53` 各加一筆 `"owner": "integration"`，指定前端 `login-view.test.tsx` 為主責層（橫幅文字是使用者看到的 Then）。`owner` 記錄主責測試的層級，不是測試檔案的位置；前端測試以 Vitest、RTL 與 MSW 驗到網路邊界，依 testing-agent-rules T1 屬整合測試。兩筆 note 都寫「前端 `login-view.test.tsx` 驗橫幅文字，是主責；後端 `test_login_lockout.py` 驗 `429` 回應」
 - 01-01-S46、S52、S53 的 Then 是錯誤橫幅的文字，標在前端 `frontend/src/features/auth/login-view.test.tsx`（以 MSW 回 `429 ACCOUNT_LOGIN_LOCKED`）：e2e 沒有 Redis、無法真的鎖住，Vitest 是唯一看得到橫幅的地方（scenario-coverage「測試以 Scenario ID 前綴標出涵蓋的驗收標準」的元件測試例外）；「連續十次」與「與已註冊的一字不差」的後端那一半由 `test_login_lockout.py` 驗（見上一點）
 - 01-05-S39～S41、S43、S44 標在 `test_account_retention.py`；S42 只驗資料面，標 `partial` 不標完整驗證標籤
 - 01-05-S22 與 S03、S04、S05、S10、S29、S30、S32、S33、S35 在既有測試補標（system-analysis §範圍 的檔名對照），補標時確認 Then 每一句都有斷言，缺的補斷言，不改行為

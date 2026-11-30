@@ -150,7 +150,7 @@
 
 用 Google 登入 SHALL 不受 Email 與密碼的擋住影響，MUST NOT 計入次數，成功時也 MUST NOT 把 Email 與密碼的失敗次數歸零；延續登入狀態與欄位驗證失敗（`422`）的請求 MUST NOT 計入次數，被擋住的人送出欄位驗證失敗的請求 SHALL 仍得到 `422`。
 
-來源：規格 01-05 §登入與申請的嘗試次數 第 2 條「延續登入狀態」列、第 4、5 條；§卡控機制「用 Google 登入」「延續登入狀態失敗」；§邊界情況「連續十次登入失敗後被擋住」；§已確認決議 Q21；Scenario「被擋住時仍能用 Google 登入」「延續登入狀態失敗不計次」；`api-contract.md` §createSession §Request。
+來源：規格 01-05 §登入與申請的嘗試次數 第 2 條「延續登入狀態」列、第 4、5 條，其中第 5 條「用 Google 登入不受影響」（解讀為 Google 登入不經過、也不改動 Email 與密碼的失敗計數，成功時同樣不歸零）；§卡控機制「用 Google 登入」「延續登入狀態失敗」；§邊界情況「連續十次登入失敗後被擋住」；§已確認決議 Q21；Scenario「被擋住時仍能用 Google 登入」「延續登入狀態失敗不計次」；`api-contract.md` §createSession §Request。
 
 #### Scenario: 被擋住時仍能用 Google 登入
 
