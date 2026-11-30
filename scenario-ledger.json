@@ -273,6 +273,12 @@
       "id": "01-05-S35",
       "owner": "integration",
       "note": "Both layers fully verify the Then; integration owns it because the refusal is observed at the registration endpoint, the unit test only pins the 254-character check."
+    },
+    {
+      "id": "01-05-S42",
+      "status": "partial",
+      "issue": 781,
+      "note": "This change verifies the data side in test_account_retention.py: a scrubbed session keeps its start and logout times and gains no purged state. Showing the duration computed from them belongs to the 04-02 duration display, verified by #781."
     }
   ]
 }
