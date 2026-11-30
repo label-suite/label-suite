@@ -482,7 +482,7 @@ Celery worker 維持 warm shutdown：收到 SIGTERM 後不再領新任務，把�
 
 ### 決定
 
-每個部署的兩份編排檔各有一個 `scheduler` 服務，是第七個容器：與 `backend`、`worker` 同一個映像（[D2](#d2-後端與-worker-共用一個-image)），只等 Redis 健康，不設副本、`worker` 不帶 `-B`，`restart: unless-stopped`。補觸發只靠 beat 的持久化狀態檔，放在每層一個專用的具名 volume；錯過幾天都只補一次，狀態檔不存在或壞掉時等同第一次啟動、不補。容器健康檢查讀 beat 每次 tick 更新的存活心跳檔，只代表 beat 活著，不代表每日工作成功；不用遠端控制的 ping，因為 beat 的 `BeatPidbox` 預設關閉。服務的設定與數值見 [architecture.mdx 的 §部署與維運](../architecture.mdx#部署與維運)，每日工作的界線見 [backend-agent-rules.mdx 的 B9](../rules/backend-agent-rules.mdx#b9-celery-的界線)。
+每個部署有一個獨立的 `scheduler` 容器（第七個容器）跑 Celery beat，錯過的觸發靠專用 volume 裡的狀態檔補一次，容器健康只代表 beat 活著；健康檢查用心跳檔而不用遠端控制的 ping，因為 beat 的 `BeatPidbox` 預設關閉。服務的設定見 [architecture.mdx 的 §部署與維運](../architecture.mdx#部署與維運)，每日工作的界線見 [backend-agent-rules.mdx 的 B9](../rules/backend-agent-rules.mdx#b9-celery-的界線)。
 
 ### 後果
 
@@ -495,7 +495,7 @@ Celery worker 維持 warm shutdown：收到 SIGTERM 後不再領新任務，把�
 **變困難**
 
 - 每個部署多一個容器與一個狀態 volume；狀態 volume 被刪後的第一次啟動不補觸發
-- 觸發時刻 Redis 連不上時，發布失敗讓 beat 行程結束，由 Docker 重起；重起後依狀態檔決定，結束前還沒記下這次就補觸發一次，已記下則當天的觸發遺失、隔天補上
+- beat 第一次連不上 Redis 時行程結束，由 `restart: unless-stopped` 重起；已經連上之後，觸發時刻發布失敗只寫 log，當天那次觸發就跳過、隔天照常
 - 防重複觸發只靠「一個部署只有一個 beat」，有人手動 `--scale scheduler=2` 時就會重複，所以每日工作仍必須冪等
 - 容器健康不反映每日工作的成敗，失敗只留在 log
 
@@ -522,7 +522,7 @@ Celery worker 維持 warm shutdown：收到 SIGTERM 後不再領新任務，把�
 | D8 | 個人 repo ADR-028（Alternatives、Decision、Consequences）。「論文 demo、不對網際網路開放」依賴本 repo 沒有確認的前提；來源記錄 DAST 在系統對網際網路開放時重新討論，API fuzzing 在 OpenAPI schema 穩定後重新討論。選項 F 的歸屬出自來源（由測試 ADR 負責）。Dependabot 的邊界在 [dependency-policy.mdx](../workflow/dependency-policy.mdx)。選項 A 的代價、選項 C 至 E 的好處沒有記錄。Semgrep 已建成、後端 `pip-audit` 門檻比 high 嚴格是本 repo 的做法，與來源的 `--fail-on high` 與延後不同 |
 | D9 | **本 repo 新裁定**（[#490](https://github.com/label-suite/label-suite/issues/490)），個人 repo 沒有對應的 ADR。最接近的是 ADR-023：它在 Consequences 的 Harder 寫「production 備份必須複製到主資料碟以外或另一台主機，只放 `/data/label-suite/prod/backups` 不足以災難復原」，而「備份目的地與保留政策」列在它的 **Deferred Decisions**，從未裁定；而且 ADR-023 的地端伺服器計畫在 [D1](#d1-compose-加-nginx-當-runtimecloudflare-可選) 已不採用，那句約束所依附的主機規劃本 repo 沒有。兩層的形狀出自 [ADR-003 的 D7](003-backend-architecture.mdx#d7-資料庫分兩層)；「Lite 層不建議多人使用」也出自該節。選項 B 至 E 是從限制表推出的，來源沒有列過選項 |
 | D10 | **本 repo 新裁定**（[#490](https://github.com/label-suite/label-suite/issues/490)），兩個 repo 都沒有來源。個人 repo ADR-006 的 `graceful degradation when Redis is unavailable` 講的是 Redis 不可用時降級直接查資料庫，不是關機流程；ADR-023 的「零停機部署有限」與 Deferred Decisions 的 blue-green 講的是部署切換，而且同樣未裁定。300 秒上限、重試三次與 `stop_grace_period` 預設 10 秒出自 [architecture.mdx 的 §非同步任務](../architecture.mdx#非同步任務)與 Compose 的預設值；「偶爾在重啟時掉一個 task 可以接受」出自 [ADR-003 的 D8](003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis) 拒絕 RabbitMQ 的理由，本節只收斂其中 worker 重啟那一種。選項 A 至 D 全部是推論 |
-| D11 | **本 repo 新裁定**（[#857](https://github.com/label-suite/label-suite/issues/857)），個人 repo 沒有對應的 ADR。三個選項、補觸發、只留 log 與健康檢查的範圍出自 daily-scheduler 的 clarification Q1、Q2、Q4；不用 `BeatPidbox`、Redis 連不上時 beat 結束與 `restart: unless-stopped` 出自該 change 的 design D1、D2 與 Risks；「Celery 文件不建議在正式環境把 beat 嵌在 worker 裡」出自該 change 的 system-design。重新討論條件中，第一條出自 design D8 的替代方案、第二條出自 design 的 Risks，第三條是推論 |
+| D11 | **本 repo 新裁定**（[#857](https://github.com/label-suite/label-suite/issues/857)），個人 repo 沒有對應的 ADR。三個選項、補觸發、只留 log 與健康檢查的範圍出自 daily-scheduler 的 clarification Q1、Q2、Q4；不用 `BeatPidbox` 與 `restart: unless-stopped` 出自該 change 的 design D1、D2；Redis 連不上時的行為（只有第一次連線失敗讓 beat 結束，連上後發布失敗只寫 log、當天跳過）以 [PR #860](https://github.com/label-suite/label-suite/pull/860) 審查時核對的實作為準，取代 design Risks 的寫法；「Celery 文件不建議在正式環境把 beat 嵌在 worker 裡」出自該 change 的 system-design。重新討論條件中，第一條出自 design D8 的替代方案與 clarification Q4（健康檢查反映成敗等於開始做監控）、第二條出自 design 的 Risks，第三條是推論 |
 | — | 個人 repo ADR-026（i18n 兩層）不收：它管前後端的字串邊界，不是部署、維運或稽核；它的理由在 [ADR-003 的 D11](003-backend-architecture.mdx#d11-i18n-分前端與後端兩層)，做法在 [architecture.mdx 的 §i18n 兩層](../architecture.mdx#i18n-兩層) |
 
 備註：個人 repo ADR-023 要求 Cloudflare 用 Full (strict) TLS、禁用 Flexible，因為 Flexible 會破壞 secure cookie 與轉發協定；本 repo 採用 Full (strict)，見 [D1](#d1-compose-加-nginx-當-runtimecloudflare-可選)。本 repo 的 cookie 設定見 [ADR-004 的 D3](004-auth-and-security.mdx#d3-csrf-用綁定-session-的-double-submit-token)。

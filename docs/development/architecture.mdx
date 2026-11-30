@@ -118,7 +118,7 @@ import ArchitectureBackendLayers from '@notes/components/architecture-backend-la
 | Router | 路由、request／response schema、取得呼叫者、套用欄位遮蔽 | 不碰 Repository、不寫商業邏輯 |
 | Service | 查詢條件、狀態機轉移、權限以外的業務卡控、寫 `audit_events` | 不組 HTTP 回應、不自己讀 `Accept-Language` |
 | Repository 與 model | 資料存取；schema 只由 Alembic migration 管 | 不寫原生 SQL（migration DDL 例外） |
-| Celery task | 評分、IAA 計算、匯出等長時間工作；雜務（寄信）走 `default` 佇列；定時觸發的維護工作走 `default`、上限 300 秒、每天一次 | 不處理 HTTP、不回傳使用者可見訊息 |
+| Celery task | 評分、IAA 計算、匯出等長時間工作；雜務（寄信）走 `default` 佇列；定時觸發的維護工作也走 `default`，界線見 [backend-agent-rules.mdx 的 B9](rules/backend-agent-rules.mdx#b9-celery-的界線) | 不處理 HTTP、不回傳使用者可見訊息 |
 
 任務狀態機只實作在 service 層，轉移條件以 `docs/specs/` 與 PRD §共用狀態機為準，不以個人 repo ADR-022 的表為準。
 反向轉移只允許 `waiting_iaa_confirmation` 回 `draft` 與回 `dry_run_in_progress` 兩條，其他一律丟 `InvalidTransitionError`。
@@ -263,7 +263,7 @@ Redis 7 同時當 broker、result backend 與應用快取，用 DB 編號隔開�
 | 佇列 | 評分走 `scoring`，雜務走 `default` |
 | 重試 | 最多三次，退避 60、180、540 秒 |
 | 單一評分工作上限 | 300 秒 |
-| 定時觸發的維護工作 | 走 `default`、單支上限 300 秒、每天一次，由 `scheduler` 在 `DAILY_JOBS_UTC_TIME`（UTC，預設 `18:00`）觸發；必須冪等，不設過期時間 |
+| 定時觸發的維護工作 | 走 `default`，由 `scheduler` 在 `DAILY_JOBS_UTC_TIME`（UTC，預設 `18:00`）觸發，不設過期時間；時間上限、頻率與冪等見 [backend-agent-rules.mdx 的 B9](rules/backend-agent-rules.mdx#b9-celery-的界線) |
 | 結果保留 | result backend 留 24 小時 |
 | 收工寬限 | `worker` 的 `stop_grace_period` 大於 300 秒（`backend` 不適用這個值，見 [§部署與維運](#部署與維運)）；Celery 維持 warm shutdown，不設 `task_acks_late` |
 
@@ -298,7 +298,7 @@ Redis 7 同時當 broker、result backend 與應用快取，用 DB 編號隔開�
 | 佇列中的明文 | 信件內容（含一次性連結）在 worker 取走前明文停在 Redis：Redis 不對外發布埠、ack 後即刪，第一次排入與每次重試重新排入都以 Celery 的 `argsrepr`、`kwargsrepr` 遮蔽參數，事件與 log 看不到內容，`inspect active`、`scheduled`、`reserved` 仍會印出原始參數，因為能下 inspect 的人本來就讀得到 Redis，而 Redis 不對外發布埠；`ignore_result` 不存結果 |
 | Redis 掉訊息 | 佇列中未寄出的信會遺失；這些信使用者都能重新觸發，不重開 [ADR-003 的 D8](adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis) |
 
-寄信 task 在 `app/mail/tasks.py`，由 `app/worker.py` 登記（[ADR-003 的 D15](adr/003-backend-architecture.mdx#d15-共用基礎建設的-celery-task-落在它的入口套件)）。
+寄信 task 在 `app/mail/tasks.py`，由 `app/worker.py` 登記（[ADR-003 的 D15](adr/003-backend-architecture.mdx#d15-共用基礎建設的-celery-task-落在它自己的頂層套件)）。
 :::
 
 ## i18n 兩層
@@ -389,7 +389,7 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 
 | 面向 | 做法 |
 | :--- | :--- |
-| 本機與 CI | `docker compose up`；CI 的 `backend-postgres` job 用 workflow 的 `postgres:16` service container 跑 PostgreSQL 那一輪測試，沒有 Redis，寄信與背景工作的測試以 `.apply()` 加 `httpx` 替身在行程內跑；`pnpm run dev` 與 e2e 的後端預設 `CELERY_TASK_ALWAYS_EAGER=true`，背景工作在後端行程內執行，不需要 Redis 與 worker，容器裡不得設，設了 `DATABASE_URL` 時後端與 worker 拒絕啟動。`pnpm run dev` 與 e2e 沒有每日觸發者：後端啟動時寫一行 `scheduler=disabled` 的 `WARNING`，每日工作以 `run_daily_jobs` 指令手動觸發（見 [本機開發](workflow/local-development.mdx)）。兩層 Compose 都多 `redis`、`worker` 與 `scheduler` 三個服務（`redis:7-alpine` 不發布埠；`worker` 與 `backend` 同一個 image，Lite 層掛同一個資料 volume；`scheduler` 也是同一個 image，只等 Redis 健康、環境變數只有 `LOG_LEVEL`、`REDIS_URL`、`DAILY_JOBS_UTC_TIME`，不設副本、`restart: unless-stopped`，排程狀態檔放在專用 volume 的 `/app/beat`（Lite `label-suite-beat`、正式 `beat-state`），健康檢查看 beat 的存活心跳檔，只代表 beat 活著、不代表每日工作成功，為什麼這樣放見 [ADR-008 的 D11](adr/008-deployment-and-operations.mdx#d11-每日排程用獨立的-scheduler-容器)）；`compose` job 只在 PR 動到編排、image 或它們執行的程式時跑，以 `docker compose up --build --wait` 實際啟動 Lite 與正式兩層，結構斷言檢查兩層的 `redis`、`worker`、`REDIS_URL`、`RESEND_API_KEY`、`MAIL_FROM`、只有 `backend` 帶 `PUBLIC_BASE_URL`，以及沒有任何服務帶 `CELERY_TASK_ALWAYS_EAGER` 或 `RESEND_API_BASE_URL`；`scheduler` 另檢查 image 與 `backend` 相同、指令含 `beat`、只依賴 Redis 健康、環境變數恰為上述三個、只有它帶 `DAILY_JOBS_UTC_TIME`、沒有埠與副本、`restart` 與健康檢查間隔、兩層各自的狀態 volume，以及除它之外沒有服務的指令含 `beat` 或 `-B`。兩層起來後各跑一次 `docker compose exec -T worker celery -A app.worker inspect ping` 要回 `pong`，確認 `scheduler` 的 log 有 `scheduler=enabled`，再以 `docker compose run --rm --no-deps -T backend python -m app.scripts.run_daily_jobs --job daily_heartbeat` 觸發一次，60 秒內 worker 的 log 要出現 `dailyJob=daily_heartbeat outcome=succeeded`（不等真實的觸發時刻），經 Nginx 檢查健康，並在兩層以 `scripts/check-security-headers.sh` 比對公開入口的安全標頭：頁面殼、前端路由深層路徑、建置資源、後端成功、後端錯誤、Nginx 自產的 405、停後端後的 502 或 504，外加帶身分憑證的兩個變體；正式層另以 `E2E_TARGET=compose` 跑一條瀏覽器檢查，確認 CSP 不擋前端自己的資源。`compose` 不列必過。本機對任一層起來後，執行 `scripts/check-security-headers.sh http://localhost:<埠>`（停掉後端後加 `--backend-down`）即可複查。本機的日常步驟見 [本機開發](workflow/local-development.mdx)與 [API 契約日常流程](workflow/api-contract-workflow.mdx) |
+| 本機與 CI | `docker compose up`；CI 的 `backend-postgres` job 用 workflow 的 `postgres:16` service container 跑 PostgreSQL 那一輪測試，沒有 Redis，寄信與背景工作的測試以 `.apply()` 加 `httpx` 替身在行程內跑；`pnpm run dev` 與 e2e 的後端預設 `CELERY_TASK_ALWAYS_EAGER=true`，背景工作在後端行程內執行，不需要 Redis 與 worker，容器裡不得設，設了 `DATABASE_URL` 時後端與 worker 拒絕啟動。`pnpm run dev` 與 e2e 沒有每日觸發者：後端啟動時寫一行 `scheduler=disabled` 的 `WARNING`，每日工作以 `run_daily_jobs` 指令手動觸發（見 [本機開發](workflow/local-development.mdx)）。兩層 Compose 都多 `redis`、`worker` 與 `scheduler` 三個服務（`redis:7-alpine` 不發布埠；`worker` 與 `backend` 同一個 image，Lite 層掛同一個資料 volume；`scheduler` 的編排與 `compose` job 對它的檢查見下方「每日排程的編排與檢查」摺疊區塊）；`compose` job 只在 PR 動到編排、image 或它們執行的程式時跑，以 `docker compose up --build --wait` 實際啟動 Lite 與正式兩層，結構斷言檢查兩層的 `redis`、`worker`、`REDIS_URL`、`RESEND_API_KEY`、`MAIL_FROM`、只有 `backend` 帶 `PUBLIC_BASE_URL`，以及沒有任何服務帶 `CELERY_TASK_ALWAYS_EAGER` 或 `RESEND_API_BASE_URL`，兩層起來後各跑一次 `docker compose exec -T worker celery -A app.worker inspect ping` 要回 `pong`，經 Nginx 檢查健康，並在兩層以 `scripts/check-security-headers.sh` 比對公開入口的安全標頭：頁面殼、前端路由深層路徑、建置資源、後端成功、後端錯誤、Nginx 自產的 405、停後端後的 502 或 504，外加帶身分憑證的兩個變體；正式層另以 `E2E_TARGET=compose` 跑一條瀏覽器檢查，確認 CSP 不擋前端自己的資源。`compose` 不列必過。本機對任一層起來後，執行 `scripts/check-security-headers.sh http://localhost:<埠>`（停掉後端後加 `--backend-down`）即可複查。本機的日常步驟見 [本機開發](workflow/local-development.mdx)與 [API 契約日常流程](workflow/api-contract-workflow.mdx) |
 | 正式環境 | Compose 加 Nginx；有的話用 Cloudflare 當 DNS、CDN 與 TLS 邊緣，Nginx 仍要擋安全標頭與隔離內部服務。HSTS 由 TLS 邊緣負責，Nginx 不發，所以正式層必須放在 TLS 後面（`Secure` 與 `__Host-` cookie 的前提）。邊緣代理可能改寫或移除 origin 的標頭，本 repo 只驗到 origin；部署後以 `curl -I https://<網域>/` 自查同一組標頭 |
 | 來源位址 | 後端只信任 Nginx 的 `X-Forwarded-For` 與 `X-Forwarded-Proto`：兩份編排檔把預設網路固定為子網段 `10.77.250.0/24`（動態配位限 `ip_range` `10.77.250.128/25`），`frontend` 釘在該網段內、`ip_range` 外的 `10.77.250.10`，後端的 `FORWARDED_ALLOW_IPS` 預設 `${FORWARDED_ALLOW_IPS:-10.77.250.10}`，所以只信任這一個位址，同網路其他容器偽造的標頭不被採信。比對由 uvicorn 內建的代理標頭處理做，取值是由右往左第一個不受信任的位址；`backend/Dockerfile` 的 `CMD` 不帶旗標。沒有 Nginx（本機 `pnpm run dev`、直接起後端）時未設變數，只信任 loopback。後端的 `Settings` 在啟動時驗證該變數，`*`、前綴長度 0、主機名稱與空項目讓服務拒絕啟動，錯誤訊息只含變數名；CI 的 `compose` job 靜態比對兩份編排檔的網路與預設值，並在 Lite 層送一般與偽造請求，確認回報的來源位址不是 `frontend` 的位址也不是偽造值 |
 | 登入的祕密 | 正式層必須設 `AUTH_SECRET`（至少 32 字元）：`docker-compose.prod.yml` 沒有它就不建任何容器，設了 `DATABASE_URL` 的後端沒有它就拒絕啟動。Lite 層可以不設：後端第一次啟動時產生一把，存成資料 volume `label-suite-data` 裡的 `/app/data/auth_secret`，之後重用；log 只寫來源與路徑。刪掉這個 volume（`docker compose down -v`）或這個檔案，所有登入狀態都驗不過，等於全部登出 |
@@ -405,6 +405,14 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 | Compose 最低版本 | **v2.20.0**。`docker compose up --wait` 搭配一次性的 `migrate`（以 `service_completed_successfully` 被依賴）需要；較舊版本會把已結束的一次性容器當成 `--wait` 失敗。`.env.example`、兩份編排檔與 CI `compose` job 的版本檢查用同一個值；下限是保守值，實測在 v5.1.0（本機）與 v5.1.3（CI runner）通過 |
 | 相依套件 | dependabot 警示的升級邊界見 [相依套件政策](workflow/dependency-policy.mdx) |
 | 發版 | 版號、CHANGELOG、tag、GitHub Release 與 Zenodo DOI 見 `commit-and-release.md` |
+
+:::note{title="每日排程的編排與檢查" collapsible}
+- 編排：`scheduler` 與 `backend` 同一個 image，只等 Redis 健康；環境變數只有 `LOG_LEVEL`、`REDIS_URL`、`DAILY_JOBS_UTC_TIME`，不帶資料庫、寄信設定與 `AUTH_SECRET`；不發布埠、不設副本，`worker` 不帶 `-B`；`restart: unless-stopped`。為什麼這樣放見 [ADR-008 的 D11](adr/008-deployment-and-operations.mdx#d11-每日排程用獨立的-scheduler-容器)
+- 狀態：排程狀態檔放在專用 volume 的 `/app/beat`（Lite `label-suite-beat`、正式 `beat-state`）；停機錯過觸發時刻時重啟後補一次，錯過幾天也只補一次，狀態檔不存在或壞掉時不補
+- 健康檢查：看 beat 的存活心跳檔，只代表 beat 活著、不代表每日工作成功；API 的健康檢查不回報 `scheduler`
+- `compose` job 的結構斷言：image 與 `backend` 相同、指令含 `beat`、只依賴 Redis 健康、環境變數恰為上述三個、只有它帶 `DAILY_JOBS_UTC_TIME`、沒有埠與副本、`restart` 與健康檢查間隔、兩層各自的狀態 volume，以及除它之外沒有服務的指令含 `beat` 或 `-B`
+- `compose` job 的執行期檢查：worker 回 `pong` 之後，確認 `scheduler` 的 log 有 `scheduler=enabled`，再以 `docker compose run --rm --no-deps -T backend python -m app.scripts.run_daily_jobs --job daily_heartbeat` 觸發一次，60 秒內 worker 的 log 要出現 `dailyJob=daily_heartbeat outcome=succeeded`（不等真實的觸發時刻）
+:::
 
 :::note{title="安全標頭的限制與耦合" collapsible}
 - 開發伺服器（Vite）不經 Nginx，不帶 CSP 與 COOP；CSP 破損只在經 Nginx 的建置上看得到，本機日常開發看不到。
