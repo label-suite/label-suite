@@ -99,7 +99,11 @@ def _lifespan_closing(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        """Create the engine and sessionmaker on start-up and dispose the engine on shutdown."""
+        """Create the engine and sessionmaker on start-up; dispose the engine and close the store.
+
+        The store is closed even when disposing the engine raises; that error still
+        propagates.
+        """
         settings: Settings = app.state.settings
         engine = create_engine(settings)
         app.state.engine = engine
@@ -107,8 +111,10 @@ def _lifespan_closing(
         try:
             yield
         finally:
-            await engine.dispose()
-            await store.aclose()
+            try:
+                await app.state.engine.dispose()
+            finally:
+                await store.aclose()
 
     return lifespan
 
