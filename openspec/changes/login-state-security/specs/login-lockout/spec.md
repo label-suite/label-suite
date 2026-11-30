@@ -127,7 +127,7 @@
 - **WHEN** 已註冊帳號 `user@example.com`（名稱「王小明」）被擋住，以 `Accept-Language: zh-TW` 再送出一次登入
 - **THEN** 回應 body 恰好是 `{"success": false, "code": "ACCOUNT_LOGIN_LOCKED", "message": "登入嘗試次數過多，請 30 分鐘後再試", "data": null, "errors": null, "timestamp": <字串>, "traceId": <字串>}`
 - **AND** 回應沒有 `Retry-After` header
-- **AND** 序列化後的 body 不含 `user@example.com`、「王小明」、該帳號的識別碼、來源網路位址或任何數字形式的次數與秒數
+- **AND** 序列化後的 body 不含 `user@example.com`、「王小明」、該帳號的識別碼、送出請求的來源網路位址，不含上限次數 `10`、目前次數 `11`、鎖定秒數 `1800`、剩餘秒數或剩餘分鐘數（`message` 文字本身的「30」除外）、解鎖時刻，也沒有任何表示該 Email 是否已註冊的欄位或文字
 
 #### Scenario: 英文介面收到英文訊息
 
@@ -148,7 +148,7 @@
 
 ### Requirement: Google 登入、延續與欄位驗證失敗不受鎖定影響也不計次
 
-用 Google 登入 SHALL 不受 Email 與密碼的擋住影響，也 MUST NOT 計入次數；延續登入狀態與欄位驗證失敗（`422`）的請求 MUST NOT 計入次數，被擋住的人送出欄位驗證失敗的請求 SHALL 仍得到 `422`。
+用 Google 登入 SHALL 不受 Email 與密碼的擋住影響，MUST NOT 計入次數，成功時也 MUST NOT 把 Email 與密碼的失敗次數歸零；延續登入狀態與欄位驗證失敗（`422`）的請求 MUST NOT 計入次數，被擋住的人送出欄位驗證失敗的請求 SHALL 仍得到 `422`。
 
 來源：規格 01-05 §登入與申請的嘗試次數 第 2 條「延續登入狀態」列、第 4、5 條；§卡控機制「用 Google 登入」「延續登入狀態失敗」；§邊界情況「連續十次登入失敗後被擋住」；§已確認決議 Q21；Scenario「被擋住時仍能用 Google 登入」「延續登入狀態失敗不計次」；`api-contract.md` §createSession §Request。
 
@@ -156,6 +156,12 @@
 
 - **WHEN** 同一個人用 Email 與密碼連續失敗十次、正被擋住，帳號已連結 Google，從同一個來源網路位址完成 Google 登入
 - **THEN** Google 登入成功，設定登入憑證的三個 cookie，落點為 `/dashboard/dashboard`
+
+#### Scenario: Google 登入成功不讓 Email 與密碼的失敗次數歸零
+
+- **WHEN** 同一個人從同一個來源網路位址以錯誤密碼失敗 9 次，接著完成一次 Google 登入，再以錯誤密碼送出 1 次，接著送出第 11 次 Email 與密碼登入
+- **THEN** Google 登入成功
+- **AND** Google 登入之後的第 1 次回覆 `401`、`code` 為 `"ACCOUNT_INVALID_CREDENTIALS"`，第 11 次回覆 `429`、`code` 為 `"ACCOUNT_LOGIN_LOCKED"`
 
 #### Scenario: 欄位驗證失敗不計次
 

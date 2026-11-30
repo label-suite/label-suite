@@ -10,7 +10,7 @@
 - 每日排程（#857，`daily-scheduler`）與 worker 的同步 session（#862，`worker-database` 的 `worker_session(self.app)`）已在 `main`；本 change 只登記與消費，不改核心（system-design §依賴：worker 的同步資料庫連線 R1–R4）
 - 沒有資料模型異動與 migration（system-design §資料模型異動）；`createSession` 多一個 `429`，不是 BREAKING（`api-contract.md` 開頭）
 - 整合測試不得 monkeypatch 本專案的物件、不得寫 `dependency_overrides`、不得用 mock 物件（`.semgrep/test-boundaries.yml`，testing-agent-rules T4、T6）；只能替換外部邊界
-- 測試設定的 `REDIS_URL` 是 `redis://localhost:6379`（`backend/tests/conftest.py` `make_test_settings`）；CI 的 `backend-postgres` 加上 Redis service 之後，這個位址會連到真的 Redis
+- 測試設定的 `REDIS_URL` 是 `redis://localhost:6379`（`backend/tests/conftest.py` `make_test_settings`）；若 CI 或本機的 Redis 開在 6379，這個位址會連到真的 Redis，計數跨測試累積（D7 因此把測試用的 Redis 開在 6380）
 - `backend-postgres` job 有「Fail on skipped tests」一步（`scripts/check-junit-skips.mjs`），任何 skipped 都讓 job 失敗；`backend-sqlite` job 沒有 Redis，也不加
 - `pnpm run dev` 與 e2e 不起 Redis（system-design §部署與設定）
 
@@ -47,7 +47,9 @@
 
 ### D3 計數放 Redis `/2`，鍵是 HMAC，TTL 管一切
 
-選擇：`Settings.lockout_redis_url()` 取 `REDIS_URL` 的 `/2`（clarification Q3）；鍵 `login-lockout:v1:` 加 `HMAC-SHA256(TokenKeys.lockout, 正規化 Email + "\n" + 來源位址)`，`TokenKeys` 加第四把用途金鑰（system-design §元件清單 `TokenKeys.lockout`、§計數鍵不放個資）。未滿 10 次 TTL 30 天、每次計入重設；第 10 次改 1800 秒（clarification Q5，system-design §狀態：一個計數鍵）。
+選擇：`Settings.lockout_redis_url()` 取 `REDIS_URL` 的 `/2`（clarification Q3）；鍵 `login-lockout:v1:` 加 `HMAC-SHA256(TokenKeys.lockout, fold_email(Email) + "\n" + 來源位址)`，`TokenKeys` 加第四把用途金鑰，用途標籤 `label-suite/login-lockout/v1`（與既有 `label-suite/access-jwt/v1` 等三把同一個寫法；system-design §元件清單 `TokenKeys.lockout`、§計數鍵不放個資）。
+
+正規化：`app/core/email_identity.py` 新增 `fold_email(raw)`，只做去頭尾空白、NFKC、casefold、再 NFKC，不檢查長度；`normalize_email` 改成呼叫 `fold_email` 再檢查 254 字上限，行為不變。鎖定的計數鍵用 `fold_email` 的結果，所以正規化後超過 254 字的 Email 也照樣計數（`specs/login-lockout`「正規化後超過上限的 Email 同樣計次」），且 `user@example.com` 與 `USER@Example.com` 共用同一個鍵；正規化規則仍只有一處（system-design §元件清單 `fold_email`）。未滿 10 次 TTL 30 天、每次計入重設；第 10 次改 1800 秒（clarification Q5，system-design §狀態：一個計數鍵）。
 
 連帶修正：`docs/development/architecture.mdx` §非同步任務「快取 DB 的淘汰策略是 `allkeys-lru`；共用實例不設 `maxmemory`」互相矛盾，改成與 ADR-003 D8 一致：整個實例不淘汰、快取範圍只靠每個 key 的 TTL 管，`/2` 寫明給登入失敗計數（clarification Q3）。
 
@@ -56,6 +58,10 @@
 ### D4 計數服務不可用時放行並記 `WARNING`
 
 選擇：照 clarification Q1 與 system-design §計數服務無法使用時放行：store 把連線、逾時與 `RedisError` 轉成沒有文字的 `LoginFailureStoreUnavailable`，service 放行並回 `counted=False`，寫 `loginLockout=unavailable step=<admit|succeeded> excType=<型別>`；連線與讀寫逾時各 0.5 秒。log 不含 Email、位址、鍵與 Redis 位址（backend-agent-rules B9）。
+
+例外放的位置：`LoginFailureStoreUnavailable` 定義在 `app/modules/account/repository/login_failures.py`（與丟出它的 `RedisLoginFailureStore` 同檔），`service/lockout.py` 從那裡 import；`LoginFailureStore` 這個 Protocol 仍放 `service/lockout.py`。原因是 `backend/pyproject.toml` 的 layers 契約 `router > service > repository > (models) > schemas` 只允許上層 import 下層，例外若放在 service，repository 要丟它就得 import service，`lint-imports` 會失敗。這修正 system-design 原本把例外與 Protocol 放同一檔的寫法（system-design §元件清單 已改）。
+
+這個放行是可選整合的降級，依 backend-agent-rules B10「可選整合的降級要維護者確認」，由 clarification Q1 確認；`[@technical-writer]` 把它補進 B10「例外」欄的已確認例子，並在 ADR-004 D7 §後果 補一句「Redis 重啟或資料被清時失敗計數歸零」（接受的風險，clarification Q2；那一節現在寫「重啟也不會讓次數歸零」，指的是後端 worker 重啟）。
 
 ### D5 注入點：store 在 `create_app` 建立、放 `app.state.login_failure_store`
 
@@ -77,7 +83,9 @@
 
 ### D7 CI：`backend-postgres` 加 Redis service
 
-選擇：`.github/workflows/ci.yml` 的 `backend-postgres` job 在 `services` 加 `redis:7-alpine`（埠 6379、`redis-cli ping` 健康檢查），在「Test on PostgreSQL」一步的 `env` 加 `TEST_REDIS_URL: redis://localhost:6379/2`（system-design §部署與設定、T4；clarification §交給後續產出 CI 項）。不改 `backend-sqlite` job。
+選擇：`.github/workflows/ci.yml` 的 `backend-postgres` job 在 `services` 加 `redis:7-alpine`，埠對應 `6380:6379`（主機 6380）、`redis-cli ping` 健康檢查，在「Test on PostgreSQL」一步的 `env` 加 `TEST_REDIS_URL: redis://localhost:6380/2`（system-design §部署與設定、T4；clarification §交給後續產出 CI 項）。不改 `backend-sqlite` job。本機照同一個埠起 Redis（`docker run --rm -p 6380:6379 redis:7-alpine`）。
+
+開在主機 6380 而不是 6379 的理由：測試的預設設定 `make_test_settings` 的 `REDIS_URL` 是 `redis://localhost:6379`，Redis 若開在 6379，沒有換掉 store 的 app（例如 D6 第二種、或日後漏設 fixture 的測試）會連到真的 Redis，計數跨測試累積；開在 6380 讓兩輪測試裡預設位址一律連不上，只有明確讀 `TEST_REDIS_URL` 的 Lua 腳本測試碰得到 Redis。
 
 ### D8 清除以「結束時刻」的三個比較判斷，不加欄位
 
@@ -89,7 +97,7 @@
 
 選擇：`RetentionPolicy` 的 `batch_size = 500`、`time_budget = 240 秒`；每一批一筆交易、由 `AccountRetentionService` commit；每批之間檢查預算，用完就回 `complete=False`（system-design §交易邊界、§Lite 的等鎖上限與清除批次、T5）。Lite 層某一批等寫鎖超過 5 秒時丟 `OperationalError`，`worker_session` rollback 這一批並往上丟，這支工作照 `daily-scheduler` 記 `outcome=failed`；已 commit 的批次保留，隔天接著做。service 不接住、不重試。
 
-測試注入：`AccountRetentionService` 建構子收 `policy`、`references`、`clock`，整合測試直接建構 service（`batch_size=2`、推進的假時鐘），不經 task、不 monkeypatch。
+測試注入：`AccountRetentionService` 建構子收 `policy`、`references`、`clock`，整合測試直接建構 service（`batch_size=2`、推進的假時鐘），不經 task、不 monkeypatch。「某一批失敗時之前的批次保留」在 service 層驗可觀察的結果：第 1 批已 commit、第 2 批的列與執行前相同、例外原樣往上丟；「這支清除記為失敗」是既有 `daily-scheduler` 的 Requirement（task 丟出例外即記 `outcome=failed`），本單引用、不重驗。
 
 ### D10 被引用的判定是可注入的 Protocol，預設沒有引用
 
@@ -109,6 +117,8 @@
 
 選擇：`app/modules/account/tasks.py` 四支 `@shared_task(bind=True, ignore_result=True, max_retries=0)`，以 `with worker_session(self.app) as db:` 建 service；`app/worker.py` 的 `TASK_MODULES` 加模組、`DAILY_JOBS` 加四列（預設 270／300 秒）。每支結束寫 `accountRetention=<種類> removed=… scrubbed=… batches=… complete=…`，只有數量（system-design T7）。
 
+這一行由 `tasks.py` 的模組內純函式產生（輸入種類與 `RetentionOutcome`、輸出 log 字串），task 只呼叫它再寫出。測試的分工：task 一律以預設的 `NoSessionReferences` 建 service，經 task 執行時 `scrubbed` 只會是 0，所以「清除的執行紀錄不含個資」經 task 的整合測試斷言 `removed=2 scrubbed=0` 的那一行與不含識別碼、Email、位址；`scrubbed=1` 的格式由這個純函式的 unit 測試驗（輸入 `RetentionOutcome(removed=2, scrubbed=1, batches=…, complete=True)`）。不為了測試讓 task 收引用判定。
+
 ### D14 前端依錯誤碼對到 `locked`
 
 選擇：`frontend/src/features/auth/notice.ts` 的 `loginNoticeValues` 加 `locked`，`noticeForSignInError` 在 `code === "ACCOUNT_LOGIN_LOCKED"` 時回 `locked`，其餘不變；`auth` 語言檔中英各加 `login.error.locked`（`api-contract.md` §前端對應、`ui-design.md` §狀態與觸發、§i18n 鍵）。元件位置照 `ui-design.md` §元件樹：沿用 `frontend/src/features/auth/form-error-banner.tsx`（底層 `frontend/src/components/ui/alert.tsx`）、`login-view.tsx`、`use-login-controller.ts`、`notice.ts`，不新建元件、不新增共用元件。不自動重試 `429`（mutation 預設不重試）。
@@ -118,14 +128,15 @@
 選擇：
 
 - 01-05-S45、S48～S56 標在後端整合測試（`test_login_lockout.py`，經 `POST /api/v1/sessions`）；S52 的 Google 登入走既有的 Google 替身（`tests/support/google_oidc.py`）
-- 01-01-S46、S52、S53 的 Then 是錯誤橫幅的文字，標在前端 `frontend/src/features/auth/login-view.test.tsx`（以 MSW 回 `429 ACCOUNT_LOGIN_LOCKED`）：e2e 沒有 Redis、無法真的鎖住，Vitest 是唯一看得到橫幅的地方（scenario-coverage「測試以 Scenario ID 前綴標出涵蓋的驗收標準」的元件測試例外）；「連續十次」與「與已註冊的一字不差」的後端那一半由 01-05-S45、S53 的整合測試驗
+- 01-01-S46、S53 的後端那一半（連續十次後第 11 次回 `429 ACCOUNT_LOGIN_LOCKED`；沒註冊與已註冊的 Email 回應逐字相同）也在 `test_login_lockout.py` 標 `[01-01-S46]`、`[01-01-S53]`，因為兩邊都完整驗證了該 Scenario 自己那一層的 Then；依 testing-agent-rules T3 與 `scenario-coverage`，`scenario-ledger.json` 為 `01-01-S46`、`01-01-S53` 各加一筆 `"owner": "unit"`，指定前端 Vitest 元件測試為主責層（橫幅文字是使用者看到的 Then）；選 `unit` 是因為 `scripts/check-scenario-coverage.mjs` 的 `frontend/src` 位置承載 `unit` 與 `integration`、`backend/tests/integration` 只承載 `integration`，寫 `integration` 會同時指到後端那一半
+- 01-01-S46、S52、S53 的 Then 是錯誤橫幅的文字，標在前端 `frontend/src/features/auth/login-view.test.tsx`（以 MSW 回 `429 ACCOUNT_LOGIN_LOCKED`）：e2e 沒有 Redis、無法真的鎖住，Vitest 是唯一看得到橫幅的地方（scenario-coverage「測試以 Scenario ID 前綴標出涵蓋的驗收標準」的元件測試例外）；「連續十次」與「與已註冊的一字不差」的後端那一半由 `test_login_lockout.py` 驗（見上一點）
 - 01-05-S39～S41、S43、S44 標在 `test_account_retention.py`；S42 只驗資料面，標 `partial` 不標完整驗證標籤
 - 01-05-S22 與 S03、S04、S05、S10、S29、S30、S32、S33、S35 在既有測試補標（system-analysis §範圍 的檔名對照），補標時確認 Then 每一句都有斷言，缺的補斷言，不改行為
-- `scenario-ledger.json`：刪 `01-01-S46` 的 `moved` 那筆；加 `01-05-S42` 的 `{"status": "partial", "issue": 779}`，note 寫明本單驗了時間欄位保留、耗時顯示由 #779 驗（clarification P2、§移出本次的驗收標準）。同一個 ID 若在兩個測試位置都完整驗證，依 scenario-coverage 加一筆 `owner`
+- `scenario-ledger.json`：刪 `01-01-S46` 的 `moved` 那筆；加 `01-05-S42` 的 `{"status": "partial", "issue": 781}`，note 寫明本單驗了時間欄位保留、耗時顯示由 #781 驗（clarification P2、§移出本次的驗收標準）。同一個 ID 若在兩個測試位置都完整驗證，依 scenario-coverage 加一筆 `owner`
 
 ### D16 常駐文件由寫程式的角色校正
 
-選擇：依 clarification §交給後續產出，`backend-modules.mdx`、`error-codes.mdx`（規劃階段已先加 `ACCOUNT_LOGIN_LOCKED`，實作後校正並拿掉決策紀錄的「規劃，待實作後校正」）、`data-table-dictionary.mdx`（只改四張表的「保留」與刪 §待決 第 1、4、5 列，ER 不變）由寫那段程式的 `[@backend-developer]` 在自己的 task 內校正；`frontend-routes.mdx` 由 `[@frontend-developer]` 校正；`endpoint-authorization.mdx` 不改。這取代 system-design §常駐文件異動 開頭「由 `technical-writer` 修改」的寫法，各節的異動內容仍以那兩張表為準。`docs/development/architecture.mdx` 不是常駐文件，D3 的修正由 `[@technical-writer]` 做。
+選擇：依 clarification §交給後續產出，`backend-modules.mdx`、`error-codes.mdx`（規劃階段已先加 `ACCOUNT_LOGIN_LOCKED`，實作後校正並拿掉決策紀錄的「規劃，待實作後校正」）、`data-table-dictionary.mdx`（只改四張表的「保留」與刪 §待決 第 1、4、5 列，ER 不變）由寫那段程式的 `[@backend-developer]` 在自己的 task 內校正；`frontend-routes.mdx` 由 `[@frontend-developer]` 校正；`endpoint-authorization.mdx` 只在 `createSession` 列最後一欄的 `openspec/specs/` 來源加上 `login-lockout`（授權、矩陣格與遮蔽不變），由寫登入接線的 `[@backend-developer]` 校正。這取代 system-design §常駐文件異動 開頭「由 `technical-writer` 修改」的寫法，各節的異動內容仍以那兩張表為準。`docs/development/architecture.mdx`、`docs/development/rules/backend-agent-rules.mdx` 與 ADR-004 不是常駐文件，D3 的修正與 D4 的 B10 降級例子、ADR-004 D7 §後果 的補句由 `[@technical-writer]` 做。
 
 ## Risks / Trade-offs
 
