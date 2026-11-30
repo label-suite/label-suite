@@ -322,7 +322,7 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
    - 「同一個人」是**同一個 Email 從同一個來源網路位址**送出；Email 依 [§Email 的識別規則](#email-的識別規則) 正規化後相同就算同一個
    - **每一次用 Email 與密碼登入失敗都算一次**：密碼錯誤、帳號不存在、帳號沒有本地密碼、帳號已停用都算，所以被擋住本身不會透露帳號存不存在
    - **登入成功一次 → 次數歸零**
-   - 失敗之間**不另設時間窗**：中間沒有成功過，隔多久的失敗都接著算
+   - 失敗之間**不另設時間窗**：中間沒有成功過，隔多久的失敗都接著算；<mark>**唯一的例外**：還沒到 10 次的失敗，**30 天都沒再失敗就歸零**，之後從 0 重新算（[§已確認決議](#已確認決議) Q23）</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup>
    - 被擋住的 30 分鐘內 → **連正確的密碼也擋**，一樣顯示被擋住的那一句
    - 30 分鐘過後 → 次數**從 0 重新算**
    - **用 Google 登入不受影響**：被擋住的人仍然可以用 Google 登入，Google 登入也不計次
@@ -427,6 +427,7 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 | <mark>被擋住的 30 分鐘內用 Email 與密碼登入</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 即使密碼正確也擋下，顯示被擋住的那一句 |
 | <mark>被擋住之前登入成功一次</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 失敗次數歸零 |
 | <mark>擋住的 30 分鐘過了</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 失敗次數從 0 重新算 |
+| <mark>還沒到 10 次的失敗，30 天都沒再失敗</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 失敗次數歸零，之後從 0 重新算 |
 | <mark>用 Google 登入</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 不受登入失敗的擋住影響，也不計次 |
 | 同一個人每小時申請重設密碼超過 5 次 | 超過的那幾次不寄信、不產生新的連結；畫面照樣顯示同一句通用訊息，不說明被擋 |
 | 延續登入狀態失敗 | 不計次，直接要求重新登入 |
@@ -455,6 +456,7 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 | 一段登入狀態剛好結束滿 13 個月 | 清除每天進行一次，最多多留一天；超過那一天仍留著就是違規<mark>；這以當天的清除正常跑完為前提</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
 | <mark>連續十次登入失敗後被擋住，這段期間想起正確的密碼</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 仍然被擋住，看到同一句；30 分鐘過後才能再用密碼登入，或改用 Google 登入 |
 | <mark>失敗了九次，第十次登入成功</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 正常進入；之後再失敗從第一次算起 |
+| <mark>失敗了九次，之後 30 天都沒再失敗，才又失敗一次</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 這一次當作第一次；沒有被擋住 |
 | 紀錄到期的當天，標記作業仍引用它 | 只清登入來源資訊，時間欄位保留 |
 | 紀錄的登入來源資訊已被清掉，有人查看那段工作的耗時 | 耗時照樣算得出來，沒有「紀錄已清除」的顯示 |
 | 手機掉了、但使用者記得密碼 | 他**看不到**那一台、也不能遠端登出它；唯一的辦法是去個人設定改密碼，讓其他裝置一起失效 |
@@ -518,10 +520,11 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 | 01-05-S53 | 帳號不存在的失敗同樣計次 | <mark>有人用一個沒有註冊的 Email 連續失敗十次</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>第十一次送出</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>被擋住 30 分鐘，看到的那一句和已註冊的帳號被擋住時相同</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
 | 01-05-S54 | 沒有本地密碼或已停用的帳號失敗同樣計次 | <mark>某個沒有本地密碼或已停用的帳號，用 Email 與密碼連續失敗十次</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>第十一次送出</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>被擋住 30 分鐘</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
 | 01-05-S55 | 換一個來源網路位址不受擋住影響 | <mark>某個 Email 從一個來源網路位址連續失敗十次，正被擋住</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>同一個 Email 從另一個來源網路位址用正確的密碼登入</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>登入成功</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
+| 01-05-S56 | 失敗隔滿三十天沒再失敗就歸零 | <mark>同一個人失敗了九次，之後 30 天都沒有再失敗，中間沒有成功過</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>再用錯的密碼送出一次</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>沒有被擋住，顯示「帳號或密碼錯誤，請再試一次」；這一次當作第一次失敗</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
 
 ## 待釐清
 
-**沒有未決問題。** 這一頁的題目全部定案：**Q1、Q2、Q3、Q4、Q5、Q6、Q7、Q8 於 2026-11-09 由維護者裁定**，**Q17、Q19 於 2026-11-26 由維護者裁定**，**Q20、Q21、Q22 於 2026-11-30 由維護者裁定**，其餘先前已結，都在[§已確認決議](#已確認決議)。題號**只增不重排**。
+**沒有未決問題。** 這一頁的題目全部定案：**Q1、Q2、Q3、Q4、Q5、Q6、Q7、Q8 於 2026-11-09 由維護者裁定**，**Q17、Q19 於 2026-11-26 由維護者裁定**，**Q20、Q21、Q22、Q23 於 2026-11-30 由維護者裁定**，其餘先前已結，都在[§已確認決議](#已確認決議)。題號**只增不重排**。
 
 ## 已確認決議
 
@@ -709,9 +712,9 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 > 改到的地方：[§多個分頁同時延續登入狀態](#多個分頁同時延續登入狀態) 第 1 條、§邊界情況 兩列、Scenario「兩個分頁同時延續不會互相踢掉」與「慢的那個分頁自動重試一次」的 Given。
 > 來源：[Issue #726 的裁定](https://github.com/label-suite/label-suite/issues/726#issuecomment-7267920919)
 
-### Q21. 登入「連續失敗 10 次、擋住 30 分鐘」怎麼算？（已定案，維護者裁定 2026-11-30）
+### Q21. 登入「連續失敗 10 次、擋住 30 分鐘」怎麼算？（已定案，維護者裁定 2026-11-30；<mark>「失敗之間不另設時間窗」已被 Q23 部分取代</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup>）
 
-- [x] **被擋住的 30 分鐘內連正確的密碼也擋；登入成功一次就歸零，30 分鐘過後從 0 重新算，失敗之間不另設時間窗；用 Google 登入不受影響；帳號不存在、沒有本地密碼、已停用的失敗一律計次；「同一個人」是同一個 Email 加同一個來源網路位址**
+- [x] **被擋住的 30 分鐘內連正確的密碼也擋；登入成功一次就歸零，30 分鐘過後從 0 重新算，失敗之間不另設時間窗<mark>（~~已被 Q23 取代：還沒到 10 次的失敗，30 天都沒再失敗就歸零~~）</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup>；用 Google 登入不受影響；帳號不存在、沒有本地密碼、已停用的失敗一律計次；「同一個人」是同一個 Email 加同一個來源網路位址**
 - [ ] 被擋住期間正確的密碼仍可登入，或只計已註冊帳號的失敗
 
 > 理由：Q3 只定了數字，沒定怎麼數。只計已註冊帳號的失敗，被擋住本身就會透露那個 Email 有沒有註冊；被擋住期間放行正確的密碼，擋住就擋不了猜中密碼的那一次。Google 登入不經過密碼，不在這條限制內。「同一個人」以 Email 加來源網路位址認定，同一個 Email 換一個位址分開算，避免任何人只要知道別人的 Email 就能把對方擋在門外。
@@ -726,11 +729,19 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 > 理由：Q17 定的「最多多留一天」來自清除每天一次；但每天的清除一次能處理的量有限、做不完會留給隔天，當天的觸發也可能沒有發生。以目前的資料量一次就清得完，維護者裁定把前提寫明，而不是為少見的情況加大清除的規模。驗收以「滿期後的第一次清除正常跑完就清掉」為準。
 > 來源：[Issue #726 的裁定](https://github.com/label-suite/label-suite/issues/726#issuecomment-7273237306)
 
+### Q23. 還沒到 10 次的失敗，隔多久沒再失敗就忘掉？（已定案，維護者裁定 2026-11-30）
+
+- [x] **還沒到 10 次的失敗，30 天都沒再失敗就歸零，之後從 0 重新算；這是 Q21「失敗之間不另設時間窗」的唯一例外，其餘規則不變**
+- [ ] 失敗永遠不忘，隔多久都接著算
+
+> 理由：永遠不忘會讓偶爾打錯密碼的人，隔了幾個月也只剩很少的機會，最後被擋住；30 天沒再失敗已經不像是在連續猜密碼。已經被擋住的人仍依 Q21 的 30 分鐘計算。
+> 來源：[Issue #726 的裁定](https://github.com/label-suite/label-suite/issues/726#issuecomment-7275656951)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#726](https://github.com/label-suite/label-suite/issues/726) | 2026-11-30 | 頁首、§業務流程（新增「保留與清除」）、§規格 › 登入狀態紀錄的保留與到期清理 第 6 條、多個分頁同時延續登入狀態 第 1 條、登入與申請的嘗試次數 第 3 條與新增第 5 條、§卡控機制、§邊界情況、§驗收標準、§已確認決議 Q13 的標題與新增 Q20～Q22；#724 的標示清掉，內容不變 | 兩個分頁同時延續時只有一個取得新的；登入的鎖定只寫「連續失敗 10 次擋 30 分鐘、不透露帳號存不存在」，沒寫怎麼數；「最多多留一天」沒有前提；§業務流程 沒有紀錄的保留與清除 | 兩個分頁都取得新的、第三個起不給；鎖定寫明正確密碼也擋、成功一次歸零、30 分鐘後從 0 算、不設時間窗、Google 不受影響、四種失敗都計次、同一個人是 Email 加來源網路位址，被擋住的那一句連到 01-01；「最多多留一天」以清除正常跑完為前提；新增「保留與清除」流程。`01-05-S44` 的 When／Then 改成以滿期後第一次清除驗收，`01-05-S22` 的 Then 與 `01-05-S23` 的 Given 改寫；新增 `01-05-S48`～`01-05-S55` 八條 Scenario | Q20、Q21、Q22（維護者裁定 2026-11-30） |
+| [#726](https://github.com/label-suite/label-suite/issues/726) | 2026-11-30 | 頁首、§業務流程（新增「保留與清除」）、§規格 › 登入狀態紀錄的保留與到期清理 第 6 條、多個分頁同時延續登入狀態 第 1 條、登入與申請的嘗試次數 第 3 條與新增第 5 條、§卡控機制、§邊界情況、§驗收標準、§已確認決議 Q13 的標題、Q21 的標題與一句、新增 Q20～Q23；#724 的標示清掉，內容不變 | 兩個分頁同時延續時只有一個取得新的；登入的鎖定只寫「連續失敗 10 次擋 30 分鐘、不透露帳號存不存在」，沒寫怎麼數；「最多多留一天」沒有前提；§業務流程 沒有紀錄的保留與清除 | 兩個分頁都取得新的、第三個起不給；鎖定寫明正確密碼也擋、成功一次歸零、30 分鐘後從 0 算、不設時間窗、Google 不受影響、四種失敗都計次、同一個人是 Email 加來源網路位址，被擋住的那一句連到 01-01；「最多多留一天」以清除正常跑完為前提；新增「保留與清除」流程；還沒到 10 次的失敗 30 天都沒再失敗就歸零（Q23，是「不另設時間窗」的例外）。`01-05-S44` 的 When／Then 改成以滿期後第一次清除驗收，`01-05-S22` 的 Then 與 `01-05-S23` 的 Given 改寫；新增 `01-05-S48`～`01-05-S56` 九條 Scenario | Q20、Q21、Q22、Q23（維護者裁定 2026-11-30） |
 | [#820](https://github.com/label-suite/label-suite/issues/820) | 2026-11-30 | §驗收標準 | 表格四欄（Scenario／Given／When／Then），沒有編號 | 表格最前面加一欄 ID，47 列依現有列序從 1 起填號；只增不重排，之後新增列接在後面，刪除的 ID 記入本表。Scenario、Given、When、Then 的文字一字未改 | **無新決議，條文一字未改** |
 | [#724](https://github.com/label-suite/label-suite/issues/724) | 2026-11-29 | 頁首、§規格 › 四種改動讓所有裝置重新登入（新增一列與一條說明）、§規格 › 登入與申請的嘗試次數（申請重設密碼那一列的「超過之後」與第 2 條）、§卡控機制、§驗收標準；清掉上一輪（#723）的變更標示，內容不變 | 申請重設密碼超過上限寫「擋住到下一個小時」；四種改動的表沒有受邀者設定密碼 | 超過的那幾次不寄信、不產生連結，畫面照樣同一句、不說明被擋；表格加「受邀者用設定密碼連結設定密碼成功」一列，說明它和密碼重設成功同屬一種事件；補一條 Scenario | 無新決議（見 [規格 01-03](./03-reset-password.mdx#已確認決議) Q15、Q17，主 session 建議，依維護者 2026-11-29 授權定案） |
 | [#723](https://github.com/label-suite/label-suite/issues/723) | 2026-11-28 | 頁首、§規格 › 登入與申請的嘗試次數 | 嘗試次數的表只有登入、申請重設密碼、延續登入狀態三列 | 加上「自行註冊（同一個 Email）：每小時 5 次，超過不寄信、畫面照樣顯示驗證信已寄出」一列並連回 01-02；開頭說明與第 2 條改成四條路。另清掉上一輪（#719）的變更標示，內容不變 | 無新決議（見 [規格 01-02](./02-register.mdx#已確認決議) Q14，維護者裁定 2026-11-28） |
