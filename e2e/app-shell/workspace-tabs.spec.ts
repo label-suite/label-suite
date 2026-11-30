@@ -1184,3 +1184,185 @@ test.describe("acceptance additions (workspace-tabs acceptance.md)", () => {
     }
   });
 });
+
+/**
+ * The desktop empty state (07-02-S38, 07-01-S64): the strip and the content
+ * area say there is no tab, the content area offers the way back, and the
+ * address has not moved.
+ */
+async function expectEmptyState(page: Page, at: string): Promise<void> {
+  await expect(tabBar(page).getByRole("tab")).toHaveCount(0);
+  await expect(tabBar(page)).toContainText("沒有開啟的頁籤");
+  await expect(panel(page).getByText("沒有開啟的頁籤")).toBeVisible();
+  await expect(panel(page).getByText("從左側選單開啟一個頁面，它會出現在這裡。")).toBeVisible();
+  await expect(panel(page).getByRole("button", { name: "回儀表板" })).toBeVisible();
+  expect(page.url()).toBe(at);
+}
+
+/** The dashboard is the one tab, active, with its page drawn and its address shown. */
+async function expectDashboardTab(page: Page): Promise<void> {
+  await expectTitles(page, ["儀表板"]);
+  await expectActive(page, "儀表板");
+  await expect(page).toHaveURL(urlIs(LANDING_PATH));
+  await expect(heading(page, "儀表板")).toBeVisible();
+}
+
+/**
+ * Records, from now on, whether each Alt keydown with `code` ended with its
+ * default prevented. The listener sits on window in the bubble phase, after
+ * the tab shortcuts' document listener has run. Playwright types no character
+ * while Alt is held, so this stands in for "the field still receives the key".
+ */
+async function recordAltKey(page: Page, code: string): Promise<void> {
+  await page.evaluate((watched) => {
+    const seen: boolean[] = [];
+    Object.assign(window, { __altKey: seen });
+    window.addEventListener("keydown", (event) => {
+      if (event.altKey && event.code === watched) seen.push(event.defaultPrevented);
+    });
+  }, code);
+}
+
+async function altKeyPrevented(page: Page): Promise<boolean[]> {
+  return page.evaluate(() => {
+    const value: unknown = Reflect.get(window, "__altKey");
+    return Array.isArray(value) ? value.map(Boolean) : [];
+  });
+}
+
+test.describe("on the real dashboard (no fixture page)", () => {
+  test("[07-02-S30] 重開剛關閉的頁籤", async ({ page }) => {
+    // The one closed tab is the dashboard, which is also the landing page, so
+    // a wrong "always reopen the landing page" would still pass here. The
+    // frontend unit test close-all-reopen.test.ts (reopenTab, 「重開剛關閉的頁籤:
+    // the closed URL comes back active」) covers restoring the closed entry.
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, createAccount());
+    await closeTab(page, "儀表板");
+    await expectEmptyState(page, page.url());
+
+    await (await openOverview(page)).getByRole("button", { name: "重開剛關閉的" }).click();
+
+    await expectDashboardTab(page);
+    await expect(panel(page).getByRole("button", { name: "回儀表板" })).toHaveCount(0);
+  });
+
+  test("[07-02-S34] 清單空時不能重開", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, createAccount());
+
+    const menu = await openOverview(page);
+
+    await expect(menu.getByRole("button", { name: "重開剛關閉的" })).toBeDisabled();
+  });
+
+  test("[07-02-S38] 全部關閉後沒有頁籤時顯示空狀態", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, createAccount());
+    await expectTitles(page, ["儀表板"]);
+    const at = page.url();
+
+    await (await openOverview(page)).getByRole("button", { name: "全部關閉" }).click();
+
+    await expectEmptyState(page, at);
+    await expect(heading(page, "儀表板")).toHaveCount(0);
+  });
+
+  test("[07-02-S39] 空狀態點回儀表板", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, createAccount());
+    await (await openOverview(page)).getByRole("button", { name: "全部關閉" }).click();
+    await expectEmptyState(page, page.url());
+
+    await panel(page).getByRole("button", { name: "回儀表板" }).click();
+
+    await expectDashboardTab(page);
+    await expect(tabBar(page)).not.toContainText("沒有開啟的頁籤");
+    await expect(panel(page).getByRole("button", { name: "回儀表板" })).toHaveCount(0);
+  });
+
+  test("[07-02-S40] 空狀態重新整理依網址重開", async ({ page }) => {
+    // The address is also the landing page, so this cannot tell "reopen by
+    // address" from "always open the landing page"; reconcile-location.test.ts
+    // covers that difference.
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, createAccount());
+    await (await openOverview(page)).getByRole("button", { name: "全部關閉" }).click();
+    await expectEmptyState(page, page.url());
+    await expect(page).toHaveURL(urlIs(LANDING_PATH));
+
+    await page.reload();
+
+    await expectDashboardTab(page);
+    await expect(panel(page).getByRole("button", { name: "回儀表板" })).toHaveCount(0);
+  });
+
+  test("[07-02-S50] 按 Alt+Shift+T 重開", async ({ page }) => {
+    // Same limitation as [07-02-S30]: the reopened tab is also the landing page.
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, createAccount());
+    await closeTab(page, "儀表板");
+    await expectEmptyState(page, page.url());
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement === document.body))
+      .toBe(true);
+
+    await page.keyboard.press("Alt+Shift+KeyT");
+
+    await expectDashboardTab(page);
+    await expect(panel(page).getByRole("button", { name: "回儀表板" })).toHaveCount(0);
+  });
+
+  test("[07-02-S53] 輸入框內不攔截關閉鍵", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, createAccount());
+    const menu = await openOverview(page);
+    const filter = menu.getByRole("combobox", { name: "篩選頁籤" });
+    await filter.focus();
+    await recordAltKey(page, "KeyW");
+
+    await page.keyboard.press("Alt+KeyW");
+
+    await expect.poll(() => altKeyPrevented(page)).toEqual([false]);
+    await expect(filter).toBeFocused();
+    await expectTitles(page, ["儀表板"]);
+    await expectActive(page, "儀表板");
+  });
+
+  test("[07-02-S54] 輸入框內不攔截重開鍵", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, createAccount());
+    await closeTab(page, "儀表板");
+    await expectEmptyState(page, page.url());
+    const menu = await openOverview(page);
+    await expect(menu.getByRole("button", { name: "重開剛關閉的" })).toBeEnabled();
+    const filter = menu.getByRole("combobox", { name: "篩選頁籤" });
+    await filter.focus();
+    await recordAltKey(page, "KeyT");
+
+    await page.keyboard.press("Alt+Shift+KeyT");
+
+    await expect.poll(() => altKeyPrevented(page)).toEqual([false]);
+    await expect(filter).toBeFocused();
+    await expect(tabBar(page).getByRole("tab")).toHaveCount(0);
+    await expect(menu.getByRole("button", { name: "重開剛關閉的" })).toBeEnabled();
+  });
+
+  test("[07-01-S64] 關閉後沒有任何工作頁籤", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, createAccount());
+    await expectTitles(page, ["儀表板"]);
+    await expectActive(page, "儀表板");
+    const at = page.url();
+
+    await closeTab(page, "儀表板");
+
+    await expectEmptyState(page, at);
+    await expect
+      .poll(() => tabBar(page).evaluate((strip) => strip.contains(document.activeElement)))
+      .toBe(false);
+  });
+});

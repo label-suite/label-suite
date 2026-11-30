@@ -13,6 +13,7 @@ import type {
   ShellShortcutGroup,
   ShellViewport,
 } from "@/components/app-shell/types";
+import { isRecord } from "@/lib/type-guards";
 
 /** The group every page has: `?` opens the overview, `Esc` closes a dialog. */
 export const GLOBAL_SHORTCUT_GROUP: ShellShortcutGroup = {
@@ -37,10 +38,6 @@ export const WORKSPACE_TAB_SHORTCUT_GROUP: ShellShortcutGroup = {
     { keys: ["Alt", "Shift", "T"], labelKey: "shortcuts.actions.reopenTab" },
   ],
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
 
 function isShortcut(value: unknown): value is ShellShortcut {
   return (

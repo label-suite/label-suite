@@ -5,6 +5,7 @@
  * the declaration is checked here instead of asserted.
  */
 import type { AdminSubKey, NavKey } from "@/components/app-shell/types";
+import { isRecord } from "@/lib/type-guards";
 
 import type { SidebarRouteDeclaration } from "./sidebar-nav-model";
 
@@ -19,10 +20,6 @@ export const NAV_KEYS: readonly NavKey[] = [
 ];
 
 const ADMIN_SUB_KEYS: readonly AdminSubKey[] = ["userManagement", "roleSettings"];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
 
 /**
  * The deepest valid declaration among the matched routes' handles.

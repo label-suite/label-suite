@@ -2,8 +2,11 @@ import { useEffect, useRef, type RefObject } from "react";
 
 /**
  * Moves focus to the returned ref's element once, right after mount, when
- * `enabled` is true (dashboard-shell design D9). The page decides when: only a
- * retry moves focus, a first load never does (ui-design.md §互動與鍵盤).
+ * `enabled` is true (dashboard-shell design D9; app-shell-review-findings
+ * design D6). The caller decides when: the dashboard moves focus only on a
+ * retry, never on a first load, and the blocked screen on arrival. Turning
+ * `enabled` on after mount does nothing, so a block that is already showing
+ * never takes focus twice.
  *
  * @param enabled Whether this mount should take focus; read on mount only.
  * @returns A ref to attach to the element that should receive focus.

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { isRecord } from "@/lib/type-guards";
+
 const NAMESPACES = [
   "appShell",
   "auth",
@@ -91,11 +93,6 @@ describe("locale files", () => {
     }).toThrow('en/systemHealth is missing "status.down" (present in zh-TW)');
   });
 });
-
-/** Narrows a parsed JSON value to an object. */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 describe("auth locale text", () => {
   /** Reads one dotted key from a locale file, or undefined when it is absent. */

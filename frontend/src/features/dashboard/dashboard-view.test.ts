@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import type { TaskRole } from "@/lib/task-roles";
+
 import { resolveDashboardView, type DashboardTaskRoleState } from "./dashboard-view";
 
 /** A ready state holding exactly the given task roles. */
-function ready(...roles: ("annotator" | "reviewer" | "project_leader")[]): DashboardTaskRoleState {
+function ready(...roles: TaskRole[]): DashboardTaskRoleState {
   return { status: "ready", answer: { heldRoles: new Set(roles) } };
 }
 

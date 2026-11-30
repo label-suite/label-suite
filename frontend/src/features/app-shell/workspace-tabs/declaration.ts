@@ -7,6 +7,7 @@
  * unknown, so the declaration is checked here instead of asserted.
  */
 import type { NavKey } from "@/components/app-shell/types";
+import { isRecord } from "@/lib/type-guards";
 
 import { NAV_KEYS } from "../route-declaration";
 
@@ -64,10 +65,6 @@ export interface WorkspaceTabDeclaration {
   identity: IdentityRule;
   /** Whether the page reports unsaved changes. */
   reportsUnsaved: boolean;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isText(value: unknown): value is string {

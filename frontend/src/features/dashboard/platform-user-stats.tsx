@@ -3,8 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { Card } from "@/components/ui/card";
 import { Metric } from "@/components/ui/metric";
-
-import { useFocusOnMount } from "./use-focus-on-mount";
+import { useFocusOnMount } from "@/lib/use-focus-on-mount";
 
 /** The four metrics of block A, in order; keys under `stats` in `dashboard`. */
 const METRICS = ["totalUsers", "projectLeaders", "annotators", "reviewers"] as const;

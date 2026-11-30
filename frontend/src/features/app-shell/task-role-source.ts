@@ -15,8 +15,7 @@
  */
 import { createContext, createElement, useContext, type ReactNode } from "react";
 
-/** A role a person can hold inside a task (PRD §角色清單). */
-export type TaskRole = "annotator" | "reviewer" | "project_leader";
+import type { TaskRole } from "@/lib/task-roles";
 
 /** What the source answers about the signed-in person. */
 export interface TaskRoleAnswer {

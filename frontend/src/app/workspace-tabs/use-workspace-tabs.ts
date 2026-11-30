@@ -16,7 +16,7 @@ import {
   readWorkspaceTabDeclaration,
   reconcileLocation,
   useTabShortcuts,
-  useWorkspaceTabs as useWorkspaceTabsSnapshot,
+  useWorkspaceTabsSnapshot,
   type WorkspaceTab,
 } from "@/features/app-shell";
 import { DASHBOARD_HREF } from "@/lib/route-paths";
