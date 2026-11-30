@@ -1,6 +1,6 @@
 # `account/profile`
 
-> 批次 `b1-shared-account` ｜規格 [`docs/specs/01-account/04-profile.mdx`](../../../docs/specs/01-account/04-profile.mdx) ｜檔案 `design/prototype/pages/account/profile.html`（1927 行）｜交付包 commit `b1fd43c`；第十四次重跑後重驗（交付包 `059290e`，#854）
+> 批次 `b1-shared-account` ｜規格 [`docs/specs/01-account/04-profile.mdx`](../../../docs/specs/01-account/04-profile.mdx) ｜檔案 `design/prototype/pages/account/profile.html`（1927 行）｜交付包 commit `b1fd43c`；第十四次重跑後重驗（交付包 `503bafa`，#854）
 
 ## 入口
 

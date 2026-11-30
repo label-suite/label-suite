@@ -1,6 +1,6 @@
 # `shared/app-shell`
 
-> 批次 `b1-shared-account` ｜規格 [`docs/specs/07-shared/01-sidebar.mdx`](../../../docs/specs/07-shared/01-sidebar.mdx) ｜檔案 `design/prototype/pages/shared/sidebar.js`（2637 行）＋ `sidebar.css`（1233 行）｜交付包 commit `b1fd43c`；第十四次重跑後重驗（交付包 `059290e`，#854）
+> 批次 `b1-shared-account` ｜規格 [`docs/specs/07-shared/01-sidebar.mdx`](../../../docs/specs/07-shared/01-sidebar.mdx) ｜檔案 `design/prototype/pages/shared/sidebar.js`（2637 行）＋ `sidebar.css`（1233 行）｜交付包 commit `b1fd43c`；第十四次重跑後重驗（交付包 `503bafa`，#854）
 
 ## 入口
 

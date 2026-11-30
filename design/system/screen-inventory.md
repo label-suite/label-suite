@@ -2,7 +2,7 @@
 
 > **這個檔是生成的，不要手改。**由 `design/system/pages/` 與 `design/system/components/` 產生（`design-system-setup` 步驟 6）。
 >
-> 最近一次：交付包 commit `059290e` 第十四次重跑後重驗（#854），「本批」欄 ✓ 是這次核對過的畫面（`b1`～`b4` 畫面自己的檔變了的八個，加上補上視圖 ID 的四個）；先前：`b16b294`（b4 重驗，#608）、#720 新增 Brand Mark、Theme Toggle ｜畫面 19 個、元件 37 個
+> 最近一次：交付包 commit `503bafa` 第十四次重跑後重驗（#854），「本批」欄 ✓ 是這次核對過的畫面（`b1`～`b4` 畫面自己的檔變了的八個，加上補上視圖 ID 的四個）；先前：`b16b294`（b4 重驗，#608）、#720 新增 Brand Mark、Theme Toggle ｜畫面 19 個、元件 37 個
 
 ## 畫面 → 元件
 
@@ -11,7 +11,7 @@
 | [`account/forgot-password`](pages/account-forgot-password.md) | b1 | 4 |  | [Auth Card](components/auth-card.md) · [Auth Navbar](components/auth-navbar.md) · [Brand Mark](components/brand-mark.md) · [Button](components/button.md) · [Input](components/input.md) · [Language Toggle](components/lang-toggle.md) · [State Panel](components/state-panel.md) |
 | [`account/login`](pages/account-login.md) | b1 | 7 | ✓ | [Alert Banner](components/alert-banner.md) · [Auth Card](components/auth-card.md) · [Auth Navbar](components/auth-navbar.md) · [Brand Mark](components/brand-mark.md) · [Button](components/button.md) · [Divider](components/divider.md) · [Input](components/input.md) · [Language Toggle](components/lang-toggle.md) · [Password Eye Toggle](components/password-eye-toggle.md) · [Spinner](components/spinner.md) |
 | [`account/profile`](pages/account-profile.md) | b1 | 5 | ✓ | [App Shell（Sidebar）](components/app-shell.md) · [Avatar](components/avatar.md) · [Button](components/button.md) · [Input](components/input.md) · [Password Eye Toggle](components/password-eye-toggle.md) · [Skeleton](components/skeleton.md) · [Toast](components/toast.md) · [Toggle Switch](components/toggle-switch.md) |
-| [`account/register`](pages/account-register.md) | b1 | 6 | ✓ | [Alert Banner](components/alert-banner.md) · [Auth Card](components/auth-card.md) · [Auth Navbar](components/auth-navbar.md) · [Brand Mark](components/brand-mark.md) · [Button](components/button.md) · [Input](components/input.md) · [Language Toggle](components/lang-toggle.md) · [Password Eye Toggle](components/password-eye-toggle.md) |
+| [`account/register`](pages/account-register.md) | b1 | 6 | ✓ | [Alert Banner](components/alert-banner.md) · [Auth Card](components/auth-card.md) · [Auth Navbar](components/auth-navbar.md) · [Brand Mark](components/brand-mark.md) · [Button](components/button.md) · [Input](components/input.md) · [Language Toggle](components/lang-toggle.md) · [Password Eye Toggle](components/password-eye-toggle.md) · [State Panel](components/state-panel.md) |
 | [`account/reset-password`](pages/account-reset-password.md) | b1 | 6 |  | [Auth Card](components/auth-card.md) · [Auth Navbar](components/auth-navbar.md) · [Brand Mark](components/brand-mark.md) · [Button](components/button.md) · [Input](components/input.md) · [Language Toggle](components/lang-toggle.md) · [Password Eye Toggle](components/password-eye-toggle.md) · [Proto Toggle Bar](components/proto-toggle-bar.md) · [State Panel](components/state-panel.md) |
 | [`account/verify-email`](pages/account-verify-email.md) | b1 | 4 |  | [Auth Card](components/auth-card.md) · [Auth Navbar](components/auth-navbar.md) · [Brand Mark](components/brand-mark.md) · [Language Toggle](components/lang-toggle.md) · [Proto Toggle Bar](components/proto-toggle-bar.md) · [State Panel](components/state-panel.md) |
 | [`admin/role-settings`](pages/admin-role-settings.md) | b2 | 7 | ✓ | [Alert Banner](components/alert-banner.md) · [App Shell（Sidebar）](components/app-shell.md) · [Badge](components/badge.md) · [Button](components/button.md) · [Data Table](components/data-table.md) · [Desktop Content Tabs](components/content-tabs.md) · [Empty State](components/empty-state.md) · [Modal](components/modal.md) · [Toast](components/toast.md) |
@@ -66,7 +66,7 @@
 | [Review Status Track](components/review-status-track.md) | `components-showcase` | **（b2 無）** | `annotation/annotation-workspace` | **（b4 無）** | 2 | 尚未實作 |
 | [Skeleton](components/skeleton.md) | `account/profile` · `components-showcase` | `dashboard/dashboard` · `task-management/task-detail` | **（b3 無）** | **（b4 無）** | 4 | `frontend/src/components/ui/skeleton.tsx` |
 | [Spinner](components/spinner.md) | `account/login` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 1 | `frontend/src/components/ui/button.tsx`（`loading`） |
-| [State Panel](components/state-panel.md) | `account/forgot-password` · `account/reset-password` · `account/verify-email` · `components-showcase` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 4 | `frontend/src/features/auth/state-panel.tsx` |
+| [State Panel](components/state-panel.md) | `account/forgot-password` · `account/register` · `account/reset-password` · `account/verify-email` · `components-showcase` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 5 | `frontend/src/features/auth/state-panel.tsx` |
 | [Status Pill](components/status-pill.md) | `components-showcase` | **（b2 無）** | `annotation/annotation-list` | **（b4 無）** | 2 | 尚未實作 |
 | [Step Indicator](components/step-indicator.md) | **（b1 無）** | `task-management/task-new` | **（b3 無）** | **（b4 無）** | 1 | 尚未實作 |
 | [Theme Toggle](components/theme-toggle.md) | `shared/app-shell` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 1 | `frontend/src/components/theme-toggle.tsx` |
@@ -90,4 +90,4 @@
 - 交付包 b3 的每個視圖都出現在畫面檔裡：是
 - 交付包 b4 的 2 個條目都有對應的 `pages/` 檔：是
 - 交付包 b4 的每個視圖都出現在畫面檔裡：是
-- 交付包第十四次重跑（`059290e`，#854）的 160 個視圖，逐一比對都出現在畫面檔的「視圖與元件」表裡：是。其中 12 個是之前重跑就已收進交付包、畫面檔卻還寫「交付包沒有列」的（`admin/role-settings` 3、`admin/user-management` 2、`task-management/task-new` 2、`task-management/task-detail` 2、`annotation/annotation-workspace` 2、`annotation/annotation-list` 1），這次補上 ID；新增的 6 個也已寫進畫面檔
+- 交付包第十四次重跑（`503bafa`，#854）的 160 個視圖，逐一比對都出現在畫面檔的「視圖與元件」表裡：是。其中 12 個是之前重跑就已收進交付包、畫面檔卻還寫「交付包沒有列」的（`admin/role-settings` 3、`admin/user-management` 2、`task-management/task-new` 2、`task-management/task-detail` 2、`annotation/annotation-workspace` 2、`annotation/annotation-list` 1），這次補上 ID；新增的 6 個也已寫進畫面檔

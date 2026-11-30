@@ -1,6 +1,6 @@
 # `dataset/dataset-analysis-detail`
 
-> 批次 `b4-dataset-sweep` ｜規格 [`docs/specs/05-dataset/02-analysis-detail.mdx`](../../../docs/specs/05-dataset/02-analysis-detail.mdx) ｜檔案 `design/prototype/pages/dataset/dataset-analysis-detail.html`（2624 行）＋ `dataset-analysis-detail.partials/` 十六個 partial（`quality-*` 八個、`stats-*` 八個）｜交付包 commit `b16b294`（第十三次重跑後重驗，#608）；第十四次重跑後重驗（交付包 `059290e`，#854）
+> 批次 `b4-dataset-sweep` ｜規格 [`docs/specs/05-dataset/02-analysis-detail.mdx`](../../../docs/specs/05-dataset/02-analysis-detail.mdx) ｜檔案 `design/prototype/pages/dataset/dataset-analysis-detail.html`（2624 行）＋ `dataset-analysis-detail.partials/` 十六個 partial（`quality-*` 八個、`stats-*` 八個）｜交付包 commit `b16b294`（第十三次重跑後重驗，#608）；第十四次重跑後重驗（交付包 `503bafa`，#854）
 
 ## 入口
 

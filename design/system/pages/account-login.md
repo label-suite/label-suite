@@ -1,6 +1,6 @@
 # `account/login`
 
-> 批次 `b1-shared-account` ｜規格 [`docs/specs/01-account/01-login.mdx`](../../../docs/specs/01-account/01-login.mdx) ｜檔案 `design/prototype/pages/account/login.html`（746 行）｜交付包 commit `b1fd43c`；第十四次重跑後重驗（交付包 `059290e`，#854）
+> 批次 `b1-shared-account` ｜規格 [`docs/specs/01-account/01-login.mdx`](../../../docs/specs/01-account/01-login.mdx) ｜檔案 `design/prototype/pages/account/login.html`（746 行）｜交付包 commit `b1fd43c`；第十四次重跑後重驗（交付包 `503bafa`，#854）
 
 ## 入口
 
@@ -32,4 +32,4 @@
 
 ## 業務行為
 
-一律連回規格 [`01-account/01-login.mdx`](../../../docs/specs/01-account/01-login.mdx)，這裡不重述規則。`?sim_logged_in=1` 的導向行為在規格 01-01 Q3；`?sim_no_mail=1` 在 §登入頁 第 10 條，`?sim_google_no_account=1` 在 §用 Google 帳號登入 第 4 條。兩個參數 `navigation.mdx` §網址參數 都還沒有收（`../handoff/coverage.md` §二）。
+一律連回規格 [`01-account/01-login.mdx`](../../../docs/specs/01-account/01-login.mdx)，這裡不重述規則。`?sim_logged_in=1` 的導向行為在規格 01-01 Q3；`?sim_no_mail=1` 在 §登入頁 第 10 條，`?sim_google_no_account=1` 在 §用 Google 帳號登入 第 4 條。兩個參數都已寫進 `navigation.mdx` §網址參數（1.3.2）。

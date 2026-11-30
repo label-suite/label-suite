@@ -57,7 +57,7 @@
 | :--- | :--- |
 | `account/login#state-default` | 開 `pages/account/login.html` |
 | `account/register#state-default`、`account/forgot-password#state-default`、`account/reset-password#proto-valid`、`account/verify-email#proto-valid` | 同理 |
-| `account/register#sim-no-mail` | 開 `pages/account/register.html?sim_no_mail=1`：卡片照舊，內容換成說明卡 `.closed-notice`（`register.html:533`），見 [State Panel](state-panel.md) 與 `../design-gaps.md` G-10 |
+| `account/register#sim-no-mail` | 開 `pages/account/register.html?sim_no_mail=1`：卡片照舊，內容換成 [State Panel](state-panel.md) 的說明卡變體（本頁的 `.closed-notice`，`register.html:533`） |
 
 ## shadcn 對照
 
