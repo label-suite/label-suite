@@ -284,13 +284,13 @@
       "id": "01-05-S31",
       "status": "moved",
       "issue": 728,
-      "note": "規格 06-01：管理員用大小寫不同的 Email 邀請，由 #728 接手"
+      "note": "Spec 06-01 behaviour (an admin invites with a differently cased Email); out of #726 scope and handed to #728."
     },
     {
       "id": "01-05-S38",
       "status": "moved",
       "issue": 728,
-      "note": "規格 06-01：帳號被停用而失效，由 #728 接手"
+      "note": "Spec 06-01 behaviour (a session ends because the account is deactivated); out of #726 scope and handed to #728."
     }
   ]
 }
