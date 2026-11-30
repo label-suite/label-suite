@@ -40,9 +40,15 @@ describe("route paths", () => {
 describe("annotationEntryHref", () => {
   it("accepts only the annotator and reviewer roles", () => {
     expect(ANNOTATION_ENTRY_ROLES).toEqual(["annotator", "reviewer"]);
-    // Exception disposition is reached from the task list, never the annotation list (07-01 Q15, Q18).
-    // @ts-expect-error project_leader is a task role but not an annotation entry role.
-    expect(annotationEntryHref("project_leader")).toContain("entry=nav");
+  });
+
+  it("rejects project_leader at compile time only", () => {
+    // Exception disposition is reached from the task list, never the annotation list
+    // (07-01 Q15, Q18). This is a type check, not a runtime guard: the function is never called.
+    const rejected = (): string =>
+      // @ts-expect-error project_leader is a task role but not an annotation entry role.
+      annotationEntryHref("project_leader");
+    expect(typeof rejected).toBe("function");
   });
 
   it("carries only the entry mark without a role", () => {

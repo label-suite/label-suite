@@ -1232,6 +1232,10 @@ async function altKeyPrevented(page: Page): Promise<boolean[]> {
 
 test.describe("on the real dashboard (no fixture page)", () => {
   test("[07-02-S30] 重開剛關閉的頁籤", async ({ page }) => {
+    // The one closed tab is the dashboard, which is also the landing page, so
+    // a wrong "always reopen the landing page" would still pass here. The
+    // frontend unit test close-all-reopen.test.ts (reopenTab, 「重開剛關閉的頁籤:
+    // the closed URL comes back active」) covers restoring the closed entry.
     await page.setViewportSize(DESKTOP);
     await signIn(page, createAccount());
     await closeTab(page, "儀表板");
@@ -1294,6 +1298,7 @@ test.describe("on the real dashboard (no fixture page)", () => {
   });
 
   test("[07-02-S50] 按 Alt+Shift+T 重開", async ({ page }) => {
+    // Same limitation as [07-02-S30]: the reopened tab is also the landing page.
     await page.setViewportSize(DESKTOP);
     await signIn(page, createAccount());
     await closeTab(page, "儀表板");
