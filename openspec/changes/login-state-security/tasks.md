@@ -54,7 +54,7 @@
 ## 6. 整合驗證
 
 - [x] 6.1 後端整體：工作區乾淨的狀態下，本機起 Redis（6380），執行後端靜態檢查、後端三輪測試（SQLite 與 PostgreSQL 兩輪 `-m "not redis"` 不起 Redis，SQLite 回報 skipped 數、PostgreSQL 為 0 skipped；第三輪設 `TEST_REDIS_URL` 跑 `-m redis`，0 skipped）、測試邊界 semgrep（`semgrep scan --error --x-ignore-semgrepignore-files --config .semgrep/test-boundaries.yml backend/`）、後端契約漂移與 `pnpm test:scripts`；全部以 0 結束；`scenario-ledger.json` 為 `01-05-S31`、`01-05-S38` 各加一筆 `{"status": "moved", "issue": 728}`，note 分別寫「規格 06-01：管理員用大小寫不同的 Email 邀請，由 #728 接手」與「規格 06-01：帳號被停用而失效，由 #728 接手」（design D15）；結果附進 PR [@backend-developer]
-- [ ] 6.2 前端整體與對照：執行前端全套（lint、typecheck、test、build）、前端契約漂移、`pnpm check:scenarios`、`pnpm check:specs`、`pnpm check:er`；全部以 0 結束；`scenario-ledger.json` 的 S31、S38 `moved` 條目已由 6.1 寫入，此處只驗證：`check:scenarios` 的 01-05 剩餘沒對到條目只列 #727 擁有的 S13、S14、S15、S19、S21 與 #728 擁有的 S11、S18（規格 06-01 的停用帳號、管理員改 Email、管理員邀請觸發，system-analysis §範圍 已列為不在本單；由 #727、#728 各自補標；design D15），另有 S42 的 `partial`；01-01 沒有本單範圍的沒對到條目；結果附進 PR [@frontend-developer]
+- [x] 6.2 前端整體與對照：執行前端全套（lint、typecheck、test、build）、前端契約漂移、`pnpm check:scenarios`、`pnpm check:specs`、`pnpm check:er`；全部以 0 結束；`scenario-ledger.json` 的 S31、S38 `moved` 條目已由 6.1 寫入，此處只驗證：`check:scenarios` 的 01-05 剩餘沒對到條目只列 #727 擁有的 S13、S14、S15、S19、S21 與 #728 擁有的 S11、S18（規格 06-01 的停用帳號、管理員改 Email、管理員邀請觸發，system-analysis §範圍 已列為不在本單；由 #727、#728 各自補標；design D15），另有 S42 的 `partial`；01-01 沒有本單範圍的沒對到條目；結果附進 PR [@frontend-developer]
 
 ## 範圍外（另案處理，不在本 change 實作）
 
