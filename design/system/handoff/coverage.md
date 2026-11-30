@@ -1,6 +1,6 @@
 # 覆蓋核對
 
-交付包版本：commit `059290ee0201c00f6bea3db2cbfb0d23275d7377`，prototype tree `ee8c4ec52719b72504e0c92f804d4a7e18ec3c3e`。
+交付包版本：commit `503bafa882d6adad6275c6f7554826fdf92f7a14`，prototype tree `ee8c4ec52719b72504e0c92f804d4a7e18ec3c3e`。
 產生依據：[`design-handoff` skill](../../../.claude/skills/design-handoff/SKILL.md) 的步驟 4。工作源頭是 [Issue #248](https://github.com/label-suite/label-suite/issues/248)。
 
 **本次是第十五版**（第十四次重跑）。差異見 §九。
@@ -49,7 +49,7 @@
 | `sim_no_mail` | `login.html:569`、`register.html:656`、`profile.html:1618`（#683、#704） | `navigation.mdx` §網址參數 的 `sim_*` 表與各頁專屬表都沒有 |
 | `sim_google_no_account` | `login.html:578`（#705） | 同上 |
 
-兩個都是 `sim_` 模擬旗標，規格 01-01 §用 Google 帳號登入 也點名了 `?sim_google_no_account=1`，但契約沒有跟上。**建議把它們補進 `navigation.mdx` 的 §模擬旗標 `sim_*` 表與 §各頁專屬 的三列帳號頁**（本 skill 不改那份文件）。四個視圖已收為 `#sim-no-mail`（login、register、profile）與 `account/login#sim-google-no-account`。
+兩個都是 `sim_` 模擬旗標，規格 01-01 §用 Google 帳號登入 也點名了 `?sim_google_no_account=1`，但契約沒有跟上。維護者 2026-11-30 裁定在同一張 PR 補進 `navigation.mdx`（1.3.2：§模擬旗標 `sim_*` 表與 §各頁專屬 的三列帳號頁），交付包因此釘在補完的那個 commit，**兩個方向各 0 筆**。四個視圖已收為 `#sim-no-mail`（login、register、profile）與 `account/login#sim-google-no-account`。
 
 同一期間新增的 `entry`（只認 `nav`）與 `annotation-list` 的 `view`（只認 `empty`）**契約已經有**（#610 同一張單補進 `navigation.mdx`），收為 `annotation/annotation-list#param-entry-nav`、`#param-view-empty`；`navigation.mdx` 新增的那一列 `Inline`（可挑的任務卡或「進入」）對到前者。
 
@@ -240,10 +240,10 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 | 欄位 | 第十四版 | 本版 | |
 | :--- | :--- | :--- | :--- |
-| `commit` | `b16b294b1ea6` | `059290ee0201` | 必然變 |
+| `commit` | `b16b294b1ea6` | `503bafa882d6` | 必然變（`059290e` 是盤點時的 main；`503bafa` 只多了 `navigation.mdx` 的契約補記，prototype 與規格的 tree 相同） |
 | `prototypeTree` | `ee820973ad42` | `ee8c4ec52719` | **變了** |
 | `specsTree` | `efa1a6e2360e` | `7b3fd8043383` | **變了** |
-| `navigationBlob` | `a05f8013a1e7` | `8e3cd9fb74cb` | **變了**（`annotation-list` 多兩列：行動入口卡的 Incoming 與可挑任務卡的 Inline；§網址參數 補 `entry`、`view`；其餘四處行號） |
+| `navigationBlob` | `a05f8013a1e7` | `757ed6301986` | **變了**（`annotation-list` 多兩列：行動入口卡的 Incoming 與可挑任務卡的 Inline；§網址參數 補 `entry`、`view`，以及本次補的 `sim_no_mail`、`sim_google_no_account`；其餘四處行號） |
 
 變動的 prototype 檔，依批次：
 
@@ -266,7 +266,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 | 移除 | 0 | |
 | 改寫 | 17 | 內容改寫 2：`annotation/annotation-list#state-no-task`（限定成不帶 `entry=nav` 的深連結）、`dashboard/dashboard#param-scenario-user`（補上行動入口卡的新落點）。只換行號 15：`shared/app-shell` 8 個（`sidebar.js` 下移 6）、`dataset/dataset-analysis-detail` 3 個、`annotation/annotation-list` 2 個、`account/login#state-submitting`、`task-management/task-detail#role-annotator`；新行號逐一以內容比對過（舊版那一行的文字在新檔裡的位置），ID 不變 |
 | `loads` 欄 | 0 | 沒有新增或移除載入的檔 |
-| `params` 欄 | 4 個畫面 | `account/login` ＋`sim_no_mail`、`sim_google_no_account`；`account/register`、`account/profile` ＋`sim_no_mail`；`annotation/annotation-list` ＋`entry`、`view`。其中 `sim_no_mail` 與 `sim_google_no_account` 契約沒有，見 §二 |
+| `params` 欄 | 4 個畫面 | `account/login` ＋`sim_no_mail`、`sim_google_no_account`；`account/register`、`account/profile` ＋`sim_no_mail`；`annotation/annotation-list` ＋`entry`、`view`。`sim_no_mail` 與 `sim_google_no_account` 原本契約沒有，同一張 PR 已補上，見 §二 |
 | `entry` 欄 | 2 | `account/login` 補「註冊頁說明卡的回到登入」；`annotation/annotation-list` 補行動入口卡與 `entry=nav` |
 | 受影響（prototype，畫面自己的檔變了） | 10 個畫面 | `account/login`、`account/register`、`account/profile`、`shared/app-shell`、`dashboard/dashboard`、`task-management/task-detail`、`task-management/task-list`、`annotation/annotation-list`、`dataset/dataset-analysis-detail`、`dataset/dataset-analysis-list` |
 | 受影響（依 `evidence` 規則） | 128／160 | `navigation.mdx` 是多數視圖的 `evidence`，它一改就全點到；上一列才是畫面真的變了的範圍 |
@@ -282,7 +282,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 | **規格新增、prototype 沒有跟著改** | #551（任務邀請、被擋的導向）、#619（04-02 爭議與仲裁的第三個出口）、#623（03-03 匯出的最終答案出處與排除清單）、#196（01-05 登入狀態保留 13 個月）、#719（01-01 S4 角色變更不撤銷登入）、#614（05-02 Partial overlap 標題） | 03-01、03-02、03-03、04-02、05-02、01-01、01-05、07-03 |
 | 重畫業務流程圖 | #849 | 01-02、01-03、07-02、模組 07 |
 
-「規格新增、prototype 沒有跟著改」那一類是 prototype 與規格的新差異，該進 `design-gaps.md`，由 `design-system-setup` 或維護者決定，本 skill 不判斷。
+「規格新增、prototype 沒有跟著改」那一類是 prototype 與規格的新差異。維護者 2026-11-30 裁定：留作待辦，不在本次逐條核對，改在各功能的 Ready gate 對照規格與 prototype 時處理。
 
 ### 應重驗的批次（第十四次）
 

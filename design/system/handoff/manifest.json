@@ -2,16 +2,16 @@
   "packageVersion": 1,
   "generatedAt": "2026-11-30",
   "source": {
-    "commit": "059290ee0201c00f6bea3db2cbfb0d23275d7377",
+    "commit": "503bafa882d6adad6275c6f7554826fdf92f7a14",
     "prototypeTree": "ee8c4ec52719b72504e0c92f804d4a7e18ec3c3e",
     "specsTree": "7b3fd8043383a3be04bf0e5b4707d9c93552b867",
-    "navigationBlob": "8e3cd9fb74cbcd6c4654c6a9ea75ee66df204a35",
+    "navigationBlob": "757ed630198667b3f5dfeae54048cb4d4901fd4f",
     "referenceDesignDocs": {
       "repo": "singyichen/label-suite",
       "commit": "faf8335"
     },
     "openWith": [
-      "git switch --detach 059290ee0201c00f6bea3db2cbfb0d23275d7377",
+      "git switch --detach 503bafa882d6adad6275c6f7554826fdf92f7a14",
       "pnpm prototype"
     ]
   },
@@ -100,7 +100,8 @@
           "how": "加 `?sim_google_no_account=1`：進頁就顯示既有的錯誤橫幅 `#errorBanner`，訊息換成「無法用這個 Google 帳號登入。需要帳號的話，請聯絡系統管理員邀請你。」（`login.html:578` 讀參數、`:741` 顯示橫幅）。之後送出或換語言時由 `clearErrors()`（`:651`–`:658`）收起橫幅、訊息換回一般的帳號密碼錯誤；只在欄位輸入不會收起（與一般失敗訊息相同）",
           "spec": "docs/specs/01-account/01-login.mdx#用-google-帳號登入",
           "evidence": [
-            "design/prototype/pages/account/login.html"
+            "design/prototype/pages/account/login.html",
+            "docs/prototype/navigation.mdx"
           ]
         },
         {
@@ -125,7 +126,8 @@
           "how": "加 `?sim_no_mail=1`：「還沒有帳號？ 前往註冊」整列 `#registerRow` 隱藏（`login.html:569`–`:570`），其餘與預設相同。也可從註冊頁說明卡的「回到登入」走到（它帶著同一個參數）",
           "spec": "docs/specs/01-account/01-login.mdx#登入頁",
           "evidence": [
-            "design/prototype/pages/account/login.html"
+            "design/prototype/pages/account/login.html",
+            "docs/prototype/navigation.mdx"
           ]
         },
         {
@@ -187,7 +189,8 @@
           "how": "加 `?sim_no_mail=1`：電子郵件列的「變更」鈕設成 `aria-disabled=\"true\"`、點了不開換 Email 表單（`profile.html:1618`–`:1622`、`:1878`），列下方多一行說明 `#emailNoMailHint`（`:809`）",
           "spec": "docs/specs/01-account/04-profile.mdx#換-email",
           "evidence": [
-            "design/prototype/pages/account/profile.html"
+            "design/prototype/pages/account/profile.html",
+            "docs/prototype/navigation.mdx"
           ]
         },
         {
@@ -270,7 +273,8 @@
           "how": "加 `?sim_no_mail=1`：不顯示註冊表單與副標，卡片標題換成「目前不開放自行註冊」，改顯示說明卡 `#closedNotice`（`register.html:533`）與「回到登入」鈕（連到 `login.html?sim_no_mail=1`，`:536`）；判斷在 `:656`",
           "spec": "docs/specs/01-account/02-register.mdx#註冊頁",
           "evidence": [
-            "design/prototype/pages/account/register.html"
+            "design/prototype/pages/account/register.html",
+            "docs/prototype/navigation.mdx"
           ]
         },
         {
