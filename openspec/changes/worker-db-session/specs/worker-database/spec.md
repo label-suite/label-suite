@@ -137,7 +137,7 @@ Lite 層的同步連線 SHALL 在每條新連線上啟用外鍵約束，行為�
 - **WHEN** 在 Lite 層經 `worker_session(self.app)` 查詢 `PRAGMA foreign_keys`、`PRAGMA busy_timeout` 與 `PRAGMA journal_mode`
 - **THEN** `foreign_keys` 為 `1`，`busy_timeout` 為 `5000`（等於驅動預設值，系統明確寫入而非依賴預設），`journal_mode` 與資料庫檔建立時的預設相同（不是 `wal`）
 - **AND** 寫入一列違反外鍵的資料並 commit 時以完整性錯誤失敗
-- **AND** 將等鎖秒數常數改為 `1` 後重新建立連線，`PRAGMA busy_timeout` 為 `1000`（斷言隨實作改變，不會在未明確設定時也通過）
+- **AND** 以等鎖秒數 `1` 建立連線，`PRAGMA busy_timeout` 為 `1000`（斷言隨實作改變，不會在未明確設定時也通過）
 
 #### Scenario: Lite 層 worker 與 API 同時寫入同一個 SQLite 檔
 

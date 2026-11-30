@@ -105,11 +105,8 @@ def test_sqlite_sync_connection_rejects_a_foreign_key_violation(lite_engine: Eng
         conn.commit()
 
 
-def test_sqlite_busy_timeout_follows_the_constant(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(db, "SQLITE_BUSY_TIMEOUT_SECONDS", 1)
-    engine = create_sync_engine(_lite_settings(tmp_path))
+def test_sqlite_busy_timeout_follows_the_given_seconds(tmp_path: Path) -> None:
+    engine = create_sync_engine(_lite_settings(tmp_path), busy_timeout_seconds=1)
     try:
         assert _pragma(engine, "busy_timeout") == 1000
     finally:
@@ -156,10 +153,9 @@ def test_a_lite_write_waits_for_the_other_writer_and_then_succeeds(
 
 
 def test_a_lite_write_fails_as_database_is_locked_after_the_busy_timeout(
-    tmp_path: Path, lite_engine: Engine, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, lite_engine: Engine
 ) -> None:
-    monkeypatch.setattr(db, "SQLITE_BUSY_TIMEOUT_SECONDS", 1)
-    engine = create_sync_engine(_lite_settings(tmp_path))
+    engine = create_sync_engine(_lite_settings(tmp_path), busy_timeout_seconds=1)
     holder = _hold_write_lock(_lite_settings(tmp_path).sqlite_path)
     try:
         with engine.connect() as conn, pytest.raises(OperationalError, match="database is locked"):

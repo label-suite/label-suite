@@ -153,11 +153,13 @@ def create_engine(settings: DatabaseSettings) -> AsyncEngine:
     )
 
 
-def create_sync_engine(settings: DatabaseSettings) -> Engine:
+def create_sync_engine(
+    settings: DatabaseSettings, *, busy_timeout_seconds: float = SQLITE_BUSY_TIMEOUT_SECONDS
+) -> Engine:
     """Create the worker's sync engine for the tier that ``settings`` selects.
 
     The URL is ``settings.sync_database_url()``. Lite tier: creates the parent directory of
-    ``SQLITE_PATH``, waits up to ``SQLITE_BUSY_TIMEOUT_SECONDS`` for another writer and enables
+    ``SQLITE_PATH``, waits up to ``busy_timeout_seconds`` for another writer and enables
     ``PRAGMA foreign_keys`` on every connection, like the async engine; the journal mode is
     not changed. Production tier (psycopg2): bounds the connection attempt with
     ``POSTGRES_CONNECT_TIMEOUT_SECONDS`` and pings pooled connections before use. Both tiers
@@ -165,6 +167,8 @@ def create_sync_engine(settings: DatabaseSettings) -> Engine:
 
     Args:
         settings: The validated database settings.
+        busy_timeout_seconds: Lite tier only: how long a connection waits for another
+            process's write lock; ``SQLITE_BUSY_TIMEOUT_SECONDS`` unless a test bounds it.
 
     Returns:
         A new engine; the caller owns it and must ``dispose()`` it. No connection is opened.
@@ -173,7 +177,7 @@ def create_sync_engine(settings: DatabaseSettings) -> Engine:
     if settings.is_lite():
         settings.sqlite_path.parent.mkdir(parents=True, exist_ok=True)
         engine = create_sqlalchemy_engine(
-            url, connect_args={"timeout": SQLITE_BUSY_TIMEOUT_SECONDS}, hide_parameters=True
+            url, connect_args={"timeout": busy_timeout_seconds}, hide_parameters=True
         )
         event.listen(engine, "connect", _enable_sqlite_foreign_keys)
         return engine

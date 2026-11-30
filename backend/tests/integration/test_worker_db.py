@@ -18,6 +18,7 @@ tables before and after each test, because PostgreSQL runs share one database.
 
 import logging
 import sqlite3
+import time
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
@@ -154,7 +155,7 @@ def test_leaving_without_commit_keeps_nothing(database: WorkerDatabase) -> None:
 
 
 async def test_a_lite_write_locked_past_the_timeout_is_rolled_back_and_released(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     settings = make_test_database_settings(tmp_path).model_copy(
         update={"database_url": None, "sqlite_path": tmp_path / "lite.db"}
@@ -164,10 +165,10 @@ async def test_a_lite_write_locked_past_the_timeout_is_rolled_back_and_released(
         await run_alembic(engine, "upgrade", "head")
     finally:
         await engine.dispose()
-    monkeypatch.setattr(core_db, "SQLITE_BUSY_TIMEOUT_SECONDS", 1)
     database = WorkerDatabase(settings)
     holder = sqlite3.connect(settings.sqlite_path, isolation_level=None)
     holder.execute("BEGIN IMMEDIATE")
+    started = time.monotonic()
     try:
         with (
             pytest.raises(OperationalError, match="database is locked"),
@@ -175,6 +176,8 @@ async def test_a_lite_write_locked_past_the_timeout_is_rolled_back_and_released(
         ):
             db.add(new_user("locked@example.com"))
             db.commit()
+        waited = time.monotonic() - started
+        assert core_db.SQLITE_BUSY_TIMEOUT_SECONDS - 0.5 <= waited < 10
         assert checked_out(database) == 0
         holder.execute("ROLLBACK")
         assert emails(database) == []
