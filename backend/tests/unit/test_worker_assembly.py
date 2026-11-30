@@ -265,3 +265,33 @@ def test_the_worker_refuses_a_bad_daily_jobs_time_without_echoing_it(tmp_path: P
     assert result.returncode != 0
     assert "DAILY_JOBS_UTC_TIME: must be HH:MM in UTC (00:00-23:59)" in result.stderr
     assert "CANARY-25:61" not in result.stderr
+
+
+_DATABASE_PROBE = """
+import sys
+from app import worker
+from app.core.celery_app import database_of
+print(database_of(worker.celery_app).engine is None)
+print("psycopg2" in sys.modules)
+"""
+
+
+@pytest.mark.parametrize("database_url", [None, "postgresql://user:pw@127.0.0.1:1/app"])
+def test_importing_the_worker_opens_no_database(tmp_path: Path, database_url: str | None) -> None:
+    """Spec ``worker-database`` "不帶資料庫設定的行程建立 Celery app 時不連資料庫", import half."""
+    base = {k: v for k, v in os.environ.items() if k not in _SCRUBBED}
+    env = {"DATABASE_URL": database_url} if database_url else {}
+    sqlite_path = tmp_path / "missing" / "lite.db"
+
+    result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [sys.executable, "-c", _DATABASE_PROBE],
+        cwd=tmp_path,
+        env={**base, "PYTHONPATH": str(BACKEND_DIR), "SQLITE_PATH": str(sqlite_path), **env},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["True", "False"]
+    assert not sqlite_path.parent.exists()
