@@ -52,6 +52,10 @@ describe("shortcutGroupsFor", () => {
 
     expect(groups.map((group) => group.id)).toEqual(["global", "review"]);
   });
+
+  it("keeps only Global when a handle is an array", () => {
+    expect(shortcutGroupsFor([[]])).toEqual([GLOBAL_SHORTCUT_GROUP]);
+  });
 });
 
 /** Props of {@link KeyHarness}. */

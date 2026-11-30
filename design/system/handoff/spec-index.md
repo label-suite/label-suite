@@ -1,6 +1,6 @@
 # 規格章節索引
 
-交付包版本：commit `b16b294b1ea6`，prototype tree `ee820973ad42`。
+交付包版本：commit `503bafa882d6`，prototype tree `ee8c4ec52719`。
 
 由 `manifest.json` 反轉而成：規格頁 → 指向它的視圖。「規格有、畫面沒有」一眼看得出來——沒有出現在下表的規格頁，就是沒有任何視圖指向它。
 
@@ -14,6 +14,8 @@
 | `#已確認決議` | `account/login#sim-logged-out` |
 | `#已確認決議` | `account/register#sim-logged-in` |
 | `#已確認決議` | `account/register#sim-logged-out` |
+| `#用-google-帳號登入` | `account/login#sim-google-no-account` |
+| `#登入頁` | `account/login#sim-no-mail` |
 | `#規格` | `account/login#state-default` |
 | `#規格` | `account/login#state-submitting` |
 
@@ -28,6 +30,7 @@
 | `#規格` | `account/register#state-submitted` |
 | `#規格` | `account/verify-email#proto-valid` |
 | `#規格` | `account/verify-email#sim-hold` |
+| `#註冊頁` | `account/register#sim-no-mail` |
 
 ## `docs/specs/01-account/03-reset-password.mdx`
 
@@ -47,6 +50,7 @@
 
 | 章節錨點 | 視圖 |
 | :--- | :--- |
+| `#換-email` | `account/profile#sim-no-mail` |
 | `#規格` | `account/profile#state-default` |
 | `#規格` | `account/profile#toast-saved` |
 | `#連結-google-帳號` | `account/profile#state-google-linked` |
@@ -121,12 +125,14 @@
 | :--- | :--- |
 | `#審核員的處理狀況與逐列統計` | `annotation/annotation-list#role-reviewer` |
 | `#空的與找不到` | `annotation/annotation-list#param-notice-no-actionable-review` |
+| `#空的與找不到` | `annotation/annotation-list#param-view-empty` |
 | `#空的與找不到` | `annotation/annotation-list#state-empty` |
 | `#空的與找不到` | `annotation/annotation-list#state-filtered-empty` |
 | `#空的與找不到` | `annotation/annotation-list#state-task-not-found` |
 | `#規格` | `annotation/annotation-list#role-project-leader` |
 | `#規格` | `annotation/annotation-list#state-default` |
 | `#試標歷史回饋` | `annotation/annotation-list#state-dry-run-feedback` |
+| `#路由上下文與回退` | `annotation/annotation-list#param-entry-nav` |
 | `#路由上下文與回退` | `annotation/annotation-list#param-run-type` |
 | `#路由上下文與回退` | `annotation/annotation-list#state-no-task` |
 

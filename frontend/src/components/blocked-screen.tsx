@@ -5,12 +5,13 @@
  * its own: the page passes the translated title and description, the one way
  * back, and the identifier through {@link BlockedIdentifier}.
  */
-import { useEffect, useId, useRef } from "react";
+import { useId } from "react";
 import type * as React from "react";
 import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useFocusOnMount } from "@/lib/use-focus-on-mount";
 
 /** Props of {@link BlockedScreen}. There is no `children`: exactly one way back. */
 export interface BlockedScreenProps {
@@ -26,7 +27,7 @@ export interface BlockedScreenProps {
   backLabel: string;
   /** Heading level; 2 when the page keeps its own level-one header. Defaults to 1. */
   headingLevel?: 1 | 2;
-  /** Move focus to the title on mount. Defaults to true. */
+  /** Move focus to the title on mount; read on mount only. Defaults to true. */
   focusOnMount?: boolean;
 }
 
@@ -41,14 +42,8 @@ export function BlockedScreen({
   focusOnMount = true,
 }: BlockedScreenProps) {
   const headingId = useId();
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  const headingRef = useFocusOnMount<HTMLHeadingElement>(focusOnMount);
   const Heading = headingLevel === 2 ? "h2" : "h1";
-
-  useEffect(() => {
-    if (focusOnMount) {
-      headingRef.current?.focus();
-    }
-  }, [focusOnMount]);
 
   return (
     <section aria-labelledby={headingId} data-kind={kind}>

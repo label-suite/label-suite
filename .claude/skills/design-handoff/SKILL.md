@@ -245,6 +245,19 @@ ID 是 `design-system-setup` 重跑時比對「哪些東西受影響」的鍵，
 
 重跑的差異寫進 `coverage.md` 的「本次重跑」一節，連同應重驗的批次清單——`design-system-setup` 讀的就是這一節。
 
+### 什麼時候一定要重跑：CI 的觸發點
+
+改到 `design/prototype/` 的 pull request **合併之後要重跑本 skill**，再依它標的應重驗批次跑 `design-system-setup`。CI 的 `specs` job 會跑 `node scripts/check-handoff-pin.mjs --base HEAD^1` 提醒這件事，**只出警告、不擋合併**：
+
+| 情況 | 結果 |
+| :--- | :--- |
+| `manifest.json` 的 `source.prototypeTree` 等於合併後 `design/prototype/` 的 tree | 通過 |
+| 不相等，而且這張 PR 改了 `design/prototype/` 或 `manifest.json` | 警告：這張 PR 合併後要重跑交付包 |
+| 不相等，但這張 PR 兩者都沒改 | 警告：落後是更早的合併留下的，警告會一直出現到有人重跑 |
+| `manifest.json` 或 prototype 的 tree 讀不到 | 失敗：那是壞掉的輸入，不是落後 |
+
+「這張 PR 改了什麼」以 `--base` 與 HEAD 的 merge base 起算，所以本機在落後 main 的分支上跑 `node scripts/check-handoff-pin.mjs --base origin/main`，也不會把 main 後來的改動算到這個分支頭上。**只改 `prototypeTree` 讓警告消失、不真的重跑，等於把交付包釘在沒有盤點過的版本上**，違反鐵律 2。
+
 ### 步驟 7：回報
 
 ```markdown

@@ -1,6 +1,6 @@
 # `dashboard/dashboard`
 
-> 批次 `b2-admin-dashboard-task` ｜規格 [`docs/specs/02-dashboard/01-dashboard.mdx`](../../../docs/specs/02-dashboard/01-dashboard.mdx) ｜檔案 `design/prototype/pages/dashboard/dashboard.html`（502 行）＋ `dashboard.js`、`dashboard.layout.css`、`dashboard.components.css` ｜交付包 commit `eb9a884`
+> 批次 `b2-admin-dashboard-task` ｜規格 [`docs/specs/02-dashboard/01-dashboard.mdx`](../../../docs/specs/02-dashboard/01-dashboard.mdx) ｜檔案 `design/prototype/pages/dashboard/dashboard.html`（502 行）＋ `dashboard.js`、`dashboard.layout.css`、`dashboard.components.css` ｜交付包 commit `eb9a884`；第十四次重跑後重驗（交付包 `503bafa`，#854）
 
 ## 入口
 
@@ -15,7 +15,7 @@
 | 視圖 | 怎麼走到 | 用到的元件 |
 | :--- | :--- | :--- |
 | `#state-default` | 開 `pages/dashboard/dashboard.html`（落在 `view-user`） | [App Shell](../components/app-shell.md)、[Card](../components/card.md)（`.panel`）、[Metric](../components/metric.md)、[Button](../components/button.md) |
-| `#param-scenario-user` | `?scenario=user`（`:111`） | [Card](../components/card.md)、[Button](../components/button.md)（三個角色 CTA 都是 `.btn-cta`，`:159`、`:201`、`:243`；#423 起不再各自配色） |
+| `#param-scenario-user` | `?scenario=user`（`:111`） | [Card](../components/card.md)、[Button](../components/button.md)（三個角色 CTA 都是 `.btn-cta`，`:159`、`:201`、`:243`；#423 起不再各自配色）。「開始標記」／「開始審核」經 `openActionEntry()`（`dashboard.js:316`）導向 `annotation-list.html?entry=nav&role=<角色>&view=empty`，落在 `annotation/annotation-list#param-view-empty`（#610；以前直接開第一個任務） |
 | `#param-scenario-super-admin-data` | `?scenario=super_admin_data`（`:253`） | [Card](../components/card.md)、[Metric](../components/metric.md)、[Badge](../components/badge.md)（`dashboard.js:127`）、[Button](../components/button.md)（`.btn-secondary slim`，`dashboard.html:340`） |
 | `#param-scenario-project-leader` | `?scenario=project_leader`（`:348`） | [Card](../components/card.md)、[Metric](../components/metric.md)、[Progress Bar](../components/progress-bar.md)（`dashboard.js:213`–`:224`）、[Button](../components/button.md)（`dashboard.html:383`） |
 | `#param-scenario-annotator` | `?scenario=annotator`（`:391`） | [Card](../components/card.md)、[Metric](../components/metric.md)、[Progress Bar](../components/progress-bar.md)、`.filter-select`（`:423`） |

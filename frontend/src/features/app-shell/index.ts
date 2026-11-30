@@ -65,7 +65,7 @@ export {
   reportUnsaved,
   subscribeWorkspaceTabs,
   unsavedConfirmFor,
-  useWorkspaceTabs,
+  useWorkspaceTabsSnapshot,
   type UnsavedConfirm,
   type WorkspaceTabsSnapshot,
 } from "./workspace-tabs/store";
@@ -116,7 +116,6 @@ export {
   NO_TASK_ROLE,
   TaskRoleSourceProvider,
   useTaskRoleSource,
-  type TaskRole,
   type TaskRoleAnswer,
   type TaskRoleSourceProviderProps,
   type TaskRoleSourceState,

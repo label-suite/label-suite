@@ -7,9 +7,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ANNOTATION_ENTRY_ROLES,
   ANNOTATION_LIST_PATH,
   DASHBOARD_HREF,
+  DATASET_ANALYSIS_LIST_HREF,
+  PROFILE_HREF,
+  ROLE_SETTINGS_HREF,
   TASK_LIST_HREF,
+  USER_MANAGEMENT_HREF,
   annotationEntryHref,
 } from "./route-paths";
 
@@ -21,14 +26,31 @@ function parameterNames(href: string): string[] {
 }
 
 describe("route paths", () => {
-  it("names the dashboard, the task list and the annotation list", () => {
+  it("names the dashboard, the task list, the annotation list and the other sidebar targets", () => {
     expect(DASHBOARD_HREF).toBe("/dashboard/dashboard");
     expect(TASK_LIST_HREF).toBe("/task-management/task-list");
     expect(ANNOTATION_LIST_PATH).toBe("/annotation/annotation-list");
+    expect(DATASET_ANALYSIS_LIST_HREF).toBe("/dataset/dataset-analysis-list");
+    expect(USER_MANAGEMENT_HREF).toBe("/admin/user-management");
+    expect(ROLE_SETTINGS_HREF).toBe("/admin/role-settings");
+    expect(PROFILE_HREF).toBe("/account/profile");
   });
 });
 
 describe("annotationEntryHref", () => {
+  it("accepts only the annotator and reviewer roles", () => {
+    expect(ANNOTATION_ENTRY_ROLES).toEqual(["annotator", "reviewer"]);
+  });
+
+  it("rejects project_leader at compile time only", () => {
+    // Exception disposition is reached from the task list, never the annotation list
+    // (07-01 Q15, Q18). This is a type check, not a runtime guard: the function is never called.
+    const rejected = (): string =>
+      // @ts-expect-error project_leader is a task role but not an annotation entry role.
+      annotationEntryHref("project_leader");
+    expect(typeof rejected).toBe("function");
+  });
+
   it("carries only the entry mark without a role", () => {
     expect(annotationEntryHref()).toBe("/annotation/annotation-list?entry=nav");
   });

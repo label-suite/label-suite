@@ -5,8 +5,15 @@ half), and the worker halves of "信中連結的對外網址在啟動時驗證" 
 可覆寫" (self-register task 2.2): importing ``app.worker`` reads ``WorkerSettings`` from
 the environment, so it is run in a subprocess with a scrubbed environment instead of the
 test process.
+
+Spec ``daily-scheduler`` (task 1.5): "到了每日觸發時刻，已登記的每日工作被送進佇列並執行",
+"排程表與登記清單一致" and "登記一列後就被排進每日觸發". The probe imports ``app.worker``,
+switches the broker to ``memory://`` and rebuilds ``beat_schedule`` from ``DAILY_JOBS`` with
+the fake clock (``tests.support.clock``), records publishes with ``PublishSpy`` and then
+runs each recorded message in-process, as the worker would.
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -28,6 +35,7 @@ _SCRUBBED = (
     "TEST_DATABASE_URL",
     "PUBLIC_BASE_URL",
     "RESEND_API_BASE_URL",
+    "DAILY_JOBS_UTC_TIME",
 )
 _PROBE = """
 from app import worker
@@ -63,7 +71,7 @@ def test_the_worker_loads_without_api_only_settings(
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == [
-        "['app.mail.tasks']",
+        "['app.mail.tasks', 'app.scheduler.tasks']",
         "redis://redis:6379/0",
         "True",
         "True",
@@ -105,3 +113,155 @@ def test_the_worker_refuses_a_resend_api_base_url_on_the_production_tier(
     assert "RESEND_API_BASE_URL" in result.stderr
     assert "CANARY-pw" not in result.stderr
     assert "mail-stub" not in result.stderr
+
+
+_DAILY_PROBE = """
+import json, sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+import pytest
+from app import worker
+from app.core.celery_app import settings_of
+from app.core.log_config import configure_logging
+from app.scheduler.beat import LabelSuiteScheduler
+from app.scheduler.jobs import DailyJob, build_beat_schedule
+from tests.support.clock import fake_utc_now, set_fake_now
+from tests.support.mail import PublishSpy
+
+app = worker.celery_app
+app.conf.broker_url = "memory://"
+extra = sys.argv[1] == "extra"
+jobs = list(worker.DAILY_JOBS)
+if extra:
+    from tests.support.daily_jobs import PROBE_TASK_NAME
+    app.conf.include = [*worker.TASK_MODULES, "tests.support.daily_jobs"]
+    jobs.append(DailyJob(name="probe_job", task=PROBE_TASK_NAME))
+trigger = settings_of(app).daily_jobs_utc_time
+app.conf.beat_schedule = build_beat_schedule(jobs, trigger, fake_utc_now)
+app.loader.import_default_modules()
+configure_logging(settings_of(app))
+monkeypatch = pytest.MonkeyPatch()
+spy = PublishSpy().install(monkeypatch)
+day = datetime(2026, 3, 10, tzinfo=UTC)
+state = Path.cwd()
+at_trigger = datetime.combine(day.date(), trigger, UTC)
+set_fake_now(at_trigger - timedelta(minutes=1))
+scheduler = LabelSuiteScheduler(
+    app, lazy=True, schedule_filename=str(state / "s"), heartbeat_path=state / "alive"
+)
+scheduler.setup_schedule()
+scheduler.tick()
+before = len(spy.calls)
+set_fake_now(at_trigger)
+for _ in range(len(jobs) + 1):
+    scheduler.tick()
+scheduler.close()
+published = []
+for body, kwargs in spy.calls[before:]:
+    args, task_kwargs, _ = body
+    name = kwargs["headers"]["task"]
+    queue = kwargs["routing_key"]
+    published.append({"task": name, "queue": queue, "args": list(args), "kwargs": task_kwargs})
+    app.tasks[name].apply(args, task_kwargs)
+monkeypatch.undo()
+print(json.dumps({
+    "before": before,
+    "published": published,
+    "schedule": list(app.conf.beat_schedule),
+    "jobs": [job.name for job in worker.DAILY_JOBS],
+    "registered": [job.task in app.tasks for job in worker.DAILY_JOBS],
+    "ignore_result": [app.tasks[job.task].ignore_result for job in worker.DAILY_JOBS],
+    "scheduler": app.conf.beat_scheduler is LabelSuiteScheduler,
+    "deadline": app.conf.beat_cron_starting_deadline,
+}))
+"""
+
+
+def _daily_probe(tmp_path: Path, mode: str = "plain") -> subprocess.CompletedProcess[str]:
+    base = {k: v for k, v in os.environ.items() if k not in _SCRUBBED}
+    return subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [sys.executable, "-c", _DAILY_PROBE, mode],
+        cwd=tmp_path,
+        env={**base, "PYTHONPATH": str(BACKEND_DIR), "REDIS_URL": "redis://redis:6379"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_at_the_trigger_time_each_daily_job_is_queued_and_run(tmp_path: Path) -> None:
+    result = _daily_probe(tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert report["before"] == 0
+    assert report["published"] == [
+        {
+            "task": "app.scheduler.tasks.daily_heartbeat",
+            "queue": "default",
+            "args": [],
+            "kwargs": {},
+        }
+    ]
+    messages = [line.split("msg=", 1)[1] for line in result.stderr.splitlines() if "msg=" in line]
+    daily = [m for m in messages if m.startswith("dailyJob=")]
+    assert daily[:2] == [
+        "dailyJob=daily_heartbeat outcome=started",
+        "dailyJob=daily_heartbeat outcome=alive",
+    ]
+    assert daily[2].startswith("dailyJob=daily_heartbeat outcome=succeeded durationMs=")
+    assert "scheduler=enabled at=18:00Z jobs=daily_heartbeat" in messages
+
+
+def test_the_beat_schedule_matches_the_registered_daily_jobs(tmp_path: Path) -> None:
+    result = _daily_probe(tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert report["jobs"] == ["daily_heartbeat"]
+    assert report["schedule"] == report["jobs"]
+    assert all(report["registered"])
+    assert all(report["ignore_result"])
+    assert report["scheduler"] is True
+    assert report["deadline"] is None
+
+
+def test_one_added_registration_is_triggered_with_the_others(tmp_path: Path) -> None:
+    result = _daily_probe(tmp_path, "extra")
+
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert sorted(entry["task"] for entry in report["published"]) == [
+        "app.scheduler.tasks.daily_heartbeat",
+        "tests.support.daily_jobs.probe_job",
+    ]
+    assert "probe_job ran" in result.stderr
+
+
+def test_the_worker_module_wires_the_scheduler_without_the_api_settings(tmp_path: Path) -> None:
+    probe = (
+        "from app import worker\n"
+        "from app.scheduler.beat import LabelSuiteScheduler\n"
+        "conf = worker.celery_app.conf\n"
+        "print(list(conf.beat_schedule), conf.beat_scheduler is LabelSuiteScheduler)\n"
+    )
+    base = {k: v for k, v in os.environ.items() if k not in _SCRUBBED}
+    result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [sys.executable, "-c", probe],
+        cwd=tmp_path,
+        env={**base, "PYTHONPATH": str(BACKEND_DIR), "DAILY_JOBS_UTC_TIME": "03:30"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ["['daily_heartbeat']", "True"]
+
+
+def test_the_worker_refuses_a_bad_daily_jobs_time_without_echoing_it(tmp_path: Path) -> None:
+    result = _import_worker(tmp_path, DAILY_JOBS_UTC_TIME="CANARY-25:61")
+
+    assert result.returncode != 0
+    assert "DAILY_JOBS_UTC_TIME: must be HH:MM in UTC (00:00-23:59)" in result.stderr
+    assert "CANARY-25:61" not in result.stderr

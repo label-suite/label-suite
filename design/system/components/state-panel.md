@@ -24,6 +24,7 @@
 | :--- | :--- | :--- |
 | `.state-panel--success` | 送出成功（例：驗證信已寄出） | 無 |
 | `.state-panel--error` | token 失效 | 樣本帶 `role="alert"`（`:1351`） |
+| 無圖示、無語意（說明卡） | 部署設定讓表單整個不開放，只說明原因與去路（例：沒有設定寄信服務時的註冊頁）；兩段文字加一顆主要按鈕、置中。原型是 `.closed-notice`（`pages/account/register.html:275`–`:284`），不是這組 class；維護者 2026-11-30 裁定它屬本元件（`../design-gaps.md` G-10） | 無 |
 
 ## 適用狀態
 
@@ -69,6 +70,7 @@
 | 畫面 | 怎麼用 |
 | :--- | :--- |
 | `components-showcase#state-default` | success 與 error 各一 |
+| `account/register#sim-no-mail` | 說明卡變體：本頁的 `.closed-notice`（`register.html:533`）取代表單，按鈕是 `.submit-btn` 寫成的 `<a>`「回到登入」（`:536`）；class 與正典不同 → `../design-gaps.md` G-03 |
 
 **正典的兩個樣本畫的就是帳號頁，但帳號頁沒有用這組 class。**`account/forgot-password#state-submitted` 用 `.success-panel`（`forgot-password.html:399`），`account/reset-password#state-success` 用同名的 `.success-panel`（`reset-password.html:548`），`proto-expired`／`proto-used` 用 `.token-error-panel`（`reset-password.html:453`）。三者都在各自頁面的 `<style>` 裡另外定義 → `../design-gaps.md` G-03。
 

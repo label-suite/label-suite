@@ -28,6 +28,8 @@ ROUTER_PROTECTED = "Only the assembly point imports routers"
 ROUTER_MAIL = "Routers do not import the mail entry"
 MAIL_MODULES = "Mail entry does not import modules"
 
+SCHEDULER_MODULES = "Scheduler entry does not import modules"
+
 # Third-party packages each entry owns; must equal that contract's forbidden_modules (design D4).
 ENTRY_THIRD_PARTY: dict[str, set[str]] = {
     MAIL: {"resend", "smtplib", "aiosmtplib"},
@@ -56,13 +58,14 @@ def write(root: Path, relative: str, content: str) -> None:
 
 
 def build_tree(root: Path, modules: tuple[str, ...] = ("health", "other")) -> None:
-    """Write a clean ``app``: the modules, ``scripts``, ``mail``, ``main`` and ``worker``."""
+    """Write a clean ``app``: modules, scripts, mail, scheduler, main and worker."""
     shutil.copy(PYPROJECT, root / "pyproject.toml")
     write(root, "app/__init__.py", "")
     write(root, "app/core/__init__.py", "")
     write(root, "app/core/base.py", "class Base: ...\n")
     write(root, "app/scripts/__init__.py", "")
     write(root, "app/mail/__init__.py", "")
+    write(root, "app/scheduler/__init__.py", "")
     write(root, "app/worker.py", "")
     write(root, "app/modules/__init__.py", "")
     for module in modules:

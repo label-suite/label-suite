@@ -3,6 +3,8 @@
  * Field requirements follow the `required` lists in backend/openapi.json;
  * the payload inside `data` is trusted to the generated types.
  */
+import { isRecord } from "@/lib/type-guards";
+
 import type { ErrorDetail } from "./generated/label-suite.schemas";
 
 /** The success envelope with its payload left unchecked. */
@@ -37,10 +39,6 @@ export interface ErrorEnvelope {
   traceId: string;
   /** Field-level errors of a 422; null or absent otherwise. */
   errors?: ErrorDetail[] | null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function hasStringFields(body: Record<string, unknown>): boolean {

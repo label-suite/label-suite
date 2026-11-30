@@ -17,9 +17,9 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { annotationEntryHref, TASK_LIST_HREF } from "@/lib/route-paths";
+import { useFocusOnMount } from "@/lib/use-focus-on-mount";
 
 import { ActionEntryCard, type ActionEntryStep } from "./action-entry-card";
-import { useFocusOnMount } from "./use-focus-on-mount";
 
 /*
  * The role circles read data-palette.css directly through variable-reference

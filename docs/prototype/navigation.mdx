@@ -474,13 +474,18 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `sim_delete_error` | `/task-management/task-list` | 刪除任務時模擬失敗 |
 | `sim_hold` | `/account/verify-email` | 擋住驗證成功後的那一次導向，讓成功面板留在畫面上 |
 | `sim_logged_in` ／ `sim_logged_out` | `/account/login`、`/account/register`、`/account/forgot-password`、`/account/reset-password` | 見上。**只有這四頁呼叫 `redirectIfLoggedIn()`**；其餘 14 頁帶這兩個參數沒有作用 |
+| `sim_no_mail` | `/account/login`、`/account/register`、`/account/profile` | 只認 `1`：模擬這個部署沒有設定寄信服務。登入頁隱藏「還沒有帳號？ 前往註冊」整列（`login.html:569`）；註冊頁不顯示表單，改顯示說明卡（`register.html:656`），說明卡的「回到登入」帶著同一個參數；個人設定的「變更」Email 不可點並多一行說明（`profile.html:1618`） |
+| `sim_google_no_account` | `/account/login` | 只認 `1`：模擬用 Google 登入卻沒有對應帳號，進頁即顯示錯誤橫幅與那一句說明（`login.html:578`）；送出或換語言時收起 |
 
 ### 各頁專屬
 
-沒有列出的**九個**頁面不讀任何自己的參數：`/index.html`、`/components-showcase.html`、六個帳號頁中的五個（除 `/account/verify-email`）、`/admin/role-settings`、`/task-management/task-new`。
+沒有列出的**六個**頁面不讀任何自己的參數：`/index.html`、`/components-showcase.html`、`/account/forgot-password`、`/account/reset-password`、`/admin/role-settings`、`/task-management/task-new`。
 
 | 頁面 | 參數 |
 |------|------|
+| `/account/login` | `sim_no_mail`、`sim_google_no_account` |
+| `/account/register` | `sim_no_mail` |
+| `/account/profile` | `sim_no_mail` |
 | `/account/verify-email` | `sim_hold` |
 | `/admin/user-management` | `role`（`user` \| `super_admin`，`user-management.html:958` 的 `VALID_URL_ROLES`；不在清單內的值忽略）、`q`、`status`、`limit`、`offset` |
 | `/task-management/task-list` | `keyword`、`status`、`output_type`、`run_stage`、`task_role`、`limit`、`offset`、`view`（只認 `empty` 與 `error`）、`unauthorized`、`sim_delete_error` |
@@ -551,6 +556,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | Version | Date | Change Summary |
 |---------|------|----------------|
+| 1.3.2 | 2026-11-30 | §網址參數 補上 `sim_no_mail`（登入、註冊、個人設定）與 `sim_google_no_account`（登入）。兩個參數早已在程式裡，但契約沒有跟上；交付包第十四次重跑的參數對照抓到（[Issue #854](https://github.com/label-suite/label-suite/issues/854)）。 |
 | 1.3.1 | 2026-11-16 | §網址參數 補上 `/task-management/task-detail` 的 `URL_VIEW_STATE` 16 個畫面狀態參數。1.3.0 的第一版漏了其中 14 個，因為那張表是**以變數讀**（`params.get(entry.param)`）而掃描法只找字面量——判例見 [PR #399](https://github.com/label-suite/label-suite/pull/399)。 |
 | 1.3.0 | 2026-11-16 | 新增 §網址參數：把這個 prototype 認得的參數寫成契約（共用腳本讀的、`sim_*` 模擬旗標、各頁專屬、以及不靠網址的頁內開關與瀏覽器儲存），並在 §維護說明 加第 5 點。起因是 [Issue #248](https://github.com/label-suite/label-suite/issues/248)：這套慣例原本只存在於程式裡，`design-handoff` 只能逐檔 grep `.get()` 反推，第一版因此編出兩個不存在的參數。 |
 | 1.2.1 | 2026-11-12 | `/account/profile` 補上頭像與「連結 Google 帳號」兩條 Inline（issue label-suite/label-suite#195 第 4、6 項）。 |

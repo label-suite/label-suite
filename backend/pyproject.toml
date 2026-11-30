@@ -121,25 +121,47 @@ allow_indirect_imports = true
 # package may not (L3). allow_indirect_imports is required: without it, a package that
 # uses an existing entry would fail too (L4). test_entry_contracts.py keeps
 # source_modules complete when a new top-level package appears. app.worker, the worker's
-# assembly point, is checked like app.main; app.oidc and app.mail are entry packages.
+# assembly point, and app.scheduler, the daily scheduler, are checked like app.main;
+# app.oidc and app.mail are entry packages.
 [[tool.importlinter.contracts]]
 name = "Mail only through its entry"
 type = "forbidden"
-source_modules = ["app.core", "app.modules", "app.main", "app.scripts", "app.worker"]
+source_modules = [
+    "app.core",
+    "app.modules",
+    "app.main",
+    "app.scripts",
+    "app.worker",
+    "app.scheduler",
+]
 forbidden_modules = ["resend", "smtplib", "aiosmtplib"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "OIDC only through its entry"
 type = "forbidden"
-source_modules = ["app.core", "app.modules", "app.main", "app.scripts", "app.worker"]
+source_modules = [
+    "app.core",
+    "app.modules",
+    "app.main",
+    "app.scripts",
+    "app.worker",
+    "app.scheduler",
+]
 forbidden_modules = ["authlib"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "Outbound HTTP only through its entry"
 type = "forbidden"
-source_modules = ["app.core", "app.modules", "app.main", "app.scripts", "app.worker"]
+source_modules = [
+    "app.core",
+    "app.modules",
+    "app.main",
+    "app.scripts",
+    "app.worker",
+    "app.scheduler",
+]
 forbidden_modules = ["httpx", "requests", "aiohttp", "urllib3"]
 allow_indirect_imports = true
 
@@ -175,6 +197,16 @@ allow_indirect_imports = true
 name = "Mail entry does not import modules"
 type = "forbidden"
 source_modules = ["app.mail"]
+forbidden_modules = ["app.modules"]
+
+# Daily scheduler contract (daily-scheduler design D3). The scheduler package and its
+# demonstration job never reach a business module, directly or through another package,
+# so they cannot reach business data or test-set answers (Hard Rule 6). Business daily
+# jobs stay in their modules and are registered by name in app.worker.
+[[tool.importlinter.contracts]]
+name = "Scheduler entry does not import modules"
+type = "forbidden"
+source_modules = ["app.scheduler"]
 forbidden_modules = ["app.modules"]
 
 [tool.coverage.run]

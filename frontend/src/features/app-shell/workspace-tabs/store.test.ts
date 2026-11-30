@@ -7,6 +7,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { isRecord } from "@/lib/type-guards";
+
 import {
   WORKSPACE_TABS_STORAGE_KEY,
   clearWorkspaceTabs,
@@ -67,10 +69,6 @@ function useStorage(storage: Storage): Storage {
 function stored(storage: Storage): unknown {
   const raw = storage.getItem(WORKSPACE_TABS_STORAGE_KEY);
   return raw === null ? null : JSON.parse(raw);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** The sorted keys of a record, or a marker when it is not one. */

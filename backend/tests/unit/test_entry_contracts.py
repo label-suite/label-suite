@@ -28,7 +28,14 @@ from tests.unit.import_tree import (
 )
 
 SERVICE = "app/modules/health/service.py"
-CHECKED_PACKAGES = ["app.core", "app.modules", "app.main", "app.scripts", "app.worker"]
+CHECKED_PACKAGES = [
+    "app.core",
+    "app.modules",
+    "app.main",
+    "app.scripts",
+    "app.worker",
+    "app.scheduler",
+]
 CONTRACT_OF = {pkg: name for name, pkgs in ENTRY_THIRD_PARTY.items() for pkg in pkgs}
 
 
@@ -202,6 +209,28 @@ def test_mail_is_a_registered_entry_package_of_the_real_app() -> None:
 def test_every_entry_contract_checks_the_worker_assembly_point() -> None:
     for contract, sources in sources_of(load_contracts()).items():
         assert "app.worker" in sources, contract
+
+
+def test_every_entry_contract_checks_the_scheduler_package() -> None:
+    for contract, sources in sources_of(load_contracts()).items():
+        assert "app.scheduler" in sources, contract
+
+
+def test_the_scheduler_package_is_not_a_registered_entry() -> None:
+    names = {info.name for info in pkgutil.iter_modules(app.__path__)}
+
+    assert "scheduler" in names
+    assert "scheduler" not in ENTRY_TOP_LEVEL_PACKAGES
+
+
+def test_the_scheduler_package_importing_httpx_fails(tmp_path: Path) -> None:
+    build_tree(tmp_path)
+    write(tmp_path, "app/scheduler/tasks.py", "import httpx\n")
+
+    result = run_lint_imports(tmp_path)
+
+    assert result.returncode != 0
+    assert f"{HTTP_CLIENT} BROKEN" in result.stdout
 
 
 def test_router_importing_another_modules_service_fails_with_the_chain(tmp_path: Path) -> None:

@@ -757,19 +757,21 @@ backend/
 ├─ openapi.json              匯出的 API 文件，提交進 repo
 ├─ app/
 │  ├─ main.py                create_app()：API 的組裝入口
-│  ├─ worker.py              Celery worker 的組裝入口：`celery -A app.worker worker`
+│  ├─ worker.py              Celery worker 與 beat 的組裝入口：`celery -A app.worker worker`、`celery -A app.worker beat`；持有 `DAILY_JOBS`
 │  ├─ core/                  全站共用的基礎建設，見下表
 │  ├─ i18n/<locale>/messages.json   外層 message 的字串
 │  ├─ scripts/export_openapi.py     匯出 openapi.json（不帶 --output 時同時寫文件站副本）
 │  ├─ scripts/create_seeder.py      建立第一位 Seeder 管理員（密碼互動輸入或 --password-stdin；冪等）
+│  ├─ scripts/run_daily_jobs.py     立即觸發全部或一支已登記的每日工作（--job <name>）
 │  ├─ oidc/                  Google OIDC 的入口套件（B12 單一入口，唯一 import authlib 的地方）
 │  ├─ mail/                  寄信的入口套件（B12 單一入口，唯一直接 import httpx 的地方）與寄信的 Celery task
+│  ├─ scheduler/             每日排程：登記資料與排程表、beat 的 scheduler 類別、每日工作的 log、示範工作 daily_heartbeat
 │  └─ modules/<module>/      業務模組：router、service、repository、schemas（有表時加 models；service 超過 400 行時改成 service/ 套件）
 └─ tests/
    ├─ unit/
    ├─ integration/
    ├─ factories/             建立測試資料的 helper（目前是 accounts.py）
-   ├─ support/               測試用的替身與客戶端（browser.py、google_oidc.py、authz.py、resend.py、mail.py）
+   ├─ support/               測試用的替身與客戶端（browser.py、google_oidc.py、authz.py、resend.py、mail.py、clock.py、daily_jobs.py）
    ├─ probe.py               只在測試掛載的探測路由
    └─ authz_probe.py         只在測試掛載的授權探測路由，加進 probe.py 的 probe_router
 ```
@@ -782,7 +784,8 @@ backend/
 | `tests/factories/`、`tests/support/` | 測試輔助 | 多個測試檔共用、不是測試本身；見 [§測試輔助](#測試輔助) |
 | `app/oidc/` | Google OIDC 入口 | 對外整合的單一入口（[backend-agent-rules B12](../../development/rules/backend-agent-rules.mdx) 的 (a) 寫法：頂層入口套件，登記在 `tests/unit/import_tree.py` 的 `ENTRY_TOP_LEVEL_PACKAGES`）；測試替身不放這裡，測試在網路邊界以 `monkeypatch` 替換 `httpx.AsyncClient.send` |
 | `app/mail/` | 寄信入口與寄信 task | 同上的 (a) 寫法，登記在 `ENTRY_TOP_LEVEL_PACKAGES`；不得 import `app.modules`，router 也不得直接 import 它；測試在網路邊界以 `monkeypatch` 替換 `httpx.Client.send`。見 [§背景工作與寄信](#背景工作與寄信) |
-| `app/worker.py` | worker 的組裝入口 | 相當於 API 的 `main.py`：讀 `WorkerSettings`、建 Celery app、以 `include` 登記 task 模組；列在三條入口契約的檢查來源內 |
+| `app/worker.py` | worker 與 beat 的組裝入口 | 相當於 API 的 `main.py`：讀 `WorkerSettings`、建 Celery app、以 `include` 登記 task 模組，持有每日工作的登記清單 `DAILY_JOBS` 並接上排程表、scheduler 類別與每日工作的 log；列在三條入口契約的檢查來源內 |
+| `app/scheduler/` | 每日排程 | 共用基礎建設的套件，不是 B12 入口（不擁有任何第三方套件的單一入口），所以不登記進 `ENTRY_TOP_LEVEL_PACKAGES`，而是列在三條入口契約的檢查來源內；契約 `Scheduler entry does not import modules` 讓它直接或間接都不得 import `app.modules`。見 [§每日排程](#每日排程) |
 
 ### `core/` 各模組
 
@@ -790,9 +793,9 @@ backend/
 
 | 檔案 | 管什麼 | 主要介面 |
 | :--- | :--- | :--- |
-| `config.py` | 唯一的設定入口，三層見 [§設定](#設定) | `DatabaseSettings`、`WorkerSettings`（含 `mail_configured()`、`resend_base_url()`、`broker_url()`、`result_backend_url()`）、`Settings`（含 `google_configured()`）、`load_settings`、`ConfigError`、`DEFAULT_RESEND_API_BASE_URL` |
-| `config_shapes.py` | 設定值的格式判斷，只回真假或改寫已驗過的值，不丟例外、不碰設定值的訊息；`config.py` 的 validator 把假轉成點名變數的 `ConfigError` | `is_plain_origin`、`is_plain_base_url`（`allow_path` 決定可否帶路徑前綴）、`is_plain_redis_url`、`with_redis_database`、`is_trusted_proxy_entry` |
-| `celery_app.py` | 建 Celery app：佇列、序列化、逾時、eager 開關與 log 接線；不 import 任何 task | `create_celery_app(settings)`、`LabelSuiteCelery`（記著建它的設定）、`settings_of(app)`、`QUEUE_DEFAULT`（`default`）、`QUEUE_SCORING`（`scoring`） |
+| `config.py` | 唯一的設定入口，三層見 [§設定](#設定) | `DatabaseSettings`、`WorkerSettings`（含 `daily_jobs_utc_time`、`mail_configured()`、`resend_base_url()`、`broker_url()`、`result_backend_url()`）、`Settings`（含 `google_configured()`）、`load_settings`、`ConfigError`、`DEFAULT_RESEND_API_BASE_URL`、`DEFAULT_DAILY_JOBS_UTC_TIME`（`18:00`） |
+| `config_shapes.py` | 設定值的格式判斷，只回真假或改寫已驗過的值，不丟例外、不碰設定值的訊息；`config.py` 的 validator 把假轉成點名變數的 `ConfigError` | `is_plain_origin`、`is_plain_base_url`（`allow_path` 決定可否帶路徑前綴）、`is_plain_redis_url`、`is_plain_utc_time`（恰好 `HH:MM`，`00:00`～`23:59`）、`with_redis_database`、`is_trusted_proxy_entry` |
+| `celery_app.py` | 建 Celery app：佇列、序列化、逾時、eager 開關與 log 接線；時區固定 UTC（`timezone="UTC"`、`enable_utc=True`），beat 至少每 60 秒醒一次（`beat_max_loop_interval=60`）；不 import 任何 task，也不帶 `beat_schedule`（由組裝點帶入） | `create_celery_app(settings)`、`LabelSuiteCelery`（記著建它的設定）、`settings_of(app)`、`QUEUE_DEFAULT`（`default`）、`QUEUE_SCORING`（`scoring`） |
 | `db.py` | engine、request session、declarative base；時間欄位一律存 UTC | `create_engine`、`create_sessionmaker`、`get_db`、`Base`、`NAMING_CONVENTION`、`UtcDateTime`（SQLite 讀回的時間沒有時區，這個型別在讀寫時補成 UTC） |
 | `schemas.py` | 共用 schema 基底、外層、分頁 | `RequestModel`、`ResponseModel`、`ApiResponse`、`ErrorResponse`、`ErrorDetail`、`PaginatedResponse`、`PaginationParams` |
 | `envelope.py` | 組成功與錯誤外層；correlation id 的 contextvar | `ok`、`success`、`error_response`、`current_trace_id` |
@@ -827,7 +830,7 @@ cd backend && uv run uvicorn app.main:create_app --factory
 | 步驟 | 做什麼 | 失敗時 |
 | :--- | :--- | :--- |
 | 1 | `settings` 是 `None` 時用 `load_settings(Settings)` 從環境變數讀 | `ConfigError`，只寫變數名與原因 |
-| 1a | `configure_logging(settings)`：安裝帶 `trace_id` 的 record factory；root 掛一個 `KeyValueFormatter` 的 handler（預設寫 stderr，測試可用可選的 `stream` 參數擷取輸出），root 與 handler 的等級都是 `LOG_LEVEL`；`sqlalchemy`（含 `engine`、`pool`）、`aiosqlite`、`asyncpg`、`httpx`、`httpcore` 固定 `WARNING`；`uvicorn` 改走 root handler，`uvicorn.access` 清空 handler 並 `propagate=False`（關掉 uvicorn 內建 access log）。重複呼叫不會疊加 handler | — |
+| 1a | `configure_logging(settings)`：安裝帶 `trace_id` 的 record factory；root 掛一個 `KeyValueFormatter` 的 handler（預設寫 stderr，測試可用可選的 `stream` 參數擷取輸出），root 與 handler 的等級都是 `LOG_LEVEL`；`sqlalchemy`（含 `engine`、`pool`）、`aiosqlite`、`asyncpg`、`httpx`、`httpcore` 固定 `WARNING`；`uvicorn` 改走 root handler，`uvicorn.access` 清空 handler 並 `propagate=False`（關掉 uvicorn 內建 access log）。重複呼叫不會疊加 handler。`CELERY_TASK_ALWAYS_EAGER` 為 `true` 時接著寫一行 `WARNING` `scheduler=disabled reason=in_process_tasks hint=run_daily_jobs`（見 [§每日排程](#每日排程)），服務照常啟動 | — |
 | 1b | `resolve_auth_secret` 決定 `AUTH_SECRET`，寫回 `settings`；`TokenKeys.derive` 衍生三把金鑰，建 `AccessTokenCodec`。組好 app 後，金鑰、codec、`AccountPrincipalLoader` 與 `AdminPermissionMatrixProvider` 分別放進 `app.state.token_keys`、`access_codec`、`principal_loader`、`permission_matrix_provider`。`app.state.task_membership_reader` 還沒有實作者，不放；任務範圍的授權判斷遇到它不在時丟 `RuntimeError`（接線錯誤） | `ConfigError`（正式層沒設，或 Lite 層存的祕密檔不合格），只寫變數名 |
 | 1c | `create_celery_app(settings)` 建 Celery app，`set_default()` 設成 Celery 的預設 app，放進 `app.state.celery_app`；`MailService(settings, celery_app)` 放進 `app.state.mail_service`。兩者都不開連線 | — |
 | 2 | 建 `FastAPI`：版號讀 `pyproject.toml`、`generate_unique_id_function` 設成 `generate_operation_id`、`openapi_tags` 傳 `OPENAPI_TAGS`（宣告順序即 API 文件的分組顯示順序：照規格章節，`health` 最後）；`API_DOCS_ENABLED` 為 `false` 時 `docs_url`、`redoc_url`、`openapi_url` 傳 `None`（四條內建路由都不註冊，請求落入既有 404 envelope） | 讀不到版號就失敗，沒有預設值 |
@@ -951,6 +954,7 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 | 寄信入口的錯誤都沒有文字（`args` 是空的），丟出時 `from None`，Celery 的 `Retry in 60s: <exc>` 與失敗紀錄因此印不出內容；排入時與每次重試重新排入時都帶 `argsrepr="()"`、`kwargsrepr="{redacted}"`（常數 `ARGS_REPR`、`KWARGS_REPR` 只定義在 `app/mail/tasks.py`；Celery 的 `retry` 不會沿用第一次的值，所以重試要自己再帶），worker 的收件紀錄、事件與 log 看不到參數，`inspect active`、`scheduled`、`reserved` 讀原始參數，仍會印出；能下 inspect 的人本來就讀得到 Redis，而 Redis 不對外發布埠；`ignore_result=True`，result backend 不存寄信資料 | `app/mail/errors.py`、`MailService.enqueue`、`send_mail` |
 | `REDIS_URL` 可能帶帳密，不出現在設定的 `repr` | `WorkerSettings` |
 | worker 不裝 Celery 自己的 handler（`worker_hijack_root_logger=False`），`setup_logging` signal 改呼叫 `configure_logging`，worker 的紀錄和 API 一樣是一行 `key=value`、`traceId=-` | `create_celery_app` |
+| 每日工作的紀錄只寫 `dailyJob`、`outcome`、`durationMs`、`attempt`／`attempts` 與 `excType`，不寫 task 的參數、結果、設定值與堆疊；Celery 自己對已登記每日工作寫的失敗與重試（`celery.app.trace`）由 logging filter 改寫成只剩例外型別、去掉 `exc_info`，成功紀錄只留耗時、去掉回傳值；`celery.beat` 每一筆帶例外的紀錄（附在 `exc_info` 或放在參數裡，含送出失敗的 `Message Error`、文字會寫出 broker 主機與埠的 `beat: Connection error`、`beat raised exception`）都改寫成「標籤: excType=…」，只留例外型別；`run_daily_jobs` 的錯誤不回顯使用者輸入的參數與名稱 | `install_daily_job_log`、`run_daily_jobs` |
 | `AUTH_SECRET` 只記來源與路徑，不記值、長度或雜湊；Google 交換或驗證失敗時丟出的錯誤不串接原例外，Google 的回應不會進 log | `resolve_auth_secret`、`GoogleOidcClient.exchange` |
 | engine 一律 `hide_parameters=True`，SQL 參數不會出現在例外訊息或 SQL echo | `db.create_engine` |
 | 設定錯誤只寫變數名與原因，不寫設定值；原本的 `ValidationError` 以 `from None` 丟掉 | `config.load_settings` |
@@ -979,7 +983,7 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 
 ### 設定
 
-設定只從環境變數來，分三層：`DatabaseSettings` 只有資料庫，Alembic 只讀這一層；`WorkerSettings` 再加上佇列位址、寄信設定、eager 開關與 log 等級，worker 只讀這一層，所以不需要 `CORS_ALLOWED_ORIGINS` 與 `AUTH_SECRET`；`Settings` 再加上 API 要的 CORS、內建文件路由的開關、信任代理的位址清單、認證用的祕密與 Google。API 與 worker 對共同的變數套用同一套驗證。一律透過 `load_settings` 建立。
+設定只從環境變數來，分三層：`DatabaseSettings` 只有資料庫，Alembic 只讀這一層；`WorkerSettings` 再加上佇列位址、寄信設定、eager 開關、log 等級與每日觸發時刻，worker、beat 與 `run_daily_jobs` 只讀這一層，所以不需要 `CORS_ALLOWED_ORIGINS` 與 `AUTH_SECRET`；`Settings` 再加上 API 要的 CORS、內建文件路由的開關、信任代理的位址清單、認證用的祕密與 Google。API 與 worker 對共同的變數套用同一套驗證。一律透過 `load_settings` 建立。
 
 | 環境變數 | 層 | 必填 | 規則 |
 | :--- | :--- | :--- | :--- |
@@ -997,8 +1001,9 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 | `RESEND_API_BASE_URL` | worker | 否 | 寄信服務的位址覆寫，供本機與 e2e 的收信替身使用：`http(s)://host[:port]`，不得帶路徑、查詢字串、fragment、帳密或空白，結尾的 `/` 去掉；沒設或空字串時欄位為 `None`，`resend_base_url()` 回正式位址 `https://api.resend.com`；`ResendTransport` 以 `resend_base_url()` 組出 `{位址}/emails`。只在非正式層可覆寫：有設 `DATABASE_URL` 時有值（包括正式位址本身）就 `ConfigError`；兩層編排檔都不傳它 |
 | `REDIS_URL` | worker | 否 | `redis://` 或 `rediss://` 加主機，可帶埠、帳密與查詢字串，路徑只能是空的或 `/`（不得帶資料庫編號），預設 `redis://localhost:6379`；佇列用 `/0`、工作結果用 `/1`（`broker_url()`、`result_backend_url()` 推導，保留查詢字串），`/2` 留給快取。不出現在 `repr` |
 | `CELERY_TASK_ALWAYS_EAGER` | worker | 否 | 布林，預設 `false`；`true` 時背景工作在呼叫的行程內同步執行、不經佇列。有設 `DATABASE_URL` 時為 `true` 就 `ConfigError`，所以只有 Lite 層能開；兩層編排檔都不傳它 |
+| `DAILY_JOBS_UTC_TIME` | worker | 否 | 每日觸發時刻，以 UTC 計、恰好 `HH:MM`（`00:00`～`23:59`，不接受秒、時區後綴、單位數小時、前後空白或換行），預設 `18:00`（台灣時間 02:00），所有每日工作共用；不合法時 `ConfigError`「`DAILY_JOBS_UTC_TIME: must be HH:MM in UTC (00:00-23:59)`」，不回顯值。只有 `scheduler` 的值有作用，兩層編排檔只傳給 `scheduler`；其他行程沒帶時用預設、照樣驗證 |
 
-變數名沒有前綴；`AUTH_SECRET`、三個 `GOOGLE_*`、`RESEND_API_KEY`、`MAIL_FROM`、`PUBLIC_BASE_URL` 與 `RESEND_API_BASE_URL` 的空字串等同沒設，`REDIS_URL` 的空字串套用預設值（Compose 以 `${VAR:-}` 傳入沒設的變數）。驗證失敗時 `ConfigError` 一行列一個「變數名：原因」，不含設定值。
+變數名沒有前綴；`AUTH_SECRET`、三個 `GOOGLE_*`、`RESEND_API_KEY`、`MAIL_FROM`、`PUBLIC_BASE_URL` 與 `RESEND_API_BASE_URL` 的空字串等同沒設，`REDIS_URL` 與 `DAILY_JOBS_UTC_TIME` 的空字串套用預設值（Compose 以 `${VAR:-}` 傳入沒設的變數）。驗證失敗時 `ConfigError` 一行列一個「變數名：原因」，不含設定值。
 
 ### 資料庫雙層
 
@@ -1077,7 +1082,7 @@ cd backend && uv run python -m app.scripts.export_openapi
 
 ### 背景工作與寄信
 
-背景工作用 Celery 加 Redis，理由見 [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)。現在只有一個 task：`app/mail/tasks.py` 的 `send_mail`。寄信的入口套件 `app/mail/` 站在 Service 之下、和 Repository 平行：只有消費者的 service 會呼叫它，router 不碰它，它也不碰資料庫與 `app.modules`，所以在 import 圖上到不了任何業務資料與測試集答案。目前的消費者是 `account` 模組的 `RegistrationService` 與 `PasswordResetService`。`RegistrationService` 用排入背景寄法，不呼叫 `record_unsent_link`（沒有設定寄信服務時自行註冊整條關閉）。`PasswordResetService.deliver` 由 router 以 FastAPI 的 `BackgroundTasks` 排在回應送出之後執行，只做 `enqueue` 這一次發布，長時間的工作仍走 Celery；回報沒有寄信服務時把重設連結交給 `record_unsent_link`（規格要求連結留在伺服器紀錄），佇列收不下時只記一行不含收件者與連結的警告，不丟例外；這次申請照樣計次，被作廢的舊連結不復原。
+背景工作用 Celery 加 Redis，理由見 [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)。現在有兩個 task：`app/mail/tasks.py` 的 `send_mail` 與 `app/scheduler/tasks.py` 的示範每日工作 `daily_heartbeat`（見 [§每日排程](#每日排程)）。寄信的入口套件 `app/mail/` 站在 Service 之下、和 Repository 平行：只有消費者的 service 會呼叫它，router 不碰它，它也不碰資料庫與 `app.modules`，所以在 import 圖上到不了任何業務資料與測試集答案。目前的消費者是 `account` 模組的 `RegistrationService` 與 `PasswordResetService`。`RegistrationService` 用排入背景寄法，不呼叫 `record_unsent_link`（沒有設定寄信服務時自行註冊整條關閉）。`PasswordResetService.deliver` 由 router 以 FastAPI 的 `BackgroundTasks` 排在回應送出之後執行，只做 `enqueue` 這一次發布，長時間的工作仍走 Celery；回報沒有寄信服務時把重設連結交給 `record_unsent_link`（規格要求連結留在伺服器紀錄），佇列收不下時只記一行不含收件者與連結的警告，不丟例外；這次申請照樣計次，被作廢的舊連結不復原。
 
 | 檔案 | 做什麼 |
 | :--- | :--- |
@@ -1088,7 +1093,7 @@ cd backend && uv run python -m app.scripts.export_openapi
 | `app/mail/errors.py` | `MailDeliveryError` 與它的子類 `TransientMailError`（`reason`）、`PermanentMailError`（`provider_status`、`reason`）、`MailQueueUnavailableError`；全都沒有文字，也不繼承 `AppError`：消費者自己決定要回什麼 |
 | `app/mail/unsent_link.py` | `record_unsent_link(kind, link)` 寫進專用 logger `app.mail.unsent_link`，見 [§log 安全規則](#log-安全規則) |
 | `app/core/celery_app.py` | `create_celery_app(settings)` 建 Celery app，見下表；不 import 任何 task |
-| `app/worker.py` | worker 的組裝入口：`load_settings(WorkerSettings)`、`create_celery_app`、`include` 帶入 `TASK_MODULES`（目前只有 `app.mail.tasks`） |
+| `app/worker.py` | worker 與 beat 的組裝入口：`load_settings(WorkerSettings)`、`create_celery_app`、`include` 帶入 `TASK_MODULES`（`app.mail.tasks`、`app.scheduler.tasks`），並接上每日排程，見 [§每日排程](#每日排程) |
 
 ```mermaid
 classDiagram
@@ -1119,6 +1124,7 @@ classDiagram
   class celery_app {
     <<assembly app/worker.py>>
     +TASK_MODULES list~str~
+    +DAILY_JOBS tuple~DailyJob~
   }
   class MailService {
     <<entry app/mail/service.py>>
@@ -1207,7 +1213,8 @@ classDiagram
 | 工作結果 | `result_expires=86400`；寄信 task 另外 `ignore_result=True` |
 | 排入的逾時 | `broker_transport_options` 的連線與 socket 逾時各 2 秒，`task_publish_retry_policy` 最多重試 2 次、間隔 0、0.5 秒；Redis 連不上時 `enqueue` 約 7.5 秒內丟 `MailQueueUnavailableError`。非 eager 時直接在 `async def` 裡呼叫 `apply_async`，不另包 executor |
 | eager | `task_always_eager` 跟著 `CELERY_TASK_ALWAYS_EAGER`，`task_eager_propagates=False`；eager 時 `enqueue` 以 `asyncio.to_thread` 執行 `apply_async`，task 在 API 行程內同步跑、不連 Redis，重試也立刻同步重跑（看不到退避）。只有 Lite 層能開 |
-| log 接線 | `worker_hijack_root_logger=False`；`setup_logging` signal 接一個呼叫 `configure_logging(settings)` 的 receiver（以 `dispatch_uid` 只留最後一次建的那個） |
+| log 接線 | `worker_hijack_root_logger=False`；`setup_logging` signal 接一個呼叫 `configure_logging(settings)` 的 receiver（以 `dispatch_uid` 只留最後一次建的那個）；beat 行程也經它，所以 `scheduler` 的紀錄和 worker 同一個格式 |
+| 時區與 beat | `timezone="UTC"`、`enable_utc=True`；`beat_max_loop_interval=60`；`beat_cron_starting_deadline` 不設（`None`），讓錯過的觸發時刻補一次。`beat_schedule` 與 `beat_scheduler` 由 `app/worker.py` 設定 |
 
 重試的冪等靠寄信服務的冪等鍵：同一封信的每次嘗試都帶同一個 `Idempotency-Key`（信件識別碼），Resend 對同一個鍵 24 小時內只寄一次、重送時回原本的回應，比整段重試（約 13 分鐘）長得多。前一個同鍵請求還在處理時，Resend 回 `409`、錯誤名稱 `concurrent_idempotent_requests`，`ResendTransport` 當成暫時性失敗重試；同一個鍵配不同內容時回 `409`、錯誤名稱 `invalid_idempotent_request`，當成永久失敗。
 
@@ -1284,6 +1291,155 @@ sequenceDiagram
 
 worker 端的設定說沒有寄信服務時（API 與 worker 的設定不一致），`send_mail` 不呼叫寄信服務，寫一行 `outcome=failed reason=not_configured_in_worker` 的 `ERROR`，不重試。`enqueue` 排不進佇列時寫一行 `outcome=queue_unavailable` 的 `WARNING`，丟 `MailQueueUnavailableError`，不自動改成當場寄。
 
+### 每日排程
+
+平台每天在 `DAILY_JOBS_UTC_TIME`（UTC，預設 `18:00`）把每一支已登記的每日工作各送進 `default` 佇列一次，由 worker 執行。排程元件是 Celery beat（[ADR-008 的 D7](../../development/adr/008-deployment-and-operations.mdx#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)），跑在獨立的 `scheduler` 容器，與 `backend`、`worker` 同一個映像；一個部署只有一個 beat（編排不設副本、worker 不帶 `-B`），worker 擴充不會重複觸發，理由見 [ADR-008 的 D11](../../development/adr/008-deployment-and-operations.mdx#d11-每日排程用獨立的-scheduler-容器)。本機開發與 e2e 在行程內執行背景工作，沒有每日觸發者。
+
+業務流程（沒有規格頁擁有這段流程，本節是它的常駐描述處）：
+
+```mermaid
+flowchart TD
+  S([部署啟動]) --> E{這種執行方式有每日觸發者?}
+  E -- 否：pnpm run dev、e2e --> N[後端啟動寫一行 WARNING：scheduler=disabled]
+  N --> M[需要時以 run_daily_jobs 手動觸發]
+  E -- 是：兩層 Compose 的 scheduler 容器 --> W[等到每天的觸發時刻]
+  W --> T[依 DAILY_JOBS 各送出一則訊息到 default]
+  T --> R{這一支工作成功?}
+  R -- 是 --> OK[dailyJob=名稱 outcome=succeeded]
+  R -- 否 --> F[dailyJob=名稱 outcome=failed；不影響其他工作]
+  OK --> W
+  F --> W
+  D([停機跨過觸發時刻]) --> U{狀態檔記著上次送出早於最近一個觸發時刻?}
+  U -- 是 --> T1[立即補送一次，錯過幾天都只補一次] --> W
+  U -- 否，或狀態檔不存在 --> W
+```
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| 組裝點 | `app/worker.py` | `DAILY_JOBS` 是唯一的登記清單；以 `build_beat_schedule(DAILY_JOBS, settings.daily_jobs_utc_time, utc_now)` 寫進 `conf.beat_schedule`，`conf.beat_scheduler` 指向 `LabelSuiteScheduler`，呼叫 `install_daily_job_log(DAILY_JOBS)`。task 以字串引用，不 import 業務模組，不需要 `ignore_imports` |
+| 登記 | `app/scheduler/jobs.py` | `DailyJob` 是凍結的 dataclass：`name`（`^[a-z][a-z0-9_]{0,63}$`）、`task`（Celery 註冊名稱）、`soft_time_limit`（預設 270）、`time_limit`（預設 300，超過 300 拒絕）；建構時不合格就丟 `ValueError`。`build_beat_schedule` 每支一個 `crontab(minute, hour, nowfun=clock)`，`options` 帶 `queue="default"` 與兩個時間上限，不帶參數、不設 `expires`；名稱重複丟 `ValueError` |
+| 觸發 | `app/scheduler/beat.py` | `LabelSuiteScheduler` 繼承 `PersistentScheduler`：`setup_schedule()` 寫一行 `INFO` `scheduler=enabled at=<HH:MM>Z jobs=<名稱>`（不寫在 `__init__`，lazy 建構時不寫）；每次 `tick` 先更新存活心跳檔 `HEARTBEAT_PATH`（`/tmp/label-suite-beat.alive`，可由建構參數 `heartbeat_path` 覆寫）再照常檢查。補觸發靠 shelve 狀態檔記的 `last_run_at` |
+| 觀測 | `app/scheduler/observability.py` | `install_daily_job_log(jobs)` 接 `task_prerun`、`task_success`、`task_retry`、`task_failure` 四個 signal，只對登記的 task 寫 `dailyJob=` 行；在 `celery.app.trace` 與 `celery.beat` 掛 logging filter，見 [§log 安全規則](#log-安全規則)。重複呼叫以最後一次的清單為準 |
+| 示範工作 | `app/scheduler/tasks.py` | `daily_heartbeat`：`ignore_result=True`、`max_retries=0`、不收參數、不開資料庫，寫一行 `INFO` `dailyJob=daily_heartbeat outcome=alive`，證明「beat 送出、worker 執行」每天通過一次 |
+| 手動觸發 | `app/scripts/run_daily_jobs.py` | 見下方「沒有每日觸發者時」 |
+| 啟動標示 | `app/main.py` | `create_app` 在 `CELERY_TASK_ALWAYS_EAGER` 為 `true` 時寫一行 `WARNING`，見 [§app factory 與 lifespan](#app-factory-與-lifespan) |
+
+```mermaid
+classDiagram
+  direction TB
+  class WorkerSettings {
+    <<settings app/core/config.py>>
+    +daily_jobs_utc_time time
+    +celery_task_always_eager bool
+  }
+  class Clock {
+    <<app/core/clock.py>>
+    +utc_now() datetime
+  }
+  class DailyJob {
+    <<value object app/scheduler/jobs.py>>
+    +name str
+    +task str
+    +soft_time_limit int
+    +time_limit int
+  }
+  class build_beat_schedule {
+    <<app/scheduler/jobs.py>>
+    +build_beat_schedule(jobs Sequence~DailyJob~, at time, clock Clock) dict
+  }
+  class LabelSuiteScheduler {
+    <<app/scheduler/beat.py>>
+    +heartbeat_path Path
+    +setup_schedule() None
+    +tick() float
+  }
+  class PersistentScheduler {
+    <<celery.beat>>
+  }
+  class install_daily_job_log {
+    <<app/scheduler/observability.py>>
+    +install_daily_job_log(jobs Sequence~DailyJob~) None
+  }
+  class daily_heartbeat {
+    <<celery task app/scheduler/tasks.py>>
+    +daily_heartbeat() None
+  }
+  class worker_assembly {
+    <<assembly app/worker.py>>
+    +TASK_MODULES list~str~
+    +DAILY_JOBS tuple~DailyJob~
+    +celery_app LabelSuiteCelery
+  }
+  class run_daily_jobs {
+    <<script app/scripts/run_daily_jobs.py>>
+    +main(argv Sequence~str~ | None) int
+    +trigger(app LabelSuiteCelery, jobs Sequence~DailyJob~) int
+  }
+  LabelSuiteScheduler --|> PersistentScheduler
+  worker_assembly ..> build_beat_schedule : conf.beat_schedule
+  worker_assembly ..> LabelSuiteScheduler : conf.beat_scheduler
+  worker_assembly ..> install_daily_job_log : 啟動時接 signal 與 filter
+  worker_assembly ..> daily_heartbeat : include ＋ DAILY_JOBS 一列
+  worker_assembly --> WorkerSettings : daily_jobs_utc_time
+  build_beat_schedule ..> DailyJob : 讀
+  build_beat_schedule ..> Clock : crontab nowfun
+  LabelSuiteScheduler ..> WorkerSettings : 啟用紀錄的時刻
+  run_daily_jobs ..> worker_assembly : main() 內才 import
+```
+
+#### 到了每日觸發時刻，已登記的每日工作被送進佇列並執行
+
+```mermaid
+sequenceDiagram
+  participant Clock as Clock（utc_now；測試是假時鐘）
+  participant Beat as scheduler 容器：LabelSuiteScheduler
+  participant Redis as Redis（broker /0）
+  participant Worker as worker 容器
+  participant Job as 每日工作（例 daily_heartbeat）
+  participant Log as log（stderr）
+  loop 每次 tick（最長 60 秒）
+    Beat->>Beat: 更新存活心跳檔
+    Beat->>Clock: crontab.is_due(last_run_at) 取現在時間
+    alt 還沒到觸發時刻
+      Beat-->>Beat: 算出下次 tick 的等待秒數
+    else 到了（或錯過、而上次送出早於最近一個觸發時刻）
+      Beat->>Beat: last_run_at = now
+      Beat->>Redis: apply_async(queue=default, 無參數, soft 270／hard 300)
+      alt 送出丟例外
+        Beat->>Log: ERROR Message Error: excType=…（filter 改寫，不含例外文字）
+      end
+    end
+  end
+  Worker->>Redis: 從 default 取工作
+  Worker->>Log: dailyJob=<name> outcome=started
+  Worker->>Job: 執行
+  alt 成功
+    Job->>Log: 工作自己的行（daily_heartbeat：outcome=alive）
+    Worker->>Log: dailyJob=<name> outcome=succeeded durationMs=…
+  else 排定重試
+    Worker->>Log: WARNING dailyJob=<name> outcome=retry attempt=n
+  else 最終失敗（含超過時間上限）
+    Worker->>Log: ERROR dailyJob=<name> outcome=failed attempts=n excType=…
+  end
+```
+
+每日工作的規矩：
+
+- 每支每日工作必須冪等（同一天跑兩次與跑一次結果相同）：手動指令、補觸發與改觸發時刻後的重啟都可能讓同一天多跑一次，排程不另做鎖
+- 走 `default` 佇列、不收參數、`ignore_result=True`、硬上限不超過 300 秒（worker 停機寬限 330 秒涵蓋得到）；大表分批、做不完留給隔天
+- 每支是獨立的訊息：一支失敗、重試或逾時不擋其他工作，隔天照常再送
+- 結果只留上面的固定欄位 log，不寫進資料庫；容器健康檢查只代表 beat 活著，不代表每日工作成功
+- 資料庫備份不經每日排程
+
+沒有每日觸發者時（`pnpm run dev`、e2e）以指令手動觸發：
+
+```bash
+cd backend && uv run --env-file ../.env python -m app.scripts.run_daily_jobs [--job <name>]
+docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [--job <name>]
+```
+
+`WorkerSettings` 不讀 `.env` 檔，本機要經 `--env-file` 或自行匯出環境變數。`app.worker` 在 `main()` 內才 import，設定不合法時只印「變數名：原因」。eager 時先 `import_default_modules()` 再在本行程逐支執行；否則以 `apply_async(queue="default", soft_time_limit, time_limit)` 排進佇列，不等結果。指令不印 stdout，結果是一行 `dailyJobsTriggered=<名稱> mode=queued|in_process`；結束碼 `0` 成功，`1` 排不進佇列或行程內有工作失敗（一行 `ERROR` `dailyJobsFailed=<名稱> reason=queue_unavailable|job_failed`），`2` 設定不合法、`--job` 不合格式或未登記（列出已登記的名稱）、未知參數或重複的 `--job`。自訂的 `ArgumentParser.error` 不回顯輸入；指令不改 beat 的狀態檔。
+
 ### 新增業務模組的檢查清單
 
 照 `health` 的寫法開新模組；以下每一項在程式裡都有對應的機制，漏了會在啟動、匯出或審查時被擋。
@@ -1300,6 +1456,7 @@ worker 端的設定說沒有寄信服務時（API 與 worker 的設定不一致�
 - [ ] service 擁有交易：需要寫入時自己 commit，`get_db` 不會幫你 commit
 - [ ] 要寄信時由 service 從 `app.state.mail_service` 取 `MailService`，commit 之後才呼叫 `enqueue` 或 `send_now`；`enqueue` 丟的 `MailQueueUnavailableError` 要處理，不得吞掉；router 不得 import `app.mail`（`lint-imports` 會擋）
 - [ ] 要新增 Celery task 時，task 模組登記進 `app/worker.py` 的 `TASK_MODULES`；task 只收可 JSON 序列化的參數
+- [ ] 要每天跑的工作：task 模組登記進 `TASK_MODULES`，再在 `app/worker.py` 的 `DAILY_JOBS` 加一列 `DailyJob(name=..., task=...)`，`app/scheduler/` 不動；task 不收參數、`ignore_result=True`、必須冪等、在 300 秒內結束（大表分批，做不完留給隔天）。`tests/unit/test_worker_assembly.py` 會檢查排程表與登記清單一致、每支 task 已註冊且不保存結果
 - [ ] 有資料表時，model 放 `models.py` 並繼承 `Base`；migration 由 `dba` 寫
 - [ ] 資源名用預設規則單數化會算錯時，加進 `_IRREGULAR_SINGULARS`
 - [ ] `app/` 裡公開的模組、類別、函式與方法附 google 風格的英文 docstring（`Args:`／`Returns:`／`Raises:`），`_` 開頭的私有 helper 免寫；公開類別的建構參數寫在類別 docstring 的 `Args:`，`__init__` 本身不必另寫。`tests/` 與 `alembic/` 不受這條檢查。`uv run ruff check .` 會擋下 `app/` 的缺漏（[backend-agent-rules B2](../../development/rules/backend-agent-rules.mdx)）。router handler 與 schema 的 docstring 會寫進 `openapi.json`，改了要重新匯出
@@ -1319,6 +1476,8 @@ worker 端的設定說沒有寄信服務時（API 與 worker 的設定不一致�
 | `authz_probe.py` | 授權的探測路由，由 `add_authz_probes(probe_router)` 直接加進 `probe.py` 的 `probe_router`（不用 `include_router`：FastAPI 0.165 把包含進來的 router 當成一個延遲展開的項目，`test_harness_parity.py` 的 `probe_paths()` 看不到它的路徑）。每個白名單的鍵各有平台、任務範圍（宣告 `taskId: UUID`）與帶作用角色三條路由，另有一個白名單外的鍵、六種會拒絕的附加條件、兩個都通過的條件、格為關時不該執行的條件，以及掛 `GroundTruthBarrier` 的讀標準答案路由；`path` 輔助函式組出各自的網址 |
 | `support/resend.py` | `FakeResend` 在網路邊界替換 `httpx.Client.send`，只接 Resend 的 `POST /emails`：依序回設定好的答覆（狀態碼、`(狀態碼, 本文)` 或 `httpx` 的連線錯誤與逾時），可延遲回應，記下每個請求的標頭與本文（`idempotency_keys`）；app 用的仍是正式的 `ResendTransport` |
 | `support/mail.py` | 寄信測試共用：`worker_settings` 建每個欄位都明寫的 `WorkerSettings`、`sample_message`；`PublishSpy` 替換 `kombu.Producer.publish`，記下排入的工作而不連 Redis；`ConnectionAttempts` 計算 `kombu.Connection` 真正開連線的次數（eager 的 `apply_async` 會建連線物件但不連線，所以不數物件） |
+| `support/clock.py` | 以假時鐘驅動 beat：`fake_utc_now` 是傳給 `build_beat_schedule` 的 `Clock`，`set_fake_now` 推進它。寫成模組層函式讀模組層狀態，因為 `PersistentScheduler` 每次同步都把 entry 連同 `crontab` 的 `nowfun` pickle 進狀態檔，帶狀態的時鐘物件會被複製。測試以 `LabelSuiteScheduler(app, lazy=True, schedule_filename=<tmp_path 下的檔>)` 加 `setup_schedule()` 逐次 `tick()`，app 的 broker 設 `memory://`（`Scheduler.producer` 會真的連線），以 `PublishSpy` 攔截送出；排程的 task 都要先以 `ignore_result=True` 註冊，否則 Celery 會去 Redis 訂閱結果 |
+| `support/daily_jobs.py` | 代表「某功能登記自己的每日工作」的 task 模組：`probe_job` 寫一行、`failing_job` 一律丟永久錯誤；只在組裝點與指令的子行程測試裡加進 `include` |
 | `support/google_oidc.py` | `FakeGoogle` 在網路邊界替換 `httpx.AsyncClient.send`，只接 Google 的 token 與金鑰兩個端點：以執行期產生的 RSA 金鑰簽 `id_token`、公開 JWKS，並驗 PKCE；app 用的仍是正式的 `GoogleOidcClient` |
 
 ## 已知限制
@@ -1333,6 +1492,9 @@ worker 端的設定說沒有寄信服務時（API 與 worker 的設定不一致�
 | Cloudflare 或其他邊緣代理在 Nginx 前面；TLS 邊緣之後的 scheme | 後端拿到的是邊緣位址而不是真實用戶端，還原需要 Nginx 的 real_ip 設定；後端看到的 scheme 恆為 `http`；Docker 發布埠的來源位址依平台而異（Docker Desktop 為 `192.168.65.1`，Linux 未測）。後端只信任 Nginx 的固定位址，見 [architecture.mdx 的 §部署與維運](../../development/architecture.mdx#部署與維運) | [ADR-008 的 D1](../../development/adr/008-deployment-and-operations.mdx#d1-compose-加-nginx-當-runtimecloudflare-可選) 尚未落地的 origin 憑證設定（Full (strict) 已決，憑證怎麼放進 Nginx 留到正式部署的 change） |
 | 佇列持久化 | Redis 單實例、不掛 volume；Redis 重啟或掉訊息時，還在佇列裡的信會遺失，寄信紀錄只在 worker 的 log | [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)：這些信使用者都能重新觸發 |
 | worker 的同步資料庫連線 | worker 目前沒有任何資料庫 session；寄信 task 不需要，第一個要讀寫資料庫的 task 才引入同步驅動與 session | 第一個讀寫資料庫的 task 的 change |
+| 每日工作的告警 | 每日工作失敗只有 `dailyJob=… outcome=failed` 的 `ERROR` 行與每天一行 `daily_heartbeat`，可能連續多天沒人察覺 | [ADR-008 的 D4](../../development/adr/008-deployment-and-operations.mdx#d4-觀測性只做-ai_runs監控與錯誤追蹤本期不做) |
+| 每日觸發的可靠度 | 送出後、worker 取走前 Redis 重啟，當天的觸發遺失、隔天補上（Redis 不掛 volume）。beat 在行程啟動後第一次送出時才建立 broker 連線：這第一次連線失敗時丟 `OperationalError` 而結束，由 `restart: unless-stopped` 重起，重起後依狀態檔判斷，結束前還沒記下這次就補送一次，已記下則當天遺失、隔天補上。連線建立之後的送出失敗不會讓 beat 結束：只記一行 `Message Error`，這支工作已記為送出，當天就跳過、隔天照常觸發。補觸發只補一次且依賴排程狀態 volume，volume 被刪或狀態檔壞掉後的第一次啟動不補 | [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)、[ADR-008 的 D11](../../development/adr/008-deployment-and-operations.mdx#d11-每日排程用獨立的-scheduler-容器) |
+| 每日工作與寄信共用 worker | worker 並發 2；同一時刻有好幾支長的每日工作時，排入背景的信會被擋在後面最多數分鐘。超過兩支長工作時錯開時刻或另開佇列 | 第一個讓長工作超過兩支的 change |
 | 監控、告警與錯誤追蹤 | 出錯時只能看 log，沒有人會被通知 | [ADR-008 的 D4](../../development/adr/008-deployment-and-operations.mdx#d4-觀測性只做-ai_runs監控與錯誤追蹤本期不做) |
 | 回應已開始送出後才出錯時，錯誤會被記兩筆（`UnhandledExceptionMiddleware` 一筆、uvicorn 以 `exc_info` 一筆，後者只寫例外型別） | 錯誤只記一次在這條路徑不成立 | 第一個串流端點的 change（request-access-log clarification N2） |
 
@@ -1378,3 +1540,4 @@ worker 端的設定說沒有寄信服務時（API 與 worker 的設定不一致�
 | 2026-11-29 | 依檢查與設定密碼的實作校正 `account` 一節：`password_link.py` 寫明 `check` 不 commit、`redeem` 任何一步失敗（不只連結不能用）都先 rollback 再往上丟、協作者由建構子注入；「用連結設定新密碼後所有裝置重新登入」序列圖寫明欄位驗證在 request schema、成功不發也不清 cookie、失敗時整筆 rollback；`password_reset_mail.py` 寫明字面依 E1 草稿；請求管線的 CSRF 放行清單七條與程式一致（已落地並依實作校正；[§account](#account)、[§請求管線](#請求管線)） | 本文同日依設計寫成的「連結不能用時一律 rollback」 | [#724](https://github.com/label-suite/label-suite/issues/724) |
 | 2026-11-29 | 已有帳號說明信帶一條連到忘記密碼頁的連結，不帶 token，`registration_mail.py` 一列寫明（已落地並依實作校正；[§account](#account)） | 說明信沒有連結 | [#724](https://github.com/label-suite/label-suite/issues/724) |
 | 2026-11-29 | 後端取得現在時間一律經 `app/core/clock.py` 的 `utc_now`：基礎建設加 `clock.py` 一列、`account` 一節的 `GoogleLoginService` 與 `AccountPrincipalLoader` 帶可注入的 `clock`、檢查清單加一項（[§`core/` 各模組](#core-各模組)、[§account](#account)、[§新增業務模組的檢查清單](#新增業務模組的檢查清單)） | 各模組自己寫的 `_utc_now`、`_now` 與直接呼叫 `datetime.now`、`time.time` | [#809](https://github.com/label-suite/label-suite/issues/809) |
+| 2026-11-30 | 新增每日排程：`app/scheduler/`（`DailyJob`、`build_beat_schedule`、`LabelSuiteScheduler`、`install_daily_job_log`、`daily_heartbeat`）、`app/worker.py` 的 `DAILY_JOBS`、`app/scripts/run_daily_jobs.py`、`create_app` 在行程內執行背景工作時的啟動 `WARNING`；設定加 `DAILY_JOBS_UTC_TIME`，Celery app 固定 UTC 與 `beat_max_loop_interval=60`；目錄、`core/` 各模組、log 安全規則、檢查清單、測試輔助與已知限制跟著改。`install_daily_job_log` 收 `DailyJob` 清單而不是名稱集合，因為 signal 只給 task 名稱，要靠登記對到每日工作的名稱（已落地並依實作校正；[§每日排程](#每日排程)、[§設定](#設定)） | §背景工作與寄信「現在只有一個 task」 | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler clarification Q1–Q4、T1–T9 |

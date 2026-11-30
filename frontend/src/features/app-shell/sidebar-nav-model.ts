@@ -10,20 +10,25 @@ import type {
   ShellNavItem,
   ShellSubNavItem,
 } from "@/components/app-shell/types";
-import { DASHBOARD_HREF, TASK_LIST_HREF, annotationEntryHref } from "@/lib/route-paths";
+import {
+  DASHBOARD_HREF,
+  DATASET_ANALYSIS_LIST_HREF,
+  PROFILE_HREF,
+  ROLE_SETTINGS_HREF,
+  TASK_LIST_HREF,
+  USER_MANAGEMENT_HREF,
+  annotationEntryHref,
+} from "@/lib/route-paths";
+import type { TaskRole } from "@/lib/task-roles";
 
 import type { BlockedNoticeKind } from "./blocked-notice-state";
-import type { TaskRole, TaskRoleAnswer } from "./task-role-source";
+import type { TaskRoleAnswer } from "./task-role-source";
 
 /**
  * The annotation list with the entry mark only (spec 07-01 Q6, Q17): never a
  * task, task type or output type (Hard Rule 5).
  */
 export const ANNOTATION_HREF = annotationEntryHref();
-const DATASET_HREF = "/dataset/dataset-analysis-list";
-const USER_MANAGEMENT_HREF = "/admin/user-management";
-const ROLE_SETTINGS_HREF = "/admin/role-settings";
-const PROFILE_HREF = "/account/profile";
 
 /** What the current route declares in its `handle` (design D4). */
 export interface SidebarRouteDeclaration {
@@ -120,7 +125,7 @@ function datasetEntry(taskRoles: TaskRoleAnswer, current: boolean): SidebarNavEn
   return {
     key: "datasetAnalysis",
     labelKey: "nav.datasetAnalysis",
-    href: DATASET_HREF,
+    href: DATASET_ANALYSIS_LIST_HREF,
     current,
     // Rule 2: project leader or reviewer in the current task.
     blocked:

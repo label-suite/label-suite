@@ -16,6 +16,10 @@ The configuration:
   not minutes;
 - ``task_always_eager`` follows ``CELERY_TASK_ALWAYS_EAGER`` (the Lite tier only) and
   eager errors never propagate to the caller;
+- the app runs on UTC (``timezone="UTC"``, ``enable_utc``), so a beat ``crontab`` reads
+  ``DAILY_JOBS_UTC_TIME`` as UTC, and beat wakes at least once a minute
+  (``beat_max_loop_interval``), which keeps its liveness file fresh; the beat schedule
+  itself is handed in by ``app.worker``, like ``include``;
 - Celery never installs its own log handlers: the ``setup_logging`` signal runs
   ``configure_logging``, so worker records use the same one-line format as the API.
 """
@@ -40,6 +44,7 @@ _APP_NAME = "label_suite"
 _RESULT_EXPIRES_SECONDS = 86400
 _SOCKET_TIMEOUT_SECONDS = 2
 _LOGGING_RECEIVER_ID = "label-suite-configure-logging"
+_BEAT_MAX_LOOP_SECONDS = 60
 
 
 class LabelSuiteCelery(Celery):
@@ -102,6 +107,9 @@ def create_celery_app(settings: WorkerSettings) -> LabelSuiteCelery:
         task_always_eager=settings.celery_task_always_eager,
         task_eager_propagates=False,
         worker_hijack_root_logger=False,
+        timezone="UTC",
+        enable_utc=True,
+        beat_max_loop_interval=_BEAT_MAX_LOOP_SECONDS,
     )
     _connect_logging(settings)
     return app

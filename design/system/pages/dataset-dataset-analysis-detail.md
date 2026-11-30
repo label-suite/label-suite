@@ -1,6 +1,6 @@
 # `dataset/dataset-analysis-detail`
 
-> 批次 `b4-dataset-sweep` ｜規格 [`docs/specs/05-dataset/02-analysis-detail.mdx`](../../../docs/specs/05-dataset/02-analysis-detail.mdx) ｜檔案 `design/prototype/pages/dataset/dataset-analysis-detail.html`（2632 行）＋ `dataset-analysis-detail.partials/` 十六個 partial（`quality-*` 八個、`stats-*` 八個）｜交付包 commit `b16b294`（第十三次重跑後重驗，#608）
+> 批次 `b4-dataset-sweep` ｜規格 [`docs/specs/05-dataset/02-analysis-detail.mdx`](../../../docs/specs/05-dataset/02-analysis-detail.mdx) ｜檔案 `design/prototype/pages/dataset/dataset-analysis-detail.html`（2624 行）＋ `dataset-analysis-detail.partials/` 十六個 partial（`quality-*` 八個、`stats-*` 八個）｜交付包 commit `b16b294`（第十三次重跑後重驗，#608）；第十四次重跑後重驗（交付包 `503bafa`，#854）
 
 ## 入口
 
@@ -57,7 +57,7 @@ partial 讀取失敗的面板（`renderPanelLoadError(mount,'load')`，`:1575`�
 | `.anomaly-item`（`:129`） | 異常提示列，用 warning token |
 | `.annotator-table`（`:138`–`:142`） | 第 N 份表格樣式 → [Data Table](../components/data-table.md)、G-10 |
 | `.cause-chip`（`:156`） | 唯讀的原因標籤 → [Chip](../components/chip.md)、G-11 |
-| `.risk-action-btn[disabled]`（`:162`） | 非專案負責人時 `syncRoleUi`（`:1615`）停用 `[data-role-action]` 並顯示 `[data-role-note]`；按下由 `:1637`–`:1641` 導到任務詳情的成員管理，或以審核員身分帶 `dry_run` 進標記清單 |
+| `.risk-action-btn[disabled]`（`:162`） | 非專案負責人時 `syncRoleUi`（`:1615`）停用 `[data-role-action]` 並顯示 `[data-role-note]`；按下由 `:1637`–`:1641` 一律導到任務詳情的成員管理。#610 拿掉了「審核標記」那一顆，每一列只剩「調整參與狀態」（分類型風險表的鍵改為 `classificationActionAdjust`，`:517`） |
 | `.stats-hbar-*`、`.stats-comatrix-*`（`:189`–`:202`） | 統計圖表，全用 token，只此一頁 |
 | ~~`.toast*`~~ | #423 已刪：原本有樣式、markup 與關閉鈕的處理，卻沒有任何程式會顯示它。本頁沒有需要通知的操作 → [Toast](../components/toast.md)、G-55 |
 

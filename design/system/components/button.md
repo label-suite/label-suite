@@ -74,12 +74,14 @@
 | :--- | :--- |
 | `components-showcase#state-default` | 全部七個加兩個狀態 |
 | `account/profile`（`state-default`） | `.btn-primary`（`profile.html:813`） |
+| `account/register#sim-no-mail` | 本頁的 `.submit-btn` 寫成 `<a>`「回到登入」（`register.html:536`），去底線靠 `.closed-notice .submit-btn`（`:284`）；不是正典 variant → `../design-gaps.md` G-03 |
 | `admin/role-settings`（`#state-default`、`#state-dirty`） | `.btn-ghost`／`.btn-cta` **本頁重新定義**（`role-settings.html:77`–`:78`、`:241`–`:242`）；`.btn-danger`（`:872`） |
 | `admin/user-management`（`#state-default`、`#toast-action`） | `.btn-primary`／`.btn-ghost` 本頁只補版面規則（`user-management.html:56`），外觀來自 `button.css`；`.btn-danger`（`user-management.html:604`） |
 | `dashboard/dashboard`（全部視圖） | 本頁的 `.btn` 外框（`dashboard.layout.css:208`–`:238`）加正典 variant：`.btn-primary`、三個角色 CTA 的 `.btn-cta`、`.btn-secondary.slim`；彩色鈕已於 #423 刪除 → `../design-gaps.md` G-37 |
 | `task-management/task-list#sim-delete-error` | 正典 `.btn-secondary` ＋ `.btn-danger`（`task-list.html:280`–`:288`） |
 | `task-management/task-new`（全部視圖） | 正典 `button.css` 的 variant |
 | `task-management/task-detail`（全部視圖） | 正典 variant ＋ `.mini-btn`（#423 起用正典，頁內不再重新定義）→ G-37 |
+| `annotation/annotation-list`（`#param-entry-nav`、`#param-view-empty`） | 任務卡的「進入」`.btn.btn-primary.slim`（`annotation-list.html:2489`）；空狀態的「回儀表板」`.btn.btn-secondary.empty-state-action`（`:2526`） |
 | `annotation/annotation-list`（`#state-default`） | `.btn.btn-primary.slim` 快速繼續（`annotation-list.html:450`–`:471`）；回儀表板用正典 `.mini-btn`，清除篩選用 `.clear-btn` → `../design-gaps.md` G-37 |
 | `annotation/annotation-workspace`（`#modal-guideline-gate`、`#state-review-decision`、`#state-arbitration`） | 指引閘門的確認是 `.btn.btn-cta`（`annotation-workspace.html:1138` 起）；審核三向決策是正典 `.mini-btn` 加本頁的 `mini-btn-active-*` 選中狀態，帶 `aria-pressed`（`annotation-workspace.config.js:3671`–`:3711`）→ G-37 |
 | `dataset/dataset-analysis-detail`（`#state-stats-empty`、`#param-q-state-*`、`#param-error`、`#state-quality-*`） | 載入正典 `button.css`，用 `.btn.btn-secondary.btn-sm`（空狀態的連結、重試、`.risk-action-btn`）；頁內又在 `dataset-analysis-detail.html:169`–`:175` 重寫 `.btn` → `../design-gaps.md` G-37 |

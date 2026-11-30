@@ -1,17 +1,17 @@
 {
   "packageVersion": 1,
-  "generatedAt": "2026-11-24",
+  "generatedAt": "2026-11-30",
   "source": {
-    "commit": "b16b294b1ea604d0231c5ef6e3dff16bf825f6b9",
-    "prototypeTree": "ee820973ad42dba66377a64291495a6452d68dd9",
-    "specsTree": "efa1a6e2360ee80343f30e18bc51af9ee854490d",
-    "navigationBlob": "a05f8013a1e7bfef6154c79542049ed2ee8bb7d2",
+    "commit": "503bafa882d6adad6275c6f7554826fdf92f7a14",
+    "prototypeTree": "ee8c4ec52719b72504e0c92f804d4a7e18ec3c3e",
+    "specsTree": "7b3fd8043383a3be04bf0e5b4707d9c93552b867",
+    "navigationBlob": "757ed630198667b3f5dfeae54048cb4d4901fd4f",
     "referenceDesignDocs": {
       "repo": "singyichen/label-suite",
       "commit": "faf8335"
     },
     "openWith": [
-      "git switch --detach b16b294b1ea604d0231c5ef6e3dff16bf825f6b9",
+      "git switch --detach 503bafa882d6adad6275c6f7554826fdf92f7a14",
       "pnpm prototype"
     ]
   },
@@ -86,13 +86,24 @@
       "params": [
         "ap_stage",
         "role",
+        "sim_google_no_account",
         "sim_logged_in",
         "sim_logged_out",
+        "sim_no_mail",
         "task_id"
       ],
-      "entry": "由 /index.html 自動導向；登出、從註冊／忘記密碼／重設成功返回也都回到這裡",
+      "entry": "由 /index.html 自動導向；登出、從註冊／忘記密碼／重設成功返回也都回到這裡；註冊頁說明卡的「回到登入」（帶 `sim_no_mail=1`）",
       "spec": "docs/specs/01-account/01-login.mdx",
       "views": [
+        {
+          "id": "account/login#sim-google-no-account",
+          "how": "加 `?sim_google_no_account=1`：進頁就顯示既有的錯誤橫幅 `#errorBanner`，訊息換成「無法用這個 Google 帳號登入。需要帳號的話，請聯絡系統管理員邀請你。」（`login.html:578` 讀參數、`:741` 顯示橫幅）。之後送出或換語言時由 `clearErrors()`（`:651`–`:658`）收起橫幅、訊息換回一般的帳號密碼錯誤；只在欄位輸入不會收起（與一般失敗訊息相同）",
+          "spec": "docs/specs/01-account/01-login.mdx#用-google-帳號登入",
+          "evidence": [
+            "design/prototype/pages/account/login.html",
+            "docs/prototype/navigation.mdx"
+          ]
+        },
         {
           "id": "account/login#sim-logged-in",
           "how": "加 `?sim_logged_in=1`：sidebar.js 判定已登入，本頁直接導向 /dashboard/dashboard（規格 01-01 Q3）",
@@ -108,6 +119,15 @@
           "spec": "docs/specs/01-account/01-login.mdx#已確認決議",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
+          ]
+        },
+        {
+          "id": "account/login#sim-no-mail",
+          "how": "加 `?sim_no_mail=1`：「還沒有帳號？ 前往註冊」整列 `#registerRow` 隱藏（`login.html:569`–`:570`），其餘與預設相同。也可從註冊頁說明卡的「回到登入」走到（它帶著同一個參數）",
+          "spec": "docs/specs/01-account/01-login.mdx#登入頁",
+          "evidence": [
+            "design/prototype/pages/account/login.html",
+            "docs/prototype/navigation.mdx"
           ]
         },
         {
@@ -129,7 +149,7 @@
         },
         {
           "id": "account/login#state-submitting",
-          "how": "送出登入後的送出中狀態：按鈕停用、文字換成 `aria-label=\"載入中\"` 的 spinner（`login.html:677`–`:684`）",
+          "how": "送出登入後的送出中狀態：按鈕停用、文字換成 `aria-label=\"載入中\"` 的 spinner（`login.html:699`–`:706`）",
           "spec": "docs/specs/01-account/01-login.mdx#規格",
           "evidence": [
             "design/prototype/pages/account/login.html"
@@ -158,11 +178,21 @@
         "role",
         "sim_logged_in",
         "sim_logged_out",
+        "sim_no_mail",
         "task_id"
       ],
       "entry": "任何已登入頁面的使用者 chip",
       "spec": "docs/specs/01-account/04-profile.mdx",
       "views": [
+        {
+          "id": "account/profile#sim-no-mail",
+          "how": "加 `?sim_no_mail=1`：電子郵件列的「變更」鈕設成 `aria-disabled=\"true\"`、點了不開換 Email 表單（`profile.html:1618`–`:1622`、`:1878`），列下方多一行說明 `#emailNoMailHint`（`:809`）",
+          "spec": "docs/specs/01-account/04-profile.mdx#換-email",
+          "evidence": [
+            "design/prototype/pages/account/profile.html",
+            "docs/prototype/navigation.mdx"
+          ]
+        },
         {
           "id": "account/profile#state-avatar-preview",
           "how": "選一張圖或點「移除頭像」：只改預覽，要按「儲存」才生效",
@@ -215,6 +245,7 @@
         "role",
         "sim_logged_in",
         "sim_logged_out",
+        "sim_no_mail",
         "task_id"
       ],
       "entry": "/account/login 點「前往註冊」；/account/verify-email 連結無法使用後點「重新註冊」",
@@ -235,6 +266,15 @@
           "spec": "docs/specs/01-account/01-login.mdx#已確認決議",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
+          ]
+        },
+        {
+          "id": "account/register#sim-no-mail",
+          "how": "加 `?sim_no_mail=1`：不顯示註冊表單與副標，卡片標題換成「目前不開放自行註冊」，改顯示說明卡 `#closedNotice`（`register.html:533`）與「回到登入」鈕（連到 `login.html?sim_no_mail=1`，`:536`）；判斷在 `:656`",
+          "spec": "docs/specs/01-account/02-register.mdx#註冊頁",
+          "evidence": [
+            "design/prototype/pages/account/register.html",
+            "docs/prototype/navigation.mdx"
           ]
         },
         {
@@ -605,6 +645,7 @@
       "params": [
         "annotator_id",
         "ap_stage",
+        "entry",
         "limit",
         "notice",
         "offset",
@@ -615,14 +656,24 @@
         "sim_logged_in",
         "sim_logged_out",
         "status",
-        "task_id"
+        "task_id",
+        "view"
       ],
-      "entry": "側欄的標記作業項（名稱依任務角色變化）；儀表板的待處理項",
+      "entry": "側欄的標記作業項（名稱依任務角色變化，連結帶 `entry=nav`）；儀表板的待處理項；儀表板行動入口卡「開始標記」／「開始審核」（帶 `entry=nav`）",
       "spec": "docs/specs/04-annotation/01-annotation-list.mdx",
       "views": [
         {
+          "id": "annotation/annotation-list#param-entry-nav",
+          "how": "不帶 `?task_id=`、加 `?entry=nav`（側欄「標記作業」的連結就帶它）：不顯示「未指定任務」，改列出可挑的任務卡 `#taskPicker`（`annotation-list.html:485`），每張卡有任務名、進度摘要、輸出類型徽章、角色與標記階段徽章、「進入」鈕與進度條；同一任務兩種角色各一張，網址的 `role` 那一種排前面（`listPickableTasks()` `:2371`、`renderTaskPicker()` `:2513`）。點卡片或「進入」帶著任務重新進入本頁",
+          "spec": "docs/specs/04-annotation/01-annotation-list.mdx#路由上下文與回退",
+          "evidence": [
+            "design/prototype/pages/annotation/annotation-list.html",
+            "docs/prototype/navigation.mdx"
+          ]
+        },
+        {
           "id": "annotation/annotation-list#param-notice-no-actionable-review",
-          "how": "加 `?notice=no_actionable_review` **並且** `?role=reviewer`：才會顯示 `#noActionableNotice` 那一列。`annotation-list.html:2336` 的條件是兩個同時成立，光是「沒有可處理項目」不會顯示它",
+          "how": "加 `?notice=no_actionable_review` **並且** `?role=reviewer`：才會顯示 `#noActionableNotice` 那一列。`annotation-list.html:2550` 的條件是兩個同時成立，光是「沒有可處理項目」不會顯示它",
           "spec": "docs/specs/04-annotation/01-annotation-list.mdx#空的與找不到",
           "evidence": [
             "design/prototype/pages/annotation/annotation-list.html"
@@ -637,8 +688,18 @@
           ]
         },
         {
+          "id": "annotation/annotation-list#param-view-empty",
+          "how": "不帶 `?task_id=`、加 `?entry=nav&view=empty`：可挑的任務清單當成空的，顯示空狀態 `#taskPickerEmpty`（`annotation-list.html:486`）「目前沒有可處理的標記任務」與「回儀表板」鈕。`view=empty` 只在這個組合下有作用（`:1073`）。儀表板 `?scenario=user` 的行動入口卡「開始標記／開始審核」就落在這裡",
+          "spec": "docs/specs/04-annotation/01-annotation-list.mdx#空的與找不到",
+          "evidence": [
+            "design/prototype/pages/annotation/annotation-list.html",
+            "design/prototype/pages/dashboard/dashboard.js",
+            "docs/prototype/navigation.mdx"
+          ]
+        },
+        {
           "id": "annotation/annotation-list#role-project-leader",
-          "how": "加 `?role=project_leader`：**只改到側欄的項目名稱與角色標示**（`annotation-list.html:411`）。這一頁的 `role` 解析只認 `reviewer` 與 `annotator`（`:1026`），所以清單本體與標記員的預設完全相同",
+          "how": "加 `?role=project_leader`：**只改到側欄的項目名稱與角色標示**（`annotation-list.html:424`）。這一頁的 `role` 解析只認 `reviewer` 與 `annotator`（`:1055`），所以清單本體與標記員的預設完全相同",
           "spec": "docs/specs/04-annotation/01-annotation-list.mdx#規格",
           "evidence": [
             "design/prototype/pages/annotation/annotation-list.html"
@@ -686,7 +747,7 @@
         },
         {
           "id": "annotation/annotation-list#state-no-task",
-          "how": "不帶 `?task_id=`：不進空白清單，依規格的回退規則處理",
+          "how": "不帶 `?task_id=`、也不帶 `?entry=nav`（深連結）：不進空白清單，顯示「未指定任務，請回到儀表板重新選擇任務。」與回儀表板的入口（`renderNotFound()`，`annotation-list.html:2336`）。帶 `entry=nav` 的是 `#param-entry-nav`",
           "spec": "docs/specs/04-annotation/01-annotation-list.mdx#路由上下文與回退",
           "evidence": [
             "design/prototype/pages/annotation/annotation-list.html"
@@ -1002,7 +1063,7 @@
         },
         {
           "id": "dashboard/dashboard#param-scenario-user",
-          "how": "加 `?scenario=user`：還沒有任何任務角色的人看到的版面（規格 02-01 Q8 裁定這種版面不定名）",
+          "how": "加 `?scenario=user`：還沒有任何任務角色的人看到的版面（規格 02-01 Q8 裁定這種版面不定名）。行動入口卡的「開始標記」／「開始審核」導向 `annotation-list.html?entry=nav&role=<角色>&view=empty`（`openActionEntry()`，`dashboard.js:316`），落在 `annotation/annotation-list#param-view-empty`",
           "spec": "docs/specs/02-dashboard/01-dashboard.mdx#已確認決議",
           "evidence": [
             "design/prototype/pages/dashboard/dashboard.html",
@@ -1095,7 +1156,7 @@
       "views": [
         {
           "id": "dataset/dataset-analysis-detail#param-error",
-          "how": "加 `?error=1`（例：`?task_id=T001&error=1`）：統計總覽與品質監控兩個面板都換成「資料載入失敗」與「重新載入」鈕（`renderPanelLoadError()`，`dataset-analysis-detail.html:1516`、`:2391`）。這個開關不寫回網址，按「重新載入」就恢復",
+          "how": "加 `?error=1`（例：`?task_id=T001&error=1`）：統計總覽與品質監控兩個面板都換成「資料載入失敗」與「重新載入」鈕（`renderPanelLoadError()`，`dataset-analysis-detail.html:1514`、`:2383`）。這個開關不寫回網址，按「重新載入」就恢復",
           "spec": "docs/specs/05-dataset/02-analysis-detail.mdx#載入失敗只換掉內容區",
           "evidence": [
             "design/prototype/pages/dataset/dataset-analysis-detail.html"
@@ -1215,7 +1276,7 @@
         },
         {
           "id": "dataset/dataset-analysis-detail#state-seq-match-partial",
-          "how": "同上點 `#matchPartial`：改顯示 `#seqPartialCard`；IAA 報告標題的主要指標星號收起、後綴由「— 主要指標」改成「— 參考顯示」（`updateMethodName()`，`dataset-analysis-detail.html:1976`），比較表上部分重疊那一列的結果是「不判定」。點回 `#matchStrict` 還原",
+          "how": "同上點 `#matchPartial`：改顯示 `#seqPartialCard`；IAA 報告標題的主要指標星號收起、後綴由「— 主要指標」改成「— 參考顯示」（`updateMethodName()`，`dataset-analysis-detail.html:1968`），比較表上部分重疊那一列的結果是「不判定」。點回 `#matchStrict` 還原",
           "spec": "docs/specs/05-dataset/02-analysis-detail.mdx#序列標註的統計",
           "evidence": [
             "design/prototype/pages/dataset/dataset-analysis-detail.html",
@@ -1224,7 +1285,7 @@
         },
         {
           "id": "dataset/dataset-analysis-detail#state-seq-match-strict",
-          "how": "帶一個輸出類型是 `entity_recognition` 的 `?task_id=` 並加 `?tab=quality`：品質監控最上面那張卡有 `Strict match`／`Partial overlap` 兩顆鈕（`quality-entity_recognition.html:11`–`:30`），預設停在 `#matchStrict`，`syncSequenceUi()`（`dataset-analysis-detail.html:2030`）顯示 `#seqStrictCard`。ID 的 `seq-` 是沿用舊名，這兩顆鈕不在序列標註的統計總覽",
+          "how": "帶一個輸出類型是 `entity_recognition` 的 `?task_id=` 並加 `?tab=quality`：品質監控最上面那張卡有 `Strict match`／`Partial overlap` 兩顆鈕（`quality-entity_recognition.html:11`–`:30`），預設停在 `#matchStrict`，`syncSequenceUi()`（`dataset-analysis-detail.html:2022`）顯示 `#seqStrictCard`。ID 的 `seq-` 是沿用舊名，這兩顆鈕不在序列標註的統計總覽",
           "spec": "docs/specs/05-dataset/02-analysis-detail.mdx#序列標註的統計",
           "evidence": [
             "design/prototype/pages/dataset/dataset-analysis-detail.html",
@@ -1472,7 +1533,7 @@
       "views": [
         {
           "id": "shared/app-shell#modal-notification",
-          "how": "點側欄的通知鈴：`sidebar.js:2260` 建 `#notificationDropdown`，`:2275` 的 `#notifMarkAllBtn` 是「全部標為已讀」，未讀數在 `#notificationBadge`。**整套都在 `sidebar.js` 裡**——`dashboard.html` 全檔 `notif` 出現 0 次",
+          "how": "點側欄的通知鈴：`sidebar.js:2266` 建 `#notificationDropdown`，`:2281` 的 `#notifMarkAllBtn` 是「全部標為已讀」，未讀數在 `#notificationBadge`。**整套都在 `sidebar.js` 裡**——`dashboard.html` 全檔 `notif` 出現 0 次",
           "spec": "docs/specs/07-shared/04-notification-events.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
@@ -1480,7 +1541,7 @@
         },
         {
           "id": "shared/app-shell#modal-shortcut",
-          "how": "點快捷鍵說明：`sidebar.js:2109` 的 `#shortcutHelpModal` 從 `hidden` 打開（開關在 `:2209`）。同樣整套都在 `sidebar.js` 裡",
+          "how": "點快捷鍵說明：`sidebar.js:2115` 的 `#shortcutHelpModal` 從 `hidden` 打開（開關在 `:2215`）。同樣整套都在 `sidebar.js` 裡",
           "spec": "docs/specs/07-shared/01-sidebar.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
@@ -1520,7 +1581,7 @@
         },
         {
           "id": "shared/app-shell#state-lang-en",
-          "how": "點 `#langToggle`（`sidebar.js:2047`）或行動版的 `#mobileLangToggle`（`:2051`）：`applyGlobalLanguage()`（`:427`）把全站切成英文，寫進 localStorage 的 `labelsuite.lang`（`:421` 寫、`:412` 讀）",
+          "how": "點 `#langToggle`（`sidebar.js:2053`）或行動版的 `#mobileLangToggle`（`:2057`）：`applyGlobalLanguage()`（`:427`）把全站切成英文，寫進 localStorage 的 `labelsuite.lang`（`:421` 寫、`:412` 讀）",
           "spec": "docs/specs/07-shared/01-sidebar.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
@@ -1528,7 +1589,7 @@
         },
         {
           "id": "shared/app-shell#state-logout",
-          "how": "點 `#logoutBtn`（`sidebar.js:2104`）或行動版的 `#mobileLogoutBtn`（`:2065`）：handler 一次清掉 7 個 storage 鍵再導回登入頁",
+          "how": "點 `#logoutBtn`（`sidebar.js:2110`）或行動版的 `#mobileLogoutBtn`（`:2071`）：handler 一次清掉 7 個 storage 鍵再導回登入頁",
           "spec": "docs/specs/07-shared/01-sidebar.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
@@ -1536,7 +1597,7 @@
         },
         {
           "id": "shared/app-shell#state-mobile",
-          "how": "把視窗縮到 767px 以下：`sidebar.css` 的 `@media (max-width: 767px)` 換成另一套版面——側欄變成固定底部列、品牌區變成固定頂部列，而頂部列另有 `#mobileLangToggle`（`sidebar.js:2051`）、`#mobileThemeToggleBtn`（`:2055`）、`#mobileLogoutBtn`（`:2065`）這組只在行動版出現的控制項",
+          "how": "把視窗縮到 767px 以下：`sidebar.css` 的 `@media (max-width: 767px)` 換成另一套版面——側欄變成固定底部列、品牌區變成固定頂部列，而頂部列另有 `#mobileLangToggle`（`sidebar.js:2057`）、`#mobileThemeToggleBtn`（`:2061`）、`#mobileLogoutBtn`（`:2071`）這組只在行動版出現的控制項",
           "spec": "docs/specs/07-shared/01-sidebar.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.css",
@@ -1545,7 +1606,7 @@
         },
         {
           "id": "shared/app-shell#state-sidebar-collapsed",
-          "how": "**桌機**（`matchMedia` 的 `min-width: 768px`，`sidebar.js:513`）點側欄的收合鈕：`body` 加上 `sidebar-collapsed`（`:2525`），寫進 localStorage 的 `labelsuite.sidebarCollapsed`（`:505` 寫、`:497` 讀）。行動版是另一套版面，見 `#state-mobile`",
+          "how": "**桌機**（`matchMedia` 的 `min-width: 768px`，`sidebar.js:513`）點側欄的收合鈕：`body` 加上 `sidebar-collapsed`（`:2531`），寫進 localStorage 的 `labelsuite.sidebarCollapsed`（`:505` 寫、`:497` 讀）。行動版是另一套版面，見 `#state-mobile`",
           "spec": "docs/specs/07-shared/01-sidebar.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.css",
@@ -1554,7 +1615,7 @@
         },
         {
           "id": "shared/app-shell#state-theme-dark",
-          "how": "點側欄的 `#sidebarThemeToggleBtn`（`sidebar.js:2081`）或行動版的 `#mobileThemeToggleBtn`（`:2055`）。載入 `assets/theme.js` 的 11 個畫面走它的 `setChoice()`（`sidebar.js:364`–`:367` 提前 return）；其餘 5 個帳號頁走 `:370` 寫 localStorage 的 `label-suite-theme`、`:374` 設 `data-theme`",
+          "how": "點側欄的 `#sidebarThemeToggleBtn`（`sidebar.js:2087`）或行動版的 `#mobileThemeToggleBtn`（`:2061`）。載入 `assets/theme.js` 的 11 個畫面走它的 `setChoice()`（`sidebar.js:364`–`:367` 提前 return）；其餘 5 個帳號頁走 `:370` 寫 localStorage 的 `label-suite-theme`、`:374` 設 `data-theme`",
           "spec": "docs/specs/07-shared/01-sidebar.mdx#規格",
           "evidence": [
             "design/prototype/assets/theme.js",
@@ -1563,7 +1624,7 @@
         },
         {
           "id": "shared/app-shell#state-user-chip",
-          "how": "側欄下方的使用者區：`#userAvatar`（`sidebar.js:2098`）、`#userName`、`#roleIndicator`（`:2101`）。localStorage 的 `label-suite-profile-avatar`（`:55`）有值就顯示圖，沒有就顯示姓名縮寫",
+          "how": "側欄下方的使用者區：`#userAvatar`（`sidebar.js:2104`）、`#userName`、`#roleIndicator`（`:2107`）。localStorage 的 `label-suite-profile-avatar`（`:55`）有值就顯示圖，沒有就顯示姓名縮寫",
           "spec": "docs/specs/07-shared/01-sidebar.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
@@ -1710,7 +1771,7 @@
         },
         {
           "id": "task-management/task-detail#role-annotator",
-          "how": "加 `?task_role=annotator`（或 `?role=`；不給、或給不認得的值都 fail closed 落到 annotator）。**這一頁不算繪給標記員看**——`task-detail.html:5111` 直接導到 `./task-list.html?unauthorized=annotator`",
+          "how": "加 `?task_role=annotator`（或 `?role=`；不給、或給不認得的值都 fail closed 落到 annotator）。**這一頁不算繪給標記員看**——`task-detail.html:5113` 直接導到 `./task-list.html?unauthorized=annotator`",
           "spec": "docs/specs/03-task-management/03-task-detail.mdx#誰進得來誰看得到哪些分頁",
           "evidence": [
             "design/prototype/pages/task-management/task-detail.html"

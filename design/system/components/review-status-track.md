@@ -65,6 +65,6 @@
 | 畫面 | 怎麼用 |
 | :--- | :--- |
 | `components-showcase#state-default` | 差異軌、停在爭議中 |
-| `annotation/annotation-workspace`（`#role-reviewer`、`#state-review-decision`） | `annotation-workspace.html:443`–`:464` 的 11 條 `.review-track` 規則與 `components-showcase.html:658`–`:722` **逐字相同**；`annotation-workspace.config.js:5549` 起算繪，節點帶 `aria-current="step"`（`:5559`） |
+| `annotation/annotation-workspace`（`#role-reviewer`、`#state-review-decision`、`#modal-review-flow`） | `annotation-workspace.html:443`–`:464` 的 11 條 `.review-track` 規則與 `components-showcase.html:658`–`:722` **逐字相同**；`annotation-workspace.config.js:5549` 起算繪，節點帶 `aria-current="step"`（`:5559`） |
 
 b3 已補上並核對（見上表）：那份 verbatim 屬實。

@@ -72,7 +72,7 @@
 | [Accordion](components/accordion.md) | §Accordion | 1 | 2 | 0 | 1 | ✅ b1 完成 |
 | [Progress Bar](components/progress-bar.md) | §Progress Bar | 1 | 1 | 2 | 2 | ✅ b1 完成 |
 | [Metric KPI Tile](components/metric.md) | §Metric KPI Tile | 1 | 2 | 0 | 1 | ✅ b1 完成 |
-| [State Panel](components/state-panel.md) | §State Panel | 4 | 0 | 0 | 0 | ✅ b1 完成 |
+| [State Panel](components/state-panel.md) | §State Panel | 5 | 0 | 0 | 0 | ✅ b1 完成 |
 | [Avatar](components/avatar.md) | §Avatar | 2 | 0 | 0 | 0 | ✅ b1 完成 |
 | [Date Range Picker](components/date-range-picker.md) | 無（`shared/` 自己是來源） | 1 | 1 | 0 | 0 | ✅ b1 完成 |
 
@@ -110,7 +110,7 @@ prototype 註解指名了章節，但 b1 沒有證據；b2 依它們的出貨實
 
 | 元件 | 正典章節（只見於註解） | b1 | b2 | b3 | b4 | 狀態 |
 | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
-| [Card](components/card.md) | §Cards（`pages/dashboard/dashboard.layout.css:171`） | 0 | 3 | 1 | 1 | ✅ b2 完成（#423 抽成 `pages/shared/card.css`，G-41） |
+| [Card](components/card.md) | §Cards（`pages/dashboard/dashboard.layout.css:171`） | 0 | 3 | 2 | 1 | ✅ b2 完成（#423 抽成 `pages/shared/card.css`，G-41） |
 | [Tooltip](components/tooltip.md) | §Tooltip（`pages/task-management/task-config.css:259`） | 0 | 2 | 1 | 0 | ✅ b2 完成；b3 補上審核說明變體 |
 | [Step Indicator](components/step-indicator.md) | §Step Indicator（`assets/tokens.css:21`） | 0 | 1 | 0 | 0 | ✅ b2 完成（**單頁專屬**） |
 
@@ -130,7 +130,8 @@ prototype 的註解另外指名的章節裡，這一個不是元件（b1 原列�
 | `b1-shared-account` | `pages/shared/`、`pages/account/`、`index.html`、`components-showcase.html` | 9 | 43 | ✅ 已完成（交付包 `b1fd43c`） |
 | `b2-admin-dashboard-task` | `pages/admin/`、`pages/dashboard/`、`pages/task-management/` | 6 | 45 | ✅ 已完成（交付包 `eb9a884`） |
 | `b3-annotation-review` | `pages/annotation/` | 2 | 22 | ✅ 已完成（交付包 `eb9a884`） |
-| **`b4-dataset-sweep`** | `pages/dataset/`，以及全站覆蓋複查 | **2** | **32** | ✅ 已完成（交付包 `eb9a884`）；🔁 **重驗**（交付包 `b16b294`，#608） |
+| `b4-dataset-sweep` | `pages/dataset/`，以及全站覆蓋複查 | 2 | 32 | ✅ 已完成（交付包 `eb9a884`）；🔁 重驗（交付包 `b16b294`，#608） |
+| **第十四次重跑** | `b1`～`b4` 畫面自己的檔變了的八個畫面 | **19** | **160** | 🔁 **重驗**（交付包 `503bafa`，#854）；b1 47、b2 54、b3 27、b4 32 個視圖 |
 
 ### b1 的成果
 
@@ -204,6 +205,16 @@ prototype 的註解另外指名的章節裡，這一個不是元件（b1 原列�
 
 差異共 **57 筆**（G-57～G-60 新增）；待決問題都等維護者。#610 在標記清單加了可挑的任務清單與它的空狀態，交付包還沒有視圖，記為 G-61，共 **58 筆**。
 
+### 第十四次重跑後重驗（交付包 `503bafa`，#854）
+
+交付包第十四次重跑（`handoff/coverage.md` §九）把四批都標成應重驗；畫面自己的檔真的變了的只有八個畫面（另兩個只改註解）。這一輪只處理那些，其他元件、畫面與裁定一個字不動。
+
+- **畫面規格更新 12 份**。八份是 prototype 改過的：[`account/login`](pages/account-login.md)（`#sim-no-mail`、`#sim-google-no-account`）、[`account/register`](pages/account-register.md)（`#sim-no-mail` 與說明卡 `.closed-notice`）、[`account/profile`](pages/account-profile.md)（`#sim-no-mail`：「變更」`aria-disabled` 與說明）、[`shared/app-shell`](pages/shared-app-shell.md)（標記作業連結帶 `entry=nav`）、[`dashboard/dashboard`](pages/dashboard-dashboard.md)（行動入口卡的新落點）、[`task-management/task-detail`](pages/task-management-task-detail.md)（#698 的 localStorage 寫回，沒有畫面元素變動）、[`annotation/annotation-list`](pages/annotation-annotation-list.md)（`#param-entry-nav`、`#param-view-empty` 取代原本的「無視圖 ID」兩列）、[`dataset/dataset-analysis-detail`](pages/dataset-dataset-analysis-detail.md)（風險表只剩「調整參與狀態」）。另四份（`admin/role-settings`、`admin/user-management`、`task-management/task-new`、`annotation/annotation-workspace`）是核對時發現：交付包早在第三到第六次重跑就收了 12 個視圖，畫面檔卻還寫「交付包沒有列」，這次補上 ID，元件歸屬照原文不變。
+- **元件規格更新 11 份**，十份只追加「用到它的畫面」列或改視圖數，[State Panel](components/state-panel.md) 另加說明卡變體：[Alert Banner](components/alert-banner.md)、[Auth Card](components/auth-card.md)、[Input](components/input.md)、[Button](components/button.md)、[Card](components/card.md)、[Badge](components/badge.md)、[Progress Bar](components/progress-bar.md)、[Empty State](components/empty-state.md)、[App Shell](components/app-shell.md)、[Review Status Track](components/review-status-track.md)。沒有新增元件（仍 37 份）；註冊頁的說明卡依維護者 2026-11-30 的裁定收回 [State Panel](components/state-panel.md)，記為它的說明卡變體（G-10），所以 State Panel 也追加了 `account/register`。
+- **差異新增 1 筆**：G-69（帳號頁兩個部署設定狀態原型叫不出來），共 **66 筆**（G-01～G-69，扣掉撤回的 G-16、G-32、G-35）。G-10、G-40、G-51、G-60、G-61、G-63 加補記；G-10 的說明卡與 G-69 已由維護者裁定（2026-11-30）；G-61 的交付包缺口已由這次重跑補上。
+- **需複核的既有裁定：無**。G-63（2026-11-26 裁定以規格為準）同樣適用 `#sim-google-no-account`，結論不變。
+- **沒有做的**：規格側自 `b16b294` 以來還有「規格新增、prototype 沒有跟著改」的改動（#551、#619、#623、#196、#719、#614，見 `handoff/coverage.md` §九 第十四次）。維護者 2026-11-30 裁定留作待辦：不在這一輪逐條核對，改在各功能的 Ready gate 對照規格與 prototype 時處理。
+
 ### 全站覆蓋複查
 
 依 [`screen-inventory.md`](screen-inventory.md) 的雙向一致性：
@@ -215,8 +226,9 @@ prototype 的註解另外指名的章節裡，這一個不是元件（b1 原列�
 ### 之後要做的
 
 1. G-01、G-03、G-28、G-33、G-34 已有裁定，不要重開；G-37～G-56 的待決問題等維護者。
-2. 交付包要補的（G-31、G-40、G-51、G-52、G-54、G-61）與畫面要改的（例如 G-53，已由 #423 修正）都不在本 skill 的範圍：前者重跑 `design-handoff`，後者是畫面修正，要走 Ready gate。
-3. prototype 改過之後重跑交付包，再依它點名的批次重驗。
+2. 交付包要補的（G-31；G-40、G-51、G-52 已由 #418 收進交付包，G-40、G-51 的視圖由 #854 寫進畫面檔；G-54 由 #608、G-61 由 #854 補上）與畫面要改的（例如 G-53，已由 #423 修正）都不在本 skill 的範圍：前者重跑 `design-handoff`，後者是畫面修正，要走 Ready gate。
+3. prototype 改過的 PR 合併之後重跑交付包，再依它點名的批次重驗。CI 的 `specs` job 在 `manifest.json` 的 `prototypeTree` 落後時出警告（`scripts/check-handoff-pin.mjs`，不擋合併）。
+4. 規格側的新差異（上一節「沒有做的」）在各功能的 Ready gate 對照時處理。
 
 ## 變更紀錄
 
@@ -231,3 +243,4 @@ prototype 的註解另外指名的章節裡，這一個不是元件（b1 原列�
 | 7 | 2026-11-24 | #608 b1～b3 規格側複核：G-58～G-60；G-45、G-46 加複核紀錄。 |
 | 8 | 2026-11-25 | #610：標記清單畫面規格登記可挑的任務清單與空狀態、`#state-no-task` 的條件排除 `entry=nav`；G-61；行號對齊。 |
 | 9 | 2026-11-27 | #720：新增 Brand Mark、Theme Toggle 兩份元件（共 37 份）；Language Toggle 補上 `shared/app-shell` 並改「程式實作」；App Shell 的「程式實作」寫 `components/app-shell/`；五個帳號頁與 `shared/app-shell` 的畫面規格列出新元件；G-66。 |
+| 10 | 2026-11-30 | #854：依交付包 `503bafa`（第十四次重跑）重驗八個 prototype 改過的畫面；補上 12 個舊視圖與 6 個新視圖的 ID；11 份元件追加使用畫面（State Panel 加說明卡變體）；G-69；G-10、G-40、G-51、G-60、G-61、G-63 補記；`navigation.mdx` 補兩個 `sim_*` 參數；screen-inventory 重新生成（160 個視圖）。 |

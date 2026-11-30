@@ -1,5 +1,5 @@
-# Lite-tier orchestration: migrate, backend, redis, worker and frontend, with the
-# database in a file on a named volume (ADR-003 D7; system-design D1, D3). Copy .env.example to
+# Lite-tier orchestration: migrate, backend, redis, worker, scheduler and frontend,
+# with the database in a file on a named volume (ADR-003 D7; system-design D1, D3). Copy .env.example to
 # .env and `docker compose up --build --wait --wait-timeout 300` then needs no
 # further arguments.
 #
@@ -145,6 +145,44 @@ services:
     # (ADR-008 D10; architecture.mdx §部署與維運).
     stop_grace_period: 330s
 
+  # The daily scheduler: Celery beat on the backend image (ADR-008 D11; daily-scheduler
+  # design D1, D2). Exactly one per deployment - no replicas, and no other service runs
+  # beat or `worker -B` - so a scaled worker never triggers a daily job twice. It only
+  # publishes to Redis: no database, mail or sign-in settings. Its beat state (each
+  # job's last run) lives on its own named volume, so a restart after a missed
+  # trigger time catches up once. Beat connects to Redis at its first publish after
+  # starting; if that first connection fails, beat exits and Docker restarts it
+  # (unless-stopped). A publish that fails after the connection exists is only
+  # logged: that job is skipped for the day and runs again the next day.
+  scheduler:
+    <<: *backend-image
+    command: ["celery", "-A", "app.worker", "beat", "--schedule", "/app/beat/celerybeat-schedule"]
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      REDIS_URL: redis://redis:6379
+      # The UTC trigger time of every daily job; empty means 18:00. Passed to this
+      # service only.
+      DAILY_JOBS_UTC_TIME: ${DAILY_JOBS_UTC_TIME:-}
+    volumes:
+      - label-suite-beat:/app/beat
+    healthcheck:
+      # Every beat tick touches this file and beat wakes at least once a minute, so
+      # a file older than 180 seconds means beat is stuck or gone. Healthy says
+      # nothing about whether a daily job succeeded.
+      test:
+        - CMD
+        - python
+        - -c
+        - import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime("/tmp/label-suite-beat.alive") < 180 else 1)
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+
   frontend:
     build:
       # The build context is the repository root, not frontend/: the production
@@ -200,3 +238,6 @@ volumes:
   # directory created by Docker belongs to root, which SQLite cannot write to.
   # Back it up with `docker compose cp` (system-design D3).
   label-suite-data:
+  # The scheduler's beat state only; never shared with the database volume. Losing
+  # it means the next start does not catch up a missed trigger time.
+  label-suite-beat:

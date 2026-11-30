@@ -34,10 +34,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.clock import utc_now
 from app.core.db import Base, UtcDateTime
+from app.core.permissions import SYSTEM_ROLES
 from app.modules.account.schemas import PASSWORD_LINK_PURPOSES
 
 __all__ = [
-    "SYSTEM_ROLES",
     "AccountPasswordResetRequest",
     "AccountPasswordToken",
     "AccountRefreshToken",
@@ -45,13 +45,6 @@ __all__ = [
     "AccountSession",
     "User",
 ]
-
-SYSTEM_ROLES: tuple[str, ...] = ("user", "super_admin")
-"""Allowed values of ``users.role``: platform member and system admin (spec 01-05).
-
-The ``ck_users_role_allowed`` constraint lists the same values; changing one
-without the other needs a new migration.
-"""
 
 
 class User(Base):
@@ -67,6 +60,9 @@ class User(Base):
     __table_args__ = (
         CheckConstraint("length(name) BETWEEN 1 AND 100", name="name_length"),
         CheckConstraint("length(contact_info) <= 255", name="contact_info_length"),
+        # Built from app.core's SYSTEM_ROLES; the text must stay equal to the
+        # migration's literal (tests/unit/test_check_constraints_match_migrations.py),
+        # so reordering or adding a role needs a new migration.
         CheckConstraint(
             "role IN (" + ", ".join(f"'{role}'" for role in SYSTEM_ROLES) + ")",
             name="role_allowed",

@@ -8,6 +8,7 @@
 import { Trans, useTranslation } from "react-i18next";
 
 import { BlockedIdentifier, BlockedScreen } from "@/components/blocked-screen";
+import { DASHBOARD_HREF } from "@/lib/route-paths";
 
 import { GallerySection } from "./gallery-section";
 import {
@@ -21,7 +22,7 @@ import {
 const NAMESPACE = "devGallery";
 
 /** Where every sample's one way back leads. */
-const BACK_TO = "/dashboard/dashboard";
+const BACK_TO = DASHBOARD_HREF;
 
 /** Props of {@link BlockedSampleItem}. */
 interface BlockedSampleItemProps {

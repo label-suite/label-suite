@@ -456,7 +456,7 @@ const deck: Deck = {
       nav: "容器視圖：C4 第二層",
       num: "03",
       eyebrow: "PART 03 · 系統架構",
-      title: "C4 第二層・容器視圖：六個容器，只有 Nginx 對外",
+      title: "C4 第二層・容器視圖：七個容器，只有 Nginx 對外",
       viz: ArchitectureContainerView,
       vizHint: "點容器看關係；切換『資料庫層』看 Lite 與正式部署的差異。",
     },

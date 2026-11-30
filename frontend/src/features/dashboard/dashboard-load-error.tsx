@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useFocusOnMount } from "@/lib/use-focus-on-mount";
 
 import { FOCUS_RING } from "./focus-ring";
-import { useFocusOnMount } from "./use-focus-on-mount";
 
 /** Props of {@link DashboardLoadError}. */
 export interface DashboardLoadErrorProps {

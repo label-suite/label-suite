@@ -1,14 +1,14 @@
 # 覆蓋核對
 
-交付包版本：commit `b16b294b1ea604d0231c5ef6e3dff16bf825f6b9`，prototype tree `ee820973ad42dba66377a64291495a6452d68dd9`。
+交付包版本：commit `503bafa882d6adad6275c6f7554826fdf92f7a14`，prototype tree `ee8c4ec52719b72504e0c92f804d4a7e18ec3c3e`。
 產生依據：[`design-handoff` skill](../../../.claude/skills/design-handoff/SKILL.md) 的步驟 4。工作源頭是 [Issue #248](https://github.com/label-suite/label-suite/issues/248)。
 
-**本次是第十四版**（第十三次重跑）。差異見 §九。
+**本次是第十五版**（第十四次重跑）。差異見 §九。
 
 | 項目 | 數 |
 | :--- | ---: |
 | 條目 | 19（18 個畫面 ＋ 1 個共用外殼） |
-| 視圖 | 154 |
+| 視圖 | 160 |
 | 批次 | 5（`b0` 本 skill 做完，`b1`–`b4` 交給 `design-system-setup`） |
 | 無法重現的視圖 | 3 |
 | 沒有規格可連的視圖 | 2 |
@@ -32,17 +32,28 @@
 
 ## 二、`navigation.mdx` 的 `Inline` 列 vs 展開出來的視圖
 
-`navigation.mdx` 共 **24 列 `Inline`**，分佈在 16 個頁面（`index.html` 與 `components-showcase.html` 沒有）。**每一列都對得到至少一個視圖**——視圖就是從那些列加上掃出來的 URL 參數展開的。
+`navigation.mdx` 共 **25 列 `Inline`**，分佈在 16 個頁面（`index.html` 與 `components-showcase.html` 沒有）。**每一列都對得到至少一個視圖**——視圖就是從那些列加上掃出來的 URL 參數展開的。
 
 這是一個**刻意寬鬆**的斷言：「至少一個」不等於逐項涵蓋。逐列看，`task-detail` 的「設定、抽樣、guideline、run control、成員操作、匯出」整列對到六個分頁、五個設定區段（`#param-section-*`，第二次重跑才補上）與 `state-panel-load-failed`，但「run control、成員操作、匯出」三項仍然沒有各自的視圖——一個 12,501 行、6 個 panel、含日期區間選擇器與分類刪除彈窗的畫面只收 17 個視圖，`modal-`／`toast-` 一個都沒有。`design-system-setup` 在 `b2` 會吃到這個缺口。
 
-視圖數比 `Inline` 列多很多（154 vs 24），因為 `Inline` 把「搜尋／篩選／排序／分頁」這類寫成一列，而 URL 參數掃描把它們拆成可個別重現的狀態。
+視圖數比 `Inline` 列多很多（160 vs 25），因為 `Inline` 把「搜尋／篩選／排序／分頁」這類寫成一列，而 URL 參數掃描把它們拆成可個別重現的狀態。
 
 ### 另一道對照：網址參數契約 vs 掃出來的全集
 
 [PR #398](https://github.com/label-suite/label-suite/pull/398) 把參數寫成契約之後，多了一道機械對照：**`navigation.mdx` §網址參數 宣告的，與逐檔掃 `.get('<名稱>')` 得到的全集，兩個方向都要對得上**。
 
-本次結果（**第三版，兩步掃描**）：**兩個方向各 0 筆。**
+本次結果（**第十四次重跑，兩步掃描**）：**契約有、程式沒有 0 筆；程式有、契約沒有 2 筆**：
+
+| 參數 | 讀它的程式 | 契約現況 |
+| :--- | :--- | :--- |
+| `sim_no_mail` | `login.html:569`、`register.html:656`、`profile.html:1618`（#683、#704） | `navigation.mdx` §網址參數 的 `sim_*` 表與各頁專屬表都沒有 |
+| `sim_google_no_account` | `login.html:578`（#705） | 同上 |
+
+兩個都是 `sim_` 模擬旗標，規格 01-01 §用 Google 帳號登入 也點名了 `?sim_google_no_account=1`，但契約沒有跟上。維護者 2026-11-30 裁定在同一張 PR 補進 `navigation.mdx`（1.3.2：§模擬旗標 `sim_*` 表與 §各頁專屬 的三列帳號頁），交付包因此釘在補完的那個 commit，**兩個方向各 0 筆**。四個視圖已收為 `#sim-no-mail`（login、register、profile）與 `account/login#sim-google-no-account`。
+
+同一期間新增的 `entry`（只認 `nav`）與 `annotation-list` 的 `view`（只認 `empty`）**契約已經有**（#610 同一張單補進 `navigation.mdx`），收為 `annotation/annotation-list#param-entry-nav`、`#param-view-empty`；`navigation.mdx` 新增的那一列 `Inline`（可挑的任務卡或「進入」）對到前者。
+
+第十三次重跑時的結果是兩個方向各 0 筆。
 
 第七次重跑時（第八版）多了一筆：[Issue #422](https://github.com/label-suite/label-suite/issues/422) 在 `dataset-analysis-list.model.js:241` 與 `dataset-analysis-detail.html:1507` 新增 `error`（只認 `1`），**程式有、契約沒有**。建議把它補進 `navigation.mdx` §網址參數 的兩列資料集分析頁（本 skill 不改那份文件）。兩個視圖已收為 `#param-error`。
 
@@ -105,21 +116,21 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 **22 個動態片段全部存在**（6 個 panel ＋ 16 個 partial），路徑是從兩個畫面的路徑對應表讀出來的、不是用檔名猜的。
 `task-detail.html` 自己的註解寫明降級行為：某個 panel 載入失敗時只留下它的佔位符，其餘 panel 仍載入、其他分頁仍可用——已收為 `task-management/task-detail#state-panel-load-failed`。
 
-`manifest.json` 一共指到 **457 個檔案路徑**（`loads` 230、`views[].evidence` 208、`screens[].file` 19），逐一確認存在，**0 筆缺失**。
+`manifest.json` 一共指到 **535 個檔案路徑**（`loads` 275、`views[].evidence` 241、`screens[].file` 19），逐一確認存在，**0 筆缺失**。
 
 > **注入片段的素材路徑是相對於宿主文件寫的，不是相對於片段自己的目錄。** `task-detail.panels/work-log.html:85` 寫 `../../assets/icons/clock.svg`，那個相對路徑只有從 `pages/task-management/` 解得開。本檔第一版用片段自己的目錄當基準，所以 `clock.svg` 與 `file-text.svg`（`annotation-results.html:165`）被靜默丟掉，連帶讓下面那個「全文搜不到」的斷言變成假的。獨立審查抓到，已修。
 
-### 本次抽取沒有碰到的 22 個檔
+### 本次抽取沒有碰到的 27 個檔
 
-`design/prototype` 在版控裡共 119 個檔，本次抽取到 **97 個**。剩下 22 個：
+`design/prototype` 在版控裡共 128 個檔，本次抽取到 **101 個**。剩下 27 個（上一版仍寫 119／22，沒有跟上 #418 在 2026-11-18 新增的圖示；本次重數）：
 
 | 類 | 數 | 檔 |
 | :--- | ---: | :--- |
-| 圖示 | 16 | `assets/icons/` 的 `bar-chart-3`、`bell`、`chevron-right`、`eye-off`、`globe`、`info`、`layout-dashboard`、`lock`、`log-out`、`mail`、`more-horizontal`、`play-circle`、`search`、`settings`、`user`、`x` |
+| 圖示 | 21 | `assets/icons/` 的 `arrow-left`、`bar-chart-3`、`bell`、`chevron-right`、`circle`、`corner-down-right`、`eye-off`、`globe`、`info`、`layout-dashboard`、`lock`、`log-out`、`mail`、`minus`、`more-horizontal`、`pencil`、`play-circle`、`search`、`settings`、`user`、`x` |
 | Logo | 4 | `assets/logo/` 的 `banner`、`icon`、`logo-horizontal`、`social-preview` |
 | 其他 | 2 | `README.md`（說明文件，不被載入）、`assets/analytics.config.example.json`（檔名自己寫著 example） |
 
-**這 20 個素材的檔名在 prototype 的任何 HTML／CSS／JS 裡都搜不到**（逐檔以 basename 全文掃過；`lock.svg` 那一筆命中是 `clock.svg` 的子字串假陽性）。合理的解釋是畫面把 SVG 直接內嵌在 HTML 裡（`annotation-workspace.html` 的 ⓘ 圖示就是內嵌的 `<svg>`），所以 `assets/icons/` 的檔案沒人載入。
+**這 25 個素材的檔名在 prototype 的任何 HTML／CSS／JS 裡都搜不到**（逐檔以 basename 全文掃過；`lock.svg` 那一筆命中是 `clock.svg` 的子字串假陽性）。合理的解釋是畫面把 SVG 直接內嵌在 HTML 裡（`annotation-workspace.html` 的 ⓘ 圖示就是內嵌的 `<svg>`），所以 `assets/icons/` 的檔案沒人載入。
 
 **但這只是抽取的結果，不是「它們沒用」的證明。** 本 skill 不做設計判斷，所以這一條留給 `design-system-setup` 在元件盤點時確認；若確認是死檔，那是 `design-gaps.md` 的材料。
 
@@ -194,7 +205,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 | `#modal-shortcut` | `#shortcutHelpModal` `sidebar.js:2115`，開關在 `:2215` |
 | `#role-super-admin` | `sidebar.js:536` 在不是 `super_admin` 時隱藏 `#navAdminItem` `:628` |
 | `#state-admin-submenu-open` | `sidebar.js:539`–`:541` 的 `System Administration` 子選單：桌機且未收合才展開成兩個連結 |
-| `#state-active-task-type` | `labelsuite.activeTaskType` `sidebar.js:4` 決定標記作業那一項的標籤與 `#roleIndicator` |
+| `#state-active-task-type` | `labelsuite.activeTaskType` `sidebar.js:4` 決定標記作業那一項的標籤與 `#roleIndicator`；那一項的連結另帶 `entry=nav`（`sidebar.js:1970`–`:1972`，#610） |
 | `#state-workspace-tabs` | 頁籤列 `workspace-tab-bar` `sidebar.js:1525`、總覽選單、重開、全部關閉與三種通知；6 個 sessionStorage 鍵 |
 | `#param-ap-stage` | **任務詳情**才讀（`pageKind`，`sidebar.js:763`）：`:770`／`:773` 設 `stageBadge` → `data-stage-badge` `:1253` |
 
@@ -223,7 +234,68 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 ## 九、重跑紀錄
 
-### 第十三次（本版）
+### 第十四次（本版）
+
+上一版釘在 `b16b294`（2026-11-24，#597）。之後 `design/prototype/` 有 17 個 commit、19 個檔（+686／−73 行），出自五張單：[#610](https://github.com/label-suite/label-suite/issues/610)（入口標記與可挑的任務）、[#683](https://github.com/label-suite/label-suite/issues/683)／[#704](https://github.com/label-suite/label-suite/issues/704)（沒有設定寄信服務）、[#705](https://github.com/label-suite/label-suite/issues/705)（Google 沒有對應帳號）、[#698](https://github.com/label-suite/label-suite/issues/698)（任務詳情的編輯寫進 localStorage）。`docs/specs/` 有 134 個 commit、29 個檔；`navigation.mdx` 補了 #610 的入口與 `entry`／`view` 兩個參數，其餘是行號。本次由 [Issue #854](https://github.com/label-suite/label-suite/issues/854) 觸發：這些改動合併時都沒有重跑交付包。
+
+| 欄位 | 第十四版 | 本版 | |
+| :--- | :--- | :--- | :--- |
+| `commit` | `b16b294b1ea6` | `503bafa882d6` | 必然變（`059290e` 是盤點時的 main；`503bafa` 只多了 `navigation.mdx` 的契約補記，prototype 與規格的 tree 相同） |
+| `prototypeTree` | `ee820973ad42` | `ee8c4ec52719` | **變了** |
+| `specsTree` | `efa1a6e2360e` | `7b3fd8043383` | **變了** |
+| `navigationBlob` | `a05f8013a1e7` | `757ed6301986` | **變了**（`annotation-list` 多兩列：行動入口卡的 Incoming 與可挑任務卡的 Inline；§網址參數 補 `entry`、`view`，以及本次補的 `sim_no_mail`、`sim_google_no_account`；其餘四處行號） |
+
+變動的 prototype 檔，依批次：
+
+| 批次 | 檔 | 改了什麼 | 單 |
+| :--- | :--- | :--- | :--- |
+| b1 | `account/login.html` | `?sim_no_mail=1` 隱藏「還沒有帳號？ 前往註冊」整列；`?sim_google_no_account=1` 進頁即顯示錯誤橫幅，訊息換成 Google 專用的一句，輸入後收起並換回一般訊息 | #683、#705 |
+| b1 | `account/register.html` | `?sim_no_mail=1` 收起表單與副標，標題換「目前不開放自行註冊」，改顯示說明卡 `.closed-notice` 與「回到登入」鈕 | #683 |
+| b1 | `account/profile.html` | `?sim_no_mail=1` 讓「變更」鈕 `aria-disabled`、點了不開表單，並顯示 `#emailNoMailHint` 說明 | #704 |
+| b1 | `shared/sidebar.js` | 「標記作業」連結帶 `entry=nav`（+6 行，之後的行號全部下移 6） | #610 |
+| b2 | `dashboard/dashboard.js` | 行動入口卡「開始標記／開始審核」改走 `openActionEntry()`，導向 `annotation-list.html?entry=nav&role=<角色>&view=empty`，不再直接開第一個任務 | #610 |
+| b2 | `task-management/task-detail.html`、`task-detail.data.js`、`task-list.data.js` | 設定各區段的儲存與成員異動寫進 `labelsuite.trialRunState` 的同一筆紀錄，重新整理後還在；審核員說明另存 `labelsuite.taskReviewerGuidelineEdits`。**沒有新增或改動任何畫面元素** | #698 |
+| b2 | `task-management/task-list.html` | 只改一行註解（規格 03-01 第 5 條已由 #434 改好） | #610 |
+| b3 | `annotation/annotation-list.html` | 不帶任務、帶 `entry=nav` 時列出可挑的任務卡 `#taskPicker`（`.list-item.task-picker-card`、角色徽章 `.badge-role-annotator`／`-reviewer`、「進入」鈕、進度條）；再加 `view=empty` 顯示空狀態 `#taskPickerEmpty`；頁首副標換「選一個任務，查看它的資料清單。」 | #610 |
+| b4 | `dataset/dataset-analysis-detail.html` 與 7 個 `quality-*.html` | 風險表的「審核標記」鈕整個拿掉，只留「調整參與狀態」；分類型風險表的動作鍵 `classificationActionReview` 改成 `classificationActionAdjust` | #610 |
+| b4 | `dataset/dataset-analysis-list.model.js` | 只改一行註解的 PRD 行號 | #610 |
+
+| 類 | 數 | 內容 |
+| :--- | ---: | :--- |
+| 新增 | 6 | `account/login#sim-no-mail`、`account/login#sim-google-no-account`、`account/register#sim-no-mail`、`account/profile#sim-no-mail`、`annotation/annotation-list#param-entry-nav`、`annotation/annotation-list#param-view-empty` |
+| 移除 | 0 | |
+| 改寫 | 17 | 內容改寫 2：`annotation/annotation-list#state-no-task`（限定成不帶 `entry=nav` 的深連結）、`dashboard/dashboard#param-scenario-user`（補上行動入口卡的新落點）。只換行號 15：`shared/app-shell` 8 個（`sidebar.js` 下移 6）、`dataset/dataset-analysis-detail` 3 個、`annotation/annotation-list` 2 個、`account/login#state-submitting`、`task-management/task-detail#role-annotator`；新行號逐一以內容比對過（舊版那一行的文字在新檔裡的位置），ID 不變 |
+| `loads` 欄 | 0 | 沒有新增或移除載入的檔 |
+| `params` 欄 | 4 個畫面 | `account/login` ＋`sim_no_mail`、`sim_google_no_account`；`account/register`、`account/profile` ＋`sim_no_mail`；`annotation/annotation-list` ＋`entry`、`view`。`sim_no_mail` 與 `sim_google_no_account` 原本契約沒有，同一張 PR 已補上，見 §二 |
+| `entry` 欄 | 2 | `account/login` 補「註冊頁說明卡的回到登入」；`annotation/annotation-list` 補行動入口卡與 `entry=nav` |
+| 受影響（prototype，畫面自己的檔變了） | 10 個畫面 | `account/login`、`account/register`、`account/profile`、`shared/app-shell`、`dashboard/dashboard`、`task-management/task-detail`、`task-management/task-list`、`annotation/annotation-list`、`dataset/dataset-analysis-detail`、`dataset/dataset-analysis-list` |
+| 受影響（依 `evidence` 規則） | 128／160 | `navigation.mdx` 是多數視圖的 `evidence`，它一改就全點到；上一列才是畫面真的變了的範圍 |
+| 受影響（規格） | 158／160 | 只有 `components-showcase` 與 `index` 沒有 `spec`。**所有 `spec` 錨點仍然解得到，沒有一個被改名或刪掉**（以 `scripts/check-specs.mjs` 的 `slug()` 逐一核對） |
+
+規格這一側的改動依性質分：
+
+| 性質 | 單 | 頁 |
+| :--- | :--- | :--- |
+| 每頁補 Scenario ID（驗收標準表加一欄），不改條文 | #820 | 全部 20 頁 |
+| 依使用者任務重排章節，不改規則 | #640–#646 | 01-04、01-05、02-01、03-01、03-02、03-03、04-01 |
+| **與本次 prototype 改動同一件事** | #576／#610、#683、#704、#705 | 01-01、01-02、01-04、01-05、02-01、04-01、05-02、07-01 |
+| **規格新增、prototype 沒有跟著改** | #551（任務邀請、被擋的導向）、#619（04-02 爭議與仲裁的第三個出口）、#623（03-03 匯出的最終答案出處與排除清單）、#196（01-05 登入狀態保留 13 個月）、#719（01-01 S4 角色變更不撤銷登入）、#614（05-02 Partial overlap 標題） | 03-01、03-02、03-03、04-02、05-02、01-01、01-05、07-03 |
+| 重畫業務流程圖 | #849 | 01-02、01-03、07-02、模組 07 |
+
+「規格新增、prototype 沒有跟著改」那一類是 prototype 與規格的新差異。維護者 2026-11-30 裁定：留作待辦，不在本次逐條核對，改在各功能的 Ready gate 對照規格與 prototype 時處理。
+
+### 應重驗的批次（第十四次）
+
+| 批次 | 畫面自己的檔變了 | 新增視圖 | 受影響視圖（規格） | 判斷 |
+| :--- | :--- | ---: | ---: | :--- |
+| `b1-shared-account` | `account/login`、`account/register`、`account/profile`、`shared/app-shell` | 4 | 45／47 | **應重驗**：三個帳號頁多了沒有寄信服務與 Google 沒有對應帳號的狀態（新元件候選：註冊頁說明卡）；外殼只多一個連結參數 |
+| `b2-admin-dashboard-task` | `dashboard/dashboard`、`task-management/task-detail`、`task-management/task-list` | 0 | 54／54 | **應重驗**：儀表板行動入口卡的落點變了；任務詳情只多了 localStorage 寫回，沒有畫面元素變動；任務清單只改註解 |
+| `b3-annotation-review` | `annotation/annotation-list` | 2 | 27／27 | **應重驗**：新增可挑的任務卡清單與它的空狀態（約 230 行），是這次最大的畫面變動 |
+| `b4-dataset-sweep` | `dataset/dataset-analysis-detail`、`dataset/dataset-analysis-list` | 0 | 32／32 | **應重驗**：品質監控風險表的動作鈕少一顆；分析列表只改註解 |
+
+**四批都要重驗，但只有上表第二欄那些畫面的輸入真的變了。** `design-system-setup` 本次只重建那些畫面與它們用到的元件；第二欄以外的畫面只核對規格錨點（已全數解得到），規格那一側的新差異照上一節的分類進 `design-gaps.md`。
+
+### 第十三次
 
 上一版釘在 `387482b`。之後 [Issue #473](https://github.com/label-suite/label-suite/issues/473)（`9464627`）把「參考值」改成「參考線」；同一段期間 [Issue #435](https://github.com/label-suite/label-suite/issues/435) 的三個 commit（`9cd74bf`、`d8c0a05`、`b74390d`）也改了同一頁，所以**變動的不只是用詞**。`docs/specs/` 有 61 個 commit（各模組的 Logic Flow #545–#558、#434 的裁定、#551 的管理端入口與不可能狀態），`navigation.mdx` 只改了兩列的四個行號引用。
 

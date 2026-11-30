@@ -70,7 +70,7 @@ export function subscribeWorkspaceTabs(listener: () => void): () => void {
 }
 
 /** The current snapshot, re-rendering on every change. */
-export function useWorkspaceTabs(): WorkspaceTabsSnapshot {
+export function useWorkspaceTabsSnapshot(): WorkspaceTabsSnapshot {
   return useSyncExternalStore(subscribeWorkspaceTabs, getWorkspaceTabsSnapshot);
 }
 

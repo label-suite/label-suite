@@ -3,20 +3,19 @@
  * 顯示哪一種版面). A pure function, so the priority rules are checked by unit
  * tests even where the browser cannot reach a layout yet.
  */
-
-/** A role a person can hold inside a task. */
-type TaskRoleName = "annotator" | "reviewer" | "project_leader";
+import type { TaskRole } from "@/lib/task-roles";
 
 /**
- * The slice of the task-role source this function reads. It is declared here
- * rather than imported from features/app-shell, because features may not import
- * each other (frontend-agent-rules F1); the page passes the source's state, which
- * satisfies this shape structurally.
+ * The slice of the task-role source this function reads. The role type comes
+ * from lib/task-roles; the state shape is still declared here rather than
+ * imported from features/app-shell, because features may not import each other
+ * (frontend-agent-rules F1). The page passes the source's state, which satisfies
+ * this shape structurally.
  */
 export type DashboardTaskRoleState =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "ready"; answer: { heldRoles: ReadonlySet<TaskRoleName> } };
+  | { status: "ready"; answer: { heldRoles: ReadonlySet<TaskRole> } };
 
 /** The one layout the page draws. */
 export type DashboardView =

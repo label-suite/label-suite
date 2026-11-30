@@ -5,6 +5,7 @@
  * tab or closed entry whose URL is not a same-site path (Hard Rule 9).
  */
 import type { NavKey } from "@/components/app-shell/types";
+import { isRecord } from "@/lib/type-guards";
 
 import { chipTones, readIdentity } from "./declaration";
 import { NAV_KEYS } from "../route-declaration";
@@ -63,10 +64,6 @@ export function serializeWorkspaceTabs(state: WorkspaceTabsState, ownerId: strin
     activeId: state.activeId,
     recentlyClosed,
   });
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isText(value: unknown): value is string {
