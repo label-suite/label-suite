@@ -27,4 +27,8 @@ describe("readRouteDeclaration", () => {
   it("is null when no route declares a known navKey", () => {
     expect(readRouteDeclaration([null, { navKey: "tasks" }, "dashboard", {}])).toBeNull();
   });
+
+  it("treats a handle that is an array as no declaration", () => {
+    expect(readRouteDeclaration([[]])).toBeNull();
+  });
 });

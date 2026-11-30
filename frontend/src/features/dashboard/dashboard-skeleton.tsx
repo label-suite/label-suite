@@ -3,8 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-
-import { useFocusOnMount } from "./use-focus-on-mount";
+import { useFocusOnMount } from "@/lib/use-focus-on-mount";
 
 /** Props of {@link DashboardSkeleton}. */
 export interface DashboardSkeletonProps {

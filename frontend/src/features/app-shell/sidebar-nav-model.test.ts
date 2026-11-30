@@ -6,13 +6,15 @@
  */
 import { describe, expect, it } from "vitest";
 
+import type { TaskRole } from "@/lib/task-roles";
+
 import {
   ANNOTATION_HREF,
   buildSidebarNav,
   type SidebarNavInput,
   type SidebarNavModel,
 } from "./sidebar-nav-model";
-import type { TaskRole, TaskRoleAnswer } from "./task-role-source";
+import type { TaskRoleAnswer } from "./task-role-source";
 
 function answer(held: readonly TaskRole[], current: TaskRole | null = null): TaskRoleAnswer {
   return { heldRoles: new Set(held), currentTaskRole: current };

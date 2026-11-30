@@ -7,10 +7,12 @@
  */
 import { useSyncExternalStore } from "react";
 
+import type { ToastVariant } from "@/components/ui/toast";
+
 /** A notice to show. */
 export interface ToastRequest {
   /** Toast variant; it sets the colours and how long it stays. */
-  variant: "success" | "info" | "warning" | "error";
+  variant: ToastVariant;
   /** The message text, already translated. */
   message: string;
 }

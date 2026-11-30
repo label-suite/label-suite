@@ -18,7 +18,7 @@ import {
   type SidebarNavModel,
 } from "@/features/app-shell";
 import { useSessionState, useSignOut } from "@/features/auth";
-import { DASHBOARD_HREF } from "@/lib/route-paths";
+import { DASHBOARD_HREF, PROFILE_HREF } from "@/lib/route-paths";
 
 import { useSessionCheckOnArrival } from "./session-check";
 import { useWorkspaceTabs } from "./workspace-tabs/use-workspace-tabs";
@@ -110,7 +110,7 @@ export function AppShellLayout() {
       navItems={model.items}
       onNavClick={onNavClick}
       brandHref={DASHBOARD_HREF}
-      profileHref="/account/profile"
+      profileHref={PROFILE_HREF}
       user={{
         name: signedInUser.name,
         email: signedInUser.email,

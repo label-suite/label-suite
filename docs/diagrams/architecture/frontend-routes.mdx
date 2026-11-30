@@ -145,7 +145,7 @@ frontend/
    │  └─ ui/                shadcn/ui 原語，匯出 variant 陣列
    ├─ api/                  mutator.ts（唯一出口）、session-refresh.ts、ApiError、外層判定、錯誤分類、config
    │  └─ generated/         Orval 產物，禁止手改
-   ├─ lib/                  i18n、theme（外觀偏好）、date（day.js 唯一入口）、abort、utils、route-paths（全站共用的路由位址）
+   ├─ lib/                  i18n、theme（外觀偏好）、date（day.js 唯一入口）、abort、utils、route-paths（全站共用的路由位址）、task-roles（任務角色）、type-guards（物件型別守衛）、use-focus-on-mount（掛載時取焦）
    ├─ styles/               theme.css：shadcn 變數對到 tokens.css 的變數名
    └─ test/                 Vitest setup、MSW server、外層 fixture
 ```
@@ -156,7 +156,7 @@ frontend/
 | `features/` | 一個功能一個資料夾，對外只從 `index.ts` 匯出 | 會送請求，或有自己的狀態轉換 |
 | `components/`（`ui/` 以外） | 共用元件：用到它的產品畫面分屬一個以上 feature 的設計系統元件，不認識業務 | 依 `docs/development/rules/frontend-agent-rules.mdx` 的 F5，由 `scripts/check-component-reuse.mjs` 檢查 |
 | `components/ui/` | 沒有業務的原語 | 換一個頁面也照樣能用 |
-| `api/`、`lib/` | 全站共用的基礎建設；`lib/route-paths` 是側欄與儀表板共用的路由位址（儀表板、任務清單、標記清單，與帶入口標記和選用角色的標記入口連結，不帶任務或任務類型） | 不 import `pages/`、`features/` |
+| `api/`、`lib/` | 全站共用的基礎建設。`lib/route-paths` 是登入後共用的路由位址：儀表板、任務清單、標記清單、資料集分析、使用者管理、角色設定、個人設定，與帶入口標記和選用角色的標記入口連結（不帶任務或任務類型），以及可進標記清單的兩個入口角色（標記員、審核員）；`lib/task-roles` 是三個任務角色的值與型別，依後端權限矩陣的欄序，只放值不放判斷；`lib/type-guards` 的 `isRecord` 把未定型別的值收窄成物件（排除陣列）；`lib/use-focus-on-mount` 只在掛載當下依參數決定是否取焦，儀表板各區塊與無權限、找不到的整頁畫面共用 | 不 import `pages/`、`features/` |
 
 ### 單一 HTTP 邊界
 
@@ -288,3 +288,4 @@ frontend/
 | 2026-11-29 | 落地頁依實作補上四種結果、「重試」與連結值的長度條件；`features/auth/` 加 `StatePanel`（success、error 兩種變體）與共用的 `OneTimeLinkUnusablePanel`；註冊頁的前端檢查加密碼長度上限（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)的「登入相關頁面的行為」）；理由是一次性連結的頁面共用同一句「連結無法使用」，而前端放行後端會擋的密碼只會變成「平台暫時沒有回應」 | — | [#723](https://github.com/label-suite/label-suite/issues/723) |
 | 2026-11-29 | 加上忘記密碼的申請頁 `/account/forgot-password` 與用一次性連結設定密碼的頁面 `/account/reset-password`，兩頁都包在 `PublicOnlyRoute`，功能元件放 `features/auth/`；路徑常數加 `RESET_PASSWORD_PATH` 並匯出 `RESET_REQUEST_PATH`；一次性連結的重試橫幅改由呼叫端傳入句子，落地頁與重設頁共用（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)、[§已知限制](#已知限制)；兩頁、兩個路徑常數與共用的重試橫幅都已依實作校正）；理由是規格 01-03 定了兩頁，而已登入的人開這兩頁要直接前往儀表板、連結不被使用 | `/account/forgot-password` 與 `/account/reset-password` 經「其他路徑」回到 `/` | [#724](https://github.com/label-suite/label-suite/issues/724) |
 | 2026-11-29 | 登入後外殼加上工作頁籤：頁籤列、總覽選單、空狀態與單一提示畫在 `components/app-shell/`，狀態、同一性與淘汰規則、快捷鍵在 `features/app-shell/`，只存在瀏覽器分頁的 `sessionStorage`、登入狀態結束即清空；頁面種類由各路由在 `handle` 宣告；原語加 `popover`、`toast`；開發模式加經過守門、畫在外殼裡的 `/dev/tabs` 夾具頁（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)、[§目錄](#目錄)、[§元件展示頁](#元件展示頁)、[§已知限制](#已知限制)）；理由是規格 07-02 要每個登入後頁面都有頁籤列，而正式頁面只有儀表板，驗收需要能開出各種頁面種類的夾具 | 開發用頁面一律不經守門；外殼只有側欄 | [#725](https://github.com/label-suite/label-suite/issues/725) |
+| 2026-11-30 | `lib/route-paths` 收下資料集分析、使用者管理、角色設定、個人設定四個位址與兩值的入口角色清單；`lib/` 加 `task-roles`、`type-guards`、`use-focus-on-mount`，取代各 feature 與共用元件裡的副本（[§目錄](#目錄)）；理由是同一個值或同一段邏輯只該有一份，而共用的東西依 F1 只能往下放，詳見 [frontend-agent-rules F1](../../development/rules/frontend-agent-rules.mdx#f1-分層與允許的-import) | 四個位址寫在側欄模型、任務角色在三處各宣告一次、`isRecord` 五份且兩種語意、取焦在儀表板與整頁畫面各寫一份 | [#852](https://github.com/label-suite/label-suite/issues/852) |

@@ -3,6 +3,7 @@
  * share moves down to lib/). Paths and the shape of their query strings only;
  * no business rule decides here who may follow them.
  */
+import type { TaskRole } from "./task-roles";
 
 /** The dashboard, the signed-in landing page (07-shared X1). */
 export const DASHBOARD_HREF = "/dashboard/dashboard";
@@ -10,11 +11,33 @@ export const DASHBOARD_HREF = "/dashboard/dashboard";
 /** The task list (07-shared X2). */
 export const TASK_LIST_HREF = "/task-management/task-list";
 
+/** The dataset analysis list, the sidebar's dataset analysis target (07-01 §導覽項目與可見性). */
+export const DATASET_ANALYSIS_LIST_HREF = "/dataset/dataset-analysis-list";
+
+/** User management, the System Administration item's own target and first submenu entry. */
+export const USER_MANAGEMENT_HREF = "/admin/user-management";
+
+/** Role settings, the System Administration submenu's second entry. */
+export const ROLE_SETTINGS_HREF = "/admin/role-settings";
+
+/** The signed-in person's profile settings. */
+export const PROFILE_HREF = "/account/profile";
+
 /** The annotation module's entry page, without a query string. */
 export const ANNOTATION_LIST_PATH = "/annotation/annotation-list";
 
+/**
+ * The task roles an entry into the annotation list may name. A project leader
+ * handles exceptions from the task list instead (07-01 Q15, Q18). `satisfies`
+ * makes dropping a role from TASK_ROLES fail to compile here.
+ */
+export const ANNOTATION_ENTRY_ROLES = [
+  "annotator",
+  "reviewer",
+] as const satisfies readonly TaskRole[];
+
 /** The task role an entry into the annotation list may name. */
-export type AnnotationEntryRole = "annotator" | "reviewer";
+export type AnnotationEntryRole = (typeof ANNOTATION_ENTRY_ROLES)[number];
 
 /**
  * The link into the annotation list (spec 04-01 §路由上下文與回退): the entry

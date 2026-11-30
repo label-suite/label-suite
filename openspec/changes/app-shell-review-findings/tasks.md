@@ -6,7 +6,7 @@
 
 ## 1. 前端整理（路由位址、任務角色、型別守衛、同名 hook、掛載取焦）
 
-- [ ] 1.1 在 `frontend/src/lib/route-paths.ts` 新增 `DATASET_ANALYSIS_LIST_HREF`、`USER_MANAGEMENT_HREF`、`ROLE_SETTINGS_HREF`、`PROFILE_HREF`，字面與目前 `features/app-shell/sidebar-nav-model.ts` 的四個本地常數相同。三個產品程式使用端與一支測試跟著改：
+- [x] 1.1 在 `frontend/src/lib/route-paths.ts` 新增 `DATASET_ANALYSIS_LIST_HREF`、`USER_MANAGEMENT_HREF`、`ROLE_SETTINGS_HREF`、`PROFILE_HREF`，字面與目前 `features/app-shell/sidebar-nav-model.ts` 的四個本地常數相同。三個產品程式使用端與一支測試跟著改：
   - `features/app-shell/sidebar-nav-model.ts` 刪掉四個本地常數，改匯入共用常數；`ANNOTATION_HREF` 留在原處。
   - `app/app-shell-layout.tsx` 的 `profileHref` 改用 `PROFILE_HREF`。
   - `pages/dev-gallery/blocked-section.tsx` 寫死的 `"/dashboard/dashboard"` 改用既有的 `DASHBOARD_HREF`。
@@ -24,7 +24,7 @@
   - `pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。不要在 worktree 跑 `notecraftapp build`，它會污染共用的 `~/.notecraft` 快取；文件站建置以 CI 的 `docs-site` job 為準。
   - 依據：design D1、D9；clarification Q7、P3。[@frontend-developer]
 
-- [ ] 1.2 新增 `frontend/src/lib/task-roles.ts`，內容為 `TASK_ROLES = ["project_leader", "reviewer", "annotator"] as const` 與 `TaskRole`，只放值與型別，並寫 `lib/task-roles.test.ts`，驗值與順序。使用端跟著改：
+- [x] 1.2 新增 `frontend/src/lib/task-roles.ts`，內容為 `TASK_ROLES = ["project_leader", "reviewer", "annotator"] as const` 與 `TaskRole`，只放值與型別，並寫 `lib/task-roles.test.ts`，驗值與順序。使用端跟著改：
   - `features/app-shell/task-role-source.ts` 刪掉第 19 行的本地宣告，改從 `@/lib/task-roles` 匯入，不再轉出；`features/app-shell/index.ts` 拿掉 `type TaskRole`。
   - `features/app-shell/sidebar-nav-model.ts` 與 `sidebar-nav-model.test.ts` 的 `TaskRole` 改從 `@/lib/task-roles` 匯入（`TaskRoleAnswer` 仍從 `./task-role-source` 匯入）。
   - `features/dashboard/dashboard-view.ts` 刪掉 `TaskRoleName` 改匯入，第 10–14 行原本寫「因 F1 而複製」的註解，改成「型別取自 `lib/task-roles`，狀態形狀仍在本地宣告」。
@@ -34,7 +34,7 @@
 
   驗證：上述測試與 `pnpm --filter frontend typecheck` 通過；`frontend/src`（不含 `api/generated`）在 `lib/task-roles.ts` 以外，沒有由任務角色名稱（`project_leader`、`reviewer`、`annotator`）組成的字串字面聯集型別。`features/dashboard/action-entry-section.tsx` 的 `key: "leader" | "annotator" | "reviewer"` 是行動入口卡的鍵，不是任務角色，不在此列（design D2；clarification Q5）。[@frontend-developer]
 
-- [ ] 1.3 新增 `frontend/src/lib/type-guards.ts`，`isRecord` 排除陣列。以下各處刪掉自己的副本改匯入它：
+- [x] 1.3 新增 `frontend/src/lib/type-guards.ts`，`isRecord` 排除陣列。以下各處刪掉自己的副本改匯入它：
   - `features/app-shell/route-declaration.ts`、`shortcut-registry.ts`、`workspace-tabs/serialization.ts`、`workspace-tabs/declaration.ts`、`api/envelope.ts`
   - 測試檔 `features/app-shell/workspace-tabs/store.test.ts`、`lib/i18n/locales.test.ts`
 
@@ -42,14 +42,14 @@
 
   驗證：新測試與上述模組既有的測試原封通過；全 repo 搜 `isRecord` 的函式宣告，只剩 `lib/type-guards.ts`（design D5；clarification Q6）。[@frontend-developer]
 
-- [ ] 1.4 改名與改用既有型別：
+- [x] 1.4 改名與改用既有型別：
   - `features/app-shell/workspace-tabs/store.ts` 的 `useWorkspaceTabs` 改名為 `useWorkspaceTabsSnapshot`，`features/app-shell/index.ts` 同步。
   - `app/workspace-tabs/use-workspace-tabs.ts` 拿掉 `as useWorkspaceTabsSnapshot` 別名，它自己的 `useWorkspaceTabs` 不改。
   - `features/app-shell/toast-store.ts` 的 `ToastRequest.variant` 改用 `import type { ToastVariant } from "@/components/ui/toast"`。
 
   驗證：workspace-tabs 的 store 測試與 `components/ui/toast.test.tsx` 原封通過；`pnpm --filter frontend typecheck` 通過（design D7）。[@frontend-developer]
 
-- [ ] 1.5 把 `features/dashboard/use-focus-on-mount.ts` 搬到 `frontend/src/lib/use-focus-on-mount.ts`，語意維持只在掛載當下讀 `enabled`，原檔刪除。使用端跟著改：
+- [x] 1.5 把 `features/dashboard/use-focus-on-mount.ts` 搬到 `frontend/src/lib/use-focus-on-mount.ts`，語意維持只在掛載當下讀 `enabled`，原檔刪除。使用端跟著改：
   - `features/dashboard` 四個區塊元件（`action-entry-section.tsx`、`dashboard-skeleton.tsx`、`platform-user-stats.tsx`、`dashboard-load-error.tsx`）改匯入 `@/lib/use-focus-on-mount`。
   - `components/blocked-screen.tsx` 的 `useRef` 加 `useEffect` 換成 `useFocusOnMount<HTMLHeadingElement>(focusOnMount)`。
 
@@ -57,7 +57,7 @@
 
   驗證：新測試通過；儀表板四個區塊的焦點測試與 `components/blocked-screen.test.tsx`（「moves focus to the title on arrival」「leaves focus where it was when focusOnMount is false」）原封通過（design D6；clarification Q6）。[@frontend-developer]
 
-- [ ] 1.6 跑整組的前端檢查：`pnpm --filter frontend lint`（含 boundaries）、`pnpm --filter frontend typecheck`、`pnpm --filter frontend test`、`pnpm --filter frontend build`、`node scripts/check-component-reuse.mjs .`。另外跑契約漂移指令：`pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated && test -z "$(git status --porcelain -- frontend/src/api/generated)"`，必須沒有差異。全數通過後提交這一組（`system-design.md` §行為不變的證據（前端））。[@frontend-developer]
+- [x] 1.6 跑整組的前端檢查：`pnpm --filter frontend lint`（含 boundaries）、`pnpm --filter frontend typecheck`、`pnpm --filter frontend test`、`pnpm --filter frontend build`、`node scripts/check-component-reuse.mjs .`。另外跑契約漂移指令：`pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated && test -z "$(git status --porcelain -- frontend/src/api/generated)"`，必須沒有差異。全數通過後提交這一組（`system-design.md` §行為不變的證據（前端））。[@frontend-developer]
 
 ## 2. 後端常數改由 core 推導
 
