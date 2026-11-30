@@ -17,13 +17,13 @@
 | `#state-conflict` | 開兩個分頁，兩邊都進編輯；先在一邊儲存，再到另一邊儲存（`saveMatrix`，`:1360`，比對 `localStorage` 版本） | [Alert Banner](../components/alert-banner.md)（`.conflict-banner`，`:288`，含「重新載入」）、[Toast](../components/toast.md)（error）。儲存鈕停用 |
 | `#toast-saved` | 編輯後儲存成功 | [Toast](../components/toast.md)（本頁自己的 `.toast*`，`:199`；容器 `:880`） |
 
-交付包沒有列、但畫面上找得到的狀態（都可重現，只登記）：
+下面三個狀態原本交付包沒有列（交付包之後的重跑已收為視圖，第十四次重跑核對時補上 ID，#854）：
 
 | 狀態 | 怎麼走到 | 用到的元件 |
 | :--- | :--- | :--- |
-| 稽核紀錄抽屜 | 點「稽核紀錄」 | `.audit-drawer`（`shared/audit-drawer.css:4`–`:30`，見下）、[Modal](../components/modal.md) 的 `.modal-close`（`shared/audit-drawer.js:43`）、[Empty State](../components/empty-state.md)（`empty-state-compact`，`shared/audit-drawer.js:51`） |
-| 離開確認 | 編輯中按「取消」或切走（`:1318`） | [Modal](../components/modal.md)（`#dirtyModal`，`:858`，`role="dialog"`／`aria-modal`）、[Button](../components/button.md)（`.btn-danger`，`:872`） |
-| 已存資料無效 | 本機存的矩陣版本不合法時（`:306`） | [Alert Banner](../components/alert-banner.md) |
+| `#modal-audit-log` | 點「操作紀錄」鈕（`#auditLogBtn`），`openAuditDrawer()` 從右側滑出抽屜 | `.audit-drawer`（`shared/audit-drawer.css:4`–`:30`，見下）、[Modal](../components/modal.md) 的 `.modal-close`（`shared/audit-drawer.js:43`）、[Empty State](../components/empty-state.md)（`empty-state-compact`，`shared/audit-drawer.js:51`） |
+| `#modal-dirty` | 編輯中改任一格後按「取消」或切走（`:1318`） | [Modal](../components/modal.md)（`#dirtyModal`，`:858`，`role="dialog"`／`aria-modal`）、[Button](../components/button.md)（`.btn-danger`，`:872`） |
+| `#state-stored-invalid` | `localStorage` 的 `labelsuite.roleSettings.matrix` 不合法時重新整理（`#storedInvalidBanner`，`:306`） | [Alert Banner](../components/alert-banner.md) |
 
 ## 這一頁專屬的
 

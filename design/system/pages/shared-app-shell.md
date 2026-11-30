@@ -1,6 +1,6 @@
 # `shared/app-shell`
 
-> 批次 `b1-shared-account` ｜規格 [`docs/specs/07-shared/01-sidebar.mdx`](../../../docs/specs/07-shared/01-sidebar.mdx) ｜檔案 `design/prototype/pages/shared/sidebar.js`（2630 行）＋ `sidebar.css`（1233 行）｜交付包 commit `b1fd43c`
+> 批次 `b1-shared-account` ｜規格 [`docs/specs/07-shared/01-sidebar.mdx`](../../../docs/specs/07-shared/01-sidebar.mdx) ｜檔案 `design/prototype/pages/shared/sidebar.js`（2637 行）＋ `sidebar.css`（1233 行）｜交付包 commit `b1fd43c`；第十四次重跑後重驗（交付包 `503bafa`，#854）
 
 ## 入口
 
@@ -23,7 +23,7 @@
 | `#state-theme-dark` | 點 `#sidebarThemeToggleBtn`（`sidebar.js:2087`）或 `#mobileThemeToggleBtn`（`:2061`） |
 | `#state-lang-en` | 點 `#langToggle`（`:2053`）或 `#mobileLangToggle`（`:2057`） |
 | `#state-user-chip` | `#userAvatar`（`:2104`）、`#userName`、`#roleIndicator`（`:2107`） |
-| `#state-active-task-type` | 改 `labelsuite.activeTaskType`（`:4`） |
+| `#state-active-task-type` | 改 `labelsuite.activeTaskType`（`:4`）。「標記作業」那一項的連結另帶 `entry=nav`（`:1970`–`:1972`，#610），標記清單據此分辨站內點進來與深連結，見 `annotation/annotation-list#param-entry-nav`；視覺沒有變 |
 | `#state-workspace-tabs` | 開過兩個以上工作頁（`workspaceTabBar`，`:1524`） |
 | `#state-logout` | 點 `#logoutBtn`（`:2110`）或 `#mobileLogoutBtn`（`:2071`）：一次清掉 7 個 storage 鍵 |
 | `#param-ap-stage` | 任務詳情的網址加 `?ap_stage=r1`／`official`（`:763`，只在 `pageKind === 'task-detail'` 生效） |

@@ -917,6 +917,21 @@ describe("scenario coverage in CI (#820)", () => {
     assert.ok(tests < input, "the regression tests must run before --check-input");
     assert.ok(flows < input, "--check-input must run after the flow check");
   });
+
+  test("specs checks the handoff pin against HEAD^1, after its regression tests (#854)", () => {
+    const tests = requireStep("specs", /node --test scripts\/tests\/check-handoff-pin\.test\.mjs/);
+    const check = requireStep("specs", /\bnode scripts\/check-handoff-pin\.mjs\b/);
+    assert.match(
+      job("specs").steps[check].run,
+      /^node scripts\/check-handoff-pin\.mjs --base HEAD\^1$/,
+    );
+    assert.ok(tests < check, "the regression tests must run before the pin check");
+    assert.equal(
+      job("specs")["continue-on-error"],
+      undefined,
+      "a broken manifest must still fail the job",
+    );
+  });
 });
 
 describe("C2: the workflow reruns when a label is added or removed", () => {

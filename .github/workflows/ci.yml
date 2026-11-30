@@ -353,6 +353,19 @@ jobs:
       - name: Check that new screens reuse the design-system components
         run: node scripts/check-component-reuse.mjs
 
+      - name: Handoff pin checker regression tests
+        run: node --test scripts/tests/check-handoff-pin.test.mjs
+
+      # The trigger for rerunning design-handoff (#854). Warns, never blocks:
+      # when the manifest's source.prototypeTree is not the tree of
+      # design/prototype/ on the merge commit, it prints a ::warning:: saying
+      # whether this pull request caused the drift (rerun the handoff once it
+      # merges) or an earlier merge did. Only an unreadable manifest or
+      # prototype tree fails the step. HEAD^1 is the base tip the merge commit
+      # sits on, so it is also the merge base.
+      - name: Check the design handoff pins the current prototype
+        run: node scripts/check-handoff-pin.mjs --base HEAD^1
+
   # The two backend jobs, frontend, coverage and e2e share the `code` condition
   # from `changes` (frontend and e2e widen it with their own paths), so a
   # docs-only pull request skips them; GitHub reports a job skipped by its `if`

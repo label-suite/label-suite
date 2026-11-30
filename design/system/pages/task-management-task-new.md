@@ -17,10 +17,12 @@
 | `#state-step3` | 進第三步（`step3Panel`，`:395`） | [Step Indicator](../components/step-indicator.md)、[Tooltip](../components/tooltip.md)（`:411`–`:414`）、[Input](../components/input.md) |
 | `#modal-dataset-preview` | 第一步點資料集預覽（`datasetPreviewModal`，`:557`，`.modal-xl`） | [Modal](../components/modal.md) |
 | `#modal-leave-confirm` | 填了一半點離開（`leaveModal`，`:533`） | [Modal](../components/modal.md)、[Button](../components/button.md) |
+| `#state-step4` | 第三步按「下一步」（`step4Panel`，`:446`，「標記說明」） | [Step Indicator](../components/step-indicator.md)（`:242`–`:262` 第四格亮起）、[Card](../components/card.md)（`.form-card`，`:447`）、[Button](../components/button.md) |
+| `#modal-taxonomy-delete` | 第二步在階層標籤樹刪除一個有子節點的標籤（`taxonomyDeleteModal`，`:545`，`role="alertdialog"`，`:544` 註明 UXC-10） | [Modal](../components/modal.md)、[Button](../components/button.md) |
 
-**交付包漏了第四步**：畫面有 `step4Panel`（`:446`，「標記說明」），步驟條也畫了四格（`:242`–`:262`），但交付包只有 `#state-step1`～`#state-step3`。照第三步按「下一步」就能到，可重現 → `../design-gaps.md` G-40。不替它取 ID。
+`#state-step4` 與 `#modal-taxonomy-delete` 原本交付包沒有列（`../design-gaps.md` G-40）（交付包之後的重跑已收為視圖，第十四次重跑核對時補上 ID，#854）。
 
-另外找得到但交付包沒有列的：刪除分類確認（`taxonomyDeleteModal`，`:545`，`role="alertdialog"`，`:544` 註明 UXC-10）；頂端錯誤橫幅（`:236`）；操作結果的通知（`showToast`，`:888`）→ [Toast](../components/toast.md)。
+另外找得到但交付包沒有列的：頂端錯誤橫幅 `bannerError`（`:236`；交付包列為無法重現）；操作結果的通知（`showToast`，`:888`）→ [Toast](../components/toast.md)。
 
 ## 這一頁專屬的
 
