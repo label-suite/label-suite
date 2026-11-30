@@ -75,17 +75,27 @@
 
 選擇：
 
-- **既有與新的 HTTP 層測試**：`backend/tests/conftest.py` 的 `app` fixture 與 `backend/tests/integration/conftest.py` 自建 app 的 fixture，一律把 `app.state.login_failure_store` 設成 `tests/support/lockout.py` 的 `FakeLoginFailureStore`（預設可用、依同一套規則模擬兩種 TTL、時間取自注入的假時鐘 `tests/support/clock.py`）。這是必要的：測試設定的 `redis://localhost:6379` 在 CI `backend-postgres` 會連到真的 Redis，計數會跨測試累積而互相鎖住。30 分鐘與 30 天的情境以推進假時鐘驗，不睡眠
+- **既有與新的 HTTP 層測試**：`backend/tests/conftest.py` 的 `app` fixture 與 `backend/tests/integration/conftest.py` 自建 app 的 fixture，一律把 `app.state.login_failure_store` 設成 `tests/support/lockout.py` 的 `FakeLoginFailureStore`（預設可用、依同一套規則模擬兩種 TTL、時間取自注入的假時鐘 `tests/support/clock.py`）。這是必要的：測試設定的 `redis://localhost:6379` 在本機若剛好有 Redis 會連到真的 Redis，計數會跨測試累積而互相鎖住（CI 的兩個後端 job 沒有 Redis，`backend-redis` 的 Redis 開在 6380）。30 分鐘與 30 天的情境以推進假時鐘驗，不睡眠
 - **計數服務不可用**：以 `make_test_settings` 為底、把 `redis_url` 換成一個沒有服務的位址（例如 `redis://127.0.0.1:1`）建 app，不換 store，讓真的 `RedisLoginFailureStore` 走連線被拒那條路（`specs/login-lockout`「計數服務無法使用時放行登入、不計數並留下紀錄」）
-- **Lua 腳本**：`tests/integration/test_login_failure_store_redis.py` 直接以 `TEST_REDIS_URL` 建 `RedisLoginFailureStore`，每個測試用隨機鍵並在結束時刪除；斷言 TTL 數值（約 2592000、1800、被擋時不變），不等 TTL 過期。登記一個 `redis` pytest marker；**沒設 `TEST_REDIS_URL` 時跳過，有設卻連不上時失敗**
+- **Lua 腳本**：`tests/integration/test_login_failure_store_redis.py` 直接以 `TEST_REDIS_URL` 建 `RedisLoginFailureStore`，每個測試用隨機鍵並在結束時刪除；斷言 TTL 數值（約 2592000、1800、被擋時不變），不等 TTL 過期。登記一個 `redis` pytest marker；**沒設 `TEST_REDIS_URL` 時跳過，有設卻連不上時失敗**；CI 由獨立的 `backend-redis` job 以 `-m redis` 執行（D7），`backend-sqlite` 與 `backend-postgres` 以 `-m "not redis"` 排除
 
-這修正 system-design §技術待決 T4 的「`CI=true` 而沒設 `TEST_REDIS_URL` 時失敗」：`backend-sqlite` job 也在 CI 上跑、沒有 Redis，照原寫法會失敗。改由 `backend-postgres` job 設 `TEST_REDIS_URL` 並以既有的「Fail on skipped tests」保證這些測試一定執行；連不上時測試失敗、不跳過，維持 clarification §依授權採用的技術決議 的「CI 連不上時失敗不跳過」。
+這修正 system-design §技術待決 T4 的「`CI=true` 而沒設 `TEST_REDIS_URL` 時失敗」：`backend-sqlite` job 也在 CI 上跑、沒有 Redis，照原寫法會失敗。改由獨立的 `backend-redis` job 設 `TEST_REDIS_URL`，並以同一支跳過檢查（`check-junit-skips.mjs`，任何 skipped 即失敗）保證這些測試一定執行；連不上時測試失敗、不跳過，維持 clarification §依授權採用的技術決議 的「CI 連不上時失敗不跳過」。原計畫把 Redis 放進 `backend-postgres` 會與主規格 `ci-quality-gates`「後端測試不需要佇列服務」及 `scripts/tests/ci-workflow.test.mjs` 衝突，維護者以 clarification Q12 裁定改為獨立 job。
 
-### D7 CI：`backend-postgres` 加 Redis service
+### D7 CI：獨立的 `backend-redis` job
 
-選擇：`.github/workflows/ci.yml` 的 `backend-postgres` job 在 `services` 加 `redis:7-alpine`，埠對應 `6380:6379`（主機 6380）、`redis-cli ping` 健康檢查，在「Test on PostgreSQL」一步的 `env` 加 `TEST_REDIS_URL: redis://localhost:6380/2`（system-design §部署與設定、T4；clarification §交給後續產出 CI 項）。不改 `backend-sqlite` job。本機照同一個埠起 Redis（`docker run --rm -p 6380:6379 redis:7-alpine`）。
+選擇（clarification Q12）：`.github/workflows/ci.yml` 新增 `backend-redis` job，與 `backend-sqlite`、`backend-postgres` 同一個 `needs: changes` 與 `if` 條件（`code` 輸出）：
 
-開在主機 6380 而不是 6379 的理由：測試的預設設定 `make_test_settings` 的 `REDIS_URL` 是 `redis://localhost:6379`，Redis 若開在 6379，沒有換掉 store 的 app（例如 D6 第二種、或日後漏設 fixture 的測試）會連到真的 Redis，計數跨測試累積；開在 6380 讓兩輪測試裡預設位址一律連不上，只有明確讀 `TEST_REDIS_URL` 的 Lua 腳本測試碰得到 Redis。
+- `services` 起 `redis:7-alpine`，埠對應 `6380:6379`、`redis-cli ping` 健康檢查（間隔與重試比照 postgres service）；不起 PostgreSQL，`redis` 標記的測試只用 `TEST_REDIS_URL`
+- 一步 `uv run pytest -m redis --cov=app --cov-branch --junitxml=test-results/junit-redis.xml`，`env` 設 `COVERAGE_FILE: .coverage.redis` 與 `TEST_REDIS_URL: redis://localhost:6380/2`
+- 一步 `node ../scripts/check-junit-skips.mjs test-results/junit-redis.xml`（不帶 `--summary`，任何 skipped 即失敗）；一步上傳 `.coverage.redis`（`include-hidden-files: true`、`if-no-files-found: error`，比照另兩個 job）
+- `backend-sqlite` 與 `backend-postgres` 的 pytest 指令加 `-m "not redis"`，兩者仍不起 Redis（`ci-quality-gates`「後端測試不需要佇列服務」不變、`ci-workflow.test.mjs` 的「the backend test jobs start no Redis and no worker」不變）；`backend-postgres` 的「Fail on skipped tests」因此不會被 redis 測試的跳過觸發
+- `coverage` job 的 `needs` 與 `if` 加 `backend-redis`，下載 `coverage-backend-redis` 並 `coverage combine` 三份資料：兩個既有 job 排除 redis 測試後，`RedisLoginFailureStore` 只剩這個 job 會跑到，不合併覆蓋率基準線會被拉低
+- 本機的 `scripts/check.mjs` 與 CI 同一組指令（`scripts/tests/check.test.mjs` 的 `assertSameAsCi` 強制）：兩輪指令同步加 `-m "not redis"`，新增 `backend-redis` 步驟（`requiresEnv: "TEST_REDIS_URL"`，沒設時印跳過說明，比照 PostgreSQL 步驟）
+- 必要檢查：repo 內沒有必要檢查（required status checks）的清單檔，註冊在 GitHub 的分支保護設定，不在這個 change 的實作範圍；需維護者把 `backend-redis` 加進 `main` 的必要檢查，否則它紅了也不擋合併。`scripts/tests/ci-workflow.test.mjs` 的 `CONDITIONAL_JOBS` 與「coverage 的 `if`」測試是 repo 內唯一列舉這些 job 的地方，同步更新
+
+開在主機 6380 而不是 6379 的理由：測試的預設設定 `make_test_settings` 的 `REDIS_URL` 是 `redis://localhost:6379`，若 Redis 開在 6379，沒有換掉 store 的 app（例如 D6 第二種、或日後漏設 fixture 的測試）會連到真的 Redis，計數跨測試累積；開在 6380 讓預設位址在 `backend-redis` 裡也連不上，只有明確讀 `TEST_REDIS_URL` 的 Lua 腳本測試碰得到 Redis。本機照同一個埠起 Redis（`docker run --rm -p 6380:6379 redis:7-alpine`）。
+
+替代方案：把 Redis 放進 `backend-postgres`，被否決，因為要改掉主規格「兩個後端 job 不起 Redis」，且那條保護的是「寄信與背景工作不靠佇列服務」；獨立 job 讓兩者並存。
 
 ### D8 清除以「結束時刻」的三個比較判斷，不加欄位
 
@@ -132,6 +142,7 @@
 - 01-01-S46、S52、S53 的 Then 是錯誤橫幅的文字，標在前端 `frontend/src/features/auth/login-view.test.tsx`（以 MSW 回 `429 ACCOUNT_LOGIN_LOCKED`）：e2e 沒有 Redis、無法真的鎖住，Vitest 是唯一看得到橫幅的地方（scenario-coverage「測試以 Scenario ID 前綴標出涵蓋的驗收標準」的元件測試例外）；「連續十次」與「與已註冊的一字不差」的後端那一半由 `test_login_lockout.py` 驗（見上一點）
 - 01-05-S39～S41、S43、S44 標在 `test_account_retention.py`；S42 只驗資料面，標 `partial` 不標完整驗證標籤
 - 01-05-S22 與 S03、S04、S05、S10、S29、S30、S32、S33、S35 在既有測試補標（system-analysis §範圍 的檔名對照），補標時確認 Then 每一句都有斷言，缺的補斷言，不改行為
+- 01-05-S31（管理員用大小寫不同的 Email 邀請）、S38（帳號被停用而失效不記成登出）**不在本單**：Given 的觸發事件是管理員邀請與停用帳號，屬規格 06-01，由 #728 交付（system-analysis §範圍「不在本單」同列 S11、S18），現在沒有可呼叫的路徑可驗；與 S13、S14、S21、S15、S19（#727）一樣，`scenario-ledger.json` 不加條目，`check:scenarios` 的 01-05 維持列為沒對到，由 #727、#728 各自的 change 補標籤。S33、S35 的後端邏輯（`fold_email` 與註冊路徑）本單已驗，不能代替 S31 的邀請路徑
 - `scenario-ledger.json`：刪 `01-01-S46` 的 `moved` 那筆；加 `01-05-S42` 的 `{"status": "partial", "issue": 781}`，note 寫明本單驗了時間欄位保留、耗時顯示由 #781 驗（clarification P2、§移出本次的驗收標準）。同一個 ID 若在兩個測試位置都完整驗證，依 scenario-coverage 加一筆 `owner`
 
 ### D16 常駐文件由寫程式的角色校正

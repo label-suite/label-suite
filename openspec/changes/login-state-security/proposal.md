@@ -24,6 +24,7 @@
 ### Modified Capabilities
 
 - `account-login`: 登入頁在被鎖定時於既有錯誤橫幅顯示新的一句（中英各一，不論 Email 有沒有註冊都相同）、`createSession` 多宣告 `429`；`noticeForSignInError` 依 `code` 而非狀態或訊息字串對應
+- `ci-quality-gates`: 新增一條 Requirement「Redis 整合測試在獨立的 backend-redis job 執行」（ADDED，原有「後端測試不需要佇列服務」不改）
 
 `login-session` 不列為修改：多分頁延續（01-05-S22）以現行程式為準，既有 Requirement「多個分頁同時延續不互相踢掉」已寫「兩次都回覆成功」，與改寫後的 01-05 一致；9 條補標的行為都已在既有 Requirement 內，本單只補測試標籤，不改任何 Requirement 的文字。`daily-scheduler`、`trusted-proxy-client-ip` 只被使用，不改。
 
@@ -32,7 +33,7 @@
 - **後端**（`backend/app/modules/account/`）：`PasswordLoginService.login` 在正規化 Email 之後、查帳號之前接 `LoginLockoutService`；新增 `LoginFailureStore`（Redis 實作）、`AccountRetentionService`、`RetentionRepository`、`tasks.py` 四支每日工作與 `DAILY_JOBS` 登記；repository 拆成套件；`core/` 加 `lockout_redis_url()` 與第四把用途金鑰 `TokenKeys.lockout`；`create_app` 建立 `LoginFailureStore`，lifespan 關閉該實例；`errors.py` 加 `LoginLockedError`（`429`）；i18n 加 `account.login_locked` 兩語系。
 - **API**：`createSession` 多回 `429`（`ErrorResponse`）；重新匯出 `backend/openapi.json`、文件站副本與 Orval 產物，與契約同一個 commit。
 - **前端**：`frontend/src/features/auth/notice.ts`、登入頁 `LoginNotice` 由五種變六種（`locked`）、`login.error.locked` 兩語系；不改 `frontend-routes.mdx` 的路由與守門。
-- **CI 與測試**：`.github/workflows/ci.yml` 的 `backend-postgres` job 加 `redis:7-alpine` service 與 `TEST_REDIS_URL`，CI 連不上 Redis 時測試失敗不跳過；`tests/support/lockout.py` 的 `FakeLoginFailureStore`；`scenario-ledger.json` 登記 S42 `partial` 並移交 #781。
+- **CI 與測試**：`.github/workflows/ci.yml` 新增獨立的 `backend-redis` job（`redis:7-alpine`、主機埠 6380、`TEST_REDIS_URL`，只跑 `redis` 標記的測試、任何 skipped 即失敗），`backend-sqlite`、`backend-postgres` 不起 Redis 並排除 `redis` 測試，`coverage` job 合併三份覆蓋率；`scripts/check.mjs` 與 `scripts/tests/` 的兩個測試檔同步；`tests/support/lockout.py` 的 `FakeLoginFailureStore`；`scenario-ledger.json` 登記 S42 `partial` 並移交 #781。
 - **文件**：`backend-developer` 依實作校正 `backend-modules.mdx`、`error-codes.mdx` 與 `data-table-dictionary.mdx`，`frontend-developer` 依實作校正 `frontend-routes.mdx`；`endpoint-authorization.mdx` 不改。`technical-writer` 負責 `docs/development/architecture.mdx` §非同步任務（修正「Redis 分區與 Celery 參數」的 `allkeys-lru` 與「共用實例不設 `maxmemory`」矛盾，改成與 ADR-003 D8 一致：快取範圍只靠每個 key 的 TTL 管）、`backend-agent-rules.mdx` B10 與 ADR-004 D7。
 - **相依**：blocked-by #725、#857（每日排程）、#862（worker 資料庫連線）皆已關閉。被本單依賴的後續：#727、#728（撤銷事件需寫下失效時間，保留期限才能起算）、04-02（需接上引用判定）。
 - **部署**：不新增環境變數與編排檔異動；`pnpm run dev` 與 e2e 不起 Redis，鎖定永遠走放行並記 `WARNING`，列為已知限制。
@@ -44,7 +45,8 @@
 - 規格 04-02 §耗時 第 8、10 條、04-01 §已確認決議 Q18：到期後耗時需要的欄位仍在
 - PRD `docs/specs/00-prd.mdx`：§權限矩陣「01 帳號」列、§跨模組流程
 - ADR-004 D7（鎖定計數放 Redis）、ADR-008 D7 與 D11（保留與每日工作）、ADR-003 D8（Redis 分區）；`backend-agent-rules.mdx` B9；`api-agent-rules.mdx` A5、A7
-- 既有 capability：`account-login`、`login-session`、`daily-scheduler`、`trusted-proxy-client-ip`
+- 既有 capability：`account-login`、`login-session`、`daily-scheduler`、`trusted-proxy-client-ip`、`ci-quality-gates`
+- testing-agent-rules T6；`clarification.md` Q12
 - 上游產出：`system-analysis.md`（待決 #1～#10 與 C1～C4）、`system-design.md`（T2、T4～T7、T9）、`ui-design.md`、`api-contract.md`
 
 ## 待決問題

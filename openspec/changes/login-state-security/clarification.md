@@ -101,6 +101,14 @@
 - **已回修**：#862 已合併；`system-design.md` §依賴 已對齊 `worker_session(self.app)`
 - **日期**：2026-11-30
 
+### Q12. CI 的 Redis 測試放在哪個 job
+
+- **來源**：實作 task 2.2 時發現的衝突：計畫要在 `backend-postgres` 加 Redis，但主規格 `ci-quality-gates`「後端測試不需要佇列服務」規定 `backend-sqlite`、`backend-postgres` 都不起 Redis，`scripts/tests/ci-workflow.test.mjs`「the backend test jobs start no Redis and no worker」也強制
+- **決議**：另開一個 `backend-redis` job，只跑標了 `redis` 的測試、不允許 skipped；兩個既有後端 job 維持不起 Redis，並排除 `redis` 標記的測試。以 spec delta 對 `ci-quality-gates` 新增一條需求，不改原有那條
+- **理由**：原規則保護的是「寄信與背景工作不靠佇列服務」，鎖定的原子計數需要真的 Redis 才驗得到，分開放兩者都成立
+- **已回修**：交 `planner` 回修 design D6／D7、tasks 2.2 與新增 `specs/ci-quality-gates/spec.md`
+- **日期**：2026-11-30
+
 ### 依授權採用的技術決議
 
 維護者授權技術選擇照建議採用（2026-11-30），落點都在 `system-design.md`：
@@ -109,7 +117,7 @@
 - 「仍被引用」做成可注入的 `SessionReferenceChecker`，預設沒有引用；S41 以測試替身驗；S42 見下表（待決 #5）
 - S03、S04、S05、S10、S29、S30、S32、S33、S35 在本單補 ID 標籤並確認 Then 全部驗到（待決 #6）
 - 延續憑證、註冊申請、重設申請也登記成每日工作，共四支（待決 #7 後半）
-- 常駐文件由各實作角色在自己的 task 內依實作校正；CI `backend-postgres` 加 `redis:7-alpine` 與 `TEST_REDIS_URL`，連不上時失敗不跳過；T5、T6、T7、T9 照建議；T2 由 `api-contract.md` 定案（不送 `Retry-After`）
+- 常駐文件由各實作角色在自己的 task 內依實作校正；CI 的 Redis 測試放在獨立的 `backend-redis` job（見 Q12，取代原本「`backend-postgres` 加 Redis」的建議），連不上時失敗不跳過；T5、T6、T7、T9 照建議；T2 由 `api-contract.md` 定案（不送 `Retry-After`）
 
 ## 已修正（P）
 
@@ -122,11 +130,15 @@
 
 ## 移出本次的驗收標準
 
-| 規格頁 | Scenario 名稱                             | 接手 issue |
-| :----- | :---------------------------------------- | :--------- |
-| 01-05  | 清掉個資後耗時照樣算得出來（`01-05-S42`） | `#781`     |
+| 規格頁 | Scenario 名稱                                | 接手 issue |
+| :----- | :------------------------------------------- | :--------- |
+| 01-05  | 清掉個資後耗時照樣算得出來（`01-05-S42`）    | `#781`     |
+| 01-05  | 01-05-S31（管理員用大小寫不同的 Email 邀請） | `#728`     |
+| 01-05  | 01-05-S38（帳號被停用而失效）                | `#728`     |
 
 本單驗到「清掉登入來源資訊後，開始與登出時間仍保留」；「查看用它算出的耗時」要等 04-02 的耗時顯示存在才能驗。耗時寫在規格 04-02 §操作紀錄裡的每一筆事件 › 耗時，那一節屬 #781（04-02（五）查看操作紀錄）；#779 只負責提交時寫入耗時，本文寫明「呈現由 04-02（五）驗」。`scenario-ledger.json` 為 `01-05-S42` 寫一筆 `status: "partial"`、`issue: 781`，note 寫明本單驗了時間欄位保留、耗時顯示由 #781 驗；`ops` 在 #781 本文加入「從 #726 移交的驗收」清單。
+
+S31、S38 從來不在本單範圍（`system-analysis.md` §範圍「不在本單」已列給 #728），但 #728 本文沒有列出它們；為了不讓它們無人負責，照移出處理：`scenario-ledger.json` 各寫一筆 `status: "moved"`、`issue: 728`，`ops` 在 #728 本文加入「從 #726 移交的驗收」清單。（主 session 2026-11-30 依維護者授權照建議處理）
 
 ## 交給後續產出
 
