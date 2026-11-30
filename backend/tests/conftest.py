@@ -36,6 +36,7 @@ from app.core.db import create_engine
 from app.core.log_config import configure_logging, is_repo_handler
 from app.main import create_api_router, create_app
 from tests.probe import probe_router
+from tests.support.lockout import FakeLoginFailureStore
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or None
 
@@ -187,8 +188,13 @@ def make_test_settings(tmp_path: Path) -> Settings:
 
 @pytest.fixture
 def app(tmp_path: Path) -> FastAPI:
-    """Return ``create_app(test settings)`` with the probe router under ``/api/v1``."""
+    """Return ``create_app(test settings)`` with the probe router under ``/api/v1``.
+
+    The sign-in failure store is ``FakeLoginFailureStore``: the default ``REDIS_URL``
+    must never reach a real Redis, where counts would pile up across tests (design D6).
+    """
     application = create_app(make_test_settings(tmp_path))
+    application.state.login_failure_store = FakeLoginFailureStore()
     api = create_api_router()
     api.include_router(probe_router)
     application.include_router(api)

@@ -13,6 +13,7 @@ from app.core.passwords import PasswordHasher
 from app.modules.account.repository import UserRepository
 from app.modules.account.schemas import LoginOptionsData
 from app.modules.account.service.errors import InvalidCredentialsError
+from app.modules.account.service.lockout import LoginLockoutService, get_login_lockout_service
 from app.modules.account.service.session import (
     IssuedSession,
     SessionService,
@@ -34,15 +35,21 @@ class PasswordLoginService:
     Args:
         db: The request's session.
         sessions: Starts the session on success.
+        lockout: Admits or refuses the attempt before the account is looked up.
         hasher: Verifies the password; a default ``PasswordHasher`` when omitted.
     """
 
     def __init__(
-        self, db: AsyncSession, sessions: SessionService, hasher: PasswordHasher | None = None
+        self,
+        db: AsyncSession,
+        sessions: SessionService,
+        lockout: LoginLockoutService,
+        hasher: PasswordHasher | None = None,
     ) -> None:
         self._db = db
         self._users = UserRepository(db)
         self._sessions = sessions
+        self._lockout = lockout
         self._hasher = hasher or PasswordHasher()
 
     async def login(
@@ -51,17 +58,21 @@ class PasswordLoginService:
         """Start a session when the Email and password belong to an account that may sign in.
 
         Every failure costs one full password verification, so timing does not tell an
-        unknown Email from a wrong password. The login-lockout check (#726) will sit
-        after normalising and before the account lookup.
+        unknown Email from a wrong password. The lockout decides first, before the
+        account is looked up, so a locked answer never depends on the account.
 
         Side effects:
-            On success, adds a session and its first refresh token and commits.
+            Counts the attempt in the lockout store before anything else. On success,
+            adds a session and its first refresh token, commits, then clears the count.
 
         Raises:
+            LoginLockedError: This Email and source address are locked; nothing was
+                read or verified.
             InvalidCredentialsError: Unknown Email, Email over 254 characters once
                 normalised, no local password, wrong password, inactive or anonymised
                 account; the same error for all of them.
         """
+        ticket = await self._lockout.admit(email, source.address)
         try:
             normalized = normalize_email(email)
         except EmailTooLongError:
@@ -76,6 +87,7 @@ class PasswordLoginService:
             raise InvalidCredentialsError
         issued = await self._sessions.start(user, source, now)
         await self._db.commit()
+        await self._lockout.succeeded(ticket)
         return issued
 
 
@@ -100,9 +112,10 @@ class LoginOptionsService:
 def get_password_login_service(
     db: Annotated[AsyncSession, Depends(get_db)],
     sessions: Annotated[SessionService, Depends(get_session_service)],
+    lockout: Annotated[LoginLockoutService, Depends(get_login_lockout_service)],
 ) -> PasswordLoginService:
     """FastAPI dependency: a ``PasswordLoginService`` over the request's session."""
-    return PasswordLoginService(db, sessions)
+    return PasswordLoginService(db, sessions, lockout)
 
 
 def get_login_options_service(request: Request) -> LoginOptionsService:

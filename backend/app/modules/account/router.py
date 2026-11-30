@@ -102,7 +102,7 @@ async def get_auth_options(
     return ok(service.get(), request)
 
 
-@router.post("/sessions", status_code=201, responses={401: _ERROR})
+@router.post("/sessions", status_code=201, responses={401: _ERROR, 429: _ERROR})
 async def create_session(
     request: Request,
     response: Response,

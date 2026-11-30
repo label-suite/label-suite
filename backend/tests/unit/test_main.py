@@ -16,6 +16,7 @@ from app.core.middleware import (
     UnhandledExceptionMiddleware,
 )
 from app.main import create_app
+from app.modules.account.repository.login_failures import RedisLoginFailureStore
 from app.modules.account.service import AccountPrincipalLoader
 from app.modules.admin.router import router as admin_router
 from app.modules.admin.service import AdminPermissionMatrixProvider
@@ -112,6 +113,19 @@ def test_the_account_principal_loader_is_wired_into_app_state(tmp_path: Path) ->
     )
 
     assert isinstance(app.state.principal_loader, AccountPrincipalLoader)
+
+
+def test_the_login_failure_store_is_built_without_connecting(tmp_path: Path) -> None:
+    app = create_app(
+        Settings(
+            cors_allowed_origins=["http://localhost:5173"],
+            database_url=None,
+            sqlite_path=tmp_path / "app.db",
+            redis_url="redis://127.0.0.1:1",
+        )
+    )
+
+    assert isinstance(app.state.login_failure_store, RedisLoginFailureStore)
 
 
 def test_the_admin_matrix_provider_is_wired_and_no_membership_reader_is(tmp_path: Path) -> None:
