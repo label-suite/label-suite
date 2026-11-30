@@ -94,7 +94,7 @@ console.log(`${process.argv.length - 1} page(s) unchanged apart from the ID colu
 
 ## 4. 加 ID 欄：02 儀表板（02-01）
 
-- [ ] 4.1 依 `spec-writing` 改 `docs/specs/02-dashboard/01-dashboard.mdx`，做法同 3.1。驗證：加欄比對命令對這一頁以 0 結束；`pnpm check:specs`、`pnpm check:specs --base origin/main`、`pnpm check:flows`、`pnpm check:scenarios --check-input` 以 0 結束 [@technical-writer]
+- [x] 4.1 依 `spec-writing` 改 `docs/specs/02-dashboard/01-dashboard.mdx`，做法同 3.1。驗證：加欄比對命令對這一頁以 0 結束；`pnpm check:specs`、`pnpm check:specs --base origin/main`、`pnpm check:flows`、`pnpm check:scenarios --check-input` 以 0 結束 [@technical-writer]
 
 ## 5. 加 ID 欄：03 任務管理（03-01～03-03）
 
