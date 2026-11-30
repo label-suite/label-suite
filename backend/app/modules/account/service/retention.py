@@ -234,6 +234,54 @@ class AccountRetentionService:
 
         return self._in_batches(started, batch)
 
+    def purge_refresh_tokens(self) -> RetentionOutcome:
+        """Delete the refresh tokens of ended sessions; sessions themselves stay.
+
+        Tokens of a revoked session go at once; those of a session that ended naturally
+        go one day after its end. Tokens of active sessions are never touched.
+
+        Side effects:
+            Deletes ``account_refresh_token`` rows, committing after each batch.
+        """
+        started = self._clock()
+        cutoffs = self._policy.token_cutoffs(started)
+        size = self._policy.batch_size
+        return self._in_batches(
+            started,
+            lambda: (
+                self._repository.delete_tokens_of_ended_sessions(
+                    cutoffs.started_before, cutoffs.seen_before, size
+                ),
+                0,
+            ),
+        )
+
+    def purge_registration_requests(self) -> RetentionOutcome:
+        """Delete registration requests expired longer than the retention after expiry.
+
+        Side effects:
+            Deletes ``account_registration_request`` rows, committing after each batch.
+        """
+        started = self._clock()
+        before = self._policy.registration_before(started)
+        size = self._policy.batch_size
+        return self._in_batches(
+            started, lambda: (self._repository.delete_registration_requests(before, size), 0)
+        )
+
+    def purge_password_reset_requests(self) -> RetentionOutcome:
+        """Delete password-reset requests older than the counting window.
+
+        Side effects:
+            Deletes ``account_password_reset_request`` rows, committing after each batch.
+        """
+        started = self._clock()
+        before = self._policy.password_reset_before(started)
+        size = self._policy.batch_size
+        return self._in_batches(
+            started, lambda: (self._repository.delete_password_reset_requests(before, size), 0)
+        )
+
     def _in_batches(
         self, started: datetime, batch: Callable[[], tuple[int, int]]
     ) -> RetentionOutcome:
