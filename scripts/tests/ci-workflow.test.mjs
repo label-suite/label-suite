@@ -446,6 +446,16 @@ describe("C7: changes and compose", () => {
   const LITE_PING = /^docker compose exec -T worker celery -A app\.worker inspect ping\s*$/m;
   const PROD_PING =
     /POSTGRES_PASSWORD="?\$\{?[A-Z_]+\}?"? docker compose -f docker-compose\.prod\.yml exec -T worker celery -A app\.worker inspect ping\s*$/m;
+  // daily-scheduler design D10: each tier proves beat announced itself and that a
+  // manual trigger of the demonstration job reaches the worker within 60 seconds.
+  const LITE_SCHEDULER =
+    /^docker compose logs --no-color scheduler \| grep -F 'scheduler=enabled'\s*$/m;
+  const PROD_SCHEDULER =
+    /POSTGRES_PASSWORD="?\$\{?[A-Z_]+\}?"? docker compose -f docker-compose\.prod\.yml logs --no-color scheduler \| grep -F 'scheduler=enabled'\s*$/m;
+  const LITE_TRIGGER =
+    /^docker compose run --rm --no-deps -T backend python -m app\.scripts\.run_daily_jobs --job daily_heartbeat\s*$/m;
+  const PROD_TRIGGER =
+    /^docker compose -f docker-compose\.prod\.yml run --rm --no-deps -T backend python -m app\.scripts\.run_daily_jobs --job daily_heartbeat\s*$/m;
 
   const stepsOf = () => job("compose").steps;
   const indexes = (pattern) =>
@@ -500,6 +510,8 @@ describe("C7: changes and compose", () => {
       at(LITE_UP),
       at(HEALTH),
       at(LITE_PING),
+      at(LITE_SCHEDULER),
+      at(LITE_TRIGGER),
       indexes(HEADERS)[0],
       at(RESTART),
       at(LITE_STOP),
@@ -508,6 +520,8 @@ describe("C7: changes and compose", () => {
       at(PROD_UP),
       indexes(HEALTH)[1],
       at(PROD_PING),
+      at(PROD_SCHEDULER),
+      at(PROD_TRIGGER),
       indexes(HEADERS)[1],
       at(BROWSER),
       at(PROD_STOP),
@@ -645,6 +659,48 @@ describe("C7: changes and compose", () => {
       assert.equal(ping.length, 1, "exactly one worker ping per tier");
       assert.ok(health < ping[0] && ping[0] < headers && headers < down);
     }
+  });
+
+  test("each tier checks the scheduler and triggers the heartbeat once, between its ping and its headers", () => {
+    const [liteHeaders, prodHeaders] = indexes(HEADERS);
+    for (const [ping, scheduler, trigger, headers] of [
+      [indexes(LITE_PING), indexes(LITE_SCHEDULER), indexes(LITE_TRIGGER), liteHeaders],
+      [indexes(PROD_PING), indexes(PROD_SCHEDULER), indexes(PROD_TRIGGER), prodHeaders],
+    ]) {
+      assert.equal(scheduler.length, 1, "exactly one scheduler check per tier");
+      assert.equal(trigger.length, 1, "exactly one heartbeat trigger per tier");
+      assert.ok(ping[0] < scheduler[0] && scheduler[0] < trigger[0] && trigger[0] < headers);
+      const run = stepsOf()[trigger[0]].run;
+      assert.match(run, /seq 1 60/);
+      assert.match(
+        run,
+        /logs --no-color worker \| grep -qF 'dailyJob=daily_heartbeat outcome=succeeded'/,
+      );
+      assert.match(run, /exit 1\s*$/);
+    }
+    const prodTrigger = stepsOf()[indexes(PROD_TRIGGER)[0]];
+    assert.match(String(prodTrigger.env?.POSTGRES_PASSWORD), /env\.GENERATED_POSTGRES_PASSWORD/);
+    assert.match(String(prodTrigger.env?.AUTH_SECRET), /env\.GENERATED_AUTH_SECRET/);
+  });
+
+  test("the static assertions require one scheduler with the designed structure", () => {
+    // daily-scheduler design D1, D2, D10; spec container-runtime and runtime-config.
+    const run = stepsOf()[indexes(STATIC)[0]].run;
+    assert.match(run, /\.services\.scheduler\.image == \.services\.backend\.image/);
+    assert.match(run, /index\("beat"\)/);
+    assert.match(run, /\(\.services\.scheduler\.depends_on \| keys\) == \["redis"\]/);
+    assert.match(
+      run,
+      /\(\.services\.scheduler\.environment \| keys\) == \["DAILY_JOBS_UTC_TIME", "LOG_LEVEL", "REDIS_URL"\]/,
+    );
+    assert.match(run, /has\("DAILY_JOBS_UTC_TIME"\)\) \| \.key\] == \["scheduler"\]/);
+    assert.match(run, /\.services\.scheduler\.restart == "unless-stopped"/);
+    assert.match(run, /\.services\.scheduler\.deploy\.replicas == null/);
+    assert.match(run, /\.services\.scheduler\.healthcheck\.interval == "30s"/);
+    assert.match(run, /label-suite-beat\.alive/);
+    assert.match(run, /\. == "-B" or \. == "--beat"/);
+    assert.match(run, /lite:label-suite-beat prod:beat-state/);
+    assert.match(run, /\/app\/beat/);
   });
 
   test("the backend test jobs start no Redis and no worker", () => {
