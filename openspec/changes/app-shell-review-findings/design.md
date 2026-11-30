@@ -55,12 +55,13 @@
 
 既有的 `compare_metadata` 不比對 CHECK 的條件文字，而 `create_all` 建出的測試資料庫會直接用 model 上的文字，所以新增 `backend/tests/unit/test_check_constraints_match_migrations.py`：
 
-- 用 `importlib.util.spec_from_file_location` 載入 admin 那支 migration，取它的 `FIXED_CELLS_CHECK`。
-- `role IN (...)` 與 `role_type IN (...)` 兩句在 migration 裡沒有模組常數，測試裡寫成字面，並註明出處檔名與行號。
-- 斷言三條 CHECK 的 `str(constraint.sqltext)` 逐字相同。
+- 用 `ast` 解析兩支 migration 的原始碼，不 import 它們。找出 `name` 為 `op.f("<約束名>")` 的 `sa.CheckConstraint` 呼叫，取第一個位置參數：字串常數直接用；如果是名稱（`FIXED_CELLS_CHECK`），就找同檔模組層級的賦值，用 `ast.literal_eval` 取值。
+- 三句都從 migration 讀出，測試裡不另寫字面；找不到呼叫時測試失敗。
+- 斷言三條 CHECK 的 `str(constraint.sqltext)` 與讀出的值逐字相同。
 - 另加 `set(SYSTEM_ROLES) == set(get_args(SystemRole))`。
 
-替代方案：在整合測試裡讀資料庫目錄，比對 CHECK 文字。不採用，SQLite 與 PostgreSQL 回傳的正規化文字不一樣，比對規則會比被測的東西還複雜。dba 只在驗證步驟確認 CHECK SQL 沒變，不另開 task，因為資料模型沒有異動。
+替代方案一：`importlib` 載入 migration 模組，只取 `FIXED_CELLS_CHECK`，另兩句在測試裡寫字面。不採用，測試裡的字面是第二份抄本，migration 和它可能各自被改。
+替代方案二：在整合測試裡讀資料庫目錄，比對 CHECK 文字。不採用，SQLite 與 PostgreSQL 回傳的正規化文字不一樣，比對規則會比被測的東西還複雜。dba 只在後端 task 的驗證裡確認 CHECK SQL 沒變，不另開 task，因為資料模型沒有異動。
 
 依據：`system-design.md` §行為不變的證據（後端）。
 
@@ -111,6 +112,7 @@
 - **[風險] 推導讓資料層間接帶入 `fastapi`** → 「Data layer does not import HTTP」契約允許間接匯入；`lint-imports` 已實測 11 條契約全數 KEPT。後端組仍要再跑一次。
 - **[取捨] 07-02-S40 擋不住「不看網址、一律開落點」**，原因是 `/dashboard/dashboard` 本身就是落點 → 依網址判斷的邏輯由 `reconcile-location.test.ts` 覆蓋；acceptance 記錄這項殘留風險（clarification Q3）。
 - **[取捨] 統一取焦語意後，攔阻畫面在參數中途改變時不再取焦** → 目前沒有呼叫端會這樣用；D6 的單元測試讓這個語意變成明文。
+- **[風險] 07-02-S64 的 ledger 豁免記在 #777，但三張接手 issue 中，最後落地的那張才補測試** → #777、#763、#782 中，不是接手者卻先關閉的那張，要在自己的 PR 裡把 `scenario-ledger.json` 中 07-02-S64 的 `issue` 改指向一張還開著的。否則豁免會變成 `EXPIRED`。
 - **[風險] 27 列移交以後，對照報告是否還有 `UNMATCHED`** → ledger 已寫入 `status: "moved"`（clarification「移出本次的驗收標準」）。ledger 只在接手 issue 開著時有效；接手 issue 補上測試時，要移除對應的 ledger 筆。
 
 ## Migration Plan

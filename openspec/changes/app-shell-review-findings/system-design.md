@@ -112,8 +112,8 @@ classDiagram
 
 既有測試擋不住「條件文字變了」：兩支整合測試的 `test_migration_matches_the_models` 用 Alembic `compare_metadata`，它**不比對 CHECK 的條件文字**。而 `tests/unit/test_session_service.py`、`test_principal_loader.py` 用 `Base.metadata.create_all` 建表，model 的 CHECK 文字會直接進到那些測試的資料庫。所以要補一支**單元測試**：
 
-- 以 `importlib.util.spec_from_file_location` 載入兩支 migration 檔（模組層級只 `from alembic import op`，不呼叫 `op` 就不需要 Alembic context），取它們的凍結字面：admin 那支的 `FIXED_CELLS_CHECK`；`role IN (...)` 與 `role_type IN (...)` 兩句在 migration 裡是寫在呼叫裡的字串，沒有模組常數，所以那兩句在測試裡寫成字面並註明出處行號
-- 斷言 `User.__table__`、`AdminRolePermission.__table__` 上三條 CHECK 的 `str(constraint.sqltext)` 與上面三個值逐字相同
+- 以 `ast` 解析兩支 migration 檔的原始碼（不 import、不需要 Alembic context），找出 `name` 為 `op.f("<約束名>")` 的 `sa.CheckConstraint` 呼叫，取它的第一個位置參數：是字串常數就直接用（`ck_users_role_allowed`、`ck_admin_role_permission_role_type_allowed`），是名稱就找同檔模組層級的同名賦值、以 `ast.literal_eval` 取值（`ck_admin_role_permission_fixed_cells` 的 `FIXED_CELLS_CHECK`）。三句都從 migration 讀出，測試裡不另寫字面；找不到那個呼叫時測試失敗
+- 斷言 `User.__table__`、`AdminRolePermission.__table__` 上三條 CHECK 的 `str(constraint.sqltext)` 與從 migration 讀出的三個值逐字相同
 - 另加一條：`set(SYSTEM_ROLES) == set(get_args(SystemRole))`，讓 core 裡「型別」與「有序清單」兩份不會一邊多一邊少（`test_permission_registry.py` 第 177 行只比對清單字面）
 - 既有的回歸：`role-permission-matrix` 的「平台成員的系統管理類格寫不成開」「系統管理員的系統管理類格寫不成關」「檢視儀表板的格寫不成關」「非固定格可以改」、`database-migration` 的「角色種類只能是系統或任務」、`test_account_schema.py` 的 `test_role_outside_the_allowed_values_is_rejected`，在 SQLite 與 PostgreSQL 兩層都要照舊通過
 
