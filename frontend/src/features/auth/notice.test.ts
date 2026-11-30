@@ -56,6 +56,19 @@ describe("noticeForSignInError", () => {
     expect(noticeForSignInError(httpError(422, "VALIDATION_FAILED"))).toBe("unavailable");
     expect(noticeForSignInError(new Error("x"))).toBe("unavailable");
   });
+
+  it("picks the locked sentence by the error code", () => {
+    expect(noticeForSignInError(httpError(429, "ACCOUNT_LOGIN_LOCKED"))).toBe("locked");
+  });
+
+  it.each([
+    [httpError(429, "RATE_LIMITED")],
+    [httpError(429, "SOMETHING_ELSE")],
+    [httpError(500, "INTERNAL_ERROR")],
+    [httpError(503, "DATABASE_UNAVAILABLE")],
+  ])("keeps the retry sentence for %s", (error) => {
+    expect(noticeForSignInError(error)).toBe("unavailable");
+  });
 });
 
 describe("noticeKey", () => {
