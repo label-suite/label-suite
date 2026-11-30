@@ -1,9 +1,11 @@
-"""Database engine, request sessions and the declarative base (ADR-003 D7).
+"""Database engines, request sessions and the declarative base (ADR-003 D7).
 
-The engine is built from ``DatabaseSettings`` so the API and Alembic derive the
-URL through the same code (backend-agent-rules B10). The application creates
-the engine and the sessionmaker in its lifespan and keeps them on ``app.state``;
-nothing here is a module-level global (backend-agent-rules B3).
+The engines are built from ``DatabaseSettings`` so the API, the worker and Alembic
+derive the URL through the same code (backend-agent-rules B10): ``create_engine``
+gives the API its async engine, ``create_sync_engine`` gives the worker its sync one.
+The application creates the async engine and the sessionmaker in its lifespan and keeps
+them on ``app.state``; the worker's ``WorkerDatabase`` holds the sync engine. Nothing
+here is a module-level global (backend-agent-rules B3).
 
 Transactions belong to the service layer: ``get_db`` opens one session per
 request and rolls back on an exception, but never commits (backend-agent-rules B4).
@@ -14,7 +16,8 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import Request
-from sqlalchemy import DateTime, MetaData, event
+from sqlalchemy import DateTime, Engine, MetaData, event
+from sqlalchemy import create_engine as create_sqlalchemy_engine
 from sqlalchemy.engine import Dialect
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -30,10 +33,12 @@ from app.core.config import DatabaseSettings
 __all__ = [
     "NAMING_CONVENTION",
     "POSTGRES_CONNECT_TIMEOUT_SECONDS",
+    "SQLITE_BUSY_TIMEOUT_SECONDS",
     "Base",
     "UtcDateTime",
     "create_engine",
     "create_sessionmaker",
+    "create_sync_engine",
     "get_db",
 ]
 
@@ -51,9 +56,17 @@ rebuilds a table (backend-agent-rules B6).
 """
 
 POSTGRES_CONNECT_TIMEOUT_SECONDS = 5
-"""Seconds asyncpg waits for a connection before failing.
+"""Seconds asyncpg (API) and psycopg2 (worker) wait for a connection before failing.
 
 The health check also bounds its whole query by it (``HealthService.check``).
+"""
+
+SQLITE_BUSY_TIMEOUT_SECONDS = 5
+"""Seconds a sync SQLite connection waits for another process's write lock before failing.
+
+It equals the ``sqlite3`` default and is set explicitly so the bound does not rest on it. The
+journal mode is left as the file was created (no WAL), so on the Lite tier a worker write and
+an API write to the same file wait for each other up to this long.
 """
 
 
@@ -135,6 +148,42 @@ def create_engine(settings: DatabaseSettings) -> AsyncEngine:
     return create_async_engine(
         url,
         connect_args={"timeout": POSTGRES_CONNECT_TIMEOUT_SECONDS},
+        pool_pre_ping=True,
+        hide_parameters=True,
+    )
+
+
+def create_sync_engine(
+    settings: DatabaseSettings, *, busy_timeout_seconds: float = SQLITE_BUSY_TIMEOUT_SECONDS
+) -> Engine:
+    """Create the worker's sync engine for the tier that ``settings`` selects.
+
+    The URL is ``settings.sync_database_url()``. Lite tier: creates the parent directory of
+    ``SQLITE_PATH``, waits up to ``busy_timeout_seconds`` for another writer and enables
+    ``PRAGMA foreign_keys`` on every connection, like the async engine; the journal mode is
+    not changed. Production tier (psycopg2): bounds the connection attempt with
+    ``POSTGRES_CONNECT_TIMEOUT_SECONDS`` and pings pooled connections before use. Both tiers
+    set ``hide_parameters`` so bound values never appear in an error or a log.
+
+    Args:
+        settings: The validated database settings.
+        busy_timeout_seconds: Lite tier only: how long a connection waits for another
+            process's write lock; ``SQLITE_BUSY_TIMEOUT_SECONDS`` unless a test bounds it.
+
+    Returns:
+        A new engine; the caller owns it and must ``dispose()`` it. No connection is opened.
+    """
+    url = settings.sync_database_url()
+    if settings.is_lite():
+        settings.sqlite_path.parent.mkdir(parents=True, exist_ok=True)
+        engine = create_sqlalchemy_engine(
+            url, connect_args={"timeout": busy_timeout_seconds}, hide_parameters=True
+        )
+        event.listen(engine, "connect", _enable_sqlite_foreign_keys)
+        return engine
+    return create_sqlalchemy_engine(
+        url,
+        connect_args={"connect_timeout": POSTGRES_CONNECT_TIMEOUT_SECONDS},
         pool_pre_ping=True,
         hide_parameters=True,
     )

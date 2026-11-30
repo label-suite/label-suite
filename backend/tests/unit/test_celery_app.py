@@ -4,18 +4,38 @@ Covers the Celery configuration ``create_celery_app`` builds and spec ``mail-del
 "非 JSON 編碼的工作被拒絕": the serializer settings allow JSON only, and kombu, decoding
 with exactly those settings, refuses a pickle payload. Nothing is sent and no broker is
 needed.
+
+Also covers spec ``worker-database`` on the app side (worker-db-session design D1, D4, D6):
+
+- "不帶資料庫設定的行程建立 Celery app 時不連資料庫"
+- "傳入不是平台建立的 Celery app 時以組裝錯誤拒絕"
+- "第一次使用才建立引擎，之後重用"
+- "worker 行程結束時釋放資料庫連線"
+- "從未使用過資料庫的行程結束，以及重複釋放"
+
+Every database here is a Lite-tier file under ``tmp_path``.
 """
 
 import pickle
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from celery import signals
+from celery import Celery, signals
 from kombu.exceptions import ContentDisallowed
 from kombu.serialization import loads, prepare_accept_content
+from sqlalchemy import text
 
-from app.core.celery_app import QUEUE_DEFAULT, QUEUE_SCORING, create_celery_app
+from app.core.celery_app import (
+    QUEUE_DEFAULT,
+    QUEUE_SCORING,
+    LabelSuiteCelery,
+    create_celery_app,
+    database_of,
+    worker_session,
+)
 from app.core.config import WorkerSettings
+from app.core.worker_db import WorkerDatabase
 
 
 def _settings(tmp_path: Path, **overrides: object) -> WorkerSettings:
@@ -119,3 +139,113 @@ def test_the_app_runs_on_utc_and_beat_wakes_at_least_once_a_minute(tmp_path: Pat
     assert conf.beat_max_loop_interval == 60
     assert not conf.beat_schedule
     assert conf.beat_cron_starting_deadline is None
+
+
+# --- the worker's database (worker-db-session) ------------------------------------------
+
+
+@pytest.fixture
+def lite_app(tmp_path: Path) -> Iterator[LabelSuiteCelery]:
+    """Yield an app on a Lite-tier file in a directory that does not exist yet."""
+    app = create_celery_app(_settings(tmp_path, sqlite_path=tmp_path / "missing" / "lite.db"))
+    try:
+        yield app
+    finally:
+        _database(app).dispose()
+
+
+def _database(app: Celery) -> WorkerDatabase:
+    database = database_of(app)
+    assert database is not None
+    return database
+
+
+def _use(app: Celery) -> None:
+    with worker_session(app) as db:
+        db.execute(text("SELECT 1"))
+
+
+@pytest.mark.parametrize("database_url", [None, "postgresql://u:pw@127.0.0.1:1/x"])
+def test_building_the_app_opens_no_database_and_creates_no_directory(
+    tmp_path: Path, database_url: str | None
+) -> None:
+    sqlite_path = tmp_path / "missing" / "lite.db"
+
+    app = create_celery_app(_settings(tmp_path, database_url=database_url, sqlite_path=sqlite_path))
+
+    assert isinstance(database_of(app), WorkerDatabase)
+    assert _database(app).engine is None
+    assert not sqlite_path.parent.exists()
+
+
+def test_another_celery_app_has_no_database_and_worker_session_refuses_it() -> None:
+    other = Celery("other", set_as_current=False)
+
+    assert database_of(other) is None
+    with pytest.raises(RuntimeError, match="create_celery_app"), worker_session(other):
+        pytest.fail("worker_session must not yield for a foreign app")
+
+
+def test_the_first_worker_session_builds_the_engine_and_later_ones_reuse_it(
+    lite_app: LabelSuiteCelery,
+) -> None:
+    assert _database(lite_app).engine is None
+
+    with worker_session(lite_app) as first:
+        first.execute(text("SELECT 1"))
+    engine = _database(lite_app).engine
+    with worker_session(lite_app) as second:
+        second.execute(text("SELECT 1"))
+
+    assert engine is not None
+    assert _database(lite_app).engine is engine
+    assert first is not second
+    assert engine.pool.checkedout() == 0  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(
+    "signal", [signals.worker_process_shutdown, signals.worker_shutdown], ids=lambda s: s.name
+)
+def test_a_worker_shutdown_signal_releases_the_database(
+    lite_app: LabelSuiteCelery, signal: signals.Signal
+) -> None:
+    _use(lite_app)
+    engine = _database(lite_app).engine
+    assert engine is not None
+
+    signal.send(sender=None)
+
+    assert _database(lite_app).engine is None
+
+
+@pytest.mark.parametrize(
+    "signal", [signals.worker_process_shutdown, signals.worker_shutdown], ids=lambda s: s.name
+)
+def test_a_shutdown_signal_with_nothing_built_does_nothing_even_twice(
+    lite_app: LabelSuiteCelery, tmp_path: Path, signal: signals.Signal
+) -> None:
+    signal.send(sender=None)
+    signal.send(sender=None)
+
+    assert _database(lite_app).engine is None
+    assert not (tmp_path / "missing").exists()
+
+
+def test_building_the_app_twice_leaves_one_disposal_receiver_per_signal(tmp_path: Path) -> None:
+    before = {
+        signal.name: len(signal.receivers or [])
+        for signal in (signals.worker_process_shutdown, signals.worker_shutdown)
+    }
+    first = create_celery_app(_settings(tmp_path))
+    second = create_celery_app(_settings(tmp_path))
+    _use(first)
+    _use(second)
+    try:
+        for signal in (signals.worker_process_shutdown, signals.worker_shutdown):
+            assert len(signal.receivers or []) <= before[signal.name] + 1
+        signals.worker_shutdown.send(sender=None)
+        assert _database(second).engine is None
+        assert _database(first).engine is not None
+    finally:
+        _database(first).dispose()
+        _database(second).dispose()

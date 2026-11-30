@@ -10,7 +10,13 @@ from pathlib import Path
 
 import pytest
 
-from app.core.config import ConfigError, DatabaseSettings, Settings, load_settings
+from app.core.config import (
+    ConfigError,
+    DatabaseSettings,
+    Settings,
+    WorkerSettings,
+    load_settings,
+)
 
 ENV_VARS = (
     "CORS_ALLOWED_ORIGINS",
@@ -484,3 +490,61 @@ def test_database_settings_ignore_the_login_settings(monkeypatch: pytest.MonkeyP
 
     assert "auth_secret" not in DatabaseSettings.model_fields
     assert not hasattr(settings, "google_client_id")
+
+
+# --- the worker's synchronous database URL (worker-db-session design D2) ----------------
+
+
+@pytest.mark.parametrize(
+    ("value", "expected_sync", "expected_async"),
+    [
+        (
+            "postgres://u:p@h:5432/d",
+            "postgresql+psycopg2://u:p@h:5432/d",
+            "postgresql+asyncpg://u:p@h:5432/d",
+        ),
+        (
+            "postgresql://u:p@h:5432/d",
+            "postgresql+psycopg2://u:p@h:5432/d",
+            "postgresql+asyncpg://u:p@h:5432/d",
+        ),
+        (
+            "postgresql+asyncpg://u:p@h:5432/d?application_name=x",
+            "postgresql+psycopg2://u:p@h:5432/d?application_name=x",
+            "postgresql+asyncpg://u:p@h:5432/d?application_name=x",
+        ),
+    ],
+    ids=["postgres", "postgresql", "asyncpg-with-query"],
+)
+@pytest.mark.parametrize("cls", [DatabaseSettings, WorkerSettings])
+def test_sync_database_url_swaps_only_the_driver_for_every_postgresql_scheme(
+    monkeypatch: pytest.MonkeyPatch,
+    cls: type[DatabaseSettings],
+    value: str,
+    expected_sync: str,
+    expected_async: str,
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", value)
+
+    settings = load_settings(cls)
+
+    assert settings.sync_database_url() == expected_sync
+    assert settings.async_database_url() == expected_async
+
+
+@pytest.mark.parametrize("cls", [DatabaseSettings, WorkerSettings, Settings])
+def test_sync_database_url_on_the_lite_tier_is_the_absolute_sqlite_path(
+    monkeypatch: pytest.MonkeyPatch, cls: type[DatabaseSettings]
+) -> None:
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", VALID_ORIGIN)
+    monkeypatch.setenv("SQLITE_PATH", "nested/lite.db")
+
+    settings = load_settings(cls)
+
+    expected_path = (Path.cwd() / "nested" / "lite.db").resolve()
+    assert settings.sync_database_url() == f"sqlite:///{expected_path}"
+    assert settings.async_database_url() == f"sqlite+aiosqlite:///{expected_path}"
+
+
+def test_the_sync_database_url_adds_no_setting() -> None:
+    assert set(DatabaseSettings.model_fields) == {"database_url", "sqlite_path"}
