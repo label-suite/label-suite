@@ -48,4 +48,4 @@ Celery worker 目前沒有任何資料庫 session：唯一的 task（寄信）�
 - `docs/diagrams/architecture/backend-modules.mdx` §已知限制、§決策紀錄
 - #726 `login-state-security` system-design §依賴 R1 至 R4
 
-system-analysis 的 9 題待決問題維護者已於 2026-11-30 授權照建議採用，system-design 已列為定案；system-design 另列的技術待決 T1（asyncpg 專用查詢參數 psycopg2 不認得）待 clarification 確認，非阻擋。
+system-analysis 的 9 題待決問題維護者已於 2026-11-30 授權照建議採用，system-design 已列為定案；system-design 另列的技術待決 T1（asyncpg 專用查詢參數 psycopg2 不認得）已於 clarification Q1 決定。

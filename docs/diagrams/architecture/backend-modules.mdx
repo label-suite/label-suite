@@ -1480,7 +1480,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | `support/mail.py` | 寄信測試共用：`worker_settings` 建每個欄位都明寫的 `WorkerSettings`、`sample_message`；`PublishSpy` 替換 `kombu.Producer.publish`，記下排入的工作而不連 Redis；`ConnectionAttempts` 計算 `kombu.Connection` 真正開連線的次數（eager 的 `apply_async` 會建連線物件但不連線，所以不數物件） |
 | `support/clock.py` | 以假時鐘驅動 beat：`fake_utc_now` 是傳給 `build_beat_schedule` 的 `Clock`，`set_fake_now` 推進它。寫成模組層函式讀模組層狀態，因為 `PersistentScheduler` 每次同步都把 entry 連同 `crontab` 的 `nowfun` pickle 進狀態檔，帶狀態的時鐘物件會被複製。測試以 `LabelSuiteScheduler(app, lazy=True, schedule_filename=<tmp_path 下的檔>)` 加 `setup_schedule()` 逐次 `tick()`，app 的 broker 設 `memory://`（`Scheduler.producer` 會真的連線），以 `PublishSpy` 攔截送出；排程的 task 都要先以 `ignore_result=True` 註冊，否則 Celery 會去 Redis 訂閱結果 |
 | `support/daily_jobs.py` | 代表「某功能登記自己的每日工作」的 task 模組：`probe_job` 寫一行、`failing_job` 一律丟永久錯誤；只在組裝點與指令的子行程測試裡加進 `include` |
-| `support/worker_db.py` | 證明 `worker_session` 的 task：一支以 `worker_session(self.app)` 寫一列並 commit 再讀回，一支寫一列後丟例外；不登記進 `app/worker.py` 的 `TASK_MODULES` 或 `DAILY_JOBS`，測試直接呼叫 task 函式（`DATABASE_URL` 與 eager 不能並存），app 以 `create_celery_app(WorkerSettings(...))` 建立 |
+| `support/worker_db.py` | 證明 `worker_session` 的 task：一支以 `worker_session(self.app)` 寫一列並 commit 再讀回，一支寫一列後丟例外，一支分批 commit；不登記進 `app/worker.py` 的 `TASK_MODULES` 或 `DAILY_JOBS`，測試直接呼叫 task 函式（`DATABASE_URL` 與 eager 不能並存），app 以 `create_celery_app(WorkerSettings(...))` 建立 |
 | `support/google_oidc.py` | `FakeGoogle` 在網路邊界替換 `httpx.AsyncClient.send`，只接 Google 的 token 與金鑰兩個端點：以執行期產生的 RSA 金鑰簽 `id_token`、公開 JWKS，並驗 PKCE；app 用的仍是正式的 `GoogleOidcClient` |
 
 ## 已知限制

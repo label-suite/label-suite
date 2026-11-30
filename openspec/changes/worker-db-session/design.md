@@ -67,7 +67,7 @@
 
 ### D7 PostgreSQL 這一邊的測試直接呼叫 task 函式，不用 eager
 
-選擇：證明用 task 只放 `backend/tests/support/`，不登記到 `app/worker.py`；測試以 `create_celery_app(WorkerSettings(...))` 建 app 並直接呼叫 task 函式，因為 `config.py` 不允許 `CELERY_TASK_ALWAYS_EAGER` 與 `DATABASE_URL` 並存。沿用 `tests/conftest.py` 的 `database_settings` 與 `migrated_engine`（system-design §測試設計；clarification 留痕第 8、9 列）。不新增 CI job：驗證以既有的 `backend-sqlite`、`backend-postgres` 兩個 job 為準，後者已有 `postgres:16` service。
+選擇：證明用 task 只放 `backend/tests/support/`，不登記到 `app/worker.py`；測試以 `create_celery_app(WorkerSettings(...))` 建 app 並直接呼叫 task 函式，因為 `config.py` 不允許 `CELERY_TASK_ALWAYS_EAGER` 與 `DATABASE_URL` 並存。沿用 `tests/conftest.py` 的 `make_test_database_settings(tmp_path)` 與 `migrated_engine`（system-design §測試設計；clarification 留痕第 8、9 列）。不新增 CI job：驗證以既有的 `backend-sqlite`、`backend-postgres` 兩個 job 為準，後者已有 `postgres:16` service。
 
 ### D8 常駐文件分工
 

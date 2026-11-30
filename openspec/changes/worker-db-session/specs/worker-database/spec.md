@@ -41,7 +41,7 @@
 - **THEN** 呼叫端收到的就是那個原例外（型別與訊息不變）
 - **AND** 另開一個 session 查詢，找不到那一列
 - **AND** 該 app 的資料庫連線池被借出的連線數為 0
-- **AND** 沒有任何 log 記錄那個例外
+- **AND** 入口本身不為那個例外寫任何 log（只斷言 `app.` 開頭的 logger；Celery 追蹤器記錄任務失敗不在此限）
 
 #### Scenario: 例外之前已確認的變更保留
 
@@ -135,8 +135,9 @@ Lite 層的同步連線 SHALL 在每條新連線上啟用外鍵約束，行為�
 #### Scenario: SQLite 同步連線啟用外鍵並設有界的等鎖時間
 
 - **WHEN** 在 Lite 層經 `worker_session(self.app)` 查詢 `PRAGMA foreign_keys`、`PRAGMA busy_timeout` 與 `PRAGMA journal_mode`
-- **THEN** `foreign_keys` 為 `1`，`busy_timeout` 為 `5000`，`journal_mode` 與資料庫檔建立時的預設相同（不是 `wal`）
+- **THEN** `foreign_keys` 為 `1`，`busy_timeout` 為 `5000`（等於驅動預設值，系統明確寫入而非依賴預設），`journal_mode` 與資料庫檔建立時的預設相同（不是 `wal`）
 - **AND** 寫入一列違反外鍵的資料並 commit 時以完整性錯誤失敗
+- **AND** 將等鎖秒數常數改為 `1` 後重新建立連線，`PRAGMA busy_timeout` 為 `1000`（斷言隨實作改變，不會在未明確設定時也通過）
 
 #### Scenario: Lite 層 worker 與 API 同時寫入同一個 SQLite 檔
 
