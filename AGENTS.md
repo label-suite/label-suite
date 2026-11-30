@@ -21,7 +21,7 @@ Every change follows the same four steps:
 
 1. **Open an issue before implementing.** The issue lists every work item as a checkbox.
 2. **Split large work into parent and child issues.** The parent's Issue Type is `Epic`; children are `Task`, `Bug`, or `Feature`. The parent lists its children and links them as GitHub sub-issues. Do not add words like "parent" to the title — the `Epic` type and the progress badge identify it.
-3. **Tick every item when it is done.** Go back to the issue and check each item off, and do the same for the PR's Test Plan. An unchecked item means the work is not finished.
+3. **Tick every item when it is done.** Go back to the issue and check each item off, and do the same for the PR's Test Plan. An unchecked item means the work is not finished. When a child issue is done, also tick its item in the parent Epic's body.
 4. **Close the issue only after the PR is merged.** The PR body says `Closes #N`.
 
 ### Issue types and titles
