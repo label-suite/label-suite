@@ -245,6 +245,18 @@ ID 是 `design-system-setup` 重跑時比對「哪些東西受影響」的鍵，
 
 重跑的差異寫進 `coverage.md` 的「本次重跑」一節，連同應重驗的批次清單——`design-system-setup` 讀的就是這一節。
 
+### 什麼時候一定要重跑：CI 的觸發點
+
+改到 `design/prototype/` 的 pull request，**要在同一張 PR 裡重跑本 skill**，再依它標的應重驗批次跑 `design-system-setup`。CI 的 `specs` job 會跑 `node scripts/check-handoff-pin.mjs --base HEAD^1`（[Issue #854](https://github.com/label-suite/label-suite/issues/854)，維護者 2026-11-30 選定）：
+
+| 情況 | 結果 |
+| :--- | :--- |
+| `manifest.json` 的 `source.prototypeTree` 等於合併後 `design/prototype/` 的 tree | 通過 |
+| 不相等，而且這張 PR 改了 `design/prototype/` 或 `manifest.json` | **失敗**：重跑交付包，讓 `source` 釘到這一版 |
+| 不相等，但這張 PR 兩者都沒改（落後是更早的合併留下的） | 只出警告、不擋：不讓無關的 PR 背別人的債，但警告會一直出現到有人重跑 |
+
+本機在提交前可以先跑 `node scripts/check-handoff-pin.mjs --base origin/main`。**只改 `prototypeTree` 讓檢查通過、不真的重跑，等於把交付包釘在沒有盤點過的版本上**，違反鐵律 2。
+
 ### 步驟 7：回報
 
 ```markdown
