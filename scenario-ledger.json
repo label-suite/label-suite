@@ -279,6 +279,18 @@
       "status": "partial",
       "issue": 781,
       "note": "This change verifies the data side in test_account_retention.py: a scrubbed session keeps its start and logout times and gains no purged state. Showing the duration computed from them belongs to the 04-02 duration display, verified by #781."
+    },
+    {
+      "id": "01-05-S31",
+      "status": "moved",
+      "issue": 728,
+      "note": "規格 06-01：管理員用大小寫不同的 Email 邀請，由 #728 接手"
+    },
+    {
+      "id": "01-05-S38",
+      "status": "moved",
+      "issue": 728,
+      "note": "規格 06-01：帳號被停用而失效，由 #728 接手"
     }
   ]
 }
