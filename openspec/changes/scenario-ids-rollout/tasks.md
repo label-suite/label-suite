@@ -90,7 +90,7 @@ console.log(`${process.argv.length - 1} page(s) unchanged apart from the ID colu
 
 ## 3. 加 ID 欄：01 帳號（01-02～01-05）
 
-- [ ] 3.1 依 `spec-writing` 改 `docs/specs/01-account/02-register.mdx`、`03-reset-password.mdx`、`04-profile.mdx`、`05-login-state.mdx`：§驗收標準 表頭改成 `| ID | Scenario | Given | When | Then |`，依現有列序回填 `NN-NN-S01` 起；更新 `updatedAt`；§變更紀錄 加一列，照 01-01 的 #820 那一列寫「表格最前面加一欄 ID，N 列依現有列序從 1 起填號；只增不重排……Scenario、Given、When、Then 的文字一字未改」、依據「無新決議，條文一字未改」，不列任何 ID 或 ID 範圍（T3；design D5）。驗證：加欄比對命令對這四頁印 `4 page(s) unchanged apart from the ID column`；`pnpm check:specs`、`pnpm check:specs --base origin/main`、`pnpm check:flows`、`pnpm check:scenarios --check-input` 以 0 結束 [@technical-writer]
+- [x] 3.1 依 `spec-writing` 改 `docs/specs/01-account/02-register.mdx`、`03-reset-password.mdx`、`04-profile.mdx`、`05-login-state.mdx`：§驗收標準 表頭改成 `| ID | Scenario | Given | When | Then |`，依現有列序回填 `NN-NN-S01` 起；更新 `updatedAt`；§變更紀錄 加一列，照 01-01 的 #820 那一列寫「表格最前面加一欄 ID，N 列依現有列序從 1 起填號；只增不重排……Scenario、Given、When、Then 的文字一字未改」、依據「無新決議，條文一字未改」，不列任何 ID 或 ID 範圍（T3；design D5）。驗證：加欄比對命令對這四頁印 `4 page(s) unchanged apart from the ID column`；`pnpm check:specs`、`pnpm check:specs --base origin/main`、`pnpm check:flows`、`pnpm check:scenarios --check-input` 以 0 結束 [@technical-writer]
 
 ## 4. 加 ID 欄：02 儀表板（02-01）
 
