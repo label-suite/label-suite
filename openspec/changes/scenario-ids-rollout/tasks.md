@@ -114,7 +114,7 @@ console.log(`${process.argv.length - 1} page(s) unchanged apart from the ID colu
 
 ## 9. 加 ID 欄：07 共用（07-01～07-04）
 
-- [ ] 9.1 依 `spec-writing` 改 `docs/specs/07-shared/01-sidebar.mdx`、`02-workspace-tabs.mdx`、`03-denied-and-not-found.mdx`、`04-notification-events.mdx`，做法同 3.1。驗證：加欄比對命令對這四頁以 0 結束；`pnpm check:specs`、`pnpm check:specs --base origin/main`、`pnpm check:flows`、`pnpm check:scenarios --check-input` 以 0 結束；`pnpm check:scenarios --offline` 有 20 行摘要（`specs/scenario-coverage`「推出後已定案的規格頁都有 ID 欄」「推出後對照報告涵蓋全部 20 頁且不擋 CI」） [@technical-writer]
+- [x] 9.1 依 `spec-writing` 改 `docs/specs/07-shared/01-sidebar.mdx`、`02-workspace-tabs.mdx`、`03-denied-and-not-found.mdx`、`04-notification-events.mdx`，做法同 3.1。驗證：加欄比對命令對這四頁以 0 結束；`pnpm check:specs`、`pnpm check:specs --base origin/main`、`pnpm check:flows`、`pnpm check:scenarios --check-input` 以 0 結束；`pnpm check:scenarios --offline` 有 20 行摘要（`specs/scenario-coverage`「推出後已定案的規格頁都有 ID 欄」「推出後對照報告涵蓋全部 20 頁且不擋 CI」） [@technical-writer]
 
 ## 10. 回填前綴：01 帳號（01-02、01-03、01-05，加 01-04 的零星）
 
