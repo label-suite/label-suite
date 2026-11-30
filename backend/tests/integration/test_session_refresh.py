@@ -4,21 +4,26 @@ Time is moved by rewriting ``started_at``, ``last_seen_at`` and ``consumed_at`` 
 test database, so the real clock of the app decides as it would in production.
 """
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cookies import ACCESS_COOKIE, REFRESH_COOKIE
+from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import AccountRefreshToken, AccountSession, User
+from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import add_user, sessions_of, tokens_of
 from tests.support.browser import SESSION_COOKIES, Browser, cleared, set_cookies
 
 pytestmark = pytest.mark.integration
 
 REFRESH = "/api/v1/session-refreshes"
+KEYS = TokenKeys.derive(SecretStr(TEST_AUTH_SECRET))
 
 
 async def _signed_in(client: httpx.AsyncClient) -> Browser:
@@ -177,16 +182,26 @@ async def test_extending_never_passes_the_absolute_limit(
 async def test_two_tabs_refreshing_together_share_one_session(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-05-S22] Two tabs refreshing together share one session."""
+
     user = await add_user(account_db)
     tab_a = await _signed_in(client)
     other_device = await _signed_in(client)
     tab_b = Browser(client)
     tab_b.cookies = dict(tab_a.cookies)
+    before = dict(tab_a.cookies)
 
     first, second = await tab_a.refresh(), await tab_b.refresh()
 
     assert (first.status_code, second.status_code) == (201, 201)
-    assert len(await sessions_of(account_db, user.id)) == 2
+    for response in (first, second):
+        assert set(set_cookies(response)) == set(SESSION_COOKIES)
+        assert not cleared(response)
+    assert tab_a.cookies[REFRESH_COOKIE] != before[REFRESH_COOKIE]
+    assert tab_b.cookies[REFRESH_COOKIE] != before[REFRESH_COOKIE]
+    rows = await sessions_of(account_db, user.id)
+    assert len(rows) == 2 and all(row.revoked_at is None for row in rows)
+    assert {_session_of(tab_a), _session_of(tab_b)} == {_session_of(Browser(client), before)}
     assert (await tab_a.me()).status_code == 200
     assert (await tab_b.me()).status_code == 200
     assert (await other_device.me()).status_code == 200
@@ -247,7 +262,9 @@ async def test_reuse_outside_the_grace_signs_every_device_out(
 async def test_a_signed_out_session_has_no_grace(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    await add_user(account_db)
+    """[01-05-S29] A signed-out session has no grace."""
+
+    user = await add_user(account_db)
     device_a = await _signed_in(client)
     device_b = await _signed_in(client)
     replay = Browser(client)
@@ -258,3 +275,11 @@ async def test_a_signed_out_session_has_no_grace(
 
     assert _code(response) == (401, "ACCOUNT_SESSION_INVALID")
     assert (await device_b.me()).status_code == 200
+    first, second = await sessions_of(account_db, user.id)
+    assert first.revoked_at is not None
+    assert second.revoked_at is None and second.logged_out_at is None
+
+
+def _session_of(browser: Browser, cookies: dict[str, str] | None = None) -> uuid.UUID:
+    raw = (cookies or browser.cookies)[ACCESS_COOKIE]
+    return AccessTokenCodec(KEYS.access).decode(raw, now=datetime.now(UTC)).session_id

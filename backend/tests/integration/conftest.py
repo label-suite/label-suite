@@ -8,7 +8,8 @@ migration's initial cells and version before and after each test that writes it.
 ``google_client`` is the production app with Google configured, and ``google`` puts
 ``FakeGoogle`` at the network boundary. ``registration_app`` is the production app with a
 mail service configured, ``registration_client`` serves it, and ``publish`` records the
-mail handed to the queue instead of sending it.
+mail handed to the queue instead of sending it. Every app built here gets a
+``FakeLoginFailureStore``, so no sign-in reaches a real Redis (design D6).
 """
 
 import secrets
@@ -37,6 +38,7 @@ from app.modules.account.models import (
 from app.modules.admin.models import AdminRolePermission, AdminRolePermissionVersion
 from tests.conftest import alembic_config, make_test_settings
 from tests.support.google_oidc import CLIENT_ID, REDIRECT_URI, FakeGoogle
+from tests.support.lockout import FakeLoginFailureStore
 from tests.support.mail import PublishSpy
 from tests.support.registration import mail_settings, serve
 
@@ -126,6 +128,7 @@ async def google_client(
         }
     )
     app = create_app(settings)
+    app.state.login_failure_store = FakeLoginFailureStore()
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as http:
@@ -146,7 +149,9 @@ def publish(monkeypatch: pytest.MonkeyPatch) -> PublishSpy:
 
 @pytest.fixture
 def registration_app(tmp_path: Path, migrated_engine: AsyncEngine) -> FastAPI:
-    return create_app(mail_settings(tmp_path))
+    app = create_app(mail_settings(tmp_path))
+    app.state.login_failure_store = FakeLoginFailureStore()
+    return app
 
 
 @pytest.fixture

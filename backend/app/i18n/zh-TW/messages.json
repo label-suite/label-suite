@@ -4,6 +4,7 @@
   "account.google_unavailable": "這個平台沒有開放 Google 登入",
   "account.invalid_credentials": "帳號或密碼錯誤，請再試一次",
   "account.link_unusable": "連結無法使用，請重新申請",
+  "account.login_locked": "登入嘗試次數過多，請 30 分鐘後再試",
   "account.refresh_conflict": "登入狀態正在更新，請稍後再試",
   "account.registration_queue_unavailable": "平台暫時沒有回應，請稍後再試。",
   "account.registration_unavailable": "目前不開放自行註冊",

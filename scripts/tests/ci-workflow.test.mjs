@@ -40,6 +40,7 @@ const CONDITIONAL_JOBS = {
   "docs-site": "docs_site",
   "backend-sqlite": "code",
   "backend-postgres": "code",
+  "backend-redis": "code",
   frontend: "frontend",
   e2e: "e2e",
   coverage: "code",
@@ -146,26 +147,35 @@ describe("conditional jobs read their own changes output (issue #823)", () => {
     }
   });
 
-  test("coverage runs when the three test jobs succeeded and changes failed or said code", () => {
+  test("coverage runs when the four test jobs succeeded and changes failed or said code", () => {
     const condition = String(job("coverage").if).replace(/\s+/g, " ").trim();
     assert.equal(
       condition,
       "${{ !cancelled() && needs.backend-sqlite.result == 'success'" +
         " && needs.backend-postgres.result == 'success'" +
+        " && needs.backend-redis.result == 'success'" +
         " && needs.frontend.result == 'success'" +
         " && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}",
     );
   });
 
-  test("the five code-group jobs share the code condition, widened only for frontend and e2e", () => {
-    for (const name of ["backend-sqlite", "backend-postgres", "frontend", "e2e", "coverage"]) {
+  test("the six code-group jobs share the code condition, widened only for frontend and e2e", () => {
+    for (const name of [
+      "backend-sqlite",
+      "backend-postgres",
+      "backend-redis",
+      "frontend",
+      "e2e",
+      "coverage",
+    ]) {
       assert.match(String(job(name).if), /needs\.changes\.outputs\.(code|frontend|e2e) == 'true'/);
     }
   });
 });
 
 describe("C4: backend-sqlite", () => {
-  const pytest = /pytest --cov=app --cov-branch --junitxml=test-results\/junit-sqlite\.xml/;
+  const pytest =
+    /pytest -m "not redis" --cov=app --cov-branch --junitxml=test-results\/junit-sqlite\.xml/;
 
   test("steps run in the order ruff check, ruff format, mypy, lint-imports, pytest, skip summary", () => {
     const order = [
@@ -209,7 +219,8 @@ describe("C4: backend-sqlite", () => {
 });
 
 describe("C4: backend-postgres", () => {
-  const pytest = /pytest --cov=app --cov-branch --junitxml=test-results\/junit-postgres\.xml/;
+  const pytest =
+    /pytest -m "not redis" --cov=app --cov-branch --junitxml=test-results\/junit-postgres\.xml/;
 
   test("uses a postgres:16 service container", () => {
     const services = Object.values(job("backend-postgres").services ?? {});
@@ -257,16 +268,83 @@ describe("C4: backend-postgres", () => {
   });
 });
 
-describe("C4: the two backend jobs do not collide", () => {
-  test("COVERAGE_FILE values and artifact names differ", () => {
-    const sqlite = job("backend-sqlite").steps.find((s) => s.env?.COVERAGE_FILE).env.COVERAGE_FILE;
-    const postgres = job("backend-postgres").steps.find((s) => s.env?.COVERAGE_FILE).env
-      .COVERAGE_FILE;
-    assert.notEqual(sqlite, postgres);
-    assert.notEqual(
-      uploadSteps("backend-sqlite")[0].with.name,
-      uploadSteps("backend-postgres")[0].with.name,
+describe("C4: backend-redis", () => {
+  const pytest = /pytest -m redis --cov=app --cov-branch --junitxml=test-results\/junit-redis\.xml/;
+  const redisService = () =>
+    Object.values(job("backend-redis").services ?? {}).find(
+      (service) => service.image === "redis:7-alpine",
     );
+
+  test("uses a redis:7-alpine service on host port 6380 with a redis-cli ping health check", () => {
+    const service = redisService();
+    assert.ok(service, "backend-redis needs a redis:7-alpine service container");
+    assert.deepEqual(service.ports, ["6380:6379"]);
+    assert.match(String(service.options), /--health-cmd "redis-cli ping"/);
+    for (const option of ["--health-interval 5s", "--health-timeout 5s", "--health-retries 10"]) {
+      assert.ok(String(service.options).includes(option), option);
+    }
+  });
+
+  test("starts no PostgreSQL and no worker", () => {
+    const services = Object.values(job("backend-redis").services ?? {});
+    assert.equal(
+      services.some((service) => String(service.image).startsWith("postgres")),
+      false,
+    );
+    for (const step of job("backend-redis").steps) {
+      assert.doesNotMatch(String(step.run ?? ""), /celery[^\n]*\bworker\b/);
+    }
+  });
+
+  test("steps run in the order uv sync, pytest -m redis, skip check without --summary", () => {
+    const order = [
+      requireStep("backend-redis", /\buv sync --locked\b/),
+      requireStep("backend-redis", pytest),
+      requireStep("backend-redis", /check-junit-skips\.mjs\b/),
+    ];
+    assert.deepEqual(
+      order,
+      [...order].sort((a, b) => a - b),
+    );
+    const run = job("backend-redis").steps[order[2]].run;
+    assert.doesNotMatch(run, /--summary/);
+    assert.match(run, /test-results\/junit-redis\.xml/);
+  });
+
+  test("the pytest step points TEST_REDIS_URL at the service and writes .coverage.redis", () => {
+    const step = job("backend-redis").steps[requireStep("backend-redis", pytest)];
+    assert.equal(step.env?.COVERAGE_FILE, ".coverage.redis");
+    assert.equal(step.env?.TEST_REDIS_URL, "redis://localhost:6380/2");
+    assert.equal("TEST_DATABASE_URL" in (step.env ?? {}), false);
+  });
+
+  test("the coverage upload keeps hidden files and fails when the file is missing", () => {
+    const uploads = uploadSteps("backend-redis");
+    assert.equal(uploads.length, 1);
+    assert.equal(uploads[0].with.name, "coverage-backend-redis");
+    assert.match(uploads[0].with.path, /\.coverage\.redis$/);
+    assert.equal(uploads[0].with["include-hidden-files"], true);
+    assert.equal(uploads[0].with["if-no-files-found"], "error");
+  });
+});
+
+describe("C4: the three backend jobs do not collide", () => {
+  const coverageFile = (name) =>
+    job(name).steps.find((s) => s.env?.COVERAGE_FILE).env.COVERAGE_FILE;
+  const names = ["backend-sqlite", "backend-postgres", "backend-redis"];
+
+  test("COVERAGE_FILE values and artifact names differ", () => {
+    assert.equal(new Set(names.map(coverageFile)).size, 3);
+    assert.equal(new Set(names.map((name) => uploadSteps(name)[0].with.name)).size, 3);
+  });
+
+  test("the SQLite and PostgreSQL jobs leave the redis-marked tests to backend-redis", () => {
+    for (const name of ["backend-sqlite", "backend-postgres"]) {
+      const runs = job(name).steps.map((step) => String(step.run ?? ""));
+      const pytest = runs.filter((run) => /\bpytest\b/.test(run));
+      assert.equal(pytest.length, 1, name);
+      assert.match(pytest[0], /-m "not redis"/, name);
+    }
   });
 });
 
@@ -1004,11 +1082,12 @@ describe("C2: the workflow reruns when a label is added or removed", () => {
 });
 
 describe("C3: coverage", () => {
-  const combine = /\bcoverage combine \.coverage\.sqlite \.coverage\.postgres\b/;
+  const combine = /\bcoverage combine \.coverage\.sqlite \.coverage\.postgres \.coverage\.redis$/m;
 
-  test("needs exactly changes and the three test jobs", () => {
+  test("needs exactly changes and the four test jobs", () => {
     assert.deepEqual([...job("coverage").needs].sort(), [
       "backend-postgres",
+      "backend-redis",
       "backend-sqlite",
       "changes",
       "frontend",
@@ -1031,7 +1110,7 @@ describe("C3: coverage", () => {
     assert.match(JSON.stringify(run), /github\.base_ref/);
   });
 
-  test("the three artifacts are downloaded before the data is combined", () => {
+  test("the four artifacts are downloaded before the data is combined", () => {
     const steps = job("coverage").steps;
     const downloaded = steps
       .filter(
@@ -1042,6 +1121,7 @@ describe("C3: coverage", () => {
     for (const name of [
       "coverage-backend-sqlite",
       "coverage-backend-postgres",
+      "coverage-backend-redis",
       "coverage-frontend",
     ]) {
       assert.ok(downloaded.includes(name), `coverage does not download ${name}`);

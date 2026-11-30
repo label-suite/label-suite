@@ -12,6 +12,7 @@ export const loginNoticeValues = [
   "sessionExpired",
   "sessionInvalid",
   "unavailable",
+  "locked",
 ] as const;
 
 export type LoginNotice = (typeof loginNoticeValues)[number];
@@ -74,8 +75,15 @@ export function noticeForSessionError(error: unknown): LoginNotice | null {
   return isNoResponse(error) ? "unavailable" : null;
 }
 
-/** The sentence for a failed Email-and-password sign-in: one for wrong credentials, else the retry one. */
+/**
+ * The sentence for a failed Email-and-password sign-in, picked by the error
+ * code and never by the HTTP status or the backend's message: the locked
+ * sentence for `ACCOUNT_LOGIN_LOCKED`, one for wrong credentials, else the retry one.
+ */
 export function noticeForSignInError(error: unknown): LoginNotice {
+  if (isApiError(error) && error.code === "ACCOUNT_LOGIN_LOCKED") {
+    return "locked";
+  }
   return isApiError(error) && error.code === "ACCOUNT_INVALID_CREDENTIALS"
     ? "invalidCredentials"
     : "unavailable";

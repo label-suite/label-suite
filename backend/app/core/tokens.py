@@ -1,8 +1,9 @@
 """Keys, the access JWT, opaque tokens and signed values (login-auth-guard system-design T6).
 
-One ``AUTH_SECRET`` signs three different things, so ``TokenKeys.derive`` turns it into
-three keys with an HMAC per purpose label: the access JWT, the CSRF value and the Google
-flow cookie. A value made for one purpose never verifies under another.
+One ``AUTH_SECRET`` keys four different things, so ``TokenKeys.derive`` turns it into
+four keys with an HMAC per purpose label: the access JWT, the CSRF value, the Google
+flow cookie and the sign-in lockout's count keys. A value made for one purpose never
+verifies under another.
 
 The access JWT carries ``sub``, ``sid``, ``credential_version``, ``role``, ``iat`` and
 ``exp`` (``api-contract.md`` §共用約定). Its ``role`` is for display only: authorization
@@ -41,11 +42,12 @@ _OPAQUE_BYTES = 32  # token_urlsafe(32) is 43 characters, 256 bits
 _PURPOSE_ACCESS = b"label-suite/access-jwt/v1"
 _PURPOSE_CSRF = b"label-suite/csrf/v1"
 _PURPOSE_OIDC_FLOW = b"label-suite/oidc-flow/v1"
+_PURPOSE_LOCKOUT = b"label-suite/login-lockout/v1"
 
 
 @dataclass(frozen=True)
 class TokenKeys:
-    """The three purpose-bound keys derived from ``AUTH_SECRET``.
+    """The four purpose-bound keys derived from ``AUTH_SECRET``.
 
     The key bytes are left out of ``repr`` so a log line or a traceback never shows them.
 
@@ -53,15 +55,18 @@ class TokenKeys:
         access: Signs and verifies the access JWT.
         csrf: Computes the CSRF value bound to a session.
         oidc_flow: Signs the Google sign-in flow cookie.
+        lockout: Keys the HMAC that turns an Email and a source address into a
+            sign-in failure count key, so the store holds neither.
     """
 
     access: bytes = field(repr=False)
     csrf: bytes = field(repr=False)
     oidc_flow: bytes = field(repr=False)
+    lockout: bytes = field(repr=False)
 
     @classmethod
     def derive(cls, secret: SecretStr) -> "TokenKeys":
-        """Derive the three keys from ``secret``.
+        """Derive the four keys from ``secret``.
 
         Each key is ``HMAC-SHA256(secret, purpose label)``, so the same secret always
         gives the same keys and the keys differ from each other and from the secret.
@@ -77,6 +82,7 @@ class TokenKeys:
             access=hmac.new(raw, _PURPOSE_ACCESS, hashlib.sha256).digest(),
             csrf=hmac.new(raw, _PURPOSE_CSRF, hashlib.sha256).digest(),
             oidc_flow=hmac.new(raw, _PURPOSE_OIDC_FLOW, hashlib.sha256).digest(),
+            lockout=hmac.new(raw, _PURPOSE_LOCKOUT, hashlib.sha256).digest(),
         )
 
 

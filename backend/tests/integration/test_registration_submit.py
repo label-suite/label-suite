@@ -25,6 +25,7 @@ from tests.support.mail import PublishSpy
 from tests.support.registration import (
     BODY,
     REGISTRATIONS_PATH,
+    masked,
     queued_mails,
     registration_rows,
     user_count,
@@ -289,3 +290,65 @@ async def test_a_submission_without_any_cookie_is_not_csrf_checked(
     response = await registration_client.post(REGISTRATIONS_PATH, json=BODY)
 
     assert response.status_code == 202
+
+
+# --- 同一個信箱的另一種寫法（spec 01-05 §Email 的識別規則） --------------------------------
+
+
+async def _submit_like_a_fresh_email(
+    http: httpx.AsyncClient, typed: str, stored: str
+) -> tuple[httpx.Response, httpx.Response]:
+    existing = await http.post(REGISTRATIONS_PATH, json={**BODY, "email": typed})
+    fresh = await http.post(REGISTRATIONS_PATH, json={**BODY, "email": "fresh@example.com"})
+    assert (existing.status_code, fresh.status_code) == (202, 202)
+    assert existing.json()["data"] == {"email": stored}
+    assert masked(existing, stored) == masked(fresh, "fresh@example.com")
+    return existing, fresh
+
+
+async def test_a_differently_cased_registered_email_answers_like_a_fresh_one(
+    registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
+) -> None:
+    """[01-05-S32] A differently cased registered email answers like a fresh one."""
+
+    await add_user(account_db, email="user@example.com")
+
+    await _submit_like_a_fresh_email(registration_client, "User@Example.com", "user@example.com")
+
+    assert await user_count(account_db) == 1
+    existing_mail, _ = queued_mails(publish)
+    assert existing_mail.to == "user@example.com"
+    assert "verify-email" not in existing_mail.text
+
+
+async def test_another_spelling_of_a_non_ascii_email_counts_as_the_same_address(
+    registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
+) -> None:
+    """[01-05-S33] Another spelling of a non-ASCII email counts as the same address."""
+
+    await add_user(account_db, email="strasse@example.com")
+
+    await _submit_like_a_fresh_email(
+        registration_client, "STRAßE@Ｅxample.com", "strasse@example.com"
+    )
+
+    assert await user_count(account_db) == 1
+    existing_mail, _ = queued_mails(publish)
+    assert existing_mail.to == "strasse@example.com"
+    assert "verify-email" not in existing_mail.text
+
+
+async def test_an_email_that_grows_past_254_characters_when_normalised_is_refused(
+    registration_client: httpx.AsyncClient, account_db: AsyncSession, publish: PublishSpy
+) -> None:
+    """[01-05-S35] An email that grows past 254 characters when normalised is refused."""
+
+    typed = "ß" * 125 + "@x.io"  # 130 characters as typed, 255 once case-folded
+
+    response = await registration_client.post(REGISTRATIONS_PATH, json={**BODY, "email": typed})
+
+    assert response.status_code == 422
+    assert [(e["field"], e["code"]) for e in response.json()["errors"]] == [
+        ("email", "email_too_long")
+    ]
+    await _nothing_written(account_db, publish)

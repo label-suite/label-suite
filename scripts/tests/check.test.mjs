@@ -4,7 +4,7 @@
 // the stop-at-first-failure rule and the steps that check.mjs implements itself
 // (the probe check and the contract comparison) without running the real tools
 // (spec workspace-commands, system-design §本機自查的步驟, design D10).
-// The last two describe blocks assert that steps 11 and 12 run the same pytest and skip-check
+// The last two describe blocks assert that steps 11 to 13 run the same pytest and skip-check
 // commands as ci.yml, and that the --with-semgrep steps run the same commands as the semgrep job.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -21,6 +21,7 @@ import { OPTIONAL_STEPS, parseArgs, runCheck, STEPS } from "../check.mjs";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const COPY = "docs/diagrams/architecture/api.openapi.json";
 const PG_SKIP_MESSAGE = "PostgreSQL 那一輪已跳過：未設 TEST_DATABASE_URL";
+const REDIS_SKIP_MESSAGE = "Redis 那一輪已跳過：未設 TEST_REDIS_URL";
 const BOUNDARY_SCAN =
   "semgrep scan --error --x-ignore-semgrepignore-files --config .semgrep/test-boundaries.yml backend/";
 
@@ -67,7 +68,7 @@ async function check({ flags = [], env = { PATH: process.env.PATH }, runner }) {
 }
 
 describe("the step list", () => {
-  test("is the twelve steps of system-design §本機自查的步驟, in order, with CI's commands", () => {
+  test("is the thirteen steps of system-design §本機自查的步驟, in order, with CI's commands", () => {
     assert.deepEqual(
       STEPS.map((step) => [step.id, step.cwd ?? ".", step.commands ?? []]),
       [
@@ -85,7 +86,7 @@ describe("the step list", () => {
           "backend-sqlite",
           "backend",
           [
-            "uv run pytest --cov=app --cov-branch --junitxml=test-results/junit-sqlite.xml",
+            'uv run pytest -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-sqlite.xml',
             "node ../scripts/check-junit-skips.mjs --summary test-results/junit-sqlite.xml",
           ],
         ],
@@ -93,8 +94,16 @@ describe("the step list", () => {
           "backend-postgres",
           "backend",
           [
-            "uv run pytest --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml",
+            'uv run pytest -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml',
             "node ../scripts/check-junit-skips.mjs test-results/junit-postgres.xml",
+          ],
+        ],
+        [
+          "backend-redis",
+          "backend",
+          [
+            "uv run pytest -m redis --cov=app --cov-branch --junitxml=test-results/junit-redis.xml",
+            "node ../scripts/check-junit-skips.mjs test-results/junit-redis.xml",
           ],
         ],
       ],
@@ -117,6 +126,7 @@ describe("runCheck", () => {
     for (const step of STEPS) assert.ok(output.includes(`] ${step.name}\n`), step.name);
     assert.equal((output.match(/^PASS /gm) ?? []).length, 11);
     assert.match(output, /^SKIP .*PostgreSQL/m);
+    assert.match(output, /^SKIP .*Redis/m);
   });
 
   test("a lint failure stops the run: lint prints FAIL, exit non-zero, no backend step runs", async () => {
@@ -155,7 +165,7 @@ describe("runCheck", () => {
     assert.match(output, /^PASS e2e/m);
     assert.match(output, /^PASS Semgrep/m);
     assert.match(output, /^PASS Semgrep test boundaries/m);
-    assert.match(output, /all 15 steps done/);
+    assert.match(output, /all 16 steps done/);
   });
 
   // T4, T6 and #562: the test-boundary check is a step of its own after Semgrep.
@@ -225,7 +235,7 @@ describe("the PostgreSQL round", () => {
       readFileSync(join(ROOT, "scripts/check-junit-skips.mjs"), "utf8"),
     );
     const pytest =
-      "uv run pytest --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml";
+      'uv run pytest -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml';
     const skips = "node ../scripts/check-junit-skips.mjs test-results/junit-postgres.xml";
     const fake = fakeRunner({
       effects: { [pytest]: () => write("backend/test-results/junit-postgres.xml", junit) },
@@ -246,6 +256,35 @@ describe("the PostgreSQL round", () => {
     });
     assert.notEqual(code, 0);
     assert.match(stderr, /test_health_reports_postgres/);
+  });
+});
+
+describe("the Redis round", () => {
+  test("without TEST_REDIS_URL it prints the skip message and runs no redis pytest", async () => {
+    const fake = fakeRunner();
+    const { code, output } = await check({ runner: fake.runner });
+    assert.equal(code, 0, output);
+    assert.ok(output.includes(REDIS_SKIP_MESSAGE), output);
+    assert.equal(
+      fake.commands().some((c) => c.includes("junit-redis")),
+      false,
+    );
+  });
+
+  test("with TEST_REDIS_URL it runs with the URL and .coverage.redis", async () => {
+    const fake = fakeRunner();
+    const url = "redis://localhost:6380/2";
+    const { code, output } = await check({
+      env: { PATH: process.env.PATH, TEST_REDIS_URL: url },
+      runner: fake.runner,
+    });
+    assert.equal(code, 0, output);
+    assert.equal(output.includes(REDIS_SKIP_MESSAGE), false);
+    const redis = fake.calls.find(
+      (c) => c.command.includes("junit-redis.xml") && c.command.startsWith("uv"),
+    );
+    assert.equal(redis.env.TEST_REDIS_URL, url);
+    assert.equal(redis.env.COVERAGE_FILE, ".coverage.redis");
   });
 });
 
@@ -457,7 +496,7 @@ describe("root package.json commands", () => {
   });
 });
 
-describe("steps 11 and 12 match ci.yml", () => {
+describe("steps 11 to 13 match ci.yml", () => {
   const workflow = parse(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8"));
 
   /** The run commands and env of one CI job, with the `uv run ` prefix check.mjs adds stripped later. */
@@ -493,13 +532,31 @@ describe("steps 11 and 12 match ci.yml", () => {
     assertSameAsCi("backend-postgres", "backend-postgres");
   });
 
-  test("the local pytest arguments for both rounds are identical apart from the report name", () => {
+  test("step 13 (Redis) runs the same pytest and skip check commands as backend-redis", () => {
+    assertSameAsCi("backend-redis", "backend-redis");
+    const ciPytest = ciSteps("backend-redis").find((step) => /\bpytest\b/.test(step.run));
+    assert.equal(
+      ciPytest.env?.TEST_REDIS_URL,
+      "redis://localhost:6380/2",
+      "check.mjs takes TEST_REDIS_URL from the shell; CI must point it at the service",
+    );
+  });
+
+  test("the local pytest arguments for both database rounds are identical apart from the report name", () => {
     const normalize = (id) =>
       STEPS.find((step) => step.id === id).commands[0].replace(
         /junit-(sqlite|postgres)/,
         "junit-X",
       );
     assert.equal(normalize("backend-sqlite"), normalize("backend-postgres"));
+    assert.match(normalize("backend-sqlite"), /-m "not redis"/);
+  });
+
+  test("the Redis round runs only the redis-marked tests and needs TEST_REDIS_URL", () => {
+    const redis = STEPS.find((step) => step.id === "backend-redis");
+    assert.match(redis.commands[0], /^uv run pytest -m redis /);
+    assert.equal(redis.requiresEnv, "TEST_REDIS_URL");
+    assert.equal(redis.env.COVERAGE_FILE, ".coverage.redis");
   });
 });
 

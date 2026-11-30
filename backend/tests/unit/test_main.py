@@ -15,7 +15,8 @@ from app.core.middleware import (
     LocaleMiddleware,
     UnhandledExceptionMiddleware,
 )
-from app.main import create_app
+from app.main import _lifespan_closing, create_app
+from app.modules.account.repository.login_failures import RedisLoginFailureStore
 from app.modules.account.service import AccountPrincipalLoader
 from app.modules.admin.router import router as admin_router
 from app.modules.admin.service import AdminPermissionMatrixProvider
@@ -114,6 +115,19 @@ def test_the_account_principal_loader_is_wired_into_app_state(tmp_path: Path) ->
     assert isinstance(app.state.principal_loader, AccountPrincipalLoader)
 
 
+def test_the_login_failure_store_is_built_without_connecting(tmp_path: Path) -> None:
+    app = create_app(
+        Settings(
+            cors_allowed_origins=["http://localhost:5173"],
+            database_url=None,
+            sqlite_path=tmp_path / "app.db",
+            redis_url="redis://127.0.0.1:1",
+        )
+    )
+
+    assert isinstance(app.state.login_failure_store, RedisLoginFailureStore)
+
+
 def test_the_admin_matrix_provider_is_wired_and_no_membership_reader_is(tmp_path: Path) -> None:
     app = create_app(
         Settings(
@@ -182,3 +196,42 @@ def test_queued_tasks_log_no_scheduler_disabled_line(
     create_app(_lite_settings(tmp_path, eager=False))
 
     assert "scheduler=disabled" not in capsys.readouterr().err
+
+
+class _RecordingStore:
+    def __init__(self) -> None:
+        self.closed = False
+
+    async def aclose(self) -> None:
+        self.closed = True
+
+
+class _EngineThatFailsToDispose:
+    def __init__(self, error: Exception) -> None:
+        self._error = error
+
+    async def dispose(self) -> None:
+        raise self._error
+
+
+async def test_the_login_failure_store_is_closed_even_when_disposing_the_engine_fails(
+    tmp_path: Path,
+) -> None:
+    app = create_app(
+        Settings(
+            cors_allowed_origins=["http://localhost:5173"],
+            database_url=None,
+            sqlite_path=tmp_path / "app.db",
+            redis_url="redis://127.0.0.1:1",
+        )
+    )
+    store = _RecordingStore()
+    error = RuntimeError("dispose failed")
+
+    with pytest.raises(RuntimeError) as raised:
+        async with _lifespan_closing(store)(app):
+            await app.state.engine.dispose()
+            app.state.engine = _EngineThatFailsToDispose(error)
+
+    assert raised.value is error
+    assert store.closed is True

@@ -12,7 +12,8 @@
 // Coverage is only printed by the test commands; this script never compares it
 // with the baseline nor reads or writes the baseline file (CI is the only source
 // of those numbers, system-design D12). The PostgreSQL round runs only when
-// TEST_DATABASE_URL is set, and says so when it is skipped.
+// TEST_DATABASE_URL is set and the Redis round only when TEST_REDIS_URL is set,
+// and each says so when it is skipped.
 import { spawn } from "node:child_process";
 import {
   cpSync,
@@ -50,11 +51,12 @@ const PROBE_FILES = [
 ];
 
 const PG_SKIP_MESSAGE = "PostgreSQL 那一輪已跳過：未設 TEST_DATABASE_URL";
+const REDIS_SKIP_MESSAGE = "Redis 那一輪已跳過：未設 TEST_REDIS_URL";
 
 /**
- * The twelve default steps, in order. A step either runs `commands` (one after
+ * The thirteen default steps, in order. A step either runs `commands` (one after
  * another in `cwd`, stopping at the first non-zero exit) or is a `kind`
- * implemented below. Steps 11 and 12 use CI's exact pytest arguments.
+ * implemented below. Steps 11 to 13 use CI's exact pytest arguments.
  */
 export const STEPS = [
   { id: "probe", name: "Leftover boundary probe", kind: "probe" },
@@ -103,7 +105,7 @@ export const STEPS = [
     // The SQLite round must not pick up a PostgreSQL URL from the developer's shell.
     unsetEnv: ["TEST_DATABASE_URL"],
     commands: [
-      "uv run pytest --cov=app --cov-branch --junitxml=test-results/junit-sqlite.xml",
+      'uv run pytest -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-sqlite.xml',
       "node ../scripts/check-junit-skips.mjs --summary test-results/junit-sqlite.xml",
     ],
   },
@@ -115,8 +117,21 @@ export const STEPS = [
     requiresEnv: "TEST_DATABASE_URL",
     skipMessage: PG_SKIP_MESSAGE,
     commands: [
-      "uv run pytest --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml",
+      'uv run pytest -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml',
       "node ../scripts/check-junit-skips.mjs test-results/junit-postgres.xml",
+    ],
+  },
+  {
+    // Only the redis-marked tests, against the Redis at TEST_REDIS_URL (backend-redis in CI).
+    id: "backend-redis",
+    name: "Backend tests (Redis)",
+    cwd: "backend",
+    env: { COVERAGE_FILE: ".coverage.redis" },
+    requiresEnv: "TEST_REDIS_URL",
+    skipMessage: REDIS_SKIP_MESSAGE,
+    commands: [
+      "uv run pytest -m redis --cov=app --cov-branch --junitxml=test-results/junit-redis.xml",
+      "node ../scripts/check-junit-skips.mjs test-results/junit-redis.xml",
     ],
   },
 ];

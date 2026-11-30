@@ -61,8 +61,8 @@ AUTH_SECRET_MIN_LENGTH = 32
 _GOOGLE_FIELDS = ("google_client_id", "google_client_secret", "google_redirect_uri")
 DEFAULT_REDIS_URL = "redis://localhost:6379"
 """The queue address used when ``REDIS_URL`` is unset or empty (runtime-config)."""
-_BROKER_DATABASE = 0
-_RESULT_BACKEND_DATABASE = 1
+# Redis databases of REDIS_URL: Celery broker, Celery results, sign-in failure counts.
+_BROKER_DATABASE, _RESULT_BACKEND_DATABASE, _LOCKOUT_DATABASE = 0, 1, 2
 _MAIL_FIELDS = ("resend_api_key", "mail_from")
 DEFAULT_RESEND_API_BASE_URL = "https://api.resend.com"
 """Resend's production API address, used when ``RESEND_API_BASE_URL`` is unset or empty."""
@@ -207,9 +207,7 @@ class WorkerSettings(DatabaseSettings):
     @field_validator("redis_url", mode="before")
     @classmethod
     def _empty_redis_url_is_default(cls, value: Any) -> Any:
-        if isinstance(value, str) and value == "":
-            return DEFAULT_REDIS_URL
-        return value
+        return DEFAULT_REDIS_URL if value == "" else value
 
     @field_validator("redis_url", mode="after")
     @classmethod
@@ -393,6 +391,10 @@ class Settings(WorkerSettings):
     def google_configured(self) -> bool:
         """Return whether this deployment has Google sign-in configured (all three set)."""
         return all(getattr(self, name) is not None for name in _GOOGLE_FIELDS)
+
+    def lockout_redis_url(self) -> str:
+        """Return the API-only sign-in failure counts' URL: ``REDIS_URL`` with database 2."""
+        return with_redis_database(self.redis_url, _LOCKOUT_DATABASE)
 
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod

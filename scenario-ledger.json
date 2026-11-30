@@ -2,12 +2,6 @@
   "$comment": "Exceptions to the spec-scenario-to-test mapping (issue #820). One entry per scenario ID that needs one: owner when two or more test locations carry the ID, status moved|partial with the issue that takes it over. Read by scripts/check-scenario-coverage.mjs.",
   "entries": [
     {
-      "id": "01-01-S46",
-      "status": "moved",
-      "issue": 726,
-      "note": "The ten-failure lockout was moved out of this change by the archived login-auth-guard clarification and is tracked in #726."
-    },
-    {
       "id": "01-01-S08",
       "owner": "e2e",
       "note": "Both layers fully verify the Then; e2e owns it because arriving on the dashboard is something only the browser journey can observe."
@@ -36,6 +30,16 @@
       "id": "01-01-S26",
       "owner": "integration",
       "note": "Both layers fully verify the Then; integration owns it because auto-linking and signing other devices out happen on the server."
+    },
+    {
+      "id": "01-01-S46",
+      "owner": "integration",
+      "note": "Both layers verify the Then; integration owns it because the frontend `login-view.test.tsx` checks the banner text, while the backend `test_login_lockout.py` checks the `429` response."
+    },
+    {
+      "id": "01-01-S53",
+      "owner": "integration",
+      "note": "Both layers verify the Then; integration owns it because the frontend `login-view.test.tsx` checks the banner text, while the backend `test_login_lockout.py` checks the `429` response."
     },
     {
       "id": "01-02-S16",
@@ -263,6 +267,76 @@
       "status": "moved",
       "issue": 737,
       "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "01-05-S33",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because being refused as the same address is observed at the registration endpoint, the unit test only pins the normalisation."
+    },
+    {
+      "id": "01-05-S35",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the refusal is observed at the registration endpoint, the unit test only pins the 254-character check."
+    },
+    {
+      "id": "01-05-S42",
+      "status": "partial",
+      "issue": 781,
+      "note": "This change verifies the data side in test_account_retention.py: a scrubbed session keeps its start and logout times and gains no purged state. Showing the duration computed from them belongs to the 04-02 duration display, verified by #781."
+    },
+    {
+      "id": "01-05-S31",
+      "status": "moved",
+      "issue": 728,
+      "note": "Spec 06-01 behaviour (an admin invites with a differently cased Email); out of #726 scope and handed to #728."
+    },
+    {
+      "id": "01-05-S38",
+      "status": "moved",
+      "issue": 728,
+      "note": "Spec 06-01 behaviour (a session ends because the account is deactivated); out of #726 scope and handed to #728."
+    },
+    {
+      "id": "01-05-S11",
+      "status": "moved",
+      "issue": 728,
+      "note": "Triggered from spec 06-01 (deactivating an account signs out every device); never in #726 scope and handed to #728."
+    },
+    {
+      "id": "01-05-S18",
+      "status": "moved",
+      "issue": 728,
+      "note": "Triggered from spec 06-01 (an admin changing the Email signs out every device); never in #726 scope and handed to #728."
+    },
+    {
+      "id": "01-05-S13",
+      "status": "moved",
+      "issue": 727,
+      "note": "Triggered from spec 01-04 (changing the password keeps the current device); never in #726 scope and handed to #727."
+    },
+    {
+      "id": "01-05-S14",
+      "status": "moved",
+      "issue": 727,
+      "note": "Triggered from spec 01-04 (after a password change other devices cannot refresh); never in #726 scope and handed to #727."
+    },
+    {
+      "id": "01-05-S15",
+      "status": "moved",
+      "issue": 727,
+      "note": "Triggered from spec 01-04 (a verified Email change signs out every device); never in #726 scope and handed to #727."
+    },
+    {
+      "id": "01-05-S19",
+      "status": "moved",
+      "issue": 727,
+      "note": "Triggered from spec 01-04 (linking Google signs out every device); never in #726 scope and handed to #727."
+    },
+    {
+      "id": "01-05-S21",
+      "status": "moved",
+      "issue": 727,
+      "note": "Triggered from spec 01-04 (a change that fails midway rolls everything back); never in #726 scope and handed to #727."
     }
   ]
 }

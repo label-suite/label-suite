@@ -146,6 +146,11 @@ EXPECTED_MESSAGES = {
     ),
     # login-auth-guard task 4.2; the sentences shown on screen follow design D7.
     "account.invalid_credentials": ("帳號或密碼錯誤，請再試一次", "Invalid email or password"),
+    # login-state-security 2.4: no count, time left or account detail beyond the fixed 30.
+    "account.login_locked": (
+        "登入嘗試次數過多，請 30 分鐘後再試",
+        "Too many sign-in attempts. Try again in 30 minutes.",
+    ),
     "account.session_expired": ("登入已過期，請重新登入", "Session expired, please sign in again"),
     "account.session_invalid": ("驗證失敗，請重新登入", "Authentication failed, please sign in"),
     "account.refresh_conflict": (

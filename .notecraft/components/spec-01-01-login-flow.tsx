@@ -530,10 +530,10 @@ const FLOWS: Flow[] = [
       { id: "n1", lane: 0, col: 0, kind: "action", label: ["填兩欄", "點登入"] },
       { id: "n2", lane: 1, col: 1, kind: "decision", label: ["兩欄都", "填了？"] },
       { id: "n3", lane: 1, col: 2, kind: "system", label: ["送出中", "全頁鎖住"] },
-      { id: "n4", lane: 1, col: 3, kind: "decision", label: ["帳密", "對嗎？"] },
+      { id: "n4", lane: 1, col: 3, kind: "decision", label: ["可以", "登入？"] },
       { id: "n5", lane: 1, col: 4, kind: "system", end: true, label: ["進入", "儀表板"] },
       { id: "n6", lane: 1, col: 5, kind: "system", exception: true, end: true, label: ["欄旁顯示", "必填說明"] },
-      { id: "n7", lane: 1, col: 6, kind: "system", exception: true, end: true, label: ["顯示帳密", "錯誤"] },
+      { id: "n7", lane: 1, col: 6, kind: "system", exception: true, end: true, label: ["顯示失敗", "訊息"] },
       { id: "n8", lane: 0, col: 3, kind: "action", exception: true, label: ["送出中再", "點登入"] },
     ],
     edges: [
@@ -557,7 +557,7 @@ const FLOWS: Flow[] = [
       },
       {
         title: "系統確認兩欄都有填，進入送出中",
-        body: "送出中整頁其餘部分都不可互動：點語言切換沒反應、點底部連結沒反應。送出前的檢查只有必填與去空白後判空，不檢查密碼的組成規則。",
+        body: "送出中整頁其餘部分都不可互動：點語言切換沒反應、點底部連結沒反應。送出前的檢查只有必填與去空白後判空，不檢查密碼的組成規則。送出之後系統判斷可以登入嗎：這個人沒有正被擋住，而且帳號與密碼對得上。",
         scenarios: ["送出中點語言切換沒反應", "送出中點底部連結沒反應", "登入不檢查密碼組成規則"],
         ref: "主流程 2",
         highlight: ["a2", "n3", "a3", "n4"],
@@ -578,9 +578,16 @@ const FLOWS: Flow[] = [
       },
       {
         title: "例外：帳號或密碼對不上",
-        body: "三種情況都顯示同一句「帳號或密碼錯誤，請再試一次」：帳號不存在、密碼錯誤、帳號已被停用。訊息刻意不分，否則任何人都能用一個 Email 試出那個帳號存在與否。兩欄都不清空。連續失敗 10 次會擋住 30 分鐘，擋住的訊息同樣不透露帳號存不存在。流程結束。",
-        scenarios: ["帳號或密碼不對", "停用的帳號無法登入", "失敗時不清空已填的內容", "改在任一欄輸入就收起失敗訊息", "連續失敗十次被擋住"],
+        body: "三種情況都顯示同一句「帳號或密碼錯誤，請再試一次」：帳號不存在、密碼錯誤、帳號已被停用。訊息刻意不分，否則任何人都能用一個 Email 試出那個帳號存在與否。兩欄都不清空。流程結束。",
+        scenarios: ["帳號或密碼不對", "停用的帳號無法登入", "失敗時不清空已填的內容", "改在任一欄輸入就收起失敗訊息"],
         ref: "E2",
+        highlight: ["n4", "e2", "n7"],
+      },
+      {
+        title: "例外：嘗試次數過多，正被擋住",
+        body: "同一個人（同一個 Email 從同一個來源網路位址）連續失敗 10 次之後，擋住 30 分鐘；這段期間連正確的密碼也擋。錯誤橫幅顯示「登入嘗試次數過多，請 30 分鐘後再試」，英文介面是「Too many sign-in attempts. Try again in 30 minutes.」；不論這個 Email 有沒有註冊都是同一句，所以不透露帳號存不存在。顯示失敗訊息的位置和帳號密碼錯誤相同。流程結束。",
+        scenarios: ["連續失敗十次被擋住", "英文介面被擋住顯示英文那句", "沒有註冊的 Email 被擋住也是同一句"],
+        ref: "E3",
         highlight: ["n4", "e2", "n7"],
       },
       {

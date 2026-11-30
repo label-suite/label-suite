@@ -52,6 +52,7 @@ export function sessionBody(user: SessionUserData = SAMPLE_MEMBER): SessionDataR
 export type AccountErrorCode =
   | "AUTH_REQUIRED"
   | "ACCOUNT_INVALID_CREDENTIALS"
+  | "ACCOUNT_LOGIN_LOCKED"
   | "ACCOUNT_GOOGLE_FLOW_INVALID"
   | "ACCOUNT_GOOGLE_REJECTED"
   | "ACCOUNT_GOOGLE_UNAVAILABLE"

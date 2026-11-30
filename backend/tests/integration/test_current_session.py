@@ -94,7 +94,9 @@ async def test_only_the_cookie_counts_not_the_authorization_header(
 async def test_every_unusable_session_gets_the_same_refusal(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    await add_user(account_db)
+    """[01-05-S30] Every unusable session gets the same refusal."""
+
+    user = await add_user(account_db)
     other = await add_user(account_db, email="other@example.com", name="李小華")
     signed_out = await _signed_in(client)
     stale = dict(signed_out.cookies)
@@ -109,19 +111,45 @@ async def test_every_unusable_session_gets_the_same_refusal(
     tampered = stale[ACCESS_COOKIE][:-4] + (
         "AAAA" if not stale[ACCESS_COOKIE].endswith("AAAA") else "BBBB"
     )
+    active = await _signed_in(client)
+    active_session = _claims(active).session_id
+    unknown = _forged(user.id, uuid.uuid4())
+    someone_elses = _forged(other.id, active_session)
 
     responses = [
         await client.get(ME),
         await client.get(ME, headers={"Cookie": f"{ACCESS_COOKIE}={tampered}"}),
         await client.get(ME, headers={"Cookie": f"{ACCESS_COOKIE}={stale[ACCESS_COOKIE]}"}),
         await others.me(),
+        await client.get(ME, headers={"Cookie": f"{ACCESS_COOKIE}={unknown}"}),
+        await client.get(ME, headers={"Cookie": f"{ACCESS_COOKIE}={someone_elses}"}),
     ]
 
     bodies = [await _assert_refused(response) for response in responses]
     assert len({body["message"] for body in bodies}) == 1
     for response in responses:
-        for leaked in ("@example.com", "王小明", "李小華", str(other.id)):
+        for leaked in ("@example.com", "王小明", "李小華", str(other.id), str(user.id)):
             assert leaked not in response.text
+        assert str(active_session) not in response.text
+    assert (await active.me()).status_code == 200
+
+
+def _claims(browser: Browser) -> Any:
+    return AccessTokenCodec(KEYS.access).decode(
+        browser.cookies[ACCESS_COOKIE], now=datetime.now(UTC)
+    )
+
+
+def _forged(user_id: uuid.UUID, session_id: uuid.UUID) -> str:
+    now = datetime.now(UTC)
+    return AccessTokenCodec(KEYS.access).issue(
+        user_id=user_id,
+        session_id=session_id,
+        credential_version=0,
+        role="user",
+        issued_at=now,
+        expires_at=now + timedelta(minutes=5),
+    )
 
 
 async def test_a_role_change_applies_on_the_next_request(

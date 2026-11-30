@@ -1,0 +1,29 @@
+"""Data access of the account module (backend-agent-rules B1, B4, B5).
+
+A package rather than one file so each file stays within the 400-line limit (B11);
+import-linter still treats ``app.modules.account.repository`` as one layer. Callers
+import from here, not from the submodules.
+
+Repositories only read and write through SQLAlchemy and never commit: the service that
+owns the transaction does.
+"""
+
+from app.modules.account.repository.passwords import (
+    PasswordResetRequestRepository,
+    PasswordTokenRepository,
+)
+from app.modules.account.repository.registration import RegistrationRequestRepository
+from app.modules.account.repository.sessions import (
+    AccountSessionRepository,
+    RefreshTokenRepository,
+)
+from app.modules.account.repository.users import UserRepository
+
+__all__ = [
+    "AccountSessionRepository",
+    "PasswordResetRequestRepository",
+    "PasswordTokenRepository",
+    "RefreshTokenRepository",
+    "RegistrationRequestRepository",
+    "UserRepository",
+]

@@ -7,9 +7,9 @@ with no environment at all.
 """
 
 import logging
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from typing import Any
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from typing import Any, Protocol
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -40,7 +40,7 @@ from app.core.schemas import ErrorResponse
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.mail import MailService
 from app.modules.account.router import router as account_router
-from app.modules.account.service import AccountPrincipalLoader
+from app.modules.account.service import AccountPrincipalLoader, create_login_failure_store
 from app.modules.admin.service import AdminPermissionMatrixProvider
 from app.modules.health.router import router as health_router
 
@@ -81,17 +81,42 @@ def create_api_router() -> APIRouter:
     return APIRouter(prefix=API_V1_PREFIX, responses=API_V1_ERROR_RESPONSES)
 
 
-@asynccontextmanager
-async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Create the engine and sessionmaker on start-up and dispose the engine on shutdown."""
-    settings: Settings = app.state.settings
-    engine = create_engine(settings)
-    app.state.engine = engine
-    app.state.sessionmaker = create_sessionmaker(engine)
-    try:
-        yield
-    finally:
-        await engine.dispose()
+class _ClosableStore(Protocol):
+    """What the lifespan needs from the store it closes."""
+
+    async def aclose(self) -> None:
+        """Release the store's connections."""
+        ...
+
+
+def _lifespan_closing(
+    store: _ClosableStore,
+) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
+    """Return the lifespan; on shutdown it also closes ``store``, the one ``create_app`` built.
+
+    A test that replaces ``app.state.login_failure_store`` still gets the original closed.
+    """
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        """Create the engine and sessionmaker on start-up; dispose the engine and close the store.
+
+        The store is closed even when disposing the engine raises; that error still
+        propagates.
+        """
+        settings: Settings = app.state.settings
+        engine = create_engine(settings)
+        app.state.engine = engine
+        app.state.sessionmaker = create_sessionmaker(engine)
+        try:
+            yield
+        finally:
+            try:
+                await app.state.engine.dispose()
+            finally:
+                await store.aclose()
+
+    return lifespan
 
 
 def _attach_mail(app: FastAPI, settings: Settings) -> None:
@@ -101,6 +126,15 @@ def _attach_mail(app: FastAPI, settings: Settings) -> None:
     app.state.celery_app = celery_app
     # Consumers' services take it from here and call it after their commit (B4).
     app.state.mail_service = MailService(settings, celery_app)
+
+
+def _attach_credentials(
+    app: FastAPI, keys: TokenKeys, codec: AccessTokenCodec, store: _ClosableStore
+) -> None:
+    """Put the purpose keys, the access-token codec and the sign-in failure store in state."""
+    app.state.token_keys = keys
+    app.state.access_codec = codec
+    app.state.login_failure_store = store
 
 
 def _flag_missing_scheduler(settings: Settings) -> None:
@@ -129,7 +163,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         access-token codec in ``app.state.access_codec``, the account module's
         ``AccountPrincipalLoader`` in ``app.state.principal_loader`` and the admin
         module's ``AdminPermissionMatrixProvider`` in
-        ``app.state.permission_matrix_provider``. Builds the Celery app
+        ``app.state.permission_matrix_provider``. Puts the sign-in lockout's
+        ``RedisLoginFailureStore`` on database 2 of ``REDIS_URL`` in
+        ``app.state.login_failure_store`` without connecting; the lifespan closes that
+        instance on shutdown, even when a test replaced the state value. Builds the Celery app
         (``create_celery_app``), makes it Celery's default app and puts it in
         ``app.state.celery_app``, and puts the mail entry's ``MailService`` in
         ``app.state.mail_service``; neither opens a connection. ``app.state.task_membership_reader``
@@ -161,11 +198,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     resolved = loaded.model_copy(update={"auth_secret": auth_secret})
     keys = TokenKeys.derive(auth_secret)
     codec = AccessTokenCodec(keys.access)
+    # Built here rather than in the lifespan, so a test can swap it before the first request.
+    login_failure_store = create_login_failure_store(resolved)
 
     app = FastAPI(
         title=API_TITLE,
         version=get_app_version(),
-        lifespan=_lifespan,
+        lifespan=_lifespan_closing(login_failure_store),
         generate_unique_id_function=generate_operation_id,
         openapi_tags=OPENAPI_TAGS,
         # None leaves the four built-in routes unregistered, so they fall through
@@ -177,8 +216,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = resolved
     catalog = MessageCatalog.load()
     app.state.message_catalog = catalog
-    app.state.token_keys = keys
-    app.state.access_codec = codec
+    _attach_credentials(app, keys, codec, login_failure_store)
     # core.auth only defines the protocol; the account module implements it.
     app.state.principal_loader = AccountPrincipalLoader()
     # core.authz only defines the protocol; the admin module owns the matrix. The admin

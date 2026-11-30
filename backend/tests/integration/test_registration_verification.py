@@ -23,6 +23,7 @@ from app.modules.account.repository import UserRepository
 from tests.conftest import make_test_settings
 from tests.factories.accounts import add_user, sessions_of
 from tests.support.browser import SESSION_COOKIES, Browser, set_cookies
+from tests.support.lockout import FakeLoginFailureStore
 from tests.support.mail import PublishSpy
 from tests.support.registration import (
     BODY,
@@ -160,6 +161,7 @@ async def test_a_mailed_link_still_works_after_the_mail_service_is_removed(
 
     token = await submitted_token(registration_client, publish, NEW_EMAIL)
     restarted = create_app(make_test_settings(tmp_path))
+    restarted.state.login_failure_store = FakeLoginFailureStore()
     assert not restarted.state.settings.mail_configured()
     assert restarted.state.settings.public_base_url is None
 

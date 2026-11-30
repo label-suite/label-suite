@@ -76,6 +76,36 @@ def run(
     )
 
 
+def migrated_lite(tmp_path: Path) -> dict[str, str]:
+    """Migrate a Lite SQLite file in ``tmp_path``; return the env that points the command at it.
+
+    The account purges among the daily jobs read and write the database, as they do on a
+    real Lite deployment, which is always migrated before the command is run.
+    """
+    sqlite_path = str(tmp_path / "lite.db")
+    base = {k: v for k, v in os.environ.items() if k not in _SCRUBBED}
+    done = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=BACKEND_DIR,
+        env={**base, "SQLITE_PATH": sqlite_path},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+    assert done.returncode == 0, done.stderr
+    return {"SQLITE_PATH": sqlite_path}
+
+
+DAILY_NAMES = (
+    "daily_heartbeat",
+    "purge_login_sessions",
+    "purge_refresh_tokens",
+    "purge_registration_requests",
+    "purge_password_reset_requests",
+)
+
+
 def messages(result: subprocess.CompletedProcess[str]) -> list[str]:
     return [line.split("msg=", 1)[1] for line in result.stderr.splitlines() if "msg=" in line]
 
@@ -84,13 +114,18 @@ def messages(result: subprocess.CompletedProcess[str]) -> list[str]:
 
 
 def test_in_process_the_command_runs_every_daily_job_itself(tmp_path: Path) -> None:
-    result = run(tmp_path, CELERY_TASK_ALWAYS_EAGER="true")
+    result = run(tmp_path, CELERY_TASK_ALWAYS_EAGER="true", **migrated_lite(tmp_path))
 
     assert result.returncode == 0, result.stderr
     assert result.stdout == ""
     assert "dailyJob=daily_heartbeat outcome=alive" in messages(result)
-    assert any(m.startswith("dailyJob=daily_heartbeat outcome=succeeded") for m in messages(result))
-    assert messages(result)[-1] == "dailyJobsTriggered=daily_heartbeat mode=in_process"
+    for name in DAILY_NAMES:
+        assert any(m.startswith(f"dailyJob={name} outcome=succeeded") for m in messages(result))
+    assert (
+        "accountRetention=login_sessions removed=0 scrubbed=0 batches=0 complete=true"
+        in messages(result)
+    )
+    assert messages(result)[-1] == f"dailyJobsTriggered={','.join(DAILY_NAMES)} mode=in_process"
 
 
 def test_queued_the_command_publishes_with_the_time_limits(tmp_path: Path) -> None:
@@ -172,7 +207,9 @@ def test_an_unreachable_queue_ends_with_1_without_the_address(tmp_path: Path) ->
 
 
 def test_in_process_a_failing_job_ends_with_1_naming_it(tmp_path: Path) -> None:
-    result = run(tmp_path, mode="failing", CELERY_TASK_ALWAYS_EAGER="true")
+    result = run(
+        tmp_path, mode="failing", CELERY_TASK_ALWAYS_EAGER="true", **migrated_lite(tmp_path)
+    )
 
     assert result.returncode == 1
     errors = [m for m in messages(result) if "reason=job_failed" in m]

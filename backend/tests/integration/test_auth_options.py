@@ -23,6 +23,7 @@ from app.main import create_app
 from tests.conftest import ALLOWED_ORIGIN, TEST_AUTH_SECRET, run_alembic
 from tests.factories.accounts import add_user
 from tests.support.browser import Browser
+from tests.support.lockout import FakeLoginFailureStore
 
 pytestmark = pytest.mark.integration
 
@@ -46,6 +47,8 @@ PUBLIC_BASE_URL = "https://labels.example.test"
 
 @asynccontextmanager
 async def _serve(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+    # The default REDIS_URL may reach a developer's Redis; sign-ins must not count there.
+    app.state.login_failure_store = FakeLoginFailureStore()
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as http:

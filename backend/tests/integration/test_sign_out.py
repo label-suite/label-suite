@@ -34,7 +34,7 @@ async def _signed_in(client: httpx.AsyncClient) -> Browser:
 async def test_signing_out_ends_only_this_device(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """[01-05-S01][01-05-S02] Signing out ends only this device."""
+    """[01-05-S01][01-05-S02][01-05-S05] Signing out ends only this device."""
 
     user = await add_user(account_db)
     device_a = await _signed_in(client)
@@ -52,26 +52,35 @@ async def test_signing_out_ends_only_this_device(
     assert (await replay.me()).json()["code"] == "AUTH_REQUIRED"
     assert (await device_b.me()).status_code == 200
     first, second = await sessions_of(account_db, user.id)
+    assert first.id != second.id
+    assert first.started_at is not None and second.started_at is not None
     assert first.logged_out_at is not None and first.logged_out_at == first.revoked_at
-    assert second.revoked_at is None
+    assert second.revoked_at is None and second.logged_out_at is None
 
 
 async def test_signing_out_without_cookies_looks_the_same_and_records_nothing(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-05-S04] Signing out without usable cookies looks the same and records nothing."""
+
     user = await add_user(account_db)
     signed_in = await _signed_in(client)
     verified = await signed_in.sign_out()
     await _signed_in(client)
+    expired = Browser(client)
+    expired.cookies = {name: "expired-or-garbage" for name in SESSION_COOKIES}
 
     anonymous = await Browser(client).sign_out()
+    stale = await expired.sign_out()
 
-    assert anonymous.status_code == verified.status_code == 204
-    assert anonymous.content == b""
-    assert cleared(anonymous) == cleared(verified)
-    assert _header_names(anonymous) == _header_names(verified)
+    for response in (anonymous, stale):
+        assert response.status_code == verified.status_code == 204
+        assert response.content == b""
+        assert cleared(response) == cleared(verified)
+        assert _header_names(response) == _header_names(verified)
     rows = await sessions_of(account_db, user.id)
     assert [row.logged_out_at is not None for row in rows] == [True, False]
+    assert rows[1].revoked_at is None
 
 
 def _header_names(response: httpx.Response) -> list[str]:
@@ -109,10 +118,15 @@ def _schema_fields(document: dict[str, Any], ref: str) -> set[str]:
 
 
 def test_no_operation_ends_or_lists_someone_elses_sessions(app: FastAPI) -> None:
+    """[01-05-S03] No operation ends or lists someone else's sessions."""
+
     document = app.openapi()
 
     for path, item in document["paths"].items():
-        if "session" not in path:
+        for operation in item.values():
+            names = {p["name"].lower() for p in operation.get("parameters", [])}
+            assert not {"sessionid", "sid", "deviceid"} & names, path
+        if "session" not in path and "device" not in path:
             continue
         assert "{" not in path, path
         for operation in item.values():

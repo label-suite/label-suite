@@ -12,6 +12,7 @@ __all__ = [
     "GoogleUnavailableError",
     "InvalidCredentialsError",
     "LinkUnusableError",
+    "LoginLockedError",
     "RefreshConflictError",
     "RegistrationQueueUnavailableError",
     "RegistrationUnavailableError",
@@ -26,6 +27,18 @@ class InvalidCredentialsError(AppError):
     status_code = 401
     code = "ACCOUNT_INVALID_CREDENTIALS"
     message_key = "account.invalid_credentials"
+
+
+class LoginLockedError(AppError):
+    """``429``: too many Email-and-password sign-ins from this Email and address.
+
+    The same answer whether or not the Email has an account; it carries no count, time
+    or address.
+    """
+
+    status_code = 429
+    code = "ACCOUNT_LOGIN_LOCKED"
+    message_key = "account.login_locked"
 
 
 class SessionExpiredError(AppError):

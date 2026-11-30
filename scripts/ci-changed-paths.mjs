@@ -53,8 +53,8 @@ const COMPOSE_BASENAMES = new Set(["Dockerfile", ".dockerignore"]);
 const COMPOSE_PREFIXES = ["backend/", "frontend/", "e2e/public-entry/", "e2e/shared/"];
 
 /**
- * The code group: backend-sqlite, backend-postgres, frontend, coverage and e2e share
- * it. The three coverage and skip gates are in it so a change to one runs the real
+ * The code group: backend-sqlite, backend-postgres, backend-redis, frontend, coverage
+ * and e2e share it. The three coverage and skip gates are in it so a change to one runs the real
  * gate, not only its unit tests.
  */
 const CODE_EXACT = [

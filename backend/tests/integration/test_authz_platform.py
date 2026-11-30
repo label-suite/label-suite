@@ -107,6 +107,8 @@ async def test_the_seeder_admin_follows_the_system_admin_column(
 async def test_a_demoted_admin_is_refused_on_the_next_request(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
+    """[01-05-S10] A demoted admin is refused on the next request."""
+
     admin = await _admin(client, account_db)
     _assert_granted(await _get(admin, "admin.user_management.view"))
 
