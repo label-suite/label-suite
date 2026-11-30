@@ -1005,11 +1005,27 @@ function taskListFixture(edit) {
   const docsDir = join(dir, "docs");
   mkdirSync(join(docsDir, "specs", "03-task-management"), { recursive: true });
   const page = readFileSync(join(REAL_DOCS, TASK_LIST_PAGE), "utf8");
-  writeFileSync(join(docsDir, TASK_LIST_PAGE), edit(page));
+  writeFileSync(join(docsDir, TASK_LIST_PAGE), edit(withoutIdColumn(page)));
   const source = skeletonDerived().find((f) => f.endsWith(`${TASK_LIST_FLOW}.tsx`));
   const copy = join(dir, `${TASK_LIST_FLOW}.tsx`);
   writeFileSync(copy, readFileSync(source, "utf8"));
   return { docsDir, files: [copy], page: join(docsDir, TASK_LIST_PAGE) };
+}
+
+// Normalise the fixture base: drop the leading ID cell from the acceptance
+// table when the real page already has one, so each test starts from a table
+// whose first column is Scenario and adds or removes columns itself.
+function withoutIdColumn(page) {
+  const at = page.indexOf("## 驗收標準");
+  if (at < 0) return page;
+  const end = page.indexOf("\n## ", at + 1);
+  const section = page.slice(at, end < 0 ? undefined : end);
+  if (!/^\| ID \|/m.test(section)) return page;
+  const table = section
+    .split("\n")
+    .map((l) => (l.startsWith("|") ? l.replace(/^\|[^|]*\|/, "|") : l))
+    .join("\n");
+  return page.slice(0, at) + table + (end < 0 ? "" : page.slice(end));
 }
 
 // Prefix every row of the acceptance table with an ID cell, numbered in order.

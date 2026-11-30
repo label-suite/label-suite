@@ -140,7 +140,7 @@ console.log(`${process.argv.length - 1} page(s) unchanged apart from the ID colu
 
 ## 15. 整合驗證
 
-- [ ] 15.1 在 PR 頂端整體驗證，不改任何檔案：加欄比對命令以 19 頁全部為參數，印 `19 page(s) unchanged apart from the ID column`；`pnpm test:scripts`、`bash scripts/tests/ci-wiring-tests.sh`、`pnpm check:specs`、`pnpm check:specs --base origin/main`、`pnpm check:flows`、`pnpm check:scenarios --check-input` 以 0 結束；`pnpm check:scenarios` 有 20 行摘要、`UNMATCHED` 依頁收合、以 0 結束，且沒有 `MALFORMED`、`UNKNOWN_ID`、`NO_OWNER`、`OWNER_UNTAGGED`、`OWNER_NOT_NEEDED`、`LEDGER_UNKNOWN_ID`；共用指令的「01-01 基準檢查」通過（`gh` 已登入時用 `pnpm check:scenarios --page 01-01`）。結果附在 PR 描述的 Test Plan [@backend-developer]
+- [x] 15.1 在 PR 頂端整體驗證，不改任何檔案：加欄比對命令以 19 頁全部為參數，印 `19 page(s) unchanged apart from the ID column`；`pnpm test:scripts`、`bash scripts/tests/ci-wiring-tests.sh`、`pnpm check:specs`、`pnpm check:specs --base origin/main`、`pnpm check:flows`、`pnpm check:scenarios --check-input` 以 0 結束；`pnpm check:scenarios` 有 20 行摘要、`UNMATCHED` 依頁收合、以 0 結束，且沒有 `MALFORMED`、`UNKNOWN_ID`、`NO_OWNER`、`OWNER_UNTAGGED`、`OWNER_NOT_NEEDED`、`LEDGER_UNKNOWN_ID`；共用指令的「01-01 基準檢查」通過（`gh` 已登入時用 `pnpm check:scenarios --page 01-01`）。結果附在 PR 描述的 Test Plan [@backend-developer]
 
 ## Workflow follow-up
 
