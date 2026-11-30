@@ -89,7 +89,7 @@
 
 ## 3. 真實儀表板上的 9 列 e2e
 
-- [ ] 3.1 在 `e2e/app-shell/workspace-tabs.spec.ts` 新增 `test.describe("on the real dashboard (no fixture page)")`，加入 9 支測試。規則：
+- [x] 3.1 在 `e2e/app-shell/workspace-tabs.spec.ts` 新增 `test.describe("on the real dashboard (no fixture page)")`，加入 9 支測試。規則：
   - 每支標題以 ID 開頭：`[07-02-S30]`、`[07-02-S34]`、`[07-02-S38]`、`[07-02-S39]`、`[07-02-S40]`、`[07-02-S50]`、`[07-02-S53]`、`[07-02-S54]`、`[07-01-S64]`。
   - 沿用同檔既有的 `signIn`、`tabBar`、`tab`、`openOverview`、`closeTab`、`expectTitles` 等輔助函式。
   - 每支測試用 `createAccount()` 建自己的帳號。
@@ -99,7 +99,7 @@
 
   驗證：`pnpm --filter e2e test` 與 `pnpm --filter e2e test:static` 通過；新 describe 區塊內沒有 `/dev/` 字串（design D8；clarification Q1、Q3）。[@frontend-developer]
 
-- [ ] 3.2 確認對照結果：
+- [x] 3.2 確認對照結果：
   - `pnpm check:scenarios --page 07-02 --expand` 的 `UNMATCHED` 不再列出 S30、S34、S38、S39、S40、S50、S53、S54。
   - `--page 07-01 --expand` 不再列出 S64。
   - 移交的 27 列，以 `scenario-ledger.json` 的 `moved` 豁免顯示（不出現 `EXPIRED`、`ISSUE_MISSING`）。
