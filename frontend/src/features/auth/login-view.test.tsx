@@ -5,13 +5,14 @@
  * replaced by a spy.
  */
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createQueryClient } from "@/app/query-client";
+import { i18n } from "@/lib/i18n";
 import { errorBody } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
 import {
@@ -19,6 +20,7 @@ import {
   CURRENT_SESSION_URL,
   GOOGLE_AUTHORIZATION_URL,
   SESSIONS_URL,
+  accountErrorBody,
   accountErrorResponse,
   authOptionsHandler,
   sessionBody,
@@ -288,6 +290,112 @@ describe("sign-in failures", () => {
     expect(screen.getByLabelText("電子郵件")).toHaveValue("user@example.com");
     expect(screen.getByLabelText("密碼")).toHaveValue(TYPED);
     expect(screen.getByRole("button", { name: "登入" })).not.toHaveAttribute("aria-disabled");
+  });
+});
+
+describe("a locked sign-in", () => {
+  const LOCKED_ZH = "登入嘗試次數過多，請 30 分鐘後再試";
+  const LOCKED_EN = "Too many sign-in attempts. Try again in 30 minutes.";
+
+  /** Answers the sign-in with `429 ACCOUNT_LOGIN_LOCKED` and the backend's own `message`. */
+  function answerLocked(message = "message of ACCOUNT_LOGIN_LOCKED"): void {
+    countSignIns(() =>
+      HttpResponse.json({ ...accountErrorBody("ACCOUNT_LOGIN_LOCKED"), message }, { status: 429 }),
+    );
+  }
+
+  /** Fills `email` and the typed password, then presses 登入 and waits for the banner. */
+  async function submitAs(user: ReturnType<typeof userEvent.setup>, email: string) {
+    await card();
+    await user.type(screen.getByLabelText("電子郵件"), email);
+    await user.type(screen.getByLabelText("密碼"), TYPED);
+    await user.click(screen.getByRole("button", { name: "登入" }));
+    return screen.findByRole("alert");
+  }
+
+  it("[01-01-S46] 連續失敗十次被擋住: shows only the locked sentence and keeps both fields", async () => {
+    const user = userEvent.setup();
+    answerLocked();
+    renderLogin();
+
+    const banner = await submitAs(user, "user@example.com");
+
+    expect(banner).toHaveTextContent(LOCKED_ZH);
+    expect(screen.queryByText("帳號或密碼錯誤，請再試一次")).not.toBeInTheDocument();
+    expect(screen.queryByText("平台暫時沒有回應，請稍後再試。")).not.toBeInTheDocument();
+    const withoutThirty = banner.textContent.replace("30", "");
+    expect(withoutThirty).not.toMatch(/\d/);
+    expect(screen.getByLabelText("電子郵件")).toHaveValue("user@example.com");
+    expect(screen.getByLabelText("密碼")).toHaveValue(TYPED);
+    expect(screen.getByRole("button", { name: "登入" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "使用 Google 帳號繼續登入" })).toBeEnabled();
+  });
+
+  it("[01-01-S52] 英文介面被擋住顯示英文那句: shows the English sentence", async () => {
+    const user = userEvent.setup();
+    answerLocked();
+    await i18n.changeLanguage("en");
+    renderLogin();
+    await screen.findByRole("button", { name: "Sign In" });
+    await user.type(screen.getByLabelText("Email"), "user@example.com");
+    await user.type(screen.getByLabelText("Password"), TYPED);
+    await user.click(screen.getByRole("button", { name: "Sign In" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(LOCKED_EN);
+  });
+
+  it("[01-01-S53] 沒有註冊的 Email 被擋住也是同一句: two different Emails show the same text", async () => {
+    answerLocked();
+    const texts: string[] = [];
+    for (const email of ["registered@example.com", "nobody@example.com"]) {
+      const user = userEvent.setup();
+      const view = renderLogin();
+      const banner = await submitAs(user, email);
+      texts.push(banner.textContent);
+      view.dispose();
+      cleanup();
+    }
+
+    expect(texts[0]).toBe(LOCKED_ZH);
+    expect(texts[1]).toBe(texts[0]);
+  });
+
+  it("picks the sentence by the error code, not by the response message", async () => {
+    const user = userEvent.setup();
+    answerLocked("Some other text from the backend");
+    renderLogin();
+
+    const banner = await submitAs(user, "user@example.com");
+
+    expect(banner).toHaveTextContent(LOCKED_ZH);
+    expect(banner).not.toHaveTextContent("Some other text from the backend");
+  });
+
+  it("shows the retry sentence, not the locked one, for another 429", async () => {
+    const user = userEvent.setup();
+    countSignIns(() =>
+      HttpResponse.json(
+        { ...errorBody({ code: "INTERNAL_ERROR" }), code: "RATE_LIMITED" },
+        { status: 429 },
+      ),
+    );
+    renderLogin();
+
+    const banner = await submitAs(user, "user@example.com");
+
+    expect(banner).toHaveTextContent("平台暫時沒有回應，請稍後再試。");
+    expect(banner).not.toHaveTextContent(LOCKED_ZH);
+  });
+
+  it("closes the locked sentence when the Email field is typed in", async () => {
+    const user = userEvent.setup();
+    answerLocked();
+    renderLogin();
+    await submitAs(user, "user@example.com");
+
+    await user.type(screen.getByLabelText("電子郵件"), "x");
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
 

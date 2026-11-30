@@ -2,12 +2,6 @@
   "$comment": "Exceptions to the spec-scenario-to-test mapping (issue #820). One entry per scenario ID that needs one: owner when two or more test locations carry the ID, status moved|partial with the issue that takes it over. Read by scripts/check-scenario-coverage.mjs.",
   "entries": [
     {
-      "id": "01-01-S46",
-      "status": "moved",
-      "issue": 726,
-      "note": "The ten-failure lockout was moved out of this change by the archived login-auth-guard clarification and is tracked in #726."
-    },
-    {
       "id": "01-01-S08",
       "owner": "e2e",
       "note": "Both layers fully verify the Then; e2e owns it because arriving on the dashboard is something only the browser journey can observe."
@@ -36,6 +30,16 @@
       "id": "01-01-S26",
       "owner": "integration",
       "note": "Both layers fully verify the Then; integration owns it because auto-linking and signing other devices out happen on the server."
+    },
+    {
+      "id": "01-01-S46",
+      "owner": "integration",
+      "note": "Both layers verify the Then; integration owns it because the frontend `login-view.test.tsx` checks the banner text, while the backend `test_login_lockout.py` checks the `429` response."
+    },
+    {
+      "id": "01-01-S53",
+      "owner": "integration",
+      "note": "Both layers verify the Then; integration owns it because the frontend `login-view.test.tsx` checks the banner text, while the backend `test_login_lockout.py` checks the `429` response."
     },
     {
       "id": "01-02-S16",
