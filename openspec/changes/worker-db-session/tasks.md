@@ -21,4 +21,4 @@
 
 `docs/product/roadmap.mdx` 不是常駐文件，由 `[@technical-writer]` 校正；驗證含 `pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過，以及本 PR 的 CI `docs-site` 通過；不在 worktree 執行 `notecraftapp build`；不動 `docs/specs/`、`docs/development/architecture.mdx` 與 `backend-agent-rules.mdx` B3 的正文（design D8）。
 
-- [ ] 2.1 `docs/product/roadmap.mdx`：§排序依據 第 7 條例子加入 worker 的資料庫連線（與既有的「寄信與背景工作、每日排程」並列即可，不改規則本身）；§決策紀錄 加一列「worker 的同步資料庫連線依共用基礎建設先行，插在 01-05 登入狀態與安全之前」，連 [#862](https://github.com/label-suite/label-suite/issues/862) 與 [#726](https://github.com/label-suite/label-suite/issues/726)；驗證：§排序依據 與 GitHub 上 #726 blocked-by #862 的關係一致，加上群組共用驗證（`AGENTS.md` §Dependencies；system-design §常駐文件異動） [@technical-writer]
+- [x] 2.1 `docs/product/roadmap.mdx`：§排序依據 第 7 條例子加入 worker 的資料庫連線（與既有的「寄信與背景工作、每日排程」並列即可，不改規則本身）；§決策紀錄 加一列「worker 的同步資料庫連線依共用基礎建設先行，插在 01-05 登入狀態與安全之前」，連 [#862](https://github.com/label-suite/label-suite/issues/862) 與 [#726](https://github.com/label-suite/label-suite/issues/726)；驗證：§排序依據 與 GitHub 上 #726 blocked-by #862 的關係一致，加上群組共用驗證（`AGENTS.md` §Dependencies；system-design §常駐文件異動） [@technical-writer]
