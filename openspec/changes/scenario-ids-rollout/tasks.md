@@ -98,7 +98,7 @@ console.log(`${process.argv.length - 1} page(s) unchanged apart from the ID colu
 
 ## 5. 加 ID 欄：03 任務管理（03-01～03-03）
 
-- [ ] 5.1 依 `spec-writing` 改 `docs/specs/03-task-management/01-task-list.mdx`、`02-task-new.mdx`、`03-task-detail.mdx`，做法同 3.1；03-02、03-03 超過 99 列，`S99` 之後接 `S100`，`S01`～`S99` 維持兩位。驗證：加欄比對命令對這三頁以 0 結束；`pnpm check:specs`、`pnpm check:specs --base origin/main`、`pnpm check:flows`、`pnpm check:scenarios --check-input` 以 0 結束 [@technical-writer]
+- [x] 5.1 依 `spec-writing` 改 `docs/specs/03-task-management/01-task-list.mdx`、`02-task-new.mdx`、`03-task-detail.mdx`，做法同 3.1；03-02、03-03 超過 99 列，`S99` 之後接 `S100`，`S01`～`S99` 維持兩位。驗證：加欄比對命令對這三頁以 0 結束；`pnpm check:specs`、`pnpm check:specs --base origin/main`、`pnpm check:flows`、`pnpm check:scenarios --check-input` 以 0 結束 [@technical-writer]
 
 ## 6. 加 ID 欄：04 標記（04-01、04-02）
 
