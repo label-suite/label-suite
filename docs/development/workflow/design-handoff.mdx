@@ -34,7 +34,7 @@ repo 是唯一來源，Artifact 上線後改的內容不算數。
 ## 什麼時候重跑哪一步
 
 先找到改了什麼，再依表往下做，下游一律跟著重做。
-改到 `design/prototype/` 的 pull request 要在同一張 PR 裡重跑步驟 2、3：CI 的 `specs` job 以 `scripts/check-handoff-pin.mjs` 比對 `manifest.json` 的 `prototypeTree` 與合併後的 prototype，這張 PR 改了 prototype 或交付包卻沒對上就失敗；落後是更早的合併留下的，只出警告。
+改到 `design/prototype/` 的 pull request 合併之後，要依下表第一列重跑步驟 2、3、4：CI 的 `specs` job 以 `scripts/check-handoff-pin.mjs` 比對 `manifest.json` 的 `prototypeTree` 與合併後的 prototype，對不上就出警告、不擋合併，警告會一直出現到有人重跑。
 
 | 改了什麼 | 重跑 | 怎麼做 |
 | :--- | :--- | :--- |
@@ -55,4 +55,4 @@ repo 是唯一來源，Artifact 上線後改的內容不算數。
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-11-30 | 改到 `design/prototype/` 的 PR 要在同一張 PR 重跑交付包，由 CI 檢查 `manifest.json` 的 `prototypeTree` 是否等於目前的 prototype 擋下；只有無關的 PR 遇到既有落後時降為警告 | 靠人記得重跑（交付包曾落後 19 個檔） | [#854](https://github.com/label-suite/label-suite/issues/854)；維護者選定「CI 檢查」做法 |
+| 2026-11-30 | 改到 `design/prototype/` 的 PR 合併之後重跑交付包；CI 檢查 `manifest.json` 的 `prototypeTree` 是否等於目前的 prototype，對不上只出警告、不擋合併 | 靠人記得重跑（交付包曾落後 19 個檔） | [#854](https://github.com/label-suite/label-suite/issues/854)；維護者選定「CI 檢查」、只警告不擋 |
