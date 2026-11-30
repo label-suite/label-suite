@@ -127,7 +127,7 @@ console.log(`${process.argv.length - 1} page(s) unchanged apart from the ID colu
 
 ## 12. 回填前綴：06 管理（06-02 的零星）
 
-- [ ] 12.1 檢查 `backend/tests/unit/test_authorizer_*.py`、`test_permission_registry.py`、`backend/tests/integration/test_authz_*.py`、`test_admin_*.py`、`test_matrix_*.py` 中是否有測試完整驗證 06-02 某條 Then（角色設定頁與端點尚未實作，只有權限判斷的基礎建設，sa §現況盤點）；有的照 10.1 的寫法加前綴，沒有就不改任何檔案，並在提交訊息或回報中列出檢查過的檔案與「無完整驗證」的結論。驗證：有改時，後端 lint、格式與兩輪測試通過、semgrep 三步通過；`pnpm check:scenarios --offline --page 06-02 --kind MALFORMED,UNKNOWN_ID,NO_OWNER` 顯示 0 則 [@backend-developer]
+- [x] 12.1 檢查 `backend/tests/unit/test_authorizer_*.py`、`test_permission_registry.py`、`backend/tests/integration/test_authz_*.py`、`test_admin_*.py`、`test_matrix_*.py` 中是否有測試完整驗證 06-02 某條 Then（角色設定頁與端點尚未實作，只有權限判斷的基礎建設，sa §現況盤點）；有的照 10.1 的寫法加前綴，沒有就不改任何檔案，並在提交訊息或回報中列出檢查過的檔案與「無完整驗證」的結論。驗證：有改時，後端 lint、格式與兩輪測試通過、semgrep 三步通過；`pnpm check:scenarios --offline --page 06-02 --kind MALFORMED,UNKNOWN_ID,NO_OWNER` 顯示 0 則 [@backend-developer]
 
 ## 13. 回填前綴：07 共用（07-01～07-03）
 
@@ -135,8 +135,8 @@ console.log(`${process.argv.length - 1} page(s) unchanged apart from the ID colu
 
 ## 14. 規則文件
 
-- [ ] 14.1 `docs/development/rules/testing-agent-rules.mdx`：T3 摺疊區塊「Scenario ID 前綴與 ledger」的 Vitest 那條改成一般規則（Vitest 只在它是唯一完整驗證該條 Then 的測試時才標 ID），補一句「夾具頁、元件展示頁上的驗證不算完整驗證」；決策紀錄保留 2026-11-29 那一列作為歷史，另加一列，寫明拿掉「01-01 試跑期間」的限定、改為一般規則、第二批推出到 20 頁、對照報告只回報視為定案（日後要擋合併時另開 issue）（Q2、Q5、Q6）。驗證：`specs/scenario-coverage`「Vitest 標 ID 的規則不再限於試跑」成立，T3 摺疊區塊不再有「試跑期間」，決策紀錄有一列寫明改為一般規則；`pnpm check:specs` 通過 [@technical-writer]
-- [ ] 14.2 `.claude/skills/spec-writing/references/writing-guide.md`：§驗收標準「ID 欄的編號規則」把刪除那條改成固定寫法「刪除 `NN-NN-Snn`」加原名稱、記在這次新增的 §變更紀錄 列，一次刪多列時每個 ID 各寫一次「刪除 `ID`」（不寫成範圍或共用一個「刪除」）；改名不換號那條補「這次新增的變更紀錄列要寫出完整 ID 與新舊名稱」；既有頁補 ID 欄那條補「變更紀錄不列 ID 範圍」；加一句寫明這兩條檢查分不出真改名與換了一條，也看不到同一張 PR 內各 commit 的中間狀態。§變更標示「只改名稱、不新增列」那一條（約第 374 行）同步寫出要寫完整 ID（Q7、T3）。驗證：`specs/scenario-coverage`「writing-guide 寫明刪除與改名的固定寫法」成立；寫法與 `api-contract.md` 附錄 A2、A4 的錯誤訊息一致 [@technical-writer]
+- [x] 14.1 `docs/development/rules/testing-agent-rules.mdx`：T3 摺疊區塊「Scenario ID 前綴與 ledger」的 Vitest 那條改成一般規則（Vitest 只在它是唯一完整驗證該條 Then 的測試時才標 ID），補一句「夾具頁、元件展示頁上的驗證不算完整驗證」；決策紀錄保留 2026-11-29 那一列作為歷史，另加一列，寫明拿掉「01-01 試跑期間」的限定、改為一般規則、第二批推出到 20 頁、對照報告只回報視為定案（日後要擋合併時另開 issue）（Q2、Q5、Q6）。驗證：`specs/scenario-coverage`「Vitest 標 ID 的規則不再限於試跑」成立，T3 摺疊區塊不再有「試跑期間」，決策紀錄有一列寫明改為一般規則；`pnpm check:specs` 通過 [@technical-writer]
+- [x] 14.2 `.claude/skills/spec-writing/references/writing-guide.md`：§驗收標準「ID 欄的編號規則」把刪除那條改成固定寫法「刪除 `NN-NN-Snn`」加原名稱、記在這次新增的 §變更紀錄 列，一次刪多列時每個 ID 各寫一次「刪除 `ID`」（不寫成範圍或共用一個「刪除」）；改名不換號那條補「這次新增的變更紀錄列要寫出完整 ID 與新舊名稱」；既有頁補 ID 欄那條補「變更紀錄不列 ID 範圍」；加一句寫明這兩條檢查分不出真改名與換了一條，也看不到同一張 PR 內各 commit 的中間狀態。§變更標示「只改名稱、不新增列」那一條（約第 374 行）同步寫出要寫完整 ID（Q7、T3）。驗證：`specs/scenario-coverage`「writing-guide 寫明刪除與改名的固定寫法」成立；寫法與 `api-contract.md` 附錄 A2、A4 的錯誤訊息一致 [@technical-writer]
 
 ## 15. 整合驗證
 

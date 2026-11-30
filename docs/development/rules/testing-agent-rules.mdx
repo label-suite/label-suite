@@ -94,7 +94,8 @@ number  = 2*DIGIT                    ; 至少兩位，例 07、100
 - **並列**：一個測試涵蓋多條時寫成 `[01-01-S16][01-01-S17][01-01-S18] …`，標籤之間不留空白
 - **字面值**：每個 ID 都以完整字面值出現在原始碼裡，不得以運算組出（例如 `` `01-01-S${n}` ``），否則檢查器搜不到。迴圈每次驗同一條時，ID 寫在標題字面部分的開頭；每次驗不同條時，把每次的 ID 以字面值放進該 spec 檔自己的迭代資料（例如 `tag` 欄位），標題以 `${row.tag} ` 開頭；pytest 參數化把函式涵蓋的全部 ID 並列在 docstring 開頭，不放進 `pytest.param(id=…)`
 - **掃描範圍**：`backend/tests/unit`、`backend/tests/integration`、`frontend/src` 的測試檔與 `e2e` 的 spec 檔；寫在其他位置（標題中段、註解）的合格標籤不計入
-- **Vitest 元件測試**：不標 ID，主責層是 pytest 與 Playwright；只有某條驗收標準唯一涵蓋它的是 Vitest 時，才在 Vitest 測試標 ID
+- **Vitest 元件測試**：只在它是唯一完整驗證該條 Then 的測試時才標 ID；已有 Playwright 或 pytest 完整驗證的，Vitest 不標
+- **替身頁不算**：夾具頁、元件展示頁上的驗證不算完整驗證，這類條目不標前綴、不寫 ledger，在對照報告裡維持「沒對到」，真實頁面的驗證由接手 issue 的移交清單負責
 
 `scenario-ledger.json` 只記例外，每筆有 `id` 與一句 `note`：
 
@@ -386,3 +387,4 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 | 2026-11-26 | 關鍵路徑 90% 分支覆蓋先建「認證」「授權與權限檢查」兩項，清單在 `critical-coverage.json`、檢查在 `scripts/check-critical-coverage.mjs`，跑在 `coverage` job；其餘三項仍未建（[T9](#t9-開發前要落實的自動-gate)、[T10](#t10-覆蓋率)） | T9、T10 的「五項關鍵路徑的 90% 分支覆蓋沒有建」 | [#719 留言](https://github.com/label-suite/label-suite/issues/719#issuecomment-7187190476) |
 | 2026-11-28 | 資料庫表與欄位說明的覆蓋檢查列入已建置：它是現有雙資料庫兩輪裡的 pytest 測試，T9 的 gate 表維持原樣 | 該檢查原本不在已建置清單，也沒有說明歸哪一列 gate | [#822](https://github.com/label-suite/label-suite/issues/822) |
 | 2026-11-29 | 測試以 `[NN-NN-S<n>]` 前綴標出完整驗證的驗收標準，主責層由 `scenario-ledger.json` 的 `owner` 記錄，01-01 試跑期間 Vitest 元件測試不標；trendlink-portal 的 `testing-ledger.yaml` 改為採用輕量版，查證版本 `fed7ecd6`（2026-11-29）；Scenario 對照報告只報告、不是 gate（[T3](#t3-測行為不測自己)） | 附錄把 `testing-ledger.yaml` 標為不採用、T3 來源寫「ledger 是工具，要另開可追溯的 Issue」 | [#820](https://github.com/label-suite/label-suite/issues/820)、[#813](https://github.com/label-suite/label-suite/issues/813) |
+| 2026-11-30 | Vitest 只在它是唯一完整驗證該條 Then 的測試時才標 Scenario ID，不再限於 01-01 試跑期間，成為一般規則；夾具頁與元件展示頁上的驗證不算完整驗證；ID 欄推到全部 20 頁；Scenario 對照報告維持只報告，視為定案，日後要擋合併時另開 issue（[T3](#t3-測行為不測自己)） | 沿用 2026-11-29 的試跑期間限定，條文與決策紀錄相互矛盾，且有條目只在 Vitest 完整驗證 | [#820](https://github.com/label-suite/label-suite/issues/820) |
