@@ -101,6 +101,168 @@
       "id": "01-05-S06",
       "owner": "e2e",
       "note": "Both layers fully verify the Then; e2e owns it because being taken back to the sign-in page is something only the browser journey can observe."
+    },
+    {
+      "id": "07-02-S21",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S22",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S31",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S32",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S33",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S37",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S43",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S45",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S46",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S47",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S48",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S49",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S51",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S52",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S68",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S69",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S71",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S76",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S81",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-01-S60",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-01-S61",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-01-S62",
+      "status": "moved",
+      "issue": 730,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S23",
+      "status": "moved",
+      "issue": 763,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S24",
+      "status": "moved",
+      "issue": 763,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S36",
+      "status": "moved",
+      "issue": 777,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+    },
+    {
+      "id": "07-02-S64",
+      "status": "moved",
+      "issue": 777,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet. Taken over by whichever of #777, #763, #782 lands last; recorded against #777."
+    },
+    {
+      "id": "07-02-S61",
+      "status": "moved",
+      "issue": 737,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
     }
   ]
 }
