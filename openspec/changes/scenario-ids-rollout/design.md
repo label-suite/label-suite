@@ -68,7 +68,7 @@ A4、A5 是新行為，寫成兩條 ADDED Requirement，不擠進「已發出的
 
 ### D5. 「加欄不改條文」用一次性比對命令
 
-照 T1 與 sd §加欄不改條文的驗證：命令寫在 `tasks.md` 開頭的共用指令，不進 repo。它匯入 `check-specs.mjs` 的 `acceptanceTable`、`stripIgnored`，對每頁以 `git show origin/main:<頁>` 取舊表，依各列的行號回原始文字切格、trim 後比較，斷言：列數相同、表頭去掉 `ID` 後相同、每列去掉 ID 格後逐格相同、ID 依列序連號；表格以外，和 `origin/main` 相比只能多出新的 `updatedAt` 那一行與一列 §變更紀錄、只能少掉舊的 `updatedAt` 那一行（以行做多重集合相減），且新增的那一列不含本頁 ID，用來驗「只動表格、`updatedAt` 與一列變更紀錄」與 T3。命令已以試跑 PR #850 前後的 01-01 驗過（以 `63a1959e^1` 為比較基準時通過）。為什麼回原始文字取格：`stripIgnored()` 會把行內程式碼換成空白，用它的格比對會漏掉行內程式碼裡的改字。
+照 T1 與 sd §加欄不改條文的驗證：命令寫在 `tasks.md` 開頭的共用指令，不進 repo。它匯入 `check-specs.mjs` 的 `acceptanceTable`、`stripIgnored`，對每頁以 `git show origin/main:<頁>` 取舊表，依各列的行號回原始文字切格、trim 後比較，斷言：列數相同、表頭去掉 `ID` 後相同、每列去掉 ID 格後逐格相同、ID 依列序連號；表格以外，和 `origin/main` 相比（以行做多重集合相減）只能多出一列 §變更紀錄，且那一列不含本頁 ID；`updatedAt` 最多改一次，新增與移除的 `updatedAt` 行數必須相等且不超過 1——01-02、01-03、07-02 在 `origin/main` 上已是 2026-11-30，當天加欄時這一行不變。這樣驗的是「只動表格、`updatedAt` 與一列變更紀錄」與 T3。命令已驗過試跑 PR #850 前後的 01-01（以 `63a1959e^1` 為比較基準）、`updatedAt` 會改的 02-01、`updatedAt` 不變的 01-02 三種情況。為什麼回原始文字取格：`stripIgnored()` 會把行內程式碼換成空白，用它的格比對會漏掉行內程式碼裡的改字。
 
 替代方案：常駐規則（sd 的「乙」）——推出後不會再有「無 ID 欄變成有 ID 欄」的轉換，會變成死碼（R4）。
 

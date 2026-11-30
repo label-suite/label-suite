@@ -33,7 +33,7 @@
 - semgrep（以 docker `semgrep/semgrep:1.186.0`）：`semgrep --test .semgrep/`；`semgrep scan --error --config .semgrep/label-suite.yml backend/ frontend/ e2e/`；`semgrep scan --error --x-ignore-semgrepignore-files --config .semgrep/test-boundaries.yml backend/`
 - 動到 `docs/` 時：**不在本機或 worktree 執行 NoteCraft 建置**（會污染共用快取），以本 PR 的 CI `docs-site` job 為證據
 - 不得用 `npm install` 或 `pip install`；本 change 不新增任何套件
-- **加欄比對命令**（design D5、T1；不進 repo）：先 `git fetch origin main`，再把要比對的頁當參數傳入。斷言：§驗收標準 列數相同、表頭去掉 `ID` 後相同、每列去掉 ID 格後逐格相同、ID 依列序連號；表格以外，和 `origin/main` 相比只多了新的 `updatedAt` 那一行與一列 §變更紀錄、只少了舊的 `updatedAt` 那一行，且新增的那一列不含本頁 ID（T3）。全部相符時印 `N page(s) unchanged apart from the ID column`、以 0 結束；任何不符印出頁與差異並以 1 結束。這段命令已用試跑 PR #850 前後的 01-01 驗過（以 `63a1959e^1` 為比較基準時通過）
+- **加欄比對命令**（design D5、T1；不進 repo）：先 `git fetch origin main`，再把要比對的頁當參數傳入。斷言：§驗收標準 列數相同、表頭去掉 `ID` 後相同、每列去掉 ID 格後逐格相同、ID 依列序連號；表格以外，和 `origin/main` 相比只多了一列 §變更紀錄，且那一列不含本頁 ID（T3）；`updatedAt` 最多改一次（新增與移除的 `updatedAt` 行數相等且不超過 1，`origin/main` 上已是當天日期時為 0），其他行都不得增減。全部相符時印 `N page(s) unchanged apart from the ID column`、以 0 結束；任何不符印出頁與差異並以 1 結束。這段命令已驗過三種情況：試跑 PR #850 前後的 01-01（以 `63a1959e^1` 為比較基準）、`updatedAt` 會改的 02-01、`updatedAt` 在 `origin/main` 上已是 2026-11-30 而不變的 01-02，三者都通過；變更紀錄列出 ID 時會失敗
 
 ```sh
 node --input-type=module -e '
@@ -65,10 +65,13 @@ for (const p of process.argv.slice(1)) {
   });
   const added = minus(outside(newRaw, n), outside(oldRaw, o));
   const removed = minus(outside(oldRaw, o), outside(newRaw, n));
-  const addedDate = added.filter((l) => /^updatedAt:/.test(l));
-  const addedRows = added.filter((l) => /^\s*\|/.test(l));
-  if (addedDate.length !== 1 || addedRows.length !== 1 || added.length !== 2) fail(p, `outside the table, expected only a new updatedAt line and one changelog row; added: ${JSON.stringify(added)}`);
-  if (removed.length !== 1 || !/^updatedAt:/.test(removed[0] ?? "")) fail(p, `outside the table, only the old updatedAt line may go; removed: ${JSON.stringify(removed)}`);
+  const isDate = (l) => /^updatedAt:/.test(l);
+  const addedDates = added.filter(isDate);
+  const removedDates = removed.filter(isDate);
+  const addedRows = added.filter((l) => !isDate(l));
+  if (addedDates.length !== removedDates.length || addedDates.length > 1) fail(p, `outside the table, updatedAt may change at most once; added ${JSON.stringify(addedDates)}, removed ${JSON.stringify(removedDates)}`);
+  if (removed.some((l) => !isDate(l))) fail(p, `outside the table, only the updatedAt line may change; removed: ${JSON.stringify(removed.filter((l) => !isDate(l)))}`);
+  if (addedRows.length !== 1 || !/^\s*\|/.test(addedRows[0])) fail(p, `outside the table, expected exactly one new changelog row; added: ${JSON.stringify(addedRows)}`);
   if (addedRows[0] && new RegExp(`${page}-S\\d{2,}`).test(addedRows[0])) fail(p, "the changelog row lists IDs");
 }
 if (bad) process.exit(1);
@@ -83,7 +86,7 @@ console.log(`${process.argv.length - 1} page(s) unchanged apart from the ID colu
 ## 2. 檢查器：對照報告的收合與篩選
 
 - [ ] 2.1 `scripts/check-scenario-coverage.mjs` 的 `parseArgs()`：加 `--expand`、`--page <NN-NN[,NN-NN…]>`（每個符合 `^\d{2}-\d{2}$`）、`--kind <KIND[,KIND…]>`（試跑的 11 種之一）；缺值、格式不合、未知種類一律在 `parseArgs()` 以 2 結束，不論是否帶 `--check-input`；`--page` 的頁格式正確但不是有 ID 欄的頁時，在讀完規格頁之後以 2 結束；`--check-input` 與格式正確的篩選同時給時，篩選無作用（design D2；sd §報告的收合與篩選 的參數表；api-contract 附錄）。先在 `scripts/tests/check-scenario-coverage.test.mjs` 與 `scripts/tests/fixtures/scenario-coverage/` 寫「對照報告只報告，輸入壞掉才失敗」新增的五個 Scenario（「未知的種類以 2 結束」「頁碼格式不合或缺值以 2 結束」「指定的頁沒有 ID 欄時以 2 結束」「只驗輸入時篩選參數無作用」「只驗輸入時格式不合的篩選仍是用法錯」）。驗證：`node --test scripts/tests/check-scenario-coverage.test.mjs` 通過 [@backend-developer]
-- [ ] 2.2 新增 `filterResult()`（文字與 `--json` 共用：`--page` 篩摘要與發現，`--kind` 只篩發現）與內部函式 `compressIds()`；`formatText()` 在沒有 `--expand` 時把同一頁的 `UNMATCHED` 收合成 `UNMATCHED <頁>  <n> of <total>  S01–S20, S25`，其他種類逐條；有篩選時最後一行為 `check-scenario-coverage: N finding(s) shown of M`；`--json` 不收合、套用篩選，頂層加 `totalFindings`；`classify()`、`readLedger()`、issue 查詢與結束碼不改（design D2；sd §報告的收合與篩選）。先寫「文字報告依頁收合沒對到的條目」四個、「對照報告可依頁與種類篩選」五個 Scenario（含「沒有 ID 的發現依標籤歸頁」）。需要大量沒對到條目的案例（例如 90 列的 02-01）放在新的 fixture 根目錄或測試內建立的暫存目錄，不改共用的 `scripts/tests/fixtures/scenario-coverage/`，讓既有「全部涵蓋、沒有發現」的測試照樣成立。既有測試中斷言逐條 `UNMATCHED` 文字行的，改為斷言 `--expand` 或 `--json`，對應 MODIFIED 後的「對照報告列出沒對到的驗收標準且不擋 CI」「機器可讀的輸出」；「有涵蓋缺口的 PR 不被擋」與「01-01 試跑的摘要與基準一致」是在真實 repo 上驗的，不寫成 fixture 測試，留給 15.1 與 acceptance。驗證：`pnpm test:scripts` 與 `bash scripts/tests/ci-wiring-tests.sh` 通過；`pnpm check:scenarios --offline` 以 0 結束，最後一行是 `N finding(s)`；共用指令的「01-01 基準檢查」通過 [@backend-developer]
+- [ ] 2.2 新增 `filterResult()`（文字與 `--json` 共用：`--page` 篩摘要與發現，`--kind` 只篩發現）與內部函式 `compressIds()`；`formatText()` 在沒有 `--expand` 時把同一頁的 `UNMATCHED` 收合成 `UNMATCHED <頁>  <n> of <total>  S01–S20, S25`，其他種類逐條；有篩選時最後一行為 `check-scenario-coverage: N finding(s) shown of M`；`--json` 不收合、套用篩選，頂層加 `totalFindings`；`classify()`、`readLedger()`、issue 查詢與結束碼不改（design D2；sd §報告的收合與篩選）。先寫「文字報告依頁收合沒對到的條目」四個、「對照報告可依頁與種類篩選」六個 Scenario（含「沒有 ID 的發現依標籤歸頁」「讀得出頁碼的格式不合標籤依頁篩選」）。需要大量沒對到條目的案例（例如 90 列的 02-01）放在新的 fixture 根目錄或測試內建立的暫存目錄，不改共用的 `scripts/tests/fixtures/scenario-coverage/`，讓既有「全部涵蓋、沒有發現」的測試照樣成立。既有測試中斷言逐條 `UNMATCHED` 文字行的，改為斷言 `--expand` 或 `--json`，對應 MODIFIED 後的「對照報告列出沒對到的驗收標準且不擋 CI」「機器可讀的輸出」；「有涵蓋缺口的 PR 不被擋」與「01-01 試跑的摘要與基準一致」是在真實 repo 上驗的，不寫成 fixture 測試，留給 15.1 與 acceptance。驗證：`pnpm test:scripts` 與 `bash scripts/tests/ci-wiring-tests.sh` 通過；`pnpm check:scenarios --offline` 以 0 結束，最後一行是 `N finding(s)`；共用指令的「01-01 基準檢查」通過 [@backend-developer]
 
 ## 3. 加 ID 欄：01 帳號（01-02～01-05）
 

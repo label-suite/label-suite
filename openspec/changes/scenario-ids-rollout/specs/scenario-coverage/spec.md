@@ -61,7 +61,7 @@
 
 ### Requirement: 對照報告可依頁與種類篩選
 
-對照檢查器 SHALL 接受 `--page <NN-NN[,NN-NN…]>` 只看這些頁、`--kind <KIND[,KIND…]>` 只看這些種類的發現。`--page` 同時篩選每頁摘要與發現，`--kind` 只篩選發現、不影響摘要。發現的頁以其 ID 判斷；`UNKNOWN_ID` 以標籤的頁碼、`LEDGER_UNKNOWN_ID` 以 ledger 那筆 `id` 的頁碼判斷；判斷不出頁碼的 `MALFORMED` 一律保留。有任一篩選時，文字報告最後一行 MUST 為 `check-scenario-coverage: N finding(s) shown of M`，M 是篩選前的發現總數。篩選 MUST 同樣套用到 `--json`，`--json` 頂層 MUST 有 `totalFindings`（篩選前的總數）。篩選不改變結束碼。
+對照檢查器 SHALL 接受 `--page <NN-NN[,NN-NN…]>` 只看這些頁、`--kind <KIND[,KIND…]>` 只看這些種類的發現。`--page` 同時篩選每頁摘要與發現，`--kind` 只篩選發現、不影響摘要。發現的頁以其 ID 判斷；`UNKNOWN_ID` 以標籤的頁碼、`LEDGER_UNKNOWN_ID` 以 ledger 那筆 `id` 的頁碼判斷；`MALFORMED` 讀得出 `NN-NN` 頁碼時依該頁碼判斷，讀不出時一律保留。有任一篩選時，文字報告最後一行 MUST 為 `check-scenario-coverage: N finding(s) shown of M`，M 是篩選前的發現總數。篩選 MUST 同樣套用到 `--json`，`--json` 頂層 MUST 有 `totalFindings`（篩選前的總數）。篩選不改變結束碼。
 
 來源：clarification Q3、T5；issue #820 §任務項目 第 4 項。
 
@@ -84,6 +84,11 @@
 
 - **WHEN** 有一則 `UNKNOWN_ID`（測試標了 `[02-01-S999]`）、一則 `LEDGER_UNKNOWN_ID`（ledger 的 `id` 為 `01-01-S88`）、一則標籤寫成 `[1-1-S7]`、讀不出 `NN-NN` 頁碼的 `MALFORMED`，帶 `--page 02-01` 執行對照檢查器
 - **THEN** 報告保留 `[02-01-S999]` 的 `UNKNOWN_ID` 與 `[1-1-S7]` 的 `MALFORMED`，不含 `01-01-S88` 的 `LEDGER_UNKNOWN_ID`
+
+#### Scenario: 讀得出頁碼的格式不合標籤依頁篩選
+
+- **WHEN** 有一則標籤寫成 `[01-01-S7]` 的 `MALFORMED`（頁碼 01-01 讀得出來），帶 `--page 02-01` 執行對照檢查器
+- **THEN** 報告不含這則 `MALFORMED`；改帶 `--page 01-01` 時報告含這則 `MALFORMED`
 
 #### Scenario: 沒有篩選時最後一行不變
 

@@ -140,7 +140,7 @@ tasks 與 acceptance 的驗證步驟寫一段 `node --input-type=module -e` 命�
 | `--page <NN-NN[,NN-NN…]>` | 逗號分隔的規格編號，每個符合 `^\d{2}-\d{2}$` | 缺值、格式不合；編號格式正確但不是有 ID 欄的頁也算用法錯 |
 | `--kind <KIND[,KIND…]>`   | 逗號分隔，每個是試跑的 11 種 kind 之一       | 缺值、未知的 kind                                        |
 
-`--page`、`--kind` 與 `--check-input` 同時給時，`--check-input` 只驗輸入，篩選無作用、不算錯（沿用「`--check-input` 不分類、不印報告」）。
+`--page`、`--kind` 與 `--check-input` 同時給時，`--check-input` 只驗輸入，格式正確的篩選無作用、不算錯（沿用「`--check-input` 不分類、不印報告」）；缺值、格式不合或未知種類在 `parseArgs()` 就是用法錯，不分模式一律以 2 結束。
 
 **篩選**（`filterResult()`，文字與 `--json` 共用）：
 
