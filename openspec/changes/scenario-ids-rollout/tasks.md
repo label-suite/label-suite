@@ -25,30 +25,34 @@
 
 - 腳本回歸：`pnpm test:scripts`，以及 `bash scripts/tests/ci-wiring-tests.sh`
 - 規格：`pnpm check:specs`、`git fetch origin main && pnpm check:specs --base origin/main`、`pnpm check:flows`
-- 對照檢查器：`pnpm check:scenarios --check-input`；`pnpm check:scenarios --offline --page <NN-NN[,…]> --expand`
+- 對照檢查器：`pnpm check:scenarios --check-input`；`pnpm check:scenarios --offline --page <NN-NN[,…]> --expand`（`--offline` 會把每筆豁免判為無法判斷，只用來看標註，不用來比 01-01 基準）
+- **01-01 基準檢查**：`gh` 已登入且 #726 開著時執行 `pnpm check:scenarios --page 01-01`；不連網路時，在 scratchpad 寫一份 `{"726": "open"}` 的狀態檔，執行 `pnpm check:scenarios --issues <該檔路徑> --page 01-01`。兩種都要印出 `01-01  51 scenarios  covered 50  partial 0  exempt 1  unmatched 0  undetermined 0`，最後一行以 `check-scenario-coverage: 0 finding(s) shown of` 開頭
 - 後端：`cd backend && uv run ruff check . && uv run ruff format --check . && uv run pytest`（回報附 skipped 數）；PostgreSQL 一輪：`cd backend && TEST_DATABASE_URL=postgresql+asyncpg://... uv run pytest`（本機 `docker run postgres:16`，應為 0 skipped）
 - 前端：`pnpm --filter frontend lint && pnpm --filter frontend typecheck && pnpm --filter frontend test && pnpm --filter frontend build`
 - e2e：`pnpm --filter e2e test`
 - semgrep（以 docker `semgrep/semgrep:1.186.0`）：`semgrep --test .semgrep/`；`semgrep scan --error --config .semgrep/label-suite.yml backend/ frontend/ e2e/`；`semgrep scan --error --x-ignore-semgrepignore-files --config .semgrep/test-boundaries.yml backend/`
 - 動到 `docs/` 時：**不在本機或 worktree 執行 NoteCraft 建置**（會污染共用快取），以本 PR 的 CI `docs-site` job 為證據
 - 不得用 `npm install` 或 `pip install`；本 change 不新增任何套件
-- **加欄比對命令**（design D5、T1；不進 repo）：先 `git fetch origin main`，再把要比對的頁當參數傳入。全部相同時印 `N page(s) unchanged apart from the ID column`、以 0 結束；任何不符印出頁與列並以 1 結束。最後一項斷言順便驗 T3：全頁出現的本頁 ID 次數必須等於列數，也就是變更紀錄沒有列出 ID
+- **加欄比對命令**（design D5、T1；不進 repo）：先 `git fetch origin main`，再把要比對的頁當參數傳入。斷言：§驗收標準 列數相同、表頭去掉 `ID` 後相同、每列去掉 ID 格後逐格相同、ID 依列序連號；表格以外，和 `origin/main` 相比只多了新的 `updatedAt` 那一行與一列 §變更紀錄、只少了舊的 `updatedAt` 那一行，且新增的那一列不含本頁 ID（T3）。全部相符時印 `N page(s) unchanged apart from the ID column`、以 0 結束；任何不符印出頁與差異並以 1 結束。這段命令已用試跑 PR #850 前後的 01-01 驗過（以 `63a1959e^1` 為比較基準時通過）
 
 ```sh
 node --input-type=module -e '
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { acceptanceTable, stripIgnored } from "./scripts/check-specs.mjs";
+const base = "origin/main";
 const cellsAt = (raw, line) => raw.split("\n")[line - 1].trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+const outside = (raw, t) => raw.split("\n").filter((_, i) => i + 1 < t.headerLine || i + 1 > t.rows.at(-1).line);
+const minus = (a, b) => { const left = [...b]; return a.filter((l) => { const k = left.indexOf(l); if (k < 0) return true; left.splice(k, 1); return false; }); };
 let bad = 0;
 const fail = (p, msg) => { bad++; console.error(`${p}: ${msg}`); };
 for (const p of process.argv.slice(1)) {
   const page = p.match(/specs\/(\d{2})-[^/]+\/(\d{2})-/).slice(1).join("-");
-  const oldRaw = execFileSync("git", ["show", `origin/main:${p}`], { encoding: "utf8" });
+  const oldRaw = execFileSync("git", ["show", `${base}:${p}`], { encoding: "utf8" });
   const newRaw = readFileSync(p, "utf8");
   const o = acceptanceTable(stripIgnored(oldRaw));
   const n = acceptanceTable(stripIgnored(newRaw));
-  if (o.idColumn !== -1) { fail(p, "origin/main already has an ID column"); continue; }
+  if (o.idColumn !== -1) { fail(p, `${base} already has an ID column`); continue; }
   if (n.idColumn !== 0) { fail(p, "ID is not the first column"); continue; }
   if (JSON.stringify(n.header.slice(1)) !== JSON.stringify(o.header)) fail(p, "header changed apart from ID");
   if (n.rows.length !== o.rows.length) fail(p, `row count ${o.rows.length} -> ${n.rows.length}`);
@@ -59,8 +63,13 @@ for (const p of process.argv.slice(1)) {
     const want = `${page}-S${String(i + 1).padStart(2, "0")}`;
     if (n.rows[i] && n.rows[i].id !== want) fail(p, `row ${i + 1} has ${n.rows[i].id}, expected ${want}`);
   });
-  const mentions = (newRaw.match(new RegExp(`${page}-S\\d{2,}`, "g")) ?? []).length;
-  if (mentions !== n.rows.length) fail(p, `${mentions} mentions of ${page} IDs, expected ${n.rows.length} (the changelog row must not list IDs)`);
+  const added = minus(outside(newRaw, n), outside(oldRaw, o));
+  const removed = minus(outside(oldRaw, o), outside(newRaw, n));
+  const addedDate = added.filter((l) => /^updatedAt:/.test(l));
+  const addedRows = added.filter((l) => /^\s*\|/.test(l));
+  if (addedDate.length !== 1 || addedRows.length !== 1 || added.length !== 2) fail(p, `outside the table, expected only a new updatedAt line and one changelog row; added: ${JSON.stringify(added)}`);
+  if (removed.length !== 1 || !/^updatedAt:/.test(removed[0] ?? "")) fail(p, `outside the table, only the old updatedAt line may go; removed: ${JSON.stringify(removed)}`);
+  if (addedRows[0] && new RegExp(`${page}-S\\d{2,}`).test(addedRows[0])) fail(p, "the changelog row lists IDs");
 }
 if (bad) process.exit(1);
 console.log(`${process.argv.length - 1} page(s) unchanged apart from the ID column`);
@@ -69,12 +78,12 @@ console.log(`${process.argv.length - 1} page(s) unchanged apart from the ID colu
 
 ## 1. 檢查器：只增不重排的補強
 
-- [ ] 1.1 `scripts/check-specs.mjs`：在 `checkAppendOnly()` 新增內部函式 `addedChangelogRows()`（以 `tableRows()` 取現在與 base 的 §變更紀錄 列，用整列 trim 後的文字做多重集合相減）與固定寫法擷取 `REMOVAL_RE`；把 A2 收緊為「base 有、現在沒有的 ID 必須以『刪除 `NN-NN-Snn`』記在這次新增的列」，新增 A4（同一個 key 名稱不同時，新增列要出現該完整 ID）與 A5（新增列記為刪除的本頁 ID 以 key 比對不得仍在表上）；三條只在帶 `--base`、且該頁在 base 與現在都有 ID 欄時執行；ERROR 訊息逐字照 `api-contract.md` 附錄 `check-specs.mjs` 一節的表（design D3；sd §只增不重排的補強）。先在 `scripts/tests/check-specs.test.mjs` 以暫存 git repo 寫 `specs/scenario-coverage` 的 Scenario：「已發出的 ID 只增不重排」中改過與新增的四個（「刪除的 ID 沒有寫進變更紀錄」「刪除並記錄後的 ID 照樣通過」「只有舊的變更紀錄提過被刪的 ID 不算記錄」「不是固定寫法的刪除紀錄不算記錄」）與改過的「改名不換 ID 照樣通過」；「改名時這次新增的變更紀錄要寫出 ID」四個；「記為刪除的 ID 不得仍在表上」兩個。驗證：`node --test scripts/tests/check-specs.test.mjs` 通過；`pnpm check:specs` 與 `git fetch origin main && pnpm check:specs --base origin/main` 以 0 結束（現有 01-01 沒有已刪除或改名的 ID，不應有新錯誤） [@backend-developer]
+- [ ] 1.1 `scripts/check-specs.mjs`：在 `checkAppendOnly()` 新增內部函式 `addedChangelogRows()`（以 `tableRows()` 取現在與 base 的 §變更紀錄 列，以每列 trim 後的格用 `|` 接起來當鍵（`cells.join("|")`）做多重集合相減，對齊空白的差異不影響）與固定寫法擷取 `REMOVAL_RE`；把 A2 收緊為「base 有、現在沒有的 ID 必須以『刪除 `NN-NN-Snn`』記在這次新增的列」，新增 A4（同一個 key 名稱不同時，新增列要出現該完整 ID）與 A5（新增列記為刪除的本頁 ID 以 key 比對不得仍在表上）；三條只在帶 `--base`、且該頁在 base 與現在都有 ID 欄時執行；ERROR 訊息逐字照 `api-contract.md` 附錄 `check-specs.mjs` 一節的表（design D3；sd §只增不重排的補強）。先在 `scripts/tests/check-specs.test.mjs` 以暫存 git repo 寫 `specs/scenario-coverage` 的 Scenario：「已發出的 ID 只增不重排」中改過與新增的四個（「刪除的 ID 沒有寫進變更紀錄」「刪除並記錄後的 ID 照樣通過」「只有舊的變更紀錄提過被刪的 ID 不算記錄」「不是固定寫法的刪除紀錄不算記錄」）與改過的「改名不換 ID 照樣通過」；「改名時這次新增的變更紀錄要寫出 ID」四個；「記為刪除的 ID 不得仍在表上」兩個。驗證：`node --test scripts/tests/check-specs.test.mjs` 通過；`pnpm check:specs` 與 `git fetch origin main && pnpm check:specs --base origin/main` 以 0 結束（現有 01-01 沒有已刪除或改名的 ID，不應有新錯誤） [@backend-developer]
 
 ## 2. 檢查器：對照報告的收合與篩選
 
-- [ ] 2.1 `scripts/check-scenario-coverage.mjs` 的 `parseArgs()`：加 `--expand`、`--page <NN-NN[,NN-NN…]>`（每個符合 `^\d{2}-\d{2}$`）、`--kind <KIND[,KIND…]>`（試跑的 11 種之一）；缺值、格式不合、未知種類以 2 結束；`--page` 的頁不是有 ID 欄的頁時，在讀完規格頁之後以 2 結束；`--check-input` 與篩選同時給時篩選無作用（design D2；sd §報告的收合與篩選 的參數表；api-contract 附錄）。先在 `scripts/tests/check-scenario-coverage.test.mjs` 與 `scripts/tests/fixtures/scenario-coverage/` 寫「對照報告只報告，輸入壞掉才失敗」新增的四個 Scenario（「未知的種類以 2 結束」「頁碼格式不合或缺值以 2 結束」「指定的頁沒有 ID 欄時以 2 結束」「只驗輸入時篩選參數無作用」）。驗證：`node --test scripts/tests/check-scenario-coverage.test.mjs` 通過 [@backend-developer]
-- [ ] 2.2 新增 `filterResult()`（文字與 `--json` 共用：`--page` 篩摘要與發現，`--kind` 只篩發現）與內部函式 `compressIds()`；`formatText()` 在沒有 `--expand` 時把同一頁的 `UNMATCHED` 收合成 `UNMATCHED <頁>  <n> of <total>  S01–S20, S25`，其他種類逐條；有篩選時最後一行為 `check-scenario-coverage: N finding(s) shown of M`；`--json` 不收合、套用篩選，頂層加 `totalFindings`；`classify()`、`readLedger()`、issue 查詢與結束碼不改（design D2；sd §報告的收合與篩選）。先寫「文字報告依頁收合沒對到的條目」四個、「對照報告可依頁與種類篩選」四個 Scenario，並把既有測試改成符合 MODIFIED 後的「對照報告列出沒對到的驗收標準且不擋 CI」「機器可讀的輸出」「有涵蓋缺口的 PR 不被擋」「01-01 試跑的摘要與基準一致」（原本斷言逐條 `UNMATCHED` 行或全體發現總數為 0 的，改為斷言 `--expand`、`--json` 或 `--page 01-01`）。驗證：`pnpm test:scripts` 與 `bash scripts/tests/ci-wiring-tests.sh` 通過；`pnpm check:scenarios --offline` 以 0 結束，最後一行是 `N finding(s)`；`pnpm check:scenarios --offline --page 01-01` 的 01-01 摘要與試跑基準相同 [@backend-developer]
+- [ ] 2.1 `scripts/check-scenario-coverage.mjs` 的 `parseArgs()`：加 `--expand`、`--page <NN-NN[,NN-NN…]>`（每個符合 `^\d{2}-\d{2}$`）、`--kind <KIND[,KIND…]>`（試跑的 11 種之一）；缺值、格式不合、未知種類一律在 `parseArgs()` 以 2 結束，不論是否帶 `--check-input`；`--page` 的頁格式正確但不是有 ID 欄的頁時，在讀完規格頁之後以 2 結束；`--check-input` 與格式正確的篩選同時給時，篩選無作用（design D2；sd §報告的收合與篩選 的參數表；api-contract 附錄）。先在 `scripts/tests/check-scenario-coverage.test.mjs` 與 `scripts/tests/fixtures/scenario-coverage/` 寫「對照報告只報告，輸入壞掉才失敗」新增的五個 Scenario（「未知的種類以 2 結束」「頁碼格式不合或缺值以 2 結束」「指定的頁沒有 ID 欄時以 2 結束」「只驗輸入時篩選參數無作用」「只驗輸入時格式不合的篩選仍是用法錯」）。驗證：`node --test scripts/tests/check-scenario-coverage.test.mjs` 通過 [@backend-developer]
+- [ ] 2.2 新增 `filterResult()`（文字與 `--json` 共用：`--page` 篩摘要與發現，`--kind` 只篩發現）與內部函式 `compressIds()`；`formatText()` 在沒有 `--expand` 時把同一頁的 `UNMATCHED` 收合成 `UNMATCHED <頁>  <n> of <total>  S01–S20, S25`，其他種類逐條；有篩選時最後一行為 `check-scenario-coverage: N finding(s) shown of M`；`--json` 不收合、套用篩選，頂層加 `totalFindings`；`classify()`、`readLedger()`、issue 查詢與結束碼不改（design D2；sd §報告的收合與篩選）。先寫「文字報告依頁收合沒對到的條目」四個、「對照報告可依頁與種類篩選」五個 Scenario（含「沒有 ID 的發現依標籤歸頁」）。需要大量沒對到條目的案例（例如 90 列的 02-01）放在新的 fixture 根目錄或測試內建立的暫存目錄，不改共用的 `scripts/tests/fixtures/scenario-coverage/`，讓既有「全部涵蓋、沒有發現」的測試照樣成立。既有測試中斷言逐條 `UNMATCHED` 文字行的，改為斷言 `--expand` 或 `--json`，對應 MODIFIED 後的「對照報告列出沒對到的驗收標準且不擋 CI」「機器可讀的輸出」；「有涵蓋缺口的 PR 不被擋」與「01-01 試跑的摘要與基準一致」是在真實 repo 上驗的，不寫成 fixture 測試，留給 15.1 與 acceptance。驗證：`pnpm test:scripts` 與 `bash scripts/tests/ci-wiring-tests.sh` 通過；`pnpm check:scenarios --offline` 以 0 結束，最後一行是 `N finding(s)`；共用指令的「01-01 基準檢查」通過 [@backend-developer]
 
 ## 3. 加 ID 欄：01 帳號（01-02～01-05）
 
@@ -107,7 +116,7 @@ console.log(`${process.argv.length - 1} page(s) unchanged apart from the ID colu
 ## 10. 回填前綴：01 帳號（01-02、01-03、01-05，加 01-04 的零星）
 
 - [ ] 10.1 在 `backend/tests/unit/**`、`backend/tests/integration/**` 中，對完整驗證 01-02、01-03、01-05（與 01-04）某條 Then 的 pytest 測試函式，在 docstring 開頭加 `[NN-NN-Snn]`（沒有 docstring 就新增一行；參數化函式把涵蓋的 ID 全部並列在開頭，不放進 `pytest.param(id=…)`）；主要範圍是註冊、密碼連結、登入狀態與登出相關的測試檔（例 `test_registration_*.py`、`test_password_*.py`、`test_session_refresh.py`、`test_sign_out.py`、`test_current_session.py`、`test_concurrent_refresh.py`）。同一條在 unit 與 integration 都完整驗證時寫 `owner`（design D6）。驗證：後端 lint、格式與 SQLite、PostgreSQL 兩輪測試通過（附 skipped 數，PostgreSQL 為 0）；semgrep 三步通過；`pnpm check:scenarios --check-input` 通過；`pnpm check:scenarios --offline --page 01-02,01-03,01-04,01-05 --kind MALFORMED,UNKNOWN_ID` 顯示 0 則 [@backend-developer]
-- [ ] 10.2 在 `e2e/account/`（`register.spec.ts`、`verify-email.spec.ts`、`reset-password.spec.ts`、`forgot-password.spec.ts`、`session-guard.spec.ts` 等）、`e2e/app-shell/appearance.spec.ts`，以及 `frontend/src/features/auth/**` 的 Vitest（只在唯一完整驗證時，Q5）中，對完整驗證 01-02、01-03、01-05（與 01-04）某條 Then 的測試，在標題開頭加前綴；已有 01-01 前綴的測試在原前綴後並列。後端已標、e2e 也完整驗證的條目在 `scenario-ledger.json` 寫 `owner`（design D6）。驗證：前端 lint、typecheck、test、build 通過；`pnpm --filter e2e test` 通過；semgrep 三步通過；`pnpm check:scenarios --offline --page 01-02,01-03,01-04,01-05 --kind NO_OWNER,OWNER_UNTAGGED,OWNER_NOT_NEEDED,MALFORMED,UNKNOWN_ID` 顯示 0 則；01-01 的摘要仍與試跑基準相同 [@frontend-developer]
+- [ ] 10.2 在 `e2e/account/`（`register.spec.ts`、`verify-email.spec.ts`、`reset-password.spec.ts`、`forgot-password.spec.ts`、`session-guard.spec.ts` 等）、`e2e/app-shell/appearance.spec.ts`，以及與這幾頁行為相關的 `frontend/src/**/*.test.ts(x)` Vitest（只在唯一完整驗證時，Q5）中，對完整驗證 01-02、01-03、01-05（與 01-04）某條 Then 的測試，在標題開頭加前綴；Vitest 至少要逐一檢查 `frontend/src/features/auth/**`、`frontend/src/pages/account-*/**`、`frontend/src/api/session-refresh.test.ts`（01-05）、`frontend/src/components/theme-toggle.test.tsx` 與 `language-toggle.test.tsx`（01-04）。已有 01-01 前綴的測試在原前綴後並列。後端已標、前端或 e2e 也完整驗證的條目在 `scenario-ledger.json` 寫 `owner`（design D6）。驗證：前端 lint、typecheck、test、build 通過；`pnpm --filter e2e test` 通過；semgrep 三步通過；`pnpm check:scenarios --offline --page 01-02,01-03,01-04,01-05 --kind NO_OWNER,OWNER_UNTAGGED,OWNER_NOT_NEEDED,MALFORMED,UNKNOWN_ID` 顯示 0 則；共用指令的「01-01 基準檢查」仍通過 [@frontend-developer]
 
 ## 11. 回填前綴：02 儀表板（02-01）
 
@@ -119,16 +128,16 @@ console.log(`${process.argv.length - 1} page(s) unchanged apart from the ID colu
 
 ## 13. 回填前綴：07 共用（07-01～07-03）
 
-- [ ] 13.1 在 `e2e/app-shell/sidebar.spec.ts`、`appearance.spec.ts`、`workspace-tabs.spec.ts`、`e2e/system-health/dev-gallery.spec.ts`，以及 `frontend/src/features/app-shell/**`、`frontend/src/components/app-shell/**`、`frontend/src/components/blocked-screen.test.tsx` 的 Vitest（只在唯一完整驗證時，Q5）中，對完整驗證 07-01、07-02、07-03 某條 Then 的測試加前綴。07-02 夾具頁上的 e2e 與 07-03 元件展示頁上的 e2e 不算完整驗證，該條不帶前綴、不寫 ledger（Q6）；Vitest 是否為唯一完整驗證，也以「真實頁面」的 Then 判斷，無法確定就停下回報。後端若有完整驗證 07 頁的 pytest 測試，停下回報主 session 改派。多個位置都完整驗證時寫 `owner`。驗證：前端 lint、typecheck、test、build 與 `pnpm --filter e2e test` 通過；semgrep 三步通過；`pnpm check:scenarios --offline --page 07-01,07-02,07-03 --kind NO_OWNER,OWNER_UNTAGGED,OWNER_NOT_NEEDED,MALFORMED,UNKNOWN_ID` 顯示 0 則 [@frontend-developer]
+- [ ] 13.1 在 `e2e/app-shell/sidebar.spec.ts`、`appearance.spec.ts`、`workspace-tabs.spec.ts`，以及與 07-01、07-02、07-03 行為相關的 `frontend/src/**/*.test.ts(x)` Vitest（只在唯一完整驗證時，Q5）中，對完整驗證某條 Then 的測試加前綴；Vitest 至少要逐一檢查 `frontend/src/features/app-shell/**`、`frontend/src/components/app-shell/**`、`frontend/src/components/blocked-screen.test.tsx`、`frontend/src/components/theme-toggle.test.tsx`、`language-toggle.test.tsx`（07-01）、`frontend/src/app/app-shell-layout.tabs.test.tsx`、`app-shell-layout.test.tsx`、`app-root.tabs.test.tsx`、`router.test.tsx`（07-02）。替身頁不算完整驗證、不帶前綴、不寫 ledger（Q6）：排除 `frontend/src/pages/dev-gallery/**`、`frontend/src/pages/dev-tab-fixtures/**`、`frontend/src/app/dev-tab-fixtures.test.tsx`、`e2e/system-health/dev-gallery.spec.ts`，以及 `workspace-tabs.spec.ts` 中跑在夾具頁上的測試。Vitest 是否為唯一完整驗證，以「真實頁面」的 Then 判斷，無法確定就停下回報。後端若有完整驗證 07 頁的 pytest 測試，停下回報主 session 改派。多個位置都完整驗證時寫 `owner`。驗證：前端 lint、typecheck、test、build 與 `pnpm --filter e2e test` 通過；semgrep 三步通過；`pnpm check:scenarios --offline --page 07-01,07-02,07-03 --kind NO_OWNER,OWNER_UNTAGGED,OWNER_NOT_NEEDED,MALFORMED,UNKNOWN_ID` 顯示 0 則 [@frontend-developer]
 
 ## 14. 規則文件
 
-- [ ] 14.1 `docs/development/rules/testing-agent-rules.mdx`：T3 摺疊區塊「Scenario ID 前綴與 ledger」的 Vitest 那條改成一般規則（Vitest 只在它是唯一完整驗證該條 Then 的測試時才標 ID），補一句「夾具頁、元件展示頁上的驗證不算完整驗證」；決策紀錄加一列，寫明拿掉「01-01 試跑期間」的限定、第二批推出到 20 頁、對照報告只回報視為定案（日後要擋合併時另開 issue）（Q2、Q5、Q6）。驗證：`specs/scenario-coverage`「Vitest 標 ID 的規則不再限於試跑」成立，全文搜尋 T3 摺疊區塊不再有「試跑期間」；`pnpm check:specs` 通過 [@technical-writer]
-- [ ] 14.2 `.claude/skills/spec-writing/references/writing-guide.md`：§驗收標準「ID 欄的編號規則」把刪除那條改成固定寫法「刪除 `NN-NN-Snn`」加原名稱、記在這次新增的 §變更紀錄 列；改名不換號那條補「這次新增的變更紀錄列要寫出完整 ID 與新舊名稱」；既有頁補 ID 欄那條補「變更紀錄不列 ID 範圍」；加一句寫明這兩條檢查分不出真改名與換了一條，也看不到同一張 PR 內各 commit 的中間狀態。§變更標示「只改名稱、不新增列」那一條（約第 374 行）同步寫出要寫完整 ID（Q7、T3）。驗證：`specs/scenario-coverage`「writing-guide 寫明刪除與改名的固定寫法」成立；寫法與 `api-contract.md` 附錄 A2、A4 的錯誤訊息一致 [@technical-writer]
+- [ ] 14.1 `docs/development/rules/testing-agent-rules.mdx`：T3 摺疊區塊「Scenario ID 前綴與 ledger」的 Vitest 那條改成一般規則（Vitest 只在它是唯一完整驗證該條 Then 的測試時才標 ID），補一句「夾具頁、元件展示頁上的驗證不算完整驗證」；決策紀錄保留 2026-11-29 那一列作為歷史，另加一列，寫明拿掉「01-01 試跑期間」的限定、改為一般規則、第二批推出到 20 頁、對照報告只回報視為定案（日後要擋合併時另開 issue）（Q2、Q5、Q6）。驗證：`specs/scenario-coverage`「Vitest 標 ID 的規則不再限於試跑」成立，T3 摺疊區塊不再有「試跑期間」，決策紀錄有一列寫明改為一般規則；`pnpm check:specs` 通過 [@technical-writer]
+- [ ] 14.2 `.claude/skills/spec-writing/references/writing-guide.md`：§驗收標準「ID 欄的編號規則」把刪除那條改成固定寫法「刪除 `NN-NN-Snn`」加原名稱、記在這次新增的 §變更紀錄 列，一次刪多列時每個 ID 各寫一次「刪除 `ID`」（不寫成範圍或共用一個「刪除」）；改名不換號那條補「這次新增的變更紀錄列要寫出完整 ID 與新舊名稱」；既有頁補 ID 欄那條補「變更紀錄不列 ID 範圍」；加一句寫明這兩條檢查分不出真改名與換了一條，也看不到同一張 PR 內各 commit 的中間狀態。§變更標示「只改名稱、不新增列」那一條（約第 374 行）同步寫出要寫完整 ID（Q7、T3）。驗證：`specs/scenario-coverage`「writing-guide 寫明刪除與改名的固定寫法」成立；寫法與 `api-contract.md` 附錄 A2、A4 的錯誤訊息一致 [@technical-writer]
 
 ## 15. 整合驗證
 
-- [ ] 15.1 在 PR 頂端整體驗證，不改任何檔案：加欄比對命令以 19 頁全部為參數，印 `19 page(s) unchanged apart from the ID column`；`pnpm test:scripts`、`bash scripts/tests/ci-wiring-tests.sh`、`pnpm check:specs`、`pnpm check:specs --base origin/main`、`pnpm check:flows`、`pnpm check:scenarios --check-input` 以 0 結束；`pnpm check:scenarios` 有 20 行摘要、`UNMATCHED` 依頁收合、以 0 結束，且沒有 `MALFORMED`、`UNKNOWN_ID`、`NO_OWNER`、`OWNER_UNTAGGED`、`OWNER_NOT_NEEDED`、`LEDGER_UNKNOWN_ID`；`pnpm check:scenarios --page 01-01` 的 01-01 摘要與試跑基準相同。結果附在 PR 描述的 Test Plan [@backend-developer]
+- [ ] 15.1 在 PR 頂端整體驗證，不改任何檔案：加欄比對命令以 19 頁全部為參數，印 `19 page(s) unchanged apart from the ID column`；`pnpm test:scripts`、`bash scripts/tests/ci-wiring-tests.sh`、`pnpm check:specs`、`pnpm check:specs --base origin/main`、`pnpm check:flows`、`pnpm check:scenarios --check-input` 以 0 結束；`pnpm check:scenarios` 有 20 行摘要、`UNMATCHED` 依頁收合、以 0 結束，且沒有 `MALFORMED`、`UNKNOWN_ID`、`NO_OWNER`、`OWNER_UNTAGGED`、`OWNER_NOT_NEEDED`、`LEDGER_UNKNOWN_ID`；共用指令的「01-01 基準檢查」通過（`gh` 已登入時用 `pnpm check:scenarios --page 01-01`）。結果附在 PR 描述的 Test Plan [@backend-developer]
 
 ## Workflow follow-up
 

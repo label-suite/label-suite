@@ -61,7 +61,7 @@
 
 ### Requirement: 對照報告可依頁與種類篩選
 
-對照檢查器 SHALL 接受 `--page <NN-NN[,NN-NN…]>` 只看這些頁、`--kind <KIND[,KIND…]>` 只看這些種類的發現。`--page` 同時篩選每頁摘要與發現，`--kind` 只篩選發現、不影響摘要。有任一篩選時，文字報告最後一行 MUST 為 `check-scenario-coverage: N finding(s) shown of M`，M 是篩選前的發現總數。篩選 MUST 同樣套用到 `--json`，`--json` 頂層 MUST 有 `totalFindings`（篩選前的總數）。篩選不改變結束碼。
+對照檢查器 SHALL 接受 `--page <NN-NN[,NN-NN…]>` 只看這些頁、`--kind <KIND[,KIND…]>` 只看這些種類的發現。`--page` 同時篩選每頁摘要與發現，`--kind` 只篩選發現、不影響摘要。發現的頁以其 ID 判斷；`UNKNOWN_ID` 以標籤的頁碼、`LEDGER_UNKNOWN_ID` 以 ledger 那筆 `id` 的頁碼判斷；判斷不出頁碼的 `MALFORMED` 一律保留。有任一篩選時，文字報告最後一行 MUST 為 `check-scenario-coverage: N finding(s) shown of M`，M 是篩選前的發現總數。篩選 MUST 同樣套用到 `--json`，`--json` 頂層 MUST 有 `totalFindings`（篩選前的總數）。篩選不改變結束碼。
 
 來源：clarification Q3、T5；issue #820 §任務項目 第 4 項。
 
@@ -73,12 +73,17 @@
 #### Scenario: 只看某些種類
 
 - **WHEN** 帶 `--kind NO_OWNER,EXPIRED` 執行對照檢查器
-- **THEN** 報告仍有全部 20 行摘要，發現只有 `NO_OWNER` 與 `EXPIRED` 兩種，最後一行是 `N finding(s) shown of M`
+- **THEN** 每一頁的摘要都在，發現只有 `NO_OWNER` 與 `EXPIRED` 兩種，最後一行是 `N finding(s) shown of M`
 
 #### Scenario: JSON 輸出套用篩選且附總數
 
 - **WHEN** 帶 `--json --page 01-01` 執行對照檢查器，報告全體共有 M 則發現
 - **THEN** 輸出的 `pages` 只有 01-01 一筆，`findings` 只含 ID 屬於 01-01 的發現且不收合，`totalFindings` 等於 M
+
+#### Scenario: 沒有 ID 的發現依標籤歸頁
+
+- **WHEN** 有一則 `UNKNOWN_ID`（測試標了 `[02-01-S999]`）、一則 `LEDGER_UNKNOWN_ID`（ledger 的 `id` 為 `01-01-S88`）、一則標籤寫成 `[1-1-S7]`、讀不出 `NN-NN` 頁碼的 `MALFORMED`，帶 `--page 02-01` 執行對照檢查器
+- **THEN** 報告保留 `[02-01-S999]` 的 `UNKNOWN_ID` 與 `[1-1-S7]` 的 `MALFORMED`，不含 `01-01-S88` 的 `LEDGER_UNKNOWN_ID`
 
 #### Scenario: 沒有篩選時最後一行不變
 
@@ -279,7 +284,7 @@
 
 ### Requirement: 對照報告只報告，輸入壞掉才失敗
 
-對照檢查器在印出報告時 SHALL 一律以 0 結束，不論有多少則發現。用法錯誤（未知參數、缺值、同時指定離線與 issue 狀態檔、`--page` 不是 `NN-NN` 或不是有 ID 欄的頁、`--kind` 不是已知種類）、`docs/specs` 或任一測試位置不存在、ledger 或 issue 狀態檔讀不懂、有 ID 欄的頁 ID 解析失敗時 MUST 以結束碼 2 結束。檢查器 SHALL 提供只驗輸入的模式：只讀並驗證規格 ID、ledger 結構與測試位置，不查 issue、不印報告，通過時以 0 結束；此模式下 `--page`、`--kind` 無作用。
+對照檢查器在印出報告時 SHALL 一律以 0 結束，不論有多少則發現。用法錯誤（未知參數、缺值、同時指定離線與 issue 狀態檔、`--page` 不是 `NN-NN` 或不是有 ID 欄的頁、`--kind` 不是已知種類）、`docs/specs` 或任一測試位置不存在、ledger 或 issue 狀態檔讀不懂、有 ID 欄的頁 ID 解析失敗時 MUST 以結束碼 2 結束。檢查器 SHALL 提供只驗輸入的模式：只讀並驗證規格 ID、ledger 結構與測試位置，不查 issue、不印報告，通過時以 0 結束；此模式下格式正確的 `--page`、`--kind` 無作用，格式不合的值仍是用法錯誤。
 
 來源：issue #820 §任務項目 第 4、7 項（只報告、不擋 CI）；#813「維護者裁定（2026-11-28）」第 6 項；agent-rules R7；clarification Q2、Q3。
 
@@ -312,6 +317,11 @@
 
 - **WHEN** 規格 ID、ledger 與四個測試位置都合格，開發者帶 `--check-input --page 02-01 --kind NO_OWNER` 執行
 - **THEN** 檢查器以 0 結束，只印一行 `check-scenario-coverage: inputs OK`
+
+#### Scenario: 只驗輸入時格式不合的篩選仍是用法錯
+
+- **WHEN** 開發者帶 `--check-input --kind UNMATCHD` 執行對照檢查器
+- **THEN** 檢查器以結束碼 2 結束，輸出指出 `UNMATCHD` 不是已知的種類，不印 `inputs OK`
 
 #### Scenario: ledger 讀不懂時檢查器以失敗結束
 
@@ -393,8 +403,8 @@ CI 的 `specs` job SHALL 在每張 pull request 執行對照檢查器的回歸�
 
 #### Scenario: Vitest 標 ID 的規則不再限於試跑
 
-- **WHEN** 讀 `testing-agent-rules.mdx` T3 摺疊區塊與決策紀錄中關於 Vitest 的條文
-- **THEN** 條文寫 Vitest 只在它是唯一完整驗證該條 Then 的測試時才標 ID，不再出現「01-01 試跑期間」的限定
+- **WHEN** 讀 `testing-agent-rules.mdx` T3 摺疊區塊中關於 Vitest 的條文與決策紀錄
+- **THEN** T3 摺疊區塊寫 Vitest 只在它是唯一完整驗證該條 Then 的測試時才標 ID、沒有「01-01 試跑期間」的限定；決策紀錄有一列寫明改為一般規則（2026-11-29 那一列保留為歷史）
 
 #### Scenario: 附錄改為採用輕量版
 

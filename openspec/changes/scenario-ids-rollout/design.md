@@ -41,13 +41,13 @@
 
 照 sd §報告的收合與篩選、api-contract 附錄 `check-scenario-coverage.mjs` 一節實作：判定、ledger、摘要計數都不變，`formatText()` 收合 `UNMATCHED`，`filterResult()` 由文字與 `--json` 共用，`--json` 頂層加 `totalFindings`（Q3、T5）。收合只減少行數，發現總數仍逐條計算，所以 `N finding(s)` 與 `--json` 的 `findings` 長度一致。
 
-另外照 sd 的三個細節寫進 spec：`--page` 的頁碼格式正確、但不是有 ID 欄的頁時，要讀完規格（`readSpecIds()` 之後）才判得出來，同樣以 2 結束；`--check-input` 只驗輸入，與 `--page`、`--kind` 同時給時篩選無作用、不算錯；篩選不影響結束碼。
+另外照 sd 的三個細節寫進 spec：`--page` 的頁碼格式正確、但不是有 ID 欄的頁時，要讀完規格（`readSpecIds()` 之後）才判得出來，同樣以 2 結束；`--check-input` 只驗輸入，與格式正確的 `--page`、`--kind` 同時給時篩選無作用、不算錯，但格式不合的值在 `parseArgs()` 就是用法錯、以 2 結束，不分模式；篩選不影響結束碼。`--page` 對發現的歸頁：有 ID 的依 ID，`UNKNOWN_ID` 依標籤的頁碼，`LEDGER_UNKNOWN_ID` 依 ledger 那筆 `id` 的頁碼，讀不出 `NN-NN` 頁碼的 `MALFORMED` 一律保留，避免篩選把格式錯誤藏起來。
 
 替代方案：ledger 的頁面或範圍豁免、自動判定「未開始」的頁、逐條補 `moved`，三者都已由 Q3 否決，理由見 clarification。
 
 ### D3. A2 收緊、新增 A4 與 A5，都以「這次新增的變更紀錄列」為輸入
 
-照 sd §只增不重排的補強：`addedChangelogRows()` 拿現在的 §變更紀錄 表格列，以整列 trim 後的文字當鍵，扣掉 base 已有的列（多重集合相減），剩下的就是這次新增的列。A2 要求被刪的 ID 以「刪除 `NN-NN-Snn`」記在新增列；A4 要求改名的 ID 出現在新增列；A5 禁止新增列記為刪除的 ID 還留在表上。三條都只在帶 `--base`、且該頁在 base 與現在都有 ID 欄時執行，錯誤訊息照 api-contract 附錄 `check-specs.mjs` 一節（A2 訊息要求寫成固定的「刪除 `ID`」）。
+照 sd §只增不重排的補強：`addedChangelogRows()` 拿現在的 §變更紀錄 表格列，以每列 trim 後的格用 `|` 接起來（`cells.join("|")`）當鍵，扣掉 base 已有的列（多重集合相減），剩下的就是這次新增的列。A2 要求被刪的 ID 以「刪除 `NN-NN-Snn`」記在新增列；A4 要求改名的 ID 出現在新增列；A5 禁止新增列記為刪除的 ID 還留在表上。三條都只在帶 `--base`、且該頁在 base 與現在都有 ID 欄時執行，錯誤訊息照 api-contract 附錄 `check-specs.mjs` 一節（A2 訊息要求寫成固定的「刪除 `ID`」）。
 
 理由：如果拿整段變更紀錄比對，base 早就提過同一個號時，這次不寫紀錄也會通過（sd 的論證）。固定寫法讓 A5 有可靠的輸入（T2）。
 
@@ -68,7 +68,7 @@ A4、A5 是新行為，寫成兩條 ADDED Requirement，不擠進「已發出的
 
 ### D5. 「加欄不改條文」用一次性比對命令
 
-照 T1 與 sd §加欄不改條文的驗證：命令寫在 `tasks.md` 開頭的共用指令，不進 repo。它匯入 `check-specs.mjs` 的 `acceptanceTable`、`stripIgnored`，對每頁以 `git show origin/main:<頁>` 取舊表，依各列的行號回原始文字切格、trim 後比較，斷言：列數相同、表頭去掉 `ID` 後相同、每列去掉 ID 格後逐格相同、ID 依列序連號；另外計算全頁出現的本頁 ID 次數必須等於列數，用來驗 T3（加欄那一列變更紀錄不列 ID）。為什麼回原始文字取格：`stripIgnored()` 會把行內程式碼換成空白，用它的格比對會漏掉行內程式碼裡的改字。
+照 T1 與 sd §加欄不改條文的驗證：命令寫在 `tasks.md` 開頭的共用指令，不進 repo。它匯入 `check-specs.mjs` 的 `acceptanceTable`、`stripIgnored`，對每頁以 `git show origin/main:<頁>` 取舊表，依各列的行號回原始文字切格、trim 後比較，斷言：列數相同、表頭去掉 `ID` 後相同、每列去掉 ID 格後逐格相同、ID 依列序連號；表格以外，和 `origin/main` 相比只能多出新的 `updatedAt` 那一行與一列 §變更紀錄、只能少掉舊的 `updatedAt` 那一行（以行做多重集合相減），且新增的那一列不含本頁 ID，用來驗「只動表格、`updatedAt` 與一列變更紀錄」與 T3。命令已以試跑 PR #850 前後的 01-01 驗過（以 `63a1959e^1` 為比較基準時通過）。為什麼回原始文字取格：`stripIgnored()` 會把行內程式碼換成空白，用它的格比對會漏掉行內程式碼裡的改字。
 
 替代方案：常駐規則（sd 的「乙」）——推出後不會再有「無 ID 欄變成有 ID 欄」的轉換，會變成死碼（R4）。
 
@@ -92,7 +92,7 @@ A4、A5 是新行為，寫成兩條 ADDED Requirement，不擠進「已發出的
 ## Risks / Trade-offs
 
 - [加欄時誤改條文，會讓走查對應與跨頁引用壞掉] → D5 的比對命令在每個加欄群組與 acceptance 各跑一次；`pnpm check:flows` 與 `pnpm check:specs` 也會擋下名稱改字
-- [Prettier 重新對齊表格，`git diff` 幾乎整表都變] → 比對命令以 trim 後的格比較，不看空白；審查以命令結果為準，不逐行讀 diff
+- [加欄讓每一列都變動，`git diff` 幾乎整表都變，人工讀不出改字] → 審查以 D5 命令的結果為準；`docs/` 在 `.prettierignore` 內，不會被格式化工具重新對齊
 - [PR 很大] → 依 D7 分群組提交，每組的驗證命令寫在 task 裡、由實作角色在本機跑；code-reviewer 依群組看
 - [「完整驗證」的判斷有主觀成分，可能多標或漏標] → D6 的規則，加上無法確定就停下回報；漏標只會在只報告的報告上多一則 `UNMATCHED`，不會讓 CI 失敗
 - [A2 收緊後，往後刪除驗收列必須照固定寫法] → writing-guide 同一張 PR 寫入固定寫法；錯誤訊息直接寫出要怎麼記（api-contract 附錄）。現有 20 頁都沒有已刪除的 ID，收緊不會讓既有頁失敗（sd）
