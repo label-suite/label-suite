@@ -106,7 +106,7 @@ console.log(`${process.argv.length - 1} page(s) unchanged apart from the ID colu
 
 ## 7. 加 ID 欄：05 資料集（05-01～05-03）
 
-- [ ] 7.1 依 `spec-writing` 改 `docs/specs/05-dataset/01-analysis-list.mdx`、`02-analysis-detail.mdx`、`03-ingestion-lineage.mdx`，做法同 3.1；05-02 會用到三位數序號。驗證：加欄比對命令對這三頁以 0 結束；`pnpm check:specs`、`pnpm check:specs --base origin/main`、`pnpm check:flows`、`pnpm check:scenarios --check-input` 以 0 結束 [@technical-writer]
+- [x] 7.1 依 `spec-writing` 改 `docs/specs/05-dataset/01-analysis-list.mdx`、`02-analysis-detail.mdx`、`03-ingestion-lineage.mdx`，做法同 3.1；05-02 會用到三位數序號。驗證：加欄比對命令對這三頁以 0 結束；`pnpm check:specs`、`pnpm check:specs --base origin/main`、`pnpm check:flows`、`pnpm check:scenarios --check-input` 以 0 結束 [@technical-writer]
 
 ## 8. 加 ID 欄：06 管理（06-01、06-02）
 
