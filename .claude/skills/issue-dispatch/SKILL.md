@@ -265,16 +265,16 @@ gh pr merge <pr> --merge
 子 issue 關閉後，補勾它在 parent Epic 本文上的項目。Epic 頁面的 sub-issues 徽章會自動更新，手寫的 checklist 不會，所以要自己勾，並實際核對：
 
 ```bash
-EPIC=$(gh api repos/label-suite/label-suite/issues/<N>/parent -q .number)   # 沒有 parent 會回 404，代表不用勾
+EPIC=$(gh api repos/label-suite/label-suite/issues/<N>/parent -q .number 2>/dev/null) || EPIC=""   # 沒有 parent 會回 404
 gh issue view "${EPIC}" --json body -q .body > "<scratchpad>/epic-${EPIC}.md"
 sed -i '' -E 's/^- \[ \] #<N>([^0-9]|$)/- [x] #<N>\1/' "<scratchpad>/epic-${EPIC}.md"
 gh issue edit "${EPIC}" --body-file "<scratchpad>/epic-${EPIC}.md"
 gh issue view "${EPIC}" --json body -q .body | grep -n "#<N>"   # 那一行要是 - [x]
 ```
 
-Epic 本文裡找不到 `#<N>` 的那一項，就在檢查點寫明，不要自己補寫項目。`gh api` 與 `gh issue edit` 不在 `.claude/settings.json` 的白名單內，會跳出授權詢問；不要為此改白名單，照實回報。
+`EPIC` 為空就整段略過，不用勾。Epic 本文裡找不到 `#<N>` 的那一項，就在檢查點寫明，不要自己補寫項目。`gh api` 與 `gh issue edit` 不在 `.claude/settings.json` 的白名單內，會跳出授權詢問；不要為此改白名單，照實回報。
 
-Epic 的最後一張子 issue 完成時，Epic 移到 Done **之前**，先核對 Epic 本文沒有未勾的子單項目：`gh issue view <epic> --json body -q .body | grep -c -- '- \[ \] #'` 要是 `0`。不是 `0` 就補勾已關閉的、其餘留檢查點，Epic 不移到 Done。核對過了才移到 Done，然後照下面的「Epic 結束時的架構審查」跑一次。
+Epic 的最後一張子 issue 完成時，Epic 移到 Done **之前**，先核對 Epic 本文沒有未勾的子單項目：`gh issue view <epic> --json body -q .body | grep -c -- '- \[ \] #' || true` 要印出 `0`（沒有符合時 `grep -c` 退出碼為 1，屬正常，所以加 `|| true`）。不是 `0` 就補勾已關閉的、其餘留檢查點，Epic 不移到 Done。核對過了才移到 Done，然後照下面的「Epic 結束時的架構審查」跑一次。
 
 CI 紅了就修、再 push，最多兩次。第三次還紅，就留一則附上**原始錯誤輸出**的檢查點，卡片留在 In Review，寫進波次報告，等維護者處理。
 
