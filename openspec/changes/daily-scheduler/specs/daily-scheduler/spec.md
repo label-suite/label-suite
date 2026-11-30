@@ -44,6 +44,7 @@
 
 - **WHEN** 載入 worker 的組裝點
 - **THEN** 排程表的項目名稱集合等於登記清單的名稱集合，每一列登記的背景工作都在 worker 已註冊的工作之中
+- **AND** 每一列登記的背景工作都設定為不保存執行結果
 
 #### Scenario: 名稱重複或不合格時拒絕
 
@@ -52,7 +53,7 @@
 
 ### Requirement: 每日工作的執行界線
 
-每支每日工作 SHALL 在雜務佇列（`default`）執行，MUST NOT 帶參數；每支的時間上限 MUST NOT 超過 300 秒，未指定時為軟上限 270 秒、硬上限 300 秒，登記超過 300 秒 MUST 被拒絕。晚到的觸發 MUST NOT 因過期被丟棄。每支每日工作 MUST 冪等：同一天執行兩次的結果與執行一次相同。
+每支每日工作 SHALL 在雜務佇列（`default`）執行，MUST NOT 帶參數，MUST NOT 保存執行結果；每支的時間上限 MUST NOT 超過 300 秒，未指定時為軟上限 270 秒、硬上限 300 秒，登記超過 300 秒 MUST 被拒絕。晚到的觸發 MUST NOT 因過期被丟棄。每支每日工作 MUST 冪等：同一天執行兩次的結果與執行一次相同。
 
 來源：backend-agent-rules B9；ADR-008 D10；`architecture.mdx` §非同步任務；clarification T1、T3。
 
@@ -68,8 +69,8 @@
 
 #### Scenario: 超過時間上限的每日工作記為失敗
 
-- **WHEN** 一支測試用每日工作執行超過它的硬上限
-- **THEN** worker 寫出一行 `ERROR` 的 `dailyJob=<名稱> outcome=failed`，該工作不再執行
+- **WHEN** 一支測試用每日工作達到它的硬上限（測試中以在工作內丟出硬上限逾時的例外模擬）
+- **THEN** worker 寫出一行 `ERROR` 的 `dailyJob=<名稱> outcome=failed attempts=1 excType=<逾時例外類別>`，該工作不再重試
 
 ### Requirement: 一支每日工作失敗不影響其他每日工作
 
@@ -124,13 +125,13 @@
 
 ### Requirement: 以指令立即觸發每日工作
 
-`python -m app.scripts.run_daily_jobs` SHALL 立即觸發全部已登記的每日工作，帶 `--job <名稱>` 時只觸發那一支。背景工作在行程內執行時 SHALL 在指令自己的行程內執行完；否則 SHALL 送進 `default` 佇列、不等工作完成。成功時 SHALL 寫一行 `dailyJobsTriggered=<依登記順序、逗號分隔的名稱> mode=queued|in_process` 並以 0 結束。指令不改變排程保存的上次送出時刻。
+`python -m app.scripts.run_daily_jobs` SHALL 立即觸發全部已登記的每日工作，帶 `--job <名稱>` 時只觸發那一支。背景工作在行程內執行時 SHALL 在指令自己的行程內執行完；否則 SHALL 送進 `default` 佇列、不等工作完成。送出時 SHALL 帶該支工作登記的時間上限。成功時 SHALL 寫一行 `dailyJobsTriggered=<依登記順序、逗號分隔的名稱> mode=queued|in_process` 並以 0 結束。指令不改變排程保存的上次送出時刻。
 
 來源：clarification Q3；backend-agent-rules B9、B10；api-contract §命令列。
 
 #### Scenario: 以指令立即觸發每日工作
 
-- **WHEN** 在 Lite 層全部健康後執行 `docker compose run --rm backend python -m app.scripts.run_daily_jobs --job daily_heartbeat`
+- **WHEN** 在 Lite 層全部健康後執行 `docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs --job daily_heartbeat`
 - **THEN** 指令以 0 結束，log 含 `dailyJobsTriggered=daily_heartbeat mode=queued`
 - **AND** 60 秒內 `docker compose logs worker` 出現 `dailyJob=daily_heartbeat outcome=succeeded`
 
@@ -138,6 +139,11 @@
 
 - **WHEN** 以 `CELERY_TASK_ALWAYS_EAGER=true`、不帶參數執行指令
 - **THEN** 指令以 0 結束，log 含 `dailyJob=daily_heartbeat outcome=succeeded` 與 `dailyJobsTriggered=daily_heartbeat mode=in_process`
+
+#### Scenario: 指令送出的工作帶時間上限
+
+- **WHEN** 以 `CELERY_TASK_ALWAYS_EAGER=false` 執行指令帶 `--job daily_heartbeat`，攔截送出
+- **THEN** 送出一則，佇列為 `default`，軟上限 270 秒、硬上限 300 秒
 
 ### Requirement: 觸發指令的錯誤結束碼
 
@@ -150,10 +156,20 @@
 - **WHEN** 執行指令帶 `--job no_such_job`
 - **THEN** 指令以 2 結束，輸出列出已登記的名稱（含 `daily_heartbeat`），不含 `no_such_job`，沒有送出任何工作
 
+#### Scenario: 工作名稱不合格式
+
+- **WHEN** 執行指令帶 `--job Bad-Name`
+- **THEN** 指令以 2 結束，輸出列出已登記的名稱，不含 `Bad-Name`，沒有送出任何工作
+
+#### Scenario: 設定不合法時指令拒絕執行
+
+- **WHEN** 以 `DAILY_JOBS_UTC_TIME=CANARY-25:61` 執行指令
+- **THEN** 指令以 2 結束，輸出含 `DAILY_JOBS_UTC_TIME`，不含 `CANARY-25:61` 與 `Traceback`，沒有送出任何工作
+
 #### Scenario: 帶未知參數
 
-- **WHEN** 執行指令帶 `--force`
-- **THEN** 指令以 2 結束，沒有送出任何工作
+- **WHEN** 執行指令帶 `--force=CANARY-arg`
+- **THEN** 指令以 2 結束，輸出不含 `CANARY-arg`，沒有送出任何工作
 
 #### Scenario: 佇列服務連不上
 
@@ -180,16 +196,33 @@ worker SHALL 對每一支已登記的每日工作寫固定欄位的 log：開始
 
 - **WHEN** 一支測試用每日工作第一次丟出暫時性錯誤並排定重試，之後丟出 `ValueError("CANARY-daily")` 而不再重試
 - **THEN** log 有一行 `level=WARNING` 的 `outcome=retry attempt=1`，以及一行 `level=ERROR` 的 `outcome=failed` 且含 `excType=builtins.ValueError`
-- **AND** 輸出不含 `CANARY-daily` 與 `Traceback`
+- **AND** worker 的整段輸出（含背景工作框架自己的紀錄）不含 `CANARY-daily` 與 `Traceback`
 
 #### Scenario: 寄信工作不出現每日工作紀錄
 
 - **WHEN** worker 執行一支寄信背景工作
 - **THEN** log 沒有任何含 `dailyJob=` 的行
 
+### Requirement: 背景工作框架對每日工作的紀錄不含例外內容
+
+背景工作框架自己對已登記每日工作寫的失敗、重試與送出失敗紀錄，SHALL 只保留例外型別；這些紀錄 MUST NOT 含例外訊息文字與堆疊，worker 與排程兩種行程都一樣。未登記為每日工作的背景工作，其框架紀錄不在此列。
+
+來源：security-agent-rules S9；ADR-008 D4；backend-agent-rules B9；daily-scheduler clarification Q4。
+
+#### Scenario: 每日工作失敗時框架紀錄不含例外訊息
+
+- **WHEN** worker 執行一支測試用每日工作，它先丟出可重試的 `ConnectionError("CANARY-retry")` 排定重試，之後丟出 `ValueError("CANARY-fail")` 而結束
+- **THEN** worker 的整段輸出（含 `celery.app.trace` logger 的紀錄）不含 `CANARY-retry`、`CANARY-fail` 與 `Traceback`
+- **AND** 框架對這支工作的失敗紀錄仍在，且只帶例外型別
+
+#### Scenario: 排程送出失敗時框架紀錄不含例外訊息
+
+- **WHEN** 排程到觸發時刻送出每日工作時，送出丟出訊息為 `CANARY-publish` 的例外
+- **THEN** 排程的整段輸出（含 `celery.beat` logger 的紀錄）不含 `CANARY-publish` 與 `Traceback`，送出失敗的紀錄只帶例外型別
+
 ### Requirement: 示範用每日工作每天留下一行存活紀錄
 
-平台 SHALL 登記一支示範用每日工作 `daily_heartbeat`：不收參數、不讀寫資料庫、不讀任何業務資料，每次執行寫一行 `INFO` `dailyJob=daily_heartbeat outcome=alive`，讓部署者確認「排程送出、worker 執行」每天通過一次。它 MUST NOT 重試。
+平台 SHALL 登記一支示範用每日工作 `daily_heartbeat`：不收參數、不讀寫資料庫、不讀任何業務資料，每次執行寫一行 `INFO` `dailyJob=daily_heartbeat outcome=alive`，讓部署者確認「排程送出、worker 執行」每天通過一次。它 MUST NOT 重試，MUST NOT 保存執行結果。
 
 來源：Issue #857 §驗收條件 第 3 條；ADR-008 D4；clarification Q4。
 

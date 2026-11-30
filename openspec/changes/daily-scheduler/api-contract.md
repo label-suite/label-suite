@@ -26,10 +26,11 @@
 
 - **指令**：`python -m app.scripts.run_daily_jobs [--job <name>]`
   - 容器裡：`docker compose run --rm backend python -m app.scripts.run_daily_jobs`（正式層加 `-f docker-compose.prod.yml`）
-  - 本機：`cd backend && uv run python -m app.scripts.run_daily_jobs`
+  - 本機：`cd backend && uv run --env-file ../.env python -m app.scripts.run_daily_jobs`（`WorkerSettings` 不讀 `.env` 檔，要經 `--env-file` 或自行匯出環境變數）
+  - 容器裡建議加 `--no-deps`，不重起相依服務：`docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs`
 - **位置**：`backend/app/scripts/run_daily_jobs.py`（不是 `app/modules/` 的端點，沒有模組 tag）
 - **誰能下**：能在主機或容器裡執行指令的人（部署者、開發者）。不經 API、不驗登入，不對應任何系統角色或任務成員身分；PRD §權限矩陣 沒有對應的格，也沒有放寬它
-- **做什麼**：立即觸發全部（沒帶 `--job`）或指定的一支已登記的每日工作（`app/worker.py` 的 `DAILY_JOBS`）。`CELERY_TASK_ALWAYS_EAGER=true` 時在指令自己的行程內同步執行；否則排進 `default` 佇列，由 worker 執行，指令不等工作做完
+- **做什麼**：立即觸發全部（沒帶 `--job`）或指定的一支已登記的每日工作（`app/worker.py` 的 `DAILY_JOBS`）。`CELERY_TASK_ALWAYS_EAGER=true` 時在指令自己的行程內同步執行；否則排進 `default` 佇列（帶該支 `DailyJob` 的 `soft_time_limit`、`time_limit`），由 worker 執行，指令不等工作做完；eager 時先 `import_default_modules()` 載入已登記的 task 模組
 - **讀的設定**：`WorkerSettings`（與 worker 相同）；不需要 `CORS_ALLOWED_ORIGINS`、`AUTH_SECRET`
 
 ### 參數
@@ -38,7 +39,7 @@
 | :------ | :--- | :--- | :----------------------------------------------------------------------------------------------------------------------------- | :---------------------- |
 | `--job` | 字串 | 否   | 符合 `^[a-z][a-z0-9_]{0,63}$`（與 `DailyJob.name` 同一條規則），而且必須是已登記的名稱；最多帶一次；沒帶時觸發全部已登記的工作 | `--job daily_heartbeat` |
 
-未知的參數或位置引數一律拒絕（`argparse` 的預設行為，結束碼 2），不忽略。
+未知的參數或位置引數一律拒絕（結束碼 2），不忽略。`argparse` 的預設錯誤訊息會回顯使用者輸入，所以指令以自訂的 `ArgumentParser.error` 只寫錯誤種類與已登記的名稱清單，不回顯輸入。`app.worker` 在 `main()` 內的 try 裡才 import，設定不合法時印「變數名：原因」並以 2 結束，不印堆疊。
 
 ### 結果
 
@@ -90,7 +91,7 @@
 
 ## log 行（非 HTTP）
 
-部署者唯一的觀察管道（ADR-008 D4，監控本期不做；待決 #5、#15 裁定 (a)）。每一行都是既有的一行 `key=value` 格式，**不含 task 參數、task 結果、設定值與堆疊內容**（例外型別只寫 `excType`）。
+部署者唯一的觀察管道（ADR-008 D4，監控本期不做；待決 #5、#15 裁定 (a)）。每一行都是既有的一行 `key=value` 格式，**不含 task 參數、task 結果、設定值與堆疊內容**（例外型別只寫 `excType`）。Celery 自己對已登記每日工作寫的失敗與重試紀錄（`celery.app.trace`、`celery.beat`）經過濾後也只剩例外型別，不含例外訊息與堆疊。
 
 | 來源                                      | 等級      | 何時                                                         | 欄位                                                                                    |
 | :---------------------------------------- | :-------- | :----------------------------------------------------------- | :-------------------------------------------------------------------------------------- |
@@ -113,6 +114,7 @@
 | 健康檢查     | 存活心跳檔 `/tmp/label-suite-beat.alive` 在 180 秒內更新過；`interval: 30s`。只代表 beat 活著，**不代表每日工作成功** |
 | API 健康檢查 | `GET /api/v1/health` 的回應不變，不回報 `scheduler` 或每日工作的狀態                                                  |
 | 環境變數     | 只有 `LOG_LEVEL`、`REDIS_URL`、`DAILY_JOBS_UTC_TIME`；不帶資料庫設定、寄信設定與 `AUTH_SECRET`                        |
+| 重啟策略     | `restart: unless-stopped`：觸發時刻 Redis 連不上使 beat 結束時由 Docker 重起                                          |
 
 ## 角色與遮蔽
 

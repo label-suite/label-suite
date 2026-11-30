@@ -17,3 +17,8 @@
 
 - **WHEN** 以 `LOG_LEVEL=WARNING` 觸發背景工作框架的紀錄設定訊號，之後排程啟動並寫出啟用紀錄，`celery.beat` logger 另寫一筆 `WARNING` 紀錄
 - **THEN** 輸出沒有任何 `level=INFO` 的行（含 `scheduler=enabled` 那一行），那一筆 `WARNING` 紀錄以一行 `key=value` 輸出且 `traceId=-`
+
+#### Scenario: scheduler 的例外紀錄只寫例外型別
+
+- **WHEN** 觸發紀錄設定訊號後，`celery.beat` logger 附帶例外資訊寫一筆紀錄，例外為 `ValueError("CANARY-beat")`
+- **THEN** 該筆紀錄恰好一行、含 `excType=builtins.ValueError`，輸出不含 `CANARY-beat` 與 `Traceback`

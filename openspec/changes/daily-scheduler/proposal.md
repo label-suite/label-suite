@@ -46,7 +46,7 @@
   - `docs/development/workflow/local-development.mdx`：`pnpm run dev` 沒有每日觸發者、啟動 `WARNING`、`run_daily_jobs` 用法、走真佇列時如何另起 beat
   - `.env.example`：`DAILY_JOBS_UTC_TIME` 與說明（以 UTC 計，附台灣時間換算）
   - `docs/product/roadmap.mdx`：§排序依據 第 7 條的例子加入每日排程、§決策紀錄加一列「每日排程插在 #726 之前」（AGENTS.md §Dependencies）
-  - `docs/diagrams/architecture/data-table-dictionary.mdx` §待決 第 1、4、5 列：只把「沒有全域排程」的前提更新為「每日排程已存在，清除邏輯由各功能登記」，三列本身的決定仍留給 #726
+  - `docs/diagrams/architecture/data-table-dictionary.mdx` §待決 第 1、4、5 列：逐列核對，只改因本 change 變成不成立的文字（預期沒有：第 4、5 列的「沒有全域排程」指那兩張表沒有全域清除排程，仍成立），三列本身的決定仍留給 #726（clarification Q5）
   - `error-codes.mdx`、`endpoint-authorization.mdx`、`frontend-routes.mdx`：不動（沒有端點、錯誤碼與路由）
 - 不在範圍：任何清除或保留邏輯（01-05-S39～S44 由 #726、稽核事件 PII 墓碑化由 #757 之後的 change、資料表字典 §待決 第 1、4、5 列由 #726）；ADR-008 D9 的正式層備份與還原演練；worker 的同步資料庫 session（T6，由 #726 引入）；監控與告警（ADR-008 D4）
 - 安全與 Hard Rule：Hard Rule 5 不涉及（與任務類型無關）；Hard Rule 6 無風險（`app/scheduler/` 以 import 契約隔離 `app.modules`，示範工作不讀資料，標記員能到達的端點與畫面不變）；Hard Rule 8：`scheduler` 不拿任何祕密

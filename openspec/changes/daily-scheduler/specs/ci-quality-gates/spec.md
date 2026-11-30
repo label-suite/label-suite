@@ -50,7 +50,7 @@
 
 #### Scenario: scheduler 的結構不符時 CI 失敗
 
-- **WHEN** PR 刪掉任一份編排檔的 `scheduler`、讓它的映像與 `backend` 不同、為它加上 `ports` 或 `deploy.replicas`、讓它帶 `DATABASE_URL`、`RESEND_API_KEY`、`MAIL_FROM` 或 `AUTH_SECRET`、讓其他服務帶 `DAILY_JOBS_UTC_TIME`、讓其他服務的 `command` 含 `beat`、`-B` 或 `--beat`，或改掉它的排程狀態 volume
+- **WHEN** PR 刪掉任一份編排檔的 `scheduler`、讓它的映像與 `backend` 不同、為它加上 `ports` 或 `deploy.replicas`、拿掉它的 `restart: unless-stopped`、讓它帶 `DATABASE_URL`、`RESEND_API_KEY`、`MAIL_FROM` 或 `AUTH_SECRET`、讓其他服務帶 `DAILY_JOBS_UTC_TIME`、讓其他服務的 `command` 含 `beat`、`-B` 或 `--beat`，或改掉它的排程狀態 volume
 - **THEN** CI 的容器編排驗證在起任何服務之前失敗，輸出指出是哪一層、哪一項結構不符
 
 #### Scenario: scheduler 沒有啟用紀錄時 CI 失敗
@@ -60,5 +60,5 @@
 
 #### Scenario: 示範用每日工作沒有被執行時 CI 失敗
 
-- **WHEN** 任一層起好後執行 `docker compose run --rm backend python -m app.scripts.run_daily_jobs --job daily_heartbeat`，指令以非 0 結束，或 60 秒內 `docker compose logs worker` 沒有出現 `dailyJob=daily_heartbeat outcome=succeeded`
+- **WHEN** 任一層起好後執行 `docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs --job daily_heartbeat`，指令以非 0 結束，或 60 秒內 `docker compose logs worker` 沒有出現 `dailyJob=daily_heartbeat outcome=succeeded`
 - **THEN** CI 的容器編排驗證失敗，輸出指出是哪一層

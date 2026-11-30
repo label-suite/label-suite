@@ -98,7 +98,7 @@
 
 ### Requirement: scheduler 共用後端映像且一個部署只有一個
 
-兩層的 `scheduler` SHALL 使用與後端相同的映像，只換成啟動每日排程的指令；SHALL 只等 `redis` 健康後啟動，不等遷移、不連資料庫。每份編排檔 MUST 恰好有一個 `scheduler`，MUST NOT 設定副本數；除 `scheduler` 外，任何服務的啟動指令 MUST NOT 內嵌每日排程，使一個部署同一時間只有一個每日觸發者。
+兩層的 `scheduler` SHALL 使用與後端相同的映像，只換成啟動每日排程的指令；SHALL 只等 `redis` 健康後啟動，不等遷移、不連資料庫；行程意外結束時（例如觸發時刻佇列服務連不上）SHALL 由編排自動重起，手動停止時不重起。每份編排檔 MUST 恰好有一個 `scheduler`，MUST NOT 設定副本數；除 `scheduler` 外，任何服務的啟動指令 MUST NOT 內嵌每日排程，使一個部署同一時間只有一個每日觸發者。
 
 來源：ADR-008 D2、D11；ADR-003 D8；backend-agent-rules B9（冪等）；daily-scheduler clarification Q1、T3。
 
@@ -107,6 +107,7 @@
 - **WHEN** 對兩份編排檔各執行 `docker compose config --format json`
 - **THEN** `scheduler.image` 等於 `backend.image`，`scheduler.command` 含 `beat`
 - **AND** `scheduler.depends_on` 只有 `redis`，條件為 `service_healthy`
+- **AND** `scheduler.restart` 為 `unless-stopped`
 
 #### Scenario: 只有 scheduler 執行每日排程
 
@@ -127,8 +128,8 @@
 
 #### Scenario: 重啟後排程狀態保留
 
-- **WHEN** Lite 層全部健康、`scheduler` 已寫出排程狀態後，執行 `docker compose stop scheduler` 再 `docker compose start scheduler`
-- **THEN** `docker compose exec scheduler ls /app/beat` 列出的排程狀態檔仍在，`scheduler` 再次變為 healthy
+- **WHEN** Lite 層全部健康、`scheduler` 已寫出排程狀態後，執行 `docker compose down`（不帶 `-v`）再 `docker compose up --wait --wait-timeout 300`
+- **THEN** `docker compose exec scheduler ls /app/beat` 列出的排程狀態檔仍在，`scheduler` 為 healthy
 
 ### Requirement: 設定範例檔說明每日觸發時刻
 
