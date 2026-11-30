@@ -7,18 +7,21 @@ variable only (security-agent-rules S9).
 """
 
 import ipaddress
+import re
 from urllib.parse import urlsplit, urlunsplit
 
 __all__ = [
     "is_plain_base_url",
     "is_plain_origin",
     "is_plain_redis_url",
+    "is_plain_utc_time",
     "is_trusted_proxy_entry",
     "with_redis_database",
 ]
 
 _ORIGIN_SCHEMES = frozenset({"http", "https"})
 _REDIS_SCHEMES = frozenset({"redis", "rediss"})
+_UTC_TIME = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", re.ASCII)
 
 
 def is_trusted_proxy_entry(item: str) -> bool:
@@ -46,6 +49,14 @@ def is_plain_redis_url(url: str) -> bool:
         and parts.fragment == ""
         and "#" not in url
     )
+
+
+def is_plain_utc_time(value: str) -> bool:
+    """Return whether ``value`` is exactly ``HH:MM`` on a 24-hour clock (``00:00`` to ``23:59``).
+
+    No seconds, time-zone suffix, single-digit hour, surrounding whitespace or line break.
+    """
+    return _UTC_TIME.fullmatch(value) is not None
 
 
 def is_plain_base_url(url: str, *, allow_path: bool) -> bool:

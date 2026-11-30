@@ -7,6 +7,7 @@ production tier), "佇列位址在啟動時驗證" and "worker 只需要自己�
 and ``WorkerSettings`` (the worker), since both must refuse to start.
 """
 
+from datetime import time
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,7 @@ from app.core.config import (
     WorkerSettings,
     load_settings,
 )
+from app.core.config_shapes import is_plain_utc_time
 from tests.unit.test_config import ENV_VARS, VALID_MAIL_FROM, VALID_ORIGIN
 
 
@@ -441,3 +443,64 @@ def test_the_production_tier_accepts_an_empty_resend_api_base_url(
     monkeypatch.setenv("RESEND_API_BASE_URL", "")
 
     assert load_settings(cls).resend_base_url() == PRODUCTION_RESEND_BASE
+
+
+# --- DAILY_JOBS_UTC_TIME (runtime-config 每日觸發時刻在啟動時驗證) ----------------------
+
+DAILY_TIME_ERROR = "DAILY_JOBS_UTC_TIME: must be HH:MM in UTC (00:00-23:59)"
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["24:00", "3:00", "03:00:00", "03:00+08:00", "03:00\n", " 03:00", "03:60", "CANARY-25:61"],
+)
+@pytest.mark.parametrize("cls", [Settings, WorkerSettings])
+def test_a_bad_daily_jobs_time_fails_without_echoing_the_value(
+    monkeypatch: pytest.MonkeyPatch, cls: type[DatabaseSettings], value: str
+) -> None:
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", VALID_ORIGIN)
+    monkeypatch.setenv("DAILY_JOBS_UTC_TIME", value)
+
+    error = _load_error(cls)
+
+    assert str(error) == DAILY_TIME_ERROR
+    assert value.strip() not in str(error).removeprefix("DAILY_JOBS_UTC_TIME: ")
+    assert "CANARY" not in str(error)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(None, time(18, 0)), ("", time(18, 0)), ("00:00", time(0, 0)), ("23:59", time(23, 59))],
+)
+@pytest.mark.parametrize("cls", [Settings, WorkerSettings])
+def test_the_daily_jobs_time_defaults_to_18_00_and_accepts_both_bounds(
+    monkeypatch: pytest.MonkeyPatch, cls: type[WorkerSettings], value: str | None, expected: time
+) -> None:
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", VALID_ORIGIN)
+    if value is not None:
+        monkeypatch.setenv("DAILY_JOBS_UTC_TIME", value)
+
+    assert load_settings(cls).daily_jobs_utc_time == expected
+
+
+def test_the_scheduler_loads_with_only_the_queue_and_daily_time_settings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("REDIS_URL", "redis://redis:6379")
+    monkeypatch.setenv("LOG_LEVEL", "INFO")
+    monkeypatch.setenv("DAILY_JOBS_UTC_TIME", "18:00")
+
+    settings = load_settings(WorkerSettings)
+
+    assert settings.daily_jobs_utc_time == time(18, 0)
+    assert settings.broker_url() == "redis://redis:6379/0"
+    assert settings.mail_configured() is False
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("00:00", True), ("23:59", True), ("18:00", True), ("09:05", True)]
+    + [(bad, False) for bad in ("24:00", "3:00", "03:00:00", "03:00Z", "03:00\n", "", "１８:００")],
+)
+def test_is_plain_utc_time_accepts_only_hh_mm(value: str, expected: bool) -> None:
+    assert is_plain_utc_time(value) is expected

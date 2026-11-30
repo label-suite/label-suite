@@ -2,8 +2,10 @@
 
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import SecretStr
 
 from app.core.config import ConfigError, Settings
 from app.core.csrf import CsrfMiddleware
@@ -39,6 +41,19 @@ def test_create_app_without_any_setting_names_the_missing_variable(
 
     with pytest.raises(ConfigError, match="CORS_ALLOWED_ORIGINS"):
         create_app()
+
+
+def test_create_app_refuses_a_bad_daily_jobs_time_without_echoing_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
+    monkeypatch.setenv("DAILY_JOBS_UTC_TIME", "CANARY-25:61")
+
+    with pytest.raises(ConfigError) as caught:
+        create_app()
+
+    assert "DAILY_JOBS_UTC_TIME" in str(caught.value)
+    assert "CANARY-25:61" not in str(caught.value)
 
 
 def test_middlewares_are_ordered_outermost_first(tmp_path: Path) -> None:
@@ -127,3 +142,43 @@ def test_the_admin_router_has_no_route_and_no_operation_is_tagged_admin(tmp_path
     tags = {tag for item in paths for operation in item.values() for tag in operation["tags"]}
     assert "admin" not in tags
     assert "admin" not in {entry["name"] for entry in app.openapi()["tags"]}
+
+
+# --- 沒有每日觸發者的執行方式在啟動時標示 (daily-scheduler design D9) ----------------------
+
+DISABLED_LINE = "scheduler=disabled reason=in_process_tasks hint=run_daily_jobs"
+
+
+def _lite_settings(tmp_path: Path, *, eager: bool) -> Settings:
+    return Settings(
+        cors_allowed_origins=["http://localhost:5173"],
+        database_url=None,
+        sqlite_path=tmp_path / "app.db",
+        auth_secret=SecretStr("s" * 40),
+        celery_task_always_eager=eager,
+    )
+
+
+async def test_in_process_tasks_log_one_scheduler_disabled_warning_and_start(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    app = create_app(_lite_settings(tmp_path, eager=True))
+
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as http:
+            response = await http.get("/api/v1/health")
+
+    lines = [line for line in capsys.readouterr().err.splitlines() if "scheduler=" in line]
+    assert len(lines) == 1
+    assert "level=WARNING" in lines[0]
+    assert lines[0].endswith(f"msg={DISABLED_LINE}")
+    assert response.status_code == 200
+
+
+def test_queued_tasks_log_no_scheduler_disabled_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    create_app(_lite_settings(tmp_path, eager=False))
+
+    assert "scheduler=disabled" not in capsys.readouterr().err

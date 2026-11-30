@@ -9,8 +9,8 @@ the API needs (email-celery-worker design D2):
 - ``WorkerSettings`` extends it with what the Celery worker needs as well: the
   queue address (``REDIS_URL``), the mail service (``RESEND_API_KEY``,
   ``MAIL_FROM`` and the non-production ``RESEND_API_BASE_URL``), the in-process
-  switch ``CELERY_TASK_ALWAYS_EAGER`` and ``LOG_LEVEL``. The worker reads only
-  this class.
+  switch ``CELERY_TASK_ALWAYS_EAGER``, ``LOG_LEVEL`` and ``DAILY_JOBS_UTC_TIME``.
+  The worker, beat and ``run_daily_jobs`` read only this class.
 - ``Settings`` extends that with the CORS, API-docs, proxy and sign-in settings
   the API needs (``AUTH_SECRET`` and the three ``GOOGLE_*``) and the public
   address mail links point to (``PUBLIC_BASE_URL``).
@@ -24,21 +24,25 @@ into a ``ConfigError`` that names the environment variable and the reason but
 never echoes the configured value (security-agent-rules S9).
 """
 
+from datetime import time
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 from pydantic_settings import BaseSettings, NoDecode
 
 from app.core.config_shapes import (
     is_plain_base_url,
     is_plain_origin,
     is_plain_redis_url,
+    is_plain_utc_time,
     is_trusted_proxy_entry,
     with_redis_database,
 )
 
 __all__ = [
+    "DEFAULT_DAILY_JOBS_UTC_TIME",
     "DEFAULT_RESEND_API_BASE_URL",
     "ConfigError",
     "DatabaseSettings",
@@ -63,6 +67,8 @@ _RESULT_BACKEND_DATABASE = 1
 _MAIL_FIELDS = ("resend_api_key", "mail_from")
 DEFAULT_RESEND_API_BASE_URL = "https://api.resend.com"
 """Resend's production API address, used when ``RESEND_API_BASE_URL`` is unset or empty."""
+DEFAULT_DAILY_JOBS_UTC_TIME = time(18, 0)
+"""The daily trigger time used when ``DAILY_JOBS_UTC_TIME`` is unset or empty (02:00 in Taiwan)."""
 
 
 def _empty_is_none(value: Any) -> Any:
@@ -162,6 +168,8 @@ class WorkerSettings(DatabaseSettings):
             ``INFO`` by default. The database engine, pool and driver loggers do
             not follow it (``configure_logging`` pins them to ``WARNING``), and
             ``DatabaseSettings`` (Alembic) never reads it.
+        daily_jobs_utc_time: ``DAILY_JOBS_UTC_TIME``, the UTC time every daily job is
+            triggered at: ``HH:MM`` (``is_plain_utc_time``), ``18:00`` when unset or empty.
     """
 
     # Hidden from repr: the URL may hold Redis credentials (security-agent-rules S9).
@@ -171,6 +179,17 @@ class WorkerSettings(DatabaseSettings):
     resend_api_base_url: str | None = None
     celery_task_always_eager: bool = False
     log_level: LogLevel = "INFO"
+    daily_jobs_utc_time: time = DEFAULT_DAILY_JOBS_UTC_TIME
+
+    @field_validator("daily_jobs_utc_time", mode="before")
+    @classmethod
+    def _plain_daily_jobs_utc_time(cls, value: Any) -> Any:
+        # PydanticCustomError keeps the reason as written, with no "Value error, " prefix.
+        if value == "":
+            return DEFAULT_DAILY_JOBS_UTC_TIME
+        if isinstance(value, str) and not is_plain_utc_time(value):
+            raise PydanticCustomError("utc_time", "must be HH:MM in UTC (00:00-23:59)")
+        return value
 
     @field_validator("resend_api_key", "mail_from", "resend_api_base_url", mode="before")
     @classmethod

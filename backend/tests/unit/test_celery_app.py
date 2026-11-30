@@ -109,3 +109,13 @@ def test_the_app_includes_no_task_module(tmp_path: Path) -> None:
     app = create_celery_app(_settings(tmp_path))
 
     assert not app.conf.include
+
+
+def test_the_app_runs_on_utc_and_beat_wakes_at_least_once_a_minute(tmp_path: Path) -> None:
+    conf = create_celery_app(_settings(tmp_path)).conf
+
+    assert conf.timezone == "UTC"
+    assert conf.enable_utc is True
+    assert conf.beat_max_loop_interval == 60
+    assert not conf.beat_schedule
+    assert conf.beat_cron_starting_deadline is None
