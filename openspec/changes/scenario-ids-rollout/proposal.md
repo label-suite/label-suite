@@ -30,13 +30,26 @@
 
 ### Modified Capabilities
 
-- `scenario-coverage`（範圍依 `clarification.md` §交給後續產出）：
-  - Requirement「01-01 是第一個帶 Scenario ID 的規格頁」改寫或另增 Requirement：已定案的 20 頁 §驗收標準 都 SHALL 有 ID 欄、依列序連號，且加欄前後條文一字不差（試跑「01-01 加欄不改條文」的寫法擴到 19 頁）；01-01 試跑的摘要基準照舊
-  - 「對照報告列出每一種不一致」MODIFIED：文字報告依頁收合「沒對到」，`--expand`、`--page`、`--kind` 的行為，篩選時的總數行（Q3、T5）
-  - 「對照報告只報告，輸入壞掉才失敗」MODIFIED：新增參數的用法錯以 2 結束（Q3）
-  - 「已發出的 ID 只增不重排」MODIFIED：新增 A4、A5 的 Scenario，既有「刪除並記錄後的 ID 照樣通過」那條 Scenario 依 A2 收緊改寫（Q7、T2）
+- `scenario-coverage`（範圍依 `clarification.md` §交給後續產出，另加 design D4 列的四條連帶修改）：
 
-  來源：issue #820 §任務項目 第 2、4、7、8 項；#820「第二批認領」留言的維護者裁定（2026-11-30）；試跑 clarification Q3、Q4、Q12；testing-agent-rules T3；`clarification.md` Q2、Q3、Q5、Q7。
+  ADDED（5 條）：
+  - 「已定案的規格頁都帶 ID 欄」：20 頁 §驗收標準 都 SHALL 有 ID 欄、依列序連號；19 頁加欄前後條文一字不差、變更紀錄不列 ID 範圍（2026-11-30 裁定；Q1、T1、T3）
+  - 「文字報告依頁收合沒對到的條目」：沒有 `--expand` 時 `UNMATCHED` 依頁收合，判定與總數不變（Q3、Q4、Q6）
+  - 「對照報告可依頁與種類篩選」：`--page`、`--kind`，篩選時的 `shown of M` 總數行，`--json` 套用篩選並附 `totalFindings`（Q3、T5）
+  - 「改名時這次新增的變更紀錄要寫出 ID」：A4（Q7）
+  - 「記為刪除的 ID 不得仍在表上」：A5（Q7）
+
+  MODIFIED（7 條）：
+  - 「已發出的 ID 只增不重排」：A2 收緊為以「刪除 `NN-NN-Snn`」記在這次新增的列；「改名不換 ID 照樣通過」補上 A4 要求的變更紀錄（Q7、T2）
+  - 「對照報告只報告，輸入壞掉才失敗」：新參數的用法錯（含 `--page` 指到沒有 ID 欄的頁）以 2 結束；`--check-input` 下篩選無作用；`--json` 含 `totalFindings`（Q3）
+  - 「01-01 是第一個帶 Scenario ID 的規格頁」：推出後全體發現不再是 0，改為「沒有屬於 01-01 的發現」並以 `--page 01-01` 驗證；基準數字照舊（Q3；design D1）
+  - 連帶修改（design D4，只改與決議衝突的句子）：
+    - 「對照報告列出每一種不一致」：逐條 `UNMATCHED` 的 THEN 改以 `--json`、`--expand` 驗證（Q3）
+    - 「對照檢查在 CI 的位置」：「有涵蓋缺口的 PR 不被擋」改為驗收合行（Q3）
+    - 「測試以 Scenario ID 前綴標出涵蓋的驗收標準」：Vitest 規則拿掉「01-01 試跑期間」，補「夾具頁、元件展示頁上的驗證不算完整驗證」（Q5、Q6）
+    - 「撰寫規則與移交流程反映 Scenario ID」：writing-guide 的刪除與改名固定寫法、T3 的一般規則，各加一個 Scenario（Q5、Q7）
+
+  來源：issue #820 §任務項目 第 2、4、7、8 項；#820「第二批認領」留言的維護者裁定（2026-11-30）；試跑 clarification Q3、Q4、Q12；testing-agent-rules T3；`clarification.md` Q1～Q7、T1～T5。
 
 不改：
 
