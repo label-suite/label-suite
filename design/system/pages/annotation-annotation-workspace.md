@@ -27,10 +27,12 @@
 | `#state-arbitration` | 審核單位處於爭議待裁決（`renderArbitrationCard`，`annotation-workspace.config.js:4794`；呼叫點 `:5892`） | [Card](../components/card.md)、[Button](../components/button.md)（`.mini-btn`） |
 | `#state-exception-pool` | `?role=project_leader`：選處置後按「確認處置」（`renderExceptionPoolScreen`，`annotation-workspace.config.js:5159`；`renderWorkspace` 的分支 `:1736`） | [Card](../components/card.md)、本頁 inline 樣式的理由輸入框 `reasonInput`（`:5044`–`:5052`）→ G-04 |
 | `#state-submitted-next` | 還有未完成的樣本時按「提交」：通知成功（`annotation-workspace.config.js:3146`），留在本頁跳到下一筆（`findNextPendingUnit`，`:3157`）；沒有下一筆才回清單（`buildListReturnUrl`，`:3161`） | [Toast](../components/toast.md) |
+| `#modal-review-flow` | 先以標記員身分送出一筆，再以 `?role=reviewer` 開同一筆，點審核單位橫幅的「流程與目前狀態」（`wsReviewFlowDrawer`，`:1197`，`annotation-workspace.config.js:5724` 起） | [Modal](../components/modal.md)（`.modal-overlay.rv-flow-overlay`，`role="dialog"`／`aria-modal`；關閉鈕沒有名稱 → `../design-gaps.md` G-49）、[Review Status Track](../components/review-status-track.md)（`buildReviewStatusTrack`，`annotation-workspace.config.js:5800`） |
+| `#toast-saved` | 以標記員身分作答後按「儲存草稿」（`#wsSaveBtn`） | [Toast](../components/toast.md)（`showToast`，分級存續時間 `annotation-workspace.config.js:428`–`:443`） |
 
 **`#state-task-goal-and-instruction` 無法重現**：中欄上方只顯示任務名稱，沒有任務目標與說明 → 交付包列為無法重現，追蹤在 label-suite/label-suite#187。
 
-另外找得到但交付包沒有列的：審核流程抽屜（`wsReviewFlowDrawer`，`:1197`，`annotation-workspace.config.js:5724` 起）；操作結果的通知（`showToast`，`:428`–`:443`）→ `../design-gaps.md` G-51。
+`#modal-review-flow` 與 `#toast-saved` 原本交付包沒有列（`../design-gaps.md` G-51）（交付包之後的重跑已收為視圖，第十四次重跑核對時補上 ID，#854）。
 
 ## 這一頁專屬的
 

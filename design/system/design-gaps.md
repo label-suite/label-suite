@@ -1,6 +1,6 @@
 # Design Gaps
 
-> 批次 `b1-shared-account` 建立、`b2-admin-dashboard-task`、`b3-annotation-review`、`b4-dataset-sweep` 補寫 ｜交付包 commit `b1fd43c` → `eb9a884`、prototype tree `815b853`；G-57～G-60 依交付包 `b16b294`（#608）；G-62～G-65 為 #719 新增；G-66 為 #720 新增；G-67、G-68 為 #721 新增
+> 批次 `b1-shared-account` 建立、`b2-admin-dashboard-task`、`b3-annotation-review`、`b4-dataset-sweep` 補寫 ｜交付包 commit `b1fd43c` → `eb9a884`、prototype tree `815b853`；G-57～G-60 依交付包 `b16b294`（#608）；G-62～G-65 為 #719 新增；G-66 為 #720 新增；G-67、G-68 為 #721 新增；G-69 與 G-10、G-60、G-61、G-63 的補記依交付包 `059290e` 第十四次重跑（#854）
 
 每一筆四欄齊全：**重現方式**（不截圖）、**受影響範圍**、**依據**（兩邊原文都引出來）、**待決問題**。
 分三類：原型與業務規格差異 ／ 缺少狀態證據 ／ 待重新設計。
@@ -380,6 +380,8 @@
 | **依據** | 原型：`login.html:661`–`:666` 兩個 `input` 監聽只呼叫 `clearFieldError`，只清欄位錯誤；`#errorBanner` 的 `visible` 只在 `clearErrors`（`:651`–`:658`，由送出 `:616` 與換語言 `:671` 呼叫）才移除。規格 01-01 第 14 條：「使用者在任何一欄重新輸入 → 失敗訊息消失」。 |
 | **待決問題** | 已裁定（2026-11-26，[#719](https://github.com/label-suite/label-suite/issues/719#issuecomment-7187190476)）：以規格為準，任一欄輸入就收起橫幅；原型不改。原題保留：原型與規格要對齊到哪一邊？ |
 
+**補記（#854，`059290e`）**：#705 加的 `?sim_google_no_account=1` 用的是同一個 `#errorBanner`，收起時機也一樣（`clearErrors()`，`login.html:651`–`:658`），所以 `account/login#sim-google-no-account` 有同一個差距；裁定照舊適用，不另開條目。
+
 ### G-64 登入頁用了 tokens.css 沒有的字級與卡片內距
 
 > #719 新增（維護者在 clarification 停點裁定以規格為準；`design/prototype/` 不改）。
@@ -558,6 +560,8 @@
 | **依據** | 原型：只有「已設定寄信服務但寄不出去」這一種故障，`MAIL_FAILURE_DOMAIN = '@mail-fail.test'`（`user-management.html:948`–`:951`），經 `simulateMailFailure`，新增時 `:1280`–`:1281` 擋下不建立、重發時 `:1343`–`:1345` 不生效；列上依 `passwordSet` 只決定要不要出「重發」（`:1090`）。規格 [`06-admin/01-user-management.mdx`](../../docs/specs/06-admin/01-user-management.mdx) §規格 › 帳號列表：「**尚未設定密碼、而且這個部署沒有設定寄信服務**的帳號，那一列多一個『信未寄出』的標記」；› 新增帳號：「**這個部署沒有設定寄信服務時**：帳號**照樣建立**……畫面在『使用者已建立』之外再告知系統管理員**信沒有寄出、這個部署沒有設定寄信服務、請從紀錄取出連結轉給對方**」；› 重發設定密碼信：「**這個部署沒有設定寄信服務時**：重發**仍然生效**……**不顯示『設定密碼信寄送失敗』**」；驗收標準三列「沒有設定寄信服務時新增帳號」「沒有設定寄信服務時重發」「信未寄出的標記只出現在尚未設定密碼的列」。 |
 | **待決問題** | 這個狀態與「信未寄出」標記要不要在原型畫出來（屬**畫面修正**，走 Ready gate）？要畫的話用什麼示範開關切換「沒有設定寄信服務」？標記長什麼樣（沿用哪一種徽章）？交付包要不要替它收視圖？ |
 
+**補記（#854，`059290e`）**：三個帳號頁已用 `?sim_no_mail=1` 模擬「沒有設定寄信服務」（#683、#704，視圖 `account/login#sim-no-mail`、`account/register#sim-no-mail`、`account/profile#sim-no-mail`）；`user-management.html` 仍不讀這個參數，本條的重現方式與待決問題不變。若要沿用同一個開關，屬上面那一題的答案，本 skill 不判斷。
+
 ### G-61 標記清單的可挑任務清單與它的空狀態沒有被收為視圖
 
 > #610 新增。同 G-51、G-54 的性質：屬交付包，不是本 skill 能改的。
@@ -568,6 +572,19 @@
 | **受影響範圍** | [Card](components/card.md)、[Empty State](components/empty-state.md)、[Button](components/button.md)；`annotation/annotation-list` |
 | **依據** | 原型：`#taskPicker`（`annotation-list.html:485`）、`#taskPickerEmpty`（`:486`），由 `renderTaskPicker`（`:2513`）依 `entryNav`（`:1070`）與 `demoEmpty`（`:1073`）產生。規格 [`04-annotation/01-annotation-list.mdx`](../../docs/specs/04-annotation/01-annotation-list.mdx) §路由上下文與回退 第 11 條：「網址**沒帶任務**、但**帶著入口標記**時：**不顯示**第 6 條的訊息，改為列出使用者有標記員或審核員角色的任務讓他挑」；第 12 條：「第 11 條一個可挑的任務都沒有時：顯示這一頁的空狀態，**不退回儀表板**」。交付包的 `annotation-list` 視圖不含它們，`#state-no-task` 的條件也還沒有排除 `entry=nav`。 |
 | **待決問題** | 要不要在下一次重跑 `design-handoff` 時補上這兩個視圖，並把 `#state-no-task` 的條件改成「不帶 `task_id`、也不帶 `entry=nav`」？本 skill 不替它們取 ID。 |
+
+**交付包（#854，`059290e`）**：第十四次重跑收為 `annotation/annotation-list#param-entry-nav` 與 `#param-view-empty`，`#state-no-task` 的重現步驟改成「不帶 `task_id`、也不帶 `entry=nav`」。畫面檔與 [Card](components/card.md)、[Badge](components/badge.md)、[Progress Bar](components/progress-bar.md)、[Button](components/button.md)、[Empty State](components/empty-state.md) 的使用畫面已補上。這次重跑由維護者在 #854 明確授權（2026-11-30）。
+
+### G-69 帳號頁有兩個部署設定狀態，原型叫不出來
+
+> #854 新增（交付包 `059290e` 第十四次重跑，b1 重驗）。規格 #719、#723 補上，原型沒有對應的示範開關。
+
+| 欄 | 內容 |
+| :--- | :--- |
+| **重現方式** | (1) 開 `pages/account/login.html`，找不到任何參數能讓「使用 Google 帳號繼續」與「或」分隔線消失。(2) 開 `pages/account/register.html`，只能二選一：不帶參數是表單、帶 `?sim_no_mail=1` 是說明卡；沒有「先顯示表單、送出才被拒、卡片換成說明卡」的路。 |
+| **受影響範圍** | `account/login`、`account/register`；[Auth Card](components/auth-card.md)、[Button](components/button.md)、[Divider](components/divider.md)；規格 01-01 §登入頁 第 11 條、01-02 §註冊頁 第 10 條 |
+| **依據** | 原型：`login.html` 只讀 `sim_no_mail`（`:569`）與 `sim_google_no_account`（`:578`），`#ssoBtn`（`:407`）永遠顯示；`register.html` 的 `mailNotConfigured`（`:656`）只在載入時讀一次，送出流程不會換成說明卡。規格 [`01-account/01-login.mdx`](../../docs/specs/01-account/01-login.mdx) §登入頁 第 11 條：「這個部署沒有設定 Google 登入 → 卡片上不顯示『使用 Google 帳號繼續』，也不顯示『或』分隔線，Email 欄成為卡片的第一個控制項」；[`01-account/02-register.mdx`](../../docs/specs/01-account/02-register.mdx) §註冊頁 第 10 條：「註冊頁開啟時讀不到這個部署有沒有設定寄信服務 → 先顯示註冊表單；點『建立帳號』時才判斷……沒有設定就拒絕送出、卡片換成第 7 條的說明卡」（Q20）。 |
+| **待決問題** | 這兩個狀態要不要在原型補示範開關（屬**畫面修正**，走 Ready gate）？補的話交付包下次重跑再收視圖；不補的話它們維持只存在於規格。 |
 
 ## 三、待重新設計
 
@@ -590,6 +607,8 @@
 **#438 補記**：下拉選單的箭頭樣式在 6 個檔各寫一份（9 條規則），#438 給每一條加了深色版，所以現在是 18 條；之後改箭頭要一起改。showcase 新增的 `.btn-secondary:hover`（`components-showcase.html:177`）照抄 `pages/shared/button.css`，正典與出貨的第二按鈕 hover 才一致。
 
 **#442 補記**：showcase 的 `.page-size-select` 補上了下拉箭頭，一張 `data:image/svg+xml` 背景圖（`components-showcase.html:633`，深色 `:636`），箭頭規則因此由 18 條變 20 條。同一個 3px 焦點環在 10 個出貨檔各寫一份（行號見 G-02 的 #442 段），#442 只把色值換成 token，沒有合併成共用規則。
+
+**#854 補記**：`account/register#sim-no-mail` 的說明卡 `.closed-notice`（`register.html:275`–`:284`、markup `:533`）在表單被取代時出現，依 [State Panel](components/state-panel.md) 的分工屬那一個元件，但沒有用 `.state-panel`，也沒有圖示與 success／error 語意，是又一份獨立實作。要不要收回 State Panel、還是當成另一個元件，待維護者。
 
 ### G-11 §Chip 其實是兩個元件
 

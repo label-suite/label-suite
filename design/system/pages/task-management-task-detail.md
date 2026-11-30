@@ -1,6 +1,6 @@
 # `task-management/task-detail`
 
-> 批次 `b2-admin-dashboard-task` ｜規格 [`docs/specs/03-task-management/03-task-detail.mdx`](../../../docs/specs/03-task-management/03-task-detail.mdx) ｜檔案 `design/prototype/pages/task-management/task-detail.html`（12501 行）＋ `task-detail.panels/` 六個 partial、`task-config.css`、`task-config.engine.js` ｜交付包 commit `eb9a884`
+> 批次 `b2-admin-dashboard-task` ｜規格 [`docs/specs/03-task-management/03-task-detail.mdx`](../../../docs/specs/03-task-management/03-task-detail.mdx) ｜檔案 `design/prototype/pages/task-management/task-detail.html`（12725 行）＋ `task-detail.panels/` 六個 partial、`task-config.css`、`task-config.engine.js` ｜交付包 commit `eb9a884`；第十四次重跑後重驗（交付包 `059290e`，#854）
 
 ## 入口
 
@@ -28,9 +28,11 @@
 | `#role-reviewer` | `?task_role=reviewer` | 同 `#tab-overview`，操作減少 |
 | `#role-annotator` | `?task_role=annotator`，或不給、給錯值（fail closed，`:5086`） | **不算繪**，直接導到 `task-list.html?unauthorized=annotator`（`:5113`），看到的是 `task-management/task-list#param-unauthorized` |
 | `#sim-403` | `?sim_403=1`（`:5100`） | `taskForbidden` 面板（`:1918`–`:1922`） |
+| `#state-loading` | 開任何一個找得到的任務：`showOverviewWithSkeleton()` 先顯示 `#loadingSkeleton` 約 560ms | [Skeleton](../components/skeleton.md)（`.skeleton-stack`／`.skeleton-card`／`.skeleton-line`，`:1896`–`:1908`） |
+| `#state-task-not-found` | `?task_id=` 給一個不存在的代碼（例：`NOPE`） | [Card](../components/card.md)（`taskNotFound` 是 `.panel`，`:1912`，`role="alert"`）、[Button](../components/button.md)（`.mini-btn.mini-btn-primary` 回任務清單，`:1915`） |
 | `#state-panel-load-failed` | 讓某一個 partial 請求失敗：只有那個分頁留佔位與重試，其他照常（`:4587`–`:4649`） | `.panel` ＋ [Button](../components/button.md)（`.mini-btn`） |
 
-載入中的骨架（`.skeleton-stack`／`.skeleton-card`／`.skeleton-line`，`:1896`–`:1908`）與「任務不存在」面板（`taskNotFound`，`:1912`）找得到，交付包沒有列成視圖 → [Skeleton](../components/skeleton.md)。操作結果的通知（`showToast`，`:11482`）也沒有對應視圖 → [Toast](../components/toast.md)。
+`#state-loading` 與 `#state-task-not-found` 原本交付包沒有列（交付包之後的重跑已收為視圖，第十四次重跑核對時補上 ID，#854）。操作結果的通知（`showToast`，`:11482`）也沒有對應視圖 → [Toast](../components/toast.md)。
 
 ## 這一頁專屬的
 
@@ -48,3 +50,5 @@
 ## 業務行為
 
 連回規格 [`03-task-management/03-task-detail.mdx`](../../../docs/specs/03-task-management/03-task-detail.mdx)。
+
+#698 讓設定各區段的儲存與成員異動寫進 `localStorage`，重新整理後還在：共用紀錄 `labelsuite.trialRunState`（`persistTaskState()`，`:5181`）、審核員說明另存 `labelsuite.taskReviewerGuidelineEdits`（`REVIEWER_ONLY_EDITS_KEY`，`:5305`）。**沒有新增或改動任何畫面元素**，19 個視圖與它們用到的元件都不變；但看過某個視圖之後若儲存過設定，再開同一個任務會看到儲存後的值，要重現交付包的預設內容得先清掉那兩個鍵。

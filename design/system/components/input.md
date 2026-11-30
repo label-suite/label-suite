@@ -74,6 +74,7 @@
 | `account/forgot-password`（`state-default`） | `.field-error` |
 | `account/reset-password`（`proto-valid`、`state-mismatch`） | `.field-error` |
 | `account/profile`（`state-default`） | `.field-hint`、`.field-error` |
+| `account/profile#sim-no-mail` | `.field-hint` 當成 Email 列下方的說明（`#emailNoMailHint`，`profile.html:809`），不在任何輸入框下面 |
 | `admin/user-management`（`#state-default`、`#modal-invite`） | 本頁的 `.form-input`（`user-management.html:153`），不是正典 `.input` |
 | `task-management/task-new`（`#state-step1`、`#state-step3`） | **本頁的 `.input-text`**（`task-new.html:64`），不是正典 → `../design-gaps.md` G-04 |
 | `annotation/annotation-workspace`（`#role-annotator`） | 「無法判定」理由用正典 `.input`（`annotation-workspace.config.js:649`–`:681`），送出才驗證、輸入就清錯 → UXC-04、UXC-05 |
