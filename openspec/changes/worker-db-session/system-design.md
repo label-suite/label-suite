@@ -345,7 +345,7 @@ sequenceDiagram
 
 ## 常駐文件異動
 
-依定案 6、7，常駐文件在 apply 階段由 tasks 執行（本規劃階段只寫在 change 目錄內）；以下是要做的異動，planner 照此列進 `tasks.md`。
+`docs/diagrams/architecture/backend-modules.mdx` 已在規劃階段依下表改好（依 `openspec/config.yaml` 的 system-design 規則與 clarification P1）；`backend-developer` 在 apply 階段對照實作校正它，並在決策紀錄註明已依實作校正。`docs/product/roadmap.mdx` 仍由 apply 階段的 tasks 執行。
 
 - 常駐文件：`docs/diagrams/architecture/backend-modules.mdx`
 

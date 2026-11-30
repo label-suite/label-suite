@@ -40,7 +40,9 @@
 
 ## 已修正（P）
 
-無。
+| 編號 | 位置                                                                               | 問題                                                                                                                                                                                                                                                                                             | 修正                                                                                                                                                                                                                               |
+| :--- | :--------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1   | 本文件 §交給後續產出 的 tasks；`system-design.md` §常駐文件異動；`tasks.md` 群組 2 | 把 `backend-modules.mdx` 的修改交給 `[@technical-writer]` 在 apply 時改，違反 `openspec/config.yaml` 的兩條規則：system-design 動到 `app/core/` 基礎建設時要**先改**該檔的「後端基礎建設」節；依實作校正常駐文件由寫那段程式的實作角色在自己的 task 內完成，不另拆 `[@technical-writer]` 的 task | `sd` 在規劃階段先改 `backend-modules.mdx`；`tasks.md` 改由 `[@backend-developer]` 在自己的 task 內依實作校正該檔；`[@technical-writer]` 只留 `docs/product/roadmap.mdx`（不是常駐文件）。`design.md` D8 的「刻意例外」說法一併拿掉 |
 
 ## 移出本次的驗收標準
 
@@ -52,5 +54,6 @@
 - **design**：照 `system-design.md` 的元件清單與狀態圖寫，公開入口名稱固定為 `worker_session(app)`（#726 依此撰寫），Q1 的限制寫進風險與取捨。
 - **tasks**：
   - `[@backend-developer]` 實作與兩種資料庫的測試，新相依以 `uv add psycopg2-binary` 加入，`backend/openapi.json` 不得有差異。
-  - `[@technical-writer]` 改 `docs/diagrams/architecture/backend-modules.mdx`（照 `system-design.md` §常駐文件異動 逐節，含 Q1 的限制句）與 `docs/product/roadmap.mdx`（`## 排序依據` 與其決策紀錄記 #862 插在 #726 之前），照 `openspec/config.yaml` 的常駐文件四條寫法。
+  - `docs/diagrams/architecture/backend-modules.mdx` 已由 `sd` 在規劃階段改好（含 Q1 的限制句，見 P1）；`[@backend-developer]` 在自己的 task 內依實作校正它，照 `openspec/config.yaml` 的常駐文件四條寫法。
+  - `[@technical-writer]` 改 `docs/product/roadmap.mdx`（`## 排序依據` 與其決策紀錄記 #862 插在 #726 之前）。
   - 不另建 CI job；驗證以 `backend-sqlite`、`backend-postgres` 兩個既有 job 為準。

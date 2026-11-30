@@ -71,7 +71,7 @@
 
 ### D8 常駐文件分工
 
-選擇：`backend-modules.mdx` 與 `docs/product/roadmap.mdx` 由 `[@technical-writer]` 在 tasks 的文件群組一次校正，程式落地後照實作寫（system-design §常駐文件異動；clarification §交給後續產出）。這是本 change 刻意的例外：文件異動集中、不隨某一段程式，且 `backend-modules.mdx` 已有明確的逐節清單。`openspec/config.yaml` 的「由寫那段程式的實作角色校正」不適用於此，已由 clarification 指定。`architecture.mdx` 與 `backend-agent-rules.mdx` B3 正文不改，B3「檢查方式：待建置」不在本單改寫（B3 的待建置講的是 API 請求的 pool，本單只建 worker 端的斷言）。
+選擇：`backend-modules.mdx` 由 `sd` 在規劃階段先改（動到 `app/core/` 基礎建設），apply 時由 `[@backend-developer]` 在各自的 task 內依實作校正；`docs/product/roadmap.mdx` 不是常駐文件，由 `[@technical-writer]` 校正（system-design §常駐文件異動；clarification P1、§交給後續產出）。`architecture.mdx` 與 `backend-agent-rules.mdx` B3 正文不改，B3「檢查方式：待建置」不在本單改寫（B3 的待建置講的是 API 請求的 pool，本單只建 worker 端的斷言）。
 
 ## Risks / Trade-offs
 

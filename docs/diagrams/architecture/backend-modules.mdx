@@ -771,7 +771,7 @@ backend/
    ├─ unit/
    ├─ integration/
    ├─ factories/             建立測試資料的 helper（目前是 accounts.py）
-   ├─ support/               測試用的替身與客戶端（browser.py、google_oidc.py、authz.py、resend.py、mail.py、clock.py、daily_jobs.py）
+   ├─ support/               測試用的替身與客戶端（browser.py、google_oidc.py、authz.py、resend.py、mail.py、clock.py、daily_jobs.py、worker_db.py）
    ├─ probe.py               只在測試掛載的探測路由
    └─ authz_probe.py         只在測試掛載的授權探測路由，加進 probe.py 的 probe_router
 ```
@@ -793,10 +793,11 @@ backend/
 
 | 檔案 | 管什麼 | 主要介面 |
 | :--- | :--- | :--- |
-| `config.py` | 唯一的設定入口，三層見 [§設定](#設定) | `DatabaseSettings`、`WorkerSettings`（含 `daily_jobs_utc_time`、`mail_configured()`、`resend_base_url()`、`broker_url()`、`result_backend_url()`）、`Settings`（含 `google_configured()`）、`load_settings`、`ConfigError`、`DEFAULT_RESEND_API_BASE_URL`、`DEFAULT_DAILY_JOBS_UTC_TIME`（`18:00`） |
+| `config.py` | 唯一的設定入口，三層見 [§設定](#設定) | `DatabaseSettings`（含 `async_database_url()`、`sync_database_url()`）、`WorkerSettings`（含 `daily_jobs_utc_time`、`mail_configured()`、`resend_base_url()`、`broker_url()`、`result_backend_url()`）、`Settings`（含 `google_configured()`）、`load_settings`、`ConfigError`、`DEFAULT_RESEND_API_BASE_URL`、`DEFAULT_DAILY_JOBS_UTC_TIME`（`18:00`） |
 | `config_shapes.py` | 設定值的格式判斷，只回真假或改寫已驗過的值，不丟例外、不碰設定值的訊息；`config.py` 的 validator 把假轉成點名變數的 `ConfigError` | `is_plain_origin`、`is_plain_base_url`（`allow_path` 決定可否帶路徑前綴）、`is_plain_redis_url`、`is_plain_utc_time`（恰好 `HH:MM`，`00:00`～`23:59`）、`with_redis_database`、`is_trusted_proxy_entry` |
-| `celery_app.py` | 建 Celery app：佇列、序列化、逾時、eager 開關與 log 接線；時區固定 UTC（`timezone="UTC"`、`enable_utc=True`），beat 至少每 60 秒醒一次（`beat_max_loop_interval=60`）；不 import 任何 task，也不帶 `beat_schedule`（由組裝點帶入） | `create_celery_app(settings)`、`LabelSuiteCelery`（記著建它的設定）、`settings_of(app)`、`QUEUE_DEFAULT`（`default`）、`QUEUE_SCORING`（`scoring`） |
-| `db.py` | engine、request session、declarative base；時間欄位一律存 UTC | `create_engine`、`create_sessionmaker`、`get_db`、`Base`、`NAMING_CONVENTION`、`UtcDateTime`（SQLite 讀回的時間沒有時區，這個型別在讀寫時補成 UTC） |
+| `celery_app.py` | 建 Celery app：佇列、序列化、逾時、eager 開關與 log 接線；時區固定 UTC（`timezone="UTC"`、`enable_utc=True`），beat 至少每 60 秒醒一次（`beat_max_loop_interval=60`）；不 import 任何 task，也不帶 `beat_schedule`（由組裝點帶入）；worker 行程結束時釋放本行程的資料庫連線 | `create_celery_app(settings)`、`LabelSuiteCelery`（記著建它的設定）、`settings_of(app)`、`worker_database`（`LabelSuiteCelery` 的屬性，延遲建立的 `WorkerDatabase`）、`database_of(app)`、`worker_session(app)`（讀寫資料庫的 task 取同步 session 的公開入口，見 [§背景工作與寄信](#背景工作與寄信)）、`QUEUE_DEFAULT`（`default`）、`QUEUE_SCORING`（`scoring`） |
+| `db.py` | 非同步與同步兩種 engine、request session、declarative base；時間欄位一律存 UTC | `create_engine`、`create_sync_engine`、`create_sessionmaker`、`get_db`、`SQLITE_BUSY_TIMEOUT_SECONDS`（5）、`Base`、`NAMING_CONVENTION`、`UtcDateTime`（SQLite 讀回的時間沒有時區，這個型別在讀寫時補成 UTC） |
+| `worker_db.py` | worker 行程的同步資料庫：建構時只記設定、不建 engine、不開連線；第一次取 session 才建 engine 與 sessionmaker（`expire_on_commit=False`）並記下行程編號，fork 後的子行程發現行程編號不同就丟掉繼承來的 pool、在本行程重建；建立過程加鎖；`dispose()` 釋放本行程的 engine 並回到未建立狀態 | `WorkerDatabase`（`session()` 是 context manager：不 commit，`Exception` 時 rollback 後原樣往上丟，不論成敗都 close）、`dispose()`、`engine`（唯讀，未建立時為 `None`） |
 | `schemas.py` | 共用 schema 基底、外層、分頁 | `RequestModel`、`ResponseModel`、`ApiResponse`、`ErrorResponse`、`ErrorDetail`、`PaginatedResponse`、`PaginationParams` |
 | `envelope.py` | 組成功與錯誤外層；correlation id 的 contextvar | `ok`、`success`、`error_response`、`current_trace_id` |
 | `errors.py` | 領域錯誤與 exception handler；`AppError(already_logged=True)` 表示丟出的那一層已自己記過；`AppError.response_hook` 讓 router 在錯誤回應送出前改 HTTP 層（例：清 cookie） | `AppError`、`NotFoundError`、`NotAcceptableError`、`DatabaseUnavailableError`、`register_exception_handlers` |
@@ -1011,14 +1012,14 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 
 | 項目 | 做法 |
 | :--- | :--- |
-| session | `get_db` 一個請求開一個 `AsyncSession`；發生例外時 rollback 再往外拋，**從不 commit**，交易由 service 負責 |
+| session | `get_db` 一個請求開一個 `AsyncSession`；發生例外時 rollback 再往外拋，**從不 commit**，交易由 service 負責。worker：一個 task 一個同步 `Session`，經 `worker_session(self.app)` 取得；入口同樣不 commit，`Exception` 時 rollback 後原樣往上丟，結束時 close、連線回到 pool，task 自己在需要的地方 commit（一個 task 可 commit 多次）。API 的 `AsyncSession` 與 worker 的 `Session` 各有自己的 engine，不共用 |
 | model | 繼承 `core.db.Base`，放在 `app/modules/<module>/models.py`；Alembic 自動載入，不必改 `env.py` |
 | 約束命名 | `Base.metadata` 帶固定的命名慣例，SQLite 重建表時 batch migration 才找得到約束 |
 | migration | `render_as_batch` 一律開啟，一份 migration 兩種資料庫都能跑；目前有空的基準 revision `0dfb129ee036` 與建立 `account` 三張表的 `7bf0f909ce8f` |
 
 :::note{title="兩層 engine 的差異" collapsible}
-- Lite（SQLite）：URL 是 `sqlite+aiosqlite:///<絕對路徑>`；建 engine 時先建好上層目錄，每條新連線都執行 `PRAGMA foreign_keys=ON`
-- 正式（PostgreSQL）：連線逾時 `POSTGRES_CONNECT_TIMEOUT_SECONDS`（5 秒）、`pool_pre_ping=True`，資料庫重啟後第一個請求不會拿到失效連線（出處見已歸檔的 [backend-skeleton `design.md`](https://github.com/label-suite/label-suite/blob/main/openspec/changes/archive/2026-11-20-backend-skeleton/design.md) D8）
+- Lite（SQLite）：URL 是 `sqlite+aiosqlite:///<絕對路徑>`，worker 的同步 URL 是 `sqlite:///<絕對路徑>`；建 engine 時先建好上層目錄，每條新連線都執行 `PRAGMA foreign_keys=ON`。同步連線的 busy timeout 是 `SQLITE_BUSY_TIMEOUT_SECONDS`（5 秒），不開 WAL；Lite 層 worker 與 API 同時寫入時，後到的一方最多等 5 秒，逾時則該次寫入失敗
+- 正式（PostgreSQL）：API 的 URL 是 `postgresql+asyncpg://`、worker 的同步 URL 是 `postgresql+psycopg2://`（`sync_database_url()` 只換前綴，查詢字串原樣帶過去），所以 `DATABASE_URL` 的查詢參數要兩個驅動都認得（例如 asyncpg 的 `ssl` 與 psycopg2 的 `sslmode` 不通用）；連線逾時 `POSTGRES_CONNECT_TIMEOUT_SECONDS`（5 秒）、`pool_pre_ping=True`，資料庫重啟後第一個請求不會拿到失效連線（出處見已歸檔的 [backend-skeleton `design.md`](https://github.com/label-suite/label-suite/blob/main/openspec/changes/archive/2026-11-20-backend-skeleton/design.md) D8）
 - 兩層都 `hide_parameters=True`
 - sessionmaker 設 `expire_on_commit=False`：service commit 之後，組回應時物件還讀得到
 - 測試：有設 `TEST_DATABASE_URL` 就用 PostgreSQL，否則每個測試用暫存的 SQLite 檔；兩者都先對測試庫跑 `alembic upgrade head`
@@ -1082,7 +1083,7 @@ cd backend && uv run python -m app.scripts.export_openapi
 
 ### 背景工作與寄信
 
-背景工作用 Celery 加 Redis，理由見 [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)。現在有兩個 task：`app/mail/tasks.py` 的 `send_mail` 與 `app/scheduler/tasks.py` 的示範每日工作 `daily_heartbeat`（見 [§每日排程](#每日排程)）。寄信的入口套件 `app/mail/` 站在 Service 之下、和 Repository 平行：只有消費者的 service 會呼叫它，router 不碰它，它也不碰資料庫與 `app.modules`，所以在 import 圖上到不了任何業務資料與測試集答案。目前的消費者是 `account` 模組的 `RegistrationService` 與 `PasswordResetService`。`RegistrationService` 用排入背景寄法，不呼叫 `record_unsent_link`（沒有設定寄信服務時自行註冊整條關閉）。`PasswordResetService.deliver` 由 router 以 FastAPI 的 `BackgroundTasks` 排在回應送出之後執行，只做 `enqueue` 這一次發布，長時間的工作仍走 Celery；回報沒有寄信服務時把重設連結交給 `record_unsent_link`（規格要求連結留在伺服器紀錄），佇列收不下時只記一行不含收件者與連結的警告，不丟例外；這次申請照樣計次，被作廢的舊連結不復原。
+背景工作用 Celery 加 Redis，理由見 [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)。現在有兩個 task：`app/mail/tasks.py` 的 `send_mail` 與 `app/scheduler/tasks.py` 的示範每日工作 `daily_heartbeat`（見 [§每日排程](#每日排程)）。讀寫資料庫的 task 以 `with worker_session(self.app) as db:` 取得同步 `Session`（見 [§資料庫雙層](#資料庫雙層)），與 `settings_of(self.app)` 一樣從自己的 Celery app 取，不自建 engine 或 session；寄信 task 與 `daily_heartbeat` 仍不開資料庫，API 行程與 `scheduler` 容器建 app 時也不會連資料庫（`WorkerDatabase` 延遲建立）。寄信的入口套件 `app/mail/` 站在 Service 之下、和 Repository 平行：只有消費者的 service 會呼叫它，router 不碰它，它也不碰資料庫與 `app.modules`，所以在 import 圖上到不了任何業務資料與測試集答案。目前的消費者是 `account` 模組的 `RegistrationService` 與 `PasswordResetService`。`RegistrationService` 用排入背景寄法，不呼叫 `record_unsent_link`（沒有設定寄信服務時自行註冊整條關閉）。`PasswordResetService.deliver` 由 router 以 FastAPI 的 `BackgroundTasks` 排在回應送出之後執行，只做 `enqueue` 這一次發布，長時間的工作仍走 Celery；回報沒有寄信服務時把重設連結交給 `record_unsent_link`（規格要求連結留在伺服器紀錄），佇列收不下時只記一行不含收件者與連結的警告，不丟例外；這次申請照樣計次，被作廢的舊連結不復原。
 
 | 檔案 | 做什麼 |
 | :--- | :--- |
@@ -1456,6 +1457,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 - [ ] service 擁有交易：需要寫入時自己 commit，`get_db` 不會幫你 commit
 - [ ] 要寄信時由 service 從 `app.state.mail_service` 取 `MailService`，commit 之後才呼叫 `enqueue` 或 `send_now`；`enqueue` 丟的 `MailQueueUnavailableError` 要處理，不得吞掉；router 不得 import `app.mail`（`lint-imports` 會擋）
 - [ ] 要新增 Celery task 時，task 模組登記進 `app/worker.py` 的 `TASK_MODULES`；task 只收可 JSON 序列化的參數
+- [ ] task 要讀寫資料庫時，用 `with worker_session(self.app) as db:` 取同步 `Session`，不自建 engine 或 session；入口不會 commit，需要時 task 自己（或交給 service）commit，例外會 rollback 後往上丟
 - [ ] 要每天跑的工作：task 模組登記進 `TASK_MODULES`，再在 `app/worker.py` 的 `DAILY_JOBS` 加一列 `DailyJob(name=..., task=...)`，`app/scheduler/` 不動；task 不收參數、`ignore_result=True`、必須冪等、在 300 秒內結束（大表分批，做不完留給隔天）。`tests/unit/test_worker_assembly.py` 會檢查排程表與登記清單一致、每支 task 已註冊且不保存結果
 - [ ] 有資料表時，model 放 `models.py` 並繼承 `Base`；migration 由 `dba` 寫
 - [ ] 資源名用預設規則單數化會算錯時，加進 `_IRREGULAR_SINGULARS`
@@ -1478,6 +1480,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | `support/mail.py` | 寄信測試共用：`worker_settings` 建每個欄位都明寫的 `WorkerSettings`、`sample_message`；`PublishSpy` 替換 `kombu.Producer.publish`，記下排入的工作而不連 Redis；`ConnectionAttempts` 計算 `kombu.Connection` 真正開連線的次數（eager 的 `apply_async` 會建連線物件但不連線，所以不數物件） |
 | `support/clock.py` | 以假時鐘驅動 beat：`fake_utc_now` 是傳給 `build_beat_schedule` 的 `Clock`，`set_fake_now` 推進它。寫成模組層函式讀模組層狀態，因為 `PersistentScheduler` 每次同步都把 entry 連同 `crontab` 的 `nowfun` pickle 進狀態檔，帶狀態的時鐘物件會被複製。測試以 `LabelSuiteScheduler(app, lazy=True, schedule_filename=<tmp_path 下的檔>)` 加 `setup_schedule()` 逐次 `tick()`，app 的 broker 設 `memory://`（`Scheduler.producer` 會真的連線），以 `PublishSpy` 攔截送出；排程的 task 都要先以 `ignore_result=True` 註冊，否則 Celery 會去 Redis 訂閱結果 |
 | `support/daily_jobs.py` | 代表「某功能登記自己的每日工作」的 task 模組：`probe_job` 寫一行、`failing_job` 一律丟永久錯誤；只在組裝點與指令的子行程測試裡加進 `include` |
+| `support/worker_db.py` | 證明 `worker_session` 的 task：一支以 `worker_session(self.app)` 寫一列並 commit 再讀回，一支寫一列後丟例外；不登記進 `app/worker.py` 的 `TASK_MODULES` 或 `DAILY_JOBS`，測試直接呼叫 task 函式（`DATABASE_URL` 與 eager 不能並存），app 以 `create_celery_app(WorkerSettings(...))` 建立 |
 | `support/google_oidc.py` | `FakeGoogle` 在網路邊界替換 `httpx.AsyncClient.send`，只接 Google 的 token 與金鑰兩個端點：以執行期產生的 RSA 金鑰簽 `id_token`、公開 JWKS，並驗 PKCE；app 用的仍是正式的 `GoogleOidcClient` |
 
 ## 已知限制
@@ -1491,7 +1494,6 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 授權第 2 步的任務成員身分與第 4 步的業務條件（任務歸屬與狀態、指派、審核者身分、資料集可見性、依作用角色的條件） | 只有 `app/core/authz.py` 的 Protocol 與測試替身；`app.state.task_membership_reader` 沒有實作者，任務範圍的端點在 `task` 模組接上之前一律回 `500 INTERNAL_ERROR`。平台層的判斷已接上 `admin` 的矩陣；讀標準答案的操作已由 `GroundTruthBarrier` 對所有人關閉。目前沒有任何正式端點掛 `require_permission`，整合測試只經測試掛載的探測路由驗證 | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
 | Cloudflare 或其他邊緣代理在 Nginx 前面；TLS 邊緣之後的 scheme | 後端拿到的是邊緣位址而不是真實用戶端，還原需要 Nginx 的 real_ip 設定；後端看到的 scheme 恆為 `http`；Docker 發布埠的來源位址依平台而異（Docker Desktop 為 `192.168.65.1`，Linux 未測）。後端只信任 Nginx 的固定位址，見 [architecture.mdx 的 §部署與維運](../../development/architecture.mdx#部署與維運) | [ADR-008 的 D1](../../development/adr/008-deployment-and-operations.mdx#d1-compose-加-nginx-當-runtimecloudflare-可選) 尚未落地的 origin 憑證設定（Full (strict) 已決，憑證怎麼放進 Nginx 留到正式部署的 change） |
 | 佇列持久化 | Redis 單實例、不掛 volume；Redis 重啟或掉訊息時，還在佇列裡的信會遺失，寄信紀錄只在 worker 的 log | [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)：這些信使用者都能重新觸發 |
-| worker 的同步資料庫連線 | worker 目前沒有任何資料庫 session；寄信 task 不需要，第一個要讀寫資料庫的 task 才引入同步驅動與 session | 第一個讀寫資料庫的 task 的 change |
 | 每日工作的告警 | 每日工作失敗只有 `dailyJob=… outcome=failed` 的 `ERROR` 行與每天一行 `daily_heartbeat`，可能連續多天沒人察覺 | [ADR-008 的 D4](../../development/adr/008-deployment-and-operations.mdx#d4-觀測性只做-ai_runs監控與錯誤追蹤本期不做) |
 | 每日觸發的可靠度 | 送出後、worker 取走前 Redis 重啟，當天的觸發遺失、隔天補上（Redis 不掛 volume）。beat 在行程啟動後第一次送出時才建立 broker 連線：這第一次連線失敗時丟 `OperationalError` 而結束，由 `restart: unless-stopped` 重起，重起後依狀態檔判斷，結束前還沒記下這次就補送一次，已記下則當天遺失、隔天補上。連線建立之後的送出失敗不會讓 beat 結束：只記一行 `Message Error`，這支工作已記為送出，當天就跳過、隔天照常觸發。補觸發只補一次且依賴排程狀態 volume，volume 被刪或狀態檔壞掉後的第一次啟動不補 | [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)、[ADR-008 的 D11](../../development/adr/008-deployment-and-operations.mdx#d11-每日排程用獨立的-scheduler-容器) |
 | 每日工作與寄信共用 worker | worker 並發 2；同一時刻有好幾支長的每日工作時，排入背景的信會被擋在後面最多數分鐘。超過兩支長工作時錯開時刻或另開佇列 | 第一個讓長工作超過兩支的 change |
@@ -1541,3 +1543,4 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 2026-11-29 | 已有帳號說明信帶一條連到忘記密碼頁的連結，不帶 token，`registration_mail.py` 一列寫明（已落地並依實作校正；[§account](#account)） | 說明信沒有連結 | [#724](https://github.com/label-suite/label-suite/issues/724) |
 | 2026-11-29 | 後端取得現在時間一律經 `app/core/clock.py` 的 `utc_now`：基礎建設加 `clock.py` 一列、`account` 一節的 `GoogleLoginService` 與 `AccountPrincipalLoader` 帶可注入的 `clock`、檢查清單加一項（[§`core/` 各模組](#core-各模組)、[§account](#account)、[§新增業務模組的檢查清單](#新增業務模組的檢查清單)） | 各模組自己寫的 `_utc_now`、`_now` 與直接呼叫 `datetime.now`、`time.time` | [#809](https://github.com/label-suite/label-suite/issues/809) |
 | 2026-11-30 | 新增每日排程：`app/scheduler/`（`DailyJob`、`build_beat_schedule`、`LabelSuiteScheduler`、`install_daily_job_log`、`daily_heartbeat`）、`app/worker.py` 的 `DAILY_JOBS`、`app/scripts/run_daily_jobs.py`、`create_app` 在行程內執行背景工作時的啟動 `WARNING`；設定加 `DAILY_JOBS_UTC_TIME`，Celery app 固定 UTC 與 `beat_max_loop_interval=60`；目錄、`core/` 各模組、log 安全規則、檢查清單、測試輔助與已知限制跟著改。`install_daily_job_log` 收 `DailyJob` 清單而不是名稱集合，因為 signal 只給 task 名稱，要靠登記對到每日工作的名稱（已落地並依實作校正；[§每日排程](#每日排程)、[§設定](#設定)） | §背景工作與寄信「現在只有一個 task」 | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler clarification Q1–Q4、T1–T9 |
+| 2026-11-30 | worker 的同步資料庫連線落地：`app/core/worker_db.py` 的 `WorkerDatabase`（延遲建立、以行程為單位、fork 後重建、`dispose`）、`celery_app.py` 的 `worker_session(app)` 與行程結束時釋放、`db.py` 的 `create_sync_engine`、`config.py` 的 `sync_database_url()`；驅動用 `psycopg2-binary`，同步 URL 只換前綴所以 `DATABASE_URL` 的查詢參數兩個驅動都要認得；SQLite 只設 5 秒 busy timeout、不開 WAL；資料庫雙層、背景工作、檢查清單與測試輔助跟著改，已知限制刪掉「worker 的同步資料庫連線」（規劃時先寫，實作後依實作校正；[§資料庫雙層](#資料庫雙層)、[§背景工作與寄信](#背景工作與寄信)） | 已知限制「worker 的同步資料庫連線」：第一個讀寫資料庫的 task 才引入同步驅動與 session | [ADR-003 的 D7](../../development/adr/003-backend-architecture.mdx#d7-資料庫分兩層)、[ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)；worker-db-session clarification Q1 |
