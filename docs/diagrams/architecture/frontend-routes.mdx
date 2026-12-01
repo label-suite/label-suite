@@ -147,7 +147,7 @@ frontend/
    │  └─ ui/                shadcn/ui 原語，匯出 variant 陣列
    ├─ api/                  mutator.ts（唯一出口）、session-refresh.ts、ApiError、外層判定、錯誤分類、config
    │  └─ generated/         Orval 產物，禁止手改
-   ├─ lib/                  i18n、theme（外觀偏好）、date（day.js 唯一入口）、abort、utils、route-paths（全站共用的路由位址）、task-roles（任務角色）、type-guards（物件型別守衛）、use-focus-on-mount（掛載時取焦）、password-policy（密碼組成規則）
+   ├─ lib/                  i18n、theme（外觀偏好）、date（day.js 唯一入口）、abort、utils、route-paths（全站共用的路由位址）、task-roles（任務角色）、type-guards（物件型別守衛）、use-focus-on-mount（掛載時取焦）、password-policy（密碼組成規則）、external-navigation（整頁前往外部網址）
    ├─ styles/               theme.css：shadcn 變數對到 tokens.css 的變數名
    └─ test/                 Vitest setup、MSW server、外層 fixture
 ```
@@ -158,7 +158,7 @@ frontend/
 | `features/` | 一個功能一個資料夾，對外只從 `index.ts` 匯出 | 會送請求，或有自己的狀態轉換 |
 | `components/`（`ui/` 以外） | 共用元件：用到它的產品畫面分屬一個以上 feature 的設計系統元件，不認識業務 | 依 `docs/development/rules/frontend-agent-rules.mdx` 的 F5，由 `scripts/check-component-reuse.mjs` 檢查 |
 | `components/ui/` | 沒有業務的原語 | 換一個頁面也照樣能用 |
-| `api/`、`lib/` | 全站共用的基礎建設。`lib/route-paths` 是登入後共用的路由位址：儀表板、任務清單、標記清單、資料集分析、使用者管理、角色設定、個人設定，與帶入口標記和選用角色的標記入口連結（不帶任務或任務類型），以及可進標記清單的兩個入口角色（標記員、審核員）；`lib/task-roles` 是三個任務角色的值與型別，依後端權限矩陣的欄序，只放值不放判斷；`lib/type-guards` 的 `isRecord` 把未定型別的值收窄成物件（排除陣列）；`lib/use-focus-on-mount` 只在掛載當下依參數決定是否取焦，儀表板各區塊與無權限、找不到的整頁畫面共用；`lib/password-policy` 是密碼組成規則與長度上限，註冊、重設與個人設定共用 | 不 import `pages/`、`features/` |
+| `api/`、`lib/` | 全站共用的基礎建設。`lib/route-paths` 是登入後共用的路由位址：儀表板、任務清單、標記清單、資料集分析、使用者管理、角色設定、個人設定，與帶入口標記和選用角色的標記入口連結（不帶任務或任務類型），以及可進標記清單的兩個入口角色（標記員、審核員）；`lib/task-roles` 是三個任務角色的值與型別，依後端權限矩陣的欄序，只放值不放判斷；`lib/type-guards` 的 `isRecord` 把未定型別的值收窄成物件（排除陣列）；`lib/use-focus-on-mount` 只在掛載當下依參數決定是否取焦，儀表板各區塊與無權限、找不到的整頁畫面共用；`lib/password-policy` 是密碼組成規則與長度上限，註冊、重設與個人設定共用；`lib/external-navigation` 是整頁前往後端回的外部網址（Google 授權頁），Google 登入與個人設定的連結 Google 共用，測試以它替換離開頁面 | 不 import `pages/`、`features/` |
 
 ### 單一 HTTP 邊界
 
@@ -296,3 +296,4 @@ frontend/
 | 2026-12-01 | 加上個人設定頁 `/account/profile`（包在 `RequireAuthRoute` 與登入後外殼裡，路徑沿用 `lib/route-paths` 的個人設定位址，頁籤種類 `profile`、不回報未儲存）；頁面放 `pages/account-profile/`，功能元件與讀取放 `features/account-profile/`；開發用的 `/dev/tabs/pages/profile` 夾具保留並與正式頁並存（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)）；理由是規格 01-04 定了這一頁，而夾具是工作頁籤既有驗收的對象 | 個人設定的位址只被側欄與夾具引用，經「其他路徑」回到 `/` | [#867](https://github.com/label-suite/label-suite/issues/867) |
 | 2026-12-01 | 密碼欄 `PasswordInput` 從 `features/auth/` 搬到 `components/`（[§目錄](#目錄)、[§頁面與功能元件](#頁面與功能元件)）；理由是個人設定的密碼區塊與連結 Google 前的確認也用它，而 feature 不能 import 另一個 feature，詳見 [frontend-agent-rules F1](../../development/rules/frontend-agent-rules.mdx#f1-分層與允許的-import) | 放在 `features/auth/`，只有帳號頁用 | [#867](https://github.com/label-suite/label-suite/issues/867) |
 | 2026-12-01 | 密碼組成規則與長度上限從 `features/auth/register-rules.ts` 搬到 `lib/password-policy`，註冊頁照舊經 `register-rules.ts` 取用（[§目錄](#目錄)）；理由是個人設定的密碼區塊要用同一條規則，而共用的邏輯依 F1 只能往下放 | 規則只在 `features/auth/` | [#867](https://github.com/label-suite/label-suite/issues/867) |
+| 2026-12-01 | 整頁前往外部網址的 `external-navigation` 從 `features/auth/` 搬到 `lib/`（[§目錄](#目錄)）；理由是個人設定的連結 Google 也要整頁前往 Google，而共用的東西依 F1 只能往下放 | 放在 `features/auth/`，只有 Google 登入用 | [#867](https://github.com/label-suite/label-suite/issues/867) |

@@ -8,7 +8,7 @@ import { useRef, useState } from "react";
 
 import { createSession, getGoogleAuthorization } from "@/api/generated/label-suite";
 
-import { goToExternalUrl } from "./external-navigation";
+import { goToExternalUrl } from "@/lib/external-navigation";
 import { noticeForSignInError, type LoginNotice } from "./notice";
 import { reloadSessionState } from "./session-query";
 

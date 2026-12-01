@@ -28,11 +28,11 @@ import {
   signedOutHandlers,
 } from "@/test/session-fixtures";
 
-import { goToExternalUrl } from "./external-navigation";
+import { goToExternalUrl } from "@/lib/external-navigation";
 import { LoginView } from "./login-view";
 import { PublicOnlyRoute } from "./route-guards";
 
-vi.mock("./external-navigation", () => ({ goToExternalUrl: vi.fn() }));
+vi.mock("@/lib/external-navigation", () => ({ goToExternalUrl: vi.fn() }));
 
 const GOOGLE_URL = "https://accounts.google.com/o/oauth2/v2/auth?state=s1";
 const TYPED = "correct horse";
