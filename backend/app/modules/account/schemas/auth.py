@@ -1,11 +1,8 @@
-"""Request and response schemas of the account module (``api-contract.md``).
+"""Sign-in, session, registration and password-link schemas (``api-contract.md``).
 
-Requests accept camelCase only and refuse undeclared fields (``RequestModel``). The
-only account data any response carries is ``SessionUserData``: the caller's own ``id``,
-``name``, ``email`` and ``role``. Password hashes, the Google link, the credential
-version, the Seeder flag and session identifiers are not in any schema, so they cannot
-be returned (security-agent-rules S4). Session tokens travel only in cookies; a one-time
-password link travels in the request body and is never echoed back.
+The only account data these responses carry is ``SessionUserData``: the caller's own
+``id``, ``name``, ``email`` and ``role``. Session tokens travel only in cookies; a
+one-time password link travels in the request body and is never echoed back.
 """
 
 from typing import Annotated, Literal, get_args
@@ -15,8 +12,9 @@ from pydantic_core import PydanticCustomError
 
 from app.core.auth import SystemRole
 from app.core.email_identity import EmailTooLongError, email_has_valid_shape, normalize_email
-from app.core.passwords import MAX_PASSWORD_LENGTH, password_meets_policy
+from app.core.passwords import MAX_PASSWORD_LENGTH
 from app.core.schemas import RequestModel, ResponseModel
+from app.modules.account.schemas.fields import DisplayName, check_password_policy
 
 __all__ = [
     "PASSWORD_LINK_PURPOSES",
@@ -49,16 +47,6 @@ The model's ``ck_account_password_token_purpose_allowed`` constraint is built fr
 tuple; the migration writes the same values as literals, so changing them needs a new
 migration.
 """
-
-
-def _check_password_policy(value: str) -> str:
-    """Raise ``password_policy`` unless ``value`` has an upper, a lower and a digit."""
-    if not password_meets_policy(value):
-        raise PydanticCustomError(
-            "password_policy",
-            "Password needs an upper-case letter, a lower-case letter and a digit",
-        )
-    return value
 
 
 class LoginRequest(RequestModel):
@@ -106,7 +94,7 @@ class RegistrationRequest(RequestModel):
             and a digit (``password_policy``); taken as typed, never trimmed.
     """
 
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    name: DisplayName
     email: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=320)]
     password: Annotated[str, Field(min_length=8, max_length=MAX_PASSWORD_LENGTH)]
 
@@ -126,7 +114,7 @@ class RegistrationRequest(RequestModel):
     @field_validator("password", mode="after")
     @classmethod
     def _password_with_composition(cls, value: str) -> str:
-        return _check_password_policy(value)
+        return check_password_policy(value)
 
 
 class RegistrationVerificationRequest(RequestModel):
@@ -204,7 +192,7 @@ class PasswordLinkRedemptionRequest(RequestModel):
     @field_validator("password", mode="after")
     @classmethod
     def _password_with_composition(cls, value: str) -> str:
-        return _check_password_policy(value)
+        return check_password_policy(value)
 
 
 class PasswordLinkRedemptionData(ResponseModel):
