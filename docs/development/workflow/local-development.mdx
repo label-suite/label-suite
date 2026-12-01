@@ -37,6 +37,23 @@ cp .env.example .env           # 本機設定，.env 已被 Git 忽略；bootstr
 | Docker Compose | 試用、看整套行為、驗證部署設定 | Lite：SQLite；正式：PostgreSQL | `http://localhost:8080` |
 | 前後端分開起 | 改程式、要熱重載 | 預設 SQLite 檔 | 前端 `http://localhost:5173`，後端 `http://localhost:8000` |
 
+{/* @ai-visualize
+id: local-development-paths
+type: diagram
+prompt: |
+  互動：切換 Compose Lite、Compose 正式層或前後端分開啟動，用各跑法對照啟動指令和每日觸發方式。
+  圖形：以跑法選項分岔，各分支用資訊格呈現資料庫、migration、初始管理員、服務與入口。依本頁各跑法的說明填入。
+caption: 切換跑法，對照啟動前置、服務入口與每日工作。
+status: generated
+*/}
+
+import GeneratedFrame from '@/components/GeneratedFrame.astro'
+import LocalDevelopmentPaths from '@notes/components/local-development-paths'
+
+<GeneratedFrame id="local-development-paths" type="diagram" prompt={"互動：切換 Compose Lite、Compose 正式層或前後端分開啟動，用各跑法對照啟動指令和每日觸發方式。\n圖形：以跑法選項分岔，各分支用資訊格呈現資料庫、migration、初始管理員、服務與入口。依本頁各跑法的說明填入。\n"} caption="切換跑法，對照啟動前置、服務入口與每日工作。">
+  <LocalDevelopmentPaths client:visible />
+</GeneratedFrame>
+
 ## 用 Docker Compose 起整套
 
 Lite 層一條指令起 migrate、後端、Redis、worker、scheduler 與前端，只有前端容器對外開埠；兩層的容器裡一律是真的 Redis 加 worker，不開 `CELERY_TASK_ALWAYS_EAGER`：
