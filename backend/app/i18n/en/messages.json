@@ -1,5 +1,6 @@
 {
   "account.current_password_invalid": "Current password is incorrect",
+  "account.email_change_limited": "Too many email change requests. Try again in an hour.",
   "account.google_flow_invalid": "Google sign-in did not complete. Please try again.",
   "account.google_link_failed": "Your Google account was not linked. Please try again.",
   "account.google_rejected": "You can't sign in with this Google account. If you need an account, ask an administrator to invite you.",

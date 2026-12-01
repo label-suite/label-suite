@@ -9,6 +9,7 @@ from app.core.errors import AppError
 __all__ = [
     "AccountUpdateConflictError",
     "CurrentPasswordInvalidError",
+    "EmailChangeLimitedError",
     "GoogleFlowInvalidError",
     "GoogleLinkFailedError",
     "GoogleLoginRejectedError",
@@ -145,6 +146,18 @@ class ReauthLimitedError(AppError):
     status_code = 429
     code = "ACCOUNT_REAUTH_LIMITED"
     message_key = "account.reauth_limited"
+
+
+class EmailChangeLimitedError(AppError):
+    """``429``: this account already changed its Email five times within the hour.
+
+    Submitting and resending count together, in a fixed one-hour window from the first;
+    carries no count, time or ``Retry-After`` (spec 01-04 Q47).
+    """
+
+    status_code = 429
+    code = "ACCOUNT_EMAIL_CHANGE_LIMITED"
+    message_key = "account.email_change_limited"
 
 
 class AccountUpdateConflictError(AppError):

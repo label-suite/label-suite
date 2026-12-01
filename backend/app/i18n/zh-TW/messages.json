@@ -1,5 +1,6 @@
 {
   "account.current_password_invalid": "現有密碼錯誤",
+  "account.email_change_limited": "變更電子郵件的次數過多，請 1 小時後再試",
   "account.google_flow_invalid": "Google 登入沒有完成，請再試一次",
   "account.google_link_failed": "沒有連結 Google 帳號，請再試一次",
   "account.google_rejected": "無法用這個 Google 帳號登入。需要帳號的話，請聯絡系統管理員邀請你。",

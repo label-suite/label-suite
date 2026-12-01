@@ -9,8 +9,9 @@ migration's initial cells and version before and after each test that writes it.
 ``FakeGoogle`` at the network boundary. ``registration_app`` is the production app with a
 mail service configured, ``registration_client`` serves it, and ``publish`` records the
 mail handed to the queue instead of sending it. Every app built here gets one
-``FakeLoginFailureStore`` as both its sign-in failure store and its current-password
-attempt store, so no count reaches a real Redis (design D6, system-design D10).
+``FakeLoginFailureStore`` as its sign-in failure store, its current-password attempt
+store and its Email-change count store, so no count reaches a real Redis (design D6,
+system-design D10).
 """
 
 import secrets
@@ -122,10 +123,11 @@ async def matrix_db(migrated_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
 
 
 def _use_fake_stores(app: FastAPI) -> None:
-    """Give ``app`` one ``FakeLoginFailureStore`` for both attempt counts, as in production."""
+    """Give ``app`` one ``FakeLoginFailureStore`` for all three counts, as in production."""
     store = FakeLoginFailureStore()
     app.state.login_failure_store = store
     app.state.reauth_attempt_store = store
+    app.state.email_change_limit_store = store
 
 
 @pytest.fixture

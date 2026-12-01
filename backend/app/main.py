@@ -133,14 +133,16 @@ def _attach_credentials(
 ) -> None:
     """Put the purpose keys, the access-token codec and the attempt-count store in state.
 
-    The one store backs two counts: sign-in failures (``login_failure_store``) and
-    current-password attempts (``reauth_attempt_store``). Their keys differ in prefix
-    and HMAC key, so no second connection pool is opened.
+    The one store backs three counts: sign-in failures (``login_failure_store``),
+    current-password attempts (``reauth_attempt_store``) and Email changes
+    (``email_change_limit_store``). Their keys differ in prefix and HMAC key, so no
+    second connection pool is opened.
     """
     app.state.token_keys = keys
     app.state.access_codec = codec
     app.state.login_failure_store = store
     app.state.reauth_attempt_store = store
+    app.state.email_change_limit_store = store
 
 
 def _flag_missing_scheduler(settings: Settings) -> None:
@@ -172,7 +174,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ``app.state.permission_matrix_provider``. Puts the sign-in lockout's
         ``RedisLoginFailureStore`` on database 2 of ``REDIS_URL`` in
         ``app.state.login_failure_store`` without connecting, and the same instance in
-        ``app.state.reauth_attempt_store`` for the current-password attempt count; the
+        ``app.state.reauth_attempt_store`` for the current-password attempt count and in
+        ``app.state.email_change_limit_store`` for the Email-change count; the
         lifespan closes that instance on shutdown, even when a test replaced the state
         values. Builds the Celery app
         (``create_celery_app``), makes it Celery's default app and puts it in

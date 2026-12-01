@@ -37,6 +37,7 @@ from app.core.log_config import configure_logging, is_repo_handler
 from app.main import create_api_router, create_app
 from tests.probe import probe_router
 from tests.support.lockout import FakeLoginFailureStore
+from tests.support.mail import CLOSED_PORT_REDIS_URL
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or None
 
@@ -168,7 +169,9 @@ def make_test_settings(tmp_path: Path) -> Settings:
 
     Every field is passed explicitly so nothing in the developer's environment
     leaks in. ``AUTH_SECRET`` is set on both tiers, so neither run writes the
-    Lite-tier secret file.
+    Lite-tier secret file. ``REDIS_URL`` is ``CLOSED_PORT_REDIS_URL``, an address with
+    no server: a test app that keeps a real store gets the "store unavailable" path
+    instead of writing counts into a Redis that happens to listen on the default port.
     """
     return Settings(
         cors_allowed_origins=[ALLOWED_ORIGIN],
@@ -177,7 +180,7 @@ def make_test_settings(tmp_path: Path) -> Settings:
         database_url=TEST_DATABASE_URL,
         sqlite_path=tmp_path / "test.db",
         auth_secret=SecretStr(TEST_AUTH_SECRET),
-        redis_url="redis://localhost:6379",
+        redis_url=CLOSED_PORT_REDIS_URL,
         resend_api_key=None,
         mail_from=None,
         resend_api_base_url=None,
@@ -190,15 +193,16 @@ def make_test_settings(tmp_path: Path) -> Settings:
 def app(tmp_path: Path) -> FastAPI:
     """Return ``create_app(test settings)`` with the probe router under ``/api/v1``.
 
-    One ``FakeLoginFailureStore`` serves as both the sign-in failure store and the
-    current-password attempt store, the same shape as production: the default
-    ``REDIS_URL`` must never reach a real Redis, where counts would pile up across tests
-    (design D6, system-design D10).
+    One ``FakeLoginFailureStore`` serves as the sign-in failure store, the
+    current-password attempt store and the Email-change count store, the same shape as
+    production: no test app may reach a real Redis, where counts would pile up across
+    tests (design D6, system-design D10).
     """
     application = create_app(make_test_settings(tmp_path))
     store = FakeLoginFailureStore()
     application.state.login_failure_store = store
     application.state.reauth_attempt_store = store
+    application.state.email_change_limit_store = store
     api = create_api_router()
     api.include_router(probe_router)
     application.include_router(api)
