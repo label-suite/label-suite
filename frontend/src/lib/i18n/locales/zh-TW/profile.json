@@ -37,7 +37,6 @@
     "resend": "重新寄送驗證信",
     "resendCooldown": "重新寄送驗證信（{{seconds}} 秒）",
     "resent": "驗證信已重新寄送",
-    "resentDesc": "請前往信箱完成驗證",
     "sent": {
       "title": "驗證信已寄送",
       "descPre": "已寄送驗證信至",

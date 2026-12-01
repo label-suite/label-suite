@@ -653,8 +653,8 @@ describe("換 Email 在個人設定頁內切換畫面", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
 
     const title = await screen.findByRole("heading", { name: "Verification Email Sent" });
-    const card = title.closest("[role=status]");
-    if (!(card instanceof HTMLElement)) throw new Error("the sent card is not a status");
+    const card = title.closest("[data-slot=card]");
+    if (!(card instanceof HTMLElement)) throw new Error("the sent title is not in a card");
     expect(card).toHaveTextContent("A verification link has been sent to");
     expect(card).toHaveTextContent("Click the link in your inbox to complete the email change.");
     expect(within(card).getByRole("button", { name: "Back to Profile" })).toBeEnabled();

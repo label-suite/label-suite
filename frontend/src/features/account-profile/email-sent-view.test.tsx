@@ -74,8 +74,8 @@ async function submitNewEmail(user: UserEvent, email: string): Promise<void> {
 /** The sent card, once shown. */
 async function sentCard(): Promise<HTMLElement> {
   const title = await screen.findByRole("heading", { name: "驗證信已寄送" });
-  const card = title.closest("[role=status]");
-  if (!(card instanceof HTMLElement)) throw new Error("the sent card is not a status");
+  const card = title.closest("[data-slot=card]");
+  if (!(card instanceof HTMLElement)) throw new Error("the sent title is not in a card");
   return card;
 }
 
@@ -120,6 +120,29 @@ describe("驗證信已寄送", () => {
       expect(profileReads).toBe(1);
     });
     expect(sessionReads).toBe(0);
+  });
+
+  it("announces the title and the sentences once, keeping both buttons and the countdown out of every live region", async () => {
+    const pending = { email: "new@example.com", resendAvailableInSeconds: 60 };
+    answerSubmits(pending);
+    answerProfile(profileWithPending(pending));
+    const user = userEvent.setup();
+    renderEmailChangePage(SPEC_PROFILE);
+
+    await submitNewEmail(user, "new@example.com");
+
+    const card = await sentCard();
+    const status = within(card).getByRole("status");
+    expect(status).toContainElement(within(card).getByRole("heading", { name: "驗證信已寄送" }));
+    expect(status).toHaveTextContent("已寄送驗證信至");
+    expect(status).toHaveTextContent("new@example.com");
+    expect(status).toHaveTextContent("請前往信箱完成驗證");
+    expect(resendButton().closest("[aria-live],[role=status],[role=alert]")).toBeNull();
+    expect(
+      within(card)
+        .getByRole("button", { name: "返回個人設定" })
+        .closest("[aria-live],[role=status],[role=alert]"),
+    ).toBeNull();
   });
 
   it("[01-04-S25] 冷卻時間內重新寄送: the counting button sends nothing", async () => {

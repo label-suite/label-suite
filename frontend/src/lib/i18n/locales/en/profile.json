@@ -37,7 +37,6 @@
     "resend": "Resend verification email",
     "resendCooldown": "Resend verification email ({{seconds}}s)",
     "resent": "Email Resent",
-    "resentDesc": "Check your inbox to complete verification",
     "sent": {
       "title": "Verification Email Sent",
       "descPre": "A verification link has been sent to",
