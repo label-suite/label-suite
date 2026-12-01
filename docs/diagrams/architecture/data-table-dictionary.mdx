@@ -1,6 +1,6 @@
 ---
 title: '候選資料表字典與關聯限制'
-description: '44 張候選資料表、383 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 6 張與系統管理組的權限矩陣 2 張已落地，其餘仍是規劃結構。'
+description: '44 張候選資料表、380 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 6 張與系統管理組的權限矩陣 2 張已落地，其餘仍是規劃結構。'
 category: '架構'
 tags: [架構, 資料模型, 字典, 關聯限制]
 createdAt: '2026-11-11'
@@ -36,12 +36,12 @@ import PluginView from '@/components/PluginView.astro';
 
 ### 規模
 
-字典收 **44 張候選表、383 欄、42 個單欄 FK**；其中 9 張已落地，其餘是規劃結構。
+字典收 **44 張候選表、380 欄、42 個單欄 FK**；其中 9 張已落地，其餘是規劃結構。
 
 | 項目 | 數 | 說明 |
 | :--- | ---: | :--- |
 | 候選表 | **44 張** | 分成九個領域，見[§九個領域分組](#九個領域分組) |
-| 欄位 | **383 欄** | 只收持久與內嵌；推導值列在各組的§不進表的推導值。算式見[附錄](#附錄統計與驗收對照) |
+| 欄位 | **380 欄** | 只收持久與內嵌；推導值列在各組的§不進表的推導值。算式見[附錄](#附錄統計與驗收對照) |
 | 單欄 FK | **42** | 畫在 ER 圖上 |
 | 複合 FK | 不寫條數 | 逐條在各組的§關聯與限制；為什麼不寫條數見[附錄](#附錄統計與驗收對照)的「計數方式」 |
 | 已落地 | **9 張** | `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`admin_role_permission`、`admin_role_permission_version`；落地的標法見開頭的警示框 |
@@ -75,7 +75,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 分組 | 張數 | 對應模組 | 資料責任 |
 | :--- | ---: | :--- | :--- |
-| `account` | 9 | 01 帳號 | 帳號本身、登入狀態與它的 refresh token、一次性連結與重設申請的計次、自行註冊的待驗證請求、通知開關、刪除請求（**提案**：放進這一組） |
+| `account` | 9 | 01 帳號 | 帳號本身、登入狀態與它的 refresh token、一次性連結與重設申請的計次、自行註冊的待驗證請求、待驗證的 Email 變更、通知開關、刪除請求（**提案**：放進這一組） |
 | `admin` | 5 | 06 系統管理 | 稽核事件、權限矩陣與它的版本、AI 輔助流程的 run 與事件（**提案**：放進這一組） |
 | `dataset` | 5 | 05 資料集 | 資料集、版本（含版本來源）、來源批次、項目與受保護紀錄 |
 | `task` | 5 | 03 任務管理 | 任務本體、設定版本、指引版本、成員、審核員名冊 |
@@ -255,25 +255,26 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `account_email_change_request` — Email 變更申請
 
+一列代表一個帳號**目前那一筆**待驗證的 Email 變更：送出新 Email 到點驗證連結之間要記住的新 Email 與連結權杖。**登入用的 Email 不在這裡**，點了還有效的連結才改 `users.email`（[01-04 §換 Email](../../specs/01-account/04-profile.mdx#換-email) 第 5、6 條）。這個部署沒有設定寄信服務時不寫新列，已有的列照常可用（[01-04 §已確認決議](../../specs/01-account/04-profile.mdx#已確認決議) Q22）。
+
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `id` | 流水號 | `bigint` | NOT NULL | **PK** | — |
-| `user_id` | 申請人 | `uuid` | NOT NULL | **FK → `users.id`，CASCADE**；**部分唯一索引** `WHERE verified_at IS NULL AND token_hash IS NOT NULL` | [01-04](../../specs/01-account/04-profile.mdx#資料欄位)：**同一時間最多一筆**，新的蓋掉舊的 |
-| `pending_email` | 待驗證的新 Email | `varchar(254)` | NOT NULL | — | [01-04](../../specs/01-account/04-profile.mdx#資料欄位)。寫入前依 `users.email` 同一套正規化 |
-| `token_hash` | 驗證連結權杖的雜湊 | `char(64)` | **可空** | — | 驗證成功後清為空值，**所以非空值＝等待驗證中** |
-| `expires_at` | 驗證連結到期時間 | `timestamptz` | NOT NULL | — | — |
-| `last_sent_at` | 最後一次寄出的時間 | `timestamptz` | NOT NULL | — | 用於重送冷卻 |
-| `verified_at` | 驗證完成時間 | `timestamptz` | **可空** | — | 空值＝未完成 |
-| `created_at` | 申請時間 | `timestamptz` | 系統寫入 | — | — |
+| `user_id` | 申請人 | `uuid` | NOT NULL | **PK**；**FK → `users.id`，CASCADE**。以帳號當主鍵，同一個帳號最多一列 | [01-04](../../specs/01-account/04-profile.mdx#資料欄位)：**同一時間最多一筆**，新的蓋掉舊的 |
+| `pending_email` | 待驗證的新 Email；**存正規化之後的值** | `varchar(254)` | NOT NULL | **不加唯一**：別的帳號待驗證的同一個 Email 不算「已被使用」，點連結時才以 `users.email` 判定 | [01-04](../../specs/01-account/04-profile.mdx#資料欄位)；[01-05](../../specs/01-account/05-login-state.mdx#email-的識別規則)：正規化後判重、上限 254 字在正規化之後計算 |
+| `token_hash` | 驗證連結權杖的雜湊 | `char(64)` | NOT NULL | **唯一** | **原文不得寫入資料庫**；[01-04 §換 Email](../../specs/01-account/04-profile.mdx#換-email)：重新寄送換一條新連結，前一封的連結立刻失效 |
+| `expires_at` | 驗證連結到期時間 | `timestamptz` | NOT NULL | 索引（清除用） | [01-04 §換 Email](../../specs/01-account/04-profile.mdx#換-email)：**30 分鐘**，重新寄送時從新的那封起算 |
+| `last_sent_at` | 最後一次寄出驗證信的時間 | `timestamptz` | 系統寫入 | — | [01-04 §換 Email](../../specs/01-account/04-profile.mdx#換-email)：重新寄送每 **60 秒**最多一次，從這一欄起算 |
 
-**「同一時間最多一筆」是本專案規格明文，而原始規劃沒有對應的唯一限制。** 上面的部分唯一索引是本文件提議的落法——**是提議，還沒定案**。
+**沒有「已使用」「已作廢」欄，改成刪列。** 驗證成功、被取消、被新的送出蓋掉都讓那一條連結失效，而失效面板不分原因（[01-04 §已確認決議](../../specs/01-account/04-profile.mdx#已確認決議) Q19、Q30），稽核也不要求留下歷程（換 Email 不在 [06-01 §異動紀錄](../../specs/06-admin/01-user-management.mdx#異動紀錄)的操作類型裡）；所以只留目前那一列，送出新的、重新寄送就覆寫，用掉或取消就刪掉。查不到權杖就是連結不能用。
+
+**「可用」是推導值。** 列存在、權杖相符、現在早於 `expires_at`，而且所屬帳號在點連結的當下啟用、未匿名化，新 Email 也還沒有別的帳號在用，才換得過去（[01-04 §已確認決議](../../specs/01-account/04-profile.mdx#已確認決議) Q30）；帳號與 Email 兩個條件在應用層判斷。
 
 | | |
 | :--- | :--- |
-| **寫入者** | 本人發起，系統寫入 |
-| **讀取權限** | 本人（[01-04](../../specs/01-account/04-profile.mdx) 顯示「已寄送驗證信」的提示） |
-| **不可變** | `pending_email`、`created_at` |
-| **保留** | 驗證完成或過期後可清理；**期限同 [D3](./data-field-inventory.mdx#五裁定紀錄與待裁決)** |
+| **寫入者** | 全部**系統寫入**，由本人發起：送出新 Email 時以新列取代這個帳號原有的列；重新寄送時換掉 `token_hash`、`expires_at`、`last_sent_at`；這一次的驗證信排不進佇列時還原成送出前的樣子。驗證成功時刪掉；本人改密碼、第一次設密碼、用連結重設密碼、連結 Google 帳號，以及系統管理員改這個帳號的 Email 或停用它時，在同一筆交易刪掉（[01-04 §換 Email](../../specs/01-account/04-profile.mdx#換-email) 第 12 條、Q34） |
+| **讀取權限** | 本人：[01-04](../../specs/01-account/04-profile.mdx) 的 Email 列在還沒過期時顯示「已寄送驗證信至 {新 Email}」，新 Email 只回給本人；`token_hash` **沒有任何使用者讀得到** |
+| **不可變** | `user_id`；其餘欄位在送出與重新寄送時整組覆寫 |
+| **保留** | 過期即可刪除：過期的列不再顯示、連結也不能用，由每日工作 `purge_email_change_requests` 每天清一次。這張表存著**還沒驗證過所有權的 Email**，不得無限保留；帳號匿名化時一併刪除 |
 
 ### `account_registration_request` — 自行註冊的待驗證請求
 
@@ -355,6 +356,8 @@ import PluginView from '@/components/PluginView.astro';
 | 自行註冊請求的狀態 | [01-02](../../specs/01-account/02-register.mdx#註冊成功) | 由 `account_registration_request` 的 `expires_at`／`used_at`／`invalidated_at` 推導，理由同重設連結的狀態 |
 | 確認密碼 | [01-02](../../specs/01-account/02-register.mdx#資料欄位)、[01-03](../../specs/01-account/03-reset-password.mdx#資料欄位)、[01-04](../../specs/01-account/04-profile.mdx#資料欄位) | **暫時輸入**。三頁都有這個畫面欄位，持久的只有一個雜湊 |
 | 遮住一部分的 Email、有沒有本地密碼 | [01-04](../../specs/01-account/04-profile.mdx#資料欄位) | 由 `users.email`、`users.hashed_password` 在回應時推導；遮蔽在後端做 |
+| 有沒有待驗證的 Email 變更、重新寄送還要等幾秒 | [01-04](../../specs/01-account/04-profile.mdx#換-email) | 由 `account_email_change_request` 的 `expires_at`、`last_sent_at` 與現在時間在回應時推導；過期的列當作沒有 |
+| 每個帳號一小時內換 Email 的次數 | [01-04](../../specs/01-account/04-profile.mdx#換-email) | 計數放在 Redis，鍵不含帳號識別碼，不進資料庫 |
 
 ---
 
@@ -1386,8 +1389,8 @@ import PluginView from '@/components/PluginView.astro';
 | 項目 | 數 |
 | :--- | ---: |
 | 候選表 | **44 張**（原始 40 張，扣掉不收的 3 張，加 `submission`、ADR-008 的 3 張、`account_refresh_token`、`account_registration_request` 與 `account_password_reset_request`） |
-| 欄位 | **383 欄** |
-| 算式 | 原始 37 張共 **330 欄** − **6 欄**（不收的原始欄位） ＋ **7 欄**（本專案新增） ＋ **12 欄**（`submission` 整張） ＋ **18 欄**（ADR-008：3 張新表 15 欄、既有表加 3 欄） ＋ **3 欄**（收回的 `users` 三欄） ＋ **7 欄**（`account_refresh_token`） ＋ **9 欄**（`account_registration_request`） ＋ **3 欄**（`account_password_reset_request`） = **383** |
+| 欄位 | **380 欄** |
+| 算式 | 原始 37 張共 **330 欄** − **6 欄**（不收的原始欄位） ＋ **7 欄**（本專案新增） ＋ **12 欄**（`submission` 整張） ＋ **18 欄**（ADR-008：3 張新表 15 欄、既有表加 3 欄） ＋ **3 欄**（收回的 `users` 三欄） ＋ **7 欄**（`account_refresh_token`） ＋ **9 欄**（`account_registration_request`） ＋ **3 欄**（`account_password_reset_request`） − **3 欄**（`account_email_change_request` 改成以帳號為主鍵、只留目前那一列，拿掉 `id`、`verified_at`、`created_at`） = **380** |
 | 本專案新增的欄位 | **7**：`users.google_email`（01-04 要顯示連結的是哪一個 Google 帳號，原始沒有）、`account_session.last_seen_at`（閒置限制的起點，原始沒有）、`account_session.source_info`（01-05 的「登入來源資訊」，個資，原始沒有）、`task.archived_at` 與 `task.archived_by_user_id`（原始 `task` 沒有任何封存欄）、`task_membership.last_activity_at`（存成欄位，見 `task_membership`）、`task_run_cycle.rejection_reason`（03-03 的「退回原因」，原始沒有） |
 | 本專案不收的原始欄位 | **3**：`task_config_version` 的 `schema_version_no`／`schema_digest`／`schema_registry_version`（[§收錄原則](#收錄原則)）。`users` 的 `google_subject`／`is_seeder`／`credential_version` 收回的經過見[決策紀錄](#決策紀錄) |
 | 單欄 FK | **42** |
@@ -1473,3 +1476,4 @@ import PluginView from '@/components/PluginView.astro';
 | 2026-11-30 | `account_session`、`account_refresh_token`、`account_registration_request`、`account_password_reset_request` 的「保留」寫成每日工作執行的規則：登入狀態以三個時刻最早者為結束、13 個曆月後清除或只清 `source_info`；延續憑證在所屬登入狀態撤銷後即清、自然到期者過 1 天再清；兩種申請除了順手清除另有每日清除；欄位與 ER 不變 | 三張表「保留」的「提案」與「排程未定」；§待決 第 1、4、5 列（其餘兩列保留原編號，本文其他地方以編號引用它們） | [#726](https://github.com/label-suite/label-suite/issues/726) 的 design D8、D11 |
 | 2026-12-01 | 依個人設定的設計校正 `account` 組（規劃，待 Alembic 落地後校正）：`users` 新增 `google_email`（顯示連結的是哪一個 Google 帳號，連結與每次 Google 登入時寫入，只有本人讀得到）；`account_notification_preference.event_key` 定長度 64，合法值由後端的設定登錄管理；`account_password_token` 的作廢時機補上第一次補設密碼，並寫明連結 Google 不作廢；在個人設定改密碼不加 `credential_version` | 欄 382 → 383、本專案新增欄位 6 → 7、單欄 FK 不變 42 | [#867](https://github.com/label-suite/label-suite/issues/867) |
 | 2026-12-01 | `users.google_email`、`account_notification_preference` 落地：Alembic revision `31d64e7c8477`，欄位、型別、可空性與限制都照本文件；新表的約束名稱為 `pk_account_notification_preference` 與 `fk_account_notification_preference_user_id_users`（CASCADE），沒有 CHECK 與其他索引，兩種資料庫相同；`downgrade` 先刪表再以原生 `DROP COLUMN` 移除欄位，SQLite 不重建 `users` | 已落地 8 張 → 9 張；`account_notification_preference` 與 `users.google_email` 的「規劃，待 Alembic 落地後校正」 | [#867](https://github.com/label-suite/label-suite/issues/867) |
+| 2026-12-01 | 依換 Email 的設計校正 `account_email_change_request`（規劃，待 Alembic 落地後校正）：改成以 `user_id` 為主鍵、同一個帳號只留目前那一列，送出新 Email 時取代、重新寄送時換掉權杖與兩個時間、用掉或取消時刪列；`token_hash` 改 NOT NULL 並加唯一；`expires_at` 加索引；`last_sent_at` 改系統寫入；改密碼、第一次設密碼、用連結重設密碼、連結 Google 帳號與系統管理員改 Email 或停用都在同一筆交易刪掉它；過期即由每日工作清除。字典提議的部分唯一索引不再需要 | `id`（`bigint` PK）、`verified_at`、`created_at` 與 `user_id` 的部分唯一索引提案；保留「同 D3」；欄 383 → 380、單欄 FK 不變 42 | [#868](https://github.com/label-suite/label-suite/issues/868) |
