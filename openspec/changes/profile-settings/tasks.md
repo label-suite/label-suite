@@ -88,7 +88,7 @@
 
 ## 14. 文件：roadmap 同步
 
-- [ ] 14.1 `docs/product/roadmap.mdx` §排序依據 與 §決策紀錄（以及 `.notecraft/components/roadmap-data.ts` 中與這幾張單相關的依賴資料，若它記錄了 issue 層級的依賴）：個人設定由一張拆為 #867、#868、#866；#866 與 #868 blocked-by #867，#866 另 blocked-by #758；#757、#728 改為被 #867 擋住，#728 另被 #868 擋住；§決策紀錄 新增一列，記錄 2026-12-01 依 Size gate 拆分 #727 與插入 #866、#868，連到 #727、#866、#867、#868。動手前以 `gh issue view` 核對這幾張的 blocked-by 與 GitHub 上的 dependencies 一致，不一致就停下回報。驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過，本 PR 的 CI `docs-site` job 通過（proposal §Impact roadmap 同步；clarification §交給後續產出 tasks；AGENTS.md §Project Board and Dispatch Dependencies） [@technical-writer]
+- [x] 14.1 `docs/product/roadmap.mdx` §排序依據 與 §決策紀錄（以及 `.notecraft/components/roadmap-data.ts` 中與這幾張單相關的依賴資料，若它記錄了 issue 層級的依賴）：個人設定由一張拆為 #867、#868、#866；#866 與 #868 blocked-by #867，#866 另 blocked-by #758；#757、#728 改為被 #867 擋住，#728 另被 #868 擋住；§決策紀錄 新增一列，記錄 2026-12-01 依 Size gate 拆分 #727 與插入 #866、#868，連到 #727、#866、#867、#868。動手前以 `gh issue view` 核對這幾張的 blocked-by 與 GitHub 上的 dependencies 一致，不一致就停下回報。驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過，本 PR 的 CI `docs-site` job 通過（proposal §Impact roadmap 同步；clarification §交給後續產出 tasks；AGENTS.md §Project Board and Dispatch Dependencies） [@technical-writer]
 
 ## 15. 整合驗證
 
