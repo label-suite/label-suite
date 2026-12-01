@@ -11,7 +11,7 @@ import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 01-04 個人設定
 
-:badge[已定案]{variant="success"} :badge[變更 #727]{variant="warning" href="https://github.com/label-suite/label-suite/issues/727"} :badge[帳號]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #727]{variant="warning" href="https://github.com/label-suite/label-suite/issues/727"} :badge[變更 #867]{variant="warning" href="https://github.com/label-suite/label-suite/issues/867"} :badge[帳號]{variant="neutral"}
 
 > 來源：舊 repo `specs/account/005-profile-settings/spec.md`（52 條），釘在 `singyichen/label-suite@faf83356`，見 `docs/specs/legacy/01-04-profile.ids` 的首行
 > 參考畫面：`design/prototype/pages/account/profile.html`
@@ -55,9 +55,9 @@ prompt: |
     改個人資料：觸發 使用者要更新自己的資料；主流程 編輯姓名、聯絡方式或頭像 → 點儲存 → 姓名有填、聯絡方式沒超過上限、頭像格式與大小合格嗎？→ 是：存起來、顯示儲存成功、側欄的名稱與頭像立刻跟著變；E1 姓名空白 → 欄位旁顯示必填的說明，不送出，流程結束；E2 頭像格式不支援或太大 → 顯示檔案限制的說明，不送出，流程結束
     送出新的 Email：觸發 使用者要換掉登入用的 Email；主流程 點 Email 旁的「變更」→ 送出新 Email → 格式合法而且沒有別的帳號在用嗎？→ 是：記成待驗證、寄驗證信到新信箱、顯示已寄送，流程結束（登入用的還是舊 Email）；A1 又送了另一個新 Email → 新的蓋掉舊的、舊連結立刻失效、不受重新寄送的冷卻限制，回到寄信那一步；E1 新 Email 已經有別的帳號在用，或與目前的 Email 相同（不分大小寫）→ 顯示已被使用、不建立請求，流程結束；E2 這個部署沒有設定寄信服務 → 「變更」不可點、顯示說明請聯絡系統管理員，流程結束（不新增節點，掛在「點變更」那一步）
     用驗證連結換掉 Email：觸發 使用者到新信箱收到驗證信；主流程 點信裡的連結 → 連結還有效嗎？→ 是：把 Email 換成新的、所有裝置的登入狀態全部失效、還沒用過的一次性連結全部失效 → 這一台回到登入頁（不另顯示說明）用新 Email 登入，流程結束；A1 在冷卻時間內點「重新寄送」→ 不寄信、顯示還要等多久，回到點連結那一步；A2 冷卻結束後點「重新寄送」→ 寄出新的驗證信、前一封的連結立刻失效、30 分鐘從新的這封起算，回到點連結那一步（不新增節點，掛在「重新寄送」那一步）；E1 連結過期或已經失效，或點連結時新 Email 已經有別的帳號在用、帳號已停用或已匿名化 → 顯示連結無法使用的面板，按鈕依登入狀態回個人設定或前往登入，流程結束
-    改密碼：觸發 使用者要換密碼；主流程 填現有密碼、新密碼、確認新密碼 → 送出 → 現有密碼對嗎？→ 是：新密碼合規則且兩次一致嗎？→ 是：換掉密碼、顯示修改成功、其他裝置的登入狀態失效、目前這台維持登入、還沒用過的一次性連結全部失效；A1 帳號已連結 Google、還沒有密碼 → 不顯示現有密碼欄，直接設定新密碼，之後也能用 Email 與密碼登入；E1 現有密碼錯誤 → 顯示現有密碼錯誤，不換密碼，也不鎖定帳號，流程結束；E2 新密碼不合組成規則或兩次輸入不一致 → 欄位旁顯示說明，不換密碼，流程結束
-    連結 Google 帳號：觸發 帳號還沒連結 Google 帳號的使用者想改用 Google 登入；主流程 點連結入口 → 在 Google 那一側驗證 → 通過驗證嗎？→ 是：這個 Google 帳號沒有連到平台上的另一個帳號嗎？→ 是：連結並清掉本地密碼 → 所有裝置的登入狀態全部失效、這一台回到登入頁（不另顯示說明），流程結束；E1 在 Google 那一側取消或驗證不通過 → 回到個人設定，區塊維持尚未連結、最上方顯示「沒有連結 Google 帳號，請再試一次」，登入狀態不變，流程結束；E2 這個 Google 帳號已經連到另一個帳號 → 與 E1 相同，兩個帳號都不改，流程結束
-  走查對應：依驗收標準的 Scenario 名稱（改姓名後側欄立刻更新、姓名清空不送出、聯絡方式顯示字數、頭像格式不支援、頭像沒儲存就離開、移除頭像後側欄立刻更新、換 Email 寄出驗證信、新 Email 已被使用、沒有設定寄信服務時變更不可點、沒有設定寄信服務時繞過畫面送出、寄信服務拿掉後已寄出的連結照常可用、驗證前舊 Email 仍可登入、驗證成功後只有新 Email 能登入、驗證成功後所有裝置都要重新登入、冷卻時間內重新寄送、送出第二個新 Email、改密碼成功只踢掉其他裝置、現有密碼錯誤、現有密碼連錯不鎖定、Google 帳號設定密碼、兩次新密碼不一致、通知設定預設全開、儲存通知設定、換裝置看到同一份通知設定、新 Email 與目前的相同、送出另一個新 Email 不受冷卻限制、重新寄送讓前一封的連結失效、重新寄送的連結從新的那封起算、點連結時新 Email 已被別的帳號使用、點連結時帳號已停用或已匿名化、換 Email 驗證成功後這一台回到登入頁、改密碼讓沒用過的一次性連結失效、換 Email 讓沒用過的一次性連結失效、沒有設定 Google 登入時不顯示連結區塊、Google 那一側取消後回到個人設定、Google 驗證不通過後回到個人設定、Google 帳號已連在另一個帳號、連結 Google 帳號後所有裝置重新登入、連結 Google 成功後這一台回到登入頁、沒有解除連結的入口）
+    改密碼：觸發 使用者要換密碼；主流程 填現有密碼、新密碼、確認新密碼 → 送出 → 現有密碼對嗎？→ 是：新密碼合規則且兩次一致嗎？→ 是：換掉密碼、顯示修改成功、其他裝置的登入狀態失效、目前這台維持登入、還沒用過的一次性連結全部失效；A1 帳號已連結 Google、還沒有密碼 → 不顯示現有密碼欄，直接設定新密碼，之後也能用 Email 與密碼登入；E1 現有密碼錯誤 → 顯示現有密碼錯誤，不換密碼，也不鎖定帳號，流程結束；E2 新密碼不合組成規則或兩次輸入不一致 → 欄位旁顯示說明，不換密碼，流程結束；E3 同一段登入狀態在改密碼與連結 Google 合計輸錯現有密碼 10 次、正在擋下的 30 分鐘內 → 不論密碼對不對，顯示「嘗試次數過多，請 30 分鐘後再試」，不換密碼，流程結束（不新增節點，與 E1 共用「現有密碼過關？」的出口）
+    連結 Google 帳號：觸發 帳號還沒連結 Google 帳號的使用者想改用 Google 登入；主流程 點連結入口、在區塊內輸入現有密碼、點「確認並前往 Google」→ 現有密碼過關嗎？→ 是：在 Google 那一側驗證 → 通過驗證嗎？→ 是：這個 Google 帳號沒有連到平台上的另一個帳號嗎？→ 是：連結並清掉本地密碼 → 所有裝置的登入狀態全部失效、這一台回到登入頁（不另顯示說明），流程結束；E1 在 Google 那一側取消或驗證不通過 → 回到個人設定，區塊維持尚未連結、最上方顯示「沒有連結 Google 帳號，請再試一次」，登入狀態不變，流程結束；E2 這個 Google 帳號已經連到另一個帳號 → 與 E1 相同，兩個帳號都不改，流程結束；A1 點「取消」→ 收起現有密碼欄，不前往 Google，流程結束（不新增節點，掛在第一步）；E3 現有密碼錯誤 → 欄位下方顯示「現有密碼錯誤」，不前往 Google，流程結束；E4 同一段登入狀態合計輸錯 10 次、正在擋下的 30 分鐘內 → 顯示「嘗試次數過多，請 30 分鐘後再試」，不前往 Google，流程結束（E3、E4 共用一個節點）
+  走查對應：依驗收標準的 Scenario 名稱（改姓名後側欄立刻更新、姓名清空不送出、聯絡方式顯示字數、頭像格式不支援、頭像沒儲存就離開、移除頭像後側欄立刻更新、換 Email 寄出驗證信、新 Email 已被使用、沒有設定寄信服務時變更不可點、沒有設定寄信服務時繞過畫面送出、寄信服務拿掉後已寄出的連結照常可用、驗證前舊 Email 仍可登入、驗證成功後只有新 Email 能登入、驗證成功後所有裝置都要重新登入、冷卻時間內重新寄送、送出第二個新 Email、改密碼成功只踢掉其他裝置、現有密碼錯誤、現有密碼連錯不鎖定、Google 帳號設定密碼、兩次新密碼不一致、通知設定預設全開、儲存通知設定、換裝置看到同一份通知設定、新 Email 與目前的相同、送出另一個新 Email 不受冷卻限制、重新寄送讓前一封的連結失效、重新寄送的連結從新的那封起算、點連結時新 Email 已被別的帳號使用、點連結時帳號已停用或已匿名化、換 Email 驗證成功後這一台回到登入頁、改密碼讓沒用過的一次性連結失效、換 Email 讓沒用過的一次性連結失效、沒有設定 Google 登入時不顯示連結區塊、Google 那一側取消後回到個人設定、Google 驗證不通過後回到個人設定、Google 帳號已連在另一個帳號、連結 Google 帳號後所有裝置重新登入、連結 Google 成功後這一台回到登入頁、沒有解除連結的入口、連結 Google 前要先輸入現有密碼、現有密碼正確才前往 Google、連結前現有密碼錯誤、取消連結前的密碼確認、現有密碼合計輸錯十次被擋下、被擋下時連結 Google 也擋）
 caption: 切換流程看不同情境；選「逐步走查」依序看主流程、替代與例外流程
 status: generated
 */}
@@ -65,7 +65,7 @@ status: generated
 import GeneratedFrame from '@/components/GeneratedFrame.astro'
 import Spec0104ProfileFlow from '@notes/components/spec-01-04-profile-flow'
 
-<GeneratedFrame id="spec-01-04-profile-flow" type="motion" prompt={"骨架：.claude/skills/spec-writing/references/flow-skeleton.tsx（複製後只改【流程】）。\n核心洞察：這一頁有四種「送出」，而它們對登入狀態的影響各不相同——改資料不影響、改密碼只踢掉其他裝置、換 Email 與連結 Google 帳號連自己這台都要重新登入。\n泳道：平台成員、系統\n流程：\n  改個人資料：觸發 使用者要更新自己的資料；主流程 編輯姓名、聯絡方式或頭像 → 點儲存 → 姓名有填、聯絡方式沒超過上限、頭像格式與大小合格嗎？→ 是：存起來、顯示儲存成功、側欄的名稱與頭像立刻跟著變；E1 姓名空白 → 欄位旁顯示必填的說明，不送出，流程結束；E2 頭像格式不支援或太大 → 顯示檔案限制的說明，不送出，流程結束\n  送出新的 Email：觸發 使用者要換掉登入用的 Email；主流程 點 Email 旁的「變更」→ 送出新 Email → 格式合法而且沒有別的帳號在用嗎？→ 是：記成待驗證、寄驗證信到新信箱、顯示已寄送，流程結束（登入用的還是舊 Email）；A1 又送了另一個新 Email → 新的蓋掉舊的、舊連結立刻失效、不受重新寄送的冷卻限制，回到寄信那一步；E1 新 Email 已經有別的帳號在用，或與目前的 Email 相同（不分大小寫）→ 顯示已被使用、不建立請求，流程結束；E2 這個部署沒有設定寄信服務 → 「變更」不可點、顯示說明請聯絡系統管理員，流程結束（不新增節點，掛在「點變更」那一步）\n  用驗證連結換掉 Email：觸發 使用者到新信箱收到驗證信；主流程 點信裡的連結 → 連結還有效嗎？→ 是：把 Email 換成新的、所有裝置的登入狀態全部失效、還沒用過的一次性連結全部失效 → 這一台回到登入頁（不另顯示說明）用新 Email 登入，流程結束；A1 在冷卻時間內點「重新寄送」→ 不寄信、顯示還要等多久，回到點連結那一步；A2 冷卻結束後點「重新寄送」→ 寄出新的驗證信、前一封的連結立刻失效、30 分鐘從新的這封起算，回到點連結那一步（不新增節點，掛在「重新寄送」那一步）；E1 連結過期或已經失效，或點連結時新 Email 已經有別的帳號在用、帳號已停用或已匿名化 → 顯示連結無法使用的面板，按鈕依登入狀態回個人設定或前往登入，流程結束\n  改密碼：觸發 使用者要換密碼；主流程 填現有密碼、新密碼、確認新密碼 → 送出 → 現有密碼對嗎？→ 是：新密碼合規則且兩次一致嗎？→ 是：換掉密碼、顯示修改成功、其他裝置的登入狀態失效、目前這台維持登入、還沒用過的一次性連結全部失效；A1 帳號已連結 Google、還沒有密碼 → 不顯示現有密碼欄，直接設定新密碼，之後也能用 Email 與密碼登入；E1 現有密碼錯誤 → 顯示現有密碼錯誤，不換密碼，也不鎖定帳號，流程結束；E2 新密碼不合組成規則或兩次輸入不一致 → 欄位旁顯示說明，不換密碼，流程結束\n  連結 Google 帳號：觸發 帳號還沒連結 Google 帳號的使用者想改用 Google 登入；主流程 點連結入口 → 在 Google 那一側驗證 → 通過驗證嗎？→ 是：這個 Google 帳號沒有連到平台上的另一個帳號嗎？→ 是：連結並清掉本地密碼 → 所有裝置的登入狀態全部失效、這一台回到登入頁（不另顯示說明），流程結束；E1 在 Google 那一側取消或驗證不通過 → 回到個人設定，區塊維持尚未連結、最上方顯示「沒有連結 Google 帳號，請再試一次」，登入狀態不變，流程結束；E2 這個 Google 帳號已經連到另一個帳號 → 與 E1 相同，兩個帳號都不改，流程結束\n走查對應：依驗收標準的 Scenario 名稱（改姓名後側欄立刻更新、姓名清空不送出、聯絡方式顯示字數、頭像格式不支援、頭像沒儲存就離開、移除頭像後側欄立刻更新、換 Email 寄出驗證信、新 Email 已被使用、沒有設定寄信服務時變更不可點、沒有設定寄信服務時繞過畫面送出、寄信服務拿掉後已寄出的連結照常可用、驗證前舊 Email 仍可登入、驗證成功後只有新 Email 能登入、驗證成功後所有裝置都要重新登入、冷卻時間內重新寄送、送出第二個新 Email、改密碼成功只踢掉其他裝置、現有密碼錯誤、現有密碼連錯不鎖定、Google 帳號設定密碼、兩次新密碼不一致、通知設定預設全開、儲存通知設定、換裝置看到同一份通知設定、新 Email 與目前的相同、送出另一個新 Email 不受冷卻限制、重新寄送讓前一封的連結失效、重新寄送的連結從新的那封起算、點連結時新 Email 已被別的帳號使用、點連結時帳號已停用或已匿名化、換 Email 驗證成功後這一台回到登入頁、改密碼讓沒用過的一次性連結失效、換 Email 讓沒用過的一次性連結失效、沒有設定 Google 登入時不顯示連結區塊、Google 那一側取消後回到個人設定、Google 驗證不通過後回到個人設定、Google 帳號已連在另一個帳號、連結 Google 帳號後所有裝置重新登入、連結 Google 成功後這一台回到登入頁、沒有解除連結的入口）\n"} caption="切換流程看不同情境；選「逐步走查」依序看主流程、替代與例外流程">
+<GeneratedFrame id="spec-01-04-profile-flow" type="motion" prompt={"骨架：.claude/skills/spec-writing/references/flow-skeleton.tsx（複製後只改【流程】）。\n核心洞察：這一頁有四種「送出」，而它們對登入狀態的影響各不相同——改資料不影響、改密碼只踢掉其他裝置、換 Email 與連結 Google 帳號連自己這台都要重新登入。\n泳道：平台成員、系統\n流程：\n  改個人資料：觸發 使用者要更新自己的資料；主流程 編輯姓名、聯絡方式或頭像 → 點儲存 → 姓名有填、聯絡方式沒超過上限、頭像格式與大小合格嗎？→ 是：存起來、顯示儲存成功、側欄的名稱與頭像立刻跟著變；E1 姓名空白 → 欄位旁顯示必填的說明，不送出，流程結束；E2 頭像格式不支援或太大 → 顯示檔案限制的說明，不送出，流程結束\n  送出新的 Email：觸發 使用者要換掉登入用的 Email；主流程 點 Email 旁的「變更」→ 送出新 Email → 格式合法而且沒有別的帳號在用嗎？→ 是：記成待驗證、寄驗證信到新信箱、顯示已寄送，流程結束（登入用的還是舊 Email）；A1 又送了另一個新 Email → 新的蓋掉舊的、舊連結立刻失效、不受重新寄送的冷卻限制，回到寄信那一步；E1 新 Email 已經有別的帳號在用，或與目前的 Email 相同（不分大小寫）→ 顯示已被使用、不建立請求，流程結束；E2 這個部署沒有設定寄信服務 → 「變更」不可點、顯示說明請聯絡系統管理員，流程結束（不新增節點，掛在「點變更」那一步）\n  用驗證連結換掉 Email：觸發 使用者到新信箱收到驗證信；主流程 點信裡的連結 → 連結還有效嗎？→ 是：把 Email 換成新的、所有裝置的登入狀態全部失效、還沒用過的一次性連結全部失效 → 這一台回到登入頁（不另顯示說明）用新 Email 登入，流程結束；A1 在冷卻時間內點「重新寄送」→ 不寄信、顯示還要等多久，回到點連結那一步；A2 冷卻結束後點「重新寄送」→ 寄出新的驗證信、前一封的連結立刻失效、30 分鐘從新的這封起算，回到點連結那一步（不新增節點，掛在「重新寄送」那一步）；E1 連結過期或已經失效，或點連結時新 Email 已經有別的帳號在用、帳號已停用或已匿名化 → 顯示連結無法使用的面板，按鈕依登入狀態回個人設定或前往登入，流程結束\n  改密碼：觸發 使用者要換密碼；主流程 填現有密碼、新密碼、確認新密碼 → 送出 → 現有密碼對嗎？→ 是：新密碼合規則且兩次一致嗎？→ 是：換掉密碼、顯示修改成功、其他裝置的登入狀態失效、目前這台維持登入、還沒用過的一次性連結全部失效；A1 帳號已連結 Google、還沒有密碼 → 不顯示現有密碼欄，直接設定新密碼，之後也能用 Email 與密碼登入；E1 現有密碼錯誤 → 顯示現有密碼錯誤，不換密碼，也不鎖定帳號，流程結束；E2 新密碼不合組成規則或兩次輸入不一致 → 欄位旁顯示說明，不換密碼，流程結束；E3 同一段登入狀態在改密碼與連結 Google 合計輸錯現有密碼 10 次、正在擋下的 30 分鐘內 → 不論密碼對不對，顯示「嘗試次數過多，請 30 分鐘後再試」，不換密碼，流程結束（不新增節點，與 E1 共用「現有密碼過關？」的出口）\n  連結 Google 帳號：觸發 帳號還沒連結 Google 帳號的使用者想改用 Google 登入；主流程 點連結入口、在區塊內輸入現有密碼、點「確認並前往 Google」→ 現有密碼過關嗎？→ 是：在 Google 那一側驗證 → 通過驗證嗎？→ 是：這個 Google 帳號沒有連到平台上的另一個帳號嗎？→ 是：連結並清掉本地密碼 → 所有裝置的登入狀態全部失效、這一台回到登入頁（不另顯示說明），流程結束；E1 在 Google 那一側取消或驗證不通過 → 回到個人設定，區塊維持尚未連結、最上方顯示「沒有連結 Google 帳號，請再試一次」，登入狀態不變，流程結束；E2 這個 Google 帳號已經連到另一個帳號 → 與 E1 相同，兩個帳號都不改，流程結束；A1 點「取消」→ 收起現有密碼欄，不前往 Google，流程結束（不新增節點，掛在第一步）；E3 現有密碼錯誤 → 欄位下方顯示「現有密碼錯誤」，不前往 Google，流程結束；E4 同一段登入狀態合計輸錯 10 次、正在擋下的 30 分鐘內 → 顯示「嘗試次數過多，請 30 分鐘後再試」，不前往 Google，流程結束（E3、E4 共用一個節點）\n走查對應：依驗收標準的 Scenario 名稱（改姓名後側欄立刻更新、姓名清空不送出、聯絡方式顯示字數、頭像格式不支援、頭像沒儲存就離開、移除頭像後側欄立刻更新、換 Email 寄出驗證信、新 Email 已被使用、沒有設定寄信服務時變更不可點、沒有設定寄信服務時繞過畫面送出、寄信服務拿掉後已寄出的連結照常可用、驗證前舊 Email 仍可登入、驗證成功後只有新 Email 能登入、驗證成功後所有裝置都要重新登入、冷卻時間內重新寄送、送出第二個新 Email、改密碼成功只踢掉其他裝置、現有密碼錯誤、現有密碼連錯不鎖定、Google 帳號設定密碼、兩次新密碼不一致、通知設定預設全開、儲存通知設定、換裝置看到同一份通知設定、新 Email 與目前的相同、送出另一個新 Email 不受冷卻限制、重新寄送讓前一封的連結失效、重新寄送的連結從新的那封起算、點連結時新 Email 已被別的帳號使用、點連結時帳號已停用或已匿名化、換 Email 驗證成功後這一台回到登入頁、改密碼讓沒用過的一次性連結失效、換 Email 讓沒用過的一次性連結失效、沒有設定 Google 登入時不顯示連結區塊、Google 那一側取消後回到個人設定、Google 驗證不通過後回到個人設定、Google 帳號已連在另一個帳號、連結 Google 帳號後所有裝置重新登入、連結 Google 成功後這一台回到登入頁、沒有解除連結的入口、連結 Google 前要先輸入現有密碼、現有密碼正確才前往 Google、連結前現有密碼錯誤、取消連結前的密碼確認、現有密碼合計輸錯十次被擋下、被擋下時連結 Google 也擋）\n"} caption="切換流程看不同情境；選「逐步走查」依序看主流程、替代與例外流程">
   <Spec0104ProfileFlow client:visible />
 </GeneratedFrame>
 
@@ -123,20 +123,25 @@ import Spec0104ProfileFlow from '@notes/components/spec-01-04-profile-flow'
   - 例外流程：
     - E1（第 2 步）現有密碼錯誤 → 顯示「現有密碼錯誤」，不換密碼，**也不鎖定帳號**，流程結束
     - E2（第 3 步）新密碼不合組成規則，或兩次輸入不一致 → 在對應欄位旁顯示說明，不換密碼，流程結束（見 [§規格 › 密碼設定](#密碼設定)）
+    - <mark>E3（第 2 步）同一段登入狀態的現有密碼已合計輸錯 10 次、正在擋下的 30 分鐘內 → 不論密碼對不對，顯示「嘗試次數過多，請 30 分鐘後再試」，不換密碼，流程結束（見 [§規格 › 密碼設定](#密碼設定) 第 11 條）</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
   - 結果：密碼換成新的；使用者不必在這台重新登入，但其他裝置要
 
 - **連結 Google 帳號**
   - 觸發：<mark>帳號還沒連結 Google 帳號的使用者，想改用 Google 登入</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup>（這一段整段是新增的）
-  - 前置條件：使用者已登入並在個人設定頁；這個部署有設定 Google 登入（沒有設定時整個區塊不顯示，見 [§規格 › 連結 Google 帳號](#連結-google-帳號)）
+  - 前置條件：使用者已登入並在個人設定頁；這個部署有設定 Google 登入（沒有設定時整個區塊不顯示，見 [§規格 › 連結 Google 帳號](#連結-google-帳號)）<mark>；帳號有本地密碼</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
   - 主流程：
-    1. 使用者點連結的入口 → 交給 Google 驗證
-    2. 使用者在 Google 那一側通過驗證 → 系統確認這個 Google 帳號沒有連結到平台上的另一個帳號
-    3. 系統連結這個 Google 帳號、清掉本地密碼 → **所有裝置的登入狀態全部失效**
-    4. 使用者這一台直接回到登入頁，不另顯示說明；之後可以用 Google 登入
-  - 替代流程：無
+    1. 使用者點連結的入口 → <mark>區塊內展開「現有密碼」欄與「確認並前往 Google」「取消」兩個按鈕</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
+    2. <mark>使用者輸入現有密碼 → 點「確認並前往 Google」→ 系統確認現有密碼正確 → 交給 Google 驗證</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
+    3. 使用者在 Google 那一側通過驗證 → 系統確認這個 Google 帳號沒有連結到平台上的另一個帳號
+    4. 系統連結這個 Google 帳號、清掉本地密碼 → **所有裝置的登入狀態全部失效**
+    5. 使用者這一台直接回到登入頁，不另顯示說明；之後可以用 Google 登入
+  - 替代流程：
+    - <mark>A1（第 2 步）使用者點「取消」→ 收起現有密碼欄，區塊回到原本的樣子，不前往 Google，流程結束</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
   - 例外流程：
-    - E1（第 2 步）使用者在 Google 那一側取消，或驗證不通過 → 回到個人設定，Google 區塊維持「尚未連結」，區塊最上方顯示「沒有連結 Google 帳號，請再試一次」；登入狀態不變，流程結束
-    - E2（第 2 步）這個 Google 帳號已經連結到平台上的另一個帳號 → 與 E1 相同，兩個帳號都不改，流程結束
+    - E1（第 <mark>3</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> 步）使用者在 Google 那一側取消，或驗證不通過 → 回到個人設定，Google 區塊維持「尚未連結」，區塊最上方顯示「沒有連結 Google 帳號，請再試一次」；登入狀態不變，流程結束
+    - E2（第 <mark>3</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> 步）這個 Google 帳號已經連結到平台上的另一個帳號 → 與 E1 相同，兩個帳號都不改，流程結束
+    - <mark>E3（第 2 步）現有密碼錯誤 → 欄位下方顯示「現有密碼錯誤」，不前往 Google，流程結束</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
+    - <mark>E4（第 2 步）同一段登入狀態的現有密碼已合計輸錯 10 次、正在擋下的 30 分鐘內 → 不論密碼對不對，顯示「嘗試次數過多，請 30 分鐘後再試」，不前往 Google，流程結束（見 [§規格 › 密碼設定](#密碼設定) 第 11 條）</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
   - 結果：帳號連結了 Google 帳號、本地密碼被清掉，每一台裝置都要重新登入；之後個人設定顯示連結的 Google 帳號 Email
 
 ## 規格
@@ -236,9 +241,14 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 8. 三個密碼欄預設都遮住內容 → 各自右側有一個切換顯示的按鈕（[§已確認決議](#已確認決議) Q6）
 9. 使用者點某一個 → 只有那一欄變成看得見；再點一次 → 變回遮住
 10. 按鈕的說明文字隨目前狀態改變，讓只讀文字的人也知道按下去會發生什麼
+11. <mark>同一段登入狀態在這一區塊與[§連結 Google 帳號](#連結-google-帳號)的現有密碼**合計輸錯 10 次** → 之後 30 分鐘內兩處都先擋下，不論輸入的密碼對不對，都在現有密碼欄下方顯示「嘗試次數過多，請 30 分鐘後再試」，英文 `Too many attempts. Try again in 30 minutes.`（[§已確認決議](#已確認決議) Q38）</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
+    - <mark>擋下的只有這一段登入狀態：**帳號不鎖定**，其他裝置的登入狀態、或重新登入之後，都不受影響</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
+    - <mark>還沒到 10 次時輸對一次 → 次數歸零；擋下的 30 分鐘過後 → 次數從 0 重新算</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
+    - <mark>第 5 條補設密碼沒有現有密碼欄，不計次</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
 
 - 新密碼的組成規則和註冊一樣：至少 8 個字元，含大寫英文、小寫英文與數字（見 [規格 01-02 §填寫與送出](./02-register.mdx#填寫與送出)）
-- 現有密碼連續輸入錯誤**不會鎖定帳號、也不會變慢**，每次都只是回報錯誤
+- 現有密碼連續輸入錯誤**不會鎖定帳號**<mark>；同一段登入狀態輸錯太多次的處理見第 11 條</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
+- 第 5 條補設密碼不另確認身分，沿用 [§已確認決議](#已確認決議) Q14；這是已知的限制（[§已確認決議](#已確認決議) Q39）
 - **只有這一頁的改密碼保留目前這一台**，而且這個差異是**刻意的**（[§已確認決議](#已確認決議) Q2）：
 
 | 動作 | 結果 | 依據 |
@@ -279,7 +289,12 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 使用者在第五個區塊查看自己的帳號有沒有連結 Google 帳號，還沒連結的可以在這裡連結<mark>；這個部署沒有設定 Google 登入時沒有這個區塊</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup>。
 
 1. 區塊顯示這個帳號**現在有沒有連結 Google 帳號**
-2. 還沒連結 → 提供一個連結的入口；按下去交給 Google 驗證
+2. 還沒連結 → 提供一個連結的入口；按下去交給 Google 驗證<mark>。帳號有本地密碼時，先在區塊內確認現有密碼，確認之後才交給 Google（[§已確認決議](#已確認決議) Q37）：</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
+   - <mark>按下連結入口 → 區塊內展開「現有密碼」欄，說明「為了確認是你本人，連結前請輸入現有密碼」，下方兩個按鈕「確認並前往 Google」與「取消」；英文依序是 `Current password`、`To confirm it's you, enter your current password before linking`、`Confirm and continue to Google`、`Cancel`</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
+   - <mark>輸入現有密碼並點「確認並前往 Google」→ 密碼正確才交給 Google 驗證</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
+   - <mark>現有密碼錯誤 → 欄位下方顯示與改密碼同一句「現有密碼錯誤」，不前往 Google</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
+   - <mark>點「取消」→ 收起現有密碼欄，區塊回到原本的樣子</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
+   - <mark>這裡輸錯的次數與[§密碼設定](#密碼設定)合計，太多次時兩處一起擋下，見該節第 11 條</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
 3. 連結成功 → **所有裝置的登入狀態一律失效**，都要重新登入（規則由[規格 01-05 §四種改動讓所有裝置重新登入](./05-login-state.mdx#四種改動讓所有裝置重新登入)擁有，這一頁不重複定義）<mark>；使用者這一台直接回到登入頁，不另顯示說明（同 Q29）</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup>
 4. 連結成功時**本地密碼會被清掉**：之後只能用 Google 登入，直到他在[§密碼設定](#密碼設定)重新設一組（沒有本地密碼的帳號見[規格 01-05](./05-login-state.mdx#沒有本地密碼的帳號)）<mark>；連結**不會**讓這個帳號還沒用過的一次性連結失效，手上的重設密碼連結照樣能用來補一組密碼（同 Q33）</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup>
 5. 已經連結了 → 顯示連結的是哪一個 Google 帳號<mark>：顯示那個 Google 帳號的 Email，連結時記下、之後每次用 Google 登入時跟著更新；平台還沒有記下那個 Email 時只顯示「已連結」，下次用 Google 登入之後才顯示（[§已確認決議](#已確認決議) Q28）</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup>
@@ -348,7 +363,7 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 | 重新寄送驗證信距上一次不到 60 秒 | 不寄信，顯示還要等多久 |
 | 這個部署沒有設定寄信服務 | 「變更」不可點，列下方顯示說明請聯絡系統管理員 |
 | 這個部署沒有設定寄信服務，卻有人繞過畫面送出換 Email | 一律拒絕，不建立待驗證請求，結果是「目前不開放自行變更 Email」 |
-| 現有密碼錯誤 | 不換密碼，顯示「現有密碼錯誤」，**不鎖定帳號也不變慢** |
+| 現有密碼錯誤 | 不換密碼，顯示「現有密碼錯誤」，**不鎖定帳號**<mark>；同一段登入狀態合計輸錯 10 次之後見「嘗試次數過多」那一列</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> |
 | 兩次新密碼不一致 | 擋下送出，顯示不一致的說明 |
 | 帳號還沒有密碼（已連結 Google 的） | 不顯示現有密碼欄 |
 | 未登入的人開這一頁 | 帶到登入頁 |
@@ -360,6 +375,9 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 | <mark>這個部署沒有設定寄信服務時重新寄送驗證信</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup> | 不寄信；已寄出的連結照常可用 |
 | <mark>在這一頁改密碼成功、第一次設密碼成功，或換 Email 成功</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup> | 這個帳號還沒用過的一次性連結全部失效 |
 | <mark>有待驗證的 Email 變更時，系統管理員改了這個帳號的 Email 或停用帳號</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup> | 那筆變更取消，它的連結點開是連結無法使用的面板 |
+| <mark>帳號有本地密碼，點「連結 Google 帳號」</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | 先在區塊內輸入現有密碼，點「確認並前往 Google」且密碼正確才前往 Google |
+| <mark>連結 Google 前輸入的現有密碼錯誤</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | 不前往 Google，欄位下方顯示「現有密碼錯誤」 |
+| <mark>同一段登入狀態在改密碼與連結 Google 合計輸錯現有密碼 10 次</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | 之後 30 分鐘內兩處都擋下，即使密碼正確也擋，顯示「嘗試次數過多，請 30 分鐘後再試」；帳號不鎖定，其他登入狀態不受影響 |
 
 ## 邊界情況（Edge Case）
 
@@ -378,7 +396,7 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 | 連結 Google 帳號時，Google 那一側取消，或驗證不通過 | 回到個人設定，Google 區塊仍是未連結並顯示「沒有連結 Google 帳號，請再試一次」；取消與不通過是同一句；本來登入著的每一台都不必重新登入 |
 | 驗證成功後用舊 Email 登入 | 登不進來 |
 | 驗證成功後回到任何已登入的頁面，或在別的裝置操作 | 都被要求重新登入 |
-| 現有密碼連續輸入錯誤很多次 | 每次都只顯示「現有密碼錯誤」，帳號不會被鎖 |
+| 現有密碼連續輸入錯誤很多次 | <mark>前 10 次</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>每次都只顯示「現有密碼錯誤」，帳號不會被鎖<mark>；同一段登入狀態合計輸錯 10 次之後，30 分鐘內改顯示「嘗試次數過多，請 30 分鐘後再試」</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> |
 | 已連結 Google 的人設好密碼之後 | 之後也能用 Email 與密碼登入 |
 | 從來沒存過通知設定就開這一頁 | 六個事件的兩種方式都顯示開啟 |
 | 換一台裝置開這一頁 | 通知設定和上次存的一樣；外觀模式要重新選 |
@@ -391,6 +409,11 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 | <mark>冷卻結束後重新寄送，再點前一封信的連結</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup> | 顯示連結無法使用的面板；新的這封從寄出起算 30 分鐘 |
 | <mark>連結 Google 帳號時手上還有沒用過的重設密碼連結</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup> | 那條連結照常可用，可以用它補一組密碼 |
 | <mark>這個部署沒有設定寄信服務時開通知設定</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup> | 電子郵件那一欄照常顯示，可以切換與儲存 |
+| <mark>連結 Google 前展開了現有密碼欄，使用者點「取消」</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | 欄位收起，區塊回到原本的樣子，沒有前往 Google |
+| <mark>一段登入狀態被擋下時，換一台裝置或重新登入</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | 不受影響，用正確的現有密碼照常可以改密碼與連結 Google |
+| <mark>還沒到 10 次時輸對一次現有密碼</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | 次數歸零，之後輸錯從 1 重新算 |
+| <mark>擋下的 30 分鐘過後</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | 次數從 0 重新算，輸錯時又只顯示「現有密碼錯誤」 |
+| <mark>同一個帳號同時從兩處送出改動，其中一筆因帳號剛被另一筆改過而沒有寫入</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | 那一筆顯示[§已確認決議](#已確認決議) Q9 那句可以重試的說明「平台暫時沒有回應，請稍後再試。」，什麼都沒改，已填的內容都還在（[§已確認決議](#已確認決議) Q40） |
 
 ## 驗收標準
 
@@ -487,6 +510,19 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 | 01-04-S89 | 系統管理員改 Email 後待驗證的連結失效 | <mark>使用者有一筆待驗證的 Email 變更，之後系統管理員改了他的 Email</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup> | <mark>點開那封驗證信的連結</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup> | <mark>顯示連結無法使用的面板，Email 是系統管理員改的那一個</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup> |
 | 01-04-S90 | 沒有寄信服務時電子郵件的通知開關照常 | <mark>這個部署沒有設定寄信服務</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup> | <mark>關掉某個事件的電子郵件開關並點「儲存設定」</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup> | <mark>顯示「設定已儲存」，重新開啟這一頁時開關和存的一樣</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup> |
 | 01-04-S91 | 換 Email 驗證信的寫法 | <mark>介面是英文的使用者送出新 Email</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup> | <mark>驗證信寄出</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup> | <mark>只寄到新 Email，中英雙語、中文在前，只有一條連結；舊 Email 沒有收到任何信</mark><sup>[#727](https://github.com/label-suite/label-suite/issues/727)</sup> |
+| 01-04-S92 | 連結 Google 前要先輸入現有密碼 | <mark>帳號有本地密碼、還沒連結 Google 帳號，使用者在個人設定頁</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>點連結入口</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>區塊內展開「現有密碼」欄與說明「為了確認是你本人，連結前請輸入現有密碼」，下方有「確認並前往 Google」與「取消」；還沒有前往 Google</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> |
+| 01-04-S93 | 現有密碼正確才前往 Google | <mark>現有密碼欄已展開，使用者輸入正確的現有密碼</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>點「確認並前往 Google」</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>交給 Google 驗證</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> |
+| 01-04-S94 | 連結前現有密碼錯誤 | <mark>現有密碼欄已展開，使用者輸入錯的現有密碼</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>點「確認並前往 Google」</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>欄位下方顯示「現有密碼錯誤」，沒有前往 Google，帳號沒有改變</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> |
+| 01-04-S95 | 取消連結前的密碼確認 | <mark>現有密碼欄已展開</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>點「取消」</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>欄位收起，區塊回到「尚未連結」與連結入口，沒有前往 Google</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> |
+| 01-04-S96 | 英文介面的連結前確認 | <mark>介面是英文，帳號有本地密碼、還沒連結 Google 帳號</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>點連結入口</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>欄位標籤是 `Current password`，說明是 `To confirm it's you, enter your current password before linking`，按鈕是 `Confirm and continue to Google` 與 `Cancel`</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> |
+| 01-04-S97 | 現有密碼合計輸錯十次被擋下 | <mark>同一段登入狀態在改密碼輸錯現有密碼 6 次、在連結 Google 輸錯 4 次</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>在改密碼填正確的現有密碼與合規則的新密碼送出</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>現有密碼欄下方顯示「嘗試次數過多，請 30 分鐘後再試」，密碼沒有換掉</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> |
+| 01-04-S98 | 被擋下時連結 Google 也擋 | <mark>同一段登入狀態因現有密碼輸錯 10 次被擋下，還不到 30 分鐘</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>在連結 Google 輸入正確的現有密碼並點「確認並前往 Google」</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>顯示「嘗試次數過多，請 30 分鐘後再試」，沒有前往 Google</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> |
+| 01-04-S99 | 被擋下不影響其他裝置 | <mark>使用者在兩台裝置都登入著，其中一台因現有密碼輸錯 10 次被擋下</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>在另一台用正確的現有密碼改密碼</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>改密碼成功，帳號沒有被鎖</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> |
+| 01-04-S100 | 重新登入後不受擋下影響 | <mark>這一台的登入狀態因現有密碼輸錯 10 次被擋下，使用者登出後重新登入</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>用正確的現有密碼改密碼</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>改密碼成功</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> |
+| 01-04-S101 | 輸對一次就歸零 | <mark>同一段登入狀態已輸錯現有密碼 9 次，接著用正確的現有密碼改密碼成功</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>再送出一次改密碼，現有密碼填錯</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>只顯示「現有密碼錯誤」，沒有被擋下</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> |
+| 01-04-S102 | 擋下三十分鐘後重新計算 | <mark>同一段登入狀態被擋下已超過 30 分鐘</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>輸入錯的現有密碼送出改密碼</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>只顯示「現有密碼錯誤」，沒有顯示「嘗試次數過多」</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> |
+| 01-04-S103 | 英文介面被擋下 | <mark>介面是英文，同一段登入狀態因現有密碼輸錯 10 次被擋下</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>送出改密碼</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>顯示 `Too many attempts. Try again in 30 minutes.`</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> |
+| 01-04-S104 | 同時送出造成的寫入失敗 | <mark>使用者在兩台裝置同時送出同一個帳號的改動，其中一筆因帳號剛被另一筆改過而沒有寫入</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>那一筆的結果回到畫面</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> | <mark>顯示「平台暫時沒有回應，請稍後再試。」，那一筆什麼都沒改，已填的內容都還在</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup> |
 
 ## 待釐清
 
@@ -615,6 +651,7 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 
 > 理由：來源的 `FR-009` 與邊界情況都明寫「不啟用鎖定或節流機制」。
 > 註記：這和 [規格 01-01 §已確認決議](./01-login.mdx#已確認決議) Q1（登入限制重試：**10 次擋 30 分鐘**）不衝突——那一題管的是**未登入**的人試密碼，這一條是**已經登入**的人改自己的密碼，身分已經確認過（#72、#183）。
+> <mark>部分由 Q38 取代：「不鎖定帳號」不變；「也不變慢，每次都只回報錯誤」改為同一段登入狀態合計輸錯 10 次之後擋下 30 分鐘。</mark><sup>[#867](https://github.com/label-suite/label-suite/issues/867)</sup>
 
 ### Q16. 通知設定存在哪裡、預設是什麼？（已定案，沿用舊來源 2026-05-22）
 
@@ -787,10 +824,44 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 > 理由：帳號模組的信用同一套寫法，使用者不必記兩種；通知舊信箱是規格沒有的新功能，不在這一次加上。
 > 來源：[Issue #727 的維護者裁定留言](https://github.com/label-suite/label-suite/issues/727#issuecomment-7296061356)（2026-12-01）
 
+### Q37. 有本地密碼的帳號連結 Google 帳號之前，要不要先確認現有密碼？（已定案，維護者裁定 2026-12-01）
+
+- [x] 要：按下連結入口後在區塊內輸入現有密碼，點「確認並前往 Google」且密碼正確才前往；錯誤時顯示「現有密碼錯誤」
+- [ ] 不必，按下就前往 Google
+
+> 理由：降低登入狀態被冒用時的影響。
+> 來源：[Issue #867 的維護者裁定留言](https://github.com/label-suite/label-suite/issues/867#issuecomment-7298386465)（維護者 2026-12-01 看過畫面 artifact 後核可）
+
+### Q38. 現有密碼輸錯太多次怎麼處理？（已定案，維護者裁定 2026-12-01）
+
+- [x] 同一段登入狀態在改密碼與連結 Google 合計輸錯 10 次 → 之後 30 分鐘內兩處都擋下，顯示「嘗試次數過多，請 30 分鐘後再試」（`Too many attempts. Try again in 30 minutes.`）；帳號不鎖定，其他裝置與重新登入不受影響，輸對一次歸零
+- [ ] 照 Q15，不設任何限制
+- [ ] 鎖定帳號
+
+> 理由：降低登入狀態被冒用時的影響。只擋這一段登入狀態、不鎖帳號，所以 Q15 的「不鎖定」不變；次數與時間和[規格 01-01 §已確認決議](./01-login.mdx#已確認決議) Q1 同一套數字。
+> 來源：[Issue #867 的維護者裁定留言](https://github.com/label-suite/label-suite/issues/867#issuecomment-7298386465)（維護者 2026-12-01 看過畫面 artifact 後核可）
+
+### Q39. 沒有本地密碼的帳號在這一頁補設密碼時，要不要另加驗證？（已定案，維護者裁定 2026-12-01）
+
+- [x] 照 Q14 不另加驗證，列為已知限制
+- [ ] 另加一道驗證
+
+> 理由：沿用 Q14；補設密碼不另確認身分是已知的限制，寫在[§規格 › 密碼設定](#密碼設定)。
+> 來源：[Issue #867 的維護者裁定留言](https://github.com/label-suite/label-suite/issues/867#issuecomment-7298386465)（維護者 2026-12-01 看過畫面 artifact 後核可）
+
+### Q40. 同一個帳號同時從兩處送出改動、其中一筆因此沒有寫入時，顯示什麼？（已定案，維護者裁定 2026-12-01）
+
+- [x] 沿用 Q9 那句可以重試的說明「平台暫時沒有回應，請稍後再試。」，那一筆什麼都不改
+- [ ] 另寫一句專屬的說明
+
+> 理由：使用者重試一次就好，不必新增文案。
+> 來源：[Issue #867 的維護者裁定留言](https://github.com/label-suite/label-suite/issues/867#issuecomment-7298386465)（維護者 2026-12-01 看過畫面 artifact 後核可）
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#867](https://github.com/label-suite/label-suite/issues/867) | 2026-12-01 | 頁首、§業務流程（改密碼新增 E3；連結 Google 帳號的前置條件、主流程 1、2 改寫並把原本的 2–4 順延為 3–5，新增 A1、E3、E4，E1、E2 改指第 3 步；流程圖同步）、§規格（密碼設定新增第 11 條、改寫一則註、新增一則已知限制的註；連結 Google 帳號第 2 條）、§卡控機制、§邊界情況、§驗收標準、§已確認決議（Q15 加註、新增 Q37–Q40）；#727 同一天的變更標示保留 | 按下連結入口就直接前往 Google，不確認現有密碼；現有密碼連錯不鎖定、也不變慢，每次都只回報錯誤；補設密碼不另驗證只寫在 Q14；同時送出造成的寫入失敗沒寫 | 有本地密碼的帳號連結前先在區塊內輸入現有密碼，正確才前往 Google，錯誤顯示「現有密碼錯誤」，可以取消；同一段登入狀態在改密碼與連結 Google 合計輸錯 10 次，30 分鐘內兩處都擋下並顯示「嘗試次數過多，請 30 分鐘後再試」，不鎖帳號、其他裝置與重新登入不受影響、輸對一次歸零；補設密碼照 Q14，寫成已知限制；同時送出造成的寫入失敗沿用 Q9 那一句。卡控新增 3 列、改 1 列；邊界新增 5 列、改 1 列；驗收標準新增 `01-04-S92`～`S104` 共 13 列 | Q37–Q40（維護者 2026-12-01 看過畫面 artifact 後核可）；Q15 部分由 Q38 取代 |
 | [#727](https://github.com/label-suite/label-suite/issues/727) | 2026-12-01 | 頁首、§業務流程（送出新的 Email 的 A1、E1；用驗證連結換掉 Email 的主流程 2、3 與新增 A2、E1；改密碼的主流程 4；**新增「連結 Google 帳號」一段**，流程圖同步）、§規格（頁面的內容第 2 條；換 Email 第 4、6、8、9 條、第 10 條新增一則、新增第 11、12 條與一則註；密碼設定第 6 條；通知設定新增第 8 條；連結 Google 帳號的導言、第 3、4、5、7 條與新增第 8–10 條）、§資料欄位、§卡控機制、§邊界情況、§驗收標準、§已確認決議；清掉上一輪（#705）的變更標示，內容不變 | 沒有設定 Google 登入時仍寫五個區塊；連結 Google 失敗的說明沒有位置與收起的時機，Google 帳號已連在別的帳號、Email 不同或未驗證沒有規則，「已連結」顯示什麼沒有資訊來源；換 Email 與連結 Google 成功後這台看到什麼沒寫；換 Email 失效面板的按鈕沒有英文；點連結時新 Email 被占用、帳號停用或匿名化沒寫；重新寄送寄的是哪一條、沒有寄信服務能不能重寄沒寫；新 Email 與目前相同沒寫；哪些改動讓一次性連結失效只寫在 01-03；系統管理員改 Email 或停用時待驗證變更的去留、沒有寄信服務時通知的電子郵件欄、換 Email 驗證信的寫法都沒寫 | 沒有設定 Google 登入時不顯示那個區塊；失敗說明在區塊最上方以錯誤橫幅顯示，再點連結或離開就收起；已連在別的帳號當作驗證不通過，Email 不同或未驗證照樣連結；連結時記下 Google 帳號的 Email、每次 Google 登入更新，還沒記下時只顯示「已連結」；成功後這台直接回登入頁、不另顯示說明；按鈕英文 `Back to profile`／`Go to sign in`；點連結時那三種情況一律是同一個面板；重新寄送換新連結、重新計 30 分鐘、沒有寄信服務不能重寄、冷卻只限重寄；相同的 Email 當作已被使用；改密碼、第一次設密碼、換 Email 讓一次性連結失效，連結 Google 不會；系統管理員改 Email 或停用時取消待驗證變更；電子郵件欄照常；驗證信與註冊、重設信同一套寫法、不通知舊 Email。卡控新增 7 列、邊界新增 8 列；驗收標準改 `01-04-S01` 的 Given 與 `01-04-S65` 的 Then，新增 `01-04-S68`～`S91` 共 24 列 | Q24–Q36（Q24、Q25 是 Ready gate 的畫面落差 G-58、G-59；Q28 依維護者授權採用建議；其餘維護者裁定 2026-12-01） |
 | [#820](https://github.com/label-suite/label-suite/issues/820) | 2026-11-30 | §驗收標準 | 表格四欄（Scenario／Given／When／Then），沒有編號 | 表格最前面加一欄 ID，67 列依現有列序從 1 起填號；只增不重排，之後新增列接在後面，刪除的 ID 記入本表。Scenario、Given、When、Then 的文字一字未改 | **無新決議，條文一字未改** |
 | [#705](https://github.com/label-suite/label-suite/issues/705) | 2026-11-26 | 頁首、§目標、§業務流程（改密碼的 A1）、§規格 › 密碼設定、§邊界情況、§驗收標準（Google 帳號的 Scenario）、§已確認決議 Q14 的標題與走查 prompt | 寫「使用者是用 Google 帳號進來、帳號還沒有密碼」，讀起來像 Google 能建立新帳號；#558、#704 的標示未清 | 改成「帳號已連結 Google、還沒有密碼」，與 [規格 01-05](./05-login-state.mdx#沒有本地密碼的帳號)一致；#558、#704 的標示清掉，內容不變 | **無新決議**；見 [規格 01-05 §已確認決議](./05-login-state.mdx#已確認決議) Q18 |
