@@ -2,8 +2,9 @@
  * The i18n layer (design D7, clarification Q5; login-auth-guard D8).
  *
  * `common` (shared components), `auth` (the sign-in page, the Google callback
- * and the landing page), `appShell` (the signed-in shell) and `dashboard` (the
- * landing page, dashboard-shell D8) are loaded at
+ * and the landing page), `appShell` (the signed-in shell), `dashboard` (the
+ * landing page, dashboard-shell D8) and `profile` (the profile settings page,
+ * profile-settings ui-design §語言持久化) are loaded at
  * start-up and ship in the production bundle (sidebar-nav D10). Development page
  * namespaces such as `systemHealth` and `devGallery` are added by their own
  * entry modules through registerNamespace, so their text ships only with the
@@ -23,10 +24,12 @@ import enAppShell from "./locales/en/appShell.json";
 import enAuth from "./locales/en/auth.json";
 import enCommon from "./locales/en/common.json";
 import enDashboard from "./locales/en/dashboard.json";
+import enProfile from "./locales/en/profile.json";
 import zhTWAppShell from "./locales/zh-TW/appShell.json";
 import zhTWAuth from "./locales/zh-TW/auth.json";
 import zhTWCommon from "./locales/zh-TW/common.json";
 import zhTWDashboard from "./locales/zh-TW/dashboard.json";
+import zhTWProfile from "./locales/zh-TW/profile.json";
 import { resolveLanguage, type AppLanguage } from "./resolve-language";
 
 export { resolveLanguage, type AppLanguage } from "./resolve-language";
@@ -63,8 +66,8 @@ function applyDocumentLanguage(language: AppLanguage): void {
 }
 
 /**
- * Initialises the i18n instance with the `common`, `auth`, `appShell` and
- * `dashboard` namespaces, in the remembered language, and sets `<html lang>` to match.
+ * Initialises the i18n instance with the `common`, `auth`, `appShell`,
+ * `dashboard` and `profile` namespaces, in the remembered language, and sets `<html lang>` to match.
  */
 export function initI18n(): I18nInstance {
   const language = readStoredLanguage();
@@ -72,7 +75,7 @@ export function initI18n(): I18nInstance {
     lng: language,
     supportedLngs: ["zh-TW", "en"],
     fallbackLng: "zh-TW",
-    ns: ["common", "auth", "appShell", "dashboard"],
+    ns: ["common", "auth", "appShell", "dashboard", "profile"],
     defaultNS: "common",
     resources: {
       "zh-TW": {
@@ -80,8 +83,15 @@ export function initI18n(): I18nInstance {
         auth: zhTWAuth,
         appShell: zhTWAppShell,
         dashboard: zhTWDashboard,
+        profile: zhTWProfile,
       },
-      en: { common: enCommon, auth: enAuth, appShell: enAppShell, dashboard: enDashboard },
+      en: {
+        common: enCommon,
+        auth: enAuth,
+        appShell: enAppShell,
+        dashboard: enDashboard,
+        profile: enProfile,
+      },
     },
     initAsync: false,
     interpolation: { escapeValue: false },

@@ -9,6 +9,7 @@ const NAMESPACES = [
   "dashboard",
   "devGallery",
   "devTabFixtures",
+  "profile",
   "systemHealth",
 ];
 const LANGUAGES = ["en", "zh-TW"];
@@ -544,5 +545,67 @@ describe("the no-response sentence (self-register design D12)", () => {
     expect(lookup(files["./locales/en/auth.json"], "register.error.nameTooLong")).toBe(
       "Name must be 100 characters or fewer",
     );
+  });
+});
+
+describe("profile locale text (profile-settings ui-design §語言檔鍵)", () => {
+  /** Reads one dotted key from a namespace file, or undefined when it is absent. */
+  function text(language: string, namespace: string, key: string): unknown {
+    let node: unknown = files[`./locales/${language}/${namespace}.json`];
+    for (const part of key.split(".")) {
+      node = isRecord(node) ? node[part] : undefined;
+    }
+    return node;
+  }
+
+  it.each([
+    [
+      "reauth.limited",
+      "嘗試次數過多，請 30 分鐘後再試",
+      "Too many attempts. Try again in 30 minutes.",
+    ],
+    ["google.currentPassword", "現有密碼", "Current password"],
+    [
+      "google.confirmHint",
+      "為了確認是你本人，連結前請輸入現有密碼",
+      "To confirm it's you, enter your current password before linking",
+    ],
+    ["google.confirm", "確認並前往 Google", "Confirm and continue to Google"],
+    ["google.cancel", "取消", "Cancel"],
+    [
+      "google.failed",
+      "沒有連結 Google 帳號，請再試一次",
+      "Your Google account was not linked. Please try again.",
+    ],
+    ["notif.toggleLabel", "{{event}} — {{channel}}", "{{event}} — {{channel}}"],
+  ])("has the settled text for %s", (key, zhTW, en) => {
+    expect(text("zh-TW", "profile", key)).toBe(zhTW);
+    expect(text("en", "profile", key)).toBe(en);
+  });
+
+  it.each(LANGUAGES)(
+    "reuses the auth sentences for the name limit and no response in %s",
+    (language) => {
+      expect(text(language, "profile", "info.error.nameTooLong")).toBe(
+        text(language, "auth", "register.error.nameTooLong"),
+      );
+      expect(text(language, "profile", "error.unavailable")).toBe(
+        text(language, "auth", "login.error.unavailable"),
+      );
+    },
+  );
+
+  it.each(LANGUAGES)("names and describes the six configurable events in %s", (language) => {
+    for (const eventKey of [
+      "annotation_completed",
+      "review_completed",
+      "trial_completed",
+      "formal_annotation_completed",
+      "annotation_list_assigned",
+      "review_list_assigned",
+    ]) {
+      expect(typeof text(language, "profile", `notif.events.${eventKey}.name`)).toBe("string");
+      expect(typeof text(language, "profile", `notif.events.${eventKey}.trigger`)).toBe("string");
+    }
   });
 });

@@ -1,0 +1,111 @@
+{
+  "title": "Profile Settings",
+  "subtitle": "Manage your profile and account security",
+  "loading": "Loading",
+  "retry": "Retry",
+  "info": {
+    "title": "Profile",
+    "desc": "Update your name and contact information",
+    "name": "Name",
+    "contact": "Contact Info",
+    "contactHint": "Phone, LINE, or any other contact method",
+    "contactCount": "{{count}} / 255",
+    "email": "Email",
+    "emailMaskedLabel": "Email (masked)",
+    "save": "Save",
+    "saved": "Saved",
+    "savedDesc": "Profile updated successfully",
+    "error": {
+      "nameRequired": "Name is required",
+      "nameTooLong": "Name must be 100 characters or fewer",
+      "contactTooLong": "Contact info must be 255 characters or fewer"
+    }
+  },
+  "appearance": {
+    "title": "Preferences",
+    "desc": "Customize how the interface looks",
+    "label": "Appearance",
+    "system": "Follow system",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "password": {
+    "title": "Password",
+    "desc": "Update your password regularly to keep your account secure",
+    "current": "Current Password",
+    "new": "New Password",
+    "confirm": "Confirm New Password",
+    "newHint": "Min 8 chars with uppercase, lowercase, and a number",
+    "change": "Change Password",
+    "set": "Set Password",
+    "ssoBanner": "Setting a password lets you also sign in with Email / Password",
+    "show": "Show password",
+    "hide": "Hide password",
+    "toggleLabel": "{{action}} ({{field}})",
+    "changed": "Password Changed",
+    "changedDesc": "Other device sessions have been invalidated",
+    "setDone": "Password Set",
+    "setDoneDesc": "You can now sign in with Email / Password",
+    "failed": "Password update failed",
+    "wrongCurrent": "Current password is incorrect",
+    "weak": "Password must be 8+ chars with uppercase, lowercase, and a number",
+    "mismatch": "Passwords do not match"
+  },
+  "reauth": {
+    "limited": "Too many attempts. Try again in 30 minutes."
+  },
+  "notif": {
+    "title": "Notification settings",
+    "desc": "Choose how you want to be notified for each event",
+    "event": "Event",
+    "inApp": "In-app",
+    "email": "Email",
+    "save": "Save settings",
+    "saved": "Notification settings saved",
+    "toggleLabel": "{{event}} — {{channel}}",
+    "events": {
+      "annotation_completed": {
+        "name": "Annotator completes annotation",
+        "trigger": "Notify me when someone finishes all annotation items"
+      },
+      "review_completed": {
+        "name": "Reviewer completes review",
+        "trigger": "Notify me when someone finishes all review items"
+      },
+      "trial_completed": {
+        "name": "Dry run completed",
+        "trigger": "Notify me when dry run annotation, required review and required arbitration are all done"
+      },
+      "formal_annotation_completed": {
+        "name": "All annotators complete formal annotation",
+        "trigger": "Notify me when everyone finishes formal annotation"
+      },
+      "annotation_list_assigned": {
+        "name": "You are assigned an annotation list",
+        "trigger": "Notify me when a new annotation list is assigned to me"
+      },
+      "review_list_assigned": {
+        "name": "You are assigned a review list",
+        "trigger": "Notify me when a new review list is assigned to me"
+      }
+    }
+  },
+  "google": {
+    "title": "Link Google account",
+    "desc": "Sign in to this platform with your Google account",
+    "unlinked": "Not linked",
+    "linked": "Linked",
+    "noUnlink": "Unlinking is not available.",
+    "consequence": "Linking signs you out everywhere, and your local password is cleared — after that you can only sign in with Google, unless you set a new password under Password.",
+    "link": "Link Google account",
+    "linking": "Taking you to Google to verify…",
+    "currentPassword": "Current password",
+    "confirmHint": "To confirm it's you, enter your current password before linking",
+    "confirm": "Confirm and continue to Google",
+    "cancel": "Cancel",
+    "failed": "Your Google account was not linked. Please try again."
+  },
+  "error": {
+    "unavailable": "The platform is not responding. Please try again later."
+  }
+}
