@@ -274,7 +274,7 @@ import PluginView from '@/components/PluginView.astro';
 | | |
 | :--- | :--- |
 | **寫入者** | 全部**系統寫入**，由本人發起：送出新 Email 時以新列取代這個帳號原有的列；重新寄送時換掉 `token_hash`、`expires_at`、`last_sent_at`；這一次的驗證信排不進佇列時還原成送出前的樣子。驗證成功時刪掉；本人改密碼、第一次設密碼、用連結重設密碼、連結 Google 帳號，以及系統管理員改這個帳號的 Email 或停用它時，在同一筆交易刪掉（[01-04 §換 Email](../../specs/01-account/04-profile.mdx#換-email) 第 12 條、Q34） |
-| **讀取權限** | 本人：[01-04](../../specs/01-account/04-profile.mdx) 的 Email 列在還沒過期時顯示「已寄送驗證信至 {新 Email}」，新 Email 只回給本人；`token_hash` **沒有任何使用者讀得到** |
+| **讀取權限** | 本人：[01-04](../../specs/01-account/04-profile.mdx) 的 Email 列在還沒過期時顯示「已寄送驗證信至 {'{新 Email}'}」，新 Email 只回給本人；`token_hash` **沒有任何使用者讀得到** |
 | **不可變** | `user_id`；其餘欄位在送出與重新寄送時整組覆寫 |
 | **保留** | 過期即可刪除：過期的列不再顯示、連結也不能用，由每日工作 `purge_email_change_requests` 每天清一次。這張表存著**還沒驗證過所有權的 Email**，不得無限保留；帳號匿名化時一併刪除 |
 
