@@ -87,7 +87,7 @@ interface SubmitFailure {
   /** Under the new Email field. */
   newEmail?: NewEmailError;
   /** Under the current-password field. */
-  password?: CurrentCredentialError;
+  currentCredential?: CurrentCredentialError;
   /** For the whole card. */
   block?: EmailChangeBlockError;
   /** The deployment has no mail service. */
@@ -105,14 +105,21 @@ function submitFailure(error: unknown): SubmitFailure {
       case "ACCOUNT_EMAIL_CHANGE_LIMITED":
         return { newEmail: "emailChange.error.tooMany" };
       case "ACCOUNT_CURRENT_PASSWORD_INVALID":
-        return { password: "password.wrongCurrent" };
+        return { currentCredential: "password.wrongCurrent" };
       case "ACCOUNT_REAUTH_LIMITED":
-        return { password: "reauth.limited" };
+        return { currentCredential: "reauth.limited" };
       default:
         if (error.status === 422) return { newEmail: "emailChange.error.invalid" };
     }
   }
   return { block: "error.unavailable" };
+}
+
+/** Drops `field`'s sentence and the card's, keeping the other field's. */
+function withoutSentenceOf(field: keyof EmailChangeValues, failure: SubmitFailure): SubmitFailure {
+  return field === "newEmail"
+    ? { currentCredential: failure.currentCredential }
+    : { newEmail: failure.newEmail };
 }
 
 /**
@@ -157,7 +164,7 @@ export function useEmailChangeForm(
     }
     setFailure(found);
     if (found.newEmail !== undefined) focusAfter.current = newEmailRef;
-    else if (found.password !== undefined) focusAfter.current = passwordRef;
+    else if (found.currentCredential !== undefined) focusAfter.current = passwordRef;
   };
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -187,7 +194,7 @@ export function useEmailChangeForm(
   return {
     values,
     newEmailError: failure.newEmail,
-    passwordError: failure.password,
+    passwordError: failure.currentCredential,
     blockError: failure.block,
     submitting,
     canSubmit,
@@ -195,9 +202,7 @@ export function useEmailChangeForm(
     passwordRef,
     change: (field, value) => {
       setValues((current) => ({ ...current, [field]: value }));
-      setFailure((current) =>
-        field === "newEmail" ? { password: current.password } : { newEmail: current.newEmail },
-      );
+      setFailure((current) => withoutSentenceOf(field, current));
     },
     submit,
     reset: () => {

@@ -26,7 +26,7 @@ import { CURRENT_SESSION_URL, SPEC_MEMBER, sessionBody } from "@/test/session-fi
 
 import { renderEmailChangePage } from "./email-change.test-helper";
 
-const PASSWORD = "Secret123";
+const CURRENT = "OldPass123";
 
 let submits = 0;
 let resends = 0;
@@ -67,7 +67,7 @@ function answerProfile(profile: ProfileData): void {
 async function submitNewEmail(user: UserEvent, email: string): Promise<void> {
   await user.click(screen.getByRole("button", { name: "變更電子郵件" }));
   await user.type(await screen.findByRole("textbox", { name: "新電子郵件" }), email);
-  await user.type(screen.getByLabelText("現有密碼", { selector: "input" }), PASSWORD);
+  await user.type(screen.getByLabelText("現有密碼", { selector: "input" }), CURRENT);
   await user.click(screen.getByRole("button", { name: "下一步" }));
 }
 

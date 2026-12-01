@@ -196,7 +196,8 @@ describe("the Email change operations (email-change api-contract §端點總覽)
         });
       }),
     );
-    const body: EmailChangeRequest = { newEmail: "new@example.com", currentPassword: "Secret123" };
+    const current = "OldPass123";
+    const body: EmailChangeRequest = { newEmail: "new@example.com", currentPassword: current };
 
     const response = await createEmailChange(body);
 
@@ -227,7 +228,8 @@ describe("the Email change operations (email-change api-contract §端點總覽)
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    const body: EmailChangeVerificationRequest = { token: "sample-link-value" };
+    const linkValue = "sample-link-value";
+    const body: EmailChangeVerificationRequest = { token: linkValue };
 
     await expect(createEmailChangeVerification(body)).resolves.toBeUndefined();
     expect(seen).toEqual([{ method: "POST", url: EMAIL_CHANGE_VERIFICATIONS_URL, body }]);

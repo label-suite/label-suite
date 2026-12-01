@@ -26,7 +26,7 @@ import {
 
 import { renderEmailChangePage } from "./email-change.test-helper";
 
-const PASSWORD = "Secret123";
+const CURRENT = "OldPass123";
 const IN_USE = "這個電子郵件已被使用，請換一個";
 const TOO_MANY = "變更電子郵件的次數過多，請 1 小時後再試";
 const UNAVAILABLE = "平台暫時沒有回應，請稍後再試。";
@@ -88,7 +88,7 @@ function nextButton(): HTMLElement {
 }
 
 /** Fills both fields and presses 下一步. */
-async function submitWith(user: UserEvent, email: string, password = PASSWORD): Promise<void> {
+async function submitWith(user: UserEvent, email: string, password = CURRENT): Promise<void> {
   await user.type(newEmailField(), email);
   if (password !== "") await user.type(currentPasswordField(), password);
   await user.click(nextButton());
@@ -130,7 +130,7 @@ describe("點「變更」進入輸入新 Email 的狀態", () => {
     renderEmailChangePage(SPEC_PROFILE);
     await openInput(user);
     await user.type(newEmailField(), "new@example.com");
-    await user.type(currentPasswordField(), PASSWORD);
+    await user.type(currentPasswordField(), CURRENT);
 
     const row = nextButton().parentElement;
     if (row === null) throw new Error("no button row");
@@ -166,7 +166,7 @@ describe("點「變更」進入輸入新 Email 的狀態", () => {
     expect(password).toHaveAttribute("type", "password");
     await user.type(newEmailField(), "new@example.com");
     expect(nextButton()).toBeDisabled();
-    await user.type(password, PASSWORD);
+    await user.type(password, CURRENT);
     expect(nextButton()).toBeEnabled();
   });
 
@@ -214,7 +214,7 @@ describe("送出新 Email", () => {
     await submitWith(user, "New@Example.com");
 
     expect(await screen.findByText("驗證信已寄送")).toBeInTheDocument();
-    expect(submits).toEqual([{ newEmail: "New@Example.com", currentPassword: PASSWORD }]);
+    expect(submits).toEqual([{ newEmail: "New@Example.com", currentPassword: CURRENT }]);
   });
 
   it("disables both fields and 下一步 while sending, and sends once for a double press", async () => {
@@ -226,7 +226,7 @@ describe("送出新 Email", () => {
     renderEmailChangePage(SPEC_PROFILE);
     await openInput(user);
     await user.type(newEmailField(), "new@example.com");
-    await user.type(currentPasswordField(), PASSWORD);
+    await user.type(currentPasswordField(), CURRENT);
 
     await user.dblClick(nextButton());
 
@@ -270,7 +270,7 @@ describe("新 Email 已被使用時不建立變更", () => {
     renderEmailChangePage(SPEC_PROFILE);
     await user.click(screen.getByRole("button", { name: "Change email" }));
     await user.type(await screen.findByRole("textbox", { name: "New Email" }), "taken@example.com");
-    await user.type(screen.getByLabelText("Current password", { selector: "input" }), PASSWORD);
+    await user.type(screen.getByLabelText("Current password", { selector: "input" }), CURRENT);
 
     await user.click(screen.getByRole("button", { name: "Next" }));
 
@@ -354,7 +354,7 @@ describe("每個帳號每小時送出加重新寄送最多五次", () => {
     renderEmailChangePage(SPEC_PROFILE);
     await user.click(screen.getByRole("button", { name: "Change email" }));
     await user.type(await screen.findByRole("textbox", { name: "New Email" }), "new@example.com");
-    await user.type(screen.getByLabelText("Current password", { selector: "input" }), PASSWORD);
+    await user.type(screen.getByLabelText("Current password", { selector: "input" }), CURRENT);
 
     await user.click(screen.getByRole("button", { name: "Next" }));
 
