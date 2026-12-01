@@ -267,6 +267,24 @@
 - **WHEN** 已登入的使用者開啟 `/account/profile`，`GET /api/v1/current-profile` 連線失敗
 - **THEN** 頁首下方顯示「平台暫時沒有回應，請稍後再試。」與「重試」；點「重試」且讀取回覆 `200` 後顯示各區塊
 
+### Requirement: 同時送出造成的寫入失敗顯示可重試的說明
+
+同一個帳號從兩處同時送出改動、其中一筆因帳號剛被另一筆改過而沒有寫入時，那一筆 SHALL 什麼都不改：改密碼（含補設密碼）回 `409 ACCOUNT_UPDATE_CONFLICT`，密碼、一次性連結與登入狀態都不變；完成連結 Google 回 `409 ACCOUNT_UPDATE_CONFLICT`，帳號沒有連結、本地密碼與登入狀態都不變，只清掉流程 cookie。畫面 SHALL 顯示「平台暫時沒有回應，請稍後再試。」，已填的內容都還在，不被帶到登入頁。
+
+來源：規格 01-04 §邊界情況「同一個帳號同時從兩處送出改動，其中一筆因帳號剛被另一筆改過而沒有寫入」、§已確認決議 Q9、Q40；Scenario「同時送出造成的寫入失敗」（01-04-S104）；`api-contract.md` §共用約定 同時寫入衝突、§updateCurrentPassword 錯誤、§createGoogleLink 錯誤、§createGoogleLinkAuthorization 回程頁的分流；`system-design.md` D12。
+
+#### Scenario: 同時送出造成的寫入失敗
+
+- **WHEN** 使用者在裝置 A、B 同時對同一個帳號送出改密碼，B 的那一筆在 A 寫入之後才寫，`PUT /api/v1/current-password` 回覆 `409`
+- **THEN** 回應的 `code` 為 `"ACCOUNT_UPDATE_CONFLICT"`，`data` 為 `null`；B 送出的新密碼沒有生效（以 B 送出的新密碼登入回覆 `401 ACCOUNT_INVALID_CREDENTIALS`），以 A 送出的新密碼登入回覆 `201`
+- **AND** B 的密碼設定區塊以 `role="alert"` 顯示「平台暫時沒有回應，請稍後再試。」，三個密碼欄仍是剛填的值，網址仍是 `/account/profile`
+
+#### Scenario: 完成連結 Google 時帳號剛被改過
+
+- **WHEN** 回程頁送出 `POST /api/v1/google-links`，這一筆讀到帳號之後、寫入之前，同一個帳號被另一筆改動先寫入（例如另一個分頁的連結先完成），`POST /api/v1/google-links` 回覆 `409`
+- **THEN** 回應的 `code` 為 `"ACCOUNT_UPDATE_CONFLICT"`，`data` 為 `null`；回應只清掉 `__Host-ls_oidc`，沒有清掉三個登入 cookie；這一筆的 Google 帳號沒有連到這個帳號
+- **AND** 畫面以取代歷史紀錄的方式回到 `/account/profile`，Google 區塊仍顯示「尚未連結」，區塊最上方顯示「平台暫時沒有回應，請稍後再試。」
+
 ### Requirement: 個人設定頁接上工作頁籤且不回報未儲存
 
 個人設定頁 SHALL 是工作頁籤的一種頁面種類，開啟時工作頁籤列有作用中的「個人設定」頁籤；它 MUST 一律回報沒有未儲存的變更，切走頁籤或換頁時不攔截，未儲存的欄位值直接消失。

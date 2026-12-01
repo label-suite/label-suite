@@ -2,7 +2,7 @@
 
 ## Purpose
 
-定義已登入者在個人設定的密碼設定區塊改自己的密碼、或帳號沒有本地密碼時補設一組的可觀察行為：欄位呈現、現有密碼驗證且不計入登入鎖定、密碼組成規則，以及成功後保留目前這一台並讓這個帳號還沒用過的一次性連結失效。
+定義已登入者在個人設定的密碼設定區塊改自己的密碼、或帳號沒有本地密碼時補設一組的可觀察行為：欄位呈現、現有密碼驗證且不計入登入鎖定、同一段登入狀態輸錯現有密碼太多次時暫停（與連結 Google 前的確認合計）、密碼組成規則，以及成功後保留目前這一台並讓這個帳號還沒用過的一次性連結失效。
 
 ## ADDED Requirements
 
@@ -55,9 +55,9 @@
 
 ### Requirement: 現有密碼錯誤時不換密碼且不鎖定
 
-帳號有本地密碼而 `currentPassword` 不相符、省略或為 `null` 時，系統 SHALL 回 `400 ACCOUNT_CURRENT_PASSWORD_INVALID`，不換密碼、不讓任何一次性連結或登入狀態失效。這種失敗 MUST NOT 計入登入失敗次數，連錯幾次回應都相同、不變慢。畫面在現有密碼欄下顯示「現有密碼錯誤」，不清空其他欄。
+帳號有本地密碼而 `currentPassword` 不相符、省略或為 `null` 時，系統 SHALL 回 `400 ACCOUNT_CURRENT_PASSWORD_INVALID`，不換密碼、不讓任何一次性連結或登入狀態失效。這種失敗 MUST NOT 計入登入失敗次數、MUST NOT 鎖定帳號；同一段登入狀態的前 10 次錯誤回應都相同，之後的處理見「同一段登入狀態輸錯現有密碼十次後暫停三十分鐘」。畫面在現有密碼欄下顯示「現有密碼錯誤」，不清空其他欄。
 
-來源：規格 01-04 §密碼設定 第 3 條與說明、§卡控機制「現有密碼錯誤」、§邊界情況「現有密碼連續輸入錯誤很多次」、§已確認決議 Q15；Scenario「現有密碼錯誤」（01-04-S38）、「現有密碼連錯不鎖定」（01-04-S39）；`api-contract.md` §updateCurrentPassword 錯誤。
+來源：規格 01-04 §密碼設定 第 3 條與說明、§卡控機制「現有密碼錯誤」、§邊界情況「現有密碼連續輸入錯誤很多次」、§已確認決議 Q15（部分由 Q38 取代）；Scenario「現有密碼錯誤」（01-04-S38）、「現有密碼連錯不鎖定」（01-04-S39）；`api-contract.md` §updateCurrentPassword 錯誤。
 
 #### Scenario: 現有密碼錯誤
 
@@ -76,6 +76,57 @@
 
 - **WHEN** 有本地密碼的帳號送出 `PUT /api/v1/current-password`，body 為 `{"newPassword": "NewPass456"}`
 - **THEN** 系統回覆 `400`，`code` 為 `"ACCOUNT_CURRENT_PASSWORD_INVALID"`，密碼沒有換掉
+
+### Requirement: 同一段登入狀態輸錯現有密碼十次後暫停三十分鐘
+
+同一段登入狀態在改密碼與開始連結 Google 合計輸錯現有密碼 10 次後的 30 分鐘內，這一段登入狀態的 `PUT /api/v1/current-password` SHALL 回 `429 ACCOUNT_REAUTH_LIMITED`，即使現有密碼正確也不換密碼；回應 MUST NOT 帶 `Retry-After`、次數或剩餘時間。畫面在現有密碼欄下顯示「嘗試次數過多，請 30 分鐘後再試」，已填的內容保留。
+
+來源：規格 01-04 §密碼設定 第 11 條、§卡控機制、Q15、Q38；Scenario「現有密碼合計輸錯十次被擋下」（01-04-S97）、「英文介面被擋下」（S103）；`api-contract.md` §共用約定。S98 見 `google-account-link`。
+
+#### Scenario: 現有密碼合計輸錯十次被擋下
+
+- **WHEN** 有本地密碼的使用者在同一段登入狀態以錯的現有密碼送出 `PUT /api/v1/current-password` 6 次、以錯的現有密碼送出 `POST /api/v1/google-link-authorizations` 4 次（10 次都回覆 `400 ACCOUNT_CURRENT_PASSWORD_INVALID`），接著在密碼設定區塊填正確的現有密碼與合規則且一致的新密碼，點「修改密碼」
+- **THEN** `PUT /api/v1/current-password` 回覆 `429`，`code` 為 `"ACCOUNT_REAUTH_LIMITED"`，回應沒有 `Retry-After` 標頭，`data` 為 `null`
+- **AND** 現有密碼欄下以 `role="alert"` 顯示「嘗試次數過多，請 30 分鐘後再試」，三個密碼欄仍是剛填的值，網址仍是 `/account/profile`
+- **AND** 之後以原本的密碼送出 `POST /api/v1/sessions` 回覆 `201`，密碼沒有換掉
+
+#### Scenario: 英文介面被擋下
+
+- **WHEN** 介面語言為英文，同一段登入狀態因現有密碼輸錯 10 次被擋下，使用者在密碼設定區塊送出改密碼，`PUT /api/v1/current-password` 回覆 `429 ACCOUNT_REAUTH_LIMITED`
+- **THEN** 現有密碼欄下顯示 `Too many attempts. Try again in 30 minutes.`
+
+### Requirement: 暫停只限這一段登入狀態
+
+現有密碼輸錯太多次的暫停 SHALL 只影響輸錯的那一段登入狀態：帳號 MUST NOT 被鎖定，同一帳號其他裝置的登入狀態、登出後重新登入取得的新登入狀態，以及以 Email 與密碼登入，都 MUST NOT 受影響。
+
+來源：規格 01-04 §業務流程「改密碼」E3、§密碼設定 第 11 條與說明、§已確認決議 Q15、Q38；§邊界情況「一段登入狀態被擋下時，換一台裝置或重新登入」；Scenario「被擋下不影響其他裝置」（01-04-S99）、「重新登入後不受擋下影響」（01-04-S100）；`api-contract.md` §共用約定 現有密碼的嘗試次數。
+
+#### Scenario: 被擋下不影響其他裝置
+
+- **WHEN** 使用者在裝置 A、B 都登入著，A 的登入狀態因現有密碼輸錯 10 次被擋下，使用者在 B 以正確的現有密碼與合規則的新密碼送出 `PUT /api/v1/current-password`
+- **THEN** B 的請求回覆 `204`
+- **AND** 之後以這個帳號的 Email 與新密碼送出 `POST /api/v1/sessions` 回覆 `201`，不是 `429 ACCOUNT_LOGIN_LOCKED`
+
+#### Scenario: 重新登入後不受擋下影響
+
+- **WHEN** 這一台的登入狀態因現有密碼輸錯 10 次被擋下，使用者登出（`DELETE /api/v1/current-session`）後以 Email 與正確密碼重新登入，再以正確的現有密碼與合規則的新密碼送出 `PUT /api/v1/current-password`
+- **THEN** 重新登入回覆 `201`，改密碼回覆 `204`
+
+### Requirement: 現有密碼的輸錯次數在輸對或暫停結束後重新計算
+
+還沒到 10 次時輸對一次現有密碼，這一段登入狀態的輸錯次數 SHALL 歸零；暫停的 30 分鐘過後，次數 SHALL 從 0 重新算，輸錯時又只回 `400 ACCOUNT_CURRENT_PASSWORD_INVALID`。沒有本地密碼的帳號補設密碼不計次（Q39）。
+
+來源：規格 01-04 §業務流程「改密碼」E3、§密碼設定 第 11 條與說明、§已確認決議 Q15、Q38、Q39；§邊界情況「還沒到 10 次時輸對一次現有密碼」「擋下的 30 分鐘過後」；Scenario「輸對一次就歸零」（01-04-S101）、「擋下三十分鐘後重新計算」（01-04-S102）；`api-contract.md` §共用約定 現有密碼的嘗試次數。
+
+#### Scenario: 輸對一次就歸零
+
+- **WHEN** 同一段登入狀態已以錯的現有密碼送出 9 次（都回覆 `400`），接著以正確的現有密碼改密碼回覆 `204`，再以錯的現有密碼送出一次 `PUT /api/v1/current-password`
+- **THEN** 最後一次回覆 `400`，`code` 為 `"ACCOUNT_CURRENT_PASSWORD_INVALID"`，不是 `429`；畫面只顯示「現有密碼錯誤」
+
+#### Scenario: 擋下三十分鐘後重新計算
+
+- **WHEN** 同一段登入狀態因現有密碼輸錯 10 次被擋下，擋下之後過了 30 分鐘，使用者以錯的現有密碼送出 `PUT /api/v1/current-password`
+- **THEN** 系統回覆 `400`，`code` 為 `"ACCOUNT_CURRENT_PASSWORD_INVALID"`，不是 `429`；畫面只顯示「現有密碼錯誤」，沒有顯示「嘗試次數過多」
 
 ### Requirement: 新密碼送出前檢查一致與組成規則
 
@@ -101,9 +152,9 @@
 
 ### Requirement: 沒有本地密碼的帳號補設一組密碼
 
-帳號沒有本地密碼時，`PUT /api/v1/current-password` SHALL 不看 `currentPassword`，以合規則的 `newPassword` 設定本地密碼並回 `204`；之後這個帳號也能用 Email 與密碼登入，讀取個人資料的 `hasPassword` 變成 `true`。畫面顯示「密碼設定成功」，下一次開啟密碼區塊時顯示三欄。
+帳號沒有本地密碼時，`PUT /api/v1/current-password` SHALL 不看 `currentPassword`，以合規則的 `newPassword` 設定本地密碼並回 `204`；之後這個帳號也能用 Email 與密碼登入，讀取個人資料的 `hasPassword` 變成 `true`。畫面顯示「密碼設定成功」，下一次開啟密碼區塊時顯示三欄。補設密碼不另確認身分，也不計入現有密碼的嘗試次數。
 
-來源：規格 01-04 §密碼設定 第 5 條、§邊界情況「已連結 Google 的人設好密碼之後」、§已確認決議 Q14；Scenario「Google 帳號設定密碼」（01-04-S43）；規格 01-05 §沒有本地密碼的帳號；`api-contract.md` §updateCurrentPassword。
+來源：規格 01-04 §密碼設定 第 5 條與已知限制的註、§邊界情況「已連結 Google 的人設好密碼之後」、§已確認決議 Q14、Q39；Scenario「Google 帳號設定密碼」（01-04-S43）；規格 01-05 §沒有本地密碼的帳號；`api-contract.md` §updateCurrentPassword。
 
 #### Scenario: Google 帳號設定密碼
 

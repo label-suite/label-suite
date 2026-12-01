@@ -10,7 +10,8 @@
 - `account/router.py` 加上七個 handler 會超過 B11 的 400 行（`system-design.md` §元件清單 Router 列）。
 - 前端已有 `PROFILE_HREF`、工作頁籤的 `profile` 頁面種類與 `/dev/tabs/pages/profile` 夾具；`/account/google/callback` 包在 `PublicOnlyRoute` 裡（`ui-design.md` §頁面與路由、§常駐文件異動）。
 - 後端整合測試受 `.semgrep/test-boundaries.yml` 約束：不 monkeypatch 本專案物件、不寫 `dependency_overrides`、不用 mock、不自建 app factory；Google 以 `tests/support/google_oidc.py` 的 `FakeGoogle` 在網路邊界替換。
-- 本機 `localhost:6379` 有一個正式用途的 Redis；`tests/conftest.py` 與 `tests/integration/conftest.py` 的 app 一律設 `app.state.login_failure_store = FakeLoginFailureStore()`，`redis` 標記的測試只讀 `TEST_REDIS_URL`（6380 埠）。
+- 本機 `localhost:6379` 有一個正式用途的 Redis；`tests/conftest.py` 與 `tests/integration/conftest.py` 的 app 一律設 `app.state.login_failure_store = FakeLoginFailureStore()`，`redis` 標記的測試只讀 `TEST_REDIS_URL`（6380 埠）。本 change 另加 `app.state.reauth_attempt_store`（現有密碼的嘗試次數，與登入失敗鎖定共用同一個 store 實例），測試 app 要一起換成假 store（`system-design.md` §元件清單 `create_app` 列、§測試）。
+- 規劃審閱後維護者另加三項裁定（規格 01-04 Q37–Q40，驗收列 `01-04-S92`～`S104`）：有本地密碼時連結 Google 前先驗現有密碼、現有密碼以登入狀態為範圍合計輸錯 10 次暫停 30 分鐘、同時寫入衝突沿用「平台暫時沒有回應」那一句；設計在 `system-design.md` D10–D12，契約在 `api-contract.md` §共用約定、§updateCurrentPassword、§createGoogleLinkAuthorization、§createGoogleLink。
 - 常駐文件 `backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`、`data-table-dictionary.mdx`、`database-schema.er.json` 已在規劃階段改好（`system-design.md`、`api-contract.md` §常駐文件異動）；`frontend-routes.mdx` 還沒改（`ui-design.md` §常駐文件異動 明寫不編輯它）。
 
 ## Goals / Non-Goals
@@ -21,7 +22,7 @@
 - 改密碼保留這一台、連結 Google 撤銷全部、兩者各自全有全無，可在 SQLite 與 PostgreSQL 兩輪測試中驗證
 - 一個 Alembic revision 在兩種資料庫都能 up → down → up，SQLite 的 down 不重建 `users`
 - 前端個人設定頁、回程頁分流、共用開關元件、#725 的偶發測試修正
-- 52 列與五條移交 Scenario 都有標上 `[NN-NN-Snn]` 的測試；`scenario-ledger.json` 的對應條目同步
+- #867 的 65 列（拆單時 52 列，加上規劃審閱後新增的 `01-04-S92`～`S104`）與五條移交 Scenario 都有標上 `[NN-NN-Snn]` 的測試；`scenario-ledger.json` 的對應條目同步
 
 **Non-Goals:**
 
@@ -36,19 +37,22 @@
 
 下列決策照原文實作，本文不重寫理由：
 
-| 決策                                                                                                  | 出處                                                                                                       | 落到哪個 task 群組 |
-| :---------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- | :----------------- |
-| 改密碼不加 `credential_version`，只撤銷其他段（D1）；連結 Google 加一並撤銷全部（D2）                 | `system-design.md` §為什麼這樣設計 D1、D2；T7                                                              | 4、6               |
-| 流程 cookie 帶 `intent` 與綁定，`state` 的 `link.` 前綴（D3、T1）                                     | `system-design.md` D3、T1；`api-contract.md` §createGoogleLinkAuthorization `state` 的形狀                 | 6                  |
-| 外部呼叫在交易外（D4）                                                                                | `system-design.md` D4；§交易邊界                                                                           | 6                  |
-| 兩個 `204` 例外與 cookie 處理（D5、D6）                                                               | `system-design.md` D5、D6；`api-contract.md` §updateCurrentPassword、§createGoogleLink Response            | 4、6               |
-| 通知偏好整份覆寫、PostgreSQL 撞主鍵重做一次（D7）                                                     | `system-design.md` D7；§交易邊界 存通知偏好                                                                | 5                  |
-| Email 遮蔽在後端（D8、T3）                                                                            | `system-design.md` D8；`api-contract.md` §getCurrentProfile Email 遮蔽規則                                 | 3                  |
-| 開始連結用 `POST` 加 CSRF（D9）                                                                       | `system-design.md` D9                                                                                      | 6                  |
-| 通知事件放 `app/core/notification_events.py`、六個鍵（T6）                                            | `system-design.md` §為什麼放 core、T6；`api-contract.md` §通知事件鍵                                       | 5                  |
-| `_IRREGULAR_SINGULARS` 加 `preferences`                                                               | `api-contract.md` §端點總覽 operationId 第 2 點                                                            | 5                  |
-| 錯誤碼：`ACCOUNT_CURRENT_PASSWORD_INVALID`、`ACCOUNT_GOOGLE_LINK_FAILED` 兩個新碼；完成連結一律 `400` | `api-contract.md` §updateCurrentPassword、§createGoogleLink 錯誤；clarification P1（以 api-contract 為準） | 4、6               |
-| 頁面、元件位置、資料來源、狀態與語言檔鍵                                                              | `ui-design.md` §元件樹、§資料來源、§畫面狀態、§語言檔鍵                                                    | 7–12               |
+| 決策                                                                                                                                                                                        | 出處                                                                                                                                                        | 落到哪個 task 群組 |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------- |
+| 改密碼不加 `credential_version`，只撤銷其他段（D1）；連結 Google 加一並撤銷全部（D2）                                                                                                       | `system-design.md` §為什麼這樣設計 D1、D2；T7                                                                                                               | 5、7               |
+| 流程 cookie 帶 `intent` 與綁定，`state` 的 `link.` 前綴（D3、T1）                                                                                                                           | `system-design.md` D3、T1；`api-contract.md` §createGoogleLinkAuthorization `state` 的形狀                                                                  | 7                  |
+| 外部呼叫在交易外（D4）                                                                                                                                                                      | `system-design.md` D4；§交易邊界                                                                                                                            | 7                  |
+| 兩個 `204` 例外與 cookie 處理（D5、D6）                                                                                                                                                     | `system-design.md` D5、D6；`api-contract.md` §updateCurrentPassword、§createGoogleLink Response                                                             | 5、7               |
+| 通知偏好整份覆寫、PostgreSQL 撞主鍵重做一次（D7）                                                                                                                                           | `system-design.md` D7；§交易邊界 存通知偏好                                                                                                                 | 6                  |
+| Email 遮蔽在後端（D8、T3）                                                                                                                                                                  | `system-design.md` D8；`api-contract.md` §getCurrentProfile Email 遮蔽規則                                                                                  | 3                  |
+| 開始連結用 `POST` 加 CSRF（D9）                                                                                                                                                             | `system-design.md` D9                                                                                                                                       | 7                  |
+| 通知事件放 `app/core/notification_events.py`、六個鍵（T6）                                                                                                                                  | `system-design.md` §為什麼放 core、T6；`api-contract.md` §通知事件鍵                                                                                        | 6                  |
+| `_IRREGULAR_SINGULARS` 加 `preferences`                                                                                                                                                     | `api-contract.md` §端點總覽 operationId 第 2 點                                                                                                             | 6                  |
+| 錯誤碼：`ACCOUNT_CURRENT_PASSWORD_INVALID`、`ACCOUNT_GOOGLE_LINK_FAILED`、`ACCOUNT_REAUTH_LIMITED`（`429`）、`ACCOUNT_UPDATE_CONFLICT`（`409`）四個新碼；完成連結除同時寫入衝突外一律 `400` | `api-contract.md` §共用約定、§updateCurrentPassword、§createGoogleLinkAuthorization、§createGoogleLink 錯誤；clarification P1（以 api-contract 為準）       | 4、5、7            |
+| 現有密碼的嘗試次數以登入狀態計、10 次後暫停 30 分鐘、與登入失敗鎖定共用 store 但分開鍵前綴與金鑰、store 連不上時放行並寫 `WARNING`（D10）                                                   | `system-design.md` D10、§元件清單 `ReauthLimitService`、§關鍵情境「現有密碼輸錯 10 次後兩處都暫停 30 分鐘」；`api-contract.md` §共用約定 現有密碼的嘗試次數 | 4、5、7            |
+| 開始連結的判斷順序：沒設定 Google → 已連結 → 有本地密碼才驗現有密碼 → 建立流程（D11）                                                                                                       | `system-design.md` D11；`api-contract.md` §createGoogleLinkAuthorization 判斷順序                                                                           | 7                  |
+| 同時寫入衝突：改密碼與完成連結的條件式 `UPDATE` 受影響列數 0 回 `409 ACCOUNT_UPDATE_CONFLICT`，前端顯示 `profile.error.unavailable`（D12）                                                  | `system-design.md` D12、§交易邊界；`api-contract.md` §共用約定 同時寫入衝突                                                                                 | 5、7、11、12       |
+| 頁面、元件位置、資料來源、狀態與語言檔鍵                                                                                                                                                    | `ui-design.md` §元件樹、§資料來源、§畫面狀態、§語言檔鍵                                                                                                     | 8–13               |
 
 ### P-D1 先拆套件、行為不變，再加功能
 
@@ -73,15 +77,17 @@
 
 所有整合測試沿用 `tests/conftest.py`、`tests/integration/conftest.py` 已有的 fixture：預設 `app`（沒有寄信服務、沒有設定 Google）、`google_client`（有設定 Google）、`registration_app`（有寄信服務），三者都已設 `app.state.login_failure_store = FakeLoginFailureStore()`。需要新組合時照 `google_client` 的寫法，以 `make_test_settings(tmp_path).model_copy(update=...)` 傳給 `create_app`，並同樣設 `FakeLoginFailureStore`，不新寫 app factory。
 
-| 要驗的情況                                                        | 注入點                                                                                                                                                         | 依據                                                                                           |
-| :---------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------- |
-| Google 回應（成功、驗證不過、`email_verified=false`、別的 `sub`） | `FakeGoogle`（`tests/support/google_oidc.py`），只換 `httpx.AsyncClient.send` 的 Google 端點                                                                   | `system-design.md` §測試                                                                       |
-| 改密碼中途失敗（01-05-S21）                                       | 直接建構 `PasswordChangeService`，從建構子注入 `revoke_others` 會丟例外的 `SessionService` 子類別                                                              | `system-design.md` §關鍵情境「改動中途失敗就全部回到原狀」                                     |
-| 流程 cookie 到期                                                  | `GoogleOidcFlow` 建構子的 `clock`                                                                                                                              | `system-design.md` §Class Diagram                                                              |
-| 角色權限被關掉                                                    | `tests/integration/conftest.py` 的 `matrix_db` fixture：把 `user` 角色 `account.profile.view`／`account.profile.edit` 那一格改成關閉，fixture 前後還原初始矩陣 | `tests/integration/test_authz_platform.py`「a cell turned off refuses the next request」的寫法 |
-| 連錯不鎖定                                                        | 既有 `FakeLoginFailureStore`；現有密碼連錯 11 次（超過登入鎖定的 10 次門檻）後，同一個來源以正確密碼登入回 `201` 不是 `429`                                    | 01-04 Q15；`specs/login-lockout`                                                               |
+| 要驗的情況                                                        | 注入點                                                                                                                                                                                                                                                                                                                                                                                       | 依據                                                                                           |
+| :---------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------- |
+| Google 回應（成功、驗證不過、`email_verified=false`、別的 `sub`） | `FakeGoogle`（`tests/support/google_oidc.py`），只換 `httpx.AsyncClient.send` 的 Google 端點                                                                                                                                                                                                                                                                                                 | `system-design.md` §測試                                                                       |
+| 改密碼中途失敗（01-05-S21）                                       | 直接建構 `PasswordChangeService`，從建構子注入 `revoke_others` 會丟例外的 `SessionService` 子類別                                                                                                                                                                                                                                                                                            | `system-design.md` §關鍵情境「改動中途失敗就全部回到原狀」                                     |
+| 流程 cookie 到期                                                  | `GoogleOidcFlow` 建構子的 `clock`                                                                                                                                                                                                                                                                                                                                                            | `system-design.md` §Class Diagram                                                              |
+| 角色權限被關掉                                                    | `tests/integration/conftest.py` 的 `matrix_db` fixture：把 `user` 角色 `account.profile.view`／`account.profile.edit` 那一格改成關閉，fixture 前後還原初始矩陣                                                                                                                                                                                                                               | `tests/integration/test_authz_platform.py`「a cell turned off refuses the next request」的寫法 |
+| 連錯不鎖定                                                        | 既有 `FakeLoginFailureStore`；現有密碼連錯 11 次（第 11 次是現有密碼的 `429`）後，同一個來源以正確密碼登入回 `201` 不是 `429 ACCOUNT_LOGIN_LOCKED`                                                                                                                                                                                                                                           | 01-04 Q15、Q38；`specs/login-lockout`                                                          |
+| 現有密碼的嘗試次數（10 次、30 分鐘、各登入狀態分開）              | fixture 建一個 `FakeLoginFailureStore()`，同時設給 `app.state.login_failure_store` 與 `app.state.reauth_attempt_store`（與正式環境同一個實例的形狀）；30 分鐘以 `tests.support.clock.set_fake_now` 移動；store 連不上以假 store 的 `available = False`                                                                                                                                       | `system-design.md` D10、§測試                                                                  |
+| 同時寫入衝突（`409`）                                             | 直接建構 `PasswordChangeService`／`GoogleLinkService`，從建構子注入 `UserRepository` 子類別：讀取帳號之後、條件式 `UPDATE` 之前，以另一條資料庫連線改寫該帳號的 `credential_version` 或 `hashed_password`。HTTP 層沒有不替換 `app` 物件就能在讀與寫之間插入另一筆寫入的方式，所以 `409` 的外層以錯誤類別的單元測試驗，完成連結的 cookie 處理與 `400` 走同一個分支、由 `400` 的 HTTP 測試涵蓋 | `system-design.md` D12、§測試 `test_password_change_atomicity.py`、`test_google_link.py`       |
 
-本機 `localhost:6379` 的正式 Redis 不會被碰到：本 change 沒有 `redis` 標記的新測試，所有測試 app 都用假的登入失敗計數。
+本機 `localhost:6379` 的正式 Redis 不會被碰到：所有測試 app 的兩個 store 屬性都是假 store，`tests/unit/test_test_apps_use_the_fake_lockout_store.py` 擴充到 `reauth_attempt_store`；唯一新增的 Redis 測試是擴充既有 `tests/integration/test_login_failure_store_redis.py` 的 `reauth-limit:v1:` Lua 測試，帶 `redis` 標記、只讀 `TEST_REDIS_URL`（6380 埠），沒設時跳過。
 
 ### P-D5 回程頁移出 `PublicOnlyRoute`，登入用途仍把已登入者送去儀表板
 
@@ -109,13 +115,27 @@
 
 測試名稱開頭標 `[01-04-Snn]`、`[01-05-Snn]`、`[02-01-S83]`（`scripts/check-scenario-coverage.mjs` 的格式）。`scenario-ledger.json` 的 `01-05-S13`、`S14`、`S19`、`S21` 四筆 `moved` 在對應測試標好後刪除；`01-05-S15` 那一筆的 `issue` 由已關閉的 727 改為 868、note 同步，否則 `check:scenarios` 會報 EXPIRED。
 
+### P-D10 現有密碼的嘗試次數獨立成第 4 群組，排在改密碼之前
+
+`ReauthLimitService`、`TokenKeys.reauth_limit`、`app.state.reauth_attempt_store`、兩個錯誤類別（`CurrentPasswordInvalidError`、`ReauthLimitedError`）、測試 fixture 的假 store 與守門測試、`redis` 標記的 Lua 測試放在同一個群組（第 4 群組），先於改密碼（第 5 群組）與連結 Google（第 7 群組）；兩個 service 都經它驗現有密碼（`system-design.md` §元件清單、D10）。`CurrentPasswordInvalidError` 因此在第 4 群組定義，`AccountUpdateConflictError` 在第 5 群組定義、第 7 群組沿用。改密碼與開始連結合計的那條整合測試（`01-04-S97`）要兩支端點都在，放在第 7 群組；只涉及改密碼的 `S99`～`S102` 放在第 5 群組。
+
+- 理由：兩個 service 共用同一個驗證入口，先落地才不會在改密碼群組裡寫一份、連結群組再搬；fixture 先換好，第 5 群組起任何測試都不會碰到真的 Redis。
+- 替代：放進改密碼群組——第 5 群組會同時改 `core.tokens`、`app.main` 與測試基礎建設，回報點變模糊。
+
+### P-D11 連結 Google 前的現有密碼確認放在 Google 區塊內
+
+確認步驟（現有密碼欄、說明、「確認並前往 Google」「取消」）是 `features/account-profile/google-link-section.tsx` 的一部分，子元件的拆法與位置照 `ui-design.md` §元件樹 GoogleLinkSection，本文不另選；密碼欄沿用 `features/auth/password-input.tsx`。錯誤對應照 `api-contract.md` §createGoogleLinkAuthorization 錯誤：`ACCOUNT_CURRENT_PASSWORD_INVALID` → `profile.password.wrongCurrent`、`ACCOUNT_REAUTH_LIMITED` → `profile.reauth.limited`，都在確認欄下；`ACCOUNT_UPDATE_CONFLICT` 與 `5xx` → `profile.error.unavailable`。回程頁收到完成連結的 `409`、`5xx` 時回個人設定並帶一次性的 unavailable 標記（`api-contract.md` §回程頁的分流），與失敗標記分開。
+
 ## Risks / Trade-offs
 
 - **[T2] SQLite 的 down 重建 `users` 會被外鍵擋下或連帶刪資料** → down 用原生 `ALTER TABLE users DROP COLUMN google_email`（SQLite 3.35 起；該欄沒有索引與限制）；`test_migrations.py` 在已有 `account_session` 與 `account_password_token` 列的資料庫做 up → down → up，斷言那些列還在。CI 的 SQLite 版本低於 3.35 時測試會失敗，屆時停下回報，不改成重建表。
 - **[T5] 套件化後 import 契約不通過** → P-D1 讓它在第 2 群組、任何功能之前就暴露；失敗就停，不放寬契約。
 - **[T7] 改密碼不加 `credential_version`，其他裝置手上的 access token 在 15 分鐘內仍通過簽章** → ADR-004 D2 已定每個請求從資料庫重讀登入狀態，`revoked_at` 在下一個請求就擋下；`specs/login-session`「改密碼只讓其他裝置的登入狀態失效」以 B 的下一個請求 `401` 驗證。
 - **[風險] 部署當下還在 10 分鐘內的舊登入流程 cookie 沒有 `intent`** → 當成 `login`（`system-design.md` D3），`test_google_flow.py` 驗。
-- **[風險] 連結 Google 與改密碼、重設密碼並發** → 連結的 `UPDATE` 為條件式（`WHERE id = :u AND google_subject IS NULL`），受影響列數 0 一律丟 `GoogleLinkFailedError`；改密碼的 `UPDATE` 帶 `AND credential_version = :讀到的值`，受影響列數 0 整筆失敗、什麼都不寫。後者沿用 `ACCOUNT_CURRENT_PASSWORD_INVALID`（`400`，憑證在這期間已變，現有密碼不再有效），**缺口**：api-contract 沒有為「憑證在改密碼途中被改」定義專屬錯誤碼與文案；是否需要新碼留給維護者，不自行發明。
+- **[風險] 同時送出的改密碼、補設密碼與連結 Google** → 改密碼的條件式 `UPDATE` 帶 `credential_version` 與 `hashed_password` 都等於讀到的值（補設時 `IS NULL`），完成連結的帶 `google_subject IS NULL` 且 `credential_version` 等於讀到的值；受影響列數 0 整筆 rollback、什麼都不寫，回 `409 ACCOUNT_UPDATE_CONFLICT`，前端顯示「平台暫時沒有回應，請稍後再試。」、表單保留（`system-design.md` D12；規格 01-04 Q40、`01-04-S104`）。`409` 不觸發 A6 的延續。完成連結時在讀取前就已被別人連結的情況仍歸 `400 ACCOUNT_GOOGLE_LINK_FAILED`（呼叫者已連結）。
+- **[風險] 計數服務連不上時現有密碼不受次數限制** → 放行（照常驗密碼、不回 `429`）並寫一行不含鍵與帳號的 `WARNING`，與登入失敗鎖定連不上時的取捨一致；不因 Redis 故障擋下本人改密碼（`system-design.md` D10）。
+- **[風險] 兩種計數共用同一個 Redis database 2 與同一支 Lua** → 鍵前綴（`reauth-limit:v1:`／`login-lockout:v1:`）與 HMAC 用途金鑰都不同，鍵不可能互相對上；`test_reauth_limit_service.py` 驗鍵不同，`redis` 標記的測試驗兩種鍵的 TTL 互不影響。
+- **[取捨] 補設密碼不另確認身分** → 規格 01-04 Q14、Q39 列為已知限制；補設密碼不經過計數。
 - **[風險] PostgreSQL 兩個並發的通知偏好儲存撞主鍵** → rollback 後重做一次，再撞回 `500`（D7）；接受極少數的 `500`，前端顯示可重試的說明。
 - **[取捨] 完成連結的 `400` 不分原因** → 使用者只看到同一句，除錯靠 server log 的步驟欄位（不含 Email 與 `sub`）；這是 01-04 Q20、Q27 的要求。
 - **[取捨] 通知事件鍵加一個可設定事件會改變 `PUT` 的必要列數** → 屬 BREAKING，照 A10 處理（`api-contract.md` §通知事件鍵）；本 change 不加。
@@ -123,10 +143,10 @@
 
 ## Migration Plan
 
-1. **部署**：一個新的 Alembic revision（`users.google_email` 可空欄、`account_notification_preference` 新表），up 在兩種資料庫都不重建既有表、不寫資料列（偏好缺列即全開）。部署順序照既有流程：先 `alembic upgrade head`，再起新版 API；舊版 API 不讀新欄與新表，所以 migration 先上不影響舊版。
+1. **部署**：不新增環境變數；現有密碼的計數沿用 `REDIS_URL` 的 database 2，鍵前綴 `reauth-limit:v1:`。一個新的 Alembic revision（`users.google_email` 可空欄、`account_notification_preference` 新表），up 在兩種資料庫都不重建既有表、不寫資料列（偏好缺列即全開）。部署順序照既有流程：先 `alembic upgrade head`，再起新版 API；舊版 API 不讀新欄與新表，所以 migration 先上不影響舊版。
 2. **前端**：與後端同一次發佈。`/account/google/callback` 的分流只依 `state` 前綴，舊版後端發的登入 `state` 不帶前綴，新前端照舊走登入。
 3. **回滾**：
-   - 程式回滾到前一版：新欄與新表留著無害（舊版不讀）；已連結的帳號、已清掉的本地密碼與存好的通知偏好都保留，重新上新版時接著用。
+   - 程式回滾到前一版：新欄與新表留著無害（舊版不讀）；Redis 裡 `reauth-limit:v1:` 的鍵舊版不讀，最長在閒置 30 天的 TTL 後自行過期，不需清理；已連結的帳號、已清掉的本地密碼與存好的通知偏好都保留，重新上新版時接著用。
    - schema 回滾：`alembic downgrade -1` 刪 `account_notification_preference`（偏好回到全開）並移除 `google_email`（顯示用 Email 遺失，下次 Google 登入時重新寫入）；不影響 `google_subject` 與登入。
    - 回滾期間已從個人設定連結 Google 的帳號仍是已連結、沒有本地密碼，可用 Google 登入或重設密碼連結補設，不需人工處理。
 4. **給 #868 的接縫**（照 `system-design.md` §給 #868 的接縫，本 change 不實作）：新 Email 驗證成功的交易沿用 `PasswordTokenRepository.invalidate_open_for_user` 與 `SessionService.revoke_all` 加 `credential_version + 1`（做法同 `GoogleLinkService`）；端點與 schema 放 `router/profile.py`、`schemas/profile.py`；`ProfileData` 加待驗證欄位屬增加欄位；`revoke_others` 只供「保留這一台」的事件使用，#868 不用它。
