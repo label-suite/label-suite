@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import type { ProfileData } from "@/api/generated/label-suite.schemas";
 
+import { AppearanceSection } from "./appearance-section";
 import type { AccountName, Notify } from "./notice";
 import { ProfileInfoSection } from "./profile-info-section";
 import { ProfileSectionCard } from "./profile-section-card";
@@ -30,11 +31,7 @@ export function ProfileSections({ profile, account, googleEnabled, notify }: Pro
   return (
     <div className="flex flex-col gap-(--space-lg)">
       <ProfileInfoSection profile={profile} account={account} notify={notify} />
-      <ProfileSectionCard
-        id="preferences-section"
-        title={t("appearance.title")}
-        description={t("appearance.desc")}
-      />
+      <AppearanceSection />
       <ProfileSectionCard
         id="password-section"
         title={t("password.title")}
