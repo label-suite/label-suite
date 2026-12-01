@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.main import create_app
 from app.modules.account.models import (
+    AccountNotificationPreference,
     AccountPasswordResetRequest,
     AccountPasswordToken,
     AccountRefreshToken,
@@ -44,8 +45,9 @@ from tests.support.registration import mail_settings, serve
 
 
 async def clear_accounts(engine: AsyncEngine) -> None:
-    """Delete every row of the six account tables, children first."""
+    """Delete every row of the seven account tables, children first."""
     models = (
+        AccountNotificationPreference,
         AccountPasswordResetRequest,
         AccountPasswordToken,
         AccountRegistrationRequest,
