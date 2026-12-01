@@ -28,6 +28,6 @@
 ## Sources
 
 - Issue #869 的七項工作項目。
-- [本機開發 §選一種跑法](../../../docs/development/workflow/local-development.mdx#選一種跑法)與該頁各模式說明。[OpenSpec §流程](../../../docs/development/workflow/openspec-fullstack-sdd.mdx#流程)與 `AGENTS.md` 的 Project Board and Dispatch、SDD Workflow。
-- [前端路由與骨架 §前端骨架](../../../docs/diagrams/architecture/frontend-routes.mdx#前端骨架)與[後端模組與基礎建設](../../../docs/diagrams/architecture/backend-modules.mdx)。[API 契約日常流程](../../../docs/development/workflow/api-contract-workflow.mdx)及 API 規則 A4、A5。
-- [技術架構 §任務設定](../../../docs/development/architecture.mdx#任務設定input_type-加-outputs)及 ADR-006 D1、D2。[授權與答案隔離規範](../../../docs/development/rules/security-agent-rules.mdx) S3–S6、規格 07-03 §看懂被擋下的是什麼狀況、ADR-006 D4。
+- [本機開發 §選一種跑法](../../../../docs/development/workflow/local-development.mdx#選一種跑法)與該頁各模式說明。[OpenSpec §流程](../../../../docs/development/workflow/openspec-fullstack-sdd.mdx#流程)與 `AGENTS.md` 的 Project Board and Dispatch、SDD Workflow。
+- [前端路由與骨架 §前端骨架](../../../../docs/diagrams/architecture/frontend-routes.mdx#前端骨架)與[後端模組與基礎建設](../../../../docs/diagrams/architecture/backend-modules.mdx)。[API 契約日常流程](../../../../docs/development/workflow/api-contract-workflow.mdx)及 API 規則 A4、A5。
+- [技術架構 §任務設定](../../../../docs/development/architecture.mdx#任務設定input_type-加-outputs)及 ADR-006 D1、D2。[授權與答案隔離規範](../../../../docs/development/rules/security-agent-rules.mdx) S3–S6、規格 07-03 §看懂被擋下的是什麼狀況、ADR-006 D4。
