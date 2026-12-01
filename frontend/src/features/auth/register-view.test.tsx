@@ -93,10 +93,23 @@ async function fill(
   values: { name?: string; email?: string; password?: string; confirmPassword?: string },
 ): Promise<void> {
   const { name, email, password, confirmPassword } = fields();
-  if (values.name) await user.type(name, values.name);
-  if (values.email) await user.type(email, values.email);
-  if (values.password) await user.type(password, values.password);
-  if (values.confirmPassword) await user.type(confirmPassword, values.confirmPassword);
+  if (values.name) await enter(user, name, values.name);
+  if (values.email) await enter(user, email, values.email);
+  if (values.password) await enter(user, password, values.password);
+  if (values.confirmPassword) await enter(user, confirmPassword, values.confirmPassword);
+}
+
+/**
+ * Types `value` into `field`; a long value is pasted instead, because typing
+ * hundreds of keys one by one can outrun the test timeout on a loaded machine.
+ */
+async function enter(user: User, field: HTMLElement, value: string): Promise<void> {
+  if (value.length <= 40) {
+    await user.type(field, value);
+    return;
+  }
+  await user.click(field);
+  await user.paste(value);
 }
 
 /** Fills the four fields with good values. */

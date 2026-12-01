@@ -974,10 +974,15 @@ describe("Q10 開頁檢查沒有回應時可以重試 (task 9.1, awaiting the ma
   });
 
   it("treats a timeout as no response", async () => {
-    answerChecks(never);
+    const checks = answerChecks(never);
     // Before the mount, so the client's 15-second timeout runs on the fake clock.
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     renderPage(linkUrl(LINK_VALUE));
+    // The timeout starts when the request is sent, which under load can be
+    // after the first advance; wait until the check has reached the handler.
+    await vi.waitFor(() => {
+      expect(checks.count()).toBe(1);
+    });
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(15_000);

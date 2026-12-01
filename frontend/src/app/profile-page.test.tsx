@@ -14,7 +14,7 @@ import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { SessionUserData } from "@/api/generated/label-suite.schemas";
-import { clearWorkspaceTabs } from "@/features/app-shell";
+import { clearWorkspaceTabs, dismissToast } from "@/features/app-shell";
 import { LANGUAGE_STORAGE_KEY, initI18n } from "@/lib/i18n";
 import { isRecord } from "@/lib/type-guards";
 import { server } from "@/test/msw-server";
@@ -58,13 +58,24 @@ const SEEDER_ADMIN: SessionUserData = {
 };
 
 let router: AppRouter | undefined;
+/** Unmounts the page the last openAt rendered. */
+let unmountPage: () => void = () => undefined;
 
 /** Opens `path` in a fresh browser tab with a fresh cache, through the real router. */
 function openAt(path: string, client: QueryClient = createQueryClient()): AppRouter {
   window.history.replaceState(null, "", path);
   router = createAppRouter();
-  render(<App router={router} queryClient={client} />);
+  unmountPage = render(<App router={router} queryClient={client} />).unmount;
   return router;
+}
+
+/**
+ * Closes the open page as a reload would: unmounts it through Testing Library
+ * (so its cleanup still owns the container) and disposes its router.
+ */
+function closePage(): void {
+  unmountPage();
+  router?.dispose();
 }
 
 /** The page's h1, once the page has drawn it. */
@@ -104,6 +115,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // The shell's one toast lives in a module-level store; a toast a test left
+  // on show would otherwise appear in the next test's page.
+  dismissToast();
   router?.dispose();
   router = undefined;
   document.title = "";
@@ -144,14 +158,13 @@ describe("個人設定頁依序顯示區塊", () => {
     const seen: string[][] = [];
     for (const user of [SPEC_MEMBER, SAMPLE_ADMIN, SEEDER_ADMIN]) {
       server.use(signedInHandler(user));
-      const opened = openAt(PROFILE_PATH);
+      openAt(PROFILE_PATH);
       await pageHeading();
       await waitFor(() => {
         expect(sectionTitles()).toEqual(SECTION_TITLES);
       });
       seen.push([...sectionTitles(), ...controlNames()]);
-      opened.dispose();
-      document.body.innerHTML = "";
+      closePage();
     }
 
     expect(seen[1]).toEqual(seen[0]);
@@ -311,8 +324,7 @@ describe("從 Google 回程頁回到個人設定", () => {
     });
 
     // A reload opens the same entry, whose router state is now empty.
-    opened.dispose();
-    document.body.innerHTML = "";
+    closePage();
     openAt(PROFILE_PATH);
     const again = await screen.findByRole("region", { name: "連結 Google 帳號" });
     expect(within(again).queryByRole("alert")).not.toBeInTheDocument();
@@ -348,8 +360,7 @@ describe("個人設定頁的瀏覽器標題", () => {
       expect(document.title).toBe("Label Suite — 個人設定");
     });
 
-    router?.dispose();
-    document.body.innerHTML = "";
+    closePage();
     document.title = "";
     answer = () => Promise.resolve(HttpResponse.error());
     openAt(PROFILE_PATH);
@@ -439,8 +450,7 @@ describe("個人設定頁的語言切換", () => {
 
     // A reload: a new router and cache; the language comes back from storage.
     expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe("en");
-    opened.dispose();
-    document.body.innerHTML = "";
+    closePage();
     initI18n();
     openAt("/dashboard/dashboard");
     await pageHeading("Dashboard");
