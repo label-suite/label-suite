@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { showToast } from "@/features/app-shell";
+import { useSessionState } from "@/features/auth";
 import {
   ProfileHeader,
   ProfileSections,
@@ -22,6 +24,8 @@ import {
 export function ProfilePage() {
   const { t } = useTranslation("profile");
   const state = useProfileData();
+  const session = useSessionState();
+  const account = session.data?.kind === "signedIn" ? session.data.user : { name: "", email: "" };
   const documentTitle = t("documentTitle", { ns: "common", page: t("title") });
 
   useEffect(() => {
@@ -43,7 +47,14 @@ export function ProfilePage() {
           </AlertDescription>
         </Alert>
       ) : null}
-      {state.status === "ready" ? <ProfileSections googleEnabled={state.googleEnabled} /> : null}
+      {state.status === "ready" ? (
+        <ProfileSections
+          profile={state.profile}
+          account={account}
+          googleEnabled={state.googleEnabled}
+          notify={showToast}
+        />
+      ) : null}
     </div>
   );
 }

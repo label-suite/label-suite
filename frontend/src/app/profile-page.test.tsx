@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { SessionUserData } from "@/api/generated/label-suite.schemas";
 import { clearWorkspaceTabs } from "@/features/app-shell";
+import { isRecord } from "@/lib/type-guards";
 import { server } from "@/test/msw-server";
 import {
   CURRENT_PROFILE_URL,
@@ -308,6 +309,55 @@ describe("個人設定頁的瀏覽器標題", () => {
   });
 });
 
+describe("儲存姓名後側欄跟著變", () => {
+  it("[01-04-S05] 改姓名後側欄立刻更新: 儲存成功, same URL, the sidebar's name and initials change", async () => {
+    const user = userEvent.setup();
+    let stored = { ...SPEC_PROFILE };
+    server.use(
+      http.get(CURRENT_SESSION_URL, () =>
+        HttpResponse.json(sessionBody({ ...SPEC_MEMBER, name: stored.name })),
+      ),
+      http.get(CURRENT_PROFILE_URL, () => HttpResponse.json(profileBody(stored))),
+      http.patch(CURRENT_PROFILE_URL, async ({ request }) => {
+        const body: unknown = await request.json();
+        if (isRecord(body) && typeof body.name === "string") {
+          stored = { ...stored, name: body.name };
+        }
+        return HttpResponse.json(profileBody(stored));
+      }),
+    );
+    const opened = openAt(PROFILE_PATH);
+    const region = await screen.findByRole("region", { name: "個人資料" });
+    const profileLink = screen.getByRole("link", { name: "前往個人設定" });
+    expect(profileLink).toHaveTextContent("王小明");
+    const name = within(region).getByRole("textbox", { name: /姓名/ });
+
+    await user.clear(name);
+    await user.type(name, "王大明");
+    await user.click(within(region).getByRole("button", { name: "儲存" }));
+
+    expect(await screen.findByText("儲存成功")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(profileLink).toHaveTextContent("王大明");
+    });
+    expect(opened.state.location.pathname).toBe(PROFILE_PATH);
+    expect(screen.getByRole("region", { name: "個人資料" })).toBe(region);
+  });
+
+  it("整頁找不到完整 Email: only the masked string anywhere on the page", async () => {
+    server.use(signedInHandler({ ...SPEC_MEMBER, email: "ms.chen@gmail.com" }));
+
+    openAt(PROFILE_PATH);
+
+    await screen.findByRole("region", { name: "個人資料" });
+    expect(screen.getByRole("textbox", { name: "電子郵件（已遮蔽）" })).toHaveValue(
+      "ms.***@gmail.com",
+    );
+    expect(document.body).not.toHaveTextContent("ms.chen@gmail.com");
+    expect(screen.queryByDisplayValue("ms.chen@gmail.com")).not.toBeInTheDocument();
+  });
+});
+
 describe("個人設定頁接上工作頁籤且不回報未儲存", () => {
   it("開啟個人設定頁有對應的頁籤: an active 個人設定 tab from the sidebar's profile link", async () => {
     const user = userEvent.setup();
@@ -327,16 +377,18 @@ describe("個人設定頁接上工作頁籤且不回報未儲存", () => {
     const opened = openAt(PROFILE_PATH);
     await pageHeading();
     const region = await screen.findByRole("region", { name: "個人資料" });
-    const name = within(region).queryByRole("textbox", { name: /姓名/ });
-    if (name !== null) {
-      await user.clear(name);
-      await user.type(name, "沒存的名字");
-    }
+    const name = within(region).getByRole("textbox", { name: /姓名/ });
+    await user.clear(name);
+    await user.type(name, "沒存的名字");
 
     await user.click(screen.getByRole("link", { name: "儀表板" }));
 
     await pageHeading("儀表板");
     expect(opened.state.location.pathname).toBe("/dashboard/dashboard");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "前往個人設定" }));
+    const back = await screen.findByRole("region", { name: "個人資料" });
+    expect(within(back).getByRole("textbox", { name: /姓名/ })).toHaveValue(SPEC_PROFILE.name);
   });
 });
