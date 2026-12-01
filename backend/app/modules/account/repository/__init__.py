@@ -24,10 +24,11 @@ from app.modules.account.repository.sessions import (
     AccountSessionRepository,
     RefreshTokenRepository,
 )
-from app.modules.account.repository.users import UserRepository
+from app.modules.account.repository.users import Credentials, UserRepository
 
 __all__ = [
     "AccountSessionRepository",
+    "Credentials",
     "EmailChangeRequestRepository",
     "EmailChangeSnapshot",
     "NotificationPreferenceRepository",

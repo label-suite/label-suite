@@ -1,6 +1,7 @@
 """Reads, adds and conditionally updates ``users`` rows (backend-agent-rules B1, B5)."""
 
 import uuid
+from dataclasses import dataclass
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,8 +10,33 @@ from app.modules.account.models import User
 from app.modules.account.repository.results import rowcount
 
 __all__ = [
+    "Credentials",
     "UserRepository",
 ]
+
+
+@dataclass(frozen=True)
+class Credentials:
+    """The account's sign-in credentials as read: what a later write re-checks.
+
+    Attributes:
+        credential_version: The account's credential version.
+        hashed_password: The local password hash; ``None`` when there is none.
+        google_subject: The linked Google ``sub``; ``None`` when none is linked.
+    """
+
+    credential_version: int
+    hashed_password: str | None
+    google_subject: str | None
+
+    @classmethod
+    def of(cls, user: User) -> "Credentials":
+        """Return the credentials ``user`` holds now."""
+        return cls(
+            credential_version=user.credential_version,
+            hashed_password=user.hashed_password,
+            google_subject=user.google_subject,
+        )
 
 
 class UserRepository:
@@ -143,6 +169,46 @@ class UserRepository:
                 User.email == current_email,
             )
             .values(email=new_email, credential_version=User.credential_version + 1)
+            .execution_options(synchronize_session=False)
+        )
+        return rowcount(result) == 1
+
+    async def lock_if_credentials_unchanged(
+        self, user_id: uuid.UUID, credentials: Credentials
+    ) -> bool:
+        """Lock the account's row for this transaction if its credentials are still ``credentials``.
+
+        One conditional ``UPDATE`` that assigns ``updated_at`` to itself, so no value
+        changes. It matches only while the credential version, the password hash and the
+        Google link all equal what the caller read (``IS NULL`` where there was none).
+        A matching row stays locked until the transaction ends, on PostgreSQL as a row
+        lock and on SQLite as the write lock the statement opens, so a concurrent
+        credential change waits for this transaction and cannot commit in between.
+        Run it before any other write of the transaction, so the ``users`` row is
+        always locked first.
+
+        Returns:
+            Whether the credentials were unchanged; the row is locked only when ``True``.
+        """
+        same_hash = (
+            User.hashed_password.is_(None)
+            if credentials.hashed_password is None
+            else User.hashed_password == credentials.hashed_password
+        )
+        same_google = (
+            User.google_subject.is_(None)
+            if credentials.google_subject is None
+            else User.google_subject == credentials.google_subject
+        )
+        result = await self._session.execute(
+            update(User)
+            .where(
+                User.id == user_id,
+                User.credential_version == credentials.credential_version,
+                same_hash,
+                same_google,
+            )
+            .values(updated_at=User.updated_at)
             .execution_options(synchronize_session=False)
         )
         return rowcount(result) == 1

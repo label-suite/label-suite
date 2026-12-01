@@ -5,9 +5,14 @@ after the commit (backend-agent-rules B4). Submitting checks, in order, the curr
 password (when the account has one), the hourly count and whether the Email is in use,
 then replaces the account's one pending change and commits; the count therefore comes
 before "in use", so probing which Emails have accounts is limited too (system-design D3,
-T1). Resending rotates the token with one conditional ``UPDATE`` that also enforces the
+T1). The write transaction first re-checks the account's credentials and locks its row,
+so a credential change that cancels pending changes (design 9, 15) commits either before
+it, which stops the submit, or after it, which cancels the new row.
+
+Resending rotates the token with one conditional ``UPDATE`` that also enforces the
 cooldown, and counts only after that write succeeded, so a cooldown refusal or a lost
-race is never counted (design decision 17). When the mail cannot be queued, a second
+race is never counted (design decision 17); a row a credential change has cancelled is
+not found, so there is nothing to rotate. When the mail cannot be queued, a second
 transaction puts the pending change back as it was before this call (D4, T4).
 
 ``EmailChangePolicy`` holds the two times the specification fixes: a link lasts 30
@@ -33,6 +38,7 @@ from app.core.tokens import hash_token, new_opaque_token
 from app.mail import DispatchStatus, MailMessage, MailQueueUnavailableError, MailService
 from app.modules.account.models import AccountEmailChangeRequest
 from app.modules.account.repository import (
+    Credentials,
     EmailChangeRequestRepository,
     EmailChangeSnapshot,
     UserRepository,
@@ -193,7 +199,8 @@ class EmailChangeService:
                 one is missing or wrong.
             EmailChangeLimitedError: The account already changed five times this hour.
             EmailInUseError: ``new_email`` is the caller's own or an account's Email.
-            AccountUpdateConflictError: Two simultaneous submits collided twice.
+            AccountUpdateConflictError: The account's credentials changed after they were
+                read, or two simultaneous submits collided twice; nothing is written.
             EmailChangeQueueUnavailableError: The mail could not be queued.
         """
         composer = self._require_composer()
@@ -201,12 +208,13 @@ class EmailChangeService:
         if user is None:
             raise AuthenticationRequiredError
         user_id, name, hashed = user.id, user.name, user.hashed_password
+        credentials = Credentials.of(user)
         if hashed is not None:
             await self._reauth.verify_current_password(principal, hashed, current_password)
         await self._limit.admit(user_id)
         if new_email == user.email or await self._users.get_by_email(new_email) is not None:
             raise EmailInUseError
-        written = await self._replace(user_id, new_email, now)
+        written = await self._replace(user_id, credentials, new_email, now)
         message = composer.verification(new_email, name, composer.link_for(written.raw_token))
         await self._send(user_id, hash_token(written.raw_token), written.previous, message)
         return self._pending(new_email, now)
@@ -285,34 +293,48 @@ class EmailChangeService:
             raise EmailChangeCooldownError
         return row
 
-    async def _replace(self, user_id: uuid.UUID, new_email: str, now: datetime) -> _Written:
-        """Replace the pending change and commit; redo once when a concurrent submit collides.
-
-        Raises:
-            AccountUpdateConflictError: The insert collided twice; nothing is written.
-        """
+    async def _replace(
+        self, user_id: uuid.UUID, credentials: Credentials, new_email: str, now: datetime
+    ) -> _Written:
+        """Run ``_write``, rolling back on any error; redo once when an insert collides."""
         for _ in range(2):
-            current = await self._requests.get_for_user(user_id)
-            previous = None if current is None else EmailChangeSnapshot.of(current)
-            raw_token = new_opaque_token()
-            row = AccountEmailChangeRequest(
-                user_id=user_id,
-                pending_email=new_email,
-                token_hash=hash_token(raw_token),
-                expires_at=self._policy.expires_at(now),
-                last_sent_at=now,
-            )
             try:
-                await self._requests.replace(row)
-                await self._db.commit()
+                return await self._write(user_id, credentials, new_email, now)
             except IntegrityError:
                 await self._db.rollback()
                 continue
             except BaseException:
                 await self._db.rollback()
                 raise
-            return _Written(raw_token=raw_token, previous=previous)
         raise AccountUpdateConflictError
+
+    async def _write(
+        self, user_id: uuid.UUID, credentials: Credentials, new_email: str, now: datetime
+    ) -> _Written:
+        """Lock the account if its credentials are unchanged, replace the change, commit.
+
+        The ``users`` row is locked before the pending change, as in every credential
+        change that cancels it.
+
+        Raises:
+            AccountUpdateConflictError: The credentials are no longer ``credentials``.
+            IntegrityError: A concurrent submit inserted the account's row first.
+        """
+        if not await self._users.lock_if_credentials_unchanged(user_id, credentials):
+            raise AccountUpdateConflictError
+        current = await self._requests.get_for_user(user_id)
+        previous = None if current is None else EmailChangeSnapshot.of(current)
+        raw_token = new_opaque_token()
+        row = AccountEmailChangeRequest(
+            user_id=user_id,
+            pending_email=new_email,
+            token_hash=hash_token(raw_token),
+            expires_at=self._policy.expires_at(now),
+            last_sent_at=now,
+        )
+        await self._requests.replace(row)
+        await self._db.commit()
+        return _Written(raw_token=raw_token, previous=previous)
 
     async def _send(
         self,

@@ -49,7 +49,7 @@ operationId 由 `app/core/openapi.py` 的 `generate_operation_id` 從 method 與
 
 **現有密碼的嘗試次數**：`createEmailChange` 加入 #867 的共用計數。範圍是**這一段登入狀態**，與 `updateCurrentPassword`、`createGoogleLinkAuthorization` 三處合計輸錯 10 次後，30 分鐘內三支都回 `429 ACCOUNT_REAUTH_LIMITED`（規格 01-04 Q45、`S115`）。行為與 #867 的契約相同：連正確的密碼也擋、輸對一次歸零、不鎖帳號。沒有本地密碼的帳號不問現有密碼、不計數（`S116`）。
 
-**同時寫入衝突**：兩個同時的送出撞到主鍵兩次，或點連結時帳號在讀到之後被別的請求改掉，rollback 後回 `409 ACCOUNT_UPDATE_CONFLICT`，什麼都不寫，連結照常可用。
+**同時寫入衝突**：兩個同時的送出撞到主鍵兩次、送出時帳號的憑證在驗過現有密碼之後被別的請求改掉，或點連結時帳號在讀到之後被別的請求改掉，rollback 後回 `409 ACCOUNT_UPDATE_CONFLICT`，什麼都不寫，連結照常可用。
 
 **通用錯誤**：每個端點另外可能回父 router 宣告的 `404`、`405`、`406`、`500`，下面各段不重列。`401 AUTH_REQUIRED` 由 A6 那一層先試一次延續，延續失敗才清前端登入狀態並帶到登入頁，各段不重寫。
 
@@ -158,7 +158,7 @@ operationId 由 `app/core/openapi.py` 的 `generate_operation_id` 從 method 與
 | `400` | `ACCOUNT_CURRENT_PASSWORD_INVALID`       | 帳號有本地密碼，而 `currentPassword` 省略、`null` 或不相符（`S114`）；計入那 10 次                                                                                                                       | 現有密碼欄下「現有密碼錯誤」                                                                                    |
 | `429` | `ACCOUNT_EMAIL_CHANGE_LIMITED`           | 這個帳號這一小時的送出加重新寄送已滿 5 次（`S120`、`S122`）；不寫、不寄                                                                                                                                  | 新 Email 欄下 `profile:emailChange.error.tooMany`，欄位值保留                                                   |
 | `409` | `ACCOUNT_EMAIL_IN_USE`                   | 新 Email（正規化後）等於自己目前的 Email（`S84`），或已有任何帳號的 `users.email` 是它（含停用與已匿名化的帳號，`S20`）；別的帳號待驗證中、還沒完成註冊的不算（`S133`、`S134`）。不寫、不寄，但計入 5 次 | 新 Email 欄下 `profile:emailChange.error.inUse`（`S105`、`S106`）                                               |
-| `409` | `ACCOUNT_UPDATE_CONFLICT`                | 兩個同時的送出在主鍵撞到，重做一次後又撞到；什麼都不寫                                                                                                                                                   | 區塊級「平台暫時沒有回應，請稍後再試。」，欄位保留                                                              |
+| `409` | `ACCOUNT_UPDATE_CONFLICT`                | 寫入的交易重新核對帳號的憑證（`credential_version`、密碼雜湊、Google 連結），和驗現有密碼時讀到的不同；或兩個同時的送出在主鍵撞到，重做一次後又撞到；什麼都不寫                                          | 區塊級「平台暫時沒有回應，請稍後再試。」，欄位保留                                                              |
 | `503` | `ACCOUNT_EMAIL_CHANGE_QUEUE_UNAVAILABLE` | 驗證信排不進佇列（`S29`）；剛寫的那一列還原成送出前的樣子（之前沒有就刪掉，之前有就連同舊連結一起回復可用）；計入 5 次                                                                                   | 區塊級「平台暫時沒有回應，請稍後再試。」，新 Email 欄保留，不進已寄送狀態                                       |
 | `409` | `ACCOUNT_EMAIL_CHANGE_UNAVAILABLE`       | 排信的當下回報沒有寄信服務（寄信設定在送出途中被拿掉，`S111`）；同上還原；計入 5 次                                                                                                                      | 同上方第一個 `409`                                                                                              |
 | `404` | —                                        | 不適用：路徑沒有資源識別碼                                                                                                                                                                               | —                                                                                                               |
