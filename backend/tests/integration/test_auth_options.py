@@ -48,7 +48,9 @@ PUBLIC_BASE_URL = "https://labels.example.test"
 @asynccontextmanager
 async def _serve(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
     # The default REDIS_URL may reach a developer's Redis; sign-ins must not count there.
-    app.state.login_failure_store = FakeLoginFailureStore()
+    store = FakeLoginFailureStore()
+    app.state.login_failure_store = store
+    app.state.reauth_attempt_store = store
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as http:

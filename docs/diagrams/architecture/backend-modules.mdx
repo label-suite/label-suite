@@ -1133,7 +1133,7 @@ cd backend && uv run uvicorn app.main:create_app --factory
 | 6 | 建 `/api/v1` 父 router，把 `health` 與 `account` 的 router 掛進去（`admin` 的 router 沒有路由，不掛）；掛載時用 `include_router(tags=["<module>"])` 帶模組 tag，模組的 `APIRouter()` 不寫 tags | — |
 | 7 | 檢查 operationId 不重複，換上後處理過的 `app.openapi` | `OperationIdCollisionError` |
 
-步驟 1b 另以 `create_login_failure_store(settings)` 建登入失敗計數的 `RedisLoginFailureStore`（Redis 的 `/2`），放進 `app.state.login_failure_store`，不開連線；同一個實例也放進 `app.state.reauth_attempt_store`，給個人設定的現有密碼嘗試次數用（鍵前綴不同，不另開連線池）。建在 `create_app` 而不是 lifespan，測試才能在第一個請求之前把兩個值各換成一個 `FakeLoginFailureStore`；測試不得留下指向真 Redis 的任何一個。
+步驟 1b 另以 `create_login_failure_store(settings)` 建登入失敗計數的 `RedisLoginFailureStore`（Redis 的 `/2`），放進 `app.state.login_failure_store`，不開連線；同一個實例也放進 `app.state.reauth_attempt_store`，給個人設定的現有密碼嘗試次數用（鍵前綴不同，不另開連線池）。建在 `create_app` 而不是 lifespan，測試才能在第一個請求之前把兩個值換成同一個 `FakeLoginFailureStore`（與正式環境同一個實例的形狀）；測試不得留下指向真 Redis 的任何一個，`tests/unit/test_test_apps_use_the_fake_lockout_store.py` 檢查每個自建 app 又登入的測試檔與共用 fixture 都換了兩個。
 
 lifespan 啟動時建 engine 與 sessionmaker，放在 `app.state.engine`、`app.state.sessionmaker`；關閉時 `dispose()` engine，並對 `create_app` 建的那一個計數 store 呼叫 `aclose()`（測試換掉 `app.state` 上的值也照樣關原本那一個）。模組層沒有任何全域的 engine 或 session。
 

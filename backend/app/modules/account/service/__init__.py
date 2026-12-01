@@ -6,12 +6,14 @@ Callers import from here, not from the submodules.
 """
 
 from app.modules.account.service.errors import (
+    CurrentPasswordInvalidError,
     GoogleFlowInvalidError,
     GoogleLoginRejectedError,
     GoogleUnavailableError,
     InvalidCredentialsError,
     LinkUnusableError,
     LoginLockedError,
+    ReauthLimitedError,
     RefreshConflictError,
     RegistrationQueueUnavailableError,
     RegistrationUnavailableError,
@@ -54,6 +56,11 @@ from app.modules.account.service.profile import (
     get_profile_service,
     mask_email,
 )
+from app.modules.account.service.reauth_limit import (
+    REAUTH_LIMIT_POLICY,
+    ReauthLimitService,
+    get_reauth_limit_service,
+)
 from app.modules.account.service.registration import (
     RegistrationPolicy,
     RegistrationService,
@@ -77,7 +84,9 @@ from app.modules.account.service.session import (
 )
 
 __all__ = [
+    "REAUTH_LIMIT_POLICY",
     "AccountPrincipalLoader",
+    "CurrentPasswordInvalidError",
     "GoogleAuthorization",
     "GoogleFlowInvalidError",
     "GoogleLoginRejectedError",
@@ -99,6 +108,8 @@ __all__ = [
     "PasswordResetService",
     "PendingResetMail",
     "ProfileService",
+    "ReauthLimitService",
+    "ReauthLimitedError",
     "RefreshConflictError",
     "RegistrationMailComposer",
     "RegistrationPolicy",
@@ -122,6 +133,7 @@ __all__ = [
     "get_password_login_service",
     "get_password_reset_service",
     "get_profile_service",
+    "get_reauth_limit_service",
     "get_registration_service",
     "get_session_service",
     "mask_email",

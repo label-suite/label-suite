@@ -7,12 +7,14 @@ was involved (spec 01-05 §不能通行的登入狀態不說明原因).
 from app.core.errors import AppError
 
 __all__ = [
+    "CurrentPasswordInvalidError",
     "GoogleFlowInvalidError",
     "GoogleLoginRejectedError",
     "GoogleUnavailableError",
     "InvalidCredentialsError",
     "LinkUnusableError",
     "LoginLockedError",
+    "ReauthLimitedError",
     "RefreshConflictError",
     "RegistrationQueueUnavailableError",
     "RegistrationUnavailableError",
@@ -117,3 +119,27 @@ class LinkUnusableError(AppError):
     status_code = 400
     code = "ACCOUNT_LINK_UNUSABLE"
     message_key = "account.link_unusable"
+
+
+class CurrentPasswordInvalidError(AppError):
+    """``400``: the account has a local password and the current password is missing or wrong.
+
+    Not ``401``, so the frontend never mistakes it for an ended session. It never goes
+    through the sign-in lockout and never locks the account (spec 01-04 Q15).
+    """
+
+    status_code = 400
+    code = "ACCOUNT_CURRENT_PASSWORD_INVALID"
+    message_key = "account.current_password_invalid"
+
+
+class ReauthLimitedError(AppError):
+    """``429``: this session got the current password wrong ten times within 30 minutes.
+
+    Carries no count, time or ``Retry-After``; other sessions and new sign-ins are not
+    affected (spec 01-04 Q38).
+    """
+
+    status_code = 429
+    code = "ACCOUNT_REAUTH_LIMITED"
+    message_key = "account.reauth_limited"

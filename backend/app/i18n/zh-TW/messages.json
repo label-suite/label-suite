@@ -1,10 +1,12 @@
 {
+  "account.current_password_invalid": "現有密碼錯誤",
   "account.google_flow_invalid": "Google 登入沒有完成，請再試一次",
   "account.google_rejected": "無法用這個 Google 帳號登入。需要帳號的話，請聯絡系統管理員邀請你。",
   "account.google_unavailable": "這個平台沒有開放 Google 登入",
   "account.invalid_credentials": "帳號或密碼錯誤，請再試一次",
   "account.link_unusable": "連結無法使用，請重新申請",
   "account.login_locked": "登入嘗試次數過多，請 30 分鐘後再試",
+  "account.reauth_limited": "嘗試次數過多，請 30 分鐘後再試",
   "account.refresh_conflict": "登入狀態正在更新，請稍後再試",
   "account.registration_queue_unavailable": "平台暫時沒有回應，請稍後再試。",
   "account.registration_unavailable": "目前不開放自行註冊",

@@ -181,6 +181,12 @@ EXPECTED_MESSAGES = {
         "連結無法使用，請重新申請",
         "This link can no longer be used. Please request a new one.",
     ),
+    # profile-settings task 4.1; the sentences follow api-contract §共用約定 (01-04 Q38).
+    "account.current_password_invalid": ("現有密碼錯誤", "Current password is incorrect"),
+    "account.reauth_limited": (
+        "嘗試次數過多，請 30 分鐘後再試",
+        "Too many attempts. Try again in 30 minutes.",
+    ),
 }
 
 
