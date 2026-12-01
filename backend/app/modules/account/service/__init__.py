@@ -49,6 +49,11 @@ from app.modules.account.service.password_reset import (
     get_password_reset_service,
 )
 from app.modules.account.service.password_reset_mail import PasswordResetMailComposer
+from app.modules.account.service.profile import (
+    ProfileService,
+    get_profile_service,
+    mask_email,
+)
 from app.modules.account.service.registration import (
     RegistrationPolicy,
     RegistrationService,
@@ -93,6 +98,7 @@ __all__ = [
     "PasswordResetPolicy",
     "PasswordResetService",
     "PendingResetMail",
+    "ProfileService",
     "RefreshConflictError",
     "RegistrationMailComposer",
     "RegistrationPolicy",
@@ -115,8 +121,10 @@ __all__ = [
     "get_password_link_service",
     "get_password_login_service",
     "get_password_reset_service",
+    "get_profile_service",
     "get_registration_service",
     "get_session_service",
+    "mask_email",
     "require_self_registration",
     "session_data",
 ]

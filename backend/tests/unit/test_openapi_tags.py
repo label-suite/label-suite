@@ -138,6 +138,8 @@ EXPECTED_OPERATION_TAGS = {
     ("POST", "/api/v1/password-reset-requests"): ["account"],
     ("POST", "/api/v1/password-link-checks"): ["account"],
     ("POST", "/api/v1/password-link-redemptions"): ["account"],
+    ("GET", "/api/v1/current-profile"): ["account"],
+    ("PATCH", "/api/v1/current-profile"): ["account"],
 }
 
 

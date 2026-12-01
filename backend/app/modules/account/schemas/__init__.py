@@ -32,6 +32,7 @@ from app.modules.account.schemas.auth import (
     SessionUserData,
 )
 from app.modules.account.schemas.fields import DisplayName
+from app.modules.account.schemas.profile import ProfileData, ProfileUpdateRequest
 
 __all__ = [
     "PASSWORD_LINK_PURPOSES",
@@ -47,6 +48,8 @@ __all__ = [
     "PasswordLinkRedemptionRequest",
     "PasswordResetAcceptedData",
     "PasswordResetRequest",
+    "ProfileData",
+    "ProfileUpdateRequest",
     "RefreshRequest",
     "RegistrationAcceptedData",
     "RegistrationRequest",

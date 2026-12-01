@@ -1,3 +1,53 @@
-"""Request and response schemas of the signed-in caller's profile settings (spec 01-04)."""
+"""Request and response schemas of the signed-in caller's profile settings (spec 01-04).
 
-__all__: list[str] = []
+No schema here carries an account or session identifier: every operation works on the
+caller taken from ``grant.principal``. ``ProfileData`` lists its fields explicitly and
+holds only a masked Email, so the full Email, the password hash, the Google ``sub`` and
+the credential version cannot be returned (security-agent-rules S4).
+"""
+
+from typing import Annotated
+
+from pydantic import Field
+
+from app.core.schemas import RequestModel, ResponseModel
+from app.modules.account.schemas.fields import DisplayName
+
+__all__ = ["ProfileData", "ProfileUpdateRequest"]
+
+
+class ProfileData(ResponseModel):
+    """``data`` of reading or changing the caller's profile.
+
+    Attributes:
+        name: The display name, stored trimmed.
+        contact_info: The contact info as stored; ``""`` when empty, never ``null``.
+        masked_email: The Email with most of its local part hidden (``mask_email``).
+        has_password: Whether the account has a local password.
+        google_linked: Whether a Google account is linked.
+        google_email: The linked Google account's Email as last recorded; ``None`` when
+            not linked or not recorded yet.
+    """
+
+    name: str
+    contact_info: str
+    masked_email: str
+    has_password: bool
+    google_linked: bool
+    google_email: str | None
+
+
+class ProfileUpdateRequest(RequestModel):
+    """Changing the caller's name and contact info; both are always sent.
+
+    Any other field, such as ``email``, ``role`` or ``isActive``, fails with
+    ``extra_forbidden``, so nothing else about the account can change here.
+
+    Attributes:
+        name: ``DisplayName``: 1 to 100 characters once trimmed; stored trimmed.
+        contact_info: 0 to 255 characters, stored as typed: not trimmed, no format
+            check (spec 01-04 Q4).
+    """
+
+    name: DisplayName
+    contact_info: Annotated[str, Field(max_length=255)]
