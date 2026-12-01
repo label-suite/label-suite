@@ -67,7 +67,7 @@ ProfilePage（pages/account-profile/profile-page.tsx）
    │  ├─ PasswordSetBanner       alert-banner.md：沿用 components/ui/alert.tsx（info 變體）；只在「沒有本地密碼」時顯示
    │  └─ PasswordField ×3        password-eye-toggle.md：沿用 features/auth/password-input.tsx（傳入 showLabel／hideLabel）；沒有本地密碼時少一欄（現有密碼）
    ├─ NotificationSection        card.md；新建 features/account-profile/notification-section.tsx
-   │  ├─ NotificationTable       data-table.md 的簡化形：新建 features/account-profile/notification-table.tsx（六列固定，不排序不分頁）
+   │  ├─ NotificationMatrix      data-table.md 的簡化形：新建 features/account-profile/notification-matrix.tsx（六列固定，不排序不分頁）
    │  └─ ToggleSwitch ×12        toggle-switch.md（程式「尚未實作」）：新建 frontend/src/components/ui/switch.tsx（shadcn/ui Switch，跨頁共用元件，放 components/ui/）；焦點樣式見 §a11y
    └─ GoogleLinkSection          card.md；新建 features/account-profile/google-link-section.tsx；整個區塊在 `googleEnabled` 為 false 時不渲染
       ├─ GoogleLinkErrorBanner   alert-banner.md：沿用 components/ui/alert.tsx（error 變體）；沿用 features/auth/form-error-banner.tsx 的做法（句子只取語言檔鍵）

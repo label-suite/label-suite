@@ -57,7 +57,7 @@
 - 理由：`system-design.md` T5 要求先驗 import 契約；若 `Only the assembly point imports routers`（protected）擋下套件內部 import，必須在加任何功能之前停下回報，不以放寬契約或行數上限繞過。
 - 替代：一邊加功能一邊拆——一旦契約擋下，已寫的功能程式要跟著搬，回報點也變模糊。
 
-### P-D2 `DisplayName` 共用型別在第 1 群組抽出
+### P-D2 `DisplayName` 共用型別在第 2 群組抽出
 
 註冊的 `name` 驗證抽成 `schemas` 套件內的 `DisplayName`（`system-design.md` §元件清單 Schema 列），在套件化同一群組（第 2 群組）完成並以既有註冊測試證明行為不變；第 3 群組的 `ProfileUpdateRequest.name` 直接用它。
 
@@ -65,7 +65,7 @@
 
 ### P-D3 migration 由 `[@dba]` 先行，model 屬性隨 migration 一起加
 
-`User.google_email` 與 `AccountNotificationPreference` model 跟 Alembic revision 在同一個 `[@dba]` task 落地（`system-design.md` §資料模型異動），之後的 service 才能 import。down 的 SQLite 做法採原生 `DROP COLUMN`（clarification §決議「SQLite 的 down 用原生 `DROP COLUMN`（T2）」）；revision docstring 寫明這是 B5 例外 (2) 的 DDL 與理由。
+`User.google_email` 與 `AccountNotificationPreference` model 跟 Alembic revision 在同一個 `[@dba]` task 落地（`system-design.md` §資料模型異動），之後的 service 才能 import。down 的 SQLite 做法採原生 `DROP COLUMN`（clarification §決議「SQLite 的 down 用原生 `DROP COLUMN`（T2）」）：down 寫 `op.drop_column("users", "google_email")` 且在 batch 之外，SQLite 會送出原生 `ALTER TABLE DROP COLUMN`；up 的 `add_column` 不用 `batch_alter_table`。revision docstring 寫明這是 B5 例外 (1) 的 DDL 與理由。
 
 - 替代：`batch_alter_table(..., recreate="never")`——效果相同，但 clarification 已採原生 `DROP COLUMN`，不另選。
 
@@ -115,6 +115,7 @@
 - **[T5] 套件化後 import 契約不通過** → P-D1 讓它在第 2 群組、任何功能之前就暴露；失敗就停，不放寬契約。
 - **[T7] 改密碼不加 `credential_version`，其他裝置手上的 access token 在 15 分鐘內仍通過簽章** → ADR-004 D2 已定每個請求從資料庫重讀登入狀態，`revoked_at` 在下一個請求就擋下；`specs/login-session`「改密碼只讓其他裝置的登入狀態失效」以 B 的下一個請求 `401` 驗證。
 - **[風險] 部署當下還在 10 分鐘內的舊登入流程 cookie 沒有 `intent`** → 當成 `login`（`system-design.md` D3），`test_google_flow.py` 驗。
+- **[風險] 連結 Google 與改密碼、重設密碼並發** → 連結的 `UPDATE` 為條件式（`WHERE id = :u AND google_subject IS NULL`），受影響列數 0 一律丟 `GoogleLinkFailedError`；改密碼的 `UPDATE` 帶 `AND credential_version = :讀到的值`，受影響列數 0 整筆失敗、什麼都不寫。後者沿用 `ACCOUNT_CURRENT_PASSWORD_INVALID`（`400`，憑證在這期間已變，現有密碼不再有效），**缺口**：api-contract 沒有為「憑證在改密碼途中被改」定義專屬錯誤碼與文案；是否需要新碼留給維護者，不自行發明。
 - **[風險] PostgreSQL 兩個並發的通知偏好儲存撞主鍵** → rollback 後重做一次，再撞回 `500`（D7）；接受極少數的 `500`，前端顯示可重試的說明。
 - **[取捨] 完成連結的 `400` 不分原因** → 使用者只看到同一句，除錯靠 server log 的步驟欄位（不含 Email 與 `sub`）；這是 01-04 Q20、Q27 的要求。
 - **[取捨] 通知事件鍵加一個可設定事件會改變 `PUT` 的必要列數** → 屬 BREAKING，照 A10 處理（`api-contract.md` §通知事件鍵）；本 change 不加。
