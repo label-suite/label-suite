@@ -36,6 +36,8 @@ import type {
   PasswordLinkRedemptionRequest,
   PasswordResetAcceptedDataResponse,
   PasswordResetRequest,
+  ProfileDataResponse,
+  ProfileUpdateRequest,
   RefreshRequest,
   RegistrationAcceptedDataResponse,
   RegistrationRequest,
@@ -171,6 +173,182 @@ export function useGetAuthOptions<TData = Awaited<ReturnType<typeof getAuthOptio
 
 
 
+
+/**
+ * Return the caller's own profile; the Email is partly masked.
+ * @summary Get Current Profile
+ */
+export const getCurrentProfile = (
+
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ProfileDataResponse>(
+      {url: `/api/v1/current-profile`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetCurrentProfileQueryKey = () => {
+    return [
+    `/api/v1/current-profile`
+    ] as const;
+    }
+
+
+export const getGetCurrentProfileQueryOptions = <TData = Awaited<ReturnType<typeof getCurrentProfile>>, TError = ErrorType<ErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCurrentProfileQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCurrentProfile>>> = ({ signal }) => getCurrentProfile(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCurrentProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getCurrentProfile>>>
+export type GetCurrentProfileQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return the caller's own profile; the Email is partly masked.
+ * @summary Get Current Profile
+ */
+export function useGetCurrentProfile<TData = Awaited<ReturnType<typeof getCurrentProfile>>, TError = ErrorType<ErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCurrentProfile>>,
+          TError,
+          Awaited<ReturnType<typeof getCurrentProfile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the caller's own profile; the Email is partly masked.
+ * @summary Get Current Profile
+ */
+export function useGetCurrentProfile<TData = Awaited<ReturnType<typeof getCurrentProfile>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCurrentProfile>>,
+          TError,
+          Awaited<ReturnType<typeof getCurrentProfile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the caller's own profile; the Email is partly masked.
+ * @summary Get Current Profile
+ */
+export function useGetCurrentProfile<TData = Awaited<ReturnType<typeof getCurrentProfile>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the caller's own profile; the Email is partly masked.
+ * @summary Get Current Profile
+ */
+export function useGetCurrentProfile<TData = Awaited<ReturnType<typeof getCurrentProfile>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCurrentProfileQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Change the caller's own name and contact info.
+ * @summary Update Current Profile
+ */
+export const updateCurrentProfile = (
+    profileUpdateRequest: BodyType<ProfileUpdateRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ProfileDataResponse>(
+      {url: `/api/v1/current-profile`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: profileUpdateRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateCurrentProfileMutationKey = () => ['updateCurrentProfile'] as const;
+
+export const getUpdateCurrentProfileMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCurrentProfile>>, TError,UpdateCurrentProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCurrentProfile>>, TError,UpdateCurrentProfileMutationVariables, TContext> => {
+
+const mutationKey = getUpdateCurrentProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCurrentProfile>>, UpdateCurrentProfileMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateCurrentProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCurrentProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateCurrentProfile>>>
+    export type UpdateCurrentProfileMutationBody = BodyType<ProfileUpdateRequest>
+    export type UpdateCurrentProfileMutationError = ErrorType<ErrorResponse>
+    export type UpdateCurrentProfileMutationVariables = {data: BodyType<ProfileUpdateRequest>}
+
+    /**
+ * Change the caller's own name and contact info.
+ * @summary Update Current Profile
+ */
+export const useUpdateCurrentProfile = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCurrentProfile>>, TError,UpdateCurrentProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateCurrentProfile>>,
+        TError,
+        UpdateCurrentProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateCurrentProfileMutationOptions(options), queryClient);
+    }
 
 /**
  * Sign this device out. Always answers 204 and clears the session cookies.

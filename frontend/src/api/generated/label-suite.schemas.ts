@@ -282,6 +282,57 @@ export interface PasswordResetRequest {
 }
 
 /**
+ * ``data`` of reading or changing the caller's profile.
+ *
+ * Attributes:
+ *     name: The display name, stored trimmed.
+ *     contact_info: The contact info as stored; ``""`` when empty, never ``null``.
+ *     masked_email: The Email with most of its local part hidden (``mask_email``).
+ *     has_password: Whether the account has a local password.
+ *     google_linked: Whether a Google account is linked.
+ *     google_email: The linked Google account's Email as last recorded; ``None`` when
+ *         not linked or not recorded yet.
+ */
+export interface ProfileData {
+  contactInfo: string;
+  googleEmail: string | null;
+  googleLinked: boolean;
+  hasPassword: boolean;
+  maskedEmail: string;
+  name: string;
+}
+
+export interface ProfileDataResponse {
+  code: string;
+  data: ProfileData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * Changing the caller's name and contact info; both are always sent.
+ *
+ * Any other field, such as ``email``, ``role`` or ``isActive``, fails with
+ * ``extra_forbidden``, so nothing else about the account can change here.
+ *
+ * Attributes:
+ *     name: ``DisplayName``: 1 to 100 characters once trimmed; stored trimmed.
+ *     contact_info: 0 to 255 characters, stored as typed: not trimmed, no format
+ *         check (spec 01-04 Q4).
+ */
+export interface ProfileUpdateRequest {
+  /** @maxLength 255 */
+  contactInfo: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+}
+
+/**
  * The body of a refresh: always the empty object ``{}``.
  */
 export interface RefreshRequest { [key: string]: never }

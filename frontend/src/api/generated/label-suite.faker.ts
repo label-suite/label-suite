@@ -18,12 +18,17 @@ import type {
   PasswordLinkCheckDataResponse,
   PasswordLinkRedemptionDataResponse,
   PasswordResetAcceptedDataResponse,
+  ProfileDataResponse,
   RegistrationAcceptedDataResponse,
   SessionDataResponse
 } from './label-suite.schemas';
 
 
 export const getGetAuthOptionsResponseMock = (overrideResponse: Partial<Extract<LoginOptionsDataResponse, object>> = {}): LoginOptionsDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {googleEnabled: faker.datatype.boolean(), selfRegistrationEnabled: faker.datatype.boolean()}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getGetCurrentProfileResponseMock = (overrideResponse: Partial<Extract<ProfileDataResponse, object>> = {}): ProfileDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {contactInfo: faker.string.alpha({length: {min: 10, max: 20}}), googleEmail: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), googleLinked: faker.datatype.boolean(), hasPassword: faker.datatype.boolean(), maskedEmail: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getUpdateCurrentProfileResponseMock = (overrideResponse: Partial<Extract<ProfileDataResponse, object>> = {}): ProfileDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {contactInfo: faker.string.alpha({length: {min: 10, max: 20}}), googleEmail: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), googleLinked: faker.datatype.boolean(), hasPassword: faker.datatype.boolean(), maskedEmail: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getGetCurrentSessionResponseMock = (overrideResponse: Partial<Extract<SessionDataResponse, object>> = {}): SessionDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {user: {email: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(['user','super_admin'] as const)}}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 

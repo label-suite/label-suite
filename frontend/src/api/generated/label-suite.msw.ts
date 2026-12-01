@@ -24,9 +24,11 @@ import {
   getCreateSessionRefreshResponseMock,
   getCreateSessionResponseMock,
   getGetAuthOptionsResponseMock,
+  getGetCurrentProfileResponseMock,
   getGetCurrentSessionResponseMock,
   getGetGoogleAuthorizationResponseMock,
-  getGetHealthResponseMock
+  getGetHealthResponseMock,
+  getUpdateCurrentProfileResponseMock
 } from './label-suite.faker.ts';
 
 import type {
@@ -41,6 +43,8 @@ import type {
   PasswordLinkRedemptionRequest,
   PasswordResetAcceptedDataResponse,
   PasswordResetRequest,
+  ProfileDataResponse,
+  ProfileUpdateRequest,
   RefreshRequest,
   RegistrationAcceptedDataResponse,
   RegistrationRequest,
@@ -48,7 +52,7 @@ import type {
   SessionDataResponse
 } from './label-suite.schemas';
 
-export { getGetAuthOptionsResponseMock, getGetCurrentSessionResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock } from './label-suite.faker.ts';
+export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentSessionResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock } from './label-suite.faker.ts';
 
 
 export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<LoginOptionsDataResponse> | LoginOptionsDataResponse), options?: RequestHandlerOptions) => {
@@ -58,6 +62,30 @@ export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsData
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getGetAuthOptionsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetCurrentProfileMockHandler = (overrideResponse?: ProfileDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ProfileDataResponse> | ProfileDataResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/current-profile', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetCurrentProfileResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateCurrentProfileMockHandler = (overrideResponse?: ProfileDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, ProfileUpdateRequest>>[0]) => Promise<ProfileDataResponse> | ProfileDataResponse), options?: RequestHandlerOptions) => {
+  return http.patch<PathParams, ProfileUpdateRequest>('*/api/v1/current-profile', async (info: Parameters<HttpResponseResolver<PathParams, ProfileUpdateRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateCurrentProfileResponseMock(),
       { status: 200
       })
   }, options)
@@ -206,6 +234,8 @@ export const getCreateSessionMockHandler = (overrideResponse?: SessionDataRespon
 }
 export const getLabelSuiteAPIMock = () => [
   getGetAuthOptionsMockHandler(),
+  getGetCurrentProfileMockHandler(),
+  getUpdateCurrentProfileMockHandler(),
   getDeleteCurrentSessionMockHandler(),
   getGetCurrentSessionMockHandler(),
   getGetGoogleAuthorizationMockHandler(),
