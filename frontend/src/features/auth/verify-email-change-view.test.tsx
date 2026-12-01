@@ -163,6 +163,42 @@ describe("點有效的驗證連結換成新 Email", () => {
     expect(router.state.location.pathname).toBe("/previous");
   });
 
+  it("[01-04-S76] 換 Email 驗證成功後這一台回到登入頁: a session check answered before the change does not keep this device signed in", async () => {
+    // The page's own session check is still in flight when the 204 arrives;
+    // the backend answered it before the change, so it says "signed in".
+    let releaseEarlyCheck: () => void = () => undefined;
+    const earlyCheckAnswered = new Promise<void>((resolve) => {
+      releaseEarlyCheck = resolve;
+    });
+    let markEarlyCheckStarted: () => void = () => undefined;
+    const earlyCheckStarted = new Promise<void>((resolve) => {
+      markEarlyCheckStarted = resolve;
+    });
+    let sessionChecks = 0;
+    server.use(
+      http.get(CURRENT_SESSION_URL, async () => {
+        sessionChecks += 1;
+        markEarlyCheckStarted();
+        await earlyCheckAnswered;
+        return HttpResponse.json(sessionBody(SPEC_MEMBER));
+      }),
+    );
+    answerVerifications(async () => {
+      await earlyCheckStarted;
+      server.use(...signedOutHandlers());
+      releaseEarlyCheck();
+      return new HttpResponse(null, { status: 204 });
+    });
+    const client = createQueryClient();
+
+    renderLanding(`${PATH}#token=${LINK_VALUE}`, client);
+
+    expect(await screen.findByText("sign-in page /account/login")).toBeInTheDocument();
+    const signedOut: SessionState = { kind: "signedOut", notice: null };
+    expect(client.getQueryData(sessionQueryKey)).toEqual(signedOut);
+    expect(sessionChecks).toBe(1);
+  });
+
   it("checks the link once under StrictMode and shows the skeleton with the fixed title meanwhile", async () => {
     const verifications = answerVerifications(never);
 

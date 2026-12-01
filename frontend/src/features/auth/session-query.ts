@@ -98,10 +98,14 @@ export function useCachedSessionState(): SessionState | undefined {
 }
 
 /**
- * Asks the backend again after a sign-in and resolves once the cache holds
- * the answer; the guards then move the page on their own.
+ * Asks the backend again after a sign-in, or after anything else that changed
+ * the session, and resolves once the cache holds the answer; the guards then
+ * move the page on their own. A check already in flight is cancelled first:
+ * the backend may have answered it before the change, and joining it would
+ * keep that stale answer.
  */
-export function reloadSessionState(queryClient: QueryClient): Promise<SessionState> {
+export async function reloadSessionState(queryClient: QueryClient): Promise<SessionState> {
+  await queryClient.cancelQueries({ queryKey: sessionQueryKey, exact: true });
   return queryClient.query({ ...sessionQueryOptions(), staleTime: 0 });
 }
 
