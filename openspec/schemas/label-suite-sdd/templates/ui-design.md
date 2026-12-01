@@ -53,7 +53,7 @@ PageName
      原型視圖寫 design/system/handoff/manifest.json 的視圖 ID（例 account/profile、account/profile#sim-no-mail），沒有 ID 時寫 HTML 路徑與重現方式；
      來源是 Ready gate 核可的 artifact 時，寫 artifact 連結與核可的 issue 留言。
      與原型不同、但已核可的地方寫在「已核可例外」，附依據（design-gaps.md 的條目、clarification 的決議、核可的 artifact）；沒有就寫「無」。
-     沒有 UI 變更時刪掉這一節。 -->
+     沒有 UI 變更時，依 openspec/config.yaml 的 rules.ui-design，整份檔案只寫單行「本次無 UI 變更」，不寫這一節。 -->
 
 | 區塊 | 視窗寬度 | 原型視圖 | 畫面狀態 | 可驗證的預期 | 已核可例外 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
