@@ -78,8 +78,9 @@ test.describe("元件展示頁的無權限與找不到", () => {
     await page.goto("/dev/gallery#blocked");
 
     const nav = page.getByRole("navigation", { name: "元件目錄" });
-    // One link per gallery section (variant-catalog gallerySections); #popover and #toast made it 14.
-    await expect(nav.getByRole("link")).toHaveCount(14);
+    // One link per gallery section (variant-catalog gallerySections); #popover and #toast made
+    // it 14, #switch (profile-settings task 8.2) 15.
+    await expect(nav.getByRole("link")).toHaveCount(15);
     const link = nav.getByRole("link", { name: SECTION_NAME, exact: true });
     await expect(link).toHaveAttribute("href", "#blocked");
     await expect(link).toHaveAttribute("aria-current", "location");
