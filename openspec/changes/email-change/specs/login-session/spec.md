@@ -71,5 +71,5 @@
 #### Scenario: 撤銷登入狀態失敗時換 Email 整件事回到原狀
 
 - **WHEN** 帳號在兩台裝置登入著、有一條還沒用的重設連結與一筆待驗證的 Email 變更，點連結時讓所有登入狀態失效那一步失敗
-- **THEN** 驗證請求回覆 `5xx`，帳號 Email 沒換，兩台的 `GET /api/v1/current-session` 都回覆 `200`，那條重設連結的檢查回覆 `200`
+- **THEN** 換 Email 沒有完成：以原本的 Email 與密碼登入回覆 `201`、以新 Email 登入回覆 `401 ACCOUNT_INVALID_CREDENTIALS`，兩台的 `GET /api/v1/current-session` 都回覆 `200`，那條重設連結的檢查回覆 `200`，`GET /api/v1/current-profile` 的 `data.pendingEmailChange` 仍是那一筆
 - **AND** 之後用同一個驗證連結再送一次，回覆 `204`，Email 換成新的

@@ -59,7 +59,7 @@
 ## 引用的需求來源
 
 - `docs/specs/00-prd.mdx` §角色清單、§權限矩陣「01 帳號」（平台成員與系統管理員皆 `R/E (o)`）、§範圍內「帳號」、§系統情境（Resend 列）、§模組依賴（06 → 01）
-- 規格 01-04 個人設定：§業務流程「送出新的 Email」「用驗證連結換掉 Email」；§規格 › 換 Email 第 1–17 條與條下的註；§個人資料 第 1 條；§密碼設定 第 11 條；§不同螢幕寬度的呈現 第 3 條；§資料欄位「Email」「待驗證的 Email」；§卡控機制、§邊界情況 中換 Email 的列；§驗收標準（上列 63 列）；§已確認決議 Q9、Q11、Q12、Q19、Q21–Q24、Q29–Q34、Q36、Q38、Q41–Q51
+- 規格 01-04 個人設定：§業務流程「送出新的 Email」「用驗證連結換掉 Email」；§規格 › 換 Email 第 1–17 條與條下的註；§個人資料 第 1 條；§密碼設定 第 11 條；§不同螢幕寬度的呈現 第 3 條；§資料欄位「Email」「待驗證的 Email」；§卡控機制、§邊界情況 中換 Email 的列；§驗收標準（本次範圍 64 列中屬 01-04 的 63 列，另一列是 01-03-S54）；§已確認決議 Q9、Q11、Q12、Q19、Q21–Q24、Q29–Q34、Q36、Q38、Q41–Q51
 - 規格 01-05 登入狀態與安全：§四種改動讓所有裝置重新登入、§這些改動要麼全部生效、§不能通行的登入狀態不說明原因（Q4、Q19）、§Email 的識別規則（Q14）；`01-05-S15`
 - 規格 01-03 用一次性連結設定密碼：§連結無法使用 第 2–5 條、§設定新密碼 第 16 條、§已確認決議 Q2、Q7、Q18；`01-03-S54`
 - 規格 01-02 註冊：§註冊成功 第 3、7–9 條；§已確認決議 Q15、Q16、Q21
@@ -74,6 +74,7 @@
 - **後端**（`backend/app/modules/account/`）：三個新端點 `createEmailChange`（`POST /api/v1/email-changes`，`201`）、`createEmailChangeResend`（`POST /api/v1/email-change-resends`，`201`）、`createEmailChangeVerification`（`POST /api/v1/email-change-verifications`，`204`）；`ProfileData` 多兩欄；`updateCurrentPassword`、`createPasswordLinkRedemption`、`createGoogleLink`、`createGoogleSession`（自動連結那一支）多一步取消；六個新錯誤碼；`core` 的衍生金鑰多一把、CSRF 放行清單多一條；換 Email 次數沿用既有 Redis store（database 2），不新增環境變數。
 - **資料庫**：新表 `account_email_change_request`（以帳號為主鍵、只留目前那一列），一支可逆的 Alembic migration，SQLite 與 PostgreSQL 都要 up → down → up；`users` 不改。
 - **背景工作**：新增每日工作 `purge_email_change_requests`。
+- **測試設施**：`backend/tests/conftest.py` 的測試預設 `redis_url` 改成關閉的埠，`e2e/playwright.config.ts` 自起的後端帶關閉埠的 `REDIS_URL`；兩者原本都會退回這台機器正式用途的 `localhost:6379`，本次的換 Email 計數會走到那條路，依 ADR-001 D2 在本次一併修正。
 - **前端**：`/account/profile` 的 Email 列、兩個同路由內的畫面狀態與待驗證提示（`features/account-profile/`）；新路由 `/account/verify-email-change`（`features/auth/`、`pages/account-verify-email-change/`）；`profile`、`auth` 兩個語言檔；`frontend/src/api/` 重新產生；三顆主按鈕靠右；`mutator.test.ts`。
-- **契約與常駐文件**：`backend/openapi.json` 重新匯出；`backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`、`data-table-dictionary.mdx`、`database-schema.er.json` 已在規劃階段改好，實作時依實作校正；`frontend-routes.mdx` 尚未改，由實作前端路由的人補。
+- **契約與常駐文件**：`backend/openapi.json` 重新匯出；`backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`、`data-table-dictionary.mdx`、`database-schema.er.json` 、`frontend-routes.mdx` 已在規劃階段改好，實作時依實作校正。
 - **後續依賴**：#728 要在改 Email 與停用的交易內呼叫取消；之後做匿名化的 change 要刪這張表的列；規格 01-01 要補自動連結取消的條文。

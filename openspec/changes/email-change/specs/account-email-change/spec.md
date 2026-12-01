@@ -145,6 +145,11 @@
 - **WHEN** 同一個帳號這一小時送出 5 次都回覆 `409 ACCOUNT_EMAIL_IN_USE`，第 6 次送出合法且沒被使用的新 Email
 - **THEN** 第 6 次回覆 `429 ACCOUNT_EMAIL_CHANGE_LIMITED`
 
+#### Scenario: 冷卻被擋的重新寄送不計入次數
+
+- **WHEN** 這個帳號這一小時已送出新 Email 4 次，剛寄出不到 60 秒時又送出 3 次 `POST /api/v1/email-change-resends`（都回覆 `429 ACCOUNT_EMAIL_CHANGE_COOLDOWN`），過了 60 秒再重新寄送一次
+- **THEN** 最後一次回覆 `201`，寄出新的驗證信
+
 #### Scenario: 現有密碼錯不計入換 Email 次數
 
 - **WHEN** 同一個帳號這一小時以錯的現有密碼送出 5 次（都回覆 `400`），再以正確的現有密碼送出合法的新 Email
