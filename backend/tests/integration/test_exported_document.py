@@ -132,7 +132,11 @@ def test_the_password_link_operations_follow_the_contract(
     assert "201" not in operation["responses"]
 
 
-def test_the_api_has_thirteen_operations(exported: dict[str, Any]) -> None:
+OPERATION_COUNT = 20
+"""Health, the twelve sign-in and account-flow operations, and the profile settings so far."""
+
+
+def test_the_api_has_the_expected_number_of_operations(exported: dict[str, Any]) -> None:
     operations = [
         operation
         for item in exported["paths"].values()
@@ -140,5 +144,5 @@ def test_the_api_has_thirteen_operations(exported: dict[str, Any]) -> None:
         if isinstance(operation, dict) and "operationId" in operation
     ]
 
-    assert len(operations) == 13
-    assert len({operation["operationId"] for operation in operations}) == 13
+    assert len(operations) == OPERATION_COUNT
+    assert len({operation["operationId"] for operation in operations}) == OPERATION_COUNT

@@ -1,11 +1,12 @@
-"""Reads and adds ``users`` rows (backend-agent-rules B1, B5)."""
+"""Reads, adds and conditionally updates ``users`` rows (backend-agent-rules B1, B5)."""
 
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import User
+from app.modules.account.repository.results import rowcount
 
 __all__ = [
     "UserRepository",
@@ -45,6 +46,74 @@ class UserRepository:
         """Return how many accounts exist."""
         result = await self._session.execute(select(func.count()).select_from(User))
         return int(result.scalar_one())
+
+    async def set_password_if_unchanged(
+        self,
+        user_id: uuid.UUID,
+        *,
+        credential_version: int,
+        current_hash: str | None,
+        new_hash: str,
+    ) -> bool:
+        """Store ``new_hash`` unless the account changed since it was read.
+
+        One conditional ``UPDATE``: it only matches while ``credential_version`` and the
+        password hash still equal what the caller read (``IS NULL`` when there was no
+        local password), so of two concurrent changes only the first one writes.
+
+        Returns:
+            Whether the row was updated.
+        """
+        same_hash = (
+            User.hashed_password.is_(None)
+            if current_hash is None
+            else User.hashed_password == current_hash
+        )
+        result = await self._session.execute(
+            update(User)
+            .where(User.id == user_id, User.credential_version == credential_version, same_hash)
+            .values(hashed_password=new_hash)
+            .execution_options(synchronize_session=False)
+        )
+        return rowcount(result) == 1
+
+    async def link_google_if_unchanged(
+        self,
+        user_id: uuid.UUID,
+        *,
+        credential_version: int,
+        subject: str,
+        google_email: str | None,
+    ) -> bool:
+        """Link the Google account unless the account changed since it was read.
+
+        One conditional ``UPDATE`` that stores ``subject`` and ``google_email``, clears
+        the local password and raises the credential version; it only matches while the
+        account has no Google link and ``credential_version`` still equals what the
+        caller read.
+
+        Returns:
+            Whether the row was updated.
+
+        Raises:
+            sqlalchemy.exc.IntegrityError: ``subject`` is linked to another account.
+        """
+        result = await self._session.execute(
+            update(User)
+            .where(
+                User.id == user_id,
+                User.google_subject.is_(None),
+                User.credential_version == credential_version,
+            )
+            .values(
+                google_subject=subject,
+                google_email=google_email,
+                hashed_password=None,
+                credential_version=User.credential_version + 1,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        return rowcount(result) == 1
 
     def add(self, user: User) -> None:
         """Stage a new account for insertion at the next flush."""

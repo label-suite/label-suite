@@ -16,6 +16,7 @@ const LINKS = [
   ["Button", "#button"],
   ["Input", "#input"],
   ["Label", "#label"],
+  ["Switch", "#switch"],
   ["Badge", "#badge"],
   ["Alert", "#alert"],
   ["Card", "#card"],
@@ -62,7 +63,7 @@ afterEach(() => {
 });
 
 describe("gallery nav", () => {
-  it("is a nav named 元件目錄 with the eyebrow and fourteen section links", () => {
+  it("is a nav named 元件目錄 with the eyebrow and fifteen section links", () => {
     openAt("/dev/gallery");
 
     const nav = screen.getByRole("navigation", { name: "元件目錄" });
@@ -80,13 +81,13 @@ describe("gallery nav", () => {
 
     expect(screen.getByRole("link", { name: "Badge" })).toHaveAttribute("aria-current");
     expect(currentLinks()).toEqual(["Badge"]);
-    expect(navLinks()).toHaveLength(14);
+    expect(navLinks()).toHaveLength(15);
   });
 
   it("marks the 無權限與找不到 link at #blocked, and it points at the section of that name", () => {
     openAt("/dev/gallery#blocked");
 
-    expect(navLinks()).toHaveLength(14);
+    expect(navLinks()).toHaveLength(15);
     expect(currentLinks()).toEqual(["無權限與找不到"]);
     const target = document.getElementById("blocked");
     expect(target?.tagName).toBe("SECTION");
@@ -96,7 +97,7 @@ describe("gallery nav", () => {
   it("marks the Metric link at #metric, between Card and Separator, pointing at that section", () => {
     openAt("/dev/gallery#metric");
 
-    expect(navLinks()).toHaveLength(14);
+    expect(navLinks()).toHaveLength(15);
     expect(currentLinks()).toEqual(["Metric"]);
     const names = navLinks().map((link) => link.textContent);
     expect(names.indexOf("Metric")).toBe(names.indexOf("Card") + 1);
@@ -112,7 +113,7 @@ describe("gallery nav", () => {
       const id = name.toLowerCase();
       openAt(`/dev/gallery#${id}`);
 
-      expect(navLinks()).toHaveLength(14);
+      expect(navLinks()).toHaveLength(15);
       expect(currentLinks()).toEqual([name]);
       const names = navLinks().map((link) => link.textContent);
       expect(names.slice(names.indexOf("Dialog"), names.indexOf("Skeleton · Empty") + 1)).toEqual([

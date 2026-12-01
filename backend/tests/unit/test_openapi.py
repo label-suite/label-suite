@@ -230,6 +230,22 @@ def test_an_included_route_without_a_return_annotation_fails_create_app(
         create_app(make_test_settings(tmp_path))
 
 
+def test_a_whole_set_of_preferences_keeps_its_plural_name() -> None:
+    router = APIRouter()
+
+    @router.get("/notification-preferences")
+    def read() -> ApiResponse[Task]: ...
+
+    @router.put("/notification-preferences")
+    def replace(body: TaskBody) -> ApiResponse[Task]: ...
+
+    operations = _operations(_bare_app(router).openapi())
+
+    path = "/api/v1/notification-preferences"
+    assert operations[("GET", path)]["operationId"] == "getNotificationPreferences"
+    assert operations[("PUT", path)]["operationId"] == "updateNotificationPreferences"
+
+
 def test_put_is_an_update_too() -> None:
     router = APIRouter()
 
@@ -246,6 +262,7 @@ def test_put_is_an_update_too() -> None:
     [
         ("health", "health"),
         ("options", "options"),
+        ("preferences", "preferences"),
         ("statuses", "status"),
         ("buses", "bus"),
         ("access", "access"),
@@ -433,6 +450,13 @@ ACCOUNT_OPERATION_IDS = {
     ("POST", "/api/v1/password-reset-requests"): "createPasswordResetRequest",
     ("POST", "/api/v1/password-link-checks"): "createPasswordLinkCheck",
     ("POST", "/api/v1/password-link-redemptions"): "createPasswordLinkRedemption",
+    ("GET", "/api/v1/current-profile"): "getCurrentProfile",
+    ("PATCH", "/api/v1/current-profile"): "updateCurrentProfile",
+    ("PUT", "/api/v1/current-password"): "updateCurrentPassword",
+    ("GET", "/api/v1/notification-preferences"): "getNotificationPreferences",
+    ("PUT", "/api/v1/notification-preferences"): "updateNotificationPreferences",
+    ("POST", "/api/v1/google-link-authorizations"): "createGoogleLinkAuthorization",
+    ("POST", "/api/v1/google-links"): "createGoogleLink",
 }
 
 

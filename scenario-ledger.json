@@ -309,34 +309,434 @@
       "note": "Triggered from spec 06-01 (an admin changing the Email signs out every device); never in #726 scope and handed to #728."
     },
     {
-      "id": "01-05-S13",
+      "id": "01-05-S15",
       "status": "moved",
-      "issue": 727,
-      "note": "Triggered from spec 01-04 (changing the password keeps the current device); never in #726 scope and handed to #727."
+      "issue": 868,
+      "note": "Triggered from spec 01-04 (a verified Email change signs out every device); never in #726 scope, handed to #727 and taken over by #868 when #727 was split."
+    },
+    {
+      "id": "01-04-S01",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because the five section titles in order are seen on the page component test; the API tests only check the profile data behind it."
+    },
+    {
+      "id": "01-04-S02",
+      "owner": "e2e",
+      "note": "Several layers carry this ID; e2e owns it because being taken to the sign-in page with history replaced is a browser journey; the API test only checks the 401."
+    },
+    {
+      "id": "01-04-S04",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because the absence of role and status controls is checked on the page component; the API test checks the refused fields."
+    },
+    {
+      "id": "01-04-S05",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because the success message and the sidebar name changing without a reload are checked in the profile component test."
+    },
+    {
+      "id": "01-04-S06",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because the Then is that nothing is sent, which only the frontend component test can observe; the API 422 is a backstop."
+    },
+    {
+      "id": "01-04-S07",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because the saved message after changing the contact info is checked in the profile component test."
+    },
+    {
+      "id": "01-04-S08",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because saving an empty contact info without an error is checked in the profile component test."
+    },
+    {
+      "id": "01-04-S10",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because the length message and no request are checked in the profile component test; the API 422 is a backstop."
+    },
+    {
+      "id": "01-04-S37",
+      "owner": "e2e",
+      "note": "Several layers carry this ID; e2e owns it because this device staying signed in while the other one is sent to sign in needs two real browser contexts."
+    },
+    {
+      "id": "01-04-S38",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because the wrong-password message under the field is checked in the password section component test; the API test checks the 400 and the kept hash."
+    },
+    {
+      "id": "01-04-S39",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because five identical answers and an unlocked sign-in are verified in the API integration test, which also runs the real lockout."
+    },
+    {
+      "id": "01-04-S41",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because the rule message and no request are checked in the password section component test; the API 422 is a backstop."
+    },
+    {
+      "id": "01-04-S43",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because setting a first password and then signing in with it runs end to end in the API integration test."
+    },
+    {
+      "id": "01-04-S49",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because all twelve switches on for a never-saved account are checked in the notification component test over the real defaults."
+    },
+    {
+      "id": "01-04-S50",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because six rows with their trigger texts and two switches are seen in the notification component test; the unit test only checks the registry."
+    },
+    {
+      "id": "01-04-S51",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because the saved message without leaving the page is checked in the notification component test."
+    },
+    {
+      "id": "01-04-S52",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because another device reading the same switches is verified in the API integration test with two sessions."
+    },
+    {
+      "id": "01-04-S55",
+      "owner": "e2e",
+      "note": "Several layers carry this ID; e2e owns it because keeping the language across a real page change and reload is a browser journey."
+    },
+    {
+      "id": "01-04-S60",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because the length message and no request are checked in the profile component test; the API 422 is a backstop."
+    },
+    {
+      "id": "01-04-S61",
+      "owner": "e2e",
+      "note": "Several layers carry this ID; e2e owns it because following the operating-system colour scheme is observed in a real browser with an emulated preference."
+    },
+    {
+      "id": "01-04-S64",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because showing the linked Google Email with no unlink control is checked in the Google section component test."
+    },
+    {
+      "id": "01-04-S66",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because returning to the profile with the not-linked banner is checked in the callback and Google section component tests."
+    },
+    {
+      "id": "01-04-S69",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because the same failure for a Google account linked elsewhere, with both accounts unchanged, is verified in the API integration test."
+    },
+    {
+      "id": "01-04-S72",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because showing only linked with no Email row is checked in the Google section component test."
+    },
+    {
+      "id": "01-04-S77",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because going to the sign-in page with no message after a 204 is checked in the callback page component test."
+    },
+    {
+      "id": "01-04-S90",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because saving an email switch with no mail service is verified in the API integration test on the app without mail."
+    },
+    {
+      "id": "01-04-S93",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because one request with the typed password and the full-page navigation are checked in the Google section component test."
+    },
+    {
+      "id": "01-04-S94",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because the wrong-password message on the confirm step is checked in the Google section component test; the API test checks the 400."
+    },
+    {
+      "id": "01-04-S97",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because six wrong changes plus four wrong link starts blocking both steps is verified in the API integration test."
+    },
+    {
+      "id": "01-04-S98",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because the limit message on the Google confirm step is checked in the Google section component test; the API test checks the 429."
+    },
+    {
+      "id": "01-04-S99",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because another device changing the password while one session is limited is verified in the API integration test."
+    },
+    {
+      "id": "01-04-S101",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because a right answer resetting the count is verified in the API integration test over the real attempt store."
+    },
+    {
+      "id": "01-04-S102",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because the count starting again after thirty minutes is verified in the API integration test with the fake clock."
+    },
+    {
+      "id": "01-04-S104",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because the not-responding message with the form kept is checked in the password section and callback component tests."
+    },
+    {
+      "id": "01-05-S13",
+      "owner": "e2e",
+      "note": "Several layers carry this ID; e2e owns it because this device staying signed in after a password change while the other one is not needs two real browser contexts."
     },
     {
       "id": "01-05-S14",
-      "status": "moved",
-      "issue": 727,
-      "note": "Triggered from spec 01-04 (after a password change other devices cannot refresh); never in #726 scope and handed to #727."
-    },
-    {
-      "id": "01-05-S15",
-      "status": "moved",
-      "issue": 727,
-      "note": "Triggered from spec 01-04 (a verified Email change signs out every device); never in #726 scope and handed to #727."
+      "owner": "e2e",
+      "note": "Several layers carry this ID; e2e owns it because the other device being sent back to sign in after its refresh fails is a browser journey."
     },
     {
       "id": "01-05-S19",
-      "status": "moved",
-      "issue": 727,
-      "note": "Triggered from spec 01-04 (linking Google signs out every device); never in #726 scope and handed to #727."
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because every device losing its session after a link is verified in the API integration test with two devices."
     },
     {
-      "id": "01-05-S21",
+      "id": "02-01-S83",
+      "owner": "e2e",
+      "note": "Several layers carry this ID; e2e owns it because keeping the language across a real page change is a browser journey."
+    },
+    {
+      "id": "01-04-S17",
       "status": "moved",
-      "issue": 727,
-      "note": "Triggered from spec 01-04 (a change that fails midway rolls everything back); never in #726 scope and handed to #727."
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S18",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S19",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S20",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S21",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S22",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S23",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S24",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S25",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S26",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S27",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S28",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S29",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S30",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S31",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S32",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S33",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S34",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S35",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S36",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S73",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S76",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S78",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S79",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S80",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S81",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S82",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S83",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S84",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S87",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S89",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S91",
+      "status": "moved",
+      "issue": 868,
+      "note": "Changing the Email from the profile was split out of #867 and is delivered by #868."
+    },
+    {
+      "id": "01-04-S11",
+      "status": "moved",
+      "issue": 866,
+      "note": "The profile avatar was split out of #867 and is delivered by #866."
+    },
+    {
+      "id": "01-04-S12",
+      "status": "moved",
+      "issue": 866,
+      "note": "The profile avatar was split out of #867 and is delivered by #866."
+    },
+    {
+      "id": "01-04-S13",
+      "status": "moved",
+      "issue": 866,
+      "note": "The profile avatar was split out of #867 and is delivered by #866."
+    },
+    {
+      "id": "01-04-S14",
+      "status": "moved",
+      "issue": 866,
+      "note": "The profile avatar was split out of #867 and is delivered by #866."
+    },
+    {
+      "id": "01-04-S15",
+      "status": "moved",
+      "issue": 866,
+      "note": "The profile avatar was split out of #867 and is delivered by #866."
+    },
+    {
+      "id": "01-04-S16",
+      "status": "moved",
+      "issue": 866,
+      "note": "The profile avatar was split out of #867 and is delivered by #866."
+    },
+    {
+      "id": "01-04-S62",
+      "status": "moved",
+      "issue": 866,
+      "note": "The profile avatar was split out of #867 and is delivered by #866."
     }
   ]
 }

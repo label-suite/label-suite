@@ -1,4 +1,7 @@
-"""The Google sign-in flow expiry follows the injected clock (spec ``account-login``)."""
+"""The Google sign-in flow expiry follows the injected clock (spec ``account-login``).
+
+The clock belongs to ``GoogleOidcFlow``, which ``GoogleLoginService`` uses for sign-in.
+"""
 
 import json
 import secrets
@@ -13,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.cookies import OIDC_FLOW_MAX_AGE
 from app.core.tokens import TokenKeys, sign_payload, verify_payload
-from app.modules.account.service import GoogleFlowInvalidError, GoogleLoginService
+from app.modules.account.service import GoogleFlowInvalidError, GoogleLoginService, GoogleOidcFlow
 from app.modules.account.service.session import SessionService, SourceInfo
 from tests.conftest import TEST_AUTH_SECRET, make_test_settings
 from tests.support.google_oidc import CLIENT_ID, REDIRECT_URI
@@ -27,7 +30,7 @@ def _at(seconds_after: int) -> datetime:
     return datetime.fromtimestamp(ISSUED_S + seconds_after + 0.1, tz=UTC)
 
 
-def _service(tmp_path: Path, now: datetime, *, google: bool = False) -> GoogleLoginService:
+def _flow(tmp_path: Path, now: datetime, *, google: bool = False) -> GoogleOidcFlow:
     settings = make_test_settings(tmp_path)
     if google:
         settings = Settings.model_validate(
@@ -39,14 +42,13 @@ def _service(tmp_path: Path, now: datetime, *, google: bool = False) -> GoogleLo
                 }
             ).model_dump()
         )
+    return GoogleOidcFlow(settings, FLOW_KEY, clock=lambda: now)
+
+
+def _service(tmp_path: Path, now: datetime, *, google: bool = False) -> GoogleLoginService:
     # The database and session service are never reached by these paths.
-    return GoogleLoginService(
-        cast(AsyncSession, None),
-        cast(SessionService, None),
-        settings,
-        FLOW_KEY,
-        clock=lambda: now,
-    )
+    flow = _flow(tmp_path, now, google=google)
+    return GoogleLoginService(cast(AsyncSession, None), cast(SessionService, None), flow)
 
 
 def _cookie(exp: int) -> str:
@@ -57,7 +59,7 @@ def _cookie(exp: int) -> str:
 def test_a_flow_issued_at_t_is_readable_one_second_before_it_expires(tmp_path: Path) -> None:
     cookie = _cookie(ISSUED_S + OIDC_FLOW_MAX_AGE)
 
-    flow = _service(tmp_path, _at(OIDC_FLOW_MAX_AGE - 1))._read_flow(cookie, "s")
+    flow = _flow(tmp_path, _at(OIDC_FLOW_MAX_AGE - 1)).read(cookie, "s", "login")
 
     assert flow.state == "s"
 
@@ -67,7 +69,7 @@ def test_a_flow_is_invalid_at_and_after_its_expiry(tmp_path: Path, after: int) -
     cookie = _cookie(ISSUED_S + OIDC_FLOW_MAX_AGE)
 
     with pytest.raises(GoogleFlowInvalidError):
-        _service(tmp_path, _at(after))._read_flow(cookie, "s")
+        _flow(tmp_path, _at(after)).read(cookie, "s", "login")
 
 
 async def test_begin_signs_an_expiry_from_the_injected_clock(tmp_path: Path) -> None:

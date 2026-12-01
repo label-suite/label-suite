@@ -1,0 +1,104 @@
+import { useId } from "react";
+import { useTranslation } from "react-i18next";
+
+import type { ProfileData } from "@/api/generated/label-suite.schemas";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { characterCount } from "@/lib/password-policy";
+
+import { AvatarSlot } from "./avatar-slot";
+import { EmailRow } from "./email-row";
+import { FieldMessage } from "./field-message";
+import type { AccountName, Notify } from "./notice";
+import { ProfileSectionCard } from "./profile-section-card";
+import { SubmitButton } from "./submit-button";
+import { useProfileInfoForm } from "./use-profile-info-form";
+
+/** Props of {@link ProfileInfoSection}. */
+export interface ProfileInfoSectionProps {
+  /** The stored profile the fields start from. */
+  profile: ProfileData;
+  /** The signed-in account, for the avatar initials. */
+  account: AccountName;
+  /** Shows a toast in the shell. */
+  notify: Notify;
+}
+
+/**
+ * The profile section (ui-design.md §元件樹 ProfileInfoSection): the avatar
+ * position, the required name, the contact with its live count, the masked
+ * read-only Email and Save. Nothing here changes a role, a status or another
+ * account (spec account-profile 「沒有改自己角色、停用自己或動別人帳號的操作」).
+ */
+export function ProfileInfoSection({ profile, account, notify }: ProfileInfoSectionProps) {
+  const { t } = useTranslation("profile");
+  const form = useProfileInfoForm(profile, notify);
+  const ids = { name: useId(), contact: useId(), hint: useId(), count: useId(), alert: useId() };
+  const nameError = form.errors.name === undefined ? undefined : t(form.errors.name);
+  const contactError = form.errors.contact === undefined ? undefined : t(form.errors.contact);
+
+  return (
+    <ProfileSectionCard id="profile-section" title={t("info.title")} description={t("info.desc")}>
+      <form noValidate onSubmit={form.submit} className="flex flex-col gap-(--space-md)">
+        <AvatarSlot account={account} />
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={ids.name}>
+            {t("info.name")}
+            <span aria-hidden="true" className="text-error">
+              {" *"}
+            </span>
+          </Label>
+          <Input
+            ref={form.nameRef}
+            id={ids.name}
+            autoComplete="name"
+            value={form.name}
+            disabled={form.submitting}
+            aria-required="true"
+            aria-invalid={nameError === undefined ? undefined : true}
+            aria-describedby={nameError === undefined ? undefined : `${ids.name}-error`}
+            onChange={(event) => {
+              form.changeName(event.target.value);
+            }}
+          />
+          <FieldMessage id={`${ids.name}-error`} message={nameError} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={ids.contact}>{t("info.contact")}</Label>
+          <Input
+            ref={form.contactRef}
+            id={ids.contact}
+            value={form.contact}
+            disabled={form.submitting}
+            aria-invalid={contactError === undefined ? undefined : true}
+            aria-describedby={[
+              ids.hint,
+              ids.count,
+              contactError === undefined ? "" : `${ids.contact}-error`,
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            onChange={(event) => {
+              form.changeContact(event.target.value);
+            }}
+          />
+          <div className="flex justify-between gap-(--space-sm) text-(length:--text-label) text-muted-foreground">
+            <span id={ids.hint}>{t("info.contactHint")}</span>
+            <span id={ids.count} className="whitespace-nowrap">
+              {t("info.contactCount", { count: characterCount(form.contact) })}
+            </span>
+          </div>
+          <FieldMessage id={`${ids.contact}-error`} message={contactError} />
+        </div>
+        <EmailRow maskedEmail={profile.maskedEmail} />
+        <FieldMessage
+          id={ids.alert}
+          message={form.unavailable ? t("error.unavailable") : undefined}
+        />
+        <div className="flex flex-col md:flex-row">
+          <SubmitButton submitting={form.submitting}>{t("info.save")}</SubmitButton>
+        </div>
+      </form>
+    </ProfileSectionCard>
+  );
+}

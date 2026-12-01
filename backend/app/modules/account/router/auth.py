@@ -1,4 +1,4 @@
-"""Routes of the account module (``api-contract.md`` §端點總覽).
+"""Sign-in, session, registration and password-link routes (``api-contract.md``).
 
 The router turns HTTP into service calls: it builds ``SourceInfo``, sets and clears the
 login cookies through ``SessionCookies`` (the only place that writes cookies), adds

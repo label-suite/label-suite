@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 
 import { BackToLoginLink } from "./back-to-login-link";
 import { FieldError } from "./field-error";
-import { PasswordInput } from "./password-input";
+import { PasswordInput } from "@/components/password-input";
 import { setPasswordErrorKey, type SetPasswordField } from "./set-password-rules";
 import type { SetPasswordCopy } from "./set-password-variant";
 import type { ResetPasswordController } from "./use-reset-password-controller";
@@ -24,8 +24,8 @@ const FIELD_LOOK = {
   newPassword: {
     testId: "new-password",
     label: "resetPassword.newPassword",
-    // Left out: PasswordInput's own 「顯示密碼／隱藏密碼」.
-    toggle: null,
+    // The sign-in page's 「顯示密碼／隱藏密碼」.
+    toggle: { show: "login.showPassword", hide: "login.hidePassword" },
   },
   confirmPassword: {
     testId: "confirm-password",
@@ -119,8 +119,8 @@ function SecretField({ field, inputRef, controller }: SecretFieldProps) {
         placeholder={t("resetPassword.passwordPlaceholder")}
         value={controller.values[field]}
         disabled={controller.submitting}
-        showLabel={look.toggle === null ? undefined : t(look.toggle.show)}
-        hideLabel={look.toggle === null ? undefined : t(look.toggle.hide)}
+        showLabel={t(look.toggle.show)}
+        hideLabel={t(look.toggle.hide)}
         aria-invalid={error === null ? undefined : true}
         aria-describedby={describedBy === "" ? undefined : describedBy}
         onChange={(event) => {

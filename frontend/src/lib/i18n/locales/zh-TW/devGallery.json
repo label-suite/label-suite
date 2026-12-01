@@ -9,6 +9,7 @@
     "button": "Button",
     "input": "Input",
     "label": "Label",
+    "switch": "Switch",
     "badge": "Badge",
     "alert": "Alert",
     "card": "Card",
@@ -43,6 +44,15 @@
     "meta": "以 htmlFor 關聯欄位",
     "field": "電子郵件",
     "placeholder": "name@example.com"
+  },
+  "switch": {
+    "meta": "Space 切換；Tab 時有外框",
+    "states": {
+      "off": "關",
+      "on": "開",
+      "disabled": "停用中",
+      "focus": "焦點外框"
+    }
   },
   "alert": {
     "sample": "{{variant}}：{{message}}",

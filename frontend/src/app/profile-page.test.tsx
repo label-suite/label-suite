@@ -1,0 +1,542 @@
+/**
+ * The profile settings page as the user meets it (spec account-profile
+ * 「個人設定頁依序顯示區塊」「未登入的人開個人設定頁被帶到登入頁」「資料載入中顯示
+ * 五個區塊的骨架」「個人設定頁接上工作頁籤且不回報未儲存」; spec frontend-routing
+ * 「個人設定頁的瀏覽器標題」; profile-settings task 9.1). The real router, the
+ * guards and the signed-in shell are rendered, so the test lives in src/app/
+ * (the only layer that may import the router); MSW answers the endpoints and
+ * only drives the screen states, never the authorisation itself.
+ */
+import type { QueryClient } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { delay, http, HttpResponse } from "msw";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import type { SessionUserData } from "@/api/generated/label-suite.schemas";
+import { clearWorkspaceTabs, dismissToast } from "@/features/app-shell";
+import { LANGUAGE_STORAGE_KEY, initI18n } from "@/lib/i18n";
+import { isRecord } from "@/lib/type-guards";
+import { server } from "@/test/msw-server";
+import {
+  CURRENT_PROFILE_URL,
+  NOTIFICATION_PREFERENCES_URL,
+  SPEC_PROFILE,
+  preferencesBody,
+  preferencesHandler,
+  profileBody,
+  profileErrorResponse,
+  profileHandler,
+} from "@/test/profile-fixtures";
+import {
+  AUTH_OPTIONS_URL,
+  CURRENT_SESSION_URL,
+  SAMPLE_ADMIN,
+  SESSION_REFRESH_URL,
+  SPEC_MEMBER,
+  accountErrorResponse,
+  authOptionsHandler,
+  sessionBody,
+  signedInHandler,
+  signedOutHandlers,
+} from "@/test/session-fixtures";
+
+import { App } from "./app";
+import { createQueryClient } from "./query-client";
+import { createAppRouter, type AppRouter } from "./router";
+
+const PROFILE_PATH = "/account/profile";
+const SECTION_TITLES = ["個人資料", "偏好設定", "密碼設定", "通知設定", "連結 Google 帳號"];
+const UNAVAILABLE = "平台暫時沒有回應，請稍後再試。";
+
+/** A Seeder administrator: the same system role as any administrator. */
+const SEEDER_ADMIN: SessionUserData = {
+  id: "7c3a4e5f-6d7b-4c8a-9e0f-1a2b3c4d5e6f",
+  name: "Seeder Admin",
+  email: "seeder@example.com",
+  role: "super_admin",
+};
+
+let router: AppRouter | undefined;
+/** Unmounts the page the last openAt rendered. */
+let unmountPage: () => void = () => undefined;
+
+/** Opens `path` in a fresh browser tab with a fresh cache, through the real router. */
+function openAt(path: string, client: QueryClient = createQueryClient()): AppRouter {
+  window.history.replaceState(null, "", path);
+  router = createAppRouter();
+  unmountPage = render(<App router={router} queryClient={client} />).unmount;
+  return router;
+}
+
+/**
+ * Closes the open page as a reload would: unmounts it through Testing Library
+ * (so its cleanup still owns the container) and disposes its router.
+ */
+function closePage(): void {
+  unmountPage();
+  router?.dispose();
+}
+
+/** The page's h1, once the page has drawn it. */
+async function pageHeading(name = "個人設定"): Promise<HTMLElement> {
+  return screen.findByRole("heading", { level: 1, name });
+}
+
+/** The shell's language switch (the first one: the desktop sidebar's). */
+function languageToggle(): HTMLElement {
+  const [toggle] = screen.getAllByRole("button", { name: /切換語言/ });
+  if (toggle === undefined) throw new Error("no language switch on the page");
+  return toggle;
+}
+
+/** The titles of the page's sections, in the order they are drawn. */
+function sectionTitles(): string[] {
+  return screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+}
+
+/** Every button and field name on the page body, in document order. */
+function controlNames(): string[] {
+  const main = screen.getByRole("main");
+  return [
+    ...within(main).queryAllByRole("button"),
+    ...within(main).queryAllByRole("textbox"),
+    ...within(main).queryAllByRole("switch"),
+  ].map((element) => element.getAttribute("aria-label") ?? element.textContent);
+}
+
+beforeEach(() => {
+  server.use(
+    signedInHandler(SPEC_MEMBER),
+    authOptionsHandler(),
+    profileHandler(),
+    preferencesHandler(),
+  );
+});
+
+afterEach(() => {
+  // The shell's one toast lives in a module-level store; a toast a test left
+  // on show would otherwise appear in the next test's page.
+  dismissToast();
+  router?.dispose();
+  router = undefined;
+  document.title = "";
+  window.history.replaceState(null, "", "/");
+  window.sessionStorage.clear();
+  clearWorkspaceTabs();
+});
+
+describe("個人設定頁依序顯示區塊", () => {
+  it("[01-04-S01] 頁面依序顯示五個區塊: one h1, the subtitle and five sections in order", async () => {
+    openAt(PROFILE_PATH);
+
+    await pageHeading();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByText("管理你的個人資料與帳號安全")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(sectionTitles()).toEqual(SECTION_TITLES);
+    });
+    for (const title of SECTION_TITLES) {
+      expect(screen.getByRole("region", { name: title }).tagName).toBe("SECTION");
+    }
+  });
+
+  it("[01-04-S68] 沒有設定 Google 登入時不顯示連結區塊: four sections, no link button", async () => {
+    server.use(authOptionsHandler({ googleEnabled: false, selfRegistrationEnabled: true }));
+
+    openAt(PROFILE_PATH);
+
+    await pageHeading();
+    await waitFor(() => {
+      expect(sectionTitles()).toEqual(SECTION_TITLES.slice(0, 4));
+    });
+    expect(screen.queryByRole("region", { name: "連結 Google 帳號" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "連結 Google 帳號" })).not.toBeInTheDocument();
+  });
+
+  it("三種系統角色看到同一個頁面: the same sections and controls for member and both admins", async () => {
+    const seen: string[][] = [];
+    for (const user of [SPEC_MEMBER, SAMPLE_ADMIN, SEEDER_ADMIN]) {
+      server.use(signedInHandler(user));
+      openAt(PROFILE_PATH);
+      await pageHeading();
+      await waitFor(() => {
+        expect(sectionTitles()).toEqual(SECTION_TITLES);
+      });
+      seen.push([...sectionTitles(), ...controlNames()]);
+      closePage();
+    }
+
+    expect(seen[1]).toEqual(seen[0]);
+    expect(seen[2]).toEqual(seen[0]);
+  });
+});
+
+describe("未登入的人開個人設定頁被帶到登入頁", () => {
+  it("[01-04-S02] 未登入的人被帶到登入頁: replaced by /account/login, no section drawn", async () => {
+    server.use(...signedOutHandlers());
+
+    const opened = openAt(PROFILE_PATH);
+
+    await waitFor(() => {
+      expect(opened.state.location.pathname).toBe("/account/login");
+    });
+    expect(opened.state.location.search).toBe("");
+    expect(opened.state.historyAction).toBe("REPLACE");
+    expect(screen.queryByRole("heading", { name: "個人設定" })).not.toBeInTheDocument();
+  });
+
+  it("[01-04-S02] a 401 on the profile after a failed refresh ends on the sign-in page", async () => {
+    let sessionAlive = true;
+    server.use(
+      http.get(CURRENT_SESSION_URL, () =>
+        sessionAlive
+          ? HttpResponse.json(sessionBody(SPEC_MEMBER))
+          : accountErrorResponse("AUTH_REQUIRED", 401),
+      ),
+      http.get(CURRENT_PROFILE_URL, () => {
+        sessionAlive = false;
+        return profileErrorResponse("AUTH_REQUIRED", 401);
+      }),
+      http.post(SESSION_REFRESH_URL, () => accountErrorResponse("AUTH_REQUIRED", 401)),
+    );
+
+    const opened = openAt(PROFILE_PATH);
+
+    await waitFor(() => {
+      expect(opened.state.location.pathname).toBe("/account/login");
+    });
+    expect(screen.queryByRole("region", { name: "個人資料" })).not.toBeInTheDocument();
+  });
+});
+
+describe("資料載入中顯示五個區塊的骨架", () => {
+  it("[01-04-S03] 資料載入中顯示骨架: a busy container, five placeholders, no field or account data", async () => {
+    const pending = async () => {
+      await delay("infinite");
+      return HttpResponse.error();
+    };
+    server.use(
+      http.get(CURRENT_PROFILE_URL, pending),
+      http.get(NOTIFICATION_PREFERENCES_URL, pending),
+      http.get(AUTH_OPTIONS_URL, pending),
+    );
+
+    openAt(PROFILE_PATH);
+
+    const skeleton = await screen.findByTestId("profile-skeleton");
+    expect(skeleton).toHaveAttribute("aria-busy", "true");
+    expect(within(skeleton).getAllByTestId("profile-skeleton-card")).toHaveLength(5);
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(document.querySelector('input[type="password"]')).toBeNull();
+    expect(screen.getByRole("main")).not.toHaveTextContent(SPEC_PROFILE.maskedEmail);
+    expect(screen.queryByRole("region", { name: "個人資料" })).not.toBeInTheDocument();
+  });
+
+  it("draws the Google placeholder until the deployment's options answer", async () => {
+    server.use(
+      http.get(AUTH_OPTIONS_URL, async () => {
+        await delay("infinite");
+        return HttpResponse.error();
+      }),
+    );
+
+    openAt(PROFILE_PATH);
+
+    const skeleton = await screen.findByTestId("profile-skeleton");
+    expect(within(skeleton).getAllByTestId("profile-skeleton-card")).toHaveLength(5);
+  });
+});
+
+describe("讀取失敗的橫幅與重試", () => {
+  it("[01-04-S59] 載入時平台沒有回應: the banner under the header, then Retry shows the sections", async () => {
+    const user = userEvent.setup();
+    let failing = true;
+    server.use(
+      http.get(CURRENT_PROFILE_URL, () =>
+        failing ? HttpResponse.error() : HttpResponse.json(profileBody()),
+      ),
+    );
+
+    openAt(PROFILE_PATH);
+
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent(UNAVAILABLE);
+    const heading = screen.getByRole("heading", { level: 1, name: "個人設定" });
+    expect(heading.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "個人資料" })).not.toBeInTheDocument();
+
+    failing = false;
+    await user.click(screen.getByRole("button", { name: "重試" }));
+
+    expect(await screen.findByRole("region", { name: "個人資料" })).toBeInTheDocument();
+    expect(screen.queryByText(UNAVAILABLE)).not.toBeInTheDocument();
+  });
+
+  it("shows the same banner for a 503", async () => {
+    server.use(
+      http.get(CURRENT_PROFILE_URL, () => profileErrorResponse("DATABASE_UNAVAILABLE", 503)),
+    );
+
+    openAt(PROFILE_PATH);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(UNAVAILABLE);
+    expect(screen.getByRole("button", { name: "重試" })).toBeInTheDocument();
+  });
+});
+
+describe("通知偏好讀不到時只影響通知設定區塊", () => {
+  it("draws the other sections and a retry inside the notification section", async () => {
+    const user = userEvent.setup();
+    let failing = true;
+    server.use(
+      http.get(NOTIFICATION_PREFERENCES_URL, () =>
+        failing
+          ? profileErrorResponse("DATABASE_UNAVAILABLE", 503)
+          : HttpResponse.json(preferencesBody()),
+      ),
+    );
+
+    openAt(PROFILE_PATH);
+
+    const notifications = await screen.findByRole("region", { name: "通知設定" });
+    expect(screen.getByRole("region", { name: "個人資料" })).toBeInTheDocument();
+    expect(within(notifications).getByRole("alert")).toHaveTextContent(UNAVAILABLE);
+    expect(within(notifications).queryByRole("switch")).not.toBeInTheDocument();
+
+    failing = false;
+    await user.click(within(notifications).getByRole("button", { name: "重試" }));
+
+    expect(await within(notifications).findAllByRole("switch")).toHaveLength(12);
+  });
+});
+
+describe("從 Google 回程頁回到個人設定", () => {
+  it("[01-04-S65] Google 那一側取消後回到個人設定: the banner in the Google section, gone after a reload", async () => {
+    const opened = openAt("/account/google/callback?error=access_denied&state=link.r4nd0m");
+
+    const google = await screen.findByRole("region", { name: "連結 Google 帳號" });
+    expect(opened.state.location.pathname).toBe(PROFILE_PATH);
+    expect(within(google).getByRole("alert")).toHaveTextContent("沒有連結 Google 帳號，請再試一次");
+    expect(google).toHaveTextContent("尚未連結");
+    await waitFor(() => {
+      expect(opened.state.location.state).toBeNull();
+    });
+
+    // A reload opens the same entry, whose router state is now empty.
+    closePage();
+    openAt(PROFILE_PATH);
+    const again = await screen.findByRole("region", { name: "連結 Google 帳號" });
+    expect(within(again).queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("個人設定頁的瀏覽器標題", () => {
+  it("names the page and follows the language", async () => {
+    const user = userEvent.setup();
+    openAt(PROFILE_PATH);
+
+    await pageHeading();
+    expect(document.title).toBe("Label Suite — 個人設定");
+
+    await user.click(languageToggle());
+
+    await pageHeading("Profile Settings");
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — Profile Settings");
+    });
+  });
+
+  it("keeps the title while the profile is loading and after it failed", async () => {
+    let answer: () => Promise<Response> = async () => {
+      await delay("infinite");
+      return HttpResponse.error();
+    };
+    server.use(http.get(CURRENT_PROFILE_URL, () => answer()));
+
+    openAt(PROFILE_PATH);
+    await screen.findByTestId("profile-skeleton");
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — 個人設定");
+    });
+
+    closePage();
+    document.title = "";
+    answer = () => Promise.resolve(HttpResponse.error());
+    openAt(PROFILE_PATH);
+    await screen.findByRole("alert");
+    expect(document.title).toBe("Label Suite — 個人設定");
+  });
+});
+
+describe("個人設定頁的語言切換", () => {
+  it("[01-04-S54] 切換語言整頁即時更新: titles, labels and buttons in English, typed values kept", async () => {
+    const user = userEvent.setup();
+    const opened = openAt(PROFILE_PATH);
+    const region = await screen.findByRole("region", { name: "個人資料" });
+    const name = within(region).getByRole("textbox", { name: /姓名/ });
+    await user.clear(name);
+    await user.type(name, "還沒存的名字");
+    await user.type(within(region).getByRole("textbox", { name: "聯絡方式" }), "LINE: abc");
+
+    await user.click(languageToggle());
+
+    await pageHeading("Profile Settings");
+    expect(sectionTitles()).toEqual([
+      "Profile",
+      "Preferences",
+      "Password",
+      "Notification settings",
+      "Link Google account",
+    ]);
+    const english = screen.getByRole("region", { name: "Profile" });
+    expect(within(english).getByRole("textbox", { name: /Name/ })).toHaveValue("還沒存的名字");
+    expect(within(english).getByRole("textbox", { name: "Contact Info" })).toHaveValue("LINE: abc");
+    expect(within(english).getByRole("textbox", { name: "Email (masked)" })).toBeInTheDocument();
+    expect(within(english).getByRole("button", { name: "Save" })).toBeInTheDocument();
+    expect(screen.getByText("Manage your profile and account security")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("group", { name: "Appearance" })).getByRole("button", {
+        name: "Follow system",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("table", { name: "Notification settings" }))
+        .getAllByRole("rowheader")
+        .map((cell) => within(cell).getByRole("paragraph").textContent),
+    ).toEqual([
+      "Annotator completes annotation",
+      "Reviewer completes review",
+      "Dry run completed",
+      "All annotators complete formal annotation",
+      "You are assigned an annotation list",
+      "You are assigned a review list",
+    ]);
+    expect(screen.getByRole("button", { name: "Change Password" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save settings" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Current Password", { selector: "input" })).toBeInTheDocument();
+    expect(opened.state.location.pathname).toBe(PROFILE_PATH);
+    expect(screen.getByRole("region", { name: "Profile" })).toBe(region);
+  });
+
+  it("[01-04-S55] 切換語言後換頁再回來仍一致: English on the dashboard and back on the profile", async () => {
+    const user = userEvent.setup();
+    openAt(PROFILE_PATH);
+    await pageHeading();
+
+    await user.click(languageToggle());
+    await pageHeading("Profile Settings");
+    await user.click(screen.getByRole("link", { name: "Dashboard" }));
+
+    await pageHeading("Dashboard");
+    await user.click(screen.getByRole("link", { name: "Go to Profile" }));
+
+    await pageHeading("Profile Settings");
+    expect(await screen.findByRole("region", { name: "Profile" })).toBeInTheDocument();
+  });
+
+  it("[02-01-S83] 換頁再回來語言不變: dashboard in English, to the profile and back, then a reload", async () => {
+    const user = userEvent.setup();
+    const opened = openAt("/dashboard/dashboard");
+    await pageHeading("儀表板");
+
+    await user.click(languageToggle());
+    await pageHeading("Dashboard");
+    await user.click(screen.getByRole("link", { name: "Go to Profile" }));
+    await pageHeading("Profile Settings");
+    await user.click(screen.getByRole("link", { name: "Dashboard" }));
+    await pageHeading("Dashboard");
+    expect(opened.state.location.pathname).toBe("/dashboard/dashboard");
+
+    // A reload: a new router and cache; the language comes back from storage.
+    expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe("en");
+    closePage();
+    initI18n();
+    openAt("/dashboard/dashboard");
+    await pageHeading("Dashboard");
+  });
+});
+
+describe("儲存姓名後側欄跟著變", () => {
+  it("[01-04-S05] 改姓名後側欄立刻更新: 儲存成功, same URL, the sidebar's name and initials change", async () => {
+    const user = userEvent.setup();
+    let stored = { ...SPEC_PROFILE };
+    server.use(
+      http.get(CURRENT_SESSION_URL, () =>
+        HttpResponse.json(sessionBody({ ...SPEC_MEMBER, name: stored.name })),
+      ),
+      http.get(CURRENT_PROFILE_URL, () => HttpResponse.json(profileBody(stored))),
+      http.patch(CURRENT_PROFILE_URL, async ({ request }) => {
+        const body: unknown = await request.json();
+        if (isRecord(body) && typeof body.name === "string") {
+          stored = { ...stored, name: body.name };
+        }
+        return HttpResponse.json(profileBody(stored));
+      }),
+    );
+    const opened = openAt(PROFILE_PATH);
+    const region = await screen.findByRole("region", { name: "個人資料" });
+    const profileLink = screen.getByRole("link", { name: "前往個人設定" });
+    expect(profileLink).toHaveTextContent("王小明");
+    const name = within(region).getByRole("textbox", { name: /姓名/ });
+
+    await user.clear(name);
+    await user.type(name, "王大明");
+    await user.click(within(region).getByRole("button", { name: "儲存" }));
+
+    expect(await screen.findByText("儲存成功")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(profileLink).toHaveTextContent("王大明");
+    });
+    expect(opened.state.location.pathname).toBe(PROFILE_PATH);
+    expect(screen.getByRole("region", { name: "個人資料" })).toBe(region);
+  });
+
+  it("整頁找不到完整 Email: only the masked string anywhere on the page", async () => {
+    server.use(signedInHandler({ ...SPEC_MEMBER, email: "ms.chen@gmail.com" }));
+
+    openAt(PROFILE_PATH);
+
+    await screen.findByRole("region", { name: "個人資料" });
+    expect(screen.getByRole("textbox", { name: "電子郵件（已遮蔽）" })).toHaveValue(
+      "ms.***@gmail.com",
+    );
+    expect(document.body).not.toHaveTextContent("ms.chen@gmail.com");
+    expect(screen.queryByDisplayValue("ms.chen@gmail.com")).not.toBeInTheDocument();
+  });
+});
+
+describe("個人設定頁接上工作頁籤且不回報未儲存", () => {
+  it("開啟個人設定頁有對應的頁籤: an active 個人設定 tab from the sidebar's profile link", async () => {
+    const user = userEvent.setup();
+    const opened = openAt("/dashboard/dashboard");
+    await pageHeading("儀表板");
+
+    await user.click(screen.getByRole("link", { name: "前往個人設定" }));
+
+    await pageHeading();
+    expect(opened.state.location.pathname).toBe(PROFILE_PATH);
+    const tablist = screen.getByRole("tablist", { name: "工作頁籤" });
+    expect(within(tablist).getByRole("tab", { selected: true })).toHaveTextContent("個人設定");
+  });
+
+  it("未儲存的欄位不攔截換頁: leaves for the dashboard at once with no prompt", async () => {
+    const user = userEvent.setup();
+    const opened = openAt(PROFILE_PATH);
+    await pageHeading();
+    const region = await screen.findByRole("region", { name: "個人資料" });
+    const name = within(region).getByRole("textbox", { name: /姓名/ });
+    await user.clear(name);
+    await user.type(name, "沒存的名字");
+
+    await user.click(screen.getByRole("link", { name: "儀表板" }));
+
+    await pageHeading("儀表板");
+    expect(opened.state.location.pathname).toBe("/dashboard/dashboard");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "前往個人設定" }));
+    const back = await screen.findByRole("region", { name: "個人資料" });
+    expect(within(back).getByRole("textbox", { name: /姓名/ })).toHaveValue(SPEC_PROFILE.name);
+  });
+});

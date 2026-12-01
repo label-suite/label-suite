@@ -1,0 +1,111 @@
+{
+  "title": "個人設定",
+  "subtitle": "管理你的個人資料與帳號安全",
+  "loading": "載入中",
+  "retry": "重試",
+  "info": {
+    "title": "個人資料",
+    "desc": "修改你的姓名與聯絡方式",
+    "name": "姓名",
+    "contact": "聯絡方式",
+    "contactHint": "可填寫電話、LINE 或其他聯絡方式",
+    "contactCount": "{{count}} / 255",
+    "email": "電子郵件",
+    "emailMaskedLabel": "電子郵件（已遮蔽）",
+    "save": "儲存",
+    "saved": "儲存成功",
+    "savedDesc": "個人資料已更新",
+    "error": {
+      "nameRequired": "姓名為必填欄位",
+      "nameTooLong": "姓名最多 100 字",
+      "contactTooLong": "聯絡方式不能超過 255 個字元"
+    }
+  },
+  "appearance": {
+    "title": "偏好設定",
+    "desc": "調整介面外觀",
+    "label": "外觀",
+    "system": "跟隨系統",
+    "light": "淺色",
+    "dark": "深色"
+  },
+  "password": {
+    "title": "密碼設定",
+    "desc": "定期更新密碼以維護帳號安全",
+    "current": "現有密碼",
+    "new": "新密碼",
+    "confirm": "確認新密碼",
+    "newHint": "至少 8 個字元，含大寫英文、小寫英文與數字",
+    "change": "修改密碼",
+    "set": "設定密碼",
+    "ssoBanner": "設定密碼後即可同時使用電子郵件與密碼登入",
+    "show": "顯示密碼",
+    "hide": "隱藏密碼",
+    "toggleLabel": "{{action}}（{{field}}）",
+    "changed": "密碼修改成功",
+    "changedDesc": "其他裝置 session 已失效",
+    "setDone": "密碼設定成功",
+    "setDoneDesc": "你現在可使用電子郵件與密碼登入",
+    "failed": "密碼更新失敗",
+    "wrongCurrent": "現有密碼錯誤",
+    "weak": "密碼須至少 8 個字元，含大寫英文、小寫英文與數字",
+    "mismatch": "密碼不一致，請重新輸入"
+  },
+  "reauth": {
+    "limited": "嘗試次數過多，請 30 分鐘後再試"
+  },
+  "notif": {
+    "title": "通知設定",
+    "desc": "為每個事件選擇接收通知的方式",
+    "event": "事件",
+    "inApp": "站內通知",
+    "email": "電子郵件",
+    "save": "儲存設定",
+    "saved": "通知設定已儲存",
+    "toggleLabel": "{{event}} — {{channel}}",
+    "events": {
+      "annotation_completed": {
+        "name": "標記員完成標記作業",
+        "trigger": "有人完成所有標記項目時通知我"
+      },
+      "review_completed": {
+        "name": "審核員完成審核",
+        "trigger": "有人完成所有審核項目時通知我"
+      },
+      "trial_completed": {
+        "name": "試標完成",
+        "trigger": "試標的標註、必要審核與必要仲裁皆完成時通知我"
+      },
+      "formal_annotation_completed": {
+        "name": "正式標記全員完成",
+        "trigger": "所有參與者完成正式標記時通知我"
+      },
+      "annotation_list_assigned": {
+        "name": "你被分配標記清單",
+        "trigger": "有新的標記清單指派給我時通知我"
+      },
+      "review_list_assigned": {
+        "name": "你被分配審核清單",
+        "trigger": "有新的審核清單指派給我時通知我"
+      }
+    }
+  },
+  "google": {
+    "title": "連結 Google 帳號",
+    "desc": "用 Google 帳號登入這個平台",
+    "unlinked": "尚未連結",
+    "linked": "已連結",
+    "noUnlink": "目前不提供解除連結。",
+    "consequence": "連結之後，所有裝置都要重新登入，而且本地密碼會被清掉——之後只能用 Google 登入，除非你回到「密碼設定」重新設一組。",
+    "link": "連結 Google 帳號",
+    "linking": "正在前往 Google 驗證…",
+    "currentPassword": "現有密碼",
+    "confirmHint": "為了確認是你本人，連結前請輸入現有密碼",
+    "confirm": "確認並前往 Google",
+    "cancel": "取消",
+    "failed": "沒有連結 Google 帳號，請再試一次"
+  },
+  "error": {
+    "unavailable": "平台暫時沒有回應，請稍後再試。"
+  }
+}

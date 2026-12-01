@@ -190,11 +190,15 @@ def make_test_settings(tmp_path: Path) -> Settings:
 def app(tmp_path: Path) -> FastAPI:
     """Return ``create_app(test settings)`` with the probe router under ``/api/v1``.
 
-    The sign-in failure store is ``FakeLoginFailureStore``: the default ``REDIS_URL``
-    must never reach a real Redis, where counts would pile up across tests (design D6).
+    One ``FakeLoginFailureStore`` serves as both the sign-in failure store and the
+    current-password attempt store, the same shape as production: the default
+    ``REDIS_URL`` must never reach a real Redis, where counts would pile up across tests
+    (design D6, system-design D10).
     """
     application = create_app(make_test_settings(tmp_path))
-    application.state.login_failure_store = FakeLoginFailureStore()
+    store = FakeLoginFailureStore()
+    application.state.login_failure_store = store
+    application.state.reauth_attempt_store = store
     api = create_api_router()
     api.include_router(probe_router)
     application.include_router(api)

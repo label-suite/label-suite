@@ -589,7 +589,9 @@ describe("受邀者的設定密碼文案", () => {
     expect(within(region).getByText("設定密碼以啟用你的帳號")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "設定密碼" })).toBeInTheDocument();
     expect(checks.bodies).toEqual([checkBody(LINK_VALUE)]);
-    expect(document.title).toBe("Label Suite — 設定密碼");
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — 設定密碼");
+    });
   });
 
   it("[01-03-S41] 英文介面的受邀者文案: the invitee copy in English", async () => {
@@ -972,10 +974,15 @@ describe("Q10 開頁檢查沒有回應時可以重試 (task 9.1, awaiting the ma
   });
 
   it("treats a timeout as no response", async () => {
-    answerChecks(never);
+    const checks = answerChecks(never);
     // Before the mount, so the client's 15-second timeout runs on the fake clock.
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     renderPage(linkUrl(LINK_VALUE));
+    // The timeout starts when the request is sent, which under load can be
+    // after the first advance; wait until the check has reached the handler.
+    await vi.waitFor(() => {
+      expect(checks.count()).toBe(1);
+    });
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(15_000);
@@ -1057,7 +1064,9 @@ describe("Q10 開頁檢查沒有回應時可以重試 (task 9.1, awaiting the ma
 
     expect(await screen.findByRole("heading", { level: 1, name: "設定密碼" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "設定密碼" })).toBeInTheDocument();
-    expect(document.title).toBe("Label Suite — 設定密碼");
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — 設定密碼");
+    });
   });
 
   it("switches the retry state to English", async () => {

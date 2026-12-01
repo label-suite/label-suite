@@ -202,9 +202,9 @@
 
 ### Requirement: 只有真正的登出才記成登出
 
-只有可驗證的明確登出 SHALL 記下登出時間；自然到期、安全撤銷（疑似被盜用、Google 自動連結、用一次性連結設定密碼成功）與被同一台新註冊的帳號取代，都讓登入狀態失效，但 MUST NOT 記成登出。
+只有可驗證的明確登出 SHALL 記下登出時間；自然到期、安全撤銷（疑似被盜用、Google 自動連結、用一次性連結設定密碼成功、在個人設定改密碼或補設密碼讓其他裝置失效、在個人設定連結 Google 帳號）與被同一台新註冊的帳號取代，都讓登入狀態失效，但 MUST NOT 記成登出。
 
-來源：規格 01-05 §登出紀錄只記真正的登出 第 1–3 條、§四種改動讓所有裝置重新登入 第 4 條；Scenario「登入狀態自然到期不記成登出」「安全撤銷不記成登出」；規格 01-02 §已確認決議 Q15；self-register clarification D11；規格 01-05 §已確認決議 Q9；reset-password clarification D16。
+來源：規格 01-05 §登出紀錄只記真正的登出 第 1–3 條、§四種改動讓所有裝置重新登入 第 4 條；Scenario「登入狀態自然到期不記成登出」「安全撤銷不記成登出」；規格 01-02 §已確認決議 Q15；self-register clarification D11；規格 01-05 §已確認決議 Q9；reset-password clarification D16；規格 01-05 §帳號被改動時登入狀態失效；profile-settings `system-design.md` §關鍵情境「改密碼成功只踢掉其他裝置」「連結 Google 帳號後所有裝置重新登入」。
 
 #### Scenario: 登入狀態自然到期不記成登出
 
@@ -225,6 +225,16 @@
 
 - **WHEN** 一段登入狀態因為這個帳號用重設連結或設定密碼連結設定密碼成功而失效
 - **THEN** 這段登入狀態被標成已失效，登出時間為空
+
+#### Scenario: 在個人設定改密碼撤銷的登入狀態不記成登出
+
+- **WHEN** 一段登入狀態因為同一帳號在另一台裝置從個人設定改密碼成功而失效
+- **THEN** 這段登入狀態被標成已失效，登出時間為空；改密碼的那一段登入狀態沒有被標成失效
+
+#### Scenario: 連結 Google 撤銷的登入狀態不記成登出
+
+- **WHEN** 這個帳號的每一段登入狀態因為從個人設定連結 Google 帳號成功而失效
+- **THEN** 每一段都被標成已失效，登出時間都為空
 
 ### Requirement: 沒有登出別人裝置的操作
 
@@ -296,3 +306,55 @@
 
 - **WHEN** 帳號在裝置 A 登入著，有人以這個帳號已作廢的連結送出設定
 - **THEN** 回覆 `400 ACCOUNT_LINK_UNUSABLE`，A 送出 `GET /api/v1/current-session` 仍回覆 `200`
+
+### Requirement: 改密碼只讓其他裝置的登入狀態失效
+
+已登入者在個人設定改密碼或補設密碼成功時，系統 SHALL 讓同一帳號**其他**裝置的登入狀態全部失效：它們的 access token 從下一個請求起不能通行，refresh token 不能延續。送出的這一段登入狀態 MUST 維持有效，手上的 cookie 照常可用、不必重新登入。
+
+來源：規格 01-05 §帳號被改動時登入狀態失效（改密碼只踢掉其他裝置）、§業務流程「安全事件撤銷」主流程、§已確認決議 Q9；Scenario「改密碼保留目前這一台」（01-05-S13）、「改密碼後其他裝置不能延續」（01-05-S14）；規格 01-04 §密碼設定 第 6 條、§已確認決議 Q2、Q13。
+
+#### Scenario: 改密碼保留目前這一台
+
+- **WHEN** 同一帳號在 A、B 兩台都登入著，在 A 以 `PUT /api/v1/current-password` 改密碼成功（回覆 `204`）
+- **THEN** A 以原本的 cookie 送出 `GET /api/v1/current-session` 回覆 `200`，之後以 A 的 refresh token 送出 `POST /api/v1/session-refreshes` 回覆 `201`
+- **AND** B 下一次送出 `GET /api/v1/current-session` 回覆 `401 AUTH_REQUIRED`
+
+#### Scenario: 改密碼後其他裝置不能延續
+
+- **WHEN** 承上，B 的登入狀態已失效，B 以自己的 refresh token 送出 `POST /api/v1/session-refreshes`
+- **THEN** 系統回覆 `401`，`code` 為 `"ACCOUNT_SESSION_INVALID"`
+- **AND** B 的畫面回到 `/account/login`
+
+#### Scenario: 補設密碼同樣保留目前這一台
+
+- **WHEN** 沒有本地密碼的帳號在 A、B 兩台都以 Google 登入著，在 A 補設密碼成功
+- **THEN** A 下一次送出 `GET /api/v1/current-session` 回覆 `200`，B 回覆 `401 AUTH_REQUIRED`
+
+### Requirement: 連結 Google 後所有裝置重新登入
+
+已登入者在個人設定連結 Google 帳號成功時，系統 SHALL 讓這個帳號每一台裝置的登入狀態都失效，含送出連結的這一台；之後每一台都要重新登入。
+
+來源：規格 01-05 §四種改動讓所有裝置重新登入（連結 Google 帳號）、§業務流程「安全事件撤銷」A1、§已確認決議 Q7、Q9；Scenario「連結 Google 後所有裝置重新登入」（01-05-S19）；規格 01-04 §連結 Google 帳號 第 3 條、§已確認決議 Q29。
+
+#### Scenario: 連結 Google 後所有裝置重新登入
+
+- **WHEN** 帳號在 A、B 兩台都登入著，在 A 從個人設定成功連結 Google 帳號（`POST /api/v1/google-links` 回覆 `204`）
+- **THEN** A 以連結前的 cookie、B 以自己的 cookie 下一次送出 `GET /api/v1/current-session` 都回覆 `401 AUTH_REQUIRED`，兩台以自己的 refresh token 延續都回覆 `401`
+- **AND** A 的畫面前往 `/account/login` 且沒有錯誤橫幅；B 的畫面在下一次操作後回到 `/account/login`
+
+### Requirement: 改密碼的各項後果全部生效或全部不生效
+
+改密碼或補設密碼時，換密碼、讓還沒用過的一次性連結失效、讓其他裝置的登入狀態失效三件事 SHALL 一起生效；過程中任何一步失敗時 MUST 全部回到原狀：密碼沒換、一次性連結仍可用、沒有任何一台裝置被踢掉，失敗以 `500 INTERNAL_ERROR` 回覆。連結 Google 的連結寫入、清掉本地密碼與所有登入狀態失效同樣一起生效或一起不生效。
+
+來源：規格 01-05 §帳號被改動時登入狀態失效（這些改動要麼全部生效、要麼全部不生效）、§業務流程「安全事件撤銷」E1；Scenario「改動中途失敗就全部回到原狀」（01-05-S21）；規格 01-04 §已確認決議 Q33；`system-design.md` §交易邊界與 session 生命週期。
+
+#### Scenario: 改動中途失敗就全部回到原狀
+
+- **WHEN** 使用者在 A、B 兩台都登入著，申請了重設密碼信還沒用，在 A 送出改密碼，讓其他裝置失效的那一步失敗
+- **THEN** 改密碼以失敗結束，以舊密碼登入回覆 `201`、以新密碼登入回覆 `401 ACCOUNT_INVALID_CREDENTIALS`
+- **AND** A 與 B 下一次送出 `GET /api/v1/current-session` 都回覆 `200`，那封重設密碼信的連結開頁檢查回覆 `200`
+
+#### Scenario: 連結 Google 失敗時兩個帳號都不變
+
+- **WHEN** 帳號在 A、B 兩台都登入著，在 A 連結 Google 時那個 Google 帳號已連到另一個帳號
+- **THEN** 這個帳號的本地密碼仍可登入、仍未連結 Google，A 與 B 都仍可通行；另一個帳號的 Google 連結不變

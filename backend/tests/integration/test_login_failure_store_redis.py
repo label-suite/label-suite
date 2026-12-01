@@ -19,6 +19,8 @@ from app.modules.account.repository.login_failures import (
     LoginFailureStoreUnavailable,
     RedisLoginFailureStore,
 )
+from app.modules.account.service.reauth_limit import KEY_PREFIX as REAUTH_KEY_PREFIX
+from app.modules.account.service.reauth_limit import REAUTH_LIMIT_POLICY
 
 TEST_REDIS_URL = os.environ.get("TEST_REDIS_URL") or None
 
@@ -138,3 +140,37 @@ async def test_an_unreachable_server_raises_the_unavailable_error_without_text()
         assert error.args == ()
         assert error.__cause__ is None
         assert error.__suppress_context__ is True
+
+
+@pytest.fixture
+async def reauth_key(raw: Redis) -> AsyncIterator[str]:
+    value = f"{REAUTH_KEY_PREFIX}test:{secrets.token_hex(16)}"
+    try:
+        yield value
+    finally:
+        await raw.delete(value)
+
+
+async def _reauth_attempt(store: RedisLoginFailureStore, key: str) -> bool:
+    policy = REAUTH_LIMIT_POLICY
+    return await store.attempt(key, policy.max_attempts, policy.lock_seconds, policy.idle_seconds)
+
+
+async def test_a_reauth_key_locks_for_thirty_minutes_and_leaves_lockout_keys_alone(
+    store: RedisLoginFailureStore, raw: Redis, key: str, reauth_key: str
+) -> None:
+    assert await _attempt(store, key) is True
+    for _ in range(REAUTH_LIMIT_POLICY.max_attempts):
+        assert await _reauth_attempt(store, reauth_key) is True
+    assert LOCK_SECONDS - 5 <= await raw.ttl(reauth_key) <= LOCK_SECONDS
+    await raw.expire(reauth_key, 120)
+
+    assert await _reauth_attempt(store, reauth_key) is False
+
+    assert int(await raw.get(reauth_key)) == REAUTH_LIMIT_POLICY.max_attempts
+    assert 100 <= await raw.ttl(reauth_key) <= 120
+    assert int(await raw.get(key)) == 1
+    assert IDLE_SECONDS - 5 <= await raw.ttl(key) <= IDLE_SECONDS
+    assert await _attempt(store, key) is True
+    await store.clear(reauth_key)
+    assert int(await raw.get(key)) == 2

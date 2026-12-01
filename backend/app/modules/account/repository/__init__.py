@@ -8,6 +8,9 @@ Repositories only read and write through SQLAlchemy and never commit: the servic
 owns the transaction does.
 """
 
+from app.modules.account.repository.notification_preferences import (
+    NotificationPreferenceRepository,
+)
 from app.modules.account.repository.passwords import (
     PasswordResetRequestRepository,
     PasswordTokenRepository,
@@ -21,6 +24,7 @@ from app.modules.account.repository.users import UserRepository
 
 __all__ = [
     "AccountSessionRepository",
+    "NotificationPreferenceRepository",
     "PasswordResetRequestRepository",
     "PasswordTokenRepository",
     "RefreshTokenRepository",

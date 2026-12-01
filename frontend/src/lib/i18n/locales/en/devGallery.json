@@ -9,6 +9,7 @@
     "button": "Button",
     "input": "Input",
     "label": "Label",
+    "switch": "Switch",
     "badge": "Badge",
     "alert": "Alert",
     "card": "Card",
@@ -43,6 +44,15 @@
     "meta": "Linked to its field by htmlFor",
     "field": "Email",
     "placeholder": "name@example.com"
+  },
+  "switch": {
+    "meta": "Space toggles it; Tab shows an outline",
+    "states": {
+      "off": "Off",
+      "on": "On",
+      "disabled": "Disabled",
+      "focus": "Focus outline"
+    }
   },
   "alert": {
     "sample": "{{variant}}: {{message}}",

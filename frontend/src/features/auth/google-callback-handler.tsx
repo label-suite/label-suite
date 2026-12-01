@@ -1,21 +1,32 @@
 /**
  * The Google callback (ui-design §元件樹 › Google 回調; spec account-login E1,
- * E2). No visible content: it hands Google's `code` and `state` to the backend
- * once and moves on, always replacing the callback entry, so the URL with
- * `code` and `state` never stays in the history. The two values are passed to
- * the backend only, never stored, logged or shown.
+ * E2; spec auth-guard 「Google 回程頁不經過守門」; profile-settings ui-design
+ * §畫面狀態 Google 回程, design P-D5). No visible content: it hands Google's
+ * `code` and `state` to the backend once and moves on, always replacing the
+ * callback entry, so the URL with `code` and `state` never stays in the
+ * history. The two values are passed to the backend only, never stored,
+ * logged or shown.
+ *
+ * The page sits outside both guards and splits on the `state` prefix, which
+ * is not a secret: `link.` finishes a Google link started from the profile
+ * page; anything else is a sign-in, which a signed-in visitor skips for the
+ * dashboard without sending it.
  */
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams, type NavigateFunction } from "react-router-dom";
 
-import { isApiError } from "@/api/api-error";
-import { createGoogleSession } from "@/api/generated/label-suite";
+import { isApiError, isAuthError } from "@/api/api-error";
+import { createGoogleLink, createGoogleSession } from "@/api/generated/label-suite";
+import { PROFILE_HREF } from "@/lib/route-paths";
 
 import { noticeState, type LoginNotice } from "./notice";
-import { LOGIN_PATH } from "./paths";
+import { LANDING_PATH, LOGIN_PATH } from "./paths";
 import { PageBackdrop } from "./route-guards";
-import { reloadSessionState } from "./session-query";
+import { reloadSessionState, sessionQueryOptions } from "./session-query";
+
+/** The `state` prefix of a link flow (api-contract §createGoogleLinkAuthorization). */
+const LINK_STATE_PREFIX = "link.";
 
 /**
  * What a failed completion means for the sign-in page: E1 (the flow did not
@@ -32,46 +43,113 @@ function noticeForCompletionError(error: unknown): LoginNotice | null {
   return "unavailable";
 }
 
-/** Reads Google's answer from the URL and completes the sign-in once. */
+/** The router state the profile page reads for a link that did not finish. */
+function linkFlagFor(error: unknown): { googleLinkFailed: true } | { googleLinkUnavailable: true } {
+  if (
+    isApiError(error) &&
+    error.kind === "http" &&
+    (error.status === 400 || error.status === 422)
+  ) {
+    return { googleLinkFailed: true };
+  }
+  return { googleLinkUnavailable: true };
+}
+
+/** Everything a branch needs to move on. */
+interface Exit {
+  /** The router's navigate. */
+  navigate: NavigateFunction;
+  /** The app's query cache. */
+  queryClient: QueryClient;
+}
+
+/** Back to the sign-in page, with its sentence or none. */
+function backToLogin({ navigate }: Exit, notice: LoginNotice | null): void {
+  navigate(LOGIN_PATH, { replace: true, state: notice === null ? null : noticeState(notice) });
+}
+
+/** Completes a sign-in, then lets the session decide where to go. */
+async function completeSignIn(exit: Exit, code: string, state: string): Promise<void> {
+  try {
+    await createGoogleSession({ code, state });
+  } catch (error: unknown) {
+    backToLogin(exit, noticeForCompletionError(error));
+    return;
+  }
+  const session = await reloadSessionState(exit.queryClient);
+  if (session.kind === "signedOut") {
+    backToLogin(exit, session.notice ?? "unavailable");
+    return;
+  }
+  exit.navigate(LANDING_PATH, { replace: true });
+}
+
+/**
+ * Finishes a link. A success signed every device out, this one included, so
+ * every cached answer is dropped and the sign-in page opens with no sentence
+ * (spec 01-04 §連結 Google 帳號 第 3 條). A failure returns to the profile page
+ * with a one-time flag; a `401` the HTTP boundary could not recover goes to
+ * sign-in once the session says so.
+ */
+async function completeLink(exit: Exit, code: string, state: string): Promise<void> {
+  try {
+    await createGoogleLink({ code, state });
+  } catch (error: unknown) {
+    if (isAuthError(error)) {
+      const session = await reloadSessionState(exit.queryClient);
+      if (session.kind === "signedOut") {
+        backToLogin(exit, session.notice);
+        return;
+      }
+    }
+    exit.navigate(PROFILE_HREF, { replace: true, state: linkFlagFor(error) });
+    return;
+  }
+  exit.queryClient.clear();
+  exit.navigate(LOGIN_PATH, { replace: true });
+}
+
+/** Reads Google's answer from the URL and completes the sign-in or the link once. */
 export function GoogleCallbackHandler() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const code = params.get("code");
+  const state = params.get("state");
+  const isLink = state?.startsWith(LINK_STATE_PREFIX) === true;
+  // Only a sign-in needs to know whether someone is already signed in.
+  const session = useQuery({ ...sessionQueryOptions(), enabled: !isLink });
+  const sessionKind = session.data?.kind;
   // StrictMode runs this effect twice on the same component; the flow cookie
-  // for `state` works only once, so a second request would turn into E1.
+  // for `state` works only once, so a second request would fail.
   const started = useRef(false);
 
   useEffect(() => {
-    if (started.current) {
+    if (started.current || (!isLink && sessionKind === undefined)) {
       return;
     }
     started.current = true;
+    const exit: Exit = { navigate, queryClient };
+    const usable = !params.has("error") && code !== null && code !== "" && state !== null;
 
-    const backToLogin = (notice: LoginNotice | null) => {
-      navigate(LOGIN_PATH, { replace: true, state: notice === null ? null : noticeState(notice) });
-    };
-    const code = params.get("code");
-    const state = params.get("state");
-    if (params.has("error") || code === null || code === "" || state === null || state === "") {
-      backToLogin(null);
-      return;
-    }
-
-    const complete = async () => {
-      try {
-        await createGoogleSession({ code, state });
-      } catch (error: unknown) {
-        backToLogin(noticeForCompletionError(error));
+    if (isLink) {
+      if (!usable) {
+        navigate(PROFILE_HREF, { replace: true, state: { googleLinkFailed: true } });
         return;
       }
-      // The guard replaces this entry with the landing page once the cache says "signed in".
-      const session = await reloadSessionState(queryClient);
-      if (session.kind === "signedOut") {
-        backToLogin(session.notice ?? "unavailable");
-      }
-    };
-    void complete();
-  }, [navigate, params, queryClient]);
+      void completeLink(exit, code, state);
+      return;
+    }
+    if (sessionKind === "signedIn") {
+      navigate(LANDING_PATH, { replace: true });
+      return;
+    }
+    if (!usable || state === "") {
+      backToLogin(exit, null);
+      return;
+    }
+    void completeSignIn(exit, code, state);
+  }, [code, isLink, navigate, params, queryClient, sessionKind, state]);
 
   return <PageBackdrop />;
 }

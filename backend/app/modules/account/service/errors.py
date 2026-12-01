@@ -7,12 +7,16 @@ was involved (spec 01-05 §不能通行的登入狀態不說明原因).
 from app.core.errors import AppError
 
 __all__ = [
+    "AccountUpdateConflictError",
+    "CurrentPasswordInvalidError",
     "GoogleFlowInvalidError",
+    "GoogleLinkFailedError",
     "GoogleLoginRejectedError",
     "GoogleUnavailableError",
     "InvalidCredentialsError",
     "LinkUnusableError",
     "LoginLockedError",
+    "ReauthLimitedError",
     "RefreshConflictError",
     "RegistrationQueueUnavailableError",
     "RegistrationUnavailableError",
@@ -117,3 +121,52 @@ class LinkUnusableError(AppError):
     status_code = 400
     code = "ACCOUNT_LINK_UNUSABLE"
     message_key = "account.link_unusable"
+
+
+class CurrentPasswordInvalidError(AppError):
+    """``400``: the account has a local password and the current password is missing or wrong.
+
+    Not ``401``, so the frontend never mistakes it for an ended session. It never goes
+    through the sign-in lockout and never locks the account (spec 01-04 Q15).
+    """
+
+    status_code = 400
+    code = "ACCOUNT_CURRENT_PASSWORD_INVALID"
+    message_key = "account.current_password_invalid"
+
+
+class ReauthLimitedError(AppError):
+    """``429``: this session got the current password wrong ten times within 30 minutes.
+
+    Carries no count, time or ``Retry-After``; other sessions and new sign-ins are not
+    affected (spec 01-04 Q38).
+    """
+
+    status_code = 429
+    code = "ACCOUNT_REAUTH_LIMITED"
+    message_key = "account.reauth_limited"
+
+
+class AccountUpdateConflictError(AppError):
+    """``409``: another request changed the account between this one's read and its write.
+
+    The conditional ``UPDATE`` matched no row; nothing was written. The message is the
+    retryable "not responding" sentence (spec 01-04 Q40); it never triggers a refresh.
+    """
+
+    status_code = 409
+    code = "ACCOUNT_UPDATE_CONFLICT"
+    message_key = "account.update_conflict"
+
+
+class GoogleLinkFailedError(AppError):
+    """``400``: linking a Google account from the profile did not happen; one code for all.
+
+    The account is already linked, the flow does not verify or is not this session's,
+    Google refuses, or the Google account is linked to another account. The answer never
+    says which, nor whom the Google account belongs to (spec 01-04 Q20, Q27).
+    """
+
+    status_code = 400
+    code = "ACCOUNT_GOOGLE_LINK_FAILED"
+    message_key = "account.google_link_failed"

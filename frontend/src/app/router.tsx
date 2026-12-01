@@ -3,10 +3,11 @@
  * §頁面與路由, §元件樹 › 守門).
  *
  * The sign-in page, the Google callback, the register page, the
- * forgot-password page, the set-password page, the dashboard and `/` exist
+ * forgot-password page, the set-password page, the dashboard, the profile
+ * settings page and `/` exist
  * in every build and go
- * through the page guards; the verification-link landing page exists in every
- * build outside the guards; the signed-in pages
+ * through the page guards; the verification-link landing page and the Google
+ * callback exist in every build outside the guards; the signed-in pages
  * are drawn inside the app shell (sidebar-nav D1, D4); any other path is
  * replaced by `/`, which redirects by session (U7, until 07-03's not-found
  * page). The two developer pages are added only when `import.meta.env.DEV` is
@@ -30,7 +31,9 @@ import {
   VERIFY_EMAIL_PATH,
 } from "@/features/auth";
 import { WORKSPACE_TAB_SHORTCUT_GROUP } from "@/features/app-shell";
+import { PROFILE_HREF } from "@/lib/route-paths";
 import { ForgotPasswordPage } from "@/pages/account-forgot-password";
+import { ProfilePage } from "@/pages/account-profile";
 import { LoginPage } from "@/pages/account-login";
 import { RegisterPage } from "@/pages/account-register";
 import { ResetPasswordPage } from "@/pages/account-reset-password";
@@ -78,7 +81,6 @@ function appRoutes(devShellRoutes: RouteObject[]): RouteObject[] {
       element: <PublicOnlyRoute />,
       children: [
         { path: LOGIN_PATH, element: <LoginPage /> },
-        { path: GOOGLE_CALLBACK_PATH, element: <GoogleCallbackPage /> },
         { path: REGISTER_PATH, element: <RegisterPage /> },
         { path: RESET_REQUEST_PATH, element: <ForgotPasswordPage /> },
         // Inside the guard: a signed-in visitor goes to the dashboard before the
@@ -89,6 +91,9 @@ function appRoutes(devShellRoutes: RouteObject[]): RouteObject[] {
     // Outside both guards: a signed-in visitor's link is handled too, and the
     // success must not be redirected away before its panel shows (spec 01-02 Q15).
     { path: VERIFY_EMAIL_PATH, element: <VerifyEmailPage /> },
+    // Outside both guards: a signed-in visitor finishing a Google link must not
+    // be sent away; the page splits on the `state` prefix itself (design P-D5).
+    { path: GOOGLE_CALLBACK_PATH, element: <GoogleCallbackPage /> },
     {
       element: <RequireAuthRoute />,
       children: [
@@ -109,6 +114,21 @@ function appRoutes(devShellRoutes: RouteObject[]): RouteObject[] {
                   kind: "dashboard",
                   title: "workspaceTabs.pageName.dashboard",
                   iconNavKey: "dashboard",
+                  identity: "viewState",
+                  reportsUnsaved: false,
+                },
+              },
+            },
+            {
+              path: PROFILE_HREF,
+              element: <ProfilePage />,
+              handle: {
+                navKey: "profile",
+                // 07-02 Q2: the profile page never reports unsaved work.
+                workspaceTab: {
+                  kind: "profile",
+                  title: "workspaceTabs.pageName.profile",
+                  iconNavKey: "profile",
                   identity: "viewState",
                   reportsUnsaved: false,
                 },

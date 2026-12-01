@@ -161,7 +161,9 @@ async def test_a_mailed_link_still_works_after_the_mail_service_is_removed(
 
     token = await submitted_token(registration_client, publish, NEW_EMAIL)
     restarted = create_app(make_test_settings(tmp_path))
-    restarted.state.login_failure_store = FakeLoginFailureStore()
+    store = FakeLoginFailureStore()
+    restarted.state.login_failure_store = store
+    restarted.state.reauth_attempt_store = store
     assert not restarted.state.settings.mail_configured()
     assert restarted.state.settings.public_base_url is None
 

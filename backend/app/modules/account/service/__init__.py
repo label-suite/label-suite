@@ -6,12 +6,16 @@ Callers import from here, not from the submodules.
 """
 
 from app.modules.account.service.errors import (
+    AccountUpdateConflictError,
+    CurrentPasswordInvalidError,
     GoogleFlowInvalidError,
+    GoogleLinkFailedError,
     GoogleLoginRejectedError,
     GoogleUnavailableError,
     InvalidCredentialsError,
     LinkUnusableError,
     LoginLockedError,
+    ReauthLimitedError,
     RefreshConflictError,
     RegistrationQueueUnavailableError,
     RegistrationUnavailableError,
@@ -19,9 +23,20 @@ from app.modules.account.service.errors import (
     SessionInvalidError,
 )
 from app.modules.account.service.google import (
-    GoogleAuthorization,
     GoogleLoginService,
     get_google_login_service,
+)
+from app.modules.account.service.google_flow import (
+    GoogleAuthorization,
+    GoogleFlowBinding,
+    GoogleFlowResult,
+    GoogleOidcFlow,
+    display_email,
+    get_google_oidc_flow,
+)
+from app.modules.account.service.google_link import (
+    GoogleLinkService,
+    get_google_link_service,
 )
 from app.modules.account.service.lockout import (
     LockoutTicket,
@@ -37,6 +52,14 @@ from app.modules.account.service.login import (
     get_login_options_service,
     get_password_login_service,
 )
+from app.modules.account.service.notification_preferences import (
+    NotificationPreferenceService,
+    get_notification_preference_service,
+)
+from app.modules.account.service.password_change import (
+    PasswordChangeService,
+    get_password_change_service,
+)
 from app.modules.account.service.password_link import (
     PasswordLinkService,
     get_password_link_service,
@@ -49,6 +72,16 @@ from app.modules.account.service.password_reset import (
     get_password_reset_service,
 )
 from app.modules.account.service.password_reset_mail import PasswordResetMailComposer
+from app.modules.account.service.profile import (
+    ProfileService,
+    get_profile_service,
+    mask_email,
+)
+from app.modules.account.service.reauth_limit import (
+    REAUTH_LIMIT_POLICY,
+    ReauthLimitService,
+    get_reauth_limit_service,
+)
 from app.modules.account.service.registration import (
     RegistrationPolicy,
     RegistrationService,
@@ -72,11 +105,19 @@ from app.modules.account.service.session import (
 )
 
 __all__ = [
+    "REAUTH_LIMIT_POLICY",
     "AccountPrincipalLoader",
+    "AccountUpdateConflictError",
+    "CurrentPasswordInvalidError",
     "GoogleAuthorization",
+    "GoogleFlowBinding",
     "GoogleFlowInvalidError",
+    "GoogleFlowResult",
+    "GoogleLinkFailedError",
+    "GoogleLinkService",
     "GoogleLoginRejectedError",
     "GoogleLoginService",
+    "GoogleOidcFlow",
     "GoogleUnavailableError",
     "InvalidCredentialsError",
     "IssuedSession",
@@ -87,12 +128,17 @@ __all__ = [
     "LoginLockoutPolicy",
     "LoginLockoutService",
     "LoginOptionsService",
+    "NotificationPreferenceService",
+    "PasswordChangeService",
     "PasswordLinkService",
     "PasswordLoginService",
     "PasswordResetMailComposer",
     "PasswordResetPolicy",
     "PasswordResetService",
     "PendingResetMail",
+    "ProfileService",
+    "ReauthLimitService",
+    "ReauthLimitedError",
     "RefreshConflictError",
     "RegistrationMailComposer",
     "RegistrationPolicy",
@@ -109,14 +155,22 @@ __all__ = [
     "SessionService",
     "SourceInfo",
     "create_login_failure_store",
+    "display_email",
+    "get_google_link_service",
     "get_google_login_service",
+    "get_google_oidc_flow",
     "get_login_lockout_service",
     "get_login_options_service",
+    "get_notification_preference_service",
+    "get_password_change_service",
     "get_password_link_service",
     "get_password_login_service",
     "get_password_reset_service",
+    "get_profile_service",
+    "get_reauth_limit_service",
     "get_registration_service",
     "get_session_service",
+    "mask_email",
     "require_self_registration",
     "session_data",
 ]

@@ -30,6 +30,7 @@ import {
   labelSampleValues,
   metricSampleValues,
   popoverSampleValues,
+  switchStateValues,
   variantCatalog,
 } from "./variant-catalog";
 
@@ -41,6 +42,7 @@ const PRIMITIVE_SECTIONS: Record<string, string> = {
   "button.tsx": "button",
   "input.tsx": "input",
   "label.tsx": "label",
+  "switch.tsx": "switch",
   "badge.tsx": "badge",
   "alert.tsx": "alert",
   "card.tsx": "card",
@@ -84,6 +86,7 @@ const DECLARED: Declared[] = [
   { component: "button", axis: "state", values: buttonStateValues },
   { component: "input", axis: "state", values: inputStateValues },
   { component: "label", axis: "sample", values: labelSampleValues },
+  { component: "switch", axis: "state", values: switchStateValues },
   { component: "badge", axis: "variant", values: badgeVariantValues },
   { component: "alert", axis: "variant", values: alertVariantValues },
   { component: "card", axis: "part", values: cardPartValues },
@@ -136,6 +139,7 @@ describe("variant catalog (layer 1)", () => {
     ["button state", variantCatalog.button.state, buttonStateValues],
     ["input state", variantCatalog.input.state, inputStateValues],
     ["label sample", variantCatalog.label.sample, labelSampleValues],
+    ["switch state", variantCatalog.switch.state, switchStateValues],
     ["badge variant", variantCatalog.badge.variant, badgeVariantValues],
     ["alert variant", variantCatalog.alert.variant, alertVariantValues],
     ["card part", variantCatalog.card.part, cardPartValues],
@@ -239,13 +243,14 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     }
   });
 
-  it("names each of the fourteen sections with an h2, in order", () => {
+  it("names each of the fifteen sections with an h2, in order", () => {
     renderGallery();
 
     const titles = [
       "Button",
       "Input",
       "Label",
+      "Switch",
       "Badge",
       "Alert",
       "Card",
@@ -335,6 +340,18 @@ describe("DevGalleryPage completeness (layer 2)", () => {
 
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(open).toHaveFocus();
+  });
+
+  it("shows the Switch off, on, disabled and with its focus outline, each named", () => {
+    renderGallery();
+
+    const section = screen.getByRole("region", { name: "Switch" });
+    expect(within(section).getByRole("switch", { name: "關" })).not.toBeChecked();
+    expect(within(section).getByRole("switch", { name: "開" })).toBeChecked();
+    expect(within(section).getByRole("switch", { name: "停用中" })).toBeDisabled();
+    expect(within(section).getByRole("switch", { name: "焦點外框" }).className).toMatch(
+      /(?:^|\s)outline-ring(?:\s|$)/,
+    );
   });
 
   it("ties the invalid sample to its error message and disables the disabled one", () => {

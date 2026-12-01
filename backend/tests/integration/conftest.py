@@ -8,8 +8,9 @@ migration's initial cells and version before and after each test that writes it.
 ``google_client`` is the production app with Google configured, and ``google`` puts
 ``FakeGoogle`` at the network boundary. ``registration_app`` is the production app with a
 mail service configured, ``registration_client`` serves it, and ``publish`` records the
-mail handed to the queue instead of sending it. Every app built here gets a
-``FakeLoginFailureStore``, so no sign-in reaches a real Redis (design D6).
+mail handed to the queue instead of sending it. Every app built here gets one
+``FakeLoginFailureStore`` as both its sign-in failure store and its current-password
+attempt store, so no count reaches a real Redis (design D6, system-design D10).
 """
 
 import secrets
@@ -28,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.main import create_app
 from app.modules.account.models import (
+    AccountNotificationPreference,
     AccountPasswordResetRequest,
     AccountPasswordToken,
     AccountRefreshToken,
@@ -44,8 +46,9 @@ from tests.support.registration import mail_settings, serve
 
 
 async def clear_accounts(engine: AsyncEngine) -> None:
-    """Delete every row of the six account tables, children first."""
+    """Delete every row of the seven account tables, children first."""
     models = (
+        AccountNotificationPreference,
         AccountPasswordResetRequest,
         AccountPasswordToken,
         AccountRegistrationRequest,
@@ -116,10 +119,16 @@ async def matrix_db(migrated_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
         await reset_matrix(migrated_engine)
 
 
+def _use_fake_stores(app: FastAPI) -> None:
+    """Give ``app`` one ``FakeLoginFailureStore`` for both attempt counts, as in production."""
+    store = FakeLoginFailureStore()
+    app.state.login_failure_store = store
+    app.state.reauth_attempt_store = store
+
+
 @pytest.fixture
-async def google_client(
-    tmp_path: Path, migrated_engine: AsyncEngine
-) -> AsyncIterator[httpx.AsyncClient]:
+def google_app(tmp_path: Path, migrated_engine: AsyncEngine) -> FastAPI:
+    """The production app with Google configured; a test reads its fake store from here."""
     settings = make_test_settings(tmp_path).model_copy(
         update={
             "google_client_id": CLIENT_ID,
@@ -128,9 +137,14 @@ async def google_client(
         }
     )
     app = create_app(settings)
-    app.state.login_failure_store = FakeLoginFailureStore()
-    async with app.router.lifespan_context(app):
-        transport = httpx.ASGITransport(app=app)
+    _use_fake_stores(app)
+    return app
+
+
+@pytest.fixture
+async def google_client(google_app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+    async with google_app.router.lifespan_context(google_app):
+        transport = httpx.ASGITransport(app=google_app)
         async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as http:
             yield http
 
@@ -150,7 +164,7 @@ def publish(monkeypatch: pytest.MonkeyPatch) -> PublishSpy:
 @pytest.fixture
 def registration_app(tmp_path: Path, migrated_engine: AsyncEngine) -> FastAPI:
     app = create_app(mail_settings(tmp_path))
-    app.state.login_failure_store = FakeLoginFailureStore()
+    _use_fake_stores(app)
     return app
 
 

@@ -6,6 +6,8 @@
  * trimmed; the two passwords are taken as typed.
  */
 
+import { characterCount, passwordAccepted } from "@/lib/password-policy";
+
 /** The four fields of the register form. */
 export const registerFieldValues = ["name", "email", "password", "confirmPassword"] as const;
 
@@ -34,13 +36,8 @@ export const MAX_NAME_LENGTH = 100;
 /** The longest Email accepted, in characters (spec 01-05 §Email 的識別規則). */
 export const MAX_EMAIL_LENGTH = 254;
 
-/**
- * The longest password accepted, in characters: the backend's
- * `MAX_PASSWORD_LENGTH` (clarification D18).
- */
-export const MAX_PASSWORD_LENGTH = 1024;
-
-const MIN_PASSWORD_LENGTH = 8;
+// The password rule is shared with the profile settings page (lib/password-policy).
+export { MAX_PASSWORD_LENGTH, passwordMeetsPolicy } from "@/lib/password-policy";
 
 /** The backend's shape rule `[^@\s]+@[^@\s]+`, matched against the whole value. */
 const EMAIL_SHAPE = /^[^@\s]+@[^@\s]+$/u;
@@ -53,28 +50,9 @@ export const NO_REGISTER_ERRORS: RegisterErrors = {
   confirmPassword: null,
 };
 
-/** Counts characters (code points), as the backend's `len()` does, not UTF-16 units. */
-function characterCount(value: string): number {
-  return Array.from(value).length;
-}
-
 /** Whether the whole of `value` is some text, one `@` and more text, with no whitespace. */
 export function emailHasValidShape(value: string): boolean {
   return EMAIL_SHAPE.test(value);
-}
-
-/**
- * Whether `raw` has at least 8 characters with an upper-case letter, a
- * lower-case letter and a digit (spec 01-02 Q5). Like the backend's
- * `password_meets_policy`, it leaves the upper limit to the caller.
- */
-export function passwordMeetsPolicy(raw: string): boolean {
-  return (
-    characterCount(raw) >= MIN_PASSWORD_LENGTH &&
-    /[A-Z]/.test(raw) &&
-    /[a-z]/.test(raw) &&
-    /[0-9]/.test(raw)
-  );
 }
 
 function nameError(raw: string): RegisterFieldError | null {
@@ -102,9 +80,7 @@ function passwordError(raw: string): RegisterFieldError | null {
     return "passwordRequired";
   }
   // Over the backend's limit shares the rule sentence (clarification D18).
-  return characterCount(raw) <= MAX_PASSWORD_LENGTH && passwordMeetsPolicy(raw)
-    ? null
-    : "passwordRule";
+  return passwordAccepted(raw) ? null : "passwordRule";
 }
 
 function confirmPasswordError(password: string, confirmation: string): RegisterFieldError | null {

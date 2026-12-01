@@ -69,6 +69,17 @@ describe("initI18n", () => {
     }
     expect(i18n.exists("probe", { ns: "systemHealth" })).toBe(false);
   });
+
+  it("loads the profile namespace at start-up, in both languages (profile-settings 8.3)", async () => {
+    const i18n = mod.initI18n();
+
+    expect(i18n.hasResourceBundle("zh-TW", "profile")).toBe(true);
+    expect(i18n.hasResourceBundle("en", "profile")).toBe(true);
+    expect(i18n.t("title", { ns: "profile" })).toBe("個人設定");
+    await mod.changeInterfaceLanguage("en");
+    expect(i18n.t("title", { ns: "profile" })).toBe("Profile Settings");
+    await mod.changeInterfaceLanguage("zh-TW");
+  });
 });
 
 describe("註冊頁與落地頁的文字在 auth 語言檔 (the register page's half)", () => {
