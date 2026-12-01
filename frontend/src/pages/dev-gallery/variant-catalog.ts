@@ -4,7 +4,7 @@
  * a value added to a primitive must be added here too; the page renders from
  * these records, and the completeness test compares their keys with the
  * arrays at run time. The values below without a primitive array (Button
- * states, Input states, Card parts, the Metric, Dialog, Popover and Empty
+ * states, Input states, Switch states, Card parts, the Metric, Dialog, Popover and Empty
  * samples) are declared by the catalog itself.
  */
 import type { AlertVariant } from "@/components/ui/alert";
@@ -28,6 +28,8 @@ export const buttonStateValues = ["disabled", "loading"] as const;
 export const inputStateValues = ["default", "invalid", "disabled"] as const;
 /** The Label sample: one label tied to an Input. */
 export const labelSampleValues = ["field"] as const;
+/** The Switch states (profile-settings task 8.2): off, on, disabled, and the focus outline. */
+export const switchStateValues = ["off", "on", "disabled", "focus"] as const;
 /** The Card sample's parts; the section count is these names joined. */
 export const cardPartValues = ["header", "content", "footer"] as const;
 /** The Metric sample: one tile with fixed label and value text (dashboard-shell D7). */
@@ -53,6 +55,7 @@ export const blockedLongIdentifier = `demo-long-${"a1b2c3d4e5".repeat(29)}`;
 export type ButtonState = (typeof buttonStateValues)[number];
 export type InputState = (typeof inputStateValues)[number];
 export type LabelSample = (typeof labelSampleValues)[number];
+export type SwitchState = (typeof switchStateValues)[number];
 export type CardPart = (typeof cardPartValues)[number];
 export type MetricSample = (typeof metricSampleValues)[number];
 export type DialogSample = (typeof dialogSampleValues)[number];
@@ -82,6 +85,14 @@ export const variantCatalog = {
   },
   label: {
     sample: { field: { labelKey: "label.field" } } satisfies Record<LabelSample, Demo>,
+  },
+  switch: {
+    state: {
+      off: { labelKey: "switch.states.off" },
+      on: { labelKey: "switch.states.on" },
+      disabled: { labelKey: "switch.states.disabled" },
+      focus: { labelKey: "switch.states.focus" },
+    } satisfies Record<SwitchState, Demo>,
   },
   badge: {
     variant: {
@@ -146,11 +157,12 @@ export function galleryItem(component: string, axis: string, value: string): str
   return `${component}:${axis}:${value}`;
 }
 
-/** The fourteen sections, in page order; ids are the anchors the nav links to. */
+/** The fifteen sections, in page order; ids are the anchors the nav links to. */
 export const gallerySections = [
   "button",
   "input",
   "label",
+  "switch",
   "badge",
   "alert",
   "card",

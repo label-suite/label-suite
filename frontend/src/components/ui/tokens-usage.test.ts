@@ -26,7 +26,7 @@ const PALETTE_CLASS =
 /**
  * The primitives of system-design.md §目錄結構, plus label and separator
  * (login-auth-guard 6.3), dialog (sidebar-nav D9), metric (dashboard-shell D7),
- * popover and toast (workspace-tabs D11).
+ * popover and toast (workspace-tabs D11), switch (profile-settings P-D8).
  */
 const PRIMITIVES = [
   "./alert.tsx",
@@ -41,6 +41,7 @@ const PRIMITIVES = [
   "./popover.tsx",
   "./separator.tsx",
   "./skeleton.tsx",
+  "./switch.tsx",
   "./toast.tsx",
 ];
 
@@ -49,7 +50,7 @@ describe("components/ui uses only semantic variables", () => {
     .filter((path) => !path.endsWith(".test.tsx"))
     .sort();
 
-  it("holds exactly the thirteen primitives", () => {
+  it("holds exactly the fourteen primitives", () => {
     expect(primitives).toEqual(PRIMITIVES);
   });
 

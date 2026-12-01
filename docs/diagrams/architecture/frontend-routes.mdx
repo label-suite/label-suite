@@ -4,7 +4,7 @@ description: 'main 上前端現在的樣子：每條路由的頁面元件、對�
 category: '架構'
 tags: [架構, 前端, 路由, 骨架]
 createdAt: '2026-11-23'
-updatedAt: '2026-11-30'
+updatedAt: '2026-12-01'
 ---
 
 # 前端路由與骨架
@@ -240,7 +240,7 @@ frontend/
 | `ThemeToggle` | 取自 `components/` 的共用外觀切換，和側欄是同一個元件、讀寫同一份外觀偏好；記住選擇，離開展示頁不還原 |
 | `TokenMappingSection` | 列出 `styles/theme.css` 的對照；只有這一頁可以把 `theme.css` 讀成原始文字 |
 
-目前的原語：`alert`、`badge`（含角色變體 `role`）、`button`（含送出中的 `loading`）、`card`、`dialog`、`empty`、`input`、`label`、`metric`（指標卡：標籤在上、數值在下）、`popover`（錨定在觸發鈕的浮層，Esc 與點外面關閉、焦點還給觸發鈕）、`separator`、`skeleton`（脈動與光帶兩種動畫）、`toast`（整頁同時只有一則的提示，success、info、warning、error 四種，存續時間依種類）。新增原語時，展示頁要有它的一節，否則完整性測試失敗。
+目前的原語：`alert`、`badge`（含角色變體 `role`）、`button`（含送出中的 `loading`）、`card`、`dialog`、`empty`、`input`、`label`、`metric`（指標卡：標籤在上、數值在下）、`popover`（錨定在觸發鈕的浮層，Esc 與點外面關閉、焦點還給觸發鈕）、`separator`、`skeleton`（脈動與光帶兩種動畫）、`switch`（開關：`role="switch"`，Space 切換，停用時用原生 `disabled`，Tab 時有外框；展示頁列關、開、停用與焦點外框四個樣本，排在 Label 之後）、`toast`（整頁同時只有一則的提示，success、info、warning、error 四種，存續時間依種類）。新增原語時，展示頁要有它的一節，否則完整性測試失敗。
 
 原語以外，展示頁另有一節「無權限與找不到」（錨點 `#blocked`，排在「Skeleton · Empty」與「Token 對照」之間），由 `blocked-section.tsx` 的 `BlockedSection` 畫 `components/blocked-screen.tsx` 的 `BlockedScreen` 三個樣本：找不到、無權限，以及識別碼很長的找不到，各帶 `data-gallery-item="blocked-screen:kind:<值>"`（值為 `notFound`、`denied`、`longIdentifier`，宣告在 `variant-catalog.ts` 的 `blockedSampleValues`）。返回去處是儀表板，字面是展示頁自己的示意文字（`devGallery` 的 `blocked.*`），識別碼是 `variant-catalog.ts` 的固定示意值，樣本標題是二級、不移焦點。正式路由還沒有任何頁面畫這兩種畫面，所以這一節是看得到它們的唯一地方。
 
@@ -290,3 +290,4 @@ frontend/
 | 2026-11-29 | 登入後外殼加上工作頁籤：頁籤列、總覽選單、空狀態與單一提示畫在 `components/app-shell/`，狀態、同一性與淘汰規則、快捷鍵在 `features/app-shell/`，只存在瀏覽器分頁的 `sessionStorage`、登入狀態結束即清空；頁面種類由各路由在 `handle` 宣告；原語加 `popover`、`toast`；開發模式加經過守門、畫在外殼裡的 `/dev/tabs` 夾具頁（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)、[§目錄](#目錄)、[§元件展示頁](#元件展示頁)、[§已知限制](#已知限制)）；理由是規格 07-02 要每個登入後頁面都有頁籤列，而正式頁面只有儀表板，驗收需要能開出各種頁面種類的夾具 | 開發用頁面一律不經守門；外殼只有側欄 | [#725](https://github.com/label-suite/label-suite/issues/725) |
 | 2026-11-30 | `lib/route-paths` 收下資料集分析、使用者管理、角色設定、個人設定四個位址與兩值的入口角色清單；`lib/` 加 `task-roles`、`type-guards`、`use-focus-on-mount`，取代各 feature 與共用元件裡的副本（[§目錄](#目錄)）；理由是同一個值或同一段邏輯只該有一份，而共用的東西依 F1 只能往下放，詳見 [frontend-agent-rules F1](../../development/rules/frontend-agent-rules.mdx#f1-分層與允許的-import) | 四個位址寫在側欄模型、任務角色在三處各宣告一次、`isRecord` 五份且兩種語意、取焦在儀表板與整頁畫面各寫一份 | [#852](https://github.com/label-suite/label-suite/issues/852) |
 | 2026-11-30 | 登入頁的 `LoginNotice` 由五種變六種，新增 `locked`：登入送出遇到 `ACCOUNT_LOGIN_LOCKED` 時橫幅顯示它，橫幅元件、路由與守門不變（[§頁面與功能元件](#頁面與功能元件)的「登入相關頁面的行為」） | 鎖定也落到 `unavailable` | [#726](https://github.com/label-suite/label-suite/issues/726) |
+| 2026-12-01 | 原語加 `switch`（shadcn/ui Switch），對照層加開啟軌道與關閉圓鈕兩個語意變數，只指向 `tokens.css` 既有的 token；展示頁加「Switch」一節（[§元件展示頁](#元件展示頁)）；理由是個人設定的通知表要十二個開關，而設計系統的開關沒有焦點樣式 | — | [#867](https://github.com/label-suite/label-suite/issues/867) |

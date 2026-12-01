@@ -68,6 +68,16 @@
    */
   --tab-active: var(--color-tab-active-bg);
   --tab-hover: var(--color-tab-hover-bg);
+
+  /*
+   * The Switch's on track and off thumb (profile-settings design P-D8,
+   * design/system Toggle Switch). They only point at tokens.css's existing
+   * --color-primary and --color-toggle-thumb, which tokens.css gives separate
+   * dark values; no new token. The off track reuses --input and the on thumb
+   * --primary-foreground.
+   */
+  --switch-on: var(--color-primary);
+  --switch-thumb: var(--color-toggle-thumb);
 }
 
 /*
@@ -128,5 +138,7 @@ html[data-theme="dark"] {
   --color-nav-active: var(--nav-active);
   --color-tab-active: var(--tab-active);
   --color-tab-hover: var(--tab-hover);
+  --color-switch-on: var(--switch-on);
+  --color-switch-thumb: var(--switch-thumb);
   --shadow-card: var(--card-shadow);
 }

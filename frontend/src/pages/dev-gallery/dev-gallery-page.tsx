@@ -30,6 +30,7 @@ import {
   LabelSection,
   MetricSection,
   SeparatorSection,
+  SwitchSection,
   SkeletonSamples,
 } from "./primitive-sections";
 import { TokenMappingSection } from "./token-mapping-section";
@@ -180,6 +181,8 @@ export function DevGalleryPage() {
           </GallerySection>
 
           <LabelSection />
+
+          <SwitchSection />
 
           <div className="grid grid-cols-1 gap-(--space-lg) lg:grid-cols-2">
             <GallerySection

@@ -101,6 +101,9 @@ const EXPECTED_LIGHT_MAPPING: Record<string, string> = {
   // The workspace tab's active and hover backgrounds (workspace-tabs clarification D10).
   "--tab-active": "var(--color-tab-active-bg)",
   "--tab-hover": "var(--color-tab-hover-bg)",
+  // The Switch's on track and off thumb (profile-settings design P-D8).
+  "--switch-on": "var(--color-primary)",
+  "--switch-thumb": "var(--color-toggle-thumb)",
 };
 
 /**
@@ -229,6 +232,8 @@ describe("index.css, the Tailwind entry", () => {
       "border-input",
       "bg-surface-subtle",
       "text-icon-accent",
+      "bg-switch-on",
+      "bg-switch-thumb",
     ]);
 
     expect(css).toContain(".bg-primary");
@@ -244,6 +249,10 @@ describe("index.css, the Tailwind entry", () => {
     expect(css).toContain(".bg-tab-active");
     expect(css).toContain("var(--tab-active)");
     expect(css).toContain("var(--tab-hover)");
+    expect(css).toContain(".bg-switch-on");
+    expect(css).toContain("var(--switch-on)");
+    expect(css).toContain(".bg-switch-thumb");
+    expect(css).toContain("var(--switch-thumb)");
   });
 
   it("imports Tailwind and the mapping layer", () => {
