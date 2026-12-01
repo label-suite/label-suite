@@ -4,6 +4,7 @@ import type { ProfileData } from "@/api/generated/label-suite.schemas";
 
 import { AppearanceSection } from "./appearance-section";
 import type { AccountName, Notify } from "./notice";
+import { PasswordSection } from "./password-section";
 import { ProfileInfoSection } from "./profile-info-section";
 import { ProfileSectionCard } from "./profile-section-card";
 
@@ -32,11 +33,7 @@ export function ProfileSections({ profile, account, googleEnabled, notify }: Pro
     <div className="flex flex-col gap-(--space-lg)">
       <ProfileInfoSection profile={profile} account={account} notify={notify} />
       <AppearanceSection />
-      <ProfileSectionCard
-        id="password-section"
-        title={t("password.title")}
-        description={t("password.desc")}
-      />
+      <PasswordSection hasPassword={profile.hasPassword} notify={notify} />
       <ProfileSectionCard
         id="notification-section"
         title={t("notif.title")}
