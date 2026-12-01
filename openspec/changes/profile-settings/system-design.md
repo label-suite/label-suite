@@ -390,12 +390,11 @@ sequenceDiagram
   participant DB as 資料庫
   C->>A: PUT /api/v1/notification-preferences（events：每列 eventKey、inAppEnabled、emailEnabled；X-CSRF-Token）
   A-->>R: AccessGrant（account.profile.edit）
-  R->>R: request schema：每個值是布林、未宣告欄位拒收
-  R->>N: replace(principal.user_id, items)
-  N->>N: 事件鍵恰好是 configurable_events() 各一次（未知、重複、缺漏都拒絕）
+  R->>R: request schema：每個值是 StrictBool、未宣告欄位拒收；model validator 檢查事件鍵恰好是 configurable_events() 各一次（未知、重複、缺漏都拒絕）
   alt 不符
-    N-->>C: 422，不寫
+    R-->>C: 422（errors[].code = notification_events），不寫
   end
+  R->>N: replace(principal.user_id, items)
   N->>Q: replace_for_user(user_id, rows)
   Q->>DB: DELETE WHERE user_id；INSERT 六列
   N->>DB: commit（PostgreSQL 並發撞主鍵時 rollback 後重做一次）
