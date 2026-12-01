@@ -4,6 +4,8 @@
 
 全部端點掛在 `/api/v1`，成功回應包一層 envelope `{ success, code, message, data, timestamp, traceId }`，下面各段的 Response 只寫 `data` 那一層。本次有兩個 envelope 例外，都是 `204` 無 body，理由寫在該端點的段落：`updateCurrentPassword`、`createGoogleLink`。
 
+Issue #867 規劃審閱後的檢查點（維護者 2026-12-01）另加三項，本份已併入：開始連結 Google 要先驗現有密碼（`createGoogleLinkAuthorization` 收 `currentPassword`）；改密碼與開始連結共用一個以登入狀態為範圍的現有密碼嘗試次數（`429 ACCOUNT_REAUTH_LIMITED`）；同時送出造成的寫入失敗回 `409 ACCOUNT_UPDATE_CONFLICT`，前端顯示「平台暫時沒有回應，請稍後再試。」。設計見 `system-design.md` D10–D12。
+
 本份定案 `system-design.md` 的 T1（`state` 的 `link.` 前綴與回程頁的分流）、T3（Email 遮蔽規則）與 T6（通知事件鍵），並定下 `ui-design.md` 待決 3（一支 `getCurrentProfile` 全給）的契約面；待決 2 的路由面（回程頁移出 `PublicOnlyRoute`）仍歸 ui-design，本份只定它要依什麼分流。
 
 ## 端點總覽
@@ -48,6 +50,10 @@ operationId 由 `generate_operation_id`（`app/core/openapi.py`）依「method �
 
 **沒有回應**：`5xx`、逾時與網路錯誤，各段的前端一律顯示 `profile.error.unavailable`「平台暫時沒有回應，請稍後再試。」（規格 01-04 Q9），不另寫。
 
+**同時寫入衝突**：`updateCurrentPassword` 與 `createGoogleLink` 的寫入是條件式 `UPDATE`；同一個帳號另一個請求先寫入（例如兩台同時改密碼，或改密碼與連結 Google 同時送出），後到的一方受影響列數為 0，rollback 後回 `409 ACCOUNT_UPDATE_CONFLICT`（`account.update_conflict`），什麼都不寫。訊息 zh-TW 為「平台暫時沒有回應，請稍後再試。」，英文為 `The platform is not responding. Please try again later.`（與 `ACCOUNT_REGISTRATION_QUEUE_UNAVAILABLE` 同一句）。前端對到 `profile.error.unavailable`，表單內容保留，使用者重送即可。不另借既有碼：`ACCOUNT_REFRESH_CONFLICT` 專指 refresh token 重放，`503` 的兩個碼專指資料庫與寄信佇列。`409` 不觸發 A6 的延續。
+
+**現有密碼的嘗試次數**：`updateCurrentPassword`（帳號有本地密碼時）與 `createGoogleLinkAuthorization`（帳號有本地密碼時）共用一個計數，範圍是**這一段登入狀態**（`principal.session_id`）。兩處合計輸錯 10 次之後，同一段登入狀態在 30 分鐘內兩支都回 `429 ACCOUNT_REAUTH_LIMITED`（`account.reauth_limited`），**連正確的密碼也一樣**、不驗密碼、這一次不計入也不延長；不帶 `Retry-After`、body 不帶次數或剩餘時間。訊息 zh-TW 為「嘗試次數過多，請 30 分鐘後再試」，英文為 `Too many attempts. Try again in 30 minutes.`。輸對一次歸零。不鎖帳號、不經過登入失敗鎖定：其他裝置的登入狀態、重新登入之後的新登入狀態、`createSession` 都不受影響（規格 01-04 Q15）。沒有本地密碼的帳號補設密碼不計數。計數服務連不上時放行（照常驗密碼），不回 `429`。前端對到 `profile.reauth.limited`（鍵名建議，字面以 `ui-design.md` §語言檔鍵 為準），顯示在送出那個區塊的現有密碼欄下，與 `profile.password.wrongCurrent` 同一個位置；不清表單、不重試、不帶到登入頁。
+
 **通用錯誤**：每個端點另外可能回父 router 宣告的 `404`、`405`、`406`、`500`，下面各段不重列。`401 AUTH_REQUIRED` 由 A6 那一層先試一次延續，延續失敗才清前端登入狀態並帶到登入頁（`01-04-S02`），各段不重寫。
 
 **測試集答案隔離**：標記員能到達這七個端點（標記員是平台成員）。它們只讀寫呼叫者自己的 `users` 欄位、自己的登入狀態、自己的一次性連結與自己的通知偏好；`account` 模組不 import 任何任務、資料集或答案的表。七段的「測試集答案隔離」都是「無」，理由同此。
@@ -58,14 +64,16 @@ operationId 由 `generate_operation_id`（`app/core/openapi.py`）依「method �
 
 - 常駐文件：`docs/diagrams/architecture/error-codes.mdx`、`docs/diagrams/architecture/endpoint-authorization.mdx`
 
-| 文件                         | 節                   | 異動                   | 摘要                                                                                                                                                                                                                                                                                                                                  |
-| :--------------------------- | :------------------- | :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `error-codes.mdx`            | 模組專屬碼 › account | 新增兩列、修改三處     | 新增 `ACCOUNT_CURRENT_PASSWORD_INVALID`（`400`）、`ACCOUNT_GOOGLE_LINK_FAILED`（`400`）；`ACCOUNT_GOOGLE_UNAVAILABLE` 的產生位置改成 `GoogleOidcFlow`、端點欄加 `createGoogleLinkAuthorization`；`ACCOUNT_GOOGLE_FLOW_INVALID` 的產生位置改成 `GoogleOidcFlow.identify`、觸發條件加「流程 cookie 是連結用途」；開頭的錯誤數改成十三個 |
-| `error-codes.mdx`            | 通用碼               | 修改四格、收合區塊一條 | `VALIDATION_FAILED`、`CSRF_FAILED` 的端點欄加五個寫入端點；`AUTH_REQUIRED`、`PERMISSION_DENIED` 的端點欄加七個端點（`PERMISSION_DENIED` 不再是「目前沒有」）；`AUTH_REQUIRED` 的產生位置改指 `router/auth.py`；收合區塊的「目前沒有端點掛 `require_permission`」改寫                                                                  |
-| `error-codes.mdx`            | 決策紀錄             | 新增一列               | 依據本 change（規劃，待實作後校正）                                                                                                                                                                                                                                                                                                   |
-| `endpoint-authorization.mdx` | 端點                 | 新增七列，修改開頭段   | 七列都是：系統角色「平台成員、系統管理員（含 Seeder 管理員）」、任務成員身分「不檢查」、PRD 權限矩陣「依系統角色：01 帳號，`R (o)` 或 `E (o)`」、遮蔽欄見下面各段；開頭段的端點數改成二十、handler 位置改成 `router/` 套件；既有十二列的出處 `router.py` 改成 `router/auth.py`                                                        |
-| `endpoint-authorization.mdx` | 已知限制             | 修改一列               | 「目前沒有任何端點掛它」改成「平台層只有個人設定的七個端點掛它；任務範圍沒有」                                                                                                                                                                                                                                                        |
-| `endpoint-authorization.mdx` | 決策紀錄             | 新增一列               | 依據本 change（規劃，待實作後校正）                                                                                                                                                                                                                                                                                                   |
+| 文件                         | 節                   | 異動                           | 摘要                                                                                                                                                                                                                                                                                                                                  |
+| :--------------------------- | :------------------- | :----------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `error-codes.mdx`            | 模組專屬碼 › account | 新增兩列、修改三處             | 新增 `ACCOUNT_CURRENT_PASSWORD_INVALID`（`400`）、`ACCOUNT_GOOGLE_LINK_FAILED`（`400`）；`ACCOUNT_GOOGLE_UNAVAILABLE` 的產生位置改成 `GoogleOidcFlow`、端點欄加 `createGoogleLinkAuthorization`；`ACCOUNT_GOOGLE_FLOW_INVALID` 的產生位置改成 `GoogleOidcFlow.identify`、觸發條件加「流程 cookie 是連結用途」；開頭的錯誤數改成十三個 |
+| `error-codes.mdx`            | 通用碼               | 修改四格、收合區塊一條         | `VALIDATION_FAILED`、`CSRF_FAILED` 的端點欄加五個寫入端點；`AUTH_REQUIRED`、`PERMISSION_DENIED` 的端點欄加七個端點（`PERMISSION_DENIED` 不再是「目前沒有」）；`AUTH_REQUIRED` 的產生位置改指 `router/auth.py`；收合區塊的「目前沒有端點掛 `require_permission`」改寫                                                                  |
+| `error-codes.mdx`            | 模組專屬碼 › account | 審閱後追加：新增兩列、修改一列 | 新增 `ACCOUNT_REAUTH_LIMITED`（`429`）、`ACCOUNT_UPDATE_CONFLICT`（`409`）；`ACCOUNT_CURRENT_PASSWORD_INVALID` 的產生位置改成 `ReauthLimitService.verify_current_password`、端點欄加 `createGoogleLinkAuthorization`；開頭的錯誤數改成十五個                                                                                          |
+| `error-codes.mdx`            | 決策紀錄             | 新增兩列                       | 依據本 change（規劃，待實作後校正）；審閱後追加的兩個碼一列                                                                                                                                                                                                                                                                           |
+| `endpoint-authorization.mdx` | 端點                 | 新增七列，修改開頭段           | 七列都是：系統角色「平台成員、系統管理員（含 Seeder 管理員）」、任務成員身分「不檢查」、PRD 權限矩陣「依系統角色：01 帳號，`R (o)` 或 `E (o)`」、遮蔽欄見下面各段；開頭段的端點數改成二十、handler 位置改成 `router/` 套件；既有十二列的出處 `router.py` 改成 `router/auth.py`                                                        |
+| `endpoint-authorization.mdx` | 已知限制             | 修改一列                       | 「目前沒有任何端點掛它」改成「平台層只有個人設定的七個端點掛它；任務範圍沒有」                                                                                                                                                                                                                                                        |
+| `endpoint-authorization.mdx` | 端點                 | 審閱後追加：修改兩列           | `updateCurrentPassword`、`createGoogleLinkAuthorization` 的附加條件加「有本地密碼時要現有密碼，且這一段登入狀態的嘗試次數未滿」；角色與 PRD 格不變                                                                                                                                                                                    |
+| `endpoint-authorization.mdx` | 決策紀錄             | 新增兩列                       | 依據本 change（規劃，待實作後校正）；審閱後追加的現有密碼條件一列                                                                                                                                                                                                                                                                     |
 
 `endpoint-authorization.mdx` 新增的七列都**沒有超出** PRD §權限矩陣：「01 帳號（自己的帳號與個人設定）」平台成員與系統管理員都是 `R/E (o)`，七個端點讀或改的都只是呼叫者自己的帳號，沒有放寬任何一格。
 
@@ -243,15 +251,17 @@ operationId 由 `generate_operation_id`（`app/core/openapi.py`）依「method �
 
 ### 錯誤
 
-| HTTP  | `code`                             | 觸發條件                                                                                                                                                                           | 前端對應                                                                                                                                   |
-| :---- | :--------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
-| `400` | `ACCOUNT_CURRENT_PASSWORD_INVALID` | 帳號有本地密碼，而 `currentPassword` 省略、`null` 或不相符。什麼都不寫、不作廢連結、不撤銷登入狀態；**不經過登入失敗鎖定**，連錯幾次都是同一個回應（`S38`、`S39`，規格 01-04 Q15） | 現有密碼欄下 `profile.password.wrongCurrent`「現有密碼錯誤」，不清其他欄（`ui-design.md` §區塊狀態）                                       |
-| `401` | `AUTH_REQUIRED`                    | 同 `getCurrentProfile`；也是**其他裝置**在別台改密碼之後的下一個請求（`01-05-S13`）                                                                                                | 延續一次；被撤銷的那一段延續回 `401 ACCOUNT_SESSION_INVALID`，帶到登入頁（`01-05-S14`）                                                    |
-| `403` | `CSRF_FAILED`                      | 同 `updateCurrentProfile`                                                                                                                                                          | 通用錯誤                                                                                                                                   |
-| `403` | `PERMISSION_DENIED`                | 同 `updateCurrentProfile`                                                                                                                                                          | 無權限狀態                                                                                                                                 |
-| `422` | `VALIDATION_FAILED`                | `newPassword` 缺、不到 8 或超過 1024 字元、組成不符（`password_policy`）；`currentPassword` 是空字串或超過 1024 字元；未宣告的欄位                                                 | 依 `errors[].field`：`newPassword` → 新密碼欄下 `profile.password.weak`（前端送出前已擋，`S41`）；其他當成 `profile.password.failed` toast |
+| HTTP  | `code`                             | 觸發條件                                                                                                                                                                                                                   | 前端對應                                                                                                                                   |
+| :---- | :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
+| `400` | `ACCOUNT_CURRENT_PASSWORD_INVALID` | 帳號有本地密碼，而 `currentPassword` 省略、`null` 或不相符。什麼都不寫、不作廢連結、不撤銷登入狀態；**不經過登入失敗鎖定**、不鎖帳號，前 10 次都是同一個回應（`S38`、`S39`，規格 01-04 Q15）；計入這一段登入狀態的嘗試次數 | 現有密碼欄下 `profile.password.wrongCurrent`「現有密碼錯誤」，不清其他欄（`ui-design.md` §區塊狀態）                                       |
+| `401` | `AUTH_REQUIRED`                    | 同 `getCurrentProfile`；也是**其他裝置**在別台改密碼之後的下一個請求（`01-05-S13`）                                                                                                                                        | 延續一次；被撤銷的那一段延續回 `401 ACCOUNT_SESSION_INVALID`，帶到登入頁（`01-05-S14`）                                                    |
+| `403` | `CSRF_FAILED`                      | 同 `updateCurrentProfile`                                                                                                                                                                                                  | 通用錯誤                                                                                                                                   |
+| `403` | `PERMISSION_DENIED`                | 同 `updateCurrentProfile`                                                                                                                                                                                                  | 無權限狀態                                                                                                                                 |
+| `409` | `ACCOUNT_UPDATE_CONFLICT`          | 現有密碼驗過之後、寫入之前，同一個帳號的密碼或 `credential_version` 被另一個請求改掉（見共用約定）。什麼都不寫                                                                                                             | `profile.error.unavailable`，三欄保留                                                                                                      |
+| `422` | `VALIDATION_FAILED`                | `newPassword` 缺、不到 8 或超過 1024 字元、組成不符（`password_policy`）；`currentPassword` 是空字串或超過 1024 字元；未宣告的欄位                                                                                         | 依 `errors[].field`：`newPassword` → 新密碼欄下 `profile.password.weak`（前端送出前已擋，`S41`）；其他當成 `profile.password.failed` toast |
+| `429` | `ACCOUNT_REAUTH_LIMITED`           | 帳號有本地密碼，而這一段登入狀態在改密碼與開始連結合計已輸錯 10 次、未滿 30 分鐘（見共用約定）。不驗、不寫；補設密碼不會回它                                                                                               | 現有密碼欄下 `profile.reauth.limited`「嘗試次數過多，請 30 分鐘後再試」，三欄保留                                                          |
 
-用 `400` 而不是 `401`：`401` 會讓 A6 那一層誤當成登入狀態失效去延續、再把人帶到登入頁。
+用 `400` 而不是 `401`：`401` 會讓 A6 那一層誤當成登入狀態失效去延續、再把人帶到登入頁。拒絕順序在共用約定的 `422` 之後是：`429` → `400` → `409`。
 
 ## getNotificationPreferences
 
@@ -373,14 +383,24 @@ body 範例與 `getNotificationPreferences` 的 `data` 同形狀。
 - **模組（tag）**：`account`
 - **角色**：平台成員、系統管理員（含 Seeder 管理員）；`require_permission(account.profile.edit)`；只為自己的帳號開始連結
 - **CSRF**：要（用 `POST` 正是為了讓 CSRF 照預設檢查，跨站頁面不能替使用者開一個連結流程，`system-design.md` D9）
-- **Cookie**：成功時設 `__Host-ls_oidc`（HttpOnly、Secure、`Path=/`、`Max-Age=600`，經 `SessionCookies.set_oidc_flow`）；同一台若有尚未完成的登入流程 cookie 會被蓋掉。錯誤時不設
-- **服務的 Scenario**：`01-04-S63`（開始）、`S65` 與 `S66`（`state` 的前綴讓回程頁分流）、`S74`（再點一次入口就重新開始）
+- **Cookie**：成功時設 `__Host-ls_oidc`（HttpOnly、Secure、`Path=/`、`Max-Age=600`，經 `SessionCookies.set_oidc_flow`）；同一台若有尚未完成的登入流程 cookie 會被蓋掉。錯誤時不設（現有密碼錯誤與嘗試次數已滿也不設）
+- **服務的 Scenario**：`01-04-S63`（開始）、`S65` 與 `S66`（`state` 的前綴讓回程頁分流）、`S74`（再點一次入口就重新開始）；規格新增的「連結前確認現有密碼」與「嘗試次數過多」兩類驗收列（名稱以規格落地後為準）
 
 ### Request
 
-| 位置 | 欄位 | 型別   | 必填 | 驗證                                                                              |
-| :--- | :--- | :----- | :--- | :-------------------------------------------------------------------------------- |
-| body | —    | object | 是   | 一律空物件 `{}`（沿用 `RefreshRequest` 的寫法）；任何欄位都是未宣告欄位，回 `422` |
+| 位置 | 欄位              | 型別             | 必填 | 驗證                                                                                                                                                                                                                                                                                     |
+| :--- | :---------------- | :--------------- | :--- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| body | `currentPassword` | string 或 `null` | 否   | 省略或 `null` 皆可；有值時 **1–1024 字元**，照原樣比對、不去空白（與 `PasswordUpdateRequest.currentPassword` 同一個型別）。帳號**有**本地密碼時必須給且正確，否則回 `400 ACCOUNT_CURRENT_PASSWORD_INVALID`（省略也是這個碼）；帳號**沒有**本地密碼時不看它、不計數。未宣告的欄位回 `422` |
+
+body 是 `GoogleLinkAuthorizationRequest`：
+
+```json
+{ "currentPassword": "OldPass123" }
+```
+
+**判斷順序**（`system-design.md` D11）：部署沒有設定 Google → `409`；帳號已連結 → `400 ACCOUNT_GOOGLE_LINK_FAILED`；帳號有本地密碼 → 嘗試次數已滿 `429`、不相符 `400 ACCOUNT_CURRENT_PASSWORD_INVALID`；都通過才建立流程、設 cookie、回授權網址。前兩項先於驗密碼，不會為了必定失敗的請求消耗嘗試次數。
+
+**沒有本地密碼的帳號**：只用 Google 的帳號一定已連結，實務上走到第二步就回 `400 ACCOUNT_GOOGLE_LINK_FAILED`、碰不到驗密碼。若真有沒有本地密碼又沒連結的帳號，照補設密碼的裁定不另加驗證：不看 `currentPassword`、不計數，直接建立流程。
 
 ### Response
 
@@ -406,17 +426,17 @@ body 範例與 `getNotificationPreferences` 的 `data` 同形狀。
 
 Google 一律帶回同一個回程頁（`ui-design.md` 的 `/account/google/callback`，要移出 `PublicOnlyRoute`，見 ui-design 待決 2）。回程頁依 query 的 `state`：
 
-| `state`         | query                    | 前端做什麼                                                                                                                                                                                                                                          |
-| :-------------- | :----------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 以 `link.` 開頭 | 有 `code`                | `createGoogleLink({ code, state })`：`204` → `queryClient.clear()`，`replace` 到 `/account/login`、不顯示任何說明（`S77`）；`400`、`422` → `replace` 到 `/account/profile` 並帶一次性的失敗標記（`S66`、`S69`）；`401` → 照 A6 延續，失敗就到登入頁 |
-| 以 `link.` 開頭 | 有 `error` 或沒有 `code` | **不呼叫後端**，直接 `replace` 到 `/account/profile` 並帶一次性的失敗標記（`S65`）；流程 cookie 留著，10 分鐘後自然過期，下一次開始會蓋掉                                                                                                           |
-| 其他            | —                        | 既有的 Google 登入流程（`createGoogleSession`），行為不變                                                                                                                                                                                           |
+| `state`         | query                    | 前端做什麼                                                                                                                                                                                                                                                                                                                                                                                     |
+| :-------------- | :----------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 以 `link.` 開頭 | 有 `code`                | `createGoogleLink({ code, state })`：`204` → `queryClient.clear()`，`replace` 到 `/account/login`、不顯示任何說明（`S77`）；`400`、`422` → `replace` 到 `/account/profile` 並帶一次性的失敗標記（`S66`、`S69`）；`409`、`5xx`、網路錯誤 → `replace` 到 `/account/profile` 並帶一次性的 `unavailable` 標記（Google 區塊最上方 `profile.error.unavailable`）；`401` → 照 A6 延續，失敗就到登入頁 |
+| 以 `link.` 開頭 | 有 `error` 或沒有 `code` | **不呼叫後端**，直接 `replace` 到 `/account/profile` 並帶一次性的失敗標記（`S65`）；流程 cookie 留著，10 分鐘後自然過期，下一次開始會蓋掉                                                                                                                                                                                                                                                      |
+| 其他            | —                        | 既有的 Google 登入流程（`createGoogleSession`），行為不變                                                                                                                                                                                                                                                                                                                                      |
 
 個人設定頁看到失敗標記時，在 Google 區塊最上方顯示 `profile.google.failed`「沒有連結 Google 帳號，請再試一次」；標記只用一次，離開再回來不再顯示（`S74`、`S75`）。
 
 ### 欄位遮蔽
 
-無：回應只有授權網址；PKCE verifier、nonce 與綁定的帳號、登入狀態識別碼只在簽章過的 httpOnly cookie，不在回應裡。
+無：回應只有授權網址；PKCE verifier、nonce 與綁定的帳號、登入狀態識別碼只在簽章過的 httpOnly cookie，不在回應裡。`currentPassword` 不寫進任何 log、cookie 或錯誤訊息。
 
 ### 測試集答案隔離
 
@@ -424,14 +444,16 @@ Google 一律帶回同一個回程頁（`ui-design.md` 的 `/account/google/call
 
 ### 錯誤
 
-| HTTP  | `code`                       | 觸發條件                                        | 前端對應                                                                                                            |
-| :---- | :--------------------------- | :---------------------------------------------- | :------------------------------------------------------------------------------------------------------------------ |
-| `400` | `ACCOUNT_GOOGLE_LINK_FAILED` | 帳號已經連結 Google（這一版不提供解除或換連結） | Google 區塊最上方 `profile.google.failed`；正常畫面不會發生（已連結時沒有連結入口）                                 |
-| `401` | `AUTH_REQUIRED`              | 同 `getCurrentProfile`                          | 同上                                                                                                                |
-| `403` | `CSRF_FAILED`                | 同 `updateCurrentProfile`                       | 通用錯誤                                                                                                            |
-| `403` | `PERMISSION_DENIED`          | 同 `updateCurrentProfile`                       | 無權限狀態                                                                                                          |
-| `409` | `ACCOUNT_GOOGLE_UNAVAILABLE` | 部署沒有設定 Google（既有碼）                   | 正常畫面不會發生（`googleEnabled` 為 `false` 時整個區塊不渲染，`S68`）；碰到時同 `400` 顯示 `profile.google.failed` |
-| `422` | `VALIDATION_FAILED`          | body 不是空物件或不是 JSON                      | 當成 `profile.google.failed`                                                                                        |
+| HTTP  | `code`                             | 觸發條件                                                                                                                  | 前端對應                                                                                                            |
+| :---- | :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------ |
+| `400` | `ACCOUNT_CURRENT_PASSWORD_INVALID` | 帳號有本地密碼，而 `currentPassword` 省略、`null` 或不相符。不建立流程、不設 cookie、不連結；計入這一段登入狀態的嘗試次數 | Google 區塊內的現有密碼欄下 `profile.password.wrongCurrent`「現有密碼錯誤」，停在確認步驟、欄位保留                 |
+| `400` | `ACCOUNT_GOOGLE_LINK_FAILED`       | 帳號已經連結 Google（這一版不提供解除或換連結）                                                                           | Google 區塊最上方 `profile.google.failed`；正常畫面不會發生（已連結時沒有連結入口）                                 |
+| `401` | `AUTH_REQUIRED`                    | 同 `getCurrentProfile`                                                                                                    | 同上                                                                                                                |
+| `403` | `CSRF_FAILED`                      | 同 `updateCurrentProfile`                                                                                                 | 通用錯誤                                                                                                            |
+| `403` | `PERMISSION_DENIED`                | 同 `updateCurrentProfile`                                                                                                 | 無權限狀態                                                                                                          |
+| `409` | `ACCOUNT_GOOGLE_UNAVAILABLE`       | 部署沒有設定 Google（既有碼）                                                                                             | 正常畫面不會發生（`googleEnabled` 為 `false` 時整個區塊不渲染，`S68`）；碰到時同 `400` 顯示 `profile.google.failed` |
+| `422` | `VALIDATION_FAILED`                | `currentPassword` 是空字串或超過 1024 字元；未宣告的欄位；body 不是 JSON                                                  | 前端送出前已擋空白；碰到時當成 `profile.google.failed`                                                              |
+| `429` | `ACCOUNT_REAUTH_LIMITED`           | 帳號有本地密碼，而這一段登入狀態在改密碼與開始連結合計已輸錯 10 次、未滿 30 分鐘（見共用約定）。不驗、不設 cookie         | Google 區塊內的現有密碼欄下 `profile.reauth.limited`「嘗試次數過多，請 30 分鐘後再試」，停在確認步驟                |
 
 ## createGoogleLink
 
@@ -439,7 +461,7 @@ Google 一律帶回同一個回程頁（`ui-design.md` 的 `/account/google/call
 - **模組（tag）**：`account`
 - **角色**：平台成員、系統管理員（含 Seeder 管理員）；`require_permission(account.profile.edit)`；而且流程 cookie 綁定的帳號與登入狀態必須是呼叫者這一段
 - **CSRF**：要（不加進放行清單：回程頁是已登入的同源頁面，mutator 帶得到 `X-CSRF-Token`）
-- **Cookie**：成功時清 `__Host-ls_at`、`__Host-ls_rt`、`__Host-ls_csrf` 與 `__Host-ls_oidc`（`SessionCookies.clear` 加 `clear_oidc_flow`），這一台立刻變成未登入。`400` 時**只清** `__Host-ls_oidc`，登入 cookie 不動。`401`、`403`、`422` 不動任何 cookie
+- **Cookie**：成功時清 `__Host-ls_at`、`__Host-ls_rt`、`__Host-ls_csrf` 與 `__Host-ls_oidc`（`SessionCookies.clear` 加 `clear_oidc_flow`），這一台立刻變成未登入。`400` 與 `409` 時**只清** `__Host-ls_oidc`，登入 cookie 不動。`401`、`403`、`422` 不動任何 cookie
 - **服務的 Scenario**：`01-04-S63`、`S66`、`S67`、`S69`、`S70`、`S77`、`S88`；`01-05-S19`
 
 ### Request
@@ -470,13 +492,14 @@ Google 一律帶回同一個回程頁（`ui-design.md` 的 `/account/google/call
 
 ### 錯誤
 
-| HTTP  | `code`                       | 觸發條件                                                                                                                                                                                                                                                                                                                                             | 前端對應                                                                   |
-| :---- | :--------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------- |
-| `400` | `ACCOUNT_GOOGLE_LINK_FAILED` | **任何原因一律同一個碼**：流程 cookie 缺、偽造、過期或用途是 `login`；`state` 不符；綁定的帳號或登入狀態不是呼叫者這一段；部署在途中拿掉了 Google 設定；Google 換 token 或驗 ID token 失敗（`S66`）；那個 Google 帳號已連到別的帳號，含寫入時撞到唯一限制（`S69`）；呼叫者已經連結。rollback，兩個帳號與所有登入狀態都不變（`S67`）；只清流程 cookie | `replace` 到 `/account/profile`，Google 區塊最上方 `profile.google.failed` |
-| `401` | `AUTH_REQUIRED`              | 同 `getCurrentProfile`                                                                                                                                                                                                                                                                                                                               | 延續一次；仍失敗則帶到登入頁                                               |
-| `403` | `CSRF_FAILED`                | 同 `updateCurrentProfile`                                                                                                                                                                                                                                                                                                                            | 通用錯誤                                                                   |
-| `403` | `PERMISSION_DENIED`          | 同 `updateCurrentProfile`                                                                                                                                                                                                                                                                                                                            | 無權限狀態                                                                 |
-| `422` | `VALIDATION_FAILED`          | `code` 或 `state` 缺、空或超長；未宣告的欄位；body 不是 JSON                                                                                                                                                                                                                                                                                         | 同 `400`：回個人設定並顯示 `profile.google.failed`                         |
+| HTTP  | `code`                       | 觸發條件                                                                                                                                                                                                                                                                                                                                             | 前端對應                                                                                                       |
+| :---- | :--------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------- |
+| `400` | `ACCOUNT_GOOGLE_LINK_FAILED` | **任何原因一律同一個碼**：流程 cookie 缺、偽造、過期或用途是 `login`；`state` 不符；綁定的帳號或登入狀態不是呼叫者這一段；部署在途中拿掉了 Google 設定；Google 換 token 或驗 ID token 失敗（`S66`）；那個 Google 帳號已連到別的帳號，含寫入時撞到唯一限制（`S69`）；呼叫者已經連結。rollback，兩個帳號與所有登入狀態都不變（`S67`）；只清流程 cookie | `replace` 到 `/account/profile`，Google 區塊最上方 `profile.google.failed`                                     |
+| `401` | `AUTH_REQUIRED`              | 同 `getCurrentProfile`                                                                                                                                                                                                                                                                                                                               | 延續一次；仍失敗則帶到登入頁                                                                                   |
+| `403` | `CSRF_FAILED`                | 同 `updateCurrentProfile`                                                                                                                                                                                                                                                                                                                            | 通用錯誤                                                                                                       |
+| `403` | `PERMISSION_DENIED`          | 同 `updateCurrentProfile`                                                                                                                                                                                                                                                                                                                            | 無權限狀態                                                                                                     |
+| `409` | `ACCOUNT_UPDATE_CONFLICT`    | 開始連結之後，同一個帳號被另一個請求先連結，或 `credential_version` 被改（條件式 `UPDATE` 受影響列數 0，見共用約定）。rollback，帳號與登入狀態都不變；只清流程 cookie                                                                                                                                                                                | `replace` 到 `/account/profile` 並帶一次性的 `unavailable` 標記，Google 區塊最上方 `profile.error.unavailable` |
+| `422` | `VALIDATION_FAILED`          | `code` 或 `state` 缺、空或超長；未宣告的欄位；body 不是 JSON                                                                                                                                                                                                                                                                                         | 同 `400`：回個人設定並顯示 `profile.google.failed`                                                             |
 
 部署沒有設定 Google 時，完成連結回的是 `400 ACCOUNT_GOOGLE_LINK_FAILED` 而不是 `409 ACCOUNT_GOOGLE_UNAVAILABLE`：規格的連結失敗不分原因（規格 01-04 Q20），回程頁只需要分「成功」與「失敗」兩種。`GoogleLinkService.complete` 把 `GoogleOidcFlow` 丟的「沒有設定」也轉成這個碼。
 
