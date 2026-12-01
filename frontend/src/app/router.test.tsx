@@ -19,6 +19,12 @@ import { LANGUAGE_STORAGE_KEY, i18n, readStoredLanguage } from "@/lib/i18n";
 import { HEALTH_URL, errorBody, healthOkHandler } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
 import {
+  GOOGLE_LINKS_URL,
+  preferencesHandler,
+  profileErrorResponse,
+  profileHandler,
+} from "@/test/profile-fixtures";
+import {
   CURRENT_SESSION_URL,
   PASSWORD_LINK_CHECKS_URL,
   PASSWORD_LINK_REDEMPTIONS_URL,
@@ -519,6 +525,30 @@ describe("驗證連結落地頁不經過守門", () => {
     const routes: readonly RouteNode[] = current.routes;
     const children = routes.flatMap((route) => route.children ?? []);
     expect(children.map((route) => route.path)).toContain("/account/verify-email");
+  });
+});
+
+describe("Google 回程頁不經過守門", () => {
+  it("is a route of its own under AppRoot, outside both guards", () => {
+    const current = createAppRouter();
+    router = current;
+
+    const routes: readonly RouteNode[] = current.routes;
+    const children = routes.flatMap((route) => route.children ?? []);
+    expect(children.map((route) => route.path)).toContain("/account/google/callback");
+  });
+
+  it("keeps a signed-in visitor finishing a link on the profile page, not the dashboard", async () => {
+    server.use(
+      signedInHandler(SPEC_MEMBER),
+      profileHandler(),
+      preferencesHandler(),
+      http.post(GOOGLE_LINKS_URL, () => profileErrorResponse("ACCOUNT_GOOGLE_LINK_FAILED", 400)),
+    );
+
+    const current = openAt("/account/google/callback?code=abc&state=link.xyz");
+
+    await expectPath(current, "/account/profile");
   });
 });
 

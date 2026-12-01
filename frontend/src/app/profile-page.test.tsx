@@ -298,6 +298,27 @@ describe("通知偏好讀不到時只影響通知設定區塊", () => {
   });
 });
 
+describe("從 Google 回程頁回到個人設定", () => {
+  it("[01-04-S65] Google 那一側取消後回到個人設定: the banner in the Google section, gone after a reload", async () => {
+    const opened = openAt("/account/google/callback?error=access_denied&state=link.r4nd0m");
+
+    const google = await screen.findByRole("region", { name: "連結 Google 帳號" });
+    expect(opened.state.location.pathname).toBe(PROFILE_PATH);
+    expect(within(google).getByRole("alert")).toHaveTextContent("沒有連結 Google 帳號，請再試一次");
+    expect(google).toHaveTextContent("尚未連結");
+    await waitFor(() => {
+      expect(opened.state.location.state).toBeNull();
+    });
+
+    // A reload opens the same entry, whose router state is now empty.
+    opened.dispose();
+    document.body.innerHTML = "";
+    openAt(PROFILE_PATH);
+    const again = await screen.findByRole("region", { name: "連結 Google 帳號" });
+    expect(within(again).queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
 describe("個人設定頁的瀏覽器標題", () => {
   it("names the page and follows the language", async () => {
     const user = userEvent.setup();
