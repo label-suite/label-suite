@@ -2,9 +2,9 @@
 
 Spec ``login-lockout`` "沒有查看或解除擋住的端點" and spec ``account-retention``
 "沒有觸發或查看清除的端點": read the committed document (the contract the frontend is
-generated from) and check that only ``createSession`` declares the lockout's ``429``,
-and that no operation, parameter or schema touches attempt counts, the lock or the
-daily purges.
+generated from) and check that only ``createSession`` and the current-password checks
+of the profile declare a ``429``, and that no operation, parameter or schema touches
+attempt counts, the lock or the daily purges.
 """
 
 import json
@@ -39,18 +39,24 @@ def _surface(path: str, operation: dict[str, Any]) -> str:
     return " ".join(parts).lower()
 
 
-def test_only_create_session_declares_the_lockout_429(document: dict[str, Any]) -> None:
-    declaring = [
-        operation["operationId"]
+LIMITED_OPERATIONS = {"createSession", "updateCurrentPassword"}
+"""The sign-in lockout and the per-session current-password limit (spec 01-04 Q38)."""
+
+
+def test_only_sign_in_and_the_current_password_checks_declare_a_429(
+    document: dict[str, Any],
+) -> None:
+    declaring = {
+        operation["operationId"]: operation
         for _, _, operation in _operations(document)
         if "429" in operation.get("responses", {})
-    ]
-
-    assert declaring == ["createSession"]
-    [create] = [op for _, _, op in _operations(document) if op["operationId"] == "createSession"]
-    assert create["responses"]["429"]["content"]["application/json"]["schema"] == {
-        "$ref": "#/components/schemas/ErrorResponse"
     }
+
+    assert set(declaring) == LIMITED_OPERATIONS
+    for operation in declaring.values():
+        assert operation["responses"]["429"]["content"]["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/ErrorResponse"
+        }
 
 
 @pytest.mark.parametrize("words", [LOCKOUT_WORDS, PURGE_WORDS], ids=["lockout", "purge"])

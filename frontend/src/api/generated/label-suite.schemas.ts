@@ -282,6 +282,28 @@ export interface PasswordResetRequest {
 }
 
 /**
+ * Changing the caller's password, or setting a first one.
+ *
+ * The confirmation password is not a field: both entries are compared on the screen,
+ * so sending ``confirmPassword`` fails with ``extra_forbidden``. The custom error
+ * message never repeats the password.
+ *
+ * Attributes:
+ *     current_password: Omitted or ``null`` allowed; when given, 1 to 1024 characters
+ *         as typed. Required and checked only when the account has a local password.
+ *     new_password: 8 to 1024 characters with an upper-case letter, a lower-case
+ *         letter and a digit (``password_policy``); taken as typed, never trimmed.
+ */
+export interface PasswordUpdateRequest {
+  currentPassword?: string | null;
+  /**
+     * @minLength 8
+     * @maxLength 1024
+     */
+  newPassword: string;
+}
+
+/**
  * ``data`` of reading or changing the caller's profile.
  *
  * Attributes:

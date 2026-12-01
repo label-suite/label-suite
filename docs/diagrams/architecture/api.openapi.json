@@ -533,6 +533,36 @@
         "title": "PasswordResetRequest",
         "type": "object"
       },
+      "PasswordUpdateRequest": {
+        "additionalProperties": false,
+        "description": "Changing the caller's password, or setting a first one.\n\nThe confirmation password is not a field: both entries are compared on the screen,\nso sending ``confirmPassword`` fails with ``extra_forbidden``. The custom error\nmessage never repeats the password.\n\nAttributes:\n    current_password: Omitted or ``null`` allowed; when given, 1 to 1024 characters\n        as typed. Required and checked only when the account has a local password.\n    new_password: 8 to 1024 characters with an upper-case letter, a lower-case\n        letter and a digit (``password_policy``); taken as typed, never trimmed.",
+        "properties": {
+          "currentPassword": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currentpassword"
+          },
+          "newPassword": {
+            "maxLength": 1024,
+            "minLength": 8,
+            "title": "Newpassword",
+            "type": "string"
+          }
+        },
+        "required": [
+          "newPassword"
+        ],
+        "title": "PasswordUpdateRequest",
+        "type": "object"
+      },
       "ProfileData": {
         "additionalProperties": false,
         "description": "``data`` of reading or changing the caller's profile.\n\nAttributes:\n    name: The display name, stored trimmed.\n    contact_info: The contact info as stored; ``\"\"`` when empty, never ``null``.\n    masked_email: The Email with most of its local part hidden (``mask_email``).\n    has_password: Whether the account has a local password.\n    google_linked: Whether a Google account is linked.\n    google_email: The linked Google account's Email as last recorded; ``None`` when\n        not linked or not recorded yet.",
@@ -903,6 +933,131 @@
           }
         },
         "summary": "Get Auth Options",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/current-password": {
+      "put": {
+        "description": "Change the caller's password, or set a first one; other devices must sign in again.\n\nThis device stays signed in and no cookie changes. Answers 204 with no body.",
+        "operationId": "updateCurrentPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Current Password",
         "tags": [
           "account"
         ]

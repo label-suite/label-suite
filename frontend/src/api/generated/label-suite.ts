@@ -36,6 +36,7 @@ import type {
   PasswordLinkRedemptionRequest,
   PasswordResetAcceptedDataResponse,
   PasswordResetRequest,
+  PasswordUpdateRequest,
   ProfileDataResponse,
   ProfileUpdateRequest,
   RefreshRequest,
@@ -173,6 +174,80 @@ export function useGetAuthOptions<TData = Awaited<ReturnType<typeof getAuthOptio
 
 
 
+
+/**
+ * Change the caller's password, or set a first one; other devices must sign in again.
+ *
+ * This device stays signed in and no cookie changes. Answers 204 with no body.
+ * @summary Update Current Password
+ */
+export const updateCurrentPassword = (
+    passwordUpdateRequest: BodyType<PasswordUpdateRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void>(
+      {url: `/api/v1/current-password`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: passwordUpdateRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateCurrentPasswordMutationKey = () => ['updateCurrentPassword'] as const;
+
+export const getUpdateCurrentPasswordMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCurrentPassword>>, TError,UpdateCurrentPasswordMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCurrentPassword>>, TError,UpdateCurrentPasswordMutationVariables, TContext> => {
+
+const mutationKey = getUpdateCurrentPasswordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCurrentPassword>>, UpdateCurrentPasswordMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateCurrentPassword(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCurrentPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof updateCurrentPassword>>>
+    export type UpdateCurrentPasswordMutationBody = BodyType<PasswordUpdateRequest>
+    export type UpdateCurrentPasswordMutationError = ErrorType<ErrorResponse>
+    export type UpdateCurrentPasswordMutationVariables = {data: BodyType<PasswordUpdateRequest>}
+
+    /**
+ * Change the caller's password, or set a first one; other devices must sign in again.
+ *
+ * This device stays signed in and no cookie changes. Answers 204 with no body.
+ * @summary Update Current Password
+ */
+export const useUpdateCurrentPassword = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCurrentPassword>>, TError,UpdateCurrentPasswordMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateCurrentPassword>>,
+        TError,
+        UpdateCurrentPasswordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateCurrentPasswordMutationOptions(options), queryClient);
+    }
 
 /**
  * Return the caller's own profile; the Email is partly masked.

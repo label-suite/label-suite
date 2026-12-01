@@ -43,6 +43,7 @@ import type {
   PasswordLinkRedemptionRequest,
   PasswordResetAcceptedDataResponse,
   PasswordResetRequest,
+  PasswordUpdateRequest,
   ProfileDataResponse,
   ProfileUpdateRequest,
   RefreshRequest,
@@ -63,6 +64,16 @@ export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsData
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getGetAuthOptionsResponseMock(),
       { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateCurrentPasswordMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, PasswordUpdateRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.put<PathParams, PasswordUpdateRequest>('*/api/v1/current-password', async (info: Parameters<HttpResponseResolver<PathParams, PasswordUpdateRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
       })
   }, options)
 }
@@ -234,6 +245,7 @@ export const getCreateSessionMockHandler = (overrideResponse?: SessionDataRespon
 }
 export const getLabelSuiteAPIMock = () => [
   getGetAuthOptionsMockHandler(),
+  getUpdateCurrentPasswordMockHandler(),
   getGetCurrentProfileMockHandler(),
   getUpdateCurrentProfileMockHandler(),
   getDeleteCurrentSessionMockHandler(),
