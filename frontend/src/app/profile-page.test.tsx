@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { SessionUserData } from "@/api/generated/label-suite.schemas";
 import { clearWorkspaceTabs } from "@/features/app-shell";
+import { LANGUAGE_STORAGE_KEY, initI18n } from "@/lib/i18n";
 import { isRecord } from "@/lib/type-guards";
 import { server } from "@/test/msw-server";
 import {
@@ -306,6 +307,80 @@ describe("個人設定頁的瀏覽器標題", () => {
     openAt(PROFILE_PATH);
     await screen.findByRole("alert");
     expect(document.title).toBe("Label Suite — 個人設定");
+  });
+});
+
+describe("個人設定頁的語言切換", () => {
+  it("[01-04-S54] 切換語言整頁即時更新: titles, labels and buttons in English, typed values kept", async () => {
+    const user = userEvent.setup();
+    const opened = openAt(PROFILE_PATH);
+    const region = await screen.findByRole("region", { name: "個人資料" });
+    const name = within(region).getByRole("textbox", { name: /姓名/ });
+    await user.clear(name);
+    await user.type(name, "還沒存的名字");
+    await user.type(within(region).getByRole("textbox", { name: "聯絡方式" }), "LINE: abc");
+
+    await user.click(languageToggle());
+
+    await pageHeading("Profile Settings");
+    expect(sectionTitles()).toEqual([
+      "Profile",
+      "Preferences",
+      "Password",
+      "Notification settings",
+      "Link Google account",
+    ]);
+    const english = screen.getByRole("region", { name: "Profile" });
+    expect(within(english).getByRole("textbox", { name: /Name/ })).toHaveValue("還沒存的名字");
+    expect(within(english).getByRole("textbox", { name: "Contact Info" })).toHaveValue("LINE: abc");
+    expect(within(english).getByRole("textbox", { name: "Email (masked)" })).toBeInTheDocument();
+    expect(within(english).getByRole("button", { name: "Save" })).toBeInTheDocument();
+    expect(screen.getByText("Manage your profile and account security")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("group", { name: "Appearance" })).getByRole("button", {
+        name: "Follow system",
+      }),
+    ).toBeInTheDocument();
+    expect(opened.state.location.pathname).toBe(PROFILE_PATH);
+    expect(screen.getByRole("region", { name: "Profile" })).toBe(region);
+  });
+
+  it("[01-04-S55] 切換語言後換頁再回來仍一致: English on the dashboard and back on the profile", async () => {
+    const user = userEvent.setup();
+    openAt(PROFILE_PATH);
+    await pageHeading();
+
+    await user.click(languageToggle());
+    await pageHeading("Profile Settings");
+    await user.click(screen.getByRole("link", { name: "Dashboard" }));
+
+    await pageHeading("Dashboard");
+    await user.click(screen.getByRole("link", { name: "Go to Profile" }));
+
+    await pageHeading("Profile Settings");
+    expect(await screen.findByRole("region", { name: "Profile" })).toBeInTheDocument();
+  });
+
+  it("[02-01-S83] 換頁再回來語言不變: dashboard in English, to the profile and back, then a reload", async () => {
+    const user = userEvent.setup();
+    const opened = openAt("/dashboard/dashboard");
+    await pageHeading("儀表板");
+
+    await user.click(languageToggle());
+    await pageHeading("Dashboard");
+    await user.click(screen.getByRole("link", { name: "Go to Profile" }));
+    await pageHeading("Profile Settings");
+    await user.click(screen.getByRole("link", { name: "Dashboard" }));
+    await pageHeading("Dashboard");
+    expect(opened.state.location.pathname).toBe("/dashboard/dashboard");
+
+    // A reload: a new router and cache; the language comes back from storage.
+    expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe("en");
+    opened.dispose();
+    document.body.innerHTML = "";
+    initI18n();
+    openAt("/dashboard/dashboard");
+    await pageHeading("Dashboard");
   });
 });
 
