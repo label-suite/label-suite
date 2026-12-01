@@ -294,7 +294,7 @@ Email 與密碼登入有失敗鎖定：同一個正規化 Email 從同一個來�
 | `lockout.py` | `LoginLockoutService`（`admit` 組計數鍵、交給 store、到上限丟 `LoginLockedError`，store 不可用時放行並回 `counted=False`；`succeeded` 只在 `counted` 時清掉計數、失敗只寫 log）、`LoginLockoutPolicy`（10 次、30 分鐘、30 天；不合理時建構就丟 `ValueError`）、`LockoutTicket`（`repr` 不顯示鍵）、Protocol `LoginFailureStore`；`create_login_failure_store`（`app.main` 呼叫，建 `RedisLoginFailureStore`，不開連線）與依賴工廠 `get_login_lockout_service`（從 `app.state.login_failure_store` 與 `app.state.token_keys.lockout` 組） |
 | `reauth_limit.py` | `ReauthLimitService`（`verify_current_password(principal, hashed_password, supplied)`：以 `reauth-limit:v1:` 加 `HMAC-SHA256(TokenKeys.reauth_limit, session_id)` 為鍵，先經 store 的 `attempt` 計一次、到上限丟 `ReauthLimitedError`（`429`）不驗密碼；在 worker thread 驗證，不符丟 `CurrentPasswordInvalidError`（`400`）、計數保留；相符就 `clear`。store 不可用時放行、照常驗證，寫一行 `WARNING reauthLimit=unavailable step=… excType=…`，不含鍵）、`REAUTH_LIMIT_POLICY`（`LoginLockoutPolicy` 的另一個實例：10 次、30 分鐘、30 天）與依賴工廠 `get_reauth_limit_service`（從 `app.state.reauth_attempt_store` 與 `app.state.token_keys.reauth_limit` 組）；沿用 `lockout.py` 的 Protocol、政策與計數票，與 `LoginLockoutService` 的計數互不影響 |
 | `retention.py` | 同步的 `AccountRetentionService`（只給每日工作用：四個 `purge_*` 方法各清一種紀錄、各回 `RetentionOutcome`；每一批一筆交易並 commit，每批之間檢查時間預算，用完就回 `complete=False`；例外不接住，由 `worker_session` rollback 後原樣往上丟）、`RetentionPolicy`（13 個月、延續憑證在自然到期後多留 1 天、每批 500 列、預算 240 秒；兩條期限、註冊申請保留與重設時間窗取自 `SessionPolicy`、`RegistrationPolicy`、`PasswordResetPolicy`）、`SessionCutoffs`、`TokenCutoffs`、`RetentionOutcome`、模組內函式 `months_before`，以及 Protocol `SessionReferenceChecker` 與預設實作 `NoSessionReferences`（目前沒有標記作業，回空集合） |
-| `google_flow.py` | `GoogleOidcFlow`：登入與連結共用的 Google 流程，組 `GoogleOidcClient`（部署沒有設定 Google 時丟 `409`）、簽發流程 cookie（`state`、`nonce`、PKCE verifier、到期時刻，加上用途 `intent` 與連結時綁定的帳號與登入狀態；連結用途的 `state` 以 `link.` 開頭）、讀回並比對 `state` 與用途、向 Google 換 ID token，以及把 Google 回報的 Email 經 `normalize_email` 轉成顯示用 Email（超過 254 字為空值）。建構子帶可注入的 `clock`，見下方摺疊區塊 |
+| `google_flow.py` | `GoogleOidcFlow`：登入與連結共用的 Google 流程，組 `GoogleOidcClient`（部署沒有設定 Google 時丟 `409`）、簽發流程 cookie（`state`、`nonce`、PKCE verifier、到期時刻，加上用途 `intent` 與連結時綁定的帳號與登入狀態；連結用途的 `state` 以 `link.` 開頭）、讀回並比對 `state` 與用途（`read`，不連 Google；用途不符、連結 cookie 缺綁定或沒有用途欄卻要讀成連結，一律當成流程不成立）、向 Google 換 ID token（`identify`；連結時另收呼叫者的綁定，cookie 的綁定不符就在連 Google 之前丟出），以及以模組內函式 `display_email` 把 Google 回報的 Email 經 `normalize_email` 轉成顯示用 Email（超過 254 字為空值）。唯讀屬性 `enabled` 表示部署有沒有設定 Google；依賴工廠 `get_google_oidc_flow`。建構子帶可注入的 `clock`，見下方摺疊區塊 |
 | `google.py` | `GoogleLoginService`（經 `GoogleOidcFlow` 以用途 `login` 開始與讀回流程；用途不是 `login` 的流程 cookie 一律當成流程不成立；已連結的帳號登入時更新 `google_email`，自動連結時一併寫入）、`GoogleAuthorization`、依賴工廠 `get_google_login_service` |
 | `google_link.py` | `GoogleLinkService`（`begin`、`complete`）與依賴工廠 `get_google_link_service`：`begin` 依序判斷部署有設定 Google（`GoogleOidcFlow.enabled`）、帳號還沒有連結 Google、帳號有本地密碼時經 `ReauthLimitService` 驗現有密碼，都通過才建立流程，流程 cookie 綁定呼叫者的帳號與登入狀態；`complete` 先在交易外向 Google 換 ID token，再於一筆交易寫入 `google_subject`、`google_email`，清掉 `hashed_password`、`credential_version` 加一、以 `revoke_all` 撤銷全部登入狀態並 commit；不看 Google 的 Email 是否相同或已驗證，**不作廢設定密碼連結**。流程不成立、用途或綁定不符、Google 驗證不通過、那個 Google 帳號已連結到別的帳號（含唯一限制撞到）、呼叫者已經連結過，一律 rollback 後丟同一個 `400`，登入狀態不變；寫入的條件式 `UPDATE`（`google_subject IS NULL` 且 `credential_version` 等於讀到的值）受影響列數為 0 時 rollback 後丟 `409` |
 | `session.py` | `SessionService`（含點驗證連結時撤銷這一台舊登入狀態的 `end_on_this_device`，Google 連結與設定密碼成功時撤銷全部登入狀態的 `revoke_all`，以及在個人設定改密碼時只保留這一段的 `revoke_others`）、`SessionPolicy`、`SourceInfo`、`IssuedSession`、實作 `core.auth.PrincipalLoader` 的 `AccountPrincipalLoader`、`session_data`、`may_sign_in`、依賴工廠 `get_session_service` |
@@ -311,7 +311,7 @@ Email 與密碼登入有失敗鎖定：同一個正規化 Email 從同一個來�
 
 :::note{title="Google 流程的時間取得（GoogleOidcFlow）" collapsible}
 - 建構子帶 `clock`，預設 `core.clock.utc_now`
-- `begin` 簽發流程到期時刻、`identify` 讀流程時判斷是否過期，都取自 `clock`；以整數秒比較，到期那一秒算過期
+- `begin` 簽發流程到期時刻、`read`（`identify` 先呼叫它）讀流程時判斷是否過期，都取自 `clock`；以整數秒比較，到期那一秒算過期
 - `GoogleLoginService.complete` 與 `GoogleLinkService.complete` 的 `now` 只用於寫入資料庫的時間
 :::
 
@@ -370,9 +370,11 @@ classDiagram
   class GoogleOidcFlow {
     <<service>>
     -_clock Clock
+    +__init__(settings Settings, flow_key bytes, *, clock Clock = utc_now)
     +enabled bool
     +begin(intent GoogleFlowIntent, binding GoogleFlowBinding | None) GoogleAuthorization
-    +identify(code str, state str, flow_cookie str | None, intent GoogleFlowIntent) GoogleFlowResult
+    +read(flow_cookie str | None, state str, intent GoogleFlowIntent) ReadFlow
+    +identify(code str, state str, flow_cookie str | None, intent GoogleFlowIntent, *, binding GoogleFlowBinding | None) GoogleFlowResult
   }
   class GoogleLinkService {
     <<service>>
