@@ -25,7 +25,7 @@
 ## 2. 後端：套件化與共用型別（行為不變）
 
 - [x] 2.1 `app/modules/account/router.py` 改成 `router/` 套件（`auth.py` 放既有十二個 handler、`profile.py` 先建空的 `APIRouter`、`__init__.py` 合成單一 `router`），`schemas.py` 改成 `schemas/` 套件（`auth.py` 放既有 schema、`profile.py` 先建空檔、`__init__.py` re-export 既有公開名稱）；`app.main` 照舊只 import `app.modules.account.router`。註冊 `RegistrationRequest.name` 的驗證抽成 `schemas` 內的 `Annotated` 型別 `DisplayName`（去前後空白後 1–100 字元、存去空白後的值），註冊改用它。先跑既有全部測試確認綠燈再搬；`uv run lint-imports` 若被 `Only the assembly point imports routers` 或 `Module layers` 擋下，**停下回報**，不放寬契約或 B11 行數上限（system-design T5）。依實作校正 `docs/diagrams/architecture/backend-modules.mdx` §account 分層表的 Router、Schemas 列（套件與檔名）與 `docs/diagrams/architecture/endpoint-authorization.mdx` 既有十二列的出處（`router/auth.py`）。驗證：後端三輪測試不改任何斷言照樣通過、後端靜態檢查通過、每個新檔在 B11 上限內（design P-D1、P-D2；system-design §元件清單 Router、Schema 列） [@backend-developer]
-- [ ] 2.2 重新產生 `openapi.json` 與前端型別並確認與 `api-contract.md` 一致：本群組不改 API，後端契約漂移與前端契約漂移（Orval 重新產生 `frontend/src/api/generated`）都以 0 結束、沒有差異（api-contract §BREAKING「拆成套件不改任何路徑、operationId 或 component 名稱」） [@backend-developer]
+- [x] 2.2 重新產生 `openapi.json` 與前端型別並確認與 `api-contract.md` 一致：本群組不改 API，後端契約漂移與前端契約漂移（Orval 重新產生 `frontend/src/api/generated`）都以 0 結束、沒有差異（api-contract §BREAKING「拆成套件不改任何路徑、operationId 或 component 名稱」） [@backend-developer]
 
 ## 3. 後端：個人資料
 
