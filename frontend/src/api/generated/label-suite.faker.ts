@@ -9,12 +9,14 @@ import {
 } from '@faker-js/faker';
 
 import {
-  HealthStatus
+  HealthStatus,
+  NotificationEventKey
 } from './label-suite.schemas';
 import type {
   GoogleAuthorizationDataResponse,
   HealthDataResponse,
   LoginOptionsDataResponse,
+  NotificationPreferencesDataResponse,
   PasswordLinkCheckDataResponse,
   PasswordLinkRedemptionDataResponse,
   PasswordResetAcceptedDataResponse,
@@ -37,6 +39,10 @@ export const getGetGoogleAuthorizationResponseMock = (overrideResponse: Partial<
 export const getCreateGoogleSessionResponseMock = (overrideResponse: Partial<Extract<SessionDataResponse, object>> = {}): SessionDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {user: {email: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(['user','super_admin'] as const)}}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getGetHealthResponseMock = (overrideResponse: Partial<Extract<HealthDataResponse, object>> = {}): HealthDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {database: faker.helpers.arrayElement(Object.values(HealthStatus)), status: faker.helpers.arrayElement(Object.values(HealthStatus))}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getGetNotificationPreferencesResponseMock = (overrideResponse: Partial<Extract<NotificationPreferencesDataResponse, object>> = {}): NotificationPreferencesDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {events: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({emailEnabled: faker.datatype.boolean(), eventKey: faker.helpers.arrayElement(Object.values(NotificationEventKey)), inAppEnabled: faker.datatype.boolean()}))}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getUpdateNotificationPreferencesResponseMock = (overrideResponse: Partial<Extract<NotificationPreferencesDataResponse, object>> = {}): NotificationPreferencesDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {events: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({emailEnabled: faker.datatype.boolean(), eventKey: faker.helpers.arrayElement(Object.values(NotificationEventKey)), inAppEnabled: faker.datatype.boolean()}))}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getCreatePasswordLinkCheckResponseMock = (overrideResponse: Partial<Extract<PasswordLinkCheckDataResponse, object>> = {}): PasswordLinkCheckDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {purpose: faker.helpers.arrayElement(['reset','invite'] as const)}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 

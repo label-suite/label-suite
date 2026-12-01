@@ -151,6 +151,70 @@ export interface LoginRequest {
   password: string;
 }
 
+/**
+ * The event keys; stored in ``account_notification_preference.event_key``.
+ */
+export type NotificationEventKey = typeof NotificationEventKey[keyof typeof NotificationEventKey];
+
+
+export const NotificationEventKey = {
+  annotation_completed: 'annotation_completed',
+  review_completed: 'review_completed',
+  trial_completed: 'trial_completed',
+  formal_annotation_completed: 'formal_annotation_completed',
+  annotation_list_assigned: 'annotation_list_assigned',
+  review_list_assigned: 'review_list_assigned',
+} as const;
+
+/**
+ * One event's two switches; the same shape in the request and the response.
+ *
+ * A request model, so a request accepts camelCase only; the service builds response
+ * rows with ``model_validate`` and the camelCase keys.
+ *
+ * Attributes:
+ *     event_key: A configurable event key of the registry.
+ *     in_app_enabled: Whether the event is delivered in the app; JSON booleans only.
+ *     email_enabled: Whether the event is delivered by email; JSON booleans only,
+ *         whether or not this deployment has a mail service.
+ */
+export interface NotificationPreferenceItem {
+  emailEnabled: boolean;
+  eventKey: NotificationEventKey;
+  inAppEnabled: boolean;
+}
+
+/**
+ * ``data`` of reading or saving the notification preferences.
+ *
+ * Attributes:
+ *     events: One row per configurable event, in registry order; no account
+ *         identifier.
+ */
+export interface NotificationPreferencesData {
+  events: NotificationPreferenceItem[];
+}
+
+export interface NotificationPreferencesDataResponse {
+  code: string;
+  data: NotificationPreferencesData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * Saving the whole set of notification preferences at once.
+ *
+ * Attributes:
+ *     events: Every configurable event exactly once, in any order; a missing,
+ *         repeated or unknown key fails with ``notification_events`` on ``events``.
+ */
+export interface NotificationPreferencesUpdateRequest {
+  events: NotificationPreferenceItem[];
+}
+
 export type PasswordLinkCheckDataPurpose = typeof PasswordLinkCheckDataPurpose[keyof typeof PasswordLinkCheckDataPurpose];
 
 

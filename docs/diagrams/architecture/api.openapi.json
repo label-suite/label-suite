@@ -313,6 +313,118 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "NotificationEventKey": {
+        "description": "The event keys; stored in ``account_notification_preference.event_key``.",
+        "enum": [
+          "annotation_completed",
+          "review_completed",
+          "trial_completed",
+          "formal_annotation_completed",
+          "annotation_list_assigned",
+          "review_list_assigned"
+        ],
+        "title": "NotificationEventKey",
+        "type": "string"
+      },
+      "NotificationPreferenceItem": {
+        "additionalProperties": false,
+        "description": "One event's two switches; the same shape in the request and the response.\n\nA request model, so a request accepts camelCase only; the service builds response\nrows with ``model_validate`` and the camelCase keys.\n\nAttributes:\n    event_key: A configurable event key of the registry.\n    in_app_enabled: Whether the event is delivered in the app; JSON booleans only.\n    email_enabled: Whether the event is delivered by email; JSON booleans only,\n        whether or not this deployment has a mail service.",
+        "properties": {
+          "emailEnabled": {
+            "title": "Emailenabled",
+            "type": "boolean"
+          },
+          "eventKey": {
+            "$ref": "#/components/schemas/NotificationEventKey"
+          },
+          "inAppEnabled": {
+            "title": "Inappenabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "eventKey",
+          "inAppEnabled",
+          "emailEnabled"
+        ],
+        "title": "NotificationPreferenceItem",
+        "type": "object"
+      },
+      "NotificationPreferencesData": {
+        "additionalProperties": false,
+        "description": "``data`` of reading or saving the notification preferences.\n\nAttributes:\n    events: One row per configurable event, in registry order; no account\n        identifier.",
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationPreferenceItem"
+            },
+            "title": "Events",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "title": "NotificationPreferencesData",
+        "type": "object"
+      },
+      "NotificationPreferencesDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/NotificationPreferencesData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "NotificationPreferencesDataResponse",
+        "type": "object"
+      },
+      "NotificationPreferencesUpdateRequest": {
+        "additionalProperties": false,
+        "description": "Saving the whole set of notification preferences at once.\n\nAttributes:\n    events: Every configurable event exactly once, in any order; a missing,\n        repeated or unknown key fails with ``notification_events`` on ``events``.",
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationPreferenceItem"
+            },
+            "title": "Events",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "title": "NotificationPreferencesUpdateRequest",
+        "type": "object"
+      },
       "PasswordLinkCheckData": {
         "additionalProperties": false,
         "description": "``data`` of a usable link check.\n\nAttributes:\n    purpose: What the link is for; the page picks its texts from it.",
@@ -1623,6 +1735,188 @@
         "summary": "Get Health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/notification-preferences": {
+      "get": {
+        "description": "Return the caller's switches for every configurable notification event.",
+        "operationId": "getNotificationPreferences",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferencesDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Notification Preferences",
+        "tags": [
+          "account"
+        ]
+      },
+      "put": {
+        "description": "Replace the caller's switches for every configurable notification event at once.",
+        "operationId": "updateNotificationPreferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationPreferencesUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferencesDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Notification Preferences",
+        "tags": [
+          "account"
         ]
       }
     },

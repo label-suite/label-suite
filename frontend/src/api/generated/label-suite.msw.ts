@@ -28,7 +28,9 @@ import {
   getGetCurrentSessionResponseMock,
   getGetGoogleAuthorizationResponseMock,
   getGetHealthResponseMock,
-  getUpdateCurrentProfileResponseMock
+  getGetNotificationPreferencesResponseMock,
+  getUpdateCurrentProfileResponseMock,
+  getUpdateNotificationPreferencesResponseMock
 } from './label-suite.faker.ts';
 
 import type {
@@ -37,6 +39,8 @@ import type {
   HealthDataResponse,
   LoginOptionsDataResponse,
   LoginRequest,
+  NotificationPreferencesDataResponse,
+  NotificationPreferencesUpdateRequest,
   PasswordLinkCheckDataResponse,
   PasswordLinkCheckRequest,
   PasswordLinkRedemptionDataResponse,
@@ -53,7 +57,7 @@ import type {
   SessionDataResponse
 } from './label-suite.schemas';
 
-export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentSessionResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock } from './label-suite.faker.ts';
+export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentSessionResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock } from './label-suite.faker.ts';
 
 
 export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<LoginOptionsDataResponse> | LoginOptionsDataResponse), options?: RequestHandlerOptions) => {
@@ -160,6 +164,30 @@ export const getGetHealthMockHandler = (overrideResponse?: HealthDataResponse | 
   }, options)
 }
 
+export const getGetNotificationPreferencesMockHandler = (overrideResponse?: NotificationPreferencesDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<NotificationPreferencesDataResponse> | NotificationPreferencesDataResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/notification-preferences', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetNotificationPreferencesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateNotificationPreferencesMockHandler = (overrideResponse?: NotificationPreferencesDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, NotificationPreferencesUpdateRequest>>[0]) => Promise<NotificationPreferencesDataResponse> | NotificationPreferencesDataResponse), options?: RequestHandlerOptions) => {
+  return http.put<PathParams, NotificationPreferencesUpdateRequest>('*/api/v1/notification-preferences', async (info: Parameters<HttpResponseResolver<PathParams, NotificationPreferencesUpdateRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateNotificationPreferencesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getCreatePasswordLinkCheckMockHandler = (overrideResponse?: PasswordLinkCheckDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, PasswordLinkCheckRequest>>[0]) => Promise<PasswordLinkCheckDataResponse> | PasswordLinkCheckDataResponse), options?: RequestHandlerOptions) => {
   return http.post<PathParams, PasswordLinkCheckRequest>('*/api/v1/password-link-checks', async (info: Parameters<HttpResponseResolver<PathParams, PasswordLinkCheckRequest>>[0]) => {
 
@@ -253,6 +281,8 @@ export const getLabelSuiteAPIMock = () => [
   getGetGoogleAuthorizationMockHandler(),
   getCreateGoogleSessionMockHandler(),
   getGetHealthMockHandler(),
+  getGetNotificationPreferencesMockHandler(),
+  getUpdateNotificationPreferencesMockHandler(),
   getCreatePasswordLinkCheckMockHandler(),
   getCreatePasswordLinkRedemptionMockHandler(),
   getCreatePasswordResetRequestMockHandler(),
