@@ -143,6 +143,8 @@ EXPECTED_OPERATION_TAGS = {
     ("PUT", "/api/v1/current-password"): ["account"],
     ("GET", "/api/v1/notification-preferences"): ["account"],
     ("PUT", "/api/v1/notification-preferences"): ["account"],
+    ("POST", "/api/v1/google-link-authorizations"): ["account"],
+    ("POST", "/api/v1/google-links"): ["account"],
 }
 
 

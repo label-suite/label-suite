@@ -9,6 +9,7 @@ from app.modules.account.service.errors import (
     AccountUpdateConflictError,
     CurrentPasswordInvalidError,
     GoogleFlowInvalidError,
+    GoogleLinkFailedError,
     GoogleLoginRejectedError,
     GoogleUnavailableError,
     InvalidCredentialsError,
@@ -32,6 +33,10 @@ from app.modules.account.service.google_flow import (
     GoogleOidcFlow,
     display_email,
     get_google_oidc_flow,
+)
+from app.modules.account.service.google_link import (
+    GoogleLinkService,
+    get_google_link_service,
 )
 from app.modules.account.service.lockout import (
     LockoutTicket,
@@ -108,6 +113,8 @@ __all__ = [
     "GoogleFlowBinding",
     "GoogleFlowInvalidError",
     "GoogleFlowResult",
+    "GoogleLinkFailedError",
+    "GoogleLinkService",
     "GoogleLoginRejectedError",
     "GoogleLoginService",
     "GoogleOidcFlow",
@@ -149,6 +156,7 @@ __all__ = [
     "SourceInfo",
     "create_login_failure_store",
     "display_email",
+    "get_google_link_service",
     "get_google_login_service",
     "get_google_oidc_flow",
     "get_login_lockout_service",

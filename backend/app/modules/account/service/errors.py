@@ -10,6 +10,7 @@ __all__ = [
     "AccountUpdateConflictError",
     "CurrentPasswordInvalidError",
     "GoogleFlowInvalidError",
+    "GoogleLinkFailedError",
     "GoogleLoginRejectedError",
     "GoogleUnavailableError",
     "InvalidCredentialsError",
@@ -156,3 +157,16 @@ class AccountUpdateConflictError(AppError):
     status_code = 409
     code = "ACCOUNT_UPDATE_CONFLICT"
     message_key = "account.update_conflict"
+
+
+class GoogleLinkFailedError(AppError):
+    """``400``: linking a Google account from the profile did not happen; one code for all.
+
+    The account is already linked, the flow does not verify or is not this session's,
+    Google refuses, or the Google account is linked to another account. The answer never
+    says which, nor whom the Google account belongs to (spec 01-04 Q20, Q27).
+    """
+
+    status_code = 400
+    code = "ACCOUNT_GOOGLE_LINK_FAILED"
+    message_key = "account.google_link_failed"

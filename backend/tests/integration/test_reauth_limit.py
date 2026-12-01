@@ -2,8 +2,9 @@
 
 The app's ``reauth_attempt_store`` is the ``FakeLoginFailureStore`` the shared fixture put
 there, the same instance as the sign-in failure store; time moves with ``set_fake_now``.
-Ten wrong answers in one session refuse that session for thirty minutes, even with the
-right password; other sessions, new sign-ins and the sign-in lockout are not affected.
+Ten wrong answers in one session, changing the password and starting a Google link
+together, refuse that session for thirty minutes, even with the right password; other
+sessions, new sign-ins and the sign-in lockout are not affected.
 """
 
 from collections.abc import Iterator
@@ -14,9 +15,11 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cookies import OIDC_FLOW_COOKIE
 from tests.factories.accounts import PLAIN, reload_user
-from tests.support.browser import Browser
+from tests.support.browser import Browser, set_cookies
 from tests.support.clock import set_fake_now
+from tests.support.google_link import start_link
 from tests.support.profile import assert_error, signed_in
 
 pytestmark = pytest.mark.integration
@@ -128,3 +131,27 @@ async def test_01_04_s102_the_count_starts_again_thirty_minutes_after_the_limit(
     set_fake_now(T0 + timedelta(minutes=30))
 
     assert_error(await _change(browser, WRONG), 400, "ACCOUNT_CURRENT_PASSWORD_INVALID")
+
+
+async def test_01_04_s97_s98_wrong_answers_on_both_steps_add_up_to_the_limit(
+    google_client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """[01-04-S97][01-04-S98] Six wrong changes and four wrong link starts block both."""
+    browser, user = await signed_in(google_client, account_db)
+    other = Browser(google_client)
+    assert (await other.sign_in(EMAIL)).status_code == 201
+    await _fail(browser, 6)
+    for _ in range(4):
+        wrong = await start_link(browser, {"currentPassword": WRONG})
+        assert_error(wrong, 400, "ACCOUNT_CURRENT_PASSWORD_INVALID")
+
+    changed = await _change(browser, PLAIN)
+    started = await start_link(browser)
+
+    assert_error(changed, 429, "ACCOUNT_REAUTH_LIMITED")
+    assert_error(started, 429, "ACCOUNT_REAUTH_LIMITED")
+    for response in (changed, started):
+        assert "retry-after" not in response.headers
+    assert OIDC_FLOW_COOKIE not in set_cookies(started)
+    assert (await reload_user(account_db, user.id)).google_subject is None
+    assert (await start_link(other)).status_code == 200

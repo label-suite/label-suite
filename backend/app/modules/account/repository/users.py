@@ -77,6 +77,44 @@ class UserRepository:
         )
         return rowcount(result) == 1
 
+    async def link_google_if_unchanged(
+        self,
+        user_id: uuid.UUID,
+        *,
+        credential_version: int,
+        subject: str,
+        google_email: str | None,
+    ) -> bool:
+        """Link the Google account unless the account changed since it was read.
+
+        One conditional ``UPDATE`` that stores ``subject`` and ``google_email``, clears
+        the local password and raises the credential version; it only matches while the
+        account has no Google link and ``credential_version`` still equals what the
+        caller read.
+
+        Returns:
+            Whether the row was updated.
+
+        Raises:
+            sqlalchemy.exc.IntegrityError: ``subject`` is linked to another account.
+        """
+        result = await self._session.execute(
+            update(User)
+            .where(
+                User.id == user_id,
+                User.google_subject.is_(None),
+                User.credential_version == credential_version,
+            )
+            .values(
+                google_subject=subject,
+                google_email=google_email,
+                hashed_password=None,
+                credential_version=User.credential_version + 1,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        return rowcount(result) == 1
+
     def add(self, user: User) -> None:
         """Stage a new account for insertion at the next flush."""
         self._session.add(user)

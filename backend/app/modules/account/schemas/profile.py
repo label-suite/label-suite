@@ -22,6 +22,8 @@ from app.modules.account.schemas.fields import (
 )
 
 __all__ = [
+    "GoogleLinkAuthorizationRequest",
+    "GoogleLinkRequest",
     "NotificationPreferenceItem",
     "NotificationPreferencesData",
     "NotificationPreferencesUpdateRequest",
@@ -140,3 +142,27 @@ class NotificationPreferencesUpdateRequest(RequestModel):
                 "notification_events", "List every configurable event exactly once"
             )
         return value
+
+
+class GoogleLinkAuthorizationRequest(RequestModel):
+    """Starting to link a Google account from the profile.
+
+    Attributes:
+        current_password: Omitted or ``null`` allowed; when given, 1 to 1024 characters
+            as typed, the same type as ``PasswordUpdateRequest.current_password``.
+            Required and checked only when the account has a local password.
+    """
+
+    current_password: CurrentPassword | None = None
+
+
+class GoogleLinkRequest(RequestModel):
+    """Finishing a link with what Google sent back to the callback page.
+
+    Attributes:
+        code: The authorisation code, passed on as received.
+        state: Must equal the ``state`` in the flow cookie, ``link.`` prefix included.
+    """
+
+    code: Annotated[str, Field(min_length=1, max_length=2048)]
+    state: Annotated[str, Field(min_length=1, max_length=512)]

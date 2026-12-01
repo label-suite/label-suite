@@ -13,10 +13,14 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from app.core.authz import AccessGrant, require_permission
 from app.core.clock import utc_now
+from app.core.cookies import SessionCookies
 from app.core.envelope import ok
 from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse, ErrorResponse
 from app.modules.account.schemas import (
+    GoogleAuthorizationData,
+    GoogleLinkAuthorizationRequest,
+    GoogleLinkRequest,
     NotificationPreferencesData,
     NotificationPreferencesUpdateRequest,
     PasswordUpdateRequest,
@@ -24,27 +28,31 @@ from app.modules.account.schemas import (
     ProfileUpdateRequest,
 )
 from app.modules.account.service import (
+    AccountUpdateConflictError,
+    GoogleLinkFailedError,
+    GoogleLinkService,
     NotificationPreferenceService,
     PasswordChangeService,
     ProfileService,
+    get_google_link_service,
     get_notification_preference_service,
     get_password_change_service,
     get_profile_service,
 )
 
-__all__ = ["router"]
+__all__ = ["REQUIRE_EDIT", "REQUIRE_VIEW", "router"]
 
 router = APIRouter()
 
 _ERROR: dict[str, object] = {"model": ErrorResponse}
-_VIEW = require_permission(PermissionKey.ACCOUNT_PROFILE_VIEW)
-_EDIT = require_permission(PermissionKey.ACCOUNT_PROFILE_EDIT)
+REQUIRE_VIEW = require_permission(PermissionKey.ACCOUNT_PROFILE_VIEW)
+REQUIRE_EDIT = require_permission(PermissionKey.ACCOUNT_PROFILE_EDIT)
 
 
 @router.get("/current-profile", responses={401: _ERROR, 403: _ERROR})
 async def get_current_profile(
     request: Request,
-    grant: Annotated[AccessGrant, Depends(_VIEW)],
+    grant: Annotated[AccessGrant, Depends(REQUIRE_VIEW)],
     service: Annotated[ProfileService, Depends(get_profile_service)],
 ) -> ApiResponse[ProfileData]:
     """Return the caller's own profile; the Email is partly masked."""
@@ -55,7 +63,7 @@ async def get_current_profile(
 async def update_current_profile(
     request: Request,
     body: ProfileUpdateRequest,
-    grant: Annotated[AccessGrant, Depends(_EDIT)],
+    grant: Annotated[AccessGrant, Depends(REQUIRE_EDIT)],
     service: Annotated[ProfileService, Depends(get_profile_service)],
 ) -> ApiResponse[ProfileData]:
     """Change the caller's own name and contact info."""
@@ -70,7 +78,7 @@ async def update_current_profile(
 )
 async def update_current_password(
     body: PasswordUpdateRequest,
-    grant: Annotated[AccessGrant, Depends(_EDIT)],
+    grant: Annotated[AccessGrant, Depends(REQUIRE_EDIT)],
     service: Annotated[PasswordChangeService, Depends(get_password_change_service)],
 ) -> Response:
     """Change the caller's password, or set a first one; other devices must sign in again.
@@ -84,7 +92,7 @@ async def update_current_password(
 @router.get("/notification-preferences", responses={401: _ERROR, 403: _ERROR})
 async def get_notification_preferences(
     request: Request,
-    grant: Annotated[AccessGrant, Depends(_VIEW)],
+    grant: Annotated[AccessGrant, Depends(REQUIRE_VIEW)],
     service: Annotated[NotificationPreferenceService, Depends(get_notification_preference_service)],
 ) -> ApiResponse[NotificationPreferencesData]:
     """Return the caller's switches for every configurable notification event."""
@@ -95,8 +103,59 @@ async def get_notification_preferences(
 async def update_notification_preferences(
     request: Request,
     body: NotificationPreferencesUpdateRequest,
-    grant: Annotated[AccessGrant, Depends(_EDIT)],
+    grant: Annotated[AccessGrant, Depends(REQUIRE_EDIT)],
     service: Annotated[NotificationPreferenceService, Depends(get_notification_preference_service)],
 ) -> ApiResponse[NotificationPreferencesData]:
     """Replace the caller's switches for every configurable notification event at once."""
     return ok(await service.replace(grant.principal.user_id, body.events), request)
+
+
+@router.post(
+    "/google-link-authorizations",
+    responses={400: _ERROR, 401: _ERROR, 403: _ERROR, 409: _ERROR, 429: _ERROR},
+)
+async def create_google_link_authorization(
+    request: Request,
+    response: Response,
+    body: GoogleLinkAuthorizationRequest,
+    grant: Annotated[AccessGrant, Depends(REQUIRE_EDIT)],
+    service: Annotated[GoogleLinkService, Depends(get_google_link_service)],
+) -> ApiResponse[GoogleAuthorizationData]:
+    """Start linking a Google account to the caller's account.
+
+    Asks for the current password when the account has one. Returns Google's
+    authorisation URL for a full-page navigation; the flow state stays in a cookie.
+    """
+    started = await service.begin(grant.principal, body.current_password)
+    SessionCookies.set_oidc_flow(response, started.flow_cookie)
+    return ok(GoogleAuthorizationData(authorization_url=started.url), request)
+
+
+@router.post(
+    "/google-links", status_code=204, responses={400: _ERROR, 401: _ERROR, 403: _ERROR, 409: _ERROR}
+)
+async def create_google_link(
+    request: Request,
+    body: GoogleLinkRequest,
+    grant: Annotated[AccessGrant, Depends(REQUIRE_EDIT)],
+    service: Annotated[GoogleLinkService, Depends(get_google_link_service)],
+) -> Response:
+    """Finish linking with the code and state Google returned; every device signs out.
+
+    Answers 204 with no body and clears this device's sign-in cookies.
+    """
+    try:
+        await service.complete(
+            grant.principal,
+            body.code,
+            body.state,
+            SessionCookies.read_oidc_flow(request),
+            utc_now(),
+        )
+    except (GoogleLinkFailedError, AccountUpdateConflictError) as exc:
+        exc.response_hook = SessionCookies.clear_oidc_flow
+        raise
+    response = Response(status_code=204)
+    SessionCookies.clear(response)
+    SessionCookies.clear_oidc_flow(response)
+    return response

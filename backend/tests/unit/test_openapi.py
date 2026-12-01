@@ -455,6 +455,8 @@ ACCOUNT_OPERATION_IDS = {
     ("PUT", "/api/v1/current-password"): "updateCurrentPassword",
     ("GET", "/api/v1/notification-preferences"): "getNotificationPreferences",
     ("PUT", "/api/v1/notification-preferences"): "updateNotificationPreferences",
+    ("POST", "/api/v1/google-link-authorizations"): "createGoogleLinkAuthorization",
+    ("POST", "/api/v1/google-links"): "createGoogleLink",
 }
 
 

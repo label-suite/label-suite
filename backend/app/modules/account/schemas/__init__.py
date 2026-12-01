@@ -33,6 +33,8 @@ from app.modules.account.schemas.auth import (
 )
 from app.modules.account.schemas.fields import DisplayName
 from app.modules.account.schemas.profile import (
+    GoogleLinkAuthorizationRequest,
+    GoogleLinkRequest,
     NotificationPreferenceItem,
     NotificationPreferencesData,
     NotificationPreferencesUpdateRequest,
@@ -45,6 +47,8 @@ __all__ = [
     "PASSWORD_LINK_PURPOSES",
     "DisplayName",
     "GoogleAuthorizationData",
+    "GoogleLinkAuthorizationRequest",
+    "GoogleLinkRequest",
     "GoogleSessionRequest",
     "LoginOptionsData",
     "LoginRequest",

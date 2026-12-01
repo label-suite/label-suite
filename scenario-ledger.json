@@ -311,14 +311,8 @@
     {
       "id": "01-05-S15",
       "status": "moved",
-      "issue": 727,
-      "note": "Triggered from spec 01-04 (a verified Email change signs out every device); never in #726 scope and handed to #727."
-    },
-    {
-      "id": "01-05-S19",
-      "status": "moved",
-      "issue": 727,
-      "note": "Triggered from spec 01-04 (linking Google signs out every device); never in #726 scope and handed to #727."
+      "issue": 868,
+      "note": "Triggered from spec 01-04 (a verified Email change signs out every device); never in #726 scope, handed to #727 and taken over by #868 when #727 was split."
     }
   ]
 }

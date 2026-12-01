@@ -187,6 +187,11 @@ EXPECTED_MESSAGES = {
         "嘗試次數過多，請 30 分鐘後再試",
         "Too many attempts. Try again in 30 minutes.",
     ),
+    # profile-settings task 7.3; the same sentence as the banner (01-04 G-59).
+    "account.google_link_failed": (
+        "沒有連結 Google 帳號，請再試一次",
+        "Your Google account was not linked. Please try again.",
+    ),
     # profile-settings task 5.2; the retryable sentence of 01-04 Q40.
     "account.update_conflict": (
         "平台暫時沒有回應，請稍後再試。",
