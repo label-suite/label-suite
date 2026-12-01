@@ -5,6 +5,7 @@
  * trimmed, and a contact of at most 255 characters. Characters are counted as
  * code points, the way the backend counts them.
  */
+import { characterCount } from "@/lib/password-policy";
 
 /** The longest name, trimmed. */
 export const NAME_MAX = 100;
@@ -18,11 +19,6 @@ export interface ProfileInfoErrors {
   name?: "info.error.nameRequired" | "info.error.nameTooLong";
   /** The contact's sentence. */
   contact?: "info.error.contactTooLong";
-}
-
-/** How many characters `text` has, counted as code points. */
-export function characterCount(text: string): number {
-  return Array.from(text).length;
 }
 
 /**

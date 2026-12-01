@@ -4,13 +4,13 @@ import { useTranslation } from "react-i18next";
 import type { ProfileData } from "@/api/generated/label-suite.schemas";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { characterCount } from "@/lib/password-policy";
 
 import { AvatarSlot } from "./avatar-slot";
 import { EmailRow } from "./email-row";
 import { FieldMessage } from "./field-message";
 import type { AccountName, Notify } from "./notice";
 import { ProfileSectionCard } from "./profile-section-card";
-import { characterCount } from "./profile-info-rules";
 import { SubmitButton } from "./submit-button";
 import { useProfileInfoForm } from "./use-profile-info-form";
 

@@ -13,8 +13,11 @@ export const MAX_PASSWORD_LENGTH = 1024;
 
 const MIN_PASSWORD_LENGTH = 8;
 
-/** Counts characters (code points), as the backend's `len()` does, not UTF-16 units. */
-function characterCount(value: string): number {
+/**
+ * Counts characters (code points), as the backend's `len()` does, not UTF-16
+ * units. The form rules that check lengths share it.
+ */
+export function characterCount(value: string): number {
   return Array.from(value).length;
 }
 

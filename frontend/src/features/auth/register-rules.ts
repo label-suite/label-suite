@@ -6,7 +6,7 @@
  * trimmed; the two passwords are taken as typed.
  */
 
-import { passwordAccepted } from "@/lib/password-policy";
+import { characterCount, passwordAccepted } from "@/lib/password-policy";
 
 /** The four fields of the register form. */
 export const registerFieldValues = ["name", "email", "password", "confirmPassword"] as const;
@@ -49,11 +49,6 @@ export const NO_REGISTER_ERRORS: RegisterErrors = {
   password: null,
   confirmPassword: null,
 };
-
-/** Counts characters (code points), as the backend's `len()` does, not UTF-16 units. */
-function characterCount(value: string): number {
-  return Array.from(value).length;
-}
 
 /** Whether the whole of `value` is some text, one `@` and more text, with no whitespace. */
 export function emailHasValidShape(value: string): boolean {
