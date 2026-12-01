@@ -3,7 +3,7 @@
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import User
@@ -173,6 +173,18 @@ class UserRepository:
         )
         return rowcount(result) == 1
 
+    async def lock(self, user_id: uuid.UUID) -> bool:
+        """Lock the account's row for this transaction, changing nothing.
+
+        The same statement as ``lock_if_credentials_unchanged`` without the credential
+        conditions. Run it before any other write of the transaction, so the ``users``
+        row is always locked before the account's pending Email change.
+
+        Returns:
+            Whether the account exists; the row is locked only when ``True``.
+        """
+        return await self._lock_where(user_id)
+
     async def lock_if_credentials_unchanged(
         self, user_id: uuid.UUID, credentials: Credentials
     ) -> bool:
@@ -200,14 +212,18 @@ class UserRepository:
             if credentials.google_subject is None
             else User.google_subject == credentials.google_subject
         )
+        return await self._lock_where(
+            user_id,
+            User.credential_version == credentials.credential_version,
+            same_hash,
+            same_google,
+        )
+
+    async def _lock_where(self, user_id: uuid.UUID, *conditions: ColumnElement[bool]) -> bool:
+        """Assign ``updated_at`` to itself on the account's row if ``conditions`` hold."""
         result = await self._session.execute(
             update(User)
-            .where(
-                User.id == user_id,
-                User.credential_version == credentials.credential_version,
-                same_hash,
-                same_google,
-            )
+            .where(User.id == user_id, *conditions)
             .values(updated_at=User.updated_at)
             .execution_options(synchronize_session=False)
         )

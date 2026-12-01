@@ -1,11 +1,14 @@
 """Using an Email-change link (email-change system-design D5–D8).
 
-``EmailChangeVerificationService.verify`` owns one transaction: take the pending change
-with a conditional ``DELETE`` (the token matches and has not expired), check the account
+``EmailChangeVerificationService.verify`` owns one transaction: find the pending change
+by its token, lock the account's ``users`` row, take the pending change with a
+conditional ``DELETE`` (the token matches and has not expired), check the account
 may sign in and the new Email is neither its own nor another account's, change the Email
 with a conditional ``UPDATE`` that also raises the credential version, invalidate the
 account's unused one-time password links, revoke every session without recording a
 logout, find out whether this device's refresh token belongs to the account, and commit.
+The ``users`` row is locked before the pending change, the same order as submitting a new
+Email and every credential change, so two of them never wait on each other in a cycle.
 Any failure rolls everything back, so the pending change and its link stay usable and
 the landing page can retry with the same link (spec 01-04 Q49).
 
@@ -133,6 +136,8 @@ class EmailChangeVerificationService:
         if row is None:
             raise LinkUnusableError
         user_id, new_email = row.user_id, row.pending_email
+        if not await self._users.lock(user_id):
+            raise LinkUnusableError
         if not await self._requests.take_if_usable(user_id, token_hash, now):
             raise LinkUnusableError
         user = await self._users.get_by_id(user_id)
