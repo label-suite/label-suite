@@ -147,6 +147,7 @@ EXPECTED_OPERATION_TAGS = {
     ("POST", "/api/v1/google-links"): ["account"],
     ("POST", "/api/v1/email-changes"): ["account"],
     ("POST", "/api/v1/email-change-resends"): ["account"],
+    ("POST", "/api/v1/email-change-verifications"): ["account"],
 }
 
 

@@ -1032,7 +1032,8 @@ sequenceDiagram
   S->>Q: get_by_token_hash(sha256(token))
   S->>Q: take_if_usable(user_id, hash, now)
   Q->>DB: DELETE account_email_change_request WHERE user_id AND token_hash AND expires_at > now
-  alt 查不到、受影響列數 0（過期、被蓋掉、已取消）、帳號停用或匿名化、新 Email 已被占用
+  S->>U: get_by_id(user_id)、get_by_email(新 Email)
+  alt 查不到、受影響列數 0（過期、被蓋掉、已取消）、帳號停用或匿名化、新 Email 是目前的或已被占用
     S->>DB: rollback
     R-->>C: 400 連結不能用（一律同一個碼）
   end
@@ -1041,6 +1042,9 @@ sequenceDiagram
   alt 受影響列數 0（同時有別的改動先寫入）
     S->>DB: rollback（那一列還在，連結照常可用）
     R-->>C: 409 寫入衝突
+  else 撞到 users.email 的唯一限制
+    S->>DB: rollback
+    R-->>C: 400 連結不能用
   end
   S->>DB: UPDATE account_password_token SET invalidated_at（這個帳號未用的連結）
   S->>SS: revoke_all(user_id, now)
@@ -1973,3 +1977,4 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 2026-12-01 | `account` 加換 Email（規劃，待實作後校正）：三個端點 `createEmailChange`、`createEmailChangeResend`（個人設定，掛 `require_permission` 與 `require_email_change`）與不需登入的 `createEmailChangeVerification`（CSRF 放行清單加一條）；`EmailChangeService`、`EmailChangePolicy`、`EmailChangeVerificationService`、`EmailChangeMailComposer`、`EmailChangeLimitService` 與 Protocol `WindowCounterStore`、`EmailChangeRequestRepository`、`AccountEmailChangeRequest`、`UserRepository.change_email_if_unchanged`、`RedisLoginFailureStore.hit`（固定時間窗的第二支 Lua）、六個錯誤；`TokenKeys` 加第六把用途金鑰 `email_change_limit`（用途標籤 `label-suite/email-change-limit/v1`），同一個 store 實例另放進 `app.state.email_change_limit_store`；送出新 Email 也經 `ReauthLimitService`；改密碼、第一次設密碼、用連結重設密碼、連結 Google（個人設定與 Google 登入的自動連結）都在同一筆交易取消待驗證的變更；`ProfileData` 多兩個欄位；第五支每日清除 `purge_email_change_requests`；表的歸屬加 `account_email_change_request`；主要情境加「驗證成功後所有裝置都要重新登入」（[§account](#account)、[§`core/` 各模組](#core-各模組)、[§app factory 與 lifespan](#app-factory-與-lifespan)、[§每日排程](#每日排程)、[§測試輔助](#測試輔助)、[§已知限制](#已知限制)） | 本文「換 Email 與頭像還沒有」；`account` 的 model 7 張 | [#868](https://github.com/label-suite/label-suite/issues/868) |
 | 2026-12-01 | 換 Email 的共用基礎已落地並依實作校正：`schemas/fields.py` 的 `NormalizedEmail`（註冊改用它，錯誤代碼與正規化結果不變）、`TokenKeys.email_change_limit`、`RedisLoginFailureStore.hit` 與假 store 的 `hit`、`app.state.email_change_limit_store`、`EmailChangeLimitService` 與 `EmailChangeLimitedError`；`EMAIL_CHANGE_LIMIT` 是值物件 `WindowLimit`；測試設定的 `REDIS_URL` 預設成關閉的埠（[§account](#account)、[§app factory 與 lifespan](#app-factory-與-lifespan)） | 本文同日依設計寫成的 `EMAIL_CHANGE_LIMIT`（未定型別） | [#868](https://github.com/label-suite/label-suite/issues/868) |
 | 2026-12-01 | 送出新 Email 與重新寄送已落地並依實作校正：`EmailChangeRequestRepository` 與 `EmailChangeSnapshot`、`EmailChangePolicy`、`EmailChangeMailComposer`、`EmailChangeService`、`require_email_change`、`get_email_change_service` 與五個錯誤；`replace` 以 `DELETE` 加 `INSERT` 敘述寫入；兩個端點的 `201` 在 OpenAPI 宣告 `Location` 標頭；測試輔助加 `support/email_change.py`（[§account](#account)、[§測試輔助](#測試輔助)） | — | [#868](https://github.com/label-suite/label-suite/issues/868) |
+| 2026-12-01 | 點換 Email 驗證連結已落地並依實作校正：`EmailChangeVerificationService`、`EmailChangeVerified`、`get_email_change_verification_service`、`UserRepository.change_email_if_unchanged`、`router/auth.py` 的 `create_email_change_verification`，`csrf.py` 的放行清單共八條；主要情境「驗證成功後所有裝置都要重新登入」補上讀帳號與新 Email 的兩步，以及撞到 `users.email` 唯一限制時回 `400`（[§account](#account)、[§`core/` 各模組](#core-各模組)） | 本文同日依設計畫的同一張序列圖 | [#868](https://github.com/label-suite/label-suite/issues/868) |

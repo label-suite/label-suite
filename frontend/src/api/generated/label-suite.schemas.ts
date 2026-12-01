@@ -30,6 +30,22 @@ export interface EmailChangeRequest {
 export interface EmailChangeResendRequest { [key: string]: never }
 
 /**
+ * Using an Email-change link from the verification mail.
+ *
+ * Attributes:
+ *     token: The token from the link, 1 to 512 characters; the character set is not
+ *         checked, so a mangled link gets the same "link unusable" answer as an
+ *         unknown one.
+ */
+export interface EmailChangeVerificationRequest {
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  token: string;
+}
+
+/**
  * One field-level validation error of a ``422`` response.
  *
  * Attributes:

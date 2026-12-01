@@ -20,6 +20,7 @@ from app.modules.account.schemas.fields import (
 
 __all__ = [
     "PASSWORD_LINK_PURPOSES",
+    "EmailChangeVerificationRequest",
     "GoogleAuthorizationData",
     "GoogleSessionRequest",
     "LoginOptionsData",
@@ -104,6 +105,18 @@ class RegistrationRequest(RequestModel):
     @classmethod
     def _password_with_composition(cls, value: str) -> str:
         return check_password_policy(value)
+
+
+class EmailChangeVerificationRequest(RequestModel):
+    """Using an Email-change link from the verification mail.
+
+    Attributes:
+        token: The token from the link, 1 to 512 characters; the character set is not
+            checked, so a mangled link gets the same "link unusable" answer as an
+            unknown one.
+    """
+
+    token: Annotated[str, Field(min_length=1, max_length=512)]
 
 
 class RegistrationVerificationRequest(RequestModel):

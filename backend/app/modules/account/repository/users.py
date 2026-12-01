@@ -115,6 +115,38 @@ class UserRepository:
         )
         return rowcount(result) == 1
 
+    async def change_email_if_unchanged(
+        self,
+        user_id: uuid.UUID,
+        *,
+        credential_version: int,
+        current_email: str,
+        new_email: str,
+    ) -> bool:
+        """Change the account's Email unless the account changed since it was read.
+
+        One conditional ``UPDATE`` that stores ``new_email`` and raises the credential
+        version, so every access token of the account stops working; it only matches
+        while ``credential_version`` and the Email still equal what the caller read.
+
+        Returns:
+            Whether the row was updated.
+
+        Raises:
+            sqlalchemy.exc.IntegrityError: Another account holds ``new_email``.
+        """
+        result = await self._session.execute(
+            update(User)
+            .where(
+                User.id == user_id,
+                User.credential_version == credential_version,
+                User.email == current_email,
+            )
+            .values(email=new_email, credential_version=User.credential_version + 1)
+            .execution_options(synchronize_session=False)
+        )
+        return rowcount(result) == 1
+
     def add(self, user: User) -> None:
         """Stage a new account for insertion at the next flush."""
         self._session.add(user)

@@ -27,6 +27,7 @@ __all__ = [
     "CHANGES_PATH",
     "PROFILE_LOCATION",
     "RESENDS_PATH",
+    "VERIFICATIONS_PATH",
     "add_pending",
     "change_rows",
     "email_change_mails",
@@ -35,10 +36,12 @@ __all__ = [
     "resend",
     "rewind",
     "submit",
+    "verify",
 ]
 
 CHANGES_PATH = "/api/v1/email-changes"
 RESENDS_PATH = "/api/v1/email-change-resends"
+VERIFICATIONS_PATH = "/api/v1/email-change-verifications"
 PROFILE_LOCATION = "/api/v1/current-profile"
 
 
@@ -60,6 +63,14 @@ async def submit(
 async def resend(browser: Browser, *, csrf: bool = True) -> httpx.Response:
     """Post a resend with the empty body."""
     return await browser.request("POST", RESENDS_PATH, json={}, csrf=csrf)
+
+
+async def verify(device: Browser | httpx.AsyncClient, token: str) -> httpx.Response:
+    """Post a link token the way the landing page does: no CSRF header, cookies as held."""
+    body = {"token": token}
+    if isinstance(device, Browser):
+        return await device.request("POST", VERIFICATIONS_PATH, json=body)
+    return await device.post(VERIFICATIONS_PATH, json=body)
 
 
 def email_change_mails(publish: PublishSpy) -> list[MailMessage]:

@@ -18,6 +18,11 @@ from app.modules.account.service.email_change_limit import (
     get_email_change_limit_service,
 )
 from app.modules.account.service.email_change_mail import EmailChangeMailComposer
+from app.modules.account.service.email_change_verification import (
+    EmailChangeVerificationService,
+    EmailChangeVerified,
+    get_email_change_verification_service,
+)
 from app.modules.account.service.errors import (
     AccountUpdateConflictError,
     CurrentPasswordInvalidError,
@@ -138,6 +143,8 @@ __all__ = [
     "EmailChangeQueueUnavailableError",
     "EmailChangeService",
     "EmailChangeUnavailableError",
+    "EmailChangeVerificationService",
+    "EmailChangeVerified",
     "EmailInUseError",
     "GoogleAuthorization",
     "GoogleFlowBinding",
@@ -189,6 +196,7 @@ __all__ = [
     "display_email",
     "get_email_change_limit_service",
     "get_email_change_service",
+    "get_email_change_verification_service",
     "get_google_link_service",
     "get_google_login_service",
     "get_google_oidc_flow",

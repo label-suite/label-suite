@@ -38,6 +38,23 @@
         "title": "EmailChangeResendRequest",
         "type": "object"
       },
+      "EmailChangeVerificationRequest": {
+        "additionalProperties": false,
+        "description": "Using an Email-change link from the verification mail.\n\nAttributes:\n    token: The token from the link, 1 to 512 characters; the character set is not\n        checked, so a mangled link gets the same \"link unusable\" answer as an\n        unknown one.",
+        "properties": {
+          "token": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "EmailChangeVerificationRequest",
+        "type": "object"
+      },
       "ErrorDetail": {
         "additionalProperties": false,
         "description": "One field-level validation error of a ``422`` response.\n\nAttributes:\n    location: ``body``, ``query``, ``path``, ``header`` or ``cookie``.\n    field: Dot-joined camelCase field path; ``\"\"`` for the whole location.\n    code: The Pydantic error type, e.g. ``missing``.\n    message: The Pydantic message (English, not localised).",
@@ -1760,6 +1777,101 @@
           }
         },
         "summary": "Create Email Change Resend",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/email-change-verifications": {
+      "post": {
+        "description": "Change the Email with the link from the verification mail; every device signs out.\n\nNeeds no sign-in. Answers 204 with no body; this device's sign-in cookies are cleared\nonly when it was signed in as the account whose Email changed.",
+        "operationId": "createEmailChangeVerification",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailChangeVerificationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Create Email Change Verification",
         "tags": [
           "account"
         ]

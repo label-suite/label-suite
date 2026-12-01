@@ -39,6 +39,7 @@ import {
 import type {
   EmailChangeRequest,
   EmailChangeResendRequest,
+  EmailChangeVerificationRequest,
   GoogleAuthorizationDataResponse,
   GoogleLinkAuthorizationRequest,
   GoogleLinkRequest,
@@ -144,6 +145,16 @@ export const getCreateEmailChangeResendMockHandler = (overrideResponse?: Pending
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getCreateEmailChangeResendResponseMock(),
       { status: 201
+      })
+  }, options)
+}
+
+export const getCreateEmailChangeVerificationMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, EmailChangeVerificationRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, EmailChangeVerificationRequest>('*/api/v1/email-change-verifications', async (info: Parameters<HttpResponseResolver<PathParams, EmailChangeVerificationRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
       })
   }, options)
 }
@@ -333,6 +344,7 @@ export const getLabelSuiteAPIMock = () => [
   getDeleteCurrentSessionMockHandler(),
   getGetCurrentSessionMockHandler(),
   getCreateEmailChangeResendMockHandler(),
+  getCreateEmailChangeVerificationMockHandler(),
   getCreateEmailChangeMockHandler(),
   getGetGoogleAuthorizationMockHandler(),
   getCreateGoogleLinkAuthorizationMockHandler(),
