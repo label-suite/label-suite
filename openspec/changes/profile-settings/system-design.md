@@ -373,7 +373,7 @@ sequenceDiagram
   U->>DB: SELECT users
   alt 帳號有本地密碼
     S->>RL: verify_current_password(principal, hashed_password, current_password)
-    Note over RL: 計數、驗證、清除的細節見「現有密碼輸錯 10 次後兩處都暫停 30 分鐘」
+    Note over RL: 計數、驗證、清除的細節見「現有密碼合計輸錯十次被擋下」
     alt 這段登入狀態已滿 10 次
       RL-->>C: 429 ACCOUNT_REAUTH_LIMITED；不驗、不寫
     else 不相符（S38）
@@ -417,9 +417,9 @@ sequenceDiagram
   Note over C,DB: 舊密碼仍可登入，重設連結仍可用，兩台都還登入著
 ```
 
-### Scenario: 現有密碼輸錯 10 次後兩處都暫停 30 分鐘
+### Scenario: 現有密碼合計輸錯十次被擋下
 
-暫用標題；規格 01-04 新增這一列之後由 `planner` 改成驗收標準的名稱。涵蓋改密碼與開始連結 Google 共用的計數（D10）。
+涵蓋 `01-04-S97`，以及改密碼與開始連結 Google 共用的計數（D10）。
 
 ```mermaid
 sequenceDiagram
