@@ -30,7 +30,7 @@ HIDDEN_KEYS = (
     "id",
     "userId",
 )
-PROFILE_OPERATIONS = ("getCurrentProfile", "updateCurrentProfile")
+PROFILE_OPERATIONS = ("getCurrentProfile", "updateCurrentProfile", "updateCurrentPassword")
 """The profile-settings operations that exist so far; each later group adds its own."""
 
 
@@ -344,6 +344,6 @@ async def test_01_04_s04_profile_operations_take_no_path_or_query_parameter(
         assert operation.get("parameters", []) == [], operation_id
         assert operation["tags"] == ["account"]
     schemas = document["components"]["schemas"]
-    for name in ("ProfileUpdateRequest", "ProfileData"):
+    for name in ("ProfileUpdateRequest", "ProfileData", "PasswordUpdateRequest"):
         properties = set(schemas[name]["properties"])
         assert not properties & {"id", "userId", "sessionId", "accountId"}, name

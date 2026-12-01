@@ -12,6 +12,7 @@
   "account.registration_unavailable": "Self-registration is closed",
   "account.session_expired": "Session expired, please sign in again",
   "account.session_invalid": "Authentication failed, please sign in",
+  "account.update_conflict": "The platform is not responding. Please try again later.",
   "common.auth_required": "Please sign in first.",
   "common.csrf_failed": "This request could not be verified. Please reload the page and try again.",
   "common.database_unavailable": "The database is temporarily unavailable. Please try again later.",

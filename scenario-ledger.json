@@ -309,18 +309,6 @@
       "note": "Triggered from spec 06-01 (an admin changing the Email signs out every device); never in #726 scope and handed to #728."
     },
     {
-      "id": "01-05-S13",
-      "status": "moved",
-      "issue": 727,
-      "note": "Triggered from spec 01-04 (changing the password keeps the current device); never in #726 scope and handed to #727."
-    },
-    {
-      "id": "01-05-S14",
-      "status": "moved",
-      "issue": 727,
-      "note": "Triggered from spec 01-04 (after a password change other devices cannot refresh); never in #726 scope and handed to #727."
-    },
-    {
       "id": "01-05-S15",
       "status": "moved",
       "issue": 727,
@@ -331,12 +319,6 @@
       "status": "moved",
       "issue": 727,
       "note": "Triggered from spec 01-04 (linking Google signs out every device); never in #726 scope and handed to #727."
-    },
-    {
-      "id": "01-05-S21",
-      "status": "moved",
-      "issue": 727,
-      "note": "Triggered from spec 01-04 (a change that fails midway rolls everything back); never in #726 scope and handed to #727."
     }
   ]
 }

@@ -9,14 +9,20 @@ operation descriptions, so they stay free of internal names.
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 
 from app.core.authz import AccessGrant, require_permission
+from app.core.clock import utc_now
 from app.core.envelope import ok
 from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse, ErrorResponse
-from app.modules.account.schemas import ProfileData, ProfileUpdateRequest
-from app.modules.account.service import ProfileService, get_profile_service
+from app.modules.account.schemas import PasswordUpdateRequest, ProfileData, ProfileUpdateRequest
+from app.modules.account.service import (
+    PasswordChangeService,
+    ProfileService,
+    get_password_change_service,
+    get_profile_service,
+)
 
 __all__ = ["router"]
 
@@ -47,3 +53,21 @@ async def update_current_profile(
     """Change the caller's own name and contact info."""
     data = await service.update(grant.principal.user_id, body.name, body.contact_info)
     return ok(data, request)
+
+
+@router.put(
+    "/current-password",
+    status_code=204,
+    responses={400: _ERROR, 401: _ERROR, 403: _ERROR, 409: _ERROR, 429: _ERROR},
+)
+async def update_current_password(
+    body: PasswordUpdateRequest,
+    grant: Annotated[AccessGrant, Depends(_EDIT)],
+    service: Annotated[PasswordChangeService, Depends(get_password_change_service)],
+) -> Response:
+    """Change the caller's password, or set a first one; other devices must sign in again.
+
+    This device stays signed in and no cookie changes. Answers 204 with no body.
+    """
+    await service.change(grant.principal, body.current_password, body.new_password, utc_now())
+    return Response(status_code=204)

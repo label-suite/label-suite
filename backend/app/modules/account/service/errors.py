@@ -7,6 +7,7 @@ was involved (spec 01-05 §不能通行的登入狀態不說明原因).
 from app.core.errors import AppError
 
 __all__ = [
+    "AccountUpdateConflictError",
     "CurrentPasswordInvalidError",
     "GoogleFlowInvalidError",
     "GoogleLoginRejectedError",
@@ -143,3 +144,15 @@ class ReauthLimitedError(AppError):
     status_code = 429
     code = "ACCOUNT_REAUTH_LIMITED"
     message_key = "account.reauth_limited"
+
+
+class AccountUpdateConflictError(AppError):
+    """``409``: another request changed the account between this one's read and its write.
+
+    The conditional ``UPDATE`` matched no row; nothing was written. The message is the
+    retryable "not responding" sentence (spec 01-04 Q40); it never triggers a refresh.
+    """
+
+    status_code = 409
+    code = "ACCOUNT_UPDATE_CONFLICT"
+    message_key = "account.update_conflict"

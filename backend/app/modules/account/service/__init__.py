@@ -6,6 +6,7 @@ Callers import from here, not from the submodules.
 """
 
 from app.modules.account.service.errors import (
+    AccountUpdateConflictError,
     CurrentPasswordInvalidError,
     GoogleFlowInvalidError,
     GoogleLoginRejectedError,
@@ -38,6 +39,10 @@ from app.modules.account.service.login import (
     PasswordLoginService,
     get_login_options_service,
     get_password_login_service,
+)
+from app.modules.account.service.password_change import (
+    PasswordChangeService,
+    get_password_change_service,
 )
 from app.modules.account.service.password_link import (
     PasswordLinkService,
@@ -86,6 +91,7 @@ from app.modules.account.service.session import (
 __all__ = [
     "REAUTH_LIMIT_POLICY",
     "AccountPrincipalLoader",
+    "AccountUpdateConflictError",
     "CurrentPasswordInvalidError",
     "GoogleAuthorization",
     "GoogleFlowInvalidError",
@@ -101,6 +107,7 @@ __all__ = [
     "LoginLockoutPolicy",
     "LoginLockoutService",
     "LoginOptionsService",
+    "PasswordChangeService",
     "PasswordLinkService",
     "PasswordLoginService",
     "PasswordResetMailComposer",
@@ -129,6 +136,7 @@ __all__ = [
     "get_google_login_service",
     "get_login_lockout_service",
     "get_login_options_service",
+    "get_password_change_service",
     "get_password_link_service",
     "get_password_login_service",
     "get_password_reset_service",

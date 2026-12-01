@@ -8,12 +8,17 @@ the credential version cannot be returned (security-agent-rules S4).
 
 from typing import Annotated
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from app.core.schemas import RequestModel, ResponseModel
-from app.modules.account.schemas.fields import DisplayName
+from app.modules.account.schemas.fields import (
+    CurrentPassword,
+    DisplayName,
+    NewPassword,
+    check_password_policy,
+)
 
-__all__ = ["ProfileData", "ProfileUpdateRequest"]
+__all__ = ["PasswordUpdateRequest", "ProfileData", "ProfileUpdateRequest"]
 
 
 class ProfileData(ResponseModel):
@@ -51,3 +56,26 @@ class ProfileUpdateRequest(RequestModel):
 
     name: DisplayName
     contact_info: Annotated[str, Field(max_length=255)]
+
+
+class PasswordUpdateRequest(RequestModel):
+    """Changing the caller's password, or setting a first one.
+
+    The confirmation password is not a field: both entries are compared on the screen,
+    so sending ``confirmPassword`` fails with ``extra_forbidden``. The custom error
+    message never repeats the password.
+
+    Attributes:
+        current_password: Omitted or ``null`` allowed; when given, 1 to 1024 characters
+            as typed. Required and checked only when the account has a local password.
+        new_password: 8 to 1024 characters with an upper-case letter, a lower-case
+            letter and a digit (``password_policy``); taken as typed, never trimmed.
+    """
+
+    current_password: CurrentPassword | None = None
+    new_password: NewPassword
+
+    @field_validator("new_password", mode="after")
+    @classmethod
+    def _password_with_composition(cls, value: str) -> str:
+        return check_password_policy(value)

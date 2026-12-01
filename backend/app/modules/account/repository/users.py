@@ -1,11 +1,12 @@
-"""Reads and adds ``users`` rows (backend-agent-rules B1, B5)."""
+"""Reads, adds and conditionally updates ``users`` rows (backend-agent-rules B1, B5)."""
 
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import User
+from app.modules.account.repository.results import rowcount
 
 __all__ = [
     "UserRepository",
@@ -45,6 +46,36 @@ class UserRepository:
         """Return how many accounts exist."""
         result = await self._session.execute(select(func.count()).select_from(User))
         return int(result.scalar_one())
+
+    async def set_password_if_unchanged(
+        self,
+        user_id: uuid.UUID,
+        *,
+        credential_version: int,
+        current_hash: str | None,
+        new_hash: str,
+    ) -> bool:
+        """Store ``new_hash`` unless the account changed since it was read.
+
+        One conditional ``UPDATE``: it only matches while ``credential_version`` and the
+        password hash still equal what the caller read (``IS NULL`` when there was no
+        local password), so of two concurrent changes only the first one writes.
+
+        Returns:
+            Whether the row was updated.
+        """
+        same_hash = (
+            User.hashed_password.is_(None)
+            if current_hash is None
+            else User.hashed_password == current_hash
+        )
+        result = await self._session.execute(
+            update(User)
+            .where(User.id == user_id, User.credential_version == credential_version, same_hash)
+            .values(hashed_password=new_hash)
+            .execution_options(synchronize_session=False)
+        )
+        return rowcount(result) == 1
 
     def add(self, user: User) -> None:
         """Stage a new account for insertion at the next flush."""
