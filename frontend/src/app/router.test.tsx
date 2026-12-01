@@ -923,11 +923,17 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
       .flatMap((route) => route.children ?? [])
       .flatMap((route) => route.children ?? [])
       .find(drawsShell);
-    const [landing, ...fixtures] = shell?.children ?? [];
+    const [landing, profile, ...fixtures] = shell?.children ?? [];
     expect([landing?.path, readRouteDeclaration([landing?.handle])]).toEqual([
       "/dashboard/dashboard",
       { navKey: "dashboard" },
     ]);
+    // The profile settings page (profile-settings task 9.1) is the second real page.
+    expect([profile?.path, readRouteDeclaration([profile?.handle])]).toEqual([
+      "/account/profile",
+      { navKey: "profile" },
+    ]);
+    expect(declaresWorkspaceTab(profile?.handle)).toBe(true);
     // Development mode adds the tab fixtures (workspace-tabs design D9), each with a declaration.
     expect(fixtures.length).toBe(22);
     for (const fixture of fixtures) {
