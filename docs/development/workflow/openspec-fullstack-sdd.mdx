@@ -25,6 +25,23 @@ tags: [openspec, sdd, schema, fullstack-sdd]
 
 一次 `/sdd <需求>` 從規劃一路跑到合併，中間只在那一個停點等維護者。
 
+{/* @ai-visualize
+id: sdd-issue-to-merge
+type: diagram
+prompt: |
+  互動：點選階段或以前後步進，查看角色、產物與交接條件。
+  圖形：從 Issue、Ready 與認領走到規劃、釐清、實作、程式審查、驗收、歸檔及合併。分支呈現系統設計與介面設計並行、Q 與 P 的處理，以及驗收後的先歸檔再合併。
+caption: 選擇階段或逐步前進，查看負責角色、產物與分支。
+status: generated
+*/}
+
+import GeneratedFrame from '@/components/GeneratedFrame.astro'
+import SddIssueToMerge from '@notes/components/sdd-issue-to-merge'
+
+<GeneratedFrame id="sdd-issue-to-merge" type="diagram" prompt={"互動：點選階段或以前後步進，查看角色、產物與交接條件。\n圖形：從 Issue、Ready 與認領走到規劃、釐清、實作、程式審查、驗收、歸檔及合併。分支呈現系統設計與介面設計並行、Q 與 P 的處理，以及驗收後的先歸檔再合併。\n"} caption="選擇階段或逐步前進，查看負責角色、產物與分支。">
+  <SddIssueToMerge client:visible />
+</GeneratedFrame>
+
 ```text
 你：/sdd <需求>                    ← 專案自有指令，一次授權規劃與實作
 

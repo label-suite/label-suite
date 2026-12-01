@@ -193,6 +193,22 @@ Google 回報 `email_verified: true` 時才自動綁定既有 Email 帳號，並
 任務類型完全由設定決定，平台核心不得出現任何任務專屬邏輯（Hard Rule 5）。
 設定由 `input_type`（`single_item` 或 `item_pair`）加一個 `outputs[]` 陣列組成，不用固定的 `task.type` enum；每個 output type 自帶設定片段、標記 UI 與評分指標。理由見 [ADR-006 的 D1](adr/006-task-config-and-answer-isolation.mdx#d1-任務類型由設定決定核心不寫任務專屬邏輯)與 [D2](adr/006-task-config-and-answer-isolation.mdx#d2-任務設定用-input_type-加-outputs-組合)。
 
+{/* @ai-visualize
+id: task-config-to-annotation
+type: diagram
+prompt: |
+  互動：切換單筆分類、句對分類、實體辨識加關係識別三種合成示例，顯示設定、標記控制項、輸出形狀與評分指標。
+  圖形：從 input_type 連到 outputs[]，以依賴箭頭顯示 source_output 的先後。標明這是技術基線，並區別評分指標與按輸出計算的 IAA。
+caption: 切換合成示例，對照設定、標記控制項、產物與指標。
+status: generated
+*/}
+
+import TaskConfigToAnnotation from '@notes/components/task-config-to-annotation'
+
+<GeneratedFrame id="task-config-to-annotation" type="diagram" prompt={"互動：切換單筆分類、句對分類、實體辨識加關係識別三種合成示例，顯示設定、標記控制項、輸出形狀與評分指標。\n圖形：從 input_type 連到 outputs[]，以依賴箭頭顯示 source_output 的先後。標明這是技術基線，並區別評分指標與按輸出計算的 IAA。\n"} caption="切換合成示例，對照設定、標記控制項、產物與指標。">
+  <TaskConfigToAnnotation client:visible />
+</GeneratedFrame>
+
 | Output type | 設定片段 | 標記 UI | 評分指標 |
 | :--- | :--- | :--- | :--- |
 | `single_label` | `label_options[]` | 單選群組 | accuracy、f1_macro、cohen_kappa |
