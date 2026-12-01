@@ -589,7 +589,9 @@ describe("受邀者的設定密碼文案", () => {
     expect(within(region).getByText("設定密碼以啟用你的帳號")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "設定密碼" })).toBeInTheDocument();
     expect(checks.bodies).toEqual([checkBody(LINK_VALUE)]);
-    expect(document.title).toBe("Label Suite — 設定密碼");
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — 設定密碼");
+    });
   });
 
   it("[01-03-S41] 英文介面的受邀者文案: the invitee copy in English", async () => {
@@ -1057,7 +1059,9 @@ describe("Q10 開頁檢查沒有回應時可以重試 (task 9.1, awaiting the ma
 
     expect(await screen.findByRole("heading", { level: 1, name: "設定密碼" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "設定密碼" })).toBeInTheDocument();
-    expect(document.title).toBe("Label Suite — 設定密碼");
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — 設定密碼");
+    });
   });
 
   it("switches the retry state to English", async () => {
