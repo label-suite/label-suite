@@ -22,6 +22,7 @@ import {
   CURRENT_PROFILE_URL,
   NOTIFICATION_PREFERENCES_URL,
   SPEC_PROFILE,
+  preferencesBody,
   preferencesHandler,
   profileBody,
   profileErrorResponse,
@@ -271,6 +272,32 @@ describe("讀取失敗的橫幅與重試", () => {
   });
 });
 
+describe("通知偏好讀不到時只影響通知設定區塊", () => {
+  it("draws the other sections and a retry inside the notification section", async () => {
+    const user = userEvent.setup();
+    let failing = true;
+    server.use(
+      http.get(NOTIFICATION_PREFERENCES_URL, () =>
+        failing
+          ? profileErrorResponse("DATABASE_UNAVAILABLE", 503)
+          : HttpResponse.json(preferencesBody()),
+      ),
+    );
+
+    openAt(PROFILE_PATH);
+
+    const notifications = await screen.findByRole("region", { name: "通知設定" });
+    expect(screen.getByRole("region", { name: "個人資料" })).toBeInTheDocument();
+    expect(within(notifications).getByRole("alert")).toHaveTextContent(UNAVAILABLE);
+    expect(within(notifications).queryByRole("switch")).not.toBeInTheDocument();
+
+    failing = false;
+    await user.click(within(notifications).getByRole("button", { name: "重試" }));
+
+    expect(await within(notifications).findAllByRole("switch")).toHaveLength(12);
+  });
+});
+
 describe("個人設定頁的瀏覽器標題", () => {
   it("names the page and follows the language", async () => {
     const user = userEvent.setup();
@@ -341,6 +368,21 @@ describe("個人設定頁的語言切換", () => {
         name: "Follow system",
       }),
     ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("table", { name: "Notification settings" }))
+        .getAllByRole("rowheader")
+        .map((cell) => within(cell).getByRole("paragraph").textContent),
+    ).toEqual([
+      "Annotator completes annotation",
+      "Reviewer completes review",
+      "Dry run completed",
+      "All annotators complete formal annotation",
+      "You are assigned an annotation list",
+      "You are assigned a review list",
+    ]);
+    expect(screen.getByRole("button", { name: "Change Password" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save settings" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Current Password", { selector: "input" })).toBeInTheDocument();
     expect(opened.state.location.pathname).toBe(PROFILE_PATH);
     expect(screen.getByRole("region", { name: "Profile" })).toBe(region);
   });

@@ -51,6 +51,7 @@ export function ProfilePage() {
         <ProfileSections
           profile={state.profile}
           account={account}
+          preferences={state.preferences}
           googleEnabled={state.googleEnabled}
           notify={showToast}
         />
