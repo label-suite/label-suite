@@ -16,10 +16,18 @@ from app.core.clock import utc_now
 from app.core.envelope import ok
 from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse, ErrorResponse
-from app.modules.account.schemas import PasswordUpdateRequest, ProfileData, ProfileUpdateRequest
+from app.modules.account.schemas import (
+    NotificationPreferencesData,
+    NotificationPreferencesUpdateRequest,
+    PasswordUpdateRequest,
+    ProfileData,
+    ProfileUpdateRequest,
+)
 from app.modules.account.service import (
+    NotificationPreferenceService,
     PasswordChangeService,
     ProfileService,
+    get_notification_preference_service,
     get_password_change_service,
     get_profile_service,
 )
@@ -71,3 +79,24 @@ async def update_current_password(
     """
     await service.change(grant.principal, body.current_password, body.new_password, utc_now())
     return Response(status_code=204)
+
+
+@router.get("/notification-preferences", responses={401: _ERROR, 403: _ERROR})
+async def get_notification_preferences(
+    request: Request,
+    grant: Annotated[AccessGrant, Depends(_VIEW)],
+    service: Annotated[NotificationPreferenceService, Depends(get_notification_preference_service)],
+) -> ApiResponse[NotificationPreferencesData]:
+    """Return the caller's switches for every configurable notification event."""
+    return ok(await service.get(grant.principal.user_id), request)
+
+
+@router.put("/notification-preferences", responses={401: _ERROR, 403: _ERROR})
+async def update_notification_preferences(
+    request: Request,
+    body: NotificationPreferencesUpdateRequest,
+    grant: Annotated[AccessGrant, Depends(_EDIT)],
+    service: Annotated[NotificationPreferenceService, Depends(get_notification_preference_service)],
+) -> ApiResponse[NotificationPreferencesData]:
+    """Replace the caller's switches for every configurable notification event at once."""
+    return ok(await service.replace(grant.principal.user_id, body.events), request)

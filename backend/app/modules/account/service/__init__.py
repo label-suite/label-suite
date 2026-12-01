@@ -40,6 +40,10 @@ from app.modules.account.service.login import (
     get_login_options_service,
     get_password_login_service,
 )
+from app.modules.account.service.notification_preferences import (
+    NotificationPreferenceService,
+    get_notification_preference_service,
+)
 from app.modules.account.service.password_change import (
     PasswordChangeService,
     get_password_change_service,
@@ -107,6 +111,7 @@ __all__ = [
     "LoginLockoutPolicy",
     "LoginLockoutService",
     "LoginOptionsService",
+    "NotificationPreferenceService",
     "PasswordChangeService",
     "PasswordLinkService",
     "PasswordLoginService",
@@ -136,6 +141,7 @@ __all__ = [
     "get_google_login_service",
     "get_login_lockout_service",
     "get_login_options_service",
+    "get_notification_preference_service",
     "get_password_change_service",
     "get_password_link_service",
     "get_password_login_service",

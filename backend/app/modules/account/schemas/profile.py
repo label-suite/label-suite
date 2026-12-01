@@ -6,10 +6,13 @@ holds only a masked Email, so the full Email, the password hash, the Google ``su
 the credential version cannot be returned (security-agent-rules S4).
 """
 
+from collections import Counter
 from typing import Annotated
 
-from pydantic import Field, field_validator
+from pydantic import Field, StrictBool, field_validator
+from pydantic_core import PydanticCustomError
 
+from app.core.notification_events import NotificationEventKey, configurable_events
 from app.core.schemas import RequestModel, ResponseModel
 from app.modules.account.schemas.fields import (
     CurrentPassword,
@@ -18,7 +21,14 @@ from app.modules.account.schemas.fields import (
     check_password_policy,
 )
 
-__all__ = ["PasswordUpdateRequest", "ProfileData", "ProfileUpdateRequest"]
+__all__ = [
+    "NotificationPreferenceItem",
+    "NotificationPreferencesData",
+    "NotificationPreferencesUpdateRequest",
+    "PasswordUpdateRequest",
+    "ProfileData",
+    "ProfileUpdateRequest",
+]
 
 
 class ProfileData(ResponseModel):
@@ -79,3 +89,54 @@ class PasswordUpdateRequest(RequestModel):
     @classmethod
     def _password_with_composition(cls, value: str) -> str:
         return check_password_policy(value)
+
+
+class NotificationPreferenceItem(RequestModel):
+    """One event's two switches; the same shape in the request and the response.
+
+    A request model, so a request accepts camelCase only; the service builds response
+    rows with ``model_validate`` and the camelCase keys.
+
+    Attributes:
+        event_key: A configurable event key of the registry.
+        in_app_enabled: Whether the event is delivered in the app; JSON booleans only.
+        email_enabled: Whether the event is delivered by email; JSON booleans only,
+            whether or not this deployment has a mail service.
+    """
+
+    event_key: NotificationEventKey
+    in_app_enabled: StrictBool
+    email_enabled: StrictBool
+
+
+class NotificationPreferencesData(ResponseModel):
+    """``data`` of reading or saving the notification preferences.
+
+    Attributes:
+        events: One row per configurable event, in registry order; no account
+            identifier.
+    """
+
+    events: list[NotificationPreferenceItem]
+
+
+class NotificationPreferencesUpdateRequest(RequestModel):
+    """Saving the whole set of notification preferences at once.
+
+    Attributes:
+        events: Every configurable event exactly once, in any order; a missing,
+            repeated or unknown key fails with ``notification_events`` on ``events``.
+    """
+
+    events: list[NotificationPreferenceItem]
+
+    @field_validator("events", mode="after")
+    @classmethod
+    def _every_configurable_event_once(
+        cls, value: list[NotificationPreferenceItem]
+    ) -> list[NotificationPreferenceItem]:
+        if Counter(item.event_key for item in value) != Counter(configurable_events()):
+            raise PydanticCustomError(
+                "notification_events", "List every configurable event exactly once"
+            )
+        return value

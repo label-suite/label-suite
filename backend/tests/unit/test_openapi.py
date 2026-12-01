@@ -453,6 +453,8 @@ ACCOUNT_OPERATION_IDS = {
     ("GET", "/api/v1/current-profile"): "getCurrentProfile",
     ("PATCH", "/api/v1/current-profile"): "updateCurrentProfile",
     ("PUT", "/api/v1/current-password"): "updateCurrentPassword",
+    ("GET", "/api/v1/notification-preferences"): "getNotificationPreferences",
+    ("PUT", "/api/v1/notification-preferences"): "updateNotificationPreferences",
 }
 
 
