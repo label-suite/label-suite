@@ -15,6 +15,8 @@ import type {
 } from 'msw';
 
 import {
+  getCreateEmailChangeResendResponseMock,
+  getCreateEmailChangeResponseMock,
   getCreateGoogleLinkAuthorizationResponseMock,
   getCreateGoogleSessionResponseMock,
   getCreatePasswordLinkCheckResponseMock,
@@ -35,6 +37,8 @@ import {
 } from './label-suite.faker.ts';
 
 import type {
+  EmailChangeRequest,
+  EmailChangeResendRequest,
   GoogleAuthorizationDataResponse,
   GoogleLinkAuthorizationRequest,
   GoogleLinkRequest,
@@ -51,6 +55,7 @@ import type {
   PasswordResetAcceptedDataResponse,
   PasswordResetRequest,
   PasswordUpdateRequest,
+  PendingEmailChangeDataResponse,
   ProfileDataResponse,
   ProfileUpdateRequest,
   RefreshRequest,
@@ -60,7 +65,7 @@ import type {
   SessionDataResponse
 } from './label-suite.schemas';
 
-export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentSessionResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock } from './label-suite.faker.ts';
+export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentSessionResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock } from './label-suite.faker.ts';
 
 
 export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<LoginOptionsDataResponse> | LoginOptionsDataResponse), options?: RequestHandlerOptions) => {
@@ -127,6 +132,30 @@ export const getGetCurrentSessionMockHandler = (overrideResponse?: SessionDataRe
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getGetCurrentSessionResponseMock(),
       { status: 200
+      })
+  }, options)
+}
+
+export const getCreateEmailChangeResendMockHandler = (overrideResponse?: PendingEmailChangeDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, EmailChangeResendRequest>>[0]) => Promise<PendingEmailChangeDataResponse> | PendingEmailChangeDataResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, EmailChangeResendRequest>('*/api/v1/email-change-resends', async (info: Parameters<HttpResponseResolver<PathParams, EmailChangeResendRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateEmailChangeResendResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getCreateEmailChangeMockHandler = (overrideResponse?: PendingEmailChangeDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, EmailChangeRequest>>[0]) => Promise<PendingEmailChangeDataResponse> | PendingEmailChangeDataResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, EmailChangeRequest>('*/api/v1/email-changes', async (info: Parameters<HttpResponseResolver<PathParams, EmailChangeRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateEmailChangeResponseMock(),
+      { status: 201
       })
   }, options)
 }
@@ -303,6 +332,8 @@ export const getLabelSuiteAPIMock = () => [
   getUpdateCurrentProfileMockHandler(),
   getDeleteCurrentSessionMockHandler(),
   getGetCurrentSessionMockHandler(),
+  getCreateEmailChangeResendMockHandler(),
+  getCreateEmailChangeMockHandler(),
   getGetGoogleAuthorizationMockHandler(),
   getCreateGoogleLinkAuthorizationMockHandler(),
   getCreateGoogleLinkMockHandler(),

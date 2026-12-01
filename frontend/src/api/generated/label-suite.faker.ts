@@ -20,6 +20,7 @@ import type {
   PasswordLinkCheckDataResponse,
   PasswordLinkRedemptionDataResponse,
   PasswordResetAcceptedDataResponse,
+  PendingEmailChangeDataResponse,
   ProfileDataResponse,
   RegistrationAcceptedDataResponse,
   SessionDataResponse
@@ -33,6 +34,10 @@ export const getGetCurrentProfileResponseMock = (overrideResponse: Partial<Extra
 export const getUpdateCurrentProfileResponseMock = (overrideResponse: Partial<Extract<ProfileDataResponse, object>> = {}): ProfileDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {contactInfo: faker.string.alpha({length: {min: 10, max: 20}}), googleEmail: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), googleLinked: faker.datatype.boolean(), hasPassword: faker.datatype.boolean(), maskedEmail: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getGetCurrentSessionResponseMock = (overrideResponse: Partial<Extract<SessionDataResponse, object>> = {}): SessionDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {user: {email: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(['user','super_admin'] as const)}}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getCreateEmailChangeResendResponseMock = (overrideResponse: Partial<Extract<PendingEmailChangeDataResponse, object>> = {}): PendingEmailChangeDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {email: faker.string.alpha({length: {min: 10, max: 20}}), resendAvailableInSeconds: faker.number.int({min: 0, max: 60})}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getCreateEmailChangeResponseMock = (overrideResponse: Partial<Extract<PendingEmailChangeDataResponse, object>> = {}): PendingEmailChangeDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {email: faker.string.alpha({length: {min: 10, max: 20}}), resendAvailableInSeconds: faker.number.int({min: 0, max: 60})}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getGetGoogleAuthorizationResponseMock = (overrideResponse: Partial<Extract<GoogleAuthorizationDataResponse, object>> = {}): GoogleAuthorizationDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {authorizationUrl: faker.string.alpha({length: {min: 10, max: 20}})}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 

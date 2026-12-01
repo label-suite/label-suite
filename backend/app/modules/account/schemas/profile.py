@@ -18,16 +18,20 @@ from app.modules.account.schemas.fields import (
     CurrentPassword,
     DisplayName,
     NewPassword,
+    NormalizedEmail,
     check_password_policy,
 )
 
 __all__ = [
+    "EmailChangeRequest",
+    "EmailChangeResendRequest",
     "GoogleLinkAuthorizationRequest",
     "GoogleLinkRequest",
     "NotificationPreferenceItem",
     "NotificationPreferencesData",
     "NotificationPreferencesUpdateRequest",
     "PasswordUpdateRequest",
+    "PendingEmailChangeData",
     "ProfileData",
     "ProfileUpdateRequest",
 ]
@@ -166,3 +170,37 @@ class GoogleLinkRequest(RequestModel):
 
     code: Annotated[str, Field(min_length=1, max_length=2048)]
     state: Annotated[str, Field(min_length=1, max_length=512)]
+
+
+class EmailChangeRequest(RequestModel):
+    """Asking to change the caller's Email to ``new_email``.
+
+    No account identifier is a field, so sending one fails with ``extra_forbidden``.
+
+    Attributes:
+        new_email: The new Email under the same rule as at registration; holds the
+            normalised value after validation.
+        current_password: Checked only when the account has a local password; omitted
+            or ``null`` otherwise. When sent, 1 to 1024 characters, never trimmed.
+    """
+
+    new_email: NormalizedEmail
+    current_password: CurrentPassword | None = None
+
+
+class EmailChangeResendRequest(RequestModel):
+    """The body of a resend: always the empty object ``{}``."""
+
+
+class PendingEmailChangeData(ResponseModel):
+    """The caller's own pending Email change, as answered by submitting or resending.
+
+    Holds neither the link token, its hash nor its expiry.
+
+    Attributes:
+        email: The pending new Email in full, normalised; only ever the caller's own.
+        resend_available_in_seconds: Whole seconds until a resend is allowed, 0 to 60.
+    """
+
+    email: str
+    resend_available_in_seconds: Annotated[int, Field(ge=0, le=60)]

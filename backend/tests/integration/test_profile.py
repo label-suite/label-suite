@@ -38,8 +38,10 @@ PROFILE_OPERATIONS = (
     "updateNotificationPreferences",
     "createGoogleLinkAuthorization",
     "createGoogleLink",
+    "createEmailChange",
+    "createEmailChangeResend",
 )
-"""The seven profile-settings operations."""
+"""The nine profile-settings operations."""
 
 
 async def _profile(browser: Browser) -> dict[str, Any]:
@@ -361,6 +363,9 @@ async def test_01_04_s04_profile_operations_take_no_path_or_query_parameter(
         "NotificationPreferenceItem",
         "GoogleLinkAuthorizationRequest",
         "GoogleLinkRequest",
+        "EmailChangeRequest",
+        "EmailChangeResendRequest",
+        "PendingEmailChangeData",
     )
     for name in names:
         properties = set(schemas[name]["properties"])

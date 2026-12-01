@@ -187,6 +187,26 @@ EXPECTED_MESSAGES = {
         "變更電子郵件的次數過多，請 1 小時後再試",
         "Too many email change requests. Try again in an hour.",
     ),
+    "account.email_change_unavailable": (
+        "目前不開放自行變更 Email",
+        "Changing your own email is not available.",
+    ),
+    "account.email_in_use": (
+        "這個電子郵件已被使用，請換一個",
+        "This email is already in use. Try a different one.",
+    ),
+    "account.email_change_cooldown": (
+        "請稍候再重新寄送驗證信",
+        "Please wait before resending the verification email.",
+    ),
+    "account.email_change_not_found": (
+        "沒有待驗證的 Email 變更",
+        "There is no pending email change.",
+    ),
+    "account.email_change_queue_unavailable": (
+        "平台暫時沒有回應，請稍後再試。",
+        "The platform is not responding. Please try again later.",
+    ),
     "account.reauth_limited": (
         "嘗試次數過多，請 30 分鐘後再試",
         "Too many attempts. Try again in 30 minutes.",

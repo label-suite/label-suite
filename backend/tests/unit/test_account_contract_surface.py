@@ -2,9 +2,9 @@
 
 Spec ``login-lockout`` "沒有查看或解除擋住的端點" and spec ``account-retention``
 "沒有觸發或查看清除的端點": read the committed document (the contract the frontend is
-generated from) and check that only ``createSession`` and the current-password checks
-of the profile declare a ``429``, and that no operation, parameter or schema touches
-attempt counts, the lock or the daily purges.
+generated from) and check that only ``createSession``, the current-password checks of
+the profile and the two Email-change writes declare a ``429``, and that no operation,
+parameter or schema touches attempt counts, the lock or the daily purges.
 """
 
 import json
@@ -39,11 +39,18 @@ def _surface(path: str, operation: dict[str, Any]) -> str:
     return " ".join(parts).lower()
 
 
-LIMITED_OPERATIONS = {"createSession", "updateCurrentPassword", "createGoogleLinkAuthorization"}
-"""The sign-in lockout and the per-session current-password limit (spec 01-04 Q38)."""
+LIMITED_OPERATIONS = {
+    "createSession",
+    "updateCurrentPassword",
+    "createGoogleLinkAuthorization",
+    "createEmailChange",
+    "createEmailChangeResend",
+}
+"""The sign-in lockout, the per-session current-password limit (spec 01-04 Q38) and the
+hourly Email-change limit with the resend cooldown (spec 01-04 Q42, Q47)."""
 
 
-def test_only_sign_in_and_the_current_password_checks_declare_a_429(
+def test_only_sign_in_and_the_counted_profile_writes_declare_a_429(
     document: dict[str, Any],
 ) -> None:
     declaring = {

@@ -9,7 +9,12 @@ from app.core.errors import AppError
 __all__ = [
     "AccountUpdateConflictError",
     "CurrentPasswordInvalidError",
+    "EmailChangeCooldownError",
     "EmailChangeLimitedError",
+    "EmailChangeNotFoundError",
+    "EmailChangeQueueUnavailableError",
+    "EmailChangeUnavailableError",
+    "EmailInUseError",
     "GoogleFlowInvalidError",
     "GoogleLinkFailedError",
     "GoogleLoginRejectedError",
@@ -158,6 +163,58 @@ class EmailChangeLimitedError(AppError):
     status_code = 429
     code = "ACCOUNT_EMAIL_CHANGE_LIMITED"
     message_key = "account.email_change_limited"
+
+
+class EmailChangeUnavailableError(AppError):
+    """``409``: this deployment cannot mail a verification link, so the Email stays.
+
+    Raised before anything is written or counted when no mail service is configured, and
+    after the pending change is put back when the queue itself reports none (spec 01-04
+    Q22, Q43).
+    """
+
+    status_code = 409
+    code = "ACCOUNT_EMAIL_CHANGE_UNAVAILABLE"
+    message_key = "account.email_change_unavailable"
+
+
+class EmailInUseError(AppError):
+    """``409``: the new Email is the caller's own or already an account's Email.
+
+    Says nothing about which account; another account's pending change or an unfinished
+    registration does not count (spec 01-04 Q41, Q51).
+    """
+
+    status_code = 409
+    code = "ACCOUNT_EMAIL_IN_USE"
+    message_key = "account.email_in_use"
+
+
+class EmailChangeCooldownError(AppError):
+    """``429``: the last verification mail went out under 60 seconds ago.
+
+    Carries neither the remaining seconds nor ``Retry-After``; the profile tells them.
+    """
+
+    status_code = 429
+    code = "ACCOUNT_EMAIL_CHANGE_COOLDOWN"
+    message_key = "account.email_change_cooldown"
+
+
+class EmailChangeNotFoundError(AppError):
+    """``404``: the caller has no pending Email change that is still usable."""
+
+    status_code = 404
+    code = "ACCOUNT_EMAIL_CHANGE_NOT_FOUND"
+    message_key = "account.email_change_not_found"
+
+
+class EmailChangeQueueUnavailableError(AppError):
+    """``503``: the verification mail could not be queued; the pending change is put back."""
+
+    status_code = 503
+    code = "ACCOUNT_EMAIL_CHANGE_QUEUE_UNAVAILABLE"
+    message_key = "account.email_change_queue_unavailable"
 
 
 class AccountUpdateConflictError(AppError):

@@ -5,6 +5,31 @@
  * OpenAPI spec version: 0.0.0
  */
 /**
+ * Asking to change the caller's Email to ``new_email``.
+ *
+ * No account identifier is a field, so sending one fails with ``extra_forbidden``.
+ *
+ * Attributes:
+ *     new_email: The new Email under the same rule as at registration; holds the
+ *         normalised value after validation.
+ *     current_password: Checked only when the account has a local password; omitted
+ *         or ``null`` otherwise. When sent, 1 to 1024 characters, never trimmed.
+ */
+export interface EmailChangeRequest {
+  currentPassword?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 320
+     */
+  newEmail: string;
+}
+
+/**
+ * The body of a resend: always the empty object ``{}``.
+ */
+export interface EmailChangeResendRequest { [key: string]: never }
+
+/**
  * One field-level validation error of a ``422`` response.
  *
  * Attributes:
@@ -397,6 +422,33 @@ export interface PasswordUpdateRequest {
      * @maxLength 1024
      */
   newPassword: string;
+}
+
+/**
+ * The caller's own pending Email change, as answered by submitting or resending.
+ *
+ * Holds neither the link token, its hash nor its expiry.
+ *
+ * Attributes:
+ *     email: The pending new Email in full, normalised; only ever the caller's own.
+ *     resend_available_in_seconds: Whole seconds until a resend is allowed, 0 to 60.
+ */
+export interface PendingEmailChangeData {
+  email: string;
+  /**
+     * @minimum 0
+     * @maximum 60
+     */
+  resendAvailableInSeconds: number;
+}
+
+export interface PendingEmailChangeDataResponse {
+  code: string;
+  data: PendingEmailChangeData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
 }
 
 /**
