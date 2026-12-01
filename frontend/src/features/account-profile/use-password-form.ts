@@ -2,8 +2,9 @@
  * The password section's form (spec account-password-change; ui-design.md
  * §畫面狀態 密碼設定, §API 錯誤對應). The new password and its confirmation are
  * checked before sending; the current password is judged by the backend. A
- * success clears every field and shows its toast, and after a first password
- * the profile is read again so the section shows three fields; the session is
+ * success clears every field and shows its toast, and the profile is read
+ * again: a first password adds the current field, and either one cancels a
+ * pending Email change, whose notice must go (spec 01-04-S126); the session is
  * never asked again, because this device stays signed in. Failures keep every
  * field: a wrong current password or the reauthentication pause under the
  * current field, anything unanswered in the section.
@@ -100,12 +101,13 @@ export function usePasswordForm(hasPassword: boolean, notify: Notify): PasswordF
 
   const onSuccess = () => {
     setValues(EMPTY);
-    if (hasPassword) {
-      notify({ variant: "success", message: t("password.changed") });
-    } else {
-      notify({ variant: "success", message: t("password.setDone") });
-      void queryClient.invalidateQueries({ queryKey: getGetCurrentProfileQueryKey() });
-    }
+    notify({
+      variant: "success",
+      message: hasPassword ? t("password.changed") : t("password.setDone"),
+    });
+    // Both cancel a pending Email change, whose notice must go, and a first
+    // password adds the current field, so the profile is read again.
+    void queryClient.invalidateQueries({ queryKey: getGetCurrentProfileQueryKey() });
   };
 
   const onError = (error: unknown) => {

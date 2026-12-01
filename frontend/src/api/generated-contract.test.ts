@@ -13,6 +13,13 @@ import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { createQueryClient } from "@/app/query-client";
 import { i18n } from "@/lib/i18n";
 import {
+  EMAIL_CHANGE_RESENDS_URL,
+  EMAIL_CHANGE_VERIFICATIONS_URL,
+  EMAIL_CHANGES_URL,
+  SPEC_PROFILE,
+  pendingChangeBody,
+} from "@/test/profile-fixtures";
+import {
   HEALTH_OK_TRACE_ID,
   HEALTH_URL,
   healthDatabaseUnavailableHandler,
@@ -23,15 +30,23 @@ import { server } from "@/test/msw-server";
 
 import { ApiError, isApiError } from "./api-error";
 import {
+  createEmailChange,
+  createEmailChangeResend,
+  createEmailChangeVerification,
   getGetHealthQueryKey,
   getGetHealthQueryOptions,
   getHealth,
+  useCreateEmailChange,
+  useCreateEmailChangeResend,
+  useCreateEmailChangeVerification,
   useGetHealth,
   type GetHealthQueryError,
 } from "./generated/label-suite";
 import { getGetHealthMockHandler, getGetHealthResponseMock } from "./generated/label-suite.msw";
 import {
   HealthStatus,
+  type EmailChangeRequest,
+  type EmailChangeVerificationRequest,
   type ErrorDetail,
   type ErrorResponse,
   type HealthData,
@@ -146,5 +161,80 @@ describe("generated health hook", () => {
       expect(result.current.isSuccess).toBe(true);
     });
     expect(language).toBe("en");
+  });
+});
+
+/** What one intercepted request looked like. */
+interface SeenRequest {
+  /** The HTTP method. */
+  method: string;
+  /** The absolute URL. */
+  url: string;
+  /** The parsed JSON body. */
+  body: unknown;
+}
+
+describe("the Email change operations (email-change api-contract §端點總覽)", () => {
+  it("exports the three mutation hooks", () => {
+    for (const exported of [
+      useCreateEmailChange,
+      useCreateEmailChangeResend,
+      useCreateEmailChangeVerification,
+    ]) {
+      expect(exported).toBeTypeOf("function");
+    }
+  });
+
+  it("sends createEmailChange as POST /api/v1/email-changes and reads the pending change", async () => {
+    const seen: SeenRequest[] = [];
+    server.use(
+      http.post(EMAIL_CHANGES_URL, async ({ request }) => {
+        seen.push({ method: request.method, url: request.url, body: await request.json() });
+        return HttpResponse.json(pendingChangeBody(), {
+          status: 201,
+          headers: { Location: "/api/v1/current-profile" },
+        });
+      }),
+    );
+    const body: EmailChangeRequest = { newEmail: "new@example.com", currentPassword: "Secret123" };
+
+    const response = await createEmailChange(body);
+
+    expect(seen).toEqual([{ method: "POST", url: EMAIL_CHANGES_URL, body }]);
+    expect(response.data).toEqual({ email: "new@example.com", resendAvailableInSeconds: 60 });
+  });
+
+  it("sends createEmailChangeResend as POST /api/v1/email-change-resends with an empty object", async () => {
+    const seen: SeenRequest[] = [];
+    server.use(
+      http.post(EMAIL_CHANGE_RESENDS_URL, async ({ request }) => {
+        seen.push({ method: request.method, url: request.url, body: await request.json() });
+        return HttpResponse.json(pendingChangeBody(), { status: 201 });
+      }),
+    );
+
+    const response = await createEmailChangeResend({});
+
+    expect(seen).toEqual([{ method: "POST", url: EMAIL_CHANGE_RESENDS_URL, body: {} }]);
+    expect(response.data.resendAvailableInSeconds).toBe(60);
+  });
+
+  it("sends createEmailChangeVerification as POST /api/v1/email-change-verifications and takes the 204", async () => {
+    const seen: SeenRequest[] = [];
+    server.use(
+      http.post(EMAIL_CHANGE_VERIFICATIONS_URL, async ({ request }) => {
+        seen.push({ method: request.method, url: request.url, body: await request.json() });
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const body: EmailChangeVerificationRequest = { token: "sample-link-value" };
+
+    await expect(createEmailChangeVerification(body)).resolves.toBeUndefined();
+    expect(seen).toEqual([{ method: "POST", url: EMAIL_CHANGE_VERIFICATIONS_URL, body }]);
+  });
+
+  it("gives the default profile fixture no pending change on a deployment that can change the Email", () => {
+    expect(SPEC_PROFILE.pendingEmailChange).toBeNull();
+    expect(SPEC_PROFILE.emailChangeAvailable).toBe(true);
   });
 });

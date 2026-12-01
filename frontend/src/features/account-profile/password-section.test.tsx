@@ -108,6 +108,8 @@ beforeEach(() => {
       sessionReads += 1;
       return HttpResponse.json({});
     }),
+    // Every success reads the profile again; the stored one does not change here.
+    http.get(CURRENT_PROFILE_URL, () => HttpResponse.json(profileBody(SPEC_PROFILE))),
   );
 });
 
@@ -202,6 +204,32 @@ describe("改密碼成功後保留目前這一台", () => {
     for (const name of ["現有密碼", "新密碼", "確認新密碼"] as const) {
       expect(field(name)).toHaveValue("");
     }
+    expect(sessionReads).toBe(0);
+  });
+});
+
+describe("改密碼取消待驗證的換 Email", () => {
+  it("[01-04-S126] 取消後不再顯示待驗證提示: a password change reads the profile again", async () => {
+    const user = userEvent.setup();
+    answerPuts(noContent);
+    let profileReads = 0;
+    server.use(
+      http.get(CURRENT_PROFILE_URL, () => {
+        profileReads += 1;
+        return HttpResponse.json(profileBody(SPEC_PROFILE));
+      }),
+    );
+    renderSection({
+      ...SPEC_PROFILE,
+      pendingEmailChange: { email: "new@example.com", resendAvailableInSeconds: 0 },
+    });
+
+    await fill(user, { current: CURRENT, next: NEXT, confirm: NEXT });
+    await user.click(submit());
+
+    await waitFor(() => {
+      expect(profileReads).toBe(1);
+    });
     expect(sessionReads).toBe(0);
   });
 });

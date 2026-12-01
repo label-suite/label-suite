@@ -7,8 +7,21 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 import type { ApiError } from "./api-error";
-import { getHealth, useGetHealth } from "./generated/label-suite";
-import type { HealthData } from "./generated/label-suite.schemas";
+import {
+  createEmailChange,
+  createEmailChangeResend,
+  createEmailChangeVerification,
+  getHealth,
+  useGetHealth,
+} from "./generated/label-suite";
+import type {
+  EmailChangeRequest,
+  EmailChangeVerificationRequest,
+  HealthData,
+  PendingEmailChangeData,
+  PendingEmailChangeDataResponse,
+  ProfileData,
+} from "./generated/label-suite.schemas";
 import generatedClientSource from "./generated/label-suite.ts?raw";
 import type { ResponseMeta } from "./mutator";
 
@@ -45,5 +58,44 @@ describe("generated health client", () => {
 
     expect(declaration, "getHealth declaration not found in the generated client").not.toBeNull();
     expect(declaration?.[2]).toBeUndefined();
+  });
+});
+
+describe("generated Email change types (email-change api-contract)", () => {
+  it("gives PendingEmailChangeData exactly the new Email and the cooldown seconds", () => {
+    expectTypeOf<PendingEmailChangeData>().toEqualTypeOf<{
+      email: string;
+      resendAvailableInSeconds: number;
+    }>();
+    expectTypeOf<PendingEmailChangeDataResponse>()
+      .toHaveProperty("data")
+      .toEqualTypeOf<PendingEmailChangeData>();
+  });
+
+  it("makes the profile's two new fields required, the pending change nullable", () => {
+    expectTypeOf<Pick<ProfileData, "emailChangeAvailable" | "pendingEmailChange">>().toEqualTypeOf<{
+      emailChangeAvailable: boolean;
+      pendingEmailChange: PendingEmailChangeData | null;
+    }>();
+  });
+
+  it("takes the new Email with an optional current password, and only the token to verify", () => {
+    expectTypeOf<EmailChangeRequest>().toEqualTypeOf<{
+      newEmail: string;
+      currentPassword?: string | null;
+    }>();
+    expectTypeOf<EmailChangeVerificationRequest>().toEqualTypeOf<{ token: string }>();
+  });
+
+  it("returns the pending change with the meta from submit and resend, nothing from verify", () => {
+    expectTypeOf(createEmailChange).returns.resolves.toEqualTypeOf<{
+      data: PendingEmailChangeData;
+      meta: ResponseMeta;
+    }>();
+    expectTypeOf(createEmailChangeResend).returns.resolves.toEqualTypeOf<{
+      data: PendingEmailChangeData;
+      meta: ResponseMeta;
+    }>();
+    expectTypeOf(createEmailChangeVerification).returns.resolves.toBeVoid();
   });
 });

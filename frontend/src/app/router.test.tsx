@@ -19,6 +19,7 @@ import { LANGUAGE_STORAGE_KEY, i18n, readStoredLanguage } from "@/lib/i18n";
 import { HEALTH_URL, errorBody, healthOkHandler } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
 import {
+  EMAIL_CHANGE_VERIFICATIONS_URL,
   GOOGLE_LINKS_URL,
   preferencesHandler,
   profileErrorResponse,
@@ -528,6 +529,65 @@ describe("驗證連結落地頁不經過守門", () => {
   });
 });
 
+describe("換 Email 驗證連結落地頁不經過守門", () => {
+  /** Every pathname the router passes through from now on. */
+  function visited(current: AppRouter): string[] {
+    const paths: string[] = [current.state.location.pathname];
+    current.subscribe((state) => {
+      paths.push(state.location.pathname);
+    });
+    return paths;
+  }
+
+  /** The verification never answers, so the page stays where the guards left it. */
+  function verificationPending(): void {
+    server.use(
+      http.post(EMAIL_CHANGE_VERIFICATIONS_URL, async () => {
+        await delay("infinite");
+        return HttpResponse.error();
+      }),
+    );
+  }
+
+  it("已登入的人開換 Email 落地頁不被帶走: stays and sends the verification once", async () => {
+    server.use(signedInHandler(SPEC_MEMBER));
+    verificationPending();
+
+    const current = openAt("/account/verify-email-change#token=still-usable");
+    const paths = visited(current);
+
+    await waitFor(() => {
+      expect(countOf(`POST ${EMAIL_CHANGE_VERIFICATIONS_URL}`)).toBe(1);
+    });
+    expect(current.state.location.pathname).toBe("/account/verify-email-change");
+    expect(screen.getByRole("heading", { level: 1, name: "變更電子郵件" })).toBeInTheDocument();
+    expect(paths).not.toContain("/dashboard/dashboard");
+  });
+
+  it("未登入的人開換 Email 落地頁不被帶回登入頁: stays without any cookie", async () => {
+    server.use(...signedOutHandlers());
+    verificationPending();
+
+    const current = openAt("/account/verify-email-change#token=anything");
+    const paths = visited(current);
+
+    await waitFor(() => {
+      expect(countOf(`POST ${EMAIL_CHANGE_VERIFICATIONS_URL}`)).toBe(1);
+    });
+    expect(current.state.location.pathname).toBe("/account/verify-email-change");
+    expect(paths).not.toContain("/account/login");
+  });
+
+  it("is a route of its own under AppRoot, outside both guards", () => {
+    const current = createAppRouter();
+    router = current;
+
+    const routes: readonly RouteNode[] = current.routes;
+    const children = routes.flatMap((route) => route.children ?? []);
+    expect(children.map((route) => route.path)).toContain("/account/verify-email-change");
+  });
+});
+
 describe("Google 回程頁不經過守門", () => {
   it("is a route of its own under AppRoot, outside both guards", () => {
     const current = createAppRouter();
@@ -607,6 +667,21 @@ describe("browser titles", () => {
     await user.click(await screen.findByRole("button", { name: /ZH/ }));
     await waitFor(() => {
       expect(document.title).toBe("Label Suite — Finish Signing Up");
+    });
+  });
+
+  it("換 Email 驗證連結落地頁的瀏覽器標題: names the landing page and follows the language", async () => {
+    server.use(...signedOutHandlers());
+    const user = userEvent.setup();
+
+    openAt("/account/verify-email-change");
+
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — 變更電子郵件");
+    });
+    await user.click(await screen.findByRole("button", { name: /ZH/ }));
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — Change Email");
     });
   });
 

@@ -19,9 +19,13 @@ import { LANGUAGE_STORAGE_KEY, initI18n } from "@/lib/i18n";
 import { isRecord } from "@/lib/type-guards";
 import { server } from "@/test/msw-server";
 import {
+  CURRENT_PASSWORD_URL,
   CURRENT_PROFILE_URL,
+  EMAIL_CHANGES_URL,
   NOTIFICATION_PREFERENCES_URL,
   SPEC_PROFILE,
+  pendingChangeBody,
+  profileWithPending,
   preferencesBody,
   preferencesHandler,
   profileBody,
@@ -538,5 +542,124 @@ describe("個人設定頁接上工作頁籤且不回報未儲存", () => {
     await user.click(screen.getByRole("link", { name: "前往個人設定" }));
     const back = await screen.findByRole("region", { name: "個人資料" });
     expect(within(back).getByRole("textbox", { name: /姓名/ })).toHaveValue(SPEC_PROFILE.name);
+  });
+});
+
+describe("換 Email 在個人設定頁內切換畫面", () => {
+  const PENDING =
+    "已寄送驗證信至 new@example.com，請前往信箱完成驗證。驗證前登入用的仍是目前的 Email。";
+
+  it("[01-04-S17] keeps the URL and the page heading through the input and sent states", async () => {
+    server.use(
+      http.post(EMAIL_CHANGES_URL, () => HttpResponse.json(pendingChangeBody(), { status: 201 })),
+    );
+    const user = userEvent.setup();
+    const opened = openAt(PROFILE_PATH);
+    await screen.findByRole("region", { name: "個人資料" });
+
+    await user.click(screen.getByRole("button", { name: "變更電子郵件" }));
+
+    expect(await screen.findByRole("heading", { level: 2, name: "變更電子郵件" })).toBeVisible();
+    await pageHeading();
+    expect(screen.queryByRole("region", { name: "密碼設定" })).not.toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "新電子郵件" }), "new@example.com");
+    await user.type(screen.getByLabelText("現有密碼", { selector: "input" }), "Secret123");
+    await user.click(screen.getByRole("button", { name: "下一步" }));
+    expect(await screen.findByRole("heading", { name: "驗證信已寄送" })).toBeVisible();
+    expect(opened.state.location.pathname).toBe(PROFILE_PATH);
+    expect(opened.state.location.search).toBe("");
+  });
+
+  it("[01-04-S123][01-04-S126] 改密碼後待驗證提示不重新整理就消失", async () => {
+    let pending = true;
+    server.use(
+      http.get(CURRENT_PROFILE_URL, () =>
+        HttpResponse.json(profileBody(pending ? profileWithPending() : SPEC_PROFILE)),
+      ),
+      http.put(CURRENT_PASSWORD_URL, () => {
+        pending = false;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+    openAt(PROFILE_PATH);
+    expect(await screen.findByText(PENDING)).toBeInTheDocument();
+    const section = screen.getByRole("region", { name: "密碼設定" });
+
+    await user.type(
+      within(section).getByLabelText("現有密碼", { selector: "input" }),
+      "OldPass123",
+    );
+    await user.type(within(section).getByLabelText("新密碼", { selector: "input" }), "NewPass456");
+    await user.type(
+      within(section).getByLabelText("確認新密碼", { selector: "input" }),
+      "NewPass456",
+    );
+    await user.click(within(section).getByRole("button", { name: "修改密碼" }));
+
+    await waitFor(() => {
+      expect(screen.queryByText(PENDING)).not.toBeInTheDocument();
+    });
+    expect(screen.queryByRole("button", { name: /重新寄送驗證信/ })).not.toBeInTheDocument();
+  });
+
+  it("switches the three Email change states to English with the language toggle", async () => {
+    server.use(
+      http.get(CURRENT_PROFILE_URL, () => HttpResponse.json(profileBody(profileWithPending()))),
+      http.post(EMAIL_CHANGES_URL, () => profileErrorResponse("ACCOUNT_EMAIL_IN_USE", 409)),
+    );
+    const user = userEvent.setup();
+    openAt(PROFILE_PATH);
+    await screen.findByText(PENDING);
+
+    await user.click(languageToggle());
+    await pageHeading("Profile Settings");
+    expect(
+      screen.getByText(
+        "A verification email was sent to new@example.com. Verify it to finish; until then you still sign in with your current email.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Resend verification email \(\d+s\)/ }),
+    ).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Change email" }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Change Email" })).toBeVisible();
+    expect(
+      screen.getByText("Enter your new email address. We'll send a verification link to confirm."),
+    ).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "New Email" }), "taken@example.com");
+    await user.type(screen.getByLabelText("Current password", { selector: "input" }), "Secret123");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This email is already in use. Try a different one.",
+    );
+    expect(screen.getAllByRole("button", { name: "Back to Profile" })).toHaveLength(2);
+  });
+
+  it("names the sent state in English", async () => {
+    server.use(
+      http.post(EMAIL_CHANGES_URL, () => HttpResponse.json(pendingChangeBody(), { status: 201 })),
+    );
+    const user = userEvent.setup();
+    openAt(PROFILE_PATH);
+    await screen.findByRole("region", { name: "個人資料" });
+    await user.click(languageToggle());
+    await pageHeading("Profile Settings");
+
+    await user.click(screen.getByRole("button", { name: "Change email" }));
+    await user.type(await screen.findByRole("textbox", { name: "New Email" }), "new@example.com");
+    await user.type(screen.getByLabelText("Current password", { selector: "input" }), "Secret123");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    const title = await screen.findByRole("heading", { name: "Verification Email Sent" });
+    const card = title.closest("[role=status]");
+    if (!(card instanceof HTMLElement)) throw new Error("the sent card is not a status");
+    expect(card).toHaveTextContent("A verification link has been sent to");
+    expect(card).toHaveTextContent("Click the link in your inbox to complete the email change.");
+    expect(within(card).getByRole("button", { name: "Back to Profile" })).toBeEnabled();
+    expect(
+      within(card).getByRole("button", { name: "Resend verification email (60s)" }),
+    ).toBeDisabled();
   });
 });

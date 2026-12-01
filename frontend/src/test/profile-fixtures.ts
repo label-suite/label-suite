@@ -11,6 +11,8 @@ import {
   type ErrorResponse,
   type NotificationPreferenceItem,
   type NotificationPreferencesDataResponse,
+  type PendingEmailChangeData,
+  type PendingEmailChangeDataResponse,
   type ProfileData,
   type ProfileDataResponse,
 } from "@/api/generated/label-suite.schemas";
@@ -32,6 +34,15 @@ export const GOOGLE_LINK_AUTHORIZATIONS_URL = `${TEST_API_BASE_URL}/api/v1/googl
 /** POST that finishes linking Google. */
 export const GOOGLE_LINKS_URL = `${TEST_API_BASE_URL}/api/v1/google-links`;
 
+/** POST that asks to change the caller's Email (createEmailChange). */
+export const EMAIL_CHANGES_URL = `${TEST_API_BASE_URL}/api/v1/email-changes`;
+
+/** POST that mails a new link for the pending Email change (createEmailChangeResend). */
+export const EMAIL_CHANGE_RESENDS_URL = `${TEST_API_BASE_URL}/api/v1/email-change-resends`;
+
+/** POST that uses an Email-change link (createEmailChangeVerification). */
+export const EMAIL_CHANGE_VERIFICATIONS_URL = `${TEST_API_BASE_URL}/api/v1/email-change-verifications`;
+
 /**
  * The profile of the spec scenarios: 王小明 with a local password, Google not linked,
  * no pending Email change, on a deployment that can change the Email.
@@ -46,6 +57,34 @@ export const SPEC_PROFILE: ProfileData = {
   pendingEmailChange: null,
   emailChangeAvailable: true,
 };
+
+/** A pending change to `new@example.com`, mailed 20 seconds ago (01-04-S107). */
+export const SPEC_PENDING_CHANGE: PendingEmailChangeData = {
+  email: "new@example.com",
+  resendAvailableInSeconds: 40,
+};
+
+/** {@link SPEC_PROFILE} with `pending` as its pending Email change. */
+export function profileWithPending(
+  pending: PendingEmailChangeData = SPEC_PENDING_CHANGE,
+  profile: ProfileData = SPEC_PROFILE,
+): ProfileData {
+  return { ...profile, pendingEmailChange: pending };
+}
+
+/** The `201` envelope of a submit or a resend: the pending change just mailed. */
+export function pendingChangeBody(
+  pending: PendingEmailChangeData = { email: "new@example.com", resendAvailableInSeconds: 60 },
+): PendingEmailChangeDataResponse {
+  return {
+    success: true,
+    code: "OK",
+    message: "成功",
+    data: pending,
+    timestamp: "2026-12-01T08:00:00.000Z",
+    traceId: "5e6f7a8b-9c0d-4e1f-2a3b-4c5d6e7f8091",
+  };
+}
 
 /** A success envelope carrying `profile`. */
 export function profileBody(profile: ProfileData = SPEC_PROFILE): ProfileDataResponse {
@@ -103,6 +142,13 @@ export type ProfileErrorCode =
   | "ACCOUNT_UPDATE_CONFLICT"
   | "ACCOUNT_GOOGLE_LINK_FAILED"
   | "ACCOUNT_GOOGLE_UNAVAILABLE"
+  | "ACCOUNT_EMAIL_CHANGE_UNAVAILABLE"
+  | "ACCOUNT_EMAIL_IN_USE"
+  | "ACCOUNT_EMAIL_CHANGE_LIMITED"
+  | "ACCOUNT_EMAIL_CHANGE_COOLDOWN"
+  | "ACCOUNT_EMAIL_CHANGE_NOT_FOUND"
+  | "ACCOUNT_EMAIL_CHANGE_QUEUE_UNAVAILABLE"
+  | "ACCOUNT_LINK_UNUSABLE"
   | "INTERNAL_ERROR"
   | "DATABASE_UNAVAILABLE";
 

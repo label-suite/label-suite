@@ -6,6 +6,7 @@
  * trimmed; the two passwords are taken as typed.
  */
 
+import { emailHasValidShape, MAX_EMAIL_LENGTH } from "@/lib/email-policy";
 import { characterCount, passwordAccepted } from "@/lib/password-policy";
 
 /** The four fields of the register form. */
@@ -33,14 +34,10 @@ export type RegisterErrors = Record<RegisterField, RegisterFieldError | null>;
 /** The longest name accepted, in characters (spec 01-02 §填寫與送出 第 9 條). */
 export const MAX_NAME_LENGTH = 100;
 
-/** The longest Email accepted, in characters (spec 01-05 §Email 的識別規則). */
-export const MAX_EMAIL_LENGTH = 254;
-
-// The password rule is shared with the profile settings page (lib/password-policy).
+// The password and Email rules are shared with the profile settings page
+// (lib/password-policy, lib/email-policy).
 export { MAX_PASSWORD_LENGTH, passwordMeetsPolicy } from "@/lib/password-policy";
-
-/** The backend's shape rule `[^@\s]+@[^@\s]+`, matched against the whole value. */
-const EMAIL_SHAPE = /^[^@\s]+@[^@\s]+$/u;
+export { emailHasValidShape, MAX_EMAIL_LENGTH } from "@/lib/email-policy";
 
 /** No field has a sentence. */
 export const NO_REGISTER_ERRORS: RegisterErrors = {
@@ -49,11 +46,6 @@ export const NO_REGISTER_ERRORS: RegisterErrors = {
   password: null,
   confirmPassword: null,
 };
-
-/** Whether the whole of `value` is some text, one `@` and more text, with no whitespace. */
-export function emailHasValidShape(value: string): boolean {
-  return EMAIL_SHAPE.test(value);
-}
 
 function nameError(raw: string): RegisterFieldError | null {
   const name = raw.trim();

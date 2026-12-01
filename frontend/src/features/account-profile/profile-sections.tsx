@@ -6,6 +6,7 @@ import type { AccountName, Notify } from "./notice";
 import { NotificationSection } from "./notification-section";
 import { PasswordSection } from "./password-section";
 import { ProfileInfoSection } from "./profile-info-section";
+import type { EmailChangeController } from "./use-email-change";
 import type { PreferencesState } from "./use-profile-data";
 
 /** Props of {@link ProfileSections}. */
@@ -20,6 +21,8 @@ export interface ProfileSectionsProps {
   googleEnabled: boolean;
   /** Shows a toast in the shell. */
   notify: Notify;
+  /** The page's Email change, for the Email row. */
+  emailChange: EmailChangeController;
 }
 
 /**
@@ -34,10 +37,16 @@ export function ProfileSections({
   preferences,
   googleEnabled,
   notify,
+  emailChange,
 }: ProfileSectionsProps) {
   return (
     <div className="flex flex-col gap-(--space-lg)">
-      <ProfileInfoSection profile={profile} account={account} notify={notify} />
+      <ProfileInfoSection
+        profile={profile}
+        account={account}
+        notify={notify}
+        emailChange={emailChange}
+      />
       <AppearanceSection />
       <PasswordSection hasPassword={profile.hasPassword} notify={notify} />
       <NotificationSection preferences={preferences} notify={notify} />

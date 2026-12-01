@@ -6,8 +6,8 @@
  * forgot-password page, the set-password page, the dashboard, the profile
  * settings page and `/` exist
  * in every build and go
- * through the page guards; the verification-link landing page and the Google
- * callback exist in every build outside the guards; the signed-in pages
+ * through the page guards; the two verification-link landing pages and the
+ * Google callback exist in every build outside the guards; the signed-in pages
  * are drawn inside the app shell (sidebar-nav D1, D4); any other path is
  * replaced by `/`, which redirects by session (U7, until 07-03's not-found
  * page). The two developer pages are added only when `import.meta.env.DEV` is
@@ -28,6 +28,7 @@ import {
   RESET_REQUEST_PATH,
   RequireAuthRoute,
   RootRedirect,
+  VERIFY_EMAIL_CHANGE_PATH,
   VERIFY_EMAIL_PATH,
 } from "@/features/auth";
 import { WORKSPACE_TAB_SHORTCUT_GROUP } from "@/features/app-shell";
@@ -38,6 +39,7 @@ import { LoginPage } from "@/pages/account-login";
 import { RegisterPage } from "@/pages/account-register";
 import { ResetPasswordPage } from "@/pages/account-reset-password";
 import { VerifyEmailPage } from "@/pages/account-verify-email";
+import { VerifyEmailChangePage } from "@/pages/account-verify-email-change";
 import { DashboardPage } from "@/pages/dashboard";
 import {
   devTabFixtureRoutes,
@@ -91,6 +93,9 @@ function appRoutes(devShellRoutes: RouteObject[]): RouteObject[] {
     // Outside both guards: a signed-in visitor's link is handled too, and the
     // success must not be redirected away before its panel shows (spec 01-02 Q15).
     { path: VERIFY_EMAIL_PATH, element: <VerifyEmailPage /> },
+    // Outside both guards: the Email-change link is the credential, and a
+    // signed-in visitor's panel offers the way back to the profile (spec 01-04 Q24).
+    { path: VERIFY_EMAIL_CHANGE_PATH, element: <VerifyEmailChangePage /> },
     // Outside both guards: a signed-in visitor finishing a Google link must not
     // be sent away; the page splits on the `state` prefix itself (design P-D5).
     { path: GOOGLE_CALLBACK_PATH, element: <GoogleCallbackPage /> },

@@ -12,6 +12,7 @@
     "contactCount": "{{count}} / 255",
     "email": "電子郵件",
     "emailMaskedLabel": "電子郵件（已遮蔽）",
+    "emailChange": "變更",
     "save": "儲存",
     "saved": "儲存成功",
     "savedDesc": "個人資料已更新",
@@ -19,6 +20,33 @@
       "nameRequired": "姓名為必填欄位",
       "nameTooLong": "姓名最多 100 字",
       "contactTooLong": "聯絡方式不能超過 255 個字元"
+    }
+  },
+  "emailChange": {
+    "openLabel": "變更電子郵件",
+    "noMailHint": "這個 Label Suite 還沒有設定寄信服務，無法寄出驗證信，所以暫時不能自行變更 Email。需要變更的話，請聯絡系統管理員。",
+    "title": "變更電子郵件",
+    "desc": "輸入新的電子郵件地址，系統將寄送驗證信至新信箱",
+    "back": "返回個人設定",
+    "newEmail": "新電子郵件",
+    "newEmailPlaceholder": "example@email.com",
+    "next": "下一步",
+    "currentPassword": "現有密碼",
+    "currentPasswordHint": "為了確認是你本人，變更前請輸入現有密碼",
+    "pending": "已寄送驗證信至 {{email}}，請前往信箱完成驗證。驗證前登入用的仍是目前的 Email。",
+    "resend": "重新寄送驗證信",
+    "resendCooldown": "重新寄送驗證信（{{seconds}} 秒）",
+    "resent": "驗證信已重新寄送",
+    "resentDesc": "請前往信箱完成驗證",
+    "sent": {
+      "title": "驗證信已寄送",
+      "descPre": "已寄送驗證信至",
+      "hint": "請前往信箱完成驗證"
+    },
+    "error": {
+      "invalid": "請輸入有效的電子郵件格式",
+      "inUse": "這個電子郵件已被使用，請換一個",
+      "tooMany": "變更電子郵件的次數過多，請 1 小時後再試"
     }
   },
   "appearance": {

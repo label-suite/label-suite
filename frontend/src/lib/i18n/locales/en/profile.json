@@ -12,6 +12,7 @@
     "contactCount": "{{count}} / 255",
     "email": "Email",
     "emailMaskedLabel": "Email (masked)",
+    "emailChange": "Change",
     "save": "Save",
     "saved": "Saved",
     "savedDesc": "Profile updated successfully",
@@ -19,6 +20,33 @@
       "nameRequired": "Name is required",
       "nameTooLong": "Name must be 100 characters or fewer",
       "contactTooLong": "Contact info must be 255 characters or fewer"
+    }
+  },
+  "emailChange": {
+    "openLabel": "Change email",
+    "noMailHint": "This Label Suite has no mail service set up, so it can't send verification emails and you can't change your Email yourself for now. To change it, please ask a system administrator.",
+    "title": "Change Email",
+    "desc": "Enter your new email address. We'll send a verification link to confirm.",
+    "back": "Back to Profile",
+    "newEmail": "New Email",
+    "newEmailPlaceholder": "example@email.com",
+    "next": "Next",
+    "currentPassword": "Current password",
+    "currentPasswordHint": "To confirm it's you, enter your current password before changing it",
+    "pending": "A verification email was sent to {{email}}. Verify it to finish; until then you still sign in with your current email.",
+    "resend": "Resend verification email",
+    "resendCooldown": "Resend verification email ({{seconds}}s)",
+    "resent": "Email Resent",
+    "resentDesc": "Check your inbox to complete verification",
+    "sent": {
+      "title": "Verification Email Sent",
+      "descPre": "A verification link has been sent to",
+      "hint": "Click the link in your inbox to complete the email change."
+    },
+    "error": {
+      "invalid": "Please enter a valid email address",
+      "inUse": "This email is already in use. Try a different one.",
+      "tooMany": "Too many email change requests. Try again in an hour."
     }
   },
   "appearance": {

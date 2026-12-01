@@ -10,8 +10,10 @@ import { AvatarSlot } from "./avatar-slot";
 import { EmailRow } from "./email-row";
 import { FieldMessage } from "./field-message";
 import type { AccountName, Notify } from "./notice";
+import { PendingEmailChangeNotice } from "./pending-email-change-notice";
 import { ProfileSectionCard } from "./profile-section-card";
 import { SubmitButton } from "./submit-button";
+import type { EmailChangeController } from "./use-email-change";
 import { useProfileInfoForm } from "./use-profile-info-form";
 
 /** Props of {@link ProfileInfoSection}. */
@@ -22,15 +24,52 @@ export interface ProfileInfoSectionProps {
   account: AccountName;
   /** Shows a toast in the shell. */
   notify: Notify;
+  /** The page's Email change: 「變更」, the pending notice and its resend. */
+  emailChange: EmailChangeController;
+}
+
+/** Props of {@link EmailField}. */
+interface EmailFieldProps {
+  /** The stored profile: the masked Email, the deployment's switch and any pending change. */
+  profile: ProfileData;
+  /** The page's Email change. */
+  emailChange: EmailChangeController;
+}
+
+/** The Email row and, under it, any pending Email change (ui-design.md §版面與控制項對照 區塊三). */
+function EmailField({ profile, emailChange }: EmailFieldProps) {
+  return (
+    <div className="flex flex-col gap-(--space-sm)">
+      <EmailRow
+        maskedEmail={profile.maskedEmail}
+        available={profile.emailChangeAvailable}
+        onOpen={emailChange.open}
+        buttonRef={emailChange.changeButtonRef}
+      />
+      {profile.pendingEmailChange === null ? null : (
+        <PendingEmailChangeNotice
+          email={profile.pendingEmailChange.email}
+          canResend={profile.emailChangeAvailable}
+          resend={emailChange.resend}
+        />
+      )}
+    </div>
+  );
 }
 
 /**
  * The profile section (ui-design.md §元件樹 ProfileInfoSection): the avatar
  * position, the required name, the contact with its live count, the masked
- * read-only Email and Save. Nothing here changes a role, a status or another
- * account (spec account-profile 「沒有改自己角色、停用自己或動別人帳號的操作」).
+ * read-only Email with 「變更」 and, under it, any pending Email change, then
+ * Save. Nothing here changes a role, a status or another account (spec
+ * account-profile 「沒有改自己角色、停用自己或動別人帳號的操作」).
  */
-export function ProfileInfoSection({ profile, account, notify }: ProfileInfoSectionProps) {
+export function ProfileInfoSection({
+  profile,
+  account,
+  notify,
+  emailChange,
+}: ProfileInfoSectionProps) {
   const { t } = useTranslation("profile");
   const form = useProfileInfoForm(profile, notify);
   const ids = { name: useId(), contact: useId(), hint: useId(), count: useId(), alert: useId() };
@@ -90,7 +129,7 @@ export function ProfileInfoSection({ profile, account, notify }: ProfileInfoSect
           </div>
           <FieldMessage id={`${ids.contact}-error`} message={contactError} />
         </div>
-        <EmailRow maskedEmail={profile.maskedEmail} />
+        <EmailField profile={profile} emailChange={emailChange} />
         <FieldMessage
           id={ids.alert}
           message={form.unavailable ? t("error.unavailable") : undefined}
