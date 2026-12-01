@@ -6,12 +6,21 @@ flow, signing in or linking an existing account only, the one rejection, and the
 quiet ``400`` when the flow does not verify.
 """
 
+import json
+import time
+import uuid
+
 import httpx
 import pytest
+from pydantic import SecretStr
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cookies import OIDC_FLOW_COOKIE
+from app.core.tokens import TokenKeys, sign_payload
+from app.modules.account.models import User
 from app.modules.account.repository import UserRepository
+from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import PLAIN, add_user, reload_user
 from tests.support.browser import SESSION_COOKIES, Browser, cleared, set_cookies
 from tests.support.google_oidc import CLIENT_ID, REDIRECT_URI, FakeGoogle
@@ -20,6 +29,7 @@ pytestmark = pytest.mark.integration
 
 AUTHORIZE = "/api/v1/google-authorization"
 COMPLETE = "/api/v1/google-sessions"
+FLOW_KEY = TokenKeys.derive(SecretStr(TEST_AUTH_SECRET)).oidc_flow
 REJECTED = "無法用這個 Google 帳號登入。需要帳號的話，請聯絡系統管理員邀請你。"
 
 
@@ -243,3 +253,84 @@ async def test_the_completion_body_is_validated(
     response = await google_client.post(COMPLETE, json={"state": "s", "extra": 1})
 
     assert (response.status_code, response.json()["code"]) == (422, "VALIDATION_FAILED")
+
+
+# --- the displayed Google Email and link flows (profile-settings 7.2) --------------------
+
+
+async def test_01_04_s71_signing_in_records_the_new_google_email(
+    google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
+) -> None:
+    """[01-04-S71] Signing in with Google records the Email Google now reports."""
+    user = await add_user(account_db, google_subject="google-sub-1")
+    await account_db.execute(
+        update(User).where(User.id == user.id).values(google_email="old.name@gmail.com")
+    )
+    await account_db.commit()
+    google.email = "New.Name@gmail.com"
+    browser = Browser(google_client)
+
+    response = await _complete(browser, google)
+
+    assert response.status_code == 201
+    assert set(response.json()["data"]) == {"user"}
+    assert set(response.json()["data"]["user"]) == {"id", "name", "email", "role"}
+    profile = (await browser.request("GET", "/api/v1/current-profile")).json()["data"]
+    assert (profile["googleLinked"], profile["googleEmail"]) == (True, "new.name@gmail.com")
+
+
+async def test_an_unchanged_google_email_is_kept(
+    google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
+) -> None:
+    user = await add_user(account_db, google_subject="google-sub-1")
+    google.email = "user@example.com"
+
+    assert (await _complete(Browser(google_client), google)).status_code == 201
+
+    assert (await reload_user(account_db, user.id)).google_email == "user@example.com"
+
+
+async def test_linking_on_sign_in_records_the_google_email(
+    google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
+) -> None:
+    user = await add_user(account_db, email="amy@example.com")
+    google.email = "amy@example.com"
+
+    assert (await _complete(Browser(google_client), google)).status_code == 201
+
+    linked = await reload_user(account_db, user.id)
+    assert (linked.google_subject, linked.google_email) == ("google-sub-1", "amy@example.com")
+
+
+async def test_a_link_flow_cookie_cannot_sign_in(
+    google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
+) -> None:
+    user = await add_user(account_db)
+    payload = {
+        "state": "link.abc",
+        "nonce": "n",
+        "verifier": "v",
+        "exp": int(time.time()) + 600,
+        "intent": "link",
+        "userId": str(user.id),
+        "sessionId": str(uuid.uuid4()),
+    }
+    browser = Browser(google_client)
+    browser.cookies[OIDC_FLOW_COOKIE] = sign_payload(FLOW_KEY, json.dumps(payload))
+
+    response = await browser.request("POST", COMPLETE, json={"code": "4/c", "state": "link.abc"})
+
+    assert (response.status_code, response.json()["code"]) == (400, "ACCOUNT_GOOGLE_FLOW_INVALID")
+    assert cleared(response) == {OIDC_FLOW_COOKIE}
+    assert not set(SESSION_COOKIES) & set(set_cookies(response))
+    assert google.exchanges == []
+    assert (await reload_user(account_db, user.id)).google_subject is None
+
+
+async def test_the_sign_in_state_never_carries_the_link_prefix(
+    google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
+) -> None:
+    response = await google_client.get(AUTHORIZE)
+
+    query = google.remember(response.json()["data"]["authorizationUrl"])
+    assert not query["state"].startswith("link.")

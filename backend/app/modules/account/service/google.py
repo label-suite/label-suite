@@ -67,7 +67,9 @@ class GoogleLoginService:
         none, a Google-verified Email that matches an active, never-anonymised account
         with no Google link links it in the same transaction: the Google ``sub`` is
         stored, the local password removed, the credential version raised and every
-        existing session ended (ADR-004 D5). Nothing tells the user it happened.
+        existing session ended (ADR-004 D5). Nothing tells the user it happened. Either
+        way the account's ``google_email`` becomes the Email Google reports now
+        (normalised, ``None`` beyond 254 characters); an unchanged value is not written.
 
         Side effects:
             Two calls to Google before the transaction; on success, commits the link (if
@@ -83,6 +85,8 @@ class GoogleLoginService:
         """
         result = await self._flow.identify(code, state, flow_cookie, "login")
         user = await self._account_for(result.identity, now)
+        if user.google_email != result.display_email:
+            user.google_email = result.display_email
         issued = await self._sessions.start(user, source, now)
         await self._db.commit()
         return issued
