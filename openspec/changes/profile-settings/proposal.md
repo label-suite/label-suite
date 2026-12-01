@@ -47,6 +47,7 @@
 - `login-session`：新增「改密碼只撤銷其他裝置、保留目前這一台」；連結 Google 沿用撤銷全部；改密碼與連結 Google 的事件、登入狀態撤銷、一次性連結作廢（僅改密碼）同進同退（`01-05-S13`、`S14`、`S19`、`S21`）
 - `account-login`：Google 流程 cookie 多帶用途（登入／連結），登入流程拒收連結用途；已連結帳號用 Google 登入時更新顯示用的 Google Email；回程頁依 `state` 的 `link.` 前綴分流，連結成功後回登入頁不顯示說明
 - `auth-guard`：`/account/google/callback` 不再屬於「已登入者被導走」的頁面，已登入者的連結回程可進入並由頁面自行分流
+- `frontend-routing`：「每頁設定瀏覽器標題」加入個人設定頁（「Label Suite — 個人設定」／`Label Suite — Profile Settings`，字面依 `design/prototype/pages/account/profile.html` 的 `<title>` 與 `pageTitle`）（clarification P2）
 
 ## Impact
 
