@@ -7,3 +7,6 @@ packages:
 onlyBuiltDependencies:
   - esbuild
   - msw
+
+patchedDependencies:
+  notecraftapp@1.16.1: patches/notecraftapp@1.16.1.patch
