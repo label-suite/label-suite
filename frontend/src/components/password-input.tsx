@@ -23,6 +23,8 @@ export interface PasswordInputProps extends Omit<ComponentProps<"input">, "type"
  * state and the interface language, and switching the language keeps the
  * state (spec 01-01 §用 Email 與密碼登入 第 17–20 條, spec 01-02 §填寫與送出
  * 第 16–19 條). Each field keeps its own state, so two of them toggle apart.
+ * Shared by the sign-in pages and the profile settings page, two features,
+ * so it lives in components/ (frontend-agent-rules F5).
  */
 export function PasswordInput({
   className,

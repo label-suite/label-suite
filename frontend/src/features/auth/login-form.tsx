@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 
 import { FieldError } from "./field-error";
 import { guardLink } from "./guard-link";
-import { PasswordInput } from "./password-input";
+import { PasswordInput } from "@/components/password-input";
 import { RESET_REQUEST_PATH, REGISTER_PATH } from "./paths";
 import type { LoginController } from "./use-login-controller";
 

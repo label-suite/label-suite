@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 
 import { BackToLoginLink } from "./back-to-login-link";
 import { FieldError } from "./field-error";
-import { PasswordInput } from "./password-input";
+import { PasswordInput } from "@/components/password-input";
 import { setPasswordErrorKey, type SetPasswordField } from "./set-password-rules";
 import type { SetPasswordCopy } from "./set-password-variant";
 import type { ResetPasswordController } from "./use-reset-password-controller";
