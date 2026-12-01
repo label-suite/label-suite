@@ -28,8 +28,9 @@ DAILY_NAMES = (
     "purge_refresh_tokens",
     "purge_registration_requests",
     "purge_password_reset_requests",
+    "purge_email_change_requests",
 )
-"""Spec ``account-retention`` "四支清除都登記為每日工作": the registered daily jobs, in order."""
+"""Spec ``account-retention``: the heartbeat and the five purges, the daily jobs in order."""
 DAILY_TASKS = (
     "app.scheduler.tasks.daily_heartbeat",
     *(f"app.modules.account.tasks.{name}" for name in DAILY_NAMES[1:]),

@@ -1,8 +1,9 @@
 """Integration tests for the daily purge of the temporary account records (3.3).
 
 Spec ``account-retention``: refresh tokens of ended sessions, expired registration
-requests and old password-reset requests, through ``AccountRetentionService`` on the
-worker's sync session over the migrated test database, on both tiers. Sign-in and
+requests, old password-reset requests and expired pending Email changes, through
+``AccountRetentionService`` on the worker's sync session over the migrated test database,
+on both tiers. Sign-in and
 refresh go through the real endpoints where a scenario needs a usable token.
 """
 
@@ -21,16 +22,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.celery_app import LabelSuiteCelery, create_celery_app, database_of, worker_session
 from app.core.config import WorkerSettings
 from app.modules.account.models import (
+    AccountEmailChangeRequest,
     AccountPasswordResetRequest,
     AccountRefreshToken,
     AccountRegistrationRequest,
     AccountSession,
     User,
 )
-from app.modules.account.service.retention import AccountRetentionService, RetentionOutcome
+from app.modules.account.service.retention import (
+    AccountRetentionService,
+    RetentionOutcome,
+    RetentionPolicy,
+)
 from tests.conftest import make_test_database_settings
 from tests.factories.accounts import add_user
 from tests.support.browser import Browser
+from tests.support.email_change import add_pending
 
 pytestmark = pytest.mark.integration
 
@@ -263,3 +270,64 @@ async def test_reset_requests_older_than_an_hour_go(
     assert set(remaining.scalars()) == {recent}
     assert outcome == RetentionOutcome(removed=1, scrubbed=0, batches=1, complete=True)
     assert _run(worker, "purge_password_reset_requests").removed == 0
+
+
+# --- 過期的 Email 變更申請每天清除 ---------------------------------------------------------
+
+NOW = datetime(2026, 12, 1, 3, 0, tzinfo=UTC)
+LINK_TTL = timedelta(minutes=30)
+
+
+def _at_now() -> datetime:
+    return NOW
+
+
+async def _pending_expiring(db: AsyncSession, index: int, expires_in: timedelta) -> uuid.UUID:
+    """Add an account with a pending Email change whose link expires ``expires_in`` after NOW."""
+    user = await add_user(db, email=f"user{index}@example.com")
+    sent = NOW + expires_in - LINK_TTL
+    await add_pending(db, user.id, f"new{index}@example.com", sent_at=sent, lifetime=LINK_TTL)
+    return user.id
+
+
+async def _pending_owners(db: AsyncSession) -> set[uuid.UUID]:
+    result = await db.execute(select(AccountEmailChangeRequest.user_id))
+    return set(result.scalars())
+
+
+def _purge_email_changes(
+    app: LabelSuiteCelery, policy: RetentionPolicy | None = None
+) -> RetentionOutcome:
+    with worker_session(app) as db:
+        service = AccountRetentionService(db, policy=policy, clock=_at_now)
+        return service.purge_email_change_requests()
+
+
+async def test_pending_email_changes_go_once_their_link_has_expired(
+    worker: LabelSuiteCelery, account_db: AsyncSession
+) -> None:
+    """Expired an hour ago and expiring exactly now go; ten minutes to go stays."""
+    await _pending_expiring(account_db, 1, -timedelta(hours=1))
+    await _pending_expiring(account_db, 2, timedelta(0))
+    open_ = await _pending_expiring(account_db, 3, timedelta(minutes=10))
+
+    outcome = _purge_email_changes(worker)
+
+    assert await _pending_owners(account_db) == {open_}
+    assert outcome == RetentionOutcome(removed=2, scrubbed=0, batches=1, complete=True)
+    assert _purge_email_changes(worker) == RetentionOutcome(
+        removed=0, scrubbed=0, batches=0, complete=True
+    )
+
+
+async def test_pending_email_changes_go_in_batches(
+    worker: LabelSuiteCelery, account_db: AsyncSession
+) -> None:
+    """Five due rows in batches of two: three committed batches, every row gone."""
+    for index in range(5):
+        await _pending_expiring(account_db, index, -timedelta(minutes=index + 1))
+
+    outcome = _purge_email_changes(worker, RetentionPolicy(batch_size=2))
+
+    assert await _pending_owners(account_db) == set()
+    assert outcome == RetentionOutcome(removed=5, scrubbed=0, batches=3, complete=True)

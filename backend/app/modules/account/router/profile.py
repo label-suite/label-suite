@@ -82,7 +82,7 @@ async def get_current_profile(
     service: Annotated[ProfileService, Depends(get_profile_service)],
 ) -> ApiResponse[ProfileData]:
     """Return the caller's own profile; the Email is partly masked."""
-    return ok(await service.get(grant.principal.user_id), request)
+    return ok(await service.get(grant.principal.user_id, utc_now()), request)
 
 
 @router.patch("/current-profile", responses={401: _ERROR, 403: _ERROR})
@@ -93,7 +93,7 @@ async def update_current_profile(
     service: Annotated[ProfileService, Depends(get_profile_service)],
 ) -> ApiResponse[ProfileData]:
     """Change the caller's own name and contact info."""
-    data = await service.update(grant.principal.user_id, body.name, body.contact_info)
+    data = await service.update(grant.principal.user_id, body.name, body.contact_info, utc_now())
     return ok(data, request)
 
 

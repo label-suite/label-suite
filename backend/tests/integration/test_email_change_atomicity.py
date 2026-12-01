@@ -99,6 +99,9 @@ async def test_a_failed_revocation_leaves_everything_as_it_was(
     row = await pending_of(account_db, user_id)
     assert row is not None
     assert row.pending_email == NEW
+    profile = await device_a.request("GET", "/api/v1/current-profile")
+    assert profile.status_code == 200
+    assert profile.json()["data"]["pendingEmailChange"]["email"] == NEW
     unchanged = await reload_user(account_db, user_id)
     assert (unchanged.email, unchanged.credential_version) == (EMAIL, version)
 

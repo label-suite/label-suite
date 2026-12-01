@@ -103,6 +103,7 @@ DAILY_NAMES = (
     "purge_refresh_tokens",
     "purge_registration_requests",
     "purge_password_reset_requests",
+    "purge_email_change_requests",
 )
 
 

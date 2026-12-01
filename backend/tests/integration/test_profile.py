@@ -2,7 +2,10 @@
 
 The real app, real authentication and the real permission matrix: ``matrix_db`` switches
 a cell off the way an administrator would. Every response is checked for its exact key
-set, so a new field cannot slip out unnoticed (security-agent-rules S4).
+set, so a new field cannot slip out unnoticed (security-agent-rules S4). The shared
+``client`` serves an app without a mail service and ``registration_client`` one with it,
+which is what ``emailChangeAvailable`` reports; the pending Email change itself is
+tested in ``test_profile_pending_email_change.py``.
 """
 
 from typing import Any
@@ -13,12 +16,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from tests.factories.accounts import add_user, reload_user
 from tests.support.browser import Browser
-from tests.support.profile import assert_error, set_user, signed_in, turn_off
+from tests.support.profile import PROFILE_KEYS, assert_error, set_user, signed_in, turn_off
 
 pytestmark = pytest.mark.integration
 
 PROFILE = "/api/v1/current-profile"
-PROFILE_KEYS = {"name", "contactInfo", "maskedEmail", "hasPassword", "googleLinked", "googleEmail"}
 HIDDEN_KEYS = (
     "email",
     "hashedPassword",
@@ -58,11 +60,13 @@ async def _patch(browser: Browser, body: object, *, csrf: bool = True) -> httpx.
 # --- reading ---------------------------------------------------------------------------
 
 
-async def test_01_04_s01_the_profile_has_exactly_six_masked_fields(
-    client: httpx.AsyncClient, account_db: AsyncSession
+async def test_01_04_s01_the_profile_has_exactly_eight_masked_fields(
+    registration_client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """[01-04-S01] The profile answers exactly six fields, the Email masked."""
-    browser, _ = await signed_in(client, account_db, email="ms.chen@gmail.com", name="陳小明")
+    """[01-04-S01] The profile answers exactly eight fields, the Email masked."""
+    browser, _ = await signed_in(
+        registration_client, account_db, email="ms.chen@gmail.com", name="陳小明"
+    )
 
     response = await browser.request("GET", PROFILE)
 
@@ -74,6 +78,8 @@ async def test_01_04_s01_the_profile_has_exactly_six_masked_fields(
         "hasPassword": True,
         "googleLinked": False,
         "googleEmail": None,
+        "pendingEmailChange": None,
+        "emailChangeAvailable": True,
     }
     assert "ms.chen@gmail.com" not in response.text
     for key in HIDDEN_KEYS:

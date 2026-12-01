@@ -3,8 +3,9 @@
 The order of the steps is what this layer checks (system-design §用連結設定密碼：步驟與
 交易): the new password is hashed before any write (clarification D17), the link is used
 with the conditional update, the account is checked, the password and
-``credential_version`` are written, the account's other links are invalidated, every
-session is revoked and the transaction commits once. ``check`` only reads. Any refusal or
+``credential_version`` are written, the account's other links are invalidated, the
+pending Email change is cancelled, every session is revoked and the transaction commits
+once. ``check`` only reads. Any refusal or
 failure rolls back and commits nothing. Whether the rollback really undoes the writes is
 shown on both databases in ``tests/integration/test_password_link_service.py``.
 """
@@ -95,6 +96,10 @@ class Recorder:
         self.events.append("invalidate_open_for_user")
         return 0
 
+    async def delete_for_user(self, user_id: uuid.UUID) -> int:
+        self.events.append("delete_for_user")
+        return 1
+
     async def revoke_all(self, user_id: uuid.UUID, now: datetime) -> int:
         self.events.append("revoke_all")
         if self.fail_revoke:
@@ -104,7 +109,9 @@ class Recorder:
 
 def _service(recorder: Recorder) -> PasswordLinkService:
     double = cast(Any, recorder)
-    return PasswordLinkService(double, sessions=double, hasher=double, tokens=double)
+    return PasswordLinkService(
+        double, sessions=double, hasher=double, tokens=double, email_changes=double
+    )
 
 
 async def test_redeem_hashes_first_then_writes_in_order_and_commits_once() -> None:
@@ -119,6 +126,7 @@ async def test_redeem_hashes_first_then_writes_in_order_and_commits_once() -> No
         "use_if_usable",
         "flush",
         "invalidate_open_for_user",
+        "delete_for_user",
         "revoke_all",
         "commit",
     ]

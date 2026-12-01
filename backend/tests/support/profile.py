@@ -17,7 +17,21 @@ from app.modules.admin.models import AdminRolePermission
 from tests.factories.accounts import PLAIN, add_user
 from tests.support.browser import Browser
 
-__all__ = ["assert_error", "set_user", "signed_in", "turn_off"]
+__all__ = ["PROFILE_KEYS", "assert_error", "set_user", "signed_in", "turn_off"]
+
+PROFILE_KEYS = frozenset(
+    {
+        "name",
+        "contactInfo",
+        "maskedEmail",
+        "hasPassword",
+        "googleLinked",
+        "googleEmail",
+        "pendingEmailChange",
+        "emailChangeAvailable",
+    }
+)
+"""The eight keys of ``data`` in every profile response (spec ``account-profile``)."""
 
 
 async def signed_in(

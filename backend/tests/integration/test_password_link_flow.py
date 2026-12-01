@@ -156,6 +156,7 @@ async def test_the_three_answers_and_the_queued_job_hold_only_account_and_link_f
         "account_password_reset_request",
         "account_password_token",
         "account_session",
+        "account_email_change_request",
     }
 
 

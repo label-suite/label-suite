@@ -478,14 +478,20 @@ export interface PendingEmailChangeDataResponse {
  *     google_linked: Whether a Google account is linked.
  *     google_email: The linked Google account's Email as last recorded; ``None`` when
  *         not linked or not recorded yet.
+ *     pending_email_change: The caller's own pending Email change that has not
+ *         expired; ``None`` when there is none, it expired, was used or was cancelled.
+ *     email_change_available: Whether this deployment can mail a verification link,
+ *         so the caller may change the Email; the pending change is answered either way.
  */
 export interface ProfileData {
   contactInfo: string;
+  emailChangeAvailable: boolean;
   googleEmail: string | null;
   googleLinked: boolean;
   hasPassword: boolean;
   maskedEmail: string;
   name: string;
+  pendingEmailChange: PendingEmailChangeData | null;
 }
 
 export interface ProfileDataResponse {

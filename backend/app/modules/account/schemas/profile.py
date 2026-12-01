@@ -37,27 +37,6 @@ __all__ = [
 ]
 
 
-class ProfileData(ResponseModel):
-    """``data`` of reading or changing the caller's profile.
-
-    Attributes:
-        name: The display name, stored trimmed.
-        contact_info: The contact info as stored; ``""`` when empty, never ``null``.
-        masked_email: The Email with most of its local part hidden (``mask_email``).
-        has_password: Whether the account has a local password.
-        google_linked: Whether a Google account is linked.
-        google_email: The linked Google account's Email as last recorded; ``None`` when
-            not linked or not recorded yet.
-    """
-
-    name: str
-    contact_info: str
-    masked_email: str
-    has_password: bool
-    google_linked: bool
-    google_email: str | None
-
-
 class ProfileUpdateRequest(RequestModel):
     """Changing the caller's name and contact info; both are always sent.
 
@@ -204,3 +183,30 @@ class PendingEmailChangeData(ResponseModel):
 
     email: str
     resend_available_in_seconds: Annotated[int, Field(ge=0, le=60)]
+
+
+class ProfileData(ResponseModel):
+    """``data`` of reading or changing the caller's profile.
+
+    Attributes:
+        name: The display name, stored trimmed.
+        contact_info: The contact info as stored; ``""`` when empty, never ``null``.
+        masked_email: The Email with most of its local part hidden (``mask_email``).
+        has_password: Whether the account has a local password.
+        google_linked: Whether a Google account is linked.
+        google_email: The linked Google account's Email as last recorded; ``None`` when
+            not linked or not recorded yet.
+        pending_email_change: The caller's own pending Email change that has not
+            expired; ``None`` when there is none, it expired, was used or was cancelled.
+        email_change_available: Whether this deployment can mail a verification link,
+            so the caller may change the Email; the pending change is answered either way.
+    """
+
+    name: str
+    contact_info: str
+    masked_email: str
+    has_password: bool
+    google_linked: bool
+    google_email: str | None
+    pending_email_change: PendingEmailChangeData | None
+    email_change_available: bool

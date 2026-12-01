@@ -91,6 +91,9 @@ class RetentionPolicy:
         registration: The registration request retention.
         password_reset: The password-reset counting window.
 
+    A pending Email change has no retention of its own: it is due once its link has
+    expired, so its bound is the run's own ``now``.
+
     Raises:
         ValueError: No months, a negative grace, an empty batch or no time budget.
     """
@@ -138,6 +141,10 @@ class RetentionPolicy:
     def password_reset_before(self, now: datetime) -> datetime:
         """Return the creation time at or before which a reset request is due."""
         return self.password_reset.window_start(now)
+
+    def email_change_before(self, now: datetime) -> datetime:
+        """Return the expiry at or before which a pending Email change is due: ``now``."""
+        return now
 
 
 @dataclass(frozen=True)
@@ -280,6 +287,19 @@ class AccountRetentionService:
         size = self._policy.batch_size
         return self._in_batches(
             started, lambda: (self._repository.delete_password_reset_requests(before, size), 0)
+        )
+
+    def purge_email_change_requests(self) -> RetentionOutcome:
+        """Delete pending Email changes whose verification link has expired.
+
+        Side effects:
+            Deletes ``account_email_change_request`` rows, committing after each batch.
+        """
+        started = self._clock()
+        before = self._policy.email_change_before(started)
+        size = self._policy.batch_size
+        return self._in_batches(
+            started, lambda: (self._repository.delete_email_change_requests(before, size), 0)
         )
 
     def _in_batches(

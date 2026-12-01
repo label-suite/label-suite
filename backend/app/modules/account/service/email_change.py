@@ -60,6 +60,7 @@ __all__ = [
     "EmailChangePolicy",
     "EmailChangeService",
     "get_email_change_service",
+    "pending_email_change",
     "require_email_change",
 ]
 
@@ -89,6 +90,30 @@ class EmailChangePolicy:
         remaining = (last_sent_at + self.resend_cooldown - now).total_seconds()
         cooldown = int(self.resend_cooldown.total_seconds())
         return max(0, min(cooldown, math.ceil(remaining)))
+
+
+def pending_email_change(
+    row: AccountEmailChangeRequest | None, policy: EmailChangePolicy, now: datetime
+) -> PendingEmailChangeData | None:
+    """Return what the caller may see of the pending change ``row`` at ``now``.
+
+    Args:
+        row: The account's pending change as stored, expired or not; ``None`` when there
+            is none.
+        policy: Gives the seconds until a resend.
+        now: The platform's current time.
+
+    Returns:
+        The new Email and the seconds until a resend; ``None`` when there is no row or
+        its link expires at or before ``now``. The token, its hash and the expiry are
+        never part of it.
+    """
+    if row is None or row.expires_at <= now:
+        return None
+    return PendingEmailChangeData(
+        email=row.pending_email,
+        resend_available_in_seconds=policy.resend_wait_seconds(row.last_sent_at, now),
+    )
 
 
 @dataclass(frozen=True)

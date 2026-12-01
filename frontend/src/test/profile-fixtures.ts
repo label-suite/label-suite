@@ -32,7 +32,10 @@ export const GOOGLE_LINK_AUTHORIZATIONS_URL = `${TEST_API_BASE_URL}/api/v1/googl
 /** POST that finishes linking Google. */
 export const GOOGLE_LINKS_URL = `${TEST_API_BASE_URL}/api/v1/google-links`;
 
-/** The profile of the spec scenarios: 王小明 with a local password, Google not linked. */
+/**
+ * The profile of the spec scenarios: 王小明 with a local password, Google not linked,
+ * no pending Email change, on a deployment that can change the Email.
+ */
 export const SPEC_PROFILE: ProfileData = {
   name: "王小明",
   contactInfo: "",
@@ -40,6 +43,8 @@ export const SPEC_PROFILE: ProfileData = {
   hasPassword: true,
   googleLinked: false,
   googleEmail: null,
+  pendingEmailChange: null,
+  emailChangeAvailable: true,
 };
 
 /** A success envelope carrying `profile`. */

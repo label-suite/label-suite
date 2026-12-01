@@ -1,4 +1,4 @@
-"""Integration tests for the four daily purge tasks (login-state-security 3.4).
+"""Integration tests for the five daily purge tasks (login-state-security 3.4, email-change 7.1).
 
 Spec ``account-retention`` "每天清除一次，正常跑完時最多多留一天" and "清除工作登記為每日工作
 且不經 API": each task runs through ``Task.apply(..., throw=True)`` on a Celery app built by
@@ -26,6 +26,7 @@ from app.modules.account.models import AccountRefreshToken, AccountSession, User
 from app.modules.account.service.retention import months_before
 from tests.conftest import make_test_database_settings
 from tests.factories.accounts import add_user
+from tests.support.email_change import add_pending
 
 pytestmark = pytest.mark.integration
 
@@ -36,6 +37,7 @@ TASKS = (
     account_tasks.PURGE_REFRESH_TOKENS,
     account_tasks.PURGE_REGISTRATION_REQUESTS,
     account_tasks.PURGE_PASSWORD_RESET_REQUESTS,
+    account_tasks.PURGE_EMAIL_CHANGE_REQUESTS,
 )
 
 
@@ -124,6 +126,25 @@ async def test_the_run_log_holds_counts_only(
     for leaked in (*map(str, ids), *(i.hex for i in ids), str(user.id), user.email, ADDRESS):
         assert leaked not in caplog.text
     assert not any([await _exists(account_db, i) for i in ids])
+
+
+async def test_the_email_change_purge_logs_counts_only(
+    worker: LabelSuiteCelery, account_db: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Spec ``account-retention``: the run line names the kind and counts, no Email or ID."""
+    user = await add_user(account_db, email="amy@example.com")
+    sent = datetime.now(UTC) - timedelta(hours=2)
+    raw = await add_pending(account_db, user.id, "amy.new@example.com", sent_at=sent)
+    caplog.set_level(logging.INFO, logger=account_tasks.__name__)
+
+    worker.tasks[account_tasks.PURGE_EMAIL_CHANGE_REQUESTS].apply(throw=True)
+
+    lines = [r.getMessage() for r in caplog.records if r.name == account_tasks.__name__]
+    assert lines == [
+        "accountRetention=email_change_requests removed=1 scrubbed=0 batches=1 complete=true"
+    ]
+    for leaked in (str(user.id), user.id.hex, user.email, "amy.new@example.com", raw):
+        assert leaked not in caplog.text
 
 
 @pytest.mark.parametrize("name", TASKS)
