@@ -1,13 +1,11 @@
-import { useTranslation } from "react-i18next";
-
 import type { ProfileData } from "@/api/generated/label-suite.schemas";
 
 import { AppearanceSection } from "./appearance-section";
+import { GoogleLinkSection } from "./google-link-section";
 import type { AccountName, Notify } from "./notice";
 import { NotificationSection } from "./notification-section";
 import { PasswordSection } from "./password-section";
 import { ProfileInfoSection } from "./profile-info-section";
-import { ProfileSectionCard } from "./profile-section-card";
 import type { PreferencesState } from "./use-profile-data";
 
 /** Props of {@link ProfileSections}. */
@@ -37,21 +35,13 @@ export function ProfileSections({
   googleEnabled,
   notify,
 }: ProfileSectionsProps) {
-  const { t } = useTranslation("profile");
-
   return (
     <div className="flex flex-col gap-(--space-lg)">
       <ProfileInfoSection profile={profile} account={account} notify={notify} />
       <AppearanceSection />
       <PasswordSection hasPassword={profile.hasPassword} notify={notify} />
       <NotificationSection preferences={preferences} notify={notify} />
-      {googleEnabled ? (
-        <ProfileSectionCard
-          id="google-link-section"
-          title={t("google.title")}
-          description={t("google.desc")}
-        />
-      ) : null}
+      {googleEnabled ? <GoogleLinkSection profile={profile} notify={notify} /> : null}
     </div>
   );
 }
