@@ -118,6 +118,7 @@ model: opus
 - [ ] 沒有 `npm install`（依賴用 `pnpm add`）
 - [ ] 元件庫只用 shadcn/ui（元件在 `components/ui/`）、型別與 client 只來自 Orval 產物（`frontend/src/api/generated/`，未手改）；沒有引入其他元件庫或生成工具
 - [ ] `frontend-routes.mdx` 已依實作校正：路由與頁面元件和程式一致；動到前端骨架時「前端骨架」節也已更新
+- [ ] **在瀏覽器核對過畫面**：啟動前端，照 `ui-design.md`「版面與控制項對照」的視窗寬度與畫面狀態，逐條核對本次變更的關鍵版面與控制項狀態（對齊、排列、顯示或隱藏、停用），並開同一個原型視圖（`pnpm prototype`）並排比；元件測試與 jsdom 看不到版面，不能代替這一步。不符的先修再交付，與原型不同但 ui-design 沒列成例外的寫進「待確認」
 - [ ] 新增元件前查過「程式實作」與 `components/`，沒有重做已實作的元件；共用元件都在 `components/`；新增或搬移的元件已更新「程式實作」，`node scripts/check-component-reuse.mjs` 通過
 
 ## 回報格式
@@ -127,6 +128,7 @@ model: opus
 
 - 改動檔案：{清單}
 - 測試：元件與 hook {n} 通過；lint、型別檢查、build 通過
+- 畫面核對：{視窗寬度 × 畫面狀態 × 核對的項目，各寫「相符」或差異；沒有畫面變更寫「無畫面變更」}
 - 常駐文件：frontend-routes.mdx 已依實作校正／與設計一致、無須改動
 - 程式實作欄：已更新 {元件清單}／沒有新增或搬移設計系統的元件
 - 暫以語意描述自行實作、待補 shadcn/ui 元件：{清單，無則寫「無」}
