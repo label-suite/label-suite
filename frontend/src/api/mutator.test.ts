@@ -21,6 +21,9 @@ import { apiFetch, buildRequestUrl, readCsrfCookie, type RequestConfig } from ".
 
 const HEALTH_REQUEST: RequestConfig = { url: "/api/v1/health", method: "GET" };
 
+/** The default request timeout, in milliseconds (the 15 seconds the timeout case waits for). */
+const REQUEST_TIMEOUT_MS = 15_000;
+
 /** Calls apiFetch and returns the thrown value, failing the test if it resolves. */
 async function failureOf(config: RequestConfig = HEALTH_REQUEST): Promise<unknown> {
   try {
@@ -223,11 +226,43 @@ describe("apiFetch success", () => {
 
   it("clears its timeout timer once the response has arrived", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    server.use(healthOkHandler());
+    try {
+      // Nothing from another case may be pending on this fake clock.
+      vi.clearAllTimers();
+      expect(vi.getTimerCount()).toBe(0);
 
-    await apiFetch<HealthDataResponse>(HEALTH_REQUEST);
+      // The HTTP stack underneath fetch registers timers of its own (for example
+      // a connect timeout) while a request is under way, so the count after the
+      // request is not ours alone. Follow the timer apiFetch itself starts: the
+      // one with the request timeout as its delay.
+      const started: unknown[] = [];
+      const cleared: unknown[] = [];
+      const realSetTimeout = globalThis.setTimeout;
+      const realClearTimeout = globalThis.clearTimeout;
+      vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+        ...args: Parameters<typeof setTimeout>
+      ) => {
+        const id = realSetTimeout(...args);
+        if (args[1] === REQUEST_TIMEOUT_MS) {
+          started.push(id);
+        }
+        return id;
+      }) as typeof setTimeout);
+      vi.spyOn(globalThis, "clearTimeout").mockImplementation(
+        (...args: Parameters<typeof clearTimeout>) => {
+          cleared.push(args[0]);
+          realClearTimeout(...args);
+        },
+      );
+      server.use(healthOkHandler());
 
-    expect(vi.getTimerCount()).toBe(0);
+      await apiFetch<HealthDataResponse>(HEALTH_REQUEST);
+
+      expect(started).toHaveLength(1);
+      expect(cleared).toContain(started[0]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("returns nothing for a 204 without throwing", async () => {

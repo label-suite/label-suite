@@ -95,7 +95,7 @@ export function ProfileInfoSection({ profile, account, notify }: ProfileInfoSect
           id={ids.alert}
           message={form.unavailable ? t("error.unavailable") : undefined}
         />
-        <div className="flex flex-col md:flex-row">
+        <div className="flex flex-col md:flex-row md:justify-end">
           <SubmitButton submitting={form.submitting}>{t("info.save")}</SubmitButton>
         </div>
       </form>

@@ -111,6 +111,31 @@ beforeEach(() => {
   );
 });
 
+describe("主按鈕的版面與停用", () => {
+  it("puts 修改密碼 at the right of the card on desktop widths, full width on phones", () => {
+    renderSection();
+
+    expect(submit().parentElement).toHaveClass("md:justify-end");
+    expect(submit()).toHaveClass("w-full", "md:w-auto");
+  });
+
+  it("puts 設定密碼 at the right as well, and it is not disabled by the empty current field", () => {
+    renderSection({ ...SPEC_PROFILE, hasPassword: false, googleLinked: true });
+
+    expect(submit("設定密碼").parentElement).toHaveClass("md:justify-end");
+    expect(submit("設定密碼")).toBeEnabled();
+  });
+
+  it("disables 修改密碼 while the current password is empty and enables it once typed", async () => {
+    const user = userEvent.setup();
+    renderSection();
+
+    expect(submit()).toBeDisabled();
+    await user.type(field("現有密碼"), CURRENT);
+    expect(submit()).toBeEnabled();
+  });
+});
+
 describe("密碼區塊依有無本地密碼顯示欄位", () => {
   it("有本地密碼時顯示三欄: three fields, 修改密碼, no banner", () => {
     renderSection();

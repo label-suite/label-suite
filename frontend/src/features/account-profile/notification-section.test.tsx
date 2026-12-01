@@ -121,6 +121,18 @@ describe("通知設定的事件來自平台的事件清單", () => {
   });
 });
 
+describe("主按鈕的版面", () => {
+  it("puts 儲存設定 at the right of the card on desktop widths, full width on phones", () => {
+    renderSection(ready());
+
+    const button = within(screen.getByRole("region", { name: "通知設定" })).getByRole("button", {
+      name: "儲存設定",
+    });
+    expect(button.parentElement).toHaveClass("md:justify-end");
+    expect(button).toHaveClass("w-full", "md:w-auto");
+  });
+});
+
 describe("從來沒存過時通知偏好全部開啟", () => {
   it("[01-04-S49] 通知設定預設全開: all twelve switches on", () => {
     renderSection(ready());

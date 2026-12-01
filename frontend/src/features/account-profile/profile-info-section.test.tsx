@@ -152,6 +152,18 @@ describe("個人資料區塊的內容", () => {
   });
 });
 
+describe("主按鈕的版面", () => {
+  it("puts 儲存 at the right of the card on desktop widths, full width on phones", () => {
+    renderSection();
+
+    const button = within(screen.getByRole("region", { name: "個人資料" })).getByRole("button", {
+      name: "儲存",
+    });
+    expect(button.parentElement).toHaveClass("md:justify-end");
+    expect(button).toHaveClass("w-full", "md:w-auto");
+  });
+});
+
 describe("儲存姓名與聯絡方式", () => {
   it("[01-04-S07] 改聯絡方式: PATCH 200 and 儲存成功", async () => {
     const user = userEvent.setup();
