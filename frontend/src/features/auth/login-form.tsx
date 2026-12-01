@@ -143,6 +143,8 @@ function PasswordField({ controller, frozen }: FieldProps) {
         placeholder={t("login.passwordPlaceholder")}
         value={controller.values.password}
         disabled={frozen}
+        showLabel={t("login.showPassword")}
+        hideLabel={t("login.hidePassword")}
         aria-invalid={invalid ? true : undefined}
         aria-describedby={invalid ? errorId : undefined}
         onChange={(event) => {

@@ -14,9 +14,16 @@ import { i18n } from "@/lib/i18n";
 import { PasswordInput } from "./password-input";
 
 describe("PasswordInput", () => {
-  it("keeps the sign-in page's names and lock icon by default", async () => {
+  it("uses the caller's names and the lock icon by default", async () => {
     const user = userEvent.setup();
-    const { container } = render(<PasswordInput aria-label="密碼" defaultValue="Secret123" />);
+    const { container } = render(
+      <PasswordInput
+        aria-label="密碼"
+        defaultValue="Secret123"
+        showLabel="顯示密碼"
+        hideLabel="隱藏密碼"
+      />,
+    );
 
     expect(screen.getByLabelText("密碼")).toHaveAttribute("type", "password");
     expect(container.querySelector("svg.lucide-lock")).not.toBeNull();

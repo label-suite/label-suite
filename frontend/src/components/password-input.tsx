@@ -1,6 +1,5 @@
 import { Eye, EyeOff, Lock, type LucideIcon } from "lucide-react";
 import { useState, type ComponentProps } from "react";
-import { useTranslation } from "react-i18next";
 
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -9,10 +8,10 @@ import { cn } from "@/lib/utils";
 export interface PasswordInputProps extends Omit<ComponentProps<"input">, "type"> {
   /** Disables the field and its show/hide toggle together. */
   disabled?: boolean;
-  /** The toggle's name while the value is hidden; the sign-in page's 「顯示密碼」 when omitted. */
-  showLabel?: string;
-  /** The toggle's name while the value is shown; the sign-in page's 「隱藏密碼」 when omitted. */
-  hideLabel?: string;
+  /** The toggle's name while the value is hidden, already translated by the caller. */
+  showLabel: string;
+  /** The toggle's name while the value is shown, already translated by the caller. */
+  hideLabel: string;
   /** The decorative leading icon; Lucide `Lock` when omitted. */
   icon?: LucideIcon;
 }
@@ -24,7 +23,8 @@ export interface PasswordInputProps extends Omit<ComponentProps<"input">, "type"
  * state (spec 01-01 §用 Email 與密碼登入 第 17–20 條, spec 01-02 §填寫與送出
  * 第 16–19 條). Each field keeps its own state, so two of them toggle apart.
  * Shared by the sign-in pages and the profile settings page, two features,
- * so it lives in components/ (frontend-agent-rules F5).
+ * so it lives in components/ (frontend-agent-rules F5) and reads no feature's
+ * locale: the caller passes both toggle names.
  */
 export function PasswordInput({
   className,
@@ -34,12 +34,9 @@ export function PasswordInput({
   icon: LeadingIcon = Lock,
   ...props
 }: PasswordInputProps) {
-  const { t } = useTranslation("auth");
   const [visible, setVisible] = useState(false);
   const ToggleIcon = visible ? Eye : EyeOff;
-  const name = visible
-    ? (hideLabel ?? t("login.hidePassword"))
-    : (showLabel ?? t("login.showPassword"));
+  const name = visible ? hideLabel : showLabel;
 
   return (
     <div className="relative">
