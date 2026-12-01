@@ -84,7 +84,7 @@
 
 ## 13. e2e
 
-- [ ] 13.1 新增 `e2e/account/profile.spec.ts`（登入輔助沿用既有、不新增測試替身；**不得改共用 Seeder 帳號的密碼**，因為 `playwright` 設 `fullyParallel: true`，其他 spec 都拿它登入。改密碼、兩個 context 的同帳號登入、外觀模式與語言各旅程，各自以 `e2e/shared/accounts.ts` 的 `createAccount(...)` 建自己的帳號，作法照 `reset-password.spec.ts`）：兩個 browser context 以同一個新建帳號登入，A 在個人設定改密碼成功後 A 留在本頁且能繼續操作、B 下一次操作回到 `/account/login`（`[01-04-S37]`、`[01-05-S13]`、`[01-05-S14]` 畫面那一半）；`[01-04-S02]`（未登入開 `/account/profile`）；`[01-04-S47]`（選深色後重新整理，第一次繪製就是深色）；`[02-01-S83]` 與 `[01-04-S55]`（真的換頁與重新整理）；`[01-04-S56]`（1280 寬）、`[01-04-S57]`（375 寬單欄、沒有水平捲軸、每個控制項可點）、`[01-04-S58]`（375 寬觸發「現有密碼錯誤」與「儲存成功」不被截斷）。驗證：`pnpm --filter e2e test -- account/profile.spec.ts` 通過，`pnpm check:scenarios --page 01-04 --expand` 中本單 65 列沒有 UNMATCHED（`specs/account-profile`「個人設定頁在不同螢幕寬度都能完整操作」「偏好設定選外觀模式」；system-design §測試 最後一段） [@frontend-developer]
+- [x] 13.1 新增 `e2e/account/profile.spec.ts`（登入輔助沿用既有、不新增測試替身；**不得改共用 Seeder 帳號的密碼**，因為 `playwright` 設 `fullyParallel: true`，其他 spec 都拿它登入。改密碼、兩個 context 的同帳號登入、外觀模式與語言各旅程，各自以 `e2e/shared/accounts.ts` 的 `createAccount(...)` 建自己的帳號，作法照 `reset-password.spec.ts`）：兩個 browser context 以同一個新建帳號登入，A 在個人設定改密碼成功後 A 留在本頁且能繼續操作、B 下一次操作回到 `/account/login`（`[01-04-S37]`、`[01-05-S13]`、`[01-05-S14]` 畫面那一半）；`[01-04-S02]`（未登入開 `/account/profile`）；`[01-04-S47]`（選深色後重新整理，第一次繪製就是深色）；`[02-01-S83]` 與 `[01-04-S55]`（真的換頁與重新整理）；`[01-04-S56]`（1280 寬）、`[01-04-S57]`（375 寬單欄、沒有水平捲軸、每個控制項可點）、`[01-04-S58]`（375 寬觸發「現有密碼錯誤」與「儲存成功」不被截斷）。驗證：`pnpm --filter e2e test -- account/profile.spec.ts` 通過，`pnpm check:scenarios --page 01-04 --expand` 中本單 65 列沒有 UNMATCHED（`specs/account-profile`「個人設定頁在不同螢幕寬度都能完整操作」「偏好設定選外觀模式」；system-design §測試 最後一段） [@frontend-developer]
 
 ## 14. 文件：roadmap 同步
 
