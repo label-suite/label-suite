@@ -30,6 +30,10 @@ import type { ProfileNotice } from "./notice";
 vi.mock("@/lib/external-navigation", () => ({ goToExternalUrl: vi.fn() }));
 
 const PROFILE_PATH = "/account/profile";
+/** What the user types as the current password: a made-up sample, not a real secret. */
+const TYPED_CURRENT = "OldPass123";
+/** A wrong current password the user types. */
+const TYPED_WRONG = "WrongPass1";
 const AUTHORIZATION_URL = "https://accounts.google.com/o/oauth2/v2/auth?state=link.abc";
 const FAILED = "沒有連結 Google 帳號，請再試一次";
 const UNAVAILABLE = "平台暫時沒有回應，請稍後再試。";
@@ -158,7 +162,7 @@ describe("連結 Google 前先在區塊內輸入現有密碼", () => {
     answerStarts();
     renderSection();
     await user.click(linkButton());
-    await user.type(confirmation(), "OldPass123");
+    await user.type(confirmation(), TYPED_CURRENT);
 
     await user.click(linkButton("取消"));
 
@@ -194,14 +198,14 @@ describe("開始連結時驗證現有密碼", () => {
     answerStarts();
     renderSection();
     await user.click(linkButton());
-    await user.type(confirmation(), "OldPass123");
+    await user.type(confirmation(), TYPED_CURRENT);
 
     await user.click(linkButton("確認並前往 Google"));
 
     await waitFor(() => {
       expect(goToExternalUrl).toHaveBeenCalledWith(AUTHORIZATION_URL);
     });
-    expect(starts).toEqual([{ currentPassword: "OldPass123" }]);
+    expect(starts).toEqual([{ currentPassword: TYPED_CURRENT }]);
     expect(notices).toEqual([{ variant: "info", message: "正在前往 Google 驗證…" }]);
     expect(within(region()).getByRole("button", { name: "載入中" })).toBeDisabled();
     expect(linkButton("取消")).toBeDisabled();
@@ -213,7 +217,7 @@ describe("開始連結時驗證現有密碼", () => {
     answerStarts();
     renderSection();
     await user.click(linkButton());
-    await user.type(confirmation(), "OldPass123");
+    await user.type(confirmation(), TYPED_CURRENT);
 
     await user.dblClick(linkButton("確認並前往 Google"));
 
@@ -228,13 +232,13 @@ describe("開始連結時驗證現有密碼", () => {
     answerStarts(() => profileErrorResponse("ACCOUNT_CURRENT_PASSWORD_INVALID", 400));
     renderSection();
     await user.click(linkButton());
-    await user.type(confirmation(), "WrongPass1");
+    await user.type(confirmation(), TYPED_WRONG);
 
     await user.click(linkButton("確認並前往 Google"));
 
     expect(await within(region()).findByRole("alert")).toHaveTextContent("現有密碼錯誤");
     expect(confirmation()).toHaveAccessibleDescription(/現有密碼錯誤/);
-    expect(confirmation()).toHaveValue("WrongPass1");
+    expect(confirmation()).toHaveValue(TYPED_WRONG);
     expect(linkButton("確認並前往 Google")).toBeEnabled();
     expect(goToExternalUrl).not.toHaveBeenCalled();
   });
@@ -244,14 +248,14 @@ describe("開始連結時驗證現有密碼", () => {
     answerStarts(() => profileErrorResponse("ACCOUNT_REAUTH_LIMITED", 429));
     renderSection();
     await user.click(linkButton());
-    await user.type(confirmation(), "OldPass123");
+    await user.type(confirmation(), TYPED_CURRENT);
 
     await user.click(linkButton("確認並前往 Google"));
 
     expect(await within(region()).findByRole("alert")).toHaveTextContent(
       "嘗試次數過多，請 30 分鐘後再試",
     );
-    expect(confirmation()).toHaveValue("OldPass123");
+    expect(confirmation()).toHaveValue(TYPED_CURRENT);
     expect(starts).toHaveLength(1);
     expect(goToExternalUrl).not.toHaveBeenCalled();
   });
@@ -290,7 +294,7 @@ describe("開始連結時驗證現有密碼", () => {
     answerStarts(answer);
     renderSection();
     await user.click(linkButton());
-    await user.type(confirmation(), "OldPass123");
+    await user.type(confirmation(), TYPED_CURRENT);
 
     await user.click(linkButton("確認並前往 Google"));
 
@@ -299,7 +303,7 @@ describe("開始連結時驗證現有密碼", () => {
     expect(
       banner.compareDocumentPosition(confirmation()) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(confirmation()).toHaveValue("OldPass123");
+    expect(confirmation()).toHaveValue(TYPED_CURRENT);
     expect(goToExternalUrl).not.toHaveBeenCalled();
   });
 });

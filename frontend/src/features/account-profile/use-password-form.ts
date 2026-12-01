@@ -23,10 +23,10 @@ import type { Notify } from "./notice";
 import { checkNewPassword, type PasswordErrors } from "./password-rules";
 
 /** The sentence under the current-password field, from the backend's answer. */
-export type CurrentPasswordError = "password.wrongCurrent" | "reauth.limited";
+export type CurrentCredentialError = "password.wrongCurrent" | "reauth.limited";
 
 /** The sentence for the whole section. */
-export type PasswordSectionError = "error.unavailable" | "password.failed";
+export type CredentialSectionError = "error.unavailable" | "password.failed";
 
 /** The three field values. */
 export interface PasswordValues {
@@ -45,9 +45,9 @@ export interface PasswordForm {
   /** The new-password fields' sentences. */
   errors: PasswordErrors;
   /** The current field's sentence. */
-  currentError: CurrentPasswordError | undefined;
+  currentError: CurrentCredentialError | undefined;
   /** The section's sentence. */
-  sectionError: PasswordSectionError | undefined;
+  sectionError: CredentialSectionError | undefined;
   /** A save is under way. */
   submitting: boolean;
   /** The new-password field, for focus. */
@@ -64,9 +64,9 @@ const EMPTY: PasswordValues = { current: "", next: "", confirm: "" };
 
 /** Maps a failed save to where its sentence goes. */
 function sentenceFor(error: unknown): {
-  current?: CurrentPasswordError;
+  current?: CurrentCredentialError;
   next?: PasswordErrors["next"];
-  section?: PasswordSectionError;
+  section?: CredentialSectionError;
 } {
   if (isApiError(error) && error.kind === "http") {
     if (error.code === "ACCOUNT_CURRENT_PASSWORD_INVALID")
@@ -92,8 +92,8 @@ export function usePasswordForm(hasPassword: boolean, notify: Notify): PasswordF
   const mutation = useUpdateCurrentPassword();
   const [values, setValues] = useState<PasswordValues>(EMPTY);
   const [errors, setErrors] = useState<PasswordErrors>({});
-  const [currentError, setCurrentError] = useState<CurrentPasswordError>();
-  const [sectionError, setSectionError] = useState<PasswordSectionError>();
+  const [currentError, setCurrentError] = useState<CurrentCredentialError>();
+  const [sectionError, setSectionError] = useState<CredentialSectionError>();
   const sending = useRef(false);
   const nextRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);

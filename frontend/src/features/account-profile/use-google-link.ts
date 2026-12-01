@@ -23,7 +23,7 @@ import { goToExternalUrl } from "@/lib/external-navigation";
 
 import type { Notify } from "./notice";
 import { useGoogleLinkNotice, type GoogleLinkNotice } from "./use-google-link-notice";
-import type { CurrentPasswordError } from "./use-password-form";
+import type { CurrentCredentialError } from "./use-password-form";
 
 /** Where the link stands on this page. */
 export type GoogleLinkStep = "idle" | "confirming" | "submitting";
@@ -37,7 +37,7 @@ export interface GoogleLink {
   /** The current password typed in the confirmation. */
   password: string;
   /** The sentence under the confirmation's field. */
-  passwordError: CurrentPasswordError | undefined;
+  passwordError: CurrentCredentialError | undefined;
   /** 「連結 Google 帳號」: opens the confirmation, or starts at once without a local password. */
   open: () => void;
   /** Takes a new current password and clears its sentence. */
@@ -49,7 +49,7 @@ export interface GoogleLink {
 }
 
 /** Maps a failed start to where its sentence goes. */
-function failureOf(error: unknown): { field?: CurrentPasswordError; notice?: GoogleLinkNotice } {
+function failureOf(error: unknown): { field?: CurrentCredentialError; notice?: GoogleLinkNotice } {
   if (isApiError(error) && error.kind === "http") {
     if (error.code === "ACCOUNT_CURRENT_PASSWORD_INVALID")
       return { field: "password.wrongCurrent" };
@@ -72,7 +72,7 @@ export function useGoogleLink(hasPassword: boolean, notify: Notify): GoogleLink 
   const { notice, setNotice } = useGoogleLinkNotice();
   const [step, setStep] = useState<GoogleLinkStep>("idle");
   const [password, setPassword] = useState("");
-  const [passwordError, setPasswordError] = useState<CurrentPasswordError>();
+  const [passwordError, setPasswordError] = useState<CurrentCredentialError>();
   const sending = useRef(false);
 
   const start = (data: GoogleLinkAuthorizationRequest, back: GoogleLinkStep) => {
