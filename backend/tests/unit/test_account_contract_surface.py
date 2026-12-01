@@ -39,7 +39,7 @@ def _surface(path: str, operation: dict[str, Any]) -> str:
     return " ".join(parts).lower()
 
 
-LIMITED_OPERATIONS = {"createSession", "updateCurrentPassword"}
+LIMITED_OPERATIONS = {"createSession", "updateCurrentPassword", "createGoogleLinkAuthorization"}
 """The sign-in lockout and the per-session current-password limit (spec 01-04 Q38)."""
 
 

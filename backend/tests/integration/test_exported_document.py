@@ -132,7 +132,7 @@ def test_the_password_link_operations_follow_the_contract(
     assert "201" not in operation["responses"]
 
 
-OPERATION_COUNT = 18
+OPERATION_COUNT = 20
 """Health, the twelve sign-in and account-flow operations, and the profile settings so far."""
 
 

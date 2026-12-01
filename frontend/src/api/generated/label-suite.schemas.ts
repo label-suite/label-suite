@@ -58,6 +58,38 @@ export interface GoogleAuthorizationDataResponse {
 }
 
 /**
+ * Starting to link a Google account from the profile.
+ *
+ * Attributes:
+ *     current_password: Omitted or ``null`` allowed; when given, 1 to 1024 characters
+ *         as typed, the same type as ``PasswordUpdateRequest.current_password``.
+ *         Required and checked only when the account has a local password.
+ */
+export interface GoogleLinkAuthorizationRequest {
+  currentPassword?: string | null;
+}
+
+/**
+ * Finishing a link with what Google sent back to the callback page.
+ *
+ * Attributes:
+ *     code: The authorisation code, passed on as received.
+ *     state: Must equal the ``state`` in the flow cookie, ``link.`` prefix included.
+ */
+export interface GoogleLinkRequest {
+  /**
+     * @minLength 1
+     * @maxLength 2048
+     */
+  code: string;
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  state: string;
+}
+
+/**
  * Completing Google sign-in with what Google sent back to the frontend.
  *
  * Attributes:

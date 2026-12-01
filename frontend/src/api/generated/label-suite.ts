@@ -26,6 +26,8 @@ import type {
 import type {
   ErrorResponse,
   GoogleAuthorizationDataResponse,
+  GoogleLinkAuthorizationRequest,
+  GoogleLinkRequest,
   GoogleSessionRequest,
   HealthDataResponse,
   LoginOptionsDataResponse,
@@ -706,6 +708,156 @@ export function useGetGoogleAuthorization<TData = Awaited<ReturnType<typeof getG
 
 
 
+
+/**
+ * Start linking a Google account to the caller's account.
+ *
+ * Asks for the current password when the account has one. Returns Google's
+ * authorisation URL for a full-page navigation; the flow state stays in a cookie.
+ * @summary Create Google Link Authorization
+ */
+export const createGoogleLinkAuthorization = (
+    googleLinkAuthorizationRequest: BodyType<GoogleLinkAuthorizationRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<GoogleAuthorizationDataResponse>(
+      {url: `/api/v1/google-link-authorizations`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: googleLinkAuthorizationRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateGoogleLinkAuthorizationMutationKey = () => ['createGoogleLinkAuthorization'] as const;
+
+export const getCreateGoogleLinkAuthorizationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGoogleLinkAuthorization>>, TError,CreateGoogleLinkAuthorizationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createGoogleLinkAuthorization>>, TError,CreateGoogleLinkAuthorizationMutationVariables, TContext> => {
+
+const mutationKey = getCreateGoogleLinkAuthorizationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createGoogleLinkAuthorization>>, CreateGoogleLinkAuthorizationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createGoogleLinkAuthorization(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateGoogleLinkAuthorizationMutationResult = NonNullable<Awaited<ReturnType<typeof createGoogleLinkAuthorization>>>
+    export type CreateGoogleLinkAuthorizationMutationBody = BodyType<GoogleLinkAuthorizationRequest>
+    export type CreateGoogleLinkAuthorizationMutationError = ErrorType<ErrorResponse>
+    export type CreateGoogleLinkAuthorizationMutationVariables = {data: BodyType<GoogleLinkAuthorizationRequest>}
+
+    /**
+ * Start linking a Google account to the caller's account.
+ *
+ * Asks for the current password when the account has one. Returns Google's
+ * authorisation URL for a full-page navigation; the flow state stays in a cookie.
+ * @summary Create Google Link Authorization
+ */
+export const useCreateGoogleLinkAuthorization = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGoogleLinkAuthorization>>, TError,CreateGoogleLinkAuthorizationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createGoogleLinkAuthorization>>,
+        TError,
+        CreateGoogleLinkAuthorizationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateGoogleLinkAuthorizationMutationOptions(options), queryClient);
+    }
+
+/**
+ * Finish linking with the code and state Google returned; every device signs out.
+ *
+ * Answers 204 with no body and clears this device's sign-in cookies.
+ * @summary Create Google Link
+ */
+export const createGoogleLink = (
+    googleLinkRequest: BodyType<GoogleLinkRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void>(
+      {url: `/api/v1/google-links`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: googleLinkRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateGoogleLinkMutationKey = () => ['createGoogleLink'] as const;
+
+export const getCreateGoogleLinkMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGoogleLink>>, TError,CreateGoogleLinkMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createGoogleLink>>, TError,CreateGoogleLinkMutationVariables, TContext> => {
+
+const mutationKey = getCreateGoogleLinkMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createGoogleLink>>, CreateGoogleLinkMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createGoogleLink(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateGoogleLinkMutationResult = NonNullable<Awaited<ReturnType<typeof createGoogleLink>>>
+    export type CreateGoogleLinkMutationBody = BodyType<GoogleLinkRequest>
+    export type CreateGoogleLinkMutationError = ErrorType<ErrorResponse>
+    export type CreateGoogleLinkMutationVariables = {data: BodyType<GoogleLinkRequest>}
+
+    /**
+ * Finish linking with the code and state Google returned; every device signs out.
+ *
+ * Answers 204 with no body and clears this device's sign-in cookies.
+ * @summary Create Google Link
+ */
+export const useCreateGoogleLink = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGoogleLink>>, TError,CreateGoogleLinkMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createGoogleLink>>,
+        TError,
+        CreateGoogleLinkMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateGoogleLinkMutationOptions(options), queryClient);
+    }
 
 /**
  * Finish Google sign-in with the code and state Google returned, and start a session.

@@ -15,6 +15,7 @@ import type {
 } from 'msw';
 
 import {
+  getCreateGoogleLinkAuthorizationResponseMock,
   getCreateGoogleSessionResponseMock,
   getCreatePasswordLinkCheckResponseMock,
   getCreatePasswordLinkRedemptionResponseMock,
@@ -35,6 +36,8 @@ import {
 
 import type {
   GoogleAuthorizationDataResponse,
+  GoogleLinkAuthorizationRequest,
+  GoogleLinkRequest,
   GoogleSessionRequest,
   HealthDataResponse,
   LoginOptionsDataResponse,
@@ -57,7 +60,7 @@ import type {
   SessionDataResponse
 } from './label-suite.schemas';
 
-export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentSessionResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock } from './label-suite.faker.ts';
+export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentSessionResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock } from './label-suite.faker.ts';
 
 
 export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<LoginOptionsDataResponse> | LoginOptionsDataResponse), options?: RequestHandlerOptions) => {
@@ -136,6 +139,28 @@ export const getGetGoogleAuthorizationMockHandler = (overrideResponse?: GoogleAu
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getGetGoogleAuthorizationResponseMock(),
       { status: 200
+      })
+  }, options)
+}
+
+export const getCreateGoogleLinkAuthorizationMockHandler = (overrideResponse?: GoogleAuthorizationDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, GoogleLinkAuthorizationRequest>>[0]) => Promise<GoogleAuthorizationDataResponse> | GoogleAuthorizationDataResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, GoogleLinkAuthorizationRequest>('*/api/v1/google-link-authorizations', async (info: Parameters<HttpResponseResolver<PathParams, GoogleLinkAuthorizationRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateGoogleLinkAuthorizationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCreateGoogleLinkMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, GoogleLinkRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, GoogleLinkRequest>('*/api/v1/google-links', async (info: Parameters<HttpResponseResolver<PathParams, GoogleLinkRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
       })
   }, options)
 }
@@ -279,6 +304,8 @@ export const getLabelSuiteAPIMock = () => [
   getDeleteCurrentSessionMockHandler(),
   getGetCurrentSessionMockHandler(),
   getGetGoogleAuthorizationMockHandler(),
+  getCreateGoogleLinkAuthorizationMockHandler(),
+  getCreateGoogleLinkMockHandler(),
   getCreateGoogleSessionMockHandler(),
   getGetHealthMockHandler(),
   getGetNotificationPreferencesMockHandler(),
