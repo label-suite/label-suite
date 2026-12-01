@@ -17,6 +17,23 @@ tags: [workflow, api-contract, openapi, orval]
 3. 看 `git status`：有變動的契約產物會一起列出（見下表），全部和程式碼放同一個 commit。
 4. 前端改呼叫新產生的名稱；`pnpm --filter frontend typecheck` 會指出還在用舊名稱的地方。
 
+{/* @ai-visualize
+id: api-contract-change-impact
+type: diagram
+prompt: |
+  互動：選擇新增端點、修改回應欄位或修改 operationId，逐一查看各節點的影響。
+  圖形：依序畫出 FastAPI、OpenAPI、Orval 與前端、型別與 CI。顯示生成的檔案路徑、受影響的引用，以及 api-contract 漂移檢查。
+caption: 選擇 API 變更，再點節點查受影響的檔案與檢查。
+status: generated
+*/}
+
+import GeneratedFrame from '@/components/GeneratedFrame.astro'
+import ApiContractChangeImpact from '@notes/components/api-contract-change-impact'
+
+<GeneratedFrame id="api-contract-change-impact" type="diagram" prompt={"互動：選擇新增端點、修改回應欄位或修改 operationId，逐一查看各節點的影響。\n圖形：依序畫出 FastAPI、OpenAPI、Orval 與前端、型別與 CI。顯示生成的檔案路徑、受影響的引用，以及 api-contract 漂移檢查。\n"} caption="選擇 API 變更，再點節點查受影響的檔案與檢查。">
+  <ApiContractChangeImpact client:visible />
+</GeneratedFrame>
+
 | 步驟 | 指令（`api:sync` 內部） | 寫出的檔案 |
 | :--- | :--- | :--- |
 | 匯出 | `cd backend && uv run python -m app.scripts.export_openapi` | `backend/openapi.json` 與位元組相同的文件站副本 `docs/diagrams/architecture/api.openapi.json` |

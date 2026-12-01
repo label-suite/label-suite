@@ -128,7 +128,33 @@ change 的 `ui-design.md` 仍然寫這次頁面的元件樹、資料來源、畫
 
 ## 前端骨架
 
-一條請求由頁面走到後端只有一條路：功能元件 → Orval 生成的 hook → `apiFetch` → `fetch`。分層與允許的 import 由 `frontend/eslint.config.js` 檢查，規則本體見 `docs/development/rules/frontend-agent-rules.mdx` 的 F1。
+一條請求由頁面走到後端只有一條路：功能元件 → Orval 生成的 hook 或請求函式 → `apiFetch` → `fetch`。分層與允許的 import 由 `frontend/eslint.config.js` 檢查，規則本體見 `docs/development/rules/frontend-agent-rules.mdx` 的 F1。
+
+{/* @ai-visualize
+id: frontend-route-to-api
+type: diagram
+prompt: |
+  核心洞察：三條實際路由各有不同的請求觸發點，最後都經 Orval 的 mutator apiFetch 進到後端。
+  互動：選擇 /account/login、/account/register 或 /dev/health，再點任一請求階段查看該層的符號、檔案與職責。切換路由時回到頁面階段，並換掉元件測試及端對端測試的路徑。
+  圖形：由上往下串起頁面、功能元件、Orval 產物、HTTP 邊界與後端端點。詳細面板說明各路由的註冊範圍與觸發條件，標清健康檢查頁只在開發模式註冊。
+  資料：使用程式庫內現有的頁面、功能元件、Orval 產物、mutator、後端 router 及測試檔。登入與註冊走各自的表單送出；健康頁走讀取狀態的 TanStack Query hook。
+caption: 選路由並點任一節點，查看請求位置、職責與對應測試
+status: generated
+*/}
+
+import GeneratedFrame from '@/components/GeneratedFrame.astro'
+import FrontendRouteToApi from '@notes/components/frontend-route-to-api'
+
+<GeneratedFrame
+  id="frontend-route-to-api"
+  type="diagram"
+  prompt={"核心洞察：三條實際路由各有不同的請求觸發點，最後都經 Orval 的 mutator apiFetch 進到後端。\n互動：選擇 /account/login、/account/register 或 /dev/health，再點任一請求階段查看該層的符號、檔案與職責。切換路由時回到頁面階段，並換掉元件測試及端對端測試的路徑。\n圖形：由上往下串起頁面、功能元件、Orval 產物、HTTP 邊界與後端端點。詳細面板說明各路由的註冊範圍與觸發條件，標清健康檢查頁只在開發模式註冊。\n資料：使用程式庫內現有的頁面、功能元件、Orval 產物、mutator、後端 router 及測試檔。登入與註冊走各自的表單送出；健康頁走讀取狀態的 TanStack Query hook。\n"}
+  caption="選路由並點任一節點，查看請求位置、職責與對應測試"
+>
+  <FrontendRouteToApi client:visible />
+</GeneratedFrame>
+
+從端點可沿著[後端請求管線](./backend-modules.mdx#請求管線)繼續追查。
 
 ### 目錄
 
@@ -292,6 +318,7 @@ frontend/
 | 2026-11-29 | 登入後外殼加上工作頁籤：頁籤列、總覽選單、空狀態與單一提示畫在 `components/app-shell/`，狀態、同一性與淘汰規則、快捷鍵在 `features/app-shell/`，只存在瀏覽器分頁的 `sessionStorage`、登入狀態結束即清空；頁面種類由各路由在 `handle` 宣告；原語加 `popover`、`toast`；開發模式加經過守門、畫在外殼裡的 `/dev/tabs` 夾具頁（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)、[§目錄](#目錄)、[§元件展示頁](#元件展示頁)、[§已知限制](#已知限制)）；理由是規格 07-02 要每個登入後頁面都有頁籤列，而正式頁面只有儀表板，驗收需要能開出各種頁面種類的夾具 | 開發用頁面一律不經守門；外殼只有側欄 | [#725](https://github.com/label-suite/label-suite/issues/725) |
 | 2026-11-30 | `lib/route-paths` 收下資料集分析、使用者管理、角色設定、個人設定四個位址與兩值的入口角色清單；`lib/` 加 `task-roles`、`type-guards`、`use-focus-on-mount`，取代各 feature 與共用元件裡的副本（[§目錄](#目錄)）；理由是同一個值或同一段邏輯只該有一份，而共用的東西依 F1 只能往下放，詳見 [frontend-agent-rules F1](../../development/rules/frontend-agent-rules.mdx#f1-分層與允許的-import) | 四個位址寫在側欄模型、任務角色在三處各宣告一次、`isRecord` 五份且兩種語意、取焦在儀表板與整頁畫面各寫一份 | [#852](https://github.com/label-suite/label-suite/issues/852) |
 | 2026-11-30 | 登入頁的 `LoginNotice` 由五種變六種，新增 `locked`：登入送出遇到 `ACCOUNT_LOGIN_LOCKED` 時橫幅顯示它，橫幅元件、路由與守門不變（[§頁面與功能元件](#頁面與功能元件)的「登入相關頁面的行為」） | 鎖定也落到 `unavailable` | [#726](https://github.com/label-suite/label-suite/issues/726) |
+| 2026-12-01 | [§前端骨架](#前端骨架)加入三條已落地路由的互動走查，可由頁面追到端點與對應測試。 | — | [#869](https://github.com/label-suite/label-suite/issues/869) |
 | 2026-12-01 | 原語加 `switch`（shadcn/ui Switch），對照層加開啟軌道與關閉圓鈕兩個語意變數，只指向 `tokens.css` 既有的 token；展示頁加「Switch」一節（[§元件展示頁](#元件展示頁)）；理由是個人設定的通知表要十二個開關，而設計系統的開關沒有焦點樣式 | — | [#867](https://github.com/label-suite/label-suite/issues/867) |
 | 2026-12-01 | 加上個人設定頁 `/account/profile`（包在 `RequireAuthRoute` 與登入後外殼裡，路徑沿用 `lib/route-paths` 的個人設定位址，頁籤種類 `profile`、不回報未儲存）；頁面放 `pages/account-profile/`，功能元件與讀取放 `features/account-profile/`；開發用的 `/dev/tabs/pages/profile` 夾具保留並與正式頁並存（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)）；理由是規格 01-04 定了這一頁，而夾具是工作頁籤既有驗收的對象 | 個人設定的位址只被側欄與夾具引用，經「其他路徑」回到 `/` | [#867](https://github.com/label-suite/label-suite/issues/867) |
 | 2026-12-01 | 密碼欄 `PasswordInput` 從 `features/auth/` 搬到 `components/`（[§目錄](#目錄)、[§頁面與功能元件](#頁面與功能元件)）；理由是個人設定的密碼區塊與連結 Google 前的確認也用它，而 feature 不能 import 另一個 feature，詳見 [frontend-agent-rules F1](../../development/rules/frontend-agent-rules.mdx#f1-分層與允許的-import) | 放在 `features/auth/`，只有帳號頁用 | [#867](https://github.com/label-suite/label-suite/issues/867) |
