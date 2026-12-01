@@ -296,6 +296,22 @@ class SessionService:
         """
         return await self._sessions.revoke_all_for_user(user_id, now)
 
+    async def revoke_others(
+        self, user_id: uuid.UUID, keep_session_id: uuid.UUID, now: datetime
+    ) -> int:
+        """End every active session of the account except ``keep_session_id``.
+
+        Used when the caller changes the password from the profile: this device stays
+        signed in, every other one must sign in again (spec 01-05 Q9). Not a logout.
+
+        Side effects:
+            Stages the update; never writes ``logged_out_at`` and does not commit.
+
+        Returns:
+            How many sessions were ended.
+        """
+        return await self._sessions.revoke_all_except(user_id, keep_session_id, now)
+
     async def _issue(self, user: User, session: AccountSession, now: datetime) -> IssuedSession:
         raw = new_opaque_token()
         expires_at = self._policy.refresh_expiry(session.started_at, now)
