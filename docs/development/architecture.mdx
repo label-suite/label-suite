@@ -101,7 +101,7 @@ type: interactive
 prompt: |
   核心洞察：一個請求先過三道全站共用的關卡（CORS、認證、授權）才進到模組；進模組之後，同一個 app/modules/<module>/ 資料夾裡的 schemas、router、service、repository 依序各管一件事。
   互動：點任一站或用上一站／下一站逐站走，已走過的站淡色、目前那站實心、還沒到的灰色；右側面板顯示該站的程式位置、做什麼、不做什麼。
-  資料（依序九站；第 5–7 站取自本節的層表，那張表另有「Celery task」一列不屬九站；第 1 站依 `AGENTS.md` 硬性規則 7，第 2、3 站取自 §認證與授權 與 §授權四步，第 4 站的 pydantic 取自 §技術選型，第 8 站取自 §資料庫雙層，第 9 站取自 §i18n 兩層）：1 CORS，來源逐一列出，禁止 allow_origins=["*"]；2 認證 dependency，驗 httpOnly cookie 裡的 access JWT，取 sub、sid、credential_version；3 授權 dependency，權限矩陣四步判定；4 pydantic 驗證 request schema；5 Router，HTTP 轉接、取得呼叫者、套用欄位遮蔽、把 model 轉成 response schema；6 Service，商業邏輯、狀態機、寫 audit_events；7 Repository，SQLAlchemy model；8 PostgreSQL 或 SQLite；9 回應，i18n 訊息依 Accept-Language 取字。
+  資料（依序九站；第 5–7 站取自本節的層表，那張表另有「Celery task」一列不屬九站；第 1 站依 `AGENTS.md` 硬性規則 7，第 2、3 站取自 §認證與授權 與 §授權四步，第 4 站的 pydantic 取自 §技術選型，第 8 站取自 §資料庫雙層，第 9 站取自 §i18n 兩層）：1 CORS，來源逐一列出，禁止 allow_origins=["*"]；2 認證 dependency，驗 httpOnly cookie 裡的 access JWT，取 sub、sid、credential_version；3 授權 dependency，權限矩陣四步判定；4 pydantic 驗證 request schema；5 Router，HTTP 轉接、取得呼叫者、套用欄位遮蔽、把 model 轉成 response schema；6 Service，商業邏輯、狀態機、寫 audit_events；7 Repository，SQLAlchemy model；8 PostgreSQL 或 SQLite；9 回應，成功外層固定英文，錯誤外層依 Accept-Language 選語言。
   圖形：由上往下的直列，1–3 包在「全站共用」虛線框，4–7 包在 app/modules/<module>/ 虛線框，8、9 在框外。
 caption: 點任一站或逐站走，看一個請求在哪一層被處理
 status: generated
@@ -109,7 +109,7 @@ status: generated
 
 import ArchitectureBackendLayers from '@notes/components/architecture-backend-layers'
 
-<GeneratedFrame id="architecture-backend-layers" type="interactive" prompt={"核心洞察：一個請求先過三道全站共用的關卡（CORS、認證、授權）才進到模組；進模組之後，同一個 app/modules/<module>/ 資料夾裡的 schemas、router、service、repository 依序各管一件事。\n互動：點任一站或用上一站／下一站逐站走，已走過的站淡色、目前那站實心、還沒到的灰色；右側面板顯示該站的程式位置、做什麼、不做什麼。\n資料（依序九站；第 5–7 站取自本節的層表，那張表另有「Celery task」一列不屬九站；第 1 站依 `AGENTS.md` 硬性規則 7，第 2、3 站取自 §認證與授權 與 §授權四步，第 4 站的 pydantic 取自 §技術選型，第 8 站取自 §資料庫雙層，第 9 站取自 §i18n 兩層）：1 CORS，來源逐一列出，禁止 allow_origins=[\"*\"]；2 認證 dependency，驗 httpOnly cookie 裡的 access JWT，取 sub、sid、credential_version；3 授權 dependency，權限矩陣四步判定；4 pydantic 驗證 request schema；5 Router，HTTP 轉接、取得呼叫者、套用欄位遮蔽、把 model 轉成 response schema；6 Service，商業邏輯、狀態機、寫 audit_events；7 Repository，SQLAlchemy model；8 PostgreSQL 或 SQLite；9 回應，i18n 訊息依 Accept-Language 取字。\n圖形：由上往下的直列，1–3 包在「全站共用」虛線框，4–7 包在 app/modules/<module>/ 虛線框，8、9 在框外。\n"} caption="點任一站或逐站走，看一個請求在哪一層被處理">
+<GeneratedFrame id="architecture-backend-layers" type="interactive" prompt={"核心洞察：一個請求先過三道全站共用的關卡（CORS、認證、授權）才進到模組；進模組之後，同一個 app/modules/<module>/ 資料夾裡的 schemas、router、service、repository 依序各管一件事。\n互動：點任一站或用上一站／下一站逐站走，已走過的站淡色、目前那站實心、還沒到的灰色；右側面板顯示該站的程式位置、做什麼、不做什麼。\n資料（依序九站；第 5–7 站取自本節的層表，那張表另有「Celery task」一列不屬九站；第 1 站依 `AGENTS.md` 硬性規則 7，第 2、3 站取自 §認證與授權 與 §授權四步，第 4 站的 pydantic 取自 §技術選型，第 8 站取自 §資料庫雙層，第 9 站取自 §i18n 兩層）：1 CORS，來源逐一列出，禁止 allow_origins=[\"*\"]；2 認證 dependency，驗 httpOnly cookie 裡的 access JWT，取 sub、sid、credential_version；3 授權 dependency，權限矩陣四步判定；4 pydantic 驗證 request schema；5 Router，HTTP 轉接、取得呼叫者、套用欄位遮蔽、把 model 轉成 response schema；6 Service，商業邏輯、狀態機、寫 audit_events；7 Repository，SQLAlchemy model；8 PostgreSQL 或 SQLite；9 回應，成功外層固定英文，錯誤外層依 Accept-Language 選語言。\n圖形：由上往下的直列，1–3 包在「全站共用」虛線框，4–7 包在 app/modules/<module>/ 虛線框，8、9 在框外。\n"} caption="點任一站或逐站走，看一個請求在哪一層被處理">
   <ArchitectureBackendLayers client:visible />
 </GeneratedFrame>
 
@@ -319,17 +319,17 @@ Redis 7 同時當 broker、result backend 與應用快取，用 DB 編號隔開�
 
 ## i18n 兩層
 
-支援 `zh-TW`（預設 fallback）與 `en`；前端字串與後端訊息各管各的，不互相抄。
+前端管理介面語言，後端管理 API 回應訊息。兩層都支援 `zh-TW` 與 `en`。
 
 | 層 | 範圍 | 實作 | 規則 |
 | :--- | :--- | :--- | :--- |
-| 前端 UI 字串 | React 元件直接渲染的文字、前端驗證訊息 | `react-i18next`，依模組分 namespace | 語系檔**不得**放後端 `message` 字串的副本 |
-| 後端回應訊息 | 回應外層的 `message` 與任何回傳給使用者看的字串 | 後端讀 `Accept-Language`，字串放 `app/i18n/<lang>/` | 商業邏輯**不得**內嵌人看得懂的訊息字面值 |
+| 前端 UI 字串 | React 元件直接渲染的文字、前端驗證訊息 | `react-i18next`，依模組分 namespace，預設繁中 | 語系檔**不得**放後端 `message` 字串的副本 |
+| 後端回應訊息 | JSON 回應外層的 `message` | 字串位於 `app/i18n/<lang>/`。成功固定英文，錯誤依 `Accept-Language` 協商，未提供語言偏好時用英文 | 商業邏輯**不得**內嵌人看得懂的訊息字面值 |
 
 :::note{title="邊界情況" collapsible}
-- 前端把後端的 `message` 當成已本地化的不透明字串直接顯示，不再翻譯或對照 key
-- FastAPI 預設的 422 `RequestValidationError` 不在這個契約內，需要本地化時另註冊 handler
-- `Accept-Language` 的解析規則（q-value、`*` 通配、`q=0` 拒絕、全部被拒時回 `406`）照抄個人 repo ADR-026
+- 前端讀取成功回應的 `data`。畫面直接顯示後端已選好語言的錯誤 `message`
+- `422` 的外層錯誤訊息依語言協商，`errors[].message` 固定英文
+- `Content-Language` 標示外層訊息語言。語言協商及 `406` 的繁中例外見 [API 規則 A8](rules/api-agent-rules.mdx#a8-i18n-的兩層分工)
 :::
 
 ## 稽核與可追溯
@@ -533,6 +533,7 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
 | 2026-12-02 | 前端 `pnpm audit` 暫時豁免 `GHSA-x8j4-g9rr-8j87`，等升到 React Router v7 後移除（[§部署與維運](#部署與維運)） | 前端 `pnpm audit --prod --audit-level high` 不留任何豁免 | [#882](https://github.com/label-suite/label-suite/issues/882)；升級見 [#881](https://github.com/label-suite/label-suite/issues/881) |
+| 2026-12-02 | API 成功外層固定英文，一般錯誤預設英文（[§i18n 兩層](#i18n-兩層)） | 成功外層依語言協商、一般錯誤預設繁中 | [#910](https://github.com/label-suite/label-suite/issues/910) |
 | 2026-11-30 | 每日排程用獨立的 `scheduler` 容器，一個部署改為七個容器；定時觸發的維護工作走 `default`、上限 300 秒、每天一次；`pnpm run dev` 與 e2e 沒有每日觸發者，以 `run_daily_jobs` 手動觸發（[§容器視圖](#容器視圖c4-第二層)、[§非同步任務](#非同步任務)、[§部署與維運](#部署與維運)、[ADR-008 的 D11](adr/008-deployment-and-operations.mdx#d11-每日排程用獨立的-scheduler-容器)） | 容器視圖的容器數為六；B9 沒有定時觸發的工作 | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler clarification Q1、Q3、T1 |
 | 2026-11-30 | Redis 整個實例不設 `maxmemory`、不淘汰，登入失敗計數放 `/2`；重啟或清除資料造成計數歸零是接受的風險（[§非同步任務](#非同步任務)） | 「快取 DB 的淘汰策略是 `allkeys-lru`」 | [#726](https://github.com/label-suite/label-suite/issues/726) |
 | 2026-11-30 | 後端 CI 分成兩個不啟 Redis 的資料庫 job 與一個獨立的 Redis job（[§部署與維運](#部署與維運)） | 只記載 `backend-postgres` 不啟 Redis | [#726](https://github.com/label-suite/label-suite/issues/726) |
