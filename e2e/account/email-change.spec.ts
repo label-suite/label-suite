@@ -96,9 +96,15 @@ function changeCard(page: Page): Locator {
   return page.getByRole("region", { name: "變更電子郵件", exact: true });
 }
 
-/** The 驗證信已寄送 card. */
+/**
+ * The whole 驗證信已寄送 card, button row included. Only the title and the sentences
+ * sit in the card's status region; the buttons are outside it so the resend
+ * countdown is not announced every second, so the card is found by its heading.
+ */
 function sentCard(page: Page): Locator {
-  return page.getByRole("status").filter({ hasText: "驗證信已寄送" });
+  return page
+    .locator("[data-slot=card]")
+    .filter({ has: page.getByRole("heading", { name: "驗證信已寄送" }) });
 }
 
 /** From the profile page, opens the input state of 變更電子郵件. */
