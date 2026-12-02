@@ -24,6 +24,9 @@
 !pnpm-workspace.yaml
 !e2e/package.json
 
+# Workspace patches are inputs to pnpm's frozen install.
+!patches
+
 # Local artifacts inside the allowed frontend/ tree. node_modules in particular
 # must not travel into the context: the image installs from the lockfile, and a
 # host build of a native binary would be for the wrong platform.
