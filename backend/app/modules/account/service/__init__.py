@@ -5,9 +5,33 @@ limit (B11); import-linter still treats ``app.modules.account.service`` as one l
 Callers import from here, not from the submodules.
 """
 
+from app.modules.account.service.email_change import (
+    EmailChangePolicy,
+    EmailChangeService,
+    get_email_change_service,
+    require_email_change,
+)
+from app.modules.account.service.email_change_limit import (
+    EMAIL_CHANGE_LIMIT,
+    EmailChangeLimitService,
+    WindowCounterStore,
+    get_email_change_limit_service,
+)
+from app.modules.account.service.email_change_mail import EmailChangeMailComposer
+from app.modules.account.service.email_change_verification import (
+    EmailChangeVerificationService,
+    EmailChangeVerified,
+    get_email_change_verification_service,
+)
 from app.modules.account.service.errors import (
     AccountUpdateConflictError,
     CurrentPasswordInvalidError,
+    EmailChangeCooldownError,
+    EmailChangeLimitedError,
+    EmailChangeNotFoundError,
+    EmailChangeQueueUnavailableError,
+    EmailChangeUnavailableError,
+    EmailInUseError,
     GoogleFlowInvalidError,
     GoogleLinkFailedError,
     GoogleLoginRejectedError,
@@ -105,10 +129,23 @@ from app.modules.account.service.session import (
 )
 
 __all__ = [
+    "EMAIL_CHANGE_LIMIT",
     "REAUTH_LIMIT_POLICY",
     "AccountPrincipalLoader",
     "AccountUpdateConflictError",
     "CurrentPasswordInvalidError",
+    "EmailChangeCooldownError",
+    "EmailChangeLimitService",
+    "EmailChangeLimitedError",
+    "EmailChangeMailComposer",
+    "EmailChangeNotFoundError",
+    "EmailChangePolicy",
+    "EmailChangeQueueUnavailableError",
+    "EmailChangeService",
+    "EmailChangeUnavailableError",
+    "EmailChangeVerificationService",
+    "EmailChangeVerified",
+    "EmailInUseError",
     "GoogleAuthorization",
     "GoogleFlowBinding",
     "GoogleFlowInvalidError",
@@ -154,8 +191,12 @@ __all__ = [
     "SessionPolicy",
     "SessionService",
     "SourceInfo",
+    "WindowCounterStore",
     "create_login_failure_store",
     "display_email",
+    "get_email_change_limit_service",
+    "get_email_change_service",
+    "get_email_change_verification_service",
     "get_google_link_service",
     "get_google_login_service",
     "get_google_oidc_flow",
@@ -171,6 +212,7 @@ __all__ = [
     "get_registration_service",
     "get_session_service",
     "mask_email",
+    "require_email_change",
     "require_self_registration",
     "session_data",
 ]

@@ -5,6 +5,47 @@
  * OpenAPI spec version: 0.0.0
  */
 /**
+ * Asking to change the caller's Email to ``new_email``.
+ *
+ * No account identifier is a field, so sending one fails with ``extra_forbidden``.
+ *
+ * Attributes:
+ *     new_email: The new Email under the same rule as at registration; holds the
+ *         normalised value after validation.
+ *     current_password: Checked only when the account has a local password; omitted
+ *         or ``null`` otherwise. When sent, 1 to 1024 characters, never trimmed.
+ */
+export interface EmailChangeRequest {
+  currentPassword?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 320
+     */
+  newEmail: string;
+}
+
+/**
+ * The body of a resend: always the empty object ``{}``.
+ */
+export interface EmailChangeResendRequest { [key: string]: never }
+
+/**
+ * Using an Email-change link from the verification mail.
+ *
+ * Attributes:
+ *     token: The token from the link, 1 to 512 characters; the character set is not
+ *         checked, so a mangled link gets the same "link unusable" answer as an
+ *         unknown one.
+ */
+export interface EmailChangeVerificationRequest {
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  token: string;
+}
+
+/**
  * One field-level validation error of a ``422`` response.
  *
  * Attributes:
@@ -400,6 +441,33 @@ export interface PasswordUpdateRequest {
 }
 
 /**
+ * The caller's own pending Email change, as answered by submitting or resending.
+ *
+ * Holds neither the link token, its hash nor its expiry.
+ *
+ * Attributes:
+ *     email: The pending new Email in full, normalised; only ever the caller's own.
+ *     resend_available_in_seconds: Whole seconds until a resend is allowed, 0 to 60.
+ */
+export interface PendingEmailChangeData {
+  email: string;
+  /**
+     * @minimum 0
+     * @maximum 60
+     */
+  resendAvailableInSeconds: number;
+}
+
+export interface PendingEmailChangeDataResponse {
+  code: string;
+  data: PendingEmailChangeData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
  * ``data`` of reading or changing the caller's profile.
  *
  * Attributes:
@@ -410,14 +478,20 @@ export interface PasswordUpdateRequest {
  *     google_linked: Whether a Google account is linked.
  *     google_email: The linked Google account's Email as last recorded; ``None`` when
  *         not linked or not recorded yet.
+ *     pending_email_change: The caller's own pending Email change that has not
+ *         expired; ``None`` when there is none, it expired, was used or was cancelled.
+ *     email_change_available: Whether this deployment can mail a verification link,
+ *         so the caller may change the Email; the pending change is answered either way.
  */
 export interface ProfileData {
   contactInfo: string;
+  emailChangeAvailable: boolean;
   googleEmail: string | null;
   googleLinked: boolean;
   hasPassword: boolean;
   maskedEmail: string;
   name: string;
+  pendingEmailChange: PendingEmailChangeData | null;
 }
 
 export interface ProfileDataResponse {

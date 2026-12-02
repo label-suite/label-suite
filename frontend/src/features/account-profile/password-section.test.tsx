@@ -108,7 +108,34 @@ beforeEach(() => {
       sessionReads += 1;
       return HttpResponse.json({});
     }),
+    // Every success reads the profile again; the stored one does not change here.
+    http.get(CURRENT_PROFILE_URL, () => HttpResponse.json(profileBody(SPEC_PROFILE))),
   );
+});
+
+describe("主按鈕的版面與停用", () => {
+  it("puts 修改密碼 at the right of the card on desktop widths, full width on phones", () => {
+    renderSection();
+
+    expect(submit().parentElement).toHaveClass("md:justify-end");
+    expect(submit()).toHaveClass("w-full", "md:w-auto");
+  });
+
+  it("puts 設定密碼 at the right as well, and it is not disabled by the empty current field", () => {
+    renderSection({ ...SPEC_PROFILE, hasPassword: false, googleLinked: true });
+
+    expect(submit("設定密碼").parentElement).toHaveClass("md:justify-end");
+    expect(submit("設定密碼")).toBeEnabled();
+  });
+
+  it("disables 修改密碼 while the current password is empty and enables it once typed", async () => {
+    const user = userEvent.setup();
+    renderSection();
+
+    expect(submit()).toBeDisabled();
+    await user.type(field("現有密碼"), CURRENT);
+    expect(submit()).toBeEnabled();
+  });
 });
 
 describe("密碼區塊依有無本地密碼顯示欄位", () => {
@@ -177,6 +204,32 @@ describe("改密碼成功後保留目前這一台", () => {
     for (const name of ["現有密碼", "新密碼", "確認新密碼"] as const) {
       expect(field(name)).toHaveValue("");
     }
+    expect(sessionReads).toBe(0);
+  });
+});
+
+describe("改密碼取消待驗證的換 Email", () => {
+  it("[01-04-S126] 取消後不再顯示待驗證提示: a password change reads the profile again", async () => {
+    const user = userEvent.setup();
+    answerPuts(noContent);
+    let profileReads = 0;
+    server.use(
+      http.get(CURRENT_PROFILE_URL, () => {
+        profileReads += 1;
+        return HttpResponse.json(profileBody(SPEC_PROFILE));
+      }),
+    );
+    renderSection({
+      ...SPEC_PROFILE,
+      pendingEmailChange: { email: "new@example.com", resendAvailableInSeconds: 0 },
+    });
+
+    await fill(user, { current: CURRENT, next: NEXT, confirm: NEXT });
+    await user.click(submit());
+
+    await waitFor(() => {
+      expect(profileReads).toBe(1);
+    });
     expect(sessionReads).toBe(0);
   });
 });

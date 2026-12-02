@@ -75,6 +75,26 @@ def test_the_five_purpose_keys_differ_and_the_reauth_key_has_its_own_label() -> 
     assert keys.reauth_limit.hex() not in repr(keys)
 
 
+def test_the_six_purpose_keys_differ_and_the_email_change_key_has_its_own_label() -> None:
+    raw = secrets.token_urlsafe(48)
+    keys = TokenKeys.derive(SecretStr(raw))
+
+    every = {
+        keys.access,
+        keys.csrf,
+        keys.oidc_flow,
+        keys.lockout,
+        keys.reauth_limit,
+        keys.email_change_limit,
+    }
+    assert len(every) == 6
+    assert raw.encode() not in every
+    label = b"label-suite/email-change-limit/v1"
+    assert keys.email_change_limit == hmac.new(raw.encode(), label, hashlib.sha256).digest()
+    for key in every:
+        assert key.hex() not in repr(keys)
+
+
 def test_the_same_secret_derives_the_same_keys() -> None:
     raw = secrets.token_urlsafe(48)
 

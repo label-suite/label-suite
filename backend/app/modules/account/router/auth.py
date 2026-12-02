@@ -26,6 +26,7 @@ from app.core.envelope import ok
 from app.core.paths import API_V1_PREFIX
 from app.core.schemas import ApiResponse, ErrorResponse
 from app.modules.account.schemas import (
+    EmailChangeVerificationRequest,
     GoogleAuthorizationData,
     GoogleSessionRequest,
     LoginOptionsData,
@@ -43,6 +44,7 @@ from app.modules.account.schemas import (
     SessionData,
 )
 from app.modules.account.service import (
+    EmailChangeVerificationService,
     GoogleFlowInvalidError,
     GoogleLoginRejectedError,
     GoogleLoginService,
@@ -57,6 +59,7 @@ from app.modules.account.service import (
     SessionInvalidError,
     SessionService,
     SourceInfo,
+    get_email_change_verification_service,
     get_google_login_service,
     get_login_options_service,
     get_password_link_service,
@@ -255,3 +258,23 @@ async def create_password_link_redemption(
 ) -> ApiResponse[PasswordLinkRedemptionData]:
     """Set a new password with a password link from a mail; every device must sign in again."""
     return ok(await service.redeem(body.token, body.password, utc_now()), request)
+
+
+@router.post("/email-change-verifications", status_code=204, responses={400: _ERROR, 409: _ERROR})
+async def create_email_change_verification(
+    request: Request,
+    body: EmailChangeVerificationRequest,
+    service: Annotated[
+        EmailChangeVerificationService, Depends(get_email_change_verification_service)
+    ],
+) -> Response:
+    """Change the Email with the link from the verification mail; every device signs out.
+
+    Needs no sign-in. Answers 204 with no body; this device's sign-in cookies are cleared
+    only when it was signed in as the account whose Email changed.
+    """
+    verified = await service.verify(body.token, SessionCookies.read_refresh(request), utc_now())
+    response = Response(status_code=204)
+    if verified.this_device_signed_out:
+        SessionCookies.clear(response)
+    return response

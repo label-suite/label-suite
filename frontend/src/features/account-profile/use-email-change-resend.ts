@@ -1,0 +1,140 @@
+/**
+ * The resend of the pending Email change's link (spec account-email-change
+ * 「重新寄送驗證信與六十秒冷卻」「每個帳號每小時送出加重新寄送最多五次」;
+ * api-contract.md §createEmailChangeResend 錯誤; ui-design.md §資料來源; design
+ * decision 13). It owns the cooldown, so the Email row's notice and the sent
+ * state count the same seconds. A success starts the countdown from the
+ * answer at once, shows the toast and makes the profile stale; a cooldown
+ * refusal rereads the profile and counts from its seconds; a missing change or
+ * a deployment without mail rereads the profile, whose notice then follows.
+ */
+import { useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { isApiError, isAuthError } from "@/api/api-error";
+import {
+  getGetCurrentProfileQueryKey,
+  getGetCurrentProfileQueryOptions,
+  getGetCurrentSessionQueryKey,
+  useCreateEmailChangeResend,
+} from "@/api/generated/label-suite";
+import type { PendingEmailChangeData } from "@/api/generated/label-suite.schemas";
+
+import type { Notify } from "./notice";
+import { useResendCountdown } from "./use-resend-countdown";
+
+/** The sentence under the resend button. */
+export type ResendError = "emailChange.error.tooMany" | "error.unavailable";
+
+/** The resend button's state, shared by the notice and the sent state. */
+export interface EmailChangeResend {
+  /** Whole seconds until a resend is allowed; 0 when it is. */
+  seconds: number;
+  /** A resend is under way. */
+  sending: boolean;
+  /** The sentence under the button. */
+  error: ResendError | undefined;
+  /** Mails a new link; does nothing while counting down or sending. */
+  run: () => void;
+}
+
+/** The resend plus what the page needs to drive it. */
+export interface EmailChangeResendControl extends EmailChangeResend {
+  /** Restarts the countdown from a submit's answer and clears the sentence. */
+  restart: (seconds: number) => void;
+}
+
+/** What a refused resend means for the page. */
+type ResendFailure = { error: ResendError } | { reread: "cooldown" | "gone" };
+
+/** Maps a refused resend by code (api-contract.md §createEmailChangeResend 錯誤). */
+function resendFailure(error: unknown): ResendFailure {
+  if (isApiError(error) && error.kind === "http") {
+    switch (error.code) {
+      case "ACCOUNT_EMAIL_CHANGE_COOLDOWN":
+        return { reread: "cooldown" };
+      case "ACCOUNT_EMAIL_CHANGE_LIMITED":
+        return { error: "emailChange.error.tooMany" };
+      case "ACCOUNT_EMAIL_CHANGE_NOT_FOUND":
+      case "ACCOUNT_EMAIL_CHANGE_UNAVAILABLE":
+        return { reread: "gone" };
+      default:
+        break;
+    }
+  }
+  return { error: "error.unavailable" };
+}
+
+/**
+ * Holds the resend and its cooldown.
+ *
+ * @param pending The profile's pending change; a newer read restarts the countdown.
+ * @param notify Shows the success toast.
+ * @param onGone Called when the change is gone or cannot be mailed any more.
+ */
+export function useEmailChangeResend(
+  pending: PendingEmailChangeData | null | undefined,
+  notify: Notify,
+  onGone: () => void,
+): EmailChangeResendControl {
+  const { t } = useTranslation("profile");
+  const queryClient = useQueryClient();
+  const mutation = useCreateEmailChangeResend();
+  const countdown = useResendCountdown(pending);
+  const [error, setError] = useState<ResendError>();
+  const sending = useRef(false);
+
+  const rereadAndCount = async () => {
+    const answer = await queryClient
+      .query({ ...getGetCurrentProfileQueryOptions(), staleTime: 0 })
+      .catch(() => null);
+    countdown.start(answer?.data.pendingEmailChange?.resendAvailableInSeconds ?? 0);
+  };
+
+  const onError = (failed: unknown) => {
+    if (isAuthError(failed)) {
+      void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
+    }
+    const failure = resendFailure(failed);
+    if ("error" in failure) {
+      setError(failure.error);
+    } else if (failure.reread === "cooldown") {
+      void rereadAndCount();
+    } else {
+      void queryClient.invalidateQueries({ queryKey: getGetCurrentProfileQueryKey() });
+      onGone();
+    }
+  };
+
+  const run = () => {
+    if (sending.current || countdown.seconds > 0) return;
+    sending.current = true;
+    setError(undefined);
+    mutation.mutate(
+      { data: {} },
+      {
+        onSuccess: (response) => {
+          countdown.start(response.data.resendAvailableInSeconds);
+          notify({ variant: "success", message: t("emailChange.resent") });
+          void queryClient.invalidateQueries({ queryKey: getGetCurrentProfileQueryKey() });
+        },
+        onError,
+        onSettled: () => {
+          sending.current = false;
+        },
+      },
+    );
+  };
+
+  return {
+    seconds: countdown.seconds,
+    sending: mutation.isPending,
+    error,
+    run,
+    restart: (seconds) => {
+      countdown.start(seconds);
+      setError(undefined);
+    },
+  };
+}

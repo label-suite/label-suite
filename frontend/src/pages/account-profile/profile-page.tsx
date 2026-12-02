@@ -7,9 +7,12 @@ import { Button } from "@/components/ui/button";
 import { showToast } from "@/features/app-shell";
 import { useSessionState } from "@/features/auth";
 import {
+  EmailChangeView,
+  EmailSentView,
   ProfileHeader,
   ProfileSections,
   ProfileSkeleton,
+  useEmailChange,
   useProfileData,
 } from "@/features/account-profile";
 
@@ -20,11 +23,20 @@ import {
  * preferences and the sign-in options have answered, the page-level error
  * banner with Retry when the profile could not be read, or the five sections.
  * The browser title stays 「個人設定」 in every state (design P-D6).
+ *
+ * The page also holds which screen shows once the profile is read: the
+ * sections, the 「變更電子郵件」 input state or the 「驗證信已寄送」 state
+ * (email-change ui-design.md §頁面與路由, design decision 12). That is UI state
+ * only, never in the URL; the header stays above all three.
  */
 export function ProfilePage() {
   const { t } = useTranslation("profile");
   const state = useProfileData();
   const session = useSessionState();
+  const emailChange = useEmailChange(
+    state.status === "ready" ? state.profile : undefined,
+    showToast,
+  );
   const account = session.data?.kind === "signedIn" ? session.data.user : { name: "", email: "" };
   const documentTitle = t("documentTitle", { ns: "common", page: t("title") });
 
@@ -47,14 +59,21 @@ export function ProfilePage() {
           </AlertDescription>
         </Alert>
       ) : null}
-      {state.status === "ready" ? (
+      {state.status === "ready" && emailChange.view === "profile" ? (
         <ProfileSections
           profile={state.profile}
           account={account}
           preferences={state.preferences}
           googleEnabled={state.googleEnabled}
           notify={showToast}
+          emailChange={emailChange}
         />
+      ) : null}
+      {state.status === "ready" && emailChange.view === "emailChange" ? (
+        <EmailChangeView hasPassword={state.profile.hasPassword} emailChange={emailChange} />
+      ) : null}
+      {state.status === "ready" && emailChange.view === "emailSent" ? (
+        <EmailSentView canResend={state.profile.emailChangeAvailable} emailChange={emailChange} />
       ) : null}
     </div>
   );

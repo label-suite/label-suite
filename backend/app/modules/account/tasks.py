@@ -1,4 +1,4 @@
-"""The account module's four daily purges (spec ``account-retention``; design D13).
+"""The account module's five daily purges (spec ``account-retention``; design D13).
 
 Each task is registered in ``app.worker``'s ``DAILY_JOBS``, takes no argument, keeps no
 result and never retries: a run that fails or runs out of time leaves its committed
@@ -19,11 +19,13 @@ from app.core.celery_app import worker_session
 from app.modules.account.service.retention import AccountRetentionService, RetentionOutcome
 
 __all__ = [
+    "PURGE_EMAIL_CHANGE_REQUESTS",
     "PURGE_LOGIN_SESSIONS",
     "PURGE_PASSWORD_RESET_REQUESTS",
     "PURGE_REFRESH_TOKENS",
     "PURGE_REGISTRATION_REQUESTS",
     "outcome_line",
+    "purge_email_change_requests",
     "purge_login_sessions",
     "purge_password_reset_requests",
     "purge_refresh_tokens",
@@ -35,6 +37,7 @@ PURGE_LOGIN_SESSIONS = _PREFIX + "purge_login_sessions"
 PURGE_REFRESH_TOKENS = _PREFIX + "purge_refresh_tokens"
 PURGE_REGISTRATION_REQUESTS = _PREFIX + "purge_registration_requests"
 PURGE_PASSWORD_RESET_REQUESTS = _PREFIX + "purge_password_reset_requests"
+PURGE_EMAIL_CHANGE_REQUESTS = _PREFIX + "purge_email_change_requests"
 
 _log = logging.getLogger(__name__)
 
@@ -83,3 +86,9 @@ def purge_registration_requests(self: Task[Any, Any]) -> None:
 def purge_password_reset_requests(self: Task[Any, Any]) -> None:
     """Purge password-reset requests older than an hour."""
     _run(self, "password_reset_requests", AccountRetentionService.purge_password_reset_requests)
+
+
+@shared_task(bind=True, name=PURGE_EMAIL_CHANGE_REQUESTS, ignore_result=True, max_retries=0)
+def purge_email_change_requests(self: Task[Any, Any]) -> None:
+    """Purge pending Email changes whose verification link has expired."""
+    _run(self, "email_change_requests", AccountRetentionService.purge_email_change_requests)

@@ -1,11 +1,15 @@
-"""The Redis store of the sign-in failure counts (spec ``login-lockout``; design D2–D4).
+"""The Redis store of the attempt counts (spec ``login-lockout``; design D2–D4).
 
-``RedisLoginFailureStore`` implements the service layer's ``LoginFailureStore``. Its
-``attempt`` is one Lua script, so "refuse when at the limit, otherwise count and set the
-TTL" is atomic: of any number of concurrent attempts on one key, at most ``max_attempts``
-are let through per lock period. Below the limit each counted attempt resets the TTL to
-``idle_seconds``; the attempt that reaches the limit sets it to ``lock_seconds``; a refused
-attempt neither counts nor touches the TTL.
+``RedisLoginFailureStore`` implements the service layer's ``LoginFailureStore`` and
+``WindowCounterStore``. Its ``attempt`` is one Lua script, so "refuse when at the limit,
+otherwise count and set the TTL" is atomic: of any number of concurrent attempts on one
+key, at most ``max_attempts`` are let through per lock period. Below the limit each
+counted attempt resets the TTL to ``idle_seconds``; the attempt that reaches the limit
+sets it to ``lock_seconds``; a refused attempt neither counts nor touches the TTL.
+
+Its ``hit`` is a second Lua script for a fixed window (email-change system-design D10,
+T2): the first counted hit sets the TTL to ``window_seconds`` and later hits never move
+it, so the window starts at the first hit; a hit at the limit is refused uncounted.
 
 Every connection, timeout or server error becomes ``LoginFailureStoreUnavailable``, which
 carries no text: neither the key nor the Redis address can reach a log through it. The
@@ -39,6 +43,18 @@ end
 return 1
 """
 
+_HIT_SCRIPT: Final = """
+local n = tonumber(redis.call('GET', KEYS[1]) or '0')
+if n >= tonumber(ARGV[1]) then
+  return 0
+end
+redis.call('INCR', KEYS[1])
+if redis.call('TTL', KEYS[1]) < 0 then
+  redis.call('EXPIRE', KEYS[1], ARGV[2])
+end
+return 1
+"""
+
 _UNAVAILABLE: Final = (RedisError, OSError, TimeoutError)
 
 
@@ -59,7 +75,7 @@ class LoginFailureStoreUnavailable(Exception):
 
 
 class RedisLoginFailureStore:
-    """Counts sign-in attempts per key in Redis; one Lua script per attempt.
+    """Counts attempts per key in Redis; one Lua script per ``attempt`` or ``hit``.
 
     Args:
         client: An async Redis client on the lockout database; the store owns it and
@@ -69,6 +85,7 @@ class RedisLoginFailureStore:
     def __init__(self, client: Redis) -> None:
         self._client = client
         self._attempt = client.register_script(_ATTEMPT_SCRIPT)
+        self._hit = client.register_script(_HIT_SCRIPT)
 
     @classmethod
     def from_url(cls, url: str) -> "RedisLoginFailureStore":
@@ -110,6 +127,28 @@ class RedisLoginFailureStore:
             allowed = await self._attempt(
                 keys=[key], args=[max_attempts, lock_seconds, idle_seconds]
             )
+        except _UNAVAILABLE as error:
+            raise LoginFailureStoreUnavailable(type(error)) from None
+        return int(allowed) == 1
+
+    async def hit(self, key: str, limit: int, window_seconds: int) -> bool:
+        """Count one hit on ``key`` in a fixed window unless it already reached ``limit``.
+
+        Args:
+            key: The count key; an HMAC that carries no account identifier.
+            limit: How many hits the window lets through.
+            window_seconds: The window's length; set as the TTL only when the key has
+                none, so the window starts at the first counted hit.
+
+        Returns:
+            ``True`` when the hit was counted and may go on; ``False`` when the key is
+            at the limit, in which case nothing was changed.
+
+        Raises:
+            LoginFailureStoreUnavailable: Redis could not be reached, timed out or failed.
+        """
+        try:
+            allowed = await self._hit(keys=[key], args=[limit, window_seconds])
         except _UNAVAILABLE as error:
             raise LoginFailureStoreUnavailable(type(error)) from None
         return int(allowed) == 1

@@ -1,10 +1,11 @@
 """Integration tests for ``RedisLoginFailureStore`` against a real Redis (design D6).
 
-The Lua script's atomic "check and count" and its two TTLs can only be shown on a real
-server. The store is built straight from ``TEST_REDIS_URL``; each test uses a random key
-and deletes it afterwards, and the TTLs are read rather than waited out. Without
-``TEST_REDIS_URL`` every test here is skipped; with it set but unreachable they fail,
-so a CI job that sets it cannot pass without running them.
+The Lua scripts' atomic "check and count", the two TTLs of ``attempt`` and the fixed
+window of ``hit`` can only be shown on a real server. The store is built straight from
+``TEST_REDIS_URL``; each test uses a random key and deletes it afterwards, and the TTLs
+are read rather than waited out. Without ``TEST_REDIS_URL`` every test here is skipped;
+with it set but unreachable they fail, so a CI job that sets it cannot pass without
+running them.
 """
 
 import asyncio
@@ -19,6 +20,8 @@ from app.modules.account.repository.login_failures import (
     LoginFailureStoreUnavailable,
     RedisLoginFailureStore,
 )
+from app.modules.account.service.email_change_limit import EMAIL_CHANGE_LIMIT
+from app.modules.account.service.email_change_limit import KEY_PREFIX as EMAIL_CHANGE_KEY_PREFIX
 from app.modules.account.service.reauth_limit import KEY_PREFIX as REAUTH_KEY_PREFIX
 from app.modules.account.service.reauth_limit import REAUTH_LIMIT_POLICY
 
@@ -174,3 +177,84 @@ async def test_a_reauth_key_locks_for_thirty_minutes_and_leaves_lockout_keys_alo
     assert await _attempt(store, key) is True
     await store.clear(reauth_key)
     assert int(await raw.get(key)) == 2
+
+
+WINDOW_LIMIT = EMAIL_CHANGE_LIMIT.limit
+WINDOW_SECONDS = EMAIL_CHANGE_LIMIT.window_seconds
+
+
+@pytest.fixture
+async def window_key(raw: Redis) -> AsyncIterator[str]:
+    value = f"{EMAIL_CHANGE_KEY_PREFIX}test:{secrets.token_hex(16)}"
+    try:
+        yield value
+    finally:
+        await raw.delete(value)
+
+
+async def _hit(store: RedisLoginFailureStore, key: str) -> bool:
+    return await store.hit(key, WINDOW_LIMIT, WINDOW_SECONDS)
+
+
+async def test_the_first_hit_sets_the_one_hour_window_and_later_hits_do_not_extend_it(
+    store: RedisLoginFailureStore, raw: Redis, window_key: str
+) -> None:
+    assert await _hit(store, window_key) is True
+    assert int(await raw.get(window_key)) == 1
+    assert WINDOW_SECONDS - 5 <= await raw.ttl(window_key) <= WINDOW_SECONDS
+    await raw.expire(window_key, 120)
+
+    for count in range(2, WINDOW_LIMIT + 1):
+        assert await _hit(store, window_key) is True
+        assert int(await raw.get(window_key)) == count
+        assert 100 <= await raw.ttl(window_key) <= 120
+
+
+async def test_a_hit_at_the_limit_is_refused_without_counting(
+    store: RedisLoginFailureStore, raw: Redis, window_key: str
+) -> None:
+    for _ in range(WINDOW_LIMIT):
+        assert await _hit(store, window_key) is True
+    await raw.expire(window_key, 120)
+
+    assert await _hit(store, window_key) is False
+
+    assert int(await raw.get(window_key)) == WINDOW_LIMIT
+    assert 100 <= await raw.ttl(window_key) <= 120
+
+
+async def test_concurrent_hits_let_exactly_the_limit_through(
+    store: RedisLoginFailureStore, raw: Redis, window_key: str
+) -> None:
+    results = await asyncio.gather(*(_hit(store, window_key) for _ in range(12)))
+
+    assert results.count(True) == WINDOW_LIMIT
+    assert int(await raw.get(window_key)) == WINDOW_LIMIT
+
+
+async def test_hit_and_attempt_keys_do_not_affect_each_other(
+    store: RedisLoginFailureStore, raw: Redis, key: str, window_key: str
+) -> None:
+    assert await _attempt(store, key) is True
+    for _ in range(WINDOW_LIMIT):
+        assert await _hit(store, window_key) is True
+
+    assert await _hit(store, window_key) is False
+    assert await _attempt(store, key) is True
+
+    assert int(await raw.get(key)) == 2
+    assert IDLE_SECONDS - 5 <= await raw.ttl(key) <= IDLE_SECONDS
+    assert int(await raw.get(window_key)) == WINDOW_LIMIT
+
+
+async def test_an_unreachable_server_makes_hit_raise_the_unavailable_error_without_text() -> None:
+    dead = RedisLoginFailureStore.from_url("redis://127.0.0.1:1/2")
+    try:
+        with pytest.raises(LoginFailureStoreUnavailable) as hit_error:
+            await _hit(dead, "email-change-limit:test:dead")
+    finally:
+        await dead.aclose()
+
+    assert str(hit_error.value) == ""
+    assert hit_error.value.args == ()
+    assert hit_error.value.__cause__ is None

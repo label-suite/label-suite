@@ -26,6 +26,7 @@ import {
 
 import type { ProfileNotice } from "./notice";
 import { ProfileInfoSection } from "./profile-info-section";
+import { useEmailChange } from "./use-email-change";
 
 const UNAVAILABLE = "平台暫時沒有回應，請稍後再試。";
 const FULL_EMAIL = "ms.chen@gmail.com";
@@ -64,6 +65,28 @@ function answerPatch(answer: () => Response | Promise<Response>): void {
   );
 }
 
+/** Props of {@link WithEmailChange}. */
+interface WithEmailChangeProps {
+  /** The stored profile. */
+  profile: ProfileData;
+}
+
+/** The section with the page's Email change hook, as ProfilePage wires it. */
+function WithEmailChange({ profile }: WithEmailChangeProps) {
+  const notify = (notice: ProfileNotice) => {
+    notices.push(notice);
+  };
+  const emailChange = useEmailChange(profile, notify);
+  return (
+    <ProfileInfoSection
+      profile={profile}
+      account={{ name: profile.name, email: FULL_EMAIL }}
+      notify={notify}
+      emailChange={emailChange}
+    />
+  );
+}
+
 /** Renders the section for `profile` with a fresh cache. */
 function renderSection(profile: ProfileData = SPEC_PROFILE): QueryClient {
   const client = createQueryClient();
@@ -73,13 +96,7 @@ function renderSection(profile: ProfileData = SPEC_PROFILE): QueryClient {
   });
   render(
     <QueryClientProvider client={client}>
-      <ProfileInfoSection
-        profile={profile}
-        account={{ name: profile.name, email: FULL_EMAIL }}
-        notify={(notice) => {
-          notices.push(notice);
-        }}
-      />
+      <WithEmailChange profile={profile} />
     </QueryClientProvider>,
   );
   return client;
@@ -103,7 +120,7 @@ beforeEach(() => {
 });
 
 describe("個人資料區塊的內容", () => {
-  it("[01-04-S04] 這一頁沒有改自己角色或停用自己的操作: only name, contact, the masked Email and Save", () => {
+  it("[01-04-S04] 這一頁沒有改自己角色或停用自己的操作: only name, contact, the masked Email with 變更, and Save", () => {
     renderSection();
 
     const region = screen.getByRole("region", { name: "個人資料" });
@@ -112,7 +129,7 @@ describe("個人資料區塊的內容", () => {
       within(region)
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["儲存"]);
+    ).toEqual(["變更", "儲存"]);
     expect(within(region).queryByRole("combobox")).not.toBeInTheDocument();
     expect(within(region).queryByRole("checkbox")).not.toBeInTheDocument();
     expect(within(region).queryByRole("switch")).not.toBeInTheDocument();
@@ -127,7 +144,7 @@ describe("個人資料區塊的內容", () => {
     expect(email).toHaveAttribute("readonly");
     expect(document.body).not.toHaveTextContent(FULL_EMAIL);
     expect(screen.queryByDisplayValue(FULL_EMAIL)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /變更/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "變更電子郵件" })).toHaveTextContent("變更");
   });
 
   it("shows the initials as a non-interactive 72px circle hidden from assistive technology", () => {
@@ -149,6 +166,18 @@ describe("個人資料區塊的內容", () => {
     expect(contactField()).toHaveValue("手機 0912");
     expect(screen.getByText("7 / 255")).toBeInTheDocument();
     expect(contactField()).toHaveAccessibleDescription(/可填寫電話、LINE 或其他聯絡方式/);
+  });
+});
+
+describe("主按鈕的版面", () => {
+  it("puts 儲存 at the right of the card on desktop widths, full width on phones", () => {
+    renderSection();
+
+    const button = within(screen.getByRole("region", { name: "個人資料" })).getByRole("button", {
+      name: "儲存",
+    });
+    expect(button.parentElement).toHaveClass("md:justify-end");
+    expect(button).toHaveClass("w-full", "md:w-auto");
   });
 });
 

@@ -1,6 +1,60 @@
 {
   "components": {
     "schemas": {
+      "EmailChangeRequest": {
+        "additionalProperties": false,
+        "description": "Asking to change the caller's Email to ``new_email``.\n\nNo account identifier is a field, so sending one fails with ``extra_forbidden``.\n\nAttributes:\n    new_email: The new Email under the same rule as at registration; holds the\n        normalised value after validation.\n    current_password: Checked only when the account has a local password; omitted\n        or ``null`` otherwise. When sent, 1 to 1024 characters, never trimmed.",
+        "properties": {
+          "currentPassword": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currentpassword"
+          },
+          "newEmail": {
+            "maxLength": 320,
+            "minLength": 1,
+            "title": "Newemail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "newEmail"
+        ],
+        "title": "EmailChangeRequest",
+        "type": "object"
+      },
+      "EmailChangeResendRequest": {
+        "additionalProperties": false,
+        "description": "The body of a resend: always the empty object ``{}``.",
+        "properties": {},
+        "title": "EmailChangeResendRequest",
+        "type": "object"
+      },
+      "EmailChangeVerificationRequest": {
+        "additionalProperties": false,
+        "description": "Using an Email-change link from the verification mail.\n\nAttributes:\n    token: The token from the link, 1 to 512 characters; the character set is not\n        checked, so a mangled link gets the same \"link unusable\" answer as an\n        unknown one.",
+        "properties": {
+          "token": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "EmailChangeVerificationRequest",
+        "type": "object"
+      },
       "ErrorDetail": {
         "additionalProperties": false,
         "description": "One field-level validation error of a ``422`` response.\n\nAttributes:\n    location: ``body``, ``query``, ``path``, ``header`` or ``cookie``.\n    field: Dot-joined camelCase field path; ``\"\"`` for the whole location.\n    code: The Pydantic error type, e.g. ``missing``.\n    message: The Pydantic message (English, not localised).",
@@ -720,13 +774,78 @@
         "title": "PasswordUpdateRequest",
         "type": "object"
       },
+      "PendingEmailChangeData": {
+        "additionalProperties": false,
+        "description": "The caller's own pending Email change, as answered by submitting or resending.\n\nHolds neither the link token, its hash nor its expiry.\n\nAttributes:\n    email: The pending new Email in full, normalised; only ever the caller's own.\n    resend_available_in_seconds: Whole seconds until a resend is allowed, 0 to 60.",
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "resendAvailableInSeconds": {
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Resendavailableinseconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "email",
+          "resendAvailableInSeconds"
+        ],
+        "title": "PendingEmailChangeData",
+        "type": "object"
+      },
+      "PendingEmailChangeDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PendingEmailChangeData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "PendingEmailChangeDataResponse",
+        "type": "object"
+      },
       "ProfileData": {
         "additionalProperties": false,
-        "description": "``data`` of reading or changing the caller's profile.\n\nAttributes:\n    name: The display name, stored trimmed.\n    contact_info: The contact info as stored; ``\"\"`` when empty, never ``null``.\n    masked_email: The Email with most of its local part hidden (``mask_email``).\n    has_password: Whether the account has a local password.\n    google_linked: Whether a Google account is linked.\n    google_email: The linked Google account's Email as last recorded; ``None`` when\n        not linked or not recorded yet.",
+        "description": "``data`` of reading or changing the caller's profile.\n\nAttributes:\n    name: The display name, stored trimmed.\n    contact_info: The contact info as stored; ``\"\"`` when empty, never ``null``.\n    masked_email: The Email with most of its local part hidden (``mask_email``).\n    has_password: Whether the account has a local password.\n    google_linked: Whether a Google account is linked.\n    google_email: The linked Google account's Email as last recorded; ``None`` when\n        not linked or not recorded yet.\n    pending_email_change: The caller's own pending Email change that has not\n        expired; ``None`` when there is none, it expired, was used or was cancelled.\n    email_change_available: Whether this deployment can mail a verification link,\n        so the caller may change the Email; the pending change is answered either way.",
         "properties": {
           "contactInfo": {
             "title": "Contactinfo",
             "type": "string"
+          },
+          "emailChangeAvailable": {
+            "title": "Emailchangeavailable",
+            "type": "boolean"
           },
           "googleEmail": {
             "anyOf": [
@@ -754,6 +873,16 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "pendingEmailChange": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingEmailChangeData"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -762,7 +891,9 @@
           "maskedEmail",
           "hasPassword",
           "googleLinked",
-          "googleEmail"
+          "googleEmail",
+          "pendingEmailChange",
+          "emailChangeAvailable"
         ],
         "title": "ProfileData",
         "type": "object"
@@ -1522,6 +1653,391 @@
           }
         },
         "summary": "Get Current Session",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/email-change-resends": {
+      "post": {
+        "description": "Mail a new verification link for the caller's pending Email change.\n\nThe previous link stops working and the new one lasts from this mail. Allowed once a\nminute.",
+        "operationId": "createEmailChangeResend",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailChangeResendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingEmailChangeDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Location": {
+                "description": "The profile that shows the pending Email change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Email Change Resend",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/email-change-verifications": {
+      "post": {
+        "description": "Change the Email with the link from the verification mail; every device signs out.\n\nNeeds no sign-in. Answers 204 with no body; this device's sign-in cookies are cleared\nonly when it was signed in as the account whose Email changed.",
+        "operationId": "createEmailChangeVerification",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailChangeVerificationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Create Email Change Verification",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/email-changes": {
+      "post": {
+        "description": "Ask to change the caller's Email and mail a verification link to the new one.\n\nAsks for the current password when the account has one. The Email changes only when\nthe link is used; until then the caller signs in with the current one.",
+        "operationId": "createEmailChange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingEmailChangeDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Location": {
+                "description": "The profile that shows the pending Email change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Email Change",
         "tags": [
           "account"
         ]

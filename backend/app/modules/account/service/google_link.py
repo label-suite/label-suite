@@ -6,8 +6,9 @@ per-session attempt limit; only then is a flow bound to this account and session
 (D11). The first two never spend an attempt. Finishing verifies that the flow is this
 session's link flow before Google is contacted, exchanges the code outside the
 transaction (D4), then in one transaction links the account with a conditional
-``UPDATE``, clears the local password, raises the credential version and ends every
-session. One-time password links stay usable (01-04-S88). Every failure is the same
+``UPDATE``, clears the local password, raises the credential version, cancels the
+pending Email change and ends every session. One-time password links stay usable
+(01-04-S88). Every failure is the same
 ``GoogleLinkFailedError``; only a write race is the retryable ``409`` (D12).
 """
 
@@ -20,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import AuthenticationRequiredError, Principal
 from app.core.db import get_db
-from app.modules.account.repository import UserRepository
+from app.modules.account.repository import EmailChangeRequestRepository, UserRepository
 from app.modules.account.service.errors import (
     AccountUpdateConflictError,
     GoogleFlowInvalidError,
@@ -51,6 +52,7 @@ class GoogleLinkService:
         sessions: Ends every session of the account in the same transaction.
         reauth: Checks the current password under the per-session attempt limit.
         users: Reads and conditionally links the account; over ``db`` when omitted.
+        email_changes: Cancels the pending Email change; over ``db`` when omitted.
     """
 
     def __init__(
@@ -61,12 +63,14 @@ class GoogleLinkService:
         sessions: SessionService,
         reauth: ReauthLimitService,
         users: UserRepository | None = None,
+        email_changes: EmailChangeRequestRepository | None = None,
     ) -> None:
         self._db = db
         self._flow = flow
         self._sessions = sessions
         self._reauth = reauth
         self._users = users or UserRepository(db)
+        self._email_changes = email_changes or EmailChangeRequestRepository(db)
 
     async def begin(
         self, principal: Principal, current_password: str | None
@@ -118,7 +122,8 @@ class GoogleLinkService:
         Side effects:
             Two calls to Google before the transaction, only for this session's link
             flow; on success commits the link, the cleared password, the raised
-            credential version and the ended sessions together, otherwise rolls back.
+            credential version, the cancelled pending Email change and the ended
+            sessions together, otherwise rolls back.
 
         Raises:
             GoogleLinkFailedError: For every reason the link does not happen.
@@ -145,6 +150,7 @@ class GoogleLinkService:
             )
             if not linked:
                 raise AccountUpdateConflictError
+            await self._email_changes.delete_for_user(principal.user_id)
             await self._sessions.revoke_all(principal.user_id, now)
             await self._db.commit()
         except IntegrityError:

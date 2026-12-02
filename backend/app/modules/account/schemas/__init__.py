@@ -13,6 +13,7 @@ cookies; a one-time password link travels in the request body and is never echoe
 
 from app.modules.account.schemas.auth import (
     PASSWORD_LINK_PURPOSES,
+    EmailChangeVerificationRequest,
     GoogleAuthorizationData,
     GoogleSessionRequest,
     LoginOptionsData,
@@ -33,12 +34,15 @@ from app.modules.account.schemas.auth import (
 )
 from app.modules.account.schemas.fields import DisplayName
 from app.modules.account.schemas.profile import (
+    EmailChangeRequest,
+    EmailChangeResendRequest,
     GoogleLinkAuthorizationRequest,
     GoogleLinkRequest,
     NotificationPreferenceItem,
     NotificationPreferencesData,
     NotificationPreferencesUpdateRequest,
     PasswordUpdateRequest,
+    PendingEmailChangeData,
     ProfileData,
     ProfileUpdateRequest,
 )
@@ -46,6 +50,9 @@ from app.modules.account.schemas.profile import (
 __all__ = [
     "PASSWORD_LINK_PURPOSES",
     "DisplayName",
+    "EmailChangeRequest",
+    "EmailChangeResendRequest",
+    "EmailChangeVerificationRequest",
     "GoogleAuthorizationData",
     "GoogleLinkAuthorizationRequest",
     "GoogleLinkRequest",
@@ -63,6 +70,7 @@ __all__ = [
     "PasswordResetAcceptedData",
     "PasswordResetRequest",
     "PasswordUpdateRequest",
+    "PendingEmailChangeData",
     "ProfileData",
     "ProfileUpdateRequest",
     "RefreshRequest",

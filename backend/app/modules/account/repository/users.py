@@ -1,16 +1,42 @@
 """Reads, adds and conditionally updates ``users`` rows (backend-agent-rules B1, B5)."""
 
 import uuid
+from dataclasses import dataclass
 
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import User
 from app.modules.account.repository.results import rowcount
 
 __all__ = [
+    "Credentials",
     "UserRepository",
 ]
+
+
+@dataclass(frozen=True)
+class Credentials:
+    """The account's sign-in credentials as read: what a later write re-checks.
+
+    Attributes:
+        credential_version: The account's credential version.
+        hashed_password: The local password hash; ``None`` when there is none.
+        google_subject: The linked Google ``sub``; ``None`` when none is linked.
+    """
+
+    credential_version: int
+    hashed_password: str | None
+    google_subject: str | None
+
+    @classmethod
+    def of(cls, user: User) -> "Credentials":
+        """Return the credentials ``user`` holds now."""
+        return cls(
+            credential_version=user.credential_version,
+            hashed_password=user.hashed_password,
+            google_subject=user.google_subject,
+        )
 
 
 class UserRepository:
@@ -111,6 +137,94 @@ class UserRepository:
                 hashed_password=None,
                 credential_version=User.credential_version + 1,
             )
+            .execution_options(synchronize_session=False)
+        )
+        return rowcount(result) == 1
+
+    async def change_email_if_unchanged(
+        self,
+        user_id: uuid.UUID,
+        *,
+        credential_version: int,
+        current_email: str,
+        new_email: str,
+    ) -> bool:
+        """Change the account's Email unless the account changed since it was read.
+
+        One conditional ``UPDATE`` that stores ``new_email`` and raises the credential
+        version, so every access token of the account stops working; it only matches
+        while ``credential_version`` and the Email still equal what the caller read.
+
+        Returns:
+            Whether the row was updated.
+
+        Raises:
+            sqlalchemy.exc.IntegrityError: Another account holds ``new_email``.
+        """
+        result = await self._session.execute(
+            update(User)
+            .where(
+                User.id == user_id,
+                User.credential_version == credential_version,
+                User.email == current_email,
+            )
+            .values(email=new_email, credential_version=User.credential_version + 1)
+            .execution_options(synchronize_session=False)
+        )
+        return rowcount(result) == 1
+
+    async def lock(self, user_id: uuid.UUID) -> bool:
+        """Lock the account's row for this transaction, changing nothing.
+
+        The same statement as ``lock_if_credentials_unchanged`` without the credential
+        conditions. Run it before any other write of the transaction, so the ``users``
+        row is always locked before the account's pending Email change.
+
+        Returns:
+            Whether the account exists; the row is locked only when ``True``.
+        """
+        return await self._lock_where(user_id)
+
+    async def lock_if_credentials_unchanged(
+        self, user_id: uuid.UUID, credentials: Credentials
+    ) -> bool:
+        """Lock the account's row for this transaction if its credentials are still ``credentials``.
+
+        One conditional ``UPDATE`` that assigns ``updated_at`` to itself, so no value
+        changes. It matches only while the credential version, the password hash and the
+        Google link all equal what the caller read (``IS NULL`` where there was none).
+        A matching row stays locked until the transaction ends, on PostgreSQL as a row
+        lock and on SQLite as the write lock the statement opens, so a concurrent
+        credential change waits for this transaction and cannot commit in between.
+        Run it before any other write of the transaction, so the ``users`` row is
+        always locked first.
+
+        Returns:
+            Whether the credentials were unchanged; the row is locked only when ``True``.
+        """
+        same_hash = (
+            User.hashed_password.is_(None)
+            if credentials.hashed_password is None
+            else User.hashed_password == credentials.hashed_password
+        )
+        same_google = (
+            User.google_subject.is_(None)
+            if credentials.google_subject is None
+            else User.google_subject == credentials.google_subject
+        )
+        return await self._lock_where(
+            user_id,
+            User.credential_version == credentials.credential_version,
+            same_hash,
+            same_google,
+        )
+
+    async def _lock_where(self, user_id: uuid.UUID, *conditions: ColumnElement[bool]) -> bool:
+        """Assign ``updated_at`` to itself on the account's row if ``conditions`` hold."""
+        result = await self._session.execute(
+            update(User)
+            .where(User.id == user_id, *conditions)
+            .values(updated_at=User.updated_at)
             .execution_options(synchronize_session=False)
         )
         return rowcount(result) == 1

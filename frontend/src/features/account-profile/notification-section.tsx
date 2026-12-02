@@ -39,7 +39,7 @@ function NotificationForm({ events, notify }: NotificationFormProps) {
     <div className="flex flex-col gap-(--space-md)">
       <NotificationMatrix rows={form.draft} disabled={form.submitting} onChange={form.set} />
       <FieldMessage id={alertId} message={form.unavailable ? t("error.unavailable") : undefined} />
-      <div className="flex flex-col md:flex-row">
+      <div className="flex flex-col md:flex-row md:justify-end">
         <SubmitButton type="button" submitting={form.submitting} onClick={form.save}>
           {t("notif.save")}
         </SubmitButton>

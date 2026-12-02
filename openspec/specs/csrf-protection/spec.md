@@ -43,11 +43,11 @@
 - **WHEN** 沒有任何 cookie 的呼叫端送出 `POST /api/v1/health`
 - **THEN** 系統回覆 `405`，`code` 為 `"METHOD_NOT_ALLOWED"`
 
-### Requirement: 七個登入相關的寫入端點放行
+### Requirement: 八個登入與一次性連結的寫入端點放行
 
-`POST /api/v1/sessions`、`POST /api/v1/session-refreshes`、`POST /api/v1/google-sessions`、`POST /api/v1/registration-verifications`、`POST /api/v1/password-link-checks`、`POST /api/v1/password-link-redemptions` 與 `DELETE /api/v1/current-session` SHALL 不做 CSRF 驗證，即使帶著登入 cookie；其餘帶 `__Host-ls_at` 的寫入（含 `POST /api/v1/registrations` 與 `POST /api/v1/password-reset-requests`）MUST 驗證。六個 `POST` 只接受 `application/json`。
+`POST /api/v1/sessions`、`POST /api/v1/session-refreshes`、`POST /api/v1/google-sessions`、`POST /api/v1/registration-verifications`、`POST /api/v1/password-link-checks`、`POST /api/v1/password-link-redemptions`、`POST /api/v1/email-change-verifications` 與 `DELETE /api/v1/current-session` SHALL 不做 CSRF 驗證，即使帶著登入 cookie；其餘帶 `__Host-ls_at` 的寫入（含 `POST /api/v1/registrations`、`POST /api/v1/password-reset-requests`、`POST /api/v1/email-changes` 與 `POST /api/v1/email-change-resends`）MUST 驗證。七個 `POST` 只接受 `application/json`。
 
-來源：ADR-004 D3；security-agent-rules S2；login-auth-guard `system-design.md` §技術待決 T2；`api-contract.md` §共用約定；self-register clarification D5（`createRegistrationVerification` 放行，理由同 `createSession`；`createRegistration` 不放行）；reset-password clarification D14（`createPasswordLinkCheck`、`createPasswordLinkRedemption` 放行，理由同 `createRegistrationVerification`；`createPasswordResetRequest` 不放行）。
+來源：ADR-004 D3；security-agent-rules S2；login-auth-guard `system-design.md` §技術待決 T2；`api-contract.md` §共用約定；self-register clarification D5（`createRegistrationVerification` 放行，理由同 `createSession`；`createRegistration` 不放行）；reset-password clarification D14（`createPasswordLinkCheck`、`createPasswordLinkRedemption` 放行，理由同 `createRegistrationVerification`；`createPasswordResetRequest` 不放行）；規格 01-04 §換 Email 第 8 條、email-change `api-contract.md` §共用約定 CSRF（`createEmailChangeVerification` 放行，理由同 `createRegistrationVerification`；`createEmailChange`、`createEmailChangeResend` 不放行）。
 
 #### Scenario: 放行清單不需 CSRF 標頭
 
@@ -93,6 +93,16 @@
 
 - **WHEN** 以 `Content-Type: application/x-www-form-urlencoded` 送出 `POST /api/v1/password-link-checks`
 - **THEN** 系統回覆 `422`，`code` 為 `"VALIDATION_FAILED"`
+
+#### Scenario: 已登入時點換 Email 驗證連結不被 CSRF 擋下
+
+- **WHEN** 帶有效登入 cookie、沒有 `X-CSRF-Token` 的呼叫端以可用的換 Email 權杖送出 `POST /api/v1/email-change-verifications`
+- **THEN** 系統回覆 `204`，不是 `403 CSRF_FAILED`
+
+#### Scenario: 帶登入 cookie 送出新 Email 與重新寄送要帶 CSRF 標頭
+
+- **WHEN** 帶有效登入 cookie、沒有 `X-CSRF-Token` 的呼叫端分別送出合格的 `POST /api/v1/email-changes` 與 `POST /api/v1/email-change-resends`
+- **THEN** 兩者都回覆 `403`，`code` 為 `"CSRF_FAILED"`，沒有建立或改動待驗證變更、沒有交出任何信
 
 ### Requirement: 只有允許的來源能送出 CSRF 標頭
 

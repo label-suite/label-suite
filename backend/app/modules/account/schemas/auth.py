@@ -8,16 +8,19 @@ one-time password link travels in the request body and is never echoed back.
 from typing import Annotated, Literal, get_args
 
 from pydantic import Field, StringConstraints, field_validator
-from pydantic_core import PydanticCustomError
 
 from app.core.auth import SystemRole
-from app.core.email_identity import EmailTooLongError, email_has_valid_shape, normalize_email
 from app.core.passwords import MAX_PASSWORD_LENGTH
 from app.core.schemas import RequestModel, ResponseModel
-from app.modules.account.schemas.fields import DisplayName, check_password_policy
+from app.modules.account.schemas.fields import (
+    DisplayName,
+    NormalizedEmail,
+    check_password_policy,
+)
 
 __all__ = [
     "PASSWORD_LINK_PURPOSES",
+    "EmailChangeVerificationRequest",
     "GoogleAuthorizationData",
     "GoogleSessionRequest",
     "LoginOptionsData",
@@ -95,26 +98,25 @@ class RegistrationRequest(RequestModel):
     """
 
     name: DisplayName
-    email: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=320)]
+    email: NormalizedEmail
     password: Annotated[str, Field(min_length=8, max_length=MAX_PASSWORD_LENGTH)]
-
-    @field_validator("email", mode="after")
-    @classmethod
-    def _normalised_email_with_shape(cls, value: str) -> str:
-        try:
-            normalised = normalize_email(value)
-        except EmailTooLongError:
-            raise PydanticCustomError(
-                "email_too_long", "Email must be at most 254 characters once normalised"
-            ) from None
-        if not email_has_valid_shape(normalised):
-            raise PydanticCustomError("email_shape", "Email must look like name@domain")
-        return normalised
 
     @field_validator("password", mode="after")
     @classmethod
     def _password_with_composition(cls, value: str) -> str:
         return check_password_policy(value)
+
+
+class EmailChangeVerificationRequest(RequestModel):
+    """Using an Email-change link from the verification mail.
+
+    Attributes:
+        token: The token from the link, 1 to 512 characters; the character set is not
+            checked, so a mangled link gets the same "link unusable" answer as an
+            unknown one.
+    """
+
+    token: Annotated[str, Field(min_length=1, max_length=512)]
 
 
 class RegistrationVerificationRequest(RequestModel):

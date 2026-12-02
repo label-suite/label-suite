@@ -39,6 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.db import Base
 from app.modules.account.models import (
+    AccountEmailChangeRequest,
     AccountNotificationPreference,
     AccountPasswordToken,
     AccountSession,
@@ -52,6 +53,9 @@ BASELINE_DOWN_REVISION = None
 BASELINE_REVISION = "0dfb129ee036"
 PRIOR_REVISION = "93afc46933b9"
 PROFILE_REVISION = "31d64e7c8477"
+EMAIL_CHANGE_REVISION = "4b4000eee523"
+EMAIL_CHANGE_TABLE = "account_email_change_request"
+EMAIL_CHANGE_ROWS = table(EMAIL_CHANGE_TABLE)
 PREFERENCE_TABLE = "account_notification_preference"
 PREFS = table(PREFERENCE_TABLE)
 
@@ -208,13 +212,11 @@ async def _seed_referencing_rows(engine: AsyncEngine, now: datetime) -> uuid.UUI
     return user_id
 
 
-def test_the_profile_revision_sits_on_the_password_revision_and_is_the_head() -> None:
-    script = _script()
-    revision = script.get_revision(PROFILE_REVISION)
+def test_the_profile_revision_sits_on_the_password_revision() -> None:
+    revision = _script().get_revision(PROFILE_REVISION)
 
     assert revision is not None
     assert revision.down_revision == PRIOR_REVISION
-    assert script.get_heads() == [PROFILE_REVISION]
 
 
 def test_the_profile_revision_does_not_rebuild_users_through_batch_mode() -> None:
@@ -376,3 +378,78 @@ async def test_a_preference_row_needs_both_channels_and_an_existing_account(
     finally:
         async with migrated_engine.begin() as conn:
             await conn.execute(delete(User).where(User.id == user_id))
+
+
+# --- email-change revision: account_email_change_request ------------------------------
+
+
+def _email_change_module_source() -> str:
+    revision = _script().get_revision(EMAIL_CHANGE_REVISION)
+    assert revision is not None
+    return Path(str(revision.path)).read_text(encoding="utf-8")
+
+
+def test_the_email_change_revision_sits_on_the_profile_revision_and_is_the_head() -> None:
+    script = _script()
+    revision = script.get_revision(EMAIL_CHANGE_REVISION)
+
+    assert revision is not None
+    assert revision.down_revision == PROFILE_REVISION
+    assert script.get_heads() == [EMAIL_CHANGE_REVISION]
+
+
+def test_the_email_change_revision_does_not_touch_users() -> None:
+    source = _email_change_module_source()
+
+    assert "batch_alter_table(" not in source
+    assert "drop_column(" not in source
+    assert "add_column(" not in source
+
+
+async def test_email_change_revision_up_down_up_keeps_existing_rows(
+    db_engine: AsyncEngine,
+) -> None:
+    now = datetime.now(UTC)
+    await run_alembic(db_engine, "downgrade", "base")
+    await run_alembic(db_engine, "upgrade", PROFILE_REVISION)
+    user_id = await _seed_referencing_rows(db_engine, now)
+    before = await _snapshot(db_engine)
+
+    try:
+        await run_alembic(db_engine, "upgrade", EMAIL_CHANGE_REVISION)
+        upgraded = await _snapshot(db_engine)
+        async with db_engine.begin() as conn:
+            await conn.execute(
+                insert(AccountEmailChangeRequest),
+                [
+                    {
+                        "user_id": user_id,
+                        "pending_email": "next@example.test",
+                        "token_hash": secrets.token_hex(32),
+                        "expires_at": now + timedelta(minutes=30),
+                        "last_sent_at": now,
+                    }
+                ],
+            )
+
+        await run_alembic(db_engine, "downgrade", PROFILE_REVISION)
+        downgraded = await _snapshot(db_engine)
+
+        await run_alembic(db_engine, "upgrade", "head")
+        again = await _snapshot(db_engine)
+        async with db_engine.connect() as conn:
+            pending = (
+                await conn.execute(select(func.count()).select_from(EMAIL_CHANGE_ROWS))
+            ).scalar_one()
+    finally:
+        await run_alembic(db_engine, "upgrade", "head")
+
+    assert upgraded["tables"] == before["tables"] | {EMAIL_CHANGE_TABLE}
+    assert downgraded["tables"] == before["tables"]
+    assert upgraded["columns"] == downgraded["columns"] == again["columns"] == before["columns"]
+    for kept in (upgraded, downgraded, again):
+        assert kept["users"] == before["users"]
+        assert len(kept["users"]) == 1
+        assert kept["sessions"] == before["sessions"] == [(user_id,)]
+        assert kept["links"] == before["links"] == [(user_id,)]
+    assert pending == 0

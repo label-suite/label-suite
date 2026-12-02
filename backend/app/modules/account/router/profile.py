@@ -15,29 +15,36 @@ from app.core.authz import AccessGrant, require_permission
 from app.core.clock import utc_now
 from app.core.cookies import SessionCookies
 from app.core.envelope import ok
+from app.core.paths import API_V1_PREFIX
 from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse, ErrorResponse
 from app.modules.account.schemas import (
+    EmailChangeRequest,
+    EmailChangeResendRequest,
     GoogleAuthorizationData,
     GoogleLinkAuthorizationRequest,
     GoogleLinkRequest,
     NotificationPreferencesData,
     NotificationPreferencesUpdateRequest,
     PasswordUpdateRequest,
+    PendingEmailChangeData,
     ProfileData,
     ProfileUpdateRequest,
 )
 from app.modules.account.service import (
     AccountUpdateConflictError,
+    EmailChangeService,
     GoogleLinkFailedError,
     GoogleLinkService,
     NotificationPreferenceService,
     PasswordChangeService,
     ProfileService,
+    get_email_change_service,
     get_google_link_service,
     get_notification_preference_service,
     get_password_change_service,
     get_profile_service,
+    require_email_change,
 )
 
 __all__ = ["REQUIRE_EDIT", "REQUIRE_VIEW", "router"]
@@ -47,6 +54,25 @@ router = APIRouter()
 _ERROR: dict[str, object] = {"model": ErrorResponse}
 REQUIRE_VIEW = require_permission(PermissionKey.ACCOUNT_PROFILE_VIEW)
 REQUIRE_EDIT = require_permission(PermissionKey.ACCOUNT_PROFILE_EDIT)
+CURRENT_PROFILE_LOCATION = f"{API_V1_PREFIX}/current-profile"
+"""Where a pending Email change is read back; the ``Location`` of the two ``201``."""
+_CREATED_PENDING: dict[str, object] = {
+    "headers": {
+        "Location": {
+            "description": "The profile that shows the pending Email change.",
+            "schema": {"type": "string"},
+        }
+    },
+}
+_EMAIL_CHANGE_RESPONSES: dict[int | str, dict[str, object]] = {
+    201: _CREATED_PENDING,
+    401: _ERROR,
+    403: _ERROR,
+    409: _ERROR,
+    429: _ERROR,
+    503: _ERROR,
+}
+"""What both Email-change writes declare; submitting adds ``400``, resending ``404``."""
 
 
 @router.get("/current-profile", responses={401: _ERROR, 403: _ERROR})
@@ -56,7 +82,7 @@ async def get_current_profile(
     service: Annotated[ProfileService, Depends(get_profile_service)],
 ) -> ApiResponse[ProfileData]:
     """Return the caller's own profile; the Email is partly masked."""
-    return ok(await service.get(grant.principal.user_id), request)
+    return ok(await service.get(grant.principal.user_id, utc_now()), request)
 
 
 @router.patch("/current-profile", responses={401: _ERROR, 403: _ERROR})
@@ -67,7 +93,7 @@ async def update_current_profile(
     service: Annotated[ProfileService, Depends(get_profile_service)],
 ) -> ApiResponse[ProfileData]:
     """Change the caller's own name and contact info."""
-    data = await service.update(grant.principal.user_id, body.name, body.contact_info)
+    data = await service.update(grant.principal.user_id, body.name, body.contact_info, utc_now())
     return ok(data, request)
 
 
@@ -159,3 +185,49 @@ async def create_google_link(
     SessionCookies.clear(response)
     SessionCookies.clear_oidc_flow(response)
     return response
+
+
+@router.post(
+    "/email-changes",
+    status_code=201,
+    dependencies=[Depends(REQUIRE_EDIT), Depends(require_email_change)],
+    responses={**_EMAIL_CHANGE_RESPONSES, 400: _ERROR},
+)
+async def create_email_change(
+    request: Request,
+    response: Response,
+    body: EmailChangeRequest,
+    grant: Annotated[AccessGrant, Depends(REQUIRE_EDIT)],
+    service: Annotated[EmailChangeService, Depends(get_email_change_service)],
+) -> ApiResponse[PendingEmailChangeData]:
+    """Ask to change the caller's Email and mail a verification link to the new one.
+
+    Asks for the current password when the account has one. The Email changes only when
+    the link is used; until then the caller signs in with the current one.
+    """
+    data = await service.submit(grant.principal, body.new_email, body.current_password, utc_now())
+    response.headers["Location"] = CURRENT_PROFILE_LOCATION
+    return ok(data, request)
+
+
+@router.post(
+    "/email-change-resends",
+    status_code=201,
+    dependencies=[Depends(REQUIRE_EDIT), Depends(require_email_change)],
+    responses={**_EMAIL_CHANGE_RESPONSES, 404: _ERROR},
+)
+async def create_email_change_resend(
+    request: Request,
+    response: Response,
+    body: EmailChangeResendRequest,
+    grant: Annotated[AccessGrant, Depends(REQUIRE_EDIT)],
+    service: Annotated[EmailChangeService, Depends(get_email_change_service)],
+) -> ApiResponse[PendingEmailChangeData]:
+    """Mail a new verification link for the caller's pending Email change.
+
+    The previous link stops working and the new one lasts from this mail. Allowed once a
+    minute.
+    """
+    data = await service.resend(grant.principal, utc_now())
+    response.headers["Location"] = CURRENT_PROFILE_LOCATION
+    return ok(data, request)

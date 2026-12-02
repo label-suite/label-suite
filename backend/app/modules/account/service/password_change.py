@@ -4,9 +4,10 @@ With a local password the current one is checked first, under the per-session at
 limit and never through the sign-in lockout (spec 01-04 Q15, Q38). Without one, the
 current password is not asked for and nothing is counted (spec 01-04 Q14, Q39). The new
 password is hashed only after that check, then one transaction stores it with a
-conditional ``UPDATE``, invalidates the account's unused one-time password links and
-ends every other session. ``credential_version`` stays the same, so this device's access
-token keeps working (system-design D1); every step happens or none does (01-05-S21).
+conditional ``UPDATE``, invalidates the account's unused one-time password links, cancels
+its pending Email change and ends every other session. ``credential_version`` stays the
+same, so this device's access token keeps working (system-design D1); every step happens
+or none does (01-05-S21).
 """
 
 from datetime import datetime
@@ -18,7 +19,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import AuthenticationRequiredError, Principal
 from app.core.db import get_db
 from app.core.passwords import PasswordHasher
-from app.modules.account.repository import PasswordTokenRepository, UserRepository
+from app.modules.account.repository import (
+    EmailChangeRequestRepository,
+    PasswordTokenRepository,
+    UserRepository,
+)
 from app.modules.account.service.errors import AccountUpdateConflictError
 from app.modules.account.service.reauth_limit import (
     ReauthLimitService,
@@ -39,6 +44,7 @@ class PasswordChangeService:
         hasher: Hashes the new password; a ``PasswordHasher`` when omitted.
         users: Reads and conditionally updates the account; over ``db`` when omitted.
         tokens: Invalidates the one-time password links; over ``db`` when omitted.
+        email_changes: Cancels the pending Email change; over ``db`` when omitted.
     """
 
     def __init__(
@@ -50,6 +56,7 @@ class PasswordChangeService:
         hasher: PasswordHasher | None = None,
         users: UserRepository | None = None,
         tokens: PasswordTokenRepository | None = None,
+        email_changes: EmailChangeRequestRepository | None = None,
     ) -> None:
         self._db = db
         self._sessions = sessions
@@ -57,6 +64,7 @@ class PasswordChangeService:
         self._hasher = hasher or PasswordHasher()
         self._users = users or UserRepository(db)
         self._tokens = tokens or PasswordTokenRepository(db)
+        self._email_changes = email_changes or EmailChangeRequestRepository(db)
 
     async def change(
         self,
@@ -74,8 +82,9 @@ class PasswordChangeService:
             now: When the links and sessions end.
 
         Side effects:
-            Commits the new hash, the invalidated links and the ended sessions together;
-            on any failure rolls back, so none of them is written.
+            Commits the new hash, the invalidated links, the cancelled pending Email
+            change and the ended sessions together; on any failure rolls back, so none of
+            them is written.
 
         Raises:
             AuthenticationRequiredError: The account vanished after authorization.
@@ -104,6 +113,7 @@ class PasswordChangeService:
             if not stored:
                 raise AccountUpdateConflictError
             await self._tokens.invalidate_open_for_user(user_id, now)
+            await self._email_changes.delete_for_user(user_id)
             await self._sessions.revoke_others(user_id, principal.session_id, now)
             await self._db.commit()
         except BaseException:

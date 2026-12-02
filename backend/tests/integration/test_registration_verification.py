@@ -164,6 +164,7 @@ async def test_a_mailed_link_still_works_after_the_mail_service_is_removed(
     store = FakeLoginFailureStore()
     restarted.state.login_failure_store = store
     restarted.state.reauth_attempt_store = store
+    restarted.state.email_change_limit_store = store
     assert not restarted.state.settings.mail_configured()
     assert restarted.state.settings.public_base_url is None
 

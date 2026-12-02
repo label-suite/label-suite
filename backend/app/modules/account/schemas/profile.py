@@ -18,40 +18,23 @@ from app.modules.account.schemas.fields import (
     CurrentPassword,
     DisplayName,
     NewPassword,
+    NormalizedEmail,
     check_password_policy,
 )
 
 __all__ = [
+    "EmailChangeRequest",
+    "EmailChangeResendRequest",
     "GoogleLinkAuthorizationRequest",
     "GoogleLinkRequest",
     "NotificationPreferenceItem",
     "NotificationPreferencesData",
     "NotificationPreferencesUpdateRequest",
     "PasswordUpdateRequest",
+    "PendingEmailChangeData",
     "ProfileData",
     "ProfileUpdateRequest",
 ]
-
-
-class ProfileData(ResponseModel):
-    """``data`` of reading or changing the caller's profile.
-
-    Attributes:
-        name: The display name, stored trimmed.
-        contact_info: The contact info as stored; ``""`` when empty, never ``null``.
-        masked_email: The Email with most of its local part hidden (``mask_email``).
-        has_password: Whether the account has a local password.
-        google_linked: Whether a Google account is linked.
-        google_email: The linked Google account's Email as last recorded; ``None`` when
-            not linked or not recorded yet.
-    """
-
-    name: str
-    contact_info: str
-    masked_email: str
-    has_password: bool
-    google_linked: bool
-    google_email: str | None
 
 
 class ProfileUpdateRequest(RequestModel):
@@ -166,3 +149,64 @@ class GoogleLinkRequest(RequestModel):
 
     code: Annotated[str, Field(min_length=1, max_length=2048)]
     state: Annotated[str, Field(min_length=1, max_length=512)]
+
+
+class EmailChangeRequest(RequestModel):
+    """Asking to change the caller's Email to ``new_email``.
+
+    No account identifier is a field, so sending one fails with ``extra_forbidden``.
+
+    Attributes:
+        new_email: The new Email under the same rule as at registration; holds the
+            normalised value after validation.
+        current_password: Checked only when the account has a local password; omitted
+            or ``null`` otherwise. When sent, 1 to 1024 characters, never trimmed.
+    """
+
+    new_email: NormalizedEmail
+    current_password: CurrentPassword | None = None
+
+
+class EmailChangeResendRequest(RequestModel):
+    """The body of a resend: always the empty object ``{}``."""
+
+
+class PendingEmailChangeData(ResponseModel):
+    """The caller's own pending Email change, as answered by submitting or resending.
+
+    Holds neither the link token, its hash nor its expiry.
+
+    Attributes:
+        email: The pending new Email in full, normalised; only ever the caller's own.
+        resend_available_in_seconds: Whole seconds until a resend is allowed, 0 to 60.
+    """
+
+    email: str
+    resend_available_in_seconds: Annotated[int, Field(ge=0, le=60)]
+
+
+class ProfileData(ResponseModel):
+    """``data`` of reading or changing the caller's profile.
+
+    Attributes:
+        name: The display name, stored trimmed.
+        contact_info: The contact info as stored; ``""`` when empty, never ``null``.
+        masked_email: The Email with most of its local part hidden (``mask_email``).
+        has_password: Whether the account has a local password.
+        google_linked: Whether a Google account is linked.
+        google_email: The linked Google account's Email as last recorded; ``None`` when
+            not linked or not recorded yet.
+        pending_email_change: The caller's own pending Email change that has not
+            expired; ``None`` when there is none, it expired, was used or was cancelled.
+        email_change_available: Whether this deployment can mail a verification link,
+            so the caller may change the Email; the pending change is answered either way.
+    """
+
+    name: str
+    contact_info: str
+    masked_email: str
+    has_password: bool
+    google_linked: bool
+    google_email: str | None
+    pending_email_change: PendingEmailChangeData | None
+    email_change_available: bool

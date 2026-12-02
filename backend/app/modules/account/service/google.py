@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_db
 from app.core.email_identity import EmailTooLongError, normalize_email
 from app.modules.account.models import User
-from app.modules.account.repository import UserRepository
+from app.modules.account.repository import EmailChangeRequestRepository, UserRepository
 from app.modules.account.service.errors import GoogleLoginRejectedError
 from app.modules.account.service.google_flow import (
     GoogleAuthorization,
@@ -42,13 +42,23 @@ class GoogleLoginService:
         db: The request's session.
         sessions: Starts the session and revokes the old ones on linking.
         flow: The Google flow, used with the intent ``login``.
+        email_changes: Cancels the pending Email change of an account linked on
+            sign-in; over ``db`` when omitted.
     """
 
-    def __init__(self, db: AsyncSession, sessions: SessionService, flow: GoogleOidcFlow) -> None:
+    def __init__(
+        self,
+        db: AsyncSession,
+        sessions: SessionService,
+        flow: GoogleOidcFlow,
+        *,
+        email_changes: EmailChangeRequestRepository | None = None,
+    ) -> None:
         self._db = db
         self._users = UserRepository(db)
         self._sessions = sessions
         self._flow = flow
+        self._email_changes = email_changes or EmailChangeRequestRepository(db)
 
     async def begin(self) -> GoogleAuthorization:
         """Create a fresh sign-in flow and Google's authorisation URL for it.
@@ -66,8 +76,10 @@ class GoogleLoginService:
         An account already linked to this Google account wins, whatever its Email. With
         none, a Google-verified Email that matches an active, never-anonymised account
         with no Google link links it in the same transaction: the Google ``sub`` is
-        stored, the local password removed, the credential version raised and every
-        existing session ended (ADR-004 D5). Nothing tells the user it happened. Either
+        stored, the local password removed, the credential version raised, the pending
+        Email change cancelled and every existing session ended (ADR-004 D5). Nothing
+        tells the user it happened; signing in to an account already linked cancels
+        nothing. Either
         way the account's ``google_email`` becomes the Email Google reports now
         (normalised, ``None`` beyond 254 characters); an unchanged value is not written.
 
@@ -109,6 +121,7 @@ class GoogleLoginService:
         user.google_subject = identity.subject
         user.hashed_password = None
         user.credential_version += 1
+        await self._email_changes.delete_for_user(user.id)
         await self._sessions.revoke_all(user.id, now)
         return user
 

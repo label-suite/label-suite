@@ -116,9 +116,29 @@ def test_the_header_name_and_the_exempt_list_are_fixed() -> None:
         ("POST", "/api/v1/registration-verifications"),
         ("POST", "/api/v1/password-link-checks"),
         ("POST", "/api/v1/password-link-redemptions"),
+        ("POST", "/api/v1/email-change-verifications"),
         ("DELETE", "/api/v1/current-session"),
     }
-    assert len(CSRF_EXEMPT_OPERATIONS) == 7
+    assert len(CSRF_EXEMPT_OPERATIONS) == 8
+
+
+async def test_a_signed_in_email_change_verification_passes_without_the_header() -> None:
+    """Spec ``csrf-protection``: a signed-in browser opening the mailed link is not blocked."""
+    harness = Harness()
+
+    response = await harness.send(
+        "POST", "/api/v1/email-change-verifications", cookies=harness.signed_in()
+    )
+
+    assert response.status_code == 204
+
+
+@pytest.mark.parametrize("path", ["/api/v1/email-changes", "/api/v1/email-change-resends"])
+async def test_the_signed_in_email_change_writes_still_need_the_header(path: str) -> None:
+    """Spec ``csrf-protection``: submitting and resending are checked as usual."""
+    harness = Harness()
+
+    _assert_rejected(await harness.send("POST", path, cookies=harness.signed_in()), harness)
 
 
 @pytest.mark.parametrize("method", ["GET", "HEAD", "OPTIONS"])

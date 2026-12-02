@@ -39,6 +39,10 @@ DAILY_JOBS: tuple[DailyJob, ...] = (
         name="purge_password_reset_requests",
         task="app.modules.account.tasks.purge_password_reset_requests",
     ),
+    DailyJob(
+        name="purge_email_change_requests",
+        task="app.modules.account.tasks.purge_email_change_requests",
+    ),
 )
 """The daily jobs beat triggers at ``DAILY_JOBS_UTC_TIME``, in registration order."""
 

@@ -10,9 +10,17 @@ from datetime import datetime
 
 from sqlalchemy import ColumnElement
 
-from app.modules.account.models import AccountPasswordResetRequest, AccountRegistrationRequest
+from app.modules.account.models import (
+    AccountEmailChangeRequest,
+    AccountPasswordResetRequest,
+    AccountRegistrationRequest,
+)
 
-__all__ = ["expired_registration_requests", "old_password_reset_requests"]
+__all__ = [
+    "expired_email_change_requests",
+    "expired_registration_requests",
+    "old_password_reset_requests",
+]
 
 
 def expired_registration_requests(before: datetime) -> ColumnElement[bool]:
@@ -26,3 +34,12 @@ def expired_registration_requests(before: datetime) -> ColumnElement[bool]:
 def old_password_reset_requests(before: datetime) -> ColumnElement[bool]:
     """Return the condition for password-reset requests created at or before ``before``."""
     return AccountPasswordResetRequest.created_at <= before
+
+
+def expired_email_change_requests(before: datetime) -> ColumnElement[bool]:
+    """Return the condition for pending Email changes whose link expired by ``before``.
+
+    At or before: a link expiring exactly at ``before`` can no longer be used, the same
+    bound the verification applies (``expires_at > now`` is usable).
+    """
+    return AccountEmailChangeRequest.expires_at <= before

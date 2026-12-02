@@ -24,6 +24,9 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  EmailChangeRequest,
+  EmailChangeResendRequest,
+  EmailChangeVerificationRequest,
   ErrorResponse,
   GoogleAuthorizationDataResponse,
   GoogleLinkAuthorizationRequest,
@@ -41,6 +44,7 @@ import type {
   PasswordResetAcceptedDataResponse,
   PasswordResetRequest,
   PasswordUpdateRequest,
+  PendingEmailChangeDataResponse,
   ProfileDataResponse,
   ProfileUpdateRequest,
   RefreshRequest,
@@ -602,6 +606,234 @@ export function useGetCurrentSession<TData = Awaited<ReturnType<typeof getCurren
 
 
 
+
+/**
+ * Mail a new verification link for the caller's pending Email change.
+ *
+ * The previous link stops working and the new one lasts from this mail. Allowed once a
+ * minute.
+ * @summary Create Email Change Resend
+ */
+export const createEmailChangeResend = (
+    emailChangeResendRequest: BodyType<EmailChangeResendRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<PendingEmailChangeDataResponse>(
+      {url: `/api/v1/email-change-resends`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: emailChangeResendRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateEmailChangeResendMutationKey = () => ['createEmailChangeResend'] as const;
+
+export const getCreateEmailChangeResendMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEmailChangeResend>>, TError,CreateEmailChangeResendMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createEmailChangeResend>>, TError,CreateEmailChangeResendMutationVariables, TContext> => {
+
+const mutationKey = getCreateEmailChangeResendMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createEmailChangeResend>>, CreateEmailChangeResendMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createEmailChangeResend(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateEmailChangeResendMutationResult = NonNullable<Awaited<ReturnType<typeof createEmailChangeResend>>>
+    export type CreateEmailChangeResendMutationBody = BodyType<EmailChangeResendRequest>
+    export type CreateEmailChangeResendMutationError = ErrorType<ErrorResponse>
+    export type CreateEmailChangeResendMutationVariables = {data: BodyType<EmailChangeResendRequest>}
+
+    /**
+ * Mail a new verification link for the caller's pending Email change.
+ *
+ * The previous link stops working and the new one lasts from this mail. Allowed once a
+ * minute.
+ * @summary Create Email Change Resend
+ */
+export const useCreateEmailChangeResend = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEmailChangeResend>>, TError,CreateEmailChangeResendMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createEmailChangeResend>>,
+        TError,
+        CreateEmailChangeResendMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateEmailChangeResendMutationOptions(options), queryClient);
+    }
+
+/**
+ * Change the Email with the link from the verification mail; every device signs out.
+ *
+ * Needs no sign-in. Answers 204 with no body; this device's sign-in cookies are cleared
+ * only when it was signed in as the account whose Email changed.
+ * @summary Create Email Change Verification
+ */
+export const createEmailChangeVerification = (
+    emailChangeVerificationRequest: BodyType<EmailChangeVerificationRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void>(
+      {url: `/api/v1/email-change-verifications`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: emailChangeVerificationRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateEmailChangeVerificationMutationKey = () => ['createEmailChangeVerification'] as const;
+
+export const getCreateEmailChangeVerificationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEmailChangeVerification>>, TError,CreateEmailChangeVerificationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createEmailChangeVerification>>, TError,CreateEmailChangeVerificationMutationVariables, TContext> => {
+
+const mutationKey = getCreateEmailChangeVerificationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createEmailChangeVerification>>, CreateEmailChangeVerificationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createEmailChangeVerification(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateEmailChangeVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof createEmailChangeVerification>>>
+    export type CreateEmailChangeVerificationMutationBody = BodyType<EmailChangeVerificationRequest>
+    export type CreateEmailChangeVerificationMutationError = ErrorType<ErrorResponse>
+    export type CreateEmailChangeVerificationMutationVariables = {data: BodyType<EmailChangeVerificationRequest>}
+
+    /**
+ * Change the Email with the link from the verification mail; every device signs out.
+ *
+ * Needs no sign-in. Answers 204 with no body; this device's sign-in cookies are cleared
+ * only when it was signed in as the account whose Email changed.
+ * @summary Create Email Change Verification
+ */
+export const useCreateEmailChangeVerification = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEmailChangeVerification>>, TError,CreateEmailChangeVerificationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createEmailChangeVerification>>,
+        TError,
+        CreateEmailChangeVerificationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateEmailChangeVerificationMutationOptions(options), queryClient);
+    }
+
+/**
+ * Ask to change the caller's Email and mail a verification link to the new one.
+ *
+ * Asks for the current password when the account has one. The Email changes only when
+ * the link is used; until then the caller signs in with the current one.
+ * @summary Create Email Change
+ */
+export const createEmailChange = (
+    emailChangeRequest: BodyType<EmailChangeRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<PendingEmailChangeDataResponse>(
+      {url: `/api/v1/email-changes`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: emailChangeRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateEmailChangeMutationKey = () => ['createEmailChange'] as const;
+
+export const getCreateEmailChangeMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEmailChange>>, TError,CreateEmailChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createEmailChange>>, TError,CreateEmailChangeMutationVariables, TContext> => {
+
+const mutationKey = getCreateEmailChangeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createEmailChange>>, CreateEmailChangeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createEmailChange(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateEmailChangeMutationResult = NonNullable<Awaited<ReturnType<typeof createEmailChange>>>
+    export type CreateEmailChangeMutationBody = BodyType<EmailChangeRequest>
+    export type CreateEmailChangeMutationError = ErrorType<ErrorResponse>
+    export type CreateEmailChangeMutationVariables = {data: BodyType<EmailChangeRequest>}
+
+    /**
+ * Ask to change the caller's Email and mail a verification link to the new one.
+ *
+ * Asks for the current password when the account has one. The Email changes only when
+ * the link is used; until then the caller signs in with the current one.
+ * @summary Create Email Change
+ */
+export const useCreateEmailChange = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEmailChange>>, TError,CreateEmailChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createEmailChange>>,
+        TError,
+        CreateEmailChangeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateEmailChangeMutationOptions(options), queryClient);
+    }
 
 /**
  * Start Google sign-in: return Google's authorisation URL for a full-page navigation.

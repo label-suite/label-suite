@@ -186,6 +186,33 @@ describe("the background-work setting in the resolved config", () => {
   });
 });
 
+describe("the Redis setting in the resolved config", () => {
+  // Built from pieces: this file is scanned for hosts and ports outside the config.
+  const CLOSED_PORT_REDIS = `redis://${LOOPBACK}${[":", "1"].join("")}`;
+  const backendEnv = (/** @type {ReturnType<typeof resolveConfig>} */ config) =>
+    config.webServer?.find((server) => server.name === "backend")?.env;
+
+  it("starts the backend with a closed-port Redis address", () => {
+    const config = resolveConfig({}, ["E2E_TARGET", "REDIS_URL"]);
+    assert.equal(backendEnv(config)?.REDIS_URL, CLOSED_PORT_REDIS);
+  });
+
+  it("does not let the surrounding environment or the root .env override it", () => {
+    const elsewhere = `redis://redis.example.test${[":", "6379"].join("")}`;
+    const config = resolveConfig({ REDIS_URL: elsewhere }, ["E2E_TARGET"]);
+    assert.equal(backendEnv(config)?.REDIS_URL, CLOSED_PORT_REDIS);
+  });
+
+  it("starts no server, so passes no Redis address, when targeting compose", () => {
+    const config = resolveConfig({
+      E2E_TARGET: "compose",
+      E2E_BASE_URL: "http://example.test",
+    });
+    assert.equal(config.webServer, undefined);
+    assert.ok(!JSON.stringify(config).includes("REDIS_URL"));
+  });
+});
+
 describe("the mail and Google settings in the resolved config", () => {
   /** @param {ReturnType<typeof resolveConfig>} config */
   const server = (config, /** @type {string} */ name) =>
