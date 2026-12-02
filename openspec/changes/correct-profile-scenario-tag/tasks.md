@@ -2,7 +2,7 @@
 
 ## 1. 校正個人設定讀取案例的驗收標記
 
-- [ ] 1.1 依 `design.md`，從 `frontend/src/app/profile-page.test.tsx` 的「載入時平台沒有回應」標題移除一處 `[01-04-S59] ` 前綴。保留原測試名稱其餘文字、設定及讀取失敗、重試、恢復的斷言，完成下列驗證。[@frontend-developer]
+- [x] 1.1 依 `design.md`，從 `frontend/src/app/profile-page.test.tsx` 的「載入時平台沒有回應」標題移除一處 `[01-04-S59] ` 前綴。保留原測試名稱其餘文字、設定及讀取失敗、重試、恢復的斷言，完成下列驗證。[@frontend-developer]
 
   - 修改前後各從 repo 根目錄執行 `node --input-type=module -e 'import { scanTestTags } from "./scripts/check-scenario-coverage.mjs"; console.log(JSON.stringify(scanTestTags(process.cwd())))'` 並保存結果。逐筆比對 `hits` 和 `malformed`，唯一差異須為上述路徑的一筆 S59 命中。其餘四筆命中仍是個人資料一筆、密碼兩筆、通知一筆。
   - 跑 `node scripts/check-scenario-coverage.mjs --check-input`。保存修改前後的 `node scripts/check-scenario-coverage.mjs --offline --page 01-04 --json`，比對輸出一致，且 S59 為 `covered`、位置為 `frontend/src`。
