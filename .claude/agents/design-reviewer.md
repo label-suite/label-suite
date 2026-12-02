@@ -45,6 +45,7 @@ model: opus
 - [ ] 每個 Scenario 用到的端點都在 contract 中；contract 中每個端點都有 Scenario 覆蓋
 - [ ] 每個端點有權限、錯誤碼、遮蔽欄位說明；operationId 唯一
 - [ ] api-contract 每個端點都標了 tag，且等於所屬模組目錄名（[api-agent-rules A1 §OpenAPI tag](../../docs/development/rules/api-agent-rules.mdx#openapi-tag)）
+- [ ] API 契約與範例中的 `message`、`Content-Language` 及無內容回應符合 [api-agent-rules A8](../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。
 - [ ] system-design 的 Sequence Diagram 與 contract 一致（路徑、欄位、錯誤）
 - [ ] ui-design 的每個資料區塊都對得到 contract 的 operationId，四種狀態齊全
 - [ ] **UI 變更有「版面與控制項對照」**：每一列都能在瀏覽器驗證，並標明原型視圖（handoff manifest 的 view ID 或 Ready gate 核可的 artifact）；已核可例外都有引用依據

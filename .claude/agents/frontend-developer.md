@@ -39,7 +39,7 @@ model: opus
 - **token 完全不經前端**：access 與 refresh 都是 **httpOnly cookie**（`architecture.mdx` §認證與授權）。前端**不儲存、不讀取 token**，**不放 localStorage／sessionStorage**，也**不從可修改的 UI state 判斷權限**
 - 401 的處理：更新或清掉 session，並處理併發 refresh；**403 不重試**；看不到的資源後端回 404，前端不得據此推斷它存在
 - mutation 成功後依 `ui-design.md` 指定的查詢 invalidate
-- i18n 依 [api-agent-rules A8](../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)：UI 字串由前端提供，回應外層的 `message` 由後端依 `Accept-Language` 取字，**前端不重複翻譯後端訊息**
+- UI 字串由前端提供。依 [api-agent-rules A8](../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工) 送出 `Accept-Language`，直接顯示後端的錯誤 `message`，並使用符合契約的測試回應範例。
 
 ## 畫面狀態（每個資料區塊都要處理）
 
