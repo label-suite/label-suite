@@ -13,6 +13,10 @@ import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import {
+  getGetAuthOptionsQueryKey,
+  getGetCurrentProfileQueryKey,
+} from "@/api/generated/label-suite";
 import type { SessionUserData } from "@/api/generated/label-suite.schemas";
 import { clearWorkspaceTabs, dismissToast } from "@/features/app-shell";
 import { LANGUAGE_STORAGE_KEY, initI18n } from "@/lib/i18n";
@@ -250,6 +254,37 @@ describe("資料載入中顯示五個區塊的骨架", () => {
     const skeleton = await screen.findByTestId("profile-skeleton");
     expect(within(skeleton).getAllByTestId("profile-skeleton-card")).toHaveLength(5);
   });
+
+  it("keeps the page skeleton until the first preferences read answers", async () => {
+    const client = createQueryClient();
+    let release: () => void = () => undefined;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get(NOTIFICATION_PREFERENCES_URL, async () => {
+        await pending;
+        return HttpResponse.json(preferencesBody());
+      }),
+    );
+
+    try {
+      openAt(PROFILE_PATH, client);
+      await waitFor(() => {
+        expect(client.getQueryState(getGetCurrentProfileQueryKey())?.status).toBe("success");
+        expect(client.getQueryState(getGetAuthOptionsQueryKey())?.status).toBe("success");
+      });
+
+      const skeleton = screen.getByTestId("profile-skeleton");
+      expect(within(skeleton).getAllByTestId("profile-skeleton-card")).toHaveLength(5);
+      expect(screen.queryByRole("region", { name: "個人資料" })).not.toBeInTheDocument();
+    } finally {
+      release();
+    }
+
+    expect(await screen.findByRole("region", { name: "個人資料" })).toBeInTheDocument();
+    expect(screen.queryByTestId("profile-skeleton")).not.toBeInTheDocument();
+  });
 });
 
 describe("讀取失敗的橫幅與重試", () => {
@@ -290,29 +325,79 @@ describe("讀取失敗的橫幅與重試", () => {
 });
 
 describe("通知偏好讀不到時只影響通知設定區塊", () => {
-  it("draws the other sections and a retry inside the notification section", async () => {
-    const user = userEvent.setup();
-    let failing = true;
-    server.use(
-      http.get(NOTIFICATION_PREFERENCES_URL, () =>
-        failing
-          ? profileErrorResponse("DATABASE_UNAVAILABLE", 503)
-          : HttpResponse.json(preferencesBody()),
-      ),
-    );
+  // Notification preferences spec: a local retry preserves the other forms' drafts.
+  it.each([200, 503])(
+    "keeps the profile draft during and after a retry returning %i",
+    async (status) => {
+      const user = userEvent.setup();
+      let release: () => void = () => undefined;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let requests = 0;
+      server.use(
+        http.get(NOTIFICATION_PREFERENCES_URL, async () => {
+          requests += 1;
+          if (requests === 1) return profileErrorResponse("DATABASE_UNAVAILABLE", 503);
 
-    openAt(PROFILE_PATH);
+          await pending;
+          return status === 200
+            ? HttpResponse.json(preferencesBody())
+            : profileErrorResponse("DATABASE_UNAVAILABLE", 503);
+        }),
+      );
 
-    const notifications = await screen.findByRole("region", { name: "通知設定" });
-    expect(screen.getByRole("region", { name: "個人資料" })).toBeInTheDocument();
-    expect(within(notifications).getByRole("alert")).toHaveTextContent(UNAVAILABLE);
-    expect(within(notifications).queryByRole("switch")).not.toBeInTheDocument();
+      const draft = "LINE: demo-contact";
+      const addition = " (updated)";
+      openAt(PROFILE_PATH);
 
-    failing = false;
-    await user.click(within(notifications).getByRole("button", { name: "重試" }));
+      const notifications = within(await screen.findByRole("region", { name: "通知設定" }));
+      expect(notifications.getByRole("alert")).toHaveTextContent(UNAVAILABLE);
+      expect(notifications.getByText("為每個事件選擇接收通知的方式")).toBeInTheDocument();
+      expect(notifications.queryByRole("switch")).not.toBeInTheDocument();
+      expect(notifications.queryByRole("button", { name: "儲存設定" })).not.toBeInTheDocument();
+      await user.type(screen.getByRole("textbox", { name: "聯絡方式" }), draft);
 
-    expect(await within(notifications).findAllByRole("switch")).toHaveLength(12);
-  });
+      try {
+        await user.click(notifications.getByRole("button", { name: "重試" }));
+        const busy = await waitFor(() => {
+          const section = screen.getByRole("region", { name: "通知設定" });
+          const pendingRows = section.querySelector('[aria-busy="true"]');
+          expect(pendingRows).toBeInTheDocument();
+          return pendingRows;
+        });
+
+        expect(busy?.querySelectorAll('[data-slot="skeleton"][aria-hidden="true"]')).toHaveLength(
+          6,
+        );
+        expect(screen.queryByTestId("profile-skeleton")).not.toBeInTheDocument();
+        expect(notifications.getByText("為每個事件選擇接收通知的方式")).toBeInTheDocument();
+        expect(notifications.queryByRole("alert")).not.toBeInTheDocument();
+        expect(notifications.queryByRole("button")).not.toBeInTheDocument();
+        expect(notifications.queryByRole("switch")).not.toBeInTheDocument();
+
+        const contact = screen.getByRole("textbox", { name: "聯絡方式" });
+        expect(contact).toHaveValue(draft);
+        await user.type(contact, addition);
+        expect(contact).toHaveValue(draft + addition);
+      } finally {
+        release();
+      }
+
+      if (status === 200) {
+        expect(await notifications.findAllByRole("rowheader")).toHaveLength(6);
+        expect(notifications.getAllByRole("switch")).toHaveLength(12);
+        expect(notifications.getByRole("button", { name: "儲存設定" })).toBeEnabled();
+        expect(notifications.getAllByRole("button")).toHaveLength(1);
+      } else {
+        expect(await notifications.findByRole("alert")).toHaveTextContent(UNAVAILABLE);
+        expect(notifications.getByRole("button", { name: "重試" })).toBeEnabled();
+        expect(notifications.queryByRole("switch")).not.toBeInTheDocument();
+      }
+      expect(notifications.queryByRole("link")).not.toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "聯絡方式" })).toHaveValue(draft + addition);
+    },
+  );
 });
 
 describe("從 Google 回程頁回到個人設定", () => {

@@ -85,7 +85,9 @@ export function useProfileData(): ProfileDataState {
       },
     };
   }
-  if (profile.data === undefined || preferences.isPending || options.isPending) {
+  // A retry without cached data is pending again, but its first read already settled.
+  const preferencesLoadingInitially = preferences.isPending && !preferences.isFetched;
+  if (profile.data === undefined || preferencesLoadingInitially || options.isPending) {
     return { status: "loading" };
   }
   return {
