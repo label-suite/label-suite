@@ -197,8 +197,8 @@ tags: [adr, task-config, answer-isolation, security]
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-11-26 | `sequence_tagging` 與 `entity_recognition` 都保留：前者是不重疊的整段切分，後者是可重疊、可帶極性的片段挑選（[D3](#d3-序列標記用半開字元-offset-span)） | —（兩者的差別原本沒有記錄） | [#686](https://github.com/label-suite/label-suite/issues/686) |
 | 2026-11-19 | 任務類型由設定決定，核心不寫任務專屬邏輯（[D1](#d1-任務類型由設定決定核心不寫任務專屬邏輯)） | —（沿用個人 repo ADR-010 的原則） | [#452](https://github.com/label-suite/label-suite/issues/452) |
 | 2026-11-19 | 任務設定用 `input_type` 加 `outputs[]` 組合（[D2](#d2-任務設定用-input_type-加-outputs-組合)） | 個人 repo ADR-010 的固定 `task.type` enum 與 schema | [#452](https://github.com/label-suite/label-suite/issues/452) |
 | 2026-11-19 | 序列標記用半開字元 offset span（[D3](#d3-序列標記用半開字元-offset-span)） | 個人 repo ADR-031 的 token 對齊標籤與 tokenization 契約；個人 repo ADR-029 的 `sequence_tagging` 列 | [#452](https://github.com/label-suite/label-suite/issues/452) |
 | 2026-11-19 | 答案隔離涵蓋標記員能到達的每個出口，分四道（[D4](#d4-答案隔離涵蓋標記員能到達的每個出口)） | —（沿用個人 repo ADR-005、007、037、038） | [#452](https://github.com/label-suite/label-suite/issues/452) |
-| 2026-11-26 | `sequence_tagging` 與 `entity_recognition` 都保留：前者是不重疊的整段切分，後者是可重疊、可帶極性的片段挑選（[D3](#d3-序列標記用半開字元-offset-span)） | —（兩者的差別原本沒有記錄） | [#686](https://github.com/label-suite/label-suite/issues/686) |

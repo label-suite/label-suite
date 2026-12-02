@@ -355,11 +355,11 @@ Label Suite 要以開源方式開發，而個人倉庫已經累積了論文、�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-11-20 | 後端用 uv、前端用 pnpm 的理由寫進本 repo 的 ADR（[D6](#d6-後端用-uv前端用-pnpm)） | —（原本只有 `AGENTS.md` 的 Hard Rule 3 與 `architecture.mdx` 效力表的一句「沿用」，理由沒有落點） | [#512](https://github.com/label-suite/label-suite/issues/512) |
+| 2026-11-20 | 開源開發放在組織的新倉庫，規格正典留在本 repo（[D7](#d7-開源開發放在組織的新倉庫)） | 個人 repo ADR-036 的「規格正典留在個人倉庫」那一半 | [#512](https://github.com/label-suite/label-suite/issues/512) |
 | 2026-11-19 | 採用九份產物的 `label-suite-sdd` schema，不分階段導入；文件、工具類的小 change 保留 `spec-driven` 逃生門（[D1](#d1-完整九份產物流程一次導入)） | 本專案原用的 `spec-driven`；個人 repo ADR-033 不做每個 change 的 SA、SD、UI-UX 文件 | [#448](https://github.com/label-suite/label-suite/issues/448) |
 | 2026-11-19 | 人工停點只留兩個，驗收移到 apply 的最後（[D2](#d2-人工停點只留一個)） | 原流程在 propose、apply、archive 三個階段各停一次、歸檔前才驗收 | [#448](https://github.com/label-suite/label-suite/issues/448) |
 | 2026-11-19 | 授權放在專案自有的 `/sdd` 指令，不放 `config.yaml` 或 skill（[D3](#d3-授權放在專案自有的指令)） | — | [#448](https://github.com/label-suite/label-suite/issues/448) |
 | 2026-11-19 | 規劃、實作、審查與驗收由不同角色負責，主 agent 只派工（[D4](#d4-規劃實作審查與驗收由不同角色負責)） | 個人 repo ADR-017 的 Planner、Generator、Evaluator 三層 | [#448](https://github.com/label-suite/label-suite/issues/448) |
 | 2026-11-19 | issue 狀態只記在組織層專案板的 `Status` 欄（[D5](#d5-狀態只記在組織層專案板)） | 個人 repo ADR-027 的 repo 層專案與十格 Status，以及 `specs/STATUS.md` | [#448](https://github.com/label-suite/label-suite/issues/448) |
 | 2026-11-19 | 人工停點只留一個，驗收由 `acceptance-verifier` 判定，`ops` 在合併之前歸檔（[D2](#d2-人工停點只留一個)） | 同日稍早的「人工停點只留兩個」：apply 完成後由維護者親自驗收才歸檔 | [#464](https://github.com/label-suite/label-suite/issues/464) |
-| 2026-11-20 | 後端用 uv、前端用 pnpm 的理由寫進本 repo 的 ADR（[D6](#d6-後端用-uv前端用-pnpm)） | —（原本只有 `AGENTS.md` 的 Hard Rule 3 與 `architecture.mdx` 效力表的一句「沿用」，理由沒有落點） | [#512](https://github.com/label-suite/label-suite/issues/512) |
-| 2026-11-20 | 開源開發放在組織的新倉庫，規格正典留在本 repo（[D7](#d7-開源開發放在組織的新倉庫)） | 個人 repo ADR-036 的「規格正典留在個人倉庫」那一半 | [#512](https://github.com/label-suite/label-suite/issues/512) |

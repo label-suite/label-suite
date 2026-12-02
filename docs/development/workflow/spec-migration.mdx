@@ -619,24 +619,24 @@ ENOENT: no such file or directory, rename
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-11-16 | 文件 PR 可動那一頁**已生成的視覺化元件**（不限 `*-flow.tsx`）；新增第六類**設計系統 PR**（`design/system/`）（[§PR 的變更範圍](#pr-的變更範圍)） | 原本表格只收 `*-flow.tsx`，而 #355 的 `prd-site-map.tsx`、#378 的 `architecture-backend-layers.tsx` 都不是；`design/system/` 在這份文件裡原本出現 0 次，六類（當時五類）沒有一類收得了 #248 要產出的東西 | [#236](https://github.com/label-suite/label-suite/issues/236)、[#248](https://github.com/label-suite/label-suite/issues/248) |
-| 2026-11-04 | 搬移設計與十條跨頁決議 D1–D10、17 頁序列不並行等「作者自行決定」項（[§跨頁決議](#跨頁決議)、§本文件作者自行決定的事）；原標題寫「八條」，表內實有 D1–D10 | — | 維護者口頭裁定 |
-| 2026-11-04 | 07-01 的 Q1、Q3 由維護者拍板（頁面當時只留下日期） | — | 維護者口頭裁定 |
-| 2026-10-29 | 06-01 的 Q4、Q5、Q6 依據是維護者拍板 | 頁面寫成「舊編號 `006-Q2`／`Q3`／`Q4`」，看起來像來源條文編號 | [#203](https://github.com/label-suite/label-suite/issues/203) |
-| 2026-11-06 | 容器名詞一律用「輸出類型」，改規格這一側（327 處、11 個檔案），`design/prototype/` 不動，術語表 `term.output-type` 只改 `label`（§D3 的中文名稱） | 本文件與規格 07-01 原寫的「輸出型別」（畫面與全部舊來源 `spec.md` 寫的是「輸出類型」，兩個名字並存） | [#131](https://github.com/label-suite/label-suite/issues/131) |
-| 2026-11-08 | 規格 03-01 Q4 依術語表折回定案；07-01 Q6 同日獨立定案，整條移除側欄的類型沿用機制 | — | 規格 03-01、07-01 |
-| 2026-11-09 | 「已確認決議」的五種依據改成機械檢查（`check-specs.mjs`）（[§「已確認決議」的五種依據](#已確認決議的五種依據)） | 只靠人與獨立審查判斷依據 | [#90](https://github.com/label-suite/label-suite/issues/90) |
-| 2026-11-09 | 方法論理由（「規格只寫業務」）算第五種依據，只限範圍決定；06-01 的 Q1、Q2 由維護者兩句話結案，「依據待補」標記清零 | 06-01 的 Q1–Q8 當時沒有寫出依據（那一頁最早搬，那張表當時還不存在） | [#203](https://github.com/label-suite/label-suite/issues/203) |
-| 2026-11-09 | 18 頁搬移全部完成，新開的 PR 多半落在畫面修正 PR 與流程設定 PR（[§PR 的變更範圍](#pr-的變更範圍)） | — | — |
-| 2026-11-10 | 改畫面的卡片要先過 Ready 之前的 artifact 關卡，規則本體在 `AGENTS.md`（[§PR 的變更範圍](#pr-的變更範圍)） | — | `AGENTS.md` §Project Board and Dispatch |
-| 2026-11-10 | 文件 PR 可以帶連帶修到的 `AGENTS.md`／`CLAUDE.md`（[§PR 的變更範圍](#pr-的變更範圍)） | #221 補五類表時只給流程設定 PR 連帶條款、文件 PR 沒有，#224 一度掉在五類之間；#105 工作項 1 的結構決定了索引與被索引的文件必須同一張 PR 落地 | [#224](https://github.com/label-suite/label-suite/pull/224) |
-| 2026-11-11 | `.notecraft/plugins.json` 算文件 PR；`.notecraft/plugins/<id>/` 不算、另開相依套件 PR 先合併（[§PR 的變更範圍](#pr-的變更範圍)） | 原本 `plugins.json` 不在任何一類裡：五類表只收了 `.notecraft/components/` | [#246](https://github.com/label-suite/label-suite/pull/246)、[#245](https://github.com/label-suite/label-suite/pull/245) |
-| 2026-11-12 | 建置閘門第一次失敗的根因是同路徑併發，第二個 build 是 `serve` 的 watcher；對策是不同時 build，重跑規則留作保險（[§建置閘門要重跑確認](#建置閘門要重跑確認)） | 原判準「真的 MDX 錯誤會印出檔案與位置，#172 的形狀沒有檔案位置」：#172 有一種形狀印得出路徑 | [#172](https://github.com/label-suite/label-suite/issues/172) |
-| 2026-11-12 | 拿掉 CI 的重跑；#172 倉庫內的工作全部完成，另外六個檔（`notecraft-visualize.md`、`notecraft-writing.md`、兩份 `spec-writing/references/flow.md`、兩份 `content-visualize/SKILL.md`）不再把 watcher 與手動 build 並列 | `.github/workflows/ci.yml` 的 `docs-site` job 原寫 `… --rebuild \|\| … --rebuild`，依據是當時的實測數字 | [#172](https://github.com/label-suite/label-suite/issues/172) |
-| 2026-11-12 | 機械編輯的三條驗證陷阱記進本文件（[§機械編輯的驗證陷阱](#機械編輯的驗證陷阱)） | — | [#292](https://github.com/label-suite/label-suite/issues/292) |
-| 2026-11-15 | 閘 3 在三個條件同時成立時，`status` 卡住的 job 也算跑完（§合併閘第 3 條） | 只看 job 的 `status` 就判沒跑完 | [#188](https://github.com/label-suite/label-suite/issues/188)、[PR #312](https://github.com/label-suite/label-suite/pull/312) |
-| 2026-11-19 | 正文只留搬移結束後仍沿用的規則；搬移期間的 D1–D10、單頁搬移通則與來源對照收進附錄，「已確認決議」的五種依據升為正文一節（[§「已確認決議」的五種依據](#已確認決議的五種依據)） | 搬移規則與現行 PR／CI 規則混排在同一份、正文前半都是搬移時期的內容 | [#481](https://github.com/label-suite/label-suite/issues/481) |
+| 2026-11-29 | Ready gate 改為先比對規格與 prototype，只有落差才畫 artifact 給維護者看（[§PR 的變更範圍](#pr-的變更範圍)） | 取代 2026-11-10 那列「每張改畫面的卡片都要畫 artifact」的關卡 | [#843](https://github.com/label-suite/label-suite/issues/843) |
 | 2026-11-20 | 文件 PR 可以同時動 `design/system/`，限兩種（修掉被打成假的斷言、把本次決議記成該頁的狀態註記），每一處都要在 PR body 列出並寫明是哪一種；反過來不成立（[§PR 的變更範圍](#pr-的變更範圍)） | 六類表只給 `AGENTS.md`／`CLAUDE.md` 連帶條款，`design/system/` 不在文件 PR 的清單裡，#472 一度掉在文件 PR 與設計系統 PR 之間 | 維護者口頭裁定（記錄於 [#496](https://github.com/label-suite/label-suite/issues/496)），判例 [#472](https://github.com/label-suite/label-suite/pull/472) |
 | 2026-11-20 | `.claude/settings.json` 的接線與 `.codex/` 算流程設定 PR 的連帶路徑，每一處都要在 PR body 列出並寫明服務的目的；兩份註冊必須同一張 PR 落地（[§PR 的變更範圍](#pr-的變更範圍)） | 六類表的 `.claude/` 只列 `agents/`、`skills/`、`commands/`，`.codex/` 在六類表出現 0 次，#111 的兩份 hook 註冊設定兩類都收不了 | 維護者裁定（記錄於 [#111](https://github.com/label-suite/label-suite/issues/111)） |
 | 2026-11-20 | 六類表新增**程式 PR**：`backend/`、`frontend/`、`e2e/`，連帶 `openspec/changes/<change>/` 與 `openspec/specs/`（[§PR 的變更範圍](#pr-的變更範圍)） | 六類表裡 `backend/`、`frontend/`、`e2e/` 出現 0 次，所以 `issue-dispatch` 收產品程式碼之後，合併閘的逐檔比對沒有可比的清單 | 維護者裁定，記錄於 [#525](https://github.com/label-suite/label-suite/issues/525) |
-| 2026-11-29 | Ready gate 改為先比對規格與 prototype，只有落差才畫 artifact 給維護者看（[§PR 的變更範圍](#pr-的變更範圍)） | 取代 2026-11-10 那列「每張改畫面的卡片都要畫 artifact」的關卡 | [#843](https://github.com/label-suite/label-suite/issues/843) |
+| 2026-11-19 | 正文只留搬移結束後仍沿用的規則；搬移期間的 D1–D10、單頁搬移通則與來源對照收進附錄，「已確認決議」的五種依據升為正文一節（[§「已確認決議」的五種依據](#已確認決議的五種依據)） | 搬移規則與現行 PR／CI 規則混排在同一份、正文前半都是搬移時期的內容 | [#481](https://github.com/label-suite/label-suite/issues/481) |
+| 2026-11-16 | 文件 PR 可動那一頁**已生成的視覺化元件**（不限 `*-flow.tsx`）；新增第六類**設計系統 PR**（`design/system/`）（[§PR 的變更範圍](#pr-的變更範圍)） | 原本表格只收 `*-flow.tsx`，而 #355 的 `prd-site-map.tsx`、#378 的 `architecture-backend-layers.tsx` 都不是；`design/system/` 在這份文件裡原本出現 0 次，六類（當時五類）沒有一類收得了 #248 要產出的東西 | [#236](https://github.com/label-suite/label-suite/issues/236)、[#248](https://github.com/label-suite/label-suite/issues/248) |
+| 2026-11-15 | 閘 3 在三個條件同時成立時，`status` 卡住的 job 也算跑完（§合併閘第 3 條） | 只看 job 的 `status` 就判沒跑完 | [#188](https://github.com/label-suite/label-suite/issues/188)、[PR #312](https://github.com/label-suite/label-suite/pull/312) |
+| 2026-11-12 | 建置閘門第一次失敗的根因是同路徑併發，第二個 build 是 `serve` 的 watcher；對策是不同時 build，重跑規則留作保險（[§建置閘門要重跑確認](#建置閘門要重跑確認)） | 原判準「真的 MDX 錯誤會印出檔案與位置，#172 的形狀沒有檔案位置」：#172 有一種形狀印得出路徑 | [#172](https://github.com/label-suite/label-suite/issues/172) |
+| 2026-11-12 | 拿掉 CI 的重跑；#172 倉庫內的工作全部完成，另外六個檔（`notecraft-visualize.md`、`notecraft-writing.md`、兩份 `spec-writing/references/flow.md`、兩份 `content-visualize/SKILL.md`）不再把 watcher 與手動 build 並列 | `.github/workflows/ci.yml` 的 `docs-site` job 原寫 `… --rebuild \|\| … --rebuild`，依據是當時的實測數字 | [#172](https://github.com/label-suite/label-suite/issues/172) |
+| 2026-11-12 | 機械編輯的三條驗證陷阱記進本文件（[§機械編輯的驗證陷阱](#機械編輯的驗證陷阱)） | — | [#292](https://github.com/label-suite/label-suite/issues/292) |
+| 2026-11-11 | `.notecraft/plugins.json` 算文件 PR；`.notecraft/plugins/<id>/` 不算、另開相依套件 PR 先合併（[§PR 的變更範圍](#pr-的變更範圍)） | 原本 `plugins.json` 不在任何一類裡：五類表只收了 `.notecraft/components/` | [#246](https://github.com/label-suite/label-suite/pull/246)、[#245](https://github.com/label-suite/label-suite/pull/245) |
+| 2026-11-10 | 改畫面的卡片要先過 Ready 之前的 artifact 關卡，規則本體在 `AGENTS.md`（[§PR 的變更範圍](#pr-的變更範圍)） | — | `AGENTS.md` §Project Board and Dispatch |
+| 2026-11-10 | 文件 PR 可以帶連帶修到的 `AGENTS.md`／`CLAUDE.md`（[§PR 的變更範圍](#pr-的變更範圍)） | #221 補五類表時只給流程設定 PR 連帶條款、文件 PR 沒有，#224 一度掉在五類之間；#105 工作項 1 的結構決定了索引與被索引的文件必須同一張 PR 落地 | [#224](https://github.com/label-suite/label-suite/pull/224) |
+| 2026-11-09 | 「已確認決議」的五種依據改成機械檢查（`check-specs.mjs`）（[§「已確認決議」的五種依據](#已確認決議的五種依據)） | 只靠人與獨立審查判斷依據 | [#90](https://github.com/label-suite/label-suite/issues/90) |
+| 2026-11-09 | 方法論理由（「規格只寫業務」）算第五種依據，只限範圍決定；06-01 的 Q1、Q2 由維護者兩句話結案，「依據待補」標記清零 | 06-01 的 Q1–Q8 當時沒有寫出依據（那一頁最早搬，那張表當時還不存在） | [#203](https://github.com/label-suite/label-suite/issues/203) |
+| 2026-11-09 | 18 頁搬移全部完成，新開的 PR 多半落在畫面修正 PR 與流程設定 PR（[§PR 的變更範圍](#pr-的變更範圍)） | — | — |
+| 2026-11-08 | 規格 03-01 Q4 依術語表折回定案；07-01 Q6 同日獨立定案，整條移除側欄的類型沿用機制 | — | 規格 03-01、07-01 |
+| 2026-11-06 | 容器名詞一律用「輸出類型」，改規格這一側（327 處、11 個檔案），`design/prototype/` 不動，術語表 `term.output-type` 只改 `label`（§D3 的中文名稱） | 本文件與規格 07-01 原寫的「輸出型別」（畫面與全部舊來源 `spec.md` 寫的是「輸出類型」，兩個名字並存） | [#131](https://github.com/label-suite/label-suite/issues/131) |
+| 2026-11-04 | 搬移設計與十條跨頁決議 D1–D10、17 頁序列不並行等「作者自行決定」項（[§跨頁決議](#跨頁決議)、§本文件作者自行決定的事）；原標題寫「八條」，表內實有 D1–D10 | — | 維護者口頭裁定 |
+| 2026-11-04 | 07-01 的 Q1、Q3 由維護者拍板（頁面當時只留下日期） | — | 維護者口頭裁定 |
+| 2026-10-29 | 06-01 的 Q4、Q5、Q6 依據是維護者拍板 | 頁面寫成「舊編號 `006-Q2`／`Q3`／`Q4`」，看起來像來源條文編號 | [#203](https://github.com/label-suite/label-suite/issues/203) |
