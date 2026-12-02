@@ -71,6 +71,7 @@ model: opus
 - **模組（tag）**——每個端點標一個，值等於所屬 `backend/app/modules/` 目錄名（例 `account`、`task`；[api-agent-rules A1 §OpenAPI tag](../../docs/development/rules/api-agent-rules.mdx#openapi-tag)）
 - path／query／body 欄位：名稱、型別、必填、驗證規則、未知欄位的政策、範例
 - response 的欄位與型別（JSON 上的型別，例如大整數 id 以字串回傳）；列表端點的分頁契約（上限、排序穩定性、空頁）
+- 回應語言與 `Content-Language` 引用 [api-agent-rules A8](../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工) 的共用規則，response 範例須與該規則一致。
 - 錯誤碼：HTTP status 與觸發條件。**看不到的資源回 404，不得用 403 洩漏它存在**；訊息不得回傳內部識別碼或堆疊
 - 需要的系統角色與任務成員身分，以及**各角色下會被遮蔽的欄位與遮蔽後的值**
 - **測試集答案隔離**：標記員能到達的端點，回應裡不得有標準答案或測試集辨識資訊——逐個端點寫出這一欄，沒有風險就寫「無」

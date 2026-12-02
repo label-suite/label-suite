@@ -468,22 +468,22 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 
 | 限制 | 對選擇的影響 |
 | :--- | :--- |
-| 支援 `zh-TW`（預設 fallback）與 `en` | 兩類字串都要能切語言，不能只做一邊 |
+| 支援 `zh-TW` 與 `en` | UI 文案與使用者需要讀懂的錯誤都支援語言切換。 |
 | 後端的商業邏輯錯誤無法在建置時全部預知 | 前端沒辦法靠比對錯誤字串挑出對應的 key |
 | 後端不該知道 UI 文案 | 讓後端決定所有字串會把關注點放錯層 |
-| 後端只回英文會讓 `zh-TW` 的使用者體驗壞掉 | 後端那一層不能不做 |
+| 使用者需要用介面語言理解錯誤 | 後端提供可本地化的錯誤文案。 |
 
 ### 考慮過的選項
 
 | 選項 | 好處 | 代價 | 結論 |
 | :--- | :--- | :--- | :--- |
-| A 兩層：前端管 UI 字串，後端依 `Accept-Language` 管回應訊息 | 界線乾淨，各層只管自己渲染的東西 | 兩邊的語系資料各自獨立更新 | 採用 |
+| A 兩層：前端管 UI 字串，後端依 `Accept-Language` 管錯誤訊息 | 界線乾淨，各層只管自己渲染的東西 | 兩邊的語系資料各自獨立更新 | 採用 |
 | B 只在前端做：後端一律回英文，前端再對照到語系 key | 字串集中在一處 | 前端得比對後端的錯誤字串，很脆弱；而後端的商業邏輯錯誤無法在建置時全部預知 | 不採用 |
 | C 只在後端做：連 UI 文案都由後端決定語言 | 字串集中在一處 | 後端必須知道 UI 文案，關注點分離錯誤 | 不採用 |
 
 ### 決定
 
-前端用 `react-i18next` 管它自己渲染的字串，依模組分 namespace，語系檔在 `frontend/src/locales/<lang>/<module>.json`；後端讀 `Accept-Language` 決定回應訊息的語言，字串放 `app/i18n/<lang>/`。前端把後端回來的訊息當成**已經本地化的不透明字串**直接顯示，不再翻譯或對照 key。規則本體見 [api-agent-rules 的 A8](../rules/api-agent-rules.mdx#a8-i18n-的兩層分工)，做法見 [architecture.mdx 的 §i18n 兩層](../architecture.mdx#i18n-兩層)。
+前端用 `react-i18next` 管 UI 字串，依模組分 namespace，語系檔在 `frontend/src/locales/<lang>/<module>.json`。API 成功訊息固定為英文，後端依 `Accept-Language` 從 `app/i18n/<lang>/` 選出錯誤文案。前端直接顯示後端錯誤訊息。規則見 [api-agent-rules 的 A8](../rules/api-agent-rules.mdx#a8-i18n-的兩層分工)，做法見 [architecture.mdx 的 §i18n 兩層](../architecture.mdx#i18n-兩層)。
 
 ### 後果
 
@@ -497,7 +497,7 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 **變困難**
 
 - 後端開發者得記得把字串放進 `app/i18n/`，不能內嵌在商業邏輯裡
-- 前端的 HTTP 邊界要讀當前的 `react-i18next` 語言並逐次送 `Accept-Language`；靠瀏覽器自帶的 header 會讓 UI 語言與後端訊息的語言對不上
+- 前端的 HTTP 邊界要讀當前的 `react-i18next` 語言並逐次送 `Accept-Language`；瀏覽器自帶的 header 可能與介面語言不同
 - 後端 i18n 的整合測試要對關鍵錯誤路徑斷言兩種語言的訊息
 
 ### 什麼情況要重新討論
@@ -719,6 +719,7 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-02 | 將成功訊息固定英文，錯誤依請求語言協商（[D11](#d11-i18n-分前端與後端兩層)） | 成功與錯誤共用語言協商 | [#910](https://github.com/label-suite/label-suite/issues/910) |
 | 2026-11-30 | 第二個有 task 的共用基礎建設 `app/scheduler/` 沿用 `include` 登記，做法仍適用：task 由 `app/worker.py` 的 `TASK_MODULES` 帶入，`app.core.celery_app` 仍不 import 任何 task。不同的是 `app/scheduler/` 不是入口套件，而是列在每條入口契約 `source_modules` 裡的非入口套件，另有契約 `Scheduler entry does not import modules`；D15 的落點因此改寫成「它自己的頂層套件」，入口套件與非入口套件兩種都可以（[D15](#d15-共用基礎建設的-celery-task-落在它自己的頂層套件)） | D15 只寫「落在它的入口套件」（「什麼情況要重新討論」第 1 條已觸發） | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler design D3、system-design T5 |
 | 2026-11-29 | 申請重設密碼以 FastAPI `BackgroundTasks` 在回應送出之後發布一次 `.delay()`；寄送、重試與逾時仍全由 Celery 處理。[D8](#d8-非同步任務用-celery-加-redis) 不採用候選 D 的理由不受影響，因為 `BackgroundTasks` 只延後發布、不執行任務本體 | —（D8 原本沒有寫發布的時機） | [#724](https://github.com/label-suite/label-suite/issues/724)；reset-password clarification Q8 |
 | 2026-11-28 | 共用基礎建設的 Celery task 落在它的入口套件，寄信的 `send_mail` 在 `app/mail/tasks.py`（[D15](#d15-共用基礎建設的-celery-task-落在它自己的頂層套件)） | B3、B9 的適用路徑只寫 `app/modules/<module>/` | [#756](https://github.com/label-suite/label-suite/issues/756)；email-celery-worker clarification Q8 |

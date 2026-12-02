@@ -27,7 +27,7 @@ updatedAt: '2026-11-29'
 | OpenAPI tag | 一個後端模組一個 tag，名稱等於 `backend/app/modules/` 下的目錄名；在 `create_app` 掛載 router 時帶上 | [A1](#openapi-tag) |
 | 前端型別與 client 生成 | **Orval**，由後端匯出的 `openapi.json` 產生到 `frontend/src/api/generated/` | A5 |
 | Bruno | 可選的手動工具，沒有 pre-PR 關卡；唯一的契約真相是 `api-contract.md` 加 `openapi.json` | A4 |
-| i18n | 兩層；前端只負責 UI 字串，後端 `message` 由後端依 `Accept-Language` 解析 | A8 |
+| i18n | 前端管理 UI 字串，後端管理 API 訊息 | [A8](#a8-i18n-的兩層分工) |
 
 ## 規範
 
@@ -218,20 +218,22 @@ tag 只是文件的描述性欄位，不參與 operationId 的計算，也不用
 
 ### A8 i18n 的兩層分工
 
-前端只負責 UI 字串，外層的 `message` 由後端依 `Accept-Language` 解析成已本地化的字串，前端當不透明字串直接顯示。
+前端管理 UI 字串，後端透過共用回應機制提供固定英文的成功訊息和依請求語言選擇的錯誤訊息。
 
 | | |
 | :--- | :--- |
 | **適用路徑** | 後端的 i18n 字串與 exception handler、前端的語系檔與錯誤顯示 |
-| **禁止** | 前端把後端的 `message` 再翻譯一次或對照 key；語系檔放後端 `message` 的副本；後端在商業邏輯內嵌人看得懂的訊息字面值；**`message` 回傳 i18n key 本身或原始英文字面值**；前端不送 `Accept-Language` 而自己決定語言 |
-| **正例** | 前端送 `Accept-Language`（由 A6 那一層統一加），把 `message` 當成**已經本地化的不透明字串**直接顯示；後端解析 q-value、`*` 通配、`q=0` 拒絕，fallback 到 `zh-TW`，全部被拒時回 `406` |
+| **禁止** | 前端重新翻譯後端的錯誤 `message`、比對訊息文字或在語系檔複製後端文案。後端商業邏輯硬寫人讀訊息，或直接回傳 i18n key 與未查目錄的錯誤文案。 |
+| **成功回應** | JSON 成功外層的 `message` 固定為 `Success`，`Content-Language` 為 `en`。`204` 沒有 body。 |
+| **錯誤回應** | 依 `Accept-Language` 的 q 值由高到低選擇 `en` 或 `zh-TW` 的外層 `message`，`Content-Language` 標示實際選用的語言。標頭缺少或空白時預設 `en`。選中 `*` 時優先採用 `en`，略過 `q=0` 拒絕的語言。語言協商失敗時回 `406 NOT_ACCEPTABLE`，外層訊息固定為繁中，`Content-Language` 固定為 `zh-TW`。 |
+| **正例** | `GET /api/v1/current-profile` 在 `Accept-Language: zh-TW` 下成功仍回 `message: "Success"` 及 `Content-Language: en`。前端由 A6 的 HTTP 邊界送出目前的介面語言，直接顯示收到的錯誤文案，程式依錯誤碼判斷。 |
 
 :::note{title="A8 的反例、例外與檢查方式" collapsible}
 | | |
 | :--- | :--- |
 | **反例** | `t(error.message)`；在 `zh-TW/common.json` 放一份後端訊息；`raise HTTPException(400, "任務名稱重複")`（字面值寫在商業邏輯裡）；`message: "task.name.duplicate"`（回了 key，前端照「不透明字串直接顯示」會把 key 貼到畫面上） |
-| **例外** | `422` 的 `errors`（見 A7）；client 在沒有後端 body 時合成的診斷字串 |
-| **檢查方式** | **待建置**。後端可用整合測試斷言同一條錯誤在 `zh-TW` 與 `en` 下的 `message`；前端可 grep 語系檔裡有沒有後端訊息的副本 |
+| **例外** | `422` 的逐欄位 `errors[].message` 固定英文（見 A7）。client 在沒有後端 body 時自行合成診斷字串。 |
+| **檢查方式** | 以整合測試核對成功、明確指定語言及未指定語言時的 `message` 和 `Content-Language`，並涵蓋 `*`、協商失敗、逐欄位錯誤與無內容回應。前端檢查語系檔是否複製後端訊息。 |
 :::
 
 ### A9 server state 與快取
@@ -308,8 +310,8 @@ server state 只放 TanStack Query，query key 一律來自 Orval 產物匯出�
 | `api.md` §FastAPI Specifics 的「`APIRouter` 按模組分組」與 `response_model=` 必填 | **沿用** | 前者與 backend-agent-rules.mdx 的 B1 同向（模組內分層），後者成為 A2。這是 backend-agent-rules.mdx 殘餘風險點名的那一條 |
 | `backend.md` §i18n 的「訊息字串由後端擁有、不硬寫在 handler」 | **沿用** | 成為 A8。它的 `app/i18n/zh_TW/` 路徑已被模組內分層覆寫，解析長段屬實作規格 |
 | `backend.md` §i18n 的「`detail` 必須查 i18n key 後回**已解析的本地化文字**，不得是原始英文字面值或 key 本身」 | **沿用** | 成為 A8 的禁止。它與上一條合起來是 backend-agent-rules.mdx 殘餘風險交辦過來的「§i18n 的三條」的前兩條 |
-| `backend.md` §i18n 的「關鍵錯誤路徑的整合測試要斷言 `zh-TW` 與 `en` 兩種 `detail`」 | **沿用** | 成為 A8 的檢查方式（待建置）。這是那三條的第三條 |
-| ADR-026（i18n 兩層）與 [architecture.mdx](../architecture.mdx) §i18n 兩層 | **沿用** | 成為 A8；後端解析 q-value、`*` 通配、`q=0` 拒絕、fallback 到 `zh-TW`、全部被拒回 `406` |
+| `backend.md` §i18n 的「關鍵錯誤路徑的整合測試要斷言 `zh-TW` 與 `en` 兩種 `detail`」 | **沿用** | 成為 A8 的檢查方式。這是那三條的第三條 |
+| ADR-026（i18n 兩層）與 [architecture.mdx](../architecture.mdx) §i18n 兩層 | **部分沿用** | 語言協商及拒絕規則由 [A8](#a8-i18n-的兩層分工) 定義。 |
 | `frontend.md` §State management 的「TanStack Query 管所有 API／server state」 | **沿用** | 成為 A9（ADR-004）。同一節的「Zustand 存 auth token」已在 security-agent-rules.mdx 列為**不採用** |
 | `frontend.md` §Localization（命名空間、只管 UI 字串、**不要**放後端 `detail` 副本） | **沿用** | 成為 A8 |
 | 實作 `backend/app/schemas/common.py`（`AppBaseModel`、`ErrorResponse`／`ErrorDetail`、`PaginatedResponse[T]` 的七個欄位與衍生邏輯）；共用 base 的做法（FR-103） | **沿用原則** | 成為 A2、A3、A7。這份不是規則檔，是**真正跑過的程式**，比 `api.md` 的文字完整 |
@@ -369,6 +371,7 @@ server state 只放 TanStack Query，query key 一律來自 Orval 產物匯出�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-02 | 成功訊息固定英文，一般錯誤的預設語言為英文（[A8](#a8-i18n-的兩層分工)） | 成功與錯誤共用語言協商，預設繁中 | [#910](https://github.com/label-suite/label-suite/issues/910) |
 | 2026-11-29 | 成功碼清單加 `202`：請求已受理、在背景處理、回應不得確認建立了什麼；仍包 envelope、不帶 `Location`，正例 `createRegistration`（[A1](#a1-路由http-statusoperationid-與回應外層)） | 成功碼只有 `200`、`201`、`204` | `self-register` 的 clarification Q12 |
 | 2026-11-27 | 介面描述檔依後端模組分組：一個模組一個 tag、名稱等於模組目錄名、每個 operation 恰好一個，頂層宣告附英文說明，順序照規格章節且 `health` 最後；在 `create_app` 掛載時帶上，缺 tag、未宣告與空說明由測試擋、名稱由審查把關（[A1 §OpenAPI tag](#openapi-tag)） | —（原本沒有分組規則，所有 operation 落在 Swagger UI 的 `default`） | [#765](https://github.com/label-suite/label-suite/issues/765) |
 | 2026-11-20 | envelope 的欄位定為 `{ success, code, message, data, timestamp, traceId }`（[A1](#a1-路由http-statusoperationid-與回應外層)） | §待決 第 1 列「欄位未決」，以及附錄「不要照抄 NestJS 的 `ApiResponseDto` 形狀」那一列 | [#503](https://github.com/label-suite/label-suite/issues/503) |

@@ -61,6 +61,7 @@ model: opus
 - [ ] **端點授權與常駐文件一致**：實際放行的系統角色與任務成員身分、遮蔽的欄位（含答案）和 `endpoint-authorization.mdx` 那一列相同；不一致時記為缺陷
 - [ ] **看不到的資源回 404**，不是 403——確認沒有從 status 洩漏它存在
 - [ ] 驗證失敗、404、狀態不允許（409）的行為符合 Scenario
+- [ ] 涉及回應語言時，以真實 HTTP 驗證 `message` 和 `Content-Language` 符合 [api-agent-rules A8](../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工) 的語言案例及例外。
 - [ ] **測試集答案隔離（Hard Rule 6）**：以標記員身分打他能到達的**每一個**端點（含列表、詳情、輪詢結果、匯出、錯誤回應），斷言 payload 裡**沒有**標準答案或測試集辨識資訊。這一條是必驗項，不是加分項
 - [ ] **任務設定驅動（Hard Rule 5）**：確認這次的行為沒有綁死某一種任務類型——換一種 `input_type` 加 `outputs[]` 的組合，同一條路徑仍然走得通
 - [ ] 必要時直接查 DB 確認寫入與稽核事件（`audit_events` 是 append-only）的實際狀態

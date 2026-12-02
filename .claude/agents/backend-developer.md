@@ -45,7 +45,7 @@ model: opus
 - **掛 router 時指定模組 tag**（[api-agent-rules A1 §OpenAPI tag](../../docs/development/rules/api-agent-rules.mdx#openapi-tag)）：在 `create_app` 用 `include_router(tags=["<module>"])` 指定，值等於模組目錄名（例 `account`、`task`），在 `openapi_tags` 依規格章節位置加一筆英文說明，同時更新 tag 契約測試的順序與值
 - request 的 body／query／path 都要驗型別、範圍與未知欄位政策；response 明確建模，**敏感欄位不可先回前端再遮蔽**
 - **看不到的資源回 404**，不得用 403 洩漏它存在；錯誤訊息不得回傳內部識別碼或堆疊
-- i18n 依 [api-agent-rules A8](../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)：UI 字串由前端，回應外層的 `message` 由後端依 `Accept-Language` 取字
+- API 外層訊息及 `Content-Language` 走共用回應機制，依 [api-agent-rules A8](../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工) 實作與測試。UI 字串由前端提供。
 - 改到 Router 或 schema 之後，重新匯出 `openapi.json` 並確認與 `api-contract.md` 一致（指令由骨架 change 定義）
 
 ## 測試（`architecture.mdx` §測試分層）
