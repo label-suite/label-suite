@@ -5,7 +5,7 @@ import { isErrorEnvelope, isSuccessEnvelope } from "./envelope";
 const success = {
   success: true,
   code: "OK",
-  message: "成功",
+  message: "Success",
   data: { status: "ok", database: "ok" },
   timestamp: "2026-11-20T08:15:30.123Z",
   traceId: "3f2b8c1e-6a4d-4f0e-9b7a-2c5d1e8f9a01",

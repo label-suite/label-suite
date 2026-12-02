@@ -18,6 +18,7 @@ describe("envelope fixtures", () => {
     const body = healthOkBody();
 
     expect(isSuccessEnvelope(body)).toBe(true);
+    expect(body.message).toBe("Success");
     expect(body.traceId).toBe("3f2b8c1e-6a4d-4f0e-9b7a-2c5d1e8f9a01");
     expect(body.timestamp).toBe("2026-11-20T08:15:30.123Z");
     expect(body.data).toEqual({ status: "ok", database: "ok" });
@@ -28,11 +29,12 @@ describe("envelope fixtures", () => {
 
     expect(isErrorEnvelope(body)).toBe(true);
     expect(body.code).toBe("DATABASE_UNAVAILABLE");
+    expect(body.message).toBe("The database is temporarily unavailable. Please try again later.");
     expect(body.errors).toBeNull();
     expect(body.traceId).toBe("9c1d7e2a-4b3f-4a8e-8d6c-0f5e2a1b3c47");
   });
 
-  it("answers with the normal fixture instead of the generated fake data", async () => {
+  it("answers with the English success fixture for a Traditional Chinese preference", async () => {
     server.use(healthOkHandler());
 
     const response = await fetch(HEALTH_URL, { headers: { "Accept-Language": "zh-TW" } });
@@ -41,7 +43,7 @@ describe("envelope fixtures", () => {
     expect(response.status).toBe(200);
     expect(body).toEqual(healthOkBody());
     expect(response.headers.get("X-Correlation-ID")).toBe(healthOkBody().traceId);
-    expect(response.headers.get("Content-Language")).toBe("zh-TW");
+    expect(response.headers.get("Content-Language")).toBe("en");
   });
 
   it("answers with the 503 fixture and its correlation header", async () => {
@@ -51,19 +53,24 @@ describe("envelope fixtures", () => {
     const body: unknown = await response.json();
 
     expect(response.status).toBe(503);
-    expect(body).toEqual(databaseUnavailableBody());
+    expect(body).toEqual(databaseUnavailableBody("zh-TW"));
     expect(response.headers.get("X-Correlation-ID")).toBe(databaseUnavailableBody().traceId);
+    expect(response.headers.get("Content-Language")).toBe("zh-TW");
   });
 
-  it("switches the message and Content-Language to English for an English request", async () => {
-    server.use(healthDatabaseUnavailableHandler());
+  it.each(["en", "", undefined])(
+    "answers with an English error for preference %j",
+    async (language) => {
+      server.use(healthDatabaseUnavailableHandler());
 
-    const response = await fetch(HEALTH_URL, { headers: { "Accept-Language": "en" } });
-    const body: unknown = await response.json();
+      const headers = language === undefined ? undefined : { "Accept-Language": language };
+      const response = await fetch(HEALTH_URL, { headers });
+      const body: unknown = await response.json();
 
-    expect(body).toEqual(databaseUnavailableBody("en"));
-    expect(response.headers.get("Content-Language")).toBe("en");
-  });
+      expect(body).toEqual(databaseUnavailableBody("en"));
+      expect(response.headers.get("Content-Language")).toBe("en");
+    },
+  );
 
   it("falls back to the generated handler when no fixture is added", async () => {
     const response = await fetch(HEALTH_URL);

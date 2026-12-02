@@ -156,7 +156,7 @@ function optionsResponse(selfRegistrationEnabled: boolean): Response {
   return HttpResponse.json({
     success: true,
     code: "OK",
-    message: "成功",
+    message: "Success",
     data: { googleEnabled: false, selfRegistrationEnabled },
     timestamp: "2026-11-29T08:00:00.000Z",
     traceId: "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f",

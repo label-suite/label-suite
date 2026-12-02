@@ -7,8 +7,8 @@
 
 ## 2. 前端與瀏覽器契約驗證（可平行）
 
-- [ ] 2.1 同步手寫前端 fixture 和測試中的成功外層與標頭，更新 `frontend/src/test/envelope-fixtures.ts`、`frontend/src/test/envelope-fixtures.test.ts`、`frontend/src/test/profile-fixtures.ts`、`frontend/src/test/session-fixtures.ts`、`frontend/src/api/{generated-contract,envelope,mutator,health-url}.test.ts`，以及 `frontend/src/features/account-profile/google-link/google-link-section.test.tsx`、`frontend/src/features/auth/login/login-view.test.tsx`、`frontend/src/features/auth/registration/register-view.test.tsx` 中沿用舊成功範例的測試。未指定語言的共用 fixture 錯誤用英文，明確情境保留繁中錯誤與本地化介面文案。用 `pnpm --filter frontend test` 與 `pnpm --filter frontend typecheck` 驗證前端繼續送出 `zh-TW`，取得成功資料，並可呈現後端繁中錯誤。[@frontend-developer]
-- [ ] 2.2 在 `e2e/shared/api-stubs.ts` 對齊手寫成功外層及其語言標頭。在 `e2e/account/profile.spec.ts` 的現有旅程核對以繁中介面讀取個人資料的真實請求及成功回應，記錄 `Accept-Language: zh-TW`、`Success` 與 `Content-Language: en`，並確認畫面流程持續可用。用 `pnpm --filter e2e exec playwright test account/profile.spec.ts` 驗證。[@frontend-developer]
+- [x] 2.1 同步手寫前端 fixture 和測試中的成功外層與標頭，更新 `frontend/src/api/envelope.ts` 的欄位說明及 `frontend/src/test/envelope-fixtures.ts`、`frontend/src/test/envelope-fixtures.test.ts`、`frontend/src/test/profile-fixtures.ts`、`frontend/src/test/session-fixtures.ts`、`frontend/src/api/{generated-contract,envelope,mutator,health-url}.test.ts`，以及 `frontend/src/features/account-profile/google-link/google-link-section.test.tsx`、`frontend/src/features/auth/login/login-view.test.tsx`、`frontend/src/features/auth/registration/register-view.test.tsx` 中沿用舊成功範例的測試。未指定語言的共用 fixture 錯誤用英文，明確情境保留繁中錯誤與本地化介面文案。用 `pnpm --filter frontend test` 與 `pnpm --filter frontend typecheck` 驗證前端繼續送出 `zh-TW`，取得成功資料，並可呈現後端繁中錯誤。[@frontend-developer]
+- [x] 2.2 在 `e2e/shared/api-stubs.ts` 對齊手寫成功外層及其語言標頭。在 `e2e/account/profile.spec.ts` 的現有旅程核對以繁中介面讀取個人資料的真實請求及成功回應，記錄 `Accept-Language: zh-TW`、`Success` 與 `Content-Language: en`，並確認畫面流程持續可用。用 `pnpm --filter e2e exec playwright test account/profile.spec.ts` 驗證。[@frontend-developer]
 
 ## Workflow follow-up
 

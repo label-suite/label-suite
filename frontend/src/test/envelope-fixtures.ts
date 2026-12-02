@@ -30,8 +30,7 @@ export const HEALTH_OK_TRACE_ID = "3f2b8c1e-6a4d-4f0e-9b7a-2c5d1e8f9a01";
 /** Fixed traceId of the 503 fixture. */
 export const DATABASE_UNAVAILABLE_TRACE_ID = "9c1d7e2a-4b3f-4a8e-8d6c-0f5e2a1b3c47";
 
-const MESSAGES = {
-  OK: { "zh-TW": "成功", en: "Success" },
+const ERROR_MESSAGES = {
   NOT_FOUND: { "zh-TW": "找不到指定的資源", en: "The requested resource was not found." },
   VALIDATION_FAILED: {
     "zh-TW": "輸入資料有誤，請檢查標示的欄位",
@@ -48,11 +47,11 @@ const MESSAGES = {
 } as const satisfies Record<string, Record<AppLanguage, string>>;
 
 /** An error code from the backend contract's code table. */
-export type FixtureErrorCode = Exclude<keyof typeof MESSAGES, "OK">;
+export type FixtureErrorCode = keyof typeof ERROR_MESSAGES;
 
-/** The language a request asked for: `en` only when Accept-Language says so. */
+/** Choose the default English error for requests without an explicit UI language. */
 function requestLanguage(request: Request): AppLanguage {
-  return request.headers.get("Accept-Language") === "en" ? "en" : "zh-TW";
+  return request.headers.get("Accept-Language") === "zh-TW" ? "zh-TW" : "en";
 }
 
 /** Response headers the backend sends with every envelope (Q19 C2). */
@@ -61,11 +60,11 @@ function envelopeHeaders(traceId: string, language: AppLanguage): HeadersInit {
 }
 
 /** The normal health-check body. */
-export function healthOkBody(language: AppLanguage = "zh-TW"): HealthDataResponse {
+export function healthOkBody(): HealthDataResponse {
   return {
     success: true,
     code: "OK",
-    message: MESSAGES.OK[language],
+    message: "Success",
     data: { status: "ok", database: "ok" },
     timestamp: "2026-11-20T08:15:30.123Z",
     traceId: HEALTH_OK_TRACE_ID,
@@ -89,7 +88,7 @@ export interface ErrorBodyOptions {
 /** An error envelope whose code and message come from the backend contract. */
 export function errorBody({
   code,
-  language = "zh-TW",
+  language = "en",
   traceId = DATABASE_UNAVAILABLE_TRACE_ID,
   timestamp = "2026-11-20T08:15:35.456Z",
   errors = null,
@@ -97,7 +96,7 @@ export function errorBody({
   return {
     success: false,
     code,
-    message: MESSAGES[code][language],
+    message: ERROR_MESSAGES[code][language],
     data: null,
     timestamp,
     traceId,
@@ -106,19 +105,18 @@ export function errorBody({
 }
 
 /** The 503 database-unavailable body. */
-export function databaseUnavailableBody(language: AppLanguage = "zh-TW"): ErrorResponse {
+export function databaseUnavailableBody(language: AppLanguage = "en"): ErrorResponse {
   return errorBody({ code: "DATABASE_UNAVAILABLE", language });
 }
 
-/** Normal state: 200 with the normal body in the request's language. */
+/** Normal state: 200 with an English success message. */
 export function healthOkHandler(): HttpHandler {
-  return http.get(HEALTH_URL, ({ request }) => {
-    const language = requestLanguage(request);
-    return HttpResponse.json(healthOkBody(language), {
+  return http.get(HEALTH_URL, () =>
+    HttpResponse.json(healthOkBody(), {
       status: 200,
-      headers: envelopeHeaders(HEALTH_OK_TRACE_ID, language),
-    });
-  });
+      headers: envelopeHeaders(HEALTH_OK_TRACE_ID, "en"),
+    }),
+  );
 }
 
 /** Backend-reported error state: 503 DATABASE_UNAVAILABLE in the request's language. */

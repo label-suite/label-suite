@@ -221,7 +221,11 @@ describe("HealthStatusPanel backend errors", () => {
     [500, "INTERNAL_ERROR", "系統發生錯誤，請稍後再試"],
     [404, "NOT_FOUND", "找不到指定的資源"],
   ] as const)("shows the generic title for %i %s", async (status, code, message) => {
-    server.use(http.get(HEALTH_URL, () => HttpResponse.json(errorBody({ code }), { status })));
+    server.use(
+      http.get(HEALTH_URL, () =>
+        HttpResponse.json(errorBody({ code, language: "zh-TW" }), { status }),
+      ),
+    );
     renderPanel();
 
     const alert = await screen.findByRole("alert");

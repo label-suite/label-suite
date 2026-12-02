@@ -57,7 +57,7 @@ function authorized(): Response {
   return HttpResponse.json({
     success: true,
     code: "OK",
-    message: "成功",
+    message: "Success",
     data: { authorizationUrl: AUTHORIZATION_URL },
     timestamp: "2026-12-01T08:00:00.000Z",
     traceId: "5e6f7a8b-9c0d-4e1f-2a3b-4c5d6e7f8091",

@@ -13,7 +13,7 @@ export function okEnvelope(data: unknown): string {
   return JSON.stringify({
     success: true,
     code: "OK",
-    message: "成功",
+    message: "Success",
     data,
     timestamp: new Date().toISOString(),
     traceId: "e2e-stub",
@@ -47,6 +47,7 @@ export async function stubAuthOptions(
     await route.fulfill({
       status: 200,
       contentType: "application/json",
+      headers: { "Content-Language": "en" },
       body: okEnvelope(options),
     });
   });
