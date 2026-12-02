@@ -16,7 +16,12 @@ from fastapi.routing import iter_route_contexts
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.core.envelope import correlation_id_var, error_response
+from app.core.envelope import (
+    SUCCESS_ENVELOPE_STATE_KEY,
+    SUCCESS_LOCALE,
+    correlation_id_var,
+    error_response,
+)
 from app.core.errors import NotAcceptableError
 from app.core.i18n import MessageCatalog, resolve_locale
 from app.core.log_config import (
@@ -358,11 +363,11 @@ class AccessLogMiddleware:
 class LocaleMiddleware:
     """Resolve ``Accept-Language`` for ``/api/v1`` requests (clarification Q2).
 
-    Stores the chosen locale in ``scope["state"]["locale"]``, where the envelope
-    builders read it, and sets ``Content-Language`` on ``http.response.start``.
-    When every listed language is rejected it answers ``406 NOT_ACCEPTABLE``
-    itself, always in zh-TW, without calling the app. Other paths and non-HTTP
-    scopes pass through unchanged.
+    Stores the chosen error locale in ``scope["state"]["locale"]``. The response
+    start marks successful JSON envelopes as English while preserving the locale
+    set by error responses. When no supported language is acceptable it answers
+    ``406 NOT_ACCEPTABLE`` in zh-TW without calling the app. Other paths and
+    non-HTTP scopes pass through unchanged.
     """
 
     def __init__(self, app: ASGIApp, *, catalog: MessageCatalog) -> None:
@@ -380,16 +385,32 @@ class LocaleMiddleware:
             locale = resolve_locale(Headers(scope=scope).get("accept-language"))
         except NotAcceptableError as exc:
             response = error_response(
-                exc.status_code, exc.code, exc.message_key, catalog=self.catalog, state=None
+                exc.status_code,
+                exc.code,
+                exc.message_key,
+                catalog=self.catalog,
+                state={"locale": "zh-TW"},
             )
             await response(scope, receive, send)
             return
 
-        scope.setdefault("state", {})["locale"] = locale
+        state = scope.setdefault("state", {})
+        state["locale"] = locale
 
         async def send_with_content_language(message: Message) -> None:
             if message["type"] == "http.response.start":
-                MutableHeaders(scope=message)["Content-Language"] = locale
+                headers = MutableHeaders(scope=message)
+                status = message["status"]
+                media_type = headers.get("content-type", "").partition(";")[0].strip().lower()
+                if (
+                    state.get(SUCCESS_ENVELOPE_STATE_KEY) is True
+                    and 200 <= status < 300
+                    and status not in {204, 205}
+                    and media_type == "application/json"
+                ):
+                    headers["Content-Language"] = SUCCESS_LOCALE
+                else:
+                    headers.setdefault("Content-Language", locale)
             await send(message)
 
         await self.app(scope, receive, send_with_content_language)

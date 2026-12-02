@@ -39,56 +39,52 @@ def _assert_error(response: httpx.Response, status: int, code: str) -> dict[str,
 # --- message language ------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("accept_language", "message", "content_language"),
-    [
-        ("en", "Success", "en"),
-        ("zh-TW", "成功", "zh-TW"),
-        ("zh-TW;q=0.5, en;q=0.9", "Success", "en"),
-        ("fr, en;q=0.5", "Success", "en"),
-        ("fr, *;q=0.1", "成功", "zh-TW"),
-        ("zh", "成功", "zh-TW"),
-        ("zh-Hant", "成功", "zh-TW"),
-        ("ZH-tw", "成功", "zh-TW"),
-        ("EN", "Success", "en"),
-    ],
-)
-async def test_success_message_follows_the_language_preference(
-    client: httpx.AsyncClient, accept_language: str, message: str, content_language: str
+@pytest.mark.parametrize("accept_language", [None, "", "en", "zh-TW", "zh-TW, en;q=0"])
+async def test_success_message_is_always_english(
+    client: httpx.AsyncClient, accept_language: str | None
 ) -> None:
-    response = await client.get(PROBE_PATH, headers={"Accept-Language": accept_language})
+    headers = {} if accept_language is None else {"Accept-Language": accept_language}
+    response = await client.get(PROBE_PATH, headers=headers)
 
     assert response.status_code == 200
-    assert response.json()["message"] == message
-    assert response.headers["Content-Language"] == content_language
+    assert response.json()["message"] == "Success"
+    assert response.headers["Content-Language"] == "en"
 
 
-async def test_message_defaults_to_zh_tw_without_a_preference(client: httpx.AsyncClient) -> None:
-    response = await client.get(MISSING_PATH)
-
-    assert response.json()["message"] == "找不到指定的資源"
-    assert response.headers["Content-Language"] == "zh-TW"
-
-
-async def test_error_message_is_localised_too(client: httpx.AsyncClient) -> None:
-    response = await client.get(MISSING_PATH, headers={"Accept-Language": "en"})
-
-    assert response.json()["message"] == "The requested resource was not found."
-
-
-async def test_success_and_error_responses_both_carry_content_language(
-    client: httpx.AsyncClient,
+@pytest.mark.parametrize(
+    ("accept_language", "content_language"),
+    [
+        (None, "en"),
+        ("", "en"),
+        ("en", "en"),
+        ("zh-TW", "zh-TW"),
+        ("zh-TW;q=0.5, en;q=0.9", "en"),
+        ("fr, en;q=0.5", "en"),
+        ("fr, *;q=0.1", "en"),
+        ("en;q=0, *;q=0.5", "zh-TW"),
+        ("zh", "zh-TW"),
+        ("zh-Hant", "zh-TW"),
+        ("ZH-tw", "zh-TW"),
+        ("EN", "en"),
+    ],
+)
+async def test_error_message_follows_the_language_preference_or_defaults_to_english(
+    client: httpx.AsyncClient, accept_language: str | None, content_language: str
 ) -> None:
-    success = await client.get(PROBE_PATH, headers={"Accept-Language": "en"})
-    failure = await client.get(MISSING_PATH, headers={"Accept-Language": "en"})
+    headers = {} if accept_language is None else {"Accept-Language": accept_language}
+    response = await client.get(MISSING_PATH, headers=headers)
 
-    assert success.headers["Content-Language"] == "en"
-    assert failure.headers["Content-Language"] == "en"
+    messages = {"en": "The requested resource was not found.", "zh-TW": "找不到指定的資源"}
+    body = _assert_error(response, 404, "NOT_FOUND")
+    assert body["message"] == messages[content_language]
+    assert response.headers["Content-Language"] == content_language
 
 
 async def test_field_error_messages_stay_english(client: httpx.AsyncClient) -> None:
     response = await client.post(PROBE_PATH, json={}, headers={"Accept-Language": "zh-TW"})
 
+    assert response.status_code == 422
+    assert response.headers["Content-Language"] == "zh-TW"
     body = response.json()
     assert body["message"] == "輸入資料有誤，請檢查標示的欄位"
     field = next(e for e in body["errors"] if e["field"] == "displayName")
@@ -98,7 +94,7 @@ async def test_field_error_messages_stay_english(client: httpx.AsyncClient) -> N
 # --- 406 -------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("accept_language", ["fr", "zh-TW;q=0, en;q=0, *;q=0"])
+@pytest.mark.parametrize("accept_language", ["fr", "en;q=0", "zh-TW;q=0, en;q=0, *;q=0"])
 async def test_only_rejected_languages_returns_a_zh_tw_406(
     client: httpx.AsyncClient, accept_language: str
 ) -> None:
@@ -124,7 +120,8 @@ async def test_unhandled_exception_returns_a_500_envelope_without_internals(
     response = await client.get(CRASH_PATH, headers={"Origin": ALLOWED_ORIGIN})
 
     body = _assert_error(response, 500, "INTERNAL_ERROR")
-    assert body["message"] == "系統發生錯誤，請稍後再試"
+    assert body["message"] == "Something went wrong. Please try again later."
+    assert response.headers["Content-Language"] == "en"
     for leaked in ("CANARY-boom", "/srv/secret.py", "Traceback", "RuntimeError"):
         assert leaked not in response.text
     assert response.headers["Access-Control-Allow-Origin"] == ALLOWED_ORIGIN
@@ -141,9 +138,11 @@ async def test_unhandled_exception_message_is_localised(client: httpx.AsyncClien
 async def test_response_not_matching_its_declared_shape_returns_a_500_envelope(
     client: httpx.AsyncClient,
 ) -> None:
-    response = await client.get(BAD_RESPONSE_PATH)
+    response = await client.get(BAD_RESPONSE_PATH, headers={"Accept-Language": "zh-TW"})
 
-    _assert_error(response, 500, "INTERNAL_ERROR")
+    body = _assert_error(response, 500, "INTERNAL_ERROR")
+    assert body["message"] == "系統發生錯誤，請稍後再試"
+    assert response.headers["Content-Language"] == "zh-TW"
     for leaked in ("CANARY-resp", "Field required", "ResponseValidationError", "name"):
         assert leaked not in response.text
 

@@ -104,8 +104,13 @@ async def client(recorder: _ScopeRecorder) -> AsyncIterator[httpx.AsyncClient]:
 @pytest.mark.parametrize(
     ("path", "status", "code", "message"),
     [
-        ("/missing", 404, "NOT_FOUND", "找不到指定的資源"),
-        ("/database", 503, "DATABASE_UNAVAILABLE", "資料庫暫時無法連線，請稍後再試"),
+        ("/missing", 404, "NOT_FOUND", "The requested resource was not found."),
+        (
+            "/database",
+            503,
+            "DATABASE_UNAVAILABLE",
+            "The database is temporarily unavailable. Please try again later.",
+        ),
     ],
 )
 async def test_app_error_becomes_an_error_envelope(
@@ -127,7 +132,7 @@ async def test_unknown_route_becomes_a_not_found_envelope(client: httpx.AsyncCli
 
     assert response.status_code == 404
     assert response.json()["code"] == "NOT_FOUND"
-    assert response.json()["message"] == "找不到指定的資源"
+    assert response.json()["message"] == "The requested resource was not found."
 
 
 async def test_wrong_method_becomes_a_method_not_allowed_envelope_with_allow(
@@ -137,7 +142,7 @@ async def test_wrong_method_becomes_a_method_not_allowed_envelope_with_allow(
 
     assert response.status_code == 405
     assert response.json()["code"] == "METHOD_NOT_ALLOWED"
-    assert response.json()["message"] == "不支援這個操作"
+    assert response.json()["message"] == "This operation is not supported."
     assert "GET" in response.headers["Allow"]
 
 
@@ -149,7 +154,7 @@ async def test_validation_error_becomes_a_422_envelope_with_details(
     body = response.json()
     assert response.status_code == 422
     assert body["code"] == "VALIDATION_FAILED"
-    assert body["message"] == "輸入資料有誤，請檢查標示的欄位"
+    assert body["message"] == "Some fields are invalid. Please check the highlighted fields."
     assert {(e["location"], e["field"], e["code"]) for e in body["errors"]} == {
         ("body", "displayName", "missing"),
         ("body", "nickName", "extra_forbidden"),
@@ -164,7 +169,7 @@ async def test_http_exception_without_a_defined_code_becomes_internal_error(
 
     assert response.status_code == 500
     assert response.json()["code"] == "INTERNAL_ERROR"
-    assert response.json()["message"] == "系統發生錯誤，請稍後再試"
+    assert response.json()["message"] == "Something went wrong. Please try again later."
     assert "CANARY-detail" not in response.text
 
 

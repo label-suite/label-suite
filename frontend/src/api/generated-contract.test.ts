@@ -124,7 +124,7 @@ describe("generated health hook", () => {
       http.get(HEALTH_URL, ({ request: received }) => {
         request = received;
         return HttpResponse.json(healthOkBody(), {
-          headers: { "X-Correlation-ID": HEALTH_OK_TRACE_ID, "Content-Language": "zh-TW" },
+          headers: { "X-Correlation-ID": HEALTH_OK_TRACE_ID, "Content-Language": "en" },
         });
       }),
     );
@@ -151,7 +151,9 @@ describe("generated health hook", () => {
     server.use(
       http.get(HEALTH_URL, ({ request }) => {
         language = request.headers.get("Accept-Language");
-        return HttpResponse.json(healthOkBody("en"));
+        return HttpResponse.json(healthOkBody(), {
+          headers: { "Content-Language": "en" },
+        });
       }),
     );
 

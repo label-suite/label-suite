@@ -1,6 +1,6 @@
 """Envelope-message localisation (api-agent-rules A8, clarification Q2).
 
-``resolve_locale`` picks the response language from ``Accept-Language``;
+``resolve_locale`` picks the error language from ``Accept-Language``;
 ``MessageCatalog`` holds the flat key-to-string files under
 ``app/i18n/<locale>/messages.json``. Only the envelope ``message`` is localised
 here; UI strings belong to the frontend.
@@ -20,8 +20,8 @@ __all__ = [
     "resolve_locale",
 ]
 
-SUPPORTED_LOCALES: tuple[str, ...] = ("zh-TW", "en")
-DEFAULT_LOCALE = "zh-TW"
+DEFAULT_LOCALE = "en"
+SUPPORTED_LOCALES: tuple[str, ...] = (DEFAULT_LOCALE, "zh-TW")
 CATALOG_DIR = Path(__file__).resolve().parent.parent / "i18n"
 
 _ZH_TW_TAGS = frozenset({"zh", "zh-tw", "zh-hant", "zh-hant-tw"})
@@ -61,7 +61,7 @@ def resolve_locale(accept_language: str | None) -> str:
         accept_language: The raw header value, or ``None`` when absent.
 
     Returns:
-        ``zh-TW`` or ``en``; ``zh-TW`` when the header is absent or blank.
+        ``zh-TW`` or ``en``; ``en`` when the header is absent or blank.
 
     Raises:
         NotAcceptableError: When the header lists only unsupported languages or
@@ -162,7 +162,7 @@ class MessageCatalog:
 
         Envelope builders pass whatever the request scope holds (possibly
         nothing), so a request that never went through locale resolution still
-        gets a zh-TW message.
+        gets an English message.
         """
         return locale if isinstance(locale, str) and locale in self._messages else DEFAULT_LOCALE
 

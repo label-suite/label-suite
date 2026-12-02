@@ -55,7 +55,7 @@ async def test_ten_wrong_answers_refuse_even_the_right_password(
     before = (await reload_user(account_db, user.id)).hashed_password
     await _fail(browser, 10)
 
-    response = await _change(browser, PLAIN)
+    response = await _change(browser, PLAIN, **{"Accept-Language": "zh-TW"})
 
     assert_error(response, 429, "ACCOUNT_REAUTH_LIMITED")
     assert "retry-after" not in response.headers

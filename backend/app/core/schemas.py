@@ -102,7 +102,7 @@ class ApiResponse[T](ResponseModel):
     Attributes:
         success: Always ``True`` for a success envelope.
         code: ``"OK"`` on success, an ``UPPER_SNAKE_CASE`` code on error.
-        message: The message already localised for the request.
+        message: An English success message or a localized error message.
         data: The endpoint's payload.
         timestamp: When the envelope was built (UTC).
         trace_id: The request's correlation ID, equal to ``X-Correlation-ID``.

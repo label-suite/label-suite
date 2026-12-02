@@ -18,7 +18,7 @@ describe("health check URL with an empty VITE_API_BASE_URL", () => {
     const body = {
       success: true,
       code: "OK",
-      message: "成功",
+      message: "Success",
       data: { status: "ok", database: "ok" },
       timestamp: "2026-11-20T08:15:30.123Z",
       traceId: "trace-1",

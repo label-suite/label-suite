@@ -52,7 +52,7 @@ function captureHealthRequest(): { last: () => Request | undefined } {
       return HttpResponse.json({
         success: true,
         code: "OK",
-        message: "成功",
+        message: "Success",
         data: { status: "ok", database: "ok" },
         timestamp: "2026-11-20T08:15:30.123Z",
         traceId: HEALTH_OK_TRACE_ID,
@@ -293,7 +293,7 @@ describe("apiFetch error envelopes", () => {
   it("turns a 404 error envelope into an http ApiError", async () => {
     server.use(
       http.get(HEALTH_URL, () =>
-        HttpResponse.json(errorBody({ code: "NOT_FOUND" }), { status: 404 }),
+        HttpResponse.json(errorBody({ code: "NOT_FOUND", language: "zh-TW" }), { status: 404 }),
       ),
     );
 

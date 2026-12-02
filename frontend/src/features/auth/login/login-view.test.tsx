@@ -153,7 +153,7 @@ describe("entrances", () => {
         return HttpResponse.json({
           success: true,
           code: "OK",
-          message: "成功",
+          message: "Success",
           data: { googleEnabled: false, selfRegistrationEnabled: true },
           timestamp: "2026-11-26T08:00:00.000Z",
           traceId: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
@@ -408,7 +408,7 @@ function answerGoogleUrl(url: string): { count: () => number } {
       return HttpResponse.json({
         success: true,
         code: "OK",
-        message: "成功",
+        message: "Success",
         data: { authorizationUrl: url },
         timestamp: "2026-11-26T08:00:00.000Z",
         traceId: "5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8091",
@@ -646,7 +646,7 @@ describe("Google sign-in", () => {
         HttpResponse.json({
           success: true,
           code: "OK",
-          message: "成功",
+          message: "Success",
           data: { authorizationUrl: GOOGLE_URL },
           timestamp: "2026-11-26T08:00:00.000Z",
           traceId: "5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8091",
@@ -675,7 +675,7 @@ describe("Google sign-in", () => {
         return HttpResponse.json({
           success: true,
           code: "OK",
-          message: "成功",
+          message: "Success",
           data: { authorizationUrl: GOOGLE_URL },
           timestamp: "2026-11-26T08:00:00.000Z",
           traceId: "5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8091",

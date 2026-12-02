@@ -13,7 +13,7 @@ export interface SuccessEnvelope {
   success: true;
   /** Machine-readable result code. */
   code: string;
-  /** Localised message. */
+  /** The backend's fixed English success message. */
   message: string;
   /** The payload; its shape is trusted to the generated types. */
   data: unknown;

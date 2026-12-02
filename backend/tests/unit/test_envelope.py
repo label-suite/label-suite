@@ -1,7 +1,7 @@
 """Unit tests for the envelope builders and the 422 detail conversion (design D4, D5).
 
 Covers the ``timestamp`` format, ``traceId`` read from the correlation-ID context
-variable, the zh-TW fallback when the scope has no locale, and that a
+variable, the English fallback when the scope has no locale, and that a
 ``RequestValidationError`` becomes ``ErrorDetail`` items with exactly four keys
 and none of the submitted values.
 """
@@ -95,22 +95,22 @@ def test_error_response_timestamp_is_utc_with_milliseconds(catalog: MessageCatal
 
 
 @pytest.mark.parametrize("state", [None, {}, {"locale": "fr"}, {"correlation_id": "x"}])
-def test_error_message_falls_back_to_zh_tw_without_a_locale_in_scope(
+def test_error_message_falls_back_to_english_without_a_locale_in_scope(
     catalog: MessageCatalog, state: dict[str, Any] | None
 ) -> None:
     response = error_response(404, "NOT_FOUND", "common.not_found", catalog=catalog, state=state)
 
-    assert _body(response)["message"] == "找不到指定的資源"
-    assert response.headers["Content-Language"] == "zh-TW"
+    assert _body(response)["message"] == "The requested resource was not found."
+    assert response.headers["Content-Language"] == "en"
 
 
 def test_error_message_uses_the_locale_in_scope(catalog: MessageCatalog) -> None:
     response = error_response(
-        404, "NOT_FOUND", "common.not_found", catalog=catalog, state={"locale": "en"}
+        404, "NOT_FOUND", "common.not_found", catalog=catalog, state={"locale": "zh-TW"}
     )
 
-    assert _body(response)["message"] == "The requested resource was not found."
-    assert response.headers["Content-Language"] == "en"
+    assert _body(response)["message"] == "找不到指定的資源"
+    assert response.headers["Content-Language"] == "zh-TW"
 
 
 def test_error_response_keeps_extra_headers_and_details(catalog: MessageCatalog) -> None:
@@ -138,23 +138,17 @@ def test_error_response_keeps_extra_headers_and_details(catalog: MessageCatalog)
 def test_success_envelope_has_six_fields_and_ok_code(
     catalog: MessageCatalog, correlation_id: str
 ) -> None:
-    envelope = success(Item(display_name="A"), catalog=catalog, state={})
+    envelope = success(Item(display_name="A"), catalog=catalog)
 
     body = envelope.model_dump(mode="json")
     assert set(body) == {"success", "code", "message", "data", "timestamp", "traceId"}
     assert body["success"] is True
     assert body["code"] == "OK"
-    assert body["message"] == "成功"
+    assert body["message"] == "Success"
     assert body["data"] == {"displayName": "A"}
     assert body["traceId"] == correlation_id
     assert TIMESTAMP.match(body["timestamp"])
     _assert_recent(body["timestamp"])
-
-
-def test_success_message_uses_the_locale_in_scope(catalog: MessageCatalog) -> None:
-    envelope = success(Item(display_name="A"), catalog=catalog, state={"locale": "en"})
-
-    assert envelope.message == "Success"
 
 
 # --- RequestValidationError -> ErrorDetail ---------------------------------------------

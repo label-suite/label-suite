@@ -47,6 +47,14 @@ from app.modules.health.router import router as health_router
 __all__ = ["API_V1_ERROR_RESPONSES", "OPENAPI_TAGS", "create_api_router", "create_app"]
 
 API_TITLE = "Label Suite API"
+API_DESCRIPTION = (
+    'For JSON success responses, `message` is always `"Success"` with `Content-Language: en`. '
+    "Error responses use `Accept-Language` and default to English when the header is missing "
+    "or blank. A selected wildcard prefers English when English is acceptable. "
+    "`Content-Language` identifies the language of the top-level error message. "
+    "`406 NOT_ACCEPTABLE` uses Traditional Chinese (`zh-TW`). "
+    "Field messages in `422` responses are in English. `204` responses have no body."
+)
 API_V1_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     status: {"model": ErrorResponse} for status in (404, 405, 406, 500)
 }
@@ -214,6 +222,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title=API_TITLE,
+        description=API_DESCRIPTION,
         version=get_app_version(),
         lifespan=_lifespan_closing(login_failure_store),
         generate_unique_id_function=generate_operation_id,

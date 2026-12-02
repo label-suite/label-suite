@@ -145,7 +145,7 @@ async def test_without_a_pending_change_a_resend_is_404(
     response = await resend(browser)
 
     body = assert_error(response, 404, "ACCOUNT_EMAIL_CHANGE_NOT_FOUND")
-    assert body["message"] == "沒有待驗證的 Email 變更"
+    assert body["message"] == "There is no pending email change."
     assert email_change_mails(publish) == []
     assert _hits(registration_app) == 0
 

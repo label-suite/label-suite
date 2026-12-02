@@ -41,7 +41,7 @@ export function sessionBody(user: SessionUserData = SAMPLE_MEMBER): SessionDataR
   return {
     success: true,
     code: "OK",
-    message: "成功",
+    message: "Success",
     data: { user },
     timestamp: "2026-11-26T08:00:00.000Z",
     traceId: "7d2c4e1a-5b3f-4c8d-9e0a-1f2b3c4d5e6f",
@@ -159,7 +159,7 @@ export function authOptionsHandler(
     HttpResponse.json({
       success: true,
       code: "OK",
-      message: "成功",
+      message: "Success",
       data: options,
       timestamp: "2026-11-26T08:00:00.000Z",
       traceId: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
@@ -202,7 +202,7 @@ export function registrationAcceptedBody(email: string): RegistrationAcceptedDat
   return {
     success: true,
     code: "OK",
-    message: "成功",
+    message: "Success",
     data: { email },
     timestamp: "2026-11-29T08:00:00.000Z",
     traceId: "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
@@ -225,7 +225,7 @@ export function passwordResetAcceptedBody(): PasswordResetAcceptedDataResponse {
   return {
     success: true,
     code: "OK",
-    message: "成功",
+    message: "Success",
     data: {},
     timestamp: "2026-11-29T08:00:00.000Z",
     traceId: "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a",
@@ -250,7 +250,7 @@ export function passwordLinkCheckBody(
   return {
     success: true,
     code: "OK",
-    message: "成功",
+    message: "Success",
     data: { purpose },
     timestamp: "2026-11-29T08:00:00.000Z",
     traceId: "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b",
@@ -269,7 +269,7 @@ export function passwordLinkRedemptionBody(
   return {
     success: true,
     code: "OK",
-    message: "成功",
+    message: "Success",
     data: { purpose },
     timestamp: "2026-11-29T08:00:00.000Z",
     traceId: "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c",

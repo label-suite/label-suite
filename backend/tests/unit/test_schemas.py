@@ -138,7 +138,7 @@ def test_response_envelope_keys_are_camel_case_at_every_level() -> None:
     envelope = ApiResponse[PaginatedResponse[TaskItem]](
         success=True,
         code="OK",
-        message="成功",
+        message="Success",
         data=PaginatedResponse[TaskItem](
             items=[TaskItem(item_id=1, display_name="A")], total=1, limit=20, offset=0
         ),
@@ -158,7 +158,7 @@ def test_envelope_timestamp_serialises_as_utc_milliseconds_with_z() -> None:
     envelope = ApiResponse[HealthData](
         success=True,
         code="OK",
-        message="成功",
+        message="Success",
         data=HealthData(status="ok"),
         timestamp=datetime(2026, 11, 20, 8, 15, 30, 123456, tzinfo=UTC),
         trace_id="trace-0001",

@@ -136,7 +136,7 @@ async def test_01_04_s20_an_email_in_use_is_refused_but_counted(
     response = await submit(browser, taken)
 
     body = assert_error(response, 409, "ACCOUNT_EMAIL_IN_USE")
-    assert body["message"] == "這個電子郵件已被使用，請換一個"
+    assert body["message"] == "This email is already in use. Try a different one."
     assert await change_rows(account_db) == []
     assert email_change_mails(publish) == []
     assert _hits(registration_app) == 1
@@ -222,7 +222,7 @@ async def test_01_04_s114_a_wrong_or_missing_current_password_is_400(
     response = await submit(browser, NEW, password)
 
     body = assert_error(response, 400, "ACCOUNT_CURRENT_PASSWORD_INVALID")
-    assert body["message"] == "現有密碼錯誤"
+    assert body["message"] == "Current password is incorrect"
     assert await change_rows(account_db) == []
     assert email_change_mails(publish) == []
     assert _hits(registration_app) == 0
@@ -259,7 +259,7 @@ async def test_01_04_s115_wrong_passwords_count_with_the_password_change(
     response = await submit(browser, NEW, PLAIN)
 
     body = assert_error(response, 429, "ACCOUNT_REAUTH_LIMITED")
-    assert body["message"] == "嘗試次數過多，請 30 分鐘後再試"
+    assert body["message"] == "Too many attempts. Try again in 30 minutes."
     assert "retry-after" not in response.headers
     assert await change_rows(account_db) == []
     assert email_change_mails(publish) == []
@@ -316,7 +316,7 @@ async def test_01_04_s120_the_sixth_change_in_an_hour_is_refused(
     response = await submit(browser, "six@example.com")
 
     body = assert_error(response, 429, "ACCOUNT_EMAIL_CHANGE_LIMITED")
-    assert body["message"] == "變更電子郵件的次數過多，請 1 小時後再試"
+    assert body["message"] == "Too many email change requests. Try again in an hour."
     assert "retry-after" not in response.headers
     after = await pending_of(account_db, user.id)
     assert after is not None
@@ -387,7 +387,7 @@ async def test_01_04_s29_an_unqueued_mail_leaves_no_pending_change(
     response = await submit(browser, NEW)
 
     body = assert_error(response, 503, "ACCOUNT_EMAIL_CHANGE_QUEUE_UNAVAILABLE")
-    assert body["message"] == "平台暫時沒有回應，請稍後再試。"
+    assert body["message"] == "The platform is not responding. Please try again later."
     assert await change_rows(account_db) == []
     assert _hits(registration_app) == 1
     publish.error = None

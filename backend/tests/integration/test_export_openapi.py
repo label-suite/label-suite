@@ -52,6 +52,11 @@ def test_export_runs_with_no_environment_variables(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
     document = json.loads(output.read_text(encoding="utf-8"))
     assert document["info"]["title"] == "Label Suite API"
+    description = document["info"]["description"]
+    assert '`message` is always `"Success"`' in description
+    assert "`Content-Language: en`" in description
+    assert "default to English" in description
+    assert "`406 NOT_ACCEPTABLE` uses Traditional Chinese" in description
     # No lifespan, no database: nothing but the output file appears.
     assert sorted(path.name for path in tmp_path.iterdir()) == ["openapi.json"]
 

@@ -79,7 +79,7 @@ export function pendingChangeBody(
   return {
     success: true,
     code: "OK",
-    message: "成功",
+    message: "Success",
     data: pending,
     timestamp: "2026-12-01T08:00:00.000Z",
     traceId: "5e6f7a8b-9c0d-4e1f-2a3b-4c5d6e7f8091",
@@ -91,7 +91,7 @@ export function profileBody(profile: ProfileData = SPEC_PROFILE): ProfileDataRes
   return {
     success: true,
     code: "OK",
-    message: "成功",
+    message: "Success",
     data: profile,
     timestamp: "2026-12-01T08:00:00.000Z",
     traceId: "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
@@ -120,7 +120,7 @@ export function preferencesBody(
   return {
     success: true,
     code: "OK",
-    message: "成功",
+    message: "Success",
     data: { events },
     timestamp: "2026-12-01T08:00:00.000Z",
     traceId: "3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e7f",

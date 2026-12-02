@@ -39,7 +39,7 @@ pytestmark = pytest.mark.integration
 
 NEW_EMAIL = "fresh@example.com"
 STORED_HASH = "$argon2id$stand-in"
-UNUSABLE_ZH = "連結無法使用，請重新申請"
+UNUSABLE_EN = "This link can no longer be used. Please request a new one."
 
 
 async def _verify(http: httpx.AsyncClient, token: str, **headers: str) -> httpx.Response:
@@ -61,7 +61,7 @@ def _unusable(response: httpx.Response) -> None:
     envelope = response.json()
     assert (envelope["code"], envelope["message"], envelope["data"]) == (
         "ACCOUNT_LINK_UNUSABLE",
-        UNUSABLE_ZH,
+        UNUSABLE_EN,
         None,
     )
     assert response.headers.get_list("set-cookie") == []

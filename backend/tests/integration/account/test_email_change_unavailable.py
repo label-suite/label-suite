@@ -29,7 +29,7 @@ pytestmark = pytest.mark.integration
 
 EMAIL = "amy@example.com"
 NEW = "new@example.com"
-UNAVAILABLE = "目前不開放自行變更 Email"
+UNAVAILABLE = "Changing your own email is not available."
 
 
 def _hits(app: FastAPI) -> int:

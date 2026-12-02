@@ -143,7 +143,19 @@ test("[01-04-S37][01-05-S13][01-05-S14] 改密碼成功只踢掉其他裝置", a
 test("[01-04-S47] 外觀模式重新整理後保持", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await signIn(page, createAccount());
-  await openProfile(page);
+  const [profileResponse] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        new URL(response.url()).pathname === "/api/v1/current-profile",
+    ),
+    openProfile(page),
+  ]);
+  expect(await profileResponse.request().headerValue("accept-language")).toBe("zh-TW");
+  expect(profileResponse.status()).toBe(200);
+  expect(await profileResponse.headerValue("content-language")).toBe("en");
+  const profileBody: unknown = await profileResponse.json();
+  expect(profileBody).toMatchObject({ success: true, code: "OK", message: "Success" });
 
   await section(page, "偏好設定").getByRole("button", { name: "深色" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
