@@ -56,6 +56,7 @@ model: opus
 
 - **新增元件前先查對照表與 `components/`**：`design/system/components/<元件>.md` 的「程式實作」與 `frontend/src/components/`；已經實作的就沿用，不另寫一份
 - 位置照 `ui-design.md` 元件樹寫的「沿用」或「新建，放 `<路徑>`」；ui-design 沒寫位置時停下回報，不自己選
+- 沿用 [F1](../../docs/development/rules/frontend-agent-rules.mdx#f1-分層與允許的-import) 的業務流程分組，頁面使用 feature 的根 `index.ts`
 - **共用元件**（定義見 [frontend-agent-rules F5](../../docs/development/rules/frontend-agent-rules.mdx#f5-重用與不過度抽象)）**只能建在 `frontend/src/components/`，不能建在 `features/` 或 `pages/`**
 - 需要的共用元件還在某個 feature 或 page 裡時，依 [ADR-001 D2](../../docs/development/adr/001-agent-engineering.mdx#d2-範圍內直接修正錯誤實作) 在**同一張 PR** 把它搬到 `components/`，更新它的引用，並刪掉 `scripts/check-component-reuse.mjs` 允許清單裡那一列
 - `node scripts/check-component-reuse.mjs` 會擋下檔名對到共用元件、卻沒有沿用 `components/` 實作的檔案
@@ -101,12 +102,13 @@ model: opus
 
 1. 正文只寫現況，不寫日期、演變、「原本……後來……」
 2. 正文不出現 issue 編號或決議代號（Q18、N1 之類）
-3. 這次的依據與異動，寫進文件結尾的「決策紀錄」，一列一筆
+3. 這次的依據與異動，寫進文件結尾的「決策紀錄」，一列一筆。按日期欄由新到舊排列，既有同日紀錄維持相對順序
 4. 理由最多一句，詳細論證連到 ADR
 
 ## 完成前自我檢查
 
 - [ ] 每個新行為都**先有失敗的測試**，再寫實作
+- [ ] 測試與被測程式同目錄，符合 `tasks.md` 的路徑，搬移程式與測試時已同步現行路徑引用
 - [ ] 該 change 定義的 lint、型別檢查與測試全過，build 成功
 - [ ] 沒有手寫 `fetch`／`axios`、沒有手寫 API 型別、生成的產物沒有被手改
 - [ ] 每個資料區塊都有 loading／error／empty／無權限的處理與測試
@@ -118,6 +120,7 @@ model: opus
 - [ ] 沒有 `npm install`（依賴用 `pnpm add`）
 - [ ] 元件庫只用 shadcn/ui（元件在 `components/ui/`）、型別與 client 只來自 Orval 產物（`frontend/src/api/generated/`，未手改）；沒有引入其他元件庫或生成工具
 - [ ] `frontend-routes.mdx` 已依實作校正：路由與頁面元件和程式一致；動到前端骨架時「前端骨架」節也已更新
+- [ ] **在瀏覽器核對過畫面**：啟動前端，照 `ui-design.md`「版面與控制項對照」的視窗寬度與畫面狀態，逐條核對本次變更的關鍵版面與控制項狀態（對齊、排列、顯示或隱藏、停用），並開同一個原型視圖（`pnpm prototype`）並排比；元件測試與 jsdom 看不到版面，不能代替這一步。不符的先修再交付，與原型不同但 ui-design 沒列成例外的寫進「待確認」。`ui-design.md` 沒有「版面與控制項對照」時，自己打開原型視圖，列出關鍵的版面與控制項狀態，並在回報中註明「ui-design 未列，預期取自原型」
 - [ ] 新增元件前查過「程式實作」與 `components/`，沒有重做已實作的元件；共用元件都在 `components/`；新增或搬移的元件已更新「程式實作」，`node scripts/check-component-reuse.mjs` 通過
 
 ## 回報格式
@@ -127,6 +130,7 @@ model: opus
 
 - 改動檔案：{清單}
 - 測試：元件與 hook {n} 通過；lint、型別檢查、build 通過
+- 畫面核對：{視窗寬度 × 畫面狀態 × 核對的項目，各寫「相符」或差異；沒有畫面變更寫「無畫面變更」}
 - 常駐文件：frontend-routes.mdx 已依實作校正／與設計一致、無須改動
 - 程式實作欄：已更新 {元件清單}／沒有新增或搬移設計系統的元件
 - 暫以語意描述自行實作、待補 shadcn/ui 元件：{清單，無則寫「無」}

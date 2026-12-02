@@ -1,8 +1,9 @@
 """Keys, the access JWT, opaque tokens and signed values (login-auth-guard system-design T6).
 
-One ``AUTH_SECRET`` keys four different things, so ``TokenKeys.derive`` turns it into
-four keys with an HMAC per purpose label: the access JWT, the CSRF value, the Google
-flow cookie and the sign-in lockout's count keys. A value made for one purpose never
+One ``AUTH_SECRET`` keys six different things, so ``TokenKeys.derive`` turns it into
+six keys with an HMAC per purpose label: the access JWT, the CSRF value, the Google
+flow cookie, and the count keys of the sign-in lockout, the current-password attempts
+and the Email changes. A value made for one purpose never
 verifies under another.
 
 The access JWT carries ``sub``, ``sid``, ``credential_version``, ``role``, ``iat`` and
@@ -43,11 +44,13 @@ _PURPOSE_ACCESS = b"label-suite/access-jwt/v1"
 _PURPOSE_CSRF = b"label-suite/csrf/v1"
 _PURPOSE_OIDC_FLOW = b"label-suite/oidc-flow/v1"
 _PURPOSE_LOCKOUT = b"label-suite/login-lockout/v1"
+_PURPOSE_REAUTH_LIMIT = b"label-suite/reauth-limit/v1"
+_PURPOSE_EMAIL_CHANGE_LIMIT = b"label-suite/email-change-limit/v1"
 
 
 @dataclass(frozen=True)
 class TokenKeys:
-    """The four purpose-bound keys derived from ``AUTH_SECRET``.
+    """The six purpose-bound keys derived from ``AUTH_SECRET``.
 
     The key bytes are left out of ``repr`` so a log line or a traceback never shows them.
 
@@ -57,16 +60,23 @@ class TokenKeys:
         oidc_flow: Signs the Google sign-in flow cookie.
         lockout: Keys the HMAC that turns an Email and a source address into a
             sign-in failure count key, so the store holds neither.
+        reauth_limit: Keys the HMAC that turns a session ID into a current-password
+            attempt count key; separate from ``lockout`` so the two counts never share
+            a key.
+        email_change_limit: Keys the HMAC that turns an account ID into an Email-change
+            count key; separate from the other two count keys for the same reason.
     """
 
     access: bytes = field(repr=False)
     csrf: bytes = field(repr=False)
     oidc_flow: bytes = field(repr=False)
     lockout: bytes = field(repr=False)
+    reauth_limit: bytes = field(repr=False)
+    email_change_limit: bytes = field(repr=False)
 
     @classmethod
     def derive(cls, secret: SecretStr) -> "TokenKeys":
-        """Derive the four keys from ``secret``.
+        """Derive the six keys from ``secret``.
 
         Each key is ``HMAC-SHA256(secret, purpose label)``, so the same secret always
         gives the same keys and the keys differ from each other and from the secret.
@@ -83,6 +93,8 @@ class TokenKeys:
             csrf=hmac.new(raw, _PURPOSE_CSRF, hashlib.sha256).digest(),
             oidc_flow=hmac.new(raw, _PURPOSE_OIDC_FLOW, hashlib.sha256).digest(),
             lockout=hmac.new(raw, _PURPOSE_LOCKOUT, hashlib.sha256).digest(),
+            reauth_limit=hmac.new(raw, _PURPOSE_REAUTH_LIMIT, hashlib.sha256).digest(),
+            email_change_limit=hmac.new(raw, _PURPOSE_EMAIL_CHANGE_LIMIT, hashlib.sha256).digest(),
         )
 
 

@@ -60,7 +60,7 @@
 | [Metric KPI Tile](components/metric.md) | `components-showcase` | `dashboard/dashboard` · `task-management/task-detail` | **（b3 無）** | `dataset/dataset-analysis-detail` | 4 | `frontend/src/components/ui/metric.tsx` |
 | [Modal](components/modal.md) | **（b1 無）** | `admin/role-settings` · `admin/user-management` · `task-management/task-detail` · `task-management/task-list` · `task-management/task-new` | `annotation/annotation-workspace` | **（b4 無）** | 6 | 尚未實作 |
 | [Pagination](components/pagination.md) | `components-showcase` | `admin/user-management` · `task-management/task-detail` · `task-management/task-list` | `annotation/annotation-list` | `dataset/dataset-analysis-list` | 6 | 尚未實作 |
-| [Password Eye Toggle](components/password-eye-toggle.md) | `account/login` · `account/profile` · `account/register` · `account/reset-password` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 4 | `frontend/src/features/auth/password-input.tsx` |
+| [Password Eye Toggle](components/password-eye-toggle.md) | `account/login` · `account/profile` · `account/register` · `account/reset-password` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 4 | `frontend/src/components/password-input.tsx` |
 | [Progress Bar](components/progress-bar.md) | `components-showcase` | `dashboard/dashboard` | `annotation/annotation-list` · `annotation/annotation-workspace` | `dataset/dataset-analysis-detail` · `dataset/dataset-analysis-list` | 6 | 尚未實作 |
 | [Proto Toggle Bar](components/proto-toggle-bar.md) | `account/reset-password` · `account/verify-email` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 2 | 尚未實作 |
 | [Review Status Track](components/review-status-track.md) | `components-showcase` | **（b2 無）** | `annotation/annotation-workspace` | **（b4 無）** | 2 | 尚未實作 |
@@ -71,7 +71,7 @@
 | [Step Indicator](components/step-indicator.md) | **（b1 無）** | `task-management/task-new` | **（b3 無）** | **（b4 無）** | 1 | 尚未實作 |
 | [Theme Toggle](components/theme-toggle.md) | `shared/app-shell` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 1 | `frontend/src/components/theme-toggle.tsx` |
 | [Toast](components/toast.md) | `account/profile` · `components-showcase` | `admin/role-settings` · `admin/user-management` · `task-management/task-detail` · `task-management/task-list` · `task-management/task-new` | `annotation/annotation-workspace` | `dataset/dataset-analysis-list` | 9 | `frontend/src/components/ui/toast.tsx` |
-| [Toggle Switch](components/toggle-switch.md) | `account/profile` · `components-showcase` | `task-management/task-detail` · `task-management/task-new` | **（b3 無）** | **（b4 無）** | 4 | 尚未實作 |
+| [Toggle Switch](components/toggle-switch.md) | `account/profile` · `components-showcase` | `task-management/task-detail` · `task-management/task-new` | **（b3 無）** | **（b4 無）** | 4 | `frontend/src/components/ui/switch.tsx` |
 | [Tooltip](components/tooltip.md) | **（b1 無）** | `task-management/task-detail` · `task-management/task-new` | `annotation/annotation-workspace` | **（b4 無）** | 3 | 尚未實作 |
 
 37 個元件裡，**37 個**在已完成批次的畫面上有使用紀錄，**0 個**沒有。

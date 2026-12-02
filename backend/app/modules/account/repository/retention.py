@@ -3,9 +3,9 @@
 Every method only reads and writes; ``AccountRetentionService`` commits each batch. The
 conditions compare columns with values only, so SQLite and PostgreSQL agree without date
 arithmetic in SQL, and a bounded delete is written ``DELETE ... WHERE id IN (SELECT id
-... ORDER BY id LIMIT :n)`` because neither database takes ``DELETE ... LIMIT``. Deleting a
-session deletes its refresh tokens first, in the same transaction, without relying on
-``ON DELETE CASCADE``.
+... ORDER BY id LIMIT :n)`` (``user_id`` for the pending Email changes, keyed by account)
+because neither database takes ``DELETE ... LIMIT``. Deleting a session deletes its
+refresh tokens first, in the same transaction, without relying on ``ON DELETE CASCADE``.
 """
 
 import uuid
@@ -16,12 +16,14 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.modules.account.models import (
+    AccountEmailChangeRequest,
     AccountPasswordResetRequest,
     AccountRefreshToken,
     AccountRegistrationRequest,
     AccountSession,
 )
 from app.modules.account.repository.purge_statements import (
+    expired_email_change_requests,
     expired_registration_requests,
     old_password_reset_requests,
 )
@@ -152,6 +154,21 @@ class RetentionRepository:
         result = self._session.execute(
             delete(AccountPasswordResetRequest)
             .where(AccountPasswordResetRequest.id.in_(due))
+            .execution_options(synchronize_session=False)
+        )
+        return rowcount(result)
+
+    def delete_email_change_requests(self, before: datetime, limit: int) -> int:
+        """Delete up to ``limit`` pending Email changes whose link expired by ``before``."""
+        due = (
+            select(AccountEmailChangeRequest.user_id)
+            .where(expired_email_change_requests(before))
+            .order_by(AccountEmailChangeRequest.user_id)
+            .limit(limit)
+        )
+        result = self._session.execute(
+            delete(AccountEmailChangeRequest)
+            .where(AccountEmailChangeRequest.user_id.in_(due))
             .execution_options(synchronize_session=False)
         )
         return rowcount(result)

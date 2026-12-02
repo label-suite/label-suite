@@ -1,33 +1,24 @@
-"""Fixtures for the account and admin integration tests.
+"""Shared fixtures for backend integration tests.
 
 ``account_db`` is a session on the same migrated test database the ``client`` app
 uses (both are keyed on ``tmp_path``). PostgreSQL runs share one database, so the
-six account tables are emptied before and after each test; only this test's rows
-are ever removed. ``matrix_db`` rewrites the role permission matrix to the admin-group
-migration's initial cells and version before and after each test that writes it.
-``google_client`` is the production app with Google configured, and ``google`` puts
-``FakeGoogle`` at the network boundary. ``registration_app`` is the production app with a
-mail service configured, ``registration_client`` serves it, and ``publish`` records the
-mail handed to the queue instead of sending it. Every app built here gets a
-``FakeLoginFailureStore``, so no sign-in reaches a real Redis (design D6).
+eight account tables are emptied before and after each test. ``matrix_db`` rewrites
+the role permission matrix to the admin-group migration's initial cells and
+version before and after each test that writes it.
 """
 
-import secrets
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import cast
 
-import httpx
 import pytest
 from alembic.script import ScriptDirectory
-from fastapi import FastAPI
-from pydantic import SecretStr
 from sqlalchemy import delete, insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from app.main import create_app
 from app.modules.account.models import (
+    AccountEmailChangeRequest,
+    AccountNotificationPreference,
     AccountPasswordResetRequest,
     AccountPasswordToken,
     AccountRefreshToken,
@@ -36,16 +27,14 @@ from app.modules.account.models import (
     User,
 )
 from app.modules.admin.models import AdminRolePermission, AdminRolePermissionVersion
-from tests.conftest import alembic_config, make_test_settings
-from tests.support.google_oidc import CLIENT_ID, REDIRECT_URI, FakeGoogle
-from tests.support.lockout import FakeLoginFailureStore
-from tests.support.mail import PublishSpy
-from tests.support.registration import mail_settings, serve
+from tests.conftest import alembic_config
 
 
 async def clear_accounts(engine: AsyncEngine) -> None:
-    """Delete every row of the six account tables, children first."""
+    """Delete every row of the eight account tables, children first."""
     models = (
+        AccountEmailChangeRequest,
+        AccountNotificationPreference,
         AccountPasswordResetRequest,
         AccountPasswordToken,
         AccountRegistrationRequest,
@@ -114,49 +103,3 @@ async def matrix_db(migrated_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
         yield migrated_engine
     finally:
         await reset_matrix(migrated_engine)
-
-
-@pytest.fixture
-async def google_client(
-    tmp_path: Path, migrated_engine: AsyncEngine
-) -> AsyncIterator[httpx.AsyncClient]:
-    settings = make_test_settings(tmp_path).model_copy(
-        update={
-            "google_client_id": CLIENT_ID,
-            "google_client_secret": SecretStr(secrets.token_urlsafe(24)),
-            "google_redirect_uri": REDIRECT_URI,
-        }
-    )
-    app = create_app(settings)
-    app.state.login_failure_store = FakeLoginFailureStore()
-    async with app.router.lifespan_context(app):
-        transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as http:
-            yield http
-
-
-@pytest.fixture
-def google(monkeypatch: pytest.MonkeyPatch) -> FakeGoogle:
-    fake = FakeGoogle()
-    fake.install(monkeypatch)
-    return fake
-
-
-@pytest.fixture
-def publish(monkeypatch: pytest.MonkeyPatch) -> PublishSpy:
-    return PublishSpy().install(monkeypatch)
-
-
-@pytest.fixture
-def registration_app(tmp_path: Path, migrated_engine: AsyncEngine) -> FastAPI:
-    app = create_app(mail_settings(tmp_path))
-    app.state.login_failure_store = FakeLoginFailureStore()
-    return app
-
-
-@pytest.fixture
-async def registration_client(
-    registration_app: FastAPI, publish: PublishSpy
-) -> AsyncIterator[httpx.AsyncClient]:
-    async with serve(registration_app) as http:
-        yield http

@@ -128,6 +128,38 @@ def test_the_login_failure_store_is_built_without_connecting(tmp_path: Path) -> 
     assert isinstance(app.state.login_failure_store, RedisLoginFailureStore)
 
 
+def test_the_reauth_attempt_store_is_the_login_failure_store(tmp_path: Path) -> None:
+    app = create_app(
+        Settings(
+            cors_allowed_origins=["http://localhost:5173"],
+            database_url=None,
+            sqlite_path=tmp_path / "app.db",
+            redis_url="redis://127.0.0.1:1",
+        )
+    )
+
+    assert isinstance(app.state.reauth_attempt_store, RedisLoginFailureStore)
+    assert app.state.reauth_attempt_store is app.state.login_failure_store
+
+
+def test_the_email_change_limit_store_is_the_same_store_built_without_connecting(
+    tmp_path: Path,
+) -> None:
+    app = create_app(
+        Settings(
+            cors_allowed_origins=["http://localhost:5173"],
+            database_url=None,
+            sqlite_path=tmp_path / "app.db",
+            redis_url="redis://127.0.0.1:1",
+        )
+    )
+
+    store = app.state.login_failure_store
+    assert isinstance(store, RedisLoginFailureStore)
+    assert app.state.reauth_attempt_store is store
+    assert app.state.email_change_limit_store is store
+
+
 def test_the_admin_matrix_provider_is_wired_and_no_membership_reader_is(tmp_path: Path) -> None:
     app = create_app(
         Settings(

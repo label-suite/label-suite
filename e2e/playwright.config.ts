@@ -23,7 +23,8 @@
  *   frontend's API base URL from E2E_API_URL, both passed explicitly through
  *   `webServer.env`; the root `.env` is never read (D8a point 3).
  * - The backend runs background work in its own process
- *   (CELERY_TASK_ALWAYS_EAGER=true), so no Redis or worker is needed; compose
+ *   (CELERY_TASK_ALWAYS_EAGER=true), so no Redis or worker is needed (REDIS_URL
+ *   points at a closed port so no counter reaches a real Redis); compose
  *   mode starts no backend and passes no such value (email-celery-worker D12).
  * - The backend runs on a SQLite file under the Playwright output directory,
  *   which Playwright clears before it starts the web servers, so every run
@@ -175,6 +176,11 @@ function devServerConfig(): Config {
           // Background work runs in the backend process: no Redis, no worker.
           // Fixed here, never read from the root .env (e2e-testing spec).
           CELERY_TASK_ALWAYS_EAGER: "true",
+          // Without this the backend falls back to redis://localhost:6379, this
+          // machine's real Redis, and reuseExistingServer makes that certain
+          // locally. A closed port sends the login lockout, current-password and
+          // email-change counters down their fail-open path.
+          REDIS_URL: "redis://127.0.0.1:1",
           // A mail service and Google sign-in, both configured (design D14).
           RESEND_API_KEY: PLACEHOLDER,
           MAIL_FROM: "Label Suite <no-reply@example.com>",

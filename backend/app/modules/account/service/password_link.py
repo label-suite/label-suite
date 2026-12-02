@@ -7,9 +7,10 @@ the purpose, which is only handed back for the page to pick its texts.
 number of times. ``PasswordLinkService.redeem`` hashes the new password before any write
 (clarification D17), then in one transaction uses the link with a conditional update,
 checks the account may still sign in, writes the new hash with ``credential_version + 1``,
-invalidates the account's other open links of any purpose and revokes every session
-without recording a logout (clarification D16); any failure rolls the whole transaction
-back. Every refusal is the same ``LinkUnusableError``, so no answer says why.
+invalidates the account's other open links of any purpose, cancels its pending Email
+change and revokes every session without recording a logout (clarification D16); any
+failure rolls the whole transaction back. Every refusal is the same
+``LinkUnusableError``, so no answer says why.
 """
 
 from datetime import datetime
@@ -22,7 +23,7 @@ from app.core.db import get_db
 from app.core.passwords import PasswordHasher
 from app.core.tokens import hash_token
 from app.modules.account.models import AccountPasswordToken, User
-from app.modules.account.repository import PasswordTokenRepository
+from app.modules.account.repository import EmailChangeRequestRepository, PasswordTokenRepository
 from app.modules.account.schemas import (
     PASSWORD_LINK_PURPOSES,
     PasswordLinkCheckData,
@@ -62,6 +63,7 @@ class PasswordLinkService:
             the commit to this service.
         hasher: Hashes the new password; a default ``PasswordHasher`` when omitted.
         tokens: Reads, uses and invalidates links; built over ``db`` when omitted.
+        email_changes: Cancels the pending Email change; built over ``db`` when omitted.
     """
 
     def __init__(
@@ -71,11 +73,13 @@ class PasswordLinkService:
         sessions: SessionService,
         hasher: PasswordHasher | None = None,
         tokens: PasswordTokenRepository | None = None,
+        email_changes: EmailChangeRequestRepository | None = None,
     ) -> None:
         self._db = db
         self._sessions = sessions
         self._hasher = hasher or PasswordHasher()
         self._tokens = tokens or PasswordTokenRepository(db)
+        self._email_changes = email_changes or EmailChangeRequestRepository(db)
 
     async def check(self, raw_token: str, now: datetime) -> PasswordLinkCheckData:
         """Say whether a link can be used, without using it.
@@ -110,7 +114,8 @@ class PasswordLinkService:
         out to be unusable. Then one transaction: use the link with a conditional update,
         check the account may sign in, write the hash and add one to
         ``credential_version``, invalidate the account's other open links of any purpose,
-        revoke every session without recording a logout, and commit. Whether mail is
+        cancel its pending Email change, revoke every session without recording a logout,
+        and commit. Whether mail is
         configured is not read, so a link mailed earlier still works. A repeat of a
         committed call finds the link used and is refused; nothing is replayed.
 
@@ -124,7 +129,7 @@ class PasswordLinkService:
 
         Side effects:
             Commits once on success. On any failure the transaction is rolled back, so the
-            password, the link and the sessions are unchanged.
+            password, the links, the pending Email change and the sessions are unchanged.
 
         Raises:
             LinkUnusableError: Unknown, expired, used or invalidated link, a concurrent
@@ -154,6 +159,7 @@ class PasswordLinkService:
         user.credential_version += 1
         await self._db.flush()
         await self._tokens.invalidate_open_for_user(user.id, now)
+        await self._email_changes.delete_for_user(user.id)
         await self._sessions.revoke_all(user.id, now)
         await self._db.commit()
         return purpose

@@ -50,9 +50,9 @@ model: opus
 
 ## 測試（`architecture.mdx` §測試分層）
 
-| 名稱                | 工具                                  | 位置             |
-| :------------------ | :------------------------------------ | :--------------- |
-| unit 與 integration | **pytest 加 pytest-asyncio 加 httpx** | `backend/tests/` |
+| 名稱                | 工具                                  | 位置                                                                                                                |
+| :------------------ | :------------------------------------ | :------------------------------------------------------------------------------------------------------------------ |
+| unit 與 integration | **pytest 加 pytest-asyncio 加 httpx** | 按層級與業務模組放置，見 [T1](../../docs/development/rules/testing-agent-rules.mdx#t1-三層的範圍位置指令與生命週期) |
 
 - **Supertest 式的 API 測試叫 integration，不叫 E2E**；E2E 專指根目錄 `e2e/` 的 Playwright
 - integration 走**真實路由、真實認證與授權、test DB**，harness 與正式使用同一組設定，**不繞過安全 dependency**、不 mock ORM 當 DB 測試
@@ -82,12 +82,13 @@ model: opus
 
 1. 正文只寫現況，不寫日期、演變、「原本……後來……」
 2. 正文不出現 issue 編號或決議代號（Q18、N1 之類）
-3. 這次的依據與異動，寫進文件結尾的「決策紀錄」，一列一筆
+3. 這次的依據與異動，寫進文件結尾的「決策紀錄」，一列一筆。按日期欄由新到舊排列，既有同日紀錄維持相對順序
 4. 理由最多一句，詳細論證連到 ADR
 
 ## 完成前自我檢查
 
 - [ ] 每個新行為都**先有失敗的測試**，再寫實作
+- [ ] 測試落點符合 T1 和 `tasks.md`，搬移測試時已同步現行路徑引用
 - [ ] `uv run pytest` 全過；該 change 定義的型別與 lint 檢查全過
 - [ ] 端點與 `api-contract.md` 一致，operationId 符合「動詞加資源」且唯一
 - [ ] 新掛的 router 在 `create_app` 帶了模組 tag，`openapi_tags` 有對應的英文說明，tag 契約測試的順序與值已更新（[A1 §OpenAPI tag](../../docs/development/rules/api-agent-rules.mdx#openapi-tag)）

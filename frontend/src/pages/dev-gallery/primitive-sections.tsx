@@ -1,6 +1,6 @@
 /**
  * The gallery sections of the primitives added after the first gallery: Label
- * and Separator (login-auth-guard task 6.3), Dialog (sidebar-nav task 1.5),
+ * and Separator (login-auth-guard task 6.3), Switch (profile-settings task 8.2), Dialog (sidebar-nav task 1.5),
  * Metric (dashboard-shell task 4.2) and the Skeleton animations (task 4.1).
  * Kept apart from dev-gallery-page.tsx so that page stays under its size
  * ceiling (eslint.config.js NAMED_EXEMPTIONS).
@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { Metric } from "@/components/ui/metric";
 import { Separator, separatorOrientationValues } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 
 import { GallerySection } from "./gallery-section";
 import { catalogEntries, galleryItem, variantCatalog } from "./variant-catalog";
@@ -45,6 +46,42 @@ export function LabelSection() {
         >
           <Label htmlFor={inputId}>{t(demo.labelKey ?? sample)}</Label>
           <Input id={inputId} type="email" placeholder={t("label.placeholder")} />
+        </div>
+      ))}
+    </GallerySection>
+  );
+}
+
+/**
+ * The Switch section (profile-settings task 8.2): off, on, disabled, and a
+ * sample that keeps the `:focus-visible` outline drawn so it can be seen
+ * without pressing Tab. Each switch is named by its state's text.
+ */
+export function SwitchSection() {
+  const { t } = useTranslation(NAMESPACE);
+
+  return (
+    <GallerySection
+      id="switch"
+      title={t("sections.switch")}
+      meta={t("switch.meta")}
+      className="flex-row flex-wrap gap-(--space-xl)"
+    >
+      {catalogEntries(variantCatalog.switch.state).map(([state, demo]) => (
+        <div
+          key={state}
+          data-gallery-item={galleryItem("switch", "state", state)}
+          className="flex items-center gap-(--space-sm)"
+        >
+          <Switch
+            aria-label={t(demo.labelKey ?? state)}
+            defaultChecked={state !== "off"}
+            disabled={state === "disabled"}
+            className={state === "focus" ? "outline-2 outline-offset-2 outline-ring" : undefined}
+          />
+          <span aria-hidden="true" className="text-(length:--text-caption) text-muted-foreground">
+            {t(demo.labelKey ?? state)}
+          </span>
         </div>
       ))}
     </GallerySection>

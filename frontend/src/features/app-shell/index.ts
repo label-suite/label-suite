@@ -111,7 +111,7 @@ export {
   type SidebarNavInput,
   type SidebarNavModel,
   type SidebarRouteDeclaration,
-} from "./sidebar-nav-model";
+} from "./sidebar/sidebar-nav-model";
 export {
   NO_TASK_ROLE,
   TaskRoleSourceProvider,
@@ -124,7 +124,7 @@ export {
   SIDEBAR_COLLAPSED_KEY,
   useSidebarCollapsed,
   type SidebarCollapsed,
-} from "./use-sidebar-collapsed";
+} from "./sidebar/use-sidebar-collapsed";
 export { useShellViewport } from "./use-shell-viewport";
 export {
   dismissToast,

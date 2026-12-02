@@ -4,14 +4,14 @@ description: '所有人用 Email 與密碼登入平台；登入頁同時提供�
 category: '規格書'
 tags: [規格書, 帳號, 已定案]
 createdAt: '2026-11-05'
-updatedAt: '2026-11-30'
+updatedAt: '2026-12-02'
 ---
 
 import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 01-01 登入
 
-:badge[已定案]{variant="success"} :badge[變更 #726]{variant="warning" href="https://github.com/label-suite/label-suite/issues/726"} :badge[帳號]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #868]{variant="warning" href="https://github.com/label-suite/label-suite/issues/868"} :badge[帳號]{variant="neutral"}
 
 > 來源：舊 repo `specs/account/001-login-email-password/spec.md`（43 條，前綴 `email-password`）與 `specs/account/002-login-google-sso/spec.md`（12 條，前綴 `google-sso`），釘在 `singyichen/label-suite@faf83356`，見 `docs/specs/legacy/01-01-login.ids` 的首行
 > 參考畫面：`design/prototype/pages/account/login.html`
@@ -80,8 +80,8 @@ import Spec0101LoginFlow from '@notes/components/spec-01-01-login-flow'
   - 例外流程：
     - E1（第 2 步）有欄位沒填 → 在該欄位旁顯示必填的說明，停在登入頁，流程結束（見 [§規格 › 用 Email 與密碼登入](#用-email-與密碼登入)）
     - E2（第 3 步）帳號或密碼對不上 → 顯示「帳號或密碼錯誤，請再試一次」，兩欄都不清空，流程結束（見 [§規格 › 用 Email 與密碼登入](#用-email-與密碼登入)）
-    - <mark>E3（第 3 步）同一個人已連續失敗 10 次、正在被擋住的 30 分鐘內 → 不論密碼對不對，都在既有的錯誤橫幅顯示「登入嘗試次數過多，請 30 分鐘後再試」，不進入平台，流程結束（見 [§規格 › 用 Email 與密碼登入](#用-email-與密碼登入) 第 15 條）</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup>
-  - 結果：登入成功的人進入儀表板；失敗的人停在登入頁，知道是漏填、帳號密碼不對，<mark>還是嘗試次數過多被擋住</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup>
+    - E3（第 3 步）同一個人已連續失敗 10 次、正在被擋住的 30 分鐘內 → 不論密碼對不對，都在既有的錯誤橫幅顯示「登入嘗試次數過多，請 30 分鐘後再試」，不進入平台，流程結束（見 [§規格 › 用 Email 與密碼登入](#用-email-與密碼登入) 第 15 條）
+  - 結果：登入成功的人進入儀表板；失敗的人停在登入頁，知道是漏填、帳號密碼不對，還是嘗試次數過多被擋住
 
 - **用 Google 帳號登入**
   - 觸發：使用者想用自己的 Google 帳號進入平台
@@ -151,7 +151,7 @@ import Spec0101LoginFlow from '@notes/components/spec-01-01-login-flow'
 12. **三種情況都顯示同一句話**：帳號不存在、密碼錯誤、**帳號已被停用** → 卡片上方一律顯示「帳號或密碼錯誤，請再試一次」（[§已確認決議](#已確認決議) Q1 與 Q2）
 13. 顯示失敗訊息時 → 兩欄的內容都不清空，使用者只要改要改的那一欄
 14. 使用者在任何一欄重新輸入 → 失敗訊息消失（和第 7 條同一個時機）
-15. **連續失敗 10 次 → 擋住 30 分鐘**；被擋住時顯示的訊息**同樣不得透露帳號存不存在**，否則被擋住本身就變成查詢工具（[§已確認決議](#已確認決議) Q1；次數與時間的來源見[規格 01-05 §已確認決議](./05-login-state.mdx#已確認決議) Q3）。<mark>被擋住的期間，卡片上方既有的錯誤橫幅顯示中文「登入嘗試次數過多，請 30 分鐘後再試」、英文 `Too many sign-in attempts. Try again in 30 minutes.`；不論這個 Email 有沒有註冊都是同一句，版面不變（[§已確認決議](#已確認決議) Q17）。怎麼算「連續」、被擋住時正確的密碼是否也擋、Google 登入是否受影響，見[規格 01-05 §登入與申請的嘗試次數](./05-login-state.mdx#登入與申請的嘗試次數) 第 5 條</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup>
+15. **連續失敗 10 次 → 擋住 30 分鐘**；被擋住時顯示的訊息**同樣不得透露帳號存不存在**，否則被擋住本身就變成查詢工具（[§已確認決議](#已確認決議) Q1；次數與時間的來源見[規格 01-05 §已確認決議](./05-login-state.mdx#已確認決議) Q3）。被擋住的期間，卡片上方既有的錯誤橫幅顯示中文「登入嘗試次數過多，請 30 分鐘後再試」、英文 `Too many sign-in attempts. Try again in 30 minutes.`；不論這個 Email 有沒有註冊都是同一句，版面不變（[§已確認決議](#已確認決議) Q17）。怎麼算「連續」、被擋住時正確的密碼是否也擋、Google 登入是否受影響，見[規格 01-05 §登入與申請的嘗試次數](./05-login-state.mdx#登入與申請的嘗試次數) 第 5 條
 16. 送出之後平台沒有回應 → 顯示一句可以重試的說明，兩欄已填的內容**保留**（[§已確認決議](#已確認決議) Q1）；這句說明是中文「平台暫時沒有回應，請稍後再試。」、英文 `The platform is not responding. Please try again later.`（[§已確認決議](#已確認決議) Q13）
 17. 密碼欄預設遮住內容 → 右側有一個切換顯示的按鈕
 18. 使用者點它 → 密碼變成看得見；再點一次 → 變回遮住
@@ -167,7 +167,7 @@ import Spec0101LoginFlow from '@notes/components/spec-01-01-login-flow'
 2. 使用者點它 → **本期真的能用 Google 帳號登入**
 3. 使用者切換語言 → 按鈕的文字與說明文字一起換（中文「使用 Google 帳號繼續」、英文 `Continue with Google`）
 4. 使用者用 Google 登入，但沒有對應帳號，或沒有已連結的帳號、而 Google 回報 Email 未驗證，或對應的帳號已停用、已匿名化 → 回到登入頁，用登入頁既有的錯誤橫幅顯示同一句「無法用這個 Google 帳號登入。需要帳號的話，請聯絡系統管理員邀請你。」；**不建立帳號、不導向註冊**，也不因為這個部署有沒有設定寄信服務而換句子（[規格 01-05 §已確認決議](./05-login-state.mdx#已確認決議) Q18；停用與匿名化的帳號同一句，見 [§已確認決議](#已確認決議) Q12）
-5. 使用者用 Google 登入，平台上已有 Email 相同的既有帳號、而 Google 回報這個 Email 已驗證 → 自動連結這個 Google 帳號並照常進入儀表板，**不另外顯示任何通知**；連結帶來的後果（本地密碼清掉、其他裝置的登入狀態失效）見 [規格 01-05 §四種改動讓所有裝置重新登入](./05-login-state.mdx#四種改動讓所有裝置重新登入)，本頁不重寫（[§已確認決議](#已確認決議) Q11）
+5. 使用者用 Google 登入，平台上已有 Email 相同的既有帳號、而 Google 回報這個 Email 已驗證 → 自動連結這個 Google 帳號並照常進入儀表板，**不另外顯示任何通知**；連結帶來的後果（本地密碼清掉、其他裝置的登入狀態失效）見 [規格 01-05 §四種改動讓所有裝置重新登入](./05-login-state.mdx#四種改動讓所有裝置重新登入)，本頁不重寫；<mark>自動連結同時也取消這個帳號待驗證中的 Email 變更，那封驗證信的連結之後顯示「連結無法使用」（見 [規格 01-04 §換 Email](./04-profile.mdx#換-email)，依 01-04 §已確認決議 Q48）</mark><sup>[#868](https://github.com/label-suite/label-suite/issues/868)</sup>（[§已確認決議](#已確認決議) Q11）
 
 - 這個入口和 Email 登入並列在同一頁，不是另開一頁
 - 按鈕的位置與文字**不因為接上而改變**，使用者不需要重新認識它
@@ -221,7 +221,7 @@ import Spec0101LoginFlow from '@notes/components/spec-01-01-login-flow'
 | 帳號或密碼對不上 | 不進入平台，顯示「帳號或密碼錯誤，請再試一次」，不說明是哪一個不對 |
 | 帳號是停用中的 | 不進入平台（[規格 06-01](../06-admin/01-user-management.mdx) 已定停用後立即無法登入）；顯示的訊息**和帳號密碼錯誤同一句** |
 | 正在送出中 | 整頁其餘部分不可互動，「登入」只會送出一次 |
-| <mark>同一個人連續失敗 10 次，正在被擋住的 30 分鐘內</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 不進入平台，即使密碼正確；錯誤橫幅顯示「登入嘗試次數過多，請 30 分鐘後再試」，不論 Email 有沒有註冊都是同一句 |
+| 同一個人連續失敗 10 次，正在被擋住的 30 分鐘內 | 不進入平台，即使密碼正確；錯誤橫幅顯示「登入嘗試次數過多，請 30 分鐘後再試」，不論 Email 有沒有註冊都是同一句 |
 | 用 Google 登入，但沒有對應帳號，或沒有已連結的帳號、而 Google 回報 Email 未驗證，或對應的帳號已停用、已匿名化 | 不進入平台、不建立帳號、不導向註冊；回到登入頁並顯示同一句說明 |
 | 用 Google 登入，平台上已有 Email 相同的既有帳號、而 Google 回報這個 Email 已驗證 | 自動連結並進入平台，不另外顯示通知 |
 | 這個部署沒有設定 Google 登入 | 登入頁不顯示「使用 Google 帳號繼續」與「或」分隔線；其餘照常 |
@@ -246,7 +246,7 @@ import Spec0101LoginFlow from '@notes/components/spec-01-01-login-flow'
 | 已連結 Google 的帳號，Google 的 Email 與平台上的 Email 不同 | 照常用 Google 登入進入儀表板；「沒有對應帳號」只看有沒有帳號連結這個 Google 帳號、有沒有 Email 相同的既有帳號 |
 | 這個部署沒有設定寄信服務時開啟登入頁 | 底部沒有註冊那一列；（有設定 Google 登入時）Google 按鈕、忘記密碼與語言切換照常，卡片排版不留空洞 |
 | 送出後平台沒有回應 | 顯示一句可以重試的說明；兩欄的內容都還在，使用者可以重試 |
-| <mark>用一個沒有註冊的 Email 連續失敗 10 次</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 一樣被擋住，看到的那一句和已註冊的 Email 被擋住時一字不差 |
+| 用一個沒有註冊的 Email 連續失敗 10 次 | 一樣被擋住，看到的那一句和已註冊的 Email 被擋住時一字不差 |
 
 ## 驗收標準
 
@@ -297,14 +297,14 @@ import Spec0101LoginFlow from '@notes/components/spec-01-01-login-flow'
 | 01-01-S43 | 送出後平台沒有回應 | 兩欄都已填妥 | 點「登入」後平台沒有回應 | 顯示一句可以重試的說明（中文「平台暫時沒有回應，請稍後再試。」，英文 `The platform is not responding. Please try again later.`），兩欄的內容都還在 |
 | 01-01-S44 | 已登入的人開登入頁直接進儀表板 | 使用者已經登入 | 直接開登入頁 | 前往儀表板，沒有看到登入頁 |
 | 01-01-S45 | 登入不檢查密碼組成規則 | 使用者的舊密碼只有 6 個字元 | 填對帳號與那個密碼並送出 | 照常登入，**沒有**因為密碼不合註冊的組成規則被擋 |
-| 01-01-S46 | 連續失敗十次被擋住 | 同一個人連續十次填錯密碼 | 第十一次送出 | 被擋住 30 分鐘；<mark>錯誤橫幅顯示「登入嘗試次數過多，請 30 分鐘後再試」，</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup>訊息同樣不透露帳號存不存在 |
+| 01-01-S46 | 連續失敗十次被擋住 | 同一個人連續十次填錯密碼 | 第十一次送出 | 被擋住 30 分鐘；錯誤橫幅顯示「登入嘗試次數過多，請 30 分鐘後再試」，訊息同樣不透露帳號存不存在 |
 | 01-01-S47 | 快速連點 Google 按鈕 | 使用者在登入頁 | 連續快速點「使用 Google 帳號繼續」 | 不出現錯誤畫面 |
 | 01-01-S48 | 登入頁沿用已儲存的外觀 | 使用者在這台瀏覽器已選深色，並已登出 | 開啟登入頁 | 登入頁是深色，沒有先出現淺色畫面 |
 | 01-01-S49 | 桌機能完整操作登入頁 | 使用者在桌機 | 開啟登入頁並操作 | 看得完整、點得到每一個控制項，沒有重疊、遮擋或左右滑動 |
 | 01-01-S50 | 平板能完整操作登入頁 | 使用者在平板 | 開啟登入頁並操作 | 同上 |
 | 01-01-S51 | 手機能完整操作登入頁 | 使用者在手機 | 開啟登入頁並操作 | 同上，卡片內的欄位、按鈕與文字都沒有被擠壓 |
-| 01-01-S52 | 英文介面被擋住顯示英文那句 | <mark>介面語言是英文，同一個人連續十次填錯密碼</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>第十一次送出</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>錯誤橫幅顯示 `Too many sign-in attempts. Try again in 30 minutes.`</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
-| 01-01-S53 | 沒有註冊的 Email 被擋住也是同一句 | <mark>有人用一個沒有註冊的 Email 連續失敗十次</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>第十一次送出</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>錯誤橫幅顯示「登入嘗試次數過多，請 30 分鐘後再試」，和已註冊的 Email 被擋住時一字不差</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
+| 01-01-S52 | 英文介面被擋住顯示英文那句 | 介面語言是英文，同一個人連續十次填錯密碼 | 第十一次送出 | 錯誤橫幅顯示 `Too many sign-in attempts. Try again in 30 minutes.` |
+| 01-01-S53 | 沒有註冊的 Email 被擋住也是同一句 | 有人用一個沒有註冊的 Email 連續失敗十次 | 第十一次送出 | 錯誤橫幅顯示「登入嘗試次數過多，請 30 分鐘後再試」，和已註冊的 Email 被擋住時一字不差 |
 
 ## 待釐清
 
@@ -463,6 +463,7 @@ import Spec0101LoginFlow from '@notes/components/spec-01-01-login-flow'
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#868](https://github.com/label-suite/label-suite/issues/868) | 2026-12-02 | §規格 › 用 Google 帳號登入 第 5 條；#726 的標示清掉，內容不變 | 第 5 條只寫自動連結的後果指向 01-05，沒有提到待驗證中的 Email 變更 | 補一句：自動連結同時也取消這個帳號待驗證中的 Email 變更，之後點那封驗證信的連結顯示「連結無法使用」，連到 01-04 §換 Email。不新增 Scenario、不新增決議 | **無新決議**（維護者 2026-12-02 確認；依 [規格 01-04](./04-profile.mdx#已確認決議) Q48） |
 | [#726](https://github.com/label-suite/label-suite/issues/726) | 2026-11-30 | 頁首、§業務流程（用 Email 與密碼登入：新增例外流程 E3 與結果）、§規格 › 用 Email 與密碼登入 第 15 條、§卡控機制、§邊界情況、§驗收標準、§待釐清、§已確認決議 新增 Q17；#720 的標示清掉，內容不變 | 被擋住時只寫「訊息同樣不得透露帳號存不存在」，沒有文字；§業務流程 沒有被擋住這個分支 | 被擋住期間在既有錯誤橫幅顯示中文「登入嘗試次數過多，請 30 分鐘後再試」、英文 `Too many sign-in attempts. Try again in 30 minutes.`，不論 Email 有沒有註冊都是同一句；新增例外流程 E3；`01-01-S46` 的 Then 補上這一句；新增 `01-01-S52`、`01-01-S53` 兩條 Scenario；計數規則連到 01-05 | Q17（維護者裁定 2026-11-30；計數規則見 [規格 01-05](./05-login-state.mdx#已確認決議) Q21） |
 | [#820](https://github.com/label-suite/label-suite/issues/820) | 2026-11-29 | §驗收標準 | 表格四欄（Scenario／Given／When／Then），沒有編號 | 表格最前面加一欄 ID，51 列依現有列序從 1 起填號；只增不重排，之後新增列接在後面，刪除的 ID 記入本表。Scenario、Given、When、Then 的文字一字未改 | **無新決議，條文一字未改**（維護者裁定 2026-11-29，見 [change `scenario-coverage`](https://github.com/label-suite/label-suite/issues/820) Q12） |
 | [#720](https://github.com/label-suite/label-suite/issues/720) | 2026-11-27 | §規格（登入頁）、§驗收標準、§待釐清、§已確認決議 新增 Q16；#719 的標示清掉，內容不變 | 沒寫登入頁的外觀 | 登入頁沿用這台瀏覽器已儲存的外觀偏好，登出之後回到的登入頁也照偏好呈現；新增 Scenario「登入頁沿用已儲存的外觀」 | 見 07-01 Q21 |

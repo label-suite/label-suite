@@ -1,10 +1,8 @@
 """ORM models of the ``account`` table group (data-table-dictionary §二).
 
-Six tables land here: ``users``, ``account_session``, ``account_refresh_token``,
-``account_registration_request``, ``account_password_token`` and
-``account_password_reset_request``. Columns, nullability and constraints follow the
-dictionary; constraint names come from ``NAMING_CONVENTION`` so SQLite and
-PostgreSQL carry the same names.
+The account tables land here, one model per dictionary table. Columns, nullability and
+constraints follow the dictionary; constraint names come from ``NAMING_CONVENTION`` so
+SQLite and PostgreSQL carry the same names.
 
 Accounts are never deleted (PRD: only deactivation and reactivation), so there is
 no soft-delete column and ``account_session.user_id`` restricts deletion. No row is
@@ -38,6 +36,8 @@ from app.core.permissions import SYSTEM_ROLES
 from app.modules.account.schemas import PASSWORD_LINK_PURPOSES
 
 __all__ = [
+    "AccountEmailChangeRequest",
+    "AccountNotificationPreference",
     "AccountPasswordResetRequest",
     "AccountPasswordToken",
     "AccountRefreshToken",
@@ -53,7 +53,8 @@ class User(Base):
     Accounts have no delete path: they are deactivated, or anonymised in place on a
     deletion request (ADR-008 D7). ``hashed_password``, ``google_subject`` and
     ``credential_version`` are read only by the authentication flow and never
-    returned in any response.
+    returned in any response. ``google_email`` is a display snapshot returned to its
+    owner only.
     """
 
     __tablename__ = "users"
@@ -123,6 +124,13 @@ class User(Base):
         String(255),
         unique=True,
         comment="OIDC 'sub' of the linked Google account; NULL when none is linked.",
+    )
+    google_email: Mapped[str | None] = mapped_column(
+        String(254),
+        comment=(
+            "Email reported by the linked Google account, shown only to its owner; "
+            "display only, never used to sign in. NULL when none is linked or not yet recorded."
+        ),
     )
     credential_version: Mapped[int] = mapped_column(
         Integer,
@@ -367,4 +375,73 @@ class AccountPasswordResetRequest(Base):
         UtcDateTime,
         default=utc_now,
         comment="When the request was accepted (UTC); requests are counted by this.",
+    )
+
+
+class AccountNotificationPreference(Base):
+    """One account's switches for one notification event (``account_notification_preference``).
+
+    A missing row means both channels are on; reading never creates a row, so the table
+    can lack an account's rows without that meaning anything was turned off. The set of
+    valid ``event_key`` values lives in the application's event registry, not in the
+    schema, so adding an event needs no migration. Rows go with the account.
+    """
+
+    __tablename__ = "account_notification_preference"
+    __table_args__ = ({"comment": "Per-account notification switches, one row per event key."},)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+        comment="Account the switches belong to.",
+    )
+    event_key: Mapped[str] = mapped_column(
+        String(64),
+        primary_key=True,
+        comment="Notification event key; valid values come from the application's registry.",
+    )
+    in_app_enabled: Mapped[bool] = mapped_column(
+        Boolean, comment="Whether this event is delivered as an in-app notification."
+    )
+    email_enabled: Mapped[bool] = mapped_column(
+        Boolean, comment="Whether this event is delivered by email."
+    )
+
+
+class AccountEmailChangeRequest(Base):
+    """The one pending Email change of an account (``account_email_change_request``).
+
+    ``users.email`` changes only when a valid link is clicked, so ``pending_email`` is not
+    unique. Only the token hash is stored; the row goes on success, cancel and expiry.
+    """
+
+    __tablename__ = "account_email_change_request"
+    __table_args__ = (
+        {"comment": "Pending Email change of an account, one row per account; purged on expiry."},
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+        comment="Account that asked for the change; at most one pending change per account.",
+    )
+    pending_email: Mapped[str] = mapped_column(
+        String(254),
+        comment="Pending new mail address, already normalised (NFKC + casefold); not unique.",
+    )
+    token_hash: Mapped[str] = mapped_column(
+        CHAR(64),
+        unique=True,
+        comment="Hex SHA-256 of the link token; the raw token is never stored.",
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        UtcDateTime,
+        index=True,
+        comment="When the link expires (UTC); expired rows are purged daily.",
+    )
+    last_sent_at: Mapped[datetime] = mapped_column(
+        UtcDateTime,
+        comment="When the verification mail was last sent (UTC); resends are paced by this.",
     )

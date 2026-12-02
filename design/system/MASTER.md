@@ -234,13 +234,13 @@ prototype 的註解另外指名的章節裡，這一個不是元件（b1 原列�
 
 | 版本 | 日期 | 變更 |
 | :--- | :--- | :--- |
-| 1 | 2026-11-17 | 初版。由 `b1-shared-account` 建立整個 `design/system/`：MASTER、32 份元件、9 份畫面、ux-conventions、screen-inventory、design-gaps。 |
+| 10 | 2026-11-30 | #854：依交付包 `503bafa`（第十四次重跑）重驗八個 prototype 改過的畫面；補上 12 個舊視圖與 6 個新視圖的 ID；11 份元件追加使用畫面（State Panel 加說明卡變體）；G-69；G-10、G-40、G-51、G-60、G-61、G-63 補記；`navigation.mdx` 補兩個 `sim_*` 參數；screen-inventory 重新生成（160 個視圖）。 |
+| 9 | 2026-11-27 | #720：新增 Brand Mark、Theme Toggle 兩份元件（共 37 份）；Language Toggle 補上 `shared/app-shell` 並改「程式實作」；App Shell 的「程式實作」寫 `components/app-shell/`；五個帳號頁與 `shared/app-shell` 的畫面規格列出新元件；G-66。 |
+| 8 | 2026-11-25 | #610：標記清單畫面規格登記可挑的任務清單與空狀態、`#state-no-task` 的條件排除 `entry=nav`；G-61；行號對齊。 |
+| 6 | 2026-11-24 | #608 `b4-dataset-sweep` 依交付包 `b16b294` 重驗：#435 的行為改動寫進畫面規格、補 `#param-error`、行號對齊；G-57。 |
+| 7 | 2026-11-24 | #608 b1～b3 規格側複核：G-58～G-60；G-45、G-46 加複核紀錄。 |
 | 2 | 2026-11-18 | `b2-admin-dashboard-task`：新增 Card、Tooltip、Step Indicator 三份元件與六份畫面規格；UXC-03／09／10；G-37～G-45；元件一覽改成分批用量。 |
 | 3 | 2026-11-18 | `b3-annotation-review`：兩份畫面規格；UXC-04／05；Tooltip 補審核說明變體；G-46～G-51；元件一覽加 b3 欄。 |
 | 4 | 2026-11-18 | `b4-dataset-sweep`：兩份畫面規格；全站覆蓋複查；G-52～G-56；元件一覽加 b4 欄。 |
 | 5 | 2026-11-18 | #420 色值複查（b1～b4，只看顏色）：寫死色值換成 token 與 `data-palette.css` 後，同步元件與畫面規格的取色說明；G-02、G-03、G-29、G-50 加修正狀態；行號依修正後的 prototype 重新對齊。 |
-| 6 | 2026-11-24 | #608 `b4-dataset-sweep` 依交付包 `b16b294` 重驗：#435 的行為改動寫進畫面規格、補 `#param-error`、行號對齊；G-57。 |
-| 7 | 2026-11-24 | #608 b1～b3 規格側複核：G-58～G-60；G-45、G-46 加複核紀錄。 |
-| 8 | 2026-11-25 | #610：標記清單畫面規格登記可挑的任務清單與空狀態、`#state-no-task` 的條件排除 `entry=nav`；G-61；行號對齊。 |
-| 9 | 2026-11-27 | #720：新增 Brand Mark、Theme Toggle 兩份元件（共 37 份）；Language Toggle 補上 `shared/app-shell` 並改「程式實作」；App Shell 的「程式實作」寫 `components/app-shell/`；五個帳號頁與 `shared/app-shell` 的畫面規格列出新元件；G-66。 |
-| 10 | 2026-11-30 | #854：依交付包 `503bafa`（第十四次重跑）重驗八個 prototype 改過的畫面；補上 12 個舊視圖與 6 個新視圖的 ID；11 份元件追加使用畫面（State Panel 加說明卡變體）；G-69；G-10、G-40、G-51、G-60、G-61、G-63 補記；`navigation.mdx` 補兩個 `sim_*` 參數；screen-inventory 重新生成（160 個視圖）。 |
+| 1 | 2026-11-17 | 初版。由 `b1-shared-account` 建立整個 `design/system/`：MASTER、32 份元件、9 份畫面、ux-conventions、screen-inventory、design-gaps。 |

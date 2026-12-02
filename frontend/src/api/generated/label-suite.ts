@@ -24,18 +24,29 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  EmailChangeRequest,
+  EmailChangeResendRequest,
+  EmailChangeVerificationRequest,
   ErrorResponse,
   GoogleAuthorizationDataResponse,
+  GoogleLinkAuthorizationRequest,
+  GoogleLinkRequest,
   GoogleSessionRequest,
   HealthDataResponse,
   LoginOptionsDataResponse,
   LoginRequest,
+  NotificationPreferencesDataResponse,
+  NotificationPreferencesUpdateRequest,
   PasswordLinkCheckDataResponse,
   PasswordLinkCheckRequest,
   PasswordLinkRedemptionDataResponse,
   PasswordLinkRedemptionRequest,
   PasswordResetAcceptedDataResponse,
   PasswordResetRequest,
+  PasswordUpdateRequest,
+  PendingEmailChangeDataResponse,
+  ProfileDataResponse,
+  ProfileUpdateRequest,
   RefreshRequest,
   RegistrationAcceptedDataResponse,
   RegistrationRequest,
@@ -171,6 +182,256 @@ export function useGetAuthOptions<TData = Awaited<ReturnType<typeof getAuthOptio
 
 
 
+
+/**
+ * Change the caller's password, or set a first one; other devices must sign in again.
+ *
+ * This device stays signed in and no cookie changes. Answers 204 with no body.
+ * @summary Update Current Password
+ */
+export const updateCurrentPassword = (
+    passwordUpdateRequest: BodyType<PasswordUpdateRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void>(
+      {url: `/api/v1/current-password`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: passwordUpdateRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateCurrentPasswordMutationKey = () => ['updateCurrentPassword'] as const;
+
+export const getUpdateCurrentPasswordMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCurrentPassword>>, TError,UpdateCurrentPasswordMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCurrentPassword>>, TError,UpdateCurrentPasswordMutationVariables, TContext> => {
+
+const mutationKey = getUpdateCurrentPasswordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCurrentPassword>>, UpdateCurrentPasswordMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateCurrentPassword(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCurrentPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof updateCurrentPassword>>>
+    export type UpdateCurrentPasswordMutationBody = BodyType<PasswordUpdateRequest>
+    export type UpdateCurrentPasswordMutationError = ErrorType<ErrorResponse>
+    export type UpdateCurrentPasswordMutationVariables = {data: BodyType<PasswordUpdateRequest>}
+
+    /**
+ * Change the caller's password, or set a first one; other devices must sign in again.
+ *
+ * This device stays signed in and no cookie changes. Answers 204 with no body.
+ * @summary Update Current Password
+ */
+export const useUpdateCurrentPassword = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCurrentPassword>>, TError,UpdateCurrentPasswordMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateCurrentPassword>>,
+        TError,
+        UpdateCurrentPasswordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateCurrentPasswordMutationOptions(options), queryClient);
+    }
+
+/**
+ * Return the caller's own profile; the Email is partly masked.
+ * @summary Get Current Profile
+ */
+export const getCurrentProfile = (
+
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ProfileDataResponse>(
+      {url: `/api/v1/current-profile`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetCurrentProfileQueryKey = () => {
+    return [
+    `/api/v1/current-profile`
+    ] as const;
+    }
+
+
+export const getGetCurrentProfileQueryOptions = <TData = Awaited<ReturnType<typeof getCurrentProfile>>, TError = ErrorType<ErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCurrentProfileQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCurrentProfile>>> = ({ signal }) => getCurrentProfile(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCurrentProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getCurrentProfile>>>
+export type GetCurrentProfileQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return the caller's own profile; the Email is partly masked.
+ * @summary Get Current Profile
+ */
+export function useGetCurrentProfile<TData = Awaited<ReturnType<typeof getCurrentProfile>>, TError = ErrorType<ErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCurrentProfile>>,
+          TError,
+          Awaited<ReturnType<typeof getCurrentProfile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the caller's own profile; the Email is partly masked.
+ * @summary Get Current Profile
+ */
+export function useGetCurrentProfile<TData = Awaited<ReturnType<typeof getCurrentProfile>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCurrentProfile>>,
+          TError,
+          Awaited<ReturnType<typeof getCurrentProfile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the caller's own profile; the Email is partly masked.
+ * @summary Get Current Profile
+ */
+export function useGetCurrentProfile<TData = Awaited<ReturnType<typeof getCurrentProfile>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the caller's own profile; the Email is partly masked.
+ * @summary Get Current Profile
+ */
+export function useGetCurrentProfile<TData = Awaited<ReturnType<typeof getCurrentProfile>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCurrentProfileQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Change the caller's own name and contact info.
+ * @summary Update Current Profile
+ */
+export const updateCurrentProfile = (
+    profileUpdateRequest: BodyType<ProfileUpdateRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ProfileDataResponse>(
+      {url: `/api/v1/current-profile`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: profileUpdateRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateCurrentProfileMutationKey = () => ['updateCurrentProfile'] as const;
+
+export const getUpdateCurrentProfileMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCurrentProfile>>, TError,UpdateCurrentProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCurrentProfile>>, TError,UpdateCurrentProfileMutationVariables, TContext> => {
+
+const mutationKey = getUpdateCurrentProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCurrentProfile>>, UpdateCurrentProfileMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateCurrentProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCurrentProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateCurrentProfile>>>
+    export type UpdateCurrentProfileMutationBody = BodyType<ProfileUpdateRequest>
+    export type UpdateCurrentProfileMutationError = ErrorType<ErrorResponse>
+    export type UpdateCurrentProfileMutationVariables = {data: BodyType<ProfileUpdateRequest>}
+
+    /**
+ * Change the caller's own name and contact info.
+ * @summary Update Current Profile
+ */
+export const useUpdateCurrentProfile = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCurrentProfile>>, TError,UpdateCurrentProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateCurrentProfile>>,
+        TError,
+        UpdateCurrentProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateCurrentProfileMutationOptions(options), queryClient);
+    }
 
 /**
  * Sign this device out. Always answers 204 and clears the session cookies.
@@ -347,6 +608,234 @@ export function useGetCurrentSession<TData = Awaited<ReturnType<typeof getCurren
 
 
 /**
+ * Mail a new verification link for the caller's pending Email change.
+ *
+ * The previous link stops working and the new one lasts from this mail. Allowed once a
+ * minute.
+ * @summary Create Email Change Resend
+ */
+export const createEmailChangeResend = (
+    emailChangeResendRequest: BodyType<EmailChangeResendRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<PendingEmailChangeDataResponse>(
+      {url: `/api/v1/email-change-resends`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: emailChangeResendRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateEmailChangeResendMutationKey = () => ['createEmailChangeResend'] as const;
+
+export const getCreateEmailChangeResendMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEmailChangeResend>>, TError,CreateEmailChangeResendMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createEmailChangeResend>>, TError,CreateEmailChangeResendMutationVariables, TContext> => {
+
+const mutationKey = getCreateEmailChangeResendMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createEmailChangeResend>>, CreateEmailChangeResendMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createEmailChangeResend(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateEmailChangeResendMutationResult = NonNullable<Awaited<ReturnType<typeof createEmailChangeResend>>>
+    export type CreateEmailChangeResendMutationBody = BodyType<EmailChangeResendRequest>
+    export type CreateEmailChangeResendMutationError = ErrorType<ErrorResponse>
+    export type CreateEmailChangeResendMutationVariables = {data: BodyType<EmailChangeResendRequest>}
+
+    /**
+ * Mail a new verification link for the caller's pending Email change.
+ *
+ * The previous link stops working and the new one lasts from this mail. Allowed once a
+ * minute.
+ * @summary Create Email Change Resend
+ */
+export const useCreateEmailChangeResend = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEmailChangeResend>>, TError,CreateEmailChangeResendMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createEmailChangeResend>>,
+        TError,
+        CreateEmailChangeResendMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateEmailChangeResendMutationOptions(options), queryClient);
+    }
+
+/**
+ * Change the Email with the link from the verification mail; every device signs out.
+ *
+ * Needs no sign-in. Answers 204 with no body; this device's sign-in cookies are cleared
+ * only when it was signed in as the account whose Email changed.
+ * @summary Create Email Change Verification
+ */
+export const createEmailChangeVerification = (
+    emailChangeVerificationRequest: BodyType<EmailChangeVerificationRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void>(
+      {url: `/api/v1/email-change-verifications`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: emailChangeVerificationRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateEmailChangeVerificationMutationKey = () => ['createEmailChangeVerification'] as const;
+
+export const getCreateEmailChangeVerificationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEmailChangeVerification>>, TError,CreateEmailChangeVerificationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createEmailChangeVerification>>, TError,CreateEmailChangeVerificationMutationVariables, TContext> => {
+
+const mutationKey = getCreateEmailChangeVerificationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createEmailChangeVerification>>, CreateEmailChangeVerificationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createEmailChangeVerification(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateEmailChangeVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof createEmailChangeVerification>>>
+    export type CreateEmailChangeVerificationMutationBody = BodyType<EmailChangeVerificationRequest>
+    export type CreateEmailChangeVerificationMutationError = ErrorType<ErrorResponse>
+    export type CreateEmailChangeVerificationMutationVariables = {data: BodyType<EmailChangeVerificationRequest>}
+
+    /**
+ * Change the Email with the link from the verification mail; every device signs out.
+ *
+ * Needs no sign-in. Answers 204 with no body; this device's sign-in cookies are cleared
+ * only when it was signed in as the account whose Email changed.
+ * @summary Create Email Change Verification
+ */
+export const useCreateEmailChangeVerification = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEmailChangeVerification>>, TError,CreateEmailChangeVerificationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createEmailChangeVerification>>,
+        TError,
+        CreateEmailChangeVerificationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateEmailChangeVerificationMutationOptions(options), queryClient);
+    }
+
+/**
+ * Ask to change the caller's Email and mail a verification link to the new one.
+ *
+ * Asks for the current password when the account has one. The Email changes only when
+ * the link is used; until then the caller signs in with the current one.
+ * @summary Create Email Change
+ */
+export const createEmailChange = (
+    emailChangeRequest: BodyType<EmailChangeRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<PendingEmailChangeDataResponse>(
+      {url: `/api/v1/email-changes`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: emailChangeRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateEmailChangeMutationKey = () => ['createEmailChange'] as const;
+
+export const getCreateEmailChangeMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEmailChange>>, TError,CreateEmailChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createEmailChange>>, TError,CreateEmailChangeMutationVariables, TContext> => {
+
+const mutationKey = getCreateEmailChangeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createEmailChange>>, CreateEmailChangeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createEmailChange(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateEmailChangeMutationResult = NonNullable<Awaited<ReturnType<typeof createEmailChange>>>
+    export type CreateEmailChangeMutationBody = BodyType<EmailChangeRequest>
+    export type CreateEmailChangeMutationError = ErrorType<ErrorResponse>
+    export type CreateEmailChangeMutationVariables = {data: BodyType<EmailChangeRequest>}
+
+    /**
+ * Ask to change the caller's Email and mail a verification link to the new one.
+ *
+ * Asks for the current password when the account has one. The Email changes only when
+ * the link is used; until then the caller signs in with the current one.
+ * @summary Create Email Change
+ */
+export const useCreateEmailChange = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEmailChange>>, TError,CreateEmailChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createEmailChange>>,
+        TError,
+        CreateEmailChangeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateEmailChangeMutationOptions(options), queryClient);
+    }
+
+/**
  * Start Google sign-in: return Google's authorisation URL for a full-page navigation.
  * @summary Get Google Authorization
  */
@@ -451,6 +940,156 @@ export function useGetGoogleAuthorization<TData = Awaited<ReturnType<typeof getG
 
 
 
+
+/**
+ * Start linking a Google account to the caller's account.
+ *
+ * Asks for the current password when the account has one. Returns Google's
+ * authorisation URL for a full-page navigation; the flow state stays in a cookie.
+ * @summary Create Google Link Authorization
+ */
+export const createGoogleLinkAuthorization = (
+    googleLinkAuthorizationRequest: BodyType<GoogleLinkAuthorizationRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<GoogleAuthorizationDataResponse>(
+      {url: `/api/v1/google-link-authorizations`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: googleLinkAuthorizationRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateGoogleLinkAuthorizationMutationKey = () => ['createGoogleLinkAuthorization'] as const;
+
+export const getCreateGoogleLinkAuthorizationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGoogleLinkAuthorization>>, TError,CreateGoogleLinkAuthorizationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createGoogleLinkAuthorization>>, TError,CreateGoogleLinkAuthorizationMutationVariables, TContext> => {
+
+const mutationKey = getCreateGoogleLinkAuthorizationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createGoogleLinkAuthorization>>, CreateGoogleLinkAuthorizationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createGoogleLinkAuthorization(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateGoogleLinkAuthorizationMutationResult = NonNullable<Awaited<ReturnType<typeof createGoogleLinkAuthorization>>>
+    export type CreateGoogleLinkAuthorizationMutationBody = BodyType<GoogleLinkAuthorizationRequest>
+    export type CreateGoogleLinkAuthorizationMutationError = ErrorType<ErrorResponse>
+    export type CreateGoogleLinkAuthorizationMutationVariables = {data: BodyType<GoogleLinkAuthorizationRequest>}
+
+    /**
+ * Start linking a Google account to the caller's account.
+ *
+ * Asks for the current password when the account has one. Returns Google's
+ * authorisation URL for a full-page navigation; the flow state stays in a cookie.
+ * @summary Create Google Link Authorization
+ */
+export const useCreateGoogleLinkAuthorization = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGoogleLinkAuthorization>>, TError,CreateGoogleLinkAuthorizationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createGoogleLinkAuthorization>>,
+        TError,
+        CreateGoogleLinkAuthorizationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateGoogleLinkAuthorizationMutationOptions(options), queryClient);
+    }
+
+/**
+ * Finish linking with the code and state Google returned; every device signs out.
+ *
+ * Answers 204 with no body and clears this device's sign-in cookies.
+ * @summary Create Google Link
+ */
+export const createGoogleLink = (
+    googleLinkRequest: BodyType<GoogleLinkRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void>(
+      {url: `/api/v1/google-links`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: googleLinkRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateGoogleLinkMutationKey = () => ['createGoogleLink'] as const;
+
+export const getCreateGoogleLinkMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGoogleLink>>, TError,CreateGoogleLinkMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createGoogleLink>>, TError,CreateGoogleLinkMutationVariables, TContext> => {
+
+const mutationKey = getCreateGoogleLinkMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createGoogleLink>>, CreateGoogleLinkMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createGoogleLink(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateGoogleLinkMutationResult = NonNullable<Awaited<ReturnType<typeof createGoogleLink>>>
+    export type CreateGoogleLinkMutationBody = BodyType<GoogleLinkRequest>
+    export type CreateGoogleLinkMutationError = ErrorType<ErrorResponse>
+    export type CreateGoogleLinkMutationVariables = {data: BodyType<GoogleLinkRequest>}
+
+    /**
+ * Finish linking with the code and state Google returned; every device signs out.
+ *
+ * Answers 204 with no body and clears this device's sign-in cookies.
+ * @summary Create Google Link
+ */
+export const useCreateGoogleLink = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGoogleLink>>, TError,CreateGoogleLinkMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createGoogleLink>>,
+        TError,
+        CreateGoogleLinkMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateGoogleLinkMutationOptions(options), queryClient);
+    }
 
 /**
  * Finish Google sign-in with the code and state Google returned, and start a session.
@@ -627,6 +1266,182 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
 
 
 
+
+/**
+ * Return the caller's switches for every configurable notification event.
+ * @summary Get Notification Preferences
+ */
+export const getNotificationPreferences = (
+
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<NotificationPreferencesDataResponse>(
+      {url: `/api/v1/notification-preferences`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetNotificationPreferencesQueryKey = () => {
+    return [
+    `/api/v1/notification-preferences`
+    ] as const;
+    }
+
+
+export const getGetNotificationPreferencesQueryOptions = <TData = Awaited<ReturnType<typeof getNotificationPreferences>>, TError = ErrorType<ErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNotificationPreferences>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNotificationPreferencesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNotificationPreferences>>> = ({ signal }) => getNotificationPreferences(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNotificationPreferences>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetNotificationPreferencesQueryResult = NonNullable<Awaited<ReturnType<typeof getNotificationPreferences>>>
+export type GetNotificationPreferencesQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return the caller's switches for every configurable notification event.
+ * @summary Get Notification Preferences
+ */
+export function useGetNotificationPreferences<TData = Awaited<ReturnType<typeof getNotificationPreferences>>, TError = ErrorType<ErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNotificationPreferences>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNotificationPreferences>>,
+          TError,
+          Awaited<ReturnType<typeof getNotificationPreferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the caller's switches for every configurable notification event.
+ * @summary Get Notification Preferences
+ */
+export function useGetNotificationPreferences<TData = Awaited<ReturnType<typeof getNotificationPreferences>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNotificationPreferences>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNotificationPreferences>>,
+          TError,
+          Awaited<ReturnType<typeof getNotificationPreferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the caller's switches for every configurable notification event.
+ * @summary Get Notification Preferences
+ */
+export function useGetNotificationPreferences<TData = Awaited<ReturnType<typeof getNotificationPreferences>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNotificationPreferences>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the caller's switches for every configurable notification event.
+ * @summary Get Notification Preferences
+ */
+export function useGetNotificationPreferences<TData = Awaited<ReturnType<typeof getNotificationPreferences>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNotificationPreferences>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetNotificationPreferencesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Replace the caller's switches for every configurable notification event at once.
+ * @summary Update Notification Preferences
+ */
+export const updateNotificationPreferences = (
+    notificationPreferencesUpdateRequest: BodyType<NotificationPreferencesUpdateRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<NotificationPreferencesDataResponse>(
+      {url: `/api/v1/notification-preferences`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: notificationPreferencesUpdateRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateNotificationPreferencesMutationKey = () => ['updateNotificationPreferences'] as const;
+
+export const getUpdateNotificationPreferencesMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNotificationPreferences>>, TError,UpdateNotificationPreferencesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateNotificationPreferences>>, TError,UpdateNotificationPreferencesMutationVariables, TContext> => {
+
+const mutationKey = getUpdateNotificationPreferencesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateNotificationPreferences>>, UpdateNotificationPreferencesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateNotificationPreferences(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateNotificationPreferencesMutationResult = NonNullable<Awaited<ReturnType<typeof updateNotificationPreferences>>>
+    export type UpdateNotificationPreferencesMutationBody = BodyType<NotificationPreferencesUpdateRequest>
+    export type UpdateNotificationPreferencesMutationError = ErrorType<ErrorResponse>
+    export type UpdateNotificationPreferencesMutationVariables = {data: BodyType<NotificationPreferencesUpdateRequest>}
+
+    /**
+ * Replace the caller's switches for every configurable notification event at once.
+ * @summary Update Notification Preferences
+ */
+export const useUpdateNotificationPreferences = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNotificationPreferences>>, TError,UpdateNotificationPreferencesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateNotificationPreferences>>,
+        TError,
+        UpdateNotificationPreferencesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateNotificationPreferencesMutationOptions(options), queryClient);
+    }
 
 /**
  * Check whether a password link from a mail can be used, without using it.

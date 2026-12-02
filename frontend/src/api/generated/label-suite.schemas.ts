@@ -5,6 +5,47 @@
  * OpenAPI spec version: 0.0.0
  */
 /**
+ * Asking to change the caller's Email to ``new_email``.
+ *
+ * No account identifier is a field, so sending one fails with ``extra_forbidden``.
+ *
+ * Attributes:
+ *     new_email: The new Email under the same rule as at registration; holds the
+ *         normalised value after validation.
+ *     current_password: Checked only when the account has a local password; omitted
+ *         or ``null`` otherwise. When sent, 1 to 1024 characters, never trimmed.
+ */
+export interface EmailChangeRequest {
+  currentPassword?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 320
+     */
+  newEmail: string;
+}
+
+/**
+ * The body of a resend: always the empty object ``{}``.
+ */
+export interface EmailChangeResendRequest { [key: string]: never }
+
+/**
+ * Using an Email-change link from the verification mail.
+ *
+ * Attributes:
+ *     token: The token from the link, 1 to 512 characters; the character set is not
+ *         checked, so a mangled link gets the same "link unusable" answer as an
+ *         unknown one.
+ */
+export interface EmailChangeVerificationRequest {
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  token: string;
+}
+
+/**
  * One field-level validation error of a ``422`` response.
  *
  * Attributes:
@@ -55,6 +96,38 @@ export interface GoogleAuthorizationDataResponse {
   success: boolean;
   timestamp: string;
   traceId: string;
+}
+
+/**
+ * Starting to link a Google account from the profile.
+ *
+ * Attributes:
+ *     current_password: Omitted or ``null`` allowed; when given, 1 to 1024 characters
+ *         as typed, the same type as ``PasswordUpdateRequest.current_password``.
+ *         Required and checked only when the account has a local password.
+ */
+export interface GoogleLinkAuthorizationRequest {
+  currentPassword?: string | null;
+}
+
+/**
+ * Finishing a link with what Google sent back to the callback page.
+ *
+ * Attributes:
+ *     code: The authorisation code, passed on as received.
+ *     state: Must equal the ``state`` in the flow cookie, ``link.`` prefix included.
+ */
+export interface GoogleLinkRequest {
+  /**
+     * @minLength 1
+     * @maxLength 2048
+     */
+  code: string;
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  state: string;
 }
 
 /**
@@ -149,6 +222,70 @@ export interface LoginRequest {
      * @maxLength 1024
      */
   password: string;
+}
+
+/**
+ * The event keys; stored in ``account_notification_preference.event_key``.
+ */
+export type NotificationEventKey = typeof NotificationEventKey[keyof typeof NotificationEventKey];
+
+
+export const NotificationEventKey = {
+  annotation_completed: 'annotation_completed',
+  review_completed: 'review_completed',
+  trial_completed: 'trial_completed',
+  formal_annotation_completed: 'formal_annotation_completed',
+  annotation_list_assigned: 'annotation_list_assigned',
+  review_list_assigned: 'review_list_assigned',
+} as const;
+
+/**
+ * One event's two switches; the same shape in the request and the response.
+ *
+ * A request model, so a request accepts camelCase only; the service builds response
+ * rows with ``model_validate`` and the camelCase keys.
+ *
+ * Attributes:
+ *     event_key: A configurable event key of the registry.
+ *     in_app_enabled: Whether the event is delivered in the app; JSON booleans only.
+ *     email_enabled: Whether the event is delivered by email; JSON booleans only,
+ *         whether or not this deployment has a mail service.
+ */
+export interface NotificationPreferenceItem {
+  emailEnabled: boolean;
+  eventKey: NotificationEventKey;
+  inAppEnabled: boolean;
+}
+
+/**
+ * ``data`` of reading or saving the notification preferences.
+ *
+ * Attributes:
+ *     events: One row per configurable event, in registry order; no account
+ *         identifier.
+ */
+export interface NotificationPreferencesData {
+  events: NotificationPreferenceItem[];
+}
+
+export interface NotificationPreferencesDataResponse {
+  code: string;
+  data: NotificationPreferencesData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * Saving the whole set of notification preferences at once.
+ *
+ * Attributes:
+ *     events: Every configurable event exactly once, in any order; a missing,
+ *         repeated or unknown key fails with ``notification_events`` on ``events``.
+ */
+export interface NotificationPreferencesUpdateRequest {
+  events: NotificationPreferenceItem[];
 }
 
 export type PasswordLinkCheckDataPurpose = typeof PasswordLinkCheckDataPurpose[keyof typeof PasswordLinkCheckDataPurpose];
@@ -279,6 +416,112 @@ export interface PasswordResetRequest {
      * @maxLength 1024
      */
   email: string;
+}
+
+/**
+ * Changing the caller's password, or setting a first one.
+ *
+ * The confirmation password is not a field: both entries are compared on the screen,
+ * so sending ``confirmPassword`` fails with ``extra_forbidden``. The custom error
+ * message never repeats the password.
+ *
+ * Attributes:
+ *     current_password: Omitted or ``null`` allowed; when given, 1 to 1024 characters
+ *         as typed. Required and checked only when the account has a local password.
+ *     new_password: 8 to 1024 characters with an upper-case letter, a lower-case
+ *         letter and a digit (``password_policy``); taken as typed, never trimmed.
+ */
+export interface PasswordUpdateRequest {
+  currentPassword?: string | null;
+  /**
+     * @minLength 8
+     * @maxLength 1024
+     */
+  newPassword: string;
+}
+
+/**
+ * The caller's own pending Email change, as answered by submitting or resending.
+ *
+ * Holds neither the link token, its hash nor its expiry.
+ *
+ * Attributes:
+ *     email: The pending new Email in full, normalised; only ever the caller's own.
+ *     resend_available_in_seconds: Whole seconds until a resend is allowed, 0 to 60.
+ */
+export interface PendingEmailChangeData {
+  email: string;
+  /**
+     * @minimum 0
+     * @maximum 60
+     */
+  resendAvailableInSeconds: number;
+}
+
+export interface PendingEmailChangeDataResponse {
+  code: string;
+  data: PendingEmailChangeData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * ``data`` of reading or changing the caller's profile.
+ *
+ * Attributes:
+ *     name: The display name, stored trimmed.
+ *     contact_info: The contact info as stored; ``""`` when empty, never ``null``.
+ *     masked_email: The Email with most of its local part hidden (``mask_email``).
+ *     has_password: Whether the account has a local password.
+ *     google_linked: Whether a Google account is linked.
+ *     google_email: The linked Google account's Email as last recorded; ``None`` when
+ *         not linked or not recorded yet.
+ *     pending_email_change: The caller's own pending Email change that has not
+ *         expired; ``None`` when there is none, it expired, was used or was cancelled.
+ *     email_change_available: Whether this deployment can mail a verification link,
+ *         so the caller may change the Email; the pending change is answered either way.
+ */
+export interface ProfileData {
+  contactInfo: string;
+  emailChangeAvailable: boolean;
+  googleEmail: string | null;
+  googleLinked: boolean;
+  hasPassword: boolean;
+  maskedEmail: string;
+  name: string;
+  pendingEmailChange: PendingEmailChangeData | null;
+}
+
+export interface ProfileDataResponse {
+  code: string;
+  data: ProfileData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * Changing the caller's name and contact info; both are always sent.
+ *
+ * Any other field, such as ``email``, ``role`` or ``isActive``, fails with
+ * ``extra_forbidden``, so nothing else about the account can change here.
+ *
+ * Attributes:
+ *     name: ``DisplayName``: 1 to 100 characters once trimmed; stored trimmed.
+ *     contact_info: 0 to 255 characters, stored as typed: not trimmed, no format
+ *         check (spec 01-04 Q4).
+ */
+export interface ProfileUpdateRequest {
+  /** @maxLength 255 */
+  contactInfo: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
 }
 
 /**

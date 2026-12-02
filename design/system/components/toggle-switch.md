@@ -2,7 +2,7 @@
 
 > 正典章節：`MASTER.md` §Toggle Switch ｜批次 `b1-shared-account` ｜交付包 commit `b1fd43c`
 >
-> 程式實作：尚未實作
+> 程式實作：`frontend/src/components/ui/switch.tsx`
 
 ## 結構
 

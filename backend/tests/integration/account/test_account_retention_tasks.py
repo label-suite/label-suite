@@ -1,0 +1,159 @@
+"""Integration tests for the five daily purge tasks (login-state-security 3.4, email-change 7.1).
+
+Spec ``account-retention`` "每天清除一次，正常跑完時最多多留一天" and "清除工作登記為每日工作
+且不經 API": each task runs through ``Task.apply(..., throw=True)`` on a Celery app built by
+``create_celery_app`` over the migrated test database, on both tiers, exactly as the
+worker runs it (``CELERY_TASK_ALWAYS_EAGER`` cannot be combined with ``DATABASE_URL``).
+The tasks use the default policy, clock and reference checker.
+"""
+
+import json
+import logging
+import secrets
+import uuid
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.celery_app import LabelSuiteCelery, create_celery_app, database_of
+from app.core.config import WorkerSettings
+from app.modules.account import tasks as account_tasks
+from app.modules.account.models import AccountRefreshToken, AccountSession, User
+from app.modules.account.service.retention import months_before
+from tests.conftest import make_test_database_settings
+from tests.factories.accounts import add_user
+from tests.support.email_change import add_pending
+
+pytestmark = pytest.mark.integration
+
+ADDRESS = "203.0.113.9"
+SOURCE = json.dumps({"address": ADDRESS, "userAgent": "Probe/1.0"})
+TASKS = (
+    account_tasks.PURGE_LOGIN_SESSIONS,
+    account_tasks.PURGE_REFRESH_TOKENS,
+    account_tasks.PURGE_REGISTRATION_REQUESTS,
+    account_tasks.PURGE_PASSWORD_RESET_REQUESTS,
+    account_tasks.PURGE_EMAIL_CHANGE_REQUESTS,
+)
+
+
+@pytest.fixture
+def worker(tmp_path: Path, account_db: AsyncSession) -> Iterator[LabelSuiteCelery]:
+    """The platform's Celery app on the same test database; its pool must end empty."""
+    database = make_test_database_settings(tmp_path)
+    app = create_celery_app(
+        WorkerSettings(
+            database_url=database.database_url,
+            sqlite_path=database.sqlite_path,
+            redis_url="redis://127.0.0.1:1",
+            resend_api_key=None,
+            mail_from=None,
+            resend_api_base_url=None,
+            celery_task_always_eager=False,
+            log_level="INFO",
+        )
+    )
+    try:
+        yield app
+        db = database_of(app)
+        assert db is not None
+        if db.engine is not None:
+            assert db.engine.pool.checkedout() == 0  # type: ignore[attr-defined]
+    finally:
+        db = database_of(app)
+        assert db is not None
+        db.dispose()
+
+
+async def _ended_session(db: AsyncSession, user: User, ended: datetime) -> uuid.UUID:
+    row = AccountSession(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        started_at=ended - timedelta(days=1),
+        last_seen_at=ended - timedelta(days=1),
+        revoked_at=ended,
+        source_info=SOURCE,
+    )
+    db.add(row)
+    await db.flush()
+    db.add(
+        AccountRefreshToken(
+            id=uuid.uuid4(),
+            session_id=row.id,
+            token_hash=secrets.token_hex(32),
+            issued_at=row.started_at,
+            expires_at=row.started_at + timedelta(days=7),
+        )
+    )
+    await db.commit()
+    return row.id
+
+
+async def _exists(db: AsyncSession, session_id: uuid.UUID) -> bool:
+    result = await db.execute(select(AccountSession.id).where(AccountSession.id == session_id))
+    return result.scalar_one_or_none() is not None
+
+
+async def test_a_session_ended_exactly_thirteen_months_ago_goes_in_one_run(
+    worker: LabelSuiteCelery, account_db: AsyncSession
+) -> None:
+    """[01-05-S44] A session ended exactly thirteen months ago goes in one run."""
+
+    user = await add_user(account_db)
+    session_id = await _ended_session(account_db, user, months_before(datetime.now(UTC), 13))
+
+    worker.tasks[account_tasks.PURGE_LOGIN_SESSIONS].apply(throw=True)
+
+    assert not await _exists(account_db, session_id)
+
+
+async def test_the_run_log_holds_counts_only(
+    worker: LabelSuiteCelery, account_db: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    user = await add_user(account_db)
+    ended = months_before(datetime.now(UTC), 14)
+    ids = [await _ended_session(account_db, user, ended) for _ in range(2)]
+    caplog.set_level(logging.INFO, logger=account_tasks.__name__)
+
+    worker.tasks[account_tasks.PURGE_LOGIN_SESSIONS].apply(throw=True)
+
+    lines = [r.getMessage() for r in caplog.records if r.name == account_tasks.__name__]
+    assert lines == ["accountRetention=login_sessions removed=2 scrubbed=0 batches=1 complete=true"]
+    for leaked in (*map(str, ids), *(i.hex for i in ids), str(user.id), user.email, ADDRESS):
+        assert leaked not in caplog.text
+    assert not any([await _exists(account_db, i) for i in ids])
+
+
+async def test_the_email_change_purge_logs_counts_only(
+    worker: LabelSuiteCelery, account_db: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Spec ``account-retention``: the run line names the kind and counts, no Email or ID."""
+    user = await add_user(account_db, email="amy@example.com")
+    sent = datetime.now(UTC) - timedelta(hours=2)
+    raw = await add_pending(account_db, user.id, "amy.new@example.com", sent_at=sent)
+    caplog.set_level(logging.INFO, logger=account_tasks.__name__)
+
+    worker.tasks[account_tasks.PURGE_EMAIL_CHANGE_REQUESTS].apply(throw=True)
+
+    lines = [r.getMessage() for r in caplog.records if r.name == account_tasks.__name__]
+    assert lines == [
+        "accountRetention=email_change_requests removed=1 scrubbed=0 batches=1 complete=true"
+    ]
+    for leaked in (str(user.id), user.id.hex, user.email, "amy.new@example.com", raw):
+        assert leaked not in caplog.text
+
+
+@pytest.mark.parametrize("name", TASKS)
+def test_each_purge_is_a_registered_task_that_keeps_no_result(
+    worker: LabelSuiteCelery, name: str
+) -> None:
+    task = worker.tasks[name]
+
+    task.apply(throw=True)
+
+    assert task.ignore_result is True
+    assert task.max_retries == 0

@@ -31,7 +31,7 @@ context: |
   常駐文件寫法約束：改 `docs/diagrams/architecture/` 的常駐文件時照做；只照這四條，不載入整份 `doc-writing`：
   1. 正文只寫現況，不寫日期、演變、「原本……後來……」
   2. 正文不出現 issue 編號或決議代號（Q18、N1 之類）
-  3. 這次的依據與異動，寫進文件結尾的「決策紀錄」，一列一筆
+  3. 這次的依據與異動，寫進文件結尾的「決策紀錄」，一列一筆。按日期欄由新到舊排列，既有同日紀錄維持相對順序
   4. 理由最多一句，詳細論證連到 ADR
 
   **只有一個人工停點**：clarification 的 Q（需要維護者決定的項目）逐題問答。P（明確
@@ -74,8 +74,9 @@ rules:
   ui-design:
     - 每塊資料都要對應到 api-contract 的 operationId
     - 路由、頁面元件、對應的規格編號或 Logic Flow 節點有異動時，先改 docs/diagrams/architecture/frontend-routes.mdx（動到前端骨架時改它的「前端骨架」節）；「常駐文件異動」節寫出這個路徑與異動摘要，不重抄常駐文件的內容
-    - 元件樹的每個元件都引用 design/system/components/<元件>.md，寫明「沿用 <路徑>」（照該規格的「程式實作」）或「新建，放 <路徑>」；共用元件（定義見 docs/development/rules/frontend-agent-rules.mdx F5）只能放 frontend/src/components/，不得寫「由 design.md 決定」或留到實作再定
+    - 元件樹的每個元件都引用 design/system/components/<元件>.md，寫明「沿用 <路徑>」（照該規格的「程式實作」）或「新建，放 <路徑>」；業務元件位置依 docs/development/rules/frontend-agent-rules.mdx F1 的 feature 分組；共用元件（定義見 docs/development/rules/frontend-agent-rules.mdx F5）只能放 frontend/src/components/，不得寫「由 design.md 決定」或留到實作再定
     - loading／error／empty／無權限四種狀態都要寫；有遮蔽欄位時寫出呈現方式
+    - 「版面與控制項對照」：受影響的每個區塊、每個適用斷點（依 design/system/brand.md）寫 2 到 5 條在瀏覽器看得出對錯的版面與控制項狀態預期，標出原型視圖（design/system/handoff/manifest.json 的視圖 ID，或 Ready gate 核可的 artifact）；與原型不同但已核可的寫進「已核可例外」並附依據，沒有依據的差異列為待決問題
     - 畫面長相以 design/prototype/pages/ 為準；token 只用 design/prototype/assets/tokens.css 與 label-suite-design skill 的語意名稱，不寫色碼，不自行定義色值或間距
     - 框架依 ADR-005 與 docs/development/architecture.mdx §前端（React 19 加 Vite 加 TypeScript strict，路由 React Router v6、伺服器狀態 TanStack Query，元件庫 shadcn/ui 放 components/ui/，目錄分層 pages/ 加 features/）；**不用 Storybook，改用元件展示頁**。元件以語意描述為主（例如「主要按鈕」「資料表」），需要時可指名 shadcn/ui 的元件，不貼實作程式碼
     - 沒有 UI 變更就只寫一行「本次無 UI 變更」
@@ -116,7 +117,7 @@ rules:
     # 角色清單依 AGENTS.md §SDD Workflow 的 Roles 表：apply 實作只有這四個角色，審查、驗收、歸檔是另外的階段，不標在 tasks.md。
     - 每個 task 結尾標一個負責角色：[@backend-developer]、[@frontend-developer]、[@dba]、[@technical-writer]
     - 可平行的 task 放在同一個群組並在群組標題註明「（可平行）」
-    - 測試與實作放在同一個 task（TDD，見 docs/development/architecture.mdx §測試分層），不另拆測試 task
+    - 實作 task 同列程式與測試的實際路徑。測試位置依 docs/development/rules/testing-agent-rules.mdx T1，前端流程位置依 docs/development/rules/frontend-agent-rules.mdx F1 及 ui-design 的元件樹，測試與實作維持同一個 task（TDD）
     - 後端有改動的群組，最後一個 task 是「重新產生 openapi.json 與前端型別並確認與 api-contract 一致」
     - 有 schema 變更的 [@dba] task 要含「依實作校正資料表字典與 ER、為建立的表標記已落地與 Alembic revision、`pnpm check:er` 通過」
     - 依實作校正常駐文件（backend-modules、error-codes、endpoint-authorization、frontend-routes）由寫那段程式的實作角色在自己的 task 內完成，不另拆成 [@technical-writer] 的 task
@@ -124,7 +125,7 @@ rules:
     - tasks 定稿後先提交規劃產出物，再交由 design-reviewer 審閱；修訂由 planner 另開 commit
 
 operations:
-  # 與 scaffold 刻意不同：驗收在 apply 的最後做、不停；後端測試在 SQLite 與 PostgreSQL 各跑一次（雙資料庫檢查指令）。
+  # 與 scaffold 刻意不同：驗收在 apply 的最後做、不停。
   apply:
     guidance:
       - 每個 task 群組由主 agent 依標記派給對應角色，主 agent 不自己改程式
@@ -135,8 +136,9 @@ operations:
       - "動到 frontend/ 時，測試：`pnpm --filter frontend test`；要附覆蓋率報告時改用 `pnpm --filter frontend test:coverage`"
       - "動到 frontend/ 時，建置：`pnpm --filter frontend build`"
       - '動到 frontend/ 時，契約漂移：`pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated && test -z "$(git status --porcelain -- frontend/src/api/generated)"`；在 repo 根目錄執行，`git status` 那段抓第一次產生還沒提交的檔案'
-      - "動到 backend/ 時，後端測試（SQLite）：`cd backend && uv run pytest`；標 `postgres` 的測試在這次會被跳過，回報結果時要附上 pytest 摘要裡的 skipped 數量，不得只寫「通過」"
-      - "動到 backend/ 時，後端測試（PostgreSQL）：`cd backend && TEST_DATABASE_URL=postgresql+asyncpg://... uv run pytest`；`TEST_DATABASE_URL` 由本機 `docker run postgres:16` 提供，這次應為 0 skipped"
+      - "動到 backend/ 時，SQLite 測試依 `backend-sqlite` 的選擇執行 `cd backend && uv run pytest -m 'not redis'`，回報 pytest 摘要與 skipped 數量。"
+      - "動到 backend/ 時，PostgreSQL 測試依 `backend-postgres` 的選擇執行 `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://... uv run pytest -m 'not redis'`。`TEST_DATABASE_URL` 指向本機 `docker run postgres:16` 提供的測試資料庫，確認 0 skipped。"
+      - "Redis 專用測試以 CI 的 `backend-redis` 驗證。本機重現時使用 `cd backend && TEST_REDIS_URL=redis://... uv run pytest -m redis`，只連到隔離的 Redis 測試服務。"
       - "動到 backend/ 時，lint 與格式：`cd backend && uv run ruff check . && uv run ruff format --check .`"
       - "動到 backend/ 時，型別檢查：`cd backend && uv run mypy --strict app`"
       - '動到 backend/ 時，契約漂移：`cd backend && uv run python -m app.scripts.export_openapi && git diff --exit-code -- openapi.json ../docs/diagrams/architecture/api.openapi.json && test -z "$(git status --porcelain -- openapi.json ../docs/diagrams/architecture/api.openapi.json)"`；路徑相對於 backend/，`git status` 那段抓第一次匯出還沒提交的檔案，兩個檔（後端契約與文件站副本）一起比對'
@@ -144,6 +146,7 @@ operations:
       - 全部 task 完成且工作區乾淨後，交由 code-reviewer 審查；修正由實作角色另開 commit
       - 審查通過後交由 acceptance-verifier 對照每個 Scenario 驗收，報告寫在 change 目錄的 acceptance.md；未通過不進入下一步
       - 'acceptance.md 要附「規格頁驗收標準覆蓋」表：本次範圍內規格頁的全部驗收標準，每條標「已驗證」「部分驗證 → #N」「clarification 移出 → #N」之一；沒有去處的記為缺陷、結論不通過。Then 的控制項依部署設定才出現時，要在它出現的設定下驗證，只能在部分設定下驗的標「部分驗證 → #N」。`#N` 是已涵蓋那段行為、還開著的既有 issue；找不到就不編號、不開新 issue，記進 acceptance.md 的「待處理」並停下，交主 session 決定。標「部分驗證 → #N」且該頁已有 ID 欄時，在 `scenario-ledger.json` 寫一筆：`id`（依 Scenario 名稱查該頁 ID 欄）、`status: "partial"`、`issue: N`、一句 `note`'
+      - "涉及 UI 的 change，acceptance.md 要附「畫面對照」表：在瀏覽器（Playwright）以 ui-design.md「版面與控制項對照」寫的視窗寬度與畫面狀態，比對實作與對應的原型視圖或 Ready gate 核可的 artifact，一條預期一列，記來源、視窗寬度、畫面狀態、預期、實際、證據（量測值與可重跑的指令，截圖不提交）。本次範圍內的差異記為缺陷、結論不通過，交回 frontend-developer 修正後重驗；「已核可例外」不算差異；範圍外、既有的差異只記進「觀察」。業務行為仍以 Scenario 驗收，畫面對照不取代 Scenario"
       - acceptance.md 要附**人工驗收步驟**：啟動指令、用哪個角色登入、點哪幾頁、每一步預期看到什麼。它留作紀錄，不是停下來等維護者簽收的交付物
       - 驗收通過後步驟結束時自動提交，**不停**；接著由 ops 執行 /opsx:archive，歸檔改動進同一張 PR，再走合併條件（CI 每個 job 都 completed 且 success、審查無阻斷意見、PR 可合併）
   # 與 scaffold 刻意不同：archive 在合併之前執行，與程式同一張 PR；這裡不重做驗收。

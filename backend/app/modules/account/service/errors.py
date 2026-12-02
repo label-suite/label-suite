@@ -7,12 +7,22 @@ was involved (spec 01-05 §不能通行的登入狀態不說明原因).
 from app.core.errors import AppError
 
 __all__ = [
+    "AccountUpdateConflictError",
+    "CurrentPasswordInvalidError",
+    "EmailChangeCooldownError",
+    "EmailChangeLimitedError",
+    "EmailChangeNotFoundError",
+    "EmailChangeQueueUnavailableError",
+    "EmailChangeUnavailableError",
+    "EmailInUseError",
     "GoogleFlowInvalidError",
+    "GoogleLinkFailedError",
     "GoogleLoginRejectedError",
     "GoogleUnavailableError",
     "InvalidCredentialsError",
     "LinkUnusableError",
     "LoginLockedError",
+    "ReauthLimitedError",
     "RefreshConflictError",
     "RegistrationQueueUnavailableError",
     "RegistrationUnavailableError",
@@ -117,3 +127,116 @@ class LinkUnusableError(AppError):
     status_code = 400
     code = "ACCOUNT_LINK_UNUSABLE"
     message_key = "account.link_unusable"
+
+
+class CurrentPasswordInvalidError(AppError):
+    """``400``: the account has a local password and the current password is missing or wrong.
+
+    Not ``401``, so the frontend never mistakes it for an ended session. It never goes
+    through the sign-in lockout and never locks the account (spec 01-04 Q15).
+    """
+
+    status_code = 400
+    code = "ACCOUNT_CURRENT_PASSWORD_INVALID"
+    message_key = "account.current_password_invalid"
+
+
+class ReauthLimitedError(AppError):
+    """``429``: this session got the current password wrong ten times within 30 minutes.
+
+    Carries no count, time or ``Retry-After``; other sessions and new sign-ins are not
+    affected (spec 01-04 Q38).
+    """
+
+    status_code = 429
+    code = "ACCOUNT_REAUTH_LIMITED"
+    message_key = "account.reauth_limited"
+
+
+class EmailChangeLimitedError(AppError):
+    """``429``: this account already changed its Email five times within the hour.
+
+    Submitting and resending count together, in a fixed one-hour window from the first;
+    carries no count, time or ``Retry-After`` (spec 01-04 Q47).
+    """
+
+    status_code = 429
+    code = "ACCOUNT_EMAIL_CHANGE_LIMITED"
+    message_key = "account.email_change_limited"
+
+
+class EmailChangeUnavailableError(AppError):
+    """``409``: this deployment cannot mail a verification link, so the Email stays.
+
+    Raised before anything is written or counted when no mail service is configured, and
+    after the pending change is put back when the queue itself reports none (spec 01-04
+    Q22, Q43).
+    """
+
+    status_code = 409
+    code = "ACCOUNT_EMAIL_CHANGE_UNAVAILABLE"
+    message_key = "account.email_change_unavailable"
+
+
+class EmailInUseError(AppError):
+    """``409``: the new Email is the caller's own or already an account's Email.
+
+    Says nothing about which account; another account's pending change or an unfinished
+    registration does not count (spec 01-04 Q41, Q51).
+    """
+
+    status_code = 409
+    code = "ACCOUNT_EMAIL_IN_USE"
+    message_key = "account.email_in_use"
+
+
+class EmailChangeCooldownError(AppError):
+    """``429``: the last verification mail went out under 60 seconds ago.
+
+    Carries neither the remaining seconds nor ``Retry-After``; the profile tells them.
+    """
+
+    status_code = 429
+    code = "ACCOUNT_EMAIL_CHANGE_COOLDOWN"
+    message_key = "account.email_change_cooldown"
+
+
+class EmailChangeNotFoundError(AppError):
+    """``404``: the caller has no pending Email change that is still usable."""
+
+    status_code = 404
+    code = "ACCOUNT_EMAIL_CHANGE_NOT_FOUND"
+    message_key = "account.email_change_not_found"
+
+
+class EmailChangeQueueUnavailableError(AppError):
+    """``503``: the verification mail could not be queued; the pending change is put back."""
+
+    status_code = 503
+    code = "ACCOUNT_EMAIL_CHANGE_QUEUE_UNAVAILABLE"
+    message_key = "account.email_change_queue_unavailable"
+
+
+class AccountUpdateConflictError(AppError):
+    """``409``: another request changed the account between this one's read and its write.
+
+    The conditional ``UPDATE`` matched no row; nothing was written. The message is the
+    retryable "not responding" sentence (spec 01-04 Q40); it never triggers a refresh.
+    """
+
+    status_code = 409
+    code = "ACCOUNT_UPDATE_CONFLICT"
+    message_key = "account.update_conflict"
+
+
+class GoogleLinkFailedError(AppError):
+    """``400``: linking a Google account from the profile did not happen; one code for all.
+
+    The account is already linked, the flow does not verify or is not this session's,
+    Google refuses, or the Google account is linked to another account. The answer never
+    says which, nor whom the Google account belongs to (spec 01-04 Q20, Q27).
+    """
+
+    status_code = 400
+    code = "ACCOUNT_GOOGLE_LINK_FAILED"
+    message_key = "account.google_link_failed"

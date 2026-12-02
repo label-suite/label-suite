@@ -100,13 +100,20 @@ ops：/opsx:archive —— 在合併之前，歸檔改動進同一張 PR
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | `system-analysis.md` | 無 | 需求依據盤點、範圍、業務流程引用、跨模組依賴、需求矛盾、待決問題。明文禁止出現框架、資料表、端點名稱 | `sa` | 無 |
 | 2 | `system-design.md` | 1 | 後端分層 Class Diagram、每個關鍵 Scenario 一張 Sequence Diagram、資料模型異動與 migration 可逆性、權限檢查點 | `sd` | 高 |
-| 3 | `ui-design.md` | 1 | 頁面與路由、元件樹、每塊資料的 operationId 與快取鍵、loading／error／empty／無權限四種狀態、design token 對應 | `ui-ux` | 中 |
+| 3 | `ui-design.md` | 1 | 頁面與路由、元件樹及實際檔案位置、每塊資料的 operationId 與快取鍵、loading／error／empty／無權限四種狀態、design token 對應 | `ui-ux` | 中 |
 | 4 | `api-contract.md` | 2 | 前後端唯一的交接依據：端點、request／response 欄位、錯誤碼、需要的角色、遮蔽欄位與遮蔽後的值 | `sd` | 中 |
 | 5 | `proposal.md` | 1,2,3,4 | 與 `spec-driven` 相同，加上「先讀前四份、不得與之矛盾」與引用的規格編號 | `planner` | 無 |
 | 6 | `clarification.md` | 5 | 品質閘。依 `clarify` skill 的面向檢查前五份，Q 逐一問、P 直接修，決議寫下來交給後續產物 | 主 agent | 低 |
 | 7 | `specs/**/*.md` | 6 | 與 `spec-driven` 相同，加上「Scenario 沿用規格書驗收標準的名稱」「遮蔽時 payload 的樣子」 | `planner` | 無 |
 | 8 | `design.md` | 6 | 與 `spec-driven` 相同，加上「決策要對應到 system-design 或 api-contract 的段落」 | `planner` | 無 |
-| 9 | `tasks.md` | 4,7,8 | 與 `spec-driven` 相同，加上每個 task 標一個負責角色、可平行的放同群組、後端有改動就以契約同步收尾 | `planner` | 中 |
+| 9 | `tasks.md` | 4,7,8 | 與 `spec-driven` 相同，加上每個 task 標一個負責角色，實作 task 同列程式和測試的位置，可平行的放同群組，後端有改動就以契約同步收尾 | `planner` | 中 |
+
+實作的檔案位置從設計追到程式審查。下表列出搬移後的目標位置，逐項對照實作路徑及其文件引用。
+
+| 範例 | 規範 | 規劃產物 | 程式審查 |
+| :--- | :--- | :--- | :--- |
+| 帳號登入 | [T1](../rules/testing-agent-rules.mdx#t1-三層的範圍位置指令與生命週期) | `tasks.md` 在同一個實作 task 列 `backend/app/modules/account/` 下的登入程式，以及 `backend/tests/integration/account/test_account_login.py` | 驗證真實 API 的測試歸 integration 層及 account 模組，搬移後的引用都指向實際檔案 |
+| 個人設定的通知偏好 | [F1](../rules/frontend-agent-rules.mdx#f1-分層與允許的-import) | `ui-design.md` 的元件樹寫明 `frontend/src/features/account-profile/notification-preferences/notification-section.tsx`，`tasks.md` 同列該元件與相鄰的 `notification-section.test.tsx` | 核對元件與測試同組、頁面透過 `account-profile/index.ts` 使用 feature，以及現行文件路徑 |
 
 在 `openspec 1.14.1` 下用這個 schema 開一個空 change，`openspec status` 的輸出是：
 
@@ -379,12 +386,12 @@ schema 與 config 落地後補測：
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-11-20 | 元件庫的 Storybook 一題關掉：不用 Storybook，改用元件展示頁（現行做法見 [architecture.mdx 的 §前端](../architecture.mdx#前端)） | §待決 第 2 列 | [#503](https://github.com/label-suite/label-suite/issues/503) |
+| 2026-11-19 | 九份產物、兩個停點與授權放在 `/sdd` 的理由改寫進 [ADR-002](../adr/002-development-workflow.mdx)，本文只留做法（[§決議](#決議)、[§三處要特別處理的地方](#三處要特別處理的地方)） | —（理由原本寫在本文） | [#448](https://github.com/label-suite/label-suite/issues/448) |
+| 2026-11-19 | 人工停點只留一個：驗收不再停下來等維護者，`ops` 在合併之前歸檔（[§決議](#決議)） | 同日稍早的兩個停點；停點二 | [#464](https://github.com/label-suite/label-suite/issues/464) |
+| 2026-11-10 | 後端模組內分層 `app/modules/<module>/`、成功回應包一層 envelope、路徑前綴 `/api/v1` | 評估階段「FastAPI 的分層、回應包裝格式尚未定案」 | 維護者裁定，見 [architecture.mdx](../architecture.mdx) |
+| 2026-11-10 | 前端採 React 19、`pages/` 加 `features/`、shadcn/ui 放 `components/ui/`、前端型別與 client 用 Orval；`ui-design` 照常撰寫，不再寫「本次無 UI 變更」 | 評估階段「前端框架與元件庫待決」 | 維護者裁定，見 [architecture.mdx](../architecture.mdx) §前端 |
+| 2026-11-09 | operationId 由 `generate_unique_id_function` 固定成「動詞加資源」 | 評估階段「`generate_unique_id_function` 策略待決」 | [#51](https://github.com/label-suite/label-suite/issues/51) |
 | 2026-11-04 | 採用 fullstack-sdd 的完整九份產物流程，人工關卡收斂成兩個停點（[§決議](#決議)） | 原評估的分階段導入選項與 scaffold 的三個階段停點 | [#47](https://github.com/label-suite/label-suite/issues/47) |
 | 2026-11-04 | schema 名稱 `label-suite-sdd`，並設為 `openspec/config.yaml` 的預設 | 本專案原用的 `spec-driven` | [#51](https://github.com/label-suite/label-suite/issues/51) |
 | 2026-11-04 | 小型 change（文件、工具）保留 `--schema spec-driven` 的逃生門：不帶 `--schema` 走 9 份產物，帶 `--schema spec-driven` 走 4 份 | — | [#51](https://github.com/label-suite/label-suite/issues/51) |
-| 2026-11-10 | 後端模組內分層 `app/modules/<module>/`、成功回應包一層 envelope、路徑前綴 `/api/v1` | 評估階段「FastAPI 的分層、回應包裝格式尚未定案」 | 維護者裁定，見 [architecture.mdx](../architecture.mdx) |
-| 2026-11-09 | operationId 由 `generate_unique_id_function` 固定成「動詞加資源」 | 評估階段「`generate_unique_id_function` 策略待決」 | [#51](https://github.com/label-suite/label-suite/issues/51) |
-| 2026-11-10 | 前端採 React 19、`pages/` 加 `features/`、shadcn/ui 放 `components/ui/`、前端型別與 client 用 Orval；`ui-design` 照常撰寫，不再寫「本次無 UI 變更」 | 評估階段「前端框架與元件庫待決」 | 維護者裁定，見 [architecture.mdx](../architecture.mdx) §前端 |
-| 2026-11-19 | 九份產物、兩個停點與授權放在 `/sdd` 的理由改寫進 [ADR-002](../adr/002-development-workflow.mdx)，本文只留做法（[§決議](#決議)、[§三處要特別處理的地方](#三處要特別處理的地方)） | —（理由原本寫在本文） | [#448](https://github.com/label-suite/label-suite/issues/448) |
-| 2026-11-19 | 人工停點只留一個：驗收不再停下來等維護者，`ops` 在合併之前歸檔（[§決議](#決議)） | 同日稍早的兩個停點；停點二 | [#464](https://github.com/label-suite/label-suite/issues/464) |
-| 2026-11-20 | 元件庫的 Storybook 一題關掉：不用 Storybook，改用元件展示頁（現行做法見 [architecture.mdx 的 §前端](../architecture.mdx#前端)） | §待決 第 2 列 | [#503](https://github.com/label-suite/label-suite/issues/503) |

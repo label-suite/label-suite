@@ -1,32 +1,27 @@
 """Google sign-in: start the flow and complete it (spec ``account-login``, ADR-004 D5).
 
 Google only signs in to, or links, an existing account; it never creates one. The flow
-state (``state``, ``nonce``, PKCE verifier and an expiry) travels in a signed, ``HttpOnly``
-cookie, so the server keeps nothing between the two requests. The exchange with Google
-happens before the transaction opens; a failure there opens none.
+cookie, its expiry and the exchange with Google belong to ``GoogleOidcFlow``, shared with
+linking from the profile; this service always uses it with the intent ``login``, so a
+link flow's cookie never signs anyone in. The exchange with Google happens before the
+transaction opens; a failure there opens none.
 """
 
-import hmac
-import json
-from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.clock import Clock, utc_now
-from app.core.config import Settings
-from app.core.cookies import OIDC_FLOW_MAX_AGE
 from app.core.db import get_db
 from app.core.email_identity import EmailTooLongError, normalize_email
-from app.core.tokens import new_opaque_token, sign_payload, verify_payload
 from app.modules.account.models import User
-from app.modules.account.repository import UserRepository
-from app.modules.account.service.errors import (
-    GoogleFlowInvalidError,
-    GoogleLoginRejectedError,
-    GoogleUnavailableError,
+from app.modules.account.repository import EmailChangeRequestRepository, UserRepository
+from app.modules.account.service.errors import GoogleLoginRejectedError
+from app.modules.account.service.google_flow import (
+    GoogleAuthorization,
+    GoogleOidcFlow,
+    get_google_oidc_flow,
 )
 from app.modules.account.service.session import (
     IssuedSession,
@@ -35,29 +30,9 @@ from app.modules.account.service.session import (
     get_session_service,
     may_sign_in,
 )
-from app.oidc.google import GoogleIdentity, GoogleOidcClient, GoogleOidcError
+from app.oidc.google import GoogleIdentity
 
 __all__ = ["GoogleAuthorization", "GoogleLoginService", "get_google_login_service"]
-
-
-@dataclass(frozen=True)
-class GoogleAuthorization:
-    """The start of a Google sign-in.
-
-    Attributes:
-        url: Google's authorisation URL for the browser.
-        flow_cookie: The signed flow state for ``__Host-ls_oidc``.
-    """
-
-    url: str
-    flow_cookie: str
-
-
-@dataclass(frozen=True)
-class _Flow:
-    state: str
-    nonce: str
-    verifier: str
 
 
 class GoogleLoginService:
@@ -66,65 +41,32 @@ class GoogleLoginService:
     Args:
         db: The request's session.
         sessions: Starts the session and revokes the old ones on linking.
-        settings: The running app's settings.
-        flow_key: ``TokenKeys.oidc_flow``.
-        clock: Returns the current UTC time for the flow's expiry; tests pass a fixed one.
-            The flow expiry and the database time (``now`` in ``complete``) are two
-            separate clock reads, and the flow is compared in whole seconds.
+        flow: The Google flow, used with the intent ``login``.
+        email_changes: Cancels the pending Email change of an account linked on
+            sign-in; over ``db`` when omitted.
     """
 
     def __init__(
         self,
         db: AsyncSession,
         sessions: SessionService,
-        settings: Settings,
-        flow_key: bytes,
+        flow: GoogleOidcFlow,
         *,
-        clock: Clock = utc_now,
+        email_changes: EmailChangeRequestRepository | None = None,
     ) -> None:
         self._db = db
         self._users = UserRepository(db)
         self._sessions = sessions
-        self._settings = settings
-        self._flow_key = flow_key
-        self._clock = clock
-
-    def _client(self) -> GoogleOidcClient:
-        settings = self._settings
-        if (
-            settings.google_client_id is None
-            or settings.google_client_secret is None
-            or settings.google_redirect_uri is None
-        ):
-            raise GoogleUnavailableError
-        return GoogleOidcClient(
-            client_id=settings.google_client_id,
-            client_secret=settings.google_client_secret.get_secret_value(),
-            redirect_uri=settings.google_redirect_uri,
-        )
+        self._flow = flow
+        self._email_changes = email_changes or EmailChangeRequestRepository(db)
 
     async def begin(self) -> GoogleAuthorization:
-        """Create a fresh flow and Google's authorisation URL for it.
+        """Create a fresh sign-in flow and Google's authorisation URL for it.
 
         Raises:
             GoogleUnavailableError: This deployment has no Google sign-in.
         """
-        client = self._client()
-        flow = _Flow(
-            state=new_opaque_token(), nonce=new_opaque_token(), verifier=new_opaque_token()
-        )
-        payload = json.dumps(
-            {
-                "state": flow.state,
-                "nonce": flow.nonce,
-                "verifier": flow.verifier,
-                "exp": int(self._clock().timestamp()) + OIDC_FLOW_MAX_AGE,
-            }
-        )
-        url = await client.authorization_url(
-            state=flow.state, nonce=flow.nonce, code_verifier=flow.verifier
-        )
-        return GoogleAuthorization(url=url, flow_cookie=sign_payload(self._flow_key, payload))
+        return await self._flow.begin("login")
 
     async def complete(
         self, code: str, state: str, flow_cookie: str | None, source: SourceInfo, now: datetime
@@ -134,8 +76,12 @@ class GoogleLoginService:
         An account already linked to this Google account wins, whatever its Email. With
         none, a Google-verified Email that matches an active, never-anonymised account
         with no Google link links it in the same transaction: the Google ``sub`` is
-        stored, the local password removed, the credential version raised and every
-        existing session ended (ADR-004 D5). Nothing tells the user it happened.
+        stored, the local password removed, the credential version raised, the pending
+        Email change cancelled and every existing session ended (ADR-004 D5). Nothing
+        tells the user it happened; signing in to an account already linked cancels
+        nothing. Either
+        way the account's ``google_email`` becomes the Email Google reports now
+        (normalised, ``None`` beyond 254 characters); an unchanged value is not written.
 
         Side effects:
             Two calls to Google before the transaction; on success, commits the link (if
@@ -143,37 +89,19 @@ class GoogleLoginService:
 
         Raises:
             GoogleUnavailableError: This deployment has no Google sign-in.
-            GoogleFlowInvalidError: The flow cookie is missing, forged or expired, the
-                ``state`` differs, or Google's answer does not verify.
+            GoogleFlowInvalidError: The flow cookie is missing, forged, expired or was
+                issued for a link, the ``state`` differs, or Google's answer does not
+                verify.
             GoogleLoginRejectedError: No account may sign in with this Google account;
                 one error for every reason.
         """
-        client = self._client()
-        flow = self._read_flow(flow_cookie, state)
-        try:
-            identity = await client.exchange(
-                code=code, code_verifier=flow.verifier, nonce=flow.nonce
-            )
-        except GoogleOidcError:
-            raise GoogleFlowInvalidError from None
-        user = await self._account_for(identity, now)
+        result = await self._flow.identify(code, state, flow_cookie, "login")
+        user = await self._account_for(result.identity, now)
+        if user.google_email != result.display_email:
+            user.google_email = result.display_email
         issued = await self._sessions.start(user, source, now)
         await self._db.commit()
         return issued
-
-    def _read_flow(self, flow_cookie: str | None, state: str) -> _Flow:
-        payload = None if flow_cookie is None else verify_payload(self._flow_key, flow_cookie)
-        if payload is None:
-            raise GoogleFlowInvalidError
-        try:
-            data: dict[str, Any] = json.loads(payload)
-            flow = _Flow(state=data["state"], nonce=data["nonce"], verifier=data["verifier"])
-            expired = int(data["exp"]) <= int(self._clock().timestamp())
-        except (ValueError, KeyError, TypeError):
-            raise GoogleFlowInvalidError from None
-        if expired or not hmac.compare_digest(flow.state.encode(), state.encode()):
-            raise GoogleFlowInvalidError
-        return flow
 
     async def _account_for(self, identity: GoogleIdentity, now: datetime) -> User:
         linked = await self._users.get_by_google_subject(identity.subject)
@@ -193,16 +121,15 @@ class GoogleLoginService:
         user.google_subject = identity.subject
         user.hashed_password = None
         user.credential_version += 1
+        await self._email_changes.delete_for_user(user.id)
         await self._sessions.revoke_all(user.id, now)
         return user
 
 
 def get_google_login_service(
-    request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     sessions: Annotated[SessionService, Depends(get_session_service)],
+    flow: Annotated[GoogleOidcFlow, Depends(get_google_oidc_flow)],
 ) -> GoogleLoginService:
     """FastAPI dependency: a ``GoogleLoginService`` over the request's session."""
-    return GoogleLoginService(
-        db, sessions, request.app.state.settings, request.app.state.token_keys.oidc_flow
-    )
+    return GoogleLoginService(db, sessions, flow)

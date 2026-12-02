@@ -181,6 +181,46 @@ EXPECTED_MESSAGES = {
         "連結無法使用，請重新申請",
         "This link can no longer be used. Please request a new one.",
     ),
+    # profile-settings task 4.1; the sentences follow api-contract §共用約定 (01-04 Q38).
+    "account.current_password_invalid": ("現有密碼錯誤", "Current password is incorrect"),
+    "account.email_change_limited": (
+        "變更電子郵件的次數過多，請 1 小時後再試",
+        "Too many email change requests. Try again in an hour.",
+    ),
+    "account.email_change_unavailable": (
+        "目前不開放自行變更 Email",
+        "Changing your own email is not available.",
+    ),
+    "account.email_in_use": (
+        "這個電子郵件已被使用，請換一個",
+        "This email is already in use. Try a different one.",
+    ),
+    "account.email_change_cooldown": (
+        "請稍候再重新寄送驗證信",
+        "Please wait before resending the verification email.",
+    ),
+    "account.email_change_not_found": (
+        "沒有待驗證的 Email 變更",
+        "There is no pending email change.",
+    ),
+    "account.email_change_queue_unavailable": (
+        "平台暫時沒有回應，請稍後再試。",
+        "The platform is not responding. Please try again later.",
+    ),
+    "account.reauth_limited": (
+        "嘗試次數過多，請 30 分鐘後再試",
+        "Too many attempts. Try again in 30 minutes.",
+    ),
+    # profile-settings task 7.3; the same sentence as the banner (01-04 G-59).
+    "account.google_link_failed": (
+        "沒有連結 Google 帳號，請再試一次",
+        "Your Google account was not linked. Please try again.",
+    ),
+    # profile-settings task 5.2; the retryable sentence of 01-04 Q40.
+    "account.update_conflict": (
+        "平台暫時沒有回應，請稍後再試。",
+        "The platform is not responding. Please try again later.",
+    ),
 }
 
 

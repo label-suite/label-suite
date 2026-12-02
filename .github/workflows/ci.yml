@@ -746,7 +746,8 @@ jobs:
 
   # pip-audit 2.10.1 has no severity flag, so any known vulnerability in the
   # backend environment fails the job. pnpm audit fails on high or above in the
-  # production dependencies only.
+  # production dependencies only, except the advisory exempted in
+  # pnpm-workspace.yaml (auditConfig.ignoreGhsas).
   dependency-audit:
     name: dependency-audit
     runs-on: ubuntu-latest

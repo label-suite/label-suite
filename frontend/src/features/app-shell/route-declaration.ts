@@ -7,7 +7,7 @@
 import type { AdminSubKey, NavKey } from "@/components/app-shell/types";
 import { isRecord } from "@/lib/type-guards";
 
-import type { SidebarRouteDeclaration } from "./sidebar-nav-model";
+import type { SidebarRouteDeclaration } from "./sidebar/sidebar-nav-model";
 
 /** Every sidebar item key, the values a declaration may name. */
 export const NAV_KEYS: readonly NavKey[] = [

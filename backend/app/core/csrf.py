@@ -7,13 +7,13 @@ the ``X-CSRF-Token`` header must equal the ``__Host-ls_csrf`` cookie and both mu
 expiry ignored). A write without the access cookie has no identity to borrow and goes to
 routing unchecked; an endpoint that needs a caller refuses it with ``401``.
 
-Seven operations are exempt, listed here and nowhere else (system-design T2,
+Eight operations are exempt, listed here and nowhere else (system-design T2,
 security-agent-rules S2): password sign-in, Google sign-in completion, the registration
 link and refresh happen before a session exists, replace it, or come after its access
 token expired, accept only JSON and so always trigger a CORS preflight; the registration
-link and the password-link check and redemption (reset-password clarification D14) also
-need a token only the mail's recipient has. Sign-out must work even when the session no
-longer verifies.
+link, the password-link check and redemption (reset-password clarification D14) and the
+Email-change link also need a token only the mail's recipient has. Sign-out must work
+even when the session no longer verifies.
 Every write endpoint added later is checked by default.
 """
 
@@ -42,6 +42,7 @@ CSRF_EXEMPT_OPERATIONS: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/v1/registration-verifications"),
         ("POST", "/api/v1/password-link-checks"),
         ("POST", "/api/v1/password-link-redemptions"),
+        ("POST", "/api/v1/email-change-verifications"),
         ("DELETE", "/api/v1/current-session"),
     }
 )

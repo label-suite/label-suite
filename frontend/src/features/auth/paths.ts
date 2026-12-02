@@ -22,3 +22,9 @@ export const RESET_PASSWORD_PATH = `${ACCOUNT_SEGMENT}/reset-password`;
 export const REGISTER_PATH = "/account/register";
 /** The verification link's landing page, registered by 01-02 (self-register ui-design §頁面與路由). */
 export const VERIFY_EMAIL_PATH = "/account/verify-email";
+/**
+ * The Email-change link's landing page (email-change ui-design §頁面與路由;
+ * api-contract §createEmailChangeVerification): the link in the verification
+ * mail is this path with `#token=…`.
+ */
+export const VERIFY_EMAIL_CHANGE_PATH = "/account/verify-email-change";

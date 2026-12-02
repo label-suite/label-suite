@@ -15,6 +15,9 @@ import type {
 } from 'msw';
 
 import {
+  getCreateEmailChangeResendResponseMock,
+  getCreateEmailChangeResponseMock,
+  getCreateGoogleLinkAuthorizationResponseMock,
   getCreateGoogleSessionResponseMock,
   getCreatePasswordLinkCheckResponseMock,
   getCreatePasswordLinkRedemptionResponseMock,
@@ -24,23 +27,38 @@ import {
   getCreateSessionRefreshResponseMock,
   getCreateSessionResponseMock,
   getGetAuthOptionsResponseMock,
+  getGetCurrentProfileResponseMock,
   getGetCurrentSessionResponseMock,
   getGetGoogleAuthorizationResponseMock,
-  getGetHealthResponseMock
+  getGetHealthResponseMock,
+  getGetNotificationPreferencesResponseMock,
+  getUpdateCurrentProfileResponseMock,
+  getUpdateNotificationPreferencesResponseMock
 } from './label-suite.faker.ts';
 
 import type {
+  EmailChangeRequest,
+  EmailChangeResendRequest,
+  EmailChangeVerificationRequest,
   GoogleAuthorizationDataResponse,
+  GoogleLinkAuthorizationRequest,
+  GoogleLinkRequest,
   GoogleSessionRequest,
   HealthDataResponse,
   LoginOptionsDataResponse,
   LoginRequest,
+  NotificationPreferencesDataResponse,
+  NotificationPreferencesUpdateRequest,
   PasswordLinkCheckDataResponse,
   PasswordLinkCheckRequest,
   PasswordLinkRedemptionDataResponse,
   PasswordLinkRedemptionRequest,
   PasswordResetAcceptedDataResponse,
   PasswordResetRequest,
+  PasswordUpdateRequest,
+  PendingEmailChangeDataResponse,
+  ProfileDataResponse,
+  ProfileUpdateRequest,
   RefreshRequest,
   RegistrationAcceptedDataResponse,
   RegistrationRequest,
@@ -48,7 +66,7 @@ import type {
   SessionDataResponse
 } from './label-suite.schemas';
 
-export { getGetAuthOptionsResponseMock, getGetCurrentSessionResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock } from './label-suite.faker.ts';
+export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentSessionResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock } from './label-suite.faker.ts';
 
 
 export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<LoginOptionsDataResponse> | LoginOptionsDataResponse), options?: RequestHandlerOptions) => {
@@ -58,6 +76,40 @@ export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsData
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getGetAuthOptionsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateCurrentPasswordMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, PasswordUpdateRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.put<PathParams, PasswordUpdateRequest>('*/api/v1/current-password', async (info: Parameters<HttpResponseResolver<PathParams, PasswordUpdateRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getGetCurrentProfileMockHandler = (overrideResponse?: ProfileDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ProfileDataResponse> | ProfileDataResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/current-profile', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetCurrentProfileResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateCurrentProfileMockHandler = (overrideResponse?: ProfileDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, ProfileUpdateRequest>>[0]) => Promise<ProfileDataResponse> | ProfileDataResponse), options?: RequestHandlerOptions) => {
+  return http.patch<PathParams, ProfileUpdateRequest>('*/api/v1/current-profile', async (info: Parameters<HttpResponseResolver<PathParams, ProfileUpdateRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateCurrentProfileResponseMock(),
       { status: 200
       })
   }, options)
@@ -85,6 +137,40 @@ export const getGetCurrentSessionMockHandler = (overrideResponse?: SessionDataRe
   }, options)
 }
 
+export const getCreateEmailChangeResendMockHandler = (overrideResponse?: PendingEmailChangeDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, EmailChangeResendRequest>>[0]) => Promise<PendingEmailChangeDataResponse> | PendingEmailChangeDataResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, EmailChangeResendRequest>('*/api/v1/email-change-resends', async (info: Parameters<HttpResponseResolver<PathParams, EmailChangeResendRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateEmailChangeResendResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getCreateEmailChangeVerificationMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, EmailChangeVerificationRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, EmailChangeVerificationRequest>('*/api/v1/email-change-verifications', async (info: Parameters<HttpResponseResolver<PathParams, EmailChangeVerificationRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getCreateEmailChangeMockHandler = (overrideResponse?: PendingEmailChangeDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, EmailChangeRequest>>[0]) => Promise<PendingEmailChangeDataResponse> | PendingEmailChangeDataResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, EmailChangeRequest>('*/api/v1/email-changes', async (info: Parameters<HttpResponseResolver<PathParams, EmailChangeRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateEmailChangeResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
 export const getGetGoogleAuthorizationMockHandler = (overrideResponse?: GoogleAuthorizationDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<GoogleAuthorizationDataResponse> | GoogleAuthorizationDataResponse), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/google-authorization', async (info: Parameters<HttpResponseResolver>[0]) => {
 
@@ -93,6 +179,28 @@ export const getGetGoogleAuthorizationMockHandler = (overrideResponse?: GoogleAu
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getGetGoogleAuthorizationResponseMock(),
       { status: 200
+      })
+  }, options)
+}
+
+export const getCreateGoogleLinkAuthorizationMockHandler = (overrideResponse?: GoogleAuthorizationDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, GoogleLinkAuthorizationRequest>>[0]) => Promise<GoogleAuthorizationDataResponse> | GoogleAuthorizationDataResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, GoogleLinkAuthorizationRequest>('*/api/v1/google-link-authorizations', async (info: Parameters<HttpResponseResolver<PathParams, GoogleLinkAuthorizationRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateGoogleLinkAuthorizationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCreateGoogleLinkMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, GoogleLinkRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, GoogleLinkRequest>('*/api/v1/google-links', async (info: Parameters<HttpResponseResolver<PathParams, GoogleLinkRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
       })
   }, options)
 }
@@ -116,6 +224,30 @@ export const getGetHealthMockHandler = (overrideResponse?: HealthDataResponse | 
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getGetHealthResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetNotificationPreferencesMockHandler = (overrideResponse?: NotificationPreferencesDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<NotificationPreferencesDataResponse> | NotificationPreferencesDataResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/notification-preferences', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetNotificationPreferencesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateNotificationPreferencesMockHandler = (overrideResponse?: NotificationPreferencesDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, NotificationPreferencesUpdateRequest>>[0]) => Promise<NotificationPreferencesDataResponse> | NotificationPreferencesDataResponse), options?: RequestHandlerOptions) => {
+  return http.put<PathParams, NotificationPreferencesUpdateRequest>('*/api/v1/notification-preferences', async (info: Parameters<HttpResponseResolver<PathParams, NotificationPreferencesUpdateRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateNotificationPreferencesResponseMock(),
       { status: 200
       })
   }, options)
@@ -206,11 +338,21 @@ export const getCreateSessionMockHandler = (overrideResponse?: SessionDataRespon
 }
 export const getLabelSuiteAPIMock = () => [
   getGetAuthOptionsMockHandler(),
+  getUpdateCurrentPasswordMockHandler(),
+  getGetCurrentProfileMockHandler(),
+  getUpdateCurrentProfileMockHandler(),
   getDeleteCurrentSessionMockHandler(),
   getGetCurrentSessionMockHandler(),
+  getCreateEmailChangeResendMockHandler(),
+  getCreateEmailChangeVerificationMockHandler(),
+  getCreateEmailChangeMockHandler(),
   getGetGoogleAuthorizationMockHandler(),
+  getCreateGoogleLinkAuthorizationMockHandler(),
+  getCreateGoogleLinkMockHandler(),
   getCreateGoogleSessionMockHandler(),
   getGetHealthMockHandler(),
+  getGetNotificationPreferencesMockHandler(),
+  getUpdateNotificationPreferencesMockHandler(),
   getCreatePasswordLinkCheckMockHandler(),
   getCreatePasswordLinkRedemptionMockHandler(),
   getCreatePasswordResetRequestMockHandler(),

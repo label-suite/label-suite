@@ -4,7 +4,7 @@ description: 'main 上後端現在的樣子：每個業務模組的分層、Clas
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-11-30'
+updatedAt: '2026-12-01'
 ---
 
 # 後端模組與基礎建設
@@ -35,7 +35,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | 模組 | 資料夾 | 端點（operationId） | 行為的契約 |
 | :--- | :--- | :--- | :--- |
 | [health](#health) | `app/modules/health/` | `getHealth`（`GET /api/v1/health`） | `openspec/specs/health-check/` |
-| [account](#account) | `app/modules/account/` | `getAuthOptions`、`createSession`、`getCurrentSession`、`createSessionRefresh`、`deleteCurrentSession`、`getGoogleAuthorization`、`createGoogleSession`、`createRegistration`、`createRegistrationVerification`、`createPasswordResetRequest`、`createPasswordLinkCheck`、`createPasswordLinkRedemption`（路徑以 `backend/openapi.json` 為準） | `openspec/specs/` 的 `account-login`、`login-session`、`auth-guard`、`csrf-protection`、`password-reset`（01-03）、`login-lockout`、`account-retention`、承接 01-02 的 capability；Seeder 指令是 `user-management` |
+| [account](#account) | `app/modules/account/` | `getAuthOptions`、`createSession`、`getCurrentSession`、`createSessionRefresh`、`deleteCurrentSession`、`getGoogleAuthorization`、`createGoogleSession`、`createRegistration`、`createRegistrationVerification`、`createPasswordResetRequest`、`createPasswordLinkCheck`、`createPasswordLinkRedemption`、`createEmailChangeVerification`；個人設定的 `getCurrentProfile`、`updateCurrentProfile`、`updateCurrentPassword`、`getNotificationPreferences`、`updateNotificationPreferences`、`createGoogleLinkAuthorization`、`createGoogleLink`、`createEmailChange`、`createEmailChangeResend`（路徑以 `backend/openapi.json` 為準） | `openspec/specs/` 的 `account-login`、`login-session`、`auth-guard`、`csrf-protection`、`password-reset`（01-03）、`login-lockout`、`account-retention`、承接 01-02 與 01-04 的 capability；Seeder 指令是 `user-management` |
 | [admin](#admin) | `app/modules/admin/` | 沒有：只提供權限矩陣給授權依賴，`router.py` 沒有路由、不掛進 app | `openspec/specs/` 的 `role-permission-matrix`；授權怎麼用它見 `permission-authorization` |
 
 還沒有程式的模組與每張資料表歸哪個模組，見 [§預定模組與資料表歸屬](#預定模組與資料表歸屬)。
@@ -46,7 +46,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 
 | 模組 | 負責的規格頁 | 表 | 現況 |
 | :--- | :--- | ---: | :--- |
-| `account` | [01-01](../../specs/01-account/01-login.mdx)～[01-05](../../specs/01-account/05-login-state.mdx)、[06-01 使用者管理](../../specs/06-admin/01-user-management.mdx) | 9 | 已有程式，見 [§account](#account)：只涵蓋該節列的範圍，model 有 `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request` 6 張；其餘 3 張表、01-04、06-01 的使用者管理頁面（含產生與重發受邀者的設定密碼連結）都未實作 |
+| `account` | [01-01](../../specs/01-account/01-login.mdx)～[01-05](../../specs/01-account/05-login-state.mdx)、[06-01 使用者管理](../../specs/06-admin/01-user-management.mdx) | 9 | 已有程式，見 [§account](#account)：只涵蓋該節列的範圍，model 有 `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request` 8 張；`user_deletion_request`、01-04 的頭像、06-01 的使用者管理頁面（含產生與重發受邀者的設定密碼連結，以及改 Email 與停用時取消待驗證的 Email 變更）都未實作 |
 | `dashboard` | [02-01 儀表板](../../specs/02-dashboard/01-dashboard.mdx) | 0 | 未實作 |
 | `task` | [03-01](../../specs/03-task-management/01-task-list.mdx)～[03-03](../../specs/03-task-management/03-task-detail.mdx)、[04-01](../../specs/04-annotation/01-annotation-list.mdx)、[04-02](../../specs/04-annotation/02-annotation-workspace.mdx) | 25 | 未實作 |
 | `dataset` | [05-01](../../specs/05-dataset/01-analysis-list.mdx)～[05-03](../../specs/05-dataset/03-ingestion-lineage.mdx) | 5 | 未實作 |
@@ -270,46 +270,60 @@ sequenceDiagram
 
 ## account
 
-帳號：登入（Email 與密碼、Google）、自行註冊（送出與點驗證連結）、用一次性連結設定密碼（申請重設、開啟連結時檢查、設定密碼；重設與受邀兩種用途共用使用連結的那一段）、一段登入狀態的開始、延續與結束、之後每個模組共用的「目前是誰」判定所需的資料讀取，以及建立第一位 Seeder 管理員的初始化指令。十二個端點的資源直接接在 `/api/v1` 後面（api-agent-rules A1 不插模組段）；規格依據是 01-01、01-02、01-03、01-05 與 06-01。受邀者連結的產生與寄出（06-01 的新增帳號與重發）還沒有。
+帳號：登入（Email 與密碼、Google）、自行註冊（送出與點驗證連結）、用一次性連結設定密碼（申請重設、開啟連結時檢查、設定密碼；重設與受邀兩種用途共用使用連結的那一段）、一段登入狀態的開始、延續與結束、之後每個模組共用的「目前是誰」判定所需的資料讀取，以及建立第一位 Seeder 管理員的初始化指令。十三個端點的資源直接接在 `/api/v1` 後面（api-agent-rules A1 不插模組段）；規格依據是 01-01、01-02、01-03、01-05 與 06-01；第十三個是不需登入的「點換 Email 的驗證連結」（01-04）。受邀者連結的產生與寄出（06-01 的新增帳號與重發）還沒有。
+
+個人設定（01-04）另有九個端點：讀與改自己的姓名與聯絡方式、改密碼或補設密碼、讀與存通知偏好、從個人設定連結 Google 帳號（開始與完成）、送出新 Email 與重新寄送驗證信。九個都掛 `require_permission`（`account.profile.view` 或 `account.profile.edit`），只作用在呼叫者自己的帳號，路徑與 body 都沒有帳號識別碼。改密碼只撤銷其他裝置、`credential_version` 不加，並在同一筆交易作廢這個帳號所有未使用的設定密碼連結；連結 Google 撤銷全部裝置、`credential_version` 加一、清掉本地密碼，不作廢設定密碼連結。帳號有本地密碼時，改密碼、開始連結 Google 與送出新 Email 都要先輸入現有密碼；三處共用一個以登入狀態為範圍的嘗試次數，合計輸錯 10 次後同一段登入狀態 30 分鐘內三處都回 `429`，輸對一次歸零，不鎖帳號、不影響其他登入狀態與登入失敗鎖定（`ReauthLimitService`，計數與登入失敗鎖定同一個 Redis store、不同鍵前綴與金鑰）。改密碼與完成連結的寫入都是條件式 `UPDATE`，同時送出的另一個改動先寫入時回 `409`、什麼都不寫。頭像還沒有。
+
+換 Email：每個帳號同時最多一筆待驗證的變更（`account_email_change_request` 以帳號為主鍵，只留目前那一列）。送出新 Email 時依序確認部署有寄信服務（沒有就 `409`、不計數）、現有密碼（有本地密碼時）、這個帳號一小時內送出與重新寄送合計不到 5 次（`EmailChangeLimitService`，計數與登入失敗鎖定同一個 Redis store、另一支固定時間窗的 Lua、不同鍵前綴與金鑰；Redis 連不上時放行並寫一行 `WARNING`）、新 Email 不是自己的也沒有別的帳號在用，再於寫入的交易一開始以條件式 `UPDATE` 重新核對帳號的憑證（`credential_version`、密碼雜湊、Google 連結都等於驗現有密碼時讀到的值）並鎖住 `users` 那一列，之後才以新列取代舊列、commit，commit 之後才排信；重新寄送另要距上一次寄信滿 60 秒，以條件式 `UPDATE` 換掉權杖與兩個時間。驗證信排不進佇列（或排的當下發現沒有寄信服務）時另開交易把那一列還原成送出前的樣子，再回 `503`（或 `409`）。點驗證連結不需登入：一筆交易以權杖找到那一列、以 `UserRepository.lock` 先鎖住帳號的 `users` 那一列（與送出、四種憑證異動同樣先 `users` 再待驗證的變更），再以條件式 `DELETE` 用掉那一列，再確認帳號啟用、未匿名化、新 Email 沒被占用，條件式 `UPDATE` 換掉 `users.email` 並把 `credential_version` 加一、作廢設定密碼連結、撤銷全部登入狀態後 commit；任何一步失敗都 rollback，那一列與連結因此照常可用。不讀 `mail_configured()`。只有這一台的 refresh cookie 屬於被換 Email 的帳號時，回應才清這一台的登入 cookie。改密碼、第一次設密碼、用連結重設密碼、從個人設定或 Google 登入時連結 Google，都在各自的交易內以 `EmailChangeRequestRepository.delete_for_user` 取消待驗證的變更；06-01 改 Email 與停用帳號之後也用同一個方法。
 
 Email 與密碼登入有失敗鎖定：同一個正規化 Email 從同一個來源位址嘗試 10 次後擋 30 分鐘，被擋住期間正確密碼也擋、不計入也不延長；登入成功一次就歸零，未滿 10 次的計數 30 天沒再嘗試就歸零。判斷在 `PasswordLoginService.login` 查帳號之前（`LoginLockoutService.admit`），所以回應與帳號存不存在無關；計數放在 Redis 的 `/2`，鍵是 HMAC、不含 Email 與位址；Redis 連不上時放行、不計數，寫一行 `WARNING`。Google 登入、延續與欄位驗證失敗不經過它。
 
-四支每日工作清除到期的紀錄：結束滿 13 個曆月的登入狀態（被標記作業引用的只清 `source_info`）、已結束登入狀態的延續憑證、過期的註冊申請與超過一小時的重設申請；都在 worker 上以同步 session 分批、每批自己 commit，沒有任何端點能觸發或查看它們。
+五支每日工作清除到期的紀錄：結束滿 13 個曆月的登入狀態（被標記作業引用的只清 `source_info`）、已結束登入狀態的延續憑證、過期的註冊申請、超過一小時的重設申請與過期的 Email 變更申請；都在 worker 上以同步 session 分批、每批自己 commit，沒有任何端點能觸發或查看它們。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| Router | `router.py` | 十二個 handler：`get_auth_options`、`create_session`、`get_current_session`、`create_session_refresh`、`delete_current_session`、`get_google_authorization`、`create_google_session`、`create_registration`（`202`）、`create_registration_verification`、`create_password_reset_request`（`202`，回應送出後才以 FastAPI 的 `BackgroundTasks` 執行 `PasswordResetService.deliver`）、`create_password_link_check`（`200`）、`create_password_link_redemption`（`200`）。組 `SourceInfo`、發與清 cookie 一律經 `core.cookies.SessionCookies`、在四個建立登入狀態的 `201` 回應（密碼登入、延續、Google 登入完成、點驗證連結）加 `Location: /api/v1/current-session`；錯誤回應也要清 cookie 時，在接住後重丟的錯誤上設 `response_hook`（見 [§錯誤怎麼對到 envelope](#錯誤怎麼對到-envelope)） |
+| Router | `router/`（套件） | 合起來超過 400 行（B11），拆成 `auth.py`（下列十三個）與 `profile.py`（個人設定的九個），`router/__init__.py` 把兩個 `APIRouter` 合成一個 `router` 交給 `app.main`。十三個登入與帳號流程的 handler：`get_auth_options`、`create_session`、`get_current_session`、`create_session_refresh`、`delete_current_session`、`get_google_authorization`、`create_google_session`、`create_registration`（`202`）、`create_registration_verification`、`create_password_reset_request`（`202`，回應送出後才以 FastAPI 的 `BackgroundTasks` 執行 `PasswordResetService.deliver`）、`create_password_link_check`（`200`）、`create_password_link_redemption`（`200`）、`create_email_change_verification`（`204`，不需登入；service 回報這一台的 refresh cookie 屬於被換 Email 的帳號時才清三個登入 cookie）。組 `SourceInfo`、發與清 cookie 一律經 `core.cookies.SessionCookies`、在四個建立登入狀態的 `201` 回應（密碼登入、延續、Google 登入完成、點驗證連結）加 `Location: /api/v1/current-session`；錯誤回應也要清 cookie 時，在接住後重丟的錯誤上設 `response_hook`（見 [§錯誤怎麼對到 envelope](#錯誤怎麼對到-envelope)）。個人設定的九個 handler：`get_current_profile`、`update_current_profile`、`update_current_password`（`204`，不碰 cookie）、`get_notification_preferences`、`update_notification_preferences`、`create_google_link_authorization`（設 Google 流程 cookie）、`create_google_link`（`204`；成功時清三個登入 cookie 與流程 cookie，失敗時以 `response_hook` 只清流程 cookie）、`create_email_change`（`201`）與 `create_email_change_resend`（`201`），兩者都帶 `Location: /api/v1/current-profile`，後兩個另以路由的 `dependencies` 掛 `require_email_change`，部署沒有寄信服務時在驗 body 之前回 `409` |
 | Service | `service/`（套件） | 合起來超過 400 行（B11），所以拆成套件；import-linter 仍把 `app.modules.account.service` 當成同一層，呼叫端只從 `service/__init__.py` import。交易都由這一層 commit，依賴工廠也在這裡，各檔見下表 |
-| Repository | `repository/`（套件） | 拆成套件讓每個檔案都在 400 行內（B11），呼叫端只從 `repository/__init__.py` import：`users.py` 的 `UserRepository`、`sessions.py` 的 `AccountSessionRepository` 與 `RefreshTokenRepository`、`registration.py` 的 `RegistrationRequestRepository`、`passwords.py` 的 `PasswordTokenRepository` 與 `PasswordResetRequestRepository`；`purge_statements.py` 是「過期註冊申請」（`expires_at < before`）與「舊重設申請」（`created_at <= before`）兩個清除條件唯一寫出的地方，請求內順手清除共用它；`login_failures.py` 的 `RedisLoginFailureStore`（一段 Lua 腳本原子地「到上限就拒、否則計入並設 TTL」，連線與讀寫逾時各 0.5 秒、不重試；任何連線、逾時或 Redis 錯誤都轉成沒有文字的 `LoginFailureStoreUnavailable`）；`retention.py` 的 `RetentionRepository`（收 worker 的同步 `Session`：選出一批到期的登入狀態、先刪其延續憑證再刪登入狀態、只清 `source_info`，以及三種暫存紀錄的分批刪除，一律寫成 `DELETE ... WHERE id IN (SELECT id ... ORDER BY id LIMIT :n)` 或先選再刪；不 commit）；`results.py` 的 `rowcount` 讀 `UPDATE`／`DELETE` 影響的列數。只查與寫，不 commit。延續的「消耗」、寬限期重發、驗證連結與設定密碼連結的「使用」都是單一條件式 `UPDATE ... WHERE`，以 rowcount 判斷誰搶到，兩種資料庫行為相同 |
-| Tasks | `tasks.py` | 四支每日工作 `purge_login_sessions`、`purge_refresh_tokens`、`purge_registration_requests`、`purge_password_reset_requests`：`bind=True`、`ignore_result=True`、`max_retries=0`、不收參數；以 `with worker_session(self.app) as db:` 建 `AccountRetentionService(db)`（預設政策、時鐘與引用判定），結束寫一行 `accountRetention=<種類> removed=… scrubbed=… batches=… complete=…`（由同檔的 `outcome_line` 產生）。在 `app/worker.py` 以字串登記，`app.worker` 不 import 本模組 |
-| Models | `models.py` | `User`、`AccountSession`、`AccountRefreshToken`、`AccountRegistrationRequest`、`AccountPasswordToken`、`AccountPasswordResetRequest`；欄位見[候選資料表字典](./data-table-dictionary.mdx)的 `account` 組 |
-| Schemas | `schemas.py` | request 有 `LoginRequest`、`RefreshRequest`（一律是空物件 `{}`）、`GoogleSessionRequest`、`RegistrationRequest`（不收確認密碼與角色）、`RegistrationVerificationRequest`、`PasswordResetRequest`（只有 `email`）、`PasswordLinkCheckRequest`（只有 `token`）、`PasswordLinkRedemptionRequest`（`token`、`password`，不收確認密碼）；response 一律明列欄位（登入者自己的 `id`、`name`、`email`、`role`；送出註冊只回正規化後的 `email`；申請重設的 `PasswordResetAcceptedData` 是空物件；檢查連結與用連結設定密碼只回連結用途 `purpose`），**不回** `hashed_password`、`google_subject`、`credential_version`、`is_seeder` 與登入狀態的識別碼 |
+| Repository | `repository/`（套件） | 拆成套件讓每個檔案都在 400 行內（B11），呼叫端只從 `repository/__init__.py` import：`users.py` 的 `UserRepository`（含換 Email 寫入前重新核對憑證並鎖列的條件式 `UPDATE` `lock_if_credentials_unchanged`，與點驗證連結時不帶條件鎖列的 `lock`，兩者都把 `updated_at` 設成自己、不改任何值）與 value object `Credentials`（`credential_version`、`hashed_password`、`google_subject`，`of(user)` 取得）、`sessions.py` 的 `AccountSessionRepository`（含保留一段、撤銷其餘的 `revoke_all_except`）與 `RefreshTokenRepository`、`notification_preferences.py` 的 `NotificationPreferenceRepository`、`email_changes.py` 的 `EmailChangeRequestRepository`（以帳號讀、以權杖雜湊讀、刪掉舊列再加新列的 `replace`（兩個都是敘述而不是 unit of work，同一個帳號先前讀進 session 的列不會與新列衝突，同時送出的另一個 insert 當場撞主鍵）、重新寄送的條件式 `UPDATE` `rotate_if_cooled`、排信失敗時的還原 `restore`、點連結時的條件式 `DELETE` `take_if_usable`，以及取消用的 `delete_for_user`）與 value object `EmailChangeSnapshot`（取代或重新寄送之前那一列的四欄，`of(row)` 取得，給 `restore` 用）、`registration.py` 的 `RegistrationRequestRepository`、`passwords.py` 的 `PasswordTokenRepository` 與 `PasswordResetRequestRepository`；`purge_statements.py` 是「過期註冊申請」（`expires_at < before`）、「舊重設申請」（`created_at <= before`）與「過期 Email 變更申請」（`expires_at <= before`）三個清除條件唯一寫出的地方，前兩個另由請求內順手清除共用；`login_failures.py` 的 `RedisLoginFailureStore`（登入失敗鎖定、現有密碼嘗試次數與換 Email 次數共用同一個實例，三者的鍵前綴不同；`attempt` 一段 Lua 腳本原子地「到上限就拒、否則計入並設 TTL」，`hit` 另一段 Lua 腳本原子地「到上限就拒、否則計入，第一次計入時設時間窗的 TTL」，連線與讀寫逾時各 0.5 秒、不重試；任何連線、逾時或 Redis 錯誤都轉成沒有文字的 `LoginFailureStoreUnavailable`）；`retention.py` 的 `RetentionRepository`（收 worker 的同步 `Session`：選出一批到期的登入狀態、先刪其延續憑證再刪登入狀態、只清 `source_info`，以及四種暫存紀錄的分批刪除，一律寫成 `DELETE ... WHERE id IN (SELECT id ... ORDER BY id LIMIT :n)`（Email 變更申請以帳號為主鍵，用 `user_id`）或先選再刪；不 commit）；`results.py` 的 `rowcount` 讀 `UPDATE`／`DELETE` 影響的列數。只查與寫，不 commit。延續的「消耗」、寬限期重發、驗證連結與設定密碼連結的「使用」都是單一條件式 `UPDATE ... WHERE`，以 rowcount 判斷誰搶到，兩種資料庫行為相同 |
+| Tasks | `tasks.py` | 五支每日工作 `purge_login_sessions`、`purge_refresh_tokens`、`purge_registration_requests`、`purge_password_reset_requests`、`purge_email_change_requests`：`bind=True`、`ignore_result=True`、`max_retries=0`、不收參數；以 `with worker_session(self.app) as db:` 建 `AccountRetentionService(db)`（預設政策、時鐘與引用判定），結束寫一行 `accountRetention=<種類> removed=… scrubbed=… batches=… complete=…`（由同檔的 `outcome_line` 產生）。在 `app/worker.py` 以字串登記，`app.worker` 不 import 本模組 |
+| Models | `models.py` | `User`（含 `google_email`）、`AccountSession`、`AccountRefreshToken`、`AccountRegistrationRequest`、`AccountPasswordToken`、`AccountPasswordResetRequest`、`AccountNotificationPreference`、`AccountEmailChangeRequest`；欄位見[候選資料表字典](./data-table-dictionary.mdx)的 `account` 組 |
+| Schemas | `schemas/`（套件） | 合起來超過 400 行（B11），拆成 `auth.py`（下列）、`profile.py`（個人設定）與 `fields.py`（共用的欄位型別），呼叫端只從 `schemas/__init__.py` import；`fields.py` 放姓名的共用型別 `DisplayName`（註冊與個人設定都用它）、正規化並檢查形狀與長度的 Email 型別 `NormalizedEmail`（註冊與換 Email 都用它）與新密碼組成規則的檢查 `check_password_policy`。個人設定的 request 有 `ProfileUpdateRequest`（`name`、`contactInfo`）、`PasswordUpdateRequest`（`currentPassword` 可省略、`newPassword`，不收確認密碼）、`NotificationPreferencesUpdateRequest`（每個可設定事件一列、不得重複或缺漏）、`GoogleLinkAuthorizationRequest`（`currentPassword` 可省略，與 `PasswordUpdateRequest` 同一個型別）、`GoogleLinkRequest`（`code`、`state`）、`EmailChangeRequest`（`newEmail`、`currentPassword` 可省略）、`EmailChangeResendRequest`（空物件 `{}`）；response 有 `ProfileData`（姓名、聯絡方式、遮住一部分的 Email、有沒有本地密碼、Google 連結狀態與顯示用 Email、部署能不能自行換 Email、還沒過期的待驗證變更）、`PendingEmailChangeData`（待驗證的新 Email 與重新寄送還要等幾秒，只回給本人）與 `NotificationPreferencesData`，同樣**不回**完整 Email、密碼雜湊、`google_subject` 與 `credential_version`。登入與帳號流程的 request 有 `LoginRequest`、`RefreshRequest`（一律是空物件 `{}`）、`GoogleSessionRequest`、`RegistrationRequest`（不收確認密碼與角色）、`RegistrationVerificationRequest`、`PasswordResetRequest`（只有 `email`）、`PasswordLinkCheckRequest`（只有 `token`）、`PasswordLinkRedemptionRequest`（`token`、`password`，不收確認密碼）、`EmailChangeVerificationRequest`（只有 `token`）；response 一律明列欄位（登入者自己的 `id`、`name`、`email`、`role`；送出註冊只回正規化後的 `email`；申請重設的 `PasswordResetAcceptedData` 是空物件；檢查連結與用連結設定密碼只回連結用途 `purpose`），**不回** `hashed_password`、`google_subject`、`credential_version`、`is_seeder` 與登入狀態的識別碼 |
 
 | `service/` 裡的檔案 | 內容 |
 | :--- | :--- |
 | `__init__.py` | 對外唯一的 import 入口，re-export 下列各檔的公開名稱 |
 | `login.py` | `PasswordLoginService`（建構子收 `LoginLockoutService`：`login` 先 `admit`、commit 之後 `succeeded`）、`LoginOptionsService`，與依賴工廠 `get_password_login_service`（多注入 `get_login_lockout_service`）、`get_login_options_service` |
 | `lockout.py` | `LoginLockoutService`（`admit` 組計數鍵、交給 store、到上限丟 `LoginLockedError`，store 不可用時放行並回 `counted=False`；`succeeded` 只在 `counted` 時清掉計數、失敗只寫 log）、`LoginLockoutPolicy`（10 次、30 分鐘、30 天；不合理時建構就丟 `ValueError`）、`LockoutTicket`（`repr` 不顯示鍵）、Protocol `LoginFailureStore`；`create_login_failure_store`（`app.main` 呼叫，建 `RedisLoginFailureStore`，不開連線）與依賴工廠 `get_login_lockout_service`（從 `app.state.login_failure_store` 與 `app.state.token_keys.lockout` 組） |
-| `retention.py` | 同步的 `AccountRetentionService`（只給每日工作用：四個 `purge_*` 方法各清一種紀錄、各回 `RetentionOutcome`；每一批一筆交易並 commit，每批之間檢查時間預算，用完就回 `complete=False`；例外不接住，由 `worker_session` rollback 後原樣往上丟）、`RetentionPolicy`（13 個月、延續憑證在自然到期後多留 1 天、每批 500 列、預算 240 秒；兩條期限、註冊申請保留與重設時間窗取自 `SessionPolicy`、`RegistrationPolicy`、`PasswordResetPolicy`）、`SessionCutoffs`、`TokenCutoffs`、`RetentionOutcome`、模組內函式 `months_before`，以及 Protocol `SessionReferenceChecker` 與預設實作 `NoSessionReferences`（目前沒有標記作業，回空集合） |
-| `google.py` | `GoogleLoginService`（建構子帶可注入的 `clock`，見下方摺疊區塊）、`GoogleAuthorization`、依賴工廠 `get_google_login_service` |
-| `session.py` | `SessionService`（含點驗證連結時撤銷這一台舊登入狀態的 `end_on_this_device`，以及 Google 自動連結與設定密碼成功時撤銷全部登入狀態的 `revoke_all`）、`SessionPolicy`、`SourceInfo`、`IssuedSession`、實作 `core.auth.PrincipalLoader` 的 `AccountPrincipalLoader`、`session_data`、`may_sign_in`、依賴工廠 `get_session_service` |
+| `email_change.py` | `EmailChangeService`（`submit`、`resend`）、`EmailChangePolicy`（連結有效期 30 分鐘、重新寄送冷卻 60 秒；`expires_at`、`resend_wait_seconds`）、模組內函式 `pending_email_change`（那一列在後端當下時間還沒過期時轉成 `PendingEmailChangeData`，`expires_at` 不晚於當下或沒有列時是 `None`；給 `profile.py` 的 `profile_data` 用）、部署沒有寄信服務時丟 `409` 的依賴 `require_email_change`，與依賴工廠 `get_email_change_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`，`PUBLIC_BASE_URL` 沒設時不組 composer，`submit` 與 `resend` 一開始就丟 `409`）。`submit` 依序：有本地密碼時經 `ReauthLimitService` 驗現有密碼、經 `EmailChangeLimitService.admit` 計一次、新 Email 等於自己的或 `users.email` 已有人用就丟 `409`（別的帳號待驗證的、還沒完成註冊的都不算）、記下舊列、以 `replace` 寫新列並 commit、排信。寫入的每一次嘗試都在同一筆交易先以 `UserRepository.lock_if_credentials_unchanged` 重新核對憑證並鎖住 `users` 那一列（憑證和驗現有密碼時讀到的 `Credentials` 不同就 rollback 後丟 `409`、什麼都不寫），再碰 `account_email_change_request`，鎖的順序與取消待驗證變更的四種憑證異動相同（先 `users` 再那一列）；主鍵撞到時 rollback 重做一次，再撞到丟 `409`。`resend` 不另外核對：憑證異動已在自己的交易刪掉那一列，`rotate_if_cooled` 受影響列數為 0，重讀後分類成 `404`。`resend` 依序：沒有還沒過期的列丟 `404`、距上一次寄信不到 60 秒丟 `429`、`rotate_if_cooled` 換權杖與兩個時間（受影響列數 0 時 rollback、重讀再分類成 `404` 或 `429`，不計數）、`admit` 計一次（已滿時 rollback 後丟 `429`，前一封的連結照常可用）、commit、排信。排信回報沒有寄信服務時另開交易 `restore` 後丟 `409`，佇列收不下時 `restore` 後丟 `503`；還原只在那一列的權杖仍是這一次寫的時才動 |
+| `email_change_verification.py` | `EmailChangeVerificationService`（`verify`）與依賴工廠 `get_email_change_verification_service`：一筆交易依序以 `get_by_token_hash` 找到那一列（找不到丟 `400`）、以 `UserRepository.lock` 鎖住帳號的 `users` 那一列（帳號不在丟 `400`；鎖的順序與送出相同，先 `users` 再待驗證的變更）、以 `take_if_usable` 刪掉那一列（權杖相符且還沒過期，受影響列數 0 丟 `400`）、確認帳號啟用且未匿名化、新 Email 不等於目前的且沒有別的帳號在用（`400`）、以 `UserRepository.change_email_if_unchanged` 換 Email 並把 `credential_version` 加一（`users.email` 唯一限制撞到丟 `400`，受影響列數 0 丟 `409`）、作廢設定密碼連結、`revoke_all`、以 `RefreshTokenRepository` 判斷這一台的 refresh cookie 是否屬於這個帳號，最後 commit；任何一步失敗都 rollback 再往上丟。回 `EmailChangeVerified`（只有 `this_device_signed_out`）。不讀 `mail_configured()` |
+| `email_change_mail.py` | `EmailChangeMailComposer`：組換 Email 驗證信（中英雙語、繁中在前、`kind` 是 `email_change`、只有一條連結、不寫帳號狀態）與信中連結 `{PUBLIC_BASE_URL}/account/verify-email-change#token=<權杖>`；只組內容，寄送交給 `app.mail` |
+| `email_change_limit.py` | `EmailChangeLimitService`（`admit(user_id)`：以 `email-change-limit:v1:` 加 `HMAC-SHA256(TokenKeys.email_change_limit, user_id)` 為鍵，經 store 的 `hit` 計一次，這個帳號一小時內已滿 5 次時丟 `EmailChangeLimitedError`（`429`）；store 不可用時放行，寫一行 `WARNING emailChangeLimit=unavailable excType=…`，不含鍵與帳號）、`EMAIL_CHANGE_LIMIT`（值物件 `WindowLimit`：5 次、3600 秒；也是建構子 `limit`、`window_seconds` 的預設值）、Protocol `WindowCounterStore`，與依賴工廠 `get_email_change_limit_service`（從 `app.state.email_change_limit_store` 與 `app.state.token_keys.email_change_limit` 組） |
+| `reauth_limit.py` | `ReauthLimitService`（`verify_current_password(principal, hashed_password, supplied)`：以 `reauth-limit:v1:` 加 `HMAC-SHA256(TokenKeys.reauth_limit, session_id)` 為鍵，先經 store 的 `attempt` 計一次、到上限丟 `ReauthLimitedError`（`429`）不驗密碼；在 worker thread 驗證，不符丟 `CurrentPasswordInvalidError`（`400`）、計數保留；相符就 `clear`。store 不可用時放行、照常驗證，寫一行 `WARNING reauthLimit=unavailable step=… excType=…`，不含鍵）、`REAUTH_LIMIT_POLICY`（`LoginLockoutPolicy` 的另一個實例：10 次、30 分鐘、30 天）與依賴工廠 `get_reauth_limit_service`（從 `app.state.reauth_attempt_store` 與 `app.state.token_keys.reauth_limit` 組）；沿用 `lockout.py` 的 Protocol、政策與計數票，與 `LoginLockoutService` 的計數互不影響；改密碼、開始連結 Google 與送出新 Email 三處共用 |
+| `retention.py` | 同步的 `AccountRetentionService`（只給每日工作用：五個 `purge_*` 方法各清一種紀錄、各回 `RetentionOutcome`；每一批一筆交易並 commit，每批之間檢查時間預算，用完就回 `complete=False`；例外不接住，由 `worker_session` rollback 後原樣往上丟）、`RetentionPolicy`（13 個月、延續憑證在自然到期後多留 1 天、Email 變更申請在 `expires_at` 不晚於執行當下時清（`email_change_before` 直接回當下時間）、每批 500 列、預算 240 秒；兩條期限、註冊申請保留與重設時間窗取自 `SessionPolicy`、`RegistrationPolicy`、`PasswordResetPolicy`）、`SessionCutoffs`、`TokenCutoffs`、`RetentionOutcome`、模組內函式 `months_before`，以及 Protocol `SessionReferenceChecker` 與預設實作 `NoSessionReferences`（目前沒有標記作業，回空集合） |
+| `google_flow.py` | `GoogleOidcFlow`：登入與連結共用的 Google 流程，組 `GoogleOidcClient`（部署沒有設定 Google 時丟 `409`）、簽發流程 cookie（`state`、`nonce`、PKCE verifier、到期時刻，加上用途 `intent` 與連結時綁定的帳號與登入狀態；連結用途的 `state` 以 `link.` 開頭）、讀回並比對 `state` 與用途（`read`，不連 Google；用途不符、連結 cookie 缺綁定或沒有用途欄卻要讀成連結，一律當成流程不成立）、向 Google 換 ID token（`identify`；連結時另收呼叫者的綁定，cookie 的綁定不符就在連 Google 之前丟出），以及以模組內函式 `display_email` 把 Google 回報的 Email 經 `normalize_email` 轉成顯示用 Email（超過 254 字為空值）。唯讀屬性 `enabled` 表示部署有沒有設定 Google；依賴工廠 `get_google_oidc_flow`。建構子帶可注入的 `clock`，見下方摺疊區塊 |
+| `google.py` | `GoogleLoginService`（經 `GoogleOidcFlow` 以用途 `login` 開始與讀回流程；用途不是 `login` 的流程 cookie 一律當成流程不成立；已連結的帳號登入時更新 `google_email`，自動連結時一併寫入，並在同一筆交易、撤銷全部登入狀態之前以 `delete_for_user` 取消待驗證的 Email 變更；已連結帳號的登入不取消；`EmailChangeRequestRepository` 可由建構子的關鍵字參數注入，失敗時由請求的 session 依賴 rollback）、`GoogleAuthorization`、依賴工廠 `get_google_login_service` |
+| `google_link.py` | `GoogleLinkService`（`begin`、`complete`）與依賴工廠 `get_google_link_service`：`begin` 依序判斷部署有設定 Google（`GoogleOidcFlow.enabled`）、帳號還沒有連結 Google、帳號有本地密碼時經 `ReauthLimitService` 驗現有密碼，都通過才建立流程，流程 cookie 綁定呼叫者的帳號與登入狀態；`complete` 先核對流程 cookie 是連結用途且綁定呼叫者這一段（不符就不連 Google），再在交易外向 Google 換 ID token，之後於一筆交易依序確認那個 Google 帳號沒有連到別的帳號、呼叫者還沒連結，再寫入 `google_subject`、`google_email`，清掉 `hashed_password`、`credential_version` 加一、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_all` 撤銷全部登入狀態並 commit；不看 Google 的 Email 是否相同或已驗證，**不作廢設定密碼連結**。流程不成立、用途或綁定不符、Google 驗證不通過、那個 Google 帳號已連結到別的帳號（含唯一限制撞到）、呼叫者已經連結過，一律 rollback 後丟同一個 `400`，登入狀態不變；寫入的條件式 `UPDATE`（`google_subject IS NULL` 且 `credential_version` 等於讀到的值）受影響列數為 0 時 rollback 後丟 `409` |
+| `session.py` | `SessionService`（含點驗證連結時撤銷這一台舊登入狀態的 `end_on_this_device`，Google 連結與設定密碼成功時撤銷全部登入狀態的 `revoke_all`，以及在個人設定改密碼時只保留這一段的 `revoke_others`）、`SessionPolicy`、`SourceInfo`、`IssuedSession`、實作 `core.auth.PrincipalLoader` 的 `AccountPrincipalLoader`、`session_data`、`may_sign_in`、依賴工廠 `get_session_service` |
 | `registration.py` | `RegistrationService`（`submit`、`verify`）、`RegistrationPolicy`（連結有效期、再送出是否作廢舊連結、送出次數上限與時間窗、過期列保留期；作廢舊連結只接受真，有效期加保留期短於時間窗時建構就丟 `ValueError`）、依賴工廠 `get_registration_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`、以 `get_session_service` 取 `SessionService`，組好再注入；本身不拒絕，`PUBLIC_BASE_URL` 沒設時不組 `RegistrationMailComposer`，這時 `submit` 一開始就丟 `409`、什麼都不寫（設定層已保證有寄信服務時一定有設），`verify` 照常可用）與部署沒有寄信服務時丟 `409` 的依賴 `require_self_registration`。`submit` 的時間由呼叫端傳入；Email 已有帳號與沒有帳號兩條路做同樣的查詢、雜湊、計次、寫入與排信，只差組哪一封信；commit 之後才排信，排信失敗或回報沒有寄信服務時另開交易刪掉剛寫的那列並丟 `503`；開放中請求的部分唯一索引撞到時重做一次作廢與寫入，再撞到就往上丟（`500`）。`verify` 的時間同樣由呼叫端傳入，一筆交易做完使用連結、建帳號、作廢同一 Email 其餘未用的請求、以 `end_on_this_device` 撤銷這一台原本的登入狀態、開始新的登入狀態，最後 commit 一次；不讀 `mail_configured()`。連結不能用（查不到、條件式 `UPDATE` 沒搶到、那個 Email 已有帳號、`users.email` 唯一限制撞到）一律 rollback 後丟 `400`，這一台原本的登入狀態因此不動；已 commit 之後再送同一個權杖只會拿到 `400`，不重放登入狀態 |
 | `registration_mail.py` | `RegistrationMailComposer`：組驗證信與已有帳號說明信（都是中英雙語、`kind` 都是 `registration`）與信中連結；已有帳號說明信帶一條連到忘記密碼頁（`/account/forgot-password`）的連結，不帶 token；只組內容，寄送交給 `app.mail` |
 | `password_reset.py` | `PasswordResetService`（`request`、`deliver`）、`PasswordResetPolicy`（重設連結有效期、申請次數上限與時間窗；次數上限小於 1 或時長不為正時建構就丟 `ValueError`）、`ResetRequestOutcome`（回應的 `data` 與要寄的信）、`PendingResetMail`（要寄的收件者與連結權杖原文，只活在記憶體，`repr` 不顯示兩者）與依賴工廠 `get_password_reset_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`，`PUBLIC_BASE_URL` 沒設時組出只有路徑的連結）。`request` 的時間由呼叫端傳入；Email 正規化後超過 254 字就什麼都不寫、直接回同一個結果；否則一筆交易依序清掉超過時間窗的申請紀錄、查帳號、計次（已達上限就只 commit 清除、不寫不寄）、寫一列申請紀錄，帳號存在、啟用且未匿名化時再作廢這個帳號所有可用的連結並寫一條 `reset` 連結，commit 一次；有帳號與沒有帳號的回應相同，**不在請求內排信**。開放中連結的部分唯一索引撞到時 rollback，從清除開始重做一次清除、查帳號、計次、寫申請紀錄、作廢與寫連結，再撞到就 rollback 後往上丟（`500`）。`deliver` 在回應送出之後執行：沒有要寄的就什麼都不做；有就組信、`enqueue` 一次，回報沒有寄信服務時把連結交給 `record_unsent_link`（由建構子注入，預設就是它），佇列收不下時只記一行不含收件者與連結的警告；它不碰資料庫，也不丟例外 |
 | `password_reset_mail.py` | `PasswordResetMailComposer`：組重設密碼信（中英雙語、繁中在前、`kind` 是 `password_reset`；字面依 #724 已核可畫面草稿 E1，去掉有效期那一句、加上所有裝置都要重新登入那一句）與信中連結 `{PUBLIC_BASE_URL}/account/reset-password#token=<權杖>`（`PUBLIC_BASE_URL` 沒設時只有路徑；受邀者的連結同一個路徑、同一個形式，不帶用途標記，種類只由檢查回應的 `purpose` 決定）；只組內容，寄送交給 `app.mail` |
-| `password_link.py` | `PasswordLinkService`（`check`、`redeem`）與依賴工廠 `get_password_link_service`（以 `get_session_service` 取 `SessionService`）。`check` 只讀不寫、不 commit：權杖查得到、未用、未作廢、現在早於 `expires_at`，而且所屬帳號啟用且未匿名化，才回連結用途，否則丟 `400`。`redeem` 先在任何寫入之前雜湊新密碼（連結不能用時也雜湊），再於一筆交易做完：條件式 `UPDATE` 使用連結、確認帳號啟用且未匿名化、寫入新的密碼雜湊並把 `credential_version` 加一、作廢這個帳號其餘可用的連結（不分用途）、以 `revoke_all` 撤銷全部登入狀態，commit 一次；任何一步失敗（含連結不能用與撤銷登入狀態失敗）都先 rollback 再往上丟，連結不能用一律是 `400`，密碼、連結與登入狀態都不變。`SessionService`、`PasswordHasher` 與 `PasswordTokenRepository` 都由建構子注入（後兩者省略時自己建），測試因此能直接建構它、注入會失敗的協作者。兩種用途走同一段，只把用途交回給前端選文案，不讀 `mail_configured()` |
+| `password_link.py` | `PasswordLinkService`（`check`、`redeem`）與依賴工廠 `get_password_link_service`（以 `get_session_service` 取 `SessionService`）。`check` 只讀不寫、不 commit：權杖查得到、未用、未作廢、現在早於 `expires_at`，而且所屬帳號啟用且未匿名化，才回連結用途，否則丟 `400`。`redeem` 先在任何寫入之前雜湊新密碼（連結不能用時也雜湊），再於一筆交易做完：條件式 `UPDATE` 使用連結、確認帳號啟用且未匿名化、寫入新的密碼雜湊並把 `credential_version` 加一、作廢這個帳號其餘可用的連結（不分用途）、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_all` 撤銷全部登入狀態，commit 一次；任何一步失敗（含連結不能用與撤銷登入狀態失敗）都先 rollback 再往上丟，連結不能用一律是 `400`，密碼、連結、待驗證的 Email 變更與登入狀態都不變。`SessionService`、`PasswordHasher`、`PasswordTokenRepository` 與 `EmailChangeRequestRepository` 都由建構子注入（後三者省略時自己建），測試因此能直接建構它、注入會失敗的協作者。兩種用途走同一段，只把用途交回給前端選文案，不讀 `mail_configured()` |
+| `profile.py` | `ProfileService`（`get`、`update`，都收 `now`；帳號在授權之後消失時丟 `AuthenticationRequiredError`；建構子另收 `EmailChangeRequestRepository`、`EmailChangePolicy` 與部署能不能自行換 Email 的布林值，由依賴工廠從 `Settings.mail_configured()` 取，service 不讀 `app.state`）、模組內函式 `mask_email`（以最後一個 `@` 分；本地部分超過 3 個字元留前 3 個、否則留第 1 個，後接固定的 `***` 與完整網域）與 `profile_data`（組八個回應欄位，Google 未連結時 `googleEmail` 一律 `null`，待驗證的變更經 `pending_email_change`），以及依賴工廠 `get_profile_service`：讀與改呼叫者自己的 `name`、`contact_info`；回應的 Email 在這裡遮住一部分 |
+| `password_change.py` | `PasswordChangeService`（`change`）與依賴工廠 `get_password_change_service`：有本地密碼時先經 `ReauthLimitService` 驗證現有密碼（錯了丟 `400`、嘗試次數已滿丟 `429`，不經過登入失敗鎖定；沒有本地密碼時不看現有密碼、不計數），驗過或略過之後才在 worker thread 雜湊新密碼；再於一筆交易以條件式 `UPDATE`（`credential_version` 與 `hashed_password` 都等於讀到的值，補設時 `IS NULL`）寫入新的雜湊（受影響列數為 0 時 rollback 後丟 `409`）、作廢設定密碼連結、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_others` 撤銷其他登入狀態並 commit；`credential_version` 不加，這一台的 access token 因此照常可用。任何一步失敗都 rollback 後往上丟。`SessionService`、`ReauthLimitService`、`PasswordHasher`、`PasswordTokenRepository`、`UserRepository`、`EmailChangeRequestRepository` 都由建構子注入 |
+| `notification_preferences.py` | `NotificationPreferenceService`（`get`、`replace`）與依賴工廠 `get_notification_preference_service`：事件清單取自 `core.notification_events` 的可設定事件，缺列的事件兩個頻道都當開啟、讀取不建列；儲存時在一筆交易刪掉這個帳號的舊列、寫入每個可設定事件各一列，PostgreSQL 上與同時的另一次儲存撞主鍵時 rollback 後重做一次、再撞就往上丟；不看 `mail_configured()`。事件鍵恰好各一次的檢查在 request schema 的 `events` 欄位驗證（`errors[].field` 為 `events`），不在這一層 |
 | `seeder.py` | `SeederService`、`SeederCheck`、`SeederConflictError`（密碼規則改用 `core.passwords.password_meets_policy`）；只有初始化指令呼叫，見 [§Seeder 初始化指令](#seeder-初始化指令) |
-| `errors.py` | 十一個繼承 `AppError` 的帳號錯誤（含登入被擋住的 `LoginLockedError`，`429`），都不帶參數（`LinkUnusableError` 由自行註冊與設定密碼共用）；登入失敗的幾種原因共用同一個錯誤碼，不分是帳號不存在、密碼錯誤還是停用。碼與 HTTP 狀態見[錯誤碼](./error-codes.mdx#account) |
+| `errors.py` | 二十一個繼承 `AppError` 的帳號錯誤（換 Email 的六個：部署不開放自行換 Email 的 `EmailChangeUnavailableError` 與新 Email 已被使用的 `EmailInUseError`，都是 `409`；次數已滿的 `EmailChangeLimitedError` 與冷卻中的 `EmailChangeCooldownError`，都是 `429`；沒有待驗證變更可重新寄送的 `EmailChangeNotFoundError`，`404`；驗證信排不進佇列的 `EmailChangeQueueUnavailableError`，`503`；含登入被擋住的 `LoginLockedError`，`429`；個人設定的現有密碼錯誤與連結 Google 沒有成功，兩個都是 `400`；現有密碼嘗試次數已滿的 `ReauthLimitedError`，`429`；條件式寫入受影響列數為 0 的 `AccountUpdateConflictError`，`409`），都不帶參數（`LinkUnusableError` 由自行註冊、設定密碼與換 Email 共用）；登入失敗的幾種原因共用同一個錯誤碼，不分是帳號不存在、密碼錯誤還是停用。碼與 HTTP 狀態見[錯誤碼](./error-codes.mdx#account) |
 
-:::note{title="Google 登入流程的時間取得（GoogleLoginService）" collapsible}
+:::note{title="Google 流程的時間取得（GoogleOidcFlow）" collapsible}
 - 建構子帶 `clock`，預設 `core.clock.utc_now`
-- `begin` 簽發流程到期時刻、讀流程時判斷是否過期，都取自 `clock`；以整數秒比較，到期那一秒算過期
-- `complete` 的 `now` 只用於寫入資料庫的時間
+- `begin` 簽發流程到期時刻、`read`（`identify` 先呼叫它）讀流程時判斷是否過期，都取自 `clock`；以整數秒比較，到期那一秒算過期
+- `GoogleLoginService.complete` 與 `GoogleLinkService.complete` 的 `now` 只用於寫入資料庫的時間
 :::
 
 ### 分層與類別
 
-`router.py` 只 import `service` 與 `schemas`；`AccountPrincipalLoader` 由 `app.main` 在組裝時放進 `app.state.principal_loader`，`core` 因此不必 import 本模組（契約 `Core does not depend on modules`）。
+`router/` 只 import `service` 與 `schemas`；`AccountPrincipalLoader` 由 `app.main` 在組裝時放進 `app.state.principal_loader`，`core` 因此不必 import 本模組（契約 `Core does not depend on modules`）。
 
 ```mermaid
 classDiagram
@@ -328,6 +342,107 @@ classDiagram
     +create_password_reset_request(request, background BackgroundTasks, body PasswordResetRequest, service) ApiResponse~PasswordResetAcceptedData~
     +create_password_link_check(request, body PasswordLinkCheckRequest, service) ApiResponse~PasswordLinkCheckData~
     +create_password_link_redemption(request, body PasswordLinkRedemptionRequest, service) ApiResponse~PasswordLinkRedemptionData~
+    +create_email_change_verification(request, body EmailChangeVerificationRequest, service) Response
+  }
+  class ProfileRouter {
+    <<router router/profile.py>>
+    +get_current_profile(request, grant AccessGrant, service) ApiResponse~ProfileData~
+    +update_current_profile(request, body ProfileUpdateRequest, grant AccessGrant, service) ApiResponse~ProfileData~
+    +update_current_password(body PasswordUpdateRequest, grant AccessGrant, service) Response
+    +get_notification_preferences(request, grant AccessGrant, service) ApiResponse~NotificationPreferencesData~
+    +update_notification_preferences(request, body NotificationPreferencesUpdateRequest, grant AccessGrant, service) ApiResponse~NotificationPreferencesData~
+    +create_google_link_authorization(request, response, body GoogleLinkAuthorizationRequest, grant AccessGrant, service) ApiResponse~GoogleAuthorizationData~
+    +create_google_link(request, body GoogleLinkRequest, grant AccessGrant, service) Response
+    +create_email_change(request, body EmailChangeRequest, grant AccessGrant, service) ApiResponse~PendingEmailChangeData~
+    +create_email_change_resend(request, body EmailChangeResendRequest, grant AccessGrant, service) ApiResponse~PendingEmailChangeData~
+  }
+  class ProfileService {
+    <<service>>
+    +__init__(db AsyncSession, *, policy EmailChangePolicy, email_change_available bool, users UserRepository | None, email_changes EmailChangeRequestRepository | None)
+    +get(user_id UUID, now datetime) ProfileData
+    +update(user_id UUID, name str, contact_info str, now datetime) ProfileData
+  }
+  class EmailChangeService {
+    <<service email_change.py>>
+    +__init__(db AsyncSession, *, policy EmailChangePolicy, reauth ReauthLimitService, limit EmailChangeLimitService, composer EmailChangeMailComposer | None, mail MailService, users UserRepository | None, requests EmailChangeRequestRepository | None)
+    +submit(principal Principal, new_email str, current_password str | None, now datetime) PendingEmailChangeData
+    +resend(principal Principal, now datetime) PendingEmailChangeData
+  }
+  class EmailChangeVerificationService {
+    <<service email_change_verification.py>>
+    +__init__(db AsyncSession, *, sessions SessionService, users UserRepository | None, requests EmailChangeRequestRepository | None, tokens PasswordTokenRepository | None, refresh_tokens RefreshTokenRepository | None)
+    +verify(raw_token str, device_refresh str | None, now datetime) EmailChangeVerified
+  }
+  class EmailChangePolicy {
+    <<value object>>
+    +link_ttl timedelta
+    +resend_cooldown timedelta
+    +expires_at(now datetime) datetime
+    +resend_wait_seconds(last_sent_at datetime, now datetime) int
+  }
+  class EmailChangeMailComposer {
+    <<service email_change_mail.py>>
+    +link_for(raw_token str) str
+    +verification(to str, name str, link str) MailMessage
+  }
+  class EmailChangeLimitService {
+    <<service email_change_limit.py>>
+    +__init__(store WindowCounterStore, key bytes, *, limit int = 5, window_seconds int = 3600)
+    +admit(user_id UUID) None
+  }
+  class WindowCounterStore {
+    <<protocol>>
+    +hit(key str, limit int, window_seconds int) bool
+  }
+  class EmailChangeRequestRepository {
+    <<repository email_changes.py>>
+    +get_for_user(user_id UUID) AccountEmailChangeRequest | None
+    +get_by_token_hash(token_hash str) AccountEmailChangeRequest | None
+    +replace(row AccountEmailChangeRequest) None
+    +rotate_if_cooled(user_id UUID, read_hash str, new_hash str, expires_at datetime, sent_at datetime, sent_before datetime) bool
+    +restore(user_id UUID, current_hash str, previous EmailChangeSnapshot | None) None
+    +take_if_usable(user_id UUID, token_hash str, now datetime) bool
+    +delete_for_user(user_id UUID) int
+  }
+  class PasswordChangeService {
+    <<service>>
+    +__init__(db AsyncSession, *, sessions SessionService, reauth ReauthLimitService, hasher PasswordHasher | None, users UserRepository | None, tokens PasswordTokenRepository | None, email_changes EmailChangeRequestRepository | None)
+    +change(principal Principal, current_password str | None, new_password str, now datetime) None
+  }
+  class NotificationPreferenceService {
+    <<service>>
+    +get(user_id UUID) NotificationPreferencesData
+    +replace(user_id UUID, items Sequence~NotificationPreferenceItem~) NotificationPreferencesData
+  }
+  class NotificationPreferenceRepository {
+    <<repository>>
+    +list_for_user(user_id UUID) list~AccountNotificationPreference~
+    +replace_for_user(user_id UUID, rows Sequence~AccountNotificationPreference~) None
+  }
+  class GoogleOidcFlow {
+    <<service>>
+    -_clock Clock
+    +__init__(settings Settings, flow_key bytes, *, clock Clock = utc_now)
+    +enabled bool
+    +begin(intent GoogleFlowIntent, binding GoogleFlowBinding | None) GoogleAuthorization
+    +read(flow_cookie str | None, state str, intent GoogleFlowIntent) ReadFlow
+    +identify(code str, state str, flow_cookie str | None, intent GoogleFlowIntent, *, binding GoogleFlowBinding | None) GoogleFlowResult
+  }
+  class GoogleLinkService {
+    <<service>>
+    +__init__(db AsyncSession, *, flow GoogleOidcFlow, sessions SessionService, reauth ReauthLimitService, users UserRepository | None, email_changes EmailChangeRequestRepository | None)
+    +begin(principal Principal, current_password str | None) GoogleAuthorization
+    +complete(principal Principal, code str, state str, flow_cookie str | None, now datetime) None
+  }
+  class ReauthLimitService {
+    <<service reauth_limit.py>>
+    +__init__(store LoginFailureStore, key bytes, hasher PasswordHasher, *, policy LoginLockoutPolicy = REAUTH_LIMIT_POLICY)
+    +verify_current_password(principal Principal, hashed_password str, supplied str | None) None
+  }
+  class NotificationEventRegistry {
+    <<core notification_events.py>>
+    +NOTIFICATION_EVENTS tuple~NotificationEventSpec~
+    +configurable_events() tuple~NotificationEventKey~
   }
   class PasswordLoginService {
     <<service>>
@@ -351,6 +466,7 @@ classDiagram
     +purge_refresh_tokens() None
     +purge_registration_requests() None
     +purge_password_reset_requests() None
+    +purge_email_change_requests() None
   }
   class AccountRetentionService {
     <<service 同步>>
@@ -359,6 +475,7 @@ classDiagram
     +purge_refresh_tokens() RetentionOutcome
     +purge_registration_requests() RetentionOutcome
     +purge_password_reset_requests() RetentionOutcome
+    +purge_email_change_requests() RetentionOutcome
   }
   class SessionReferenceChecker {
     <<protocol>>
@@ -372,18 +489,19 @@ classDiagram
     +delete_tokens_of_ended_sessions(started_before, seen_before, limit) int
     +delete_registration_requests(before, limit) int
     +delete_password_reset_requests(before, limit) int
+    +delete_email_change_requests(before, limit) int
   }
   class RedisLoginFailureStore {
     <<repository>>
     +from_url(url str) RedisLoginFailureStore
     +attempt(key str, max_attempts int, lock_seconds int, idle_seconds int) bool
+    +hit(key str, limit int, window_seconds int) bool
     +clear(key str) None
     +aclose() None
   }
   class GoogleLoginService {
     <<service>>
-    -_clock Clock
-    +__init__(db AsyncSession, sessions SessionService, settings Settings, flow_key bytes, *, clock Clock = utc_now)
+    +__init__(db AsyncSession, sessions SessionService, flow GoogleOidcFlow, *, email_changes EmailChangeRequestRepository | None)
     +begin() GoogleAuthorization
     +complete(code str, state str, flow_cookie str | None, source SourceInfo, now datetime) IssuedSession
   }
@@ -394,6 +512,7 @@ classDiagram
     +refresh(raw_refresh str, now datetime) IssuedSession
     +logout(raw_refresh str | None, now datetime) None
     +revoke_all(user_id UUID, now datetime) int
+    +revoke_others(user_id UUID, keep_session_id UUID, now datetime) int
     +end_on_this_device(raw_refresh str, now datetime) None
   }
   class AccountPrincipalLoader {
@@ -418,6 +537,9 @@ classDiagram
     +get_by_google_subject(subject str) User | None
     +get_seeder() User | None
     +count() int
+    +change_email_if_unchanged(user_id UUID, *, credential_version int, current_email str, new_email str) bool
+    +lock(user_id UUID) bool
+    +lock_if_credentials_unchanged(user_id UUID, credentials Credentials) bool
     +add(user User) None
   }
   class AccountSessionRepository {
@@ -427,6 +549,7 @@ classDiagram
     +touch(session_id UUID, at datetime) None
     +revoke(session_id UUID, at datetime, logged_out bool) bool
     +revoke_all_for_user(user_id UUID, at datetime) int
+    +revoke_all_except(user_id UUID, keep_session_id UUID, at datetime) int
   }
   class RefreshTokenRepository {
     <<repository>>
@@ -493,6 +616,7 @@ classDiagram
   }
   class PasswordLinkService {
     <<service>>
+    +__init__(db AsyncSession, *, sessions SessionService, hasher PasswordHasher | None, tokens PasswordTokenRepository | None, email_changes EmailChangeRequestRepository | None)
     +check(raw_token str, now datetime) PasswordLinkCheckData
     +redeem(raw_token str, password str, now datetime) PasswordLinkRedemptionData
   }
@@ -558,7 +682,8 @@ classDiagram
   AccountRetentionService --> RetentionRepository
   AccountRetentionService ..> RetentionOutcome
   NoSessionReferences ..|> SessionReferenceChecker
-  GoogleLoginService --> GoogleOidcClient
+  GoogleLoginService --> GoogleOidcFlow
+  GoogleOidcFlow --> GoogleOidcClient
   GoogleLoginService --> UserRepository
   GoogleLoginService --> SessionService
   SeederService --> UserRepository
@@ -567,9 +692,47 @@ classDiagram
   SessionService --> UserRepository
   AccountPrincipalLoader ..|> PrincipalLoader
   AccountPrincipalLoader --> AccountSessionRepository
+  ProfileRouter --> ProfileService : Depends
+  ProfileRouter --> PasswordChangeService : Depends
+  ProfileRouter --> NotificationPreferenceService : Depends
+  ProfileRouter --> GoogleLinkService : Depends
+  ProfileService --> UserRepository
+  PasswordChangeService --> UserRepository
+  PasswordChangeService --> PasswordTokenRepository
+  PasswordChangeService --> SessionService
+  PasswordChangeService --> ReauthLimitService
+  GoogleLinkService --> ReauthLimitService
+  ReauthLimitService --> LoginFailureStore
+  NotificationPreferenceService --> NotificationPreferenceRepository
+  NotificationPreferenceService --> NotificationEventRegistry
+  GoogleLinkService --> GoogleOidcFlow
+  GoogleLinkService --> UserRepository
+  GoogleLinkService --> SessionService
+  GoogleLinkService --> EmailChangeRequestRepository : delete_for_user
+  GoogleLoginService --> EmailChangeRequestRepository : delete_for_user
+  PasswordChangeService --> EmailChangeRequestRepository : delete_for_user
+  PasswordLinkService --> EmailChangeRequestRepository : delete_for_user
+  ProfileService --> EmailChangeRequestRepository
+  ProfileService --> EmailChangePolicy
+  ProfileRouter --> EmailChangeService : Depends
+  AccountRouter --> EmailChangeVerificationService : Depends
+  EmailChangeService --> EmailChangePolicy
+  EmailChangeService --> ReauthLimitService
+  EmailChangeService --> EmailChangeLimitService
+  EmailChangeService --> EmailChangeRequestRepository
+  EmailChangeService --> UserRepository
+  EmailChangeService --> EmailChangeMailComposer
+  EmailChangeService --> MailService
+  EmailChangeLimitService --> WindowCounterStore
+  RedisLoginFailureStore ..|> WindowCounterStore
+  EmailChangeVerificationService --> EmailChangeRequestRepository
+  EmailChangeVerificationService --> UserRepository
+  EmailChangeVerificationService --> PasswordTokenRepository
+  EmailChangeVerificationService --> RefreshTokenRepository
+  EmailChangeVerificationService --> SessionService
 ```
 
-`IssuedSession` 帶著這次要發的 access token、refresh token、CSRF 值、refresh token 的到期時間與帳號，Router 把這幾個純值交給 `SessionCookies.set_session` 寫成三個 cookie 再組回應。`AccountSessionRepository.get_with_user` 回 `(AccountSession, User)`，`RefreshTokenRepository.get_with_session` 回 `(AccountRefreshToken, AccountSession, User)`，查不到都是 `None`。`GoogleOidcClient` 的兩個方法都是 async，在入口套件 `app/oidc/`；`PrincipalLoader`、`Principal`、`AccessClaims` 在 `core/auth.py` 與 `core/tokens.py`，見 [§`core/` 各模組](#core-各模組)。
+`IssuedSession` 帶著這次要發的 access token、refresh token、CSRF 值、refresh token 的到期時間與帳號，Router 把這幾個純值交給 `SessionCookies.set_session` 寫成三個 cookie 再組回應。`AccountSessionRepository.get_with_user` 回 `(AccountSession, User)`，`RefreshTokenRepository.get_with_session` 回 `(AccountRefreshToken, AccountSession, User)`，查不到都是 `None`。個人設定的 handler 以 `require_permission` 取得 `AccessGrant`，只把 `grant.principal` 的帳號識別碼與登入狀態交給 service。`GoogleOidcFlow` 只由 `GoogleLoginService` 與 `GoogleLinkService` 使用，router 不直接碰它。`GoogleOidcClient` 的兩個方法都是 async，在入口套件 `app/oidc/`；`PrincipalLoader`、`Principal`、`AccessClaims` 在 `core/auth.py` 與 `core/tokens.py`，見 [§`core/` 各模組](#core-各模組)。
 
 :::note{title="登入狀態的期限與寬限（SessionPolicy）" collapsible}
 - 絕對上限 90 天（從登入算起）、閒置上限 7 天（從最後一次延續算起），任一個到了就過期
@@ -772,6 +935,130 @@ sequenceDiagram
 
 申請重設時有帳號與沒有帳號兩條路在請求內做相同的查詢、計次與一列申請紀錄的寫入，回應都是 `202` 且位元組相同；信在回應送出之後才排入，所以寄信的耗時與成敗都不在回應裡。
 
+#### 改密碼成功只踢掉其他裝置
+
+```mermaid
+sequenceDiagram
+  participant C as Client（個人設定）
+  participant A as require_permission（core）
+  participant R as update_current_password
+  participant S as PasswordChangeService
+  participant RL as ReauthLimitService
+  participant H as PasswordHasher
+  participant T as PasswordTokenRepository
+  participant SS as SessionService
+  participant DB as 資料庫
+  C->>A: PUT /api/v1/current-password（currentPassword 可省略、newPassword；X-CSRF-Token）
+  A-->>R: AccessGrant（account.profile.edit）
+  R->>S: change(grant.principal, current_password, new_password, now)
+  S->>DB: SELECT users WHERE id = principal.user_id
+  alt 帳號有本地密碼
+    S->>RL: verify_current_password(principal, hashed_password, current_password)
+    RL->>RL: store.attempt(reauth-limit 鍵)；連不上時放行、寫 WARNING
+    alt 這一段登入狀態已輸錯 10 次、未滿 30 分鐘
+      R-->>C: 429 嘗試次數過多；不驗密碼、不寫資料庫
+    end
+    RL->>H: verify(hashed_password, current_password)（沒送 currentPassword 也算錯）
+    alt 不相符
+      R-->>C: 400 現有密碼錯誤；計數保留、不經過登入失敗鎖定、不寫資料庫
+    end
+    RL->>RL: store.clear(reauth-limit 鍵)
+  end
+  S->>H: hash(new_password)（驗過或略過現有密碼之後、任何寫入之前）
+  S->>DB: UPDATE users SET hashed_password WHERE credential_version 與 hashed_password 等於讀到的值（credential_version 不變）
+  alt 受影響列數 0（同時送出的另一個改動先寫入）
+    S->>DB: rollback
+    R-->>C: 409 寫入衝突，什麼都不寫
+  end
+  S->>T: invalidate_open_for_user(user_id, now)
+  S->>SS: revoke_others(user_id, principal.session_id, now)
+  SS->>DB: UPDATE account_session SET revoked_at WHERE user_id 且 id ≠ 這一段且未撤銷
+  S->>DB: commit
+  R-->>C: 204，不發也不清 cookie；這一台的 access token 照常可用
+  Note over S,DB: 寫入之後任何一步丟例外：rollback 後往上丟，密碼、連結與登入狀態都不變
+```
+
+#### 連結 Google 帳號後所有裝置重新登入
+
+開始連結（`createGoogleLinkAuthorization`）在建立流程之前驗現有密碼，步驟同上一張的 `ReauthLimitService` 那一段；錯誤時不設流程 cookie。下圖從 Google 回程之後開始。
+
+```mermaid
+sequenceDiagram
+  participant C as Client（Google 回程頁）
+  participant A as require_permission（core）
+  participant R as create_google_link
+  participant S as GoogleLinkService
+  participant F as GoogleOidcFlow
+  participant G as Google
+  participant U as UserRepository
+  participant SS as SessionService
+  participant DB as 資料庫
+  C->>A: POST /api/v1/google-links（code、state；X-CSRF-Token）
+  A-->>R: AccessGrant（account.profile.edit）
+  R->>S: complete(grant.principal, code, state, 流程 cookie, now)
+  S->>F: identify(code, state, flow_cookie, intent=link, binding=呼叫者的帳號與登入狀態)
+  F->>F: 驗流程 cookie 簽章、到期、state、用途是 link、綁定是呼叫者這一段（不符就不連 Google）
+  F->>G: 以 code 與 PKCE verifier 換 ID token（交易外）
+  G-->>F: GoogleIdentity（sub、email、email_verified）
+  F-->>S: 身分、綁定的帳號與登入狀態、顯示用 Email
+  S->>U: get_by_google_subject(sub)、get_by_id(principal.user_id)
+  alt 流程不成立、綁定不是呼叫者這一段、Google 驗證不通過、那個 Google 帳號已連到別的帳號、呼叫者已經連結過
+    S->>DB: rollback
+    R-->>C: 400 連結 Google 沒有成功（同一個碼），只清流程 cookie，登入狀態不變
+  end
+  S->>DB: UPDATE users SET google_subject、google_email、hashed_password = NULL、credential_version + 1 WHERE google_subject IS NULL 且 credential_version 等於讀到的值
+  alt 受影響列數 0（同時送出的另一個改動先寫入）
+    S->>DB: rollback
+    R-->>C: 409 寫入衝突，只清流程 cookie，登入狀態不變
+  end
+  S->>SS: revoke_all(user_id, now)
+  SS->>DB: UPDATE account_session SET revoked_at（不寫 logged_out_at）
+  S->>DB: commit（撞到 google_subject 唯一限制也 rollback 並回同一個 400）
+  R-->>C: 204，清三個登入 cookie 與流程 cookie；設定密碼連結不作廢
+```
+
+#### 驗證成功後所有裝置都要重新登入
+
+點換 Email 驗證信的連結不需要登入，連結本身就是憑證；落地頁開啟時送一次。
+
+```mermaid
+sequenceDiagram
+  participant C as 落地頁（前端）
+  participant R as AccountRouter
+  participant S as EmailChangeVerificationService
+  participant Q as EmailChangeRequestRepository
+  participant U as UserRepository
+  participant SS as SessionService
+  participant DB as 資料庫
+  C->>R: POST /api/v1/email-change-verifications（token；CSRF middleware 對這條放行）
+  R->>S: verify(token, 這一台的 refresh cookie, now)
+  S->>Q: get_by_token_hash(sha256(token))
+  S->>U: lock(user_id)
+  U->>DB: UPDATE users SET updated_at = updated_at WHERE id（先鎖 users，再碰待驗證的變更）
+  S->>Q: take_if_usable(user_id, hash, now)
+  Q->>DB: DELETE account_email_change_request WHERE user_id AND token_hash AND expires_at > now
+  S->>U: get_by_id(user_id)、get_by_email(新 Email)
+  alt 查不到、帳號不在、受影響列數 0（過期、被蓋掉、已取消）、帳號停用或匿名化、新 Email 是目前的或已被占用
+    S->>DB: rollback
+    R-->>C: 400 連結不能用（一律同一個碼）
+  end
+  S->>U: change_email_if_unchanged(user_id, credential_version, 目前的 Email, 新 Email)
+  U->>DB: UPDATE users SET email, credential_version + 1 WHERE id AND credential_version AND email
+  alt 受影響列數 0（同時有別的改動先寫入）
+    S->>DB: rollback（那一列還在，連結照常可用）
+    R-->>C: 409 寫入衝突
+  else 撞到 users.email 的唯一限制
+    S->>DB: rollback
+    R-->>C: 400 連結不能用
+  end
+  S->>DB: UPDATE account_password_token SET invalidated_at（這個帳號未用的連結）
+  S->>SS: revoke_all(user_id, now)
+  SS->>DB: UPDATE account_session SET revoked_at（不寫 logged_out_at）
+  S->>DB: SELECT 這一台 refresh cookie 所屬的登入狀態
+  S->>DB: commit
+  R-->>C: 204；這一台的 refresh cookie 屬於這個帳號時清三個登入 cookie，否則不碰 cookie
+```
+
 ### Seeder 初始化指令
 
 第一位系統管理員只能由 `app/scripts/create_seeder.py` 建立，沒有任何端點能建立系統管理員；怎麼執行見[本機開發的「建立第一位系統管理員」](../../development/workflow/local-development.mdx#建立第一位系統管理員)。
@@ -937,10 +1224,11 @@ backend/
 | `clock.py` | 唯一的「現在的 UTC 時間」入口，純 Python、只用標準庫；回傳帶時區的 UTC `datetime`。後端程式取得現在時間一律經這裡，不直接呼叫 `datetime.now` 或 `time.time`（量經過時間的 `time.perf_counter` 不算）；model 的 `default=`、`onupdate=` 直接指向 `utc_now`（零參數的可呼叫物件）。需要在測試控制時間的類別以建構子參數接 `Clock`，預設 `utc_now`，不替換全域 | `utc_now`、`Clock`（`Callable[[], datetime]` 的別名） |
 | `auth.py` | 取得目前使用者（B12 入口 4）；授權四步的第 1、2 步 | `Principal`、`SystemRole`、`PrincipalLoader`（Protocol）、`get_current_principal`、`AuthenticationRequiredError` |
 | `permissions.py` | 權限鍵白名單：24 個鍵各自的層級（`system`／`task`）、06-02 的所屬段落、是否啟用、固定格與初始值，登錄表唯讀；矩陣的 62 個適用格與初始值只由這裡推出 | `PermissionKey`（`StrEnum`）、`PermissionLayer`、`PermissionSection`、`TaskRole`、`SYSTEM_ROLES`、`TASK_ROLES`、`PermissionSpec`、`PERMISSION_REGISTRY`、`MatrixCell`、`applicable_cells` |
+| `notification_events.py` | 通知事件的設定登錄：每個事件的鍵、畫面上的順序，以及使用者能不能在個人設定開關它；登錄表唯讀。個人設定的通知偏好只認這裡列為可設定的事件，之後送達通知的一方也從這裡讀 | `NotificationEventKey`（`StrEnum`）、`NotificationEventSpec`、`NOTIFICATION_EVENTS`、`configurable_events` |
 | `authz.py` | 授權四步裡接在 `get_current_principal` 之後的部分，依序判斷、任一步不通過就停：任務範圍的操作先讀生效中的任務角色（沒有、或作用角色不是他的 → `404`），再判斷鍵在白名單且已啟用、層級相符、矩陣版本列在、每個生效角色的格都在且至少一個為開（否則 `403`），最後依序跑附加條件。生效角色是系統角色、任務角色的聯集，或指定作用角色時只有它。任務識別碼與作用角色只從端點宣告的路徑參數取，無法轉換時回 `404`；`app.state` 缺矩陣提供者、任務範圍的操作缺成員身分讀取者，或宣告的路徑參數不存在，都丟 `RuntimeError`。矩陣與任務成員身分經 Protocol 取得，由持有資料的模組實作、`app.main` 組裝，`core` 不 import 模組；不快取，每次都重讀 | `require_permission`（依賴工廠，參數 `task_id_param`、`acting_role_param`、`conditions`）、`Authorizer`（`authorize`、`check_conditions`）、`PermissionMatrixProvider`、`TaskMembershipReader`、`AccessCondition`（三者為 Protocol）、`ConditionKind`（七種，含預留的 `acting_role`）、`GroundTruthBarrier`、`AccessContext`、`AccessGrant`（含 `acting_role` 與 `matrix_version`）、`MatrixLookup`、`PermissionDeniedError` |
-| `tokens.py` | 從 `AUTH_SECRET` 以用途標籤衍生四把金鑰（access JWT、CSRF、Google 流程 cookie、登入失敗計數鍵的 HMAC 金鑰 `lockout`，`repr` 都不顯示）；access JWT 的簽發與驗證；不透明 token 與它的雜湊；綁定登入狀態的 CSRF 值；短期簽章 payload | `TokenKeys`（`derive`）、`AccessClaims`、`AccessTokenCodec`（`issue`、`decode`、給 CSRF 用的 `decode_ignoring_expiry`）、`InvalidAccessTokenError`、`new_opaque_token`、`hash_token`、`csrf_value_for`、`sign_payload`、`verify_payload` |
+| `tokens.py` | 從 `AUTH_SECRET` 以用途標籤衍生六把金鑰（access JWT、CSRF、Google 流程 cookie、登入失敗計數鍵的 HMAC 金鑰 `lockout`、現有密碼嘗試次數計數鍵的 HMAC 金鑰 `reauth_limit`、換 Email 次數計數鍵的 HMAC 金鑰 `email_change_limit`，`repr` 都不顯示）；access JWT 的簽發與驗證；不透明 token 與它的雜湊；綁定登入狀態的 CSRF 值；短期簽章 payload | `TokenKeys`（`derive`）、`AccessClaims`、`AccessTokenCodec`（`issue`、`decode`、給 CSRF 用的 `decode_ignoring_expiry`）、`InvalidAccessTokenError`、`new_opaque_token`、`hash_token`、`csrf_value_for`、`sign_payload`、`verify_payload` |
 | `cookies.py` | 發、清與讀登入 cookie 的唯一 helper（B12 入口 5）；四個 cookie 都是 `__Host-`、`Secure`、`Path=/`、`SameSite=Lax`，只有 CSRF cookie 不是 `HttpOnly` | `SessionCookies`：`set_session`（收 access、refresh、CSRF 三個純值與 `expires_at`、`now`）、`set_oidc_flow`、`clear`、`clear_oidc_flow`、`read_access`、`read_refresh`、`read_csrf`、`read_oidc_flow`；cookie 名稱常數與 `OIDC_FLOW_MAX_AGE`（600 秒） |
-| `csrf.py` | CSRF 驗證 middleware（B12 入口 6）；放行清單只寫在這裡，共七條：密碼登入、Google 登入完成、延續、登出、點驗證連結、檢查設定密碼連結、用連結設定密碼 | `CsrfMiddleware`、`CsrfFailedError`、`CSRF_EXEMPT_OPERATIONS`、`CSRF_HEADER`（`X-CSRF-Token`） |
+| `csrf.py` | CSRF 驗證 middleware（B12 入口 6）；放行清單只寫在這裡，共八條：密碼登入、Google 登入完成、延續、登出、點註冊驗證連結、檢查設定密碼連結、用連結設定密碼、點換 Email 驗證連結 | `CsrfMiddleware`、`CsrfFailedError`、`CSRF_EXEMPT_OPERATIONS`、`CSRF_HEADER`（`X-CSRF-Token`） |
 | `auth_secret.py` | `AUTH_SECRET` 的來源：有設就用；Lite 層沒設就在資料 volume 產生並重用；正式層沒設就失敗 | `resolve_auth_secret`、`KEY_FILE_NAME` |
 | `passwords.py` | argon2id 密碼雜湊與驗證，在 worker thread 執行，不擋 event loop | `PasswordHasher`：三個方法都是 async：`hash`、`verify`（雜湊格式不對回 `False`，不丟例外）、`verify_dummy`（帳號不存在時空跑一次驗證，讓回應時間不洩漏帳號是否存在）；設定密碼時的組成規則 `password_meets_policy`（至少 8 字元，含大寫、小寫與數字）與上限 `MAX_PASSWORD_LENGTH`（1024），註冊 schema 與 Seeder 共用 |
 | `email_identity.py` | Email 的正規化與長度上限（01-05 Q14，登入、註冊、邀請、換 Email 共用）；上限以正規化之後的值計算 | `fold_email`（只做去空白、NFKC、casefold、再 NFKC，不檢查長度；登入失敗計數鍵用它，所以超過 254 字的 Email 也照樣計數）、`normalize_email`（呼叫 `fold_email` 再檢查上限）、`MAX_EMAIL_LENGTH`（254）、`EmailTooLongError`（訊息不含 Email）；Email 形狀規則 `email_has_valid_shape`（`[^@\s]+@[^@\s]+`，比對正規化後的值），註冊 schema 與 Seeder 共用 |
@@ -963,7 +1251,7 @@ cd backend && uv run uvicorn app.main:create_app --factory
 | :--- | :--- | :--- |
 | 1 | `settings` 是 `None` 時用 `load_settings(Settings)` 從環境變數讀 | `ConfigError`，只寫變數名與原因 |
 | 1a | `configure_logging(settings)`：安裝帶 `trace_id` 的 record factory；root 掛一個 `KeyValueFormatter` 的 handler（預設寫 stderr，測試可用可選的 `stream` 參數擷取輸出），root 與 handler 的等級都是 `LOG_LEVEL`；`sqlalchemy`（含 `engine`、`pool`）、`aiosqlite`、`asyncpg`、`httpx`、`httpcore` 固定 `WARNING`；`uvicorn` 改走 root handler，`uvicorn.access` 清空 handler 並 `propagate=False`（關掉 uvicorn 內建 access log）。重複呼叫不會疊加 handler。`CELERY_TASK_ALWAYS_EAGER` 為 `true` 時接著寫一行 `WARNING` `scheduler=disabled reason=in_process_tasks hint=run_daily_jobs`（見 [§每日排程](#每日排程)），服務照常啟動 | — |
-| 1b | `resolve_auth_secret` 決定 `AUTH_SECRET`，寫回 `settings`；`TokenKeys.derive` 衍生四把金鑰，建 `AccessTokenCodec`。組好 app 後，金鑰、codec、`AccountPrincipalLoader` 與 `AdminPermissionMatrixProvider` 分別放進 `app.state.token_keys`、`access_codec`、`principal_loader`、`permission_matrix_provider`。`app.state.task_membership_reader` 還沒有實作者，不放；任務範圍的授權判斷遇到它不在時丟 `RuntimeError`（接線錯誤） | `ConfigError`（正式層沒設，或 Lite 層存的祕密檔不合格），只寫變數名 |
+| 1b | `resolve_auth_secret` 決定 `AUTH_SECRET`，寫回 `settings`；`TokenKeys.derive` 衍生六把金鑰，建 `AccessTokenCodec`。組好 app 後，金鑰、codec、`AccountPrincipalLoader` 與 `AdminPermissionMatrixProvider` 分別放進 `app.state.token_keys`、`access_codec`、`principal_loader`、`permission_matrix_provider`。`app.state.task_membership_reader` 還沒有實作者，不放；任務範圍的授權判斷遇到它不在時丟 `RuntimeError`（接線錯誤） | `ConfigError`（正式層沒設，或 Lite 層存的祕密檔不合格），只寫變數名 |
 | 1c | `create_celery_app(settings)` 建 Celery app，`set_default()` 設成 Celery 的預設 app，放進 `app.state.celery_app`；`MailService(settings, celery_app)` 放進 `app.state.mail_service`。兩者都不開連線 | — |
 | 2 | 建 `FastAPI`：版號讀 `pyproject.toml`、`generate_unique_id_function` 設成 `generate_operation_id`、`openapi_tags` 傳 `OPENAPI_TAGS`（宣告順序即 API 文件的分組顯示順序：照規格章節，`health` 最後）；`API_DOCS_ENABLED` 為 `false` 時 `docs_url`、`redoc_url`、`openapi_url` 傳 `None`（四條內建路由都不註冊，請求落入既有 404 envelope） | 讀不到版號就失敗，沒有預設值 |
 | 3 | 載入訊息目錄，放進 `app.state.message_catalog` | `MessageCatalogError` |
@@ -972,7 +1260,7 @@ cd backend && uv run uvicorn app.main:create_app --factory
 | 6 | 建 `/api/v1` 父 router，把 `health` 與 `account` 的 router 掛進去（`admin` 的 router 沒有路由，不掛）；掛載時用 `include_router(tags=["<module>"])` 帶模組 tag，模組的 `APIRouter()` 不寫 tags | — |
 | 7 | 檢查 operationId 不重複，換上後處理過的 `app.openapi` | `OperationIdCollisionError` |
 
-步驟 1b 另以 `create_login_failure_store(settings)` 建登入失敗計數的 `RedisLoginFailureStore`（Redis 的 `/2`），放進 `app.state.login_failure_store`，不開連線；建在 `create_app` 而不是 lifespan，測試才能在第一個請求之前換成 `FakeLoginFailureStore`。
+步驟 1b 另以 `create_login_failure_store(settings)` 建登入失敗計數的 `RedisLoginFailureStore`（Redis 的 `/2`），放進 `app.state.login_failure_store`，不開連線；同一個實例也放進 `app.state.reauth_attempt_store` 與 `app.state.email_change_limit_store`，給個人設定的現有密碼嘗試次數與換 Email 次數用（鍵前綴不同，不另開連線池）。建在 `create_app` 而不是 lifespan，測試才能在第一個請求之前把三個值換成同一個 `FakeLoginFailureStore`（與正式環境同一個實例的形狀）；測試不得留下指向真 Redis 的任何一個，`tests/unit/test_test_apps_use_the_fake_lockout_store.py` 檢查每個自建 app 又登入的測試檔與共用 fixture 都換了三個。漏換時還有一層：`tests/conftest.py` 的 `make_test_settings` 把 `REDIS_URL` 預設成沒有服務的位址（`tests/support/mail.py` 的 `CLOSED_PORT_REDIS_URL`，`127.0.0.1:1`），沒換掉的 store 走連不上時放行的路；同一支守門測試也檢查除了 `redis` 標記的 `tests/integration/account/test_login_failure_store_redis.py` 之外，沒有測試自己建真的 store。
 
 lifespan 啟動時建 engine 與 sessionmaker，放在 `app.state.engine`、`app.state.sessionmaker`；關閉時 `dispose()` engine，並對 `create_app` 建的那一個計數 store 呼叫 `aclose()`（測試換掉 `app.state` 上的值也照樣關原本那一個）。模組層沒有任何全域的 engine 或 session。
 
@@ -1135,7 +1423,7 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 | `RESEND_API_KEY`、`MAIL_FROM` | worker | 否 | 寄信服務的金鑰與寄件人，兩個一起設或一起不設，只設一個就 `ConfigError` 並點名缺的那個；`MAIL_FROM` 含 CR 或 LF 就 `ConfigError`。兩個都有設時 `mail_configured()` 為 true：登入頁的 `selfRegistrationEnabled`、`MailService` 與 worker 端的 `send_mail` 都用這一個判斷 |
 | `PUBLIC_BASE_URL` | API | 設定寄信服務時是 | 信中連結的對外網址：`http(s)://host[:port]`，可帶路徑前綴，不得帶查詢字串、fragment、帳密、CR 或 LF，結尾的 `/` 去掉；`mail_configured()` 為 true 而沒設就 `ConfigError`，否則會寄出連不到的連結。worker 不需要，因為連結在 API 組好 |
 | `RESEND_API_BASE_URL` | worker | 否 | 寄信服務的位址覆寫，供本機與 e2e 的收信替身使用：`http(s)://host[:port]`，不得帶路徑、查詢字串、fragment、帳密或空白，結尾的 `/` 去掉；沒設或空字串時欄位為 `None`，`resend_base_url()` 回正式位址 `https://api.resend.com`；`ResendTransport` 以 `resend_base_url()` 組出 `{位址}/emails`。只在非正式層可覆寫：有設 `DATABASE_URL` 時有值（包括正式位址本身）就 `ConfigError`；兩層編排檔都不傳它 |
-| `REDIS_URL` | worker | 否 | `redis://` 或 `rediss://` 加主機，可帶埠、帳密與查詢字串，路徑只能是空的或 `/`（不得帶資料庫編號），預設 `redis://localhost:6379`；佇列用 `/0`、工作結果用 `/1`（`broker_url()`、`result_backend_url()` 推導，保留查詢字串），`/2` 給登入失敗計數（`Settings.lockout_redis_url()` 推導，只有 API 用）。不出現在 `repr` |
+| `REDIS_URL` | worker | 否 | `redis://` 或 `rediss://` 加主機，可帶埠、帳密與查詢字串，路徑只能是空的或 `/`（不得帶資料庫編號），預設 `redis://localhost:6379`；佇列用 `/0`、工作結果用 `/1`（`broker_url()`、`result_backend_url()` 推導，保留查詢字串），`/2` 給登入失敗計數與現有密碼嘗試次數（`Settings.lockout_redis_url()` 推導，只有 API 用；兩種計數的鍵前綴不同）。不出現在 `repr` |
 | `CELERY_TASK_ALWAYS_EAGER` | worker | 否 | 布林，預設 `false`；`true` 時背景工作在呼叫的行程內同步執行、不經佇列。有設 `DATABASE_URL` 時為 `true` 就 `ConfigError`，所以只有 Lite 層能開；兩層編排檔都不傳它 |
 | `DAILY_JOBS_UTC_TIME` | worker | 否 | 每日觸發時刻，以 UTC 計、恰好 `HH:MM`（`00:00`～`23:59`，不接受秒、時區後綴、單位數小時、前後空白或換行），預設 `18:00`（台灣時間 02:00），所有每日工作共用；不合法時 `ConfigError`「`DAILY_JOBS_UTC_TIME: must be HH:MM in UTC (00:00-23:59)`」，不回顯值。只有 `scheduler` 的值有作用，兩層編排檔只傳給 `scheduler`；其他行程沒帶時用預設、照樣驗證 |
 
@@ -1200,7 +1488,7 @@ cd backend && uv run python -m app.scripts.export_openapi
 - 資源名是最後一個非參數路徑段，`-` 分詞後轉 PascalCase：`task-items` → `TaskItems`
 - `GET` 且回傳型別是 `ApiResponse[PaginatedResponse[...]]`：`list` 加複數，例 `listTaskItems`
 - 其他 `GET` 是 `get`、`POST` 是 `create`、`PUT` 與 `PATCH` 是 `update`、`DELETE` 是 `delete`，加上單數，例 `getHealth`
-- 單數化依序：不規則表（`health`、`statuses`、`buses`）、`ss` 不變、`ies` → `y`、`sses`／`xes`／`ches`／`shes` 去 `es`、其他 `s` 去掉；規則算錯的字加進 `_IRREGULAR_SINGULARS`
+- 單數化依序：不規則表（`health`、`options`、`preferences`、`statuses`、`buses`；`options` 與 `preferences` 指一整份設定，維持複數）、`ss` 不變、`ies` → `y`、`sses`／`xes`／`ches`／`shes` 去 `es`、其他 `s` 去掉；規則算錯的字加進 `_IRREGULAR_SINGULARS`
 - 一條路由只能有一個 method；handler 沒有回傳型別、或 method 是 `HEAD`／`OPTIONS` 時直接失敗
 - FastAPI 內建的 `/docs`、`/docs/oauth2-redirect`、`/redoc`、`/openapi.json` 在 `API_DOCS_ENABLED=true`（預設）時提供，不在 `/api/v1` 底下、不套外層；`false`（正式層 compose）時四條都不註冊。匯出直接呼叫 `app.openapi()`，不經這些路由，不受開關影響
 :::
@@ -1457,7 +1745,7 @@ flowchart TD
 | 觸發 | `app/scheduler/beat.py` | `LabelSuiteScheduler` 繼承 `PersistentScheduler`：`setup_schedule()` 寫一行 `INFO` `scheduler=enabled at=<HH:MM>Z jobs=<名稱>`（不寫在 `__init__`，lazy 建構時不寫）；每次 `tick` 先更新存活心跳檔 `HEARTBEAT_PATH`（`/tmp/label-suite-beat.alive`，可由建構參數 `heartbeat_path` 覆寫）再照常檢查。補觸發靠 shelve 狀態檔記的 `last_run_at` |
 | 觀測 | `app/scheduler/observability.py` | `install_daily_job_log(jobs)` 接 `task_prerun`、`task_success`、`task_retry`、`task_failure` 四個 signal，只對登記的 task 寫 `dailyJob=` 行；在 `celery.app.trace` 與 `celery.beat` 掛 logging filter，見 [§log 安全規則](#log-安全規則)。重複呼叫以最後一次的清單為準 |
 | 示範工作 | `app/scheduler/tasks.py` | `daily_heartbeat`：`ignore_result=True`、`max_retries=0`、不收參數、不開資料庫，寫一行 `INFO` `dailyJob=daily_heartbeat outcome=alive`，證明「beat 送出、worker 執行」每天通過一次 |
-| 業務的每日工作 | `app/modules/account/tasks.py` | `account` 的四支清除：`purge_login_sessions`、`purge_refresh_tokens`、`purge_registration_requests`、`purge_password_reset_requests`，以 `app.modules.account.tasks.<名稱>` 登記，時間上限用預設 270／300 秒；見 [§account](#account) |
+| 業務的每日工作 | `app/modules/account/tasks.py` | `account` 的五支清除：`purge_login_sessions`、`purge_refresh_tokens`、`purge_registration_requests`、`purge_password_reset_requests`、`purge_email_change_requests`，以 `app.modules.account.tasks.<名稱>` 登記，時間上限用預設 270／300 秒；見 [§account](#account) |
 | 手動觸發 | `app/scripts/run_daily_jobs.py` | 見下方「沒有每日觸發者時」 |
 | 啟動標示 | `app/main.py` | `create_app` 在 `CELERY_TASK_ALWAYS_EAGER` 為 `true` 時寫一行 `WARNING`，見 [§app factory 與 lifespan](#app-factory-與-lifespan) |
 
@@ -1617,7 +1905,8 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | `support/clock.py` | 以假時鐘驅動 beat：`fake_utc_now` 是傳給 `build_beat_schedule` 的 `Clock`，`set_fake_now` 推進它。寫成模組層函式讀模組層狀態，因為 `PersistentScheduler` 每次同步都把 entry 連同 `crontab` 的 `nowfun` pickle 進狀態檔，帶狀態的時鐘物件會被複製。測試以 `LabelSuiteScheduler(app, lazy=True, schedule_filename=<tmp_path 下的檔>)` 加 `setup_schedule()` 逐次 `tick()`，app 的 broker 設 `memory://`（`Scheduler.producer` 會真的連線），以 `PublishSpy` 攔截送出；排程的 task 都要先以 `ignore_result=True` 註冊，否則 Celery 會去 Redis 訂閱結果 |
 | `support/daily_jobs.py` | 代表「某功能登記自己的每日工作」的 task 模組：`probe_job` 寫一行、`failing_job` 一律丟永久錯誤；只在組裝點與指令的子行程測試裡加進 `include` |
 | `support/worker_db.py` | 證明 `worker_session` 的 task：一支以 `worker_session(self.app)` 寫一列並 commit 再讀回，一支寫一列後丟例外，一支分批 commit；不登記進 `app/worker.py` 的 `TASK_MODULES` 或 `DAILY_JOBS`；測試以 `create_celery_app(WorkerSettings(...))` 建 app，以 `app.tasks[NAME].apply(..., throw=True)` 執行，結束時呼叫 `database_of(app).dispose()` |
-| `support/lockout.py` | `FakeLoginFailureStore` 在 Redis 邊界替換登入失敗計數：依 Lua 腳本同一套規則模擬兩種 TTL，時間取自注入的假時鐘（預設 `support/clock.py` 的 `fake_utc_now`，以 `set_fake_now` 推進），`available = False` 時每個呼叫都丟 `LoginFailureStoreUnavailable`；`tests/conftest.py` 的 `app` 與 `tests/integration/conftest.py` 自建 app 的 fixture 都把它放進 `app.state.login_failure_store`，所以預設的 `REDIS_URL` 不會碰到真的 Redis |
+| `support/lockout.py` | `FakeLoginFailureStore` 在 Redis 邊界替換登入失敗、現有密碼與換 Email 三種計數：`attempt` 依 Lua 腳本同一套規則模擬兩種 TTL，`hit` 模擬固定時間窗，時間取自注入的假時鐘（預設 `support/clock.py` 的 `fake_utc_now`，以 `set_fake_now` 推進），`available = False` 時每個呼叫都丟 `LoginFailureStoreUnavailable`；`tests/conftest.py` 的 `app` 與 `tests/integration/conftest.py` 自建 app 的 fixture 都把它放進 `app.state.login_failure_store`、`app.state.reauth_attempt_store` 與 `app.state.email_change_limit_store`，所以預設的 `REDIS_URL` 不會碰到真的 Redis |
+| `support/email_change.py` | 換 Email 的整合測試共用：兩個端點的路徑、以 `Browser` 送出與重新寄送（`submit`、`resend`）、從 `PublishSpy` 取出換 Email 的信與信中權杖（`email_change_mails`、`mailed_token`）、重新讀回待驗證的列（`change_rows`、`pending_of`）、直接寫入一筆待驗證的變更（`add_pending`），以及把那一列的寄信與到期時間往前移（`rewind`），代替等待冷卻或過期 |
 | `support/retention.py` | 每日清除的注入點替身，都交給 `AccountRetentionService` 的建構子：`SteppingClock`（每呼叫一次前進固定一步，讓時間預算在指定的批次之後用完）、`ReferencedSessions`（回報指定的登入狀態仍被引用）、`FailingReferences`（在第幾次呼叫丟出指定的例外） |
 | `support/google_oidc.py` | `FakeGoogle` 在網路邊界替換 `httpx.AsyncClient.send`，只接 Google 的 token 與金鑰兩個端點：以執行期產生的 RSA 金鑰簽 `id_token`、公開 JWKS，並驗 PKCE；app 用的仍是正式的 `GoogleOidcClient` |
 
@@ -1627,11 +1916,11 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 還沒有 | 風險 | 追蹤 |
 | :--- | :--- | :--- |
-| 本機開發（`pnpm run dev`）與 e2e 沒有 Redis | 登入失敗鎖定在那裡永遠放行，每次 Email 與密碼登入都寫一行 `loginLockout=unavailable` 的 `WARNING`；鎖定只由後端整合測試與 CI 的 `backend-redis` 驗 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數) |
+| 本機開發（`pnpm run dev`）與 e2e 沒有 Redis | 登入失敗鎖定、現有密碼嘗試次數與換 Email 次數在那裡永遠放行，每次經過都寫一行 `loginLockout=unavailable`、`reauthLimit=unavailable` 或 `emailChangeLimit=unavailable` 的 `WARNING`；三種計數只由後端整合測試（假 store）與 CI 的 `backend-redis`（真 Redis）驗 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數) |
 | 引用登入狀態的判定只有預設實作 | `NoSessionReferences` 一律回「沒有引用」；標記作業的表落地之前，13 個月的清除會整筆刪掉到期的登入狀態。那兩張表對 `account_session` 的 FK 是 `RESTRICT`，漏接時刪除會被資料庫拒絕、整批 rollback、工作記 `failed`，不會靜默刪掉 | 標記工作區與歷程事件的 change 實作 `SessionReferenceChecker` 並接線 |
 | 登入失敗計數不持久化 | Redis 重啟或資料被清時計數歸零，攻擊者最多多試 10 次；未滿 10 次的鍵 30 天沒再嘗試就過期 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：接受這個風險 |
 | 全域速率限制 | 端點沒有呼叫上限 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：後端不做，全域上限日後交給反向代理層 |
-| 授權第 2 步的任務成員身分與第 4 步的業務條件（任務歸屬與狀態、指派、審核者身分、資料集可見性、依作用角色的條件） | 只有 `app/core/authz.py` 的 Protocol 與測試替身；`app.state.task_membership_reader` 沒有實作者，任務範圍的端點在 `task` 模組接上之前一律回 `500 INTERNAL_ERROR`。平台層的判斷已接上 `admin` 的矩陣；讀標準答案的操作已由 `GroundTruthBarrier` 對所有人關閉。目前沒有任何正式端點掛 `require_permission`，整合測試只經測試掛載的探測路由驗證 | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
+| 授權第 2 步的任務成員身分與第 4 步的業務條件（任務歸屬與狀態、指派、審核者身分、資料集可見性、依作用角色的條件） | 只有 `app/core/authz.py` 的 Protocol 與測試替身；`app.state.task_membership_reader` 沒有實作者，任務範圍的端點在 `task` 模組接上之前一律回 `500 INTERNAL_ERROR`。平台層的判斷已接上 `admin` 的矩陣；讀標準答案的操作已由 `GroundTruthBarrier` 對所有人關閉。平台層的正式端點只有 `account` 的個人設定掛 `require_permission` | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
 | Cloudflare 或其他邊緣代理在 Nginx 前面；TLS 邊緣之後的 scheme | 後端拿到的是邊緣位址而不是真實用戶端，還原需要 Nginx 的 real_ip 設定；後端看到的 scheme 恆為 `http`；Docker 發布埠的來源位址依平台而異（Docker Desktop 為 `192.168.65.1`，Linux 未測）。後端只信任 Nginx 的固定位址，見 [architecture.mdx 的 §部署與維運](../../development/architecture.mdx#部署與維運) | [ADR-008 的 D1](../../development/adr/008-deployment-and-operations.mdx#d1-compose-加-nginx-當-runtimecloudflare-可選) 尚未落地的 origin 憑證設定（Full (strict) 已決，憑證怎麼放進 Nginx 留到正式部署的 change） |
 | 佇列持久化 | Redis 單實例、不掛 volume；Redis 重啟或掉訊息時，還在佇列裡的信會遺失，寄信紀錄只在 worker 的 log | [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)：這些信使用者都能重新觸發 |
 | 每日工作的告警 | 每日工作失敗只有 `dailyJob=… outcome=failed` 的 `ERROR` 行與每天一行 `daily_heartbeat`，可能連續多天沒人察覺 | [ADR-008 的 D4](../../development/adr/008-deployment-and-operations.mdx#d4-觀測性只做-ai_runs監控與錯誤追蹤本期不做) |
@@ -1652,29 +1941,18 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-11-23 | 後端模組的分層、Class 圖與主要 Sequence 圖落地成本文；規劃時由 `sd` 先改本文，change 只寫異動摘要與路徑（[§誰改、什麼時候改](#誰改什麼時候改)） | 只散在各 change 的 `system-design.md` | [#546](https://github.com/label-suite/label-suite/issues/546) |
-| 2026-11-23 | 本文加一節後端基礎建設與已知限制，不另開文件（[§後端基礎建設](#後端基礎建設)） | — | [#546](https://github.com/label-suite/label-suite/issues/546) |
-| 2026-11-23 | 實作後由 `backend-developer` 依程式校正本文，`code-reviewer` 再核對（[§誰改、什麼時候改](#誰改什麼時候改)） | — | [#546](https://github.com/label-suite/label-suite/issues/546#issuecomment-7100137950) |
-| 2026-11-25 | 後端紀錄一律一行 `key=value`，格式由 request-access-log 定；`msg` 固定最後（[§log 安全規則](#log-安全規則)） | 歸檔 `2026-11-23-infra-compose-e2e-ci` clarification Q15（access log 格式留給 01-01） | request-access-log clarification Q2、[#567](https://github.com/label-suite/label-suite/issues/567) |
-| 2026-11-25 | 新增業務模組的檢查清單加上一項：`app/` 公開的模組、類別、函式與方法附 google 風格的英文 docstring，由 `uv run ruff check .` 擋下（[§新增業務模組的檢查清單](#新增業務模組的檢查清單)） | — | [#524](https://github.com/label-suite/label-suite/issues/524) |
-| 2026-11-25 | 新增業務模組的檢查清單加上一項：函式複雜度、敘述數、分支數與檔案行數的上限（[§新增業務模組的檢查清單](#新增業務模組的檢查清單)） | — | [#561](https://github.com/label-suite/label-suite/issues/561) |
-| 2026-11-26 | 新增 `account` 模組一節；基礎建設加上認證依賴、token、cookie、CSRF、密碼與 Email 正規化，以及 `app/oidc/` 入口（規劃，待實作後校正） | 已知限制的「認證、授權與 CSRF」縮成授權第 3、4 步 | [#719](https://github.com/label-suite/label-suite/issues/719) |
-| 2026-11-26 | 後端只信任 Nginx 的固定位址轉發的來源標頭，`Settings` 新增只做驗證的 `FORWARDED_ALLOW_IPS`；已知限制的「信任反向代理的來源 IP」改記 Cloudflare 與 TLS 邊緣（[§設定](#設定)、[§請求管線](#請求管線)） | — | [#566](https://github.com/label-suite/label-suite/issues/566) |
-| 2026-11-26 | 依實作校正 `account` 一節與基礎建設：service 改成 `service/` 套件、錯誤放 `service/errors.py`、Class 圖改成實際簽章、加上 Seeder 初始化指令、`AppError.response_hook` 與測試輔助（[§account](#account)、[§測試輔助](#測試輔助)） | 本文 2026-11-26 依設計寫成的 `account` 一節（單一 `service.py`、`errors.py`） | [#719](https://github.com/label-suite/label-suite/issues/719) |
-| 2026-11-27 | 已知限制拿掉「CI 的後端檢查」一列：兩種資料庫的 pytest 由 CI 的 `backend-sqlite`、`backend-postgres` 跑，ruff、mypy 與分層 import 方向（`lint-imports`）由 `backend-sqlite` 跑，契約漂移由 `api-contract` 跑（[§已知限制](#已知限制)） | 已知限制的「CI 的後端檢查……目前只在本機跑」，追蹤於已關閉的 #506 | [#745](https://github.com/label-suite/label-suite/issues/745) |
-| 2026-11-27 | 新增預定模組與 42 張表的歸屬：`account`（含 06-01）、`dashboard`、`task`（03 加 04）、`dataset`、`admin`（只剩 06-02），`audit_events` 放 `app/core/`；預期 5 處跨模組 service 呼叫（[§預定模組與資料表歸屬](#預定模組與資料表歸屬)） | 本文原本只寫已存在的 `health` 與 `account`，其他模組與表的歸屬由各 change 的 `sd` 臨場決定 | [#750 留言](https://github.com/label-suite/label-suite/issues/750#issuecomment-7208259366) |
-| 2026-11-27 | 02-01 用獨立的 `dashboard` 模組，沒有表、只呼叫 `task` 的 service（[§02-01 儀表板怎麼取資料](#02-01-儀表板怎麼取資料)） | — | [#750 留言](https://github.com/label-suite/label-suite/issues/750#issuecomment-7208521478) |
-| 2026-11-27 | 後端 OpenAPI 依模組分 tag：`create_app` 掛載時帶模組 tag、`OPENAPI_TAGS` 依規格章節宣告且 `health` 最後，由 `tests/unit/test_openapi_tags.py` 擋缺 tag、未宣告與空說明（[§app factory 與 lifespan](#app-factory-與-lifespan)、[§OpenAPI 匯出與 operationId 檢查](#openapi-匯出與-operationid-檢查)、[§新增業務模組的檢查清單](#新增業務模組的檢查清單)） | 各 operation 沒有 tag，API 文件全落在 `default` | [#765](https://github.com/label-suite/label-suite/issues/765) |
-| 2026-11-27 | 基礎建設加上授權第 3、4 步的 `permissions.py` 與 `authz.py`，已落地並依實作校正：`AccessGrant` 多帶 `acting_role`，路徑參數無法轉換回 `404`、缺接線丟 `RuntimeError`（[§`core/` 各模組](#core-各模組)、[§錯誤怎麼對到 envelope](#錯誤怎麼對到-envelope)、[§測試輔助](#測試輔助)） | — | [#755](https://github.com/label-suite/label-suite/issues/755) |
-| 2026-11-27 | 新增 `admin` 一節（兩張矩陣表、初始矩陣、讀矩陣，沒有端點）；模組一覽、預定模組歸屬、目錄、app factory、錯誤對照、檢查清單、測試輔助與已知限制跟著改（已落地並依實作校正；[§admin](#admin)） | 已知限制的「授權四步的第 3、4 步」縮成第 2 步的任務成員身分與第 4 步的業務條件 | [#755 的 clarification](https://github.com/label-suite/label-suite/issues/755) |
-| 2026-11-27 | 依實作校正 `admin` 一節與基礎建設：repository 讀版本列不帶條件、`cells_for` 不補缺列；檢查清單加上接 `task_membership_reader`；目錄與測試輔助加上 `tests/authz_probe.py`（直接加進 `probe_router`，不用 `include_router`）；已知限制寫明沒接 reader 時回 `500`（[§admin](#admin)、[§新增業務模組的檢查清單](#新增業務模組的檢查清單)、[§測試輔助](#測試輔助)、[§已知限制](#已知限制)） | 本文 2026-11-27 依設計寫成的 `admin` 一節與各節 | [#755](https://github.com/label-suite/label-suite/issues/755) |
-| 2026-11-28 | 新增背景工作與寄信：`app/mail/` 入口套件（`MailService` 的排入與當場寄、`MailMessage`、`ResendTransport`、`send_mail`、沒有文字的錯誤、專用 logger `app.mail.unsent_link`）、`app/core/celery_app.py`、`app/worker.py`；設定改成三層（`WorkerSettings`），新增 `REDIS_URL`、`MAIL_FROM`、`CELERY_TASK_ALWAYS_EAGER`，`mail_configured()` 改成金鑰與寄件人都設；`httpx`、`httpcore` 固定 `WARNING`；檢查清單、測試輔助與已知限制跟著改（已落地並依實作校正；[§背景工作與寄信](#背景工作與寄信)、[§設定](#設定)、[§log 安全規則](#log-安全規則)） | §log 安全規則末段「寄信失敗時把連結印在 log、logger 名稱留給寄信的 change 決定」；`RESEND_API_KEY` 只看有沒有設 | [#756](https://github.com/label-suite/label-suite/issues/756)；email-celery-worker clarification Q1、Q2、Q5、Q6、Q7、Q8 |
-| 2026-11-28 | Resend 的 `Idempotency-Key` 有效 24 小時（2026-11-28 查證 [Resend 文件](https://resend.com/docs/dashboard/emails/idempotency-keys)），長於整段重試，重試不會重寄；`409 concurrent_idempotent_requests`（同鍵請求還在處理）歸暫時性並重試，`409 invalid_idempotent_request`（同鍵不同內容）歸永久失敗（[§背景工作與寄信](#背景工作與寄信)） | — | [#756](https://github.com/label-suite/label-suite/issues/756) |
-| 2026-11-28 | 測試以 `ConnectionAttempts` 數 `kombu.Connection` 真正開連線的次數，不數建立的連線物件：Celery 5.7 的 eager `apply_async` 會建 producer 與連線物件，但不連線（[§測試輔助](#測試輔助)） | email-celery-worker design D8「數 `kombu.Connection` 的建立」 | [#756](https://github.com/label-suite/label-suite/issues/756) |
-| 2026-11-28 | 後端的 Celery 依賴寫成 `celery[redis]`，不寫裸 `celery`：kombu 的 Redis 傳輸層會 import `packaging`，執行期映像以 `uv sync --locked --no-dev` 安裝，只靠開發群組帶進來的套件測試全過、容器裡卻缺；`backend/tests/unit/test_runtime_dependencies.py` 從 `uv.lock` 走執行期依賴閉包（含 extras、不含開發群組），斷言 `celery`、`kombu`、`redis`、`packaging` 都在其中 | 裸 `celery` 加上開發群組偶然帶進來的 `packaging` | [#756](https://github.com/label-suite/label-suite/issues/756) |
-| 2026-11-28 | `send_mail` 重試時自己帶 `argsrepr`、`kwargsrepr`，兩個常數只定義在 `app/mail/tasks.py`，`MailService` 從那裡取：Celery 5.7 的 `Task.retry` 經 `signature_from_request` 重新排入，不沿用第一次的值，重試中的信會在事件與 log 裡露出完整參數（[§log 安全規則](#log-安全規則)、[§背景工作與寄信](#背景工作與寄信)） | 只在 `MailService.enqueue` 帶遮蔽值 | [#756](https://github.com/label-suite/label-suite/issues/756) 程式審查 |
-| 2026-11-28 | 文件改寫成 `argsrepr`、`kwargsrepr` 只遮蔽訊息 header、事件與 log，`inspect active`、`scheduled`、`reserved` 仍印原始參數：Celery 5.7 實測如此，接受這個風險，因為能下 inspect 的人本來就讀得到 Redis，而 Redis 不對外發布埠（[§背景工作與寄信](#背景工作與寄信)） | 關掉 remote control；佇列只傳識別碼 | 驗收實測 |
-| 2026-11-28 | `account` 加自行註冊：兩個端點、`RegistrationService`、`RegistrationMailComposer`、`RegistrationRequestRepository` 與 `AccountRegistrationRequest`，`SessionService` 加 `end_on_this_device`，表的歸屬加 `account_registration_request`（43 張）；基礎建設的密碼規則與 Email 形狀規則移進 `core`、CSRF 放行清單加點驗證連結、`Settings` 加 `PUBLIC_BASE_URL`、`WorkerSettings` 加只在非正式層可覆寫的 `RESEND_API_BASE_URL`（規劃，待實作後校正；[§account](#account)、[§`core/` 各模組](#core-各模組)、[§設定](#設定)、[§背景工作與寄信](#背景工作與寄信)） | §Seeder 初始化指令的「沒有任何端點能建立帳號」 | [#723](https://github.com/label-suite/label-suite/issues/723) |
+| 2026-12-02 | 依 T1 校正 `account` 的 Redis 整合測試路徑（[§app factory 與 lifespan](#app-factory-與-lifespan)） | 整合測試層級根目錄的路徑 | [#887](https://github.com/label-suite/label-suite/issues/887) |
+| 2026-12-01 | `account` 加個人設定（換 Email 與頭像除外）：七個端點與 `ProfileService`、`PasswordChangeService`、`NotificationPreferenceService`、`GoogleLinkService`、`GoogleOidcFlow`（Google 登入與連結共用的流程，流程 cookie 帶用途）、`NotificationPreferenceRepository`、`AccountNotificationPreference`、`User.google_email`；`SessionService.revoke_others` 與 `AccountSessionRepository.revoke_all_except`；router 與 schemas 改成套件；主要情境加改密碼、連結 Google 兩張；基礎建設加 `core/notification_events.py`，OpenAPI 單數化的不規則表加 `preferences`（`getNotificationPreferences`）。改密碼不加 `credential_version`，因為那一次要保留操作者這一台（已落地並依實作校正；[§account](#account)、[§`core/` 各模組](#core-各模組)、[§已知限制](#已知限制)） | §預定模組與資料表歸屬 `account` 列的「model 6 張、01-04 未實作」 | [#867](https://github.com/label-suite/label-suite/issues/867) |
+| 2026-12-01 | 個人設定的現有密碼：開始連結 Google 也要驗現有密碼；改密碼與開始連結共用 `ReauthLimitService`（以登入狀態為範圍、10 次、30 分鐘，沿用登入失敗鎖定的 store、Lua、政策與計數票，鍵前綴 `reauth-limit:v1:`），`TokenKeys` 加第五把用途金鑰 `reauth_limit`（用途標籤 `label-suite/reauth-limit/v1`），同一個 store 實例另放進 `app.state.reauth_attempt_store`；改密碼與完成連結的條件式 `UPDATE` 受影響列數為 0 時丟 `AccountUpdateConflictError`（`409`）。以登入狀態為範圍、不鎖帳號，見規格 01-04（已落地並依實作校正；[§account](#account)、[§`core/` 各模組](#core-各模組)、[§app factory 與 lifespan](#app-factory-與-lifespan)） | 本文同日「`GoogleLinkAuthorizationRequest`（空物件）」與 `errors.py` 的十三個錯誤 | [#867](https://github.com/label-suite/label-suite/issues/867) |
+| 2026-12-01 | 依個人設定的實作校正 `account` 一節：`schemas/` 另有 `fields.py`（`DisplayName`、`CurrentPassword`、`NewPassword` 與 `check_password_policy`）；`GoogleOidcFlow` 另有不連 Google 的 `read`，`identify` 收呼叫者的綁定並在連 Google 之前核對，顯示用 Email 由模組內函式 `display_email` 產生；改密碼在驗過或略過現有密碼之後才雜湊新密碼；通知偏好的事件集合檢查在 request schema 的 `events` 欄位；個人設定的授權依賴以 `REQUIRE_VIEW`、`REQUIRE_EDIT` 兩個模組常數掛在 `router/profile.py`（[§account](#account)） | 本文同日依設計寫成的 `profile.py` 與 `password_change.py` 兩列、`GoogleOidcFlow` 類別 | [#867](https://github.com/label-suite/label-suite/issues/867) |
+| 2026-12-01 | `account` 的換 Email 已落地：三個端點與 `EmailChangeService`、`EmailChangeVerificationService`、`EmailChangeMailComposer`、`EmailChangeLimitService`、repository、model、六個錯誤及限次基礎均已接上，個人資料帶出待驗證狀態，改密碼、設密碼、重設密碼與連結 Google 在同一筆交易取消待驗證的變更，驗證成功撤銷全部登入狀態，第五支每日工作清除過期申請（[§account](#account)、[§`core/` 各模組](#core-各模組)、[§app factory 與 lifespan](#app-factory-與-lifespan)、[§每日排程](#每日排程)、[§測試輔助](#測試輔助)、[§已知限制](#已知限制)） | 本文「換 Email 與頭像還沒有」；`account` 的 model 7 張；`EMAIL_CHANGE_LIMIT` 未定型別；取消與撤銷登入狀態的原設計順序 | [#868](https://github.com/label-suite/label-suite/issues/868) |
+| 2026-12-01 | 換 Email 的送出在寫入的交易一開始重新核對帳號的憑證並鎖住 `users` 那一列：`UserRepository.lock_if_credentials_unchanged` 與 `Credentials`，憑證和驗現有密碼時讀到的不同就丟 `AccountUpdateConflictError`（`409`）、什麼都不寫；鎖的順序是 `users` 再 `account_email_change_request`，與四種憑證異動相同；SQLite 的讀取不開交易，所以用條件式 `UPDATE` 而不用 `SELECT ... FOR UPDATE` 取鎖（[§account](#account)） | 送出只在讀取時檢查現有密碼，寫入的交易不再核對 | [#868](https://github.com/label-suite/label-suite/issues/868) |
+| 2026-12-01 | 點換 Email 驗證連結的交易在用掉那一列之前，先以 `UserRepository.lock` 鎖住帳號的 `users` 那一列，鎖的順序與送出新 Email、四種憑證異動相同（先 `users` 再 `account_email_change_request`），兩者同時進行時只會互相等待；`lock_if_credentials_unchanged` 與 `lock` 共用同一個條件式 `UPDATE`（[§account](#account)） | 點連結先刪那一列、最後才寫 `users` | [#868](https://github.com/label-suite/label-suite/issues/868) |
+| 2026-11-30 | 新增每日排程：`app/scheduler/`（`DailyJob`、`build_beat_schedule`、`LabelSuiteScheduler`、`install_daily_job_log`、`daily_heartbeat`）、`app/worker.py` 的 `DAILY_JOBS`、`app/scripts/run_daily_jobs.py`、`create_app` 在行程內執行背景工作時的啟動 `WARNING`；設定加 `DAILY_JOBS_UTC_TIME`，Celery app 固定 UTC 與 `beat_max_loop_interval=60`；目錄、`core/` 各模組、log 安全規則、檢查清單、測試輔助與已知限制跟著改。`install_daily_job_log` 收 `DailyJob` 清單而不是名稱集合，因為 signal 只給 task 名稱，要靠登記對到每日工作的名稱（已落地並依實作校正；[§每日排程](#每日排程)、[§設定](#設定)） | §背景工作與寄信「現在只有一個 task」 | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler clarification Q1–Q4、T1–T9 |
+| 2026-11-30 | worker 的同步資料庫連線落地：`app/core/worker_db.py` 的 `WorkerDatabase`（延遲建立、以行程為單位、fork 後重建、`dispose`）、`celery_app.py` 的 `worker_session(app)` 與行程結束時釋放、`db.py` 的 `create_sync_engine`、`config.py` 的 `sync_database_url()`；驅動用 `psycopg2-binary`，同步 URL 只換前綴所以 `DATABASE_URL` 的查詢參數兩個驅動都要認得；SQLite 只設 5 秒 busy timeout、不開 WAL；資料庫雙層、背景工作、檢查清單與測試輔助跟著改，已知限制刪掉「worker 的同步資料庫連線」（已落地並依實作校正；[§資料庫雙層](#資料庫雙層)、[§背景工作與寄信](#背景工作與寄信)） | 已知限制「worker 的同步資料庫連線」：第一個讀寫資料庫的 task 才引入同步驅動與 session | [ADR-003 的 D7](../../development/adr/003-backend-architecture.mdx#d7-資料庫分兩層)、[ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)、[ADR-008 的 D2](../../development/adr/008-deployment-and-operations.mdx#d2-後端與-worker-共用一個-image)；[#862](https://github.com/label-suite/label-suite/issues/862) 的 clarification Q1 |
+| 2026-11-30 | 登入失敗計數的位置與金鑰：`Settings.lockout_redis_url()` 取 `REDIS_URL` 的 `/2`，`TokenKeys` 加第四把用途金鑰 `lockout`（用途標籤 `label-suite/login-lockout/v1`）（已落地並依實作校正；[§`core/` 各模組](#core-各模組)、[§app factory 與 lifespan](#app-factory-與-lifespan)、[§設定](#設定)） | `REDIS_URL` 的 `/2` 留給快取；三把用途金鑰 | [#726](https://github.com/label-suite/label-suite/issues/726) 的 clarification Q3、design D3 |
+| 2026-11-30 | `account` 接上登入失敗鎖定：`LoginLockoutService`（在查帳號之前 `admit`、commit 之後 `succeeded`）、`LoginLockoutPolicy`、`LockoutTicket`、Protocol `LoginFailureStore`、repository 層的 `RedisLoginFailureStore` 與 `LoginFailureStoreUnavailable`、`LoginLockedError`（`429`）；`core/email_identity.py` 加不檢查長度的 `fold_email`；`create_app` 建 store 放進 `app.state.login_failure_store`、lifespan 關閉；測試輔助加 `FakeLoginFailureStore`；log 安全規則加 `loginLockout=` 一列；已知限制以「本機與 e2e 沒有 Redis」「計數不持久化」取代「登入失敗鎖定」（已落地並依實作校正；[§account](#account)、[§app factory 與 lifespan](#app-factory-與-lifespan)、[§log 安全規則](#log-安全規則)、[§測試輔助](#測試輔助)、[§已知限制](#已知限制)） | 已知限制「登入失敗鎖定」：只留插入點 | [#726](https://github.com/label-suite/label-suite/issues/726) 的 clarification Q1、Q2、Q4、design D2–D6 |
+| 2026-11-30 | `account` 加四支每日清除：`tasks.py`、`AccountRetentionService`、`RetentionPolicy`、`RetentionOutcome`、`months_before`、Protocol `SessionReferenceChecker` 與 `NoSessionReferences`、`RetentionRepository`；`app/worker.py` 的 `TASK_MODULES` 與 `DAILY_JOBS` 各加登記；每日排程、log 安全規則、檢查清單（每一批自己 commit）、測試輔助與已知限制跟著改（已落地並依實作校正；[§account](#account)、[§每日排程](#每日排程)、[§log 安全規則](#log-安全規則)、[§新增業務模組的檢查清單](#新增業務模組的檢查清單)、[§已知限制](#已知限制)） | — | [#726](https://github.com/label-suite/label-suite/issues/726) 的 design D8–D13 |
 | 2026-11-29 | 依送出註冊的實作校正 `account` 一節：`create_registration` 以路由的 `dependencies` 掛 `require_self_registration`，handler 沒有對應參數；Class 圖加 `RegistrationPolicy`（含 `window_start`、`purge_before`）；`registration.py` 寫明補償也涵蓋回報沒有寄信服務、索引撞到重做一次與依賴工廠在缺 `PUBLIC_BASE_URL` 時拒絕；`email_identity.py` 寫出 `email_has_valid_shape`（已落地並依實作校正；[§account](#account)、[§`core/` 各模組](#core-各模組)） | — | [#723](https://github.com/label-suite/label-suite/issues/723) |
 | 2026-11-29 | 依點驗證連結的實作校正 `account` 一節與基礎建設：`registration.py` 寫出 `verify` 的一筆交易與 rollback，依賴工廠改成以 `get_session_service` 注入 `SessionService`、缺 `PUBLIC_BASE_URL` 時不拒絕（改由 `submit` 拒絕），讓點連結在寄信設定拿掉後照常可用；「點驗證連結後帳號才建立」序列圖補上查帳號、`end_on_this_device` 寫的欄位與新登入狀態的寫入；請求管線表的 CSRF 放行清單改成五條（已落地並依實作校正；[§account](#account)、[§請求管線](#請求管線)） | 本文同日「依賴工廠在缺 `PUBLIC_BASE_URL` 時拒絕」 | [#723](https://github.com/label-suite/label-suite/issues/723) |
 | 2026-11-29 | `account` 加用一次性連結設定密碼：三個端點 `createPasswordResetRequest`、`createPasswordLinkCheck`、`createPasswordLinkRedemption`，`PasswordResetService`、`PasswordResetPolicy`、`PasswordResetMailComposer`、`PasswordLinkService`、`PasswordTokenRepository`、`PasswordResetRequestRepository`、`AccountPasswordToken`、`AccountPasswordResetRequest`，主要情境加「用連結設定新密碼後所有裝置重新登入」；表的歸屬加 `account_password_reset_request`（44 張）；CSRF 放行清單加檢查連結與用連結設定密碼（七條）；申請重設的信在回應送出之後以 `BackgroundTasks` 排入，讓有帳號與沒有帳號的回應耗時不因寄信而不同（規劃，待實作後校正；[§account](#account)、[§`core/` 各模組](#core-各模組)、[§請求管線](#請求管線)、[§背景工作與寄信](#背景工作與寄信)） | §預定模組與資料表歸屬 `account` 列的「7 張、model 只有 3 張」 | [#724](https://github.com/label-suite/label-suite/issues/724) |
@@ -1682,8 +1960,26 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 2026-11-29 | 依檢查與設定密碼的實作校正 `account` 一節：`password_link.py` 寫明 `check` 不 commit、`redeem` 任何一步失敗（不只連結不能用）都先 rollback 再往上丟、協作者由建構子注入；「用連結設定新密碼後所有裝置重新登入」序列圖寫明欄位驗證在 request schema、成功不發也不清 cookie、失敗時整筆 rollback；`password_reset_mail.py` 寫明字面依 E1 草稿；請求管線的 CSRF 放行清單七條與程式一致（已落地並依實作校正；[§account](#account)、[§請求管線](#請求管線)） | 本文同日依設計寫成的「連結不能用時一律 rollback」 | [#724](https://github.com/label-suite/label-suite/issues/724) |
 | 2026-11-29 | 已有帳號說明信帶一條連到忘記密碼頁的連結，不帶 token，`registration_mail.py` 一列寫明（已落地並依實作校正；[§account](#account)） | 說明信沒有連結 | [#724](https://github.com/label-suite/label-suite/issues/724) |
 | 2026-11-29 | 後端取得現在時間一律經 `app/core/clock.py` 的 `utc_now`：基礎建設加 `clock.py` 一列、`account` 一節的 `GoogleLoginService` 與 `AccountPrincipalLoader` 帶可注入的 `clock`、檢查清單加一項（[§`core/` 各模組](#core-各模組)、[§account](#account)、[§新增業務模組的檢查清單](#新增業務模組的檢查清單)） | 各模組自己寫的 `_utc_now`、`_now` 與直接呼叫 `datetime.now`、`time.time` | [#809](https://github.com/label-suite/label-suite/issues/809) |
-| 2026-11-30 | 新增每日排程：`app/scheduler/`（`DailyJob`、`build_beat_schedule`、`LabelSuiteScheduler`、`install_daily_job_log`、`daily_heartbeat`）、`app/worker.py` 的 `DAILY_JOBS`、`app/scripts/run_daily_jobs.py`、`create_app` 在行程內執行背景工作時的啟動 `WARNING`；設定加 `DAILY_JOBS_UTC_TIME`，Celery app 固定 UTC 與 `beat_max_loop_interval=60`；目錄、`core/` 各模組、log 安全規則、檢查清單、測試輔助與已知限制跟著改。`install_daily_job_log` 收 `DailyJob` 清單而不是名稱集合，因為 signal 只給 task 名稱，要靠登記對到每日工作的名稱（已落地並依實作校正；[§每日排程](#每日排程)、[§設定](#設定)） | §背景工作與寄信「現在只有一個 task」 | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler clarification Q1–Q4、T1–T9 |
-| 2026-11-30 | worker 的同步資料庫連線落地：`app/core/worker_db.py` 的 `WorkerDatabase`（延遲建立、以行程為單位、fork 後重建、`dispose`）、`celery_app.py` 的 `worker_session(app)` 與行程結束時釋放、`db.py` 的 `create_sync_engine`、`config.py` 的 `sync_database_url()`；驅動用 `psycopg2-binary`，同步 URL 只換前綴所以 `DATABASE_URL` 的查詢參數兩個驅動都要認得；SQLite 只設 5 秒 busy timeout、不開 WAL；資料庫雙層、背景工作、檢查清單與測試輔助跟著改，已知限制刪掉「worker 的同步資料庫連線」（已落地並依實作校正；[§資料庫雙層](#資料庫雙層)、[§背景工作與寄信](#背景工作與寄信)） | 已知限制「worker 的同步資料庫連線」：第一個讀寫資料庫的 task 才引入同步驅動與 session | [ADR-003 的 D7](../../development/adr/003-backend-architecture.mdx#d7-資料庫分兩層)、[ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)、[ADR-008 的 D2](../../development/adr/008-deployment-and-operations.mdx#d2-後端與-worker-共用一個-image)；[#862](https://github.com/label-suite/label-suite/issues/862) 的 clarification Q1 |
-| 2026-11-30 | 登入失敗計數的位置與金鑰：`Settings.lockout_redis_url()` 取 `REDIS_URL` 的 `/2`，`TokenKeys` 加第四把用途金鑰 `lockout`（用途標籤 `label-suite/login-lockout/v1`）（已落地並依實作校正；[§`core/` 各模組](#core-各模組)、[§app factory 與 lifespan](#app-factory-與-lifespan)、[§設定](#設定)） | `REDIS_URL` 的 `/2` 留給快取；三把用途金鑰 | [#726](https://github.com/label-suite/label-suite/issues/726) 的 clarification Q3、design D3 |
-| 2026-11-30 | `account` 接上登入失敗鎖定：`LoginLockoutService`（在查帳號之前 `admit`、commit 之後 `succeeded`）、`LoginLockoutPolicy`、`LockoutTicket`、Protocol `LoginFailureStore`、repository 層的 `RedisLoginFailureStore` 與 `LoginFailureStoreUnavailable`、`LoginLockedError`（`429`）；`core/email_identity.py` 加不檢查長度的 `fold_email`；`create_app` 建 store 放進 `app.state.login_failure_store`、lifespan 關閉；測試輔助加 `FakeLoginFailureStore`；log 安全規則加 `loginLockout=` 一列；已知限制以「本機與 e2e 沒有 Redis」「計數不持久化」取代「登入失敗鎖定」（已落地並依實作校正；[§account](#account)、[§app factory 與 lifespan](#app-factory-與-lifespan)、[§log 安全規則](#log-安全規則)、[§測試輔助](#測試輔助)、[§已知限制](#已知限制)） | 已知限制「登入失敗鎖定」：只留插入點 | [#726](https://github.com/label-suite/label-suite/issues/726) 的 clarification Q1、Q2、Q4、design D2–D6 |
-| 2026-11-30 | `account` 加四支每日清除：`tasks.py`、`AccountRetentionService`、`RetentionPolicy`、`RetentionOutcome`、`months_before`、Protocol `SessionReferenceChecker` 與 `NoSessionReferences`、`RetentionRepository`；`app/worker.py` 的 `TASK_MODULES` 與 `DAILY_JOBS` 各加登記；每日排程、log 安全規則、檢查清單（每一批自己 commit）、測試輔助與已知限制跟著改（已落地並依實作校正；[§account](#account)、[§每日排程](#每日排程)、[§log 安全規則](#log-安全規則)、[§新增業務模組的檢查清單](#新增業務模組的檢查清單)、[§已知限制](#已知限制)） | — | [#726](https://github.com/label-suite/label-suite/issues/726) 的 design D8–D13 |
+| 2026-11-28 | 新增背景工作與寄信：`app/mail/` 入口套件（`MailService` 的排入與當場寄、`MailMessage`、`ResendTransport`、`send_mail`、沒有文字的錯誤、專用 logger `app.mail.unsent_link`）、`app/core/celery_app.py`、`app/worker.py`；設定改成三層（`WorkerSettings`），新增 `REDIS_URL`、`MAIL_FROM`、`CELERY_TASK_ALWAYS_EAGER`，`mail_configured()` 改成金鑰與寄件人都設；`httpx`、`httpcore` 固定 `WARNING`；檢查清單、測試輔助與已知限制跟著改（已落地並依實作校正；[§背景工作與寄信](#背景工作與寄信)、[§設定](#設定)、[§log 安全規則](#log-安全規則)） | §log 安全規則末段「寄信失敗時把連結印在 log、logger 名稱留給寄信的 change 決定」；`RESEND_API_KEY` 只看有沒有設 | [#756](https://github.com/label-suite/label-suite/issues/756)；email-celery-worker clarification Q1、Q2、Q5、Q6、Q7、Q8 |
+| 2026-11-28 | Resend 的 `Idempotency-Key` 有效 24 小時（2026-11-28 查證 [Resend 文件](https://resend.com/docs/dashboard/emails/idempotency-keys)），長於整段重試，重試不會重寄；`409 concurrent_idempotent_requests`（同鍵請求還在處理）歸暫時性並重試，`409 invalid_idempotent_request`（同鍵不同內容）歸永久失敗（[§背景工作與寄信](#背景工作與寄信)） | — | [#756](https://github.com/label-suite/label-suite/issues/756) |
+| 2026-11-28 | 測試以 `ConnectionAttempts` 數 `kombu.Connection` 真正開連線的次數，不數建立的連線物件：Celery 5.7 的 eager `apply_async` 會建 producer 與連線物件，但不連線（[§測試輔助](#測試輔助)） | email-celery-worker design D8「數 `kombu.Connection` 的建立」 | [#756](https://github.com/label-suite/label-suite/issues/756) |
+| 2026-11-28 | 後端的 Celery 依賴寫成 `celery[redis]`，不寫裸 `celery`：kombu 的 Redis 傳輸層會 import `packaging`，執行期映像以 `uv sync --locked --no-dev` 安裝，只靠開發群組帶進來的套件測試全過、容器裡卻缺；`backend/tests/unit/test_runtime_dependencies.py` 從 `uv.lock` 走執行期依賴閉包（含 extras、不含開發群組），斷言 `celery`、`kombu`、`redis`、`packaging` 都在其中 | 裸 `celery` 加上開發群組偶然帶進來的 `packaging` | [#756](https://github.com/label-suite/label-suite/issues/756) |
+| 2026-11-28 | `send_mail` 重試時自己帶 `argsrepr`、`kwargsrepr`，兩個常數只定義在 `app/mail/tasks.py`，`MailService` 從那裡取：Celery 5.7 的 `Task.retry` 經 `signature_from_request` 重新排入，不沿用第一次的值，重試中的信會在事件與 log 裡露出完整參數（[§log 安全規則](#log-安全規則)、[§背景工作與寄信](#背景工作與寄信)） | 只在 `MailService.enqueue` 帶遮蔽值 | [#756](https://github.com/label-suite/label-suite/issues/756) 程式審查 |
+| 2026-11-28 | 文件改寫成 `argsrepr`、`kwargsrepr` 只遮蔽訊息 header、事件與 log，`inspect active`、`scheduled`、`reserved` 仍印原始參數：Celery 5.7 實測如此，接受這個風險，因為能下 inspect 的人本來就讀得到 Redis，而 Redis 不對外發布埠（[§背景工作與寄信](#背景工作與寄信)） | 關掉 remote control；佇列只傳識別碼 | 驗收實測 |
+| 2026-11-28 | `account` 加自行註冊：兩個端點、`RegistrationService`、`RegistrationMailComposer`、`RegistrationRequestRepository` 與 `AccountRegistrationRequest`，`SessionService` 加 `end_on_this_device`，表的歸屬加 `account_registration_request`（43 張）；基礎建設的密碼規則與 Email 形狀規則移進 `core`、CSRF 放行清單加點驗證連結、`Settings` 加 `PUBLIC_BASE_URL`、`WorkerSettings` 加只在非正式層可覆寫的 `RESEND_API_BASE_URL`（規劃，待實作後校正；[§account](#account)、[§`core/` 各模組](#core-各模組)、[§設定](#設定)、[§背景工作與寄信](#背景工作與寄信)） | §Seeder 初始化指令的「沒有任何端點能建立帳號」 | [#723](https://github.com/label-suite/label-suite/issues/723) |
+| 2026-11-27 | 已知限制拿掉「CI 的後端檢查」一列：兩種資料庫的 pytest 由 CI 的 `backend-sqlite`、`backend-postgres` 跑，ruff、mypy 與分層 import 方向（`lint-imports`）由 `backend-sqlite` 跑，契約漂移由 `api-contract` 跑（[§已知限制](#已知限制)） | 已知限制的「CI 的後端檢查……目前只在本機跑」，追蹤於已關閉的 #506 | [#745](https://github.com/label-suite/label-suite/issues/745) |
+| 2026-11-27 | 新增預定模組與 42 張表的歸屬：`account`（含 06-01）、`dashboard`、`task`（03 加 04）、`dataset`、`admin`（只剩 06-02），`audit_events` 放 `app/core/`；預期 5 處跨模組 service 呼叫（[§預定模組與資料表歸屬](#預定模組與資料表歸屬)） | 本文原本只寫已存在的 `health` 與 `account`，其他模組與表的歸屬由各 change 的 `sd` 臨場決定 | [#750 留言](https://github.com/label-suite/label-suite/issues/750#issuecomment-7208259366) |
+| 2026-11-27 | 02-01 用獨立的 `dashboard` 模組，沒有表、只呼叫 `task` 的 service（[§02-01 儀表板怎麼取資料](#02-01-儀表板怎麼取資料)） | — | [#750 留言](https://github.com/label-suite/label-suite/issues/750#issuecomment-7208521478) |
+| 2026-11-27 | 後端 OpenAPI 依模組分 tag：`create_app` 掛載時帶模組 tag、`OPENAPI_TAGS` 依規格章節宣告且 `health` 最後，由 `tests/unit/test_openapi_tags.py` 擋缺 tag、未宣告與空說明（[§app factory 與 lifespan](#app-factory-與-lifespan)、[§OpenAPI 匯出與 operationId 檢查](#openapi-匯出與-operationid-檢查)、[§新增業務模組的檢查清單](#新增業務模組的檢查清單)） | 各 operation 沒有 tag，API 文件全落在 `default` | [#765](https://github.com/label-suite/label-suite/issues/765) |
+| 2026-11-27 | 基礎建設加上授權第 3、4 步的 `permissions.py` 與 `authz.py`，已落地並依實作校正：`AccessGrant` 多帶 `acting_role`，路徑參數無法轉換回 `404`、缺接線丟 `RuntimeError`（[§`core/` 各模組](#core-各模組)、[§錯誤怎麼對到 envelope](#錯誤怎麼對到-envelope)、[§測試輔助](#測試輔助)） | — | [#755](https://github.com/label-suite/label-suite/issues/755) |
+| 2026-11-27 | 新增 `admin` 一節（兩張矩陣表、初始矩陣、讀矩陣，沒有端點）；模組一覽、預定模組歸屬、目錄、app factory、錯誤對照、檢查清單、測試輔助與已知限制跟著改（已落地並依實作校正；[§admin](#admin)） | 已知限制的「授權四步的第 3、4 步」縮成第 2 步的任務成員身分與第 4 步的業務條件 | [#755 的 clarification](https://github.com/label-suite/label-suite/issues/755) |
+| 2026-11-27 | 依實作校正 `admin` 一節與基礎建設：repository 讀版本列不帶條件、`cells_for` 不補缺列；檢查清單加上接 `task_membership_reader`；目錄與測試輔助加上 `tests/authz_probe.py`（直接加進 `probe_router`，不用 `include_router`）；已知限制寫明沒接 reader 時回 `500`（[§admin](#admin)、[§新增業務模組的檢查清單](#新增業務模組的檢查清單)、[§測試輔助](#測試輔助)、[§已知限制](#已知限制)） | 本文 2026-11-27 依設計寫成的 `admin` 一節與各節 | [#755](https://github.com/label-suite/label-suite/issues/755) |
+| 2026-11-26 | 新增 `account` 模組一節；基礎建設加上認證依賴、token、cookie、CSRF、密碼與 Email 正規化，以及 `app/oidc/` 入口（規劃，待實作後校正） | 已知限制的「認證、授權與 CSRF」縮成授權第 3、4 步 | [#719](https://github.com/label-suite/label-suite/issues/719) |
+| 2026-11-26 | 後端只信任 Nginx 的固定位址轉發的來源標頭，`Settings` 新增只做驗證的 `FORWARDED_ALLOW_IPS`；已知限制的「信任反向代理的來源 IP」改記 Cloudflare 與 TLS 邊緣（[§設定](#設定)、[§請求管線](#請求管線)） | — | [#566](https://github.com/label-suite/label-suite/issues/566) |
+| 2026-11-26 | 依實作校正 `account` 一節與基礎建設：service 改成 `service/` 套件、錯誤放 `service/errors.py`、Class 圖改成實際簽章、加上 Seeder 初始化指令、`AppError.response_hook` 與測試輔助（[§account](#account)、[§測試輔助](#測試輔助)） | 本文 2026-11-26 依設計寫成的 `account` 一節（單一 `service.py`、`errors.py`） | [#719](https://github.com/label-suite/label-suite/issues/719) |
+| 2026-11-25 | 後端紀錄一律一行 `key=value`，格式由 request-access-log 定；`msg` 固定最後（[§log 安全規則](#log-安全規則)） | 歸檔 `2026-11-23-infra-compose-e2e-ci` clarification Q15（access log 格式留給 01-01） | request-access-log clarification Q2、[#567](https://github.com/label-suite/label-suite/issues/567) |
+| 2026-11-25 | 新增業務模組的檢查清單加上一項：`app/` 公開的模組、類別、函式與方法附 google 風格的英文 docstring，由 `uv run ruff check .` 擋下（[§新增業務模組的檢查清單](#新增業務模組的檢查清單)） | — | [#524](https://github.com/label-suite/label-suite/issues/524) |
+| 2026-11-25 | 新增業務模組的檢查清單加上一項：函式複雜度、敘述數、分支數與檔案行數的上限（[§新增業務模組的檢查清單](#新增業務模組的檢查清單)） | — | [#561](https://github.com/label-suite/label-suite/issues/561) |
+| 2026-11-23 | 後端模組的分層、Class 圖與主要 Sequence 圖落地成本文；規劃時由 `sd` 先改本文，change 只寫異動摘要與路徑（[§誰改、什麼時候改](#誰改什麼時候改)） | 只散在各 change 的 `system-design.md` | [#546](https://github.com/label-suite/label-suite/issues/546) |
+| 2026-11-23 | 本文加一節後端基礎建設與已知限制，不另開文件（[§後端基礎建設](#後端基礎建設)） | — | [#546](https://github.com/label-suite/label-suite/issues/546) |
+| 2026-11-23 | 實作後由 `backend-developer` 依程式校正本文，`code-reviewer` 再核對（[§誰改、什麼時候改](#誰改什麼時候改)） | — | [#546](https://github.com/label-suite/label-suite/issues/546#issuecomment-7100137950) |

@@ -369,6 +369,12 @@ server state 只放 TanStack Query，query key 一律來自 Orval 產物匯出�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-11-29 | 成功碼清單加 `202`：請求已受理、在背景處理、回應不得確認建立了什麼；仍包 envelope、不帶 `Location`，正例 `createRegistration`（[A1](#a1-路由http-statusoperationid-與回應外層)） | 成功碼只有 `200`、`201`、`204` | `self-register` 的 clarification Q12 |
+| 2026-11-27 | 介面描述檔依後端模組分組：一個模組一個 tag、名稱等於模組目錄名、每個 operation 恰好一個，頂層宣告附英文說明，順序照規格章節且 `health` 最後；在 `create_app` 掛載時帶上，缺 tag、未宣告與空說明由測試擋、名稱由審查把關（[A1 §OpenAPI tag](#openapi-tag)） | —（原本沒有分組規則，所有 operation 落在 Swagger UI 的 `default`） | [#765](https://github.com/label-suite/label-suite/issues/765) |
+| 2026-11-20 | envelope 的欄位定為 `{ success, code, message, data, timestamp, traceId }`（[A1](#a1-路由http-statusoperationid-與回應外層)） | §待決 第 1 列「欄位未決」，以及附錄「不要照抄 NestJS 的 `ApiResponseDto` 形狀」那一列 | [#503](https://github.com/label-suite/label-suite/issues/503) |
+| 2026-11-20 | 錯誤回應套同一個外層（`success: false`、`code`、`data: null`），`422` 的逐欄位錯誤放 `errors`；人讀訊息從 `detail` 改為外層的 `message`（[A7](#a7-錯誤處理與安全訊息)、[A8](#a8-i18n-的兩層分工)） | 錯誤 body 用 `{ detail }`、`422` 的 `detail` 是 `ErrorDetail[]` | [#503](https://github.com/label-suite/label-suite/issues/503) |
+| 2026-11-20 | API JSON 欄位一律 camelCase，Python 內部維持 snake_case，由共用 base 的 alias generator 在一處轉換（[A2](#a2-request-驗證與-response-建模)、[A3](#a3-分頁)） | A3 原本七個欄位寫成 `has_more`、`total_pages`、`next_offset` | [#503](https://github.com/label-suite/label-suite/issues/503) |
+| 2026-11-19 | 路徑前綴與 envelope、Orval、Bruno 降級的理由寫進 [ADR-003](../adr/003-backend-architecture.mdx) 的 D5、D6、D9，本文只留規則（A1、A4、A10） | —（理由原本只在 [#105](https://github.com/label-suite/label-suite/issues/105) 與 [#108](https://github.com/label-suite/label-suite/issues/108) 的留言） | [#449](https://github.com/label-suite/label-suite/issues/449) |
 | 2026-11-10 | 路徑前綴 `/api/v1`（A1） | — | 維護者裁定，[architecture.mdx §API 契約](../architecture.mdx#api-契約) |
 | 2026-11-10 | 成功回應包一層 envelope；`204` 無 body、檔案與串流是明文例外，且例外逐一寫進 `api-contract.md`（A1） | 「這個端點只回一個布林所以不包」這類逐案判斷 | 維護者裁定，[architecture.mdx §API 契約](../architecture.mdx#api-契約) |
 | 2026-11-10 | operationId 由 `generate_unique_id_function` 固定成「動詞加資源」，不手寫、不逐個覆寫（A1） | 原始 repo FR-120 的逐條顯式 `operation_id=`（機制不採用，「不依函式名自動生成」照收） | [#51](https://github.com/label-suite/label-suite/issues/51) |
@@ -384,9 +390,3 @@ server state 只放 TanStack Query，query key 一律來自 Orval 產物匯出�
 | 2026-11-10 | query key 一律來自 Orval 產物，不手寫 factory；任務成員身分變更只失效帶 `taskId` 的 key，不整個 `clear()`（A9） | FR-084 的手寫 `shared/constants/query-keys.ts` factory | 維護者裁定 Orval 與 `pages/` 加 `features/` 目錄；[#108](https://github.com/label-suite/label-suite/issues/108) |
 | 2026-11-10 | 破壞性變更的審核方式是三個落點（`design-reviewer`、`code-reviewer`、CI snapshot diff），不另立流程（A10） | — | [#108](https://github.com/label-suite/label-suite/issues/108) |
 | 2026-11-10 | starter-kit 沒有對應的 API 規則檔，不編造對照；實查範圍見附錄 | — | [#108](https://github.com/label-suite/label-suite/issues/108) |
-| 2026-11-19 | 路徑前綴與 envelope、Orval、Bruno 降級的理由寫進 [ADR-003](../adr/003-backend-architecture.mdx) 的 D5、D6、D9，本文只留規則（A1、A4、A10） | —（理由原本只在 [#105](https://github.com/label-suite/label-suite/issues/105) 與 [#108](https://github.com/label-suite/label-suite/issues/108) 的留言） | [#449](https://github.com/label-suite/label-suite/issues/449) |
-| 2026-11-20 | envelope 的欄位定為 `{ success, code, message, data, timestamp, traceId }`（[A1](#a1-路由http-statusoperationid-與回應外層)） | §待決 第 1 列「欄位未決」，以及附錄「不要照抄 NestJS 的 `ApiResponseDto` 形狀」那一列 | [#503](https://github.com/label-suite/label-suite/issues/503) |
-| 2026-11-20 | 錯誤回應套同一個外層（`success: false`、`code`、`data: null`），`422` 的逐欄位錯誤放 `errors`；人讀訊息從 `detail` 改為外層的 `message`（[A7](#a7-錯誤處理與安全訊息)、[A8](#a8-i18n-的兩層分工)） | 錯誤 body 用 `{ detail }`、`422` 的 `detail` 是 `ErrorDetail[]` | [#503](https://github.com/label-suite/label-suite/issues/503) |
-| 2026-11-20 | API JSON 欄位一律 camelCase，Python 內部維持 snake_case，由共用 base 的 alias generator 在一處轉換（[A2](#a2-request-驗證與-response-建模)、[A3](#a3-分頁)） | A3 原本七個欄位寫成 `has_more`、`total_pages`、`next_offset` | [#503](https://github.com/label-suite/label-suite/issues/503) |
-| 2026-11-27 | 介面描述檔依後端模組分組：一個模組一個 tag、名稱等於模組目錄名、每個 operation 恰好一個，頂層宣告附英文說明，順序照規格章節且 `health` 最後；在 `create_app` 掛載時帶上，缺 tag、未宣告與空說明由測試擋、名稱由審查把關（[A1 §OpenAPI tag](#openapi-tag)） | —（原本沒有分組規則，所有 operation 落在 Swagger UI 的 `default`） | [#765](https://github.com/label-suite/label-suite/issues/765) |
-| 2026-11-29 | 成功碼清單加 `202`：請求已受理、在背景處理、回應不得確認建立了什麼；仍包 envelope、不帶 `Location`，正例 `createRegistration`（[A1](#a1-路由http-statusoperationid-與回應外層)） | 成功碼只有 `200`、`201`、`204` | `self-register` 的 clarification Q12 |
