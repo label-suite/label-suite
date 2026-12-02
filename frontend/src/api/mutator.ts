@@ -33,8 +33,10 @@ export interface RequestConfig {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   /** Query parameters. */
   params?: Record<string, unknown>;
-  /** Request body, serialised as JSON. */
+  /** Native multipart form or a request body to serialize as JSON. */
   data?: unknown;
+  /** Orval sets this for binary response operations. */
+  responseType?: "blob";
   /** Extra request headers. */
   headers?: Record<string, string>;
   /** The caller's abort signal (TanStack Query passes one). */
@@ -55,6 +57,9 @@ export interface ApiFetchOptions {
 
 /** The cookie whose value the backend expects back in X-CSRF-Token (api-contract §CSRF). */
 const CSRF_COOKIE = "__Host-ls_csrf";
+
+/** Media types declared for successful image downloads. */
+const IMAGE_TYPES: ReadonlySet<string> = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 /** Methods that change state and so carry the CSRF header. */
 const WRITE_METHODS: ReadonlySet<RequestConfig["method"]> = new Set([
@@ -83,17 +88,19 @@ export function readCsrfCookie(cookies: string): string | null {
 }
 
 /** The request headers apiFetch adds to what the generated client passed. */
-function buildHeaders(config: RequestConfig, hasBody: boolean): Headers {
+function buildHeaders(config: RequestConfig, csrf: string | null): Headers {
   const headers = new Headers(config.headers);
   headers.set("Accept-Language", getCurrentLanguage());
-  if (hasBody) {
+  if (config.data instanceof FormData) {
+    // fetch supplies the boundary matching its encoding on every send.
+    headers.delete("Content-Type");
+  } else if (config.data !== undefined) {
     headers.set("Content-Type", "application/json");
   }
-  if (WRITE_METHODS.has(config.method)) {
-    const csrf = readCsrfCookie(document.cookie);
-    if (csrf !== null) {
-      headers.set("X-CSRF-Token", csrf);
-    }
+  if (csrf === null) {
+    headers.delete("X-CSRF-Token");
+  } else {
+    headers.set("X-CSRF-Token", csrf);
   }
   return headers;
 }
@@ -171,9 +178,18 @@ function parseJson(text: string): unknown {
   }
 }
 
+/** Binary content is valid only on an operation and status that declare it. */
+function isImageDownload(config: RequestConfig, response: Response): boolean {
+  if (config.responseType !== "blob" || response.status !== 200) {
+    return false;
+  }
+  const mime = response.headers.get("Content-Type")?.split(";", 1)[0]?.trim().toLowerCase();
+  return mime !== undefined && IMAGE_TYPES.has(mime);
+}
+
 /**
  * The single HTTP exit of the frontend. Resolves to `{ data, meta }` for a
- * success envelope and to undefined for a 204; every failure is thrown as an
+ * success envelope, a Blob for an image download, or undefined for a 204. Every failure is thrown as an
  * ApiError. Nothing is retried, except the refresh-and-resend on `401
  * AUTH_REQUIRED` (at most two refreshes and two resends, design D7).
  *
@@ -184,22 +200,33 @@ export function apiFetch<T>(
   config: RequestConfig,
   options?: ApiFetchOptions,
 ): Promise<ApiResponse<T>> {
+  const write = WRITE_METHODS.has(config.method);
+  const csrf = write ? readCsrfCookie(document.cookie) : null;
+  const send = (resend: boolean) => {
+    if (
+      config.signal?.aborted ||
+      (resend && write && (csrf === null || csrf !== readCsrfCookie(document.cookie)))
+    ) {
+      return Promise.reject(failureFromRejection("caller", `${config.method} ${config.url}`));
+    }
+    return sendOnce<T>(config, options, csrf);
+  };
   if (options?.skipSessionRefresh === true) {
-    return sendOnce<T>(config, options);
+    return send(false);
   }
-  return sendWithSessionRefresh(() => sendOnce<T>(config, options));
+  return sendWithSessionRefresh(send);
 }
 
 /** Sends one request and converts the response, without any refresh or resend. */
 async function sendOnce<T>(
   config: RequestConfig,
   options: ApiFetchOptions | undefined,
+  csrf: string | null,
 ): Promise<ApiResponse<T>> {
   const { baseUrl, defaultTimeoutMs } = readApiConfig();
   const request = `${config.method} ${config.url}`;
 
-  const hasBody = config.data !== undefined;
-  const headers = buildHeaders(config, hasBody);
+  const headers = buildHeaders(config, csrf);
 
   const composed = composeSignals(config.signal, options?.timeoutMs ?? defaultTimeoutMs);
   try {
@@ -210,22 +237,25 @@ async function sendOnce<T>(
         method: config.method,
         headers,
         credentials: "include",
-        body: hasBody ? JSON.stringify(config.data) : undefined,
+        body: config.data instanceof FormData ? config.data : JSON.stringify(config.data),
         signal: composed.signal,
       });
+      if (response.status === 204) {
+        // A 204 endpoint is generated with a body-less T.
+        return undefined as ApiResponse<T>;
+      }
+      if (isImageDownload(config, response)) {
+        // Await here so cancellation and timeout during the read are normalized below.
+        return (await response.blob()) as ApiResponse<T>;
+      }
       text = await response.text();
     } catch {
       // The native error is dropped on purpose: its message never reaches callers.
       throw failureFromRejection(composed.reason(), request);
     }
 
-    if (response.status === 204) {
-      // A 204 endpoint is generated with a body-less T, for which ApiResponse<T> is T itself.
-      return undefined as ApiResponse<T>;
-    }
-
     const body = parseJson(text);
-    if (response.ok && isSuccessEnvelope(body)) {
+    if (response.ok && config.responseType !== "blob" && isSuccessEnvelope(body)) {
       // The payload inside data is trusted to the generated types (api-contract §外層的判定規則).
       return {
         data: body.data,
@@ -247,7 +277,7 @@ async function sendOnce<T>(
       kind: "invalidResponse",
       status: response.status,
       traceId: response.headers.get("X-Correlation-ID"),
-      message: `Response is not an API envelope (${request}, status ${String(response.status)})`,
+      message: `Unexpected response format (${request}, status ${String(response.status)})`,
     });
   } finally {
     composed.cleanup();

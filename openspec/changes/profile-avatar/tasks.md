@@ -4,7 +4,7 @@
 
 ## 1. 讓唯一 HTTP 出口支援 multipart 與私有圖片
 
-- [ ] 1.1 在 `frontend/src/api/mutator.test.ts` 與 `frontend/src/api/session-refresh.test.ts` 加入真 FormData、取消與續期後重送測試，再調整 `frontend/src/api/mutator.ts` 及其既有 `frontend/src/api/session-refresh.ts` 重送流程。每個已驗證的受保護寫入只擷取一次原 session-bound CSRF，首次與重送均帶原值；每次重送前比對目前 cookie，缺少或變更直接中止。不新增全域 store 或每次呼叫的開關。驗證文字 PATCH、真 FormData PUT 在同一 sid 正常續期，直接續期及 409 等候後的每個重送點遇登出／換帳號均不重送；檢查後才換 cookie 也不可更換已擷取的標頭。維持 JSON 序列化與無 body 請求；FormData 即使上游預填 Content-Type 也須交給瀏覽器產生 boundary，取得空字串聯絡方式、動作與完整檔案。只有明確二進位讀取操作且成功 MIME 為 JPEG/PNG/WebP 才回 Blob，JSON error envelope、413 HTML、錯誤成功 MIME、timeout/abort 分別走既有分類；憑證、語言與 GET/PUT 的 CSRF 行為逐一核對。跑 `pnpm --filter frontend test src/api/mutator.test.ts src/api/session-refresh.test.ts`、typecheck 與 build。[@frontend-developer]
+- [x] 1.1 在 `frontend/src/api/mutator.test.ts` 與 `frontend/src/api/session-refresh.test.ts` 加入真 FormData、取消與續期後重送測試，再調整 `frontend/src/api/mutator.ts` 及其既有 `frontend/src/api/session-refresh.ts` 重送流程。每個已驗證的受保護寫入只擷取一次原 session-bound CSRF，首次與重送均帶原值；每次重送前比對目前 cookie，缺少或變更直接中止。不新增全域 store 或每次呼叫的開關。驗證文字 PATCH、真 FormData PUT 在同一 sid 正常續期，直接續期及 409 等候後的每個重送點遇登出／換帳號均不重送；檢查後才換 cookie 也不可更換已擷取的標頭。維持 JSON 序列化與無 body 請求；FormData 即使上游預填 Content-Type 也須交給瀏覽器產生 boundary，取得空字串聯絡方式、動作與完整檔案。只有明確二進位讀取操作且成功 MIME 為 JPEG/PNG/WebP 才回 Blob，JSON error envelope、413 HTML、錯誤成功 MIME、timeout/abort 分別走既有分類；憑證、語言與 GET/PUT 的 CSRF 行為逐一核對。跑 `pnpm --filter frontend test src/api/mutator.test.ts src/api/session-refresh.test.ts`、typecheck 與 build。[@frontend-developer]
 
 ## 2. 交付本人讀寫端點與同步契約
 

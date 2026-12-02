@@ -97,21 +97,21 @@ async function refreshUnlessConflict(): Promise<"refreshed" | "conflict"> {
 /**
  * Sends a request through the refresh flow described at the top of this file.
  *
- * @param send Sends the original request once; called at most three times.
+ * @param send Sends the request once. Each resend must check the caller's original session.
  */
-export async function sendWithSessionRefresh<T>(send: () => Promise<T>): Promise<T> {
-  const first = await sendUnlessRefused(send);
+export async function sendWithSessionRefresh<T>(send: (resend: boolean) => Promise<T>): Promise<T> {
+  const first = await sendUnlessRefused(() => send(false));
   if (first !== "refused") {
     return first.value;
   }
   if ((await refreshUnlessConflict()) === "refreshed") {
-    return send();
+    return send(true);
   }
   await wait(REFRESH_CONFLICT_WAIT_MS);
-  const afterConflict = await sendUnlessRefused(send);
+  const afterConflict = await sendUnlessRefused(() => send(true));
   if (afterConflict !== "refused") {
     return afterConflict.value;
   }
   await refreshSession();
-  return send();
+  return send(true);
 }
