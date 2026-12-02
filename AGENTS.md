@@ -77,7 +77,7 @@ Every change follows the `label-suite-sdd` schema: nine planning and implementat
 | Apply | implementation, group by group | `backend-developer`, `frontend-developer`, `dba`, `technical-writer` |
 | Apply | code review | `code-reviewer` reviews, the implementing agent fixes |
 | Apply | acceptance | `acceptance-verifier` |
-| Archive | sync the main specs and move the change | `ops` |
+| Archive | sync the main specs, move the change, and update spec delivery progress | `ops` |
 
 Each role is defined in `.claude/agents/<role>.md`. The main agent dispatches; it does not write planning artifacts itself, with `clarification.md` the one exception, and it does not change project code.
 
@@ -93,13 +93,19 @@ Everything else - revising clear defects, the planning review, the code review, 
 
 **A fault is not a checkpoint, and a fault still stops.** An ambiguous task description, a spec problem found during implementation, work outside the scope of `tasks.md`, or a failing command all stop the run. They mean the plan was wrong, and pushing through writes the wrong code.
 
+### Spec delivery progress
+
+For product changes, `acceptance-verifier` records the affected spec pages, evidence, and remaining handoffs in `acceptance.md`. This includes source spec pages when the change takes over acceptance from another issue. The main session checks the final PR diff and acceptance evidence before merging, following the [Ops checklist](.claude/agents/ops.md#規格實作進度).
+
+`ops` may update the implementation-progress cells of the affected module indexes in the same product PR. This permission covers only the `規格一覽` table in `docs/specs/NN-<module>/index.mdx`. When first enabling the column, `ops` may rename the existing status header to `規格狀態`, add `實作進度`, and fill unaffected rows with `尚未盤點`. Preserve existing status values, descriptions, and links, as well as content outside the table, page specs, the PRD, and the prototype. List known index changes in `tasks.md`. For additional source indexes identified from acceptance handoffs, record the evidence and paths in the acceptance report and PR body. All other edits remain subject to the task scope.
+
 ### What `/sdd` authorizes
 
 `.claude/commands/sdd.md` is this project's own command. Running `/sdd <request>` is a maintainer request that authorizes **both planning and implementation** for that one change: the agent runs the plan stage, stops at the one checkpoint, and continues into apply after the maintainer answers, through acceptance, archiving and the merge.
 
 The authorization lives in the command, not in `openspec/config.yaml`. `.claude/skills/openspec-propose/SKILL.md` states that project context cannot grant authorization or move the planning boundary, and `openspec update` overwrites that skill, so neither file is a place to put it. `openspec update` does not touch `.claude/commands/sdd.md`; it only rewrites or removes the `opsx/` command files it generates itself.
 
-The authorization is per change and does not carry over. It covers the artifacts and the code that `tasks.md` lists, and nothing else:
+The authorization is per change and does not carry over. It covers the artifacts and code listed in `tasks.md` and the index updates described under [Spec delivery progress](#spec-delivery-progress):
 
 - It does not authorize changing `docs/specs/` requirements. A decision that changes a requirement goes through `spec-writing` first, and the maintainer owns those pages.
 - It does not authorize `docs/specs/00-prd.mdx` or `design/prototype/`. An interface change has its own gate, and it sits before Ready, not inside a run: see the Ready gate above.

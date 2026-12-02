@@ -165,7 +165,7 @@ git worktree add -b "${BRANCH}" "${WT}" origin/main
 | :--- | :--- |
 | 規劃 | `sa` 寫 system-analysis → `sd` 寫 system-design ∥ `ui-ux` 寫 ui-design → `sd` 寫 api-contract → `planner` 寫 proposal → **主 session** 以 `clarify` skill 的關卡模式寫 clarification → `planner` 寫 specs 與 design → `planner` 寫 tasks → `design-reviewer` 審閱、`planner` 回修 |
 | 實作 | 依 `tasks.md` 的標記一組一組派給 `backend-developer`／`frontend-developer`／`dba`／`technical-writer`；每完成一組就提交一次，不累積到最後 |
-| 收尾 | `code-reviewer` 審查、實作角色修 → `acceptance-verifier` 寫 `acceptance.md` → `ops` 跑 `/opsx:archive`，歸檔 commit push 進**同一張已開的 PR**，然後才走步驟 7 |
+| 收尾 | `code-reviewer` 審查、實作角色修 → `acceptance-verifier` 寫 `acceptance.md` → `ops` 跑 `/opsx:archive`，歸檔與適用的規格實作進度更新 push 進**同一張已開的 PR**，再走步驟 7 |
 
 PR 的開法照步驟 6，但時機不同：**實作期間就先開**，不等歸檔。`openspec/config.yaml` 要求歸檔改動與程式進同一張 PR，所以 PR 必須在 `ops` 動手之前就存在；開完就把卡片移到 In Review，之後 `code-reviewer`、`acceptance-verifier` 與 `ops` 的 commit 都 push 進它。
 
@@ -253,8 +253,9 @@ gh pr view <pr> --json mergeable,mergeStateStatus,headRefOid,statusCheckRollup
 - `acceptance-verifier` 的 `acceptance.md` 判定通過
 - 主 session 自己核對 `acceptance.md`「規格頁驗收標準覆蓋」表上的每個 `#N`：那張 issue 的本文都有 `ops` 寫入的「從 #<本張> 移交的驗收」清單，而且列到表上交給它的每一條。缺了就不合併，交回 `ops` 補
 - `ops` 已經跑完 `/opsx:archive`，而且歸檔改動就在**這一張 PR** 裡——`AGENTS.md` §SDD Workflow 要求 main 不留「合併了但還沒歸檔」的 change
+- 主 session 依 [Ops 的規格實作進度](../../agents/ops.md#規格實作進度) 核對最終 PR diff 與驗收證據，確認適用的索引更新已在同一張 PR 裡。漏更、誤標整頁或越權的 diff 交回修正後再核對。
 
-程式類 PR 屬 **程式 PR** 這一類，範圍見 [spec-migration.mdx 的 §PR 的變更範圍](../../../docs/development/workflow/spec-migration.mdx)：`backend/`、`frontend/`、`e2e/`，連帶該 change 的 `openspec/changes/<change>/` 與 `openspec/specs/`。逐檔比對照那張表走。
+程式類 PR 逐檔比對 [spec-migration.mdx 的程式 PR 範圍](../../../docs/development/workflow/spec-migration.mdx#pr-的變更範圍)。
 
 ```bash
 gh pr merge <pr> --merge

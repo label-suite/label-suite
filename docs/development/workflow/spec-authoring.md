@@ -70,8 +70,10 @@ docs/specs/
 | `00-prd.mdx` | 專案全貌（七章） | `prd-writing` | 欄位、畫面、技術 |
 | `index.mdx` | 規格總索引與模組地圖 | `prd-writing`（模組劃分）、`spec-writing`（新增頁面、補連結） | 撰寫狀態（在模組索引） |
 | `glossary.mdx` | 業務名詞與角色定義 | 兩者都會新增名詞 | 系統怎麼存 |
-| `NN-<module>/index.mdx` | 模組的頁面一覽與撰寫狀態（草稿／已定案） | `spec-writing` | — |
+| `NN-<module>/index.mdx` | 模組的頁面一覽、規格狀態與實作進度 | `spec-writing` 維護規格狀態，`ops` 維護實作進度 | — |
 | `NN-<module>/NN-<page>.mdx` | 一個頁面的業務規格 | `spec-writing` | API、資料表、元件 |
+
+規格狀態是文件的撰寫進度（草稿／已定案）。實作進度列出已交付範圍、PR 和仍待完成的工作。缺少可靠交付證據時填「尚未盤點」。回寫權限與合併前查核見 [AGENTS.md 的 Spec delivery progress](../../../AGENTS.md#spec-delivery-progress)。
 
 ## 用 prd-writing 寫 PRD
 
@@ -266,7 +268,7 @@ PRD 不設待釐清專章，規格書的「待釐清」也只放這一頁自己�
 | :--- | :--- | :--- |
 | 唯一的人工停點 | `clarification.md` 寫完（proposal 之後、specs 之前） | 需要維護者決定的項目（Q）逐題問完。明確問題（P）直接派原撰寫角色回修，**不問** |
 
-驗收由 `acceptance-verifier` 判定，不再等維護者覆驗；通過之後由 `ops` 在合併之前執行 `/opsx:archive`，歸檔改動與程式進同一張 PR。
+驗收由 `acceptance-verifier` 判定。通過後由 `ops` 在合併前執行 `/opsx:archive`，讓歸檔、索引實作進度與程式一起進同一張 PR。
 
 其餘環節不問。但**故障不是關卡、故障照停**：task 描述有歧義、實作中發現規格有問題、工作超出 `tasks.md` 的範圍、指令出錯——那些代表規劃錯了，會停下來回報。
 

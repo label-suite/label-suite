@@ -145,7 +145,8 @@ operations:
       - 後端 API 有變動時，同一個群組內重新產生 openapi.json 與前端型別，並確認與 api-contract 一致
       - 全部 task 完成且工作區乾淨後，交由 code-reviewer 審查；修正由實作角色另開 commit
       - 審查通過後交由 acceptance-verifier 對照每個 Scenario 驗收，報告寫在 change 目錄的 acceptance.md；未通過不進入下一步
-      - 'acceptance.md 要附「規格頁驗收標準覆蓋」表：本次範圍內規格頁的全部驗收標準，每條標「已驗證」「部分驗證 → #N」「clarification 移出 → #N」之一；沒有去處的記為缺陷、結論不通過。Then 的控制項依部署設定才出現時，要在它出現的設定下驗證，只能在部分設定下驗的標「部分驗證 → #N」。`#N` 是已涵蓋那段行為、還開著的既有 issue；找不到就不編號、不開新 issue，記進 acceptance.md 的「待處理」並停下，交主 session 決定。標「部分驗證 → #N」且該頁已有 ID 欄時，在 `scenario-ledger.json` 寫一筆：`id`（依 Scenario 名稱查該頁 ID 欄）、`status: "partial"`、`issue: N`、一句 `note`'
+      - 驗收者在列 Scenario 清單前，依 .claude/agents/acceptance-verifier.md 步驟 1 查本單移交與 scenario-ledger.json。覆蓋表納入接手的原規格頁、Scenario ID（舊規格用完整名稱）、驗收證據及尚未完成的範圍。沒有影響規格交付或接手情境時，在覆蓋表寫不適用並附原因
+      - "acceptance.md 要附「規格頁驗收標準覆蓋」表。依 .claude/agents/acceptance-verifier.md 步驟 1 列出本次直接涵蓋的全部驗收標準和接手情境。沒有去處的記為缺陷，結論不通過。Then 的控制項依部署設定才出現時，要在它出現的設定下驗證。只能在部分設定下驗的標「部分驗證 → #N」。依驗收者步驟 1 選擇接手 issue 並按 Scenario ID 更新唯一 ledger 項目。本單會隨 PR 關閉時，仍待驗的範圍要交給另一張符合條件的 issue。"
       - "涉及 UI 的 change，acceptance.md 要附「畫面對照」表：在瀏覽器（Playwright）以 ui-design.md「版面與控制項對照」寫的視窗寬度與畫面狀態，比對實作與對應的原型視圖或 Ready gate 核可的 artifact，一條預期一列，記來源、視窗寬度、畫面狀態、預期、實際、證據（量測值與可重跑的指令，截圖不提交）。本次範圍內的差異記為缺陷、結論不通過，交回 frontend-developer 修正後重驗；「已核可例外」不算差異；範圍外、既有的差異只記進「觀察」。業務行為仍以 Scenario 驗收，畫面對照不取代 Scenario"
       - acceptance.md 要附**人工驗收步驟**：啟動指令、用哪個角色登入、點哪幾頁、每一步預期看到什麼。它留作紀錄，不是停下來等維護者簽收的交付物
       - 驗收通過後步驟結束時自動提交，**不停**；接著由 ops 執行 /opsx:archive，歸檔改動進同一張 PR，再走合併條件（CI 每個 job 都 completed 且 success、審查無阻斷意見、PR 可合併）
@@ -154,6 +155,7 @@ operations:
     guidance:
       - 歸檔前確認工作區乾淨；驗收已經在 apply 的最後做過，這裡不重做驗收判定
       - 同步主規格與搬移到 archive 由 ops 執行；新 capability 的 Purpose 不留 TBD
-      - "ops 依 acceptance.md 的覆蓋表，在每張接手 issue 本文加上「從 #<本張> 移交的驗收」清單；主 session 合併前核對覆蓋表上每個 `#N` 都有對應清單，缺了就不合併；補上測試的那張單移除 `scenario-ledger.json` 中該 `id` 的那一筆"
+      - "ops 依 .claude/agents/ops.md 的歸檔步驟，在每張接手 issue 加入移交驗收清單並依證據結清 ledger 的移交欄位。主 session 合併前核對覆蓋表上每個 `#N` 都有對應清單，也確認本次接手或移交的 ledger 待驗項目指向合併後仍開著的接手 issue。"
+      - 產品 PR 由 ops 依 .claude/agents/ops.md 的「規格實作進度」在同一張 PR 回寫受影響的模組索引。主 session 依該節核對最終 PR diff 與驗收報告後才可合併
       - "**在合併之前執行**：歸檔改動與程式進同一張 PR，main 上不會出現已合併但未歸檔的 change"
       - 步驟結束時自動提交；PR 在 apply 期間就已經開好，這裡不另開

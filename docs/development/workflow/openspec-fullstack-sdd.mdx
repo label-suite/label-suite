@@ -16,7 +16,7 @@ tags: [openspec, sdd, schema, fullstack-sdd]
 
 - **那個停點**：clarify 關卡發現需要維護者決定的項目（Q），逐題問答。
 
-驗收由 `acceptance-verifier` 判定，通過之後由 `ops` 在合併之前執行 `/opsx:archive`，歸檔改動與程式進同一張 PR。
+驗收由 `acceptance-verifier` 判定。通過後由 `ops` 在合併前歸檔，讓歸檔、適用的規格實作進度及程式進同一張 PR。索引更新與主 session 的合併前核對依 [AGENTS.md 的 Spec delivery progress](../../../AGENTS.md#spec-delivery-progress)。
 
 其餘環節（明確問題的回修、規劃審閱、程式審查、階段之間的提交）全部自動進行，不詢問。
 故障類的中斷不算關卡，見[故障仍會停](#故障仍會停)。
@@ -65,8 +65,8 @@ apply（接續，不停）
                  acceptance.md 含人工驗收步驟，留作紀錄
                 （啟動指令、用哪個角色登入、點哪幾頁、預期看到什麼）
 
-ops：/opsx:archive —— 在合併之前，歸檔改動進同一張 PR
-     → 合併條件全綠 → 合併
+ops：/opsx:archive —— 歸檔與適用的索引進度更新進同一張 PR
+     → 主 session 核對索引進度與驗收證據 → 合併條件全綠 → 合併
 ```
 
 | # | 產出或動作 | 角色 | 會不會停 |
@@ -82,7 +82,7 @@ ops：/opsx:archive —— 在合併之前，歸檔改動進同一張 PR
 | 9 | 逐群組實作 | `backend-developer`、`frontend-developer`、`dba`、`technical-writer` | 不停 |
 | 10 | 程式審查 | `code-reviewer` 審，實作角色修正 | 不停 |
 | 11 | 驗收 | `acceptance-verifier` | 不停，交付報告與留作紀錄的人工驗收步驟 |
-| 12 | 同步主規格與歸檔 | `ops` | 不停，在合併之前執行，歸檔改動與程式進同一張 PR |
+| 12 | 同步主規格、歸檔與回寫實作進度 | `ops` | 不停，與程式進同一張 PR，合併前由主 session 核對 |
 
 ### 故障仍會停
 
