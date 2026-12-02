@@ -3,11 +3,10 @@
 # are never touched (AGENTS.md Hard Rule 4). Security updates are switched on
 # in the repository settings and ignore the schedule and limit below.
 #
-# Groups carry minor and patch updates only. Semver-major version updates are
-# not opened (the `ignore` entries below); each major upgrade gets its own
-# issue. `ignore` also filters security updates, so a vulnerability fixed only
-# by a major bump gets no Dependabot PR; handle it from the Dependabot alert as
-# its own issue.
+# Scheduled groups carry minor and patch version updates. The rules below
+# exclude major version updates from the schedule. If an alert requires a
+# coordinated upgrade, handle it through the Dependabot alert workflow as its
+# own issue.
 version: 2
 updates:
   - package-ecosystem: uv
@@ -74,6 +73,10 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # Keep the image on the Python release line used by uv and CI.
+      # See docs/development/workflow/dependency-policy.mdx for coordinated upgrades.
+      - dependency-name: python
+        update-types: ["version-update:semver-minor"]
     commit-message:
       prefix: build
       include: scope

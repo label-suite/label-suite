@@ -33,6 +33,12 @@ dependabot 目前的警示接受風險、不升：它們全在 `development` sco
 Dependabot 不處理 Node 主版本。維護者在目前的 LTS 轉入 Maintenance 時整體評估是否升版；Node 26 的 Maintenance 從 2027-10-20 開始，那之前會開一張評估 issue。
 版本的單一來源是根目錄 `.nvmrc`，見 [技術架構 §技術選型](../architecture.mdx#技術選型)。
 
+## Python 版本線
+
+後端 Docker 映像採用 Python 3.12 版本線。Dependabot 的 Docker 更新允許同系列的修補版本及同標籤的映像摘要更新。
+
+跨版本線升級另開議題，同步調整本機與 CI 使用的 `backend/.python-version`、`backend/Dockerfile` 的 builder 與 runtime 基底，以及 uv 的 `UV_PYTHON` 執行檔路徑。複核後端相依宣告與鎖檔，驗證 Lite 和正式 Compose 的建置、啟動與健康檢查，並通過適用的 CI。需要跨版本線處理的相依警示沿用既有 Dependabot 警示流程。
+
 ## 待決
 
 | # | 問題 | 卡住什麼 | 誰決定 |
@@ -43,6 +49,7 @@ Dependabot 不處理 Node 主版本。維護者在目前的 LTS 轉入 Maintenan
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-02 | Python Docker 映像的自動更新限定在既有版本線，跨線升級另案協調（[§Python 版本線](#python-版本線)） | Docker 群組的 minor 更新原先也適用於 Python 映像 | [#903](https://github.com/label-suite/label-suite/issues/903) |
 | 2026-11-28 | Node 主版本不由 Dependabot 處理，由維護者在 LTS 轉入 Maintenance 時評估（[§Node 主版本](#node-主版本)） | — | [#827](https://github.com/label-suite/label-suite/issues/827)；node-major-upgrade clarification Q4 |
 | 2026-11-16 | 本節從技術架構搬出成獨立文件 | 技術架構 §相依套件的升級邊界 | [#336](https://github.com/label-suite/label-suite/issues/336) |
 | 2026-11-15 | dependabot 的 development scope 警示接受風險、不升 | — | [PR #320](https://github.com/label-suite/label-suite/pull/320) |
