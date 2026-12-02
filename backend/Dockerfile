@@ -34,13 +34,13 @@ ENV PATH=/opt/venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app
 
-# The process never runs as root. /app/data and /app/beat are created here and
-# owned by the app user so that the named volumes mounted there inherit that
-# ownership: SQLite writes its file to /app/data (system-design D3) and the
-# scheduler its beat state to /app/beat (daily-scheduler design D2).
+# The named volumes inherit the app user's ownership from these directories.
+# /app/data holds SQLite, /app/beat holds scheduler state, and /app/uploads is
+# private to the API process.
 RUN groupadd --gid 10001 app \
     && useradd --uid 10001 --gid 10001 --home-dir /home/app --create-home app \
-    && install -d -o app -g app /app/data /app/beat
+    && install -d -o app -g app /app/data /app/beat \
+    && install -d -m 0700 -o app -g app /app/uploads
 
 COPY --from=builder /opt/venv /opt/venv
 

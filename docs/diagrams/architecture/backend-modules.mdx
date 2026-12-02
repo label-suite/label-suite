@@ -1221,6 +1221,7 @@ backend/
 | `openapi.py` | operationId、唯一性檢查、API 文件後處理、版號 | `generate_operation_id`、`assert_unique_operation_ids`、`install_openapi`、`get_app_version` |
 | `log_safety.py` | 把來自請求的值轉成安全的一行 log | `escape_for_log` |
 | `paths.py` | 路徑常數 | `API_V1_PREFIX`（`/api/v1`） |
+| `upload_storage.py` | 共用私有上傳儲存。依用途檢查檔名、位元組數及內容類型。每批有獨立範圍，業務交易失敗時回復該批新寫入的檔案 | `UploadStorage`、`UploadPolicy`、`UploadScope`、`UploadBatch`、`StoredUpload` |
 | `clock.py` | 唯一的「現在的 UTC 時間」入口，純 Python、只用標準庫；回傳帶時區的 UTC `datetime`。後端程式取得現在時間一律經這裡，不直接呼叫 `datetime.now` 或 `time.time`（量經過時間的 `time.perf_counter` 不算）；model 的 `default=`、`onupdate=` 直接指向 `utc_now`（零參數的可呼叫物件）。需要在測試控制時間的類別以建構子參數接 `Clock`，預設 `utc_now`，不替換全域 | `utc_now`、`Clock`（`Callable[[], datetime]` 的別名） |
 | `auth.py` | 取得目前使用者（B12 入口 4）；授權四步的第 1、2 步 | `Principal`、`SystemRole`、`PrincipalLoader`（Protocol）、`get_current_principal`、`AuthenticationRequiredError` |
 | `permissions.py` | 權限鍵白名單：24 個鍵各自的層級（`system`／`task`）、06-02 的所屬段落、是否啟用、固定格與初始值，登錄表唯讀；矩陣的 62 個適用格與初始值只由這裡推出 | `PermissionKey`（`StrEnum`）、`PermissionLayer`、`PermissionSection`、`TaskRole`、`SYSTEM_ROLES`、`TASK_ROLES`、`PermissionSpec`、`PERMISSION_REGISTRY`、`MatrixCell`、`applicable_cells` |
@@ -1238,6 +1239,14 @@ backend/
 :::
 
 `log_safety.py` 與 `paths.py` 不 import `app` 的任何東西，任何模組都能用而不產生循環；`envelope.py` 擁有 correlation id 的 contextvar，所以依賴方向只會是 middleware → envelope。`log_config.py` 只 import `envelope` 與 `config`，`middleware.py`、`errors.py` 與 `celery_app.py` 都能 import 它。
+
+### 共用上傳儲存
+
+業務 service 授權後，以正規的 `UploadScope` 和該用途的 `UploadPolicy` 呼叫 `UploadStorage`。共用層按政策檢查檔名、位元組數及內容，原檔名留作檔案資訊，路徑使用伺服器核發的物件鍵。
+
+`UploadBatch` 在同一個私有檔案系統暫放檔案，以整批原子改名定稿。業務 service 在定稿後提交資料庫引用，確認成功才呼叫 `retain()`，確認失敗才以 `rollback()` 回復該批新檔。提交結果未知時保留檔案，由業務 service 先查明引用狀態。
+
+`Settings.upload_storage_root` 由 `UPLOAD_STORAGE_ROOT` 設定，本機預設為 `./data/uploads`。Lite 與正式 Compose 分別將 API 專用的 `label-suite-uploads` 具名 volume 掛在 `/app/uploads`，使容器重建後仍可讀取既有檔案。只有業務 service 在重新授權後，才能以已確認提交的業務引用呼叫 `open()`。此私有目錄沒有靜態路由，受保護資料在進入共用儲存前由使用方處理。
 
 ### app factory 與 lifespan
 
@@ -1413,6 +1422,7 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 | :--- | :--- | :--- | :--- |
 | `DATABASE_URL` | 資料庫 | 否 | 有設就走 PostgreSQL；接受 `postgresql`、`postgresql+asyncpg`、`postgres`，一律改寫成 `postgresql+asyncpg` |
 | `SQLITE_PATH` | 資料庫 | 否 | 沒設 `DATABASE_URL` 時的 SQLite 檔，預設 `./data/label_suite.db`，解析成絕對路徑 |
+| `UPLOAD_STORAGE_ROOT` | API | 否 | [共用上傳儲存](#共用上傳儲存) 的私有目錄。載入設定時不建立目錄 |
 | `CORS_ALLOWED_ORIGINS` | API | 是 | 逗號分隔；每一個都是 `http(s)://host[:port]`，不能有路徑；含 `*` 就拒絕 |
 | `CORS_ALLOW_CREDENTIALS` | API | 否 | 預設 `true` |
 | `API_DOCS_ENABLED` | API | 否 | 布林，預設 `true`；`false` 時不提供 FastAPI 內建的 `/docs`、`/docs/oauth2-redirect`、`/redoc`、`/openapi.json`。`docker-compose.prod.yml` 的後端明確設為 `false` |
@@ -1941,6 +1951,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-02 | 共用上傳儲存落在 `app/core/`，以私有具名 volume 支援兩種部署，依業務交易結果保留或回復當批檔案（[§共用上傳儲存](#共用上傳儲存)） | — | [#758](https://github.com/label-suite/label-suite/issues/758) |
 | 2026-12-02 | 依 T1 校正 `account` 的 Redis 整合測試路徑（[§app factory 與 lifespan](#app-factory-與-lifespan)） | 整合測試層級根目錄的路徑 | [#887](https://github.com/label-suite/label-suite/issues/887) |
 | 2026-12-01 | `account` 加個人設定（換 Email 與頭像除外）：七個端點與 `ProfileService`、`PasswordChangeService`、`NotificationPreferenceService`、`GoogleLinkService`、`GoogleOidcFlow`（Google 登入與連結共用的流程，流程 cookie 帶用途）、`NotificationPreferenceRepository`、`AccountNotificationPreference`、`User.google_email`；`SessionService.revoke_others` 與 `AccountSessionRepository.revoke_all_except`；router 與 schemas 改成套件；主要情境加改密碼、連結 Google 兩張；基礎建設加 `core/notification_events.py`，OpenAPI 單數化的不規則表加 `preferences`（`getNotificationPreferences`）。改密碼不加 `credential_version`，因為那一次要保留操作者這一台（已落地並依實作校正；[§account](#account)、[§`core/` 各模組](#core-各模組)、[§已知限制](#已知限制)） | §預定模組與資料表歸屬 `account` 列的「model 6 張、01-04 未實作」 | [#867](https://github.com/label-suite/label-suite/issues/867) |
 | 2026-12-01 | 個人設定的現有密碼：開始連結 Google 也要驗現有密碼；改密碼與開始連結共用 `ReauthLimitService`（以登入狀態為範圍、10 次、30 分鐘，沿用登入失敗鎖定的 store、Lua、政策與計數票，鍵前綴 `reauth-limit:v1:`），`TokenKeys` 加第五把用途金鑰 `reauth_limit`（用途標籤 `label-suite/reauth-limit/v1`），同一個 store 實例另放進 `app.state.reauth_attempt_store`；改密碼與完成連結的條件式 `UPDATE` 受影響列數為 0 時丟 `AccountUpdateConflictError`（`409`）。以登入狀態為範圍、不鎖帳號，見規格 01-04（已落地並依實作校正；[§account](#account)、[§`core/` 各模組](#core-各模組)、[§app factory 與 lifespan](#app-factory-與-lifespan)） | 本文同日「`GoogleLinkAuthorizationRequest`（空物件）」與 `errors.py` 的十三個錯誤 | [#867](https://github.com/label-suite/label-suite/issues/867) |

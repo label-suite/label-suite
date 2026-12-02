@@ -80,8 +80,10 @@ services:
       # service, so a container always sends to the real mail service.
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       REDIS_URL: redis://redis:6379
+      UPLOAD_STORAGE_ROOT: /app/uploads
     volumes:
       - label-suite-data:/app/data
+      - label-suite-uploads:/app/uploads
     healthcheck:
       # The slim base image has no curl, so the image's own Python makes the
       # call; urlopen raises on any non-2xx status (system-design D5).
@@ -241,3 +243,5 @@ volumes:
   # The scheduler's beat state only; never shared with the database volume. Losing
   # it means the next start does not catch up a missed trigger time.
   label-suite-beat:
+  # Private upload files used by the API only.
+  label-suite-uploads:
