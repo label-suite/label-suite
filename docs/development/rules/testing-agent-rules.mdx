@@ -25,22 +25,26 @@ updatedAt: '2026-11-30'
 | | |
 | :--- | :--- |
 | **適用路徑** | `backend/tests/**`、`frontend/src/**/*.test.ts(x)`、`e2e/**` |
-| **禁止** | **把用 httpx 打 API 的測試叫成 E2E**；把跨頁旅程寫成元件測試；把純 UI 邏輯拿去 Playwright 測；在三層以外另立第四種名字；測試檔放在與下表不同的位置 |
+| **禁止** | **把用 httpx 打 API 的測試叫成 E2E**；把跨頁旅程寫成元件測試；把純 UI 邏輯拿去 Playwright 測；在三層以外另立第四種名字；測試檔放在規定位置以外 |
 | **正例** | 見下表。名詞只有三個：**unit**、**integration**、**e2e**；`tasks.md`、PR 本文與 commit 訊息都用這三個字 |
 | **例外** | 無。跨層的補充覆蓋允許，但**要寫明哪一層是主責**（見 T3 正例的最後一句） |
 
 | 層 | 工具 | 範圍 | 位置 | 指令 |
 | :--- | :--- | :--- | :--- | :--- |
-| unit | pytest（後端）／Vitest（前端） | 純函式、service、hook、單一元件 | `backend/tests/unit/**`；前端與原始碼同目錄 `*.test.ts(x)` | `uv run pytest`／`pnpm test` |
-| integration | pytest 加 httpx（後端）／Vitest 加 RTL 加 MSW（前端） | 真實路由、認證與授權、真 test DB；前端到網路邊界為止 | `backend/tests/integration/**`；前端同上 | `uv run pytest -m integration`／`pnpm test` |
+| unit | pytest（後端）／Vitest（前端） | 純函式、service、hook、單一元件 | `backend/tests/unit/<module>/`；前端與原始碼同目錄 `*.test.ts(x)` | `uv run pytest`／`pnpm test` |
+| integration | pytest 加 httpx（後端）／Vitest 加 RTL 加 MSW（前端） | 真實路由、認證與授權、真 test DB；前端到網路邊界為止 | `backend/tests/integration/<module>/`；前端同上 | `uv run pytest -m integration`／`pnpm test` |
 | e2e | Playwright | 跨頁、跨角色的使用者旅程，真前後端加真瀏覽器 | 根目錄 `e2e/[module]/[page].spec.ts` | `pnpm exec playwright test` |
+
+後端測試的 `<module>` 對應主責的 `backend/app/modules/<module>/`。共用基礎設施與驗證多模組組裝的測試放在各層根目錄。跨測試層的 fixture 放在 `backend/tests/conftest.py`，整合層共用的 fixture 放在 `backend/tests/integration/conftest.py`，模組專用的 fixture 放在模組測試目錄。資料工廠放在 `backend/tests/factories/`，跨模組的支援函式放在 `backend/tests/support/`。
+
+新測試直接依此放置。既有測試隨目錄遷移歸位，搬移時同步匯入、fixture 範圍及現行文件引用。
 
 生命週期：unit 不碰檔案、網路與資料庫；integration 自己起、自己清（T5）；e2e 用 `e2e/shared/fixtures/` 的各角色 `storageState` 與 seed helper，不在測試裡重新登入（T8）。
 
 :::note{title="T1 的反例與檢查方式" collapsible}
 - **反例**：`e2e/annotation/submit.spec.ts` 裡其實是用 httpx 打 `/api/v1/...`（那是 integration）；用 Playwright 驗一個日期格式化函式
 - **檢查方式**：e2e 的位置由 CI 的 `e2e` job 在跑旅程前先跑 `pnpm --filter e2e test:static`，其中一項要求每個 spec 都在 `e2e/<module>/<page>.spec.ts`（同一支檢查另擋 spec 與共用檔裡的固定時間等待、設定檔以外的主機與埠，以及 `shared/fixtures/` 底下的非 TypeScript 檔）
-- **尚未檢查**：後端與前端測試檔的位置、「這個測試叫的名字對不對」沒有機械檢查，靠審查
+- **審查**：程式審查對照主責模組、同目錄測試與實際搬移的路徑引用，也核對測試名稱是否描述行為。
 :::
 
 ### T2 TDD 與紅燈的原因
@@ -293,7 +297,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 
 | 規範 | 來源 |
 | :--- | :--- |
-| T1 | [architecture.mdx](../architecture.mdx) §測試分層（工具、範圍、位置、三層不重疊）**沿用**；ADR-009、012、034。**「用 Supertest 打 API 叫 integration，不叫 e2e」**來自 scaffold `testing.md` §測試名詞**沿用**（本 repo 換成 httpx）；原始 repo 的位置慣例**部分沿用**：後端 `tests/[module]/test_[file].py` 與 e2e `e2e/[module]/[page].spec.ts` **沿用**；**前端的 `src/[module]/__tests__/[file].test.tsx` 不採用**——本 repo 是與原始碼同目錄，見 [ADR-007 的 D3](../adr/007-testing-strategy.mdx#d3-前端測試與原始碼放同一個目錄) |
+| T1 | [architecture.mdx](../architecture.mdx) §測試分層（工具、範圍、位置、三層不重疊）**沿用**；ADR-009、012、034。**「用 Supertest 打 API 叫 integration，不叫 e2e」**來自 scaffold `testing.md` §測試名詞**沿用**（本 repo 換成 httpx）；原始 repo 的位置慣例**部分沿用**：後端業務測試沿用原始 repo 的模組分組，在本 repo 的 unit 或 integration 層下放 `<module>/`；e2e `e2e/[module]/[page].spec.ts` **沿用**；**前端的 `src/[module]/__tests__/[file].test.tsx` 不採用**——本 repo 是與原始碼同目錄，見 [ADR-007 的 D3](../adr/007-testing-strategy.mdx#d3-前端測試與原始碼放同一個目錄) |
 | T2 | ADR-009 與 [architecture.mdx](../architecture.mdx)（TDD、測試與實作同一個 task）**沿用**；scaffold `testing.md` §TDD 的三步與「**測試紅了先判斷是測試缺陷還是實作缺陷，未確認前不改實作**」**沿用**；「不以測試數量代替驗收行為」是起草工作項的明文，本條照收 |
 | T3 | 起草工作項列的四種自證形式（source includes、regex／AST 片段、簽章、config key 存在），本條照收。**owner layer 的概念取自 `trendlink/trendlink-portal` 的 `.claude/rules/testing-architecture.md`**（每個 Scenario 只有一個主責層，其他層只能寫補充、不能取代），本文件沿用它的**原則**；它的 `testing-ledger.yaml` 採用輕量版、骨架產生器不採用（見下方 trendlink-portal 來源對照）。Scenario ID 前綴與 `scenario-ledger.json` 是本 repo 的對照工具（見[決策紀錄](#決策紀錄)） |
 | T4 | 原始 repo `testing-backend.md` 的「**資料庫測試要用真的 test DB，不 mock ORM 層**」**沿用**；scaffold `integration-test-http.md` **鐵律三「harness 不得比 production 寬鬆」與鐵律四「真 test db、schema 以 migration 建立」沿用**（含「反向與外部替身不在此限」那句例外）；雙資料庫來自 ADR-024 與 [backend-agent-rules.mdx](backend-agent-rules.mdx) B6、B7。**它的 `AUTH_MODE=dev` 測試 token 不採用**，見上表。測試替身邊界檢查與組裝比對：issue [#562](https://github.com/label-suite/label-suite/issues/562)、Epic [#560](https://github.com/label-suite/label-suite/issues/560)；`clarification.md` Q1 至 Q9。不是來自參考來源，而是本 repo 維護者裁定 |
@@ -389,3 +393,4 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 | 2026-11-29 | 測試以 `[NN-NN-S<n>]` 前綴標出完整驗證的驗收標準，主責層由 `scenario-ledger.json` 的 `owner` 記錄，01-01 試跑期間 Vitest 元件測試不標；trendlink-portal 的 `testing-ledger.yaml` 改為採用輕量版，查證版本 `fed7ecd6`（2026-11-29）；Scenario 對照報告只報告、不是 gate（[T3](#t3-測行為不測自己)） | 附錄把 `testing-ledger.yaml` 標為不採用、T3 來源寫「ledger 是工具，要另開可追溯的 Issue」 | [#820](https://github.com/label-suite/label-suite/issues/820)、[#813](https://github.com/label-suite/label-suite/issues/813) |
 | 2026-11-30 | Vitest 只在它是唯一完整驗證該條 Then 的測試時才標 Scenario ID，不再限於 01-01 試跑期間，成為一般規則；夾具頁與元件展示頁上的驗證不算完整驗證；ID 欄推到全部 20 頁；Scenario 對照報告維持只報告，視為定案，日後要擋合併時另開 issue（[T3](#t3-測行為不測自己)） | 沿用 2026-11-29 的試跑期間限定，條文與決策紀錄相互矛盾，且有條目只在 Vitest 完整驗證 | [#820](https://github.com/label-suite/label-suite/issues/820) |
 | 2026-11-30 | 後端 CI 以兩個不啟 Redis 的資料庫 job 加一個獨立 Redis job 執行，coverage 合併三份後端資料（[T4](#t4-integration-的真實邊界)、[T9](#t9-開發前要落實的自動-gate)、[T10](#t10-覆蓋率)） | 兩輪後端測試與兩份後端 coverage | [#726](https://github.com/label-suite/label-suite/issues/726) |
+| 2026-12-02 | [T1](#t1-三層的範圍位置指令與生命週期) 定義後端業務測試按層級和模組放置，共用測試及 fixture 各有固定位置 | 測試層級之下的放置方式未明定 | [#885](https://github.com/label-suite/label-suite/issues/885) |

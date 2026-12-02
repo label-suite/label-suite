@@ -100,13 +100,20 @@ ops：/opsx:archive —— 在合併之前，歸檔改動進同一張 PR
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | `system-analysis.md` | 無 | 需求依據盤點、範圍、業務流程引用、跨模組依賴、需求矛盾、待決問題。明文禁止出現框架、資料表、端點名稱 | `sa` | 無 |
 | 2 | `system-design.md` | 1 | 後端分層 Class Diagram、每個關鍵 Scenario 一張 Sequence Diagram、資料模型異動與 migration 可逆性、權限檢查點 | `sd` | 高 |
-| 3 | `ui-design.md` | 1 | 頁面與路由、元件樹、每塊資料的 operationId 與快取鍵、loading／error／empty／無權限四種狀態、design token 對應 | `ui-ux` | 中 |
+| 3 | `ui-design.md` | 1 | 頁面與路由、元件樹及實際檔案位置、每塊資料的 operationId 與快取鍵、loading／error／empty／無權限四種狀態、design token 對應 | `ui-ux` | 中 |
 | 4 | `api-contract.md` | 2 | 前後端唯一的交接依據：端點、request／response 欄位、錯誤碼、需要的角色、遮蔽欄位與遮蔽後的值 | `sd` | 中 |
 | 5 | `proposal.md` | 1,2,3,4 | 與 `spec-driven` 相同，加上「先讀前四份、不得與之矛盾」與引用的規格編號 | `planner` | 無 |
 | 6 | `clarification.md` | 5 | 品質閘。依 `clarify` skill 的面向檢查前五份，Q 逐一問、P 直接修，決議寫下來交給後續產物 | 主 agent | 低 |
 | 7 | `specs/**/*.md` | 6 | 與 `spec-driven` 相同，加上「Scenario 沿用規格書驗收標準的名稱」「遮蔽時 payload 的樣子」 | `planner` | 無 |
 | 8 | `design.md` | 6 | 與 `spec-driven` 相同，加上「決策要對應到 system-design 或 api-contract 的段落」 | `planner` | 無 |
-| 9 | `tasks.md` | 4,7,8 | 與 `spec-driven` 相同，加上每個 task 標一個負責角色、可平行的放同群組、後端有改動就以契約同步收尾 | `planner` | 中 |
+| 9 | `tasks.md` | 4,7,8 | 與 `spec-driven` 相同，加上每個 task 標一個負責角色，實作 task 同列程式和測試的位置，可平行的放同群組，後端有改動就以契約同步收尾 | `planner` | 中 |
+
+實作的檔案位置從設計追到程式審查。下表列出搬移後的目標位置，逐項對照實作路徑及其文件引用。
+
+| 範例 | 規範 | 規劃產物 | 程式審查 |
+| :--- | :--- | :--- | :--- |
+| 帳號登入 | [T1](../rules/testing-agent-rules.mdx#t1-三層的範圍位置指令與生命週期) | `tasks.md` 在同一個實作 task 列 `backend/app/modules/account/` 下的登入程式，以及 `backend/tests/integration/account/test_account_login.py` | 驗證真實 API 的測試歸 integration 層及 account 模組，搬移後的引用都指向實際檔案 |
+| 個人設定的通知偏好 | [F1](../rules/frontend-agent-rules.mdx#f1-分層與允許的-import) | `ui-design.md` 的元件樹寫明 `frontend/src/features/account-profile/notification-preferences/notification-section.tsx`，`tasks.md` 同列該元件與相鄰的 `notification-section.test.tsx` | 核對元件與測試同組、頁面透過 `account-profile/index.ts` 使用 feature，以及現行文件路徑 |
 
 在 `openspec 1.14.1` 下用這個 schema 開一個空 change，`openspec status` 的輸出是：
 

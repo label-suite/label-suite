@@ -171,7 +171,7 @@ PR 的開法照步驟 6，但時機不同：**實作期間就先開**，不等�
 
 驗證指令照 `openspec/config.yaml` 的 `operations.apply.guidance`：動到 `backend/` 或 `frontend/` 時各有自己的 lint、型別、測試與契約漂移檢查，照那裡寫的指令跑。
 
-**後端還沒有 CI job**（屬 [#506](https://github.com/label-suite/label-suite/issues/506)）。在它合併之前，CI 不跑 `pytest`，所以**實作角色的本機測試輸出是唯一證據**：把輸出貼進 PR 的 Test Plan，不要只寫「通過」。步驟 7 的 job 清單不因此放寬——它要求的是**每一個**既有 job 都綠，不是某個數字。
+後端 CI 的 SQLite 與 PostgreSQL 測試分別由 `backend-sqlite` 與 `backend-postgres` 執行，Redis 專用測試由 `backend-redis` 執行。依 [T9](../../../docs/development/rules/testing-agent-rules.mdx#t9-開發前要落實的自動-gate) 辨認各工作的測試範圍，並在 PR 的 Test Plan 記錄實際執行的指令、結果與對應 CI 工作。
 
 ### clarification 有 Q 項時怎麼停
 

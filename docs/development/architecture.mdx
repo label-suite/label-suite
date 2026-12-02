@@ -33,7 +33,7 @@ tags: [architecture, fastapi, react, adr]
 label-suite/
 ├─ backend/
 │  ├─ app/modules/<module>/       模組內分層：router、service、repository、schemas
-│  ├─ tests/                      pytest：unit 與 integration
+│  ├─ tests/{unit,integration}/   pytest 的兩個層級，各層依業務模組分組
 │  └─ bruno/                      可選的手動工具，不是 pre-PR 關卡
 ├─ frontend/
 │  ├─ src/app/                    router、provider、全站 layout（依 scaffold 的四層）
@@ -53,7 +53,7 @@ label-suite/
 └─ docker-compose.prod.yml        PostgreSQL 全套
 ```
 
-`frontend/src/` 的四層與允許的 import 見 [frontend-agent-rules.mdx 的 F1](rules/frontend-agent-rules.mdx#f1-分層與允許的-import)。
+前端分層、feature 內的流程分組與匯入規則見 [frontend-agent-rules.mdx 的 F1](rules/frontend-agent-rules.mdx#f1-分層與允許的-import)。
 :::
 
 ## 容器視圖（C4 第二層）
@@ -388,12 +388,12 @@ Redis 7 同時當 broker、result backend 與應用快取，用 DB 編號隔開�
 
 | 層 | 工具 | 範圍 | 位置 |
 | :--- | :--- | :--- | :--- |
-| 後端 unit 與 integration | pytest 加 pytest-asyncio 加 httpx | service、router、商業邏輯 | `backend/tests/` |
+| 後端 unit 與 integration | pytest 加 pytest-asyncio 加 httpx | service、router、商業邏輯 | `backend/tests/` 各層按模組放置，見 [T1](rules/testing-agent-rules.mdx#t1-三層的範圍位置指令與生命週期) |
 | 前端元件與 hook | Vitest 加 React Testing Library | 單一元件、hook、角色分派 | 與原始碼同目錄 `*.test.tsx` |
 | 正式全端 E2E | Playwright | 跨頁、跨角色的使用者旅程 | 根目錄 `e2e/[module]/[page].spec.ts` |
 
 :::note{title="TDD、fixture 與 prototype 測試" collapsible}
-- TDD：先寫會失敗的測試，再寫剛好讓它通過的程式，然後重構。agent 同樣適用，OpenSpec 的 `rules.tasks` 要求測試與實作放在同一個 task，不另拆測試 task
+- TDD：先寫會失敗的測試，再寫剛好讓它通過的程式，然後重構。agent 同樣適用，OpenSpec 的 `rules.tasks` 要求在同一個實作 task 列出程式與測試路徑
 - `e2e/shared/fixtures/` 放各角色的 `storageState` 與 seed helper
 - prototype 層的 Playwright 測試不在本 repo：那些測試與 `design/prototype/package.json`、`playwright.config.ts` 留在個人 repo；prototype 在本 repo 只當線框，用 `PrototypeFrame` 嵌進規格書
 - `data-testid` 的共用契約沿用：prototype HTML 標的 `data-testid` 原字串重用在 React 元件與 `e2e/` 裡
