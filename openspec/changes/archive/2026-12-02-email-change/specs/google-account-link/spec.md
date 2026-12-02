@@ -6,7 +6,7 @@
 
 帳號有本地密碼時，`POST /api/v1/google-link-authorizations` SHALL 以 body 的 `currentPassword` 驗證現有密碼，正確才建立連結流程。錯誤或省略 SHALL 回 `400 ACCOUNT_CURRENT_PASSWORD_INVALID`，畫面在欄位下方顯示「現有密碼錯誤」；這一段登入狀態被暫停時 SHALL 回 `429 ACCOUNT_REAUTH_LIMITED`，即使密碼正確也一樣；兩者都不設流程 cookie、停在確認步驟，輸錯次數與改密碼、送出新 Email 三處合計。帳號沒有本地密碼時 MUST NOT 要求現有密碼。
 
-來源：規格 01-04 §連結 Google 帳號 第 2 條、§密碼設定 第 11 條、§換 Email 第 13 條、Q37、Q38、Q45；Scenario「現有密碼正確才前往 Google」（01-04-S93）、「連結前現有密碼錯誤」（S94）、「被擋下時連結 Google 也擋」（S98）；`api-contract.md` §createGoogleLinkAuthorization。
+來源：規格 01-04 §連結 Google 帳號 第 2 條、§密碼設定 第 11 條、§換 Email 第 13 條、Q37、Q38、Q45；Scenario 01-04-S93、S94、S98；`api-contract.md` §createGoogleLinkAuthorization。
 
 #### Scenario: 現有密碼正確才前往 Google
 
