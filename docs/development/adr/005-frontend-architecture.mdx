@@ -288,13 +288,13 @@ tags: [adr, frontend, react, shadcn, design-token]
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-11-28 | 語意色（shadcn 對照層）只來自 `tokens.css`；資料色（`--data-*`，角色色、圖表色）另外來自 `data-palette.css`，不進對照層，原語不讀（[D4](#d4-design-token-寫一層對照)） | D4 的「`tokens.css` 是唯一色值來源」字面 | [#722](https://github.com/label-suite/label-suite/issues/722) 的 clarification Q8 補充決議 |
+| 2026-11-23 | onboarding 選項 A 的其餘五個元件（歡迎面板、onboarding 清單、可重開的說明入口、引導狀態保存、事件追蹤）本期全部不做（[D6](#d6-onboarding-只做空狀態與情境提示)） | 原待決第 1 列：這五個元件算「情境提示」還是「導覽、漸進揭露」，裁定沒有逐項對到來源的元件 | [#514 的留言](https://github.com/label-suite/label-suite/issues/514#issuecomment-7090015171) |
+| 2026-11-20 | 不用 Storybook，改用元件展示頁（[D3](#d3-元件庫用-shadcnui)） | D3 原本寫「Storybook 還沒決定」；個人 repo ADR-016 選的 Storybook | [#503](https://github.com/label-suite/label-suite/issues/503) |
+| 2026-11-20 | 原語只用語意變數、不讀 `tokens.css` 的變數名；為了加 variant 而改 `components/ui/` 是允許的（[D4](#d4-design-token-寫一層對照)） | D4 原本的「shadcn 元件不改寫」與選項 A 的好處「shadcn 元件一行都不改」 | [#505](https://github.com/label-suite/label-suite/issues/505) 的 Q9 裁定，記錄於 [#527](https://github.com/label-suite/label-suite/issues/527) |
 | 2026-11-19 | 前端用 React 19 加 Vite 加 TypeScript strict 的單頁應用（[D1](#d1-前端是-react-加-vite-的單頁應用)） | 個人 repo ADR-004 的 React 18；其餘沿用 | [#105 的留言](https://github.com/label-suite/label-suite/issues/105#issuecomment-6755062393) |
 | 2026-11-19 | 目錄分層採 `pages/` 加 `features/`（[D2](#d2-目錄分層採-pages-加-features)） | 個人 repo ADR-011 的垂直功能切片與 `shared/` 准入規則 | [#105 的留言](https://github.com/label-suite/label-suite/issues/105#issuecomment-6755062393) |
 | 2026-11-19 | 元件庫用 shadcn/ui，元件放 `components/ui/`（[D3](#d3-元件庫用-shadcnui)） | 個人 repo ADR-016 的 `shared/ui/`；Storybook 未決 | [#105 的留言](https://github.com/label-suite/label-suite/issues/105#issuecomment-6755062393) |
 | 2026-11-19 | design token 寫一層對照，`tokens.css` 仍是唯一色值來源（[D4](#d4-design-token-寫一層對照)） | —（被否決的另一個選項：改寫 shadcn 元件去讀別的變數名） | [#109 的留言](https://github.com/label-suite/label-suite/issues/109#issuecomment-6764207805) |
 | 2026-11-19 | 圖示只用 Lucide（[D5](#d5-圖示只用-lucide)） | —（沿用個人 repo ADR-030） | [#451](https://github.com/label-suite/label-suite/issues/451) |
-| 2026-11-20 | 不用 Storybook，改用元件展示頁（[D3](#d3-元件庫用-shadcnui)） | D3 原本寫「Storybook 還沒決定」；個人 repo ADR-016 選的 Storybook | [#503](https://github.com/label-suite/label-suite/issues/503) |
-| 2026-11-20 | 原語只用語意變數、不讀 `tokens.css` 的變數名；為了加 variant 而改 `components/ui/` 是允許的（[D4](#d4-design-token-寫一層對照)） | D4 原本的「shadcn 元件不改寫」與選項 A 的好處「shadcn 元件一行都不改」 | [#505](https://github.com/label-suite/label-suite/issues/505) 的 Q9 裁定，記錄於 [#527](https://github.com/label-suite/label-suite/issues/527) |
 | 2026-11-10 | onboarding 只做空狀態與情境提示，不做導覽與角色導向漸進揭露（[D6](#d6-onboarding-只做空狀態與情境提示)） | 個人 repo ADR-015 的完整策略，改為部分採用 | [#105 的留言](https://github.com/label-suite/label-suite/issues/105#issuecomment-6755062393) |
-| 2026-11-23 | onboarding 選項 A 的其餘五個元件（歡迎面板、onboarding 清單、可重開的說明入口、引導狀態保存、事件追蹤）本期全部不做（[D6](#d6-onboarding-只做空狀態與情境提示)） | 原待決第 1 列：這五個元件算「情境提示」還是「導覽、漸進揭露」，裁定沒有逐項對到來源的元件 | [#514 的留言](https://github.com/label-suite/label-suite/issues/514#issuecomment-7090015171) |
-| 2026-11-28 | 語意色（shadcn 對照層）只來自 `tokens.css`；資料色（`--data-*`，角色色、圖表色）另外來自 `data-palette.css`，不進對照層，原語不讀（[D4](#d4-design-token-寫一層對照)） | D4 的「`tokens.css` 是唯一色值來源」字面 | [#722](https://github.com/label-suite/label-suite/issues/722) 的 clarification Q8 補充決議 |

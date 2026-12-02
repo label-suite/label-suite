@@ -386,12 +386,12 @@ schema 與 config 落地後補測：
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-11-20 | 元件庫的 Storybook 一題關掉：不用 Storybook，改用元件展示頁（現行做法見 [architecture.mdx 的 §前端](../architecture.mdx#前端)） | §待決 第 2 列 | [#503](https://github.com/label-suite/label-suite/issues/503) |
+| 2026-11-19 | 九份產物、兩個停點與授權放在 `/sdd` 的理由改寫進 [ADR-002](../adr/002-development-workflow.mdx)，本文只留做法（[§決議](#決議)、[§三處要特別處理的地方](#三處要特別處理的地方)） | —（理由原本寫在本文） | [#448](https://github.com/label-suite/label-suite/issues/448) |
+| 2026-11-19 | 人工停點只留一個：驗收不再停下來等維護者，`ops` 在合併之前歸檔（[§決議](#決議)） | 同日稍早的兩個停點；停點二 | [#464](https://github.com/label-suite/label-suite/issues/464) |
+| 2026-11-10 | 後端模組內分層 `app/modules/<module>/`、成功回應包一層 envelope、路徑前綴 `/api/v1` | 評估階段「FastAPI 的分層、回應包裝格式尚未定案」 | 維護者裁定，見 [architecture.mdx](../architecture.mdx) |
+| 2026-11-10 | 前端採 React 19、`pages/` 加 `features/`、shadcn/ui 放 `components/ui/`、前端型別與 client 用 Orval；`ui-design` 照常撰寫，不再寫「本次無 UI 變更」 | 評估階段「前端框架與元件庫待決」 | 維護者裁定，見 [architecture.mdx](../architecture.mdx) §前端 |
+| 2026-11-09 | operationId 由 `generate_unique_id_function` 固定成「動詞加資源」 | 評估階段「`generate_unique_id_function` 策略待決」 | [#51](https://github.com/label-suite/label-suite/issues/51) |
 | 2026-11-04 | 採用 fullstack-sdd 的完整九份產物流程，人工關卡收斂成兩個停點（[§決議](#決議)） | 原評估的分階段導入選項與 scaffold 的三個階段停點 | [#47](https://github.com/label-suite/label-suite/issues/47) |
 | 2026-11-04 | schema 名稱 `label-suite-sdd`，並設為 `openspec/config.yaml` 的預設 | 本專案原用的 `spec-driven` | [#51](https://github.com/label-suite/label-suite/issues/51) |
 | 2026-11-04 | 小型 change（文件、工具）保留 `--schema spec-driven` 的逃生門：不帶 `--schema` 走 9 份產物，帶 `--schema spec-driven` 走 4 份 | — | [#51](https://github.com/label-suite/label-suite/issues/51) |
-| 2026-11-10 | 後端模組內分層 `app/modules/<module>/`、成功回應包一層 envelope、路徑前綴 `/api/v1` | 評估階段「FastAPI 的分層、回應包裝格式尚未定案」 | 維護者裁定，見 [architecture.mdx](../architecture.mdx) |
-| 2026-11-09 | operationId 由 `generate_unique_id_function` 固定成「動詞加資源」 | 評估階段「`generate_unique_id_function` 策略待決」 | [#51](https://github.com/label-suite/label-suite/issues/51) |
-| 2026-11-10 | 前端採 React 19、`pages/` 加 `features/`、shadcn/ui 放 `components/ui/`、前端型別與 client 用 Orval；`ui-design` 照常撰寫，不再寫「本次無 UI 變更」 | 評估階段「前端框架與元件庫待決」 | 維護者裁定，見 [architecture.mdx](../architecture.mdx) §前端 |
-| 2026-11-19 | 九份產物、兩個停點與授權放在 `/sdd` 的理由改寫進 [ADR-002](../adr/002-development-workflow.mdx)，本文只留做法（[§決議](#決議)、[§三處要特別處理的地方](#三處要特別處理的地方)） | —（理由原本寫在本文） | [#448](https://github.com/label-suite/label-suite/issues/448) |
-| 2026-11-19 | 人工停點只留一個：驗收不再停下來等維護者，`ops` 在合併之前歸檔（[§決議](#決議)） | 同日稍早的兩個停點；停點二 | [#464](https://github.com/label-suite/label-suite/issues/464) |
-| 2026-11-20 | 元件庫的 Storybook 一題關掉：不用 Storybook，改用元件展示頁（現行做法見 [architecture.mdx 的 §前端](../architecture.mdx#前端)） | §待決 第 2 列 | [#503](https://github.com/label-suite/label-suite/issues/503) |

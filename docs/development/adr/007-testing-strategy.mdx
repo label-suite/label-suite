@@ -244,8 +244,8 @@ tags: [adr, testing, coverage, e2e]
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-11-23 | 測試報告只用各工具的內建報告，放 CI artifact（[D5](#d5-測試報告只用內建報告放-ci-artifact)） | —（原本沒有 ADR 討論過） | [#569 留言](https://github.com/label-suite/label-suite/issues/569#issuecomment-7100091514) |
 | 2026-11-19 | 測試分 unit、integration、e2e 三層，工具與範圍固定（[D1](#d1-三層測試的分工)） | 個人 repo ADR-012 前端只有元件與 e2e 兩層的寫法 | [#453](https://github.com/label-suite/label-suite/issues/453) |
 | 2026-11-19 | 覆蓋率只管不得下降加五項關鍵路徑的 90% 分支覆蓋（[D2](#d2-覆蓋率只管不得下降與關鍵路徑)） | 個人 repo ADR-009 的分層門檻（80%、90%、100%）與整體 80% 硬閘 | [#453](https://github.com/label-suite/label-suite/issues/453) |
 | 2026-11-19 | 前端測試與原始碼放同一個目錄（[D3](#d3-前端測試與原始碼放同一個目錄)） | 原始 repo 的 `src/[module]/__tests__/` | [#453](https://github.com/label-suite/label-suite/issues/453) |
 | 2026-11-19 | 正式 E2E 放根目錄 `e2e/[module]/`（[D4](#d4-正式-e2e-放根目錄)） | 個人 repo ADR-009、011、012 的 `frontend/tests/` | [#453](https://github.com/label-suite/label-suite/issues/453) |
-| 2026-11-23 | 測試報告只用各工具的內建報告，放 CI artifact（[D5](#d5-測試報告只用內建報告放-ci-artifact)） | —（原本沒有 ADR 討論過） | [#569 留言](https://github.com/label-suite/label-suite/issues/569#issuecomment-7100091514) |
