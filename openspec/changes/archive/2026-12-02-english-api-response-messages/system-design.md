@@ -12,7 +12,7 @@
 | `UnhandledExceptionMiddleware`                   | 回應開始前的未處理例外，包括 response schema 驗證失敗，由其委託 `error_response` 組 `500`，依請求原始協商結果取字。                                                   |
 | `ApiResponse[T]`、`ErrorResponse`、`ErrorDetail` | 沿用現有欄位、型別及封裝結構。                                                                                                                                        |
 
-成功標頭由 `http.response.start` 的實際狀態和媒體型別判定。只有帶 JSON 成功外層的 `2xx` 回應套用固定英文，不把成功語系寫回請求狀態。保留錯誤產生時已設定的 `Content-Language`。檔案、串流及 `204` 沿用原有非 envelope 行為，文件資源與其他非 `/api/v1` 路徑不進行協商，且不因語言標頭產生 `406`。
+`ok()` 在請求狀態標記成功外層，原先協商的語系供錯誤外層使用。中介層在 `http.response.start` 同時檢查成功外層標記、實際 HTTP 狀態和媒體型別。帶標記的 `2xx application/json` 回應設定為英文，`204` 與 `205` 除外。其餘回應優先使用自身提供的 `Content-Language`，包含錯誤、檔案與串流。語言協商與 `406` 只作用在 `/api/v1`。
 
 ```mermaid
 classDiagram

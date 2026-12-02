@@ -2,7 +2,7 @@
 
 ## 端點總覽
 
-盤點以 [OpenAPI 的 paths](../../../backend/openapi.json) 為準。正式 `/api/v1` 有 23 個操作，19 個宣告 JSON 成功外層，4 個回 `204`。各操作的請求 schema、成功資料型別、cookie、授權與遮蔽繼續沿用原契約。「本人」指具有對應權限的登入平台成員或系統管理員（含 Seeder 管理員）。
+盤點以 [OpenAPI 的 paths](../../../../backend/openapi.json) 為準。正式 `/api/v1` 有 23 個操作，19 個宣告 JSON 成功外層，4 個回 `204`。各操作的請求 schema、成功資料型別、cookie、授權與遮蔽繼續沿用原契約。「本人」指具有對應權限的登入平台成員或系統管理員（含 Seeder 管理員）。
 
 | Method | Path                                 | operationId                      | 模組（tag） | 角色／條件                                                   | 成功 HTTP／schema                         | 宣告的額外錯誤 HTTP               | 欄位遮蔽                                        |
 | :----- | :----------------------------------- | :------------------------------- | :---------- | :----------------------------------------------------------- | :---------------------------------------- | :-------------------------------- | :---------------------------------------------- |
@@ -30,7 +30,7 @@
 | POST   | `/api/v1/session-refreshes`          | `createSessionRefresh`           | `account`   | 持有 refresh cookie 且帳號啟用者                             | `201 SessionDataResponse`                 | 401、409、422                     | 無依角色遮蔽，只回本人允許的 session 資料       |
 | POST   | `/api/v1/sessions`                   | `createSession`                  | `account`   | 公開，須驗證送來的登入憑證                                   | `201 SessionDataResponse`                 | 401、422、429                     | 無依角色遮蔽，只回本人允許的 session 資料       |
 
-表中每個操作也宣告共用的 `404 NOT_FOUND`、`405 METHOD_NOT_ALLOWED`、`406 NOT_ACCEPTABLE`、`500 INTERNAL_ERROR`。既有額外錯誤的碼、觸發條件與會回傳的操作詳見[錯誤碼常駐清單](../../../docs/diagrams/architecture/error-codes.mdx)。[端點授權常駐清單](../../../docs/diagrams/architecture/endpoint-authorization.mdx)列出角色，上表所有操作均不讀任務、資料集或測試集答案。
+表中每個操作也宣告共用的 `404 NOT_FOUND`、`405 METHOD_NOT_ALLOWED`、`406 NOT_ACCEPTABLE`、`500 INTERNAL_ERROR`。既有額外錯誤的碼、觸發條件與會回傳的操作詳見[錯誤碼常駐清單](../../../../docs/diagrams/architecture/error-codes.mdx)。[端點授權常駐清單](../../../../docs/diagrams/architecture/endpoint-authorization.mdx)列出角色，上表所有操作均不讀任務、資料集或測試集答案。
 
 ## 共用請求
 
@@ -38,7 +38,7 @@
 | :----- | :---------------- | :----- | :--- | :------------------------------------------------------------------------------------ |
 | Header | `Accept-Language` | string | 否   | 支援 `en`、`zh-TW` 及既有語言映射，依權重及標頭順序選擇。不支援或格式錯誤的項目略過。 |
 
-前端 HTTP client 繼續傳送介面語言。其他請求欄位的型別、驗證與必填狀態見 [OpenAPI 各操作](../../../backend/openapi.json)。
+前端 HTTP client 繼續傳送介面語言。其他請求欄位的型別、驗證與必填狀態見 [OpenAPI 各操作](../../../../backend/openapi.json)。
 
 ## 共用回應
 
@@ -51,7 +51,7 @@
 
 - 沒送或送出空白 `Accept-Language`，一般錯誤用英文。選中 `*` 時依 `en`、`zh-TW` 的順序挑未被 `q=0` 拒絕的語系。
 - 中文介面以 `zh-TW` 送出請求，成功外層的訊息仍為 `Success`，一般錯誤外層採用繁中。所有錯誤的 `code` 維持現有值，`422` 的 `errors[].message` 維持英文。
-- 無可接受語言的請求在進入操作之前回 `406`。文件資源、非 `/api/v1` 路徑與 CORS 預檢沿用原有處理。
+- 只有 `/api/v1` 的非預檢請求會在語言協商失敗時回 `406`。文件資源、其他非 `/api/v1` 路徑與 CORS 預檢繞過語言協商。共用錯誤外層在無協商結果時採用英文預設。
 - **BREAKING** 依賴中文成功字面值，或在未指定語言時依賴繁中一般錯誤字面值的 API 呼叫端會收到英文。前端按原方式取成功 `data` 並顯示翻譯後的錯誤。
 - 共用語言規則以英文寫進 OpenAPI 的共用說明，使用原匯出流程同步後端及文件站副本。欄位型別與操作識別字不變。
 
