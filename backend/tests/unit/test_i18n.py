@@ -37,8 +37,8 @@ from app.modules.account.service import (
 
 
 @pytest.mark.parametrize("header", [None, "", "   "])
-def test_missing_accept_language_defaults_to_zh_tw(header: str | None) -> None:
-    assert resolve_locale(header) == "zh-TW"
+def test_missing_accept_language_defaults_to_english(header: str | None) -> None:
+    assert resolve_locale(header) == "en"
 
 
 @pytest.mark.parametrize(
@@ -52,8 +52,8 @@ def test_missing_accept_language_defaults_to_zh_tw(header: str | None) -> None:
         ("en, zh-TW", "en"),
         ("fr, en;q=0.5", "en"),
         ("fr;q=1, de;q=0.9, zh-TW;q=0.1", "zh-TW"),
-        ("fr, *;q=0.1", "zh-TW"),
-        ("*", "zh-TW"),
+        ("fr, *;q=0.1", "en"),
+        ("*", "en"),
         ("zh", "zh-TW"),
         ("zh-Hant", "zh-TW"),
         ("ZH-tw", "zh-TW"),
@@ -68,7 +68,7 @@ def test_resolve_locale_picks_the_highest_q_supported_language(header: str, expe
 
 
 def test_wildcard_skips_an_explicitly_rejected_default() -> None:
-    assert resolve_locale("zh-TW;q=0, *;q=0.5") == "en"
+    assert resolve_locale("en;q=0, *;q=0.5") == "zh-TW"
 
 
 def test_q_zero_rejects_only_that_language() -> None:
@@ -110,8 +110,8 @@ def test_malformed_entry_does_not_hide_a_valid_one() -> None:
 
 
 def test_supported_locales_and_default() -> None:
-    assert SUPPORTED_LOCALES == ("zh-TW", "en")
-    assert DEFAULT_LOCALE == "zh-TW"
+    assert SUPPORTED_LOCALES == ("en", "zh-TW")
+    assert DEFAULT_LOCALE == "en"
 
 
 # --- MessageCatalog -------------------------------------------------------------------
@@ -324,10 +324,10 @@ def test_translate_unknown_key_raises_key_error() -> None:
     [
         ("en", "en"),
         ("zh-TW", "zh-TW"),
-        (None, "zh-TW"),
-        ("fr", "zh-TW"),
-        ("EN", "zh-TW"),
-        (1, "zh-TW"),
+        (None, "en"),
+        ("fr", "en"),
+        ("EN", "en"),
+        (1, "en"),
     ],
 )
 def test_effective_locale_falls_back_to_the_default(locale: object, expected: str) -> None:

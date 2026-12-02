@@ -1,8 +1,7 @@
 """Integration tests for the assembled app: envelopes, correlation IDs, CORS (task 4.3).
 
 Requests go through ``create_app`` with every production middleware and handler;
-the test-only probe router stands in for endpoints that take input. Group 4 has
-no ``LocaleMiddleware`` yet, so every message is the zh-TW fallback (design D5).
+the test-only probe router stands in for endpoints that take input.
 """
 
 import io
@@ -58,7 +57,7 @@ async def test_unknown_path_returns_a_not_found_envelope_with_null_errors(
 
     body = _assert_error_envelope(response, 404, "NOT_FOUND")
     assert body["errors"] is None
-    assert body["message"] == "找不到指定的資源"
+    assert body["message"] == "The requested resource was not found."
 
 
 async def test_unsupported_method_returns_a_method_not_allowed_envelope(
@@ -81,7 +80,7 @@ async def test_missing_body_field_returns_a_422_envelope_with_field_errors(
     response = await client.post(PROBE_PATH, json={})
 
     body = _assert_error_envelope(response, 422, "VALIDATION_FAILED")
-    assert body["message"] == "輸入資料有誤，請檢查標示的欄位"
+    assert body["message"] == "Some fields are invalid. Please check the highlighted fields."
     assert all(set(e) == {"location", "field", "code", "message"} for e in body["errors"])
     missing = [e for e in body["errors"] if e["field"] == "displayName"]
     assert len(missing) == 1
@@ -152,7 +151,7 @@ async def test_valid_body_returns_a_success_envelope(client: httpx.AsyncClient) 
 
     assert response.status_code == 200
     assert response.json()["data"] == {"displayName": "A"}
-    assert response.json()["message"] == "成功"
+    assert response.json()["message"] == "Success"
 
 
 # --- correlation IDs -------------------------------------------------------------------

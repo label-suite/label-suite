@@ -20,7 +20,7 @@ pytestmark = pytest.mark.integration
 
 SESSIONS = "/api/v1/sessions"
 ERROR_KEYS = {"success", "code", "message", "data", "timestamp", "traceId", "errors"}
-INVALID = "帳號或密碼錯誤，請再試一次"
+INVALID = "Invalid email or password"
 
 
 async def _post(client: httpx.AsyncClient, body: object, **kwargs: object) -> httpx.Response:
@@ -169,10 +169,10 @@ async def test_the_failure_is_localised(
     response = await _post(
         client,
         {"email": "nobody@example.com", "password": PLAIN},
-        headers={"Accept-Language": "en"},
+        headers={"Accept-Language": "zh-TW"},
     )
 
-    assert response.json()["message"] == "Invalid email or password"
+    assert response.json()["message"] == "帳號或密碼錯誤，請再試一次"
 
 
 # --- validation --------------------------------------------------------------------------

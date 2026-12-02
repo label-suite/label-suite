@@ -46,7 +46,7 @@ async def _verify(http: httpx.AsyncClient, token: str, **headers: str) -> httpx.
     return await http.post(VERIFICATIONS_PATH, json={"token": token}, headers=headers)
 
 
-def _unusable(response: httpx.Response, message: str = UNUSABLE_ZH) -> None:
+def _unusable(response: httpx.Response, message: str = UNUSABLE_EN) -> None:
     assert response.status_code == 400
     envelope = response.json()
     assert (envelope["code"], envelope["message"], envelope["data"]) == (
@@ -209,9 +209,9 @@ async def test_every_unusable_link_answers_the_same_bytes(
 async def test_the_unusable_message_follows_the_request_language(
     registration_client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    response = await _verify(registration_client, "never-issued", **{"Accept-Language": "en"})
+    response = await _verify(registration_client, "never-issued", **{"Accept-Language": "zh-TW"})
 
-    _unusable(response, UNUSABLE_EN)
+    _unusable(response, UNUSABLE_ZH)
 
 
 async def test_a_link_whose_email_got_an_account_meanwhile_is_unusable(

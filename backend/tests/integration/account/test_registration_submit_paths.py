@@ -229,7 +229,7 @@ async def test_a_refused_queue_answers_503_and_keeps_no_row_on_both_paths(
         assert response.status_code == 503
         envelope = response.json()
         assert envelope["code"] == "ACCOUNT_REGISTRATION_QUEUE_UNAVAILABLE"
-        assert envelope["message"] == "平台暫時沒有回應，請稍後再試。"
+        assert envelope["message"] == "The platform is not responding. Please try again later."
         assert envelope["data"] is None
     assert masked(taken) == masked(fresh)
     assert await registration_rows(account_db) == []

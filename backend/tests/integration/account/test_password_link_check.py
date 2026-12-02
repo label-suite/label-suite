@@ -26,7 +26,7 @@ from tests.support.registration import masked
 
 pytestmark = pytest.mark.integration
 
-UNUSABLE_MESSAGE = "連結無法使用，請重新申請"
+UNUSABLE_MESSAGE = "This link can no longer be used. Please request a new one."
 
 
 def _unusable(response: httpx.Response) -> None:

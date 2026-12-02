@@ -240,7 +240,7 @@ async def test_every_step_three_refusal_is_the_same_response(
     ]
 
     outcomes = {(r.status_code, r.json()["code"], r.json()["message"]) for r in responses}
-    assert outcomes == {(403, "PERMISSION_DENIED", ZH_DENIED)}
+    assert outcomes == {(403, "PERMISSION_DENIED", EN_DENIED)}
 
 
 async def test_permission_denied_is_a_general_code_distinct_from_csrf_failed(

@@ -30,7 +30,10 @@ pytestmark = pytest.mark.integration
 AUTHORIZE = "/api/v1/google-authorization"
 COMPLETE = "/api/v1/google-sessions"
 FLOW_KEY = TokenKeys.derive(SecretStr(TEST_AUTH_SECRET)).oidc_flow
-REJECTED = "無法用這個 Google 帳號登入。需要帳號的話，請聯絡系統管理員邀請你。"
+REJECTED = (
+    "You can't sign in with this Google account. "
+    "If you need an account, ask an administrator to invite you."
+)
 
 
 async def _complete(browser: Browser, google: FakeGoogle, **override: str) -> httpx.Response:

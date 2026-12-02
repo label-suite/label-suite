@@ -68,9 +68,11 @@ async def test_01_04_s01_the_profile_has_exactly_eight_masked_fields(
         registration_client, account_db, email="ms.chen@gmail.com", name="陳小明"
     )
 
-    response = await browser.request("GET", PROFILE)
+    response = await browser.request("GET", PROFILE, headers={"Accept-Language": "zh-TW"})
 
     assert response.status_code == 200
+    assert response.json()["message"] == "Success"
+    assert response.headers["Content-Language"] == "en"
     assert response.json()["data"] == {
         "name": "陳小明",
         "contactInfo": "",

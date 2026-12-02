@@ -207,7 +207,9 @@ async def test_without_mail_every_parseable_submission_gets_409(
 ) -> None:
     """[01-02-S38] Without mail every parseable submission gets 409."""
 
-    response = await client.post(REGISTRATIONS_PATH, json=body)
+    response = await client.post(
+        REGISTRATIONS_PATH, json=body, headers={"Accept-Language": "zh-TW"}
+    )
 
     assert response.status_code == 409
     envelope = response.json()

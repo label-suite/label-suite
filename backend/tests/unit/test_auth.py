@@ -207,7 +207,7 @@ async def test_every_rejection_has_the_same_body_apart_from_time_and_trace() -> 
     assert stripped[0] == {
         "success": False,
         "code": "AUTH_REQUIRED",
-        "message": "請先登入",
+        "message": "Please sign in first.",
         "data": None,
         "errors": None,
     }

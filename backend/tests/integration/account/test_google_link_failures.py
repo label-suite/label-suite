@@ -47,7 +47,7 @@ from tests.support.profile import assert_error, set_user, signed_in
 pytestmark = pytest.mark.integration
 
 EMAIL = "user@example.com"
-FAILED = "沒有連結 Google 帳號，請再試一次"
+FAILED = "Your Google account was not linked. Please try again."
 KEYS = TokenKeys.derive(SecretStr(TEST_AUTH_SECRET))
 T0 = datetime(2026, 12, 1, 8, 0, tzinfo=UTC)
 

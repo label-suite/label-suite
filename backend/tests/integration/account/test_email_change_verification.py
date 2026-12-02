@@ -39,7 +39,7 @@ pytestmark = pytest.mark.integration
 
 EMAIL = "amy@example.com"
 NEW = "new@example.com"
-UNUSABLE = ("ACCOUNT_LINK_UNUSABLE", "連結無法使用，請重新申請")
+UNUSABLE = ("ACCOUNT_LINK_UNUSABLE", "This link can no longer be used. Please request a new one.")
 
 
 async def _pending(

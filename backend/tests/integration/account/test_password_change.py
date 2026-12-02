@@ -97,7 +97,7 @@ async def test_01_04_s39_five_wrong_passwords_answer_the_same_and_never_lock_sig
     ]
 
     assert {(a["code"], a["message"]) for a in answers} == {
-        ("ACCOUNT_CURRENT_PASSWORD_INVALID", "現有密碼錯誤")
+        ("ACCOUNT_CURRENT_PASSWORD_INVALID", "Current password is incorrect")
     }
     assert await _sign_in_code(client, PLAIN) == 201
 

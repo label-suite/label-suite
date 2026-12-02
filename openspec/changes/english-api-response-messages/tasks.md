@@ -2,8 +2,8 @@
 
 ## 1. 共用回應語言
 
-- [ ] 1.1 先在 `backend/tests/unit/test_envelope.py`、`backend/tests/unit/test_i18n.py`、`backend/tests/unit/test_locale_and_unhandled_middleware.py`、`backend/tests/integration/test_localization_and_unhandled.py`、`backend/tests/integration/health/test_health.py` 及 `backend/tests/integration/account/test_profile.py` 驗證新契約。調整 `backend/app/core/envelope.py`、`backend/app/core/i18n.py`、`backend/app/core/middleware.py` 與 `backend/app/core/schemas.py` 的共用實作或說明。用 `uv run pytest` 檢查登入後個人資料與健康檢查成功、缺省／指定語言／萬用／拒絕語言、回應驗證 `500`、`406`、`422`、`204` 及文件路徑；同步 `backend/tests/integration/test_app_assembly.py`、`backend/tests/unit/test_schemas.py` 等沿用舊成功範例的驗證，對旨在測繁中錯誤的案例明示請求語言。[@backend-developer]
-- [ ] 1.2 先更新 `backend/tests/integration/test_export_openapi.py` 的共用說明與匯出契約測試，再在 `backend/app/main.py` 宣告英文 OpenAPI 共用語言說明。重新產生 `backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json` 與 `frontend/src/api/generated/` 產物。用 `pnpm run api:sync` 與契約測試驗證兩份 JSON 一致，並核對 [API 契約的端點總覽](api-contract.md#端點總覽) 中的 23 個操作、19 個成功 schema 和 4 個 `204` 均維持原有型別、狀態與識別字。[@backend-developer]
+- [x] 1.1 先在 `backend/tests/unit/test_envelope.py`、`backend/tests/unit/test_i18n.py`、`backend/tests/unit/test_locale_and_unhandled_middleware.py`、`backend/tests/integration/test_localization_and_unhandled.py`、`backend/tests/integration/health/test_health.py` 及 `backend/tests/integration/account/test_profile.py` 驗證新契約。調整 `backend/app/core/envelope.py`、`backend/app/core/i18n.py`、`backend/app/core/middleware.py` 與 `backend/app/core/schemas.py` 的共用實作或說明。用 `uv run pytest` 檢查登入後個人資料與健康檢查成功、缺省／指定語言／萬用／拒絕語言、回應驗證 `500`、`406`、`422`、`204` 及文件路徑；同步 `backend/tests/integration/test_app_assembly.py`、`backend/tests/unit/test_schemas.py` 等沿用舊成功範例的驗證，對旨在測繁中錯誤的案例明示請求語言。[@backend-developer]
+- [x] 1.2 先更新 `backend/tests/integration/test_export_openapi.py` 的共用說明與匯出契約測試，再在 `backend/app/main.py` 宣告英文 OpenAPI 共用語言說明。重新產生 `backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json` 與 `frontend/src/api/generated/` 產物。用 `pnpm run api:sync` 與契約測試驗證兩份 JSON 一致，並核對 [API 契約的端點總覽](api-contract.md#端點總覽) 中的 23 個操作、19 個成功 schema 和 4 個 `204` 均維持原有型別、狀態與識別字。[@backend-developer]
 
 ## 2. 前端與瀏覽器契約驗證（可平行）
 

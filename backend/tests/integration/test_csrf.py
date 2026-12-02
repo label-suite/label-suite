@@ -65,7 +65,9 @@ async def test_a_signed_in_write_without_the_csrf_header_is_blocked(
     )
 
     _assert_error(response, 403, "CSRF_FAILED")
-    assert response.json()["message"] == "無法確認這個請求，請重新整理頁面後再試"
+    assert response.json()["message"] == (
+        "This request could not be verified. Please reload the page and try again."
+    )
 
 
 async def test_a_csrf_value_from_another_session_is_blocked(client: httpx.AsyncClient) -> None:

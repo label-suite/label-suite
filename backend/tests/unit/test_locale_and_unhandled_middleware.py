@@ -11,10 +11,12 @@ from collections.abc import Awaitable, Callable, MutableMapping
 from typing import Any
 
 import pytest
+from fastapi import FastAPI, Request
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.exc import DBAPIError
+from starlette.responses import JSONResponse
 
-from app.core.envelope import correlation_id_var
+from app.core.envelope import correlation_id_var, ok
 from app.core.i18n import MessageCatalog
 from app.core.log_config import install_trace_id_record_factory, is_error_logged
 from app.core.middleware import LocaleMiddleware, UnhandledExceptionMiddleware
@@ -60,20 +62,46 @@ def _headers(message: Message) -> dict[str, str]:
 # --- LocaleMiddleware ------------------------------------------------------------------
 
 
-async def test_locale_is_stored_in_scope_state_and_content_language_added(
+async def test_success_header_uses_english_while_scope_keeps_the_error_locale(
     catalog: MessageCatalog,
 ) -> None:
     seen: dict[str, Any] = {}
+    app = FastAPI()
+    app.state.message_catalog = catalog
 
     async def inner(scope: Scope, receive: Receive, send: Send) -> None:
         seen.update(scope["state"])
-        await _empty_ok(scope, receive, send)
+        scope["app"] = app
+        body = ok({}, Request(scope)).model_dump(mode="json")
+        await JSONResponse(body)(scope, receive, send)
+
+    scope = _scope("/api/v1/x", [(b"accept-language", b"zh-TW")])
+    sent = await _call(LocaleMiddleware(inner, catalog=catalog), scope)
+
+    assert seen["locale"] == "zh-TW"
+    assert _headers(sent[0])["content-language"] == "en"
+
+
+async def test_json_stream_keeps_its_content_language(catalog: MessageCatalog) -> None:
+    async def inner(scope: Scope, receive: Receive, send: Send) -> None:
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 200,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-language", b"zh-TW"),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": b"[", "more_body": True})
+        await send({"type": "http.response.body", "body": b"]", "more_body": False})
 
     scope = _scope("/api/v1/x", [(b"accept-language", b"en")])
     sent = await _call(LocaleMiddleware(inner, catalog=catalog), scope)
 
-    assert seen["locale"] == "en"
-    assert _headers(sent[0])["content-language"] == "en"
+    assert _headers(sent[0])["content-language"] == "zh-TW"
+    assert [chunk["body"] for chunk in sent[1:]] == [b"[", b"]"]
 
 
 async def test_locale_middleware_ignores_paths_outside_api_v1(catalog: MessageCatalog) -> None:

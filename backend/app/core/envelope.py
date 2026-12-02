@@ -2,10 +2,10 @@
 
 Routers build success envelopes with ``ok``; exception handlers and middlewares
 build error responses with ``error_response``. Both fill in ``timestamp`` (UTC,
-milliseconds, ``Z``), ``traceId`` from the correlation-ID context variable and
-the ``message`` localised to the locale in ``scope["state"]``, falling back to
-zh-TW when the scope has none. Services may read ``current_trace_id`` for
-logging but never build envelopes.
+milliseconds, ``Z``) and ``traceId`` from the correlation-ID context variable.
+Success messages use English. Error messages use the locale in ``scope["state"]``,
+falling back to English. Services may read ``current_trace_id`` for logging but
+never build envelopes.
 
 This module also owns the correlation-ID context variable:
 ``CorrelationIdMiddleware`` writes it and the envelope reads it for ``traceId``.
@@ -29,6 +29,8 @@ if TYPE_CHECKING:
 
 __all__ = [
     "SUCCESS_CODE",
+    "SUCCESS_ENVELOPE_STATE_KEY",
+    "SUCCESS_LOCALE",
     "correlation_id_var",
     "current_correlation_id",
     "current_trace_id",
@@ -38,6 +40,8 @@ __all__ = [
 ]
 
 SUCCESS_CODE = "OK"
+SUCCESS_ENVELOPE_STATE_KEY = "has_success_envelope"
+SUCCESS_LOCALE = "en"
 _SUCCESS_MESSAGE_KEY = "common.ok"
 
 correlation_id_var: ContextVar[str | None] = ContextVar("correlation_id", default=None)
@@ -63,46 +67,40 @@ def _locale(catalog: "MessageCatalog", state: Mapping[str, Any] | None) -> str:
     return catalog.effective_locale((state or {}).get("locale"))
 
 
-def success[T](
-    data: T,
-    *,
-    catalog: "MessageCatalog",
-    state: Mapping[str, Any] | None,
-    message_key: str = _SUCCESS_MESSAGE_KEY,
-) -> ApiResponse[T]:
-    """Build a success envelope around ``data``.
+def success[T](data: T, *, catalog: "MessageCatalog") -> ApiResponse[T]:
+    """Build a success envelope around ``data`` with a fixed English message.
 
     Args:
         data: The endpoint payload.
         catalog: The loaded message catalog.
-        state: The request's ``scope["state"]``; its ``locale`` picks the
-            message language, zh-TW when absent.
-        message_key: Catalog key of the message; ``common.ok`` by default.
 
     Returns:
         The envelope with ``success`` true and ``code`` ``OK``.
 
     Raises:
-        KeyError: When ``message_key`` is not in the catalog.
+        KeyError: When the English success message is missing from the catalog.
     """
     return ApiResponse(
         success=True,
         code=SUCCESS_CODE,
-        message=catalog.translate(message_key, _locale(catalog, state)),
+        message=catalog.translate(_SUCCESS_MESSAGE_KEY, SUCCESS_LOCALE),
         data=data,
         timestamp=utc_now(),
         trace_id=current_trace_id(),
     )
 
 
-def ok[T](data: T, request: Request, message_key: str = _SUCCESS_MESSAGE_KEY) -> ApiResponse[T]:
+def ok[T](data: T, request: Request) -> ApiResponse[T]:
     """Build a success envelope for ``request``; the form routers use.
 
     Reads the catalog from ``request.app.state.message_catalog`` (set by
-    ``create_app``) and the locale from the request scope. See ``success``.
+    ``create_app``). Marks the envelope so the locale middleware can label
+    the success after response validation.
     """
     catalog: MessageCatalog = request.app.state.message_catalog
-    return success(data, catalog=catalog, state=request.scope.get("state"), message_key=message_key)
+    envelope = success(data, catalog=catalog)
+    request.scope.setdefault("state", {})[SUCCESS_ENVELOPE_STATE_KEY] = True
+    return envelope
 
 
 def error_response(
@@ -129,7 +127,7 @@ def error_response(
         message_key: Catalog key of the localised message.
         catalog: The loaded message catalog.
         state: The request's ``scope["state"]``; its ``locale`` picks the
-            message language, zh-TW when absent or unsupported.
+            message language, English when absent or unsupported.
         errors: Field-level details, only for ``422``.
         params: Named values for the message template; they reach the client,
             so never pass internal identifiers.

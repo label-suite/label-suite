@@ -102,13 +102,15 @@ async def test_health_response_keys_are_camel_case(client: httpx.AsyncClient) ->
     assert not [key for key in _keys_at_every_level(body) if "_" in key]
 
 
-@pytest.mark.parametrize(("accept_language", "message"), [("en", "Success"), ("zh-TW", "成功")])
-async def test_health_message_follows_the_language_preference(
-    client: httpx.AsyncClient, accept_language: str, message: str
+@pytest.mark.parametrize("accept_language", ["en", "zh-TW"])
+async def test_health_success_message_and_content_language_are_always_english(
+    client: httpx.AsyncClient, accept_language: str
 ) -> None:
     response = await client.get(HEALTH_PATH, headers={"Accept-Language": accept_language})
 
-    assert response.json()["message"] == message
+    assert response.status_code == 200
+    assert response.json()["message"] == "Success"
+    assert response.headers["Content-Language"] == "en"
 
 
 async def test_health_needs_no_credentials(client: httpx.AsyncClient) -> None:
