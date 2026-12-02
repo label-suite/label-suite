@@ -16,6 +16,12 @@
     "save": "儲存",
     "saved": "儲存成功",
     "savedDesc": "個人資料已更新",
+    "avatar": {
+      "upload": "上傳大頭照",
+      "remove": "移除頭像",
+      "hint": "JPG, PNG 或 WebP，上限 5 MB",
+      "invalid": "檔案格式或大小不符：請選擇 JPG、PNG 或 WebP，且不超過 5 MB"
+    },
     "error": {
       "nameRequired": "姓名為必填欄位",
       "nameTooLong": "姓名最多 100 字",

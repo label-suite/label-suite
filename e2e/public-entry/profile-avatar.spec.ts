@@ -1,34 +1,8 @@
-import { crc32, deflateSync } from "node:zlib";
-
+import { avatarPng } from "../shared/avatar-image.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 
 const AVATAR_PATH = "/api/v1/current-profile-avatar";
 const MIB = 1024 * 1024;
-
-/** Encode the length and CRC surrounding a PNG chunk's type and data. */
-function chunk(type: string, data: Buffer): Buffer {
-  const result = Buffer.alloc(12 + data.length);
-  result.writeUInt32BE(data.length);
-  result.write(type, 4, 4, "ascii");
-  data.copy(result, 8);
-  result.writeUInt32BE(crc32(result.subarray(4, 8 + data.length)), 8 + data.length);
-  return result;
-}
-
-/** A 1 × 1 grayscale PNG, padded inside the file with a private ancillary chunk. */
-function png(size: number): Buffer {
-  const dimensions = Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 0, 0, 0]);
-  const start = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", dimensions)]);
-  const end = Buffer.concat([
-    chunk("IDAT", deflateSync(Buffer.from([0, 127]))),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
-  return Buffer.concat([
-    start,
-    chunk("paDd", Buffer.alloc(size - start.length - end.length - 12)),
-    end,
-  ]);
-}
 
 // Traces of this authenticated HTTP journey would contain credentials and cookies.
 test.use({ trace: "off" });
@@ -60,7 +34,7 @@ test("the public avatar endpoint accepts 5 MiB, preserves the PNG, and enforces 
     });
   }
 
-  const original = png(5 * MIB);
+  const original = avatarPng(1, 5 * MIB);
   const saved = await upload(original);
   expect(saved.status()).toBe(200);
   const body: unknown = await saved.json();
@@ -88,7 +62,7 @@ test("the public avatar endpoint accepts 5 MiB, preserves the PNG, and enforces 
   expect(bytes.length).toBe(5_242_880);
   expect(bytes.equals(original), "downloaded bytes match the uploaded PNG").toBe(true);
 
-  const invalidFile = await upload(png(5 * MIB + 1));
+  const invalidFile = await upload(avatarPng(1, 5 * MIB + 1));
   expect(invalidFile.status()).toBe(422);
   expect(await invalidFile.json()).toMatchObject({ code: "VALIDATION_FAILED" });
 

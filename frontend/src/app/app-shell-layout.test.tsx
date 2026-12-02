@@ -17,6 +17,7 @@ import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { SessionUserData } from "@/api/generated/label-suite.schemas";
+import { getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
 import { TaskRoleSourceProvider, type TaskRoleSourceState } from "@/features/app-shell";
 import { errorBody } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
@@ -135,6 +136,49 @@ describe("one session query per page load (auth-guard 「兩種路由共用同�
 });
 
 describe("the dashboard in the shell (spec dashboard; auth-guard Migration)", () => {
+  it("cancels a pending private avatar and drops its cache when the account changes", async () => {
+    const client = createQueryClient();
+    const version = "a".repeat(64);
+    account = { ...SPEC_MEMBER, avatarUrl: "/api/v1/current-profile-avatar?v=" + version };
+    let received: AbortSignal | undefined;
+    let release = () => {};
+    const barrier = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get("*/api/v1/current-profile-avatar", async ({ request }) => {
+        received = request.signal;
+        await barrier;
+        return new HttpResponse(Uint8Array.of(1), { headers: { "Content-Type": "image/png" } });
+      }),
+    );
+    try {
+      openAt(LANDING, client);
+      await waitFor(() => {
+        expect(received).toBeDefined();
+      });
+      account = SAMPLE_ADMIN;
+      act(() => {
+        client.setQueryData(getGetCurrentSessionQueryKey(), {
+          kind: "signedIn",
+          user: SAMPLE_ADMIN,
+        });
+      });
+      await waitFor(() => {
+        expect(received?.aborted).toBe(true);
+      });
+      release();
+      expect(
+        client
+          .getQueryCache()
+          .getAll()
+          .some((q) => q.queryKey.includes(version)),
+      ).toBe(false);
+      expect(screen.getByRole("link", { name: "前往個人設定" }).querySelector("img")).toBeNull();
+    } finally {
+      release();
+    }
+  });
   it("沒有任務角色的人拿到行動入口: the page has no identity or sign-out, the sidebar has both", async () => {
     await openLanding();
 

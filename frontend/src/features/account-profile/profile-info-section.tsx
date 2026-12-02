@@ -14,7 +14,8 @@ import { PendingEmailChangeNotice } from "./email-change/pending-email-change-no
 import { ProfileSectionCard } from "./profile-section-card";
 import { SubmitButton } from "./submit-button";
 import type { EmailChangeController } from "./email-change/use-email-change";
-import { useProfileInfoForm } from "./use-profile-info-form";
+import { useProfileInfoForm, type ProfileInfoForm } from "./use-profile-info-form";
+import { useSavedAvatar } from "./use-saved-avatar";
 
 /** Props of {@link ProfileInfoSection}. */
 export interface ProfileInfoSectionProps {
@@ -57,6 +58,28 @@ function EmailField({ profile, emailChange }: EmailFieldProps) {
   );
 }
 
+function AvatarEditor({
+  account,
+  form,
+  avatarUrl,
+}: {
+  account: AccountName;
+  form: ProfileInfoForm;
+  avatarUrl: ProfileData["avatarUrl"];
+}) {
+  const saved = useSavedAvatar(account.id, form.avatar === undefined ? avatarUrl : null);
+  return (
+    <AvatarSlot
+      account={account}
+      image={form.avatar === undefined ? saved : (form.avatar ?? undefined)}
+      removable={form.avatar === undefined ? Boolean(avatarUrl) : form.avatar !== null}
+      disabled={form.submitting}
+      invalid={form.invalidAvatar}
+      onChange={form.changeAvatar}
+    />
+  );
+}
+
 /**
  * The profile section (ui-design.md §元件樹 ProfileInfoSection): the avatar
  * position, the required name, the contact with its live count, the masked
@@ -71,15 +94,16 @@ export function ProfileInfoSection({
   emailChange,
 }: ProfileInfoSectionProps) {
   const { t } = useTranslation("profile");
-  const form = useProfileInfoForm(profile, notify);
+  const form = useProfileInfoForm(profile, account, notify);
   const ids = { name: useId(), contact: useId(), hint: useId(), count: useId(), alert: useId() };
-  const nameError = form.errors.name === undefined ? undefined : t(form.errors.name);
-  const contactError = form.errors.contact === undefined ? undefined : t(form.errors.contact);
+  const nameError = form.errors.name === undefined ? form.serverErrors.name : t(form.errors.name);
+  const contactError =
+    form.errors.contact === undefined ? form.serverErrors.contact : t(form.errors.contact);
 
   return (
     <ProfileSectionCard id="profile-section" title={t("info.title")} description={t("info.desc")}>
       <form noValidate onSubmit={form.submit} className="flex flex-col gap-(--space-md)">
-        <AvatarSlot account={account} />
+        <AvatarEditor account={account} form={form} avatarUrl={profile.avatarUrl} />
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={ids.name}>
             {t("info.name")}
@@ -135,7 +159,9 @@ export function ProfileInfoSection({
           message={form.unavailable ? t("error.unavailable") : undefined}
         />
         <div className="flex flex-col md:flex-row md:justify-end">
-          <SubmitButton submitting={form.submitting}>{t("info.save")}</SubmitButton>
+          <SubmitButton submitting={form.submitting} disabled={form.invalidAvatar}>
+            {t("info.save")}
+          </SubmitButton>
         </div>
       </form>
     </ProfileSectionCard>

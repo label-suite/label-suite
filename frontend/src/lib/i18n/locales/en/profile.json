@@ -16,6 +16,12 @@
     "save": "Save",
     "saved": "Saved",
     "savedDesc": "Profile updated successfully",
+    "avatar": {
+      "upload": "Upload avatar",
+      "remove": "Remove photo",
+      "hint": "JPG, PNG, or WebP — max 5 MB",
+      "invalid": "Invalid file: choose a JPG, PNG or WebP up to 5 MB"
+    },
     "error": {
       "nameRequired": "Name is required",
       "nameTooLong": "Name must be 100 characters or fewer",

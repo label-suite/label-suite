@@ -1,4 +1,5 @@
-import { useCallback, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Outlet, useLocation, useMatches, useNavigate } from "react-router-dom";
 
 import { AppShell } from "@/components/app-shell/app-shell";
@@ -18,6 +19,7 @@ import {
   type SidebarNavModel,
 } from "@/features/app-shell";
 import { useSessionState, useSignOut } from "@/features/auth";
+import { avatarOwnerKey, useSavedAvatar } from "@/features/account-profile";
 import { DASHBOARD_HREF, PROFILE_HREF } from "@/lib/route-paths";
 
 import { useSessionCheckOnArrival } from "./session-check";
@@ -88,6 +90,18 @@ export function AppShellLayout() {
   useShortcutOverviewKey(viewport, openShortcuts);
 
   const signedInUser = session.data?.kind === "signedIn" ? session.data.user : null;
+  const owner = signedInUser?.id;
+  const client = useQueryClient();
+  const avatar = useSavedAvatar(
+    owner,
+    viewport === "desktop" && !collapsed ? signedInUser?.avatarUrl : null,
+  );
+  useEffect(
+    () => () => {
+      if (owner) client.removeQueries({ queryKey: avatarOwnerKey(owner) });
+    },
+    [client, owner],
+  );
   const tabs = useWorkspaceTabs(signedInUser?.id ?? null, viewport, closeShortcuts);
   const model = buildSidebarNav({
     systemRole: signedInUser?.role ?? "user",
@@ -111,6 +125,7 @@ export function AppShellLayout() {
       onNavClick={onNavClick}
       brandHref={DASHBOARD_HREF}
       profileHref={PROFILE_HREF}
+      avatar={avatar}
       user={{
         name: signedInUser.name,
         email: signedInUser.email,
@@ -126,7 +141,7 @@ export function AppShellLayout() {
       onNoticeDismiss={dismissToast}
     >
       {/* Not drawn while the tabs and the URL are out of step (design D3). */}
-      {tabs.showPage ? <Outlet /> : null}
+      {tabs.showPage ? <Outlet key={signedInUser.id} /> : null}
     </AppShell>
   );
 }

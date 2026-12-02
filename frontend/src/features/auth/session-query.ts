@@ -76,7 +76,17 @@ async function fetchSessionState(signal: AbortSignal): Promise<SessionState> {
 export function sessionQueryOptions() {
   return {
     queryKey: sessionQueryKey,
-    queryFn: ({ signal }: { signal: AbortSignal }) => fetchSessionState(signal),
+    queryFn: async ({ signal, client }: { signal: AbortSignal; client: QueryClient }) => {
+      const next = await fetchSessionState(signal);
+      const previous = client.getQueryData<SessionState>(sessionQueryKey);
+      if (
+        previous?.kind === "signedIn" &&
+        (next.kind === "signedOut" || next.user.id !== previous.user.id)
+      ) {
+        removeQueriesOtherThanSession(client);
+      }
+      return next;
+    },
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
   };

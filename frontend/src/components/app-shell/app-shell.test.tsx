@@ -152,6 +152,16 @@ function mainNav(name = "主導覽"): HTMLElement {
   return screen.getByRole("navigation", { name });
 }
 
+it("displays the saved Blob only in the expanded desktop summary", () => {
+  const avatar = new Blob(["image"], { type: "image/jpeg" });
+  const { rerender } = render(<ShellHarness avatar={avatar} />);
+  const link = screen.getByRole("link", { name: "前往個人設定" });
+  expect(link.querySelector("img")?.src).toMatch(/^blob:/);
+  rerender(<ShellHarness viewport="mobile" avatar={avatar} />);
+  expect(screen.queryByRole("link", { name: "前往個人設定" })).toBeNull();
+  expect(document.querySelector("header img[src^='blob:']")).toBeNull();
+});
+
 /** The main navigation's top-level links and buttons, in order. */
 function navControls(name = "主導覽"): HTMLElement[] {
   return Array.from(mainNav(name).querySelectorAll<HTMLElement>("a, button")).filter(

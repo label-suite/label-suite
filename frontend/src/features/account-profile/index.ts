@@ -11,3 +11,4 @@ export { ProfileSections, type ProfileSectionsProps } from "./profile-sections";
 export { ProfileSkeleton } from "./profile-skeleton";
 export { useEmailChange, type EmailChangeController } from "./email-change/use-email-change";
 export { useProfileData, type PreferencesState, type ProfileDataState } from "./use-profile-data";
+export { avatarOwnerKey, useSavedAvatar } from "./use-saved-avatar";

@@ -38,6 +38,8 @@ export interface AppShellProps {
   profileHref: string;
   /** The signed-in person as the user area shows them. */
   user: ShellUser;
+  /** Saved image bytes for the visible desktop user link. */
+  avatar?: Blob;
   /** The shortcut groups usable on the current page. */
   shortcutGroups: readonly ShellShortcutGroup[];
   /** The shortcut overview is open. */
@@ -60,6 +62,8 @@ export interface AppShellProps {
 
 /** Props of {@link SidebarFooter}. */
 interface SidebarFooterProps {
+  /** The signed-in user's saved avatar when visible. */
+  avatar?: Blob;
   /** The desktop sidebar is collapsed. */
   collapsed: boolean;
   /** The sidebar's id, which the collapse control names. */
@@ -90,6 +94,7 @@ function SidebarFooter(props: SidebarFooterProps) {
       <div className="flex flex-col gap-(--space-md) border-t border-border pt-(--space-lg)">
         <UtilityRow collapsed={props.collapsed} onOpenShortcuts={props.onOpenShortcuts} />
         <UserSummary
+          avatar={props.avatar}
           user={props.user}
           profileHref={props.profileHref}
           collapsed={props.collapsed}
@@ -170,6 +175,7 @@ export function AppShell(props: AppShellProps) {
         />
         {desktop ? (
           <SidebarFooter
+            avatar={props.avatar}
             collapsed={isCollapsed}
             sidebarId={sidebarId}
             onToggleCollapsed={onToggleCollapsed}

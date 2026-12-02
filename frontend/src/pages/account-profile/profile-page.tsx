@@ -1,11 +1,14 @@
 import { CircleAlert } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { showToast } from "@/features/app-shell";
-import { useSessionState } from "@/features/auth";
+import { useSessionState, type SessionState } from "@/features/auth";
+import { getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
+import type { ProfileData } from "@/api/generated/label-suite.schemas";
 import {
   EmailChangeView,
   EmailSentView,
@@ -33,11 +36,27 @@ export function ProfilePage() {
   const { t } = useTranslation("profile");
   const state = useProfileData();
   const session = useSessionState();
+  const client = useQueryClient();
   const emailChange = useEmailChange(
     state.status === "ready" ? state.profile : undefined,
     showToast,
   );
-  const account = session.data?.kind === "signedIn" ? session.data.user : { name: "", email: "" };
+  const user = session.data?.kind === "signedIn" ? session.data.user : undefined;
+  const key = getGetCurrentSessionQueryKey();
+  const account = user && {
+    ...user,
+    isCurrent: () => {
+      const latest = client.getQueryData<SessionState>(key);
+      return latest?.kind === "signedIn" && latest.user.id === user.id;
+    },
+    updateSession: ({ name, avatarUrl }: ProfileData) => {
+      client.setQueryData<SessionState>(key, (latest) =>
+        latest?.kind === "signedIn" && latest.user.id === user.id
+          ? { ...latest, user: { ...latest.user, name, avatarUrl } }
+          : latest,
+      );
+    },
+  };
   const documentTitle = t("documentTitle", { ns: "common", page: t("title") });
 
   useEffect(() => {
@@ -59,8 +78,9 @@ export function ProfilePage() {
           </AlertDescription>
         </Alert>
       ) : null}
-      {state.status === "ready" && emailChange.view === "profile" ? (
+      {state.status === "ready" && account && emailChange.view === "profile" ? (
         <ProfileSections
+          key={account.id}
           profile={state.profile}
           account={account}
           preferences={state.preferences}

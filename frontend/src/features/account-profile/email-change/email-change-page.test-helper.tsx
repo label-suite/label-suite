@@ -37,7 +37,13 @@ export function EmailChangeTestPage({ onNotice }: EmailChangeTestPageProps) {
   return (
     <ProfileInfoSection
       profile={data}
-      account={{ name: data.name, email: "" }}
+      account={{
+        id: "member",
+        name: data.name,
+        email: "",
+        isCurrent: () => true,
+        updateSession: () => undefined,
+      }}
       notify={notify}
       emailChange={emailChange}
     />

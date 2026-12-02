@@ -8,14 +8,15 @@
  * only drives the screen states, never the authorisation itself.
  */
 import type { QueryClient } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   getGetAuthOptionsQueryKey,
   getGetCurrentProfileQueryKey,
+  getGetCurrentSessionQueryKey,
 } from "@/api/generated/label-suite";
 import type { SessionUserData } from "@/api/generated/label-suite.schemas";
 import { clearWorkspaceTabs, dismissToast } from "@/features/app-shell";
@@ -69,6 +70,103 @@ const SEEDER_ADMIN: SessionUserData = {
 let router: AppRouter | undefined;
 /** Unmounts the page the last openAt rendered. */
 let unmountPage: () => void = () => undefined;
+
+describe("private avatar account ownership", () => {
+  it("shares one download but releases only the profile's URL when leaving the page", async () => {
+    const avatarUrl = "/api/v1/current-profile-avatar?v=" + "a".repeat(64);
+    let reads = 0;
+    server.use(
+      signedInHandler({ ...SPEC_MEMBER, avatarUrl }),
+      profileHandler({ ...SPEC_PROFILE, avatarUrl }),
+      http.get(CURRENT_PROFILE_URL + "-avatar", () => {
+        reads++;
+        return new HttpResponse(Uint8Array.of(1), { headers: { "Content-Type": "image/png" } });
+      }),
+    );
+    const revoke = vi.spyOn(URL, "revokeObjectURL");
+    try {
+      const opened = openAt(PROFILE_PATH);
+      const profile = await screen.findByTestId("avatar-preview");
+      const sidebar = screen.getByRole("link", { name: "前往個人設定" });
+      await waitFor(() => {
+        expect(profile.querySelector("img")?.src).toMatch(/^blob:/);
+      });
+      const profileUrl = profile.querySelector("img")?.src;
+      const sideUrl = sidebar.querySelector("img")?.src;
+      expect(sideUrl).toMatch(/^blob:/);
+      expect(profileUrl).not.toBe(sideUrl);
+      expect(reads).toBe(1);
+      await act(async () => {
+        await opened.navigate("/dashboard/dashboard");
+      });
+      await waitFor(() => {
+        expect(revoke).toHaveBeenCalledWith(profileUrl);
+      });
+      expect(sidebar.querySelector("img")?.src).toBe(sideUrl);
+      expect(revoke).not.toHaveBeenCalledWith(sideUrl);
+    } finally {
+      revoke.mockRestore();
+    }
+  });
+
+  it("reads the new account's profile when a session recheck observes a different user", async () => {
+    const client = createQueryClient();
+    openAt(PROFILE_PATH, client);
+    await screen.findByDisplayValue(SPEC_PROFILE.name);
+    const b = { ...SPEC_PROFILE, name: "New member", contactInfo: "New contact" };
+    server.use(signedInHandler(SAMPLE_ADMIN), profileHandler(b));
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
+    });
+    expect(await screen.findByDisplayValue(b.name)).toBeInTheDocument();
+    expect(screen.queryByDisplayValue(SPEC_PROFILE.name)).toBeNull();
+    expect(client.getQueryData(getGetCurrentProfileQueryKey())).toMatchObject({ data: b });
+  });
+
+  it.each(["success", "failure"])(
+    "ignores an old account's delayed %s after the new session and profile are cached",
+    async (outcome) => {
+      let release = () => {};
+      const barrier = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let entered = false;
+      server.use(
+        http.patch(CURRENT_PROFILE_URL, async () => {
+          entered = true;
+          await barrier;
+          return outcome === "success"
+            ? HttpResponse.json(profileBody({ ...SPEC_PROFILE, name: "Late A" }))
+            : HttpResponse.error();
+        }),
+      );
+      const client = createQueryClient();
+      openAt(PROFILE_PATH, client);
+      const region = await screen.findByRole("region", { name: "個人資料" });
+      await userEvent.click(within(region).getByRole("button", { name: "儲存" }));
+      await waitFor(() => {
+        expect(entered).toBe(true);
+      });
+      const b = { ...SPEC_PROFILE, name: SAMPLE_ADMIN.name };
+      const session = { kind: "signedIn", user: SAMPLE_ADMIN };
+      const { traceId, timestamp } = profileBody(b);
+      const response = { data: b, meta: { traceId, timestamp } };
+      server.use(signedInHandler(SAMPLE_ADMIN), profileHandler(b));
+      await act(async () => {
+        client.setQueryData(getGetCurrentSessionQueryKey(), session);
+        client.setQueryData(getGetCurrentProfileQueryKey(), response);
+        release();
+        await delay(10);
+      });
+      expect(client.getQueryData(getGetCurrentProfileQueryKey())).toEqual(response);
+      expect(client.getQueryData(getGetCurrentSessionQueryKey())).toEqual(session);
+      expect(screen.queryByText("儲存成功")).toBeNull();
+      expect(screen.queryByText(UNAVAILABLE)).toBeNull();
+      expect(screen.queryByDisplayValue("Late A")).toBeNull();
+      expect(screen.getByDisplayValue(b.name)).toBeInTheDocument();
+    },
+  );
+});
 
 /** Opens `path` in a fresh browser tab with a fresh cache, through the real router. */
 function openAt(path: string, client: QueryClient = createQueryClient()): AppRouter {
