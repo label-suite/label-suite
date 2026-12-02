@@ -1242,9 +1242,11 @@ backend/
 
 ### 共用上傳儲存
 
-業務 service 授權後，以受信任的範圍和該用途的 `UploadPolicy` 交給 `UploadStorage`。原檔名只作為檔案資訊，儲存位置由伺服器核發。每批在同一個私有檔案系統暫放及定稿，業務 service 確認資料庫提交後保留新檔。若操作確定失敗，只回復該批建立的檔案。
+業務 service 授權後，以正規的 `UploadScope` 和該用途的 `UploadPolicy` 呼叫 `UploadStorage`。共用層按政策檢查檔名、位元組數及內容，原檔名留作檔案資訊，路徑使用伺服器核發的物件鍵。
 
-`Settings.upload_storage_root` 由 `UPLOAD_STORAGE_ROOT` 設定，本機預設為 `./data/uploads`。Lite 與正式 Compose 都將 API 專用具名 volume 掛在 `/app/uploads`，使容器重建後仍可讀取既有檔案。讀取時由業務 service 重新檢查權限。此私有目錄沒有靜態路由，受保護資料在進入共用儲存前由使用方處理。
+`UploadBatch` 在同一個私有檔案系統暫放檔案，以整批原子改名定稿。業務 service 在定稿後提交資料庫引用，確認成功才呼叫 `retain()`，確認失敗才以 `rollback()` 回復該批新檔。提交結果未知時保留檔案，由業務 service 先查明引用狀態。
+
+`Settings.upload_storage_root` 由 `UPLOAD_STORAGE_ROOT` 設定，本機預設為 `./data/uploads`。Lite 與正式 Compose 分別將 API 專用的 `label-suite-uploads` 具名 volume 掛在 `/app/uploads`，使容器重建後仍可讀取既有檔案。只有業務 service 在重新授權後，才能以已確認提交的業務引用呼叫 `open()`。此私有目錄沒有靜態路由，受保護資料在進入共用儲存前由使用方處理。
 
 ### app factory 與 lifespan
 
@@ -1420,6 +1422,7 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 | :--- | :--- | :--- | :--- |
 | `DATABASE_URL` | 資料庫 | 否 | 有設就走 PostgreSQL；接受 `postgresql`、`postgresql+asyncpg`、`postgres`，一律改寫成 `postgresql+asyncpg` |
 | `SQLITE_PATH` | 資料庫 | 否 | 沒設 `DATABASE_URL` 時的 SQLite 檔，預設 `./data/label_suite.db`，解析成絕對路徑 |
+| `UPLOAD_STORAGE_ROOT` | API | 否 | [共用上傳儲存](#共用上傳儲存) 的私有目錄。載入設定時不建立目錄 |
 | `CORS_ALLOWED_ORIGINS` | API | 是 | 逗號分隔；每一個都是 `http(s)://host[:port]`，不能有路徑；含 `*` 就拒絕 |
 | `CORS_ALLOW_CREDENTIALS` | API | 否 | 預設 `true` |
 | `API_DOCS_ENABLED` | API | 否 | 布林，預設 `true`；`false` 時不提供 FastAPI 內建的 `/docs`、`/docs/oauth2-redirect`、`/redoc`、`/openapi.json`。`docker-compose.prod.yml` 的後端明確設為 `false` |

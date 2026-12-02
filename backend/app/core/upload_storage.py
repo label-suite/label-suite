@@ -1,0 +1,484 @@
+"""Private local storage for files accepted by authorized business services."""
+
+from __future__ import annotations
+
+import errno
+import io
+import os
+import re
+import shutil
+import stat
+from collections.abc import Buffer, Callable, Mapping
+from dataclasses import dataclass
+from enum import Enum, auto
+from pathlib import Path, PurePath
+from threading import Lock
+from types import MappingProxyType
+from typing import BinaryIO, cast
+from uuid import uuid4
+
+_CHUNK_SIZE = 64 * 1024
+_SEGMENT = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+_DEVICE_NAME = re.compile(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])")
+_OBJECT_KEY = re.compile(r"([0-9a-f]{32})-([0-9a-f]{32})")
+_EXTENSION = re.compile(r"\.[a-z0-9]+")
+_MEDIA_TYPE = re.compile(r"[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*")
+_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
+_STAGED = ".staged"
+_PUBLISHED = "objects"
+
+
+class _UploadError(Exception):
+    """Internal base for publicly safe error reasons."""
+
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
+        super().__init__(reason)
+
+
+class UploadValidationError(_UploadError):
+    """The file, scope or policy violates a supplied validation rule."""
+
+
+class UploadNotFoundError(_UploadError):
+    """No regular private file is available at the supplied reference."""
+
+
+class UploadStorageError(_UploadError):
+    """The storage operation failed or the batch state forbids it."""
+
+
+class _UnsafePath(OSError):
+    """A path is missing the required type or private access boundary."""
+
+
+@dataclass(frozen=True)
+class UploadScope:
+    """Identify an already authorized resource without accepting a filesystem path.
+
+    Args:
+        namespace: Canonical lower-case namespace chosen by the service.
+        owner_key: Canonical lower-case key for the resource in that namespace.
+
+    Raises:
+        UploadValidationError: A segment is empty, aliased or not canonical.
+    """
+
+    namespace: str
+    owner_key: str
+
+    def __post_init__(self) -> None:
+        """Reject noncanonical segments before the store constructs a path."""
+        if any(
+            not _SEGMENT.fullmatch(part) or _DEVICE_NAME.fullmatch(part)
+            for part in (self.namespace, self.owner_key)
+        ):
+            raise UploadValidationError("invalid_scope")
+
+
+@dataclass(frozen=True)
+class UploadPolicy:
+    """Describe the application-controlled format, size and content rules.
+
+    Args:
+        max_bytes: Positive maximum size of one file measured by the store.
+        media_types_by_extension: Lower-case extensions and permitted media types.
+        validate_content: Server-side check over a read-only, bounded stream.
+
+    Raises:
+        UploadValidationError: The limit, mappings or validator are invalid.
+    """
+
+    max_bytes: int
+    media_types_by_extension: Mapping[str, str]
+    validate_content: Callable[[BinaryIO, str], bool]
+
+    def __post_init__(self) -> None:
+        """Validate configuration and freeze a copy of the type mapping."""
+        formats = dict(self.media_types_by_extension)
+        if (
+            isinstance(self.max_bytes, bool)
+            or not isinstance(self.max_bytes, int)
+            or self.max_bytes <= 0
+            or not formats
+            or not callable(self.validate_content)
+            or any(
+                not _EXTENSION.fullmatch(suffix) or not _MEDIA_TYPE.fullmatch(media_type)
+                for suffix, media_type in formats.items()
+            )
+        ):
+            raise UploadValidationError("invalid_policy")
+        object.__setattr__(self, "media_types_by_extension", MappingProxyType(formats))
+
+
+@dataclass(frozen=True)
+class StoredUpload:
+    """Keep the validated metadata alongside the service's business reference.
+
+    Args:
+        object_key: Opaque identifier unique to the staged file.
+        filename: The original filename, validated for use as metadata.
+        media_type: Type selected by policy and accepted by the validator.
+        byte_size: Measured number of bytes written.
+    """
+
+    object_key: str
+    filename: str
+    media_type: str
+    byte_size: int
+
+
+def validate_upload_filename(filename: str) -> str:
+    """Validate an original filename without changing the name on success.
+
+    Args:
+        filename: A display name supplied with the file, without a path.
+
+    Returns:
+        The original name to be used only as metadata.
+
+    Raises:
+        UploadValidationError: The name is empty, unsafe or represents a path.
+    """
+    if (
+        not filename.strip()
+        or filename in {".", ".."}
+        or not filename.isprintable()
+        or any(character in filename for character in '\\/:<>"|?*')
+    ):
+        raise UploadValidationError("invalid_filename")
+    return filename
+
+
+def _is_link(info: os.stat_result) -> bool:
+    reparse_point = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0) & reparse_point
+    )
+
+
+def _is_private(info: os.stat_result) -> bool:
+    return os.name != "posix" or not info.st_mode & 0o077
+
+
+def _check_directories(root: Path, leaf: Path, *, create: bool = False) -> None:
+    for directory in (*reversed(leaf.parents), leaf):
+        if create and directory != directory.parent:
+            directory.mkdir(mode=0o700, exist_ok=True)
+        info = directory.lstat()
+        if (
+            _is_link(info)
+            or not stat.S_ISDIR(info.st_mode)
+            or (directory.is_relative_to(root) and not _is_private(info))
+        ):
+            raise _UnsafePath
+
+
+def _open_descriptor(path: Path, flags: int) -> int:
+    if not (_DIRECTORY and _NOFOLLOW and os.open in os.supports_dir_fd):
+        return os.open(path, flags, 0o600)
+    directory = os.open(path.anchor, os.O_RDONLY | _DIRECTORY | _NOFOLLOW)
+    try:
+        for segment in path.parent.parts[1:]:
+            child = os.open(segment, os.O_RDONLY | _DIRECTORY | _NOFOLLOW, dir_fd=directory)
+            os.close(directory)
+            directory = child
+        return os.open(path.name, flags, 0o600, dir_fd=directory)
+    finally:
+        os.close(directory)
+
+
+def _file_identity(info: os.stat_result) -> tuple[int, int, int, int]:
+    if (
+        _is_link(info)
+        or not stat.S_ISREG(info.st_mode)
+        or info.st_nlink != 1
+        or not _is_private(info)
+    ):
+        raise _UnsafePath
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def _open_file(path: Path, *, create: bool = False) -> BinaryIO:
+    flags = os.O_RDWR | os.O_CREAT | os.O_EXCL if create else os.O_RDONLY
+    expected = None if create else _file_identity(path.lstat())
+    flags |= _NOFOLLOW | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0)
+    descriptor = _open_descriptor(path, flags)
+    try:
+        identity = _file_identity(os.fstat(descriptor))
+        if expected is not None and expected != identity:
+            raise _UnsafePath
+        return os.fdopen(descriptor, "r+b" if create else "rb")
+    except BaseException:
+        os.close(descriptor)
+        raise
+
+
+class _ValidationReader(io.RawIOBase):
+    def __init__(self, source: BinaryIO) -> None:
+        super().__init__()
+        self._source = source
+
+    @staticmethod
+    def _bound(size: int) -> int:
+        if not 0 <= size <= _CHUNK_SIZE:
+            raise io.UnsupportedOperation("validation reads must be bounded")
+        return size
+
+    def read(self, size: int = -1, /) -> bytes:
+        return self._source.read(self._bound(size))
+
+    def readline(self, size: int | None = -1, /) -> bytes:
+        return self._source.readline(self._bound(-1 if size is None else size))
+
+    def readinto(self, buffer: Buffer, /) -> int:
+        with memoryview(buffer).cast("B") as destination:
+            contents = self.read(destination.nbytes)
+            destination[: len(contents)] = contents
+            return len(contents)
+
+    def readall(self) -> bytes:
+        raise io.UnsupportedOperation("validation reads must be bounded")
+
+    def readlines(self, hint: int | None = -1, /) -> list[bytes]:
+        raise io.UnsupportedOperation("validation reads must be bounded")
+
+    def write(self, buffer: Buffer, /) -> int:
+        raise io.UnsupportedOperation("validation stream is read-only")
+
+    def readable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+    def seek(self, offset: int, whence: int = os.SEEK_SET, /) -> int:
+        return self._source.seek(offset, whence)
+
+    def tell(self) -> int:
+        return self._source.tell()
+
+
+def _copy_upload(content: BinaryIO, target: BinaryIO, maximum: int) -> int:
+    size = 0
+    while chunk := content.read(requested := min(_CHUNK_SIZE, maximum - size + 1)):
+        size += len(chunk)
+        if size > maximum:
+            raise UploadValidationError("file_too_large")
+        if len(chunk) > requested or target.write(chunk) != len(chunk):
+            raise UploadStorageError("stage_failed")
+    return size
+
+
+def _validate_content(stream: BinaryIO, media_type: str, policy: UploadPolicy) -> None:
+    try:
+        stream.flush()
+        stream.seek(0)
+        with _ValidationReader(stream) as reader:
+            accepted = policy.validate_content(cast(BinaryIO, reader), media_type)
+    except Exception:
+        raise UploadStorageError("validation_failed") from None
+    if accepted is not True:
+        raise UploadValidationError("unsupported_media_type")
+
+
+class _BatchState(Enum):
+    STAGING = auto()
+    PUBLISHED = auto()
+    RETAINED = auto()
+    ROLLED_BACK = auto()
+
+
+class UploadBatch:
+    """A private batch owned by one service operation.
+
+    Args:
+        root: Storage root already validated when the batch was created.
+        directory: Exclusively created directory for this batch.
+    """
+
+    def __init__(self, root: Path, directory: Path) -> None:
+        self._root = root
+        self._directory = directory
+        self._staging = directory / _STAGED
+        self._published = directory / _PUBLISHED
+        self._state = _BatchState.STAGING
+        self._lock = Lock()
+        self._files: dict[str, tuple[int, int, int, int]] = {}
+        self._cleanup_failed = False
+
+    def stage(self, content: BinaryIO, filename: str, policy: UploadPolicy) -> StoredUpload:
+        """Read, validate and privately stage one file without closing the input.
+
+        Args:
+            content: Binary stream, authorized for this store by the caller.
+            filename: Original display name, treated only as metadata.
+            policy: The caller's limit, type mapping and content validator.
+
+        Returns:
+            Metadata and a reference for a successful staged file.
+
+        Raises:
+            UploadValidationError: The file violates the policy.
+            UploadStorageError: The file cannot be staged or cleaned up safely.
+        """
+        name = validate_upload_filename(filename)
+        media_type = policy.media_types_by_extension.get(PurePath(name).suffix.lower())
+        if media_type is None:
+            raise UploadValidationError("unsupported_media_type")
+        with self._lock:
+            return self._stage(content, name, media_type, policy)
+
+    def _stage(
+        self, content: BinaryIO, filename: str, media_type: str, policy: UploadPolicy
+    ) -> StoredUpload:
+        if self._state is not _BatchState.STAGING or self._cleanup_failed:
+            raise UploadStorageError("batch_not_staging")
+        path = self._staging / uuid4().hex
+        try:
+            _check_directories(self._root, self._staging)
+            target = _open_file(path, create=True)
+        except OSError:
+            raise UploadStorageError("stage_failed") from None
+        try:
+            with target:
+                size = _copy_upload(content, target, policy.max_bytes)
+                _validate_content(target, media_type, policy)
+                identity = _file_identity(os.fstat(target.fileno()))
+        except Exception as error:
+            self._discard_file(path)
+            if isinstance(error, UploadValidationError | UploadStorageError):
+                raise
+            raise UploadStorageError("stage_failed") from None
+        self._files[path.name] = identity
+        return StoredUpload(f"{self._directory.name}-{path.name}", filename, media_type, size)
+
+    def _discard_file(self, path: Path) -> None:
+        try:
+            _check_directories(self._root, self._staging)
+            path.unlink(missing_ok=True)
+        except OSError:
+            self._cleanup_failed = True
+            raise UploadStorageError("stage_cleanup_failed") from None
+
+    def publish(self) -> None:
+        """Atomically make one validated batch available for business references.
+
+        Raises:
+            UploadStorageError: The source, destination or batch state is unsafe.
+        """
+        with self._lock:
+            if self._state is not _BatchState.STAGING or self._cleanup_failed:
+                raise UploadStorageError("batch_not_staging")
+            try:
+                _check_directories(self._root, self._staging)
+                if os.path.lexists(self._published):
+                    raise _UnsafePath
+                identities = {
+                    path.name: _file_identity(path.lstat()) for path in self._staging.iterdir()
+                }
+                if self._files != identities:
+                    raise _UnsafePath
+                self._staging.rename(self._published)
+            except OSError:
+                raise UploadStorageError("publish_failed") from None
+            self._state = _BatchState.PUBLISHED
+
+    def retain(self) -> None:
+        """Protect this batch after the service confirms its transaction committed.
+
+        Raises:
+            UploadStorageError: The batch has not been published.
+        """
+        with self._lock:
+            if self._state not in {_BatchState.PUBLISHED, _BatchState.RETAINED}:
+                raise UploadStorageError("batch_not_published")
+            self._state = _BatchState.RETAINED
+
+    def rollback(self) -> None:
+        """Clean up this batch after the service confirms it did not commit.
+
+        Raises:
+            UploadStorageError: Cleanup failed. The caller can retry on this batch.
+        """
+        with self._lock:
+            if self._state in {_BatchState.RETAINED, _BatchState.ROLLED_BACK}:
+                return
+            try:
+                _check_directories(self._root, self._directory.parent)
+                try:
+                    _check_directories(self._root, self._directory)
+                    shutil.rmtree(self._directory)
+                except FileNotFoundError:
+                    if os.path.lexists(self._directory):
+                        raise
+            except OSError:
+                raise UploadStorageError("rollback_failed") from None
+            self._state = _BatchState.ROLLED_BACK
+
+
+class UploadStorage:
+    """Keep file objects under a private root accessible to the backend service.
+
+    Args:
+        root: The configured storage root. Construction performs no writes.
+    """
+
+    def __init__(self, root: Path) -> None:
+        self._root = Path(os.path.abspath(root))
+
+    def begin(self, scope: UploadScope) -> UploadBatch:
+        """Exclusively create an empty, private batch under an authorized owner.
+
+        Args:
+            scope: The scope derived by the caller from its authorized resource.
+
+        Returns:
+            The batch handle for the service to stage and finish this operation.
+
+        Raises:
+            UploadStorageError: Storage is inaccessible or the new batch cannot be created.
+        """
+        owner = self._root / scope.namespace / scope.owner_key
+        path = owner / uuid4().hex
+        try:
+            _check_directories(self._root, owner, create=True)
+            path.mkdir(mode=0o700)
+            try:
+                (path / _STAGED).mkdir(mode=0o700)
+            except OSError:
+                path.rmdir()
+                raise
+        except OSError:
+            raise UploadStorageError("begin_failed") from None
+        return UploadBatch(self._root, path)
+
+    def open(self, scope: UploadScope, object_key: str) -> BinaryIO:
+        """Open a file through a confirmed business reference for the same scope.
+
+        Args:
+            scope: The scope derived by the caller from its authorized resource.
+            object_key: The stored key from the caller's confirmed business reference.
+
+        Returns:
+            A binary stream that the caller must close.
+
+        Raises:
+            UploadNotFoundError: The reference, scope or location is unavailable.
+            UploadStorageError: A safe file cannot be opened due to storage failure.
+        """
+        match = _OBJECT_KEY.fullmatch(object_key)
+        if match is None:
+            raise UploadNotFoundError("upload_not_found")
+        batch, filename = match.groups()
+        folder = self._root / scope.namespace / scope.owner_key / batch / _PUBLISHED
+        try:
+            _check_directories(self._root, folder)
+            return _open_file(folder / filename)
+        except (FileNotFoundError, NotADirectoryError, _UnsafePath):
+            raise UploadNotFoundError("upload_not_found") from None
+        except OSError as error:
+            if error.errno == errno.ELOOP:
+                raise UploadNotFoundError("upload_not_found") from None
+            raise UploadStorageError("open_failed") from None

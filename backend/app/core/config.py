@@ -1,25 +1,13 @@
-"""The single settings entry point (backend-agent-rules B10).
+"""Environment-only settings (backend-agent-rules B10, Hard Rule 8).
 
-Settings come only from environment variables (Hard Rule 8). They are split in three layers so that
-migrations and the worker can run without the settings only the API needs (email-celery-worker
-design D2):
+Alembic reads DatabaseSettings for database paths and URLs. The worker, beat and
+daily-job runner read WorkerSettings for the database, queue, mail, eager execution,
+logging and daily schedule. The API reads Settings for those values plus CORS, API
+docs, proxy, sign-in, public mail-link addresses and upload storage.
 
-- ``DatabaseSettings`` holds ``DATABASE_URL`` and ``SQLITE_PATH`` and derives the async (API)
-  and sync (worker) SQLAlchemy URLs. Alembic's ``env.py`` reads only this class.
-- ``WorkerSettings`` extends it with what the Celery worker needs as well: the queue address
-  (``REDIS_URL``), the mail service (``RESEND_API_KEY``, ``MAIL_FROM`` and the non-production
-  ``RESEND_API_BASE_URL``), the in-process switch ``CELERY_TASK_ALWAYS_EAGER``, ``LOG_LEVEL`` and
-  ``DAILY_JOBS_UTC_TIME``. The worker, beat and ``run_daily_jobs`` read only this class.
-- ``Settings`` extends that with the CORS, API-docs, proxy and sign-in settings the API needs
-  (``AUTH_SECRET`` and the three ``GOOGLE_*``) and the public address mail links point to
-  (``PUBLIC_BASE_URL``).
-
-An empty string counts as unset for the optional secrets and the mail and queue settings, because
-Compose passes an unset ``${VAR:-}`` as an empty string (login-auth-guard design D4).
-
-Always build either class through ``load_settings`` so a validation failure turns into a
-``ConfigError`` that names the environment variable and the reason but never echoes the configured
-value (security-agent-rules S9).
+Optional secrets, mail and queue settings treat empty Compose strings as unset.
+Build settings through load_settings to report variable names and reasons without
+echoing configured values (security-agent-rules S9).
 """
 
 from datetime import time
@@ -322,6 +310,7 @@ class Settings(WorkerSettings):
             path prefix, and no query string, fragment, credentials, CR or LF. ``None`` when unset
             or empty; required when ``mail_configured()`` is true (self-register design D6). The
             worker does not read it: links are composed in the API.
+        upload_storage_root: Private storage root from ``UPLOAD_STORAGE_ROOT``.
     """
 
     cors_allowed_origins: Annotated[list[str], NoDecode]
@@ -333,6 +322,7 @@ class Settings(WorkerSettings):
     google_client_secret: SecretStr | None = None
     google_redirect_uri: str | None = None
     public_base_url: str | None = None
+    upload_storage_root: Path = Path("./data/uploads")
 
     @field_validator(
         "auth_secret",

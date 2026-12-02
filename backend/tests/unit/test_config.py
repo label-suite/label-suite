@@ -23,6 +23,7 @@ ENV_VARS = (
     "CORS_ALLOW_CREDENTIALS",
     "DATABASE_URL",
     "SQLITE_PATH",
+    "UPLOAD_STORAGE_ROOT",
     "API_DOCS_ENABLED",
     "LOG_LEVEL",
     "AUTH_SECRET",
@@ -261,6 +262,24 @@ def test_relative_sqlite_path_becomes_absolute(monkeypatch: pytest.MonkeyPatch) 
     settings = load_settings(Settings)
 
     assert settings.sqlite_path == (Path.cwd() / "nested" / "dir" / "lite.db").resolve()
+
+
+def test_upload_root_defaults_without_creating_a_directory(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", VALID_ORIGIN)
+
+    assert load_settings(Settings).upload_storage_root == Path("data/uploads")
+    assert not Path("data").exists()
+
+
+def test_upload_root_is_an_api_only_environment_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", VALID_ORIGIN)
+    target = Path.cwd() / "private" / "upload storage"
+    monkeypatch.setenv("UPLOAD_STORAGE_ROOT", str(target))
+
+    assert load_settings(Settings).upload_storage_root == target
+    assert "upload_storage_root" not in DatabaseSettings.model_fields
+    assert "upload_storage_root" not in WorkerSettings.model_fields
+    assert not target.parent.exists()
 
 
 # --- API_DOCS_ENABLED -----------------------------------------------------------------
