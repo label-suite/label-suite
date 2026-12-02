@@ -8,8 +8,8 @@
 
 ## 2. 開發文件與排程（可平行）
 
-- [ ] 2.1 在 `docs/development/workflow/local-development.mdx` 說明本機上傳根目錄、兩層後端專用 volume、保留 volume 的重建方式，以及移除 volume 會一併刪除該層上傳資料。驗證：說明與 `.env.example`、兩份實際 Compose 設定及重建實測一致，文件格式與連結檢查通過。（D4、D5） [@technical-writer]
-- [ ] 2.2 在 `docs/product/roadmap.mdx` 同步 §排序依據第 7、8 條與 §決策紀錄。依已核定的依賴記錄 #758 與 #730 可並行、#759 分別依賴兩者、#866 依賴 #758。新決策列依日期由新到舊排列。驗證：文字與 GitHub blocked-by 關係、2026-12-02 核定內容及原有排程一致，文件格式與連結檢查通過。（`clarification.md`、`design.md` §Migration Plan） [@technical-writer]
+- [x] 2.1 在 `docs/development/workflow/local-development.mdx` 說明本機上傳根目錄、兩層後端專用 volume、保留 volume 的重建方式，以及移除 volume 會一併刪除該層上傳資料。驗證：說明與 `.env.example`、兩份實際 Compose 設定及重建實測一致，文件格式與連結檢查通過。（D4、D5） [@technical-writer]
+- [x] 2.2 在 `docs/product/roadmap.mdx` 同步 §排序依據第 7、8 條與 §決策紀錄。依已核定的依賴記錄 #758 與 #730 可並行、#759 分別依賴兩者、#866 依賴 #758。新決策列依日期由新到舊排列。驗證：文字與 GitHub blocked-by 關係、2026-12-02 核定內容及原有排程一致，文件格式與連結檢查通過。（`clarification.md`、`design.md` §Migration Plan） [@technical-writer]
 
 ## Workflow follow-up
 
