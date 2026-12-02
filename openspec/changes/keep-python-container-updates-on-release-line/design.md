@@ -32,9 +32,11 @@ Docker 群組把 3.12 到 3.15 視為同一個 SemVer major 的 minor 更新。�
 
 以已鎖定的 `yaml` 套件解析基準 `b3bbd2f7` 與候選的 Dependabot 檔案。將預期的 Python 條件加到基準解析結果，深度比對候選只多出這條。查驗 `backend/.python-version`、`backend/Dockerfile`、`backend/pyproject.toml`、`backend/uv.lock` 和兩份 Compose 檔都符合基準。
 
-規劃時以 `docker buildx imagetools inspect docker.io/library/python:3.12-slim` 讀到官方 manifest 摘要 `sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016`，等於 builder 與 runtime 現行釘版。以同一摘要驗證 Compose。若上游日後發佈新摘要，循正常的同系列更新流程處理。
+規劃時以 `docker buildx imagetools inspect docker.io/library/python:3.12-slim` 讀到官方 manifest 摘要 `sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016`，等於 builder 與 runtime 現行釘版。兩套 Compose 沿用同一摘要。若上游日後發佈新摘要，循正常的同系列更新流程處理。
 
-`.github/` 是 CI 全域路徑觸發條件。驗收核對 PR 提交的 `compose` job 實際完成 Lite 及正式層的 build、啟動與健康檢查，並記錄 CI job 連結及適用工作的結果。
+獨立審查後，以基準設定未涵蓋預期條件、候選設定的解析差異相符、部署釘版和官方 manifest 相符，以及規格、格式、文件站建置作為本機驗收證據。`acceptance.md` 記錄結果和可重現指令，並指向 `.github/workflows/ci.yml` 的 `compose` job 及兩套環境的執行步驟。
+
+驗收紀錄完成後先歸檔。`.github/` 是 CI 全域路徑觸發條件，最終 PR 提交的 `compose` job 必須實際完成 Lite 和正式層的建置、啟動與健康檢查。PR Test Plan 記錄該提交兩層的結果、job 連結及適用 CI 結果，作為合併閘門。
 
 ## Risks / Trade-offs
 

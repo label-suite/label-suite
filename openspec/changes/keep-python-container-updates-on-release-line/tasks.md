@@ -7,6 +7,6 @@
 
 ## Workflow follow-up
 
-- 獨立審查後，驗收者確認 CI 的 `compose` job 實際通過 Lite 及正式層的建置、啟動與健康檢查，並將兩層步驟結果、適用 CI、預期 YAML 差異及重跑指令寫入 `acceptance.md`。
-- 透過 OpenSpec 歸檔，讓政策、驗收與歸檔同一 PR 合併。核對合併提交的適用 CI 結果。
+- 獨立審查後，驗收者將 YAML 基準失敗與候選通過、部署基準與 manifest、規格、格式和文件站建置的本機結果寫入 `acceptance.md`，附重跑指令，以及 `.github/workflows/ci.yml` 中 `compose` job 的雙層驗證步驟與查核方式。
+- 完成驗收紀錄後透過 OpenSpec 歸檔。核對最終 PR 提交的 `compose` job 實際通過 Lite 及正式層的建置、啟動與健康檢查，並確認其餘適用 CI 通過。將兩層步驟、job 連結與 CI 結果寫進 PR Test Plan 後合併。
 - 政策合併後處理不相容的 #874；將處置與 Dependabot 重跑的實際結果回報 #817。#817 原有的群組 PR 驗收由該單追蹤。
