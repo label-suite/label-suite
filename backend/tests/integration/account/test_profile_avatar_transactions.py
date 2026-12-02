@@ -12,7 +12,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.clock import utc_now
-from app.core.upload_storage import UploadBatch, UploadStorage, UploadStorageError
+from app.core.upload_storage import UploadStorage, UploadStorageError
 from app.modules.account.models import User
 from app.modules.account.repository import UserRepository
 from app.modules.account.schemas import ProfileUpdateRequest
@@ -111,9 +111,18 @@ async def test_competing_writes_apply_in_lock_order(
     assert await stored(account_db, owner, tmp_path) == ("last", "last", expected_image)
 
 
-@pytest.mark.parametrize(
-    "phase", ["publish", "flush", "rejected", "unknown", "committed", "retain"]
-)
+def deny_publish_rename(monkeypatch: pytest.MonkeyPatch) -> None:
+    rename = Path.rename
+
+    def deny_publish(source: Path, target: Path) -> Path:
+        if source.name == ".staged" and target.name == "objects":
+            raise PermissionError("rename denied")
+        return rename(source, target)
+
+    monkeypatch.setattr(Path, "rename", deny_publish)
+
+
+@pytest.mark.parametrize("phase", ["publish", "flush", "rejected", "unknown", "committed"])
 async def test_failed_attempt_preserves_files_according_to_commit_evidence(
     account_db: AsyncSession, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, phase: str
 ) -> None:
@@ -134,11 +143,8 @@ async def test_failed_attempt_preserves_files_according_to_commit_evidence(
     async def fail_flush() -> None:
         raise RuntimeError("failed before commit")
 
-    def fail_storage(batch: UploadBatch) -> None:
-        raise UploadStorageError("failed")
-
-    if phase in {"publish", "retain"}:
-        monkeypatch.setattr(UploadBatch, phase, fail_storage)
+    if phase == "publish":
+        deny_publish_rename(monkeypatch)
     elif phase == "flush":
         monkeypatch.setattr(account_db, "flush", fail_flush)
     else:
@@ -152,7 +158,7 @@ async def test_failed_attempt_preserves_files_according_to_commit_evidence(
         await write(profile, owner, "new", png(7))
     # A request's session dependency also rolls back after an exception.
     await account_db.rollback()
-    committed = phase in {"committed", "retain"}
+    committed = phase == "committed"
     assert await stored(account_db, owner, tmp_path) == (
         ("new", "new", png(7)) if committed else ("original", "original", png())
     )

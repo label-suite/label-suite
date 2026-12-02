@@ -6,8 +6,20 @@ from uuid import uuid4
 
 import pytest
 
-from app.core.upload_storage import UploadStorage, UploadValidationError
+from app.core.clock import utc_now
+from app.core.config import DatabaseSettings
+from app.core.db import Base, create_engine, create_sessionmaker
+from app.core.upload_storage import (
+    UploadBatch,
+    UploadStorage,
+    UploadStorageError,
+    UploadValidationError,
+)
+from app.modules.account.schemas import ProfileUpdateRequest
 from app.modules.account.service import avatar
+from app.modules.account.service.email_change import EmailChangePolicy
+from app.modules.account.service.profile import ProfileService
+from tests.factories.accounts import add_user, reload_user
 from tests.support.avatars import JPEG, WEBP, png, png_chunk
 
 LIMIT = 5 * 1024 * 1024
@@ -72,3 +84,45 @@ def test_invalid_file_is_rejected(tmp_path: Path, filename: str, content: bytes)
 )
 def test_unrecognized_legacy_references_have_no_projection(legacy: str | None) -> None:
     assert avatar.avatar_url(uuid4(), legacy) is None
+
+
+async def test_retain_failure_preserves_the_committed_profile_and_both_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine = create_engine(DatabaseSettings(database_url=None, sqlite_path=tmp_path / "unit.db"))
+    storage = UploadStorage(tmp_path / "uploads")
+    sessions = create_sessionmaker(engine)
+
+    def fail_retain(batch: UploadBatch) -> None:
+        raise UploadStorageError("retain_failed")
+
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        async with sessions() as db:
+            owner = (await add_user(db, plain=None)).id
+            profile = ProfileService(
+                db, policy=EmailChangePolicy(), email_change_available=False, storage=storage
+            )
+            original = ProfileUpdateRequest.model_validate(
+                {"name": "Original", "contactInfo": "first"}
+            )
+            await profile.update_avatar(owner, original, (BytesIO(png()), "old.png"), utc_now())
+            old_ref = avatar.AvatarReference.parse((await reload_user(db, owner)).avatar_url)
+            monkeypatch.setattr(UploadBatch, "retain", fail_retain)
+            changed = ProfileUpdateRequest.model_validate(
+                {"name": "Changed", "contactInfo": "last"}
+            )
+            with pytest.raises(UploadStorageError, match="retain_failed"):
+                await profile.update_avatar(owner, changed, (BytesIO(png(7)), "new.png"), utc_now())
+        async with sessions() as independent:
+            user = await reload_user(independent, owner)
+            new_ref = avatar.AvatarReference.parse(user.avatar_url)
+            assert (user.name, user.contact_info) == ("Changed", "last")
+            assert new_ref != old_ref
+            for ref, expected in [(old_ref, png()), (new_ref, png(7))]:
+                assert ref is not None
+                with storage.open(avatar.avatar_scope(owner), ref.object_key) as stream:
+                    assert stream.read() == expected
+    finally:
+        await engine.dispose()

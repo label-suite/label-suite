@@ -1,10 +1,11 @@
 """Authenticated multipart profile writes and private file responses over real ASGI."""
 
+import asyncio
+import os
 import sqlite3
 from collections.abc import AsyncIterator
-from io import BytesIO
 from tempfile import SpooledTemporaryFile
-from typing import Any
+from typing import Any, BinaryIO
 
 import httpx
 import pytest
@@ -17,7 +18,6 @@ from starlette.types import Message
 
 from app.core.cookies import CSRF_COOKIE
 from app.core.csrf import CSRF_HEADER
-from app.core.upload_storage import UploadStorage, UploadStorageError
 from app.modules.account.service.avatar import avatar_url
 from tests.factories.accounts import reload_user
 from tests.support.avatars import JPEG, WEBP, png
@@ -261,6 +261,7 @@ async def test_operation_failures_return_negotiated_safe_envelopes(
     account_db: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
     failure: str,
+    app: FastAPI,
 ) -> None:
     browser, _ = await signed_in(client, account_db)
 
@@ -271,11 +272,9 @@ async def test_operation_failures_return_negotiated_safe_envelopes(
             raise OperationalError(None, None, cause)
         raise OSError("internal failure")
 
-    def fail_open(*args: Any):
-        raise UploadStorageError("internal failure")
-
     if failure == "storage":
-        monkeypatch.setattr(UploadStorage, "begin", fail_open)
+        # A regular file at the configured root prevents creation of a private batch.
+        await asyncio.to_thread(app.state.settings.upload_storage_root.touch)
     else:
         monkeypatch.setattr(AsyncSession, "commit", commit)
     status, code = (
@@ -293,6 +292,8 @@ async def test_operation_failures_return_negotiated_safe_envelopes(
         messages.append(assert_error(response, status, code)["message"])
         assert response.headers["Content-Language"] == (language or "en")
         assert "internal failure" not in response.text
+        assert "begin_failed" not in response.text
+        assert str(app.state.settings.upload_storage_root) not in response.text
     assert messages[0] != messages[1]
 
 
@@ -309,8 +310,15 @@ async def test_disconnected_image_response_closes_the_open_file(
     assert response.status_code == 200
     url = avatar_url(user.id, (await reload_user(account_db, user.id)).avatar_url)
     assert url
-    opened = BytesIO(png())
-    monkeypatch.setattr(UploadStorage, "open", lambda *args: opened)
+    opened: list[BinaryIO] = []
+    fdopen = os.fdopen
+
+    def observe_fdopen(descriptor: int, mode: str) -> BinaryIO:
+        stream = fdopen(descriptor, mode)
+        opened.append(stream)
+        return stream
+
+    monkeypatch.setattr(os, "fdopen", observe_fdopen)
     cookie = "; ".join(f"{key}={value}" for key, value in browser.cookies.items()).encode()
 
     async def receive() -> Message:
@@ -318,6 +326,7 @@ async def test_disconnected_image_response_closes_the_open_file(
 
     async def dropped(message: Message) -> None:
         if message["type"] == "http.response.body":
+            assert message["body"] == png()
             raise OSError("client disconnected")
 
     with pytest.raises(ClientDisconnect):
@@ -337,4 +346,5 @@ async def test_disconnected_image_response_closes_the_open_file(
             receive,
             dropped,
         )
-    assert opened.closed
+    (stream,) = opened
+    assert stream.closed
