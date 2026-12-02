@@ -288,7 +288,7 @@ describe("資料載入中顯示五個區塊的骨架", () => {
 });
 
 describe("讀取失敗的橫幅與重試", () => {
-  it("[01-04-S59] 載入時平台沒有回應: the banner under the header, then Retry shows the sections", async () => {
+  it("載入時平台沒有回應: the banner under the header, then Retry shows the sections", async () => {
     const user = userEvent.setup();
     let failing = true;
     server.use(
