@@ -34,6 +34,7 @@ from app.modules.account.schemas.auth import (
 )
 from app.modules.account.schemas.fields import DisplayName
 from app.modules.account.schemas.profile import (
+    AvatarFields,
     EmailChangeRequest,
     EmailChangeResendRequest,
     GoogleLinkAuthorizationRequest,
@@ -49,6 +50,7 @@ from app.modules.account.schemas.profile import (
 
 __all__ = [
     "PASSWORD_LINK_PURPOSES",
+    "AvatarFields",
     "DisplayName",
     "EmailChangeRequest",
     "EmailChangeResendRequest",

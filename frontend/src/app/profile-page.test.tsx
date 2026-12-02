@@ -59,6 +59,7 @@ const UNAVAILABLE = "平台暫時沒有回應，請稍後再試。";
 
 /** A Seeder administrator: the same system role as any administrator. */
 const SEEDER_ADMIN: SessionUserData = {
+  avatarUrl: null,
   id: "7c3a4e5f-6d7b-4c8a-9e0f-1a2b3c4d5e6f",
   name: "Seeder Admin",
   email: "seeder@example.com",

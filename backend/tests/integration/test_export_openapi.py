@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi import APIRouter, FastAPI
@@ -253,3 +254,131 @@ def test_export_ignores_api_docs_setting(tmp_path: Path, api_docs_enabled: bool)
     assert toggled.read_bytes() == baseline.read_bytes()
     paths = json.loads(toggled.read_text(encoding="utf-8"))["paths"]
     assert not {"/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"} & set(paths)
+
+
+@pytest.fixture(scope="module")
+def exported_contract(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    output = tmp_path_factory.mktemp("account-export") / "openapi.json"
+    assert main(["--output", str(output)]) == 0
+    return json.loads(output.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize(
+    ("resource", "method", "operation_id", "status", "response_schema"),
+    [
+        (
+            "current-profile-avatar",
+            "put",
+            "updateCurrentProfileAvatar",
+            "200",
+            "ProfileDataResponse",
+        ),
+        ("current-profile-avatar", "get", "getCurrentProfileAvatar", "200", None),
+        ("current-profile", "get", "getCurrentProfile", "200", "ProfileDataResponse"),
+        ("current-profile", "patch", "updateCurrentProfile", "200", "ProfileDataResponse"),
+        ("current-session", "get", "getCurrentSession", "200", "SessionDataResponse"),
+        ("sessions", "post", "createSession", "201", "SessionDataResponse"),
+        ("session-refreshes", "post", "createSessionRefresh", "201", "SessionDataResponse"),
+        ("google-sessions", "post", "createGoogleSession", "201", "SessionDataResponse"),
+        (
+            "registration-verifications",
+            "post",
+            "createRegistrationVerification",
+            "201",
+            "SessionDataResponse",
+        ),
+    ],
+)
+def test_account_operations_keep_paths_ids_and_response_models(
+    exported_contract: dict[str, Any],
+    resource: str,
+    method: str,
+    operation_id: str,
+    status: str,
+    response_schema: str | None,
+) -> None:
+    operation = exported_contract["paths"][f"/api/v1/{resource}"][method]
+    assert operation["operationId"] == operation_id
+    assert operation["tags"] == ["account"]
+    success = operation["responses"][status]["content"]
+    if response_schema is not None:
+        assert success == {
+            "application/json": {"schema": {"$ref": f"#/components/schemas/{response_schema}"}}
+        }
+    else:
+        assert success == {
+            mime: {"schema": {"type": "string", "format": "binary"}}
+            for mime in ("image/jpeg", "image/png", "image/webp")
+        }
+    for code, response in operation["responses"].items():
+        if int(code) >= 400:
+            assert response["content"] == {
+                "application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}
+            }
+
+
+def test_export_limits_profile_and_session_to_required_caller_fields(
+    exported_contract: dict[str, Any],
+) -> None:
+    components = exported_contract["components"]["schemas"]
+    projections = {
+        "SessionUserData": {"id", "name", "email", "role", "avatarUrl"},
+        "ProfileData": {
+            "name",
+            "contactInfo",
+            "maskedEmail",
+            "hasPassword",
+            "googleLinked",
+            "googleEmail",
+            "pendingEmailChange",
+            "emailChangeAvailable",
+            "avatarUrl",
+        },
+    }
+    for name, fields in projections.items():
+        schema = components[name]
+        assert set(schema["properties"]) == set(schema["required"]) == fields
+        assert schema["additionalProperties"] is False
+        assert schema["properties"]["avatarUrl"]["anyOf"] == [{"type": "string"}, {"type": "null"}]
+    assert components["SessionUserData"]["properties"]["role"]["enum"] == ["user", "super_admin"]
+    assert components["SessionData"]["properties"] == {
+        "user": {"$ref": "#/components/schemas/SessionUserData"}
+    }
+    for name in ("ProfileData", "SessionData"):
+        assert components[f"{name}Response"]["properties"]["data"] == {
+            "$ref": f"#/components/schemas/{name}"
+        }
+
+
+def test_export_declares_the_conditional_avatar_form_and_versioned_read(
+    exported_contract: dict[str, Any],
+) -> None:
+    endpoints = exported_contract["paths"]
+    avatar = endpoints["/api/v1/current-profile-avatar"]
+    put, get = avatar["put"], avatar["get"]
+    assert set(put["responses"]) >= {"401", "403", "409", "413", "422", "500"}
+    assert set(get["responses"]) >= {"401", "403", "404", "422", "500"}
+    assert put["requestBody"]["required"]
+    content = put["requestBody"]["content"]
+    assert set(content) == {"multipart/form-data"}
+    form = content["multipart/form-data"]["schema"]
+    assert form["additionalProperties"] is False
+    assert set(form["required"]) == {"name", "contactInfo", "avatarAction"}
+    assert set(form["properties"]) == {*form["required"], "avatar"}
+    assert form["properties"]["avatar"] == {"type": "string", "format": "binary"}
+    assert set(form["properties"]["avatarAction"]["enum"]) == {"replace", "remove"}
+    assert form["if"] == {"properties": {"avatarAction": {"const": "replace"}}}
+    assert form["then"] == {"required": ["avatar"]}
+    assert form["else"] == {"not": {"required": ["avatar"]}}
+    (version,) = get["parameters"]
+    assert (version["name"], version["in"], version["required"]) == ("v", "query", True)
+    assert version["schema"]["pattern"] == "^[0-9a-f]{64}$"
+    patch_body = endpoints["/api/v1/current-profile"]["patch"]["requestBody"]["content"]
+    assert patch_body == {
+        "application/json": {"schema": {"$ref": "#/components/schemas/ProfileUpdateRequest"}}
+    }
+    patch_schema = exported_contract["components"]["schemas"]["ProfileUpdateRequest"]
+    assert (
+        set(patch_schema["properties"]) == set(patch_schema["required"]) == {"name", "contactInfo"}
+    )
+    assert patch_schema["additionalProperties"] is False

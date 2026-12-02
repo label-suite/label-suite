@@ -837,8 +837,19 @@
       },
       "ProfileData": {
         "additionalProperties": false,
-        "description": "``data`` of reading or changing the caller's profile.\n\nAttributes:\n    name: The display name, stored trimmed.\n    contact_info: The contact info as stored; ``\"\"`` when empty, never ``null``.\n    masked_email: The Email with most of its local part hidden (``mask_email``).\n    has_password: Whether the account has a local password.\n    google_linked: Whether a Google account is linked.\n    google_email: The linked Google account's Email as last recorded; ``None`` when\n        not linked or not recorded yet.\n    pending_email_change: The caller's own pending Email change that has not\n        expired; ``None`` when there is none, it expired, was used or was cancelled.\n    email_change_available: Whether this deployment can mail a verification link,\n        so the caller may change the Email; the pending change is answered either way.",
+        "description": "``data`` of reading or changing the caller's profile.\n\nAttributes:\n    name: The display name, stored trimmed.\n    contact_info: The contact info as stored; ``\"\"`` when empty, never ``null``.\n    avatar_url: Authenticated URL of the current avatar, or None.\n    masked_email: The Email with most of its local part hidden (``mask_email``).\n    has_password: Whether the account has a local password.\n    google_linked: Whether a Google account is linked.\n    google_email: The linked Google account's Email as last recorded; ``None`` when\n        not linked or not recorded yet.\n    pending_email_change: The caller's own pending Email change that has not\n        expired; ``None`` when there is none, it expired, was used or was cancelled.\n    email_change_available: Whether this deployment can mail a verification link,\n        so the caller may change the Email; the pending change is answered either way.",
         "properties": {
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatarurl"
+          },
           "contactInfo": {
             "title": "Contactinfo",
             "type": "string"
@@ -893,7 +904,8 @@
           "googleLinked",
           "googleEmail",
           "pendingEmailChange",
-          "emailChangeAvailable"
+          "emailChangeAvailable",
+          "avatarUrl"
         ],
         "title": "ProfileData",
         "type": "object"
@@ -1124,8 +1136,19 @@
       },
       "SessionUserData": {
         "additionalProperties": false,
-        "description": "The signed-in account, as shown by the landing page.\n\nAttributes:\n    id: The account ID.\n    name: The display name.\n    email: The stored, normalised Email.\n    role: The system role read from the database for this request; display only.",
+        "description": "The signed-in account, as shown by the landing page.\n\nAttributes:\n    id: The account ID.\n    name: The display name.\n    email: The stored, normalised Email.\n    role: The system role read from the database for this request; display only.\n    avatar_url: Authenticated URL of the current avatar, or None.",
         "properties": {
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatarurl"
+          },
           "email": {
             "title": "Email",
             "type": "string"
@@ -1151,7 +1174,8 @@
           "id",
           "name",
           "email",
-          "role"
+          "role",
+          "avatarUrl"
         ],
         "title": "SessionUserData",
         "type": "object"
@@ -1507,6 +1531,16 @@
             },
             "description": "Not Acceptable"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -1529,6 +1563,309 @@
           }
         },
         "summary": "Update Current Profile",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/current-profile-avatar": {
+      "get": {
+        "description": "Read the original bytes of the caller's current avatar version.",
+        "operationId": "getCurrentProfileAvatar",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "v",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 64,
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "V",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Current Profile Avatar",
+        "tags": [
+          "account"
+        ]
+      },
+      "put": {
+        "description": "Save the caller's text fields and replace or remove the avatar in one operation.",
+        "operationId": "updateCurrentProfileAvatar",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "Text fields of an avatar change, with the same validation as a JSON profile update.",
+                "else": {
+                  "not": {
+                    "required": [
+                      "avatar"
+                    ]
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "avatarAction": {
+                      "const": "replace"
+                    }
+                  }
+                },
+                "properties": {
+                  "avatar": {
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "avatarAction": {
+                    "enum": [
+                      "replace",
+                      "remove"
+                    ],
+                    "title": "Avataraction",
+                    "type": "string"
+                  },
+                  "contactInfo": {
+                    "maxLength": 255,
+                    "title": "Contactinfo",
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "title": "Name",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "contactInfo",
+                  "avatarAction"
+                ],
+                "then": {
+                  "required": [
+                    "avatar"
+                  ]
+                },
+                "title": "AvatarFields",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Current Profile Avatar",
         "tags": [
           "account"
         ]

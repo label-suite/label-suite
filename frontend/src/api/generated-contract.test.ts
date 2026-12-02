@@ -18,10 +18,12 @@ import {
   EMAIL_CHANGES_URL,
   SPEC_PROFILE,
   pendingChangeBody,
+  profileBody,
 } from "@/test/profile-fixtures";
 import {
   HEALTH_OK_TRACE_ID,
   HEALTH_URL,
+  TEST_API_BASE_URL,
   healthDatabaseUnavailableHandler,
   healthOkBody,
   healthOkHandler,
@@ -35,7 +37,9 @@ import {
   createEmailChangeVerification,
   getGetHealthQueryKey,
   getGetHealthQueryOptions,
+  getCurrentProfileAvatar,
   getHealth,
+  updateCurrentProfileAvatar,
   useCreateEmailChange,
   useCreateEmailChangeResend,
   useCreateEmailChangeVerification,
@@ -175,6 +179,53 @@ interface SeenRequest {
   /** The parsed JSON body. */
   body: unknown;
 }
+
+describe("generated profile avatar operations", () => {
+  const path = "/api/v1/current-profile-avatar";
+  const url = TEST_API_BASE_URL + path;
+  const version = "a".repeat(64);
+  const bytes = Uint8Array.of(137, 80, 78, 71, 255, 0);
+
+  it("sends a native file form and returns the saved JSON profile with metadata", async () => {
+    const body = profileBody({ ...SPEC_PROFILE, avatarUrl: `${path}?v=${version}` });
+    server.use(http.put(url, () => HttpResponse.json(body)));
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const file = new File([bytes], "photo.png", { type: "image/png" });
+    const result = await updateCurrentProfileAvatar({
+      avatar: file,
+      avatarAction: "replace",
+      contactInfo: "",
+      name: "Lin",
+    });
+    const request = fetchSpy.mock.calls[0]?.[1];
+    expect(request?.method).toBe("PUT");
+    const form = request?.body;
+    if (!(form instanceof FormData)) throw new Error("expected a multipart form");
+    expect(form.get("avatar")).toBe(file);
+    expect(form.get("avatarAction")).toBe("replace");
+    expect(form.get("contactInfo")).toBe("");
+    expect(form.get("name")).toBe("Lin");
+    expect(new Headers(request?.headers).has("Content-Type")).toBe(false);
+    expect(result).toEqual({
+      data: body.data,
+      meta: { timestamp: body.timestamp, traceId: body.traceId },
+    });
+  });
+
+  it("gets the requested version as a Blob with the server's bytes and media type", async () => {
+    let requestedVersion: string | null = null;
+    server.use(
+      http.get(url, ({ request }) => {
+        requestedVersion = new URL(request.url).searchParams.get("v");
+        return new HttpResponse(bytes, { headers: { "Content-Type": "image/png" } });
+      }),
+    );
+    const blob = await getCurrentProfileAvatar({ v: version });
+    expect(requestedVersion).toBe(version);
+    expect(blob.type).toBe("image/png");
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(bytes);
+  });
+});
 
 describe("the Email change operations (email-change api-contract §端點總覽)", () => {
   it("exports the three mutation hooks", () => {

@@ -308,4 +308,5 @@ async def test_a_verification_reads_and_writes_only_account_tables(
     }
     data = response.json()["data"]
     assert list(data) == ["user"]
-    assert sorted(data["user"]) == ["email", "id", "name", "role"]
+    assert sorted(data["user"]) == ["avatarUrl", "email", "id", "name", "role"]
+    assert data["user"]["avatarUrl"] is None

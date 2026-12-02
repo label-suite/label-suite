@@ -24,6 +24,8 @@ from tests.unit.import_tree import (
 )
 
 GENERAL_PACKAGES = {
+    # Starlette's async runtime provides worker threads and cancellation scopes for uploads.
+    "anyio",
     "argon2",
     "celery",
     "fastapi",

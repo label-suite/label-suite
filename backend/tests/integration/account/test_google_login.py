@@ -267,7 +267,9 @@ async def test_01_04_s71_signing_in_records_the_new_google_email(
     """[01-04-S71] Signing in with Google records the Email Google now reports."""
     user = await add_user(account_db, google_subject="google-sub-1")
     await account_db.execute(
-        update(User).where(User.id == user.id).values(google_email="old.name@gmail.com")
+        update(User)
+        .where(User.id == user.id)
+        .values(google_email="old.name@gmail.com", avatar_url=f"webp:{'a' * 32}-{'b' * 32}")
     )
     await account_db.commit()
     google.email = "New.Name@gmail.com"
@@ -277,9 +279,11 @@ async def test_01_04_s71_signing_in_records_the_new_google_email(
 
     assert response.status_code == 201
     assert set(response.json()["data"]) == {"user"}
-    assert set(response.json()["data"]["user"]) == {"id", "name", "email", "role"}
+    assert set(response.json()["data"]["user"]) == {"id", "name", "email", "role", "avatarUrl"}
     profile = (await browser.request("GET", "/api/v1/current-profile")).json()["data"]
     assert (profile["googleLinked"], profile["googleEmail"]) == (True, "new.name@gmail.com")
+    assert profile["avatarUrl"].startswith("/api/v1/current-profile-avatar?v=")
+    assert response.json()["data"]["user"]["avatarUrl"] == profile["avatarUrl"]
 
 
 async def test_an_unchanged_google_email_is_kept(

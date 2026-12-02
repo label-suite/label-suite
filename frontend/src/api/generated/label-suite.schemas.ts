@@ -474,6 +474,7 @@ export interface PendingEmailChangeDataResponse {
  * Attributes:
  *     name: The display name, stored trimmed.
  *     contact_info: The contact info as stored; ``""`` when empty, never ``null``.
+ *     avatar_url: Authenticated URL of the current avatar, or None.
  *     masked_email: The Email with most of its local part hidden (``mask_email``).
  *     has_password: Whether the account has a local password.
  *     google_linked: Whether a Google account is linked.
@@ -485,6 +486,7 @@ export interface PendingEmailChangeDataResponse {
  *         so the caller may change the Email; the pending change is answered either way.
  */
 export interface ProfileData {
+  avatarUrl: string | null;
   contactInfo: string;
   emailChangeAvailable: boolean;
   googleEmail: string | null;
@@ -614,8 +616,10 @@ export const SessionUserDataRole = {
  *     name: The display name.
  *     email: The stored, normalised Email.
  *     role: The system role read from the database for this request; display only.
+ *     avatar_url: Authenticated URL of the current avatar, or None.
  */
 export interface SessionUserData {
+  avatarUrl: string | null;
   email: string;
   id: string;
   name: string;
@@ -637,4 +641,36 @@ export interface SessionDataResponse {
   timestamp: string;
   traceId: string;
 }
+
+export type GetCurrentProfileAvatarParams = {
+  /**
+   * @minLength 64
+   * @maxLength 64
+   * @pattern ^[0-9a-f]{64}$
+   */
+  v: string;
+};
+
+export type UpdateCurrentProfileAvatarBodyAvatarAction = typeof UpdateCurrentProfileAvatarBodyAvatarAction[keyof typeof UpdateCurrentProfileAvatarBodyAvatarAction];
+
+
+export const UpdateCurrentProfileAvatarBodyAvatarAction = {
+  replace: 'replace',
+  remove: 'remove',
+} as const;
+
+/**
+ * Text fields of an avatar change, with the same validation as a JSON profile update.
+ */
+export type UpdateCurrentProfileAvatarBody = {
+  avatar?: Blob | File;
+  avatarAction: UpdateCurrentProfileAvatarBodyAvatarAction;
+  /** @maxLength 255 */
+  contactInfo: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+};
 

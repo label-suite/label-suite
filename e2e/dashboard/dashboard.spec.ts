@@ -792,7 +792,14 @@ test.describe("acceptance: requests and answers", () => {
       expect(response?.status()).toBe(200);
       const body = (await response?.json()) as { data: { user: Record<string, unknown> } };
       expect(Object.keys(body.data)).toEqual(["user"]);
-      expect(Object.keys(body.data.user).sort()).toEqual(["email", "id", "name", "role"]);
+      expect(Object.keys(body.data.user).sort()).toEqual([
+        "avatarUrl",
+        "email",
+        "id",
+        "name",
+        "role",
+      ]);
+      expect(body.data.user.avatarUrl).toBeNull();
       expect(body.data.user.email).toBe(account.email);
       expect(body.data.user.role).toBe(role);
       expect(JSON.stringify(body)).not.toMatch(ANSWER_NAMES);

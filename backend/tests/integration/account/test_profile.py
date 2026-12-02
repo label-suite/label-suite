@@ -60,10 +60,10 @@ async def _patch(browser: Browser, body: object, *, csrf: bool = True) -> httpx.
 # --- reading ---------------------------------------------------------------------------
 
 
-async def test_01_04_s01_the_profile_has_exactly_eight_masked_fields(
+async def test_01_04_s01_the_profile_has_exactly_nine_masked_fields(
     registration_client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """[01-04-S01] The profile answers exactly eight fields, the Email masked."""
+    """[01-04-S01] The profile answers exactly nine fields, the Email masked."""
     browser, _ = await signed_in(
         registration_client, account_db, email="ms.chen@gmail.com", name="陳小明"
     )
@@ -82,6 +82,7 @@ async def test_01_04_s01_the_profile_has_exactly_eight_masked_fields(
         "googleEmail": None,
         "pendingEmailChange": None,
         "emailChangeAvailable": True,
+        "avatarUrl": None,
     }
     assert "ms.chen@gmail.com" not in response.text
     for key in HIDDEN_KEYS:

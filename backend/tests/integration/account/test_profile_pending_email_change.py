@@ -9,12 +9,14 @@ at given instants is read from ``ProfileService`` built directly with an explici
 """
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.upload_storage import UploadStorage
 from app.modules.account.service import EmailChangePolicy, ProfileService
 from tests.factories.accounts import add_user
 from tests.support.browser import Browser
@@ -62,12 +64,18 @@ async def test_01_04_s117_another_device_reads_the_pending_change_and_its_countd
 
 async def test_01_04_s117_the_countdown_follows_the_platform_clock(
     account_db: AsyncSession,
+    tmp_path: Path,
 ) -> None:
     """[01-04-S117] The seconds count down with ``now`` and stop at 0 once cooled."""
     user = await add_user(account_db)
     sent = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
     await add_pending(account_db, user.id, NEW, sent_at=sent)
-    service = ProfileService(account_db, policy=EmailChangePolicy(), email_change_available=True)
+    service = ProfileService(
+        account_db,
+        policy=EmailChangePolicy(),
+        email_change_available=True,
+        storage=UploadStorage(tmp_path),
+    )
 
     seconds = []
     for elapsed in (0, 20, 45, 59.5, 60, 61):
@@ -93,12 +101,18 @@ async def test_01_04_s119_an_expired_pending_change_reads_null(
 
 async def test_01_04_s119_the_pending_change_ends_exactly_at_its_expiry(
     account_db: AsyncSession,
+    tmp_path: Path,
 ) -> None:
     """[01-04-S119] Shown up to the last instant before ``expires_at``, null from it on."""
     user = await add_user(account_db)
     sent = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
     await add_pending(account_db, user.id, NEW, sent_at=sent)
-    service = ProfileService(account_db, policy=EmailChangePolicy(), email_change_available=True)
+    service = ProfileService(
+        account_db,
+        policy=EmailChangePolicy(),
+        email_change_available=True,
+        storage=UploadStorage(tmp_path),
+    )
     expiry = sent + timedelta(minutes=30)
 
     before = await service.get(user.id, expiry - timedelta(microseconds=1))
@@ -125,7 +139,7 @@ async def test_01_04_s26_without_a_mail_service_the_change_is_unavailable_but_st
 async def test_saving_the_name_answers_the_same_pending_change(
     registration_client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """Spec ``account-profile``: ``PATCH`` answers the eight keys, the pending change as read."""
+    """Spec ``account-profile``: ``PATCH`` answers the nine keys, the pending change as read."""
     browser, user = await signed_in(registration_client, account_db)
     await add_pending(account_db, user.id, NEW, sent_at=datetime.now(UTC) - timedelta(seconds=90))
     read = await _profile(browser)

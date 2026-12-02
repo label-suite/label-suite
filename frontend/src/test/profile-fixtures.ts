@@ -48,6 +48,7 @@ export const EMAIL_CHANGE_VERIFICATIONS_URL = `${TEST_API_BASE_URL}/api/v1/email
  * no pending Email change, on a deployment that can change the Email.
  */
 export const SPEC_PROFILE: ProfileData = {
+  avatarUrl: null,
   name: "王小明",
   contactInfo: "",
   maskedEmail: "ms.***@gmail.com",

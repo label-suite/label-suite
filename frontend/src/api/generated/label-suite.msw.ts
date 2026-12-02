@@ -28,11 +28,13 @@ import {
   getCreateSessionRefreshResponseMock,
   getCreateSessionResponseMock,
   getGetAuthOptionsResponseMock,
+  getGetCurrentProfileAvatarResponseMock,
   getGetCurrentProfileResponseMock,
   getGetCurrentSessionResponseMock,
   getGetGoogleAuthorizationResponseMock,
   getGetHealthResponseMock,
   getGetNotificationPreferencesResponseMock,
+  getUpdateCurrentProfileAvatarResponseMock,
   getUpdateCurrentProfileResponseMock,
   getUpdateNotificationPreferencesResponseMock
 } from './label-suite.faker.ts';
@@ -64,10 +66,11 @@ import type {
   RegistrationAcceptedDataResponse,
   RegistrationRequest,
   RegistrationVerificationRequest,
-  SessionDataResponse
+  SessionDataResponse,
+  UpdateCurrentProfileAvatarBody
 } from './label-suite.schemas';
 
-export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentSessionResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock } from './label-suite.faker.ts';
+export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock } from './label-suite.faker.ts';
 
 
 export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<LoginOptionsDataResponse> | LoginOptionsDataResponse), options?: RequestHandlerOptions) => {
@@ -111,6 +114,31 @@ export const getUpdateCurrentProfileMockHandler = (overrideResponse?: ProfileDat
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getUpdateCurrentProfileResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetCurrentProfileAvatarMockHandler = (overrideResponse?: Blob | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Blob> | Blob), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/current-profile-avatar', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+  const binaryBody = overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetCurrentProfileAvatarResponseMock();
+    return new HttpResponse(binaryBody,
+      { status: 200,
+        headers: { 'Content-Type': 'image/jpeg' }
+      })
+  }, options)
+}
+
+export const getUpdateCurrentProfileAvatarMockHandler = (overrideResponse?: ProfileDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, UpdateCurrentProfileAvatarBody>>[0]) => Promise<ProfileDataResponse> | ProfileDataResponse), options?: RequestHandlerOptions) => {
+  return http.put<PathParams, UpdateCurrentProfileAvatarBody>('*/api/v1/current-profile-avatar', async (info: Parameters<HttpResponseResolver<PathParams, UpdateCurrentProfileAvatarBody>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateCurrentProfileAvatarResponseMock(),
       { status: 200
       })
   }, options)
@@ -342,6 +370,8 @@ export const getLabelSuiteAPIMock = () => [
   getUpdateCurrentPasswordMockHandler(),
   getGetCurrentProfileMockHandler(),
   getUpdateCurrentProfileMockHandler(),
+  getGetCurrentProfileAvatarMockHandler(),
+  getUpdateCurrentProfileAvatarMockHandler(),
   getDeleteCurrentSessionMockHandler(),
   getGetCurrentSessionMockHandler(),
   getCreateEmailChangeResendMockHandler(),
