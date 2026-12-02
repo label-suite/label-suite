@@ -51,7 +51,7 @@ const GUIDES: Record<RouteId, RouteGuide> = {
       },
       feature: {
         symbol: "LoginView → useLoginController",
-        file: "frontend/src/features/auth/use-login-controller.ts",
+        file: "frontend/src/features/auth/login/use-login-controller.ts",
         description:
           "控制器在前端驗證通過後呼叫 createSession。畫面另以 useGetAuthOptions 讀取可用的登入方式。",
       },
@@ -66,7 +66,7 @@ const GUIDES: Record<RouteId, RouteGuide> = {
         description: "create_session 驗證 Email 與密碼，成功後建立登入狀態並回傳 201。",
       },
     },
-    componentTest: "frontend/src/features/auth/login-view.test.tsx",
+    componentTest: "frontend/src/features/auth/login/login-view.test.tsx",
     endToEndTest: "e2e/account/login.spec.ts",
   },
   register: {
@@ -81,7 +81,7 @@ const GUIDES: Record<RouteId, RouteGuide> = {
       },
       feature: {
         symbol: "RegisterView → useRegisterController",
-        file: "frontend/src/features/auth/use-register-controller.ts",
+        file: "frontend/src/features/auth/registration/use-register-controller.ts",
         description:
           "畫面用 useGetAuthOptions 判定自行註冊是否開放，控制器在表單驗證通過後呼叫 createRegistration。",
       },
@@ -97,7 +97,7 @@ const GUIDES: Record<RouteId, RouteGuide> = {
           "create_registration 先確認部署開放自行註冊，再把申請交給服務層。受理時回傳 202。",
       },
     },
-    componentTest: "frontend/src/features/auth/register-view.test.tsx",
+    componentTest: "frontend/src/features/auth/registration/register-view.test.tsx",
     endToEndTest: "e2e/account/register.spec.ts",
   },
   health: {

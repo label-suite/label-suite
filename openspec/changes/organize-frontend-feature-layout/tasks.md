@@ -2,7 +2,7 @@
 
 ## 1. 依現行流程同步移動前端程式、測試及文件引用
 
-- [ ] 1.1 依 `system-design.md` 逐檔映射與 `design.md` D1–D3，在同一個可建置單位搬移 70 個檔案。先保留原收集與匯出，完成下列組合、引用和對等驗證。[@frontend-developer]
+- [x] 1.1 依 `system-design.md` 逐檔映射與 `design.md` D1–D3，在同一個可建置單位搬移 70 個檔案。先保留原收集與匯出，完成下列組合、引用和對等驗證。[@frontend-developer]
 
   - 依下面落點與 `system-design.md` 的完整檔案清單，同時搬移程式、專用 helper 和對應測試。下列路徑均相對於 `frontend/src/features/`。
 

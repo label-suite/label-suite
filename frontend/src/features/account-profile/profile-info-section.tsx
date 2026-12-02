@@ -7,13 +7,13 @@ import { Label } from "@/components/ui/label";
 import { characterCount } from "@/lib/password-policy";
 
 import { AvatarSlot } from "./avatar-slot";
-import { EmailRow } from "./email-row";
+import { EmailRow } from "./email-change/email-row";
 import { FieldMessage } from "./field-message";
 import type { AccountName, Notify } from "./notice";
-import { PendingEmailChangeNotice } from "./pending-email-change-notice";
+import { PendingEmailChangeNotice } from "./email-change/pending-email-change-notice";
 import { ProfileSectionCard } from "./profile-section-card";
 import { SubmitButton } from "./submit-button";
-import type { EmailChangeController } from "./use-email-change";
+import type { EmailChangeController } from "./email-change/use-email-change";
 import { useProfileInfoForm } from "./use-profile-info-form";
 
 /** Props of {@link ProfileInfoSection}. */
