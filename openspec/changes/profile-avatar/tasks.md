@@ -17,7 +17,7 @@
 
 ## 3. 從兩種部署的公開入口驗證實際上傳
 
-- [ ] 3.1 在 `frontend/nginx.conf` 只為精確頭像路徑設定 6 MiB 整包上限，保留現行 proxy、原 IP、標頭與其他路徑的設定。新增 `e2e/public-entry/profile-avatar.spec.ts`，透過 E2E_BASE_URL 對真 nginx 登入、取得 cookie/CSRF，PUT 一張恰好 5,242,880 bytes 的合法 PNG（以有效 PNG 區塊補足尺寸與 CRC），由回傳版本 GET，逐 byte 比對，檢查 5 MiB+1 的 422 與整包超額的 413。於 `.github/workflows/ci.yml` 既有 Compose 驗證接上這個 Playwright 測試；使用隔離的一次性測試帳號與環境注入的憑證，避免與既有 Lite restart smoke 的單一 Seeder 衝突。分別在 `docker-compose.yml` 與 `docker-compose.prod.yml` 的公開入口跑 `E2E_TARGET=compose E2E_BASE_URL=http://localhost:8080 pnpm --filter e2e test public-entry/profile-avatar.spec.ts`；記錄兩次的狀態、大小與讀回比對。[@frontend-developer]
+- [x] 3.1 在 `frontend/nginx.conf` 只為精確頭像路徑設定 6 MiB 整包上限，保留現行 proxy、原 IP、標頭與其他路徑的設定。新增 `e2e/public-entry/profile-avatar.spec.ts`，透過 E2E_BASE_URL 對真 nginx 登入、取得 cookie/CSRF，PUT 一張恰好 5,242,880 bytes 的合法 PNG（以有效 PNG 區塊補足尺寸與 CRC），由回傳版本 GET，逐 byte 比對，檢查 5 MiB+1 的 422 與整包超額的 413。於 `.github/workflows/ci.yml` 既有 Compose 驗證接上這個 Playwright 測試；使用隔離的一次性測試帳號與環境注入的憑證，避免與既有 Lite restart smoke 的單一 Seeder 衝突。分別在 `docker-compose.yml` 與 `docker-compose.prod.yml` 的公開入口跑 `E2E_TARGET=compose E2E_BASE_URL=http://localhost:8080 pnpm --filter e2e test public-entry/profile-avatar.spec.ts`；記錄兩次的狀態、大小與讀回比對。[@frontend-developer]
 
 ## 4. 編輯表單、側欄與瀏覽器驗收
 
