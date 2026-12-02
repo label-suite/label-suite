@@ -381,13 +381,13 @@ gh project item-edit --project-id PVT_kwDOEWdNqs4BoCOI --id "$ITEM" \
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-11-19 | 驗收不再停下來等維護者；`ops` 在合併前跑 `/opsx:archive`，歸檔改動與程式進同一張 PR（[步驟 5](#步驟-5-派工) 的 §SDD 類、[步驟 7](#步驟-7-合併)） | §待決 原本第 1 列：「產品程式的 SDD change 要怎麼接進來：誰歸檔、什麼時候歸檔」 | [#464](https://github.com/label-suite/label-suite/issues/464) |
-| 2026-11-20 | 六類 PR 新增**程式 PR**（`backend/`、`frontend/`、`e2e/`，連帶該 change 的 `openspec/` 產出），見 `spec-migration.mdx`；派工範圍加入產品程式碼，走 `label-suite-sdd` 全流程；clarification 有 Q 項就以檢查點留言停在 In Progress，派工改做別張；程式類一波只排一張（[步驟 3](#步驟-3-分類)、[步驟 4](#步驟-4-排波次)、[步驟 5](#步驟-5-派工)） | 「只派文件、工具與 `openspec/` 目錄下的 issue」，以及把產品程式算成範圍外 | [#525](https://github.com/label-suite/label-suite/issues/525) |
-| 2026-11-25 | 每個 Epic 移到 Done 之後，對它動過的程式跑一次架構審查：新開的審查者找新舊寫法並存、重複實作、模組互依，結果開成一張彙總 issue（工作項為 checkbox、放 Todo），由維護者決定拆哪些（[步驟 7](#步驟-7-合併) 的 §Epic 結束時的架構審查） | 只靠 lint 與單張 PR 的審查，沒有跨 PR 的整體檢查 | [#564](https://github.com/label-suite/label-suite/issues/564) |
+| 2026-11-30 | 子 issue 合併後補勾 parent Epic 本文上的對應項目並用 `gh issue view` 核對；Epic 移到 Done 前核對沒有未勾的子單項目（[步驟 7](#步驟-7-合併)；`AGENTS.md` §Development Workflow 第 3 步） | 只勾被派的子 issue 自己的工作項，Epic 本文的 checklist 沒人負責，E1 #712 因此在四張子單關閉後仍全未勾 | [#853](https://github.com/label-suite/label-suite/issues/853) |
+| 2026-11-29 | 改畫面的 issue 只有規格與 prototype 有落差時才要維護者看 artifact；完全一致由主 session 留對照紀錄後移 Ready（[步驟 5](#步驟-5-派工) 的畫面說明；`AGENTS.md` Ready gate） | 每張改畫面的 issue 都要維護者看過 artifact 才移 Ready | [#843](https://github.com/label-suite/label-suite/issues/843) |
 | 2026-11-27 | 合併前核對 issue 本文沒有未勾的項目、程式類核對覆蓋表上每個 `#N` 都有移交清單；程式類 PR 改了 `docs/` 時另以 `doc-writing` 步驟 5 審那一部分（[步驟 6](#步驟-6-審查與開-pr)、[步驟 7](#步驟-7-合併)） | 移交驗收由主 session 合併後臨時補記；程式類 PR 只派 `code-reviewer` | [#744](https://github.com/label-suite/label-suite/issues/744) |
 | 2026-11-27 | 產品程式碼單新認領前先數大小，超過 `AGENTS.md` Size gate 的門檻就不認領、留檢查點並跳過（[步驟 3](#步驟-3-分類) 的 §產品程式碼單的大小檢查） | 產品程式碼單不論大小都直接認領，一頁規格一張單、一個 PR | [#753](https://github.com/label-suite/label-suite/issues/753) |
-| 2026-11-29 | 改畫面的 issue 只有規格與 prototype 有落差時才要維護者看 artifact；完全一致由主 session 留對照紀錄後移 Ready（[步驟 5](#步驟-5-派工) 的畫面說明；`AGENTS.md` Ready gate） | 每張改畫面的 issue 都要維護者看過 artifact 才移 Ready | [#843](https://github.com/label-suite/label-suite/issues/843) |
-| 2026-11-30 | 子 issue 合併後補勾 parent Epic 本文上的對應項目並用 `gh issue view` 核對；Epic 移到 Done 前核對沒有未勾的子單項目（[步驟 7](#步驟-7-合併)；`AGENTS.md` §Development Workflow 第 3 步） | 只勾被派的子 issue 自己的工作項，Epic 本文的 checklist 沒人負責，E1 #712 因此在四張子單關閉後仍全未勾 | [#853](https://github.com/label-suite/label-suite/issues/853) |
+| 2026-11-25 | 每個 Epic 移到 Done 之後，對它動過的程式跑一次架構審查：新開的審查者找新舊寫法並存、重複實作、模組互依，結果開成一張彙總 issue（工作項為 checkbox、放 Todo），由維護者決定拆哪些（[步驟 7](#步驟-7-合併) 的 §Epic 結束時的架構審查） | 只靠 lint 與單張 PR 的審查，沒有跨 PR 的整體檢查 | [#564](https://github.com/label-suite/label-suite/issues/564) |
+| 2026-11-20 | 六類 PR 新增**程式 PR**（`backend/`、`frontend/`、`e2e/`，連帶該 change 的 `openspec/` 產出），見 `spec-migration.mdx`；派工範圍加入產品程式碼，走 `label-suite-sdd` 全流程；clarification 有 Q 項就以檢查點留言停在 In Progress，派工改做別張；程式類一波只排一張（[步驟 3](#步驟-3-分類)、[步驟 4](#步驟-4-排波次)、[步驟 5](#步驟-5-派工)） | 「只派文件、工具與 `openspec/` 目錄下的 issue」，以及把產品程式算成範圍外 | [#525](https://github.com/label-suite/label-suite/issues/525) |
+| 2026-11-19 | 驗收不再停下來等維護者；`ops` 在合併前跑 `/opsx:archive`，歸檔改動與程式進同一張 PR（[步驟 5](#步驟-5-派工) 的 §SDD 類、[步驟 7](#步驟-7-合併)） | §待決 原本第 1 列：「產品程式的 SDD change 要怎麼接進來：誰歸檔、什麼時候歸檔」 | [#464](https://github.com/label-suite/label-suite/issues/464) |
 
 ## 附錄：與原 skill 的對照
 
