@@ -6,7 +6,7 @@ the counting window starts one hour before ``now``, and a request counts while
 ``created_at > window_start``, so the first request stops counting exactly one hour
 later ("一小時後恢復受理": ``created_at == window_start`` is out, one microsecond later
 is in). The repository applies the same comparison in SQL
-(``tests/integration/test_password_repository.py``).
+(``tests/integration/account/test_password_repository.py``).
 """
 
 import dataclasses

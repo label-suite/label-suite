@@ -7,7 +7,7 @@ with the conditional update, the account is checked, the password and
 pending Email change is cancelled, every session is revoked and the transaction commits
 once. ``check`` only reads. Any refusal or
 failure rolls back and commits nothing. Whether the rollback really undoes the writes is
-shown on both databases in ``tests/integration/test_password_link_service.py``.
+shown on both databases in ``tests/integration/account/test_password_link_service.py``.
 """
 
 import uuid

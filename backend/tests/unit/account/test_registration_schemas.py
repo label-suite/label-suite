@@ -5,7 +5,7 @@ to 100 characters, ``email`` trimmed to 1 to 320 characters with the shared shap
 and at most 254 characters once normalised, ``password`` 8 to 1024 characters with the
 composition rule and never trimmed, and no undeclared field (``role``,
 ``confirmPassword``). The endpoint-level scenarios are in
-``tests/integration/test_registration_submit.py``.
+``tests/integration/account/test_registration_submit.py``.
 """
 
 from typing import Any

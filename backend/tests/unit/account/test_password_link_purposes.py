@@ -3,7 +3,7 @@
 The purposes are defined once in ``app.modules.account.schemas``; the ORM CHECK on
 ``account_password_token.purpose`` is built from that tuple, so the two cannot drift.
 The migration writes the same values as literals; the integration tests in
-``tests/integration/test_password_tables_schema.py`` prove the database accepts
+``tests/integration/account/test_password_tables_schema.py`` prove the database accepts
 exactly these two.
 """
 

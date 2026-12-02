@@ -2,7 +2,7 @@
 
 ## 1. 後端既有測試依主責模組歸位
 
-- [ ] 1.1 依 `system-design.md` 的逐檔搬移矩陣與 `design.md` D1–D4，在同一個可建置的單位完成模組測試、fixture、守門測試及現行引用的搬移。先留存 pytest 和 Scenario 基準，再核對搬移後逐案、逐模組、靜態掃描及全套測試的證據。[@backend-developer]
+- [x] 1.1 依 `system-design.md` 的逐檔搬移矩陣與 `design.md` D1–D4，在同一個可建置的單位完成模組測試、fixture、守門測試及現行引用的搬移。先留存 pytest 和 Scenario 基準，再核對搬移後逐案、逐模組、靜態掃描及全套測試的證據。[@backend-developer]
 
   - 在 `backend/` 以 `uv run pytest --collect-only` 留存原始 `nodeid` 與 `integration`、`postgres`、`redis` marker。同步留存 `scanTestTags` 的各筆命中與格式檢查結果。
   - 依矩陣把 89 個檔案搬至 `backend/tests/unit/account/`、`backend/tests/unit/health/`、`backend/tests/integration/account/`、`backend/tests/integration/admin/`、`backend/tests/integration/health/`，各自加入 `__init__.py`。保留測試斷言、參數、marker 與原有共用基礎設施測試的位置。校正 `backend/tests/unit/account/test_account_contract_surface.py` 的 `backend/openapi.json` 取用路徑，逐檔核對其他相對匯入及資源取用。
@@ -12,7 +12,7 @@
   - 在 SQLite 按五個模組目錄各自收集及執行 `uv run pytest <目錄> -m 'not redis'`，再依 marker 結果執行各目錄適用的 PostgreSQL 及 Redis 測試。完整驗證依 `backend-sqlite`、`backend-postgres` 各跑 `uv run pytest -m 'not redis'`，依 `backend-redis` 跑 `uv run pytest -m redis`。使用隔離的測試服務及 CI 的環境變數，對同一 PostgreSQL 測試資料庫依序執行，記錄測試摘要與 skipped 數。
   - 依 `system-design.md` §關鍵情境，用 CI 版本的 Semgrep 在暫存副本證明巢狀 integration 探針會被擋、對應 unit 探針仍在檢查範圍外，保留違規路徑與規則 ID。正式工作樹通過樣本驗證、T4/T6 邊界掃描與現行專案禁令掃描。另通過後端 Ruff lint 及格式、mypy、import-linter，以及 `pnpm check:specs` 與文件站建置。
 
-- [ ] 1.2 執行 `pnpm api:sync` 重新匯出 `backend/openapi.json` 及 `docs/diagrams/architecture/api.openapi.json` 並產生 `frontend/src/api/generated/`。用 Git 差異及狀態確認三處與基準一致，記錄匯出、型別產生及無差異結果，對齊 `api-contract.md`。[@backend-developer]
+- [x] 1.2 執行 `pnpm api:sync` 重新匯出 `backend/openapi.json` 及 `docs/diagrams/architecture/api.openapi.json` 並產生 `frontend/src/api/generated/`。用 Git 差異及狀態確認三處與基準一致，記錄匯出、型別產生及無差異結果，對齊 `api-contract.md`。[@backend-developer]
 
 ## Workflow follow-up
 
