@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  notecraftapp@1.16.1:
+    hash: ca5dbb0e63f7a4bade9ab1b651111c68adbc2b7fc0adcf08c74eb56c37121857
+    path: patches/notecraftapp@1.16.1.patch
+
 importers:
 
   .:
@@ -16,7 +21,7 @@ importers:
         version: 17.6.2
       notecraftapp:
         specifier: 1.16.1
-        version: 1.16.1(@types/node@26.6.10)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(jiti@1.21.7)(lightningcss@1.33.0)(rollup@4.68.8)(typescript@6.0.3)(yaml@2.9.1)
+        version: 1.16.1(patch_hash=ca5dbb0e63f7a4bade9ab1b651111c68adbc2b7fc0adcf08c74eb56c37121857)(@types/node@26.6.10)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(jiti@1.21.7)(lightningcss@1.33.0)(rollup@4.68.8)(typescript@6.0.3)(yaml@2.9.1)
       prettier:
         specifier: 3.10.1
         version: 3.10.1
@@ -10844,7 +10849,7 @@ snapshots:
 
   normalize-path@3.0.0: {}
 
-  notecraftapp@1.16.1(@types/node@26.6.10)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(jiti@1.21.7)(lightningcss@1.33.0)(rollup@4.68.8)(typescript@6.0.3)(yaml@2.9.1):
+  notecraftapp@1.16.1(patch_hash=ca5dbb0e63f7a4bade9ab1b651111c68adbc2b7fc0adcf08c74eb56c37121857)(@types/node@26.6.10)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(jiti@1.21.7)(lightningcss@1.33.0)(rollup@4.68.8)(typescript@6.0.3)(yaml@2.9.1):
     dependencies:
       '@astrojs/mdx': 4.3.14(astro@5.18.2(@types/node@26.6.10)(jiti@1.21.7)(lightningcss@1.33.0)(rollup@4.68.8)(typescript@6.0.3)(yaml@2.9.1))
       '@astrojs/react': 4.4.2(@types/node@26.6.10)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(jiti@1.21.7)(lightningcss@1.33.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(yaml@2.9.1)

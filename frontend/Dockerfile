@@ -23,6 +23,9 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY frontend/package.json ./frontend/
 COPY e2e/package.json ./e2e/
 
+# pnpm reads patch paths relative to the workspace root during the frozen install.
+COPY patches ./patches
+
 # Node 26 no longer bundles a package-manager shim, so pnpm is installed globally
 # with the npm that ships in the base image. The version is read from the
 # packageManager field, so package.json stays the only place that names it. This

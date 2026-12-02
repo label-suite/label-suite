@@ -1,0 +1,114 @@
+diff --git a/bin/notecraftapp.mjs b/bin/notecraftapp.mjs
+index 08e5c523b0cb3f55f54a470e92a3d752263cb22e..efecbd7a54373b68e95ad1109bf427f418a5a189 100755
+--- a/bin/notecraftapp.mjs
++++ b/bin/notecraftapp.mjs
+@@ -68,7 +68,9 @@ const pkgJson = JSON.parse(readFileSync(path.join(packageRoot, "package.json"),
+ //
+ // 這段在頂層執行、且會 process.exit()，所以下面的 CLI 主流程只有「已就位」的情況才走到。
+ 
+-const stableAppRoot = path.join(os.homedir(), ".notecraft", `app-${pkgJson.version}`);
++// Keep the patched viewer separate from stock installations and built assets.
++const viewerVersion = `${pkgJson.version}+label-suite.870`;
++const stableAppRoot = path.join(os.homedir(), ".notecraft", `app-${viewerVersion}`);
+ 
+ function isDevSource() {
+   if (process.env.NOTECRAFTAPP_DEV === "1") return true;
+@@ -196,7 +198,7 @@ function prepareRoot(notesDir, command, url) {
+   const runRoot = ensureRunRoot({
+     appRoot: packageRoot,
+     cacheDir,
+-    appVersion: pkgJson.version,
++    appVersion: viewerVersion,
+     devPackage: process.env.NOTECRAFTAPP_DEV === "1",
+     log,
+   });
+@@ -231,7 +233,7 @@ function devGitHead() {
+ function buildFingerprint(userCwd) {
+   const head = isDevSource() ? devGitHead() : "";
+   return {
+-    tool: `notecraftapp@${pkgJson.version}${head ? `+${head}` : ""}`,
++    tool: `notecraftapp@${viewerVersion}${head ? `+${head}` : ""}`,
+     base: process.env.NOTECRAFT_BASE || "",
+     userCwd: userCwd ? path.resolve(userCwd) : "",
+     // 執行目錄配置（docs/notecraft-multi-instance.md §8，Q7）：1.16.0 以前多開時可能被另一個筆記資料夾污染的
+diff --git a/src/components/islands/VizZoom.tsx b/src/components/islands/VizZoom.tsx
+index 241bdcb3aac0240aadd7838719c99a26c3880f39..950d609275c3071b71499e31b402a7435fb6f4a8 100644
+--- a/src/components/islands/VizZoom.tsx
++++ b/src/components/islands/VizZoom.tsx
+@@ -30,6 +30,7 @@ import { dkt } from "@/components/deck/theme";
+ /** 覆蓋層三段式版面：標題列固定高、畫布舞台 padding（README〈Layout〉） */
+ const HEAD = 64;
+ const PAD = 24;
++const COMPACT_HEADER_WIDTH = 640;
+ /** 畫布尺寸下限，避免極小視窗算出負值 */
+ const MIN_W = 320;
+ const MIN_H = 260;
+@@ -87,6 +88,7 @@ export default function VizZoom({ id, kind, type, caption, natural, codeLabel, i
+   const [win, setWin] = useState({ w: 0, h: 0 });
+   const [footH, setFootH] = useState(0);
+   const [busy, setBusy] = useState(false);
++  const compactHeader = win.w <= COMPACT_HEADER_WIDTH;
+ 
+   const anchor = useRef<HTMLSpanElement | null>(null);
+   const foot = useRef<HTMLDivElement | null>(null);
+@@ -214,16 +216,26 @@ export default function VizZoom({ id, kind, type, caption, natural, codeLabel, i
+                 height: HEAD,
+                 display: "flex",
+                 alignItems: "center",
+-                gap: 12,
+-                padding: "0 20px 0 24px",
++                gap: compactHeader ? 8 : 12,
++                padding: compactHeader ? "0 12px" : "0 20px 0 24px",
+                 borderBottom: `1px solid ${c.border}`,
+                 background: "var(--neutral-0)",
+               }}
+             >
+-              <span style={{ display: "flex", color: "var(--orange-500)" }}>
++              <span style={{ display: "flex", flex: "none", color: "var(--orange-500)" }}>
+                 {icon === "database" ? <Database size={18} /> : <Sparkles size={18} />}
+               </span>
+-              <span style={{ fontSize: 16, fontWeight: 800, color: "var(--blue-700)" }}>
++              <span
++                style={{
++                  minWidth: 0,
++                  overflow: "hidden",
++                  textOverflow: "ellipsis",
++                  whiteSpace: "nowrap",
++                  fontSize: 16,
++                  fontWeight: 800,
++                  color: "var(--blue-700)",
++                }}
++              >
+                 {kind}
+                 {type && (
+                   <span style={{ fontSize: 12.5, textTransform: "uppercase", letterSpacing: ".05em", opacity: 0.75 }}>
+@@ -232,15 +244,26 @@ export default function VizZoom({ id, kind, type, caption, natural, codeLabel, i
+                   </span>
+                 )}
+               </span>
+-              <span style={{ fontFamily: "var(--font-mono)", fontSize: 12.5, color: c.muted }}>
++              <span
++                style={{
++                  flex: 1,
++                  minWidth: 0,
++                  overflow: "hidden",
++                  textOverflow: "ellipsis",
++                  whiteSpace: "nowrap",
++                  fontFamily: "var(--font-mono)",
++                  fontSize: 12.5,
++                  color: c.muted,
++                }}
++              >
+                 {codeLabel ?? `generated/${id}.tsx`}
+               </span>
+ 
+-              <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 8 }}>
++              <span style={{ display: "inline-flex", flex: "none", alignItems: "center", gap: 8, whiteSpace: "nowrap" }}>
+                 {/* 操作提示（靜態，非按鈕）*/}
+                 <span
+                   style={{
+-                    display: "inline-flex",
++                    display: compactHeader ? "none" : "inline-flex",
+                     alignItems: "center",
+                     gap: 6,
+                     height: 28,

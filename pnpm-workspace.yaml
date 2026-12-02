@@ -15,3 +15,6 @@ onlyBuiltDependencies:
 auditConfig:
   ignoreGhsas:
     - GHSA-x8j4-g9rr-8j87
+
+patchedDependencies:
+  notecraftapp@1.16.1: patches/notecraftapp@1.16.1.patch
