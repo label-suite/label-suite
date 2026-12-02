@@ -1,12 +1,12 @@
 import type { ProfileData } from "@/api/generated/label-suite.schemas";
 
 import { AppearanceSection } from "./appearance-section";
-import { GoogleLinkSection } from "./google-link-section";
+import { GoogleLinkSection } from "./google-link/google-link-section";
 import type { AccountName, Notify } from "./notice";
-import { NotificationSection } from "./notification-section";
+import { NotificationSection } from "./notification-preferences/notification-section";
 import { PasswordSection } from "./password-section";
 import { ProfileInfoSection } from "./profile-info-section";
-import type { EmailChangeController } from "./use-email-change";
+import type { EmailChangeController } from "./email-change/use-email-change";
 import type { PreferencesState } from "./use-profile-data";
 
 /** Props of {@link ProfileSections}. */

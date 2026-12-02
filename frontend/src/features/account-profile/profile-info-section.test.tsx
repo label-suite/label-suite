@@ -26,7 +26,7 @@ import {
 
 import type { ProfileNotice } from "./notice";
 import { ProfileInfoSection } from "./profile-info-section";
-import { useEmailChange } from "./use-email-change";
+import { useEmailChange } from "./email-change/use-email-change";
 
 const UNAVAILABLE = "平台暫時沒有回應，請稍後再試。";
 const FULL_EMAIL = "ms.chen@gmail.com";
