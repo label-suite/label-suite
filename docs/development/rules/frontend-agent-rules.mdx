@@ -52,7 +52,7 @@ updatedAt: '2026-11-27'
 | lib | `src/lib/` | 不含業務的工具（`cn()`、日期格式化入口、型別 guard） | 無（只靠第三方） |
 | styles | `src/styles/` | Tailwind 入口與 token 對照層（F6） | 無 |
 
-`features/<feature>/index.ts` 是那個 feature 的**公開邊界**：`pages/` 只從它匯入。feature 內部的檔案互相 import 不受限，但不得被外面直接 import。
+`features/<feature>/index.ts` 是 feature 的**唯一公開入口**，`pages/` 只從這裡匯入。feature 內的檔案可以互相匯入。新檔沿用既有流程子目錄。同一個獨立業務流程的元件、hooks、測試與專用的測試 helper，放在同一個以流程命名的子目錄，測試位置依 [T1](testing-agent-rules.mdx#t1-三層的範圍位置指令與生命週期)。跨流程的狀態與內部共用程式留在 feature 層級，共用元件依 [F5](#f5-重用與不過度抽象) 判定。
 
 :::note{title="F1 的最小模組範例" collapsible}
 ```text
@@ -61,18 +61,18 @@ src/
 │  ├─ task-list-page.tsx         讀 query string、組合下面兩個 feature 元件
 │  └─ index.ts                   只 re-export 這一頁的入口，不是 barrel
 ├─ features/task-management/
-│  ├─ components/task-table.tsx  讀 useListTasks()、處理四種畫面狀態
-│  ├─ hooks/use-task-filters.ts  把篩選與分頁讀寫到 query string
-│  └─ index.ts                   公開邊界：只匯出 page 用得到的東西
+│  ├─ task-list/task-table{,.test}.tsx   讀 useListTasks()、處理與驗證四種畫面狀態
+│  ├─ task-list/use-task-filters.ts     把篩選與分頁讀寫到 query string
+│  └─ index.ts                         公開邊界，只匯出 page 用得到的東西
 ├─ components/ui/data-table.tsx  不知道「任務」是什麼，只收 columns 與 rows
 └─ lib/date.ts                   日期格式化的單一入口（F10）
 ```
 :::
 
 :::note{title="F1 的反例與檢查方式" collapsible}
-- **反例**：`features/annotation/` import `features/task-management/hooks/useTaskRole`（改成把它搬到 `lib/` 或由 `pages/` 傳進去）；`components/ui/data-table.tsx` 裡 `useListTasks()`；`src/shared/index.ts` 一次 re-export 四十個東西
+- **反例**：`features/annotation/` import `features/task-management/task-list/use-task-role`（改成把它搬到 `lib/` 或由 `pages/` 傳進去）；`components/ui/data-table.tsx` 裡 `useListTasks()`；`src/shared/index.ts` 一次 re-export 四十個東西
 - **檢查方式**：CI 的 `frontend` job 跑 `pnpm --filter frontend lint`（`eslint . --max-warnings 0`，有任何警告即失敗）。`frontend/eslint.config.js` 以 `eslint-plugin-boundaries` 把上面的分層表寫成 `boundaries/dependencies` 規則（預設禁止、逐層允許，`pages/` 只能經 `features/<feature>/index.ts` 使用 feature），`boundaries/no-unknown-files` 讓不屬於任何一層的檔案也被回報；`no-restricted-imports` 另擋 `axios`、日期套件、測試替身等
-- **尚未檢查**：循環 import（沒有設定 `import/no-cycle`）、多層 `index.ts` barrel 與 `shared/` 桶沒有機械檢查，靠審查
+- **尚未檢查**：循環 import（沒有設定 `import/no-cycle`）、多層 `index.ts` barrel、`shared/` 桶與 feature 內的業務流程分組沒有機械檢查，靠審查
 :::
 
 ### F2 型別安全
@@ -416,3 +416,4 @@ hook 一律在元件最上層無條件呼叫，伺服器資料一律用 Orval �
 | 2026-11-27 | 只被同一個 feature 的畫面使用的元件不算共用，依 `screen-inventory.md` 的「元件 → 畫面」表判斷（[F5](#f5-重用與不過度抽象)） | 規格沒有標「單頁專屬」或「原型鷹架」就算共用 | [#747 檢查點：共用元件判準](https://github.com/label-suite/label-suite/issues/747#issuecomment-7209042364) |
 | 2026-11-27 | 原型的元件展示頁不算使用元件的 feature，共用與否只看產品畫面（[F5](#f5-重用與不過度抽象)） | 把元件展示頁算成 `/dev/gallery` 的使用方 | [#747 檢查點：元件展示頁不算使用方](https://github.com/label-suite/label-suite/issues/747#issuecomment-7209249601) |
 | 2026-11-28 | 語意色只來自 `tokens.css`；資料色（`--data-*`，角色色、圖表色）另外來自 `data-palette.css`，不進對照層，`components/ui/` 的原語不讀（[F6](#f6-視覺基準與-design-token-的映射)） | F6 的「`tokens.css` 是唯一色值來源」字面 | [#722](https://github.com/label-suite/label-suite/issues/722) 的 clarification Q8 補充決議 |
+| 2026-12-02 | [F1](#f1-分層與允許的-import) 定義 feature 內以業務流程歸位及沿用根目錄公開入口 | feature 內部的分組方式未明定 | [#885](https://github.com/label-suite/label-suite/issues/885) |

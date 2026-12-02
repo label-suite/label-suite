@@ -73,6 +73,7 @@ model: opus
 - [ ] 命名清楚一致，與 contract 和既有程式的術語相同；**業務名詞與 `docs/specs/glossary.mdx` 一致**
 - [ ] 公開介面有型別與**英文** docstring，內容與實際行為一致，會丟出的例外沒有漏寫（`AGENTS.md` §Language Rules）
 - [ ] **測試與實作在同一個 task**（TDD）；**名詞正確**——httpx 的 API 測試叫 integration，E2E 專指 Playwright
+- [ ] 實際檔案符合 `tasks.md`。依 [T1](../../docs/development/rules/testing-agent-rules.mdx#t1-三層的範圍位置指令與生命週期) 核對後端測試主責模組與前端同目錄測試，依 [F1](../../docs/development/rules/frontend-agent-rules.mdx#f1-分層與允許的-import) 核對前端流程分組與公開入口，並確認搬移後的現行文件引用
 - [ ] 測試**斷言行為與持久化結果**，不是實作細節，也不是只斷言 200；**不得用 source includes、regex／AST 片段或 config key 存在來自證**
 - [ ] 角色 × 任務成員身分 × 狀態的組合有測到；**測試集答案隔離有負向測試**
 - [ ] 沒有超出 `tasks.md` 範圍的改動、遺留的除錯輸出或註解掉的程式
