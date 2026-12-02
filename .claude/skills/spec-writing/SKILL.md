@@ -247,6 +247,7 @@ prototype 頁面有變動時，檢查嵌入的 `page` 路徑仍存在。
 
 1. 更新模組 `index.mdx` 的頁面一覽，以及 `docs/specs/index.mdx` 裡 `specs.module-map` 定義區塊的模組地圖（首次使用時依範本建立）：
    新頁面加一列；PRD 預留的頁面補上連結、拿掉「（未撰寫）」；地圖不放撰寫狀態。新頁面若改變了模組內頁面之間的走法，同步更新該模組 `index.mdx` 的 §Logic Flow
+   「規格狀態」記錄撰寫進度，沿用「草稿」與「已定案」。「實作進度」依交付證據填寫，缺少可靠證據時填「尚未盤點」。改寫規格時保留既有實作進度。產品 PR 的交付資訊在歸檔時更新，由 `ops` 依 [`AGENTS.md` 的 Spec delivery progress](../../../AGENTS.md#spec-delivery-progress) 處理。
 2. 在 repo 根目錄跑 `pnpm check:specs` 與 `pnpm exec notecraftapp build docs`（NoteCraft 需要 Node 22 以上），失敗就修正（常見原因：`:ref` 找不到 `id`、`define` 重複、冒號被當成指令、舊編號對照缺漏）
 3. build 通過後先跑 `git status`，再用 AskUserQuestion 問是否提交（工作區另有無關變更時，在問題中註明「另有 N 個無關檔案，這次不會帶入」）：
    - **現在 commit (Recommended)**：只 `git add` 這次產生或修改的檔案（步驟 9 回報表的規格檔、更新過的索引與 `glossary.mdx`、`docs/specs/legacy/` 的 `.ids`、有生成流程圖時的 `.notecraft/components/<id>.tsx`），不用 `git add -A`；
