@@ -6,8 +6,8 @@ import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Fingerprint, File
 // Source of truth: backend/app/main.py (middleware order), app/core/middleware.py,
 // app/core/log_config.py (access-log line format), app/core/errors.py, app/core/envelope.py,
 // app/modules/health/ and backend/tests/probe.py (the items, 422 and 500 routes exist only
-// in tests). Messages are the zh-TW strings of
-// backend/app/i18n/zh-TW/messages.json. Rate limiting and shutdown are not built yet,
+// in tests). The success message uses the English catalog. Error examples request
+// zh-TW, and field validation details remain English. Rate limiting and shutdown are not built yet,
 // so they are not drawn.
 
 type LayerId = "corr" | "cors" | "access" | "unhandled" | "locale" | "exc" | "router" | "service" | "repo" | "db";
@@ -48,6 +48,7 @@ type Scenario = {
   request: string;
   steps: Step[];
   status: string;
+  contentLanguage: "en" | "zh-TW";
   statusTone: "ok" | "client" | "server";
   body: string;
 };
@@ -63,14 +64,18 @@ const IN_MIDDLEWARE: Step[] = [
   { layer: "cors", dir: "in", text: "不是預檢請求，往內傳。" },
   { layer: "access", dir: "in", text: "路徑在 /api/v1 之下，開始計時；不讀 query、標頭、來源位址與 body。" },
   { layer: "unhandled", dir: "in", text: "包住內層；內層沒有丟出例外就不介入。" },
-  { layer: "locale", dir: "in", text: "Accept-Language: zh-TW，語系定為 zh-TW，寫進 scope state，外層的 message 會用這個語系取字。" },
+  { layer: "locale", dir: "in", text: "Accept-Language: zh-TW，將繁中寫進 scope state，供錯誤外層的 message 取字。" },
   { layer: "exc", dir: "in", text: "包住路由；內層丟出有 handler 的例外時，在這裡轉成錯誤外層。" },
 ];
 
 const ACCESS_SKIP_LOGGED: LogCard = { kind: "skip", text: "不寫：這個請求的 WARNING／ERROR 已經有人記過" };
 
-const OUT_HEADERS = (unhandledText: string, access: Step): Step[] => [
-  { layer: "locale", dir: "out", text: "回應開始時加上 Content-Language: zh-TW。" },
+const OUT_HEADERS = (
+  unhandledText: string,
+  access: Step,
+  localeText = "保留錯誤回應的 Content-Language: zh-TW。",
+): Step[] => [
+  { layer: "locale", dir: "out", text: localeText },
   { layer: "unhandled", dir: "out", text: unhandledText },
   access,
   { layer: "cors", dir: "out", text: "加上 Access-Control-Allow-Origin，瀏覽器讀得到這個回應。" },
@@ -89,7 +94,7 @@ const SCENARIOS: Scenario[] = [
         layer: "router",
         dir: "out",
         produce: true,
-        text: "ok(data, request) 組成功外層：code OK、message「成功」、timestamp 為 UTC 毫秒，traceId 取自 contextvar。",
+        text: "ok(data, request) 組成功外層：code OK、message「Success」、timestamp 為 UTC 毫秒，traceId 取自 contextvar。",
       },
       { layer: "exc", dir: "out", text: "沒有例外，原樣往外傳。" },
       ...OUT_HEADERS("沒有例外，不介入。", {
@@ -100,14 +105,15 @@ const SCENARIOS: Scenario[] = [
           kind: "line",
           text: `timestamp=2026-11-20T08:15:30.126Z level=INFO logger=app.access traceId=${TRACE} method=GET route=/api/v1/items/{item_id} status=200 durationMs=2.8 msg=request completed`,
         },
-      }),
+      }, "成功外層使用英文，回應帶 Content-Language: en。"),
     ],
     status: "200",
+    contentLanguage: "en",
     statusTone: "ok",
     body: `{
   "success": true,
   "code": "OK",
-  "message": "成功",
+  "message": "Success",
   "data": { "found": true },
   "timestamp": "2026-11-20T08:15:30.123Z",
   "traceId": "${TRACE}"
@@ -144,6 +150,7 @@ const SCENARIOS: Scenario[] = [
       }),
     ],
     status: "422",
+    contentLanguage: "zh-TW",
     statusTone: "client",
     body: `{
   "success": false,
@@ -172,7 +179,7 @@ const SCENARIOS: Scenario[] = [
         dir: "out",
         produce: true,
         tone: "error",
-        text: "攔下例外：記一筆 ERROR（method、實際 path、只有型別與 frame 的 traceback，不含例外訊息；traceId 由 log record 自動帶），標記已記過，回 500 INTERNAL_ERROR，message 只有通用說明。",
+        text: "攔下例外：記一筆 ERROR（method、實際 path、只有型別與 frame 的 traceback，不含例外訊息；traceId 由 log record 自動帶），標記已記過，回 500 INTERNAL_ERROR，附繁中通用說明及 Content-Language: zh-TW。",
       },
       {
         layer: "access",
@@ -185,6 +192,7 @@ const SCENARIOS: Scenario[] = [
       { layer: "corr", dir: "out", text: "加上 X-Correlation-ID，值和外層的 traceId 相同，和 log 那一筆的 traceId 也相同。" },
     ],
     status: "500",
+    contentLanguage: "zh-TW",
     statusTone: "server",
     body: `{
   "success": false,
@@ -230,6 +238,7 @@ const SCENARIOS: Scenario[] = [
       }),
     ],
     status: "503",
+    contentLanguage: "zh-TW",
     statusTone: "server",
     body: `{
   "success": false,
@@ -493,7 +502,7 @@ export default function BackendRequestPipeline() {
             </pre>
             <div className="mt-2 space-y-1 font-mono text-xs text-indigo-950">
               <div>X-Correlation-ID: {TRACE}</div>
-              <div>Content-Language: zh-TW</div>
+              <div>Content-Language: {sc.contentLanguage}</div>
             </div>
             <p className={"mt-2 inline-flex items-center gap-1 text-xs font-medium " + (done ? "text-green-700" : "text-slate-500")}>
               <Check size={14} aria-hidden="true" />

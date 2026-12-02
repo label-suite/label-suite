@@ -87,7 +87,7 @@ const STEPS: Step[] = [
     name: "回應",
     zone: "out",
     where: "app/i18n/<lang>/",
-    does: "成功回應包 envelope；使用者看得到的訊息依 Accept-Language 取字。",
+    does: "成功回應包 envelope，訊息固定英文。錯誤訊息依 Accept-Language 選語言。",
   },
 ];
 

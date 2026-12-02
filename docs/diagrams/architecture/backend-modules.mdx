@@ -1284,12 +1284,12 @@ prompt: |
   核心洞察：一個 /api/v1 請求由外而內穿過 CorrelationIdMiddleware、CORSMiddleware、AccessLogMiddleware、UnhandledExceptionMiddleware、LocaleMiddleware、Starlette 的 ExceptionMiddleware，才到 Router、Service、Repository 與資料庫；每種結果都由固定的一層產生回應，回程再由外層加上標頭，而 traceId 從第一層決定之後一路相同，最後等於回應標頭 X-Correlation-ID，也等於每一筆 log 的 traceId。存取紀錄與那一層自己記的 WARNING／ERROR 不會同時出現。
   互動：四個情境分頁（正常、422、500、health 503）；上一步、播放／暫停、下一步、重設；點任一層跳到該層的那一步。限流與關機還沒做，不畫。
   圖形：十層由上往下的直列，左側是去程、右側是回程；目前那一步的層實心，已走過的淡色；產生回應的那一層標「產生回應」；AccessLogMiddleware 在回程那一步另外顯示一張「log 行」卡片（寫出的一行 key=value，或「不寫：已記過」）。每一步下方的面板顯示這一層做什麼、目前的 traceId 晶片（一路同一個值），最後一步顯示狀態碼、code、message 與 X-Correlation-ID，並標示兩者相同。
-  資料/數值：以 backend/app/main.py、app/core/middleware.py、log_config.py、errors.py、envelope.py 與 app/modules/health/ 為準。
-    - 正常：GET /api/v1/items/42（只在測試掛載）Router 以 ok() 回 200，code OK，message「成功」；回程 AccessLogMiddleware 寫一行 INFO：logger=app.access、traceId、method=GET、route=/api/v1/items/{item_id}（模板，不是實際路徑）、status=200、durationMs，不含 query。另註：GET /api/v1/health 成功時不寫存取紀錄
+  資料/數值：四個情境都帶 Accept-Language: zh-TW。以 backend/app/main.py、app/core/middleware.py、log_config.py、errors.py、envelope.py 與 app/modules/health/ 為準。
+    - 正常：GET /api/v1/items/42（只在測試掛載）Router 以 ok() 回 200，code OK，message「Success」，Content-Language 為 en；回程 AccessLogMiddleware 寫一行 INFO：logger=app.access、traceId、method=GET、route=/api/v1/items/{item_id}（模板，不是實際路徑）、status=200、durationMs，不含 query。另註：GET /api/v1/health 成功時不寫存取紀錄
     - 422：POST /api/v1/probe（只在測試掛載）body 缺 displayName；FastAPI 驗 body 丟 RequestValidationError，handler 不執行；ExceptionMiddleware 的 handler 回 422 VALIDATION_FAILED，errors 一筆 location body、field displayName、code missing；回程 AccessLogMiddleware 寫一行 WARNING，route=/api/v1/probe、status=422
     - 500：GET /api/v1/probe-crash（只在測試掛載）handler 丟 RuntimeError；ExceptionMiddleware 沒有 handler，往外拋；UnhandledExceptionMiddleware 記一筆 ERROR（method、實際 path、只有型別與 frame 的 traceback；traceId 由 record 自動帶），在 scope state 標記已記過，回 500 INTERNAL_ERROR；回程 AccessLogMiddleware 看到標記，不寫
     - health 503：GET /api/v1/health，資料庫連不上；Repository 原樣拋出，Service 記 WARNING（例外型別）並丟 DatabaseUnavailableError(already_logged=True)，get_db 收到例外會 rollback；ExceptionMiddleware 的 AppError handler 標記已記過、回 503 DATABASE_UNAVAILABLE；回程 AccessLogMiddleware 看到標記，不寫
-    - 回程：LocaleMiddleware 加 Content-Language，AccessLogMiddleware 決定寫不寫存取紀錄，CORSMiddleware 加 Access-Control-Allow-Origin，CorrelationIdMiddleware 加 X-Correlation-ID
+    - 回程：LocaleMiddleware 標示成功外層語言，錯誤回應使用錯誤外層組裝時的 Content-Language。AccessLogMiddleware 決定寫不寫存取紀錄，CORSMiddleware 加 Access-Control-Allow-Origin，CorrelationIdMiddleware 加 X-Correlation-ID
 caption: 切換情境逐步走，看哪一層產生回應、哪一層留下那一筆 log，traceId 一路都是同一個值
 status: generated
 */}
@@ -1297,7 +1297,7 @@ status: generated
 import GeneratedFrame from '@/components/GeneratedFrame.astro'
 import BackendRequestPipeline from '@notes/components/backend-request-pipeline'
 
-<GeneratedFrame id="backend-request-pipeline" type="motion" prompt={"核心洞察：一個 /api/v1 請求由外而內穿過 CorrelationIdMiddleware、CORSMiddleware、AccessLogMiddleware、UnhandledExceptionMiddleware、LocaleMiddleware、Starlette 的 ExceptionMiddleware，才到 Router、Service、Repository 與資料庫；每種結果都由固定的一層產生回應，回程再由外層加上標頭，而 traceId 從第一層決定之後一路相同，最後等於回應標頭 X-Correlation-ID，也等於每一筆 log 的 traceId。存取紀錄與那一層自己記的 WARNING／ERROR 不會同時出現。\n互動：四個情境分頁（正常、422、500、health 503）；上一步、播放／暫停、下一步、重設；點任一層跳到該層的那一步。限流與關機還沒做，不畫。\n圖形：十層由上往下的直列，左側是去程、右側是回程；目前那一步的層實心，已走過的淡色；產生回應的那一層標「產生回應」；AccessLogMiddleware 在回程那一步另外顯示一張「log 行」卡片（寫出的一行 key=value，或「不寫：已記過」）。每一步下方的面板顯示這一層做什麼、目前的 traceId 晶片（一路同一個值），最後一步顯示狀態碼、code、message 與 X-Correlation-ID，並標示兩者相同。\n資料/數值：以 backend/app/main.py、app/core/middleware.py、log_config.py、errors.py、envelope.py 與 app/modules/health/ 為準。\n  - 正常：GET /api/v1/items/42（只在測試掛載）Router 以 ok() 回 200，code OK，message「成功」；回程 AccessLogMiddleware 寫一行 INFO：logger=app.access、traceId、method=GET、route=/api/v1/items/{item_id}（模板，不是實際路徑）、status=200、durationMs，不含 query。另註：GET /api/v1/health 成功時不寫存取紀錄\n  - 422：POST /api/v1/probe（只在測試掛載）body 缺 displayName；FastAPI 驗 body 丟 RequestValidationError，handler 不執行；ExceptionMiddleware 的 handler 回 422 VALIDATION_FAILED，errors 一筆 location body、field displayName、code missing；回程 AccessLogMiddleware 寫一行 WARNING，route=/api/v1/probe、status=422\n  - 500：GET /api/v1/probe-crash（只在測試掛載）handler 丟 RuntimeError；ExceptionMiddleware 沒有 handler，往外拋；UnhandledExceptionMiddleware 記一筆 ERROR（method、實際 path、只有型別與 frame 的 traceback；traceId 由 record 自動帶），在 scope state 標記已記過，回 500 INTERNAL_ERROR；回程 AccessLogMiddleware 看到標記，不寫\n  - health 503：GET /api/v1/health，資料庫連不上；Repository 原樣拋出，Service 記 WARNING（例外型別）並丟 DatabaseUnavailableError(already_logged=True)，get_db 收到例外會 rollback；ExceptionMiddleware 的 AppError handler 標記已記過、回 503 DATABASE_UNAVAILABLE；回程 AccessLogMiddleware 看到標記，不寫\n  - 回程：LocaleMiddleware 加 Content-Language，AccessLogMiddleware 決定寫不寫存取紀錄，CORSMiddleware 加 Access-Control-Allow-Origin，CorrelationIdMiddleware 加 X-Correlation-ID\n"} caption="切換情境逐步走，看哪一層產生回應、哪一層留下那一筆 log，traceId 一路都是同一個值">
+<GeneratedFrame id="backend-request-pipeline" type="motion" prompt={"核心洞察：一個 /api/v1 請求由外而內穿過 CorrelationIdMiddleware、CORSMiddleware、AccessLogMiddleware、UnhandledExceptionMiddleware、LocaleMiddleware、Starlette 的 ExceptionMiddleware，才到 Router、Service、Repository 與資料庫；每種結果都由固定的一層產生回應，回程再由外層加上標頭，而 traceId 從第一層決定之後一路相同，最後等於回應標頭 X-Correlation-ID，也等於每一筆 log 的 traceId。存取紀錄與那一層自己記的 WARNING／ERROR 不會同時出現。\n互動：四個情境分頁（正常、422、500、health 503）；上一步、播放／暫停、下一步、重設；點任一層跳到該層的那一步。限流與關機還沒做，不畫。\n圖形：十層由上往下的直列，左側是去程、右側是回程；目前那一步的層實心，已走過的淡色；產生回應的那一層標「產生回應」；AccessLogMiddleware 在回程那一步另外顯示一張「log 行」卡片（寫出的一行 key=value，或「不寫：已記過」）。每一步下方的面板顯示這一層做什麼、目前的 traceId 晶片（一路同一個值），最後一步顯示狀態碼、code、message 與 X-Correlation-ID，並標示兩者相同。\n資料/數值：四個情境都帶 Accept-Language: zh-TW。以 backend/app/main.py、app/core/middleware.py、log_config.py、errors.py、envelope.py 與 app/modules/health/ 為準。\n  - 正常：GET /api/v1/items/42（只在測試掛載）Router 以 ok() 回 200，code OK，message「Success」，Content-Language 為 en；回程 AccessLogMiddleware 寫一行 INFO：logger=app.access、traceId、method=GET、route=/api/v1/items/{item_id}（模板，不是實際路徑）、status=200、durationMs，不含 query。另註：GET /api/v1/health 成功時不寫存取紀錄\n  - 422：POST /api/v1/probe（只在測試掛載）body 缺 displayName；FastAPI 驗 body 丟 RequestValidationError，handler 不執行；ExceptionMiddleware 的 handler 回 422 VALIDATION_FAILED，errors 一筆 location body、field displayName、code missing；回程 AccessLogMiddleware 寫一行 WARNING，route=/api/v1/probe、status=422\n  - 500：GET /api/v1/probe-crash（只在測試掛載）handler 丟 RuntimeError；ExceptionMiddleware 沒有 handler，往外拋；UnhandledExceptionMiddleware 記一筆 ERROR（method、實際 path、只有型別與 frame 的 traceback；traceId 由 record 自動帶），在 scope state 標記已記過，回 500 INTERNAL_ERROR；回程 AccessLogMiddleware 看到標記，不寫\n  - health 503：GET /api/v1/health，資料庫連不上；Repository 原樣拋出，Service 記 WARNING（例外型別）並丟 DatabaseUnavailableError(already_logged=True)，get_db 收到例外會 rollback；ExceptionMiddleware 的 AppError handler 標記已記過、回 503 DATABASE_UNAVAILABLE；回程 AccessLogMiddleware 看到標記，不寫\n  - 回程：LocaleMiddleware 標示成功外層語言，錯誤回應使用錯誤外層組裝時的 Content-Language。AccessLogMiddleware 決定寫不寫存取紀錄，CORSMiddleware 加 Access-Control-Allow-Origin，CorrelationIdMiddleware 加 X-Correlation-ID\n"} caption="切換情境逐步走，看哪一層產生回應、哪一層留下那一筆 log，traceId 一路都是同一個值">
   <BackendRequestPipeline client:visible />
 </GeneratedFrame>
 
@@ -1308,7 +1308,7 @@ import BackendRequestPipeline from '@notes/components/backend-request-pipeline'
 | 2 | `CORSMiddleware` | 來源逐一列出；`X-Correlation-ID` 列在允許與公開的標頭 | 預檢回應（不是錯誤外層）；預檢不往內走，所以沒有存取紀錄 |
 | 3 | `AccessLogMiddleware`（只作用在 `/api/v1`） | 回應送完後寫一行存取紀錄到 `app.access`：method、路由模板（沒有模板記 `<unmatched>`）、狀態、耗時；2xx／3xx 記 INFO、4xx 記 WARNING、5xx 記 ERROR。請求已被標記為記過，或 2xx 且路由在 `quiet_success_routes` 裡（健康檢查）時不寫。耗時從進入這一層到最後一段 body 送出，一位小數；路由模板由 `route_template` 以 `iter_route_contexts` 對照（含 `/api/v1` 前綴）。內層拋例外時照同一套判斷（還沒開始回應的記 `500`），再原樣往外拋 | 無 |
 | 4 | `UnhandledExceptionMiddleware` | 攔下沒有 handler 的例外，記一筆 ERROR，並標記這個請求已記過 | `500 INTERNAL_ERROR` |
-| 5 | `LocaleMiddleware`（只作用在 `/api/v1`） | 解析 `Accept-Language`，回應時加 `Content-Language` | `406 NOT_ACCEPTABLE`，一律 zh-TW |
+| 5 | `LocaleMiddleware`（只作用在 `/api/v1`） | 解析 `Accept-Language` 以供錯誤回應使用，送出 JSON 成功回應時標示 `Content-Language: en` | `406 NOT_ACCEPTABLE`，一律 zh-TW |
 | 5a | `CsrfMiddleware`（只作用在 `POST`、`PUT`、`PATCH`、`DELETE`） | 在路由之前判定。請求**沒有** access cookie 時不驗、直接交給路由；有時要 `X-CSRF-Token` 標頭與 CSRF cookie 都在，且兩者都等於以 access token 裡的 `sid`（驗簽章、不看到期）算出的 `HMAC(csrf key, sid)`。放行清單 `CSRF_EXEMPT_OPERATIONS` 以 method 加完整路徑比對，七條：Email 與密碼登入、Google 登入完成、點驗證連結、檢查設定密碼連結、用連結設定密碼、延續、登出 | `403 CSRF_FAILED` |
 | 6 | Starlette `ExceptionMiddleware` | 執行註冊的 exception handler | `404`、`405`、`422` 與各 `AppError` |
 | 7 | Router → Service → Repository | 模組內分層 | 成功外層，由 Router 的 `ok()` 組 |
@@ -1346,7 +1346,7 @@ service 只丟例外、不組回應；例外在下表那一層變成錯誤外層
 錯誤碼的格式與通用碼見 `openspec/specs/api-envelope/spec.md`。
 
 :::note{title="外層的組法與 422 的逐欄位錯誤" collapsible}
-- 成功外層由 Router 呼叫 `ok(data, request)`；錯誤外層由 handler 與中介層呼叫 `error_response()`。兩者都補上 `timestamp`（UTC、毫秒、`Z` 結尾）、`traceId`（目前的 correlation id）與本地化的 `message`，錯誤回應另加 `Content-Language`
+- Router 透過 `ok(data, request)` 組出帶 `Success` 的成功外層。Handler 與中介層透過 `error_response()` 組出錯誤外層及其 `Content-Language`。兩者都補上 `timestamp`（UTC、毫秒、`Z` 結尾）與 `traceId`（目前的 correlation id）
 - 錯誤外層的 `data` 固定 `null`；`errors` 只有 `422` 是非空陣列，其餘為 `null`
 - `ErrorDetail` 的 `location` 取 Pydantic `loc` 的第一段，`field` 是其餘各段以 `.` 串接；body 無法解析（`json_invalid`）時 `field` 為空字串
 - 只留 Pydantic 的 `type`（成為 `code`）與 `msg`（成為 `message`，英文）；`input`、`ctx`、`url` 一律丟掉，送進來的值不會回顯
@@ -1396,21 +1396,21 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 
 ### i18n 目錄
 
-後端只本地化外層的 `message`；字串放在 `app/i18n/<locale>/messages.json`，目前有 `zh-TW` 與 `en`。前後端各管各的理由見 [ADR-003 的 D11](../../development/adr/003-backend-architecture.mdx#d11-i18n-分前端與後端兩層)。
+共用回應外層從 `app/i18n/<locale>/messages.json` 取字，目前有 `zh-TW` 與 `en`。成功固定取英文，錯誤使用 [API 規則的語言協商](../../development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。
 
 | 項目 | 做法 |
 | :--- | :--- |
-| 檔案格式 | 一層的 key 對字串，例 `"common.ok": "成功"`；範本參數寫成 `{name}` |
+| 檔案格式 | 一層的 key 對字串，例 `"common.ok": "Success"`；範本參數寫成 `{name}` |
 | 載入 | `create_app` 載入一次；兩個語系的 key 不完全相同就啟動失敗 |
-| 選語系 | `resolve_locale` 依 `Accept-Language`；沒帶或空白時是 zh-TW |
+| 選語系 | `resolve_locale` 依 `Accept-Language` 選錯誤語系，沒帶或空白時用英文 |
 | 新增訊息 | 兩個檔案同時加同一個 key |
 
 :::note{title="Accept-Language 的解析規則" collapsible}
 - 依 q 值由高到低試，同分維持標頭順序；第一個支援的語系勝出
 - 比對不分大小寫；`zh`、`zh-TW`、`zh-Hant`、`zh-Hant-TW` 對到 `zh-TW`，`en` 與 `en-*` 對到 `en`
-- `*` 選第一個沒有被 `q=0` 拒絕的支援語系（`zh-TW` 優先）
+- `*` 選第一個沒有被 `q=0` 拒絕的支援語系（`en` 優先）
 - 不支援的語言與格式錯誤的項目略過
-- 只列了不支援的語言，或支援的語言與 `*` 都被 `q=0` 拒絕時，回 `406`
+- 標頭有內容，但沒有可接受的支援語系時，回繁中 `406`
 - `422` 的 `ErrorDetail.message` 是 Pydantic 的英文說明，不本地化
 :::
 
@@ -1953,6 +1953,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | :--- | :--- | :--- | :--- |
 | 2026-12-02 | 共用上傳儲存落在 `app/core/`，以私有具名 volume 支援兩種部署，依業務交易結果保留或回復當批檔案（[§共用上傳儲存](#共用上傳儲存)） | — | [#758](https://github.com/label-suite/label-suite/issues/758) |
 | 2026-12-02 | 依 T1 校正 `account` 的 Redis 整合測試路徑（[§app factory 與 lifespan](#app-factory-與-lifespan)） | 整合測試層級根目錄的路徑 | [#887](https://github.com/label-suite/label-suite/issues/887) |
+| 2026-12-02 | 成功外層固定英文，一般錯誤預設英文並沿用語言協商（[§i18n 目錄](#i18n-目錄)） | 成功外層依語言協商、一般錯誤預設繁中 | [#910](https://github.com/label-suite/label-suite/issues/910) |
 | 2026-12-01 | `account` 加個人設定（換 Email 與頭像除外）：七個端點與 `ProfileService`、`PasswordChangeService`、`NotificationPreferenceService`、`GoogleLinkService`、`GoogleOidcFlow`（Google 登入與連結共用的流程，流程 cookie 帶用途）、`NotificationPreferenceRepository`、`AccountNotificationPreference`、`User.google_email`；`SessionService.revoke_others` 與 `AccountSessionRepository.revoke_all_except`；router 與 schemas 改成套件；主要情境加改密碼、連結 Google 兩張；基礎建設加 `core/notification_events.py`，OpenAPI 單數化的不規則表加 `preferences`（`getNotificationPreferences`）。改密碼不加 `credential_version`，因為那一次要保留操作者這一台（已落地並依實作校正；[§account](#account)、[§`core/` 各模組](#core-各模組)、[§已知限制](#已知限制)） | §預定模組與資料表歸屬 `account` 列的「model 6 張、01-04 未實作」 | [#867](https://github.com/label-suite/label-suite/issues/867) |
 | 2026-12-01 | 個人設定的現有密碼：開始連結 Google 也要驗現有密碼；改密碼與開始連結共用 `ReauthLimitService`（以登入狀態為範圍、10 次、30 分鐘，沿用登入失敗鎖定的 store、Lua、政策與計數票，鍵前綴 `reauth-limit:v1:`），`TokenKeys` 加第五把用途金鑰 `reauth_limit`（用途標籤 `label-suite/reauth-limit/v1`），同一個 store 實例另放進 `app.state.reauth_attempt_store`；改密碼與完成連結的條件式 `UPDATE` 受影響列數為 0 時丟 `AccountUpdateConflictError`（`409`）。以登入狀態為範圍、不鎖帳號，見規格 01-04（已落地並依實作校正；[§account](#account)、[§`core/` 各模組](#core-各模組)、[§app factory 與 lifespan](#app-factory-與-lifespan)） | 本文同日「`GoogleLinkAuthorizationRequest`（空物件）」與 `errors.py` 的十三個錯誤 | [#867](https://github.com/label-suite/label-suite/issues/867) |
 | 2026-12-01 | 依個人設定的實作校正 `account` 一節：`schemas/` 另有 `fields.py`（`DisplayName`、`CurrentPassword`、`NewPassword` 與 `check_password_policy`）；`GoogleOidcFlow` 另有不連 Google 的 `read`，`identify` 收呼叫者的綁定並在連 Google 之前核對，顯示用 Email 由模組內函式 `display_email` 產生；改密碼在驗過或略過現有密碼之後才雜湊新密碼；通知偏好的事件集合檢查在 request schema 的 `events` 欄位；個人設定的授權依賴以 `REQUIRE_VIEW`、`REQUIRE_EDIT` 兩個模組常數掛在 `router/profile.py`（[§account](#account)） | 本文同日依設計寫成的 `profile.py` 與 `password_change.py` 兩列、`GoogleOidcFlow` 類別 | [#867](https://github.com/label-suite/label-suite/issues/867) |
