@@ -109,7 +109,7 @@ number  = 2*DIGIT                    ; 至少兩位，例 07、100
 | 驗收標準移出本次、由另一張 issue 接手 | `status: "moved"` 與接手的 `issue` |
 | 驗收只部分驗證、由另一張 issue 補上 | `status: "partial"` 與接手的 `issue` |
 
-只有一個位置標註的 ID 不寫 `owner`。`moved`／`partial` 的豁免只在接手 issue 開著時有效；補上測試的那張 issue 移除對應的那一筆。
+只有一個位置標註的 ID 不寫 `owner`。`moved`／`partial` 的豁免只在接手 issue 開著時有效。補齊驗收後，移除對應項目的移交欄位 `status` 和 `issue`。仍符合多處測試歸屬判準時保留 `owner` 與其理由，已無例外時移除整筆。
 :::
 
 ### T4 integration 的真實邊界
@@ -377,6 +377,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
 | 2026-12-02 | [T1](#t1-三層的範圍位置指令與生命週期) 定義後端業務測試按層級和模組放置，共用測試及 fixture 各有固定位置 | 測試層級之下的放置方式未明定 | [#885](https://github.com/label-suite/label-suite/issues/885) |
+| 2026-12-02 | [T3](#t3-測行為不測自己) 明訂結清移交時保留仍適用的測試歸屬 | 補上測試後移除整筆 ledger 項目 | [#906](https://github.com/label-suite/label-suite/issues/906) |
 | 2026-11-30 | Vitest 只在它是唯一完整驗證該條 Then 的測試時才標 Scenario ID，不再限於 01-01 試跑期間，成為一般規則；夾具頁與元件展示頁上的驗證不算完整驗證；ID 欄推到全部 20 頁；Scenario 對照報告維持只報告，視為定案，日後要擋合併時另開 issue（[T3](#t3-測行為不測自己)） | 沿用 2026-11-29 的試跑期間限定，條文與決策紀錄相互矛盾，且有條目只在 Vitest 完整驗證 | [#820](https://github.com/label-suite/label-suite/issues/820) |
 | 2026-11-30 | 後端 CI 以兩個不啟 Redis 的資料庫 job 加一個獨立 Redis job 執行，coverage 合併三份後端資料（[T4](#t4-integration-的真實邊界)、[T9](#t9-開發前要落實的自動-gate)、[T10](#t10-覆蓋率)） | 兩輪後端測試與兩份後端 coverage | [#726](https://github.com/label-suite/label-suite/issues/726) |
 | 2026-11-29 | 測試以 `[NN-NN-S<n>]` 前綴標出完整驗證的驗收標準，主責層由 `scenario-ledger.json` 的 `owner` 記錄，01-01 試跑期間 Vitest 元件測試不標；trendlink-portal 的 `testing-ledger.yaml` 改為採用輕量版，查證版本 `fed7ecd6`（2026-11-29）；Scenario 對照報告只報告、不是 gate（[T3](#t3-測行為不測自己)） | 附錄把 `testing-ledger.yaml` 標為不採用、T3 來源寫「ledger 是工具，要另開可追溯的 Issue」 | [#820](https://github.com/label-suite/label-suite/issues/820)、[#813](https://github.com/label-suite/label-suite/issues/813) |

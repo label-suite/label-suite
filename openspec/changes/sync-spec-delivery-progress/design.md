@@ -21,7 +21,7 @@
 
 `acceptance-verifier` 在步驟 1 擬定 Scenario 清單前，先讀本次接手 issue 內各來源 issue 的移交區塊（含「從 #<N> 移交」等舊格式），並查 `scenario-ledger.json` 中接手 issue 是本單的 `moved`／`partial` 例外。回到來源 issue 或歸檔的驗收報告查清未完成範圍，再把查到的項目納入 Scenario 清單，包含其他模組的原規格頁。沒有 ID 的舊規格以頁碼與完整 Scenario 名稱比對。現有覆蓋表標明原規格頁、Scenario、結論與本次證據。沒有受影響頁時在驗收報告中說明原因，供主 session 核對。
 
-`ops` 核對通過的覆蓋表、移交來源及 ledger，再依驗收結論更新索引。覆蓋表缺少應接手的情境或證據時，交回 `acceptance-verifier` 補驗。同一筆交付以「規格頁編號＋產品 PR」核對及更新，同一項移交以「原規格頁＋Scenario ID（或完整名稱）＋接手 issue」核對。接手驗收只移除本次已有完整證據的待辦，保留同一 issue 內其他項目，並依現行流程清理已履行的 ledger 例外。接手 issue 關閉或測試標籤存在都不能單獨代替驗收；歷史驗收足以佐證部分交付時，保留該交付紀錄及可識別的證據缺口。
+`ops` 核對通過的覆蓋表、移交來源及 ledger，再依驗收結論更新索引。覆蓋表缺少應接手的情境或證據時，交回 `acceptance-verifier` 補驗。同一筆交付以「規格頁編號＋產品 PR」核對及更新，同一項移交以「原規格頁＋Scenario ID（或完整名稱）＋接手 issue」核對。接手驗收只移除本次已有完整證據的待辦，保留同一 issue 內其他項目，並清除 ledger 本次已履行移交的 `status`、`issue`，保留仍符合現行多處測試歸屬規則的 `owner` 及其說明。整筆已無例外時才移除。接手 issue 關閉或測試標籤存在都不能單獨代替驗收；歷史驗收足以佐證部分交付時，保留該交付紀錄及可識別的證據缺口。
 
 ### D3. 同一張產品 PR 回寫並由主 session 核對
 
@@ -40,7 +40,7 @@
 
 ## Migration Plan
 
-1. 流程設定 PR 交付權限、角色、模板及合併步驟。它以 `Refs #906` 關聯，遵守流程設定 PR 不改 `docs/specs/` 的現行範圍。此 OpenSpec change 的驗證以 E1 證據演練。首張 PR 合併前須取得維護者對 #906 中間交付的同意，並通過審查與檢查。`issue-dispatch` 步驟 7 的自動合併條件要求勾完 issue 全部工作項，因此 E1 補登仍待辦時，首張 PR 走維護者核准的中間交付。
+1. 流程設定 PR 交付權限、角色、模板及合併步驟。它以 `Refs #906` 關聯，遵守流程設定 PR 不改 `docs/specs/` 的現行範圍。此 OpenSpec change 的驗證以 E1 證據演練。首張 PR 合併前須取得維護者對 #906 中間交付的同意，並通過審查與檢查。本次已獲[維護者確認](https://github.com/label-suite/label-suite/issues/906#issuecomment-7337889374)。`issue-dispatch` 步驟 7 的自動合併條件要求勾完 issue 全部工作項，因此 E1 補登仍待辦時，首張 PR 走維護者核准的中間交付。
 2. 文件 PR 補登 `docs/specs/01-account/index.mdx` 五列及運作驗收，確認開啟看得到兩個欄位。以目標分支的驗收與 issue 狀態為準，以下為規劃查核基準。
 
 | 規格  | 已合併範圍及證據                                            | 待處理或證據缺口                                                                   |
