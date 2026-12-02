@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-DOCUMENT = Path(__file__).resolve().parents[2] / "openapi.json"
+DOCUMENT = Path(__file__).resolve().parents[3] / "openapi.json"
 LOCKOUT_WORDS = ("lockout", "locked", "unlock", "attempt", "failurecount")
 PURGE_WORDS = ("purge", "retention", "cleanup", "dailyjob", "daily-job")
 

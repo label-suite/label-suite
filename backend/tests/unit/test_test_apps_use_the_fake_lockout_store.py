@@ -4,11 +4,11 @@ On a developer machine a Redis may listen on ``localhost:6379``, and a test app 
 with ``create_app`` that keeps its real ``RedisLoginFailureStore`` would write counts
 into it. Three layers keep that from happening. ``make_test_settings`` points
 ``REDIS_URL`` at ``CLOSED_PORT_REDIS_URL``, an address with no server, so a store left
-in place takes the "unavailable" path. The shared fixtures in ``tests/conftest.py`` and
-``tests/integration/conftest.py`` swap in ``FakeLoginFailureStore``, and a test file that
+in place takes the "unavailable" path. The fixtures in ``tests/conftest.py`` and
+``tests/integration/account/conftest.py`` swap in ``FakeLoginFailureStore``. A test file that
 builds its own app and signs in must do the same, or point ``REDIS_URL`` at an address
 with no server on purpose. No test builds a real store except
-``integration/test_login_failure_store_redis.py``, which runs only under the ``redis``
+``integration/account/test_login_failure_store_redis.py``, which runs only under the ``redis``
 marker against ``TEST_REDIS_URL``.
 """
 
@@ -24,11 +24,11 @@ REAUTH_SAFE_MARKERS = ("reauth_attempt_store", "redis://127.0.0.1:1")
 """A file that swaps the sign-in store must swap the current-password store too (D10)."""
 EMAIL_CHANGE_SAFE_MARKERS = ("email_change_limit_store", "redis://127.0.0.1:1")
 """...and the Email-change count's store as well (email-change system-design D10)."""
-FIXTURE_FILES = ("conftest.py", "integration/conftest.py")
+FIXTURE_FILES = ("conftest.py", "integration/account/conftest.py")
 EXEMPTIONS = {
     # Signs in only through the shared ``client`` fixture; its own create_app call
     # only builds the OpenAPI document and serves no request.
-    "integration/test_create_seeder.py",
+    "integration/account/test_create_seeder.py",
 }
 
 
@@ -95,7 +95,7 @@ def test_every_shared_fixture_that_swaps_the_store_swaps_all_three() -> None:
 
 REAL_STORE_BUILDERS = ("create_login_failure_store" + "(", "RedisLoginFailureStore" + "(")
 """Calls that build a real store; spelled in parts so this file does not match itself."""
-REAL_STORE_TEST = "integration/test_login_failure_store_redis.py"
+REAL_STORE_TEST = "integration/account/test_login_failure_store_redis.py"
 """The one file that builds a real store, under the ``redis`` marker and ``TEST_REDIS_URL``."""
 
 

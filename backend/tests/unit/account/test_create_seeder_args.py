@@ -1,7 +1,7 @@
 """Unit tests for the argument handling of ``create_seeder`` (task 4.4, design D6).
 
 Refused arguments exit 2 before any setting is read or any database is opened; the
-database behaviour is covered by ``tests/integration/test_create_seeder.py``.
+database behaviour is covered by ``tests/integration/account/test_create_seeder.py``.
 """
 
 import io
