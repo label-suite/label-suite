@@ -24,7 +24,7 @@
   },
   "devDependencies": {
     "@fission-ai/openspec": "1.17.0",
-    "lint-staged": "17.6.2",
+    "lint-staged": "17.6.3",
     "notecraftapp": "1.16.1",
     "prettier": "3.10.1",
     "yaml": "2.9.1"
