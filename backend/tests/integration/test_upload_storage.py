@@ -12,6 +12,7 @@ import pytest
 
 from app.core.upload_storage import (
     StoredUpload,
+    UploadDeleteOutcome,
     UploadNotFoundError,
     UploadPolicy,
     UploadScope,
@@ -374,3 +375,82 @@ def test_created_directories_and_objects_have_private_permissions(tmp_path: Path
     for entry in [root, *root.rglob("*")]:
         assert stat.S_IMODE(entry.stat().st_mode) == (0o700 if entry.is_dir() else 0o600)
     assert _read(storage, upload) == CONTENT
+
+
+def test_delete_removes_only_the_exact_object_and_is_idempotent(tmp_path: Path) -> None:
+    storage = UploadStorage(tmp_path / "uploads")
+    target = _save(storage, b"{target}")
+    same_scope = _save(storage, b"{same}")
+    other_scope = _save(storage, b"{other}", OTHER)
+
+    assert storage.delete(SCOPE, target.object_key) is UploadDeleteOutcome.DELETED
+    assert storage.delete(SCOPE, target.object_key) is UploadDeleteOutcome.NOT_FOUND
+
+    with pytest.raises(UploadNotFoundError):
+        storage.open(SCOPE, target.object_key)
+    assert _read(storage, same_scope) == b"{same}"
+    assert _read(storage, other_scope, OTHER) == b"{other}"
+
+
+def test_delete_returns_not_found_when_the_file_is_already_missing(tmp_path: Path) -> None:
+    storage = UploadStorage(tmp_path / "uploads")
+    target = _save(storage)
+    path = next(
+        path
+        for path in (tmp_path / "uploads" / SCOPE.namespace / SCOPE.owner_key).rglob("*")
+        if path.is_file()
+    )
+    path.unlink()
+
+    assert storage.delete(SCOPE, target.object_key) is UploadDeleteOutcome.NOT_FOUND
+
+
+@pytest.mark.parametrize("missing", ["root", "namespace", "owner"])
+def test_delete_treats_missing_storage_boundaries_as_failures(tmp_path: Path, missing: str) -> None:
+    root = tmp_path / "uploads"
+    storage = UploadStorage(root)
+    target = _save(storage)
+    boundary = {
+        "root": root,
+        "namespace": root / SCOPE.namespace,
+        "owner": root / SCOPE.namespace / SCOPE.owner_key,
+    }[missing]
+    shutil.rmtree(boundary)
+
+    with pytest.raises(UploadStorageError, match="delete_failed") as error:
+        storage.delete(SCOPE, target.object_key)
+
+    assert str(tmp_path) not in str(error.value)
+
+
+@pytest.mark.parametrize("part", ["root", "namespace", "owner", "batch", "published", "file"])
+def test_delete_refuses_symbolic_links_at_every_lookup_level(tmp_path: Path, part: str) -> None:
+    root = tmp_path / "uploads"
+    storage = UploadStorage(root)
+    target = _save(storage)
+    original = next(path for path in root.rglob("*") if path.is_file())
+    levels = {
+        "file": original,
+        "published": original.parent,
+        "batch": original.parents[1],
+        "owner": original.parents[2],
+        "namespace": original.parents[3],
+        "root": root,
+    }
+    damaged = levels[part]
+    relocated = damaged.with_name(damaged.name + "-original")
+    damaged.rename(relocated)
+    try:
+        damaged.symlink_to(relocated, target_is_directory=part != "file")
+    except OSError:
+        pytest.skip("this host cannot create a symbolic link")
+
+    with pytest.raises(UploadStorageError, match="delete_failed"):
+        storage.delete(SCOPE, target.object_key)
+
+    retained = (
+        relocated.read_bytes()
+        if part == "file"
+        else next(path for path in relocated.rglob("*") if path.is_file()).read_bytes()
+    )
+    assert retained == CONTENT

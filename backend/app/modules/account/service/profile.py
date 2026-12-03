@@ -28,7 +28,11 @@ from app.core.upload_storage import (
     UploadStorageError,
 )
 from app.modules.account.models import AccountEmailChangeRequest, User
-from app.modules.account.repository import EmailChangeRequestRepository, UserRepository
+from app.modules.account.repository import (
+    AsyncAvatarReclaimRepository,
+    EmailChangeRequestRepository,
+    UserRepository,
+)
 from app.modules.account.schemas import ProfileData, ProfileUpdateRequest
 from app.modules.account.service.avatar import (
     AVATAR_POLICY,
@@ -36,6 +40,7 @@ from app.modules.account.service.avatar import (
     avatar_scope,
     avatar_url,
 )
+from app.modules.account.service.avatar_reclaim import AvatarReclaimPolicy
 from app.modules.account.service.email_change import EmailChangePolicy, pending_email_change
 from app.modules.account.service.errors import AccountUpdateConflictError
 
@@ -103,8 +108,10 @@ class ProfileService:
         email_change_available: Whether this deployment has a mail service, answered
             as ``emailChangeAvailable``.
         storage: Private storage rooted at this deployment's configured directory.
+        avatar_reclaim_policy: Gives the reclaim deadline for a detached avatar.
         users: Reads the account; a ``UserRepository`` over ``db`` when omitted.
         email_changes: Reads the pending Email change; over ``db`` when omitted.
+        avatar_reclaims: Writes detached avatar candidates; over ``db`` when omitted.
     """
 
     def __init__(
@@ -114,15 +121,19 @@ class ProfileService:
         policy: EmailChangePolicy,
         email_change_available: bool,
         storage: UploadStorage,
+        avatar_reclaim_policy: AvatarReclaimPolicy | None = None,
         users: UserRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
+        avatar_reclaims: AsyncAvatarReclaimRepository | None = None,
     ) -> None:
         self._db = db
         self._storage = storage
         self._policy = policy
+        self._avatar_reclaim_policy = avatar_reclaim_policy or AvatarReclaimPolicy()
         self._email_change_available = email_change_available
         self._users = users or UserRepository(db)
         self._email_changes = email_changes or EmailChangeRequestRepository(db)
+        self._avatar_reclaims = avatar_reclaims or AsyncAvatarReclaimRepository(db)
 
     async def get(self, user_id: uuid.UUID, now: datetime) -> ProfileData:
         """Return the account's profile as of ``now``.
@@ -158,7 +169,23 @@ class ProfileService:
         upload: tuple[BinaryIO, str] | None,
         now: datetime,
     ) -> ProfileData:
-        """Replace or remove the avatar together with the validated text fields."""
+        """Replace or remove the avatar together with the validated text fields.
+
+        Args:
+            user_id: The caller's account.
+            fields: Validated name, contact info, and avatar action.
+            upload: Validated stream and media type for a replacement, or ``None``
+                when the action removes the current avatar.
+            now: Fixed transaction time used for the reclaim candidate deadline.
+
+        Returns:
+            The changed profile as of ``now``.
+
+        Raises:
+            AuthenticationRequiredError: The account vanished after authorization.
+            AccountUpdateConflictError: Another profile write committed first.
+            UploadStorageError: The replacement could not be staged or published.
+        """
         return await self._save(
             user_id, fields.name, fields.contact_info, now, change_avatar=True, upload=upload
         )
@@ -199,7 +226,15 @@ class ProfileService:
             user = await self._locked_account(user_id)
             user.name, user.contact_info = name, contact_info
             if change_avatar:
+                previous = AvatarReference.parse(user.avatar_url)
                 user.avatar_url = reference
+                if previous is not None and previous.encode() != reference:
+                    await self._avatar_reclaims.upsert(
+                        user_id,
+                        previous.object_key,
+                        now,
+                        self._avatar_reclaim_policy.eligible_at(now),
+                    )
             await self._db.flush()
             data = await self._data(user, now)
             committing = True

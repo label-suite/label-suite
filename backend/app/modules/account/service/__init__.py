@@ -5,6 +5,11 @@ limit (B11); import-linter still treats ``app.modules.account.service`` as one l
 Callers import from here, not from the submodules.
 """
 
+from app.modules.account.service.avatar_reclaim import (
+    AvatarReclaimOutcome,
+    AvatarReclaimPolicy,
+    AvatarReclaimService,
+)
 from app.modules.account.service.email_change import (
     EmailChangePolicy,
     EmailChangeService,
@@ -133,6 +138,9 @@ __all__ = [
     "REAUTH_LIMIT_POLICY",
     "AccountPrincipalLoader",
     "AccountUpdateConflictError",
+    "AvatarReclaimOutcome",
+    "AvatarReclaimPolicy",
+    "AvatarReclaimService",
     "CurrentPasswordInvalidError",
     "EmailChangeCooldownError",
     "EmailChangeLimitService",

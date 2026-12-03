@@ -33,9 +33,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.clock import utc_now
 from app.core.db import Base, UtcDateTime
 from app.core.permissions import SYSTEM_ROLES
+from app.modules.account.models.avatar_reclaims import AccountAvatarReclaimCandidate
 from app.modules.account.schemas import PASSWORD_LINK_PURPOSES
 
 __all__ = [
+    "AccountAvatarReclaimCandidate",
     "AccountEmailChangeRequest",
     "AccountNotificationPreference",
     "AccountPasswordResetRequest",

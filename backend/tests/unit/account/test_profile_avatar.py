@@ -1,12 +1,17 @@
 """Avatar policies validate complete containers and expose only owner-bound versions."""
 
 import struct
+import uuid
 import zlib
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
+from typing import cast
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utc_now
 from app.core.config import DatabaseSettings
@@ -17,14 +22,31 @@ from app.core.upload_storage import (
     UploadStorageError,
     UploadValidationError,
 )
+from app.modules.account.models import AccountAvatarReclaimCandidate
+from app.modules.account.repository import AsyncAvatarReclaimRepository
 from app.modules.account.schemas import ProfileUpdateRequest
 from app.modules.account.service import avatar
+from app.modules.account.service.avatar_reclaim import AvatarReclaimPolicy
 from app.modules.account.service.email_change import EmailChangePolicy
 from app.modules.account.service.profile import ProfileService
 from tests.factories.accounts import add_user, reload_user
 from tests.support.avatars import ANIMATED_WEBP, EXTENDED_WEBP, JPEG, WEBP, png, png_chunk
 
 LIMIT = 5 * 1024 * 1024
+
+
+class _CandidateRecorder:
+    def __init__(self) -> None:
+        self.calls: list[tuple[uuid.UUID, str, datetime, datetime]] = []
+
+    async def upsert(
+        self,
+        user_id: uuid.UUID,
+        object_key: str,
+        detached_at: datetime,
+        eligible_at: datetime,
+    ) -> None:
+        self.calls.append((user_id, object_key, detached_at, eligible_at))
 
 
 @pytest.mark.parametrize(
@@ -115,6 +137,16 @@ def test_unrecognized_legacy_references_have_no_projection(legacy: str | None) -
     assert avatar.avatar_url(uuid4(), legacy) is None
 
 
+async def _candidate_object_key(db: AsyncSession, owner: uuid.UUID) -> str:
+    return (
+        await db.execute(
+            select(AccountAvatarReclaimCandidate.object_key).where(
+                AccountAvatarReclaimCandidate.user_id == owner
+            )
+        )
+    ).scalar_one()
+
+
 async def test_retain_failure_preserves_the_committed_profile_and_both_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -144,6 +176,7 @@ async def test_retain_failure_preserves_the_committed_profile_and_both_files(
             )
             with pytest.raises(UploadStorageError, match="retain_failed"):
                 await profile.update_avatar(owner, changed, (BytesIO(png(7)), "new.png"), utc_now())
+            assert await _candidate_object_key(db, owner) == old_ref.object_key
         async with sessions() as independent:
             user = await reload_user(independent, owner)
             new_ref = avatar.AvatarReference.parse(user.avatar_url)
@@ -153,5 +186,39 @@ async def test_retain_failure_preserves_the_committed_profile_and_both_files(
                 assert ref is not None
                 with storage.open(avatar.avatar_scope(owner), ref.object_key) as stream:
                     assert stream.read() == expected
+    finally:
+        await engine.dispose()
+
+
+async def test_profile_uses_the_injected_avatar_reclaim_retention(tmp_path: Path) -> None:
+    engine = create_engine(DatabaseSettings(database_url=None, sqlite_path=tmp_path / "policy.db"))
+    storage = UploadStorage(tmp_path / "uploads")
+    sessions = create_sessionmaker(engine)
+    recorder = _CandidateRecorder()
+    detached_at = datetime(2026, 12, 3, 8, 0, tzinfo=UTC)
+
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        async with sessions() as db:
+            owner = (await add_user(db, plain=None)).id
+            profile = ProfileService(
+                db,
+                policy=EmailChangePolicy(),
+                email_change_available=False,
+                storage=storage,
+                avatar_reclaim_policy=AvatarReclaimPolicy(retention=timedelta(hours=6)),
+                avatar_reclaims=cast(AsyncAvatarReclaimRepository, recorder),
+            )
+            fields = ProfileUpdateRequest.model_validate(
+                {"name": "Avatar", "contactInfo": "policy"}
+            )
+            await profile.update_avatar(owner, fields, (BytesIO(png()), "old.png"), detached_at)
+            await profile.update_avatar(owner, fields, (BytesIO(png(7)), "new.png"), detached_at)
+
+        [(candidate_owner, _object_key, recorded_detached_at, eligible_at)] = recorder.calls
+        assert candidate_owner == owner
+        assert recorded_detached_at == detached_at
+        assert eligible_at == detached_at + timedelta(hours=6)
     finally:
         await engine.dispose()

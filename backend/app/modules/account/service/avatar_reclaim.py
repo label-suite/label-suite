@@ -1,0 +1,201 @@
+"""Daily reclamation of detached private avatar objects."""
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from sqlalchemy.orm import Session
+
+from app.core.clock import Clock, utc_now
+from app.core.db import is_write_conflict
+from app.core.upload_storage import UploadDeleteOutcome, UploadStorage, UploadStorageError
+from app.modules.account.models import AccountAvatarReclaimCandidate
+from app.modules.account.repository import (
+    AvatarReclaimCursor,
+    AvatarReclaimRepository,
+)
+from app.modules.account.service.avatar import AvatarReference, avatar_scope
+
+__all__ = ["AvatarReclaimOutcome", "AvatarReclaimPolicy", "AvatarReclaimService"]
+
+
+@dataclass(frozen=True)
+class AvatarReclaimPolicy:
+    """Bounds candidate retention and one daily worker run.
+
+    Attributes:
+        retention: Minimum time after detachment before deletion.
+        batch_size: Maximum candidates selected at once.
+        time_budget: Maximum elapsed wall time before starting another candidate.
+
+    Raises:
+        ValueError: A duration or batch size is not positive.
+    """
+
+    retention: timedelta = timedelta(hours=24)
+    batch_size: int = 500
+    time_budget: timedelta = timedelta(seconds=240)
+
+    def __post_init__(self) -> None:
+        """Reject limits that cannot preserve the worker contract."""
+        if self.retention <= timedelta(0):
+            raise ValueError("retention must be positive")
+        if self.batch_size < 1:
+            raise ValueError("batch_size must be at least 1")
+        if self.time_budget <= timedelta(0):
+            raise ValueError("time_budget must be positive")
+
+    def eligible_at(self, detached_at: datetime) -> datetime:
+        """Return the earliest deletion time for a detachment.
+
+        Args:
+            detached_at: Time the profile transaction detached the object.
+
+        Returns:
+            ``detached_at`` plus the configured retention.
+        """
+        return detached_at + self.retention
+
+
+@dataclass(frozen=True)
+class AvatarReclaimOutcome:
+    """Fixed counters safe to expose in the worker log.
+
+    Attributes:
+        processed: Candidates whose short transaction was attempted.
+        deleted: Objects physically deleted.
+        missing: Objects already absent.
+        still_referenced: Candidates removed while their object stayed current.
+        failed: Candidates retained after a storage, owner, or write conflict.
+        batches: Non-empty candidate batches read.
+        complete: Whether no due candidate remains and no candidate failed.
+    """
+
+    processed: int
+    deleted: int
+    missing: int
+    still_referenced: int
+    failed: int
+    batches: int
+    complete: bool
+
+
+@dataclass
+class _ReclaimCounts:
+    processed: int = 0
+    deleted: int = 0
+    missing: int = 0
+    still_referenced: int = 0
+    failed: int = 0
+    batches: int = 0
+
+    def outcome(self, *, complete: bool) -> AvatarReclaimOutcome:
+        return AvatarReclaimOutcome(
+            processed=self.processed,
+            deleted=self.deleted,
+            missing=self.missing,
+            still_referenced=self.still_referenced,
+            failed=self.failed,
+            batches=self.batches,
+            complete=complete,
+        )
+
+
+class AvatarReclaimService:
+    """Reclaim due avatar objects with one short transaction per candidate.
+
+    Args:
+        db: Worker sync session; this service commits or rolls it back per candidate.
+        storage: Deployment's private upload storage.
+        policy: Retention and run bounds; defaults to ``AvatarReclaimPolicy``.
+        clock: Injectable wall clock for eligibility and the time budget (B13).
+        repository: Candidate data access over ``db``; constructed when omitted.
+    """
+
+    def __init__(
+        self,
+        db: Session,
+        *,
+        storage: UploadStorage,
+        policy: AvatarReclaimPolicy | None = None,
+        clock: Clock = utc_now,
+        repository: AvatarReclaimRepository | None = None,
+    ) -> None:
+        self._db = db
+        self._storage = storage
+        self._policy = policy or AvatarReclaimPolicy()
+        self._clock = clock
+        self._repository = repository or AvatarReclaimRepository(db)
+
+    def reclaim(self) -> AvatarReclaimOutcome:
+        """Process committed, due candidates until none remain or time expires.
+
+        Returns:
+            Fixed counters and whether the run completed without retained failures.
+
+        Raises:
+            Exception: An unexpected database or programming failure, after rolling
+                back the candidate transaction. Confirmed write conflicts and storage
+                failures are counted and retained for the next run instead.
+        """
+        started = self._clock()
+        cursor: AvatarReclaimCursor | None = None
+        counts = _ReclaimCounts()
+        while not self._expired(started):
+            candidates = self._repository.due_batch(started, self._policy.batch_size, cursor)
+            if not candidates:
+                return self._finish(counts, complete=counts.failed == 0)
+            counts.batches += 1
+            for candidate in candidates:
+                if self._expired(started):
+                    return self._finish(counts, complete=False)
+                cursor = AvatarReclaimCursor(
+                    eligible_at=candidate.eligible_at,
+                    user_id=candidate.user_id,
+                    object_key=candidate.object_key,
+                )
+                self._process(candidate, counts)
+        return self._finish(counts, complete=False)
+
+    def _process(
+        self,
+        candidate: AccountAvatarReclaimCandidate,
+        counts: _ReclaimCounts,
+    ) -> None:
+        counts.processed += 1
+        try:
+            current = self._repository.lock_user_and_get_avatar(candidate.user_id)
+            if current is None:
+                self._retain_failed(counts)
+                return
+            reference = AvatarReference.parse(current.avatar_url)
+            if reference is not None and reference.object_key == candidate.object_key:
+                self._repository.delete(candidate.user_id, candidate.object_key)
+                self._db.commit()
+                counts.still_referenced += 1
+                return
+            outcome = self._storage.delete(avatar_scope(candidate.user_id), candidate.object_key)
+            self._repository.delete(candidate.user_id, candidate.object_key)
+            self._db.commit()
+            if outcome is UploadDeleteOutcome.DELETED:
+                counts.deleted += 1
+            else:
+                counts.missing += 1
+        except UploadStorageError:
+            self._retain_failed(counts)
+        except Exception as error:
+            if is_write_conflict(error):
+                self._retain_failed(counts)
+                return
+            self._db.rollback()
+            raise
+
+    def _retain_failed(self, counts: _ReclaimCounts) -> None:
+        self._db.rollback()
+        counts.failed += 1
+
+    def _finish(self, counts: _ReclaimCounts, *, complete: bool) -> AvatarReclaimOutcome:
+        self._db.rollback()
+        return counts.outcome(complete=complete)
+
+    def _expired(self, started: datetime) -> bool:
+        return self._clock() - started >= self._policy.time_budget

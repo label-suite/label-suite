@@ -54,7 +54,9 @@ BASELINE_REVISION = "0dfb129ee036"
 PRIOR_REVISION = "93afc46933b9"
 PROFILE_REVISION = "31d64e7c8477"
 EMAIL_CHANGE_REVISION = "4b4000eee523"
+AVATAR_RECLAIM_REVISION = "6ce3b91e00c7"
 EMAIL_CHANGE_TABLE = "account_email_change_request"
+AVATAR_RECLAIM_TABLE = "account_avatar_reclaim_candidate"
 EMAIL_CHANGE_ROWS = table(EMAIL_CHANGE_TABLE)
 PREFERENCE_TABLE = "account_notification_preference"
 PREFS = table(PREFERENCE_TABLE)
@@ -389,13 +391,46 @@ def _email_change_module_source() -> str:
     return Path(str(revision.path)).read_text(encoding="utf-8")
 
 
-def test_the_email_change_revision_sits_on_the_profile_revision_and_is_the_head() -> None:
-    script = _script()
-    revision = script.get_revision(EMAIL_CHANGE_REVISION)
+def test_the_email_change_revision_sits_on_the_profile_revision() -> None:
+    revision = _script().get_revision(EMAIL_CHANGE_REVISION)
 
     assert revision is not None
     assert revision.down_revision == PROFILE_REVISION
-    assert script.get_heads() == [EMAIL_CHANGE_REVISION]
+
+
+def test_the_avatar_reclaim_revision_sits_on_email_change_and_is_the_head() -> None:
+    script = _script()
+    revision = script.get_revision(AVATAR_RECLAIM_REVISION)
+
+    assert revision is not None
+    assert revision.down_revision == EMAIL_CHANGE_REVISION
+    assert script.get_heads() == [AVATAR_RECLAIM_REVISION]
+
+
+async def test_avatar_reclaim_revision_up_down_up_is_reversible(
+    db_engine: AsyncEngine,
+) -> None:
+    await run_alembic(db_engine, "downgrade", "base")
+    await run_alembic(db_engine, "upgrade", EMAIL_CHANGE_REVISION)
+
+    try:
+        await run_alembic(db_engine, "upgrade", AVATAR_RECLAIM_REVISION)
+        async with db_engine.connect() as conn:
+            upgraded = await conn.run_sync(_table_names)
+
+        await run_alembic(db_engine, "downgrade", EMAIL_CHANGE_REVISION)
+        async with db_engine.connect() as conn:
+            downgraded = await conn.run_sync(_table_names)
+
+        await run_alembic(db_engine, "upgrade", AVATAR_RECLAIM_REVISION)
+        async with db_engine.connect() as conn:
+            upgraded_again = await conn.run_sync(_table_names)
+    finally:
+        await run_alembic(db_engine, "upgrade", "head")
+
+    assert AVATAR_RECLAIM_TABLE in upgraded
+    assert AVATAR_RECLAIM_TABLE not in downgraded
+    assert upgraded_again == upgraded
 
 
 def test_the_email_change_revision_does_not_touch_users() -> None:

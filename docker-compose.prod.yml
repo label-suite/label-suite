@@ -160,6 +160,9 @@ services:
       # Set both or neither: one without the other stops the worker at start-up.
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      UPLOAD_STORAGE_ROOT: /app/uploads
+    volumes:
+      - label-suite-uploads:/app/uploads
     healthcheck:
       # Pings this worker only; $$ keeps Compose from interpolating HOSTNAME.
       test: ["CMD-SHELL", "celery -A app.worker inspect ping -d celery@$$HOSTNAME"]
@@ -264,5 +267,5 @@ volumes:
   # The scheduler's beat state only, not part of the database backup. Losing it
   # means the next start does not catch up a missed trigger time.
   beat-state:
-  # Private upload files used by the API only.
+  # Private upload files used by the API and worker only.
   label-suite-uploads:

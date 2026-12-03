@@ -271,14 +271,17 @@ def test_upload_root_defaults_without_creating_a_directory(monkeypatch: pytest.M
     assert not Path("data").exists()
 
 
-def test_upload_root_is_an_api_only_environment_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_upload_root_is_shared_by_api_and_worker_without_creating_a_directory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("CORS_ALLOWED_ORIGINS", VALID_ORIGIN)
     target = Path.cwd() / "private" / "upload storage"
     monkeypatch.setenv("UPLOAD_STORAGE_ROOT", str(target))
 
     assert load_settings(Settings).upload_storage_root == target
+    assert load_settings(WorkerSettings).upload_storage_root == target
     assert "upload_storage_root" not in DatabaseSettings.model_fields
-    assert "upload_storage_root" not in WorkerSettings.model_fields
+    assert "upload_storage_root" in WorkerSettings.model_fields
     assert not target.parent.exists()
 
 

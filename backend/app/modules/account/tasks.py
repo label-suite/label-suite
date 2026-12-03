@@ -1,11 +1,9 @@
-"""The account module's five daily purges (spec ``account-retention``; design D13).
+"""The account module's six daily maintenance tasks (``account-retention``).
 
 Each task is registered in ``app.worker``'s ``DAILY_JOBS``, takes no argument, keeps no
 result and never retries: a run that fails or runs out of time leaves its committed
 batches in place, and the next day's run carries on. Each opens one sync session with
-``worker_session(self.app)``, hands it to ``AccountRetentionService`` with the default
-policy and reference checker, and writes one ``INFO`` line of counts only
-(``accountRetention=<kind> removed=… scrubbed=… batches=… complete=…``); the
+``worker_session(self.app)`` and writes one ``INFO`` line of fixed counts only; the
 ``dailyJob=`` lines around it come from the scheduler's own log.
 """
 
@@ -15,21 +13,29 @@ from typing import Any
 
 from celery import Task, shared_task
 
-from app.core.celery_app import worker_session
+from app.core.celery_app import settings_of, worker_session
+from app.core.upload_storage import UploadStorage
+from app.modules.account.service.avatar_reclaim import (
+    AvatarReclaimOutcome,
+    AvatarReclaimService,
+)
 from app.modules.account.service.retention import AccountRetentionService, RetentionOutcome
 
 __all__ = [
     "PURGE_EMAIL_CHANGE_REQUESTS",
+    "RECLAIM_AVATAR_FILES",
     "PURGE_LOGIN_SESSIONS",
     "PURGE_PASSWORD_RESET_REQUESTS",
     "PURGE_REFRESH_TOKENS",
     "PURGE_REGISTRATION_REQUESTS",
     "outcome_line",
+    "avatar_reclaim_line",
     "purge_email_change_requests",
     "purge_login_sessions",
     "purge_password_reset_requests",
     "purge_refresh_tokens",
     "purge_registration_requests",
+    "reclaim_avatar_files",
 ]
 
 _PREFIX = f"{__name__}."
@@ -38,6 +44,7 @@ PURGE_REFRESH_TOKENS = _PREFIX + "purge_refresh_tokens"
 PURGE_REGISTRATION_REQUESTS = _PREFIX + "purge_registration_requests"
 PURGE_PASSWORD_RESET_REQUESTS = _PREFIX + "purge_password_reset_requests"
 PURGE_EMAIL_CHANGE_REQUESTS = _PREFIX + "purge_email_change_requests"
+RECLAIM_AVATAR_FILES = _PREFIX + "reclaim_avatar_files"
 
 _log = logging.getLogger(__name__)
 
@@ -55,6 +62,23 @@ def outcome_line(kind: str, outcome: RetentionOutcome) -> str:
     return (
         f"accountRetention={kind} removed={outcome.removed} scrubbed={outcome.scrubbed} "
         f"batches={outcome.batches} complete={complete}"
+    )
+
+
+def avatar_reclaim_line(outcome: AvatarReclaimOutcome) -> str:
+    """Return the avatar run's fixed count-only log line.
+
+    Args:
+        outcome: What the reclaim service confirmed.
+
+    Returns:
+        The fixed seven-field line without identifiers, paths, or error details.
+    """
+    complete = "true" if outcome.complete else "false"
+    return (
+        f"avatarReclaim processed={outcome.processed} deleted={outcome.deleted} "
+        f"missing={outcome.missing} still_referenced={outcome.still_referenced} "
+        f"failed={outcome.failed} batches={outcome.batches} complete={complete}"
     )
 
 
@@ -92,3 +116,24 @@ def purge_password_reset_requests(self: Task[Any, Any]) -> None:
 def purge_email_change_requests(self: Task[Any, Any]) -> None:
     """Purge pending Email changes whose verification link has expired."""
     _run(self, "email_change_requests", AccountRetentionService.purge_email_change_requests)
+
+
+@shared_task(bind=True, name=RECLAIM_AVATAR_FILES, ignore_result=True, max_retries=0)
+def reclaim_avatar_files(self: Task[Any, Any]) -> None:
+    """Reclaim committed avatar candidates due for precise deletion.
+
+    Returns:
+        None. The task writes one fixed-field count-only log line.
+
+    Raises:
+        RuntimeError: The worker was assembled without validated settings.
+        Exception: An unexpected database or programming failure stops the task.
+    """
+    settings = settings_of(self.app)
+    if settings is None:
+        raise RuntimeError("reclaim_avatar_files needs configured worker settings")
+    with worker_session(self.app) as db:
+        outcome = AvatarReclaimService(
+            db, storage=UploadStorage(settings.upload_storage_root)
+        ).reclaim()
+    _log.info(avatar_reclaim_line(outcome))
