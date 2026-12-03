@@ -4,7 +4,7 @@ description: 'main 上後端現在的樣子：每個業務模組的分層、Clas
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-03'
+updatedAt: '2026-12-04'
 ---
 
 # 後端模組與基礎建設
@@ -51,7 +51,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | `task` | [03-01](../../specs/03-task-management/01-task-list.mdx)～[03-03](../../specs/03-task-management/03-task-detail.mdx)、[04-01](../../specs/04-annotation/01-annotation-list.mdx)、[04-02](../../specs/04-annotation/02-annotation-workspace.mdx) | 25 | 未實作 |
 | `dataset` | [05-01](../../specs/05-dataset/01-analysis-list.mdx)～[05-03](../../specs/05-dataset/03-ingestion-lineage.mdx) | 5 | 未實作 |
 | `admin` | [06-02 角色設定](../../specs/06-admin/02-role-settings.mdx) | 4 | 部分有程式，見 [§admin](#admin)：只有 `admin_role_permission`、`admin_role_permission_version` 兩張表、初始矩陣與讀矩陣；06-02 的頁面與編輯、`ai_runs`、`ai_run_events` 未實作 |
-| `app/core/`（不是業務模組） | — | 1 | `audit_events`，[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)；未實作 |
+| `app/core/`（不是業務模組） | — | 1 | `audit_events`，[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)；model 與寫入見 [§稽核紀錄](#稽核紀錄) |
 
 `health` 不變、沒有表。07 共用介面不設後端模組：07-01、07-02 不持有業務資料（[字典 §逐欄要記的九項](./data-table-dictionary.mdx#逐欄要記的九項)），07-03 是前端畫面；07-04 通知事件沒有表，見 [§待決](#待決) 第 1 列。
 
@@ -1386,8 +1386,8 @@ backend/
 ├─ pyproject.toml            uv 專案；版號是 API 文件 info.version 的唯一來源
 ├─ alembic.ini
 ├─ alembic/
-│  ├─ env.py                 只讀 DatabaseSettings；自動載入各模組的 models
-│  └─ versions/              基準 revision、account 的三張表、admin 的兩張表與初始矩陣
+│  ├─ env.py                 只讀 DatabaseSettings；自動載入各模組的 models，另外明確載入 app.core.audit
+│  └─ versions/              基準 revision、account 與 admin 各表、admin 的初始矩陣、audit_events 與它的只新增觸發器
 ├─ openapi.json              匯出的 API 文件，提交進 repo
 ├─ app/
 │  ├─ main.py                create_app()：API 的組裝入口
@@ -1448,6 +1448,8 @@ backend/
 | `auth.py` | 取得目前使用者（B12 入口 4）；授權四步的第 1、2 步 | `Principal`、`SystemRole`、`PrincipalLoader`（Protocol）、`get_current_principal`、`AuthenticationRequiredError` |
 | `permissions.py` | 權限鍵白名單：24 個鍵各自的層級（`system`／`task`）、06-02 的所屬段落、是否啟用、固定格與初始值，登錄表唯讀；矩陣的 62 個適用格與初始值只由這裡推出 | `PermissionKey`（`StrEnum`）、`PermissionLayer`、`PermissionSection`、`TaskRole`、`SYSTEM_ROLES`、`TASK_ROLES`、`PermissionSpec`、`PERMISSION_REGISTRY`、`MatrixCell`、`applicable_cells` |
 | `notification_events.py` | 通知事件的設定登錄：每個事件的鍵、畫面上的順序，以及使用者能不能在個人設定開關它；登錄表唯讀。個人設定的通知偏好只認這裡列為可設定的事件，之後送達通知的一方也從這裡讀 | `NotificationEventKey`（`StrEnum`）、`NotificationEventSpec`、`NOTIFICATION_EVENTS`、`configurable_events` |
+| `audit.py` | 共用稽核紀錄：`audit_events` 的 model 與寫入；只新增，見 [§稽核紀錄](#稽核紀錄)。只 import `core` 的 `db`、`clock`、`envelope`、`permissions` 與 `audit_registry` | `AuditEvent`（model）、`AuditRecorder`（`record`）、`AuditEntry`、`AuditActor`（`user`、`system`）、`AuditValue`、`AuditEntryError`（`reason` 為固定代碼）、`SYSTEM_ACTOR_ROLE`（`system`）、`MAX_PAYLOAD_BYTES`（16384） |
+| `audit_registry.py` | 稽核動作的設定登錄：每個動作的對象種類、是「變更」還是「事件」、任務範圍要不要帶、允許寫進摘要的欄位與每欄是否算個資；登錄表唯讀。新增一種動作只加一筆登錄，不改 `audit.py` | `AuditActionSpec`、`AuditFieldSpec`、`AuditKind`（`change`／`event`）、`TaskScope`（`required`／`forbidden`／`optional`）、`AuditRegistry`（`get`）、`AUDIT_ACTIONS`、`AUDIT_REGISTRY`、`FORBIDDEN_FIELD_FRAGMENTS` |
 | `authz.py` | 授權四步裡接在 `get_current_principal` 之後的部分，依序判斷、任一步不通過就停：任務範圍的操作先讀生效中的任務角色（沒有、或作用角色不是他的 → `404`），再判斷鍵在白名單且已啟用、層級相符、矩陣版本列在、每個生效角色的格都在且至少一個為開（否則 `403`），最後依序跑附加條件。生效角色是系統角色、任務角色的聯集，或指定作用角色時只有它。任務識別碼與作用角色只從端點宣告的路徑參數取，無法轉換時回 `404`；`app.state` 缺矩陣提供者、任務範圍的操作缺成員身分讀取者，或宣告的路徑參數不存在，都丟 `RuntimeError`。矩陣與任務成員身分經 Protocol 取得，由持有資料的模組實作、`app.main` 組裝，`core` 不 import 模組；不快取，每次都重讀 | `require_permission`（依賴工廠，參數 `task_id_param`、`acting_role_param`、`conditions`）、`Authorizer`（`authorize`、`check_conditions`）、`PermissionMatrixProvider`、`TaskMembershipReader`、`AccessCondition`（三者為 Protocol）、`ConditionKind`（七種，含預留的 `acting_role`）、`GroundTruthBarrier`、`AccessContext`、`AccessGrant`（含 `acting_role` 與 `matrix_version`）、`MatrixLookup`、`PermissionDeniedError` |
 | `tokens.py` | 從 `AUTH_SECRET` 以用途標籤衍生六把金鑰（access JWT、CSRF、Google 流程 cookie、登入失敗計數鍵的 HMAC 金鑰 `lockout`、現有密碼嘗試次數計數鍵的 HMAC 金鑰 `reauth_limit`、換 Email 次數計數鍵的 HMAC 金鑰 `email_change_limit`，`repr` 都不顯示）；access JWT 的簽發與驗證；不透明 token 與它的雜湊；綁定登入狀態的 CSRF 值；短期簽章 payload | `TokenKeys`（`derive`）、`AccessClaims`、`AccessTokenCodec`（`issue`、`decode`、給 CSRF 用的 `decode_ignoring_expiry`）、`InvalidAccessTokenError`、`new_opaque_token`、`hash_token`、`csrf_value_for`、`sign_payload`、`verify_payload` |
 | `cookies.py` | 發、清與讀登入 cookie 的唯一 helper（B12 入口 5）；四個 cookie 都是 `__Host-`、`Secure`、`Path=/`、`SameSite=Lax`，只有 CSRF cookie 不是 `HttpOnly` | `SessionCookies`：`set_session`（收 access、refresh、CSRF 三個純值與 `expires_at`、`now`）、`set_oidc_flow`、`clear`、`clear_oidc_flow`、`read_access`、`read_refresh`、`read_csrf`、`read_oidc_flow`；cookie 名稱常數與 `OIDC_FLOW_MAX_AGE`（600 秒） |
@@ -1473,6 +1475,119 @@ backend/
 `UploadStorage.delete(scope, object_key)` 是同步阻塞的精確刪除：只有目標 batch 目錄或檔案不存在時回 `UploadDeleteOutcome.NOT_FOUND`，安全刪除成功回 `DELETED`。儲存根目錄、namespace 或 owner 目錄不存在，或其中任何一層是不安全的符號連結，以及格式、權限、I/O 或無法確認結果等故障，一律丟不含路徑的 `UploadStorageError`，不得回報完成。呼叫端負責先證明業務引用已解除，故障時保留自己的候選狀態並重試；共用層不掃描資料庫、不決定保留期限，也不刪除整個 owner 或 namespace。
 
 `WorkerSettings.upload_storage_root` 由 `UPLOAD_STORAGE_ROOT` 設定，`Settings` 因繼承而共用同一欄，本機預設為 `./data/uploads`。Lite 與正式 Compose 將同一個 `label-suite-uploads` 具名 volume 以 `/app/uploads` 掛給 API 與 worker，使容器重建後仍可讀取既有檔案，也讓每日工作只在同一私有根目錄精確刪除。scheduler 與 migrate 不掛載。只有業務 service 在重新授權後，才能以已確認提交的業務引用呼叫 `open()`；回收 service 則只能在資料庫重新核對後呼叫 `delete()`。此私有目錄沒有靜態路由，受保護資料在進入共用儲存前由使用方處理。
+
+### 稽核紀錄
+
+人或系統真的改變了某個業務對象時，發起動作的 service 在**同一個交易**裡呼叫 `AuditRecorder.record` 加一列 `audit_events`，再由它自己 commit；紀錄寫不進去，業務異動一起 rollback。為什麼放 `app/core/` 見 [ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)，只新增與保留見 [ADR-008 的 D6](../../development/adr/008-deployment-and-operations.mdx#d6-使用者行為記在單一只新增的-audit_events-表)、[D7](../../development/adr/008-deployment-and-operations.mdx#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)；欄位見[候選資料表字典](./data-table-dictionary.mdx)的 `audit_events`。
+
+| 項目 | 做法 |
+| :--- | :--- |
+| 呼叫方式 | 同步函式，不做 I/O：驗證後 `session.add(AuditEvent)` 就回傳，不 flush、不 commit；`AsyncSession` 與 worker 的同步 `Session` 都能傳（兩者的 `add` 都是同步方法） |
+| 動作登錄 | `action` 必須在 `AUDIT_REGISTRY`，`target_type` 必須等於登錄的值；摘要只收登錄列出的欄位。登錄時拒絕名稱含密碼、權杖、連結、答案等片段（`FORBIDDEN_FIELD_FRAGMENTS`）的欄位，import 時就失敗 |
+| 變更與事件 | `change` 動作收 `before`、`after`，只留值真的不同的欄位；全部相同時**不寫**並回 `None`。`event` 動作不收 `before`、`after`，每次呼叫寫一筆 |
+| 摘要的形狀 | `payload_summary` 是 `{"changes": {欄位: {"from": 值, "to": 值}}, "details": {欄位: 值}}`；值只能是字串、整數、有限的浮點數、布林、`null`，或由它們組成的陣列與物件；字串預設最多 256 字元，可列舉的欄位只收登錄的值，整份序列化後最多 16384 位元組 |
+| 操作者 | `AuditActor.user(user_id, role)` 的角色只收系統角色與任務角色；`AuditActor.system()` 的 `actor_user_id` 為 `null`、角色為 `system` |
+| 請求與時間 | `request_id` 取目前請求的 correlation id，worker 裡為 `null`；`occurred_at` 取建構時注入的 `Clock`（預設 `utc_now`） |
+| 只新增 | model 只被 insert；兩層資料庫都以觸發器拒絕 `UPDATE` 與 `DELETE`（PostgreSQL 另拒絕 `TRUNCATE`），違反時 driver 丟完整性錯誤，SQLAlchemy 包成 `IntegrityError` |
+| 錯誤 | `AuditEntryError` 一律是呼叫端的程式錯誤，不是使用者能修正的拒絕：不繼承 `AppError`，由 `UnhandledExceptionMiddleware` 回 `500 INTERNAL_ERROR`；訊息只帶動作名、欄位名與代碼，不帶任何值 |
+| 讀取 | `core` 不提供讀取函式；要讀的模組在自己的 repository 直接查 `AuditEvent`（`core` 可被任何模組 import，不需要 `ignore_imports`） |
+| model 載入 | `alembic/env.py` 與 `tests/support/db_comments.py` 除了自動載入 `app.modules.<module>.models`，另外 import `app.core.audit`，`audit_events` 才會進 `Base.metadata` |
+
+```mermaid
+classDiagram
+  direction LR
+  class AuditRecorder {
+    <<core.audit>>
+    -_registry AuditRegistry
+    -_clock Clock
+    +record(session AsyncSession | Session, entry AuditEntry) AuditEvent | None
+  }
+  class AuditEntry {
+    <<frozen dataclass>>
+    +action str
+    +target_type str
+    +target_id str
+    +actor AuditActor
+    +task_id UUID | None
+    +before Mapping~str, AuditValue~
+    +after Mapping~str, AuditValue~
+    +details Mapping~str, AuditValue~
+  }
+  class AuditActor {
+    <<frozen dataclass>>
+    +user_id UUID | None
+    +role str
+    +user(user_id UUID, role str)$ AuditActor
+    +system()$ AuditActor
+  }
+  class AuditRegistry {
+    <<core.audit_registry>>
+    +get(action str) AuditActionSpec
+  }
+  class AuditActionSpec {
+    <<frozen dataclass>>
+    +action str
+    +target_type str
+    +kind AuditKind
+    +task_scope TaskScope
+    +fields tuple~AuditFieldSpec~
+  }
+  class AuditFieldSpec {
+    <<frozen dataclass>>
+    +name str
+    +pii bool
+    +max_length int
+    +allowed_values frozenset~str~ | None
+  }
+  class AuditEvent {
+    <<model: audit_events>>
+    +id int
+    +actor_user_id UUID | None
+    +actor_role str
+    +action str
+    +task_id UUID | None
+    +target_type str
+    +target_id str
+    +payload_summary dict
+    +request_id str | None
+    +occurred_at datetime
+  }
+  class AuditEntryError {
+    <<exception>>
+    +reason str
+  }
+  AuditRecorder --> AuditRegistry
+  AuditRecorder ..> AuditEntry
+  AuditRecorder ..> AuditEvent : add
+  AuditRecorder ..> AuditEntryError : raises
+  AuditEntry --> AuditActor
+  AuditRegistry --> AuditActionSpec
+  AuditActionSpec --> AuditFieldSpec
+```
+
+```mermaid
+sequenceDiagram
+  participant S as 業務 service
+  participant R as AuditRecorder
+  participant G as AuditRegistry
+  participant DB as Session／DB
+  S->>S: 改業務資料（已鎖列或比對版本）
+  S->>R: record(session, AuditEntry)
+  R->>G: get(action)
+  alt 未登錄、對象種類不符、欄位不在登錄、值不合格、操作者或任務範圍不符
+    R-->>S: AuditEntryError
+    S-->>S: 不 commit，往外拋（get_db rollback，回 500）
+  else change 動作且值都沒變
+    R-->>S: None（不寫）
+  else
+    R->>DB: session.add(AuditEvent)
+    R-->>S: AuditEvent
+  end
+  S->>DB: commit()
+  alt 業務或稽核寫入失敗
+    DB-->>S: 例外，兩者一起 rollback
+  end
+```
 
 ### app factory 與 lifespan
 
@@ -2115,6 +2230,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 - [ ] 第一個掛任務層鍵的模組在 `create_app` 放進 `app.state.task_membership_reader`（實作 `core.authz.TaskMembershipReader`）；沒放時任務範圍的端點一律回 `500 INTERNAL_ERROR`，不會退回成 `404`
 - [ ] 取得現在時間一律經 `app.core.clock`：model 的 `default=`、`onupdate=` 指向 `utc_now`，router 呼叫 `utc_now()` 後把 `now` 傳給 service，需要在測試控制時間的 service 以 `clock: Clock = utc_now` 接收；不直接呼叫 `datetime.now` 或 `time.time`
 - [ ] service 擁有交易：需要寫入時自己 commit，`get_db` 不會幫你 commit
+- [ ] 要留稽核紀錄時，在 `app/core/audit_registry.py` 的 `AUDIT_ACTIONS` 加一筆 `AuditActionSpec`（摘要欄位逐一列出，個資欄位標 `pii=True`），service 在改業務資料的同一個交易裡呼叫 `AuditRecorder.record` 後才 commit；不 import 別的模組、不自己寫 `audit_events`，見 [§稽核紀錄](#稽核紀錄)
 - [ ] 要寄信時由 service 從 `app.state.mail_service` 取 `MailService`，commit 之後才呼叫 `enqueue` 或 `send_now`；`enqueue` 丟的 `MailQueueUnavailableError` 要處理，不得吞掉；router 不得 import `app.mail`（`lint-imports` 會擋）
 - [ ] 要新增 Celery task 時，task 模組登記進 `app/worker.py` 的 `TASK_MODULES`；task 只收可 JSON 序列化的參數
 - [ ] task 要讀寫資料庫時，用 `worker_session(self.app)`；見 [§資料庫雙層](#資料庫雙層)
@@ -2177,6 +2293,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-04 | `app/core/` 加 `audit.py`（`audit_events` 的 model 與同步、不做 I/O 的 `AuditRecorder.record`，加進呼叫端的交易、不 commit）與 `audit_registry.py`（動作的設定登錄）；兩層資料庫以觸發器拒絕更新與刪除；`alembic/env.py` 另外載入 `app.core.audit`（[§稽核紀錄](#稽核紀錄)） | §預定模組與資料表歸屬 `app/core/` 列的「未實作」 | [#757](https://github.com/label-suite/label-suite/issues/757) |
 | 2026-12-03 | 孤兒掃描以每個物件一筆短交易提交候選與游標，游標寫入都是回 `bool` 的比較後寫入；帳號列鎖定沿用 `AvatarReclaimRepository.lock_user_and_get_avatar`；每日頭像工作以 `reclaim_avatar_objects` 算一次共享 deadline，先回收再掃描，log 擴為十四欄（[§account](#account)） | 掃描 repository 自己的 `lock_owner_and_get_avatar`、整頁核對後才保存游標、無回傳值的游標寫入 | [#930](https://github.com/label-suite/label-suite/issues/930) |
 | 2026-12-03 | 私有命名空間的列舉放在獨立的 `app/core/upload_listing.py` 的 `UploadListing`，以 `entry_budget` 限制每次讀的目錄項、目錄完整讀完才使用，並以批次或 owner 結尾邊界位置接續；正規名稱常數移到 `upload_paths.py` 共用（[§`core/` 各模組](#core-各模組)、[§共用上傳儲存](#共用上傳儲存)） | `UploadStorage.list_page(namespace, after, limit)`；`upload_storage.py` 已在 B11 上限附近，加上列舉會超過 400 計數行 | [#930](https://github.com/label-suite/label-suite/issues/930)；[B11](../../development/rules/backend-agent-rules.mdx#b11-函式複雜度與檔案行數上限)、[B14](../../development/rules/backend-agent-rules.mdx#b14-外部輸入的總量上限) |
 | 2026-12-03 | 孤兒掃描游標 model 與候選 model 同放 `models/avatar_reclaims.py`，`models/__init__.py` 不 re-export 游標（[§account](#account)） | 新檔 `avatar_orphan_sweeps.py` 放游標 model 並由 `__init__.py` re-export；`__init__.py` 已在 400 計數行上限 | [#930](https://github.com/label-suite/label-suite/issues/930)；[B11](../../development/rules/backend-agent-rules.mdx#b11-函式複雜度與檔案行數上限) |

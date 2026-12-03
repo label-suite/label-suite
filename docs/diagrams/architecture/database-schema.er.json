@@ -700,25 +700,25 @@
      "name": "id",
      "type": "bigint",
      "required": "system",
-     "note": "流水號；PK",
+     "note": "流水號；PK，自動遞增；SQLite 以 INTEGER 存（只有 rowid 別名會自動遞增）",
      "pk": true
     },
     {
      "name": "actor_user_id",
      "type": "uuid",
      "required": "nullable",
-     "note": "人員事件的操作者；FK → users.id，RESTRICT；CHECK 與 actor_role 互斥（系統事件時為空且 actor_role='system'）。來源：06-02：每筆含操作者",
+     "note": "人員事件的操作者；FK → users.id，RESTRICT；CHECK 為空恰好在 actor_role='system' 時成立（系統事件為空且角色為 system；人員事件不為空且角色不是 system）。來源：06-02：每筆含操作者",
      "fk": "users"
     },
     {
      "name": "actor_role",
-     "type": "varchar",
+     "type": "varchar(32)",
      "required": "required",
-     "note": "操作當下的角色快照。來源：寫入後不可變；不是即時 JOIN users.role——角色事後改了，稽核要留當時的"
+     "note": "操作當下的角色快照；不加值域 CHECK——合法值由寫入函式驗證。來源：寫入後不可變；不是即時 JOIN users.role——角色事後改了，稽核要留當時的"
     },
     {
      "name": "action",
-     "type": "varchar",
+     "type": "varchar(64)",
      "required": "required",
      "note": "命名空間動詞；不加 CHECK——值由設定登錄管理。來源：例如 member.deactivated"
     },
@@ -726,18 +726,18 @@
      "name": "task_id",
      "type": "uuid",
      "required": "nullable",
-     "note": "任務作用域；FK → task.id，RESTRICT；索引。來源：非任務層事件為空",
+     "note": "任務作用域；FK → task.id，RESTRICT（task 表落地的 migration 才加上，在那之前只有欄位與索引）；索引 (task_id, occurred_at)。來源：非任務層事件為空",
      "fk": "task"
     },
     {
      "name": "target_type",
-     "type": "varchar",
+     "type": "varchar(64)",
      "required": "required",
-     "note": "操作對象種類。來源：例如 user"
+     "note": "操作對象種類；索引 (target_type, target_id, occurred_at)。來源：例如 user"
     },
     {
      "name": "target_id",
-     "type": "varchar",
+     "type": "varchar(64)",
      "required": "required",
      "note": "操作對象識別碼；不加 FK——對象可能在任何表，多型參照由服務驗證"
     },
@@ -745,13 +745,13 @@
      "name": "payload_summary",
      "type": "json",
      "required": "required",
-     "note": "非敏感摘要。來源：不得含密碼、權杖、原始聯絡資料、標記答案或標準答案（AGENTS.md 硬性規則 6 與 8）"
+     "note": "非敏感摘要。來源：形狀為 {\"changes\": …, \"details\": …}，只收設定登錄列出的欄位；不得含密碼、權杖、原始聯絡資料、標記答案或標準答案（AGENTS.md 硬性規則 6 與 8）"
     },
     {
      "name": "request_id",
-     "type": "varchar",
+     "type": "varchar(64)",
      "required": "nullable",
-     "note": "對應 API log 的請求 ID"
+     "note": "對應 API log 的請求 ID。來源：背景工作與系統事件為空"
     },
     {
      "name": "occurred_at",
@@ -760,7 +760,7 @@
      "note": "伺服器端發生時間；索引。來源：UTC"
     }
    ],
-   "description": "一張共用的稽核表，不按模組拆。[06-02](/notes/specs/06-admin/02-role-settings#資料欄位) 的「稽核紀錄」落在這裡。\n\n**這張表與 `annotation_history_event` 是兩套政策，不可合併**：前者至少一年、後者**永不刪除**（[04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位)）。差異仍未決，見[盤點總帳 D3](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)。\n\n**規格來源**：[06-02](/notes/specs/06-admin/02-role-settings#資料欄位)"
+   "description": "一張共用的稽核表，不按模組拆；整列只能追加，兩層資料庫都以觸發器拒絕 `UPDATE` 與 `DELETE`。[06-02](/notes/specs/06-admin/02-role-settings#資料欄位) 的「稽核紀錄」落在這裡。\n\n**這張表與 `annotation_history_event` 是兩套政策，不可合併**：前者至少一年、後者**永不刪除**（[04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位)）。差異仍未決，見[盤點總帳 D3](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)。\n\n**規格來源**：[06-02](/notes/specs/06-admin/02-role-settings#資料欄位)"
   },
   {
    "name": "admin_role_permission",

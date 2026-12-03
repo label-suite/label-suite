@@ -4,7 +4,7 @@ description: '46 張候選資料表、390 欄的逐欄字典：英文識別碼�
 category: '架構'
 tags: [架構, 資料模型, 字典, 關聯限制]
 createdAt: '2026-11-11'
-updatedAt: '2026-12-03'
+updatedAt: '2026-12-04'
 ---
 
 import PluginView from '@/components/PluginView.astro';
@@ -414,22 +414,22 @@ import PluginView from '@/components/PluginView.astro';
 
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `id` | 流水號 | `bigint` | 系統寫入 | **PK** | — |
-| `actor_user_id` | 人員事件的操作者 | `uuid` | **可空** | **FK → `users.id`，RESTRICT**；**CHECK** 與 `actor_role` 互斥（系統事件時為空且 `actor_role='system'`） | [06-02](../../specs/06-admin/02-role-settings.mdx#資料欄位)：每筆含操作者 |
-| `actor_role` | 操作**當下**的角色快照 | `varchar` | NOT NULL | — | **寫入後不可變**；**不是即時 JOIN `users.role`**——角色事後改了，稽核要留當時的 |
-| `action` | 命名空間動詞 | `varchar` | NOT NULL | **不加 CHECK**——值由設定登錄管理 | 例如 `member.deactivated` |
-| `task_id` | 任務作用域 | `uuid` | **可空** | **FK → `task.id`，RESTRICT**；索引 | 非任務層事件為空 |
-| `target_type` | 操作對象種類 | `varchar` | NOT NULL | — | 例如 `user` |
-| `target_id` | 操作對象識別碼 | `varchar` | NOT NULL | **不加 FK**——對象可能在任何表，多型參照由服務驗證 | — |
-| `payload_summary` | 非敏感摘要 | `json` | NOT NULL | — | **不得含密碼、權杖、原始聯絡資料、標記答案或標準答案**（`AGENTS.md` 硬性規則 6 與 8） |
-| `request_id` | 對應 API log 的請求 ID | `varchar` | **可空** | — | — |
+| `id` | 流水號 | `bigint` | 系統寫入 | **PK**，自動遞增；SQLite 以 `INTEGER` 存（只有 rowid 別名會自動遞增） | — |
+| `actor_user_id` | 人員事件的操作者 | `uuid` | **可空** | **FK → `users.id`，RESTRICT**；**CHECK** 為空恰好在 `actor_role='system'` 時成立（系統事件為空且角色為 `system`；人員事件不為空且角色不是 `system`） | [06-02](../../specs/06-admin/02-role-settings.mdx#資料欄位)：每筆含操作者 |
+| `actor_role` | 操作**當下**的角色快照 | `varchar(32)` | NOT NULL | 不加值域 CHECK——合法值由寫入函式驗證 | **寫入後不可變**；**不是即時 JOIN `users.role`**——角色事後改了，稽核要留當時的 |
+| `action` | 命名空間動詞 | `varchar(64)` | NOT NULL | **不加 CHECK**——值由設定登錄管理 | 例如 `member.deactivated` |
+| `task_id` | 任務作用域 | `uuid` | **可空** | **FK → `task.id`，RESTRICT**（`task` 表落地的 migration 才加上，在那之前只有欄位與索引）；索引 `(task_id, occurred_at)` | 非任務層事件為空 |
+| `target_type` | 操作對象種類 | `varchar(64)` | NOT NULL | 索引 `(target_type, target_id, occurred_at)` | 例如 `user` |
+| `target_id` | 操作對象識別碼 | `varchar(64)` | NOT NULL | **不加 FK**——對象可能在任何表，多型參照由服務驗證 | — |
+| `payload_summary` | 非敏感摘要 | `json` | NOT NULL | — | 形狀為 `{"changes": …, "details": …}`，只收設定登錄列出的欄位；**不得含密碼、權杖、原始聯絡資料、標記答案或標準答案**（`AGENTS.md` 硬性規則 6 與 8） |
+| `request_id` | 對應 API log 的請求 ID | `varchar(64)` | **可空** | — | 背景工作與系統事件為空 |
 | `occurred_at` | 伺服器端發生時間 | `timestamptz` | NOT NULL | 索引 | UTC |
 
 | | |
 | :--- | :--- |
-| **寫入者** | 全部系統寫入 |
+| **寫入者** | 全部系統寫入，只經共用層的稽核寫入函式，與業務異動同一個交易 |
 | **讀取權限** | 系統管理員（[06-02](../../specs/06-admin/02-role-settings.mdx) 的操作紀錄抽屜）；任務層事件另見 [03-03](../../specs/03-task-management/03-task-detail.mdx) |
-| **不可變** | **整列不可變，只能追加** |
+| **不可變** | **整列不可變，只能追加**；兩層資料庫都以觸發器拒絕 `UPDATE` 與 `DELETE`（PostgreSQL 另拒絕 `TRUNCATE`） |
 | **保留** | **至少保留 1 個曆年**（[06-02](../../specs/06-admin/02-role-settings.mdx#資料欄位) 明文）。這是本專案唯一一條規格裡寫明的保留期限 |
 
 **這張表與 `annotation_history_event` 是兩套政策，不可合併**：前者至少一年、後者**永不刪除**（[04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)）。差異仍未決，見[盤點總帳 D3](./data-field-inventory.mdx#五裁定紀錄與待裁決)。
@@ -530,9 +530,10 @@ import PluginView from '@/components/PluginView.astro';
 | 限制 | 層級 | 內容 |
 | :--- | :--- | :--- |
 | 格子與版本同交易 | **應用層** | 改格子、遞增版本、寫稽核三件事要在**同一個交易**裡。DB 無法表達「這三張表必須一起變」 |
+| 值沒變不寫稽核 | **應用層** | 「變更」類動作的前後值全部相同時，寫入函式不寫；DB 無法判斷 |
 | 樂觀鎖的 CAS | **應用層** | 比對送回的版本再遞增 |
 | 錯層格不存在 | **應用層** | 規格說缺列即拒絕。DB 不會阻止有人插入一個錯層的列 |
-| 稽核只能追加 | **應用層**（可加 DB 觸發器強化） | 規格說事件永不刪除 |
+| 稽核只能追加 | **DB 觸發器**（兩層） | 規格說事件永不刪除；觸發器拒絕 `UPDATE`、`DELETE`，PostgreSQL 另拒絕 `TRUNCATE`。SQLite 的 batch migration 重建這張表時觸發器會跟著消失，重建的 migration 要重新建立 |
 | AI 追溯兩張表只能追加 | **應用層**（可加 DB 觸發器強化） | `ai_runs` 與 `ai_run_events` 不更新也不刪除（[ADR-008 D5](../../development/adr/008-deployment-and-operations.mdx#d5-ai-可追溯用只新增的-ai_runs-表)）；狀態轉換靠新增事件 |
 
 ---
@@ -1480,6 +1481,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-04 | `audit_events` 規劃校正（待 Alembic 落地）：`id` 在 SQLite 以 `INTEGER` 存；`actor_user_id` 的 CHECK 寫成「為空恰好在角色為 `system` 時成立」；四個字串欄定長度；`target_type` 加 `(target_type, target_id, occurred_at)`、`task_id` 改為 `(task_id, occurred_at)` 索引；`task_id` 的 FK 在 `task` 表落地時才加；`payload_summary` 的形狀與只收登錄欄位；只新增由兩層資料庫的觸發器擋 | `actor_user_id` 的「互斥」措辭；「稽核只能追加」的「應用層（可加 DB 觸發器強化）」；欄、表與單欄 FK 數不變 | [#757](https://github.com/label-suite/label-suite/issues/757) |
 | 2026-12-03 | `account_avatar_orphan_scan_cursor` 已以 Alembic revision `01a3ae43a139` 落地：`scope` 為主鍵，三個 CHECK 名稱為 `ck_account_avatar_orphan_scan_cursor_scope_profile_avatar`、`ck_account_avatar_orphan_scan_cursor_position_pair`、`ck_account_avatar_orphan_scan_cursor_completed_after_started`，沒有 FK 與其他索引，兩種資料庫相同；ORM model 與候選表同在 `avatar_reclaims.py`；位置兩欄改寫成已提交的物件或批次、owner 結尾邊界位置，讓列舉預算用完時也能提交進度 | 已落地 11 張 → 12 張；游標表的規劃標記；位置兩欄「最後完整處理的物件」 | [#930](https://github.com/label-suite/label-suite/issues/930) |
 | 2026-12-03 | 新增 `account_avatar_orphan_scan_cursor` 規劃表，以 `scope` 單列保存 owner 與物件的持久 keyset 位置、輪次時間及最後提交時間；孤兒掃描確認目前無引用後沿用 `account_avatar_reclaim_candidate`，首次確認起算 24 小時，刪除仍由既有工作鎖定重查 | 表 45 → 46、欄 384 → 390；`account` 組 10 → 11 張；候選只由本人頭像儲存交易建立且不掃描既有孤兒檔 | [#930](https://github.com/label-suite/label-suite/issues/930) |
 | 2026-12-03 | `account_avatar_reclaim_candidate` 已以 Alembic revision `6ce3b91e00c7` 落地：複合主鍵為 `user_id`、`object_key`，帳號外鍵使用 CASCADE，`eligible_at` 有索引，CHECK 保證期限不早於解除引用時間；model、migration、字典與 ER 使用相同四欄與命名 | 已落地 10 張 → 11 張；候選表的規劃標記 | [#916](https://github.com/label-suite/label-suite/issues/916) |
