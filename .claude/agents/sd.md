@@ -54,6 +54,7 @@ model: opus
 依 schema 範本章節撰寫，重點：
 
 - 元件清單：Router、Service、Repository、Model、Pydantic schema（Request／Response／Query）與職責；**沿用 `app/core/` 既有元件的標出來**（依 `backend-modules.mdx` 的 §`core/` 各模組），**新增共用元件的寫明搜過什麼**，重用在規劃階段決定
+- 新增或修改 `backend/app/core/` 下的共用元件時，system-design 必須有「給使用者的介面說明」一節，至少寫明每一種例外是使用者可修正的拒絕還是伺服器故障（呼叫端傳入的 callback 或驗證器自身丟出的例外歸哪一類要明寫）、呼叫是同步阻塞還是 async、失敗後由哪一側負責重試或清理、介面物件與狀態的生命週期及可跨越的執行邊界，以及下一個已知呼叫者會怎麼呼叫
 - Class Diagram（Mermaid `classDiagram`）：方法簽章含參數與回傳型別、依賴與關聯。Model 只畫**屬性**；表與表的關聯、多重性以 ER 為準，不在 classDiagram 重畫，以免兩張圖各說各話
 - Sequence Diagram（Mermaid `sequenceDiagram`）：**每個關鍵 Scenario 一張，標題用規格書「驗收標準」那一條的名稱**；參與者到 Router 回傳回應為止（Client → 認證依賴 → Router → Service → Repository → DB），不畫畫面
 - 用 `alt`／`opt` 標出欄位驗證失敗、401、403、404、狀態不允許等例外，以及遮蔽欄位的處理點
