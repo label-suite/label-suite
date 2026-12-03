@@ -43,7 +43,7 @@ PostgreSQL 使用既有列鎖，SQLite 使用既有條件式 `UPDATE` 寫鎖與 
 
 ### D4. 本次不建立全量孤兒掃描能力
 
-依 `clarification.md` Q4，資料模型只有 `account_avatar_reclaim_candidate`，`UploadStorage` 只增加單物件 `delete`，不增加 `list`、`list_page` 或其他列舉介面；worker 不走目錄、不比對全站引用，也不保存掃描游標。功能上線前的孤兒檔、結果不明且未提交候選的新檔及補償中止檔都安全滯留，交由 #930。
+依 `clarification.md` Q4，資料模型只有 `account_avatar_reclaim_candidate`，`UploadStorage` 只增加單物件 `delete`，不增加 `list`、`list_page` 或其他列舉介面；worker 不走目錄、不比對全站引用，也不保存持久掃描游標。功能上線前的孤兒檔、結果不明且未提交候選的新檔及補償中止檔都安全滯留，交由 #930。
 
 這是已定範圍，不在本 change 內保留條件分支、替代實作或相關測試。
 
@@ -51,11 +51,11 @@ PostgreSQL 使用既有列鎖，SQLite 使用既有條件式 `UPDATE` 寫鎖與 
 
 依 `system-design.md` §給使用者的介面說明，擴充既有 `UploadStorage`，介面固定為 `delete(scope: UploadScope, object_key: str) -> UploadDeleteOutcome`。只有目標 batch 目錄或檔案不存在回 `NOT_FOUND`，安全刪除回 `DELETED`；儲存根目錄、namespace 或 owner 目錄不存在或不安全，任何一層為符號連結，以及權限、I/O 或未知結果，都丟不帶路徑的 `UploadStorageError`。因此部署掛載遺失不會被誤判為清理完成；檔案已刪但資料庫 commit 失敗的重試仍能以 `NOT_FOUND` 完成候選。
 
-service 只能以候選 `user_id` 建立固定的 `profile-avatar` scope，不接受 task 參數、HTTP input、路徑、owner、namespace 或萬用字元。`UploadStorageError` 時只 rollback 該候選的短交易、保留候選、計入 `failed` 並把候選鍵加入本次記憶體排除集合，然後繼續處理其他候選；成功或 `NOT_FOUND` 才移除候選。
+service 只能以候選 `user_id` 建立固定的 `profile-avatar` scope，不接受 task 參數、HTTP input、路徑、owner、namespace 或萬用字元。`UploadStorageError` 時只 rollback 該候選的短交易、保留候選並計入 `failed`。service 以 `(eligible_at, user_id, object_key)` 的固定大小 keyset cursor 記住本次最後嘗試的候選，查下一批時只取排序鍵嚴格較晚的列，因此失敗候選在同一次工作自然略過、下次每日工作仍會從頭重試；成功或 `NOT_FOUND` 才移除候選。
 
 ### D6. 沿用每日工作分批與可觀測性界線
 
-頭像回收在 `app.worker.DAILY_JOBS` 與 `TASK_MODULES` 以字串登記為第六支 account 每日工作，使用 `default` 佇列、270 秒 soft limit、300 秒 hard limit 與既有 retry／fixed-field log。service 與 `RetentionPolicy` 一樣使用 240 秒內部預算，以穩定順序每批最多讀取 500 筆、每個候選各自 commit；注入時鐘超過預算時回報 `complete=false`，下次從剩餘候選繼續。
+頭像回收在 `app.worker.DAILY_JOBS` 與 `TASK_MODULES` 以字串登記為第六支 account 每日工作，使用 `default` 佇列、270 秒 soft limit、300 秒 hard limit 與既有 retry／fixed-field log。service 與 `RetentionPolicy` 一樣使用 240 秒內部預算，以 `eligible_at`、`user_id`、`object_key` 穩定排序，每批最多讀取 500 筆並以同一組欄位作 keyset cursor，每個候選各自 commit；注入時鐘超過預算時回報 `complete=false`，下次從剩餘候選繼續。
 
 task 固定寫一行 `avatarReclaim processed=... deleted=... missing=... still_referenced=... failed=... batches=... complete=...`。每個嘗試處理的候選計入 `processed`；`DELETED` 計入 `deleted`，`NOT_FOUND` 計入 `missing`，目前仍引用計入 `still_referenced`，`UploadStorageError` 計入 `failed`。task log 不寫 `user_id`、`object_key`、路徑、檔案內容或例外訊息；沒有 API 可觸發或查詢工作。常駐分層與主要情境依實作校正 `docs/diagrams/architecture/backend-modules.mdx`。
 
@@ -69,7 +69,7 @@ task 固定寫一行 `avatarReclaim processed=... deleted=... missing=... still_
 
 新增 migration 建立候選表、複合主鍵、CASCADE FK、`eligible_at` 索引與期限不早於解除時間的 CHECK；使用共用 `UtcDateTime`，不採 PostgreSQL 專屬型別、部分索引或 `SKIP LOCKED`。字典與 ER 已先完成規劃，實作後依實際 revision 校正並執行 `pnpm check:er`。
 
-第 2 群組的業務整合測試以 SQLite 與 PostgreSQL 各跑一次，覆蓋替換、移除、時間邊界、同物件設回、並行、檔案已不存在、儲存故障後繼續、未知提交、跨帳號隔離與重跑。純檔案系統的 `UploadStorage.delete` Scenario 不依賴業務資料庫，以一組測試覆蓋，不做雙資料庫參數化；測試不加入全量掃描、列舉或游標案例。
+第 2 群組的業務整合測試以 SQLite 與 PostgreSQL 各跑一次，覆蓋替換、移除、時間邊界、同物件設回、replace-vs-reclaim 兩種提交次序、檔案已不存在、儲存故障後繼續、未知提交、跨帳號隔離與重跑；unit 測試以超過 1000 個失敗候選證明本次執行只保留固定大小的 keyset cursor。純檔案系統的 `UploadStorage.delete` Scenario 不依賴業務資料庫，以一組測試覆蓋，不做雙資料庫參數化；測試不加入全量掃描、列舉或持久掃描游標案例。
 
 ## Risks / Trade-offs
 
@@ -78,7 +78,7 @@ task 固定寫一行 `avatarReclaim processed=... deleted=... missing=... still_
 - [Risk] 檔案刪除成功但該候選的資料庫 commit 失敗，候選會再次出現 → 下一次以 `NOT_FOUND` 冪等完成，不猜測或跨 scope 補償。
 - [Risk] PostgreSQL 上多個 worker 可能同時讀到候選 → 每個候選刪除前鎖本人列並重讀引用；第二次刪除只會得到 `NOT_FOUND`。
 - [Risk] SQLite 的資料庫級寫鎖會放大長交易阻塞 → 每個候選各自一筆短交易並沿用 5 秒 busy timeout；衝突只保留該候選，下次每日工作重試。
-- [Risk] 系統性儲存故障可能讓同一批多個候選逐一失敗 → 本次記憶體排除集合避免單一候選無限重選，但工作仍會在 240 秒預算內嘗試其餘候選；所有失敗候選都保留，`failed` 與 `complete=false` 讓部署者看見殘餘工作。
+- [Risk] 系統性儲存故障可能讓同一批多個候選逐一失敗 → 固定大小的 keyset cursor 讓本次執行越過已嘗試候選而不累積 SQL 排除式，工作仍會在 240 秒預算內嘗試其餘候選；所有失敗候選都保留，`failed` 與 `complete=false` 讓部署者看見殘餘工作。
 - [Risk] 未提交候選的孤兒檔不會被本次回收 → 明確交由 #930；本次不以安全性較低的全目錄掃描擴張範圍。
 - [Risk] worker 未掛載 API volume 會讓儲存 root 缺失 → root 缺失回 `UploadStorageError` 而非 `NOT_FOUND`；兩份 compose、CI 靜態斷言與部署 smoke test 都驗證 API／worker 掛載同一 volume。
 

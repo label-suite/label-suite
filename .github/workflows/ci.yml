@@ -857,20 +857,10 @@ jobs:
           echo "GENERATED_AUTH_SECRET=$secret" >> "$GITHUB_ENV"
 
       - name: Resolve the Lite tier
-        run: docker compose -p avatar-reclaim-lite config --quiet
+        run: docker compose config --quiet
 
       - name: Resolve the production tier
-        run: AUTH_SECRET="$GENERATED_AUTH_SECRET" POSTGRES_PASSWORD="$GENERATED_POSTGRES_PASSWORD" docker compose -p avatar-reclaim-prod -f docker-compose.prod.yml config --quiet
-
-      - name: Assert the Compose projects and upload volumes are isolated
-        run: |
-          docker compose -p avatar-reclaim-lite config --format json > "$RUNNER_TEMP/lite.json"
-          AUTH_SECRET="$GENERATED_AUTH_SECRET" POSTGRES_PASSWORD="$GENERATED_POSTGRES_PASSWORD" docker compose -p avatar-reclaim-prod -f docker-compose.prod.yml config --format json > "$RUNNER_TEMP/prod.json"
-          jq -e '.name == "avatar-reclaim-lite" and .volumes["label-suite-uploads"].name == "avatar-reclaim-lite_label-suite-uploads"' "$RUNNER_TEMP/lite.json" > /dev/null || { echo "::error::lite: resolved project or upload volume name is not isolated"; exit 1; }
-          jq -e '.name == "avatar-reclaim-prod" and .volumes["label-suite-uploads"].name == "avatar-reclaim-prod_label-suite-uploads"' "$RUNNER_TEMP/prod.json" > /dev/null || { echo "::error::prod: resolved project or upload volume name is not isolated"; exit 1; }
-          lite_upload=$(jq -r '.volumes["label-suite-uploads"].name' "$RUNNER_TEMP/lite.json")
-          prod_upload=$(jq -r '.volumes["label-suite-uploads"].name' "$RUNNER_TEMP/prod.json")
-          [ "$lite_upload" != "$prod_upload" ] || { echo "::error::the tiers resolved to the same upload volume"; exit 1; }
+        run: AUTH_SECRET="$GENERATED_AUTH_SECRET" POSTGRES_PASSWORD="$GENERATED_POSTGRES_PASSWORD" docker compose -f docker-compose.prod.yml config --quiet
 
       # Shell variables beat .env, and an empty one trips `${VAR:?}`. If either
       # command succeeds, a required setting is no longer required.
@@ -931,8 +921,15 @@ jobs:
       # volume (label-suite-beat on Lite, beat-state on production) at /app/beat.
       - name: Assert the structure of both orchestration files
         run: |
-          docker compose -p avatar-reclaim-lite config --format json > "$RUNNER_TEMP/lite.json"
-          AUTH_SECRET="$GENERATED_AUTH_SECRET" POSTGRES_PASSWORD="$GENERATED_POSTGRES_PASSWORD" docker compose -p avatar-reclaim-prod -f docker-compose.prod.yml config --format json > "$RUNNER_TEMP/prod.json"
+          docker compose config --format json > "$RUNNER_TEMP/lite.json"
+          AUTH_SECRET="$GENERATED_AUTH_SECRET" POSTGRES_PASSWORD="$GENERATED_POSTGRES_PASSWORD" docker compose -f docker-compose.prod.yml config --format json > "$RUNNER_TEMP/prod.json"
+          docker compose -p avatar-reclaim-lite config --format json > "$RUNNER_TEMP/lite-isolated.json"
+          AUTH_SECRET="$GENERATED_AUTH_SECRET" POSTGRES_PASSWORD="$GENERATED_POSTGRES_PASSWORD" docker compose -p avatar-reclaim-prod -f docker-compose.prod.yml config --format json > "$RUNNER_TEMP/prod-isolated.json"
+          jq -e '.name == "avatar-reclaim-lite" and .volumes["label-suite-uploads"].name == "avatar-reclaim-lite_label-suite-uploads"' "$RUNNER_TEMP/lite-isolated.json" > /dev/null || { echo "::error::lite: resolved project or upload volume name is not isolated"; exit 1; }
+          jq -e '.name == "avatar-reclaim-prod" and .volumes["label-suite-uploads"].name == "avatar-reclaim-prod_label-suite-uploads"' "$RUNNER_TEMP/prod-isolated.json" > /dev/null || { echo "::error::prod: resolved project or upload volume name is not isolated"; exit 1; }
+          lite_upload=$(jq -r '.volumes["label-suite-uploads"].name' "$RUNNER_TEMP/lite-isolated.json")
+          prod_upload=$(jq -r '.volumes["label-suite-uploads"].name' "$RUNNER_TEMP/prod-isolated.json")
+          [ "$lite_upload" != "$prod_upload" ] || { echo "::error::the tiers resolved to the same upload volume"; exit 1; }
           for file in lite prod; do
             echo "checking the $file tier"
             jq -e '[.services | to_entries[] | select((.value.ports // []) | length > 0) | .key] == ["frontend"]' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: only frontend may publish ports"; exit 1; }

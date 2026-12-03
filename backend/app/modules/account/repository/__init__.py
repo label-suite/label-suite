@@ -10,7 +10,7 @@ owns the transaction does.
 
 from app.modules.account.repository.avatar_reclaims import (
     AsyncAvatarReclaimRepository,
-    AvatarReclaimKey,
+    AvatarReclaimCursor,
     AvatarReclaimRepository,
     LockedAvatar,
 )
@@ -35,7 +35,7 @@ from app.modules.account.repository.users import Credentials, UserRepository
 __all__ = [
     "AccountSessionRepository",
     "AsyncAvatarReclaimRepository",
-    "AvatarReclaimKey",
+    "AvatarReclaimCursor",
     "AvatarReclaimRepository",
     "Credentials",
     "EmailChangeRequestRepository",

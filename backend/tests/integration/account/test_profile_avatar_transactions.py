@@ -2,6 +2,7 @@
 
 import asyncio
 import sqlite3
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
@@ -12,19 +13,43 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.core.celery_app import LabelSuiteCelery, create_celery_app, database_of, worker_session
 from app.core.clock import utc_now
+from app.core.config import WorkerSettings
 from app.core.upload_storage import UploadStorage, UploadStorageError
 from app.modules.account.models import AccountAvatarReclaimCandidate, User
-from app.modules.account.repository import UserRepository
+from app.modules.account.repository import AvatarReclaimRepository, UserRepository
 from app.modules.account.schemas import ProfileUpdateRequest
 from app.modules.account.service.avatar import AvatarReference, avatar_scope
+from app.modules.account.service.avatar_reclaim import AvatarReclaimOutcome, AvatarReclaimService
 from app.modules.account.service.email_change import EmailChangePolicy
 from app.modules.account.service.errors import AccountUpdateConflictError
 from app.modules.account.service.profile import ProfileService
+from tests.conftest import make_test_database_settings
 from tests.factories.accounts import add_user, reload_user
 from tests.support.avatars import png
 
 pytestmark = pytest.mark.integration
+
+
+@pytest.fixture
+def worker(tmp_path: Path, account_db: AsyncSession) -> Iterator[LabelSuiteCelery]:
+    """Yield a worker app that opens sync sessions on the selected migrated database."""
+    database = make_test_database_settings(tmp_path)
+    app = create_celery_app(
+        WorkerSettings(
+            database_url=database.database_url,
+            sqlite_path=database.sqlite_path,
+            upload_storage_root=tmp_path,
+            redis_url="redis://127.0.0.1:1",
+        )
+    )
+    try:
+        yield app
+    finally:
+        worker_database = database_of(app)
+        assert worker_database is not None
+        worker_database.dispose()
 
 
 def service(db: AsyncSession, root: Path) -> ProfileService:
@@ -198,6 +223,52 @@ async def test_database_lock_rejection_discards_only_the_losing_batch(
             await write(service(account_db, tmp_path), owner, "losing", png(7))
     assert await stored(account_db, owner, tmp_path) == ("original", "original", png())
     assert published_bytes(tmp_path) == [png()]
+
+
+async def test_worker_lock_timeout_keeps_the_current_avatar_readable(
+    account_db: AsyncSession,
+    migrated_engine: AsyncEngine,
+    worker: LabelSuiteCelery,
+    tmp_path: Path,
+) -> None:
+    owner = (await add_user(account_db)).id
+    await write(service(account_db, tmp_path), owner, "current", png())
+
+    with worker_session(worker) as db:
+        locked = AvatarReclaimRepository(db).lock_user_and_get_avatar(owner)
+        assert locked is not None
+        if migrated_engine.dialect.name == "postgresql":
+            await account_db.execute(select(func.set_config("lock_timeout", "100ms", True)))
+        with pytest.raises(AccountUpdateConflictError):
+            await write(service(account_db, tmp_path), owner, "losing", png(7))
+        db.commit()
+
+    assert await stored(account_db, owner, tmp_path) == ("current", "current", png())
+    assert published_bytes(tmp_path) == [png()]
+
+
+async def test_committed_profile_replace_is_reclaimed_without_deleting_the_new_avatar(
+    account_db: AsyncSession,
+    worker: LabelSuiteCelery,
+    tmp_path: Path,
+) -> None:
+    owner = (await add_user(account_db)).id
+    profile = service(account_db, tmp_path)
+    replacement_at = datetime(2026, 12, 2, 8, 0, tzinfo=UTC)
+    await write(profile, owner, "old", png(), replacement_at - timedelta(days=1))
+    await write(profile, owner, "new", png(4), replacement_at)
+
+    with worker_session(worker) as db:
+        outcome = AvatarReclaimService(
+            db,
+            storage=UploadStorage(tmp_path),
+            clock=lambda: replacement_at + timedelta(hours=24),
+        ).reclaim()
+
+    assert outcome == AvatarReclaimOutcome(1, 1, 0, 0, 0, 1, True)
+    assert await candidates(account_db, owner) == []
+    assert await stored(account_db, owner, tmp_path) == ("new", "new", png(4))
+    assert published_bytes(tmp_path) == [png(4)]
 
 
 def published_bytes(root: Path) -> list[bytes]:

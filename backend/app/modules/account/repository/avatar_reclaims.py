@@ -1,11 +1,10 @@
 """Avatar reclaim candidates for async profile writes and sync daily work."""
 
 import uuid
-from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import and_, case, delete, not_, select, update
+from sqlalchemy import and_, case, delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.postgresql.dml import Insert as PostgreSQLInsert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -18,21 +17,23 @@ from app.modules.account.repository.results import rowcount
 
 __all__ = [
     "AsyncAvatarReclaimRepository",
-    "AvatarReclaimKey",
+    "AvatarReclaimCursor",
     "AvatarReclaimRepository",
     "LockedAvatar",
 ]
 
 
 @dataclass(frozen=True)
-class AvatarReclaimKey:
-    """Identify one candidate without accepting a storage path.
+class AvatarReclaimCursor:
+    """Identify the last candidate visited in one stable reclaim run.
 
     Attributes:
+        eligible_at: Candidate eligibility time used as the first sort key.
         user_id: Account that owns the private object.
         object_key: Complete opaque object key.
     """
 
+    eligible_at: datetime
     user_id: uuid.UUID
     object_key: str
 
@@ -135,37 +136,41 @@ class AvatarReclaimRepository:
         self,
         now: datetime,
         limit: int,
-        excluded_keys: Collection[AvatarReclaimKey],
+        after: AvatarReclaimCursor | None,
     ) -> list[AccountAvatarReclaimCandidate]:
-        """Return a stable batch of candidates eligible by ``now``.
+        """Return a stable keyset page of candidates eligible by ``now``.
 
         Args:
             now: Inclusive eligibility bound fixed for this run.
             limit: Maximum candidates to return.
-            excluded_keys: Candidates that failed earlier in this run.
+            after: Last candidate already attempted, or ``None`` for the first page.
 
         Returns:
             Candidates ordered by eligibility, account, then object key.
         """
-        exclusions = [
-            not_(
-                and_(
-                    AccountAvatarReclaimCandidate.user_id == key.user_id,
-                    AccountAvatarReclaimCandidate.object_key == key.object_key,
+        statement = select(AccountAvatarReclaimCandidate).where(
+            AccountAvatarReclaimCandidate.eligible_at <= now
+        )
+        if after is not None:
+            statement = statement.where(
+                or_(
+                    AccountAvatarReclaimCandidate.eligible_at > after.eligible_at,
+                    and_(
+                        AccountAvatarReclaimCandidate.eligible_at == after.eligible_at,
+                        AccountAvatarReclaimCandidate.user_id > after.user_id,
+                    ),
+                    and_(
+                        AccountAvatarReclaimCandidate.eligible_at == after.eligible_at,
+                        AccountAvatarReclaimCandidate.user_id == after.user_id,
+                        AccountAvatarReclaimCandidate.object_key > after.object_key,
+                    ),
                 )
             )
-            for key in excluded_keys
-        ]
-        statement = (
-            select(AccountAvatarReclaimCandidate)
-            .where(AccountAvatarReclaimCandidate.eligible_at <= now, *exclusions)
-            .order_by(
-                AccountAvatarReclaimCandidate.eligible_at,
-                AccountAvatarReclaimCandidate.user_id,
-                AccountAvatarReclaimCandidate.object_key,
-            )
-            .limit(limit)
-        )
+        statement = statement.order_by(
+            AccountAvatarReclaimCandidate.eligible_at,
+            AccountAvatarReclaimCandidate.user_id,
+            AccountAvatarReclaimCandidate.object_key,
+        ).limit(limit)
         return list(self._session.scalars(statement))
 
     def lock_user_and_get_avatar(self, user_id: uuid.UUID) -> LockedAvatar | None:

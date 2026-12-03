@@ -10,7 +10,7 @@ from app.core.db import is_write_conflict
 from app.core.upload_storage import UploadDeleteOutcome, UploadStorage, UploadStorageError
 from app.modules.account.models import AccountAvatarReclaimCandidate
 from app.modules.account.repository import (
-    AvatarReclaimKey,
+    AvatarReclaimCursor,
     AvatarReclaimRepository,
 )
 from app.modules.account.service.avatar import AvatarReference, avatar_scope
@@ -138,31 +138,34 @@ class AvatarReclaimService:
                 failures are counted and retained for the next run instead.
         """
         started = self._clock()
-        excluded: set[AvatarReclaimKey] = set()
+        cursor: AvatarReclaimCursor | None = None
         counts = _ReclaimCounts()
         while not self._expired(started):
-            candidates = self._repository.due_batch(started, self._policy.batch_size, excluded)
+            candidates = self._repository.due_batch(started, self._policy.batch_size, cursor)
             if not candidates:
                 return self._finish(counts, complete=counts.failed == 0)
             counts.batches += 1
             for candidate in candidates:
                 if self._expired(started):
                     return self._finish(counts, complete=False)
-                self._process(candidate, counts, excluded)
+                cursor = AvatarReclaimCursor(
+                    eligible_at=candidate.eligible_at,
+                    user_id=candidate.user_id,
+                    object_key=candidate.object_key,
+                )
+                self._process(candidate, counts)
         return self._finish(counts, complete=False)
 
     def _process(
         self,
         candidate: AccountAvatarReclaimCandidate,
         counts: _ReclaimCounts,
-        excluded: set[AvatarReclaimKey],
     ) -> None:
-        key = AvatarReclaimKey(candidate.user_id, candidate.object_key)
         counts.processed += 1
         try:
             current = self._repository.lock_user_and_get_avatar(candidate.user_id)
             if current is None:
-                self._retain_failed(key, counts, excluded)
+                self._retain_failed(counts)
                 return
             reference = AvatarReference.parse(current.avatar_url)
             if reference is not None and reference.object_key == candidate.object_key:
@@ -178,23 +181,17 @@ class AvatarReclaimService:
             else:
                 counts.missing += 1
         except UploadStorageError:
-            self._retain_failed(key, counts, excluded)
+            self._retain_failed(counts)
         except Exception as error:
             if is_write_conflict(error):
-                self._retain_failed(key, counts, excluded)
+                self._retain_failed(counts)
                 return
             self._db.rollback()
             raise
 
-    def _retain_failed(
-        self,
-        key: AvatarReclaimKey,
-        counts: _ReclaimCounts,
-        excluded: set[AvatarReclaimKey],
-    ) -> None:
+    def _retain_failed(self, counts: _ReclaimCounts) -> None:
         self._db.rollback()
         counts.failed += 1
-        excluded.add(key)
 
     def _finish(self, counts: _ReclaimCounts, *, complete: bool) -> AvatarReclaimOutcome:
         self._db.rollback()

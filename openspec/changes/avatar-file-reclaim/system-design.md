@@ -4,7 +4,7 @@
 
 本次沒有新端點。既有 `ProfileRouter` 繼續只呼叫 `ProfileService`；本人頭像替換或移除在 API 的 async session 中，將舊參照與新參照的切換、回收候選寫入放進同一筆交易。實體檔回收由 worker 的 sync session 執行，`AvatarReclaimService` 每個候選各用一筆短交易；同步 `AvatarReclaimRepository` 是鎖定本人 `users` 列並讀取目前參照的唯一擁有者。Repository 不碰檔案系統也不 commit。
 
-`UploadStorage.delete` 是搜尋既有 `begin`、`open`、`UploadBatch.rollback` 與帳號頭像呼叫路徑後，擴充原有 `backend/app/core/upload_storage.py` 的共用介面；不另建第二套私有儲存元件。兩個候選 repository 都放在 `backend/app/modules/account/repository/avatar_reclaims.py`，由 `repository/__init__.py` 匯出；同步 service 放在 `service/avatar_reclaim.py`，由 `service/__init__.py` 匯出。同步 repository 的固定簽章是 `due_batch(now: datetime, limit: int, excluded_keys: Collection[AvatarReclaimKey]) -> list[AccountAvatarReclaimCandidate]`、`lock_user_and_get_avatar(user_id: UUID) -> Optional[LockedAvatar]`、`delete(user_id: UUID, object_key: str) -> int`。`app/scheduler/` 不 import 業務模組，只由 `app/worker.py` 以字串登記 `account` 的每日工作。
+`UploadStorage.delete` 是搜尋既有 `begin`、`open`、`UploadBatch.rollback` 與帳號頭像呼叫路徑後，擴充原有 `backend/app/core/upload_storage.py` 的共用介面；不另建第二套私有儲存元件。兩個候選 repository 都放在 `backend/app/modules/account/repository/avatar_reclaims.py`，由 `repository/__init__.py` 匯出；同步 service 放在 `service/avatar_reclaim.py`，由 `service/__init__.py` 匯出。同步 repository 的固定簽章是 `due_batch(now: datetime, limit: int, after: Optional[AvatarReclaimCursor]) -> list[AccountAvatarReclaimCandidate]`、`lock_user_and_get_avatar(user_id: UUID) -> Optional[LockedAvatar]`、`delete(user_id: UUID, object_key: str) -> int`。`app/scheduler/` 不 import 業務模組，只由 `app/worker.py` 以字串登記 `account` 的每日工作。
 
 ```mermaid
 classDiagram
@@ -28,7 +28,7 @@ classDiagram
   }
   class AvatarReclaimRepository {
     <<新增 repository，sync>>
-    +due_batch(now datetime, limit int, excluded_keys Collection~AvatarReclaimKey~) list~AccountAvatarReclaimCandidate~
+    +due_batch(now datetime, limit int, after AvatarReclaimCursor optional) list~AccountAvatarReclaimCandidate~
     +lock_user_and_get_avatar(user_id UUID) LockedAvatar optional
     +delete(user_id UUID, object_key str) int
   }
@@ -36,8 +36,9 @@ classDiagram
     <<新增 value object>>
     +avatar_url str optional
   }
-  class AvatarReclaimKey {
+  class AvatarReclaimCursor {
     <<新增 value object>>
+    +eligible_at datetime
     +user_id UUID
     +object_key str
   }
@@ -142,8 +143,8 @@ sequenceDiagram
   participant U as UploadStorage
   W->>S: reclaim()
   loop 注入的時鐘尚未超過 240 秒預算
-    S->>QR: due_batch(now, 500, excluded_keys)
-    QR->>DB: SELECT eligible_at 不晚於 now，排除本次失敗鍵
+    S->>QR: due_batch(now, 500, after)
+    QR->>DB: SELECT eligible_at 不晚於 now 且排序鍵嚴格晚於 cursor
     loop 每個候選
       S->>DB: 開始該候選的短交易
       S->>QR: lock_user_and_get_avatar(user_id)
@@ -154,7 +155,7 @@ sequenceDiagram
         Note over S,U: 不刪實體檔
       else 帳號不存在
         S->>DB: rollback 該候選
-        Note over S,QR: failed 加一並排除本次重試；不猜測 owner
+        Note over S,QR: failed 加一；cursor 已前進，不猜測 owner
       else 已確認沒有目前引用
         S->>U: delete(avatar_scope(user_id), object_key)
         alt DELETED
@@ -165,7 +166,7 @@ sequenceDiagram
           S->>DB: commit 該候選；missing 加一
         else UploadStorageError
           S->>DB: rollback 該候選
-          Note over S,DB: failed 加一並記入 excluded_keys；候選保留，本次繼續其他候選
+          Note over S,DB: failed 加一；候選保留，cursor 前進後繼續其他候選
         end
       end
     end
@@ -263,7 +264,7 @@ sequenceDiagram
 | :----------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 例外分類           | `UploadDeleteOutcome.DELETED` 與 `NOT_FOUND` 都是已確認結果；只有目標 batch 目錄或檔案不存在回 `NOT_FOUND`。儲存根目錄、namespace 或 owner 目錄不存在或不安全，任何一層是符號連結，以及格式、權限、I/O、身分變動或無法確認刪除結果，都是伺服器故障，丟不帶路徑的 `UploadStorageError`，不得回報完成。本介面沒有 callback 或外部驗證器；若未來加入，callback 例外必須原樣視為呼叫端故障，不得轉成已刪除 |
 | 同步或 async       | 與既有 `begin`、`open` 一樣是同步阻塞介面。API 若極少量呼叫須經 `anyio.to_thread.run_sync`；本次已知呼叫者是 Celery worker 的同步 service，直接呼叫                                                                                                                                                                                                                                                    |
-| 重試與清理責任     | 共用層只精確刪除目標物件並清掉該物件空出的 batch 目錄，不清 owner 或 namespace。`UploadStorageError` 時由 `AvatarReclaimService` rollback 該候選的短交易、保留候選、將其加入本次記憶體排除集合並繼續其他候選；下次每日工作再重試。共用層不自行重試，不移除候選                                                                                                                                         |
+| 重試與清理責任     | 共用層只精確刪除目標物件並清掉該物件空出的 batch 目錄，不清 owner 或 namespace。`UploadStorageError` 時由 `AvatarReclaimService` rollback 該候選的短交易、保留候選，並把本次執行的 keyset cursor 前進到該候選後繼續；下次每日工作從頭查詢並重試。共用層不自行重試，不移除候選                                                                                                                          |
 | 生命週期與執行邊界 | `UploadStorage` 無跨呼叫狀態；`UploadDeleteOutcome` 只描述這一次刪除。它可在 API thread 或 worker process 內建立，但物件、檔案描述符與 path 驗證結果不得跨 process、task 或交易保存。資料庫候選才是可持久的重試狀態                                                                                                                                                                                    |
 | 下一個已知呼叫者   | 既有每日維護工作呼叫 `AvatarReclaimService`；service 只讀取已提交且到期的候選，先由候選 `user_id` 建 `avatar_scope`，鎖定並重讀目前 `users.avatar_url`，確認 `object_key` 不再被本人引用後才呼叫；它不接受 HTTP body、task 參數或使用者提供的 path                                                                                                                                                     |
 

@@ -9,7 +9,7 @@ Email and the seconds until a resend, never its link, hash or expiry.
 """
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Annotated, BinaryIO
 
 from anyio import to_thread
@@ -40,6 +40,7 @@ from app.modules.account.service.avatar import (
     avatar_scope,
     avatar_url,
 )
+from app.modules.account.service.avatar_reclaim import AvatarReclaimPolicy
 from app.modules.account.service.email_change import EmailChangePolicy, pending_email_change
 from app.modules.account.service.errors import AccountUpdateConflictError
 
@@ -49,7 +50,6 @@ MASK = "***"
 """What replaces the hidden part of the local part, whatever its length."""
 
 _LONG_LOCAL_PART = 3
-_AVATAR_RECLAIM_DELAY = timedelta(hours=24)
 
 
 def mask_email(email: str) -> str:
@@ -108,6 +108,7 @@ class ProfileService:
         email_change_available: Whether this deployment has a mail service, answered
             as ``emailChangeAvailable``.
         storage: Private storage rooted at this deployment's configured directory.
+        avatar_reclaim_policy: Gives the reclaim deadline for a detached avatar.
         users: Reads the account; a ``UserRepository`` over ``db`` when omitted.
         email_changes: Reads the pending Email change; over ``db`` when omitted.
         avatar_reclaims: Writes detached avatar candidates; over ``db`` when omitted.
@@ -120,6 +121,7 @@ class ProfileService:
         policy: EmailChangePolicy,
         email_change_available: bool,
         storage: UploadStorage,
+        avatar_reclaim_policy: AvatarReclaimPolicy | None = None,
         users: UserRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
         avatar_reclaims: AsyncAvatarReclaimRepository | None = None,
@@ -127,6 +129,7 @@ class ProfileService:
         self._db = db
         self._storage = storage
         self._policy = policy
+        self._avatar_reclaim_policy = avatar_reclaim_policy or AvatarReclaimPolicy()
         self._email_change_available = email_change_available
         self._users = users or UserRepository(db)
         self._email_changes = email_changes or EmailChangeRequestRepository(db)
@@ -230,7 +233,7 @@ class ProfileService:
                         user_id,
                         previous.object_key,
                         now,
-                        now + _AVATAR_RECLAIM_DELAY,
+                        self._avatar_reclaim_policy.eligible_at(now),
                     )
             await self._db.flush()
             data = await self._data(user, now)

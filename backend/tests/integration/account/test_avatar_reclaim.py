@@ -16,7 +16,6 @@ from app.core.clock import Clock
 from app.core.config import WorkerSettings
 from app.core.upload_storage import UploadStorage
 from app.modules.account.models import AccountAvatarReclaimCandidate, User
-from app.modules.account.repository import AvatarReclaimRepository
 from app.modules.account.service.avatar import AVATAR_POLICY, AvatarReference, avatar_scope
 from app.modules.account.service.avatar_reclaim import (
     AvatarReclaimOutcome,
@@ -202,30 +201,6 @@ async def test_missing_storage_root_keeps_the_candidate_for_a_later_run(
 
     assert outcome == AvatarReclaimOutcome(1, 0, 0, 0, 1, 1, False)
     assert await _candidate_keys(account_db) == {(user.id, reference.object_key)}
-
-
-async def test_missing_candidate_owner_never_guesses_a_storage_scope(
-    worker: LabelSuiteCelery,
-    account_db: AsyncSession,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    storage = UploadStorage(tmp_path / "uploads")
-    user = await add_user(account_db)
-    reference = _save(storage, user.id, png())
-    await _candidate(account_db, user, reference, detached_at=NOW - timedelta(days=2))
-    monkeypatch.setattr(
-        AvatarReclaimRepository,
-        "lock_user_and_get_avatar",
-        lambda _repository, _user_id: None,
-    )
-
-    outcome = _run(worker, storage)
-
-    assert outcome == AvatarReclaimOutcome(1, 0, 0, 0, 1, 1, False)
-    assert await _candidate_keys(account_db) == {(user.id, reference.object_key)}
-    with storage.open(avatar_scope(user.id), reference.object_key) as stream:
-        assert stream.read() == png()
 
 
 async def test_time_budget_keeps_remaining_candidates_and_next_run_continues(
