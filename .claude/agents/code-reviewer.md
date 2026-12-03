@@ -44,7 +44,10 @@ model: opus
 - [ ] API 的 async session 與 worker 的 sync session **分離**，沒有跨請求或跨 task 共用可變 session
 - [ ] 符合 SOLID：單一職責、依賴注入、沒有循環依賴或萬能 Service
 - [ ] **後端沒有繞過共用時鐘**（[B13](../../docs/development/rules/backend-agent-rules.mdx#b13-可測的時鐘)）：`backend/app/` 沒有直接呼叫 `datetime.now`、`datetime.utcnow`、`time.time`，也沒有另定義取得現在時間的函式；要判斷時間的 service 可注入 `clock`；model 的 `default=`／`onupdate=` 指向 `utc_now`；單調計時除外。B13 尚無機械檢查，靠這一項審查
+- [ ] **解析或解壓縮外部輸入時限制整次處理的總量**（[B14](../../docs/development/rules/backend-agent-rules.mdx#b14-外部輸入的總量上限)）：不能只限制每次 `read` 或每次解壓縮的輸出，迴圈共用同一份總量預算並在超限前停止。原因：攻擊者可以重複觸發合規的單次讀取，或以高壓縮比讓累計輸出耗盡記憶體與 CPU
+- [ ] **不使用第三方套件的私有屬性或私有 API**（[B15](../../docs/development/rules/backend-agent-rules.mdx#b15-不依賴第三方套件的私有-api)）：不讀寫套件未承諾公開的底線介面或文件標為 private、internal 的介面，改用公開 API 或由本專案自行解析需要的輸入。原因：私有介面不承諾相容性，套件可在沒有棄用期的情況下改名、移除或改變語意
 - [ ] **新增的 helper、util、常數、例外或依賴沒有重做 `app/core/` 或相鄰模組已有的實作**；確實新增時，commit body 或 PR 寫明搜過什麼（[R1](../../docs/development/rules/agent-rules.mdx#r1-先搜尋再新增) 的例外條件，沒寫就列為審查意見）
+- [ ] **相鄰模組已解決同一問題時沿用同一種做法**（[R1](../../docs/development/rules/agent-rules.mdx#r1-先搜尋再新增)）：例如相鄰 repository 已用 conditional UPDATE 判斷寫入衝突，就不另加檢查資料庫 driver error code 的第二套做法；確實需要新做法時，PR 必須寫明既有做法為何不適用。原因：同一問題並存多套策略會讓邊界條件與錯誤語意逐漸分歧
 - [ ] **目錄分層是模組內分層** `app/modules/<module>/`，而且與該 change 的 `system-design.md` 一致
 - [ ] request schema 有型別、範圍與未知欄位的驗證；query 參數有轉型
 - [ ] **operationId 符合「動詞加資源」**且全專案唯一

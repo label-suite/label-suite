@@ -70,6 +70,7 @@ rules:
     - classDiagram 的 Model 只畫屬性；表間關聯與多重性以 ER 為準
     - 後端模組的分層、Class Diagram 或主要 Sequence Diagram 有異動時，先改 docs/diagrams/architecture/backend-modules.mdx（動到 app/core/ 的基礎建設時改它的「後端基礎建設」節）；「常駐文件異動」節寫出這個路徑與異動摘要，不重抄常駐文件的內容
     - 權限檢查與欄位遮蔽都在後端完成；權限不得超出 PRD §權限矩陣，需要超出時列進待決問題
+    - 新增或修改 app/core/ 的共用元件時，寫「給使用者的介面說明」節（五個欄位見範本）；沒有時寫一行「本次無共用元件異動」
   # 與 scaffold 刻意不同：畫面以 design/prototype/pages/ 為準，沒有「Prototype 與 UI Kit 對照」。
   ui-design:
     - 每塊資料都要對應到 api-contract 的 operationId

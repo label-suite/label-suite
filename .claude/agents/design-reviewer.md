@@ -64,6 +64,10 @@ model: opus
 - [ ] 常駐文件與 change 一致：`backend-modules.mdx` 與 system-design、`frontend-routes.mdx` 與 ui-design、`error-codes.mdx` 與 `endpoint-authorization.mdx` 與 api-contract 說的是同一件事；「常駐文件異動」節的每一列都對得到常駐文件裡已改好的段落，沒有重抄常駐文件的內容
 - [ ] **端點授權與常駐文件一致**：api-contract 每個端點的角色、遮蔽欄位與 `endpoint-authorization.mdx` 那一列相同，那一列對到的 PRD 權限矩陣格存在，放行的角色沒有超出它；錯誤碼與 `error-codes.mdx` 相同
 
+**core 共用元件**（system-design 新增或修改 `backend/app/core/` 下的共用元件時）
+
+- [ ] 有「給使用者的介面說明」一節，寫明每一種例外是使用者可修正的拒絕還是伺服器故障（呼叫端傳入的 callback 或驗證器自身丟出的例外歸哪一類要明寫）、呼叫是同步阻塞還是 async、失敗後由哪一側負責重試或清理、介面物件與狀態的生命週期及可跨越的執行邊界，以及下一個已知呼叫者會怎麼呼叫
+
 **跨模組取用**（system-design 用到別的模組的資料表或能力時）
 
 - [ ] 跨模組取用照 ADR-003 [D12](../../docs/development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)：只呼叫對方 service 的公開函式，要加的 `ignore_imports` 已列出；**沒有直接用別的模組的 repository 或 model**

@@ -57,7 +57,22 @@ The organization project **Label Suite** (https://github.com/orgs/label-suite/pr
 - **Card moves.** The agent doing the work moves its card: In Progress when claiming, In Review when the PR is open, Done after the PR is merged and the issue is closed. An Epic moves to In Progress when its first child starts and to Done when its last child is done.
 - **Opening issues.** Pass everything in one command: `gh issue create --type <Type> --project "Label Suite"`, plus `--parent <N>` for a child issue.
 - **Merging.** Pull requests are merged with merge commits only. Squash and rebase merges are disabled, and merged branches are deleted automatically.
-- **Dispatch.** The `issue-dispatch` skill (`.claude/skills/issue-dispatch/SKILL.md`) works the Ready column without asking: it claims cards the same way as above, gives each issue its own worktree and branch, and merges. A documentation, tooling or `openspec/` issue gets one lead; a product-code issue has no lead, because the main session dispatches the SDD roles in turn. A card in Ready is the maintainer's standing authorization for that issue to be merged, provided that every CI check has passed and that a reviewer who did not write the change has passed it; the main session then merges it and moves the card to Done. The skill dispatches documentation, tooling, `openspec/` and product-code issues. A product-code issue runs the whole `label-suite-sdd` workflow, and two things about it differ from the rest. First, a `clarification.md` with no Q item runs through to the merge, while one that has Q items stops: the questions and a suggested answer for each are posted as a checkpoint comment, the card stays In Progress, dispatch moves to another issue, and the next cycle resumes from that checkpoint once the maintainer has replied on the issue. Second, a product-code wave carries one issue, where documentation, tooling and `openspec/` waves still follow the conflict graph up to three. `docs/specs/` requirements, `docs/specs/00-prd.mdx` and `design/prototype/` remain outside its scope; a product-code issue that changes a screen reaches Ready only through the Ready gate above, which is passed before the card moves (by the comparison note or by the maintainer's approval of the gap artifact), not inside a run.
+- **Dispatch.** The `issue-dispatch` skill (`.claude/skills/issue-dispatch/SKILL.md`) works the Ready column without asking: it claims cards the same way as above, gives each issue its own worktree and branch, and merges. A documentation, tooling or `openspec/` issue gets one lead; a product-code issue has no lead, because the main session dispatches the SDD roles in turn. A card in Ready is the maintainer's standing authorization for that issue to be merged, provided that every CI check has passed and that a reviewer who did not write the change has passed it. The reviewer runs on a different model family from the author: Codex reviews a Claude-authored change, and the Claude `code-reviewer` reviews a Codex-authored change. The review result is left on the PR as a comment or review; the main session then merges it and moves the card to Done. The skill dispatches documentation, tooling, `openspec/` and product-code issues. A product-code issue runs the whole `label-suite-sdd` workflow, and two things about it differ from the rest. First, a `clarification.md` with no Q item runs through to the merge, while one that has Q items stops: the questions and a suggested answer for each are posted as a checkpoint comment, the card stays In Progress, dispatch moves to another issue, and the next cycle resumes from that checkpoint once the maintainer has replied on the issue. Second, a product-code wave carries one issue, where documentation, tooling and `openspec/` waves still follow the conflict graph up to three. `docs/specs/` requirements, `docs/specs/00-prd.mdx` and `design/prototype/` remain outside its scope; a product-code issue that changes a screen reaches Ready only through the Ready gate above, which is passed before the card moves (by the comparison note or by the maintainer's approval of the gap artifact), not inside a run.
+
+### Checkpoint comments
+
+Any agent on either platform must use this exact format for issue-dispatch checkpoint comments, and this block is its single source. The block is a verbatim literal, so its Chinese text is exempt from the English-only rule. The clarification-Q checkpoint variant is defined in `.claude/skills/issue-dispatch/SKILL.md`.
+
+```markdown
+<!-- issue-dispatch checkpoint -->
+### 🤖 issue-dispatch 檢查點：<階段>
+
+- **已完成**：…
+- **已驗證**：<指令 + 結果>
+- **剩下**：…
+- **分支 · worktree**：`docs/…` · `.claude/worktrees/issue-N-…`
+- **PR**：#…（或「未開」）
+```
 
 ## SDD Workflow
 
@@ -79,7 +94,7 @@ Every change follows the `label-suite-sdd` schema: nine planning and implementat
 | Apply | acceptance | `acceptance-verifier` |
 | Archive | sync the main specs, move the change, and update spec delivery progress | `ops` |
 
-Each role is defined in `.claude/agents/<role>.md`. The main agent dispatches; it does not write planning artifacts itself, with `clarification.md` the one exception, and it does not change project code.
+Each role is defined in `.claude/agents/<role>.md`. On a platform with subagents, the main agent dispatches; it does not write planning artifacts itself, with `clarification.md` the one exception, and it does not change project code. On a platform without a subagent mechanism, such as Codex, the single agent plays the roles in turn instead of dispatching: before each stage it reads `.claude/agents/<role>.md` and writes only what that role allows. It never plays `code-reviewer` for its own change; that review goes to a reviewer on a different model family, as the Dispatch bullet requires.
 
 **The SDD roles share one issue and one branch.** They all serve a single change and are dispatched in the order the schema enforces; only `system-design` and `ui-design` run at the same time, and they write different files. Do not give an SDD role its own worktree or its own issue. The separate-worktree, one-issue-each rule that `CLAUDE.md` states for parallel subagents is about splitting unrelated issues across agents, and does not apply here.
 
