@@ -330,20 +330,20 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `account_avatar_reclaim_candidate` — 已解除引用的頭像回收候選
 
-一列只代表一個本人私有頭像物件已經失去目前業務引用，等待保留期限結束後由維護工作重新核對並回收。這張表不把檔案路徑當成業務資料，只保存 `profile-avatar` 用途下的伺服器核發物件鍵；使用者不能讀取或操作候選列。
+一列只代表一個本人私有頭像物件已經失去目前業務引用，等待解除引用滿 24 小時後由每日維護工作重新核對並回收。這張表不把檔案路徑當成業務資料，只保存 `profile-avatar` 用途下的伺服器核發物件鍵；使用者不能讀取或操作候選列。
 
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `user_id` | 私有頭像所屬帳號 | `uuid` | NOT NULL | **複合 PK 之一**；**FK → `users.id`，CASCADE** | `account-profile`：本人頭像只屬於登入者自己的帳號 |
 | `object_key` | 私有儲存核發的頭像物件鍵，不是檔案路徑 | `char(65)` | NOT NULL | **複合 PK 之一** | `upload-storage`：業務參照只保存同範圍的不透明物件鍵 |
-| `detached_at` | 已確認不再是現用頭像的時間；掃描發現的既有孤兒檔則是首次確認時間 | `timestamptz` | 系統寫入 | — | `account-profile`：提交成功才改變現用頭像；`upload-storage`：提交結果不明時先保留 |
-| `eligible_at` | 最早允許實體刪除的時間 | `timestamptz` | 系統寫入 | 索引；**CHECK** `eligible_at >= detached_at` | 保留期限待本 change 的需求釐清；欄位先保存算出的絕對時刻，兩種資料庫共用同一判準 |
+| `detached_at` | 本人頭像儲存交易已確認物件不再是現用頭像的時間 | `timestamptz` | 系統寫入 | — | `account-profile`：提交成功才改變現用頭像；`upload-storage`：提交結果不明時先保留 |
+| `eligible_at` | 最早允許實體刪除的時間，固定等於 `detached_at` 加 24 小時 | `timestamptz` | 系統寫入 | 索引；**CHECK** `eligible_at >= detached_at` | `account-profile`：解除引用滿 24 小時後才可回收；兩種資料庫共用同一絕對時刻判準 |
 
 | | |
 | :--- | :--- |
-| **寫入者** | 本人頭像替換或移除的業務交易在確認舊參照解除時寫入；若納入既有孤兒檔掃描，維護工作在確認物件未被任何現用頭像引用後寫入 |
+| **寫入者** | 只有本人頭像替換或移除的儲存交易，在同一筆交易確認舊參照解除時寫入；每日工作不建立候選，本次也不掃描既有孤兒檔 |
 | **讀取權限** | 只有 `account` 模組的回收 service 與 repository；沒有使用者端點 |
-| **不可變** | 四欄都不可更新；同一個物件重新成為現用頭像時刪除候選，之後再次解除引用時建立新列並重新起算期限 |
+| **不可變** | `user_id`、`object_key` 不可更新；同一物件再次解除引用時，以原子 upsert 將 `detached_at` 與 `eligible_at` 各自保留新舊值較晚者，期限只能往後、不能提早 |
 | **保留** | 維護工作先重新核對該帳號目前的 `avatar_url`；物件仍被引用時只刪候選，不刪檔。物件已刪除或安全刪除成功後才刪候選；失敗時保留到下次重試 |
 
 ### `user_deletion_request` — 刪除請求紀錄
@@ -1456,7 +1456,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-03 | 新增 `account_avatar_reclaim_candidate` 規劃表，以本人帳號與不透明物件鍵定址，分開保存解除引用與最早可刪除時間；回收前必須重新核對現用參照，檔案刪除成功或已不存在後才刪候選 | 表 44 → 45、欄 380 → 384、單欄 FK 42 → 43；`account` 組 9 → 10 張 | [#916](https://github.com/label-suite/label-suite/issues/916) |
+| 2026-12-03 | 新增 `account_avatar_reclaim_candidate` 規劃表，只由本人頭像儲存交易記錄解除引用，最早刪除時間固定為解除時間加 24 小時；重複解除以原子 upsert 保留較晚期限，回收前重新核對現用參照，本次不做孤兒掃描 | 表 44 → 45、欄 380 → 384、單欄 FK 42 → 43；`account` 組 9 → 10 張 | [#916](https://github.com/label-suite/label-suite/issues/916) |
 | 2026-12-01 | 依個人設定的設計校正 `account` 組（規劃，待 Alembic 落地後校正）：`users` 新增 `google_email`（顯示連結的是哪一個 Google 帳號，連結與每次 Google 登入時寫入，只有本人讀得到）；`account_notification_preference.event_key` 定長度 64，合法值由後端的設定登錄管理；`account_password_token` 的作廢時機補上第一次補設密碼，並寫明連結 Google 不作廢；在個人設定改密碼不加 `credential_version` | 欄 382 → 383、本專案新增欄位 6 → 7、單欄 FK 不變 42 | [#867](https://github.com/label-suite/label-suite/issues/867) |
 | 2026-12-01 | `users.google_email`、`account_notification_preference` 落地：Alembic revision `31d64e7c8477`，欄位、型別、可空性與限制都照本文件；新表的約束名稱為 `pk_account_notification_preference` 與 `fk_account_notification_preference_user_id_users`（CASCADE），沒有 CHECK 與其他索引，兩種資料庫相同；`downgrade` 先刪表再以原生 `DROP COLUMN` 移除欄位，SQLite 不重建 `users` | 已落地 8 張 → 9 張；`account_notification_preference` 與 `users.google_email` 的「規劃，待 Alembic 落地後校正」 | [#867](https://github.com/label-suite/label-suite/issues/867) |
 | 2026-12-01 | `account_email_change_request` 已以 Alembic revision `4b4000eee523` 落地：`user_id` 是主鍵且同一個帳號只留目前一列，`token_hash` 為 NOT NULL 且唯一，`expires_at` 有索引，`last_sent_at` 由系統寫入，用掉、取消或過期時刪列；約束與索引的名稱為 `pk_account_email_change_request`、`fk_account_email_change_request_user_id_users`（CASCADE）、`uq_account_email_change_request_token_hash` 與 `ix_account_email_change_request_expires_at`，沒有 CHECK，兩種資料庫相同，`downgrade` 只 `DROP TABLE` 而不碰 `users` | `id`（`bigint` PK）、`verified_at`、`created_at` 與 `user_id` 的部分唯一索引提案；已落地 9 張 → 10 張、欄 383 → 380、單欄 FK 不變 42 | [#868](https://github.com/label-suite/label-suite/issues/868) |

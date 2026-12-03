@@ -614,16 +614,16 @@
      "name": "detached_at",
      "type": "timestamptz",
      "required": "system",
-     "note": "已確認不再是現用頭像的時間；掃描發現的既有孤兒檔則是首次確認時間。來源：account-profile、upload-storage"
+     "note": "本人頭像儲存交易已確認物件不再是現用頭像的時間。來源：account-profile、upload-storage"
     },
     {
      "name": "eligible_at",
      "type": "timestamptz",
      "required": "system",
-     "note": "最早允許實體刪除的時間；索引；CHECK eligible_at >= detached_at。保留期限待本 change 的需求釐清"
+     "note": "最早允許實體刪除的時間，固定等於 detached_at 加 24 小時；索引；CHECK eligible_at >= detached_at。來源：account-profile"
     }
    ],
-   "description": "一列只代表一個本人私有頭像物件已經失去目前業務引用，等待保留期限結束後由維護工作重新核對並回收。這張表不把檔案路徑當成業務資料，只保存 `profile-avatar` 用途下的伺服器核發物件鍵；使用者不能讀取或操作候選列。\n\n**規格來源**：`account-profile` 與 `upload-storage` 的已確認契約；需求釐清尚未決定保留期限與既有孤兒檔掃描範圍。"
+   "description": "一列只代表一個本人私有頭像物件已經失去目前業務引用，等待解除引用滿 24 小時後由每日維護工作重新核對並回收。只有本人頭像替換或移除的儲存交易會寫入；同一物件再次解除引用時，解除時間與最早刪除時間各自只保留較晚值。本次不掃描既有孤兒檔。這張表不把檔案路徑當成業務資料，只保存 `profile-avatar` 用途下的伺服器核發物件鍵；使用者不能讀取或操作候選列。\n\n**規格來源**：`account-profile` 與 `upload-storage` 的已確認契約。"
   },
   {
    "name": "user_deletion_request",
