@@ -1,5 +1,7 @@
 """Avatar policies validate complete containers and expose only owner-bound versions."""
 
+import struct
+import zlib
 from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
@@ -20,7 +22,7 @@ from app.modules.account.service import avatar
 from app.modules.account.service.email_change import EmailChangePolicy
 from app.modules.account.service.profile import ProfileService
 from tests.factories.accounts import add_user, reload_user
-from tests.support.avatars import JPEG, WEBP, png, png_chunk
+from tests.support.avatars import ANIMATED_WEBP, EXTENDED_WEBP, JPEG, WEBP, png, png_chunk
 
 LIMIT = 5 * 1024 * 1024
 
@@ -30,7 +32,10 @@ LIMIT = 5 * 1024 * 1024
     [
         ("photo.JPG", JPEG, "image/jpeg"),
         ("photo.jpeg", JPEG, "image/jpeg"),
+        ("marker-fill.jpeg", JPEG[:2] + b"\xff" + JPEG[2:], "image/jpeg"),
         ("avatar.webp", WEBP, "image/webp"),
+        ("alpha.webp", EXTENDED_WEBP, "image/webp"),
+        ("animation.webp", ANIMATED_WEBP, "image/webp"),
         ("wide.PNG", png(32768), "image/png"),
         ("limit.png", png(size=LIMIT), "image/png"),
     ],
@@ -54,6 +59,12 @@ def test_recognized_original_is_readable_only_under_its_own_reference(
         assert source.read() == content
 
 
+def webp_with_chunk(kind: bytes, data: bytes) -> bytes:
+    """Build a RIFF container with correct outer lengths around one test chunk."""
+    chunk = struct.pack("<4sI", kind, len(data)) + data + bytes(len(data) % 2)
+    return b"RIFF" + struct.pack("<I", 4 + len(chunk)) + b"WEBP" + chunk
+
+
 @pytest.mark.parametrize(
     ("filename", "content"),
     [
@@ -65,6 +76,24 @@ def test_recognized_original_is_readable_only_under_its_own_reference(
         ("truncated.jpeg", JPEG[:-4]),
         ("truncated.webp", WEBP[:-2]),
         ("truncated.png", png()[:-1]),
+        ("missing-end.png", png()[:-12]),
+        ("partial-next-chunk.png", png()[:-12] + b"\x00\x00"),
+        ("short-header.png", png()[:20]),
+        (
+            "extra-zlib-data.png",
+            png()[:33] + png_chunk(b"IDAT", zlib.compress(b"\x00\xff") + b"x") + png()[-12:],
+        ),
+        ("short-segment.jpg", b"\xff\xd8\xff\xe0\x00\x01"),
+        ("incomplete-segment.jpg", JPEG[:12]),
+        ("unexpected-restart.jpg", b"\xff\xd8\xff\xd0"),
+        ("missing-frame-components.jpg", b"\xff\xd8\xff\xc0\x00\x08\x08\x00\x01\x00\x01\x00"),
+        ("scan-without-frame.jpg", b"\xff\xd8" + JPEG[JPEG.index(b"\xff\xda") :]),
+        ("wrong-container.webp", png()),
+        ("chunk-overrun.webp", WEBP.replace(b"VP8L\x11", b"VP8L\x20", 1)),
+        ("invalid-lossless-signature.webp", WEBP.replace(b"\x2f", b"\x20", 1)),
+        ("invalid-keyframe.webp", EXTENDED_WEBP.replace(b"\x9d\x01\x2a", bytes(3), 1)),
+        ("incomplete-frame.webp", webp_with_chunk(b"ANMF", bytes(15))),
+        ("frame-without-image.webp", webp_with_chunk(b"ANMF", bytes(16) + b"ALPH" + bytes(4))),
         ("bad-data.png", png()[:33] + png_chunk(b"IDAT", b"not compressed pixels") + png()[-12:]),
         ("crc.png", png()[:-1] + b"\0"),
         ("../bad.png", png()),
