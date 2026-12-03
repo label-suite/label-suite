@@ -21,6 +21,7 @@ LINT_IMPORTS = Path(sys.executable).parent / "lint-imports"
 MAIL = "Mail only through its entry"
 OIDC = "OIDC only through its entry"
 HTTP_CLIENT = "Outbound HTTP only through its entry"
+DB_DRIVERS = "Modules do not import database drivers"
 
 INDEPENDENCE = "Modules do not import each other"
 ROUTER_PROTECTED = "Only the assembly point imports routers"

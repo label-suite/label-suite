@@ -11,6 +11,7 @@ Transactions belong to the service layer: ``get_db`` opens one session per
 request and rolls back on an exception, but never commits (backend-agent-rules B4).
 """
 
+import sqlite3
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Any
@@ -19,6 +20,7 @@ from fastapi import Request
 from sqlalchemy import DateTime, Engine, MetaData, event
 from sqlalchemy import create_engine as create_sqlalchemy_engine
 from sqlalchemy.engine import Dialect
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -40,6 +42,7 @@ __all__ = [
     "create_sessionmaker",
     "create_sync_engine",
     "get_db",
+    "is_write_conflict",
 ]
 
 NAMING_CONVENTION: dict[str, str] = {
@@ -68,6 +71,24 @@ It equals the ``sqlite3`` default and is set explicitly so the bound does not re
 journal mode is left as the file was created (no WAL), so on the Lite tier a worker write and
 an API write to the same file wait for each other up to this long.
 """
+
+
+def is_write_conflict(exc: BaseException) -> bool:
+    """Return whether a valid connection rejected a write because of concurrency.
+
+    Args:
+        exc: The exception raised while flushing or committing a transaction.
+
+    Returns:
+        ``True`` for SQLite busy or locked errors and PostgreSQL serialization,
+        deadlock or lock-unavailable errors; otherwise ``False``.
+    """
+    if not isinstance(exc, DBAPIError) or exc.connection_invalidated:
+        return False
+    code = getattr(exc.orig, "sqlite_errorcode", None)
+    if isinstance(code, int):
+        return (code & 0xFF) in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}
+    return getattr(exc.orig, "sqlstate", None) in {"40001", "40P01", "55P03"}
 
 
 class Base(DeclarativeBase):
