@@ -30,6 +30,7 @@ import type {
   EmailChangeVerificationRequest,
   ErrorResponse,
   GetCurrentProfileAvatarParams,
+  GetCurrentProfileHeaders,
   GoogleAuthorizationDataResponse,
   GoogleLinkAuthorizationRequest,
   GoogleLinkRequest,
@@ -54,7 +55,9 @@ import type {
   RegistrationRequest,
   RegistrationVerificationRequest,
   SessionDataResponse,
-  UpdateCurrentProfileAvatarBody
+  UpdateCurrentProfileAvatarBody,
+  UpdateCurrentProfileAvatarHeaders,
+  UpdateCurrentProfileHeaders
 } from './label-suite.schemas.ts';
 
 import { apiFetch } from '../mutator.ts';
@@ -265,13 +268,14 @@ export const useUpdateCurrentPassword = <TError = ErrorType<ErrorResponse>,
  * @summary Get Current Profile
  */
 export const getCurrentProfile = (
-
+    headers?: GetCurrentProfileHeaders,
  options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
 ) => {
 
 
       return apiFetch<ProfileDataResponse>(
-      {url: `/api/v1/current-profile`, method: 'GET', signal
+      {url: `/api/v1/current-profile`, method: 'GET',
+      headers, signal
     },
       options);
     }
@@ -286,7 +290,7 @@ export const getGetCurrentProfileQueryKey = () => {
     }
 
 
-export const getGetCurrentProfileQueryOptions = <TData = Awaited<ReturnType<typeof getCurrentProfile>>, TError = ErrorType<ErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getGetCurrentProfileQueryOptions = <TData = Awaited<ReturnType<typeof getCurrentProfile>>, TError = ErrorType<ErrorResponse>>(headers?: GetCurrentProfileHeaders, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -295,7 +299,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCurrentProfile>>> = ({ signal }) => getCurrentProfile(requestOptions, signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCurrentProfile>>> = ({ signal }) => getCurrentProfile(headers, requestOptions, signal);
 
 
 
@@ -313,7 +317,7 @@ export type GetCurrentProfileQueryError = ErrorType<ErrorResponse>
  * @summary Get Current Profile
  */
 export function useGetCurrentProfile<TData = Awaited<ReturnType<typeof getCurrentProfile>>, TError = ErrorType<ErrorResponse>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>> & Pick<
+ headers: undefined |  GetCurrentProfileHeaders, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getCurrentProfile>>,
           TError,
@@ -327,7 +331,7 @@ export function useGetCurrentProfile<TData = Awaited<ReturnType<typeof getCurren
  * @summary Get Current Profile
  */
 export function useGetCurrentProfile<TData = Awaited<ReturnType<typeof getCurrentProfile>>, TError = ErrorType<ErrorResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>> & Pick<
+ headers?: GetCurrentProfileHeaders, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getCurrentProfile>>,
           TError,
@@ -341,7 +345,7 @@ export function useGetCurrentProfile<TData = Awaited<ReturnType<typeof getCurren
  * @summary Get Current Profile
  */
 export function useGetCurrentProfile<TData = Awaited<ReturnType<typeof getCurrentProfile>>, TError = ErrorType<ErrorResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ headers?: GetCurrentProfileHeaders, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -349,11 +353,11 @@ export function useGetCurrentProfile<TData = Awaited<ReturnType<typeof getCurren
  * @summary Get Current Profile
  */
 export function useGetCurrentProfile<TData = Awaited<ReturnType<typeof getCurrentProfile>>, TError = ErrorType<ErrorResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ headers?: GetCurrentProfileHeaders, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetCurrentProfileQueryOptions(options)
+  const queryOptions = getGetCurrentProfileQueryOptions(headers,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -372,13 +376,14 @@ export function useGetCurrentProfile<TData = Awaited<ReturnType<typeof getCurren
  */
 export const updateCurrentProfile = (
     profileUpdateRequest: BodyType<ProfileUpdateRequest>,
+    headers?: UpdateCurrentProfileHeaders,
  options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
 ) => {
 
 
       return apiFetch<ProfileDataResponse>(
       {url: `/api/v1/current-profile`, method: 'PATCH',
-      headers: {'Content-Type': 'application/json', },
+      headers: {'Content-Type': 'application/json', ...headers},
       data: profileUpdateRequest, signal
     },
       options);
@@ -404,9 +409,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCurrentProfile>>, UpdateCurrentProfileMutationVariables> = (props) => {
-          const {data} = props ?? {};
+          const {data,headers} = props ?? {};
 
-          return  updateCurrentProfile(data,requestOptions)
+          return  updateCurrentProfile(data,headers,requestOptions)
         }
 
 
@@ -419,7 +424,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateCurrentProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateCurrentProfile>>>
     export type UpdateCurrentProfileMutationBody = BodyType<ProfileUpdateRequest>
     export type UpdateCurrentProfileMutationError = ErrorType<ErrorResponse>
-    export type UpdateCurrentProfileMutationVariables = {data: BodyType<ProfileUpdateRequest>}
+    export type UpdateCurrentProfileMutationVariables = {data: BodyType<ProfileUpdateRequest>;headers?: UpdateCurrentProfileHeaders}
 
     /**
  * Change the caller's own name and contact info.
@@ -550,6 +555,7 @@ export function useGetCurrentProfileAvatar<TData = Awaited<ReturnType<typeof get
  */
 export const updateCurrentProfileAvatar = (
     updateCurrentProfileAvatarBody: BodyType<UpdateCurrentProfileAvatarBody>,
+    headers?: UpdateCurrentProfileAvatarHeaders,
  options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
 ) => {
 
@@ -563,7 +569,7 @@ formData.append(`name`, updateCurrentProfileAvatarBody.name);
 
       return apiFetch<ProfileDataResponse>(
       {url: `/api/v1/current-profile-avatar`, method: 'PUT',
-      headers: {'Content-Type': 'multipart/form-data', },
+      headers: {'Content-Type': 'multipart/form-data', ...headers},
        data: formData, signal
     },
       options);
@@ -589,9 +595,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCurrentProfileAvatar>>, UpdateCurrentProfileAvatarMutationVariables> = (props) => {
-          const {data} = props ?? {};
+          const {data,headers} = props ?? {};
 
-          return  updateCurrentProfileAvatar(data,requestOptions)
+          return  updateCurrentProfileAvatar(data,headers,requestOptions)
         }
 
 
@@ -604,7 +610,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateCurrentProfileAvatarMutationResult = NonNullable<Awaited<ReturnType<typeof updateCurrentProfileAvatar>>>
     export type UpdateCurrentProfileAvatarMutationBody = BodyType<UpdateCurrentProfileAvatarBody>
     export type UpdateCurrentProfileAvatarMutationError = ErrorType<ErrorResponse>
-    export type UpdateCurrentProfileAvatarMutationVariables = {data: BodyType<UpdateCurrentProfileAvatarBody>}
+    export type UpdateCurrentProfileAvatarMutationVariables = {data: BodyType<UpdateCurrentProfileAvatarBody>;headers?: UpdateCurrentProfileAvatarHeaders}
 
     /**
  * Save the caller's text fields and replace or remove the avatar in one operation.

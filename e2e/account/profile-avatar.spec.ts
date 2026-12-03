@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 import { createAccount, type TestAccount } from "../shared/accounts.ts";
 import { avatarPng } from "../shared/avatar-image.ts";
@@ -242,6 +242,20 @@ function barrier<T>() {
   return { promise, resolve, reject };
 }
 
+async function persistedProfile(request: APIRequestContext, origin: string) {
+  const result = await request.get(origin + profileApi);
+  expect(result.status()).toBe(200);
+  const body = (await result.json()) as {
+    data: { name: string; contactInfo: string; avatarUrl: string };
+  };
+  const { name, contactInfo, avatarUrl } = body.data;
+  expect(avatarUrl).toMatch(/^\/api\/v1\/current-profile-avatar\?v=[a-f0-9]{64}$/);
+  const image = await request.get(origin + avatarUrl);
+  expect(image.status()).toBe(200);
+  expect((await image.body()).equals(avatarPng(47))).toBe(true);
+  return { name, contactInfo, avatarUrl };
+}
+
 for (const method of ["PATCH", "PUT"] as const) {
   test(`a pending ${method} is cancelled when another disposable account signs in during refresh`, async ({
     page,
@@ -284,20 +298,7 @@ for (const method of ["PATCH", "PUT"] as const) {
         data: { email: b.email, password: b.passphrase },
       });
       expect(login.status()).toBe(201);
-      const current = async () => {
-        const result = await context.request.get(origin + profileApi);
-        expect(result.status()).toBe(200);
-        const body = (await result.json()) as {
-          data: { name: string; contactInfo: string; avatarUrl: string };
-        };
-        const { name, contactInfo, avatarUrl } = body.data;
-        expect(avatarUrl).toMatch(/^\/api\/v1\/current-profile-avatar\?v=[a-f0-9]{64}$/);
-        const image = await context.request.get(origin + avatarUrl);
-        expect(image.status()).toBe(200);
-        expect((await image.body()).equals(avatarPng(47))).toBe(true);
-        return { name, contactInfo, avatarUrl };
-      };
-      const before = await current();
+      const before = await persistedProfile(context.request, origin);
       expect(before).toMatchObject({ name: b.name, contactInfo: "B contact" });
       const refresh = page.waitForResponse(
         (r) => new URL(r.url()).pathname === "/api/v1/session-refreshes",
@@ -306,12 +307,76 @@ for (const method of ["PATCH", "PUT"] as const) {
       expect((await refresh).ok()).toBe(true);
       await expect(save(page)).toBeEnabled();
       expect(writes).toBe(1);
-      expect(await current()).toEqual(before);
+      expect(await persistedProfile(context.request, origin)).toEqual(before);
       await page.reload();
       await hasImage(preview(page), 47);
       await expect(section(page).getByLabel("聯絡方式")).toHaveValue("B contact");
     } finally {
       resume.resolve();
     }
+  });
+}
+
+for (const method of ["PATCH", "PUT"] as const) {
+  test(`the first ${method} from an old form preserves the account signed in on another tab`, async ({
+    page,
+  }) => {
+    const context = page.context();
+    const profileRead = page.waitForResponse(
+      (r) => new URL(r.url()).pathname === profileApi && r.ok(),
+    );
+    const b = await signIn(page, createAccount({ name: "Second member" }));
+    const origin = new URL((await profileRead).url()).origin;
+    await section(page).getByLabel("聯絡方式").fill("B contact");
+    await savedImage(page, 47);
+    const original = await persistedProfile(context.request, origin);
+    expect(original).toMatchObject({ name: b.name, contactInfo: "B contact" });
+    await page.getByRole("banner").getByRole("button", { name: "登出", exact: true }).click();
+    await expect(page).toHaveURL(/\/account\/login$/);
+
+    await signIn(page, createAccount({ name: "Form owner" }));
+    const session = await context.request.get(origin + "/api/v1/current-session");
+    expect(session.status()).toBe(200);
+    const {
+      data: {
+        user: { id: owner },
+      },
+    } = (await session.json()) as { data: { user: { id: string } } };
+    await section(page).getByLabel("姓名").fill("Pending name");
+    await section(page).getByLabel("聯絡方式").fill("Pending contact");
+    if (method === "PUT") await choosePng(page, 23);
+    const other = await context.newPage();
+    await other.goto("/dashboard/dashboard");
+    await other.getByRole("banner").getByRole("button", { name: "登出", exact: true }).click();
+    await expect(other).toHaveURL(/\/account\/login$/);
+    await signIn(other, b);
+    await expect(section(page).getByLabel("姓名")).toHaveValue("Pending name");
+
+    // Confirm this disposable test server enforces the account precondition before exercising
+    // the form. No unbound write may leave the browser, including when the client regresses.
+    const expected = "X-Expected-Account-Id";
+    const precondition = await context.request.get(origin + profileApi, {
+      headers: { [expected]: owner },
+    });
+    expect(precondition.status()).toBe(403);
+    expect(await precondition.json()).toMatchObject({ code: "PERMISSION_DENIED" });
+    const endpoint = method === "PATCH" ? profileApi : avatarApi;
+    await page.route("**" + endpoint, async (route) => {
+      const request = route.request();
+      if (request.method() === method && (await request.headerValue(expected)) !== owner)
+        return route.fulfill({ status: 412 });
+      return route.continue();
+    });
+    const denied = page.waitForResponse(
+      (r) => r.request().method() === method && new URL(r.url()).pathname === endpoint,
+    );
+    await save(page).click();
+    const result = await denied;
+    expect(result.status()).toBe(403);
+    expect(await result.json()).toMatchObject({ code: "PERMISSION_DENIED" });
+    await expect(section(page).getByLabel("姓名")).toHaveValue(b.name);
+    await expect(section(page).getByLabel("聯絡方式")).toHaveValue(original.contactInfo);
+    await hasImage(preview(page), 47);
+    expect(await persistedProfile(context.request, origin)).toEqual(original);
   });
 }

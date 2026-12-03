@@ -61,7 +61,7 @@ classDiagram
 - API 在 multipart parser 暫存前限制此 PUT 的實際請求流為 6 MiB，含無 Content-Length 的分段傳輸；有宣告長度時可先拒絕，仍須按接收的位元組計數，超限即停止，關閉 parser 的暫存物件。限制最多一檔、三個文字欄及文字 part 大小，再以既有 schema 驗證字元數。解析與暫存不使用整包 `request.body()`。後端目前未宣告 multipart parser，實作在 `backend/` 用 `uv add python-multipart` 更新 `pyproject.toml` 與 `uv.lock`。FastAPI 匯出的 OpenAPI 須列出 multipart 欄位，讓 Orval 的 hook 可直接產生 `FormData`。
 - 核可原型以 5 × 1024 × 1024 為上限。`UploadPolicy.max_bytes=5242880`、副檔名忽略大小寫（`.jpg`、`.jpeg`、`.png`、`.webp`），實際檔案以儲存層逐段計數，空檔、截斷、檔名不安全、格式互不相符都拒絕。帳號模組的內容驗證器須依 JPG、PNG、WebP 的實際容器結構確認格式與完整結尾，例如 JPEG 段與掃描資料、PNG 區塊長度與校驗、WebP RIFF 長度與影像區塊。MIME 宣告、檔頭魔數單獨皆不足以核准。沿用 `_ValidationReader` 的契約，每次讀取至多 64 KiB；依檔案長度驗證容器，用有界緩衝區處理，不按圖片宣告的像素數配置整張畫布。政策沒有寬度、高度、長寬比、裁切或重編碼條件。用真實三種圖檔、長條圖、假內容、截斷及上限兩側的圖檔驗證。
 - 帳號內部保存正規字串 `<format>:<object_key>` 或 NULL。`format` 僅接受 `jpeg|png|webp`，鍵只由 `StoredUpload.object_key` 取得。公開網址只由 service 產生，形如 `/api/v1/current-profile-avatar?v=<64位小寫十六進位摘要>`；摘要為本人 UUID 與當前正規參照的 SHA-256（以固定分隔符串接），用途是區分版本。讀取時以 `grant.principal.user_id` 重讀 DB，核對版本後，使用 `UploadScope("profile-avatar", user_id.hex)` 及 DB 參照開啟檔案。錯誤版本、其他帳號的版本、空引用或已消失／不安全的檔案統一回 `404 NOT_FOUND`。資料庫舊值為 NULL 時回預設；無法辨識的既有表示投影為 NULL，禁止將舊字串當路徑、網址或重新導向。
-- 成功讀取以確認的 `image/jpeg`、`image/png` 或 `image/webp` 分塊回傳，附 `Cache-Control: private, no-store` 與 `X-Content-Type-Options: nosniff`。圖片屬檔案回應例外；任何讀取中斷都要關閉描述符。全站獨立登入、延續及重新開頁時，`session_data` 與 `profile_data` 會得到同一版本。只有送出時的帳號仍登入且本次操作仍有效時，才以成功回應同步寫入 profile 與 session 快取。登出／換帳號取消舊身分的讀取，隔離／清除其圖片快取與 object URL；舊帳號的延遲讀寫回應都不能寫入任何一組快取。
+- 成功讀取以確認的 `image/jpeg`、`image/png` 或 `image/webp` 分塊回傳，附 `Cache-Control: private, no-store` 與 `X-Content-Type-Options: nosniff`。圖片屬檔案回應例外；任何讀取中斷都要關閉描述符。全站獨立登入、延續及重新開頁時，`session_data` 與 `profile_data` 會得到同一版本。個人資料查詢的 key 包含取自 session 的表單所有者 ID，讀取、首次寫入及重送一律帶相同的所有者標頭。只有送出時的帳號仍登入且本次操作仍有效時，才以成功回應同步寫入 profile 與 session 快取。登出／換帳號取消舊身分的讀取，隔離／清除其圖片快取與 object URL；舊帳號的延遲讀寫回應都不能寫入任何一組快取。
 - 共用 mutator 傳送 `FormData` 時保留原始 body、刪除預填 Content-Type，交給瀏覽器產生 multipart boundary；JSON 呼叫繼續序列化。讀取由 Orval 的 `getCurrentProfileAvatar` 經同一 mutator 使用 API base、credentials、語言、AbortSignal、timeout、session refresh 與統一錯誤。僅成功且為契約指定圖片類型的 binary 回應讀成 Blob；錯誤照既有 JSON 外層處理。圖片元素顯示 Blob 的 object URL，替換、卸載或登出時撤銷。兩份 Compose 使用相同前端映像及同一 `frontend/nginx.conf`；只在精確 `/api/v1/current-profile-avatar` 路徑設定 `client_max_body_size 6m`，沿用原有代理轉送與標頭。代理整包超過 6 MiB 回 413；直接呼叫 API 也以 413 停止。整包合規但圖檔多 1 byte 由應用程式回 422。用 Lite 與正式層的 Compose 公開入口各以登入 cookie、CSRF 儲存一張有效、恰好 5 MiB 的圖，再從返回網址讀回相同位元組；專測後端 ASGI 的無 Content-Length 超限請求與 multipart 暫存清理。前端測試檢查實際 part、boundary、二進位 Blob 與 JSON 錯誤分流，以及換帳號後的延遲回應不污染兩組快取。首頁維持原有的一筆登入身分查詢（沿用既有 401 延續）；只有自訂頭像且桌面使用者區可見時，才容許外殼額外讀本人版本圖片。
 
 ### 交易與並行
@@ -219,7 +219,7 @@ sequenceDiagram
 
 ## 權限檢查點
 
-依 PRD §權限矩陣，平台成員及系統管理員（含 Seeder）皆限自己。登入與帳號狀態由 cookie session dependency 驗證，系統角色取自 DB；個人操作無任務成員條件。GET 依 `account.profile.view`，PUT/PATCH 依 `account.profile.edit` 及既有 CSRF 中介層。操作條件為目前授權者的帳號與當前已提交引用。路徑、表單、query 都不能指定 owner、帳號、storage key、外部網址或實體位置；版本僅用於比較。回應與錯誤不得夾帶儲存參照、檔名、內部路徑或圖檔內容的診斷。兩種角色均得到相同的本人資料投影。任務、資料集、標準答案與測試集辨識資訊不在這些投影或儲存範圍內。
+依 PRD §權限矩陣，平台成員及系統管理員（含 Seeder）皆限自己。登入與帳號狀態由 cookie session dependency 驗證，系統角色取自 DB；個人操作無任務成員條件。GET 依 `account.profile.view`，PUT/PATCH 依 `account.profile.edit` 及既有 CSRF 中介層。讀取個人資料、文字 PATCH 與頭像 PUT 的路由在存取個人資料或解析 multipart 前，將選用的 `X-Expected-Account-Id` UUID 與 `grant.principal.user_id` 比對。不符回既有 403，格式無效回 422，省略時維持既有行為。只有 grant 決定資源歸屬，圖片 GET 仍只依本人與已提交版本核對。路徑、表單、query 都不能指定 owner、帳號、storage key、外部網址或實體位置；版本僅用於比較。回應與錯誤不得夾帶儲存參照、檔名、內部路徑或圖檔內容的診斷。兩種角色均得到相同的本人資料投影。任務、資料集、標準答案與測試集辨識資訊不在這些投影或儲存範圍內。
 
 ## 舊頭像回收裁定
 

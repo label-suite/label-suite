@@ -642,6 +642,16 @@ export interface SessionDataResponse {
   traceId: string;
 }
 
+export type GetCurrentProfileHeaders = {
+  /** Account that opened the profile form. */
+  'X-Expected-Account-Id'?: string;
+};
+
+export type UpdateCurrentProfileHeaders = {
+  /** Account that opened the profile form. */
+  'X-Expected-Account-Id'?: string;
+};
+
 export type GetCurrentProfileAvatarParams = {
   /**
    * @minLength 64
@@ -649,6 +659,11 @@ export type GetCurrentProfileAvatarParams = {
    * @pattern ^[0-9a-f]{64}$
    */
   v: string;
+};
+
+export type UpdateCurrentProfileAvatarHeaders = {
+  /** Account that opened the profile form. */
+  'X-Expected-Account-Id'?: string;
 };
 
 export type UpdateCurrentProfileAvatarBodyAvatarAction = typeof UpdateCurrentProfileAvatarBodyAvatarAction[keyof typeof UpdateCurrentProfileAvatarBodyAvatarAction];

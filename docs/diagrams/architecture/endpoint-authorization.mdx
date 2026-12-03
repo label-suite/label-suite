@@ -40,6 +40,8 @@ updatedAt: '2026-12-01'
 
 目前 `/api/v1` 有二十五個端點：健康檢查與帳號模組的二十四個。帳號模組的 handler 在 `app/modules/account/router/` 套件：登入與帳號流程的十三個在 `auth.py`，其中只有 `getCurrentSession` 掛授權依賴，其餘十二個不檢查登入；個人設定的十一個在 `profile.py`，都掛 `require_permission`（`app/core/authz.py`），帳號一律取自 `grant.principal`，路徑與 body 都沒有帳號識別碼。寫入的端點除了 `createRegistration`、`createPasswordResetRequest` 與個人設定的八個寫入端點之外都在 CSRF 放行清單（`app/core/csrf.py` 的 `CSRF_EXEMPT_OPERATIONS`，共八條：`createSession`、`createSessionRefresh`、`createGoogleSession`、`createRegistrationVerification`、`createPasswordLinkCheck`、`createPasswordLinkRedemption`、`createEmailChangeVerification`、`deleteCurrentSession`）；不在清單的寫入端點照預設，帶著 access cookie 時要過 CSRF 驗證。
 
+個人資料讀取（`getCurrentProfile`）、文字更新（`updateCurrentProfile`）及含頭像的儲存（`updateCurrentProfileAvatar`）接受選用的 UUID 標頭 `X-Expected-Account-Id`。路由用它核對已授權的本人，帳號不符時於讀取個人資料或解析 multipart 前回 `403 PERMISSION_DENIED`。資源一律取自 `grant.principal`，省略標頭仍適用各列既有權限。讀取圖片以目前帳號與版本核對。
+
 | `operationId` | Method 與路徑 | 系統角色 | 任務成員身分 | PRD 權限矩陣 | 遮蔽的欄位（含答案） | 出處 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | [`getHealth`](/view/diagrams/architecture/api.openapi#op/getHealth) | `GET /api/v1/health` | 不檢查；未登入也可呼叫 | 不檢查 | 無對應的格：矩陣外刻意公開的端點 | 無；回應只有 `status` 與 `database`，不讀任務、資料集或答案 | `app/modules/health/router.py` 的 `get_health` 沒有任何認證或授權依賴；`openspec/specs/health-check/` 的「健康檢查刻意公開」 |
@@ -101,6 +103,7 @@ updatedAt: '2026-12-01'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-03 | 個人資料表單的三個操作接受選用帳號標頭，在授權後核對表單所有者 | — | [#866](https://github.com/label-suite/label-suite/issues/866) |
 | 2026-12-02 | 新增本人頭像的讀與儲存，個人設定與五個登入狀態回應列出版本化圖片網址 | 個人設定與登入狀態的欄位清單 | [#866](https://github.com/label-suite/label-suite/issues/866) |
 | 2026-12-01 | 新增個人設定的七個端點（`getCurrentProfile`、`updateCurrentProfile`、`updateCurrentPassword`、`getNotificationPreferences`、`updateNotificationPreferences`、`createGoogleLinkAuthorization`、`createGoogleLink`），都掛 `require_permission`、對到「01 帳號」的 `R (o)` 或 `E (o)`，帳號只取自 `grant.principal`，沒有超出 PRD 權限矩陣；五個寫入端點不進 CSRF 放行清單；帳號模組的 handler 改放 `router/` 套件（已落地並依實作校正；[§端點](#端點)、[§已知限制](#已知限制)） | 已知限制的「目前沒有任何端點掛它」 | [#867](https://github.com/label-suite/label-suite/issues/867) |
 | 2026-12-01 | `updateCurrentPassword` 與 `createGoogleLinkAuthorization` 加附加條件：帳號有本地密碼時要正確的現有密碼，且這一段登入狀態的現有密碼嘗試次數未滿；系統角色與 PRD 格不變，沒有超出 PRD 權限矩陣（已落地並依實作校正；[§端點](#端點)） | — | [#867](https://github.com/label-suite/label-suite/issues/867) |

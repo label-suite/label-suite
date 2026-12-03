@@ -317,6 +317,30 @@ def test_account_operations_keep_paths_ids_and_response_models(
             }
 
 
+def test_only_profile_form_operations_accept_the_optional_expected_account(
+    exported_contract: dict[str, Any],
+) -> None:
+    operations = set()
+    for path in exported_contract["paths"].values():
+        for operation in path.values():
+            for parameter in operation.get("parameters", []):
+                if parameter["name"] == "X-Expected-Account-Id":
+                    assert (parameter["in"], parameter["required"]) == ("header", False)
+                    assert (parameter["schema"]["type"], parameter["schema"]["format"]) == (
+                        "string",
+                        "uuid",
+                    )
+                    operations.add(operation["operationId"])
+    assert operations == {"getCurrentProfile", "updateCurrentProfile", "updateCurrentProfileAvatar"}
+
+
+def test_current_profile_documents_its_cache_control_header(
+    exported_contract: dict[str, Any],
+) -> None:
+    response = exported_contract["paths"]["/api/v1/current-profile"]["get"]["responses"]["200"]
+    assert response["headers"]["Cache-Control"]["schema"] == {"type": "string"}
+
+
 def test_export_limits_profile_and_session_to_required_caller_fields(
     exported_contract: dict[str, Any],
 ) -> None:

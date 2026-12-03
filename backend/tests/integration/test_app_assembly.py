@@ -206,7 +206,7 @@ def _preflight_headers() -> dict[str, str]:
     return {
         "Origin": ALLOWED_ORIGIN,
         "Access-Control-Request-Method": "GET",
-        "Access-Control-Request-Headers": "accept-language,x-correlation-id",
+        "Access-Control-Request-Headers": "accept-language,x-correlation-id,x-expected-account-id",
     }
 
 
@@ -225,7 +225,8 @@ async def test_preflight_lists_methods_and_headers_explicitly(client: httpx.Asyn
         h.strip().lower() for h in response.headers["Access-Control-Allow-Headers"].split(",")
     }
     assert methods == ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
-    assert {"accept-language", "x-correlation-id"} <= allowed
+    assert response.status_code == 200
+    assert {"accept-language", "x-correlation-id", "x-expected-account-id"} <= allowed
     assert "*" not in allowed
 
 

@@ -31,6 +31,12 @@ JSON 成功依 `ApiResponse` 回 `success`、`code="OK"`、`message="Success"`�
 
 個人設定讀寫從 httpOnly access cookie 驗證登入及啟用狀態，再以 DB 系統角色、平台層權限矩陣及 `grant.principal.user_id` 判定。平台成員、系統管理員與 Seeder 管理員的回應欄位相同，皆無任務身分條件。寫入沿用 access cookie、CSRF cookie 與 `X-CSRF-Token`；僅簽章／CSRF 無效可在進入操作之前被拒。profile GET/PUT/PATCH 都不接受目標帳號、角色、檔案路徑或儲存鍵。所有 profile 與 session 操作均無任務、答案、測試集或其辨識資訊。
 
+### 個人資料表單的帳號標頭
+
+`getCurrentProfile`、`updateCurrentProfile`、`updateCurrentProfileAvatar` 各在 OpenAPI 宣告 `X-Expected-Account-Id`（`in: header`、`required: false`、`type: string`、`format: uuid`）。省略時沿用 cookie 與既有權限。若有提供，通過登入與權限判定後，只與已驗證的 `grant.principal.user_id` 比對。相符才可讀寫個人資料或開始解析 multipart；不符即回 `403 PERMISSION_DENIED`，UUID 格式無效回標準 `422 VALIDATION_FAILED`（`errors[].location="header"`）。資源帳號一律取自 grant。上述錯誤沿用 A8，不回帳號值。圖片 GET 以本人與版本核對，不使用這項標頭。
+
+瀏覽器須從已驗證的 `SessionData.user.id` 取得表單所有者，個人資料查詢、首次寫入與每次重送都使用同一個所有者值。個人資料 query key 包含所有者 ID。Orval 的 `output.headers` 產生上述三個操作的標頭型別，由 A6 單一 mutator 原樣傳送；重送時沿用原請求標頭。CORS 在既有允許標頭清單只加 `X-Expected-Account-Id`，沿用原本的 origins 與 credentials 設定。
+
 ### 個人設定的回應
 
 | 欄位                          | JSON 型別 | nullable | 說明                                                                                                         |
@@ -63,7 +69,7 @@ JSON 成功依 `ApiResponse` 回 `success`、`code="OK"`、`message="Success"`�
 
 網址範例為 `/api/v1/current-profile-avatar?v=6d17d357ebf027fc4527274bab6993b1fdd43f18de210e9e6eb56eaecd4a4365`，必須視為不透明的 API 相對位置。持有網址仍須通過本人的當次讀取授權與版本核對。替換成功發新網址；移除成功後兩種投影都回 null，舊網址立即無法繼續取圖。依 2026-12-02 的 Q1 裁定，已解除引用的圖片暫留私有儲存，後續由獨立工作安全回收。[#916](https://github.com/label-suite/label-suite/issues/916)
 
-送出儲存時記住當下登入身分。只有同一帳號仍登入且此次操作仍有效時，才以成功回應更新 profile 快取與 session 快取的 `user.name`、`user.avatarUrl`，保留 `id/email/role`，之後重新驗證 session。登出或換帳號即取消舊身分的讀取，隔離／清除其圖片快取、預覽與 object URL；若讀取或寫入已送出，忽略遲到的結果，兩個快取都不寫。逾時、取消、格式不合、衝突或故障時，仍在同一身分的表單保留草稿，側欄維持最近一次確認的結果。
+個人資料查詢從發起時即依表單所有者區隔；送出儲存使用相同所有者。只有同一帳號仍登入且此次操作仍有效時，才以成功回應更新 profile 快取與 session 快取的 `user.name`、`user.avatarUrl`，保留 `id/email/role`，之後重新驗證 session。登出或換帳號即取消舊身分的讀取，隔離／清除其個人資料及圖片快取、預覽與 object URL；若讀取或寫入已送出，忽略遲到的結果，兩個快取都不寫。逾時、取消、格式不合、衝突或故障時，仍在同一身分的表單保留草稿，側欄維持最近一次確認的結果。
 
 圖片依目前帳號與已儲存版本建立 query key。畫面以 Orval 的 `getCurrentProfileAvatar` 讀取版本，所有 I/O 經單一 `apiFetch` mutator。mutator 使用設定的 API base、`credentials: include`、`Accept-Language`、呼叫者的 AbortSignal、既有 timeout、必要時的 session refresh 及統一的 `ApiError`；GET 不加寫入用 CSRF header。僅當操作宣告 binary、回應成功且 Content-Type 為契約中的圖片格式時回 `Blob`，錯誤仍依狀態解析 JSON 錯誤及 correlation ID。元件把 Blob 轉成 object URL 交給圖片元素；切換圖片、卸載及登出時撤銷對應的 object URL。
 
@@ -79,20 +85,20 @@ JSON 成功依 `ApiResponse` 回 `success`、`code="OK"`、`message="Success"`�
 | form   | `avatar`       | binary      | `replace` 時必填        | `remove` 時不得附檔；JPG（.jpg/.jpeg）、PNG、WebP，最多 5,242,880 bytes（含）。驗證檔名及實際內容與格式，忽略用戶端宣告的 MIME 作為信任依據。 |
 | header | `X-CSRF-Token` | string      | 帶 access cookie 時必填 | 沿用既有登入狀態與 CSRF 驗證。                                                                                                                |
 
-Orval 的寫入操作透過相同 mutator 傳遞原生 `FormData` 與既有 CSRF header，由瀏覽器填寫 multipart boundary；文字 PATCH 仍序列化 JSON。
+本操作接受「個人資料表單的帳號標頭」，先核對再解析 multipart。Orval 的寫入操作透過相同 mutator 傳遞原生 `FormData` 與既有 CSRF header，由瀏覽器填寫 multipart boundary；文字 PATCH 仍序列化 JSON。
 
 例如四個 part 為 `name=王小明`、`contactInfo=`、`avatarAction=replace` 與 `avatar` 的 JPG 檔案位元組；移除時只送前三個文字 part 並改為 `avatarAction=remove`。未知或重複 part、以文字假冒檔案、相反的檔案／動作組合皆拒絕。整份請求上限為 6,291,456 bytes（含），適用於有或沒有 Content-Length 的傳輸。圖片沒有像素尺寸或長寬比門檻。
 
 **成功與遮蔽。** 回 200，`data` 依「個人設定的回應」。檔案、姓名與聯絡方式同一次提交。移除原已為 null 的頭像仍可儲存，回 null。兩角色只得到本人投影，測試集內容無。
 
-| HTTP / code                             | 觸發條件與前端處理                                                                                                                                                                                                                                  |
-| :-------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 401 `AUTH_REQUIRED`                     | 目前無可用登入身分，或授權後帳號已不存在。                                                                                                                                                                                                          |
-| 403 `CSRF_FAILED` / `PERMISSION_DENIED` | 寫入 CSRF 驗證失敗／本人系統角色的編輯格關閉。                                                                                                                                                                                                      |
-| 409 `ACCOUNT_UPDATE_CONFLICT`           | DB 明確拒絕未寫入的並行更新，任何欄位均未變更；依 Q9/Q40 顯示可重試提示。                                                                                                                                                                           |
-| 413 `ACCOUNT_AVATAR_REQUEST_TOO_LARGE`  | 直接到達 API 的整份 multipart 超過 6 MiB。nginx 若在轉交 API 前先回 413，屬代理錯誤，前端不得依賴代理有 JSON 或 `traceId`。                                                                                                                         |
-| 422 `VALIDATION_FAILED`                 | 必填、欄位限制、動作／檔案組合、未知或重複 part、無法解析的 multipart、檔名或實際圖片不合法、圖檔超過 5 MiB。欄位錯誤指向表單使用的 camelCase 名稱；圖片內容或大小對應 `errors[].location="body"`、`field="avatar"`，讓畫面沿用核可的檔案限制文案。 |
-| 500 `INTERNAL_ERROR`                    | 私有儲存故障、提交結果不明或非預期操作失敗；不向前端推定已回復，保留既有可重試提示。                                                                                                                                                                |
+| HTTP / code                             | 觸發條件與前端處理                                                                                                                                                                                                                                                          |
+| :-------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 401 `AUTH_REQUIRED`                     | 目前無可用登入身分，或授權後帳號已不存在。                                                                                                                                                                                                                                  |
+| 403 `CSRF_FAILED` / `PERMISSION_DENIED` | 寫入 CSRF 驗證失敗／本人系統角色的編輯格關閉或預期帳號不符。                                                                                                                                                                                                                |
+| 409 `ACCOUNT_UPDATE_CONFLICT`           | DB 明確拒絕未寫入的並行更新，任何欄位均未變更；依 Q9/Q40 顯示可重試提示。                                                                                                                                                                                                   |
+| 413 `ACCOUNT_AVATAR_REQUEST_TOO_LARGE`  | 直接到達 API 的整份 multipart 超過 6 MiB。nginx 若在轉交 API 前先回 413，屬代理錯誤，前端不得依賴代理有 JSON 或 `traceId`。                                                                                                                                                 |
+| 422 `VALIDATION_FAILED`                 | 預期帳號 UUID 格式錯誤、必填、欄位限制、動作／檔案組合、未知或重複 part、無法解析的 multipart、檔名或實際圖片不合法、圖檔超過 5 MiB。欄位錯誤指向表單使用的 camelCase 名稱；圖片內容或大小對應 `errors[].location="body"`、`field="avatar"`，讓畫面沿用核可的檔案限制文案。 |
+| 500 `INTERNAL_ERROR`                    | 私有儲存故障、提交結果不明或非預期操作失敗；不向前端推定已回復，保留既有可重試提示。                                                                                                                                                                                        |
 
 ## getCurrentProfileAvatar
 
@@ -110,11 +116,11 @@ Orval 的寫入操作透過相同 mutator 傳遞原生 `FormData` 與既有 CSRF
 
 ## getCurrentProfile
 
-**GET `/api/v1/current-profile`，account**。本人，`account.profile.view`。無 path/query 參數或 body。成功為 200 的九欄 `ProfileData`，遮蔽與測試集隔離依「個人設定的回應」。無登入為 `401 AUTH_REQUIRED`、矩陣拒絕為 `403 PERMISSION_DENIED`。沒有自訂頭像仍是 200、`avatarUrl=null`。
+**GET `/api/v1/current-profile`，account**。本人，`account.profile.view`。無 path/query 參數或 body。選用帳號標頭及其 403、422 行為依「個人資料表單的帳號標頭」。成功為 200 的九欄 `ProfileData`，一律送出 `Cache-Control: private, no-store`。遮蔽與測試集隔離依「個人設定的回應」。無登入為 `401 AUTH_REQUIRED`、矩陣拒絕為 `403 PERMISSION_DENIED`。沒有自訂頭像仍是 200、`avatarUrl=null`。
 
 ## updateCurrentProfile
 
-**PATCH `/api/v1/current-profile`，account**。本人，`account.profile.edit`。無 path/query 參數。沿用 `application/json`、CSRF 與嚴格 `ProfileUpdateRequest`，必填且僅收 `name`、`contactInfo`，驗證同 PUT。範例 `{"name":"王小明","contactInfo":""}`；省略頭像的老客戶端保留原圖。傳 `avatarUrl`、`avatarAction` 或其他未定義 keys 為 422。
+**PATCH `/api/v1/current-profile`，account**。本人，`account.profile.edit`。無 path/query 參數。選用帳號標頭及其 403、422 行為依「個人資料表單的帳號標頭」。沿用 `application/json`、CSRF 與嚴格 `ProfileUpdateRequest`，必填且僅收 `name`、`contactInfo`，驗證同 PUT。範例 `{"name":"王小明","contactInfo":""}`；省略頭像的老客戶端保留原圖。傳 `avatarUrl`、`avatarAction` 或其他未定義 keys 為 422。
 
 成功為 200 的九欄 `ProfileData`，遮蔽與測試集隔離依「個人設定的回應」。沿用 `401 AUTH_REQUIRED`、`403 CSRF_FAILED/PERMISSION_DENIED`、`422 VALIDATION_FAILED`；若共用更新流程遇到明確未提交的並行衝突，回 `409 ACCOUNT_UPDATE_CONFLICT`。
 
@@ -145,3 +151,5 @@ Orval 的寫入操作透過相同 mutator 傳遞原生 `FormData` 與既有 CSRF
 | 註冊驗證          | `self-registration` 的建立、驗證成功與資料隔離白名單限定同四欄。               | 驗證成功只多第五欄 null；註冊受理時的 202 資料、信件與錯誤外層均不帶頭像。                                                                                                                    |
 
 實作時比對兩份 OpenAPI 匯出與 Orval 產物、新舊路徑及原 operationId 的快照；雙角色檢查 profile/session 白名單，兩個帳號交換版本網址與同一帳號替換後的舊網址均回相同 404。
+
+契約測試逐一涵蓋三個操作：省略標頭沿用原有本人呼叫；相符 UUID 通過既有授權；不同 UUID 回 403 且無資料異動，無效 UUID 回 422。以服務與 multipart parser 的測試替身確認帳號不符時均未呼叫。瀏覽器測試檢查初讀、初次寫入與重送均保留表單所有者、換帳號後遲到的結果不會進入新帳號的個人資料或 session 快取。

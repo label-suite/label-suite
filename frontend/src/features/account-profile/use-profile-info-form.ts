@@ -3,9 +3,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type SubmitEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isApiError, isAuthError } from "@/api/api-error";
+import { isApiError } from "@/api/api-error";
 import {
-  getGetCurrentProfileQueryKey,
   getGetCurrentSessionQueryKey,
   updateCurrentProfile,
   updateCurrentProfileAvatar,
@@ -13,6 +12,7 @@ import {
 import type { ProfileData, ProfileUpdateRequest } from "@/api/generated/label-suite.schemas";
 
 import type { AccountName, Notify } from "./notice";
+import { profileQueryKey, shouldRecheckProfileSession } from "./profile-query";
 import { checkProfileInfo, type ProfileInfoErrors } from "./profile-info-rules";
 
 /** What the section draws and wires up. */
@@ -48,17 +48,24 @@ export interface ProfileInfoForm {
 }
 
 interface ProfileWrite {
+  owner: string;
   fields: ProfileUpdateRequest;
   avatar: File | null | undefined;
   signal: AbortSignal;
 }
 
-function saveProfile({ fields, avatar, signal }: ProfileWrite) {
-  if (avatar === undefined) return updateCurrentProfile(fields, undefined, signal);
+function isCurrentProfileWrite({ owner, signal }: ProfileWrite, account: AccountName) {
+  return owner === account.id && !signal.aborted && account.isCurrent();
+}
+
+function saveProfile({ owner, fields, avatar, signal }: ProfileWrite) {
+  const headers = { "X-Expected-Account-Id": owner };
+  if (avatar === undefined) return updateCurrentProfile(fields, headers, undefined, signal);
   return updateCurrentProfileAvatar(
     avatar === null
       ? { ...fields, avatarAction: "remove" }
       : { ...fields, avatarAction: "replace", avatar },
+    headers,
     undefined,
     signal,
   );
@@ -141,18 +148,29 @@ export function useProfileInfoForm(
 ): ProfileInfoForm {
   const { t } = useTranslation("profile");
   const queryClient = useQueryClient();
-  const mutation = useMutation({ mutationFn: saveProfile });
   const draft = useAvatarDraft();
   const fields = useProfileFields(profile);
   const { name, contact } = fields;
   const [unavailable, setUnavailable] = useState(false);
   const sending = useRef<AbortController | null>(null);
-  useEffect(
-    () => () => {
-      sending.current?.abort();
+  const mutation = useMutation({
+    mutationFn: saveProfile,
+    onSuccess: async (result, write) => {
+      if (!isCurrentProfileWrite(write, account)) return;
+      const queryKey = profileQueryKey(write.owner);
+      // An in-flight read can still hold the profile from before this save.
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      if (!isCurrentProfileWrite(write, account)) return;
+      queryClient.setQueryData(queryKey, result);
+      account.updateSession(result.data);
+      void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
+      fields.setName(result.data.name);
+      fields.setContact(result.data.contactInfo);
+      draft.setAvatar(undefined);
+      notify({ variant: "success", message: t("info.saved") });
     },
-    [],
-  );
+  });
+  useEffect(() => () => sending.current?.abort(), []);
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (sending.current || draft.invalidAvatar || !account.isCurrent()) return;
@@ -162,21 +180,12 @@ export function useProfileInfoForm(
     setUnavailable(false);
     mutation.mutate(
       {
+        owner: account.id,
         fields: { name: name.trim(), contactInfo: contact },
         avatar: draft.avatar,
         signal: operation.signal,
       },
       {
-        onSuccess: (result) => {
-          if (operation.signal.aborted || !account.isCurrent()) return;
-          queryClient.setQueryData(getGetCurrentProfileQueryKey(), result);
-          account.updateSession(result.data);
-          void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
-          fields.setName(result.data.name);
-          fields.setContact(result.data.contactInfo);
-          draft.setAvatar(undefined);
-          notify({ variant: "success", message: t("info.saved") });
-        },
         onError: (error) => {
           if (
             operation.signal.aborted ||
@@ -192,7 +201,7 @@ export function useProfileInfoForm(
             return;
           }
           if (applyFieldErrors(error, fields)) return;
-          if (isAuthError(error)) {
+          if (shouldRecheckProfileSession(error)) {
             void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
           }
           setUnavailable(true);

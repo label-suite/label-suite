@@ -1380,6 +1380,19 @@
       "get": {
         "description": "Return the caller's own profile; the Email is partly masked.",
         "operationId": "getCurrentProfile",
+        "parameters": [
+          {
+            "description": "Account that opened the profile form.",
+            "in": "header",
+            "name": "X-Expected-Account-Id",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "title": "X-Expected-Account-Id",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -1389,7 +1402,15 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "Personal profile data must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -1441,6 +1462,16 @@
             },
             "description": "Not Acceptable"
           },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -1460,6 +1491,19 @@
       "patch": {
         "description": "Change the caller's own name and contact info.",
         "operationId": "updateCurrentProfile",
+        "parameters": [
+          {
+            "description": "Account that opened the profile form.",
+            "in": "header",
+            "name": "X-Expected-Account-Id",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "title": "X-Expected-Account-Id",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1701,6 +1745,19 @@
       "put": {
         "description": "Save the caller's text fields and replace or remove the avatar in one operation.",
         "operationId": "updateCurrentProfileAvatar",
+        "parameters": [
+          {
+            "description": "Account that opened the profile form.",
+            "in": "header",
+            "name": "X-Expected-Account-Id",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "title": "X-Expected-Account-Id",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "multipart/form-data": {

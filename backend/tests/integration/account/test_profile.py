@@ -349,7 +349,7 @@ async def test_changing_with_the_edit_cell_off_is_refused(
 async def test_01_04_s04_profile_operations_take_no_path_or_query_parameter(
     client: httpx.AsyncClient,
 ) -> None:
-    """[01-04-S04] No profile-settings operation takes an account or session identifier."""
+    """[01-04-S04] The session chooses the account for every operation."""
     document = (await client.get("/openapi.json")).json()
     operations = {
         operation["operationId"]: operation
@@ -360,7 +360,12 @@ async def test_01_04_s04_profile_operations_take_no_path_or_query_parameter(
 
     for operation_id in PROFILE_OPERATIONS:
         operation = operations[operation_id]
-        assert operation.get("parameters", []) == [], operation_id
+        expected = (
+            [("header", "X-Expected-Account-Id")]
+            if operation_id in {"getCurrentProfile", "updateCurrentProfile"}
+            else []
+        )
+        assert [(p["in"], p["name"]) for p in operation.get("parameters", [])] == expected
         assert operation["tags"] == ["account"]
     schemas = document["components"]["schemas"]
     names = (

@@ -12,7 +12,7 @@ import { http, HttpResponse } from "msw";
 import { useState } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { getGetCurrentProfileQueryKey, useGetCurrentProfile } from "@/api/generated/label-suite";
+import { useGetCurrentProfile } from "@/api/generated/label-suite";
 import type { ProfileData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import { changeInterfaceLanguage } from "@/lib/i18n";
@@ -26,7 +26,9 @@ import {
   profileErrorResponse,
 } from "@/test/profile-fixtures";
 import { CURRENT_SESSION_URL } from "@/test/session-fixtures";
+import { SPEC_MEMBER } from "@/test/session-fixtures";
 
+import { profileQueryKey } from "./profile-query";
 import type { ProfileNotice } from "./notice";
 import { PasswordSection } from "./password-section";
 
@@ -59,7 +61,12 @@ const limited = () => profileErrorResponse("ACCOUNT_REAUTH_LIMITED", 429);
 /** The section fed by the real profile query, as on the page. */
 function FromQuery() {
   // Fresh until invalidated, so mounting does not read the profile again.
-  const profile = useGetCurrentProfile({ query: { staleTime: Number.POSITIVE_INFINITY } });
+  const profile = useGetCurrentProfile(
+    { "X-Expected-Account-Id": SPEC_MEMBER.id },
+    {
+      query: { queryKey: profileQueryKey(SPEC_MEMBER.id), staleTime: Number.POSITIVE_INFINITY },
+    },
+  );
   const [notify] = useState(() => (notice: ProfileNotice) => {
     notices.push(notice);
   });
@@ -70,7 +77,7 @@ function FromQuery() {
 /** Renders the section for a profile with or without a local password. */
 function renderSection(profile: ProfileData = SPEC_PROFILE): QueryClient {
   const client = createQueryClient();
-  client.setQueryData(getGetCurrentProfileQueryKey(), {
+  client.setQueryData(profileQueryKey(SPEC_MEMBER.id), {
     data: profile,
     meta: { traceId: "t", timestamp: "x" },
   });

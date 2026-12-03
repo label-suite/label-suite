@@ -15,13 +15,13 @@ import { useTranslation } from "react-i18next";
 import { isApiError, isAuthError } from "@/api/api-error";
 import {
   getGetCurrentProfileQueryKey,
-  getGetCurrentProfileQueryOptions,
   getGetCurrentSessionQueryKey,
   useCreateEmailChangeResend,
 } from "@/api/generated/label-suite";
 import type { PendingEmailChangeData } from "@/api/generated/label-suite.schemas";
 
 import type { Notify } from "../notice";
+import { profileQueryOptions } from "../profile-query";
 import { useResendCountdown } from "./use-resend-countdown";
 
 /** The sentence under the resend button. */
@@ -69,11 +69,13 @@ function resendFailure(error: unknown): ResendFailure {
 /**
  * Holds the resend and its cooldown.
  *
+ * @param owner The signed-in account used to refresh the profile after cooldown refusal.
  * @param pending The profile's pending change; a newer read restarts the countdown.
  * @param notify Shows the success toast.
  * @param onGone Called when the change is gone or cannot be mailed any more.
  */
 export function useEmailChangeResend(
+  owner: string | undefined,
   pending: PendingEmailChangeData | null | undefined,
   notify: Notify,
   onGone: () => void,
@@ -86,8 +88,9 @@ export function useEmailChangeResend(
   const sending = useRef(false);
 
   const rereadAndCount = async () => {
+    if (!owner) return;
     const answer = await queryClient
-      .query({ ...getGetCurrentProfileQueryOptions(), staleTime: 0 })
+      .query({ ...profileQueryOptions(owner), staleTime: 0 })
       .catch(() => null);
     countdown.start(answer?.data.pendingEmailChange?.resendAvailableInSeconds ?? 0);
   };

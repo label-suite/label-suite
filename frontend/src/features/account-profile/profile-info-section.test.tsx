@@ -12,7 +12,6 @@ import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getGetCurrentProfileQueryKey } from "@/api/generated/label-suite";
 import type { ProfileData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import { isRecord } from "@/lib/type-guards";
@@ -25,7 +24,9 @@ import {
   profileErrorBody,
   profileErrorResponse,
 } from "@/test/profile-fixtures";
+import { SPEC_MEMBER } from "@/test/session-fixtures";
 
+import { profileQueryKey } from "./profile-query";
 import type { ProfileNotice } from "./notice";
 import { ProfileInfoSection } from "./profile-info-section";
 import { useEmailChange } from "./email-change/use-email-change";
@@ -78,12 +79,12 @@ function WithEmailChange({ profile }: WithEmailChangeProps) {
   const notify = (notice: ProfileNotice) => {
     notices.push(notice);
   };
-  const emailChange = useEmailChange(profile, notify);
+  const emailChange = useEmailChange(SPEC_MEMBER.id, profile, notify);
   return (
     <ProfileInfoSection
       profile={profile}
       account={{
-        id: "member",
+        id: SPEC_MEMBER.id,
         name: profile.name,
         email: FULL_EMAIL,
         isCurrent: () => true,
@@ -98,7 +99,7 @@ function WithEmailChange({ profile }: WithEmailChangeProps) {
 /** Renders the section for `profile` with a fresh cache. */
 function renderSection(profile: ProfileData = SPEC_PROFILE): QueryClient {
   const client = createQueryClient();
-  client.setQueryData(getGetCurrentProfileQueryKey(), {
+  client.setQueryData(profileQueryKey(SPEC_MEMBER.id), {
     data: profile,
     meta: { traceId: "t", timestamp: "x" },
   });
@@ -133,6 +134,27 @@ describe("avatar drafts", () => {
   const pngFile = new File(["picture bytes"], "avatar.png", { type: "image/png" });
   const select = (file: File | null) =>
     fireEvent.change(fileInput(), { target: { files: file ? [file] : [] } });
+
+  it.each(["PATCH", "PUT"])(
+    "includes the draft owner's account on the first %s",
+    async (method) => {
+      let header: string | null = null;
+      const handler = method === "PATCH" ? http.patch : http.put;
+      server.use(
+        handler(method === "PATCH" ? CURRENT_PROFILE_URL : endpoint, ({ request }) => {
+          header = request.headers.get("X-Expected-Account-Id");
+          return HttpResponse.json(profileBody());
+        }),
+      );
+      renderSection();
+      if (method === "PUT") select(pngFile);
+      await userEvent.click(saveButton());
+      await waitFor(() => {
+        expect(notices).toHaveLength(1);
+      });
+      expect(header).toBe(SPEC_MEMBER.id);
+    },
+  );
 
   it.each(["avatar", "name", "contactInfo"])(
     "preserves the draft and identifies the server's rejected %s field",
@@ -345,7 +367,7 @@ describe("儲存姓名與聯絡方式", () => {
     expect(patches).toEqual([{ name: "王小明", contactInfo: "LINE: ming0101" }]);
     expect(contactField()).toHaveValue("LINE: ming0101");
     expect(
-      client.getQueryData<{ data: ProfileData }>(getGetCurrentProfileQueryKey())?.data.contactInfo,
+      client.getQueryData<{ data: ProfileData }>(profileQueryKey(SPEC_MEMBER.id))?.data.contactInfo,
     ).toBe("LINE: ming0101");
   });
 

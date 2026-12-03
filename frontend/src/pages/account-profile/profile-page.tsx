@@ -34,14 +34,16 @@ import {
  */
 export function ProfilePage() {
   const { t } = useTranslation("profile");
-  const state = useProfileData();
   const session = useSessionState();
+  const user = session.data?.kind === "signedIn" ? session.data.user : undefined;
+  const owner = user?.id;
+  const state = useProfileData(owner);
   const client = useQueryClient();
   const emailChange = useEmailChange(
+    owner,
     state.status === "ready" ? state.profile : undefined,
     showToast,
   );
-  const user = session.data?.kind === "signedIn" ? session.data.user : undefined;
   const key = getGetCurrentSessionQueryKey();
   const account = user && {
     ...user,

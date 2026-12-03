@@ -72,6 +72,24 @@ let router: AppRouter | undefined;
 let unmountPage: () => void = () => undefined;
 
 describe("private avatar account ownership", () => {
+  it("binds the profile read and its cache to the signed-in account", async () => {
+    let owner: string | null = null;
+    server.use(
+      http.get(CURRENT_PROFILE_URL, ({ request }) => {
+        owner = request.headers.get("X-Expected-Account-Id");
+        return HttpResponse.json(profileBody());
+      }),
+    );
+    const client = createQueryClient();
+    openAt(PROFILE_PATH, client);
+    await screen.findByDisplayValue(SPEC_PROFILE.name);
+    expect(owner).toBe(SPEC_MEMBER.id);
+    expect(client.getQueryData([...getGetCurrentProfileQueryKey(), SPEC_MEMBER.id])).toMatchObject({
+      data: SPEC_PROFILE,
+    });
+    expect(client.getQueryData(getGetCurrentProfileQueryKey())).toBeUndefined();
+  });
+
   it("shares one download but releases only the profile's URL when leaving the page", async () => {
     const avatarUrl = "/api/v1/current-profile-avatar?v=" + "a".repeat(64);
     let reads = 0;
@@ -109,6 +127,70 @@ describe("private avatar account ownership", () => {
     }
   });
 
+  it("keeps the saved avatar removal when an older profile read of the same account finishes", async () => {
+    const avatarUrl = "/api/v1/current-profile-avatar?v=" + "a".repeat(64);
+    const previous = { ...SPEC_PROFILE, avatarUrl };
+    let saved = false;
+    server.use(
+      http.get(CURRENT_SESSION_URL, () =>
+        HttpResponse.json(sessionBody({ ...SPEC_MEMBER, avatarUrl: saved ? null : avatarUrl })),
+      ),
+      profileHandler(previous),
+      http.get(
+        CURRENT_PROFILE_URL + "-avatar",
+        () => new HttpResponse(Uint8Array.of(1), { headers: { "Content-Type": "image/png" } }),
+      ),
+      http.put(CURRENT_PROFILE_URL + "-avatar", () => {
+        saved = true;
+        return HttpResponse.json(profileBody(SPEC_PROFILE));
+      }),
+    );
+    const client = createQueryClient();
+    const key = [...getGetCurrentProfileQueryKey(), SPEC_MEMBER.id];
+    const user = userEvent.setup();
+    openAt(PROFILE_PATH, client);
+    const profile = await screen.findByTestId("avatar-preview");
+    const sidebar = screen.getByRole("link", { name: "前往個人設定" });
+    await waitFor(() => {
+      expect(profile.querySelector("img")).not.toBeNull();
+      expect(sidebar.querySelector("img")).not.toBeNull();
+    });
+
+    let release = () => {};
+    const barrier = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let backgroundReadStarted = false;
+    server.use(
+      http.get(CURRENT_PROFILE_URL, async () => {
+        backgroundReadStarted = true;
+        await barrier;
+        return HttpResponse.json(profileBody(previous));
+      }),
+    );
+    const rereading = client.refetchQueries({ queryKey: key, exact: true });
+    try {
+      await waitFor(() => {
+        expect(backgroundReadStarted).toBe(true);
+      });
+      await user.click(screen.getByRole("button", { name: "移除頭像" }));
+      await user.click(screen.getByRole("button", { name: "儲存" }));
+      await screen.findByText("儲存成功");
+      await act(async () => {
+        release();
+        await rereading;
+      });
+      expect(client.getQueryData(key)).toMatchObject({ data: SPEC_PROFILE });
+      expect(client.getQueryData(getGetCurrentSessionQueryKey())).toMatchObject({
+        user: { id: SPEC_MEMBER.id, avatarUrl: null },
+      });
+      expect(profile.querySelector("img")).toBeNull();
+      expect(sidebar.querySelector("img")).toBeNull();
+    } finally {
+      release();
+    }
+  });
+
   it("reads the new account's profile when a session recheck observes a different user", async () => {
     const client = createQueryClient();
     openAt(PROFILE_PATH, client);
@@ -120,7 +202,77 @@ describe("private avatar account ownership", () => {
     });
     expect(await screen.findByDisplayValue(b.name)).toBeInTheDocument();
     expect(screen.queryByDisplayValue(SPEC_PROFILE.name)).toBeNull();
-    expect(client.getQueryData(getGetCurrentProfileQueryKey())).toMatchObject({ data: b });
+    expect(client.getQueryData([...getGetCurrentProfileQueryKey(), SAMPLE_ADMIN.id])).toMatchObject(
+      { data: b },
+    );
+  });
+
+  it("rechecks a denied profile read once and keeps a genuine permission failure on screen", async () => {
+    let sessions = 0;
+    let profiles = 0;
+    server.use(
+      http.get(CURRENT_SESSION_URL, () => {
+        sessions++;
+        return HttpResponse.json(sessionBody(SPEC_MEMBER));
+      }),
+      http.get(CURRENT_PROFILE_URL, () => {
+        profiles++;
+        return profileErrorResponse("PERMISSION_DENIED", 403);
+      }),
+    );
+    const client = createQueryClient();
+    openAt(PROFILE_PATH, client);
+    await screen.findByRole("button", { name: "重試" });
+    await waitFor(() => {
+      expect(sessions).toBe(2);
+      expect(client.isFetching()).toBe(0);
+    });
+    expect(profiles).toBe(1);
+    expect(screen.queryByRole("region", { name: "個人資料" })).toBeNull();
+  });
+
+  it("discards a delayed profile read when a different account opens the page", async () => {
+    let resume = () => {};
+    const delayed = new Promise<void>((ready) => {
+      resume = ready;
+    });
+    let started = false;
+    const next = { ...SPEC_PROFILE, name: "New account", contactInfo: "New account contact" };
+    server.use(
+      http.get(CURRENT_PROFILE_URL, async ({ request }) => {
+        if (request.headers.get("X-Expected-Account-Id") === SAMPLE_ADMIN.id) {
+          return HttpResponse.json(profileBody(next));
+        }
+        started = true;
+        await delayed;
+        return HttpResponse.json(profileBody(SPEC_PROFILE));
+      }),
+    );
+    const client = createQueryClient();
+    openAt(PROFILE_PATH, client);
+    try {
+      await waitFor(() => {
+        expect(started).toBe(true);
+      });
+      server.use(signedInHandler(SAMPLE_ADMIN));
+      await act(async () => {
+        await client.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
+      });
+      await screen.findByDisplayValue(next.name);
+      await act(async () => {
+        resume();
+        await delay(10);
+      });
+      expect(
+        client.getQueryData([...getGetCurrentProfileQueryKey(), SPEC_MEMBER.id]),
+      ).toBeUndefined();
+      expect(
+        client.getQueryData([...getGetCurrentProfileQueryKey(), SAMPLE_ADMIN.id]),
+      ).toMatchObject({ data: next });
+      expect(screen.queryByDisplayValue(SPEC_PROFILE.name)).toBeNull();
+    } finally {
+      resume();
+    }
   });
 
   it.each(["success", "failure"])(
@@ -154,11 +306,13 @@ describe("private avatar account ownership", () => {
       server.use(signedInHandler(SAMPLE_ADMIN), profileHandler(b));
       await act(async () => {
         client.setQueryData(getGetCurrentSessionQueryKey(), session);
-        client.setQueryData(getGetCurrentProfileQueryKey(), response);
+        client.setQueryData([...getGetCurrentProfileQueryKey(), SAMPLE_ADMIN.id], response);
         release();
         await delay(10);
       });
-      expect(client.getQueryData(getGetCurrentProfileQueryKey())).toEqual(response);
+      expect(client.getQueryData([...getGetCurrentProfileQueryKey(), SAMPLE_ADMIN.id])).toEqual(
+        response,
+      );
       expect(client.getQueryData(getGetCurrentSessionQueryKey())).toEqual(session);
       expect(screen.queryByText("儲存成功")).toBeNull();
       expect(screen.queryByText(UNAVAILABLE)).toBeNull();
@@ -370,7 +524,9 @@ describe("資料載入中顯示五個區塊的骨架", () => {
     try {
       openAt(PROFILE_PATH, client);
       await waitFor(() => {
-        expect(client.getQueryState(getGetCurrentProfileQueryKey())?.status).toBe("success");
+        expect(
+          client.getQueryState([...getGetCurrentProfileQueryKey(), SPEC_MEMBER.id])?.status,
+        ).toBe("success");
         expect(client.getQueryState(getGetAuthOptionsQueryKey())?.status).toBe("success");
       });
 
