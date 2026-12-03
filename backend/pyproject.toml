@@ -119,6 +119,15 @@ source_modules = ["app.modules.*.repository", "app.modules.*.models"]
 forbidden_modules = ["fastapi", "starlette"]
 allow_indirect_imports = true
 
+# Driver-specific error inspection belongs to app.core (B1, issue #922). Business
+# modules use its public helpers and never depend directly on a database driver.
+[[tool.importlinter.contracts]]
+name = "Modules do not import database drivers"
+type = "forbidden"
+source_modules = ["app.modules"]
+forbidden_modules = ["sqlite3", "aiosqlite", "asyncpg", "psycopg2"]
+allow_indirect_imports = true
+
 # Entry contracts (B12, issue #563). One contract per entry. The entry package is not
 # listed in source_modules, so it may import its own SDK while every other top-level
 # package may not (L3). allow_indirect_imports is required: without it, a package that

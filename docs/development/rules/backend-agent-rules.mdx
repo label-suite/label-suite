@@ -21,20 +21,20 @@ updatedAt: '2026-12-03'
 
 ### B1 分層與允許的 import
 
-Router 只呼叫 service，service 才碰 repository 與 model；資料層不處理 HTTP，狀態機的轉移判斷只在 service。一個業務模組一個資料夾 `app/modules/<module>/`，裡面放自己的 router、service、repository 與 schemas，見 [architecture.mdx](../architecture.mdx)。
+Router 只呼叫 service，service 才碰 repository 與 model；資料層不處理 HTTP，狀態機的轉移判斷只在 service。業務模組任何一層都不直接 import 資料庫 driver，service 需要辨識 driver 錯誤時使用 `app.core.db` 的公開 helper。一個業務模組一個資料夾 `app/modules/<module>/`，裡面放自己的 router、service、repository 與 schemas，見 [architecture.mdx](../architecture.mdx)。
 
 | | |
 | :--- | :--- |
 | **適用路徑** | `backend/app/modules/**` |
-| **禁止** | Router 直接呼叫 Repository；資料層處理 HTTP（讀 request、回 status code、丟 `HTTPException`）；狀態機的轉移判斷寫在 Router 或 Repository |
-| **正例** | `router → service → repository／model`；狀態轉移只在 service，違反時丟 `InvalidTransitionError` |
-| **例外** | 無。唯讀的健康檢查之類不碰業務資料的端點沒有資料層可碰，但健康檢查模組（`app/modules/health/`）仍是分層檢查對象，檢查照跑 |
+| **禁止** | Router 直接呼叫 Repository；資料層處理 HTTP（讀 request、回 status code、丟 `HTTPException`）；狀態機的轉移判斷寫在 Router 或 Repository；`app.modules` 直接 import `sqlite3`、`aiosqlite`、`asyncpg`、`psycopg2` |
+| **正例** | `router → service → repository／model`；狀態轉移只在 service，違反時丟 `InvalidTransitionError`；service 經 `app.core.db.is_write_conflict` 判斷 driver 寫入衝突 |
+| **例外** | `app.core` 是資料庫基礎建設邊界，可以 import driver。唯讀的健康檢查之類不碰業務資料的端點沒有資料層可碰，但健康檢查模組（`app/modules/health/`）仍是分層檢查對象，檢查照跑 |
 
 完整的轉移條件以 `docs/specs/` 與 PRD §共用狀態機 為準，不以個人 repo ADR-022 的表為準——那張表帶著個人 repo 的 FR 編號；為什麼放 service 層見 [ADR-003 的 D4](../adr/003-backend-architecture.mdx#d4-任務狀態機只放在-service-層)。
 
 :::note{title="B1 的反例與檢查方式" collapsible}
-- **反例**：Router 裡 `await repo.get(...)` 然後自己組回應；Repository 裡 `raise HTTPException(404)`
-- **檢查方式**：CI 的 `backend-sqlite` job 跑 `uv run lint-imports`，契約寫在 `backend/pyproject.toml`：`app.modules.*` 內依 router、service、repository、models、schemas 的 layers 契約；router 不得直接 import 同模組的 repository 或 models；`app.core` 不得 import `app.modules`；repository 與 models 不得 import `fastapi`、`starlette`。`backend/tests/unit/test_layer_boundaries.py` 另以違規範例驗證契約真的會失敗。取得入口與跨模組（業務模組互相 import、router 只由組裝點 import）的契約見 [B12](#b12-單一入口)，這裡不重複清單
+- **反例**：Router 裡 `await repo.get(...)` 然後自己組回應；Repository 裡 `raise HTTPException(404)`；service 直接 `import sqlite3` 判斷寫入衝突
+- **檢查方式**：CI 的 `backend-sqlite` job 跑 `uv run lint-imports`，契約寫在 `backend/pyproject.toml`：`app.modules.*` 內依 router、service、repository、models、schemas 的 layers 契約；router 不得直接 import 同模組的 repository 或 models；`app.core` 不得 import `app.modules`；repository 與 models 不得 import `fastapi`、`starlette`；`Modules do not import database drivers` 禁止 `app.modules` 直接 import 上表禁止欄的四個 driver。`backend/tests/unit/test_layer_boundaries.py` 另以違規範例驗證契約真的會失敗。取得入口與跨模組（業務模組互相 import、router 只由組裝點 import）的契約見 [B12](#b12-單一入口)，這裡不重複清單
 - **尚未檢查**：「狀態機的轉移判斷只在 service」沒有機械檢查，靠審查
 :::
 
@@ -388,6 +388,7 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-03 | B1 禁止 `app.modules` 直接 import 資料庫 driver；driver 錯誤辨識集中在 `app.core.db`，由 CI `lint-imports` 強制（[B1](#b1-分層與允許的-import)） | service 自行 import driver 並判斷 driver 錯誤 | [#922](https://github.com/label-suite/label-suite/issues/922) |
 | 2026-12-03 | 新增 B14 外部輸入的總量上限與 B15 不依賴第三方套件的私有 API，兩條都由人工／獨立審查（[B14](#b14-外部輸入的總量上限)、[B15](#b15-不依賴第三方套件的私有-api)） | 後端規範原本只要求輸入驗證，沒有規定解析與解壓縮的累計上限或第三方 API 的公開邊界 | [#921](https://github.com/label-suite/label-suite/issues/921) |
 | 2026-11-30 | B13 的檢查方式歸入人工／獨立審查（由 code-reviewer 審查，機械檢查待建置），與 B8 和 R1 的後端落點同一類；規則內容不變（[B13](#b13-可測的時鐘)） | 歸檔的 `2026-11-29-utc-clock` change 的 `clarification.md` Q6 定的字面「待建置，目前由 code-reviewer 審查」（不加機械檢查、由 code-reviewer 審查的實質不變） | [#849](https://github.com/label-suite/label-suite/issues/849) |
 | 2026-11-30 | 定時觸發的維護工作走 `default`、單支上限 300 秒、每天一次、必須冪等；每日工作對 B9 的「結果與失敗狀態寫進資料庫」例外，只留固定欄位的 log（[B9](#b9-celery-的界線)） | —（B9 原本沒有定時觸發的工作） | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler clarification Q4、T1 |

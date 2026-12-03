@@ -1,5 +1,6 @@
-"""Unit tests for the ``get_db`` request-session dependency (backend-agent-rules B4)."""
+"""Unit tests for shared database infrastructure (backend-agent-rules B1, B4)."""
 
+import sqlite3
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,9 +10,63 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.engine import Dialect
+from sqlalchemy.exc import OperationalError
 
 from app.core.config import DatabaseSettings
-from app.core.db import UtcDateTime, create_engine, get_db
+from app.core.db import UtcDateTime, create_engine, get_db, is_write_conflict
+
+
+class DriverError(Exception):
+    """Database-driver error stand-in exposing optional cross-driver fields."""
+
+    def __init__(self, *, sqlite_errorcode: int | None = None, sqlstate: str | None = None):
+        super().__init__("driver error")
+        self.sqlite_errorcode = sqlite_errorcode
+        self.sqlstate = sqlstate
+
+
+def operational_error(
+    *, sqlite_errorcode: int | None = None, sqlstate: str | None = None
+) -> OperationalError:
+    """Return a SQLAlchemy wrapper around a driver-shaped error."""
+    return OperationalError(
+        None,
+        None,
+        DriverError(sqlite_errorcode=sqlite_errorcode, sqlstate=sqlstate),
+    )
+
+
+@pytest.mark.parametrize(
+    "code",
+    [sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_BUSY | (1 << 8)],
+    ids=["busy", "locked", "extended-busy"],
+)
+def test_write_conflict_accepts_sqlite_busy_and_locked_codes(code: int) -> None:
+    assert is_write_conflict(operational_error(sqlite_errorcode=code)) is True
+
+
+@pytest.mark.parametrize("sqlstate", ["40001", "40P01", "55P03"])
+def test_write_conflict_accepts_postgresql_concurrency_states(sqlstate: str) -> None:
+    assert is_write_conflict(operational_error(sqlstate=sqlstate)) is True
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        RuntimeError("not a database error"),
+        operational_error(sqlite_errorcode=sqlite3.SQLITE_CONSTRAINT),
+        operational_error(sqlstate="23505"),
+        OperationalError(
+            None,
+            None,
+            DriverError(sqlite_errorcode=sqlite3.SQLITE_BUSY),
+            connection_invalidated=True,
+        ),
+    ],
+    ids=["not-dbapi", "sqlite-other", "postgresql-other", "invalidated-connection"],
+)
+def test_write_conflict_rejects_non_retryable_errors(error: BaseException) -> None:
+    assert is_write_conflict(error) is False
 
 
 def _request_with_session(session: Any) -> Any:

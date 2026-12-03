@@ -8,19 +8,18 @@ all (email-change system-design D11, D12); the pending change is answered as the
 Email and the seconds until a resend, never its link, hash or expiry.
 """
 
-import sqlite3
 import uuid
 from datetime import datetime
 from typing import Annotated, BinaryIO
 
 from anyio import to_thread
 from fastapi import Depends, Request
-from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import AuthenticationRequiredError
 from app.core.config import Settings
-from app.core.db import get_db
+from app.core.db import get_db, is_write_conflict
 from app.core.errors import NotFoundError
 from app.core.upload_storage import (
     UploadBatch,
@@ -206,7 +205,7 @@ class ProfileService:
             committing = True
             await self._db.commit()
         except BaseException as exc:
-            conflict = _write_conflict(exc)
+            conflict = is_write_conflict(exc)
             rejected = isinstance(exc, IntegrityError) and not exc.connection_invalidated
             if not committing or conflict or rejected:
                 await self._rollback(batch)
@@ -250,15 +249,6 @@ def _discard_batch(batch: UploadBatch) -> None:
         batch.rollback()
     except UploadStorageError:
         batch.rollback()
-
-
-def _write_conflict(exc: BaseException) -> bool:
-    if not isinstance(exc, DBAPIError) or exc.connection_invalidated:
-        return False
-    code = getattr(exc.orig, "sqlite_errorcode", None)
-    if isinstance(code, int):
-        return (code & 0xFF) in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}
-    return getattr(exc.orig, "sqlstate", None) in {"40001", "40P01", "55P03"}
 
 
 def get_profile_service(

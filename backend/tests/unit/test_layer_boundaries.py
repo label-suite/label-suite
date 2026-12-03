@@ -16,6 +16,7 @@ import pytest
 import app.modules
 from tests.unit.import_tree import (
     BACKEND_DIR,
+    DB_DRIVERS,
     HTTP_CLIENT,
     INDEPENDENCE,
     LINT_IMPORTS,
@@ -45,6 +46,7 @@ EXPECTED_CONTRACTS = {
     MAIL,
     OIDC,
     HTTP_CLIENT,
+    DB_DRIVERS,
     INDEPENDENCE,
     ROUTER_PROTECTED,
     ROUTER_MAIL,
@@ -102,6 +104,17 @@ def test_service_importing_router_reports_the_import_chain(tmp_path: Path) -> No
     result = run_lint_imports(tmp_path)
 
     assert "app.modules.health.service -> app.modules.health.router" in result.stdout
+
+
+@pytest.mark.parametrize("driver", ["sqlite3", "aiosqlite", "asyncpg", "psycopg2"])
+def test_service_importing_a_database_driver_fails(tmp_path: Path, driver: str) -> None:
+    build_tree(tmp_path)
+    append(tmp_path, "app/modules/health/service.py", f"import {driver}")
+
+    result = run_lint_imports(tmp_path)
+
+    assert result.returncode != 0
+    assert f"{DB_DRIVERS} BROKEN" in result.stdout
 
 
 def test_models_layer_is_checked_when_it_exists(tmp_path: Path) -> None:
@@ -313,5 +326,5 @@ def test_scheduler_package_reaching_a_module_through_a_relay_package_fails(
     assert f"{SCHEDULER_MODULES} BROKEN" in result.stdout
 
 
-def test_the_real_backend_has_twelve_contracts() -> None:
-    assert len(load_contracts()) == 12
+def test_the_real_backend_has_thirteen_contracts() -> None:
+    assert len(load_contracts()) == 13
