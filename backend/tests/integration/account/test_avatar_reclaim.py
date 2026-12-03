@@ -226,7 +226,14 @@ async def test_repaired_storage_fault_reclaims_the_same_candidate_on_the_next_ru
     assert await _candidate_keys(account_db) == set()
 
 
-async def test_fault_and_retry_delete_only_the_other_accounts_due_historical_avatar(
+def _assert_readable(
+    storage: UploadStorage, owner: uuid.UUID, reference: AvatarReference, content: bytes
+) -> None:
+    with storage.open(avatar_scope(owner), reference.object_key) as stream:
+        assert stream.read() == content
+
+
+async def test_fault_and_retry_keep_the_other_accounts_files(
     worker: LabelSuiteCelery, account_db: AsyncSession, tmp_path: Path
 ) -> None:
     storage = UploadStorage(tmp_path / "uploads")
@@ -235,6 +242,7 @@ async def test_fault_and_retry_delete_only_the_other_accounts_due_historical_ava
     failed_ref = _save(storage, failed.id, png())
     historical_ref = _save(storage, other.id, png(4))
     current_ref = _save(storage, other.id, png(8))
+    kept_ref = _save(storage, other.id, png(6))
     other.avatar_url = current_ref.encode()
     await _candidate(account_db, failed, failed_ref, detached_at=NOW - timedelta(days=3))
     await _candidate(account_db, other, historical_ref, detached_at=NOW - timedelta(days=2))
@@ -246,8 +254,8 @@ async def test_fault_and_retry_delete_only_the_other_accounts_due_historical_ava
 
     assert first == AvatarReclaimOutcome(2, 1, 0, 0, 1, 1, False)
     assert await _candidate_keys(account_db) == {(failed.id, failed_ref.object_key)}
-    with storage.open(avatar_scope(other.id), current_ref.object_key) as stream:
-        assert stream.read() == png(8)
+    _assert_readable(storage, other.id, current_ref, png(8))
+    _assert_readable(storage, other.id, kept_ref, png(6))
     with pytest.raises(UploadNotFoundError):
         storage.open(avatar_scope(other.id), historical_ref.object_key)
 
@@ -256,8 +264,8 @@ async def test_fault_and_retry_delete_only_the_other_accounts_due_historical_ava
 
     assert retried == AvatarReclaimOutcome(1, 1, 0, 0, 0, 1, True)
     assert await _candidate_keys(account_db) == set()
-    with storage.open(avatar_scope(other.id), current_ref.object_key) as stream:
-        assert stream.read() == png(8)
+    _assert_readable(storage, other.id, current_ref, png(8))
+    _assert_readable(storage, other.id, kept_ref, png(6))
     with pytest.raises(UploadNotFoundError):
         storage.open(avatar_scope(other.id), historical_ref.object_key)
 
