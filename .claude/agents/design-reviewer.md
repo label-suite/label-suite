@@ -62,6 +62,7 @@ model: opus
 **常駐文件**（system-design、ui-design 或 api-contract 有「常駐文件異動」時）
 
 - [ ] 常駐文件與 change 一致：`backend-modules.mdx` 與 system-design、`frontend-routes.mdx` 與 ui-design、`error-codes.mdx` 與 `endpoint-authorization.mdx` 與 api-contract 說的是同一件事；「常駐文件異動」節的每一列都對得到常駐文件裡已改好的段落，沒有重抄常駐文件的內容
+- [ ] system-design 新增或修改 `backend/app/core/` 下的共用元件時，有「給使用者的介面說明」一節，寫明例外屬於使用者可修正的拒絕或伺服器 fault（驗證器拋出的例外視為 fault）、同步阻塞或 async、失敗後的重試或清理由哪一側負責、介面物件與狀態的生命週期及可跨越的執行邊界，以及下一個已知呼叫者的呼叫方式
 - [ ] **端點授權與常駐文件一致**：api-contract 每個端點的角色、遮蔽欄位與 `endpoint-authorization.mdx` 那一列相同，那一列對到的 PRD 權限矩陣格存在，放行的角色沒有超出它；錯誤碼與 `error-codes.mdx` 相同
 
 **跨模組取用**（system-design 用到別的模組的資料表或能力時）
