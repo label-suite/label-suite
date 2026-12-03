@@ -83,7 +83,7 @@ model: opus
   ```
 
 - 解析外部輸入時優先使用既有依賴，不重寫 parser；確實需要自寫時，commit body 要寫選用理由與輸入總量上限，並遵守 [B14 外部輸入的總量上限](../../docs/development/rules/backend-agent-rules.mdx#b14-外部輸入的總量上限)
-- Service 不直接 import `sqlite3`、`aiosqlite`、`asyncpg`、`psycopg2` 等資料庫 driver；driver 錯誤辨識使用 `app/core/db.py` 的公開 helper，見 [B1](../../docs/development/rules/backend-agent-rules.mdx#b1-分層與允許的-import)
+- 只有 `app.core` 可以直接 import `sqlite3`、`aiosqlite`、`asyncpg`、`psycopg2` 等資料庫 driver；其他 `app` 程式的 driver 錯誤辨識使用 `app/core/db.py` 的公開 helper，見 [B1](../../docs/development/rules/backend-agent-rules.mdx#b1-分層與允許的-import)
 - 平台 guard 只涵蓋實際部署的 Linux containers 與本機開發環境；不替未部署的平台增加分支
 - **不得為了讓單次測試通過而放寬型別或驗證**
 - 不拼接 SQL；資料存取一律經 SQLAlchemy

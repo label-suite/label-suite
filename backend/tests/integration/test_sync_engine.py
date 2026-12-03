@@ -26,10 +26,13 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core import db
 from app.core.config import DatabaseSettings
-from app.core.db import UtcDateTime, create_sync_engine
-from tests.conftest import make_test_database_settings
+from app.core.db import UtcDateTime, create_sync_engine, is_write_conflict
+from tests.conftest import TEST_DATABASE_URL, make_test_database_settings
 
 pytestmark = pytest.mark.integration
+requires_postgres = pytest.mark.skipif(
+    TEST_DATABASE_URL is None, reason="needs TEST_DATABASE_URL (PostgreSQL)"
+)
 
 sync_metadata = MetaData()
 
@@ -195,6 +198,27 @@ def test_postgresql_sync_engine_bounds_connecting_and_pings_before_use() -> None
         assert seen["application_name"] == "w"
     finally:
         engine.dispose()
+
+
+@pytest.mark.postgres
+@requires_postgres
+async def test_psycopg2_lock_error_is_recognised_as_a_write_conflict(
+    sync_tables: AsyncEngine, sync_engine: Engine
+) -> None:
+    async with sync_tables.begin() as conn:
+        await conn.execute(owner_table.insert().values(id=1))
+
+    locked_row = select(owner_table).where(owner_table.c.id == 1).with_for_update()
+    nowait_row = locked_row.with_for_update(nowait=True)
+    with sync_engine.connect() as locker, sync_engine.connect() as contender:
+        locker.execute(locked_row)
+        with pytest.raises(OperationalError) as caught:
+            contender.execute(nowait_row)
+        contender.rollback()
+        locker.rollback()
+
+    assert getattr(caught.value.orig, "pgcode", None) == "55P03"
+    assert is_write_conflict(caught.value) is True
 
 
 def test_lite_sync_engine_hides_bound_parameters(lite_engine: Engine) -> None:

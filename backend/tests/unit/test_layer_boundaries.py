@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+import app
 import app.modules
 from tests.unit.import_tree import (
     BACKEND_DIR,
@@ -30,6 +31,7 @@ from tests.unit.import_tree import (
     build_tree,
     load_contracts,
     run_lint_imports,
+    unclassified_top_level,
     write,
 )
 
@@ -115,6 +117,32 @@ def test_service_importing_a_database_driver_fails(tmp_path: Path, driver: str) 
 
     assert result.returncode != 0
     assert f"{DB_DRIVERS} BROKEN" in result.stdout
+
+
+def test_mail_importing_a_database_driver_fails(tmp_path: Path) -> None:
+    build_tree(tmp_path)
+    append(tmp_path, "app/mail/__init__.py", "import sqlite3")
+
+    result = run_lint_imports(tmp_path)
+
+    assert result.returncode != 0
+    assert f"{DB_DRIVERS} BROKEN" in result.stdout
+
+
+def test_core_importing_a_database_driver_is_allowed(tmp_path: Path) -> None:
+    build_tree(tmp_path)
+    append(tmp_path, "app/core/base.py", "import sqlite3")
+
+    result = run_lint_imports(tmp_path)
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_database_driver_contract_covers_every_non_core_top_level_item() -> None:
+    contracts = {contract["name"]: contract for contract in load_contracts()}
+    sources = {DB_DRIVERS: contracts[DB_DRIVERS]["source_modules"]}
+
+    assert unclassified_top_level(Path(app.__path__[0]), sources, {"core"}) == []
 
 
 def test_models_layer_is_checked_when_it_exists(tmp_path: Path) -> None:

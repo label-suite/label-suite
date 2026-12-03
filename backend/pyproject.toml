@@ -119,12 +119,21 @@ source_modules = ["app.modules.*.repository", "app.modules.*.models"]
 forbidden_modules = ["fastapi", "starlette"]
 allow_indirect_imports = true
 
-# Driver-specific error inspection belongs to app.core (B1, issue #922). Business
-# modules use its public helpers and never depend directly on a database driver.
+# Driver-specific error inspection belongs to app.core (B1, issues #922 and #929).
+# Every other top-level app item uses its public helpers and never depends directly
+# on a database driver. test_layer_boundaries.py keeps this list complete.
 [[tool.importlinter.contracts]]
-name = "Modules do not import database drivers"
+name = "Only core imports database drivers"
 type = "forbidden"
-source_modules = ["app.modules"]
+source_modules = [
+    "app.mail",
+    "app.modules",
+    "app.oidc",
+    "app.scheduler",
+    "app.scripts",
+    "app.main",
+    "app.worker",
+]
 forbidden_modules = ["sqlite3", "aiosqlite", "asyncpg", "psycopg2"]
 allow_indirect_imports = true
 

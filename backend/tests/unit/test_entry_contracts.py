@@ -24,6 +24,7 @@ from tests.unit.import_tree import (
     build_tree,
     load_contracts,
     run_lint_imports,
+    unclassified_top_level,
     write,
 )
 
@@ -98,30 +99,6 @@ def test_business_module_using_the_entry_is_an_allowed_indirect_import(tmp_path:
     assert "0 broken" in result.stdout
 
 
-def unclassified_top_level(
-    app_dir: Path, source_modules: dict[str, list[str]], entry_packages: set[str]
-) -> list[str]:
-    """Return one message per top-level package of ``app_dir`` an entry contract does not cover.
-
-    ``source_modules`` maps each entry contract's name to its ``source_modules``. A package is
-    covered when the contract lists ``app`` itself or ``app.<name>``; a registered entry package
-    must be listed by no contract.
-    """
-    names = sorted(info.name for info in pkgutil.iter_modules([str(app_dir)]))
-    problems: list[str] = []
-    for contract, sources in source_modules.items():
-        for name in names:
-            listed = "app" in sources or f"app.{name}" in sources
-            if name in entry_packages and listed and "app" not in sources:
-                problems.append(f"{contract}: entry package '{name}' is listed in source_modules")
-            elif name not in entry_packages and not listed:
-                problems.append(
-                    f"{contract}: top-level package '{name}' is not in source_modules; "
-                    "list it there or register it as an entry"
-                )
-    return problems
-
-
 def sources_of(contracts: list[dict[str, Any]]) -> dict[str, list[str]]:
     return {c["name"]: c["source_modules"] for c in contracts if c["name"] in ENTRY_THIRD_PARTY}
 
@@ -155,7 +132,7 @@ def test_guard_names_a_registered_entry_listed_in_a_contract(tmp_path: Path) -> 
 
     problems = unclassified_top_level(app_dir, sources, {"integrations"})
 
-    assert problems == [f"{MAIL}: entry package 'integrations' is listed in source_modules"]
+    assert problems == [f"{MAIL}: exempt package 'integrations' is listed in source_modules"]
 
 
 def test_guard_names_the_contract_and_the_package_it_leaves_out(tmp_path: Path) -> None:
