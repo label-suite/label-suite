@@ -1185,7 +1185,9 @@ jobs:
           assert (directory / ("c" * 32)).read_bytes() == b"keep"
           PY
           line=$(docker compose logs --no-color worker | grep -F 'avatarReclaim processed=1 deleted=1 missing=0 still_referenced=0 failed=0 batches=1 complete=true' | tail -n 1)
-          case "$line" in *' scanFailed=0 '*' scanComplete=true'*) ;; *) echo "::error::lite: the avatar reclaim line did not report a complete, unfailed orphan scan"; exit 1 ;; esac
+          line=${line%$'\r'}
+          case " $line " in *' scanFailed=0 '*) ;; *) echo "::error::lite: the avatar reclaim line did not report an unfailed orphan scan"; exit 1 ;; esac
+          case " $line " in *' scanComplete=true '*) ;; *) echo "::error::lite: the avatar reclaim line did not report a complete orphan scan"; exit 1 ;; esac
           docker compose exec -T backend python - <<'PY'
           from datetime import timedelta
           from uuid import UUID
@@ -1408,7 +1410,9 @@ jobs:
           assert (directory / ("c" * 32)).read_bytes() == b"keep"
           PY
           line=$(docker compose -f docker-compose.prod.yml logs --no-color worker | grep -F 'avatarReclaim processed=1 deleted=1 missing=0 still_referenced=0 failed=0 batches=1 complete=true' | tail -n 1)
-          case "$line" in *' scanFailed=0 '*' scanComplete=true'*) ;; *) echo "::error::prod: the avatar reclaim line did not report a complete, unfailed orphan scan"; exit 1 ;; esac
+          line=${line%$'\r'}
+          case " $line " in *' scanFailed=0 '*) ;; *) echo "::error::prod: the avatar reclaim line did not report an unfailed orphan scan"; exit 1 ;; esac
+          case " $line " in *' scanComplete=true '*) ;; *) echo "::error::prod: the avatar reclaim line did not report a complete orphan scan"; exit 1 ;; esac
           docker compose -f docker-compose.prod.yml exec -T backend python - <<'PY'
           from datetime import timedelta
           from uuid import UUID
