@@ -1,5 +1,6 @@
 """Pure input checks for the upload store."""
 
+from pathlib import Path
 from typing import BinaryIO
 
 import pytest
@@ -7,6 +8,8 @@ import pytest
 from app.core.upload_storage import (
     UploadPolicy,
     UploadScope,
+    UploadStorage,
+    UploadStorageError,
     UploadValidationError,
     validate_upload_filename,
 )
@@ -71,3 +74,14 @@ def test_policy_keeps_an_independent_copy_of_configured_formats() -> None:
     policy = UploadPolicy(100, formats, _valid)
     formats.clear()
     assert dict(policy.media_types_by_extension) == {".json": "application/json"}
+
+
+@pytest.mark.parametrize(
+    "object_key",
+    ["", "not-an-object", "A" * 32 + "-" + "b" * 32, "a" * 32 + "/" + "b" * 32],
+)
+def test_delete_rejects_noncanonical_object_keys(object_key: str, tmp_path: Path) -> None:
+    storage = UploadStorage(tmp_path / "uploads")
+
+    with pytest.raises(UploadStorageError, match="delete_failed"):
+        storage.delete(UploadScope("account", "owner"), object_key)

@@ -1,9 +1,8 @@
 """Integration tests for the account tables migration (spec ``database-migration``).
 
-Covers the ADDED requirement: ``users``, ``account_session`` and
-``account_refresh_token`` exist after ``upgrade head`` with no account row, carry the
-same constraint and index names on SQLite and PostgreSQL, allow at most one Seeder
-admin, and disappear when downgrading to the baseline (design D9).
+Covers the ADDED requirement: the account tables exist after ``upgrade head`` with no
+account row, carry the same constraint and index names on SQLite and PostgreSQL, allow
+at most one Seeder admin, and disappear when downgrading to the baseline (design D9).
 
 The name check compares each tier against one fixed expected set, so a SQLite run
 and a PostgreSQL run that both pass have identical name sets.
@@ -20,18 +19,28 @@ from typing import Any
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import Connection, Inspector, insert, inspect, select
+from sqlalchemy import Connection, Inspector, delete, insert, inspect, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.db import Base
-from app.modules.account.models import AccountRefreshToken, AccountSession, User
+from app.modules.account.models import (
+    AccountAvatarReclaimCandidate,
+    AccountRefreshToken,
+    AccountSession,
+    User,
+)
 from tests.conftest import run_alembic
 
 pytestmark = pytest.mark.integration
 
 BASELINE_REVISION = "0dfb129ee036"
-ACCOUNT_TABLES = {"users", "account_session", "account_refresh_token"}
+ACCOUNT_TABLES = {
+    "users",
+    "account_session",
+    "account_refresh_token",
+    "account_avatar_reclaim_candidate",
+}
 
 EXPECTED_NAMES: dict[str, dict[str, set[str]]] = {
     "users": {
@@ -59,6 +68,13 @@ EXPECTED_NAMES: dict[str, dict[str, set[str]]] = {
         "check": {"ck_account_refresh_token_reissue_count_range"},
         "fk": {"fk_account_refresh_token_session_id_account_session"},
         "index": {"ix_account_refresh_token_session_id"},
+    },
+    "account_avatar_reclaim_candidate": {
+        "pk": {"pk_account_avatar_reclaim_candidate"},
+        "unique": set(),
+        "check": {"ck_account_avatar_reclaim_candidate_eligible_after_detached"},
+        "fk": {"fk_account_avatar_reclaim_candidate_user_id_users"},
+        "index": {"ix_account_avatar_reclaim_candidate_eligible_at"},
     },
 }
 
@@ -115,7 +131,7 @@ def _user_values(*, email: str, is_seeder: bool = False) -> dict[str, Any]:
     }
 
 
-async def test_head_has_the_three_account_tables_and_no_account(
+async def test_head_has_the_expected_account_tables_and_no_account(
     account_engine: AsyncEngine,
 ) -> None:
     async with account_engine.connect() as conn:
@@ -194,6 +210,54 @@ async def test_timestamps_round_trip_as_utc(account_engine: AsyncEngine) -> None
 
     assert read == written
     assert read.tzinfo is UTC
+
+
+async def test_avatar_reclaim_candidate_requires_an_eligible_time_not_before_detachment(
+    account_engine: AsyncEngine,
+) -> None:
+    user = _user_values(email="reclaim-check@example.test")
+    detached_at = datetime(2026, 12, 3, 10, 0, tzinfo=UTC)
+
+    with pytest.raises(IntegrityError):
+        async with account_engine.begin() as conn:
+            await conn.execute(insert(User), [user])
+            await conn.execute(
+                insert(AccountAvatarReclaimCandidate),
+                [
+                    {
+                        "user_id": user["id"],
+                        "object_key": f"{'a' * 32}-{'b' * 32}",
+                        "detached_at": detached_at,
+                        "eligible_at": detached_at - timedelta(microseconds=1),
+                    }
+                ],
+            )
+
+
+async def test_avatar_reclaim_candidate_has_a_composite_key_and_cascades_with_its_owner(
+    account_engine: AsyncEngine,
+) -> None:
+    user = _user_values(email="reclaim-cascade@example.test")
+    detached_at = datetime(2026, 12, 3, 10, 0, tzinfo=UTC)
+    candidate = {
+        "user_id": user["id"],
+        "object_key": f"{'c' * 32}-{'d' * 32}",
+        "detached_at": detached_at,
+        "eligible_at": detached_at + timedelta(hours=24),
+    }
+    async with account_engine.begin() as conn:
+        await conn.execute(insert(User), [user])
+        await conn.execute(insert(AccountAvatarReclaimCandidate), [candidate])
+
+    with pytest.raises(IntegrityError):
+        async with account_engine.begin() as conn:
+            await conn.execute(insert(AccountAvatarReclaimCandidate), [candidate])
+
+    async with account_engine.begin() as conn:
+        await conn.execute(delete(User).where(User.id == user["id"]))
+        remaining = (await conn.execute(select(AccountAvatarReclaimCandidate.user_id))).all()
+
+    assert remaining == []
 
 
 async def _insert_session(conn: Any, **overrides: Any) -> uuid.UUID:

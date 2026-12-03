@@ -2,6 +2,7 @@
 
 import asyncio
 import sqlite3
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
 from uuid import UUID
@@ -13,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.clock import utc_now
 from app.core.upload_storage import UploadStorage, UploadStorageError
-from app.modules.account.models import User
+from app.modules.account.models import AccountAvatarReclaimCandidate, User
 from app.modules.account.repository import UserRepository
 from app.modules.account.schemas import ProfileUpdateRequest
 from app.modules.account.service.avatar import AvatarReference, avatar_scope
@@ -32,10 +33,26 @@ def service(db: AsyncSession, root: Path) -> ProfileService:
     )
 
 
-async def write(profile: ProfileService, owner: UUID, name: str, image: bytes | None) -> None:
+async def write(
+    profile: ProfileService,
+    owner: UUID,
+    name: str,
+    image: bytes | None,
+    at: datetime | None = None,
+) -> None:
     fields = ProfileUpdateRequest.model_validate({"name": name, "contactInfo": name})
     upload = (BytesIO(image), "photo.png") if image is not None else None
-    await profile.update_avatar(owner, fields, upload, utc_now())
+    await profile.update_avatar(owner, fields, upload, at or utc_now())
+
+
+async def candidates(db: AsyncSession, owner: UUID) -> list[AccountAvatarReclaimCandidate]:
+    result = await db.execute(
+        select(AccountAvatarReclaimCandidate)
+        .where(AccountAvatarReclaimCandidate.user_id == owner)
+        .order_by(AccountAvatarReclaimCandidate.object_key)
+        .execution_options(populate_existing=True)
+    )
+    return list(result.scalars())
 
 
 async def stored(db: AsyncSession, owner: UUID, root: Path) -> tuple[str, str, bytes | None]:
@@ -164,6 +181,8 @@ async def test_failed_attempt_preserves_files_according_to_commit_evidence(
     )
     expected_files = [png(), png(7)] if committed or phase == "unknown" else [png()]
     assert published_bytes(tmp_path) == sorted(expected_files)
+    rows = await candidates(account_db, owner)
+    assert len(rows) == (1 if committed else 0)
 
 
 async def test_database_lock_rejection_discards_only_the_losing_batch(
@@ -183,3 +202,76 @@ async def test_database_lock_rejection_discards_only_the_losing_batch(
 
 def published_bytes(root: Path) -> list[bytes]:
     return sorted(path.read_bytes() for path in root.glob("profile-avatar/*/*/objects/*"))
+
+
+async def test_replacing_and_removing_an_avatar_commit_the_old_object_candidate(
+    account_db: AsyncSession, tmp_path: Path
+) -> None:
+    owner = (await add_user(account_db)).id
+    profile = service(account_db, tmp_path)
+    initial_at = datetime(2026, 12, 1, 8, 0, tzinfo=UTC)
+    replacement_at = datetime(2026, 12, 2, 9, 0, tzinfo=UTC)
+    removal_at = datetime(2026, 12, 3, 10, 0, tzinfo=UTC)
+    await write(profile, owner, "initial", png(), initial_at)
+    initial_ref = AvatarReference.parse((await reload_user(account_db, owner)).avatar_url)
+    assert initial_ref is not None
+    assert await candidates(account_db, owner) == []
+
+    await write(profile, owner, "replacement", png(4), replacement_at)
+    replacement_ref = AvatarReference.parse((await reload_user(account_db, owner)).avatar_url)
+    assert replacement_ref is not None
+    after_replacement = await candidates(account_db, owner)
+
+    await write(profile, owner, "removed", None, removal_at)
+    after_removal = await candidates(account_db, owner)
+
+    assert [row.object_key for row in after_replacement] == [initial_ref.object_key]
+    assert after_replacement[0].detached_at == replacement_at
+    assert after_replacement[0].eligible_at == replacement_at + timedelta(hours=24)
+    assert {row.object_key for row in after_removal} == {
+        initial_ref.object_key,
+        replacement_ref.object_key,
+    }
+    removed = next(row for row in after_removal if row.object_key == replacement_ref.object_key)
+    assert removed.detached_at == removal_at
+    assert removed.eligible_at == removal_at + timedelta(hours=24)
+    assert published_bytes(tmp_path) == sorted([png(), png(4)])
+
+
+async def test_text_only_and_legacy_avatar_updates_do_not_create_candidates(
+    account_db: AsyncSession, tmp_path: Path
+) -> None:
+    owner = (await add_user(account_db)).id
+    profile = service(account_db, tmp_path)
+
+    await profile.update(owner, "text", "only", datetime(2026, 12, 2, tzinfo=UTC))
+    user = await reload_user(account_db, owner)
+    user.avatar_url = "https://legacy.example.test/avatar.png"
+    await account_db.commit()
+    await write(profile, owner, "removed", None, datetime(2026, 12, 3, tzinfo=UTC))
+
+    assert await candidates(account_db, owner) == []
+
+
+async def test_detaching_the_same_object_again_only_moves_its_deadline_later(
+    account_db: AsyncSession, tmp_path: Path
+) -> None:
+    owner = (await add_user(account_db)).id
+    profile = service(account_db, tmp_path)
+    first_at = datetime(2026, 12, 2, 8, 0, tzinfo=UTC)
+    later_at = first_at + timedelta(hours=6)
+    await write(profile, owner, "initial", png())
+    user = await reload_user(account_db, owner)
+    reference = AvatarReference.parse(user.avatar_url)
+    assert reference is not None
+    await write(profile, owner, "first removal", None, first_at)
+
+    user = await reload_user(account_db, owner)
+    user.avatar_url = reference.encode()
+    await account_db.commit()
+    await write(profile, owner, "second removal", None, later_at)
+    [candidate] = await candidates(account_db, owner)
+
+    assert candidate.object_key == reference.object_key
+    assert candidate.detached_at == later_at
+    assert candidate.eligible_at == later_at + timedelta(hours=24)

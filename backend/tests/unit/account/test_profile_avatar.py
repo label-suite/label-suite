@@ -1,12 +1,15 @@
 """Avatar policies validate complete containers and expose only owner-bound versions."""
 
 import struct
+import uuid
 import zlib
 from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utc_now
 from app.core.config import DatabaseSettings
@@ -17,6 +20,7 @@ from app.core.upload_storage import (
     UploadStorageError,
     UploadValidationError,
 )
+from app.modules.account.models import AccountAvatarReclaimCandidate
 from app.modules.account.schemas import ProfileUpdateRequest
 from app.modules.account.service import avatar
 from app.modules.account.service.email_change import EmailChangePolicy
@@ -115,6 +119,16 @@ def test_unrecognized_legacy_references_have_no_projection(legacy: str | None) -
     assert avatar.avatar_url(uuid4(), legacy) is None
 
 
+async def _candidate_object_key(db: AsyncSession, owner: uuid.UUID) -> str:
+    return (
+        await db.execute(
+            select(AccountAvatarReclaimCandidate.object_key).where(
+                AccountAvatarReclaimCandidate.user_id == owner
+            )
+        )
+    ).scalar_one()
+
+
 async def test_retain_failure_preserves_the_committed_profile_and_both_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -144,6 +158,7 @@ async def test_retain_failure_preserves_the_committed_profile_and_both_files(
             )
             with pytest.raises(UploadStorageError, match="retain_failed"):
                 await profile.update_avatar(owner, changed, (BytesIO(png(7)), "new.png"), utc_now())
+            assert await _candidate_object_key(db, owner) == old_ref.object_key
         async with sessions() as independent:
             user = await reload_user(independent, owner)
             new_ref = avatar.AvatarReference.parse(user.avatar_url)

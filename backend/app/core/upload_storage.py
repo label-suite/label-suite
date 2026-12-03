@@ -7,7 +7,6 @@ import io
 import os
 import re
 import shutil
-import stat
 from collections.abc import Buffer, Callable, Mapping
 from dataclasses import dataclass
 from enum import Enum, auto
@@ -17,14 +16,19 @@ from types import MappingProxyType
 from typing import BinaryIO, cast
 from uuid import uuid4
 
+from app.core.upload_paths import (
+    UnsafeUploadPath,
+    check_upload_directories,
+    open_upload_file,
+    upload_file_identity,
+)
+
 _CHUNK_SIZE = 64 * 1024
 _SEGMENT = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _DEVICE_NAME = re.compile(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])")
 _OBJECT_KEY = re.compile(r"([0-9a-f]{32})-([0-9a-f]{32})")
 _EXTENSION = re.compile(r"\.[a-z0-9]+")
 _MEDIA_TYPE = re.compile(r"[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*")
-_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
-_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
 _STAGED = ".staged"
 _PUBLISHED = "objects"
 
@@ -49,8 +53,11 @@ class UploadStorageError(_UploadError):
     """The storage operation failed or the batch state forbids it."""
 
 
-class _UnsafePath(OSError):
-    """A path is missing the required type or private access boundary."""
+class UploadDeleteOutcome(Enum):
+    """Describe the confirmed result of one precise object deletion."""
+
+    DELETED = auto()
+    NOT_FOUND = auto()
 
 
 @dataclass(frozen=True)
@@ -149,70 +156,6 @@ def validate_upload_filename(filename: str) -> str:
     ):
         raise UploadValidationError("invalid_filename")
     return filename
-
-
-def _is_link(info: os.stat_result) -> bool:
-    reparse_point = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
-    return stat.S_ISLNK(info.st_mode) or bool(
-        getattr(info, "st_file_attributes", 0) & reparse_point
-    )
-
-
-def _is_private(info: os.stat_result) -> bool:
-    return os.name != "posix" or not info.st_mode & 0o077
-
-
-def _check_directories(root: Path, leaf: Path, *, create: bool = False) -> None:
-    for directory in (*reversed(leaf.parents), leaf):
-        if create and directory != directory.parent:
-            directory.mkdir(mode=0o700, exist_ok=True)
-        info = directory.lstat()
-        if (
-            _is_link(info)
-            or not stat.S_ISDIR(info.st_mode)
-            or (directory.is_relative_to(root) and not _is_private(info))
-        ):
-            raise _UnsafePath
-
-
-def _open_descriptor(path: Path, flags: int) -> int:
-    if not (_DIRECTORY and _NOFOLLOW and os.open in os.supports_dir_fd):
-        return os.open(path, flags, 0o600)
-    directory = os.open(path.anchor, os.O_RDONLY | _DIRECTORY | _NOFOLLOW)
-    try:
-        for segment in path.parent.parts[1:]:
-            child = os.open(segment, os.O_RDONLY | _DIRECTORY | _NOFOLLOW, dir_fd=directory)
-            os.close(directory)
-            directory = child
-        return os.open(path.name, flags, 0o600, dir_fd=directory)
-    finally:
-        os.close(directory)
-
-
-def _file_identity(info: os.stat_result) -> tuple[int, int, int, int]:
-    if (
-        _is_link(info)
-        or not stat.S_ISREG(info.st_mode)
-        or info.st_nlink != 1
-        or not _is_private(info)
-    ):
-        raise _UnsafePath
-    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
-
-
-def _open_file(path: Path, *, create: bool = False) -> BinaryIO:
-    flags = os.O_RDWR | os.O_CREAT | os.O_EXCL if create else os.O_RDONLY
-    expected = None if create else _file_identity(path.lstat())
-    flags |= _NOFOLLOW | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0)
-    descriptor = _open_descriptor(path, flags)
-    try:
-        identity = _file_identity(os.fstat(descriptor))
-        if expected is not None and expected != identity:
-            raise _UnsafePath
-        return os.fdopen(descriptor, "r+b" if create else "rb")
-    except BaseException:
-        os.close(descriptor)
-        raise
 
 
 class _ValidationReader(io.RawIOBase):
@@ -337,15 +280,15 @@ class UploadBatch:
             raise UploadStorageError("batch_not_staging")
         path = self._staging / uuid4().hex
         try:
-            _check_directories(self._root, self._staging)
-            target = _open_file(path, create=True)
+            check_upload_directories(self._root, self._staging)
+            target = open_upload_file(path, create=True)
         except OSError:
             raise UploadStorageError("stage_failed") from None
         try:
             with target:
                 size = _copy_upload(content, target, policy.max_bytes)
                 _validate_content(target, media_type, policy)
-                identity = _file_identity(os.fstat(target.fileno()))
+                identity = upload_file_identity(os.fstat(target.fileno()))
         except Exception as error:
             self._discard_file(path)
             if isinstance(error, UploadValidationError | UploadStorageError):
@@ -356,7 +299,7 @@ class UploadBatch:
 
     def _discard_file(self, path: Path) -> None:
         try:
-            _check_directories(self._root, self._staging)
+            check_upload_directories(self._root, self._staging)
             path.unlink(missing_ok=True)
         except OSError:
             self._cleanup_failed = True
@@ -372,14 +315,15 @@ class UploadBatch:
             if self._state is not _BatchState.STAGING or self._cleanup_failed:
                 raise UploadStorageError("batch_not_staging")
             try:
-                _check_directories(self._root, self._staging)
+                check_upload_directories(self._root, self._staging)
                 if os.path.lexists(self._published):
-                    raise _UnsafePath
+                    raise UnsafeUploadPath
                 identities = {
-                    path.name: _file_identity(path.lstat()) for path in self._staging.iterdir()
+                    path.name: upload_file_identity(path.lstat())
+                    for path in self._staging.iterdir()
                 }
                 if self._files != identities:
-                    raise _UnsafePath
+                    raise UnsafeUploadPath
                 self._staging.rename(self._published)
             except OSError:
                 raise UploadStorageError("publish_failed") from None
@@ -406,9 +350,9 @@ class UploadBatch:
             if self._state in {_BatchState.RETAINED, _BatchState.ROLLED_BACK}:
                 return
             try:
-                _check_directories(self._root, self._directory.parent)
+                check_upload_directories(self._root, self._directory.parent)
                 try:
-                    _check_directories(self._root, self._directory)
+                    check_upload_directories(self._root, self._directory)
                     shutil.rmtree(self._directory)
                 except FileNotFoundError:
                     if os.path.lexists(self._directory):
@@ -443,7 +387,7 @@ class UploadStorage:
         owner = self._root / scope.namespace / scope.owner_key
         path = owner / uuid4().hex
         try:
-            _check_directories(self._root, owner, create=True)
+            check_upload_directories(self._root, owner, create=True)
             path.mkdir(mode=0o700)
             try:
                 (path / _STAGED).mkdir(mode=0o700)
@@ -474,11 +418,66 @@ class UploadStorage:
         batch, filename = match.groups()
         folder = self._root / scope.namespace / scope.owner_key / batch / _PUBLISHED
         try:
-            _check_directories(self._root, folder)
-            return _open_file(folder / filename)
-        except (FileNotFoundError, NotADirectoryError, _UnsafePath):
+            check_upload_directories(self._root, folder)
+            return open_upload_file(folder / filename)
+        except (FileNotFoundError, NotADirectoryError, UnsafeUploadPath):
             raise UploadNotFoundError("upload_not_found") from None
         except OSError as error:
             if error.errno == errno.ELOOP:
                 raise UploadNotFoundError("upload_not_found") from None
             raise UploadStorageError("open_failed") from None
+
+    def delete(self, scope: UploadScope, object_key: str) -> UploadDeleteOutcome:
+        """Delete one exact object from an already authorized private scope.
+
+        Args:
+            scope: The scope derived from the committed candidate's account.
+            object_key: The complete opaque key stored in that candidate.
+
+        Returns:
+            ``DELETED`` when the file was removed, or ``NOT_FOUND`` when only the
+            target batch or file was already absent.
+
+        Raises:
+            UploadStorageError: The key, storage boundary, directory structure,
+                object, cleanup, or deletion result is unsafe or indeterminate.
+        """
+        match = _OBJECT_KEY.fullmatch(object_key)
+        if match is None:
+            raise UploadStorageError("delete_failed")
+        batch_name, filename = match.groups()
+        owner = self._root / scope.namespace / scope.owner_key
+        batch = owner / batch_name
+        published = batch / _PUBLISHED
+        path = published / filename
+        try:
+            check_upload_directories(self._root, owner)
+            try:
+                check_upload_directories(self._root, batch)
+            except FileNotFoundError:
+                if os.path.lexists(batch):
+                    raise UnsafeUploadPath from None
+                return UploadDeleteOutcome.NOT_FOUND
+            check_upload_directories(self._root, published)
+            try:
+                upload_file_identity(path.lstat())
+            except FileNotFoundError:
+                if os.path.lexists(path):
+                    raise UnsafeUploadPath from None
+                self._prune_empty_batch(published, batch)
+                return UploadDeleteOutcome.NOT_FOUND
+            path.unlink()
+            self._prune_empty_batch(published, batch)
+        except OSError:
+            raise UploadStorageError("delete_failed") from None
+        return UploadDeleteOutcome.DELETED
+
+    @staticmethod
+    def _prune_empty_batch(published: Path, batch: Path) -> None:
+        try:
+            published.rmdir()
+        except OSError as error:
+            if error.errno not in {errno.ENOTEMPTY, errno.EEXIST}:
+                raise
+            return
+        batch.rmdir()

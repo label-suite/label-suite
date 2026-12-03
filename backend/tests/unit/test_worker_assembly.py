@@ -29,8 +29,9 @@ DAILY_NAMES = (
     "purge_registration_requests",
     "purge_password_reset_requests",
     "purge_email_change_requests",
+    "reclaim_avatar_files",
 )
-"""Spec ``account-retention``: the heartbeat and the five purges, the daily jobs in order."""
+"""Spec ``account-retention``: the heartbeat, five purges and avatar reclaim job."""
 DAILY_TASKS = (
     "app.scheduler.tasks.daily_heartbeat",
     *(f"app.modules.account.tasks.{name}" for name in DAILY_NAMES[1:]),

@@ -283,6 +283,8 @@ def test_worker_settings_load_without_api_only_settings_on_the_lite_tier() -> No
 
     assert settings.is_lite() is True
     assert settings.log_level == "INFO"
+    assert settings.upload_storage_root == Path("data/uploads")
+    assert not Path("data").exists()
     assert "cors_allowed_origins" not in WorkerSettings.model_fields
     assert "auth_secret" not in WorkerSettings.model_fields
 

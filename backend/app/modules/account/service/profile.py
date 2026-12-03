@@ -9,7 +9,7 @@ Email and the seconds until a resend, never its link, hash or expiry.
 """
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, BinaryIO
 
 from anyio import to_thread
@@ -28,7 +28,11 @@ from app.core.upload_storage import (
     UploadStorageError,
 )
 from app.modules.account.models import AccountEmailChangeRequest, User
-from app.modules.account.repository import EmailChangeRequestRepository, UserRepository
+from app.modules.account.repository import (
+    AsyncAvatarReclaimRepository,
+    EmailChangeRequestRepository,
+    UserRepository,
+)
 from app.modules.account.schemas import ProfileData, ProfileUpdateRequest
 from app.modules.account.service.avatar import (
     AVATAR_POLICY,
@@ -45,6 +49,7 @@ MASK = "***"
 """What replaces the hidden part of the local part, whatever its length."""
 
 _LONG_LOCAL_PART = 3
+_AVATAR_RECLAIM_DELAY = timedelta(hours=24)
 
 
 def mask_email(email: str) -> str:
@@ -105,6 +110,7 @@ class ProfileService:
         storage: Private storage rooted at this deployment's configured directory.
         users: Reads the account; a ``UserRepository`` over ``db`` when omitted.
         email_changes: Reads the pending Email change; over ``db`` when omitted.
+        avatar_reclaims: Writes detached avatar candidates; over ``db`` when omitted.
     """
 
     def __init__(
@@ -116,6 +122,7 @@ class ProfileService:
         storage: UploadStorage,
         users: UserRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
+        avatar_reclaims: AsyncAvatarReclaimRepository | None = None,
     ) -> None:
         self._db = db
         self._storage = storage
@@ -123,6 +130,7 @@ class ProfileService:
         self._email_change_available = email_change_available
         self._users = users or UserRepository(db)
         self._email_changes = email_changes or EmailChangeRequestRepository(db)
+        self._avatar_reclaims = avatar_reclaims or AsyncAvatarReclaimRepository(db)
 
     async def get(self, user_id: uuid.UUID, now: datetime) -> ProfileData:
         """Return the account's profile as of ``now``.
@@ -158,7 +166,23 @@ class ProfileService:
         upload: tuple[BinaryIO, str] | None,
         now: datetime,
     ) -> ProfileData:
-        """Replace or remove the avatar together with the validated text fields."""
+        """Replace or remove the avatar together with the validated text fields.
+
+        Args:
+            user_id: The caller's account.
+            fields: Validated name, contact info, and avatar action.
+            upload: Validated stream and media type for a replacement, or ``None``
+                when the action removes the current avatar.
+            now: Fixed transaction time used for the reclaim candidate deadline.
+
+        Returns:
+            The changed profile as of ``now``.
+
+        Raises:
+            AuthenticationRequiredError: The account vanished after authorization.
+            AccountUpdateConflictError: Another profile write committed first.
+            UploadStorageError: The replacement could not be staged or published.
+        """
         return await self._save(
             user_id, fields.name, fields.contact_info, now, change_avatar=True, upload=upload
         )
@@ -199,7 +223,15 @@ class ProfileService:
             user = await self._locked_account(user_id)
             user.name, user.contact_info = name, contact_info
             if change_avatar:
+                previous = AvatarReference.parse(user.avatar_url)
                 user.avatar_url = reference
+                if previous is not None and previous.encode() != reference:
+                    await self._avatar_reclaims.upsert(
+                        user_id,
+                        previous.object_key,
+                        now,
+                        now + _AVATAR_RECLAIM_DELAY,
+                    )
             await self._db.flush()
             data = await self._data(user, now)
             committing = True

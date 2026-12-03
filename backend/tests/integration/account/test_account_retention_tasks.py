@@ -13,6 +13,7 @@ import secrets
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -21,11 +22,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.celery_app import LabelSuiteCelery, create_celery_app, database_of
 from app.core.config import WorkerSettings
+from app.core.upload_storage import UploadNotFoundError, UploadStorage
 from app.modules.account import tasks as account_tasks
-from app.modules.account.models import AccountRefreshToken, AccountSession, User
+from app.modules.account.models import (
+    AccountAvatarReclaimCandidate,
+    AccountRefreshToken,
+    AccountSession,
+    User,
+)
+from app.modules.account.service.avatar import AVATAR_POLICY, AvatarReference, avatar_scope
 from app.modules.account.service.retention import months_before
 from tests.conftest import make_test_database_settings
 from tests.factories.accounts import add_user
+from tests.support.avatars import png
 from tests.support.email_change import add_pending
 
 pytestmark = pytest.mark.integration
@@ -38,6 +47,7 @@ TASKS = (
     account_tasks.PURGE_REGISTRATION_REQUESTS,
     account_tasks.PURGE_PASSWORD_RESET_REQUESTS,
     account_tasks.PURGE_EMAIL_CHANGE_REQUESTS,
+    account_tasks.RECLAIM_AVATAR_FILES,
 )
 
 
@@ -49,6 +59,7 @@ def worker(tmp_path: Path, account_db: AsyncSession) -> Iterator[LabelSuiteCeler
         WorkerSettings(
             database_url=database.database_url,
             sqlite_path=database.sqlite_path,
+            upload_storage_root=tmp_path / "uploads",
             redis_url="redis://127.0.0.1:1",
             resend_api_key=None,
             mail_from=None,
@@ -144,6 +155,49 @@ async def test_the_email_change_purge_logs_counts_only(
         "accountRetention=email_change_requests removed=1 scrubbed=0 batches=1 complete=true"
     ]
     for leaked in (str(user.id), user.id.hex, user.email, "amy.new@example.com", raw):
+        assert leaked not in caplog.text
+
+
+async def test_avatar_reclaim_task_uses_worker_storage_and_logs_fixed_counts(
+    worker: LabelSuiteCelery,
+    account_db: AsyncSession,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    user = await add_user(account_db, email="avatar-reclaim@example.test")
+    user_id = user.id
+    storage = UploadStorage(tmp_path / "uploads")
+    batch = storage.begin(avatar_scope(user.id))
+    saved = batch.stage(BytesIO(png()), "avatar.png", AVATAR_POLICY)
+    batch.publish()
+    batch.retain()
+    reference = AvatarReference.from_upload(saved)
+    now = datetime.now(UTC)
+    account_db.add(
+        AccountAvatarReclaimCandidate(
+            user_id=user.id,
+            object_key=reference.object_key,
+            detached_at=now - timedelta(days=2),
+            eligible_at=now - timedelta(days=1),
+        )
+    )
+    await account_db.commit()
+    caplog.set_level(logging.INFO, logger=account_tasks.__name__)
+
+    worker.tasks[account_tasks.RECLAIM_AVATAR_FILES].apply(throw=True)
+
+    lines = [r.getMessage() for r in caplog.records if r.name == account_tasks.__name__]
+    assert lines == [
+        "avatarReclaim processed=1 deleted=1 missing=0 still_referenced=0 "
+        "failed=0 batches=1 complete=true"
+    ]
+    account_db.expire_all()
+    assert (
+        await account_db.get(AccountAvatarReclaimCandidate, (user_id, reference.object_key)) is None
+    )
+    with pytest.raises(UploadNotFoundError):
+        storage.open(avatar_scope(user_id), reference.object_key)
+    for leaked in (str(user_id), user_id.hex, reference.object_key, str(tmp_path), png().hex()):
         assert leaked not in caplog.text
 
 

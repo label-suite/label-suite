@@ -134,13 +134,15 @@ class DatabaseSettings(BaseSettings):
 
 
 class WorkerSettings(DatabaseSettings):
-    """Settings the API and the Celery worker share: database, queue, mail and log level.
+    """Settings shared by the API and Celery worker.
 
     The worker builds this class (``load_settings(WorkerSettings)``), so it never needs
     ``CORS_ALLOWED_ORIGINS`` or ``AUTH_SECRET`` (runtime-config "worker 只需要自己的設定").
     ``Settings`` extends it, so the API applies exactly the same checks.
 
     Attributes:
+        upload_storage_root: Private storage root from ``UPLOAD_STORAGE_ROOT``. Loading
+            settings validates the value but does not create the directory.
         redis_url: ``REDIS_URL``, ``redis://`` or ``rediss://`` plus a host, with an optional port,
             credentials and query string, and an empty path or ``/`` (no database number);
             ``redis://localhost:6379`` when unset or empty. Use ``broker_url`` and
@@ -168,6 +170,7 @@ class WorkerSettings(DatabaseSettings):
             ``HH:MM`` (``is_plain_utc_time``), ``18:00`` when unset or empty.
     """
 
+    upload_storage_root: Path = Path("./data/uploads")
     # Hidden from repr: the URL may hold Redis credentials (security-agent-rules S9).
     redis_url: str = Field(default=DEFAULT_REDIS_URL, repr=False)
     resend_api_key: SecretStr | None = None
@@ -310,7 +313,6 @@ class Settings(WorkerSettings):
             path prefix, and no query string, fragment, credentials, CR or LF. ``None`` when unset
             or empty; required when ``mail_configured()`` is true (self-register design D6). The
             worker does not read it: links are composed in the API.
-        upload_storage_root: Private storage root from ``UPLOAD_STORAGE_ROOT``.
     """
 
     cors_allowed_origins: Annotated[list[str], NoDecode]
@@ -322,7 +324,6 @@ class Settings(WorkerSettings):
     google_client_secret: SecretStr | None = None
     google_redirect_uri: str | None = None
     public_base_url: str | None = None
-    upload_storage_root: Path = Path("./data/uploads")
 
     @field_validator(
         "auth_secret",
