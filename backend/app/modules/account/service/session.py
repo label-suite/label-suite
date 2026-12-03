@@ -33,6 +33,7 @@ from app.modules.account.repository import (
     UserRepository,
 )
 from app.modules.account.schemas import SessionData, SessionUserData
+from app.modules.account.service.avatar import avatar_url
 from app.modules.account.service.errors import (
     RefreshConflictError,
     SessionExpiredError,
@@ -355,7 +356,7 @@ def _system_role(stored: str) -> SystemRole:
 
 
 def session_data(user: User, *, role: SystemRole | None = None) -> SessionData:
-    """Return the response ``data`` for ``user``: exactly ``id``, ``name``, ``email``, ``role``.
+    """Return the response ``data`` for ``user``: the account identity, role and current avatar URL.
 
     Args:
         user: The account.
@@ -367,6 +368,7 @@ def session_data(user: User, *, role: SystemRole | None = None) -> SessionData:
     return SessionData(
         user=SessionUserData(
             id=str(user.id),
+            avatar_url=avatar_url(user.id, user.avatar_url),
             name=user.name,
             email=user.email,
             role=role if role is not None else _system_role(user.role),

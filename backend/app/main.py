@@ -40,6 +40,7 @@ from app.core.schemas import ErrorResponse
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.mail import MailService
 from app.modules.account.router import router as account_router
+from app.modules.account.router.profile import EXPECTED_ACCOUNT_HEADER
 from app.modules.account.service import AccountPrincipalLoader, create_login_failure_store
 from app.modules.admin.service import AdminPermissionMatrixProvider
 from app.modules.health.router import router as health_router
@@ -76,7 +77,13 @@ SCHEDULER_DISABLED_LINE = "scheduler=disabled reason=in_process_tasks hint=run_d
 _log = logging.getLogger(__name__)
 
 CORS_ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
-CORS_ALLOWED_HEADERS = ["Content-Type", "Accept-Language", CORRELATION_ID_HEADER, CSRF_HEADER]
+CORS_ALLOWED_HEADERS = [
+    "Content-Type",
+    "Accept-Language",
+    CORRELATION_ID_HEADER,
+    CSRF_HEADER,
+    EXPECTED_ACCOUNT_HEADER,
+]
 CORS_EXPOSED_HEADERS = [CORRELATION_ID_HEADER]
 
 

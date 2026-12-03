@@ -8,7 +8,9 @@
 import { useState } from "react";
 
 import { useGetCurrentProfile } from "@/api/generated/label-suite";
+import { SPEC_MEMBER } from "@/test/session-fixtures";
 
+import { profileQueryKey } from "../profile-query";
 import { EmailChangeView } from "./email-change-view";
 import { EmailSentView } from "./email-sent-view";
 import type { ProfileNotice } from "../notice";
@@ -23,10 +25,15 @@ export interface EmailChangeTestPageProps {
 
 /** The three screens of the profile page that the Email change touches. */
 export function EmailChangeTestPage({ onNotice }: EmailChangeTestPageProps) {
-  const profile = useGetCurrentProfile({ query: { staleTime: Number.POSITIVE_INFINITY } });
+  const profile = useGetCurrentProfile(
+    { "X-Expected-Account-Id": SPEC_MEMBER.id },
+    {
+      query: { queryKey: profileQueryKey(SPEC_MEMBER.id), staleTime: Number.POSITIVE_INFINITY },
+    },
+  );
   const [notify] = useState(() => onNotice);
   const data = profile.data?.data;
-  const emailChange = useEmailChange(data, notify);
+  const emailChange = useEmailChange(SPEC_MEMBER.id, data, notify);
   if (data === undefined) return null;
   if (emailChange.view === "emailChange") {
     return <EmailChangeView hasPassword={data.hasPassword} emailChange={emailChange} />;
@@ -37,7 +44,13 @@ export function EmailChangeTestPage({ onNotice }: EmailChangeTestPageProps) {
   return (
     <ProfileInfoSection
       profile={data}
-      account={{ name: data.name, email: "" }}
+      account={{
+        id: SPEC_MEMBER.id,
+        name: data.name,
+        email: "",
+        isCurrent: () => true,
+        updateSession: () => undefined,
+      }}
       notify={notify}
       emailChange={emailChange}
     />

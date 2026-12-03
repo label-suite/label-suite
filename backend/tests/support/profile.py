@@ -29,9 +29,10 @@ PROFILE_KEYS = frozenset(
         "googleEmail",
         "pendingEmailChange",
         "emailChangeAvailable",
+        "avatarUrl",
     }
 )
-"""The eight keys of ``data`` in every profile response (spec ``account-profile``)."""
+"""The nine keys of ``data`` in every profile response (spec ``account-profile``)."""
 
 
 async def signed_in(

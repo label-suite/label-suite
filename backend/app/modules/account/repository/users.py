@@ -49,9 +49,9 @@ class UserRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def get_by_id(self, user_id: uuid.UUID) -> User | None:
-        """Return the account with this ID, or ``None``."""
-        return await self._session.get(User, user_id)
+    async def get_by_id(self, user_id: uuid.UUID, *, fresh: bool = False) -> User | None:
+        """Return the account, optionally reloading a row already read during authorization."""
+        return await self._session.get(User, user_id, populate_existing=fresh)
 
     async def get_by_email(self, normalized: str) -> User | None:
         """Return the account whose stored (already normalised) Email equals ``normalized``."""

@@ -15,6 +15,7 @@ export default defineConfig({
       target: "src/api/generated/label-suite.ts",
       clean: true,
       client: "react-query",
+      headers: true,
       httpClient: "axios",
       mock: true,
       override: {

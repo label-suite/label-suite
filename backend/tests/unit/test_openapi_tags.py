@@ -140,6 +140,8 @@ EXPECTED_OPERATION_TAGS = {
     ("POST", "/api/v1/password-link-redemptions"): ["account"],
     ("GET", "/api/v1/current-profile"): ["account"],
     ("PATCH", "/api/v1/current-profile"): ["account"],
+    ("GET", "/api/v1/current-profile-avatar"): ["account"],
+    ("PUT", "/api/v1/current-profile-avatar"): ["account"],
     ("PUT", "/api/v1/current-password"): ["account"],
     ("GET", "/api/v1/notification-preferences"): ["account"],
     ("PUT", "/api/v1/notification-preferences"): ["account"],

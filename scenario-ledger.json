@@ -663,48 +663,6 @@
       "status": "partial",
       "issue": 728,
       "note": "The user's half is verified in this change; the end-to-end case of a system administrator changing the Email belongs to 06-01."
-    },
-    {
-      "id": "01-04-S11",
-      "status": "moved",
-      "issue": 866,
-      "note": "The profile avatar was split out of #867 and is delivered by #866."
-    },
-    {
-      "id": "01-04-S12",
-      "status": "moved",
-      "issue": 866,
-      "note": "The profile avatar was split out of #867 and is delivered by #866."
-    },
-    {
-      "id": "01-04-S13",
-      "status": "moved",
-      "issue": 866,
-      "note": "The profile avatar was split out of #867 and is delivered by #866."
-    },
-    {
-      "id": "01-04-S14",
-      "status": "moved",
-      "issue": 866,
-      "note": "The profile avatar was split out of #867 and is delivered by #866."
-    },
-    {
-      "id": "01-04-S15",
-      "status": "moved",
-      "issue": 866,
-      "note": "The profile avatar was split out of #867 and is delivered by #866."
-    },
-    {
-      "id": "01-04-S16",
-      "status": "moved",
-      "issue": 866,
-      "note": "The profile avatar was split out of #867 and is delivered by #866."
-    },
-    {
-      "id": "01-04-S62",
-      "status": "moved",
-      "issue": 866,
-      "note": "The profile avatar was split out of #867 and is delivered by #866."
     }
   ]
 }

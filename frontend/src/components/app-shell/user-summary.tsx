@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import { cn } from "@/lib/utils";
+import { useBlobImage } from "@/lib/use-blob-image";
 
 import { SignOutButton } from "./sign-out-button";
 import type { ShellUser } from "./types";
@@ -9,6 +10,8 @@ import { avatarInitials, shownName } from "./user-display";
 
 /** Props of {@link UserSummary}. */
 export interface UserSummaryProps {
+  /** Saved image when available; initials cover loading, failure and an empty avatar. */
+  avatar?: Blob;
   /** The signed-in person: name, email for an empty name, and the role label key. */
   user: ShellUser;
   /** Where the profile link goes. */
@@ -30,6 +33,7 @@ export interface UserSummaryProps {
  */
 export function UserSummary({
   user,
+  avatar,
   profileHref,
   collapsed,
   signingOut,
@@ -37,6 +41,7 @@ export function UserSummary({
 }: UserSummaryProps) {
   const { t } = useTranslation("appShell");
   const name = shownName(user);
+  const imageRef = useBlobImage(avatar);
 
   return (
     <div
@@ -53,9 +58,13 @@ export function UserSummary({
         >
           <span
             aria-hidden="true"
-            className="flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-ring/15 bg-card text-(length:--text-caption) font-bold text-primary"
+            className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-ring/15 bg-card text-(length:--text-caption) font-bold text-primary"
           >
-            {avatarInitials(name)}
+            {avatar ? (
+              <img alt="" ref={imageRef} className="size-full object-cover object-center" />
+            ) : (
+              avatarInitials(name)
+            )}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-(length:--text-label) leading-tight font-semibold text-foreground">

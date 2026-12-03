@@ -31,7 +31,8 @@
  *   migrates a fresh database.
  * - A `setup` project runs first and creates the Seeder admin with the
  *   initialisation command; the chromium project depends on it (login-auth-guard
- *   design D11). In compose mode there is no setup: no journey signs in there.
+ *   design D11). In compose mode the avatar journey signs in with a disposable
+ *   member provisioned in the running tier and supplied through the environment.
  * - The backend has a mail service and Google sign-in configured, with
  *   placeholder credentials, so the sign-in page shows both entrances
  *   (self-register design D14). Its mail goes to a third web server, the mail

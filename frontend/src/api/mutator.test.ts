@@ -14,6 +14,11 @@ import {
   healthPendingHandler,
 } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
+import {
+  SESSION_REFRESH_URL,
+  accountErrorResponse,
+  sessionCreatedResponse,
+} from "@/test/session-fixtures";
 
 import { ApiError, isApiError } from "./api-error";
 import type { HealthDataResponse } from "./generated/label-suite.schemas";
@@ -261,6 +266,8 @@ describe("apiFetch success", () => {
       expect(started).toHaveLength(1);
       expect(cleared).toContain(started[0]);
     } finally {
+      // The spies wrap the fake clock. Restore them before uninstalling it.
+      vi.restoreAllMocks();
       vi.useRealTimers();
     }
   });
@@ -419,6 +426,128 @@ describe("apiFetch connection failures", () => {
     controller.abort();
 
     expect(asApiError(await pending).kind).toBe("aborted");
+  });
+});
+
+describe("apiFetch binary operations", () => {
+  const read = { ...HEALTH_REQUEST, responseType: "blob" } as const;
+  const bytes = Uint8Array.of(0, 128, 255);
+
+  it.each(["image/jpeg", "image/png", "image/webp"])(
+    "returns the original bytes and media type for %s",
+    async (type) => {
+      vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-ls_csrf=readable");
+      const fetchSpy = vi.spyOn(globalThis, "fetch");
+      server.use(
+        http.get(HEALTH_URL, () => new HttpResponse(bytes, { headers: { "Content-Type": type } })),
+      );
+
+      const blob = await apiFetch<Blob>(read);
+
+      expect(blob.type).toBe(type);
+      expect(new Uint8Array(await blob.arrayBuffer())).toEqual(bytes);
+      const init = fetchSpy.mock.calls[0]?.[1];
+      expect(init?.credentials).toBe("include");
+      const headers = new Headers(init?.headers);
+      expect(headers.get("Accept-Language")).toBe("zh-TW");
+      expect(headers.has("X-CSRF-Token")).toBe(false);
+    },
+  );
+
+  it("requires an explicit binary mode even when the response is an image", async () => {
+    server.use(
+      http.get(
+        HEALTH_URL,
+        () => new HttpResponse(bytes, { headers: { "Content-Type": "image/png" } }),
+      ),
+    );
+    await expect(apiFetch(HEALTH_REQUEST)).rejects.toMatchObject({
+      kind: "invalidResponse",
+      status: 200,
+    });
+  });
+
+  it("rejects a success envelope or an undeclared image type in binary mode", async () => {
+    server.use(healthOkHandler());
+    await expect(apiFetch(read)).rejects.toMatchObject({ kind: "invalidResponse", status: 200 });
+    server.use(
+      http.get(
+        HEALTH_URL,
+        () => new HttpResponse(bytes, { headers: { "Content-Type": "image/svg+xml" } }),
+      ),
+    );
+    await expect(apiFetch(read)).rejects.toMatchObject({ kind: "invalidResponse", status: 200 });
+  });
+
+  it("rejects a successful HTML response in binary mode without exposing its contents", async () => {
+    server.use(http.get(HEALTH_URL, () => HttpResponse.html("private proxy text")));
+    const error = asApiError(await failureOf(read));
+    expect(error).toMatchObject({ kind: "invalidResponse", status: 200 });
+    expect(error.message).not.toContain("private proxy text");
+  });
+
+  it("reads the image after an expired download session refreshes", async () => {
+    let refreshed = false;
+    server.use(
+      http.get(HEALTH_URL, () =>
+        refreshed
+          ? new HttpResponse(bytes, { headers: { "Content-Type": "image/png" } })
+          : accountErrorResponse("AUTH_REQUIRED", 401),
+      ),
+      http.post(SESSION_REFRESH_URL, () => {
+        refreshed = true;
+        return sessionCreatedResponse();
+      }),
+    );
+    const blob = await apiFetch<Blob>(read);
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(bytes);
+  });
+
+  it("parses an error envelope for a binary operation", async () => {
+    server.use(healthDatabaseUnavailableHandler());
+    await expect(apiFetch(read)).rejects.toMatchObject({
+      kind: "http",
+      status: 503,
+      code: "DATABASE_UNAVAILABLE",
+    });
+  });
+
+  it("keeps the status of a proxy HTML error on upload without exposing its contents", async () => {
+    server.use(
+      http.put(HEALTH_URL, () => HttpResponse.html("private proxy text", { status: 413 })),
+    );
+    const error = asApiError(
+      await failureOf({ ...HEALTH_REQUEST, method: "PUT", data: new FormData() }),
+    );
+    expect(error).toMatchObject({ kind: "invalidResponse", status: 413, traceId: null });
+    expect(error.message).not.toContain("private proxy text");
+  });
+
+  it.each(["timeout", "aborted"] as const)("preserves %s while reading the Blob", async (kind) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let reading = false;
+    vi.spyOn(globalThis, "fetch").mockImplementation((_url, init) => {
+      const response = new Response(bytes, { headers: { "Content-Type": "image/png" } });
+      vi.spyOn(response, "blob").mockImplementation(() => {
+        reading = true;
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(new Error("read interrupted"));
+          });
+        });
+      });
+      return Promise.resolve(response);
+    });
+    const controller = new AbortController();
+    const result = apiFetch({ ...read, signal: controller.signal }, { timeoutMs: 20 }).catch(
+      (error: unknown) => error,
+    );
+    // A response with headers is available before its bytes finish arriving.
+    await vi.advanceTimersByTimeAsync(0);
+    if (kind === "aborted") controller.abort();
+    await vi.advanceTimersByTimeAsync(20);
+    expect(await result).toMatchObject({ kind });
+    expect(reading).toBe(true);
   });
 });
 

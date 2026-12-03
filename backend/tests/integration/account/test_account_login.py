@@ -30,10 +30,10 @@ async def _post(client: httpx.AsyncClient, body: object, **kwargs: object) -> ht
 # --- success -----------------------------------------------------------------------------
 
 
-async def test_sign_in_returns_201_with_the_four_user_fields(
+async def test_sign_in_returns_201_with_the_five_user_fields(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """[01-01-S08] Signing in returns 201 with the four user fields."""
+    """[01-01-S08] Signing in returns 201 with the five user fields."""
 
     user = await add_user(account_db)
 
@@ -44,7 +44,13 @@ async def test_sign_in_returns_201_with_the_four_user_fields(
     body = response.json()
     assert body["success"] is True
     assert body["data"] == {
-        "user": {"id": str(user.id), "name": "王小明", "email": "user@example.com", "role": "user"}
+        "user": {
+            "id": str(user.id),
+            "name": "王小明",
+            "email": "user@example.com",
+            "role": "user",
+            "avatarUrl": None,
+        }
     }
     assert len(await sessions_of(account_db, user.id)) == 1
 

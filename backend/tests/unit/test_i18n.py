@@ -216,6 +216,10 @@ EXPECTED_MESSAGES = {
         "沒有連結 Google 帳號，請再試一次",
         "Your Google account was not linked. Please try again.",
     ),
+    "account.avatar_request_too_large": (
+        "頭像上傳請求過大。",
+        "The avatar upload request is too large.",
+    ),
     # profile-settings task 5.2; the retryable sentence of 01-04 Q40.
     "account.update_conflict": (
         "平台暫時沒有回應，請稍後再試。",

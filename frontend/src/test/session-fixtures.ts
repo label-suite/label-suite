@@ -30,6 +30,7 @@ export const SESSION_REFRESH_URL = `${TEST_API_BASE_URL}/api/v1/session-refreshe
 
 /** A signed-in member, used as the default account in fixtures. */
 export const SAMPLE_MEMBER: SessionUserData = {
+  avatarUrl: null,
   id: "0b6f3a52-1c7e-4d2a-9f41-6e8b2c9d0a17",
   name: "Mei Lin",
   email: "mei.lin@example.com",
@@ -129,6 +130,7 @@ export const GOOGLE_SESSIONS_URL = `${TEST_API_BASE_URL}/api/v1/google-sessions`
 
 /** The platform member of the spec scenarios. */
 export const SPEC_MEMBER: SessionUserData = {
+  avatarUrl: null,
   id: "5a1e2c3d-4b5f-4a6e-8c7d-9e0f1a2b3c4d",
   name: "王小明",
   email: "user@example.com",
@@ -137,6 +139,7 @@ export const SPEC_MEMBER: SessionUserData = {
 
 /** A system administrator. */
 export const SAMPLE_ADMIN: SessionUserData = {
+  avatarUrl: null,
   id: "6b2f3d4e-5c6a-4b7f-9d8e-0f1a2b3c4d5e",
   name: "Admin Chen",
   email: "admin@example.com",

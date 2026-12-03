@@ -25,7 +25,9 @@ import {
   profileErrorResponse,
   profileWithPending,
 } from "@/test/profile-fixtures";
+import { SPEC_MEMBER } from "@/test/session-fixtures";
 
+import { profileQueryKey } from "../profile-query";
 import { renderEmailChangePage } from "./email-change.test-helper";
 import type { ProfileNotice } from "../notice";
 
@@ -117,7 +119,7 @@ describe("Email 列顯示待驗證的變更", () => {
     expect(screen.getByText(PENDING_SENTENCE)).toBeInTheDocument();
 
     act(() => {
-      client.setQueryData(getGetCurrentProfileQueryKey(), {
+      client.setQueryData(profileQueryKey(SPEC_MEMBER.id), {
         data: SPEC_PROFILE,
         meta: { traceId: "t", timestamp: "y" },
       });
@@ -186,10 +188,23 @@ describe("重新寄送的冷卻倒數", () => {
   });
 
   it("restarts the countdown from the profile after a 429 ACCOUNT_EMAIL_CHANGE_COOLDOWN", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
     answerResends(() => profileErrorResponse("ACCOUNT_EMAIL_CHANGE_COOLDOWN", 429));
-    answerProfile(profileWithPending({ email: "new@example.com", resendAvailableInSeconds: 35 }));
+    const refreshed = profileWithPending({
+      email: "new@example.com",
+      resendAvailableInSeconds: 35,
+    });
+    const owners: (string | null)[] = [];
+    server.use(
+      http.get(CURRENT_PROFILE_URL, ({ request }) => {
+        owners.push(request.headers.get("X-Expected-Account-Id"));
+        return HttpResponse.json(profileBody(refreshed));
+      }),
+    );
     const user = userEvent.setup();
-    renderSection(profileWithPending({ email: "new@example.com", resendAvailableInSeconds: 0 }));
+    const client = renderSection(
+      profileWithPending({ email: "new@example.com", resendAvailableInSeconds: 0 }),
+    );
 
     await user.click(resendButton());
 
@@ -198,7 +213,10 @@ describe("重新寄送的冷卻倒數", () => {
     });
     expect(resendButton()).toBeDisabled();
     expect(resends).toBe(1);
-    expect(profileReads).toBeGreaterThanOrEqual(1);
+    const prefix = getGetCurrentProfileQueryKey();
+    expect(owners).toEqual([SPEC_MEMBER.id]);
+    expect(client.getQueryData([...prefix, SPEC_MEMBER.id])).toMatchObject({ data: refreshed });
+    expect(client.getQueryData(prefix)).toBeUndefined();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

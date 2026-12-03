@@ -7,7 +7,7 @@ the credential version cannot be returned (security-agent-rules S4).
 """
 
 from collections import Counter
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, StrictBool, field_validator
 from pydantic_core import PydanticCustomError
@@ -23,6 +23,7 @@ from app.modules.account.schemas.fields import (
 )
 
 __all__ = [
+    "AvatarFields",
     "EmailChangeRequest",
     "EmailChangeResendRequest",
     "GoogleLinkAuthorizationRequest",
@@ -51,6 +52,12 @@ class ProfileUpdateRequest(RequestModel):
 
     name: DisplayName
     contact_info: Annotated[str, Field(max_length=255)]
+
+
+class AvatarFields(ProfileUpdateRequest):
+    """Text fields of an avatar change, with the same validation as a JSON profile update."""
+
+    avatar_action: Literal["replace", "remove"]
 
 
 class PasswordUpdateRequest(RequestModel):
@@ -191,6 +198,7 @@ class ProfileData(ResponseModel):
     Attributes:
         name: The display name, stored trimmed.
         contact_info: The contact info as stored; ``""`` when empty, never ``null``.
+        avatar_url: Authenticated URL of the current avatar, or None.
         masked_email: The Email with most of its local part hidden (``mask_email``).
         has_password: Whether the account has a local password.
         google_linked: Whether a Google account is linked.
@@ -210,3 +218,4 @@ class ProfileData(ResponseModel):
     google_email: str | None
     pending_email_change: PendingEmailChangeData | None
     email_change_available: bool
+    avatar_url: str | None

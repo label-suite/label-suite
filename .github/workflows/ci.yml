@@ -1080,6 +1080,19 @@ jobs:
       - name: Check that a Lite sign-in survives a restart
         run: scripts/check-login-survives-restart.sh http://localhost:8080
 
+      - name: Create a disposable avatar member on Lite
+        run: &create-avatar-member |
+          email="avatar-$(openssl rand -hex 8)@example.test"
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          docker compose cp e2e/shared/account_db.py backend:/tmp/avatar-member.py
+          printf '%s\n' "$password" | docker compose exec -T backend python /tmp/avatar-member.py add --email "$email" --name "Avatar Member" > /dev/null
+          echo "E2E_AVATAR_EMAIL=$email" >> "$GITHUB_ENV"
+          echo "E2E_AVATAR_PASSWORD=$password" >> "$GITHUB_ENV"
+
+      - name: Check the Lite avatar upload through nginx
+        run: E2E_TARGET=compose E2E_BASE_URL=http://localhost:8080 pnpm --filter e2e test public-entry/profile-avatar.spec.ts
+
       # Stopping the backend makes nginx answer its own error page; the headers
       # must still be there (502 or 504, either is accepted).
       - name: Stop the Lite backend
@@ -1139,8 +1152,14 @@ jobs:
       - name: Check the production security headers
         run: scripts/check-security-headers.sh http://localhost:8080
 
-      # Loads the page shell in a browser against the running production tier and
-      # fails on a CSP violation or a failed request.
+      - name: Create a disposable avatar member on production
+        env:
+          COMPOSE_FILE: docker-compose.prod.yml
+          AUTH_SECRET: ${{ env.GENERATED_AUTH_SECRET }}
+          POSTGRES_PASSWORD: ${{ env.GENERATED_POSTGRES_PASSWORD }}
+        run: *create-avatar-member
+
+      # Covers the browser's CSP and the authenticated avatar upload through nginx.
       - name: Check the public entry in a browser
         run: E2E_TARGET=compose E2E_BASE_URL=http://localhost:8080 pnpm --filter e2e test
 

@@ -226,12 +226,14 @@ class SessionUserData(ResponseModel):
         name: The display name.
         email: The stored, normalised Email.
         role: The system role read from the database for this request; display only.
+        avatar_url: Authenticated URL of the current avatar, or None.
     """
 
     id: str
     name: str
     email: str
     role: SystemRole
+    avatar_url: str | None
 
 
 class SessionData(ResponseModel):

@@ -8,20 +8,37 @@ all (email-change system-design D11, D12); the pending change is answered as the
 Email and the seconds until a resend, never its link, hash or expiry.
 """
 
+import sqlite3
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, BinaryIO
 
+from anyio import to_thread
 from fastapi import Depends, Request
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import AuthenticationRequiredError
 from app.core.config import Settings
 from app.core.db import get_db
+from app.core.errors import NotFoundError
+from app.core.upload_storage import (
+    UploadBatch,
+    UploadNotFoundError,
+    UploadStorage,
+    UploadStorageError,
+)
 from app.modules.account.models import AccountEmailChangeRequest, User
 from app.modules.account.repository import EmailChangeRequestRepository, UserRepository
-from app.modules.account.schemas import ProfileData
+from app.modules.account.schemas import ProfileData, ProfileUpdateRequest
+from app.modules.account.service.avatar import (
+    AVATAR_POLICY,
+    AvatarReference,
+    avatar_scope,
+    avatar_url,
+)
 from app.modules.account.service.email_change import EmailChangePolicy, pending_email_change
+from app.modules.account.service.errors import AccountUpdateConflictError
 
 __all__ = ["MASK", "ProfileService", "get_profile_service", "mask_email", "profile_data"]
 
@@ -55,7 +72,7 @@ def profile_data(
     email_change_available: bool,
     now: datetime,
 ) -> ProfileData:
-    """Return the eight profile fields of ``user``; the Email masked, secrets as booleans.
+    """Return the nine profile fields of ``user``; the Email masked, secrets as booleans.
 
     Args:
         user: The caller's account.
@@ -69,6 +86,7 @@ def profile_data(
         name=user.name,
         contact_info=user.contact_info,
         masked_email=mask_email(user.email),
+        avatar_url=avatar_url(user.id, user.avatar_url),
         has_password=user.hashed_password is not None,
         google_linked=linked,
         google_email=user.google_email if linked else None,
@@ -78,13 +96,14 @@ def profile_data(
 
 
 class ProfileService:
-    """Reads and changes the caller's own name and contact info; owns the commit.
+    """Read and atomically update the caller's profile and private avatar reference.
 
     Args:
         db: The request's session.
         policy: Gives the seconds until a pending Email change may be resent.
         email_change_available: Whether this deployment has a mail service, answered
             as ``emailChangeAvailable``.
+        storage: Private storage rooted at this deployment's configured directory.
         users: Reads the account; a ``UserRepository`` over ``db`` when omitted.
         email_changes: Reads the pending Email change; over ``db`` when omitted.
     """
@@ -95,10 +114,12 @@ class ProfileService:
         *,
         policy: EmailChangePolicy,
         email_change_available: bool,
+        storage: UploadStorage,
         users: UserRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
     ) -> None:
         self._db = db
+        self._storage = storage
         self._policy = policy
         self._email_change_available = email_change_available
         self._users = users or UserRepository(db)
@@ -129,11 +150,84 @@ class ProfileService:
         Raises:
             AuthenticationRequiredError: The account vanished after authorization.
         """
-        user = await self._account(user_id)
-        user.name = name
-        user.contact_info = contact_info
-        await self._db.commit()
-        return await self._data(user, now)
+        return await self._save(user_id, name, contact_info, now, change_avatar=False)
+
+    async def update_avatar(
+        self,
+        user_id: uuid.UUID,
+        fields: ProfileUpdateRequest,
+        upload: tuple[BinaryIO, str] | None,
+        now: datetime,
+    ) -> ProfileData:
+        """Replace or remove the avatar together with the validated text fields."""
+        return await self._save(
+            user_id, fields.name, fields.contact_info, now, change_avatar=True, upload=upload
+        )
+
+    async def open_avatar(self, user_id: uuid.UUID, version: str) -> tuple[BinaryIO, str]:
+        """Open only the caller's current version. The response owns the returned stream."""
+        user = await self._account(user_id, fresh=True)
+        ref = AvatarReference.parse(user.avatar_url)
+        if ref is None or ref.version(user_id) != version:
+            raise NotFoundError
+        try:
+            stream = await to_thread.run_sync(
+                self._storage.open, avatar_scope(user_id), ref.object_key
+            )
+        except UploadNotFoundError:
+            raise NotFoundError from None
+        return stream, ref.media_type
+
+    async def _save(
+        self,
+        user_id: uuid.UUID,
+        name: str,
+        contact_info: str,
+        now: datetime,
+        *,
+        change_avatar: bool,
+        upload: tuple[BinaryIO, str] | None = None,
+    ) -> ProfileData:
+        batch = None
+        reference = None
+        committing = False
+        try:
+            if upload is not None:
+                batch = await to_thread.run_sync(self._storage.begin, avatar_scope(user_id))
+                saved = await to_thread.run_sync(batch.stage, *upload, AVATAR_POLICY)
+                reference = AvatarReference.from_upload(saved).encode()
+                await to_thread.run_sync(batch.publish)
+            user = await self._locked_account(user_id)
+            user.name, user.contact_info = name, contact_info
+            if change_avatar:
+                user.avatar_url = reference
+            await self._db.flush()
+            data = await self._data(user, now)
+            committing = True
+            await self._db.commit()
+        except BaseException as exc:
+            conflict = _write_conflict(exc)
+            rejected = isinstance(exc, IntegrityError) and not exc.connection_invalidated
+            if not committing or conflict or rejected:
+                await self._rollback(batch)
+            if conflict:
+                raise AccountUpdateConflictError from None
+            raise
+        if batch is not None:
+            await to_thread.run_sync(batch.retain)
+        return data
+
+    async def _locked_account(self, user_id: uuid.UUID) -> User:
+        if not await self._users.lock(user_id):
+            raise AuthenticationRequiredError
+        return await self._account(user_id, fresh=True)
+
+    async def _rollback(self, batch: UploadBatch | None) -> None:
+        try:
+            await self._db.rollback()
+        finally:
+            if batch is not None:
+                await to_thread.run_sync(_discard_batch, batch)
 
     async def _data(self, user: User, now: datetime) -> ProfileData:
         return profile_data(
@@ -144,11 +238,27 @@ class ProfileService:
             now=now,
         )
 
-    async def _account(self, user_id: uuid.UUID) -> User:
-        user = await self._users.get_by_id(user_id)
+    async def _account(self, user_id: uuid.UUID, *, fresh: bool = False) -> User:
+        user = await self._users.get_by_id(user_id, fresh=fresh)
         if user is None:
             raise AuthenticationRequiredError
         return user
+
+
+def _discard_batch(batch: UploadBatch) -> None:
+    try:
+        batch.rollback()
+    except UploadStorageError:
+        batch.rollback()
+
+
+def _write_conflict(exc: BaseException) -> bool:
+    if not isinstance(exc, DBAPIError) or exc.connection_invalidated:
+        return False
+    code = getattr(exc.orig, "sqlite_errorcode", None)
+    if isinstance(code, int):
+        return (code & 0xFF) in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}
+    return getattr(exc.orig, "sqlstate", None) in {"40001", "40P01", "55P03"}
 
 
 def get_profile_service(
@@ -161,5 +271,8 @@ def get_profile_service(
     """
     settings: Settings = request.app.state.settings
     return ProfileService(
-        db, policy=EmailChangePolicy(), email_change_available=settings.mail_configured()
+        db,
+        policy=EmailChangePolicy(),
+        email_change_available=settings.mail_configured(),
+        storage=UploadStorage(settings.upload_storage_root),
     )

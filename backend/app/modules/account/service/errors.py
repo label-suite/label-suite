@@ -8,6 +8,7 @@ from app.core.errors import AppError
 
 __all__ = [
     "AccountUpdateConflictError",
+    "AvatarRequestTooLargeError",
     "CurrentPasswordInvalidError",
     "EmailChangeCooldownError",
     "EmailChangeLimitedError",
@@ -29,6 +30,14 @@ __all__ = [
     "SessionExpiredError",
     "SessionInvalidError",
 ]
+
+
+class AvatarRequestTooLargeError(AppError):
+    """The complete avatar request exceeded the multipart transport limit."""
+
+    status_code = 413
+    code = "ACCOUNT_AVATAR_REQUEST_TOO_LARGE"
+    message_key = "account.avatar_request_too_large"
 
 
 class InvalidCredentialsError(AppError):

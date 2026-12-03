@@ -43,12 +43,14 @@ export interface EmailChangeController {
 /**
  * Holds the page's Email change.
  *
+ * @param owner The signed-in account whose profile supplies the pending change.
  * @param profile The caller's profile once read: its pending change seeds the
  *   countdown, `hasPassword` decides whether the current password is asked and
  *   `emailChangeAvailable` whether 「變更」 opens anything.
  * @param notify Shows the resend's success toast.
  */
 export function useEmailChange(
+  owner: string | undefined,
   profile: ProfileData | undefined,
   notify: Notify,
 ): EmailChangeController {
@@ -62,7 +64,7 @@ export function useEmailChange(
     setView("profile");
   };
 
-  const resend = useEmailChangeResend(profile?.pendingEmailChange, notify, () => {
+  const resend = useEmailChangeResend(owner, profile?.pendingEmailChange, notify, () => {
     if (view === "emailSent") backToProfile();
   });
   const form = useEmailChangeForm(profile?.hasPassword === true, {

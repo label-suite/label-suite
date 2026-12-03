@@ -11,7 +11,9 @@ import {
   createEmailChange,
   createEmailChangeResend,
   createEmailChangeVerification,
+  getCurrentProfileAvatar,
   getHealth,
+  updateCurrentProfileAvatar,
   useGetHealth,
 } from "./generated/label-suite";
 import type {
@@ -21,6 +23,7 @@ import type {
   PendingEmailChangeData,
   PendingEmailChangeDataResponse,
   ProfileData,
+  SessionUserData,
 } from "./generated/label-suite.schemas";
 import generatedClientSource from "./generated/label-suite.ts?raw";
 import type { ResponseMeta } from "./mutator";
@@ -32,6 +35,23 @@ import type { ResponseMeta } from "./mutator";
  * the rules-of-hooks lint accepts the call; it is only inspected, never run.
  */
 const useHealthQuery = () => useGetHealth();
+
+describe("generated profile avatar types", () => {
+  it("requires a nullable avatar URL on both views of the signed-in account", () => {
+    expectTypeOf<Pick<ProfileData, "avatarUrl">>().toEqualTypeOf<{ avatarUrl: string | null }>();
+    expectTypeOf<Pick<SessionUserData, "avatarUrl">>().toEqualTypeOf<{
+      avatarUrl: string | null;
+    }>();
+  });
+
+  it("returns binary data on download and the profile with metadata on upload", () => {
+    expectTypeOf(getCurrentProfileAvatar).returns.resolves.toEqualTypeOf<Blob>();
+    expectTypeOf(updateCurrentProfileAvatar).returns.resolves.toEqualTypeOf<{
+      data: ProfileData;
+      meta: ResponseMeta;
+    }>();
+  });
+});
 
 describe("generated health client", () => {
   it("exposes the health payload together with the response meta", () => {

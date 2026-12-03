@@ -12,6 +12,7 @@ import path from "node:path";
 
 import type { BrowserContext, Page, Request } from "@playwright/test";
 
+import { avatarPng } from "../shared/avatar-image.ts";
 import { createAccount, sessionsOf, type TestAccount } from "../shared/accounts.ts";
 import { okEnvelope } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
@@ -792,7 +793,14 @@ test.describe("acceptance: requests and answers", () => {
       expect(response?.status()).toBe(200);
       const body = (await response?.json()) as { data: { user: Record<string, unknown> } };
       expect(Object.keys(body.data)).toEqual(["user"]);
-      expect(Object.keys(body.data.user).sort()).toEqual(["email", "id", "name", "role"]);
+      expect(Object.keys(body.data.user).sort()).toEqual([
+        "avatarUrl",
+        "email",
+        "id",
+        "name",
+        "role",
+      ]);
+      expect(body.data.user.avatarUrl).toBeNull();
       expect(body.data.user.email).toBe(account.email);
       expect(body.data.user.role).toBe(role);
       expect(JSON.stringify(body)).not.toMatch(ANSWER_NAMES);
@@ -898,4 +906,56 @@ test.describe("acceptance: a system role outside the contract (session answer st
     await expect(page.getByRole("alert")).toHaveCount(0);
     expect(counts().deletes).toBe(0);
   });
+});
+
+test("a saved avatar adds only its private download when the dashboard sidebar shows it", async ({
+  page,
+}) => {
+  await signInAs(page, "user");
+  await page.goto("/account/profile");
+  const profile = page.getByRole("region", { name: "個人資料" });
+  await profile
+    .locator('input[type="file"]')
+    .setInputFiles({ name: "sidebar.png", mimeType: "image/png", buffer: avatarPng(17) });
+  await profile.getByRole("button", { name: "儲存", exact: true }).click();
+  await expect(page.getByRole("link", { name: "前往個人設定" }).locator("img")).toHaveAttribute(
+    "src",
+    /^blob:/,
+  );
+  const finished: string[] = [];
+  page.on("requestfinished", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith("/api/"))
+      finished.push(request.method() + " " + url.pathname + url.search);
+  });
+  async function checkDashboard(visible: boolean) {
+    finished.length = 0;
+    await page.goto(LANDING_PATH);
+    await expect(entrySection(page)).toBeVisible();
+    if (visible)
+      await expect(page.getByRole("link", { name: "前往個人設定" }).locator("img")).toHaveAttribute(
+        "src",
+        /^blob:/,
+      );
+    await page.evaluate(() => fetch("/theme-init.js", { cache: "no-store" }));
+    expect(finished).toEqual(
+      visible
+        ? [
+            "GET " + CURRENT,
+            expect.stringMatching(/^GET \/api\/v1\/current-profile-avatar\?v=[0-9a-f]{64}$/),
+          ]
+        : ["GET " + CURRENT],
+    );
+    expect(await page.locator("body").innerText()).not.toMatch(ANSWER_NAMES);
+  }
+  await checkDashboard(true);
+  await page.getByRole("button", { name: "收合側欄" }).click();
+  await checkDashboard(false);
+  await page.getByRole("button", { name: "展開側欄" }).click();
+  await expect(page.getByRole("link", { name: "前往個人設定" }).locator("img")).toHaveAttribute(
+    "src",
+    /^blob:/,
+  );
+  await page.setViewportSize(PHONE);
+  await checkDashboard(false);
 });

@@ -7,17 +7,24 @@ is no way to read or change another account. Handler docstrings become the publi
 operation descriptions, so they stay free of internal names.
 """
 
-from typing import Annotated
+from collections.abc import Iterator
+from typing import Annotated, BinaryIO
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from pydantic import WithJsonSchema
+from starlette.responses import StreamingResponse
+from starlette.types import Receive, Scope, Send
 
-from app.core.authz import AccessGrant, require_permission
+from app.core.authz import AccessGrant, PermissionDeniedError, require_permission
 from app.core.clock import utc_now
 from app.core.cookies import SessionCookies
 from app.core.envelope import ok
 from app.core.paths import API_V1_PREFIX
 from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse, ErrorResponse
+from app.core.upload_storage import UploadValidationError
+from app.modules.account.router.avatar_form import avatar_form, invalid_form, multipart_schema
 from app.modules.account.schemas import (
     EmailChangeRequest,
     EmailChangeResendRequest,
@@ -47,13 +54,19 @@ from app.modules.account.service import (
     require_email_change,
 )
 
-__all__ = ["REQUIRE_EDIT", "REQUIRE_VIEW", "router"]
+__all__ = ["EXPECTED_ACCOUNT_HEADER", "REQUIRE_EDIT", "REQUIRE_VIEW", "router"]
 
 router = APIRouter()
 
 _ERROR: dict[str, object] = {"model": ErrorResponse}
 REQUIRE_VIEW = require_permission(PermissionKey.ACCOUNT_PROFILE_VIEW)
 REQUIRE_EDIT = require_permission(PermissionKey.ACCOUNT_PROFILE_EDIT)
+EXPECTED_ACCOUNT_HEADER = "X-Expected-Account-Id"
+ExpectedAccountId = Annotated[
+    UUID | None,
+    WithJsonSchema({"type": "string", "format": "uuid"}),
+    Header(alias=EXPECTED_ACCOUNT_HEADER, description="Account that opened the profile form."),
+]
 CURRENT_PROFILE_LOCATION = f"{API_V1_PREFIX}/current-profile"
 """Where a pending Email change is read back; the ``Location`` of the two ``201``."""
 _CREATED_PENDING: dict[str, object] = {
@@ -75,25 +88,127 @@ _EMAIL_CHANGE_RESPONSES: dict[int | str, dict[str, object]] = {
 """What both Email-change writes declare; submitting adds ``400``, resending ``404``."""
 
 
-@router.get("/current-profile", responses={401: _ERROR, 403: _ERROR})
-async def get_current_profile(
-    request: Request,
+def _profile_owner(grant: AccessGrant, expected_account_id: UUID | None) -> UUID:
+    """Return the authorized account after checking the form's optional precondition."""
+    owner = grant.principal.user_id
+    if expected_account_id is not None and expected_account_id != owner:
+        raise PermissionDeniedError
+    return owner
+
+
+class _AvatarResponse(StreamingResponse):
+    def __init__(self, stream: BinaryIO, media_type: str) -> None:
+        self._stream = stream
+
+        def chunks() -> Iterator[bytes]:
+            while chunk := stream.read(64 * 1024):
+                yield chunk
+
+        super().__init__(
+            chunks(),
+            media_type=media_type,
+            headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self._stream.close()
+
+
+@router.get(
+    "/current-profile-avatar",
+    response_class=StreamingResponse,
+    responses={
+        200: {
+            "content": {
+                mime: {"schema": {"type": "string", "format": "binary"}}
+                for mime in ("image/jpeg", "image/png", "image/webp")
+            },
+            "headers": {
+                key: {"schema": {"type": "string"}}
+                for key in ("Cache-Control", "X-Content-Type-Options")
+            },
+        },
+        401: _ERROR,
+        403: _ERROR,
+        404: _ERROR,
+        422: _ERROR,
+        500: _ERROR,
+    },
+)
+async def get_current_profile_avatar(
     grant: Annotated[AccessGrant, Depends(REQUIRE_VIEW)],
     service: Annotated[ProfileService, Depends(get_profile_service)],
+    v: Annotated[str, Query(min_length=64, max_length=64, pattern="^[0-9a-f]{64}$")],
+) -> StreamingResponse:
+    """Read the original bytes of the caller's current avatar version."""
+    stream, media_type = await service.open_avatar(grant.principal.user_id, v)
+    return _AvatarResponse(stream, media_type)
+
+
+@router.put(
+    "/current-profile-avatar",
+    openapi_extra=multipart_schema(),
+    responses={401: _ERROR, 403: _ERROR, 409: _ERROR, 413: _ERROR, 422: _ERROR, 500: _ERROR},
+)
+async def update_current_profile_avatar(
+    request: Request,
+    grant: Annotated[AccessGrant, Depends(REQUIRE_EDIT)],
+    service: Annotated[ProfileService, Depends(get_profile_service)],
+    expected_account_id: ExpectedAccountId = None,
+) -> ApiResponse[ProfileData]:
+    """Save the caller's text fields and replace or remove the avatar in one operation."""
+    owner = _profile_owner(grant, expected_account_id)
+    async with avatar_form(request) as (fields, upload):
+        try:
+            data = await service.update_avatar(owner, fields, upload, utc_now())
+        except UploadValidationError:
+            raise invalid_form("avatar") from None
+    return ok(data, request)
+
+
+@router.get(
+    "/current-profile",
+    responses={
+        200: {
+            "headers": {
+                "Cache-Control": {
+                    "description": "Personal profile data must not be stored by HTTP caches.",
+                    "schema": {"type": "string"},
+                },
+            },
+        },
+        401: _ERROR,
+        403: _ERROR,
+    },
+)
+async def get_current_profile(
+    request: Request,
+    response: Response,
+    grant: Annotated[AccessGrant, Depends(REQUIRE_VIEW)],
+    service: Annotated[ProfileService, Depends(get_profile_service)],
+    expected_account_id: ExpectedAccountId = None,
 ) -> ApiResponse[ProfileData]:
     """Return the caller's own profile; the Email is partly masked."""
-    return ok(await service.get(grant.principal.user_id, utc_now()), request)
+    owner = _profile_owner(grant, expected_account_id)
+    data = await service.get(owner, utc_now())
+    response.headers["Cache-Control"] = "private, no-store"
+    return ok(data, request)
 
 
-@router.patch("/current-profile", responses={401: _ERROR, 403: _ERROR})
+@router.patch("/current-profile", responses={401: _ERROR, 403: _ERROR, 409: _ERROR})
 async def update_current_profile(
     request: Request,
     body: ProfileUpdateRequest,
     grant: Annotated[AccessGrant, Depends(REQUIRE_EDIT)],
     service: Annotated[ProfileService, Depends(get_profile_service)],
+    expected_account_id: ExpectedAccountId = None,
 ) -> ApiResponse[ProfileData]:
     """Change the caller's own name and contact info."""
-    data = await service.update(grant.principal.user_id, body.name, body.contact_info, utc_now())
+    owner = _profile_owner(grant, expected_account_id)
+    data = await service.update(owner, body.name, body.contact_info, utc_now())
     return ok(data, request)
 
 

@@ -79,6 +79,7 @@ async def test_a_usable_link_creates_the_account_and_answers_201(
             "name": "王小明",
             "email": "user@example.com",
             "role": "user",
+            "avatarUrl": None,
         }
     }
     user = await UserRepository(account_db).get_by_email("user@example.com")

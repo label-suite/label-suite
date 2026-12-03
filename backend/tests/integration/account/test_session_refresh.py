@@ -57,7 +57,7 @@ async def test_refresh_rotates_the_token_and_keeps_the_session(
 
     assert response.status_code == 201
     assert response.headers["Location"] == "/api/v1/current-session"
-    assert set(response.json()["data"]["user"]) == {"id", "name", "email", "role"}
+    assert set(response.json()["data"]["user"]) == {"id", "name", "email", "role", "avatarUrl"}
     assert set(set_cookies(response)) == set(SESSION_COOKIES)
     assert browser.cookies[REFRESH_COOKIE] != old_refresh
     assert (await browser.me()).status_code == 200

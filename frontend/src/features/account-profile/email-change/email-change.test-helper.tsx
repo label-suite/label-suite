@@ -6,10 +6,11 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 
-import { getGetCurrentProfileQueryKey } from "@/api/generated/label-suite";
 import type { ProfileData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
+import { SPEC_MEMBER } from "@/test/session-fixtures";
 
+import { profileQueryKey } from "../profile-query";
 import { EmailChangeTestPage } from "./email-change-page.test-helper";
 import type { ProfileNotice } from "../notice";
 
@@ -25,7 +26,7 @@ export interface EmailChangePage {
 export function renderEmailChangePage(profile: ProfileData): EmailChangePage {
   const client = createQueryClient();
   const notices: ProfileNotice[] = [];
-  client.setQueryData(getGetCurrentProfileQueryKey(), {
+  client.setQueryData(profileQueryKey(SPEC_MEMBER.id), {
     data: profile,
     meta: { traceId: "t", timestamp: "x" },
   });

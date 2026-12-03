@@ -432,7 +432,8 @@ describe("儀表板碰不到標準答案與測試集", () => {
       expect(requests()).toEqual(["GET /api/v1/current-session"]);
       const state = client.getQueryData(getGetCurrentSessionQueryKey());
       expect(state).toEqual({ kind: "signedIn", user: account });
-      expect(Object.keys(account).sort()).toEqual(["email", "id", "name", "role"]);
+      expect(Object.keys(account).sort()).toEqual(["avatarUrl", "email", "id", "name", "role"]);
+      expect(account.avatarUrl).toBeNull();
       expect(document.body.textContent).not.toMatch(FORBIDDEN);
       for (const link of screen.queryAllByRole("link")) {
         expect(link.getAttribute("href")).not.toMatch(FORBIDDEN);

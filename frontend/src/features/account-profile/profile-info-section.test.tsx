@@ -7,23 +7,26 @@
  * S05 is in src/app/profile-page.test.tsx.
  */
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getGetCurrentProfileQueryKey } from "@/api/generated/label-suite";
 import type { ProfileData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import { isRecord } from "@/lib/type-guards";
+import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 import {
   CURRENT_PROFILE_URL,
   SPEC_PROFILE,
   profileBody,
+  profileErrorBody,
   profileErrorResponse,
 } from "@/test/profile-fixtures";
+import { SPEC_MEMBER } from "@/test/session-fixtures";
 
+import { profileQueryKey } from "./profile-query";
 import type { ProfileNotice } from "./notice";
 import { ProfileInfoSection } from "./profile-info-section";
 import { useEmailChange } from "./email-change/use-email-change";
@@ -76,11 +79,17 @@ function WithEmailChange({ profile }: WithEmailChangeProps) {
   const notify = (notice: ProfileNotice) => {
     notices.push(notice);
   };
-  const emailChange = useEmailChange(profile, notify);
+  const emailChange = useEmailChange(SPEC_MEMBER.id, profile, notify);
   return (
     <ProfileInfoSection
       profile={profile}
-      account={{ name: profile.name, email: FULL_EMAIL }}
+      account={{
+        id: SPEC_MEMBER.id,
+        name: profile.name,
+        email: FULL_EMAIL,
+        isCurrent: () => true,
+        updateSession: () => undefined,
+      }}
       notify={notify}
       emailChange={emailChange}
     />
@@ -90,7 +99,7 @@ function WithEmailChange({ profile }: WithEmailChangeProps) {
 /** Renders the section for `profile` with a fresh cache. */
 function renderSection(profile: ProfileData = SPEC_PROFILE): QueryClient {
   const client = createQueryClient();
-  client.setQueryData(getGetCurrentProfileQueryKey(), {
+  client.setQueryData(profileQueryKey(SPEC_MEMBER.id), {
     data: profile,
     meta: { traceId: "t", timestamp: "x" },
   });
@@ -114,6 +123,165 @@ function saveButton(): HTMLElement {
   return screen.getByRole("button", { name: "儲存" });
 }
 
+function fileInput(): HTMLInputElement {
+  const input = document.querySelector('input[type="file"]');
+  if (!(input instanceof HTMLInputElement)) throw new Error("missing avatar picker");
+  return input;
+}
+
+describe("avatar drafts", () => {
+  const endpoint = CURRENT_PROFILE_URL + "-avatar";
+  const pngFile = new File(["picture bytes"], "avatar.png", { type: "image/png" });
+  const select = (file: File | null) =>
+    fireEvent.change(fileInput(), { target: { files: file ? [file] : [] } });
+
+  it.each(["PATCH", "PUT"])(
+    "includes the draft owner's account on the first %s",
+    async (method) => {
+      let header: string | null = null;
+      const handler = method === "PATCH" ? http.patch : http.put;
+      server.use(
+        handler(method === "PATCH" ? CURRENT_PROFILE_URL : endpoint, ({ request }) => {
+          header = request.headers.get("X-Expected-Account-Id");
+          return HttpResponse.json(profileBody());
+        }),
+      );
+      renderSection();
+      if (method === "PUT") select(pngFile);
+      await userEvent.click(saveButton());
+      await waitFor(() => {
+        expect(notices).toHaveLength(1);
+      });
+      expect(header).toBe(SPEC_MEMBER.id);
+    },
+  );
+
+  it.each(["avatar", "name", "contactInfo"])(
+    "preserves the draft and identifies the server's rejected %s field",
+    async (field) => {
+      const user = userEvent.setup();
+      server.use(
+        http.put(endpoint, () =>
+          HttpResponse.json(
+            {
+              ...profileErrorBody("VALIDATION_FAILED"),
+              errors: [{ location: "body", field, code: "invalid", message: "欄位不合規則" }],
+            },
+            { status: 422 },
+          ),
+        ),
+      );
+      renderSection();
+      select(pngFile);
+      await user.click(saveButton());
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        field === "avatar" ? "檔案格式或大小不符" : "欄位不合規則",
+      );
+      expect(screen.getByTestId("avatar-preview").querySelector("img")).toBeInTheDocument();
+      if (field === "avatar") expect(saveButton()).toBeDisabled();
+      else
+        expect(field === "name" ? nameField() : contactField()).toHaveAccessibleDescription(
+          /欄位不合規則/,
+        );
+    },
+  );
+
+  it("sends one file form with the text fields, preserves its draft on failure and retries", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    let attempts = 0;
+    server.use(
+      http.put(endpoint, () =>
+        ++attempts === 1 ? HttpResponse.error() : HttpResponse.json(profileBody()),
+      ),
+    );
+    try {
+      renderSection();
+      await user.type(contactField(), "Contact");
+      select(pngFile);
+      const preview = screen.getByTestId("avatar-preview");
+      expect(preview.querySelector("img")?.src).toMatch(/^blob:/);
+      select(null);
+      await user.click(saveButton());
+      expect(await screen.findByRole("alert")).toHaveTextContent(UNAVAILABLE);
+      expect(preview.querySelector("img")?.src).toMatch(/^blob:/);
+      expect(contactField()).toHaveValue("Contact");
+      await user.click(saveButton());
+      await waitFor(() => {
+        expect(notices).toHaveLength(1);
+      });
+      const uploads = fetchSpy.mock.calls.filter(([, init]) => init?.method === "PUT");
+      expect(uploads).toHaveLength(2);
+      for (const [, init] of uploads) {
+        const form = init?.body;
+        if (!(form instanceof FormData)) throw new Error("missing multipart form");
+        expect(form.get("avatar")).toBe(pngFile);
+        expect(form.get("avatarAction")).toBe("replace");
+        expect(form.get("name")).toBe(SPEC_PROFILE.name);
+        expect(form.get("contactInfo")).toBe("Contact");
+      }
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it("revokes the preview when removing it, returns focus, and sends no file with remove", async () => {
+    const user = userEvent.setup();
+    const revoke = vi.spyOn(URL, "revokeObjectURL");
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    server.use(http.put(endpoint, () => HttpResponse.json(profileBody())));
+    try {
+      renderSection();
+      select(pngFile);
+      const url = screen.getByTestId("avatar-preview").querySelector("img")?.src;
+      await user.click(screen.getByRole("button", { name: "移除頭像" }));
+      expect(revoke).toHaveBeenCalledWith(url);
+      expect(screen.getByRole("button", { name: "上傳大頭照" })).toHaveFocus();
+      expect(screen.queryByRole("button", { name: "移除頭像" })).toBeNull();
+      select(pngFile);
+      expect(screen.getByTestId("avatar-preview").querySelector("img")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "移除頭像" }));
+      await user.click(saveButton());
+      await waitFor(() => {
+        expect(notices).toHaveLength(1);
+      });
+      const form = fetchSpy.mock.calls.find(([, init]) => init?.method === "PUT")?.[1]?.body;
+      if (!(form instanceof FormData)) throw new Error("missing multipart form");
+      expect(form.get("avatarAction")).toBe("remove");
+      expect(form.has("avatar")).toBe(false);
+    } finally {
+      revoke.mockRestore();
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it("keeps the last preview, blocks invalid files and accepts the inclusive 5 MiB limit", async () => {
+    renderSection();
+    select(pngFile);
+    const preview = screen.getByTestId("avatar-preview").querySelector("img")?.src;
+    for (const file of [
+      new File(["x"], "unsupported.gif", { type: "image/gif" }),
+      new File([new Uint8Array(5 * 1024 * 1024 + 1)], "large.png", { type: "image/png" }),
+    ]) {
+      select(file);
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "檔案格式或大小不符：請選擇 JPG、PNG 或 WebP，且不超過 5 MB",
+      );
+      expect(screen.getByTestId("avatar-preview").querySelector("img")?.src).toBe(preview);
+      expect(saveButton()).toBeDisabled();
+    }
+    await act(async () => changeInterfaceLanguage("en"));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Invalid file: choose a JPG, PNG or WebP up to 5 MB",
+    );
+    const picker = screen.getByRole("button", { name: "Upload avatar" });
+    expect(picker).toHaveAccessibleDescription(/JPG, PNG, or WebP — max 5 MB/);
+    select(new File([new Uint8Array(5 * 1024 * 1024)], "limit.webp", { type: "image/webp" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+});
+
 beforeEach(() => {
   notices = [];
   patches = [];
@@ -129,7 +297,7 @@ describe("個人資料區塊的內容", () => {
       within(region)
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["變更", "儲存"]);
+    ).toEqual(["王", "變更", "儲存"]);
     expect(within(region).queryByRole("combobox")).not.toBeInTheDocument();
     expect(within(region).queryByRole("checkbox")).not.toBeInTheDocument();
     expect(within(region).queryByRole("switch")).not.toBeInTheDocument();
@@ -147,7 +315,7 @@ describe("個人資料區塊的內容", () => {
     expect(screen.getByRole("button", { name: "變更電子郵件" })).toHaveTextContent("變更");
   });
 
-  it("shows the initials as a non-interactive 72px circle hidden from assistive technology", () => {
+  it("offers a named upload control with the format hint and decorative initials", () => {
     renderSection();
 
     const avatar = screen.getByTestId("avatar-preview");
@@ -155,7 +323,10 @@ describe("個人資料區塊的內容", () => {
     expect(avatar).toHaveAttribute("aria-hidden", "true");
     expect(avatar).not.toHaveAttribute("role");
     expect(avatar).not.toHaveAttribute("tabindex");
-    expect(document.querySelector('input[type="file"]')).toBeNull();
+    expect(screen.getByRole("button", { name: "上傳大頭照" })).toHaveAccessibleDescription(
+      "JPG, PNG 或 WebP，上限 5 MB",
+    );
+    expect(fileInput()).toHaveAttribute("accept", "image/jpeg,image/png,image/webp");
   });
 
   it("marks the name as required and shows the stored values", () => {
@@ -196,7 +367,7 @@ describe("儲存姓名與聯絡方式", () => {
     expect(patches).toEqual([{ name: "王小明", contactInfo: "LINE: ming0101" }]);
     expect(contactField()).toHaveValue("LINE: ming0101");
     expect(
-      client.getQueryData<{ data: ProfileData }>(getGetCurrentProfileQueryKey())?.data.contactInfo,
+      client.getQueryData<{ data: ProfileData }>(profileQueryKey(SPEC_MEMBER.id))?.data.contactInfo,
     ).toBe("LINE: ming0101");
   });
 

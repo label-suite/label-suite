@@ -51,7 +51,7 @@ async def _assert_refused(response: httpx.Response) -> dict[str, Any]:
     return body
 
 
-async def test_a_member_reads_exactly_their_own_four_fields(
+async def test_a_member_reads_exactly_their_own_five_fields(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     user = await add_user(account_db)
@@ -61,7 +61,13 @@ async def test_a_member_reads_exactly_their_own_four_fields(
 
     assert response.status_code == 200
     assert response.json()["data"] == {
-        "user": {"id": str(user.id), "name": "王小明", "email": "user@example.com", "role": "user"}
+        "user": {
+            "id": str(user.id),
+            "name": "王小明",
+            "email": "user@example.com",
+            "role": "user",
+            "avatarUrl": None,
+        }
     }
     session_id = str((await sessions_of(account_db, user.id))[0].id)
     for hidden in (*HIDDEN_KEYS, session_id):

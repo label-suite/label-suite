@@ -7,17 +7,18 @@
  * section. A `401` that the HTTP boundary could not recover asks the shared
  * session query again, so the guard takes the page to sign-in.
  */
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { isAuthError } from "@/api/api-error";
 import {
   getGetCurrentSessionQueryKey,
   useGetAuthOptions,
-  useGetCurrentProfile,
   useGetNotificationPreferences,
 } from "@/api/generated/label-suite";
 import type { NotificationPreferenceItem, ProfileData } from "@/api/generated/label-suite.schemas";
+
+import { profileQueryOptions, shouldRecheckProfileSession } from "./profile-query";
 
 /** What the notification section has to show. */
 export type PreferencesState =
@@ -62,14 +63,14 @@ export type ProfileDataState =
     };
 
 /** Reads the profile page's data and folds it into one state. */
-export function useProfileData(): ProfileDataState {
+export function useProfileData(owner: string | undefined): ProfileDataState {
   const queryClient = useQueryClient();
-  const profile = useGetCurrentProfile();
+  const profile = useQuery(profileQueryOptions(owner));
   const preferences = useGetNotificationPreferences();
   // Shared with the sign-in page's cache: the deployment's switches do not change.
   const options = useGetAuthOptions({ query: { staleTime: Number.POSITIVE_INFINITY } });
 
-  const lostSession = isAuthError(profile.error) || isAuthError(preferences.error);
+  const lostSession = shouldRecheckProfileSession(profile.error) || isAuthError(preferences.error);
   useEffect(() => {
     if (lostSession) {
       void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });

@@ -1,35 +1,36 @@
-/**
- * The profile section's form (spec account-profile 「儲存姓名與聯絡方式」「姓名與
- * 聯絡方式不合規則時不送出」「平台沒有回應時顯示可重試的說明」; ui-design.md
- * §資料來源, §狀態管理). Fields are checked only on submit and each field's
- * sentence clears when it is typed in. A save sends once at a time; on success
- * the profile cache takes the answer and the session is asked again so the
- * sidebar shows the new name without a reload; every failure keeps the typed
- * values and shows one sentence that can be retried.
- */
-import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type SubmitEvent, type RefObject } from "react";
+/** Saves the current profile's text and optional avatar together and keeps failed drafts editable. */
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type SubmitEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isAuthError } from "@/api/api-error";
+import { isApiError } from "@/api/api-error";
 import {
-  getGetCurrentProfileQueryKey,
   getGetCurrentSessionQueryKey,
-  useUpdateCurrentProfile,
+  updateCurrentProfile,
+  updateCurrentProfileAvatar,
 } from "@/api/generated/label-suite";
-import type { ProfileData } from "@/api/generated/label-suite.schemas";
+import type { ProfileData, ProfileUpdateRequest } from "@/api/generated/label-suite.schemas";
 
-import type { Notify } from "./notice";
+import type { AccountName, Notify } from "./notice";
+import { profileQueryKey, shouldRecheckProfileSession } from "./profile-query";
 import { checkProfileInfo, type ProfileInfoErrors } from "./profile-info-rules";
 
 /** What the section draws and wires up. */
 export interface ProfileInfoForm {
+  /** Undefined keeps the saved avatar; null stages removal. */
+  avatar: File | null | undefined;
+  /** File selection or server-side image validation failed. */
+  invalidAvatar: boolean;
+  /** Validate and stage a replacement or removal. */
+  changeAvatar: (file: File | null) => void;
   /** The name as typed. */
   name: string;
   /** The contact as typed. */
   contact: string;
   /** Each field's sentence, if any. */
   errors: ProfileInfoErrors;
+  /** Localized validation messages returned for individual text fields. */
+  serverErrors: { name?: string; contact?: string };
   /** The platform did not answer the last save. */
   unavailable: boolean;
   /** A save is under way. */
@@ -46,78 +47,177 @@ export interface ProfileInfoForm {
   submit: (event: SubmitEvent<HTMLFormElement>) => void;
 }
 
+interface ProfileWrite {
+  owner: string;
+  fields: ProfileUpdateRequest;
+  avatar: File | null | undefined;
+  signal: AbortSignal;
+}
+
+function isCurrentProfileWrite({ owner, signal }: ProfileWrite, account: AccountName) {
+  return owner === account.id && !signal.aborted && account.isCurrent();
+}
+
+function saveProfile({ owner, fields, avatar, signal }: ProfileWrite) {
+  const headers = { "X-Expected-Account-Id": owner };
+  if (avatar === undefined) return updateCurrentProfile(fields, headers, undefined, signal);
+  return updateCurrentProfileAvatar(
+    avatar === null
+      ? { ...fields, avatarAction: "remove" }
+      : { ...fields, avatarAction: "replace", avatar },
+    headers,
+    undefined,
+    signal,
+  );
+}
+
+function useAvatarDraft() {
+  const [avatar, setAvatar] = useState<File | null>();
+  const [invalidAvatar, setInvalidAvatar] = useState(false);
+  const changeAvatar = (file: File | null) => {
+    const invalid =
+      file !== null &&
+      (!["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+        file.size > 5 * 1024 * 1024);
+    setInvalidAvatar(invalid);
+    if (!invalid) setAvatar(file);
+  };
+  return { avatar, invalidAvatar, changeAvatar, setAvatar, setInvalidAvatar };
+}
+
+function useProfileFields(profile: ProfileData) {
+  const [name, setName] = useState(profile.name);
+  const [contact, setContact] = useState(profile.contactInfo);
+  const [errors, setErrors] = useState<ProfileInfoErrors>({});
+  const [serverErrors, setServerErrors] = useState<ProfileInfoForm["serverErrors"]>({});
+  const nameRef = useRef<HTMLInputElement>(null);
+  const contactRef = useRef<HTMLInputElement>(null);
+
+  return {
+    name,
+    contact,
+    errors,
+    serverErrors,
+    nameRef,
+    contactRef,
+    setName,
+    setContact,
+    setServerErrors,
+    validate: () => {
+      const found = checkProfileInfo(name, contact);
+      setErrors(found);
+      setServerErrors({});
+      if (found.name !== undefined) nameRef.current?.focus();
+      else if (found.contact !== undefined) contactRef.current?.focus();
+      return !found.name && !found.contact;
+    },
+    changeName: (value: string) => {
+      setName(value);
+      setServerErrors((current) => ({ ...current, name: undefined }));
+      setErrors((current) => ({ ...current, name: undefined }));
+    },
+    changeContact: (value: string) => {
+      setContact(value);
+      setServerErrors((current) => ({ ...current, contact: undefined }));
+      setErrors((current) => ({ ...current, contact: undefined }));
+    },
+  };
+}
+
+function applyFieldErrors(error: unknown, fields: ReturnType<typeof useProfileFields>) {
+  if (!isApiError(error) || !error.fieldErrors) return false;
+  const name = error.fieldErrors.find((field) => field.field === "name")?.message;
+  const contact = error.fieldErrors.find((field) => field.field === "contactInfo")?.message;
+  if (!name && !contact) return false;
+  fields.setServerErrors({ name, contact });
+  (name ? fields.nameRef : fields.contactRef).current?.focus();
+  return true;
+}
+
 /**
  * Holds the section's fields and sends them.
  *
  * @param profile The stored profile the fields start from.
+ * @param account Identifies the owner and updates the current session after a save.
  * @param notify Shows the success toast.
  */
-export function useProfileInfoForm(profile: ProfileData, notify: Notify): ProfileInfoForm {
+export function useProfileInfoForm(
+  profile: ProfileData,
+  account: AccountName,
+  notify: Notify,
+): ProfileInfoForm {
   const { t } = useTranslation("profile");
   const queryClient = useQueryClient();
-  const mutation = useUpdateCurrentProfile();
-  const [name, setName] = useState(profile.name);
-  const [contact, setContact] = useState(profile.contactInfo);
-  const [errors, setErrors] = useState<ProfileInfoErrors>({});
+  const draft = useAvatarDraft();
+  const fields = useProfileFields(profile);
+  const { name, contact } = fields;
   const [unavailable, setUnavailable] = useState(false);
-  const sending = useRef(false);
-  const nameRef = useRef<HTMLInputElement>(null);
-  const contactRef = useRef<HTMLInputElement>(null);
-
+  const sending = useRef<AbortController | null>(null);
+  const mutation = useMutation({
+    mutationFn: saveProfile,
+    onSuccess: async (result, write) => {
+      if (!isCurrentProfileWrite(write, account)) return;
+      const queryKey = profileQueryKey(write.owner);
+      // An in-flight read can still hold the profile from before this save.
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      if (!isCurrentProfileWrite(write, account)) return;
+      queryClient.setQueryData(queryKey, result);
+      account.updateSession(result.data);
+      void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
+      fields.setName(result.data.name);
+      fields.setContact(result.data.contactInfo);
+      draft.setAvatar(undefined);
+      notify({ variant: "success", message: t("info.saved") });
+    },
+  });
+  useEffect(() => () => sending.current?.abort(), []);
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (sending.current) return;
-    const found = checkProfileInfo(name, contact);
-    setErrors(found);
-    if (found.name !== undefined) {
-      nameRef.current?.focus();
-      return;
-    }
-    if (found.contact !== undefined) {
-      contactRef.current?.focus();
-      return;
-    }
-    sending.current = true;
+    if (sending.current || draft.invalidAvatar || !account.isCurrent()) return;
+    if (!fields.validate()) return;
+    const operation = new AbortController();
+    sending.current = operation;
     setUnavailable(false);
     mutation.mutate(
-      { data: { name: name.trim(), contactInfo: contact } },
       {
-        onSuccess: (result) => {
-          queryClient.setQueryData(getGetCurrentProfileQueryKey(), result);
-          void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
-          setName(result.data.name);
-          setContact(result.data.contactInfo);
-          notify({ variant: "success", message: t("info.saved") });
-        },
+        owner: account.id,
+        fields: { name: name.trim(), contactInfo: contact },
+        avatar: draft.avatar,
+        signal: operation.signal,
+      },
+      {
         onError: (error) => {
-          if (isAuthError(error)) {
+          if (
+            operation.signal.aborted ||
+            !account.isCurrent() ||
+            (isApiError(error) && error.kind === "aborted")
+          )
+            return;
+          if (
+            isApiError(error) &&
+            (error.status === 413 || error.fieldErrors?.some((field) => field.field === "avatar"))
+          ) {
+            draft.setInvalidAvatar(true);
+            return;
+          }
+          if (applyFieldErrors(error, fields)) return;
+          if (shouldRecheckProfileSession(error)) {
             void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
           }
           setUnavailable(true);
         },
         onSettled: () => {
-          sending.current = false;
+          sending.current = null;
         },
       },
     );
   };
 
   return {
-    name,
-    contact,
-    errors,
+    ...draft,
+    ...fields,
     unavailable,
     submitting: mutation.isPending,
-    nameRef,
-    contactRef,
-    changeName: (value) => {
-      setName(value);
-      setErrors((current) => ({ ...current, name: undefined }));
-    },
-    changeContact: (value) => {
-      setContact(value);
-      setErrors((current) => ({ ...current, contact: undefined }));
-    },
     submit,
   };
 }
