@@ -1,0 +1,90 @@
+# Design
+
+## Context
+
+動機見 `proposal.md` §Why。既有頭像儲存把目前引用放在 `users.avatar_url`，私有物件由 API process 寫入；既有每日維護工作由 Celery worker 以 sync session 執行，使用 `default` 佇列、分批確認與 300 秒上限。API 與 worker 的資料庫 session 彼此獨立，目前只有 API 掛載私有 uploads volume。
+
+本次不改 HTTP contract 或 UI。後端設計以 `system-design.md` §分層與類別、§關鍵情境、§資料模型異動及§給使用者的介面說明為準；`api-contract.md` 與 `ui-design.md` 都明確為無變更。
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- 讓頭像引用解除與回收候選在同一筆交易提交，並以可注入時鐘固定 24 小時保留期限。
+- 讓每日工作只依已提交候選、目前頭像參照與本人私有 scope，安全且冪等地回收單一物件。
+- 沿用既有每日工作界線，在 SQLite 與 PostgreSQL 都能分批、重跑並留下只有計數的證據。
+- 讓 Lite 與正式部署的 worker 使用各自 API 的同一份私有 uploads volume。
+
+**Non-Goals:**
+
+- 不掃描沒有候選的檔案，不新增儲存列舉介面或持久掃描游標；完整孤兒掃描由 #930 處理。
+- 不立即或非同步觸發使用者存檔後的實體刪除，也不新增手動清理入口。
+- 不修改頭像 API、回應欄位、錯誤碼、前端畫面或業務需求文件。
+
+## Decisions
+
+### D1. 存檔交易只建立回收候選
+
+依 `clarification.md` Q1，`ProfileService` 在鎖定本人 `users` 列並讀取舊 `avatar_url` 後，以同一個 async transaction 更新目前引用並插入 `account_avatar_reclaim_candidate`。實體檔 I/O 不進這筆交易，也不在 commit 後由請求排送另一支 task；這直接套用 `system-design.md` §關鍵情境「替換或移除頭像只建立本人舊檔的回收候選」。
+
+候選以 `user_id` 與 `object_key` 為複合主鍵。舊值為空、無法辨識的 legacy 值或與新值相同時不插入；相同候選重試以已存在處理，保留原時間。交易明確未提交時，引用與候選一起 rollback；提交結果不明時不根據例外補寫或刪除任何檔案。
+
+### D2. 保留期限在候選建立時計算
+
+依 `clarification.md` Q2，存檔交易以注入的 UTC `now` 同時設定 `detached_at` 與 `eligible_at`，後者固定為前者加 24 小時。repository 只選取 `eligible_at` 不晚於工作時鐘的候選，重試不更新這兩個欄位。這對應 `system-design.md` §資料模型異動與 SD-Q2。
+
+每日觸發使正常實際刪除時間落在解除引用後 24 至 48 小時。測試以注入時鐘明確覆蓋 23 小時 59 分仍保留及恰好 24 小時可處理，不使用等待真實時間的測試。
+
+### D3. 只有已提交候選是刪除入口
+
+依 `clarification.md` Q3，worker 只查詢資料庫可見的已提交候選。每個候選在刪檔前使用與 profile 寫入相同的本人鎖順序，fresh read `users.avatar_url`；目前仍引用相同 `object_key` 時移除候選但保留檔案，否則才呼叫精確刪除。這對應 `system-design.md` §關鍵情境「到期候選只回收已解除引用的本人私有檔案」與「並行替換、移除與回收仍保留現用頭像」。
+
+PostgreSQL 使用既有列鎖，SQLite 使用既有條件式 `UPDATE` 寫鎖與 busy timeout。profile 寫入與回收都先鎖本人列再 fresh read，因此實際提交順序決定結果。提交結果不明的新檔若沒有候選，不會被工作看見或刪除。
+
+### D4. 本次不建立全量孤兒掃描能力
+
+依 `clarification.md` Q4，資料模型只有 `account_avatar_reclaim_candidate`，`UploadStorage` 只增加單物件 `delete`，不增加 `list`、`list_page` 或其他列舉介面；worker 不走目錄、不比對全站引用，也不保存掃描游標。功能上線前的孤兒檔、結果不明且未提交候選的新檔及補償中止檔都安全滯留，交由 #930。
+
+這是已定範圍，不在本 change 內保留條件分支、替代實作或相關測試。
+
+### D5. 單物件刪除以 scope 與完整 object key 定址
+
+依 `system-design.md` §給使用者的介面說明，擴充既有 `UploadStorage`，輸入為 `UploadScope` 與通過格式驗證的完整 `object_key`，輸出只有 `DELETED` 或 `NOT_FOUND`。目標不存在與重複刪除都回 `NOT_FOUND`，使檔案已刪但資料庫 commit 失敗的重試仍能完成候選；權限、I/O、符號連結或未知結果丟不帶路徑的 `UploadStorageError`。
+
+service 只能以候選 `user_id` 建立固定的 `profile-avatar` scope，不接受 task 參數、HTTP input、路徑、owner、namespace 或萬用字元。刪除失敗時 rollback 當批並保留候選；成功或 `NOT_FOUND` 才移除候選。
+
+### D6. 沿用每日工作分批與可觀測性界線
+
+頭像回收在 `app.worker.DAILY_JOBS` 與 `TASK_MODULES` 以字串登記為第六支 account 每日工作，使用 `default` 佇列、300 秒 hard limit 與既有 retry／fixed-field log。service 以穩定順序每批最多 500 筆，批次完成即 commit；時間用完回報 `complete=false`，下次從剩餘候選繼續。
+
+業務結果只提供處理、刪除、略過、批次與完成狀態的整數或布林值。task log 不寫 `user_id`、`object_key`、路徑、檔案內容或例外訊息；沒有 API 可觸發或查詢工作。常駐分層與主要情境依實作校正 `docs/diagrams/architecture/backend-modules.mdx`。
+
+### D7. WorkerSettings 與兩種 compose 共用私有 volume
+
+`upload_storage_root` 從只供 API 的 `Settings` 欄位移至 `WorkerSettings`，讓 `Settings` 繼承同一欄位且 API 行為不變。worker assembly 用該設定建立 `UploadStorage`，不從 API process 傳遞物件或檔案描述符。
+
+`docker-compose.yml` 與 `docker-compose.prod.yml` 的 worker 都設定 `UPLOAD_STORAGE_ROOT=/app/uploads`，並掛載與同檔案 API service 相同的 `label-suite-uploads:/app/uploads`。volume 不新增到 scheduler、frontend、database 或其他 service；Lite 與正式部署仍各自建立同名但部署隔離的 volume。
+
+### D8. Schema 只由 Alembic 建立且雙資料庫共用
+
+新增 migration 建立候選表、複合主鍵、CASCADE FK、`eligible_at` 索引與期限不早於解除時間的 CHECK；使用共用 `UtcDateTime`，不採 PostgreSQL 專屬型別、部分索引或 `SKIP LOCKED`。字典與 ER 已先完成規劃，實作後依實際 revision 校正並執行 `pnpm check:er`。
+
+整合測試的相同 Scenario 以 SQLite 與 PostgreSQL 各跑一次。測試建立隔離 uploads 根目錄，覆蓋替換、移除、時間邊界、同物件設回、並行、檔案已不存在、儲存故障、未知提交、跨帳號隔離與重跑；測試不加入全量掃描、列舉或游標案例。
+
+## Risks / Trade-offs
+
+- [Risk] 每日節奏使檔案在滿 24 小時後仍可能多保留接近一天 → 以 24 至 48 小時為已接受界線，監控固定計數與 `complete`，不在請求路徑加入額外刪除。
+- [Risk] 檔案刪除成功但資料庫 commit 失敗，候選會再次出現 → 精確刪除將不存在視為完成，下一次工作移除候選。
+- [Risk] 一批中後段發生儲存故障時，前段已刪檔但資料庫候選因 rollback 留下 → 下一次以 `NOT_FOUND` 冪等完成，且整批不改用猜測或跨 scope 補償。
+- [Risk] PostgreSQL 上多個 worker 可能同時讀到候選 → 每個候選刪除前鎖本人列並重讀引用；第二次刪除只會得到 `NOT_FOUND`。
+- [Risk] SQLite 的寫鎖可能讓一批失敗 → 沿用 5 秒 busy timeout，整批 rollback 並由下一次每日工作重試，不略過失敗。
+- [Risk] 未提交候選的孤兒檔不會被本次回收 → 明確交由 #930；本次不以安全性較低的全目錄掃描擴張範圍。
+- [Risk] worker 未掛載 API volume 會讓所有刪除看似不存在 → 兩份 compose 與 worker assembly 都有測試，部署驗證從 API 寫入後由 worker 處理同一物件。
+
+## Migration Plan
+
+1. 先部署可逆 Alembic migration，建立空的 `account_avatar_reclaim_candidate` 表與索引；SQLite 與 PostgreSQL 都先執行 upgrade 驗證。
+2. 部署後端程式與兩份 compose 設定，使 API 可寫候選、worker 可讀同一私有 volume，並登記每日頭像回收工作。新表初始為空，因此不會掃描或刪除既有孤兒檔。
+3. 驗證兩種資料庫的 migration、候選交易與回收 Scenario，再驗證 Lite 與正式 compose 的 API／worker volume 接線、每日工作登記與固定欄位 log。
+4. 若應用程式需要回滾，先停用新版 API 與 worker，再回滾程式。候選表可暫時保留，舊版不會讀取它；已記錄候選也不代表檔案已刪。
+5. 確認不再需要新版重試狀態後才執行 Alembic downgrade 刪表。downgrade 可還原 schema，但會失去未處理候選；回滾流程不得把候選消失解讀為實體檔已刪除。
