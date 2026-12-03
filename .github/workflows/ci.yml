@@ -1184,6 +1184,32 @@ jobs:
           assert not (directory / ("b" * 32)).exists()
           assert (directory / ("c" * 32)).read_bytes() == b"keep"
           PY
+          line=$(docker compose logs --no-color worker | grep -F 'avatarReclaim processed=1 deleted=1 missing=0 still_referenced=0 failed=0 batches=1 complete=true' | tail -n 1)
+          case "$line" in *' scanFailed=0 '*' scanComplete=true'*) ;; *) echo "::error::lite: the avatar reclaim line did not report a complete, unfailed orphan scan"; exit 1 ;; esac
+          docker compose exec -T backend python - <<'PY'
+          from datetime import timedelta
+          from uuid import UUID
+
+          from sqlalchemy.orm import Session
+
+          from app.core.config import WorkerSettings
+          from app.core.db import create_sync_engine
+          from app.modules.account.models import AccountAvatarReclaimCandidate
+
+          user_id = UUID("10000000-0000-0000-0000-000000000001")
+          kept_key = f"{'a' * 32}-{'c' * 32}"
+          settings = WorkerSettings()
+          directory = settings.upload_storage_root / "profile-avatar" / user_id.hex / ("a" * 32) / "objects"
+          engine = create_sync_engine(settings)
+          try:
+              with Session(engine) as db:
+                  candidate = db.get(AccountAvatarReclaimCandidate, (user_id, kept_key))
+                  assert candidate is not None
+                  assert candidate.eligible_at - candidate.detached_at == timedelta(hours=24)
+          finally:
+              engine.dispose()
+          assert (directory / ("c" * 32)).exists()
+          PY
 
       - name: Check the Lite security headers
         run: scripts/check-security-headers.sh http://localhost:8080
@@ -1380,6 +1406,32 @@ jobs:
               engine.dispose()
           assert not (directory / ("b" * 32)).exists()
           assert (directory / ("c" * 32)).read_bytes() == b"keep"
+          PY
+          line=$(docker compose -f docker-compose.prod.yml logs --no-color worker | grep -F 'avatarReclaim processed=1 deleted=1 missing=0 still_referenced=0 failed=0 batches=1 complete=true' | tail -n 1)
+          case "$line" in *' scanFailed=0 '*' scanComplete=true'*) ;; *) echo "::error::prod: the avatar reclaim line did not report a complete, unfailed orphan scan"; exit 1 ;; esac
+          docker compose -f docker-compose.prod.yml exec -T backend python - <<'PY'
+          from datetime import timedelta
+          from uuid import UUID
+
+          from sqlalchemy.orm import Session
+
+          from app.core.config import WorkerSettings
+          from app.core.db import create_sync_engine
+          from app.modules.account.models import AccountAvatarReclaimCandidate
+
+          user_id = UUID("10000000-0000-0000-0000-000000000001")
+          kept_key = f"{'a' * 32}-{'c' * 32}"
+          settings = WorkerSettings()
+          directory = settings.upload_storage_root / "profile-avatar" / user_id.hex / ("a" * 32) / "objects"
+          engine = create_sync_engine(settings)
+          try:
+              with Session(engine) as db:
+                  candidate = db.get(AccountAvatarReclaimCandidate, (user_id, kept_key))
+                  assert candidate is not None
+                  assert candidate.eligible_at - candidate.detached_at == timedelta(hours=24)
+          finally:
+              engine.dispose()
+          assert (directory / ("c" * 32)).exists()
           PY
 
       - name: Check the production security headers
