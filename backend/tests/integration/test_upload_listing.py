@@ -170,6 +170,18 @@ def _hard_link(root: Path) -> None:
     os.link(objects / _hex(1), root.parent / "second-name")
 
 
+def _staged(root: Path, kind: str) -> None:
+    staged = _directory(root / "profile-avatar" / "owner-b" / _hex(8)) / ".staged"
+    if kind == "symlink":
+        staged.symlink_to(_directory(root.parent / "elsewhere"), target_is_directory=True)
+    elif kind == "file":
+        staged.write_bytes(b"not a directory")
+        staged.chmod(0o600)
+    else:
+        staged.mkdir(mode=0o700)
+        staged.chmod(0o755)
+
+
 @pytest.mark.parametrize(
     "corrupt",
     [
@@ -181,6 +193,9 @@ def _hard_link(root: Path) -> None:
         ),
         lambda root: _publish(root, "owner-b", _hex(8), "photo.png"),
         _hard_link,
+        lambda root: _staged(root, "symlink"),
+        lambda root: _staged(root, "file"),
+        lambda root: _staged(root, "shared"),
     ],
     ids=[
         "symlink-owner",
@@ -189,6 +204,9 @@ def _hard_link(root: Path) -> None:
         "directory-object",
         "object-name",
         "hard-link",
+        "staged-symlink",
+        "staged-file",
+        "staged-not-private",
     ],
 )
 def test_unsafe_or_noncanonical_structures_fail_without_partial_results(

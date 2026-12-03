@@ -32,29 +32,52 @@ def test_the_first_cycle_creates_the_row_and_a_running_cycle_cannot_restart(
 ) -> None:
     assert sweeps.state() is None
 
-    assert _write(sweeps, "start_cycle", NOW) is True
+    assert _write(sweeps, "start_cycle", None, NOW) is True
     assert sweeps.state() == ScanState(None, NOW, None)
     with worker_session(sweeps.worker) as db:
         loaded = AvatarOrphanSweepRepository(db).load_cursor()
         assert loaded is not None and loaded.cycle_started_at == NOW
 
-    assert _write(sweeps, "start_cycle", NOW + timedelta(hours=1)) is False
+    assert _write(sweeps, "start_cycle", None, NOW + timedelta(hours=1)) is False
     assert sweeps.state() == ScanState(None, NOW, None)
 
 
 def test_a_completed_cycle_restarts_with_an_empty_position(sweeps: SweepHarness) -> None:
-    _write(sweeps, "start_cycle", NOW)
+    _write(sweeps, "start_cycle", None, NOW)
     assert _write(sweeps, "advance_cursor", None, FIRST, NOW) is True
     assert _write(sweeps, "complete_cycle", FIRST, NOW + timedelta(minutes=1)) is True
     assert sweeps.state() == ScanState(None, NOW, NOW + timedelta(minutes=1))
 
     later = NOW + timedelta(days=1)
-    assert _write(sweeps, "start_cycle", later) is True
+    assert _write(sweeps, "start_cycle", None, later) is False
+    assert _write(sweeps, "start_cycle", later, later) is False
+    assert _write(sweeps, "start_cycle", NOW + timedelta(minutes=1), later) is True
     assert sweeps.state() == ScanState(None, later, None)
 
 
+def test_a_stale_restart_after_another_run_restarted_and_completed_changes_nothing(
+    sweeps: SweepHarness,
+) -> None:
+    _write(sweeps, "start_cycle", None, NOW)
+    _write(sweeps, "complete_cycle", None, NOW)
+    with worker_session(sweeps.worker) as stale_db:
+        stale = AvatarOrphanSweepRepository(stale_db)
+        loaded = stale.load_cursor()
+        assert loaded is not None
+        read_completed = loaded.last_completed_at
+        stale_db.rollback()
+
+        later, finished = NOW + timedelta(hours=1), NOW + timedelta(hours=2)
+        assert _write(sweeps, "start_cycle", read_completed, later) is True
+        assert _write(sweeps, "complete_cycle", None, finished) is True
+
+        assert stale.start_cycle(read_completed, NOW + timedelta(hours=3)) is False
+        stale_db.commit()
+    assert sweeps.state() == ScanState(None, later, finished)
+
+
 def test_a_stale_previous_position_changes_nothing(sweeps: SweepHarness) -> None:
-    _write(sweeps, "start_cycle", NOW)
+    _write(sweeps, "start_cycle", None, NOW)
     _write(sweeps, "advance_cursor", None, FIRST, NOW)
 
     assert _write(sweeps, "advance_cursor", None, SECOND, NOW) is False
@@ -67,7 +90,7 @@ def test_a_stale_previous_position_changes_nothing(sweeps: SweepHarness) -> None
 def test_writes_without_a_running_cycle_change_nothing(sweeps: SweepHarness) -> None:
     assert _write(sweeps, "advance_cursor", None, FIRST, NOW) is False
     assert sweeps.state() is None
-    _write(sweeps, "start_cycle", NOW)
+    _write(sweeps, "start_cycle", None, NOW)
     _write(sweeps, "complete_cycle", None, NOW)
 
     assert _write(sweeps, "advance_cursor", None, FIRST, NOW) is False
@@ -77,7 +100,7 @@ def test_writes_without_a_running_cycle_change_nothing(sweeps: SweepHarness) -> 
 def test_boundary_positions_can_be_stored_and_compared(sweeps: SweepHarness) -> None:
     batch_end = UploadListCursor.batch_end("a" * 32, "1" * 32)
     owner_end = UploadListCursor.owner_end("legacy-owner")
-    _write(sweeps, "start_cycle", NOW)
+    _write(sweeps, "start_cycle", None, NOW)
 
     assert _write(sweeps, "advance_cursor", None, batch_end, NOW) is True
     assert _write(sweeps, "advance_cursor", batch_end, owner_end, NOW) is True

@@ -82,8 +82,8 @@ class _Repository:
     def load_cursor(self) -> AccountAvatarOrphanScanCursor | None:
         return self.row
 
-    def start_cycle(self, now: datetime) -> bool:
-        self.calls.append(("start", now))
+    def start_cycle(self, completed: datetime | None, now: datetime) -> bool:
+        self.calls.append(("start", completed, now))
         return True
 
     def advance_cursor(
@@ -273,6 +273,7 @@ def test_an_empty_complete_page_completes_the_cycle_without_starting_another() -
 
     assert outcome == AvatarOrphanSweepOutcome(0, 0, 0, 0, 0, 0, True)
     assert [call[0] for call in repository.calls] == ["start", "complete"]
+    assert repository.calls[0] == ("start", NOW, NOW)
 
 
 # The listing only yields canonical lower-case owner segments, so an upper-case hex

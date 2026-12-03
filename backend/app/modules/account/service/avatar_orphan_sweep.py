@@ -201,7 +201,8 @@ class AvatarOrphanSweepService:
             if row.owner_key is None or row.object_key is None:
                 return None
             return UploadListCursor(row.owner_key, row.object_key)
-        self._commit(lambda: self._repository.start_cycle(self._clock()))
+        completed_at = None if row is None else row.last_completed_at
+        self._commit(lambda: self._repository.start_cycle(completed_at, self._clock()))
         return None
 
     def _walk(self, position: UploadListCursor | None, deadline: datetime, counts: _Counts) -> bool:

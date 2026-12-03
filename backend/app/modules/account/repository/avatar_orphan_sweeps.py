@@ -53,26 +53,29 @@ class AvatarOrphanSweepRepository:
             .execution_options(populate_existing=True)
         ).one_or_none()
 
-    def start_cycle(self, now: datetime) -> bool:
-        """Start a cycle when none exists or the previous one completed.
+    def start_cycle(self, completed_at: datetime | None, now: datetime) -> bool:
+        """Start a cycle when none exists or the completed cycle that was read still holds.
 
         Args:
+            completed_at: ``last_completed_at`` of the row the caller read, or ``None``
+                when it read no row.
             now: Start time of the new cycle.
 
         Returns:
-            ``True`` when this call created or restarted the cycle; ``False`` when a
-            cycle is already running.
+            ``True`` when this call created or restarted the cycle; ``False`` when a row
+            already exists, a cycle is running, or another run restarted or completed a
+            different cycle since the caller read it.
         """
-        statement = (
-            dialect_insert(self._session, _Cursor)
-            .values(scope=AVATAR_SCAN_SCOPE, cycle_started_at=now, updated_at=now)
-            .on_conflict_do_nothing(index_elements=[_Cursor.scope])
-        )
-        if rowcount(self._session.execute(statement)) == 1:
-            return True
+        if completed_at is None:
+            statement = (
+                dialect_insert(self._session, _Cursor)
+                .values(scope=AVATAR_SCAN_SCOPE, cycle_started_at=now, updated_at=now)
+                .on_conflict_do_nothing(index_elements=[_Cursor.scope])
+            )
+            return rowcount(self._session.execute(statement)) == 1
         restarted = self._session.execute(
             update(_Cursor)
-            .where(_Cursor.scope == AVATAR_SCAN_SCOPE, _Cursor.last_completed_at.is_not(None))
+            .where(_Cursor.scope == AVATAR_SCAN_SCOPE, _Cursor.last_completed_at == completed_at)
             .values(
                 owner_key=None,
                 object_key=None,

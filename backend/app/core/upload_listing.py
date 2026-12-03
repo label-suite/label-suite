@@ -224,10 +224,13 @@ class _Walk:
         names, _ = self.read(
             directory,
             lambda name: name in {STAGED_DIRECTORY, PUBLISHED_DIRECTORY},
-            lambda name: name == PUBLISHED_DIRECTORY,
-            1,
+            lambda _: True,
+            2,
         )
-        if not names:
+        if STAGED_DIRECTORY in names:
+            # Never read: only its type and private access are checked.
+            check_upload_directories(self.root, directory / STAGED_DIRECTORY)
+        if PUBLISHED_DIRECTORY not in names:
             return
         objects = directory / PUBLISHED_DIRECTORY
         check_upload_directories(self.root, objects)
