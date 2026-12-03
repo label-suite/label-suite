@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.celery_app import LabelSuiteCelery, create_celery_app, database_of, worker_session
 from app.core.clock import Clock
 from app.core.config import WorkerSettings
-from app.core.upload_storage import UploadStorage
+from app.core.upload_storage import UploadNotFoundError, UploadStorage
 from app.modules.account.models import AccountAvatarReclaimCandidate, User
 from app.modules.account.service.avatar import AVATAR_POLICY, AvatarReference, avatar_scope
 from app.modules.account.service.avatar_reclaim import (
@@ -201,6 +201,65 @@ async def test_missing_storage_root_keeps_the_candidate_for_a_later_run(
 
     assert outcome == AvatarReclaimOutcome(1, 0, 0, 0, 1, 1, False)
     assert await _candidate_keys(account_db) == {(user.id, reference.object_key)}
+
+
+async def test_repaired_storage_fault_reclaims_the_same_candidate_on_the_next_run(
+    worker: LabelSuiteCelery, account_db: AsyncSession, tmp_path: Path
+) -> None:
+    storage = UploadStorage(tmp_path / "uploads")
+    user = await add_user(account_db)
+    reference = _save(storage, user.id, png())
+    await _candidate(account_db, user, reference, detached_at=NOW - timedelta(days=2))
+    owner_directory = tmp_path / "uploads" / "profile-avatar" / user.id.hex
+    unavailable_directory = owner_directory.with_name(f"{user.id.hex}.unavailable")
+    owner_directory.rename(unavailable_directory)
+
+    failed = _run(worker, storage)
+
+    assert failed == AvatarReclaimOutcome(1, 0, 0, 0, 1, 1, False)
+    assert await _candidate_keys(account_db) == {(user.id, reference.object_key)}
+
+    unavailable_directory.rename(owner_directory)
+    retried = _run(worker, storage)
+
+    assert retried == AvatarReclaimOutcome(1, 1, 0, 0, 0, 1, True)
+    assert await _candidate_keys(account_db) == set()
+
+
+async def test_fault_and_retry_delete_only_the_other_accounts_due_historical_avatar(
+    worker: LabelSuiteCelery, account_db: AsyncSession, tmp_path: Path
+) -> None:
+    storage = UploadStorage(tmp_path / "uploads")
+    failed = await add_user(account_db, email="retry-failed@example.test")
+    other = await add_user(account_db, email="retry-other@example.test")
+    failed_ref = _save(storage, failed.id, png())
+    historical_ref = _save(storage, other.id, png(4))
+    current_ref = _save(storage, other.id, png(8))
+    other.avatar_url = current_ref.encode()
+    await _candidate(account_db, failed, failed_ref, detached_at=NOW - timedelta(days=3))
+    await _candidate(account_db, other, historical_ref, detached_at=NOW - timedelta(days=2))
+    failed_owner_directory = tmp_path / "uploads" / "profile-avatar" / failed.id.hex
+    unavailable_directory = failed_owner_directory.with_name(f"{failed.id.hex}.unavailable")
+    failed_owner_directory.rename(unavailable_directory)
+
+    first = _run(worker, storage)
+
+    assert first == AvatarReclaimOutcome(2, 1, 0, 0, 1, 1, False)
+    assert await _candidate_keys(account_db) == {(failed.id, failed_ref.object_key)}
+    with storage.open(avatar_scope(other.id), current_ref.object_key) as stream:
+        assert stream.read() == png(8)
+    with pytest.raises(UploadNotFoundError):
+        storage.open(avatar_scope(other.id), historical_ref.object_key)
+
+    unavailable_directory.rename(failed_owner_directory)
+    retried = _run(worker, storage)
+
+    assert retried == AvatarReclaimOutcome(1, 1, 0, 0, 0, 1, True)
+    assert await _candidate_keys(account_db) == set()
+    with storage.open(avatar_scope(other.id), current_ref.object_key) as stream:
+        assert stream.read() == png(8)
+    with pytest.raises(UploadNotFoundError):
+        storage.open(avatar_scope(other.id), historical_ref.object_key)
 
 
 async def test_time_budget_keeps_remaining_candidates_and_next_run_continues(

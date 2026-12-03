@@ -18,7 +18,11 @@ from app.core.clock import utc_now
 from app.core.config import WorkerSettings
 from app.core.upload_storage import UploadStorage, UploadStorageError
 from app.modules.account.models import AccountAvatarReclaimCandidate, User
-from app.modules.account.repository import AvatarReclaimRepository, UserRepository
+from app.modules.account.repository import (
+    AsyncAvatarReclaimRepository,
+    AvatarReclaimRepository,
+    UserRepository,
+)
 from app.modules.account.schemas import ProfileUpdateRequest
 from app.modules.account.service.avatar import AvatarReference, avatar_scope
 from app.modules.account.service.avatar_reclaim import AvatarReclaimOutcome, AvatarReclaimService
@@ -346,3 +350,37 @@ async def test_detaching_the_same_object_again_only_moves_its_deadline_later(
     assert candidate.object_key == reference.object_key
     assert candidate.detached_at == later_at
     assert candidate.eligible_at == later_at + timedelta(hours=24)
+
+
+async def test_earlier_or_equal_retry_never_moves_the_candidate_deadline_earlier(
+    account_db: AsyncSession,
+) -> None:
+    owner = (await add_user(account_db)).id
+    object_key = f"{'a' * 32}-{'b' * 32}"
+    detached_at = datetime(2026, 12, 2, 8, 0, tzinfo=UTC)
+    repository = AsyncAvatarReclaimRepository(account_db)
+
+    await repository.upsert(
+        owner,
+        object_key,
+        detached_at,
+        detached_at + timedelta(hours=24),
+    )
+    await repository.upsert(
+        owner,
+        object_key,
+        detached_at - timedelta(hours=5),
+        detached_at + timedelta(hours=19),
+    )
+    await repository.upsert(
+        owner,
+        object_key,
+        detached_at,
+        detached_at + timedelta(hours=24),
+    )
+    await account_db.commit()
+    [candidate] = await candidates(account_db, owner)
+
+    assert candidate.object_key == object_key
+    assert candidate.detached_at == detached_at
+    assert candidate.eligible_at == detached_at + timedelta(hours=24)
