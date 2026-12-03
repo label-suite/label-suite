@@ -8,6 +8,7 @@ Repositories only read and write through SQLAlchemy and never commit: the servic
 owns the transaction does.
 """
 
+from app.modules.account.repository.avatar_orphan_sweeps import AvatarOrphanSweepRepository
 from app.modules.account.repository.avatar_reclaims import (
     AsyncAvatarReclaimRepository,
     AvatarReclaimCursor,
@@ -35,6 +36,7 @@ from app.modules.account.repository.users import Credentials, UserRepository
 __all__ = [
     "AccountSessionRepository",
     "AsyncAvatarReclaimRepository",
+    "AvatarOrphanSweepRepository",
     "AvatarReclaimCursor",
     "AvatarReclaimRepository",
     "Credentials",

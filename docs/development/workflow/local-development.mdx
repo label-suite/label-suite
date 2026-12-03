@@ -73,6 +73,8 @@ docker compose -f docker-compose.prod.yml down
 
 兩層各有一個私有的 `label-suite-uploads` 具名 volume，只有 `backend` 與 `worker` 掛載在 `/app/uploads`，兩者也都以 `UPLOAD_STORAGE_ROOT=/app/uploads` 讀取同一個部署的檔案。預設名稱為 Lite 的 `label-suite_label-suite-uploads` 與正式層的 `label-suite-prod_label-suite-uploads`。
 
+`profile-avatar` 底下只能有應用程式寫入的內容。每日頭像工作會依序掃描這個目錄，遇到符號連結、非私有權限或名稱不合格式的項目就停在原位，之後每天的紀錄都會是 `scanFailed=1`、`scanComplete=false`，直到該項目移除。查看方式：`docker compose logs worker | grep avatarReclaim`（正式層加 `-f docker-compose.prod.yml`）。
+
 維持原 Compose 專案名稱，重建後端或 worker 時，新容器會接回該部署原本的 volume，已保存的上傳檔案會保留：
 
 ```bash
@@ -237,7 +239,7 @@ PostgreSQL 與 Redis 兩輪都不應有任何測試被跳過；CI 會用 `script
 | `CORS_ALLOW_CREDENTIALS` | CORS 回應是否允許帶憑證 | `true` | 後端、兩份編排檔 |
 | `API_DOCS_ENABLED` | 是否提供 `/docs`、`/docs/oauth2-redirect`、`/redoc`、`/openapi.json` | `true`；正式層編排檔固定為 `false` | 後端（Lite 編排檔不傳它，只影響容器外跑的後端） |
 | `SQLITE_PATH` | Lite 層的資料庫檔位置，相對路徑以後端工作目錄為準 | `./data/label_suite.db` | 後端、migration、Lite 編排檔（`migrate` 與 `backend`） |
-| `UPLOAD_STORAGE_ROOT` | API 寫入、讀取私有上傳，worker 執行檔案回收時使用的同一個私有目錄；相對路徑以後端工作目錄為準。容器外自訂時，請選擇可寫且路徑不經過符號連結或 Windows 接合點的實體目錄，例如 macOS 的 `/private/tmp/label-suite-uploads`。在 POSIX 上，已有的儲存根目錄可設為 `0700` | 容器外為 `./data/uploads`（從 `backend/` 啟動時即 `backend/data/uploads`）。兩份編排檔對 API 與 worker 都固定為 `/app/uploads` | 後端 API、worker |
+| `UPLOAD_STORAGE_ROOT` | API 寫入、讀取私有上傳，worker 執行檔案回收與本人頭像孤兒掃描時使用的同一個私有目錄；相對路徑以後端工作目錄為準。容器外自訂時，請選擇可寫且路徑不經過符號連結或 Windows 接合點的實體目錄，例如 macOS 的 `/private/tmp/label-suite-uploads`。在 POSIX 上，已有的儲存根目錄可設為 `0700` | 容器外為 `./data/uploads`（從 `backend/` 啟動時即 `backend/data/uploads`）。兩份編排檔對 API 與 worker 都固定為 `/app/uploads` | 後端 API、worker |
 | `DATABASE_URL` | 設了就改走 PostgreSQL；接受 `postgresql`、`postgresql+asyncpg`、`postgres` 三種 scheme，一律轉成 `postgresql+asyncpg` | 未設（Lite 層）；正式層編排檔不讀它，自己用下面三個變數組 | 後端、migration |
 | `POSTGRES_USER` | 正式層資料庫容器建立並讓後端連線的角色 | `label_suite` | 正式層編排檔 |
 | `POSTGRES_PASSWORD` | 正式層資料庫密碼；含 URL 保留字元（`@ : / ? #`）要百分比編碼 | 無（正式層必填；`.env.example` 刻意留空） | 正式層編排檔 |

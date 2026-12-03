@@ -12,6 +12,7 @@ from sqlalchemy.dialects.sqlite.dml import Insert as SQLiteInsert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
+from app.core.db import Base
 from app.modules.account.models import AccountAvatarReclaimCandidate, User
 from app.modules.account.repository.results import rowcount
 
@@ -20,7 +21,47 @@ __all__ = [
     "AvatarReclaimCursor",
     "AvatarReclaimRepository",
     "LockedAvatar",
+    "candidate_insert",
+    "dialect_insert",
 ]
+
+
+def dialect_insert(
+    session: Session | AsyncSession, model: type[Base]
+) -> SQLiteInsert | PostgreSQLInsert:
+    """Return the bound dialect's native ``INSERT`` of ``model``, which supports ``ON CONFLICT``.
+
+    Args:
+        session: The sync or async session whose bound dialect selects the statement.
+        model: The mapped class to insert into.
+
+    Raises:
+        RuntimeError: The session uses a database tier unsupported by the app.
+    """
+    dialect = session.get_bind().dialect.name
+    if dialect == "sqlite":
+        return sqlite_insert(model)
+    if dialect == "postgresql":
+        return postgresql_insert(model)
+    raise RuntimeError("unsupported_database")
+
+
+def candidate_insert(
+    session: Session | AsyncSession, values: dict[str, object]
+) -> SQLiteInsert | PostgreSQLInsert:
+    """Return the dialect's native candidate ``INSERT`` so callers can add ``ON CONFLICT``.
+
+    Args:
+        session: The sync or async session whose bound dialect selects the statement.
+        values: Column values of the one candidate row to insert.
+
+    Returns:
+        A SQLite or PostgreSQL ``Insert`` of ``AccountAvatarReclaimCandidate``.
+
+    Raises:
+        RuntimeError: The session uses a database tier unsupported by the app.
+    """
+    return dialect_insert(session, AccountAvatarReclaimCandidate).values(**values)
 
 
 @dataclass(frozen=True)
@@ -80,20 +121,13 @@ class AsyncAvatarReclaimRepository:
         Raises:
             RuntimeError: The session uses a database tier unsupported by the app.
         """
-        values = {
+        values: dict[str, object] = {
             "user_id": user_id,
             "object_key": object_key,
             "detached_at": detached_at,
             "eligible_at": eligible_at,
         }
-        dialect = self._session.get_bind().dialect.name
-        statement: SQLiteInsert | PostgreSQLInsert
-        if dialect == "sqlite":
-            statement = sqlite_insert(AccountAvatarReclaimCandidate).values(**values)
-        elif dialect == "postgresql":
-            statement = postgresql_insert(AccountAvatarReclaimCandidate).values(**values)
-        else:
-            raise RuntimeError("unsupported_database")
+        statement = candidate_insert(self._session, values)
         excluded = statement.excluded
         await self._session.execute(
             statement.on_conflict_do_update(

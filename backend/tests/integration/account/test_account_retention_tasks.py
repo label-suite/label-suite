@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.celery_app import LabelSuiteCelery, create_celery_app, database_of
 from app.core.config import WorkerSettings
-from app.core.upload_storage import UploadNotFoundError, UploadStorage
+from app.core.upload_storage import UploadNotFoundError, UploadScope, UploadStorage
 from app.modules.account import tasks as account_tasks
 from app.modules.account.models import (
     AccountAvatarReclaimCandidate,
@@ -189,7 +189,8 @@ async def test_avatar_reclaim_task_uses_worker_storage_and_logs_fixed_counts(
     lines = [r.getMessage() for r in caplog.records if r.name == account_tasks.__name__]
     assert lines == [
         "avatarReclaim processed=1 deleted=1 missing=0 still_referenced=0 "
-        "failed=0 batches=1 complete=true"
+        "failed=0 batches=1 complete=true scanProcessed=0 scanReferenced=0 scanConfirmed=0 "
+        "scanUnknownOwner=0 scanPages=0 scanFailed=0 scanComplete=true"
     ]
     account_db.expire_all()
     assert (
@@ -198,6 +199,53 @@ async def test_avatar_reclaim_task_uses_worker_storage_and_logs_fixed_counts(
     with pytest.raises(UploadNotFoundError):
         storage.open(avatar_scope(user_id), reference.object_key)
     for leaked in (str(user_id), user_id.hex, reference.object_key, str(tmp_path), png().hex()):
+        assert leaked not in caplog.text
+
+
+def _publish(storage: UploadStorage, owner: str, content: bytes) -> str:
+    batch = storage.begin(UploadScope("profile-avatar", owner))
+    saved = batch.stage(BytesIO(content), "avatar.png", AVATAR_POLICY)
+    batch.publish()
+    batch.retain()
+    return saved.object_key
+
+
+async def test_each_scan_count_lands_in_its_own_field_without_identifiers(
+    worker: LabelSuiteCelery,
+    account_db: AsyncSession,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    user = await add_user(account_db, email="avatar-scan@example.test")
+    storage = UploadStorage(tmp_path / "uploads")
+    current = _publish(storage, user.id.hex, png(1))
+    orphans = [_publish(storage, user.id.hex, png(width)) for width in (2, 3)]
+    legacy = _publish(storage, "legacy-owner", png(4))
+    user.avatar_url = AvatarReference("png", current).encode()
+    user_id = user.id
+    await account_db.commit()
+    caplog.set_level(logging.INFO, logger=account_tasks.__name__)
+
+    worker.tasks[account_tasks.RECLAIM_AVATAR_FILES].apply(throw=True)
+
+    lines = [r.getMessage() for r in caplog.records if r.name == account_tasks.__name__]
+    assert lines == [
+        "avatarReclaim processed=0 deleted=0 missing=0 still_referenced=0 "
+        "failed=0 batches=0 complete=true scanProcessed=4 scanReferenced=1 scanConfirmed=2 "
+        "scanUnknownOwner=1 scanPages=1 scanFailed=0 scanComplete=true"
+    ]
+    rows = await account_db.execute(select(AccountAvatarReclaimCandidate.object_key))
+    assert sorted(rows.scalars()) == sorted(orphans)
+    for leaked in (
+        str(user_id),
+        user_id.hex,
+        "legacy-owner",
+        current,
+        legacy,
+        *orphans,
+        str(tmp_path),
+        png(1).hex(),
+    ):
         assert leaked not in caplog.text
 
 

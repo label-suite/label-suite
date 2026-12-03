@@ -199,7 +199,7 @@ def test_each_landed_table_missing_from_the_metadata_is_named(missing: str) -> N
     assert problems == [f"{missing}: landed table is missing from the loaded metadata"]
 
 
-def test_the_landed_baseline_is_the_eleven_known_tables() -> None:
+def test_the_landed_baseline_is_the_twelve_known_tables() -> None:
     assert LANDED_TABLES == {
         "users",
         "account_session",
@@ -212,6 +212,7 @@ def test_the_landed_baseline_is_the_eleven_known_tables() -> None:
         "account_notification_preference",
         "account_email_change_request",
         "account_avatar_reclaim_candidate",
+        "account_avatar_orphan_scan_cursor",
     }
     assert db_comments.is_blank(None)
     assert db_comments.is_blank("  ")

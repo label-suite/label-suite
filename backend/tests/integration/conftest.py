@@ -2,7 +2,8 @@
 
 ``account_db`` is a session on the same migrated test database the ``client`` app
 uses (both are keyed on ``tmp_path``). PostgreSQL runs share one database, so the
-eight account tables are emptied before and after each test. ``matrix_db`` rewrites
+eight account tables and the avatar orphan scan cursor, which has no foreign key to
+cascade from, are emptied before and after each test. ``matrix_db`` rewrites
 the role permission matrix to the admin-group migration's initial cells and
 version before and after each test that writes it.
 """
@@ -26,13 +27,15 @@ from app.modules.account.models import (
     AccountSession,
     User,
 )
+from app.modules.account.models.avatar_reclaims import AccountAvatarOrphanScanCursor
 from app.modules.admin.models import AdminRolePermission, AdminRolePermissionVersion
 from tests.conftest import alembic_config
 
 
 async def clear_accounts(engine: AsyncEngine) -> None:
-    """Delete every row of the eight account tables, children first."""
+    """Delete every row of the eight account tables, children first, and the scan cursor."""
     models = (
+        AccountAvatarOrphanScanCursor,
         AccountEmailChangeRequest,
         AccountNotificationPreference,
         AccountPasswordResetRequest,
