@@ -71,9 +71,17 @@ docker compose -f docker-compose.prod.yml up --build --wait --wait-timeout 300
 docker compose -f docker-compose.prod.yml down
 ```
 
-兩層各有一個私有的 `label-suite-uploads` 具名 volume，只有 `backend` 掛載在 `/app/uploads`。預設名稱為 Lite 的 `label-suite_label-suite-uploads` 與正式層的 `label-suite-prod_label-suite-uploads`。
+兩層各有一個私有的 `label-suite-uploads` 具名 volume，只有 `backend` 與 `worker` 掛載在 `/app/uploads`，兩者也都以 `UPLOAD_STORAGE_ROOT=/app/uploads` 讀取同一個部署的檔案。預設名稱為 Lite 的 `label-suite_label-suite-uploads` 與正式層的 `label-suite-prod_label-suite-uploads`。
 
-維持原 Compose 專案名稱，以 `docker compose up -d --force-recreate backend` 重建後端時，容器會接回同一個 volume，已保存的上傳檔案會保留。正式層在 `docker compose` 後加上 `-f docker-compose.prod.yml`。
+維持原 Compose 專案名稱，重建後端或 worker 時，新容器會接回該部署原本的 volume，已保存的上傳檔案會保留：
+
+```bash
+docker compose up -d --force-recreate backend
+docker compose up -d --force-recreate --no-deps worker
+
+docker compose -f docker-compose.prod.yml up -d --force-recreate backend
+docker compose -f docker-compose.prod.yml up -d --force-recreate --no-deps worker
+```
 
 起好之後，建立第一位系統管理員（Seeder 管理員），才有帳號能登入：
 
@@ -171,7 +179,7 @@ cd backend && uv run --env-file ../.env python -m app.scripts.run_daily_jobs --j
 4. 照常 `pnpm run dev`
 
 Windows 的 worker 加 `--pool=solo`：`cd backend && uv run celery -A app.worker worker --pool=solo`。
-worker 只讀自己終端機的環境變數，不讀 `.env`；`REDIS_URL` 沒設時兩邊都用 `redis://localhost:6379`，要換位址、帶寄信設定（`RESEND_API_KEY` 與 `MAIL_FROM`，以及要改寄到收信替身時的 `RESEND_API_BASE_URL`）或 `DATABASE_URL` 時，後端與 worker 要設成同一組值；`PUBLIC_BASE_URL` 只有後端讀，worker 不需要。
+worker 只讀自己終端機的環境變數，不讀 `.env`；`REDIS_URL` 沒設時兩邊都用 `redis://localhost:6379`，要換位址、帶寄信設定（`RESEND_API_KEY` 與 `MAIL_FROM`，以及要改寄到收信替身時的 `RESEND_API_BASE_URL`）、`DATABASE_URL` 或 `UPLOAD_STORAGE_ROOT` 時，後端與 worker 要設成同一組值；`PUBLIC_BASE_URL` 只有後端讀，worker 不需要。
 起好之後 `cd backend && uv run celery -A app.worker inspect ping` 回 `pong` 就是 worker 連上了。
 要試每日排程時，再另開一個終端機起 beat：`cd backend && uv run celery -A app.worker beat --schedule <可寫路徑>`（例 `/tmp/label-suite-celerybeat-schedule`）。beat 一樣只讀自己終端機的環境變數，觸發時刻由 `DAILY_JOBS_UTC_TIME` 決定；一次只起一個 beat，起兩個同一天就會觸發兩次。
 
@@ -229,7 +237,7 @@ PostgreSQL 與 Redis 兩輪都不應有任何測試被跳過；CI 會用 `script
 | `CORS_ALLOW_CREDENTIALS` | CORS 回應是否允許帶憑證 | `true` | 後端、兩份編排檔 |
 | `API_DOCS_ENABLED` | 是否提供 `/docs`、`/docs/oauth2-redirect`、`/redoc`、`/openapi.json` | `true`；正式層編排檔固定為 `false` | 後端（Lite 編排檔不傳它，只影響容器外跑的後端） |
 | `SQLITE_PATH` | Lite 層的資料庫檔位置，相對路徑以後端工作目錄為準 | `./data/label_suite.db` | 後端、migration、Lite 編排檔（`migrate` 與 `backend`） |
-| `UPLOAD_STORAGE_ROOT` | 後端的私有上傳目錄，相對路徑以後端工作目錄為準。容器外自訂時，請選擇可寫且路徑不經過符號連結或 Windows 接合點的實體目錄，例如 macOS 的 `/private/tmp/label-suite-uploads`。在 POSIX 上，已有的儲存根目錄可設為 `0700` | 容器外為 `./data/uploads`（從 `backend/` 啟動時即 `backend/data/uploads`）。兩份編排檔固定為 `/app/uploads` | 僅後端 API（容器外可覆寫） |
+| `UPLOAD_STORAGE_ROOT` | API 寫入、讀取私有上傳，worker 執行檔案回收時使用的同一個私有目錄；相對路徑以後端工作目錄為準。容器外自訂時，請選擇可寫且路徑不經過符號連結或 Windows 接合點的實體目錄，例如 macOS 的 `/private/tmp/label-suite-uploads`。在 POSIX 上，已有的儲存根目錄可設為 `0700` | 容器外為 `./data/uploads`（從 `backend/` 啟動時即 `backend/data/uploads`）。兩份編排檔對 API 與 worker 都固定為 `/app/uploads` | 後端 API、worker |
 | `DATABASE_URL` | 設了就改走 PostgreSQL；接受 `postgresql`、`postgresql+asyncpg`、`postgres` 三種 scheme，一律轉成 `postgresql+asyncpg` | 未設（Lite 層）；正式層編排檔不讀它，自己用下面三個變數組 | 後端、migration |
 | `POSTGRES_USER` | 正式層資料庫容器建立並讓後端連線的角色 | `label_suite` | 正式層編排檔 |
 | `POSTGRES_PASSWORD` | 正式層資料庫密碼；含 URL 保留字元（`@ : / ? #`）要百分比編碼 | 無（正式層必填；`.env.example` 刻意留空） | 正式層編排檔 |

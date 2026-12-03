@@ -36,7 +36,7 @@ ENV PATH=/opt/venv/bin:$PATH \
 
 # The named volumes inherit the app user's ownership from these directories.
 # /app/data holds SQLite, /app/beat holds scheduler state, and /app/uploads is
-# private to the API process.
+# private to the API and worker processes.
 RUN groupadd --gid 10001 app \
     && useradd --uid 10001 --gid 10001 --home-dir /home/app --create-home app \
     && install -d -o app -g app /app/data /app/beat \
