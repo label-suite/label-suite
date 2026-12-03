@@ -4,7 +4,7 @@ description: 'main 上後端現在的樣子：每個業務模組的分層、Clas
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-01'
+updatedAt: '2026-12-03'
 ---
 
 # 後端模組與基礎建設
@@ -1244,7 +1244,7 @@ backend/
 | `config.py` | 唯一的設定入口，三層見 [§設定](#設定) | `DatabaseSettings`（含 `async_database_url()`、`sync_database_url()`）、`WorkerSettings`（含 `daily_jobs_utc_time`、`mail_configured()`、`resend_base_url()`、`broker_url()`、`result_backend_url()`）、`Settings`（含 `google_configured()`、登入失敗計數用的 `lockout_redis_url()`）、`load_settings`、`ConfigError`、`DEFAULT_RESEND_API_BASE_URL`、`DEFAULT_DAILY_JOBS_UTC_TIME`（`18:00`） |
 | `config_shapes.py` | 設定值的格式判斷，只回真假或改寫已驗過的值，不丟例外、不碰設定值的訊息；`config.py` 的 validator 把假轉成點名變數的 `ConfigError` | `is_plain_origin`、`is_plain_base_url`（`allow_path` 決定可否帶路徑前綴）、`is_plain_redis_url`、`is_plain_utc_time`（恰好 `HH:MM`，`00:00`～`23:59`）、`with_redis_database`、`is_trusted_proxy_entry` |
 | `celery_app.py` | 建 Celery app：佇列、序列化、逾時、eager 開關與 log 接線；時區固定 UTC（`timezone="UTC"`、`enable_utc=True`），beat 至少每 60 秒醒一次（`beat_max_loop_interval=60`）；不 import 任何 task，也不帶 `beat_schedule`（由組裝點帶入）；worker 行程結束時釋放本行程的資料庫連線 | `create_celery_app(settings)`、`LabelSuiteCelery`（記著建它的設定）、`settings_of(app)`、`worker_database`（`LabelSuiteCelery` 的屬性，延遲建立的 `WorkerDatabase`）、`database_of(app)`、`worker_session(app)`（讀寫資料庫的 task 取同步 session 的公開入口，見 [§背景工作與寄信](#背景工作與寄信)）、`QUEUE_DEFAULT`（`default`）、`QUEUE_SCORING`（`scoring`） |
-| `db.py` | 非同步與同步兩種 engine、request session、declarative base；時間欄位一律存 UTC | `create_engine`、`create_sync_engine`、`create_sessionmaker`、`get_db`、`SQLITE_BUSY_TIMEOUT_SECONDS`（5）、`Base`、`NAMING_CONVENTION`、`UtcDateTime`（SQLite 讀回的時間沒有時區，這個型別在讀寫時補成 UTC） |
+| `db.py` | 非同步與同步兩種 engine、request session、declarative base、driver 寫入衝突辨識；時間欄位一律存 UTC | `create_engine`、`create_sync_engine`、`create_sessionmaker`、`get_db`、`is_write_conflict`、`SQLITE_BUSY_TIMEOUT_SECONDS`（5）、`Base`、`NAMING_CONVENTION`、`UtcDateTime`（SQLite 讀回的時間沒有時區，這個型別在讀寫時補成 UTC） |
 | `worker_db.py` | worker 行程的同步資料庫；session 行為見 [§資料庫雙層](#資料庫雙層) | `WorkerDatabase`、`session()`、`dispose()`、`engine` |
 | `schemas.py` | 共用 schema 基底、外層、分頁 | `RequestModel`、`ResponseModel`、`ApiResponse`、`ErrorResponse`、`ErrorDetail`、`PaginatedResponse`、`PaginationParams` |
 | `envelope.py` | 組成功與錯誤外層；correlation id 的 contextvar | `ok`、`success`、`error_response`、`current_trace_id` |
@@ -1985,6 +1985,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-03 | driver 寫入衝突辨識集中在 `app/core/db.py` 的 `is_write_conflict`，業務 service 只呼叫公開介面（[§`core/` 各模組](#core-各模組)） | `account` 的個人資料 service 自行辨識 SQLite 與 PostgreSQL driver 錯誤 | [#922](https://github.com/label-suite/label-suite/issues/922) |
 | 2026-12-02 | 共用上傳儲存落在 `app/core/`，以私有具名 volume 支援兩種部署，依業務交易結果保留或回復當批檔案（[§共用上傳儲存](#共用上傳儲存)） | — | [#758](https://github.com/label-suite/label-suite/issues/758) |
 | 2026-12-02 | 依 T1 校正 `account` 的 Redis 整合測試路徑（[§app factory 與 lifespan](#app-factory-與-lifespan)） | 整合測試層級根目錄的路徑 | [#887](https://github.com/label-suite/label-suite/issues/887) |
 | 2026-12-02 | 成功外層固定英文，一般錯誤預設英文並沿用語言協商（[§i18n 目錄](#i18n-目錄)） | 成功外層依語言協商、一般錯誤預設繁中 | [#910](https://github.com/label-suite/label-suite/issues/910) |
