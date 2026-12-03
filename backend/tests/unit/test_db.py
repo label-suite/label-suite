@@ -19,21 +19,44 @@ from app.core.db import UtcDateTime, create_engine, get_db, is_write_conflict
 class DriverError(Exception):
     """Database-driver error stand-in exposing optional cross-driver fields."""
 
-    def __init__(self, *, sqlite_errorcode: int | None = None, sqlstate: str | None = None):
+    def __init__(
+        self,
+        *,
+        sqlite_errorcode: int | None = None,
+        sqlstate: str | None = None,
+        pgcode: str | None = None,
+    ):
         super().__init__("driver error")
         self.sqlite_errorcode = sqlite_errorcode
         self.sqlstate = sqlstate
+        self.pgcode = pgcode
+
+
+class PgcodeDriverError(Exception):
+    """psycopg2-shaped error exposing ``pgcode`` without ``sqlstate``."""
+
+    def __init__(self, pgcode: str):
+        super().__init__("driver error")
+        self.pgcode = pgcode
 
 
 def operational_error(
-    *, sqlite_errorcode: int | None = None, sqlstate: str | None = None
+    *,
+    sqlite_errorcode: int | None = None,
+    sqlstate: str | None = None,
+    pgcode: str | None = None,
 ) -> OperationalError:
     """Return a SQLAlchemy wrapper around a driver-shaped error."""
     return OperationalError(
         None,
         None,
-        DriverError(sqlite_errorcode=sqlite_errorcode, sqlstate=sqlstate),
+        DriverError(sqlite_errorcode=sqlite_errorcode, sqlstate=sqlstate, pgcode=pgcode),
     )
+
+
+def psycopg2_operational_error(pgcode: str) -> OperationalError:
+    """Return a SQLAlchemy wrapper around a pgcode-only driver error."""
+    return OperationalError(None, None, PgcodeDriverError(pgcode))
 
 
 @pytest.mark.parametrize(
@@ -48,6 +71,21 @@ def test_write_conflict_accepts_sqlite_busy_and_locked_codes(code: int) -> None:
 @pytest.mark.parametrize("sqlstate", ["40001", "40P01", "55P03"])
 def test_write_conflict_accepts_postgresql_concurrency_states(sqlstate: str) -> None:
     assert is_write_conflict(operational_error(sqlstate=sqlstate)) is True
+
+
+@pytest.mark.parametrize("pgcode", ["40001", "40P01", "55P03"])
+def test_write_conflict_accepts_psycopg2_concurrency_codes(pgcode: str) -> None:
+    assert is_write_conflict(psycopg2_operational_error(pgcode)) is True
+
+
+def test_write_conflict_rejects_other_psycopg2_codes() -> None:
+    assert is_write_conflict(psycopg2_operational_error("23505")) is False
+
+
+def test_write_conflict_prefers_sqlstate_to_pgcode() -> None:
+    error = operational_error(sqlstate="23505", pgcode="40001")
+
+    assert is_write_conflict(error) is False
 
 
 @pytest.mark.parametrize(

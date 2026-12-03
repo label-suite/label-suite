@@ -7,6 +7,7 @@ exits with ``Module 'app.scripts' does not exist.`` when one is missing.
 """
 
 import os
+import pkgutil
 import shutil
 import subprocess
 import sys
@@ -21,7 +22,7 @@ LINT_IMPORTS = Path(sys.executable).parent / "lint-imports"
 MAIL = "Mail only through its entry"
 OIDC = "OIDC only through its entry"
 HTTP_CLIENT = "Outbound HTTP only through its entry"
-DB_DRIVERS = "Modules do not import database drivers"
+DB_DRIVERS = "Only core imports database drivers"
 
 INDEPENDENCE = "Modules do not import each other"
 ROUTER_PROTECTED = "Only the assembly point imports routers"
@@ -59,13 +60,14 @@ def write(root: Path, relative: str, content: str) -> None:
 
 
 def build_tree(root: Path, modules: tuple[str, ...] = ("health", "other")) -> None:
-    """Write a clean ``app``: modules, scripts, mail, scheduler, main and worker."""
+    """Write a clean ``app`` tree containing every top-level production item."""
     shutil.copy(PYPROJECT, root / "pyproject.toml")
     write(root, "app/__init__.py", "")
     write(root, "app/core/__init__.py", "")
     write(root, "app/core/base.py", "class Base: ...\n")
     write(root, "app/scripts/__init__.py", "")
     write(root, "app/mail/__init__.py", "")
+    write(root, "app/oidc/__init__.py", "")
     write(root, "app/scheduler/__init__.py", "")
     write(root, "app/worker.py", "")
     write(root, "app/modules/__init__.py", "")
@@ -92,3 +94,31 @@ def load_contracts(path: Path = PYPROJECT) -> list[dict[str, Any]]:
     with path.open("rb") as handle:
         contracts: list[dict[str, Any]] = tomllib.load(handle)["tool"]["importlinter"]["contracts"]
     return contracts
+
+
+def unclassified_top_level(
+    app_dir: Path, source_modules: dict[str, list[str]], exempt_packages: set[str]
+) -> list[str]:
+    """Return messages for top-level app items omitted from a source-module contract.
+
+    Args:
+        app_dir: Directory containing the top-level application packages and modules.
+        source_modules: Contract names mapped to their configured source modules.
+        exempt_packages: Top-level names intentionally excluded from every mapped contract.
+
+    Returns:
+        One message per contract and top-level item whose classification is invalid.
+    """
+    names = sorted(info.name for info in pkgutil.iter_modules([str(app_dir)]))
+    problems: list[str] = []
+    for contract, sources in source_modules.items():
+        for name in names:
+            listed = "app" in sources or f"app.{name}" in sources
+            if name in exempt_packages and listed and "app" not in sources:
+                problems.append(f"{contract}: exempt package '{name}' is listed in source_modules")
+            elif name not in exempt_packages and not listed:
+                problems.append(
+                    f"{contract}: top-level package '{name}' is not in source_modules; "
+                    "list it there or register it as exempt"
+                )
+    return problems

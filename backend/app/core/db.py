@@ -88,7 +88,10 @@ def is_write_conflict(exc: BaseException) -> bool:
     code = getattr(exc.orig, "sqlite_errorcode", None)
     if isinstance(code, int):
         return (code & 0xFF) in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}
-    return getattr(exc.orig, "sqlstate", None) in {"40001", "40P01", "55P03"}
+    sqlstate = getattr(exc.orig, "sqlstate", None)
+    if sqlstate is None:
+        sqlstate = getattr(exc.orig, "pgcode", None)
+    return sqlstate in {"40001", "40P01", "55P03"}
 
 
 class Base(DeclarativeBase):
