@@ -34,7 +34,7 @@ Router 只呼叫 service，service 才碰 repository 與 model；資料層不處
 
 :::note{title="B1 的反例與檢查方式" collapsible}
 - **反例**：Router 裡 `await repo.get(...)` 然後自己組回應；Repository 裡 `raise HTTPException(404)`；service 直接 `import sqlite3` 判斷寫入衝突
-- **檢查方式**：CI 的 `backend-sqlite` job 跑 `uv run lint-imports`，契約寫在 `backend/pyproject.toml`：`app.modules.*` 內依 router、service、repository、models、schemas 的 layers 契約；router 不得直接 import 同模組的 repository 或 models；`app.core` 不得 import `app.modules`；repository 與 models 不得 import `fastapi`、`starlette`；`Modules do not import database drivers` 禁止 `app.modules` 直接 import 專案已安裝且 import-linter 可解析的 driver。`backend/tests/unit/test_layer_boundaries.py` 另以違規範例驗證契約真的會失敗。取得入口與跨模組（業務模組互相 import、router 只由組裝點 import）的契約見 [B12](#b12-單一入口)，這裡不重複清單
+- **檢查方式**：CI 的 `backend-sqlite` job 跑 `uv run lint-imports`，契約寫在 `backend/pyproject.toml`：`app.modules.*` 內依 router、service、repository、models、schemas 的 layers 契約；router 不得直接 import 同模組的 repository 或 models；`app.core` 不得 import `app.modules`；repository 與 models 不得 import `fastapi`、`starlette`；`Modules do not import database drivers` 禁止 `app.modules` 直接 import 上表禁止欄的四個 driver。`backend/tests/unit/test_layer_boundaries.py` 另以違規範例驗證契約真的會失敗。取得入口與跨模組（業務模組互相 import、router 只由組裝點 import）的契約見 [B12](#b12-單一入口)，這裡不重複清單
 - **尚未檢查**：「狀態機的轉移判斷只在 service」沒有機械檢查，靠審查
 :::
 

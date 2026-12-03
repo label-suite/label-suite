@@ -106,9 +106,10 @@ def test_service_importing_router_reports_the_import_chain(tmp_path: Path) -> No
     assert "app.modules.health.service -> app.modules.health.router" in result.stdout
 
 
-def test_service_importing_sqlite_driver_fails(tmp_path: Path) -> None:
+@pytest.mark.parametrize("driver", ["sqlite3", "aiosqlite", "asyncpg", "psycopg2"])
+def test_service_importing_a_database_driver_fails(tmp_path: Path, driver: str) -> None:
     build_tree(tmp_path)
-    append(tmp_path, "app/modules/health/service.py", "import sqlite3")
+    append(tmp_path, "app/modules/health/service.py", f"import {driver}")
 
     result = run_lint_imports(tmp_path)
 
