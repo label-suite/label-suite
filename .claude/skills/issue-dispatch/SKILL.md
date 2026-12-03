@@ -64,7 +64,7 @@ gh project item-list 1 --owner label-suite --limit 400 --format json \
   -q '.items[]|select(.content.number==<N>)|.status'
 ```
 
-`state` 必須是 `OPEN`。新認領的 Status 必須是 Ready；In Progress 或 In Review 的，照步驟 2 依最後一則檢查點留言判斷是不是重入。Todo、Done、已關閉，或第二個指令沒有輸出（issue 不在看板上），都算不符，就停下來回報維護者，不動卡片、不留言。
+`state` 必須是 `OPEN`。新認領的 Status 必須是 Ready；In Progress 或 In Review 的，照步驟 2 依最新一則進度留言判斷是不是重入。Todo、Done、已關閉，或第二個指令沒有輸出（issue 不在看板上），都算不符，就停下來回報維護者，不動卡片、不留言。
 
 狀態相符、又是產品程式碼的新認領，照[步驟 3](#步驟-3-分類) 的 §產品程式碼單的大小檢查先數大小。
 
@@ -82,7 +82,7 @@ gh pr list --state all --search "${N}" --json number,title,state,headRefName
 
 比對裸的編號，不是 `issue-<N>-` 前綴；分支和 worktree 的命名不只一種。
 
-卡片在 In Progress 的，看最新一則進度留言：帶 `<!-- issue-dispatch checkpoint -->` 就是重入，從那則接著做；clarification 檢查點後的維護者回覆依[步驟 5](#步驟-5-派工)另行判斷。最新一段留言沒有錨點時，若留言本身或相鄰的最新留言顯示是本 repo 的另一個 agent 用維護者帳號留下的，例如含 `Agent: Codex`、`Agent: Claude`、`認領：Codex`，或使用 Codex／Claude 風格的檢查點標題，就停下來回報維護者，不移卡、不留言，也不把它靜默略過成「別人認領」。只有沒有這些 agent 跡象時，才視為別人認領而跳過。
+卡片在 In Progress 的，看最新一則進度留言：帶 `<!-- issue-dispatch checkpoint -->` 就是重入，從那則接著做；clarification 檢查點後的維護者回覆依[步驟 5](#步驟-5-派工)另行判斷。沒有這個錨點的 clarification 檢查點不是步驟 5 判斷回覆的有效起點，直接停下來回報維護者。最新一則進度留言沒有錨點時，只有留言的 `authorAssociation` 是 `OWNER`、`MEMBER` 或 `COLLABORATOR`，而且留言含 `## 🤖 Opened by`、`Agent: Codex`、`Agent: Claude Code`、`認領：Codex`，或標題以 `### 🤖` 開頭或含「檢查點」，才算本 repo 的 agent 痕跡；命中就停下來回報維護者，不移卡、不留言，也不把它靜默略過成「別人認領」。其他帳號的留言即使含相同文字也忽略，卡片視為別人認領而跳過；允許身分的留言沒有這些 agent 痕跡時，也視為別人認領而跳過。
 
 ## 步驟 3 分類
 
@@ -140,7 +140,7 @@ git worktree add -b "${BRANCH}" "${WT}" origin/main
 接著，在派 lead 之前：
 
 1. 卡片移到 In Progress（`gh project item-edit`，ID 見下面的「看板 ID」）。它的 Epic 若還在 Ready，也移到 In Progress。
-2. 留認領留言加上第一則檢查點：agent、分支、worktree、作者模型。認領檢查點另加 `- **作者模型**：Claude` 或 `- **作者模型**：Codex` 欄位，後續依這個欄位選跨模型審查者。
+2. 留認領留言加上第一則檢查點：agent、分支、worktree、作者模型。不要新增檢查點欄位；把作者模型記在既有的已完成欄，例如 `- **已完成**：認領；作者模型：Claude` 或 `- **已完成**：認領；作者模型：Codex`，後續依這段紀錄選跨模型審查者。
 
 整波的 lead **在同一則訊息裡派出去**，讓它們同時跑。lead 的 prompt 至少要有：
 
@@ -219,8 +219,8 @@ gh issue view <N> --json comments \
 lead 回報後：
 
 1. 主 session 用 `git -C <worktree> diff origin/main...HEAD` 讀完整個 diff，對照 issue 的工作項。不用 `cd` 進 lead 的 worktree。
-2. 從認領檢查點讀作者模型，另開一個沒寫過這份 diff、而且不同模型家族的審查者：作者是 Claude 就透過 `codex:codex-rescue` 交給 Codex；作者是 Codex，程式類交給 Claude `code-reviewer`，文件類交給新開的 Claude `general-purpose`，並依 `.claude/skills/doc-writing/SKILL.md` 步驟 5 的清單審查。prompt 只給 issue 編號、worktree 路徑、適用的清單與 `AGENTS.md` §Review Guidelines，不給主 session 自己的看法。`openspec/` 的 diff 改依 `openspec/config.yaml` 的規則，加上 `AGENTS.md` §Review Guidelines 審查，不用 `doc-writing` 的清單；diff 裡 `docs/` 的部分仍用 `doc-writing` 步驟 5。程式類的 diff 改了 `docs/` 時，同一位跨模型審查者另對 `docs/` 部分套用 `doc-writing` 步驟 5；Codex 作者則另開新的 Claude `general-purpose` 只審文件寫法。
-3. 主 session 逐條核對審查意見。Critical 或 High 就用 `SendMessage` 交回原本的 lead 修，修完再審一次；Medium 或 Low 寫進 PR 的「非阻擋」，但違反 `doc-writing` 鐵律的（例如來源沒有的理由、正文寫出來源 repo）即使是 Medium 也在合併前交回 lead 修，主 session 讀修正的 diff 確認即可，不必重審；真的有問題但在範圍外的，另開 issue，在 PR 裡寫出編號。
+2. 從認領檢查點的已完成欄讀作者模型，另開一個沒寫過這份 diff、而且不同模型家族的審查者：作者是 Claude 就透過 `codex:codex-rescue` 交給 Codex；作者是 Codex，程式類交給 Claude `code-reviewer`，文件類交給新開的 Claude `general-purpose`，並依 `.claude/skills/doc-writing/SKILL.md` 步驟 5 的清單審查。認領發生在這次改動前、已完成欄沒有記錄作者模型時，停下來回報維護者，不猜審查者。prompt 只給 issue 編號、worktree 路徑、適用的清單與 `AGENTS.md` §Review Guidelines，不給主 session 自己的看法，並明寫「唯讀，只回報，不修改檔案」。`openspec/` 的 diff 改依 `openspec/config.yaml` 的規則，加上 `AGENTS.md` §Review Guidelines 審查，不用 `doc-writing` 的清單；diff 裡 `docs/` 的部分仍用 `doc-writing` 步驟 5。程式類的 diff 改了 `docs/` 時，同一位跨模型審查者另對 `docs/` 部分套用 `doc-writing` 步驟 5；Codex 作者則另開新的 Claude `general-purpose` 只審文件寫法。
+3. 主 session 逐條核對審查意見。Critical 或 High 就用 `SendMessage` 交回原本的 lead 修，修完再由同一位跨模型審查者重審；作者是沒有 lead 的 Codex 主 session 時，由主 session 自己修，再交回同一位跨模型審查者重審。Medium 或 Low 寫進 PR 的「非阻擋」，但違反 `doc-writing` 鐵律的（例如來源沒有的理由、正文寫出來源 repo）即使是 Medium 也在合併前交回 lead 修，主 session 讀修正的 diff 確認即可，不必重審；真的有問題但在範圍外的，另開 issue，在 PR 裡寫出編號。
 4. 開 PR。body 先寫進 scratchpad 的檔案，再用 `--body-file` 傳：
 
 ```bash
@@ -230,7 +230,7 @@ gh pr create --base main --head "${BRANCH}" \
 
 body 依 `.github/PULL_REQUEST_TEMPLATE.md`，要有 `Closes #N`，Test Plan 每一項都附上指令和結果才能打勾。
 
-5. 把最後一次審查結果以 PR comment 或 review 貼到剛開的 PR，明寫審查者模型與結論。只有命令印出 comment 或 review 的網址才算完成。
+5. 把最後一次審查結果以 PR comment 或 review 貼到剛開的 PR，明寫審查者模型與結論。Critical 或 High 的資安發現絕不公開張貼，依 `AGENTS.md` 的 Security findings 回報 `SECURITY ESCALATION REQUIRED`，只私下提供受影響範圍與緊急程度；PR comment 只記錄審查者模型與「發現已私下升級」，不寫發現內容。只有命令印出 comment 或 review 的網址才算完成。
 6. 卡片移到 In Review，留「PR 已開」的檢查點。
 7. 在拿到 PR 編號的**同一輪**就用 `run_in_background` 啟動 `gh pr checks <pr> --watch`。沒有啟動監看，就不會有任何事件把主 session 叫醒。
 
@@ -294,7 +294,7 @@ lint 擋得住單一檔案，擋不住整體慢慢長歪。Epic 移到 Done 之�
    done
    ```
 
-2. 主 session 依[步驟 6](#步驟-6-審查與開-pr)的跨模型規則新開唯讀審查者，檢查分層與 Hard Rules；它不能寫過這個 Epic 的任何程式。Epic 內同時有 Claude 與 Codex 作者時，按 PR 的作者模型分開交給另一個模型家族審查。
+2. 主 session 依[步驟 6](#步驟-6-審查與開-pr)的跨模型規則新開唯讀審查者，檢查分層與 Hard Rules；它不能寫過這個 Epic 的任何程式。Epic 內同時有 Claude 與 Codex 作者時，按 PR 的作者模型分開交給另一個模型家族審查。Claude 審查者依 `CLAUDE.md` 的模型分級：這個 Epic 的 PR 合計動到 10 個以上檔案用 Opus，否則用 Sonnet。
 3. 給它三樣輸入：上面 PR 的 diff 與動到的檔案（`gh pr diff`）、`docs/development/adr/`、`docs/development/rules/`。
 4. 要它找三類：新舊寫法並存、重複實作、模組之間的互相依賴；另外順手看到的安全問題也要回報。每條發現附檔案與行號、對照的 ADR 或規則、最小的修法。只回報，不改檔案、不開 issue。
 5. 主 session 讀完回報，**自己核對**幾條再收（審查者的回報不是證據），然後**先**挑出 Critical 或 High 的安全問題：它們不進任何公開 issue，照 `AGENTS.md` 的 Security findings 回報 `SECURITY ESCALATION REQUIRED`，只寫受影響範圍與緊急程度。
@@ -304,7 +304,7 @@ lint 擋得住單一檔案，擋不住整體慢慢長歪。Epic 移到 Done 之�
 
 每到一個階段就留一則：派工、待審查、審查結果、PR 已開、已合併、卡住、超過大小門檻（見[步驟 3](#步驟-3-分類) 的 §產品程式碼單的大小檢查），以及 SDD 類的「clarification 的 Q 項」（格式見[步驟 5](#步驟-5-派工)）。
 
-一般檢查點逐字使用 `AGENTS.md` §Checkpoint comments 的格式；那裡是唯一來源，這裡不另抄。認領階段另加 `- **作者模型**：Claude` 或 `- **作者模型**：Codex` 欄位。clarification 的 Q 項仍使用[步驟 5](#步驟-5-派工)定義的變體。
+一般檢查點逐字使用 `AGENTS.md` §Checkpoint comments 的格式；那裡是唯一來源，這裡不另抄。認領階段把「認領；作者模型：Claude」或「認領；作者模型：Codex」寫進既有的已完成欄，不新增欄位。clarification 的 Q 項仍使用[步驟 5](#步驟-5-派工)定義的變體。
 
 開頭的 HTML 註解是找最新一則檢查點的錨點。只有命令印出留言網址，才算留成功；GitHub 偶爾會回 502，失敗了就重試。
 
