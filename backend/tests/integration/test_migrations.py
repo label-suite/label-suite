@@ -398,13 +398,11 @@ def test_the_email_change_revision_sits_on_the_profile_revision() -> None:
     assert revision.down_revision == PROFILE_REVISION
 
 
-def test_the_avatar_reclaim_revision_sits_on_email_change_and_is_the_head() -> None:
-    script = _script()
-    revision = script.get_revision(AVATAR_RECLAIM_REVISION)
+def test_the_avatar_reclaim_revision_sits_on_the_email_change_revision() -> None:
+    revision = _script().get_revision(AVATAR_RECLAIM_REVISION)
 
     assert revision is not None
     assert revision.down_revision == EMAIL_CHANGE_REVISION
-    assert script.get_heads() == [AVATAR_RECLAIM_REVISION]
 
 
 async def test_avatar_reclaim_revision_up_down_up_is_reversible(

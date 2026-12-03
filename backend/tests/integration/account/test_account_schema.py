@@ -40,6 +40,7 @@ ACCOUNT_TABLES = {
     "account_session",
     "account_refresh_token",
     "account_avatar_reclaim_candidate",
+    "account_avatar_orphan_scan_cursor",
 }
 
 EXPECTED_NAMES: dict[str, dict[str, set[str]]] = {
@@ -75,6 +76,17 @@ EXPECTED_NAMES: dict[str, dict[str, set[str]]] = {
         "check": {"ck_account_avatar_reclaim_candidate_eligible_after_detached"},
         "fk": {"fk_account_avatar_reclaim_candidate_user_id_users"},
         "index": {"ix_account_avatar_reclaim_candidate_eligible_at"},
+    },
+    "account_avatar_orphan_scan_cursor": {
+        "pk": {"pk_account_avatar_orphan_scan_cursor"},
+        "unique": set(),
+        "check": {
+            "ck_account_avatar_orphan_scan_cursor_scope_profile_avatar",
+            "ck_account_avatar_orphan_scan_cursor_position_pair",
+            "ck_account_avatar_orphan_scan_cursor_completed_after_started",
+        },
+        "fk": set(),
+        "index": set(),
     },
 }
 
