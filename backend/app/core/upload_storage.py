@@ -17,6 +17,11 @@ from typing import BinaryIO, cast
 from uuid import uuid4
 
 from app.core.upload_paths import (
+    DEVICE_NAME,
+    OBJECT_KEY,
+    PUBLISHED_DIRECTORY,
+    SEGMENT,
+    STAGED_DIRECTORY,
     UnsafeUploadPath,
     check_upload_directories,
     open_upload_file,
@@ -24,13 +29,8 @@ from app.core.upload_paths import (
 )
 
 _CHUNK_SIZE = 64 * 1024
-_SEGMENT = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
-_DEVICE_NAME = re.compile(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])")
-_OBJECT_KEY = re.compile(r"([0-9a-f]{32})-([0-9a-f]{32})")
 _EXTENSION = re.compile(r"\.[a-z0-9]+")
 _MEDIA_TYPE = re.compile(r"[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*")
-_STAGED = ".staged"
-_PUBLISHED = "objects"
 
 
 class _UploadError(Exception):
@@ -78,7 +78,7 @@ class UploadScope:
     def __post_init__(self) -> None:
         """Reject noncanonical segments before the store constructs a path."""
         if any(
-            not _SEGMENT.fullmatch(part) or _DEVICE_NAME.fullmatch(part)
+            not SEGMENT.fullmatch(part) or DEVICE_NAME.fullmatch(part)
             for part in (self.namespace, self.owner_key)
         ):
             raise UploadValidationError("invalid_scope")
@@ -244,8 +244,8 @@ class UploadBatch:
     def __init__(self, root: Path, directory: Path) -> None:
         self._root = root
         self._directory = directory
-        self._staging = directory / _STAGED
-        self._published = directory / _PUBLISHED
+        self._staging = directory / STAGED_DIRECTORY
+        self._published = directory / PUBLISHED_DIRECTORY
         self._state = _BatchState.STAGING
         self._lock = Lock()
         self._files: dict[str, tuple[int, int, int, int]] = {}
@@ -390,7 +390,7 @@ class UploadStorage:
             check_upload_directories(self._root, owner, create=True)
             path.mkdir(mode=0o700)
             try:
-                (path / _STAGED).mkdir(mode=0o700)
+                (path / STAGED_DIRECTORY).mkdir(mode=0o700)
             except OSError:
                 path.rmdir()
                 raise
@@ -412,11 +412,11 @@ class UploadStorage:
             UploadNotFoundError: The reference, scope or location is unavailable.
             UploadStorageError: A safe file cannot be opened due to storage failure.
         """
-        match = _OBJECT_KEY.fullmatch(object_key)
+        match = OBJECT_KEY.fullmatch(object_key)
         if match is None:
             raise UploadNotFoundError("upload_not_found")
         batch, filename = match.groups()
-        folder = self._root / scope.namespace / scope.owner_key / batch / _PUBLISHED
+        folder = self._root / scope.namespace / scope.owner_key / batch / PUBLISHED_DIRECTORY
         try:
             check_upload_directories(self._root, folder)
             return open_upload_file(folder / filename)
@@ -442,13 +442,13 @@ class UploadStorage:
             UploadStorageError: The key, storage boundary, directory structure,
                 object, cleanup, or deletion result is unsafe or indeterminate.
         """
-        match = _OBJECT_KEY.fullmatch(object_key)
+        match = OBJECT_KEY.fullmatch(object_key)
         if match is None:
             raise UploadStorageError("delete_failed")
         batch_name, filename = match.groups()
         owner = self._root / scope.namespace / scope.owner_key
         batch = owner / batch_name
-        published = batch / _PUBLISHED
+        published = batch / PUBLISHED_DIRECTORY
         path = published / filename
         try:
             check_upload_directories(self._root, owner)

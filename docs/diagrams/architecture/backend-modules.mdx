@@ -535,14 +535,19 @@ classDiagram
   }
   class UploadStorage {
     <<core 同步>>
-    +list_page(namespace UploadNamespace, after UploadListCursor optional, limit int) UploadListPage
     +delete(scope UploadScope, object_key str) UploadDeleteOutcome
+  }
+  class UploadListing {
+    <<core 同步 upload_listing.py>>
+    +__init__(root Path, *, scan_directory ScanDirectory = os.scandir)
+    +list_page(namespace UploadNamespace, after UploadListCursor optional, limit int, entry_budget int) UploadListPage
   }
   class UploadListPage {
     <<core value object>>
     +items tuple~StoredUploadObject~
-    +next_cursor UploadListCursor optional
+    +resume_after UploadListCursor optional
     +complete bool
+    +exhausted bool
   }
   class AccountRetentionService {
     <<service 同步>>
@@ -758,10 +763,10 @@ classDiagram
   AvatarReclaimService --> AvatarReclaimRepository
   AvatarReclaimService --> UploadStorage
   AvatarOrphanSweepService --> AvatarOrphanSweepRepository
-  AvatarOrphanSweepService --> UploadStorage
+  AvatarOrphanSweepService --> UploadListing
   AvatarOrphanSweepRepository --> AccountAvatarOrphanScanCursor
   AvatarOrphanSweepRepository --> AccountAvatarReclaimCandidate
-  UploadStorage ..> UploadListPage
+  UploadListing ..> UploadListPage
   AvatarReclaimRepository --> AccountAvatarReclaimCandidate
   AvatarReclaimRepository ..> LockedAvatar
   AsyncAvatarReclaimRepository --> AccountAvatarReclaimCandidate
@@ -1420,8 +1425,9 @@ backend/
 | `openapi.py` | operationId、唯一性檢查、API 文件後處理、版號 | `generate_operation_id`、`assert_unique_operation_ids`、`install_openapi`、`get_app_version` |
 | `log_safety.py` | 把來自請求的值轉成安全的一行 log | `escape_for_log` |
 | `paths.py` | 路徑常數 | `API_V1_PREFIX`（`/api/v1`） |
-| `upload_storage.py` | 共用私有上傳儲存。依用途檢查檔名、位元組數及內容類型；每批有獨立範圍，業務交易失敗時回復該批新寫入的檔案；回收端能以已驗證的完整 `UploadScope` 分頁列出已定稿物件，或以 `object_key` 精確刪除一個物件 | `UploadStorage`（`begin`、`open`、`list_page`、`delete`）、`UploadPolicy`、`UploadScope`、`UploadBatch`、`StoredUpload`、`StoredUploadObject`、`UploadListCursor`、`UploadListPage`、`UploadDeleteOutcome` |
-| `upload_paths.py` | 私有上傳儲存共用的安全路徑操作：逐層確認目錄、拒絕符號連結與非私有權限、核對一般檔案身分，並以不跟隨連結的 descriptor 開檔 | `UnsafeUploadPath`、`check_upload_directories`、`upload_file_identity`、`open_upload_file` |
+| `upload_storage.py` | 共用私有上傳儲存。依用途檢查檔名、位元組數及內容類型；每批有獨立範圍，業務交易失敗時回復該批新寫入的檔案；回收端能以 `object_key` 精確刪除一個物件。不 import `upload_listing.py` | `UploadStorage`（`begin`、`open`、`delete`）、`UploadPolicy`、`UploadScope`、`UploadBatch`、`StoredUpload`、`UploadDeleteOutcome`、`UploadValidationError`、`UploadNotFoundError`、`UploadStorageError` |
+| `upload_listing.py` | 私有命名空間已定稿物件的有界唯讀列舉，見 [§共用上傳儲存](#共用上傳儲存)；只 import `upload_paths.py` 與 `upload_storage.py` 的例外 | `UploadListing`（`list_page`）、`UploadNamespace`、`UploadListCursor`（含 `batch_end`、`owner_end`）、`StoredUploadObject`、`UploadListPage`、`ScanDirectory`、`MAX_LIST_LIMIT`（1000）、`MAX_ENTRY_BUDGET`（200000） |
+| `upload_paths.py` | 私有上傳儲存共用的安全路徑操作與正規名稱規則：逐層確認目錄、拒絕符號連結與非私有權限、核對一般檔案身分，並以不跟隨連結的 descriptor 開檔；`upload_storage.py` 與 `upload_listing.py` 共用的 segment、裝置名稱、物件鍵、`.staged` 與 `objects` 常數 | `UnsafeUploadPath`、`check_upload_directories`、`upload_file_identity`、`open_upload_file`、`SEGMENT`、`DEVICE_NAME`、`OBJECT_KEY`、`STAGED_DIRECTORY`、`PUBLISHED_DIRECTORY` |
 | `clock.py` | 唯一的「現在的 UTC 時間」入口，純 Python、只用標準庫；回傳帶時區的 UTC `datetime`。後端程式取得現在時間一律經這裡，不直接呼叫 `datetime.now` 或 `time.time`（量經過時間的 `time.perf_counter` 不算）；model 的 `default=`、`onupdate=` 直接指向 `utc_now`（零參數的可呼叫物件）。需要在測試控制時間的類別以建構子參數接 `Clock`，預設 `utc_now`，不替換全域 | `utc_now`、`Clock`（`Callable[[], datetime]` 的別名） |
 | `auth.py` | 取得目前使用者（B12 入口 4）；授權四步的第 1、2 步 | `Principal`、`SystemRole`、`PrincipalLoader`（Protocol）、`get_current_principal`、`AuthenticationRequiredError` |
 | `permissions.py` | 權限鍵白名單：24 個鍵各自的層級（`system`／`task`）、06-02 的所屬段落、是否啟用、固定格與初始值，登錄表唯讀；矩陣的 62 個適用格與初始值只由這裡推出 | `PermissionKey`（`StrEnum`）、`PermissionLayer`、`PermissionSection`、`TaskRole`、`SYSTEM_ROLES`、`TASK_ROLES`、`PermissionSpec`、`PERMISSION_REGISTRY`、`MatrixCell`、`applicable_cells` |
@@ -1446,7 +1452,7 @@ backend/
 
 `UploadBatch` 在同一個私有檔案系統暫放檔案，以整批原子改名定稿。業務 service 在定稿後提交資料庫引用，確認成功才呼叫 `retain()`，確認失敗才以 `rollback()` 回復該批新檔。提交結果未知時保留檔案，由業務 service 先查明引用狀態。
 
-`UploadStorage.list_page(namespace, after, limit)` 是同步阻塞的有界列舉，只接受已驗證的 `UploadNamespace`、正規 owner 加物件游標與正整數上限，依 `owner_key`、完整物件鍵字典序回傳 `objects` 目錄裡的正規一般檔案；不回原始路徑、不列 `.staged`。儲存根目錄或命名空間尚不存在時回完整空頁；不安全連結、非正規 owner、批次或物件、權限與 I/O 故障一律丟不含路徑的 `UploadStorageError`。呼叫端只有在整頁完成業務核對並提交後才保存下一游標；失敗時從上一個持久游標重試。
+`UploadListing(root, *, scan_directory=os.scandir).list_page(namespace, after, limit, entry_budget)` 是同步阻塞的有界唯讀列舉，獨立於 `UploadStorage`。它只接受已驗證的 `UploadNamespace`、正規的 `UploadListCursor` 或 `None`、1 到 1000 的 `limit` 與 1 到 200000 的 `entry_budget`（`bool` 與範圍外丟 `UploadValidationError`），依 `owner_key`、完整物件鍵字典序回傳嚴格大於 `after` 的 `objects` 目錄正規一般檔案，每筆只有 owner key 與物件鍵；不回原始路徑、不讀 `.staged`、略過沒有 `objects` 的批次與空目錄。`scan_directory` 是唯一讀目錄項的位置：經它讀到的每一個目錄項都計 1，計到 `entry_budget` 就不再讀；一個目錄要全部讀完、排序後才使用其中任何名稱，每層只保留大於起點的最小 `limit` 個名稱。批次讀完後的位置是 `UploadListCursor.batch_end(owner, batch)`（`<batch>-` 加 32 個 `f`），owner 讀完後是 `owner_end(owner)`（兩段 32 個 `f`），都符合物件鍵格式、可直接當下一次的 `after`。結果有三種：`complete=True`（之後沒有物件、`resume_after=None`）；頁滿（恰好 `limit` 筆，`resume_after` 為最後一筆）；`exhausted=True`（預算用完，讀到一半的目錄全部捨棄，`resume_after` 為本次最後完成的物件或邊界位置，沒有完成任何位置時為 `None`）。儲存根目錄或命名空間尚不存在時回完整空頁且不建目錄；符號連結、非正規 owner、批次、批次內項目或物件名稱、非私有權限、非單一連結一般檔案，以及讀目錄或 `lstat` 的 `OSError`，一律丟不含路徑的 `UploadStorageError("list_failed")`，不回任何部分結果。呼叫端保存自己的持久位置，故障時從上一個已提交位置重試。
 
 `UploadStorage.delete(scope, object_key)` 是同步阻塞的精確刪除：只有目標 batch 目錄或檔案不存在時回 `UploadDeleteOutcome.NOT_FOUND`，安全刪除成功回 `DELETED`。儲存根目錄、namespace 或 owner 目錄不存在，或其中任何一層是不安全的符號連結，以及格式、權限、I/O 或無法確認結果等故障，一律丟不含路徑的 `UploadStorageError`，不得回報完成。呼叫端負責先證明業務引用已解除，故障時保留自己的候選狀態並重試；共用層不掃描資料庫、不決定保留期限，也不刪除整個 owner 或 namespace。
 
@@ -2155,6 +2161,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-03 | 私有命名空間的列舉放在獨立的 `app/core/upload_listing.py` 的 `UploadListing`，以 `entry_budget` 限制每次讀的目錄項、目錄完整讀完才使用，並以批次或 owner 結尾邊界位置接續；正規名稱常數移到 `upload_paths.py` 共用（[§`core/` 各模組](#core-各模組)、[§共用上傳儲存](#共用上傳儲存)） | `UploadStorage.list_page(namespace, after, limit)`；`upload_storage.py` 已在 B11 上限附近，加上列舉會超過 400 計數行 | [#930](https://github.com/label-suite/label-suite/issues/930)；[B11](../../development/rules/backend-agent-rules.mdx#b11-函式複雜度與檔案行數上限)、[B14](../../development/rules/backend-agent-rules.mdx#b14-外部輸入的總量上限) |
 | 2026-12-03 | 孤兒掃描游標 model 與候選 model 同放 `models/avatar_reclaims.py`，`models/__init__.py` 不 re-export 游標（[§account](#account)） | 新檔 `avatar_orphan_sweeps.py` 放游標 model 並由 `__init__.py` re-export；`__init__.py` 已在 400 計數行上限 | [#930](https://github.com/label-suite/label-suite/issues/930)；[B11](../../development/rules/backend-agent-rules.mdx#b11-函式複雜度與檔案行數上限) |
 | 2026-12-03 | 本人頭像每日工作先回收既有到期候選，再以剩餘共享預算按 owner 與物件兩段 keyset 游標掃描 `profile-avatar` 命名空間；掃描只以 insert-if-absent 建立既有候選並保存首次確認時間，每個物件的候選與單列持久游標以同一筆短交易提交；`UploadStorage.list_page` 只列正規已定稿物件（[§account](#account)、[§共用上傳儲存](#共用上傳儲存)） | 只回收已有候選，不發現既有、補償失敗或未知提交結果留下的孤兒檔 | [#930](https://github.com/label-suite/label-suite/issues/930) |
 | 2026-12-03 | 頭像回收以 `(eligible_at, user_id, object_key)` keyset cursor 在單次執行越過失敗候選，查詢複雜度不隨失敗數成長；`ProfileService` 以 `AvatarReclaimPolicy` 計算解除引用期限（[§account](#account)） | 記憶體 exclusion set 展開成每個候選一個 SQL `NOT`；profile 另有一份 24 小時常數 | [#916](https://github.com/label-suite/label-suite/issues/916) 程式審查 |

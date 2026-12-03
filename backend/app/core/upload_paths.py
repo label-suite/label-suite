@@ -3,9 +3,21 @@
 from __future__ import annotations
 
 import os
+import re
 import stat
 from pathlib import Path
 from typing import BinaryIO
+
+SEGMENT = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+"""Canonical lower-case namespace or owner directory name."""
+DEVICE_NAME = re.compile(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])")
+"""Reserved device names that a segment must never equal."""
+OBJECT_KEY = re.compile(r"([0-9a-f]{32})-([0-9a-f]{32})")
+"""An object key: the batch directory name, a hyphen, and the published file name."""
+STAGED_DIRECTORY = ".staged"
+"""Batch subdirectory holding files that are not yet published."""
+PUBLISHED_DIRECTORY = "objects"
+"""Batch subdirectory holding published files."""
 
 _NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _DIRECTORY = getattr(os, "O_DIRECTORY", 0)
