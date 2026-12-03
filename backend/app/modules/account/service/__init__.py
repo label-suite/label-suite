@@ -5,6 +5,11 @@ limit (B11); import-linter still treats ``app.modules.account.service`` as one l
 Callers import from here, not from the submodules.
 """
 
+from app.modules.account.service.avatar_orphan_sweep import (
+    AvatarOrphanSweepOutcome,
+    AvatarOrphanSweepPolicy,
+    AvatarOrphanSweepService,
+)
 from app.modules.account.service.avatar_reclaim import (
     AvatarReclaimOutcome,
     AvatarReclaimPolicy,
@@ -138,6 +143,9 @@ __all__ = [
     "REAUTH_LIMIT_POLICY",
     "AccountPrincipalLoader",
     "AccountUpdateConflictError",
+    "AvatarOrphanSweepOutcome",
+    "AvatarOrphanSweepPolicy",
+    "AvatarOrphanSweepService",
     "AvatarReclaimOutcome",
     "AvatarReclaimPolicy",
     "AvatarReclaimService",

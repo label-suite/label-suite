@@ -126,8 +126,12 @@ class AvatarReclaimService:
         self._clock = clock
         self._repository = repository or AvatarReclaimRepository(db)
 
-    def reclaim(self) -> AvatarReclaimOutcome:
+    def reclaim(self, *, deadline: datetime | None = None) -> AvatarReclaimOutcome:
         """Process committed, due candidates until none remain or time expires.
+
+        Args:
+            deadline: A shared stop time for the whole daily job; when omitted, the run
+                stops at its start plus ``AvatarReclaimPolicy.time_budget``.
 
         Returns:
             Fixed counters and whether the run completed without retained failures.
@@ -138,15 +142,16 @@ class AvatarReclaimService:
                 failures are counted and retained for the next run instead.
         """
         started = self._clock()
+        stop = started + self._policy.time_budget if deadline is None else deadline
         cursor: AvatarReclaimCursor | None = None
         counts = _ReclaimCounts()
-        while not self._expired(started):
+        while not self._expired(stop):
             candidates = self._repository.due_batch(started, self._policy.batch_size, cursor)
             if not candidates:
                 return self._finish(counts, complete=counts.failed == 0)
             counts.batches += 1
             for candidate in candidates:
-                if self._expired(started):
+                if self._expired(stop):
                     return self._finish(counts, complete=False)
                 cursor = AvatarReclaimCursor(
                     eligible_at=candidate.eligible_at,
@@ -197,5 +202,5 @@ class AvatarReclaimService:
         self._db.rollback()
         return counts.outcome(complete=complete)
 
-    def _expired(self, started: datetime) -> bool:
-        return self._clock() - started >= self._policy.time_budget
+    def _expired(self, stop: datetime) -> bool:
+        return self._clock() >= stop

@@ -1,23 +1,28 @@
-"""Google and registration fixtures for account integration tests.
+"""Google, registration and avatar sweep fixtures for account integration tests.
 
 ``google_client`` serves the production app with Google configured, and ``google``
 puts ``FakeGoogle`` at the network boundary. ``registration_client`` serves the
 production app with mail configured, and ``publish`` records queued mail. These
 apps use a single fake store for all three counters, so no count reaches Redis.
+``sweeps`` runs the profile-avatar orphan sweep on a worker that shares the migrated
+test database, over a private storage root under ``tmp_path``.
 """
 
 import secrets
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 import httpx
 import pytest
 from fastapi import FastAPI
 from pydantic import SecretStr
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.core.celery_app import create_celery_app, database_of
+from app.core.config import WorkerSettings
 from app.main import create_app
-from tests.conftest import make_test_settings
+from tests.conftest import make_test_database_settings, make_test_settings
+from tests.support.avatar_sweeps import SweepHarness
 from tests.support.google_oidc import CLIENT_ID, REDIRECT_URI, FakeGoogle
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.mail import PublishSpy
@@ -80,3 +85,24 @@ async def registration_client(
 ) -> AsyncIterator[httpx.AsyncClient]:
     async with serve(registration_app) as http:
         yield http
+
+
+@pytest.fixture
+def sweeps(tmp_path: Path, account_db: AsyncSession) -> Iterator[SweepHarness]:
+    """Yield a sweep harness whose worker shares the selected migrated database."""
+    database = make_test_database_settings(tmp_path)
+    root = tmp_path / "uploads"
+    worker = create_celery_app(
+        WorkerSettings(
+            database_url=database.database_url,
+            sqlite_path=database.sqlite_path,
+            upload_storage_root=root,
+            redis_url="redis://127.0.0.1:1",
+        )
+    )
+    try:
+        yield SweepHarness(worker, root)
+    finally:
+        worker_database = database_of(worker)
+        assert worker_database is not None
+        worker_database.dispose()

@@ -1,10 +1,12 @@
 """What the committed ``openapi.json`` must not offer (login-state-security 2.6, 3.5).
 
 Spec ``login-lockout`` "沒有查看或解除擋住的端點" and spec ``account-retention``
-"沒有觸發或查看清除的端點": read the committed document (the contract the frontend is
-generated from) and check that only ``createSession``, the current-password checks of
-the profile and the two Email-change writes declare a ``429``, and that no operation,
-parameter or schema touches attempt counts, the lock or the daily purges.
+"沒有觸發或查看清除的端點" and "沒有觸發或查看頭像回收的端點": read the committed
+document (the contract the frontend is generated from) and check that only
+``createSession``, the current-password checks of the profile and the two Email-change
+writes declare a ``429``, and that no operation,
+parameter or schema touches attempt counts, the lock, the daily purges, or the avatar
+reclaim, orphan sweep, scan position and its candidates.
 """
 
 import json
@@ -16,6 +18,7 @@ import pytest
 DOCUMENT = Path(__file__).resolve().parents[3] / "openapi.json"
 LOCKOUT_WORDS = ("lockout", "locked", "unlock", "attempt", "failurecount")
 PURGE_WORDS = ("purge", "retention", "cleanup", "dailyjob", "daily-job")
+AVATAR_RECLAIM_WORDS = ("reclaim", "orphan", "sweep", "candidate", "scancursor")
 
 
 @pytest.fixture(scope="module")
@@ -66,7 +69,11 @@ def test_only_sign_in_and_the_counted_profile_writes_declare_a_429(
         }
 
 
-@pytest.mark.parametrize("words", [LOCKOUT_WORDS, PURGE_WORDS], ids=["lockout", "purge"])
+@pytest.mark.parametrize(
+    "words",
+    [LOCKOUT_WORDS, PURGE_WORDS, AVATAR_RECLAIM_WORDS],
+    ids=["lockout", "purge", "avatar-reclaim"],
+)
 def test_no_operation_lets_anyone_see_or_drive_it(
     document: dict[str, Any], words: tuple[str, ...]
 ) -> None:
@@ -76,7 +83,11 @@ def test_no_operation_lets_anyone_see_or_drive_it(
             assert word not in surface, (path, method, word)
 
 
-@pytest.mark.parametrize("words", [LOCKOUT_WORDS, PURGE_WORDS], ids=["lockout", "purge"])
+@pytest.mark.parametrize(
+    "words",
+    [LOCKOUT_WORDS, PURGE_WORDS, AVATAR_RECLAIM_WORDS],
+    ids=["lockout", "purge", "avatar-reclaim"],
+)
 def test_no_schema_carries_a_count_a_lock_or_a_purge(
     document: dict[str, Any], words: tuple[str, ...]
 ) -> None:

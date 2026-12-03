@@ -294,7 +294,7 @@ async def test_time_budget_keeps_remaining_candidates_and_next_run_continues(
     assert await _candidate_keys(account_db) == set()
 
 
-async def test_no_candidate_means_no_scan_or_cross_account_deletion(
+async def test_the_reclaim_step_deletes_nothing_without_a_candidate(
     worker: LabelSuiteCelery, account_db: AsyncSession, tmp_path: Path
 ) -> None:
     storage = UploadStorage(tmp_path / "uploads")

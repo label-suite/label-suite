@@ -7,11 +7,8 @@ is patched. These tests touch only the filesystem, so they run once, not per dat
 
 import dataclasses
 import errno
-import hashlib
 import os
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from os import DirEntry
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -24,46 +21,11 @@ from app.core.upload_listing import (
     UploadNamespace,
 )
 from app.core.upload_storage import UploadStorageError, UploadValidationError
+from tests.support.scan_directory import Order, Scanner, keep, reverse, shuffle
 
 pytestmark = pytest.mark.integration
 NAMESPACE = UploadNamespace("profile-avatar")
 FILE_END = "f" * 32
-
-_Order = Callable[[list[DirEntry[str]]], list[DirEntry[str]]]
-
-
-def _keep(entries: list[DirEntry[str]]) -> list[DirEntry[str]]:
-    return entries
-
-
-def _reverse(entries: list[DirEntry[str]]) -> list[DirEntry[str]]:
-    return entries[::-1]
-
-
-def _shuffle(entries: list[DirEntry[str]]) -> list[DirEntry[str]]:
-    # A fixed-seed permutation: order by a salted digest of each name.
-    return sorted(entries, key=lambda entry: hashlib.sha256(f"930:{entry.name}".encode()).digest())
-
-
-class Scanner:
-    """Wrap ``os.scandir`` to count entries, reorder them, or fail chosen directories."""
-
-    def __init__(self, order: _Order = _keep) -> None:
-        self.reads = 0
-        self.order = order
-        self.failures: dict[Path, OSError] = {}
-
-    @contextmanager
-    def __call__(self, path: Path) -> Iterator[Iterator[DirEntry[str]]]:
-        if Path(path) in self.failures:
-            raise self.failures[Path(path)]
-        with os.scandir(path) as entries:
-            yield self._count(self.order(list(entries)))
-
-    def _count(self, entries: list[DirEntry[str]]) -> Iterator[DirEntry[str]]:
-        for entry in entries:
-            self.reads += 1
-            yield entry
 
 
 def _hex(seed: int) -> str:
@@ -129,8 +91,8 @@ def _three_owners(root: Path) -> list[StoredUploadObject]:
     return sorted(expected, key=lambda item: (item.owner_key, item.object_key))
 
 
-@pytest.mark.parametrize("order", [_keep, _reverse, _shuffle])
-def test_pages_follow_owner_then_object_order_and_resume(tmp_path: Path, order: _Order) -> None:
+@pytest.mark.parametrize("order", [keep, reverse, shuffle])
+def test_pages_follow_owner_then_object_order_and_resume(tmp_path: Path, order: Order) -> None:
     root = tmp_path / "uploads"
     expected = _three_owners(root)
     scanner = Scanner(order)
@@ -272,14 +234,14 @@ def _eight_owners(root: Path) -> StoredUploadObject:
     return StoredUploadObject("owner-7", _publish(root, "owner-7", _hex(9), _hex(4)))
 
 
-@pytest.mark.parametrize("order", [_reverse, _shuffle])
+@pytest.mark.parametrize("order", [reverse, shuffle])
 def test_many_small_directories_advance_within_the_entry_budget(
-    tmp_path: Path, order: _Order
+    tmp_path: Path, order: Order
 ) -> None:
     root = tmp_path / "uploads"
     found = _eight_owners(root)
     runs = []
-    for each in (_keep, order):
+    for each in (keep, order):
         scanner = Scanner(each)
         runs.append(_walk(UploadListing(root, scan_directory=scanner), scanner, 10, 20))
     assert [(page, start) for page, start, _ in runs[0]] == [

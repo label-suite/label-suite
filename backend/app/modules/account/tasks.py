@@ -9,14 +9,24 @@ batches in place, and the next day's run carries on. Each opens one sync session
 
 import logging
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from celery import Task, shared_task
+from sqlalchemy.orm import Session
 
 from app.core.celery_app import settings_of, worker_session
+from app.core.clock import Clock, utc_now
+from app.core.upload_listing import UploadListing
 from app.core.upload_storage import UploadStorage
+from app.modules.account.service.avatar_orphan_sweep import (
+    AvatarOrphanSweepOutcome,
+    AvatarOrphanSweepPolicy,
+    AvatarOrphanSweepService,
+)
 from app.modules.account.service.avatar_reclaim import (
     AvatarReclaimOutcome,
+    AvatarReclaimPolicy,
     AvatarReclaimService,
 )
 from app.modules.account.service.retention import AccountRetentionService, RetentionOutcome
@@ -36,6 +46,7 @@ __all__ = [
     "purge_refresh_tokens",
     "purge_registration_requests",
     "reclaim_avatar_files",
+    "reclaim_avatar_objects",
 ]
 
 _PREFIX = f"{__name__}."
@@ -65,21 +76,58 @@ def outcome_line(kind: str, outcome: RetentionOutcome) -> str:
     )
 
 
-def avatar_reclaim_line(outcome: AvatarReclaimOutcome) -> str:
+def _flag(value: bool) -> str:
+    return "true" if value else "false"
+
+
+def avatar_reclaim_line(outcome: AvatarReclaimOutcome, sweep: AvatarOrphanSweepOutcome) -> str:
     """Return the avatar run's fixed count-only log line.
 
     Args:
         outcome: What the reclaim service confirmed.
+        sweep: What the orphan sweep that followed it confirmed.
 
     Returns:
-        The fixed seven-field line without identifiers, paths, or error details.
+        The fixed fourteen-field line without identifiers, paths, or error details.
     """
-    complete = "true" if outcome.complete else "false"
     return (
         f"avatarReclaim processed={outcome.processed} deleted={outcome.deleted} "
         f"missing={outcome.missing} still_referenced={outcome.still_referenced} "
-        f"failed={outcome.failed} batches={outcome.batches} complete={complete}"
+        f"failed={outcome.failed} batches={outcome.batches} "
+        f"complete={_flag(outcome.complete)} scanProcessed={sweep.processed} "
+        f"scanReferenced={sweep.referenced} scanConfirmed={sweep.confirmed} "
+        f"scanUnknownOwner={sweep.unknown_owner} scanPages={sweep.pages} "
+        f"scanFailed={sweep.failed} scanComplete={_flag(sweep.complete)}"
     )
+
+
+def reclaim_avatar_objects(
+    db: Session,
+    root: Path,
+    *,
+    clock: Clock = utc_now,
+    sweep_policy: AvatarOrphanSweepPolicy | None = None,
+) -> tuple[AvatarReclaimOutcome, AvatarOrphanSweepOutcome]:
+    """Reclaim due candidates, then sweep for orphans until one shared deadline.
+
+    Args:
+        db: The task's worker session; each service commits per object.
+        root: The private upload storage root.
+        clock: Injectable wall clock read once for the shared deadline (B13).
+        sweep_policy: Sweep run bounds; ``AvatarOrphanSweepPolicy`` when omitted.
+
+    Returns:
+        The reclaim outcome and the sweep outcome, in that order.
+    """
+    policy = AvatarReclaimPolicy()
+    deadline = clock() + policy.time_budget
+    reclaimed = AvatarReclaimService(
+        db, storage=UploadStorage(root), policy=policy, clock=clock
+    ).reclaim(deadline=deadline)
+    swept = AvatarOrphanSweepService(
+        db, listing=UploadListing(root), policy=sweep_policy, clock=clock
+    ).sweep(deadline)
+    return reclaimed, swept
 
 
 def _run(task: Task[Any, Any], kind: str, purge: _Purge) -> None:
@@ -120,7 +168,7 @@ def purge_email_change_requests(self: Task[Any, Any]) -> None:
 
 @shared_task(bind=True, name=RECLAIM_AVATAR_FILES, ignore_result=True, max_retries=0)
 def reclaim_avatar_files(self: Task[Any, Any]) -> None:
-    """Reclaim committed avatar candidates due for precise deletion.
+    """Reclaim due avatar candidates, then continue the orphan sweep in the same budget.
 
     Returns:
         None. The task writes one fixed-field count-only log line.
@@ -133,7 +181,5 @@ def reclaim_avatar_files(self: Task[Any, Any]) -> None:
     if settings is None:
         raise RuntimeError("reclaim_avatar_files needs configured worker settings")
     with worker_session(self.app) as db:
-        outcome = AvatarReclaimService(
-            db, storage=UploadStorage(settings.upload_storage_root)
-        ).reclaim()
-    _log.info(avatar_reclaim_line(outcome))
+        outcome, sweep = reclaim_avatar_objects(db, settings.upload_storage_root)
+    _log.info(avatar_reclaim_line(outcome, sweep))

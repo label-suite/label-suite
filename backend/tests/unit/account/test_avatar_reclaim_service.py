@@ -1,7 +1,7 @@
 """Unit tests for avatar reclaim control flow at repository boundaries."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
 from typing import cast
@@ -129,3 +129,41 @@ def test_more_than_one_thousand_failures_advance_one_constant_size_cursor(tmp_pa
         _cursor(candidates[999]),
         _cursor(candidates[1000]),
     ]
+
+
+def _due(count: int) -> _ReclaimRepositoryStandIn:
+    candidates = [
+        _candidate(uuid.UUID(int=index + 1), f"{index + 1:032x}-{index + 2:032x}")
+        for index in range(count)
+    ]
+    return _ReclaimRepositoryStandIn(candidates, locked_avatar=None)
+
+
+def test_a_shared_deadline_earlier_than_the_time_budget_stops_the_run(tmp_path: Path) -> None:
+    repository = _due(3)
+    ticks = iter([NOW, NOW, NOW, NOW + timedelta(seconds=10)])
+
+    with Session() as db:
+        outcome = AvatarReclaimService(
+            db,
+            storage=UploadStorage(tmp_path / "uploads"),
+            clock=lambda: next(ticks),
+            repository=cast(AvatarReclaimRepository, repository),
+        ).reclaim(deadline=NOW + timedelta(seconds=10))
+
+    assert outcome == AvatarReclaimOutcome(1, 0, 0, 0, 1, 1, False)
+
+
+def test_without_a_deadline_the_time_budget_still_applies(tmp_path: Path) -> None:
+    repository = _due(3)
+    ticks = iter([NOW, NOW, NOW, NOW + timedelta(seconds=10), NOW + timedelta(seconds=240)])
+
+    with Session() as db:
+        outcome = AvatarReclaimService(
+            db,
+            storage=UploadStorage(tmp_path / "uploads"),
+            clock=lambda: next(ticks),
+            repository=cast(AvatarReclaimRepository, repository),
+        ).reclaim()
+
+    assert outcome == AvatarReclaimOutcome(2, 0, 0, 0, 2, 1, False)
