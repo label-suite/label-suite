@@ -77,6 +77,13 @@ test("[01-04-S11] saving a selected picture updates the profile and sidebar toge
   page,
 }) => {
   const account = await signIn(page);
+  const upload = picker(page);
+  await upload.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(upload).toBeFocused();
+  await expect(upload).toHaveCSS("outline-style", "solid");
+  await expect(upload).toHaveCSS("outline-width", "2px");
   await choosePng(page, 37);
   await expect(sidebar(page).locator("img")).toHaveCount(0);
   await section(page).getByLabel("姓名").fill("Avatar Member");

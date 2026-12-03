@@ -48,7 +48,7 @@ export function AvatarSlot({
         disabled={disabled}
         aria-label={t("info.avatar.upload")}
         aria-describedby={invalid ? `${hint} ${error}` : hint}
-        className="group relative size-[72px] shrink-0 cursor-pointer rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-ring disabled:cursor-default"
+        className="group relative size-[72px] shrink-0 cursor-pointer rounded-full outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[3px] focus-visible:outline-ring disabled:cursor-default"
         onClick={() => picker.current?.click()}
       >
         <span
