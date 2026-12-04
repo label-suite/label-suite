@@ -21,8 +21,8 @@
 
 ## 2. 平行不穩測試的盤點、修正與整輪驗證
 
-- [ ] 2.1 依 design D7 的五類，靜態盤點 `backend/tests/**`：固定或預先探測的 port（含 `backend/tests/integration/uvicorn_process.py` 的 `free_port()`）、不經 `monkeypatch` 寫 `os.environ`、模組層級可變狀態與會改內容的 `scope="module"`／`"session"` fixture、寫到 `tmp_path` 以外的檔案、依賴同模組執行順序的測試。每一處都列出檔案、行號、判斷（安全或需修）與理由。驗證：盤點清單附在回報裡，五類每一類都有結論（沒有命中的也要寫「無」） [@backend-developer]
-- [ ] 2.2 動態驗證並修正：
+- [x] 2.1 依 design D7 的五類，靜態盤點 `backend/tests/**`：固定或預先探測的 port（含 `backend/tests/integration/uvicorn_process.py` 的 `free_port()`）、不經 `monkeypatch` 寫 `os.environ`、模組層級可變狀態與會改內容的 `scope="module"`／`"session"` fixture、寫到 `tmp_path` 以外的檔案、依賴同模組執行順序的測試。每一處都列出檔案、行號、判斷（安全或需修）與理由。驗證：盤點清單附在回報裡，五類每一類都有結論（沒有命中的也要寫「無」） [@backend-developer]
+- [x] 2.2 動態驗證並修正：
   - 先以單一行程各跑一次 SQLite 輪（`uv run pytest -m "not redis" --junitxml=…`）與 PostgreSQL 輪，作為基準；
   - 再以 `-n 2`、`-n 4`、`-n auto` 各跑兩輪，`-n auto` 連跑 3 次；
   - 每次比對 JUnit 的測試案例集合、跳過集合與基準是否相同。
@@ -31,7 +31,7 @@
 
   驗證：每次執行的指令、行程數、通過數、跳過數、退出碼都附進回報，全部退出碼 0，集合與基準相同，PostgreSQL 輪 0 skipped（spec「測試結果不受行程數與分配順序影響」、design D7） [@backend-developer]
 
-- [ ] 2.3 以實際指令驗證整輪結果，五個 Scenario 都把指令與輸出附進回報（spec「平行執行時每個行程的測試資料庫互不共用」，design D4 §驗證方式）。準備：在拋棄式 `postgres:16` 容器上建一個 `other_db`，裡面放一張資料表與三筆資料，再以 `-n 4` 跑 PostgreSQL 輪。
+- [x] 2.3 以實際指令驗證整輪結果，五個 Scenario 都把指令與輸出附進回報（spec「平行執行時每個行程的測試資料庫互不共用」，design D4 §驗證方式）。準備：在拋棄式 `postgres:16` 容器上建一個 `other_db`，裡面放一張資料表與三筆資料，再以 `-n 4` 跑 PostgreSQL 輪。
   - **一輪結束不留資料庫、不動其他資料庫**：跑完後 `psql -l` 沒有 `postgres_gw*`；`postgres` 的資料表清單與執行前相同；`other_db` 的結構與資料不變。
   - **上次的殘留被重建**：預先建好帶 `leftover` 資料表的 `postgres_gw0`，再跑一輪，結果通過，跑完 `postgres_gw0` 不存在。
   - **沒有建庫權限時失敗**：用沒有 CREATEDB 權限的帳號跑，退出碼非 0，訊息含資料庫名與權限不足，JUnit 中 skipped 為 0。
@@ -39,7 +39,7 @@
 
   驗證：五項的輸出都符合上述預期 [@backend-developer]
 
-- [ ] 2.4 確認本群組沒有改到 `backend/app/`：在 `backend/` 執行 `uv run python -m app.scripts.export_openapi && git diff --exit-code -- openapi.json ../docs/diagrams/architecture/api.openapi.json`，再執行 `pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated`。另跑 `uv run ruff check . && uv run ruff format --check . && uv run mypy --strict app`。驗證：以上指令退出碼都是 0 [@backend-developer]
+- [x] 2.4 確認本群組沒有改到 `backend/app/`：在 `backend/` 執行 `uv run python -m app.scripts.export_openapi && git diff --exit-code -- openapi.json ../docs/diagrams/architecture/api.openapi.json`，再執行 `pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated`。另跑 `uv run ruff check . && uv run ruff format --check . && uv run mypy --strict app`。驗證：以上指令退出碼都是 0 [@backend-developer]
 
 ## 3. CI 與本機自查同步
 

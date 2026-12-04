@@ -2,6 +2,11 @@
 
 Shared by the access-log and trusted-proxy integration tests so the port, the
 health wait and the environment scrubbing live in one place.
+
+``free_port`` only probes a port that was free a moment ago, so under ``pytest -n`` another
+worker can bind it first. ``start_healthy_uvicorn`` handles that race where it happens: when
+uvicorn exits with "address already in use" it starts again on a new port, up to
+``BIND_ATTEMPTS`` times; any other failure is raised at once (pytest-xdist design D7).
 """
 
 import os
@@ -18,6 +23,9 @@ from typing import IO
 import httpx
 
 HEALTH_PATH = "/api/v1/health"
+BIND_ATTEMPTS = 5
+"""How many ports ``start_healthy_uvicorn`` tries before it reports the port race as a failure."""
+_PORT_TAKEN = "address already in use"
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 _SCRUBBED = {
     "DATABASE_URL",
@@ -109,30 +117,86 @@ def start_uvicorn(
     )
 
 
+def _stop(server: subprocess.Popen[str]) -> None:
+    server.terminate()
+    try:
+        server.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        server.kill()
+        server.wait()
+
+
+def _read(output: IO[str]) -> str:
+    output.flush()
+    output.seek(0)
+    return output.read()
+
+
+def _wait_until_bound(port: int, server: subprocess.Popen[str], output: IO[str]) -> None:
+    """Block until this server logs that it listens on ``port``, or fail when it exits.
+
+    A health answer alone could come from another worker's server that took the port while
+    this one was still starting; uvicorn only logs ``Uvicorn running on`` after its own bind.
+    """
+    bound = f"Uvicorn running on http://127.0.0.1:{port}"
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        if bound in _read(output):
+            return
+        assert server.poll() is None, "uvicorn exited before it bound its port"
+        time.sleep(0.05)
+    raise AssertionError(f"uvicorn did not log {bound!r} within 30 seconds")
+
+
+def start_healthy_uvicorn(
+    target: str, env: dict[str, str], output: IO[str]
+) -> tuple[subprocess.Popen[str], str]:
+    """Start uvicorn on a free port and return it with its base URL once it is healthy.
+
+    Args:
+        target: The ``module:factory`` uvicorn imports.
+        env: The child's whole environment.
+        output: A seekable text file that receives the server's stdout and stderr. It is
+            emptied before each attempt, so it only ever holds the last attempt's output.
+
+    Returns:
+        The running server, which the caller must stop, and ``http://127.0.0.1:<port>``.
+
+    Raises:
+        AssertionError: uvicorn failed for any reason other than a taken port, or every one
+            of ``BIND_ATTEMPTS`` ports was taken; the message ends with the server output.
+            No started process is left running.
+    """
+    for attempt in range(1, BIND_ATTEMPTS + 1):
+        output.seek(0)
+        output.truncate()
+        port = free_port()
+        base_url = f"http://127.0.0.1:{port}"
+        server = start_uvicorn(target, port, env, output)
+        try:
+            wait_until_healthy(base_url, server)
+            _wait_until_bound(port, server, output)
+        except AssertionError as error:
+            _stop(server)
+            text = _read(output)
+            if attempt < BIND_ATTEMPTS and _PORT_TAKEN in text.lower():
+                continue
+            raise AssertionError(f"{error}\n{text}") from error
+        return server, base_url
+    raise AssertionError("unreachable: the last attempt either returns or raises")
+
+
 @contextmanager
 def running_uvicorn(target: str, env: dict[str, str]) -> Iterator[str]:
     """Run a healthy uvicorn subprocess and yield its base URL; stop it on exit.
 
     The server's output goes to a temporary file, so a long-lived server never
     blocks on a full pipe; when it fails to become healthy the output is appended
-    to the error.
+    to the error. A port another process took first is retried on a new port.
     """
-    port = free_port()
-    base_url = f"http://127.0.0.1:{port}"
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as output:
-        server = start_uvicorn(target, port, env, output)
+        server, base_url = start_healthy_uvicorn(target, env, output)
         try:
-            try:
-                wait_until_healthy(base_url, server)
-            except AssertionError as error:
-                output.flush()
-                output.seek(0)
-                raise AssertionError(f"{error}\n{output.read()}") from error
             yield base_url
         finally:
-            server.terminate()
-            try:
-                server.wait(timeout=30)
-            except subprocess.TimeoutExpired:
-                server.kill()
-                server.wait()
+            _stop(server)

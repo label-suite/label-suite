@@ -13,9 +13,6 @@ import io
 import logging
 import os
 import re
-import socket
-import subprocess
-import sys
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -30,7 +27,8 @@ from app.core.config import LogLevel, Settings
 from app.core.middleware import route_template
 from app.main import create_api_router, create_app
 from tests.conftest import ALLOWED_ORIGIN, TEST_AUTH_SECRET, make_test_settings
-from tests.integration.uvicorn_process import free_port, wait_until_healthy
+from tests.integration.conftest import CLOSED_LOCAL_PORT
+from tests.integration.uvicorn_process import start_healthy_uvicorn
 from tests.probe import (
     BAD_GATEWAY_PATH,
     CRASH_PATH,
@@ -260,19 +258,12 @@ async def test_unmapped_status_leaves_one_error_record_and_no_access_line(
     assert _access_lines(lines) == []
 
 
-def _closed_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        port: int = probe.getsockname()[1]
-    return port
-
-
 async def test_unreachable_database_leaves_one_warning_record_with_the_trace_id(
     tmp_path: Path, capture_logs: Capture
 ) -> None:
     settings = Settings(
         cors_allowed_origins=[ALLOWED_ORIGIN],
-        database_url=f"postgresql://u:p@127.0.0.1:{_closed_port()}/x",
+        database_url=f"postgresql://u:p@127.0.0.1:{CLOSED_LOCAL_PORT}/x",
         sqlite_path=tmp_path / "unused.db",
         auth_secret=SecretStr(TEST_AUTH_SECRET),
     )
@@ -466,8 +457,6 @@ def test_route_template_is_none_without_a_matched_route(tmp_path: Path) -> None:
 
 # --- uvicorn's built-in access log ----------------------------------------------------
 
-BACKEND_DIR = Path(__file__).resolve().parents[2]
-
 
 def test_uvicorn_built_in_access_log_is_off(tmp_path: Path) -> None:
     env = {
@@ -477,37 +466,21 @@ def test_uvicorn_built_in_access_log_is_off(tmp_path: Path) -> None:
     }
     env["CORS_ALLOWED_ORIGINS"] = ALLOWED_ORIGIN
     env["SQLITE_PATH"] = str(tmp_path / "app.db")
-    port = free_port()
-    base_url = f"http://127.0.0.1:{port}"
 
     # No --no-access-log on purpose: create_app itself must turn it off (Q10).
-    server = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
-        [
-            sys.executable,
-            "-m",
-            "uvicorn",
-            "app.main:create_app",
-            "--factory",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            str(port),
-        ],
-        cwd=BACKEND_DIR,
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
-    try:
-        wait_until_healthy(base_url, server)
-        response = httpx.get(f"{base_url}{HEALTH_PATH}", params={"q": "CANARY-query"}, timeout=5)
-        assert response.status_code == 200
-    finally:
-        server.terminate()
-        stdout, stderr = server.communicate(timeout=30)
+    with (tmp_path / "uvicorn.log").open("w+", encoding="utf-8") as log:
+        server, base_url = start_healthy_uvicorn("app.main:create_app", env, log)
+        try:
+            response = httpx.get(
+                f"{base_url}{HEALTH_PATH}", params={"q": "CANARY-query"}, timeout=5
+            )
+            assert response.status_code == 200
+        finally:
+            server.terminate()
+            server.wait(timeout=30)
+        log.seek(0)
+        output = log.read()
 
-    output = stdout + stderr
     assert "CANARY-query" not in output
     assert '"GET /api/v1/health' not in output
     startup = [line for line in output.splitlines() if "Application startup complete" in line]
