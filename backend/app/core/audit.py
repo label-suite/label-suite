@@ -41,7 +41,13 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from app.core.audit_registry import AUDIT_REGISTRY, AuditActionSpec, AuditFieldSpec, AuditRegistry
+from app.core.audit_registry import (
+    AUDIT_REGISTRY,
+    AuditActionSpec,
+    AuditFieldSpec,
+    AuditRegistry,
+    is_forbidden_field_name,
+)
 from app.core.clock import Clock, utc_now
 from app.core.db import Base, UtcDateTime
 from app.core.envelope import current_correlation_id
@@ -226,6 +232,7 @@ class AuditEntryError(ValueError):
 
 
 def _valid_value(value: object, spec: AuditFieldSpec) -> bool:
+    """Return whether ``value`` fits ``spec``; nested keys follow the field-name rules."""
     if value is None or isinstance(value, bool | int):
         return spec.allowed_values is None or value is None
     if isinstance(value, str):
@@ -238,7 +245,10 @@ def _valid_value(value: object, spec: AuditFieldSpec) -> bool:
     if isinstance(value, list):
         return all(_valid_value(item, spec) for item in value)
     if isinstance(value, dict):
-        return all(isinstance(k, str) and _valid_value(v, spec) for k, v in value.items())
+        return all(
+            isinstance(k, str) and not is_forbidden_field_name(k) and _valid_value(v, spec)
+            for k, v in value.items()
+        )
     return False
 
 

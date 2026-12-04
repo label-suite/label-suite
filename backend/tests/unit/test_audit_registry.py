@@ -17,6 +17,7 @@ from app.core.audit_registry import (
     AuditActionSpec,
     AuditFieldSpec,
     AuditRegistry,
+    is_forbidden_field_name,
 )
 
 STATUS = AuditFieldSpec("status", pii=False)
@@ -184,3 +185,11 @@ def test_the_registry_cannot_be_changed_after_it_is_built() -> None:
     assert registry.get("sample.flagged") is None
     with pytest.raises(AttributeError):
         registry.get("sample.updated").action = "x"  # type: ignore[misc, union-attr]
+
+
+@pytest.mark.parametrize(
+    ("name", "forbidden"),
+    [("Answer_Text", True), ("GROUND_TRUTH", True), ("resetLink", True), ("status", False)],
+)
+def test_the_field_name_rule_ignores_case(name: str, forbidden: bool) -> None:
+    assert is_forbidden_field_name(name) is forbidden

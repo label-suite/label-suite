@@ -36,6 +36,7 @@ __all__ = [
     "AuditKind",
     "AuditRegistry",
     "TaskScope",
+    "is_forbidden_field_name",
 ]
 
 AuditKind = Literal["change", "event"]
@@ -66,7 +67,17 @@ FORBIDDEN_FIELD_FRAGMENTS: tuple[str, ...] = (
     "gold",
     "ground_truth",
 )
-"""Name fragments no summary field may contain, compared case-insensitively."""
+"""Name fragments no summary key may contain at any depth, compared case-insensitively."""
+
+
+def is_forbidden_field_name(name: str) -> bool:
+    """Return whether ``name`` contains a ``FORBIDDEN_FIELD_FRAGMENTS`` entry, ignoring case.
+
+    The registry applies it to every registered field; ``AuditRecorder`` applies it to
+    every key nested inside a value.
+    """
+    lowered = name.lower()
+    return any(fragment in lowered for fragment in FORBIDDEN_FIELD_FRAGMENTS)
 
 
 @dataclass(frozen=True)
@@ -119,8 +130,7 @@ def _check_field(action: str, field: AuditFieldSpec, seen: set[str]) -> None:
     where = f"audit registry: field {field.name!r} of action {action!r}"
     if field.name in seen:
         raise ValueError(f"{where}: duplicate field")
-    lowered = field.name.lower()
-    if any(fragment in lowered for fragment in FORBIDDEN_FIELD_FRAGMENTS):
+    if is_forbidden_field_name(field.name):
         raise ValueError(f"{where}: name contains a forbidden fragment")
     if not 1 <= field.max_length <= MAX_FIELD_MAX_LENGTH:
         raise ValueError(f"{where}: max_length must be 1 to {MAX_FIELD_MAX_LENGTH}")

@@ -360,3 +360,42 @@ def test_the_error_message_names_only_the_reason_the_action_and_the_field() -> N
     assert str(error) == (
         "audit entry rejected: reason=unknown_field action=sample.updated field=note"
     )
+
+
+@pytest.mark.parametrize(
+    ("overrides", "field"),
+    [
+        ({"details": {"tags": {"meta": {"answer": CANARY_VALUE}}}}, "tags"),
+        ({"before": {}, "after": {"tags": {"ground_truth": CANARY_VALUE}}}, "tags"),
+        ({"before": {}, "after": {"tags": [{"GROUND_TRUTH": CANARY_VALUE}]}}, "tags"),
+        ({"before": {}, "after": {"tags": [[{"Answer_Text": CANARY_VALUE}]]}}, "tags"),
+        ({"before": {}, "after": {"tags": {"resetLink": CANARY_VALUE}}}, "tags"),
+    ],
+    ids=[
+        "answer-nested-in-details",
+        "ground-truth-nested-in-after",
+        "upper-case-key-in-a-list",
+        "mixed-case-key-in-a-nested-list",
+        "credential-key-nested-in-after",
+    ],
+)
+def test_a_nested_key_follows_the_field_name_rules(
+    recorder: AuditRecorder, session: Session, overrides: dict[str, Any], field: str
+) -> None:
+    error = _reject(recorder, session, _entry(**overrides))
+
+    assert (error.reason, error.field) == ("invalid_value", field)
+    assert CANARY_VALUE not in str(error)
+    for key in ("answer", "ground_truth", "GROUND_TRUTH", "Answer_Text", "resetLink"):
+        assert key not in str(error)
+
+
+def test_nested_objects_and_lists_with_allowed_keys_are_recorded(
+    recorder: AuditRecorder, session: Session
+) -> None:
+    value: AuditValue = {"labels": ["a", {"count": 2, "notes": [None, 1.5]}], "ok": True}
+
+    event = recorder.record(session, _entry(before={}, after={"tags": value}))
+
+    assert event is not None
+    assert event.payload_summary["changes"]["tags"]["to"] == value

@@ -82,8 +82,10 @@ async def audit_engine(audit_dir: Path) -> AsyncIterator[AsyncEngine]:
     engine = create_engine(make_test_database_settings(audit_dir))
     try:
         await reset_audit_schema(engine)
-        yield engine
-        await reset_audit_schema(engine)
+        try:
+            yield engine
+        finally:
+            await reset_audit_schema(engine)
     finally:
         await engine.dispose()
 
@@ -325,13 +327,46 @@ async def test_64_char_action_and_target_type_read_back_unchanged(
     assert (event.action, event.target_type) == (LONG_ACTION, LONG_TARGET)
 
 
-@pytest.mark.parametrize("field", ["answer", "ground_truth"])
+def _keys(value: object) -> set[str]:
+    """Return every dict key at any depth of ``value``, lower-cased."""
+    if isinstance(value, dict):
+        return {str(k).lower() for k in value} | {k for v in value.values() for k in _keys(v)}
+    if isinstance(value, list):
+        return {k for item in value for k in _keys(item)}
+    return set()
+
+
+@pytest.mark.parametrize(
+    ("overrides", "reason", "field", "key"),
+    [
+        ({"before": {}, "after": {"answer": "label-A"}}, "unknown_field", "answer", "answer"),
+        (
+            {"before": {}, "after": {"ground_truth": "label-A"}},
+            "unknown_field",
+            "ground_truth",
+            "ground_truth",
+        ),
+        (
+            {"details": {"task_role": {"meta": {"Answer": "label-A"}}}},
+            "invalid_value",
+            "task_role",
+            "answer",
+        ),
+        (
+            {"before": {}, "after": {"name": [{"GROUND_TRUTH": "label-A"}]}},
+            "invalid_value",
+            "name",
+            "ground_truth",
+        ),
+    ],
+    ids=["answer-field", "ground-truth-field", "nested-answer-key", "nested-ground-truth-key"],
+)
 async def test_an_answer_field_is_rejected_and_no_record_is_written(
-    audit_engine: AsyncEngine, field: str
+    audit_engine: AsyncEngine, overrides: dict[str, Any], reason: str, field: str, key: str
 ) -> None:
     user_id = await _new_user(audit_engine)
     count = await _count(audit_engine)
-    entry = _entry(user_id, before={}, after={field: "label-A"})
+    entry = _entry(user_id, **overrides)
 
     async with _sessions(audit_engine)() as session:
         await session.execute(update(User).where(User.id == user_id).values(name="published"))
@@ -339,12 +374,12 @@ async def test_an_answer_field_is_rejected_and_no_record_is_written(
             RECORDER.record(session, entry)
         await session.rollback()
 
-    assert (caught.value.reason, caught.value.field) == ("unknown_field", field)
+    assert (caught.value.reason, caught.value.field) == (reason, field)
     assert await _count(audit_engine) == count
     assert await _user_name(audit_engine, user_id) == "draft"
     async with audit_engine.connect() as conn:
         summaries = (await conn.execute(select(AuditEvent.payload_summary))).scalars().all()
-    assert not [s for s in summaries if field in s["changes"] or field in s["details"]]
+    assert not [s for s in summaries if key in _keys(s)]
 
 
 async def test_a_system_change_through_the_worker_session_is_recorded_as_the_system(
@@ -364,3 +399,20 @@ async def test_a_system_change_through_the_worker_session_is_recorded_as_the_sys
     stored = rows[0]
     assert (stored.actor_user_id, stored.actor_role, stored.request_id) == (None, "system", None)
     assert await _user_name(audit_engine, user_id) == "published"
+
+
+async def test_a_failed_audit_write_in_the_worker_session_rolls_back_the_change(
+    audit_engine: AsyncEngine, worker_database: WorkerDatabase
+) -> None:
+    user_id = await _new_user(audit_engine)
+    count = await _count(audit_engine)
+    ghost = _entry(user_id, actor=AuditActor.user(uuid.uuid4(), "user"))
+
+    with pytest.raises(IntegrityError), worker_database.session() as session:
+        session.execute(update(User).where(User.id == user_id).values(name="published"))
+        RECORDER.record(session, ghost)
+        session.commit()
+
+    assert await _user_name(audit_engine, user_id) == "draft"
+    assert await _count(audit_engine) == count
+    assert await _rows(audit_engine, str(user_id)) == []
