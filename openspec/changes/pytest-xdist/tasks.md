@@ -52,7 +52,7 @@
 
 ## 4. 規則與本機開發文件（可平行）
 
-- [ ] 4.1 更新 `docs/development/rules/testing-agent-rules.mdx`：
+- [x] 4.1 更新 `docs/development/rules/testing-agent-rules.mdx`：
   - T4、T9 檢查方式裡的後端測試指令改為實際的平行指令；
   - T5 的「檢查方式：待建置」改成「平行執行已在 CI 跑（`-n auto`）；只清自己的資料仍靠審查」；
   - T5 正例補一句：平行時以每個行程一個 PostgreSQL 資料庫滿足「同時只跑一個行程」；
@@ -61,8 +61,8 @@
 
   驗證：`pnpm exec notecraftapp build docs --rebuild` 成功，文中的指令與 `.github/workflows/ci.yml` 逐字相同（design D11） [@technical-writer]
 
-- [ ] 4.2 更新 `docs/development/rules/backend-agent-rules.mdx` B7 的檢查方式：兩個資料庫 job 改為 `uv run pytest -n auto -m "not redis"`（以 ci.yml 實際字串為準），並寫明 PostgreSQL 輪每個行程使用 `<基底>_gw<n>` 資料庫，且帳號需要建庫權限；`backend-redis` 維持單一行程。結尾決策紀錄加一列。驗證：`pnpm exec notecraftapp build docs --rebuild` 成功，文中的指令與 ci.yml 逐字相同（design D4、D9、D11） [@technical-writer]
-- [ ] 4.3 更新 `docs/development/workflow/local-development.mdx` §跑測試：
+- [x] 4.2 更新 `docs/development/rules/backend-agent-rules.mdx` B7 的檢查方式：兩個資料庫 job 改為 `uv run pytest -n auto -m "not redis"`（以 ci.yml 實際字串為準），並寫明 PostgreSQL 輪每個行程使用 `<基底>_gw<n>` 資料庫，且帳號需要建庫權限；`backend-redis` 維持單一行程。結尾決策紀錄加一列。驗證：`pnpm exec notecraftapp build docs --rebuild` 成功，文中的指令與 ci.yml 逐字相同（design D4、D9、D11） [@technical-writer]
+- [x] 4.3 更新 `docs/development/workflow/local-development.mdx` §跑測試：
   - SQLite、PostgreSQL 兩輪的指令加 `-n auto`，Redis 輪不變；
   - 說明 PostgreSQL 輪會在同一台伺服器建立並刪除 `<基底>_gw<n>` 資料庫，帳號需要建庫權限，文中的 `postgres` 帳號已具備；
   - 寫出中斷後手動清除殘留資料庫的 `psql` 指令；
