@@ -47,3 +47,22 @@ export function Empty({
     </div>
   );
 }
+
+/**
+ * The compact empty state: one line of text in a dashed box, no icon and no
+ * title (empty-state.md §變體 `.empty-state-compact`), for a small area such
+ * as a side panel with nothing in it.
+ */
+export function EmptyCompact({ className, ...props }: React.ComponentProps<"p">) {
+  return (
+    <p
+      data-slot="empty"
+      data-variant="compact"
+      className={cn(
+        "rounded-md border border-dashed border-border bg-surface-subtle p-3.5 text-center text-[13px] text-muted-foreground",
+        className,
+      )}
+      {...props}
+    />
+  );
+}

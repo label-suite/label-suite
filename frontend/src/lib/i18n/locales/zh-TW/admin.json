@@ -1,0 +1,142 @@
+{
+  "title": "使用者管理",
+  "subtitle": "管理全平台帳號與系統角色指派",
+  "tabs": {
+    "label": "管理功能分頁",
+    "userManagement": "使用者管理",
+    "roleSettings": "角色設定"
+  },
+  "roles": {
+    "user": "平台成員",
+    "super_admin": "系統管理員"
+  },
+  "statuses": {
+    "active": "啟用",
+    "inactive": "停用"
+  },
+  "toolbar": {
+    "search": "搜尋使用者",
+    "searchPlaceholder": "搜尋姓名或 Email…",
+    "roleFilter": "角色篩選",
+    "allRoles": "全部角色",
+    "statusFilter": "狀態篩選",
+    "allStatuses": "全部狀態",
+    "add": "新增使用者"
+  },
+  "table": {
+    "label": "使用者列表",
+    "name": "姓名",
+    "email": "電子郵件",
+    "role": "系統角色",
+    "status": "狀態",
+    "createdAt": "建立時間",
+    "actions": "操作",
+    "count": "共 {{total}} 筆"
+  },
+  "row": {
+    "edit": "編輯",
+    "history": "查看 {{name}} 的異動紀錄",
+    "resend": "重發設定密碼信",
+    "disable": "停用",
+    "enable": "啟用",
+    "seederProtected": "Seeder 管理員不可停用",
+    "mailUnsent": "信未寄出",
+    "mailUnsentHint": "這個部署沒有設定寄信服務，設定密碼連結在伺服器紀錄裡"
+  },
+  "pagination": {
+    "label": "分頁",
+    "info": "共 {{total}} 筆 · 第 {{page}} / {{pages}} 頁",
+    "pageSize": "每頁顯示",
+    "pageSizeOption": "{{size}} 筆/頁",
+    "previous": "上一頁",
+    "next": "下一頁"
+  },
+  "empty": {
+    "title": "找不到符合條件的使用者",
+    "description": "請嘗試清除篩選條件或使用不同的關鍵字",
+    "clear": "清除篩選"
+  },
+  "state": {
+    "loading": "載入中",
+    "unavailable": "平台暫時沒有回應，請稍後再試。",
+    "retry": "重試"
+  },
+  "form": {
+    "addTitle": "新增使用者",
+    "editTitle": "編輯使用者",
+    "name": "姓名",
+    "email": "電子郵件",
+    "role": "系統角色",
+    "namePlaceholder": "e.g. Jane Doe",
+    "emailPlaceholder": "e.g. jane@company.com",
+    "rolePlaceholder": "請選擇系統角色",
+    "emailHint": "建立帳號後將寄送設定密碼信至此信箱",
+    "roleHint": "任務角色（標記員、審核員等）在任務詳情頁個別指派",
+    "cancel": "取消",
+    "save": "儲存",
+    "close": "關閉",
+    "invalid": "請填寫姓名與有效 Email"
+  },
+  "disable": {
+    "title": "停用帳號",
+    "warning": "停用帳號後，對方會立即無法登入，所有登入中的狀態一併失效。",
+    "warningSelf": "這是你自己的帳號。停用後你會立即登出並回到登入頁，之後要由另一位系統管理員重新啟用才能再登入。",
+    "confirm": "確定要停用 <strong>{{name}}</strong> 的帳號嗎？",
+    "cancel": "取消",
+    "submit": "停用",
+    "close": "關閉"
+  },
+  "toast": {
+    "created": "使用者已建立",
+    "createdMailSent": "設定密碼信已寄出",
+    "createdNoMail": "使用者已建立，設定密碼信沒有寄出",
+    "createdNoMailDetail": "這個部署沒有設定寄信服務。設定密碼連結已寫進伺服器紀錄，請從紀錄取出後轉給對方。",
+    "updated": "帳號資訊已更新",
+    "updatedInviteEmail": "原本的設定密碼連結已失效。請在這一列點「重發設定密碼信」，為新的電子郵件產生新連結。",
+    "resent": "設定密碼信已寄出",
+    "resentNoMail": "已產生新的設定密碼連結，信沒有寄出",
+    "resentNoMailDetail": "這個部署沒有設定寄信服務。舊連結已失效，新連結在伺服器紀錄裡，請轉給對方。",
+    "disabled": "帳號已停用",
+    "disabledDetail": "{{name}} 已無法登入，所有登入中的狀態都已失效。",
+    "enabled": "帳號已重新啟用"
+  },
+  "errors": {
+    "createMailFailedDetail": "帳號未建立，請稍後再試",
+    "resendMailFailedDetail": "原連結仍然有效，請稍後再試",
+    "setupNotPendingDetail": "這個帳號已經可以登入，或目前是停用狀態；停用中的帳號要先啟用才能重發。列表已重新整理。",
+    "seederDisable": "Seeder 管理員不可停用",
+    "seederDemote": "Seeder 管理員不可降為平台成員",
+    "lastAdminDisable": "無法停用這個帳號",
+    "lastAdminDemote": "無法改為平台成員",
+    "notSaved": "這次的變更沒有儲存",
+    "conflictDetail": "同一時間有其他變更正在進行。列表已重新整理，請確認後再試一次。",
+    "unexpectedDetail": "平台暫時沒有回應，帳號維持原狀。請稍後再試。",
+    "notFound": "找不到這個帳號",
+    "notFoundDetail": "列表已重新整理。"
+  },
+  "audit": {
+    "title": "異動紀錄",
+    "subtitle": "目標帳號：{{name}}",
+    "close": "關閉",
+    "empty": "尚無異動紀錄",
+    "actor": "操作者：{{name}}",
+    "system": "系統",
+    "actions": {
+      "created": "新增",
+      "updated": "編輯",
+      "deactivated": "停用",
+      "activated": "啟用",
+      "roleChanged": "角色變更",
+      "setupMailResent": "重發設定密碼信"
+    },
+    "fields": {
+      "name": "姓名",
+      "email": "電子郵件",
+      "role": "系統角色",
+      "status": "帳號狀態"
+    },
+    "change": "{{field}}：{{before}} → {{after}}",
+    "value": "{{field}}：{{value}}",
+    "resent": "已產生新的設定密碼連結，舊連結已失效。"
+  }
+}

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { isRecord } from "@/lib/type-guards";
 
 const NAMESPACES = [
+  "admin",
   "appShell",
   "auth",
   "common",

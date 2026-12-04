@@ -3,8 +3,8 @@
  * whether a page may be shown and where to go otherwise: steps 1 and 2 of the
  * four authorisation steps (sa-11). What a role may see is the backend's call.
  *
- * All three read the same "current session" query. Until it answers, only the
- * page background is drawn, so no page flashes before a redirect.
+ * All of them read the same "current session" query. Until it answers, only
+ * the page background is drawn, so no page flashes before a redirect.
  */
 import { Navigate, Outlet } from "react-router-dom";
 
@@ -47,4 +47,23 @@ export function RootRedirect() {
     return <PageBackdrop />;
   }
   return <Navigate replace to={session.data.kind === "signedIn" ? LANDING_PATH : LOGIN_PATH} />;
+}
+
+/**
+ * Shows its child routes to system administrators only (user-management
+ * design D11). Anyone else is sent to the landing page, replacing the entry,
+ * with no explanation; the page below never mounts, so it sends no request.
+ * It sits inside RequireAuthRoute and the signed-in shell. A demoted admin who
+ * arrives on the old cached answer is taken away once the page's refused read
+ * has made the session query ask again.
+ */
+export function RequireSystemAdminRoute() {
+  const session = useSessionState();
+  if (session.data === undefined) {
+    return <PageBackdrop />;
+  }
+  if (session.data.kind !== "signedIn" || session.data.user.role !== "super_admin") {
+    return <Navigate replace to={LANDING_PATH} />;
+  }
+  return <Outlet />;
 }

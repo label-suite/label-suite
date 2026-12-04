@@ -8,9 +8,12 @@ import { cn } from "@/lib/utils";
  * usually switch pages, drawn as `.admin-tabs` / `.admin-tab`. The row only
  * draws and names; which tab is current and where each one leads is the
  * page's call. It adds what the prototype leaves to each page: the tablist
- * semantics (G-22) and a focus ring (G-05). The 2px row border and the tab's
- * own 2px underline overlap by the tab's -2px margin, so the two stay equal.
- * Below 768px the row stays on one line and scrolls sideways, scrollbar hidden.
+ * semantics (G-22) and a focus ring (G-05). The row's 2px baseline is an inset
+ * shadow rather than the prototype's border with a -2px tab margin: the row
+ * scrolls sideways, and a scroll container clips anything drawn below its
+ * padding box, so the current tab's 2px underline is painted over the
+ * baseline inside the row instead. Below 768px the row stays on one line and
+ * scrolls sideways, scrollbar hidden.
  */
 
 /** Props of {@link ContentTabs}. */
@@ -26,7 +29,7 @@ function ContentTabs({ className, ...props }: ContentTabsProps) {
       data-slot="content-tabs"
       role="tablist"
       className={cn(
-        "flex flex-nowrap overflow-x-auto border-b-2 border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        "flex flex-nowrap overflow-x-auto shadow-[inset_0_-2px_0_var(--border)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         className,
       )}
       {...props}
@@ -54,7 +57,7 @@ function ContentTab({ className, active = false, asChild = false, ...props }: Co
       aria-selected={active}
       className={cn(
         // --ring maps to the prototype's primary underline colour (styles/theme.css).
-        "-mb-0.5 inline-block shrink-0 border-b-2 border-transparent px-5 py-2.5 text-(length:--text-caption) font-medium whitespace-nowrap text-muted-foreground no-underline transition-colors duration-(--dur-fast) outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none aria-selected:border-ring aria-selected:font-semibold aria-selected:text-primary",
+        "inline-block shrink-0 border-b-2 border-transparent px-5 py-2.5 text-(length:--text-caption) font-medium whitespace-nowrap text-muted-foreground no-underline transition-colors duration-(--dur-fast) outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset motion-reduce:transition-none aria-selected:border-ring aria-selected:font-semibold aria-selected:text-primary",
         className,
       )}
       {...props}

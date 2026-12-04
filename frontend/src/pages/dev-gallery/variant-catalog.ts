@@ -40,8 +40,8 @@ export const metricSampleValues = ["tile"] as const;
 export const dialogSampleValues = ["basic"] as const;
 /** The Popover sample: one button that opens a sample popover (workspace-tabs D11). */
 export const popoverSampleValues = ["basic"] as const;
-/** The Empty sample: the panel-sized empty state. */
-export const emptySampleValues = ["panel"] as const;
+/** The Empty samples: the panel-sized empty state and the compact one-line notice. */
+export const emptySampleValues = ["panel", "compact"] as const;
 /** The Content Tabs sample: one row of two tabs, the first current (user-management D11). */
 export const contentTabsSampleValues = ["links"] as const;
 /** The List Toolbar sample: a search box, one select and an action. */
@@ -157,7 +157,7 @@ export const variantCatalog = {
     animation: { pulse: {}, shimmer: {} } satisfies Record<SkeletonAnimation, Demo>,
   },
   empty: {
-    sample: { panel: {} } satisfies Record<EmptySample, Demo>,
+    sample: { panel: {}, compact: {} } satisfies Record<EmptySample, Demo>,
   },
   sheet: {
     side: { right: {}, bottom: {} } satisfies Record<SheetSide, Demo>,

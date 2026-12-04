@@ -80,6 +80,17 @@ describe("initI18n", () => {
     expect(i18n.t("title", { ns: "profile" })).toBe("Profile Settings");
     await mod.changeInterfaceLanguage("zh-TW");
   });
+
+  it("loads the admin namespace at start-up, in both languages (user-management 7.1)", async () => {
+    const i18n = mod.initI18n();
+
+    expect(i18n.hasResourceBundle("zh-TW", "admin")).toBe(true);
+    expect(i18n.hasResourceBundle("en", "admin")).toBe(true);
+    expect(i18n.t("title", { ns: "admin" })).toBe("使用者管理");
+    await mod.changeInterfaceLanguage("en");
+    expect(i18n.t("title", { ns: "admin" })).toBe("User Management");
+    await mod.changeInterfaceLanguage("zh-TW");
+  });
 });
 
 describe("註冊頁與落地頁的文字在 auth 語言檔 (the register page's half)", () => {

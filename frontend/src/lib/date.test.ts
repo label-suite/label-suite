@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import * as dateModule from "./date";
-import { formatDevCheckTime } from "./date";
+import { formatDevCheckTime, formatLocalDate, formatLocalDateTime } from "./date";
 
 const INSTANT = "2026-11-20T08:15:30.123Z";
 
@@ -47,7 +47,38 @@ describe("formatDevCheckTime", () => {
     expect(formatDevCheckTime(INSTANT)).toBe("2026-11-20 03:15:30（UTC-5）");
   });
 
-  it("exports only formatDevCheckTime", () => {
-    expect(Object.keys(dateModule)).toEqual(["formatDevCheckTime"]);
+  it("exports the three formatters and nothing else", () => {
+    expect(Object.keys(dateModule).sort()).toEqual([
+      "formatDevCheckTime",
+      "formatLocalDate",
+      "formatLocalDateTime",
+    ]);
+  });
+});
+
+describe("formatLocalDate and formatLocalDateTime (user-management §資料欄位, §異動紀錄)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("shows the calendar date of the instant in the given zone", () => {
+    expect(formatLocalDate("2026-01-17T17:30:00Z", "Asia/Taipei")).toBe("2026-01-18");
+    expect(formatLocalDate("2026-01-17T17:30:00Z", "UTC")).toBe("2026-01-17");
+  });
+
+  it("shows the date and the minute of the instant in the given zone", () => {
+    expect(formatLocalDateTime("2026-11-04T01:00:00Z", "Asia/Tokyo")).toBe("2026-11-04 10:00");
+    expect(formatLocalDateTime("2026-11-04T01:00:00Z", "Asia/Taipei")).toBe("2026-11-04 09:00");
+  });
+
+  it("uses the time zone the device reports when none is given", () => {
+    const reported = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      ...reported,
+      timeZone: "Asia/Tokyo",
+    });
+
+    expect(formatLocalDateTime("2026-11-04T01:00:00Z")).toBe("2026-11-04 10:00");
+    expect(formatLocalDate("2026-11-03T15:30:00Z")).toBe("2026-11-04");
   });
 });

@@ -1,0 +1,233 @@
+import { useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import type { ManagedUserData } from "@/api/generated/label-suite.schemas";
+import type { SheetSide } from "@/components/ui/sheet";
+
+import { AuditLogSheet } from "../audit-log/audit-log-sheet";
+import type { Notify } from "../notice";
+import { DisableUserDialog } from "./disable-user-dialog";
+import { useAccessLoss } from "./use-access-loss";
+import { useUserActions, type UserActions } from "./use-user-actions";
+import { useUserList, type UserListState } from "./use-user-list";
+import { useUserListParams, type UserListParamsControl } from "./use-user-list-params";
+import { UserFormDialog } from "./user-form-dialog";
+import { UserListFilteredEmpty } from "./user-list-filtered-empty";
+import { UserListLoadError } from "./user-list-load-error";
+import { UserListPagination } from "./user-list-pagination";
+import { UserListToolbar } from "./user-list-toolbar";
+import type { RowHandlers } from "./user-row-actions";
+import { UserTable } from "./user-table";
+import { UserTableSkeleton } from "./user-table-skeleton";
+
+/** Which dialog or panel is open, and for whom. */
+type OverlayKind =
+  | { kind: "create" }
+  | { kind: "edit"; user: ManagedUserData }
+  | { kind: "disable"; user: ManagedUserData }
+  | { kind: "history"; user: ManagedUserData };
+
+/** The open overlay and the button that opened it, where focus returns. */
+type Overlay = OverlayKind & { returnFocus: HTMLElement | null };
+
+/** The focused element when an overlay opens: the button that opened it. */
+function openedFrom(): HTMLElement | null {
+  return document.activeElement instanceof HTMLElement ? document.activeElement : null;
+}
+
+/** Props of {@link UserManagementView}. */
+export interface UserManagementViewProps {
+  /** Shows a toast in the shell. */
+  notify: Notify;
+  /** The signed-in admin's account id, to tell their own row apart. */
+  currentUserId: string;
+  /** Forgets this browser's session after the backend signed this device out. */
+  onSignedOut: () => void;
+  /** Which edge the change history panel comes from. */
+  sheetSide: SheetSide;
+}
+
+/**
+ * Everything under the page's tabs (user-management ui-design §元件樹): the
+ * toolbar, the account list in its four states with the pagination, and the
+ * dialogs and the change history panel, none of which go into the URL. The
+ * page passes in what belongs to other features: the toast, the signed-in
+ * account and forgetting the session.
+ */
+export function UserManagementView(props: UserManagementViewProps) {
+  const control = useUserListParams();
+  const access = useAccessLoss();
+  const { setPage } = control;
+  const list = useUserList({
+    params: control.params,
+    enabled: !access.lost,
+    onAccessLost: access.report,
+    onPageChange: setPage,
+  });
+  const goToFirstPage = useCallback(() => {
+    setPage(1);
+  }, [setPage]);
+  const actions = useUserActions({
+    notify: props.notify,
+    onSignedOut: props.onSignedOut,
+    onAccessLost: access.report,
+    onCreated: goToFirstPage,
+  });
+  const [overlay, setOverlayState] = useState<Overlay | null>(null);
+  const setOverlay = (next: OverlayKind) => {
+    setOverlayState({ ...next, returnFocus: openedFrom() });
+  };
+  const close = useCallback(() => {
+    setOverlayState(null);
+  }, []);
+  const handlers: RowHandlers = {
+    onEdit: (user) => {
+      setOverlay({ kind: "edit", user });
+    },
+    onHistory: (user) => {
+      setOverlay({ kind: "history", user });
+    },
+    onResend: (user) => void actions.resend(user),
+    onDisable: (user) => {
+      setOverlay({ kind: "disable", user });
+    },
+    onEnable: (user) => void actions.enable(user),
+  };
+
+  return (
+    <>
+      <UserListToolbar
+        q={control.params.q}
+        role={control.params.role}
+        status={control.params.status}
+        onQueryChange={control.setQuery}
+        onRoleChange={control.setRole}
+        onStatusChange={control.setStatus}
+        onAdd={() => {
+          setOverlay({ kind: "create" });
+        }}
+      />
+      <UserListArea list={list} control={control} actions={actions} handlers={handlers} />
+      <UserOverlays
+        overlay={overlay}
+        actions={actions}
+        onClose={close}
+        onAccessLost={access.report}
+        {...props}
+      />
+    </>
+  );
+}
+
+/** Props of {@link UserListArea}. */
+interface UserListAreaProps {
+  /** The list's state. */
+  list: UserListState;
+  /** The URL parameters and their setters. */
+  control: UserListParamsControl;
+  /** The writes and the busy row. */
+  actions: UserActions;
+  /** What the row buttons do. */
+  handlers: RowHandlers;
+}
+
+/** The list in its four states: skeleton, error banner, filtered empty, or table with pagination. */
+function UserListArea({ list, control, actions, handlers }: UserListAreaProps) {
+  const { t } = useTranslation("admin");
+  const card = "overflow-hidden rounded-lg border border-border bg-card";
+
+  if (list.status === "loading") {
+    return (
+      <div className={card}>
+        <UserTableSkeleton />
+      </div>
+    );
+  }
+  if (list.status === "error") {
+    return <UserListLoadError onRetry={list.retry} />;
+  }
+  if (list.users.length === 0) {
+    return (
+      <div className={card}>
+        <p role="status" className="sr-only">
+          {t("table.count", { total: 0 })}
+        </p>
+        <UserListFilteredEmpty onClear={control.clearFilters} />
+      </div>
+    );
+  }
+  return (
+    <div className={card}>
+      <p role="status" className="sr-only">
+        {t("table.count", { total: list.total })}
+      </p>
+      <UserTable users={list.users} busy={list.busy} pending={actions.pending} {...handlers} />
+      <UserListPagination
+        total={list.total}
+        page={control.page}
+        pageCount={list.pageCount}
+        limit={control.params.limit}
+        onPageChange={control.setPage}
+        onLimitChange={control.setLimit}
+      />
+    </div>
+  );
+}
+
+/** Props of {@link UserOverlays}. */
+interface UserOverlaysProps extends UserManagementViewProps {
+  /** The open dialog or panel, or null. */
+  overlay: Overlay | null;
+  /** The writes. */
+  actions: UserActions;
+  /** Closes the open dialog or panel. */
+  onClose: () => void;
+  /** Reports a lost access. */
+  onAccessLost: () => void;
+}
+
+/** The open dialog or panel, mounted only while open so each opening starts fresh. */
+function UserOverlays({ overlay, actions, onClose, ...props }: UserOverlaysProps) {
+  if (overlay === null) return null;
+  switch (overlay.kind) {
+    case "create":
+      return (
+        <UserFormDialog
+          onSubmit={actions.create}
+          onClose={onClose}
+          notify={props.notify}
+          returnFocus={overlay.returnFocus}
+        />
+      );
+    case "edit":
+      return (
+        <UserFormDialog
+          user={overlay.user}
+          onSubmit={(values) => actions.edit(overlay.user, values)}
+          onClose={onClose}
+          notify={props.notify}
+          returnFocus={overlay.returnFocus}
+        />
+      );
+    case "disable":
+      return (
+        <DisableUserDialog
+          user={overlay.user}
+          self={overlay.user.id === props.currentUserId}
+          onConfirm={() => actions.disable(overlay.user)}
+          onClose={onClose}
+          returnFocus={overlay.returnFocus}
+        />
+      );
+    case "history":
+      return (
+        <AuditLogSheet
+          target={overlay.user}
+          side={props.sheetSide}
+          onClose={onClose}
+          onAccessLost={props.onAccessLost}
+          returnFocus={overlay.returnFocus}
+        />
+      );
+  }
+}

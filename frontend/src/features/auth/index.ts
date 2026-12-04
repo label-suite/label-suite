@@ -18,8 +18,13 @@ export {
 } from "./paths";
 export { RegisterView } from "./registration/register-view";
 export { ResetPasswordView } from "./password-recovery/reset-password-view";
-export { PublicOnlyRoute, RequireAuthRoute, RootRedirect } from "./route-guards";
+export {
+  PublicOnlyRoute,
+  RequireAuthRoute,
+  RequireSystemAdminRoute,
+  RootRedirect,
+} from "./route-guards";
 export { useCachedSessionState, useSessionState, type SessionState } from "./session-query";
-export { useSignOut, type SignOut } from "./use-sign-out";
+export { useForgetSession, useSignOut, type SignOut } from "./use-sign-out";
 export { VerifyEmailChangeView } from "./email-verification/verify-email-change-view";
 export { VerifyEmailView } from "./email-verification/verify-email-view";

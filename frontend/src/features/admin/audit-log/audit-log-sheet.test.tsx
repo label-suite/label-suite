@@ -1,0 +1,307 @@
+/**
+ * The change history panel (spec 06-01 §異動紀錄; user-management ui-design
+ * §元件樹 AuditLogSheet, §畫面狀態, §文案 AL-*), opened from a row of the list.
+ */
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { delay, http, HttpResponse } from "msw";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { AccountChangeData } from "@/api/generated/label-suite.schemas";
+import { server } from "@/test/msw-server";
+import { SAMPLE_ADMIN } from "@/test/session-fixtures";
+import {
+  ACCOUNT_CHANGES_URL,
+  INVITEE_ROW,
+  MEMBER_ROW,
+  accountChangesBody,
+  userErrorResponse,
+  usersHandler,
+} from "@/test/user-fixtures";
+
+import { renderUserManagement } from "../user-management/render-user-management.test-helper";
+
+const ACTOR = { id: SAMPLE_ADMIN.id, name: SAMPLE_ADMIN.name };
+
+function change(overrides: Partial<AccountChangeData>): AccountChangeData {
+  return {
+    id: "1",
+    occurredAt: "2026-11-04T01:00:00Z",
+    action: "updated",
+    actor: ACTOR,
+    changes: [],
+    ...overrides,
+  };
+}
+
+/** The five kinds of change of S51, newest first. */
+const FIVE_CHANGES: AccountChangeData[] = [
+  change({
+    id: "5",
+    action: "roleChanged",
+    changes: [{ field: "role", before: "user", after: "super_admin" }],
+  }),
+  change({
+    id: "4",
+    action: "activated",
+    changes: [{ field: "status", before: "inactive", after: "active" }],
+  }),
+  change({
+    id: "3",
+    action: "deactivated",
+    changes: [{ field: "status", before: "active", after: "inactive" }],
+  }),
+  change({
+    id: "2",
+    action: "updated",
+    changes: [{ field: "name", before: "Alex", after: "Alex Wang" }],
+  }),
+  change({
+    id: "1",
+    action: "created",
+    changes: [
+      { field: "name", before: null, after: "Alex" },
+      { field: "email", before: null, after: "alex.wang@example.com" },
+      { field: "role", before: null, after: "user" },
+      { field: "status", before: null, after: "active" },
+    ],
+  }),
+];
+
+let historyRequests: URL[] = [];
+
+beforeEach(() => {
+  historyRequests = [];
+  server.events.on("request:start", ({ request }) => {
+    const url = new URL(request.url);
+    if (url.pathname.endsWith("/account-changes")) historyRequests.push(url);
+  });
+  server.use(usersHandler());
+});
+
+afterEach(() => {
+  server.events.removeAllListeners();
+  vi.restoreAllMocks();
+});
+
+function historyHandler(byUser: Record<string, AccountChangeData[]>) {
+  return http.get(ACCOUNT_CHANGES_URL, ({ params }) =>
+    HttpResponse.json(accountChangesBody(byUser[String(params.userId)] ?? [])),
+  );
+}
+
+async function openHistory(
+  user: ReturnType<typeof userEvent.setup>,
+  name: string,
+): Promise<HTMLElement> {
+  const button = await screen.findByRole("button", { name: `查看 ${name} 的異動紀錄` });
+  await user.click(button);
+  return screen.getByRole("dialog", { name: "異動紀錄" });
+}
+
+describe("the change history panel", () => {
+  it("[06-01-S56] is opened by an icon button whose name says what it is for and whose row", async () => {
+    renderUserManagement();
+
+    const button = await screen.findByRole("button", { name: "查看 Alex Wang 的異動紀錄" });
+    expect(button).toHaveAttribute("title", "查看 Alex Wang 的異動紀錄");
+    expect(button.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(button).toHaveTextContent("");
+  });
+
+  it("[06-01-S51] lists the five kinds of change with time, kind, actor and before and after in screen words", async () => {
+    const user = userEvent.setup();
+    server.use(historyHandler({ [MEMBER_ROW.id]: FIVE_CHANGES }));
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+
+    expect(panel).toHaveAccessibleDescription("目標帳號：Alex Wang");
+    const items = await within(panel).findAllByRole("listitem");
+    expect(items).toHaveLength(5);
+    expect(
+      items.map((item) => within(item).getByText(/^(新增|編輯|停用|啟用|角色變更)$/).textContent),
+    ).toEqual(["角色變更", "啟用", "停用", "編輯", "新增"]);
+    for (const item of items) {
+      expect(within(item).getByText("操作者：Admin Chen")).toBeInTheDocument();
+      expect(item.querySelector("time")).toHaveAttribute("datetime", "2026-11-04T01:00:00Z");
+    }
+    expect(
+      within(items[0] ?? panel).getByText("系統角色：平台成員 → 系統管理員"),
+    ).toBeInTheDocument();
+    expect(within(items[1] ?? panel).getByText("帳號狀態：停用 → 啟用")).toBeInTheDocument();
+    expect(within(items[3] ?? panel).getByText("姓名：Alex → Alex Wang")).toBeInTheDocument();
+    expect(
+      within(items[4] ?? panel).getByText("電子郵件：alex.wang@example.com"),
+    ).toBeInTheDocument();
+    expect(within(items[4] ?? panel).getByText("系統角色：平台成員")).toBeInTheDocument();
+    expect(within(panel).queryByText(/super_admin|inactive|roleChanged|—/)).toBeNull();
+  });
+
+  it("[06-01-S52] shows the resend as one sentence with no link", async () => {
+    const user = userEvent.setup();
+    server.use(historyHandler({ [INVITEE_ROW.id]: [change({ action: "setupMailResent" })] }));
+    renderUserManagement();
+    const panel = await openHistory(user, "Rachel Su");
+
+    expect(await within(panel).findByText("重發設定密碼信")).toBeInTheDocument();
+    expect(within(panel).getByText("已產生新的設定密碼連結，舊連結已失效。")).toBeInTheDocument();
+    expect(panel).not.toHaveTextContent(/https?:|token|reset-password/);
+  });
+
+  it("[06-01-S54] shows an Email change as before and after, with nothing used to sign in", async () => {
+    const user = userEvent.setup();
+    server.use(
+      historyHandler({
+        [MEMBER_ROW.id]: [
+          change({
+            changes: [
+              { field: "email", before: "alex@old.example.com", after: "alex.wang@example.com" },
+            ],
+          }),
+        ],
+      }),
+    );
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+
+    expect(
+      await within(panel).findByText("電子郵件：alex@old.example.com → alex.wang@example.com"),
+    ).toBeInTheDocument();
+    expect(panel).not.toHaveTextContent(/密碼|password|token|https?:/i);
+  });
+
+  it("[06-01-S55] asks only for the opened account's records, one page of 100", async () => {
+    const user = userEvent.setup();
+    server.use(
+      historyHandler({
+        [MEMBER_ROW.id]: [
+          change({
+            id: "b",
+            action: "updated",
+            changes: [{ field: "name", before: "B1", after: "B2" }],
+          }),
+        ],
+        [INVITEE_ROW.id]: [
+          change({
+            id: "c",
+            action: "updated",
+            changes: [{ field: "name", before: "C1", after: "C2" }],
+          }),
+        ],
+      }),
+    );
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+
+    expect(await within(panel).findByText("姓名：B1 → B2")).toBeInTheDocument();
+    expect(within(panel).queryByText("姓名：C1 → C2")).toBeNull();
+    expect(historyRequests).toHaveLength(1);
+    expect(historyRequests[0]?.pathname).toBe(`/api/v1/users/${MEMBER_ROW.id}/account-changes`);
+    expect(historyRequests[0]?.searchParams.get("limit")).toBe("100");
+    expect(historyRequests[0]?.searchParams.get("offset")).toBe("0");
+  });
+
+  it("[06-01-S57] shows the time in the device's time zone (Tokyo)", async () => {
+    const reported = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      ...reported,
+      timeZone: "Asia/Tokyo",
+    });
+    const user = userEvent.setup();
+    // 2026-11-04 09:00 in Taipei.
+    server.use(
+      historyHandler({ [MEMBER_ROW.id]: [change({ occurredAt: "2026-11-04T01:00:00Z" })] }),
+    );
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+
+    expect(await within(panel).findByText("2026-11-04 10:00")).toBeInTheDocument();
+  });
+
+  it("[06-01-S58] says 尚無異動紀錄 for an account without records, never an error", async () => {
+    const user = userEvent.setup();
+    server.use(historyHandler({}));
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+
+    expect(await within(panel).findByText("尚無異動紀錄")).toBeInTheDocument();
+    expect(within(panel).queryByRole("alert")).toBeNull();
+    expect(within(panel).queryByRole("list")).toBeNull();
+  });
+
+  it("names the actor 系統 when a record has none", async () => {
+    const user = userEvent.setup();
+    server.use(historyHandler({ [MEMBER_ROW.id]: [change({ actor: null })] }));
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+
+    expect(await within(panel).findByText("操作者：系統")).toBeInTheDocument();
+  });
+
+  it("shows three card-sized bars and a status line while reading", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(ACCOUNT_CHANGES_URL, async () => {
+        await delay("infinite");
+        return HttpResponse.error();
+      }),
+    );
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+
+    expect(within(panel).getByRole("status")).toHaveTextContent("載入中");
+    expect(panel.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3);
+    expect(within(panel).getByRole("heading", { name: "異動紀錄" })).toBeInTheDocument();
+  });
+
+  it("shows ST-02 with 重試 when the read fails, stays open, and reads again", async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    server.use(
+      http.get(ACCOUNT_CHANGES_URL, () => {
+        calls += 1;
+        return calls === 1
+          ? userErrorResponse("INTERNAL_ERROR", 500)
+          : HttpResponse.json(accountChangesBody(FIVE_CHANGES));
+      }),
+    );
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+
+    const alert = await within(panel).findByRole("alert");
+    expect(alert).toHaveTextContent("平台暫時沒有回應，請稍後再試。");
+    await user.click(within(alert).getByRole("button", { name: "重試" }));
+
+    expect(await within(panel).findAllByRole("listitem")).toHaveLength(5);
+    expect(screen.getByRole("dialog", { name: "異動紀錄" })).toBeInTheDocument();
+  });
+
+  it("closes on Esc and gives focus back to the row's history button", async () => {
+    const user = userEvent.setup();
+    server.use(historyHandler({}));
+    renderUserManagement();
+    const button = await screen.findByRole("button", { name: "查看 Alex Wang 的異動紀錄" });
+    await user.click(button);
+    expect(
+      within(screen.getByRole("dialog", { name: "異動紀錄" })).getByRole("button", {
+        name: "關閉",
+      }),
+    ).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => {
+      expect(button).toHaveFocus();
+    });
+  });
+
+  it("rises from the bottom on a phone", async () => {
+    const user = userEvent.setup();
+    server.use(historyHandler({}));
+    renderUserManagement({ sheetSide: "bottom" });
+    const panel = await openHistory(user, "Alex Wang");
+
+    expect(panel).toHaveAttribute("data-side", "bottom");
+  });
+});

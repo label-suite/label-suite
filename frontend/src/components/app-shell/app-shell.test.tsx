@@ -279,6 +279,22 @@ describe("AppShell desktop layout", () => {
     expect(screen.queryByText("user@example.com")).toBeNull();
   });
 
+  it("[07-01-S08] reads the role label 系統管理員 that a system admin page asks for, and the task role label again after", () => {
+    const user = { name: "王小明", email: "user@example.com" };
+    const { rerender } = render(
+      <ShellHarness user={{ ...user, roleLabelKey: "role.systemAdmin" }} />,
+    );
+
+    const profile = screen.getByRole("link", { name: "前往個人設定" });
+    expect(within(profile).getByTestId("role-indicator")).toHaveTextContent("系統管理員");
+    expect(within(profile).queryByText("一般使用者")).toBeNull();
+
+    rerender(<ShellHarness user={{ ...user, roleLabelKey: "role.generalUser" }} />);
+    expect(
+      within(screen.getByRole("link", { name: "前往個人設定" })).getByTestId("role-indicator"),
+    ).toHaveTextContent("一般使用者");
+  });
+
   it("shows the email and its first letter when the name is empty", () => {
     render(
       <ShellHarness

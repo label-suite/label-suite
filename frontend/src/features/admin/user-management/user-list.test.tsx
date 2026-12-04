@@ -1,0 +1,485 @@
+/**
+ * The account list on the user management page (spec 06-01 §帳號列表,
+ * §資料欄位, §重發設定密碼信; user-management ui-design §畫面狀態, §URL 狀態,
+ * §無障礙要點). MSW stands in for the backend only to drive the screen; who may
+ * read the list is proven by the backend's integration tests.
+ */
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { delay, http, HttpResponse } from "msw";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
+import { server } from "@/test/msw-server";
+import { CURRENT_SESSION_URL, SAMPLE_ADMIN, sessionBody } from "@/test/session-fixtures";
+import {
+  ADMIN_ROW,
+  DISABLED_ROW,
+  INVITEE_ROW,
+  MEMBER_ROW,
+  SAMPLE_ROWS,
+  USERS_URL,
+  managedUser,
+  userErrorResponse,
+  userPageBody,
+  usersHandler,
+} from "@/test/user-fixtures";
+
+import { renderUserManagement } from "./render-user-management.test-helper";
+
+/** Every listUsers request's query string, in order. */
+let listQueries: URLSearchParams[] = [];
+
+beforeEach(() => {
+  listQueries = [];
+  server.events.on("request:start", ({ request }) => {
+    const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/api/v1/users") {
+      listQueries.push(url.searchParams);
+    }
+  });
+  server.use(http.get(CURRENT_SESSION_URL, () => HttpResponse.json(sessionBody(SAMPLE_ADMIN))));
+});
+
+afterEach(() => {
+  server.events.removeAllListeners();
+  vi.restoreAllMocks();
+});
+
+/** The table's body rows, once the real table is shown. */
+async function rows(): Promise<HTMLElement[]> {
+  await screen.findByRole("cell", { name: SAMPLE_ROWS[0]?.name ?? "" });
+  const table = screen.getByRole("table", { name: "使用者列表" });
+  return within(table).getAllByRole("row").slice(1);
+}
+
+/** The row of the account named `name`. */
+function rowOf(name: string): HTMLElement {
+  const cell = screen.getByRole("cell", { name });
+  const row = cell.closest("tr");
+  if (row === null) throw new Error(`no row for ${name}`);
+  return row;
+}
+
+describe("the list", () => {
+  it("[06-01-S09] lists every account with name, Email, system role, status and creation date", async () => {
+    server.use(usersHandler());
+    renderUserManagement();
+
+    const body = await rows();
+    expect(body).toHaveLength(SAMPLE_ROWS.length);
+    const headers = within(screen.getByRole("table")).getAllByRole("columnheader");
+    expect(headers.map((header) => header.textContent)).toEqual([
+      "姓名",
+      "電子郵件",
+      "系統角色",
+      "狀態",
+      "建立時間",
+      "操作",
+    ]);
+    const member = within(rowOf("Alex Wang"));
+    expect(member.getByText("alex.wang@example.com")).toBeInTheDocument();
+    expect(member.getByText("平台成員")).toBeInTheDocument();
+    expect(member.getByText("啟用")).toBeInTheDocument();
+    expect(member.getByText(/^\d{4}-\d{2}-\d{2}$/)).toBeInTheDocument();
+    expect(within(rowOf("Admin Chen")).getByText("系統管理員")).toBeInTheDocument();
+    expect(within(rowOf("Jason Huang")).getByText("停用")).toBeInTheDocument();
+    expect(screen.queryByText("super_admin")).toBeNull();
+    expect(screen.queryByText("inactive")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("共 5 筆");
+  });
+
+  it("[06-01-S16] keeps the backend's newest-first order and asks for no other sort", async () => {
+    server.use(usersHandler([INVITEE_ROW, MEMBER_ROW, ADMIN_ROW]));
+    renderUserManagement();
+
+    const body = await rows();
+    expect(body.map((row) => within(row).getAllByRole("cell")[0]?.textContent)).toEqual([
+      "Rachel Su",
+      "Alex Wang",
+      "Admin Chen",
+    ]);
+    expect([...(listQueries[0]?.keys() ?? [])].sort()).toEqual(["limit", "offset"]);
+  });
+
+  it("[06-01-S17] offers no task role anywhere on the list", async () => {
+    server.use(usersHandler());
+    renderUserManagement();
+    await rows();
+
+    expect(screen.queryByText(/標記員|審核員|專案負責人/)).toBeNull();
+    expect(screen.queryByRole("combobox", { name: /任務/ })).toBeNull();
+  });
+
+  it("shows the creation date in the device's time zone", async () => {
+    const reported = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      ...reported,
+      timeZone: "Asia/Taipei",
+    });
+    server.use(
+      usersHandler([managedUser({ name: "Night Owl", createdAt: "2026-01-17T17:30:00Z" })]),
+    );
+    renderUserManagement();
+
+    expect(await screen.findByRole("cell", { name: "2026-01-18" })).toBeInTheDocument();
+  });
+});
+
+describe("searching and filtering", () => {
+  it("[06-01-S10] sends the keyword after a pause, from the first page, and keeps it in the URL", async () => {
+    const user = userEvent.setup();
+    server.use(usersHandler());
+    const view = renderUserManagement({ url: "/admin/user-management?offset=20" });
+    await screen.findByRole("cell", { name: "Rachel Su" });
+
+    await user.type(screen.getByRole("searchbox", { name: "搜尋使用者" }), "lin");
+
+    await waitFor(() => {
+      expect(view.location()).toBe("/admin/user-management?q=lin");
+    });
+    await waitFor(() => {
+      expect(listQueries.at(-1)?.get("q")).toBe("lin");
+    });
+    expect(listQueries.at(-1)?.get("offset")).toBe("0");
+    expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "搜尋姓名或 Email…");
+  });
+
+  it("[06-01-S12] filters by system role, named in screen words, and writes it to the URL", async () => {
+    const user = userEvent.setup();
+    server.use(usersHandler());
+    const view = renderUserManagement();
+    await rows();
+
+    const select = screen.getByRole("combobox", { name: "角色篩選" });
+    expect(
+      within(select)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["全部角色", "平台成員", "系統管理員"]);
+    await user.selectOptions(select, "系統管理員");
+
+    expect(view.location()).toBe("/admin/user-management?role=super_admin");
+    await waitFor(() => {
+      expect(listQueries.at(-1)?.get("role")).toBe("super_admin");
+    });
+  });
+
+  it("[06-01-S13] filters by status with the API's value in the URL, kept when the page changes", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(USERS_URL, () =>
+        HttpResponse.json(userPageBody([DISABLED_ROW], { total: 30, limit: 20 })),
+      ),
+    );
+    const view = renderUserManagement();
+    await screen.findByRole("cell", { name: "Jason Huang" });
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "狀態篩選" }), "停用");
+    expect(view.location()).toBe("/admin/user-management?status=inactive");
+    await user.click(await screen.findByRole("button", { name: "下一頁" }));
+
+    expect(view.location()).toBe("/admin/user-management?status=inactive&offset=20");
+    await waitFor(() => {
+      expect(listQueries.at(-1)?.get("status")).toBe("inactive");
+    });
+    expect(listQueries.at(-1)?.get("offset")).toBe("20");
+  });
+
+  it("[06-01-S11] shows the filtered empty state, not an error, and clears every filter", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(USERS_URL, ({ request }) => {
+        const q = new URL(request.url).searchParams.get("q");
+        return HttpResponse.json(userPageBody(q === null ? SAMPLE_ROWS : []));
+      }),
+    );
+    const view = renderUserManagement({
+      url: "/admin/user-management?q=nobody&role=user&status=active&limit=50",
+    });
+
+    expect(await screen.findByText("找不到符合條件的使用者")).toBeInTheDocument();
+    expect(screen.getByText("請嘗試清除篩選條件或使用不同的關鍵字")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "分頁" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "清除篩選" }));
+
+    expect(view.location()).toBe("/admin/user-management?limit=50");
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "角色篩選" })).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "狀態篩選" })).toHaveValue("");
+    expect(await screen.findByRole("cell", { name: "Rachel Su" })).toBeInTheDocument();
+  });
+});
+
+describe("pagination", () => {
+  it("[06-01-S14] moves to page 2 and keeps the keyword and filters", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(USERS_URL, ({ request }) => {
+        const offset = Number(new URL(request.url).searchParams.get("offset"));
+        const row = managedUser({
+          id: `row-${String(offset)}`,
+          name: `Row from ${String(offset)}`,
+        });
+        return HttpResponse.json(userPageBody([row], { total: 45, offset }));
+      }),
+    );
+    const view = renderUserManagement({ url: "/admin/user-management?q=lin&role=user" });
+    expect(await screen.findByText("共 45 筆 · 第 1 / 3 頁")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "上一頁" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "2" }));
+
+    expect(view.location()).toBe("/admin/user-management?q=lin&role=user&offset=20");
+    expect(await screen.findByRole("cell", { name: "Row from 20" })).toBeInTheDocument();
+    expect(screen.getByText("共 45 筆 · 第 2 / 3 頁")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2" })).toHaveAttribute("aria-current", "page");
+    expect(listQueries.at(-1)?.get("q")).toBe("lin");
+    expect(listQueries.at(-1)?.get("role")).toBe("user");
+  });
+
+  it("[06-01-S15] switches to 50 per page, back to page 1, filters kept", async () => {
+    const user = userEvent.setup();
+    server.use(usersHandler());
+    const view = renderUserManagement({ url: "/admin/user-management?status=active&offset=20" });
+    await screen.findByRole("cell", { name: "Rachel Su" });
+
+    const size = screen.getByRole("combobox", { name: "每頁顯示" });
+    expect(
+      within(size)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["20 筆/頁", "50 筆/頁", "100 筆/頁"]);
+    await user.selectOptions(size, "50 筆/頁");
+
+    expect(view.location()).toBe("/admin/user-management?status=active&limit=50");
+    await waitFor(() => {
+      expect(listQueries.at(-1)?.get("limit")).toBe("50");
+    });
+    expect(listQueries.at(-1)?.get("status")).toBe("active");
+  });
+
+  it("keeps the old rows, marked busy, while the next page is read", async () => {
+    const user = userEvent.setup();
+    let release: () => void = () => undefined;
+    server.use(
+      http.get(USERS_URL, async ({ request }) => {
+        const offset = Number(new URL(request.url).searchParams.get("offset"));
+        if (offset > 0) {
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+        }
+        return HttpResponse.json(
+          userPageBody([offset > 0 ? MEMBER_ROW : INVITEE_ROW], { total: 30, offset }),
+        );
+      }),
+    );
+    renderUserManagement();
+    await screen.findByRole("cell", { name: "Rachel Su" });
+
+    await user.click(screen.getByRole("button", { name: "下一頁" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("table", { name: "使用者列表" })).toHaveAttribute(
+        "aria-busy",
+        "true",
+      );
+    });
+    expect(screen.getByRole("cell", { name: "Rachel Su" })).toBeInTheDocument();
+    release();
+    expect(await screen.findByRole("cell", { name: "Alex Wang" })).toBeInTheDocument();
+  });
+
+  it("moves an offset past the last page back to the last page", async () => {
+    server.use(
+      http.get(USERS_URL, ({ request }) => {
+        const offset = Number(new URL(request.url).searchParams.get("offset"));
+        return HttpResponse.json(
+          userPageBody(offset >= 40 ? [] : [MEMBER_ROW], { total: 25, offset }),
+        );
+      }),
+    );
+    const view = renderUserManagement({ url: "/admin/user-management?offset=80" });
+
+    expect(await screen.findByRole("cell", { name: "Alex Wang" })).toBeInTheDocument();
+    expect(view.location()).toBe("/admin/user-management?offset=20");
+  });
+});
+
+describe("row marks and actions", () => {
+  it("[06-01-S44] shows 重發設定密碼信 only on the active account still waiting for a link", async () => {
+    server.use(usersHandler());
+    renderUserManagement();
+    await rows();
+
+    expect(
+      within(rowOf("Rachel Su")).getByRole("button", { name: "重發設定密碼信 Rachel Su" }),
+    ).toBeInTheDocument();
+    for (const name of ["Alex Wang", "Admin Chen", "Iris Tsai", "Jason Huang"]) {
+      expect(within(rowOf(name)).queryByRole("button", { name: /重發設定密碼信/ })).toBeNull();
+    }
+  });
+
+  it("[06-01-S50] marks 信未寄出 with its explanation only where the backend says the mail was not sent", async () => {
+    server.use(
+      usersHandler([
+        managedUser({
+          id: "a",
+          name: "Pending A",
+          passwordSetupPending: true,
+          setupMailUnsent: true,
+        }),
+        managedUser({ id: "b", name: "Ready B" }),
+      ]),
+    );
+    renderUserManagement();
+    await screen.findByRole("cell", { name: "Pending A" });
+
+    const mark = within(rowOf("Pending A")).getByText("信未寄出");
+    expect(mark).toHaveAttribute("title", "這個部署沒有設定寄信服務，設定密碼連結在伺服器紀錄裡");
+    expect(within(rowOf("Ready B")).queryByText("信未寄出")).toBeNull();
+  });
+
+  it("has neither resend nor 信未寄出 on a disabled invitee or a Google-only account", async () => {
+    server.use(
+      usersHandler([
+        managedUser({
+          id: "a",
+          name: "Disabled Invitee",
+          status: "inactive",
+          passwordSetupPending: true,
+          setupMailUnsent: false,
+        }),
+        managedUser({
+          id: "g",
+          name: "Google Only",
+          passwordSetupPending: false,
+          setupMailUnsent: false,
+        }),
+      ]),
+    );
+    renderUserManagement();
+    await screen.findByRole("cell", { name: "Disabled Invitee" });
+
+    for (const name of ["Disabled Invitee", "Google Only"]) {
+      expect(within(rowOf(name)).queryByRole("button", { name: /重發設定密碼信/ })).toBeNull();
+      expect(within(rowOf(name)).queryByText("信未寄出")).toBeNull();
+    }
+    expect(
+      within(rowOf("Disabled Invitee")).getByRole("button", { name: "啟用 Disabled Invitee" }),
+    ).toBeInTheDocument();
+  });
+
+  it("[06-01-S38] gives the Seeder admin a reachable but inert 停用 named by DS-08, which opens nothing", async () => {
+    const user = userEvent.setup();
+    server.use(usersHandler());
+    renderUserManagement();
+    await rows();
+
+    const seederDisable = within(rowOf("Iris Tsai")).getByRole("button", {
+      name: "Seeder 管理員不可停用",
+    });
+    expect(seederDisable).toHaveAttribute("aria-disabled", "true");
+    expect(seederDisable).toHaveAttribute("title", "Seeder 管理員不可停用");
+    expect(seederDisable).not.toBeDisabled();
+    await user.click(seederDisable);
+
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(
+      within(rowOf("Iris Tsai")).getByRole("button", { name: "編輯 Iris Tsai" }),
+    ).toBeEnabled();
+  });
+
+  it("names every row button after its row, with 停用 or 啟用 always last", async () => {
+    server.use(usersHandler());
+    renderUserManagement();
+    await rows();
+
+    const buttons = within(rowOf("Rachel Su")).getAllByRole("button");
+    expect(
+      buttons.map((button) =>
+        button.textContent === "" ? button.getAttribute("aria-label") : button.textContent,
+      ),
+    ).toEqual(["編輯", "查看 Rachel Su 的異動紀錄", "重發設定密碼信", "停用"]);
+    expect(buttons[0]).toHaveAccessibleName("編輯 Rachel Su");
+    expect(buttons[3]).toHaveAccessibleName("停用 Rachel Su");
+  });
+});
+
+describe("loading and failure", () => {
+  it("draws the toolbar at once and a table skeleton until the first answer, with a status line", async () => {
+    server.use(
+      http.get(USERS_URL, async () => {
+        await delay("infinite");
+        return HttpResponse.error();
+      }),
+    );
+    renderUserManagement();
+
+    expect(screen.getByRole("searchbox", { name: "搜尋使用者" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "新增使用者" })).toBeEnabled();
+    expect(await screen.findByRole("status")).toHaveTextContent("載入中");
+    expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(5);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(6);
+  });
+
+  it("shows ST-02 with 重試 when the list cannot be read, keeps the toolbar, and reads again", async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    server.use(
+      http.get(USERS_URL, () => {
+        calls += 1;
+        return calls === 1
+          ? userErrorResponse("INTERNAL_ERROR", 500)
+          : HttpResponse.json(userPageBody(SAMPLE_ROWS));
+      }),
+    );
+    renderUserManagement();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("平台暫時沒有回應，請稍後再試。");
+    expect(screen.getByRole("searchbox")).toBeEnabled();
+    await user.click(within(alert).getByRole("button", { name: "重試" }));
+
+    expect(await screen.findByRole("cell", { name: "Rachel Su" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("[06-01-S06] shows no account and no error after a 403, drops the cached lists and rechecks the session", async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    server.use(
+      http.get(USERS_URL, () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json(userPageBody(SAMPLE_ROWS))
+          : userErrorResponse("PERMISSION_DENIED", 403);
+      }),
+    );
+    const view = renderUserManagement();
+    const sessionKey = getGetCurrentSessionQueryKey();
+    view.client.setQueryData(sessionKey, { kind: "signedIn", user: SAMPLE_ADMIN });
+    await screen.findByRole("cell", { name: "Rachel Su" });
+
+    // Demoted elsewhere: the next read (here, a filter change) is refused.
+    await user.selectOptions(screen.getByRole("combobox", { name: "角色篩選" }), "平台成員");
+
+    // The guard observes the session query in the app; here its invalidation is the handover.
+    await waitFor(() => {
+      expect(view.client.getQueryState(sessionKey)?.isInvalidated).toBe(true);
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "重試" })).toBeNull();
+    expect(screen.queryByText(/@example\.com/)).toBeNull();
+    const cached = view.client.getQueryCache().findAll({ queryKey: ["/api/v1/users"] });
+    expect(cached.map((query) => query.state.data)).toEqual(cached.map(() => undefined));
+    expect(view.notices).toEqual([]);
+    const requests = listQueries.length;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(listQueries.length).toBe(requests);
+  });
+});
