@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from sqlalchemy import Engine, make_url, text
+from sqlalchemy import Connection, Engine, make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import DatabaseSettings
@@ -248,3 +248,29 @@ def test_a_stale_marked_leftover_with_a_lingering_session_is_rebuilt(tmp_path: P
             lingering.dispose()
 
         assert not _exists(admin, name)
+
+
+class _MarkFailed(Exception):
+    """The failure the injected ``mark`` raises in place of ``COMMENT ON DATABASE``."""
+
+
+@pytest.mark.postgres
+@requires_postgres
+def test_a_failed_marker_drops_the_new_database_and_releases_the_lock(tmp_path: Path) -> None:
+    def failing_mark(_connection: Connection, _name: str) -> None:
+        raise _MarkFailed
+
+    first, second = _admin_engine(tmp_path), _admin_engine(tmp_path)
+    name = _scratch_name()
+    try:
+        with pytest.raises(_MarkFailed):
+            with owned_worker_database(first, name, mark=failing_mark):
+                pytest.fail("the body must not run on an unmarked database")
+
+        # No unmarked database is left to block the next run, and the lock is free again.
+        assert not _exists(first, name)
+        with owned_worker_database(second, name):
+            assert _comment(second, name) == WORKER_DATABASE_MARKER
+    finally:
+        first.dispose()
+        second.dispose()

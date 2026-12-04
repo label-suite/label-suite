@@ -19,7 +19,7 @@ drops the database it created before releasing the lock.
 
 import hashlib
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 from sqlalchemy import Connection, Engine, make_url, text
@@ -28,6 +28,7 @@ __all__ = [
     "MAX_IDENTIFIER_BYTES",
     "WORKER_DATABASE_MARKER",
     "WorkerDatabaseNameError",
+    "mark_worker_database",
     "owned_worker_database",
     "worker_database_lock_key",
     "worker_database_name",
@@ -148,20 +149,39 @@ def _drop_marked_leftover(connection: Connection, name: str) -> None:
     connection.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
 
 
+def mark_worker_database(connection: Connection, name: str) -> None:
+    """Give the database ``name`` the ``WORKER_DATABASE_MARKER`` comment.
+
+    Args:
+        connection: An AUTOCOMMIT connection to the base database.
+        name: A name from ``worker_database_name``.
+    """
+    connection.execute(text(f"COMMENT ON DATABASE \"{name}\" IS '{WORKER_DATABASE_MARKER}'"))
+
+
 @contextmanager
-def owned_worker_database(admin: Engine, name: str) -> Iterator[None]:
+def owned_worker_database(
+    admin: Engine,
+    name: str,
+    *,
+    mark: Callable[[Connection, str], None] = mark_worker_database,
+) -> Iterator[None]:
     """Own the per-worker database ``name`` for the block: create it, then drop it.
 
     Args:
         admin: An AUTOCOMMIT engine on the base database, used only for these statements.
         name: A name from ``worker_database_name``.
+        mark: Writes the marker onto the new database; ``mark_worker_database`` unless a
+            test injects a failure.
 
     Side effects:
         Keeps one connection to the base database for the whole block, holding the advisory
         lock ``worker_database_lock_key(name)``. With the lock held, a leftover ``name``
         carrying ``WORKER_DATABASE_MARKER`` is dropped ``WITH (FORCE)`` (its owner is gone),
-        then ``name`` is created and given the marker. After the block it is dropped
-        ``WITH (FORCE)`` while the lock is still held, and the lock is released.
+        then ``name`` is created and given the marker. From the moment it is created, the
+        database is dropped ``WITH (FORCE)`` on the way out (after the block, or when marking
+        it fails) while the lock is still held, and then the lock is released, so no
+        unmarked database is ever left behind.
 
     Raises:
         RuntimeError: Another run holds the lock (nothing is dropped or created), or ``name``
@@ -182,10 +202,8 @@ def owned_worker_database(admin: Engine, name: str) -> Iterator[None]:
         try:
             _drop_marked_leftover(connection, name)
             connection.execute(text(f'CREATE DATABASE "{name}"'))
-            connection.execute(
-                text(f"COMMENT ON DATABASE \"{name}\" IS '{WORKER_DATABASE_MARKER}'")
-            )
             try:
+                mark(connection, name)
                 yield
             finally:
                 connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
