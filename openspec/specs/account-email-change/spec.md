@@ -406,9 +406,9 @@
 
 #### Scenario: 系統管理員改 Email 後待驗證的連結失效
 
-- **WHEN** 使用者有一筆待驗證的變更，之後帳號的 Email 被改成 `admin-set@example.com` 且那筆待驗證變更被取消，使用者點開那封驗證信的連結
+- **WHEN** 使用者有一筆待驗證的變更（新 Email 為 `new@example.com`），系統管理員在使用者管理頁把他的 Email 改成 `admin-set@example.com` 並儲存成功，使用者點開那封驗證信的連結
 - **THEN** 回覆 `400 ACCOUNT_LINK_UNUSABLE`，顯示連結無法使用的面板，帳號 Email 仍是 `admin-set@example.com`
-- **AND** 本次只驗使用者這一半；由系統管理員操作觸發的端到端驗證屬 06-01（部分驗證，移交 #728）
+- **AND** 使用者以 `admin-set@example.com` 重新登入後，個人設定的 Email 列下方沒有待驗證的提示
 
 #### Scenario: 網址沒有連結值
 
@@ -520,3 +520,15 @@
 
 - **WHEN** 身為某任務標記員的平台成員送出新 Email 成功，再送出 `GET /api/v1/current-profile`
 - **THEN** 兩個回應的 `data` 鍵集合分別恰好是 `{email, resendAvailableInSeconds}` 與個人資料的八個鍵，序列化後不含連結權杖、`token`、`tokenHash`、`expiresAt` 或任何任務、標準答案欄位
+
+### Requirement: 系統管理員停用帳號時取消待驗證的 Email 變更
+
+系統管理員停用一個帳號時，系統 SHALL 在同一件事裡取消這個帳號待驗證的 Email 變更；之後重新啟用這個帳號，那筆變更 MUST NOT 恢復，它的驗證連結 MUST 回 `400 ACCOUNT_LINK_UNUSABLE`，Email 不變。
+
+來源：規格 01-04 §換 Email 第 12 條、§已確認決議 Q34；規格 06-01 §停用與啟用。
+
+#### Scenario: 停用後重新啟用待驗證的連結仍失效
+
+- **WHEN** 使用者有一筆待驗證的變更（新 Email 為 `new@example.com`），系統管理員停用他再重新啟用，使用者點開那封驗證信的連結
+- **THEN** 回覆 `400 ACCOUNT_LINK_UNUSABLE`，顯示連結無法使用的面板，帳號 Email 仍是停用前的那一個
+- **AND** 使用者重新登入後，個人設定的 Email 列下方沒有待驗證的提示，也可以再送出一個新的 Email 變更
