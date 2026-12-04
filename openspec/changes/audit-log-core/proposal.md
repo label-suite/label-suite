@@ -34,9 +34,10 @@
 - 依賴：不新增套件
 - 常駐文件（規劃階段已先改，apply 時由實作角色依實作校正）：
   - `docs/diagrams/architecture/backend-modules.mdx`：§預定模組與資料表歸屬、§後端基礎建設 › 目錄、`core/` 各模組、新增「稽核紀錄」一節、新增業務模組的檢查清單、§決策紀錄（`[@backend-developer]`）
-  - `docs/diagrams/architecture/data-table-dictionary.mdx` §三 `audit_events` 與 `database-schema.er.json`：落地後標「已落地」與 Alembic revision、`pnpm check:er` 通過（`[@dba]`）
+  - `docs/diagrams/architecture/data-table-dictionary.mdx` §三 `audit_events` 與 `database-schema.er.json`：落地後標「已落地」與 Alembic revision；依 clarification Q1、Q4 改寫 `payload_summary` 的個資描述與 `actor_role` 的定義；`pnpm check:er` 通過（`[@dba]`）
+- 決策文件（clarification Q1、Q4）：`docs/development/adr/008-deployment-and-operations.mdx` D6 把「`payload_summary` 只放去識別化的內容」改成「個資欄位在登錄上標記、存原值、過了保留期去識別化」並加決策紀錄；`docs/development/architecture.mdx` §稽核與可追溯 同步（`[@technical-writer]`）
   - `error-codes.mdx`、`endpoint-authorization.mdx`、`frontend-routes.mdx`：不動
-- 不在範圍：過了保留期墓碑化個資的每日工作（T2）、共用的讀取方式（T9，各呼叫端在自己的 repository 查）、第一批動作的登錄（T13）、06-01／06-02／03-03 的呼叫端行為與畫面（#728、#729、#768）、使用者刪除請求與帳號匿名化（ADR-008 D7）、AI 輔助的關聯欄（T8）
+- 不在範圍：過了保留期去識別化個資的每日工作（clarification Q2，由 #934 承接）、共用的讀取方式（T9，各呼叫端在自己的 repository 查）、第一批動作的登錄（T13）、06-01／06-02／03-03 的呼叫端行為與畫面（#728、#729、#768）、使用者刪除請求與帳號匿名化（ADR-008 D7）、AI 輔助的關聯欄（T8）
 - 安全與 Hard Rule：Hard Rule 5 由設定登錄滿足（新增動作不改寫入程式）；Hard Rule 6、8 由登錄的欄位允許清單、禁止欄位名、長度與列舉限制與摘要大小上限在寫入端守門，但「值的內容是不是答案」仍要靠每一筆登錄的審查（system-design §權限檢查點）；本 change 不擴大任何角色的權限
 - 對下游的影響：呼叫端要自己在交易內鎖列或比對版本，「恰好一筆」才在並發下成立；使用者可能輸入的超長值要由呼叫端先擋成 `422`
 
@@ -58,24 +59,4 @@
 
 ## 待決問題
 
-以下題目都還沒有裁定，交由 clarification 處理；本 proposal 的範圍照 system-design 的建議寫（不做保留期清除、不做共用讀取、登錄為空、兩種資料庫都以觸發器拒絕修改與刪除），裁定結果不同時再回修。
-
-- system-analysis §待決問題 1～13：
-  - 1 差異能不能存 Email 與姓名的原值（與 ADR-008 D6、字典衝突）
-  - 2 「過了保留期只清個資」的每日工作是否屬於本單、保留期多久
-  - 3 只新增與墓碑化同時成立時，資料庫保護怎麼留路
-  - 4 06-01 一次儲存同時改姓名與角色，寫一筆還是兩筆
-  - 5 06-01 儲存但沒改任何欄位時要不要留紀錄
-  - 6 `task_id` 現在要不要與任務做資料關聯
-  - 7 部署者初始化 Seeder 管理員要不要留紀錄、操作者記誰
-  - 8 要不要預留 AI run 的關聯
-  - 9 查詢紀錄的共用方式是否屬於本單
-  - 10 03-03 兩份紀錄由哪些角色讀得到
-  - 11 03-03 原因碼的值與登錄者；03-03 是否補狀態推進的業務流程
-  - 12 這份紀錄的中文名稱（異動紀錄、稽核事件、操作紀錄）
-  - 13 「操作當下的角色」記系統角色、任務角色或兩者
-- system-design §技術待決問題 T1～T14（各題的選項、建議與換選項時的影響見該表）：
-  - T1 對應 SA 1；T2 對應 SA 2；T3 對應 SA 3；T4 對應 SA 4；T5 對應 SA 5；T6 對應 SA 6；T7 對應 SA 7；T8 對應 SA 8；T9 對應 SA 9；T10 對應 SA 13；T11 對應 SA 11；T12 對應 SA 12
-  - T13 `AUDIT_ACTIONS` 本 change 要不要先登錄第一批動作
-  - T14 登錄放 `core` 還是由各模組宣告、組裝點收集
-- system-analysis §需求矛盾 第 1～5 條分別併入上列待決 1、2、3、12、8；第 6 條已判定不算矛盾
+system-analysis 待決 1～13 與 system-design 技術待決 T1～T14 已由 clarification.md 處理：Q1～Q4（2026-12-04 維護者裁定）與技術預設；SA 10 交 #768。本 proposal 沒有剩下的待決問題。

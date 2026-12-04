@@ -137,7 +137,7 @@ classDiagram
 | :-- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------- |
 | 1   | `action` 在登錄                                                                                                                                                              | `unregistered_action`             |
 | 2   | `target_type` 等於登錄值；`target_id` 為 1～64 字元                                                                                                                          | `target_mismatch`                 |
-| 3   | `actor`：`user` 的角色在 `SYSTEM_ROLES ∪ TASK_ROLES`；`system()` 角色為 `system`、`user_id` 為 `None`                                                                        | `invalid_actor`                   |
+| 3   | `actor`：`user` 的角色在 `SYSTEM_ROLES`（clarification Q4：只記系統角色快照）；`system()` 角色為 `system`、`user_id` 為 `None`                                               | `invalid_actor`                   |
 | 4   | `task_scope`：`required` 時 `task_id` 必填、`forbidden` 時必為 `None`                                                                                                        | `task_scope`                      |
 | 5   | `kind`：`change` 時 `before` 或 `after` 至少一邊非空；`event` 時兩者都要空                                                                                                   | `kind_mismatch`                   |
 | 6   | `before`、`after`、`details` 的每個鍵都在登錄的 `fields`                                                                                                                     | `unknown_field`                   |
