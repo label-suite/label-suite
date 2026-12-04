@@ -137,6 +137,8 @@ export interface ShellNotice {
   variant: "success" | "info" | "warning" | "error";
   /** The message text. */
   message: string;
+  /** An optional supporting line under the message. */
+  description?: string;
   /** A new key per notice. */
   key: number;
 }

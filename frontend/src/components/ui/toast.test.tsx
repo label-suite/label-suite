@@ -174,4 +174,32 @@ describe("Toast", () => {
       expect(name.startsWith("motion-safe:")).toBe(true);
     }
   });
+
+  it("shows an optional supporting line under the message, inside the same announced text", () => {
+    render(
+      <ToastProvider>
+        <Toast variant="success" message="User created" description="Password setup email sent" />
+        <ToastViewport />
+      </ToastProvider>,
+    );
+
+    const toast = document.querySelector<HTMLElement>('[data-slot="toast"]');
+    expect(toast).not.toBeNull();
+    if (toast === null) return;
+    const title = within(toast).getByText("User created");
+    const line = within(toast).getByText("Password setup email sent");
+    expect(title.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(title).toHaveClass("font-semibold");
+  });
+
+  it("draws no supporting line when none is given", () => {
+    render(
+      <ToastProvider>
+        <Toast variant="info" message="Only a title" />
+        <ToastViewport />
+      </ToastProvider>,
+    );
+
+    expect(document.querySelector('[data-slot="toast-description"]')).toBeNull();
+  });
 });

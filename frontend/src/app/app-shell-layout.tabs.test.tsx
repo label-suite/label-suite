@@ -811,6 +811,18 @@ describe("the notice host", () => {
     expect(await screen.findByText("second notice")).toBeInTheDocument();
     expect(screen.queryByText("first notice")).toBeNull();
   });
+
+  it("draws a notice's supporting line under its message", async () => {
+    openAt("/dashboard/dashboard");
+    await tabNames();
+
+    act(() => {
+      showToast({ variant: "success", message: "User created", description: "Email sent" });
+    });
+
+    expect(await screen.findByText("User created")).toBeInTheDocument();
+    expect(screen.getByText("Email sent")).toBeInTheDocument();
+  });
 });
 
 describe("the phone layout", () => {

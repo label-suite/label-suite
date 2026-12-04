@@ -13,8 +13,10 @@ import type { ToastVariant } from "@/components/ui/toast";
 export interface ToastRequest {
   /** Toast variant; it sets the colours and how long it stays. */
   variant: ToastVariant;
-  /** The message text, already translated. */
+  /** The message text, already translated; the title line when a description follows. */
   message: string;
+  /** An optional supporting line under the message, already translated. */
+  description?: string;
 }
 
 /** The notice on show. */

@@ -2,7 +2,7 @@
 
 > 正典章節：`MASTER.md` 無對應章節（`shared/audit-drawer.css` 與 `shared/audit-drawer.js` 自己是來源，#422 由 G-38 抽成共用檔）｜#728 新增（使用者管理的異動紀錄面板）｜未標檔名的行號指 `design/prototype/pages/shared/audit-drawer.css`
 >
-> 程式實作：尚未實作
+> 程式實作：`frontend/src/components/ui/sheet.tsx`
 
 prototype 叫它「異動紀錄抽屜」（`.audit-drawer`），但抽屜本身與內容無關：標題、副標、關閉鈕與可捲動的內容區是外框，紀錄卡片與徽章是各頁自己的。本規格只寫外框，也就是從畫面邊緣滑出、蓋住頁面的側邊面板。紀錄卡片（`.audit-log-*`）留在使用它的 feature。
 

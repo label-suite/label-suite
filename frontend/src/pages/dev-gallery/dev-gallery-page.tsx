@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { BlockedSection } from "./blocked-section";
 import { GalleryNav } from "./gallery-nav";
 import { GallerySection } from "./gallery-section";
+import { ListPrimitiveSections } from "./list-sections";
 import { PopoverSection, ToastSection } from "./overlay-sections";
 import {
   DialogSection,
@@ -277,6 +278,8 @@ export function DevGalleryPage() {
               description={t("states.emptyDescription")}
             />
           </GallerySection>
+
+          <ListPrimitiveSections />
 
           <BlockedSection />
 

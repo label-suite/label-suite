@@ -100,6 +100,7 @@ export function ToastSection() {
               variant: shown.variant,
               message: t(demos[shown.variant].sampleKey),
             })}
+            description={t("toast.description")}
             onOpenChange={(open) => {
               if (!open) setShown(null);
             }}

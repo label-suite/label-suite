@@ -4,7 +4,7 @@
  * the shared "current session" query starts empty, as on a fresh page load.
  */
 import type { QueryClient } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { isValidElement, type ReactNode } from "react";
@@ -873,9 +873,16 @@ describe("createAppRouter in a production build", () => {
 
 /** Asserts the page has no control that could change the interface language. */
 function expectNoLanguageSwitch(): void {
-  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   const languageName = /語言|language|english|中文|繁體|zh-TW|\ben\b|^ZH|^EN/i;
+  // The gallery shows sample selects (List Toolbar, Pagination); none may be a
+  // language picker, by its name or by any of its options.
+  for (const select of screen.queryAllByRole("combobox")) {
+    expect(select).not.toHaveAccessibleName(languageName);
+    for (const option of within(select).queryAllByRole("option")) {
+      expect(option.textContent).not.toMatch(languageName);
+    }
+  }
   for (const role of ["button", "link", "radio", "switch", "menuitem", "tab"] as const) {
     expect(screen.queryAllByRole(role, { name: languageName })).toEqual([]);
   }

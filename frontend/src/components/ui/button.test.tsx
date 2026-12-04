@@ -8,7 +8,7 @@ import { attachUtilityCss } from "@/test/utility-css";
 import { Button, buttonSizeValues, buttonVariantValues } from "./button";
 
 describe("Button declarations", () => {
-  it("declares exactly the six variants of the approved screen, without link", () => {
+  it("declares the six variants of the approved screen and the four row-action tints, without link", () => {
     expect([...buttonVariantValues]).toEqual([
       "default",
       "cta",
@@ -16,12 +16,33 @@ describe("Button declarations", () => {
       "secondary",
       "ghost",
       "destructive",
+      "success-soft",
+      "error-soft",
+      "info-soft",
+      "neutral-outline",
     ]);
     expect(buttonVariantValues).not.toContain("link");
   });
 
-  it("declares exactly the sm, md and lg sizes", () => {
-    expect([...buttonSizeValues]).toEqual(["sm", "md", "lg"]);
+  it("declares exactly the xs, sm, md and lg sizes", () => {
+    expect([...buttonSizeValues]).toEqual(["xs", "sm", "md", "lg"]);
+  });
+
+  it("draws the xs size 30px high, the table-row button of button.css .mini-btn", () => {
+    render(<Button size="xs">Edit</Button>);
+
+    expect(screen.getByRole("button", { name: "Edit" })).toHaveClass("h-7.5");
+  });
+
+  it.each([
+    ["success-soft", ["bg-success-bg", "border-success-border", "text-success"]],
+    ["error-soft", ["bg-error-bg", "border-error-border", "text-error"]],
+    ["info-soft", ["bg-info-bg", "border-info-border", "text-info"]],
+    ["neutral-outline", ["bg-card", "border-border", "text-foreground"]],
+  ] as const)("draws the %s tint from semantic colours only", (variant, classes) => {
+    render(<Button variant={variant}>Act</Button>);
+
+    expect(screen.getByRole("button", { name: "Act" })).toHaveClass(...classes);
   });
 
   it("renders every declared variant and size", () => {
