@@ -195,22 +195,56 @@ def test_a_marked_leftover_is_rebuilt_empty(tmp_path: Path) -> None:
 
 @pytest.mark.postgres
 @requires_postgres
-def test_a_marked_database_in_use_fails_loudly_and_the_other_session_survives(
+def test_a_second_owner_fails_while_the_first_holds_the_lock_and_its_database_survives(
     tmp_path: Path,
 ) -> None:
+    first, second = _admin_engine(tmp_path), _admin_engine(tmp_path)
+    name = _scratch_name()
+    try:
+        # The first owner holds no connection to the database itself, only its lock.
+        with owned_worker_database(first, name):
+            with pytest.raises(RuntimeError) as error:
+                with owned_worker_database(second, name):
+                    pytest.fail("the body must not run while another run owns the name")
+
+            assert repr(name) in str(error.value)
+            assert "another test run is using" in str(error.value)
+            assert _exists(first, name)
+            assert _comment(first, name) == WORKER_DATABASE_MARKER
+
+        assert not _exists(first, name)
+    finally:
+        first.dispose()
+        second.dispose()
+
+
+@pytest.mark.postgres
+@requires_postgres
+def test_the_lock_is_released_so_the_next_owner_gets_the_name(tmp_path: Path) -> None:
+    first, second = _admin_engine(tmp_path), _admin_engine(tmp_path)
+    name = _scratch_name()
+    try:
+        with owned_worker_database(first, name):
+            pass
+        with owned_worker_database(second, name):
+            assert _comment(second, name) == WORKER_DATABASE_MARKER
+        assert not _exists(second, name)
+    finally:
+        first.dispose()
+        second.dispose()
+
+
+@pytest.mark.postgres
+@requires_postgres
+def test_a_stale_marked_leftover_with_a_lingering_session_is_rebuilt(tmp_path: Path) -> None:
+    """With the lock held nobody else owns the name, so a session left on it is stale."""
     with _scratch_database(tmp_path, comment=WORKER_DATABASE_MARKER) as (admin, name):
-        other = _engine_on(name, tmp_path)
+        lingering = _engine_on(name, tmp_path)
         try:
-            with other.connect() as held:
-                with pytest.raises(RuntimeError) as error:
-                    with owned_worker_database(admin, name):
-                        pytest.fail("the body must not run on a database in use")
-
-                assert repr(name) in str(error.value)
-                assert "another test run" in str(error.value)
-                assert held.execute(text("SELECT count(*) FROM leftover")).scalar_one() == 0
+            with lingering.connect():
+                with owned_worker_database(admin, name):
+                    assert _tables(name, tmp_path) == set()
         finally:
-            other.dispose()
+            lingering.dispose()
 
-        assert _exists(admin, name)
-        assert _tables(name, tmp_path) == {"leftover"}
+        assert not _exists(admin, name)

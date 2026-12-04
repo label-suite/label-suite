@@ -132,15 +132,17 @@ def worker_database(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
     """Create this xdist worker's PostgreSQL database for the session and drop it after.
 
     Does nothing on SQLite or without ``-n``. Otherwise it connects to
-    ``BASE_TEST_DATABASE_URL`` with AUTOCOMMIT and runs ``owned_worker_database``: a
-    leftover is dropped only when it carries this suite's marker comment and no other
-    session uses it, the new database gets the marker, and only the database this session
-    created is dropped at the end. The name comes from ``worker_database_url``, which only
-    yields ``<base>_gw<digits>`` names of letters, digits and underscores.
+    ``BASE_TEST_DATABASE_URL`` with AUTOCOMMIT and runs ``owned_worker_database``: it holds
+    an advisory lock keyed on the name for the whole session, so two runs never own the same
+    name; with the lock, a leftover is dropped only when it carries this suite's marker
+    comment, the new database gets the marker, and the database this session created is
+    dropped at the end before the lock is released. The name comes from
+    ``worker_database_url``, which only yields ``<base>_gw<digits>`` names of letters,
+    digits and underscores.
 
     Raises:
-        RuntimeError: The name is taken by an unmarked database, a marked one is in use by
-            another run, or the database cannot be created (for example the account lacks
+        RuntimeError: Another run holds the name's lock, the name is taken by an unmarked
+            database, or the database cannot be created (for example the account lacks
             ``CREATEDB``); every test of this worker then errors instead of skipping.
     """
     if BASE_TEST_DATABASE_URL is None or TEST_DATABASE_URL is None or XDIST_WORKER_ID is None:

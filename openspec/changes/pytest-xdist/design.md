@@ -57,17 +57,18 @@
     這樣所有 `from tests.conftest import TEST_DATABASE_URL` 的模組與 `make_test_settings`、`make_test_database_settings` 不必修改，就會連到自己行程的資料庫。命名與驗證寫成純函式，放在 `backend/tests/support/database.py`（T1：跨模組的支援函式放 `backend/tests/support/`）。
 - **名稱檢查**：組出的名稱必須只含英數字與底線、且不超過 63 位元組（PostgreSQL 識別字上限），否則在建立任何資料庫之前就失敗並印出名稱與原因。不截斷，因為截斷可能讓兩個行程撞名。
 - **生命週期**：`backend/tests/conftest.py` 加一個 `scope="session"`、`autouse=True` 的 fixture，只在「有 `PYTEST_XDIST_WORKER` 且有 `TEST_DATABASE_URL`」時動作（SQLite 輪與不平行時直接 `yield`）。它以 AUTOCOMMIT 連到基底 URL，執行 `backend/tests/support/database.py` 的 `owned_worker_database`：
-  1. 同名資料庫已存在時，讀它的資料庫註解。不等於固定標記 `label-suite pytest-xdist worker database; safe to drop` 的，拋錯並指出名稱、**不刪除**（名稱可預測，可能是別人的資料庫）；帶著標記的是上次中斷留下的，以**不帶 `FORCE`** 的 `DROP DATABASE "<名稱>"` 刪除，若因正被其他連線使用而失敗（SQLSTATE `55006`），拋錯說明有另一輪測試在用它，**不中斷對方的連線**；
-  2. `CREATE DATABASE "<名稱>"`，接著 `COMMENT ON DATABASE "<名稱>" IS '<標記>'`；
-  3. `yield`；
-  4. 只對本次建立的資料庫執行 `DROP DATABASE IF EXISTS "<名稱>" WITH (FORCE)`，此時本行程的測試 engine 都已 dispose，`FORCE` 只會結束本行程殘留的連線，因為其他輪在第 1 步就會被擋下。
+  1. 開一條連到基底資料庫的專用連線，`SELECT pg_try_advisory_lock(<鍵>)`，鍵是由資料庫名稱算出的固定 64 位元整數（`worker_database_lock_key`，blake2b 雜湊）。取不到鎖表示另一輪正擁有這個名稱，拋錯說明另一輪正在使用它，不刪除也不建立任何資料庫。這條連線與鎖保留到整個行程結束；只看「有沒有連線連到該資料庫」不夠，因為另一輪的行程可能此刻剛好沒有連線，卻會在結束時刪掉它；
+  2. 持有鎖之後，同名資料庫已存在時讀它的資料庫註解。不等於固定標記 `label-suite pytest-xdist worker database; safe to drop` 的，拋錯並指出名稱、**不刪除**（名稱可預測，可能是別人的資料庫）；帶著標記的是失去擁有者的殘留（擁有者已不持有鎖），以 `DROP DATABASE "<名稱>" WITH (FORCE)` 刪除，連同它殘留的連線；
+  3. `CREATE DATABASE "<名稱>"`，接著 `COMMENT ON DATABASE "<名稱>" IS '<標記>'`；
+  4. `yield`；
+  5. 仍持有鎖時執行 `DROP DATABASE IF EXISTS "<名稱>" WITH (FORCE)`，接著釋放鎖並關閉連線。
      連基底 URL 只為了下這幾道指令，不在基底資料庫裡建立任何物件；`DROP` 只會對 `<基底資料庫名>_gw<數字>` 這個格式、且帶著標記的名稱下，不會碰到其他資料庫。xdist 的控制行程不執行測試，也不跑 session fixture，所以只有 worker 會建庫。`WITH (FORCE)` 需要 PostgreSQL 13 以上，CI 與 local-development 都用 `postgres:16`。
 - **失敗時的行為**：建庫失敗（例如帳號沒有 CREATEDB 權限）時，讓 fixture 拋出錯誤，使該行程所有測試記為 error，不呼叫 `pytest.skip`，所以 PostgreSQL 輪不會出現「0 失敗但有跳過」。
 - **替代方案**：
   - 同一個資料庫、每個行程一個 schema（`search_path`）：`alembic_version`、觸發器、`test_db_comments_postgres.py` 都假設在 `public`，要改的地方多，也更容易漏。
   - 名稱加 `testrun_uid`，讓每次執行都是新名字：同一台伺服器上兩個同時執行的測試不會撞名，但被中斷的執行會留下名字無法預測的資料庫，越積越多。目前兩個同時執行的測試共用基底資料庫，本來就會互相干擾，所以以行程代號命名不會比現況更差，而且下一次執行會自動清掉殘留。
   - 範本資料庫（`CREATE DATABASE … TEMPLATE`）：屬於 #936 方案 D，本次不做。
-- **驗證方式**：命名與名稱檢查由 unit 測試 `backend/tests/unit/test_parallel_test_database.py` 驗。「連到自己行程的資料庫」由 integration 測試 `backend/tests/integration/test_parallel_test_database.py` 驗（`postgres` 標記，查 `current_database()`，與行程代號比對）；同一檔也以隨機編號的 `<基底>_gw<n>` 直接驗 `owned_worker_database`：建立後帶標記、結束後刪除，沒有標記或帶其他註解的同名資料庫被保留且拋錯，帶標記的殘留被重建，帶標記但正被另一個連線使用時拋錯且該連線仍可用。「一輪結束不留資料庫」「不動其他資料庫」「沒有建庫權限時失敗」「上次的殘留被重建」「名稱過長失敗」這五個 Scenario 屬於整輪執行的結果，pytest 自己測不到，改由 tasks 2.3 以實際指令驗證並把輸出附進回報。
+- **驗證方式**：命名與名稱檢查由 unit 測試 `backend/tests/unit/test_parallel_test_database.py` 驗。「連到自己行程的資料庫」由 integration 測試 `backend/tests/integration/test_parallel_test_database.py` 驗（`postgres` 標記，查 `current_database()`，與行程代號比對）；同一檔也以隨機編號的 `<基底>_gw<n>` 直接驗 `owned_worker_database`：建立後帶標記、結束後刪除，沒有標記或帶其他註解的同名資料庫被保留且拋錯，帶標記的殘留（即使還有殘留連線）被重建，另一個擁有者持有鎖時第二個擁有者拋錯且第一個的資料庫不受影響（即使第一個此刻沒有連到它），鎖釋放後下一個擁有者能取得同名資料庫。「一輪結束不留資料庫」「不動其他資料庫」「沒有建庫權限時失敗」「上次的殘留被重建」「名稱過長失敗」這五個 Scenario 屬於整輪執行的結果，pytest 自己測不到，改由 tasks 2.3 以實際指令驗證並把輸出附進回報。
 
 ### D5 覆蓋率交給 pytest-cov 的 xdist 支援，`coverage` job 不動
 
@@ -128,8 +129,8 @@ T5 的「檢查方式：待建置」改成：平行執行已在 CI 跑（`-n aut
 - [本機核心多時 PostgreSQL 連線數超過 `max_connections`（預設 100）] → 每個測試在結束時 dispose 自己的 engine，同一時間每個行程通常只開 1～2 條連線。tasks 2.2 在 10 核的開發機上以 `-n auto` 實跑確認；若出現 `too many clients`，停下回報（是否限制本機行程數要維護者決定），不自行改指令。
 - [資源競爭讓固定等待的測試（鎖定逾時、健康檢查逾時，#936 §時間花在哪第 7 點）在 4 個行程下變慢或逾時] → D7 的動態驗證會在 CI 上重複跑 `-n auto`；逾時造成的失敗依 D7 修測試的等待條件，不放寬斷言。
 - [`scope="module"` 的 fixture 在多個行程重複建立，省下的時間比預期少] → D10 的量測會呈現實際結果；不改用 `loadfile`（理由見 D3）。
-- [中斷的執行（例如 SIGKILL）跳過 teardown，留下 `<基底資料庫名>_gw*`] → 殘留帶著標記，下一次執行開始時以不帶 `FORCE` 的 `DROP` 重建；local-development 文件寫出只刪帶標記資料庫的手動清除指令。
-- [`<基底>_gw<n>` 的名稱可預測，可能撞到別人的資料庫或同時執行的另一輪] → 只刪帶著標記的資料庫，刪除殘留不帶 `FORCE`；沒有標記或正被使用時讓該行程失敗並說明原因（PR #939 審查的裁定，保留規格的固定命名）。
+- [中斷的執行（例如 SIGKILL）跳過 teardown，留下 `<基底資料庫名>_gw*`] → 殘留帶著標記，它的鎖隨連線中斷而釋放，下一次執行取得鎖後重建；local-development 文件寫出只刪帶標記資料庫的手動清除指令。
+- [`<基底>_gw<n>` 的名稱可預測，可能撞到別人的資料庫或同時執行的另一輪] → 以名稱為鍵的 advisory lock 決定擁有者，取不到鎖就失敗、不動資料庫；只刪帶著標記的資料庫；沒有標記時讓該行程失敗並說明原因（PR #939 兩輪審查的裁定，保留規格的固定命名）。
 - [`DROP DATABASE` 的對象寫錯會刪到不該刪的資料庫] → 名稱只由純函式組出，並檢查只含英數字與底線；`DROP` 只對 `<基底>_gw<數字>` 格式且帶著標記的名稱下。unit 測試覆蓋格式檢查與「名稱一定不等於基底」，integration 測試覆蓋標記的檢查。
 - [4 個行程同時以正式強度做 argon2 雜湊（每次 64 MiB），記憶體用量上升] → runner 有 16 GB，4 個行程合計約 256 MiB，可以接受；量測時順便看 job 有無 OOM。
 - [平行後 JUnit 的耗時加總不再代表 job 時間] → D6、D10 以 job 時間為準。

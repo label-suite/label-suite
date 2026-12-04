@@ -35,7 +35,7 @@ CI 的 `backend-sqlite` 與 `backend-postgres` SHALL 以多個行程平行執行
 
 ### Requirement: 平行執行時每個行程的測試資料庫互不共用
 
-平行執行且設了 `TEST_DATABASE_URL` 時，每個行程 SHALL 使用以該 URL 的資料庫名加上行程代號命名的資料庫，在行程開始時建立並在資料庫註解寫上本測試套件的標記、結束時只刪除本次建立的那一個；同名資料庫已存在時，只有帶著標記且沒有其他連線使用它時才刪除重建，沒有標記或正被使用時該行程 MUST 失敗並說明原因，MUST NOT 刪除它或中斷其他連線；測試 MUST NOT 在其他資料庫建立、修改或刪除物件。無法建立時該輪 MUST 失敗並說明原因，MUST NOT 以跳過代替。未平行執行時 SHALL 直接使用 `TEST_DATABASE_URL` 的資料庫。SQLite 那一輪每個測試 SHALL 使用自己暫存目錄下的資料庫檔。
+平行執行且設了 `TEST_DATABASE_URL` 時，每個行程 SHALL 使用以該 URL 的資料庫名加上行程代號命名的資料庫，並在整個行程期間持有以該名稱為鍵的 advisory lock；持鎖後建立資料庫、在註解寫上本測試套件的標記，結束時刪除後才釋放鎖。取不到鎖，或同名資料庫沒有標記時，該行程 MUST 失敗並說明原因，MUST NOT 刪除或建立資料庫；帶標記且無人持鎖的同名資料庫 SHALL 刪除重建。測試 MUST NOT 在其他資料庫建立、修改或刪除物件；無法建立時 MUST 失敗，MUST NOT 以跳過代替。未平行執行時 SHALL 直接使用 `TEST_DATABASE_URL` 的資料庫。SQLite 那一輪每個測試 SHALL 使用自己暫存目錄下的資料庫檔。
 
 來源：issue #938 §任務項目第 2 條；testing-agent-rules T4、T5（共用同一個 test DB 的測試同時只跑一個行程、不清掉別人的資料）；backend-agent-rules B7。
 
@@ -51,7 +51,7 @@ CI 的 `backend-sqlite` 與 `backend-postgres` SHALL 以多個行程平行執行
 
 #### Scenario: 上次中斷留下的同名資料庫被重建
 
-- **WHEN** 伺服器上已有一個帶著本測試套件標記與一張資料表 `leftover` 的 `postgres_gw0`（上次執行被中斷留下），沒有其他連線使用它，再平行執行 PostgreSQL 那一輪
+- **WHEN** 伺服器上已有一個帶著本測試套件標記與一張資料表 `leftover` 的 `postgres_gw0`（上次執行被中斷留下），沒有任何一輪持有它的鎖，再平行執行 PostgreSQL 那一輪
 - **THEN** 行程 `gw0` 的測試在重新建立的 `postgres_gw0` 上執行，執行期間該資料庫沒有 `leftover` 資料表，這一輪通過
 
 #### Scenario: 沒有標記的同名資料庫不被刪除
@@ -59,10 +59,10 @@ CI 的 `backend-sqlite` 與 `backend-postgres` SHALL 以多個行程平行執行
 - **WHEN** 伺服器上已有一個沒有本測試套件標記的 `postgres_gw0`，其中有一張資料表與三筆資料，平行執行 PostgreSQL 那一輪
 - **THEN** 行程 `gw0` 的測試全部失敗，輸出指出 `postgres_gw0` 沒有標記；這一輪結束後 `postgres_gw0` 仍存在，資料表與三筆資料都沒有改變
 
-#### Scenario: 同名資料庫正被另一輪使用時失敗而不中斷對方
+#### Scenario: 同名資料庫正被另一輪持有時失敗而不動它
 
-- **WHEN** 帶著標記的 `postgres_gw0` 正被另一個連線使用（例如同一台伺服器上同時跑的另一輪），平行執行 PostgreSQL 那一輪
-- **THEN** 行程 `gw0` 的測試全部失敗，輸出指出 `postgres_gw0` 正被其他測試使用；那個連線沒有被中斷，`postgres_gw0` 仍存在
+- **WHEN** 同一台伺服器上另一輪測試的行程 `gw0` 正持有 `postgres_gw0` 的鎖（即使它此刻沒有連到 `postgres_gw0`），平行執行 PostgreSQL 那一輪
+- **THEN** 這一輪的行程 `gw0` 測試全部失敗，輸出指出另一輪正在使用 `postgres_gw0`；`postgres_gw0` 沒有被刪除或重建，另一輪照常通過
 
 #### Scenario: 不動其他資料庫
 

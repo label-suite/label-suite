@@ -8,24 +8,28 @@ could collide, that PostgreSQL would silently truncate, or that would need quoti
 reaches SQL.
 
 ``owned_worker_database`` creates the database and drops it again. The name is predictable,
-so a database of that name may belong to someone else or to another run on the same server:
-a database is only ever dropped when it carries ``WORKER_DATABASE_MARKER`` as its comment,
-an existing one only with a plain ``DROP DATABASE`` (never terminating other sessions), and
-at the end only the one this session created.
+so a database of that name may belong to someone else or to another run on the same server.
+Before touching it, the worker takes a session-level advisory lock keyed on the name, on a
+connection to the base database that it keeps for the whole session; a run that cannot get
+the lock fails without dropping or creating anything. Holding the lock, it drops only a
+database that carries ``WORKER_DATABASE_MARKER`` as its comment (such a leftover is stale,
+since its owner no longer holds the lock), keeps any unmarked one and fails, and at the end
+drops the database it created before releasing the lock.
 """
 
+import hashlib
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 
 from sqlalchemy import Connection, Engine, make_url, text
-from sqlalchemy.exc import DBAPIError
 
 __all__ = [
     "MAX_IDENTIFIER_BYTES",
     "WORKER_DATABASE_MARKER",
     "WorkerDatabaseNameError",
     "owned_worker_database",
+    "worker_database_lock_key",
     "worker_database_name",
     "worker_database_url",
 ]
@@ -33,8 +37,7 @@ __all__ = [
 WORKER_DATABASE_MARKER = "label-suite pytest-xdist worker database; safe to drop"
 """The comment that marks a database as a per-worker test database this suite may drop."""
 
-_OBJECT_IN_USE = "55006"
-"""PostgreSQL's SQLSTATE for ``DROP DATABASE`` on a database other sessions are using."""
+_LOCK_NAMESPACE = b"label-suite pytest-xdist worker database:"
 
 MAX_IDENTIFIER_BYTES = 63
 """PostgreSQL's identifier limit (``NAMEDATALEN`` minus one); longer names are truncated."""
@@ -118,6 +121,20 @@ def _comment_of(connection: Connection, name: str) -> tuple[bool, str | None]:
     return (False, None) if row is None else (True, row[0])
 
 
+def worker_database_lock_key(name: str) -> int:
+    """Return the advisory lock key that guards the per-worker database ``name``.
+
+    Args:
+        name: A name from ``worker_database_name``.
+
+    Returns:
+        A signed 64-bit integer derived from ``name`` alone, so every run computes the same
+        key for the same name; ``pg_try_advisory_lock`` takes it as a ``bigint``.
+    """
+    digest = hashlib.blake2b(_LOCK_NAMESPACE + name.encode(), digest_size=8).digest()
+    return int.from_bytes(digest, "big", signed=True)
+
+
 def _drop_marked_leftover(connection: Connection, name: str) -> None:
     exists, comment = _comment_of(connection, name)
     if not exists:
@@ -128,43 +145,49 @@ def _drop_marked_leftover(connection: Connection, name: str) -> None:
             "test database, so it is left untouched; drop or rename it yourself, or point "
             "TEST_DATABASE_URL at another database name"
         )
-    try:
-        connection.execute(text(f'DROP DATABASE "{name}"'))
-    except DBAPIError as error:
-        if getattr(error.orig, "pgcode", None) == _OBJECT_IN_USE:
-            raise RuntimeError(
-                f"per-worker test database {name!r} is in use by another session; another "
-                "test run on the same TEST_DATABASE_URL is probably using it, so it is left "
-                "alone"
-            ) from error
-        raise
+    connection.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
 
 
 @contextmanager
 def owned_worker_database(admin: Engine, name: str) -> Iterator[None]:
-    """Create the per-worker database ``name`` for the block and drop it afterwards.
+    """Own the per-worker database ``name`` for the block: create it, then drop it.
 
     Args:
         admin: An AUTOCOMMIT engine on the base database, used only for these statements.
         name: A name from ``worker_database_name``.
 
     Side effects:
-        A leftover ``name`` carrying ``WORKER_DATABASE_MARKER`` is dropped first, without
-        ``FORCE``. ``name`` is created and given the marker as its comment. After the block it
-        is dropped ``WITH (FORCE)``, which only ends this run's own leaked connections, since
-        no other run gets past the in-use check above.
+        Keeps one connection to the base database for the whole block, holding the advisory
+        lock ``worker_database_lock_key(name)``. With the lock held, a leftover ``name``
+        carrying ``WORKER_DATABASE_MARKER`` is dropped ``WITH (FORCE)`` (its owner is gone),
+        then ``name`` is created and given the marker. After the block it is dropped
+        ``WITH (FORCE)`` while the lock is still held, and the lock is released.
 
     Raises:
-        RuntimeError: ``name`` exists without the marker (it is kept), or it is marked but
-            another session is using it (that session is not touched).
+        RuntimeError: Another run holds the lock (nothing is dropped or created), or ``name``
+            exists without the marker (it is kept).
         DBAPIError: Creating the database failed, for example without ``CREATEDB``.
     """
+    key = worker_database_lock_key(name)
     with admin.connect() as connection:
-        _drop_marked_leftover(connection, name)
-        connection.execute(text(f'CREATE DATABASE "{name}"'))
-        connection.execute(text(f"COMMENT ON DATABASE \"{name}\" IS '{WORKER_DATABASE_MARKER}'"))
-    try:
-        yield
-    finally:
-        with admin.connect() as connection:
-            connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        locked = connection.execute(
+            text("SELECT pg_try_advisory_lock(:key)"), {"key": key}
+        ).scalar_one()
+        if not locked:
+            raise RuntimeError(
+                f"another test run is using the per-worker test database {name!r} (it holds "
+                "its lock on the same server), so it is left alone; wait for that run or "
+                "point TEST_DATABASE_URL at another database name"
+            )
+        try:
+            _drop_marked_leftover(connection, name)
+            connection.execute(text(f'CREATE DATABASE "{name}"'))
+            connection.execute(
+                text(f"COMMENT ON DATABASE \"{name}\" IS '{WORKER_DATABASE_MARKER}'")
+            )
+            try:
+                yield
+            finally:
+                connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        finally:
+            connection.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": key})

@@ -14,6 +14,7 @@ from sqlalchemy import make_url
 from tests.support.database import (
     MAX_IDENTIFIER_BYTES,
     WorkerDatabaseNameError,
+    worker_database_lock_key,
     worker_database_name,
     worker_database_url,
 )
@@ -123,3 +124,16 @@ def test_worker_url_rejects_an_over_long_name() -> None:
 
     with pytest.raises(WorkerDatabaseNameError, match="too long"):
         worker_database_url(long_url, "gw0")
+
+
+def test_lock_key_is_a_stable_signed_64_bit_integer() -> None:
+    key = worker_database_lock_key("postgres_gw0")
+
+    assert key == worker_database_lock_key("postgres_gw0")
+    assert -(2**63) <= key < 2**63
+
+
+def test_lock_keys_differ_between_worker_databases() -> None:
+    keys = {worker_database_lock_key(f"postgres_gw{n}") for n in range(64)}
+
+    assert len(keys) == 64
