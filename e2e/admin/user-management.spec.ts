@@ -399,7 +399,7 @@ test.describe("set-password links", () => {
     await page.goto(`${PAGE_PATH}?q=${encodeURIComponent(email)}`);
     const reread = (await (await list).json()) as { data: { items: unknown[] } };
     expect(reread.data.items).toEqual([
-      expect.objectContaining({ email, passwordSetupPending: false, status: "active" }),
+      expect.objectContaining({ email, status: "active", passwordSetupPending: false }),
     ]);
     await expect(rowOf(page, email)).toBeVisible();
     await expect(rowOf(page, email).getByRole("button", { name: /^重發設定密碼信/ })).toHaveCount(
