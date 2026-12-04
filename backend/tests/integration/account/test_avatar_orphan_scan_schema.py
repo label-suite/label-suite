@@ -2,7 +2,7 @@
 
 Checks the structure the model and the migration must agree on, what the database
 itself rejects (each of the three CHECKs), that the revision sits on the avatar reclaim
-revision as the only head, and that its up, down and up round trip drops and recreates
+revision, and that its up, down and up round trip drops and recreates
 only this table while existing reclaim candidates stay untouched.
 
 PostgreSQL runs share one database, so every test starts from ``downgrade base`` plus
@@ -69,11 +69,10 @@ def _valid_row(**overrides: Any) -> dict[str, Any]:
     } | overrides
 
 
-def test_the_cursor_revision_sits_on_the_reclaim_revision_and_is_the_only_head() -> None:
+def test_the_cursor_revision_sits_on_the_reclaim_revision() -> None:
     script = ScriptDirectory.from_config(alembic_config())
     cursor_revision = _cursor_revision()
 
-    assert script.get_heads() == [cursor_revision]
     assert script.get_revision(cursor_revision).down_revision == AVATAR_RECLAIM_REVISION
 
 

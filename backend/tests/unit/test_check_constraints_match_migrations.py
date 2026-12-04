@@ -16,6 +16,7 @@ from typing import get_args
 import pytest
 from sqlalchemy import CheckConstraint, Table
 
+from app.core.audit import AuditEvent
 from app.core.auth import SystemRole
 from app.core.permissions import SYSTEM_ROLES
 from app.modules.account.models import User
@@ -24,6 +25,7 @@ from app.modules.admin.models import AdminRolePermission
 VERSIONS_DIR = Path(__file__).resolve().parents[2] / "alembic" / "versions"
 ACCOUNT_MIGRATION = VERSIONS_DIR / "20261126_1844_7bf0f909ce8f_create_account_tables.py"
 ADMIN_MIGRATION = VERSIONS_DIR / "20261127_1427_4180e5b4471c_create_admin_permission_tables.py"
+AUDIT_MIGRATION = VERSIONS_DIR / "20261204_0821_bf7c320e6b58_create_audit_events.py"
 
 
 def _is_check_constraint_call(node: ast.Call) -> bool:
@@ -115,6 +117,7 @@ def model_check_text(table: Table, constraint_name: str) -> str:
             "ck_admin_role_permission_role_type_allowed",
         ),
         (AdminRolePermission.__table__, ADMIN_MIGRATION, "ck_admin_role_permission_fixed_cells"),
+        (AuditEvent.__table__, AUDIT_MIGRATION, "ck_audit_events_actor_matches_role"),
     ],
 )
 def test_the_model_check_text_equals_the_migration_text(

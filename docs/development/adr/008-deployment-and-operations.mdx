@@ -231,6 +231,7 @@ AI 輔助流程記在只新增、不更新也不刪除的 `ai_runs` 與 `ai_run_
 | 來源記錄：一次 AI run 是多個事件的生命週期，使用者的一個動作是單一的原子事實 | 兩者不宜混在同一張表 |
 | 來源記錄：稽核要能重建一個實體的生命週期 | 跨動作類型的查詢不能靠逐一合併的表 |
 | 規格 06-02 記錄：稽核紀錄至少保留 1 個曆年 | 要有保留政策 |
+| 規格 06-01 記錄：異動紀錄要看得到改前與改後的 Email | 摘要要能存個資的原值，個資改靠標記與保留期控管 |
 
 ### 考慮過的選項
 
@@ -242,7 +243,7 @@ AI 輔助流程記在只新增、不更新也不刪除的 `ai_runs` 與 `ai_run_
 
 ### 決定
 
-用單一只新增的 `audit_events` 表：一般 service 寫入只做 insert，update 與 delete 在兩層資料庫都拒絕；由 service 層與領域異動在同一個交易內寫入（見 [backend-agent-rules.mdx 的 B4](../rules/backend-agent-rules.mdx#b4-交易的擁有層)）；`action` 與 `target_type` 由註冊表驗證；非人的行為 actor 為 null、角色為 `system`；`payload_summary` 只放去識別化的內容，脫敏規則見 [security-agent-rules.mdx 的 S9](../rules/security-agent-rules.mdx#s9-稽核脫敏與保留)。表名 `audit_events` 是單數、模組前綴命名慣例的明確例外。欄位與保存見 [architecture.mdx 的 §稽核與可追溯](../architecture.mdx#稽核與可追溯)。
+用單一只新增的 `audit_events` 表：一般 service 寫入只做 insert，update 與 delete 在兩層資料庫都拒絕；由 service 層與領域異動在同一個交易內寫入（見 [backend-agent-rules.mdx 的 B4](../rules/backend-agent-rules.mdx#b4-交易的擁有層)）；`action` 與 `target_type` 由註冊表驗證；`actor_role` 記操作當下的系統角色快照，任務內的作用角色放在 `payload_summary` 的 `details`；非人的行為 actor 為 null、角色為 `system`；`payload_summary` 只收註冊表列出的欄位，可以存 Email、姓名這類個資的原值，但每個欄位都在註冊表上標記是否為個資（`pii`），過了保留期再把標記為個資的欄位去識別化（見 [D7](#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)），密碼、權杖與標準答案不收，log 的脫敏規則見 [security-agent-rules.mdx 的 S9](../rules/security-agent-rules.mdx#s9-稽核脫敏與保留)。表名 `audit_events` 是單數、模組前綴命名慣例的明確例外。欄位與保存見 [architecture.mdx 的 §稽核與可追溯](../architecture.mdx#稽核與可追溯)。
 
 ### 後果
 
@@ -254,7 +255,8 @@ AI 輔助流程記在只新增、不更新也不刪除的 `ai_runs` 與 `ai_run_
 **變困難**
 
 - update 與 delete 要在兩層資料庫都拒絕
-- 每個寫入點都要登記動作並提供去識別化的 `payload_summary`
+- 每個寫入點都要登記動作與摘要欄位，並為每個欄位標記是否為個資（`pii`）
+- 保留期內稽核列存著個資原值；過了保留期要有去識別化工作改寫標記為個資的欄位，只新增的保護要為它留一條只改這些欄位的路
 - 更正錯誤的事件要寫新事件，不能改舊列
 
 ### 什麼情況要重新討論
@@ -517,7 +519,7 @@ Celery worker 維持 warm shutdown：收到 SIGTERM 後不再領新任務，把�
 | D3（寄信的兩種寄法） | email-celery-worker 的 clarification Q1（兩種寄法並存）、Q2（設定了但寄不出不印連結，以本節與規格 06-01 為準）、Q7（以 `httpx` 呼叫 HTTP API，不新增 SDK） |
 | D4 | 個人 repo ADR-018（Candidates Evaluated 與各項的 rejected 理由）、ADR-020（Candidates Evaluated 與各項的 rejected 理由）、維護者裁定（#105 第 6 列：`ai_runs` 不是運維工具而是研究可追溯性；代價是出錯時只能看 log、沒有告警），PRD 的定位出自 [architecture.mdx 的 §部署與維運](../architecture.mdx#部署與維運)。兩份來源本身是 Accepted，本 repo 本期不做它們。ADR-018 與 ADR-020 的儀表板、告警範圍、標籤隱私規則、Sentry 的脫敏與 source map 規則本 repo 不採用，因為本期不做。選項 F 的好處與維護者裁定的代價出自上述兩處。本節的重新討論條件中，第一條出自 PRD 的定位、第二條是推論，來源沒有記錄 |
 | D5 | 個人 repo ADR-019（Design Options Evaluated、Decision、Consequences）。分界出自 [architecture.mdx 的 §稽核與可追溯](../architecture.mdx#稽核與可追溯)。來源的資料模型把 `ai_runs` 列寫成有 `status` 與 `completed_at`，與本 repo 的「只新增」有出入，本 repo 改由 `ai_run_events` 表達這兩個值。來源的事件清單依賴 ADR-017 的 Planner、Generator、Evaluator 分層，ADR-017 在本 repo 的效力已改連到 [ADR-002 的 D4](002-development-workflow.mdx#d4-規劃實作審查與驗收由不同角色負責)，本 repo 不採用該事件清單；來源的角色存取表用的是個人 repo 的角色名稱，本 repo 不採用；快照的儲存後端在來源是延後的決定，本 repo 沒有核對。本節的重新討論條件是推論，來源沒有記錄 |
-| D6 | 個人 repo ADR-032（Options、Decision、Consequences）。同交易寫入對應 [backend-agent-rules.mdx 的 B4](../rules/backend-agent-rules.mdx#b4-交易的擁有層)；至少保留 1 個曆年出自規格 06-02。選項 A、B 的好處沒有記錄；選項 C 的好處取自來源的選擇理由。來源的存取角色（個人 repo 的角色名稱）、事件目錄、索引、候選 FK、系統行為人的 CHECK 與原型豁免本 repo 不採用，由資料表字典與規格管。本節的重新討論條件是推論，來源沒有記錄 |
+| D6 | 個人 repo ADR-032（Options、Decision、Consequences）。同交易寫入對應 [backend-agent-rules.mdx 的 B4](../rules/backend-agent-rules.mdx#b4-交易的擁有層)；至少保留 1 個曆年出自規格 06-02。選項 A、B 的好處沒有記錄；選項 C 的好處取自來源的選擇理由。來源的存取角色（個人 repo 的角色名稱）、事件目錄、索引、候選 FK、系統行為人的 CHECK 與原型豁免本 repo 不採用，由資料表字典與規格管。來源的 `payload_summary` 只放去識別化內容，本 repo 改寫為存個資原值、在註冊表標 `pii`、過了保留期去識別化，依據是規格 06-01 要看得到改前改後的 Email；`actor_role` 只記系統角色、任務角色放 `details` 是本 repo 的補充。本節的重新討論條件是推論，來源沒有記錄 |
 | D7 | 個人 repo ADR-038 的 Context 與 Decision，以及 ADR-032 的保留規則。來源沒有列出選項；選項 B、C 是從 Context 與 Decision 推論（B 的理由沒有記錄），選項 D 出自 B8。ADR-038 的下列內容本 repo 不採用，由規格與資料設計管：session 與 refresh token 的清除、30 天匯出檔（規格 03-task-detail）、原始檔的 RESTRICT（規格 05-03）、以特權 migration 角色做匿名化的緊急路徑（個人 repo ADR-024）。來源的四個 TBD（個人 repo 追蹤的 issue）已由維護者裁定，見決策紀錄。本節的重新討論條件是推論，來源沒有記錄 |
 | D8 | 個人 repo ADR-028（Alternatives、Decision、Consequences）。「論文 demo、不對網際網路開放」依賴本 repo 沒有確認的前提；來源記錄 DAST 在系統對網際網路開放時重新討論，API fuzzing 在 OpenAPI schema 穩定後重新討論。選項 F 的歸屬出自來源（由測試 ADR 負責）。Dependabot 的邊界在 [dependency-policy.mdx](../workflow/dependency-policy.mdx)。選項 A 的代價、選項 C 至 E 的好處沒有記錄。Semgrep 已建成、後端 `pip-audit` 門檻比 high 嚴格是本 repo 的做法，與來源的 `--fail-on high` 與延後不同 |
 | D9 | **本 repo 新裁定**（[#490](https://github.com/label-suite/label-suite/issues/490)），個人 repo 沒有對應的 ADR。最接近的是 ADR-023：它在 Consequences 的 Harder 寫「production 備份必須複製到主資料碟以外或另一台主機，只放 `/data/label-suite/prod/backups` 不足以災難復原」，而「備份目的地與保留政策」列在它的 **Deferred Decisions**，從未裁定；而且 ADR-023 的地端伺服器計畫在 [D1](#d1-compose-加-nginx-當-runtimecloudflare-可選) 已不採用，那句約束所依附的主機規劃本 repo 沒有。兩層的形狀出自 [ADR-003 的 D7](003-backend-architecture.mdx#d7-資料庫分兩層)；「Lite 層不建議多人使用」也出自該節。選項 B 至 E 是從限制表推出的，來源沒有列過選項 |
@@ -531,6 +533,7 @@ Celery worker 維持 warm shutdown：收到 SIGTERM 後不再領新任務，把�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-04 | 稽核摘要存個資原值，每個欄位在註冊表標 `pii`，過了保留期去識別化；`actor_role` 記系統角色快照，任務角色放 `details`（[D6](#d6-使用者行為記在單一只新增的-audit_events-表)） | D6 的「`payload_summary` 只放去識別化的內容」；`actor_role` 沒有指定記哪一層角色 | [#757](https://github.com/label-suite/label-suite/issues/757)；audit-log-core clarification Q1、Q4 |
 | 2026-11-30 | 每日排程用獨立的 `scheduler` 容器（第七個容器），補觸發靠專用 volume 裡的 beat 狀態檔，容器健康只代表 beat 活著（[D11](#d11-每日排程用獨立的-scheduler-容器)） | —（新裁定；D7 只寫了「Celery beat」，沒有決定它放在哪裡） | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler clarification Q1、Q2、Q4 |
 | 2026-11-28 | 寄信有當場寄與排入背景兩種寄法並存；設定了寄信服務但寄不出時不印連結；現行以 `httpx` 呼叫寄信服務的 HTTP API（[D3](#d3-寄信用-resend沒設-key-時把連結印到-log)） | D3 原本把「API 或 worker 寄」留給後端設計，也沒有寫設定了但寄不出的處理 | [#756](https://github.com/label-suite/label-suite/issues/756)；email-celery-worker clarification Q1、Q2、Q7 |
 | 2026-11-26 | Cloudflare 到 origin 用 Full (strict) TLS，origin 裝 Cloudflare Origin CA 憑證（[D1](#d1-compose-加-nginx-當-runtimecloudflare-可選)） | —（原為待決；個人 repo ADR-023 的 TLS 規則原本未採用） | [#687](https://github.com/label-suite/label-suite/issues/687) |

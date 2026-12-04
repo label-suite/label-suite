@@ -5,7 +5,9 @@ uses (both are keyed on ``tmp_path``). PostgreSQL runs share one database, so th
 eight account tables and the avatar orphan scan cursor, which has no foreign key to
 cascade from, are emptied before and after each test. ``matrix_db`` rewrites
 the role permission matrix to the admin-group migration's initial cells and
-version before and after each test that writes it.
+version before and after each test that writes it. ``reset_audit_schema`` empties the
+append-only ``audit_events`` the only way it can be emptied: by stepping its revision
+down and up again.
 """
 
 from collections.abc import AsyncIterator, Callable
@@ -29,7 +31,7 @@ from app.modules.account.models import (
 )
 from app.modules.account.models.avatar_reclaims import AccountAvatarOrphanScanCursor
 from app.modules.admin.models import AdminRolePermission, AdminRolePermissionVersion
-from tests.conftest import alembic_config
+from tests.conftest import alembic_config, run_alembic
 
 
 async def clear_accounts(engine: AsyncEngine) -> None:
@@ -48,6 +50,26 @@ async def clear_accounts(engine: AsyncEngine) -> None:
     async with engine.begin() as conn:
         for model in models:
             await conn.execute(delete(model))
+
+
+AUDIT_PRIOR_REVISION = "01a3ae43a139"
+"""The revision right below the audit log; stepping down to it drops only ``audit_events``."""
+
+
+async def reset_audit_schema(engine: AsyncEngine) -> None:
+    """Leave ``engine`` at head with an empty ``audit_events`` and no account rows.
+
+    Audit rows cannot be deleted and restrict deleting the accounts they name, so on a
+    shared PostgreSQL database ``clear_accounts`` would fail once one exists. This steps
+    down to the revision below the audit log (dropping the table and its triggers), clears
+    the accounts while the table is gone, and upgrades to head again. It never goes down
+    to base. The first ``upgrade head`` only brings a new database to head, so the step
+    down has a revision to leave.
+    """
+    await run_alembic(engine, "upgrade", "head")
+    await run_alembic(engine, "downgrade", AUDIT_PRIOR_REVISION)
+    await clear_accounts(engine)
+    await run_alembic(engine, "upgrade", "head")
 
 
 @pytest.fixture

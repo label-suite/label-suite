@@ -40,6 +40,7 @@ LANDED_TABLES: frozenset[str] = frozenset(
         "account_email_change_request",
         "account_avatar_reclaim_candidate",
         "account_avatar_orphan_scan_cursor",
+        "audit_events",
     }
 )
 """Tables that already exist; the loaded metadata must contain all of them (subset check)."""
@@ -62,7 +63,14 @@ def is_blank(comment: str | None) -> bool:
     return comment is None or comment.strip() == ""
 
 
-def model_modules_on_disk() -> list[str]:
+CORE_MODEL_MODULES: tuple[str, ...] = ("app.core.audit",)
+"""Models that live in ``app.core`` and that the ``app.modules`` walk never finds.
+
+``alembic/env.py`` imports the same modules after its module walk.
+"""
+
+
+def module_models_on_disk() -> list[str]:
     """Return ``app.modules.<m>.models`` for every module package that has a models file."""
     found: list[str] = []
     for module in pkgutil.iter_modules(app.modules.__path__, prefix=f"{app.modules.__name__}."):
@@ -74,11 +82,17 @@ def model_modules_on_disk() -> list[str]:
     return found
 
 
+def model_modules_on_disk() -> list[str]:
+    """Return every models module the check expects: each module's file and the core ones."""
+    return [*module_models_on_disk(), *CORE_MODEL_MODULES]
+
+
 def load_all_models() -> list[str]:
-    """Import every ``app.modules.<m>.models`` so its tables join ``Base.metadata``.
+    """Import every models module so its tables join ``Base.metadata``.
 
     Uses the same discovery rule as ``alembic/env.py``, which cannot be imported outside
-    an Alembic run. Importing twice is harmless.
+    an Alembic run: each ``app.modules.<m>.models`` plus ``CORE_MODEL_MODULES``.
+    Importing twice is harmless.
 
     Returns:
         The imported module names.
