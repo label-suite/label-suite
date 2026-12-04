@@ -1483,10 +1483,10 @@ backend/
 | 項目 | 做法 |
 | :--- | :--- |
 | 呼叫方式 | 同步函式，不做 I/O：驗證後 `session.add(AuditEvent)` 就回傳，不 flush、不 commit；`AsyncSession` 與 worker 的同步 `Session` 都能傳（兩者的 `add` 都是同步方法） |
-| 動作登錄 | `action` 必須在 `AUDIT_REGISTRY`，`target_type` 必須等於登錄的值；摘要只收登錄列出的欄位。登錄時拒絕名稱含密碼、權杖、連結、答案等片段（`FORBIDDEN_FIELD_FRAGMENTS`）的欄位，import 時就失敗 |
+| 動作登錄 | `action` 必須在 `AUDIT_REGISTRY`，`target_type` 必須等於登錄的值；摘要只收登錄列出的欄位。登錄時拒絕空的或超過 64 字元的 `action` 與 `target_type`（兩欄是 `varchar(64)`，SQLite 不強制長度），以及名稱含密碼、權杖、連結、答案等片段（`FORBIDDEN_FIELD_FRAGMENTS`）的欄位，import 時就失敗。Email、姓名等個資可以登錄，欄位標 `pii=True` 供過了保留期去識別化 |
 | 變更與事件 | `change` 動作收 `before`、`after`，只留值真的不同的欄位；全部相同時**不寫**並回 `None`。`event` 動作不收 `before`、`after`，每次呼叫寫一筆 |
 | 摘要的形狀 | `payload_summary` 是 `{"changes": {欄位: {"from": 值, "to": 值}}, "details": {欄位: 值}}`；值只能是字串、整數、有限的浮點數、布林、`null`，或由它們組成的陣列與物件；字串預設最多 256 字元，可列舉的欄位只收登錄的值，整份序列化後最多 16384 位元組 |
-| 操作者 | `AuditActor.user(user_id, role)` 的角色只收系統角色與任務角色；`AuditActor.system()` 的 `actor_user_id` 為 `null`、角色為 `system` |
+| 操作者 | `AuditActor.user(user_id, role)` 的角色只收系統角色（`SYSTEM_ROLES`），記操作當下的快照；任務內的作用角色由呼叫端登錄成 `details` 的欄位；`AuditActor.system()` 的 `actor_user_id` 為 `null`、角色為 `system` |
 | 請求與時間 | `request_id` 取目前請求的 correlation id，worker 裡為 `null`；`occurred_at` 取建構時注入的 `Clock`（預設 `utc_now`） |
 | 只新增 | model 只被 insert；兩層資料庫都以觸發器拒絕 `UPDATE` 與 `DELETE`（PostgreSQL 另拒絕 `TRUNCATE`），違反時 driver 丟完整性錯誤，SQLAlchemy 包成 `IntegrityError` |
 | 錯誤 | `AuditEntryError` 一律是呼叫端的程式錯誤，不是使用者能修正的拒絕：不繼承 `AppError`，由 `UnhandledExceptionMiddleware` 回 `500 INTERNAL_ERROR`；訊息只帶動作名、欄位名與代碼，不帶任何值 |
@@ -2293,7 +2293,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-04 | `app/core/` 加 `audit.py`（`audit_events` 的 model 與同步、不做 I/O 的 `AuditRecorder.record`，加進呼叫端的交易、不 commit）與 `audit_registry.py`（動作的設定登錄）；兩層資料庫以觸發器拒絕更新與刪除；`alembic/env.py` 另外載入 `app.core.audit`（[§稽核紀錄](#稽核紀錄)） | §預定模組與資料表歸屬 `app/core/` 列的「未實作」 | [#757](https://github.com/label-suite/label-suite/issues/757) |
+| 2026-12-04 | `app/core/` 加 `audit.py`（`audit_events` 的 model 與同步、不做 I/O 的 `AuditRecorder.record`，加進呼叫端的交易、不 commit）與 `audit_registry.py`（動作的設定登錄，個資欄位標 `pii`）；操作者只記系統角色快照；兩層資料庫以觸發器拒絕更新與刪除；`alembic/env.py` 另外載入 `app.core.audit`（[§稽核紀錄](#稽核紀錄)） | §預定模組與資料表歸屬 `app/core/` 列的「未實作」 | [#757](https://github.com/label-suite/label-suite/issues/757) |
 | 2026-12-03 | 孤兒掃描以每個物件一筆短交易提交候選與游標，游標寫入都是回 `bool` 的比較後寫入；帳號列鎖定沿用 `AvatarReclaimRepository.lock_user_and_get_avatar`；每日頭像工作以 `reclaim_avatar_objects` 算一次共享 deadline，先回收再掃描，log 擴為十四欄（[§account](#account)） | 掃描 repository 自己的 `lock_owner_and_get_avatar`、整頁核對後才保存游標、無回傳值的游標寫入 | [#930](https://github.com/label-suite/label-suite/issues/930) |
 | 2026-12-03 | 私有命名空間的列舉放在獨立的 `app/core/upload_listing.py` 的 `UploadListing`，以 `entry_budget` 限制每次讀的目錄項、目錄完整讀完才使用，並以批次或 owner 結尾邊界位置接續；正規名稱常數移到 `upload_paths.py` 共用（[§`core/` 各模組](#core-各模組)、[§共用上傳儲存](#共用上傳儲存)） | `UploadStorage.list_page(namespace, after, limit)`；`upload_storage.py` 已在 B11 上限附近，加上列舉會超過 400 計數行 | [#930](https://github.com/label-suite/label-suite/issues/930)；[B11](../../development/rules/backend-agent-rules.mdx#b11-函式複雜度與檔案行數上限)、[B14](../../development/rules/backend-agent-rules.mdx#b14-外部輸入的總量上限) |
 | 2026-12-03 | 孤兒掃描游標 model 與候選 model 同放 `models/avatar_reclaims.py`，`models/__init__.py` 不 re-export 游標（[§account](#account)） | 新檔 `avatar_orphan_sweeps.py` 放游標 model 並由 `__init__.py` re-export；`__init__.py` 已在 400 計數行上限 | [#930](https://github.com/label-suite/label-suite/issues/930)；[B11](../../development/rules/backend-agent-rules.mdx#b11-函式複雜度與檔案行數上限) |

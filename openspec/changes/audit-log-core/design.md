@@ -29,7 +29,7 @@
 
 ### D1 個資照原值存，登錄的每個欄位必填 `pii` 標記（Q1）
 
-摘要可以存 Email、姓名的原值；`AuditFieldSpec.pii` 是**沒有預設值的必填 keyword**，漏寫就在 import 時 `TypeError`，逼每一筆登錄的作者決定。`AuditRegistry` 提供依動作列出 `pii` 欄位的唯讀查詢（`pii_fields(action)`），給 #934 的去識別化用。ADR-008 D6「只放去識別化的內容」、`architecture.mdx` §稽核與可追溯 的 `payload_summary` 列與資料表字典「不得含……原始聯絡資料」三處同步改寫成「個資欄位在登錄上標記，過了保留期去識別化」。
+摘要可以存 Email、姓名的原值；`AuditFieldSpec.pii` 是**沒有預設值的必填 keyword**，漏寫就在 import 時 `TypeError`，逼每一筆登錄的作者決定。`AuditRegistry` 提供依動作列出 `pii` 欄位的唯讀查詢（`pii_fields(action)`），給 #934 的去識別化用。ADR-008 D6、`architecture.mdx` §稽核與可追溯 與資料表字典 §三 `audit_events` 已在規劃階段依 Q1 改寫為「個資欄位在登錄上標記、存原值，過了保留期去識別化」；apply 不再改寫，只核對與實作一致（D9）。
 
 - 替代方案：`pii` 預設 `False`——漏標的個資會悄悄躲過之後的清除，拒絕
 - 替代方案：只存遮罩或雜湊——06-01-S51、S54 無法驗收，Q1 已否決
@@ -41,9 +41,8 @@
 
 ### D3 `actor_role` 只記系統角色快照（Q4）
 
-`AuditActor.user(user_id, role)` 的 `role` 由呼叫端從 `Principal` 帶入**系統角色**；驗證收窄為 `SYSTEM_ROLES`（不含 `TASK_ROLES`），`system()` 固定 `system`。任務內的作用角色由呼叫端（#768）放 `details`，以登錄欄位列出。資料庫維持不加值域 CHECK（字典既定），合法值由寫入函式驗證。
+`AuditActor.user(user_id, role)` 的 `role` 由呼叫端從 `Principal` 帶入**系統角色**，只接受 `SYSTEM_ROLES`；`TASK_ROLES` 的值（如 `annotator`）一律以 `invalid_actor` 拒絕。`system()` 固定 `system`。任務內的作用角色由呼叫端（#768）放進登錄過的 `details` 欄位，與其他摘要欄位一樣要先登錄。資料庫維持不加值域 CHECK（字典既定），合法值由寫入函式驗證。對應 system-design §寫入規則 第 3 條、T10。
 
-- 與 system-design 的差異：system-design §寫入規則 第 3 條寫「`SYSTEM_ROLES ∪ TASK_ROLES`」，那是 Q4 裁定前為了 T10 兩案都能走的寬鬆寫法；Q4 定案後收窄，實作照本條
 - 替代方案：兩層都記（加欄）——Q4 已否決
 
 ### D4 寫入規則與錯誤分類照 system-design
@@ -52,7 +51,11 @@
 
 ### D5 登錄放 `app/core/audit_registry.py`，本 change 留空（T13、T14）
 
-沿用 `permissions.py`、`notification_events.py` 的唯讀 tuple 寫法；`AUDIT_ACTIONS = ()`。登錄的載入驗證（重名、禁止片段、`max_length` 1～1024）在 `AuditRegistry.__init__`。測試以建構子注入測試專用的 `AuditRegistry`，不改全域登錄。
+沿用 `permissions.py`、`notification_events.py` 的唯讀 tuple 寫法；`AUDIT_ACTIONS = ()`。登錄的載入驗證在 `AuditRegistry.__init__`：動作名重複、欄位名重複、欄位名含禁止片段、`max_length` 不在 1～1024，以及 `action` 與 `target_type` 為空字串或超過 64 字元。
+
+`action`、`target_type` 兩欄在資料表是 `varchar(64)`（system-design §資料模型異動）；PostgreSQL 對超長值報錯，SQLite 不檢查長度、照存。若只靠資料庫，同一筆登錄在 SQLite 寫得進去、在 PostgreSQL 確認時才失敗，兩層行為不一致。所以長度在登錄載入時就擋，寫入端只會拿到 1～64 字元的值，兩層結果一致。測試以建構子注入測試專用的 `AuditRegistry`，不改全域登錄。
+
+- 替代方案：在資料表加 `length()` CHECK——要在兩種資料庫各寫一份且錯誤只在寫入時才出現，登錄作者到測試跑上 PostgreSQL 才發現，拒絕
 
 ### D6 只新增保護用資料庫觸發器，無條件拒絕（T3）
 
@@ -67,13 +70,21 @@ PostgreSQL：plpgsql 函式 `audit_events_reject_change()` 掛 `BEFORE UPDATE OR
 
 ### D8 兩層資料庫的測試分工
 
-會讀寫資料庫的 Scenario（`audit-log` 的同交易寫入、確認前不可見、同交易兩筆、請求追蹤編號、發生時間、角色快照、值沒變不寫、寫不進去一併失敗、系統身分與同步連線、CHECK、修改與刪除被拒；`database-migration` 的新 requirement）都在 `backend/tests/integration/` 以既有雙資料庫 fixture 跑，SQLite 與 PostgreSQL 各一輪、PostgreSQL 回合 0 skipped；TRUNCATE 只在 PostgreSQL 回合跑，SQLite 回合不建立這支測試（不以 skip 呈現）。純邏輯（登錄驗證、原因代碼、值與大小上限、差異計算、錯誤訊息不含值）只跑單元測試。對應 system-design §B7 兩層都要有的測試、testing-agent-rules T1、T4。
+會讀寫資料庫的 Scenario（`audit-log` 的同交易寫入、確認前不可見、同交易兩筆、請求追蹤編號、發生時間、角色快照、值沒變不寫、寫不進去一併失敗、系統身分與同步連線、CHECK、修改與刪除被拒；`database-migration` 的新 requirement）都在 `backend/tests/integration/` 以既有雙資料庫 fixture 跑，SQLite 與 PostgreSQL 各一輪、PostgreSQL 回合 0 skipped；TRUNCATE 只在 PostgreSQL 回合跑，SQLite 回合不建立這支測試（不以 skip 呈現）。純邏輯（登錄驗證、原因代碼、值與大小上限、差異計算、錯誤訊息不含值）只跑單元測試。另有兩支雙資料庫測試補純邏輯管不到的部分：64 字元的 `action` 與 `target_type` 寫入後在兩種資料庫讀回相同（D5）；含 `answer`、`ground_truth` 欄位的交付被拒後兩種資料庫的列數都不變（Hard Rule 6）。對應 system-design §B7 兩層都要有的測試、testing-agent-rules T1、T4。
+
+**測試隔離。** 稽核列刪不掉，又以 RESTRICT 擋住 `clear_accounts` 刪 `users`；SQLite 回合每個資料庫檔各自獨立，問題只在 PostgreSQL 回合共用同一個資料庫。做法：
+
+- 共用 helper `reset_audit_schema(engine)`：`downgrade 01a3ae43a139`（前一版，只刪 `audit_events` 與它的觸發器）→ 此時表不存在，以 `clear_accounts` 清帳號資料 → `upgrade head`。只動一個 revision，不做 `downgrade base`
+- `backend/tests/integration/test_audit_events_schema.py` 與 `test_audit_recorder.py` 用**模組範圍**的 fixture：自己以 `tmp_path_factory` 建 async engine，進入與離開模組各呼叫一次 `reset_audit_schema`，fixture 與該模組的測試都標 `loop_scope="module"`。模組內的測試不刪列，以「操作前後的列數差」或「自己建的帳號、`target_id`」斷言，不假設表是空的；需要空表的 Scenario（「升到最新後有稽核紀錄表且沒有資料」、降回再升）在測試內自己呼叫 `reset_audit_schema`
+- 需要函式範圍 `client` 的請求內測試（追蹤編號、`500 INTERNAL_ERROR`）放另一個檔 `test_audit_recorder_request.py`，用函式範圍 fixture，進出同樣呼叫 `reset_audit_schema`；只有一個 revision 的升降，成本可接受
+- 用到 worker 同步連線的測試，`WorkerDatabase.dispose()` 寫在 fixture 的 `finally`，且在離開時的 `reset_audit_schema` 之前；async engine 也在最後 `dispose()`。否則 PostgreSQL 上未關的連線會讓 `DROP TABLE audit_events` 等鎖
+- 不為測試關掉觸發器，也不另建測試專用 schema（Alembic 版本表與 `search_path` 都要跟著換，比只升降一版複雜）
 
 ### D9 常駐文件與決策文件的改寫分工
 
 - `backend-modules.mdx`：system-design §常駐文件異動 已先改，由寫程式的 `[@backend-developer]` 依實作校正（含 D3 的角色收窄）
-- 資料表字典與 ER：`[@dba]` 標已落地、Alembic revision，並依 D1 改寫個資那句
-- ADR-008 D6 與 `architecture.mdx` §稽核與可追溯：`[@technical-writer]` 依 `doc-writing` 的 ADR 寫法改寫並加決策紀錄。這兩份不是四份常駐文件，所以照 config 的分工派給 technical-writer
+- 資料表字典與 ER：個資描述與 `actor_role` 定義已在規劃階段依 Q1、Q4 改寫；`[@dba]` 只標已落地、Alembic revision，核對與實作一致
+- ADR-008 D6、`architecture.mdx` §稽核與可追溯、`.claude/agents/dba.md`：已在規劃階段依 Q1、Q4 改寫，apply 不另派改寫 task；最後的驗證 task 以搜尋確認沒有殘留「只放去識別化的內容」「不得含原始聯絡資料」這類與 Q1 矛盾的句子，以及沒有把任務角色寫成 `actor_role` 合法值的句子
 
 ## Risks / Trade-offs
 
@@ -81,7 +92,8 @@ PostgreSQL：plpgsql 函式 `audit_events_reject_change()` 掛 `BEFORE UPDATE OR
 - [登錄審查漏掉一個實際內容是答案、但名稱無害的欄位] → 名稱片段只擋明顯的；每一筆登錄仍要經 code review，審查清單寫進 `backend-modules.mdx` 的新增業務模組檢查清單
 - [個資原值存在只新增的表裡，去識別化前一直可讀] → 讀取權限由呼叫端限制在系統管理員；保留期與去識別化由 #934 承接
 - [之後以 SQLite batch mode 重建 `audit_events` 時觸發器消失] → 字典 §`admin` 組的關聯與限制 已寫明重建後要重建觸發器；本 change 的測試在 up/down/up 之後驗觸發器仍有效
-- [PostgreSQL 測試回合共用同一個資料庫，稽核列刪不掉，又以 RESTRICT 擋住既有 `clear_accounts` 刪 `users`，會讓後面的測試連鎖失敗] → 碰到 `audit_events` 的測試 fixture 進出各做一次 `downgrade base`、`upgrade head`（沿用 `test_avatar_orphan_scan_schema.py` 的 `cursor_engine` 寫法），不為測試關掉觸發器；整套 PostgreSQL 測試連跑兩次驗證
+- [PostgreSQL 測試回合共用同一個資料庫，稽核列刪不掉，又以 RESTRICT 擋住既有 `clear_accounts` 刪 `users`，會讓後面的測試連鎖失敗] → D8「測試隔離」：碰到 `audit_events` 的測試只降回前一版 `01a3ae43a139`、在表不存在時清帳號、再升到最新，以模組範圍執行並釋放 worker 同步連線；驗證方式是 PostgreSQL 全套跑一次，再依序跑稽核的整合測試與 `tests/integration/account/`，確認帳號測試的 `clear_accounts` 不受影響
+- [`action`、`target_type` 超過 64 字元時 SQLite 照存、PostgreSQL 拒絕] → D5 在登錄載入時擋下，並以雙資料庫測試驗 64 字元兩邊讀回相同
 - [`compare_metadata` 看不到觸發器] → 由 D8 的雙資料庫整合測試驗
 - [`AuditEntryError` 被呼叫端誤轉成 4xx] → 它不繼承 `AppError`，既有錯誤處理不會把它當業務拒絕；介面說明寫明 MUST NOT 接住
 

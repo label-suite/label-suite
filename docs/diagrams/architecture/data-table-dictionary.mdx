@@ -416,12 +416,12 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `id` | 流水號 | `bigint` | 系統寫入 | **PK**，自動遞增；SQLite 以 `INTEGER` 存（只有 rowid 別名會自動遞增） | — |
 | `actor_user_id` | 人員事件的操作者 | `uuid` | **可空** | **FK → `users.id`，RESTRICT**；**CHECK** 為空恰好在 `actor_role='system'` 時成立（系統事件為空且角色為 `system`；人員事件不為空且角色不是 `system`） | [06-02](../../specs/06-admin/02-role-settings.mdx#資料欄位)：每筆含操作者 |
-| `actor_role` | 操作**當下**的角色快照 | `varchar(32)` | NOT NULL | 不加值域 CHECK——合法值由寫入函式驗證 | **寫入後不可變**；**不是即時 JOIN `users.role`**——角色事後改了，稽核要留當時的 |
+| `actor_role` | 操作**當下**的系統角色快照 | `varchar(32)` | NOT NULL | 不加值域 CHECK——合法值（系統角色或 `system`）由寫入函式驗證 | **寫入後不可變**；**不是即時 JOIN `users.role`**——角色事後改了，稽核要留當時的；只記系統角色，任務內的作用角色由呼叫端放在 `payload_summary` 的 `details` |
 | `action` | 命名空間動詞 | `varchar(64)` | NOT NULL | **不加 CHECK**——值由設定登錄管理 | 例如 `member.deactivated` |
 | `task_id` | 任務作用域 | `uuid` | **可空** | **FK → `task.id`，RESTRICT**（`task` 表落地的 migration 才加上，在那之前只有欄位與索引）；索引 `(task_id, occurred_at)` | 非任務層事件為空 |
 | `target_type` | 操作對象種類 | `varchar(64)` | NOT NULL | 索引 `(target_type, target_id, occurred_at)` | 例如 `user` |
 | `target_id` | 操作對象識別碼 | `varchar(64)` | NOT NULL | **不加 FK**——對象可能在任何表，多型參照由服務驗證 | — |
-| `payload_summary` | 非敏感摘要 | `json` | NOT NULL | — | 形狀為 `{"changes": …, "details": …}`，只收設定登錄列出的欄位；**不得含密碼、權杖、原始聯絡資料、標記答案或標準答案**（`AGENTS.md` 硬性規則 6 與 8） |
+| `payload_summary` | 操作摘要 | `json` | NOT NULL | — | 形狀為 `{"changes": …, "details": …}`，只收設定登錄列出的欄位；**不得含密碼、權杖、標記答案或標準答案**（`AGENTS.md` 硬性規則 6 與 8）；Email、姓名等個資存原值，該欄在登錄上標 `pii`，過了保留期去識別化 |
 | `request_id` | 對應 API log 的請求 ID | `varchar(64)` | **可空** | — | 背景工作與系統事件為空 |
 | `occurred_at` | 伺服器端發生時間 | `timestamptz` | NOT NULL | 索引 | UTC |
 
@@ -1481,6 +1481,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-04 | `audit_events` 的 `payload_summary` 可存 Email、姓名等個資原值，登錄上標 `pii`、過了保留期去識別化（規格要看得到改前改後）；`actor_role` 只記系統角色快照，任務內的作用角色放 `details` | `payload_summary`「非敏感摘要」與「不得含原始聯絡資料」；`actor_role` 未限定角色層級；欄、表與 FK 數不變 | [#757](https://github.com/label-suite/label-suite/issues/757) |
 | 2026-12-04 | `audit_events` 規劃校正（待 Alembic 落地）：`id` 在 SQLite 以 `INTEGER` 存；`actor_user_id` 的 CHECK 寫成「為空恰好在角色為 `system` 時成立」；四個字串欄定長度；`target_type` 加 `(target_type, target_id, occurred_at)`、`task_id` 改為 `(task_id, occurred_at)` 索引；`task_id` 的 FK 在 `task` 表落地時才加；`payload_summary` 的形狀與只收登錄欄位；只新增由兩層資料庫的觸發器擋 | `actor_user_id` 的「互斥」措辭；「稽核只能追加」的「應用層（可加 DB 觸發器強化）」；欄、表與單欄 FK 數不變 | [#757](https://github.com/label-suite/label-suite/issues/757) |
 | 2026-12-03 | `account_avatar_orphan_scan_cursor` 已以 Alembic revision `01a3ae43a139` 落地：`scope` 為主鍵，三個 CHECK 名稱為 `ck_account_avatar_orphan_scan_cursor_scope_profile_avatar`、`ck_account_avatar_orphan_scan_cursor_position_pair`、`ck_account_avatar_orphan_scan_cursor_completed_after_started`，沒有 FK 與其他索引，兩種資料庫相同；ORM model 與候選表同在 `avatar_reclaims.py`；位置兩欄改寫成已提交的物件或批次、owner 結尾邊界位置，讓列舉預算用完時也能提交進度 | 已落地 11 張 → 12 張；游標表的規劃標記；位置兩欄「最後完整處理的物件」 | [#930](https://github.com/label-suite/label-suite/issues/930) |
 | 2026-12-03 | 新增 `account_avatar_orphan_scan_cursor` 規劃表，以 `scope` 單列保存 owner 與物件的持久 keyset 位置、輪次時間及最後提交時間；孤兒掃描確認目前無引用後沿用 `account_avatar_reclaim_candidate`，首次確認起算 24 小時，刪除仍由既有工作鎖定重查 | 表 45 → 46、欄 384 → 390；`account` 組 10 → 11 張；候選只由本人頭像儲存交易建立且不掃描既有孤兒檔 | [#930](https://github.com/label-suite/label-suite/issues/930) |

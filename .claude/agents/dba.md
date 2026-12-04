@@ -39,7 +39,7 @@ model: opus
 - 字串長度、NOT NULL、預設值、UNIQUE 依契約與需求明確設定；軟刪除表的唯一約束考慮條件索引
 - 外鍵明確設定刪除行為；業務資料預設不連鎖刪除
 - 依查詢條件（篩選、排序、關聯）建立索引
-- **稽核兩張表是 append-only**（`ai_runs` 與 `audit_events`，ADR-019／032）：不設計更新或刪除路徑；`audit_events` 的 `payload_summary` 是**去識別化**的 JSON
+- **稽核兩張表是 append-only**（`ai_runs` 與 `audit_events`，ADR-019／032）：不設計更新或刪除路徑；`audit_events` 的 `payload_summary` 只收註冊表列出的欄位，可存個資原值，但每個欄位都要在註冊表標 `pii`，過了保留期去識別化（ADR-008 D6）；`actor_role` 是系統角色快照
 - **測試集答案**（Hard Rule 6）：答案與測試集辨識資訊放在受控的表，欄位與索引的設計不得讓標記員能到達的查詢順手帶出它們
 - 每張表與每個欄位加**英文** `comment`，model 的公開介面有**英文** docstring。CI 兩層測試檢查「表與欄位的說明存在且非空白」與「PostgreSQL 實際存的說明與 model 一致」（`backend/tests/unit/test_db_comments.py`、`backend/tests/integration/test_db_comments_postgres.py`）；**「是英文」與說明的品質沒有自動檢查，仍靠 review**（`AGENTS.md` §Language Rules：程式與註解只用英文。該表 2026-11-12 新增一列，讓 `design/prototype/` 的註解可用繁體中文——那個資料夾不在這個角色的範圍內，所以**這裡沒有例外**）
 
@@ -83,7 +83,7 @@ model: opus
 - [ ] `upgrade` → `downgrade` → `upgrade` 在**兩層**都成功，結構與預期相符
 - [ ] 型別、NULL、預設值、UNIQUE、外鍵、索引都已明確設定
 - [ ] 時間欄位存 UTC，`default=`／`onupdate=` 指向 `app.core.clock.utc_now`；軟刪除與唯一約束的互動已處理；**沒有替帳號設計刪除路徑**
-- [ ] 稽核表仍是 append-only；`payload_summary` 去識別化
+- [ ] 稽核表仍是 append-only；`payload_summary` 的每個欄位都在註冊表標了 `pii`
 - [ ] 任務設定仍走 JSON，**沒有為某一種任務類型加專用欄位**
 - [ ] 答案與測試集辨識資訊沒有進入標記員能到達的查詢路徑；seed 與 fixture 裡沒有答案
 - [ ] 每張表與每個欄位都有英文 `comment`，model 有英文 docstring（說明存在與 PostgreSQL 一致由 CI 檢查；英文與品質由你確認）

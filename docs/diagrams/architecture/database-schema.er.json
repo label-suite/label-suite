@@ -714,7 +714,7 @@
      "name": "actor_role",
      "type": "varchar(32)",
      "required": "required",
-     "note": "操作當下的角色快照；不加值域 CHECK——合法值由寫入函式驗證。來源：寫入後不可變；不是即時 JOIN users.role——角色事後改了，稽核要留當時的"
+     "note": "操作當下的系統角色快照；不加值域 CHECK——合法值（系統角色或 system）由寫入函式驗證。來源：寫入後不可變；不是即時 JOIN users.role——角色事後改了，稽核要留當時的；只記系統角色，任務內的作用角色由呼叫端放在 payload_summary 的 details"
     },
     {
      "name": "action",
@@ -745,7 +745,7 @@
      "name": "payload_summary",
      "type": "json",
      "required": "required",
-     "note": "非敏感摘要。來源：形狀為 {\"changes\": …, \"details\": …}，只收設定登錄列出的欄位；不得含密碼、權杖、原始聯絡資料、標記答案或標準答案（AGENTS.md 硬性規則 6 與 8）"
+     "note": "操作摘要。來源：形狀為 {\"changes\": …, \"details\": …}，只收設定登錄列出的欄位；不得含密碼、權杖、標記答案或標準答案（AGENTS.md 硬性規則 6 與 8）；Email、姓名等個資存原值，該欄在登錄上標 pii，過了保留期去識別化"
     },
     {
      "name": "request_id",

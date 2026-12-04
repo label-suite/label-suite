@@ -30,7 +30,7 @@
 
 ### Requirement: 紀錄寫明誰、何時、在哪一次請求做了什麼
 
-每一列紀錄 SHALL 含操作者帳號、操作當下的系統角色、動作名、對象種類與識別、所屬任務（沒有時為空）、差異摘要、請求追蹤編號與發生時間。發生時間 MUST 取伺服器的 UTC 時間；請求內寫入時追蹤編號 MUST 等於該次回應的 `X-Correlation-ID`，請求外為空。
+每一列紀錄 SHALL 含操作者帳號、操作當下的系統角色、動作名、對象種類與識別、所屬任務（沒有時為空）、差異摘要、請求追蹤編號與發生時間。操作者的角色 MUST 只能是系統角色，或系統發起時的 `system`；任務角色 MUST NOT 寫進這一欄，呼叫端需要記任務內的作用角色時，放進該動作登錄過的摘要欄位。發生時間 MUST 取伺服器的 UTC 時間；請求內寫入時追蹤編號 MUST 等於該次回應的 `X-Correlation-ID`，請求外為空。
 
 來源：ADR-008 D6；`docs/development/architecture.mdx` §稽核與可追溯；backend-agent-rules B13；clarification Q4。
 
@@ -48,6 +48,11 @@
 
 - **WHEN** 一位系統角色為 `super_admin` 的帳號操作後，呼叫端交付該帳號為操作者的變更，之後該帳號被降為 `user`
 - **THEN** 已寫入那一列的 `actor_user_id` 為該帳號、`actor_role` 仍為 `super_admin`
+
+#### Scenario: 任務內的作用角色只出現在登錄過的摘要欄位
+
+- **WHEN** 一個動作登錄 `details` 欄位，系統角色為 `user`、在該任務擔任 `reviewer` 的帳號操作後，呼叫端以系統角色 `user` 交付變更，並在 `details` 放 `{"task_role": "reviewer"}`
+- **THEN** 該列 `actor_role` 為 `user`，`reviewer` 只出現在 `payload_summary` 的 `details` 裡
 
 ### Requirement: 值沒有真的變時不寫紀錄
 
@@ -117,9 +122,9 @@
 
 ### Requirement: 登錄拒絕名稱帶答案或憑證字樣的欄位
 
-動作登錄 SHALL 在載入時驗證，以下任一情況 MUST 讓載入失敗：動作名重複、同一動作的欄位名重複、欄位名含 `password`、`token`、`secret`、`credential`、`link`、`url`、`cookie`、`hash`、`answer`、`gold`、`ground_truth` 任一片段（不分大小寫）、長度上限不在 1～1024。因此任何紀錄都不會有這些名稱的欄位。
+動作登錄 SHALL 在載入時驗證，以下任一情況 MUST 讓載入失敗：動作名或對象種類為空字串或超過 64 字元、動作名重複、同一動作的欄位名重複、欄位名含 `password`、`token`、`secret`、`credential`、`link`、`url`、`cookie`、`hash`、`answer`、`gold`、`ground_truth` 任一片段（不分大小寫）、長度上限不在 1～1024。因此任何紀錄都不會有這些名稱的欄位。
 
-來源：Hard Rule 6、8；security-agent-rules S9；06-01 §卡控機制 第 11 條；03-03 §資料隔離 第 12 條。
+來源：Hard Rule 6、8；security-agent-rules S9；06-01 §卡控機制 第 11 條；03-03 §資料隔離 第 12 條；`docs/diagrams/architecture/data-table-dictionary.mdx` §三 `audit_events`（`action`、`target_type` 為 `varchar(64)`）。
 
 #### Scenario: 欄位名含答案或憑證片段時登錄即被拒絕
 
@@ -129,7 +134,19 @@
 #### Scenario: 紀錄裡不會出現標準答案欄位
 
 - **WHEN** 呼叫端想在任何動作的摘要放 `answer` 或 `ground_truth` 欄位
-- **THEN** 這個欄位無法被登錄，交付含這個欄位的摘要一律以未知欄位被拒絕，`audit_events` 裡不存在這兩個欄位
+- **THEN** 這個欄位無法被登錄，交付含這個欄位的摘要一律以未知欄位被拒絕，`audit_events` 的列數不變，裡面不存在這兩個欄位
+- **AND** 在兩種資料庫上結果相同
+
+#### Scenario: 動作名或對象種類長度不合時登錄載入失敗
+
+- **WHEN** 分別載入動作名為空字串、動作名為 65 字元、對象種類為空字串、對象種類為 65 字元的四份登錄
+- **THEN** 四份都載入失敗，錯誤指出是動作名還是對象種類
+
+#### Scenario: 64 字元的動作名與對象種類在兩種資料庫寫入結果相同
+
+- **WHEN** 登錄一個動作名與對象種類都恰好 64 字元的動作，交付一筆變更並確認，再讀回該列
+- **THEN** 讀回的 `action` 與 `target_type` 與登錄的字串完全相同
+- **AND** 在兩種資料庫上結果相同
 
 #### Scenario: 動作名重複時登錄載入失敗
 
