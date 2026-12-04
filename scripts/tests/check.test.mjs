@@ -86,7 +86,7 @@ describe("the step list", () => {
           "backend-sqlite",
           "backend",
           [
-            'uv run pytest -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-sqlite.xml',
+            'uv run pytest -n auto -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-sqlite.xml',
             "node ../scripts/check-junit-skips.mjs --summary test-results/junit-sqlite.xml",
           ],
         ],
@@ -94,7 +94,7 @@ describe("the step list", () => {
           "backend-postgres",
           "backend",
           [
-            'uv run pytest -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml',
+            'uv run pytest -n auto -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml',
             "node ../scripts/check-junit-skips.mjs test-results/junit-postgres.xml",
           ],
         ],
@@ -102,7 +102,7 @@ describe("the step list", () => {
           "backend-redis",
           "backend",
           [
-            "uv run pytest -m redis --cov=app --cov-branch --junitxml=test-results/junit-redis.xml",
+            "uv run pytest -m redis -p no:xdist --cov=app --cov-branch --junitxml=test-results/junit-redis.xml",
             "node ../scripts/check-junit-skips.mjs test-results/junit-redis.xml",
           ],
         ],
@@ -235,7 +235,7 @@ describe("the PostgreSQL round", () => {
       readFileSync(join(ROOT, "scripts/check-junit-skips.mjs"), "utf8"),
     );
     const pytest =
-      'uv run pytest -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml';
+      'uv run pytest -n auto -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml';
     const skips = "node ../scripts/check-junit-skips.mjs test-results/junit-postgres.xml";
     const fake = fakeRunner({
       effects: { [pytest]: () => write("backend/test-results/junit-postgres.xml", junit) },
@@ -285,6 +285,26 @@ describe("the Redis round", () => {
     );
     assert.equal(redis.env.TEST_REDIS_URL, url);
     assert.equal(redis.env.COVERAGE_FILE, ".coverage.redis");
+  });
+
+  test("stays single-process even when the shell's PYTEST_ADDOPTS asks for workers", async () => {
+    // The Redis tests share one DB index (#938), so a caller's `-n auto` must not reach them.
+    const fake = fakeRunner();
+    const { code, output } = await check({
+      env: {
+        PATH: process.env.PATH,
+        TEST_REDIS_URL: "redis://localhost:6380/2",
+        PYTEST_ADDOPTS: "-n auto",
+      },
+      runner: fake.runner,
+    });
+    assert.equal(code, 0, output);
+    const redis = fake.calls.find(
+      (c) => c.command.includes("junit-redis.xml") && c.command.startsWith("uv"),
+    );
+    assert.equal("PYTEST_ADDOPTS" in redis.env, false);
+    assert.match(redis.command, / -p no:xdist /);
+    assert.doesNotMatch(redis.command, /(^|\s)(-n|--numprocesses)(\s|=|$)/);
   });
 });
 
@@ -550,11 +570,15 @@ describe("steps 11 to 13 match ci.yml", () => {
       );
     assert.equal(normalize("backend-sqlite"), normalize("backend-postgres"));
     assert.match(normalize("backend-sqlite"), /-m "not redis"/);
+    // Both database rounds run in parallel, one process per CPU (#938).
+    assert.match(normalize("backend-sqlite"), /^uv run pytest -n auto /);
   });
 
   test("the Redis round runs only the redis-marked tests and needs TEST_REDIS_URL", () => {
     const redis = STEPS.find((step) => step.id === "backend-redis");
     assert.match(redis.commands[0], /^uv run pytest -m redis /);
+    // The Redis round shares one DB index, so it stays in one process (#938).
+    assert.doesNotMatch(redis.commands[0], /(^|\s)(-n|--numprocesses)(\s|=|$)/);
     assert.equal(redis.requiresEnv, "TEST_REDIS_URL");
     assert.equal(redis.env.COVERAGE_FILE, ".coverage.redis");
   });
