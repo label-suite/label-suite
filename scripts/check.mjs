@@ -105,7 +105,7 @@ export const STEPS = [
     // The SQLite round must not pick up a PostgreSQL URL from the developer's shell.
     unsetEnv: ["TEST_DATABASE_URL"],
     commands: [
-      'uv run pytest -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-sqlite.xml',
+      'uv run pytest -n auto -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-sqlite.xml',
       "node ../scripts/check-junit-skips.mjs --summary test-results/junit-sqlite.xml",
     ],
   },
@@ -117,7 +117,7 @@ export const STEPS = [
     requiresEnv: "TEST_DATABASE_URL",
     skipMessage: PG_SKIP_MESSAGE,
     commands: [
-      'uv run pytest -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml',
+      'uv run pytest -n auto -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml',
       "node ../scripts/check-junit-skips.mjs test-results/junit-postgres.xml",
     ],
   },

@@ -415,7 +415,7 @@ jobs:
           COVERAGE_FILE: .coverage.sqlite
           # Prints the 30 slowest phases for #936; the command stays identical to check.mjs.
           PYTEST_ADDOPTS: --durations=30
-        run: uv run pytest -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-sqlite.xml
+        run: uv run pytest -n auto -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-sqlite.xml
 
       # Reports how many tests skipped; it never fails on a skip, because the
       # postgres-marked tests are meant to skip in this round.
@@ -482,7 +482,7 @@ jobs:
           # Prints the 30 slowest phases for #936; the command stays identical to check.mjs.
           PYTEST_ADDOPTS: --durations=30
           TEST_DATABASE_URL: postgresql+asyncpg://postgres:pg-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/postgres
-        run: uv run pytest -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml
+        run: uv run pytest -n auto -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml
 
       # Fails when any test skipped, so a postgres-marked test cannot silently
       # stop running in this round.

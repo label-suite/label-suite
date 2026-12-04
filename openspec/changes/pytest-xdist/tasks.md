@@ -43,7 +43,7 @@
 
 ## 3. CI 與本機自查同步
 
-- [ ] 3.1 TDD：先改測試：
+- [x] 3.1 TDD：先改測試：
   - `scripts/tests/ci-workflow.test.mjs` C4 的 `backend-sqlite`、`backend-postgres` pytest 正規式，要求帶 `-n auto`；
   - C4 加一個斷言：`backend-redis` 的 pytest 指令沒有 `-n`；
   - `scripts/tests/check.test.mjs` 鎖住的第 11、12 步指令字串加上 `-n auto`，第 13 步不變。
