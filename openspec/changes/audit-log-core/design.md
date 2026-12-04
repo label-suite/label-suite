@@ -59,7 +59,7 @@
 
 ### D6 只新增保護用資料庫觸發器，無條件拒絕（T3）
 
-PostgreSQL：plpgsql 函式 `audit_events_reject_change()` 掛 `BEFORE UPDATE OR DELETE FOR EACH ROW` 與 `BEFORE TRUNCATE FOR EACH STATEMENT`；SQLite：`BEFORE UPDATE`、`BEFORE DELETE` 兩個觸發器 `RAISE(ABORT, ...)`。都以 `op.execute` 寫在 migration（B5 例外 (2)，docstring 說明）。兩邊在 SQLAlchemy 都成為 `IntegrityError`。細節見 system-design §資料模型異動。
+PostgreSQL：plpgsql 函式 `audit_events_reject_change()` 掛 `BEFORE UPDATE OR DELETE FOR EACH ROW` 與 `BEFORE TRUNCATE FOR EACH STATEMENT`；SQLite：四個觸發器——`BEFORE UPDATE`、`BEFORE DELETE` 以 `RAISE(ABORT, ...)` 拒絕；`BEFORE INSERT WHEN NEW.id > 0 AND EXISTS (...)` 拒絕沿用既有正數 id；`AFTER INSERT WHEN NEW.id <= 0` 拒絕非正數 id（BEFORE INSERT 裡省略 id 的新增會看到 `NEW.id = -1`，所以非正數的檢查放在 AFTER）。都以 `op.execute` 寫在 migration（B5 例外 (2)，docstring 說明）。兩邊在 SQLAlchemy 都成為 `IntegrityError`。細節見 system-design §資料模型異動。
 
 - 替代方案：資料庫權限（REVOKE UPDATE）——SQLite 沒有權限系統，兩層不一致，拒絕
 - 替代方案：現在就做可收窄的觸發器——沒有去識別化的呼叫端就先開修改路徑，削弱保護，拒絕；#934 以新 migration 收窄
