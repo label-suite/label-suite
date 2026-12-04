@@ -1,0 +1,179 @@
+"""The audit action registry: which actions may write an audit record, and with what.
+
+Each ``AuditActionSpec`` names one action, the kind of object it changes, whether it is a
+``change`` (``before`` and ``after`` values) or an ``event`` (details only), whether it
+must, may or must not belong to a task, and every field its summary may hold. Each field
+says whether it is personal data (``pii``), with no default, so whoever registers it has
+to decide; the flagged fields are what a later retention job de-identifies.
+
+The list is data only, in the same shape as ``permissions.py`` and
+``notification_events.py``: a new audited action is one reviewed entry in
+``AUDIT_ACTIONS`` and never a change to ``app.core.audit`` (Hard Rule 5). No action is
+registered yet; each caller's change registers its own.
+
+``AuditRegistry`` validates its entries when it is built, so a bad entry fails at import
+time: an empty or over-long ``action`` or ``target_type`` (both are ``varchar(64)``, and
+SQLite does not enforce the length), a duplicate action, a duplicate field, a field whose
+name contains a fragment of ``FORBIDDEN_FIELD_FRAGMENTS`` (credentials, links and
+test-set answers, Hard Rules 6 and 8), or a ``max_length`` outside 1 to 1024. A name
+check only catches the obvious cases; every entry still goes through code review.
+"""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import KW_ONLY, dataclass
+from types import MappingProxyType
+from typing import Literal
+
+__all__ = [
+    "AUDIT_ACTIONS",
+    "AUDIT_REGISTRY",
+    "DEFAULT_FIELD_MAX_LENGTH",
+    "FORBIDDEN_FIELD_FRAGMENTS",
+    "MAX_FIELD_MAX_LENGTH",
+    "MAX_NAME_LENGTH",
+    "AuditActionSpec",
+    "AuditFieldSpec",
+    "AuditKind",
+    "AuditRegistry",
+    "TaskScope",
+]
+
+AuditKind = Literal["change", "event"]
+"""``change`` records the fields whose value changed; ``event`` records details only."""
+
+TaskScope = Literal["required", "forbidden", "optional"]
+"""Whether an entry of the action must, must not or may name a task."""
+
+MAX_NAME_LENGTH = 64
+"""The longest ``action`` and ``target_type``; both columns are ``varchar(64)``."""
+
+DEFAULT_FIELD_MAX_LENGTH = 256
+"""The longest string a field accepts when its spec does not say otherwise."""
+
+MAX_FIELD_MAX_LENGTH = 1024
+"""The largest ``max_length`` a field may declare."""
+
+FORBIDDEN_FIELD_FRAGMENTS: tuple[str, ...] = (
+    "password",
+    "token",
+    "secret",
+    "credential",
+    "link",
+    "url",
+    "cookie",
+    "hash",
+    "answer",
+    "gold",
+    "ground_truth",
+)
+"""Name fragments no summary field may contain, compared case-insensitively."""
+
+
+@dataclass(frozen=True)
+class AuditFieldSpec:
+    """One field an action's summary may hold.
+
+    Attributes:
+        name: The key in ``before``, ``after`` or ``details``.
+        pii: Whether the value is personal data, such as an Email or a name; required.
+            Personal data is stored as given and de-identified after retention.
+        max_length: The longest string accepted anywhere in the value, 1 to 1024.
+        allowed_values: When set, the only strings the field accepts (or ``None``).
+    """
+
+    name: str
+    _: KW_ONLY
+    pii: bool
+    max_length: int = DEFAULT_FIELD_MAX_LENGTH
+    allowed_values: frozenset[str] | None = None
+
+
+@dataclass(frozen=True)
+class AuditActionSpec:
+    """One registered action.
+
+    Attributes:
+        action: The action name, a namespaced verb such as ``user.deactivated``.
+        target_type: The kind of object the action changes, such as ``user``.
+        kind: ``change`` or ``event``.
+        task_scope: Whether an entry must, must not or may name a task.
+        fields: Every field the summary may hold, in the order they are compared.
+    """
+
+    action: str
+    target_type: str
+    kind: AuditKind
+    task_scope: TaskScope
+    fields: tuple[AuditFieldSpec, ...]
+
+
+def _check_name(label: str, value: str, action: str) -> None:
+    if not 1 <= len(value) <= MAX_NAME_LENGTH:
+        raise ValueError(
+            f"audit registry: {label} of action {action!r} must be 1 to"
+            f" {MAX_NAME_LENGTH} characters, got {len(value)}"
+        )
+
+
+def _check_field(action: str, field: AuditFieldSpec, seen: set[str]) -> None:
+    where = f"audit registry: field {field.name!r} of action {action!r}"
+    if field.name in seen:
+        raise ValueError(f"{where}: duplicate field")
+    lowered = field.name.lower()
+    if any(fragment in lowered for fragment in FORBIDDEN_FIELD_FRAGMENTS):
+        raise ValueError(f"{where}: name contains a forbidden fragment")
+    if not 1 <= field.max_length <= MAX_FIELD_MAX_LENGTH:
+        raise ValueError(f"{where}: max_length must be 1 to {MAX_FIELD_MAX_LENGTH}")
+    seen.add(field.name)
+
+
+def _check_action(spec: AuditActionSpec) -> None:
+    if not 1 <= len(spec.action) <= MAX_NAME_LENGTH:
+        raise ValueError(
+            f"audit registry: action name must be 1 to {MAX_NAME_LENGTH} characters,"
+            f" got {len(spec.action)}"
+        )
+    _check_name("target_type", spec.target_type, spec.action)
+    seen: set[str] = set()
+    for field in spec.fields:
+        _check_field(spec.action, field, seen)
+
+
+class AuditRegistry:
+    """A validated, read-only set of audit actions.
+
+    Args:
+        specs: The actions to register.
+
+    Raises:
+        ValueError: An entry breaks a load rule; the message names the action and, for a
+            field rule, the field.
+    """
+
+    def __init__(self, specs: Iterable[AuditActionSpec]) -> None:
+        found: dict[str, AuditActionSpec] = {}
+        for spec in specs:
+            _check_action(spec)
+            if spec.action in found:
+                raise ValueError(f"audit registry: duplicate action {spec.action!r}")
+            found[spec.action] = spec
+        self._specs: Mapping[str, AuditActionSpec] = MappingProxyType(found)
+
+    def get(self, action: str) -> AuditActionSpec | None:
+        """Return the spec of ``action``, or ``None`` when it is not registered."""
+        return self._specs.get(action)
+
+    def pii_fields(self, action: str) -> tuple[str, ...]:
+        """Return the names of ``action``'s fields marked as personal data, in order.
+
+        Raises:
+            KeyError: ``action`` is not registered.
+        """
+        return tuple(field.name for field in self._specs[action].fields if field.pii)
+
+
+AUDIT_ACTIONS: tuple[AuditActionSpec, ...] = ()
+"""Every registered action; each caller's change adds its own entries."""
+
+AUDIT_REGISTRY = AuditRegistry(AUDIT_ACTIONS)
+"""The registry ``AuditRecorder`` uses by default; built, and so validated, at import."""
