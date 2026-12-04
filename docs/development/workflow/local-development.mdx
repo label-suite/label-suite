@@ -228,12 +228,18 @@ docker rm -f label-suite-test-redis
 
 `-n auto` 依機器的 CPU 數開行程；拿掉 `-n auto` 就是單一行程執行，例如只跑一個測試檔時。
 
-PostgreSQL 輪平行執行時，每個行程在 `TEST_DATABASE_URL` 的同一台伺服器上建立自己的資料庫 `<基底>_gw<n>`（上例是 `postgres_gw0`、`postgres_gw1`…），跑完刪除，不碰基底資料庫與其他資料庫。所以帳號需要建庫權限（CREATEDB）；上例的 `postgres` 帳號已具備，沒有權限時該行程的測試全部失敗。
-執行被強制中斷時會留下這些資料庫，下一次執行會先刪掉同名的再重建；要手動清掉，在拋棄式容器還在時執行：
+PostgreSQL 輪平行執行時，每個行程在 `TEST_DATABASE_URL` 的同一台伺服器上建立自己的資料庫 `<基底>_gw<n>`（上例是 `postgres_gw0`、`postgres_gw1`…），建立後在資料庫的註解寫上標記 `label-suite pytest-xdist worker database; safe to drop`，跑完只刪自己這次建立的那一個。所以帳號需要建庫權限（CREATEDB）；上例的 `postgres` 帳號已具備，沒有權限時該行程的測試全部失敗。
+
+測試只刪帶著這個標記的資料庫，不碰基底資料庫與其他資料庫：
+
+- 同名的資料庫已存在、但沒有標記（例如別的專案剛好用了 `postgres_gw0`）時，該行程的測試全部失敗並指出資料庫名，那個資料庫原封不動。改用別的基底資料庫名，或自己確認後再處理它。
+- 有標記的同名資料庫是上次中斷留下的，下一次執行會先刪掉再重建；刪除不帶 `FORCE`，若它正被另一輪測試使用（例如同一台伺服器上同時跑兩輪），該行程的測試全部失敗並說明有別的測試在用它，不會中斷對方的連線。
+
+要手動清掉中斷留下的資料庫，在拋棄式容器還在時執行；它只挑出帶著標記的 `postgres_gw<n>`：
 
 ```bash
 docker exec label-suite-test-pg psql -U postgres -Atc \
-  "SELECT format('DROP DATABASE IF EXISTS %I WITH (FORCE);', datname) FROM pg_database WHERE datname ~ '^postgres_gw[0-9]+$'" \
+  "SELECT format('DROP DATABASE IF EXISTS %I;', datname) FROM pg_database WHERE datname ~ '^postgres_gw[0-9]+$' AND shobj_description(oid, 'pg_database') = 'label-suite pytest-xdist worker database; safe to drop'" \
   | docker exec -i label-suite-test-pg psql -U postgres
 ```
 

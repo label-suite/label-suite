@@ -1,22 +1,40 @@
-"""Per-worker PostgreSQL database names for parallel test runs (pytest-xdist design D4).
+"""Per-worker PostgreSQL databases for parallel test runs (pytest-xdist design D4).
 
 Under ``pytest -n`` every worker gets its own database on the server ``TEST_DATABASE_URL``
 points at, named ``<base database>_<worker id>`` (``postgres`` becomes ``postgres_gw0``).
-The functions here only build and check that name; they touch no database. The checks run
-before ``tests/conftest.py`` creates or drops anything, so a name that could collide, that
-PostgreSQL would silently truncate, or that would need quoting never reaches SQL.
+``worker_database_name`` and ``worker_database_url`` only build and check that name and
+touch no database; the checks run before anything is created or dropped, so a name that
+could collide, that PostgreSQL would silently truncate, or that would need quoting never
+reaches SQL.
+
+``owned_worker_database`` creates the database and drops it again. The name is predictable,
+so a database of that name may belong to someone else or to another run on the same server:
+a database is only ever dropped when it carries ``WORKER_DATABASE_MARKER`` as its comment,
+an existing one only with a plain ``DROP DATABASE`` (never terminating other sessions), and
+at the end only the one this session created.
 """
 
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 
-from sqlalchemy import make_url
+from sqlalchemy import Connection, Engine, make_url, text
+from sqlalchemy.exc import DBAPIError
 
 __all__ = [
     "MAX_IDENTIFIER_BYTES",
+    "WORKER_DATABASE_MARKER",
     "WorkerDatabaseNameError",
+    "owned_worker_database",
     "worker_database_name",
     "worker_database_url",
 ]
+
+WORKER_DATABASE_MARKER = "label-suite pytest-xdist worker database; safe to drop"
+"""The comment that marks a database as a per-worker test database this suite may drop."""
+
+_OBJECT_IN_USE = "55006"
+"""PostgreSQL's SQLSTATE for ``DROP DATABASE`` on a database other sessions are using."""
 
 MAX_IDENTIFIER_BYTES = 63
 """PostgreSQL's identifier limit (``NAMEDATALEN`` minus one); longer names are truncated."""
@@ -90,3 +108,63 @@ def worker_database_url(base_url: str, worker_id: str | None) -> str:
         )
     name = worker_database_name(url.database, worker_id)
     return url.set(database=name).render_as_string(hide_password=False)
+
+
+def _comment_of(connection: Connection, name: str) -> tuple[bool, str | None]:
+    row = connection.execute(
+        text("SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = :name"),
+        {"name": name},
+    ).first()
+    return (False, None) if row is None else (True, row[0])
+
+
+def _drop_marked_leftover(connection: Connection, name: str) -> None:
+    exists, comment = _comment_of(connection, name)
+    if not exists:
+        return
+    if comment != WORKER_DATABASE_MARKER:
+        raise RuntimeError(
+            f"database {name!r} already exists and is not marked as a label-suite per-worker "
+            "test database, so it is left untouched; drop or rename it yourself, or point "
+            "TEST_DATABASE_URL at another database name"
+        )
+    try:
+        connection.execute(text(f'DROP DATABASE "{name}"'))
+    except DBAPIError as error:
+        if getattr(error.orig, "pgcode", None) == _OBJECT_IN_USE:
+            raise RuntimeError(
+                f"per-worker test database {name!r} is in use by another session; another "
+                "test run on the same TEST_DATABASE_URL is probably using it, so it is left "
+                "alone"
+            ) from error
+        raise
+
+
+@contextmanager
+def owned_worker_database(admin: Engine, name: str) -> Iterator[None]:
+    """Create the per-worker database ``name`` for the block and drop it afterwards.
+
+    Args:
+        admin: An AUTOCOMMIT engine on the base database, used only for these statements.
+        name: A name from ``worker_database_name``.
+
+    Side effects:
+        A leftover ``name`` carrying ``WORKER_DATABASE_MARKER`` is dropped first, without
+        ``FORCE``. ``name`` is created and given the marker as its comment. After the block it
+        is dropped ``WITH (FORCE)``, which only ends this run's own leaked connections, since
+        no other run gets past the in-use check above.
+
+    Raises:
+        RuntimeError: ``name`` exists without the marker (it is kept), or it is marked but
+            another session is using it (that session is not touched).
+        DBAPIError: Creating the database failed, for example without ``CREATEDB``.
+    """
+    with admin.connect() as connection:
+        _drop_marked_leftover(connection, name)
+        connection.execute(text(f'CREATE DATABASE "{name}"'))
+        connection.execute(text(f"COMMENT ON DATABASE \"{name}\" IS '{WORKER_DATABASE_MARKER}'"))
+    try:
+        yield
+    finally:
+        with admin.connect() as connection:
+            connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))

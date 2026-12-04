@@ -31,6 +31,7 @@ import logging
 import os
 import secrets
 from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import ExitStack
 from pathlib import Path
 
 import httpx
@@ -39,7 +40,8 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 from pydantic import SecretStr
-from sqlalchemy import Connection, make_url, text
+from sqlalchemy import Connection, make_url
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import DatabaseSettings, Settings
@@ -47,7 +49,7 @@ from app.core.db import create_engine, create_sync_engine
 from app.core.log_config import configure_logging, is_repo_handler
 from app.main import create_api_router, create_app
 from tests.probe import probe_router
-from tests.support.database import worker_database_url
+from tests.support.database import owned_worker_database, worker_database_url
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.mail import CLOSED_PORT_REDIS_URL
 
@@ -130,35 +132,34 @@ def worker_database(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
     """Create this xdist worker's PostgreSQL database for the session and drop it after.
 
     Does nothing on SQLite or without ``-n``. Otherwise it connects to
-    ``BASE_TEST_DATABASE_URL`` with AUTOCOMMIT only to run ``DROP DATABASE IF EXISTS
-    ... WITH (FORCE)`` (a leftover from an interrupted run), ``CREATE DATABASE``, and the
-    same ``DROP`` at the end; the name comes from ``worker_database_url``, which only
+    ``BASE_TEST_DATABASE_URL`` with AUTOCOMMIT and runs ``owned_worker_database``: a
+    leftover is dropped only when it carries this suite's marker comment and no other
+    session uses it, the new database gets the marker, and only the database this session
+    created is dropped at the end. The name comes from ``worker_database_url``, which only
     yields ``<base>_gw<digits>`` names of letters, digits and underscores.
 
     Raises:
-        RuntimeError: The database cannot be dropped or created (for example the account
-            lacks ``CREATEDB``); every test of this worker then errors instead of skipping.
+        RuntimeError: The name is taken by an unmarked database, a marked one is in use by
+            another run, or the database cannot be created (for example the account lacks
+            ``CREATEDB``); every test of this worker then errors instead of skipping.
     """
     if BASE_TEST_DATABASE_URL is None or TEST_DATABASE_URL is None or XDIST_WORKER_ID is None:
         yield
         return
     name = make_url(TEST_DATABASE_URL).database
+    assert name is not None
     settings = _admin_engine_settings(BASE_TEST_DATABASE_URL, tmp_path_factory.mktemp("admin"))
     engine = create_sync_engine(settings).execution_options(isolation_level="AUTOCOMMIT")
-    drop = text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
     try:
-        try:
-            with engine.connect() as connection:
-                connection.execute(drop)
-                connection.execute(text(f'CREATE DATABASE "{name}"'))
-        except Exception as error:
-            raise RuntimeError(
-                f"cannot create the per-worker test database {name!r} for xdist worker "
-                f"{XDIST_WORKER_ID}: {error}; the TEST_DATABASE_URL account needs CREATEDB"
-            ) from error
-        yield
-        with engine.connect() as connection:
-            connection.execute(drop)
+        with ExitStack() as owned:
+            try:
+                owned.enter_context(owned_worker_database(engine, name))
+            except DBAPIError as error:
+                raise RuntimeError(
+                    f"cannot create the per-worker test database {name!r} for xdist worker "
+                    f"{XDIST_WORKER_ID}: {error}; the TEST_DATABASE_URL account needs CREATEDB"
+                ) from error
+            yield
     finally:
         engine.dispose()
 
