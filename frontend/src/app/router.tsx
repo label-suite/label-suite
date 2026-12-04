@@ -4,7 +4,8 @@
  *
  * The sign-in page, the Google callback, the register page, the
  * forgot-password page, the set-password page, the dashboard, the profile
- * settings page and `/` exist
+ * settings page, the user management page (behind the system-admin guard)
+ * and `/` exist
  * in every build and go
  * through the page guards; the two verification-link landing pages and the
  * Google callback exist in every build outside the guards; the signed-in pages
@@ -27,14 +28,16 @@ import {
   RESET_PASSWORD_PATH,
   RESET_REQUEST_PATH,
   RequireAuthRoute,
+  RequireSystemAdminRoute,
   RootRedirect,
   VERIFY_EMAIL_CHANGE_PATH,
   VERIFY_EMAIL_PATH,
 } from "@/features/auth";
 import { WORKSPACE_TAB_SHORTCUT_GROUP } from "@/features/app-shell";
-import { PROFILE_HREF } from "@/lib/route-paths";
+import { PROFILE_HREF, USER_MANAGEMENT_HREF } from "@/lib/route-paths";
 import { ForgotPasswordPage } from "@/pages/account-forgot-password";
 import { ProfilePage } from "@/pages/account-profile";
+import { UserManagementPage } from "@/pages/admin-user-management";
 import { LoginPage } from "@/pages/account-login";
 import { RegisterPage } from "@/pages/account-register";
 import { ResetPasswordPage } from "@/pages/account-reset-password";
@@ -138,6 +141,30 @@ function appRoutes(devShellRoutes: RouteObject[]): RouteObject[] {
                   reportsUnsaved: false,
                 },
               },
+            },
+            {
+              // Only system administrators get past this guard (user-management D11).
+              element: <RequireSystemAdminRoute />,
+              children: [
+                {
+                  path: USER_MANAGEMENT_HREF,
+                  element: <UserManagementPage />,
+                  handle: {
+                    navKey: "systemAdmin",
+                    adminSubKey: "userManagement",
+                    // 07-01 S08: the page names the role itself, over any task role.
+                    roleIndicator: "systemAdmin",
+                    // The list parameters are its view state; it has no unsaved work.
+                    workspaceTab: {
+                      kind: "userManagement",
+                      title: "workspaceTabs.pageName.userManagement",
+                      iconNavKey: "systemAdmin",
+                      identity: "viewState",
+                      reportsUnsaved: false,
+                    },
+                  },
+                },
+              ],
             },
             ...devShellRoutes,
           ],

@@ -27,4 +27,13 @@ describe("toast store", () => {
 
     expect(getToastSnapshot()).toBeNull();
   });
+
+  it("keeps an optional supporting line with the notice", () => {
+    showToast({ variant: "error", message: "Email already exists", description: "a@example.com" });
+
+    expect(getToastSnapshot()).toMatchObject({
+      message: "Email already exists",
+      description: "a@example.com",
+    });
+  });
 });

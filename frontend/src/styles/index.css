@@ -61,6 +61,37 @@
 }
 
 /*
+ * The Sheet's entrance (design/system sheet.md §適用狀態 進出場): the panel
+ * slides in from its edge on --dur-normal with --ease-standard. Sheet applies
+ * it only under motion-safe, so with less motion the panel just appears.
+ */
+@keyframes sheet-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes sheet-in-bottom {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@utility animate-sheet-in-right {
+  animation: sheet-in-right var(--dur-normal) var(--ease-standard);
+}
+
+@utility animate-sheet-in-bottom {
+  animation: sheet-in-bottom var(--dur-normal) var(--ease-standard);
+}
+
+/*
  * Stop spinners and the shimmer sweep for users who ask for less motion; the
  * status text and the still gradient stay (F9).
  */

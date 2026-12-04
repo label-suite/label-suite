@@ -2,7 +2,7 @@
  * The single entry point to day.js (frontend-agent-rules F10, design D12).
  *
  * Server instants are shown in the viewer's device time zone; no time zone is
- * hard-coded here. Business-page formats are out of scope for this change.
+ * hard-coded here.
  */
 import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone";
@@ -33,4 +33,37 @@ export function formatDevCheckTime(value: string, timeZone?: string): string {
   const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const local = dayjs.utc(value).tz(zone);
   return `${local.format("YYYY-MM-DD HH:mm:ss")}（${formatOffset(local.utcOffset())}）`;
+}
+
+/** The time zone the device reports. */
+function deviceZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+/**
+ * Formats an ISO 8601 UTC instant as the calendar date `YYYY-MM-DD` in the
+ * device's time zone (user-management: the account's creation date).
+ *
+ * @param value An ISO 8601 UTC instant.
+ * @param timeZone An IANA time zone; defaults to the zone the device reports.
+ */
+export function formatLocalDate(value: string, timeZone?: string): string {
+  return dayjs
+    .utc(value)
+    .tz(timeZone ?? deviceZone())
+    .format("YYYY-MM-DD");
+}
+
+/**
+ * Formats an ISO 8601 UTC instant as `YYYY-MM-DD HH:mm` in the device's time
+ * zone (user-management: when a recorded change happened, spec 06-01-S57).
+ *
+ * @param value An ISO 8601 UTC instant.
+ * @param timeZone An IANA time zone; defaults to the zone the device reports.
+ */
+export function formatLocalDateTime(value: string, timeZone?: string): string {
+  return dayjs
+    .utc(value)
+    .tz(timeZone ?? deviceZone())
+    .format("YYYY-MM-DD HH:mm");
 }

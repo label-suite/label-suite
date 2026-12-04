@@ -20,7 +20,12 @@
     "toast": "Toast",
     "states": "Skeleton · Empty",
     "blocked": "無權限與找不到",
-    "tokens": "Token 對照"
+    "tokens": "Token 對照",
+    "sheet": "Sheet",
+    "content-tabs": "Content Tabs",
+    "list-toolbar": "List Toolbar",
+    "data-table": "Data Table",
+    "pagination": "Pagination"
   },
   "count": {
     "variants": "variant × {{n}}",
@@ -97,12 +102,14 @@
       "info": "提示訊息",
       "warning": "請留意",
       "error": "發生錯誤"
-    }
+    },
+    "description": "補充說明在這一行"
   },
   "states": {
     "meta": "四種畫面狀態的共用元件",
     "emptyTitle": "還沒有資料",
-    "emptyDescription": "說明為什麼是空的，以及下一步"
+    "emptyDescription": "說明為什麼是空的，以及下一步",
+    "emptyCompact": "沒有資料時的一行說明"
   },
   "blocked": {
     "notFound": {
@@ -117,5 +124,51 @@
   },
   "tokens": {
     "meta": "shadcn/ui 變數 ← prototype tokens.css"
+  },
+  "sheet": {
+    "close": "關閉",
+    "title": "面板標題",
+    "description": "副標題",
+    "body": "內容區，可捲動。焦點鎖在面板內，Esc 或點遮罩關閉。"
+  },
+  "contentTabs": {
+    "meta": "以連結切換頁面；目前分頁標 aria-selected",
+    "label": "範例分頁",
+    "first": "第一個分頁",
+    "second": "第二個分頁"
+  },
+  "listToolbar": {
+    "meta": "手機直向堆疊；768px 起同一列、動作靠右",
+    "search": "搜尋範例",
+    "placeholder": "搜尋名稱…",
+    "select": "篩選範例",
+    "all": "全部",
+    "option": "選項一",
+    "action": "新增"
+  },
+  "dataTable": {
+    "meta": "儲存格不換行，外層可橫向捲動並可用鍵盤聚焦",
+    "label": "範例表格",
+    "name": "名稱",
+    "email": "電子郵件",
+    "rows": {
+      "a": {
+        "name": "王小明",
+        "email": "ming@example.com"
+      },
+      "b": {
+        "name": "Mei Lin",
+        "email": "mei.lin@example.com"
+      }
+    }
+  },
+  "pagination": {
+    "meta": "最多五個頁碼，其餘以省略號表示",
+    "label": "範例分頁器",
+    "info": "共 140 筆 · 第 {{page}} / {{pageCount}} 頁",
+    "pageSize": "每頁顯示",
+    "option": "{{size}} 筆/頁",
+    "previous": "上一頁",
+    "next": "下一頁"
   }
 }

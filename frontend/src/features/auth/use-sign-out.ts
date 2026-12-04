@@ -42,3 +42,17 @@ export function useSignOut(): SignOut {
 
   return { signOut, signingOut: isPending };
 }
+
+/**
+ * Forgets this browser's session without asking the backend, for when the
+ * backend has already cleared the cookies (user-management design D6: an
+ * admin who changed their own Email or disabled themselves). Every cached
+ * query is dropped and the guard sends the page to sign-in, replacing the
+ * history entry, with no sentence.
+ */
+export function useForgetSession(): () => void {
+  const queryClient = useQueryClient();
+  return useCallback(() => {
+    markSignedOut(queryClient);
+  }, [queryClient]);
+}

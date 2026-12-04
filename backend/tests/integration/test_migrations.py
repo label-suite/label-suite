@@ -407,11 +407,11 @@ def test_the_avatar_reclaim_revision_sits_on_the_email_change_revision() -> None
     assert revision.down_revision == EMAIL_CHANGE_REVISION
 
 
-def test_the_audit_revision_sits_on_the_orphan_scan_revision_and_is_the_only_head() -> None:
-    script = _script()
+def test_the_audit_revision_sits_on_the_orphan_scan_revision() -> None:
+    revision = _script().get_revision(AUDIT_REVISION)
 
-    assert script.get_heads() == [AUDIT_REVISION]
-    assert script.get_revision(AUDIT_REVISION).down_revision == AVATAR_ORPHAN_SCAN_REVISION
+    assert revision is not None
+    assert revision.down_revision == AVATAR_ORPHAN_SCAN_REVISION
 
 
 async def test_avatar_reclaim_revision_up_down_up_is_reversible(

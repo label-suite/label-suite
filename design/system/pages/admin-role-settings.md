@@ -21,7 +21,7 @@
 
 | 狀態 | 怎麼走到 | 用到的元件 |
 | :--- | :--- | :--- |
-| `#modal-audit-log` | 點「操作紀錄」鈕（`#auditLogBtn`），`openAuditDrawer()` 從右側滑出抽屜 | `.audit-drawer`（`shared/audit-drawer.css:4`–`:30`，見下）、[Modal](../components/modal.md) 的 `.modal-close`（`shared/audit-drawer.js:43`）、[Empty State](../components/empty-state.md)（`empty-state-compact`，`shared/audit-drawer.js:51`） |
+| `#modal-audit-log` | 點「操作紀錄」鈕（`#auditLogBtn`），`openAuditDrawer()` 從右側滑出抽屜 | [Sheet](../components/sheet.md)（`.audit-drawer`，`shared/audit-drawer.css:4`–`:30`，見下）、[Modal](../components/modal.md) 的 `.modal-close`（`shared/audit-drawer.js:43`）、[Empty State](../components/empty-state.md)（`empty-state-compact`，`shared/audit-drawer.js:51`） |
 | `#modal-dirty` | 編輯中改任一格後按「取消」或切走（`:1318`） | [Modal](../components/modal.md)（`#dirtyModal`，`:858`，`role="dialog"`／`aria-modal`）、[Button](../components/button.md)（`.btn-danger`，`:872`） |
 | `#state-stored-invalid` | `localStorage` 的 `labelsuite.roleSettings.matrix` 不合法時重新整理（`#storedInvalidBanner`，`:306`） | [Alert Banner](../components/alert-banner.md) |
 

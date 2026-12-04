@@ -6,6 +6,189 @@
  * OpenAPI spec version: 0.0.0
  */
 /**
+ * Who made a change.
+ *
+ * Attributes:
+ *     id: The actor's account ID.
+ *     name: The actor's current name; an anonymised actor shows the anonymised name.
+ */
+export interface AccountChangeActorData {
+  id: string;
+  name: string;
+}
+
+export type AccountChangeDataAction = typeof AccountChangeDataAction[keyof typeof AccountChangeDataAction];
+
+
+export const AccountChangeDataAction = {
+  created: 'created',
+  updated: 'updated',
+  deactivated: 'deactivated',
+  activated: 'activated',
+  roleChanged: 'roleChanged',
+  setupMailResent: 'setupMailResent',
+} as const;
+
+export type AccountChangeFieldDataField = typeof AccountChangeFieldDataField[keyof typeof AccountChangeFieldDataField];
+
+
+export const AccountChangeFieldDataField = {
+  name: 'name',
+  email: 'email',
+  role: 'role',
+  status: 'status',
+} as const;
+
+/**
+ * One field a change touched.
+ *
+ * Attributes:
+ *     field: Which field.
+ *     before: The value before the change; ``None`` for a new account.
+ *     after: The value after the change.
+ */
+export interface AccountChangeFieldData {
+  after: string | null;
+  before: string | null;
+  field: AccountChangeFieldDataField;
+}
+
+/**
+ * One recorded change of an account; never its request ID, actor role or details.
+ *
+ * Attributes:
+ *     id: The record ID, a database ``bigint`` sent as a string.
+ *     occurred_at: When the change happened (UTC).
+ *     action: The kind of change.
+ *     actor: Who made it; ``None`` is kept for future system events.
+ *     changes: The fields it changed; empty for a resent set-password mail.
+ */
+export interface AccountChangeData {
+  action: AccountChangeDataAction;
+  actor: AccountChangeActorData | null;
+  changes: AccountChangeFieldData[];
+  id: string;
+  occurredAt: string;
+}
+
+export interface AccountChangeDataPage {
+  /** Whether another page follows: ``offset + limit < total``. */
+  readonly hasMore: boolean;
+  items: AccountChangeData[];
+  /** @minimum 1 */
+  limit: number;
+  /** ``offset + limit`` when ``has_more``, otherwise ``None``. */
+  readonly nextOffset: number | null;
+  /** @minimum 0 */
+  offset: number;
+  /** @minimum 0 */
+  total: number;
+  /** ``ceil(total / limit)``; ``0`` when ``total`` is ``0``. */
+  readonly totalPages: number;
+}
+
+export interface AccountChangeDataPageResponse {
+  code: string;
+  data: AccountChangeDataPage;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type AccountStatusUpdateRequestStatus = typeof AccountStatusUpdateRequestStatus[keyof typeof AccountStatusUpdateRequestStatus];
+
+
+export const AccountStatusUpdateRequestStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+/**
+ * Deactivating or activating an account.
+ *
+ * Attributes:
+ *     status: The status the account should have.
+ */
+export interface AccountStatusUpdateRequest {
+  status: AccountStatusUpdateRequestStatus;
+}
+
+export type CreatedUserDataSetupMail = typeof CreatedUserDataSetupMail[keyof typeof CreatedUserDataSetupMail];
+
+
+export const CreatedUserDataSetupMail = {
+  sent: 'sent',
+  not_configured: 'not_configured',
+} as const;
+
+export type ManagedUserDataRole = typeof ManagedUserDataRole[keyof typeof ManagedUserDataRole];
+
+
+export const ManagedUserDataRole = {
+  user: 'user',
+  super_admin: 'super_admin',
+} as const;
+
+export type ManagedUserDataStatus = typeof ManagedUserDataStatus[keyof typeof ManagedUserDataStatus];
+
+
+export const ManagedUserDataStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+/**
+ * One account as a system administrator sees it on the user management page.
+ *
+ * Attributes:
+ *     id: The account ID.
+ *     name: The display name, 1 to 100 characters.
+ *     email: The full, normalised Email.
+ *     role: The system role.
+ *     status: ``active`` or ``inactive``.
+ *     created_at: When the account was created (UTC).
+ *     is_seeder: Whether this is the Seeder admin, who cannot be deactivated or demoted.
+ *     password_setup_pending: No local password and no Google link: the account is
+ *         still waiting for a set-password link.
+ *     setup_mail_unsent: Waiting for a link, active, and this deployment has no mail
+ *         service, so no set-password mail went out.
+ */
+export interface ManagedUserData {
+  createdAt: string;
+  email: string;
+  id: string;
+  isSeeder: boolean;
+  name: string;
+  passwordSetupPending: boolean;
+  role: ManagedUserDataRole;
+  setupMailUnsent: boolean;
+  status: ManagedUserDataStatus;
+}
+
+/**
+ * A new account and what became of its set-password mail; never the link.
+ *
+ * Attributes:
+ *     user: The new account: active and waiting for a password.
+ *     setup_mail: ``sent``, or ``not_configured`` when this deployment has no mail
+ *         service and the link went to the server's log.
+ */
+export interface CreatedUserData {
+  setupMail: CreatedUserDataSetupMail;
+  user: ManagedUserData;
+}
+
+export interface CreatedUserDataResponse {
+  code: string;
+  data: CreatedUserData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
  * Asking to change the caller's Email to ``new_email``.
  *
  * No account identifier is a field, so sending one fails with ``extra_forbidden``.
@@ -225,6 +408,40 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface ManagedUserDataPage {
+  /** Whether another page follows: ``offset + limit < total``. */
+  readonly hasMore: boolean;
+  items: ManagedUserData[];
+  /** @minimum 1 */
+  limit: number;
+  /** ``offset + limit`` when ``has_more``, otherwise ``None``. */
+  readonly nextOffset: number | null;
+  /** @minimum 0 */
+  offset: number;
+  /** @minimum 0 */
+  total: number;
+  /** ``ceil(total / limit)``; ``0`` when ``total`` is ``0``. */
+  readonly totalPages: number;
+}
+
+export interface ManagedUserDataPageResponse {
+  code: string;
+  data: ManagedUserDataPage;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export interface ManagedUserDataResponse {
+  code: string;
+  data: ManagedUserData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
 /**
  * The event keys; stored in ``account_notification_preference.event_key``.
  */
@@ -418,6 +635,39 @@ export interface PasswordResetRequest {
      */
   email: string;
 }
+
+export type PasswordSetupMailDataSetupMail = typeof PasswordSetupMailDataSetupMail[keyof typeof PasswordSetupMailDataSetupMail];
+
+
+export const PasswordSetupMailDataSetupMail = {
+  sent: 'sent',
+  not_configured: 'not_configured',
+} as const;
+
+/**
+ * What became of a resent set-password mail; never the link.
+ *
+ * Attributes:
+ *     setup_mail: ``sent``, or ``not_configured`` when the new link went to the
+ *         server's log.
+ */
+export interface PasswordSetupMailData {
+  setupMail: PasswordSetupMailDataSetupMail;
+}
+
+export interface PasswordSetupMailDataResponse {
+  code: string;
+  data: PasswordSetupMailData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * Resending a set-password mail: always the empty object ``{}``.
+ */
+export interface PasswordSetupMailRequest { [key: string]: never }
 
 /**
  * Changing the caller's password, or setting a first one.
@@ -642,6 +892,94 @@ export interface SessionDataResponse {
   traceId: string;
 }
 
+/**
+ * The account after an edit or a status change.
+ *
+ * Attributes:
+ *     user: The account as saved.
+ *     this_device_signed_out: The caller changed their own Email or deactivated
+ *         themselves: this device's sign-in cookies were cleared with the response.
+ */
+export interface UpdatedUserData {
+  thisDeviceSignedOut: boolean;
+  user: ManagedUserData;
+}
+
+export interface UpdatedUserDataResponse {
+  code: string;
+  data: UpdatedUserData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type UserCreateRequestRole = typeof UserCreateRequestRole[keyof typeof UserCreateRequestRole];
+
+
+export const UserCreateRequestRole = {
+  user: 'user',
+  super_admin: 'super_admin',
+} as const;
+
+/**
+ * The new-account form: all three fields are required; there is no default role.
+ *
+ * The account status (always active), a password, the Seeder flag and any other field
+ * fail with ``extra_forbidden``.
+ *
+ * Attributes:
+ *     name: ``DisplayName``: 1 to 100 characters once trimmed; stored trimmed.
+ *     email: ``NormalizedEmail``: stored and returned normalised.
+ *     role: The system role.
+ */
+export interface UserCreateRequest {
+  /**
+     * @minLength 1
+     * @maxLength 320
+     */
+  email: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  role: UserCreateRequestRole;
+}
+
+export type UserUpdateRequestRole = typeof UserUpdateRequestRole[keyof typeof UserUpdateRequestRole];
+
+
+export const UserUpdateRequestRole = {
+  user: 'user',
+  super_admin: 'super_admin',
+} as const;
+
+/**
+ * The edit form: all three fields are always sent.
+ *
+ * The account status, the Seeder flag and any other field fail with
+ * ``extra_forbidden``: status has its own operation and the Seeder flag none.
+ *
+ * Attributes:
+ *     name: ``DisplayName``: 1 to 100 characters once trimmed; stored trimmed.
+ *     email: ``NormalizedEmail``: stored normalised; the same Email as now is no change.
+ *     role: The system role.
+ */
+export interface UserUpdateRequest {
+  /**
+     * @minLength 1
+     * @maxLength 320
+     */
+  email: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  role: UserUpdateRequestRole;
+}
+
 export type GetCurrentProfileHeaders = {
   /** Account that opened the profile form. */
   'X-Expected-Account-Id'?: string;
@@ -687,5 +1025,55 @@ export type UpdateCurrentProfileAvatarBody = {
      * @maxLength 100
      */
   name: string;
+};
+
+export type ListUsersParams = {
+  /** Part of the name or the Email. */
+  q?: string | null;
+  /** Keep one system role. */
+  role?: ListUsersRole;
+  /** Keep one status. */
+  status?: ListUsersStatus;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * Matches to skip.
+   * @minimum 0
+   */
+  offset?: number;
+};
+
+export type ListUsersRole = typeof ListUsersRole[keyof typeof ListUsersRole] | null;
+
+
+export const ListUsersRole = {
+  user: 'user',
+  super_admin: 'super_admin',
+} as const;
+
+export type ListUsersStatus = typeof ListUsersStatus[keyof typeof ListUsersStatus] | null;
+
+
+export const ListUsersStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export type ListAccountChangesParams = {
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * Records to skip.
+   * @minimum 0
+   */
+  offset?: number;
 };
 

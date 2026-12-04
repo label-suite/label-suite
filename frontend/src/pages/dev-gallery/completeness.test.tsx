@@ -16,6 +16,7 @@ import { alertVariantValues } from "@/components/ui/alert";
 import { badgeVariantValues } from "@/components/ui/badge";
 import { buttonSizeValues, buttonVariantValues } from "@/components/ui/button";
 import { separatorOrientationValues } from "@/components/ui/separator";
+import { sheetSideValues } from "@/components/ui/sheet";
 import { skeletonAnimationValues } from "@/components/ui/skeleton";
 import { toastVariantValues } from "@/components/ui/toast";
 
@@ -24,11 +25,15 @@ import {
   blockedSampleValues,
   buttonStateValues,
   cardPartValues,
+  contentTabsSampleValues,
+  dataTableSampleValues,
   dialogSampleValues,
   emptySampleValues,
   inputStateValues,
   labelSampleValues,
+  listToolbarSampleValues,
   metricSampleValues,
+  paginationSampleValues,
   popoverSampleValues,
   switchStateValues,
   variantCatalog,
@@ -46,6 +51,11 @@ const PRIMITIVE_SECTIONS: Record<string, string> = {
   "badge.tsx": "badge",
   "alert.tsx": "alert",
   "card.tsx": "card",
+  "content-tabs.tsx": "content-tabs",
+  "data-table.tsx": "data-table",
+  "list-toolbar.tsx": "list-toolbar",
+  "pagination.tsx": "pagination",
+  "sheet.tsx": "sheet",
   "metric.tsx": "metric",
   "separator.tsx": "separator",
   "dialog.tsx": "dialog",
@@ -95,6 +105,11 @@ const DECLARED: Declared[] = [
   { component: "dialog", axis: "sample", values: dialogSampleValues },
   { component: "popover", axis: "sample", values: popoverSampleValues },
   { component: "toast", axis: "variant", values: toastVariantValues },
+  { component: "sheet", axis: "side", values: sheetSideValues },
+  { component: "content-tabs", axis: "sample", values: contentTabsSampleValues },
+  { component: "list-toolbar", axis: "sample", values: listToolbarSampleValues },
+  { component: "data-table", axis: "sample", values: dataTableSampleValues },
+  { component: "pagination", axis: "sample", values: paginationSampleValues },
   { component: "skeleton", axis: "animation", values: skeletonAnimationValues },
   { component: "empty", axis: "sample", values: emptySampleValues },
   { component: "blocked-screen", axis: "kind", values: blockedSampleValues },
@@ -148,6 +163,11 @@ describe("variant catalog (layer 1)", () => {
     ["dialog sample", variantCatalog.dialog.sample, dialogSampleValues],
     ["popover sample", variantCatalog.popover.sample, popoverSampleValues],
     ["toast variant", variantCatalog.toast.variant, toastVariantValues],
+    ["sheet side", variantCatalog.sheet.side, sheetSideValues],
+    ["content-tabs sample", variantCatalog.contentTabs.sample, contentTabsSampleValues],
+    ["list-toolbar sample", variantCatalog.listToolbar.sample, listToolbarSampleValues],
+    ["data-table sample", variantCatalog.dataTable.sample, dataTableSampleValues],
+    ["pagination sample", variantCatalog.pagination.sample, paginationSampleValues],
     ["skeleton animation", variantCatalog.skeleton.animation, skeletonAnimationValues],
     ["empty sample", variantCatalog.empty.sample, emptySampleValues],
   ] as const)("has exactly the declared %s values", (_label, demos, values) => {
@@ -229,7 +249,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     renderGallery();
 
     const counts = {
-      Button: "variant × 6 · size × 3 · 狀態 × 2",
+      Button: "variant × 10 · size × 4 · 狀態 × 2",
       Input: "狀態 × 3",
       Badge: "variant × 6",
       Alert: "variant × 4",
@@ -243,7 +263,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     }
   });
 
-  it("names each of the fifteen sections with an h2, in order", () => {
+  it("names each of the twenty sections with an h2, in order", () => {
     renderGallery();
 
     const titles = [
@@ -260,6 +280,11 @@ describe("DevGalleryPage completeness (layer 2)", () => {
       "Popover",
       "Toast",
       "Skeleton · Empty",
+      "Sheet",
+      "Content Tabs",
+      "List Toolbar",
+      "Data Table",
+      "Pagination",
       "無權限與找不到",
       "Token 對照",
     ];
@@ -364,5 +389,31 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     expect(screen.getByLabelText("停用")).toBeDisabled();
     expect(screen.getByLabelText("停用")).toHaveValue("不能編輯");
     expect(screen.getByLabelText("預設")).toHaveAttribute("placeholder", "輸入文字");
+  });
+
+  it("opens a sample sheet from each side, and Esc gives focus back", async () => {
+    const user = userEvent.setup();
+    renderGallery();
+    const section = screen.getByRole("region", { name: "Sheet" });
+
+    for (const side of sheetSideValues) {
+      const item = section.querySelector<HTMLElement>(itemSelector("sheet", "side", side));
+      expect(item).not.toBeNull();
+      if (item === null) continue;
+      const open = within(item).getByRole("button", { name: side });
+      await user.click(open);
+      expect(screen.getByRole("dialog", { name: "面板標題" })).toHaveAttribute("data-side", side);
+      await user.keyboard("{Escape}");
+      expect(open).toHaveFocus();
+    }
+  });
+
+  it("shows the list primitives as one working sample each", () => {
+    renderGallery();
+
+    expect(screen.getByRole("tablist", { name: "範例分頁" })).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "搜尋範例" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "範例表格" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "範例分頁器" })).toBeInTheDocument();
   });
 });

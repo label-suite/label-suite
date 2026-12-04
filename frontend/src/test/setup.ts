@@ -30,6 +30,15 @@ if (hasDom) {
   // jsdom has no layout and reports window.scrollTo as not implemented; the
   // shell restores the tab's scroll position with it (workspace-tabs design D7).
   window.scrollTo = () => undefined;
+  // jsdom has no pointer capture; Radix Toast's swipe handling calls these on
+  // pointer events, and a missing method surfaces as an unhandled error.
+  if (!("hasPointerCapture" in Element.prototype)) {
+    Object.assign(Element.prototype, {
+      hasPointerCapture: () => false,
+      setPointerCapture: () => undefined,
+      releasePointerCapture: () => undefined,
+    });
+  }
 }
 
 beforeAll(() => {

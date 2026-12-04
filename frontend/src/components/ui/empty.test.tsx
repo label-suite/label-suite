@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { Layers } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
-import { Empty } from "./empty";
+import { Empty, EmptyCompact } from "./empty";
 
 describe("Empty", () => {
   it("shows its title and description", () => {
@@ -45,5 +45,17 @@ describe("Empty", () => {
 
     expect(panel).toHaveClass("bg-surface-subtle");
     expect(panel).not.toHaveClass("bg-control-disabled");
+  });
+});
+
+describe("EmptyCompact", () => {
+  it("is a description-only notice in a dashed box, with no icon or title (empty-state.md .empty-state-compact)", () => {
+    const { container } = render(<EmptyCompact>尚無異動紀錄</EmptyCompact>);
+
+    const box = screen.getByText("尚無異動紀錄");
+    expect(box).toHaveAttribute("data-variant", "compact");
+    expect(box).toHaveClass("border-dashed", "text-muted-foreground");
+    expect(container.querySelector("svg")).toBeNull();
+    expect(screen.queryByRole("heading")).toBeNull();
   });
 });

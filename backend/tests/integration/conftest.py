@@ -3,7 +3,8 @@
 ``account_db`` is a session on the same migrated test database the ``client`` app
 uses (both are keyed on ``tmp_path``). PostgreSQL runs share one database, so the
 eight account tables and the avatar orphan scan cursor, which has no foreign key to
-cascade from, are emptied before and after each test. ``matrix_db`` rewrites
+cascade from, are emptied before and after each test; emptying ``users`` lifts the
+Seeder protection triggers for that one delete. ``matrix_db`` rewrites
 the role permission matrix to the admin-group migration's initial cells and
 version before and after each test that writes it. ``reset_audit_schema`` empties the
 append-only ``audit_events`` the only way it can be emptied: by stepping its revision
@@ -16,8 +17,8 @@ from typing import cast
 
 import pytest
 from alembic.script import ScriptDirectory
-from sqlalchemy import delete, insert
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy import delete, insert, text
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.modules.account.models import (
     AccountEmailChangeRequest,
@@ -45,11 +46,36 @@ async def clear_accounts(engine: AsyncEngine) -> None:
         AccountRegistrationRequest,
         AccountRefreshToken,
         AccountSession,
-        User,
     )
     async with engine.begin() as conn:
         for model in models:
             await conn.execute(delete(model))
+        await _delete_users(conn)
+
+
+async def _delete_users(conn: AsyncConnection) -> None:
+    """Delete every ``users`` row, the Seeder row included, inside the caller's transaction.
+
+    The Seeder protection triggers refuse to delete the Seeder row, by design. Test
+    cleanup is the one place that must, so it lifts the triggers on ``users`` for this
+    delete only and puts them back before the transaction commits; a failure rolls the
+    whole step back, triggers included. PostgreSQL disables and re-enables them; SQLite
+    has no switch, so its triggers are dropped and recreated from their stored DDL.
+    """
+    if conn.dialect.name == "postgresql":
+        await conn.execute(text("ALTER TABLE users DISABLE TRIGGER USER"))
+        await conn.execute(delete(User))
+        await conn.execute(text("ALTER TABLE users ENABLE TRIGGER USER"))
+        return
+    stored = text(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'users'"
+    )
+    triggers = (await conn.execute(stored)).all()
+    for name, _ in triggers:
+        await conn.execute(text(f'DROP TRIGGER "{name}"'))
+    await conn.execute(delete(User))
+    for _, ddl in triggers:
+        await conn.execute(text(ddl))
 
 
 CLOSED_LOCAL_PORT = 29871
@@ -63,7 +89,8 @@ five digits keep a check that the port number never leaks meaningful.
 
 
 AUDIT_PRIOR_REVISION = "01a3ae43a139"
-"""The revision right below the audit log; stepping down to it drops only ``audit_events``."""
+"""The revision right below the audit log; stepping down to it drops ``audit_events`` and
+the Seeder protection triggers above it, and no account table."""
 
 
 async def reset_audit_schema(engine: AsyncEngine) -> None:

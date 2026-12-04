@@ -18,12 +18,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Empty } from "@/components/ui/empty";
+import { Empty, EmptyCompact } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 
 import { BlockedSection } from "./blocked-section";
 import { GalleryNav } from "./gallery-nav";
 import { GallerySection } from "./gallery-section";
+import { ListPrimitiveSections } from "./list-sections";
 import { PopoverSection, ToastSection } from "./overlay-sections";
 import {
   DialogSection,
@@ -276,7 +277,12 @@ export function DevGalleryPage() {
               title={t("states.emptyTitle")}
               description={t("states.emptyDescription")}
             />
+            <EmptyCompact data-gallery-item={galleryItem("empty", "sample", "compact")}>
+              {t("states.emptyCompact")}
+            </EmptyCompact>
           </GallerySection>
+
+          <ListPrimitiveSections />
 
           <BlockedSection />
 

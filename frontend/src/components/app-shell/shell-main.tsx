@@ -75,6 +75,7 @@ export function ShellMain(props: ShellMainProps) {
             key={props.notice.key}
             variant={props.notice.variant}
             message={props.notice.message}
+            description={props.notice.description}
             onOpenChange={(open) => {
               if (!open) props.onNoticeDismiss();
             }}

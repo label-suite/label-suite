@@ -25,6 +25,9 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccountChangeDataPageResponse,
+  AccountStatusUpdateRequest,
+  CreatedUserDataResponse,
   EmailChangeRequest,
   EmailChangeResendRequest,
   EmailChangeVerificationRequest,
@@ -36,8 +39,12 @@ import type {
   GoogleLinkRequest,
   GoogleSessionRequest,
   HealthDataResponse,
+  ListAccountChangesParams,
+  ListUsersParams,
   LoginOptionsDataResponse,
   LoginRequest,
+  ManagedUserDataPageResponse,
+  ManagedUserDataResponse,
   NotificationPreferencesDataResponse,
   NotificationPreferencesUpdateRequest,
   PasswordLinkCheckDataResponse,
@@ -46,6 +53,8 @@ import type {
   PasswordLinkRedemptionRequest,
   PasswordResetAcceptedDataResponse,
   PasswordResetRequest,
+  PasswordSetupMailDataResponse,
+  PasswordSetupMailRequest,
   PasswordUpdateRequest,
   PendingEmailChangeDataResponse,
   ProfileDataResponse,
@@ -57,7 +66,10 @@ import type {
   SessionDataResponse,
   UpdateCurrentProfileAvatarBody,
   UpdateCurrentProfileAvatarHeaders,
-  UpdateCurrentProfileHeaders
+  UpdateCurrentProfileHeaders,
+  UpdatedUserDataResponse,
+  UserCreateRequest,
+  UserUpdateRequest
 } from './label-suite.schemas.ts';
 
 import { apiFetch } from '../mutator.ts';
@@ -2125,5 +2137,660 @@ export const useCreateSession = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getCreateSessionMutationOptions(options), queryClient);
+    }
+
+/**
+ * List every account of the platform, newest first.
+ *
+ * The keyword matches part of the name or the Email, ignoring case; percent signs,
+ * underscores and backslashes are plain characters.
+ * @summary List Users
+ */
+export const listUsers = (
+    params?: ListUsersParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ManagedUserDataPageResponse>(
+      {url: `/api/v1/users`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getListUsersQueryKey = (params?: ListUsersParams,) => {
+    return [
+    `/api/v1/users`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListUsersQueryOptions = <TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<ErrorResponse>>(params?: ListUsersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListUsersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listUsers>>> = ({ signal }) => listUsers(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListUsersQueryResult = NonNullable<Awaited<ReturnType<typeof listUsers>>>
+export type ListUsersQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * List every account of the platform, newest first.
+ *
+ * The keyword matches part of the name or the Email, ignoring case; percent signs,
+ * underscores and backslashes are plain characters.
+ * @summary List Users
+ */
+export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<ErrorResponse>>(
+ params: undefined |  ListUsersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listUsers>>,
+          TError,
+          Awaited<ReturnType<typeof listUsers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List every account of the platform, newest first.
+ *
+ * The keyword matches part of the name or the Email, ignoring case; percent signs,
+ * underscores and backslashes are plain characters.
+ * @summary List Users
+ */
+export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListUsersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listUsers>>,
+          TError,
+          Awaited<ReturnType<typeof listUsers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List every account of the platform, newest first.
+ *
+ * The keyword matches part of the name or the Email, ignoring case; percent signs,
+ * underscores and backslashes are plain characters.
+ * @summary List Users
+ */
+export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListUsersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List every account of the platform, newest first.
+ *
+ * The keyword matches part of the name or the Email, ignoring case; percent signs,
+ * underscores and backslashes are plain characters.
+ * @summary List Users
+ */
+export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListUsersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListUsersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Create an active account and send its set-password mail.
+ *
+ * The mail is sent before anything is saved: when it cannot go out, no account is
+ * created. Without a mail service the account is created and the link goes to the
+ * server's log. The link is never in the response. May take up to about 10 seconds.
+ * @summary Create User
+ */
+export const createUser = (
+    userCreateRequest: BodyType<UserCreateRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<CreatedUserDataResponse>(
+      {url: `/api/v1/users`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: userCreateRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateUserMutationKey = () => ['createUser'] as const;
+
+export const getCreateUserMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,CreateUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,CreateUserMutationVariables, TContext> => {
+
+const mutationKey = getCreateUserMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createUser>>, CreateUserMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createUser(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateUserMutationResult = NonNullable<Awaited<ReturnType<typeof createUser>>>
+    export type CreateUserMutationBody = BodyType<UserCreateRequest>
+    export type CreateUserMutationError = ErrorType<ErrorResponse>
+    export type CreateUserMutationVariables = {data: BodyType<UserCreateRequest>}
+
+    /**
+ * Create an active account and send its set-password mail.
+ *
+ * The mail is sent before anything is saved: when it cannot go out, no account is
+ * created. Without a mail service the account is created and the link goes to the
+ * server's log. The link is never in the response. May take up to about 10 seconds.
+ * @summary Create User
+ */
+export const useCreateUser = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,CreateUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createUser>>,
+        TError,
+        CreateUserMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateUserMutationOptions(options), queryClient);
+    }
+
+/**
+ * Return one account.
+ * @summary Get User
+ */
+export const getUser = (
+    userId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ManagedUserDataResponse>(
+      {url: `/api/v1/users/${userId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetUserQueryKey = (userId: string,) => {
+    return [
+    `/api/v1/users/${userId}`
+    ] as const;
+    }
+
+
+export const getGetUserQueryOptions = <TData = Awaited<ReturnType<typeof getUser>>, TError = ErrorType<ErrorResponse>>(userId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUser>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetUserQueryKey(userId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getUser>>> = ({ signal }) => getUser(userId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: userId !== null && userId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUser>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetUserQueryResult = NonNullable<Awaited<ReturnType<typeof getUser>>>
+export type GetUserQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return one account.
+ * @summary Get User
+ */
+export function useGetUser<TData = Awaited<ReturnType<typeof getUser>>, TError = ErrorType<ErrorResponse>>(
+ userId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUser>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getUser>>,
+          TError,
+          Awaited<ReturnType<typeof getUser>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one account.
+ * @summary Get User
+ */
+export function useGetUser<TData = Awaited<ReturnType<typeof getUser>>, TError = ErrorType<ErrorResponse>>(
+ userId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUser>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getUser>>,
+          TError,
+          Awaited<ReturnType<typeof getUser>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one account.
+ * @summary Get User
+ */
+export function useGetUser<TData = Awaited<ReturnType<typeof getUser>>, TError = ErrorType<ErrorResponse>>(
+ userId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUser>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one account.
+ * @summary Get User
+ */
+export function useGetUser<TData = Awaited<ReturnType<typeof getUser>>, TError = ErrorType<ErrorResponse>>(
+ userId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUser>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetUserQueryOptions(userId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Save an account's name, Email and system role.
+ *
+ * Changing the Email signs the account out everywhere; changing your own Email also
+ * clears this device's sign-in cookies. The Seeder admin and the last active system
+ * administrator cannot be demoted.
+ * @summary Update User
+ */
+export const updateUser = (
+    userId: string,
+    userUpdateRequest: BodyType<UserUpdateRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<UpdatedUserDataResponse>(
+      {url: `/api/v1/users/${userId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: userUpdateRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateUserMutationKey = () => ['updateUser'] as const;
+
+export const getUpdateUserMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,UpdateUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,UpdateUserMutationVariables, TContext> => {
+
+const mutationKey = getUpdateUserMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateUser>>, UpdateUserMutationVariables> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  updateUser(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateUserMutationResult = NonNullable<Awaited<ReturnType<typeof updateUser>>>
+    export type UpdateUserMutationBody = BodyType<UserUpdateRequest>
+    export type UpdateUserMutationError = ErrorType<ErrorResponse>
+    export type UpdateUserMutationVariables = {userId: string;data: BodyType<UserUpdateRequest>}
+
+    /**
+ * Save an account's name, Email and system role.
+ *
+ * Changing the Email signs the account out everywhere; changing your own Email also
+ * clears this device's sign-in cookies. The Seeder admin and the last active system
+ * administrator cannot be demoted.
+ * @summary Update User
+ */
+export const useUpdateUser = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,UpdateUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateUser>>,
+        TError,
+        UpdateUserMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateUserMutationOptions(options), queryClient);
+    }
+
+/**
+ * List the recorded changes of one account, newest first.
+ * @summary List Account Changes
+ */
+export const listAccountChanges = (
+    userId: string,
+    params?: ListAccountChangesParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<AccountChangeDataPageResponse>(
+      {url: `/api/v1/users/${userId}/account-changes`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getListAccountChangesQueryKey = (userId: string,
+    params?: ListAccountChangesParams,) => {
+    return [
+    `/api/v1/users/${userId}/account-changes`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAccountChangesQueryOptions = <TData = Awaited<ReturnType<typeof listAccountChanges>>, TError = ErrorType<ErrorResponse>>(userId: string,
+    params?: ListAccountChangesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountChanges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAccountChangesQueryKey(userId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAccountChanges>>> = ({ signal }) => listAccountChanges(userId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: userId !== null && userId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAccountChanges>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAccountChangesQueryResult = NonNullable<Awaited<ReturnType<typeof listAccountChanges>>>
+export type ListAccountChangesQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * List the recorded changes of one account, newest first.
+ * @summary List Account Changes
+ */
+export function useListAccountChanges<TData = Awaited<ReturnType<typeof listAccountChanges>>, TError = ErrorType<ErrorResponse>>(
+ userId: string,
+    params: undefined |  ListAccountChangesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountChanges>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAccountChanges>>,
+          TError,
+          Awaited<ReturnType<typeof listAccountChanges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the recorded changes of one account, newest first.
+ * @summary List Account Changes
+ */
+export function useListAccountChanges<TData = Awaited<ReturnType<typeof listAccountChanges>>, TError = ErrorType<ErrorResponse>>(
+ userId: string,
+    params?: ListAccountChangesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountChanges>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAccountChanges>>,
+          TError,
+          Awaited<ReturnType<typeof listAccountChanges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the recorded changes of one account, newest first.
+ * @summary List Account Changes
+ */
+export function useListAccountChanges<TData = Awaited<ReturnType<typeof listAccountChanges>>, TError = ErrorType<ErrorResponse>>(
+ userId: string,
+    params?: ListAccountChangesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountChanges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the recorded changes of one account, newest first.
+ * @summary List Account Changes
+ */
+export function useListAccountChanges<TData = Awaited<ReturnType<typeof listAccountChanges>>, TError = ErrorType<ErrorResponse>>(
+ userId: string,
+    params?: ListAccountChangesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountChanges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAccountChangesQueryOptions(userId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Deactivate or activate an account.
+ *
+ * Deactivating signs the account out everywhere; deactivating yourself also clears this
+ * device's sign-in cookies. The Seeder admin and the last active system administrator
+ * cannot be deactivated.
+ * @summary Update Account Status
+ */
+export const updateAccountStatus = (
+    userId: string,
+    accountStatusUpdateRequest: BodyType<AccountStatusUpdateRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<UpdatedUserDataResponse>(
+      {url: `/api/v1/users/${userId}/account-status`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: accountStatusUpdateRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateAccountStatusMutationKey = () => ['updateAccountStatus'] as const;
+
+export const getUpdateAccountStatusMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccountStatus>>, TError,UpdateAccountStatusMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAccountStatus>>, TError,UpdateAccountStatusMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAccountStatusMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAccountStatus>>, UpdateAccountStatusMutationVariables> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  updateAccountStatus(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAccountStatusMutationResult = NonNullable<Awaited<ReturnType<typeof updateAccountStatus>>>
+    export type UpdateAccountStatusMutationBody = BodyType<AccountStatusUpdateRequest>
+    export type UpdateAccountStatusMutationError = ErrorType<ErrorResponse>
+    export type UpdateAccountStatusMutationVariables = {userId: string;data: BodyType<AccountStatusUpdateRequest>}
+
+    /**
+ * Deactivate or activate an account.
+ *
+ * Deactivating signs the account out everywhere; deactivating yourself also clears this
+ * device's sign-in cookies. The Seeder admin and the last active system administrator
+ * cannot be deactivated.
+ * @summary Update Account Status
+ */
+export const useUpdateAccountStatus = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccountStatus>>, TError,UpdateAccountStatusMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateAccountStatus>>,
+        TError,
+        UpdateAccountStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAccountStatusMutationOptions(options), queryClient);
+    }
+
+/**
+ * Send a new set-password link to an active account that has no password yet.
+ *
+ * The previous link stops working once the new one is saved; when the mail cannot go
+ * out, nothing changes. The link is never in the response.
+ * @summary Create Password Setup Mail
+ */
+export const createPasswordSetupMail = (
+    userId: string,
+    passwordSetupMailRequest: BodyType<PasswordSetupMailRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<PasswordSetupMailDataResponse>(
+      {url: `/api/v1/users/${userId}/password-setup-mails`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: passwordSetupMailRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreatePasswordSetupMailMutationKey = () => ['createPasswordSetupMail'] as const;
+
+export const getCreatePasswordSetupMailMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPasswordSetupMail>>, TError,CreatePasswordSetupMailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPasswordSetupMail>>, TError,CreatePasswordSetupMailMutationVariables, TContext> => {
+
+const mutationKey = getCreatePasswordSetupMailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPasswordSetupMail>>, CreatePasswordSetupMailMutationVariables> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  createPasswordSetupMail(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePasswordSetupMailMutationResult = NonNullable<Awaited<ReturnType<typeof createPasswordSetupMail>>>
+    export type CreatePasswordSetupMailMutationBody = BodyType<PasswordSetupMailRequest>
+    export type CreatePasswordSetupMailMutationError = ErrorType<ErrorResponse>
+    export type CreatePasswordSetupMailMutationVariables = {userId: string;data: BodyType<PasswordSetupMailRequest>}
+
+    /**
+ * Send a new set-password link to an active account that has no password yet.
+ *
+ * The previous link stops working once the new one is saved; when the mail cannot go
+ * out, nothing changes. The link is never in the response.
+ * @summary Create Password Setup Mail
+ */
+export const useCreatePasswordSetupMail = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPasswordSetupMail>>, TError,CreatePasswordSetupMailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createPasswordSetupMail>>,
+        TError,
+        CreatePasswordSetupMailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreatePasswordSetupMailMutationOptions(options), queryClient);
     }
 

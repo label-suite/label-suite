@@ -5,7 +5,13 @@ puts ``FakeGoogle`` at the network boundary. ``registration_client`` serves the
 production app with mail configured, and ``publish`` records queued mail. These
 apps use a single fake store for all three counters, so no count reaches Redis.
 ``sweeps`` runs the profile-avatar orphan sweep on a worker that shares the migrated
-test database, over a private storage root under ``tmp_path``.
+test database, over a private storage root under ``tmp_path``. ``audit_db`` is
+``account_db`` for tests that write audit records: audit rows cannot be deleted and
+restrict deleting the accounts they name, so it resets the audit schema around the test;
+``audit_client`` serves the harness app on top of it and stops before the reset on exit;
+``mail_client`` does the same for the production app with mail configured, where
+``resend`` answers the provider's API at the network boundary and ``publish`` records
+queued mail.
 """
 
 import secrets
@@ -16,17 +22,19 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from pydantic import SecretStr
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.celery_app import create_celery_app, database_of
 from app.core.config import WorkerSettings
 from app.main import create_app
 from tests.conftest import make_test_database_settings, make_test_settings
+from tests.integration.conftest import reset_audit_schema
 from tests.support.avatar_sweeps import SweepHarness
 from tests.support.google_oidc import CLIENT_ID, REDIRECT_URI, FakeGoogle
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.mail import PublishSpy
 from tests.support.registration import mail_settings, serve
+from tests.support.resend import FakeResend
 
 
 def _use_fake_stores(app: FastAPI) -> None:
@@ -106,3 +114,44 @@ def sweeps(tmp_path: Path, account_db: AsyncSession) -> Iterator[SweepHarness]:
         worker_database = database_of(worker)
         assert worker_database is not None
         worker_database.dispose()
+
+
+@pytest.fixture
+async def audit_db(migrated_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
+    """Yield a session on the test database with no account rows and no audit rows."""
+    await reset_audit_schema(migrated_engine)
+    try:
+        async with async_sessionmaker(migrated_engine, expire_on_commit=False)() as session:
+            yield session
+    finally:
+        await reset_audit_schema(migrated_engine)
+
+
+@pytest.fixture
+async def audit_client(app: FastAPI, audit_db: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
+    """Yield a client for the harness app; its engine is disposed before ``audit_db`` resets."""
+    async with serve(app) as http:
+        yield http
+
+
+@pytest.fixture
+def resend(monkeypatch: pytest.MonkeyPatch) -> FakeResend:
+    fake = FakeResend()
+    fake.install(monkeypatch)
+    return fake
+
+
+@pytest.fixture
+def mail_app(tmp_path: Path, migrated_engine: AsyncEngine) -> FastAPI:
+    app = create_app(mail_settings(tmp_path))
+    _use_fake_stores(app)
+    return app
+
+
+@pytest.fixture
+async def mail_client(
+    mail_app: FastAPI, audit_db: AsyncSession, publish: PublishSpy, resend: FakeResend
+) -> AsyncIterator[httpx.AsyncClient]:
+    """Yield a client for the mail-configured app; stopped before ``audit_db`` resets."""
+    async with serve(mail_app) as http:
+        yield http

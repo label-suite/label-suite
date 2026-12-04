@@ -25,12 +25,17 @@ from app.modules.account.service import (
     GoogleLoginRejectedError,
     GoogleUnavailableError,
     InvalidCredentialsError,
+    LastAdminError,
     LinkUnusableError,
     RefreshConflictError,
     RegistrationQueueUnavailableError,
     RegistrationUnavailableError,
+    SeederProtectedError,
     SessionExpiredError,
     SessionInvalidError,
+    SetupMailFailedError,
+    SetupNotPendingError,
+    UserEmailExistsError,
 )
 
 # --- resolve_locale -------------------------------------------------------------------
@@ -225,6 +230,23 @@ EXPECTED_MESSAGES = {
         "平台暫時沒有回應，請稍後再試。",
         "The platform is not responding. Please try again later.",
     ),
+    # user-management task 3.1; the approved ER-01, ER-09 and ER-12 (06-01, design D8).
+    "account.user_email_exists": ("Email 已存在", "Email already exists"),
+    "account.seeder_protected": (
+        "Seeder 管理員是平台部署時建立的第一位系統管理員，讓平台永遠保有一位管理者。",
+        "The Seeder admin is the first system administrator, created when the platform was"
+        " deployed, so the platform always has an administrator.",
+    ),
+    "account.last_admin": (
+        "平台至少要保留一位啟用中的系統管理員。",
+        "The platform must keep at least one active system administrator.",
+    ),
+    # user-management tasks 4.2 and 4.3; the approved ER-02 and ER-05.
+    "account.setup_mail_failed": ("設定密碼信寄送失敗", "Set-password email could not be sent"),
+    "account.setup_not_pending": (
+        "無法重發設定密碼信",
+        "The password setup email cannot be resent",
+    ),
 }
 
 
@@ -262,6 +284,11 @@ def test_every_app_error_message_key_exists_in_the_catalog() -> None:
         RegistrationUnavailableError(),
         RegistrationQueueUnavailableError(),
         LinkUnusableError(),
+        UserEmailExistsError(),
+        SeederProtectedError(),
+        LastAdminError(),
+        SetupMailFailedError(),
+        SetupNotPendingError(),
     ):
         assert error.message_key in catalog.keys()
 

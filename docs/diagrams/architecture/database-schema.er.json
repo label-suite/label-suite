@@ -254,7 +254,7 @@
      "name": "is_seeder",
      "type": "boolean",
      "required": "system",
-     "note": "是否為 Seeder 管理員；預設 false；部分唯一索引 WHERE is_seeder（至多一位 Seeder 管理員）。來源：PRD §角色清單：不能被停用、降級或移除；capability user-management 要求 seeder 標記。只由初始化指令寫入；資料庫層的保護屬 06-01 的 change"
+     "note": "是否為 Seeder 管理員；預設 false；部分唯一索引 WHERE is_seeder（至多一位 Seeder 管理員）；觸發器拒絕停用 Seeder 列、把它改成 super_admin 以外的角色、以 UPDATE 改變任何列的 is_seeder、刪除 Seeder 列，SQLite 另拒絕與 Seeder 列衝突的新增（擋 INSERT OR REPLACE）；已落地於 Alembic revision 5621efad6f67。來源：PRD §角色清單：不能被停用、降級或移除；capability user-management 要求 seeder 標記。只由初始化指令以 INSERT 寫入"
     }
    ],
    "description": "**已落地**：Alembic revision `7bf0f909ce8f`\n\n一列代表一位可登入的使用者。**PRD 明寫帳號沒有刪除，只有停用與啟用**，所以**不得有軟刪除欄**。匿名化時 `email` 改寫成 `deleted-<id>@invalid`、`name` 改寫成「已刪除的使用者」（ADR-008 D7）。\n\n**規格來源**：[01-04](/notes/specs/01-account/04-profile#資料欄位)、[01-05](/notes/specs/01-account/05-login-state#資料欄位)、[06-01](/notes/specs/06-admin/01-user-management#資料欄位)"

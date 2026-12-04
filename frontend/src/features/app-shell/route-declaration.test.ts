@@ -5,6 +5,8 @@
 import { describe, expect, it } from "vitest";
 
 import { readRouteDeclaration } from "./route-declaration";
+import { buildSidebarNav } from "./sidebar/sidebar-nav-model";
+import { NO_TASK_ROLE } from "./task-role-source";
 
 describe("readRouteDeclaration", () => {
   it("takes the deepest handle that declares a navKey", () => {
@@ -30,5 +32,43 @@ describe("readRouteDeclaration", () => {
 
   it("treats a handle that is an array as no declaration", () => {
     expect(readRouteDeclaration([[]])).toBeNull();
+  });
+});
+
+describe("the user management page's declaration (user-management D11)", () => {
+  /** The handle /admin/user-management declares in app/router.tsx. */
+  const USER_MANAGEMENT_HANDLE = {
+    navKey: "systemAdmin",
+    adminSubKey: "userManagement",
+    roleIndicator: "systemAdmin",
+  };
+
+  it("[07-01-S08] makes the role label 系統管理員 for an admin with no task role, and only there", () => {
+    const onPage = buildSidebarNav({
+      systemRole: "super_admin",
+      taskRoles: NO_TASK_ROLE,
+      route: readRouteDeclaration([undefined, USER_MANAGEMENT_HANDLE]),
+    });
+    const onDashboard = buildSidebarNav({
+      systemRole: "super_admin",
+      taskRoles: NO_TASK_ROLE,
+      route: readRouteDeclaration([{ navKey: "dashboard" }]),
+    });
+
+    expect(onPage.roleLabelKey).toBe("role.systemAdmin");
+    expect(onDashboard.roleLabelKey).toBe("role.generalUser");
+  });
+
+  it("marks System Administration and its 使用者管理 entry as the current place", () => {
+    const model = buildSidebarNav({
+      systemRole: "super_admin",
+      taskRoles: NO_TASK_ROLE,
+      route: readRouteDeclaration([USER_MANAGEMENT_HANDLE]),
+    });
+
+    const admin = model.items.find((item) => item.key === "systemAdmin");
+    expect(admin?.current).toBe(true);
+    expect(admin?.children?.find((child) => child.key === "userManagement")?.current).toBe(true);
+    expect(admin?.children?.find((child) => child.key === "roleSettings")?.current).toBe(false);
   });
 });

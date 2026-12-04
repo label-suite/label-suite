@@ -257,6 +257,18 @@ def test_put_is_an_update_too() -> None:
     assert operations[("PUT", "/api/v1/tasks/{taskId}")]["operationId"] == "updateTask"
 
 
+def test_an_account_status_resource_keeps_its_name() -> None:
+    router = APIRouter()
+
+    @router.put("/users/{userId}/account-status")
+    def replace(userId: str, body: TaskBody) -> ApiResponse[Task]: ...
+
+    operations = _operations(_bare_app(router).openapi())
+
+    path = "/api/v1/users/{userId}/account-status"
+    assert operations[("PUT", path)]["operationId"] == "updateAccountStatus"
+
+
 @pytest.mark.parametrize(
     ("plural", "singular"),
     [
@@ -264,6 +276,7 @@ def test_put_is_an_update_too() -> None:
         ("options", "options"),
         ("preferences", "preferences"),
         ("statuses", "status"),
+        ("status", "status"),
         ("buses", "bus"),
         ("access", "access"),
         ("class", "class"),
@@ -460,6 +473,13 @@ ACCOUNT_OPERATION_IDS = {
     ("POST", "/api/v1/email-changes"): "createEmailChange",
     ("POST", "/api/v1/email-change-resends"): "createEmailChangeResend",
     ("POST", "/api/v1/email-change-verifications"): "createEmailChangeVerification",
+    ("GET", "/api/v1/users"): "listUsers",
+    ("GET", "/api/v1/users/{userId}"): "getUser",
+    ("GET", "/api/v1/users/{userId}/account-changes"): "listAccountChanges",
+    ("PUT", "/api/v1/users/{userId}"): "updateUser",
+    ("PUT", "/api/v1/users/{userId}/account-status"): "updateAccountStatus",
+    ("POST", "/api/v1/users"): "createUser",
+    ("POST", "/api/v1/users/{userId}/password-setup-mails"): "createPasswordSetupMail",
 }
 
 

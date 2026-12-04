@@ -16,7 +16,7 @@ from html import escape
 
 from app.mail import MailMessage
 
-__all__ = ["MAIL_KIND", "RESET_PAGE_PATH", "PasswordResetMailComposer"]
+__all__ = ["MAIL_KIND", "RESET_PAGE_PATH", "PasswordResetMailComposer", "password_page_link"]
 
 MAIL_KIND = "password_reset"
 """The log label of the mail and of an unsent link; not a task type."""
@@ -25,6 +25,20 @@ RESET_PAGE_PATH = "/account/reset-password"
 """The frontend set-password page the link opens (ui-design.md)."""
 
 _SUBJECT = "重設你的 Label Suite 密碼 / Reset your Label Suite password"
+
+
+def password_page_link(public_base_url: str | None, raw_token: str) -> str:
+    """Return ``{PUBLIC_BASE_URL}/account/reset-password#token=<raw_token>``.
+
+    The one place a set-password link is built; the reset mail and the set-password mail
+    of user management both use it. A trailing ``/`` of the base is dropped, so the link
+    never holds ``//`` before the path; without ``PUBLIC_BASE_URL`` (``None`` or empty)
+    only the path and fragment are returned and the operator adds the host. The value
+    sits in the fragment, so browsers never send it to the static host or a proxy, nor in
+    ``Referer``. The link carries no purpose.
+    """
+    return f"{(public_base_url or '').rstrip('/')}{RESET_PAGE_PATH}#token={raw_token}"
+
 
 _TEXT = """Label Suite
 
@@ -86,16 +100,11 @@ class PasswordResetMailComposer:
     """
 
     def __init__(self, public_base_url: str | None) -> None:
-        self._public_base_url = (public_base_url or "").rstrip("/")
+        self._public_base_url = public_base_url
 
     def link_for(self, raw_token: str) -> str:
-        """Return ``{PUBLIC_BASE_URL}/account/reset-password#token=<raw_token>``.
-
-        Without ``PUBLIC_BASE_URL`` only the path and fragment are returned; the operator
-        adds the host. The value sits in the fragment, so browsers never send it to the
-        static host or a proxy, nor in ``Referer``. The link carries no purpose.
-        """
-        return f"{self._public_base_url}{RESET_PAGE_PATH}#token={raw_token}"
+        """Return the reset link for ``raw_token``; see ``password_page_link``."""
+        return password_page_link(self._public_base_url, raw_token)
 
     def reset(self, to: str, link: str) -> MailMessage:
         """Return the password-reset mail to ``to`` holding ``link``.

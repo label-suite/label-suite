@@ -47,14 +47,19 @@ from app.modules.account.service.errors import (
     GoogleLoginRejectedError,
     GoogleUnavailableError,
     InvalidCredentialsError,
+    LastAdminError,
     LinkUnusableError,
     LoginLockedError,
     ReauthLimitedError,
     RefreshConflictError,
     RegistrationQueueUnavailableError,
     RegistrationUnavailableError,
+    SeederProtectedError,
     SessionExpiredError,
     SessionInvalidError,
+    SetupMailFailedError,
+    SetupNotPendingError,
+    UserEmailExistsError,
 )
 from app.modules.account.service.google import (
     GoogleLoginService,
@@ -106,6 +111,10 @@ from app.modules.account.service.password_reset import (
     get_password_reset_service,
 )
 from app.modules.account.service.password_reset_mail import PasswordResetMailComposer
+from app.modules.account.service.password_setup_mail import (
+    PasswordSetupMailComposer,
+    PasswordSetupPolicy,
+)
 from app.modules.account.service.profile import (
     ProfileService,
     get_profile_service,
@@ -136,6 +145,17 @@ from app.modules.account.service.session import (
     SourceInfo,
     get_session_service,
     session_data,
+)
+from app.modules.account.service.user_admin import UserAdminService, get_user_admin_service
+from app.modules.account.service.user_directory import (
+    UserDirectoryService,
+    get_user_directory_service,
+    managed_user_data,
+    password_setup_pending,
+)
+from app.modules.account.service.user_invitation import (
+    UserInvitationService,
+    get_user_invitation_service,
 )
 
 __all__ = [
@@ -174,6 +194,7 @@ __all__ = [
     "GoogleUnavailableError",
     "InvalidCredentialsError",
     "IssuedSession",
+    "LastAdminError",
     "LinkUnusableError",
     "LockoutTicket",
     "LoginFailureStore",
@@ -188,6 +209,8 @@ __all__ = [
     "PasswordResetMailComposer",
     "PasswordResetPolicy",
     "PasswordResetService",
+    "PasswordSetupMailComposer",
+    "PasswordSetupPolicy",
     "PendingResetMail",
     "ProfileService",
     "ReauthLimitService",
@@ -201,12 +224,19 @@ __all__ = [
     "ResetRequestOutcome",
     "SeederCheck",
     "SeederConflictError",
+    "SeederProtectedError",
     "SeederService",
     "SessionExpiredError",
     "SessionInvalidError",
     "SessionPolicy",
     "SessionService",
+    "SetupMailFailedError",
+    "SetupNotPendingError",
     "SourceInfo",
+    "UserAdminService",
+    "UserDirectoryService",
+    "UserEmailExistsError",
+    "UserInvitationService",
     "WindowCounterStore",
     "create_login_failure_store",
     "display_email",
@@ -227,7 +257,12 @@ __all__ = [
     "get_reauth_limit_service",
     "get_registration_service",
     "get_session_service",
+    "get_user_admin_service",
+    "get_user_directory_service",
+    "get_user_invitation_service",
+    "managed_user_data",
     "mask_email",
+    "password_setup_pending",
     "require_email_change",
     "require_self_registration",
     "session_data",

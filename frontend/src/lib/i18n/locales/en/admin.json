@@ -1,0 +1,142 @@
+{
+  "title": "User Management",
+  "subtitle": "Manage platform accounts and system role assignments",
+  "tabs": {
+    "label": "Admin sections",
+    "userManagement": "User Management",
+    "roleSettings": "Role Settings"
+  },
+  "roles": {
+    "user": "Platform Member",
+    "super_admin": "System Admin"
+  },
+  "statuses": {
+    "active": "Active",
+    "inactive": "Disabled"
+  },
+  "toolbar": {
+    "search": "Search users",
+    "searchPlaceholder": "Search by name or email…",
+    "roleFilter": "Filter by role",
+    "allRoles": "All Roles",
+    "statusFilter": "Filter by status",
+    "allStatuses": "All Statuses",
+    "add": "Add User"
+  },
+  "table": {
+    "label": "Users",
+    "name": "Name",
+    "email": "Email",
+    "role": "System Role",
+    "status": "Status",
+    "createdAt": "Created At",
+    "actions": "Actions",
+    "count": "{{total}} records"
+  },
+  "row": {
+    "edit": "Edit",
+    "history": "View change history for {{name}}",
+    "resend": "Resend invite",
+    "disable": "Disable",
+    "enable": "Enable",
+    "seederProtected": "The Seeder admin cannot be disabled",
+    "mailUnsent": "Email not sent",
+    "mailUnsentHint": "This deployment has no email service set up; the password setup link is in the server log"
+  },
+  "pagination": {
+    "label": "Pagination",
+    "info": "{{total}} records · Page {{page}} / {{pages}}",
+    "pageSize": "Rows per page",
+    "pageSizeOption": "{{size}} / page",
+    "previous": "Previous page",
+    "next": "Next page"
+  },
+  "empty": {
+    "title": "No users found",
+    "description": "Try clearing filters or using different keywords",
+    "clear": "Clear Filters"
+  },
+  "state": {
+    "loading": "Loading",
+    "unavailable": "The platform is not responding. Please try again later.",
+    "retry": "Retry"
+  },
+  "form": {
+    "addTitle": "Add User",
+    "editTitle": "Edit User",
+    "name": "Name",
+    "email": "Email",
+    "role": "System Role",
+    "namePlaceholder": "e.g. Jane Doe",
+    "emailPlaceholder": "e.g. jane@company.com",
+    "rolePlaceholder": "Select a system role",
+    "emailHint": "A password setup email will be sent to this address",
+    "roleHint": "Task roles (annotator, reviewer, etc.) are assigned in the task detail page",
+    "cancel": "Cancel",
+    "save": "Save",
+    "close": "Close",
+    "invalid": "Enter a name and valid email"
+  },
+  "disable": {
+    "title": "Disable Account",
+    "warning": "Once this account is disabled, the person can no longer sign in and is signed out everywhere.",
+    "warningSelf": "This is your own account. Once it is disabled, you will be signed out right away and taken to the sign-in page, and you cannot sign in again until another system administrator re-enables it.",
+    "confirm": "Are you sure you want to disable the account of <strong>{{name}}</strong>?",
+    "cancel": "Cancel",
+    "submit": "Disable",
+    "close": "Close"
+  },
+  "toast": {
+    "created": "User created",
+    "createdMailSent": "Password setup email sent",
+    "createdNoMail": "User created, but the password setup email was not sent",
+    "createdNoMailDetail": "This deployment has no email service set up. The password setup link has been written to the server log; get it from there and pass it on to the person.",
+    "updated": "Account updated",
+    "updatedInviteEmail": "The previous password setup link no longer works. Use “Resend invite” on this row to create a new link for the new address.",
+    "resent": "Password setup email sent",
+    "resentNoMail": "A new password setup link was created, but no email was sent",
+    "resentNoMailDetail": "This deployment has no email service set up. The old link no longer works, and the new one is in the server log. Pass it on to the person.",
+    "disabled": "Account disabled",
+    "disabledDetail": "{{name}} can no longer sign in and has been signed out everywhere.",
+    "enabled": "Account re-enabled"
+  },
+  "errors": {
+    "createMailFailedDetail": "The account was not created. Try again later.",
+    "resendMailFailedDetail": "The current link still works. Try again later.",
+    "setupNotPendingDetail": "This account can already sign in, or it is disabled. A disabled account must be enabled before you can resend. The list has been refreshed.",
+    "seederDisable": "The Seeder admin cannot be disabled",
+    "seederDemote": "The Seeder admin cannot be changed to Platform Member",
+    "lastAdminDisable": "This account cannot be disabled",
+    "lastAdminDemote": "This account cannot be changed to Platform Member",
+    "notSaved": "Your change was not saved",
+    "conflictDetail": "Another change was being made at the same time. The list has been refreshed; check it and try again.",
+    "unexpectedDetail": "The platform is not responding, and the account is unchanged. Please try again later.",
+    "notFound": "This account could not be found",
+    "notFoundDetail": "The list has been refreshed."
+  },
+  "audit": {
+    "title": "Change History",
+    "subtitle": "Target: {{name}}",
+    "close": "Close",
+    "empty": "No changes recorded",
+    "actor": "By: {{name}}",
+    "system": "System",
+    "actions": {
+      "created": "Created",
+      "updated": "Edited",
+      "deactivated": "Disabled",
+      "activated": "Enabled",
+      "roleChanged": "Role Changed",
+      "setupMailResent": "Invite Resent"
+    },
+    "fields": {
+      "name": "Name",
+      "email": "Email",
+      "role": "System Role",
+      "status": "Account Status"
+    },
+    "change": "{{field}}: {{before}} → {{after}}",
+    "value": "{{field}}: {{value}}",
+    "resent": "A new password setup link was created; the old link no longer works."
+  }
+}

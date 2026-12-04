@@ -279,6 +279,22 @@ describe("AppShell desktop layout", () => {
     expect(screen.queryByText("user@example.com")).toBeNull();
   });
 
+  it("[07-01-S08] reads the role label 系統管理員 that a system admin page asks for, and the task role label again after", () => {
+    const user = { name: "王小明", email: "user@example.com" };
+    const { rerender } = render(
+      <ShellHarness user={{ ...user, roleLabelKey: "role.systemAdmin" }} />,
+    );
+
+    const profile = screen.getByRole("link", { name: "前往個人設定" });
+    expect(within(profile).getByTestId("role-indicator")).toHaveTextContent("系統管理員");
+    expect(within(profile).queryByText("一般使用者")).toBeNull();
+
+    rerender(<ShellHarness user={{ ...user, roleLabelKey: "role.generalUser" }} />);
+    expect(
+      within(screen.getByRole("link", { name: "前往個人設定" })).getByTestId("role-indicator"),
+    ).toHaveTextContent("一般使用者");
+  });
+
   it("shows the email and its first letter when the name is empty", () => {
     render(
       <ShellHarness
@@ -377,6 +393,29 @@ describe("AppShell collapse", () => {
 
     expect(onToggle).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "展開側欄" })).toBeInTheDocument();
+  });
+
+  it("[07-01-S22] keeps aria-current on 系統管理 alone with the submenu open on its current entry", async () => {
+    const user = userEvent.setup();
+    const onUserManagement: ShellNavItem = {
+      ...SYSTEM_ADMIN,
+      current: true,
+      children: (SYSTEM_ADMIN.children ?? []).map((entry) => ({
+        ...entry,
+        current: entry.key === "userManagement",
+      })),
+    };
+    render(<ShellHarness navItems={[{ ...DASHBOARD, current: false }, onUserManagement]} />);
+    const trigger = screen.getByRole("button", { name: "系統管理" });
+    expect(currentPages()).toEqual([trigger]);
+
+    await user.click(trigger);
+
+    const entry = screen.getByRole("link", { name: "使用者管理" });
+    expect(currentPages()).toEqual([trigger]);
+    expect(entry).not.toHaveAttribute("aria-current");
+    expect(entry).toHaveAttribute("data-current", "true");
+    expect(screen.getByRole("link", { name: "角色設定" })).toHaveAttribute("data-current", "false");
   });
 
   it("點擊導覽連結、登出、語言與外觀不會收合", async () => {

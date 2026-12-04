@@ -4,13 +4,15 @@
  * a value added to a primitive must be added here too; the page renders from
  * these records, and the completeness test compares their keys with the
  * arrays at run time. The values below without a primitive array (Button
- * states, Input states, Switch states, Card parts, the Metric, Dialog, Popover and Empty
- * samples) are declared by the catalog itself.
+ * states, Input states, Switch states, Card parts, the Metric, Dialog, Popover,
+ * Empty, Content Tabs, List Toolbar, Data Table and Pagination samples) are
+ * declared by the catalog itself.
  */
 import type { AlertVariant } from "@/components/ui/alert";
 import type { BadgeVariant } from "@/components/ui/badge";
 import type { ButtonSize, ButtonVariant } from "@/components/ui/button";
 import type { SeparatorOrientation } from "@/components/ui/separator";
+import type { SheetSide } from "@/components/ui/sheet";
 import type { SkeletonAnimation } from "@/components/ui/skeleton";
 import type { ToastVariant } from "@/components/ui/toast";
 
@@ -38,8 +40,16 @@ export const metricSampleValues = ["tile"] as const;
 export const dialogSampleValues = ["basic"] as const;
 /** The Popover sample: one button that opens a sample popover (workspace-tabs D11). */
 export const popoverSampleValues = ["basic"] as const;
-/** The Empty sample: the panel-sized empty state. */
-export const emptySampleValues = ["panel"] as const;
+/** The Empty samples: the panel-sized empty state and the compact one-line notice. */
+export const emptySampleValues = ["panel", "compact"] as const;
+/** The Content Tabs sample: one row of two tabs, the first current (user-management D11). */
+export const contentTabsSampleValues = ["links"] as const;
+/** The List Toolbar sample: a search box, one select and an action. */
+export const listToolbarSampleValues = ["filters"] as const;
+/** The Data Table sample: a two-row table in its scroll region. */
+export const dataTableSampleValues = ["rows"] as const;
+/** The Pagination sample: the summary, the page size and the page row. */
+export const paginationSampleValues = ["pages"] as const;
 /** The BlockedScreen samples (design D8): both kinds, then a long identifier. */
 export const blockedSampleValues = ["notFound", "denied", "longIdentifier"] as const;
 
@@ -62,6 +72,10 @@ export type DialogSample = (typeof dialogSampleValues)[number];
 export type PopoverSample = (typeof popoverSampleValues)[number];
 export type EmptySample = (typeof emptySampleValues)[number];
 export type BlockedSample = (typeof blockedSampleValues)[number];
+export type ContentTabsSample = (typeof contentTabsSampleValues)[number];
+export type ListToolbarSample = (typeof listToolbarSampleValues)[number];
+export type DataTableSample = (typeof dataTableSampleValues)[number];
+export type PaginationSample = (typeof paginationSampleValues)[number];
 
 export const variantCatalog = {
   button: {
@@ -72,8 +86,12 @@ export const variantCatalog = {
       secondary: {},
       ghost: {},
       destructive: {},
+      "success-soft": {},
+      "error-soft": {},
+      "info-soft": {},
+      "neutral-outline": {},
     } satisfies Record<ButtonVariant, Demo>,
-    size: { sm: {}, md: {}, lg: {} } satisfies Record<ButtonSize, Demo>,
+    size: { xs: {}, sm: {}, md: {}, lg: {} } satisfies Record<ButtonSize, Demo>,
     state: { disabled: {}, loading: {} } satisfies Record<ButtonState, Demo>,
   },
   input: {
@@ -139,7 +157,22 @@ export const variantCatalog = {
     animation: { pulse: {}, shimmer: {} } satisfies Record<SkeletonAnimation, Demo>,
   },
   empty: {
-    sample: { panel: {} } satisfies Record<EmptySample, Demo>,
+    sample: { panel: {}, compact: {} } satisfies Record<EmptySample, Demo>,
+  },
+  sheet: {
+    side: { right: {}, bottom: {} } satisfies Record<SheetSide, Demo>,
+  },
+  contentTabs: {
+    sample: { links: {} } satisfies Record<ContentTabsSample, Demo>,
+  },
+  listToolbar: {
+    sample: { filters: {} } satisfies Record<ListToolbarSample, Demo>,
+  },
+  dataTable: {
+    sample: { rows: {} } satisfies Record<DataTableSample, Demo>,
+  },
+  pagination: {
+    sample: { pages: {} } satisfies Record<PaginationSample, Demo>,
   },
 };
 
@@ -157,7 +190,7 @@ export function galleryItem(component: string, axis: string, value: string): str
   return `${component}:${axis}:${value}`;
 }
 
-/** The fifteen sections, in page order; ids are the anchors the nav links to. */
+/** The twenty sections, in page order; ids are the anchors the nav links to. */
 export const gallerySections = [
   "button",
   "input",
@@ -172,6 +205,11 @@ export const gallerySections = [
   "popover",
   "toast",
   "states",
+  "sheet",
+  "content-tabs",
+  "list-toolbar",
+  "data-table",
+  "pagination",
   "blocked",
   "tokens",
 ] as const;

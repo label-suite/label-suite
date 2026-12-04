@@ -4,7 +4,7 @@
  * the shared "current session" query starts empty, as on a fresh page load.
  */
 import type { QueryClient } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { isValidElement, type ReactNode } from "react";
@@ -28,6 +28,7 @@ import {
 import {
   CURRENT_SESSION_URL,
   PASSWORD_LINK_CHECKS_URL,
+  SAMPLE_ADMIN,
   PASSWORD_LINK_REDEMPTIONS_URL,
   SESSIONS_URL,
   REGISTRATION_VERIFICATIONS_URL,
@@ -42,6 +43,7 @@ import {
   signedOutHandlers,
   type AccountErrorCode,
 } from "@/test/session-fixtures";
+import { USERS_URL, usersHandler } from "@/test/user-fixtures";
 
 import { App } from "./app";
 import { AppRoot } from "./app-root";
@@ -731,6 +733,81 @@ describe("browser titles", () => {
   });
 });
 
+describe("the user management page (06-01 §存取與分頁切換)", () => {
+  it("[06-01-S03] sends a signed-out visitor to the sign-in page without keeping history", async () => {
+    server.use(...signedOutHandlers());
+    const before = window.history.length;
+
+    const current = openAt("/admin/user-management");
+
+    await expectPath(current, "/account/login");
+    expect(await screen.findByRole("region", { name: "登入" })).toBeInTheDocument();
+    expect(window.history.length).toBe(before);
+    expect(countOf(`GET ${USERS_URL}`)).toBe(0);
+  });
+
+  it("[06-01-S04] sends a platform member to the dashboard, never asking for an account", async () => {
+    server.use(signedInHandler(SPEC_MEMBER));
+    const before = window.history.length;
+
+    const current = openAt("/admin/user-management");
+
+    await expectPath(current, "/dashboard/dashboard");
+    expect(await screen.findByRole("heading", { level: 1, name: "儀表板" })).toBeInTheDocument();
+    expect(window.history.length).toBe(before);
+    expect(screen.queryByRole("table", { name: "使用者列表" })).not.toBeInTheDocument();
+    expect(countOf(`GET ${USERS_URL}`)).toBe(0);
+  });
+
+  it("[06-01-S01] lands an administrator on the current 使用者管理 tab with the account list", async () => {
+    server.use(signedInHandler(SAMPLE_ADMIN), usersHandler());
+
+    const current = openAt("/admin/user-management");
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "使用者管理" }),
+    ).toBeInTheDocument();
+    const tabs = screen.getByRole("tablist", { name: "管理功能分頁" });
+    expect(within(tabs).getByRole("tab", { name: "使用者管理" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(await screen.findByRole("cell", { name: "Alex Wang" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "使用者列表" })).toBeInTheDocument();
+    expect(current.state.location.pathname).toBe("/admin/user-management");
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — 使用者管理");
+    });
+  });
+
+  it("links the 角色設定 tab to the role settings address, not selected", async () => {
+    server.use(signedInHandler(SAMPLE_ADMIN), usersHandler());
+
+    openAt("/admin/user-management");
+
+    const tab = await screen.findByRole("tab", { name: "角色設定" });
+    expect(tab).toHaveAttribute("href", "/admin/role-settings");
+    expect(tab).toHaveAttribute("aria-selected", "false");
+  });
+
+  it("[07-01-S08] reads the role label as 系統管理員 on the page, and 一般使用者 again on the dashboard", async () => {
+    const user = userEvent.setup();
+    server.use(signedInHandler(SAMPLE_ADMIN), usersHandler());
+
+    const current = openAt("/admin/user-management");
+    await screen.findByRole("table", { name: "使用者列表" });
+
+    const chipRole = () => screen.getByTestId("role-indicator").textContent;
+    expect(chipRole()).toBe("系統管理員");
+
+    await user.click(screen.getByRole("link", { name: "儀表板" }));
+    await expectPath(current, "/dashboard/dashboard");
+    await waitFor(() => {
+      expect(chipRole()).toBe("一般使用者");
+    });
+  });
+});
+
 describe("createAppRouter in development mode", () => {
   beforeEach(() => {
     server.use(...signedOutHandlers());
@@ -873,9 +950,16 @@ describe("createAppRouter in a production build", () => {
 
 /** Asserts the page has no control that could change the interface language. */
 function expectNoLanguageSwitch(): void {
-  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   const languageName = /語言|language|english|中文|繁體|zh-TW|\ben\b|^ZH|^EN/i;
+  // The gallery shows sample selects (List Toolbar, Pagination); none may be a
+  // language picker, by its name or by any of its options.
+  for (const select of screen.queryAllByRole("combobox")) {
+    expect(select).not.toHaveAccessibleName(languageName);
+    for (const option of within(select).queryAllByRole("option")) {
+      expect(option.textContent).not.toMatch(languageName);
+    }
+  }
   for (const role of ["button", "link", "radio", "switch", "menuitem", "tab"] as const) {
     expect(screen.queryAllByRole(role, { name: languageName })).toEqual([]);
   }
@@ -895,9 +979,12 @@ interface RouteNode {
   children?: RouteNode[];
 }
 
-/** The route draws a page, eagerly or lazily. */
+/**
+ * The route draws a page, eagerly or lazily. A route with children only wraps
+ * them (a guard such as RequireSystemAdminRoute); its children are the pages.
+ */
 function drawsPage(route: RouteNode): boolean {
-  return route.element !== undefined || route.lazy !== undefined;
+  return (route.element !== undefined || route.lazy !== undefined) && route.children === undefined;
 }
 
 function drawsShell(route: RouteNode): boolean {
@@ -1028,7 +1115,7 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
       .flatMap((route) => route.children ?? [])
       .flatMap((route) => route.children ?? [])
       .find(drawsShell);
-    const [landing, profile, ...fixtures] = shell?.children ?? [];
+    const [landing, profile, adminGuard, ...fixtures] = shell?.children ?? [];
     expect([landing?.path, readRouteDeclaration([landing?.handle])]).toEqual([
       "/dashboard/dashboard",
       { navKey: "dashboard" },
@@ -1039,6 +1126,13 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
       { navKey: "profile" },
     ]);
     expect(declaresWorkspaceTab(profile?.handle)).toBe(true);
+    // The user management page sits under the system-admin guard (user-management D11).
+    const [userManagement] = adminGuard?.children ?? [];
+    expect([userManagement?.path, readRouteDeclaration([userManagement?.handle])]).toEqual([
+      "/admin/user-management",
+      { navKey: "systemAdmin", adminSubKey: "userManagement", roleIndicator: "systemAdmin" },
+    ]);
+    expect(declaresWorkspaceTab(userManagement?.handle)).toBe(true);
     // Development mode adds the tab fixtures (workspace-tabs design D9), each with a declaration.
     expect(fixtures.length).toBe(22);
     for (const fixture of fixtures) {

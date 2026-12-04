@@ -91,12 +91,26 @@ export interface ToastProps extends Omit<
 > {
   /** The variant; it sets the colours, the icon and how long the toast stays. */
   variant: ToastVariant;
-  /** The message text. */
+  /** The message text: the toast's title line. */
   message: React.ReactNode;
+  /** An optional supporting line under the message (user-management ui-design §提示文字). */
+  description?: React.ReactNode;
 }
 
-/** One toast: icon, message and a close button named by `common:notification.close`. */
-function Toast({ className, variant, message, onEscapeKeyDown, ...props }: ToastProps) {
+/**
+ * One toast: icon, message, an optional supporting line, and a close button
+ * named by `common:notification.close`. With a supporting line the message is
+ * drawn as a bold title (prototype `.toast-msg` and `.toast-sub`); both are
+ * inside the one description Radix announces.
+ */
+function Toast({
+  className,
+  variant,
+  message,
+  description,
+  onEscapeKeyDown,
+  ...props
+}: ToastProps) {
   const { t } = useTranslation("common");
   const Icon = variantIcons[variant];
   const closeLabel = t("notification.close");
@@ -121,7 +135,19 @@ function Toast({ className, variant, message, onEscapeKeyDown, ...props }: Toast
     >
       <Icon aria-hidden="true" className="mt-0.5 size-4 flex-none" />
       <ToastPrimitive.Description className="min-w-0 flex-1 text-foreground">
-        {message}
+        {description === undefined ? (
+          message
+        ) : (
+          <>
+            <span className="block font-semibold">{message}</span>
+            <span
+              data-slot="toast-description"
+              className="mt-0.5 block text-(length:--text-label) text-muted-foreground"
+            >
+              {description}
+            </span>
+          </>
+        )}
       </ToastPrimitive.Description>
       <ToastPrimitive.Close
         aria-label={closeLabel}

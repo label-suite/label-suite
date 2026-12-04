@@ -6,10 +6,13 @@ fails at import time; every test here builds its own ``AuditRegistry`` and never
 ``AUDIT_REGISTRY`` beyond reading it.
 """
 
+import uuid
 from typing import Any
 
 import pytest
+from sqlalchemy.orm import Session
 
+from app.core.audit import AuditActor, AuditEntry, AuditEvent, AuditRecorder
 from app.core.audit_registry import (
     AUDIT_ACTIONS,
     AUDIT_REGISTRY,
@@ -34,9 +37,63 @@ def _action(action: str = "sample.updated", **overrides: Any) -> AuditActionSpec
     return AuditActionSpec(**values)
 
 
-def test_the_shipped_registry_has_no_actions() -> None:
-    assert AUDIT_ACTIONS == ()
-    assert AUDIT_REGISTRY.get("user.updated") is None
+USER_ACTIONS: dict[str, tuple[str, dict[str, tuple[bool, int, frozenset[str] | None]]]] = {
+    "user.created": (
+        "change",
+        {
+            "name": (True, 100, None),
+            "email": (True, 254, None),
+            "role": (False, 256, frozenset({"user", "super_admin"})),
+            "is_active": (False, 256, None),
+            "delivery": (False, 256, frozenset({"sent", "not_configured"})),
+        },
+    ),
+    "user.updated": ("change", {"name": (True, 100, None), "email": (True, 254, None)}),
+    "user.role_changed": (
+        "change",
+        {"role": (False, 256, frozenset({"user", "super_admin"}))},
+    ),
+    "user.deactivated": ("change", {"is_active": (False, 256, None)}),
+    "user.activated": ("change", {"is_active": (False, 256, None)}),
+    "user.setup_mail_resent": (
+        "event",
+        {"delivery": (False, 256, frozenset({"sent", "not_configured"}))},
+    ),
+}
+"""The six account actions of user management (system-design §給使用者的介面說明)."""
+
+
+def test_the_shipped_registry_holds_exactly_the_six_user_actions() -> None:
+    assert [spec.action for spec in AUDIT_ACTIONS] == list(USER_ACTIONS)
+
+
+@pytest.mark.parametrize("action", USER_ACTIONS)
+def test_each_user_action_registers_its_kind_target_and_fields(action: str) -> None:
+    kind, fields = USER_ACTIONS[action]
+    spec = AUDIT_REGISTRY.get(action)
+
+    assert spec is not None
+    assert (spec.target_type, spec.kind, spec.task_scope) == ("user", kind, "forbidden")
+    assert {
+        field.name: (field.pii, field.max_length, field.allowed_values) for field in spec.fields
+    } == fields
+
+
+@pytest.mark.parametrize(
+    ("action", "personal"),
+    [
+        ("user.created", ("name", "email")),
+        ("user.updated", ("name", "email")),
+        ("user.role_changed", ()),
+        ("user.deactivated", ()),
+        ("user.activated", ()),
+        ("user.setup_mail_resent", ()),
+    ],
+)
+def test_only_the_name_and_the_email_are_personal_data(
+    action: str, personal: tuple[str, ...]
+) -> None:
+    assert AUDIT_REGISTRY.pii_fields(action) == personal
 
 
 def test_a_registered_action_is_returned_and_an_unknown_one_is_none() -> None:
@@ -193,3 +250,38 @@ def test_the_registry_cannot_be_changed_after_it_is_built() -> None:
 )
 def test_the_field_name_rule_ignores_case(name: str, forbidden: bool) -> None:
     assert is_forbidden_field_name(name) is forbidden
+
+
+def _recorded(entry: AuditEntry) -> AuditEvent:
+    event = AuditRecorder().record(Session(), entry)
+    assert event is not None
+    return event
+
+
+def test_the_delivery_of_a_created_account_lands_in_details_not_in_changes() -> None:
+    user_id = uuid.uuid4()
+    entry = AuditEntry(
+        action="user.created",
+        target_type="user",
+        target_id=str(user_id),
+        actor=AuditActor.user(uuid.uuid4(), "super_admin"),
+        after={"name": "Ann Lin", "email": "ann@example.com", "role": "user", "is_active": True},
+        details={"delivery": "not_configured"},
+    )
+
+    summary = _recorded(entry).payload_summary
+
+    assert summary["details"] == {"delivery": "not_configured"}
+    assert set(summary["changes"]) == {"name", "email", "role", "is_active"}
+
+
+def test_a_resent_setup_mail_is_an_event_with_only_the_delivery() -> None:
+    entry = AuditEntry(
+        action="user.setup_mail_resent",
+        target_type="user",
+        target_id=str(uuid.uuid4()),
+        actor=AuditActor.user(uuid.uuid4(), "super_admin"),
+        details={"delivery": "sent"},
+    )
+
+    assert _recorded(entry).payload_summary == {"changes": {}, "details": {"delivery": "sent"}}

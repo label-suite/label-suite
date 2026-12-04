@@ -6,9 +6,12 @@ import { Slot } from "radix-ui";
 import { cn } from "@/lib/utils";
 
 /**
- * The variants the approved screen uses (ui-design.md §/dev/gallery, Q10).
- * shadcn's `link` is removed on purpose; the gallery's completeness test reads
- * this array at run time, so a variant added here must also be shown there.
+ * The variants the approved screen uses (ui-design.md §/dev/gallery, Q10),
+ * then the four tinted row actions of button.css `.mini-btn-*` (user-management
+ * ui-design §元件樹 RowActions): success, error and info soft fills and a
+ * neutral outline. shadcn's `link` is removed on purpose; the gallery's
+ * completeness test reads this array at run time, so a variant added here
+ * must also be shown there.
  */
 export const buttonVariantValues = [
   "default",
@@ -17,10 +20,17 @@ export const buttonVariantValues = [
   "secondary",
   "ghost",
   "destructive",
+  "success-soft",
+  "error-soft",
+  "info-soft",
+  "neutral-outline",
 ] as const;
 
-/** Heights 36, 44 and 52px (ui-design.md §用途 → token). */
-export const buttonSizeValues = ["sm", "md", "lg"] as const;
+/**
+ * Heights 30, 36, 44 and 52px (ui-design.md §用途 → token); `xs` is the
+ * table-row button of button.css `.mini-btn` (30px, 12px semibold text).
+ */
+export const buttonSizeValues = ["xs", "sm", "md", "lg"] as const;
 
 export type ButtonVariant = (typeof buttonVariantValues)[number];
 export type ButtonSize = (typeof buttonSizeValues)[number];
@@ -33,9 +43,14 @@ const variantClasses = {
   secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
   ghost: "text-foreground hover:bg-accent hover:text-accent-foreground",
   destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+  "success-soft": "border-success-border bg-success-bg text-success hover:border-success",
+  "error-soft": "border-error-border bg-error-bg text-error hover:border-error",
+  "info-soft": "border-info-border bg-info-bg text-info hover:border-info",
+  "neutral-outline": "border-border bg-card text-foreground hover:border-ring hover:text-primary",
 } satisfies Record<ButtonVariant, string>;
 
 const sizeClasses = {
+  xs: "h-7.5 gap-(--space-xs) px-2.5 text-(length:--text-label) font-semibold has-[>svg]:px-1.5",
   sm: "h-9 gap-1.5 px-3 has-[>svg]:px-2.5",
   md: "h-11 px-4 has-[>svg]:px-3",
   lg: "h-13 px-6 has-[>svg]:px-4",

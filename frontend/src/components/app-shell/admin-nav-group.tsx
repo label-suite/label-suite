@@ -80,7 +80,6 @@ function AdminSubmenu({ id, open, entries, onNavClick }: AdminSubmenuProps) {
                   ? "admin-nav-user-management-link"
                   : "admin-nav-role-settings-link"
               }
-              aria-current={entry.current ? "page" : undefined}
               data-current={entry.current}
               onClick={(event) => {
                 onNavClick?.(entry, event);
@@ -104,8 +103,9 @@ function AdminSubmenu({ id, open, entries, onNavClick }: AdminSubmenuProps) {
  * pointer press outside closes it. On a phone or a collapsed sidebar it is a
  * plain link to User Management, and an open submenu closes.
  *
- * Only one element carries aria-current="page": a current submenu entry while
- * the submenu is shown, otherwise the button.
+ * Only the button carries aria-current="page" (07-01-S10, S22): System
+ * Administration is the one current main item; the current submenu entry is
+ * marked by its look only (data-current, 07-01-S12).
  */
 export function AdminNavGroup({ item, viewport, collapsed, onNavClick }: AdminNavGroupProps) {
   const { t } = useTranslation("appShell");
@@ -129,7 +129,6 @@ export function AdminNavGroup({ item, viewport, collapsed, onNavClick }: AdminNa
   }
 
   const entries = item.children ?? [];
-  const entryIsCurrent = open && entries.some((entry) => entry.current);
   const label = t(item.labelKey);
   const Icon = NAV_ICONS[item.key];
 
@@ -150,7 +149,7 @@ export function AdminNavGroup({ item, viewport, collapsed, onNavClick }: AdminNa
         title={label}
         aria-expanded={open}
         aria-controls={submenuId}
-        aria-current={item.current && !entryIsCurrent ? "page" : undefined}
+        aria-current={item.current ? "page" : undefined}
         data-current={item.current}
         onClick={() => {
           setOpen((value) => !value);

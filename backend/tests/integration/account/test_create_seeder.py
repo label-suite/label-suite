@@ -60,6 +60,7 @@ async def _run(
 async def test_the_first_seeder_admin_is_created_and_can_sign_in(
     tmp_path: Path, account_db: AsyncSession, client: httpx.AsyncClient
 ) -> None:
+    """[06-01-S59] The first Seeder admin is created and can sign in with the password."""
     password = _fresh_password()
 
     code, output = await _run(
@@ -94,6 +95,7 @@ async def test_the_first_seeder_admin_is_created_and_can_sign_in(
 async def test_running_again_with_the_same_email_changes_nothing(
     tmp_path: Path, account_db: AsyncSession
 ) -> None:
+    """[06-01-S60] Running again with the same Email changes nothing."""
     password = _fresh_password()
     args = ("--email", ADMIN, "--name", "管理員", "--password-stdin")
     assert (await _run(tmp_path, *args, stdin=password + "\n"))[0] == 0
@@ -130,6 +132,7 @@ async def test_another_email_once_a_seeder_exists_fails(
 async def test_an_existing_account_is_never_promoted(
     tmp_path: Path, account_db: AsyncSession, client: httpx.AsyncClient
 ) -> None:
+    """[06-01-S61] Naming an existing account fails and never raises its role."""
     user = await add_user(account_db, email="member@example.org")
     assert (await Browser(client).sign_in("member@example.org")).status_code == 201
 
@@ -232,11 +235,25 @@ async def test_the_module_entry_point_runs_with_stdin(
     assert await UserRepository(account_db).get_seeder() is not None
 
 
-def test_no_endpoint_creates_an_account(tmp_path: Path) -> None:
+def test_no_endpoint_creates_or_marks_a_seeder_admin(tmp_path: Path) -> None:
     # The production assembly, not the harness: test-only probe routes are not endpoints.
-    paths = create_app(make_test_settings(tmp_path)).openapi()["paths"]
+    # User management (06-01) creates accounts, but never a Seeder admin: no path names
+    # one and no request body accepts the flag.
+    document = create_app(make_test_settings(tmp_path)).openapi()
+    schemas = document["components"]["schemas"]
+    request_schemas = {
+        ref.rsplit("/", 1)[-1]
+        for item in document["paths"].values()
+        for operation in item.values()
+        for content in operation.get("requestBody", {}).get("content", {}).values()
+        if (ref := content.get("schema", {}).get("$ref"))
+    }
 
-    assert not [path for path in paths if "user" in path or "seeder" in path]
+    assert not [path for path in document["paths"] if "seeder" in path.lower()]
+    assert request_schemas
+    assert not [
+        name for name in request_schemas if "isSeeder" in schemas[name].get("properties", {})
+    ]
 
 
 async def test_a_seeder_created_in_between_makes_the_insert_fail_cleanly(
