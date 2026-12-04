@@ -29,8 +29,8 @@
 
 ### Modified Capabilities
 
-- `user-management`：依 06-01 現況改寫既有 31 條 requirement，補上沒有寄信服務的分支、信未寄出、長度上限、時區、停用與改 Email 的連帶後果（一次性連結、待驗證 Email 變更）、資料庫層 Seeder 保護與六種異動紀錄
-- `login-session`：「只有真正的登出才記成登出」的安全撤銷清單加上帳號被停用、系統管理員改 Email 兩種（01-05-S11、S18、S38）
+- `user-management`：依 06-01 現況改寫既有 31 條 requirement（其中 5 條因 Scenario 改用規格頁的名稱，以 REMOVED 加 ADDED 換成新名稱），補上沒有寄信服務的分支、信未寄出、長度上限、時區、停用與改 Email 的連帶後果（一次性連結、待驗證 Email 變更）、資料庫層 Seeder 保護與六種異動紀錄
+- `login-session`：新增「系統管理員停用帳號後所有裝置立刻失效」「系統管理員改 Email 後所有裝置重新登入」兩條 requirement，兩種撤銷都不記成登出（01-05-S11、S18、S38）
 - `account-email-change`：「系統管理員改 Email 後待驗證的連結失效」由只驗使用者這一半改為端到端，並補上停用帳號時取消待驗證變更（01-04 Q34、01-04-S89）
 - `app-shell-sidebar`：系統管理頁指定角色標示讀作「系統管理員」，次選單與手機、收合時的進入落到使用者管理頁（07-01-S08、S22、S24、S49）
 
