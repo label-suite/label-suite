@@ -130,8 +130,10 @@ function useFormWrites(options: UserActionsOptions, kit: WriteKit) {
           return "close";
         }
         refresh(user.id);
+        // Decided from the saved account, not the list row, which may be out of date.
+        const saved = data.user;
         const inviteEmailChanged =
-          user.passwordSetupPending && user.status === "active" && data.user.email !== user.email;
+          saved.passwordSetupPending && saved.status === "active" && saved.email !== user.email;
         notify(updatedNotice(inviteEmailChanged, t));
         return "close";
       } catch (error: unknown) {

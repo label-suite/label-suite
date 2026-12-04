@@ -429,6 +429,21 @@ describe("editing an account", () => {
     expect(writes().at(-1)?.body).toMatchObject({ role: "super_admin" });
   });
 
+  it("adds no TS-06 when the saved account is no longer waiting for a link, whatever the list showed", async () => {
+    const user = userEvent.setup();
+    // The list still shows Rachel as pending; meanwhile she set a password.
+    server.use(
+      editHandler((target, body) => ({ ...target, ...body, passwordSetupPending: false })),
+    );
+    renderUserManagement();
+    const dialog = await openEdit(user, "Rachel Su");
+    await fill(user, dialog, { email: "rachel.new@example.com" });
+    await user.click(within(dialog).getByRole("button", { name: "儲存" }));
+
+    const toast = await toastWith("帳號資訊已更新");
+    expect(within(toast).queryByText(/原本的設定密碼連結已失效/)).toBeNull();
+  });
+
   it("adds TS-06 when an active invitee's Email changed", async () => {
     const user = userEvent.setup();
     server.use(editHandler((target, body) => ({ ...target, ...body })));
