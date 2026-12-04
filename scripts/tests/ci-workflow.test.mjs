@@ -175,7 +175,7 @@ describe("conditional jobs read their own changes output (issue #823)", () => {
 
 describe("C4: backend-sqlite", () => {
   const pytest =
-    /pytest -m "not redis" --cov=app --cov-branch --junitxml=test-results\/junit-sqlite\.xml/;
+    /pytest -n auto -m "not redis" --cov=app --cov-branch --junitxml=test-results\/junit-sqlite\.xml/;
 
   test("steps run in the order ruff check, ruff format, mypy, lint-imports, pytest, skip summary", () => {
     const order = [
@@ -234,7 +234,7 @@ describe("C4: backend-sqlite", () => {
 
 describe("C4: backend-postgres", () => {
   const pytest =
-    /pytest -m "not redis" --cov=app --cov-branch --junitxml=test-results\/junit-postgres\.xml/;
+    /pytest -n auto -m "not redis" --cov=app --cov-branch --junitxml=test-results\/junit-postgres\.xml/;
 
   test("uses a postgres:16 service container", () => {
     const services = Object.values(job("backend-postgres").services ?? {});
@@ -297,7 +297,8 @@ describe("C4: backend-postgres", () => {
 });
 
 describe("C4: backend-redis", () => {
-  const pytest = /pytest -m redis --cov=app --cov-branch --junitxml=test-results\/junit-redis\.xml/;
+  const pytest =
+    /pytest -m redis -p no:xdist --cov=app --cov-branch --junitxml=test-results\/junit-redis\.xml/;
   const redisService = () =>
     Object.values(job("backend-redis").services ?? {}).find(
       (service) => service.image === "redis:7-alpine",
@@ -337,6 +338,16 @@ describe("C4: backend-redis", () => {
     const run = job("backend-redis").steps[order[2]].run;
     assert.doesNotMatch(run, /--summary/);
     assert.match(run, /test-results\/junit-redis\.xml/);
+  });
+
+  test("the pytest step runs in one process, with no -n and the xdist plugin off", () => {
+    const step = job("backend-redis").steps[requireStep("backend-redis", pytest)];
+    assert.doesNotMatch(step.run, /(^|\s)(-n|--numprocesses)(\s|=|$)/);
+    assert.match(step.run, / -p no:xdist /);
+    // Nothing can hand the step a PYTEST_ADDOPTS that asks for workers.
+    for (const env of [workflow.env, job("backend-redis").env, step.env]) {
+      assert.equal("PYTEST_ADDOPTS" in (env ?? {}), false);
+    }
   });
 
   test("the pytest step points TEST_REDIS_URL at the service and writes .coverage.redis", () => {

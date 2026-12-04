@@ -140,7 +140,7 @@ API 一個請求一個 session、worker 一個 task 一個同步 session，用�
 
 :::note{title="B7 的反例與檢查方式" collapsible}
 - **反例**：整個測試套件只跑 SQLite，PR 寫「資料層測試通過」
-- **檢查方式**：CI 有三個後端 job。`backend-sqlite` 不設 `TEST_DATABASE_URL`，`backend-postgres` 以 `postgres:16` 服務容器與 `TEST_DATABASE_URL` 執行；兩個資料庫 job 都不起 Redis、都跑 `uv run pytest -m "not redis"`，SQLite 輪會跳過標 `postgres` 的測試，PostgreSQL 輪再以 `node ../scripts/check-junit-skips.mjs` 讓任何 skipped 失敗。`backend-redis` 以主機埠 6380 的 Redis service 跑 `uv run pytest -m redis`，任何 skipped 都失敗。`coverage` 合併三個 job 的後端覆蓋率檔；哪些行為「牽涉兩層差異」仍由撰寫測試的人判斷，靠審查
+- **檢查方式**：CI 有三個後端 job。`backend-sqlite` 不設 `TEST_DATABASE_URL`，`backend-postgres` 以 `postgres:16` 服務容器與 `TEST_DATABASE_URL` 執行；兩個資料庫 job 都不起 Redis、都以多個行程平行跑 `uv run pytest -n auto -m "not redis"`，SQLite 輪會跳過標 `postgres` 的測試，PostgreSQL 輪再以 `node ../scripts/check-junit-skips.mjs` 讓任何 skipped 失敗。PostgreSQL 輪的每個行程在同一台伺服器上使用自己的 `<基底>_gw<n>` 資料庫（例如 `postgres_gw0`），開跑時建立、跑完刪除，所以 `TEST_DATABASE_URL` 的帳號需要建庫權限（CREATEDB）；建不了庫時該行程的測試全部失敗，不會變成 skipped。`backend-redis` 以主機埠 6380 的 Redis service 單一行程跑 `uv run pytest -m redis`，任何 skipped 都失敗。`coverage` 合併三個 job 的後端覆蓋率檔；哪些行為「牽涉兩層差異」仍由撰寫測試的人判斷，靠審查
 - **表與欄位說明的覆蓋**（已建置，兩層測試）：
   - `backend/tests/unit/test_db_comments.py`（metadata 層）：載入所有業務模組的 model 後，要求共用 `Base.metadata` 的每張表與每個欄位都有非空白的 `comment`，失敗訊息指名 `表.欄位`；另檢查已落地的五張表都被載入、每個 `models` 模組都登記了 mapper，避免漏載讓檢查空轉。不需資料庫，所以 `backend-sqlite` 與 `backend-postgres` 都會跑
   - `backend/tests/integration/test_db_comments_postgres.py`（PostgreSQL 層）：標 `postgres`，在 `alembic upgrade head` 後讀系統目錄，逐表比對資料庫存的說明與 model 的是否相同，差異指名 `表.欄位` 並列出兩邊的值。只有 `backend-postgres` 會跑；`backend-sqlite` 把它標為 skipped
@@ -388,6 +388,7 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-04 | 兩個資料庫 job 以 `-n auto` 平行執行，PostgreSQL 輪每個行程使用自己的 `<基底>_gw<n>` 資料庫、帳號需要建庫權限，`backend-redis` 維持單一行程（[B7](#b7-雙資料庫的測試要求)） | 兩個資料庫 job 單一行程共用 `TEST_DATABASE_URL` 的資料庫 | [#938](https://github.com/label-suite/label-suite/issues/938) |
 | 2026-12-03 | B1 的資料庫 driver 邊界擴為只有 `app.core` 可直接 import；共用衝突辨識同時支援 `sqlstate` 與 psycopg2 的 `pgcode`（[B1](#b1-分層與允許的-import)） | 只禁止 `app.modules` 直接 import driver，且同步 PostgreSQL driver 的衝突碼未被辨識 | [#929](https://github.com/label-suite/label-suite/issues/929) |
 | 2026-12-03 | B1 禁止 `app.modules` 直接 import 資料庫 driver；driver 錯誤辨識集中在 `app.core.db`，由 CI `lint-imports` 強制（[B1](#b1-分層與允許的-import)） | service 自行 import driver 並判斷 driver 錯誤 | [#922](https://github.com/label-suite/label-suite/issues/922) |
 | 2026-12-03 | 新增 B14 外部輸入的總量上限與 B15 不依賴第三方套件的私有 API，兩條都由人工／獨立審查（[B14](#b14-外部輸入的總量上限)、[B15](#b15-不依賴第三方套件的私有-api)） | 後端規範原本只要求輸入驗證，沒有規定解析與解壓縮的累計上限或第三方 API 的公開邊界 | [#921](https://github.com/label-suite/label-suite/issues/921) |

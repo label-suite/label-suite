@@ -52,6 +52,16 @@ async def clear_accounts(engine: AsyncEngine) -> None:
             await conn.execute(delete(model))
 
 
+CLOSED_LOCAL_PORT = 29871
+"""A local TCP port nothing listens on, for "the database is unreachable" tests.
+
+It lies below the ephemeral port ranges of Linux (32768-60999) and macOS (49152-65535), so
+a ``bind`` to port 0 never hands it out: no other xdist worker's server can start on it
+mid-test, as it could on a port probed free a moment earlier (pytest-xdist design D7). Its
+five digits keep a check that the port number never leaks meaningful.
+"""
+
+
 AUDIT_PRIOR_REVISION = "01a3ae43a139"
 """The revision right below the audit log; stepping down to it drops only ``audit_events``."""
 

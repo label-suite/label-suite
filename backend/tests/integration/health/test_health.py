@@ -8,7 +8,6 @@ service and call the health check (design D10).
 import asyncio
 import logging
 import re
-import socket
 import time
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
@@ -25,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.core.config import Settings
 from app.main import create_app
 from tests.conftest import ALLOWED_ORIGIN, TEST_AUTH_SECRET, TEST_DATABASE_URL
+from tests.integration.conftest import CLOSED_LOCAL_PORT
 
 pytestmark = pytest.mark.integration
 
@@ -192,19 +192,11 @@ async def test_health_response_carries_no_deployment_information(
 # --- database unavailable --------------------------------------------------------------
 
 
-def _closed_port() -> int:
-    """Return a local port that nothing listens on."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        port: int = probe.getsockname()[1]
-    return port
-
-
 async def test_unreachable_database_returns_a_503_envelope(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.WARNING)
-    port = _closed_port()
+    port = CLOSED_LOCAL_PORT
     app = create_app(_settings(f"postgresql://CANARY-user:CANARY-pw@127.0.0.1:{port}/x", tmp_path))
 
     async with _serve(app) as http:
@@ -225,7 +217,7 @@ async def test_unreachable_database_returns_a_503_envelope(
 
 
 async def test_unavailable_message_is_localised(tmp_path: Path) -> None:
-    app = create_app(_settings(f"postgresql://u:p@127.0.0.1:{_closed_port()}/x", tmp_path))
+    app = create_app(_settings(f"postgresql://u:p@127.0.0.1:{CLOSED_LOCAL_PORT}/x", tmp_path))
 
     async with _serve(app) as http:
         response = await http.get(HEALTH_PATH, headers={"Accept-Language": "zh-TW"})

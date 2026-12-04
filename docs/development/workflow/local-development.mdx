@@ -208,15 +208,15 @@ worker 只讀自己終端機的環境變數，不讀 `.env`；`REDIS_URL` 沒設
 
 ## 跑測試
 
-後端測試分三輪：SQLite 與 PostgreSQL 兩輪都排除 `redis` 標記，Redis 輪只跑 `redis` 標記；三輪都要通過，對應 CI 的 `backend-sqlite`、`backend-postgres` 與 `backend-redis`。
+後端測試分三輪：SQLite 與 PostgreSQL 兩輪都排除 `redis` 標記、以 `-n auto` 平行執行，Redis 輪只跑 `redis` 標記、單一行程執行；三輪都要通過，對應 CI 的 `backend-sqlite`、`backend-postgres` 與 `backend-redis`。
 
 ```bash
 # SQLite 輪（沒設 TEST_DATABASE_URL；postgres 標記的測試會跳過）
-(cd backend && uv run pytest -m "not redis")
+(cd backend && uv run pytest -n auto -m "not redis")
 
 # PostgreSQL 輪：先起一個拋棄式的資料庫，埠選一個沒被占用的
 docker run -d --name label-suite-test-pg -e POSTGRES_PASSWORD=devpass -p 55432:5432 postgres:16
-(cd backend && TEST_DATABASE_URL=postgresql+asyncpg://postgres:devpass@localhost:55432/postgres uv run pytest -m "not redis")
+(cd backend && TEST_DATABASE_URL=postgresql+asyncpg://postgres:devpass@localhost:55432/postgres uv run pytest -n auto -m "not redis")
 docker rm -f label-suite-test-pg
 
 # Redis 輪：主機埠固定用 6380，只有明確讀 TEST_REDIS_URL 的測試會連到它
@@ -224,6 +224,24 @@ docker rm -f label-suite-test-redis 2>/dev/null
 docker run -d --name label-suite-test-redis -p 6380:6379 redis:7-alpine
 (cd backend && TEST_REDIS_URL=redis://localhost:6380/2 uv run pytest -m redis)
 docker rm -f label-suite-test-redis
+```
+
+`-n auto` 依機器的 CPU 數開行程；拿掉 `-n auto` 就是單一行程執行，例如只跑一個測試檔時。
+
+PostgreSQL 輪平行執行時，每個行程在 `TEST_DATABASE_URL` 的同一台伺服器上建立自己的資料庫 `<基底>_gw<n>`（上例是 `postgres_gw0`、`postgres_gw1`…），建立後在資料庫的註解寫上標記 `label-suite pytest-xdist worker database; safe to drop`，跑完只刪自己這次建立的那一個。所以帳號需要建庫權限（CREATEDB）；上例的 `postgres` 帳號已具備，沒有權限時該行程的測試全部失敗。
+
+測試只刪帶著這個標記的資料庫，不碰基底資料庫與其他資料庫：
+
+- 同名的資料庫已存在、但沒有標記（例如別的專案剛好用了 `postgres_gw0`）時，該行程的測試全部失敗並指出資料庫名，那個資料庫原封不動。改用別的基底資料庫名，或自己確認後再處理它。
+- 每個行程在動手前先取得以資料庫名稱為鍵的鎖（PostgreSQL 的 advisory lock），持有到跑完。同一台伺服器上同時跑兩輪時，後到的那一輪取不到鎖，該行程的測試全部失敗並說明另一輪正在使用這個資料庫，不會刪除或重建它。
+- 有標記、但沒有任何一輪持有鎖的同名資料庫是上次中斷留下的，下一次執行會先刪掉（連同殘留的連線）再重建。
+
+要手動清掉中斷留下的資料庫，在拋棄式容器還在時執行；它只挑出帶著標記的 `postgres_gw<n>`：
+
+```bash
+docker exec label-suite-test-pg psql -U postgres -Atc \
+  "SELECT format('DROP DATABASE IF EXISTS %I;', datname) FROM pg_database WHERE datname ~ '^postgres_gw[0-9]+$' AND shobj_description(oid, 'pg_database') = 'label-suite pytest-xdist worker database; safe to drop'" \
+  | docker exec -i label-suite-test-pg psql -U postgres
 ```
 
 PostgreSQL 與 Redis 兩輪都不應有任何測試被跳過；CI 會用 `scripts/check-junit-skips.mjs` 檢查。
