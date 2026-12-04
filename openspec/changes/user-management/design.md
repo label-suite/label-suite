@@ -10,7 +10,7 @@
 - `MailService.send_now` 能同步寄一次並回報 `SENT`／`FAILED`／`NOT_CONFIGURED`；沒有寄信服務時 `record_unsent_link` 把連結寫進專用紀錄
 - backend-agent-rules B4 禁止在交易裡做外部呼叫、禁止把「寄完信再 commit」當預設做法；B11 限制檔案 400 行、函式複雜度 10；前端 F12 限制檔案 300 行、函式 80 行
 - 前端還沒有任何系統管理頁，`/admin/user-management` 只在 `lib/route-paths.ts` 有常數、側欄有連結，路由沒有註冊
-- Q9 的文案已由維護者核可（ui-design §文案草稿，見 D16）
+- Q9 的文案已由維護者核可（ui-design §文案，見 D16）
 
 ## Goals / Non-Goals
 
@@ -94,7 +94,7 @@
   - `ACCOUNT_USER_EMAIL_EXISTS`、`ACCOUNT_SETUP_MAIL_FAILED`、`ACCOUNT_SETUP_NOT_PENDING`：**標題是後端 `message`**（ER-01、ER-02、ER-05），補充說明是前端文字（填入的電子郵件；新增時 ER-03、重發時 ER-04；ER-06）
   - `ACCOUNT_SEEDER_PROTECTED`、`ACCOUNT_LAST_ADMIN`：**標題是前端文字、依操作選**（停用 ER-07、降級 ER-08；停用 ER-10、降級 ER-11），補充說明是後端 `message`（ER-09、ER-12）
   - `ACCOUNT_UPDATE_CONFLICT`、`INTERNAL_ERROR`（含稽核寫入失敗，S53）、`NOT_FOUND`：前兩個的標題是 ER-13，補充說明分別是 ER-14（列表已重新整理、請再試一次）與 ER-15（帳號維持原狀）；`NOT_FOUND` 的標題是 ER-16、補充說明是 ER-17（列表已重新整理）。這些都是前端的頁面狀態文字，不論後端回什麼都照顯示。理由：這三個是全站共用碼，全站訊息不能描述本頁的狀態，而 A8 禁止的是重新翻譯或複製後端訊息，不是頁面狀態的介面文字
-- 前端語言檔只放表單驗證、上述前端文字（標題、補充說明）、按鈕與標籤等純介面字句（ui-design §提示文字、§文案草稿）
+- 前端語言檔只放表單驗證、上述前端文字（標題、補充說明）、按鈕與標籤等純介面字句（ui-design §提示文字、§文案）
 
 - **替代方案**：沿用 `ACCOUNT_EMAIL_IN_USE`——訊息與 S26 不同，A8 又不准前端改寫後端訊息，否決
 - **替代方案**：前端依碼查語言檔顯示 ER-* 句子——等於前端重新翻譯後端錯誤，違反 A8，否決
@@ -128,11 +128,11 @@
 
 ### D15 設定密碼信中英雙語、繁中在前，與重設信共用組連結的函式（Q9、system-design T7）
 
-`PasswordSetupMailComposer` 的 `kind` 為 `password_setup`，內容只有收件人姓名、平台名稱、一條連結、24 小時內有效且只能用一次；連結形式沿用 `/account/reset-password#token=…`（#724 D24），與 `PasswordResetMailComposer` 共用同一個模組內組連結的函式。信件字面照 ui-design §文案草稿 ML-01～ML-07。
+`PasswordSetupMailComposer` 的 `kind` 為 `password_setup`，內容只有收件人姓名、平台名稱、一條連結、24 小時內有效且只能用一次；連結形式沿用 `/account/reset-password#token=…`（#724 D24），與 `PasswordResetMailComposer` 共用同一個模組內組連結的函式。信件字面照 ui-design §文案 ML-01～ML-07。
 
-### D16 文案依已核可的 ui-design §文案草稿 實作（Q9）
+### D16 文案依已核可的 ui-design §文案 實作（Q9）
 
-維護者 2026-12-04 核可 ui-design §文案草稿 整張表（artifact <https://claude.ai/artifact/9ZPFoWX5u74kLPWoEStRVu>），並裁定 UI-14（登入頁不加句子，DS-06 不用）、UI-15（停用自己用 DS-02 的警示）、UI-16（設定密碼信寫出 24 小時有效，ML-06）、UI-17（prototype 有英文的照 prototype，新列寫 password setup email，品牌字 Email）。前端兩語語言檔（錯誤 toast 中屬前端文字的句子：ER-03、ER-04、ER-06、ER-07、ER-08、ER-10、ER-11、ER-13～ER-17）、後端新錯誤碼的兩語訊息（ER-01、ER-02、ER-05、ER-09、ER-12，toast 怎麼組見 D8）與設定密碼信都直接寫定稿字面，以編號（TS-、DS-、FM-、ER-、AL-、ST-、ML-）對照；specs 的 THEN 已寫入定稿字面並附編號。
+維護者 2026-12-04 核可 ui-design §文案 整張表（artifact <https://claude.ai/artifact/9ZPFoWX5u74kLPWoEStRVu>），並裁定 UI-14（登入頁不加句子，DS-06 不用）、UI-15（停用自己用 DS-02 的警示）、UI-16（設定密碼信寫出 24 小時有效，ML-06）、UI-17（prototype 有英文的照 prototype，新列寫 password setup email，品牌字 Email）。前端兩語語言檔（錯誤 toast 中屬前端文字的句子：ER-03、ER-04、ER-06、ER-07、ER-08、ER-10、ER-11、ER-13～ER-17）、後端新錯誤碼的兩語訊息（ER-01、ER-02、ER-05、ER-09、ER-12，toast 怎麼組見 D8）與設定密碼信都直接寫定稿字面，以編號（TS-、DS-、FM-、ER-、AL-、ST-、ML-）對照；specs 的 THEN 已寫入定稿字面並附編號。
 
 ## Risks / Trade-offs
 

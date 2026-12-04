@@ -42,7 +42,7 @@ prototype 只有一個面板，在斷點自動換邊；實作的原語提供 `si
 
 `--z-modal`（遮罩，面板在它上面一層）、`--dur-normal`、`--ease-standard`、`--space-md`、`--space-lg`、`--radius-xl`（底部變體的上緣）、`--shadow-xl`、`--color-white`、`--color-border`、`--color-ink`、`--color-text-soft`、`--font-serif-display`、`--color-primary`（焦點環）。
 
-遮罩是 `rgba(0,0,0,0.3)`（`:5`），寫死；寬 `480px`、高 `72vh` 與標題 `20px` 也是字面值。實作照抄字面值，不為它們另立 token。
+prototype 的遮罩是寫死的 `rgba(0,0,0,0.3)`（`:5`）；實作不照抄色碼，沿用既有 Dialog 基底的語意遮罩（`frontend/src/components/ui/dialog.tsx` 的 `bg-background/80`），讓兩種主題一致。寬 `480px`、高 `72vh` 與標題 `20px` 是版面尺寸，照抄字面值，不另立 token。
 
 ## 鍵盤與焦點
 
