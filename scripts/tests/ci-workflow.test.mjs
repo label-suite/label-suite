@@ -204,17 +204,31 @@ describe("C4: backend-sqlite", () => {
   test("the pytest step writes coverage to .coverage.sqlite and runs without TEST_DATABASE_URL", () => {
     const step = job("backend-sqlite").steps[requireStep("backend-sqlite", pytest)];
     assert.equal(step.env?.COVERAGE_FILE, ".coverage.sqlite");
+    assert.equal(step.env?.PYTEST_ADDOPTS, "--durations=30");
     assert.equal("TEST_DATABASE_URL" in (step.env ?? {}), false);
     assert.equal("TEST_DATABASE_URL" in (job("backend-sqlite").env ?? {}), false);
   });
 
   test("the coverage upload keeps hidden files and fails when the file is missing", () => {
-    const uploads = uploadSteps("backend-sqlite");
+    const uploads = uploadSteps("backend-sqlite").filter((step) =>
+      step.with.name.startsWith("coverage-"),
+    );
     assert.equal(uploads.length, 1);
     assert.equal(uploads[0].with.name, "coverage-backend-sqlite");
     assert.match(uploads[0].with.path, /\.coverage\.sqlite$/);
     assert.equal(uploads[0].with["include-hidden-files"], true);
     assert.equal(uploads[0].with["if-no-files-found"], "error");
+  });
+
+  test("the JUnit report is uploaded even when the tests fail", () => {
+    const junit = uploadSteps("backend-sqlite").filter((step) =>
+      step.with.name.startsWith("junit-"),
+    );
+    assert.equal(junit.length, 1);
+    assert.equal(junit[0].with.name, "junit-backend-sqlite");
+    assert.equal(junit[0].with.path, "backend/test-results/junit-sqlite.xml");
+    assert.equal(junit[0].if, "always()");
+    assert.equal(junit[0].with["if-no-files-found"], "warn");
   });
 });
 
@@ -248,6 +262,7 @@ describe("C4: backend-postgres", () => {
   test("the pytest step points TEST_DATABASE_URL at the service and writes .coverage.postgres", () => {
     const step = job("backend-postgres").steps[requireStep("backend-postgres", pytest)];
     assert.equal(step.env?.COVERAGE_FILE, ".coverage.postgres");
+    assert.equal(step.env?.PYTEST_ADDOPTS, "--durations=30");
     const url = step.env?.TEST_DATABASE_URL ?? "";
     assert.match(url, /^postgresql\+asyncpg:\/\/postgres:[^@]+@localhost:5432\//);
     // The password is derived from the run, never a literal (AGENTS.md hard rule 8).
@@ -259,12 +274,25 @@ describe("C4: backend-postgres", () => {
   });
 
   test("the coverage upload keeps hidden files and fails when the file is missing", () => {
-    const uploads = uploadSteps("backend-postgres");
+    const uploads = uploadSteps("backend-postgres").filter((step) =>
+      step.with.name.startsWith("coverage-"),
+    );
     assert.equal(uploads.length, 1);
     assert.equal(uploads[0].with.name, "coverage-backend-postgres");
     assert.match(uploads[0].with.path, /\.coverage\.postgres$/);
     assert.equal(uploads[0].with["include-hidden-files"], true);
     assert.equal(uploads[0].with["if-no-files-found"], "error");
+  });
+
+  test("the JUnit report is uploaded even when the tests fail", () => {
+    const junit = uploadSteps("backend-postgres").filter((step) =>
+      step.with.name.startsWith("junit-"),
+    );
+    assert.equal(junit.length, 1);
+    assert.equal(junit[0].with.name, "junit-backend-postgres");
+    assert.equal(junit[0].with.path, "backend/test-results/junit-postgres.xml");
+    assert.equal(junit[0].if, "always()");
+    assert.equal(junit[0].with["if-no-files-found"], "warn");
   });
 });
 
