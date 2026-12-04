@@ -4,6 +4,17 @@ The test database is PostgreSQL when ``TEST_DATABASE_URL`` is set and a SQLite
 file under ``tmp_path`` otherwise (design D10). ``db_engine`` only provides an
 engine; ``migrated_engine`` builds on it and runs ``alembic upgrade head``.
 
+Under ``pytest -n`` (pytest-xdist) every worker gets its own PostgreSQL database so
+no two processes share one (pytest-xdist design D4). At import time the module
+constant ``TEST_DATABASE_URL`` is re-pointed from the configured database
+(``BASE_TEST_DATABASE_URL``) to ``<base database>_<worker id>``, so every fixture and
+test module that imports it follows without change. ``worker_database`` drops any
+leftover of that database, creates it before the worker's first test and drops it after
+the last, over an AUTOCOMMIT connection to the base URL; it touches no other database.
+A database that cannot be created fails every test of the worker instead of skipping
+them. Without ``-n``, or on SQLite, nothing is created and each SQLite test keeps its
+own file under ``tmp_path``.
+
 ``app`` is the production assembly from ``create_app`` with the test-only probe
 router added under the same ``/api/v1`` parent router; ``client`` runs its
 lifespan and talks to it through ``httpx.ASGITransport`` (design D8).
@@ -28,18 +39,30 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 from pydantic import SecretStr
-from sqlalchemy import Connection
+from sqlalchemy import Connection, make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import DatabaseSettings, Settings
-from app.core.db import create_engine
+from app.core.db import create_engine, create_sync_engine
 from app.core.log_config import configure_logging, is_repo_handler
 from app.main import create_api_router, create_app
 from tests.probe import probe_router
+from tests.support.database import worker_database_url
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.mail import CLOSED_PORT_REDIS_URL
 
-TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or None
+BASE_TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or None
+"""``TEST_DATABASE_URL`` as configured; under ``-n`` only ``worker_database`` connects to it."""
+
+XDIST_WORKER_ID = os.environ.get("PYTEST_XDIST_WORKER") or None
+"""This process's xdist worker id (``gw0``, ``gw1``...); ``None`` when the run is not parallel."""
+
+TEST_DATABASE_URL = (
+    None
+    if BASE_TEST_DATABASE_URL is None
+    else worker_database_url(BASE_TEST_DATABASE_URL, XDIST_WORKER_ID)
+)
+"""The PostgreSQL database this process's tests use, or ``None`` for SQLite."""
 
 _CONFIGURED_LOGGERS = (
     "uvicorn",
@@ -96,6 +119,48 @@ def capture_logs() -> Callable[[Settings], io.StringIO]:
         return buffer
 
     return capture
+
+
+def _admin_engine_settings(base_url: str, tmp_path: Path) -> DatabaseSettings:
+    return DatabaseSettings(database_url=base_url, sqlite_path=tmp_path / "unused.db")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def worker_database(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """Create this xdist worker's PostgreSQL database for the session and drop it after.
+
+    Does nothing on SQLite or without ``-n``. Otherwise it connects to
+    ``BASE_TEST_DATABASE_URL`` with AUTOCOMMIT only to run ``DROP DATABASE IF EXISTS
+    ... WITH (FORCE)`` (a leftover from an interrupted run), ``CREATE DATABASE``, and the
+    same ``DROP`` at the end; the name comes from ``worker_database_url``, which only
+    yields ``<base>_gw<digits>`` names of letters, digits and underscores.
+
+    Raises:
+        RuntimeError: The database cannot be dropped or created (for example the account
+            lacks ``CREATEDB``); every test of this worker then errors instead of skipping.
+    """
+    if BASE_TEST_DATABASE_URL is None or TEST_DATABASE_URL is None or XDIST_WORKER_ID is None:
+        yield
+        return
+    name = make_url(TEST_DATABASE_URL).database
+    settings = _admin_engine_settings(BASE_TEST_DATABASE_URL, tmp_path_factory.mktemp("admin"))
+    engine = create_sync_engine(settings).execution_options(isolation_level="AUTOCOMMIT")
+    drop = text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+    try:
+        try:
+            with engine.connect() as connection:
+                connection.execute(drop)
+                connection.execute(text(f'CREATE DATABASE "{name}"'))
+        except Exception as error:
+            raise RuntimeError(
+                f"cannot create the per-worker test database {name!r} for xdist worker "
+                f"{XDIST_WORKER_ID}: {error}; the TEST_DATABASE_URL account needs CREATEDB"
+            ) from error
+        yield
+        with engine.connect() as connection:
+            connection.execute(drop)
+    finally:
+        engine.dispose()
 
 
 def make_test_database_settings(tmp_path: Path) -> DatabaseSettings:

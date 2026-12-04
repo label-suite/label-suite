@@ -2,8 +2,8 @@
 
 ## 1. 依賴與每個行程的 PostgreSQL 資料庫
 
-- [ ] 1.1 在 `backend/` 執行 `uv add --dev pytest-xdist`，只動 `backend/pyproject.toml` 的 dev 群組與 `backend/uv.lock`。驗證：`uv sync --locked` 成功；`uv.lock` 有 `pytest-xdist` 與 `execnet`；`uv run pytest backend/tests/unit/test_runtime_dependencies.py` 通過（兩者都不在 runtime closure 內）（design D1） [@backend-developer]
-- [ ] 1.2 TDD：先寫 unit 測試 `backend/tests/unit/test_parallel_test_database.py`，再在 `backend/tests/support/database.py` 實作命名與名稱檢查的純函式。測試涵蓋以下情境：
+- [x] 1.1 在 `backend/` 執行 `uv add --dev pytest-xdist`，只動 `backend/pyproject.toml` 的 dev 群組與 `backend/uv.lock`。驗證：`uv sync --locked` 成功；`uv.lock` 有 `pytest-xdist` 與 `execnet`；`uv run pytest backend/tests/unit/test_runtime_dependencies.py` 通過（兩者都不在 runtime closure 內）（design D1） [@backend-developer]
+- [x] 1.2 TDD：先寫 unit 測試 `backend/tests/unit/test_parallel_test_database.py`，再在 `backend/tests/support/database.py` 實作命名與名稱檢查的純函式。測試涵蓋以下情境：
   - 沒有行程代號時，URL 原樣傳回；
   - `postgres` 加 `gw3` 得到 `postgres_gw3`，其餘 URL 部分（帳號、密碼、主機、埠、driver）不變；
   - 組出的名稱一定不等於基底名，且符合 `<基底>_gw<數字>`；
@@ -11,7 +11,7 @@
 
   驗證：先紅後綠，`uv run pytest tests/unit/test_parallel_test_database.py` 通過（design D4） [@backend-developer]
 
-- [ ] 1.3 TDD：先寫 integration 測試 `backend/tests/integration/test_parallel_test_database.py`（`postgres` 標記，以 `skipif(TEST_DATABASE_URL is None)` 跳過 SQLite 輪）。它以 `db_engine` 查 `current_database()`：有 `PYTEST_XDIST_WORKER` 時等於 `<基底>_<行程代號>`，沒有時等於基底名。接著修改 `backend/tests/conftest.py`：
+- [x] 1.3 TDD：先寫 integration 測試 `backend/tests/integration/test_parallel_test_database.py`（`postgres` 標記，以 `skipif(TEST_DATABASE_URL is None)` 跳過 SQLite 輪）。它以 `db_engine` 查 `current_database()`：有 `PYTEST_XDIST_WORKER` 時等於 `<基底>_<行程代號>`，沒有時等於基底名。接著修改 `backend/tests/conftest.py`：
   - 在 import 時保留基底 URL，並依 `PYTEST_XDIST_WORKER` 改寫模組常數 `TEST_DATABASE_URL`；
   - 加一個 `scope="session"`、`autouse=True` 的 fixture，以 AUTOCOMMIT 連基底 URL，依序 `DROP DATABASE IF EXISTS … WITH (FORCE)`、`CREATE DATABASE`、`yield`，最後再 `DROP … WITH (FORCE)`；SQLite 輪與不平行時不動作；
   - 建庫失敗時拋錯，不呼叫 `pytest.skip`；
