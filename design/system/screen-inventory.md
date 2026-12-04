@@ -2,7 +2,7 @@
 
 > **這個檔是生成的，不要手改。**由 `design/system/pages/` 與 `design/system/components/` 產生（`design-system-setup` 步驟 6）。
 >
-> 最近一次：交付包 commit `503bafa` 第十四次重跑後重驗（#854），「本批」欄 ✓ 是這次核對過的畫面（`b1`～`b4` 畫面自己的檔變了的八個，加上補上視圖 ID 的四個）；先前：`b16b294`（b4 重驗，#608）、#720 新增 Brand Mark、Theme Toggle ｜畫面 19 個、元件 37 個
+> 最近一次：交付包 commit `503bafa` 第十四次重跑後重驗（#854），「本批」欄 ✓ 是這次核對過的畫面（`b1`～`b4` 畫面自己的檔變了的八個，加上補上視圖 ID 的四個）；先前：`b16b294`（b4 重驗，#608）、#720 新增 Brand Mark、Theme Toggle ｜畫面 19 個、元件 38 個
 
 ## 畫面 → 元件
 
@@ -64,6 +64,7 @@
 | [Progress Bar](components/progress-bar.md) | `components-showcase` | `dashboard/dashboard` | `annotation/annotation-list` · `annotation/annotation-workspace` | `dataset/dataset-analysis-detail` · `dataset/dataset-analysis-list` | 6 | 尚未實作 |
 | [Proto Toggle Bar](components/proto-toggle-bar.md) | `account/reset-password` · `account/verify-email` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 2 | 尚未實作 |
 | [Review Status Track](components/review-status-track.md) | `components-showcase` | **（b2 無）** | `annotation/annotation-workspace` | **（b4 無）** | 2 | 尚未實作 |
+| [Sheet](components/sheet.md) | **（b1 無）** | `admin/role-settings` · `admin/user-management` | **（b3 無）** | **（b4 無）** | 2 | 尚未實作 |
 | [Skeleton](components/skeleton.md) | `account/profile` · `components-showcase` | `dashboard/dashboard` · `task-management/task-detail` | **（b3 無）** | **（b4 無）** | 4 | `frontend/src/components/ui/skeleton.tsx` |
 | [Spinner](components/spinner.md) | `account/login` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 1 | `frontend/src/components/ui/button.tsx`（`loading`） |
 | [State Panel](components/state-panel.md) | `account/forgot-password` · `account/register` · `account/reset-password` · `account/verify-email` · `components-showcase` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 5 | `frontend/src/features/auth/state-panel.tsx` |
@@ -74,13 +75,13 @@
 | [Toggle Switch](components/toggle-switch.md) | `account/profile` · `components-showcase` | `task-management/task-detail` · `task-management/task-new` | **（b3 無）** | **（b4 無）** | 4 | `frontend/src/components/ui/switch.tsx` |
 | [Tooltip](components/tooltip.md) | **（b1 無）** | `task-management/task-detail` · `task-management/task-new` | `annotation/annotation-workspace` | **（b4 無）** | 3 | 尚未實作 |
 
-37 個元件裡，**37 個**在已完成批次的畫面上有使用紀錄，**0 個**沒有。
+38 個元件裡，**38 個**在已完成批次的畫面上有使用紀錄，**0 個**沒有。
 
 ## 雙向一致性
 
 - `pages/` 提到的元件都在 `components/` 裡：是
-- `components/` 的每一份都有「用到它的畫面」一節：是（37／37）
-- `components/` 的每一份標頭都有「程式實作」一行：是（37／37）
+- `components/` 的每一份都有「用到它的畫面」一節：是（38／38）
+- `components/` 的每一份標頭都有「程式實作」一行：是（38／38）
 - 本批（b4）畫面檔連到的元件，元件檔都列了該畫面，反之亦然：是
 - 交付包 b1 的 9 個條目都有對應的 `pages/` 檔：是
 - 交付包 b1 的每個視圖都出現在畫面檔裡：是

@@ -22,7 +22,17 @@
 
 - **認證與 CSRF**：身分只來自 httpOnly cookie；四個寫入端點不在 CSRF 放行清單，帶 access cookie 時要帶 CSRF 標頭（`csrf-protection`）
 - **授權**：依序 `401 AUTH_REQUIRED`（沒有可通行的登入狀態，含剛被停用或 Email 被改的人）→ `403 PERMISSION_DENIED`（當下的系統角色是平台成員，含剛被降級的系統管理員）→ 端點本身的檢查。平台成員拿到的 `403` 外層 `data` 為 `null`，不含任何帳號資料（S05、S06、S07）
-- **語言**：依 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)：成功外層的 `message` 固定 `Success`、`Content-Language: en`；錯誤外層的 `message` 依 `Accept-Language` 選 `en` 或 `zh-TW`，`Content-Language` 標實際語言。前端直接顯示錯誤 `message`、以 `code` 判斷，不改寫文字
+- **語言**：依 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)：成功外層的 `message` 固定 `Success`、`Content-Language: en`；錯誤外層的 `message` 依 `Accept-Language` 選 `en` 或 `zh-TW`，`Content-Language` 標實際語言。前端直接顯示錯誤 `message`、以 `code` 判斷，不改寫文字；新錯誤碼的字面見下一條
+- **新錯誤碼的訊息**：五個新碼的外層 `message` 是維護者 2026-12-04 核可的 ui-design §文案草稿 中歸後端的那一句，寫進 `backend/app/i18n/{zh-TW,en}/messages.json`，每個碼一個訊息鍵、與操作無關；`error-codes.mdx` §account 的訊息欄與下表同字。錯誤 toast 的**標題**是前端依這次的操作選的介面字串（ER-01、ER-02、ER-05 除外，見下表），**補充說明**就是後端 `message` 原文；前端不依碼重寫 `message`（A8）。`ACCOUNT_UPDATE_CONFLICT`、`INTERNAL_ERROR`、`NOT_FOUND` 沿用全站既有訊息、不改（`account.update_conflict`、`common.internal_error`、`common.not_found`）；本頁的 ER-13、ER-14、ER-15、ER-16、ER-17 都是前端的標題或補充字串，不是後端訊息
+
+  | `code`                      | 訊息鍵                      | 文案編號 | zh-TW                                                                       | en                                                                                                                                       | toast 怎麼用                                      |
+  | :-------------------------- | :-------------------------- | :------- | :-------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------ |
+  | `ACCOUNT_USER_EMAIL_EXISTS` | `account.user_email_exists` | ER-01    | Email 已存在                                                                | Email already exists                                                                                                                     | 標題；補充說明是前端帶的填入 Email                |
+  | `ACCOUNT_SETUP_MAIL_FAILED` | `account.setup_mail_failed` | ER-02    | 設定密碼信寄送失敗                                                          | Set-password email could not be sent                                                                                                     | 標題；補充說明是前端依新增或重發選的 ER-03、ER-04 |
+  | `ACCOUNT_SETUP_NOT_PENDING` | `account.setup_not_pending` | ER-05    | 無法重發設定密碼信                                                          | The password setup email cannot be resent                                                                                                | 標題；補充說明是前端的 ER-06                      |
+  | `ACCOUNT_SEEDER_PROTECTED`  | `account.seeder_protected`  | ER-09    | Seeder 管理員是平台部署時建立的第一位系統管理員，讓平台永遠保有一位管理者。 | The Seeder admin is the first system administrator, created when the platform was deployed, so the platform always has an administrator. | 補充說明；標題是前端依停用或降級選的 ER-07、ER-08 |
+  | `ACCOUNT_LAST_ADMIN`        | `account.last_admin`        | ER-12    | 平台至少要保留一位啟用中的系統管理員。                                      | The platform must keep at least one active system administrator.                                                                         | 補充說明；標題是前端依停用或降級選的 ER-10、ER-11 |
+
 - **`422`**：`VALIDATION_FAILED`，逐欄位錯誤在外層 `errors[]`（`field` 為 camelCase、`message` 固定英文）。06-01 的「請填寫姓名與有效 Email」是表單層的畫面字串，由前端在收到 `422` 或前端自己驗證不過時顯示
 - **未知欄位**：body 一律 `extra="forbid"`，多一個欄位就 `422`；query 只接受下表列出的參數，沒列的被忽略（A2）
 - **識別碼與時間**：帳號 `id` 是 UUID 字串；異動紀錄的 `id` 是資料庫的 `bigint`，以**字串**回傳；時間一律 UTC ISO 8601 加毫秒與 `Z`（`2026-11-04T01:00:00.000Z`），前端依瀏覽者裝置時區顯示（06-01 Q2、S57）
@@ -67,7 +77,7 @@
 | 文件                         | 節                     | 異動       | 摘要                                                                                                                                                                               |
 | :--------------------------- | :--------------------- | :--------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `error-codes.mdx`            | §account               | 新增       | 五個碼：`ACCOUNT_USER_EMAIL_EXISTS`（409）、`ACCOUNT_SETUP_MAIL_FAILED`（503）、`ACCOUNT_SEEDER_PROTECTED`（409）、`ACCOUNT_LAST_ADMIN`（409）、`ACCOUNT_SETUP_NOT_PENDING`（409） |
-| `error-codes.mdx`            | §account               | 修改       | `ACCOUNT_UPDATE_CONFLICT` 的端點欄加 `updateUser`、`updateAccountStatus`                                                                                                           |
+| `error-codes.mdx`            | §account               | 修改       | 五個新碼的訊息欄改成核可的 ER-01、ER-02、ER-05、ER-09、ER-12 兩語字面（取代暫訂句）；`ACCOUNT_UPDATE_CONFLICT` 的端點欄加 `updateUser`、`updateAccountStatus`，訊息不變            |
 | `error-codes.mdx`            | §通用碼                | 修改       | `NOT_FOUND`、`VALIDATION_FAILED`、`AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED` 的端點欄加使用者管理的端點                                                                   |
 | `error-codes.mdx`            | §決策紀錄、frontmatter | 新增、修改 | 一列記本次；`updatedAt`                                                                                                                                                            |
 | `endpoint-authorization.mdx` | §端點                  | 新增、修改 | 七列新端點；開頭段的端點數（三十二）、`users.py` 與 CSRF 說明                                                                                                                      |
@@ -180,12 +190,12 @@
 
 ### 錯誤
 
-| HTTP | 觸發條件                                                      |
-| :--- | :------------------------------------------------------------ |
-| 401  | `AUTH_REQUIRED`                                               |
-| 403  | `PERMISSION_DENIED`：平台成員                                 |
-| 404  | `NOT_FOUND`：帳號不存在或已匿名化（T6）；訊息與路由找不到相同 |
-| 422  | `VALIDATION_FAILED`：`userId` 不是 UUID                       |
+| HTTP | 觸發條件                                                                               |
+| :--- | :------------------------------------------------------------------------------------- |
+| 401  | `AUTH_REQUIRED`                                                                        |
+| 403  | `PERMISSION_DENIED`：平台成員                                                          |
+| 404  | `NOT_FOUND`：帳號不存在或已匿名化（T6）；訊息沿用 `common.not_found`，與路由找不到相同 |
+| 422  | `VALIDATION_FAILED`：`userId` 不是 UUID                                                |
 
 ## createUser
 
@@ -252,13 +262,13 @@
 
 ### 錯誤
 
-| HTTP | 觸發條件                                                                                                                                                                                                               |
-| :--- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 401  | `AUTH_REQUIRED`                                                                                                                                                                                                        |
-| 403  | `PERMISSION_DENIED`：平台成員（含剛被降級的人）；`CSRF_FAILED`：帶 access cookie 但 CSRF 驗不過                                                                                                                        |
-| 409  | `ACCOUNT_USER_EMAIL_EXISTS`：正規化後的 Email 已有帳號（大小寫不同也算，含停用的帳號），不寄信（S26、01-05-S31）；或信寄出後寫入時撞到唯一限制（同時有人新增同一個 Email，T1），什麼都不寫。訊息 zh-TW「Email 已存在」 |
-| 422  | `VALIDATION_FAILED`：缺欄位、`name` 空白或超過 100 字、`email` 格式不符或超過 254 字、`role` 不是列舉值、多了欄位（S21～S23、S25）                                                                                     |
-| 503  | `ACCOUNT_SETUP_MAIL_FAILED`：已設定寄信服務，但設定密碼信當場寄不出（寄信服務拒絕、逾時、連線錯誤；只試一次）；**沒有建立帳號**（S27）。訊息 zh-TW「設定密碼信寄送失敗」；表單保留內容由前端負責                       |
+| HTTP | 觸發條件                                                                                                                                                                                                                           |
+| :--- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 401  | `AUTH_REQUIRED`                                                                                                                                                                                                                    |
+| 403  | `PERMISSION_DENIED`：平台成員（含剛被降級的人）；`CSRF_FAILED`：帶 access cookie 但 CSRF 驗不過                                                                                                                                    |
+| 409  | `ACCOUNT_USER_EMAIL_EXISTS`：正規化後的 Email 已有帳號（大小寫不同也算，含停用的帳號），不寄信（S26、01-05-S31）；或信寄出後寫入時撞到唯一限制（同時有人新增同一個 Email，T1），什麼都不寫。訊息見 [§共用約定](#共用約定)（ER-01） |
+| 422  | `VALIDATION_FAILED`：缺欄位、`name` 空白或超過 100 字、`email` 格式不符或超過 254 字、`role` 不是列舉值、多了欄位（S21～S23、S25）                                                                                                 |
+| 503  | `ACCOUNT_SETUP_MAIL_FAILED`：已設定寄信服務，但設定密碼信當場寄不出（寄信服務拒絕、逾時、連線錯誤；只試一次）；**沒有建立帳號**（S27）。訊息見 [§共用約定](#共用約定)（ER-02）；表單保留內容由前端負責                             |
 
 沒有設定寄信服務**不是錯誤**，回 `201` 與 `setupMail: "not_configured"`；不會出現 `ACCOUNT_SETUP_MAIL_FAILED`（S48）。回應最慢約 10 秒（寄信服務的逾時）。
 

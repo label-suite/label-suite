@@ -321,8 +321,8 @@ Email 與密碼登入有失敗鎖定：同一個正規化 Email 從同一個來�
 | `password_change.py` | `PasswordChangeService`（`change`）與依賴工廠 `get_password_change_service`：有本地密碼時先經 `ReauthLimitService` 驗證現有密碼（錯了丟 `400`、嘗試次數已滿丟 `429`，不經過登入失敗鎖定；沒有本地密碼時不看現有密碼、不計數），驗過或略過之後才在 worker thread 雜湊新密碼；再於一筆交易以條件式 `UPDATE`（`credential_version` 與 `hashed_password` 都等於讀到的值，補設時 `IS NULL`）寫入新的雜湊（受影響列數為 0 時 rollback 後丟 `409`）、作廢設定密碼連結、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_others` 撤銷其他登入狀態並 commit；`credential_version` 不加，這一台的 access token 因此照常可用。任何一步失敗都 rollback 後往上丟。`SessionService`、`ReauthLimitService`、`PasswordHasher`、`PasswordTokenRepository`、`UserRepository`、`EmailChangeRequestRepository` 都由建構子注入 |
 | `notification_preferences.py` | `NotificationPreferenceService`（`get`、`replace`）與依賴工廠 `get_notification_preference_service`：事件清單取自 `core.notification_events` 的可設定事件，缺列的事件兩個頻道都當開啟、讀取不建列；儲存時在一筆交易刪掉這個帳號的舊列、寫入每個可設定事件各一列，PostgreSQL 上與同時的另一次儲存撞主鍵時 rollback 後重做一次、再撞就往上丟；不看 `mail_configured()`。事件鍵恰好各一次的檢查在 request schema 的 `events` 欄位驗證（`errors[].field` 為 `events`），不在這一層 |
 | `user_directory.py` | `UserDirectoryService`（`list_users`、`get_user`、`list_changes`，只讀、不 commit；建構子收部署有沒有寄信服務的布林值，由依賴工廠從 `Settings.mail_configured()` 取）、值物件 `UserFilters`、模組內函式 `password_setup_pending`（`hashed_password` 與 `google_subject` 都為空）與依賴工廠 `get_user_directory_service`。已匿名化的帳號不列出、單一帳號與異動紀錄回 `404`；異動紀錄只取 `payload_summary.changes` 的登錄欄位，`is_active` 轉成 `status`，不回 `request_id`、`actor_role` 與 `details` |
-| `user_admin.py` | `UserAdminService`（`update`、`set_status`）、`UserUpdateOutcome`（帳號資料與 `this_device_signed_out`）與依賴工廠 `get_user_admin_service`。一筆交易依序：改到角色或啟用狀態時 `ManagedUserRepository.lock_active_admins`、`UserRepository.lock` 目標、`get_by_id(fresh=True)` 重讀（不存在或已匿名化丟 `NotFoundError`）；Seeder 管理員的停用或降級丟 `SeederProtectedError`，目標是啟用中的系統管理員且 `count_active_admins(excluding)` 為 0 時丟 `LastAdminError`（都是 `409`）；Email 被別的帳號占用丟 `UserEmailExistsError`（`409`）；改 Email 以 `change_email_if_unchanged`、停用以 `deactivate_if_active` 寫入並把 `credential_version` 加一，接著 `revoke_all`、`invalidate_open_for_user`、`delete_for_user`；狀態已是目標值時什麼都不寫；以 `AuditRecorder` 寫 `user.updated`、`user.role_changed`、`user.deactivated`、`user.activated`，最後 commit。寫入衝突 rollback 後丟 `AccountUpdateConflictError` |
-| `user_invitation.py` | `UserInvitationService`（`create`、`resend`）與依賴工廠 `get_user_invitation_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`）。兩者都先寄後寫：唯讀檢查（新增時 Email 已有帳號丟 `UserEmailExistsError`；重發時帳號已設定密碼或停用中丟 `SetupNotPendingError`）後 rollback 結束唯讀交易，在記憶體產生連結權杖並組信，`send_now`；`FAILED` 丟 `SetupMailFailedError`（`503`），什麼都不寫；否則開新交易寫帳號（新增）或鎖列重讀、`invalidate_open_for_user`（重發），再加一條 `invite` 連結、寫 `user.created` 或 `user.setup_mail_resent`（`details.delivery` 記 `sent` 或 `not_configured`）並 commit；`NOT_CONFIGURED` 時 commit 之後才 `record_unsent_link("password_setup", link)`。`record_unsent_link` 由建構子注入，預設就是它 |
+| `user_admin.py` | `UserAdminService`（`update`、`set_status`）、`UserUpdateOutcome`（帳號資料與 `this_device_signed_out`）與依賴工廠 `get_user_admin_service`。一筆交易依序：改到角色或啟用狀態時 `ManagedUserRepository.lock_active_admins`、`UserRepository.lock` 目標、`get_by_id(fresh=True)` 重讀（不存在或已匿名化丟 `NotFoundError`）；Seeder 管理員的停用或降級丟 `SeederProtectedError`，目標是啟用中的系統管理員且 `count_active_admins(excluding)` 為 0 時丟 `LastAdminError`（都是 `409`）；Email 被別的帳號占用丟 `UserEmailExistsError`（`409`）；改 Email 以 `change_email_if_unchanged`、停用以 `deactivate_if_active` 寫入並把 `credential_version` 加一，接著 `revoke_all`、`invalidate_open_for_user`、`delete_for_user`；狀態已是目標值時什麼都不寫；以 `AuditRecorder` 寫 `user.updated`、`user.role_changed`、`user.deactivated`、`user.activated`，最後 commit。操作者的 `actor_role` 取自請求的 `Principal.role`，是授權當下、任何寫入之前的系統角色，所以把自己降級時記 `super_admin`。寫入衝突 rollback 後丟 `AccountUpdateConflictError` |
+| `user_invitation.py` | `UserInvitationService`（`create`、`resend`）與依賴工廠 `get_user_invitation_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`）。兩者都先寄後寫：唯讀檢查（新增時 Email 已有帳號丟 `UserEmailExistsError`；重發時帳號已設定密碼或停用中丟 `SetupNotPendingError`）後 rollback 結束唯讀交易，在記憶體產生連結權杖並組信，`send_now`；`FAILED` 丟 `SetupMailFailedError`（`503`），什麼都不寫；否則開新交易寫帳號（新增）或鎖列重讀、`invalidate_open_for_user`（重發），再加一條 `invite` 連結、寫 `user.created` 或 `user.setup_mail_resent`（`details.delivery` 記 `sent` 或 `not_configured`）並 commit；`NOT_CONFIGURED` 時 commit 之後才 `record_unsent_link("password_setup", link)`。`record_unsent_link` 由建構子注入，預設就是它。`UserAdminService` 與本 service 照 [B13](../../development/rules/backend-agent-rules.mdx#b13-可測的時鐘) 在建構子收 `clock: Clock = utc_now`、方法不收 `now`：每次操作只取一次 `now = self._clock()`，連結的建立與到期時間、`invalidate_open_for_user`、`revoke_all` 與稽核的 `occurred_at` 都用它；稽核以 `AuditRecorder(registry=…, clock=lambda: now)` 綁住這個值 |
 | `password_setup_mail.py` | `PasswordSetupMailComposer`：組設定密碼信（中英雙語、繁中在前、`kind` 是 `password_setup`）與信中連結，連結與重設密碼信同一個形式 `{PUBLIC_BASE_URL}/account/reset-password#token=<權杖>`；`PasswordSetupPolicy`（受邀連結有效期 24 小時、`expires_at`）；只組內容，寄送交給 `app.mail` |
 | `seeder.py` | `SeederService`、`SeederCheck`、`SeederConflictError`（密碼規則改用 `core.passwords.password_meets_policy`）；只有初始化指令呼叫，見 [§Seeder 初始化指令](#seeder-初始化指令) |
 | `errors.py` | 二十一個繼承 `AppError` 的帳號錯誤（換 Email 的六個：部署不開放自行換 Email 的 `EmailChangeUnavailableError` 與新 Email 已被使用的 `EmailInUseError`，都是 `409`；次數已滿的 `EmailChangeLimitedError` 與冷卻中的 `EmailChangeCooldownError`，都是 `429`；沒有待驗證變更可重新寄送的 `EmailChangeNotFoundError`，`404`；驗證信排不進佇列的 `EmailChangeQueueUnavailableError`，`503`；含登入被擋住的 `LoginLockedError`，`429`；個人設定的現有密碼錯誤與連結 Google 沒有成功，兩個都是 `400`；現有密碼嘗試次數已滿的 `ReauthLimitedError`，`429`；條件式寫入受影響列數為 0 的 `AccountUpdateConflictError`，`409`），都不帶參數（`LinkUnusableError` 由自行註冊、設定密碼與換 Email 共用）；登入失敗的幾種原因共用同一個錯誤碼，不分是帳號不存在、密碼錯誤還是停用。使用者管理另有五個：Email 已被別的帳號使用的 `UserEmailExistsError`、Seeder 管理員受保護的 `SeederProtectedError`、會讓平台沒有啟用中系統管理員的 `LastAdminError`、帳號不在等設定密碼信的 `SetupNotPendingError`，都是 `409`；設定密碼信寄不出的 `SetupMailFailedError`，`503`。碼與 HTTP 狀態見[錯誤碼](./error-codes.mdx#account) |
@@ -850,13 +850,15 @@ classDiagram
   }
   class UserAdminService {
     <<service user_admin.py>>
-    +update(principal Principal, user_id UUID, name str, email str, role SystemRole, now datetime) UserUpdateOutcome
-    +set_status(principal Principal, user_id UUID, active bool, now datetime) UserUpdateOutcome
+    +__init__(db AsyncSession, *, sessions SessionService, mail_configured bool, registry AuditRegistry optional, clock Clock optional)
+    +update(principal Principal, user_id UUID, name str, email str, role SystemRole) UserUpdateOutcome
+    +set_status(principal Principal, user_id UUID, active bool) UserUpdateOutcome
   }
   class UserInvitationService {
     <<service user_invitation.py>>
-    +create(principal Principal, name str, email str, role SystemRole, now datetime) CreatedUserData
-    +resend(principal Principal, user_id UUID, now datetime) PasswordSetupMailData
+    +__init__(db AsyncSession, *, mail MailService, composer PasswordSetupMailComposer, policy PasswordSetupPolicy, registry AuditRegistry optional, clock Clock optional)
+    +create(principal Principal, name str, email str, role SystemRole) CreatedUserData
+    +resend(principal Principal, user_id UUID) PasswordSetupMailData
   }
   class PasswordSetupMailComposer {
     <<service password_setup_mail.py>>
@@ -893,12 +895,12 @@ classDiagram
   UserAdminService --> PasswordTokenRepository : invalidate_open_for_user
   UserAdminService --> EmailChangeRequestRepository : delete_for_user
   UserAdminService --> SessionService : revoke_all
-  UserAdminService --> AuditRecorder
+  UserAdminService --> AuditRecorder : 以 clock=lambda: now 建構
   UserInvitationService --> UserRepository
   UserInvitationService --> PasswordTokenRepository
   UserInvitationService --> PasswordSetupMailComposer
   UserInvitationService --> MailService : send_now
-  UserInvitationService --> AuditRecorder
+  UserInvitationService --> AuditRecorder : 以 clock=lambda: now 建構
 ```
 
 `IssuedSession` 帶著這次要發的 access token、refresh token、CSRF 值、refresh token 的到期時間與帳號，Router 把這幾個純值交給 `SessionCookies.set_session` 寫成三個 cookie 再組回應。`AccountSessionRepository.get_with_user` 回 `(AccountSession, User)`，`RefreshTokenRepository.get_with_session` 回 `(AccountRefreshToken, AccountSession, User)`，查不到都是 `None`。個人設定的 handler 以 `require_permission` 取得 `AccessGrant`，只把 `grant.principal` 的帳號識別碼與登入狀態交給 service。`GoogleOidcFlow` 只由 `GoogleLoginService` 與 `GoogleLinkService` 使用，router 不直接碰它。`GoogleOidcClient` 的兩個方法都是 async，在入口套件 `app/oidc/`；`PrincipalLoader`、`Principal`、`AccessClaims` 在 `core/auth.py` 與 `core/tokens.py`，見 [§`core/` 各模組](#core-各模組)。
@@ -1367,7 +1369,8 @@ sequenceDiagram
   participant DB as 資料庫
   C->>A: POST /api/v1/users {name, email, role}
   A->>R: AccessGrant（admin.user_management.manage；平台成員在這裡就是 403）
-  R->>S: create(principal, name, email, role, now)
+  R->>S: create(principal, name, email, role)
+  S->>S: now = self._clock()（這次操作唯一的現在時間）
   S->>U: get_by_email(正規化後的 Email)
   alt 已有帳號
     R-->>C: 409 ACCOUNT_USER_EMAIL_EXISTS，不寄信
@@ -1400,7 +1403,8 @@ sequenceDiagram
   participant L as AuditRecorder
   participant DB as 資料庫
   C->>R: PUT /api/v1/users/{userId}/account-status {status: inactive}（已通過 admin.user_management.manage）
-  R->>S: set_status(principal, user_id, False, now)
+  R->>S: set_status(principal, user_id, False)
+  S->>S: now = self._clock()（這次操作唯一的現在時間）
   S->>Q: lock_active_admins()
   S->>U: lock(user_id)、get_by_id(fresh=True)
   alt Seeder 管理員，或停用後沒有啟用中的系統管理員
@@ -2442,7 +2446,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-04 | `account` 加使用者管理：`router/users.py` 七個端點；`UserDirectoryService`（只讀）、`UserAdminService`（編輯、停用、啟用，改到角色或啟用狀態時先鎖全部啟用中的系統管理員列）、`UserInvitationService`（新增與重發，先以 `send_now` 當場寄、寄不出什麼都不寫，寄出或沒有寄信服務才寫）；`ManagedUserRepository`、`AccountChangeRepository`；`audit_registry` 登錄六個 `user.*` 動作；OpenAPI 單數化的不規則表加 `status`；`users` 加 Seeder 保護觸發器（[§account](#account)、[§稽核紀錄](#稽核紀錄)、[§背景工作與寄信](#背景工作與寄信)） | §account「受邀者連結的產生與寄出還沒有」 | [#728](https://github.com/label-suite/label-suite/issues/728)；[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)、[D14](../../development/adr/003-backend-architecture.mdx#d14-後端業務模組的切分) |
+| 2026-12-04 | `account` 加使用者管理：`router/users.py` 七個端點；`UserDirectoryService`（只讀）、`UserAdminService`（編輯、停用、啟用，改到角色或啟用狀態時先鎖全部啟用中的系統管理員列）、`UserInvitationService`（新增與重發，先以 `send_now` 當場寄、寄不出什麼都不寫，寄出或沒有寄信服務才寫）；兩個寫入的 service 以建構子注入 `clock`、每次操作只取一次 `now`（B13）；`ManagedUserRepository`、`AccountChangeRepository`；`audit_registry` 登錄六個 `user.*` 動作；OpenAPI 單數化的不規則表加 `status`；`users` 加 Seeder 保護觸發器（[§account](#account)、[§稽核紀錄](#稽核紀錄)、[§背景工作與寄信](#背景工作與寄信)） | §account「受邀者連結的產生與寄出還沒有」 | [#728](https://github.com/label-suite/label-suite/issues/728)；[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)、[D14](../../development/adr/003-backend-architecture.mdx#d14-後端業務模組的切分) |
 | 2026-12-04 | §稽核紀錄依實作校正：`AuditRegistry.get` 未登錄時回 `None`、加 `pii_fields`；`AuditRecorder` 的建構子只收 keyword；`AuditEntryError` 帶 `reason`、`action`、`field`；列舉欄位也收 `null`，長度上限套用到值裡的每個字串，值裡任何深度的鍵都套用欄位名規則；寫入的摘要是序列化後的副本 | Class 圖上 `get` 一律回 `AuditActionSpec`、`AuditEntryError` 只有 `reason` | [#757](https://github.com/label-suite/label-suite/issues/757) |
 | 2026-12-04 | `app/core/` 加 `audit.py`（`audit_events` 的 model 與同步、不做 I/O 的 `AuditRecorder.record`，加進呼叫端的交易、不 commit）與 `audit_registry.py`（動作的設定登錄，個資欄位標 `pii`）；操作者只記系統角色快照；兩層資料庫以觸發器拒絕更新與刪除；`alembic/env.py` 另外載入 `app.core.audit`（[§稽核紀錄](#稽核紀錄)） | §預定模組與資料表歸屬 `app/core/` 列的「未實作」 | [#757](https://github.com/label-suite/label-suite/issues/757) |
 | 2026-12-03 | 孤兒掃描以每個物件一筆短交易提交候選與游標，游標寫入都是回 `bool` 的比較後寫入；帳號列鎖定沿用 `AvatarReclaimRepository.lock_user_and_get_avatar`；每日頭像工作以 `reclaim_avatar_objects` 算一次共享 deadline，先回收再掃描，log 擴為十四欄（[§account](#account)） | 掃描 repository 自己的 `lock_owner_and_get_avatar`、整頁核對後才保存游標、無回傳值的游標寫入 | [#930](https://github.com/label-suite/label-suite/issues/930) |
