@@ -178,6 +178,21 @@ async def _expire_link(db: AsyncSession, args: argparse.Namespace) -> object:
     return {"email": user.email, "token": raw}
 
 
+async def _show(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Read one account back, found by id: what the user-management journeys assert on."""
+    user = await db.get(User, uuid.UUID(args.id))
+    if user is None:
+        raise SystemExit(f"no account with that id: {args.id}")
+    return {
+        "id": str(user.id),
+        "email": user.email,
+        "name": user.name,
+        "role": user.role,
+        "active": user.is_active,
+        "hasLocalPassword": user.hashed_password is not None,
+    }
+
+
 async def _count(db: AsyncSession, _args: argparse.Namespace) -> object:
     return {"users": await db.scalar(select(func.count()).select_from(User))}
 
@@ -198,6 +213,16 @@ def _add_link_commands(commands: "argparse._SubParsersAction[argparse.ArgumentPa
     expire.add_argument("--name", required=True)
     expire.add_argument("--purpose", choices=sorted(_LIFETIMES), required=True)
     expire.set_defaults(run=_expire_link)
+
+
+def _add_read_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    """Add ``show`` (one account read back by id) and ``count`` (how many accounts)."""
+    show = commands.add_parser("show", help="read one account back by id")
+    show.add_argument("--id", required=True)
+    show.set_defaults(run=_show)
+
+    count = commands.add_parser("count", help="count the accounts")
+    count.set_defaults(run=_count)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -234,9 +259,7 @@ def _parser() -> argparse.ArgumentParser:
     sessions.set_defaults(run=_sessions)
 
     _add_link_commands(commands)
-
-    count = commands.add_parser("count", help="count the accounts")
-    count.set_defaults(run=_count)
+    _add_read_commands(commands)
     return parser
 
 

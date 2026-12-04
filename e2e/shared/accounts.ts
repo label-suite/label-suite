@@ -31,6 +31,8 @@ const HELPER_ENV: NodeJS.ProcessEnv = Object.fromEntries(
 
 /** An account a journey created, with the sign-in secret it was given. */
 export interface TestAccount {
+  /** The account's id, as the user-management API names it. */
+  id: string;
   /** The Email as stored and as typed on the sign-in page. */
   email: string;
   /** The display name. */
@@ -67,16 +69,36 @@ export interface NewAccount {
  */
 export function createAccount(options: NewAccount = {}): TestAccount {
   const tag = randomBytes(6).toString("hex");
-  const account: TestAccount = {
-    email: `member-${tag}@example.com`,
-    name: options.name ?? "王小明",
-    passphrase: `Aa1${randomBytes(12).toString("base64url")}`,
-  };
-  runHelper(
-    ["add", "--email", account.email, "--name", account.name, "--role", options.role ?? "user"],
-    `${account.passphrase}\n`,
+  const email = `member-${tag}@example.com`;
+  const name = options.name ?? "王小明";
+  const passphrase = `Aa1${randomBytes(12).toString("base64url")}`;
+  const answer = runHelper(
+    ["add", "--email", email, "--name", name, "--role", options.role ?? "user"],
+    `${passphrase}\n`,
   );
-  return account;
+  if (typeof answer !== "object" || answer === null || !("id" in answer)) {
+    throw new Error("account_db.py answered something other than the new account's id.");
+  }
+  return { id: String(answer.id), email, name, passphrase };
+}
+
+/** One account as the database holds it, read back by id. */
+export interface StoredAccount {
+  /** The Email as stored. */
+  email: string;
+  /** The display name. */
+  name: string;
+  /** The system role. */
+  role: "user" | "super_admin";
+  /** Whether the account is active. */
+  active: boolean;
+  /** Whether it has a local password. */
+  hasLocalPassword: boolean;
+}
+
+/** Reads one account back from this run's database. */
+export function showAccount(id: string): StoredAccount {
+  return runHelper(["show", "--id", id]) as StoredAccount;
 }
 
 /**

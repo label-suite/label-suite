@@ -409,6 +409,80 @@ test.describe("System Administration submenu", () => {
   });
 });
 
+test.describe("System Administration lands on User Management", () => {
+  const WIDE = { width: 1470, height: 900 };
+  const NARROW = { width: 390, height: 844 };
+  const USER_MANAGEMENT = "/admin/user-management";
+
+  /** The user-management page is drawn with 使用者管理 as the current tab. */
+  async function expectUserManagement(page: Page): Promise<void> {
+    await expect(page).toHaveURL(pathIs(USER_MANAGEMENT));
+    const tabs = page.getByRole("tablist", { name: "管理功能分頁" });
+    await expect(tabs.getByRole("tab", { name: "使用者管理" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(page.getByRole("table", { name: "使用者列表" })).toBeVisible();
+  }
+
+  /** The main navigation items that carry aria-current="page". */
+  function currentItems(page: Page): Locator {
+    return mainNav(page).locator('[aria-current="page"]');
+  }
+
+  test("[07-01-S22] 展開系統管理次選單點使用者管理", async ({ page }) => {
+    await page.setViewportSize(WIDE);
+    await signIn(page, createAccount({ name: "管理員", role: "super_admin" }));
+    const trigger = page.getByRole("button", { name: "系統管理" });
+
+    await trigger.click();
+    await page.getByTestId("admin-nav-submenu").getByRole("link", { name: "使用者管理" }).click();
+
+    await expectUserManagement(page);
+    // 「系統管理」 is the one main item marked current; the submenu entry is the current one.
+    await expect(trigger).toHaveAttribute("aria-current", "page");
+    await expect(currentItems(page)).toHaveCount(1);
+    const submenuEntry = page.getByTestId("admin-nav-user-management-link");
+    if ((await trigger.getAttribute("aria-expanded")) === "true") {
+      await expect(submenuEntry).toHaveAttribute("data-current", "true");
+    } else {
+      await trigger.click();
+      await expect(submenuEntry).toHaveAttribute("data-current", "true");
+    }
+  });
+
+  test("[07-01-S24] 手機點擊系統管理直接進入使用者管理", async ({ page }) => {
+    await page.setViewportSize(NARROW);
+    await signIn(page, createAccount({ name: "管理員", role: "super_admin" }));
+
+    await mainNav(page).getByRole("link", { name: "系統管理" }).click();
+
+    await expectUserManagement(page);
+    await expect(page.getByTestId("admin-nav-submenu")).toHaveCount(0);
+    await expect(mainNav(page).getByRole("link", { name: "系統管理" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expectNoSideScroll(page);
+  });
+
+  test("[07-01-S49] 側欄收合後點擊系統管理", async ({ page }) => {
+    await page.setViewportSize(WIDE);
+    await signIn(page, createAccount({ name: "管理員", role: "super_admin" }));
+    await page.getByRole("button", { name: "收合側欄" }).click();
+    await expect(page.getByRole("button", { name: "展開側欄" })).toBeVisible();
+
+    await mainNav(page).getByRole("link", { name: "系統管理" }).click();
+
+    await expectUserManagement(page);
+    await expect(page.getByTestId("admin-nav-submenu")).toHaveCount(0);
+    await expect(mainNav(page).getByRole("link", { name: "系統管理" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+});
+
 test.describe("language and appearance", () => {
   test("[07-01-S25] 切換語言後整頁一起換", async ({ page }) => {
     await page.setViewportSize(DESKTOP);

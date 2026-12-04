@@ -285,30 +285,6 @@
       "note": "This change verifies the data side in test_account_retention.py: a scrubbed session keeps its start and logout times and gains no purged state. Showing the duration computed from them belongs to the 04-02 duration display, verified by #781."
     },
     {
-      "id": "01-05-S31",
-      "status": "moved",
-      "issue": 728,
-      "note": "Spec 06-01 behaviour (an admin invites with a differently cased Email); out of #726 scope and handed to #728."
-    },
-    {
-      "id": "01-05-S38",
-      "status": "moved",
-      "issue": 728,
-      "note": "Spec 06-01 behaviour (a session ends because the account is deactivated); out of #726 scope and handed to #728."
-    },
-    {
-      "id": "01-05-S11",
-      "status": "moved",
-      "issue": 728,
-      "note": "Triggered from spec 06-01 (deactivating an account signs out every device); never in #726 scope and handed to #728."
-    },
-    {
-      "id": "01-05-S18",
-      "status": "moved",
-      "issue": 728,
-      "note": "Triggered from spec 06-01 (an admin changing the Email signs out every device); never in #726 scope and handed to #728."
-    },
-    {
       "id": "01-04-S01",
       "owner": "integration",
       "note": "Several layers carry this ID; integration owns it because the five section titles in order are seen on the page component test; the API tests only check the profile data behind it."
@@ -659,10 +635,255 @@
       "note": "Several layers carry this ID; e2e owns it because keeping the language across a real page change is a browser journey."
     },
     {
+      "id": "06-01-S09",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the backend test checks every account is listed with its status, and the component test checks the columns the page draws from that answer."
+    },
+    {
+      "id": "06-01-S10",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because case-insensitive partial matching happens in the query, checked against the database; the component test only checks the keyword reaches the request."
+    },
+    {
+      "id": "06-01-S11",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the empty answer comes from the API test and the empty state and clearing the filters from the component test, both in the integration layer."
+    },
+    {
+      "id": "06-01-S12",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the role filter is applied by the query; the component test checks the screen words and the URL value."
+    },
+    {
+      "id": "06-01-S13",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the status filter is applied by the query; the component test checks the URL keeps status=inactive across pages."
+    },
+    {
+      "id": "06-01-S14",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the second page's four rows come from the query's offset; the component test checks the footer and kept filters."
+    },
+    {
+      "id": "06-01-S15",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the page size is applied by the query; the component test checks the reset to page 1 with the filters kept."
+    },
+    {
+      "id": "06-01-S16",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because newest-first with a stable tie-break is the query's order, checked against the database."
+    },
+    {
+      "id": "06-01-S18",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the backend test checks the mail is sent and nothing secret is returned; the component test checks the toast and the new row."
+    },
+    {
+      "id": "06-01-S21",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the backend rejects a missing Email with 422 and the component test checks no request is sent and the form keeps its values."
+    },
+    {
+      "id": "06-01-S22",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the backend rejects 101 characters and the component test checks the field keeps all 101 characters and sends nothing."
+    },
+    {
+      "id": "06-01-S23",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the backend rejects 255 characters and the component test checks nothing is sent."
+    },
+    {
+      "id": "06-01-S24",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the backend test reads the mail's subject and bodies; the component layer only shows the toast."
+    },
+    {
+      "id": "06-01-S25",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the backend rejects an unknown role with 422 and the component test checks the unselected role blocks the submit."
+    },
+    {
+      "id": "06-01-S26",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because normalised uniqueness is decided by the backend against the database; the component test checks the toast and the kept form."
+    },
+    {
+      "id": "06-01-S27",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the backend test proves no account, link or audit row is written when the send fails; the component test checks the toast and the kept form."
+    },
+    {
+      "id": "06-01-S30",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the backend test checks the saved name and record; the component test checks the row and the toast."
+    },
+    {
+      "id": "06-01-S32",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because writing nothing and leaving no record is checked against the database."
+    },
+    {
+      "id": "06-01-S33",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the Seeder protection and its message are decided by the backend; the component test checks the title it pairs with the message."
+    },
+    {
+      "id": "06-01-S34",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the last-admin rule is decided by the backend on data without a Seeder admin; the component test checks the toast."
+    },
+    {
+      "id": "06-01-S35",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the Then includes refusing a Google sign-in, which only the backend test can reach; the e2e journey covers the browser half."
+    },
+    {
+      "id": "06-01-S37",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because keeping the old cookie refused after re-enabling is checked by the backend test; the component test checks the toast."
+    },
+    {
+      "id": "06-01-S38",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the 409 for a direct request is a backend check; the component test checks the aria-disabled button and its name."
+    },
+    {
+      "id": "06-01-S40",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the last-admin rule is decided by the backend on data without a Seeder admin; the component test checks the toast."
+    },
+    {
+      "id": "06-01-S44",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because which accounts are pending is derived by the backend; the component test checks only those rows show the button."
+    },
+    {
+      "id": "06-01-S45",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the backend test checks the exact answer and the new mail; the component test checks the toast."
+    },
+    {
+      "id": "06-01-S47",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the backend test proves the old link still works and no record is written when the send fails."
+    },
+    {
+      "id": "06-01-S48",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the no-mail deployment cannot run in e2e; the backend test checks the logged link works and the component test the info toast."
+    },
+    {
+      "id": "06-01-S49",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the no-mail deployment cannot run in e2e; the backend test checks the old and new links and the record."
+    },
+    {
+      "id": "06-01-S50",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because setupMailUnsent is derived by the backend; the component test checks the badge appears only on that row."
+    },
+    {
+      "id": "06-01-S52",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the record and its empty changes come from the backend; the component test checks AL-06 and AL-15."
+    },
+    {
+      "id": "06-01-S53",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because a failing audit write and the rollback are injected in the backend test; the component test checks the toast."
+    },
+    {
+      "id": "06-01-S55",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because filtering the records by target account is a query checked against the database."
+    },
+    {
+      "id": "06-01-S58",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the empty answer comes from the API test and the empty panel from the component test."
+    },
+    {
+      "id": "06-01-S03",
+      "owner": "e2e",
+      "note": "Several layers fully verify the Then; e2e owns it because the redirect to sign-in and the absence of a list request are seen with the real guard and backend."
+    },
+    {
+      "id": "06-01-S04",
+      "owner": "e2e",
+      "note": "Several layers fully verify the Then; e2e owns it because the redirect to the dashboard and the absence of a list request are seen with the real guard and backend."
+    },
+    {
+      "id": "06-01-S06",
+      "owner": "e2e",
+      "note": "Several layers fully verify the Then; e2e owns it because the Then spans the real 403 and the page leaving for the dashboard, which only the journey sees together."
+    },
+    {
+      "id": "06-01-S07",
+      "owner": "e2e",
+      "note": "Several layers fully verify the Then; e2e owns it because the Then spans the real 403, the target staying active and the page leaving for the dashboard."
+    },
+    {
+      "id": "06-01-S19",
+      "owner": "e2e",
+      "note": "Several layers fully verify the Then; e2e owns it because following the mailed link, setting the password and signing in is a browser journey against the real backend."
+    },
+    {
+      "id": "06-01-S28",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because 24 hours pass on an injected clock there, while the e2e journey opens a link inserted already expired."
+    },
+    {
+      "id": "06-01-S29",
+      "owner": "e2e",
+      "note": "Several layers fully verify the Then; e2e owns it because opening the same mailed link twice and seeing the dead-link panel is a browser journey."
+    },
+    {
+      "id": "06-01-S31",
+      "owner": "e2e",
+      "note": "Several layers fully verify the Then; e2e owns it because returning to the sign-in page on the next action is something only the browser journey observes."
+    },
+    {
+      "id": "06-01-S42",
+      "owner": "e2e",
+      "note": "Several layers fully verify the Then; e2e owns it because the URL becoming /account/login and the next session query being refused are observed in the browser."
+    },
+    {
+      "id": "06-01-S46",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the invalidation time without a use time is checked in the database there."
+    },
+    {
       "id": "01-04-S89",
-      "status": "partial",
-      "issue": 728,
-      "note": "The user's half is verified in this change; the end-to-end case of a system administrator changing the Email belongs to 06-01."
+      "owner": "e2e",
+      "note": "Several layers fully verify the Then; e2e owns it because the dead-link panel and the profile without a pending notice after signing in with the admin's Email are seen in the browser."
+    },
+    {
+      "id": "01-05-S11",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because refusing a Google sign-in after deactivation can only be exercised in the backend test; the e2e journey covers the two devices."
+    },
+    {
+      "id": "01-05-S18",
+      "owner": "e2e",
+      "note": "Several layers fully verify the Then; e2e owns it because both devices returning to /account/login is seen in the browser; it also reads the sessions back from the database."
+    },
+    {
+      "id": "01-05-S38",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the session row's revoked and logout times are asserted directly against the database there."
+    },
+    {
+      "id": "06-01-S02",
+      "status": "moved",
+      "issue": 729,
+      "note": "The tab links to /admin/role-settings in this change; entering the role settings page is spec 06-02, so the acceptance is handed to #729 (user-management clarification Q3)."
+    },
+    {
+      "id": "07-01-S22",
+      "owner": "e2e",
+      "note": "Several layers carry this ID; e2e owns it because opening the submenu, following the entry to the real page and reading which item carries aria-current is a browser journey; app-shell.test.tsx checks the marking alone."
     }
   ]
 }
