@@ -204,6 +204,7 @@ describe("C4: backend-sqlite", () => {
   test("the pytest step writes coverage to .coverage.sqlite and runs without TEST_DATABASE_URL", () => {
     const step = job("backend-sqlite").steps[requireStep("backend-sqlite", pytest)];
     assert.equal(step.env?.COVERAGE_FILE, ".coverage.sqlite");
+    assert.equal(step.env?.PYTEST_ADDOPTS, "--durations=30");
     assert.equal("TEST_DATABASE_URL" in (step.env ?? {}), false);
     assert.equal("TEST_DATABASE_URL" in (job("backend-sqlite").env ?? {}), false);
   });
@@ -227,6 +228,7 @@ describe("C4: backend-sqlite", () => {
     assert.equal(junit[0].with.name, "junit-backend-sqlite");
     assert.equal(junit[0].with.path, "backend/test-results/junit-sqlite.xml");
     assert.equal(junit[0].if, "always()");
+    assert.equal(junit[0].with["if-no-files-found"], "warn");
   });
 });
 
@@ -260,6 +262,7 @@ describe("C4: backend-postgres", () => {
   test("the pytest step points TEST_DATABASE_URL at the service and writes .coverage.postgres", () => {
     const step = job("backend-postgres").steps[requireStep("backend-postgres", pytest)];
     assert.equal(step.env?.COVERAGE_FILE, ".coverage.postgres");
+    assert.equal(step.env?.PYTEST_ADDOPTS, "--durations=30");
     const url = step.env?.TEST_DATABASE_URL ?? "";
     assert.match(url, /^postgresql\+asyncpg:\/\/postgres:[^@]+@localhost:5432\//);
     // The password is derived from the run, never a literal (AGENTS.md hard rule 8).
@@ -289,6 +292,7 @@ describe("C4: backend-postgres", () => {
     assert.equal(junit[0].with.name, "junit-backend-postgres");
     assert.equal(junit[0].with.path, "backend/test-results/junit-postgres.xml");
     assert.equal(junit[0].if, "always()");
+    assert.equal(junit[0].with["if-no-files-found"], "warn");
   });
 });
 
