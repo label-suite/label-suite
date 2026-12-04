@@ -1,6 +1,227 @@
 {
   "components": {
     "schemas": {
+      "AccountChangeActorData": {
+        "additionalProperties": false,
+        "description": "Who made a change.\n\nAttributes:\n    id: The actor's account ID.\n    name: The actor's current name; an anonymised actor shows the anonymised name.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "AccountChangeActorData",
+        "type": "object"
+      },
+      "AccountChangeData": {
+        "additionalProperties": false,
+        "description": "One recorded change of an account; never its request ID, actor role or details.\n\nAttributes:\n    id: The record ID, a database ``bigint`` sent as a string.\n    occurred_at: When the change happened (UTC).\n    action: The kind of change.\n    actor: Who made it; ``None`` is kept for future system events.\n    changes: The fields it changed; empty for a resent set-password mail.",
+        "properties": {
+          "action": {
+            "enum": [
+              "created",
+              "updated",
+              "deactivated",
+              "activated",
+              "roleChanged",
+              "setupMailResent"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountChangeActorData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/AccountChangeFieldData"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "title": "Occurredat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "occurredAt",
+          "action",
+          "actor",
+          "changes"
+        ],
+        "title": "AccountChangeData",
+        "type": "object"
+      },
+      "AccountChangeDataPage": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "Whether another page follows: ``offset + limit < total``.",
+            "readOnly": true,
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AccountChangeData"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "nextOffset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``offset + limit`` when ``has_more``, otherwise ``None``.",
+            "readOnly": true,
+            "title": "Nextoffset"
+          },
+          "offset": {
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "``ceil(total / limit)``; ``0`` when ``total`` is ``0``.",
+            "readOnly": true,
+            "title": "Totalpages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "hasMore",
+          "totalPages",
+          "nextOffset"
+        ],
+        "title": "AccountChangeDataPage",
+        "type": "object"
+      },
+      "AccountChangeDataPageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AccountChangeDataPage"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "AccountChangeDataPageResponse",
+        "type": "object"
+      },
+      "AccountChangeFieldData": {
+        "additionalProperties": false,
+        "description": "One field a change touched.\n\nAttributes:\n    field: Which field.\n    before: The value before the change; ``None`` for a new account.\n    after: The value after the change.",
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "field": {
+            "enum": [
+              "name",
+              "email",
+              "role",
+              "status"
+            ],
+            "title": "Field",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ],
+        "title": "AccountChangeFieldData",
+        "type": "object"
+      },
       "EmailChangeRequest": {
         "additionalProperties": false,
         "description": "Asking to change the caller's Email to ``new_email``.\n\nNo account identifier is a field, so sending one fails with ``extra_forbidden``.\n\nAttributes:\n    new_email: The new Email under the same rule as at registration; holds the\n        normalised value after validation.\n    current_password: Checked only when the account has a local password; omitted\n        or ``null`` otherwise. When sent, 1 to 1024 characters, never trimmed.",
@@ -410,6 +631,212 @@
           "password"
         ],
         "title": "LoginRequest",
+        "type": "object"
+      },
+      "ManagedUserData": {
+        "additionalProperties": false,
+        "description": "One account as a system administrator sees it on the user management page.\n\nAttributes:\n    id: The account ID.\n    name: The display name, 1 to 100 characters.\n    email: The full, normalised Email.\n    role: The system role.\n    status: ``active`` or ``inactive``.\n    created_at: When the account was created (UTC).\n    is_seeder: Whether this is the Seeder admin, who cannot be deactivated or demoted.\n    password_setup_pending: No local password and no Google link: the account is\n        still waiting for a set-password link.\n    setup_mail_unsent: Waiting for a link, active, and this deployment has no mail\n        service, so no set-password mail went out.",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "isSeeder": {
+            "title": "Isseeder",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "passwordSetupPending": {
+            "title": "Passwordsetuppending",
+            "type": "boolean"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "super_admin"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "setupMailUnsent": {
+            "title": "Setupmailunsent",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "status",
+          "createdAt",
+          "isSeeder",
+          "passwordSetupPending",
+          "setupMailUnsent"
+        ],
+        "title": "ManagedUserData",
+        "type": "object"
+      },
+      "ManagedUserDataPage": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "Whether another page follows: ``offset + limit < total``.",
+            "readOnly": true,
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ManagedUserData"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "nextOffset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``offset + limit`` when ``has_more``, otherwise ``None``.",
+            "readOnly": true,
+            "title": "Nextoffset"
+          },
+          "offset": {
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "``ceil(total / limit)``; ``0`` when ``total`` is ``0``.",
+            "readOnly": true,
+            "title": "Totalpages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "hasMore",
+          "totalPages",
+          "nextOffset"
+        ],
+        "title": "ManagedUserDataPage",
+        "type": "object"
+      },
+      "ManagedUserDataPageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ManagedUserDataPage"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "ManagedUserDataPageResponse",
+        "type": "object"
+      },
+      "ManagedUserDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ManagedUserData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "ManagedUserDataResponse",
         "type": "object"
       },
       "NotificationEventKey": {
@@ -3782,6 +4209,429 @@
           }
         },
         "summary": "Create Session",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "description": "List every account of the platform, newest first.\n\nThe keyword matches part of the name or the Email, ignoring case; percent signs,\nunderscores and backslashes are plain characters.",
+        "operationId": "listUsers",
+        "parameters": [
+          {
+            "description": "Part of the name or the Email.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 254,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Part of the name or the Email.",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Keep one system role.",
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "user",
+                    "super_admin"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep one system role.",
+              "title": "Role"
+            }
+          },
+          {
+            "description": "Keep one status.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "active",
+                    "inactive"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep one status.",
+              "title": "Status"
+            }
+          },
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Page size.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Matches to skip.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Matches to skip.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedUserDataPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Users",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/users/{userId}": {
+      "get": {
+        "description": "Return one account.",
+        "operationId": "getUser",
+        "parameters": [
+          {
+            "description": "The account ID.",
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "description": "The account ID.",
+              "format": "uuid",
+              "title": "Userid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedUserDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get User",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/users/{userId}/account-changes": {
+      "get": {
+        "description": "List the recorded changes of one account, newest first.",
+        "operationId": "listAccountChanges",
+        "parameters": [
+          {
+            "description": "The account ID.",
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "description": "The account ID.",
+              "format": "uuid",
+              "title": "Userid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Page size.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Records to skip.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Records to skip.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountChangeDataPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Account Changes",
         "tags": [
           "account"
         ]

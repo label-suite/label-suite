@@ -34,12 +34,16 @@ import {
   getGetGoogleAuthorizationResponseMock,
   getGetHealthResponseMock,
   getGetNotificationPreferencesResponseMock,
+  getGetUserResponseMock,
+  getListAccountChangesResponseMock,
+  getListUsersResponseMock,
   getUpdateCurrentProfileAvatarResponseMock,
   getUpdateCurrentProfileResponseMock,
   getUpdateNotificationPreferencesResponseMock
 } from './label-suite.faker.ts';
 
 import type {
+  AccountChangeDataPageResponse,
   EmailChangeRequest,
   EmailChangeResendRequest,
   EmailChangeVerificationRequest,
@@ -50,6 +54,8 @@ import type {
   HealthDataResponse,
   LoginOptionsDataResponse,
   LoginRequest,
+  ManagedUserDataPageResponse,
+  ManagedUserDataResponse,
   NotificationPreferencesDataResponse,
   NotificationPreferencesUpdateRequest,
   PasswordLinkCheckDataResponse,
@@ -70,7 +76,7 @@ import type {
   UpdateCurrentProfileAvatarBody
 } from './label-suite.schemas';
 
-export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock } from './label-suite.faker.ts';
+export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock, getListUsersResponseMock, getGetUserResponseMock, getListAccountChangesResponseMock } from './label-suite.faker.ts';
 
 
 export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<LoginOptionsDataResponse> | LoginOptionsDataResponse), options?: RequestHandlerOptions) => {
@@ -365,6 +371,42 @@ export const getCreateSessionMockHandler = (overrideResponse?: SessionDataRespon
       })
   }, options)
 }
+
+export const getListUsersMockHandler = (overrideResponse?: ManagedUserDataPageResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ManagedUserDataPageResponse> | ManagedUserDataPageResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/users', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListUsersResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetUserMockHandler = (overrideResponse?: ManagedUserDataResponse | ((info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => Promise<ManagedUserDataResponse> | ManagedUserDataResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ userId: string }>('*/api/v1/users/:userId', async (info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetUserResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListAccountChangesMockHandler = (overrideResponse?: AccountChangeDataPageResponse | ((info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => Promise<AccountChangeDataPageResponse> | AccountChangeDataPageResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ userId: string }>('*/api/v1/users/:userId/account-changes', async (info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListAccountChangesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getLabelSuiteAPIMock = () => [
   getGetAuthOptionsMockHandler(),
   getUpdateCurrentPasswordMockHandler(),
@@ -390,5 +432,8 @@ export const getLabelSuiteAPIMock = () => [
   getCreateRegistrationVerificationMockHandler(),
   getCreateRegistrationMockHandler(),
   getCreateSessionRefreshMockHandler(),
-  getCreateSessionMockHandler()
+  getCreateSessionMockHandler(),
+  getListUsersMockHandler(),
+  getGetUserMockHandler(),
+  getListAccountChangesMockHandler()
 ]

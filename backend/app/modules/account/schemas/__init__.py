@@ -47,9 +47,25 @@ from app.modules.account.schemas.profile import (
     ProfileData,
     ProfileUpdateRequest,
 )
+from app.modules.account.schemas.users import (
+    AccountChangeAction,
+    AccountChangeActorData,
+    AccountChangeData,
+    AccountChangeField,
+    AccountChangeFieldData,
+    AccountStatus,
+    ManagedUserData,
+    UserListKeyword,
+)
 
 __all__ = [
     "PASSWORD_LINK_PURPOSES",
+    "AccountChangeAction",
+    "AccountChangeActorData",
+    "AccountChangeData",
+    "AccountChangeField",
+    "AccountChangeFieldData",
+    "AccountStatus",
     "AvatarFields",
     "DisplayName",
     "EmailChangeRequest",
@@ -61,6 +77,7 @@ __all__ = [
     "GoogleSessionRequest",
     "LoginOptionsData",
     "LoginRequest",
+    "ManagedUserData",
     "NotificationPreferenceItem",
     "NotificationPreferencesData",
     "NotificationPreferencesUpdateRequest",
@@ -81,4 +98,5 @@ __all__ = [
     "RegistrationVerificationRequest",
     "SessionData",
     "SessionUserData",
+    "UserListKeyword",
 ]

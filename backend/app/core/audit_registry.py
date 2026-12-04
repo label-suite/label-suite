@@ -8,8 +8,9 @@ to decide; the flagged fields are what a later retention job de-identifies.
 
 The list is data only, in the same shape as ``permissions.py`` and
 ``notification_events.py``: a new audited action is one reviewed entry in
-``AUDIT_ACTIONS`` and never a change to ``app.core.audit`` (Hard Rule 5). No action is
-registered yet; each caller's change registers its own.
+``AUDIT_ACTIONS`` and never a change to ``app.core.audit`` (Hard Rule 5). Each caller's
+change registers its own; user management (spec 06-01) registered the six ``user.*``
+actions.
 
 ``AuditRegistry`` validates its entries when it is built, so a bad entry fails at import
 time: an empty or over-long ``action`` or ``target_type`` (both are ``varchar(64)``, and
@@ -182,8 +183,35 @@ class AuditRegistry:
         return tuple(field.name for field in self._specs[action].fields if field.pii)
 
 
-AUDIT_ACTIONS: tuple[AuditActionSpec, ...] = ()
-"""Every registered action; each caller's change adds its own entries."""
+_SYSTEM_ROLES = frozenset({"user", "super_admin"})
+_DELIVERIES = frozenset({"sent", "not_configured"})
+_NAME = AuditFieldSpec("name", pii=True, max_length=100)
+_EMAIL = AuditFieldSpec("email", pii=True, max_length=254)
+_ROLE = AuditFieldSpec("role", pii=False, allowed_values=_SYSTEM_ROLES)
+_IS_ACTIVE = AuditFieldSpec("is_active", pii=False)
+_DELIVERY = AuditFieldSpec("delivery", pii=False, allowed_values=_DELIVERIES)
+"""Whether the set-password mail was sent; callers put it in ``details`` only."""
+
+AUDIT_ACTIONS: tuple[AuditActionSpec, ...] = (
+    AuditActionSpec(
+        "user.created",
+        "user",
+        "change",
+        "forbidden",
+        (_NAME, _EMAIL, _ROLE, _IS_ACTIVE, _DELIVERY),
+    ),
+    AuditActionSpec("user.updated", "user", "change", "forbidden", (_NAME, _EMAIL)),
+    AuditActionSpec("user.role_changed", "user", "change", "forbidden", (_ROLE,)),
+    AuditActionSpec("user.deactivated", "user", "change", "forbidden", (_IS_ACTIVE,)),
+    AuditActionSpec("user.activated", "user", "change", "forbidden", (_IS_ACTIVE,)),
+    AuditActionSpec("user.setup_mail_resent", "user", "event", "forbidden", (_DELIVERY,)),
+)
+"""Every registered action; each caller's change adds its own entries.
+
+The six ``user.*`` actions are written by the account module's user management
+(spec 06-01): the Email and the name are personal data, ``delivery`` is a ``details``
+field and never a changed value.
+"""
 
 AUDIT_REGISTRY = AuditRegistry(AUDIT_ACTIONS)
 """The registry ``AuditRecorder`` uses by default; built, and so validated, at import."""

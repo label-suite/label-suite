@@ -150,6 +150,9 @@ EXPECTED_OPERATION_TAGS = {
     ("POST", "/api/v1/email-changes"): ["account"],
     ("POST", "/api/v1/email-change-resends"): ["account"],
     ("POST", "/api/v1/email-change-verifications"): ["account"],
+    ("GET", "/api/v1/users"): ["account"],
+    ("GET", "/api/v1/users/{userId}"): ["account"],
+    ("GET", "/api/v1/users/{userId}/account-changes"): ["account"],
 }
 
 

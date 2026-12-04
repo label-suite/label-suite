@@ -8,6 +8,11 @@ Repositories only read and write through SQLAlchemy and never commit: the servic
 owns the transaction does.
 """
 
+from app.modules.account.repository.account_changes import (
+    ACCOUNT_CHANGE_ACTIONS,
+    AccountChangeRepository,
+    AccountChangeRow,
+)
 from app.modules.account.repository.avatar_orphan_sweeps import AvatarOrphanSweepRepository
 from app.modules.account.repository.avatar_reclaims import (
     AsyncAvatarReclaimRepository,
@@ -19,6 +24,7 @@ from app.modules.account.repository.email_changes import (
     EmailChangeRequestRepository,
     EmailChangeSnapshot,
 )
+from app.modules.account.repository.managed_users import ManagedUserRepository, UserFilters
 from app.modules.account.repository.notification_preferences import (
     NotificationPreferenceRepository,
 )
@@ -34,6 +40,9 @@ from app.modules.account.repository.sessions import (
 from app.modules.account.repository.users import Credentials, UserRepository
 
 __all__ = [
+    "ACCOUNT_CHANGE_ACTIONS",
+    "AccountChangeRepository",
+    "AccountChangeRow",
     "AccountSessionRepository",
     "AsyncAvatarReclaimRepository",
     "AvatarOrphanSweepRepository",
@@ -43,10 +52,12 @@ __all__ = [
     "EmailChangeRequestRepository",
     "EmailChangeSnapshot",
     "LockedAvatar",
+    "ManagedUserRepository",
     "NotificationPreferenceRepository",
     "PasswordResetRequestRepository",
     "PasswordTokenRepository",
     "RefreshTokenRepository",
     "RegistrationRequestRepository",
+    "UserFilters",
     "UserRepository",
 ]

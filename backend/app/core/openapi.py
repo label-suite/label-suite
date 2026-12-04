@@ -48,6 +48,7 @@ _IRREGULAR_SINGULARS: dict[str, str] = {
     "options": "options",
     "preferences": "preferences",
     "statuses": "status",
+    "status": "status",
     "buses": "bus",
 }
 """Words the suffix rules get wrong; add an entry when a new resource needs one."""

@@ -348,7 +348,7 @@ def test_a_summary_one_byte_over_the_limit_is_rejected(
     assert "xxxx" not in str(error)
 
 
-def test_the_default_recorder_uses_the_shipped_empty_registry(session: Session) -> None:
+def test_the_default_recorder_uses_the_shipped_registry(session: Session) -> None:
     error = _reject(AuditRecorder(), session, _entry())
 
     assert error.reason == "unregistered_action"

@@ -137,6 +137,12 @@ from app.modules.account.service.session import (
     get_session_service,
     session_data,
 )
+from app.modules.account.service.user_directory import (
+    UserDirectoryService,
+    get_user_directory_service,
+    managed_user_data,
+    password_setup_pending,
+)
 
 __all__ = [
     "EMAIL_CHANGE_LIMIT",
@@ -207,6 +213,7 @@ __all__ = [
     "SessionPolicy",
     "SessionService",
     "SourceInfo",
+    "UserDirectoryService",
     "WindowCounterStore",
     "create_login_failure_store",
     "display_email",
@@ -227,7 +234,10 @@ __all__ = [
     "get_reauth_limit_service",
     "get_registration_service",
     "get_session_service",
+    "get_user_directory_service",
+    "managed_user_data",
     "mask_email",
+    "password_setup_pending",
     "require_email_change",
     "require_self_registration",
     "session_data",
