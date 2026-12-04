@@ -55,6 +55,8 @@ PRIOR_REVISION = "93afc46933b9"
 PROFILE_REVISION = "31d64e7c8477"
 EMAIL_CHANGE_REVISION = "4b4000eee523"
 AVATAR_RECLAIM_REVISION = "6ce3b91e00c7"
+AVATAR_ORPHAN_SCAN_REVISION = "01a3ae43a139"
+AUDIT_REVISION = "bf7c320e6b58"
 EMAIL_CHANGE_TABLE = "account_email_change_request"
 AVATAR_RECLAIM_TABLE = "account_avatar_reclaim_candidate"
 EMAIL_CHANGE_ROWS = table(EMAIL_CHANGE_TABLE)
@@ -403,6 +405,13 @@ def test_the_avatar_reclaim_revision_sits_on_the_email_change_revision() -> None
 
     assert revision is not None
     assert revision.down_revision == EMAIL_CHANGE_REVISION
+
+
+def test_the_audit_revision_sits_on_the_orphan_scan_revision_and_is_the_only_head() -> None:
+    script = _script()
+
+    assert script.get_heads() == [AUDIT_REVISION]
+    assert script.get_revision(AUDIT_REVISION).down_revision == AVATAR_ORPHAN_SCAN_REVISION
 
 
 async def test_avatar_reclaim_revision_up_down_up_is_reversible(

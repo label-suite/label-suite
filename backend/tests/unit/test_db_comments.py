@@ -6,7 +6,14 @@ the failure messages name ``<table>.<column>``. The negative samples build their
 ``MetaData()`` so nothing is registered in the shared ``Base.metadata``.
 
 These tests never connect to a database, so SQLite and PostgreSQL rounds run them alike.
+The "core model not loaded" case runs in a subprocess, because this pytest process has
+already imported ``app.core.audit`` and a mapped class cannot be removed again.
 """
+
+import json
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 from sqlalchemy import Column, Integer, MetaData, String, Table
@@ -199,7 +206,7 @@ def test_each_landed_table_missing_from_the_metadata_is_named(missing: str) -> N
     assert problems == [f"{missing}: landed table is missing from the loaded metadata"]
 
 
-def test_the_landed_baseline_is_the_twelve_known_tables() -> None:
+def test_the_landed_baseline_is_the_thirteen_known_tables() -> None:
     assert LANDED_TABLES == {
         "users",
         "account_session",
@@ -213,10 +220,47 @@ def test_the_landed_baseline_is_the_twelve_known_tables() -> None:
         "account_email_change_request",
         "account_avatar_reclaim_candidate",
         "account_avatar_orphan_scan_cursor",
+        "audit_events",
     }
     assert db_comments.is_blank(None)
     assert db_comments.is_blank("  ")
     assert not db_comments.is_blank("x")
+
+
+def test_the_core_audit_model_is_an_expected_models_module() -> None:
+    assert "app.core.audit" in model_modules_on_disk()
+    assert set(db_comments.module_models_on_disk()) < set(model_modules_on_disk())
+
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+_MODULE_MODELS_ONLY = """
+import importlib, json, sys
+from app.core.db import Base
+from tests.support import db_comments as dc
+for name in dc.module_models_on_disk():
+    importlib.import_module(name)
+assert "app.core.audit" not in sys.modules
+print(json.dumps(dc.load_problems(
+    Base.metadata, dc.mapped_modules(Base.registry), dc.model_modules_on_disk(), dc.LANDED_TABLES
+)))
+"""
+
+
+def test_loading_only_module_models_fails_and_names_audit_events() -> None:
+    result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [sys.executable, "-c", _MODULE_MODELS_ONLY],
+        cwd=BACKEND_DIR,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    problems = json.loads(result.stdout)
+    assert problems == [
+        "audit_events: landed table is missing from the loaded metadata",
+        "app.core.audit: module has a models file but no mapped class",
+    ]
 
 
 # --- comparison with database comments (pure function, no database) --------------------

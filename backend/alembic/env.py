@@ -47,6 +47,8 @@ def import_module_models() -> None:
 
 
 import_module_models()
+# The shared audit log lives in app.core, which the module walk above never visits.
+importlib.import_module("app.core.audit")
 target_metadata = Base.metadata
 
 
