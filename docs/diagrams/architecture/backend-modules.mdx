@@ -1489,7 +1489,7 @@ backend/
 | 操作者 | `AuditActor.user(user_id, role)` 的角色只收系統角色（`SYSTEM_ROLES`），由呼叫端從 `Principal` 帶入、記操作當下的快照；任務角色（`annotator`、`reviewer`、`project_leader`）以 `invalid_actor` 拒絕，任務內的作用角色由呼叫端登錄成 `details` 的欄位；`AuditActor.system()` 的 `actor_user_id` 為 `null`、角色為 `system` |
 | 並發 | `record` 只比較呼叫端給的前後值，無法判斷並發；要恰好一筆，呼叫端在交易內先鎖列（`SELECT … FOR UPDATE`）或比對版本 |
 | 請求與時間 | `request_id` 取目前請求的 correlation id，worker 裡為 `null`；`occurred_at` 取建構時注入的 `Clock`（預設 `utc_now`） |
-| 只新增 | model 只被 insert；兩層資料庫都以觸發器拒絕 `UPDATE`、`DELETE` 與沿用既有 `id` 的新增（PostgreSQL 另拒絕 `TRUNCATE`），違反時 driver 丟完整性錯誤，SQLAlchemy 包成 `IntegrityError` |
+| 只新增 | model 只被 insert；兩層資料庫都以觸發器拒絕 `UPDATE`、`DELETE` 與沿用既有 `id` 的新增（PostgreSQL 另拒絕 `TRUNCATE`，SQLite 另拒絕非正數的 `id`），違反時 driver 丟完整性錯誤，SQLAlchemy 包成 `IntegrityError` |
 | 錯誤 | `AuditEntryError`（繼承 `ValueError`）一律是呼叫端的程式錯誤，不是使用者能修正的拒絕：依寫入規則的順序，`reason` 為 `unregistered_action`、`target_mismatch`、`invalid_actor`、`task_scope`、`kind_mismatch`、`unknown_field`、`invalid_value`、`payload_too_large` 之一，丟出時還沒有 `add` 任何東西。它不繼承 `AppError`，呼叫端不得接住後轉成 4xx，讓它往外拋，由 `get_db` rollback、`UnhandledExceptionMiddleware` 回 `500 INTERNAL_ERROR`；訊息只帶代碼、動作名與欄位名，不帶任何值。使用者輸入可能超出限制時，呼叫端先在 request schema 擋成 `422` |
 | 讀取 | `core` 不提供讀取函式；要讀的模組在自己的 repository 直接查 `AuditEvent`（`core` 可被任何模組 import，不需要 `ignore_imports`） |
 | model 載入 | `alembic/env.py` 與 `tests/support/db_comments.py` 除了自動載入 `app.modules.<module>.models`，另外 import `app.core.audit`，`audit_events` 才會進 `Base.metadata` |

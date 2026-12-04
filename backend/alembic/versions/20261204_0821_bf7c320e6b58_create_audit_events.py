@@ -15,11 +15,15 @@ Append-only protection is raw DDL, the second exception of backend-agent-rules B
 neither tier has a portable construct for it. PostgreSQL gets the plpgsql function
 ``audit_events_reject_change()`` behind a ``BEFORE UPDATE OR DELETE FOR EACH ROW`` and
 a ``BEFORE TRUNCATE FOR EACH STATEMENT`` trigger; SQLite gets ``BEFORE UPDATE`` and
-``BEFORE DELETE`` triggers, plus a ``BEFORE INSERT`` trigger that rejects an insert
-reusing an existing ``id``, all of which ``RAISE(ABORT)``. On PostgreSQL an insert that
+``BEFORE DELETE`` triggers, a ``BEFORE INSERT`` trigger that rejects an insert reusing
+an existing positive ``id``, and an ``AFTER INSERT`` trigger that rejects a non-positive
+``id``, all of which ``RAISE(ABORT)``. SQLite shows ``NEW.id`` as ``-1`` in a
+``BEFORE INSERT`` trigger when the insert leaves ``id`` to auto-increment, so the reuse
+check only looks at positive values; the non-positive check runs after the insert, when
+the automatic ``id`` is already assigned. On PostgreSQL an insert that
 resolves a conflicting ``id`` by updating fires the update trigger. Both tiers reach
 SQLAlchemy as ``IntegrityError``. A later migration that rebuilds this table in SQLite
-batch mode must recreate the three SQLite triggers, because the rebuild drops them.
+batch mode must recreate the four SQLite triggers, because the rebuild drops them.
 
 Data loss on downgrade: ``downgrade`` drops the triggers, then the table with every
 audit row in it. Use it only in development and tests; in production, never downgrade
@@ -72,8 +76,11 @@ POSTGRES_DOWNGRADE = (
 
 SQLITE_UPGRADE = (
     "CREATE TRIGGER audit_events_reject_id_reuse BEFORE INSERT ON audit_events"
-    " WHEN EXISTS (SELECT 1 FROM audit_events WHERE id = NEW.id)"
+    " WHEN NEW.id > 0 AND EXISTS (SELECT 1 FROM audit_events WHERE id = NEW.id)"
     " BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END",
+    "CREATE TRIGGER audit_events_reject_non_positive_id AFTER INSERT ON audit_events"
+    " WHEN NEW.id <= 0"
+    " BEGIN SELECT RAISE(ABORT, 'audit_events ids are positive'); END",
     "CREATE TRIGGER audit_events_reject_update BEFORE UPDATE ON audit_events"
     " BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END",
     "CREATE TRIGGER audit_events_reject_delete BEFORE DELETE ON audit_events"
@@ -83,6 +90,7 @@ SQLITE_UPGRADE = (
 SQLITE_DOWNGRADE = (
     "DROP TRIGGER audit_events_reject_delete",
     "DROP TRIGGER audit_events_reject_update",
+    "DROP TRIGGER audit_events_reject_non_positive_id",
     "DROP TRIGGER audit_events_reject_id_reuse",
 )
 

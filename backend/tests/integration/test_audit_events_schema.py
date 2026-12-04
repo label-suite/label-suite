@@ -4,8 +4,9 @@ Covers spec ``database-migration`` "稽核紀錄表在兩種資料庫上可升�
 spec ``audit-log`` "寫入後的紀錄無法修改或刪除" (both Scenarios) and "操作者與角色不一致的列
 被資料庫拒絕", plus the foreign key to ``users`` and inserts that reuse an existing ``id``.
 Every test runs on SQLite and on PostgreSQL, except the ``TRUNCATE`` test, which only
-exists in a PostgreSQL run, and the ``REPLACE`` test, which only exists in a SQLite run:
-each statement exists on one tier only.
+exists in a PostgreSQL run, and the ``REPLACE`` and non-positive ``id`` tests, which only
+exist in a SQLite run: ``TRUNCATE`` and ``REPLACE`` exist on one tier only, and only
+SQLite reports an auto-incremented ``id`` as ``-1`` inside an insert trigger.
 
 Audit rows cannot be deleted, so the module shares one engine and calls
 ``reset_audit_schema`` on entry and on exit (design D8). Tests never delete rows: they
@@ -38,6 +39,7 @@ TABLE = "audit_events"
 WHEN = datetime(2026, 12, 4, 8, 30, 15, 123456, tzinfo=UTC)
 SQLITE_TRIGGERS = {
     "audit_events_reject_id_reuse",
+    "audit_events_reject_non_positive_id",
     "audit_events_reject_update",
     "audit_events_reject_delete",
 }
@@ -230,6 +232,9 @@ async def _assert_a_new_row_is_protected(engine: AsyncEngine) -> None:
     for kind in kinds:
         with pytest.raises(IntegrityError):
             await _reinsert(engine, new_id, kind)
+    if engine.dialect.name == "sqlite":
+        with pytest.raises(IntegrityError):
+            await _insert(engine, _row(id=-1))
     with pytest.raises(IntegrityError):
         async with engine.begin() as conn:
             await conn.execute(update(AuditEvent).values(action="x"))
@@ -382,6 +387,23 @@ if TEST_DATABASE_URL is None:
         audit_engine: AsyncEngine, kind: str
     ) -> None:
         await _assert_id_reuse_is_rejected(audit_engine, kind)
+
+    @pytest.mark.parametrize("row_id", [-1, 0])
+    async def test_a_non_positive_id_is_rejected_on_sqlite(
+        audit_engine: AsyncEngine, row_id: int
+    ) -> None:
+        count = await _count(audit_engine)
+
+        with pytest.raises(IntegrityError):
+            await _insert(audit_engine, _row(id=row_id))
+
+        async with audit_engine.connect() as conn:
+            left = (await conn.execute(select(AuditEvent.id).where(AuditEvent.id <= 0))).all()
+        first = await _insert(audit_engine, _row())
+        second = await _insert(audit_engine, _row())
+        assert left == []
+        assert await _count(audit_engine) == count + 2
+        assert 0 < first < second
 
 
 async def test_an_actor_that_does_not_match_its_role_is_rejected(
