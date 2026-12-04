@@ -33,6 +33,8 @@ from app.modules.account.service import (
     SeederProtectedError,
     SessionExpiredError,
     SessionInvalidError,
+    SetupMailFailedError,
+    SetupNotPendingError,
     UserEmailExistsError,
 )
 
@@ -239,6 +241,12 @@ EXPECTED_MESSAGES = {
         "平台至少要保留一位啟用中的系統管理員。",
         "The platform must keep at least one active system administrator.",
     ),
+    # user-management tasks 4.2 and 4.3; the approved ER-02 and ER-05.
+    "account.setup_mail_failed": ("設定密碼信寄送失敗", "Set-password email could not be sent"),
+    "account.setup_not_pending": (
+        "無法重發設定密碼信",
+        "The password setup email cannot be resent",
+    ),
 }
 
 
@@ -279,6 +287,8 @@ def test_every_app_error_message_key_exists_in_the_catalog() -> None:
         UserEmailExistsError(),
         SeederProtectedError(),
         LastAdminError(),
+        SetupMailFailedError(),
+        SetupNotPendingError(),
     ):
         assert error.message_key in catalog.keys()
 

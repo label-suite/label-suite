@@ -31,6 +31,8 @@ __all__ = [
     "SeederProtectedError",
     "SessionExpiredError",
     "SessionInvalidError",
+    "SetupMailFailedError",
+    "SetupNotPendingError",
     "UserEmailExistsError",
 ]
 
@@ -283,3 +285,27 @@ class LastAdminError(AppError):
     status_code = 409
     code = "ACCOUNT_LAST_ADMIN"
     message_key = "account.last_admin"
+
+
+class SetupMailFailedError(AppError):
+    """``503``: a mail service is configured but the set-password mail did not go out.
+
+    The provider refused, timed out or could not be reached, on the one attempt made;
+    nothing was written (spec 06-01 S27, S47).
+    """
+
+    status_code = 503
+    code = "ACCOUNT_SETUP_MAIL_FAILED"
+    message_key = "account.setup_mail_failed"
+
+
+class SetupNotPendingError(AppError):
+    """``409``: the account is not waiting for a set-password link, so none is resent.
+
+    It has a local password or a Google link, is inactive, or changed while the mail was
+    being sent; nothing was written (spec 06-01 §重發設定密碼信, clarification Q2, Q5).
+    """
+
+    status_code = 409
+    code = "ACCOUNT_SETUP_NOT_PENDING"
+    message_key = "account.setup_not_pending"

@@ -241,6 +241,68 @@
         "title": "AccountStatusUpdateRequest",
         "type": "object"
       },
+      "CreatedUserData": {
+        "additionalProperties": false,
+        "description": "A new account and what became of its set-password mail; never the link.\n\nAttributes:\n    user: The new account: active and waiting for a password.\n    setup_mail: ``sent``, or ``not_configured`` when this deployment has no mail\n        service and the link went to the server's log.",
+        "properties": {
+          "setupMail": {
+            "enum": [
+              "sent",
+              "not_configured"
+            ],
+            "title": "Setupmail",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/ManagedUserData"
+          }
+        },
+        "required": [
+          "user",
+          "setupMail"
+        ],
+        "title": "CreatedUserData",
+        "type": "object"
+      },
+      "CreatedUserDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CreatedUserData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "CreatedUserDataResponse",
+        "type": "object"
+      },
       "EmailChangeRequest": {
         "additionalProperties": false,
         "description": "Asking to change the caller's Email to ``new_email``.\n\nNo account identifier is a field, so sending one fails with ``extra_forbidden``.\n\nAttributes:\n    new_email: The new Email under the same rule as at registration; holds the\n        normalised value after validation.\n    current_password: Checked only when the account has a local password; omitted\n        or ``null`` otherwise. When sent, 1 to 1024 characters, never trimmed.",
@@ -1190,6 +1252,71 @@
         "title": "PasswordResetRequest",
         "type": "object"
       },
+      "PasswordSetupMailData": {
+        "additionalProperties": false,
+        "description": "What became of a resent set-password mail; never the link.\n\nAttributes:\n    setup_mail: ``sent``, or ``not_configured`` when the new link went to the\n        server's log.",
+        "properties": {
+          "setupMail": {
+            "enum": [
+              "sent",
+              "not_configured"
+            ],
+            "title": "Setupmail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "setupMail"
+        ],
+        "title": "PasswordSetupMailData",
+        "type": "object"
+      },
+      "PasswordSetupMailDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PasswordSetupMailData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "PasswordSetupMailDataResponse",
+        "type": "object"
+      },
+      "PasswordSetupMailRequest": {
+        "additionalProperties": false,
+        "description": "Resending a set-password mail: always the empty object ``{}``.",
+        "properties": {},
+        "title": "PasswordSetupMailRequest",
+        "type": "object"
+      },
       "PasswordUpdateRequest": {
         "additionalProperties": false,
         "description": "Changing the caller's password, or setting a first one.\n\nThe confirmation password is not a field: both entries are compared on the screen,\nso sending ``confirmPassword`` fails with ``extra_forbidden``. The custom error\nmessage never repeats the password.\n\nAttributes:\n    current_password: Omitted or ``null`` allowed; when given, 1 to 1024 characters\n        as typed. Required and checked only when the account has a local password.\n    new_password: 8 to 1024 characters with an upper-case letter, a lower-case\n        letter and a digit (``password_policy``); taken as typed, never trimmed.",
@@ -1682,6 +1809,39 @@
           "traceId"
         ],
         "title": "UpdatedUserDataResponse",
+        "type": "object"
+      },
+      "UserCreateRequest": {
+        "additionalProperties": false,
+        "description": "The new-account form: all three fields are required; there is no default role.\n\nThe account status (always active), a password, the Seeder flag and any other field\nfail with ``extra_forbidden``.\n\nAttributes:\n    name: ``DisplayName``: 1 to 100 characters once trimmed; stored trimmed.\n    email: ``NormalizedEmail``: stored and returned normalised.\n    role: The system role.",
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 1,
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "super_admin"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "role"
+        ],
+        "title": "UserCreateRequest",
         "type": "object"
       },
       "UserUpdateRequest": {
@@ -4506,6 +4666,134 @@
         "tags": [
           "account"
         ]
+      },
+      "post": {
+        "description": "Create an active account and send its set-password mail.\n\nThe mail is sent before anything is saved: when it cannot go out, no account is\ncreated. Without a mail service the account is created and the link goes to the\nserver's log. The link is never in the response. May take up to about 10 seconds.",
+        "operationId": "createUser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedUserDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Location": {
+                "description": "The account's address.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create User",
+        "tags": [
+          "account"
+        ]
       }
     },
     "/api/v1/users/{userId}": {
@@ -4992,6 +5280,150 @@
           }
         },
         "summary": "Update Account Status",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/users/{userId}/password-setup-mails": {
+      "post": {
+        "description": "Send a new set-password link to an active account that has no password yet.\n\nThe previous link stops working once the new one is saved; when the mail cannot go\nout, nothing changes. The link is never in the response.",
+        "operationId": "createPasswordSetupMail",
+        "parameters": [
+          {
+            "description": "The account ID.",
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "description": "The account ID.",
+              "format": "uuid",
+              "title": "Userid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordSetupMailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordSetupMailDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Location": {
+                "description": "The account's address.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Password Setup Mail",
         "tags": [
           "account"
         ]

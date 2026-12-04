@@ -23,10 +23,12 @@ import {
   getCreatePasswordLinkCheckResponseMock,
   getCreatePasswordLinkRedemptionResponseMock,
   getCreatePasswordResetRequestResponseMock,
+  getCreatePasswordSetupMailResponseMock,
   getCreateRegistrationResponseMock,
   getCreateRegistrationVerificationResponseMock,
   getCreateSessionRefreshResponseMock,
   getCreateSessionResponseMock,
+  getCreateUserResponseMock,
   getGetAuthOptionsResponseMock,
   getGetCurrentProfileAvatarResponseMock,
   getGetCurrentProfileResponseMock,
@@ -47,6 +49,7 @@ import {
 import type {
   AccountChangeDataPageResponse,
   AccountStatusUpdateRequest,
+  CreatedUserDataResponse,
   EmailChangeRequest,
   EmailChangeResendRequest,
   EmailChangeVerificationRequest,
@@ -67,6 +70,8 @@ import type {
   PasswordLinkRedemptionRequest,
   PasswordResetAcceptedDataResponse,
   PasswordResetRequest,
+  PasswordSetupMailDataResponse,
+  PasswordSetupMailRequest,
   PasswordUpdateRequest,
   PendingEmailChangeDataResponse,
   ProfileDataResponse,
@@ -78,10 +83,11 @@ import type {
   SessionDataResponse,
   UpdateCurrentProfileAvatarBody,
   UpdatedUserDataResponse,
+  UserCreateRequest,
   UserUpdateRequest
 } from './label-suite.schemas';
 
-export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock, getListUsersResponseMock, getGetUserResponseMock, getUpdateUserResponseMock, getListAccountChangesResponseMock, getUpdateAccountStatusResponseMock } from './label-suite.faker.ts';
+export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock, getListUsersResponseMock, getCreateUserResponseMock, getGetUserResponseMock, getUpdateUserResponseMock, getListAccountChangesResponseMock, getUpdateAccountStatusResponseMock, getCreatePasswordSetupMailResponseMock } from './label-suite.faker.ts';
 
 
 export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<LoginOptionsDataResponse> | LoginOptionsDataResponse), options?: RequestHandlerOptions) => {
@@ -389,6 +395,18 @@ export const getListUsersMockHandler = (overrideResponse?: ManagedUserDataPageRe
   }, options)
 }
 
+export const getCreateUserMockHandler = (overrideResponse?: CreatedUserDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, UserCreateRequest>>[0]) => Promise<CreatedUserDataResponse> | CreatedUserDataResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, UserCreateRequest>('*/api/v1/users', async (info: Parameters<HttpResponseResolver<PathParams, UserCreateRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateUserResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
 export const getGetUserMockHandler = (overrideResponse?: ManagedUserDataResponse | ((info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => Promise<ManagedUserDataResponse> | ManagedUserDataResponse), options?: RequestHandlerOptions) => {
   return http.get<{ userId: string }>('*/api/v1/users/:userId', async (info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => {
 
@@ -436,6 +454,18 @@ export const getUpdateAccountStatusMockHandler = (overrideResponse?: UpdatedUser
       })
   }, options)
 }
+
+export const getCreatePasswordSetupMailMockHandler = (overrideResponse?: PasswordSetupMailDataResponse | ((info: Parameters<HttpResponseResolver<{ userId: string }, PasswordSetupMailRequest>>[0]) => Promise<PasswordSetupMailDataResponse> | PasswordSetupMailDataResponse), options?: RequestHandlerOptions) => {
+  return http.post<{ userId: string }, PasswordSetupMailRequest>('*/api/v1/users/:userId/password-setup-mails', async (info: Parameters<HttpResponseResolver<{ userId: string }, PasswordSetupMailRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreatePasswordSetupMailResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
 export const getLabelSuiteAPIMock = () => [
   getGetAuthOptionsMockHandler(),
   getUpdateCurrentPasswordMockHandler(),
@@ -463,8 +493,10 @@ export const getLabelSuiteAPIMock = () => [
   getCreateSessionRefreshMockHandler(),
   getCreateSessionMockHandler(),
   getListUsersMockHandler(),
+  getCreateUserMockHandler(),
   getGetUserMockHandler(),
   getUpdateUserMockHandler(),
   getListAccountChangesMockHandler(),
-  getUpdateAccountStatusMockHandler()
+  getUpdateAccountStatusMockHandler(),
+  getCreatePasswordSetupMailMockHandler()
 ]

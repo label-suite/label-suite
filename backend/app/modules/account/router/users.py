@@ -18,22 +18,29 @@ from app.core.auth import SystemRole
 from app.core.authz import AccessGrant, require_permission
 from app.core.cookies import SessionCookies
 from app.core.envelope import ok
+from app.core.paths import API_V1_PREFIX
 from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse, ErrorResponse, PaginatedResponse
 from app.modules.account.schemas import (
     AccountChangeData,
     AccountStatus,
     AccountStatusUpdateRequest,
+    CreatedUserData,
     ManagedUserData,
+    PasswordSetupMailData,
+    PasswordSetupMailRequest,
     UpdatedUserData,
+    UserCreateRequest,
     UserListKeyword,
     UserUpdateRequest,
 )
 from app.modules.account.service import (
     UserAdminService,
     UserDirectoryService,
+    UserInvitationService,
     get_user_admin_service,
     get_user_directory_service,
+    get_user_invitation_service,
 )
 
 __all__ = ["router"]
@@ -49,6 +56,22 @@ Directory = Annotated[UserDirectoryService, Depends(get_user_directory_service)]
 ViewGrant = Annotated[AccessGrant, Depends(REQUIRE_VIEW)]
 ManageGrant = Annotated[AccessGrant, Depends(REQUIRE_MANAGE)]
 Admin = Annotated[UserAdminService, Depends(get_user_admin_service)]
+Invitations = Annotated[UserInvitationService, Depends(get_user_invitation_service)]
+_CREATED: dict[str, object] = {
+    "headers": {
+        "Location": {"description": "The account's address.", "schema": {"type": "string"}},
+    },
+}
+_INVITE_ERRORS: dict[int | str, dict[str, object]] = {
+    201: _CREATED,
+    **{code: _ERROR for code in (401, 403, 404, 409, 422, 503)},
+}
+
+
+def _location(user_id: object) -> str:
+    return f"{API_V1_PREFIX}/users/{user_id}"
+
+
 _WRITE_ERRORS: dict[int | str, dict[str, object]] = {
     code: _ERROR for code in (401, 403, 404, 409, 422)
 }
@@ -143,3 +166,41 @@ async def update_account_status(
     """
     data = await service.set_status(grant.principal, user_id, active=body.status == "active")
     return ok(_signed_out(data, response), request)
+
+
+@router.post("/users", status_code=201, responses=_INVITE_ERRORS)
+async def create_user(
+    request: Request,
+    response: Response,
+    body: UserCreateRequest,
+    grant: ManageGrant,
+    service: Invitations,
+) -> ApiResponse[CreatedUserData]:
+    """Create an active account and send its set-password mail.
+
+    The mail is sent before anything is saved: when it cannot go out, no account is
+    created. Without a mail service the account is created and the link goes to the
+    server's log. The link is never in the response. May take up to about 10 seconds.
+    """
+    data = await service.create(grant.principal, body.name, body.email, body.role)
+    response.headers["Location"] = _location(data.user.id)
+    return ok(data, request)
+
+
+@router.post("/users/{userId}/password-setup-mails", status_code=201, responses=_INVITE_ERRORS)
+async def create_password_setup_mail(
+    request: Request,
+    response: Response,
+    user_id: UserId,
+    body: PasswordSetupMailRequest,
+    grant: ManageGrant,
+    service: Invitations,
+) -> ApiResponse[PasswordSetupMailData]:
+    """Send a new set-password link to an active account that has no password yet.
+
+    The previous link stops working once the new one is saved; when the mail cannot go
+    out, nothing changes. The link is never in the response.
+    """
+    data = await service.resend(grant.principal, user_id)
+    response.headers["Location"] = _location(user_id)
+    return ok(data, request)

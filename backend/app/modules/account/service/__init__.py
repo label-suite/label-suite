@@ -57,6 +57,8 @@ from app.modules.account.service.errors import (
     SeederProtectedError,
     SessionExpiredError,
     SessionInvalidError,
+    SetupMailFailedError,
+    SetupNotPendingError,
     UserEmailExistsError,
 )
 from app.modules.account.service.google import (
@@ -109,6 +111,10 @@ from app.modules.account.service.password_reset import (
     get_password_reset_service,
 )
 from app.modules.account.service.password_reset_mail import PasswordResetMailComposer
+from app.modules.account.service.password_setup_mail import (
+    PasswordSetupMailComposer,
+    PasswordSetupPolicy,
+)
 from app.modules.account.service.profile import (
     ProfileService,
     get_profile_service,
@@ -146,6 +152,10 @@ from app.modules.account.service.user_directory import (
     get_user_directory_service,
     managed_user_data,
     password_setup_pending,
+)
+from app.modules.account.service.user_invitation import (
+    UserInvitationService,
+    get_user_invitation_service,
 )
 
 __all__ = [
@@ -199,6 +209,8 @@ __all__ = [
     "PasswordResetMailComposer",
     "PasswordResetPolicy",
     "PasswordResetService",
+    "PasswordSetupMailComposer",
+    "PasswordSetupPolicy",
     "PendingResetMail",
     "ProfileService",
     "ReauthLimitService",
@@ -218,10 +230,13 @@ __all__ = [
     "SessionInvalidError",
     "SessionPolicy",
     "SessionService",
+    "SetupMailFailedError",
+    "SetupNotPendingError",
     "SourceInfo",
     "UserAdminService",
     "UserDirectoryService",
     "UserEmailExistsError",
+    "UserInvitationService",
     "WindowCounterStore",
     "create_login_failure_store",
     "display_email",
@@ -244,6 +259,7 @@ __all__ = [
     "get_session_service",
     "get_user_admin_service",
     "get_user_directory_service",
+    "get_user_invitation_service",
     "managed_user_data",
     "mask_email",
     "password_setup_pending",

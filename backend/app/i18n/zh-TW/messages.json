@@ -24,6 +24,8 @@
   "account.user_email_exists": "Email 已存在",
   "account.seeder_protected": "Seeder 管理員是平台部署時建立的第一位系統管理員，讓平台永遠保有一位管理者。",
   "account.last_admin": "平台至少要保留一位啟用中的系統管理員。",
+  "account.setup_mail_failed": "設定密碼信寄送失敗",
+  "account.setup_not_pending": "無法重發設定密碼信",
   "common.auth_required": "請先登入",
   "common.csrf_failed": "無法確認這個請求，請重新整理頁面後再試",
   "common.database_unavailable": "資料庫暫時無法連線，請稍後再試",

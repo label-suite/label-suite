@@ -25,8 +25,13 @@ __all__ = [
     "AccountChangeFieldData",
     "AccountStatus",
     "AccountStatusUpdateRequest",
+    "CreatedUserData",
     "ManagedUserData",
+    "PasswordSetupMailData",
+    "PasswordSetupMailRequest",
+    "SetupMailDelivery",
     "UpdatedUserData",
+    "UserCreateRequest",
     "UserListKeyword",
     "UserUpdateRequest",
 ]
@@ -38,6 +43,9 @@ AccountChangeAction = Literal[
     "created", "updated", "deactivated", "activated", "roleChanged", "setupMailResent"
 ]
 """The six kinds of account change user management records."""
+
+SetupMailDelivery = Literal["sent", "not_configured"]
+"""What became of a set-password mail: sent, or this deployment has no mail service."""
 
 AccountChangeField = Literal["name", "email", "role", "status"]
 """The account fields a change record can show; ``status`` is ``users.is_active``."""
@@ -156,3 +164,48 @@ class UpdatedUserData(ResponseModel):
 
     user: ManagedUserData
     this_device_signed_out: bool
+
+
+class UserCreateRequest(RequestModel):
+    """The new-account form: all three fields are required; there is no default role.
+
+    The account status (always active), a password, the Seeder flag and any other field
+    fail with ``extra_forbidden``.
+
+    Attributes:
+        name: ``DisplayName``: 1 to 100 characters once trimmed; stored trimmed.
+        email: ``NormalizedEmail``: stored and returned normalised.
+        role: The system role.
+    """
+
+    name: DisplayName
+    email: NormalizedEmail
+    role: SystemRole
+
+
+class CreatedUserData(ResponseModel):
+    """A new account and what became of its set-password mail; never the link.
+
+    Attributes:
+        user: The new account: active and waiting for a password.
+        setup_mail: ``sent``, or ``not_configured`` when this deployment has no mail
+            service and the link went to the server's log.
+    """
+
+    user: ManagedUserData
+    setup_mail: SetupMailDelivery
+
+
+class PasswordSetupMailRequest(RequestModel):
+    """Resending a set-password mail: always the empty object ``{}``."""
+
+
+class PasswordSetupMailData(ResponseModel):
+    """What became of a resent set-password mail; never the link.
+
+    Attributes:
+        setup_mail: ``sent``, or ``not_configured`` when the new link went to the
+            server's log.
+    """
+
+    setup_mail: SetupMailDelivery

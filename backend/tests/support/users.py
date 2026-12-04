@@ -107,6 +107,8 @@ ENDPOINTS: list[tuple[str, str, dict[str, Any] | None]] = [
     ("GET", user_path("{target}", "/account-changes"), None),
     ("PUT", user_path("{target}"), {"name": "Ann", "email": "ann@example.com", "role": "user"}),
     ("PUT", user_path("{target}", "/account-status"), {"status": "inactive"}),
+    ("POST", USERS_PATH, {"name": "Ann", "email": "new@example.com", "role": "user"}),
+    ("POST", user_path("{target}", "/password-setup-mails"), {}),
 ]
 """Each operation as (method, path with a ``{target}`` placeholder, JSON body)."""
 

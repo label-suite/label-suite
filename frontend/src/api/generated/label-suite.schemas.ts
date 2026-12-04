@@ -114,6 +114,80 @@ export interface AccountStatusUpdateRequest {
   status: AccountStatusUpdateRequestStatus;
 }
 
+export type CreatedUserDataSetupMail = typeof CreatedUserDataSetupMail[keyof typeof CreatedUserDataSetupMail];
+
+
+export const CreatedUserDataSetupMail = {
+  sent: 'sent',
+  not_configured: 'not_configured',
+} as const;
+
+export type ManagedUserDataRole = typeof ManagedUserDataRole[keyof typeof ManagedUserDataRole];
+
+
+export const ManagedUserDataRole = {
+  user: 'user',
+  super_admin: 'super_admin',
+} as const;
+
+export type ManagedUserDataStatus = typeof ManagedUserDataStatus[keyof typeof ManagedUserDataStatus];
+
+
+export const ManagedUserDataStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+/**
+ * One account as a system administrator sees it on the user management page.
+ *
+ * Attributes:
+ *     id: The account ID.
+ *     name: The display name, 1 to 100 characters.
+ *     email: The full, normalised Email.
+ *     role: The system role.
+ *     status: ``active`` or ``inactive``.
+ *     created_at: When the account was created (UTC).
+ *     is_seeder: Whether this is the Seeder admin, who cannot be deactivated or demoted.
+ *     password_setup_pending: No local password and no Google link: the account is
+ *         still waiting for a set-password link.
+ *     setup_mail_unsent: Waiting for a link, active, and this deployment has no mail
+ *         service, so no set-password mail went out.
+ */
+export interface ManagedUserData {
+  createdAt: string;
+  email: string;
+  id: string;
+  isSeeder: boolean;
+  name: string;
+  passwordSetupPending: boolean;
+  role: ManagedUserDataRole;
+  setupMailUnsent: boolean;
+  status: ManagedUserDataStatus;
+}
+
+/**
+ * A new account and what became of its set-password mail; never the link.
+ *
+ * Attributes:
+ *     user: The new account: active and waiting for a password.
+ *     setup_mail: ``sent``, or ``not_configured`` when this deployment has no mail
+ *         service and the link went to the server's log.
+ */
+export interface CreatedUserData {
+  setupMail: CreatedUserDataSetupMail;
+  user: ManagedUserData;
+}
+
+export interface CreatedUserDataResponse {
+  code: string;
+  data: CreatedUserData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
 /**
  * Asking to change the caller's Email to ``new_email``.
  *
@@ -332,50 +406,6 @@ export interface LoginRequest {
      * @maxLength 1024
      */
   password: string;
-}
-
-export type ManagedUserDataRole = typeof ManagedUserDataRole[keyof typeof ManagedUserDataRole];
-
-
-export const ManagedUserDataRole = {
-  user: 'user',
-  super_admin: 'super_admin',
-} as const;
-
-export type ManagedUserDataStatus = typeof ManagedUserDataStatus[keyof typeof ManagedUserDataStatus];
-
-
-export const ManagedUserDataStatus = {
-  active: 'active',
-  inactive: 'inactive',
-} as const;
-
-/**
- * One account as a system administrator sees it on the user management page.
- *
- * Attributes:
- *     id: The account ID.
- *     name: The display name, 1 to 100 characters.
- *     email: The full, normalised Email.
- *     role: The system role.
- *     status: ``active`` or ``inactive``.
- *     created_at: When the account was created (UTC).
- *     is_seeder: Whether this is the Seeder admin, who cannot be deactivated or demoted.
- *     password_setup_pending: No local password and no Google link: the account is
- *         still waiting for a set-password link.
- *     setup_mail_unsent: Waiting for a link, active, and this deployment has no mail
- *         service, so no set-password mail went out.
- */
-export interface ManagedUserData {
-  createdAt: string;
-  email: string;
-  id: string;
-  isSeeder: boolean;
-  name: string;
-  passwordSetupPending: boolean;
-  role: ManagedUserDataRole;
-  setupMailUnsent: boolean;
-  status: ManagedUserDataStatus;
 }
 
 export interface ManagedUserDataPage {
@@ -605,6 +635,39 @@ export interface PasswordResetRequest {
      */
   email: string;
 }
+
+export type PasswordSetupMailDataSetupMail = typeof PasswordSetupMailDataSetupMail[keyof typeof PasswordSetupMailDataSetupMail];
+
+
+export const PasswordSetupMailDataSetupMail = {
+  sent: 'sent',
+  not_configured: 'not_configured',
+} as const;
+
+/**
+ * What became of a resent set-password mail; never the link.
+ *
+ * Attributes:
+ *     setup_mail: ``sent``, or ``not_configured`` when the new link went to the
+ *         server's log.
+ */
+export interface PasswordSetupMailData {
+  setupMail: PasswordSetupMailDataSetupMail;
+}
+
+export interface PasswordSetupMailDataResponse {
+  code: string;
+  data: PasswordSetupMailData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * Resending a set-password mail: always the empty object ``{}``.
+ */
+export interface PasswordSetupMailRequest { [key: string]: never }
 
 /**
  * Changing the caller's password, or setting a first one.
@@ -849,6 +912,39 @@ export interface UpdatedUserDataResponse {
   success: boolean;
   timestamp: string;
   traceId: string;
+}
+
+export type UserCreateRequestRole = typeof UserCreateRequestRole[keyof typeof UserCreateRequestRole];
+
+
+export const UserCreateRequestRole = {
+  user: 'user',
+  super_admin: 'super_admin',
+} as const;
+
+/**
+ * The new-account form: all three fields are required; there is no default role.
+ *
+ * The account status (always active), a password, the Seeder flag and any other field
+ * fail with ``extra_forbidden``.
+ *
+ * Attributes:
+ *     name: ``DisplayName``: 1 to 100 characters once trimmed; stored trimmed.
+ *     email: ``NormalizedEmail``: stored and returned normalised.
+ *     role: The system role.
+ */
+export interface UserCreateRequest {
+  /**
+     * @minLength 1
+     * @maxLength 320
+     */
+  email: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  role: UserCreateRequestRole;
 }
 
 export type UserUpdateRequestRole = typeof UserUpdateRequestRole[keyof typeof UserUpdateRequestRole];

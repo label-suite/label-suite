@@ -27,6 +27,7 @@ import type {
 import type {
   AccountChangeDataPageResponse,
   AccountStatusUpdateRequest,
+  CreatedUserDataResponse,
   EmailChangeRequest,
   EmailChangeResendRequest,
   EmailChangeVerificationRequest,
@@ -52,6 +53,8 @@ import type {
   PasswordLinkRedemptionRequest,
   PasswordResetAcceptedDataResponse,
   PasswordResetRequest,
+  PasswordSetupMailDataResponse,
+  PasswordSetupMailRequest,
   PasswordUpdateRequest,
   PendingEmailChangeDataResponse,
   ProfileDataResponse,
@@ -65,6 +68,7 @@ import type {
   UpdateCurrentProfileAvatarHeaders,
   UpdateCurrentProfileHeaders,
   UpdatedUserDataResponse,
+  UserCreateRequest,
   UserUpdateRequest
 } from './label-suite.schemas.ts';
 
@@ -2258,6 +2262,84 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
 
 
 /**
+ * Create an active account and send its set-password mail.
+ *
+ * The mail is sent before anything is saved: when it cannot go out, no account is
+ * created. Without a mail service the account is created and the link goes to the
+ * server's log. The link is never in the response. May take up to about 10 seconds.
+ * @summary Create User
+ */
+export const createUser = (
+    userCreateRequest: BodyType<UserCreateRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<CreatedUserDataResponse>(
+      {url: `/api/v1/users`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: userCreateRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateUserMutationKey = () => ['createUser'] as const;
+
+export const getCreateUserMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,CreateUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,CreateUserMutationVariables, TContext> => {
+
+const mutationKey = getCreateUserMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createUser>>, CreateUserMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createUser(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateUserMutationResult = NonNullable<Awaited<ReturnType<typeof createUser>>>
+    export type CreateUserMutationBody = BodyType<UserCreateRequest>
+    export type CreateUserMutationError = ErrorType<ErrorResponse>
+    export type CreateUserMutationVariables = {data: BodyType<UserCreateRequest>}
+
+    /**
+ * Create an active account and send its set-password mail.
+ *
+ * The mail is sent before anything is saved: when it cannot go out, no account is
+ * created. Without a mail service the account is created and the link goes to the
+ * server's log. The link is never in the response. May take up to about 10 seconds.
+ * @summary Create User
+ */
+export const useCreateUser = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,CreateUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createUser>>,
+        TError,
+        CreateUserMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateUserMutationOptions(options), queryClient);
+    }
+
+/**
  * Return one account.
  * @summary Get User
  */
@@ -2633,5 +2715,82 @@ export const useUpdateAccountStatus = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getUpdateAccountStatusMutationOptions(options), queryClient);
+    }
+
+/**
+ * Send a new set-password link to an active account that has no password yet.
+ *
+ * The previous link stops working once the new one is saved; when the mail cannot go
+ * out, nothing changes. The link is never in the response.
+ * @summary Create Password Setup Mail
+ */
+export const createPasswordSetupMail = (
+    userId: string,
+    passwordSetupMailRequest: BodyType<PasswordSetupMailRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<PasswordSetupMailDataResponse>(
+      {url: `/api/v1/users/${userId}/password-setup-mails`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: passwordSetupMailRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreatePasswordSetupMailMutationKey = () => ['createPasswordSetupMail'] as const;
+
+export const getCreatePasswordSetupMailMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPasswordSetupMail>>, TError,CreatePasswordSetupMailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPasswordSetupMail>>, TError,CreatePasswordSetupMailMutationVariables, TContext> => {
+
+const mutationKey = getCreatePasswordSetupMailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPasswordSetupMail>>, CreatePasswordSetupMailMutationVariables> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  createPasswordSetupMail(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePasswordSetupMailMutationResult = NonNullable<Awaited<ReturnType<typeof createPasswordSetupMail>>>
+    export type CreatePasswordSetupMailMutationBody = BodyType<PasswordSetupMailRequest>
+    export type CreatePasswordSetupMailMutationError = ErrorType<ErrorResponse>
+    export type CreatePasswordSetupMailMutationVariables = {userId: string;data: BodyType<PasswordSetupMailRequest>}
+
+    /**
+ * Send a new set-password link to an active account that has no password yet.
+ *
+ * The previous link stops working once the new one is saved; when the mail cannot go
+ * out, nothing changes. The link is never in the response.
+ * @summary Create Password Setup Mail
+ */
+export const useCreatePasswordSetupMail = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPasswordSetupMail>>, TError,CreatePasswordSetupMailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createPasswordSetupMail>>,
+        TError,
+        CreatePasswordSetupMailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreatePasswordSetupMailMutationOptions(options), queryClient);
     }
 
