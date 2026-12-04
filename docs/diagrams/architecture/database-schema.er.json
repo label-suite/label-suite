@@ -61,7 +61,7 @@
   {
    "key": "admin",
    "label": "系統管理",
-   "description": "對應模組 06 系統管理。資料責任：稽核事件、權限矩陣與它的版本、AI 輔助流程的 run 與事件。**全部是候選表，尚未進行資料庫遷移。**"
+   "description": "對應模組 06 系統管理。資料責任：稽核事件、權限矩陣與它的版本、AI 輔助流程的 run 與事件。`audit_events`、`admin_role_permission`、`admin_role_permission_version` 已落地；`ai_runs`、`ai_run_events` 仍是候選表，尚未進行資料庫遷移。"
   },
   {
    "key": "dataset",
@@ -760,7 +760,7 @@
      "note": "伺服器端發生時間；索引。來源：UTC"
     }
    ],
-   "description": "**已落地**：Alembic revision `bf7c320e6b58`\n\n一張共用的稽核表，不按模組拆；整列只能追加，兩層資料庫都以觸發器拒絕 `UPDATE` 與 `DELETE`。[06-02](/notes/specs/06-admin/02-role-settings#資料欄位) 的「稽核紀錄」落在這裡。\n\n**這張表與 `annotation_history_event` 是兩套政策，不可合併**：前者至少一年、後者**永不刪除**（[04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位)）。差異仍未決，見[盤點總帳 D3](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)。\n\n**規格來源**：[06-02](/notes/specs/06-admin/02-role-settings#資料欄位)"
+   "description": "**已落地**：Alembic revision `bf7c320e6b58`\n\n一張共用的稽核表，不按模組拆；整列只能追加，兩層資料庫都以觸發器拒絕 `UPDATE`、`DELETE` 與沿用既有 `id` 的新增。[06-02](/notes/specs/06-admin/02-role-settings#資料欄位) 的「稽核紀錄」落在這裡。\n\n**這張表與 `annotation_history_event` 是兩套政策，不可合併**：前者至少一年、後者**永不刪除**（[04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位)）。差異仍未決，見[盤點總帳 D3](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)。\n\n**規格來源**：[06-02](/notes/specs/06-admin/02-role-settings#資料欄位)"
   },
   {
    "name": "admin_role_permission",

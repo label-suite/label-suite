@@ -431,7 +431,7 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- |
 | **寫入者** | 全部系統寫入，只經共用層的稽核寫入函式，與業務異動同一個交易 |
 | **讀取權限** | 系統管理員（[06-02](../../specs/06-admin/02-role-settings.mdx) 的操作紀錄抽屜）；任務層事件另見 [03-03](../../specs/03-task-management/03-task-detail.mdx) |
-| **不可變** | **整列不可變，只能追加**；兩層資料庫都以觸發器拒絕 `UPDATE` 與 `DELETE`（PostgreSQL 另拒絕 `TRUNCATE`） |
+| **不可變** | **整列不可變，只能追加**；兩層資料庫都以觸發器拒絕 `UPDATE` 與 `DELETE`、拒絕沿用既有 `id` 的新增（PostgreSQL 另拒絕 `TRUNCATE`） |
 | **保留** | **至少保留 1 個曆年**（[06-02](../../specs/06-admin/02-role-settings.mdx#資料欄位) 明文）。這是本專案唯一一條規格裡寫明的保留期限 |
 
 **這張表與 `annotation_history_event` 是兩套政策，不可合併**：前者至少一年、後者**永不刪除**（[04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)）。差異仍未決，見[盤點總帳 D3](./data-field-inventory.mdx#五裁定紀錄與待裁決)。
@@ -535,7 +535,7 @@ import PluginView from '@/components/PluginView.astro';
 | 值沒變不寫稽核 | **應用層** | 「變更」類動作的前後值全部相同時，寫入函式不寫；DB 無法判斷 |
 | 樂觀鎖的 CAS | **應用層** | 比對送回的版本再遞增 |
 | 錯層格不存在 | **應用層** | 規格說缺列即拒絕。DB 不會阻止有人插入一個錯層的列 |
-| 稽核只能追加 | **DB 觸發器**（兩層） | 規格說事件永不刪除；觸發器拒絕 `UPDATE`、`DELETE`，PostgreSQL 另拒絕 `TRUNCATE`。SQLite 的 batch migration 重建這張表時觸發器會跟著消失，重建的 migration 要重新建立 |
+| 稽核只能追加 | **DB 觸發器**（兩層） | 規格說事件永不刪除；觸發器拒絕 `UPDATE`、`DELETE` 與沿用既有 `id` 的新增（SQLite 用新增前觸發器，PostgreSQL 由更新觸發器擋），PostgreSQL 另拒絕 `TRUNCATE`。SQLite 的 batch migration 重建這張表時觸發器會跟著消失，重建的 migration 要重新建立 |
 | AI 追溯兩張表只能追加 | **應用層**（可加 DB 觸發器強化） | `ai_runs` 與 `ai_run_events` 不更新也不刪除（[ADR-008 D5](../../development/adr/008-deployment-and-operations.mdx#d5-ai-可追溯用只新增的-ai_runs-表)）；狀態轉換靠新增事件 |
 
 ---
@@ -1483,7 +1483,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-04 | `audit_events` 已以 Alembic revision `bf7c320e6b58` 落地：十欄、CHECK `ck_audit_events_actor_matches_role`、FK `fk_audit_events_actor_user_id_users`（RESTRICT）與三個索引照本字典，`task_id` 尚無 FK；兩層資料庫的只新增觸發器隨同一個 revision 建立；ORM model 在共用層 `backend/app/core/audit.py` | 已落地 12 張 → 13 張；`audit_events` 的規劃標記 | [#757](https://github.com/label-suite/label-suite/issues/757) |
+| 2026-12-04 | `audit_events` 已以 Alembic revision `bf7c320e6b58` 落地：十欄、CHECK `ck_audit_events_actor_matches_role`、FK `fk_audit_events_actor_user_id_users`（RESTRICT）與三個索引照本字典，`task_id` 尚無 FK；兩層資料庫的只新增觸發器隨同一個 revision 建立，SQLite 另有拒絕沿用既有 `id` 的新增前觸發器；ORM model 在共用層 `backend/app/core/audit.py` | 已落地 12 張 → 13 張；`audit_events` 的規劃標記 | [#757](https://github.com/label-suite/label-suite/issues/757) |
 | 2026-12-04 | `audit_events` 的 `payload_summary` 可存 Email、姓名等個資原值，登錄上標 `pii`、過了保留期去識別化（規格要看得到改前改後）；`actor_role` 只記系統角色快照，任務內的作用角色放 `details` | `payload_summary`「非敏感摘要」與「不得含原始聯絡資料」；`actor_role` 未限定角色層級；欄、表與 FK 數不變 | [#757](https://github.com/label-suite/label-suite/issues/757) |
 | 2026-12-04 | `audit_events` 規劃校正（待 Alembic 落地）：`id` 在 SQLite 以 `INTEGER` 存；`actor_user_id` 的 CHECK 寫成「為空恰好在角色為 `system` 時成立」；四個字串欄定長度；`target_type` 加 `(target_type, target_id, occurred_at)`、`task_id` 改為 `(task_id, occurred_at)` 索引；`task_id` 的 FK 在 `task` 表落地時才加；`payload_summary` 的形狀與只收登錄欄位；只新增由兩層資料庫的觸發器擋 | `actor_user_id` 的「互斥」措辭；「稽核只能追加」的「應用層（可加 DB 觸發器強化）」；欄、表與單欄 FK 數不變 | [#757](https://github.com/label-suite/label-suite/issues/757) |
 | 2026-12-03 | `account_avatar_orphan_scan_cursor` 已以 Alembic revision `01a3ae43a139` 落地：`scope` 為主鍵，三個 CHECK 名稱為 `ck_account_avatar_orphan_scan_cursor_scope_profile_avatar`、`ck_account_avatar_orphan_scan_cursor_position_pair`、`ck_account_avatar_orphan_scan_cursor_completed_after_started`，沒有 FK 與其他索引，兩種資料庫相同；ORM model 與候選表同在 `avatar_reclaims.py`；位置兩欄改寫成已提交的物件或批次、owner 結尾邊界位置，讓列舉預算用完時也能提交進度 | 已落地 11 張 → 12 張；游標表的規劃標記；位置兩欄「最後完整處理的物件」 | [#930](https://github.com/label-suite/label-suite/issues/930) |

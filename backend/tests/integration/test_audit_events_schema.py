@@ -2,9 +2,10 @@
 
 Covers spec ``database-migration`` "稽核紀錄表在兩種資料庫上可升可降" (four Scenarios) and
 spec ``audit-log`` "寫入後的紀錄無法修改或刪除" (both Scenarios) and "操作者與角色不一致的列
-被資料庫拒絕", plus the foreign key to ``users``. Every test runs on SQLite and on
-PostgreSQL; the ``TRUNCATE`` test only exists in a PostgreSQL run, since SQLite has no
-``TRUNCATE``.
+被資料庫拒絕", plus the foreign key to ``users`` and inserts that reuse an existing ``id``.
+Every test runs on SQLite and on PostgreSQL, except the ``TRUNCATE`` test, which only
+exists in a PostgreSQL run, and the ``REPLACE`` test, which only exists in a SQLite run:
+each statement exists on one tier only.
 
 Audit rows cannot be deleted, so the module shares one engine and calls
 ``reset_audit_schema`` on entry and on exit (design D8). Tests never delete rows: they
@@ -35,7 +36,11 @@ pytestmark = [pytest.mark.integration, pytest.mark.asyncio(loop_scope="module")]
 
 TABLE = "audit_events"
 WHEN = datetime(2026, 12, 4, 8, 30, 15, 123456, tzinfo=UTC)
-SQLITE_TRIGGERS = {"audit_events_reject_update", "audit_events_reject_delete"}
+SQLITE_TRIGGERS = {
+    "audit_events_reject_id_reuse",
+    "audit_events_reject_update",
+    "audit_events_reject_delete",
+}
 POSTGRES_TRIGGERS = {"audit_events_reject_update_delete", "audit_events_reject_truncate"}
 INDEXES = {
     "ix_audit_events_target_type": ["target_type", "target_id", "occurred_at"],
@@ -52,9 +57,11 @@ async def audit_engine(tmp_path_factory: pytest.TempPathFactory) -> AsyncIterato
     try:
         await reset_audit_schema(engine)
         yield engine
-        await reset_audit_schema(engine)
     finally:
-        await engine.dispose()
+        try:
+            await reset_audit_schema(engine)
+        finally:
+            await engine.dispose()
 
 
 def _row(**overrides: Any) -> dict[str, Any]:
@@ -216,6 +223,21 @@ def _table_names(connection: Connection) -> set[str]:
     return set(inspect(connection).get_table_names())
 
 
+async def _assert_a_new_row_is_protected(engine: AsyncEngine) -> None:
+    """Write one row, then check that reusing its id, updating and deleting are rejected."""
+    new_id = await _insert(engine, _row())
+    kinds = ["upsert", "or-replace"] if engine.dialect.name == "sqlite" else ["upsert"]
+    for kind in kinds:
+        with pytest.raises(IntegrityError):
+            await _reinsert(engine, new_id, kind)
+    with pytest.raises(IntegrityError):
+        async with engine.begin() as conn:
+            await conn.execute(update(AuditEvent).values(action="x"))
+    with pytest.raises(IntegrityError):
+        async with engine.begin() as conn:
+            await conn.execute(delete(AuditEvent).where(AuditEvent.id == new_id))
+
+
 async def test_downgrade_drops_only_the_audit_table_and_its_triggers(
     audit_engine: AsyncEngine,
 ) -> None:
@@ -234,20 +256,16 @@ async def test_downgrade_drops_only_the_audit_table_and_its_triggers(
     await run_alembic(audit_engine, "upgrade", "head")
     async with audit_engine.connect() as conn:
         up_tables = await conn.run_sync(_table_names)
+        up_triggers = await conn.run_sync(_triggers)
     rows_after = await _count(audit_engine)
-    new_id = await _insert(audit_engine, _row())
-    with pytest.raises(IntegrityError):
-        async with audit_engine.begin() as conn:
-            await conn.execute(update(AuditEvent).values(action="x"))
-    with pytest.raises(IntegrityError):
-        async with audit_engine.begin() as conn:
-            await conn.execute(delete(AuditEvent).where(AuditEvent.id == new_id))
+    await _assert_a_new_row_is_protected(audit_engine)
 
     assert down_tables == before - {TABLE}
     assert down_triggers == set()
     assert down_functions == 0
     assert kept == [(user_id,)]
     assert up_tables == before
+    assert up_triggers == _expected_triggers(audit_engine)
     assert rows_after == 0
     assert await _count(audit_engine) == 1
 
@@ -315,6 +333,55 @@ if TEST_DATABASE_URL is not None:
 
         assert await _count(audit_engine) == count
         assert count > 0
+
+
+_REINSERT_SELECT = (
+    " SELECT id, actor_user_id, actor_role, 'x', task_id, target_type, target_id,"
+    " payload_summary, request_id, occurred_at FROM audit_events WHERE id = :id"
+)
+_REINSERTS = {
+    "plain": "INSERT INTO audit_events" + _REINSERT_SELECT,
+    "upsert": "INSERT INTO audit_events" + _REINSERT_SELECT + " ON CONFLICT (id) DO UPDATE"
+    " SET action = 'x'",
+    "or-replace": "INSERT OR REPLACE INTO audit_events" + _REINSERT_SELECT,
+    "replace": "REPLACE INTO audit_events" + _REINSERT_SELECT,
+}
+
+
+async def _reinsert(engine: AsyncEngine, row_id: int, kind: str) -> None:
+    """Insert a copy of row ``row_id`` with the same ``id`` and a changed ``action``."""
+    async with engine.begin() as conn:
+        await conn.execute(text(_REINSERTS[kind]), {"id": row_id})
+
+
+async def _assert_id_reuse_is_rejected(engine: AsyncEngine, kind: str) -> None:
+    row_id = await _insert(engine, _row())
+    original = await _read(engine, row_id)
+    count = await _count(engine)
+
+    with pytest.raises(IntegrityError):
+        await _reinsert(engine, row_id, kind)
+
+    assert await _read(engine, row_id) == original
+    assert await _count(engine) == count
+    assert await _insert(engine, _row()) > row_id
+
+
+@pytest.mark.parametrize("kind", ["plain", "upsert"])
+async def test_an_insert_that_reuses_an_existing_id_is_rejected(
+    audit_engine: AsyncEngine, kind: str
+) -> None:
+    await _assert_id_reuse_is_rejected(audit_engine, kind)
+
+
+if TEST_DATABASE_URL is None:
+    # REPLACE is SQLite syntax, so a PostgreSQL run does not collect this test at all.
+
+    @pytest.mark.parametrize("kind", ["or-replace", "replace"])
+    async def test_a_replace_that_reuses_an_existing_id_is_rejected_on_sqlite(
+        audit_engine: AsyncEngine, kind: str
+    ) -> None:
+        await _assert_id_reuse_is_rejected(audit_engine, kind)
 
 
 async def test_an_actor_that_does_not_match_its_role_is_rejected(
