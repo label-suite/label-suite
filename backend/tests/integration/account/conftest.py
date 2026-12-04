@@ -8,7 +8,10 @@ apps use a single fake store for all three counters, so no count reaches Redis.
 test database, over a private storage root under ``tmp_path``. ``audit_db`` is
 ``account_db`` for tests that write audit records: audit rows cannot be deleted and
 restrict deleting the accounts they name, so it resets the audit schema around the test;
-``audit_client`` serves the harness app on top of it and stops before the reset on exit.
+``audit_client`` serves the harness app on top of it and stops before the reset on exit;
+``mail_client`` does the same for the production app with mail configured, where
+``resend`` answers the provider's API at the network boundary and ``publish`` records
+queued mail.
 """
 
 import secrets
@@ -31,6 +34,7 @@ from tests.support.google_oidc import CLIENT_ID, REDIRECT_URI, FakeGoogle
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.mail import PublishSpy
 from tests.support.registration import mail_settings, serve
+from tests.support.resend import FakeResend
 
 
 def _use_fake_stores(app: FastAPI) -> None:
@@ -127,4 +131,27 @@ async def audit_db(migrated_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
 async def audit_client(app: FastAPI, audit_db: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
     """Yield a client for the harness app; its engine is disposed before ``audit_db`` resets."""
     async with serve(app) as http:
+        yield http
+
+
+@pytest.fixture
+def resend(monkeypatch: pytest.MonkeyPatch) -> FakeResend:
+    fake = FakeResend()
+    fake.install(monkeypatch)
+    return fake
+
+
+@pytest.fixture
+def mail_app(tmp_path: Path, migrated_engine: AsyncEngine) -> FastAPI:
+    app = create_app(mail_settings(tmp_path))
+    _use_fake_stores(app)
+    return app
+
+
+@pytest.fixture
+async def mail_client(
+    mail_app: FastAPI, audit_db: AsyncSession, publish: PublishSpy, resend: FakeResend
+) -> AsyncIterator[httpx.AsyncClient]:
+    """Yield a client for the mail-configured app; stopped before ``audit_db`` resets."""
+    async with serve(mail_app) as http:
         yield http

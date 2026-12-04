@@ -321,7 +321,7 @@ Email 與密碼登入有失敗鎖定：同一個正規化 Email 從同一個來�
 | `password_change.py` | `PasswordChangeService`（`change`）與依賴工廠 `get_password_change_service`：有本地密碼時先經 `ReauthLimitService` 驗證現有密碼（錯了丟 `400`、嘗試次數已滿丟 `429`，不經過登入失敗鎖定；沒有本地密碼時不看現有密碼、不計數），驗過或略過之後才在 worker thread 雜湊新密碼；再於一筆交易以條件式 `UPDATE`（`credential_version` 與 `hashed_password` 都等於讀到的值，補設時 `IS NULL`）寫入新的雜湊（受影響列數為 0 時 rollback 後丟 `409`）、作廢設定密碼連結、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_others` 撤銷其他登入狀態並 commit；`credential_version` 不加，這一台的 access token 因此照常可用。任何一步失敗都 rollback 後往上丟。`SessionService`、`ReauthLimitService`、`PasswordHasher`、`PasswordTokenRepository`、`UserRepository`、`EmailChangeRequestRepository` 都由建構子注入 |
 | `notification_preferences.py` | `NotificationPreferenceService`（`get`、`replace`）與依賴工廠 `get_notification_preference_service`：事件清單取自 `core.notification_events` 的可設定事件，缺列的事件兩個頻道都當開啟、讀取不建列；儲存時在一筆交易刪掉這個帳號的舊列、寫入每個可設定事件各一列，PostgreSQL 上與同時的另一次儲存撞主鍵時 rollback 後重做一次、再撞就往上丟；不看 `mail_configured()`。事件鍵恰好各一次的檢查在 request schema 的 `events` 欄位驗證（`errors[].field` 為 `events`），不在這一層 |
 | `user_directory.py` | `UserDirectoryService`（`list_users`、`get_user`、`list_changes`，只讀、不 commit；建構子收部署有沒有寄信服務的布林值，由依賴工廠從 `Settings.mail_configured()` 取）、`password_setup_pending`（`hashed_password` 與 `google_subject` 都為空）、`managed_user_data`（把帳號組成 `ManagedUserData` 的唯一入口，三個 service 共用）、`account_change_data`（把一筆稽核列組成 `AccountChangeData`）與依賴工廠 `get_user_directory_service`。`list_users` 把 `status` 換成 `is_active` 條件、組成 repository 的 `UserFilters`。已匿名化的帳號不列出、單一帳號與異動紀錄回 `404`；異動紀錄只取 `payload_summary.changes` 的登錄欄位，`is_active` 轉成 `status`，不回 `request_id`、`actor_role` 與 `details` |
-| `user_admin.py` | `UserAdminService`（`update`、`set_status`）、`UserUpdateOutcome`（帳號資料與 `this_device_signed_out`）與依賴工廠 `get_user_admin_service`。一筆交易依序：改到角色或啟用狀態時 `ManagedUserRepository.lock_active_admins`、`UserRepository.lock` 目標、`get_by_id(fresh=True)` 重讀（不存在或已匿名化丟 `NotFoundError`）；Seeder 管理員的停用或降級丟 `SeederProtectedError`，目標是啟用中的系統管理員且 `count_active_admins(excluding)` 為 0 時丟 `LastAdminError`（都是 `409`）；Email 被別的帳號占用丟 `UserEmailExistsError`（`409`）；改 Email 以 `change_email_if_unchanged`、停用以 `deactivate_if_active` 寫入並把 `credential_version` 加一，接著 `revoke_all`、`invalidate_open_for_user`、`delete_for_user`；狀態已是目標值時什麼都不寫；以 `AuditRecorder` 寫 `user.updated`、`user.role_changed`、`user.deactivated`、`user.activated`，最後 commit。操作者的 `actor_role` 取自請求的 `Principal.role`，是授權當下、任何寫入之前的系統角色，所以把自己降級時記 `super_admin`。寫入衝突 rollback 後丟 `AccountUpdateConflictError` |
+| `user_admin.py` | `UserAdminService`（`update`、`set_status`，都回 response schema `UpdatedUserData`：儲存後的帳號與 `this_device_signed_out`）與依賴工廠 `get_user_admin_service`。一筆交易依序：可能拿掉系統管理員的操作（要求的角色是 `user` 的編輯、任何狀態變更）先 `ManagedUserRepository.lock_active_admins`，再 `UserRepository.lock` 目標、`ManagedUserRepository.get(fresh=True)` 重讀（不存在或已匿名化丟 `NotFoundError`）；三個欄位都沒變時 rollback、什麼都不寫；Seeder 管理員的停用或降級丟 `SeederProtectedError`，目標是啟用中的系統管理員且 `count_active_admins(excluding)` 為 0 時丟 `LastAdminError`（都是 `409`）；Email 被別的帳號占用丟 `UserEmailExistsError`（`409`）；改 Email 以 `change_email_if_unchanged`、停用以 `deactivate_if_active` 寫入並把 `credential_version` 加一，接著 `revoke_all`、`invalidate_open_for_user`、`delete_for_user`；狀態已是目標值時什麼都不寫；以 `AuditRecorder` 寫 `user.updated`、`user.role_changed`、`user.deactivated`、`user.activated`，最後 commit。操作者的 `actor_role` 取自請求的 `Principal.role`，是授權當下、任何寫入之前的系統角色，所以把自己降級時記 `super_admin`。每一步失敗都先 rollback；寫入衝突（`is_write_conflict`）轉成 `AccountUpdateConflictError`，條件式寫入受影響列數為 0 也丟它。回應的帳號在 commit 之後以 `get(fresh=True)` 重讀，經 `managed_user_data` 組成 |
 | `user_invitation.py` | `UserInvitationService`（`create`、`resend`）與依賴工廠 `get_user_invitation_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`）。兩者都先寄後寫：唯讀檢查（新增時 Email 已有帳號丟 `UserEmailExistsError`；重發時帳號已設定密碼或停用中丟 `SetupNotPendingError`）後 rollback 結束唯讀交易，在記憶體產生連結權杖並組信，`send_now`；`FAILED` 丟 `SetupMailFailedError`（`503`），什麼都不寫；否則開新交易寫帳號（新增）或鎖列重讀、`invalidate_open_for_user`（重發），再加一條 `invite` 連結、寫 `user.created` 或 `user.setup_mail_resent`（`details.delivery` 記 `sent` 或 `not_configured`）並 commit；`NOT_CONFIGURED` 時 commit 之後才 `record_unsent_link("password_setup", link)`。`record_unsent_link` 由建構子注入，預設就是它。`UserAdminService` 與本 service 照 [B13](../../development/rules/backend-agent-rules.mdx#b13-可測的時鐘) 在建構子收 `clock: Clock = utc_now`、方法不收 `now`：每次操作只取一次 `now = self._clock()`，連結的建立與到期時間、`invalidate_open_for_user`、`revoke_all` 與稽核的 `occurred_at` 都用它；稽核以 `AuditRecorder(registry=…, clock=lambda: now)` 綁住這個值 |
 | `password_setup_mail.py` | `PasswordSetupMailComposer`：組設定密碼信（中英雙語、繁中在前、`kind` 是 `password_setup`）與信中連結，連結與重設密碼信同一個形式 `{PUBLIC_BASE_URL}/account/reset-password#token=<權杖>`；`PasswordSetupPolicy`（受邀連結有效期 24 小時、`expires_at`）；只組內容，寄送交給 `app.mail` |
 | `seeder.py` | `SeederService`、`SeederCheck`、`SeederConflictError`（密碼規則改用 `core.passwords.password_meets_policy`）；只有初始化指令呼叫，見 [§Seeder 初始化指令](#seeder-初始化指令) |
@@ -851,8 +851,8 @@ classDiagram
   class UserAdminService {
     <<service user_admin.py>>
     +__init__(db AsyncSession, *, sessions SessionService, mail_configured bool, registry AuditRegistry optional, clock Clock optional)
-    +update(principal Principal, user_id UUID, name str, email str, role SystemRole) UserUpdateOutcome
-    +set_status(principal Principal, user_id UUID, active bool) UserUpdateOutcome
+    +update(principal Principal, user_id UUID, name str, email str, role SystemRole) UpdatedUserData
+    +set_status(principal Principal, user_id UUID, *, active bool) UpdatedUserData
   }
   class UserInvitationService {
     <<service user_invitation.py>>
@@ -1407,7 +1407,8 @@ sequenceDiagram
   R->>S: set_status(principal, user_id, False)
   S->>S: now = self._clock()（這次操作唯一的現在時間）
   S->>Q: lock_active_admins()
-  S->>U: lock(user_id)、get_by_id(fresh=True)
+  S->>U: lock(user_id)
+  S->>Q: get(user_id, fresh=True)
   alt Seeder 管理員，或停用後沒有啟用中的系統管理員
     S->>DB: rollback
     R-->>C: 409 ACCOUNT_SEEDER_PROTECTED 或 ACCOUNT_LAST_ADMIN
@@ -1423,7 +1424,7 @@ sequenceDiagram
   R-->>C: 200 成功外層；對方下一個請求在 AccountPrincipalLoader 被擋成 401
 ```
 
-兩位系統管理員同時停用對方時，後到的請求在 `lock_active_admins` 等前一個 commit：PostgreSQL 上重新評估後只剩一列，回 `409 ACCOUNT_LAST_ADMIN`；SQLite 上讀交易升級寫鎖衝突，回 `409 ACCOUNT_UPDATE_CONFLICT`。兩種都只有一個成功。
+兩位系統管理員同時停用對方時，後到的請求在 `lock_active_admins` 等前一個 commit：PostgreSQL 等列鎖，SQLite 等資料庫寫鎖（driver 預設的 busy timeout 5 秒）。前一個 commit 後重新計數只剩自己，回 `409 ACCOUNT_LAST_ADMIN`；只有在 SQLite 上等超過 busy timeout 時才是 `409 ACCOUNT_UPDATE_CONFLICT`。兩種都只有一個成功。
 
 ### Seeder 初始化指令
 

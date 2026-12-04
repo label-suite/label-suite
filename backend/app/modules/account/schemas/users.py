@@ -14,7 +14,8 @@ from typing import Annotated, Literal
 from pydantic import StringConstraints
 
 from app.core.auth import SystemRole
-from app.core.schemas import ResponseModel, Timestamp
+from app.core.schemas import RequestModel, ResponseModel, Timestamp
+from app.modules.account.schemas.fields import DisplayName, NormalizedEmail
 
 __all__ = [
     "AccountChangeAction",
@@ -23,8 +24,11 @@ __all__ = [
     "AccountChangeField",
     "AccountChangeFieldData",
     "AccountStatus",
+    "AccountStatusUpdateRequest",
     "ManagedUserData",
+    "UpdatedUserData",
     "UserListKeyword",
+    "UserUpdateRequest",
 ]
 
 AccountStatus = Literal["active", "inactive"]
@@ -112,3 +116,43 @@ class AccountChangeData(ResponseModel):
     action: AccountChangeAction
     actor: AccountChangeActorData | None
     changes: list[AccountChangeFieldData]
+
+
+class UserUpdateRequest(RequestModel):
+    """The edit form: all three fields are always sent.
+
+    The account status, the Seeder flag and any other field fail with
+    ``extra_forbidden``: status has its own operation and the Seeder flag none.
+
+    Attributes:
+        name: ``DisplayName``: 1 to 100 characters once trimmed; stored trimmed.
+        email: ``NormalizedEmail``: stored normalised; the same Email as now is no change.
+        role: The system role.
+    """
+
+    name: DisplayName
+    email: NormalizedEmail
+    role: SystemRole
+
+
+class AccountStatusUpdateRequest(RequestModel):
+    """Deactivating or activating an account.
+
+    Attributes:
+        status: The status the account should have.
+    """
+
+    status: AccountStatus
+
+
+class UpdatedUserData(ResponseModel):
+    """The account after an edit or a status change.
+
+    Attributes:
+        user: The account as saved.
+        this_device_signed_out: The caller changed their own Email or deactivated
+            themselves: this device's sign-in cookies were cleared with the response.
+    """
+
+    user: ManagedUserData
+    this_device_signed_out: bool

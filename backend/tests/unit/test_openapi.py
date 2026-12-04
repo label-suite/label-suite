@@ -476,6 +476,8 @@ ACCOUNT_OPERATION_IDS = {
     ("GET", "/api/v1/users"): "listUsers",
     ("GET", "/api/v1/users/{userId}"): "getUser",
     ("GET", "/api/v1/users/{userId}/account-changes"): "listAccountChanges",
+    ("PUT", "/api/v1/users/{userId}"): "updateUser",
+    ("PUT", "/api/v1/users/{userId}/account-status"): "updateAccountStatus",
 }
 
 

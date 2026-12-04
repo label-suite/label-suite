@@ -4,15 +4,22 @@
 does the same for a platform member. ``MANAGED_USER_KEYS`` is the exact key set of
 every ``ManagedUserData``. ``ENDPOINTS`` lists the seven operations with a valid
 request each, so one parametrised test can prove a platform member is refused on all.
+``audit_rows`` reads an account's audit records back; ``refused_inserts`` makes the
+database refuse every insert into one table, the way a failing table would, and
+``refused_audit_writes`` does so for the audit table.
 """
 
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit import AuditEvent
 from app.modules.account.models import User
 from tests.factories.accounts import add_user
 from tests.support.browser import Browser
@@ -22,9 +29,13 @@ __all__ = [
     "ENDPOINTS",
     "MANAGED_USER_KEYS",
     "USERS_PATH",
-    "admin",
     "add_accounts",
+    "admin",
+    "audit_rows",
+    "endpoint_path",
     "member",
+    "refused_audit_writes",
+    "refused_inserts",
     "user_path",
 ]
 
@@ -94,6 +105,8 @@ ENDPOINTS: list[tuple[str, str, dict[str, Any] | None]] = [
     ("GET", USERS_PATH, None),
     ("GET", user_path("{target}"), None),
     ("GET", user_path("{target}", "/account-changes"), None),
+    ("PUT", user_path("{target}"), {"name": "Ann", "email": "ann@example.com", "role": "user"}),
+    ("PUT", user_path("{target}", "/account-status"), {"status": "inactive"}),
 ]
 """Each operation as (method, path with a ``{target}`` placeholder, JSON body)."""
 
@@ -101,3 +114,52 @@ ENDPOINTS: list[tuple[str, str, dict[str, Any] | None]] = [
 def endpoint_path(path: str, target: uuid.UUID) -> str:
     """Return ``path`` with its ``{target}`` placeholder filled in."""
     return path.replace("{target}", str(target))
+
+
+async def audit_rows(db: AsyncSession, target: uuid.UUID | None = None) -> list[AuditEvent]:
+    """Return the audit records, of ``target`` only when given, oldest first, freshly read."""
+    query = select(AuditEvent).order_by(AuditEvent.id).execution_options(populate_existing=True)
+    if target is not None:
+        query = query.where(AuditEvent.target_id == str(target))
+    return list((await db.execute(query)).scalars())
+
+
+@asynccontextmanager
+async def refused_inserts(db: AsyncSession, table: str) -> AsyncIterator[None]:
+    """Make the database refuse every insert into ``table`` inside the block.
+
+    A trigger raises on each insert, so the request's flush or commit fails at the
+    database, as a broken table would; it is removed again on exit. ``table`` is one of
+    this suite's literal table names, never input.
+    """
+    name = f"test_refuse_{table}"
+    postgres = db.bind.dialect.name == "postgresql"
+    if postgres:
+        statements = (
+            f"CREATE OR REPLACE FUNCTION {name}() RETURNS trigger LANGUAGE plpgsql AS"
+            " $$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$",
+            f"CREATE TRIGGER {name} BEFORE INSERT ON {table}"
+            f" FOR EACH ROW EXECUTE FUNCTION {name}()",
+        )
+    else:
+        statements = (
+            f"CREATE TRIGGER {name} BEFORE INSERT ON {table}"
+            " BEGIN SELECT RAISE(ABORT, 'refused by the test'); END",
+        )
+    for statement in statements:
+        await db.execute(text(statement))
+    await db.commit()
+    try:
+        yield
+    finally:
+        if postgres:
+            await db.execute(text(f"DROP TRIGGER IF EXISTS {name} ON {table}"))
+            await db.execute(text(f"DROP FUNCTION IF EXISTS {name}()"))
+        else:
+            await db.execute(text(f"DROP TRIGGER IF EXISTS {name}"))
+        await db.commit()
+
+
+def refused_audit_writes(db: AsyncSession) -> AbstractAsyncContextManager[None]:
+    """Make the database refuse every new audit record inside the block."""
+    return refused_inserts(db, "audit_events")

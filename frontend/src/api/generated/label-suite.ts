@@ -26,6 +26,7 @@ import type {
 
 import type {
   AccountChangeDataPageResponse,
+  AccountStatusUpdateRequest,
   EmailChangeRequest,
   EmailChangeResendRequest,
   EmailChangeVerificationRequest,
@@ -62,7 +63,9 @@ import type {
   SessionDataResponse,
   UpdateCurrentProfileAvatarBody,
   UpdateCurrentProfileAvatarHeaders,
-  UpdateCurrentProfileHeaders
+  UpdateCurrentProfileHeaders,
+  UpdatedUserDataResponse,
+  UserUpdateRequest
 } from './label-suite.schemas.ts';
 
 import { apiFetch } from '../mutator.ts';
@@ -2361,6 +2364,85 @@ export function useGetUser<TData = Awaited<ReturnType<typeof getUser>>, TError =
 
 
 /**
+ * Save an account's name, Email and system role.
+ *
+ * Changing the Email signs the account out everywhere; changing your own Email also
+ * clears this device's sign-in cookies. The Seeder admin and the last active system
+ * administrator cannot be demoted.
+ * @summary Update User
+ */
+export const updateUser = (
+    userId: string,
+    userUpdateRequest: BodyType<UserUpdateRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<UpdatedUserDataResponse>(
+      {url: `/api/v1/users/${userId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: userUpdateRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateUserMutationKey = () => ['updateUser'] as const;
+
+export const getUpdateUserMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,UpdateUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,UpdateUserMutationVariables, TContext> => {
+
+const mutationKey = getUpdateUserMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateUser>>, UpdateUserMutationVariables> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  updateUser(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateUserMutationResult = NonNullable<Awaited<ReturnType<typeof updateUser>>>
+    export type UpdateUserMutationBody = BodyType<UserUpdateRequest>
+    export type UpdateUserMutationError = ErrorType<ErrorResponse>
+    export type UpdateUserMutationVariables = {userId: string;data: BodyType<UserUpdateRequest>}
+
+    /**
+ * Save an account's name, Email and system role.
+ *
+ * Changing the Email signs the account out everywhere; changing your own Email also
+ * clears this device's sign-in cookies. The Seeder admin and the last active system
+ * administrator cannot be demoted.
+ * @summary Update User
+ */
+export const useUpdateUser = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,UpdateUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateUser>>,
+        TError,
+        UpdateUserMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateUserMutationOptions(options), queryClient);
+    }
+
+/**
  * List the recorded changes of one account, newest first.
  * @summary List Account Changes
  */
@@ -2473,4 +2555,83 @@ export function useListAccountChanges<TData = Awaited<ReturnType<typeof listAcco
 
 
 
+
+/**
+ * Deactivate or activate an account.
+ *
+ * Deactivating signs the account out everywhere; deactivating yourself also clears this
+ * device's sign-in cookies. The Seeder admin and the last active system administrator
+ * cannot be deactivated.
+ * @summary Update Account Status
+ */
+export const updateAccountStatus = (
+    userId: string,
+    accountStatusUpdateRequest: BodyType<AccountStatusUpdateRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<UpdatedUserDataResponse>(
+      {url: `/api/v1/users/${userId}/account-status`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: accountStatusUpdateRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateAccountStatusMutationKey = () => ['updateAccountStatus'] as const;
+
+export const getUpdateAccountStatusMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccountStatus>>, TError,UpdateAccountStatusMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAccountStatus>>, TError,UpdateAccountStatusMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAccountStatusMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAccountStatus>>, UpdateAccountStatusMutationVariables> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  updateAccountStatus(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAccountStatusMutationResult = NonNullable<Awaited<ReturnType<typeof updateAccountStatus>>>
+    export type UpdateAccountStatusMutationBody = BodyType<AccountStatusUpdateRequest>
+    export type UpdateAccountStatusMutationError = ErrorType<ErrorResponse>
+    export type UpdateAccountStatusMutationVariables = {userId: string;data: BodyType<AccountStatusUpdateRequest>}
+
+    /**
+ * Deactivate or activate an account.
+ *
+ * Deactivating signs the account out everywhere; deactivating yourself also clears this
+ * device's sign-in cookies. The Seeder admin and the last active system administrator
+ * cannot be deactivated.
+ * @summary Update Account Status
+ */
+export const useUpdateAccountStatus = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccountStatus>>, TError,UpdateAccountStatusMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateAccountStatus>>,
+        TError,
+        UpdateAccountStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAccountStatusMutationOptions(options), queryClient);
+    }
 

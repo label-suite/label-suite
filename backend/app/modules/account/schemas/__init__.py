@@ -54,8 +54,11 @@ from app.modules.account.schemas.users import (
     AccountChangeField,
     AccountChangeFieldData,
     AccountStatus,
+    AccountStatusUpdateRequest,
     ManagedUserData,
+    UpdatedUserData,
     UserListKeyword,
+    UserUpdateRequest,
 )
 
 __all__ = [
@@ -66,6 +69,7 @@ __all__ = [
     "AccountChangeField",
     "AccountChangeFieldData",
     "AccountStatus",
+    "AccountStatusUpdateRequest",
     "AvatarFields",
     "DisplayName",
     "EmailChangeRequest",
@@ -98,5 +102,7 @@ __all__ = [
     "RegistrationVerificationRequest",
     "SessionData",
     "SessionUserData",
+    "UpdatedUserData",
     "UserListKeyword",
+    "UserUpdateRequest",
 ]

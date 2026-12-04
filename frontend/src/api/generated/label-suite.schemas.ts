@@ -96,6 +96,24 @@ export interface AccountChangeDataPageResponse {
   traceId: string;
 }
 
+export type AccountStatusUpdateRequestStatus = typeof AccountStatusUpdateRequestStatus[keyof typeof AccountStatusUpdateRequestStatus];
+
+
+export const AccountStatusUpdateRequestStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+/**
+ * Deactivating or activating an account.
+ *
+ * Attributes:
+ *     status: The status the account should have.
+ */
+export interface AccountStatusUpdateRequest {
+  status: AccountStatusUpdateRequestStatus;
+}
+
 /**
  * Asking to change the caller's Email to ``new_email``.
  *
@@ -809,6 +827,61 @@ export interface SessionDataResponse {
   success: boolean;
   timestamp: string;
   traceId: string;
+}
+
+/**
+ * The account after an edit or a status change.
+ *
+ * Attributes:
+ *     user: The account as saved.
+ *     this_device_signed_out: The caller changed their own Email or deactivated
+ *         themselves: this device's sign-in cookies were cleared with the response.
+ */
+export interface UpdatedUserData {
+  thisDeviceSignedOut: boolean;
+  user: ManagedUserData;
+}
+
+export interface UpdatedUserDataResponse {
+  code: string;
+  data: UpdatedUserData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type UserUpdateRequestRole = typeof UserUpdateRequestRole[keyof typeof UserUpdateRequestRole];
+
+
+export const UserUpdateRequestRole = {
+  user: 'user',
+  super_admin: 'super_admin',
+} as const;
+
+/**
+ * The edit form: all three fields are always sent.
+ *
+ * The account status, the Seeder flag and any other field fail with
+ * ``extra_forbidden``: status has its own operation and the Seeder flag none.
+ *
+ * Attributes:
+ *     name: ``DisplayName``: 1 to 100 characters once trimmed; stored trimmed.
+ *     email: ``NormalizedEmail``: stored normalised; the same Email as now is no change.
+ *     role: The system role.
+ */
+export interface UserUpdateRequest {
+  /**
+     * @minLength 1
+     * @maxLength 320
+     */
+  email: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  role: UserUpdateRequestRole;
 }
 
 export type GetCurrentProfileHeaders = {

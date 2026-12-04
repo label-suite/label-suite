@@ -5,15 +5,22 @@ Q7). The keyword is matched as plain text: ``%``, ``_`` and the backslash are es
 a backslash, which the pattern declares as its escape character. Names are compared
 through ``lower()``, which SQLite applies to ASCII letters only (technical default T10);
 Emails are stored normalised, so both databases agree on them.
+
+The writes are conditional ``UPDATE`` statements whose row count says whether they
+matched. ``lock_active_admins`` locks every active, not anonymised system administrator
+by assigning ``updated_at`` to itself: a row lock on PostgreSQL, the database write lock
+on SQLite. A service that may change a role or a status calls it first, then locks the
+target, so two such requests always lock in the same order.
 """
 
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import ColumnElement, Select, and_, func, or_, select
+from sqlalchemy import ColumnElement, Select, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import User
+from app.modules.account.repository.results import rowcount
 
 __all__ = ["ManagedUserRepository", "UserFilters"]
 
@@ -99,3 +106,70 @@ class ManagedUserRepository:
         """
         user = await self._session.get(User, user_id, populate_existing=fresh)
         return None if user is None or user.anonymized_at is not None else user
+
+    async def lock_active_admins(self) -> int:
+        """Lock every active, not anonymised system administrator's row; change nothing.
+
+        Returns:
+            How many rows were locked.
+        """
+        result = await self._session.execute(
+            update(User)
+            .where(*_active_admin())
+            .values(updated_at=User.updated_at)
+            .execution_options(synchronize_session=False)
+        )
+        return rowcount(result)
+
+    async def count_active_admins(self, *, excluding: uuid.UUID) -> int:
+        """Return how many active, not anonymised system administrators besides ``excluding``."""
+        result = await self._session.execute(
+            select(func.count()).select_from(User).where(*_active_admin(), User.id != excluding)
+        )
+        return int(result.scalar_one())
+
+    async def set_name(self, user_id: uuid.UUID, name: str) -> bool:
+        """Store ``name``; return whether the account's row was updated."""
+        return await self._set(user_id, name=name)
+
+    async def set_role(self, user_id: uuid.UUID, role: str) -> bool:
+        """Store ``role``; return whether the account's row was updated."""
+        return await self._set(user_id, role=role)
+
+    async def deactivate_if_active(self, user_id: uuid.UUID) -> bool:
+        """Deactivate the account and raise its credential version, if it is active.
+
+        The new credential version stops every access token of the account at once.
+
+        Returns:
+            Whether the row was updated.
+        """
+        return await self._set(
+            user_id,
+            User.is_active.is_(True),
+            is_active=False,
+            credential_version=User.credential_version + 1,
+        )
+
+    async def activate_if_inactive(self, user_id: uuid.UUID) -> bool:
+        """Activate the account if it is inactive; return whether the row was updated."""
+        return await self._set(user_id, User.is_active.is_(False), is_active=True)
+
+    async def _set(
+        self, user_id: uuid.UUID, *conditions: ColumnElement[bool], **values: object
+    ) -> bool:
+        result = await self._session.execute(
+            update(User)
+            .where(User.id == user_id, *conditions)
+            .values(**values)
+            .execution_options(synchronize_session=False)
+        )
+        return rowcount(result) == 1
+
+
+def _active_admin() -> tuple[ColumnElement[bool], ...]:
+    return (
+        User.role == "super_admin",
+        User.is_active.is_(True),
+        User.anonymized_at.is_(None),
+    )

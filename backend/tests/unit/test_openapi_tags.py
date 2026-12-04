@@ -153,6 +153,8 @@ EXPECTED_OPERATION_TAGS = {
     ("GET", "/api/v1/users"): ["account"],
     ("GET", "/api/v1/users/{userId}"): ["account"],
     ("GET", "/api/v1/users/{userId}/account-changes"): ["account"],
+    ("PUT", "/api/v1/users/{userId}"): ["account"],
+    ("PUT", "/api/v1/users/{userId}/account-status"): ["account"],
 }
 
 

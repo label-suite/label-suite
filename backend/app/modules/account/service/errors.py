@@ -21,14 +21,17 @@ __all__ = [
     "GoogleLoginRejectedError",
     "GoogleUnavailableError",
     "InvalidCredentialsError",
+    "LastAdminError",
     "LinkUnusableError",
     "LoginLockedError",
     "ReauthLimitedError",
     "RefreshConflictError",
     "RegistrationQueueUnavailableError",
     "RegistrationUnavailableError",
+    "SeederProtectedError",
     "SessionExpiredError",
     "SessionInvalidError",
+    "UserEmailExistsError",
 ]
 
 
@@ -249,3 +252,34 @@ class GoogleLinkFailedError(AppError):
     status_code = 400
     code = "ACCOUNT_GOOGLE_LINK_FAILED"
     message_key = "account.google_link_failed"
+
+
+class UserEmailExistsError(AppError):
+    """``409``: user management cannot use an Email another account already holds.
+
+    Compared after normalisation, so a different case counts; inactive and anonymised
+    accounts count too. Says nothing about which account (spec 06-01 S26).
+    """
+
+    status_code = 409
+    code = "ACCOUNT_USER_EMAIL_EXISTS"
+    message_key = "account.user_email_exists"
+
+
+class SeederProtectedError(AppError):
+    """``409``: the Seeder admin cannot be deactivated or demoted (spec 06-01 S33, S38)."""
+
+    status_code = 409
+    code = "ACCOUNT_SEEDER_PROTECTED"
+    message_key = "account.seeder_protected"
+
+
+class LastAdminError(AppError):
+    """``409``: the change would leave the platform without an active system administrator.
+
+    Raised for a deactivation or a demotion alike (spec 06-01 S34, S40, S41).
+    """
+
+    status_code = 409
+    code = "ACCOUNT_LAST_ADMIN"
+    message_key = "account.last_admin"
