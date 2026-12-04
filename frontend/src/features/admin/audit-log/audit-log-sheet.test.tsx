@@ -2,12 +2,15 @@
  * The change history panel (spec 06-01 §異動紀錄; user-management ui-design
  * §元件樹 AuditLogSheet, §畫面狀態, §文案 AL-*), opened from a row of the list.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AccountChangeData } from "@/api/generated/label-suite.schemas";
+import { createQueryClient } from "@/app/query-client";
+import { Toast, ToastProvider, ToastViewport } from "@/components/ui/toast";
 import { server } from "@/test/msw-server";
 import { SAMPLE_ADMIN } from "@/test/session-fixtures";
 import {
@@ -20,6 +23,7 @@ import {
 } from "@/test/user-fixtures";
 
 import { renderUserManagement } from "../user-management/render-user-management.test-helper";
+import { AuditLogSheet } from "./audit-log-sheet";
 
 const ACTOR = { id: SAMPLE_ADMIN.id, name: SAMPLE_ADMIN.name };
 
@@ -303,5 +307,41 @@ describe("the change history panel", () => {
     const panel = await openHistory(user, "Alex Wang");
 
     expect(panel).toHaveAttribute("data-side", "bottom");
+  });
+});
+
+describe("the panel under an error toast", () => {
+  it("still closes on Esc when an error toast shown over it is the top layer", async () => {
+    const user = userEvent.setup();
+    server.use(historyHandler({}));
+    const onClose = vi.fn();
+    function Harness({ toast }: { toast: boolean }) {
+      return (
+        <QueryClientProvider client={client}>
+          <ToastProvider>
+            <AuditLogSheet
+              target={{ id: MEMBER_ROW.id, name: MEMBER_ROW.name }}
+              side="right"
+              onClose={onClose}
+              onAccessLost={vi.fn()}
+              returnFocus={null}
+            />
+            {toast ? <Toast variant="error" message="錯誤提示" /> : null}
+            <ToastViewport />
+          </ToastProvider>
+        </QueryClientProvider>
+      );
+    }
+    const client = createQueryClient();
+    const { rerender } = render(<Harness toast={false} />);
+    const panel = screen.getByRole("dialog", { name: "異動紀錄" });
+    await within(panel).findByText("尚無異動紀錄");
+    rerender(<Harness toast />);
+    await screen.findByText("錯誤提示");
+    within(panel).getByRole("button", { name: "關閉" }).focus();
+
+    await user.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalled();
   });
 });

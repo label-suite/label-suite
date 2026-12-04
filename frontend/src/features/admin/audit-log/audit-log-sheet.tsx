@@ -80,6 +80,11 @@ export function AuditLogSheet({
           event.preventDefault();
           returnFocus?.focus();
         }}
+        onKeyDown={(event) => {
+          // An error toast shown over the panel is the top Radix layer and keeps
+          // Esc for itself; Esc inside the panel still closes the panel.
+          if (event.key === "Escape") onClose();
+        }}
       >
         <SheetHeader>
           <SheetTitle>{t("audit.title")}</SheetTitle>
