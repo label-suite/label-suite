@@ -31,7 +31,7 @@
 
 ## 5. 規則文件（可平行，不依賴 2～4 組）
 
-- [ ] 5.1 在 `docs/development/rules/backend-agent-rules.mdx` B4 的「例外」列加上 06-01 新增帳號與重發設定密碼信的「先寄後寫」：規格要求寄不出就不建立、不留紀錄，而稽核紀錄只能新增，所以先在交易外寄一次（不重試），寄出或沒有寄信服務才開交易寫入；理由一句並連到本 change 的 design D2；決策紀錄加一列。跑 `pnpm check:specs` 與 `pnpm exec notecraftapp build docs --rebuild`。[@technical-writer]
+- [x] 5.1 在 `docs/development/rules/backend-agent-rules.mdx` B4 的「例外」列加上 06-01 新增帳號與重發設定密碼信的「先寄後寫」：規格要求寄不出就不建立、不留紀錄，而稽核紀錄只能新增，所以先在交易外寄一次（不重試），寄出或沒有寄信服務才開交易寫入；理由一句並連到本 change 的 design D2；決策紀錄加一列。跑 `pnpm check:specs` 與 `pnpm exec notecraftapp build docs --rebuild`。[@technical-writer]
 
 ## 6. 前端原語
 

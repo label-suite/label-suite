@@ -84,7 +84,7 @@ API 一個請求一個 session、worker 一個 task 一個同步 session，用�
 | **適用路徑** | `backend/app/modules/**` |
 | **禁止** | Repository 自行 `commit`；在 DB 交易裡做外部網路呼叫；**在交易尚未 commit 前呼叫 `.delay()`／`.apply_async()`**；把「寄完信再 commit」當成預設做法 |
 | **正例** | **交易由 service 擁有**：多步寫入在同一個交易內，業務資料與必要稽核一起 commit；外部呼叫（寄信、第三方 API）**與 task 派送**都放在 commit 之後，失敗走補償路徑 |
-| **例外** | 稽核事件若規格要求「即使業務失敗也要留痕」，那一筆走獨立交易，而且要在程式註解寫明為什麼分開 |
+| **例外** | 稽核事件若規格要求「即使業務失敗也要留痕」，那一筆走獨立交易，而且要在程式註解寫明為什麼分開。06-01 的新增帳號與重發設定密碼信採「先寄後寫」：service 先做唯讀檢查並結束交易，在交易外同步寄一次（10 秒逾時、不重試）；寄送失敗就什麼都不寫，寄出成功或這個部署沒有設定寄信服務，才開交易寫入並 commit。理由是稽核紀錄只能新增、無法補償刪除，先寫後補償做不到規格要求的「寄不出就不建立帳號、也不留異動紀錄」 |
 | **失敗補償要寫明** | commit 之後的每一個外部動作（寄信、派送 task）都要有**明確的補償路徑**：**沒有設定寄信服務**才把連結印在伺服器 log（[寄信降級的做法](../architecture.mdx#部署與維運)），設定了但寄不出就回報給呼叫端，不印連結；**派送失敗**則由該筆資料的狀態欄留在「待派送」，由排程補送或人工重送——不得靜默吞掉 |
 
 理由：「寄完信再 commit」的順序會讓寄信失敗吃掉已成立的業務結果。
@@ -388,6 +388,7 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-04 | B4 的例外加上 06-01 新增帳號與重發設定密碼信的「先寄後寫」：交易外同步寄一次、不重試，寄不出就不寫入（[B4](#b4-交易的擁有層)） | —（B4 原本只允許外部呼叫放在 commit 之後） | [#728](https://github.com/label-suite/label-suite/issues/728)；user-management clarification Q1、design D2 |
 | 2026-12-03 | B1 的資料庫 driver 邊界擴為只有 `app.core` 可直接 import；共用衝突辨識同時支援 `sqlstate` 與 psycopg2 的 `pgcode`（[B1](#b1-分層與允許的-import)） | 只禁止 `app.modules` 直接 import driver，且同步 PostgreSQL driver 的衝突碼未被辨識 | [#929](https://github.com/label-suite/label-suite/issues/929) |
 | 2026-12-03 | B1 禁止 `app.modules` 直接 import 資料庫 driver；driver 錯誤辨識集中在 `app.core.db`，由 CI `lint-imports` 強制（[B1](#b1-分層與允許的-import)） | service 自行 import driver 並判斷 driver 錯誤 | [#922](https://github.com/label-suite/label-suite/issues/922) |
 | 2026-12-03 | 新增 B14 外部輸入的總量上限與 B15 不依賴第三方套件的私有 API，兩條都由人工／獨立審查（[B14](#b14-外部輸入的總量上限)、[B15](#b15-不依賴第三方套件的私有-api)） | 後端規範原本只要求輸入驗證，沒有規定解析與解壓縮的累計上限或第三方 API 的公開邊界 | [#921](https://github.com/label-suite/label-suite/issues/921) |
