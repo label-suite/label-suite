@@ -395,6 +395,29 @@ describe("AppShell collapse", () => {
     expect(screen.getByRole("button", { name: "展開側欄" })).toBeInTheDocument();
   });
 
+  it("[07-01-S22] keeps aria-current on 系統管理 alone with the submenu open on its current entry", async () => {
+    const user = userEvent.setup();
+    const onUserManagement: ShellNavItem = {
+      ...SYSTEM_ADMIN,
+      current: true,
+      children: (SYSTEM_ADMIN.children ?? []).map((entry) => ({
+        ...entry,
+        current: entry.key === "userManagement",
+      })),
+    };
+    render(<ShellHarness navItems={[{ ...DASHBOARD, current: false }, onUserManagement]} />);
+    const trigger = screen.getByRole("button", { name: "系統管理" });
+    expect(currentPages()).toEqual([trigger]);
+
+    await user.click(trigger);
+
+    const entry = screen.getByRole("link", { name: "使用者管理" });
+    expect(currentPages()).toEqual([trigger]);
+    expect(entry).not.toHaveAttribute("aria-current");
+    expect(entry).toHaveAttribute("data-current", "true");
+    expect(screen.getByRole("link", { name: "角色設定" })).toHaveAttribute("data-current", "false");
+  });
+
   it("點擊導覽連結、登出、語言與外觀不會收合", async () => {
     const user = userEvent.setup();
     const onToggle = vi.fn();

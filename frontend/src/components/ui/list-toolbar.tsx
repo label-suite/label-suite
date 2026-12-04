@@ -7,8 +7,9 @@ import { Input } from "./input";
 
 /*
  * List Toolbar (design/system list-toolbar.md): the row above a list with a
- * search box, filter selects and actions. Below 768px the parts stack, each
- * as wide as the content (user-management ui-design §斷點). The selects are
+ * search box, filter selects and actions. Below 768px the search box and the
+ * selects stack at the content's width and the actions sit right-aligned
+ * under them (user-management ui-design §斷點; maintainer 2026-12-04). The selects are
  * native, drawn with the Input outline (no shadcn Select, ui-design §元件樹);
  * their chevron is a Lucide icon, so it follows the theme without a colour
  * value in a data URI (G-02, G-04).
@@ -50,12 +51,16 @@ function ListToolbarSearch({ className, ...props }: ListToolbarSearchProps) {
   );
 }
 
-/** The actions at the end of the toolbar, pushed to the right from 768px. */
+/**
+ * The actions at the end of the toolbar: right-aligned at their natural width,
+ * on a phone under the stacked fields (as the prototype draws it; maintainer
+ * 2026-12-04) and from 768px at the right end of the row.
+ */
 function ListToolbarActions({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="list-toolbar-actions"
-      className={cn("flex flex-col gap-(--space-sm) md:ml-auto md:flex-row", className)}
+      className={cn("flex flex-row flex-wrap justify-end gap-(--space-sm) md:ml-auto", className)}
       {...props}
     />
   );

@@ -47,6 +47,14 @@ describe("ListToolbar", () => {
 
     expect(screen.getByTestId("actions")).toHaveClass("md:ml-auto");
   });
+
+  it("keeps its actions at their natural width, right-aligned, on a phone (maintainer 2026-12-04)", () => {
+    render(<ListToolbarActions data-testid="actions" />);
+
+    const actions = screen.getByTestId("actions");
+    expect(actions).toHaveClass("flex-row", "justify-end");
+    expect(actions).not.toHaveClass("flex-col");
+  });
 });
 
 describe("NativeSelect", () => {
