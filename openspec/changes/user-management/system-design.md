@@ -24,7 +24,7 @@
 | Entry      | `app.mail.MailService.send_now`、`record_unsent_link`                                  | 既有             | 當場寄一次並回報 `SENT`／`FAILED`／`NOT_CONFIGURED`；沒有寄信服務時把連結寫進專用 logger                                                                                                                                                                                                                                                                                                                      | email-celery-worker clarification Q1 已定 06-01 用當場寄                                                                                          |
 | Repository | `repository/managed_users.py` 的 `ManagedUserRepository`                               | 新增             | 列表的搜尋、篩選、計數與排序；鎖住全部啟用中的系統管理員列；計數其餘啟用中的系統管理員；改姓名、角色、啟用狀態                                                                                                                                                                                                                                                                                                | `UserRepository`（`users.py`）只有單列查詢與憑證類寫入，再加列表會超過 B11，另開檔                                                                |
 | Repository | `repository/account_changes.py` 的 `AccountChangeRepository`                           | 新增             | 讀 `audit_events` 中目標是這個帳號的列，左外連 `users` 取操作者姓名；分頁計數                                                                                                                                                                                                                                                                                                                                 | `core.audit` 不提供讀取（`backend-modules.mdx` §稽核紀錄「讀取」），依該節由讀的模組自己查                                                        |
-| Repository | `UserRepository.get_by_id`、`get_by_email`、`lock`、`change_email_if_unchanged`、`add` | 既有             | 單列讀、鎖列、換 Email 並把 `credential_version` 加一                                                                                                                                                                                                                                                                                                                                                         | —                                                                                                                                                 |
+| Repository | `UserRepository.get_by_email`、`lock`、`change_email_if_unchanged`、`add`              | 既有             | 單列讀、鎖列、換 Email 並把 `credential_version` 加一                                                                                                                                                                                                                                                                                                                                                         | —                                                                                                                                                 |
 | Repository | `PasswordTokenRepository.add`、`invalidate_open_for_user`                              | 既有             | 寫受邀連結；停用、改 Email、重發時作廢未使用的連結（#724 T16）                                                                                                                                                                                                                                                                                                                                                | —                                                                                                                                                 |
 | Repository | `EmailChangeRequestRepository.delete_for_user`                                         | 既有             | 停用與改 Email 時取消待驗證的 Email 變更（01-04 Q34、S89）                                                                                                                                                                                                                                                                                                                                                    | —                                                                                                                                                 |
 | Model      | `User`、`AccountPasswordToken`、`AccountEmailChangeRequest`、`AccountSession`          | 既有             | 欄位不變；`users` 只加 Seeder 保護觸發器（見 [§資料模型異動](#資料模型異動)）                                                                                                                                                                                                                                                                                                                                 | —                                                                                                                                                 |
@@ -33,7 +33,7 @@
 | Core       | `core.audit_registry.AUDIT_ACTIONS`                                                    | 修改（只加資料） | 登錄六個動作，Email、姓名標 `pii=True`                                                                                                                                                                                                                                                                                                                                                                        | 登錄目前是空的，本次是第一個呼叫端                                                                                                                |
 | Core       | `core.openapi._IRREGULAR_SINGULARS`                                                    | 修改（只加資料） | 加 `"status": "status"`，讓 `PUT /api/v1/users/{userId}/account-status` 算成 `updateAccountStatus`（預設規則會去掉結尾的 `s` 變成 `updateAccountStatu`）                                                                                                                                                                                                                                                      | 常數的說明就是「規則算錯的字加一筆」；`preferences` 是前例                                                                                        |
 | Core       | `core.schemas.PaginatedResponse`、`PaginationParams`、`Timestamp`                      | 既有             | 兩個列表端點的分頁與時間序列化                                                                                                                                                                                                                                                                                                                                                                                | —                                                                                                                                                 |
-| Schemas    | `schemas/users.py`                                                                     | 新增             | request：`UserListQuery`、`UserCreateRequest`、`UserUpdateRequest`、`AccountStatusUpdateRequest`、`PasswordSetupMailRequest`；response：`ManagedUserData`、`CreatedUserData`、`UpdatedUserData`、`PasswordSetupMailData`、`AccountChangeData`、`AccountChangeActorData`、`AccountChangeFieldData`                                                                                                             | 沿用 `schemas/fields.py` 的 `DisplayName`、`NormalizedEmail`，不另寫姓名與 Email 規則                                                             |
+| Schemas    | `schemas/users.py`                                                                     | 新增             | request：`UserCreateRequest`、`UserUpdateRequest`、`AccountStatusUpdateRequest`、`PasswordSetupMailRequest`；response：`ManagedUserData`、`CreatedUserData`、`UpdatedUserData`、`PasswordSetupMailData`、`AccountChangeData`、`AccountChangeActorData`、`AccountChangeFieldData`                                                                                                                              | 沿用 `schemas/fields.py` 的 `DisplayName`、`NormalizedEmail`，不另寫姓名與 Email 規則                                                             |
 | Errors     | `service/errors.py` 加五個                                                             | 新增             | `UserEmailExistsError`（409）、`SetupMailFailedError`（503）、`SeederProtectedError`（409）、`LastAdminError`（409）、`SetupNotPendingError`（409）；沿用 `AccountUpdateConflictError`（409）與 `core.errors.NotFoundError`（404），兩者訊息不變。五個新碼各一個訊息鍵，`backend/app/i18n/{zh-TW,en}/messages.json` 的字面是維護者核可的 ER-01、ER-02、ER-05、ER-09、ER-12（對照表見 api-contract §共用約定） | 既有 `EmailInUseError` 的訊息與規格 06-01 的「Email 已存在」不同，見 T8                                                                           |
 
 ### 類別圖
@@ -45,7 +45,7 @@ classDiagram
   direction LR
   class UsersRouter {
     <<router router/users.py>>
-    +list_users(request, query UserListQuery, grant AccessGrant, service UserDirectoryService) ApiResponse~PaginatedResponse~ManagedUserData~~
+    +list_users(request, grant AccessGrant, service UserDirectoryService, q str | None, role SystemRole | None, status AccountStatus | None, limit int, offset int) ApiResponse~PaginatedResponse~ManagedUserData~~
     +get_user(request, user_id UUID, grant AccessGrant, service UserDirectoryService) ApiResponse~ManagedUserData~
     +create_user(request, response, body UserCreateRequest, grant AccessGrant, service UserInvitationService) ApiResponse~CreatedUserData~
     +update_user(request, response, user_id UUID, body UserUpdateRequest, grant AccessGrant, service UserAdminService) ApiResponse~UpdatedUserData~
@@ -60,19 +60,19 @@ classDiagram
   class UserDirectoryService {
     <<service user_directory.py>>
     +__init__(db AsyncSession, *, mail_configured bool, users ManagedUserRepository optional, changes AccountChangeRepository optional)
-    +list_users(filters UserFilters, limit int, offset int) PaginatedResponse~ManagedUserData~
+    +list_users(*, keyword str | None, role str | None, status AccountStatus | None, limit int, offset int) PaginatedResponse~ManagedUserData~
     +get_user(user_id UUID) ManagedUserData
     +list_changes(user_id UUID, limit int, offset int) PaginatedResponse~AccountChangeData~
   }
   class UserAdminService {
     <<service user_admin.py>>
     +__init__(db AsyncSession, *, sessions SessionService, mail_configured bool, registry AuditRegistry optional, clock Clock optional, users UserRepository optional, managed ManagedUserRepository optional, tokens PasswordTokenRepository optional, email_changes EmailChangeRequestRepository optional)
-    +update(principal Principal, user_id UUID, name str, email str, role SystemRole) UserUpdateOutcome
-    +set_status(principal Principal, user_id UUID, active bool) UserUpdateOutcome
+    +update(principal Principal, user_id UUID, name str, email str, role SystemRole) UpdatedUserData
+    +set_status(principal Principal, user_id UUID, *, active bool) UpdatedUserData
   }
   class UserInvitationService {
     <<service user_invitation.py>>
-    +__init__(db AsyncSession, *, mail MailService, composer PasswordSetupMailComposer, policy PasswordSetupPolicy, registry AuditRegistry optional, clock Clock optional, users UserRepository optional, tokens PasswordTokenRepository optional, record_link Callable optional)
+    +__init__(db AsyncSession, *, mail MailService, composer PasswordSetupMailComposer, policy PasswordSetupPolicy, registry AuditRegistry optional, clock Clock optional, users UserRepository optional, managed ManagedUserRepository optional, tokens PasswordTokenRepository optional, unsent_link Callable optional)
     +create(principal Principal, name str, email str, role SystemRole) CreatedUserData
     +resend(principal Principal, user_id UUID) PasswordSetupMailData
   }
@@ -87,24 +87,20 @@ classDiagram
     +expires_at(now datetime) datetime
   }
   class UserFilters {
-    <<value object>>
+    <<value object repository managed_users.py>>
     +keyword str | None
     +role SystemRole | None
     +active bool | None
-  }
-  class UserUpdateOutcome {
-    <<value object>>
-    +user ManagedUserData
-    +this_device_signed_out bool
   }
   class ManagedUserRepository {
     <<repository managed_users.py>>
     +search(filters UserFilters, limit int, offset int) list~User~
     +count(filters UserFilters) int
+    +get(user_id UUID, *, fresh bool) User | None
     +lock_active_admins() int
     +count_active_admins(excluding UUID) int
-    +set_name(user_id UUID, name str) None
-    +set_role(user_id UUID, role SystemRole) None
+    +set_name(user_id UUID, name str) bool
+    +set_role(user_id UUID, role str) bool
     +deactivate_if_active(user_id UUID) bool
     +activate_if_inactive(user_id UUID) bool
   }
@@ -115,7 +111,6 @@ classDiagram
   }
   class UserRepository {
     <<既有 repository users.py>>
-    +get_by_id(user_id UUID, *, fresh bool) User | None
     +get_by_email(normalized str) User | None
     +lock(user_id UUID) bool
     +change_email_if_unchanged(user_id UUID, *, credential_version int, current_email str, new_email str) bool
@@ -187,15 +182,16 @@ classDiagram
   UsersRouter --> UserInvitationService : Depends
   UserDirectoryService --> ManagedUserRepository
   UserDirectoryService --> AccountChangeRepository
-  UserDirectoryService ..> UserFilters
+  UserDirectoryService ..> UserFilters : 由 keyword、role、status 組成
+  ManagedUserRepository ..> UserFilters
   UserAdminService --> UserRepository
   UserAdminService --> ManagedUserRepository
   UserAdminService --> PasswordTokenRepository : invalidate_open_for_user
   UserAdminService --> EmailChangeRequestRepository : delete_for_user
   UserAdminService --> SessionService : revoke_all
   UserAdminService --> AuditRecorder : 以 clock=lambda: now 建構
-  UserAdminService ..> UserUpdateOutcome
   UserInvitationService --> UserRepository
+  UserInvitationService --> ManagedUserRepository : get
   UserInvitationService --> PasswordTokenRepository
   UserInvitationService --> PasswordSetupMailComposer
   UserInvitationService --> PasswordSetupPolicy
@@ -231,7 +227,7 @@ classDiagram
 
 寄出後寫入失敗（例如同時有人新增同一個 Email）時，收件人拿到一條不存在的連結，打開只看到「連結無法使用」；殘餘風險與替代方案見 T1。
 
-編輯、停用、啟用沒有外部呼叫，一筆交易做完。**會改到角色或啟用狀態的操作，先鎖全部啟用中的系統管理員列、再鎖目標列、再重讀**；只改姓名或 Email 時只鎖目標列。鎖列沿用既有的「對自己做一次 `UPDATE`」寫法：PostgreSQL 是列鎖，SQLite 是這個語句開的寫鎖；固定的先後順序避免兩個請求互等。寫入衝突（`core.db.is_write_conflict`）一律 rollback 後丟 `AccountUpdateConflictError`（`409`），不重試。
+編輯、停用、啟用沒有外部呼叫，一筆交易做完。**停用、啟用，以及新角色是 `user` 的編輯，先鎖全部啟用中的系統管理員列、再鎖目標列、再重讀**；其餘編輯只鎖目標列。鎖列沿用既有的「對自己做一次 `UPDATE`」寫法：PostgreSQL 是列鎖，SQLite 是這個語句開的寫鎖；固定的先後順序避免兩個請求互等。SQLite 上後到的寫入者在 busy timeout（5 秒）內等前一個 commit，拿到寫鎖後照常重讀與判斷，所以 S41 的輸家在兩種資料庫都得到 `409 ACCOUNT_LAST_ADMIN`。寫入衝突（`core.db.is_write_conflict`，含 SQLite 等寫鎖超過 busy timeout）一律 rollback 後丟 `AccountUpdateConflictError`（`409`），不重試。
 
 ## 關鍵情境
 
@@ -257,8 +253,8 @@ sequenceDiagram
   alt query 型別或範圍不合（limit 超過 100、role 或 status 不是列舉值）
     R-->>C: 422 VALIDATION_FAILED
   end
-  R->>S: list_users(UserFilters, limit, offset)
-  S->>Q: count(filters)、search(filters, limit, offset)
+  R->>S: list_users(keyword=q, role, status, limit, offset)
+  S->>Q: count(UserFilters)、search(UserFilters, limit, offset)
   Q->>DB: SELECT users WHERE anonymized_at IS NULL AND (lower(name) LIKE :kw OR email LIKE :kw) AND role AND is_active ORDER BY created_at DESC, id DESC LIMIT OFFSET
   DB-->>Q: 列（offset 不小於總數時為空）
   S->>S: 逐列推導 passwordSetupPending、setupMailUnsent，只放 allowlist 欄位
@@ -374,11 +370,11 @@ sequenceDiagram
   A->>R: AccessGrant（admin.user_management.manage）
   R->>S: update(principal, user_id, name, email, role)
   S->>S: now = self._clock()（這次操作唯一的現在時間）
-  S->>U: lock(user_id)（role 與現值不同時先 ManagedUserRepository.lock_active_admins）
+  S->>U: lock(user_id)（新的 role 是 user 時先 ManagedUserRepository.lock_active_admins）
   alt 帳號不存在或已匿名化
     R-->>C: 404 NOT_FOUND
   end
-  S->>U: get_by_id(user_id, fresh=True)、get_by_email(新 Email)
+  S->>U: ManagedUserRepository.get(user_id, fresh=True)、get_by_email(新 Email)
   alt 另一個帳號已在用
     S->>DB: rollback
     R-->>C: 409 ACCOUNT_USER_EMAIL_EXISTS，帳號不變
@@ -389,7 +385,7 @@ sequenceDiagram
   S->>E: delete_for_user(user_id)（01-04-S89）
   S->>L: record(user.updated：email 的前後值，姓名有改時一併)
   S->>DB: commit
-  S-->>R: UserUpdateOutcome（this_device_signed_out = 目標是操作者自己）
+  S-->>R: UpdatedUserData（this_device_signed_out = 目標是操作者自己）
   opt 目標是操作者自己（T5）
     R->>R: SessionCookies.clear(response)
   end
@@ -413,7 +409,7 @@ sequenceDiagram
   R->>S: update(...)
   S->>Q: lock_active_admins()
   Q->>DB: UPDATE users SET updated_at = updated_at WHERE role = 'super_admin' AND is_active AND anonymized_at IS NULL
-  S->>U: lock(user_id)、get_by_id(fresh=True)
+  S->>U: lock(user_id)；ManagedUserRepository.get(user_id, fresh=True)
   alt 目標是 Seeder 管理員（S33）
     S->>DB: rollback
     R-->>C: 409 ACCOUNT_SEEDER_PROTECTED，系統角色不變
@@ -449,7 +445,7 @@ sequenceDiagram
   R->>S: set_status(principal, user_id, active=False)
   S->>S: now = self._clock()（這次操作唯一的現在時間）
   S->>Q: lock_active_admins()
-  S->>U: lock(user_id)、get_by_id(fresh=True)
+  S->>U: lock(user_id)；ManagedUserRepository.get(user_id, fresh=True)
   alt 不存在或已匿名化
     R-->>C: 404 NOT_FOUND
   else Seeder 管理員（S38）
@@ -467,7 +463,7 @@ sequenceDiagram
   S->>E: delete_for_user(user_id)（01-04 Q34）
   S->>L: record(user.deactivated：is_active true → false)
   S->>DB: commit
-  S-->>R: UserUpdateOutcome
+  S-->>R: UpdatedUserData
   R-->>C: 200 envelope；B 的下一次操作被擋成 401，重新登入與 Google 登入都不成功（01-05-S11）
 ```
 
@@ -483,9 +479,12 @@ sequenceDiagram
   X->>DB: count_active_admins(excluding B) = 1；停用 B、revoke_all、稽核、commit
   alt PostgreSQL
     DB-->>Y: 取得鎖；UPDATE 重新評估條件後只剩 A 一列
-    Y->>DB: count_active_admins(excluding A) = 0 → rollback
-    Y-->>Y: 409 ACCOUNT_LAST_ADMIN
-  else SQLite（讀交易升級成寫鎖時衝突）
+  else SQLite
+    DB-->>Y: X commit 後取得寫鎖（等待上限是 busy timeout 5 秒）
+  end
+  Y->>DB: count_active_admins(excluding A) = 0 → rollback
+  Y-->>Y: 409 ACCOUNT_LAST_ADMIN（兩種資料庫相同）
+  opt 等寫鎖超過 busy timeout（只有 SQLite 會發生）
     DB-->>Y: SQLITE_BUSY（is_write_conflict）
     Y-->>Y: rollback，409 ACCOUNT_UPDATE_CONFLICT
   end
@@ -501,13 +500,13 @@ sequenceDiagram
   participant S as UserAdminService
   participant DB as 資料庫
   C->>R: PUT /api/v1/users/{自己的 id}/account-status {status: inactive}（已通過授權）
-  R->>S: set_status(principal, principal.user_id, False)
+  R->>S: set_status(principal, principal.user_id, active=False)
   S->>S: now = self._clock()（這次操作唯一的現在時間）
   S->>DB: 與「停用登入中的帳號」相同：鎖、Seeder 與最後一位的保護、停用、revoke_all、作廢連結、取消待驗證 Email、稽核、commit
   alt 違反保護規則
     R-->>C: 409 ACCOUNT_SEEDER_PROTECTED 或 ACCOUNT_LAST_ADMIN，帳號維持啟用
   end
-  S-->>R: UserUpdateOutcome（this_device_signed_out = true）
+  S-->>R: UpdatedUserData（this_device_signed_out = true）
   R->>R: SessionCookies.clear(response)
   R-->>C: 200 envelope，thisDeviceSignedOut = true
 ```
@@ -524,10 +523,10 @@ sequenceDiagram
   participant L as AuditRecorder
   participant DB as 資料庫
   C->>R: PUT /api/v1/users/{userId}/account-status {status: active}（已通過授權）
-  R->>S: set_status(principal, user_id, True)
+  R->>S: set_status(principal, user_id, active=True)
   S->>S: now = self._clock()（這次操作唯一的現在時間）
   S->>Q: lock_active_admins()
-  S->>U: lock(user_id)、get_by_id(fresh=True)
+  S->>U: lock(user_id)；ManagedUserRepository.get(user_id, fresh=True)
   alt 不存在或已匿名化
     R-->>C: 404 NOT_FOUND
   else 已經是啟用
@@ -557,7 +556,7 @@ sequenceDiagram
   A->>R: AccessGrant（admin.user_management.manage）
   R->>S: resend(principal, user_id)
   S->>S: now = self._clock()（這次操作唯一的現在時間）
-  S->>U: get_by_id(user_id)
+  S->>U: ManagedUserRepository.get(user_id)，記下當下的 Email
   alt 不存在或已匿名化
     R-->>C: 404 NOT_FOUND
   else 已設定密碼，或停用中（T3）
@@ -567,10 +566,10 @@ sequenceDiagram
   S->>S: 產生新權杖，組信
   S->>M: send_now(信)
   M-->>S: SENT 或 NOT_CONFIGURED（FAILED 見下一張）
-  S->>U: lock(user_id)、get_by_id(fresh=True)
-  alt 這段時間內已設定密碼或被停用
+  S->>U: lock(user_id)；ManagedUserRepository.get(user_id, fresh=True)
+  alt 這段時間內已設定密碼、被停用，或 Email 被改掉（和寄出的收件地址不同）
     S->>DB: rollback
-    R-->>C: 409 ACCOUNT_SETUP_NOT_PENDING
+    R-->>C: 409 ACCOUNT_SETUP_NOT_PENDING，什麼都不寫（舊連結照常、沒有新連結、沒有紀錄）
   end
   S->>P: invalidate_open_for_user(user_id, now)（舊連結作廢，S46）
   S->>P: add(新的 invite 連結，24h)
@@ -595,7 +594,7 @@ sequenceDiagram
   participant DB as 資料庫
   C->>R: POST /api/v1/users/{userId}/password-setup-mails（已通過授權）
   R->>S: resend(...)
-  S->>U: get_by_id → 尚未設定密碼、啟用中
+  S->>U: ManagedUserRepository.get → 尚未設定密碼、啟用中
   S->>DB: rollback（唯讀交易）
   S->>M: send_now(信)
   M-->>S: FAILED
@@ -636,7 +635,7 @@ sequenceDiagram
   participant S as UserAdminService
   participant L as AuditRecorder
   participant DB as 資料庫
-  R->>S: set_status(principal, B, False)
+  R->>S: set_status(principal, B, active=False)
   S->>S: now = self._clock()（這次操作唯一的現在時間）
   S->>DB: 鎖、停用、revoke_all、作廢連結、取消待驗證 Email（都還沒 commit）
   S->>L: record(user.deactivated)
@@ -756,4 +755,4 @@ T1～T7、T9 延續 system-analysis 的待決 6、3、4、5、7、8、9、11，*
 | T10              | 搜尋與列表在兩種資料庫的差異與效能                                        | 姓名比對用 `lower()`：PostgreSQL 依 Unicode 轉小寫，SQLite 的 `lower()` 只轉 ASCII，含大寫非 ASCII 字母（如 `Ä`）的姓名在 SQLite 上不分大小寫會失效；中文姓名沒有大小寫，不受影響。Email 存的是正規化後的值，兩邊結果相同。不加索引                                                                                                                                                                                                                                                                                                       | 接受差異；整合測試在兩種資料庫都用 ASCII 與中文案例；量大時加 `users (created_at, id)` 索引                                                                                                                                                                                                                                        | 若要求兩邊完全相同，要新增正規化後的搜尋欄（字典與 migration 都要改）                                                     |
 | T11              | 保護規則的拒絕訊息沒有規格字面                                            | `ACCOUNT_SEEDER_PROTECTED`、`ACCOUNT_LAST_ADMIN`、`ACCOUNT_SETUP_NOT_PENDING`、`ACCOUNT_SETUP_MAIL_FAILED` 中，只有最後一個有規格字面（「設定密碼信寄送失敗」）；S38 的「說明原因」是畫面上的按鈕說明                                                                                                                                                                                                                                                                                                                                     | 暫訂 zh-TW「Seeder 管理員不能被停用或降級」「平台至少要保留一位啟用中的系統管理員」「這個帳號目前不需要設定密碼信」，由 clarification 或 ui-ux 定稿                                                                                                                                                                                | i18n 目錄                                                                                                                 |
 | T12              | 異動紀錄面板要分頁還是一次全拿                                            | 規格寫「列出這個帳號的所有紀錄」，A3 規定列表端點一律 offset 分頁                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 端點照 A3（預設 20、上限 100）；前端以 `limit=100` 讀，捲到底再讀下一頁，呈現由 ui-ux 決定                                                                                                                                                                                                                                         | ui-design 的面板狀態                                                                                                      |
-| T13              | 寫入衝突的回應                                                            | S41 的輸家在 SQLite 上拿到 `409 ACCOUNT_UPDATE_CONFLICT`（訊息「平台暫時沒有回應，請稍後再試」），在 PostgreSQL 上拿到 `409 ACCOUNT_LAST_ADMIN`；兩者都只有一個成功                                                                                                                                                                                                                                                                                                                                                                       | 接受；不自動重試，避免把衝突放大                                                                                                                                                                                                                                                                                                   | 無                                                                                                                        |
+| T13              | 寫入衝突的回應                                                            | S41 的輸家在兩種資料庫都拿到 `409 ACCOUNT_LAST_ADMIN`：SQLite 上它在寫鎖等前一個 commit（busy timeout 5 秒，`core.db.SQLITE_BUSY_TIMEOUT_SECONDS`），PostgreSQL 上等列鎖，取得後重讀計數為 0。只有在 SQLite 上等寫鎖超過 busy timeout 時才回 `409 ACCOUNT_UPDATE_CONFLICT`（訊息沿用全站「平台暫時沒有回應，請稍後再試。」）；兩者都只有一個成功                                                                                                                                                                                          | 接受；不自動重試，避免把衝突放大                                                                                                                                                                                                                                                                                                   | 無                                                                                                                        |

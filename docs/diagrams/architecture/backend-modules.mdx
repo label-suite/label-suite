@@ -872,8 +872,8 @@ classDiagram
     +get(user_id UUID, *, fresh bool) User | None
     +lock_active_admins() int
     +count_active_admins(excluding UUID) int
-    +set_name(user_id UUID, name str) None
-    +set_role(user_id UUID, role SystemRole) None
+    +set_name(user_id UUID, name str) bool
+    +set_role(user_id UUID, role str) bool
     +deactivate_if_active(user_id UUID) bool
     +activate_if_inactive(user_id UUID) bool
   }
@@ -1409,7 +1409,7 @@ sequenceDiagram
   participant L as AuditRecorder
   participant DB as 資料庫
   C->>R: PUT /api/v1/users/{userId}/account-status {status: inactive}（已通過 admin.user_management.manage）
-  R->>S: set_status(principal, user_id, False)
+  R->>S: set_status(principal, user_id, active=False)
   S->>S: now = self._clock()（這次操作唯一的現在時間）
   S->>Q: lock_active_admins()
   S->>U: lock(user_id)

@@ -43,6 +43,7 @@
 
 - **為什麼**：稽核紀錄只能新增、無法補償刪除，只有先寄才能讓 S27「列表沒有該帳號」與 S47「異動紀錄沒有新增」成立（Q1 理由）
 - **替代方案**：交易開著時寄（違反 B4、SQLite 整庫寫鎖最多 10 秒）；先寫後寄再補償（「新增」紀錄刪不掉）——都已在 system-design T1 否決
+- **寄信期間帳號改變**：重發在寄出後的寫入交易鎖列重讀；若受邀者在寄信期間已設定密碼、連結 Google、被停用，或 Email 被改掉，回 `409 ACCOUNT_SETUP_NOT_PENDING`，不寫新連結、不作廢舊連結、不留異動紀錄（剛寄出的那封信的連結無法使用，與「寄出後寫入失敗」同一條已知限制）
 - **時鐘**：`UserInvitationService` 要算連結的到期時間，依 backend-agent-rules B13 以建構子注入 `clock: Clock = utc_now`；本次新增的 service 凡要取現在時間（`UserAdminService` 寫作廢時間）同樣注入，測試注入固定時鐘
 - **失敗注入的驗證**：信寄出（`SENT`）之後讓 commit 失敗、讓稽核寫入失敗，各驗帳號、連結、稽核三種列在兩種資料庫都被 rollback，回應是 api-contract 約定的錯誤（稽核寫入失敗為 `500 INTERNAL_ERROR`，見 D7）
 - **規則面**：這是 B4「把寄完信再 commit 當成預設做法」的例外，由 `[@technical-writer]` 寫進 `docs/development/rules/backend-agent-rules.mdx` B4 的「例外」列，程式註解指回該列
@@ -56,10 +57,10 @@
 
 ### D4 改到角色或啟用狀態時先鎖全部啟用中的系統管理員列，再鎖目標列
 
-依 system-design §交易與寄信的順序 末段：固定鎖序避免兩個請求互等；最後一位系統管理員的計數不看 `is_seeder`、不算已匿名化的帳號（Q7）。寫入衝突一律 rollback 回 `409 ACCOUNT_UPDATE_CONFLICT`、不重試。
+依 system-design §交易與寄信的順序 末段：固定鎖序避免兩個請求互等；最後一位系統管理員的計數不看 `is_seeder`、不算已匿名化的帳號（Q7）。後到的請求在兩種資料庫都等前一個的鎖（PostgreSQL 的列鎖、SQLite 的寫鎖與 5 秒 busy timeout），拿到鎖後重讀再判；只有在 SQLite 等超過 busy timeout 時才 rollback 回 `409 ACCOUNT_UPDATE_CONFLICT`、不重試。
 
 - **為什麼**：S41 要「兩位同時停用對方只有一個成功」，檢查與更新必須在同一個原子操作
-- **取捨**：S41 的後到者在 PostgreSQL 得到 `ACCOUNT_LAST_ADMIN`、在 SQLite 得到 `ACCOUNT_UPDATE_CONFLICT`，兩者都只有一個成功（技術預設 T13，接受）
+- **取捨**：S41 的後到者在兩種資料庫都等鎖後得到 `ACCOUNT_LAST_ADMIN`，只有一個成功；技術預設 T13 原本接受 SQLite 回 `ACCOUNT_UPDATE_CONFLICT`，實作後改以等鎖的結果為準（主 session 決定，照實作接受），`ACCOUNT_UPDATE_CONFLICT` 只在等鎖超過 busy timeout 時出現
 - **測試資料**：S34、S40、S41 用沒有 Seeder 管理員的資料驗（技術預設 T9）
 
 ### D5 Seeder 保護加資料庫觸發器
@@ -140,7 +141,7 @@
 - [新增與重發的回應最慢約 10 秒（寄信逾時）] → 前端送出中按鈕 loading 並停用、同一請求回來前不能再送（ui-design §互動與表單）
 - [SQLite 的姓名搜尋對含大寫非 ASCII 字母的姓名不分大小寫會失效] → 接受（T10）；中文姓名不受影響，Email 兩邊一致
 - [觸發器讓未來任何停用、降級或刪除 Seeder 列的程式在資料庫層失敗] → 這正是要的行為；觸發器以 `IntegrityError` 浮出，service 先以 `409` 擋下，觸發器只在繞過 service 時才會被打到
-- [S41 在兩種資料庫回不同錯誤碼] → 接受（T13）；驗收只看「只有一個成功、平台仍有一位啟用中的系統管理員」
+- [SQLite 的寫鎖等超過 5 秒 busy timeout 時，S41 的後到者會得到 `ACCOUNT_UPDATE_CONFLICT` 而不是 `ACCOUNT_LAST_ADMIN`] → 接受；兩種錯誤碼都什麼都不寫，平台仍有一位啟用中的系統管理員，前端兩個碼都使列表失效（D4）
 - [錯誤 toast 與 modal 對話框同時開著時，Radix Dialog 會把外部設成 `aria-hidden`] → 實作確認 toast 讀得到、按得到；做不到就停下回報，不自行改成對話框內橫幅（ui-design §無障礙要點）
 
 ## Migration Plan
