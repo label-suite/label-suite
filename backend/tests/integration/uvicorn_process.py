@@ -126,13 +126,12 @@ def _stop(server: subprocess.Popen[str]) -> None:
         server.wait()
 
 
-def _read(output: IO[str]) -> str:
-    output.flush()
-    output.seek(0)
-    return output.read()
+def _read(log: Path) -> str:
+    """Read ``log`` through a file of its own, never the description the child writes to."""
+    return log.read_text(encoding="utf-8", errors="replace")
 
 
-def _wait_until_bound(port: int, server: subprocess.Popen[str], output: IO[str]) -> None:
+def _wait_until_bound(port: int, server: subprocess.Popen[str], log: Path) -> None:
     """Block until this server logs that it listens on ``port``, or fail when it exits.
 
     A health answer alone could come from another worker's server that took the port while
@@ -141,7 +140,7 @@ def _wait_until_bound(port: int, server: subprocess.Popen[str], output: IO[str])
     bound = f"Uvicorn running on http://127.0.0.1:{port}"
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
-        if bound in _read(output):
+        if bound in _read(log):
             return
         assert server.poll() is None, "uvicorn exited before it bound its port"
         time.sleep(0.05)
@@ -149,15 +148,17 @@ def _wait_until_bound(port: int, server: subprocess.Popen[str], output: IO[str])
 
 
 def start_healthy_uvicorn(
-    target: str, env: dict[str, str], output: IO[str]
+    target: str, env: dict[str, str], log: Path
 ) -> tuple[subprocess.Popen[str], str]:
     """Start uvicorn on a free port and return it with its base URL once it is healthy.
 
     Args:
         target: The ``module:factory`` uvicorn imports.
         env: The child's whole environment.
-        output: A seekable text file that receives the server's stdout and stderr. It is
-            emptied before each attempt, so it only ever holds the last attempt's output.
+        log: The file that receives the server's stdout and stderr. Each attempt opens it
+            afresh for the child (so it only ever holds the last attempt's output) and the
+            parent closes its copy at once; the parent reads it through separate opens, so
+            it never moves the child's write position.
 
     Returns:
         The running server, which the caller must stop, and ``http://127.0.0.1:<port>``.
@@ -168,17 +169,16 @@ def start_healthy_uvicorn(
             No started process is left running.
     """
     for attempt in range(1, BIND_ATTEMPTS + 1):
-        output.seek(0)
-        output.truncate()
         port = free_port()
         base_url = f"http://127.0.0.1:{port}"
-        server = start_uvicorn(target, port, env, output)
+        with log.open("w", encoding="utf-8") as writer:
+            server = start_uvicorn(target, port, env, writer)
         try:
             wait_until_healthy(base_url, server)
-            _wait_until_bound(port, server, output)
+            _wait_until_bound(port, server, log)
         except AssertionError as error:
             _stop(server)
-            text = _read(output)
+            text = _read(log)
             if attempt < BIND_ATTEMPTS and _PORT_TAKEN in text.lower():
                 continue
             raise AssertionError(f"{error}\n{text}") from error
@@ -190,12 +190,12 @@ def start_healthy_uvicorn(
 def running_uvicorn(target: str, env: dict[str, str]) -> Iterator[str]:
     """Run a healthy uvicorn subprocess and yield its base URL; stop it on exit.
 
-    The server's output goes to a temporary file, so a long-lived server never
-    blocks on a full pipe; when it fails to become healthy the output is appended
+    The server's output goes to a file in a temporary directory, so a long-lived server
+    never blocks on a full pipe; when it fails to become healthy the output is appended
     to the error. A port another process took first is retried on a new port.
     """
-    with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as output:
-        server, base_url = start_healthy_uvicorn(target, env, output)
+    with tempfile.TemporaryDirectory() as directory:
+        server, base_url = start_healthy_uvicorn(target, env, Path(directory) / "uvicorn.log")
         try:
             yield base_url
         finally:

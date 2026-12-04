@@ -468,18 +468,15 @@ def test_uvicorn_built_in_access_log_is_off(tmp_path: Path) -> None:
     env["SQLITE_PATH"] = str(tmp_path / "app.db")
 
     # No --no-access-log on purpose: create_app itself must turn it off (Q10).
-    with (tmp_path / "uvicorn.log").open("w+", encoding="utf-8") as log:
-        server, base_url = start_healthy_uvicorn("app.main:create_app", env, log)
-        try:
-            response = httpx.get(
-                f"{base_url}{HEALTH_PATH}", params={"q": "CANARY-query"}, timeout=5
-            )
-            assert response.status_code == 200
-        finally:
-            server.terminate()
-            server.wait(timeout=30)
-        log.seek(0)
-        output = log.read()
+    log = tmp_path / "uvicorn.log"
+    server, base_url = start_healthy_uvicorn("app.main:create_app", env, log)
+    try:
+        response = httpx.get(f"{base_url}{HEALTH_PATH}", params={"q": "CANARY-query"}, timeout=5)
+        assert response.status_code == 200
+    finally:
+        server.terminate()
+        server.wait(timeout=30)
+    output = log.read_text(encoding="utf-8")
 
     assert "CANARY-query" not in output
     assert '"GET /api/v1/health' not in output

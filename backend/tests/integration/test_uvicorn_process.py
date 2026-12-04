@@ -61,24 +61,84 @@ def test_start_healthy_uvicorn_keeps_only_the_last_attempts_output(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     real_free_port = uvicorn_process.free_port
-    with _taken_port() as taken, (tmp_path / "out.log").open("w+", encoding="utf-8") as output:
+    log = tmp_path / "out.log"
+    with _taken_port() as taken:
         offered = [taken]
         monkeypatch.setattr(
             uvicorn_process, "free_port", lambda: offered.pop() if offered else real_free_port()
         )
         server, base_url = start_healthy_uvicorn(
-            TARGET, scrubbed_env(tmp_path, ALLOWED_ORIGIN), output
+            TARGET, scrubbed_env(tmp_path, ALLOWED_ORIGIN), log
         )
         try:
             assert base_url != f"http://127.0.0.1:{taken}"
         finally:
             server.terminate()
             server.wait(timeout=30)
-        output.seek(0)
-        text = output.read()
 
+    text = log.read_text(encoding="utf-8")
     assert "address already in use" not in text.lower()
     assert text.count("Application startup complete") == 1
+
+
+def test_the_log_is_read_without_moving_the_childs_write_position(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The parent reads the log through its own open file, never the child's.
+
+    Every read seeks; if it used the file description the child writes through, a later line
+    from the child would land at the parent's position instead of the end. The writer handed
+    to the child is recorded here and must never be read or moved by the helper.
+    """
+    handed: list[object] = []
+    real_start = uvicorn_process.start_uvicorn
+
+    def recorded(target: str, port: int, env: dict[str, str], output: object = None) -> object:
+        handed.append(output)
+        return real_start(target, port, env, output)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(uvicorn_process, "start_uvicorn", recorded)
+    log = tmp_path / "out.log"
+    server, base_url = start_healthy_uvicorn(TARGET, scrubbed_env(tmp_path, ALLOWED_ORIGIN), log)
+    try:
+        assert httpx.get(f"{base_url}{HEALTH_PATH}", timeout=5).status_code == 200
+    finally:
+        server.terminate()
+        server.wait(timeout=30)
+
+    assert len(handed) == 1
+    writer = handed[0]
+    assert getattr(writer, "closed", False), "the parent keeps no writer open on the log"
+    text = log.read_text(encoding="utf-8")
+    assert text.count("Application startup complete") == 1
+    assert text.index("Application startup complete") < text.index("Uvicorn running on")
+    assert "Shutting down" in text
+    assert "\x00" not in text
+
+
+def test_a_port_held_by_another_healthy_server_is_not_mistaken_for_ours(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real_free_port = uvicorn_process.free_port
+    with running_uvicorn(TARGET, scrubbed_env(tmp_path / "a", ALLOWED_ORIGIN)) as other_url:
+        other_port = int(other_url.rsplit(":", 1)[1])
+        offered = [other_port]
+        monkeypatch.setattr(
+            uvicorn_process, "free_port", lambda: offered.pop() if offered else real_free_port()
+        )
+        log = tmp_path / "b.log"
+        server, base_url = start_healthy_uvicorn(
+            TARGET, scrubbed_env(tmp_path / "b", ALLOWED_ORIGIN), log
+        )
+        try:
+            assert offered == []
+            assert base_url != other_url
+            assert httpx.get(f"{other_url}{HEALTH_PATH}", timeout=5).status_code == 200
+            text = log.read_text(encoding="utf-8")
+            assert f"Uvicorn running on {base_url}" in text
+        finally:
+            server.terminate()
+            server.wait(timeout=30)
 
 
 def test_running_uvicorn_gives_up_after_a_bounded_number_of_taken_ports(
@@ -133,10 +193,12 @@ def test_start_healthy_uvicorn_leaves_no_process_behind_when_it_gives_up(
         return server
 
     monkeypatch.setattr(uvicorn_process, "start_uvicorn", recorded)
-    with _taken_port() as taken, (tmp_path / "out.log").open("w+", encoding="utf-8") as output:
+    with _taken_port() as taken:
         monkeypatch.setattr(uvicorn_process, "free_port", lambda: taken)
         with pytest.raises(AssertionError):
-            start_healthy_uvicorn(TARGET, scrubbed_env(tmp_path, ALLOWED_ORIGIN), output)
+            start_healthy_uvicorn(
+                TARGET, scrubbed_env(tmp_path, ALLOWED_ORIGIN), tmp_path / "out.log"
+            )
 
     assert len(started) == BIND_ATTEMPTS
     assert all(server.poll() is not None for server in started)
