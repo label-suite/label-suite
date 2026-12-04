@@ -72,7 +72,7 @@
 
 ## 5. 量測與整體驗證
 
-- [ ] 5.1 在同一個 commit 比對覆蓋率：
+- [x] 5.1 在同一個 commit 比對覆蓋率：
   - 本機以單一行程與 `-n auto` 各跑一次 SQLite、PostgreSQL 兩輪，加上 Redis 輪（`TEST_REDIS_URL` 指向拋棄式 `redis:7-alpine`，埠 6380）；
   - 各自以 `uv run coverage combine` 合併後，用 `uv run coverage report` 取後端百分比；
   - 確認平行執行後只留下 `.coverage.sqlite`、`.coverage.postgres` 各一份，沒有殘留的 `.coverage.*.<host>.<pid>.*`。
@@ -87,7 +87,7 @@
 
   驗證：#938 有這則留言；`backend-postgres` 的「Fail on skipped tests」通過；`coverage` job 通過（spec「平行執行下測試報告與覆蓋率照常產出」、design D6、D10） [@backend-developer]
 
-- [ ] 5.3 執行 `pnpm exec openspec validate pytest-xdist --strict` 與 `pnpm check:specs`。驗證：兩者退出碼都是 0 [@backend-developer]
+- [x] 5.3 執行 `pnpm exec openspec validate pytest-xdist --strict` 與 `pnpm check:specs`。驗證：兩者退出碼都是 0 [@backend-developer]
 
 ## Workflow follow-up
 
