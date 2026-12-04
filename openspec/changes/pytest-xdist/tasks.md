@@ -79,7 +79,7 @@
 
   驗證：兩個百分比相差不超過 `coverage-baseline.json` 的容許誤差，數字附進回報（spec「平行與單一行程的後端覆蓋率一致」、design D5） [@backend-developer]
 
-- [ ] 5.2 PR 的 CI 跑完後：
+- [x] 5.2 PR 的 CI 跑完後：
   - 以 `gh run view <run-id> --json jobs` 讀 `backend-sqlite`、`backend-postgres` 與整次 run 的時間；
   - 從 `junit-backend-sqlite`、`junit-backend-postgres` 取測試數與跳過數，從 `coverage` job 取後端百分比，並確認兩個 job 的 log 都列出 30 筆最慢階段；
   - 和 run 47263237475（backend-postgres 17 分、backend-sqlite 11 分）列表比較，以留言記在 #938；
