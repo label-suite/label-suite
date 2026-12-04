@@ -16,7 +16,12 @@ CI 的 `backend-sqlite` 與 `backend-postgres` SHALL 以多個行程平行執行
 #### Scenario: backend-redis 不平行執行
 
 - **WHEN** 讀取 `backend-redis` 執行 pytest 的步驟
-- **THEN** 指令沒有 `-n` 參數，仍以 `-m redis` 只選 `redis` 標記的測試
+- **THEN** 指令沒有 `-n` 參數並以 `-p no:xdist` 停用平行外掛，仍以 `-m redis` 只選 `redis` 標記的測試；`backend-redis` 的 workflow、job 與步驟都不設 `PYTEST_ADDOPTS`
+
+#### Scenario: check 的 Redis 輪不受呼叫者的 PYTEST_ADDOPTS 影響
+
+- **WHEN** 呼叫 `pnpm run check` 的 shell 設了 `PYTEST_ADDOPTS="-n auto"` 與 `TEST_REDIS_URL`
+- **THEN** Redis 輪的 pytest 拿不到這個 `PYTEST_ADDOPTS`，指令帶 `-p no:xdist`，以單一行程執行
 
 #### Scenario: 平行與單一行程選到相同的測試
 

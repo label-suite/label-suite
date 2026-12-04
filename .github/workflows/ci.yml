@@ -546,7 +546,7 @@ jobs:
         env:
           COVERAGE_FILE: .coverage.redis
           TEST_REDIS_URL: redis://localhost:6380/2
-        run: uv run pytest -m redis --cov=app --cov-branch --junitxml=test-results/junit-redis.xml
+        run: uv run pytest -m redis -p no:xdist --cov=app --cov-branch --junitxml=test-results/junit-redis.xml
 
       # Fails when any test skipped, so the redis-marked tests cannot silently
       # stop running.

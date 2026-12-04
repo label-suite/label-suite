@@ -127,10 +127,14 @@ export const STEPS = [
     name: "Backend tests (Redis)",
     cwd: "backend",
     env: { COVERAGE_FILE: ".coverage.redis" },
+    // The Redis tests share one DB index, so the round stays single-process: -p no:xdist
+    // turns the plugin off, and a PYTEST_ADDOPTS from the shell (say -n auto) is dropped,
+    // as in CI, where the step sets none (#938).
+    unsetEnv: ["PYTEST_ADDOPTS"],
     requiresEnv: "TEST_REDIS_URL",
     skipMessage: REDIS_SKIP_MESSAGE,
     commands: [
-      "uv run pytest -m redis --cov=app --cov-branch --junitxml=test-results/junit-redis.xml",
+      "uv run pytest -m redis -p no:xdist --cov=app --cov-branch --junitxml=test-results/junit-redis.xml",
       "node ../scripts/check-junit-skips.mjs test-results/junit-redis.xml",
     ],
   },

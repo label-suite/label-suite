@@ -101,13 +101,15 @@
 
 ### D8 `check.mjs` 與 C 系列測試同步
 
-- `scripts/check.mjs` 第 11、12 步的指令改成與 CI 逐字相同（加 `-n auto`）；第 13 步（Redis）不變。
+- `scripts/check.mjs` 第 11、12 步的指令改成與 CI 逐字相同（加 `-n auto`）；第 13 步（Redis）加 `-p no:xdist` 並拿掉 `PYTEST_ADDOPTS`，見 D9。
 - `scripts/tests/check.test.mjs` 鎖住的指令字串、`scripts/tests/ci-workflow.test.mjs` C4 的 pytest 正規式都一起更新。C4 另加一個斷言：`backend-redis` 的指令沒有 `-n`。
 - `PG_SKIP_MESSAGE` 與跳過檢查的流程不變。
 
 ### D9 `backend-redis` 維持單一行程
 
 `redis` 標記的測試共用 `TEST_REDIS_URL` 的同一個 DB index（`/2`），登入鎖定的計數鍵也在同一處。要平行，就得像 D4 那樣每個行程分一個 index 並各自清理。這些測試數量少，job 也不在瓶頸上（#936 §CI 現況），本次不做。
+
+單一行程要明確保證，不能只靠「指令沒寫 `-n`」：呼叫者 shell 的 `PYTEST_ADDOPTS=-n auto` 會被 pytest 讀進去。所以 `backend-redis` 與 `check.mjs` 第 13 步的指令都帶 `-p no:xdist`（寫在 `-m redis` 之後，文件引用的 `uv run pytest -m redis` 前綴不變），`check.mjs` 第 13 步再把 `PYTEST_ADDOPTS` 從環境拿掉，和 CI 那一步不設它一致；C4 斷言 workflow、job、步驟三層都不設 `PYTEST_ADDOPTS`（PR #939 審查）。
 
 ### D10 量測
 

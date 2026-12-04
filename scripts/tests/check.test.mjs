@@ -102,7 +102,7 @@ describe("the step list", () => {
           "backend-redis",
           "backend",
           [
-            "uv run pytest -m redis --cov=app --cov-branch --junitxml=test-results/junit-redis.xml",
+            "uv run pytest -m redis -p no:xdist --cov=app --cov-branch --junitxml=test-results/junit-redis.xml",
             "node ../scripts/check-junit-skips.mjs test-results/junit-redis.xml",
           ],
         ],
@@ -285,6 +285,26 @@ describe("the Redis round", () => {
     );
     assert.equal(redis.env.TEST_REDIS_URL, url);
     assert.equal(redis.env.COVERAGE_FILE, ".coverage.redis");
+  });
+
+  test("stays single-process even when the shell's PYTEST_ADDOPTS asks for workers", async () => {
+    // The Redis tests share one DB index (#938), so a caller's `-n auto` must not reach them.
+    const fake = fakeRunner();
+    const { code, output } = await check({
+      env: {
+        PATH: process.env.PATH,
+        TEST_REDIS_URL: "redis://localhost:6380/2",
+        PYTEST_ADDOPTS: "-n auto",
+      },
+      runner: fake.runner,
+    });
+    assert.equal(code, 0, output);
+    const redis = fake.calls.find(
+      (c) => c.command.includes("junit-redis.xml") && c.command.startsWith("uv"),
+    );
+    assert.equal("PYTEST_ADDOPTS" in redis.env, false);
+    assert.match(redis.command, / -p no:xdist /);
+    assert.doesNotMatch(redis.command, /(^|\s)(-n|--numprocesses)(\s|=|$)/);
   });
 });
 
