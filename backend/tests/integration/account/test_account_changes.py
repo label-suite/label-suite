@@ -14,15 +14,17 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import AuditActor, AuditEntry, AuditRecorder, AuditValue
+from app.core.audit_retention import clear_personal_data
 from app.modules.account.models import User
 from tests.factories.accounts import add_user
 from tests.support.profile import assert_error, set_user
-from tests.support.users import admin, user_path
+from tests.support.users import USERS_PATH, admin, member, user_path
 
 pytestmark = pytest.mark.integration
 
 T0 = datetime(2026, 11, 4, 1, 0, tzinfo=UTC)
 CHANGE_KEYS = {"id", "occurredAt", "action", "actor", "changes"}
+FIELD_KEYS = {"field", "before", "after", "beforeRemoved", "afterRemoved"}
 
 
 async def _record(
@@ -35,7 +37,7 @@ async def _record(
     before: dict[str, AuditValue] | None = None,
     after: dict[str, AuditValue] | None = None,
     details: dict[str, AuditValue] | None = None,
-) -> None:
+) -> int:
     entry = AuditEntry(
         action=action,
         target_type="user",
@@ -45,8 +47,34 @@ async def _record(
         after=after or {},
         details=details or {},
     )
-    assert AuditRecorder(clock=lambda: at).record(db, entry) is not None
+    event = AuditRecorder(clock=lambda: at).record(db, entry)
+    assert event is not None
     await db.commit()
+    return event.id
+
+
+async def _clear(db: AsyncSession, *event_ids: int) -> None:
+    """Clear the personal data of the given records the way the daily purge does."""
+    result = await db.execute(clear_personal_data(event_ids))
+    assert result.rowcount == len(event_ids)  # type: ignore[attr-defined]
+    await db.commit()
+
+
+def _field(
+    field: str,
+    before: str | None,
+    after: str | None,
+    *,
+    before_removed: bool = False,
+    after_removed: bool = False,
+) -> dict[str, object]:
+    return {
+        "field": field,
+        "before": before,
+        "after": after,
+        "beforeRemoved": before_removed,
+        "afterRemoved": after_removed,
+    }
 
 
 def _changes(path_user: User) -> str:
@@ -114,23 +142,24 @@ async def test_each_kind_of_change_reads_back_with_its_before_and_after(
     assert (data["total"], data["hasMore"]) == (6, False)
     items = data["items"]
     assert all(set(item) == CHANGE_KEYS for item in items)
+    assert all(set(change) == FIELD_KEYS for item in items for change in item["changes"])
     assert all(item["actor"] == {"id": str(me.id), "name": "Ben Chen"} for item in items)
     assert [(item["action"], item["changes"]) for item in items] == [
         ("setupMailResent", []),
-        ("roleChanged", [{"field": "role", "before": "user", "after": "super_admin"}]),
-        ("activated", [{"field": "status", "before": "inactive", "after": "active"}]),
-        ("deactivated", [{"field": "status", "before": "active", "after": "inactive"}]),
+        ("roleChanged", [_field("role", "user", "super_admin")]),
+        ("activated", [_field("status", "inactive", "active")]),
+        ("deactivated", [_field("status", "active", "inactive")]),
         (
             "updated",
-            [{"field": "email", "before": "ann@example.com", "after": "ann.lin@example.com"}],
+            [_field("email", "ann@example.com", "ann.lin@example.com")],
         ),
         (
             "created",
             [
-                {"field": "name", "before": None, "after": "Ann Lin"},
-                {"field": "email", "before": None, "after": "ann@example.com"},
-                {"field": "role", "before": None, "after": "user"},
-                {"field": "status", "before": None, "after": "active"},
+                _field("name", None, "Ann Lin"),
+                _field("email", None, "ann@example.com"),
+                _field("role", None, "user"),
+                _field("status", None, "active"),
             ],
         ),
     ]
@@ -157,9 +186,7 @@ async def test_only_the_target_accounts_records_are_listed(
     response = await browser.request("GET", _changes(b))
 
     items = response.json()["data"]["items"]
-    assert [item["changes"] for item in items] == [
-        [{"field": "name", "before": "Bee", "after": "Bea"}]
-    ]
+    assert [item["changes"] for item in items] == [[_field("name", "Bee", "Bea")]]
 
 
 async def test_an_account_with_no_records_is_an_empty_page(
@@ -246,5 +273,166 @@ async def test_paging_out_of_range_is_422(
     browser, me = await admin(audit_client, audit_db)
 
     response = await browser.request("GET", _changes(me), params=params)
+
+    assert_error(response, 422, "VALIDATION_FAILED")
+
+
+ORIGINALS = ("Ann Lin", "Ann Old", "ann@example.com", "ann.old@example.com")
+
+
+async def test_cleared_values_show_as_removed_and_never_carry_the_original(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    """[06-01-S62] A cleared name and Email read as null with their removed flags set."""
+    browser, me = await admin(audit_client, audit_db, name="Ben Chen")
+    target = await add_user(audit_db, email="ann@example.com", name="Ann Lin")
+    event_id = await _record(
+        audit_db,
+        me,
+        target,
+        "user.updated",
+        T0,
+        before={"name": "Ann Old", "email": "ann.old@example.com"},
+        after={"name": "Ann Lin", "email": "ann@example.com"},
+    )
+    await _clear(audit_db, event_id)
+
+    response = await browser.request("GET", _changes(target))
+
+    assert response.status_code == 200, response.text
+    (item,) = response.json()["data"]["items"]
+    assert [change["field"] for change in item["changes"]] == ["name", "email"]
+    assert item["changes"] == [
+        _field("name", None, None, before_removed=True, after_removed=True),
+        _field("email", None, None, before_removed=True, after_removed=True),
+    ]
+    assert (item["action"], item["occurredAt"]) == ("updated", "2026-11-04T01:00:00.000Z")
+    assert item["actor"] == {"id": str(me.id), "name": "Ben Chen"}
+    assert not any(original in response.text for original in ORIGINALS)
+
+
+async def test_a_created_record_separates_cleared_values_from_values_never_there(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    """[06-01-S62] A new account's ``before`` was never there; only ``after`` is removed."""
+    browser, me = await admin(audit_client, audit_db)
+    target = await add_user(audit_db, email="ann@example.com", name="Ann Lin")
+    event_id = await _record(
+        audit_db,
+        me,
+        target,
+        "user.created",
+        T0,
+        after={"name": "Ann Lin", "email": "ann@example.com", "role": "user", "is_active": True},
+    )
+    await _clear(audit_db, event_id)
+
+    response = await browser.request("GET", _changes(target))
+
+    (item,) = response.json()["data"]["items"]
+    assert item["changes"] == [
+        _field("name", None, None, after_removed=True),
+        _field("email", None, None, after_removed=True),
+        _field("role", None, "user"),
+        _field("status", None, "active"),
+    ]
+    assert "Ann Lin" not in response.text
+
+
+async def test_values_within_retention_keep_their_original_and_false_flags(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    """[06-01-S62] Only the cleared record is marked; a newer record shows its values."""
+    browser, me = await admin(audit_client, audit_db)
+    target = await add_user(audit_db, email="ann@example.com", name="Ann Lin")
+    old = await _record(
+        audit_db, me, target, "user.updated", T0, before={"name": "Ann Old"}, after={"name": "Ann"}
+    )
+    await _record(
+        audit_db,
+        me,
+        target,
+        "user.updated",
+        T0 + timedelta(days=400),
+        before={"name": "Ann"},
+        after={"name": "Ann Lin"},
+    )
+    await _clear(audit_db, old)
+
+    response = await browser.request("GET", _changes(target))
+
+    newer, older = response.json()["data"]["items"]
+    assert newer["changes"] == [_field("name", "Ann", "Ann Lin")]
+    assert older["changes"] == [_field("name", None, None, before_removed=True, after_removed=True)]
+
+
+async def test_other_changes_are_not_affected_by_a_purge(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    """[06-01-S63] Role and status records keep their values and the actor keeps a name."""
+    browser, me = await admin(audit_client, audit_db, name="Ben Chen")
+    target = await add_user(audit_db, email="ann@example.com", name="Ann Lin")
+    created = await _record(
+        audit_db,
+        me,
+        target,
+        "user.created",
+        T0,
+        after={"name": "Ann Lin", "email": "ann@example.com", "role": "user", "is_active": True},
+    )
+    await _record(
+        audit_db,
+        me,
+        target,
+        "user.deactivated",
+        T0 + timedelta(minutes=1),
+        before={"is_active": True},
+        after={"is_active": False},
+    )
+    await _record(
+        audit_db,
+        me,
+        target,
+        "user.role_changed",
+        T0 + timedelta(minutes=2),
+        before={"role": "user"},
+        after={"role": "super_admin"},
+    )
+    await _clear(audit_db, created)
+
+    response = await browser.request("GET", _changes(target))
+
+    role, status, _ = response.json()["data"]["items"]
+    assert role["changes"] == [_field("role", "user", "super_admin")]
+    assert status["changes"] == [_field("status", "active", "inactive")]
+    assert role["actor"] == status["actor"] == {"id": str(me.id), "name": "Ben Chen"}
+
+
+async def test_a_platform_member_is_refused_with_no_data(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    browser, user = await member(audit_client, audit_db)
+
+    response = await browser.request("GET", _changes(user))
+
+    assert_error(response, 403, "PERMISSION_DENIED")
+
+
+async def test_an_unauthenticated_request_is_401(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    target = await add_user(audit_db, email="ann@example.com")
+
+    response = await audit_client.get(_changes(target))
+
+    assert_error(response, 401, "AUTH_REQUIRED")
+
+
+async def test_a_user_id_that_is_not_a_uuid_is_422(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    browser, _ = await admin(audit_client, audit_db)
+
+    response = await browser.request("GET", f"{USERS_PATH}/not-a-uuid/account-changes")
 
     assert_error(response, 422, "VALIDATION_FAILED")

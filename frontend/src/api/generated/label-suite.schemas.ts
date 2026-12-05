@@ -44,12 +44,16 @@ export const AccountChangeFieldDataField = {
  *
  * Attributes:
  *     field: Which field.
- *     before: The value before the change; ``None`` for a new account.
- *     after: The value after the change.
+ *     before: The value before the change; ``None`` for a new account or when removed.
+ *     after: The value after the change; ``None`` when removed.
+ *     before_removed: Whether a personal value stood before and has been cleared.
+ *     after_removed: Whether a personal value stood after and has been cleared.
  */
 export interface AccountChangeFieldData {
   after: string | null;
+  afterRemoved: boolean;
   before: string | null;
+  beforeRemoved: boolean;
   field: AccountChangeFieldDataField;
 }
 

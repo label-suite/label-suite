@@ -117,7 +117,7 @@ def account_change_data(row: AccountChangeRow) -> AccountChangeData:
     """Return the API shape of one change record: the five allowed keys only.
 
     The values are read through ``summary_view``, so a personal value comes from
-    ``pii_values``; a cleared one is ``None``.
+    ``pii_values``; a cleared one is ``None`` with its ``removed`` flag set.
 
     Raises:
         AuditSummaryError: The record's personal-data marks are corrupt (server fault).
@@ -129,6 +129,8 @@ def account_change_data(row: AccountChangeRow) -> AccountChangeData:
             field=api_name,
             before=_shown(name, change.before.value),
             after=_shown(name, change.after.value),
+            before_removed=change.before.removed,
+            after_removed=change.after.removed,
         )
         for name, api_name in _FIELDS.items()
         if (change := summary.get(name)) is not None

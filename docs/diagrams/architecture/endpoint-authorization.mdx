@@ -110,7 +110,7 @@ updatedAt: '2026-12-05'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-05 | `listAccountChanges` 的每個前後值加 `beforeRemoved`、`afterRemoved`：稽核紀錄的姓名與 Email 被清除後回 `null` 並標為已清除，對任何角色都一樣、不回清除原因；角色、矩陣格與其餘欄位不變，沒有超出 PRD 權限矩陣（規劃，待實作後校正；[§端點](#端點)） | `listAccountChanges` 遮蔽欄的「Email 與姓名是原值」 | [#934](https://github.com/label-suite/label-suite/issues/934) |
+| 2026-12-05 | `listAccountChanges` 的每個前後值加 `beforeRemoved`、`afterRemoved`：稽核紀錄的姓名與 Email 被清除後回 `null` 並標為已清除，對任何角色都一樣、不回清除原因；角色、矩陣格與其餘欄位不變，沒有超出 PRD 權限矩陣（已落地並依實作校正；[§端點](#端點)） | `listAccountChanges` 遮蔽欄的「Email 與姓名是原值」 | [#934](https://github.com/label-suite/label-suite/issues/934) |
 | 2026-12-04 | 依實作核對使用者管理的七個端點：授權依賴（讀 `admin.user_management.view`、寫 `admin.user_management.manage`）、`userId` 不是 UUID 回 `422`、已匿名化或不存在回 `404`、回應的明列欄位與不回的欄位都和規劃一致；平台成員打七個端點都是 `403`、`data` 為 `null`（已落地並依實作校正；[§端點](#端點)） | — | [#728](https://github.com/label-suite/label-suite/issues/728) |
 | 2026-12-04 | 新增使用者管理的七個端點（`listUsers`、`getUser`、`createUser`、`updateUser`、`updateAccountStatus`、`createPasswordSetupMail`、`listAccountChanges`），都只放行系統管理員，讀用 `admin.user_management.view`、寫用 `admin.user_management.manage`，對到 PRD「06 使用者管理」系統管理員 `R/C/E`，沒有超出 PRD 權限矩陣；回應不帶密碼雜湊、Google 識別、憑證版本與任何連結（規劃，待實作後校正；[§端點](#端點)） | — | [#728](https://github.com/label-suite/label-suite/issues/728) |
 | 2026-12-03 | 個人資料表單的三個操作接受選用帳號標頭，在授權後核對表單所有者 | — | [#866](https://github.com/label-suite/label-suite/issues/866) |
