@@ -42,9 +42,11 @@ async def test_a_new_name_is_saved_and_recorded_once(
     (row,) = await audit_rows(audit_db, target.id)
     assert (row.action, row.actor_user_id, row.actor_role) == ("user.updated", me.id, "super_admin")
     assert row.payload_summary == {
-        "changes": {"name": {"from": "Ann", "to": "Ann Lin"}},
+        "changes": {"name": {"from": None, "to": None}},
         "details": {},
+        "pii": {"changes": {"name": ["from", "to"]}, "details": []},
     }
+    assert row.pii_values == {"changes": {"name": {"from": "Ann", "to": "Ann Lin"}}, "details": {}}
 
 
 async def test_a_member_made_administrator_reaches_the_page_on_the_next_request(
@@ -108,9 +110,17 @@ async def test_a_name_email_and_role_change_records_two_entries(
     rows = await audit_rows(audit_db, target.id)
     assert [row.action for row in rows] == ["user.updated", "user.role_changed"]
     assert rows[0].payload_summary["changes"] == {
-        "name": {"from": "Ann", "to": "Ann Lin"},
-        "email": {"from": "ann@example.com", "to": "ann.lin@example.com"},
+        "name": {"from": None, "to": None},
+        "email": {"from": None, "to": None},
     }
+    assert rows[0].pii_values == {
+        "changes": {
+            "name": {"from": "Ann", "to": "Ann Lin"},
+            "email": {"from": "ann@example.com", "to": "ann.lin@example.com"},
+        },
+        "details": {},
+    }
+    assert "pii" not in rows[1].payload_summary and rows[1].pii_values is None
     assert {(row.actor_user_id, row.actor_role) for row in rows} == {(me.id, "super_admin")}
     stored = await reload_user(audit_db, target.id)
     assert (stored.name, stored.email, stored.role) == (

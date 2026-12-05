@@ -72,12 +72,17 @@ async def test_a_new_account_is_created_active_and_its_mail_sent(
     assert (row.action, row.actor_user_id, row.actor_role) == ("user.created", me.id, "super_admin")
     assert row.payload_summary == {
         "changes": {
-            "name": {"from": None, "to": "Ann Lin"},
-            "email": {"from": None, "to": "ann@example.com"},
+            "name": {"from": None, "to": None},
+            "email": {"from": None, "to": None},
             "role": {"from": None, "to": "user"},
             "is_active": {"from": None, "to": True},
         },
         "details": {"delivery": "sent"},
+        "pii": {"changes": {"email": ["to"], "name": ["to"]}, "details": []},
+    }
+    assert row.pii_values == {
+        "changes": {"email": {"to": "ann@example.com"}, "name": {"to": "Ann Lin"}},
+        "details": {},
     }
 
 

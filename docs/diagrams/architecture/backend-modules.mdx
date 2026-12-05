@@ -1601,7 +1601,8 @@ backend/
 | `auth.py` | 取得目前使用者（B12 入口 4）；授權四步的第 1、2 步 | `Principal`、`SystemRole`、`PrincipalLoader`（Protocol）、`get_current_principal`、`AuthenticationRequiredError` |
 | `permissions.py` | 權限鍵白名單：24 個鍵各自的層級（`system`／`task`）、06-02 的所屬段落、是否啟用、固定格與初始值，登錄表唯讀；矩陣的 62 個適用格與初始值只由這裡推出 | `PermissionKey`（`StrEnum`）、`PermissionLayer`、`PermissionSection`、`TaskRole`、`SYSTEM_ROLES`、`TASK_ROLES`、`PermissionSpec`、`PERMISSION_REGISTRY`、`MatrixCell`、`applicable_cells` |
 | `notification_events.py` | 通知事件的設定登錄：每個事件的鍵、畫面上的順序，以及使用者能不能在個人設定開關它；登錄表唯讀。個人設定的通知偏好只認這裡列為可設定的事件，之後送達通知的一方也從這裡讀 | `NotificationEventKey`（`StrEnum`）、`NotificationEventSpec`、`NOTIFICATION_EVENTS`、`configurable_events` |
-| `audit.py` | 共用稽核紀錄：`audit_events` 的 model、寫入，以及摘要的讀法（把另存的個資值合回來、標出已清除的值）；只新增，唯一放行的更新是清除個資，見 [§稽核紀錄](#稽核紀錄)。只 import `core` 的 `db`、`clock`、`envelope`、`permissions` 與 `audit_registry` | `AuditEvent`（model）、`AuditRecorder`（`record`；建構子只收 keyword 的 `registry`、`clock`）、`AuditEntry`、`AuditActor`（`user`、`system`）、`AuditValue`、`AuditEntryError`（`reason`、`action`、`field`）、`AuditEntryReason`（八個固定代碼）、`summary_view`（`AuditEvent` → `AuditSummaryView`，純函式）、`AuditSummaryView`、`AuditChangeView`、`AuditSlot`（`value`、`removed`）、`AuditSummaryError`（`pii` 標記與 `pii_values` 對不起來，資料損毀，伺服器故障）、`SYSTEM_ACTOR_ROLE`（`system`）、`MAX_PAYLOAD_BYTES`（16384）、`MAX_TARGET_ID_LENGTH`（64） |
+| `audit.py` | 共用稽核紀錄：`audit_events` 的 model、寫入，以及摘要的讀法（把另存的個資值合回來、標出已清除的值）；只新增，唯一放行的更新是清除個資，見 [§稽核紀錄](#稽核紀錄)。讀法的型別與實作在 `audit_summary.py`，由本檔重新匯出，呼叫端一律從 `app.core.audit` import。只 import `core` 的 `db`、`clock`、`envelope`、`permissions`、`audit_registry` 與 `audit_summary` | `AuditEvent`（model）、`AuditRecorder`（`record`；建構子只收 keyword 的 `registry`、`clock`）、`AuditEntry`、`AuditActor`（`user`、`system`）、`AuditValue`、`AuditEntryError`（`reason`、`action`、`field`）、`AuditEntryReason`（八個固定代碼）、`summary_view`（`AuditEvent` → `AuditSummaryView`，純函式）、`AuditSummaryView`、`AuditChangeView`、`AuditSlot`（`value`、`removed`）、`AuditSummaryError`（`reason`；`pii` 標記與 `pii_values` 對不起來，資料損毀，伺服器故障）、`AuditSummaryReason`（四個固定代碼）、`SYSTEM_ACTOR_ROLE`（`system`）、`MAX_PAYLOAD_BYTES`（16384）、`MAX_TARGET_ID_LENGTH`（64） |
+| `audit_summary.py` | 稽核摘要裡個資的儲存形狀與它唯一的讀法：寫入時把標 `pii` 的非空值搬出 `payload_summary`、原位留 `null` 並加 `pii` 標記；讀取時依標記把 `pii_values` 合回來，已清除的格回「已清除」。純 Python、只用標準庫，不碰 session；公開名稱由 `audit.py` 重新匯出，其他檔案不直接 import 本檔 | `split_personal_data(summary, pii_fields)`（回 `(summary, pii_values)`，沒有個資值時 `pii_values` 為 `None`）、`read_summary(summary, pii_values)`（回 `AuditSummaryView`）、`AuditSummaryView`、`AuditChangeView`、`AuditSlot`、`AuditSummaryError`、`AuditSummaryReason` |
 | `audit_registry.py` | 稽核動作的設定登錄：每個動作的對象種類、是「變更」還是「事件」、任務範圍要不要帶、允許寫進摘要的欄位與每欄是否算個資；登錄表唯讀。新增一種動作只加一筆登錄，不改 `audit.py` | `AuditActionSpec`、`AuditFieldSpec`、`AuditKind`（`change`／`event`）、`TaskScope`（`required`／`forbidden`／`optional`）、`AuditRegistry`（`get` 未登錄時回 `None`；`pii_fields` 依登錄順序列出標為個資的欄位名）、`AUDIT_ACTIONS`（使用者管理的六個 `user.*` 動作）、`AUDIT_REGISTRY`、`FORBIDDEN_FIELD_FRAGMENTS`、`is_forbidden_field_name`（登錄與寫入共用的欄位名規則）、`MAX_NAME_LENGTH`（64）、`DEFAULT_FIELD_MAX_LENGTH`（256）、`MAX_FIELD_MAX_LENGTH`（1024） |
 | `audit_retention.py` | 稽核個資的保留期清除：每天把寫下已滿 13 個月、還留著個資的紀錄清掉個資，一批一筆交易、時間預算用完就停、隔天接著做；「清除一組紀錄的個資」是一個只產生 SQL 敘述、不做 I/O 的函式，日後帳號刪除也呼叫它。只 import `core` 的 `audit` 與 `clock`，見 [§稽核紀錄](#稽核紀錄) | `AuditRetentionPolicy`（`retention_months` 13、`batch_size` 500、`time_budget` 240 秒；`cutoff(now)`）、`AuditPersonalDataPurge`（`run`，同步 `Session`）、`AuditRetentionOutcome`（`cleared`、`batches`、`complete`）、`due_personal_data(cutoff, limit)`（`Select`）、`clear_personal_data(event_ids)`（`Update`） |
 | `authz.py` | 授權四步裡接在 `get_current_principal` 之後的部分，依序判斷、任一步不通過就停：任務範圍的操作先讀生效中的任務角色（沒有、或作用角色不是他的 → `404`），再判斷鍵在白名單且已啟用、層級相符、矩陣版本列在、每個生效角色的格都在且至少一個為開（否則 `403`），最後依序跑附加條件。生效角色是系統角色、任務角色的聯集，或指定作用角色時只有它。任務識別碼與作用角色只從端點宣告的路徑參數取，無法轉換時回 `404`；`app.state` 缺矩陣提供者、任務範圍的操作缺成員身分讀取者，或宣告的路徑參數不存在，都丟 `RuntimeError`。矩陣與任務成員身分經 Protocol 取得，由持有資料的模組實作、`app.main` 組裝，`core` 不 import 模組；不快取，每次都重讀 | `require_permission`（依賴工廠，參數 `task_id_param`、`acting_role_param`、`conditions`）、`Authorizer`（`authorize`、`check_conditions`）、`PermissionMatrixProvider`、`TaskMembershipReader`、`AccessCondition`（三者為 Protocol）、`ConditionKind`（七種，含預留的 `acting_role`）、`GroundTruthBarrier`、`AccessContext`、`AccessGrant`（含 `acting_role` 與 `matrix_version`）、`MatrixLookup`、`PermissionDeniedError` |
@@ -1647,7 +1648,7 @@ backend/
 | 請求與時間 | `request_id` 取目前請求的 correlation id，worker 裡為 `null`；`occurred_at` 取建構時注入的 `Clock`（預設 `utc_now`） |
 | 只新增 | model 只被 insert；兩層資料庫都以觸發器拒絕 `DELETE` 與沿用既有 `id` 的新增（PostgreSQL 另拒絕 `TRUNCATE`，SQLite 另拒絕非正數的 `id`），`UPDATE` 只放行「清除個資」那一種：舊列的 `pii_values` 不為 `null`、新列為 `null`，其餘十欄都不變（`payload_summary` 以文字逐字比較）；其他更新一律拒絕。違反時 driver 丟完整性錯誤，SQLAlchemy 包成 `IntegrityError` |
 | 錯誤 | `AuditEntryError`（繼承 `ValueError`）一律是呼叫端的程式錯誤，不是使用者能修正的拒絕：依寫入規則的順序，`reason` 為 `unregistered_action`、`target_mismatch`、`invalid_actor`、`task_scope`、`kind_mismatch`、`unknown_field`、`invalid_value`、`payload_too_large` 之一，丟出時還沒有 `add` 任何東西。它不繼承 `AppError`，呼叫端不得接住後轉成 4xx，讓它往外拋，由 `get_db` rollback、`UnhandledExceptionMiddleware` 回 `500 INTERNAL_ERROR`；訊息只帶代碼、動作名與欄位名，不帶任何值。使用者輸入可能超出限制時，呼叫端先在 request schema 擋成 `422` |
-| 讀取 | `core` 不提供查詢函式；要讀的模組在自己的 repository 直接查 `AuditEvent`（`core` 可被任何模組 import，不需要 `ignore_imports`），再以 `summary_view(event)` 讀摘要：每一格回 `AuditSlot(value, removed)`，有標記的格從 `pii_values` 取值，`pii_values` 已清除時 `value` 為 `null`、`removed` 為真。讀的一方不直接解析 `payload_summary` 與 `pii_values`，儲存形狀只有本檔知道 |
+| 讀取 | `core` 不提供查詢函式；要讀的模組在自己的 repository 直接查 `AuditEvent`（`core` 可被任何模組 import，不需要 `ignore_imports`），再以 `summary_view(event)` 讀摘要：每一格回 `AuditSlot(value, removed)`，有標記的格從 `pii_values` 取值，`pii_values` 已清除時 `value` 為 `null`、`removed` 為真；回傳的 `changes`、`details` 是唯讀的 mapping。標記與另存值對不起來時丟 `AuditSummaryError`（繼承 `ValueError`，伺服器故障，呼叫端不接住），`reason` 為 `malformed_summary`（摘要或標記的形狀不對、標記指到不存在的格）、`marked_cell_not_null`（標記的格在 `payload_summary` 仍有值）、`missing_value`（標記的格在 `pii_values` 找不到）、`values_without_marks`（`pii_values` 有沒被標記的格）之一，訊息只帶代碼、不帶任何值。讀的一方不直接解析 `payload_summary` 與 `pii_values`，儲存形狀只有 `audit.py` 與 `audit_summary.py` 知道 |
 | model 載入 | `alembic/env.py` 與 `tests/support/db_comments.py` 除了自動載入 `app.modules.<module>.models`，另外 import `app.core.audit`，`audit_events` 才會進 `Base.metadata` |
 
 ```mermaid
@@ -1717,20 +1718,29 @@ classDiagram
     <<core.audit 純函式>>
     +summary_view(event AuditEvent) AuditSummaryView
   }
+  class audit_summary {
+    <<core.audit_summary 純函式>>
+    +split_personal_data(summary dict, pii_fields Collection~str~) tuple~dict, dict | None~
+    +read_summary(summary dict, pii_values dict | None) AuditSummaryView
+  }
   class AuditSummaryView {
-    <<frozen dataclass>>
+    <<frozen dataclass core.audit_summary>>
     +changes Mapping~str, AuditChangeView~
     +details Mapping~str, AuditSlot~
   }
   class AuditChangeView {
-    <<frozen dataclass>>
+    <<frozen dataclass core.audit_summary>>
     +before AuditSlot
     +after AuditSlot
   }
   class AuditSlot {
-    <<frozen dataclass>>
-    +value AuditValue
+    <<frozen dataclass core.audit_summary>>
+    +value Any
     +removed bool
+  }
+  class AuditSummaryError {
+    <<ValueError core.audit_summary>>
+    +reason AuditSummaryReason
   }
   class AuditPersonalDataPurge {
     <<core.audit_retention>>
@@ -1771,8 +1781,11 @@ classDiagram
   AuditEntry --> AuditActor
   AuditRegistry --> AuditActionSpec
   AuditActionSpec --> AuditFieldSpec
+  AuditRecorder ..> audit_summary : split_personal_data
   summary_view ..> AuditEvent : 讀
-  summary_view ..> AuditSummaryView
+  summary_view ..> audit_summary : read_summary
+  audit_summary ..> AuditSummaryView
+  audit_summary ..> AuditSummaryError : raises
   AuditSummaryView --> AuditChangeView
   AuditChangeView --> AuditSlot
   AuditPersonalDataPurge --> AuditRetentionPolicy
@@ -2543,7 +2556,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-05 | 稽核紀錄的個資保留期清除：`audit_events` 加 `pii_values`，`AuditRecorder` 把標 `pii` 的非空值搬過去、原位留 `null` 並在摘要加 `pii` 標記；`core.audit` 加 `summary_view`；新增 `core/audit_retention.py`（`AuditPersonalDataPurge`、`AuditRetentionPolicy`、`clear_personal_data`、`due_personal_data`）與每日工作 `app/scheduler/tasks.py` 的 `purge_audit_personal_data`；`months_before` 從 `account` 移到 `core/clock.py`；只新增的觸發器收窄成只放行清除個資的更新；`account_change_data` 改經 `summary_view` 並回 `beforeRemoved`、`afterRemoved`（[§稽核紀錄](#稽核紀錄)、[§每日排程](#每日排程)、[§account](#account)） | §稽核紀錄「兩層資料庫都以觸發器拒絕 `UPDATE`」與「`core` 不提供讀取函式」；`months_before` 是 `account` 的模組內函式 | [#934](https://github.com/label-suite/label-suite/issues/934)；[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)、[ADR-008 的 D7](../../development/adr/008-deployment-and-operations.mdx#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列) |
+| 2026-12-05 | 稽核紀錄的個資保留期清除：`audit_events` 加 `pii_values`，`AuditRecorder` 把標 `pii` 的非空值搬過去、原位留 `null` 並在摘要加 `pii` 標記；`core.audit` 加 `summary_view`，儲存形狀與讀法放新檔 `core/audit_summary.py`、由 `core.audit` 重新匯出；新增 `core/audit_retention.py`（`AuditPersonalDataPurge`、`AuditRetentionPolicy`、`clear_personal_data`、`due_personal_data`）與每日工作 `app/scheduler/tasks.py` 的 `purge_audit_personal_data`；`months_before` 從 `account` 移到 `core/clock.py`；只新增的觸發器收窄成只放行清除個資的更新；`account_change_data` 改經 `summary_view` 並回 `beforeRemoved`、`afterRemoved`（[§稽核紀錄](#稽核紀錄)、[§每日排程](#每日排程)、[§account](#account)） | §稽核紀錄「兩層資料庫都以觸發器拒絕 `UPDATE`」與「`core` 不提供讀取函式」；`months_before` 是 `account` 的模組內函式 | [#934](https://github.com/label-suite/label-suite/issues/934)；[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)、[ADR-008 的 D7](../../development/adr/008-deployment-and-operations.mdx#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列) |
 | 2026-12-04 | 依使用者管理的實作校正 `account` 一節：列表的 query 參數由 router 逐一宣告（沒有 `UserListQuery`），`UserFilters` 在 repository；`UserAdminService` 直接回 `UpdatedUserData`；兩位系統管理員同時停用對方時，SQLite 上後到的請求等寫鎖後同樣回 `ACCOUNT_LAST_ADMIN`；重發在寄信期間 Email 被改也擋下；設定密碼信與重設信共用 `password_page_link`；Seeder 一節改成「沒有端點能建立 Seeder 管理員」（已落地並依實作校正；[§account](#account)） | 本文同日「SQLite 上後到者回 `ACCOUNT_UPDATE_CONFLICT`」 | [#728](https://github.com/label-suite/label-suite/issues/728) |
 | 2026-12-04 | `account` 加使用者管理：`router/users.py` 七個端點；`UserDirectoryService`（只讀）、`UserAdminService`（編輯、停用、啟用，改到角色或啟用狀態時先鎖全部啟用中的系統管理員列）、`UserInvitationService`（新增與重發，先以 `send_now` 當場寄、寄不出什麼都不寫，寄出或沒有寄信服務才寫）；兩個寫入的 service 以建構子注入 `clock`、每次操作只取一次 `now`（B13）；`ManagedUserRepository`、`AccountChangeRepository`；`audit_registry` 登錄六個 `user.*` 動作；OpenAPI 單數化的不規則表加 `status`；`users` 加 Seeder 保護觸發器（[§account](#account)、[§稽核紀錄](#稽核紀錄)、[§背景工作與寄信](#背景工作與寄信)） | §account「受邀者連結的產生與寄出還沒有」 | [#728](https://github.com/label-suite/label-suite/issues/728)；[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)、[D14](../../development/adr/003-backend-architecture.mdx#d14-後端業務模組的切分) |
 | 2026-12-04 | §稽核紀錄依實作校正：`AuditRegistry.get` 未登錄時回 `None`、加 `pii_fields`；`AuditRecorder` 的建構子只收 keyword；`AuditEntryError` 帶 `reason`、`action`、`field`；列舉欄位也收 `null`，長度上限套用到值裡的每個字串，值裡任何深度的鍵都套用欄位名規則；寫入的摘要是序列化後的副本 | Class 圖上 `get` 一律回 `AuditActionSpec`、`AuditEntryError` 只有 `reason` | [#757](https://github.com/label-suite/label-suite/issues/757) |

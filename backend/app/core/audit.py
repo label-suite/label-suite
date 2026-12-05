@@ -19,6 +19,12 @@ the fields whose value changed, and adds one ``AuditEvent`` to the session. It n
 flushes or commits, so the record lands with the caller's commit or not at all (B4).
 ``AuditEntryError`` is a programming error in the caller or the registry, never a
 refusal a user can fix: it is not an ``AppError`` and must not be turned into a ``4xx``.
+
+Personal data is kept apart: a value of a field registered with ``pii=True`` is written
+to ``pii_values`` and its cell in ``payload_summary`` is ``null`` and marked under
+``pii`` (``app.core.audit_summary``). Every reader of a record goes through
+``summary_view``, which puts the values back or reports the cell as removed; no code
+reads the personal cells of ``payload_summary`` directly.
 """
 
 import json
@@ -50,6 +56,15 @@ from app.core.audit_registry import (
     AuditRegistry,
     is_forbidden_field_name,
 )
+from app.core.audit_summary import (
+    AuditChangeView,
+    AuditSlot,
+    AuditSummaryError,
+    AuditSummaryReason,
+    AuditSummaryView,
+    read_summary,
+    split_personal_data,
+)
 from app.core.clock import Clock, utc_now
 from app.core.db import Base, UtcDateTime
 from app.core.envelope import current_correlation_id
@@ -60,12 +75,18 @@ __all__ = [
     "MAX_TARGET_ID_LENGTH",
     "SYSTEM_ACTOR_ROLE",
     "AuditActor",
+    "AuditChangeView",
     "AuditEntry",
     "AuditEntryError",
     "AuditEntryReason",
     "AuditEvent",
     "AuditRecorder",
+    "AuditSlot",
+    "AuditSummaryError",
+    "AuditSummaryReason",
+    "AuditSummaryView",
     "AuditValue",
+    "summary_view",
 ]
 
 SYSTEM_ACTOR_ROLE = "system"
@@ -296,9 +317,10 @@ class AuditRecorder:
     def record(self, session: AsyncSession | Session, entry: AuditEntry) -> AuditEvent | None:
         """Add one audit record for ``entry`` to the caller's ``session``.
 
-        Synchronous and free of I/O: it checks the entry, builds the summary and calls
-        ``session.add``; the caller flushes and commits with its own business change, and
-        a failed commit rolls both back. ``request_id`` is read from the current request's
+        Synchronous and free of I/O: it checks the entry, builds the summary, moves the
+        non-null values of ``pii`` fields to ``pii_values`` and calls ``session.add``;
+        the caller flushes and commits with its own business change, and a failed commit
+        rolls both back. ``request_id`` is read from the current request's
         correlation ID at this moment (``None`` outside a request). The caller must lock
         the row or compare a version first, or two concurrent calls may both record.
 
@@ -321,6 +343,8 @@ class AuditRecorder:
         summary = self._summary(spec, entry)
         if summary is None:
             return None
+        pii_fields = [field_spec.name for field_spec in spec.fields if field_spec.pii]
+        summary, pii_values = split_personal_data(summary, pii_fields)
         event = AuditEvent(
             actor_user_id=entry.actor.user_id,
             actor_role=entry.actor.role,
@@ -329,6 +353,7 @@ class AuditRecorder:
             target_type=entry.target_type,
             target_id=entry.target_id,
             payload_summary=summary,
+            pii_values=pii_values,
             request_id=current_correlation_id(),
             occurred_at=self._clock(),
         )
@@ -366,7 +391,10 @@ class AuditRecorder:
 
     @staticmethod
     def _summary(spec: AuditActionSpec, entry: AuditEntry) -> dict[str, Any] | None:
-        """Return the checked summary as a fresh copy, or ``None`` when nothing changed."""
+        """Return the checked summary as a fresh copy, or ``None`` when nothing changed.
+
+        The size limit applies to the whole summary, personal values included.
+        """
         changes: dict[str, AuditValue] = {}
         for field_spec in spec.fields:
             old, new = entry.before.get(field_spec.name), entry.after.get(field_spec.name)
@@ -379,3 +407,22 @@ class AuditRecorder:
             raise AuditEntryError("payload_too_large", entry.action)
         summary: dict[str, Any] = json.loads(text)
         return summary
+
+
+def summary_view(event: AuditEvent) -> AuditSummaryView:
+    """Return ``event``'s summary with each cell's value and whether it was removed.
+
+    The only way to read a record's summary. Pure: it reads the two loaded JSON columns,
+    so it works on a detached ``AuditEvent`` too, and touches no session.
+
+    Args:
+        event: The record.
+
+    Returns:
+        The view; see ``app.core.audit_summary.read_summary``.
+
+    Raises:
+        AuditSummaryError: The ``pii`` marks and ``pii_values`` do not fit together, a
+            server fault the caller lets propagate.
+    """
+    return read_summary(event.payload_summary, event.pii_values)

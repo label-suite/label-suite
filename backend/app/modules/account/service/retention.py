@@ -6,7 +6,6 @@ at or before the cutoff" is three column-against-value comparisons and needs no 
 arithmetic in SQL. The cutoff is now minus 13 calendar months (``months_before``).
 """
 
-import calendar
 import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -15,7 +14,7 @@ from typing import Protocol
 
 from sqlalchemy.orm import Session
 
-from app.core.clock import Clock, utc_now
+from app.core.clock import Clock, months_before, utc_now
 from app.modules.account.repository.retention import RetentionRepository
 from app.modules.account.service.password_reset import PasswordResetPolicy
 from app.modules.account.service.registration import RegistrationPolicy
@@ -29,21 +28,7 @@ __all__ = [
     "SessionCutoffs",
     "SessionReferenceChecker",
     "TokenCutoffs",
-    "months_before",
 ]
-
-
-def months_before(moment: datetime, months: int) -> datetime:
-    """Return ``moment`` moved back ``months`` calendar months, time of day kept.
-
-    When the target month has no such day (31 March back to February), the last day of
-    the target month is used.
-    """
-    index = moment.year * 12 + (moment.month - 1) - months
-    year, month = divmod(index, 12)
-    month += 1
-    day = min(moment.day, calendar.monthrange(year, month)[1])
-    return moment.replace(year=year, month=month, day=day)
 
 
 @dataclass(frozen=True)
