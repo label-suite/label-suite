@@ -751,7 +751,7 @@
      "name": "pii_values",
      "type": "json",
      "required": "nullable",
-     "note": "個資原值；部分索引 (occurred_at, id) WHERE pii_values IS NOT NULL（待清除的紀錄）；整列只有這一欄可以改，而且只能從有值改成空值。來源：06-02 第 4 條：個資（目前是姓名與 Email）自寫下起保留 13 個月，每天清除一次；形狀同 payload_summary，只含標 pii 的非空值；沒有個資的紀錄為空；清除後為空、payload_summary 的 pii 標記留著，讀的一方據此顯示「已清除」"
+     "note": "個資原值；已落地於 Alembic revision ca7b3831f63d；部分索引 ix_audit_events_pii_pending (occurred_at, id) WHERE pii_values IS NOT NULL（待清除的紀錄）；整列只有這一欄可以改，而且只能從有值改成空值。來源：06-02 第 4 條：個資（目前是姓名與 Email）自寫下起保留 13 個月，每天清除一次；形狀同 payload_summary，只含標 pii 的非空值；沒有個資的紀錄為空；清除後為空、payload_summary 的 pii 標記留著，讀的一方據此顯示「已清除」"
     },
     {
      "name": "request_id",
@@ -766,7 +766,7 @@
      "note": "伺服器端發生時間；索引。來源：UTC"
     }
    ],
-   "description": "**已落地**：Alembic revision `bf7c320e6b58`\n\n一張共用的稽核表，不按模組拆；只能追加、整列不得刪；只放行把 `pii_values` 從有值改成空值的更新，兩層資料庫都以觸發器拒絕 `DELETE`、其他任何 `UPDATE` 與沿用既有 `id` 的新增。[06-02](/notes/specs/06-admin/02-role-settings#資料欄位) 的「稽核紀錄」落在這裡。\n\n**這張表與 `annotation_history_event` 是兩套政策，不可合併**：前者紀錄一直保留、其中的個資 13 個月後清除，後者**永不刪除**（[04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位)）。差異仍未決，見[盤點總帳 D3](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)。\n\n**規格來源**：[06-02](/notes/specs/06-admin/02-role-settings#資料欄位)"
+   "description": "**已落地**：Alembic revision `bf7c320e6b58`\n\n一張共用的稽核表，不按模組拆；只能追加、整列不得刪；只放行把 `pii_values` 從有值改成空值的更新，兩層資料庫都以觸發器拒絕 `DELETE`、其他任何 `UPDATE` 與沿用既有 `id` 的新增。`pii_values` 與部分索引 `ix_audit_events_pii_pending` 已落地於 Alembic revision `ca7b3831f63d`，放行條件在更新觸發器 `audit_events_guard_update`；之後在本表加欄必須同時更新它的放行條件。[06-02](/notes/specs/06-admin/02-role-settings#資料欄位) 的「稽核紀錄」落在這裡。\n\n**這張表與 `annotation_history_event` 是兩套政策，不可合併**：前者紀錄一直保留、其中的個資 13 個月後清除，後者**永不刪除**（[04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位)）。差異仍未決，見[盤點總帳 D3](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)。\n\n**規格來源**：[06-02](/notes/specs/06-admin/02-role-settings#資料欄位)"
   },
   {
    "name": "admin_role_permission",
