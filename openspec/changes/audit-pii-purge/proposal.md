@@ -58,4 +58,4 @@
 - **前端**：`frontend/src/features/admin/audit-log/audit-log-entry-list.tsx`（`ChangeLines` 改組字方式、新增內部元件 `ClearedValue`）、i18n key `audit.removed`、`frontend/src/test/user-fixtures.ts`、`audit-log-sheet.test.tsx`；沒有新路由與共用元件
 - **文件**：`docs/development/rules/security-agent-rules.mdx` S9、`backend-agent-rules.mdx` B8、`docs/development/adr/008-deployment-and-operations.mdx` D6／D7、`docs/development/architecture.mdx` §稽核與可追溯、`docs/diagrams/architecture/` 的 `data-table-dictionary.mdx`、`database-schema.er.json`、`backend-modules.mdx`、`endpoint-authorization.mdx`；`error-codes.mdx`、`frontend-routes.mdx` 不變
 - **營運**：排程啟動 log 的 `jobs=` 多一個 `purge_audit_personal_data`；排程停機超過一天時，部署者以 `run_daily_jobs --job purge_audit_personal_data` 立即補跑（system-design T3）
-- **相依**：無新套件。`pytest-xdist`（#938）已合併歸檔，system-design T4 不再適用
+- **相依**：無新套件。`pytest-xdist`（#938）已合併（PR #939），change 目錄尚未歸檔；它改 B7、本次改 B8，段落不同，system-design T4 的合併順序顧慮不再適用

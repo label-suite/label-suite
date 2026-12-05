@@ -46,11 +46,12 @@ AuditLogSheet                 sheet.md：沿用 frontend/src/components/ui/sheet
 
 重點：
 
-1. 「已清除」只出現在 **API 標示為已清除的值的位置**。判斷依據是 API 的「已清除」標示，**不是 `null`**：現況 `before === null` 代表「當時沒有舊值」（走 `audit.value` 單值行，AL-13、AL-14），清除後的值不能被讀成這個 `null`，也不能被當成空字串。欄位名稱與資料形狀交給 `api-contract.md`，UI 只依「一個值被 API 標示為已清除」處理。
+1. 「已清除」只出現在 **`beforeRemoved` 或 `afterRemoved` 為 `true` 的那一側**。已清除的值在回應裡是 `null` 加上對應旗標 `true`，所以判斷必須先看旗標、再看 `null`：旗標為 `false` 且 `before === null` 才是「當時沒有舊值」（走 `audit.value` 單值行，AL-13、AL-14）；旗標為 `true` 的 `null` 是已清除，不能被讀成沒有舊值，也不能當成空字串。「改前已清除、改後有值」要走 `audit.change` 的雙值行，不可因 `before === null` 退成單值行。
 2. 整行仍保留欄位名（「姓名」「電子郵件」）與箭頭，只換掉值。**不整行隱藏、不整筆折疊**（`06-01-S62`：時間、操作類型、操作者照舊）。
 3. 只有 `name`、`email` 兩個欄位的值會被標示為已清除（06-01 §異動紀錄、Q13）。`role`、`status` 的值與其他四種異動、操作者名稱不受影響（`06-01-S63`）；UI 不為它們寫任何清除分支，也不因動作類型猜測某個值「應該」被清除。
 4. 兩種清除原因（保留期滿、帳號刪除）顯示**同一個詞**，UI 不拿到、也不顯示原因（Q13）。
-5. 「已清除」是文字，不是遮蔽，也不是錯誤：不加圖示、不加警示色、不加 tooltip、不換成「—」或空白。
+5. **所有值一律以 React child 傳入 `Trans`**：前端 i18n 設為 `escapeValue: false`，所以每個值（真實的姓名、Email、角色、狀態，以及「已清除」）都經 `Trans` 的 `components` 以元素放進模板，**絕不**經 `values` 插值。這樣名稱像 `<strong>x</strong>` 會以字面文字顯示，不會被當成標記。`field` 同理沿用同一做法或由 i18n 取得的固定字串。
+6. 「已清除」是文字，不是遮蔽，也不是錯誤：不加圖示、不加警示色、不加 tooltip、不換成「—」或空白。
 
 ## 資料來源
 
@@ -58,7 +59,7 @@ AuditLogSheet                 sheet.md：沿用 frontend/src/components/ui/sheet
 | :---------------------------------------------------- | :---------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
 | 異動紀錄面板（`AuditLogSheet` → `AuditLogEntryList`） | `listAccountChanges`（既有；`useListAccountChanges`，固定 `limit=100`、`offset=0`，只在面板開著時讀） | 不變。清除由後端排程完成，前端沒有觸發清除的操作，也就沒有要新增的 mutation 或 invalidate。使用者重新開啟面板時以既有的重新取得時機看到最新結果 |
 
-- 已清除的值如何在回應裡表示，由 `api-contract.md`（`sd` 並行設計中）決定；**待對齊**：確認該表示能讓前端區分「已清除」「本來就沒有舊值」與「有值」三者，並讓生成的型別（`AccountChangeFieldData`）反映它。對齊之後只改 `changeLine` 的判斷來源，本文的呈現規則不變。
+- 已清除的值表示法已由 `api-contract.md` 定案：`AccountChangeFieldData` 新增必填布林 `beforeRemoved`、`afterRemoved`，已清除的值為 `null` 且對應旗標為 `true`。前端依旗標區分「已清除」（旗標 `true`）、「本來就沒有舊值」（旗標 `false` 且值 `null`）與「有值」，型別由重新生成的 `label-suite.schemas` 提供，MSW mock 同步帶這兩個旗標。
 - 前端不依時間或帳號狀態自行推算「是否該清除」，只照 API 的標示顯示。
 
 ## 狀態管理
@@ -125,6 +126,6 @@ AuditLogSheet                 sheet.md：沿用 frontend/src/components/ui/sheet
 
 ## 待決問題
 
-1. **API 表示法待對齊**：已清除值在 `listAccountChanges` 回應裡的形式由 `sd` 在 `api-contract.md` 決定。UI 的要求只有一條：必須能與「本來就沒有舊值」（`before` 為空）區分，且能逐值標示（一個欄位的改前與改後可以一邊已清除、一邊有值）。
+1. ~~API 表示法~~：已結案，`beforeRemoved`／`afterRemoved`（見 §資料來源）。
 2. **對比量測**：`--color-ink-muted` 在 `bg-surface-subtle` 上的實際對比，實作時量測確認（見 token 表）；不足時回報，不自創 token。
 3. prototype 沒有「已清除」畫面，已由 Ready gate 的核可落差決議涵蓋；是否在下次重跑 `design-handoff` 時補一個視圖，是維護者的決定，本次不改 `design/prototype/`。

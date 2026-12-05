@@ -47,11 +47,11 @@
 
 ### D4 分批、冪等、由舊到新、預算用完隔天接續
 
-照 system-design D4：每批 500、預算 240 秒、每批一筆交易、部分索引 `ix_audit_events_pii_pending` 同時是續跑位置。`_in_batches` 不抽成共用，`AuditPersonalDataPurge` 沿用同一個寫法（system-design §先搜尋再新增）。spec 對應：`audit-log`「每天清除一次，最多晚一天」。測試以建構子注入小的 `batch_size` 與會前進的假時鐘，重現「預算在第 2 批後用完」與「第 2 批失敗」，不等真實時間（testing-agent-rules T5）。
+照 system-design D4：每批 500、預算 240 秒、每批一筆交易、部分索引 `ix_audit_events_pii_pending` 同時是續跑位置。`_in_batches` 不抽成共用，`AuditPersonalDataPurge` 沿用同一個寫法（system-design §先搜尋再新增）。spec 對應：`audit-log`「每天清除一次，最多晚一天」。測試以建構子注入小的 `batch_size` 與會前進的假時鐘重現「預算在第 2 批後用完」，不等真實時間（testing-agent-rules T5）；「第 2 批失敗」不 patch 任何 `app` 物件（T4），改在測試資料庫建一個暫時觸發器，對第 2 批裡指定 `id` 的更新丟錯（SQLite `RAISE(ABORT, …)`、PostgreSQL `plpgsql` 函式），測試結束時拆掉。
 
 ### D5 13 個月沿用 `months_before`，移到 `app/core/clock.py`
 
-照 system-design D5。`account` 的 `RetentionPolicy` 改 import，`__all__` 拿掉 `months_before`，三個引用它的測試檔（`backend/tests/unit/account/test_retention_policy.py`、`backend/tests/integration/account/test_account_retention.py`、`backend/tests/integration/account/test_account_retention_tasks.py`）改從 `app.core.clock` import；`account-retention` 的行為與 Scenario 不變。`months_before` 自己的單元測試搬進 `backend/tests/unit/test_clock.py`，含月底取最後一天（2027-03-31 → 2026-02-28）與閏年。
+照 system-design D5。`account` 的 `RetentionPolicy` 改 import，`__all__` 拿掉 `months_before`，兩個 import 它的測試檔（`backend/tests/unit/account/test_retention_policy.py`、`backend/tests/integration/account/test_account_retention_tasks.py`）改從 `app.core.clock` import；`backend/tests/integration/account/test_account_retention.py` 不 import 它，不改；`account-retention` 的行為與 Scenario 不變。`months_before` 自己的單元測試搬進 `backend/tests/unit/test_clock.py`，含月底取最後一天（2027-03-31 → 2026-02-28）與閏年。
 
 - 替代方案：在 `core` 另寫一份——兩套 13 個月可能分岔，違反 spec「13 個月的算法 MUST 與登入狀態紀錄的 13 個月相同」，拒絕
 
@@ -61,7 +61,15 @@
 
 ### D7 資料庫版本：加欄、搬既有紀錄、換觸發器，同一個 revision
 
-照 system-design D8 與 §資料模型異動：`down_revision = "5621efad6f67"`；順序是拆舊更新觸發器 → `op.add_column`（不用 batch 模式）→ 逐批搬 `user.created`、`user.updated` 的 `name`、`email` → 建部分索引 → 建新觸發器。搬移範圍以常數寫在 migration 裡並註明是登錄快照（B5 第 (3) 種例外）。合併前以 `git log -- backend/app/core/audit_registry.py` 核對登錄仍只有六種 `user.*` 動作（system-design T5）。spec 對應：`audit-log`「既有紀錄升級後同樣受保留期管理」。
+照 system-design D8 與 §資料模型異動：`down_revision = "5621efad6f67"`；順序是拆舊更新觸發器 → `op.add_column`（不用 batch 模式）→ 逐批搬 `user.created`、`user.updated` 的 `name`、`email` → 建部分索引 → 建新觸發器。搬移範圍以常數寫在 migration 裡並註明是登錄快照（B5 第 (3) 種例外）。
+
+**每一步都可重跑**：PostgreSQL 的 DDL 在交易內，失敗整個 revision 回復；SQLite（pysqlite）的 DDL 會提早 commit，中途失敗時前面的步驟已生效，所以每一步都寫成冪等：`DROP TRIGGER IF EXISTS`、`add_column` 前以 inspector 確認欄位不存在、`CREATE INDEX IF NOT EXISTS`／`CREATE TRIGGER IF NOT EXISTS`、搬移跳過已有 `pii` 標記的列。docstring 寫明「SQLite 的 DDL 會提早 commit，中途失敗後重跑同一個 revision 即可接續」。
+
+**欄位說明**：model 的表說明與 `payload_summary` 欄說明改成新規則（個資另存、唯一放行的更新），`pii_values` 帶自己的說明；migration 只在 PostgreSQL 以 `op.alter_column(..., comment=)`／`op.create_table_comment` 改說明（SQLite 不存說明），downgrade 還原舊字面。既有的 `test_db_comments*` 會比對兩者。
+
+**之後加欄的人要同步觸發器**：放行條件逐欄列出其他十欄，之後任何 migration 在 `audit_events` 加欄都必須同時更新 `audit_events_guard_update`，否則新欄可被清除那句更新順手改掉。這一句寫進 migration docstring 與資料表字典 §`audit_events`。
+
+合併前以 `git log -- backend/app/core/audit_registry.py` 核對登錄仍只有六種 `user.*` 動作（system-design T5）。spec 對應：`audit-log`「既有紀錄升級後同樣受保留期管理」。
 
 ### D8 API 只加兩個必有布林欄，契約與型別同一個 commit 重產
 
@@ -69,7 +77,7 @@
 
 ### D9 前端依旗標顯示，以具名插槽保留 i18n 語序
 
-照 ui-design.md §元件樹、§渲染規則、§i18n key：`ChangeLines` 改以 react-i18next 的 `Trans` 具名插槽放入節點，同一條 `audit.change`／`audit.value` 模板決定語序；被清除的位置放同檔內部元件 `ClearedValue`（不匯出、不放 `components/`），文字取新 key `audit.removed`（zh-TW「已清除」、en「Removed」），樣式 `text-muted-foreground`。判斷只看 `beforeRemoved`／`afterRemoved`；只有旗標為假且 `before === null` 才走 `audit.value` 單值行。不新增 Badge 變體、共用元件、路由，`frontend-routes.mdx` 不改。
+照 ui-design.md §元件樹、§渲染規則、§i18n key：`ChangeLines` 改以 react-i18next 的 `Trans` 具名插槽放入節點，同一條 `audit.change`／`audit.value` 模板決定語序。前端 i18n 設定是 `interpolation: { escapeValue: false }`（`frontend/src/lib/i18n/index.ts`），所以**每一個值的位置（有值或已清除）都以 React 子節點經 `Trans` 的 `components` 放入，不得經 `values` 插值**：值由 React 當文字節點輸出，名字裡的 `<strong>x</strong>` 會照字面顯示，不會變成標記（Hard Rule 9）；被清除的位置放同檔內部元件 `ClearedValue`（不匯出、不放 `components/`），文字取新 key `audit.removed`（zh-TW「已清除」、en「Removed」），樣式 `text-muted-foreground`。判斷只看 `beforeRemoved`／`afterRemoved`；只有旗標為假且 `before === null` 才走 `audit.value` 單值行。不新增 Badge 變體、共用元件、路由，`frontend-routes.mdx` 不改。
 
 - 替代方案：把「已清除」字串直接塞進 `changeLine()` 回傳的字串——無法只對那個值上次要文字色，拒絕
 - 替代方案：依 `null` 加動作類型推算——會把「新增」紀錄的 `before` 誤標為已清除，違反 06-01 逐值標示，拒絕
@@ -78,19 +86,20 @@
 
 依 testing-agent-rules T1，共用基礎建設的測試放各層根目錄，`account` 的放 `account/`。完整驗證某個規格 Scenario 的測試，標題前置 `[06-02-S68]`～`[06-02-S72]`、`[06-01-S62]`、`[06-01-S63]`：
 
-| 層                  | 檔案                                                                                | 覆蓋                                                                                           |
-| :------------------ | :---------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------- |
-| unit                | `backend/tests/unit/test_clock.py`                                                  | `months_before`（D5）                                                                          |
-| unit                | `backend/tests/unit/test_audit_recorder.py`                                         | 寫入時分開存個資（三種格）                                                                     |
-| unit                | `backend/tests/unit/test_audit_summary_view.py`（新）                               | `summary_view` 對有值、本來沒有值、已清除三種格；標記對不起來丟 `AuditSummaryError`            |
-| unit                | `backend/tests/unit/test_audit_retention_policy.py`（新）                           | `AuditRetentionPolicy` 的界線與建構驗證；`due_personal_data`、`clear_personal_data` 的參數驗證 |
-| unit                | `backend/tests/unit/test_scheduler_jobs.py`、`test_worker_assembly.py`              | `purge_audit_personal_data` 已登記                                                             |
-| integration（兩層） | `backend/tests/integration/test_audit_events_pii_guard.py`（新）                    | D2 觸發器的放行與五種拒絕、`[06-02-S72]`                                                       |
-| integration（兩層） | `backend/tests/integration/test_audit_retention.py`（新）                           | `[06-02-S68]`～`[06-02-S71]`、接續、冪等、批次失敗、log 不含個資                               |
-| integration（兩層） | `backend/tests/integration/test_audit_retention_volume.py`（新）                    | 10,000 筆到期紀錄一次 `run()` 做完（system-design T2）                                         |
-| integration（兩層） | `backend/tests/integration/test_audit_pii_migration.py`（新）、`test_migrations.py` | D7 搬移、`upgrade → downgrade → upgrade` 與唯一 head                                           |
-| integration（兩層） | `backend/tests/integration/account/test_account_changes.py`                         | `[06-01-S62]`、`[06-01-S63]` 的 API 半段、五鍵集合、`401`／`403`／`404`／`422`                 |
-| 前端 integration    | `frontend/src/features/admin/audit-log/audit-log-sheet.test.tsx`                    | `[06-01-S62]`、`[06-01-S63]` 的畫面半段、英文 `Removed`、新增紀錄單值行                        |
+| 層                  | 檔案                                                                                            | 覆蓋                                                                                                                                      |
+| :------------------ | :---------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------- |
+| unit                | `backend/tests/unit/test_clock.py`                                                              | `months_before`（D5）                                                                                                                     |
+| unit                | `backend/tests/unit/test_audit_recorder.py`                                                     | 寫入時分開存個資（三種格）                                                                                                                |
+| unit                | `backend/tests/unit/test_audit_summary_view.py`（新）                                           | `summary_view` 對有值、本來沒有值、已清除三種格；標記對不起來丟 `AuditSummaryError`                                                       |
+| unit                | `backend/tests/unit/test_audit_retention_policy.py`（新）                                       | `AuditRetentionPolicy` 的界線與建構驗證；`due_personal_data`、`clear_personal_data` 的參數驗證                                            |
+| unit                | `backend/tests/unit/test_worker_assembly.py`、`test_run_daily_jobs.py`                          | `DAILY_JOBS` 含 `purge_audit_personal_data`；`DAILY_NAMES` 加它                                                                           |
+| integration（兩層） | `backend/tests/integration/test_audit_events_pii_guard.py`（新）、`test_audit_events_schema.py` | D2 觸發器的放行與拒絕（其他十欄逐欄參數化，可空的 `task_id`、`request_id` 另測空值↔有值）；既有觸發器名、索引集合與重新插入語句隨新欄更新 |
+| integration（兩層） | `backend/tests/integration/test_audit_retention.py`（新）                                       | `[06-02-S68]`～`[06-02-S72]`、接續、冪等、批次失敗、log 不含個資                                                                          |
+| integration（兩層） | `backend/tests/integration/test_audit_retention_volume.py`（新）                                | 10,000 筆到期紀錄一次 `run()` 做完（system-design T2）                                                                                    |
+| integration（兩層） | `backend/tests/integration/test_audit_pii_migration.py`（新）、`test_migrations.py`             | D7 搬移、`upgrade → downgrade → upgrade` 與唯一 head                                                                                      |
+| integration（兩層） | `backend/tests/integration/account/test_user_create.py`、`test_user_update.py`                  | 既有稽核列斷言改成新形狀（個資格為 `null` 加 `pii` 標記、原值在 `pii_values`）                                                            |
+| integration（兩層） | `backend/tests/integration/account/test_account_changes.py`                                     | `[06-01-S62]`、`[06-01-S63]` 的 API 半段、五鍵集合、`401`／`403`／`404`／`422`                                                            |
+| 前端 integration    | `frontend/src/features/admin/audit-log/audit-log-sheet.test.tsx`                                | `[06-01-S62]`、`[06-01-S63]` 的畫面半段、英文 `Removed`、新增紀錄單值行                                                                   |
 
 `[06-01-S62]`、`[06-01-S63]` 由後端與前端兩個測試各帶同一個標記；`pnpm check:scenarios --page 06-01,06-02` 回報重複標註時，在 `scenario-ledger.json` 加該 ID 的 `owner` 項目並寫明兩層各驗什麼（照既有 06-01-S50 等項目的寫法）。觸發器、搬移、清除與讀取的測試在 SQLite 與 PostgreSQL 各跑一輪，PostgreSQL 0 skipped（backend-agent-rules B7）。
 
@@ -113,6 +122,8 @@ system-design T2 要求兩層各量一次。寫成 `test_audit_retention_volume.
 - [合併前另有 change 登錄新的個資動作，migration 的搬移常數漏掉它們] → 合併前核對 `audit_registry.py` 的歷史（D7）；有新增就把它們加進常數並補測試
 - [清除量超過一次預算，或排程停機超過一天，06-02「最多晚一天」守不住] → 由舊到新、隔天接續（D4）；10,000 筆常駐測試守吞吐（D11）；停機時部署者以 `docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs --job purge_audit_personal_data` 立即補跑，寫進 `acceptance.md` 的人工驗收步驟（system-design T3）
 - [舊前端讀新回應時把已清除當成本來沒有值] → 前端與後端同一張 PR 交付；`api:sync` 讓型別缺旗標時編譯失敗
+- [SQLite migration 中途失敗留下半套結構] → 每一步冪等、重跑接續（D7）
+- [之後有人在 `audit_events` 加欄卻沒更新放行條件] → migration docstring 與資料表字典寫明加欄必須同步觸發器（D7）
 - [`summary_view` 遇到標記與另存值對不起來] → 丟 `AuditSummaryError`，回通用 `500 INTERNAL_ERROR`、訊息不帶值（api-contract §錯誤）；不吞掉、不當成已清除
 - [PostgreSQL `json` 與 SQLite TEXT 對 `payload_summary` 的逐字比較] → 兩層各有拒絕「改 `payload_summary`」的測試（D10），任何一層放行都會失敗
 - [降級時已清除的值無法復原] → 這是清除的本意；migration docstring 寫明，正式環境不 downgrade 越過本 revision
@@ -120,7 +131,7 @@ system-design T2 要求兩層各量一次。寫成 `test_audit_retention_volume.
 
 ## Migration Plan
 
-1. 部署新版本，`alembic upgrade head` 執行本 revision：拆舊更新觸發器、加 `pii_values`、搬既有 `user.created`／`user.updated` 的個資值、建部分索引、建新觸發器。已有 `pii` 標記的列跳過，中途失敗可重跑
+1. 部署新版本，`alembic upgrade head` 執行本 revision：拆舊更新觸發器、加 `pii_values`、搬既有 `user.created`／`user.updated` 的個資值、建部分索引、建新觸發器。已有 `pii` 標記的列跳過；PostgreSQL 中途失敗整個 revision 回復，SQLite 中途失敗時已完成的步驟留著，重跑同一個 revision 由冪等的各步接續（D7）
 2. 新版應用程式寫入時就分開存個資；`scheduler` 容器啟動 log 的 `jobs=` 多 `purge_audit_personal_data`
 3. 第一批到期最早在 2028-01（`audit_events` 於 2026-12-04 上線），上線當下不會有積壓
 4. 回滾：`alembic downgrade 5621efad6f67` 拆新觸發器、把 `pii_values` 有值的格搬回 `payload_summary`、拿掉 `pii` 標記、拆索引與欄、重建原本的「拒絕所有 UPDATE」觸發器；升級前已存在的內容還原為相同 JSON。唯一無法還原的是升級後已被清除的值，降級後那些格是 `null`。應用程式需同時回到前一版，否則讀路徑會找不到 `pii_values`

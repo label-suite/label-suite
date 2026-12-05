@@ -15,7 +15,7 @@
 - **AND** 該列 `payload_summary` 裡不含 `a@example.com` 與 `b@example.com`，兩個值只在 `pii_values` 裡；`status` 的兩個值留在 `payload_summary`
 - **AND** 依這個動作查詢個資欄位時，結果恰好是 `email`
 
-#### Scenario: 本來沒有值的個資格不標為個資
+#### Scenario: 本來沒有值的那一格不標為個資
 
 - **WHEN** 一個動作登錄 `name` 欄位並標為個資，呼叫端交付改前沒有 `name`、改後為 `Amy` 的變更並確認，再讀回該紀錄
 - **THEN** 讀回的 `name` 改前為空且不是已清除，改後為 `Amy` 且不是已清除
@@ -145,7 +145,7 @@
 
 ### Requirement: 清除登記為每日工作且不經 API
 
-個資的清除 SHALL 登記為每日工作，由每日觸發或部署者的立即觸發指令執行；任何角色 MUST NOT 經由 API 觸發、延後、撤銷或查詢它。它的執行紀錄 SHALL 只含工作名稱、清除筆數、批次數與是否做完，MUST NOT 含任何紀錄識別碼、帳號識別碼、姓名或 Email。
+個資的清除 SHALL 登記為每日工作，由每日觸發或部署者的立即觸發指令執行；任何角色 MUST NOT 經由 API 觸發、延後、撤銷或查詢它。它的執行結果紀錄 SHALL 只含固定的類別標示 `auditRetention=personal_data`、清除筆數、批次數與是否做完，MUST NOT 含任何紀錄識別碼、帳號識別碼、姓名或 Email。
 
 來源：規格 06-02 §稽核事件與保存期限 第 4 條第 1 子項；PRD §權限矩陣「06 使用者管理」「06 角色設定」；ADR-008 D11；backend-agent-rules B9；既有 capability `daily-scheduler`「功能登記每日工作不必改排程核心」「以指令立即觸發每日工作」。
 
@@ -162,7 +162,7 @@
 #### Scenario: 清除的執行紀錄不含個資
 
 - **WHEN** 有 2 筆到期、Email 為 `amy@example.com` 的紀錄，以每日工作執行清除並正常跑完
-- **THEN** 這支清除寫出一行紀錄，含工作名稱、清除筆數 2、批次數與已做完
+- **THEN** 這支清除寫出一行結果紀錄，恰為 `auditRetention=personal_data cleared=2 batches=1 complete=true`
 - **AND** 紀錄不含 `amy@example.com`、任何紀錄的 `id` 或帳號識別碼
 
 ### Requirement: 既有紀錄升級後同樣受保留期管理

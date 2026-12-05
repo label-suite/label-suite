@@ -107,6 +107,8 @@
 
 兩層違反時都被 SQLAlchemy 包成 `IntegrityError`。觸發器**不檢查時間**：13 個月由每日工作決定，日後帳號刪除要能當下清除，資料庫層只保證「清除只換掉個資」。觸發器是 B5 第 (2) 種例外的原始 DDL，寫法比照 `bf7c320e6b58`。
 
+**SQLite 的 DDL 會自動 commit**：migration 中途失敗時，已執行的 DDL 不會跟著 rollback，所以每一步都必須可重跑——拆觸發器用 `DROP TRIGGER IF EXISTS`（PostgreSQL 另用 `DROP FUNCTION IF EXISTS`），建觸發器用 `CREATE TRIGGER IF NOT EXISTS`（PostgreSQL 用 `CREATE OR REPLACE FUNCTION`，觸發器先 `DROP TRIGGER IF EXISTS` 再建），部分索引用 `if_not_exists`／`if_exists`；`downgrade` 同樣照這個原則寫。
+
 #### D3 只做每日工作；清除邏輯以「一組紀錄」為單位，日後帳號刪除直接重用
 
 （主 session 對 sa 待決問題 3 的決定）本次**不做**依帳號清除的入口或端點。清除寫成 `clear_personal_data(event_ids) -> Update`：輸入一組紀錄的 `id`，產生 `UPDATE audit_events SET pii_values = NULL WHERE id IN (…) AND pii_values IS NOT NULL`，不做 I/O。每日工作與日後的帳號刪除都只用它清除，差別只在「怎麼選出那一組 `id`」：每日工作用 `due_personal_data(cutoff, limit)`；帳號刪除日後自己決定「這個帳號的個資」怎麼選（sa 待決問題 3 的後半，留給那個 change），在它自己的 async 交易裡 `await session.execute(clear_personal_data(ids))`。只新增保護因此只有一條路。
@@ -133,15 +135,15 @@
 
 （主 session 對 sa 待決問題 7 的決定）本次一併改下列文件，讓上下位文件一致；規劃階段已改的標「已改」，其餘交給實作階段（`technical-writer`）：
 
-| 文件                                                                                | 節                                                      | 要改成                                                                                                                                                                                                                                                        | 狀態                       |
-| :---------------------------------------------------------------------------------- | :------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------- |
-| `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json` | §`audit_events`                                         | 加 `pii_values` 與部分索引；「不可變」「保留」改成紀錄一直保留、個資 13 個月清除、只放行清除個資的更新                                                                                                                                                        | 已改，`pnpm check:er` 通過 |
-| `docs/diagrams/architecture/backend-modules.mdx`                                    | 見 §常駐文件異動                                        | —                                                                                                                                                                                                                                                             | 已改                       |
-| `docs/diagrams/architecture/endpoint-authorization.mdx`                             | `listAccountChanges` 列                                 | 見 `api-contract.md` §常駐文件異動                                                                                                                                                                                                                            | 已改                       |
-| `docs/development/rules/security-agent-rules.mdx`                                   | S9                                                      | 禁止欄改成「刪除 `audit_events` 的列；以清除個資以外的方式更新它」；例外欄寫明唯一例外（`pii_values` 從有值改成空值、其餘欄不變，只經 `core.audit_retention.clear_personal_data`）；反例的 `UPDATE audit_events SET actor_id = NULL` 保留並說明為什麼仍是反例 | 待實作                     |
-| `docs/development/rules/backend-agent-rules.mdx`                                    | B8                                                      | 正例改成「稽核事件列永遠不刪；其中標 `pii` 的值自寫下起保留 13 個月，由每日工作清除，清除只能把 `pii_values` 改成空值」；決策紀錄加一列                                                                                                                       | 待實作                     |
-| `docs/development/adr/008-deployment-and-operations.mdx`                            | D6 決定與「變困難」第 3 條；D7 決定、匿名化細節表、後果 | D6：個資值另存、只放行清除個資的更新；D7：紀錄一直保留（「至少一個曆年」仍成立），個資 13 個月，刪除請求時這個帳號在稽核紀錄裡的個資當下清除。**D7 的標題不改**，`backend-modules.mdx` 等多處以它的錨點連過去                                                 | 待實作                     |
-| `docs/development/architecture.mdx`                                                 | §稽核與可追溯 摺疊區塊                                  | `payload_summary` 列改寫、加 `pii_values` 列；「保留至少一個日曆年，沒有自動刪除；任何封存或清除機制都要另外經過審核」改成紀錄一直保留、個資 13 個月每日清除；「另外經過審核」怎麼寫取決於 sa 待決問題 4                                                      | 待實作，一句待維護者裁定   |
+| 文件                                                                                | 節                                                      | 要改成                                                                                                                                                                                                                                                                                                           | 狀態                       |
+| :---------------------------------------------------------------------------------- | :------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------- |
+| `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json` | §`audit_events`                                         | 加 `pii_values` 與部分索引；「不可變」「保留」改成紀錄一直保留、個資 13 個月清除、只放行清除個資的更新                                                                                                                                                                                                           | 已改，`pnpm check:er` 通過 |
+| `docs/diagrams/architecture/backend-modules.mdx`                                    | 見 §常駐文件異動                                        | —                                                                                                                                                                                                                                                                                                                | 已改                       |
+| `docs/diagrams/architecture/endpoint-authorization.mdx`                             | `listAccountChanges` 列                                 | 見 `api-contract.md` §常駐文件異動                                                                                                                                                                                                                                                                               | 已改                       |
+| `docs/development/rules/security-agent-rules.mdx`                                   | S9                                                      | 禁止欄改成「刪除 `audit_events` 的列；以清除個資以外的方式更新它」；例外欄寫明唯一例外（`pii_values` 從有值改成空值、其餘欄不變，只經 `core.audit_retention.clear_personal_data`）；反例的 `UPDATE audit_events SET actor_id = NULL` 保留並說明為什麼仍是反例                                                    | 待實作                     |
+| `docs/development/rules/backend-agent-rules.mdx`                                    | B8                                                      | 正例改成「稽核事件列永遠不刪；其中標 `pii` 的值自寫下起保留 13 個月，由每日工作清除，清除只能把 `pii_values` 改成空值」；決策紀錄加一列                                                                                                                                                                          | 待實作                     |
+| `docs/development/adr/008-deployment-and-operations.mdx`                            | D6 決定與「變困難」第 3 條；D7 決定、匿名化細節表、後果 | D6：個資值另存、只放行清除個資的更新；D7：紀錄一直保留（「至少一個曆年」仍成立），個資 13 個月，刪除請求時這個帳號在稽核紀錄裡的個資當下清除。**D7 的標題不改**，`backend-modules.mdx` 等多處以它的錨點連過去                                                                                                    | 待實作                     |
+| `docs/development/architecture.mdx`                                                 | §稽核與可追溯 摺疊區塊                                  | `payload_summary` 列改寫、加 `pii_values` 列；「保留至少一個日曆年，沒有自動刪除；任何封存或清除機制都要另外經過審核」改成紀錄一直保留、個資 13 個月每日清除；「另外經過審核」改寫成：本機制的審核以 PR 上的三項證據為準（維護者裁定、`design-reviewer` 規劃審閱、Codex 程式審查；clarification Q2，2026-12-05） | 待實作                     |
 
 `data-field-inventory.mdx` 是凍結快照，不改。
 
@@ -150,7 +152,7 @@
 新 revision 在換觸發器之前把既有紀錄改成 D1 的形狀（B5 第 (3) 種例外，docstring 寫明）：
 
 - 範圍：`action` 為 `user.created`、`user.updated` 的列（這個 revision 當下登錄裡只有這兩個動作有個資欄，`name`、`email`，都在 `changes`）。migration 不 import 應用程式，這份清單以常數寫在 migration 裡，並註明它是寫 migration 當下登錄的快照
-- 做法：拆掉舊更新觸發器 → `add_column` → 逐批讀這些列、搬值、加標記、寫回（以 SQLAlchemy Core 的 `select`／`update`，不拼字串）→ 建部分索引 → 建新觸發器。已有 `pii` 標記的列跳過，所以中途失敗重跑不會重複搬
+- 做法：拆掉舊更新觸發器 → `add_column` → 逐批讀這些列、搬值、加標記、寫回（以 SQLAlchemy Core 的 `select`／`update`，不拼字串）→ 建部分索引 → 建新觸發器。已有 `pii` 標記的列跳過，所以中途失敗重跑不會重複搬。因為 SQLite 的 DDL 自動 commit（見 D2），`add_column` 前先以 inspector 檢查 `pii_values` 是否已存在、存在就略過，拆與建觸發器、索引都用 `IF EXISTS`／`IF NOT EXISTS`，整個 `upgrade` 從任何一步中斷後重跑都能完成
 - 量級：每個帳號一筆 `user.created` 加每次編輯一筆 `user.updated`；功能 2026-12-04 才上線，正式環境預期是數十到數百列，最多數千列
 - 回復：`downgrade`，見 §資料模型異動
 
@@ -523,7 +525,7 @@ sequenceDiagram
 
 ### 本次不畫的驗收條目
 
-- 06-02-S73「帳號刪除時一併清除個資」：觸發它的帳號刪除不在 PRD 範圍（sa 待決問題 2，待維護者裁定）。本次只提供可重用的 `clear_personal_data(event_ids)`（D3），沒有呼叫者，因此不畫
+- 06-02-S73「帳號刪除時一併清除個資」：依 clarification Q1（2026-12-05），規則留在規格 06-02、PRD 這次不改；S73 不在本次驗收，移到 #942（帳號刪除請求與就地匿名化），由它重用 `clear_personal_data(event_ids)`（D3）。本次沒有呼叫者，因此不畫
 - 06-02-S74「操作紀錄不受個資清除影響」：角色權限頁還不寫稽核事件（#729）。設計上已保證：只要那些動作的欄位都登錄成 `pii=False`，寫入時就不會有 `pii_values`，每日工作永遠選不到（同 06-01-S63 的路徑）。怎麼驗收見 sa 待決問題 6
 - 06-02-S59「稽核紀錄至少保留一個曆年」：紀錄一直保留，自然成立；本次不改
 
@@ -585,17 +587,17 @@ sequenceDiagram
 
 ### 本文的處理方式（`system-analysis.md` 待決問題）
 
-| sa # | 處理                                                                                                                                           |
-| :--- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | 延續，屬維護者（`spec-writing`）。本設計不依賴它：每日清除的流程以本文 D4 與 `backend-modules.mdx` §稽核紀錄 的序列圖為常駐描述                |
-| 2    | **延續，待維護者裁定**（PRD 沒有帳號刪除 vs 規格 06-02-S73）。技術面：本次只提供 `clear_personal_data`，S73 不在本次的情境與測試裡             |
-| 3    | 已依主 session 決定處理（D3）：不做依帳號的入口；「這個帳號的個資」怎麼認定留給帳號刪除的 change                                               |
-| 4    | **延續，待維護者裁定**（`architecture.mdx`「另外經過審核」以什麼為證據）；D7 表裡 `architecture.mdx` 那一句等裁定後才改                        |
-| 5    | 已依主 session 決定處理（D4）：不改規格，設計保證分批、冪等、由舊到新、隔天接續，正常量一次跑完                                                |
-| 6    | 延續。技術面已保證非個資動作永遠不被清除；`planner` 可用 06-01-S63 的路徑驗「清除不碰非個資動作」，S74 本身是否留給 #729 由 clarification 決定 |
-| 7    | 已依主 session 決定處理（D7）：列入本次的受影響文件                                                                                            |
-| 8    | 延續（issue 本文補項），不影響設計                                                                                                             |
-| 9    | 已依主 session 決定處理（D5）：沿用 `months_before`，從紀錄寫下的時刻起算                                                                      |
+| sa # | 處理                                                                                                                                                                                                  |
+| :--- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | 延續，屬維護者（`spec-writing`）。本設計不依賴它：每日清除的流程以本文 D4 與 `backend-modules.mdx` §稽核紀錄 的序列圖為常駐描述                                                                       |
+| 2    | **已裁定**（clarification Q1，2026-12-05）：規則留在規格 06-02，PRD 這次不改；06-02-S73 不在本次驗收，移到 #942（帳號刪除請求與就地匿名化），由它重用 `clear_personal_data`。本次的情境與測試不含 S73 |
+| 3    | 已依主 session 決定處理（D3）：不做依帳號的入口；「這個帳號的個資」怎麼認定留給帳號刪除的 change                                                                                                      |
+| 4    | **已裁定**（clarification Q2，2026-12-05）：PR 上的三項證據——維護者裁定、`design-reviewer` 規劃審閱、Codex 程式審查——即算「另外經過審核」；D7 表裡 `architecture.mdx` 那一句照此改寫                  |
+| 5    | 已依主 session 決定處理（D4）：不改規格，設計保證分批、冪等、由舊到新、隔天接續，正常量一次跑完                                                                                                       |
+| 6    | 延續。技術面已保證非個資動作永遠不被清除；`planner` 可用 06-01-S63 的路徑驗「清除不碰非個資動作」，S74 本身是否留給 #729 由 clarification 決定                                                        |
+| 7    | 已依主 session 決定處理（D7）：列入本次的受影響文件                                                                                                                                                   |
+| 8    | 延續（issue 本文補項），不影響設計                                                                                                                                                                    |
+| 9    | 已依主 session 決定處理（D5）：沿用 `months_before`，從紀錄寫下的時刻起算                                                                                                                             |
 
 ### 新的技術項目
 
@@ -604,5 +606,5 @@ sequenceDiagram
 | T1  | 交易邊界與 session：每日工作用 worker 的同步 `Session`，一批一筆交易、由 `AuditPersonalDataPurge` commit（它是這段流程的 service，B4）；API 讀路徑用 request 的 `AsyncSession`，不寫。兩者不共用 session | 無待決，記錄給實作                                                     | 照做；`clear_personal_data` 不 commit，由呼叫端決定交易                                                                           |
 | T2  | D4 的吞吐是估計值                                                                                                                                                                                        | 06-02-S71 的「最多晚一天」以「正常量一次跑完」為前提                   | 實作階段在兩層資料庫各以 10,000 筆到期紀錄量一次 `run()` 的耗時，記在 `acceptance.md`；明顯低於估計時回頭調 `batch_size`          |
 | T3  | 排程停機超過一天時，06-02「最多晚一天」守不住（與吞吐無關，是觸發者不在）                                                                                                                                | 營運面；既有 `daily-scheduler` 只補送一次                              | 不改規格（主 session 決定）；`acceptance.md` 的人工驗收步驟寫明停機後以 `run_daily_jobs --job purge_audit_personal_data` 立即補跑 |
-| T4  | 與進行中的 `pytest-xdist`（#938）同動 `backend-agent-rules.mdx`：本次改 B8、它改 B7，段落不同                                                                                                            | 合併順序                                                               | 後合併的一方 rebase；B8 的決策紀錄列依日期排序                                                                                    |
+| T4  | 與 `pytest-xdist`（#938）同動 `backend-agent-rules.mdx`                                                                                                                                                  | 不再適用：PR #939 已合併，本次改 B8 時以 `main` 的最新內容為基礎       | 無                                                                                                                                |
 | T5  | 搬移既有紀錄（D8）在 migration 裡以常數寫死「`user.created`、`user.updated` 的 `name`、`email`」                                                                                                         | 若在本 revision 合併前另有 change 登錄了新的個資動作，那些舊列不會被搬 | 實作時以 `git log backend/app/core/audit_registry.py` 確認登錄仍只有六個 `user.*` 動作；若有新增，把它們加進常數                  |
