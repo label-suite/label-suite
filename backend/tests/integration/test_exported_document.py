@@ -147,3 +147,36 @@ def test_the_api_has_the_expected_number_of_operations(exported: dict[str, Any])
 
     assert len(operations) == OPERATION_COUNT
     assert len({operation["operationId"] for operation in operations}) == OPERATION_COUNT
+
+
+AUDIT_PURGE_WORDS = ("purge", "retention", "pii", "personal_data")
+"""Spec ``audit-log`` "沒有觸發或查看清除的端點": nothing a caller sends or reads names the
+audit personal-data purge. ``removed`` is not scanned: ``beforeRemoved`` is a legitimate
+field of the change history."""
+
+
+def _flat(text: str) -> str:
+    """Lower-case ``text`` and drop ``_`` and ``-``, so ``personalData`` meets ``personal_data``."""
+    return text.lower().replace("_", "").replace("-", "")
+
+
+def test_no_operation_or_schema_triggers_or_reports_the_audit_purge(
+    exported: dict[str, Any],
+) -> None:
+    words = [_flat(word) for word in AUDIT_PURGE_WORDS]
+    for path, item in exported["paths"].items():
+        for method, operation in item.items():
+            surface = _flat(
+                " ".join(
+                    [
+                        path,
+                        operation.get("operationId", ""),
+                        json.dumps(operation.get("parameters", [])),
+                        json.dumps(operation.get("requestBody", {})),
+                    ]
+                )
+            )
+            assert not [word for word in words if word in surface], (path, method)
+    for name, schema in exported["components"]["schemas"].items():
+        fields = _flat(" ".join([name, *schema.get("properties", {})]))
+        assert not [word for word in words if word in fields], name
