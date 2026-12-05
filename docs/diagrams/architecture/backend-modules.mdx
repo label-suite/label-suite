@@ -4,7 +4,7 @@ description: 'main 上後端現在的樣子：每個業務模組的分層、Clas
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-04'
+updatedAt: '2026-12-05'
 ---
 
 # 後端模組與基礎建設
@@ -305,7 +305,7 @@ Email 與密碼登入有失敗鎖定：同一個正規化 Email 從同一個來�
 | `email_change_mail.py` | `EmailChangeMailComposer`：組換 Email 驗證信（中英雙語、繁中在前、`kind` 是 `email_change`、只有一條連結、不寫帳號狀態）與信中連結 `{PUBLIC_BASE_URL}/account/verify-email-change#token=<權杖>`；只組內容，寄送交給 `app.mail` |
 | `email_change_limit.py` | `EmailChangeLimitService`（`admit(user_id)`：以 `email-change-limit:v1:` 加 `HMAC-SHA256(TokenKeys.email_change_limit, user_id)` 為鍵，經 store 的 `hit` 計一次，這個帳號一小時內已滿 5 次時丟 `EmailChangeLimitedError`（`429`）；store 不可用時放行，寫一行 `WARNING emailChangeLimit=unavailable excType=…`，不含鍵與帳號）、`EMAIL_CHANGE_LIMIT`（值物件 `WindowLimit`：5 次、3600 秒；也是建構子 `limit`、`window_seconds` 的預設值）、Protocol `WindowCounterStore`，與依賴工廠 `get_email_change_limit_service`（從 `app.state.email_change_limit_store` 與 `app.state.token_keys.email_change_limit` 組） |
 | `reauth_limit.py` | `ReauthLimitService`（`verify_current_password(principal, hashed_password, supplied)`：以 `reauth-limit:v1:` 加 `HMAC-SHA256(TokenKeys.reauth_limit, session_id)` 為鍵，先經 store 的 `attempt` 計一次、到上限丟 `ReauthLimitedError`（`429`）不驗密碼；在 worker thread 驗證，不符丟 `CurrentPasswordInvalidError`（`400`）、計數保留；相符就 `clear`。store 不可用時放行、照常驗證，寫一行 `WARNING reauthLimit=unavailable step=… excType=…`，不含鍵）、`REAUTH_LIMIT_POLICY`（`LoginLockoutPolicy` 的另一個實例：10 次、30 分鐘、30 天）與依賴工廠 `get_reauth_limit_service`（從 `app.state.reauth_attempt_store` 與 `app.state.token_keys.reauth_limit` 組）；沿用 `lockout.py` 的 Protocol、政策與計數票，與 `LoginLockoutService` 的計數互不影響；改密碼、開始連結 Google 與送出新 Email 三處共用 |
-| `retention.py` | 同步的 `AccountRetentionService`（只給每日工作用：五個 `purge_*` 方法各清一種紀錄、各回 `RetentionOutcome`；每一批一筆交易並 commit，每批之間檢查時間預算，用完就回 `complete=False`；例外不接住，由 `worker_session` rollback 後原樣往上丟）、`RetentionPolicy`（13 個月、延續憑證在自然到期後多留 1 天、Email 變更申請在 `expires_at` 不晚於執行當下時清（`email_change_before` 直接回當下時間）、每批 500 列、預算 240 秒；兩條期限、註冊申請保留與重設時間窗取自 `SessionPolicy`、`RegistrationPolicy`、`PasswordResetPolicy`）、`SessionCutoffs`、`TokenCutoffs`、`RetentionOutcome`、模組內函式 `months_before`，以及 Protocol `SessionReferenceChecker` 與預設實作 `NoSessionReferences`（目前沒有標記作業，回空集合） |
+| `retention.py` | 同步的 `AccountRetentionService`（只給每日工作用：五個 `purge_*` 方法各清一種紀錄、各回 `RetentionOutcome`；每一批一筆交易並 commit，每批之間檢查時間預算，用完就回 `complete=False`；例外不接住，由 `worker_session` rollback 後原樣往上丟）、`RetentionPolicy`（13 個月、延續憑證在自然到期後多留 1 天、Email 變更申請在 `expires_at` 不晚於執行當下時清（`email_change_before` 直接回當下時間）、每批 500 列、預算 240 秒；兩條期限、註冊申請保留與重設時間窗取自 `SessionPolicy`、`RegistrationPolicy`、`PasswordResetPolicy`）、`SessionCutoffs`、`TokenCutoffs`、`RetentionOutcome`（13 個月的回推用 `core.clock.months_before`），以及 Protocol `SessionReferenceChecker` 與預設實作 `NoSessionReferences`（目前沒有標記作業，回空集合） |
 | `google_flow.py` | `GoogleOidcFlow`：登入與連結共用的 Google 流程，組 `GoogleOidcClient`（部署沒有設定 Google 時丟 `409`）、簽發流程 cookie（`state`、`nonce`、PKCE verifier、到期時刻，加上用途 `intent` 與連結時綁定的帳號與登入狀態；連結用途的 `state` 以 `link.` 開頭）、讀回並比對 `state` 與用途（`read`，不連 Google；用途不符、連結 cookie 缺綁定或沒有用途欄卻要讀成連結，一律當成流程不成立）、向 Google 換 ID token（`identify`；連結時另收呼叫者的綁定，cookie 的綁定不符就在連 Google 之前丟出），以及以模組內函式 `display_email` 把 Google 回報的 Email 經 `normalize_email` 轉成顯示用 Email（超過 254 字為空值）。唯讀屬性 `enabled` 表示部署有沒有設定 Google；依賴工廠 `get_google_oidc_flow`。建構子帶可注入的 `clock`，見下方摺疊區塊 |
 | `google.py` | `GoogleLoginService`（經 `GoogleOidcFlow` 以用途 `login` 開始與讀回流程；用途不是 `login` 的流程 cookie 一律當成流程不成立；已連結的帳號登入時更新 `google_email`，自動連結時一併寫入，並在同一筆交易、撤銷全部登入狀態之前以 `delete_for_user` 取消待驗證的 Email 變更；已連結帳號的登入不取消；`EmailChangeRequestRepository` 可由建構子的關鍵字參數注入，失敗時由請求的 session 依賴 rollback）、`GoogleAuthorization`、依賴工廠 `get_google_login_service` |
 | `google_link.py` | `GoogleLinkService`（`begin`、`complete`）與依賴工廠 `get_google_link_service`：`begin` 依序判斷部署有設定 Google（`GoogleOidcFlow.enabled`）、帳號還沒有連結 Google、帳號有本地密碼時經 `ReauthLimitService` 驗現有密碼，都通過才建立流程，流程 cookie 綁定呼叫者的帳號與登入狀態；`complete` 先核對流程 cookie 是連結用途且綁定呼叫者這一段（不符就不連 Google），再在交易外向 Google 換 ID token，之後於一筆交易依序確認那個 Google 帳號沒有連到別的帳號、呼叫者還沒連結，再寫入 `google_subject`、`google_email`，清掉 `hashed_password`、`credential_version` 加一、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_all` 撤銷全部登入狀態並 commit；不看 Google 的 Email 是否相同或已驗證，**不作廢設定密碼連結**。流程不成立、用途或綁定不符、Google 驗證不通過、那個 Google 帳號已連結到別的帳號（含唯一限制撞到）、呼叫者已經連結過，一律 rollback 後丟同一個 `400`，登入狀態不變；寫入的條件式 `UPDATE`（`google_subject IS NULL` 且 `credential_version` 等於讀到的值）受影響列數為 0 時 rollback 後丟 `409` |
@@ -320,7 +320,7 @@ Email 與密碼登入有失敗鎖定：同一個正規化 Email 從同一個來�
 | `avatar_orphan_sweep.py` | 同步 `AvatarOrphanSweepService`、`AvatarOrphanSweepPolicy`（`page_size` 500、`max_objects` 20000、`page_entry_budget` 200000、`max_entries` 2000000，拒絕非正整數、`bool` 與超過列舉介面上限的值）與七欄的 `AvatarOrphanSweepOutcome`。`sweep(deadline)` 先檢查 deadline，再讀游標：沒有列或上一輪已完成就以讀到的 `last_completed_at` 呼叫 `start_cycle`，否則從保存的位置接續。每次 `UploadListing.list_page` 前檢查 deadline、`max_objects` 與 `max_entries`，`limit` 與 `entry_budget` 取剩餘額度，呼叫後整份 `entry_budget` 計入已讀量。每個物件開始前再檢查 deadline 與 `max_objects`，然後各用一筆短交易：owner 不是 32 位小寫十六進位就直接計入 `unknown_owner`；否則以 `AvatarReclaimRepository.lock_user_and_get_avatar` 鎖定並重讀目前頭像，沒有帳號列也計入 `unknown_owner`，仍是目前頭像計入 `referenced`，其餘（含匿名化帳號）以 `AvatarReclaimPolicy.eligible_at(now)` 寫 insert-if-absent 候選並計入 `confirmed`；同筆交易以 `advance_cursor` 推到這個物件後 commit。頁尾是更後面的邊界位置時另以一筆只推游標的短交易提交；`complete=True` 時 `complete_cycle` 後結束，不在同一次執行開新的一輪。游標寫入回 `False`、`is_write_conflict` 為真、`UploadStorageError`、或以完整 `page_entry_budget` 仍無法前進時 rollback、`failed` 記 1 並停止；只因 `max_entries` 剩餘不足而無法前進時只停止。其他例外 rollback 後往外丟 |
 | `password_change.py` | `PasswordChangeService`（`change`）與依賴工廠 `get_password_change_service`：有本地密碼時先經 `ReauthLimitService` 驗證現有密碼（錯了丟 `400`、嘗試次數已滿丟 `429`，不經過登入失敗鎖定；沒有本地密碼時不看現有密碼、不計數），驗過或略過之後才在 worker thread 雜湊新密碼；再於一筆交易以條件式 `UPDATE`（`credential_version` 與 `hashed_password` 都等於讀到的值，補設時 `IS NULL`）寫入新的雜湊（受影響列數為 0 時 rollback 後丟 `409`）、作廢設定密碼連結、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_others` 撤銷其他登入狀態並 commit；`credential_version` 不加，這一台的 access token 因此照常可用。任何一步失敗都 rollback 後往上丟。`SessionService`、`ReauthLimitService`、`PasswordHasher`、`PasswordTokenRepository`、`UserRepository`、`EmailChangeRequestRepository` 都由建構子注入 |
 | `notification_preferences.py` | `NotificationPreferenceService`（`get`、`replace`）與依賴工廠 `get_notification_preference_service`：事件清單取自 `core.notification_events` 的可設定事件，缺列的事件兩個頻道都當開啟、讀取不建列；儲存時在一筆交易刪掉這個帳號的舊列、寫入每個可設定事件各一列，PostgreSQL 上與同時的另一次儲存撞主鍵時 rollback 後重做一次、再撞就往上丟；不看 `mail_configured()`。事件鍵恰好各一次的檢查在 request schema 的 `events` 欄位驗證（`errors[].field` 為 `events`），不在這一層 |
-| `user_directory.py` | `UserDirectoryService`（`list_users`、`get_user`、`list_changes`，只讀、不 commit；建構子收部署有沒有寄信服務的布林值，由依賴工廠從 `Settings.mail_configured()` 取）、`password_setup_pending`（`hashed_password` 與 `google_subject` 都為空）、`managed_user_data`（把帳號組成 `ManagedUserData` 的唯一入口，三個 service 共用）、`account_change_data`（把一筆稽核列組成 `AccountChangeData`）與依賴工廠 `get_user_directory_service`。`list_users` 把 `status` 換成 `is_active` 條件、組成 repository 的 `UserFilters`。已匿名化的帳號不列出、單一帳號與異動紀錄回 `404`；異動紀錄只取 `payload_summary.changes` 的登錄欄位，`is_active` 轉成 `status`，不回 `request_id`、`actor_role` 與 `details` |
+| `user_directory.py` | `UserDirectoryService`（`list_users`、`get_user`、`list_changes`，只讀、不 commit；建構子收部署有沒有寄信服務的布林值，由依賴工廠從 `Settings.mail_configured()` 取）、`password_setup_pending`（`hashed_password` 與 `google_subject` 都為空）、`managed_user_data`（把帳號組成 `ManagedUserData` 的唯一入口，三個 service 共用）、`account_change_data`（把一筆稽核列組成 `AccountChangeData`，經 `core.audit.summary_view` 讀每一格的值與是否已清除）與依賴工廠 `get_user_directory_service`。`list_users` 把 `status` 換成 `is_active` 條件、組成 repository 的 `UserFilters`。已匿名化的帳號不列出、單一帳號與異動紀錄回 `404`；異動紀錄只取摘要 `changes` 的登錄欄位，`is_active` 轉成 `status`，被清除的值回 `null` 並把 `beforeRemoved` 或 `afterRemoved` 設為真，不回 `request_id`、`actor_role` 與 `details` |
 | `user_admin.py` | `UserAdminService`（`update`、`set_status`，都回 response schema `UpdatedUserData`：儲存後的帳號與 `this_device_signed_out`）與依賴工廠 `get_user_admin_service`。一筆交易依序：可能拿掉系統管理員的操作（要求的角色是 `user` 的編輯、任何狀態變更）先 `ManagedUserRepository.lock_active_admins`，再 `UserRepository.lock` 目標、`ManagedUserRepository.get(fresh=True)` 重讀（不存在或已匿名化丟 `NotFoundError`）；三個欄位都沒變時 rollback、什麼都不寫；Seeder 管理員的停用或降級丟 `SeederProtectedError`，目標是啟用中的系統管理員且 `count_active_admins(excluding)` 為 0 時丟 `LastAdminError`（都是 `409`）；Email 被別的帳號占用丟 `UserEmailExistsError`（`409`）；改 Email 以 `change_email_if_unchanged`、停用以 `deactivate_if_active` 寫入並把 `credential_version` 加一，接著 `revoke_all`、`invalidate_open_for_user`、`delete_for_user`；狀態已是目標值時什麼都不寫；以 `AuditRecorder` 寫 `user.updated`、`user.role_changed`、`user.deactivated`、`user.activated`，最後 commit。操作者的 `actor_role` 取自請求的 `Principal.role`，是授權當下、任何寫入之前的系統角色，所以把自己降級時記 `super_admin`。每一步失敗都先 rollback；寫入衝突（`is_write_conflict`）轉成 `AccountUpdateConflictError`，條件式寫入受影響列數為 0 也丟它。回應的帳號在 commit 之後以 `get(fresh=True)` 重讀，經 `managed_user_data` 組成 |
 | `user_invitation.py` | `UserInvitationService`（`create`、`resend`）與依賴工廠 `get_user_invitation_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`）。兩者都先寄後寫（[B4](../../development/rules/backend-agent-rules.mdx#b4-交易的擁有層) 的 06-01 例外列，程式註解指回該列）：唯讀檢查（新增時 Email 已有帳號丟 `UserEmailExistsError`；重發時以 `ManagedUserRepository.get` 讀帳號，不存在或已匿名化丟 `NotFoundError`，沒有本地密碼且沒有連結 Google 且啟用中以外都丟 `SetupNotPendingError`）後 rollback 結束唯讀交易，在記憶體產生連結權杖並組信，`send_now`；`FAILED` 丟 `SetupMailFailedError`（`503`），什麼都不寫；否則開新交易寫帳號（新增）或鎖列重讀（重發；這段時間內帳號設了密碼、連結 Google、被停用或 Email 被改都丟 `SetupNotPendingError`，什麼都不寫）、`invalidate_open_for_user`（重發），再加一條 `invite` 連結、寫 `user.created` 或 `user.setup_mail_resent`（`details.delivery` 記 `sent` 或 `not_configured`）並 commit；`NOT_CONFIGURED` 時 commit 之後才 `record_unsent_link("password_setup", link)`。新增時寫入失敗一律 rollback；是 `IntegrityError` 且 rollback 後這個 Email 已有帳號（寄信期間有人新增同一個 Email）才轉成 `UserEmailExistsError`，其餘（含稽核寫入失敗）往外拋成 `500`。新增回應的 `setupMailUnsent` 依這次寄送結果推導（`NOT_CONFIGURED` 時為真）。`record_unsent_link` 由建構子注入，預設就是它。`UserAdminService` 與本 service 照 [B13](../../development/rules/backend-agent-rules.mdx#b13-可測的時鐘) 在建構子收 `clock: Clock = utc_now`、方法不收 `now`：每次操作只取一次 `now = self._clock()`，連結的建立與到期時間、`invalidate_open_for_user`、`revoke_all` 與稽核的 `occurred_at` 都用它；稽核以 `AuditRecorder(registry=…, clock=lambda: now)` 綁住這個值 |
 | `password_setup_mail.py` | `PasswordSetupMailComposer`：組設定密碼信（中英雙語、繁中在前、`kind` 是 `password_setup`；字面照已核可文案 ML-01～ML-07，插入的姓名與連結在 HTML 經 `html.escape`）與信中連結，連結與重設密碼信同一個形式 `{PUBLIC_BASE_URL}/account/reset-password#token=<權杖>`，由 `password_reset_mail.py` 的 `password_page_link` 組成，兩個 composer 共用；`PasswordSetupPolicy`（受邀連結有效期 24 小時、`expires_at`）；只組內容，寄送交給 `app.mail` |
@@ -1540,7 +1540,7 @@ backend/
 ├─ alembic.ini
 ├─ alembic/
 │  ├─ env.py                 只讀 DatabaseSettings；自動載入各模組的 models，另外明確載入 app.core.audit
-│  └─ versions/              基準 revision、account 與 admin 各表、admin 的初始矩陣、audit_events 與它的只新增觸發器
+│  └─ versions/              基準 revision、account 與 admin 各表、admin 的初始矩陣、audit_events 與它的只新增觸發器、audit_events 的個資欄與只放行清除個資的更新觸發器
 ├─ openapi.json              匯出的 API 文件，提交進 repo
 ├─ app/
 │  ├─ main.py                create_app()：API 的組裝入口
@@ -1552,7 +1552,7 @@ backend/
 │  ├─ scripts/run_daily_jobs.py     立即觸發全部或一支已登記的每日工作（--job <name>）
 │  ├─ oidc/                  Google OIDC 的入口套件（B12 單一入口，唯一 import authlib 的地方）
 │  ├─ mail/                  寄信的入口套件（B12 單一入口，唯一直接 import httpx 的地方）與寄信的 Celery task
-│  ├─ scheduler/             每日排程：登記資料與排程表、beat 的 scheduler 類別、每日工作的 log、示範工作 daily_heartbeat
+│  ├─ scheduler/             每日排程：登記資料與排程表、beat 的 scheduler 類別、每日工作的 log、示範工作 daily_heartbeat、稽核個資清除 purge_audit_personal_data
 │  └─ modules/<module>/      業務模組：router、service、repository、schemas（有表時加 models；service 或 repository 超過 400 行時改成套件）
 └─ tests/
    ├─ unit/
@@ -1597,12 +1597,13 @@ backend/
 | `upload_storage.py` | 共用私有上傳儲存。依用途檢查檔名、位元組數及內容類型；每批有獨立範圍，業務交易失敗時回復該批新寫入的檔案；回收端能以 `object_key` 精確刪除一個物件。不 import `upload_listing.py` | `UploadStorage`（`begin`、`open`、`delete`）、`UploadPolicy`、`UploadScope`、`UploadBatch`、`StoredUpload`、`UploadDeleteOutcome`、`UploadValidationError`、`UploadNotFoundError`、`UploadStorageError` |
 | `upload_listing.py` | 私有命名空間已定稿物件的有界唯讀列舉，見 [§共用上傳儲存](#共用上傳儲存)；只 import `upload_paths.py` 與 `upload_storage.py` 的例外 | `UploadListing`（`list_page`）、`UploadNamespace`、`UploadListCursor`（含 `batch_end`、`owner_end`）、`StoredUploadObject`、`UploadListPage`、`ScanDirectory`、`MAX_LIST_LIMIT`（1000）、`MAX_ENTRY_BUDGET`（200000） |
 | `upload_paths.py` | 私有上傳儲存共用的安全路徑操作與正規名稱規則：逐層確認目錄、拒絕符號連結與非私有權限、核對一般檔案身分，並以不跟隨連結的 descriptor 開檔；`upload_storage.py` 與 `upload_listing.py` 共用的 segment、裝置名稱、物件鍵、`.staged` 與 `objects` 常數 | `UnsafeUploadPath`、`check_upload_directories`、`upload_file_identity`、`open_upload_file`、`SEGMENT`、`DEVICE_NAME`、`OBJECT_KEY`、`STAGED_DIRECTORY`、`PUBLISHED_DIRECTORY` |
-| `clock.py` | 唯一的「現在的 UTC 時間」入口，純 Python、只用標準庫；回傳帶時區的 UTC `datetime`。後端程式取得現在時間一律經這裡，不直接呼叫 `datetime.now` 或 `time.time`（量經過時間的 `time.perf_counter` 不算）；model 的 `default=`、`onupdate=` 直接指向 `utc_now`（零參數的可呼叫物件）。需要在測試控制時間的類別以建構子參數接 `Clock`，預設 `utc_now`，不替換全域 | `utc_now`、`Clock`（`Callable[[], datetime]` 的別名） |
+| `clock.py` | 唯一的「現在的 UTC 時間」入口，純 Python、只用標準庫；回傳帶時區的 UTC `datetime`。後端程式取得現在時間一律經這裡，不直接呼叫 `datetime.now` 或 `time.time`（量經過時間的 `time.perf_counter` 不算）；model 的 `default=`、`onupdate=` 直接指向 `utc_now`（零參數的可呼叫物件）。需要在測試控制時間的類別以建構子參數接 `Clock`，預設 `utc_now`，不替換全域。日曆月的回推也放這裡，帳號紀錄與稽核個資兩套 13 個月共用同一個算法 | `utc_now`、`Clock`（`Callable[[], datetime]` 的別名）、`months_before(moment, months)`（往回推日曆月、保留時刻；目標月沒有那一天時取該月最後一天） |
 | `auth.py` | 取得目前使用者（B12 入口 4）；授權四步的第 1、2 步 | `Principal`、`SystemRole`、`PrincipalLoader`（Protocol）、`get_current_principal`、`AuthenticationRequiredError` |
 | `permissions.py` | 權限鍵白名單：24 個鍵各自的層級（`system`／`task`）、06-02 的所屬段落、是否啟用、固定格與初始值，登錄表唯讀；矩陣的 62 個適用格與初始值只由這裡推出 | `PermissionKey`（`StrEnum`）、`PermissionLayer`、`PermissionSection`、`TaskRole`、`SYSTEM_ROLES`、`TASK_ROLES`、`PermissionSpec`、`PERMISSION_REGISTRY`、`MatrixCell`、`applicable_cells` |
 | `notification_events.py` | 通知事件的設定登錄：每個事件的鍵、畫面上的順序，以及使用者能不能在個人設定開關它；登錄表唯讀。個人設定的通知偏好只認這裡列為可設定的事件，之後送達通知的一方也從這裡讀 | `NotificationEventKey`（`StrEnum`）、`NotificationEventSpec`、`NOTIFICATION_EVENTS`、`configurable_events` |
-| `audit.py` | 共用稽核紀錄：`audit_events` 的 model 與寫入；只新增，見 [§稽核紀錄](#稽核紀錄)。只 import `core` 的 `db`、`clock`、`envelope`、`permissions` 與 `audit_registry` | `AuditEvent`（model）、`AuditRecorder`（`record`；建構子只收 keyword 的 `registry`、`clock`）、`AuditEntry`、`AuditActor`（`user`、`system`）、`AuditValue`、`AuditEntryError`（`reason`、`action`、`field`）、`AuditEntryReason`（八個固定代碼）、`SYSTEM_ACTOR_ROLE`（`system`）、`MAX_PAYLOAD_BYTES`（16384）、`MAX_TARGET_ID_LENGTH`（64） |
+| `audit.py` | 共用稽核紀錄：`audit_events` 的 model、寫入，以及摘要的讀法（把另存的個資值合回來、標出已清除的值）；只新增，唯一放行的更新是清除個資，見 [§稽核紀錄](#稽核紀錄)。只 import `core` 的 `db`、`clock`、`envelope`、`permissions` 與 `audit_registry` | `AuditEvent`（model）、`AuditRecorder`（`record`；建構子只收 keyword 的 `registry`、`clock`）、`AuditEntry`、`AuditActor`（`user`、`system`）、`AuditValue`、`AuditEntryError`（`reason`、`action`、`field`）、`AuditEntryReason`（八個固定代碼）、`summary_view`（`AuditEvent` → `AuditSummaryView`，純函式）、`AuditSummaryView`、`AuditChangeView`、`AuditSlot`（`value`、`removed`）、`AuditSummaryError`（`pii` 標記與 `pii_values` 對不起來，資料損毀，伺服器故障）、`SYSTEM_ACTOR_ROLE`（`system`）、`MAX_PAYLOAD_BYTES`（16384）、`MAX_TARGET_ID_LENGTH`（64） |
 | `audit_registry.py` | 稽核動作的設定登錄：每個動作的對象種類、是「變更」還是「事件」、任務範圍要不要帶、允許寫進摘要的欄位與每欄是否算個資；登錄表唯讀。新增一種動作只加一筆登錄，不改 `audit.py` | `AuditActionSpec`、`AuditFieldSpec`、`AuditKind`（`change`／`event`）、`TaskScope`（`required`／`forbidden`／`optional`）、`AuditRegistry`（`get` 未登錄時回 `None`；`pii_fields` 依登錄順序列出標為個資的欄位名）、`AUDIT_ACTIONS`（使用者管理的六個 `user.*` 動作）、`AUDIT_REGISTRY`、`FORBIDDEN_FIELD_FRAGMENTS`、`is_forbidden_field_name`（登錄與寫入共用的欄位名規則）、`MAX_NAME_LENGTH`（64）、`DEFAULT_FIELD_MAX_LENGTH`（256）、`MAX_FIELD_MAX_LENGTH`（1024） |
+| `audit_retention.py` | 稽核個資的保留期清除：每天把寫下已滿 13 個月、還留著個資的紀錄清掉個資，一批一筆交易、時間預算用完就停、隔天接著做；「清除一組紀錄的個資」是一個只產生 SQL 敘述、不做 I/O 的函式，日後帳號刪除也呼叫它。只 import `core` 的 `audit` 與 `clock`，見 [§稽核紀錄](#稽核紀錄) | `AuditRetentionPolicy`（`retention_months` 13、`batch_size` 500、`time_budget` 240 秒；`cutoff(now)`）、`AuditPersonalDataPurge`（`run`，同步 `Session`）、`AuditRetentionOutcome`（`cleared`、`batches`、`complete`）、`due_personal_data(cutoff, limit)`（`Select`）、`clear_personal_data(event_ids)`（`Update`） |
 | `authz.py` | 授權四步裡接在 `get_current_principal` 之後的部分，依序判斷、任一步不通過就停：任務範圍的操作先讀生效中的任務角色（沒有、或作用角色不是他的 → `404`），再判斷鍵在白名單且已啟用、層級相符、矩陣版本列在、每個生效角色的格都在且至少一個為開（否則 `403`），最後依序跑附加條件。生效角色是系統角色、任務角色的聯集，或指定作用角色時只有它。任務識別碼與作用角色只從端點宣告的路徑參數取，無法轉換時回 `404`；`app.state` 缺矩陣提供者、任務範圍的操作缺成員身分讀取者，或宣告的路徑參數不存在，都丟 `RuntimeError`。矩陣與任務成員身分經 Protocol 取得，由持有資料的模組實作、`app.main` 組裝，`core` 不 import 模組；不快取，每次都重讀 | `require_permission`（依賴工廠，參數 `task_id_param`、`acting_role_param`、`conditions`）、`Authorizer`（`authorize`、`check_conditions`）、`PermissionMatrixProvider`、`TaskMembershipReader`、`AccessCondition`（三者為 Protocol）、`ConditionKind`（七種，含預留的 `acting_role`）、`GroundTruthBarrier`、`AccessContext`、`AccessGrant`（含 `acting_role` 與 `matrix_version`）、`MatrixLookup`、`PermissionDeniedError` |
 | `tokens.py` | 從 `AUTH_SECRET` 以用途標籤衍生六把金鑰（access JWT、CSRF、Google 流程 cookie、登入失敗計數鍵的 HMAC 金鑰 `lockout`、現有密碼嘗試次數計數鍵的 HMAC 金鑰 `reauth_limit`、換 Email 次數計數鍵的 HMAC 金鑰 `email_change_limit`，`repr` 都不顯示）；access JWT 的簽發與驗證；不透明 token 與它的雜湊；綁定登入狀態的 CSRF 值；短期簽章 payload | `TokenKeys`（`derive`）、`AccessClaims`、`AccessTokenCodec`（`issue`、`decode`、給 CSRF 用的 `decode_ignoring_expiry`）、`InvalidAccessTokenError`、`new_opaque_token`、`hash_token`、`csrf_value_for`、`sign_payload`、`verify_payload` |
 | `cookies.py` | 發、清與讀登入 cookie 的唯一 helper（B12 入口 5）；四個 cookie 都是 `__Host-`、`Secure`、`Path=/`、`SameSite=Lax`，只有 CSRF cookie 不是 `HttpOnly` | `SessionCookies`：`set_session`（收 access、refresh、CSRF 三個純值與 `expires_at`、`now`）、`set_oidc_flow`、`clear`、`clear_oidc_flow`、`read_access`、`read_refresh`、`read_csrf`、`read_oidc_flow`；cookie 名稱常數與 `OIDC_FLOW_MAX_AGE`（600 秒） |
@@ -1638,13 +1639,15 @@ backend/
 | 呼叫方式 | 同步函式，不做 I/O：驗證後 `session.add(AuditEvent)` 就回傳，不 flush、不 commit；`AsyncSession` 與 worker 的同步 `Session` 都能傳（兩者的 `add` 都是同步方法） |
 | 動作登錄 | `action` 必須在 `AUDIT_REGISTRY`，`target_type` 必須等於登錄的值，`target_id` 為 1～64 字元；摘要只收登錄列出的欄位。登錄時拒絕空的或超過 64 字元的 `action` 與 `target_type`（兩欄是 `varchar(64)`，SQLite 不強制長度）、重複的動作或欄位、`max_length` 不在 1～1024，以及名稱含密碼、權杖、連結、答案等片段（`FORBIDDEN_FIELD_FRAGMENTS`，不分大小寫）的欄位，import 時就丟 `ValueError`。`AuditFieldSpec` 的 `pii` 是沒有預設值的 keyword，漏寫就 `TypeError`；Email、姓名等個資可以登錄，標 `pii=True` 照原值寫入，`AuditRegistry.pii_fields(action)` 列出它們供過了保留期去識別化。名稱檢查只擋明顯的，每一筆登錄都要經審查，確認沒有內容其實是答案或測試集辨識資訊的欄位。目前登錄的是 `account` 使用者管理的六個動作：`user.created`、`user.updated`、`user.role_changed`、`user.deactivated`、`user.activated`（`change`）與 `user.setup_mail_resent`（`event`），`target_type` 都是 `user`，`name`、`email` 標 `pii` |
 | 變更與事件 | `change` 動作收 `before`、`after`，只留值真的不同的欄位；全部相同時**不寫**並回 `None`。`event` 動作不收 `before`、`after`，每次呼叫寫一筆 |
-| 摘要的形狀 | `payload_summary` 是 `{"changes": {欄位: {"from": 值, "to": 值}}, "details": {欄位: 值}}`，`event` 動作的 `changes` 為空物件；一邊沒給的欄位以 `null` 比較。值只能是字串、整數、有限的浮點數、布林、`null`，或由它們組成的 `list` 與以字串為鍵的 `dict`，值裡任何深度的鍵都套用與登錄欄位相同的名稱規則（`is_forbidden_field_name`），不合時以 `invalid_value` 拒絕、只回報最上層的登錄欄位名；值裡的每個字串都不超過該欄的 `max_length`（預設 256），有 `allowed_values` 的欄位只收 `null` 或列舉內的字串；整份以 `json.dumps(sort_keys=True)` 序列化後最多 16384 位元組。寫進 model 的是序列化後再讀回的副本，呼叫端之後改自己的 dict 不影響紀錄 |
+| 摘要的形狀 | `payload_summary` 是 `{"changes": {欄位: {"from": 值, "to": 值}}, "details": {欄位: 值}}`，`event` 動作的 `changes` 為空物件；一邊沒給的欄位以 `null` 比較。值只能是字串、整數、有限的浮點數、布林、`null`，或由它們組成的 `list` 與以字串為鍵的 `dict`，值裡任何深度的鍵都套用與登錄欄位相同的名稱規則（`is_forbidden_field_name`），不合時以 `invalid_value` 拒絕、只回報最上層的登錄欄位名；值裡的每個字串都不超過該欄的 `max_length`（預設 256），有 `allowed_values` 的欄位只收 `null` 或列舉內的字串；整份以 `json.dumps(sort_keys=True)` 序列化後最多 16384 位元組。寫進 model 的是序列化後再讀回的副本，呼叫端之後改自己的 dict 不影響紀錄。上限以合併前的完整摘要計算 |
+| 個資的保存 | 登錄標 `pii` 的欄位，值不是 `null` 的那一格（`changes` 的 `from`、`to`，或 `details` 的欄位）不留在 `payload_summary`：原位寫 `null`，值搬到 `pii_values`（形狀同摘要：`{"changes": {欄位: {"from"|"to": 值}}, "details": {欄位: 值}}`，只含搬過來的格），`payload_summary` 另加 `pii` 標記哪些格被搬走（`{"changes": {欄位: ["from"|"to", …]}, "details": [欄位, …]}`）。值本來就是 `null` 的格不搬、不標。沒有任何個資值的紀錄沒有 `pii` 標記，`pii_values` 為 `null`。標記在寫入當下依登錄決定，之後登錄改了也不影響已寫的紀錄 |
+| 清除個資 | 唯一放行的更新：把一筆紀錄的 `pii_values` 從有值改成 `null`，其他欄（含 `payload_summary`）一字不變；`pii` 標記留著，讀的時候就知道那幾格「已清除」。清除一組紀錄的敘述只有 `audit_retention.clear_personal_data(event_ids)` 會產生（`UPDATE … SET pii_values = NULL WHERE id IN (…) AND pii_values IS NOT NULL`），呼叫端在自己的交易裡執行；對已清除的紀錄是空操作。每日工作 `purge_audit_personal_data` 以它清掉寫下已滿 13 個月的紀錄，見下方的序列圖 |
 | 操作者 | `AuditActor.user(user_id, role)` 的角色只收系統角色（`SYSTEM_ROLES`），由呼叫端從 `Principal` 帶入、記操作當下的快照；任務角色（`annotator`、`reviewer`、`project_leader`）以 `invalid_actor` 拒絕，任務內的作用角色由呼叫端登錄成 `details` 的欄位；`AuditActor.system()` 的 `actor_user_id` 為 `null`、角色為 `system` |
 | 並發 | `record` 只比較呼叫端給的前後值，無法判斷並發；要恰好一筆，呼叫端在交易內先鎖列（`SELECT … FOR UPDATE`）或比對版本 |
 | 請求與時間 | `request_id` 取目前請求的 correlation id，worker 裡為 `null`；`occurred_at` 取建構時注入的 `Clock`（預設 `utc_now`） |
-| 只新增 | model 只被 insert；兩層資料庫都以觸發器拒絕 `UPDATE`、`DELETE` 與沿用既有 `id` 的新增（PostgreSQL 另拒絕 `TRUNCATE`，SQLite 另拒絕非正數的 `id`），違反時 driver 丟完整性錯誤，SQLAlchemy 包成 `IntegrityError` |
+| 只新增 | model 只被 insert；兩層資料庫都以觸發器拒絕 `DELETE` 與沿用既有 `id` 的新增（PostgreSQL 另拒絕 `TRUNCATE`，SQLite 另拒絕非正數的 `id`），`UPDATE` 只放行「清除個資」那一種：舊列的 `pii_values` 不為 `null`、新列為 `null`，其餘十欄都不變（`payload_summary` 以文字逐字比較）；其他更新一律拒絕。違反時 driver 丟完整性錯誤，SQLAlchemy 包成 `IntegrityError` |
 | 錯誤 | `AuditEntryError`（繼承 `ValueError`）一律是呼叫端的程式錯誤，不是使用者能修正的拒絕：依寫入規則的順序，`reason` 為 `unregistered_action`、`target_mismatch`、`invalid_actor`、`task_scope`、`kind_mismatch`、`unknown_field`、`invalid_value`、`payload_too_large` 之一，丟出時還沒有 `add` 任何東西。它不繼承 `AppError`，呼叫端不得接住後轉成 4xx，讓它往外拋，由 `get_db` rollback、`UnhandledExceptionMiddleware` 回 `500 INTERNAL_ERROR`；訊息只帶代碼、動作名與欄位名，不帶任何值。使用者輸入可能超出限制時，呼叫端先在 request schema 擋成 `422` |
-| 讀取 | `core` 不提供讀取函式；要讀的模組在自己的 repository 直接查 `AuditEvent`（`core` 可被任何模組 import，不需要 `ignore_imports`） |
+| 讀取 | `core` 不提供查詢函式；要讀的模組在自己的 repository 直接查 `AuditEvent`（`core` 可被任何模組 import，不需要 `ignore_imports`），再以 `summary_view(event)` 讀摘要：每一格回 `AuditSlot(value, removed)`，有標記的格從 `pii_values` 取值，`pii_values` 已清除時 `value` 為 `null`、`removed` 為真。讀的一方不直接解析 `payload_summary` 與 `pii_values`，儲存形狀只有本檔知道 |
 | model 載入 | `alembic/env.py` 與 `tests/support/db_comments.py` 除了自動載入 `app.modules.<module>.models`，另外 import `app.core.audit`，`audit_events` 才會進 `Base.metadata` |
 
 ```mermaid
@@ -1706,8 +1709,54 @@ classDiagram
     +target_type str
     +target_id str
     +payload_summary dict
+    +pii_values dict | None
     +request_id str | None
     +occurred_at datetime
+  }
+  class summary_view {
+    <<core.audit 純函式>>
+    +summary_view(event AuditEvent) AuditSummaryView
+  }
+  class AuditSummaryView {
+    <<frozen dataclass>>
+    +changes Mapping~str, AuditChangeView~
+    +details Mapping~str, AuditSlot~
+  }
+  class AuditChangeView {
+    <<frozen dataclass>>
+    +before AuditSlot
+    +after AuditSlot
+  }
+  class AuditSlot {
+    <<frozen dataclass>>
+    +value AuditValue
+    +removed bool
+  }
+  class AuditPersonalDataPurge {
+    <<core.audit_retention>>
+    -_db Session
+    -_policy AuditRetentionPolicy
+    -_clock Clock
+    +__init__(db Session, *, policy AuditRetentionPolicy | None = None, clock Clock = utc_now)
+    +run() AuditRetentionOutcome
+  }
+  class AuditRetentionPolicy {
+    <<frozen dataclass>>
+    +retention_months int
+    +batch_size int
+    +time_budget timedelta
+    +cutoff(now datetime) datetime
+  }
+  class AuditRetentionOutcome {
+    <<frozen dataclass>>
+    +cleared int
+    +batches int
+    +complete bool
+  }
+  class audit_retention_statements {
+    <<core.audit_retention 純函式>>
+    +due_personal_data(cutoff datetime, limit int) Select
+    +clear_personal_data(event_ids Collection~int~) Update
   }
   class AuditEntryError {
     <<ValueError>>
@@ -1722,6 +1771,14 @@ classDiagram
   AuditEntry --> AuditActor
   AuditRegistry --> AuditActionSpec
   AuditActionSpec --> AuditFieldSpec
+  summary_view ..> AuditEvent : 讀
+  summary_view ..> AuditSummaryView
+  AuditSummaryView --> AuditChangeView
+  AuditChangeView --> AuditSlot
+  AuditPersonalDataPurge --> AuditRetentionPolicy
+  AuditPersonalDataPurge ..> audit_retention_statements
+  AuditPersonalDataPurge ..> AuditRetentionOutcome
+  audit_retention_statements ..> AuditEvent : 只改 pii_values
 ```
 
 ```mermaid
@@ -1746,6 +1803,34 @@ sequenceDiagram
   alt 業務或稽核寫入失敗
     DB-->>S: 例外，兩者一起 rollback
   end
+```
+
+過了保留期的清除由每日工作 `purge_audit_personal_data`（`app/scheduler/tasks.py`）觸發：
+
+```mermaid
+sequenceDiagram
+  participant T as purge_audit_personal_data（task）
+  participant P as AuditPersonalDataPurge
+  participant DB as worker Session／DB
+  T->>P: run()（worker_session 開的同步 Session）
+  P->>P: now = clock()；cutoff = months_before(now, 13)
+  loop 每一批，直到沒有到期紀錄或預算用完
+    P->>DB: due_personal_data(cutoff, 500)：pii_values 不為 null、occurred_at ≤ cutoff，依 occurred_at、id 由舊到新
+    alt 沒有到期紀錄
+      P-->>T: AuditRetentionOutcome(complete=True)
+    else
+      P->>DB: clear_personal_data(ids)：只把 pii_values 改成 null
+      DB->>DB: 更新觸發器核對其餘欄不變
+      P->>DB: commit()
+      opt 已用掉 240 秒
+        P-->>T: AuditRetentionOutcome(complete=False)，剩下的隔天接著清
+      end
+    end
+  end
+  alt 任何一批失敗
+    DB-->>T: 例外；這一批 rollback，已 commit 的批次保留
+  end
+  T->>T: 一行 INFO：auditRetention=personal_data cleared=… batches=… complete=…
 ```
 
 ### app factory 與 lifespan
@@ -2016,7 +2101,7 @@ cd backend && uv run python -m app.scripts.export_openapi
 
 ### 背景工作與寄信
 
-背景工作用 Celery 加 Redis，理由見 [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)。現在有兩個 task：`app/mail/tasks.py` 的 `send_mail` 與 `app/scheduler/tasks.py` 的示範每日工作 `daily_heartbeat`（見 [§每日排程](#每日排程)）。讀寫資料庫的 task 用 `worker_session(self.app)` 取同步 Session，見 [§資料庫雙層](#資料庫雙層)。寄信 task 與 `daily_heartbeat` 仍不開資料庫，API 行程與 `scheduler` 容器建 app 時也不會連資料庫（`WorkerDatabase` 延遲建立）。寄信的入口套件 `app/mail/` 站在 Service 之下、和 Repository 平行：只有消費者的 service 會呼叫它，router 不碰它，它也不碰資料庫與 `app.modules`，所以在 import 圖上到不了任何業務資料與測試集答案。目前的消費者是 `account` 模組的 `RegistrationService`、`PasswordResetService` 與 `UserInvitationService`。`UserInvitationService` 是唯一用當場寄的：唯讀檢查後先結束交易再 `send_now`，`FAILED` 時什麼都不寫並回報呼叫端，寄出或沒有寄信服務時才寫帳號與連結；沒有寄信服務時 commit 之後把設定密碼連結交給 `record_unsent_link`。`RegistrationService` 用排入背景寄法，不呼叫 `record_unsent_link`（沒有設定寄信服務時自行註冊整條關閉）。`PasswordResetService.deliver` 由 router 以 FastAPI 的 `BackgroundTasks` 排在回應送出之後執行，只做 `enqueue` 這一次發布，長時間的工作仍走 Celery；回報沒有寄信服務時把重設連結交給 `record_unsent_link`（規格要求連結留在伺服器紀錄），佇列收不下時只記一行不含收件者與連結的警告，不丟例外；這次申請照樣計次，被作廢的舊連結不復原。
+背景工作用 Celery 加 Redis，理由見 [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)。現在有兩個 task：`app/mail/tasks.py` 的 `send_mail` 與 `app/scheduler/tasks.py` 的示範每日工作 `daily_heartbeat`（見 [§每日排程](#每日排程)）。讀寫資料庫的 task 用 `worker_session(self.app)` 取同步 Session，見 [§資料庫雙層](#資料庫雙層)。寄信 task 與 `daily_heartbeat` 仍不開資料庫，`app/scheduler/tasks.py` 的 `purge_audit_personal_data` 開（只碰 `audit_events`），API 行程與 `scheduler` 容器建 app 時也不會連資料庫（`WorkerDatabase` 延遲建立）。寄信的入口套件 `app/mail/` 站在 Service 之下、和 Repository 平行：只有消費者的 service 會呼叫它，router 不碰它，它也不碰資料庫與 `app.modules`，所以在 import 圖上到不了任何業務資料與測試集答案。目前的消費者是 `account` 模組的 `RegistrationService`、`PasswordResetService` 與 `UserInvitationService`。`UserInvitationService` 是唯一用當場寄的：唯讀檢查後先結束交易再 `send_now`，`FAILED` 時什麼都不寫並回報呼叫端，寄出或沒有寄信服務時才寫帳號與連結；沒有寄信服務時 commit 之後把設定密碼連結交給 `record_unsent_link`。`RegistrationService` 用排入背景寄法，不呼叫 `record_unsent_link`（沒有設定寄信服務時自行註冊整條關閉）。`PasswordResetService.deliver` 由 router 以 FastAPI 的 `BackgroundTasks` 排在回應送出之後執行，只做 `enqueue` 這一次發布，長時間的工作仍走 Celery；回報沒有寄信服務時把重設連結交給 `record_unsent_link`（規格要求連結留在伺服器紀錄），佇列收不下時只記一行不含收件者與連結的警告，不丟例外；這次申請照樣計次，被作廢的舊連結不復原。
 
 | 檔案 | 做什麼 |
 | :--- | :--- |
@@ -2254,7 +2339,7 @@ flowchart TD
 | 登記 | `app/scheduler/jobs.py` | `DailyJob` 是凍結的 dataclass：`name`（`^[a-z][a-z0-9_]{0,63}$`）、`task`（Celery 註冊名稱）、`soft_time_limit`（預設 270）、`time_limit`（預設 300，超過 300 拒絕）；建構時不合格就丟 `ValueError`。`build_beat_schedule` 每支一個 `crontab(minute, hour, nowfun=clock)`，`options` 帶 `queue="default"` 與兩個時間上限，不帶參數、不設 `expires`；名稱重複丟 `ValueError` |
 | 觸發 | `app/scheduler/beat.py` | `LabelSuiteScheduler` 繼承 `PersistentScheduler`：`setup_schedule()` 寫一行 `INFO` `scheduler=enabled at=<HH:MM>Z jobs=<名稱>`（不寫在 `__init__`，lazy 建構時不寫）；每次 `tick` 先更新存活心跳檔 `HEARTBEAT_PATH`（`/tmp/label-suite-beat.alive`，可由建構參數 `heartbeat_path` 覆寫）再照常檢查。補觸發靠 shelve 狀態檔記的 `last_run_at` |
 | 觀測 | `app/scheduler/observability.py` | `install_daily_job_log(jobs)` 接 `task_prerun`、`task_success`、`task_retry`、`task_failure` 四個 signal，只對登記的 task 寫 `dailyJob=` 行；在 `celery.app.trace` 與 `celery.beat` 掛 logging filter，見 [§log 安全規則](#log-安全規則)。重複呼叫以最後一次的清單為準 |
-| 示範工作 | `app/scheduler/tasks.py` | `daily_heartbeat`：`ignore_result=True`、`max_retries=0`、不收參數、不開資料庫，寫一行 `INFO` `dailyJob=daily_heartbeat outcome=alive`，證明「beat 送出、worker 執行」每天通過一次 |
+| 共用基礎建設的每日工作 | `app/scheduler/tasks.py` | 兩支，都是 `ignore_result=True`、`max_retries=0`、不收參數。`daily_heartbeat` 不開資料庫，寫一行 `INFO` `dailyJob=daily_heartbeat outcome=alive`，證明「beat 送出、worker 執行」每天通過一次。`purge_audit_personal_data`（`bind=True`）以 `worker_session(self.app)` 開同步 Session、呼叫 `core.audit_retention.AuditPersonalDataPurge(db).run()`，寫一行只有計數的 `INFO` `auditRetention=personal_data cleared=<n> batches=<n> complete=<true\|false>`；時間上限用預設 270／300 秒，見 [§稽核紀錄](#稽核紀錄)。兩支都只 import `app.core`，契約 `Scheduler entry does not import modules` 照擋 |
 | 業務的每日工作 | `app/modules/account/tasks.py` | `account` 的六支維護工作：既有五支 `purge_*` 加 `reclaim_avatar_files`，以 `app.modules.account.tasks.<名稱>` 登記，時間上限用預設 270／300 秒；見 [§account](#account) |
 | 手動觸發 | `app/scripts/run_daily_jobs.py` | 見下方「沒有每日觸發者時」 |
 | 啟動標示 | `app/main.py` | `create_app` 在 `CELERY_TASK_ALWAYS_EAGER` 為 `true` 時寫一行 `WARNING`，見 [§app factory 與 lifespan](#app-factory-與-lifespan) |
@@ -2299,6 +2384,10 @@ classDiagram
     <<celery task app/scheduler/tasks.py>>
     +daily_heartbeat() None
   }
+  class purge_audit_personal_data {
+    <<celery task app/scheduler/tasks.py>>
+    +purge_audit_personal_data(self Task) None
+  }
   class worker_assembly {
     <<assembly app/worker.py>>
     +TASK_MODULES list~str~
@@ -2315,6 +2404,7 @@ classDiagram
   worker_assembly ..> LabelSuiteScheduler : conf.beat_scheduler
   worker_assembly ..> install_daily_job_log : 啟動時接 signal 與 filter
   worker_assembly ..> daily_heartbeat : include ＋ DAILY_JOBS 一列
+  worker_assembly ..> purge_audit_personal_data : DAILY_JOBS 一列（同一個 task 模組）
   worker_assembly --> WorkerSettings : daily_jobs_utc_time
   build_beat_schedule ..> DailyJob : 讀
   build_beat_schedule ..> Clock : crontab nowfun
@@ -2389,7 +2479,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 - [ ] 第一個掛任務層鍵的模組在 `create_app` 放進 `app.state.task_membership_reader`（實作 `core.authz.TaskMembershipReader`）；沒放時任務範圍的端點一律回 `500 INTERNAL_ERROR`，不會退回成 `404`
 - [ ] 取得現在時間一律經 `app.core.clock`：model 的 `default=`、`onupdate=` 指向 `utc_now`，router 呼叫 `utc_now()` 後把 `now` 傳給 service，需要在測試控制時間的 service 以 `clock: Clock = utc_now` 接收；不直接呼叫 `datetime.now` 或 `time.time`
 - [ ] service 擁有交易：需要寫入時自己 commit，`get_db` 不會幫你 commit
-- [ ] 要留稽核紀錄時，在 `app/core/audit_registry.py` 的 `AUDIT_ACTIONS` 加一筆 `AuditActionSpec`（摘要欄位逐一列出，每欄都寫 `pii`，個資標 `pii=True`；審查時確認沒有欄位的內容是答案或測試集辨識資訊），service 在改業務資料的同一個交易裡先鎖列或比對版本、呼叫 `AuditRecorder.record` 後才 commit，`AuditEntryError` 不接住；不 import 別的模組、不自己寫 `audit_events`，見 [§稽核紀錄](#稽核紀錄)
+- [ ] 要留稽核紀錄時，在 `app/core/audit_registry.py` 的 `AUDIT_ACTIONS` 加一筆 `AuditActionSpec`（摘要欄位逐一列出，每欄都寫 `pii`，個資標 `pii=True`；審查時確認沒有欄位的內容是答案或測試集辨識資訊），service 在改業務資料的同一個交易裡先鎖列或比對版本、呼叫 `AuditRecorder.record` 後才 commit，`AuditEntryError` 不接住；不 import 別的模組、不自己寫 `audit_events`；讀自己的紀錄時以 `summary_view` 取值，被清除的個資照「已清除」呈現，不自己解析 `payload_summary`，見 [§稽核紀錄](#稽核紀錄)
 - [ ] 要寄信時由 service 從 `app.state.mail_service` 取 `MailService`，commit 之後才呼叫 `enqueue` 或 `send_now`；`enqueue` 丟的 `MailQueueUnavailableError` 要處理，不得吞掉；router 不得 import `app.mail`（`lint-imports` 會擋）
 - [ ] 要新增 Celery task 時，task 模組登記進 `app/worker.py` 的 `TASK_MODULES`；task 只收可 JSON 序列化的參數
 - [ ] task 要讀寫資料庫時，用 `worker_session(self.app)`；見 [§資料庫雙層](#資料庫雙層)
@@ -2453,6 +2543,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-05 | 稽核紀錄的個資保留期清除：`audit_events` 加 `pii_values`，`AuditRecorder` 把標 `pii` 的非空值搬過去、原位留 `null` 並在摘要加 `pii` 標記；`core.audit` 加 `summary_view`；新增 `core/audit_retention.py`（`AuditPersonalDataPurge`、`AuditRetentionPolicy`、`clear_personal_data`、`due_personal_data`）與每日工作 `app/scheduler/tasks.py` 的 `purge_audit_personal_data`；`months_before` 從 `account` 移到 `core/clock.py`；只新增的觸發器收窄成只放行清除個資的更新；`account_change_data` 改經 `summary_view` 並回 `beforeRemoved`、`afterRemoved`（[§稽核紀錄](#稽核紀錄)、[§每日排程](#每日排程)、[§account](#account)） | §稽核紀錄「兩層資料庫都以觸發器拒絕 `UPDATE`」與「`core` 不提供讀取函式」；`months_before` 是 `account` 的模組內函式 | [#934](https://github.com/label-suite/label-suite/issues/934)；[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)、[ADR-008 的 D7](../../development/adr/008-deployment-and-operations.mdx#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列) |
 | 2026-12-04 | 依使用者管理的實作校正 `account` 一節：列表的 query 參數由 router 逐一宣告（沒有 `UserListQuery`），`UserFilters` 在 repository；`UserAdminService` 直接回 `UpdatedUserData`；兩位系統管理員同時停用對方時，SQLite 上後到的請求等寫鎖後同樣回 `ACCOUNT_LAST_ADMIN`；重發在寄信期間 Email 被改也擋下；設定密碼信與重設信共用 `password_page_link`；Seeder 一節改成「沒有端點能建立 Seeder 管理員」（已落地並依實作校正；[§account](#account)） | 本文同日「SQLite 上後到者回 `ACCOUNT_UPDATE_CONFLICT`」 | [#728](https://github.com/label-suite/label-suite/issues/728) |
 | 2026-12-04 | `account` 加使用者管理：`router/users.py` 七個端點；`UserDirectoryService`（只讀）、`UserAdminService`（編輯、停用、啟用，改到角色或啟用狀態時先鎖全部啟用中的系統管理員列）、`UserInvitationService`（新增與重發，先以 `send_now` 當場寄、寄不出什麼都不寫，寄出或沒有寄信服務才寫）；兩個寫入的 service 以建構子注入 `clock`、每次操作只取一次 `now`（B13）；`ManagedUserRepository`、`AccountChangeRepository`；`audit_registry` 登錄六個 `user.*` 動作；OpenAPI 單數化的不規則表加 `status`；`users` 加 Seeder 保護觸發器（[§account](#account)、[§稽核紀錄](#稽核紀錄)、[§背景工作與寄信](#背景工作與寄信)） | §account「受邀者連結的產生與寄出還沒有」 | [#728](https://github.com/label-suite/label-suite/issues/728)；[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)、[D14](../../development/adr/003-backend-architecture.mdx#d14-後端業務模組的切分) |
 | 2026-12-04 | §稽核紀錄依實作校正：`AuditRegistry.get` 未登錄時回 `None`、加 `pii_fields`；`AuditRecorder` 的建構子只收 keyword；`AuditEntryError` 帶 `reason`、`action`、`field`；列舉欄位也收 `null`，長度上限套用到值裡的每個字串，值裡任何深度的鍵都套用欄位名規則；寫入的摘要是序列化後的副本 | Class 圖上 `get` 一律回 `AuditActionSpec`、`AuditEntryError` 只有 `reason` | [#757](https://github.com/label-suite/label-suite/issues/757) |
