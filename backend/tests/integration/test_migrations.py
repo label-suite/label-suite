@@ -414,6 +414,13 @@ def test_the_audit_revision_sits_on_the_orphan_scan_revision() -> None:
     assert revision.down_revision == AVATAR_ORPHAN_SCAN_REVISION
 
 
+def test_the_audit_pii_revision_sits_on_the_seeder_revision_and_is_the_only_head() -> None:
+    script = _script()
+
+    assert script.get_heads() == ["ca7b3831f63d"]
+    assert getattr(script.get_revision("ca7b3831f63d"), "down_revision", None) == "5621efad6f67"
+
+
 async def test_avatar_reclaim_revision_up_down_up_is_reversible(
     db_engine: AsyncEngine,
 ) -> None:
