@@ -12,7 +12,7 @@
 - **只新增保護收窄**：SQLite 與 PostgreSQL 都只放行「把另存的個資值清空、其餘欄位逐字不變」的更新；改到其他內容、把值改回來、刪除整筆、PostgreSQL 清空整張表仍一律拒絕（system-design D2）
 - **既有紀錄搬移**：新的資料庫版本把已寫下的「新增帳號」「編輯帳號」紀錄改成分開存的形狀；可降級，唯一無法還原的是升級後已被清除的值（system-design D8、§資料模型異動）
 - **06-01 異動紀錄顯示「已清除」**：`listAccountChanges` 回應的 `changes[]` 每一項加 `beforeRemoved`、`afterRemoved`；面板依這兩個旗標在被清除的值的位置顯示「已清除」／`Removed`（次要文字色），其他四種異動與操作者名稱不受影響（api-contract §listAccountChanges；ui-design §渲染規則）。只加欄位，**不是破壞性變更**；路徑、授權、錯誤碼不變
-- **規則與架構文件同步**：security-agent-rules S9、backend-agent-rules B8 寫明唯一例外；ADR-008 D6／D7、`architecture.mdx` §稽核與可追溯、資料表字典與 ER、`backend-modules.mdx`、`endpoint-authorization.mdx` 改成新規則（system-design D7）。`architecture.mdx`「任何封存或清除機制都要另外經過審核」那一句怎麼改，待維護者裁定（見待決問題）
+- **規則與架構文件同步**：security-agent-rules S9、backend-agent-rules B8 寫明唯一例外；ADR-008 D6／D7、`architecture.mdx` §稽核與可追溯、資料表字典與 ER、`backend-modules.mdx`、`endpoint-authorization.mdx` 改成新規則（system-design D7）。`architecture.mdx`「任何封存或清除機制都要另外經過審核」改寫成三樣證據：維護者對保留期與清除範圍的裁定、規劃審閱、不同模型家族的程式審查（clarification Q2）
 - **不做**：依帳號清除的入口或端點（日後帳號刪除重用同一個「清除一組紀錄」的做法，system-design D3）；帳號刪除功能本身；稽核紀錄的匯出、封存與讀取權限變更；06-02 角色權限頁寫入稽核事件（#729）
 
 ## Capabilities
@@ -42,15 +42,13 @@
 
 ## 驗收交接
 
-- **06-02-S73「帳號刪除時一併清除個資」**：本次沒有可以觸發它的流程（PRD 沒有帳號刪除），列為交接項；最終處理依維護者對下方待決問題 1 的回答
+- **06-02-S73「帳號刪除時一併清除個資」**：本次沒有可以觸發它的流程（PRD 沒有帳號刪除），移交 #942（帳號刪除請求與就地匿名化），由該單先補 PRD；本次交付的清除一組紀錄的做法供它重用（clarification Q1）
 - **06-02-S74「操作紀錄不受個資清除影響」**：交接給 #729，因為 06-02 角色權限頁目前不寫稽核事件。本次以 06-01-S63 的路徑驗證「清除不碰非個資的動作」
 - 06-02-S59「稽核紀錄至少保留一個曆年」：紀錄一直保留，自然成立，本次不改
 
-## 待決問題（交給 clarification）
+## 待決問題
 
-1. PRD §權限矩陣 表下第 3 條寫「帳號沒有刪除，只有停用與啟用」，規格 06-02 Q14 與 06-02-S73 卻定了「帳號刪除時當下清除」。S73 本次怎麼處理、是否要先把帳號刪除補進 PRD？（system-analysis 待決問題 2、需求矛盾 1）
-2. `architecture.mdx` §稽核與可追溯 要求「任何封存或清除機制都要另外經過審核」，什麼證據算審核完成（維護者 2026-12-05 的裁定、`design-reviewer` 規劃審閱、不同模型家族的程式審查，或另留一筆審核紀錄）？這一句在本次怎麼改寫？（system-analysis 待決問題 4）
-3. 其餘 system-analysis 待決問題的狀態：3、5、7、9 已由主 session 決定並寫進 system-design D3、D4、D7、D5；6 依上方驗收交接交給 #729；1（06-02 補保留期清除的業務流程）與 8（Issue #934 任務清單補上 06-01 顯示與 S9／B8）不影響行為，由 clarification 確認處理方式
+（無）原列的三題已由 clarification.md 處理：帳號刪除與 06-02-S73 見 Q1（移交 #942）；`architecture.mdx` 的審核證據見 Q2；system-analysis 待決問題 1、8 見 clarification P4、P1，其餘已寫進 system-design D3、D4、D5、D7。
 
 ## Impact
 
