@@ -175,21 +175,21 @@ import AuthorizationAndAnswerBoundary from '@notes/components/authorization-and-
 
 ### S9 稽核、脫敏與保留
 
-稽核列只增不改，log 不帶 PII 與 secret，XSS 靠輸出轉義而不是改寫輸入。
+稽核列不刪、除了清除個資值之外不改，log 不帶 PII 與 secret，XSS 靠輸出轉義而不是改寫輸入。
 
 | | |
 | :--- | :--- |
 | **適用路徑** | `backend/app/**` 寫稽核的地方；所有 log |
-| **禁止** | 更新或刪除 `audit_events` 的列；把 PII 或 secret 寫進 log；對帶答案的歷史做匿名化或單獨刪除；**為了「清理輸入」而改寫研究原文** |
-| **正例** | **刪除與保留的規則本體在 [backend-agent-rules.mdx](backend-agent-rules.mdx) 的 B8**（`audit_events` append-only、過了最短保留期只能墓碑化、帶答案的歷史不匿名化不單獨刪除），本條不重寫它、只補安全面：log 裡的 PII 與 secret **脫敏**；XSS 由**安全渲染**處理（輸出轉義），**不是改輸入** |
-| **例外** | 無 |
+| **禁止** | 刪除 `audit_events` 的列；以清除個資以外的方式更新它；把 PII 或 secret 寫進 log；對帶答案的歷史做匿名化或單獨刪除；**為了「清理輸入」而改寫研究原文** |
+| **正例** | **刪除與保留的規則本體在 [backend-agent-rules.mdx](backend-agent-rules.mdx) 的 B8**（`audit_events` 的列永遠不刪、標 `pii` 的值自寫下起保留 13 個月後由每日工作清除、帶答案的歷史不匿名化不單獨刪除），本條不重寫它、只補安全面：log 裡的 PII 與 secret **脫敏**；XSS 由**安全渲染**處理（輸出轉義），**不是改輸入** |
+| **例外** | 唯一的例外是清除個資：只把 `audit_events.pii_values` 從有值改成空值、其餘欄位不變，而且只經 `core.audit_retention.clear_personal_data` 產生這個更新；改其他欄位與整列刪除一樣禁止 |
 
 :::note{title="S9 的反例與檢查方式" collapsible}
-- **反例（append-only）**：`UPDATE audit_events SET actor_id = NULL WHERE ...`——補救 PII 不能靠改稽核列，要用墓碑化
+- **反例（append-only）**：`UPDATE audit_events SET actor_id = NULL WHERE ...`——它改的是 `pii_values` 以外的欄位，不在唯一例外內，而且 `actor_id` 是串起行為人的依據；補救 PII 要清除 `pii_values`，不能靠改稽核列的其他欄位
 - **反例（脫敏）**：`logger.info(f"reset_url={url}")`——寄信降級把設定密碼連結印在伺服器 log，那條 log 本身就是敏感資料，不得再帶進一般 log 管道
 - **反例（保留規則）**：單獨 `DELETE` 一列帶答案的歷史 JSON——它要跟著所屬的資料集版本或 run 存續
 - **反例（改寫原文）**：**為了防 XSS 把標記文本裡的 `<` 換成 `&lt;` 存進資料庫**——那會破壞 span 的字元 offset，而 offset 是序列標記的基礎
-- **檢查方式**：**人工／獨立審查**加**待建置**。append-only 可用資料庫層的規則擋 `UPDATE`／`DELETE`；「不改寫原文」要靠審查
+- **檢查方式**：**人工／獨立審查**加**待建置**。資料庫層的觸發器在兩層資料庫都擋 `DELETE`，也擋 `UPDATE` 除了「`pii_values` 由有值變空值、其餘欄位不變」之外的所有情形；「不改寫原文」要靠審查
 :::
 
 ### S10 驗收矩陣
@@ -254,7 +254,7 @@ import AuthorizationAndAnswerBoundary from '@notes/components/authorization-and-
 | S6 | ADR-005／ADR-007；[architecture.mdx](../architecture.mdx) 的隔離四道表（資料庫列與 Celery worker 列）。跨角色與跨任務的負向驗收為原始要求 |
 | S7 | `AGENTS.md` 硬性規則 5；ADR-010（沿用原則，config schema 已由 ADR-029 取代）；[architecture.mdx](../architecture.mdx) §任務設定 |
 | S8 | ADR-029（config schema）；ADR-031 已 Superseded，明寫「改成半開字元 offset span」，所以回退 token 對齊是回到被取代的模型；`AGENTS.md` 硬性規則 9（輸入驗證） |
-| S9 | ADR-038（沿用）；[architecture.mdx](../architecture.mdx) 的保留政策與「事件列永遠不刪，過了最短保留期後只能把 PII 欄位墓碑化」。「輸入驗證不任意改寫研究原文以免破壞 span」為原始明文要求，與 S8 的半開 offset 相扣 |
+| S9 | ADR-038（沿用）；[architecture.mdx](../architecture.mdx) 的保留政策與「事件列永遠不刪，標 `pii` 的值自寫下起 13 個月後清除」。「輸入驗證不任意改寫研究原文以免破壞 span」為原始明文要求，與 S8 的半開 offset 相扣 |
 | S10 | 八種情形為原始要求，照收。scaffold `auth-oidc.md` 的「每個端點涵蓋無 token、viewer、admin 三種」**沿用原則但不夠**——本專案的角色多一層（系統角色加任務成員身分），所以矩陣要寬得多 |
 
 ### 原始 repo（`singyichen/label-suite`）
@@ -297,6 +297,7 @@ import AuthorizationAndAnswerBoundary from '@notes/components/authorization-and-
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-05 | S9 的禁止改成「刪除 `audit_events` 的列；以清除個資以外的方式更新它」，例外只有把 `pii_values` 從有值改成空值、其餘欄不變，且只經 `core.audit_retention.clear_personal_data`（[S9](#s9-稽核脫敏與保留)） | S9 的「更新或刪除 `audit_events` 的列」與「例外：無」 | [#934](https://github.com/label-suite/label-suite/issues/934)；audit-pii-purge design D12 |
 | 2026-11-28 | 資安規則對照 OWASP Top 10:2025，放在本文附錄；ASVS 之後有需要再另開 | —（原本沒有任何 OWASP 對照） | [#796](https://github.com/label-suite/label-suite/issues/796#issuecomment-7235415173) |
 | 2026-11-28 | A08 的 Actions 與 Dockerfile 基底映像改以 commit SHA 與 digest 釘住；A09 異常告警列為暫時接受的風險，待 #695 與 #757 完成後重新評估 | —（原本以版本標籤引用，異常告警沒有追蹤處） | [#798](https://github.com/label-suite/label-suite/issues/798#issuecomment-7235655644) |
 | 2026-11-26 | S4 的失效規則改成：系統角色變更不撤銷登入狀態，下一次操作用新角色；帳號停用與規格 01-05 列出的改動才加一 `credential_version` 並撤銷 | S4 原本的撤銷事件清單（帳號停用、系統角色變更、任務成員身分變更） | [#719](https://github.com/label-suite/label-suite/issues/719#issuecomment-7187190476) |

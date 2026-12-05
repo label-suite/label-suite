@@ -33,10 +33,10 @@
 
 ## 5. 規則、ADR 與架構文件（可平行，不依賴 1～4 組）
 
-- [ ] 5.1 依 design D12 與 system-design D7，改 `docs/development/rules/security-agent-rules.mdx` S9：禁止欄改成「刪除 `audit_events` 的列；以清除個資以外的方式更新它」，例外欄寫明唯一例外（`pii_values` 從有值改成空值、其餘欄不變，只經 `core.audit_retention.clear_personal_data`），反例的 `UPDATE audit_events SET actor_id = NULL` 保留並說明為什麼仍是反例；決策紀錄加一列。跑 `pnpm check:specs` 與 `pnpm exec notecraftapp build docs --rebuild` 通過。[@technical-writer]
-- [ ] 5.2 改 `docs/development/rules/backend-agent-rules.mdx` B8：正例改成「稽核事件列永遠不刪；其中標 `pii` 的值自寫下起保留 13 個月，由每日工作清除，清除只能把 `pii_values` 改成空值」；決策紀錄加一列並依日期排序。跑 `pnpm check:specs` 與 `pnpm exec notecraftapp build docs --rebuild` 通過。[@technical-writer]
-- [ ] 5.3 改 `docs/development/adr/008-deployment-and-operations.mdx`：D6 決定與「變困難」第 3 條改成個資值另存、只放行清除個資的更新；D7 決定、匿名化細節表與後果改成紀錄一直保留（「至少一個曆年」仍成立）、個資自寫下起 13 個月、刪除請求時這個帳號在稽核紀錄裡的個資當下清除；**D7 的標題不改**，以 `rg -n "008-deployment-and-operations.mdx#d7" docs` 確認既有錨點仍指得到。跑 `pnpm exec notecraftapp build docs --rebuild` 通過。[@technical-writer]
-- [ ] 5.4 依 clarification Q2 改 `docs/development/architecture.mdx` §稽核與可追溯 摺疊區塊：`payload_summary` 列改寫、加 `pii_values` 列；「保留至少一個日曆年，沒有自動刪除；任何封存或清除機制都要另外經過審核」改成紀錄一直保留、個資 13 個月每日清除，且清除機制的審核以三樣證據為準（維護者對保留期與清除範圍的裁定、規劃審閱、不同模型家族的程式審查，都留在 PR 上）。以 `rg -n "另外經過審核|沒有自動刪除|至少保留 1 個曆年" docs/development docs/diagrams/architecture` 確認除凍結快照 `data-field-inventory.mdx` 外沒有殘留舊規則。跑 `pnpm exec notecraftapp build docs --rebuild` 通過。[@technical-writer]
+- [x] 5.1 依 design D12 與 system-design D7，改 `docs/development/rules/security-agent-rules.mdx` S9：禁止欄改成「刪除 `audit_events` 的列；以清除個資以外的方式更新它」，例外欄寫明唯一例外（`pii_values` 從有值改成空值、其餘欄不變，只經 `core.audit_retention.clear_personal_data`），反例的 `UPDATE audit_events SET actor_id = NULL` 保留並說明為什麼仍是反例；決策紀錄加一列。跑 `pnpm check:specs` 與 `pnpm exec notecraftapp build docs --rebuild` 通過。[@technical-writer]
+- [x] 5.2 改 `docs/development/rules/backend-agent-rules.mdx` B8：正例改成「稽核事件列永遠不刪；其中標 `pii` 的值自寫下起保留 13 個月，由每日工作清除，清除只能把 `pii_values` 改成空值」；決策紀錄加一列並依日期排序。跑 `pnpm check:specs` 與 `pnpm exec notecraftapp build docs --rebuild` 通過。[@technical-writer]
+- [x] 5.3 改 `docs/development/adr/008-deployment-and-operations.mdx`：D6 決定與「變困難」第 3 條改成個資值另存、只放行清除個資的更新；D7 決定、匿名化細節表與後果改成紀錄一直保留（「至少一個曆年」仍成立）、個資自寫下起 13 個月、刪除請求時這個帳號在稽核紀錄裡的個資當下清除；**D7 的標題不改**，以 `rg -n "008-deployment-and-operations.mdx#d7" docs` 確認既有錨點仍指得到。跑 `pnpm exec notecraftapp build docs --rebuild` 通過。[@technical-writer]
+- [x] 5.4 依 clarification Q2 改 `docs/development/architecture.mdx` §稽核與可追溯 摺疊區塊：`payload_summary` 列改寫、加 `pii_values` 列；「保留至少一個日曆年，沒有自動刪除；任何封存或清除機制都要另外經過審核」改成紀錄一直保留、個資 13 個月每日清除，且清除機制的審核以三樣證據為準（維護者對保留期與清除範圍的裁定、規劃審閱、不同模型家族的程式審查，都留在 PR 上）。以 `rg -n "另外經過審核|沒有自動刪除|至少保留 1 個曆年" docs/development docs/diagrams/architecture` 確認除凍結快照 `data-field-inventory.mdx` 外沒有殘留舊規則。跑 `pnpm exec notecraftapp build docs --rebuild` 通過。[@technical-writer]
 
 ## 6. 雙資料庫整合驗證
 

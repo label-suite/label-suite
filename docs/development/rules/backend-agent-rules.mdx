@@ -156,7 +156,7 @@ API 一個請求一個 session、worker 一個 task 一個同步 session，用�
 | :--- | :--- |
 | **適用路徑** | `backend/app/modules/**`、`backend/alembic/**` |
 | **禁止** | **把「所有 entity 一律軟刪除」當成預設**；對帶答案的歷史資料做 PII 匿名化或單獨刪除 |
-| **正例** | 每一種資料的刪除語意依**功能規格與資料保留政策**個別決定。稽核事件列**永遠不刪**，過了最短保留期只能把 PII 欄位墓碑化；帶答案的歷史 JSON 跟著它所屬的資料集版本或 run 存續 |
+| **正例** | 每一種資料的刪除語意依**功能規格與資料保留政策**個別決定。稽核事件列**永遠不刪**；其中標 `pii` 的值自寫下起保留 13 個月，由每日工作清除，清除只能把 `pii_values` 改成空值；帶答案的歷史 JSON 跟著它所屬的資料集版本或 run 存續 |
 | **例外** | 規格明確要求軟刪除的那些資料照做，並在 model 的 docstring 指向該規格 |
 
 檢查方式是**人工／獨立審查**：刪除語意是規格問題，沒有辦法機械判定，所以現在就要做。
@@ -328,7 +328,7 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 | B5 | scaffold `database.md` §ORM 唯一原則（**沿用**，含它的 DDL 例外）；[architecture.mdx](../architecture.mdx) 的分層表已寫「不寫原生 SQL（migration DDL 例外）」。另外，資料遷移要個別說明，不把 migration 變成任意 SQL 逃生門 |
 | B6 | scaffold `database.md` §Migration（**沿用**：不用 synchronize、可 up 可 down、已部署凍結、讀過產物）；[architecture.mdx](../architecture.mdx) §資料庫雙層 的「schema 一律走 Alembic migration」與同節的「不用 `synchronize` 類的自動同步」。「所有 migration 同時 transaction 加 CONCURRENTLY」不採用 |
 | B7 | ADR-024 資料庫雙層（**沿用**，理由見 [ADR-003 的 D7](../adr/003-backend-architecture.mdx#d7-資料庫分兩層)）；[architecture.mdx](../architecture.mdx) 的兩層表與驅動推導。scaffold `integration-test-http.md` 的「真 Postgres test db」**沿用原則**，但它的 NestJS harness 不轉用（測試分層見 [testing-agent-rules.mdx](testing-agent-rules.mdx)） |
-| B8 | ADR-038 資料保留、刪除與匿名化（**沿用**）；[architecture.mdx](../architecture.mdx) 的保留政策列與稽核 append-only。scaffold `database.md` §軟刪除（鐵律）刻意不採用，不套用「所有 entity 一律軟刪除」 |
+| B8 | ADR-038 資料保留、刪除與匿名化（**沿用**）；[architecture.mdx](../architecture.mdx) 的保留政策列與稽核紀錄只新增、只放行清除個資的更新。scaffold `database.md` §軟刪除（鐵律）刻意不採用，不套用「所有 entity 一律軟刪除」 |
 | B9 | ADR-007 Celery（**沿用**，理由見 [ADR-003 的 D8](../adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)）；[architecture.mdx](../architecture.mdx) 的 Celery 分層列（「不處理 HTTP、不回傳使用者可見訊息」）與評分流程圖。授權本身見 [security-agent-rules.mdx](security-agent-rules.mdx) |
 | B10 | `AGENTS.md` 硬性規則 8（祕密只從環境變數）與硬性規則 9（輸入驗證）；ADR-035 Google SSO 可選；寄信降級的維護者裁定（見[決策紀錄](#決策紀錄)）。「自行印出密碼或重設連結」是要防的，降級的做法未決時不自己決定 |
 | B11 | issue [#561](https://github.com/label-suite/label-suite/issues/561)、Epic [#560](https://github.com/label-suite/label-suite/issues/560)；`clarification.md` Q1（與「不採用機械行數門檻」並存）、Q5（檔案行數 400 與例外表）、Q6（複雜度 10、敘述 30、分支 10）、Q7（`alembic/versions/` 例外）、T2。不是來自參考來源，而是本 repo 維護者裁定 |
@@ -388,6 +388,7 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-05 | B8 的稽核事件列永遠不刪，標 `pii` 的值自寫下起保留 13 個月、由每日工作清除，清除只能把 `pii_values` 改成空值（[B8](#b8-刪除軟刪除與匿名化)） | B8 的「過了最短保留期只能把 PII 欄位墓碑化」 | [#934](https://github.com/label-suite/label-suite/issues/934)；audit-pii-purge design D12 |
 | 2026-12-04 | B4 的例外加上 06-01 新增帳號與重發設定密碼信的「先寄後寫」：交易外同步寄一次、不重試，寄不出就不寫入（[B4](#b4-交易的擁有層)） | —（B4 原本只允許外部呼叫放在 commit 之後） | [#728](https://github.com/label-suite/label-suite/issues/728)；user-management clarification Q1、design D2 |
 | 2026-12-04 | 兩個資料庫 job 以 `-n auto` 平行執行，PostgreSQL 輪每個行程使用自己的 `<基底>_gw<n>` 資料庫、帳號需要建庫權限，`backend-redis` 維持單一行程（[B7](#b7-雙資料庫的測試要求)） | 兩個資料庫 job 單一行程共用 `TEST_DATABASE_URL` 的資料庫 | [#938](https://github.com/label-suite/label-suite/issues/938) |
 | 2026-12-03 | B1 的資料庫 driver 邊界擴為只有 `app.core` 可直接 import；共用衝突辨識同時支援 `sqlstate` 與 psycopg2 的 `pgcode`（[B1](#b1-分層與允許的-import)） | 只禁止 `app.modules` 直接 import driver，且同步 PostgreSQL driver 的衝突碼未被辨識 | [#929](https://github.com/label-suite/label-suite/issues/929) |
