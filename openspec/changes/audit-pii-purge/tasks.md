@@ -40,9 +40,9 @@
 
 ## 6. 雙資料庫整合驗證
 
-- [ ] 6.1 在 SQLite 執行 `cd backend && uv run pytest -m 'not redis'`、`uv run ruff check .`、`uv run ruff format --check .`、`uv run mypy --strict app`、`uv run lint-imports`，記錄 pytest 摘要與 skipped 數；`backend/tests/unit/test_size_limits.py` 通過且 `EXEMPTIONS` 沒有新增。[@backend-developer]
-- [ ] 6.2 以 PostgreSQL 16 執行 `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://... uv run pytest -m 'not redis'` 一次，確認 0 skipped；再以同一個資料庫依序執行 `uv run pytest tests/integration/test_audit_events_pii_guard.py tests/integration/test_audit_pii_migration.py tests/integration/test_audit_retention.py tests/integration/test_audit_retention_volume.py tests/integration/account/`，證明稽核測試結束後帳號測試的清理不被稽核列或殘留連線擋住。[@backend-developer]
-- [ ] 6.3 在 repo 根目錄執行 `pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 06-01,06-02`（`06-02-S68`～`S72`、`06-01-S62`、`S63` 都對到測試；重複標註依 design D10 在 `scenario-ledger.json` 補 `owner`；`06-02-S73`、`S74` 維持 `moved`）、`pnpm exec openspec validate audit-pii-purge --strict`。依 system-design T5 以 `git log --oneline origin/main -- backend/app/core/audit_registry.py` 與讀 `AUDIT_ACTIONS` 確認登錄仍只有六種 `user.*` 動作；有新的個資動作時停下回報，不在本 task 改 migration。[@backend-developer]
+- [x] 6.1 在 SQLite 執行 `cd backend && uv run pytest -m 'not redis'`、`uv run ruff check .`、`uv run ruff format --check .`、`uv run mypy --strict app`、`uv run lint-imports`，記錄 pytest 摘要與 skipped 數；`backend/tests/unit/test_size_limits.py` 通過且 `EXEMPTIONS` 沒有新增。[@backend-developer]
+- [x] 6.2 以 PostgreSQL 16 執行 `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://... uv run pytest -m 'not redis'` 一次，確認 0 skipped；再以同一個資料庫依序執行 `uv run pytest tests/integration/test_audit_events_pii_guard.py tests/integration/test_audit_pii_migration.py tests/integration/test_audit_retention.py tests/integration/test_audit_retention_volume.py tests/integration/account/`，證明稽核測試結束後帳號測試的清理不被稽核列或殘留連線擋住。[@backend-developer]
+- [x] 6.3 在 repo 根目錄執行 `pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 06-01,06-02`（`06-02-S68`～`S72`、`06-01-S62`、`S63` 都對到測試；重複標註依 design D10 在 `scenario-ledger.json` 補 `owner`；`06-02-S73`、`S74` 維持 `moved`）、`pnpm exec openspec validate audit-pii-purge --strict`。依 system-design T5 以 `git log --oneline origin/main -- backend/app/core/audit_registry.py` 與讀 `AUDIT_ACTIONS` 確認登錄仍只有六種 `user.*` 動作；有新的個資動作時停下回報，不在本 task 改 migration。[@backend-developer]
 
 ## Workflow follow-up
 
