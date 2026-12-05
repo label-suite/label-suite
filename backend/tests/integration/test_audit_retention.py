@@ -31,14 +31,14 @@ from app.core.audit_retention import (
     AuditRetentionPolicy,
 )
 from app.core.celery_app import LabelSuiteCelery, create_celery_app, database_of, worker_session
-from app.core.clock import Clock, months_before
+from app.core.clock import Clock, MonotonicClock, months_before
 from app.core.config import WorkerSettings
 from app.modules.account.models import User
 from app.scheduler import tasks as scheduler_tasks
 from app.scheduler.observability import LOGGER_NAME
 from tests.conftest import TEST_DATABASE_URL, make_test_database_settings, run_alembic
 from tests.integration.conftest import reset_audit_schema
-from tests.support.retention import SteppingClock
+from tests.support.retention import SteppingClock, SteppingTimer
 
 pytestmark = pytest.mark.integration
 
@@ -99,11 +99,15 @@ def worker(tmp_path: Path, audit_engine: AsyncEngine) -> Iterator[LabelSuiteCele
 
 
 def _purge(
-    app: LabelSuiteCelery, *, clock: Clock = lambda: NOW, batch_size: int = 500
+    app: LabelSuiteCelery,
+    *,
+    clock: Clock = lambda: NOW,
+    timer: MonotonicClock = lambda: 0.0,
+    batch_size: int = 500,
 ) -> AuditRetentionOutcome:
     policy = AuditRetentionPolicy(batch_size=batch_size)
     with worker_session(app) as db:
-        return AuditPersonalDataPurge(db, policy=policy, clock=clock).run()
+        return AuditPersonalDataPurge(db, policy=policy, clock=clock, timer=timer).run()
 
 
 async def _actor(engine: AsyncEngine) -> uuid.UUID:
@@ -296,7 +300,7 @@ async def test_an_unfinished_run_is_carried_on_oldest_first(
 ) -> None:
     ids = [await _record(audit_engine, DUE - timedelta(hours=5 - n)) for n in range(5)]
 
-    first = _purge(worker, clock=SteppingClock(NOW, timedelta(seconds=120)), batch_size=2)
+    first = _purge(worker, timer=SteppingTimer(120.0), batch_size=2)
 
     assert first == AuditRetentionOutcome(cleared=4, batches=2, complete=False)
     assert [bool(await _removed(audit_engine, i)) for i in ids] == [True] * 4 + [False]
@@ -304,6 +308,19 @@ async def test_an_unfinished_run_is_carried_on_oldest_first(
     second = _purge(worker, clock=lambda: NOW + timedelta(days=1), batch_size=2)
 
     assert second == AuditRetentionOutcome(cleared=1, batches=1, complete=True)
+    assert all([await _removed(audit_engine, i) == ALL_FOUR for i in ids])
+
+
+async def test_the_time_budget_ignores_wall_clock_jumps(
+    audit_engine: AsyncEngine, worker: LabelSuiteCelery
+) -> None:
+    ids = [await _record(audit_engine, DUE - timedelta(hours=5 - n)) for n in range(5)]
+    wall = SteppingClock(NOW, timedelta(hours=1))
+
+    outcome = _purge(worker, clock=wall, timer=lambda: 0.0, batch_size=2)
+
+    assert outcome == AuditRetentionOutcome(cleared=5, batches=3, complete=True)
+    assert wall.calls == 1
     assert all([await _removed(audit_engine, i) == ALL_FOUR for i in ids])
 
 

@@ -4,7 +4,9 @@ Application code reads "now" through ``utc_now`` and never calls
 ``datetime.now`` or ``time.time`` itself. Classes whose behaviour depends on
 the time take a ``Clock`` in their constructor and default it to ``utc_now``,
 so tests can pass a fixed clock. Monotonic timers such as
-``time.perf_counter`` measure elapsed time and are exempt.
+``time.perf_counter`` measure elapsed time and are exempt; a class that budgets
+elapsed time takes a ``MonotonicClock`` (default ``time.monotonic``) next to its
+``Clock``, so a wall-clock jump neither ends nor extends the budget.
 
 ``months_before`` is the one calendar-month step back that every retention period uses,
 so two "13 months" rules cannot drift apart.
@@ -16,10 +18,16 @@ import calendar
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-__all__ = ["Clock", "months_before", "utc_now"]
+__all__ = ["Clock", "MonotonicClock", "months_before", "utc_now"]
 
 Clock = Callable[[], datetime]
 """A zero-argument callable returning a timezone-aware UTC datetime."""
+
+MonotonicClock = Callable[[], float]
+"""A zero-argument callable returning monotonic seconds, such as ``time.monotonic``.
+
+Only differences between two readings mean anything; use it for elapsed time, never as
+"now"."""
 
 
 def utc_now() -> datetime:

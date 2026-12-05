@@ -7,6 +7,8 @@ refuses values a run cannot honour, and the two statement builders refuse argume
 outside their bounds before any SQL exists.
 """
 
+import inspect
+import time
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
@@ -14,12 +16,13 @@ from sqlalchemy import Select, Update
 from sqlalchemy.dialects import postgresql, sqlite
 
 from app.core.audit_retention import (
+    AuditPersonalDataPurge,
     AuditRetentionOutcome,
     AuditRetentionPolicy,
     clear_personal_data,
     due_personal_data,
 )
-from app.core.clock import months_before
+from app.core.clock import months_before, utc_now
 
 NOW = datetime(2027, 3, 31, 10, 0, tzinfo=UTC)
 
@@ -32,6 +35,13 @@ def test_the_defaults() -> None:
         500,
         timedelta(seconds=240),
     )
+
+
+def test_the_cutoff_reads_the_wall_clock_and_the_budget_a_monotonic_one() -> None:
+    parameters = inspect.signature(AuditPersonalDataPurge).parameters
+
+    assert parameters["clock"].default is utc_now
+    assert parameters["timer"].default is time.monotonic
 
 
 @pytest.mark.parametrize(

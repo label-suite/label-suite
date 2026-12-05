@@ -13,6 +13,7 @@ does no I/O and does not commit, so any caller runs it in its own transaction, s
 async.
 """
 
+import time
 from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -22,7 +23,7 @@ from sqlalchemy import CursorResult, Select, Update, null, select, update
 from sqlalchemy.orm import Session
 
 from app.core.audit import AuditEvent
-from app.core.clock import Clock, months_before, utc_now
+from app.core.clock import Clock, MonotonicClock, months_before, utc_now
 
 __all__ = [
     "MAX_BATCH_SIZE",
@@ -154,7 +155,9 @@ class AuditPersonalDataPurge:
     Args:
         db: The worker's sync session; the caller opens and closes it.
         policy: The retention rules; ``AuditRetentionPolicy()`` when omitted.
-        clock: Where "now" and the time budget come from (B13).
+        clock: Where "now" comes from, which sets the 13-month cutoff (B13).
+        timer: Monotonic seconds that measure the time budget, so a wall-clock jump
+            neither ends nor extends a run; ``time.monotonic`` when omitted.
     """
 
     def __init__(
@@ -163,10 +166,12 @@ class AuditPersonalDataPurge:
         *,
         policy: AuditRetentionPolicy | None = None,
         clock: Clock = utc_now,
+        timer: MonotonicClock = time.monotonic,
     ) -> None:
         self._db = db
         self._policy = policy or AuditRetentionPolicy()
         self._clock = clock
+        self._timer = timer
 
     def run(self) -> AuditRetentionOutcome:
         """Clear every due record, oldest first, until none is left or time runs out.
@@ -180,8 +185,9 @@ class AuditPersonalDataPurge:
         Returns:
             The counts, and whether the run finished.
         """
-        started = self._clock()
-        cutoff = self._policy.cutoff(started)
+        cutoff = self._policy.cutoff(self._clock())
+        budget = self._policy.time_budget.total_seconds()
+        started = self._timer()
         cleared = batches = 0
         while True:
             ids = list(self._db.scalars(due_personal_data(cutoff, self._policy.batch_size)))
@@ -193,5 +199,5 @@ class AuditPersonalDataPurge:
             self._db.commit()
             cleared += int(result.rowcount)
             batches += 1
-            if self._clock() - started >= self._policy.time_budget:
+            if self._timer() - started >= budget:
                 return AuditRetentionOutcome(cleared, batches, complete=False)

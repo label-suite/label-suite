@@ -2,6 +2,7 @@
 
 ``SteppingClock`` is a ``Clock`` that moves forward a fixed step on every call, so a
 test can make the purge's time budget run out after a chosen number of batches.
+``SteppingTimer`` does the same for a ``MonotonicClock``, counting seconds as a float.
 ``ReferencedSessions`` and ``FailingReferences`` implement ``SessionReferenceChecker``:
 the first reports chosen sessions as still referenced by annotation work, the second
 raises a given error on a chosen call. Both are handed to ``AccountRetentionService``'s
@@ -14,7 +15,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
-__all__ = ["FailingReferences", "ReferencedSessions", "SteppingClock"]
+__all__ = ["FailingReferences", "ReferencedSessions", "SteppingClock", "SteppingTimer"]
 
 
 class SteppingClock:
@@ -32,6 +33,26 @@ class SteppingClock:
 
     def __call__(self) -> datetime:
         """Return the current time and move on by one step."""
+        now = self._next
+        self._next += self._step
+        self.calls += 1
+        return now
+
+
+class SteppingTimer:
+    """Returns ``0.0``, then ``step``, ``2 * step`` and so on, in seconds.
+
+    Args:
+        step: How many seconds each later call moves.
+    """
+
+    def __init__(self, step: float) -> None:
+        self._next = 0.0
+        self._step = step
+        self.calls = 0
+
+    def __call__(self) -> float:
+        """Return the current reading and move on by one step."""
         now = self._next
         self._next += self._step
         self.calls += 1
