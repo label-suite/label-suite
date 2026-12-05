@@ -40,9 +40,6 @@ from tests.conftest import TEST_DATABASE_URL, alembic_config, run_alembic
 from tests.integration.conftest import reset_audit_schema
 
 pytestmark = pytest.mark.integration
-requires_sqlite = pytest.mark.skipif(
-    TEST_DATABASE_URL is not None, reason="SQLite only: PostgreSQL runs the revision atomically"
-)
 
 SEEDER_REVISION = "5621efad6f67"
 WHEN = datetime(2026, 12, 4, 9, 0, tzinfo=UTC)
@@ -286,59 +283,64 @@ def _version(connection: Connection) -> str:
     return str(connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one())
 
 
-@requires_sqlite
-async def test_a_sqlite_upgrade_that_stopped_part_way_finishes_when_run_again(
-    old_engine: AsyncEngine,
-) -> None:
-    moved = await _write_old(old_engine, "user.updated", UPDATED)
-    pending = await _write_old(old_engine, "user.updated", UPDATED)
-    created = await _write_old(old_engine, "user.created", CREATED)
-    # The state a run of this revision leaves when it fails mid data move on SQLite,
-    # where DDL commits early: old update trigger gone, column added, one row moved,
-    # no index, no guard trigger, and the version row still at the revision below.
-    async with old_engine.begin() as conn:
-        await conn.execute(text("DROP TRIGGER audit_events_reject_update"))
-        await conn.execute(text("ALTER TABLE audit_events ADD COLUMN pii_values JSON"))
-        await conn.execute(
-            text(
-                "UPDATE audit_events SET payload_summary = :summary, pii_values = :pii_values"
-                " WHERE id = :id"
-            ).bindparams(
-                summary=json.dumps(UPDATED_SUMMARY),
-                pii_values=json.dumps(UPDATED_VALUES),
-                id=moved,
-            )
-        )
-    async with old_engine.connect() as conn:
-        assert await conn.run_sync(_version) == SEEDER_REVISION
-        assert "ix_audit_events_pii_pending" not in await conn.run_sync(_indexes)
-        assert "audit_events_guard_update" not in await conn.run_sync(_sqlite_triggers)
+if TEST_DATABASE_URL is None:
+    # PostgreSQL runs the revision in one transaction, so a part-way state cannot exist
+    # there and a PostgreSQL run does not collect this test at all.
 
-    await run_alembic(old_engine, "upgrade", "head")
-
-    assert await _read_new(old_engine, moved) == (UPDATED_SUMMARY, UPDATED_VALUES)
-    assert await _read_new(old_engine, pending) == (UPDATED_SUMMARY, UPDATED_VALUES)
-    created_summary, created_values = await _read_new(old_engine, created)
-    assert created_summary["changes"]["email"] == {"from": None, "to": None}
-    assert created_summary["changes"]["name"] == {"from": None, "to": None}
-    assert created_values == {
-        "changes": {"email": {"to": "amy@example.com"}, "name": {"to": "Amy"}},
-        "details": {},
-    }
-    async with old_engine.connect() as conn:
-        assert await conn.run_sync(_version) != SEEDER_REVISION
-        assert (await conn.run_sync(_indexes))["ix_audit_events_pii_pending"] == [
-            "occurred_at",
-            "id",
-        ]
-        assert await conn.run_sync(_sqlite_triggers) == SQLITE_TRIGGERS
-    with pytest.raises(IntegrityError):
+    async def test_a_sqlite_upgrade_that_stopped_part_way_finishes_when_run_again(
+        old_engine: AsyncEngine,
+    ) -> None:
+        moved = await _write_old(old_engine, "user.updated", UPDATED)
+        pending = await _write_old(old_engine, "user.updated", UPDATED)
+        created = await _write_old(old_engine, "user.created", CREATED)
+        # The state a run of this revision leaves when it fails mid data move on SQLite,
+        # where DDL commits early: old update trigger gone, column added, one row moved,
+        # no index, no guard trigger, and the version row still at the revision below.
         async with old_engine.begin() as conn:
+            await conn.execute(text("DROP TRIGGER audit_events_reject_update"))
+            await conn.execute(text("ALTER TABLE audit_events ADD COLUMN pii_values JSON"))
             await conn.execute(
-                text("UPDATE audit_events SET action = 'x' WHERE id = :id").bindparams(id=moved)
+                text(
+                    "UPDATE audit_events SET payload_summary = :summary, pii_values = :pii_values"
+                    " WHERE id = :id"
+                ).bindparams(
+                    summary=json.dumps(UPDATED_SUMMARY),
+                    pii_values=json.dumps(UPDATED_VALUES),
+                    id=moved,
+                )
             )
-    with pytest.raises(IntegrityError):
-        async with old_engine.begin() as conn:
-            await conn.execute(text("DELETE FROM audit_events WHERE id = :id").bindparams(id=moved))
-    await _clear(old_engine, moved)
-    assert await _read_new(old_engine, moved) == (UPDATED_SUMMARY, None)
+        async with old_engine.connect() as conn:
+            assert await conn.run_sync(_version) == SEEDER_REVISION
+            assert "ix_audit_events_pii_pending" not in await conn.run_sync(_indexes)
+            assert "audit_events_guard_update" not in await conn.run_sync(_sqlite_triggers)
+
+        await run_alembic(old_engine, "upgrade", "head")
+
+        assert await _read_new(old_engine, moved) == (UPDATED_SUMMARY, UPDATED_VALUES)
+        assert await _read_new(old_engine, pending) == (UPDATED_SUMMARY, UPDATED_VALUES)
+        created_summary, created_values = await _read_new(old_engine, created)
+        assert created_summary["changes"]["email"] == {"from": None, "to": None}
+        assert created_summary["changes"]["name"] == {"from": None, "to": None}
+        assert created_values == {
+            "changes": {"email": {"to": "amy@example.com"}, "name": {"to": "Amy"}},
+            "details": {},
+        }
+        async with old_engine.connect() as conn:
+            assert await conn.run_sync(_version) != SEEDER_REVISION
+            assert (await conn.run_sync(_indexes))["ix_audit_events_pii_pending"] == [
+                "occurred_at",
+                "id",
+            ]
+            assert await conn.run_sync(_sqlite_triggers) == SQLITE_TRIGGERS
+        with pytest.raises(IntegrityError):
+            async with old_engine.begin() as conn:
+                await conn.execute(
+                    text("UPDATE audit_events SET action = 'x' WHERE id = :id").bindparams(id=moved)
+                )
+        with pytest.raises(IntegrityError):
+            async with old_engine.begin() as conn:
+                await conn.execute(
+                    text("DELETE FROM audit_events WHERE id = :id").bindparams(id=moved)
+                )
+        await _clear(old_engine, moved)
+        assert await _read_new(old_engine, moved) == (UPDATED_SUMMARY, None)
