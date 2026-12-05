@@ -4,14 +4,14 @@ description: '系統管理員在這頁管理全平台帳號、系統角色與帳
 category: '規格書'
 tags: [規格書, 系統管理, 已定案]
 createdAt: '2026-11-04'
-updatedAt: '2026-11-30'
+updatedAt: '2026-12-05'
 ---
 
 import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 06-01 使用者管理
 
-:badge[已定案]{variant="success"} :badge[變更 #724]{variant="warning" href="https://github.com/label-suite/label-suite/issues/724"} :badge[系統管理]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #934]{variant="warning" href="https://github.com/label-suite/label-suite/issues/934"} :badge[系統管理]{variant="neutral"}
 
 > 來源：舊規格 `specs/admin/006-user-management/spec.md` v1.4.0（`label-suite` repo，2026-10-12），以及 2026-10-29 的決議（#17）；依 Issue #32 改寫為新的章節結構
 > 參考畫面：`design/prototype/pages/admin/user-management.html`
@@ -204,6 +204,9 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 - 每筆紀錄包含時間、操作類型、操作者與變更前後的差異；由新到舊排列；時間依瀏覽者裝置的時區顯示
 - 操作類型有六種：新增、編輯、停用、啟用、角色變更、重發設定密碼信；重發在**新連結有產生時**留下紀錄——已設定寄信服務但寄失敗時整個重發不生效，所以沒有紀錄；沒有寄信服務時重發生效，留下紀錄
 - 紀錄不會出現密碼、設定密碼連結或其他登入用的資料
+- <mark>「新增」與「編輯」的紀錄帶著姓名與 Email；這些個資保留 13 個月，期滿或帳號被刪除時會被清除，規則見[規格 06-02 §稽核事件與保存期限](./02-role-settings.mdx#稽核事件與保存期限)</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup>
+- <mark>被清除的值，每一個都顯示「已清除」（英文介面「Removed」），用次要文字色；保留期滿與帳號刪除兩種情況顯示同一個詞，不透露是哪一種</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup>（[§已確認決議](#已確認決議) Q13）
+- <mark>其他四種異動不帶姓名與 Email，不受清除影響；操作者名稱取自操作者的帳號，不是紀錄裡的個資，也不受影響</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup>
 - 「查看異動紀錄」入口有說明用途的名稱，讓螢幕閱讀器使用者也能辨識
 - 查看紀錄同樣需要「進入使用者管理頁」權限
 
@@ -259,7 +262,7 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 - **新增帳號**
   - 新增時郵件服務暫時無法寄信 → 不建立帳號，表單保留，系統管理員可以稍後再按一次「儲存」
   - 這個部署沒有設定寄信服務 → 帳號建立，那一列出現「信未寄出」，系統管理員從伺服器紀錄取出連結轉給對方
-  - 受邀的使用者在 24 小時後才開啟連結 → 顯示「連結無法使用」，<mark>可重新申請，或請系統管理員重發</mark><sup>[#724](https://github.com/label-suite/label-suite/issues/724)</sup>
+  - 受邀的使用者在 24 小時後才開啟連結 → 顯示「連結無法使用」，可重新申請，或請系統管理員重發
   - 同一條連結被開啟兩次 → 第一次設定成功，第二次顯示「連結無法使用」
 - **新增與編輯的欄位長度**
   - 姓名剛好 100 字、Email 剛好 254 字 → 可以儲存
@@ -275,6 +278,8 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 - **異動紀錄**
   - 帳號沒有任何異動 → 面板顯示「尚無異動紀錄」，不顯示錯誤
   - 兩位系統管理員的裝置在不同時區 → 同一筆紀錄的時間各自依自己裝置的時區顯示
+  - <mark>「新增」或「編輯」紀錄裡的姓名與 Email 已被清除 → 每一個被清掉的值顯示「已清除」，時間、操作類型與操作者照舊顯示</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup>
+  - <mark>「停用」「啟用」「角色變更」「重發設定密碼信」的紀錄寫下已超過 13 個月 → 內容照舊，不出現「已清除」</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup>
 
 ## 驗收標準
 
@@ -341,6 +346,8 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 | 06-01-S59 | 部署者建立第一位 Seeder 管理員 | 平台還沒有 Seeder 管理員 | 部署者執行初始化並提供密碼 | 建立一位全新的 Seeder 管理員，可以用該密碼登入 |
 | 06-01-S60 | 重複執行初始化 | 已用某個身分建立 Seeder 管理員 | 以同一個身分再執行一次初始化 | 沒有變化，平台仍只有一位 Seeder 管理員 |
 | 06-01-S61 | 以既有帳號執行初始化 | 平台上有一般帳號 E | 指定 E 執行初始化 | 明確失敗，E 的系統角色與權限沒有提升 |
+| 06-01-S62 | 被清除的值顯示已清除 | <mark>帳號 B 的「編輯」紀錄寫下已滿 13 個月，紀錄裡的姓名與 Email 已被清除</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>開啟 B 的異動紀錄</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>那筆紀錄每一個被清掉的值都顯示「已清除」（次要文字色），時間、操作類型與操作者照舊顯示</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> |
+| 06-01-S63 | 其他異動不受清除影響 | <mark>帳號 B 的「停用」紀錄寫下已超過 13 個月</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>開啟 B 的異動紀錄</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>那筆紀錄照舊顯示，沒有任何「已清除」</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> |
 
 ## 待釐清
 
@@ -461,10 +468,22 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 > 落地位置：[§使用角色](#使用角色)、[§規格](#規格) 的「存取與分頁切換」、[§卡控機制](#卡控機制)、[§驗收標準](#驗收標準)、[§附錄：舊編號對照](#附錄舊編號對照) 的 FR-002。
 > 來源：[Issue #551](https://github.com/label-suite/label-suite/issues/551)
 
+### Q13. 異動紀錄裡的姓名與 Email 被清除之後，面板怎麼顯示？（已定案，維護者裁定 2026-12-05）
+
+- [x] **每一個被清掉的值顯示「已清除」（英文介面「Removed」），用次要文字色；保留期滿與帳號刪除顯示同一個詞**
+- [ ] 依原因分別顯示「已過保留期」與「帳號已刪除」
+- [ ] 留白
+
+> 理由：留白會被讀成「當時就沒有填」；依原因分兩個詞，等於從紀錄裡透露某個帳號已被刪除。只有「新增」「編輯」紀錄帶姓名與 Email，其他異動種類與操作者名稱不受影響。
+> 保留期與清除規則本身寫在[規格 06-02 §已確認決議](./02-role-settings.mdx#已確認決議) Q14，這一頁只寫顯示。
+> 落地位置：[§異動紀錄](#異動紀錄)、[§邊界情況（Edge Case）](#邊界情況edge-case)、[§驗收標準](#驗收標準)。
+> 來源：[Issue #934](https://github.com/label-suite/label-suite/issues/934)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#934](https://github.com/label-suite/label-suite/issues/934) | 2026-12-05 | 頁首、§規格（異動紀錄）、§邊界情況、§驗收標準、§已確認決議；清掉上一輪（#724）的變更標示，內容不變 | 異動紀錄裡的姓名與 Email 沒有保留期，也沒有被清除後的顯示 | 「新增」「編輯」紀錄的姓名與 Email 依規格 06-02 保留 13 個月、帳號刪除時當下清除；被清掉的值每一個顯示「已清除」（英文介面「Removed」），次要文字色，兩種情況同一個詞；其他異動種類與操作者名稱不受影響；新增 Scenario `06-01-S62`、`06-01-S63` | **新增 Q13**（維護者裁定 2026-12-05；規則本體見規格 06-02 Q14） |
 | [#820](https://github.com/label-suite/label-suite/issues/820) | 2026-11-30 | §驗收標準 | 表格四欄（Scenario／Given／When／Then），沒有編號 | 表格最前面加一欄 ID，61 列依現有列序從 1 起填號；只增不重排，之後新增列接在後面，刪除的 ID 記入本表。Scenario、Given、When、Then 的文字一字未改 | **無新決議，條文一字未改** |
 | [#724](https://github.com/label-suite/label-suite/issues/724) | 2026-11-29 | 頁首、§邊界情況（新增帳號：受邀者 24 小時後才開啟連結）、§Q&A「為什麼連結失效時不說明是過期還是被作廢？」的答案（同一句改寫，不改規則、不加標示）；清掉上一輪（#551）的變更標示，內容不變 | 受邀者的連結失效時「需請系統管理員重發」；Q&A 答案寫「只要請系統管理員重發即可」 | 「可重新申請，或請系統管理員重發」：失效面板與重設相同，受邀者可以從申請頁自己拿到重設連結 | 無新決議（見 [規格 01-03](../01-account/03-reset-password.mdx#已確認決議) Q12、Q13，主 session 建議，依維護者 2026-11-29 授權定案） |
 | [#651](https://github.com/label-suite/label-suite/issues/651) | 2026-11-25 | 頁首來源、§規格 | §規格 有 8 個 `###`，除資料欄位外每節各嵌一次 prototype（共 7 次），重發設定密碼信排在停用與啟用之後，「信未寄出」標記那一條引的是 Q9，頁首來源寫「本次依 Issue #32 改寫」 | 依使用者任務合成 7 個 `###`：新增 **邀請新帳號**，底下以 `####` 收新增帳號與重發設定密碼信（標題、錨點與條號不變），其餘節不變；prototype 只在 §規格 開頭嵌一次；標記那一條改引裁定它的 Q10，頁首拿掉已不成立的「本次」。沒有錨點消失，#551 那一輪的標示保留 | **無新決議，規則一條未改** |
