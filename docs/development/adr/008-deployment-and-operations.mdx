@@ -230,7 +230,7 @@ AI 輔助流程記在只新增、不更新也不刪除的 `ai_runs` 與 `ai_run_
 | :--- | :--- |
 | 來源記錄：一次 AI run 是多個事件的生命週期，使用者的一個動作是單一的原子事實 | 兩者不宜混在同一張表 |
 | 來源記錄：稽核要能重建一個實體的生命週期 | 跨動作類型的查詢不能靠逐一合併的表 |
-| 規格 06-02 記錄：稽核紀錄至少保留 1 個曆年 | 要有保留政策 |
+| 規格 06-02 記錄：稽核紀錄至少保留 1 個曆年，其中的個資自寫下起保留 13 個月 | 紀錄一直保留，個資要能單獨清除 |
 | 規格 06-01 記錄：異動紀錄要看得到改前與改後的 Email | 摘要要能存個資的原值，個資改靠標記與保留期控管 |
 
 ### 考慮過的選項
@@ -243,7 +243,7 @@ AI 輔助流程記在只新增、不更新也不刪除的 `ai_runs` 與 `ai_run_
 
 ### 決定
 
-用單一只新增的 `audit_events` 表：一般 service 寫入只做 insert，update 與 delete 在兩層資料庫都拒絕；由 service 層與領域異動在同一個交易內寫入（見 [backend-agent-rules.mdx 的 B4](../rules/backend-agent-rules.mdx#b4-交易的擁有層)）；`action` 與 `target_type` 由註冊表驗證；`actor_role` 記操作當下的系統角色快照，任務內的作用角色放在 `payload_summary` 的 `details`；非人的行為 actor 為 null、角色為 `system`；`payload_summary` 只收註冊表列出的欄位，可以存 Email、姓名這類個資的原值，但每個欄位都在註冊表上標記是否為個資（`pii`），過了保留期再把標記為個資的欄位去識別化（見 [D7](#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)），密碼、權杖與標準答案不收，log 的脫敏規則見 [security-agent-rules.mdx 的 S9](../rules/security-agent-rules.mdx#s9-稽核脫敏與保留)。表名 `audit_events` 是單數、模組前綴命名慣例的明確例外。欄位與保存見 [architecture.mdx 的 §稽核與可追溯](../architecture.mdx#稽核與可追溯)。
+用單一只新增的 `audit_events` 表：一般 service 寫入只做 insert，delete 與清除個資以外的 update 在兩層資料庫都拒絕；由 service 層與領域異動在同一個交易內寫入（見 [backend-agent-rules.mdx 的 B4](../rules/backend-agent-rules.mdx#b4-交易的擁有層)）；`action` 與 `target_type` 由註冊表驗證；`actor_role` 記操作當下的系統角色快照，任務內的作用角色放在 `payload_summary` 的 `details`；非人的行為 actor 為 null、角色為 `system`；`payload_summary` 只收註冊表列出的欄位，可以存 Email、姓名這類個資的原值，但每個欄位都在註冊表上標記是否為個資（`pii`），標為個資的非空值另存在 `pii_values` 欄，`payload_summary` 原位只留 `null` 與標記，過了保留期由每日工作把 `pii_values` 清成空值（見 [D7](#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)），密碼、權杖與標準答案不收，log 的脫敏規則見 [security-agent-rules.mdx 的 S9](../rules/security-agent-rules.mdx#s9-稽核脫敏與保留)。表名 `audit_events` 是單數、模組前綴命名慣例的明確例外。欄位與保存見 [architecture.mdx 的 §稽核與可追溯](../architecture.mdx#稽核與可追溯)。
 
 ### 後果
 
@@ -254,9 +254,9 @@ AI 輔助流程記在只新增、不更新也不刪除的 `ai_runs` 與 `ai_run_
 
 **變困難**
 
-- update 與 delete 要在兩層資料庫都拒絕
+- delete 與清除個資以外的 update 要在兩層資料庫都拒絕
 - 每個寫入點都要登記動作與摘要欄位，並為每個欄位標記是否為個資（`pii`）
-- 保留期內稽核列存著個資原值；過了保留期要有去識別化工作改寫標記為個資的欄位，只新增的保護要為它留一條只改這些欄位的路
+- 保留期內稽核列存著個資原值；過了保留期要有每日工作清除 `pii_values`，只新增的保護要為它留一條只把 `pii_values` 由有值改成空值的路，觸發器要隨表的欄位同步維護
 - 更正錯誤的事件要寫新事件，不能改舊列
 
 ### 什麼情況要重新討論
@@ -286,13 +286,13 @@ AI 輔助流程記在只新增、不更新也不刪除的 `ai_runs` 與 `ai_run_
 
 ### 決定
 
-使用者的刪除請求就地匿名化同一列，不把 FK 指向共用墓碑帳號；稽核事件至少保留一個曆年、不自動刪除，事件列永遠不刪，過了最短保留期後只能把 PII 欄位墓碑化；帶答案的歷史 JSON 跟著它所屬的資料集版本或 run 保存。規則見 [backend-agent-rules.mdx 的 B8](../rules/backend-agent-rules.mdx#b8-刪除軟刪除與匿名化)與 [security-agent-rules.mdx 的 S9](../rules/security-agent-rules.mdx#s9-稽核脫敏與保留)。匿名化與保留的細節如下。
+使用者的刪除請求就地匿名化同一列，不把 FK 指向共用墓碑帳號；稽核事件列一直保留（至少一個曆年仍成立），其中標為個資的值自寫下起保留 13 個月，由每日工作清除；刪除請求時，這個帳號在稽核紀錄裡的個資當下清除，不等 13 個月；帶答案的歷史 JSON 跟著它所屬的資料集版本或 run 保存。規則見 [backend-agent-rules.mdx 的 B8](../rules/backend-agent-rules.mdx#b8-刪除軟刪除與匿名化)與 [security-agent-rules.mdx 的 S9](../rules/security-agent-rules.mdx#s9-稽核脫敏與保留)。匿名化與保留的細節如下。
 
 | 項目 | 做法 |
 | :--- | :--- |
-| 稽核事件的行為人 | 事件保留 `user_id`，畫面顯示成「已刪除的使用者 #短碼」，同一個人做過的事仍然串得起來；短碼怎麼產生未定 |
+| 稽核事件的行為人 | 事件保留 `user_id`，畫面顯示成「已刪除的使用者 #短碼」，同一個人做過的事仍然串得起來；短碼怎麼產生未定；這個帳號在稽核紀錄裡的個資值依 `core.audit_retention.clear_personal_data` 當下清除 |
 | 匿名化帳號的狀態 | `users` 加 `anonymized_at`（`timestamptz`，可為 null）；個資欄位清掉之後，這個帳號不能再登入；`email` 改寫成 `deleted-<id>@invalid`，`name` 改寫成「已刪除的使用者」 |
-| 清除工作的頻率 | 每天跑一次（Celery beat，放在哪裡見 [D11](#d11-每日排程用獨立的-scheduler-容器)），實際保留最多只會比期限多一天 |
+| 清除工作的頻率 | 每天跑一次（Celery beat，放在哪裡見 [D11](#d11-每日排程用獨立的-scheduler-容器)），實際保留最多只會比期限多一天；稽核紀錄的個資保留 13 個月，到期值由每日工作 `purge_audit_personal_data` 清成空值 |
 | 版本撤回 | 只標記撤回，不刪除：版本加 `withdrawn_at` 與 `withdrawal_reason`，定版之後只有這兩欄可以從 null 寫成一個值，其餘欄位仍不可變；撤回後不能再指派到新任務，已經跑過的 run 與帶答案的歷史 JSON 照舊保存，撤回本身記一筆稽核 |
 | 刪除請求的記錄 | 另記在同一個 PostgreSQL 裡一張只存 `user_id` 與時間的小表，不對 `users` 加 FK，並在備份之外另留一份（那一份放在哪個儲存、怎麼同步未定，留到資料保留與匿名化的 change）；從備份還原之後，要先依那一份把這些刪除重新套用一次，才能恢復服務（見 [D9](#d9-資料備援只做正式層備份產出到獨立-volume)） |
 
@@ -305,6 +305,7 @@ AI 輔助流程記在只新增、不更新也不刪除的 `ai_runs` 與 `ai_run_
 **變困難**
 
 - 匿名化後，稽核事件上的行為人只顯示成「已刪除的使用者 #短碼」，不再有身分；這在最短保留期內可以接受
+- 稽核紀錄的列永遠不刪，個資值到期或刪除請求時才清除；清除後 06-01 異動紀錄那一格顯示「已清除」，無法復原
 - 清除工作每天一次，實際保留會比期限多最多一天
 - 版本撤回不刪除，撤回後的版本與其歷史 JSON 要一直存續
 - 帶答案的歷史 JSON 要跟著版本或 run 存續，不能隨使用者被刪
@@ -533,6 +534,7 @@ Celery worker 維持 warm shutdown：收到 SIGTERM 後不再領新任務，把�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-05 | 稽核紀錄一直保留，標 `pii` 的值另存 `pii_values`、自寫下起 13 個月由每日工作清除，刪除請求時當下清除；觸發器只放行清除個資的更新（[D6](#d6-使用者行為記在單一只新增的-audit_events-表)、[D7](#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)） | D6 的「過了保留期再去識別化標記為個資的欄位」；D7 的「不自動刪除」與「只能把 PII 欄位墓碑化」 | [#934](https://github.com/label-suite/label-suite/issues/934)；audit-pii-purge design D12 |
 | 2026-12-04 | 稽核摘要存個資原值，每個欄位在註冊表標 `pii`，過了保留期去識別化；`actor_role` 記系統角色快照，任務角色放 `details`（[D6](#d6-使用者行為記在單一只新增的-audit_events-表)） | D6 的「`payload_summary` 只放去識別化的內容」；`actor_role` 沒有指定記哪一層角色 | [#757](https://github.com/label-suite/label-suite/issues/757)；audit-log-core clarification Q1、Q4 |
 | 2026-11-30 | 每日排程用獨立的 `scheduler` 容器（第七個容器），補觸發靠專用 volume 裡的 beat 狀態檔，容器健康只代表 beat 活著（[D11](#d11-每日排程用獨立的-scheduler-容器)） | —（新裁定；D7 只寫了「Celery beat」，沒有決定它放在哪裡） | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler clarification Q1、Q2、Q4 |
 | 2026-11-28 | 寄信有當場寄與排入背景兩種寄法並存；設定了寄信服務但寄不出時不印連結；現行以 `httpx` 呼叫寄信服務的 HTTP API（[D3](#d3-寄信用-resend沒設-key-時把連結印到-log)） | D3 原本把「API 或 worker 寄」留給後端設計，也沒有寫設定了但寄不出的處理 | [#756](https://github.com/label-suite/label-suite/issues/756)；email-celery-worker clarification Q1、Q2、Q7 |

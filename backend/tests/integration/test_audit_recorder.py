@@ -4,8 +4,10 @@ Covers the database Scenarios of spec ``audit-log``: one record in the caller's
 transaction, invisible until commit, two actions in one transaction, the server's UTC
 time, the actor's system-role snapshot, the task role only in ``details``, no record for
 an unchanged value, only changed fields, a failed audit write rolling the business change
-back, personal data stored as given, a newly registered action, 64-character names, no
-answer fields (Hard Rule 6), and a system change through the worker's sync ``Session``.
+back, personal data kept apart in ``pii_values`` and read back through ``summary_view``
+(a value, a cell that had none, a record with none), a newly registered action,
+64-character names, no answer fields (Hard Rule 6), and a system change through the
+worker's sync ``Session``.
 The business change is a ``users`` column, standing in for any module's data.
 
 Audit rows cannot be deleted, so the module shares one engine, resets the schema on entry
@@ -15,6 +17,7 @@ database is disposed before the exit reset, so no open connection holds up its
 nothing in ``app`` is patched.
 """
 
+import json
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
@@ -27,7 +30,16 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from app.core.audit import AuditActor, AuditEntry, AuditEntryError, AuditEvent, AuditRecorder
+from app.core.audit import (
+    AuditActor,
+    AuditChangeView,
+    AuditEntry,
+    AuditEntryError,
+    AuditEvent,
+    AuditRecorder,
+    AuditSlot,
+    summary_view,
+)
 from app.core.audit_registry import AuditActionSpec, AuditFieldSpec, AuditRegistry
 from app.core.db import create_engine
 from app.core.worker_db import WorkerDatabase
@@ -64,6 +76,7 @@ REGISTRY = AuditRegistry(
             AuditFieldSpec("status", pii=False),
         ),
         _change("sample.renamed", "sample", AuditFieldSpec("name", pii=False)),
+        _change("user.named", "user", AuditFieldSpec("name", pii=True)),
         _change(LONG_ACTION, LONG_TARGET, AuditFieldSpec("status", pii=False)),
     )
 )
@@ -293,14 +306,67 @@ async def test_personal_data_is_stored_as_given_and_listed_by_action(
         action="user.email_changed",
         target_type="user",
         before={"email": "a@example.com", "status": "active"},
-        after={"email": "b@example.com", "status": "active"},
+        after={"email": "b@example.com", "status": "inactive"},
     )
 
     await _rename_and_record(audit_engine, user_id, entry)
 
-    changes = (await _rows(audit_engine, str(user_id)))[0].payload_summary["changes"]
-    assert changes == {"email": {"from": "a@example.com", "to": "b@example.com"}}
+    event = (await _rows(audit_engine, str(user_id)))[0]
+    assert summary_view(event).changes == {
+        "email": AuditChangeView(
+            AuditSlot("a@example.com", False), AuditSlot("b@example.com", False)
+        ),
+        "status": AuditChangeView(AuditSlot("active", False), AuditSlot("inactive", False)),
+    }
+    assert event.payload_summary["changes"]["status"] == {"from": "active", "to": "inactive"}
+    assert "@example.com" not in json.dumps(event.payload_summary)
+    assert event.pii_values == {
+        "changes": {"email": {"from": "a@example.com", "to": "b@example.com"}},
+        "details": {},
+    }
     assert REGISTRY.pii_fields("user.email_changed") == ("email",)
+
+
+async def test_a_personal_cell_that_had_no_value_is_not_marked(
+    audit_engine: AsyncEngine,
+) -> None:
+    user_id = await _new_user(audit_engine)
+    entry = _entry(
+        user_id, action="user.named", target_type="user", before={}, after={"name": "Amy"}
+    )
+
+    await _rename_and_record(audit_engine, user_id, entry)
+
+    event = (await _rows(audit_engine, str(user_id)))[0]
+    assert summary_view(event).changes == {
+        "name": AuditChangeView(AuditSlot(None, False), AuditSlot("Amy", False))
+    }
+    assert event.payload_summary["pii"] == {"changes": {"name": ["to"]}, "details": []}
+    assert event.pii_values == {"changes": {"name": {"to": "Amy"}}, "details": {}}
+
+
+async def test_a_record_without_personal_values_keeps_no_personal_data(
+    audit_engine: AsyncEngine,
+) -> None:
+    user_id = await _new_user(audit_engine)
+    entry = _entry(
+        user_id,
+        action="user.email_changed",
+        target_type="user",
+        before={"status": "active"},
+        after={"status": "inactive"},
+    )
+
+    await _rename_and_record(audit_engine, user_id, entry)
+
+    event = (await _rows(audit_engine, str(user_id)))[0]
+    assert event.pii_values is None
+    assert "pii" not in event.payload_summary
+    async with audit_engine.connect() as conn:
+        stored = await conn.execute(
+            select(AuditEvent.id).where(AuditEvent.id == event.id, AuditEvent.pii_values.is_(None))
+        )
+        assert stored.scalar_one() == event.id
 
 
 async def test_a_newly_registered_action_writes_with_the_same_recorder(

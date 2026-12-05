@@ -11,9 +11,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from app.core.clock import months_before
 from app.modules.account.service.password_reset import PasswordResetPolicy
 from app.modules.account.service.registration import RegistrationPolicy
-from app.modules.account.service.retention import RetentionOutcome, RetentionPolicy, months_before
+from app.modules.account.service.retention import RetentionOutcome, RetentionPolicy
 from app.modules.account.service.session import SessionPolicy
 
 

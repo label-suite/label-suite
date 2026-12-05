@@ -135,8 +135,9 @@
       "role": "系統角色",
       "status": "帳號狀態"
     },
-    "change": "{{field}}：{{before}} → {{after}}",
-    "value": "{{field}}：{{value}}",
+    "change": "{{field}}：<before></before> → <after></after>",
+    "value": "{{field}}：<value></value>",
+    "removed": "已清除",
     "resent": "已產生新的設定密碼連結，舊連結已失效。"
   }
 }

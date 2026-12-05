@@ -1,10 +1,10 @@
 ---
 title: '候選資料表字典與關聯限制'
-description: '46 張候選資料表、390 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 10 張與系統管理組的權限矩陣 2 張、稽核紀錄 1 張已落地，其餘仍是規劃結構。'
+description: '46 張候選資料表、391 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 10 張與系統管理組的權限矩陣 2 張、稽核紀錄 1 張已落地，其餘仍是規劃結構。'
 category: '架構'
 tags: [架構, 資料模型, 字典, 關聯限制]
 createdAt: '2026-11-11'
-updatedAt: '2026-12-04'
+updatedAt: '2026-12-05'
 ---
 
 import PluginView from '@/components/PluginView.astro';
@@ -36,12 +36,12 @@ import PluginView from '@/components/PluginView.astro';
 
 ### 規模
 
-字典收 **46 張候選表、390 欄、43 個單欄 FK**；其中 13 張已落地，其餘是規劃結構。
+字典收 **46 張候選表、391 欄、43 個單欄 FK**；其中 13 張已落地，其餘是規劃結構。
 
 | 項目 | 數 | 說明 |
 | :--- | ---: | :--- |
 | 候選表 | **46 張** | 分成九個領域，見[§九個領域分組](#九個領域分組) |
-| 欄位 | **390 欄** | 只收持久與內嵌；推導值列在各組的§不進表的推導值。算式見[附錄](#附錄統計與驗收對照) |
+| 欄位 | **391 欄** | 只收持久與內嵌；推導值列在各組的§不進表的推導值。算式見[附錄](#附錄統計與驗收對照) |
 | 單欄 FK | **43** | 畫在 ER 圖上 |
 | 複合 FK | 不寫條數 | 逐條在各組的§關聯與限制；為什麼不寫條數見[附錄](#附錄統計與驗收對照)的「計數方式」 |
 | 已落地 | **13 張** | `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`account_avatar_orphan_scan_cursor`、`admin_role_permission`、`admin_role_permission_version`、`audit_events`；落地的標法見開頭的警示框 |
@@ -423,7 +423,8 @@ import PluginView from '@/components/PluginView.astro';
 | `task_id` | 任務作用域 | `uuid` | **可空** | **FK → `task.id`，RESTRICT**（`task` 表落地的 migration 才加上，在那之前只有欄位與索引）；索引 `(task_id, occurred_at)` | 非任務層事件為空 |
 | `target_type` | 操作對象種類 | `varchar(64)` | NOT NULL | 索引 `(target_type, target_id, occurred_at)` | 例如 `user` |
 | `target_id` | 操作對象識別碼 | `varchar(64)` | NOT NULL | **不加 FK**——對象可能在任何表，多型參照由服務驗證 | — |
-| `payload_summary` | 操作摘要 | `json` | NOT NULL | — | 形狀為 `{"changes": …, "details": …}`，只收設定登錄列出的欄位；**不得含密碼、權杖、標記答案或標準答案**（`AGENTS.md` 硬性規則 6 與 8）；Email、姓名等個資存原值，該欄在登錄上標 `pii`，過了保留期去識別化 |
+| `payload_summary` | 操作摘要 | `json` | NOT NULL | **寫入後不可變** | 形狀為 `{"changes": …, "details": …}`，只收設定登錄列出的欄位；**不得含密碼、權杖、標記答案或標準答案**（`AGENTS.md` 硬性規則 6 與 8）。登錄標 `pii` 的欄位，非空的值不放這裡：原位為 `null`，另加 `pii` 標記哪些格的值放在 `pii_values` |
+| `pii_values` | 個資原值 | `json` | **可空** | 部分索引 `ix_audit_events_pii_pending (occurred_at, id) WHERE pii_values IS NOT NULL`（待清除的紀錄）；**整列只有這一欄可以改，而且只能從有值改成空值** | [06-02](../../specs/06-admin/02-role-settings.mdx#稽核事件與保存期限) 第 4 條：個資（目前是姓名與 Email）自寫下起保留 13 個月，每天清除一次；形狀同 `payload_summary`，只含標 `pii` 的非空值；沒有個資的紀錄為空；清除後為空、`payload_summary` 的 `pii` 標記留著，讀的一方據此顯示「已清除」 |
 | `request_id` | 對應 API log 的請求 ID | `varchar(64)` | **可空** | — | 背景工作與系統事件為空 |
 | `occurred_at` | 伺服器端發生時間 | `timestamptz` | NOT NULL | 索引 | UTC |
 
@@ -431,10 +432,12 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- |
 | **寫入者** | 全部系統寫入，只經共用層的稽核寫入函式，與業務異動同一個交易 |
 | **讀取權限** | 系統管理員（[06-02](../../specs/06-admin/02-role-settings.mdx) 的操作紀錄抽屜）；任務層事件另見 [03-03](../../specs/03-task-management/03-task-detail.mdx) |
-| **不可變** | **整列不可變，只能追加**；兩層資料庫都以觸發器拒絕 `UPDATE` 與 `DELETE`、拒絕沿用既有 `id` 的新增（PostgreSQL 另拒絕 `TRUNCATE`；SQLite 另拒絕非正數的 `id`） |
-| **保留** | **至少保留 1 個曆年**（[06-02](../../specs/06-admin/02-role-settings.mdx#資料欄位) 明文）。這是本專案唯一一條規格裡寫明的保留期限 |
+| **不可變** | **只能追加，整列不得刪**；唯一放行的更新是把 `pii_values` 從有值改成空值（SQL `NULL`，寫成 JSON `null` 也被拒絕），其餘十欄一字不變。兩層資料庫都以觸發器拒絕 `DELETE` 與其他任何 `UPDATE`、拒絕沿用既有 `id` 的新增（PostgreSQL 另拒絕 `TRUNCATE`；SQLite 另拒絕非正數的 `id`）。**之後在本表加欄，必須同時更新更新觸發器 `audit_events_guard_update` 的放行條件**：放行條件逐欄列出其他欄，漏列的新欄會被清除那句更新順手改掉 |
+| **保留** | **紀錄本身一直保留、不刪除**；其中的個資（`pii_values`）自 `occurred_at` 起保留 13 個日曆月，由每日工作清除，實際最多晚一天（[06-02](../../specs/06-admin/02-role-settings.mdx#稽核事件與保存期限) 第 4 條）。帳號刪除時這個帳號的個資當下清除，走同一個清除寫法 |
 
-**這張表與 `annotation_history_event` 是兩套政策，不可合併**：前者至少一年、後者**永不刪除**（[04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)）。差異仍未決，見[盤點總帳 D3](./data-field-inventory.mdx#五裁定紀錄與待裁決)。
+**這張表與 `annotation_history_event` 是兩套政策，不可合併**：前者紀錄一直保留、其中的個資 13 個月後清除，後者**永不刪除**（[04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)）。差異仍未決，見[盤點總帳 D3](./data-field-inventory.mdx#五裁定紀錄與待裁決)。
+
+- `pii_values` 與部分索引 `ix_audit_events_pii_pending`：**已落地**於 Alembic revision `ca7b3831f63d`。該 revision 以 `add_column` 加欄，不用 batch 模式，SQLite 的觸發器因此不會被重建拿掉；同一個 revision 把既有 `user.created`、`user.updated` 紀錄的 `name`、`email` 非空值搬進 `pii_values`，並換掉更新觸發器：PostgreSQL 以 `plpgsql` 函式 `audit_events_guard_update()` 加 `BEFORE UPDATE` 列觸發器 `audit_events_guard_update`，另以 `BEFORE DELETE` 列觸發器 `audit_events_reject_delete` 沿用 `audit_events_reject_change()`，`audit_events_reject_truncate` 不變；SQLite 以帶 `WHEN NOT (<放行條件>)` 的 `BEFORE UPDATE` 觸發器 `audit_events_guard_update` 取代拒絕所有更新的觸發器，`audit_events_reject_delete`、`audit_events_reject_id_reuse`、`audit_events_reject_non_positive_id` 不變。放行條件比對其他九欄用 `IS NOT DISTINCT FROM`（SQLite 用 `IS`），`payload_summary` 以文字逐字比較（PostgreSQL `::text`）。降級把仍在 `pii_values` 的值搬回 `payload_summary`，已清除的值無法還原
 
 ### `admin_role_permission` — 角色權限矩陣
 
@@ -1283,7 +1286,7 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- |
 | **讀取權限** | 事件列對所有能檢視那一筆的人可見，但**`result_snapshot` 與 `reason` 依角色遮蔽**。另有兩道更嚴的：**別的標記員的事件不得進入標記員的輸出（連事件列都不行）**；**試標回合揭露之前，標記員的歷程輸出只含他本人的事件** |
 | **不可變** | **整列不可變，只能追加** |
-| **保留** | **永不刪除**（與 `audit_events` 的「至少一年」是兩套政策，見 [D3](./data-field-inventory.mdx#五裁定紀錄與待裁決)） |
+| **保留** | **永不刪除**（與 `audit_events` 的「紀錄一直保留、其中的個資自寫下起 13 個月後清除」是兩套政策，見 [D3](./data-field-inventory.mdx#五裁定紀錄與待裁決)） |
 
 ### `annotation` 與 `review` 組的關聯與限制
 
@@ -1437,8 +1440,8 @@ import PluginView from '@/components/PluginView.astro';
 | 項目 | 數 |
 | :--- | ---: |
 | 候選表 | **46 張**（原始 40 張，扣掉不收的 3 張，加 `submission`、ADR-008 的 3 張、`account_refresh_token`、`account_registration_request`、`account_password_reset_request`、`account_avatar_reclaim_candidate` 與 `account_avatar_orphan_scan_cursor`） |
-| 欄位 | **390 欄** |
-| 算式 | 原始 37 張共 **330 欄** − **6 欄**（不收的原始欄位） ＋ **7 欄**（本專案新增） ＋ **12 欄**（`submission` 整張） ＋ **18 欄**（ADR-008：3 張新表 15 欄、既有表加 3 欄） ＋ **3 欄**（收回的 `users` 三欄） ＋ **7 欄**（`account_refresh_token`） ＋ **9 欄**（`account_registration_request`） ＋ **3 欄**（`account_password_reset_request`） − **3 欄**（`account_email_change_request` 改成以帳號為主鍵、只留目前那一列，拿掉 `id`、`verified_at`、`created_at`） ＋ **4 欄**（`account_avatar_reclaim_candidate`） ＋ **6 欄**（`account_avatar_orphan_scan_cursor`） = **390** |
+| 欄位 | **391 欄** |
+| 算式 | 原始 37 張共 **330 欄** − **6 欄**（不收的原始欄位） ＋ **7 欄**（本專案新增） ＋ **12 欄**（`submission` 整張） ＋ **18 欄**（ADR-008：3 張新表 15 欄、既有表加 3 欄） ＋ **3 欄**（收回的 `users` 三欄） ＋ **7 欄**（`account_refresh_token`） ＋ **9 欄**（`account_registration_request`） ＋ **3 欄**（`account_password_reset_request`） − **3 欄**（`account_email_change_request` 改成以帳號為主鍵、只留目前那一列，拿掉 `id`、`verified_at`、`created_at`） ＋ **4 欄**（`account_avatar_reclaim_candidate`） ＋ **6 欄**（`account_avatar_orphan_scan_cursor`） ＋ **1 欄**（`audit_events.pii_values`） = **391** |
 | 本專案新增的欄位 | **7**：`users.google_email`（01-04 要顯示連結的是哪一個 Google 帳號，原始沒有）、`account_session.last_seen_at`（閒置限制的起點，原始沒有）、`account_session.source_info`（01-05 的「登入來源資訊」，個資，原始沒有）、`task.archived_at` 與 `task.archived_by_user_id`（原始 `task` 沒有任何封存欄）、`task_membership.last_activity_at`（存成欄位，見 `task_membership`）、`task_run_cycle.rejection_reason`（03-03 的「退回原因」，原始沒有） |
 | 本專案不收的原始欄位 | **3**：`task_config_version` 的 `schema_version_no`／`schema_digest`／`schema_registry_version`（[§收錄原則](#收錄原則)）。`users` 的 `google_subject`／`is_seeder`／`credential_version` 收回的經過見[決策紀錄](#決策紀錄) |
 | 單欄 FK | **43** |
@@ -1483,6 +1486,8 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-05 | `audit_events.pii_values` 與部分索引 `ix_audit_events_pii_pending` 已以 Alembic revision `ca7b3831f63d` 落地，型別、可空與述詞照本字典；同一個 revision 搬移既有 `user.created`、`user.updated` 的個資值，PostgreSQL 的更新觸發器換成 `audit_events_guard_update`（函式同名）並另建刪除觸發器 `audit_events_reject_delete`，SQLite 的 `audit_events_reject_update` 換成 `audit_events_guard_update`；本表加欄必須同步更新觸發器的放行條件；`annotation_history_event` 保留列改用新規則的措辭 | `pii_values` 與部分索引的規劃標記；`annotation_history_event` 保留列的「至少一年」；表、欄與已落地張數不變 | [#934](https://github.com/label-suite/label-suite/issues/934) |
+| 2026-12-05 | `audit_events` 規劃加 `pii_values`（可空 `json`，待 Alembic 落地）與部分索引 `(occurred_at, id) WHERE pii_values IS NOT NULL`：標 `pii` 的非空值從 `payload_summary` 搬到這一欄、原位留 `null` 並以 `pii` 標記；紀錄一直保留，個資自寫下起 13 個日曆月由每日工作清除；只新增保護收窄成只放行「`pii_values` 從有值改成空值、其餘欄不變」的更新，刪除照舊拒絕 | 欄 390 → 391；`audit_events` 的「整列不可變」「至少保留 1 個曆年」與 `payload_summary`「個資存原值、過了保留期去識別化」 | [#934](https://github.com/label-suite/label-suite/issues/934)；規格 06-02 §稽核事件與保存期限 第 4 條 |
 | 2026-12-04 | `users` 的 Seeder 保護觸發器已以 Alembic revision `5621efad6f67` 落地：PostgreSQL 一個函式加一個列觸發器，SQLite 照規劃的三個之外再加一個拒絕與 Seeder 列衝突的新增前觸發器，擋 `INSERT OR REPLACE` 繞過刪除觸發器 | `is_seeder` 觸發器的規劃標記與「SQLite 三個觸發器」；表、欄、FK 與已落地張數不變 | [#728](https://github.com/label-suite/label-suite/issues/728) |
 | 2026-12-04 | `users` 的寫入者加上系統管理員在 06-01 直接改 `name` 與 `email`（改 Email 時 `credential_version` 加一並撤銷登入狀態、作廢設定密碼連結、取消待驗證的變更）；`is_seeder` 的資料庫層保護規劃為兩層資料庫的觸發器（拒絕停用或降級 Seeder 列、以 `UPDATE` 改變 `is_seeder`、刪除 Seeder 列），不加欄位與索引 | 寫入者「系統管理員改 `role`、`is_active`」與「`email` 只能走換 Email 流程，唯一的例外是匿名化」；「擋住清除與停用的資料庫層保護屬 06-01 的 change」；表、欄與 FK 數不變 | [#728](https://github.com/label-suite/label-suite/issues/728)；[06-01 §編輯帳號](../../specs/06-admin/01-user-management.mdx#編輯帳號)、[01-04 的 Q21](../../specs/01-account/04-profile.mdx#已確認決議) |
 | 2026-12-04 | `audit_events` 已以 Alembic revision `bf7c320e6b58` 落地：十欄、CHECK `ck_audit_events_actor_matches_role`、FK `fk_audit_events_actor_user_id_users`（RESTRICT）與三個索引照本字典，`task_id` 尚無 FK；兩層資料庫的只新增觸發器隨同一個 revision 建立，SQLite 另有拒絕沿用既有 `id` 的新增前觸發器與拒絕非正數 `id` 的新增後觸發器；ORM model 在共用層 `backend/app/core/audit.py` | 已落地 12 張 → 13 張；`audit_events` 的規劃標記 | [#757](https://github.com/label-suite/label-suite/issues/757) |

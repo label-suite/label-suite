@@ -135,8 +135,9 @@
       "role": "System Role",
       "status": "Account Status"
     },
-    "change": "{{field}}: {{before}} → {{after}}",
-    "value": "{{field}}: {{value}}",
+    "change": "{{field}}: <before></before> → <after></after>",
+    "value": "{{field}}: <value></value>",
+    "removed": "Removed",
     "resent": "A new password setup link was created; the old link no longer works."
   }
 }

@@ -6,10 +6,11 @@ the foreign key to ``users.id`` is declared by name and the account models are n
 imported. ``alembic/env.py`` imports this module explicitly, since its model discovery
 only walks ``app.modules``.
 
-Rows are append-only: the migration installs database triggers on SQLite and PostgreSQL
-that reject every ``UPDATE`` and ``DELETE`` (and ``TRUNCATE`` on PostgreSQL), so neither
-the ORM nor raw SQL can change or remove a row once it is written. A correction is a new
-row.
+Rows are append-only with one exception: database triggers on SQLite and PostgreSQL
+reject every ``DELETE`` (and ``TRUNCATE`` on PostgreSQL) and every ``UPDATE`` except the
+one that clears personal data, turning ``pii_values`` from a value into SQL ``NULL``
+while the other ten columns stay exactly as they were. Neither the ORM nor raw SQL can
+change or remove a row in any other way once it is written. A correction is a new row.
 
 ``AuditRecorder.record`` is the only writer. A caller service builds an ``AuditEntry`` in
 the transaction that changes the business data and passes its own session; ``record``
@@ -18,6 +19,12 @@ the fields whose value changed, and adds one ``AuditEvent`` to the session. It n
 flushes or commits, so the record lands with the caller's commit or not at all (B4).
 ``AuditEntryError`` is a programming error in the caller or the registry, never a
 refusal a user can fix: it is not an ``AppError`` and must not be turned into a ``4xx``.
+
+Personal data is kept apart: a value of a field registered with ``pii=True`` is written
+to ``pii_values`` and its cell in ``payload_summary`` is ``null`` and marked under
+``pii`` (``app.core.audit_summary``). Every reader of a record goes through
+``summary_view``, which puts the values back or reports the cell as removed; no code
+reads the personal cells of ``payload_summary`` directly.
 """
 
 import json
@@ -37,6 +44,7 @@ from sqlalchemy import (
     Integer,
     String,
     Uuid,
+    text,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -48,6 +56,15 @@ from app.core.audit_registry import (
     AuditRegistry,
     is_forbidden_field_name,
 )
+from app.core.audit_summary import (
+    AuditChangeView,
+    AuditSlot,
+    AuditSummaryError,
+    AuditSummaryReason,
+    AuditSummaryView,
+    read_summary,
+    split_personal_data,
+)
 from app.core.clock import Clock, utc_now
 from app.core.db import Base, UtcDateTime
 from app.core.envelope import current_correlation_id
@@ -58,12 +75,18 @@ __all__ = [
     "MAX_TARGET_ID_LENGTH",
     "SYSTEM_ACTOR_ROLE",
     "AuditActor",
+    "AuditChangeView",
     "AuditEntry",
     "AuditEntryError",
     "AuditEntryReason",
     "AuditEvent",
     "AuditRecorder",
+    "AuditSlot",
+    "AuditSummaryError",
+    "AuditSummaryReason",
+    "AuditSummaryView",
     "AuditValue",
+    "summary_view",
 ]
 
 SYSTEM_ACTOR_ROLE = "system"
@@ -91,14 +114,29 @@ AuditEntryReason = Literal[
 """Why ``record`` rejected an entry, in the order the rules are checked."""
 
 
+_TABLE_COMMENT = (
+    "Audit log of changes; rows are never deleted, and the only allowed update clears pii_values."
+)
+"""The ``audit_events`` table comment; the migration writes the same text."""
+
+_PAYLOAD_SUMMARY_COMMENT = (
+    "Registered fields only, shaped as changes and details; personal-data cells are"
+    " null and marked under pii. Never passwords, tokens or answers."
+)
+"""The ``payload_summary`` column comment; the migration writes the same text."""
+
+
 class AuditEvent(Base):
     """One append-only audit record of a change (``audit_events``).
 
     ``actor_role`` is the actor's system role at the time of the change, or ``system``
     when no person acted; the CHECK ties it to whether ``actor_user_id`` is set.
     ``payload_summary`` holds ``{"changes": ..., "details": ...}`` with registered fields
-    only, never passwords, tokens or answers. ``task_id`` has no foreign key until the
-    ``task`` table exists.
+    only, never passwords, tokens or answers. A non-null value of a field registered as
+    ``pii`` is not kept there: its cell is ``null``, the ``pii`` key of the summary marks
+    the cell, and the value sits in ``pii_values`` (same shape, moved cells only) until it
+    is cleared to SQL ``NULL``. ``pii_values`` is ``NULL`` on a record with no personal
+    data. ``task_id`` has no foreign key until the ``task`` table exists.
     """
 
     __tablename__ = "audit_events"
@@ -113,7 +151,16 @@ class AuditEvent(Base):
         Index(None, "target_type", "target_id", "occurred_at"),
         Index(None, "task_id", "occurred_at"),
         Index(None, "occurred_at"),
-        {"comment": "Append-only audit log of changes; rows are never updated or deleted."},
+        # Named explicitly: the naming convention would call it ix_audit_events_occurred_at,
+        # which the index above already uses.
+        Index(
+            "ix_audit_events_pii_pending",
+            "occurred_at",
+            "id",
+            postgresql_where=text("pii_values IS NOT NULL"),
+            sqlite_where=text("pii_values IS NOT NULL"),
+        ),
+        {"comment": _TABLE_COMMENT},
     )
 
     id: Mapped[int] = mapped_column(
@@ -143,11 +190,12 @@ class AuditEvent(Base):
     target_id: Mapped[str] = mapped_column(
         String(64), comment="Identifier of the changed object; not a foreign key."
     )
-    payload_summary: Mapped[dict[str, Any]] = mapped_column(
-        JSON,
+    payload_summary: Mapped[dict[str, Any]] = mapped_column(JSON, comment=_PAYLOAD_SUMMARY_COMMENT)
+    pii_values: Mapped[dict[str, Any] | None] = mapped_column(
+        JSON(none_as_null=True),
         comment=(
-            "Registered fields only, shaped as changes and details; never passwords,"
-            " tokens or answers."
+            "Registered personal-data values moved out of payload_summary;"
+            " set to NULL once, when they are removed."
         ),
     )
     request_id: Mapped[str | None] = mapped_column(
@@ -269,9 +317,10 @@ class AuditRecorder:
     def record(self, session: AsyncSession | Session, entry: AuditEntry) -> AuditEvent | None:
         """Add one audit record for ``entry`` to the caller's ``session``.
 
-        Synchronous and free of I/O: it checks the entry, builds the summary and calls
-        ``session.add``; the caller flushes and commits with its own business change, and
-        a failed commit rolls both back. ``request_id`` is read from the current request's
+        Synchronous and free of I/O: it checks the entry, builds the summary, moves the
+        non-null values of ``pii`` fields to ``pii_values`` and calls ``session.add``;
+        the caller flushes and commits with its own business change, and a failed commit
+        rolls both back. ``request_id`` is read from the current request's
         correlation ID at this moment (``None`` outside a request). The caller must lock
         the row or compare a version first, or two concurrent calls may both record.
 
@@ -294,6 +343,8 @@ class AuditRecorder:
         summary = self._summary(spec, entry)
         if summary is None:
             return None
+        pii_fields = [field_spec.name for field_spec in spec.fields if field_spec.pii]
+        summary, pii_values = split_personal_data(summary, pii_fields)
         event = AuditEvent(
             actor_user_id=entry.actor.user_id,
             actor_role=entry.actor.role,
@@ -302,6 +353,7 @@ class AuditRecorder:
             target_type=entry.target_type,
             target_id=entry.target_id,
             payload_summary=summary,
+            pii_values=pii_values,
             request_id=current_correlation_id(),
             occurred_at=self._clock(),
         )
@@ -339,7 +391,10 @@ class AuditRecorder:
 
     @staticmethod
     def _summary(spec: AuditActionSpec, entry: AuditEntry) -> dict[str, Any] | None:
-        """Return the checked summary as a fresh copy, or ``None`` when nothing changed."""
+        """Return the checked summary as a fresh copy, or ``None`` when nothing changed.
+
+        The size limit applies to the whole summary, personal values included.
+        """
         changes: dict[str, AuditValue] = {}
         for field_spec in spec.fields:
             old, new = entry.before.get(field_spec.name), entry.after.get(field_spec.name)
@@ -352,3 +407,22 @@ class AuditRecorder:
             raise AuditEntryError("payload_too_large", entry.action)
         summary: dict[str, Any] = json.loads(text)
         return summary
+
+
+def summary_view(event: AuditEvent) -> AuditSummaryView:
+    """Return ``event``'s summary with each cell's value and whether it was removed.
+
+    The only way to read a record's summary. Pure: it reads the two loaded JSON columns,
+    so it works on a detached ``AuditEvent`` too, and touches no session.
+
+    Args:
+        event: The record.
+
+    Returns:
+        The view; see ``app.core.audit_summary.read_summary``.
+
+    Raises:
+        AuditSummaryError: The ``pii`` marks and ``pii_values`` do not fit together, a
+            server fault the caller lets propagate.
+    """
+    return read_summary(event.payload_summary, event.pii_values)

@@ -8,9 +8,13 @@ import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AccountChangeData } from "@/api/generated/label-suite.schemas";
+import type {
+  AccountChangeData,
+  AccountChangeFieldData,
+} from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import { Toast, ToastProvider, ToastViewport } from "@/components/ui/toast";
+import { i18n } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 import { SAMPLE_ADMIN } from "@/test/session-fixtures";
 import {
@@ -43,31 +47,69 @@ const FIVE_CHANGES: AccountChangeData[] = [
   change({
     id: "5",
     action: "roleChanged",
-    changes: [{ field: "role", before: "user", after: "super_admin" }],
+    changes: [
+      {
+        field: "role",
+        before: "user",
+        after: "super_admin",
+        beforeRemoved: false,
+        afterRemoved: false,
+      },
+    ],
   }),
   change({
     id: "4",
     action: "activated",
-    changes: [{ field: "status", before: "inactive", after: "active" }],
+    changes: [
+      {
+        field: "status",
+        before: "inactive",
+        after: "active",
+        beforeRemoved: false,
+        afterRemoved: false,
+      },
+    ],
   }),
   change({
     id: "3",
     action: "deactivated",
-    changes: [{ field: "status", before: "active", after: "inactive" }],
+    changes: [
+      {
+        field: "status",
+        before: "active",
+        after: "inactive",
+        beforeRemoved: false,
+        afterRemoved: false,
+      },
+    ],
   }),
   change({
     id: "2",
     action: "updated",
-    changes: [{ field: "name", before: "Alex", after: "Alex Wang" }],
+    changes: [
+      {
+        field: "name",
+        before: "Alex",
+        after: "Alex Wang",
+        beforeRemoved: false,
+        afterRemoved: false,
+      },
+    ],
   }),
   change({
     id: "1",
     action: "created",
     changes: [
-      { field: "name", before: null, after: "Alex" },
-      { field: "email", before: null, after: "alex.wang@example.com" },
-      { field: "role", before: null, after: "user" },
-      { field: "status", before: null, after: "active" },
+      { field: "name", before: null, after: "Alex", beforeRemoved: false, afterRemoved: false },
+      {
+        field: "email",
+        before: null,
+        after: "alex.wang@example.com",
+        beforeRemoved: false,
+        afterRemoved: false,
+      },
+      { field: "role", before: null, after: "user", beforeRemoved: false, afterRemoved: false },
+      { field: "status", before: null, after: "active", beforeRemoved: false, afterRemoved: false },
     ],
   }),
 ];
@@ -159,7 +201,13 @@ describe("the change history panel", () => {
         [MEMBER_ROW.id]: [
           change({
             changes: [
-              { field: "email", before: "alex@old.example.com", after: "alex.wang@example.com" },
+              {
+                field: "email",
+                before: "alex@old.example.com",
+                after: "alex.wang@example.com",
+                beforeRemoved: false,
+                afterRemoved: false,
+              },
             ],
           }),
         ],
@@ -182,14 +230,30 @@ describe("the change history panel", () => {
           change({
             id: "b",
             action: "updated",
-            changes: [{ field: "name", before: "B1", after: "B2" }],
+            changes: [
+              {
+                field: "name",
+                before: "B1",
+                after: "B2",
+                beforeRemoved: false,
+                afterRemoved: false,
+              },
+            ],
           }),
         ],
         [INVITEE_ROW.id]: [
           change({
             id: "c",
             action: "updated",
-            changes: [{ field: "name", before: "C1", after: "C2" }],
+            changes: [
+              {
+                field: "name",
+                before: "C1",
+                after: "C2",
+                beforeRemoved: false,
+                afterRemoved: false,
+              },
+            ],
           }),
         ],
       }),
@@ -307,6 +371,207 @@ describe("the change history panel", () => {
     const panel = await openHistory(user, "Alex Wang");
 
     expect(panel).toHaveAttribute("data-side", "bottom");
+  });
+});
+
+/** A field whose name or Email was cleared on one or both sides (null plus its flag). */
+function cleared(
+  field: AccountChangeFieldData["field"],
+  sides: {
+    before?: string | null;
+    after?: string | null;
+    beforeRemoved?: boolean;
+    afterRemoved?: boolean;
+  },
+): AccountChangeFieldData {
+  return {
+    field,
+    before: sides.before ?? null,
+    after: sides.after ?? null,
+    beforeRemoved: sides.beforeRemoved ?? false,
+    afterRemoved: sides.afterRemoved ?? false,
+  };
+}
+
+/** The line of the difference box whose whole text is `text`. */
+function line(scope: HTMLElement, text: string): HTMLElement {
+  return within(scope).getByText(
+    (_, element) => element?.tagName === "P" && element.textContent === text,
+  );
+}
+
+describe("cleared names and Emails (spec 06-01 §異動紀錄, Q13)", () => {
+  it("[06-01-S62] shows 已清除 for each cleared value in secondary text, with time, kind and actor as before", async () => {
+    const user = userEvent.setup();
+    server.use(
+      historyHandler({
+        [MEMBER_ROW.id]: [
+          change({
+            changes: [
+              cleared("name", { beforeRemoved: true, afterRemoved: true }),
+              cleared("email", { beforeRemoved: true, afterRemoved: true }),
+            ],
+          }),
+        ],
+      }),
+    );
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+
+    const [item] = await within(panel).findAllByRole("listitem");
+    if (item === undefined) throw new Error("no record shown");
+    const nameLine = line(item, "姓名：已清除 → 已清除");
+    const emailLine = line(item, "電子郵件：已清除 → 已清除");
+    const removed = within(item).getAllByText("已清除");
+    expect(removed).toHaveLength(4);
+    for (const node of removed) {
+      expect(node).toHaveClass("text-muted-foreground");
+      expect(node).not.toHaveAttribute("aria-hidden");
+    }
+    expect(nameLine.parentElement).toBe(emailLine.parentElement);
+    expect(within(item).getByText("編輯")).toBeInTheDocument();
+    expect(within(item).getByText("操作者：Admin Chen")).toBeInTheDocument();
+    expect(item.querySelector("time")).toHaveAttribute("datetime", "2026-11-04T01:00:00Z");
+    expect(item).not.toHaveTextContent(/Alex|@|—|無/);
+  });
+
+  it("shows 已清除 only on the cleared side when the other side still has its value", async () => {
+    const user = userEvent.setup();
+    server.use(
+      historyHandler({
+        [MEMBER_ROW.id]: [
+          change({
+            changes: [
+              cleared("name", { beforeRemoved: true, after: "Alex Wang" }),
+              cleared("email", { before: "alex@old.example.com", afterRemoved: true }),
+            ],
+          }),
+        ],
+      }),
+    );
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+
+    const [item] = await within(panel).findAllByRole("listitem");
+    if (item === undefined) throw new Error("no record shown");
+    expect(line(item, "姓名：已清除 → Alex Wang")).toBeInTheDocument();
+    expect(line(item, "電子郵件：alex@old.example.com → 已清除")).toBeInTheDocument();
+    expect(within(item).getAllByText("已清除")).toHaveLength(2);
+  });
+
+  it("shows a cleared value of a new account as 「電子郵件：已清除」, with no arrow and no blank", async () => {
+    const user = userEvent.setup();
+    server.use(
+      historyHandler({
+        [MEMBER_ROW.id]: [
+          change({
+            action: "created",
+            changes: [
+              cleared("name", { afterRemoved: true }),
+              cleared("email", { afterRemoved: true }),
+              cleared("role", { after: "user" }),
+            ],
+          }),
+        ],
+      }),
+    );
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+
+    const [item] = await within(panel).findAllByRole("listitem");
+    if (item === undefined) throw new Error("no record shown");
+    expect(line(item, "姓名：已清除")).toBeInTheDocument();
+    expect(line(item, "電子郵件：已清除")).toBeInTheDocument();
+    expect(line(item, "系統角色：平台成員")).toBeInTheDocument();
+    expect(item).not.toHaveTextContent(/→|—|無/);
+  });
+
+  it("keeps the one-value line for a value that was not there before and was not cleared", async () => {
+    const user = userEvent.setup();
+    server.use(
+      historyHandler({
+        [MEMBER_ROW.id]: [
+          change({ action: "created", changes: [cleared("name", { after: "Alex" })] }),
+        ],
+      }),
+    );
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+
+    const [item] = await within(panel).findAllByRole("listitem");
+    if (item === undefined) throw new Error("no record shown");
+    expect(line(item, "姓名：Alex")).toBeInTheDocument();
+    expect(within(item).queryByText("已清除")).toBeNull();
+  });
+
+  it("[06-01-S63] shows a disabling record from long ago with no 已清除 at all", async () => {
+    const user = userEvent.setup();
+    server.use(
+      historyHandler({
+        [MEMBER_ROW.id]: [
+          change({
+            action: "deactivated",
+            occurredAt: "2025-01-04T01:00:00Z",
+            changes: [cleared("status", { before: "active", after: "inactive" })],
+          }),
+        ],
+      }),
+    );
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+
+    const [item] = await within(panel).findAllByRole("listitem");
+    if (item === undefined) throw new Error("no record shown");
+    expect(line(item, "帳號狀態：啟用 → 停用")).toBeInTheDocument();
+    expect(within(item).getByText("停用")).toBeInTheDocument();
+    expect(within(item).getByText("操作者：Admin Chen")).toBeInTheDocument();
+    expect(panel).not.toHaveTextContent("已清除");
+  });
+
+  it("shows a name holding markup as literal text, never as an element", async () => {
+    const user = userEvent.setup();
+    server.use(
+      historyHandler({
+        [MEMBER_ROW.id]: [
+          change({ changes: [cleared("name", { before: "<strong>x</strong>", after: "Alex" })] }),
+        ],
+      }),
+    );
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+
+    const [item] = await within(panel).findAllByRole("listitem");
+    if (item === undefined) throw new Error("no record shown");
+    expect(line(item, "姓名：<strong>x</strong> → Alex")).toBeInTheDocument();
+    expect(panel.querySelector("strong")).toBeNull();
+  });
+
+  it("says Removed in the English interface", async () => {
+    await i18n.changeLanguage("en");
+    server.use(
+      historyHandler({
+        [MEMBER_ROW.id]: [
+          change({ changes: [cleared("name", { beforeRemoved: true, after: "Alex Wang" })] }),
+        ],
+      }),
+    );
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <AuditLogSheet
+          target={{ id: MEMBER_ROW.id, name: MEMBER_ROW.name }}
+          side="right"
+          onClose={vi.fn()}
+          onAccessLost={vi.fn()}
+          returnFocus={null}
+        />
+      </QueryClientProvider>,
+    );
+    const panel = screen.getByRole("dialog", { name: "Change History" });
+
+    const [item] = await within(panel).findAllByRole("listitem");
+    if (item === undefined) throw new Error("no record shown");
+    expect(line(item, "Name: Removed → Alex Wang")).toBeInTheDocument();
+    expect(within(item).getByText("Removed")).toHaveClass("text-muted-foreground");
   });
 });
 

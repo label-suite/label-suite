@@ -16,6 +16,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit import summary_view
 from app.core.auth import SystemRole
 from app.core.config import Settings
 from app.core.db import get_db
@@ -113,17 +114,26 @@ def _shown(field: str, value: object) -> str | None:
 
 
 def account_change_data(row: AccountChangeRow) -> AccountChangeData:
-    """Return the API shape of one change record: the five allowed keys only."""
+    """Return the API shape of one change record: the five allowed keys only.
+
+    The values are read through ``summary_view``, so a personal value comes from
+    ``pii_values``; a cleared one is ``None`` with its ``removed`` flag set.
+
+    Raises:
+        AuditSummaryError: The record's personal-data marks are corrupt (server fault).
+    """
     event = row.event
-    summary = event.payload_summary.get("changes", {})
+    summary = summary_view(event).changes
     changes = [
         AccountChangeFieldData(
             field=api_name,
-            before=_shown(name, change.get("from")),
-            after=_shown(name, change.get("to")),
+            before=_shown(name, change.before.value),
+            after=_shown(name, change.after.value),
+            before_removed=change.before.removed,
+            after_removed=change.after.removed,
         )
         for name, api_name in _FIELDS.items()
-        if isinstance(change := summary.get(name), dict)
+        if (change := summary.get(name)) is not None
     ]
     actor = (
         None

@@ -21,6 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.celery_app import LabelSuiteCelery, create_celery_app, database_of
+from app.core.clock import months_before
 from app.core.config import WorkerSettings
 from app.core.upload_storage import UploadNotFoundError, UploadScope, UploadStorage
 from app.modules.account import tasks as account_tasks
@@ -31,7 +32,6 @@ from app.modules.account.models import (
     User,
 )
 from app.modules.account.service.avatar import AVATAR_POLICY, AvatarReference, avatar_scope
-from app.modules.account.service.retention import months_before
 from tests.conftest import make_test_database_settings
 from tests.factories.accounts import add_user
 from tests.support.avatars import png

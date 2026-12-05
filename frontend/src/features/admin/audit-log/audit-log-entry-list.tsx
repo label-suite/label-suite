@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import type {
   AccountChangeData,
@@ -73,40 +73,88 @@ interface ChangeLinesProps {
 
 /** The difference box: one line per changed field, or the resend sentence. */
 function ChangeLines({ entry }: ChangeLinesProps) {
-  const { t: translate } = useTranslation("admin");
-  const t: Translate = (key, values) => translate(key, { ...values });
-  const lines =
-    entry.action === "setupMailResent"
-      ? [t("audit.resent")]
-      : entry.changes.map((change) => changeLine(change, t));
-  if (lines.length === 0) return null;
+  const { t } = useTranslation("admin");
+  if (entry.action !== "setupMailResent" && entry.changes.length === 0) return null;
 
   return (
     <div className="rounded-sm border border-muted bg-surface-subtle px-2.5 py-1.5 font-mono text-(length:--text-label) break-all whitespace-pre-wrap text-foreground">
-      {lines.map((line, index) => (
-        // A field appears at most once per change, so the position is stable.
-        <p key={index}>{line}</p>
-      ))}
+      {entry.action === "setupMailResent" ? (
+        <p>{t("audit.resent")}</p>
+      ) : (
+        entry.changes.map((change) => (
+          // A field appears at most once per change, so it keys the line.
+          <ChangeLine key={change.field} change={change} />
+        ))
+      )}
     </div>
   );
 }
 
-/** Translates an `admin` key with interpolation values. */
-type Translate = (key: string, values?: Readonly<Record<string, string>>) => string;
-
-/** A value in screen words: roles and statuses translated, names and Emails as they are. */
-function screenValue(change: AccountChangeFieldData, value: string, t: Translate): string {
-  if (change.field === "role") return t(`roles.${value}`);
-  if (change.field === "status") return t(`statuses.${value}`);
-  return value;
+/** Props of {@link ChangeLine}. */
+interface ChangeLineProps {
+  /** The field change shown on this line. */
+  change: AccountChangeFieldData;
 }
 
-/** One line: 「欄位：改前 → 改後」, or 「欄位：值」 when there was no value before (AL-13, AL-14). */
-function changeLine(change: AccountChangeFieldData, t: Translate): string {
+/**
+ * One line: 「欄位：改前 → 改後」, or 「欄位：值」 when there was no value before
+ * and none was cleared (AL-13, AL-14). Whether a side was cleared is read from
+ * `beforeRemoved` / `afterRemoved`, never guessed from `null` (spec 06-01 Q13).
+ * The i18n setup does not escape interpolated values, so every value goes in
+ * as a React child through `components`, where React renders it as text
+ * (design D9, Hard Rule 9); only the field label, a fixed string, is
+ * interpolated.
+ */
+function ChangeLine({ change }: ChangeLineProps) {
+  const { t } = useTranslation("admin");
   const field = t(`audit.fields.${change.field}`);
-  const after = change.after === null ? "" : screenValue(change, change.after, t);
-  if (change.before === null) {
-    return t("audit.value", { field, value: after });
+  const after = <SideValue change={change} value={change.after} removed={change.afterRemoved} />;
+  if (change.before === null && !change.beforeRemoved) {
+    return (
+      <p>
+        <Trans t={t} i18nKey="audit.value" values={{ field }} components={{ value: after }} />
+      </p>
+    );
   }
-  return t("audit.change", { field, before: screenValue(change, change.before, t), after });
+  return (
+    <p>
+      <Trans
+        t={t}
+        i18nKey="audit.change"
+        values={{ field }}
+        components={{
+          before: (
+            <SideValue change={change} value={change.before} removed={change.beforeRemoved} />
+          ),
+          after,
+        }}
+      />
+    </p>
+  );
+}
+
+/** Props of {@link SideValue}. */
+interface SideValueProps {
+  /** The field change the value belongs to. */
+  change: AccountChangeFieldData;
+  /** The value on this side, `null` when absent or cleared. */
+  value: string | null;
+  /** Whether this side's value was cleared. */
+  removed: boolean;
+}
+
+/** One side of a line: 已清除 when cleared, otherwise the value in screen words. */
+function SideValue({ change, value, removed }: SideValueProps) {
+  const { t } = useTranslation("admin");
+  if (removed) return <ClearedValue />;
+  if (value === null) return null;
+  if (change.field === "role") return <>{t(`roles.${value}`)}</>;
+  if (change.field === "status") return <>{t(`statuses.${value}`)}</>;
+  return <>{value}</>;
+}
+
+/** A cleared name or Email: a real text node in secondary text, no icon (ui-design §渲染規則). */
+function ClearedValue() {
+  const { t } = useTranslation("admin");
+  return <span className="text-muted-foreground">{t("audit.removed")}</span>;
 }
