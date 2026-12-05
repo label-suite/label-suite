@@ -179,7 +179,7 @@
       },
       "AccountChangeFieldData": {
         "additionalProperties": false,
-        "description": "One field a change touched.\n\nAttributes:\n    field: Which field.\n    before: The value before the change; ``None`` for a new account.\n    after: The value after the change.",
+        "description": "One field a change touched.\n\nAttributes:\n    field: Which field.\n    before: The value before the change; ``None`` for a new account or when removed.\n    after: The value after the change; ``None`` when removed.\n    before_removed: Whether a personal value stood before and has been cleared.\n    after_removed: Whether a personal value stood after and has been cleared.",
         "properties": {
           "after": {
             "anyOf": [
@@ -192,6 +192,10 @@
             ],
             "title": "After"
           },
+          "afterRemoved": {
+            "title": "Afterremoved",
+            "type": "boolean"
+          },
           "before": {
             "anyOf": [
               {
@@ -202,6 +206,10 @@
               }
             ],
             "title": "Before"
+          },
+          "beforeRemoved": {
+            "title": "Beforeremoved",
+            "type": "boolean"
           },
           "field": {
             "enum": [
@@ -217,7 +225,9 @@
         "required": [
           "field",
           "before",
-          "after"
+          "after",
+          "beforeRemoved",
+          "afterRemoved"
         ],
         "title": "AccountChangeFieldData",
         "type": "object"

@@ -58,10 +58,9 @@ async def _state(engine: AsyncEngine) -> tuple[set[str], int, list[tuple[object,
     return triggers, functions, [tuple(row) for row in rows]
 
 
-def test_the_seeder_revision_sits_on_the_audit_revision_and_is_the_only_head() -> None:
+def test_the_seeder_revision_sits_on_the_audit_revision() -> None:
     script = ScriptDirectory.from_config(alembic_config())
 
-    assert script.get_heads() == [SEEDER_REVISION]
     revision = script.get_revision(SEEDER_REVISION)
     assert revision is not None
     assert revision.down_revision == AUDIT_REVISION

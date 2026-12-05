@@ -1,10 +1,12 @@
 """Unit tests for ``AuditRecorder.record`` (``app/core/audit.py``), without a database.
 
 The pure rules of spec ``audit-log``: the eight rejection reasons, the value and size
-limits, the change and event shapes, the no-change case and messages that never carry a
-value. A plain unbound ``Session`` stands in for the caller's session: ``add`` needs no
-connection, and ``session.new`` shows exactly what was added. The registry and the clock
-come in through the constructor (backend-agent-rules B13).
+limits, the change and event shapes, the no-change case, messages that never carry a
+value, and the three shapes a personal-data cell is written in (a value moved to
+``pii_values``, a cell that had no value, a record with no personal value). A plain
+unbound ``Session`` stands in for the caller's session: ``add`` needs no connection, and
+``session.new`` shows exactly what was added. The registry and the clock come in through
+the constructor (backend-agent-rules B13).
 """
 
 import json
@@ -55,6 +57,13 @@ REGISTRY = AuditRegistry(
         ),
         AuditActionSpec(
             "sample.noted", "sample", "change", "optional", (AuditFieldSpec("note", pii=False),)
+        ),
+        AuditActionSpec(
+            "sample.signed",
+            "sample",
+            "event",
+            "forbidden",
+            (AuditFieldSpec("signer", pii=True), AuditFieldSpec("kind", pii=False)),
         ),
     )
 )
@@ -114,6 +123,7 @@ def test_a_change_adds_one_event_with_only_the_changed_fields(
     assert event.task_id is None
     assert event.occurred_at == NOW
     assert event.request_id is None
+    assert event.pii_values is None
 
 
 def test_an_unchanged_value_adds_nothing_and_is_not_an_error(
@@ -125,15 +135,81 @@ def test_an_unchanged_value_adds_nothing_and_is_not_an_error(
     assert list(session.new) == []
 
 
-def test_personal_data_is_recorded_as_given(recorder: AuditRecorder, session: Session) -> None:
-    entry = _entry(before={"email": "a@example.com"}, after={"email": "b@example.com"})
+def test_a_personal_value_moves_to_pii_values_and_its_cells_are_marked(
+    recorder: AuditRecorder, session: Session
+) -> None:
+    entry = _entry(
+        before={"email": "a@example.com", "status": "draft"},
+        after={"email": "b@example.com", "status": "published"},
+    )
 
     event = recorder.record(session, entry)
 
     assert event is not None
-    assert event.payload_summary["changes"] == {
-        "email": {"from": "a@example.com", "to": "b@example.com"}
+    assert event.payload_summary == {
+        "changes": {
+            "email": {"from": None, "to": None},
+            "status": {"from": "draft", "to": "published"},
+        },
+        "details": {},
+        "pii": {"changes": {"email": ["from", "to"]}, "details": []},
     }
+    assert event.pii_values == {
+        "changes": {"email": {"from": "a@example.com", "to": "b@example.com"}},
+        "details": {},
+    }
+    assert "a@example.com" not in json.dumps(event.payload_summary)
+
+
+def test_a_personal_cell_that_had_no_value_is_not_marked(
+    recorder: AuditRecorder, session: Session
+) -> None:
+    event = recorder.record(session, _entry(before={}, after={"email": "b@example.com"}))
+
+    assert event is not None
+    assert event.payload_summary["changes"] == {"email": {"from": None, "to": None}}
+    assert event.payload_summary["pii"] == {"changes": {"email": ["to"]}, "details": []}
+    assert event.pii_values == {"changes": {"email": {"to": "b@example.com"}}, "details": {}}
+
+
+@pytest.mark.parametrize("signer", ["Amy", "", False, 0], ids=["text", "empty", "false", "zero"])
+def test_a_personal_details_value_moves_even_when_falsy_and_is_listed_by_name(
+    recorder: AuditRecorder, session: Session, signer: AuditValue
+) -> None:
+    details: dict[str, AuditValue] = {"signer": signer, "kind": "x"}
+    entry = _entry(action="sample.signed", before={}, after={}, details=details)
+
+    event = recorder.record(session, entry)
+
+    assert event is not None
+    assert event.payload_summary == {
+        "changes": {},
+        "details": {"kind": "x", "signer": None},
+        "pii": {"changes": {}, "details": ["signer"]},
+    }
+    assert event.pii_values == {"changes": {}, "details": {"signer": signer}}
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {},
+        {
+            "before": {"email": "a@example.com", "status": "draft"},
+            "after": {"email": "a@example.com", "status": "published"},
+        },
+        {"action": "sample.signed", "before": {}, "after": {}, "details": {"signer": None}},
+    ],
+    ids=["non-personal-change-only", "unchanged-personal-value", "null-personal-detail"],
+)
+def test_a_record_without_personal_values_keeps_no_personal_data(
+    recorder: AuditRecorder, session: Session, overrides: dict[str, Any]
+) -> None:
+    event = recorder.record(session, _entry(**overrides))
+
+    assert event is not None
+    assert "pii" not in event.payload_summary
+    assert event.pii_values is None
 
 
 def test_a_field_missing_on_one_side_is_recorded_as_null(

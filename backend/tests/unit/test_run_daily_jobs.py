@@ -105,6 +105,7 @@ DAILY_NAMES = (
     "purge_password_reset_requests",
     "purge_email_change_requests",
     "reclaim_avatar_files",
+    "purge_audit_personal_data",
 )
 
 

@@ -30,11 +30,13 @@ DAILY_NAMES = (
     "purge_password_reset_requests",
     "purge_email_change_requests",
     "reclaim_avatar_files",
+    "purge_audit_personal_data",
 )
-"""Spec ``account-retention``: the heartbeat, five purges and avatar reclaim job."""
+"""The heartbeat, the five account purges, avatar reclaim and the audit personal-data purge."""
 DAILY_TASKS = (
     "app.scheduler.tasks.daily_heartbeat",
-    *(f"app.modules.account.tasks.{name}" for name in DAILY_NAMES[1:]),
+    *(f"app.modules.account.tasks.{name}" for name in DAILY_NAMES[1:-1]),
+    "app.scheduler.tasks.purge_audit_personal_data",
 )
 _SCRUBBED = (
     "CORS_ALLOWED_ORIGINS",
@@ -179,7 +181,8 @@ for body, kwargs in spy.calls[before:]:
     name = kwargs["headers"]["task"]
     queue = kwargs["routing_key"]
     published.append({"task": name, "queue": queue, "args": list(args), "kwargs": task_kwargs})
-    if not name.startswith("app.modules."):  # the purges need a migrated database
+    # The purges need a migrated database.
+    if not name.startswith("app.modules.") and not name.endswith(".purge_audit_personal_data"):
         app.tasks[name].apply(args, task_kwargs)
 monkeypatch.undo()
 print(json.dumps({
@@ -239,6 +242,16 @@ def test_the_beat_schedule_matches_the_registered_daily_jobs(tmp_path: Path) -> 
     assert report["limits"] == [[270, 300]] * len(DAILY_NAMES)
     assert report["scheduler"] is True
     assert report["deadline"] is None
+
+
+def test_the_audit_personal_data_purge_is_a_registered_daily_job(tmp_path: Path) -> None:
+    """Spec ``audit-log`` "清除登記為每日工作": the job list names the purge."""
+    result = _daily_probe(tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert "purge_audit_personal_data" in report["jobs"]
+    assert report["registered"][report["jobs"].index("purge_audit_personal_data")] is True
 
 
 def test_one_added_registration_is_triggered_with_the_others(tmp_path: Path) -> None:

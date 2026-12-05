@@ -805,6 +805,16 @@
       "note": "Both layers fully verify the Then; integration owns it because the empty answer comes from the API test and the empty panel from the component test."
     },
     {
+      "id": "06-01-S62",
+      "owner": "integration",
+      "note": "Both layers verify the Then; integration owns it because the removed flags and the null values come from the API test against the database, while the component test checks that the screen shows 已清除."
+    },
+    {
+      "id": "06-01-S63",
+      "owner": "integration",
+      "note": "Both layers verify the Then; integration owns it because the API test checks that role and status records keep their values and the actor keeps a name, while the component test checks that no 已清除 appears."
+    },
+    {
       "id": "06-01-S03",
       "owner": "e2e",
       "note": "Several layers fully verify the Then; e2e owns it because the redirect to sign-in and the absence of a list request are seen with the real guard and backend."
@@ -884,6 +894,18 @@
       "id": "07-01-S22",
       "owner": "e2e",
       "note": "Several layers carry this ID; e2e owns it because opening the submenu, following the entry to the real page and reading which item carries aria-current is a browser journey; app-shell.test.tsx checks the marking alone."
+    },
+    {
+      "id": "06-02-S73",
+      "status": "moved",
+      "issue": 942,
+      "note": "Clearing personal data at account deletion needs the account-deletion flow, which has no spec or code yet; moved out of the audit-pii-purge change (#934)."
+    },
+    {
+      "id": "06-02-S74",
+      "status": "moved",
+      "issue": 729,
+      "note": "Role-permission audit events are written only once role settings (06-02) ship; moved out of the audit-pii-purge change (#934)."
     }
   ]
 }

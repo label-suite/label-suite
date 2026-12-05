@@ -40,14 +40,19 @@ WHEN = datetime(2026, 12, 4, 8, 30, 15, 123456, tzinfo=UTC)
 SQLITE_TRIGGERS = {
     "audit_events_reject_id_reuse",
     "audit_events_reject_non_positive_id",
-    "audit_events_reject_update",
+    "audit_events_guard_update",
     "audit_events_reject_delete",
 }
-POSTGRES_TRIGGERS = {"audit_events_reject_update_delete", "audit_events_reject_truncate"}
+POSTGRES_TRIGGERS = {
+    "audit_events_guard_update",
+    "audit_events_reject_delete",
+    "audit_events_reject_truncate",
+}
 INDEXES = {
     "ix_audit_events_target_type": ["target_type", "target_id", "occurred_at"],
     "ix_audit_events_task_id": ["task_id", "occurred_at"],
     "ix_audit_events_occurred_at": ["occurred_at"],
+    "ix_audit_events_pii_pending": ["occurred_at", "id"],
 }
 COLUMNS = [AuditEvent.__table__.c[name] for name in AuditEvent.__table__.c.keys()]
 
@@ -131,7 +136,10 @@ def _triggers(connection: Connection) -> set[str]:
 def _reject_function_count(connection: Connection) -> int:
     if connection.dialect.name == "sqlite":
         return 0
-    sql = "SELECT count(*) FROM pg_proc WHERE proname = 'audit_events_reject_change'"
+    sql = (
+        "SELECT count(*) FROM pg_proc"
+        " WHERE proname IN ('audit_events_reject_change', 'audit_events_guard_update')"
+    )
     return int(connection.execute(text(sql)).scalar_one())
 
 
@@ -189,6 +197,7 @@ async def test_the_constraint_and_index_names_match_the_model(audit_engine: Asyn
         "target_type": False,
         "target_id": False,
         "payload_summary": False,
+        "pii_values": True,
         "request_id": True,
         "occurred_at": False,
     }
@@ -341,8 +350,10 @@ if TEST_DATABASE_URL is not None:
 
 
 _REINSERT_SELECT = (
+    " (id, actor_user_id, actor_role, action, task_id, target_type, target_id,"
+    " payload_summary, pii_values, request_id, occurred_at)"
     " SELECT id, actor_user_id, actor_role, 'x', task_id, target_type, target_id,"
-    " payload_summary, request_id, occurred_at FROM audit_events WHERE id = :id"
+    " payload_summary, pii_values, request_id, occurred_at FROM audit_events WHERE id = :id"
 )
 _REINSERTS = {
     "plain": "INSERT INTO audit_events" + _REINSERT_SELECT,
