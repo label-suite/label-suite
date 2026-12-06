@@ -289,7 +289,7 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 
 - **存取與分頁切換**
   - 系統管理員在頁面上停留時被另一位系統管理員降為平台成員 → 下一次操作被擋下並導向儀表板
-  - 以手機寬度開啟 → 仍能完成搜尋、篩選、新增、編輯、停用與啟用
+  - 以手機寬度開啟 → 仍能完成搜尋、篩選、新增、編輯、停用<mark>、啟用與刪除</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup>
 - **帳號列表**
   - 篩選後沒有任何帳號 → 顯示空狀態與「清除篩選」，不顯示錯誤
   - 篩選後結果超過一頁 → 換頁時保留關鍵字與篩選條件
@@ -388,7 +388,7 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 | 06-01-S61 | 以既有帳號執行初始化 | 平台上有一般帳號 E | 指定 E 執行初始化 | 明確失敗，E 的系統角色與權限沒有提升 |
 | 06-01-S62 | 被清除的值顯示已清除 | 帳號 B 的「編輯」紀錄寫下已滿 13 個月，紀錄裡的姓名與 Email 已被清除 | 開啟 B 的異動紀錄 | 那筆紀錄每一個被清掉的值都顯示「已清除」（次要文字色），時間、操作類型與操作者照舊顯示 |
 | 06-01-S63 | 其他異動不受清除影響 | 帳號 B 的「停用」紀錄寫下已超過 13 個月 | 開啟 B 的異動紀錄 | 那筆紀錄照舊顯示，沒有任何「已清除」 |
-| 06-01-S64 | 刪除已停用的帳號 | <mark>帳號 B 已停用</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>系統管理員在確認視窗點擊「刪除」</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>B 的狀態改為「已刪除」，從預設列表消失，顯示「帳號已刪除」</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> |
+| 06-01-S64 | 刪除已停用的帳號 | <mark>帳號 B 已停用，系統管理員對 B 點擊「刪除」，確認視窗已開啟</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>點擊確認視窗的「刪除」</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>B 的狀態改為「已刪除」，從預設列表消失，顯示「帳號已刪除」</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> |
 | 06-01-S65 | 啟用中的帳號沒有刪除 | <mark>帳號 B 啟用中</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>檢視 B 那一列</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>沒有「刪除」，只有停用後才出現</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> |
 | 06-01-S66 | 不經過頁面刪除啟用中的帳號 | <mark>帳號 B 啟用中</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>不經過頁面直接刪除 B</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>被擋下，B 維持啟用</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> |
 | 06-01-S67 | 取消刪除 | <mark>系統管理員對已停用的帳號 B 點擊「刪除」，確認視窗已開啟</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>點擊「取消」</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>確認視窗關閉，B 維持停用</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> |
@@ -410,7 +410,7 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 | 06-01-S83 | 沒有已刪除的帳號 | <mark>平台上沒有任何已刪除的帳號</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>在狀態篩選選擇「已刪除」</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>顯示「找不到符合條件的使用者」與「清除篩選」，不顯示錯誤</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> |
 | 06-01-S84 | 搜尋比對不到已刪除的帳號 | <mark>帳號 B 原本姓名含「Lin」，B 已被刪除</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>在「已刪除」篩選下搜尋「lin」</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>看不到 B</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> |
 | 06-01-S85 | 以刪除前的登入狀態操作 | <mark>帳號 B 已刪除，手上留有 B 停用前的登入狀態</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>以那個登入狀態開啟任何頁面</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>被擋下，回到登入頁</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> |
-| 06-01-S86 | 以手機寬度刪除帳號 | <mark>系統管理員以手機寬度開啟頁面，帳號 B 已停用</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>點擊 B 的「刪除」並在確認視窗點擊「刪除」</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>B 的狀態改為「已刪除」，顯示「帳號已刪除」</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> |
+| 06-01-S86 | 以手機寬度開啟刪除 | <mark>系統管理員以手機寬度開啟頁面，帳號 B 已停用</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>點擊 B 的「刪除」</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>顯示刪除的確認視窗，「取消」與「刪除」都完整可點</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> |
 
 ## 待釐清
 
@@ -578,7 +578,7 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 - [x] **「已刪除的使用者 #短碼」，短碼是 6 個字元，對同一個帳號固定、不同帳號不同**
 - [ ] 只顯示「已刪除的使用者」
 
-> 理由：不帶短碼就分不出多個被刪除的人，也看不出哪幾筆是同一個人做的；短碼不含任何個資。寫法依 ADR-008 D7；6 個字元的長度與「已刪除的使用者 #{短碼}」字面由維護者 2026-12-06 核可的畫面落差圖定下（見來源留言）。
+> 理由：不帶短碼就分不出多個被刪除的人，也看不出哪幾筆是同一個人做的；短碼不含任何個資。寫法依 ADR-008 D7；6 個字元的長度與「已刪除的使用者 #\{短碼\}」字面由維護者 2026-12-06 核可的畫面落差圖定下（見來源留言）。
 > 落地位置：[§帳號列表](#帳號列表)、[§異動紀錄](#異動紀錄)、[§驗收標準](#驗收標準)。
 > 來源：[Issue #942 的裁定紀錄](https://github.com/label-suite/label-suite/issues/942#issuecomment-7457223133)
 
