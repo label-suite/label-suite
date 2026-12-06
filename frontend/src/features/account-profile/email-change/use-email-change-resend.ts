@@ -12,7 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isApiError, isAuthError } from "@/api/api-error";
+import { isApiError, isAuthError, traceIdOf } from "@/api/api-error";
 import {
   getGetCurrentProfileQueryKey,
   getGetCurrentSessionQueryKey,
@@ -35,6 +35,8 @@ export interface EmailChangeResend {
   sending: boolean;
   /** The sentence under the button. */
   error: ResendError | undefined;
+  /** The failed resend's trace id, only under `error.unavailable`; null otherwise. */
+  traceId: string | null;
   /** Mails a new link; does nothing while counting down or sending. */
   run: () => void;
 }
@@ -84,7 +86,8 @@ export function useEmailChangeResend(
   const queryClient = useQueryClient();
   const mutation = useCreateEmailChangeResend();
   const countdown = useResendCountdown(pending);
-  const [error, setError] = useState<ResendError>();
+  // The sentence and its trace id live in one value, so one never outlives the other.
+  const [failure, setFailure] = useState<{ error: ResendError; traceId: string | null }>();
   const sending = useRef(false);
 
   const rereadAndCount = async () => {
@@ -99,10 +102,13 @@ export function useEmailChangeResend(
     if (isAuthError(failed)) {
       void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
     }
-    const failure = resendFailure(failed);
-    if ("error" in failure) {
-      setError(failure.error);
-    } else if (failure.reread === "cooldown") {
+    const refusal = resendFailure(failed);
+    if ("error" in refusal) {
+      setFailure({
+        error: refusal.error,
+        traceId: refusal.error === "error.unavailable" ? traceIdOf(failed) : null,
+      });
+    } else if (refusal.reread === "cooldown") {
       void rereadAndCount();
     } else {
       void queryClient.invalidateQueries({ queryKey: getGetCurrentProfileQueryKey() });
@@ -113,7 +119,7 @@ export function useEmailChangeResend(
   const run = () => {
     if (sending.current || countdown.seconds > 0) return;
     sending.current = true;
-    setError(undefined);
+    setFailure(undefined);
     mutation.mutate(
       { data: {} },
       {
@@ -133,11 +139,12 @@ export function useEmailChangeResend(
   return {
     seconds: countdown.seconds,
     sending: mutation.isPending,
-    error,
+    error: failure?.error,
+    traceId: failure?.traceId ?? null,
     run,
     restart: (seconds) => {
       countdown.start(seconds);
-      setError(undefined);
+      setFailure(undefined);
     },
   };
 }

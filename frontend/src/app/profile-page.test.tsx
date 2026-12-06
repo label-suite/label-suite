@@ -34,6 +34,7 @@ import {
   preferencesBody,
   preferencesHandler,
   profileBody,
+  profileErrorBody,
   profileErrorResponse,
   profileHandler,
 } from "@/test/profile-fixtures";
@@ -576,6 +577,40 @@ describe("讀取失敗的橫幅與重試", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(UNAVAILABLE);
     expect(screen.getByRole("button", { name: "重試" })).toBeInTheDocument();
+  });
+});
+
+describe("整頁載入失敗的追蹤碼 (error-trace-id)", () => {
+  /** A 500 error envelope carrying `traceId`. */
+  function traced(traceId: string): Response {
+    return HttpResponse.json({ ...profileErrorBody("INTERNAL_ERROR"), traceId }, { status: 500 });
+  }
+
+  it("個人設定頁整頁載入失敗只顯示個人資料請求的追蹤碼", async () => {
+    server.use(
+      http.get(CURRENT_PROFILE_URL, () => traced("9c1d7e2a")),
+      http.get(NOTIFICATION_PREFERENCES_URL, () => traced("7b6a5c4d")),
+    );
+
+    openAt(PROFILE_PATH);
+
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent(UNAVAILABLE);
+    expect(banner).toHaveTextContent("追蹤碼：9c1d7e2a");
+    expect(screen.getByRole("button", { name: "重試" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "複製追蹤碼" })).toHaveLength(1);
+    expect(document.body).not.toHaveTextContent("7b6a5c4d");
+  });
+
+  it("[07-01-S75] shows no trace id line when the profile read loses its connection", async () => {
+    server.use(http.get(CURRENT_PROFILE_URL, () => HttpResponse.error()));
+
+    openAt(PROFILE_PATH);
+
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent(UNAVAILABLE);
+    expect(screen.queryByText(/追蹤碼/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
   });
 });
 

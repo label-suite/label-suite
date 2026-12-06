@@ -54,7 +54,7 @@ export function ResendButton({ resend, look }: ResendButtonProps) {
         ) : null}
         {label}
       </Button>
-      <FieldMessage id={errorId} message={error} />
+      <FieldMessage id={errorId} message={error} traceId={resend.traceId} />
     </div>
   );
 }

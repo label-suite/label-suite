@@ -13,7 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isApiError, isAuthError } from "@/api/api-error";
+import { isApiError, isAuthError, traceIdOf } from "@/api/api-error";
 import {
   getGetCurrentSessionQueryKey,
   useCreateGoogleLinkAuthorization,
@@ -34,6 +34,8 @@ export interface GoogleLink {
   step: GoogleLinkStep;
   /** The sentence at the top of the section. */
   notice: GoogleLinkNotice | null;
+  /** The failed request's trace id under the generic sentence, or null. */
+  traceId: string | null;
   /** The current password typed in the confirmation. */
   password: string;
   /** The sentence under the confirmation's field. */
@@ -69,7 +71,7 @@ export function useGoogleLink(hasPassword: boolean, notify: Notify): GoogleLink 
   const { t } = useTranslation("profile");
   const queryClient = useQueryClient();
   const mutation = useCreateGoogleLinkAuthorization();
-  const { notice, setNotice } = useGoogleLinkNotice();
+  const { notice, traceId, setNotice } = useGoogleLinkNotice();
   const [step, setStep] = useState<GoogleLinkStep>("idle");
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<CurrentCredentialError>();
@@ -94,7 +96,14 @@ export function useGoogleLink(hasPassword: boolean, notify: Notify): GoogleLink 
           }
           const failure = failureOf(error);
           setPasswordError(failure.field);
-          setNotice(failure.notice ?? null);
+          setNotice(
+            failure.notice === undefined
+              ? null
+              : {
+                  notice: failure.notice,
+                  traceId: failure.notice === "unavailable" ? traceIdOf(error) : null,
+                },
+          );
           setStep(back);
         },
       },
@@ -104,6 +113,7 @@ export function useGoogleLink(hasPassword: boolean, notify: Notify): GoogleLink 
   return {
     step,
     notice,
+    traceId,
     password,
     passwordError,
     open: () => {

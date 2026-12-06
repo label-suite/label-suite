@@ -13,7 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type RefObject, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isApiError, isAuthError } from "@/api/api-error";
+import { isApiError, isAuthError, traceIdOf } from "@/api/api-error";
 import {
   getGetCurrentProfileQueryKey,
   getGetCurrentSessionQueryKey,
@@ -49,6 +49,8 @@ export interface PasswordForm {
   currentError: CurrentCredentialError | undefined;
   /** The section's sentence. */
   sectionError: CredentialSectionError | undefined;
+  /** The failed save's trace id, only under `error.unavailable`; null otherwise. */
+  sectionTraceId: string | null;
   /** A save is under way. */
   submitting: boolean;
   /** The new-password field, for focus. */
@@ -81,6 +83,23 @@ function sentenceFor(error: unknown): {
   return { section: "error.unavailable" };
 }
 
+/** The section's sentence and, only under the generic one, the failed save's trace id. */
+interface SectionBanner {
+  /** The sentence at the top of the section. */
+  sentence: CredentialSectionError;
+  /** The trace id drawn under it, or null. */
+  traceId: string | null;
+}
+
+/** Builds the section's banner for a failed save, or none when the sentence goes elsewhere. */
+function sectionFor(
+  sentence: CredentialSectionError | undefined,
+  error: unknown,
+): SectionBanner | undefined {
+  if (sentence === undefined) return undefined;
+  return { sentence, traceId: sentence === "error.unavailable" ? traceIdOf(error) : null };
+}
+
 /**
  * Holds the section's fields and sends them.
  *
@@ -94,7 +113,8 @@ export function usePasswordForm(hasPassword: boolean, notify: Notify): PasswordF
   const [values, setValues] = useState<PasswordValues>(EMPTY);
   const [errors, setErrors] = useState<PasswordErrors>({});
   const [currentError, setCurrentError] = useState<CurrentCredentialError>();
-  const [sectionError, setSectionError] = useState<CredentialSectionError>();
+  // The section's sentence and its trace id live in one value, so one never outlives the other.
+  const [section, setSection] = useState<SectionBanner>();
   const sending = useRef(false);
   const nextRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
@@ -116,7 +136,7 @@ export function usePasswordForm(hasPassword: boolean, notify: Notify): PasswordF
     }
     const sentence = sentenceFor(error);
     setCurrentError(sentence.current);
-    setSectionError(sentence.section);
+    setSection(sectionFor(sentence.section, error));
     if (sentence.next !== undefined) setErrors({ next: sentence.next });
   };
 
@@ -131,7 +151,7 @@ export function usePasswordForm(hasPassword: boolean, notify: Notify): PasswordF
     }
     sending.current = true;
     setCurrentError(undefined);
-    setSectionError(undefined);
+    setSection(undefined);
     const data = hasPassword
       ? { currentPassword: values.current, newPassword: values.next }
       : { newPassword: values.next };
@@ -151,7 +171,8 @@ export function usePasswordForm(hasPassword: boolean, notify: Notify): PasswordF
     values,
     errors,
     currentError,
-    sectionError,
+    sectionError: section?.sentence,
+    sectionTraceId: section?.traceId ?? null,
     submitting: mutation.isPending,
     nextRef,
     confirmRef,

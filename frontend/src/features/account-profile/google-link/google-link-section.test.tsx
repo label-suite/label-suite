@@ -21,6 +21,7 @@ import { server } from "@/test/msw-server";
 import {
   GOOGLE_LINK_AUTHORIZATIONS_URL,
   SPEC_PROFILE,
+  profileErrorBody,
   profileErrorResponse,
 } from "@/test/profile-fixtures";
 
@@ -67,7 +68,7 @@ function authorized(): Response {
 /** Renders the section at /account/profile with `state` as the router state. */
 function renderSection(
   profile: ProfileData = SPEC_PROFILE,
-  state: Record<string, boolean> | null = null,
+  state: Record<string, unknown> | null = null,
 ): ReturnType<typeof createMemoryRouter> {
   const router = createMemoryRouter(
     [
@@ -370,5 +371,88 @@ describe("回程帶回的說明", () => {
     expect(
       await screen.findByText("Your Google account was not linked. Please try again."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Google 連結的追蹤碼 (error-trace-id)", () => {
+  it("[07-01-S74] 開始連結沒有回應附上追蹤碼 under the sentence", async () => {
+    const user = userEvent.setup();
+    answerStarts(() =>
+      HttpResponse.json(
+        { ...profileErrorBody("INTERNAL_ERROR"), traceId: "9c1d7e2a" },
+        {
+          status: 500,
+        },
+      ),
+    );
+    renderSection();
+    await user.click(linkButton());
+    await user.type(confirmation(), TYPED_CURRENT);
+
+    await user.click(linkButton("確認並前往 Google"));
+
+    const banner = await within(region()).findByRole("alert");
+    expect(banner).toHaveTextContent(new RegExp(`^${UNAVAILABLE}追蹤碼：9c1d7e2a複製$`));
+  });
+
+  it("[07-01-S75] 開始連結斷線不附追蹤碼", async () => {
+    const user = userEvent.setup();
+    answerStarts(() => HttpResponse.error());
+    renderSection();
+    await user.click(linkButton());
+    await user.type(confirmation(), TYPED_CURRENT);
+
+    await user.click(linkButton("確認並前往 Google"));
+
+    const banner = await within(region()).findByRole("alert");
+    expect(banner).toHaveTextContent(new RegExp(`^${UNAVAILABLE}$`));
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+
+  it("google.failed 不附追蹤碼", async () => {
+    const user = userEvent.setup();
+    answerStarts(() =>
+      HttpResponse.json(
+        { ...profileErrorBody("ACCOUNT_GOOGLE_LINK_FAILED"), traceId: "9c1d7e2a" },
+        { status: 400 },
+      ),
+    );
+    renderSection();
+    await user.click(linkButton());
+    await user.type(confirmation(), TYPED_CURRENT);
+
+    await user.click(linkButton("確認並前往 Google"));
+
+    expect(await within(region()).findByRole("alert")).toHaveTextContent(new RegExp(`^${FAILED}$`));
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+
+  it("從 Google 回到個人設定: shows the trace id carried with the generic sentence", () => {
+    renderSection(SPEC_PROFILE, { googleLinkUnavailable: true, traceId: "9c1d7e2a" });
+
+    expect(within(region()).getByRole("alert")).toHaveTextContent(
+      new RegExp(`^${UNAVAILABLE}追蹤碼：9c1d7e2a複製$`),
+    );
+  });
+
+  it.each([
+    ["markup", "<img src=x>"],
+    ["7 characters", "abc1234"],
+    ["a number", 12345678],
+  ])("帶過去的追蹤碼格式不合時當作沒有 (%s)", (_label, traceId) => {
+    renderSection(SPEC_PROFILE, { googleLinkUnavailable: true, traceId });
+
+    const banner = within(region()).getByRole("alert");
+    expect(banner).toHaveTextContent(new RegExp(`^${UNAVAILABLE}$`));
+    expect(banner.querySelector("img")).toBeNull();
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+
+  it("非通用說明帶來的追蹤碼不顯示", () => {
+    renderSection(SPEC_PROFILE, { googleLinkFailed: true, traceId: "9c1d7e2a" });
+
+    expect(within(region()).getByRole("alert")).toHaveTextContent(new RegExp(`^${FAILED}$`));
+    expect(document.body).not.toHaveTextContent("9c1d7e2a");
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
   });
 });

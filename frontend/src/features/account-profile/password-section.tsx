@@ -147,7 +147,7 @@ export function PasswordSection({ hasPassword, notify }: PasswordSectionProps) {
           onChange={form.change}
           inputRef={form.confirmRef}
         />
-        <FieldMessage id={alertId} message={say(form.sectionError)} />
+        <FieldMessage id={alertId} message={say(form.sectionError)} traceId={form.sectionTraceId} />
         <div className="flex flex-col md:flex-row md:justify-end">
           <SubmitButton
             submitting={form.submitting}

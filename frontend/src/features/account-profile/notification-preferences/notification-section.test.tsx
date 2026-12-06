@@ -20,6 +20,7 @@ import {
   NOTIFICATION_PREFERENCES_URL,
   allOn,
   preferencesBody,
+  profileErrorBody,
   profileErrorResponse,
 } from "@/test/profile-fixtures";
 
@@ -246,7 +247,7 @@ describe("通知設定的讀取與儲存失敗", () => {
   it("shows a retry sentence and no switch when the preferences could not be read", async () => {
     const user = userEvent.setup();
     const retry = vi.fn();
-    renderSection({ status: "error", retry });
+    renderSection({ status: "error", retry, traceId: null });
 
     const region = screen.getByRole("region", { name: "通知設定" });
     expect(within(region).getByRole("alert")).toHaveTextContent(UNAVAILABLE);
@@ -283,5 +284,62 @@ describe("通知設定的讀取與儲存失敗", () => {
       expect(notices).toHaveLength(1);
     });
     expect(puts).toHaveLength(1);
+  });
+});
+
+describe("通知設定區塊的追蹤碼 (error-trace-id)", () => {
+  it("[07-01-S80] 讀取失敗附上追蹤碼: sentence, trace id line, then 重試", () => {
+    renderSection({ status: "error", retry: vi.fn(), traceId: "9c1d7e2a" });
+
+    const region = screen.getByRole("region", { name: "通知設定" });
+    const alert = within(region).getByRole("alert");
+    expect(alert).toHaveTextContent(new RegExp(`^${UNAVAILABLE}追蹤碼：9c1d7e2a複製$`));
+    const copy = within(alert).getByRole("button", { name: "複製追蹤碼" });
+    const retry = within(region).getByRole("button", { name: "重試" });
+    expect(copy.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("[07-01-S75] 讀取失敗沒有追蹤碼時只有說明", () => {
+    renderSection({ status: "error", retry: vi.fn(), traceId: null });
+
+    const alert = within(screen.getByRole("region", { name: "通知設定" })).getByRole("alert");
+    expect(alert).toHaveTextContent(new RegExp(`^${UNAVAILABLE}$`));
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+
+  it("[07-01-S80] 儲存失敗附上追蹤碼 and keeps the switched values", async () => {
+    const user = userEvent.setup();
+    answerPuts(() =>
+      HttpResponse.json(
+        { ...profileErrorBody("INTERNAL_ERROR"), traceId: "9c1d7e2a" },
+        {
+          status: 500,
+        },
+      ),
+    );
+    renderSection(ready());
+
+    await user.click(toggle("試標完成 — 站內通知"));
+    await user.click(screen.getByRole("button", { name: "儲存設定" }));
+
+    const region = screen.getByRole("region", { name: "通知設定" });
+    expect(await within(region).findByRole("alert")).toHaveTextContent(
+      new RegExp(`^${UNAVAILABLE}追蹤碼：9c1d7e2a複製$`),
+    );
+    expect(toggle("試標完成 — 站內通知")).not.toBeChecked();
+  });
+
+  it("[07-01-S75] 儲存斷線不附追蹤碼", async () => {
+    const user = userEvent.setup();
+    answerPuts(() => HttpResponse.error());
+    renderSection(ready());
+
+    await user.click(screen.getByRole("button", { name: "儲存設定" }));
+
+    const region = screen.getByRole("region", { name: "通知設定" });
+    expect(await within(region).findByRole("alert")).toHaveTextContent(
+      new RegExp(`^${UNAVAILABLE}$`),
+    );
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
   });
 });

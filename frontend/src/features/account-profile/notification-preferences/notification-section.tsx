@@ -38,7 +38,11 @@ function NotificationForm({ events, notify }: NotificationFormProps) {
   return (
     <div className="flex flex-col gap-(--space-md)">
       <NotificationMatrix rows={form.draft} disabled={form.submitting} onChange={form.set} />
-      <FieldMessage id={alertId} message={form.unavailable ? t("error.unavailable") : undefined} />
+      <FieldMessage
+        id={alertId}
+        message={form.unavailable ? t("error.unavailable") : undefined}
+        traceId={form.traceId}
+      />
       <div className="flex flex-col md:flex-row md:justify-end">
         <SubmitButton type="button" submitting={form.submitting} onClick={form.save}>
           {t("notif.save")}
@@ -76,7 +80,11 @@ export function NotificationSection({ preferences, notify }: NotificationSection
       ) : null}
       {preferences.status === "error" ? (
         <div className="flex flex-col items-start gap-(--space-sm)">
-          <FieldMessage id={alertId} message={t("error.unavailable")} />
+          <FieldMessage
+            id={alertId}
+            message={t("error.unavailable")}
+            traceId={preferences.traceId}
+          />
           <Button type="button" variant="outline" size="sm" onClick={preferences.retry}>
             {t("retry")}
           </Button>

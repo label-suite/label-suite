@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
+import { TraceIdLine } from "@/components/trace-id-line";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { showToast } from "@/features/app-shell";
@@ -73,7 +74,10 @@ export function ProfilePage() {
         <Alert variant="error" className="items-center">
           <CircleAlert aria-hidden="true" />
           <AlertDescription className="flex flex-wrap items-center justify-between gap-(--space-sm)">
-            <span>{t("error.unavailable")}</span>
+            <div className="flex min-w-0 flex-col gap-(--space-xs)">
+              <span>{t("error.unavailable")}</span>
+              <TraceIdLine traceId={state.traceId} />
+            </div>
             <Button type="button" variant="outline" size="sm" onClick={state.retry}>
               {t("retry")}
             </Button>

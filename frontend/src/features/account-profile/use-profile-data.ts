@@ -10,7 +10,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { isAuthError } from "@/api/api-error";
+import { isAuthError, traceIdOf } from "@/api/api-error";
 import {
   getGetCurrentSessionQueryKey,
   useGetAuthOptions,
@@ -33,6 +33,8 @@ export type PreferencesState =
       status: "error";
       /** Reads the preferences again. */
       retry: () => void;
+      /** The failed read's trace id, or null when there is none to show. */
+      traceId: string | null;
     }
   | {
       /** A retry is under way. */
@@ -50,6 +52,12 @@ export type ProfileDataState =
       status: "error";
       /** Reads every failed request again. */
       retry: () => void;
+      /**
+       * The profile read's trace id, or null. Only the read that put the page
+       * into its error state is shown, never the preferences read's too
+       * (error-trace-id design D3, T3).
+       */
+      traceId: string | null;
     }
   | {
       /** The page can draw its sections. */
@@ -84,6 +92,7 @@ export function useProfileData(owner: string | undefined): ProfileDataState {
         void profile.refetch();
         if (preferences.isError) void preferences.refetch();
       },
+      traceId: traceIdOf(profile.error),
     };
   }
   // A retry without cached data is pending again, but its first read already settled.
@@ -105,6 +114,8 @@ interface PreferencesQuery {
   data: { data: { events: NotificationPreferenceItem[] } } | undefined;
   /** A request is under way. */
   isFetching: boolean;
+  /** The last failure, if any. */
+  error: unknown;
   /** Asks again. */
   refetch: () => Promise<unknown>;
 }
@@ -122,5 +133,6 @@ function preferencesState(query: PreferencesQuery): PreferencesState {
     retry: () => {
       void query.refetch();
     },
+    traceId: traceIdOf(query.error),
   };
 }

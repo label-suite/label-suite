@@ -512,3 +512,58 @@ describe("密碼區塊沒有回應或同時寫入衝突", () => {
     expect(puts).toHaveLength(1);
   });
 });
+
+describe("密碼區塊的追蹤碼 (error-trace-id)", () => {
+  it("非 5xx 的失敗顯示通用說明時也附上追蹤碼: a 409 ACCOUNT_UPDATE_CONFLICT", async () => {
+    const user = userEvent.setup();
+    answerPuts(() =>
+      HttpResponse.json(
+        { ...profileErrorBody("ACCOUNT_UPDATE_CONFLICT"), traceId: "9c1d7e2a" },
+        {
+          status: 409,
+        },
+      ),
+    );
+    renderSection();
+    await fill(user, { current: CURRENT, next: NEXT, confirm: NEXT });
+
+    await user.click(submit());
+
+    const region = screen.getByRole("region", { name: "密碼設定" });
+    expect(await within(region).findByRole("alert")).toHaveTextContent(
+      new RegExp(`^${UNAVAILABLE}追蹤碼：9c1d7e2a複製$`),
+    );
+  });
+
+  it("password.failed 不附追蹤碼", async () => {
+    const user = userEvent.setup();
+    answerPuts(() =>
+      HttpResponse.json(
+        { ...profileErrorBody("VALIDATION_FAILED"), traceId: "9c1d7e2a" },
+        {
+          status: 422,
+        },
+      ),
+    );
+    renderSection();
+    await fill(user, { current: CURRENT, next: NEXT, confirm: NEXT });
+
+    await user.click(submit());
+
+    expect(await screen.findByText("密碼更新失敗")).toBeInTheDocument();
+    expect(screen.queryByText(/追蹤碼/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+
+  it("[07-01-S75] 斷線不附追蹤碼", async () => {
+    const user = userEvent.setup();
+    answerPuts(() => HttpResponse.error());
+    renderSection();
+    await fill(user, { current: CURRENT, next: NEXT, confirm: NEXT });
+
+    await user.click(submit());
+
+    expect(await screen.findByText(UNAVAILABLE)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+});

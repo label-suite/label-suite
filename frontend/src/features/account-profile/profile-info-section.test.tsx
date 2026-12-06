@@ -572,3 +572,75 @@ describe("平台沒有回應時顯示可重試的說明", () => {
     expect(notices).toHaveLength(1);
   });
 });
+
+describe("個人資料區塊的追蹤碼 (error-trace-id)", () => {
+  it("[07-01-S80] 區段錯誤訊息附上追蹤碼: values kept, Save usable, the fields describe no trace id", async () => {
+    const user = userEvent.setup();
+    answerPatch(() =>
+      HttpResponse.json(
+        { ...profileErrorBody("INTERNAL_ERROR"), traceId: "9c1d7e2a" },
+        {
+          status: 500,
+        },
+      ),
+    );
+    renderSection();
+
+    await user.clear(nameField());
+    await user.type(nameField(), "王大明");
+    await user.type(contactField(), "LINE: ming0101");
+    await user.click(saveButton());
+
+    const region = screen.getByRole("region", { name: "個人資料" });
+    const alert = await within(region).findByRole("alert");
+    expect(alert).toHaveTextContent(new RegExp(`^${UNAVAILABLE}追蹤碼：9c1d7e2a複製$`));
+    expect(nameField()).toHaveValue("王大明");
+    expect(contactField()).toHaveValue("LINE: ming0101");
+    expect(saveButton()).toBeEnabled();
+    for (const element of document.querySelectorAll("[aria-describedby]")) {
+      const described = (element.getAttribute("aria-describedby") ?? "")
+        .split(" ")
+        .map((id) => document.getElementById(id)?.textContent ?? "")
+        .join(" ");
+      expect(described).not.toContain("追蹤碼");
+      expect(described).not.toContain("複製追蹤碼");
+    }
+  });
+
+  it("422 欄位錯誤不附追蹤碼", async () => {
+    const user = userEvent.setup();
+    answerPatch(() =>
+      HttpResponse.json(
+        {
+          ...profileErrorBody("VALIDATION_FAILED"),
+          traceId: "9c1d7e2a",
+          errors: [{ field: "name", location: "body", message: "姓名有誤", code: "invalid" }],
+        },
+        { status: 422 },
+      ),
+    );
+    renderSection();
+
+    await user.click(saveButton());
+
+    await waitFor(() => {
+      expect(nameField()).toHaveAttribute("aria-invalid", "true");
+    });
+    expect(screen.queryByText(/追蹤碼/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+
+  it("[07-01-S75] 斷線不附追蹤碼", async () => {
+    const user = userEvent.setup();
+    answerPatch(() => HttpResponse.error());
+    renderSection();
+
+    await user.click(saveButton());
+
+    const region = screen.getByRole("region", { name: "個人資料" });
+    expect(await within(region).findByRole("alert")).toHaveTextContent(
+      new RegExp(`^${UNAVAILABLE}$`),
+    );
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+});

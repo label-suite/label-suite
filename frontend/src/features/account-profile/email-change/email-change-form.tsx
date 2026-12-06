@@ -90,6 +90,7 @@ export function EmailChangeForm({ hasPassword, form, onBack }: EmailChangeFormPr
       <FieldMessage
         id={ids.block}
         message={form.blockError === undefined ? undefined : t(form.blockError)}
+        traceId={form.blockTraceId}
       />
       <div className="flex flex-col gap-(--space-sm) md:flex-row">
         <Button

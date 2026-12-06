@@ -399,23 +399,47 @@ describe("連結用途的回程", () => {
   });
 
   it.each([
-    ["409", () => profileErrorResponse("ACCOUNT_UPDATE_CONFLICT", 409)],
-    ["503", () => profileErrorResponse("DATABASE_UNAVAILABLE", 503)],
-    ["a failed connection", () => HttpResponse.error()],
+    [
+      "409",
+      () => profileErrorResponse("ACCOUNT_UPDATE_CONFLICT", 409),
+      ',"traceId":"4d5e6f7a-8b9c-4d0e-1f2a-3b4c5d6e7f80"',
+    ],
+    [
+      "503",
+      () => profileErrorResponse("DATABASE_UNAVAILABLE", 503),
+      ',"traceId":"4d5e6f7a-8b9c-4d0e-1f2a-3b4c5d6e7f80"',
+    ],
+    ["a failed connection", () => HttpResponse.error(), ""],
   ])(
     "[01-04-S104] 完成連結時帳號剛被改過 (%s): back to the profile with the unavailable flag only",
-    async (_label, respond) => {
+    async (_label, respond, traceKey) => {
       countLinks(respond);
 
       const router = renderCallback(LINK, { before: "/account/profile" });
 
       await expectPath(router, "/account/profile");
       expect(
-        await screen.findByText('profile page {"googleLinkUnavailable":true}'),
+        await screen.findByText(`profile page {"googleLinkUnavailable":true${traceKey}}`),
       ).toBeInTheDocument();
       expect(screen.queryByText(/googleLinkFailed/)).not.toBeInTheDocument();
     },
   );
+
+  it("[07-01-S74] 從 Google 回到個人設定: a 500 from POST /api/v1/google-links carries its trace id", async () => {
+    countLinks(() =>
+      HttpResponse.json(errorBody({ code: "INTERNAL_ERROR", traceId: "9c1d7e2a" }), {
+        status: 500,
+      }),
+    );
+
+    const router = renderCallback(LINK, { before: "/account/profile" });
+
+    await expectPath(router, "/account/profile");
+    expect(router.state.location.state).toEqual({
+      googleLinkUnavailable: true,
+      traceId: "9c1d7e2a",
+    });
+  });
 
   it("[01-04-S77][01-05-S19] 連結 Google 成功後這一台回到登入頁: the cache is cleared, no banner on sign-in", async () => {
     let linked = false;

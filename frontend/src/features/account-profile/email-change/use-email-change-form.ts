@@ -13,7 +13,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type RefObject, type SubmitEvent } from "react";
 
-import { isApiError, isAuthError } from "@/api/api-error";
+import { isApiError, isAuthError, traceIdOf } from "@/api/api-error";
 import {
   getGetCurrentProfileQueryKey,
   getGetCurrentSessionQueryKey,
@@ -52,6 +52,8 @@ export interface EmailChangeForm {
   passwordError: CurrentCredentialError | undefined;
   /** The card's sentence. */
   blockError: EmailChangeBlockError | undefined;
+  /** The failed submit's trace id under the card's sentence, or null. */
+  blockTraceId: string | null;
   /** A submit is under way: the fields and 下一步 are natively disabled. */
   submitting: boolean;
   /** 下一步 may be pressed. */
@@ -90,6 +92,8 @@ interface SubmitFailure {
   currentCredential?: CurrentCredentialError;
   /** For the whole card. */
   block?: EmailChangeBlockError;
+  /** The failed submit's trace id, kept with `block` only. */
+  traceId?: string | null;
   /** The deployment has no mail service. */
   unavailable?: boolean;
 }
@@ -112,7 +116,7 @@ function submitFailure(error: unknown): SubmitFailure {
         if (error.status === 422) return { newEmail: "emailChange.error.invalid" };
     }
   }
-  return { block: "error.unavailable" };
+  return { block: "error.unavailable", traceId: traceIdOf(error) };
 }
 
 /** Drops `field`'s sentence and the card's, keeping the other field's. */
@@ -196,6 +200,7 @@ export function useEmailChangeForm(
     newEmailError: failure.newEmail,
     passwordError: failure.currentCredential,
     blockError: failure.block,
+    blockTraceId: failure.traceId ?? null,
     submitting,
     canSubmit,
     newEmailRef,

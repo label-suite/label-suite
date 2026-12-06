@@ -43,8 +43,14 @@ function noticeForCompletionError(error: unknown): LoginNotice | null {
   return "unavailable";
 }
 
-/** The router state the profile page reads for a link that did not finish. */
-function linkFlagFor(error: unknown): { googleLinkFailed: true } | { googleLinkUnavailable: true } {
+/**
+ * The router state the profile page reads for a link that did not finish.
+ * The generic sentence carries the failed request's trace id, and the key is
+ * left out when there is none (error-trace-id design D5).
+ */
+function linkFlagFor(
+  error: unknown,
+): { googleLinkFailed: true } | { googleLinkUnavailable: true; traceId?: string } {
   if (
     isApiError(error) &&
     error.kind === "http" &&
@@ -52,7 +58,10 @@ function linkFlagFor(error: unknown): { googleLinkFailed: true } | { googleLinkU
   ) {
     return { googleLinkFailed: true };
   }
-  return { googleLinkUnavailable: true };
+  const traceId = traceIdOf(error);
+  return traceId === null
+    ? { googleLinkUnavailable: true }
+    : { googleLinkUnavailable: true, traceId };
 }
 
 /** Everything a branch needs to move on. */
