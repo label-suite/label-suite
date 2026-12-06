@@ -42,6 +42,7 @@ from tests.integration.conftest import reset_audit_schema
 pytestmark = pytest.mark.integration
 
 SEEDER_REVISION = "5621efad6f67"
+PII_REVISION = "ca7b3831f63d"
 WHEN = datetime(2026, 12, 4, 9, 0, tzinfo=UTC)
 
 OLD_EVENTS = table(
@@ -257,12 +258,12 @@ def _stamp(connection: Connection, revision: str) -> None:
 
 async def test_running_the_revision_again_changes_nothing(old_engine: AsyncEngine) -> None:
     updated = await _write_old(old_engine, "user.updated", UPDATED)
-    await run_alembic(old_engine, "upgrade", "head")
+    await run_alembic(old_engine, "upgrade", PII_REVISION)
     upgraded = await _read_new(old_engine, updated)
 
     async with old_engine.begin() as conn:
         await conn.run_sync(_stamp, SEEDER_REVISION)
-    await run_alembic(old_engine, "upgrade", "head")
+    await run_alembic(old_engine, "upgrade", PII_REVISION)
 
     assert await _read_new(old_engine, updated) == upgraded
     await _clear(old_engine, updated)

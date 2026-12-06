@@ -414,11 +414,11 @@ def test_the_audit_revision_sits_on_the_orphan_scan_revision() -> None:
     assert revision.down_revision == AVATAR_ORPHAN_SCAN_REVISION
 
 
-def test_the_audit_pii_revision_sits_on_the_seeder_revision_and_is_the_only_head() -> None:
+def test_the_account_deletion_revision_sits_on_the_audit_pii_revision_as_the_only_head() -> None:
     script = _script()
 
-    assert script.get_heads() == ["ca7b3831f63d"]
-    assert getattr(script.get_revision("ca7b3831f63d"), "down_revision", None) == "5621efad6f67"
+    assert script.get_heads() == ["504d4e0682a9"]
+    assert getattr(script.get_revision("504d4e0682a9"), "down_revision", None) == "ca7b3831f63d"
 
 
 async def test_avatar_reclaim_revision_up_down_up_is_reversible(
@@ -484,7 +484,7 @@ async def test_email_change_revision_up_down_up_keeps_existing_rows(
         await run_alembic(db_engine, "downgrade", PROFILE_REVISION)
         downgraded = await _snapshot(db_engine)
 
-        await run_alembic(db_engine, "upgrade", "head")
+        await run_alembic(db_engine, "upgrade", EMAIL_CHANGE_REVISION)
         again = await _snapshot(db_engine)
         async with db_engine.connect() as conn:
             pending = (
