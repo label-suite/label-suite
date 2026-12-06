@@ -17,6 +17,11 @@ export interface ToastRequest {
   message: string;
   /** An optional supporting line under the message, already translated. */
   description?: string;
+  /**
+   * The failed request's trace id, drawn as the toast's last row
+   * (error-trace-id design D4); a request without one leaves the key out.
+   */
+  traceId?: string | null;
 }
 
 /** The notice on show. */

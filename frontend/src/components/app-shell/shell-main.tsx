@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { TraceIdLine } from "@/components/trace-id-line";
 import { Toast, ToastProvider, ToastViewport } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
@@ -76,6 +77,7 @@ export function ShellMain(props: ShellMainProps) {
             variant={props.notice.variant}
             message={props.notice.message}
             description={props.notice.description}
+            trace={<TraceIdLine traceId={props.notice.traceId ?? null} />}
             onOpenChange={(open) => {
               if (!open) props.onNoticeDismiss();
             }}

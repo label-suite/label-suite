@@ -91,4 +91,41 @@ describe("FormErrorBanner", () => {
     expect(screen.getByRole("alert")).toHaveFocus();
     expect(screen.getByRole("alert")).toHaveAttribute("tabindex", "-1");
   });
+
+  it("[07-01-S78] puts the trace id line under the sentence and above 重試, inside the one alert", () => {
+    render(
+      <FormErrorBanner
+        sentence="register.error.unavailable"
+        traceId="9c1d7e2a"
+        action={{ label: "重試", icon: RefreshCw, busy: false, onClick: vi.fn() }}
+      />,
+    );
+
+    const alert = screen.getByRole("alert");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(alert).toHaveTextContent(/^平台暫時沒有回應，請稍後再試。追蹤碼：9c1d7e2a複製重試$/);
+    const copy = screen.getByRole("button", { name: "複製追蹤碼" });
+    const retry = screen.getByRole("button", { name: "重試" });
+    expect(alert).toContainElement(copy);
+    expect(copy.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("[07-01-S75] draws the same DOM as before when the trace id is null", () => {
+    const { container: without } = render(
+      <FormErrorBanner
+        sentence="register.error.unavailable"
+        action={{ label: "重試", icon: RefreshCw, busy: false, onClick: vi.fn() }}
+      />,
+    );
+    const { container: withNull } = render(
+      <FormErrorBanner
+        sentence="register.error.unavailable"
+        traceId={null}
+        action={{ label: "重試", icon: RefreshCw, busy: false, onClick: vi.fn() }}
+      />,
+    );
+
+    expect(withNull.innerHTML).toBe(without.innerHTML);
+    expect(screen.queryByText(/追蹤碼/)).toBeNull();
+  });
 });

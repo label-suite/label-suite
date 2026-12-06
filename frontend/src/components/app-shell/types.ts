@@ -139,6 +139,8 @@ export interface ShellNotice {
   message: string;
   /** An optional supporting line under the message. */
   description?: string;
+  /** The failed request's trace id, drawn as the notice's last row; omitted or null draws none. */
+  traceId?: string | null;
   /** A new key per notice. */
   key: number;
 }
