@@ -785,3 +785,88 @@ test("使用者管理頁的頁首與分頁（1470px）", async ({ page }) => {
   );
   await expectNoSideScroll(page);
 });
+
+// error-trace-id acceptance: the trace id line inside a real error toast. jsdom
+// ignores `user-select`, which the toast root sets to none, so only a browser
+// can show that the id is selectable there (07-01-S77; ui-design row D).
+test.describe("trace id in the error toast", () => {
+  const TRACE_ID = "3f2e1d0c-aaaa-4bbb-8ccc-0123456789ab";
+
+  /** Signs an admin in, disables a fresh member and answers the write with a 500 carrying TRACE_ID. */
+  async function failDisableWithTraceId(page: Page): Promise<Locator> {
+    await page.setViewportSize(DESKTOP);
+    const member = createAccount({ name: freshName("追蹤碼") });
+    await signIn(page, createAdmin());
+    await openPage(page);
+    await search(page, member.email);
+    await page.route("**/account-status", async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ...errorEnvelope("INTERNAL_ERROR", "系統發生錯誤"),
+          traceId: TRACE_ID,
+        }),
+      });
+    });
+    expect((await disableUser(page, member.email)).status()).toBe(500);
+    const notice = toast(page, "這次的變更沒有儲存");
+    await expect(notice.getByText(`追蹤碼：${TRACE_ID}`, { exact: true })).toBeVisible();
+    // An unexpected failure keeps the confirmation open (user-error-notice keepForm);
+    // the user closes it before going to the toast.
+    const confirm = page.getByRole("alertdialog", { name: "停用帳號" });
+    await confirm.getByRole("button", { name: "取消" }).click();
+    await expect(confirm).toHaveCount(0);
+    await expect(notice).toBeVisible();
+    return notice;
+  }
+
+  test("[07-01-S77] 剪貼簿不允許寫入 (錯誤提示內選取恰好是追蹤碼)", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: () => Promise.reject(new DOMException("denied", "NotAllowedError")),
+        },
+      });
+    });
+    const notice = await failDisableWithTraceId(page);
+    const copy = notice.getByRole("button", { name: "複製追蹤碼", exact: true });
+
+    await copy.click();
+
+    // The selection's text, not only its range: that is what Ctrl/Cmd+C copies.
+    await expect
+      .poll(() => page.evaluate(() => window.getSelection()?.toString() ?? ""))
+      .toBe(TRACE_ID);
+    await expect(copy).toHaveText("複製");
+    await expect(copy).toBeFocused();
+    await expect(notice).toBeVisible();
+  });
+
+  test("錯誤提示內拖曳選取追蹤碼，提示不被滑動關掉", async ({ page }) => {
+    const notice = await failDisableWithTraceId(page);
+    // The id wraps inside the toast, so drag from its first line box to its last.
+    const rects = await notice.locator('[data-slot="trace-id-value"]').evaluate((element) =>
+      Array.from(element.getClientRects(), (rect) => ({
+        left: rect.left,
+        right: rect.right,
+        top: rect.top,
+        bottom: rect.bottom,
+      })),
+    );
+    const first = rects[0];
+    const last = rects[rects.length - 1];
+    if (first === undefined || last === undefined) {
+      throw new Error("The trace id has no line boxes");
+    }
+
+    await page.mouse.move(first.left + 1, (first.top + first.bottom) / 2);
+    await page.mouse.down();
+    await page.mouse.move(last.right - 1, (last.top + last.bottom) / 2, { steps: 20 });
+    await page.mouse.up();
+
+    expect(await page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe(TRACE_ID);
+    await expect(notice).toBeVisible();
+  });
+});

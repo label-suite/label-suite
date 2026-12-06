@@ -244,6 +244,11 @@
       "note": "Both layers fully verify the Then; e2e owns it because the Then is what the browser shows after a real sidebar navigation re-checks the session and lands on the sign-in page, with the trace id line and no internal code or path (error-trace-id #941)."
     },
     {
+      "id": "07-01-S77",
+      "owner": "e2e",
+      "note": "Both layers verify the Then on the plain line; e2e owns it because only a browser applies user-select, which the error toast root sets to none, so the selected text inside a toast can only be checked there (error-trace-id #941)."
+    },
+    {
       "id": "07-02-S23",
       "status": "moved",
       "issue": 763,
