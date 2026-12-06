@@ -480,6 +480,7 @@ ACCOUNT_OPERATION_IDS = {
     ("PUT", "/api/v1/users/{userId}/account-status"): "updateAccountStatus",
     ("POST", "/api/v1/users"): "createUser",
     ("POST", "/api/v1/users/{userId}/password-setup-mails"): "createPasswordSetupMail",
+    ("DELETE", "/api/v1/users/{userId}"): "deleteUser",
 }
 
 

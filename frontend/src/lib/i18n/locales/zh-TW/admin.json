@@ -12,8 +12,10 @@
   },
   "statuses": {
     "active": "啟用",
-    "inactive": "停用"
+    "inactive": "停用",
+    "deleted": "已刪除"
   },
+  "deletedUser": "已刪除的使用者 #{{code}}",
   "toolbar": {
     "search": "搜尋使用者",
     "searchPlaceholder": "搜尋姓名或 Email…",
@@ -127,7 +129,8 @@
       "deactivated": "停用",
       "activated": "啟用",
       "roleChanged": "角色變更",
-      "setupMailResent": "重發設定密碼信"
+      "setupMailResent": "重發設定密碼信",
+      "deleted": "刪除"
     },
     "fields": {
       "name": "姓名",

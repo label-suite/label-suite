@@ -58,6 +58,7 @@ export function managedUser(overrides: Partial<ManagedUserData> = {}): ManagedUs
     isSeeder: false,
     passwordSetupPending: false,
     setupMailUnsent: false,
+    deletedCode: null,
     ...overrides,
   };
 }
@@ -100,6 +101,19 @@ export const INVITEE_ROW = managedUser({
   email: "rachel.su@example.com",
   passwordSetupPending: true,
   createdAt: "2026-03-01T03:20:00Z",
+});
+
+/**
+ * A deleted account (account-deletion api-contract §共用的回應形狀): no name, no
+ * Email, only its short code; the flags are all false.
+ */
+export const DELETED_ROW = managedUser({
+  id: "5d6e7f8a-9b0c-4d1e-8f2a-4b5c6d7e8f90",
+  name: null,
+  email: null,
+  status: "deleted",
+  deletedCode: "7KQ2MX",
+  createdAt: "2026-02-02T04:00:00Z",
 });
 
 /** The rows of a typical first page, newest first. */

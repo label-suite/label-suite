@@ -297,6 +297,17 @@ class SessionService:
         """
         return await self._sessions.revoke_all_for_user(user_id, now)
 
+    async def erase_source_info(self, user_id: uuid.UUID) -> int:
+        """Clear the sign-in source of every session of the account, when it is deleted.
+
+        Side effects:
+            Stages the update; the sessions stay, and nothing is committed.
+
+        Returns:
+            How many sessions were cleared.
+        """
+        return await self._sessions.clear_source_info_for_user(user_id)
+
     async def revoke_others(
         self, user_id: uuid.UUID, keep_session_id: uuid.UUID, now: datetime
     ) -> int:

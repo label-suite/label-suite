@@ -4,6 +4,7 @@ Accounts are written through the ORM with a real argon2id hash, the same way the
 Seeder command writes one; nothing here bypasses a security check of the API.
 """
 
+import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -23,6 +24,14 @@ from app.modules.account.schemas import PasswordLinkPurpose
 PLAIN = "Correct-Horse-7"
 """The password every test account gets unless a test says otherwise."""
 
+DELETION_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+"""The 31 characters a deletion code is drawn from (system-design §短碼)."""
+
+
+def random_deletion_code() -> str:
+    """Return a random 6-character deletion code, the shape the service issues."""
+    return "".join(secrets.choice(DELETION_CODE_ALPHABET) for _ in range(6))
+
 
 async def add_user(
     db: AsyncSession,
@@ -33,10 +42,16 @@ async def add_user(
     role: str = "user",
     is_active: bool = True,
     anonymized: bool = False,
+    deleted_code: str | None = None,
     google_subject: str | None = None,
     is_seeder: bool = False,
 ) -> User:
-    """Insert and commit an account; ``plain=None`` leaves it without a local password."""
+    """Insert and commit an account; ``plain=None`` leaves it without a local password.
+
+    ``anonymized=True`` stands in for a deleted account: it is inactive by the caller's
+    choice, ``anonymized_at`` is set and it holds a deletion code, ``deleted_code`` or a
+    random one, because a read refuses an anonymised row without a code (design D2).
+    """
     user = User(
         id=uuid.uuid4(),
         email=email,
@@ -45,6 +60,7 @@ async def add_user(
         role=role,
         is_active=is_active,
         anonymized_at=datetime.now(UTC) if anonymized else None,
+        anonymized_code=(deleted_code or random_deletion_code()) if anonymized else None,
         google_subject=google_subject,
         is_seeder=is_seeder,
     )

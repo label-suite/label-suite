@@ -366,3 +366,35 @@ async def test_replacing_an_expired_session_changes_nothing(db: AsyncSession) ->
 
     (row,) = await sessions_of(db, user.id)
     assert (row.revoked_at, row.logged_out_at) == (None, None)
+
+
+# --- erase_source_info -------------------------------------------------------------------
+
+
+async def test_erasing_source_info_clears_every_session_of_the_account_only(
+    db: AsyncSession,
+) -> None:
+    user = await add_user(db)
+    other = await add_user(db, email="other@example.com")
+    for at in (NOW, NOW + timedelta(minutes=1)):
+        await _signed_in(db, user, at)
+    await _signed_in(db, other)
+
+    erased = await _service(db).erase_source_info(user.id)
+    await db.commit()
+
+    assert erased == 2
+    assert [row.source_info for row in await sessions_of(db, user.id)] == [None, None]
+    assert [row.source_info is not None for row in await sessions_of(db, other.id)] == [True]
+
+
+async def test_erasing_source_info_does_not_commit(db: AsyncSession) -> None:
+    user = await add_user(db)
+    user_id = user.id
+    await _signed_in(db, user)
+
+    await _service(db).erase_source_info(user_id)
+    await db.rollback()
+
+    (row,) = await sessions_of(db, user_id)
+    assert row.source_info is not None

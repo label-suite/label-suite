@@ -2,7 +2,6 @@ import { useId } from "react";
 import { Ban, TriangleAlert } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
-import type { ManagedUserData } from "@/api/generated/label-suite.schemas";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,12 +13,12 @@ import {
 } from "@/components/ui/dialog";
 
 import { closeEvents, useLockedSubmit } from "./dialog-lock";
-import type { ActionOutcome } from "./use-user-actions";
+import type { ActionOutcome, LiveUser } from "./use-user-actions";
 
 /** Props of {@link DisableUserDialog}. */
 export interface DisableUserDialogProps {
-  /** The account to disable. */
-  user: ManagedUserData;
+  /** The account to disable (never a deleted one). */
+  user: LiveUser;
   /** The account is the signed-in admin's own: the warning is DS-02. */
   self: boolean;
   /** Disables the account; resolves with whether the dialog closes. */

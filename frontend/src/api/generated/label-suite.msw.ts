@@ -407,6 +407,16 @@ export const getCreateUserMockHandler = (overrideResponse?: CreatedUserDataRespo
   }, options)
 }
 
+export const getDeleteUserMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ userId: string }>('*/api/v1/users/:userId', async (info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
 export const getGetUserMockHandler = (overrideResponse?: ManagedUserDataResponse | ((info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => Promise<ManagedUserDataResponse> | ManagedUserDataResponse), options?: RequestHandlerOptions) => {
   return http.get<{ userId: string }>('*/api/v1/users/:userId', async (info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => {
 
@@ -494,6 +504,7 @@ export const getLabelSuiteAPIMock = () => [
   getCreateSessionMockHandler(),
   getListUsersMockHandler(),
   getCreateUserMockHandler(),
+  getDeleteUserMockHandler(),
   getGetUserMockHandler(),
   getUpdateUserMockHandler(),
   getListAccountChangesMockHandler(),

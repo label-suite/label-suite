@@ -172,15 +172,14 @@ async def test_an_invalid_body_is_422_and_changes_nothing(
     assert await audit_rows(audit_db) == []
 
 
-async def test_an_unknown_or_anonymised_account_is_not_found(
+async def test_an_unknown_account_is_not_found(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession
 ) -> None:
     browser, _ = await admin(audit_client, audit_db)
-    gone = await add_user(audit_db, email="gone@example.com", anonymized=True)
 
-    for target in (gone.id, uuid.uuid4()):
-        response = await browser.request("PUT", user_path(target), json=_body(), csrf=True)
-        assert_error(response, 404, "NOT_FOUND")
+    response = await browser.request("PUT", user_path(uuid.uuid4()), json=_body(), csrf=True)
+
+    assert_error(response, 404, "NOT_FOUND")
     assert_error(
         await browser.request("PUT", user_path("not-a-uuid"), json=_body(), csrf=True),
         422,

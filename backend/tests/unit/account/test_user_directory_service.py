@@ -3,7 +3,8 @@
 ``passwordSetupPending`` is "no local password and no Google link" (clarification Q2);
 ``setupMailUnsent`` additionally needs the account to be active and the deployment to
 have no mail service (Q5). The decision table covers every combination of the four
-inputs, plus the nine-field shape of ``ManagedUserData``.
+inputs, plus the ten-field shape of ``ManagedUserData``: a deleted (anonymised) account
+shows only its deletion code, and one without a code is a server fault (design D2).
 """
 
 import uuid
@@ -60,7 +61,7 @@ def test_a_google_only_account_is_not_waiting_for_a_setup_link() -> None:
     assert (data.password_setup_pending, data.setup_mail_unsent) == (False, False)
 
 
-def test_the_data_holds_exactly_the_nine_fields_with_status_from_is_active() -> None:
+def test_the_data_holds_exactly_the_ten_fields_with_status_from_is_active() -> None:
     user = _user(password=False, google=False, active=False, seeder=True)
 
     dumped = managed_user_data(user, mail_configured=True).model_dump(mode="json")
@@ -75,4 +76,36 @@ def test_the_data_holds_exactly_the_nine_fields_with_status_from_is_active() -> 
         "isSeeder": True,
         "passwordSetupPending": True,
         "setupMailUnsent": False,
+        "deletedCode": None,
     }
+
+
+def _deleted(code: str | None) -> User:
+    user = _user(password=False, google=False, active=False, seeder=True)
+    user.name, user.email = "已刪除的使用者", f"deleted-{user.id}@invalid"
+    user.anonymized_at, user.anonymized_code = CREATED, code
+    return user
+
+
+def test_a_deleted_account_shows_only_its_code() -> None:
+    user = _deleted("7KQ2MX")
+
+    dumped = managed_user_data(user, mail_configured=False).model_dump(mode="json")
+
+    assert dumped == {
+        "id": str(user.id),
+        "name": None,
+        "email": None,
+        "role": "user",
+        "status": "deleted",
+        "createdAt": "2026-11-04T01:00:00.000Z",
+        "isSeeder": False,
+        "passwordSetupPending": False,
+        "setupMailUnsent": False,
+        "deletedCode": "7KQ2MX",
+    }
+
+
+def test_an_anonymised_account_without_a_code_is_a_server_fault() -> None:
+    with pytest.raises(ValueError):
+        managed_user_data(_deleted(None), mail_configured=False)

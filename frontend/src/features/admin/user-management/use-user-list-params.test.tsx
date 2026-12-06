@@ -29,6 +29,12 @@ describe("readUserListParams", () => {
     ).toEqual({ q: "lin", role: "super_admin", status: "inactive", limit: 50, offset: 50 });
   });
 
+  it("reads the deleted status filter (spec 06-01 §帳號列表, S82)", () => {
+    expect(readUserListParams(new URLSearchParams("status=deleted"))).toMatchObject({
+      status: "deleted",
+    });
+  });
+
   it.each([
     ["role=annotator", { role: null }],
     ["status=disabled", { status: null }],

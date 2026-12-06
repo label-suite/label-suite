@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import { UserPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { ManagedUserDataRole, ManagedUserDataStatus } from "@/api/generated/label-suite.schemas";
+import {
+  ManagedUserDataRole,
+  type ManagedUserDataStatus,
+} from "@/api/generated/label-suite.schemas";
 import { Button } from "@/components/ui/button";
 import {
   ListToolbar,
@@ -15,7 +18,15 @@ import {
 export const SEARCH_DELAY_MS = 300;
 
 const ROLE_VALUES: readonly ManagedUserDataRole[] = Object.values(ManagedUserDataRole);
-const STATUS_VALUES: readonly ManagedUserDataStatus[] = Object.values(ManagedUserDataStatus);
+/**
+ * The status options in their fixed order, 啟用, 停用, 已刪除 (account-deletion
+ * ui-design §元件樹 狀態篩選), not the generated enum's order.
+ */
+const STATUS_VALUES = [
+  "active",
+  "inactive",
+  "deleted",
+] as const satisfies readonly ManagedUserDataStatus[];
 
 /** Props of {@link UserListToolbar}. */
 export interface UserListToolbarProps {

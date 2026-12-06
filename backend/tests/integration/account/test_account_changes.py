@@ -143,7 +143,10 @@ async def test_each_kind_of_change_reads_back_with_its_before_and_after(
     items = data["items"]
     assert all(set(item) == CHANGE_KEYS for item in items)
     assert all(set(change) == FIELD_KEYS for item in items for change in item["changes"])
-    assert all(item["actor"] == {"id": str(me.id), "name": "Ben Chen"} for item in items)
+    assert all(
+        item["actor"] == {"id": str(me.id), "name": "Ben Chen", "deletedCode": None}
+        for item in items
+    )
     assert [(item["action"], item["changes"]) for item in items] == [
         ("setupMailResent", []),
         ("roleChanged", [_field("role", "user", "super_admin")]),
@@ -238,7 +241,7 @@ async def test_records_are_newest_first_and_paged(
     assert first.json()["data"]["nextOffset"] == 2
 
 
-async def test_an_anonymised_actor_shows_the_anonymised_name(
+async def test_a_deleted_actor_shows_only_the_deletion_code(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession
 ) -> None:
     browser, _ = await admin(audit_client, audit_db)
@@ -247,23 +250,30 @@ async def test_an_anonymised_actor_shows_the_anonymised_name(
     await _record(
         audit_db, former, target, "user.updated", T0, before={"name": "Old"}, after={"name": "New"}
     )
-    await set_user(audit_db, former.id, name="已刪除的使用者", anonymized_at=T0 + timedelta(days=1))
+    await set_user(
+        audit_db,
+        former.id,
+        name="已刪除的使用者",
+        is_active=False,
+        anonymized_at=T0 + timedelta(days=1),
+        anonymized_code="R4TW9P",
+    )
 
     response = await browser.request("GET", _changes(target))
 
     actor = response.json()["data"]["items"][0]["actor"]
-    assert actor == {"id": str(former.id), "name": "已刪除的使用者"}
+    assert actor == {"id": str(former.id), "name": None, "deletedCode": "R4TW9P"}
+    assert "已刪除的使用者" not in response.text
 
 
-async def test_an_unknown_or_anonymised_account_is_not_found(
+async def test_an_unknown_account_is_not_found(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession
 ) -> None:
     browser, _ = await admin(audit_client, audit_db)
-    gone = await add_user(audit_db, email="gone@example.com", anonymized=True)
 
-    for target in (gone.id, uuid.uuid4()):
-        response = await browser.request("GET", user_path(target, "/account-changes"))
-        assert_error(response, 404, "NOT_FOUND")
+    response = await browser.request("GET", user_path(uuid.uuid4(), "/account-changes"))
+
+    assert_error(response, 404, "NOT_FOUND")
 
 
 @pytest.mark.parametrize("params", [{"limit": 101}, {"limit": 0}, {"offset": -1}])
@@ -307,7 +317,7 @@ async def test_cleared_values_show_as_removed_and_never_carry_the_original(
         _field("email", None, None, before_removed=True, after_removed=True),
     ]
     assert (item["action"], item["occurredAt"]) == ("updated", "2026-11-04T01:00:00.000Z")
-    assert item["actor"] == {"id": str(me.id), "name": "Ben Chen"}
+    assert item["actor"] == {"id": str(me.id), "name": "Ben Chen", "deletedCode": None}
     assert not any(original in response.text for original in ORIGINALS)
 
 
@@ -405,7 +415,11 @@ async def test_other_changes_are_not_affected_by_a_purge(
     role, status, _ = response.json()["data"]["items"]
     assert role["changes"] == [_field("role", "user", "super_admin")]
     assert status["changes"] == [_field("status", "active", "inactive")]
-    assert role["actor"] == status["actor"] == {"id": str(me.id), "name": "Ben Chen"}
+    assert (
+        role["actor"]
+        == status["actor"]
+        == {"id": str(me.id), "name": "Ben Chen", "deletedCode": None}
+    )
 
 
 async def test_a_platform_member_is_refused_with_no_data(

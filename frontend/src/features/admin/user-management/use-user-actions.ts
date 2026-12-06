@@ -24,6 +24,25 @@ import type { Notify } from "../notice";
 import { createdNotice, resentNotice, statusNotice, updatedNotice } from "./user-action-notices";
 import { reactToError, type Translate, type UserOperation } from "./user-error-notice";
 
+/**
+ * An account that is not deleted. The contract gives it a name and an Email
+ * (account-deletion api-contract §共用的回應形狀); only such an account gets the
+ * edit, disable, enable and resend buttons and their dialogs.
+ */
+export interface LiveUser extends ManagedUserData {
+  /** The account's name. */
+  name: string;
+  /** The account's Email. */
+  email: string;
+}
+
+/** Narrows a row to a {@link LiveUser}, or null for a deleted account. */
+export function asLiveUser(user: ManagedUserData): LiveUser | null {
+  const { name, email } = user;
+  if (user.status === "deleted" || name === null || email === null) return null;
+  return { ...user, name, email };
+}
+
 /** How a dialog should end after its write: closed, or kept open with what was typed. */
 export type ActionOutcome = "close" | "keep";
 
@@ -52,13 +71,13 @@ export interface UserActions {
   /** Creates an account from the form values. */
   create: (values: UserCreateRequest) => Promise<ActionOutcome>;
   /** Saves the form values over `user`. */
-  edit: (user: ManagedUserData, values: UserCreateRequest) => Promise<ActionOutcome>;
+  edit: (user: LiveUser, values: UserCreateRequest) => Promise<ActionOutcome>;
   /** Disables `user` after the confirmation. */
-  disable: (user: ManagedUserData) => Promise<ActionOutcome>;
+  disable: (user: LiveUser) => Promise<ActionOutcome>;
   /** Enables `user`. */
-  enable: (user: ManagedUserData) => Promise<ActionOutcome>;
+  enable: (user: LiveUser) => Promise<ActionOutcome>;
   /** Resends the set-password mail to `user`. */
-  resend: (user: ManagedUserData) => Promise<ActionOutcome>;
+  resend: (user: LiveUser) => Promise<ActionOutcome>;
   /** The row action in flight, or null. */
   pending: PendingRow | null;
 }
@@ -122,7 +141,7 @@ function useFormWrites(options: UserActionsOptions, kit: WriteKit) {
   );
 
   const edit = useCallback(
-    async (user: ManagedUserData, values: UserCreateRequest): Promise<ActionOutcome> => {
+    async (user: LiveUser, values: UserCreateRequest): Promise<ActionOutcome> => {
       try {
         const { data } = await updateUser.mutateAsync({ userId: user.id, data: values });
         if (data.thisDeviceSignedOut) {
@@ -155,7 +174,7 @@ function useRowWrites(options: UserActionsOptions, kit: WriteKit) {
   const resendMail = useCreatePasswordSetupMail();
 
   const changeStatus = useCallback(
-    async (user: ManagedUserData, operation: "disable" | "enable"): Promise<ActionOutcome> => {
+    async (user: LiveUser, operation: "disable" | "enable"): Promise<ActionOutcome> => {
       setPending({ userId: user.id, operation });
       try {
         const status = operation === "disable" ? "inactive" : "active";
@@ -177,7 +196,7 @@ function useRowWrites(options: UserActionsOptions, kit: WriteKit) {
   );
 
   const resend = useCallback(
-    async (user: ManagedUserData): Promise<ActionOutcome> => {
+    async (user: LiveUser): Promise<ActionOutcome> => {
       setPending({ userId: user.id, operation: "resend" });
       try {
         const { data } = await resendMail.mutateAsync({ userId: user.id, data: {} });
@@ -201,13 +220,7 @@ export function useUserActions(options: UserActionsOptions): UserActions {
   const kit = useWriteKit(options);
   const { create, edit } = useFormWrites(options, kit);
   const { changeStatus, resend, pending } = useRowWrites(options, kit);
-  const disable = useCallback(
-    (user: ManagedUserData) => changeStatus(user, "disable"),
-    [changeStatus],
-  );
-  const enable = useCallback(
-    (user: ManagedUserData) => changeStatus(user, "enable"),
-    [changeStatus],
-  );
+  const disable = useCallback((user: LiveUser) => changeStatus(user, "disable"), [changeStatus]);
+  const enable = useCallback((user: LiveUser) => changeStatus(user, "enable"), [changeStatus]);
   return { create, edit, disable, enable, resend, pending };
 }

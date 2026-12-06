@@ -26,6 +26,8 @@
   "account.last_admin": "平台至少要保留一位啟用中的系統管理員。",
   "account.setup_mail_failed": "設定密碼信寄送失敗",
   "account.setup_not_pending": "無法重發設定密碼信",
+  "account.user_not_deactivated": "帳號未停用，無法刪除",
+  "account.user_deleted": "帳號已刪除",
   "common.auth_required": "請先登入",
   "common.csrf_failed": "無法確認這個請求，請重新整理頁面後再試",
   "common.database_unavailable": "資料庫暫時無法連線，請稍後再試",

@@ -19,18 +19,21 @@ import { server } from "@/test/msw-server";
 import { SAMPLE_ADMIN } from "@/test/session-fixtures";
 import {
   ACCOUNT_CHANGES_URL,
+  DELETED_ROW,
+  DISABLED_ROW,
   INVITEE_ROW,
   MEMBER_ROW,
   accountChangesBody,
   userErrorBody,
   userErrorResponse,
+  managedUser,
   usersHandler,
 } from "@/test/user-fixtures";
 
 import { renderUserManagement } from "../user-management/render-user-management.test-helper";
 import { AuditLogSheet } from "./audit-log-sheet";
 
-const ACTOR = { id: SAMPLE_ADMIN.id, name: SAMPLE_ADMIN.name };
+const ACTOR = { id: SAMPLE_ADMIN.id, name: SAMPLE_ADMIN.name, deletedCode: null };
 
 function change(overrides: Partial<AccountChangeData>): AccountChangeData {
   return {
@@ -559,7 +562,7 @@ describe("cleared names and Emails (spec 06-01 §異動紀錄, Q13)", () => {
     render(
       <QueryClientProvider client={createQueryClient()}>
         <AuditLogSheet
-          target={{ id: MEMBER_ROW.id, name: MEMBER_ROW.name }}
+          target={MEMBER_ROW}
           side="right"
           onClose={vi.fn()}
           onAccessLost={vi.fn()}
@@ -586,7 +589,7 @@ describe("the panel under an error toast", () => {
         <QueryClientProvider client={client}>
           <ToastProvider>
             <AuditLogSheet
-              target={{ id: MEMBER_ROW.id, name: MEMBER_ROW.name }}
+              target={MEMBER_ROW}
               side="right"
               onClose={onClose}
               onAccessLost={vi.fn()}
@@ -640,5 +643,116 @@ describe("the change history panel's trace id (error-trace-id)", () => {
     const alert = await within(panel).findByRole("alert");
     expect(alert).toHaveTextContent(/^平台暫時沒有回應，請稍後再試。重試$/);
     expect(within(panel).queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+});
+
+describe("deleted accounts in the history (account-deletion ui-design §元件樹 AuditLogSheet)", () => {
+  it("[06-01-S74] opens a deleted account's history: DL-10 subtitle, 刪除 on top with no difference box, cleared values below", async () => {
+    const user = userEvent.setup();
+    const ben = { id: "6e7f8a9b-0c1d-4e2f-9a3b-5c6d7e8f9a01", name: "Ben Chen", deletedCode: null };
+    server.use(
+      usersHandler([DELETED_ROW]),
+      historyHandler({
+        [DELETED_ROW.id]: [
+          change({ id: "9", action: "deleted", actor: ben, changes: [] }),
+          change({
+            id: "1",
+            action: "created",
+            changes: [
+              cleared("name", { afterRemoved: true }),
+              cleared("email", { afterRemoved: true }),
+            ],
+          }),
+        ],
+      }),
+    );
+    renderUserManagement({ url: "/admin/user-management?status=deleted" });
+    const panel = await openHistory(user, "已刪除的使用者 #7KQ2MX");
+
+    expect(panel).toHaveAccessibleDescription("目標帳號：已刪除的使用者 #7KQ2MX");
+    const [deleted, created] = await within(panel).findAllByRole("listitem");
+    if (deleted === undefined || created === undefined) throw new Error("records missing");
+    const badge = within(deleted).getByText("刪除");
+    expect(badge).toHaveClass("text-error");
+    expect(within(deleted).getByText("操作者：Ben Chen")).toBeInTheDocument();
+    expect(deleted).toHaveTextContent(/操作者：Ben Chen$/);
+    expect(deleted.querySelector("time")).toHaveAttribute("datetime", "2026-11-04T01:00:00Z");
+    expect(line(created, "姓名：已清除")).toBeInTheDocument();
+    expect(line(created, "電子郵件：已清除")).toBeInTheDocument();
+    expect(panel).not.toHaveTextContent(/@|null|deleted/);
+  });
+
+  it("[06-01-S76] names a deleted actor by DL-10, the same words as their row in the list", async () => {
+    const user = userEvent.setup();
+    const deletedAdmin = managedUser({
+      id: "7f8a9b0c-1d2e-4f3a-8b4c-6d7e8f9a0b12",
+      name: null,
+      email: null,
+      role: "super_admin",
+      status: "deleted",
+      deletedCode: "R4TW9P",
+    });
+    server.use(
+      usersHandler([DISABLED_ROW, deletedAdmin]),
+      historyHandler({
+        [DISABLED_ROW.id]: [
+          change({
+            action: "deactivated",
+            actor: { id: deletedAdmin.id, name: null, deletedCode: "R4TW9P" },
+            changes: [
+              {
+                field: "status",
+                before: "active",
+                after: "inactive",
+                beforeRemoved: false,
+                afterRemoved: false,
+              },
+            ],
+          }),
+        ],
+      }),
+    );
+    renderUserManagement();
+    const listed = await screen.findByRole("cell", { name: "已刪除的使用者 #R4TW9P" });
+    const panel = await openHistory(user, "Jason Huang");
+
+    const [item] = await within(panel).findAllByRole("listitem");
+    if (item === undefined) throw new Error("no record shown");
+    expect(within(item).getByText("操作者：已刪除的使用者 #R4TW9P")).toBeInTheDocument();
+    expect(listed).toHaveTextContent("已刪除的使用者 #R4TW9P");
+    expect(item).not.toHaveTextContent(/null|系統/);
+  });
+
+  it("says Deleted and Deleted user #code in the English interface", async () => {
+    await i18n.changeLanguage("en");
+    server.use(
+      historyHandler({
+        [DELETED_ROW.id]: [
+          change({
+            action: "deleted",
+            actor: { id: "a", name: null, deletedCode: "R4TW9P" },
+            changes: [],
+          }),
+        ],
+      }),
+    );
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <AuditLogSheet
+          target={DELETED_ROW}
+          side="right"
+          onClose={vi.fn()}
+          onAccessLost={vi.fn()}
+          returnFocus={null}
+        />
+      </QueryClientProvider>,
+    );
+    const panel = screen.getByRole("dialog", { name: "Change History" });
+
+    expect(panel).toHaveAccessibleDescription("Target: Deleted user #7KQ2MX");
+    const [item] = await within(panel).findAllByRole("listitem");
+    if (item === undefined) throw new Error("no record shown");
+    expect(within(item).getByText("Deleted")).toBeInTheDocument();
+    expect(within(item).getByText("By: Deleted user #R4TW9P")).toBeInTheDocument();
   });
 });

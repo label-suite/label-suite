@@ -2,12 +2,12 @@
 
 Through the production app's real authentication: no cookie, the session of an account
 that was deactivated, a revoked session and a session past its idle limit all get
-``401 AUTH_REQUIRED`` with ``data`` null on each of the seven operations, before any
+``401 AUTH_REQUIRED`` with ``data`` null on each of the eight operations, before any
 account is read or written. Write requests from a device that still holds its cookies
 carry the CSRF header, so the refusal is the authentication step, not CSRF. With the
 system administrator's matrix row for the operation's permission key deleted, each of
-the seven answers ``403 PERMISSION_DENIED`` and writes nothing. The platform-member
-``403`` on all seven is in ``test_user_list.py``.
+the eight answers ``403 PERMISSION_DENIED`` and writes nothing. The platform-member
+``403`` on all eight is in ``test_user_list.py``.
 """
 
 from datetime import UTC, datetime, timedelta

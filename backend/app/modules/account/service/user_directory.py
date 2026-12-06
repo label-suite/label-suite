@@ -8,6 +8,10 @@ its summary (``is_active`` as ``status``), never its request ID, actor role or d
 (design D3, clarification Q2): no local password and no Google link. The two write
 services build their responses with the same function, so every response derives the
 flags the same way.
+
+A deleted account (anonymised in place) is still read: it shows only its deletion code,
+never its stored stand-in name and Email, and a change made by a deleted actor names the
+actor by that code. An anonymised row without a code is a server fault (design D2).
 """
 
 import uuid
@@ -63,15 +67,34 @@ def password_setup_pending(user: User) -> bool:
 
 
 def managed_user_data(user: User, *, mail_configured: bool) -> ManagedUserData:
-    """Return the nine fields a system administrator sees of ``user``.
+    """Return the ten fields a system administrator sees of ``user``.
+
+    A deleted account answers ``name`` and ``email`` as ``None``, its deletion code, and
+    ``False`` for the three flags.
 
     Args:
         user: The account.
         mail_configured: Whether this deployment has a mail service.
 
     Raises:
-        ValueError: The stored role is not a system role (the database forbids it).
+        ValueError: The stored role is not a system role (the database forbids it), or
+            the account is anonymised but holds no deletion code.
     """
+    if user.anonymized_at is not None:
+        if user.anonymized_code is None:
+            raise ValueError("an anonymised account holds no deletion code")
+        return ManagedUserData(
+            id=user.id,
+            name=None,
+            email=None,
+            role=_role(user.role),
+            status="deleted",
+            created_at=user.created_at,
+            is_seeder=False,
+            password_setup_pending=False,
+            setup_mail_unsent=False,
+            deleted_code=user.anonymized_code,
+        )
     pending = password_setup_pending(user)
     return ManagedUserData(
         id=user.id,
@@ -83,6 +106,7 @@ def managed_user_data(user: User, *, mail_configured: bool) -> ManagedUserData:
         is_seeder=user.is_seeder,
         password_setup_pending=pending,
         setup_mail_unsent=pending and user.is_active and not mail_configured,
+        deleted_code=None,
     )
 
 
@@ -93,6 +117,7 @@ _ACTIONS: dict[str, AccountChangeAction] = {
     "user.deactivated": "deactivated",
     "user.activated": "activated",
     "user.setup_mail_resent": "setupMailResent",
+    "user.deleted": "deleted",
 }
 """Each recorded action and the name the API gives it."""
 
@@ -113,11 +138,22 @@ def _shown(field: str, value: object) -> str | None:
     return str(value)
 
 
+def _actor(row: AccountChangeRow) -> AccountChangeActorData | None:
+    """Name the actor by its current name, or by its deletion code once deleted."""
+    actor_id = row.event.actor_user_id
+    if actor_id is None or row.actor_name is None:
+        return None
+    if row.actor_deleted_code is not None:
+        return AccountChangeActorData(id=actor_id, name=None, deleted_code=row.actor_deleted_code)
+    return AccountChangeActorData(id=actor_id, name=row.actor_name, deleted_code=None)
+
+
 def account_change_data(row: AccountChangeRow) -> AccountChangeData:
     """Return the API shape of one change record: the five allowed keys only.
 
     The values are read through ``summary_view``, so a personal value comes from
-    ``pii_values``; a cleared one is ``None`` with its ``removed`` flag set.
+    ``pii_values``; a cleared one is ``None`` with its ``removed`` flag set. A deleted
+    actor is named by its deletion code only.
 
     Raises:
         AuditSummaryError: The record's personal-data marks are corrupt (server fault).
@@ -135,16 +171,11 @@ def account_change_data(row: AccountChangeRow) -> AccountChangeData:
         for name, api_name in _FIELDS.items()
         if (change := summary.get(name)) is not None
     ]
-    actor = (
-        None
-        if event.actor_user_id is None or row.actor_name is None
-        else AccountChangeActorData(id=event.actor_user_id, name=row.actor_name)
-    )
     return AccountChangeData(
         id=str(event.id),
         occurred_at=event.occurred_at,
         action=_ACTIONS[event.action],
-        actor=actor,
+        actor=_actor(row),
         changes=changes,
     )
 
@@ -181,20 +212,21 @@ class UserDirectoryService:
         limit: int,
         offset: int,
     ) -> PaginatedResponse[ManagedUserData]:
-        """Return one page of accounts that were never anonymised, newest first.
+        """Return one page of accounts, newest first.
 
         Args:
             keyword: Part of the name or the Email, trimmed; ``None`` or empty for any.
+                It never matches a deleted account.
             role: The system role to keep, or ``None`` for both.
-            status: The status to keep, or ``None`` for both.
+            status: The status to keep; ``None`` keeps active and inactive accounts and
+                leaves out deleted ones.
             limit: The page size, 1 to 100.
             offset: How many matches to skip.
 
         Returns:
             The page; ``items`` is empty when ``offset`` is not below the total.
         """
-        active = None if status is None else status == "active"
-        filters = UserFilters(keyword=keyword or None, role=role, active=active)
+        filters = UserFilters(keyword=keyword or None, role=role, state=status)
         total = await self._users.count(filters)
         rows = await self._users.search(filters, limit, offset)
         items = [managed_user_data(row, mail_configured=self._mail_configured) for row in rows]
@@ -203,10 +235,10 @@ class UserDirectoryService:
         )
 
     async def get_user(self, user_id: uuid.UUID) -> ManagedUserData:
-        """Return one account.
+        """Return one account; a deleted one shows its deletion code only.
 
         Raises:
-            NotFoundError: No such account, or it was anonymised.
+            NotFoundError: No such account.
         """
         user = await self._users.get(user_id)
         if user is None:
@@ -218,8 +250,10 @@ class UserDirectoryService:
     ) -> PaginatedResponse[AccountChangeData]:
         """Return one page of the account's change records, newest first.
 
+        A deleted account's records are read like any other's.
+
         Raises:
-            NotFoundError: No such account, or it was anonymised.
+            NotFoundError: No such account.
         """
         if await self._users.get(user_id) is None:
             raise NotFoundError

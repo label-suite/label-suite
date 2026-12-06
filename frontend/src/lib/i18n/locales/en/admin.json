@@ -12,8 +12,10 @@
   },
   "statuses": {
     "active": "Active",
-    "inactive": "Disabled"
+    "inactive": "Disabled",
+    "deleted": "Deleted"
   },
+  "deletedUser": "Deleted user #{{code}}",
   "toolbar": {
     "search": "Search users",
     "searchPlaceholder": "Search by name or email…",
@@ -127,7 +129,8 @@
       "deactivated": "Disabled",
       "activated": "Enabled",
       "roleChanged": "Role Changed",
-      "setupMailResent": "Invite Resent"
+      "setupMailResent": "Invite Resent",
+      "deleted": "Deleted"
     },
     "fields": {
       "name": "Name",

@@ -90,6 +90,20 @@ class AccountSessionRepository:
         )
         return rowcount(result)
 
+    async def clear_source_info_for_user(self, user_id: uuid.UUID) -> int:
+        """Clear the sign-in source of every session of the account; keep the rows.
+
+        Returns:
+            How many sessions still held a source and were cleared.
+        """
+        result = await self._session.execute(
+            update(AccountSession)
+            .where(AccountSession.user_id == user_id, AccountSession.source_info.is_not(None))
+            .values(source_info=None)
+            .execution_options(synchronize_session=False)
+        )
+        return rowcount(result)
+
     async def revoke_all_except(
         self, user_id: uuid.UUID, keep_session_id: uuid.UUID, at: datetime
     ) -> int:

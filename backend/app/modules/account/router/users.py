@@ -36,9 +36,11 @@ from app.modules.account.schemas import (
 )
 from app.modules.account.service import (
     UserAdminService,
+    UserDeletionService,
     UserDirectoryService,
     UserInvitationService,
     get_user_admin_service,
+    get_user_deletion_service,
     get_user_directory_service,
     get_user_invitation_service,
 )
@@ -57,6 +59,7 @@ ViewGrant = Annotated[AccessGrant, Depends(REQUIRE_VIEW)]
 ManageGrant = Annotated[AccessGrant, Depends(REQUIRE_MANAGE)]
 Admin = Annotated[UserAdminService, Depends(get_user_admin_service)]
 Invitations = Annotated[UserInvitationService, Depends(get_user_invitation_service)]
+Deletions = Annotated[UserDeletionService, Depends(get_user_deletion_service)]
 _CREATED: dict[str, object] = {
     "headers": {
         "Location": {"description": "The account's address.", "schema": {"type": "string"}},
@@ -204,3 +207,21 @@ async def create_password_setup_mail(
     data = await service.resend(grant.principal, user_id)
     response.headers["Location"] = _location(user_id)
     return ok(data, request)
+
+
+@router.delete(
+    "/users/{userId}",
+    status_code=204,
+    response_class=Response,
+    responses=_WRITE_ERRORS,
+)
+async def delete_user(user_id: UserId, grant: ManageGrant, service: Deletions) -> Response:
+    """Delete a deactivated account.
+
+    The name, Email and every other personal detail are erased in place and the account
+    can no longer sign in; it is then shown only by a short code. Deleting an account
+    that is already deleted succeeds and changes nothing. An active account and the
+    Seeder admin cannot be deleted.
+    """
+    await service.delete(grant.principal, user_id)
+    return Response(status_code=204)

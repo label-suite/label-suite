@@ -59,7 +59,9 @@ from app.modules.account.service.errors import (
     SessionInvalidError,
     SetupMailFailedError,
     SetupNotPendingError,
+    UserDeletedError,
     UserEmailExistsError,
+    UserNotDeactivatedError,
 )
 from app.modules.account.service.google import (
     GoogleLoginService,
@@ -147,6 +149,11 @@ from app.modules.account.service.session import (
     session_data,
 )
 from app.modules.account.service.user_admin import UserAdminService, get_user_admin_service
+from app.modules.account.service.user_deletion import (
+    UserDeletionService,
+    get_user_deletion_service,
+    new_deletion_code,
+)
 from app.modules.account.service.user_directory import (
     UserDirectoryService,
     get_user_directory_service,
@@ -234,9 +241,12 @@ __all__ = [
     "SetupNotPendingError",
     "SourceInfo",
     "UserAdminService",
+    "UserDeletedError",
+    "UserDeletionService",
     "UserDirectoryService",
     "UserEmailExistsError",
     "UserInvitationService",
+    "UserNotDeactivatedError",
     "WindowCounterStore",
     "create_login_failure_store",
     "display_email",
@@ -258,10 +268,12 @@ __all__ = [
     "get_registration_service",
     "get_session_service",
     "get_user_admin_service",
+    "get_user_deletion_service",
     "get_user_directory_service",
     "get_user_invitation_service",
     "managed_user_data",
     "mask_email",
+    "new_deletion_code",
     "password_setup_pending",
     "require_email_change",
     "require_self_registration",

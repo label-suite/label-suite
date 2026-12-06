@@ -12,8 +12,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
 import { server } from "@/test/msw-server";
 import { CURRENT_SESSION_URL, SAMPLE_ADMIN, sessionBody } from "@/test/session-fixtures";
+import { i18n } from "@/lib/i18n";
 import {
   ADMIN_ROW,
+  DELETED_ROW,
   DISABLED_ROW,
   INVITEE_ROW,
   MEMBER_ROW,
@@ -408,6 +410,109 @@ describe("row marks and actions", () => {
     ).toEqual(["編輯", "查看 Rachel Su 的異動紀錄", "重發設定密碼信", "停用"]);
     expect(buttons[0]).toHaveAccessibleName("編輯 Rachel Su");
     expect(buttons[3]).toHaveAccessibleName("停用 Rachel Su");
+  });
+});
+
+describe("deleted accounts (account-deletion ui-design §元件樹 UserTable, §URL 狀態)", () => {
+  /** Answers listUsers by the status asked for: deleted rows only under 已刪除. */
+  function byStatusHandler(deleted: readonly (typeof DELETED_ROW)[] = [DELETED_ROW]) {
+    return http.get(USERS_URL, ({ request }) => {
+      const search = new URL(request.url).searchParams;
+      if (search.get("status") !== "deleted")
+        return HttpResponse.json(userPageBody([DISABLED_ROW]));
+      return HttpResponse.json(userPageBody(search.get("q") === null ? deleted : []));
+    });
+  }
+
+  it("[06-01-S71] shows a deleted row as DL-10 and 「—」, with only the history button", async () => {
+    server.use(byStatusHandler());
+    renderUserManagement({ url: "/admin/user-management?status=deleted" });
+
+    const nameCell = await screen.findByRole("cell", { name: "已刪除的使用者 #7KQ2MX" });
+    expect(nameCell).not.toHaveClass("font-semibold");
+    expect(nameCell).toHaveClass("text-muted-foreground");
+    const row = within(rowOf("已刪除的使用者 #7KQ2MX"));
+    const emailCell = row.getByRole("cell", { name: "—" });
+    expect(emailCell).toHaveClass("text-muted-foreground");
+    expect(row.getByText("已刪除")).toBeInTheDocument();
+    expect(row.getByText("平台成員")).toBeInTheDocument();
+    expect(row.getByText(/^\d{4}-\d{2}-\d{2}$/)).toBeInTheDocument();
+    const buttons = row.getAllByRole("button");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toHaveAccessibleName("查看 已刪除的使用者 #7KQ2MX 的異動紀錄");
+    expect(screen.queryByText(/null|invalid|deleted/)).toBeNull();
+  });
+
+  it("[06-01-S71] says Deleted user #code and Deleted in the English interface", async () => {
+    await i18n.changeLanguage("en");
+    server.use(byStatusHandler());
+    renderUserManagement({ url: "/admin/user-management?status=deleted" });
+
+    await screen.findByRole("cell", { name: "Deleted user #7KQ2MX" });
+    const row = within(rowOf("Deleted user #7KQ2MX"));
+    expect(row.getByText("Deleted")).toBeInTheDocument();
+    expect(row.getByRole("button")).toHaveAccessibleName(
+      expect.stringContaining("Deleted user #7KQ2MX") as string,
+    );
+  });
+
+  it("[06-01-S73] asks for no status under 全部狀態 and lists the disabled account, not the deleted one", async () => {
+    server.use(byStatusHandler());
+    renderUserManagement();
+
+    await screen.findByRole("cell", { name: "Jason Huang" });
+    expect(listQueries[0]?.has("status")).toBe(false);
+    expect(screen.queryByText(/已刪除的使用者/)).toBeNull();
+  });
+
+  it("[06-01-S82] offers four statuses in order and lists only deleted accounts under 已刪除", async () => {
+    const user = userEvent.setup();
+    server.use(byStatusHandler());
+    const view = renderUserManagement();
+    await screen.findByRole("cell", { name: "Jason Huang" });
+
+    const select = screen.getByRole("combobox", { name: "狀態篩選" });
+    expect(
+      within(select)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["全部狀態", "啟用", "停用", "已刪除"]);
+    await user.selectOptions(select, "已刪除");
+
+    expect(view.location()).toBe("/admin/user-management?status=deleted");
+    expect(await screen.findByRole("cell", { name: "已刪除的使用者 #7KQ2MX" })).toBeInTheDocument();
+    expect(listQueries.at(-1)?.get("status")).toBe("deleted");
+    expect(screen.queryByRole("cell", { name: "Jason Huang" })).toBeNull();
+  });
+
+  it("[06-01-S83] shows the filtered empty state, not an error, when no account is deleted", async () => {
+    const user = userEvent.setup();
+    server.use(byStatusHandler([]));
+    const view = renderUserManagement({ url: "/admin/user-management?status=deleted" });
+
+    expect(await screen.findByText("找不到符合條件的使用者")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "清除篩選" }));
+
+    expect(view.location()).toBe("/admin/user-management");
+    expect(await screen.findByRole("cell", { name: "Jason Huang" })).toBeInTheDocument();
+  });
+
+  it("[06-01-S84] finds no deleted account by a keyword under 已刪除 and shows the filtered empty state", async () => {
+    const user = userEvent.setup();
+    server.use(byStatusHandler());
+    renderUserManagement({ url: "/admin/user-management?status=deleted" });
+    await screen.findByRole("cell", { name: "已刪除的使用者 #7KQ2MX" });
+
+    await user.type(screen.getByRole("searchbox", { name: "搜尋使用者" }), "lin");
+
+    expect(await screen.findByText("找不到符合條件的使用者")).toBeInTheDocument();
+    expect(listQueries.at(-1)?.get("q")).toBe("lin");
+    expect(listQueries.at(-1)?.get("status")).toBe("deleted");
+    expect(screen.queryByText(/已刪除的使用者/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 

@@ -174,6 +174,7 @@ async def test_a_failed_audit_write_rolls_the_deactivation_back(
     assert await audit_rows(audit_db) == []
 
 
+# ``deleted`` is not an ``AccountStatusChange``: deleting has its own operation.
 @pytest.mark.parametrize(
     "body", [{"status": "deleted"}, {}, {"status": "inactive", "reason": "x"}, {"status": None}]
 )
@@ -189,12 +190,11 @@ async def test_an_invalid_body_is_422(
     assert (await reload_user(audit_db, b.id)).is_active is True
 
 
-async def test_an_unknown_or_anonymised_account_is_not_found(
+async def test_an_unknown_account_is_not_found(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession
 ) -> None:
     browser, _ = await admin(audit_client, audit_db)
-    gone = await add_user(audit_db, email="gone@example.com", anonymized=True)
 
-    for target in (gone.id, uuid.uuid4()):
-        response = await browser.request("PUT", _status(target), json=INACTIVE, csrf=True)
-        assert_error(response, 404, "NOT_FOUND")
+    response = await browser.request("PUT", _status(uuid.uuid4()), json=INACTIVE, csrf=True)
+
+    assert_error(response, 404, "NOT_FOUND")

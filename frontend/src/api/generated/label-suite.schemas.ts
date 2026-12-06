@@ -8,13 +8,18 @@
 /**
  * Who made a change.
  *
+ * Exactly one of ``name`` and ``deleted_code`` is set.
+ *
  * Attributes:
  *     id: The actor's account ID.
- *     name: The actor's current name; an anonymised actor shows the anonymised name.
+ *     name: The actor's current name; ``None`` once the actor was deleted.
+ *     deleted_code: The deleted actor's code, as ``ManagedUserData`` shows it;
+ *         ``None`` while the actor exists.
  */
 export interface AccountChangeActorData {
+  deletedCode: string | null;
   id: string;
-  name: string;
+  name: string | null;
 }
 
 export type AccountChangeDataAction = typeof AccountChangeDataAction[keyof typeof AccountChangeDataAction];
@@ -27,6 +32,7 @@ export const AccountChangeDataAction = {
   activated: 'activated',
   roleChanged: 'roleChanged',
   setupMailResent: 'setupMailResent',
+  deleted: 'deleted',
 } as const;
 
 export type AccountChangeFieldDataField = typeof AccountChangeFieldDataField[keyof typeof AccountChangeFieldDataField];
@@ -65,7 +71,8 @@ export interface AccountChangeFieldData {
  *     occurred_at: When the change happened (UTC).
  *     action: The kind of change.
  *     actor: Who made it; ``None`` is kept for future system events.
- *     changes: The fields it changed; empty for a resent set-password mail.
+ *     changes: The fields it changed; empty for a resent set-password mail and for a
+ *         deletion.
  */
 export interface AccountChangeData {
   action: AccountChangeDataAction;
@@ -112,7 +119,7 @@ export const AccountStatusUpdateRequestStatus = {
  * Deactivating or activating an account.
  *
  * Attributes:
- *     status: The status the account should have.
+ *     status: The status the account should have; ``deleted`` is refused.
  */
 export interface AccountStatusUpdateRequest {
   status: AccountStatusUpdateRequestStatus;
@@ -140,6 +147,7 @@ export type ManagedUserDataStatus = typeof ManagedUserDataStatus[keyof typeof Ma
 export const ManagedUserDataStatus = {
   active: 'active',
   inactive: 'inactive',
+  deleted: 'deleted',
 } as const;
 
 /**
@@ -147,23 +155,26 @@ export const ManagedUserDataStatus = {
  *
  * Attributes:
  *     id: The account ID.
- *     name: The display name, 1 to 100 characters.
- *     email: The full, normalised Email.
- *     role: The system role.
- *     status: ``active`` or ``inactive``.
+ *     name: The display name, 1 to 100 characters; ``None`` once deleted.
+ *     email: The full, normalised Email; ``None`` once deleted.
+ *     role: The system role; a deleted account keeps the one it had.
+ *     status: ``active``, ``inactive`` or ``deleted``.
  *     created_at: When the account was created (UTC).
  *     is_seeder: Whether this is the Seeder admin, who cannot be deactivated or demoted.
  *     password_setup_pending: No local password and no Google link: the account is
- *         still waiting for a set-password link.
+ *         still waiting for a set-password link. Always ``False`` once deleted.
  *     setup_mail_unsent: Waiting for a link, active, and this deployment has no mail
  *         service, so no set-password mail went out.
+ *     deleted_code: The 6-character code a deleted account is shown by; ``None``
+ *         unless deleted.
  */
 export interface ManagedUserData {
   createdAt: string;
-  email: string;
+  deletedCode: string | null;
+  email: string | null;
   id: string;
   isSeeder: boolean;
-  name: string;
+  name: string | null;
   passwordSetupPending: boolean;
   role: ManagedUserDataRole;
   setupMailUnsent: boolean;
@@ -1065,6 +1076,7 @@ export type ListUsersStatus = typeof ListUsersStatus[keyof typeof ListUsersStatu
 export const ListUsersStatus = {
   active: 'active',
   inactive: 'inactive',
+  deleted: 'deleted',
 } as const;
 
 export type ListAccountChangesParams = {

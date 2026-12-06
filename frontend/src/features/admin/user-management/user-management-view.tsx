@@ -8,7 +8,7 @@ import { AuditLogSheet } from "../audit-log/audit-log-sheet";
 import type { Notify } from "../notice";
 import { DisableUserDialog } from "./disable-user-dialog";
 import { useAccessLoss } from "./use-access-loss";
-import { useUserActions, type UserActions } from "./use-user-actions";
+import { useUserActions, type LiveUser, type UserActions } from "./use-user-actions";
 import { useUserList, type UserListState } from "./use-user-list";
 import { useUserListParams, type UserListParamsControl } from "./use-user-list-params";
 import { UserFormDialog } from "./user-form-dialog";
@@ -23,8 +23,8 @@ import { UserTableSkeleton } from "./user-table-skeleton";
 /** Which dialog or panel is open, and for whom. */
 type OverlayKind =
   | { kind: "create" }
-  | { kind: "edit"; user: ManagedUserData }
-  | { kind: "disable"; user: ManagedUserData }
+  | { kind: "edit"; user: LiveUser }
+  | { kind: "disable"; user: LiveUser }
   | { kind: "history"; user: ManagedUserData };
 
 /** The open overlay and the button that opened it, where focus returns. */
