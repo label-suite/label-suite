@@ -180,17 +180,73 @@ describe("GoogleCallbackHandler", () => {
   it.each([
     [
       "a 503",
-      () => HttpResponse.json(errorBody({ code: "DATABASE_UNAVAILABLE" }), { status: 503 }),
+      () =>
+        HttpResponse.json(errorBody({ code: "DATABASE_UNAVAILABLE", traceId: "9c1d7e2a" }), {
+          status: 503,
+        }),
+      "9c1d7e2a",
     ],
-    ["a failed connection", () => HttpResponse.error()],
-    ["Google being unavailable", () => accountErrorResponse("ACCOUNT_GOOGLE_UNAVAILABLE", 409)],
-  ])("asks for the no-response sentence after %s", async (_case, respond) => {
-    countCompletions(respond);
+    [
+      "Google being unavailable",
+      () => accountErrorResponse("ACCOUNT_GOOGLE_UNAVAILABLE", 409),
+      "8e3d5f2b-6c4a-4d9e-8f1b-2a3c4d5e6f70",
+    ],
+  ])(
+    "asks for the no-response sentence with the trace id after %s",
+    async (_case, respond, traceId) => {
+      countCompletions(respond);
+
+      const router = renderCallback("?code=c-1&state=s-1");
+
+      await expectPath(router, "/account/login");
+      expect(
+        await screen.findByText(`login page {"loginNotice":"unavailable","traceId":"${traceId}"}`),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it("asks for the no-response sentence without a trace id after a failed connection", async () => {
+    countCompletions(() => HttpResponse.error());
 
     const router = renderCallback("?code=c-1&state=s-1");
 
     await expectPath(router, "/account/login");
     expect(await screen.findByText('login page {"loginNotice":"unavailable"}')).toBeInTheDocument();
+  });
+
+  it("[07-01-S74] carries the trace id of a 500 from POST /api/v1/google-sessions to the sign-in page", async () => {
+    countCompletions(() =>
+      HttpResponse.json(errorBody({ code: "INTERNAL_ERROR", traceId: "9c1d7e2a" }), {
+        status: 500,
+      }),
+    );
+
+    const router = renderCallback("?code=c-1&state=s-1");
+
+    await expectPath(router, "/account/login");
+    expect(router.state.location.state).toEqual({
+      loginNotice: "unavailable",
+      traceId: "9c1d7e2a",
+    });
+  });
+
+  it("carries the session check's trace id when the session cannot be read afterwards", async () => {
+    countCompletions(() => sessionCreatedResponse());
+    server.use(
+      http.get(CURRENT_SESSION_URL, () =>
+        HttpResponse.json(errorBody({ code: "DATABASE_UNAVAILABLE", traceId: "7b6a5c4d" }), {
+          status: 503,
+        }),
+      ),
+    );
+
+    const router = renderCallback("?code=c-1&state=s-1");
+
+    await expectPath(router, "/account/login");
+    expect(router.state.location.state).toEqual({
+      loginNotice: "unavailable",
+      traceId: "7b6a5c4d",
+    });
   });
 
   it("asks for the no-response sentence when the session cannot be read afterwards", async () => {
@@ -245,6 +301,25 @@ describe("Google 回程頁不經過守門", () => {
     expect(router.state.historyAction).toBe("REPLACE");
     expect(sessions.count()).toBe(0);
     expect(links.count()).toBe(0);
+  });
+
+  it("a refused link carries the session check's trace id to the sign-in page", async () => {
+    countLinks(() => profileErrorResponse("AUTH_REQUIRED", 401));
+    server.use(
+      http.get(CURRENT_SESSION_URL, () =>
+        HttpResponse.json(errorBody({ code: "DATABASE_UNAVAILABLE", traceId: "9c1d7e2a" }), {
+          status: 503,
+        }),
+      ),
+    );
+
+    const router = renderCallback(LINK);
+
+    await expectPath(router, "/account/login");
+    expect(router.state.location.state).toEqual({
+      loginNotice: "unavailable",
+      traceId: "9c1d7e2a",
+    });
   });
 
   it("未登入的人帶連結用途回到回程頁: a refused link and refresh end on the sign-in page", async () => {

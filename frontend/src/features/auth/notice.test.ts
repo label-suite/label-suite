@@ -15,9 +15,50 @@ function httpError(status: number, code: string): ApiError {
   return new ApiError({ kind: "http", status, code, message: "x" });
 }
 
+describe("noticeState", () => {
+  it("writes the trace id only when there is one", () => {
+    expect(noticeState("unavailable", "9c1d7e2a")).toEqual({
+      loginNotice: "unavailable",
+      traceId: "9c1d7e2a",
+    });
+    expect(noticeState("unavailable", null)).toEqual({ loginNotice: "unavailable" });
+    expect(noticeState("googleRejected")).toEqual({ loginNotice: "googleRejected" });
+    expect(noticeState("unavailable", null)).not.toHaveProperty("traceId");
+  });
+});
+
 describe("readNoticeState", () => {
   it("reads a known notice back from the navigation state", () => {
-    expect(readNoticeState(noticeState("googleRejected"))).toBe("googleRejected");
+    expect(readNoticeState(noticeState("googleRejected"))).toEqual({
+      notice: "googleRejected",
+      traceId: null,
+    });
+  });
+
+  it("reads the generic notice with its trace id", () => {
+    expect(readNoticeState(noticeState("unavailable", "9c1d7e2a"))).toEqual({
+      notice: "unavailable",
+      traceId: "9c1d7e2a",
+    });
+  });
+
+  it.each([
+    ["markup", "<img src=x>"],
+    ["7 characters", "abc1234"],
+    ["a number", 12345678],
+    ["65 characters", "a".repeat(65)],
+  ])("drops a carried trace id that is %s", (_label, traceId) => {
+    expect(readNoticeState({ loginNotice: "unavailable", traceId })).toEqual({
+      notice: "unavailable",
+      traceId: null,
+    });
+  });
+
+  it("drops a valid trace id carried with a sentence that is not the generic one", () => {
+    expect(readNoticeState({ loginNotice: "googleRejected", traceId: "9c1d7e2a" })).toEqual({
+      notice: "googleRejected",
+      traceId: null,
+    });
   });
 
   it.each([
@@ -27,6 +68,7 @@ describe("readNoticeState", () => {
     [{}],
     [{ loginNotice: "other" }],
     [{ loginNotice: 1 }],
+    [{ traceId: "9c1d7e2a" }],
   ])("ignores %j", (state) => {
     expect(readNoticeState(state)).toBeNull();
   });

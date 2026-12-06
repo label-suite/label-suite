@@ -6,11 +6,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
+import { traceIdOf } from "@/api/api-error";
 import { createSession, getGoogleAuthorization } from "@/api/generated/label-suite";
 
 import { goToExternalUrl } from "@/lib/external-navigation";
-import { noticeForSignInError, type LoginNotice } from "../notice";
-import { reloadSessionState } from "../session-query";
+import { noticeForSignInError, type CarriedLoginNotice, type LoginNotice } from "../notice";
+import { reloadSessionState, type SessionState } from "../session-query";
 
 /** The two fields of the form. */
 export type LoginField = "email" | "password";
@@ -26,6 +27,8 @@ export interface LoginController {
   missing: Record<LoginField, boolean>;
   /** The banner's sentence, or null. */
   notice: LoginNotice | null;
+  /** The failed request's trace id under the generic sentence, or null. */
+  traceId: string | null;
   /** The request in flight, or null. */
   busy: LoginBusy;
   /** Types into a field: clears that field's error and the banner (U2). */
@@ -51,15 +54,35 @@ function isHttpUrl(value: string): boolean {
 }
 
 /**
+ * The banner's state for a failure: the sentence, and the trace id only when
+ * the sentence is the generic one (error-trace-id design D3, D7).
+ */
+function bannerFor(notice: LoginNotice, error: unknown): CarriedLoginNotice {
+  return { notice, traceId: notice === "unavailable" ? traceIdOf(error) : null };
+}
+
+/**
+ * The banner after a sign-in whose session check still says "signed out":
+ * the check's own sentence, or the generic one, with the check's trace id
+ * only under the generic sentence.
+ */
+function bannerAfterCheck(state: Extract<SessionState, { kind: "signedOut" }>): CarriedLoginNotice {
+  const notice = state.notice ?? "unavailable";
+  return { notice, traceId: notice === "unavailable" ? state.traceId : null };
+}
+
+/**
  * The sign-in page's state.
  *
- * @param initialNotice The sentence the page opens with (a passive sign-out, Google E2, no response).
+ * @param initialNotice The sentence the page opens with (a passive sign-out,
+ *   Google E2, no response), with the trace id carried along with it.
  */
-export function useLoginController(initialNotice: LoginNotice | null): LoginController {
+export function useLoginController(initialNotice: CarriedLoginNotice | null): LoginController {
   const queryClient = useQueryClient();
   const [values, setValues] = useState<Record<LoginField, string>>({ email: "", password: "" });
   const [missing, setMissing] = useState(NONE_MISSING);
-  const [notice, setNotice] = useState(initialNotice);
+  // The sentence and its trace id live in one value, so one never outlives the other.
+  const [banner, setBanner] = useState(initialNotice);
   const [busy, setBusyState] = useState<LoginBusy>(null);
   // Read synchronously, so a second click before the re-render still sees the first.
   const busyRef = useRef<LoginBusy>(null);
@@ -73,14 +96,14 @@ export function useLoginController(initialNotice: LoginNotice | null): LoginCont
     try {
       await createSession({ email, password: typed });
     } catch (error: unknown) {
-      setNotice(noticeForSignInError(error));
+      setBanner(bannerFor(noticeForSignInError(error), error));
       setBusy(null);
       return;
     }
     // The guard moves to the landing page once the cache says "signed in".
     const state = await reloadSessionState(queryClient);
     if (state.kind === "signedOut") {
-      setNotice(state.notice ?? "unavailable");
+      setBanner(bannerAfterCheck(state));
       setBusy(null);
     }
   };
@@ -89,7 +112,7 @@ export function useLoginController(initialNotice: LoginNotice | null): LoginCont
     if (busyRef.current !== null) {
       return;
     }
-    setNotice(null);
+    setBanner(null);
     const email = values.email.trim();
     const nextMissing = { email: email === "", password: values.password === "" };
     setMissing(nextMissing);
@@ -109,8 +132,8 @@ export function useLoginController(initialNotice: LoginNotice | null): LoginCont
       }
       // The page stays frozen while the browser leaves.
       goToExternalUrl(url);
-    } catch {
-      setNotice("unavailable");
+    } catch (error: unknown) {
+      setBanner(bannerFor("unavailable", error));
       setBusy(null);
     }
   };
@@ -119,7 +142,7 @@ export function useLoginController(initialNotice: LoginNotice | null): LoginCont
     if (busyRef.current !== null) {
       return;
     }
-    setNotice(null);
+    setBanner(null);
     setBusy("google");
     void leaveForGoogle();
   };
@@ -127,13 +150,14 @@ export function useLoginController(initialNotice: LoginNotice | null): LoginCont
   const change = (field: LoginField, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
     setMissing((current) => ({ ...current, [field]: false }));
-    setNotice(null);
+    setBanner(null);
   };
 
   const languageChanged = () => {
     setMissing(NONE_MISSING);
-    setNotice(null);
+    setBanner(null);
   };
 
-  return { values, missing, notice, busy, change, submit, startGoogle, languageChanged };
+  const { notice = null, traceId = null } = banner ?? {};
+  return { values, missing, notice, traceId, busy, change, submit, startGoogle, languageChanged };
 }

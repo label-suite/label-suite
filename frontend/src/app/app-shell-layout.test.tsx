@@ -275,7 +275,7 @@ describe("refetching the session on the next page (design D6, clarification Q11)
     expect(screen.queryByRole("button", { name: "系統管理" })).toBeNull();
   });
 
-  it("錯誤訊息不出現系統內部資訊: a 500 on the next page signs out with the plain sentence", async () => {
+  it("[07-01-S69] 錯誤訊息不出現系統內部資訊: a 500 on the next page signs out with the plain sentence and its trace id", async () => {
     const current = await openLanding();
 
     override = () =>
@@ -285,11 +285,25 @@ describe("refetching the session on the next page (design D6, clarification Q11)
     await walkRedirectChain(current);
 
     await expectPath(current, "/account/login");
-    expect(await screen.findByRole("alert")).toHaveTextContent("平台暫時沒有回應，請稍後再試。");
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent("平台暫時沒有回應，請稍後再試。");
+    expect(banner).toHaveTextContent("追蹤碼：trace-abc");
     const text = document.body.textContent;
     expect(text).not.toContain("INTERNAL_ERROR");
-    expect(text).not.toContain("trace-abc");
     expect(text).not.toContain("/api/v1/current-session");
+  });
+
+  it("[07-01-S75] a lost connection on the next page signs out with the plain sentence and no trace id", async () => {
+    const current = await openLanding();
+
+    override = () => HttpResponse.error();
+    await walkRedirectChain(current);
+
+    await expectPath(current, "/account/login");
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent(/^平台暫時沒有回應，請稍後再試。$/);
+    expect(screen.queryByText(/追蹤碼/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
   });
 
   it("clicking the blocked item after the redirect chain sends no further query", async () => {

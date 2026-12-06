@@ -123,7 +123,7 @@ describe("useSignOut", () => {
         .getQueryCache()
         .findAll()
         .map((query) => query.state.data),
-    ).toEqual([{ kind: "signedOut", notice: null }]);
+    ).toEqual([{ kind: "signedOut", notice: null, traceId: null }]);
   });
 
   it.each([

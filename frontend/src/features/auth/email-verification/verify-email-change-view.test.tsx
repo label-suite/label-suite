@@ -153,7 +153,7 @@ describe("點有效的驗證連結換成新 Email", () => {
     expect(document.body).not.toHaveTextContent(LINK_VALUE);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(client.getQueryData(["previous-account", "tasks"])).toBeUndefined();
-    const signedOut: SessionState = { kind: "signedOut", notice: null };
+    const signedOut: SessionState = { kind: "signedOut", notice: null, traceId: null };
     await waitFor(() => {
       expect(client.getQueryData(sessionQueryKey)).toEqual(signedOut);
     });
@@ -194,7 +194,7 @@ describe("點有效的驗證連結換成新 Email", () => {
     renderLanding(`${PATH}#token=${LINK_VALUE}`, client);
 
     expect(await screen.findByText("sign-in page /account/login")).toBeInTheDocument();
-    const signedOut: SessionState = { kind: "signedOut", notice: null };
+    const signedOut: SessionState = { kind: "signedOut", notice: null, traceId: null };
     expect(client.getQueryData(sessionQueryKey)).toEqual(signedOut);
     expect(sessionChecks).toBe(1);
   });
