@@ -50,6 +50,8 @@
 - 替代方案 A：每處另開一個 `useState<string | null>`。否決：句子清掉而追蹤碼還在的中間狀態要另外同步
 - 替代方案 B：新增共同載體型別包住所有「哪一句」。否決：各處表示法（布林、字串鍵、結果列舉、查詢聯集）差異大，要同時改 23 處的比較與渲染，換不到額外保證（`system-design.md` §沿用與新增 最後一列）
 
+主 session 決定（2026-12-06，apply 期間發現的規劃缺陷）：有「重試」的檢查連結畫面（#6、#7、#9）在重試進行中，上一次的說明與追蹤碼一起留在畫面上，新結果回來才一起換掉，不在重試開始時清除；依 `ui-design.md` §畫面狀態 loading 列與 §版面與控制項對照（重試中「複製」仍可按）。
+
 ### D4：四種呈現容器各多一個選填屬性；`Toast` 用節點插槽
 
 `FormErrorBanner`、`OneTimeLinkRetryPanel`、`FieldMessage` 多 `traceId`；直接用 `Alert` 的四處（#11、#18／#19、#20、#21）在 `AlertDescription` 左欄放 `TraceIdLine`；`Toast` 多一個選填的 `trace` 節點插槽，由 `components/app-shell/shell-main.tsx` 放入 `TraceIdLine`；在追蹤碼那一行按下指標時不啟動 Toast 的滑動關閉，讓使用者能拖曳選取追蹤碼。`ToastRequest`（`features/app-shell/toast-store.ts`）、`ShellNotice`（`components/app-shell/types.ts`）、`AdminNotice`（`features/admin/notice.ts`）各多一個**選填**的 `traceId?: string | null`：其他呼叫端（`app/workspace-tabs/tab-effects.ts`、`features/admin/user-management/user-action-notices.ts`、`features/account-profile/` 的通知呼叫）不必改；不帶追蹤碼的分支不寫這個鍵，既有以 `toEqual` 比對整個提示物件的測試因此不變。依據 `ui-design.md` §四種呈現怎麼放這一行 A～D、`system-design.md` §分層與類別。
