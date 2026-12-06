@@ -85,29 +85,31 @@ UserManagementPage（pages/admin-user-management/user-management-page.tsx，不�
 
 ## 資料來源
 
-`api-contract.md` 尚未寫出；下表是預期需要的資料，operationId 照「動詞加資源」先寫，**全部待與 sd 的 api-contract 對齊**，有出入時以契約為準，並回頭改本節與 `frontend-routes.mdx` 的同一列。
+下表的 operationId、欄位與錯誤碼已與同一個 change 的 `api-contract.md` 對過；有出入時以契約為準，並回頭改本節與 `frontend-routes.mdx` 的同一列。
 
-| 區塊                         | operationId                                                            | 快取鍵／失效時機                                                                                                                                                                                                                |
-| :--------------------------- | :--------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 帳號列表（含「已刪除」篩選） | `listUsers`（既有；`status` 多一個已刪除的值）                         | 生成的 `getListUsersQueryKey(params)`，不變；`deleteUser` 成功或擋下後使所有 `listUsers` 鍵失效                                                                                                                                 |
-| 刪除                         | `deleteUser`（待對齊；預期 `DELETE /api/v1/users/{userId}`）           | 成功（含帳號早已被刪除、視為已完成，M4）：使所有 `listUsers` 與**所有** `listAccountChanges` 鍵失效——被刪除的人可能在別的帳號紀錄裡當過操作者（S76）。擋下為帳號未停用：使 `listUsers` 失效。`500` 與網路失敗：不使任何查詢失效 |
-| 異動紀錄面板                 | `listAccountChanges`（既有；`action` 多一種、操作者可能是已刪除的）    | 不變（只在面板開著時讀，固定 `limit=100`、`offset=0`）                                                                                                                                                                          |
-| 編輯、停用、啟用、重發       | `updateUser`、`updateAccountStatus`、`createPasswordSetupMail`（既有） | 對已刪除的帳號被擋（列表過時才會發生）時使 `listUsers` 失效，見 [§待決問題](#待決問題) UI-1                                                                                                                                     |
+| 區塊                         | operationId                                                                                           | 快取鍵／失效時機                                                                                                                                                                                                                                              |
+| :--------------------------- | :---------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 帳號列表（含「已刪除」篩選） | `listUsers`（既有；`status` 多 `deleted`）                                                            | 生成的 `getListUsersQueryKey(params)`，不變；`deleteUser` 成功或擋下後使所有 `listUsers` 鍵失效                                                                                                                                                               |
+| 刪除                         | `deleteUser`（`DELETE /api/v1/users/{userId}`，成功 `204` 沒有 body，帳號早已被刪除也回同一個 `204`） | 成功：使所有 `listUsers` 與**所有** `listAccountChanges` 鍵失效——被刪除的人可能在別的帳號紀錄裡當過操作者（S76）。`409 ACCOUNT_USER_NOT_DEACTIVATED`、`409 ACCOUNT_UPDATE_CONFLICT`、`404 NOT_FOUND`：使 `listUsers` 失效。`500` 與網路失敗：不使任何查詢失效 |
+| 異動紀錄面板                 | `listAccountChanges`（既有；`action` 多 `deleted`、`actor` 多 `deletedCode`；已刪除帳號回 `200`）     | 不變（只在面板開著時讀，固定 `limit=100`、`offset=0`）                                                                                                                                                                                                        |
+| 編輯、停用、啟用、重發       | `updateUser`、`updateAccountStatus`、`createPasswordSetupMail`（既有）                                | `409 ACCOUNT_USER_DELETED`（列表過時才會在頁面上遇到）時使 `listUsers` 失效，見技術預設 T3                                                                                                                                                                    |
 
-前端預期需要的欄位與錯誤碼（待對齊）：
+前端用到的欄位與錯誤碼（照 `api-contract.md`）：
 
-- 列（`ManagedUserData`）：`status` 多一個已刪除的值（預期 `deleted`）；已刪除的列帶 6 個字元的短碼欄位（名稱待契約定，例 `deletedCode`）。已刪除的列不應回存放的改寫姓名與 Email 給前端顯示；`name`、`email` 若仍在形狀裡，前端對已刪除的列一律不讀。`isSeeder`、`passwordSetupPending`、`setupMailUnsent` 對已刪除的列應為假，前端另以 `status` 擋，不靠這三個旗標決定要不要畫按鈕。
-- 異動紀錄（`AccountChangeData`）：`action` 多一個「刪除」的值（預期 `deleted`），`changes[]` 為空；`actor` 要能分辨已刪除並帶短碼（例 `actor.deletedCode`），前端以 `deletedUserLabel` 組字，不顯示 `actor.name`。
-- 錯誤碼：帳號未停用（預期 `409`，碼名待契約，例 `ACCOUNT_NOT_DEACTIVATED`）→ DL-08；已刪除的帳號被要求編輯、停用、啟用或重發（碼名待契約）→ UI-1；其餘沿用既有：`PERMISSION_DENIED`、`AUTH_REQUIRED`、`NOT_FOUND`（帳號根本不存在）、`INTERNAL_ERROR`。
-- DL-08 預期是錯誤外層的 `message`（後端 i18n 目錄，依 `Accept-Language`），前端原樣顯示，語言檔不收（api-agent-rules A8，同使用者管理 ui-design 的 ER-01、ER-05）；若契約改由前端持有，再搬到語言檔。
+- 列（`ManagedUserData`）：`status` 為 `"active"`／`"inactive"`／`"deleted"`；加 `deletedCode: string | null`（6 個字元，只在 `deleted` 時有值）；`name`、`email` 改為 `string | null`，`deleted` 時一律 `null`。前端對已刪除的列只讀 `deletedCode`，不讀 `name`、`email`；按鈕要不要畫以 `status` 判斷，不靠 `isSeeder`、`passwordSetupPending`、`setupMailUnsent`。
+- 異動紀錄（`AccountChangeData`）：`action` 多 `"deleted"`，它的 `changes` 一律是空陣列；`actor.name` 改為 `string | null`，加 `actor.deletedCode: string | null`。`actor.deletedCode` 有值時以 `deletedUserLabel` 組 DL-10，不顯示 `actor.name`。
+- `deleteUser` 的錯誤：`409 ACCOUNT_USER_NOT_DEACTIVATED` → DL-08；`409 ACCOUNT_UPDATE_CONFLICT` → 既有 ER-13 加 ER-14；`409 ACCOUNT_SEEDER_PROTECTED`（頁面上到不了：Seeder 管理員不能停用，那一列不會有「刪除」）→ 視為其他失敗，ER-13 加 ER-15；`404 NOT_FOUND`（帳號根本不存在）→ ER-16 加 ER-17；`403 PERMISSION_DENIED`、`401 AUTH_REQUIRED` → 既有無權限處理；`500 INTERNAL_ERROR` → ER-13 加 ER-15。
+- 既有寫入的新錯誤：`updateUser`、`updateAccountStatus`、`createPasswordSetupMail` 對已刪除的帳號回 `409 ACCOUNT_USER_DELETED`，不再回 `404`（T3）。
+- DL-08 是 `ACCOUNT_USER_NOT_DEACTIVATED` 錯誤外層的 `message`（後端 i18n 鍵 `account.user_not_deactivated`，依 `Accept-Language`），前端原樣顯示，語言檔不收（api-agent-rules A8，同使用者管理 ui-design 的 ER-01、ER-05）。`ACCOUNT_USER_DELETED` 的後端 `message` 本頁不顯示，改用 T3 的前端句。
+- 成功提示 DL-07 是前端字串：`204` 沒有 body。
 
 ### URL 狀態
 
 只改 `status` 一列，其餘照使用者管理 ui-design §URL 狀態：
 
-| 參數     | 值                                                 | 預設（不寫進網址）              | 規則                                                                                     |
-| :------- | :------------------------------------------------- | :------------------------------ | :--------------------------------------------------------------------------------------- |
-| `status` | `active`、`inactive`、已刪除的值（預期 `deleted`） | 全部狀態（只含啟用與停用，Q15） | 網址與 API 同值（UI-12）；其他值一律視為未設定；「清除篩選」移除它，回到不含已刪除的列表 |
+| 參數     | 值                              | 預設（不寫進網址）              | 規則                                                                                     |
+| :------- | :------------------------------ | :------------------------------ | :--------------------------------------------------------------------------------------- |
+| `status` | `active`、`inactive`、`deleted` | 全部狀態（只含啟用與停用，Q15） | 網址與 API 同值（UI-12）；其他值一律視為未設定；「清除篩選」移除它，回到不含已刪除的列表 |
 
 ## 狀態管理
 
@@ -127,22 +129,23 @@ UserManagementPage（pages/admin-user-management/user-management-page.tsx，不�
 | 送出中（UXC-06） | 「刪除」換成 loading，「取消」、關閉鈕停用，Esc 與遮罩都不關；同一個請求回來前不能再送（`dialog-lock.ts` 的 `useLockedSubmit`）；那一列其他按鈕停用                                                                                                                                                                                                                                                                                |
 | 成功             | 確認視窗關閉、使 [§資料來源](#資料來源) 列的查詢失效、顯示 success 提示 DL-07（只有標題，不帶補充說明）。列表重查後那一列離開（能看到「刪除」的篩選只有全部狀態或停用，S64）。帳號在確認前已被另一位刪除時後端回成功，畫面完全相同（M4、S69）                                                                                                                                                                                      |
 | 擋下：帳號未停用 | 帳號在確認前已被另一位重新啟用（S68）：確認視窗**關閉**（再按也不會成功）、使 `listUsers` 失效、error 提示標題為 DL-08，不帶補充說明。列表重查後那一列變回啟用、出現「停用」、沒有「刪除」                                                                                                                                                                                                                                         |
-| 其他失敗         | `500` 與網路失敗：確認視窗不關、焦點回「刪除」，error 提示 ER-13 加 ER-15（附追蹤碼，照既有通用錯誤）。`404 NOT_FOUND`：關閉、重查、ER-16 加 ER-17。`403`、`401`：照既有無權限處理，不出提示                                                                                                                                                                                                                                       |
+| 其他失敗         | `500`、網路失敗與 `ACCOUNT_SEEDER_PROTECTED`：確認視窗不關、焦點回「刪除」，error 提示 ER-13 加 ER-15（附追蹤碼，照既有通用錯誤）。`409 ACCOUNT_UPDATE_CONFLICT`：同樣不關，ER-13 加 ER-14，使 `listUsers` 失效。`404 NOT_FOUND`：關閉、重查、ER-16 加 ER-17。`403`、`401`：照既有無權限處理，不出提示                                                                                                                             |
 | 刪除後的焦點     | 確認視窗關閉時先照 `dialog-lock.ts` 回到那一列的「刪除」。列表重查回來後，若焦點還在被移走或改變的那一列裡、或已落到 `body`，依序移到：(1) 那一列仍在列表上（擋下的情況）→ 那一列操作欄最右的按鈕；(2) 那一列已不在 → 原位置現在那一列的「編輯」，原本是本頁最後一列時改為新的最後一列的「編輯」；(3) 列表空了（篩不到的空狀態）→「清除篩選」；(4) 重查失敗 → 錯誤橫幅的「重試」。焦點已被使用者移到別處（例如提示的關閉鈕）時不搶 |
 | 已刪除那一列     | 只有「查看異動紀錄」：開面板、關閉後焦點回到那顆圖示鈕，同既有                                                                                                                                                                                                                                                                                                                                                                     |
-| 列表過時的寫入   | 列表還顯示停用中、帳號其實已被另一位刪除時，按「編輯」並儲存、按「啟用」被後端擋下：對話框關閉、使 `listUsers` 失效、提示見 UI-1                                                                                                                                                                                                                                                                                                   |
+| 列表過時的寫入   | 列表還顯示停用中、帳號其實已被另一位刪除時，按「編輯」並儲存、按「啟用」被後端以 `409 ACCOUNT_USER_DELETED` 擋下：對話框關閉、使 `listUsers` 失效、error 提示 ER-13 加 ER-14，不加新句（T3）                                                                                                                                                                                                                                       |
 
 ### 提示文字
 
 字面以 [§文案](#文案) 為準；種類與停留時間照 UXC-07（success 3 秒、error 不自動消失），都走外殼唯一的 toast。
 
-| 時機                         | 種類    | 標題               | 補充說明 | 依據                  |
-| :--------------------------- | :------ | :----------------- | :------- | :-------------------- |
-| 刪除成功（含帳號早已被刪除） | success | DL-07              | —        | S64、S69、S87；Q20    |
-| 帳號未停用                   | error   | `message`（DL-08） | —        | S66、S68              |
-| 其他非預期失敗、網路失敗     | error   | ER-13              | ER-15    | 既有                  |
-| 帳號根本不存在               | error   | ER-16              | ER-17    | 既有                  |
-| 列表過時、對已刪除的帳號寫入 | error   | 見 UI-1            | 見 UI-1  | S72、S78 的頁面那一面 |
+| 時機                         | 種類    | 標題               | 補充說明 | 依據                      |
+| :--------------------------- | :------ | :----------------- | :------- | :------------------------ |
+| 刪除成功（含帳號早已被刪除） | success | DL-07              | —        | S64、S69、S87；Q20        |
+| 帳號未停用                   | error   | `message`（DL-08） | —        | S66、S68                  |
+| 其他非預期失敗、網路失敗     | error   | ER-13              | ER-15    | 既有                      |
+| 刪除時寫入衝突               | error   | ER-13              | ER-14    | `ACCOUNT_UPDATE_CONFLICT` |
+| 帳號根本不存在               | error   | ER-16              | ER-17    | 既有                      |
+| 列表過時、對已刪除的帳號寫入 | error   | ER-13              | ER-14    | S72、S78 的頁面那一面；T3 |
 
 ## 畫面狀態
 
@@ -251,7 +254,7 @@ UserManagementPage（pages/admin-user-management/user-management-page.tsx，不�
 
 ## 文案
 
-中英字面照核可 artifact 的文案表（#942 留言）；DL-11 的英文是表上沒有逐字出現、由本文件提議的（UI-2）。`{姓名}`、`{短碼}` 是插入值，不翻譯。歸屬：DL-08 預期是後端訊息（[§資料來源](#資料來源)），其餘是前端語言檔 `admin` namespace。
+中英字面照核可 artifact 的文案表（#942 留言）；DL-11 的英文沿用表上狀態的「Deleted」（T4）。`{姓名}`、`{短碼}` 是插入值，不翻譯。歸屬：DL-08 是後端訊息（[§資料來源](#資料來源)），其餘是前端語言檔 `admin` namespace。
 
 | 編號  | 出現位置                                    | zh-TW                                                                         | en                                                                                                            | 來源                        |
 | :---- | :------------------------------------------ | :---------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------ | :-------------------------- |
@@ -261,18 +264,20 @@ UserManagementPage（pages/admin-user-management/user-management-page.tsx，不�
 | DL-05 | 確認視窗取消鈕                              | 取消                                                                          | Cancel                                                                                                        | 沿用 `disable.cancel`       |
 | DL-06 | 確認視窗確認鈕                              | 刪除                                                                          | Delete                                                                                                        | artifact                    |
 | DL-07 | 成功提示（含重複刪除）                      | 帳號已刪除                                                                    | Account deleted                                                                                               | artifact；S64；Q20          |
-| DL-08 | 擋下提示（預期為後端訊息）                  | 帳號未停用，無法刪除                                                          | This account isn't deactivated, so it can't be deleted                                                        | artifact；S68               |
+| DL-08 | 擋下提示（後端訊息）                        | 帳號未停用，無法刪除                                                          | This account isn't deactivated, so it can't be deleted                                                        | artifact；S68               |
 | DL-09 | 狀態篩選選項、狀態徽章                      | 已刪除                                                                        | Deleted                                                                                                       | artifact；Q15               |
 | DL-10 | 已刪除帳號的姓名、操作者、面板副標的 {姓名} | 已刪除的使用者 #{短碼}                                                        | Deleted user #{code}                                                                                          | artifact；Q17               |
-| DL-11 | 異動紀錄操作類型徽章                        | 刪除                                                                          | Deleted（待決 UI-2）                                                                                          | zh artifact；en 見 UI-2     |
+| DL-11 | 異動紀錄操作類型徽章                        | 刪除                                                                          | Deleted                                                                                                       | artifact；T4                |
 
 確認視窗右上關閉鈕的可讀名稱沿用 `disable.close`「關閉」。DL-02 不使用：「刪除」的可讀名稱由按鈕文字與姓名格組成，不建字串。
 
 ## 待決問題
 
-| #    | 問題                                                                                                                                                                                                                        | 建議                                                                                                                                                                                                                         | 影響                                  |
-| :--- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------ |
-| UI-1 | 列表過時時（畫面上還是停用中、帳號其實已被另一位刪除），按「編輯」儲存或「啟用」被後端擋下（S78、S72 的頁面那一面），提示要用哪一句？核可文案表沒有這一句；既有的 ER-16「找不到這個帳號」不準確（帳號還在「已刪除」篩選裡） | 不加新句：沿用既有 ER-13「這次的變更沒有儲存」加 ER-14「同一時間有其他變更正在進行。列表已重新整理，請確認後再試一次。」，對話框關閉、使 `listUsers` 失效。建議由 clarification 以技術預設確認（沿用已核可句、沒有新控制項） | api-contract 的錯誤碼；`reactToError` |
-| UI-2 | 異動紀錄操作類型「刪除」的英文，核可文案表只有按鈕的「Delete」與狀態的「Deleted」                                                                                                                                           | 用「Deleted」：沿用核可表上狀態的字，且與既有 Created、Edited、Disabled、Enabled 同為過去式                                                                                                                                  | 語言檔 `admin.audit.actions`          |
+本文件沒有待決問題。原本的兩題已由主 session 以技術決定 T3、T4 裁定（記入 `clarification.md`），本文件都已照改：
 
-待對齊（不是問題，等 api-contract）：`deleteUser` 的 operationId 與路徑、已刪除的狀態值、短碼欄位名稱、異動紀錄操作者的已刪除表示、帳號未停用與對已刪除帳號寫入的錯誤碼、DL-08 的歸屬。
+| 原編號 | 裁定                                                                                                                           | 本文件落在哪裡                                      |
+| :----- | :----------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------- |
+| UI-1   | T3：對已刪除的帳號寫入（含列表過時）回 `409 ACCOUNT_USER_DELETED`，前端顯示既有 ER-13 加 ER-14、關閉對話框、重查列表，不加新句 | §資料來源、§互動與表單「列表過時的寫入」、§提示文字 |
+| UI-2   | T4：異動紀錄類型「刪除」的英文為 `Deleted`，沿用核可文案表的字                                                                 | §文案 DL-11                                         |
+
+畫面細節已由主 session 對照核可 artifact 確認：列上「刪除」是「啟用」右邊的紅色文字鈕（對應 `error-soft` 的 xs），「已刪除」徽章為 neutral，確認視窗為 ghost「取消」加實心 destructive「刪除」。

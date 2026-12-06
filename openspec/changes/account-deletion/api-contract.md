@@ -1,6 +1,6 @@
 # API Contract
 
-規格 06-01 的帳號刪除：一個新端點 `deleteUser`，以及使用者管理既有七個端點中六個的形狀或錯誤異動。全部屬於 `account` 模組（ADR-003 D14），路徑前綴 `/api/v1`。設計、交易順序與權限檢查點見 `system-design.md`；本份是前後端的交接依據。標「技術待決 _n_」的地方依 `system-design.md` §技術待決問題 的建議值寫，clarification 改了答案時本份一併回修。
+規格 06-01 的帳號刪除：一個新端點 `deleteUser`，以及使用者管理既有七個端點中六個的形狀或錯誤異動。全部屬於 `account` 模組（ADR-003 D14），路徑前綴 `/api/v1`。設計、交易順序與權限檢查點見 `system-design.md`；本份是前後端的交接依據。引用的 M1～M4、T1～T5 是已定案的裁定與技術決定（`system-design.md` 開頭與 §技術決定），本份沒有待決項。
 
 ## 端點總覽
 
@@ -31,10 +31,10 @@
 - **語言**：依 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)：成功外層的 `message` 固定 `Success`、`Content-Language: en`；`204` 沒有 body。錯誤外層的 `message` 依 `Accept-Language` 選 `en` 或 `zh-TW`，`Content-Language` 標實際選用的語言；標頭缺少或空白時預設 `en`。前端直接顯示錯誤 `message`、以 `code` 判斷，不改寫文字
 - **新錯誤碼的訊息**：兩個新碼寫進 `backend/app/i18n/{zh-TW,en}/messages.json`，每個碼一個訊息鍵；字面都取自 #942 核可的文案表，不造新句。`error-codes.mdx` §account 的訊息欄與下表同字
 
-  | `code`                         | HTTP  | 訊息鍵                         | zh-TW                | en                                                     | toast 怎麼用                                           |
-  | :----------------------------- | :---- | :----------------------------- | :------------------- | :----------------------------------------------------- | :----------------------------------------------------- |
-  | `ACCOUNT_USER_NOT_DEACTIVATED` | `409` | `account.user_not_deactivated` | 帳號未停用，無法刪除 | This account isn't deactivated, so it can't be deleted | 標題（DL-08）；沒有補充說明                            |
-  | `ACCOUNT_USER_DELETED`         | `409` | `account.user_deleted`         | 帳號已刪除           | Account deleted                                        | 見 `ui-design.md` 待決 UI-1；字面是技術待決 1 的建議值 |
+  | `code`                         | HTTP  | 訊息鍵                         | zh-TW                | en                                                     | toast 怎麼用                                                                                        |
+  | :----------------------------- | :---- | :----------------------------- | :------------------- | :----------------------------------------------------- | :-------------------------------------------------------------------------------------------------- |
+  | `ACCOUNT_USER_NOT_DEACTIVATED` | `409` | `account.user_not_deactivated` | 帳號未停用，無法刪除 | This account isn't deactivated, so it can't be deleted | 標題（DL-08）；沒有補充說明                                                                         |
+  | `ACCOUNT_USER_DELETED`         | `409` | `account.user_deleted`         | 帳號已刪除           | Account deleted                                        | 頁面不顯示這句：toast 用既有 ER-13 加 ER-14，關閉對話框並重查列表（T3）；這句只為 A8 的訊息目錄存在 |
 
 - **未知欄位**：`deleteUser` 沒有 body，送了 body 也不讀；query 一律只接受下表列出的參數，沒列的被忽略（A2）。其他端點的 body 照舊 `extra="forbid"`
 - **識別碼與時間**：帳號 `id` 是 UUID 字串；異動紀錄的 `id` 是資料庫 `bigint`，以字串回傳；時間一律 UTC ISO 8601 加毫秒與 `Z`
@@ -111,9 +111,9 @@
 
 `204`，沒有 body，不帶 `Location`，不設也不清任何 cookie（目標必須是停用中的帳號，不可能是操作者自己）。
 
-成功時在同一筆交易：帳號就地匿名化（`status` 之後讀成 `deleted`，配發 `deletedCode`）；姓名、Email、聯絡方式、頭像參照、Google 連結與 Google 回報的 Email、本地密碼、待驗證的 Email 變更、未使用的設定密碼連結、登入狀態的來源資訊都清掉；通知開關不動；原本的 Email 釋出；異動紀錄多一筆 `deleted`；稽核紀錄裡這個帳號的姓名與 Email 當下清成「已清除」。頭像實體檔由下一次每日工作刪除（技術待決 2）。
+成功時在同一筆交易：帳號就地匿名化（`status` 之後讀成 `deleted`，配發 `deletedCode`）；姓名、Email、聯絡方式、頭像參照、Google 連結與 Google 回報的 Email、本地密碼、待驗證的 Email 變更、未使用的設定密碼連結、登入狀態的來源資訊都清掉；通知開關不動；原本的 Email 釋出；異動紀錄多一筆 `deleted`；稽核紀錄裡這個帳號的姓名與 Email 當下清成「已清除」。頭像實體檔由下一次每日工作刪除（T5）。
 
-帳號**已經**是已刪除時（重複刪除，或兩位系統管理員同時刪除的後到者）：什麼都不改、不多記一筆，同樣回 `204`（M4、S69、S81）。
+帳號**已經**是已刪除時（重複刪除，或兩位系統管理員同時刪除的後到者）：什麼都不改、不多記第二筆 `deleted`，同樣回 `204`（M4、S69、S81）。規格 06-01-S81 與 S69 的「帳號已刪除」是**頁面**對這個成功回應顯示的 toast（前端字串，與第一次刪除成功同一句），不是 API 的錯誤；API 對重複刪除沒有錯誤碼，前端不必分辨是第一次還是重複。
 
 ### 欄位遮蔽
 
