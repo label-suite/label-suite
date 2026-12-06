@@ -5,6 +5,7 @@
  * this one component, so its wording and copy behaviour are defined once.
  */
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -74,6 +75,13 @@ function selectContents(element: HTMLElement | null): void {
  * a refused or missing clipboard selects the id instead and says nothing.
  * Focus stays on the button either way, and the line never takes focus when
  * it appears.
+ *
+ * The line sits inside live containers (an alert banner, a toast), so the one
+ * announcement is kept out of them: the status region is portalled to the
+ * document body, and the button's visible 「複製／已複製」 is aria-hidden, so a
+ * copy never changes the container's accessible text and the error is not
+ * read again (spec 07-01-S82). Only the latest press for the current id is
+ * acted on; a write that settles after a newer press or a new id is ignored.
  */
 export function TraceIdLine({ traceId }: TraceIdLineProps) {
   const { t } = useTranslation("common");
@@ -81,6 +89,8 @@ export function TraceIdLine({ traceId }: TraceIdLineProps) {
   const valueRef = useRef<HTMLSpanElement>(null);
   const mountedRef = useRef(false);
   const pressRef = useRef(0);
+  // The id on screen, for writes that settle after it changed.
+  const currentIdRef = useRef(traceId);
   const [copied, setCopied] = useState<CopiedState | null>(null);
   const showingCopied = copied !== null && copied.traceId === traceId;
 
@@ -90,6 +100,10 @@ export function TraceIdLine({ traceId }: TraceIdLineProps) {
       mountedRef.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    currentIdRef.current = traceId;
+  }, [traceId]);
 
   // The timer belongs to the id it was started for: a new id or an unmount clears it.
   useEffect(() => {
@@ -109,18 +123,21 @@ export function TraceIdLine({ traceId }: TraceIdLineProps) {
   }
 
   const copy = () => {
-    const clipboard = clipboardOf(window.navigator);
+    pressRef.current += 1;
+    const press = pressRef.current;
+    // Only this press, for the id still on screen, may change the line.
+    const isLatest = () =>
+      mountedRef.current && pressRef.current === press && currentIdRef.current === traceId;
     const selectFallback = () => {
-      if (mountedRef.current) selectContents(valueRef.current);
+      if (isLatest()) selectContents(valueRef.current);
     };
+    const clipboard = clipboardOf(window.navigator);
     if (clipboard === undefined) {
       selectFallback();
       return;
     }
-    pressRef.current += 1;
-    const press = pressRef.current;
     clipboard.writeText(traceId).then(() => {
-      if (mountedRef.current) setCopied({ traceId, press });
+      if (isLatest()) setCopied({ traceId, press });
     }, selectFallback);
   };
 
@@ -145,9 +162,12 @@ export function TraceIdLine({ traceId }: TraceIdLineProps) {
       >
         <span aria-hidden="true">{showingCopied ? t("traceId.copied") : t("traceId.copy")}</span>
       </Button>
-      <span role="status" aria-live="polite" className="sr-only">
-        {showingCopied ? t("traceId.copied") : ""}
-      </span>
+      {createPortal(
+        <span data-slot="trace-id-status" role="status" aria-live="polite" className="sr-only">
+          {showingCopied ? t("traceId.copied") : ""}
+        </span>,
+        document.body,
+      )}
     </div>
   );
 }

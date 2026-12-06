@@ -8,7 +8,14 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RefreshCw } from "lucide-react";
 import { createRef } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import {
+  accessibleText,
+  liveRegionAround,
+  restoreClipboard,
+  stubClipboardWrite,
+} from "@/test/trace-id-line-helpers";
 
 import { FormErrorBanner } from "./form-error-banner";
 
@@ -127,5 +134,33 @@ describe("FormErrorBanner", () => {
 
     expect(withNull.innerHTML).toBe(without.innerHTML);
     expect(screen.queryByText(/追蹤碼/)).toBeNull();
+  });
+});
+
+describe("FormErrorBanner with a trace id: the copy announcement (07-01-S82)", () => {
+  afterEach(() => {
+    restoreClipboard();
+  });
+
+  it("announces 已複製 outside the alert and leaves the alert's accessible text unchanged", async () => {
+    const user = userEvent.setup();
+    render(
+      <FormErrorBanner
+        sentence="register.error.unavailable"
+        traceId="9c1d7e2a"
+        action={{ label: "重試", icon: RefreshCw, busy: false, onClick: vi.fn() }}
+      />,
+    );
+    stubClipboardWrite();
+    const alert = screen.getByRole("alert");
+    const before = accessibleText(alert);
+
+    await user.click(screen.getByRole("button", { name: "複製追蹤碼" }));
+
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent(/^已複製$/);
+    expect(alert).not.toContainElement(status);
+    expect(liveRegionAround(status)).toBeNull();
+    expect(accessibleText(alert)).toBe(before);
   });
 });

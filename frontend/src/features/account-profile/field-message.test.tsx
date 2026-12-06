@@ -6,7 +6,15 @@
  * the copy button.
  */
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it } from "vitest";
+
+import {
+  accessibleText,
+  liveRegionAround,
+  restoreClipboard,
+  stubClipboardWrite,
+} from "@/test/trace-id-line-helpers";
 
 import { FieldMessage } from "./field-message";
 
@@ -68,5 +76,28 @@ describe("FieldMessage", () => {
 
     const field = screen.getByRole("textbox", { name: "姓名" });
     expect(field).toHaveAccessibleDescription(SENTENCE);
+  });
+});
+
+describe("FieldMessage with a trace id: the copy announcement (07-01-S82)", () => {
+  afterEach(() => {
+    restoreClipboard();
+  });
+
+  it("announces 已複製 outside the alert and leaves the alert's accessible text unchanged", async () => {
+    const user = userEvent.setup();
+    render(<DescribedField traceId="9c1d7e2a" />);
+    stubClipboardWrite();
+    const alert = screen.getByRole("alert");
+    const before = accessibleText(alert);
+
+    await user.click(screen.getByRole("button", { name: "複製追蹤碼" }));
+
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent(/^已複製$/);
+    expect(alert).not.toContainElement(status);
+    expect(liveRegionAround(status)).toBeNull();
+    expect(accessibleText(alert)).toBe(before);
+    expect(screen.getByRole("textbox", { name: "姓名" })).toHaveAccessibleDescription(SENTENCE);
   });
 });

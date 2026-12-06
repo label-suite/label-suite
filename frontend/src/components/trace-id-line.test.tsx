@@ -8,7 +8,10 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Toast, ToastProvider, ToastViewport } from "@/components/ui/toast";
 import { i18n } from "@/lib/i18n";
+import { accessibleText, liveRegionAround } from "@/test/trace-id-line-helpers";
 
 import { TraceIdLine } from "./trace-id-line";
 
@@ -57,8 +60,13 @@ function copyButton(name = "複製追蹤碼"): HTMLElement {
   return screen.getByRole("button", { name });
 }
 
+/** The line's own status region; a Toast adds a status announcer of its own. */
 function statusRegion(): HTMLElement {
-  return screen.getByRole("status");
+  const region = screen
+    .getAllByRole("status")
+    .find((element) => element.getAttribute("data-slot") === "trace-id-status");
+  if (region === undefined) throw new Error("no trace id status region");
+  return region;
 }
 
 beforeEach(() => {
@@ -252,5 +260,126 @@ describe("TraceIdLine", () => {
 
     expect(onSubmit).not.toHaveBeenCalled();
     expect(copyButton()).toHaveFocus();
+  });
+});
+
+/** A clipboard whose writes settle only when the test says so, in any order. */
+function controllableClipboard() {
+  const pending: { resolve: () => void; reject: () => void }[] = [];
+  Object.defineProperty(window.navigator, "clipboard", {
+    configurable: true,
+    value: {
+      writeText: () =>
+        new Promise<void>((resolve, reject) => {
+          pending.push({
+            resolve,
+            reject: () => {
+              reject(new DOMException("Write permission denied.", "NotAllowedError"));
+            },
+          });
+        }),
+    },
+  });
+  return pending;
+}
+
+/** Settles one pending write inside act and lets its handlers run. */
+async function settle(action: () => void): Promise<void> {
+  await act(async () => {
+    action();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
+describe("TraceIdLine with writes settling out of order", () => {
+  it("[07-01-S76] ignores an older id's write that settles after the new id was copied", async () => {
+    const pending = controllableClipboard();
+    const { rerender } = render(<TraceIdLine traceId={TRACE_ID} />);
+    await press(copyButton());
+    rerender(<TraceIdLine traceId="7b6a5c4d" />);
+    await press(copyButton());
+
+    await settle(() => pending[1]?.resolve());
+    expect(copyButton()).toHaveTextContent(/^已複製$/);
+    await settle(() => pending[0]?.reject());
+
+    expect(copyButton()).toHaveTextContent(/^已複製$/);
+    expect(statusRegion()).toHaveTextContent(/^已複製$/);
+    expect(window.getSelection()?.toString()).toBe("");
+  });
+
+  it("[07-01-S76] ignores an older id's write that succeeds after the id changed", async () => {
+    const pending = controllableClipboard();
+    const { rerender } = render(<TraceIdLine traceId={TRACE_ID} />);
+    await press(copyButton());
+    rerender(<TraceIdLine traceId="7b6a5c4d" />);
+
+    await settle(() => pending[0]?.resolve());
+
+    expect(copyButton()).toHaveTextContent(/^複製$/);
+    expect(statusRegion()).toBeEmptyDOMElement();
+  });
+
+  it("[07-01-S77] accepts only the latest press for the same id", async () => {
+    const pending = controllableClipboard();
+    render(<TraceIdLine traceId={TRACE_ID} />);
+    await press(copyButton());
+    await press(copyButton());
+
+    await settle(() => pending[1]?.reject());
+    expect(window.getSelection()?.toString()).toBe(TRACE_ID);
+    await settle(() => pending[0]?.resolve());
+
+    expect(copyButton()).toHaveTextContent(/^複製$/);
+    expect(statusRegion()).toBeEmptyDOMElement();
+  });
+});
+
+describe("TraceIdLine announcements inside the error containers (07-01-S82)", () => {
+  it("keeps 已複製 out of an Alert and leaves the alert's accessible text unchanged", async () => {
+    stubClipboard("allow");
+    render(
+      <Alert variant="error">
+        <AlertDescription>
+          平台暫時沒有回應，請稍後再試。
+          <TraceIdLine traceId={TRACE_ID} />
+        </AlertDescription>
+      </Alert>,
+    );
+    const alert = screen.getByRole("alert");
+    const before = accessibleText(alert);
+
+    await press(copyButton());
+
+    expect(statusRegion()).toHaveTextContent(/^已複製$/);
+    expect(alert).not.toContainElement(statusRegion());
+    expect(liveRegionAround(statusRegion())).toBeNull();
+    expect(accessibleText(alert)).toBe(before);
+  });
+
+  it("keeps 已複製 out of a Toast's live list and leaves the toast's accessible text unchanged", async () => {
+    stubClipboard("allow");
+    render(
+      <ToastProvider>
+        <Toast
+          variant="error"
+          message="這次的變更沒有儲存"
+          trace={<TraceIdLine traceId={TRACE_ID} />}
+        />
+        <ToastViewport />
+      </ToastProvider>,
+    );
+    const toast = document.querySelector<HTMLElement>('[data-slot="toast"]');
+    expect(toast).not.toBeNull();
+    if (toast === null) return;
+    const before = accessibleText(toast);
+
+    await press(copyButton());
+
+    expect(statusRegion()).toHaveTextContent(/^已複製$/);
+    expect(toast).not.toContainElement(statusRegion());
+    expect(liveRegionAround(statusRegion())).toBeNull();
+    expect(accessibleText(toast)).toBe(before);
   });
 });
