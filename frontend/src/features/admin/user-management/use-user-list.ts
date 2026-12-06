@@ -9,7 +9,7 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { classifyRejection, isAuthError } from "@/api/api-error";
+import { classifyRejection, isAuthError, traceIdOf } from "@/api/api-error";
 import { useListUsers } from "@/api/generated/label-suite";
 import type { ListUsersParams, ManagedUserData } from "@/api/generated/label-suite.schemas";
 
@@ -26,6 +26,8 @@ export type UserListState =
       status: "error";
       /** Reads the list again. */
       retry: () => void;
+      /** The failed read's trace id, or null when there is none to show. */
+      traceId: string | null;
     }
   | {
       /** Rows to show (possibly none). */
@@ -94,6 +96,7 @@ export function useUserList({
       retry: () => {
         void refetch();
       },
+      traceId: traceIdOf(error),
     };
   }
   if (page === undefined || pastLastPage) {

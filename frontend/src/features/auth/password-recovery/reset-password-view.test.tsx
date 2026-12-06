@@ -809,6 +809,97 @@ describe("送出後平台沒有回應", () => {
   });
 });
 
+describe("設定密碼頁通用錯誤的追蹤碼 (error-trace-id)", () => {
+  /** An error envelope with `status` carrying `traceId`. */
+  function tracedFailure(status: number, traceId: string): Responder {
+    return () => HttpResponse.json(errorBody({ code: "INTERNAL_ERROR", traceId }), { status });
+  }
+
+  it("[07-01-S78] 送出失敗附上追蹤碼: the form banner shows the trace id and keeps both values", async () => {
+    const user = userEvent.setup();
+    await openForm("reset");
+    answerRedemptions(tracedFailure(500, "9c1d7e2a"));
+
+    await fill(user, STRONG, STRONG);
+    await user.click(screen.getByRole("button", { name: "更新密碼" }));
+
+    const banner = await panelAround(NO_RESPONSE, "alert");
+    expect(banner).toHaveTextContent(new RegExp(`^${NO_RESPONSE}追蹤碼：9c1d7e2a複製$`));
+    expect(newField()).toHaveValue(STRONG);
+    expect(confirmField()).toHaveValue(STRONG);
+  });
+
+  it("送出時表單接受而後端拒絕的 422 也附上追蹤碼", async () => {
+    const user = userEvent.setup();
+    await openForm("reset");
+    answerRedemptions(tracedFailure(422, "9c1d7e2a"));
+
+    await fill(user, STRONG, STRONG);
+    await user.click(screen.getByRole("button", { name: "更新密碼" }));
+
+    expect(await panelAround(NO_RESPONSE, "alert")).toHaveTextContent("追蹤碼：9c1d7e2a");
+  });
+
+  it("[07-01-S75] 送出斷線不附追蹤碼", async () => {
+    const user = userEvent.setup();
+    await openForm("reset");
+    answerRedemptions(() => HttpResponse.error());
+
+    await fill(user, STRONG, STRONG);
+    await user.click(screen.getByRole("button", { name: "更新密碼" }));
+
+    const banner = await panelAround(NO_RESPONSE, "alert");
+    expect(banner).toHaveTextContent(new RegExp(`^${NO_RESPONSE}$`));
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+
+  it("removes the trace id line with the banner when a field is typed in", async () => {
+    const user = userEvent.setup();
+    await openForm("reset");
+    answerRedemptions(tracedFailure(500, "9c1d7e2a"));
+    await fill(user, STRONG, STRONG);
+    await user.click(screen.getByRole("button", { name: "更新密碼" }));
+    await panelAround(NO_RESPONSE, "alert");
+
+    await user.type(newField(), "x");
+
+    expect(screen.queryByText(/追蹤碼/)).toBeNull();
+  });
+
+  it("檢查連結沒有回應附上追蹤碼: sentence, trace id line, then 重試", async () => {
+    answerChecks(tracedFailure(503, "9c1d7e2a"));
+
+    renderPage(linkUrl(LINK_VALUE));
+
+    const retry = await screen.findByRole("button", { name: "重試" });
+    const banner = screen.getByRole("alert");
+    expect(banner).toHaveTextContent(new RegExp(`^${NO_RESPONSE}追蹤碼：9c1d7e2a複製重試$`));
+    expect(banner).toContainElement(retry);
+  });
+
+  it("檢查連結重試再失敗換成新的追蹤碼", async () => {
+    const user = userEvent.setup();
+    answerChecks(tracedFailure(503, "9c1d7e2a"), tracedFailure(503, "7b6a5c4d"));
+    renderPage(linkUrl(LINK_VALUE));
+    await screen.findByText("9c1d7e2a");
+
+    await user.click(screen.getByRole("button", { name: "重試" }));
+
+    expect(await screen.findByText("7b6a5c4d")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("9c1d7e2a");
+  });
+
+  it("[07-01-S75] 檢查連結斷線不附追蹤碼", async () => {
+    answerChecks(() => HttpResponse.error());
+
+    renderPage(linkUrl(LINK_VALUE));
+
+    await screen.findByRole("button", { name: "重試" });
+    expect(screen.getByRole("alert")).toHaveTextContent(new RegExp(`^${NO_RESPONSE}重試$`));
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+});
+
 describe("兩頁的語言切換 (設定密碼頁)", () => {
   it("[01-03-S24] 切換語言整頁即時更新: the title, subtitle, labels and button switch without a reload", async () => {
     const user = userEvent.setup();

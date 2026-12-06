@@ -6,6 +6,7 @@
  */
 import { useRef, useState } from "react";
 
+import { traceIdOf } from "@/api/api-error";
 import { createPasswordResetRequest } from "@/api/generated/label-suite";
 
 /** What the forgot-password page renders from. */
@@ -16,6 +17,8 @@ export interface ForgotPasswordController {
   missing: boolean;
   /** The banner shows the no-response sentence. */
   unavailable: boolean;
+  /** The failed request's trace id under that sentence, or null. */
+  traceId: string | null;
   /** A request is in flight: the whole page is frozen. */
   submitting: boolean;
   /** The request was accepted: the success panel replaces the form. */
@@ -32,11 +35,18 @@ export interface ForgotPasswordController {
   languageChanged: () => void;
 }
 
+/** The no-response banner: shown with the failed request's trace id, if any. */
+interface UnavailableBanner {
+  /** The trace id drawn under the sentence, or null. */
+  traceId: string | null;
+}
+
 /** The forgot-password page's state. */
 export function useForgotPasswordController(): ForgotPasswordController {
   const [email, setEmail] = useState("");
   const [missing, setMissing] = useState(false);
-  const [unavailable, setUnavailable] = useState(false);
+  // The sentence and its trace id live in one value, so one never outlives the other.
+  const [banner, setBanner] = useState<UnavailableBanner | null>(null);
   const [submitting, setSubmittingState] = useState(false);
   const [sent, setSent] = useState(false);
   // Read synchronously, so a second submit before the re-render still sees the first.
@@ -53,11 +63,11 @@ export function useForgotPasswordController(): ForgotPasswordController {
       // Every accepted answer is the same screen: the answer says nothing about
       // the account, and the page must not read anything into it (spec 01-03 Q5, Q8).
       setSent(true);
-    } catch {
+    } catch (error: unknown) {
       // A 422 included (clarification D12): the page sends any filled value, so
       // a refusal means the two sides disagree, and no field sentence fits. The
       // backend's message is never shown.
-      setUnavailable(true);
+      setBanner({ traceId: traceIdOf(error) });
     } finally {
       setSubmitting(false);
     }
@@ -67,7 +77,7 @@ export function useForgotPasswordController(): ForgotPasswordController {
     if (submittingRef.current || sent) {
       return false;
     }
-    setUnavailable(false);
+    setBanner(null);
     const value = email.trim();
     if (value === "") {
       setMissing(true);
@@ -82,13 +92,23 @@ export function useForgotPasswordController(): ForgotPasswordController {
   const change = (value: string) => {
     setEmail(value);
     setMissing(false);
-    setUnavailable(false);
+    setBanner(null);
   };
 
   const languageChanged = () => {
     setMissing(false);
-    setUnavailable(false);
+    setBanner(null);
   };
 
-  return { email, missing, unavailable, submitting, sent, change, submit, languageChanged };
+  return {
+    email,
+    missing,
+    unavailable: banner !== null,
+    traceId: banner?.traceId ?? null,
+    submitting,
+    sent,
+    change,
+    submit,
+    languageChanged,
+  };
 }

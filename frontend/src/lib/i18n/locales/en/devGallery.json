@@ -20,6 +20,7 @@
     "toast": "Toast",
     "states": "Skeleton · Empty",
     "blocked": "Denied and not found",
+    "trace-id": "Trace ID",
     "tokens": "Token mapping",
     "sheet": "Sheet",
     "content-tabs": "Content Tabs",
@@ -170,5 +171,15 @@
     "option": "{{size}} / page",
     "previous": "Previous page",
     "next": "Next page"
+  },
+  "traceId": {
+    "banner": "This is the error banner's sentence.",
+    "block": "This is the block load failure's sentence.",
+    "field": "This is the section error message's sentence.",
+    "longId": "A long trace ID is shown in full, never cut short.",
+    "open": "Show error toast",
+    "toastTitle": "This is the error toast's title",
+    "toastDescription": "This is the error toast's supporting line.",
+    "retry": "Retry"
   }
 }

@@ -95,11 +95,19 @@ export interface ToastProps extends Omit<
   message: React.ReactNode;
   /** An optional supporting line under the message (user-management ui-design §提示文字). */
   description?: React.ReactNode;
+  /**
+   * An optional node drawn as the text column's last row, under the
+   * supporting line: the caller's trace id line (error-trace-id design D4).
+   * A node slot, so this primitive imports nothing from components/. A
+   * pointer pressed inside it does not start the swipe-to-close, so the id
+   * can be selected by dragging.
+   */
+  trace?: React.ReactNode;
 }
 
 /**
- * One toast: icon, message, an optional supporting line, and a close button
- * named by `common:notification.close`. With a supporting line the message is
+ * One toast: icon, message, an optional supporting line, an optional trace
+ * slot, and a close button named by `common:notification.close`. With a supporting line the message is
  * drawn as a bold title (prototype `.toast-msg` and `.toast-sub`); both are
  * inside the one description Radix announces.
  */
@@ -108,6 +116,7 @@ function Toast({
   variant,
   message,
   description,
+  trace,
   onEscapeKeyDown,
   ...props
 }: ToastProps) {
@@ -134,21 +143,37 @@ function Toast({
       {...props}
     >
       <Icon aria-hidden="true" className="mt-0.5 size-4 flex-none" />
-      <ToastPrimitive.Description className="min-w-0 flex-1 text-foreground">
-        {description === undefined ? (
-          message
-        ) : (
-          <>
-            <span className="block font-semibold">{message}</span>
-            <span
-              data-slot="toast-description"
-              className="mt-0.5 block text-(length:--text-label) text-muted-foreground"
-            >
-              {description}
-            </span>
-          </>
+      <div data-slot="toast-text" className="min-w-0 flex-1">
+        <ToastPrimitive.Description className="text-foreground">
+          {description === undefined ? (
+            message
+          ) : (
+            <>
+              <span className="block font-semibold">{message}</span>
+              <span
+                data-slot="toast-description"
+                className="mt-0.5 block text-(length:--text-label) text-muted-foreground"
+              >
+                {description}
+              </span>
+            </>
+          )}
+        </ToastPrimitive.Description>
+        {trace === undefined || trace === null ? null : (
+          <div
+            data-slot="toast-trace"
+            className="mt-(--space-xs) select-text empty:hidden"
+            onPointerDown={(event) => {
+              // Radix starts the swipe from the toast's own pointerdown; keeping
+              // it from bubbling lets a drag here select text instead. Radix also
+              // sets user-select: none on the toast, so the slot turns it back on.
+              event.stopPropagation();
+            }}
+          >
+            {trace}
+          </div>
         )}
-      </ToastPrimitive.Description>
+      </div>
       <ToastPrimitive.Close
         aria-label={closeLabel}
         title={closeLabel}

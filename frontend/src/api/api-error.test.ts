@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { ApiError, classifyRejection, isApiError, isAuthError } from "./api-error";
+import {
+  ApiError,
+  classifyRejection,
+  isApiError,
+  isAuthError,
+  isTraceId,
+  traceIdOf,
+} from "./api-error";
 
 describe("ApiError", () => {
   it("carries every field of the error contract", () => {
@@ -149,5 +156,82 @@ describe("classifyRejection", () => {
     expect(classifyRejection(new ApiError({ kind: "http", status, code, message: "x" }))).toBe(
       "other",
     );
+  });
+});
+
+describe("isTraceId (error-trace-id design D1)", () => {
+  it.each([
+    ["8 characters", "9c1d7e2a"],
+    ["64 characters", "a".repeat(64)],
+    ["a UUID", "3f2e1d0c-aaaa-4bbb-8ccc-0123456789ab"],
+    ["mixed case", "AbC-123-xYz"],
+  ])("accepts %s", (_label, value) => {
+    expect(isTraceId(value)).toBe(true);
+  });
+
+  it.each([
+    ["7 characters", "abc1234"],
+    ["65 characters", "a".repeat(65)],
+    ["an empty string", ""],
+    ["a space", "9c1d 7e2a"],
+    ["a trailing newline", "9c1d7e2a\n"],
+    ["markup", "<b>9c1d7e2a</b>"],
+    ["an underscore", "9c1d_7e2a"],
+    ["a number", 12345678],
+    ["null", null],
+    ["undefined", undefined],
+    ["an object", { traceId: "9c1d7e2a" }],
+  ])("rejects %s", (_label, value) => {
+    expect(isTraceId(value)).toBe(false);
+  });
+});
+
+describe("traceIdOf (error-trace-id design D1)", () => {
+  it.each([
+    [
+      "an http error",
+      new ApiError({ kind: "http", status: 500, message: "x", traceId: "9c1d7e2a" }),
+      "9c1d7e2a",
+    ],
+    [
+      "a non-envelope response with X-Correlation-ID",
+      new ApiError({
+        kind: "invalidResponse",
+        status: 502,
+        message: "not an envelope",
+        traceId: "3f2e1d0c-aaaa-4bbb-8ccc-0123456789ab",
+      }),
+      "3f2e1d0c-aaaa-4bbb-8ccc-0123456789ab",
+    ],
+  ])("returns the trace id of %s", (_label, error, expected) => {
+    expect(traceIdOf(error)).toBe(expected);
+  });
+
+  it.each([
+    ["a network failure", new ApiError({ kind: "network", message: "Network request failed" })],
+    ["a timeout", new ApiError({ kind: "timeout", message: "Request timed out" })],
+    ["an abort", new ApiError({ kind: "aborted", message: "Request aborted" })],
+    [
+      "a non-envelope response without the header",
+      new ApiError({ kind: "invalidResponse", status: 502, message: "not an envelope" }),
+    ],
+    [
+      "a malformed header value",
+      new ApiError({
+        kind: "invalidResponse",
+        status: 502,
+        message: "not an envelope",
+        traceId: "<b>9c1d7e2a</b>",
+      }),
+    ],
+    [
+      "a 7-character value",
+      new ApiError({ kind: "http", status: 500, message: "x", traceId: "abc1234" }),
+    ],
+    ["a plain Error", new Error("9c1d7e2a")],
+    ["an object that only looks like one", { kind: "http", traceId: "9c1d7e2a" }],
+    ["null", null],
+  ])("returns null for %s", (_label, value) => {
+    expect(traceIdOf(value)).toBeNull();
   });
 });

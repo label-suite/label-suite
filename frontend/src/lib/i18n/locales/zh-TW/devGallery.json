@@ -20,6 +20,7 @@
     "toast": "Toast",
     "states": "Skeleton · Empty",
     "blocked": "無權限與找不到",
+    "trace-id": "追蹤碼",
     "tokens": "Token 對照",
     "sheet": "Sheet",
     "content-tabs": "Content Tabs",
@@ -170,5 +171,15 @@
     "option": "{{size}} 筆/頁",
     "previous": "上一頁",
     "next": "下一頁"
+  },
+  "traceId": {
+    "banner": "這是錯誤橫幅的說明句。",
+    "block": "這是區塊載入失敗的說明句。",
+    "field": "這是區段錯誤訊息的說明句。",
+    "longId": "長追蹤碼完整顯示，不截短。",
+    "open": "顯示錯誤提示",
+    "toastTitle": "這是錯誤提示的標題",
+    "toastDescription": "這是錯誤提示的補充說明。",
+    "retry": "重試"
   }
 }

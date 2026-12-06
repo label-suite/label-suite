@@ -9,7 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isAuthError } from "@/api/api-error";
+import { isAuthError, traceIdOf } from "@/api/api-error";
 import {
   getGetCurrentSessionQueryKey,
   getGetNotificationPreferencesQueryKey,
@@ -28,6 +28,8 @@ export interface NotificationForm {
   draft: NotificationPreferenceItem[];
   /** The platform did not answer the last save. */
   unavailable: boolean;
+  /** The failed save's trace id under that sentence, or null. */
+  traceId: string | null;
   /** A save is under way. */
   submitting: boolean;
   /** Turns one switch of one row. */
@@ -50,13 +52,14 @@ export function useNotificationForm(
   const queryClient = useQueryClient();
   const mutation = useUpdateNotificationPreferences();
   const [draft, setDraft] = useState(events);
-  const [unavailable, setUnavailable] = useState(false);
+  // The sentence and its trace id live in one value, so one never outlives the other.
+  const [failure, setFailure] = useState<{ traceId: string | null } | null>(null);
   const sending = useRef(false);
 
   const save = () => {
     if (sending.current) return;
     sending.current = true;
-    setUnavailable(false);
+    setFailure(null);
     mutation.mutate(
       { data: { events: draft } },
       {
@@ -69,7 +72,7 @@ export function useNotificationForm(
           if (isAuthError(error)) {
             void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
           }
-          setUnavailable(true);
+          setFailure({ traceId: traceIdOf(error) });
         },
         onSettled: () => {
           sending.current = false;
@@ -80,7 +83,8 @@ export function useNotificationForm(
 
   return {
     draft,
-    unavailable,
+    unavailable: failure !== null,
+    traceId: failure?.traceId ?? null,
     submitting: mutation.isPending,
     set: (eventKey, channel, on) => {
       setDraft((rows) =>

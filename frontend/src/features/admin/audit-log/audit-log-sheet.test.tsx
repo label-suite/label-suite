@@ -22,6 +22,7 @@ import {
   INVITEE_ROW,
   MEMBER_ROW,
   accountChangesBody,
+  userErrorBody,
   userErrorResponse,
   usersHandler,
 } from "@/test/user-fixtures";
@@ -608,5 +609,36 @@ describe("the panel under an error toast", () => {
     await user.keyboard("{Escape}");
 
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe("the change history panel's trace id (error-trace-id)", () => {
+  it("shows the failed read's trace id under ST-02, with 重試 still there", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(ACCOUNT_CHANGES_URL, () =>
+        HttpResponse.json(
+          { ...userErrorBody("INTERNAL_ERROR", "x"), traceId: "9c1d7e2a" },
+          { status: 500 },
+        ),
+      ),
+    );
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+
+    const alert = await within(panel).findByRole("alert");
+    expect(alert).toHaveTextContent(/^平台暫時沒有回應，請稍後再試。追蹤碼：9c1d7e2a複製重試$/);
+    expect(within(alert).getByRole("button", { name: "重試" })).toBeEnabled();
+  });
+
+  it("[07-01-S75] shows no trace id line when the read loses its connection", async () => {
+    const user = userEvent.setup();
+    server.use(http.get(ACCOUNT_CHANGES_URL, () => HttpResponse.error()));
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+
+    const alert = await within(panel).findByRole("alert");
+    expect(alert).toHaveTextContent(/^平台暫時沒有回應，請稍後再試。重試$/);
+    expect(within(panel).queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
   });
 });

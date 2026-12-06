@@ -8,6 +8,13 @@
  */
 import type { Page, Request, Route } from "@playwright/test";
 
+/**
+ * The trace id every stubbed envelope carries. It passes the frontend's
+ * trace id check, so a stubbed generic error shows 「追蹤碼：e2e-stub」 under
+ * its sentence (error-trace-id design D9).
+ */
+export const STUB_TRACE_ID = "e2e-stub";
+
 /** The success envelope around `data`. */
 export function okEnvelope(data: unknown): string {
   return JSON.stringify({
@@ -16,7 +23,7 @@ export function okEnvelope(data: unknown): string {
     message: "Success",
     data,
     timestamp: new Date().toISOString(),
-    traceId: "e2e-stub",
+    traceId: STUB_TRACE_ID,
   });
 }
 
@@ -28,7 +35,7 @@ export function errorEnvelope(code: string, message = "stub"): string {
     message,
     data: null,
     timestamp: new Date().toISOString(),
-    traceId: "e2e-stub",
+    traceId: STUB_TRACE_ID,
     errors: null,
   });
 }

@@ -60,6 +60,7 @@ export function ForgotPasswordView() {
             <FormErrorBanner
               ref={bannerRef}
               sentence={controller.unavailable ? "forgotPassword.error.unavailable" : null}
+              traceId={controller.traceId}
             />
             <ForgotPasswordForm controller={controller} />
           </>

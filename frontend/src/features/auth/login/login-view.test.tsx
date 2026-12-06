@@ -293,6 +293,279 @@ describe("sign-in failures", () => {
   });
 });
 
+describe("the trace id under the generic sentence (error-trace-id)", () => {
+  /** The banner, once the sign-in has failed. */
+  async function submitAndGetBanner(user: ReturnType<typeof userEvent.setup>) {
+    await card();
+    await fillBoth(user);
+    await user.click(screen.getByRole("button", { name: "登入" }));
+    return screen.findByRole("alert");
+  }
+
+  /** A 500 error envelope carrying `traceId`. */
+  function serverError(traceId = "9c1d7e2a"): Response {
+    return HttpResponse.json(errorBody({ code: "INTERNAL_ERROR", traceId }), { status: 500 });
+  }
+
+  /** Expects the banner to hold the generic sentence and no trace id line. */
+  function expectNoTraceLine(banner: HTMLElement): void {
+    expect(banner).toHaveTextContent(/^平台暫時沒有回應，請稍後再試。$/);
+    expect(screen.queryByText(/追蹤碼/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  }
+
+  it("[07-01-S74] [07-01-S78] shows the trace id of a 500 under the sentence and keeps both fields", async () => {
+    const user = userEvent.setup();
+    countSignIns(() => serverError());
+    renderLogin();
+
+    const banner = await submitAndGetBanner(user);
+
+    expect(banner).toHaveTextContent(/^平台暫時沒有回應，請稍後再試。追蹤碼：9c1d7e2a複製$/);
+    expect(within(banner).getByRole("button", { name: "複製追蹤碼" })).not.toHaveFocus();
+    expect(document.body).not.toHaveTextContent("INTERNAL_ERROR");
+    expect(document.body).not.toHaveTextContent("系統發生錯誤");
+    expect(document.body).not.toHaveTextContent("500");
+    expect(screen.getByLabelText("電子郵件")).toHaveValue("user@example.com");
+    expect(screen.getByLabelText("密碼")).toHaveValue(TYPED);
+  });
+
+  it("[07-01-S74] shows Trace ID and Copy in English", async () => {
+    const user = userEvent.setup();
+    await act(async () => {
+      await i18n.changeLanguage("en");
+    });
+    countSignIns(() => serverError());
+    renderLogin();
+    await screen.findByRole("region", { name: "Sign in" });
+    await user.type(screen.getByLabelText("Email"), "user@example.com");
+    await user.type(screen.getByLabelText("Password"), TYPED);
+
+    await user.click(screen.getByRole("button", { name: "Sign In" }));
+
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent("Trace ID: 9c1d7e2a");
+    expect(within(banner).getByRole("button", { name: "Copy trace ID" })).toHaveTextContent(
+      /^Copy$/,
+    );
+  });
+
+  it("[07-01-S76] pressing 複製 sends no sign-in and keeps focus on it", async () => {
+    const user = userEvent.setup();
+    const signIns = countSignIns(() => serverError());
+    renderLogin();
+    const banner = await submitAndGetBanner(user);
+    const copy = within(banner).getByRole("button", { name: "複製追蹤碼" });
+
+    await user.click(copy);
+
+    expect(signIns.count()).toBe(1);
+    expect(copy).toHaveFocus();
+  });
+
+  it("[07-01-S75] shows no trace id line when the connection fails", async () => {
+    const user = userEvent.setup();
+    countSignIns(() => HttpResponse.error());
+    renderLogin();
+
+    expectNoTraceLine(await submitAndGetBanner(user));
+  });
+
+  it("[07-01-S75] shows no trace id line when the sign-in times out", async () => {
+    const user = userEvent.setup();
+    countSignIns(never);
+    renderLogin();
+    await card();
+    await fillBoth(user);
+    const form = screen.getByRole("button", { name: "登入" }).closest("form");
+    if (form === null) throw new Error("no form");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      act(() => {
+        form.requestSubmit();
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expectNoTraceLine(screen.getByRole("alert"));
+  });
+
+  it.each([
+    ["has no X-Correlation-ID header", {}],
+    ["has a 7-character header", { "X-Correlation-ID": "abc1234" }],
+    ["has a markup header", { "X-Correlation-ID": "<b>9c1d7e2a</b>" }],
+    ["has a 65-character header", { "X-Correlation-ID": "a".repeat(65) }],
+  ])(
+    "[07-01-S75] shows no trace id line when a proxy's HTML page %s",
+    async (_case, headers: Record<string, string>) => {
+      const user = userEvent.setup();
+      countSignIns(
+        () =>
+          new HttpResponse("<html><body>Bad Gateway</body></html>", {
+            status: 502,
+            headers: { "Content-Type": "text/html", ...headers },
+          }),
+      );
+      renderLogin();
+
+      const banner = await submitAndGetBanner(user);
+
+      expectNoTraceLine(banner);
+      expect(document.body).not.toHaveTextContent("Bad Gateway");
+      expect(document.body).not.toHaveTextContent("abc1234");
+    },
+  );
+
+  it("shows the X-Correlation-ID of a proxy's HTML page that carries a valid one", async () => {
+    const user = userEvent.setup();
+    countSignIns(
+      () =>
+        new HttpResponse("<html><body>Bad Gateway</body></html>", {
+          status: 502,
+          headers: {
+            "Content-Type": "text/html",
+            "X-Correlation-ID": "3f2e1d0c-aaaa-4bbb-8ccc-0123456789ab",
+          },
+        }),
+    );
+    renderLogin();
+
+    const banner = await submitAndGetBanner(user);
+
+    expect(banner).toHaveTextContent("追蹤碼：3f2e1d0c-aaaa-4bbb-8ccc-0123456789ab");
+  });
+
+  it("does not attach the trace id to wrong credentials", async () => {
+    const user = userEvent.setup();
+    countSignIns(() => accountErrorResponse("ACCOUNT_INVALID_CREDENTIALS", 401));
+    renderLogin();
+
+    const banner = await submitAndGetBanner(user);
+
+    expect(banner).toHaveTextContent(/^帳號或密碼錯誤，請再試一次$/);
+    expect(screen.queryByText(/追蹤碼/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+
+  it("removes the sentence and the trace id line together when a field is typed in", async () => {
+    const user = userEvent.setup();
+    countSignIns(() => serverError());
+    renderLogin();
+    await submitAndGetBanner(user);
+
+    await user.type(screen.getByLabelText("電子郵件"), "x");
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/追蹤碼/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+
+  it("replaces the trace id when the sign-in fails again", async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    countSignIns(() => {
+      calls += 1;
+      return serverError(calls === 1 ? "9c1d7e2a" : "7b6a5c4d");
+    });
+    renderLogin();
+    await submitAndGetBanner(user);
+
+    await user.click(screen.getByRole("button", { name: "登入" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("追蹤碼：7b6a5c4d");
+    });
+    expect(document.body).not.toHaveTextContent("9c1d7e2a");
+  });
+
+  it("shows the trace id when the Google authorisation URL cannot be fetched", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(GOOGLE_AUTHORIZATION_URL, () =>
+        HttpResponse.json(errorBody({ code: "INTERNAL_ERROR", traceId: "9c1d7e2a" }), {
+          status: 500,
+        }),
+      ),
+    );
+    renderLogin();
+
+    await user.click(
+      await within(await card()).findByRole("button", { name: "使用 Google 帳號繼續登入" }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /^平台暫時沒有回應，請稍後再試。追蹤碼：9c1d7e2a複製$/,
+    );
+  });
+
+  it("shows no trace id line when the authorisation URL is not http(s)", async () => {
+    const user = userEvent.setup();
+    answerGoogleUrl("javascript:alert(1)");
+    renderLogin();
+
+    await user.click(
+      await within(await card()).findByRole("button", { name: "使用 Google 帳號繼續登入" }),
+    );
+
+    expectNoTraceLine(await screen.findByRole("alert"));
+  });
+
+  it("shows the trace id of the session check that sent the page back here", async () => {
+    server.use(
+      http.get(CURRENT_SESSION_URL, () =>
+        HttpResponse.json(errorBody({ code: "DATABASE_UNAVAILABLE", traceId: "9c1d7e2a" }), {
+          status: 503,
+        }),
+      ),
+    );
+    renderLogin();
+
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent(/^平台暫時沒有回應，請稍後再試。追蹤碼：9c1d7e2a複製$/);
+    expect(document.body).not.toHaveTextContent("DATABASE_UNAVAILABLE");
+  });
+
+  it("shows the trace id carried back from the Google callback", async () => {
+    renderLogin({ loginNotice: "unavailable", traceId: "9c1d7e2a" });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /^平台暫時沒有回應，請稍後再試。追蹤碼：9c1d7e2a複製$/,
+    );
+  });
+
+  it.each([
+    ["markup", "<img src=x>"],
+    ["7 characters", "abc1234"],
+    ["a number", 12345678],
+  ])("drops a carried trace id that is %s", async (_label, traceId) => {
+    renderLogin({ loginNotice: "unavailable", traceId });
+
+    const banner = await screen.findByRole("alert");
+    expectNoTraceLine(banner);
+    expect(banner.querySelector("img")).toBeNull();
+    expect(document.querySelector('img[src="x"]')).toBeNull();
+    expect(document.body).not.toHaveTextContent("abc1234");
+  });
+
+  it("does not show a valid trace id carried with the Google sentence", async () => {
+    renderLogin({ loginNotice: "googleRejected", traceId: "9c1d7e2a" });
+
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent(
+      /^無法用這個 Google 帳號登入。需要帳號的話，請聯絡系統管理員邀請你。$/,
+    );
+    expect(document.body).not.toHaveTextContent("9c1d7e2a");
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+});
+
 describe("a locked sign-in", () => {
   const LOCKED_ZH = "登入嘗試次數過多，請 30 分鐘後再試";
   const LOCKED_EN = "Too many sign-in attempts. Try again in 30 minutes.";

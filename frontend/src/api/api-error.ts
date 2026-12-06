@@ -61,6 +61,34 @@ export function isApiError(value: unknown): value is ApiError {
   return value instanceof ApiError;
 }
 
+/** The only shape of trace id the screen shows (error-trace-id design D1; Hard Rule 9). */
+const TRACE_ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/;
+
+/**
+ * True when `value` is a trace id the screen may show: a string of 8 to 64
+ * letters, digits or hyphens and nothing else. Every source of a trace id
+ * (an error, a response header, navigation state, the session cache) passes
+ * through here before it is drawn, because a header can come from a proxy and
+ * navigation state can be edited by the user.
+ */
+export function isTraceId(value: unknown): value is string {
+  return typeof value === "string" && TRACE_ID_PATTERN.test(value);
+}
+
+/**
+ * The trace id of a failed request, or null when there is none to show: the
+ * value is not an ApiError, no response arrived (network, timeout, aborted),
+ * or the id it carries does not pass {@link isTraceId}.
+ *
+ * @param error Any thrown value, such as a query's or a mutation's `error`.
+ */
+export function traceIdOf(error: unknown): string | null {
+  if (!isApiError(error) || !isTraceId(error.traceId)) {
+    return null;
+  }
+  return error.traceId;
+}
+
 /**
  * True only for an error envelope with status 401 (clarification Q4). A 403
  * means "no permission", not "not signed in", and is left to 01-01.

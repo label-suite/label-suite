@@ -848,6 +848,97 @@ describe("送出時平台沒有回應顯示可重試的說明", () => {
   });
 });
 
+describe("註冊送出失敗的追蹤碼 (error-trace-id)", () => {
+  /** Submits good values and returns the banner. */
+  async function submitAndGetBanner(user: User): Promise<HTMLElement> {
+    await formCard();
+    await fillGood(user);
+    await user.click(screen.getByRole("button", { name: "建立帳號" }));
+    return screen.findByRole("alert");
+  }
+
+  it("[07-01-S78] 表單錯誤附上追蹤碼: a 500 shows the trace id under the sentence and keeps the fields", async () => {
+    const user = userEvent.setup();
+    countRegistrations(() =>
+      HttpResponse.json(errorBody({ code: "INTERNAL_ERROR", traceId: "9c1d7e2a" }), {
+        status: 500,
+      }),
+    );
+    renderRegister();
+
+    const banner = await submitAndGetBanner(user);
+
+    expect(banner).toHaveTextContent(/^平台暫時沒有回應，請稍後再試。追蹤碼：9c1d7e2a複製$/);
+    expect(screen.getByLabelText("姓名")).toHaveValue(GOOD.name);
+    expect(screen.getByLabelText("電子郵件")).toHaveValue(GOOD.email);
+  });
+
+  it.each([
+    [
+      "a 503 ACCOUNT_REGISTRATION_QUEUE_UNAVAILABLE",
+      () =>
+        HttpResponse.json(accountErrorBody("ACCOUNT_REGISTRATION_QUEUE_UNAVAILABLE"), {
+          status: 503,
+        }),
+    ],
+    [
+      "an unexpected 422",
+      () => HttpResponse.json(accountErrorBody("CSRF_FAILED"), { status: 422 }),
+    ],
+  ])("shows the trace id with the generic sentence after %s", async (_case, respond) => {
+    const user = userEvent.setup();
+    countRegistrations(respond);
+    renderRegister();
+
+    const banner = await submitAndGetBanner(user);
+
+    expect(banner).toHaveTextContent("追蹤碼：8e3d5f2b-6c4a-4d9e-8f1b-2a3c4d5e6f70");
+  });
+
+  it("[07-01-S75] shows no trace id line when the connection fails", async () => {
+    const user = userEvent.setup();
+    countRegistrations(() => HttpResponse.error());
+    renderRegister();
+
+    const banner = await submitAndGetBanner(user);
+
+    expect(banner).toHaveTextContent(/^平台暫時沒有回應，請稍後再試。$/);
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+
+  it("removes the trace id line with the sentence when a field is typed in", async () => {
+    const user = userEvent.setup();
+    countRegistrations(() =>
+      HttpResponse.json(errorBody({ code: "INTERNAL_ERROR", traceId: "9c1d7e2a" }), {
+        status: 500,
+      }),
+    );
+    renderRegister();
+    await submitAndGetBanner(user);
+
+    await user.type(screen.getByLabelText("姓名"), "x");
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/追蹤碼/)).toBeNull();
+  });
+
+  it("does not attach the trace id to the closed notice of a 409 ACCOUNT_REGISTRATION_UNAVAILABLE", async () => {
+    const user = userEvent.setup();
+    countRegistrations(() =>
+      HttpResponse.json(accountErrorBody("ACCOUNT_REGISTRATION_UNAVAILABLE"), { status: 409 }),
+    );
+    renderRegister();
+    await formCard();
+    await fillGood(user);
+
+    await user.click(screen.getByRole("button", { name: "建立帳號" }));
+
+    await screen.findByRole("heading", { level: 1, name: "目前不開放自行註冊" });
+    expect(screen.queryByText(/追蹤碼/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+});
+
 describe("送出時才發現沒有設定寄信服務就換成說明卡", () => {
   it("讀不到寄信設定而部署沒有寄信服務時送出被拒: swaps in the closed notice and refetches the options", async () => {
     const user = userEvent.setup();

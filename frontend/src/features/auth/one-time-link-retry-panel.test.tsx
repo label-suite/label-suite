@@ -61,4 +61,40 @@ describe("OneTimeLinkRetryPanel", () => {
 
     expect(screen.getByRole("button", { name: "載入中" })).toBeDisabled();
   });
+
+  it("[07-01-S78] passes the trace id to the banner: sentence, trace id line, then 重試", () => {
+    render(
+      <OneTimeLinkRetryPanel
+        sentence="verifyEmail.unavailable"
+        traceId="9c1d7e2a"
+        retrying={false}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/^平台暫時沒有回應，請稍後再試。追蹤碼：9c1d7e2a複製重試$/);
+    expect(alert).toContainElement(screen.getByRole("button", { name: "複製追蹤碼" }));
+  });
+
+  it("[07-01-S75] draws the same DOM as before when the trace id is null", () => {
+    const { container: without } = render(
+      <OneTimeLinkRetryPanel
+        sentence="verifyEmail.unavailable"
+        retrying={false}
+        onRetry={vi.fn()}
+      />,
+    );
+    const { container: withNull } = render(
+      <OneTimeLinkRetryPanel
+        sentence="verifyEmail.unavailable"
+        traceId={null}
+        retrying={false}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(withNull.innerHTML).toBe(without.innerHTML);
+    expect(screen.queryByText(/追蹤碼/)).toBeNull();
+  });
 });

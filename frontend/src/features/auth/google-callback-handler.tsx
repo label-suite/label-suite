@@ -16,7 +16,7 @@ import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-quer
 import { useEffect, useRef } from "react";
 import { useNavigate, useSearchParams, type NavigateFunction } from "react-router-dom";
 
-import { isApiError, isAuthError } from "@/api/api-error";
+import { isApiError, isAuthError, traceIdOf } from "@/api/api-error";
 import { createGoogleLink, createGoogleSession } from "@/api/generated/label-suite";
 import { PROFILE_HREF } from "@/lib/route-paths";
 
@@ -43,8 +43,14 @@ function noticeForCompletionError(error: unknown): LoginNotice | null {
   return "unavailable";
 }
 
-/** The router state the profile page reads for a link that did not finish. */
-function linkFlagFor(error: unknown): { googleLinkFailed: true } | { googleLinkUnavailable: true } {
+/**
+ * The router state the profile page reads for a link that did not finish.
+ * The generic sentence carries the failed request's trace id, and the key is
+ * left out when there is none (error-trace-id design D5).
+ */
+function linkFlagFor(
+  error: unknown,
+): { googleLinkFailed: true } | { googleLinkUnavailable: true; traceId?: string } {
   if (
     isApiError(error) &&
     error.kind === "http" &&
@@ -52,7 +58,10 @@ function linkFlagFor(error: unknown): { googleLinkFailed: true } | { googleLinkU
   ) {
     return { googleLinkFailed: true };
   }
-  return { googleLinkUnavailable: true };
+  const traceId = traceIdOf(error);
+  return traceId === null
+    ? { googleLinkUnavailable: true }
+    : { googleLinkUnavailable: true, traceId };
 }
 
 /** Everything a branch needs to move on. */
@@ -63,9 +72,19 @@ interface Exit {
   queryClient: QueryClient;
 }
 
-/** Back to the sign-in page, with its sentence or none. */
-function backToLogin({ navigate }: Exit, notice: LoginNotice | null): void {
-  navigate(LOGIN_PATH, { replace: true, state: notice === null ? null : noticeState(notice) });
+/**
+ * Back to the sign-in page, with its sentence or none, and the failed
+ * request's trace id when the sentence is the generic one (design D5).
+ */
+function backToLogin(
+  { navigate }: Exit,
+  notice: LoginNotice | null,
+  traceId: string | null = null,
+): void {
+  navigate(LOGIN_PATH, {
+    replace: true,
+    state: notice === null ? null : noticeState(notice, notice === "unavailable" ? traceId : null),
+  });
 }
 
 /** Completes a sign-in, then lets the session decide where to go. */
@@ -73,12 +92,12 @@ async function completeSignIn(exit: Exit, code: string, state: string): Promise<
   try {
     await createGoogleSession({ code, state });
   } catch (error: unknown) {
-    backToLogin(exit, noticeForCompletionError(error));
+    backToLogin(exit, noticeForCompletionError(error), traceIdOf(error));
     return;
   }
   const session = await reloadSessionState(exit.queryClient);
   if (session.kind === "signedOut") {
-    backToLogin(exit, session.notice ?? "unavailable");
+    backToLogin(exit, session.notice ?? "unavailable", session.traceId);
     return;
   }
   exit.navigate(LANDING_PATH, { replace: true });
@@ -98,7 +117,7 @@ async function completeLink(exit: Exit, code: string, state: string): Promise<vo
     if (isAuthError(error)) {
       const session = await reloadSessionState(exit.queryClient);
       if (session.kind === "signedOut") {
-        backToLogin(exit, session.notice);
+        backToLogin(exit, session.notice, session.traceId);
         return;
       }
     }

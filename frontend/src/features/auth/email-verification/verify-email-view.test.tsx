@@ -543,3 +543,58 @@ describe("the browser title", () => {
     });
   });
 });
+
+describe("驗證連結沒有回應時的追蹤碼 (error-trace-id)", () => {
+  /** A 503 error envelope carrying `traceId`. */
+  function traced(traceId: string): () => Response {
+    return () =>
+      HttpResponse.json(errorBody({ code: "DATABASE_UNAVAILABLE", traceId }), { status: 503 });
+  }
+
+  it("[01-02-S66] 註冊驗證 沒有回應附上追蹤碼: sentence, trace id line, then 重試", async () => {
+    answerVerifications(traced("9c1d7e2a"));
+    renderLanding(`${PATH}#token=abc123`);
+
+    const retry = await retryButton();
+    const banner = screen.getByRole("alert");
+    expect(banner).toHaveTextContent(new RegExp(`^${NO_RESPONSE}追蹤碼：9c1d7e2a複製重試$`));
+    expect(banner).toContainElement(retry);
+  });
+
+  it("[07-01-S76] keeps the trace id during the retry and shows the new one with 複製 after it fails again", async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    answerVerifications(traced("9c1d7e2a"), async () => {
+      await gate;
+      return traced("7b6a5c4d")();
+    });
+    renderLanding(`${PATH}#token=abc123`);
+    const retry = await retryButton();
+
+    act(() => {
+      retry.click();
+    });
+
+    const banner = screen.getByRole("alert");
+    expect(banner).toHaveTextContent(`${NO_RESPONSE}追蹤碼：9c1d7e2a`);
+    expect(screen.getByRole("button", { name: "複製追蹤碼" })).toBeEnabled();
+    await act(async () => {
+      release();
+      await gate;
+    });
+    expect(await screen.findByText("7b6a5c4d")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("9c1d7e2a");
+    expect(screen.getByRole("button", { name: "複製追蹤碼" })).toHaveTextContent(/^複製$/);
+  });
+
+  it("[07-01-S75] shows no trace id line when the connection fails", async () => {
+    answerVerifications(() => HttpResponse.error());
+    renderLanding(`${PATH}#token=abc123`);
+
+    await retryButton();
+    expect(screen.getByRole("alert")).toHaveTextContent(new RegExp(`^${NO_RESPONSE}重試$`));
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+});

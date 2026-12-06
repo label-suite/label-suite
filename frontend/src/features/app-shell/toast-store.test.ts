@@ -36,4 +36,21 @@ describe("toast store", () => {
       description: "a@example.com",
     });
   });
+
+  it("[07-01-S81] keeps the failed request's trace id with the notice as given", () => {
+    showToast({
+      variant: "error",
+      message: "這次的變更沒有儲存",
+      description: "平台暫時沒有回應，帳號維持原狀。請稍後再試。",
+      traceId: "9c1d7e2a",
+    });
+
+    expect(getToastSnapshot()).toMatchObject({ variant: "error", traceId: "9c1d7e2a" });
+  });
+
+  it("leaves the trace id key out when the request has none", () => {
+    showToast({ variant: "success", message: "saved" });
+
+    expect(getToastSnapshot()).not.toHaveProperty("traceId");
+  });
 });

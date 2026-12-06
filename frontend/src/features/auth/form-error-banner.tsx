@@ -2,6 +2,7 @@ import { CircleAlert, LoaderCircle, type LucideIcon } from "lucide-react";
 import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 
+import { TraceIdLine } from "@/components/trace-id-line";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
@@ -34,7 +35,12 @@ export interface FormErrorBannerAction {
 export interface FormErrorBannerProps {
   /** The sentence to show; nothing is rendered without one. */
   sentence: FormErrorSentence | null;
-  /** One secondary action inside the banner, below the sentence. */
+  /**
+   * The failed request's trace id, drawn as a line under the sentence and
+   * above the action (error-trace-id design D4); omitted or null draws nothing.
+   */
+  traceId?: string | null;
+  /** One secondary action inside the banner, below the sentence and the trace id line. */
   action?: FormErrorBannerAction;
   /** The prototype's data-testid, where the page's prototype gives one. */
   testId?: string;
@@ -45,10 +51,17 @@ export interface FormErrorBannerProps {
 /**
  * The account pages' error banner (design/system Alert Banner, error): an
  * icon and one sentence from the `auth` namespace, announced when it appears,
- * and at most one secondary action. Never shows the backend's message, the
- * typed Email or any account detail.
+ * the failed request's trace id line when there is one, and at most one
+ * secondary action. Never shows the backend's message, the typed Email or any
+ * account detail.
  */
-export function FormErrorBanner({ sentence, action, testId, ref }: FormErrorBannerProps) {
+export function FormErrorBanner({
+  sentence,
+  traceId = null,
+  action,
+  testId,
+  ref,
+}: FormErrorBannerProps) {
   const { t } = useTranslation("auth");
   if (sentence === null) {
     return null;
@@ -65,6 +78,7 @@ export function FormErrorBanner({ sentence, action, testId, ref }: FormErrorBann
       <CircleAlert aria-hidden="true" />
       <AlertDescription>
         {t(sentence)}
+        {traceId === null ? null : <TraceIdLine traceId={traceId} />}
         {action === undefined ? null : <BannerAction action={action} />}
       </AlertDescription>
     </Alert>

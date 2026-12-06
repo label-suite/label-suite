@@ -2,6 +2,7 @@ import { Check, CircleAlert, Info, LoaderCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { ProfileData } from "@/api/generated/label-suite.schemas";
+import { TraceIdLine } from "@/components/trace-id-line";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
@@ -69,6 +70,7 @@ export function GoogleLinkSection({ profile, notify }: GoogleLinkSectionProps) {
           <CircleAlert aria-hidden="true" />
           <AlertDescription>
             {link.notice === "failed" ? t("google.failed") : t("error.unavailable")}
+            {link.notice === "unavailable" ? <TraceIdLine traceId={link.traceId} /> : null}
           </AlertDescription>
         </Alert>
       )}

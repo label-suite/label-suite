@@ -6,10 +6,10 @@
  * error message is a test-only string: a toast showing it word for word, next
  * to the page's own sentence, proves the code was not re-translated (A8).
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse, type HttpHandler } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ManagedUserData, UserCreateRequest } from "@/api/generated/label-suite.schemas";
 import { server } from "@/test/msw-server";
@@ -27,6 +27,7 @@ import {
   managedUser,
   setupMailBody,
   updatedUserBody,
+  userErrorBody,
   userErrorResponse,
   userPageBody,
 } from "@/test/user-fixtures";
@@ -833,5 +834,78 @@ describe("a refusal for lack of access", () => {
     });
     expect(view.notices).toEqual([]);
     expect(screen.queryByText(/@example\.com/)).toBeNull();
+  });
+});
+
+describe("the trace id in a write's error toast (error-trace-id)", () => {
+  /** An error envelope with `code`, `status` and `traceId`. */
+  function traced(code: string, status: number, message: string, traceId = "9c1d7e2a"): Response {
+    return HttpResponse.json({ ...userErrorBody(code, message), traceId }, { status });
+  }
+
+  it("[07-01-S81] 錯誤提示附上追蹤碼: the last row of the toast, still there after 60 seconds", async () => {
+    const user = userEvent.setup();
+    server.use(http.put(USER_STATUS_URL, () => traced("INTERNAL_ERROR", 500, "x")));
+    renderUserManagement();
+    await screen.findByRole("cell", { name: "Alex Wang" });
+    await user.click(within(rowOf("Alex Wang")).getByRole("button", { name: "停用 Alex Wang" }));
+    await user.click(
+      within(screen.getByRole("alertdialog", { name: "停用帳號" })).getByRole("button", {
+        name: "停用",
+      }),
+    );
+
+    const toast = await toastWith("這次的變更沒有儲存");
+    expect(toast).toHaveTextContent(
+      /^這次的變更沒有儲存平台暫時沒有回應，帳號維持原狀。請稍後再試。追蹤碼：9c1d7e2a複製/,
+    );
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(screen.getByText("這次的變更沒有儲存")).toBeInTheDocument();
+    expect(within(toast).getByRole("button", { name: "複製追蹤碼" })).toBeInTheDocument();
+  });
+
+  it("設定密碼信寄送失敗的提示附上追蹤碼, keeping the dialog and listing no new account", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post(USERS_URL, () => traced("ACCOUNT_SETUP_MAIL_FAILED", 503, "設定密碼信寄送失敗")),
+    );
+    renderUserManagement();
+    const dialog = await openAdd(user);
+    await fill(user, dialog, { name: "Nina Ho", email: "nina@example.com", roleLabel: "平台成員" });
+    await user.click(within(dialog).getByRole("button", { name: "儲存" }));
+
+    const toast = await toastWith("設定密碼信寄送失敗");
+    expect(toast).toHaveTextContent(/追蹤碼：9c1d7e2a複製$/);
+    expect(within(dialog).getByRole("textbox", { name: "電子郵件" })).toHaveValue(
+      "nina@example.com",
+    );
+    expect(screen.queryByRole("cell", { name: "Nina Ho" })).toBeNull();
+  });
+
+  it("使用者管理頁原規格自己的提示不附追蹤碼: a 409 ACCOUNT_UPDATE_CONFLICT", async () => {
+    const user = userEvent.setup();
+    server.use(http.put(USER_STATUS_URL, () => traced("ACCOUNT_UPDATE_CONFLICT", 409, "x")));
+    renderUserManagement();
+    await screen.findByRole("cell", { name: "Alex Wang" });
+    await user.click(within(rowOf("Alex Wang")).getByRole("button", { name: "停用 Alex Wang" }));
+    await user.click(
+      within(screen.getByRole("alertdialog", { name: "停用帳號" })).getByRole("button", {
+        name: "停用",
+      }),
+    );
+
+    const toast = await toastWith("這次的變更沒有儲存");
+    expect(toast).toHaveTextContent(
+      "同一時間有其他變更正在進行。列表已重新整理，請確認後再試一次。",
+    );
+    expect(toast).not.toHaveTextContent("追蹤碼");
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
   });
 });

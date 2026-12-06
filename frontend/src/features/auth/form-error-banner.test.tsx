@@ -8,7 +8,14 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RefreshCw } from "lucide-react";
 import { createRef } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import {
+  accessibleText,
+  liveRegionAround,
+  restoreClipboard,
+  stubClipboardWrite,
+} from "@/test/trace-id-line-helpers";
 
 import { FormErrorBanner } from "./form-error-banner";
 
@@ -90,5 +97,70 @@ describe("FormErrorBanner", () => {
 
     expect(screen.getByRole("alert")).toHaveFocus();
     expect(screen.getByRole("alert")).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("[07-01-S78] puts the trace id line under the sentence and above 重試, inside the one alert", () => {
+    render(
+      <FormErrorBanner
+        sentence="register.error.unavailable"
+        traceId="9c1d7e2a"
+        action={{ label: "重試", icon: RefreshCw, busy: false, onClick: vi.fn() }}
+      />,
+    );
+
+    const alert = screen.getByRole("alert");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(alert).toHaveTextContent(/^平台暫時沒有回應，請稍後再試。追蹤碼：9c1d7e2a複製重試$/);
+    const copy = screen.getByRole("button", { name: "複製追蹤碼" });
+    const retry = screen.getByRole("button", { name: "重試" });
+    expect(alert).toContainElement(copy);
+    expect(copy.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("[07-01-S75] draws the same DOM as before when the trace id is null", () => {
+    const { container: without } = render(
+      <FormErrorBanner
+        sentence="register.error.unavailable"
+        action={{ label: "重試", icon: RefreshCw, busy: false, onClick: vi.fn() }}
+      />,
+    );
+    const { container: withNull } = render(
+      <FormErrorBanner
+        sentence="register.error.unavailable"
+        traceId={null}
+        action={{ label: "重試", icon: RefreshCw, busy: false, onClick: vi.fn() }}
+      />,
+    );
+
+    expect(withNull.innerHTML).toBe(without.innerHTML);
+    expect(screen.queryByText(/追蹤碼/)).toBeNull();
+  });
+});
+
+describe("FormErrorBanner with a trace id: the copy announcement (07-01-S82)", () => {
+  afterEach(() => {
+    restoreClipboard();
+  });
+
+  it("announces 已複製 outside the alert and leaves the alert's accessible text unchanged", async () => {
+    const user = userEvent.setup();
+    render(
+      <FormErrorBanner
+        sentence="register.error.unavailable"
+        traceId="9c1d7e2a"
+        action={{ label: "重試", icon: RefreshCw, busy: false, onClick: vi.fn() }}
+      />,
+    );
+    stubClipboardWrite();
+    const alert = screen.getByRole("alert");
+    const before = accessibleText(alert);
+
+    await user.click(screen.getByRole("button", { name: "複製追蹤碼" }));
+
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent(/^已複製$/);
+    expect(alert).not.toContainElement(status);
+    expect(liveRegionAround(status)).toBeNull();
+    expect(accessibleText(alert)).toBe(before);
   });
 });

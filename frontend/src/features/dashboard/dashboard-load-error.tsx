@@ -22,8 +22,12 @@ export interface DashboardLoadErrorProps {
  * The layout area when the task roles failed to load (spec 02-01 §這一頁顯示
  * 哪一種版面 13–15; the page-only `.dashboard-error-state`): an alert with an
  * icon, the fixed title and description, and Retry. It never shows the
- * server's message, code or traceId. Retry is not marked busy: the page swaps
- * this panel for the skeleton, so there is nothing left to press twice.
+ * server's message or code. The task-role source does not send a real request
+ * yet, so there is no trace id and no trace id line here (error-trace-id design
+ * D8). Once a real data source is wired in, its failed branch calls
+ * `traceIdOf(query.error)`, and this component takes a `traceId` and draws
+ * `TraceIdLine` under the description. Retry is not marked busy: the page
+ * swaps this panel for the skeleton, so there is nothing left to press twice.
  */
 export function DashboardLoadError({ onRetry, focusOnMount = false }: DashboardLoadErrorProps) {
   const { t } = useTranslation("dashboard");

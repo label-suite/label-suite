@@ -3,7 +3,7 @@
  * (login-auth-guard design D7, ui-design §畫面狀態). The text always comes from
  * the `auth` namespace by this value, never from the backend's `message`.
  */
-import { isApiError } from "@/api/api-error";
+import { isApiError, isTraceId } from "@/api/api-error";
 
 /** Which sentence the banner shows; each maps to `login.error.<notice>`. */
 export const loginNoticeValues = [
@@ -21,6 +21,19 @@ export type LoginNotice = (typeof loginNoticeValues)[number];
 export interface LoginNoticeState {
   /** The sentence to show once. */
   loginNotice: LoginNotice;
+  /**
+   * The failed request's trace id, written only for the generic sentence
+   * and only when there is one (error-trace-id design D5).
+   */
+  traceId?: string;
+}
+
+/** A sentence for the banner together with the failed request's trace id, if any. */
+export interface CarriedLoginNotice {
+  /** The sentence to show. */
+  notice: LoginNotice;
+  /** The trace id drawn under it, or null when there is none to show. */
+  traceId: string | null;
 }
 
 /** The `auth` key of a notice's sentence. */
@@ -28,21 +41,33 @@ export function noticeKey(notice: LoginNotice): `login.error.${LoginNotice}` {
   return `login.error.${notice}`;
 }
 
-/** Builds the navigation state for `notice`. */
-export function noticeState(notice: LoginNotice): LoginNoticeState {
-  return { loginNotice: notice };
+/**
+ * Builds the navigation state for `notice`; the trace id key is left out
+ * when there is none.
+ */
+export function noticeState(notice: LoginNotice, traceId: string | null = null): LoginNoticeState {
+  return traceId === null ? { loginNotice: notice } : { loginNotice: notice, traceId };
 }
 
 /**
  * Reads a notice from a navigation state. The state is whatever the history
- * entry holds, so anything but a known value is ignored (Hard Rule 9).
+ * entry holds, so anything but a known value is ignored (Hard Rule 9). A
+ * trace id is read only with the generic sentence, because the state can be
+ * edited to pair another sentence with one, and only when it passes
+ * `isTraceId` (error-trace-id design D5).
  */
-export function readNoticeState(state: unknown): LoginNotice | null {
+export function readNoticeState(state: unknown): CarriedLoginNotice | null {
   if (typeof state !== "object" || state === null || !("loginNotice" in state)) {
     return null;
   }
   const value = state.loginNotice;
-  return loginNoticeValues.find((notice) => notice === value) ?? null;
+  const notice = loginNoticeValues.find((known) => known === value);
+  if (notice === undefined) {
+    return null;
+  }
+  const carried: unknown = "traceId" in state ? state.traceId : null;
+  const traceId = notice === "unavailable" && isTraceId(carried) ? carried : null;
+  return { notice, traceId };
 }
 
 /** True when the request never got a usable answer: offline, timed out, a non-envelope or a 5xx. */

@@ -11,16 +11,32 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { isTraceId } from "@/api/api-error";
 import { isRecord } from "@/lib/type-guards";
 
 /** Which sentence the top of the section shows. */
 export type GoogleLinkNotice = "failed" | "unavailable";
 
-/** Reads the callback page's flag out of a router state. */
-export function readGoogleLinkNotice(state: unknown): GoogleLinkNotice | null {
+/** A sentence and, for the generic one, the failed request's trace id. */
+export interface CarriedGoogleLinkNotice {
+  /** The sentence. */
+  notice: GoogleLinkNotice;
+  /** The trace id drawn under it, or null when there is none to show. */
+  traceId: string | null;
+}
+
+/**
+ * Reads the callback page's flag out of a router state. A trace id is read
+ * only with the generic sentence, because the state can be edited to pair
+ * another sentence with one, and only when it passes `isTraceId`
+ * (error-trace-id design D5).
+ */
+export function readGoogleLinkNotice(state: unknown): CarriedGoogleLinkNotice | null {
   if (!isRecord(state)) return null;
-  if (state.googleLinkFailed === true) return "failed";
-  if (state.googleLinkUnavailable === true) return "unavailable";
+  if (state.googleLinkFailed === true) return { notice: "failed", traceId: null };
+  if (state.googleLinkUnavailable === true) {
+    return { notice: "unavailable", traceId: isTraceId(state.traceId) ? state.traceId : null };
+  }
   return null;
 }
 
@@ -28,8 +44,10 @@ export function readGoogleLinkNotice(state: unknown): GoogleLinkNotice | null {
 export interface GoogleLinkNoticeState {
   /** The sentence on show, or null. */
   notice: GoogleLinkNotice | null;
-  /** Shows a sentence, or folds it away with null. */
-  setNotice: (notice: GoogleLinkNotice | null) => void;
+  /** The trace id under the generic sentence, or null. */
+  traceId: string | null;
+  /** Shows a sentence with its trace id, or folds both away with null. */
+  setNotice: (notice: CarriedGoogleLinkNotice | null) => void;
 }
 
 /** Keeps the sentence the page arrived with, and lets a start failure set it. */
@@ -37,7 +55,7 @@ export function useGoogleLinkNotice(): GoogleLinkNoticeState {
   const location = useLocation();
   const navigate = useNavigate();
   const arriving = readGoogleLinkNotice(location.state);
-  const [kept, setKept] = useState<{ key: string; notice: GoogleLinkNotice | null }>({
+  const [kept, setKept] = useState<{ key: string; notice: CarriedGoogleLinkNotice | null }>({
     key: "",
     notice: null,
   });
@@ -60,7 +78,8 @@ export function useGoogleLinkNotice(): GoogleLinkNoticeState {
   }, [arriving, kept, location, navigate]);
 
   return {
-    notice: kept.notice,
+    notice: kept.notice?.notice ?? null,
+    traceId: kept.notice?.traceId ?? null,
     setNotice: (notice) => {
       setKept((current) => ({ ...current, notice }));
     },

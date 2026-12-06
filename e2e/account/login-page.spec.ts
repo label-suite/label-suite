@@ -19,6 +19,7 @@ import type { Locator, Page, Request } from "@playwright/test";
 
 import { createAccount } from "../shared/accounts.ts";
 import {
+  STUB_TRACE_ID,
   countOf,
   fulfillError,
   gate,
@@ -27,6 +28,7 @@ import {
   stubAuthOptions,
 } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
+import { expectSentenceWithTraceId } from "../shared/trace-id.ts";
 
 const LOGIN_PATH = "/account/login";
 const LANDING_PATH = "/dashboard/dashboard";
@@ -343,7 +345,13 @@ test.describe("sign-in failures", () => {
     await f.email.fill("someone@example.com");
     await f.secret.fill("anything-1");
     await f.submit.click();
-    await expect(page.getByRole("alert")).toHaveText("平台暫時沒有回應，請稍後再試。");
+    // The envelope carries a trace id, so the line sits under the same sentence (07-01-S78).
+    await expectSentenceWithTraceId(
+      page.getByRole("alert"),
+      "平台暫時沒有回應，請稍後再試。",
+      STUB_TRACE_ID,
+    );
+    await expect(page.getByText("INTERNAL_ERROR")).toHaveCount(0);
     await expect(page.getByText("帳號或密碼錯誤，請再試一次")).toHaveCount(0);
   });
 });

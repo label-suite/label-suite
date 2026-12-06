@@ -18,8 +18,9 @@
 import type { Page, Request } from "@playwright/test";
 
 import { ageSessions, createAccount, setActive, type TestAccount } from "../shared/accounts.ts";
-import { fulfillError, gate } from "../shared/api-stubs.ts";
+import { STUB_TRACE_ID, fulfillError, gate } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
+import { expectSentenceWithTraceId, expectSentenceWithoutTraceId } from "../shared/trace-id.ts";
 
 const LOGIN_PATH = "/account/login";
 const LANDING_PATH = "/dashboard/dashboard";
@@ -155,14 +156,22 @@ test.describe("a failing session check counts as signed out", () => {
     await page.route(`**${CURRENT}`, (route) => fulfillError(route, 503, "DATABASE_UNAVAILABLE"));
     await page.goto(LANDING_PATH);
     await expect(page).toHaveURL(pathIs(LOGIN_PATH));
-    await expect(page.getByRole("alert")).toHaveText("平台暫時沒有回應，請稍後再試。");
+    // The trace id travels with the sentence to the sign-in page (error-trace-display
+    // 「檢查登入狀態失敗後被帶回登入頁」).
+    await expectSentenceWithTraceId(
+      page.getByRole("alert"),
+      "平台暫時沒有回應，請稍後再試。",
+      STUB_TRACE_ID,
+    );
+    await expect(page.getByText("DATABASE_UNAVAILABLE")).toHaveCount(0);
   });
 
   test("守門查詢連不上", async ({ page }) => {
     await page.route(`**${CURRENT}`, (route) => route.abort("connectionrefused"));
     await page.goto("/");
     await expect(page).toHaveURL(pathIs(LOGIN_PATH));
-    await expect(page.getByRole("alert")).toHaveText("平台暫時沒有回應，請稍後再試。");
+    // No response, no trace id: only the sentence (error-trace-display 「帶過去的說明沒有追蹤碼」).
+    await expectSentenceWithoutTraceId(page.getByRole("alert"), "平台暫時沒有回應，請稍後再試。");
   });
 });
 

@@ -1,7 +1,8 @@
 /**
  * The error panel of the layout area (spec dashboard Scenario「讀取失敗顯示錯誤與
  * 重試」「骨架與錯誤畫面不帶任何資料」, component part; ui-design.md §元件樹,
- * §互動與鍵盤; design D9).
+ * §互動與鍵盤; design D9). The task-role source sends no real request yet, so
+ * 「讀取失敗顯示錯誤與重試」 has no trace id line (error-trace-id design D8).
  */
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -52,7 +53,7 @@ describe("DashboardLoadError", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it("shows only its fixed copy: no error code, trace id or server message", () => {
+  it("讀取失敗顯示錯誤與重試: only the fixed copy, no error code, no server message and no trace id line yet", () => {
     const { container } = render(<DashboardLoadError onRetry={vi.fn()} />);
 
     expect(container).toHaveTextContent(new RegExp(`^${TITLE}${DESCRIPTION}重試$`));

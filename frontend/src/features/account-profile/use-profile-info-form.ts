@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type SubmitEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isApiError } from "@/api/api-error";
+import { isApiError, traceIdOf } from "@/api/api-error";
 import {
   getGetCurrentSessionQueryKey,
   updateCurrentProfile,
@@ -33,6 +33,8 @@ export interface ProfileInfoForm {
   serverErrors: { name?: string; contact?: string };
   /** The platform did not answer the last save. */
   unavailable: boolean;
+  /** The failed save's trace id under that sentence, or null. */
+  traceId: string | null;
   /** A save is under way. */
   submitting: boolean;
   /** The name field, for focus. */
@@ -151,7 +153,8 @@ export function useProfileInfoForm(
   const draft = useAvatarDraft();
   const fields = useProfileFields(profile);
   const { name, contact } = fields;
-  const [unavailable, setUnavailable] = useState(false);
+  // The sentence and its trace id live in one value, so one never outlives the other.
+  const [failure, setFailure] = useState<{ traceId: string | null } | null>(null);
   const sending = useRef<AbortController | null>(null);
   const mutation = useMutation({
     mutationFn: saveProfile,
@@ -177,7 +180,7 @@ export function useProfileInfoForm(
     if (!fields.validate()) return;
     const operation = new AbortController();
     sending.current = operation;
-    setUnavailable(false);
+    setFailure(null);
     mutation.mutate(
       {
         owner: account.id,
@@ -204,7 +207,7 @@ export function useProfileInfoForm(
           if (shouldRecheckProfileSession(error)) {
             void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
           }
-          setUnavailable(true);
+          setFailure({ traceId: traceIdOf(error) });
         },
         onSettled: () => {
           sending.current = null;
@@ -216,7 +219,8 @@ export function useProfileInfoForm(
   return {
     ...draft,
     ...fields,
-    unavailable,
+    unavailable: failure !== null,
+    traceId: failure?.traceId ?? null,
     submitting: mutation.isPending,
     submit,
   };

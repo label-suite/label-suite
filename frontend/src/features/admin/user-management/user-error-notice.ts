@@ -14,8 +14,13 @@
  *   backend message is the line: Seeder protected, last admin;
  * - page-state sentences only: write conflict (ER-13, ER-14), any other or
  *   network failure (ER-13, ER-15), account gone (ER-16, ER-17).
+ *
+ * Only two notices carry the failed request's trace id (error-trace-id design
+ * D7): any other failure, which is the generic one, and the mail failure,
+ * which the approved scope names. The key is left out everywhere else and
+ * whenever there is no trace id.
  */
-import { isApiError } from "@/api/api-error";
+import { isApiError, traceIdOf, type ApiError } from "@/api/api-error";
 
 import type { AdminNotice } from "../notice";
 
@@ -43,13 +48,20 @@ function error(message: string, description?: string): AdminNotice {
     : { variant: "error", message, description };
 }
 
+/** Adds `traceId` to `notice` only when there is one. */
+function withTrace(notice: AdminNotice, traceId: string | null): AdminNotice {
+  return traceId === null ? notice : { ...notice, traceId };
+}
+
 function keep(notice: AdminNotice, refreshList = false): ErrorReaction {
   return { notice, refreshList, keepForm: true, accessLost: false };
 }
 
-/** The page-state toast for any failure the page cannot describe more closely. */
-function unexpected(t: Translate): ErrorReaction {
-  return keep(error(t("errors.notSaved"), t("errors.unexpectedDetail")));
+/** The page-state toast for any failure the page cannot describe more closely, with its trace id. */
+function unexpected(t: Translate, value: unknown): ErrorReaction {
+  return keep(
+    withTrace(error(t("errors.notSaved"), t("errors.unexpectedDetail")), traceIdOf(value)),
+  );
 }
 
 /** The two codes whose title depends on whether a disable or an edit was refused. */
@@ -63,24 +75,28 @@ function protectionTitle(code: string, operation: UserOperation, t: Translate): 
 
 /** The reactions keyed by the error envelope's code. */
 function reactToCode(
+  value: ApiError,
   code: string,
-  message: string,
   operation: UserOperation,
   t: Translate,
   email: string,
 ): ErrorReaction | null {
+  const { message } = value;
   switch (code) {
     case "ACCOUNT_USER_EMAIL_EXISTS":
       return keep(error(message, email));
     case "ACCOUNT_SETUP_MAIL_FAILED":
       return keep(
-        error(
-          message,
-          t(
-            operation === "create"
-              ? "errors.createMailFailedDetail"
-              : "errors.resendMailFailedDetail",
+        withTrace(
+          error(
+            message,
+            t(
+              operation === "create"
+                ? "errors.createMailFailedDetail"
+                : "errors.resendMailFailedDetail",
+            ),
           ),
+          traceIdOf(value),
         ),
       );
     case "ACCOUNT_SETUP_NOT_PENDING":
@@ -101,7 +117,7 @@ function reactToCode(
     case "VALIDATION_FAILED":
       return operation === "create" || operation === "edit"
         ? keep(error(t("form.invalid")))
-        : unexpected(t);
+        : unexpected(t, value);
     default:
       return null;
   }
@@ -122,7 +138,7 @@ export function reactToError(
   email = "",
 ): ErrorReaction {
   if (!isApiError(value)) {
-    return unexpected(t);
+    return unexpected(t, value);
   }
   if (value.kind === "aborted") {
     return { notice: null, refreshList: false, keepForm: true, accessLost: false };
@@ -132,7 +148,7 @@ export function reactToError(
     return { notice: null, refreshList: false, keepForm: false, accessLost: true };
   }
   if (value.kind !== "http" || value.code === null) {
-    return unexpected(t);
+    return unexpected(t, value);
   }
-  return reactToCode(value.code, value.message, operation, t, email) ?? unexpected(t);
+  return reactToCode(value, value.code, operation, t, email) ?? unexpected(t, value);
 }

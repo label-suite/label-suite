@@ -144,7 +144,7 @@ function UserListArea({ list, control, actions, handlers }: UserListAreaProps) {
     );
   }
   if (list.status === "error") {
-    return <UserListLoadError onRetry={list.retry} />;
+    return <UserListLoadError traceId={list.traceId} onRetry={list.retry} />;
   }
   if (list.users.length === 0) {
     return (

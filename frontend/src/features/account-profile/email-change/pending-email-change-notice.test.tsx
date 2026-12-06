@@ -22,6 +22,7 @@ import {
   SPEC_PROFILE,
   pendingChangeBody,
   profileBody,
+  profileErrorBody,
   profileErrorResponse,
   profileWithPending,
 } from "@/test/profile-fixtures";
@@ -312,5 +313,52 @@ describe("沒有設定寄信服務時", () => {
     });
     expect(screen.getByText(PENDING_SENTENCE)).toBeInTheDocument();
     expect(screen.getByText(NO_MAIL_HINT)).toBeInTheDocument();
+  });
+});
+
+describe("重新寄送失敗的追蹤碼 (error-trace-id)", () => {
+  it("[07-01-S80] 通用說明附上追蹤碼; the button describes the sentence only", async () => {
+    answerResends(() =>
+      HttpResponse.json(
+        { ...profileErrorBody("ACCOUNT_EMAIL_CHANGE_QUEUE_UNAVAILABLE"), traceId: "9c1d7e2a" },
+        { status: 503 },
+      ),
+    );
+    const user = userEvent.setup();
+    renderSection(profileWithPending({ email: "new@example.com", resendAvailableInSeconds: 0 }));
+
+    await user.click(resendButton());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      new RegExp(`^${UNAVAILABLE}追蹤碼：9c1d7e2a複製$`),
+    );
+    expect(resendButton()).toHaveAccessibleDescription(UNAVAILABLE);
+  });
+
+  it("太頻繁不附追蹤碼", async () => {
+    answerResends(() =>
+      HttpResponse.json(
+        { ...profileErrorBody("ACCOUNT_EMAIL_CHANGE_LIMITED"), traceId: "9c1d7e2a" },
+        { status: 429 },
+      ),
+    );
+    const user = userEvent.setup();
+    renderSection(profileWithPending({ email: "new@example.com", resendAvailableInSeconds: 0 }));
+
+    await user.click(resendButton());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(new RegExp(`^${TOO_MANY}$`));
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+
+  it("[07-01-S75] 斷線不附追蹤碼", async () => {
+    answerResends(() => HttpResponse.error());
+    const user = userEvent.setup();
+    renderSection(profileWithPending({ email: "new@example.com", resendAvailableInSeconds: 0 }));
+
+    await user.click(resendButton());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(new RegExp(`^${UNAVAILABLE}$`));
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
   });
 });

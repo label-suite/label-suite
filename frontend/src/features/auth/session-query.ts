@@ -14,7 +14,7 @@
  */
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 
-import { isApiError } from "@/api/api-error";
+import { isApiError, traceIdOf } from "@/api/api-error";
 import { getCurrentSession, getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
 import { SessionUserDataRole, type SessionUserData } from "@/api/generated/label-suite.schemas";
 
@@ -33,6 +33,11 @@ export type SessionState =
       kind: "signedOut";
       /** The sentence the sign-in page shows, or null for a clean page. */
       notice: LoginNotice | null;
+      /**
+       * The failed check's trace id, kept only with the generic sentence
+       * (error-trace-id design D5); null otherwise.
+       */
+      traceId: string | null;
     };
 
 /** The cache key, shared with the generated client. */
@@ -56,14 +61,19 @@ async function fetchSessionState(signal: AbortSignal): Promise<SessionState> {
     // The body is not validated at runtime, so the generated type cannot vouch for the role.
     const role: unknown = user.role;
     if (!isSystemRole(role)) {
-      return { kind: "signedOut", notice: null };
+      return { kind: "signedOut", notice: null, traceId: null };
     }
     return { kind: "signedIn", user };
   } catch (error: unknown) {
     if (isApiError(error) && error.kind === "aborted") {
       throw error;
     }
-    return { kind: "signedOut", notice: noticeForSessionError(error) };
+    const notice = noticeForSessionError(error);
+    return {
+      kind: "signedOut",
+      notice,
+      traceId: notice === "unavailable" ? traceIdOf(error) : null,
+    };
   }
 }
 
@@ -127,7 +137,7 @@ export async function reloadSessionState(queryClient: QueryClient): Promise<Sess
 export function clearSessionNotice(queryClient: QueryClient): void {
   const current = queryClient.getQueryData<SessionState>(sessionQueryKey);
   if (current?.kind === "signedOut" && current.notice !== null) {
-    const cleared: SessionState = { kind: "signedOut", notice: null };
+    const cleared: SessionState = { kind: "signedOut", notice: null, traceId: null };
     queryClient.setQueryData(sessionQueryKey, cleared);
   }
 }
@@ -139,7 +149,7 @@ export function clearSessionNotice(queryClient: QueryClient): void {
  */
 export function markSignedOut(queryClient: QueryClient): void {
   removeQueriesOtherThanSession(queryClient);
-  const signedOut: SessionState = { kind: "signedOut", notice: null };
+  const signedOut: SessionState = { kind: "signedOut", notice: null, traceId: null };
   queryClient.setQueryData(sessionQueryKey, signedOut);
 }
 

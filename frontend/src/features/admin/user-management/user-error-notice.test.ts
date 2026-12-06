@@ -16,8 +16,11 @@ import { reactToError, type Translate, type UserOperation } from "./user-error-n
 const fixed = i18n.getFixedT("zh-TW", "admin");
 const t: Translate = (key, values) => fixed(key, { ...values });
 
+const TRACE_ID = "9c1d7e2a";
+
+/** An http error envelope; every one carries a valid trace id, so only the branches that keep it show it. */
 function httpError(status: number, code: string, message = `test message for ${code}`): ApiError {
-  return new ApiError({ kind: "http", status, code, message });
+  return new ApiError({ kind: "http", status, code, message, traceId: TRACE_ID });
 }
 
 describe("reactToError: the backend message is the title", () => {
@@ -53,6 +56,7 @@ describe("reactToError: the backend message is the title", () => {
         variant: "error",
         message: "寄不出去 X",
         description: line,
+        traceId: TRACE_ID,
       });
       expect(reaction.refreshList).toBe(false);
     },
@@ -109,17 +113,18 @@ describe("reactToError: page-state sentences for the site-wide codes", () => {
     expect(reaction.refreshList).toBe(true);
   });
 
-  it.each<[string, unknown]>([
-    ["a 500", httpError(500, "INTERNAL_ERROR", "全站錯誤句 Z")],
-    ["a network failure", new ApiError({ kind: "network", message: "Network request failed" })],
-    ["a CSRF refusal", httpError(403, "CSRF_FAILED")],
-  ])("shows ER-13 and ER-15 for %s", (_label, error) => {
+  it.each<[string, unknown, Record<string, string>]>([
+    ["a 500", httpError(500, "INTERNAL_ERROR", "全站錯誤句 Z"), { traceId: TRACE_ID }],
+    ["a network failure", new ApiError({ kind: "network", message: "Network request failed" }), {}],
+    ["a CSRF refusal", httpError(403, "CSRF_FAILED"), { traceId: TRACE_ID }],
+  ])("shows ER-13 and ER-15 for %s", (_label, error, trace) => {
     const reaction = reactToError(error, "edit", t);
 
     expect(reaction.notice).toEqual({
       variant: "error",
       message: "這次的變更沒有儲存",
       description: "平台暫時沒有回應，帳號維持原狀。請稍後再試。",
+      ...trace,
     });
     expect(reaction.keepForm).toBe(true);
   });
@@ -160,5 +165,46 @@ describe("reactToError: no toast", () => {
 
     expect(reaction.notice).toBeNull();
     expect(reaction.accessLost).toBe(false);
+  });
+});
+
+describe("reactToError: which notices carry the trace id (error-trace-id design D7)", () => {
+  it.each<[string, ApiError, UserOperation]>([
+    ["ACCOUNT_USER_EMAIL_EXISTS", httpError(409, "ACCOUNT_USER_EMAIL_EXISTS"), "create"],
+    ["ACCOUNT_SEEDER_PROTECTED", httpError(409, "ACCOUNT_SEEDER_PROTECTED"), "disable"],
+    ["ACCOUNT_LAST_ADMIN", httpError(409, "ACCOUNT_LAST_ADMIN"), "edit"],
+    ["ACCOUNT_UPDATE_CONFLICT", httpError(409, "ACCOUNT_UPDATE_CONFLICT"), "disable"],
+    ["NOT_FOUND", httpError(404, "NOT_FOUND"), "edit"],
+    ["ACCOUNT_SETUP_NOT_PENDING", httpError(409, "ACCOUNT_SETUP_NOT_PENDING"), "resend"],
+    ["VALIDATION_FAILED on create", httpError(422, "VALIDATION_FAILED"), "create"],
+    ["VALIDATION_FAILED on edit", httpError(422, "VALIDATION_FAILED"), "edit"],
+  ])("leaves the trace id out for %s", (_label, error, operation) => {
+    const reaction = reactToError(error, operation, t);
+
+    expect(reaction.notice).not.toBeNull();
+    expect(reaction.notice).not.toHaveProperty("traceId");
+  });
+
+  it.each<[string, ApiError, UserOperation]>([
+    ["VALIDATION_FAILED on disable", httpError(422, "VALIDATION_FAILED"), "disable"],
+    ["VALIDATION_FAILED on enable", httpError(422, "VALIDATION_FAILED"), "enable"],
+    ["VALIDATION_FAILED on resend", httpError(422, "VALIDATION_FAILED"), "resend"],
+    ["an unknown code", httpError(409, "SOMETHING_NEW"), "edit"],
+    ["a 500", httpError(500, "INTERNAL_ERROR"), "disable"],
+    ["ACCOUNT_SETUP_MAIL_FAILED on create", httpError(503, "ACCOUNT_SETUP_MAIL_FAILED"), "create"],
+    ["ACCOUNT_SETUP_MAIL_FAILED on resend", httpError(503, "ACCOUNT_SETUP_MAIL_FAILED"), "resend"],
+  ])("carries the trace id for %s", (_label, error, operation) => {
+    expect(reactToError(error, operation, t).notice).toMatchObject({ traceId: TRACE_ID });
+  });
+
+  it.each<[string, unknown]>([
+    ["a value that is not an ApiError", new Error("boom")],
+    ["a network failure", new ApiError({ kind: "network", message: "Network request failed" })],
+    ["a timeout", new ApiError({ kind: "timeout", message: "Request timed out" })],
+  ])("has no trace id for %s", (_label, error) => {
+    const reaction = reactToError(error, "disable", t);
+
+    expect(reaction.notice).not.toBeNull();
+    expect(reaction.notice).not.toHaveProperty("traceId");
   });
 });

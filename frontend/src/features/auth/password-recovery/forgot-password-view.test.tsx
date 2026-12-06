@@ -403,7 +403,8 @@ describe("送出後平台沒有回應", () => {
     expect(emailField()).toHaveValue(MEMBER_EMAIL);
     expect(emailField()).toBeEnabled();
     expect(sendButton()).toBeEnabled();
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    // The trace id line has its own status region, so the success panel is found by its sentence.
+    expect(screen.queryByText(SENT)).not.toBeInTheDocument();
   }
 
   it("申請頁平台沒有回應時保留 Email: a 503 shows our sentence, not the backend's, and focuses it", async () => {
@@ -475,6 +476,103 @@ describe("送出後平台沒有回應", () => {
 
     expect(await screen.findByRole("status")).toHaveTextContent(SENT);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("申請頁通用錯誤的追蹤碼 (error-trace-id)", () => {
+  /** The spec's 500 envelope for POST /api/v1/password-reset-requests. */
+  function serverError(traceId: string): Response {
+    return HttpResponse.json(
+      {
+        success: false,
+        code: "INTERNAL_ERROR",
+        message: "系統發生錯誤",
+        data: null,
+        timestamp: "2026-12-06T08:00:00.000Z",
+        traceId,
+        errors: null,
+      },
+      { status: 500 },
+    );
+  }
+
+  it("[07-01-S74] 通用錯誤附上追蹤碼: shows 追蹤碼：9c1d7e2a under the sentence and nothing internal", async () => {
+    const user = userEvent.setup();
+    answerRequests(() => serverError("9c1d7e2a"));
+    renderPage();
+
+    await send(user, MEMBER_EMAIL);
+
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent(new RegExp(`^${NO_RESPONSE}追蹤碼：9c1d7e2a複製$`));
+    expect(within(banner).getByRole("button", { name: "複製追蹤碼" })).toHaveTextContent(/^複製$/);
+    const text = document.body.textContent;
+    for (const internal of [
+      "INTERNAL_ERROR",
+      "系統發生錯誤",
+      "500",
+      "2026-12-06T08:00:00.000Z",
+      "/api/v1/password-reset-requests",
+    ]) {
+      expect(text).not.toContain(internal);
+    }
+  });
+
+  it("非外層回應以回應標頭的追蹤碼為準: a 502 HTML page shows its X-Correlation-ID", async () => {
+    const user = userEvent.setup();
+    answerRequests(
+      () =>
+        new HttpResponse("<html><body>CANARY-proxy-page</body></html>", {
+          status: 502,
+          headers: {
+            "Content-Type": "text/html",
+            "X-Correlation-ID": "3f2e1d0c-aaaa-4bbb-8ccc-0123456789ab",
+          },
+        }),
+    );
+    renderPage();
+
+    await send(user, MEMBER_EMAIL);
+
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent(
+      new RegExp(`^${NO_RESPONSE}追蹤碼：3f2e1d0c-aaaa-4bbb-8ccc-0123456789ab複製$`),
+    );
+    expect(document.body).not.toHaveTextContent("CANARY-proxy-page");
+  });
+
+  it("再次失敗換成新的追蹤碼: sending again shows only the new trace id", async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    answerRequests(() => {
+      calls += 1;
+      return calls === 1
+        ? serverError("9c1d7e2a")
+        : HttpResponse.json(errorBody({ code: "DATABASE_UNAVAILABLE", traceId: "7b6a5c4d" }), {
+            status: 503,
+          });
+    });
+    renderPage();
+    await send(user, MEMBER_EMAIL);
+    await screen.findByText("9c1d7e2a");
+
+    await user.click(sendButton());
+
+    expect(await screen.findByText("7b6a5c4d")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("追蹤碼：7b6a5c4d");
+    expect(document.body).not.toHaveTextContent("9c1d7e2a");
+  });
+
+  it("[07-01-S75] shows no trace id line when the connection fails", async () => {
+    const user = userEvent.setup();
+    answerRequests(() => HttpResponse.error());
+    renderPage();
+
+    await send(user, MEMBER_EMAIL);
+
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent(new RegExp(`^${NO_RESPONSE}$`));
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
   });
 });
 

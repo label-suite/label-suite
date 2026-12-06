@@ -20,6 +20,7 @@ import {
   SAMPLE_ROWS,
   USERS_URL,
   managedUser,
+  userErrorBody,
   userErrorResponse,
   userPageBody,
   usersHandler,
@@ -481,5 +482,42 @@ describe("loading and failure", () => {
     const requests = listQueries.length;
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(listQueries.length).toBe(requests);
+  });
+});
+
+describe("the list's trace id (error-trace-id)", () => {
+  it("[07-01-S79] 區塊載入失敗附上追蹤碼: a 503 shows the trace id, and 重試 reads the list again", async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    server.use(
+      http.get(USERS_URL, () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json(
+              { ...userErrorBody("DATABASE_UNAVAILABLE", "x"), traceId: "9c1d7e2a" },
+              { status: 503 },
+            )
+          : HttpResponse.json(userPageBody(SAMPLE_ROWS));
+      }),
+    );
+    renderUserManagement();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/^平台暫時沒有回應，請稍後再試。追蹤碼：9c1d7e2a複製重試$/);
+    const retry = within(alert).getByRole("button", { name: "重試" });
+    expect(retry).toBeEnabled();
+    await user.click(retry);
+
+    expect(await screen.findByRole("cell", { name: "Rachel Su" })).toBeInTheDocument();
+    expect(calls).toBe(2);
+  });
+
+  it("[07-01-S75] shows no trace id line when the list read loses its connection", async () => {
+    server.use(http.get(USERS_URL, () => HttpResponse.error()));
+    renderUserManagement();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/^平台暫時沒有回應，請稍後再試。重試$/);
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
   });
 });

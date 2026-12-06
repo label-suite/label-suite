@@ -8,7 +8,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
-import { isApiError } from "@/api/api-error";
+import { isApiError, traceIdOf } from "@/api/api-error";
 import { createRegistration, getGetAuthOptionsQueryKey } from "@/api/generated/label-suite";
 
 import {
@@ -33,6 +33,8 @@ export interface RegisterController {
   errors: RegisterErrors;
   /** Whether the banner shows the no-response sentence. */
   unavailable: boolean;
+  /** The failed registration's trace id under that sentence, or null. */
+  traceId: string | null;
   /** A registration is in flight: only the submit button is disabled. */
   submitting: boolean;
   /** The Email as it was when the accepted form was sent, or null before that. */
@@ -56,12 +58,19 @@ function firstInvalid(errors: RegisterErrors): RegisterField | null {
   return registerFieldValues.find((field) => errors[field] !== null) ?? null;
 }
 
+/** The no-response banner: shown with the failed request's trace id, if any. */
+interface UnavailableBanner {
+  /** The trace id drawn under the sentence, or null. */
+  traceId: string | null;
+}
+
 /** The register page's state. */
 export function useRegisterController(): RegisterController {
   const queryClient = useQueryClient();
   const [values, setValues] = useState(EMPTY_VALUES);
   const [errors, setErrors] = useState(NO_REGISTER_ERRORS);
-  const [unavailable, setUnavailable] = useState(false);
+  // The sentence and its trace id live in one value, so one never outlives the other.
+  const [banner, setBanner] = useState<UnavailableBanner | null>(null);
   const [submitting, setSubmittingState] = useState(false);
   const [sentEmail, setSentEmail] = useState<string | null>(null);
   const [closedBySubmit, setClosedBySubmit] = useState(false);
@@ -86,7 +95,7 @@ export function useRegisterController(): RegisterController {
         // Everything else, a 422 included, gets the retry sentence and never the
         // backend's message: the form sends only values its own check accepts,
         // so a 422 means the two sides disagree and no field sentence fits.
-        setUnavailable(true);
+        setBanner({ traceId: traceIdOf(error) });
       }
     } finally {
       setSubmitting(false);
@@ -97,7 +106,7 @@ export function useRegisterController(): RegisterController {
     if (submittingRef.current || sentEmail !== null) {
       return null;
     }
-    setUnavailable(false);
+    setBanner(null);
     const nextErrors = checkRegistration(values);
     setErrors(nextErrors);
     const invalid = firstInvalid(nextErrors);
@@ -112,18 +121,19 @@ export function useRegisterController(): RegisterController {
   const change = (field: RegisterField, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: null }));
-    setUnavailable(false);
+    setBanner(null);
   };
 
   const languageChanged = () => {
     setErrors(NO_REGISTER_ERRORS);
-    setUnavailable(false);
+    setBanner(null);
   };
 
   return {
     values,
     errors,
-    unavailable,
+    unavailable: banner !== null,
+    traceId: banner?.traceId ?? null,
     submitting,
     sentEmail,
     closedBySubmit,

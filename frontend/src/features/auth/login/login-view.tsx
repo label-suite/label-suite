@@ -10,20 +10,24 @@ import { AuthLayout } from "../auth-layout";
 import { FormErrorBanner } from "../form-error-banner";
 import { GoogleSignIn } from "./google-sign-in-button";
 import { LoginForm } from "./login-form";
-import { noticeKey, readNoticeState, type LoginNotice } from "../notice";
+import { noticeKey, readNoticeState, type CarriedLoginNotice } from "../notice";
 import { clearSessionNotice, useSessionState } from "../session-query";
 import { useLoginController } from "./use-login-controller";
 
 /**
- * The sentence the page opens with: one carried in the navigation state
- * (Google E2, no response from the callback) wins over the guard's own
- * session check (a passive sign-out, no response). Read once, then consumed.
+ * The sentence the page opens with, and the trace id carried with it: one in
+ * the navigation state (Google E2, no response from the callback) wins over
+ * the guard's own session check (a passive sign-out, no response). Read
+ * once, then consumed.
  */
-function useInitialNotice(): LoginNotice | null {
+function useInitialNotice(): CarriedLoginNotice | null {
   const location = useLocation();
   const queryClient = useQueryClient();
   const session = useSessionState();
-  const fromGuard = session.data?.kind === "signedOut" ? session.data.notice : null;
+  const fromGuard: CarriedLoginNotice | null =
+    session.data?.kind === "signedOut" && session.data.notice !== null
+      ? { notice: session.data.notice, traceId: session.data.traceId }
+      : null;
   const [initial] = useState(() => readNoticeState(location.state) ?? fromGuard);
 
   useEffect(() => {
@@ -68,6 +72,7 @@ export function LoginView() {
       <AuthCard label={t("login.region")} title={t("login.title")} subtitle={t("login.subtitle")}>
         <FormErrorBanner
           sentence={controller.notice === null ? null : noticeKey(controller.notice)}
+          traceId={controller.traceId}
         />
         {googleEnabled ? <GoogleSignIn disabled={frozen} onStart={controller.startGoogle} /> : null}
         <LoginForm controller={controller} showRegister={registerEnabled} />

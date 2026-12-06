@@ -21,7 +21,6 @@ import {
 import { Empty, EmptyCompact } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 
-import { BlockedSection } from "./blocked-section";
 import { GalleryNav } from "./gallery-nav";
 import { GallerySection } from "./gallery-section";
 import { ListPrimitiveSections } from "./list-sections";
@@ -35,6 +34,7 @@ import {
   SkeletonSamples,
 } from "./primitive-sections";
 import { TokenMappingSection } from "./token-mapping-section";
+import { SharedComponentSections } from "./trace-id-section";
 import {
   buttonStateValues,
   cardPartValues,
@@ -284,7 +284,7 @@ export function DevGalleryPage() {
 
           <ListPrimitiveSections />
 
-          <BlockedSection />
+          <SharedComponentSections />
 
           <TokenMappingSection />
         </div>

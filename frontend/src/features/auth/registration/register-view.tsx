@@ -59,6 +59,7 @@ export function RegisterView() {
         >
           <FormErrorBanner
             sentence={controller.unavailable ? "register.error.unavailable" : null}
+            traceId={controller.traceId}
             testId="error-banner"
           />
           {controller.sentEmail === null ? null : (

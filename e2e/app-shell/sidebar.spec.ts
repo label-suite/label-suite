@@ -8,6 +8,7 @@ import type { Locator, Page, Request } from "@playwright/test";
 
 import { createAccount, setRole, type TestAccount } from "../shared/accounts.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
+import { expectSentenceWithTraceId } from "../shared/trace-id.ts";
 
 const LOGIN_PATH = "/account/login";
 const LANDING_PATH = "/dashboard/dashboard";
@@ -366,10 +367,16 @@ test.describe("current location and blocking", () => {
     await page.getByRole("link", { name: "任務管理" }).click();
 
     await expect(page).toHaveURL(pathIs(LOGIN_PATH));
-    await expect(page.getByRole("alert")).toHaveText("平台暫時沒有回應，請稍後再試。");
+    // The trace id is not system-internal information (07-01 Q25): it is shown
+    // under the sentence with its copy button, and nothing else leaks.
+    await expectSentenceWithTraceId(
+      page.getByRole("alert"),
+      "平台暫時沒有回應，請稍後再試。",
+      "trace-abc",
+    );
     const text = await page.locator("body").innerText();
     expect(text).not.toContain("INTERNAL_ERROR");
-    expect(text).not.toContain("trace-abc");
+    expect(text).not.toContain("系統發生錯誤");
     expect(text).not.toContain(CURRENT);
   });
 });

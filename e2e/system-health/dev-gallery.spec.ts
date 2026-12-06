@@ -80,8 +80,9 @@ test.describe("元件展示頁的無權限與找不到", () => {
     const nav = page.getByRole("navigation", { name: "元件目錄" });
     // One link per gallery section (variant-catalog gallerySections); #popover and #toast made
     // it 14, #switch (profile-settings task 8.2) 15, the five list primitives of user
-    // management (#sheet, #content-tabs, #list-toolbar, #data-table, #pagination) 20.
-    await expect(nav.getByRole("link")).toHaveCount(20);
+    // management (#sheet, #content-tabs, #list-toolbar, #data-table, #pagination) 20, and
+    // #trace-id (error-trace-id task 8.1) 21.
+    await expect(nav.getByRole("link")).toHaveCount(21);
     const link = nav.getByRole("link", { name: SECTION_NAME, exact: true });
     await expect(link).toHaveAttribute("href", "#blocked");
     await expect(link).toHaveAttribute("aria-current", "location");
@@ -135,6 +136,36 @@ test.describe("元件展示頁的無權限與找不到", () => {
       // is outside this change.
       expect(await fitsItsWidth(longSample)).toBe(true);
       expect(await fitsItsWidth(blockedSection(page))).toBe(true);
+      expect(apiRequests).toEqual([]);
+    });
+  }
+});
+
+/** The 64-character sample id (variant-catalog traceIdLongSample). */
+const LONG_TRACE_ID = "0123456789abcdef".repeat(4);
+
+test.describe("元件展示頁的追蹤碼", () => {
+  for (const width of [390, 1470]) {
+    test(`component-gallery 長追蹤碼樣本不撐破版面 (${String(width)}px)`, async ({ page }) => {
+      const apiRequests = recordApiRequests(page);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/dev/gallery#trace-id");
+
+      const section = page.getByRole("region", { name: "追蹤碼", exact: true });
+      const longSample = section.locator('[data-gallery-item="trace-id-line:context:longId"]');
+      const line = longSample.getByText(`追蹤碼：${LONG_TRACE_ID}`, { exact: true });
+      await expect(line).toBeVisible();
+      expect(LONG_TRACE_ID).toHaveLength(64);
+      // The whole id is drawn: no ellipsis and nothing clipped inside the line.
+      expect(await line.evaluate((element) => getComputedStyle(element).textOverflow)).not.toBe(
+        "ellipsis",
+      );
+      expect(await fitsItsWidth(line)).toBe(true);
+      await expect(
+        longSample.getByRole("button", { name: "複製追蹤碼", exact: true }),
+      ).toBeVisible();
+      expect(await fitsItsWidth(longSample)).toBe(true);
+      expect(await fitsItsWidth(section)).toBe(true);
       expect(apiRequests).toEqual([]);
     });
   }

@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { isApiError } from "@/api/api-error";
+import { isApiError, traceIdOf } from "@/api/api-error";
 import { createPasswordLinkCheck, createPasswordLinkRedemption } from "@/api/generated/label-suite";
 import type { PasswordLinkCheckDataPurpose } from "@/api/generated/label-suite.schemas";
 
@@ -61,6 +61,10 @@ export interface ResetPasswordController {
   errors: SetPasswordErrors;
   /** The banner over the form shows the no-response sentence. */
   unavailable: boolean;
+  /** The failed request's trace id under that sentence, or null. */
+  traceId: string | null;
+  /** The failed check's trace id under the retry panel's sentence, or null. */
+  checkTraceId: string | null;
   /** A new password is in flight: the whole page is frozen. */
   submitting: boolean;
   /** A re-check is in flight: 「重試」 is disabled and shows progress. */
@@ -90,6 +94,8 @@ interface CheckResult {
   outcome: "ready" | "unusable" | "unavailable";
   /** The answered purpose, for `ready` only. */
   purpose: PasswordLinkCheckDataPurpose | null;
+  /** The failed check's trace id, for `unavailable` only. */
+  traceId: string | null;
 }
 
 /** Whether a failure means the link cannot be used (`400 ACCOUNT_LINK_UNUSABLE`). */
@@ -116,12 +122,12 @@ function isValidationRefusal(error: unknown): boolean {
 async function checkLink(value: string): Promise<CheckResult> {
   try {
     const response = await createPasswordLinkCheck({ token: value });
-    return { outcome: "ready", purpose: response.data.purpose };
+    return { outcome: "ready", purpose: response.data.purpose, traceId: null };
   } catch (error: unknown) {
     if (isLinkUnusable(error) || isValidationRefusal(error)) {
-      return { outcome: "unusable", purpose: null };
+      return { outcome: "unusable", purpose: null, traceId: null };
     }
-    return { outcome: "unavailable", purpose: null };
+    return { outcome: "unavailable", purpose: null, traceId: traceIdOf(error) };
   }
 }
 
@@ -129,6 +135,8 @@ async function checkLink(value: string): Promise<CheckResult> {
 interface LinkCheckState {
   /** The current result. */
   outcome: ResetPasswordOutcome;
+  /** The failed check's trace id while the outcome is `unavailable`, else null. */
+  traceId: string | null;
   /** Moves to another result (the submit's answers). */
   setOutcome: (next: ResetPasswordOutcome) => void;
   /** The purpose the backend last answered with. */
@@ -150,7 +158,14 @@ interface LinkCheckState {
 function useLinkCheck(): LinkCheckState {
   const location = useLocation();
   const navigate = useNavigate();
-  const [outcome, setOutcome] = useState<ResetPasswordOutcome>("checking");
+  // The outcome and its trace id live in one value, so the id never outlives the retry state.
+  const [shown, setShown] = useState<{ outcome: ResetPasswordOutcome; traceId: string | null }>({
+    outcome: "checking",
+    traceId: null,
+  });
+  const setOutcome = useCallback((next: ResetPasswordOutcome) => {
+    setShown({ outcome: next, traceId: null });
+  }, []);
   const [purpose, setPurpose] = useState<PasswordLinkCheckDataPurpose | null>(null);
   const [retrying, setRetryingState] = useState(false);
   // Memory only: gone with the page, so a reload cannot resend it.
@@ -162,7 +177,7 @@ function useLinkCheck(): LinkCheckState {
 
   const applyCheck = useCallback((result: CheckResult) => {
     setPurpose(result.purpose);
-    setOutcome(result.outcome);
+    setShown({ outcome: result.outcome, traceId: result.traceId });
   }, []);
 
   useEffect(() => {
@@ -180,7 +195,7 @@ function useLinkCheck(): LinkCheckState {
     }
     linkValue.current = value;
     void checkLink(value).then(applyCheck);
-  }, [location.hash, location.search, navigate, applyCheck]);
+  }, [location.hash, location.search, navigate, applyCheck, setOutcome]);
 
   const retry = useCallback(() => {
     const value = linkValue.current;
@@ -196,7 +211,16 @@ function useLinkCheck(): LinkCheckState {
     });
   }, [applyCheck]);
 
-  return { outcome, setOutcome, purpose, setPurpose, retrying, retry, linkValue };
+  return {
+    outcome: shown.outcome,
+    traceId: shown.traceId,
+    setOutcome,
+    purpose,
+    setPurpose,
+    retrying,
+    retry,
+    linkValue,
+  };
 }
 
 /** The form's part of the page: values, sentences and the banner. */
@@ -207,34 +231,41 @@ interface FormState {
   errors: SetPasswordErrors;
   /** Replaces every field's sentence. */
   setErrors: (next: SetPasswordErrors) => void;
-  /** The banner shows the no-response sentence. */
-  unavailable: boolean;
-  /** Shows or hides the banner. */
-  setUnavailable: (next: boolean) => void;
+  /** The no-response banner with its trace id, or null when it is hidden. */
+  banner: UnavailableBanner | null;
+  /** Shows the banner with a failure's trace id, or hides it with null. */
+  setBanner: (next: UnavailableBanner | null) => void;
   /** Types into a field. */
   change: (field: SetPasswordField, value: string) => void;
   /** Clears the sentences and the banner after a language switch. */
   languageChanged: () => void;
 }
 
+/** The no-response banner: shown with the failed request's trace id, if any. */
+interface UnavailableBanner {
+  /** The trace id drawn under the sentence, or null. */
+  traceId: string | null;
+}
+
 /** The two fields, their sentences and the banner. */
 function useFormState(): FormState {
   const [values, setValues] = useState(EMPTY_VALUES);
   const [errors, setErrors] = useState(NO_SET_PASSWORD_ERRORS);
-  const [unavailable, setUnavailable] = useState(false);
+  // The sentence and its trace id live in one value, so one never outlives the other.
+  const [banner, setBanner] = useState<UnavailableBanner | null>(null);
 
   const change = (field: SetPasswordField, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: null }));
-    setUnavailable(false);
+    setBanner(null);
   };
 
   const languageChanged = () => {
     setErrors(NO_SET_PASSWORD_ERRORS);
-    setUnavailable(false);
+    setBanner(null);
   };
 
-  return { values, errors, setErrors, unavailable, setUnavailable, change, languageChanged };
+  return { values, errors, setErrors, banner, setBanner, change, languageChanged };
 }
 
 /** The set-password page's state. */
@@ -271,12 +302,12 @@ export function useResetPasswordController(): ResetPasswordController {
         // sentence fits, so the no-response banner shows instead (ui-design).
         const recheck = checkSetPassword(snapshot);
         if (firstSetPasswordError(recheck) === null) {
-          form.setUnavailable(true);
+          form.setBanner({ traceId: traceIdOf(error) });
         } else {
           form.setErrors(recheck);
         }
       } else {
-        form.setUnavailable(true);
+        form.setBanner({ traceId: traceIdOf(error) });
       }
     } finally {
       setSubmitting(false);
@@ -288,7 +319,7 @@ export function useResetPasswordController(): ResetPasswordController {
     if (submittingRef.current || link.outcome !== "ready" || value === null) {
       return null;
     }
-    form.setUnavailable(false);
+    form.setBanner(null);
     const nextErrors = checkSetPassword(form.values);
     form.setErrors(nextErrors);
     const invalid = firstSetPasswordError(nextErrors);
@@ -305,7 +336,9 @@ export function useResetPasswordController(): ResetPasswordController {
     purpose: link.purpose,
     values: form.values,
     errors: form.errors,
-    unavailable: form.unavailable,
+    unavailable: form.banner !== null,
+    traceId: form.banner?.traceId ?? null,
+    checkTraceId: link.traceId,
     submitting,
     retrying: link.retrying,
     replacedBySubmit,

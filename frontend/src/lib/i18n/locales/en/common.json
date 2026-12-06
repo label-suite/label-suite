@@ -10,5 +10,11 @@
     "close": "Dismiss notification",
     "label": "Notification",
     "region": "Notifications ({hotkey})"
+  },
+  "traceId": {
+    "label": "Trace ID: {{traceId}}",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyLabel": "Copy trace ID"
   }
 }

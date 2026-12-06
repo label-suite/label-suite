@@ -157,6 +157,7 @@ export function ProfileInfoSection({
         <FieldMessage
           id={ids.alert}
           message={form.unavailable ? t("error.unavailable") : undefined}
+          traceId={form.traceId}
         />
         <div className="flex flex-col md:flex-row md:justify-end">
           <SubmitButton submitting={form.submitting} disabled={form.invalidAvatar}>

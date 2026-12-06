@@ -20,6 +20,7 @@ import {
   SPEC_PROFILE,
   pendingChangeBody,
   profileBody,
+  profileErrorBody,
   profileErrorResponse,
   type ProfileErrorCode,
 } from "@/test/profile-fixtures";
@@ -425,4 +426,76 @@ describe("沒有設定寄信服務時不開放自行換 Email", () => {
       expect(profileReads).toBeGreaterThanOrEqual(1);
     },
   );
+});
+
+describe("送出新 Email 失敗的追蹤碼 (error-trace-id)", () => {
+  it("[07-01-S80] 通用說明附上追蹤碼 and keeps the field", async () => {
+    answerSubmits(() =>
+      HttpResponse.json(
+        { ...profileErrorBody("INTERNAL_ERROR"), traceId: "9c1d7e2a" },
+        {
+          status: 500,
+        },
+      ),
+    );
+    const user = userEvent.setup();
+    renderEmailChangePage(SPEC_PROFILE);
+    await openInput(user);
+
+    await submitWith(user, "new@example.com");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      new RegExp(`^${UNAVAILABLE}追蹤碼：9c1d7e2a複製$`),
+    );
+    expect(newEmailField()).toHaveValue("new@example.com");
+  });
+
+  it("removes the trace id line with the sentence when the new Email is edited", async () => {
+    answerSubmits(() =>
+      HttpResponse.json(
+        { ...profileErrorBody("INTERNAL_ERROR"), traceId: "9c1d7e2a" },
+        {
+          status: 500,
+        },
+      ),
+    );
+    const user = userEvent.setup();
+    renderEmailChangePage(SPEC_PROFILE);
+    await openInput(user);
+    await submitWith(user, "new@example.com");
+    await screen.findByText("9c1d7e2a");
+
+    await user.type(newEmailField(), "x");
+
+    expect(screen.queryByText(/追蹤碼/)).toBeNull();
+  });
+
+  it("部署不開放時不附追蹤碼: a 409 ACCOUNT_EMAIL_CHANGE_UNAVAILABLE shows no trace id line", async () => {
+    failSubmits("ACCOUNT_EMAIL_CHANGE_UNAVAILABLE", 409);
+    answerProfile({ ...SPEC_PROFILE, emailChangeAvailable: false });
+    const user = userEvent.setup();
+    renderEmailChangePage(SPEC_PROFILE);
+    await openInput(user);
+
+    await submitWith(user, "new@example.com");
+
+    const region = await screen.findByRole("region", { name: "個人資料" });
+    await waitFor(() => {
+      expect(within(region).getByText(NO_MAIL_HINT)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/追蹤碼/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+
+  it("[07-01-S75] 斷線不附追蹤碼", async () => {
+    answerSubmits(() => HttpResponse.error());
+    const user = userEvent.setup();
+    renderEmailChangePage(SPEC_PROFILE);
+    await openInput(user);
+
+    await submitWith(user, "new@example.com");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(new RegExp(`^${UNAVAILABLE}$`));
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
 });

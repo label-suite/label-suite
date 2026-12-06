@@ -857,3 +857,53 @@ describe("the workspace tabs in the shell (workspace-tabs task 3.2; app-shell-si
     expect(screen.getByRole("button", { name: "回儀表板" })).toBeInTheDocument();
   });
 });
+
+describe("the shell's notice (error-trace-id design D4)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("[07-01-S81] shows an error notice's trace id line as its last row, still there after 60 seconds", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    render(
+      <ShellHarness
+        notice={{
+          variant: "error",
+          message: "這次的變更沒有儲存",
+          description: "平台暫時沒有回應，帳號維持原狀。請稍後再試。",
+          traceId: "9c1d7e2a",
+          key: 1,
+        }}
+        onNoticeDismiss={vi.fn()}
+      />,
+    );
+
+    const toast = document.querySelector<HTMLElement>('[data-slot="toast"]');
+    expect(toast).not.toBeNull();
+    if (toast === null) return;
+    expect(toast).toHaveTextContent(
+      /^這次的變更沒有儲存平台暫時沒有回應，帳號維持原狀。請稍後再試。追蹤碼：9c1d7e2a複製/,
+    );
+    expect(within(toast).getByRole("button", { name: "複製追蹤碼" })).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+
+    expect(document.querySelector('[data-slot="toast"]')).toHaveTextContent("追蹤碼：9c1d7e2a");
+  });
+
+  it("[07-01-S75] shows no trace id line for a notice without one", () => {
+    render(
+      <ShellHarness
+        notice={{ variant: "error", message: "這次的變更沒有儲存", key: 1 }}
+        onNoticeDismiss={vi.fn()}
+      />,
+    );
+
+    const toast = document.querySelector<HTMLElement>('[data-slot="toast"]');
+    expect(toast).not.toBeNull();
+    expect(toast).not.toHaveTextContent("追蹤碼");
+    expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+});

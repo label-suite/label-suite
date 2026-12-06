@@ -202,4 +202,110 @@ describe("Toast", () => {
 
     expect(document.querySelector('[data-slot="toast-description"]')).toBeNull();
   });
+
+  it("draws the trace slot as the text column's last row, below the supporting line, apart from the close button", () => {
+    render(
+      <ToastProvider>
+        <Toast
+          variant="error"
+          message="這次的變更沒有儲存"
+          description="平台暫時沒有回應"
+          trace={<span>trace slot</span>}
+        />
+        <ToastViewport />
+      </ToastProvider>,
+    );
+
+    const toast = document.querySelector<HTMLElement>('[data-slot="toast"]');
+    const slot = document.querySelector<HTMLElement>('[data-slot="toast-trace"]');
+    expect(toast).not.toBeNull();
+    expect(slot).not.toBeNull();
+    if (toast === null || slot === null) return;
+    expect(slot).toHaveTextContent("trace slot");
+    const line = within(toast).getByText("平台暫時沒有回應");
+    expect(line.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const close = within(toast).getByRole("button", { name: "關閉通知" });
+    const column = slot.parentElement;
+    expect(column).not.toBeNull();
+    expect(column).toContainElement(line);
+    expect(column).not.toContainElement(close);
+  });
+
+  it("lets the trace slot's text be selected though Radix makes the toast unselectable", () => {
+    render(
+      <ToastProvider>
+        <Toast variant="error" message="這次的變更沒有儲存" trace={<span>9c1d7e2a</span>} />
+        <ToastViewport />
+      </ToastProvider>,
+    );
+
+    const toast = document.querySelector<HTMLElement>('[data-slot="toast"]');
+    const slot = document.querySelector<HTMLElement>('[data-slot="toast-trace"]');
+    expect(toast?.style.userSelect).toBe("none");
+    expect(slot).toHaveClass("select-text");
+  });
+
+  it("draws no trace slot when none is given", () => {
+    render(
+      <ToastProvider>
+        <Toast variant="error" message="Only a title" />
+        <ToastViewport />
+      </ToastProvider>,
+    );
+
+    expect(document.querySelector('[data-slot="toast-trace"]')).toBeNull();
+  });
+
+  describe("dragging across the toast", () => {
+    /** Props of {@link DraggableToast}. */
+    interface DraggableToastProps {
+      /** Called when the toast closes. */
+      onClose: () => void;
+    }
+
+    /** An error toast with a trace slot, reporting when it closes. */
+    function DraggableToast({ onClose }: DraggableToastProps) {
+      return (
+        <ToastProvider>
+          <Toast
+            variant="error"
+            message="這次的變更沒有儲存"
+            trace={<span>9c1d7e2a</span>}
+            onOpenChange={(open) => {
+              if (!open) onClose();
+            }}
+          />
+          <ToastViewport />
+        </ToastProvider>
+      );
+    }
+
+    /** Presses on `target`, moves 120px to the right and lets go. */
+    function drag(target: HTMLElement): void {
+      const at = { pointerId: 1, button: 0, pointerType: "mouse" };
+      fireEvent.pointerDown(target, { ...at, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(target, { ...at, clientX: 20, clientY: 10 });
+      fireEvent.pointerMove(target, { ...at, clientX: 130, clientY: 10 });
+      fireEvent.pointerUp(target, { ...at, clientX: 130, clientY: 10 });
+    }
+
+    it("closes when the pointer goes down outside the trace slot and swipes past the threshold", () => {
+      const onClose = vi.fn();
+      render(<DraggableToast onClose={onClose} />);
+
+      drag(screen.getByText("這次的變更沒有儲存"));
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("stays when the pointer goes down inside the trace slot, so the id can be selected by dragging", () => {
+      const onClose = vi.fn();
+      render(<DraggableToast onClose={onClose} />);
+
+      drag(screen.getByText("9c1d7e2a"));
+
+      expect(onClose).not.toHaveBeenCalled();
+      expect(shownToasts()).toHaveLength(1);
+    });
+  });
 });
