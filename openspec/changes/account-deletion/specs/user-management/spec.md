@@ -30,6 +30,11 @@
 - **WHEN** 已刪除的帳號 C 的短碼為 `7KQ2MX`，刪除帳號 B 時第一次抽到的短碼也是 `7KQ2MX`
 - **THEN** 刪除成功，B 的 `deletedCode` 不是 `7KQ2MX`，C 的 `deletedCode` 仍是 `7KQ2MX`
 
+#### Scenario: 兩次刪除同時配發到同一個短碼
+
+- **WHEN** 已刪除的帳號 C 的短碼為 `7KQ2MX`，刪除帳號 B 時配發前的查詢沒有看到 C 的短碼（兩個交易同時配發），B 也拿到 `7KQ2MX`
+- **THEN** 回覆 `409`，`code` 為 `"ACCOUNT_UPDATE_CONFLICT"`、`data` 為 `null`；B 維持停用、什麼都沒有清除、沒有刪除請求紀錄與異動紀錄，C 的短碼仍是 `7KQ2MX`
+
 #### Scenario: 刪除不存在的帳號
 
 - **WHEN** 系統管理員分別送出 `DELETE /api/v1/users/{不存在的 UUID}` 與 `DELETE /api/v1/users/not-a-uuid`
@@ -89,8 +94,9 @@
 #### Scenario: 兩位系統管理員同時刪除同一個帳號
 
 - **WHEN** 帳號 B 已停用，兩位系統管理員同時對 B 送出刪除
-- **THEN** 兩個請求都回覆 `204`（SQLite 上等待逾時的後到者回覆 `409 ACCOUNT_UPDATE_CONFLICT` 且什麼都不寫）；B 的狀態為 `deleted`，B 的異動紀錄恰有一筆 `deleted`
-- **AND** 收到 `204` 的頁面都顯示「帳號已刪除」，列表重查後沒有 B
+- **THEN** 兩個請求都回覆 `204`；B 的狀態為 `deleted`，B 的短碼只配發一次，B 的異動紀錄恰有一筆 `deleted`
+- **AND** 兩位系統管理員的頁面都顯示「帳號已刪除」，列表重查後沒有 B
+- **AND** 在 SQLite 與 PostgreSQL 結果相同
 
 #### Scenario: 不經過頁面再刪除一次
 
@@ -133,7 +139,7 @@
 
 ### Requirement: 刪除中途失敗不留部分結果
 
-刪除的任何一步失敗（異動紀錄或稽核個資清除寫不進去、資料庫錯誤、短碼連續撞號）時，整筆刪除 MUST 一併失敗：回 `500 INTERNAL_ERROR`（寫入衝突時 `409 ACCOUNT_UPDATE_CONFLICT`），帳號維持停用，個資、Google 連結、登入狀態與稽核紀錄都與刪除前相同。
+刪除的任何一步失敗（異動紀錄或稽核個資清除寫不進去、資料庫錯誤、短碼連續撞號）時，整筆刪除 MUST 一併失敗：回 `500 INTERNAL_ERROR`（寫入衝突，含兩個交易同時配發到同一個短碼，回 `409 ACCOUNT_UPDATE_CONFLICT`），帳號維持停用，個資、Google 連結、登入狀態與稽核紀錄都與刪除前相同。
 
 來源：06-01 §卡控機制「帳號異動的異動紀錄沒有留下」；06-02 §卡控機制；`api-contract.md` §deleteUser §錯誤。
 
