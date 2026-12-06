@@ -916,6 +916,12 @@
       "status": "moved",
       "issue": 729,
       "note": "Role-permission audit events are written only once role settings (06-02) ship; moved out of the audit-pii-purge change (#934)."
+    },
+    {
+      "id": "06-01-S77",
+      "status": "moved",
+      "issue": 780,
+      "note": "Annotations, reviews and task membership do not exist yet; moved out of the account-deletion change (#942) to 04-02 review, where all three records exist (maintainer ruling 2026-12-06)."
     }
   ]
 }
