@@ -45,7 +45,7 @@
 
 ## 9. 整合檢查
 
-- [ ] 9.1 前提：PR #947 已合併進 `main`，且已把 `origin/main` 合併進本分支（否則 `docs/specs/07-shared/01-sidebar.mdx` 沒有 S74～S82，覆蓋檢查讀不到）；前提不成立時停下回報，不跳過。全部前端群組完成後，在 repo 根目錄跑 `pnpm --filter frontend lint`、`typecheck`、`test`、`build` 與契約漂移檢查 `pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated && test -z "$(git status --porcelain -- frontend/src/api/generated)"`（確認產物沒變）；`git diff --stat` 確認沒有 `backend/` 的異動；`pnpm check:scenarios --page 07-01` 確認 `07-01-S74`～`07-01-S82` 與 `07-01-S69` 都讀得到測試標籤。[@frontend-developer]
+- [x] 9.1 前提：PR #947 已合併進 `main`，且已把 `origin/main` 合併進本分支（否則 `docs/specs/07-shared/01-sidebar.mdx` 沒有 S74～S82，覆蓋檢查讀不到）；前提不成立時停下回報，不跳過。全部前端群組完成後，在 repo 根目錄跑 `pnpm --filter frontend lint`、`typecheck`、`test`、`build` 與契約漂移檢查 `pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated && test -z "$(git status --porcelain -- frontend/src/api/generated)"`（確認產物沒變）；`git diff --stat` 確認沒有 `backend/` 的異動；`pnpm check:scenarios --page 07-01` 確認 `07-01-S74`～`07-01-S82` 與 `07-01-S69` 都讀得到測試標籤。[@frontend-developer]
 
 ## Workflow follow-up
 
