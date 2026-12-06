@@ -140,9 +140,10 @@ class ProfileService:
         """Return the account's profile as of ``now``.
 
         Raises:
-            AuthenticationRequiredError: The account vanished after authorization.
+            AuthenticationRequiredError: The account vanished, was deactivated or was
+                deleted after authorization.
         """
-        return await self._data(await self._account(user_id), now)
+        return await self._data(await self._account(user_id, fresh=True), now)
 
     async def update(
         self, user_id: uuid.UUID, name: str, contact_info: str, now: datetime
@@ -267,10 +268,7 @@ class ProfileService:
         """
         if not await self._users.lock(user_id):
             raise AuthenticationRequiredError
-        user = await self._account(user_id, fresh=True)
-        if not may_sign_in(user):
-            raise AuthenticationRequiredError
-        return user
+        return await self._account(user_id, fresh=True)
 
     async def _rollback(self, batch: UploadBatch | None) -> None:
         try:
@@ -289,8 +287,9 @@ class ProfileService:
         )
 
     async def _account(self, user_id: uuid.UUID, *, fresh: bool = False) -> User:
+        """Read the caller's account; refuse one that may no longer sign in."""
         user = await self._users.get_by_id(user_id, fresh=fresh)
-        if user is None:
+        if user is None or not may_sign_in(user):
             raise AuthenticationRequiredError
         return user
 

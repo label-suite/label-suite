@@ -61,6 +61,7 @@ from app.modules.account.service.reauth_limit import (
     ReauthLimitService,
     get_reauth_limit_service,
 )
+from app.modules.account.service.session import may_sign_in
 
 __all__ = [
     "EmailChangePolicy",
@@ -193,19 +194,21 @@ class EmailChangeService:
         Raises:
             EmailChangeUnavailableError: No composer (``PUBLIC_BASE_URL`` unset), before
                 anything happens; or the queue reported no mail service.
-            AuthenticationRequiredError: The account vanished after authorization.
+            AuthenticationRequiredError: The account vanished, was deactivated or was
+                deleted after authorization.
             ReauthLimitedError: This session has used up its current-password attempts.
             CurrentPasswordInvalidError: The account has a local password and the current
                 one is missing or wrong.
             EmailChangeLimitedError: The account already changed five times this hour.
             EmailInUseError: ``new_email`` is the caller's own or an account's Email.
             AccountUpdateConflictError: The account's credentials changed after they were
-                read, or two simultaneous submits collided twice; nothing is written.
+                read, it was deactivated or deleted since, or two simultaneous submits
+                collided twice; nothing is written.
             EmailChangeQueueUnavailableError: The mail could not be queued.
         """
         composer = self._require_composer()
-        user = await self._users.get_by_id(principal.user_id)
-        if user is None:
+        user = await self._users.get_by_id(principal.user_id, fresh=True)
+        if user is None or not may_sign_in(user):
             raise AuthenticationRequiredError
         user_id, name, hashed = user.id, user.name, user.hashed_password
         credentials = Credentials.of(user)
@@ -241,7 +244,8 @@ class EmailChangeService:
             EmailChangeNotFoundError: No pending change, or it has expired.
             EmailChangeCooldownError: The last mail went out under 60 seconds ago, or a
                 concurrent resend or submit wrote first.
-            AuthenticationRequiredError: The account vanished after authorization.
+            AuthenticationRequiredError: The account vanished, was deactivated or was
+                deleted after authorization.
             EmailChangeLimitedError: The account already changed five times this hour.
             EmailChangeQueueUnavailableError: The mail could not be queued.
         """
@@ -250,8 +254,8 @@ class EmailChangeService:
         row = await self._requests.get_for_user(user_id)
         row = self._resendable(row, now)
         previous = EmailChangeSnapshot.of(row)
-        user = await self._users.get_by_id(user_id)
-        if user is None:
+        user = await self._users.get_by_id(user_id, fresh=True)
+        if user is None or not may_sign_in(user):
             raise AuthenticationRequiredError
         name = user.name
         raw_token = new_opaque_token()

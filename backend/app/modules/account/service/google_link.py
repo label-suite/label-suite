@@ -38,7 +38,11 @@ from app.modules.account.service.reauth_limit import (
     ReauthLimitService,
     get_reauth_limit_service,
 )
-from app.modules.account.service.session import SessionService, get_session_service
+from app.modules.account.service.session import (
+    SessionService,
+    get_session_service,
+    may_sign_in,
+)
 
 __all__ = ["GoogleLinkService", "get_google_link_service"]
 
@@ -126,9 +130,10 @@ class GoogleLinkService:
             sessions together, otherwise rolls back.
 
         Raises:
-            GoogleLinkFailedError: For every reason the link does not happen.
-            AccountUpdateConflictError: The account changed between the read and the
-                conditional ``UPDATE``.
+            GoogleLinkFailedError: For every reason the link does not happen, including
+                an account deactivated or deleted after authorization.
+            AccountUpdateConflictError: The account changed, or was deactivated or
+                deleted, between the read and the conditional ``UPDATE``.
         """
         binding = GoogleFlowBinding(user_id=principal.user_id, session_id=principal.session_id)
         try:
@@ -139,8 +144,8 @@ class GoogleLinkService:
         try:
             if await self._users.get_by_google_subject(subject) is not None:
                 raise GoogleLinkFailedError
-            user = await self._users.get_by_id(principal.user_id)
-            if user is None or user.google_subject is not None:
+            user = await self._users.get_by_id(principal.user_id, fresh=True)
+            if user is None or not may_sign_in(user) or user.google_subject is not None:
                 raise GoogleLinkFailedError
             linked = await self._users.link_google_if_unchanged(
                 user.id,

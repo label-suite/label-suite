@@ -198,7 +198,9 @@ class SessionService:
 
         Raises:
             SessionInvalidError: Unknown token, ended session, inactive or anonymised
-                account, or reuse outside the grace period.
+                account (also when that became true after the lookup; the account row is
+                locked and re-read before anything is written), or reuse outside the
+                grace period.
             SessionExpiredError: The 90-day or 7-day limit has been reached.
             RefreshConflictError: A third use within the grace period; nothing changes.
         """
@@ -208,6 +210,7 @@ class SessionService:
         token, session, user = found
         if session.revoked_at is not None or not may_sign_in(user):
             raise SessionInvalidError
+        user, session = await self._lock_for_refresh(user, session)
         if self._policy.is_expired(session.started_at, session.last_seen_at, now):
             await self._sessions.revoke(session.id, now, logged_out=False)
             await self._db.commit()
@@ -218,6 +221,22 @@ class SessionService:
         issued = await self._issue(user, session, now)
         await self._db.commit()
         return issued
+
+    async def _lock_for_refresh(
+        self, user: User, session: AccountSession
+    ) -> tuple[User, AccountSession]:
+        """Lock the account and re-read it and the session; roll back and refuse if ended.
+
+        Raises:
+            SessionInvalidError: The account may no longer sign in or the session ended.
+        """
+        users = UserRepository(self._db)
+        locked = await users.get_by_id(user.id, fresh=True) if await users.lock(user.id) else None
+        current = await self._sessions.get(session.id, fresh=True)
+        if locked is None or not may_sign_in(locked) or current is None or current.revoked_at:
+            await self._db.rollback()
+            raise SessionInvalidError
+        return locked, current
 
     async def _second_use(self, token: AccountRefreshToken, user: User, now: datetime) -> None:
         consumed_at = await self._tokens.consumed_at(token.id)
@@ -281,10 +300,11 @@ class SessionService:
         """Return the four response fields of the caller ``get_current_principal`` found.
 
         Raises:
-            AuthenticationRequiredError: When the account vanished in between.
+            AuthenticationRequiredError: The account vanished, was deactivated or was
+                deleted in between; re-read, so no stale name or Email is answered.
         """
-        user = await UserRepository(self._db).get_by_id(principal.user_id)
-        if user is None:
+        user = await UserRepository(self._db).get_by_id(principal.user_id, fresh=True)
+        if user is None or not may_sign_in(user):
             raise AuthenticationRequiredError
         return session_data(user, role=principal.role)
 
@@ -365,19 +385,9 @@ def may_sign_in(user: User) -> bool:
 async def lock_for_sign_in(users: UserRepository, user: User) -> User | None:
     """Lock the account a sign-in read earlier and return it re-read, if it still may.
 
-    A sign-in reads the account, then spends time (the password hash, Google's answer)
-    before it writes. The lock matches only while the credential version, the password
-    hash and the Google link are still the ones read, so a deactivation, a deletion or
-    any credential change committed in between makes it miss; the re-read then has to
-    pass ``may_sign_in``. Until the transaction ends nothing else can change the row.
-
-    Args:
-        users: Reads and locks over the sign-in's session.
-        user: The account as the sign-in first read it.
-
-    Returns:
-        The locked, freshly read account; ``None`` when it changed or may not sign in,
-        in which case the caller rolls back and refuses.
+    The lock matches only while the credentials are the ones read and the account may
+    sign in, so a deactivation, deletion or credential change committed since the read
+    makes it miss. Returns ``None`` then; the caller rolls back and refuses.
     """
     if not await users.lock_if_credentials_unchanged(user.id, Credentials.of(user)):
         return None

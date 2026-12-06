@@ -44,6 +44,10 @@ class AccountSessionRepository:
         row = result.one_or_none()
         return None if row is None else (row[0], row[1])
 
+    async def get(self, session_id: uuid.UUID, *, fresh: bool = False) -> AccountSession | None:
+        """Return the login session, re-read from the database when ``fresh``."""
+        return await self._session.get(AccountSession, session_id, populate_existing=fresh)
+
     async def touch(self, session_id: uuid.UUID, at: datetime) -> None:
         """Set ``last_seen_at`` of the session to ``at``."""
         await self._session.execute(
