@@ -4,7 +4,7 @@ description: 規格書共用的業務名詞定義。
 category: '規格書'
 tags: [規格書, 術語]
 createdAt: '2026-11-04'
-updatedAt: '2026-11-11'
+updatedAt: '2026-12-06'
 ---
 
 # 術語表
@@ -56,7 +56,11 @@ updatedAt: '2026-11-11'
 ## 帳號
 
 :::define{id="term.audit-log" label="異動紀錄"}
-<strong>異動紀錄</strong>：帳號被新增、編輯、停用、啟用、變更系統角色或重發設定密碼信時留下的紀錄，包含操作者、時間、操作類型與變更前後的差異。
+<strong>異動紀錄</strong>：帳號被新增、編輯、停用、啟用、變更系統角色、重發設定密碼信或刪除時留下的紀錄，包含操作者、時間、操作類型，以及（刪除以外）變更前後的差異。
+:::
+
+:::define{id="term.account-deletion" label="帳號刪除"}
+<strong>帳號刪除</strong>：系統管理員應使用者的請求，把一個已停用的帳號匿名化。帳號不能再登入、姓名與 Email 被清掉，這個人留下的紀錄照舊保留但不再顯示身分；不可復原，原本的 Email 可以再用。
 :::
 
 :::define{id="term.login-state" label="登入狀態"}
@@ -209,7 +213,7 @@ updatedAt: '2026-11-11'
 :::
 
 :::define{id="term.perm-user-management-manage" label="新增／編輯／停用使用者、指派系統角色"}
-<strong>新增／編輯／停用使用者、指派系統角色</strong>：在使用者管理頁做寫入動作。對應「06 使用者管理」的 <code>C</code> 與 <code>E</code>；平台成員這一格**固定關閉**。
+<strong>新增／編輯／停用使用者、指派系統角色</strong>：在使用者管理頁做寫入動作。對應「06 使用者管理」的 <code>C</code>、<code>E</code> 與 <code>D</code>（刪除已停用的帳號）；平台成員這一格**固定關閉**。
 :::
 
 :::define{id="term.perm-role-settings-view" label="進入角色權限設定頁"}
