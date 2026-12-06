@@ -140,7 +140,7 @@ DevGalleryPage
 
 ## 資料來源
 
-不新增請求、不改查詢參數或 URL 狀態；追蹤碼一律取自那次失敗的 `ApiError.traceId`（錯誤外層的 `traceId`，或非外層回應的 `X-Correlation-ID` 標頭，見 `frontend-api-client`）。`api-contract.md` 尚未產生；下表的 operationId 取自目前的生成 hook，待 sd 的 api-contract 對齊（預期不變）。
+不新增請求、不改查詢參數或 URL 狀態；追蹤碼一律取自那次失敗的 `ApiError.traceId`（錯誤外層的 `traceId`，或非外層回應的 `X-Correlation-ID` 標頭，見 `frontend-api-client`）。`api-contract.md` 寫明本次無 API 變更，端點、欄位與 `backend/openapi.json` 都不變；下表的 operationId 是目前生成 hook 使用的既有 operationId。
 
 | 區塊                                        | operationId                                                                  | 快取鍵／失效時機                                                 |
 | :------------------------------------------ | :--------------------------------------------------------------------------- | :--------------------------------------------------------------- |

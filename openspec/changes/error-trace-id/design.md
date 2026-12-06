@@ -52,13 +52,13 @@
 
 ### D4：四種呈現容器各多一個選填屬性；`Toast` 用節點插槽
 
-`FormErrorBanner`、`OneTimeLinkRetryPanel`、`FieldMessage` 多 `traceId`；直接用 `Alert` 的四處（#11、#18／#19、#20、#21）在 `AlertDescription` 左欄放 `TraceIdLine`；`Toast` 多一個選填的 `trace` 節點插槽，由 `components/app-shell/shell-main.tsx` 放入 `TraceIdLine`。`ToastRequest`、`ShellNotice`、`AdminNotice` 各多 `traceId`。依據 `ui-design.md` §四種呈現怎麼放這一行 A～D、`system-design.md` §分層與類別。
+`FormErrorBanner`、`OneTimeLinkRetryPanel`、`FieldMessage` 多 `traceId`；直接用 `Alert` 的四處（#11、#18／#19、#20、#21）在 `AlertDescription` 左欄放 `TraceIdLine`；`Toast` 多一個選填的 `trace` 節點插槽，由 `components/app-shell/shell-main.tsx` 放入 `TraceIdLine`；在追蹤碼那一行按下指標時不啟動 Toast 的滑動關閉，讓使用者能拖曳選取追蹤碼。`ToastRequest`（`features/app-shell/toast-store.ts`）、`ShellNotice`（`components/app-shell/types.ts`）、`AdminNotice`（`features/admin/notice.ts`）各多一個**選填**的 `traceId?: string | null`：其他呼叫端（`app/workspace-tabs/tab-effects.ts`、`features/admin/user-management/user-action-notices.ts`、`features/account-profile/` 的通知呼叫）不必改；不帶追蹤碼的分支不寫這個鍵，既有以 `toEqual` 比對整個提示物件的測試因此不變。依據 `ui-design.md` §四種呈現怎麼放這一行 A～D、`system-design.md` §分層與類別。
 
 - 替代方案：`toast.tsx` 直接 import `TraceIdLine`。否決：`components/ui/` 不 import `components/` 的組合元件（F1）
 
 ### D5：跨畫面帶值（#3、#4、#19）
 
-登入狀態快取的 `signedOut` 與兩種導覽 state 各多一個 `traceId`；寫入時 `null` 就不寫鍵，讀的一側一律 `isTraceId` 驗證，不合格當作 `null`；顯示一律以 React 文字節點輸出。依據 `system-design.md` §前端的斷點與補法 第 2 列、§23 處的傳遞路徑 說明第 3、4 點；`clarification.md` §交給後續產出「跨畫面帶值」。
+登入狀態快取的 `signedOut` 與兩種導覽 state 各多一個 `traceId`；寫入時 `null` 就不寫鍵。讀的一側只在說明本身是通用說明時讀它（登入頁 `loginNotice === "unavailable"`、個人設定頁 `googleLinkUnavailable === true`），否則一律當作 `null`，因為導覽 state 可被竄改成「非通用說明加上合格追蹤碼」；讀到的值再經 `isTraceId` 驗證，不合格當作 `null`；顯示一律以 React 文字節點輸出。`completeLink` 的 401 路徑 `backToLogin(exit, session.notice)` 也要帶 `session.traceId`。依據 `system-design.md` §前端的斷點與補法 第 2 列、§23 處的傳遞路徑 說明第 3、4 點；`clarification.md` §交給後續產出「跨畫面帶值」。
 
 - 替代方案：把追蹤碼放進網址查詢參數。否決：網址會被分享與記錄，且 ui-design §資料來源 定不放 URL
 
@@ -70,7 +70,7 @@
 
 ### D7：觸發條件不看狀態碼
 
-是否附上只看「該分支選的是通用句子」與「`traceIdOf` 不是 `null`」；#23（`ACCOUNT_SETUP_MAIL_FAILED`）依核可的 23 處範圍明列納入。依據 `system-design.md` §23 處的傳遞路徑 說明第 1 點；`clarification.md` §交給後續產出「T1 的寫法」。
+是否附上只看「該分支選的是通用句子」與「`traceIdOf` 不是 `null`」；#23（`ACCOUNT_SETUP_MAIL_FAILED`）依核可的 23 處範圍明列納入，是唯一的例外（spec Requirement「設定密碼信寄送失敗的提示是例外」）。使用者管理頁的 `VALIDATION_FAILED` 在新增與編輯時是表單自己的句子（`form.invalid`），不附；停用、啟用、重發時走 `unexpected()` 的通用提示，依 T1 附上；`ACCOUNT_SETUP_NOT_PENDING` 不附。依據 `system-design.md` §23 處的傳遞路徑 說明第 1 點；`clarification.md` §交給後續產出「T1 的寫法」。
 
 ### D8：儀表板只改註解與主規格 Scenario
 
@@ -79,8 +79,8 @@
 ### D9：測試的層與位置
 
 - unit：`frontend/src/api/api-error.test.ts`（`isTraceId`、`traceIdOf`）、`frontend/src/components/trace-id-line.test.tsx`（自行 stub `navigator.clipboard` 成功與拒絕、刪除 clipboard，假時鐘驗 2000ms，S76、S77、S82）
-- integration：各處既有的 Vitest＋RTL＋MSW 測試補「有追蹤碼」與「斷線或逾時」兩案，與 07-01 Scenario 編號標在測試名稱（`[07-01-S74]` 等）；沿用 `frontend/src/test/*-fixtures.ts` 已有的 `traceId`，`session-fixtures.ts` 補 `signedOut.traceId`
-- e2e：只修改既有斷言，由 acceptance-verifier 在驗收時改（frontend-developer 的角色定義不含根目錄 `e2e/`，`rules.tasks` 的角色標記也只有四個實作角色，所以列在 tasks 的 Workflow follow-up）。`e2e/shared/api-stubs.ts` 的 `errorEnvelope` 帶 `traceId: "e2e-stub"`（符合格式），用 `toHaveText` 比對整個錯誤橫幅的既有案例會多出追蹤碼那一行，要改成比對說明句並斷言那一行；`[07-01-S69]` 改為斷言顯示追蹤碼
+- integration：各處既有的 Vitest＋RTL＋MSW 測試補「有追蹤碼」與「斷線或逾時」兩案，與 07-01 Scenario 編號標在測試名稱（`[07-01-S74]` 等）；沿用 `frontend/src/test/*-fixtures.ts` 已有的 `traceId`（`session-fixtures.ts` 只有 MSW handler，不需要改；改到 `SessionState` 形狀的既有字面斷言在 tasks 3.1 逐一列出）
+- e2e：只修改既有斷言，由 acceptance-verifier 在驗收時改（frontend-developer 的角色定義不含根目錄 `e2e/`，`rules.tasks` 的角色標記也只有四個實作角色，所以列在 tasks 的 Workflow follow-up）。`e2e/shared/api-stubs.ts` 的 `errorEnvelope` 帶 `traceId: "e2e-stub"`（符合格式），用 `toHaveText` 比對整個錯誤橫幅的既有案例會多出追蹤碼那一行，要改成比對說明句並斷言那一行；`[07-01-S69]` 改為斷言顯示追蹤碼；`e2e/system-health/dev-gallery.spec.ts` 的目錄連結數 20 改 21。另外兩條以 `scrollWidth` 判定的 Scenario（`error-trace-display`「長追蹤碼完整顯示且不撐破版面」、`component-gallery`「長追蹤碼樣本不撐破版面」）jsdom 量不到版面，由 acceptance-verifier 寫成標上 Scenario 名稱的 Playwright 測試
 - 依據 testing-agent-rules T1（三層位置）、`system-design.md` §前端技術要點 › 測試前提
 
 ### D10：元件展示頁新增「追蹤碼」一節
@@ -92,11 +92,11 @@
 - [既有測試以整段文字比對錯誤區塊，加上這一行後失敗] → tasks 列出已知要改的檔；每個前端群組跑完整 `pnpm --filter frontend test`，e2e 群組跑受影響的 spec 檔
 - [導覽 state 可被使用者竄改，注入字串或 HTML] → D5 讀取側一律 `isTraceId`；只以文字節點輸出；spec 有負向 Scenario「帶過去的追蹤碼格式不合時當作沒有」
 - [說明句消失而追蹤碼殘留] → D3 同一個 state 值；各處測試驗「句子清掉時那一行也消失」
-- [錯誤提示裡拖曳選取追蹤碼時，提示被滑動手勢關掉] → `ui-design.md` §版面與控制項對照 D 手機列第 3 點列為驗收預期；acceptance 以 Playwright 驗
+- [錯誤提示裡拖曳選取追蹤碼時，提示被滑動手勢關掉] → D4 在追蹤碼那一行按下指標時不啟動滑動關閉，tasks 2.3 附測試；`ui-design.md` §版面與控制項對照 D 手機列第 3 點由 acceptance 以 Playwright 再驗
 - [01-02-S51 已有帳號的 Email 看不出差別] → 兩種情況的追蹤碼都是各自隨機產生，不構成差別（`system-design.md` §權限檢查點）
 - [核可的 artifact 在規劃中無法開啟，按鈕變體依 decisions 檔描述選定（ui-design 待決 3）] → frontend-developer 交付前與 artifact 對一次；不同時以 artifact 為準並回報
-- [`component-gallery` 主規格「展示頁列出每個宣告的項目」「目錄依網址錨點標示目前區塊」寫十四個區塊，程式已有 20 個] → 既有落差，本次的 ADDED Requirement 不寫總數，只寫新區塊的位置；落差回報給主 session，不在本 change 修
-- [PR #947 未合併時本 change 先合併，openspec 會指向 `main` 上不存在的 07-01 條文] → tasks 最後一組列合併順序檢查
+- [`component-gallery` 主規格「展示頁列出每個宣告的項目」「目錄依網址錨點標示目前區塊」寫十四個區塊，程式已有 20 個] → 既有落差，本次的 ADDED Requirement 不寫總數，只寫新區塊的位置；落差列在 tasks 的 Workflow follow-up 回報主 session 另案處理，不在本 change 修
+- [PR #947 未合併時本 change 先合併，openspec 會指向 `main` 上不存在的 07-01 條文；`pnpm check:scenarios --page 07-01` 在本分支也讀不到 S74～S82] → tasks 9.1 以「PR #947 已合併、且 `origin/main` 已併進本分支」為前提，Workflow follow-up 列合併順序檢查
 
 ## Migration Plan
 
