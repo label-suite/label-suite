@@ -71,6 +71,7 @@ export function VerifyEmailChangeView() {
         {unavailable ? (
           <OneTimeLinkRetryPanel
             sentence="verifyEmail.unavailable"
+            traceId={controller.traceId}
             retrying={controller.retrying}
             onRetry={controller.retry}
           />

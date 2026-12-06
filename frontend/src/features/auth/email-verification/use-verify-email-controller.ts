@@ -14,7 +14,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { isApiError } from "@/api/api-error";
+import { isApiError, traceIdOf } from "@/api/api-error";
 import { createRegistrationVerification } from "@/api/generated/label-suite";
 
 import { readOneTimeLinkToken } from "../one-time-link-token";
@@ -34,6 +34,11 @@ const LINK_UNUSABLE = "ACCOUNT_LINK_UNUSABLE";
 export interface VerifyEmailController {
   /** The current result. */
   outcome: VerifyEmailOutcome;
+  /**
+   * The failed request's trace id while the outcome is `unavailable`, else
+   * null. A retry keeps it on screen until the new result replaces both.
+   */
+  traceId: string | null;
   /** A retry is in flight: 「重試」 is disabled and shows progress. */
   retrying: boolean;
   /** Sends the same token again; does nothing while a retry is in flight. */
@@ -55,26 +60,37 @@ function outcomeForError(error: unknown): VerifyEmailOutcome {
   return "unavailable";
 }
 
+/** A result and, for `unavailable`, the failed request's trace id. */
+interface Shown {
+  /** The result. */
+  outcome: VerifyEmailOutcome;
+  /** The trace id under the no-response sentence, or null. */
+  traceId: string | null;
+}
+
 /** The landing page's state. */
 export function useVerifyEmailController(): VerifyEmailController {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [outcome, setOutcome] = useState<VerifyEmailOutcome>("pending");
+  // The outcome and its trace id live in one value, replaced together.
+  const [shown, setShown] = useState<Shown>({ outcome: "pending", traceId: null });
   const [retrying, setRetryingState] = useState(false);
   // Memory only: gone with the page, so a reload cannot resend it.
   const token = useRef<string | null>(null);
+  const { outcome } = shown;
   // StrictMode runs the mount effect twice on the same component; the token is sent once.
   const started = useRef(false);
   // Read synchronously, so a second press before the re-render still sees the first.
   const retryingRef = useRef(false);
 
   const verify = useCallback(
-    async (value: string): Promise<VerifyEmailOutcome> => {
+    async (value: string): Promise<Shown> => {
       try {
         await createRegistrationVerification({ token: value });
       } catch (error: unknown) {
-        return outcomeForError(error);
+        const outcome = outcomeForError(error);
+        return { outcome, traceId: outcome === "unavailable" ? traceIdOf(error) : null };
       }
       // The new account replaces whoever was signed in here (spec 01-02 Q15):
       // nothing of the previous account may stay in the cache.
@@ -82,7 +98,7 @@ export function useVerifyEmailController(): VerifyEmailController {
       // Whatever the recheck stores, the dashboard's guard reads it from the
       // cache; its answer does not change what this page shows.
       await reloadSessionState(queryClient).catch(() => null);
-      return "success";
+      return { outcome: "success", traceId: null };
     },
     [queryClient],
   );
@@ -97,11 +113,11 @@ export function useVerifyEmailController(): VerifyEmailController {
       navigate(VERIFY_EMAIL_PATH, { replace: true });
     }
     if (value === null) {
-      setOutcome("unusable");
+      setShown({ outcome: "unusable", traceId: null });
       return;
     }
     token.current = value;
-    void verify(value).then(setOutcome);
+    void verify(value).then(setShown);
   }, [location.hash, location.search, navigate, verify]);
 
   useEffect(() => {
@@ -126,9 +142,9 @@ export function useVerifyEmailController(): VerifyEmailController {
     void verify(value).then((next) => {
       retryingRef.current = false;
       setRetryingState(false);
-      setOutcome(next);
+      setShown(next);
     });
   }, [verify]);
 
-  return { outcome, retrying, retry };
+  return { outcome, traceId: shown.traceId, retrying, retry };
 }

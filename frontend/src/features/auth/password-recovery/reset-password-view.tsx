@@ -87,6 +87,7 @@ export function ResetPasswordView() {
             <FormErrorBanner
               ref={bannerRef}
               sentence={controller.unavailable ? "resetPassword.error.unavailable" : null}
+              traceId={controller.traceId}
             />
             <SetPasswordForm controller={controller} submitKey={copy.submit} />
           </>
@@ -110,6 +111,7 @@ export function ResetPasswordView() {
         {controller.outcome === "unavailable" ? (
           <OneTimeLinkRetryPanel
             sentence="resetPassword.error.unavailable"
+            traceId={controller.checkTraceId}
             retrying={controller.retrying}
             onRetry={controller.retry}
           />
