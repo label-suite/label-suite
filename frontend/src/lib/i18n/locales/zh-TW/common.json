@@ -10,5 +10,11 @@
     "close": "關閉通知",
     "label": "通知",
     "region": "通知（{hotkey}）"
+  },
+  "traceId": {
+    "label": "追蹤碼：{{traceId}}",
+    "copy": "複製",
+    "copied": "已複製",
+    "copyLabel": "複製追蹤碼"
   }
 }
