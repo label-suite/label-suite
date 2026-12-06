@@ -4,12 +4,12 @@ description: '所有登入後的使用者在每一頁都用同一套側欄知道
 category: '規格書'
 tags: [規格書, 共用介面, 已定案]
 createdAt: '2026-11-04'
-updatedAt: '2026-12-02'
+updatedAt: '2026-12-06'
 ---
 
 # 07-01 側欄導覽
 
-:badge[已定案]{variant="success"} :badge[變更 #725]{variant="warning" href="https://github.com/label-suite/label-suite/issues/725"} :badge[共用介面]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #941]{variant="warning" href="https://github.com/label-suite/label-suite/issues/941"} :badge[共用介面]{variant="neutral"}
 
 > 來源：舊 repo `specs/shared/008-sidebar-navbar-shared/spec.md`（100 條）、`specs/foundation/000-foundation/spec.md` 的 6 條業務規則（依 [搬移設計文件](../../development/workflow/spec-migration.mdx) 的 D4）
 > 參考畫面：無獨立頁面，不嵌入 `PrototypeFrame`。側欄出現在每一個登入後頁面裡，畫面以 `design/prototype/pages/shared/sidebar.js` 與 `sidebar.css` 為準（[§已確認決議](#已確認決議) Q5）
@@ -253,8 +253,8 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 
 1. 使用者關閉作用中的頁籤，而它不是最右邊的 → 焦點移到原本緊鄰右邊的那個頁籤
 2. 使用者關閉作用中的頁籤，而它是最右邊的 → 焦點移到原本緊鄰左邊的那個頁籤
-3. 使用者關閉後已經沒有任何頁籤 → 沒有頁籤可以移焦，<mark>頁籤列寫「沒有開啟的頁籤」，內容區顯示同一句、說明「從左側選單開啟一個頁面，它會出現在這裡。」與「回儀表板」，網址不變；較窄的螢幕說明改為「從下方選單開啟一個頁面，它會出現在這裡。」（[§已確認決議](#已確認決議) Q24）。空狀態的完整規則見 [規格 07-02 §頁籤列的位置](./02-workspace-tabs.mdx#頁籤列的位置)</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>
-4. 使用者關閉的不是作用中的頁籤 → 焦點與目前頁面都不變<mark>；唯一的例外是那個頁籤有未儲存變更：先切到該頁籤由該頁顯示自己的確認對話，使用者取消就停在該頁籤，確認關閉後回到原本作用中的頁籤，焦點也回到那裡（[§已確認決議](#已確認決議) Q23）</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>
+3. 使用者關閉後已經沒有任何頁籤 → 沒有頁籤可以移焦，頁籤列寫「沒有開啟的頁籤」，內容區顯示同一句、說明「從左側選單開啟一個頁面，它會出現在這裡。」與「回儀表板」，網址不變；較窄的螢幕說明改為「從下方選單開啟一個頁面，它會出現在這裡。」（[§已確認決議](#已確認決議) Q24）。空狀態的完整規則見 [規格 07-02 §頁籤列的位置](./02-workspace-tabs.mdx#頁籤列的位置)
+4. 使用者關閉的不是作用中的頁籤 → 焦點與目前頁面都不變；唯一的例外是那個頁籤有未儲存變更：先切到該頁籤由該頁顯示自己的確認對話，使用者取消就停在該頁籤，確認關閉後回到原本作用中的頁籤，焦點也回到那裡（[§已確認決議](#已確認決議) Q23）
 
 ### 在不同裝置上使用側欄
 
@@ -316,7 +316,9 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 | 使用者在手機 | 不提供快捷鍵總覽入口，按 `?` 也不開啟 |
 | 使用者在桌機已收合側欄 | 隱藏快捷鍵入口，保留外觀、通知與登出入口；使用者姓名不佔用登出的位置 |
 | 使用者在手機或已收合側欄時點「系統管理」 | 不展開次選單，直接進入使用者管理 |
-| 系統要向使用者顯示錯誤 | 只顯示使用者看得懂的說明，不出現系統內部的資料結構、路徑或原始錯誤內容 |
+| 系統要向使用者顯示錯誤 | 只顯示使用者看得懂的說明，不出現系統內部的資料結構、路徑或原始錯誤內容；<mark>追蹤碼不算系統內部資訊（[§已確認決議](#已確認決議) Q25）</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
+| <mark>畫面顯示「平台暫時沒有回應」這類通用錯誤，而這次失敗帶有追蹤碼</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>說明下方多一行次要文字色的「追蹤碼：\{追蹤碼\}」，追蹤碼完整顯示，旁邊有「複製」按鈕（無障礙名稱「複製追蹤碼」），按下後按鈕字變「已複製」約 2 秒；表單錯誤、區塊載入失敗、區段錯誤訊息與錯誤提示都用同一行（[§已確認決議](#已確認決議) Q26）</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
+| <mark>通用錯誤的這次失敗沒有追蹤碼（請求沒有送達，例如斷線或逾時）</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>不顯示追蹤碼那一行，只有說明（[§已確認決議](#已確認決議) Q26）</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
 
 ## 邊界情況（Edge Case）
 
@@ -335,8 +337,9 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 | 通知清單載入失敗 | 入口仍可點，清單顯示載入失敗的說明，不影響其他導覽 |
 | 使用者觸發需要等待的操作 | 很短的時間內就看到進行中的提示，不會以為沒反應 |
 | 手機的下方主導覽與頁面的主要操作重疊 | 主要操作不被遮擋，使用者點得到 |
-| 關閉後已經沒有任何工作頁籤 | <mark>頁籤列寫「沒有開啟的頁籤」，內容區顯示同一句、說明與「回儀表板」，網址不變</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>，沒有焦點要移動 |
+| 關閉後已經沒有任何工作頁籤 | 頁籤列寫「沒有開啟的頁籤」，內容區顯示同一句、說明與「回儀表板」，網址不變，沒有焦點要移動 |
 | 使用者只用鍵盤操作側欄 | 可以走到每一個控制項，而且看得出目前焦點在哪裡 |
+| <mark>按「複製」時瀏覽器不允許寫入剪貼簿</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>改為選取追蹤碼文字，讓使用者自己複製；按鈕字不變成「已複製」（[§已確認決議](#已確認決議) Q26）</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
 
 ## 驗收標準
 
@@ -403,9 +406,9 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 | 07-01-S59 | 手機不啟用收合 | 使用者在手機 | 點導覽區域 | 不會收合，維持上方品牌列加下方主導覽 |
 | 07-01-S60 | 關閉作用中的頁籤後焦點移動 | 已開啟三個以上頁籤，作用中的不是最右邊 | 關閉作用中的頁籤 | 焦點移到原本緊鄰右邊的頁籤 |
 | 07-01-S61 | 關閉最右側的作用中頁籤後焦點移動 | 已開啟兩個以上頁籤，作用中的是最右邊 | 關閉作用中的頁籤 | 焦點移到原本緊鄰左邊的頁籤 |
-| 07-01-S62 | 關閉非作用中的頁籤不動焦點 | 已開啟兩個以上頁籤<mark>，要關的那個沒有未儲存變更</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | 關閉一個不是作用中的頁籤 | 焦點與目前頁面都不變 |
-| 07-01-S63 | 確認關閉非作用中的未儲存頁籤後回到原本的頁籤 | <mark>頁籤 A 作用中；使用者關閉非作用中、有未儲存變更的頁籤 B，畫面已切到 B 並出現 B 這一頁的確認對話</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>確認關閉</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>B 關閉，回到 A，焦點落在 A</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> |
-| 07-01-S64 | 關閉後沒有任何工作頁籤 | 只剩一個頁籤且它是作用中的 | 關閉它 | <mark>頁籤列寫「沒有開啟的頁籤」，內容區顯示同一句、「從左側選單開啟一個頁面，它會出現在這裡。」與「回儀表板」，網址不變</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>，沒有焦點要移動 |
+| 07-01-S62 | 關閉非作用中的頁籤不動焦點 | 已開啟兩個以上頁籤，要關的那個沒有未儲存變更 | 關閉一個不是作用中的頁籤 | 焦點與目前頁面都不變 |
+| 07-01-S63 | 確認關閉非作用中的未儲存頁籤後回到原本的頁籤 | 頁籤 A 作用中；使用者關閉非作用中、有未儲存變更的頁籤 B，畫面已切到 B 並出現 B 這一頁的確認對話 | 確認關閉 | B 關閉，回到 A，焦點落在 A |
+| 07-01-S64 | 關閉後沒有任何工作頁籤 | 只剩一個頁籤且它是作用中的 | 關閉它 | 頁籤列寫「沒有開啟的頁籤」，內容區顯示同一句、「從左側選單開啟一個頁面，它會出現在這裡。」與「回儀表板」，網址不變，沒有焦點要移動 |
 | 07-01-S65 | 用鍵盤走過側欄所有控制項 | 停在任一登入後頁面 | 只用鍵盤依序移動焦點 | 每個導覽項與工具入口都走得到，且看得出目前焦點在哪 |
 | 07-01-S66 | 手機底部導覽不遮擋主要操作 | 使用者在手機，頁面有主要操作按鈕 | 查看頁面 | 主要操作沒有被下方導覽遮擋，點得到 |
 | 07-01-S67 | 語言文字較長時導覽不截斷 | 語言為英文，某導覽項文字較長 | 查看側欄 | 文字仍然看得懂，沒有被截斷到無法辨識 |
@@ -415,10 +418,19 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 | 07-01-S71 | 桌機能完整導覽 | 使用者在桌機 | 查看並操作側欄 | 拿得到完整導覽，內容不被遮擋、不重疊、不需左右滑動 |
 | 07-01-S72 | 平板能完整導覽 | 使用者在平板 | 查看並操作側欄 | 同上 |
 | 07-01-S73 | 手機能完整導覽 | 使用者在手機 | 查看並操作下方主導覽 | 同上 |
+| 07-01-S74 | 通用錯誤附上追蹤碼 | <mark>某個操作失敗，平台回應帶有追蹤碼 `9c1d7e2a`</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>查看畫面上的錯誤說明</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>說明下方以次要文字色顯示「追蹤碼：9c1d7e2a」與「複製」按鈕，沒有資料結構、路徑或原始錯誤內容</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
+| 07-01-S75 | 沒有追蹤碼時不顯示那一行 | <mark>某個操作因斷線失敗，沒有收到回應</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>查看畫面上的錯誤說明</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>只有通用說明，沒有「追蹤碼」那一行</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
+| 07-01-S76 | 複製追蹤碼 | <mark>畫面顯示「追蹤碼：9c1d7e2a」</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>點擊「複製」</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>剪貼簿內容是 `9c1d7e2a`，按鈕字變「已複製」，約 2 秒後變回「複製」</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
+| 07-01-S77 | 剪貼簿不允許寫入 | <mark>畫面顯示追蹤碼，瀏覽器不允許寫入剪貼簿</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>點擊「複製」</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>追蹤碼文字被選取，按鈕字維持「複製」</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
+| 07-01-S78 | 表單錯誤附上追蹤碼 | <mark>登入時平台沒有回應，回應帶有追蹤碼</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>查看登入表單上方的錯誤說明</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>「平台暫時沒有回應，請稍後再試。」下方有追蹤碼那一行</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
+| 07-01-S79 | 區塊載入失敗附上追蹤碼 | <mark>系統管理員開啟使用者管理，帳號列表載入失敗，回應帶有追蹤碼</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>查看列表位置的錯誤說明</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>錯誤說明下方有追蹤碼那一行，「重試」照常可點</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
+| 07-01-S80 | 區段錯誤訊息附上追蹤碼 | <mark>使用者在個人設定儲存某個區段時平台沒有回應，回應帶有追蹤碼</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>查看該區段的錯誤訊息</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>錯誤訊息下方有追蹤碼那一行</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
+| 07-01-S81 | 錯誤提示附上追蹤碼 | <mark>系統管理員停用帳號時平台沒有回應，回應帶有追蹤碼</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>查看跳出的錯誤提示</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>「這次的變更沒有儲存」提示內有追蹤碼那一行</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
+| 07-01-S82 | 螢幕閱讀器讀出複製按鈕 | <mark>使用螢幕閱讀器，畫面顯示追蹤碼</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>移到「複製」按鈕</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>讀出「複製追蹤碼」</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
 
 ## 待釐清
 
-**目前沒有待釐清的項目。** 五題都已由維護者於 2026-11-08 裁定，見[§已確認決議](#已確認決議)：Q2、Q5、Q6、Q7 由維護者拍板，Q4 依本頁來源 `shared:FR-018F` 的明文免責折回。另有兩條於 2026-11-09 新增並同時定案：**Q13**（由[規格 02-01](../02-dashboard/01-dashboard.mdx) Q2 引出）與 **Q14**（由[規格 01-04](../01-account/04-profile.mdx) Q7 引出，取代 Q10）。**Q15、Q16、Q17、Q18** 於 2026-11-24 新增並同時定案（維護者 2026-11-23、2026-11-24 裁定）。**Q19、Q20、Q21** 於 2026-11-27 新增並同時定案（維護者 2026-11-27 裁定）。**Q22** 於 2026-11-28 新增並同時定案（維護者 2026-11-28 裁定，位置的部分取代 Q20）。**Q23、Q24** 於 2026-11-29 新增並同時定案（維護者 2026-11-29 裁定）。題號**只增不重排**，所以後續若有新題目從 Q25 起算。
+**目前沒有待釐清的項目。** 五題都已由維護者於 2026-11-08 裁定，見[§已確認決議](#已確認決議)：Q2、Q5、Q6、Q7 由維護者拍板，Q4 依本頁來源 `shared:FR-018F` 的明文免責折回。另有兩條於 2026-11-09 新增並同時定案：**Q13**（由[規格 02-01](../02-dashboard/01-dashboard.mdx) Q2 引出）與 **Q14**（由[規格 01-04](../01-account/04-profile.mdx) Q7 引出，取代 Q10）。**Q15、Q16、Q17、Q18** 於 2026-11-24 新增並同時定案（維護者 2026-11-23、2026-11-24 裁定）。**Q19、Q20、Q21** 於 2026-11-27 新增並同時定案（維護者 2026-11-27 裁定）。**Q22** 於 2026-11-28 新增並同時定案（維護者 2026-11-28 裁定，位置的部分取代 Q20）。**Q23、Q24** 於 2026-11-29 新增並同時定案（維護者 2026-11-29 裁定）。**Q25、Q26** 於 2026-12-06 新增並同時定案（維護者 2026-12-06 裁定）。題號**只增不重排**，所以後續若有新題目從 Q27 起算。
 
 ## 已確認決議
 
@@ -645,10 +657,30 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 > 理由：第 3 條原本只寫「頁籤列顯示空狀態」，沒有寫畫面上有什麼；照維護者核可的畫面（[Issue #725](https://github.com/label-suite/label-suite/issues/725) 留言裡的畫面 artifact 面板 D3）定下來。較窄的螢幕主導覽在下方，「從左側選單」不成立，所以說明換字。完整規則見[規格 07-02 §已確認決議](./02-workspace-tabs.mdx#已確認決議) Q16。
 > 來源：[Issue #725](https://github.com/label-suite/label-suite/issues/725) 的釐清關卡（Q3），維護者 2026-11-29 裁定
 
+### Q25. 追蹤碼算不算「系統內部資訊」？（已定案，維護者裁定 2026-12-06）
+
+- [x] **不算，可以顯示給使用者**
+- [ ] 算，通用錯誤一律不附追蹤碼
+
+> 理由：追蹤碼只用來辨識這一次失敗，本身不含資料結構、路徑或原始錯誤內容；使用者把它轉給系統管理員，管理員就能找到是哪一次失敗。[開發規則 A7](../../development/rules/api-agent-rules.mdx#a7-錯誤處理與安全訊息) 也要求這類錯誤附上它。
+> 落地位置：[§卡控機制](#卡控機制)。
+> 來源：[Issue #941](https://github.com/label-suite/label-suite/issues/941) 的 SDD 系統分析，維護者 2026-12-06 裁定
+
+### Q26. 追蹤碼怎麼顯示？（已定案，維護者裁定 2026-12-06）
+
+- [x] **通用錯誤下方一行次要文字色的「追蹤碼：\{追蹤碼\}」，完整顯示，附「複製」按鈕；沒有追蹤碼時整行不出現；全站各種錯誤呈現都用同一行**
+- [ ] 只顯示追蹤碼文字，沒有複製按鈕
+- [ ] 不寫進規格書，只追溯到開發規則
+
+> 理由：全站共用一種寫法，各頁規格不必各自重寫；寫在共用介面這一頁，之後改畫面的人在規格書就找得到。英文介面為「Trace ID: \{traceId\}」「Copy」「Copied」，無障礙名稱「Copy trace ID」。
+> 落地位置：[§卡控機制](#卡控機制)、[§邊界情況（Edge Case）](#邊界情況edge-case)、[§驗收標準](#驗收標準)。
+> 來源：[Issue #941](https://github.com/label-suite/label-suite/issues/941) 留言中維護者 2026-12-06 核可的提案
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#941](https://github.com/label-suite/label-suite/issues/941) | 2026-12-06 | 頁首、§卡控機制、§邊界情況、§驗收標準、§已確認決議；清掉上一輪（#725）的變更標示，內容不變 | 「系統要向使用者顯示錯誤」只寫不出現系統內部資料，沒有說追蹤碼算不算；通用錯誤沒有追蹤碼 | 追蹤碼不算系統內部資訊；通用錯誤下方附「追蹤碼」一行與「複製」，沒有追蹤碼時不顯示，剪貼簿不允許時改為選取文字；新增 Scenario `07-01-S74`～`07-01-S82` | **新增 Q25、Q26**（維護者裁定 2026-12-06） |
 | [#897](https://github.com/label-suite/label-suite/issues/897) | 2026-12-02 | §變更紀錄 | 既有紀錄未按日期一致排列 | 依日期由新到舊排列，同日紀錄維持原相對順序 | 無新決議，規則一條未改 |
 | [#820](https://github.com/label-suite/label-suite/issues/820) | 2026-11-30 | §驗收標準 | 表格四欄（Scenario／Given／When／Then），沒有編號 | 表格最前面加一欄 ID，73 列依現有列序從 1 起填號；只增不重排，之後新增列接在後面，刪除的 ID 記入本表。Scenario、Given、When、Then 的文字一字未改 | **無新決議，條文一字未改** |
 | [#725](https://github.com/label-suite/label-suite/issues/725) | 2026-11-29 | §規格 › 工作頁籤的位置 第 3、4 條、§邊界情況 一列、§驗收標準 兩列改寫與新增一列、§待釐清、§已確認決議 新增 Q23、Q24；#722 的標示清掉，內容不變 | 關到不剩時只寫「頁籤列顯示空狀態」；關閉非作用中的頁籤一律不動焦點與目前頁面 | 空狀態是頁籤列「沒有開啟的頁籤」、內容區同一句加說明與「回儀表板」、網址不變，較窄的螢幕說明換成「從下方選單…」；非作用中、有未儲存變更的頁籤是例外：先切過去由該頁確認，取消停在那裡，確認後回到原本作用中的頁籤。Scenario「關閉非作用中的頁籤不動焦點」的 Given 限定沒有未儲存變更，「關閉後沒有任何工作頁籤」的 Then 寫出空狀態內容，新增 Scenario「確認關閉非作用中的未儲存頁籤後回到原本的頁籤」 | Q23、Q24 |
