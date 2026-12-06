@@ -1,6 +1,6 @@
 ---
 title: '候選資料表字典與關聯限制'
-description: '46 張候選資料表、391 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 10 張與系統管理組的權限矩陣 2 張、稽核紀錄 1 張已落地，其餘仍是規劃結構。'
+description: '46 張候選資料表、392 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 10 張與系統管理組的權限矩陣 2 張、稽核紀錄 1 張已落地，其餘仍是規劃結構。'
 category: '架構'
 tags: [架構, 資料模型, 字典, 關聯限制]
 createdAt: '2026-11-11'
@@ -36,12 +36,12 @@ import PluginView from '@/components/PluginView.astro';
 
 ### 規模
 
-字典收 **46 張候選表、391 欄、43 個單欄 FK**；其中 13 張已落地，其餘是規劃結構。
+字典收 **46 張候選表、392 欄、43 個單欄 FK**；其中 13 張已落地，其餘是規劃結構。
 
 | 項目 | 數 | 說明 |
 | :--- | ---: | :--- |
 | 候選表 | **46 張** | 分成九個領域，見[§九個領域分組](#九個領域分組) |
-| 欄位 | **391 欄** | 只收持久與內嵌；推導值列在各組的§不進表的推導值。算式見[附錄](#附錄統計與驗收對照) |
+| 欄位 | **392 欄** | 只收持久與內嵌；推導值列在各組的§不進表的推導值。算式見[附錄](#附錄統計與驗收對照) |
 | 單欄 FK | **43** | 畫在 ER 圖上 |
 | 複合 FK | 不寫條數 | 逐條在各組的§關聯與限制；為什麼不寫條數見[附錄](#附錄統計與驗收對照)的「計數方式」 |
 | 已落地 | **13 張** | `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`account_avatar_orphan_scan_cursor`、`admin_role_permission`、`admin_role_permission_version`、`audit_events`；落地的標法見開頭的警示框 |
@@ -76,7 +76,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 分組 | 張數 | 對應模組 | 資料責任 |
 | :--- | ---: | :--- | :--- |
-| `account` | 11 | 01 帳號 | 帳號本身、登入狀態與它的 refresh token、一次性連結與重設申請的計次、自行註冊的待驗證請求、待驗證的 Email 變更、通知開關、失去引用的頭像回收候選、孤兒頭像掃描游標、刪除請求（**提案**：放進這一組） |
+| `account` | 11 | 01 帳號 | 帳號本身、登入狀態與它的 refresh token、一次性連結與重設申請的計次、自行註冊的待驗證請求、待驗證的 Email 變更、通知開關、失去引用的頭像回收候選、孤兒頭像掃描游標、刪除請求 |
 | `admin` | 5 | 06 系統管理 | 稽核事件、權限矩陣與它的版本、AI 輔助流程的 run 與事件（**提案**：放進這一組） |
 | `dataset` | 5 | 05 資料集 | 資料集、版本（含版本來源）、來源批次、項目與受保護紀錄 |
 | `task` | 5 | 03 任務管理 | 任務本體、設定版本、指引版本、成員、審核員名冊 |
@@ -110,7 +110,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ---
 
-## 二、`account` 帳號（10 張）
+## 二、`account` 帳號（11 張）
 
 **權威頁是 [01-05 登入狀態](../../specs/01-account/05-login-state.mdx#資料欄位)**——規格自己寫明它「不定義任何畫面欄位，上表是其他頁共用的規則依據」，而且「表中沒有任何一欄是使用者可以直接編輯的」。所以帳號層欄位的來源一律記 01-05，01-01 到 01-04 是讀它。
 
@@ -133,6 +133,7 @@ import PluginView from '@/components/PluginView.astro';
 | `created_at` | 建立時間 | `timestamptz` | 系統寫入 | — | [06-01](../../specs/06-admin/01-user-management.mdx#資料欄位)：**不可修改**；列表顯示到日，依瀏覽者裝置時區 |
 | `updated_at` | 最後修改時間 | `timestamptz` | 系統寫入 | — | — |
 | `anonymized_at` | 匿名化時間 | `timestamptz` | **可空** | 空值＝未匿名化 | [ADR-008 D7](../../development/adr/008-deployment-and-operations.mdx#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)：個資欄位清掉之後這個帳號**不能再登入**（應用層） |
+| `anonymized_code` | 已刪除帳號的短碼 | `char(6)` | **可空** | **唯一**（唯一索引；空值不參與比較）；空值＝未匿名化 | [06-01 §帳號列表](../../specs/06-admin/01-user-management.mdx#帳號列表)：已刪除的帳號顯示「已刪除的使用者 #短碼」，短碼 6 個字元、同一個帳號固定、不同帳號不同、不含任何個資 |
 | `google_subject` | 已連結的 Google 帳號的固定識別碼（OIDC 的 `sub`） | `varchar(255)` | **可空** | **唯一**；空值＝沒有連結 Google | [01-05 的 Q18](../../specs/01-account/05-login-state.mdx#已確認決議)：看的是「有沒有帳號**連結**這個 Google 帳號」、**不看 Email 是否相同**，所以要存 Google 那一側不會變的識別；[ADR-004 D5](../../development/adr/004-auth-and-security.mdx#d5-google-登入綁定既有帳號的條件)：綁定時寫入 |
 | `google_email` | 已連結的 Google 帳號回報的 Email，只供本人辨認連的是哪一個 | `varchar(254)` | **可空** | — | [01-04 §連結 Google 帳號](../../specs/01-account/04-profile.mdx#連結-google-帳號)：已連結時顯示連結的是哪一個 Google 帳號，還沒記下時只顯示「已連結」。空值＝沒有連結，或還沒記下。**不參與登入判定**，登入只看 `google_subject` |
 | `credential_version` | 憑證版本 | `integer` | 系統寫入 | CHECK `>= 0`；預設 0 | [ADR-004 D2](../../development/adr/004-auth-and-security.mdx#d2-授權用的角色每次從資料庫讀)：access token 帶著它，每個已驗證的請求都和這一欄比對；**只增不減** |
@@ -141,6 +142,7 @@ import PluginView from '@/components/PluginView.astro';
 :::note{title="欄位的實作細節" collapsible}
 - `email`：正規化在應用層做、寫入正規化後的值，唯一限制直接落在這一欄；**不用 `lower(email)` 表達式索引**，因為 SQLite 的 `lower()` 只轉 ASCII，與正規化的結果不同，兩種資料庫會判出不同的重複（[01-05 的 Q14](../../specs/01-account/05-login-state.mdx#已確認決議) 要求兩者結果相同）。匿名化時的改寫值見下表「寫入者」
 - `name`：匿名化時的改寫值見下表「寫入者」
+- `anonymized_code`：匿名化時由應用層配發，字元集是去掉 `0`、`O`、`1`、`I`、`L` 之後的大寫英數字（31 個字元），以密碼學亂數逐字抽出，與 `id`、姓名、Email 都沒有推導關係；配發前先查是否已被使用，撞號就重抽，唯一索引擋住同時配發同一個值的極端情況。**不加 CHECK**：SQLite 加 CHECK 要重建 `users`，會連帶移除 Seeder 觸發器並撞上 `account_session` 的 RESTRICT；長度與字元集、以及「`anonymized_at` 與 `anonymized_code` 同時為空或同時有值」都在應用層保證。畫面上的「已刪除的使用者 #短碼」由前端依介面語言組字，**不取存放的 `name`**；這一欄不參與關鍵字搜尋
 - `contact_info`：規格只說「可留空」、沒說怎麼表示空，所以**沿用原始規劃的 `NOT NULL default ''`**，與本文件其他「選填但欄位必填」的欄一致
 - `google_subject`：長度 255 依 OIDC 對 `sub` 的上限（**提案**）
 - `google_email`：**已落地**於 Alembic revision `31d64e7c8477`（`add_column`，可空、無預設值、無索引，兩種資料庫相同）。存 Google 回報的 Email 經 `users.email` 同一套正規化之後的值，正規化後超過 254 字就存空值；**不加唯一**，它只是顯示用的快照。從個人設定連結、登入頁自動連結時寫入，之後每次用 Google 登入都更新成 Google 當下回報的值；`google_subject` 為空時它必為空（應用層）
@@ -150,9 +152,9 @@ import PluginView from '@/components/PluginView.astro';
 
 | | |
 | :--- | :--- |
-| **寫入者** | 本人改 `name`、`contact_info`、`avatar_url`、`hashed_password`（[01-04](../../specs/01-account/04-profile.mdx)）；系統管理員改 `name`、`email`、`role`、`is_active`（[06-01](../../specs/06-admin/01-user-management.mdx) §編輯帳號、§停用與啟用）；系統在綁定 Google 時寫入 `google_subject` 與 `google_email`、在每次 Google 登入時更新 `google_email`，在高風險憑證變更與停用時把 `credential_version` 加一；`is_seeder` 只由初始化指令寫入；`email` 由本人**只能走換 Email 流程**，不直接改；**例外有兩個**：系統管理員在 06-01 直接改（同時把 `credential_version` 加一、撤銷全部登入狀態、作廢設定密碼連結、取消待驗證的 Email 變更），以及匿名化：系統在匿名化時寫入 `anonymized_at`，並把 `email` 改寫成 `deleted-<id>@invalid`、`name` 改寫成「已刪除的使用者」、`google_email` 清為空值（[ADR-008 D7](../../development/adr/008-deployment-and-operations.mdx#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)） |
-| **讀取權限** | 本人讀自己全部，**`hashed_password`、`google_subject`、`credential_version` 除外**——這三欄只有認證流程讀，任何回應都不帶；`hashed_password` 只以「有沒有本地密碼」的真假回給本人。`google_email` **只有本人讀得到**（[01-04 §連結 Google 帳號](../../specs/01-account/04-profile.mdx#連結-google-帳號)）。系統管理員讀全部、除外上面三欄與 `google_email`（[06-01](../../specs/06-admin/01-user-management.mdx) 那六列**平台成員一律看不到**）；其他角色只讀 `name` 與頭像 |
-| **不可變** | `id`、`created_at`；`anonymized_at` 寫入後不再改（**提案**）；`credential_version` 只增不減；`is_seeder` 寫入後不再改（既有 capability `user-management`） |
+| **寫入者** | 本人改 `name`、`contact_info`、`avatar_url`、`hashed_password`（[01-04](../../specs/01-account/04-profile.mdx)）；系統管理員改 `name`、`email`、`role`、`is_active`（[06-01](../../specs/06-admin/01-user-management.mdx) §編輯帳號、§停用與啟用）；系統在綁定 Google 時寫入 `google_subject` 與 `google_email`、在每次 Google 登入時更新 `google_email`，在高風險憑證變更與停用時把 `credential_version` 加一；`is_seeder` 只由初始化指令寫入；`email` 由本人**只能走換 Email 流程**，不直接改；**例外有兩個**：系統管理員在 06-01 直接改（同時把 `credential_version` 加一、撤銷全部登入狀態、作廢設定密碼連結、取消待驗證的 Email 變更），以及匿名化：系統管理員刪除一個已停用、不是 Seeder 管理員的帳號時（[06-01 §刪除帳號](../../specs/06-admin/01-user-management.mdx#刪除帳號)），系統在同一筆交易寫入 `anonymized_at` 與 `anonymized_code`，把 `email` 改寫成 `deleted-<id>@invalid`、`name` 改寫成「已刪除的使用者」、`contact_info` 改成空字串，`avatar_url`、`google_subject`、`google_email`、`hashed_password` 清為空值（解除 Google 連結，之後那個 Google 帳號可以連結到其他帳號），`credential_version` 加一；`is_active` 維持 false，通知開關不動（[ADR-008 D7](../../development/adr/008-deployment-and-operations.mdx#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)、[06-01 §已確認決議](../../specs/06-admin/01-user-management.mdx#已確認決議)） |
+| **讀取權限** | 本人讀自己全部，**`hashed_password`、`google_subject`、`credential_version` 除外**——這三欄只有認證流程讀，任何回應都不帶；`hashed_password` 只以「有沒有本地密碼」的真假回給本人。`google_email` **只有本人讀得到**（[01-04 §連結 Google 帳號](../../specs/01-account/04-profile.mdx#連結-google-帳號)）。系統管理員讀全部、除外上面三欄與 `google_email`（[06-01](../../specs/06-admin/01-user-management.mdx) 那六列**平台成員一律看不到**）；已匿名化的帳號，系統管理員只讀 `anonymized_code`、`role`、`created_at` 與狀態，存放的 `name`、`email` 改寫值不回給任何人；其他角色只讀 `name` 與頭像 |
+| **不可變** | `id`、`created_at`；匿名化之後整列不再改（應用層：對已匿名化帳號的編輯、啟用、停用與重發一律擋下），`anonymized_at` 與 `anonymized_code` 寫入後不再改；`credential_version` 只增不減；`is_seeder` 寫入後不再改（既有 capability `user-management`） |
 | **保留** | **沒有實體刪除**。PRD 的帳號刪除走就地匿名化，稽核事件仍以 `user_id` 指到這一列，畫面顯示成「已刪除的使用者 #短碼」（[ADR-008 D7](../../development/adr/008-deployment-and-operations.mdx#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)） |
 
 ### `account_session` — 一次登入狀態
@@ -175,7 +177,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | | |
 | :--- | :--- |
-| **寫入者** | 全部**系統寫入**。[01-05](../../specs/01-account/05-login-state.mdx#資料欄位) 明寫「表中沒有任何一欄是使用者可以直接編輯的」 |
+| **寫入者** | 全部**系統寫入**。[01-05](../../specs/01-account/05-login-state.mdx#資料欄位) 明寫「表中沒有任何一欄是使用者可以直接編輯的」。帳號刪除時，同一筆交易把這個帳號每一段登入狀態的 `source_info` 清為空值，列本身保留（[06-01 §刪除帳號](../../specs/06-admin/01-user-management.mdx#刪除帳號)） |
 | **讀取權限** | 本人與系統管理員 |
 | **不可變** | `started_at` 建立後不再變；`revoked_at` 一旦有值不再回復 |
 | **保留** | 一段登入狀態結束起**最短一年、最長 13 個月**（[01-05](../../specs/01-account/05-login-state.mdx#登入狀態紀錄的保留與到期清理)）。結束時刻是 `revoked_at`、`started_at` 加 90 天、`last_seen_at` 加 7 天三者最早的那一刻，結束時刻不晚於清除當下往前推 13 個曆月（該月沒有那一天時取月底）就到期：到期而沒被標記作業引用的**整筆清除**（連同它的延續憑證）；仍被引用的**只清 `source_info`**，`started_at`、`logged_out_at`、`user_id`、`revoked_at` 保留，所以耗時照樣算得出來。由每日工作 `purge_login_sessions` 每天清一次、分批確認，正常跑完時最多多留一天 |
@@ -339,11 +341,11 @@ import PluginView from '@/components/PluginView.astro';
 | `user_id` | 私有頭像所屬帳號 | `uuid` | NOT NULL | **複合 PK 之一**；**FK → `users.id`，CASCADE** | `account-profile`：本人頭像只屬於登入者自己的帳號 |
 | `object_key` | 私有儲存核發的頭像物件鍵，不是檔案路徑 | `char(65)` | NOT NULL | **複合 PK 之一** | `upload-storage`：業務參照只保存同範圍的不透明物件鍵 |
 | `detached_at` | 第一次已提交解除引用，或孤兒掃描第一次確認目前無引用的時間 | `timestamptz` | 系統寫入 | — | `account-profile`：提交成功才改變現用頭像；`account-retention`：掃描只以鎖定重讀後的目前引用判斷 |
-| `eligible_at` | 最早允許實體刪除的時間，初次建立固定等於 `detached_at` 加 24 小時 | `timestamptz` | 系統寫入 | 索引；**CHECK** `eligible_at >= detached_at` | `account-retention`：第一次確認無引用滿 24 小時後才可回收；兩種資料庫共用同一絕對時刻判準 |
+| `eligible_at` | 最早允許實體刪除的時間，初次建立等於 `detached_at` 加 24 小時；帳號刪除寫入的候選等於 `detached_at` | `timestamptz` | 系統寫入 | 索引；**CHECK** `eligible_at >= detached_at` | `account-retention`：第一次確認無引用滿 24 小時後才可回收；兩種資料庫共用同一絕對時刻判準 |
 
 | | |
 | :--- | :--- |
-| **寫入者** | 本人頭像替換或移除的儲存交易，在同一筆交易確認舊參照解除時寫入；每日孤兒掃描也可在確認物件目前沒有引用時建立候選，但重跑時保留首次確認時間，不把期限往後推 |
+| **寫入者** | 本人頭像替換或移除的儲存交易，在同一筆交易確認舊參照解除時寫入；帳號刪除的交易清掉 `avatar_url` 時也寫入一列，`eligible_at` 等於 `detached_at`，由下一次每日工作回收（帳號已停用並匿名化，不會再有並行的頭像儲存）；每日孤兒掃描也可在確認物件目前沒有引用時建立候選，但重跑時保留首次確認時間，不把期限往後推 |
 | **讀取權限** | 只有 `account` 模組的回收 service 與 repository；沒有使用者端點 |
 | **不可變** | `user_id`、`object_key` 不可更新；同一物件再次解除引用時，以原子 upsert 將 `detached_at` 與 `eligible_at` 各自保留新舊值較晚者，期限只能往後、不能提早 |
 | **保留** | 維護工作先重新核對該帳號目前的 `avatar_url`；物件仍被引用時只刪候選，不刪檔。物件已刪除或安全刪除成功後才刪候選；失敗時保留到下次重試 |
@@ -381,12 +383,12 @@ import PluginView from '@/components/PluginView.astro';
 
 | | |
 | :--- | :--- |
-| **寫入者** | 系統在收到刪除請求時寫入（**提案**） |
-| **讀取權限** | 系統管理員與部署者（**提案**）。這張表只有兩欄，沒有任何答案或個資欄位 |
-| **不可變** | 只新增（**提案**） |
-| **保留** | ADR 沒有決定；暫不刪除（**提案**） |
+| **寫入者** | 只有 `account` 模組的帳號刪除：與 `users` 的匿名化在同一筆交易新增一列，`requested_at` 等於 `anonymized_at`；對已刪除的帳號再刪除一次不新增 |
+| **讀取權限** | 沒有任何端點讀它；只給部署者在從備份還原時直接查詢。這張表只有兩欄，沒有任何答案或個資欄位 |
+| **不可變** | 只新增（應用層：沒有任何更新或刪除的程式路徑） |
+| **保留** | 不刪除 |
 
-**放哪裡**：放在同一個 PostgreSQL，**不對 `users` 加 FK**，並在備份之外另留一份；從備份還原之後，依那一份重新套用刪除。「備份之外那一份」放在哪個儲存、怎麼同步，見[§待決](#待決)第 2 列。
+**放哪裡**：和 `users` 放在同一個資料庫，Lite 層（SQLite）與正式層（PostgreSQL）都有這張表，**不對 `users` 加 FK**，並在備份之外另留一份；從備份還原之後，依那一份重新套用刪除。「備份之外那一份」放在哪個儲存、怎麼同步，以及還原後重新套用的程序，見[§待決](#待決)第 2 列。
 
 **這張表沒有規格條文可指**：它依 ADR-008 新增（見[決策紀錄](#決策紀錄)），不是任何一頁規格的資料欄位。
 
@@ -1440,9 +1442,9 @@ import PluginView from '@/components/PluginView.astro';
 | 項目 | 數 |
 | :--- | ---: |
 | 候選表 | **46 張**（原始 40 張，扣掉不收的 3 張，加 `submission`、ADR-008 的 3 張、`account_refresh_token`、`account_registration_request`、`account_password_reset_request`、`account_avatar_reclaim_candidate` 與 `account_avatar_orphan_scan_cursor`） |
-| 欄位 | **391 欄** |
-| 算式 | 原始 37 張共 **330 欄** − **6 欄**（不收的原始欄位） ＋ **7 欄**（本專案新增） ＋ **12 欄**（`submission` 整張） ＋ **18 欄**（ADR-008：3 張新表 15 欄、既有表加 3 欄） ＋ **3 欄**（收回的 `users` 三欄） ＋ **7 欄**（`account_refresh_token`） ＋ **9 欄**（`account_registration_request`） ＋ **3 欄**（`account_password_reset_request`） − **3 欄**（`account_email_change_request` 改成以帳號為主鍵、只留目前那一列，拿掉 `id`、`verified_at`、`created_at`） ＋ **4 欄**（`account_avatar_reclaim_candidate`） ＋ **6 欄**（`account_avatar_orphan_scan_cursor`） ＋ **1 欄**（`audit_events.pii_values`） = **391** |
-| 本專案新增的欄位 | **7**：`users.google_email`（01-04 要顯示連結的是哪一個 Google 帳號，原始沒有）、`account_session.last_seen_at`（閒置限制的起點，原始沒有）、`account_session.source_info`（01-05 的「登入來源資訊」，個資，原始沒有）、`task.archived_at` 與 `task.archived_by_user_id`（原始 `task` 沒有任何封存欄）、`task_membership.last_activity_at`（存成欄位，見 `task_membership`）、`task_run_cycle.rejection_reason`（03-03 的「退回原因」，原始沒有） |
+| 欄位 | **392 欄** |
+| 算式 | 原始 37 張共 **330 欄** − **6 欄**（不收的原始欄位） ＋ **7 欄**（本專案新增） ＋ **12 欄**（`submission` 整張） ＋ **18 欄**（ADR-008：3 張新表 15 欄、既有表加 3 欄） ＋ **3 欄**（收回的 `users` 三欄） ＋ **7 欄**（`account_refresh_token`） ＋ **9 欄**（`account_registration_request`） ＋ **3 欄**（`account_password_reset_request`） − **3 欄**（`account_email_change_request` 改成以帳號為主鍵、只留目前那一列，拿掉 `id`、`verified_at`、`created_at`） ＋ **4 欄**（`account_avatar_reclaim_candidate`） ＋ **6 欄**（`account_avatar_orphan_scan_cursor`） ＋ **1 欄**（`audit_events.pii_values`） ＋ **1 欄**（`users.anonymized_code`） = **392** |
+| 本專案新增的欄位 | **8**：`users.google_email`（01-04 要顯示連結的是哪一個 Google 帳號，原始沒有）、`users.anonymized_code`（06-01 的「已刪除的使用者 #短碼」，原始沒有）、`account_session.last_seen_at`（閒置限制的起點，原始沒有）、`account_session.source_info`（01-05 的「登入來源資訊」，個資，原始沒有）、`task.archived_at` 與 `task.archived_by_user_id`（原始 `task` 沒有任何封存欄）、`task_membership.last_activity_at`（存成欄位，見 `task_membership`）、`task_run_cycle.rejection_reason`（03-03 的「退回原因」，原始沒有） |
 | 本專案不收的原始欄位 | **3**：`task_config_version` 的 `schema_version_no`／`schema_digest`／`schema_registry_version`（[§收錄原則](#收錄原則)）。`users` 的 `google_subject`／`is_seeder`／`credential_version` 收回的經過見[決策紀錄](#決策紀錄) |
 | 單欄 FK | **43** |
 | **複合 FK** | 圖上畫不出來，**逐條內容**在各組的§關聯與限制。**這裡刻意不寫條數**，理由見下一列 |
@@ -1479,13 +1481,14 @@ import PluginView from '@/components/PluginView.astro';
 
 | # | 問題 | 卡住什麼 | 誰決定 |
 | :--- | :--- | :--- | :--- |
-| 2 | `user_deletion_request` 在備份之外那一份放在哪個儲存、怎麼同步 | 從備份還原後重新套用刪除 | 資料保留與匿名化的 change |
+| 2 | `user_deletion_request` 在備份之外那一份放在哪個儲存、怎麼同步，以及從備份還原後重新套用刪除的程序 | 從備份還原後重新套用刪除 | 有備份環境的正式部署 change |
 | 3 | `dataset_version.withdrawal_reason` 是否必填 | 這一欄的可空性與 CHECK | — |
 
 ## 決策紀錄
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-06 | 帳號刪除（規劃，待 Alembic 落地後校正）：`users` 新增 `anonymized_code`（`char(6)`、可空、唯一索引，不加 CHECK 以免 SQLite 重建 `users`）；匿名化的寫入範圍擴大為所有個資（`contact_info`、`avatar_url`、`google_subject`、`google_email`、`hashed_password` 一併清掉，解除 Google 連結），`account_session.source_info` 在刪除時清為空值；帳號刪除寫入的頭像回收候選 `eligible_at` 等於 `detached_at`；`user_deletion_request` 的寫入者、讀取、不可變與保留定案，兩層資料庫都建，備份之外那一份與還原程序交給正式部署的 change | 欄 391 → 392、本專案新增欄位 7 → 8；`users` 匿名化只清 `name`、`email`、`google_email`；`user_deletion_request` 與 `anonymized_at` 不可變的「提案」；`account` 組標題的「10 張」 | [#942](https://github.com/label-suite/label-suite/issues/942)；[06-01 §刪除帳號](../../specs/06-admin/01-user-management.mdx#刪除帳號)、[ADR-008 D7](../../development/adr/008-deployment-and-operations.mdx#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列) |
 | 2026-12-05 | `audit_events.pii_values` 與部分索引 `ix_audit_events_pii_pending` 已以 Alembic revision `ca7b3831f63d` 落地，型別、可空與述詞照本字典；同一個 revision 搬移既有 `user.created`、`user.updated` 的個資值，PostgreSQL 的更新觸發器換成 `audit_events_guard_update`（函式同名）並另建刪除觸發器 `audit_events_reject_delete`，SQLite 的 `audit_events_reject_update` 換成 `audit_events_guard_update`；本表加欄必須同步更新觸發器的放行條件；`annotation_history_event` 保留列改用新規則的措辭 | `pii_values` 與部分索引的規劃標記；`annotation_history_event` 保留列的「至少一年」；表、欄與已落地張數不變 | [#934](https://github.com/label-suite/label-suite/issues/934) |
 | 2026-12-05 | `audit_events` 規劃加 `pii_values`（可空 `json`，待 Alembic 落地）與部分索引 `(occurred_at, id) WHERE pii_values IS NOT NULL`：標 `pii` 的非空值從 `payload_summary` 搬到這一欄、原位留 `null` 並以 `pii` 標記；紀錄一直保留，個資自寫下起 13 個日曆月由每日工作清除；只新增保護收窄成只放行「`pii_values` 從有值改成空值、其餘欄不變」的更新，刪除照舊拒絕 | 欄 390 → 391；`audit_events` 的「整列不可變」「至少保留 1 個曆年」與 `payload_summary`「個資存原值、過了保留期去識別化」 | [#934](https://github.com/label-suite/label-suite/issues/934)；規格 06-02 §稽核事件與保存期限 第 4 條 |
 | 2026-12-04 | `users` 的 Seeder 保護觸發器已以 Alembic revision `5621efad6f67` 落地：PostgreSQL 一個函式加一個列觸發器，SQLite 照規劃的三個之外再加一個拒絕與 Seeder 列衝突的新增前觸發器，擋 `INSERT OR REPLACE` 繞過刪除觸發器 | `is_seeder` 觸發器的規劃標記與「SQLite 三個觸發器」；表、欄、FK 與已落地張數不變 | [#728](https://github.com/label-suite/label-suite/issues/728) |
