@@ -9,7 +9,7 @@ to decide; the flagged fields are what a later retention job de-identifies.
 The list is data only, in the same shape as ``permissions.py`` and
 ``notification_events.py``: a new audited action is one reviewed entry in
 ``AUDIT_ACTIONS`` and never a change to ``app.core.audit`` (Hard Rule 5). Each caller's
-change registers its own; user management (spec 06-01) registered the six ``user.*``
+change registers its own; user management (spec 06-01) registered the seven ``user.*``
 actions.
 
 ``AuditRegistry`` validates its entries when it is built, so a bad entry fails at import
@@ -205,12 +205,13 @@ AUDIT_ACTIONS: tuple[AuditActionSpec, ...] = (
     AuditActionSpec("user.deactivated", "user", "change", "forbidden", (_IS_ACTIVE,)),
     AuditActionSpec("user.activated", "user", "change", "forbidden", (_IS_ACTIVE,)),
     AuditActionSpec("user.setup_mail_resent", "user", "event", "forbidden", (_DELIVERY,)),
+    AuditActionSpec("user.deleted", "user", "event", "forbidden", ()),
 )
 """Every registered action; each caller's change adds its own entries.
 
-The six ``user.*`` actions are written by the account module's user management
+The seven ``user.*`` actions are written by the account module's user management
 (spec 06-01): the Email and the name are personal data, ``delivery`` is a ``details``
-field and never a changed value.
+field and never a changed value, and ``user.deleted`` carries no field at all.
 """
 
 AUDIT_REGISTRY = AuditRegistry(AUDIT_ACTIONS)

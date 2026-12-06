@@ -2,7 +2,7 @@
 
 ``admin`` creates a system administrator and signs one device in as it; ``member``
 does the same for a platform member. ``MANAGED_USER_KEYS`` is the exact key set of
-every ``ManagedUserData``. ``ENDPOINTS`` lists the seven operations with a valid
+every ``ManagedUserData``. ``ENDPOINTS`` lists the eight operations with a valid
 request each, so one parametrised test can prove a platform member is refused on all.
 ``audit_rows`` reads an account's audit records back; ``refused_inserts`` makes the
 database refuse every insert into one table, the way a failing table would, and
@@ -52,9 +52,10 @@ MANAGED_USER_KEYS = frozenset(
         "isSeeder",
         "passwordSetupPending",
         "setupMailUnsent",
+        "deletedCode",
     }
 )
-"""The nine keys of every account in a user-management response."""
+"""The ten keys of every account in a user-management response."""
 
 T0 = datetime(2026, 11, 1, 0, 0, tzinfo=UTC)
 """The creation time ``add_accounts`` counts up from."""
@@ -109,6 +110,7 @@ ENDPOINTS: list[tuple[str, str, dict[str, Any] | None]] = [
     ("PUT", user_path("{target}", "/account-status"), {"status": "inactive"}),
     ("POST", USERS_PATH, {"name": "Ann", "email": "new@example.com", "role": "user"}),
     ("POST", user_path("{target}", "/password-setup-mails"), {}),
+    ("DELETE", user_path("{target}"), None),
 ]
 """Each operation as (method, path with a ``{target}`` placeholder, JSON body)."""
 

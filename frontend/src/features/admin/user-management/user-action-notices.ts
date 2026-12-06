@@ -45,6 +45,11 @@ export function statusNotice(
     : { variant: "success", message: t("toast.enabled"), description: name };
 }
 
+/** Account deleted (DL-07): a title only; the 204 has no body to describe. */
+export function deletedNotice(t: Translate): AdminNotice {
+  return { variant: "success", message: t("toast.deleted") };
+}
+
 /** Mail resent: sent (TS-07 with the address), or no mail service (TS-08, TS-09, info). */
 export function resentNotice(
   setupMail: CreatedUserDataSetupMail,

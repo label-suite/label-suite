@@ -15,6 +15,15 @@ __all__ = [
 ]
 
 
+def _may_sign_in() -> tuple[ColumnElement[bool], ...]:
+    """The row conditions of an account that may sign in: active, never anonymised.
+
+    Every write a signed-in caller makes to their own row carries them, so a
+    deactivation or deletion committed after the caller's read makes the write miss.
+    """
+    return (User.is_active.is_(True), User.anonymized_at.is_(None))
+
+
 @dataclass(frozen=True)
 class Credentials:
     """The account's sign-in credentials as read: what a later write re-checks.
@@ -85,7 +94,8 @@ class UserRepository:
 
         One conditional ``UPDATE``: it only matches while ``credential_version`` and the
         password hash still equal what the caller read (``IS NULL`` when there was no
-        local password), so of two concurrent changes only the first one writes.
+        local password), so of two concurrent changes only the first one writes. It also
+        misses once the account is inactive or deleted.
 
         Returns:
             Whether the row was updated.
@@ -97,7 +107,12 @@ class UserRepository:
         )
         result = await self._session.execute(
             update(User)
-            .where(User.id == user_id, User.credential_version == credential_version, same_hash)
+            .where(
+                User.id == user_id,
+                User.credential_version == credential_version,
+                same_hash,
+                *_may_sign_in(),
+            )
             .values(hashed_password=new_hash)
             .execution_options(synchronize_session=False)
         )
@@ -115,8 +130,8 @@ class UserRepository:
 
         One conditional ``UPDATE`` that stores ``subject`` and ``google_email``, clears
         the local password and raises the credential version; it only matches while the
-        account has no Google link and ``credential_version`` still equals what the
-        caller read.
+        account has no Google link, ``credential_version`` still equals what the caller
+        read, and the account is active and not deleted.
 
         Returns:
             Whether the row was updated.
@@ -130,6 +145,7 @@ class UserRepository:
                 User.id == user_id,
                 User.google_subject.is_(None),
                 User.credential_version == credential_version,
+                *_may_sign_in(),
             )
             .values(
                 google_subject=subject,
@@ -153,7 +169,9 @@ class UserRepository:
 
         One conditional ``UPDATE`` that stores ``new_email`` and raises the credential
         version, so every access token of the account stops working; it only matches
-        while ``credential_version`` and the Email still equal what the caller read.
+        while ``credential_version`` and the Email still equal what the caller read and
+        the account is not deleted. Activity is not a condition: an administrator may
+        change an inactive account's Email.
 
         Returns:
             Whether the row was updated.
@@ -167,6 +185,7 @@ class UserRepository:
                 User.id == user_id,
                 User.credential_version == credential_version,
                 User.email == current_email,
+                User.anonymized_at.is_(None),
             )
             .values(email=new_email, credential_version=User.credential_version + 1)
             .execution_options(synchronize_session=False)
@@ -192,7 +211,8 @@ class UserRepository:
 
         One conditional ``UPDATE`` that assigns ``updated_at`` to itself, so no value
         changes. It matches only while the credential version, the password hash and the
-        Google link all equal what the caller read (``IS NULL`` where there was none).
+        Google link all equal what the caller read (``IS NULL`` where there was none)
+        and the account is active and not deleted.
         A matching row stays locked until the transaction ends, on PostgreSQL as a row
         lock and on SQLite as the write lock the statement opens, so a concurrent
         credential change waits for this transaction and cannot commit in between.
@@ -217,6 +237,7 @@ class UserRepository:
             User.credential_version == credentials.credential_version,
             same_hash,
             same_google,
+            *_may_sign_in(),
         )
 
     async def _lock_where(self, user_id: uuid.UUID, *conditions: ColumnElement[bool]) -> bool:

@@ -29,7 +29,11 @@ from app.modules.account.service.reauth_limit import (
     ReauthLimitService,
     get_reauth_limit_service,
 )
-from app.modules.account.service.session import SessionService, get_session_service
+from app.modules.account.service.session import (
+    SessionService,
+    get_session_service,
+    may_sign_in,
+)
 
 __all__ = ["PasswordChangeService", "get_password_change_service"]
 
@@ -87,15 +91,17 @@ class PasswordChangeService:
             them is written.
 
         Raises:
-            AuthenticationRequiredError: The account vanished after authorization.
+            AuthenticationRequiredError: The account vanished, was deactivated or was
+                deleted after authorization.
             ReauthLimitedError: This session has used up its current-password attempts.
             CurrentPasswordInvalidError: The account has a local password and the current
                 one is missing or wrong.
             AccountUpdateConflictError: Another request changed the password or the
-                credential version after it was read.
+                credential version after it was read, or the account was deactivated or
+                deleted since; nothing is written.
         """
-        user = await self._users.get_by_id(principal.user_id)
-        if user is None:
+        user = await self._users.get_by_id(principal.user_id, fresh=True)
+        if user is None or not may_sign_in(user):
             raise AuthenticationRequiredError
         user_id = user.id
         read_version = user.credential_version

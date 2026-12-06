@@ -26,6 +26,8 @@
   "account.last_admin": "The platform must keep at least one active system administrator.",
   "account.setup_mail_failed": "Set-password email could not be sent",
   "account.setup_not_pending": "The password setup email cannot be resent",
+  "account.user_not_deactivated": "This account isn't deactivated, so it can't be deleted",
+  "account.user_deleted": "Account deleted",
   "common.auth_required": "Please sign in first.",
   "common.csrf_failed": "This request could not be verified. Please reload the page and try again.",
   "common.database_unavailable": "The database is temporarily unavailable. Please try again later.",

@@ -47,6 +47,7 @@ from app.modules.account.schemas import (
 from app.modules.account.service.errors import (
     SetupMailFailedError,
     SetupNotPendingError,
+    UserDeletedError,
     UserEmailExistsError,
 )
 from app.modules.account.service.password_setup_mail import (
@@ -194,7 +195,9 @@ class UserInvitationService:
             the dedicated log after the commit.
 
         Raises:
-            NotFoundError: No such account, or it was anonymised.
+            NotFoundError: No such account.
+            UserDeletedError: The account was deleted; checked before whether it waits
+                for a link, so no mail goes out.
             SetupNotPendingError: The account has a password or a Google link, is
                 inactive, or changed while the mail went out; nothing written.
             SetupMailFailedError: The mail did not go out; the old link still works.
@@ -205,6 +208,9 @@ class UserInvitationService:
         if user is None:
             await self._db.rollback()
             raise NotFoundError
+        if user.anonymized_at is not None:
+            await self._db.rollback()
+            raise UserDeletedError
         if not _may_resend(user):
             await self._db.rollback()
             raise SetupNotPendingError
@@ -240,6 +246,8 @@ class UserInvitationService:
         user = await self._managed.get(user_id, fresh=True)
         if user is None:
             raise NotFoundError
+        if user.anonymized_at is not None:
+            raise UserDeletedError
         if not _may_resend(user) or user.email != email:
             raise SetupNotPendingError
 

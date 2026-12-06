@@ -102,10 +102,10 @@ class InterleavingUsers(UserRepository):
         await self._maybe_interleave("get_by_email")
         return await super().get_by_email(normalized)
 
-    async def get_by_id(self, user_id: uuid.UUID) -> User | None:
+    async def get_by_id(self, user_id: uuid.UUID, *, fresh: bool = False) -> User | None:
         """Run the interleaved work first when it is placed here, then read."""
         await self._maybe_interleave("get_by_id")
-        return await super().get_by_id(user_id)
+        return await super().get_by_id(user_id, fresh=fresh)
 
 
 @pytest.fixture

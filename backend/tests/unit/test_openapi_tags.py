@@ -157,6 +157,7 @@ EXPECTED_OPERATION_TAGS = {
     ("PUT", "/api/v1/users/{userId}/account-status"): ["account"],
     ("POST", "/api/v1/users"): ["account"],
     ("POST", "/api/v1/users/{userId}/password-setup-mails"): ["account"],
+    ("DELETE", "/api/v1/users/{userId}"): ["account"],
 }
 
 

@@ -3,28 +3,47 @@
     "schemas": {
       "AccountChangeActorData": {
         "additionalProperties": false,
-        "description": "Who made a change.\n\nAttributes:\n    id: The actor's account ID.\n    name: The actor's current name; an anonymised actor shows the anonymised name.",
+        "description": "Who made a change.\n\nExactly one of ``name`` and ``deleted_code`` is set.\n\nAttributes:\n    id: The actor's account ID.\n    name: The actor's current name; ``None`` once the actor was deleted.\n    deleted_code: The deleted actor's code, as ``ManagedUserData`` shows it;\n        ``None`` while the actor exists.",
         "properties": {
+          "deletedCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletedcode"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
           },
           "name": {
-            "title": "Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           }
         },
         "required": [
           "id",
-          "name"
+          "name",
+          "deletedCode"
         ],
         "title": "AccountChangeActorData",
         "type": "object"
       },
       "AccountChangeData": {
         "additionalProperties": false,
-        "description": "One recorded change of an account; never its request ID, actor role or details.\n\nAttributes:\n    id: The record ID, a database ``bigint`` sent as a string.\n    occurred_at: When the change happened (UTC).\n    action: The kind of change.\n    actor: Who made it; ``None`` is kept for future system events.\n    changes: The fields it changed; empty for a resent set-password mail.",
+        "description": "One recorded change of an account; never its request ID, actor role or details.\n\nAttributes:\n    id: The record ID, a database ``bigint`` sent as a string.\n    occurred_at: When the change happened (UTC).\n    action: The kind of change.\n    actor: Who made it; ``None`` is kept for future system events.\n    changes: The fields it changed; empty for a resent set-password mail and for a\n        deletion.",
         "properties": {
           "action": {
             "enum": [
@@ -33,7 +52,8 @@
               "deactivated",
               "activated",
               "roleChanged",
-              "setupMailResent"
+              "setupMailResent",
+              "deleted"
             ],
             "title": "Action",
             "type": "string"
@@ -234,7 +254,7 @@
       },
       "AccountStatusUpdateRequest": {
         "additionalProperties": false,
-        "description": "Deactivating or activating an account.\n\nAttributes:\n    status: The status the account should have.",
+        "description": "Deactivating or activating an account.\n\nAttributes:\n    status: The status the account should have; ``deleted`` is refused.",
         "properties": {
           "status": {
             "enum": [
@@ -726,16 +746,34 @@
       },
       "ManagedUserData": {
         "additionalProperties": false,
-        "description": "One account as a system administrator sees it on the user management page.\n\nAttributes:\n    id: The account ID.\n    name: The display name, 1 to 100 characters.\n    email: The full, normalised Email.\n    role: The system role.\n    status: ``active`` or ``inactive``.\n    created_at: When the account was created (UTC).\n    is_seeder: Whether this is the Seeder admin, who cannot be deactivated or demoted.\n    password_setup_pending: No local password and no Google link: the account is\n        still waiting for a set-password link.\n    setup_mail_unsent: Waiting for a link, active, and this deployment has no mail\n        service, so no set-password mail went out.",
+        "description": "One account as a system administrator sees it on the user management page.\n\nAttributes:\n    id: The account ID.\n    name: The display name, 1 to 100 characters; ``None`` once deleted.\n    email: The full, normalised Email; ``None`` once deleted.\n    role: The system role; a deleted account keeps the one it had.\n    status: ``active``, ``inactive`` or ``deleted``.\n    created_at: When the account was created (UTC).\n    is_seeder: Whether this is the Seeder admin, who cannot be deactivated or demoted.\n    password_setup_pending: No local password and no Google link: the account is\n        still waiting for a set-password link. Always ``False`` once deleted.\n    setup_mail_unsent: Waiting for a link, active, and this deployment has no mail\n        service, so no set-password mail went out.\n    deleted_code: The 6-character code a deleted account is shown by; ``None``\n        unless deleted.",
         "properties": {
           "createdAt": {
             "format": "date-time",
             "title": "Createdat",
             "type": "string"
           },
+          "deletedCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletedcode"
+          },
           "email": {
-            "title": "Email",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
           },
           "id": {
             "format": "uuid",
@@ -747,8 +785,15 @@
             "type": "boolean"
           },
           "name": {
-            "title": "Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "passwordSetupPending": {
             "title": "Passwordsetuppending",
@@ -769,7 +814,8 @@
           "status": {
             "enum": [
               "active",
-              "inactive"
+              "inactive",
+              "deleted"
             ],
             "title": "Status",
             "type": "string"
@@ -784,7 +830,8 @@
           "createdAt",
           "isSeeder",
           "passwordSetupPending",
-          "setupMailUnsent"
+          "setupMailUnsent",
+          "deletedCode"
         ],
         "title": "ManagedUserData",
         "type": "object"
@@ -4550,7 +4597,8 @@
                 {
                   "enum": [
                     "active",
-                    "inactive"
+                    "inactive",
+                    "deleted"
                   ],
                   "type": "string"
                 },
@@ -4807,6 +4855,113 @@
       }
     },
     "/api/v1/users/{userId}": {
+      "delete": {
+        "description": "Delete a deactivated account.\n\nThe name, Email and every other personal detail are erased in place and the account\ncan no longer sign in; it is then shown only by a short code. Deleting an account\nthat is already deleted succeeds and changes nothing. An active account and the\nSeeder admin cannot be deleted.",
+        "operationId": "deleteUser",
+        "parameters": [
+          {
+            "description": "The account ID.",
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "description": "The account ID.",
+              "format": "uuid",
+              "title": "Userid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete User",
+        "tags": [
+          "account"
+        ]
+      },
       "get": {
         "description": "Return one account.",
         "operationId": "getUser",

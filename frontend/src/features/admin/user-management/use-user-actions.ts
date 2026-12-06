@@ -1,6 +1,7 @@
 /**
  * The page's writes (user-management ui-design §資料來源, §互動與表單,
- * §提示文字): create, edit, disable, enable and resend, each followed by the
+ * §提示文字): create, edit, disable, enable, resend and delete
+ * (account-deletion ui-design §資料來源), each followed by the
  * toast of §提示文字 and the invalidations of §資料來源. A refusal goes
  * through {@link reactToError}. When the backend says this device was signed
  * out (the admin changed their own Email or disabled themselves), the page
@@ -15,14 +16,40 @@ import {
   getListUsersQueryKey,
   useCreatePasswordSetupMail,
   useCreateUser,
+  useDeleteUser,
   useUpdateAccountStatus,
   useUpdateUser,
 } from "@/api/generated/label-suite";
 import type { ManagedUserData, UserCreateRequest } from "@/api/generated/label-suite.schemas";
 
 import type { Notify } from "../notice";
-import { createdNotice, resentNotice, statusNotice, updatedNotice } from "./user-action-notices";
+import {
+  createdNotice,
+  deletedNotice,
+  resentNotice,
+  statusNotice,
+  updatedNotice,
+} from "./user-action-notices";
 import { reactToError, type Translate, type UserOperation } from "./user-error-notice";
+
+/**
+ * An account that is not deleted. The contract gives it a name and an Email
+ * (account-deletion api-contract §共用的回應形狀); only such an account gets the
+ * edit, disable, enable and resend buttons and their dialogs.
+ */
+export interface LiveUser extends ManagedUserData {
+  /** The account's name. */
+  name: string;
+  /** The account's Email. */
+  email: string;
+}
+
+/** Narrows a row to a {@link LiveUser}, or null for a deleted account. */
+export function asLiveUser(user: ManagedUserData): LiveUser | null {
+  const { name, email } = user;
+  if (user.status === "deleted" || name === null || email === null) return null;
+  return { ...user, name, email };
+}
 
 /** How a dialog should end after its write: closed, or kept open with what was typed. */
 export type ActionOutcome = "close" | "keep";
@@ -52,13 +79,15 @@ export interface UserActions {
   /** Creates an account from the form values. */
   create: (values: UserCreateRequest) => Promise<ActionOutcome>;
   /** Saves the form values over `user`. */
-  edit: (user: ManagedUserData, values: UserCreateRequest) => Promise<ActionOutcome>;
+  edit: (user: LiveUser, values: UserCreateRequest) => Promise<ActionOutcome>;
   /** Disables `user` after the confirmation. */
-  disable: (user: ManagedUserData) => Promise<ActionOutcome>;
+  disable: (user: LiveUser) => Promise<ActionOutcome>;
   /** Enables `user`. */
-  enable: (user: ManagedUserData) => Promise<ActionOutcome>;
+  enable: (user: LiveUser) => Promise<ActionOutcome>;
   /** Resends the set-password mail to `user`. */
-  resend: (user: ManagedUserData) => Promise<ActionOutcome>;
+  resend: (user: LiveUser) => Promise<ActionOutcome>;
+  /** Deletes the deactivated `user` after the confirmation. */
+  delete: (user: LiveUser) => Promise<ActionOutcome>;
   /** The row action in flight, or null. */
   pending: PendingRow | null;
 }
@@ -69,6 +98,8 @@ interface WriteKit {
   t: Translate;
   /** Reads the list again, and `userId`'s history when given. */
   refresh: (userId?: string) => void;
+  /** Reads the list and every account's history again: a deleted account may be another's actor. */
+  refreshAll: () => void;
   /** Handles a refusal; returns whether the dialog closes. */
   fail: (error: unknown, operation: UserOperation, email?: string) => ActionOutcome;
 }
@@ -86,6 +117,10 @@ function useWriteKit({ notify, onAccessLost }: UserActionsOptions): WriteKit {
     },
     [client],
   );
+  const refreshAll = useCallback(() => {
+    void client.invalidateQueries({ queryKey: getListUsersQueryKey() });
+    void client.invalidateQueries({ predicate: (query) => isAccountChangesKey(query.queryKey) });
+  }, [client]);
   const fail = useCallback(
     (error: unknown, operation: UserOperation, email?: string): ActionOutcome => {
       const reaction = reactToError(error, operation, t, email);
@@ -96,7 +131,22 @@ function useWriteKit({ notify, onAccessLost }: UserActionsOptions): WriteKit {
     },
     [t, onAccessLost, refresh, notify],
   );
-  return { t, refresh, fail };
+  return { t, refresh, refreshAll, fail };
+}
+
+/** The generated listAccountChanges path around its account id, read once from the generated key. */
+const [HISTORY_PATH_START = "", HISTORY_PATH_END = ""] =
+  getListAccountChangesQueryKey("\u0000")[0].split("\u0000");
+
+/** Whether a query key is one of listAccountChanges's, of any account and page. */
+function isAccountChangesKey(key: readonly unknown[]): boolean {
+  const [path] = key;
+  return (
+    typeof path === "string" &&
+    path.length > HISTORY_PATH_START.length + HISTORY_PATH_END.length &&
+    path.startsWith(HISTORY_PATH_START) &&
+    path.endsWith(HISTORY_PATH_END)
+  );
 }
 
 /** Creating and editing, from the form dialog. */
@@ -122,7 +172,7 @@ function useFormWrites(options: UserActionsOptions, kit: WriteKit) {
   );
 
   const edit = useCallback(
-    async (user: ManagedUserData, values: UserCreateRequest): Promise<ActionOutcome> => {
+    async (user: LiveUser, values: UserCreateRequest): Promise<ActionOutcome> => {
       try {
         const { data } = await updateUser.mutateAsync({ userId: user.id, data: values });
         if (data.thisDeviceSignedOut) {
@@ -155,7 +205,7 @@ function useRowWrites(options: UserActionsOptions, kit: WriteKit) {
   const resendMail = useCreatePasswordSetupMail();
 
   const changeStatus = useCallback(
-    async (user: ManagedUserData, operation: "disable" | "enable"): Promise<ActionOutcome> => {
+    async (user: LiveUser, operation: "disable" | "enable"): Promise<ActionOutcome> => {
       setPending({ userId: user.id, operation });
       try {
         const status = operation === "disable" ? "inactive" : "active";
@@ -177,7 +227,7 @@ function useRowWrites(options: UserActionsOptions, kit: WriteKit) {
   );
 
   const resend = useCallback(
-    async (user: ManagedUserData): Promise<ActionOutcome> => {
+    async (user: LiveUser): Promise<ActionOutcome> => {
       setPending({ userId: user.id, operation: "resend" });
       try {
         const { data } = await resendMail.mutateAsync({ userId: user.id, data: {} });
@@ -193,21 +243,44 @@ function useRowWrites(options: UserActionsOptions, kit: WriteKit) {
     [resendMail, refresh, notify, t, fail],
   );
 
-  return { changeStatus, resend, pending };
+  return { changeStatus, resend, pending, setPending };
+}
+
+/** Deleting, from the delete confirmation; the row stays locked while it is in flight. */
+function useDeleteWrite(
+  options: UserActionsOptions,
+  kit: WriteKit,
+  setPending: (pending: PendingRow | null) => void,
+) {
+  const { notify } = options;
+  const { t, refreshAll, fail } = kit;
+  const deleteUser = useDeleteUser();
+
+  return useCallback(
+    async (user: LiveUser): Promise<ActionOutcome> => {
+      setPending({ userId: user.id, operation: "delete" });
+      try {
+        await deleteUser.mutateAsync({ userId: user.id });
+        refreshAll();
+        notify(deletedNotice(t));
+        return "close";
+      } catch (error: unknown) {
+        return fail(error, "delete");
+      } finally {
+        setPending(null);
+      }
+    },
+    [deleteUser, setPending, refreshAll, notify, t, fail],
+  );
 }
 
 /** The page's writes, wired to the toast, the caches and the session. */
 export function useUserActions(options: UserActionsOptions): UserActions {
   const kit = useWriteKit(options);
   const { create, edit } = useFormWrites(options, kit);
-  const { changeStatus, resend, pending } = useRowWrites(options, kit);
-  const disable = useCallback(
-    (user: ManagedUserData) => changeStatus(user, "disable"),
-    [changeStatus],
-  );
-  const enable = useCallback(
-    (user: ManagedUserData) => changeStatus(user, "enable"),
-    [changeStatus],
-  );
-  return { create, edit, disable, enable, resend, pending };
+  const { changeStatus, resend, pending, setPending } = useRowWrites(options, kit);
+  const remove = useDeleteWrite(options, kit, setPending);
+  const disable = useCallback((user: LiveUser) => changeStatus(user, "disable"), [changeStatus]);
+  const enable = useCallback((user: LiveUser) => changeStatus(user, "enable"), [changeStatus]);
+  return { create, edit, disable, enable, resend, delete: remove, pending };
 }

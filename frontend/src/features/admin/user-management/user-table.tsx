@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/data-table";
 import { formatLocalDate } from "@/lib/date";
 
+import { accountLabel } from "../deleted-user-label";
 import type { PendingRow } from "./use-user-actions";
 import { USER_COLUMNS } from "./user-columns";
 import { UserRowActions, type RowHandlers } from "./user-row-actions";
@@ -33,6 +34,7 @@ export interface UserTableProps extends RowHandlers {
  * the device's time zone, and the row actions. Roles and statuses are screen
  * words, never the API values (E-6). 「信未寄出」 follows the backend's
  * `setupMailUnsent` alone; the page never works the condition out itself.
+ * 已刪除 shares 停用's neutral badge and is told apart by its words.
  */
 export function UserTable({ users, busy, pending, ...handlers }: UserTableProps) {
   const { t } = useTranslation("admin");
@@ -63,17 +65,22 @@ interface UserRowProps extends RowHandlers {
   pending: PendingRow | null;
 }
 
-/** One account's row. */
+/**
+ * One account's row. A deleted account shows DL-10 in regular weight and
+ * secondary text, and 「—」 for its Email (account-deletion ui-design §元件樹
+ * UserRow; spec 06-01 S71); it never reads the name or Email.
+ */
 function UserRow({ user, pending, ...handlers }: UserRowProps) {
   const { t } = useTranslation("admin");
   const nameId = useId();
+  const deleted = user.status === "deleted";
 
   return (
     <DataTableRow data-user-id={user.id}>
-      <DataTableCell id={nameId} className="font-semibold">
-        {user.name}
+      <DataTableCell id={nameId} muted={deleted} className={deleted ? undefined : "font-semibold"}>
+        {accountLabel(user, t)}
       </DataTableCell>
-      <DataTableCell muted>{user.email}</DataTableCell>
+      <DataTableCell muted>{deleted ? "—" : user.email}</DataTableCell>
       <DataTableCell>
         <Badge variant={user.role === "super_admin" ? "role" : "success"}>
           {t(`roles.${user.role}`)}

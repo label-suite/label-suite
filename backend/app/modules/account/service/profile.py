@@ -43,6 +43,7 @@ from app.modules.account.service.avatar import (
 from app.modules.account.service.avatar_reclaim import AvatarReclaimPolicy
 from app.modules.account.service.email_change import EmailChangePolicy, pending_email_change
 from app.modules.account.service.errors import AccountUpdateConflictError
+from app.modules.account.service.session import may_sign_in
 
 __all__ = ["MASK", "ProfileService", "get_profile_service", "mask_email", "profile_data"]
 
@@ -139,9 +140,10 @@ class ProfileService:
         """Return the account's profile as of ``now``.
 
         Raises:
-            AuthenticationRequiredError: The account vanished after authorization.
+            AuthenticationRequiredError: The account vanished, was deactivated or was
+                deleted after authorization.
         """
-        return await self._data(await self._account(user_id), now)
+        return await self._data(await self._account(user_id, fresh=True), now)
 
     async def update(
         self, user_id: uuid.UUID, name: str, contact_info: str, now: datetime
@@ -158,7 +160,8 @@ class ProfileService:
             Updates ``users.name``, ``users.contact_info`` and ``updated_at``; commits.
 
         Raises:
-            AuthenticationRequiredError: The account vanished after authorization.
+            AuthenticationRequiredError: The account vanished, was deactivated or was
+                deleted after authorization; nothing written.
         """
         return await self._save(user_id, name, contact_info, now, change_avatar=False)
 
@@ -182,7 +185,8 @@ class ProfileService:
             The changed profile as of ``now``.
 
         Raises:
-            AuthenticationRequiredError: The account vanished after authorization.
+            AuthenticationRequiredError: The account vanished, was deactivated or was
+                deleted after authorization; nothing written, the upload discarded.
             AccountUpdateConflictError: Another profile write committed first.
             UploadStorageError: The replacement could not be staged or published.
         """
@@ -252,6 +256,16 @@ class ProfileService:
         return data
 
     async def _locked_account(self, user_id: uuid.UUID) -> User:
+        """Lock and re-read the caller's row; refuse one that may no longer sign in.
+
+        Authorization ran when the request started; an upload may take long enough for
+        an administrator to deactivate or delete the account meanwhile. Checking after
+        the lock keeps such a save from writing personal data back over a deleted row.
+
+        Raises:
+            AuthenticationRequiredError: The account vanished, was deactivated or was
+                deleted since the request was authorized.
+        """
         if not await self._users.lock(user_id):
             raise AuthenticationRequiredError
         return await self._account(user_id, fresh=True)
@@ -273,8 +287,9 @@ class ProfileService:
         )
 
     async def _account(self, user_id: uuid.UUID, *, fresh: bool = False) -> User:
+        """Read the caller's account; refuse one that may no longer sign in."""
         user = await self._users.get_by_id(user_id, fresh=fresh)
-        if user is None:
+        if user is None or not may_sign_in(user):
             raise AuthenticationRequiredError
         return user
 

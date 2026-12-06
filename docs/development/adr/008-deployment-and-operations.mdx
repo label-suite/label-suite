@@ -290,11 +290,11 @@ AI 輔助流程記在只新增、不更新也不刪除的 `ai_runs` 與 `ai_run_
 
 | 項目 | 做法 |
 | :--- | :--- |
-| 稽核事件的行為人 | 事件保留 `user_id`，畫面顯示成「已刪除的使用者 #短碼」，同一個人做過的事仍然串得起來；短碼怎麼產生未定；這個帳號在稽核紀錄裡的個資值依 `core.audit_retention.clear_personal_data` 當下清除 |
+| 稽核事件的行為人 | 事件保留 `user_id`，畫面顯示成「已刪除的使用者 #短碼」，同一個人做過的事仍然串得起來；短碼在刪除當下配發：6 個字元，取自去除 `0`、`O`、`1`、`I`、`L` 的 31 個大寫英數字，有唯一索引，撞號就重抽，內容不含任何個資，畫面上的「已刪除的使用者 #短碼」由前端依介面語言組字（產生與撞號處理見 [backend-modules.mdx 的 §account](../../diagrams/architecture/backend-modules.mdx#account)）；這個帳號在稽核紀錄裡的個資值依 `core.audit_retention.clear_personal_data` 當下清除 |
 | 匿名化帳號的狀態 | `users` 加 `anonymized_at`（`timestamptz`，可為 null）；個資欄位清掉之後，這個帳號不能再登入；`email` 改寫成 `deleted-<id>@invalid`，`name` 改寫成「已刪除的使用者」 |
 | 清除工作的頻率 | 每天跑一次（Celery beat，放在哪裡見 [D11](#d11-每日排程用獨立的-scheduler-容器)），實際保留最多只會比期限多一天；稽核紀錄的個資保留 13 個月，到期值由每日工作 `purge_audit_personal_data` 清成空值 |
 | 版本撤回 | 只標記撤回，不刪除：版本加 `withdrawn_at` 與 `withdrawal_reason`，定版之後只有這兩欄可以從 null 寫成一個值，其餘欄位仍不可變；撤回後不能再指派到新任務，已經跑過的 run 與帶答案的歷史 JSON 照舊保存，撤回本身記一筆稽核 |
-| 刪除請求的記錄 | 另記在同一個 PostgreSQL 裡一張只存 `user_id` 與時間的小表，不對 `users` 加 FK，並在備份之外另留一份（那一份放在哪個儲存、怎麼同步未定，留到資料保留與匿名化的 change）；從備份還原之後，要先依那一份把這些刪除重新套用一次，才能恢復服務（見 [D9](#d9-資料備援只做正式層備份產出到獨立-volume)） |
+| 刪除請求的記錄 | 另記一張只存 `user_id` 與時間的小表（`user_deletion_request`），Lite 層與正式層都建，不對 `users` 加 FK，在匿名化帳號的同一個交易內寫入；備份之外另留一份（那一份放在哪個儲存、怎麼同步未定，留到正式部署的 change）；從備份還原之後，要先依那一份把這些刪除重新套用一次，才能恢復服務（見 [D9](#d9-資料備援只做正式層備份產出到獨立-volume)） |
 
 ### 後果
 
@@ -534,6 +534,7 @@ Celery worker 維持 warm shutdown：收到 SIGTERM 後不再領新任務，把�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-07 | 短碼定為 6 個字元、去除易混淆字元的大寫英數、唯一索引、撞號重抽；刪除請求的記錄表兩層資料庫都建，備份之外那一份與還原後重新套用留待正式部署的 change（[D7](#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)） | D7 的「短碼怎麼產生未定」與「另記在同一個 PostgreSQL 裡」 | [#942](https://github.com/label-suite/label-suite/issues/942)；account-deletion clarification T1、T2 |
 | 2026-12-05 | 稽核紀錄一直保留，標 `pii` 的值另存 `pii_values`、自寫下起 13 個月由每日工作清除，刪除請求時當下清除；觸發器只放行清除個資的更新（[D6](#d6-使用者行為記在單一只新增的-audit_events-表)、[D7](#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)） | D6 的「過了保留期再去識別化標記為個資的欄位」；D7 的「不自動刪除」與「只能把 PII 欄位墓碑化」 | [#934](https://github.com/label-suite/label-suite/issues/934)；audit-pii-purge design D12 |
 | 2026-12-04 | 稽核摘要存個資原值，每個欄位在註冊表標 `pii`，過了保留期去識別化；`actor_role` 記系統角色快照，任務角色放 `details`（[D6](#d6-使用者行為記在單一只新增的-audit_events-表)） | D6 的「`payload_summary` 只放去識別化的內容」；`actor_role` 沒有指定記哪一層角色 | [#757](https://github.com/label-suite/label-suite/issues/757)；audit-log-core clarification Q1、Q4 |
 | 2026-11-30 | 每日排程用獨立的 `scheduler` 容器（第七個容器），補觸發靠專用 volume 裡的 beat 狀態檔，容器健康只代表 beat 活著（[D11](#d11-每日排程用獨立的-scheduler-容器)） | —（新裁定；D7 只寫了「Celery beat」，沒有決定它放在哪裡） | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler clarification Q1、Q2、Q4 |

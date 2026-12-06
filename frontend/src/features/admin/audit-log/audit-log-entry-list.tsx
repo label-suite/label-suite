@@ -8,6 +8,8 @@ import type {
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { formatLocalDateTime } from "@/lib/date";
 
+import { accountLabel } from "../deleted-user-label";
+
 /** The badge colour of each kind of change (ui-design §design token 對應 異動操作類型徽章). */
 const ACTION_BADGES = {
   created: "success",
@@ -15,6 +17,7 @@ const ACTION_BADGES = {
   updated: "info",
   setupMailResent: "info",
   deactivated: "error",
+  deleted: "error",
   roleChanged: "role",
 } as const satisfies Record<AccountChangeDataAction, BadgeVariant>;
 
@@ -30,6 +33,8 @@ export interface AuditLogEntryListProps {
  * device's time zone (S57), the kind as a badge (AL-01..AL-06), who did it
  * (AL-07, AL-08) and what changed in screen words (AL-09..AL-15), never a raw
  * field name or enum value. The records carry no link or token (S52, S54).
+ * A deletion has no difference box, and a deleted actor is named by DL-10
+ * (account-deletion ui-design §元件樹 AuditLogEntryList; S74, S76).
  */
 export function AuditLogEntryList({ entries }: AuditLogEntryListProps) {
   const { t } = useTranslation("admin");
@@ -55,7 +60,7 @@ export function AuditLogEntryList({ entries }: AuditLogEntryListProps) {
           </div>
           <p className="mb-1.5 text-[13px] text-muted-foreground">
             {t("audit.actor", {
-              name: entry.actor === null ? t("audit.system") : entry.actor.name,
+              name: entry.actor === null ? t("audit.system") : accountLabel(entry.actor, t),
             })}
           </p>
           <ChangeLines entry={entry} />
@@ -71,9 +76,10 @@ interface ChangeLinesProps {
   entry: AccountChangeData;
 }
 
-/** The difference box: one line per changed field, or the resend sentence. */
+/** The difference box: one line per changed field, or the resend sentence; none for a deletion. */
 function ChangeLines({ entry }: ChangeLinesProps) {
   const { t } = useTranslation("admin");
+  if (entry.action === "deleted") return null;
   if (entry.action !== "setupMailResent" && entry.changes.length === 0) return null;
 
   return (

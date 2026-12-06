@@ -169,6 +169,6 @@ async def test_a_resend_shows_in_the_history_without_its_link(
 
     (item,) = history.json()["data"]["items"]
     assert (item["action"], item["changes"]) == ("setupMailResent", [])
-    assert item["actor"] == {"id": str(me.id), "name": "Ben Chen"}
+    assert item["actor"] == {"id": str(me.id), "name": "Ben Chen", "deletedCode": None}
     for text in (new, "token", "reset-password", "delivery"):
         assert text not in history.text

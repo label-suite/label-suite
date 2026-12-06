@@ -29,6 +29,7 @@ from app.core.tokens import (
 from app.modules.account.models import AccountRefreshToken, AccountSession, User
 from app.modules.account.repository import (
     AccountSessionRepository,
+    Credentials,
     RefreshTokenRepository,
     UserRepository,
 )
@@ -47,6 +48,7 @@ __all__ = [
     "SessionService",
     "SourceInfo",
     "get_session_service",
+    "lock_for_sign_in",
     "may_sign_in",
     "session_data",
 ]
@@ -196,7 +198,9 @@ class SessionService:
 
         Raises:
             SessionInvalidError: Unknown token, ended session, inactive or anonymised
-                account, or reuse outside the grace period.
+                account (also when that became true after the lookup; the account row is
+                locked and re-read before anything is written), or reuse outside the
+                grace period.
             SessionExpiredError: The 90-day or 7-day limit has been reached.
             RefreshConflictError: A third use within the grace period; nothing changes.
         """
@@ -206,6 +210,7 @@ class SessionService:
         token, session, user = found
         if session.revoked_at is not None or not may_sign_in(user):
             raise SessionInvalidError
+        user, session = await self._lock_for_refresh(user, session)
         if self._policy.is_expired(session.started_at, session.last_seen_at, now):
             await self._sessions.revoke(session.id, now, logged_out=False)
             await self._db.commit()
@@ -216,6 +221,22 @@ class SessionService:
         issued = await self._issue(user, session, now)
         await self._db.commit()
         return issued
+
+    async def _lock_for_refresh(
+        self, user: User, session: AccountSession
+    ) -> tuple[User, AccountSession]:
+        """Lock the account and re-read it and the session; roll back and refuse if ended.
+
+        Raises:
+            SessionInvalidError: The account may no longer sign in or the session ended.
+        """
+        users = UserRepository(self._db)
+        locked = await users.get_by_id(user.id, fresh=True) if await users.lock(user.id) else None
+        current = await self._sessions.get(session.id, fresh=True)
+        if locked is None or not may_sign_in(locked) or current is None or current.revoked_at:
+            await self._db.rollback()
+            raise SessionInvalidError
+        return locked, current
 
     async def _second_use(self, token: AccountRefreshToken, user: User, now: datetime) -> None:
         consumed_at = await self._tokens.consumed_at(token.id)
@@ -279,10 +300,11 @@ class SessionService:
         """Return the four response fields of the caller ``get_current_principal`` found.
 
         Raises:
-            AuthenticationRequiredError: When the account vanished in between.
+            AuthenticationRequiredError: The account vanished, was deactivated or was
+                deleted in between; re-read, so no stale name or Email is answered.
         """
-        user = await UserRepository(self._db).get_by_id(principal.user_id)
-        if user is None:
+        user = await UserRepository(self._db).get_by_id(principal.user_id, fresh=True)
+        if user is None or not may_sign_in(user):
             raise AuthenticationRequiredError
         return session_data(user, role=principal.role)
 
@@ -296,6 +318,17 @@ class SessionService:
             How many sessions were ended.
         """
         return await self._sessions.revoke_all_for_user(user_id, now)
+
+    async def erase_source_info(self, user_id: uuid.UUID) -> int:
+        """Clear the sign-in source of every session of the account, when it is deleted.
+
+        Side effects:
+            Stages the update; the sessions stay, and nothing is committed.
+
+        Returns:
+            How many sessions were cleared.
+        """
+        return await self._sessions.clear_source_info_for_user(user_id)
 
     async def revoke_others(
         self, user_id: uuid.UUID, keep_session_id: uuid.UUID, now: datetime
@@ -347,6 +380,19 @@ class SessionService:
 def may_sign_in(user: User) -> bool:
     """Return whether the account may sign in at all: active and never anonymised."""
     return user.is_active and user.anonymized_at is None
+
+
+async def lock_for_sign_in(users: UserRepository, user: User) -> User | None:
+    """Lock the account a sign-in read earlier and return it re-read, if it still may.
+
+    The lock matches only while the credentials are the ones read and the account may
+    sign in, so a deactivation, deletion or credential change committed since the read
+    makes it miss. Returns ``None`` then; the caller rolls back and refuses.
+    """
+    if not await users.lock_if_credentials_unchanged(user.id, Credentials.of(user)):
+        return None
+    fresh = await users.get_by_id(user.id, fresh=True)
+    return fresh if fresh is not None and may_sign_in(fresh) else None
 
 
 def _system_role(stored: str) -> SystemRole:

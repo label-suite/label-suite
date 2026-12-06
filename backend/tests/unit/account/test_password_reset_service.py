@@ -37,7 +37,7 @@ LINK_VALUE = "link-value"
 CANARY = "CANARY-value"
 
 COMMON = ["purge_before", "get_by_email", "count_since", "add_request", "commit"]
-LINK_STEPS = ["invalidate_open_for_user", "add_token"]
+LINK_STEPS = ["lock", "get_by_id", "invalidate_open_for_user", "add_token"]
 ELIGIBLE = ["active", "google_only", "invitee"]
 INELIGIBLE = ["none", "inactive", "anonymized"]
 
@@ -87,6 +87,14 @@ class Doubles:
     async def get_by_email(self, normalized: str) -> User | None:
         self.calls.append("get_by_email")
         self.arguments["get_by_email"] = normalized
+        return self.account
+
+    async def lock(self, user_id: uuid.UUID) -> bool:
+        self.calls.append("lock")
+        return self.account is not None
+
+    async def get_by_id(self, user_id: uuid.UUID, *, fresh: bool = False) -> User | None:
+        self.calls.append("get_by_id")
         return self.account
 
     # --- MailService ---
@@ -183,6 +191,8 @@ async def test_an_account_that_may_sign_in_gets_a_new_link_and_a_pending_mail(ki
         "get_by_email",
         "count_since",
         "add_request",
+        "lock",
+        "get_by_id",
         "invalidate_open_for_user",
         "add_token",
         "commit",

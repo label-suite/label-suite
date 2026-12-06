@@ -44,6 +44,10 @@ class AccountSessionRepository:
         row = result.one_or_none()
         return None if row is None else (row[0], row[1])
 
+    async def get(self, session_id: uuid.UUID, *, fresh: bool = False) -> AccountSession | None:
+        """Return the login session, re-read from the database when ``fresh``."""
+        return await self._session.get(AccountSession, session_id, populate_existing=fresh)
+
     async def touch(self, session_id: uuid.UUID, at: datetime) -> None:
         """Set ``last_seen_at`` of the session to ``at``."""
         await self._session.execute(
@@ -86,6 +90,20 @@ class AccountSessionRepository:
             update(AccountSession)
             .where(AccountSession.user_id == user_id, AccountSession.revoked_at.is_(None))
             .values(revoked_at=at)
+            .execution_options(synchronize_session=False)
+        )
+        return rowcount(result)
+
+    async def clear_source_info_for_user(self, user_id: uuid.UUID) -> int:
+        """Clear the sign-in source of every session of the account; keep the rows.
+
+        Returns:
+            How many sessions still held a source and were cleared.
+        """
+        result = await self._session.execute(
+            update(AccountSession)
+            .where(AccountSession.user_id == user_id, AccountSession.source_info.is_not(None))
+            .values(source_info=None)
             .execution_options(synchronize_session=False)
         )
         return rowcount(result)

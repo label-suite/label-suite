@@ -78,9 +78,9 @@ class InterleavingUsers(UserRepository):
         self._engine = engine
         self._values = values
 
-    async def get_by_id(self, user_id: uuid.UUID) -> User | None:
+    async def get_by_id(self, user_id: uuid.UUID, *, fresh: bool = False) -> User | None:
         """Return the account as read, after another request changed it underneath."""
-        user = await super().get_by_id(user_id)
+        user = await super().get_by_id(user_id, fresh=fresh)
         async with self._engine.begin() as conn:
             await conn.execute(update(User).where(User.id == user_id).values(**self._values))
         return user

@@ -20,11 +20,16 @@ from app.modules.account.repository.avatar_reclaims import (
     AvatarReclaimRepository,
     LockedAvatar,
 )
+from app.modules.account.repository.deletion_requests import UserDeletionRequestRepository
 from app.modules.account.repository.email_changes import (
     EmailChangeRequestRepository,
     EmailChangeSnapshot,
 )
-from app.modules.account.repository.managed_users import ManagedUserRepository, UserFilters
+from app.modules.account.repository.managed_users import (
+    AnonymizedValues,
+    ManagedUserRepository,
+    UserFilters,
+)
 from app.modules.account.repository.notification_preferences import (
     NotificationPreferenceRepository,
 )
@@ -44,6 +49,7 @@ __all__ = [
     "AccountChangeRepository",
     "AccountChangeRow",
     "AccountSessionRepository",
+    "AnonymizedValues",
     "AsyncAvatarReclaimRepository",
     "AvatarOrphanSweepRepository",
     "AvatarReclaimCursor",
@@ -58,6 +64,7 @@ __all__ = [
     "PasswordTokenRepository",
     "RefreshTokenRepository",
     "RegistrationRequestRepository",
+    "UserDeletionRequestRepository",
     "UserFilters",
     "UserRepository",
 ]

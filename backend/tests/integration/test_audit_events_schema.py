@@ -274,7 +274,7 @@ async def test_downgrade_drops_only_the_audit_table_and_its_triggers(
     rows_after = await _count(audit_engine)
     await _assert_a_new_row_is_protected(audit_engine)
 
-    assert down_tables == before - {TABLE}
+    assert down_tables == before - {TABLE, "user_deletion_request"}
     assert down_triggers == set()
     assert down_functions == 0
     assert kept == [(user_id,)]

@@ -1,10 +1,14 @@
 """Reads and writes ``users`` rows for user management (spec 06-01; B1, B5).
 
-``ManagedUserRepository`` only sees accounts that were never anonymised (clarification
-Q7). The keyword is matched as plain text: ``%``, ``_`` and the backslash are escaped with
-a backslash, which the pattern declares as its escape character. Names are compared
-through ``lower()``, which SQLite applies to ASCII letters only (technical default T10);
-Emails are stored normalised, so both databases agree on them.
+An account is in one of three states, derived from ``is_active`` and ``anonymized_at``:
+``deleted`` is anonymised in place. The list holds active and inactive accounts unless
+``deleted`` is asked for; a keyword only ever matches accounts that were never
+anonymised, so a deleted account's stored stand-in name and Email match nothing. ``get``
+reads any account, deleted or not. The keyword is matched as plain text: ``%``, ``_``
+and the backslash are escaped with a backslash, which the pattern declares as its escape
+character. Names are compared through ``lower()``, which SQLite applies to ASCII letters
+only (technical default T10); Emails are stored normalised, so both databases agree on
+them.
 
 The writes are conditional ``UPDATE`` statements whose row count says whether they
 matched. ``lock_active_admins`` locks every active, not anonymised system administrator
@@ -15,14 +19,16 @@ target, so two such requests always lock in the same order.
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy import ColumnElement, Select, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import User
 from app.modules.account.repository.results import rowcount
+from app.modules.account.schemas import AccountStatus
 
-__all__ = ["ManagedUserRepository", "UserFilters"]
+__all__ = ["AnonymizedValues", "ManagedUserRepository", "UserFilters"]
 
 _ESCAPE = "\\"
 
@@ -35,12 +41,30 @@ class UserFilters:
         keyword: Part of the name or the Email, already trimmed; ``None`` or empty for
             no keyword.
         role: The system role to keep.
-        active: ``True`` for active accounts only, ``False`` for inactive ones only.
+        state: One status to keep; ``None`` keeps active and inactive accounts, never
+            deleted ones.
     """
 
     keyword: str | None = None
     role: str | None = None
-    active: bool | None = None
+    state: AccountStatus | None = None
+
+
+@dataclass(frozen=True)
+class AnonymizedValues:
+    """What a deletion writes over an account's row.
+
+    Attributes:
+        code: The 6-character deletion code the account is shown by from now on.
+        email: The stored stand-in Email, unique per account and never deliverable.
+        name: The stored stand-in name.
+        anonymized_at: When the account was deleted; also its ``updated_at``.
+    """
+
+    code: str
+    email: str
+    name: str
+    anonymized_at: datetime
 
 
 def _contains(value: str) -> str:
@@ -52,8 +76,15 @@ def _contains(value: str) -> str:
 
 
 def _conditions(filters: UserFilters) -> list[ColumnElement[bool]]:
-    conditions: list[ColumnElement[bool]] = [User.anonymized_at.is_(None)]
+    conditions: list[ColumnElement[bool]] = []
+    if filters.state == "deleted":
+        conditions.append(User.anonymized_at.is_not(None))
+    else:
+        conditions.append(User.anonymized_at.is_(None))
+        if filters.state is not None:
+            conditions.append(User.is_active.is_(filters.state == "active"))
     if filters.keyword:
+        conditions.append(User.anonymized_at.is_(None))
         conditions.append(
             or_(
                 func.lower(User.name).like(_contains(filters.keyword.lower()), escape=_ESCAPE),
@@ -62,8 +93,6 @@ def _conditions(filters: UserFilters) -> list[ColumnElement[bool]]:
         )
     if filters.role is not None:
         conditions.append(User.role == filters.role)
-    if filters.active is not None:
-        conditions.append(User.is_active.is_(filters.active))
     return conditions
 
 
@@ -98,14 +127,13 @@ class ManagedUserRepository:
         return int(result.scalar_one())
 
     async def get(self, user_id: uuid.UUID, *, fresh: bool = False) -> User | None:
-        """Return the account unless it does not exist or was anonymised.
+        """Return the account, deleted (anonymised) or not; ``None`` if there is none.
 
         Args:
             user_id: The account.
             fresh: Reload the row even if this session already holds it.
         """
-        user = await self._session.get(User, user_id, populate_existing=fresh)
-        return None if user is None or user.anonymized_at is not None else user
+        return await self._session.get(User, user_id, populate_existing=fresh)
 
     async def lock_active_admins(self) -> int:
         """Lock every active, not anonymised system administrator's row; change nothing.
@@ -154,6 +182,46 @@ class ManagedUserRepository:
     async def activate_if_inactive(self, user_id: uuid.UUID) -> bool:
         """Activate the account if it is inactive; return whether the row was updated."""
         return await self._set(user_id, User.is_active.is_(False), is_active=True)
+
+    async def code_taken(self, code: str) -> bool:
+        """Return whether another account already holds the deletion code ``code``."""
+        result = await self._session.execute(
+            select(User.id).where(User.anonymized_code == code).limit(1)
+        )
+        return result.first() is not None
+
+    async def anonymize_if_deactivated(self, user_id: uuid.UUID, values: AnonymizedValues) -> bool:
+        """Anonymise the account in place, if it is inactive, not anonymised and no Seeder.
+
+        Clears the contact info, the avatar reference, the Google link and its Email and
+        the local password, writes the stand-in name and Email, the code and the time,
+        and raises the credential version. The role, ``is_active``, ``created_at``, the
+        Seeder flag and the notification switches are left as they are.
+
+        Returns:
+            Whether the row was updated.
+
+        Raises:
+            IntegrityError: Another account already holds ``values.code`` (the unique
+                index ``ix_users_anonymized_code``).
+        """
+        return await self._set(
+            user_id,
+            User.is_active.is_(False),
+            User.anonymized_at.is_(None),
+            User.is_seeder.is_(False),
+            anonymized_at=values.anonymized_at,
+            anonymized_code=values.code,
+            name=values.name,
+            email=values.email,
+            contact_info="",
+            avatar_url=None,
+            google_subject=None,
+            google_email=None,
+            hashed_password=None,
+            credential_version=User.credential_version + 1,
+            updated_at=values.anonymized_at,
+        )
 
     async def _set(
         self, user_id: uuid.UUID, *conditions: ColumnElement[bool], **values: object

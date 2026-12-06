@@ -162,15 +162,14 @@ async def test_a_body_with_any_field_is_422_and_sends_nothing(
     assert resend.requests == []
 
 
-async def test_an_unknown_or_anonymised_account_is_not_found(
+async def test_an_unknown_account_is_not_found(
     mail_client: httpx.AsyncClient, audit_db: AsyncSession, resend: FakeResend
 ) -> None:
     browser, _ = await admin(mail_client, audit_db)
-    gone = await add_user(audit_db, email="gone@example.com", plain=None, anonymized=True)
 
-    for target in (gone.id, uuid.uuid4()):
-        response = await browser.request("POST", _mails(target), json={}, csrf=True)
-        assert_error(response, 404, "NOT_FOUND")
+    response = await browser.request("POST", _mails(uuid.uuid4()), json={}, csrf=True)
+
+    assert_error(response, 404, "NOT_FOUND")
     assert resend.requests == []
 
 

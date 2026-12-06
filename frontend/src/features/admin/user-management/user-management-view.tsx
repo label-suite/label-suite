@@ -6,9 +6,11 @@ import type { SheetSide } from "@/components/ui/sheet";
 
 import { AuditLogSheet } from "../audit-log/audit-log-sheet";
 import type { Notify } from "../notice";
+import { DeleteUserDialog } from "./delete-user-dialog";
 import { DisableUserDialog } from "./disable-user-dialog";
 import { useAccessLoss } from "./use-access-loss";
-import { useUserActions, type UserActions } from "./use-user-actions";
+import { useDeleteFocus, type DeleteFocus } from "./use-delete-focus";
+import { useUserActions, type LiveUser, type UserActions } from "./use-user-actions";
 import { useUserList, type UserListState } from "./use-user-list";
 import { useUserListParams, type UserListParamsControl } from "./use-user-list-params";
 import { UserFormDialog } from "./user-form-dialog";
@@ -23,8 +25,9 @@ import { UserTableSkeleton } from "./user-table-skeleton";
 /** Which dialog or panel is open, and for whom. */
 type OverlayKind =
   | { kind: "create" }
-  | { kind: "edit"; user: ManagedUserData }
-  | { kind: "disable"; user: ManagedUserData }
+  | { kind: "edit"; user: LiveUser }
+  | { kind: "disable"; user: LiveUser }
+  | { kind: "delete"; user: LiveUser; index: number }
   | { kind: "history"; user: ManagedUserData };
 
 /** The open overlay and the button that opened it, where focus returns. */
@@ -50,7 +53,9 @@ export interface UserManagementViewProps {
 /**
  * Everything under the page's tabs (user-management ui-design §元件樹): the
  * toolbar, the account list in its four states with the pagination, and the
- * dialogs and the change history panel, none of which go into the URL. The
+ * dialogs (add, edit, disable, delete) and the change history panel, none of
+ * which go into the URL; after a delete, focus is handed on once the list is
+ * read again (account-deletion ui-design §互動與表單). The
  * page passes in what belongs to other features: the toast, the signed-in
  * account and forgetting the session.
  */
@@ -73,6 +78,7 @@ export function UserManagementView(props: UserManagementViewProps) {
     onAccessLost: access.report,
     onCreated: goToFirstPage,
   });
+  const deleteFocus = useDeleteFocus(list);
   const [overlay, setOverlayState] = useState<Overlay | null>(null);
   const setOverlay = (next: OverlayKind) => {
     setOverlayState({ ...next, returnFocus: openedFrom() });
@@ -92,6 +98,10 @@ export function UserManagementView(props: UserManagementViewProps) {
       setOverlay({ kind: "disable", user });
     },
     onEnable: (user) => void actions.enable(user),
+    onDelete: (user) => {
+      const rows = list.status === "ready" ? list.users : [];
+      setOverlay({ kind: "delete", user, index: rows.findIndex((row) => row.id === user.id) });
+    },
   };
 
   return (
@@ -113,6 +123,7 @@ export function UserManagementView(props: UserManagementViewProps) {
         actions={actions}
         onClose={close}
         onAccessLost={access.report}
+        deleteFocus={deleteFocus}
         {...props}
       />
     </>
@@ -184,10 +195,12 @@ interface UserOverlaysProps extends UserManagementViewProps {
   onClose: () => void;
   /** Reports a lost access. */
   onAccessLost: () => void;
+  /** Hands focus on once the list is read again after a delete. */
+  deleteFocus: DeleteFocus;
 }
 
 /** The open dialog or panel, mounted only while open so each opening starts fresh. */
-function UserOverlays({ overlay, actions, onClose, ...props }: UserOverlaysProps) {
+function UserOverlays({ overlay, actions, onClose, deleteFocus, ...props }: UserOverlaysProps) {
   if (overlay === null) return null;
   switch (overlay.kind) {
     case "create":
@@ -219,6 +232,21 @@ function UserOverlays({ overlay, actions, onClose, ...props }: UserOverlaysProps
           returnFocus={overlay.returnFocus}
         />
       );
+    case "delete": {
+      const { user, index } = overlay;
+      return (
+        <DeleteUserDialog
+          user={user}
+          onConfirm={async () => {
+            const outcome = await actions.delete(user);
+            if (outcome === "close") deleteFocus.arm(user.id, index);
+            return outcome;
+          }}
+          onClose={onClose}
+          returnFocus={overlay.returnFocus}
+        />
+      );
+    }
     case "history":
       return (
         <AuditLogSheet

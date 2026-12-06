@@ -33,7 +33,9 @@ __all__ = [
     "SessionInvalidError",
     "SetupMailFailedError",
     "SetupNotPendingError",
+    "UserDeletedError",
     "UserEmailExistsError",
+    "UserNotDeactivatedError",
 ]
 
 
@@ -269,7 +271,7 @@ class UserEmailExistsError(AppError):
 
 
 class SeederProtectedError(AppError):
-    """``409``: the Seeder admin cannot be deactivated or demoted (spec 06-01 S33, S38)."""
+    """``409``: the Seeder admin cannot be deactivated, demoted or deleted (06-01 S33, S38)."""
 
     status_code = 409
     code = "ACCOUNT_SEEDER_PROTECTED"
@@ -309,3 +311,26 @@ class SetupNotPendingError(AppError):
     status_code = 409
     code = "ACCOUNT_SETUP_NOT_PENDING"
     message_key = "account.setup_not_pending"
+
+
+class UserNotDeactivatedError(AppError):
+    """``409``: only an inactive account can be deleted (spec 06-01 S66, S68).
+
+    Includes an account reactivated by another administrator after the confirmation
+    opened; nothing was written.
+    """
+
+    status_code = 409
+    code = "ACCOUNT_USER_NOT_DEACTIVATED"
+    message_key = "account.user_not_deactivated"
+
+
+class UserDeletedError(AppError):
+    """``409``: the account was deleted, so it cannot be edited, (de)activated or resent to.
+
+    Checked before any value is compared; nothing was written (spec 06-01 S72, S78-S80).
+    """
+
+    status_code = 409
+    code = "ACCOUNT_USER_DELETED"
+    message_key = "account.user_deleted"

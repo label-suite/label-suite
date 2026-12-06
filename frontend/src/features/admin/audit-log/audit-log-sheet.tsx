@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { classifyRejection, isAuthError, traceIdOf } from "@/api/api-error";
 import { useListAccountChanges } from "@/api/generated/label-suite";
+import type { ManagedUserData } from "@/api/generated/label-suite.schemas";
 import { TraceIdLine } from "@/components/trace-id-line";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -19,18 +20,17 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 
+import { accountLabel } from "../deleted-user-label";
 import { AuditLogEntryList } from "./audit-log-entry-list";
 
 /** The panel reads one page of this many records (clarification T12, UI-11). */
 export const AUDIT_LOG_LIMIT = 100;
 
-/** The account whose history is open. */
-export interface AuditLogTarget {
-  /** The account id. */
-  id: string;
-  /** The name shown in the subtitle. */
-  name: string;
-}
+/**
+ * The account whose history is open: its id, and its name or, once deleted,
+ * its short code for the subtitle (account-deletion ui-design §元件樹).
+ */
+export type AuditLogTarget = Pick<ManagedUserData, "id" | "name" | "deletedCode">;
 
 /** Props of {@link AuditLogSheet}. */
 export interface AuditLogSheetProps {
@@ -89,7 +89,9 @@ export function AuditLogSheet({
       >
         <SheetHeader>
           <SheetTitle>{t("audit.title")}</SheetTitle>
-          <SheetDescription>{t("audit.subtitle", { name: target.name })}</SheetDescription>
+          <SheetDescription>
+            {t("audit.subtitle", { name: accountLabel(target, t) })}
+          </SheetDescription>
         </SheetHeader>
         <SheetBody>
           <AuditLogContent userId={target.id} onAccessLost={onAccessLost} />

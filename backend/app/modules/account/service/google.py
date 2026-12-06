@@ -28,6 +28,7 @@ from app.modules.account.service.session import (
     SessionService,
     SourceInfo,
     get_session_service,
+    lock_for_sign_in,
     may_sign_in,
 )
 from app.oidc.google import GoogleIdentity
@@ -44,6 +45,7 @@ class GoogleLoginService:
         flow: The Google flow, used with the intent ``login``.
         email_changes: Cancels the pending Email change of an account linked on
             sign-in; over ``db`` when omitted.
+        users: Finds and locks the account; over ``db`` when omitted.
     """
 
     def __init__(
@@ -53,9 +55,10 @@ class GoogleLoginService:
         flow: GoogleOidcFlow,
         *,
         email_changes: EmailChangeRequestRepository | None = None,
+        users: UserRepository | None = None,
     ) -> None:
         self._db = db
-        self._users = UserRepository(db)
+        self._users = users or UserRepository(db)
         self._sessions = sessions
         self._flow = flow
         self._email_changes = email_changes or EmailChangeRequestRepository(db)
@@ -92,31 +95,47 @@ class GoogleLoginService:
             GoogleFlowInvalidError: The flow cookie is missing, forged, expired or was
                 issued for a link, the ``state`` differs, or Google's answer does not
                 verify.
-            GoogleLoginRejectedError: No account may sign in with this Google account;
-                one error for every reason.
+            GoogleLoginRejectedError: No account may sign in with this Google account,
+                including one deactivated or deleted after it was found; one error for
+                every reason. The transaction is rolled back.
         """
         result = await self._flow.identify(code, state, flow_cookie, "login")
-        user = await self._account_for(result.identity, now)
-        if user.google_email != result.display_email:
-            user.google_email = result.display_email
-        issued = await self._sessions.start(user, source, now)
-        await self._db.commit()
+        try:
+            user = await self._account_for(result.identity, now)
+            if user.google_email != result.display_email:
+                user.google_email = result.display_email
+            issued = await self._sessions.start(user, source, now)
+            await self._db.commit()
+        except BaseException:
+            await self._db.rollback()
+            raise
         return issued
 
     async def _account_for(self, identity: GoogleIdentity, now: datetime) -> User:
+        """Find, lock and re-read the account this Google identity signs in to.
+
+        Every write of the sign-in comes after the lock, so a deactivation or deletion
+        committed after the first read refuses the sign-in instead of writing over it.
+        """
         linked = await self._users.get_by_google_subject(identity.subject)
         if linked is not None:
             if not may_sign_in(linked):
                 raise GoogleLoginRejectedError
-            return linked
+            locked = await lock_for_sign_in(self._users, linked)
+            if locked is None or locked.google_subject != identity.subject:
+                raise GoogleLoginRejectedError
+            return locked
         if not identity.email_verified:
             raise GoogleLoginRejectedError
         try:
             normalized = normalize_email(identity.email)
         except EmailTooLongError:
             raise GoogleLoginRejectedError from None
-        user = await self._users.get_by_email(normalized)
-        if user is None or not may_sign_in(user) or user.google_subject is not None:
+        found = await self._users.get_by_email(normalized)
+        if found is None or not may_sign_in(found) or found.google_subject is not None:
+            raise GoogleLoginRejectedError
+        user = await lock_for_sign_in(self._users, found)
+        if user is None or user.email != normalized:
             raise GoogleLoginRejectedError
         user.google_subject = identity.subject
         user.hashed_password = None

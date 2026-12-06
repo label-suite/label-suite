@@ -1,14 +1,13 @@
 """Integration tests for ``listUsers`` and ``getUser`` (spec 06-01, task 2.2).
 
 Through the production app on the test database: who may read (401, 403, a demoted
-administrator), what each account carries (exactly nine keys, never a credential),
-search, the two filters, paging and the sort order, anonymised accounts and the request
+administrator), what each account carries (exactly ten keys, never a credential),
+search, the two filters, paging and the sort order, deleted accounts and the request
 validation. A platform member stands in for an annotator: annotators hold only task
 roles on top of the platform-member system role, so the system-role check refuses them
 before any data is read.
 """
 
-import uuid
 from datetime import UTC, datetime
 
 import httpx
@@ -103,7 +102,7 @@ async def test_a_demoted_administrator_is_refused_with_the_same_credentials(
 # --- what each account carries -------------------------------------------------------
 
 
-async def test_the_list_holds_every_account_with_exactly_nine_keys(
+async def test_the_list_holds_every_account_with_exactly_ten_keys(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     """[06-01-S09] The list holds every account, inactive ones included."""
@@ -128,6 +127,7 @@ async def test_the_list_holds_every_account_with_exactly_nine_keys(
         "isSeeder": False,
         "passwordSetupPending": False,
         "setupMailUnsent": False,
+        "deletedCode": None,
     }
     assert items["admin@example.com"]["role"] == "super_admin"
     assert items["admin@example.com"]["id"] == str(me.id)
@@ -140,7 +140,7 @@ async def test_the_list_holds_every_account_with_exactly_nine_keys(
         assert text not in response.text
 
 
-async def test_one_account_is_read_with_the_same_nine_keys(
+async def test_one_account_is_read_with_the_same_ten_keys(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     browser, _ = await admin(client, account_db)
@@ -161,20 +161,33 @@ async def test_one_account_is_read_with_the_same_nine_keys(
         assert text not in response.text
 
 
-async def test_an_anonymised_account_is_not_listed_and_reads_as_not_found(
+async def test_a_deleted_account_is_not_listed_and_reads_as_its_code_only(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     browser, _ = await admin(client, account_db)
-    gone = await add_user(account_db, email="gone@example.com", anonymized=True)
+    gone = await add_user(
+        account_db,
+        email="gone@example.com",
+        is_active=False,
+        anonymized=True,
+        deleted_code="7KQ2MX",
+    )
 
     listed = await browser.request("GET", USERS_PATH)
     single = await browser.request("GET", user_path(gone.id))
-    unknown = await browser.request("GET", user_path(uuid.uuid4()))
 
     assert _emails(listed) == ["admin@example.com"]
     assert listed.json()["data"]["total"] == 1
-    body = assert_error(single, 404, "NOT_FOUND")
-    assert body["message"] == assert_error(unknown, 404, "NOT_FOUND")["message"]
+    assert single.status_code == 200, single.text
+    data = single.json()["data"]
+    assert set(data) == MANAGED_USER_KEYS
+    assert (data["status"], data["name"], data["email"], data["deletedCode"]) == (
+        "deleted",
+        None,
+        None,
+        "7KQ2MX",
+    )
+    assert "gone@example.com" not in single.text
 
 
 # --- search and filters --------------------------------------------------------------
@@ -339,7 +352,6 @@ async def test_the_newest_account_comes_first_and_equal_times_break_on_the_id(
     "params",
     [
         {"role": "annotator"},
-        {"status": "deleted"},
         {"limit": 0},
         {"limit": 101},
         {"offset": -1},

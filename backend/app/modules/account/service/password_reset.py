@@ -27,7 +27,7 @@ from app.core.db import get_db
 from app.core.email_identity import EmailTooLongError, normalize_email
 from app.core.tokens import hash_token, new_opaque_token
 from app.mail import DispatchStatus, MailQueueUnavailableError, MailService, record_unsent_link
-from app.modules.account.models import AccountPasswordResetRequest, AccountPasswordToken
+from app.modules.account.models import AccountPasswordResetRequest, AccountPasswordToken, User
 from app.modules.account.repository import (
     PasswordResetRequestRepository,
     PasswordTokenRepository,
@@ -164,11 +164,11 @@ class PasswordResetService:
         Every Email runs the same steps: purge request rows at or before the window start,
         look the Email up, count its requests in the window, add one request row and
         commit. An account that is active and not anonymised (with or without a local
-        password) also has every open link invalidated and a new 30-minute reset link
-        added before the commit. At the hourly limit the steps stop after the count and
-        only the purge is committed. An Email longer than 254 characters once normalised
-        cannot have an account; nothing is read or written for it. The data returned is
-        the same empty object on every path.
+        password), checked again on its locked and re-read row, also has every open link
+        invalidated and a new 30-minute reset link added before the commit. At the hourly
+        limit the steps stop after the count and only the purge is committed. An Email
+        longer than 254 characters once normalised cannot have an account; nothing is read
+        or written for it. The data returned is the same empty object on every path.
 
         Args:
             email: The trimmed Email as submitted; normalised here.
@@ -242,6 +242,8 @@ class PasswordResetService:
         )
         pending: PendingResetMail | None = None
         if account is not None and may_sign_in(account):
+            account = await self._locked(account.id, normalized)
+        if account is not None and may_sign_in(account):
             await self._tokens.invalidate_open_for_user(account.id, now)
             raw_token = new_opaque_token()
             self._tokens.add(
@@ -259,6 +261,18 @@ class PasswordResetService:
             pending = PendingResetMail(to=normalized, raw_token=raw_token)
         await self._db.commit()
         return _accepted(pending)
+
+    async def _locked(self, user_id: uuid.UUID, normalized: str) -> User | None:
+        """Lock the account found by the lookup and re-read it before writing its link.
+
+        A deactivation or deletion that committed after the lookup shows in the re-read,
+        so no link is written or mailed for it; one not yet committed waits for this
+        transaction. Returns ``None`` when the account is gone or its Email changed.
+        """
+        if not await self._users.lock(user_id):
+            return None
+        fresh = await self._users.get_by_id(user_id, fresh=True)
+        return fresh if fresh is not None and fresh.email == normalized else None
 
 
 def get_password_reset_service(

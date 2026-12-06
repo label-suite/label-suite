@@ -54,6 +54,12 @@ class Recorder:
     async def get_by_email(self, normalized: str) -> User | None:
         return self.account
 
+    async def lock(self, user_id: uuid.UUID) -> bool:
+        return self.account is not None
+
+    async def get_by_id(self, user_id: uuid.UUID, *, fresh: bool = False) -> User | None:
+        return self.account
+
     async def purge_before(self, before: datetime) -> int:
         return 0
 

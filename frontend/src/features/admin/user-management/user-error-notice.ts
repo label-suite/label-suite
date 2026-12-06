@@ -15,6 +15,13 @@
  * - page-state sentences only: write conflict (ER-13, ER-14), any other or
  *   network failure (ER-13, ER-15), account gone (ER-16, ER-17).
  *
+ * Deleting (account-deletion ui-design §資料來源, §提示文字; design D10): an
+ * account no longer deactivated shows the backend message alone (DL-08) and
+ * closes the dialog; the Seeder and last-admin codes cannot be reached from
+ * the page and read as any other failure. A write to an account deleted
+ * meanwhile (ACCOUNT_USER_DELETED, technical decision T3) shows ER-13 and
+ * ER-14 and closes.
+ *
  * Only two notices carry the failed request's trace id (error-trace-id design
  * D7): any other failure, which is the generic one, and the mail failure,
  * which the approved scope names. The key is left out everywhere else and
@@ -28,7 +35,7 @@ import type { AdminNotice } from "../notice";
 export type Translate = (key: string, values?: Readonly<Record<string, string>>) => string;
 
 /** Which write was refused. */
-export type UserOperation = "create" | "edit" | "disable" | "enable" | "resend";
+export type UserOperation = "create" | "edit" | "disable" | "enable" | "resend" | "delete";
 
 /** What to do about a refused write. */
 export interface ErrorReaction {
@@ -57,6 +64,11 @@ function keep(notice: AdminNotice, refreshList = false): ErrorReaction {
   return { notice, refreshList, keepForm: true, accessLost: false };
 }
 
+/** Closes the dialog and reads the list again, which no longer matches the screen. */
+function closeAndRefresh(notice: AdminNotice): ErrorReaction {
+  return { notice, refreshList: true, keepForm: false, accessLost: false };
+}
+
 /** The page-state toast for any failure the page cannot describe more closely, with its trace id. */
 function unexpected(t: Translate, value: unknown): ErrorReaction {
   return keep(
@@ -71,6 +83,24 @@ function protectionTitle(code: string, operation: UserOperation, t: Translate): 
     return t(disabling ? "errors.seederDisable" : "errors.seederDemote");
   }
   return t(disabling ? "errors.lastAdminDisable" : "errors.lastAdminDemote");
+}
+
+/**
+ * A Seeder or last-admin refusal: the page's title over the backend message,
+ * the list read again after a last-admin one. Deleting cannot meet either
+ * from the page, so there they read as any other failure.
+ */
+function protectionReaction(
+  value: ApiError,
+  code: string,
+  operation: UserOperation,
+  t: Translate,
+): ErrorReaction {
+  if (operation === "delete") return unexpected(t, value);
+  return keep(
+    error(protectionTitle(code, operation, t), value.message),
+    code === "ACCOUNT_LAST_ADMIN",
+  );
 }
 
 /** The reactions keyed by the error envelope's code. */
@@ -102,18 +132,16 @@ function reactToCode(
     case "ACCOUNT_SETUP_NOT_PENDING":
       return keep(error(message, t("errors.setupNotPendingDetail")), true);
     case "ACCOUNT_SEEDER_PROTECTED":
-      return keep(error(protectionTitle(code, operation, t), message));
     case "ACCOUNT_LAST_ADMIN":
-      return keep(error(protectionTitle(code, operation, t), message), true);
+      return protectionReaction(value, code, operation, t);
     case "ACCOUNT_UPDATE_CONFLICT":
       return keep(error(t("errors.notSaved"), t("errors.conflictDetail")), true);
+    case "ACCOUNT_USER_NOT_DEACTIVATED":
+      return closeAndRefresh(error(message));
+    case "ACCOUNT_USER_DELETED":
+      return closeAndRefresh(error(t("errors.notSaved"), t("errors.conflictDetail")));
     case "NOT_FOUND":
-      return {
-        notice: error(t("errors.notFound"), t("errors.notFoundDetail")),
-        refreshList: true,
-        keepForm: false,
-        accessLost: false,
-      };
+      return closeAndRefresh(error(t("errors.notFound"), t("errors.notFoundDetail")));
     case "VALIDATION_FAILED":
       return operation === "create" || operation === "edit"
         ? keep(error(t("form.invalid")))

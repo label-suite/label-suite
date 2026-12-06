@@ -14,6 +14,9 @@ that transaction, so a record that cannot be written fails the whole operation; 
 that changes nothing writes nothing. The actor's role is the request's ``Principal.role``,
 read before any write, so an administrator who demotes themselves is recorded as
 ``super_admin``. A write conflict rolls back and becomes ``409 ACCOUNT_UPDATE_CONFLICT``.
+A deleted account is refused with ``409 ACCOUNT_USER_DELETED`` right after the locked
+re-read, before any value is compared, so even a save or status change that would change
+nothing is refused.
 """
 
 import uuid
@@ -44,6 +47,7 @@ from app.modules.account.service.errors import (
     AccountUpdateConflictError,
     LastAdminError,
     SeederProtectedError,
+    UserDeletedError,
     UserEmailExistsError,
 )
 from app.modules.account.service.session import SessionService, get_session_service
@@ -114,7 +118,8 @@ class UserAdminService:
             its password links and cancels its pending Email change. Nothing is sent.
 
         Raises:
-            NotFoundError: No such account, or it was anonymised.
+            NotFoundError: No such account.
+            UserDeletedError: The account was deleted; nothing compared or written.
             SeederProtectedError: Demoting the Seeder admin.
             LastAdminError: Demoting the last active system administrator.
             UserEmailExistsError: Another account holds the Email.
@@ -170,7 +175,8 @@ class UserAdminService:
             change. Activating restores none of these.
 
         Raises:
-            NotFoundError: No such account, or it was anonymised.
+            NotFoundError: No such account.
+            UserDeletedError: The account was deleted, whatever ``active`` asks for.
             SeederProtectedError: Deactivating the Seeder admin.
             LastAdminError: Deactivating the last active system administrator.
             AccountUpdateConflictError: Another request changed the account meanwhile.
@@ -214,11 +220,14 @@ class UserAdminService:
             raise
 
     async def _lock_target(self, user_id: uuid.UUID) -> User:
+        """Lock and re-read the target; refuse one that is missing or deleted."""
         if not await self._users.lock(user_id):
             raise NotFoundError
         user = await self._managed.get(user_id, fresh=True)
         if user is None:
             raise NotFoundError
+        if user.anonymized_at is not None:
+            raise UserDeletedError
         return user
 
     async def _check_may_lose_admin(self, user: User) -> None:

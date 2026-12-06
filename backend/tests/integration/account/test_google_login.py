@@ -16,10 +16,12 @@ from pydantic import SecretStr
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth import Principal
 from app.core.cookies import OIDC_FLOW_COOKIE
-from app.core.tokens import TokenKeys, sign_payload
+from app.core.tokens import AccessTokenCodec, TokenKeys, sign_payload
 from app.modules.account.models import User
 from app.modules.account.repository import UserRepository
+from app.modules.account.service import SessionService, UserDeletionService
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import PLAIN, add_user, reload_user
 from tests.support.browser import SESSION_COOKIES, Browser, cleared, set_cookies
@@ -29,7 +31,8 @@ pytestmark = pytest.mark.integration
 
 AUTHORIZE = "/api/v1/google-authorization"
 COMPLETE = "/api/v1/google-sessions"
-FLOW_KEY = TokenKeys.derive(SecretStr(TEST_AUTH_SECRET)).oidc_flow
+KEYS = TokenKeys.derive(SecretStr(TEST_AUTH_SECRET))
+FLOW_KEY = KEYS.oidc_flow
 REJECTED = (
     "You can't sign in with this Google account. "
     "If you need an account, ask an administrator to invite you."
@@ -143,6 +146,15 @@ async def test_a_deactivated_account_with_the_same_email_is_not_linked(
     assert unchanged.hashed_password is not None
 
 
+async def _deleted_link(db: AsyncSession) -> None:
+    """Link ``google-sub-1`` to an inactive account, then delete it the way an admin does."""
+    actor = await add_user(db, email="admin@example.com", role="super_admin")
+    linked = await add_user(db, google_subject="google-sub-1", is_active=False)
+    sessions = SessionService(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
+    principal = Principal(user_id=actor.id, session_id=actor.id, role="super_admin")
+    await UserDeletionService(db, sessions=sessions).delete(principal, linked.id)
+
+
 async def _rejection(
     google_client: httpx.AsyncClient, db: AsyncSession, google: FakeGoogle, case: str
 ) -> tuple[httpx.Response, int]:
@@ -154,8 +166,8 @@ async def _rejection(
         google.email_verified = False
     elif case == "linked but deactivated":
         await add_user(db, google_subject="google-sub-1", is_active=False)
-    elif case == "linked but anonymised":
-        await add_user(db, google_subject="google-sub-1", anonymized=True)
+    elif case == "linked account deleted":
+        await _deleted_link(db)
     elif case == "same email but deactivated":
         await add_user(db, is_active=False)
     before = await _count(db)
@@ -166,18 +178,21 @@ REJECTIONS = [
     "no account",
     "unverified",
     "linked but deactivated",
-    "linked but anonymised",
+    "linked account deleted",
     "same email but deactivated",
 ]
 
 
 @pytest.mark.parametrize("case", REJECTIONS)
 async def test_every_rejection_is_the_same_401_and_creates_no_account(
-    google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle, case: str
+    audit_db: AsyncSession, google_client: httpx.AsyncClient, google: FakeGoogle, case: str
 ) -> None:
-    """[01-01-S21][01-01-S22][01-01-S27][01-01-S28] Every rejection is the same 401."""
+    """[01-01-S21][01-01-S22][01-01-S27][01-01-S28] Every rejection is the same 401.
 
-    response, before = await _rejection(google_client, account_db, google, case)
+    ``audit_db`` because the deleted case leaves a ``user.deleted`` record behind.
+    """
+
+    response, before = await _rejection(google_client, audit_db, google, case)
 
     body = response.json()
     assert response.status_code == 401
@@ -186,7 +201,10 @@ async def test_every_rejection_is_the_same_401_and_creates_no_account(
     assert "@example.com" not in response.text
     assert not set(SESSION_COOKIES) & set(set_cookies(response))
     assert OIDC_FLOW_COOKIE in cleared(response)
-    assert await _count(account_db) == before
+    assert await _count(audit_db) == before
+    if case == "linked account deleted":
+        linked = await UserRepository(audit_db).get_by_google_subject("google-sub-1")
+        assert linked is None
 
 
 async def test_an_unverified_email_does_not_link(

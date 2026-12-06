@@ -2,7 +2,7 @@ import { useRef, useState, type SyntheticEvent } from "react";
 import { Save } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type { ManagedUserData, UserCreateRequest } from "@/api/generated/label-suite.schemas";
+import type { UserCreateRequest } from "@/api/generated/label-suite.schemas";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,14 +14,14 @@ import {
 
 import type { Notify } from "../notice";
 import { closeEvents, useLockedSubmit } from "./dialog-lock";
-import type { ActionOutcome } from "./use-user-actions";
+import type { ActionOutcome, LiveUser } from "./use-user-actions";
 import { UserFormFields } from "./user-form-fields";
 import { toUserRequest, type UserFormValues } from "./user-form-rules";
 
 /** Props of {@link UserFormDialog}. */
 export interface UserFormDialogProps {
-  /** The account to edit; without it the dialog adds a new account. */
-  user?: ManagedUserData;
+  /** The account to edit (never a deleted one); without it the dialog adds a new account. */
+  user?: LiveUser;
   /** Sends the checked values; resolves with whether the dialog closes. */
   onSubmit: (values: UserCreateRequest) => Promise<ActionOutcome>;
   /** Closes the dialog. */

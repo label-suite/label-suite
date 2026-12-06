@@ -54,9 +54,9 @@ class RevocationFails(SessionService):
 class ChangedAfterRead(UserRepository):
     """Raises the account's credential version right after the service reads it."""
 
-    async def get_by_id(self, user_id: uuid.UUID) -> User | None:
+    async def get_by_id(self, user_id: uuid.UUID, *, fresh: bool = False) -> User | None:
         """Read the account, then let another write bump its credential version."""
-        user = await super().get_by_id(user_id)
+        user = await super().get_by_id(user_id, fresh=fresh)
         await self._session.execute(
             update(User)
             .where(User.id == user_id)

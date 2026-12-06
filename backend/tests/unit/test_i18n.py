@@ -247,6 +247,12 @@ EXPECTED_MESSAGES = {
         "無法重發設定密碼信",
         "The password setup email cannot be resent",
     ),
+    # account-deletion task 3.1; the approved strings of api-contract §共用約定.
+    "account.user_not_deactivated": (
+        "帳號未停用，無法刪除",
+        "This account isn't deactivated, so it can't be deleted",
+    ),
+    "account.user_deleted": ("帳號已刪除", "Account deleted"),
 }
 
 
