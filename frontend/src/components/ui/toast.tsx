@@ -162,10 +162,11 @@ function Toast({
         {trace === undefined || trace === null ? null : (
           <div
             data-slot="toast-trace"
-            className="mt-(--space-xs) empty:hidden"
+            className="mt-(--space-xs) select-text empty:hidden"
             onPointerDown={(event) => {
               // Radix starts the swipe from the toast's own pointerdown; keeping
-              // it from bubbling lets a drag here select text instead.
+              // it from bubbling lets a drag here select text instead. Radix also
+              // sets user-select: none on the toast, so the slot turns it back on.
               event.stopPropagation();
             }}
           >

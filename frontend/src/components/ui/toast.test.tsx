@@ -231,6 +231,20 @@ describe("Toast", () => {
     expect(column).not.toContainElement(close);
   });
 
+  it("lets the trace slot's text be selected though Radix makes the toast unselectable", () => {
+    render(
+      <ToastProvider>
+        <Toast variant="error" message="這次的變更沒有儲存" trace={<span>9c1d7e2a</span>} />
+        <ToastViewport />
+      </ToastProvider>,
+    );
+
+    const toast = document.querySelector<HTMLElement>('[data-slot="toast"]');
+    const slot = document.querySelector<HTMLElement>('[data-slot="toast-trace"]');
+    expect(toast?.style.userSelect).toBe("none");
+    expect(slot).toHaveClass("select-text");
+  });
+
   it("draws no trace slot when none is given", () => {
     render(
       <ToastProvider>

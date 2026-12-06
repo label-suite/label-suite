@@ -68,6 +68,47 @@ function selectContents(element: HTMLElement | null): void {
   selection.addRange(range);
 }
 
+/** Props of {@link CopyLabel} and {@link CopiedAnnouncement}. */
+interface CopiedProps {
+  /** A copy of the id on screen succeeded within the last 2000 ms. */
+  copied: boolean;
+}
+
+/**
+ * The button's visible 「複製」 or 「已複製」, hidden from assistive technology
+ * (the button keeps its fixed name). Both labels also sit invisibly in the
+ * same grid cell as pseudo-elements, so the button is as wide as the longer
+ * of the two (Copy and Copied) and keeps its width when the label changes.
+ */
+function CopyLabel({ copied }: CopiedProps) {
+  const { t } = useTranslation("common");
+  return (
+    <span
+      aria-hidden="true"
+      data-copy-label={t("traceId.copy")}
+      data-copied-label={t("traceId.copied")}
+      className="grid justify-items-center before:invisible before:[grid-area:1/1] before:content-[attr(data-copy-label)] after:invisible after:[grid-area:1/1] after:content-[attr(data-copied-label)]"
+    >
+      <span className="[grid-area:1/1]">{copied ? t("traceId.copied") : t("traceId.copy")}</span>
+    </span>
+  );
+}
+
+/**
+ * The polite status region that says 「已複製」 once. It is portalled to the
+ * document body, outside the alert banner or toast the line sits in, so a
+ * copy never makes them read the error again (spec 07-01-S82).
+ */
+function CopiedAnnouncement({ copied }: CopiedProps) {
+  const { t } = useTranslation("common");
+  return createPortal(
+    <span data-slot="trace-id-status" role="status" aria-live="polite" className="sr-only">
+      {copied ? t("traceId.copied") : ""}
+    </span>,
+    document.body,
+  );
+}
+
 /**
  * 「追蹤碼：{traceId}」 in the secondary text colour, a 「複製」 button whose
  * accessible name is fixed to 「複製追蹤碼」, and a visually hidden polite
@@ -144,9 +185,9 @@ export function TraceIdLine({ traceId }: TraceIdLineProps) {
   return (
     <div
       data-slot="trace-id-line"
-      className="flex min-w-0 flex-wrap items-center gap-x-(--space-sm) gap-y-(--space-xs) text-(length:--text-label) text-muted-foreground"
+      className="flex w-full min-w-0 items-start gap-(--space-sm) text-(length:--text-label) text-muted-foreground"
     >
-      <span className="min-w-0 [overflow-wrap:anywhere]">
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         {prefix}
         <span ref={valueRef} data-slot="trace-id-value">
           {traceId}
@@ -159,15 +200,11 @@ export function TraceIdLine({ traceId }: TraceIdLineProps) {
         size="xs"
         aria-label={t("traceId.copyLabel")}
         onClick={copy}
+        className="flex-none"
       >
-        <span aria-hidden="true">{showingCopied ? t("traceId.copied") : t("traceId.copy")}</span>
+        <CopyLabel copied={showingCopied} />
       </Button>
-      {createPortal(
-        <span data-slot="trace-id-status" role="status" aria-live="polite" className="sr-only">
-          {showingCopied ? t("traceId.copied") : ""}
-        </span>,
-        document.body,
-      )}
+      <CopiedAnnouncement copied={showingCopied} />
     </div>
   );
 }

@@ -383,3 +383,36 @@ describe("TraceIdLine announcements inside the error containers (07-01-S82)", ()
     expect(accessibleText(toast)).toBe(before);
   });
 });
+
+describe("TraceIdLine layout (ui-design §元件樹 › 共用元件 TraceIdLine, 2026-12-06)", () => {
+  it("keeps 複製 on the line's right end: the row never wraps, the text takes the rest, the button never shrinks", () => {
+    render(<TraceIdLine traceId={LONG_TRACE_ID} />);
+
+    const line = document.querySelector<HTMLElement>('[data-slot="trace-id-line"]');
+    expect(line).not.toBeNull();
+    if (line === null) return;
+    expect(line).not.toHaveClass("flex-wrap");
+    expect(line).toHaveClass("flex", "w-full", "items-start");
+    const text = screen.getByText(LONG_TRACE_ID).parentElement;
+    expect(text).toHaveClass("min-w-0", "flex-1", "[overflow-wrap:anywhere]");
+    expect(copyButton()).toHaveClass("flex-none");
+    expect(line.lastElementChild).toBe(copyButton());
+  });
+
+  it("sizes the button for both 複製 and 已複製, so the label change keeps its width", async () => {
+    render(<TraceIdLine traceId={TRACE_ID} />);
+
+    const label = copyButton().querySelector<HTMLElement>("[data-copy-label]");
+    expect(label).not.toBeNull();
+    expect(label).toHaveAttribute("data-copy-label", "複製");
+    expect(label).toHaveAttribute("data-copied-label", "已複製");
+    expect(label).toHaveAttribute("aria-hidden", "true");
+
+    await act(async () => {
+      await i18n.changeLanguage("en");
+    });
+
+    expect(label).toHaveAttribute("data-copy-label", "Copy");
+    expect(label).toHaveAttribute("data-copied-label", "Copied");
+  });
+});
