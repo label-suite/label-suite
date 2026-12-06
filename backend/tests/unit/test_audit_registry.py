@@ -59,11 +59,12 @@ USER_ACTIONS: dict[str, tuple[str, dict[str, tuple[bool, int, frozenset[str] | N
         "event",
         {"delivery": (False, 256, frozenset({"sent", "not_configured"}))},
     ),
+    "user.deleted": ("event", {}),
 }
-"""The six account actions of user management (system-design §給使用者的介面說明)."""
+"""The seven account actions of user management (system-design §給使用者的介面說明)."""
 
 
-def test_the_shipped_registry_holds_exactly_the_six_user_actions() -> None:
+def test_the_shipped_registry_holds_exactly_the_seven_user_actions() -> None:
     assert [spec.action for spec in AUDIT_ACTIONS] == list(USER_ACTIONS)
 
 
@@ -88,6 +89,7 @@ def test_each_user_action_registers_its_kind_target_and_fields(action: str) -> N
         ("user.deactivated", ()),
         ("user.activated", ()),
         ("user.setup_mail_resent", ()),
+        ("user.deleted", ()),
     ],
 )
 def test_only_the_name_and_the_email_are_personal_data(

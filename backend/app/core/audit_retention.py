@@ -11,6 +11,11 @@ oldest record still holding personal data. Records are never deleted.
 triggers let through: ``pii_values`` set to SQL ``NULL`` on rows that still hold it. It
 does no I/O and does not commit, so any caller runs it in its own transaction, sync or
 async.
+
+An account deletion clears the deleted account's personal data at once instead of after
+13 months: ``personal_data_of_target`` selects one target's records that still hold
+personal data, and the caller clears them with ``clear_personal_data`` batch by batch,
+inside the deletion's own transaction, until the selection comes back empty.
 """
 
 import time
@@ -32,10 +37,14 @@ __all__ = [
     "AuditRetentionPolicy",
     "clear_personal_data",
     "due_personal_data",
+    "personal_data_of_target",
 ]
 
 MAX_BATCH_SIZE = 1000
 """The most records one selection or one clearing statement may name."""
+
+_MAX_TARGET_LENGTH = 64
+"""``audit_events.target_type`` and ``target_id`` are both ``varchar(64)``."""
 
 
 @dataclass(frozen=True)
@@ -112,6 +121,43 @@ def due_personal_data(cutoff: datetime, limit: int) -> Select[int]:
     return (
         select(AuditEvent.id)
         .where(AuditEvent.pii_values.is_not(None), AuditEvent.occurred_at <= cutoff)
+        .order_by(AuditEvent.occurred_at, AuditEvent.id)
+        .limit(limit)
+    )
+
+
+def personal_data_of_target(target_type: str, target_id: str, limit: int) -> Select[int]:
+    """Return the selection of up to ``limit`` IDs of one target's kept records.
+
+    It reads records whose ``target_type`` and ``target_id`` match and that still hold
+    personal data, whatever their age or action, ordered by ``occurred_at`` then ``id``
+    (the index on ``target_type``, ``target_id`` and ``occurred_at``). Records already
+    cleared are never selected, so selecting and clearing until the selection is empty
+    terminates and can be run again. No I/O: the caller executes it in its own
+    transaction, sync or async.
+
+    Args:
+        target_type: The kind of object, such as ``user``; 1 to 64 characters.
+        target_id: The object's identifier as stored; 1 to 64 characters.
+        limit: How many IDs at most; 1 to ``MAX_BATCH_SIZE``.
+
+    Raises:
+        ValueError: ``target_type`` or ``target_id`` is empty or longer than 64
+            characters, or ``limit`` is out of range.
+    """
+    if not 1 <= len(target_type) <= _MAX_TARGET_LENGTH:
+        raise ValueError("target_type must be between 1 and 64 characters")
+    if not 1 <= len(target_id) <= _MAX_TARGET_LENGTH:
+        raise ValueError("target_id must be between 1 and 64 characters")
+    if not 1 <= limit <= MAX_BATCH_SIZE:
+        raise ValueError("limit must be between 1 and 1000")
+    return (
+        select(AuditEvent.id)
+        .where(
+            AuditEvent.target_type == target_type,
+            AuditEvent.target_id == target_id,
+            AuditEvent.pii_values.is_not(None),
+        )
         .order_by(AuditEvent.occurred_at, AuditEvent.id)
         .limit(limit)
     )

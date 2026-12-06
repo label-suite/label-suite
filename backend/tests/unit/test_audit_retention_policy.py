@@ -4,7 +4,9 @@ Spec ``audit-log`` "個資自寫下起保留 13 個月": the cutoff is the run's
 calendar months with ``months_before`` (the last day of a shorter month), so a record
 written exactly at the cutoff is due and one a microsecond later is not. The policy
 refuses values a run cannot honour, and the two statement builders refuse arguments
-outside their bounds before any SQL exists.
+outside their bounds before any SQL exists. ``personal_data_of_target`` (an account
+deletion's clearing, spec ``audit-log`` "帳號刪除時當下清除這個帳號的個資") is held to
+the same bounds.
 """
 
 import inspect
@@ -21,6 +23,7 @@ from app.core.audit_retention import (
     AuditRetentionPolicy,
     clear_personal_data,
     due_personal_data,
+    personal_data_of_target,
 )
 from app.core.clock import months_before, utc_now
 
@@ -154,3 +157,40 @@ def test_a_clear_outside_its_bounds_is_refused(event_ids: list[object]) -> None:
 
 def test_a_clear_of_1000_records_is_accepted() -> None:
     assert isinstance(clear_personal_data(range(1, 1001)), Update)
+
+
+@pytest.mark.parametrize("dialect", ["pg", "sqlite"])
+def test_the_target_selection_reads_one_targets_kept_records_oldest_first(dialect: str) -> None:
+    sql = _sql(personal_data_of_target("user", "b-id", 500), dialect)
+
+    assert sql.startswith("SELECT audit_events.id FROM audit_events WHERE")
+    assert "audit_events.target_type =" in sql
+    assert "audit_events.target_id =" in sql
+    assert "audit_events.pii_values IS NOT NULL" in sql
+    assert "occurred_at <=" not in sql
+    assert "ORDER BY audit_events.occurred_at, audit_events.id" in sql
+    assert "LIMIT" in sql
+
+
+@pytest.mark.parametrize(
+    ("target_type", "target_id", "limit"),
+    [
+        ("", "b-id", 500),
+        ("u" * 65, "b-id", 500),
+        ("user", "", 500),
+        ("user", "i" * 65, 500),
+        ("user", "b-id", 0),
+        ("user", "b-id", 1001),
+    ],
+    ids=["no-type", "type-over-64", "no-id", "id-over-64", "no-limit", "limit-over-1000"],
+)
+def test_a_target_selection_outside_its_bounds_is_refused(
+    target_type: str, target_id: str, limit: int
+) -> None:
+    with pytest.raises(ValueError):
+        personal_data_of_target(target_type, target_id, limit)
+
+
+def test_a_target_selection_at_its_bounds_is_accepted() -> None:
+    assert isinstance(personal_data_of_target("u", "i", 1), Select)
+    assert isinstance(personal_data_of_target("u" * 64, "i" * 64, 1000), Select)

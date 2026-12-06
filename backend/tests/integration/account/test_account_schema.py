@@ -41,6 +41,7 @@ ACCOUNT_TABLES = {
     "account_refresh_token",
     "account_avatar_reclaim_candidate",
     "account_avatar_orphan_scan_cursor",
+    "user_deletion_request",
 }
 
 EXPECTED_NAMES: dict[str, dict[str, set[str]]] = {
@@ -54,7 +55,7 @@ EXPECTED_NAMES: dict[str, dict[str, set[str]]] = {
             "ck_users_credential_version_non_negative",
         },
         "fk": set(),
-        "index": {"ix_users_is_seeder"},
+        "index": {"ix_users_is_seeder", "ix_users_anonymized_code"},
     },
     "account_session": {
         "pk": {"pk_account_session"},
@@ -85,6 +86,13 @@ EXPECTED_NAMES: dict[str, dict[str, set[str]]] = {
             "ck_account_avatar_orphan_scan_cursor_position_pair",
             "ck_account_avatar_orphan_scan_cursor_completed_after_started",
         },
+        "fk": set(),
+        "index": set(),
+    },
+    "user_deletion_request": {
+        "pk": {"pk_user_deletion_request"},
+        "unique": set(),
+        "check": set(),
         "fk": set(),
         "index": set(),
     },
