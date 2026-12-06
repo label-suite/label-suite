@@ -14,6 +14,11 @@ export interface AdminNotice {
   message: string;
   /** The supporting line under the title, when there is one. */
   description?: string;
+  /**
+   * The failed request's trace id, drawn as the toast's last row
+   * (error-trace-id design D4, D7); a notice without one leaves the key out.
+   */
+  traceId?: string | null;
 }
 
 /** Shows one toast in the shell, replacing the one on show. */

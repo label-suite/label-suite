@@ -2,7 +2,8 @@
  * Renders the user management view for the tests beside it: a fresh query
  * cache (the app's own defaults), a router at `url` that reports where it is,
  * and a one-toast host shaped like the shell's (a new notice replaces the
- * old), so a test reads the toast the way a person would.
+ * old, and its trace id is drawn in the toast's trace slot), so a test reads
+ * the toast the way a person would.
  */
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { render, type RenderResult } from "@testing-library/react";
@@ -11,6 +12,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { vi, type Mock } from "vitest";
 
 import { createQueryClient } from "@/app/query-client";
+import { TraceIdLine } from "@/components/trace-id-line";
 import { Toast, ToastProvider, ToastViewport } from "@/components/ui/toast";
 import { SAMPLE_ADMIN } from "@/test/session-fixtures";
 
@@ -72,6 +74,7 @@ export function renderUserManagement(options: RenderOptions = {}): RenderedView 
             variant={shown.variant}
             message={shown.message}
             description={shown.description}
+            trace={<TraceIdLine traceId={shown.traceId ?? null} />}
             onOpenChange={(open) => {
               if (!open) setShown(null);
             }}

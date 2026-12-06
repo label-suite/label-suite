@@ -2,8 +2,9 @@ import { useEffect } from "react";
 import { CircleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { classifyRejection, isAuthError } from "@/api/api-error";
+import { classifyRejection, isAuthError, traceIdOf } from "@/api/api-error";
 import { useListAccountChanges } from "@/api/generated/label-suite";
+import { TraceIdLine } from "@/components/trace-id-line";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { EmptyCompact } from "@/components/ui/empty";
@@ -124,7 +125,10 @@ function AuditLogContent({ userId, onAccessLost }: AuditLogContentProps) {
       <Alert variant="error" className="items-center">
         <CircleAlert aria-hidden="true" />
         <AlertDescription className="flex flex-wrap items-center justify-between gap-(--space-sm)">
-          <span>{t("state.unavailable")}</span>
+          <div className="flex min-w-0 flex-col gap-(--space-xs)">
+            <span>{t("state.unavailable")}</span>
+            <TraceIdLine traceId={traceIdOf(query.error)} />
+          </div>
           <Button
             type="button"
             variant="outline"
