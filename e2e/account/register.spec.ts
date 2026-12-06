@@ -15,6 +15,7 @@ import type { ConsoleMessage, Locator, Page } from "@playwright/test";
 
 import { createAccount, type TestAccount } from "../shared/accounts.ts";
 import {
+  STUB_TRACE_ID,
   errorEnvelope,
   fulfillError,
   gate,
@@ -33,6 +34,7 @@ import {
   verificationPathIn,
 } from "../shared/registration.ts";
 import { readSeederAccount } from "../shared/seeder-account.ts";
+import { expectSentenceWithTraceId, expectSentenceWithoutTraceId } from "../shared/trace-id.ts";
 
 const LOGIN_PATH = "/account/login";
 const REGISTER_PATH = "/account/register";
@@ -308,7 +310,13 @@ for (const fault of [
 
     await submitRegistration(page, who);
 
-    await expect(page.getByRole("alert")).toHaveText(UNAVAILABLE);
+    if (fault.status === 0) {
+      // Nothing came back, so there is no trace id line (07-01-S75).
+      await expectSentenceWithoutTraceId(page.getByRole("alert"), UNAVAILABLE);
+    } else {
+      // The 503 envelope carries a trace id: the line sits under the sentence (07-01-S78).
+      await expectSentenceWithTraceId(page.getByRole("alert"), UNAVAILABLE, STUB_TRACE_ID);
+    }
     const form = registerForm(page);
     await expect(form.name).toHaveValue(who.name);
     await expect(form.email).toHaveValue(who.email);

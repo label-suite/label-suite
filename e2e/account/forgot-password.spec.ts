@@ -376,3 +376,56 @@ test("申請端點對有帳號與沒有帳號的 Email 回應位元組相同，�
   expect(answers[0]).toEqual(answers[1]);
   expect(answers[0]).toMatchObject({ status: 202, data: {}, cookie: null, location: null });
 });
+
+// ---------------------------------------------------------------------------
+// error-trace-id acceptance: the request page's error banner with a 64-character
+// trace id, measured in a real browser because jsdom has no layout (design D9).
+// ---------------------------------------------------------------------------
+
+/** A trace id at the longest length the frontend accepts (`^[A-Za-z0-9-]{8,64}$`). */
+const LONG_TRACE_ID = "0123456789abcdef".repeat(4);
+
+for (const width of [390, 1470]) {
+  test(`error-trace-display 長追蹤碼完整顯示且不撐破版面 (${String(width)}px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route(`**${REQUESTS}`, async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({
+          success: false,
+          code: "INTERNAL_ERROR",
+          message: "系統發生錯誤",
+          data: null,
+          timestamp: "2026-12-06T08:00:00.000Z",
+          traceId: LONG_TRACE_ID,
+          errors: null,
+        }),
+      });
+    });
+    await page.goto(FORGOT_PAGE_PATH);
+    await requestReset(page, unknownEmail());
+
+    const banner = page.getByRole("alert");
+    const line = banner.getByText(`追蹤碼：${LONG_TRACE_ID}`, { exact: true });
+    await expect(line).toBeVisible();
+    expect(LONG_TRACE_ID).toHaveLength(64);
+    await expect(banner).toContainText("平台暫時沒有回應，請稍後再試。");
+    await expect(banner.getByRole("button", { name: "複製追蹤碼", exact: true })).toBeVisible();
+    // The whole id is drawn: no ellipsis, nothing clipped inside the line.
+    expect(await line.evaluate((element) => getComputedStyle(element).textOverflow)).not.toBe(
+      "ellipsis",
+    );
+    expect(await line.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    expect(
+      await banner.evaluate((element) => element.scrollWidth <= element.clientWidth),
+      "the banner does not overflow",
+    ).toBe(true);
+    expect(await horizontalOverflow(page), "no horizontal scrolling").toBeLessThanOrEqual(0);
+    for (const leaked of ["INTERNAL_ERROR", "系統發生錯誤", "2026-12-06T08:00:00.000Z", REQUESTS]) {
+      await expect(page.getByText(leaked)).toHaveCount(0);
+    }
+  });
+}
