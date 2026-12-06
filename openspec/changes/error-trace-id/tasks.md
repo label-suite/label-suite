@@ -37,7 +37,7 @@
 
 ## 7. 儀表板說明
 
-- [ ] 7.1 `frontend/src/features/dashboard/dashboard-load-error.tsx` 的元件說明（「It never shows the server's message, code or traceId」那一段）改寫為：任務角色來源還沒有真的請求，所以不顯示追蹤碼那一行；接上真的資料來源後，讀取失敗的分支呼叫 `traceIdOf(query.error)`，本元件收 `traceId` 並放 `TraceIdLine`（design D8）。元件行為不變；`frontend/src/features/dashboard/dashboard-load-error.test.tsx` 的斷言不變，只把「no error code, trace id or server message」那一案的名稱與檔頭註解改成指向 `dashboard` 主規格改寫後的 Scenario「讀取失敗顯示錯誤與重試」。跑該測試檔。[@frontend-developer]
+- [x] 7.1 `frontend/src/features/dashboard/dashboard-load-error.tsx` 的元件說明（「It never shows the server's message, code or traceId」那一段）改寫為：任務角色來源還沒有真的請求，所以不顯示追蹤碼那一行；接上真的資料來源後，讀取失敗的分支呼叫 `traceIdOf(query.error)`，本元件收 `traceId` 並放 `TraceIdLine`（design D8）。元件行為不變；`frontend/src/features/dashboard/dashboard-load-error.test.tsx` 的斷言不變，只把「no error code, trace id or server message」那一案的名稱與檔頭註解改成指向 `dashboard` 主規格改寫後的 Scenario「讀取失敗顯示錯誤與重試」。跑該測試檔。[@frontend-developer]
 
 ## 8. 元件展示頁「追蹤碼」一節
 
