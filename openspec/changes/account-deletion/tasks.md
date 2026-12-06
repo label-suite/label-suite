@@ -59,7 +59,7 @@
 
 ## 6. 規則文件：ADR-008 D7 的兩處未定（可與 4、5 組平行，只依賴 3 組）
 
-- [ ] 6.1 依 design D13 改 `docs/development/adr/008-deployment-and-operations.mdx` D7 匿名化細節表：「稽核事件的行為人」列的「短碼怎麼產生未定」改成短碼規則（6 個字元、去除 `0`、`O`、`1`、`I`、`L` 的大寫英數、刪除時配發、唯一、不含個資、顯示由前端依介面語言組字）；「刪除請求的記錄」列改成 Lite 層與正式層都建這張表、只存 `user_id` 與時間、不加 FK，備份之外那一份與還原後重新套用的程序仍待正式部署的 change；**D7 的標題不改**，以 `rg -n "008-deployment-and-operations.mdx#d7" docs` 確認既有錨點仍指得到；決策紀錄加一列並依日期排序。跑 `pnpm check:specs` 通過。[@technical-writer]
+- [x] 6.1 依 design D13 改 `docs/development/adr/008-deployment-and-operations.mdx` D7 匿名化細節表：「稽核事件的行為人」列的「短碼怎麼產生未定」改成短碼規則（6 個字元、去除 `0`、`O`、`1`、`I`、`L` 的大寫英數、刪除時配發、唯一、不含個資、顯示由前端依介面語言組字）；「刪除請求的記錄」列改成 Lite 層與正式層都建這張表、只存 `user_id` 與時間、不加 FK，備份之外那一份與還原後重新套用的程序仍待正式部署的 change；**D7 的標題不改**，以 `rg -n "008-deployment-and-operations.mdx#d7" docs` 確認既有錨點仍指得到；決策紀錄加一列並依日期排序。跑 `pnpm check:specs` 通過。[@technical-writer]
 
 ## 7. 雙資料庫與全站整合驗證
 
