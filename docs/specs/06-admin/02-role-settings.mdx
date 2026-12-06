@@ -4,14 +4,14 @@ description: '系統管理員在這頁檢視與修改角色權限矩陣：兩層
 category: '規格書'
 tags: [規格書, 系統管理, 已定案]
 createdAt: '2026-11-05'
-updatedAt: '2026-12-05'
+updatedAt: '2026-12-06'
 ---
 
 import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 06-02 角色設定
 
-:badge[已定案]{variant="success"} :badge[變更 #934]{variant="warning" href="https://github.com/label-suite/label-suite/issues/934"} :badge[系統管理]{variant="neutral"} :badge[33 條舊編號全數對應]{variant="success"}
+:badge[已定案]{variant="success"} :badge[變更 #942]{variant="warning" href="https://github.com/label-suite/label-suite/issues/942"} :badge[系統管理]{variant="neutral"} :badge[33 條舊編號全數對應]{variant="success"}
 
 > 來源：舊 repo `specs/admin/007-role-settings/spec.md`（**33 條**），釘在 `singyichen/label-suite@faf83356`
 > 參考畫面：`design/prototype/pages/admin/role-settings.html`
@@ -199,7 +199,7 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 | 任務管理 | :ref[檢視任務列表]{id="term.perm-task-list-view"} | `檢視任務列表` | 「03 任務列表」 |
 | 任務管理 | :ref[建立新任務]{id="term.perm-task-create"} | `建立新任務` | 「03 新增任務」的 `C` |
 | 系統管理 | :ref[進入使用者管理頁]{id="term.perm-user-management-view"} | `進入使用者管理頁` | 「06 使用者管理」的 `R` |
-| 系統管理 | :ref[新增／編輯／停用使用者、指派系統角色]{id="term.perm-user-management-manage"} | `新增/編輯/停用使用者、指派 system role` | 「06 使用者管理」的 `C`／`E` |
+| 系統管理 | :ref[新增／編輯／停用使用者、指派系統角色]{id="term.perm-user-management-manage"} | `新增/編輯/停用使用者、指派 system role` | 「06 使用者管理」的 `C`／`E`<mark>／`D`</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> |
 | 系統管理 | :ref[進入角色權限設定頁]{id="term.perm-role-settings-view"} | `進入角色權限設定頁` | 「06 角色設定」的 `R` |
 | 系統管理 | :ref[編輯並儲存角色權限矩陣]{id="term.perm-role-settings-manage"} | `編輯並儲存角色權限矩陣` | 「06 角色設定」的 `E` |
 | 系統管理 | :ref[檢視全平台統計]{id="term.perm-platform-overview-view"} | `檢視全平台統計` | **「02 儀表板」系統管理員的 `R`**（不帶「只限自己」）。來源把鍵歸在系統管理模組，但對應的格在儀表板那一列——**模組與對應格是兩回事**，不新增 PRD 的列（[§已確認決議](#已確認決議) Q3） |
@@ -389,7 +389,7 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 
 ### 查看操作紀錄
 
-系統管理員從矩陣區塊右上角的「操作紀錄」查看誰在什麼時候改了哪一格；每一次真的有變更的儲存，系統都留下一筆稽核事件，<mark>紀錄本身一直保留；平台稽核紀錄裡的個資只保留 13 個月</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup>。
+系統管理員從矩陣區塊右上角的「操作紀錄」查看誰在什麼時候改了哪一格；每一次真的有變更的儲存，系統都留下一筆稽核事件，紀錄本身一直保留；平台稽核紀錄裡的個資只保留 13 個月。
 
 #### 操作紀錄抽屜
 
@@ -407,11 +407,11 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 1. 儲存**而且真的有變更**時，系統要寫一筆稽核事件，**與矩陣和版本的更新一起完成**
 2. 那一筆事件要保存：**操作者**、**時間**、**版本的前後值**，以及**變更前後的格子差異**
 3. 第 2 條的差異**由伺服器依已儲存的列自己算**，**不得**直接相信前端送上來的差異
-4. <mark>稽核紀錄**一直保留、不刪除**；其中屬於個資的內容（目前是**姓名**與 **Email**）**保留 13 個月**，從那一筆紀錄寫下的那一刻起算</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup>（[§已確認決議](#已確認決議) Q14）
-   - <mark>滿 13 個月的個資由系統**每天清除一次**，所以實際最多比期限晚一天；紀錄的時間、動作、操作者與其他內容照舊保留</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup>
-   - <mark>某個帳號被刪除時，稽核紀錄裡**這個帳號的個資當下一併清除**，不等 13 個月</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup>
-   - <mark>清除**只能**把個資的內容換掉：個資以外的內容**不得改**，整筆紀錄**不得刪**</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup>
-   - <mark>角色權限這一類事件不含個資，所以[§操作紀錄抽屜](#操作紀錄抽屜)的內容不受清除影響；被清除的值在使用者管理的異動紀錄怎麼顯示，見[規格 06-01 §異動紀錄](./01-user-management.mdx#異動紀錄)</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup>
+4. 稽核紀錄**一直保留、不刪除**；其中屬於個資的內容（目前是**姓名**與 **Email**）**保留 13 個月**，從那一筆紀錄寫下的那一刻起算（[§已確認決議](#已確認決議) Q14）
+   - 滿 13 個月的個資由系統**每天清除一次**，所以實際最多比期限晚一天；紀錄的時間、動作、操作者與其他內容照舊保留
+   - 某個帳號被刪除時，稽核紀錄裡**這個帳號的個資當下一併清除**，不等 13 個月
+   - 清除**只能**把個資的內容換掉：個資以外的內容**不得改**，整筆紀錄**不得刪**
+   - 角色權限這一類事件不含個資，所以[§操作紀錄抽屜](#操作紀錄抽屜)的內容不受清除影響；被清除的值在使用者管理的異動紀錄怎麼顯示，見[規格 06-01 §異動紀錄](./01-user-management.mdx#異動紀錄)
 5. **儲存失敗**或**沒有變更**時**不產生**這筆事件
 6. 這筆事件寫進平台**共用的稽核事件**，不是這一頁專屬的紀錄
 
@@ -500,7 +500,7 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 | 啟用狀態 | 單選：已啟用、已登錄待啟用 | 是 | 待啟用的鍵，授權判斷按「認不得的鍵」拒絕 | 來源沒有定義畫面上怎麼標；這是獨立的缺口，不隨[§已確認決議](#已確認決議) Q5 結案 |
 | 矩陣版本 | 文字或數字 | 是 | 每次儲存都要帶它驗樂觀鎖；真的沒變更就不遞增 | 不直接顯示 |
 | 未儲存狀態 | 布林 | 是 | 為真時顯示未儲存變更橫幅，且取消要先確認 | 橫幅 |
-| 稽核紀錄 | 清單 | 是 | 每筆含時間、操作者、格子差異；差異由伺服器算；<mark>紀錄本身一直保留；平台稽核紀錄裡的個資（姓名、Email）保留 13 個月，帳號刪除時當下清除</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | 操作紀錄抽屜 |
+| 稽核紀錄 | 清單 | 是 | 每筆含時間、操作者、格子差異；差異由伺服器算；紀錄本身一直保留；平台稽核紀錄裡的個資（姓名、Email）保留 13 個月，帳號刪除時當下清除 | 操作紀錄抽屜 |
 
 ## 卡控機制
 
@@ -543,9 +543,9 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 - 內容不合法時**沒有指出**是哪個角色與權限的組合 → 違規
 - 稽核事件的差異**直接相信前端送來的** → 違規；要由伺服器依已儲存的列自己算
 - 稽核紀錄保存**不足 1 個曆年** → 違規
-- <mark>稽核紀錄裡的個資超過 13 個月又一天**仍留著** → 違規；每天清一次，最多只能晚一天</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup>
-- <mark>清除個資時**改了**個資以外的內容，或**刪了整筆**稽核紀錄 → 違規</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup>
-- <mark>帳號刪除後，稽核紀錄裡**仍留著**這個帳號的個資 → 違規</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup>
+- 稽核紀錄裡的個資超過 13 個月又一天**仍留著** → 違規；每天清一次，最多只能晚一天
+- 清除個資時**改了**個資以外的內容，或**刪了整筆**稽核紀錄 → 違規
+- 帳號刪除後，稽核紀錄裡**仍留著**這個帳號的個資 → 違規
 - 儲存失敗或沒有變更**卻寫了**稽核事件 → 違規
 - 開關操作紀錄抽屜**弄丟**正在編輯的內容 → 違規
 - :ref[Seeder 管理員]{id="term.seeder-admin"}被刪除、停用或降級 → **拒絕**
@@ -579,7 +579,7 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
   - 開頁時發現已儲存的矩陣含認不得的鍵或違反固定格 → **整份拒絕載入**，顯示錯誤說明與重試入口，已儲存的內容保持原樣（見[§讀回的矩陣不合法時](#讀回的矩陣不合法時)）
   - 同一個狀態下按 `編輯` → 按不了；沒有一份可信的現況可以改
   - 同一個狀態下查看操作紀錄 → **沒有**新的紀錄，因為沒有人做過變更
-- <mark>**稽核紀錄的保留與清除**</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup>
+- **稽核紀錄的保留與清除**
   - 紀錄寫下已超過 13 個月 → 紀錄本身仍查得到，時間、動作與操作者都在
   - 個資還沒滿 13 個月 → 照舊保留，清除不動它
   - 個資剛滿 13 個月、當天的清除還沒跑 → 暫時還在，最晚隔天清掉
@@ -660,13 +660,13 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 | 06-02-S65 | 矩陣載入失敗 | 矩陣讀取失敗 | 開啟這一頁 | 顯示錯誤狀態與重試入口，沒有顯示不完整的配置 |
 | 06-02-S66 | 手機版分段呈現 | 寬度 767 以下 | 檢視並編輯矩陣 | 依角色類型或模組分段，主要流程不依賴橫向捲動 |
 | 06-02-S67 | 三種寬度都看得完整 | 分別在 375、768、1440 寬度 | 檢視矩陣 | 都看得完整且內容不重疊 |
-| 06-02-S68 | 稽核紀錄本身一直保留 | <mark>一筆寫下已超過 13 個月的稽核紀錄</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>查詢稽核紀錄</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>那一筆仍查得到，時間、動作與操作者都在</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> |
-| 06-02-S69 | 未滿 13 個月保留個資 | <mark>一筆寫下未滿 13 個月、含姓名與 Email 的稽核紀錄</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>每天的清除跑完</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>姓名與 Email 都還在</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> |
-| 06-02-S70 | 滿 13 個月清除個資 | <mark>一筆寫下已滿 13 個月、含姓名與 Email 的稽核紀錄</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>每天的清除跑完</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>姓名與 Email 已被清除，時間、動作與操作者照舊保留</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> |
-| 06-02-S71 | 個資最多晚一天清除 | <mark>一筆稽核紀錄的個資剛滿 13 個月，當天的清除還沒跑</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>隔天查看這筆紀錄</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>姓名與 Email 已被清除</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> |
-| 06-02-S72 | 清除只換掉個資 | <mark>一筆含姓名與 Email 的稽核紀錄</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>清除它的個資</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>只有姓名與 Email 被換掉，其他內容一字不變，稽核紀錄的筆數不變</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> |
-| 06-02-S73 | 帳號刪除時一併清除個資 | <mark>帳號 B 在 13 個月內留有含他姓名與 Email 的稽核紀錄</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>帳號 B 被刪除</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>那些紀錄裡 B 的姓名與 Email 當下被清除，紀錄本身與其他內容照舊</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> |
-| 06-02-S74 | 操作紀錄不受個資清除影響 | <mark>已有寫下超過 13 個月的角色權限變更紀錄</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>開啟操作紀錄抽屜</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> | <mark>時間、操作者與改了哪一格都照舊顯示</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup> |
+| 06-02-S68 | 稽核紀錄本身一直保留 | 一筆寫下已超過 13 個月的稽核紀錄 | 查詢稽核紀錄 | 那一筆仍查得到，時間、動作與操作者都在 |
+| 06-02-S69 | 未滿 13 個月保留個資 | 一筆寫下未滿 13 個月、含姓名與 Email 的稽核紀錄 | 每天的清除跑完 | 姓名與 Email 都還在 |
+| 06-02-S70 | 滿 13 個月清除個資 | 一筆寫下已滿 13 個月、含姓名與 Email 的稽核紀錄 | 每天的清除跑完 | 姓名與 Email 已被清除，時間、動作與操作者照舊保留 |
+| 06-02-S71 | 個資最多晚一天清除 | 一筆稽核紀錄的個資剛滿 13 個月，當天的清除還沒跑 | 隔天查看這筆紀錄 | 姓名與 Email 已被清除 |
+| 06-02-S72 | 清除只換掉個資 | 一筆含姓名與 Email 的稽核紀錄 | 清除它的個資 | 只有姓名與 Email 被換掉，其他內容一字不變，稽核紀錄的筆數不變 |
+| 06-02-S73 | 帳號刪除時一併清除個資 | 帳號 B 在 13 個月內留有含他姓名與 Email 的稽核紀錄 | 帳號 B 被刪除 | 那些紀錄裡 B 的姓名與 Email 當下被清除，紀錄本身與其他內容照舊 |
+| 06-02-S74 | 操作紀錄不受個資清除影響 | 已有寫下超過 13 個月的角色權限變更紀錄 | 開啟操作紀錄抽屜 | 時間、操作者與改了哪一格都照舊顯示 |
 
 ## 待釐清
 
@@ -736,7 +736,7 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 > 落地位置：[§固定格不能改](#固定格不能改)。
 > 為什麼是這個答案：這些權限一旦關得掉，平台就可能再也沒有人能把它開回來。
 
-### Q7. 角色權限的稽核紀錄要保留多久？（已定案，來源釐清紀錄 2026-05-22；<mark>已由 Q14 延伸：紀錄本身一直保留，個資保留 13 個月</mark><sup>[#934](https://github.com/label-suite/label-suite/issues/934)</sup>）
+### Q7. 角色權限的稽核紀錄要保留多久？（已定案，來源釐清紀錄 2026-05-22；已由 Q14 延伸：紀錄本身一直保留，個資保留 13 個月）
 
 - [x] **至少 1 年**
 - [ ] 不訂期限
@@ -808,7 +808,7 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 - [ ] 帳號刪除時不另外處理，等 13 個月期滿再清
 
 > 理由：稽核紀錄要能事後追查，所以時間、動作與操作者一直留著；姓名與 Email 是個資，追查用不到那麼久，留著只增加外洩的風險。13 個月與登入狀態紀錄的最長保留期一致（[規格 01-05 §已確認決議](../01-account/05-login-state.mdx#已確認決議) Q17：一年加一個月緩衝），每天清一次所以最多晚一天。
-> 帳號刪除時不等 13 個月：帳號已經刪了，紀錄裡卻還留著他的姓名與 Email，等於沒刪乾淨。刪除帳號這個功能目前還沒有規格，這裡先把規則定下來。
+> 帳號刪除時不等 13 個月：帳號已經刪了，紀錄裡卻還留著他的姓名與 Email，等於沒刪乾淨。刪除帳號的操作寫在[規格 06-01 §刪除帳號](./01-user-management.mdx#刪除帳號)，這裡只定稽核紀錄的清除。
 > 清除只能換掉個資：其他內容一改或整筆一刪，稽核紀錄就不再可信。
 > 與 Q7 的關係：Q7 的「至少 1 年」仍然成立，紀錄本身一直保留自然超過一年；本題補上個資的期限與帳號刪除時的處理，Q7 不廢止。
 > 落地位置：[§稽核事件與保存期限](#稽核事件與保存期限)第 4 條、[§資料欄位](#資料欄位)的「稽核紀錄」、[§卡控機制](#卡控機制)、[§邊界情況（Edge Case）](#邊界情況edge-case)、[§驗收標準](#驗收標準)；被清除的值怎麼顯示見[規格 06-01 §異動紀錄](./01-user-management.mdx#異動紀錄)。
@@ -818,6 +818,7 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#942](https://github.com/label-suite/label-suite/issues/942) | 2026-12-06 | 頁首、§預設矩陣（系統管理那一列的對應格）、§已確認決議 Q14 理由的一句；清掉上一輪（#934）的變更標示，內容不變 | 「新增／編輯／停用使用者、指派系統角色」對應「06 使用者管理」的 `C`／`E`；Q14 理由寫刪除帳號還沒有規格 | 對應格加 `D`：這個權限也涵蓋刪除已停用的帳號（PRD 已加入帳號刪除）；Q14 理由改連到規格 06-01 §刪除帳號 | 無新決議（依規格 06-01 Q14） |
 | [#934](https://github.com/label-suite/label-suite/issues/934) | 2026-12-05 | 頁首、§規格（查看操作紀錄的摘要句、稽核事件與保存期限 第 4 條）、§資料欄位、§卡控機制、§邊界情況、§驗收標準、§待釐清、§已確認決議（Q7 標註、新增 Q14）；清掉上一輪（#551）的變更標示，內容不變 | 稽核紀錄「至少保留 1 個曆年」，紀錄裡的個資沒有期限，帳號刪除時也沒有處理 | 紀錄本身一直保留、不刪除；其中的個資（姓名、Email）保留 13 個月，每天清除一次、最多晚一天；帳號刪除時這個帳號的個資當下一併清除；清除只能換掉個資，其他內容不得改、整筆不得刪；新增三條卡控、一組邊界情況與 Scenario `06-02-S68` 到 `06-02-S74` | **新增 Q14**（維護者裁定 2026-12-05），延伸 Q7 |
 | [#897](https://github.com/label-suite/label-suite/issues/897) | 2026-12-02 | §變更紀錄 | 既有紀錄未按日期一致排列 | 依日期由新到舊排列，同日紀錄維持原相對順序 | 無新決議，規則一條未改 |
 | [#820](https://github.com/label-suite/label-suite/issues/820) | 2026-11-30 | §驗收標準 | 表格四欄（Scenario／Given／When／Then），沒有編號 | 表格最前面加一欄 ID，67 列依現有列序從 1 起填號；只增不重排，之後新增列接在後面，刪除的 ID 記入本表。Scenario、Given、When、Then 的文字一字未改 | **無新決議，條文一字未改** |

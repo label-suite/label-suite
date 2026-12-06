@@ -4,7 +4,7 @@ description: '所有人用 Email 與密碼登入平台；登入頁同時提供�
 category: '規格書'
 tags: [規格書, 帳號, 已定案]
 createdAt: '2026-11-05'
-updatedAt: '2026-12-02'
+updatedAt: '2026-12-06'
 ---
 
 import PrototypeFrame from '@notes/components/prototype-frame';
@@ -329,7 +329,7 @@ import Spec0101LoginFlow from '@notes/components/spec-01-01-login-flow'
 - [ ] 顯示「此帳號已停用，請聯絡系統管理員」
 
 > 理由：和 Q1 同一條裁決、同一個理由。分開講的好處是使用者知道要找誰，代價是**任何人都能用一個 Email 試出「這個帳號存在且被停用」**。
-> [規格 06-01](../06-admin/01-user-management.mdx)定了帳號只能停用不能刪除、停用後登入狀態會失效，但沒有說停用的人在登入頁看到什麼；PRD 也沒有。這一題補上了那個缺口（#183）。
+> [規格 06-01](../06-admin/01-user-management.mdx)定了停用後登入狀態會失效（刪除帳號只能對已停用的帳號做，見同頁 Q14），但沒有說停用的人在登入頁看到什麼；PRD 也沒有。這一題補上了那個缺口（#183）。
 
 ### Q3. 已經登入的人直接開登入頁會怎樣？（已定案，維護者裁定 2026-11-09）
 
@@ -463,6 +463,7 @@ import Spec0101LoginFlow from '@notes/components/spec-01-01-login-flow'
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#942](https://github.com/label-suite/label-suite/issues/942) | 2026-12-06 | §已確認決議（停用者登入那一題的背景句） | 背景句寫規格 06-01 定了帳號只能停用不能刪除 | PRD 已加入帳號刪除，背景句改成只講停用，刪除連到規格 06-01 Q14 | **無新決議，規則一條未改** |
 | [#868](https://github.com/label-suite/label-suite/issues/868) | 2026-12-02 | §規格 › 用 Google 帳號登入 第 5 條；#726 的標示清掉，內容不變 | 第 5 條只寫自動連結的後果指向 01-05，沒有提到待驗證中的 Email 變更 | 補一句：自動連結同時也取消這個帳號待驗證中的 Email 變更，之後點那封驗證信的連結顯示「連結無法使用」，連到 01-04 §換 Email。不新增 Scenario、不新增決議 | **無新決議**（維護者 2026-12-02 確認；依 [規格 01-04](./04-profile.mdx#已確認決議) Q48） |
 | [#726](https://github.com/label-suite/label-suite/issues/726) | 2026-11-30 | 頁首、§業務流程（用 Email 與密碼登入：新增例外流程 E3 與結果）、§規格 › 用 Email 與密碼登入 第 15 條、§卡控機制、§邊界情況、§驗收標準、§待釐清、§已確認決議 新增 Q17；#720 的標示清掉，內容不變 | 被擋住時只寫「訊息同樣不得透露帳號存不存在」，沒有文字；§業務流程 沒有被擋住這個分支 | 被擋住期間在既有錯誤橫幅顯示中文「登入嘗試次數過多，請 30 分鐘後再試」、英文 `Too many sign-in attempts. Try again in 30 minutes.`，不論 Email 有沒有註冊都是同一句；新增例外流程 E3；`01-01-S46` 的 Then 補上這一句；新增 `01-01-S52`、`01-01-S53` 兩條 Scenario；計數規則連到 01-05 | Q17（維護者裁定 2026-11-30；計數規則見 [規格 01-05](./05-login-state.mdx#已確認決議) Q21） |
 | [#820](https://github.com/label-suite/label-suite/issues/820) | 2026-11-29 | §驗收標準 | 表格四欄（Scenario／Given／When／Then），沒有編號 | 表格最前面加一欄 ID，51 列依現有列序從 1 起填號；只增不重排，之後新增列接在後面，刪除的 ID 記入本表。Scenario、Given、When、Then 的文字一字未改 | **無新決議，條文一字未改**（維護者裁定 2026-11-29，見 [change `scenario-coverage`](https://github.com/label-suite/label-suite/issues/820) Q12） |

@@ -258,6 +258,7 @@ export const SITE_MAP_PAGES: SiteMapPage[] = [
       { title: "邀請新帳號", anchor: "邀請新帳號" },
       { title: "編輯帳號", anchor: "編輯帳號" },
       { title: "停用與啟用", anchor: "停用與啟用" },
+      { title: "刪除帳號", anchor: "刪除帳號" },
       { title: "異動紀錄", anchor: "異動紀錄" },
     ],
   },

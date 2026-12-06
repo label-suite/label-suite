@@ -318,11 +318,11 @@ const PAGES: PageNode[] = [
     module: "m06",
     spec: "06-01",
     specState: "written",
-    desc: "查詢、新增、編輯、停用與啟用帳號，查看異動紀錄；帳號沒有刪除。",
+    desc: "查詢、新增、編輯、停用與啟用帳號，刪除已停用的帳號，查看異動紀錄。",
     entry: "側欄",
     access: {
-      admin: { level: "op", note: "R/C/E" },
-      seeder: { level: "op", note: "R/C/E；本身不能被停用、降級或移除" },
+      admin: { level: "op", note: "R/C/E/D：只能刪除已停用的帳號" },
+      seeder: { level: "op", note: "R/C/E/D；本身不能被停用、降級、移除或刪除" },
     },
   },
   {

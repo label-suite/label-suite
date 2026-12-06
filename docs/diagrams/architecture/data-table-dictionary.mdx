@@ -4,7 +4,7 @@ description: '46 張候選資料表、391 欄的逐欄字典：英文識別碼�
 category: '架構'
 tags: [架構, 資料模型, 字典, 關聯限制]
 createdAt: '2026-11-11'
-updatedAt: '2026-12-05'
+updatedAt: '2026-12-06'
 ---
 
 import PluginView from '@/components/PluginView.astro';
@@ -118,7 +118,7 @@ import PluginView from '@/components/PluginView.astro';
 
 **已落地**：Alembic revision `7bf0f909ce8f`
 
-一列代表一位可登入的使用者。**PRD 明寫帳號沒有刪除，只有停用與啟用**，所以**不得有軟刪除欄**。使用者的刪除請求不刪這一列，而是**就地匿名化**（`anonymized_at`，見[ADR-008 D7](../../development/adr/008-deployment-and-operations.mdx#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)）。
+一列代表一位可登入的使用者。**PRD 的帳號刪除只用在已停用的帳號，而且不做實體刪除**，所以**不得有軟刪除欄**。使用者的刪除請求不刪這一列，而是**就地匿名化**（`anonymized_at`，見[ADR-008 D7](../../development/adr/008-deployment-and-operations.mdx#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)）。
 
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -153,7 +153,7 @@ import PluginView from '@/components/PluginView.astro';
 | **寫入者** | 本人改 `name`、`contact_info`、`avatar_url`、`hashed_password`（[01-04](../../specs/01-account/04-profile.mdx)）；系統管理員改 `name`、`email`、`role`、`is_active`（[06-01](../../specs/06-admin/01-user-management.mdx) §編輯帳號、§停用與啟用）；系統在綁定 Google 時寫入 `google_subject` 與 `google_email`、在每次 Google 登入時更新 `google_email`，在高風險憑證變更與停用時把 `credential_version` 加一；`is_seeder` 只由初始化指令寫入；`email` 由本人**只能走換 Email 流程**，不直接改；**例外有兩個**：系統管理員在 06-01 直接改（同時把 `credential_version` 加一、撤銷全部登入狀態、作廢設定密碼連結、取消待驗證的 Email 變更），以及匿名化：系統在匿名化時寫入 `anonymized_at`，並把 `email` 改寫成 `deleted-<id>@invalid`、`name` 改寫成「已刪除的使用者」、`google_email` 清為空值（[ADR-008 D7](../../development/adr/008-deployment-and-operations.mdx#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)） |
 | **讀取權限** | 本人讀自己全部，**`hashed_password`、`google_subject`、`credential_version` 除外**——這三欄只有認證流程讀，任何回應都不帶；`hashed_password` 只以「有沒有本地密碼」的真假回給本人。`google_email` **只有本人讀得到**（[01-04 §連結 Google 帳號](../../specs/01-account/04-profile.mdx#連結-google-帳號)）。系統管理員讀全部、除外上面三欄與 `google_email`（[06-01](../../specs/06-admin/01-user-management.mdx) 那六列**平台成員一律看不到**）；其他角色只讀 `name` 與頭像 |
 | **不可變** | `id`、`created_at`；`anonymized_at` 寫入後不再改（**提案**）；`credential_version` 只增不減；`is_seeder` 寫入後不再改（既有 capability `user-management`） |
-| **保留** | **沒有刪除**。PRD 明寫只有停用與啟用；刪除請求走就地匿名化，稽核事件仍以 `user_id` 指到這一列，畫面顯示成「已刪除的使用者 #短碼」（[ADR-008 D7](../../development/adr/008-deployment-and-operations.mdx#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)） |
+| **保留** | **沒有實體刪除**。PRD 的帳號刪除走就地匿名化，稽核事件仍以 `user_id` 指到這一列，畫面顯示成「已刪除的使用者 #短碼」（[ADR-008 D7](../../development/adr/008-deployment-and-operations.mdx#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)） |
 
 ### `account_session` — 一次登入狀態
 
@@ -171,7 +171,7 @@ import PluginView from '@/components/PluginView.astro';
 | `logged_out_at` | 明確登出的時間 | `timestamptz` | **可空** | **CHECK** `logged_out_at IS NULL OR (revoked_at IS NOT NULL AND logged_out_at <= revoked_at)` | [01-05](../../specs/01-account/05-login-state.mdx#資料欄位)：**只記可驗證的明確登出**；有值時該段必然已失效，**且不晚於失效時間** |
 | `source_info` | 登入來源資訊 | `text` | **可空** | — | [01-05](../../specs/01-account/05-login-state.mdx#資料欄位)：來源網路位址與裝置資訊，**屬個資**；一段登入狀態結束滿 13 個月就清掉，使用者看不到。**原始規劃沒有這一欄，本專案新增** |
 
-**`RESTRICT` 的理由**：工時區間（`task_work_interval`）與歷程事件（`annotation_history_event`）都參照登入狀態當責任證據，刪掉它會讓歷史無法追溯。而帳號本來就沒有刪除，所以 `RESTRICT` 不會卡住任何合法操作。
+**`RESTRICT` 的理由**：工時區間（`task_work_interval`）與歷程事件（`annotation_history_event`）都參照登入狀態當責任證據，刪掉它會讓歷史無法追溯。而帳號刪除是就地匿名化、不刪這一列，所以 `RESTRICT` 不會卡住任何合法操作。
 
 | | |
 | :--- | :--- |
