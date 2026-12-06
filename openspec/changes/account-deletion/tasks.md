@@ -55,7 +55,7 @@
 
 ## 5. 端對端：刪除的瀏覽器旅程
 
-- [ ] 5.1 新增 `e2e/admin/account-deletion.spec.ts`（沿用 `e2e/admin/user-management.spec.ts` 的登入、建立帳號與 `rowOf`、`toast` 寫法，不改該檔）：`[06-01-S64]` 桌面寬度建立帳號、停用、刪除，`DELETE` 回 `204`、提示「帳號已刪除」、「全部狀態」下那一列消失、切「已刪除」後看到「已刪除的使用者 #」加 6 個字元與「—」；`[06-01-S86]` 390 寬開啟停用帳號的「刪除」，確認視窗的「刪除」在「取消」上方、兩者都在視窗內可點、文件寬度不大於視窗寬度；`[06-01-S87]` 390 寬完成刪除並看到「帳號已刪除」。執行 `pnpm --filter e2e test admin/account-deletion.spec.ts admin/user-management.spec.ts`（依 `e2e/playwright.config.ts` 用 SQLite 與關閉的 Redis 埠，不連本機服務）全數通過。[@frontend-developer]
+- [x] 5.1 新增 `e2e/admin/account-deletion.spec.ts`（沿用 `e2e/admin/user-management.spec.ts` 的登入、建立帳號與 `rowOf`、`toast` 寫法，不改該檔）：`[06-01-S64]` 桌面寬度建立帳號、停用、刪除，`DELETE` 回 `204`、提示「帳號已刪除」、「全部狀態」下那一列消失、切「已刪除」後看到「已刪除的使用者 #」加 6 個字元與「—」；`[06-01-S86]` 390 寬開啟停用帳號的「刪除」，確認視窗的「刪除」在「取消」上方、兩者都在視窗內可點、文件寬度不大於視窗寬度；`[06-01-S87]` 390 寬完成刪除並看到「帳號已刪除」。執行 `pnpm --filter e2e test admin/account-deletion.spec.ts admin/user-management.spec.ts`（依 `e2e/playwright.config.ts` 用 SQLite 與關閉的 Redis 埠，不連本機服務）全數通過。[@frontend-developer]
 
 ## 6. 規則文件：ADR-008 D7 的兩處未定（可與 4、5 組平行，只依賴 3 組）
 
