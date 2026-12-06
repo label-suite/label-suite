@@ -208,7 +208,7 @@ frontend/
 
 失敗一律不自動重試：`apiFetch` 只在 `401 AUTH_REQUIRED` 時延續登入狀態後重送（見 [§登入狀態與守門](#登入狀態與守門)），其他失敗不重試；`createQueryClient()` 把查詢與寫入的 `retry` 都關掉。元件與 hook 只會看到 `ApiError`，不會看到原生的 `TypeError`、`DOMException` 或 `Response`。
 
-畫面顯示「平台暫時沒有回應」這類通用錯誤、而那次失敗帶有追蹤碼時，說明下方多一行追蹤碼：`components/trace-id-line.tsx` 的 `TraceIdLine` 畫「追蹤碼：{traceId}」與「複製」按鈕，表單錯誤橫幅、區塊載入失敗、區段錯誤訊息與錯誤提示都用它；`traceId` 是 `null` 或空字串時整個不畫。要不要附上只看兩件事：畫面選的是通用說明，以及取到合格的追蹤碼，不看狀態碼；使用者管理頁「設定密碼信寄送失敗」的提示不是通用說明，是唯一照樣附上的例外。追蹤碼的每一個來源（錯誤物件、回應標頭、導覽 state、登入狀態快取）都經 `api-error.ts` 的 `traceIdOf` 或 `isTraceId`，只收完全符合 `^[A-Za-z0-9-]{8,64}$` 的值：`traceIdOf(error)` 只在錯誤是 `ApiError` 且其 `traceId` 合格時回值，連不上、逾時與取消沒有 `traceId`，那一行不出現；跟著說明帶到下一個畫面的值（被帶回登入頁、從 Google 回來），讀的一側只在說明本身是通用說明時才讀，再以 `isTraceId` 驗證，不合格就不顯示那一行。
+畫面顯示「平台暫時沒有回應」這類通用錯誤、而那次失敗帶有追蹤碼時，說明下方多一行追蹤碼：`components/trace-id-line.tsx` 的 `TraceIdLine` 畫「追蹤碼：\{traceId\}」與「複製」按鈕，表單錯誤橫幅、區塊載入失敗、區段錯誤訊息與錯誤提示都用它；`traceId` 是 `null` 或空字串時整個不畫。要不要附上只看兩件事：畫面選的是通用說明，以及取到合格的追蹤碼，不看狀態碼；使用者管理頁「設定密碼信寄送失敗」的提示不是通用說明，是唯一照樣附上的例外。追蹤碼的每一個來源（錯誤物件、回應標頭、導覽 state、登入狀態快取）都經 `api-error.ts` 的 `traceIdOf` 或 `isTraceId`，只收完全符合 `^[A-Za-z0-9-]{8,64}$` 的值：`traceIdOf(error)` 只在錯誤是 `ApiError` 且其 `traceId` 合格時回值，連不上、逾時與取消沒有 `traceId`，那一行不出現；跟著說明帶到下一個畫面的值（被帶回登入頁、從 Google 回來），讀的一側只在說明本身是通用說明時才讀，再以 `isTraceId` 驗證，不合格就不顯示那一行。
 
 :::note{title="apiFetch 的細節" collapsible}
 - `VITE_API_BASE_URL`：空字串代表同源相對路徑；否則必須是結尾沒有 `/` 的絕對 `http(s)` URL。`main.tsx` 啟動時先呼叫 `readApiConfig()`，不合格就不 render
