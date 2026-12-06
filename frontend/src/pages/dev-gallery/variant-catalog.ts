@@ -62,6 +62,17 @@ export const blockedSampleIdentifier = "demo-task-001";
  */
 export const blockedLongIdentifier = `demo-long-${"a1b2c3d4e5".repeat(29)}`;
 
+/**
+ * The TraceIdLine samples (error-trace-id design D10): the four error
+ * presentations that draw the line, then a 64-character id in a banner.
+ */
+export const traceIdSampleValues = ["banner", "block", "field", "toast", "longId"] as const;
+
+/** The samples' trace id: a fixed UUID, unlike any request's. */
+export const traceIdSample = "3f2e1d0c-aaaa-4bbb-8ccc-0123456789ab";
+/** The longest trace id the screen accepts: 64 letters and digits, no hyphen to break at. */
+export const traceIdLongSample = "0123456789abcdef".repeat(4);
+
 export type ButtonState = (typeof buttonStateValues)[number];
 export type InputState = (typeof inputStateValues)[number];
 export type LabelSample = (typeof labelSampleValues)[number];
@@ -72,6 +83,7 @@ export type DialogSample = (typeof dialogSampleValues)[number];
 export type PopoverSample = (typeof popoverSampleValues)[number];
 export type EmptySample = (typeof emptySampleValues)[number];
 export type BlockedSample = (typeof blockedSampleValues)[number];
+export type TraceIdSample = (typeof traceIdSampleValues)[number];
 export type ContentTabsSample = (typeof contentTabsSampleValues)[number];
 export type ListToolbarSample = (typeof listToolbarSampleValues)[number];
 export type DataTableSample = (typeof dataTableSampleValues)[number];
@@ -190,7 +202,7 @@ export function galleryItem(component: string, axis: string, value: string): str
   return `${component}:${axis}:${value}`;
 }
 
-/** The twenty sections, in page order; ids are the anchors the nav links to. */
+/** The twenty-one sections, in page order; ids are the anchors the nav links to. */
 export const gallerySections = [
   "button",
   "input",
@@ -211,6 +223,7 @@ export const gallerySections = [
   "data-table",
   "pagination",
   "blocked",
+  "trace-id",
   "tokens",
 ] as const;
 

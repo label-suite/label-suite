@@ -36,6 +36,7 @@ import {
   paginationSampleValues,
   popoverSampleValues,
   switchStateValues,
+  traceIdSampleValues,
   variantCatalog,
 } from "./variant-catalog";
 
@@ -113,6 +114,7 @@ const DECLARED: Declared[] = [
   { component: "skeleton", axis: "animation", values: skeletonAnimationValues },
   { component: "empty", axis: "sample", values: emptySampleValues },
   { component: "blocked-screen", axis: "kind", values: blockedSampleValues },
+  { component: "trace-id-line", axis: "context", values: traceIdSampleValues },
 ];
 
 function itemSelector(component: string, axis: string, value: string): string {
@@ -263,7 +265,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     }
   });
 
-  it("names each of the twenty sections with an h2, in order", () => {
+  it("names each of the twenty-one sections with an h2, in order", () => {
     renderGallery();
 
     const titles = [
@@ -286,6 +288,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
       "Data Table",
       "Pagination",
       "無權限與找不到",
+      "追蹤碼",
       "Token 對照",
     ];
     // The blocked-screen samples are regions with level-two titles too, nested
