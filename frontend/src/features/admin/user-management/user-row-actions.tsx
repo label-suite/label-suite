@@ -20,6 +20,8 @@ export interface RowHandlers {
   onDisable: (user: LiveUser) => void;
   /** Enables the account. */
   onEnable: (user: LiveUser) => void;
+  /** Opens the delete confirmation of a deactivated account. */
+  onDelete: (user: LiveUser) => void;
 }
 
 /** Props of {@link UserRowActions}. */
@@ -40,28 +42,15 @@ export interface UserRowActionsProps extends RowHandlers {
  * admin's 停用 is aria-disabled, so it can still be reached and read out
  * (E-5), and does nothing. While one of this row's actions is in flight, that
  * button shows its spinner and the row's other buttons are disabled. A
- * deleted account keeps only the history button, named with DL-10
- * (account-deletion ui-design §元件樹 UserRowActions; spec 06-01 S71).
+ * deactivated account also gets 「刪除」 after 「啟用」, the last button, in
+ * text only (S65); a deleted account keeps only the history button, named
+ * with DL-10 (account-deletion ui-design §元件樹 UserRowActions; S71).
  */
 export function UserRowActions({ user, nameId, pending, ...handlers }: UserRowActionsProps) {
   const { t } = useTranslation("admin");
   const ids = useId();
   const live = asLiveUser(user);
-  const historyName = t("row.history", { name: accountLabel(user, t) });
-  const history = (
-    <Button
-      type="button"
-      size="xs"
-      variant="info-soft"
-      aria-label={historyName}
-      title={historyName}
-      onClick={() => {
-        handlers.onHistory(user);
-      }}
-    >
-      <History aria-hidden="true" />
-    </Button>
-  );
+  const history = <HistoryButton user={user} onHistory={handlers.onHistory} />;
   if (live === null) {
     return <div className="inline-flex items-center gap-(--space-sm)">{history}</div>;
   }
@@ -107,7 +96,50 @@ export function UserRowActions({ user, nameId, pending, ...handlers }: UserRowAc
         loading={loading(live.status === "active" ? "disable" : "enable")}
         locked={lockedFor(live.status === "active" ? "disable" : "enable")}
       />
+      {live.status === "inactive" ? (
+        <Button
+          type="button"
+          size="xs"
+          variant="error-soft"
+          aria-labelledby={labelled("delete")}
+          loading={loading("delete")}
+          disabled={lockedFor("delete")}
+          onClick={() => {
+            handlers.onDelete(live);
+          }}
+        >
+          <span id={`${ids}-delete`}>{t("row.delete")}</span>
+        </Button>
+      ) : null}
     </div>
+  );
+}
+
+/** Props of {@link HistoryButton}. */
+interface HistoryButtonProps {
+  /** The row's account, deleted or not. */
+  user: ManagedUserData;
+  /** Opens the change history panel. */
+  onHistory: (user: ManagedUserData) => void;
+}
+
+/** The icon-only change history button, named with the row's name or DL-10. */
+function HistoryButton({ user, onHistory }: HistoryButtonProps) {
+  const { t } = useTranslation("admin");
+  const name = t("row.history", { name: accountLabel(user, t) });
+  return (
+    <Button
+      type="button"
+      size="xs"
+      variant="info-soft"
+      aria-label={name}
+      title={name}
+      onClick={() => {
+        onHistory(user);
+      }}
+    >
+      <History aria-hidden="true" />
+    </Button>
   );
 }
 

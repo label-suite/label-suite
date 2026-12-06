@@ -208,3 +208,67 @@ describe("reactToError: which notices carry the trace id (error-trace-id design 
     expect(reaction.notice).not.toHaveProperty("traceId");
   });
 });
+
+describe("reactToError: deleting an account (account-deletion ui-design §資料來源, §提示文字)", () => {
+  it("[06-01-S68] shows the backend's not-deactivated message alone, closes and reads the list again", () => {
+    const reaction = reactToError(
+      httpError(409, "ACCOUNT_USER_NOT_DEACTIVATED", "後端說：未停用 W"),
+      "delete",
+      t,
+    );
+
+    expect(reaction).toEqual({
+      notice: { variant: "error", message: "後端說：未停用 W" },
+      refreshList: true,
+      keepForm: false,
+      accessLost: false,
+    });
+  });
+
+  it.each<UserOperation>(["edit", "enable", "disable", "resend"])(
+    "on %s of an account deleted meanwhile, shows ER-13 and ER-14, not the backend's sentence, closes and reads the list again",
+    (operation) => {
+      const reaction = reactToError(
+        httpError(409, "ACCOUNT_USER_DELETED", "後端說：已刪除 W"),
+        operation,
+        t,
+      );
+
+      expect(reaction).toEqual({
+        notice: {
+          variant: "error",
+          message: "這次的變更沒有儲存",
+          description: "同一時間有其他變更正在進行。列表已重新整理，請確認後再試一次。",
+        },
+        refreshList: true,
+        keepForm: false,
+        accessLost: false,
+      });
+    },
+  );
+
+  it.each(["ACCOUNT_SEEDER_PROTECTED", "ACCOUNT_LAST_ADMIN"])(
+    "treats %s on delete as any other failure: ER-13 and ER-15 with the trace id, dialog kept",
+    (code) => {
+      const reaction = reactToError(httpError(409, code, "後端說明 Y"), "delete", t);
+
+      expect(reaction.notice).toEqual({
+        variant: "error",
+        message: "這次的變更沒有儲存",
+        description: "平台暫時沒有回應，帳號維持原狀。請稍後再試。",
+        traceId: TRACE_ID,
+      });
+      expect(reaction.keepForm).toBe(true);
+    },
+  );
+
+  it("keeps the dialog for a write conflict on delete, with ER-13 and ER-14, and reads the list again", () => {
+    const reaction = reactToError(httpError(409, "ACCOUNT_UPDATE_CONFLICT"), "delete", t);
+
+    expect(reaction.notice).toMatchObject({
+      description: expect.stringContaining("同一時間") as string,
+    });
+    expect(reaction.keepForm).toBe(true);
+    expect(reaction.refreshList).toBe(true);
+  });
+});

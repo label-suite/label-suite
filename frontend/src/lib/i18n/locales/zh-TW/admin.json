@@ -41,6 +41,7 @@
     "resend": "重發設定密碼信",
     "disable": "停用",
     "enable": "啟用",
+    "delete": "刪除",
     "seederProtected": "Seeder 管理員不可停用",
     "mailUnsent": "信未寄出",
     "mailUnsentHint": "這個部署沒有設定寄信服務，設定密碼連結在伺服器紀錄裡"
@@ -88,6 +89,11 @@
     "submit": "停用",
     "close": "關閉"
   },
+  "delete": {
+    "title": "確定要刪除 {{name}} 的帳號嗎？",
+    "warning": "刪除後無法復原：姓名與 Email 會被清除，對方再也無法登入。他留下的紀錄會保留。",
+    "submit": "刪除"
+  },
   "toast": {
     "created": "使用者已建立",
     "createdMailSent": "設定密碼信已寄出",
@@ -100,7 +106,8 @@
     "resentNoMailDetail": "這個部署沒有設定寄信服務。舊連結已失效，新連結在伺服器紀錄裡，請轉給對方。",
     "disabled": "帳號已停用",
     "disabledDetail": "{{name}} 已無法登入，所有登入中的狀態都已失效。",
-    "enabled": "帳號已重新啟用"
+    "enabled": "帳號已重新啟用",
+    "deleted": "帳號已刪除"
   },
   "errors": {
     "createMailFailedDetail": "帳號未建立，請稍後再試",

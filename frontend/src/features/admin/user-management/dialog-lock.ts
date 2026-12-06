@@ -1,5 +1,5 @@
 /**
- * What the page's two dialogs share (user-management ui-design §互動與表單
+ * What the page's three dialogs share (form, disable and delete) (user-management ui-design §互動與表單
  * 送出中, UXC-06): while a write is in flight every way out is locked, and a
  * kept dialog puts focus back on its submit button; on close, focus goes back
  * to the button that opened the dialog.

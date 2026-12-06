@@ -41,6 +41,7 @@
     "resend": "Resend invite",
     "disable": "Disable",
     "enable": "Enable",
+    "delete": "Delete",
     "seederProtected": "The Seeder admin cannot be disabled",
     "mailUnsent": "Email not sent",
     "mailUnsentHint": "This deployment has no email service set up; the password setup link is in the server log"
@@ -88,6 +89,11 @@
     "submit": "Disable",
     "close": "Close"
   },
+  "delete": {
+    "title": "Delete {{name}}'s account?",
+    "warning": "This can't be undone. Their name and email are erased and they can no longer sign in. Records they left stay.",
+    "submit": "Delete"
+  },
   "toast": {
     "created": "User created",
     "createdMailSent": "Password setup email sent",
@@ -100,7 +106,8 @@
     "resentNoMailDetail": "This deployment has no email service set up. The old link no longer works, and the new one is in the server log. Pass it on to the person.",
     "disabled": "Account disabled",
     "disabledDetail": "{{name}} can no longer sign in and has been signed out everywhere.",
-    "enabled": "Account re-enabled"
+    "enabled": "Account re-enabled",
+    "deleted": "Account deleted"
   },
   "errors": {
     "createMailFailedDetail": "The account was not created. Try again later.",
