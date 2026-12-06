@@ -922,6 +922,51 @@
       "status": "moved",
       "issue": 780,
       "note": "Annotations, reviews and task membership do not exist yet; moved out of the account-deletion change (#942) to 04-02 review, where all three records exist (maintainer ruling 2026-12-06)."
+    },
+    {
+      "id": "06-01-S64",
+      "owner": "e2e",
+      "note": "Several layers carry this ID; e2e owns it because deactivating, deleting, seeing the toast and finding the row under the Deleted filter is one browser journey against the real backend."
+    },
+    {
+      "id": "06-01-S68",
+      "owner": "integration",
+      "note": "Both layers carry this ID; integration owns it because the 409 after another administrator reactivates the account is decided on the server after the locked re-read; the frontend test checks the toast and the refreshed row."
+    },
+    {
+      "id": "06-01-S69",
+      "owner": "integration",
+      "note": "Both layers carry this ID; integration owns it because two deletions racing on the row lock, with one code issued and one record written, can only be exercised in the backend test on both databases."
+    },
+    {
+      "id": "06-01-S73",
+      "owner": "integration",
+      "note": "Both layers carry this ID; integration owns it because leaving deleted accounts out of the default list and its total is a query condition; the frontend test checks the rendered list."
+    },
+    {
+      "id": "06-01-S74",
+      "owner": "integration",
+      "note": "Both layers carry this ID; integration owns it because clearing the deleted account's audit personal data and writing the deleted record happen in the deletion's transaction; the frontend test checks the panel."
+    },
+    {
+      "id": "06-01-S76",
+      "owner": "integration",
+      "note": "Both layers carry this ID; integration owns it because naming a deleted actor by the same code the deleted list shows is assembled on the server; the frontend test checks the label."
+    },
+    {
+      "id": "06-01-S82",
+      "owner": "integration",
+      "note": "Both layers carry this ID; integration owns it because status=deleted returning only deleted accounts with exactly ten keys is the API contract; the frontend test checks the filter options and the URL."
+    },
+    {
+      "id": "06-01-S83",
+      "owner": "integration",
+      "note": "Both layers carry this ID; integration owns it because the empty 200 page for status=deleted is the API answer; the frontend test checks the empty state."
+    },
+    {
+      "id": "06-01-S84",
+      "owner": "integration",
+      "note": "Both layers carry this ID; integration owns it because a keyword never matching a deleted account, nor its stored stand-in values, is a query condition; the frontend test checks the empty state."
     }
   ]
 }

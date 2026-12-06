@@ -63,10 +63,10 @@
 
 ## 7. 雙資料庫與全站整合驗證
 
-- [ ] 7.1 在 SQLite 執行 `cd backend && uv run pytest -m 'not redis'`、`uv run ruff check .`、`uv run ruff format --check .`、`uv run mypy --strict app`、`uv run lint-imports`，記錄 pytest 摘要與 skipped 數；`backend/tests/unit/test_size_limits.py` 通過且 `EXEMPTIONS` 為空。[@backend-developer]
-- [ ] 7.2 以 design D12 的 `ls942-pg` 容器執行 `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://ls_test:ls_test@127.0.0.1:55432/ls_test uv run pytest -n auto -m 'not redis'`（不設 `TEST_REDIS_URL`，`redis` 標記的測試由 CI 的 `backend-redis` 驗證），確認 0 skipped；結束後 `docker stop ls942-pg`。[@backend-developer]
+- [x] 7.1 在 SQLite 執行 `cd backend && uv run pytest -m 'not redis'`、`uv run ruff check .`、`uv run ruff format --check .`、`uv run mypy --strict app`、`uv run lint-imports`，記錄 pytest 摘要與 skipped 數；`backend/tests/unit/test_size_limits.py` 通過且 `EXEMPTIONS` 為空。[@backend-developer]
+- [x] 7.2 以 design D12 的 `ls942-pg` 容器執行 `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://ls_test:ls_test@127.0.0.1:55432/ls_test uv run pytest -n auto -m 'not redis'`（不設 `TEST_REDIS_URL`，`redis` 標記的測試由 CI 的 `backend-redis` 驗證），確認 0 skipped；結束後 `docker stop ls942-pg`。[@backend-developer]
 - [x] 7.3 在 repo 根目錄執行 `pnpm --filter frontend lint`、`pnpm --filter frontend typecheck`、`pnpm --filter frontend test`、`pnpm --filter frontend build`、`pnpm --filter e2e test:static`，以及契約漂移 `pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated && test -z "$(git status --porcelain -- frontend/src/api/generated)"`。[@frontend-developer]
-- [ ] 7.4 在 repo 根目錄執行 `pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 06-01,06-02,01-01`：06-01-S64～S90（S77 除外）、06-02-S73、01-01-S28 都對到測試；依 design D11 在 `scenario-ledger.json` 為 06-01-S64（`e2e`）與 S68、S69、S73、S74、S76、S82、S83、S84（`integration`）加 `owner`，06-01-S77 維持 `moved → 780`；06-02-S73 的 `EXEMPT_WITH_TESTS` 是預期的，留給 ops 結清（design D11），其他發現要修到沒有。最後執行 `pnpm exec openspec validate account-deletion --strict` 通過。[@backend-developer]
+- [x] 7.4 在 repo 根目錄執行 `pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 06-01,06-02,01-01`：06-01-S64～S90（S77 除外）、06-02-S73、01-01-S28 都對到測試；依 design D11 在 `scenario-ledger.json` 為 06-01-S64（`e2e`）與 S68、S69、S73、S74、S76、S82、S83、S84（`integration`）加 `owner`，06-01-S77 維持 `moved → 780`；06-02-S73 的 `EXEMPT_WITH_TESTS` 是預期的，留給 ops 結清（design D11），其他發現要修到沒有。最後執行 `pnpm exec openspec validate account-deletion --strict` 通過。[@backend-developer]
 
 ## Workflow follow-up
 
