@@ -29,6 +29,7 @@ from app.core.tokens import (
 from app.modules.account.models import AccountRefreshToken, AccountSession, User
 from app.modules.account.repository import (
     AccountSessionRepository,
+    Credentials,
     RefreshTokenRepository,
     UserRepository,
 )
@@ -47,6 +48,7 @@ __all__ = [
     "SessionService",
     "SourceInfo",
     "get_session_service",
+    "lock_for_sign_in",
     "may_sign_in",
     "session_data",
 ]
@@ -358,6 +360,29 @@ class SessionService:
 def may_sign_in(user: User) -> bool:
     """Return whether the account may sign in at all: active and never anonymised."""
     return user.is_active and user.anonymized_at is None
+
+
+async def lock_for_sign_in(users: UserRepository, user: User) -> User | None:
+    """Lock the account a sign-in read earlier and return it re-read, if it still may.
+
+    A sign-in reads the account, then spends time (the password hash, Google's answer)
+    before it writes. The lock matches only while the credential version, the password
+    hash and the Google link are still the ones read, so a deactivation, a deletion or
+    any credential change committed in between makes it miss; the re-read then has to
+    pass ``may_sign_in``. Until the transaction ends nothing else can change the row.
+
+    Args:
+        users: Reads and locks over the sign-in's session.
+        user: The account as the sign-in first read it.
+
+    Returns:
+        The locked, freshly read account; ``None`` when it changed or may not sign in,
+        in which case the caller rolls back and refuses.
+    """
+    if not await users.lock_if_credentials_unchanged(user.id, Credentials.of(user)):
+        return None
+    fresh = await users.get_by_id(user.id, fresh=True)
+    return fresh if fresh is not None and may_sign_in(fresh) else None
 
 
 def _system_role(stored: str) -> SystemRole:

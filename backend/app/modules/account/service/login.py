@@ -19,6 +19,7 @@ from app.modules.account.service.session import (
     SessionService,
     SourceInfo,
     get_session_service,
+    lock_for_sign_in,
 )
 
 __all__ = [
@@ -63,14 +64,16 @@ class PasswordLoginService:
 
         Side effects:
             Counts the attempt in the lockout store before anything else. On success,
-            adds a session and its first refresh token, commits, then clears the count.
+            locks the account if its credentials are still the ones verified, adds a
+            session and its first refresh token, commits, then clears the count.
 
         Raises:
             LoginLockedError: This Email and source address are locked; nothing was
                 read or verified.
             InvalidCredentialsError: Unknown Email, Email over 254 characters once
                 normalised, no local password, wrong password, inactive or anonymised
-                account; the same error for all of them.
+                account, or one deactivated, deleted or given new credentials while the
+                password was being verified; the same error for all of them.
         """
         ticket = await self._lockout.admit(email, source.address)
         try:
@@ -85,7 +88,11 @@ class PasswordLoginService:
         matches = await self._hasher.verify(user.hashed_password, password)
         if not matches or not user.is_active or user.anonymized_at is not None:
             raise InvalidCredentialsError
-        issued = await self._sessions.start(user, source, now)
+        locked = await lock_for_sign_in(self._users, user)
+        if locked is None:
+            await self._db.rollback()
+            raise InvalidCredentialsError
+        issued = await self._sessions.start(locked, source, now)
         await self._db.commit()
         await self._lockout.succeeded(ticket)
         return issued
