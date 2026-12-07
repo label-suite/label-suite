@@ -21,11 +21,13 @@ from app.core.config import Settings
 from app.core.cookies import OIDC_FLOW_MAX_AGE
 from app.core.tokens import TokenKeys, sign_payload, verify_payload
 from app.modules.account.service import (
+    CHANGE_STATE_PREFIX,
     GoogleFlowBinding,
     GoogleFlowInvalidError,
     GoogleOidcFlow,
     GoogleUnavailableError,
     display_email,
+    recorded_email,
 )
 from tests.conftest import TEST_AUTH_SECRET, make_test_settings
 from tests.support.google_oidc import CLIENT_ID, REDIRECT_URI
@@ -83,6 +85,7 @@ async def test_a_sign_in_flow_carries_its_intent_and_a_plain_state(tmp_path: Pat
     assert data["intent"] == "login"
     assert "userId" not in data and "sessionId" not in data
     assert not data["state"].startswith("link.")
+    assert not data["state"].startswith("change.")
     assert data["exp"] == ISSUED_S + OIDC_FLOW_MAX_AGE
     assert f"state={data['state']}" in started.url
 
@@ -98,6 +101,26 @@ async def test_a_link_flow_carries_its_binding_and_a_link_state(tmp_path: Path) 
     assert len(state) == 48
     assert set(state.removeprefix("link.")) <= TOKEN_ALPHABET
     assert data["exp"] == ISSUED_S + OIDC_FLOW_MAX_AGE
+
+
+async def test_a_change_flow_carries_its_binding_and_a_change_state(tmp_path: Path) -> None:
+    started = await _flow(tmp_path).begin("change", BINDING)
+
+    data = _payload(started.flow_cookie)
+    assert data["intent"] == "change"
+    assert (data["userId"], data["sessionId"]) == (str(BINDING.user_id), str(BINDING.session_id))
+    state: str = data["state"]
+    assert state.startswith(CHANGE_STATE_PREFIX) and CHANGE_STATE_PREFIX == "change."
+    assert len(state) == 50
+    assert set(state.removeprefix("change.")) <= TOKEN_ALPHABET
+
+
+@pytest.mark.parametrize(("intent", "binding"), [("change", None), ("login", BINDING)])
+async def test_a_change_flow_needs_a_binding(
+    tmp_path: Path, intent: str, binding: GoogleFlowBinding | None
+) -> None:
+    with pytest.raises(ValueError):
+        await _flow(tmp_path).begin(intent, binding)  # type: ignore[arg-type]
 
 
 def test_reading_returns_the_binding_of_a_link_cookie(tmp_path: Path) -> None:
@@ -116,8 +139,47 @@ def test_reading_returns_the_binding_of_a_link_cookie(tmp_path: Path) -> None:
         ({}, "link"),
         ({"intent": "link"}, "link"),
         ({"intent": "other"}, "login"),
+        ({"intent": "login"}, "change"),
+        ({}, "change"),
+        (
+            {
+                "intent": "link",
+                "userId": str(BINDING.user_id),
+                "sessionId": str(BINDING.session_id),
+            },
+            "change",
+        ),
+        (
+            {
+                "intent": "change",
+                "userId": str(BINDING.user_id),
+                "sessionId": str(BINDING.session_id),
+            },
+            "login",
+        ),
+        (
+            {
+                "intent": "change",
+                "userId": str(BINDING.user_id),
+                "sessionId": str(BINDING.session_id),
+            },
+            "link",
+        ),
+        ({"intent": "change"}, "change"),
     ],
-    ids=["link-as-login", "login-as-link", "old-as-link", "link-without-binding", "unknown"],
+    ids=[
+        "link-as-login",
+        "login-as-link",
+        "old-as-link",
+        "link-without-binding",
+        "unknown",
+        "login-as-change",
+        "old-as-change",
+        "link-as-change",
+        "change-as-login",
+        "change-as-link",
+        "change-without-binding",
+    ],
 )
 def test_a_cookie_read_for_another_intent_is_no_flow(
     tmp_path: Path, fields: dict[str, Any], intent: str
@@ -170,3 +232,25 @@ def test_the_display_email_is_normalised_and_none_when_too_long(
     reported: str, shown: str | None
 ) -> None:
     assert display_email(reported) == shown
+
+
+def test_reading_returns_the_binding_of_a_change_cookie(tmp_path: Path) -> None:
+    cookie = _cookie(
+        intent="change", userId=str(BINDING.user_id), sessionId=str(BINDING.session_id)
+    )
+
+    assert _flow(tmp_path).read(cookie, "s", "change").binding == BINDING
+
+
+@pytest.mark.parametrize(
+    ("reported", "recorded"),
+    [
+        ("New.Name@Gmail.com", "new.name@gmail.com"),
+        ("A" * 243 + "@example.com", "a" * 243 + "@example.com"),
+        ("   ", "   "),
+        ("a" * 1100, "a" * 1024),
+    ],
+    ids=["display", "too-long-to-display", "folds-to-empty", "truncated"],
+)
+def test_the_recorded_email_always_has_a_value(reported: str, recorded: str) -> None:
+    assert recorded_email(reported) == recorded

@@ -148,7 +148,12 @@ class _Flow:
 
     async def identify(self, *_: Any, **__: Any) -> GoogleFlowResult:
         identity = GoogleIdentity(subject="google-sub-1", email=ANN, email_verified=True)
-        return GoogleFlowResult(identity=identity, binding=None, display_email="ann@gmail.example")
+        return GoogleFlowResult(
+            identity=identity,
+            binding=None,
+            display_email="ann@gmail.example",
+            recorded_email="ann@gmail.example",
+        )
 
 
 @pytest.mark.parametrize("branch", ["subject", "email"], ids=["linked", "auto-link"])

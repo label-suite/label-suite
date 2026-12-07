@@ -68,12 +68,14 @@ from app.modules.account.service.google import (
     get_google_login_service,
 )
 from app.modules.account.service.google_flow import (
+    CHANGE_STATE_PREFIX,
     GoogleAuthorization,
     GoogleFlowBinding,
     GoogleFlowResult,
     GoogleOidcFlow,
     display_email,
     get_google_oidc_flow,
+    recorded_email,
 )
 from app.modules.account.service.google_link import (
     GoogleLinkService,
@@ -166,6 +168,7 @@ from app.modules.account.service.user_invitation import (
 )
 
 __all__ = [
+    "CHANGE_STATE_PREFIX",
     "EMAIL_CHANGE_LIMIT",
     "REAUTH_LIMIT_POLICY",
     "AccountPrincipalLoader",
@@ -250,6 +253,7 @@ __all__ = [
     "WindowCounterStore",
     "create_login_failure_store",
     "display_email",
+    "recorded_email",
     "get_email_change_limit_service",
     "get_email_change_service",
     "get_email_change_verification_service",
