@@ -10,10 +10,8 @@
 classDiagram
   class UserManagementView
   class UserListToolbar {
-    q : string
     text : string
-    applied : string
-    onQueryChange(q)
+    onTextChange(text)
     onRoleChange(role)
     onStatusChange(status)
   }
@@ -23,7 +21,8 @@ classDiagram
   }
   class useUserListParams {
     params
-    setQuery(q)
+    text : string
+    setText(text)
     setRole(role)
     setStatus(status)
     setLimit(limit)
@@ -36,16 +35,16 @@ classDiagram
   useUserListParams --> ReactRouterSearchParams : 讀寫網址
 ```
 
-- `useUserListParams`：所有變更都走同一條 `update`，做法是「讀目前網址 → 合併這一項 → 整串寫回（取代歷史）」。`q` 的來源是網址，不是搜尋框。
-- `UserListToolbar`：保留 `text`（輸入中文字）與 `applied`（已套用關鍵字）兩份本地狀態；停止輸入 300ms 後才呼叫 `onQueryChange`；渲染時若網址 `q` 與 `applied` 不同，視為外部改變，把 `applied` 與 `text` 都改成網址值。
+- `useUserListParams`（修正後）：持有搜尋框文字 `text` 與 `setText`，以及 300ms 延遲（`SEARCH_DELAY_MS`，計時器用 `useEffectEvent` 取最新的 `update`，不因 `update` 換身分而重啟）；不再有 `setQuery`。所有變更仍走同一條 `update`，但 `q` 預設取 `text` trim 後的值，除非該次變更自己帶 `q`。網址 `q` 與上一次渲染相比真的變了，且與 `text` 不同時，才把 `text` 改成網址值（返回上一頁等外部改變）。`clearFilters` 清空 `text` 並寫入空 `q`。
+- `UserListToolbar`（修正後）：不再有 `q`、`applied`、`onQueryChange`；只收 `text`（prop）與 `onTextChange`，是純受控輸入，沒有本地計時器。
 - 角色、狀態、每頁筆數、換頁、清除篩選都不經過搜尋框的延遲，立即寫網址。
 
 ## 缺陷成因假說（待失敗測試確認）
 
-兩個結構性弱點，任何一個成立都會產生交錯：
+兩個結構性弱點，假說 1 已由失敗測試重現，假說 2 未在 jsdom 重現（見 tasks 1.3），修正仍一併移除它：
 
 1. **寫入來源錯位**：篩選／換頁／每頁筆數寫網址時，`q` 取自「網址上目前的值」。搜尋框已清空但 300ms 未到時，網址仍是舊關鍵字，所以被整串寫回「舊關鍵字 + 新條件」，與規格 06-01 §帳號列表 第 5、6 條（保留「目前的關鍵字」，即搜尋框當下顯示的文字）不符。
-2. **鏡像比對的外部改變判斷**：「網址 `q` ≠ `applied`」同時被用來判斷「外部改變」與「自己剛寫入、網址還沒跟上」。計時器觸發時先 `setApplied("")` 再寫網址；只要有任何一次渲染看到「網址仍是舊值、`applied` 已是新值」（路由更新晚於本地狀態，或網址在篩選寫入後才落地），就會被當成外部改變，把搜尋框與 `applied` 改回舊關鍵字，並在下一次渲染一併送出舊關鍵字的查詢。另一個可能的放大因素：`useSearchParams` 的 setter 隨網址改變而換身分，`onQueryChange` 因此換身分，會使計時器的 effect 重置。
+2. **鏡像比對的外部改變判斷（未在 jsdom 重現）**：「網址 `q` ≠ `applied`」同時被用來判斷「外部改變」與「自己剛寫入、網址還沒跟上」。計時器觸發時先 `setApplied("")` 再寫網址；只要有任何一次渲染看到「網址仍是舊值、`applied` 已是新值」（路由更新晚於本地狀態，或網址在篩選寫入後才落地），就會被當成外部改變，把搜尋框與 `applied` 改回舊關鍵字，並在下一次渲染一併送出舊關鍵字的查詢。另一個可能的放大因素：`useSearchParams` 的 setter 隨網址改變而換身分，`onQueryChange` 因此換身分，會使計時器的 effect 重置。
 
 兩者的精確先後（計時器觸發、路由更新、渲染）用元件測試重現後確認，不在這裡下定論。
 
@@ -56,23 +55,24 @@ classDiagram
 - **單一寫入路徑帶著關鍵字**：任何非關鍵字的變更（角色、狀態、每頁筆數、換頁）寫網址時，`q` 取搜尋框當下 trim 後的文字，不取網址舊值；「清除篩選」把關鍵字與兩個篩選一併清空，並使待套用的計時器作廢（第 5 條）。換頁元件不在搜尋框內，所以「待套用的關鍵字」需由 params hook 與搜尋框共同可見（例如把輸入中文字提升到 hook 或 view 持有，由 hook 的 `update` 合併），而不是靠網址轉達。
 - **外部改變的判斷只看「網址 `q` 是否真的變了」**：比較前一次渲染的網址值，而不是與 `applied` 比較，這樣「自己剛寫入、網址還沒跟上」不再被誤判成外部改變；清除篩選、上一頁等真正的外部變更仍會覆蓋搜尋框。
 - **計時器不因 setter 換身分而重置**：讓計時器的觸發不依賴會變身分的 callback（或以穩定參考呼叫最新的 callback）。
-- 修在 hook 還是搜尋框，以失敗測試的重現結果決定；上述三點是候選，不預設全部需要。
+- 已定案：修在 hook，三點都採用（見上方「修正後」）。
 
 ### 時序（修正後的期望）
 
 ```mermaid
 sequenceDiagram
   participant User as 使用者
-  participant Box as 搜尋框 (text, applied)
-  participant Hook as useUserListParams
+  participant Box as 搜尋框 (受控輸入)
+  participant Hook as useUserListParams (text, 300ms 計時器)
   participant URL as 網址 (search params)
   participant List as 列表查詢
   Note over URL: q=old（已套用）
-  User->>Box: 清空搜尋框 (text="")，啟動 300ms 計時器
+  User->>Box: 清空搜尋框
+  Box->>Hook: onTextChange("")，hook 啟動 300ms 計時器
   User->>Hook: 300ms 內切換狀態 = deleted
   Hook->>URL: 寫入 q=""（取搜尋框當下文字）+ status=deleted，offset 歸零
-  URL-->>Box: 網址 q 由 old 變為 ""（與 text 一致，不覆蓋）
-  Box->>Hook: 計時器到期，setQuery("")（與網址相同，無實際變更）
+  URL-->>Hook: 網址 q 由 old 變為 ""（與 text 一致，不覆蓋 text）
+  Hook->>Hook: 網址 q 已等於 text，計時器 effect 解除，不再寫入
   URL-->>List: 只送出 status=deleted，不帶 q
 ```
 

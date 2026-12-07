@@ -10,7 +10,7 @@
   - (c) 待套用期間清空關鍵字後改每頁筆數：起始同 (a)，改為 50；斷言 `limit=50`、`offset=0`、`q` 不回舊值。
   - (d) 待套用期間輸入新關鍵字後換頁（放在 `pagination` 區塊）：搜尋框改成「new」後換到第 2 頁；斷言 `q=new`、offset 為第 2 頁、`listQueries` 只多一筆。
   - (e) 待套用期間按清除篩選：起始網址含 `role`、`status`、`limit=50`、`offset`，搜尋框輸入「new」後按「清除篩選」；斷言每頁筆數仍為 50、`offset=0`、無 `q`／`role`／`status`，計時器到期後 `listQueries` 沒有任何帶舊文字的請求。
-  - (f) 待套用期間輸入新關鍵字後切換篩選：輸入「new」，在計時器前把狀態切到「停用」；斷言網址同時有 `q=new` 與 `status=disabled`，`listQueries` 剛好增加 1 筆，推進計時器後仍只增加 1 筆。
+  - (f) 待套用期間輸入新關鍵字後切換篩選：輸入「new」，在計時器前把狀態切到「停用」；斷言網址同時有 `q=new` 與 `status=inactive`，`listQueries` 剛好增加 1 筆，推進計時器後仍只增加 1 筆。
   - (g) 外部改變關鍵字時搜尋框跟著網址：MemoryRouter 起始於 `?q=old`，輸入新文字後導航到 `?q=other`；斷言搜尋框顯示 `other`，計時器到期時網址沒有被寫回「new」。
     [@frontend-developer]
 - [x] 1.2 若紅燈原因落在 hook 層，另在 `frontend/src/features/admin/user-management/use-user-list-params.test.tsx` 補最小層測試（提供待套用文字時 `setStatus` 等取該文字為 `q`），並含一個 `setPage` 的測試（帶待套用文字換頁，以及 `onCreated` 後 `setPage(1)` 仍取該文字）。[@frontend-developer]

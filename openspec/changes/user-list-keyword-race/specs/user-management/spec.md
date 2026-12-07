@@ -46,7 +46,7 @@
 #### Scenario: 待套用期間輸入新關鍵字後切換篩選
 
 - **WHEN** 系統管理員把搜尋框改成「new」，在 300 ms 內把狀態篩選改為「停用」
-- **THEN** 網址同時有 `q=new` 與 `status=disabled`，列表只送出一次同時帶兩者的 `GET /api/v1/users`，延遲時間到點後不再重複送出查詢
+- **THEN** 網址同時有 `q=new` 與 `status=inactive`，列表只送出一次同時帶兩者的 `GET /api/v1/users`，延遲時間到點後不再重複送出查詢
 
 #### Scenario: 待套用期間按清除篩選
 
