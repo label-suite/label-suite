@@ -115,13 +115,39 @@ function withoutNonValues(content: string): string {
 }
 
 /**
+ * Where the utility of a `/[...]` modifier starts, given the index of its `/`:
+ * `text-sm` in `text-sm/[13px]`, `text-(length:--text-meta)` in
+ * `text-(length:--text-meta)/[13px]`. Walks back over the class token, keeping
+ * brackets and parentheses whole, and stops at whitespace, a quote, or a
+ * variant `:` or `!` outside them. Returns the `[` index (no utility) when
+ * nothing precedes the `/`.
+ */
+function modifiedUtilityStart(source: string, slash: number): number {
+  let depth = 0;
+  let start = slash;
+  while (start > 0) {
+    const char = source.charAt(start - 1);
+    if (char === ")" || char === "]") depth += 1;
+    else if (char === "(" || char === "[") {
+      if (depth === 0) break;
+      depth -= 1;
+    } else if (/[\s"'`]/.test(char)) break;
+    else if (depth === 0 && (char === ":" || char === "!")) break;
+    start -= 1;
+  }
+  return start === slash ? slash + 1 : start;
+}
+
+/**
  * Every Tailwind arbitrary segment in `source` with the utility it belongs to.
  * At each `[` the scan walks to the matching `]` by depth, so nested values such
  * as `grid-cols-[[sidebar]_13px_[main]_1fr]` stay whole. Variants and `!` sit
  * outside the result (`md:text-[13px]!` gives `text-[13px]`). A bracket that
  * holds whitespace or never closes is not a class segment; neither is one
  * without a utility name unless it is an arbitrary property. In both cases the
- * scan moves on one character, so brackets inside it are still seen.
+ * scan moves on one character, so brackets inside it are still seen. A
+ * `/[...]` modifier (`text-sm/[13px]`, an arbitrary line-height) is reported
+ * with the utility before its slash.
  */
 function arbitrarySegments(source: string): Array<{ literal: string; content: string }> {
   const segments: Array<{ literal: string; content: string }> = [];
@@ -144,7 +170,11 @@ function arbitrarySegments(source: string): Array<{ literal: string; content: st
       }
     }
     let start = index;
-    while (start > 0 && UTILITY_CHAR.test(source.charAt(start - 1))) start -= 1;
+    if (source.charAt(index - 1) === "/") {
+      start = modifiedUtilityStart(source, index - 1);
+    } else {
+      while (start > 0 && UTILITY_CHAR.test(source.charAt(start - 1))) start -= 1;
+    }
     const content = close === -1 ? "" : source.slice(index + 1, close);
     if (close === -1 || (start === index && !ARBITRARY_PROPERTY.test(content))) {
       index += 1;
@@ -398,6 +428,20 @@ describe("components/ui writes no hardcoded px value", () => {
       expect(pxLiteralsOf(`<p className="${source}" />`)).toEqual([literal]);
     }
     expect(pxLiteralsOf('cn(["text-[13px]"])')).toEqual(["text-[13px]"]);
+  });
+
+  it("catches an arbitrary line-height modifier and reports it with its utility", () => {
+    const cases: ReadonlyArray<[string, string]> = [
+      ["text-sm/[13px]", "text-sm/[13px]"],
+      ["text-(length:--text-meta)/[13px]", "text-(length:--text-meta)/[13px]"],
+      ["md:text-sm/[13px]!", "text-sm/[13px]"],
+    ];
+    for (const [source, literal] of cases) {
+      expect(pxLiteralsOf(`<p className="${source}" />`)).toEqual([literal]);
+    }
+    for (const allowed of ["text-sm/[1.5]", "text-(length:--text-meta)/[1.5]", "bg-primary/50"]) {
+      expect(pxLiteralsOf(`<p className="${allowed}" />`)).toEqual([]);
+    }
   });
 
   it("does not count custom property names, url paths or quoted strings as px", () => {
