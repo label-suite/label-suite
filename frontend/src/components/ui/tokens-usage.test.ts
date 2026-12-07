@@ -88,15 +88,20 @@ describe("components/ui uses only semantic variables", () => {
 });
 
 /**
- * A hardcoded pixel value written as a Tailwind arbitrary value, together with
- * the utility it belongs to (`text-[13px]`, `ring-[3px]`, `-translate-x-[18px]`).
- * Covers a sign, leading-dot decimals (`text-[-.5px]`), a type hint
- * (`text-[length:13px]`) and arbitrary properties (`[font-size:13px]`);
- * variants and `!` sit outside the match. Scale classes (`p-3.5`), other units
- * (`tracking-[0.05em]`) and token references (`text-(length:--text-meta)`) do
- * not match.
+ * One Tailwind arbitrary segment with the utility it belongs to: `text-[13px]`,
+ * `text-[length:calc(13px)]`, `[font-size:13px]`, `h-[calc(100%-3px)]`.
+ * Variants and `!` sit outside the match, so `md:text-[13px]!` yields
+ * `text-[13px]`. Class strings never contain whitespace or quotes, so a
+ * segment stops there.
  */
-const ARBITRARY_PX = /[a-z0-9-]*\[(?:[a-z-]+:)?[-+]?(?:\d+(?:\.\d*)?|\.\d+)px\]/;
+const ARBITRARY_SEGMENT = /[a-z0-9-]*\[[^[\]\s"'`]*\]/gi;
+
+/**
+ * A numeric px value anywhere inside a segment, in any letter case
+ * (`13px`, `-.5px`, `13PX`, the `3px` of `calc(100%-3px)`). The lookbehind keeps
+ * a name such as `--space-2px` or `x1.5px` from counting as a number.
+ */
+const PX_VALUE = /(?<![\w.])[-+]?(?:\d+(?:\.\d*)?|\.\d+)px\b/i;
 
 /** One registered hardcoded pixel value that has no matching token. */
 export interface PxException {
@@ -189,6 +194,12 @@ export const PX_EXCEPTIONS: ReadonlyArray<PxException> = [
     literal: "ring-[3px]",
     reason: FOCUS_RING_REASON,
   },
+  {
+    file: "toast.tsx",
+    literal: "w-[min(384px,calc(100vw-32px))]",
+    reason:
+      "The container width is the toast.md literal min(384px, viewport - 32px); no size token equals 384px.",
+  },
 ];
 
 /** Turns a glob key (`./name.tsx`) into the basename used by the exception list. */
@@ -207,10 +218,21 @@ function componentFiles(sources: Readonly<Record<string, string>>): Map<string, 
   return files;
 }
 
-/** Every distinct hardcoded pixel utility in one source. */
+/** Every distinct utility in one source whose arbitrary segment holds a px value. */
 function pxLiterals(source: string): Set<string> {
-  const pattern = new RegExp(ARBITRARY_PX.source, "g");
-  return new Set(Array.from(source.matchAll(pattern), (match) => match[0]));
+  const literals = new Set<string>();
+  for (const [segment] of source.matchAll(ARBITRARY_SEGMENT)) {
+    const content = segment.slice(segment.indexOf("[") + 1, -1);
+    if (PX_VALUE.test(content)) {
+      literals.add(segment);
+    }
+  }
+  return literals;
+}
+
+/** The hardcoded px utilities `text` contains, for the rule's self-tests. */
+function pxLiteralsOf(text: string): string[] {
+  return Array.from(pxLiterals(text));
 }
 
 /**
@@ -274,10 +296,10 @@ function describeViolations(violations: ReadonlyArray<PxViolation>): string {
 describe("components/ui writes no hardcoded px value", () => {
   it("recognises the hardcoded forms and leaves scale classes, other units and tokens alone", () => {
     for (const literal of ["text-[13px]", "h-[22px]", "p-[3px]", "ring-[3px]"]) {
-      expect(literal).toMatch(ARBITRARY_PX);
+      expect(pxLiteralsOf(literal)).toEqual([literal]);
     }
     for (const allowed of ["p-3.5", "text-(length:--text-meta)", "tracking-[0.05em]"]) {
-      expect(allowed).not.toMatch(ARBITRARY_PX);
+      expect(pxLiteralsOf(allowed)).toEqual([]);
     }
   });
 
@@ -304,7 +326,32 @@ describe("components/ui writes no hardcoded px value", () => {
       "[font-size:var(--text-meta)]",
       "w-[50%]",
     ]) {
-      expect(allowed).not.toMatch(ARBITRARY_PX);
+      expect(pxLiteralsOf(allowed)).toEqual([]);
+    }
+  });
+
+  it("finds px inside calc and in uppercase units, but not token references or percentages", () => {
+    const cases: ReadonlyArray<[string, string]> = [
+      ["text-[calc(13px)]", "text-[calc(13px)]"],
+      ["[font-size:calc(13px)]", "[font-size:calc(13px)]"],
+      ["text-[length:calc(13px)]", "text-[length:calc(13px)]"],
+      ["text-[length:13PX]", "text-[length:13PX]"],
+      ["[font-size:13PX]", "[font-size:13PX]"],
+      ["md:h-[calc(100%-3px)]", "h-[calc(100%-3px)]"],
+    ];
+    for (const [source, literal] of cases) {
+      expect(findPxViolations({ "./widget.tsx": `<p className="${source}" />` }, [])).toEqual([
+        { file: "widget.tsx", literal },
+      ]);
+    }
+    for (const allowed of [
+      "text-[length:var(--text-meta)]",
+      "[font-size:var(--text-meta)]",
+      "text-[var(--text-meta)]",
+      "w-[50%]",
+      "aria-[current=page]:bg-primary [&_svg]:size-3.5",
+    ]) {
+      expect(findPxViolations({ "./widget.tsx": `<p className="${allowed}" />` }, [])).toEqual([]);
     }
   });
 
