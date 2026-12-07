@@ -30,7 +30,10 @@
 
 ### Modified Capabilities
 
-- `design-token-mapping`：新增一條 Requirement，規定 `frontend/src`（含 `theme.css`）不得使用已淘汰的 token 別名清單，且「乾淨」的判定須能比對到清單內的每個名稱、不誤判正式名稱 `--color-primary-soft-bg`；既有 Requirement（只取自訂屬性、對照層只指向正式名稱等）不變。
+- `design-token-mapping`：新增三條 Requirement（皆 ADDED，既有 Requirement 不變）：
+  - 「前端不得使用已淘汰的 token 別名」：`frontend/src`（含 `theme.css`）不得使用已淘汰別名清單，且比對不誤判 `--color-primary-soft-bg`；只約束前端使用，不約束 `tokens.css` 是否宣告。
+  - 「別名改名後 prototype 畫面不變」：淺色與深色計算樣式差異為 0，被刪別名無殘留。
+  - 「設計系統產生物與 tokens.css 一致」：`tokens.json` 重新產生並通過 `--check`，`contrast` 清單不引用已刪 token。
 
 ## Impact
 
