@@ -50,6 +50,13 @@ const INVENTORY = "design/system/screen-inventory.md";
 const ISSUE = /^#\d+$/;
 const MASTER = "design/system/MASTER.md";
 const MAP_HEADING = "### 規格與實作對照";
+// A spec whose gallery section is not named after its implementation file.
+// The anchor of an implemented spec must equal the file's basename unless a
+// row here names the section and why.
+export const MAP_ANCHOR_ALIAS = {
+  "empty-state": { id: "states", reason: "Empty 與 Skeleton 的樣本同在 #states 一個區塊" },
+  skeleton: { id: "states", reason: "Empty 與 Skeleton 的樣本同在 #states 一個區塊" },
+};
 const GALLERY_CATALOG = `${SRC}/pages/dev-gallery/variant-catalog.ts`;
 
 // Screen ID (as written in the inventory) → the frontend feature that owns it.
@@ -190,18 +197,27 @@ export function checkSpecMap(master, specs, anchors) {
       errors.push(`${MASTER} 的對照表沒有 ${spec.name} 這一列；每份規格要有一列`);
       continue;
     }
-    const paths = [...row.cell.matchAll(/`([^`]+\/[^`]+)`/g)].map((m) => `${SRC}/${m[1]}`);
-    const same = paths.length === spec.paths.length && paths.every((p, i) => p === spec.paths[i]);
-    if (!same || (spec.paths.length === 0 && !row.cell.startsWith("未實作"))) {
+    const expected = spec.field.replaceAll(`\`${SRC}/`, "`").replace(NOT_YET, "未實作");
+    if (row.cell !== expected) {
       errors.push(
-        `${MASTER} 的對照表 ${spec.name} 的 React 檔案是「${row.cell}」，與規格的「程式實作」不一致（${spec.paths.length ? spec.paths.join("、") : NOT_YET}）`,
+        `${MASTER} 的對照表 ${spec.name} 的 React 檔案是「${row.cell}」，要和規格的「程式實作」逐字一致：「${expected}」`,
       );
     }
     if (row.anchor !== "無") {
       const id = /^`#([a-z0-9-]+)`$/.exec(row.anchor)?.[1];
+      const own = spec.paths.length ? posix.basename(spec.paths[0]).replace(/\.tsx?$/, "") : null;
+      const alias = MAP_ANCHOR_ALIAS[spec.name]?.id;
       if (!id || !anchors?.includes(id)) {
         errors.push(
           `${MASTER} 的對照表 ${spec.name} 的展示頁錨點是「${row.anchor}」，要寫「無」或 gallerySections 裡的 \`#id\``,
+        );
+      } else if (own === null) {
+        errors.push(
+          `${MASTER} 的對照表 ${spec.name} 尚未實作，展示頁錨點要寫「無」，現在是「${row.anchor}」`,
+        );
+      } else if (id !== own && id !== alias) {
+        errors.push(
+          `${MASTER} 的對照表 ${spec.name} 的錨點 #${id} 不是它的實作檔 ${own}.tsx 的區塊；要寫 #${alias ?? own}，或在 scripts/check-component-reuse.mjs 的 MAP_ANCHOR_ALIAS 補一列並寫明原因`,
         );
       }
     }

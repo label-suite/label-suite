@@ -51,7 +51,7 @@
 
 ### 規格與實作對照
 
-規格檔的 React 實作在哪裡、元件展示頁的哪個錨點看得到它，查這一張表；「React 檔案」欄與各規格的「程式實作」欄一致，兩邊不同時以規格為準。本表由 `node scripts/check-component-reuse.mjs` 核對：每份規格恰好一列、React 檔案欄等於規格的「程式實作」、錨點是「無」或 `gallerySections` 的 id，對不上時 CI 的 `specs` job 失敗。元件展示頁在 `/dev/gallery`，錨點是 `#<id>`，來源是 `frontend/src/pages/dev-gallery/variant-catalog.ts` 的 `gallerySections`；寫「無」的元件不在展示頁。升級與重用規則見 [frontend-agent-rules.mdx F5](../../docs/development/rules/frontend-agent-rules.mdx#f5-重用與不過度抽象)。
+規格檔的 React 實作在哪裡、元件展示頁的哪個錨點看得到它，查這一張表；「React 檔案」欄與各規格的「程式實作」欄一致，兩邊不同時以規格為準。本表由 `node scripts/check-component-reuse.mjs` 核對：每份規格恰好一列、React 檔案欄與規格的「程式實作」逐字一致、錨點是「無」或 `gallerySections` 裡它自己實作檔的區塊（未實作的一律「無」），對不上時 CI 的 `specs` job 失敗。元件展示頁在 `/dev/gallery`，錨點是 `#<id>`，來源是 `frontend/src/pages/dev-gallery/variant-catalog.ts` 的 `gallerySections`；寫「無」的元件不在展示頁。升級與重用規則見 [frontend-agent-rules.mdx F5](../../docs/development/rules/frontend-agent-rules.mdx#f5-重用與不過度抽象)。
 
 | 規格檔 | React 檔案（`frontend/src/` 底下） | dev-gallery 錨點 |
 | :--- | :--- | :--- |
@@ -81,7 +81,7 @@
 | [pagination.md](components/pagination.md) | `components/ui/pagination.tsx` | `#pagination` |
 | [password-eye-toggle.md](components/password-eye-toggle.md) | `components/password-input.tsx` | 無 |
 | [progress-bar.md](components/progress-bar.md) | 未實作 | 無 |
-| [proto-toggle-bar.md](components/proto-toggle-bar.md) | 未實作（原型鷹架，不做產品元件） | 無 |
+| [proto-toggle-bar.md](components/proto-toggle-bar.md) | 未實作 | 無 |
 | [review-status-track.md](components/review-status-track.md) | 未實作 | 無 |
 | [sheet.md](components/sheet.md) | `components/ui/sheet.tsx` | `#sheet` |
 | [skeleton.md](components/skeleton.md) | `components/ui/skeleton.tsx` | `#states` |
