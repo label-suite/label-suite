@@ -30,7 +30,7 @@
 - **T1** `e2e-testing` 新增一條要求：呼叫 `route.fetch()` 的攔截器在測試結束前收乾淨。
 - **T2** 就地修 `google-change.spec.ts`，不抽共用工具。
 - **T3** 用 `page.unrouteAll({ behavior: "wait" })`，不用 `ignoreErrors`。
-- **T4** `profile-avatar.spec.ts` 同型攔截器只在 PR 回報，不在本次修改。
+- **T4** `profile-avatar.spec.ts` 同型攔截器一併修（同一個檔案層級 `afterEach`），並新增靜態檢查 `findUncleanedFetchInterceptors` 擋未收尾的攔截器；規劃審閱後改判，避免新要求一合併就有已知違反的檔案，也不另開 issue。
 - **T5** 穩定性驗證：本機 `--repeat-each=20 --retries=0`，再看 CI。
 - **T6** 只改 e2e，Ready gate 的畫面比對不適用。
 

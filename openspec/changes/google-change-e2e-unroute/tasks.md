@@ -2,7 +2,8 @@
 
 ## 1. e2e 攔截器收尾
 
-- [ ] 1.1 在 `unrouteAll` 修改前，worktree 先 `pnpm install`，以空閒埠（不用主 repo 佔用的 5173／8000，不碰 5432／6379）對 `e2e/account/google-change.spec.ts` 跑 `pnpm --filter e2e exec playwright test account/google-change.spec.ts --repeat-each=20 --retries=0`，能重現 `Test ended` 就記錄輸出 [@frontend-developer]
-- [ ] 1.2 在 `e2e/account/google-change.spec.ts` 加檔案層級 `test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "wait" }); })`，不改 `linkedProfile` 簽章、不動 `e2e/shared/`；該 spec 本身即為驗證，對應 spec delta 三個 Scenario [@frontend-developer]
-- [ ] 1.3 同指令 `--repeat-each=20 --retries=0` 重跑，0 失敗且輸出無 `Test ended`；`pnpm --filter e2e test:static` 與 e2e 型別檢查通過 [@frontend-developer]
-- [ ] 1.4 PR 描述回報 `e2e/account/profile-avatar.spec.ts` 約第 292 行同型攔截器未修及其理由（不改該檔） [@frontend-developer]
+- [ ] 1.1 修改前先對照：worktree 先 `pnpm install`；確認主 repo 沒有佔用 mail-stub 埠 4319（若有，記錄複用它不影響這兩個 spec）；設定空閒的 `E2E_BASE_URL` 與 `E2E_API_URL`（不用主 repo 佔用的 5173／8000，不碰 5432／6379），對兩個 spec 跑 `pnpm --filter e2e exec playwright test account/google-change.spec.ts account/profile-avatar.spec.ts --repeat-each=20 --retries=0`。能重現 `Test ended` 就記錄呼叫堆疊；不能重現就記錄執行次數與 0 失敗。輸出的統計尾段與 `Test ended` 的 grep 結果留給 `acceptance.md` [@frontend-developer]
+- [ ] 1.2 先寫靜態檢查（TDD，先紅）：在 `e2e/static/e2e-static-checks.mjs` 加 `findUncleanedFetchInterceptors`，在 `e2e/static/e2e-static-checks.test.mjs` 加對應測試（樣本涵蓋有鉤子、無鉤子、收尾寫在測試本體結尾、未用 `wait`、`ignoreErrors`、不含 `route.fetch(` 的檔案）與對真實檔案樹的檢查；對應 spec delta 前兩個 Scenario [@frontend-developer]
+- [ ] 1.3 在 `e2e/account/google-change.spec.ts` 加檔案層級 `test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "wait" }); })`，不改 `linkedProfile` 簽章、不動 `e2e/shared/` [@frontend-developer]
+- [ ] 1.4 在 `e2e/account/profile-avatar.spec.ts`（約第 292 行同型攔截器）加同樣的檔案層級 `test.afterEach`，涵蓋檔內所有測試 [@frontend-developer]
+- [ ] 1.5 驗證：用與 1.1 相同的 `E2E_BASE_URL`、`E2E_API_URL` 重跑 `pnpm --filter e2e exec playwright test account/google-change.spec.ts account/profile-avatar.spec.ts --repeat-each=20 --retries=0`，0 失敗且輸出無 `Test ended`；執行 `pnpm --filter e2e exec tsc --noEmit -p .` 與 `pnpm --filter e2e test:static` 都通過（含 1.2 的真實檔案樹檢查轉綠）。輸出的統計尾段與 `Test ended` 的 grep 結果留給 `acceptance.md` [@frontend-developer]
