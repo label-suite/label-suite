@@ -47,9 +47,9 @@
 
 ### Requirement: 目錄依網址錨點標示目前區塊
 
-元件展示頁的元件目錄 SHALL 是名稱為「元件目錄」的導覽地標，含二十一個指向各區塊的錨點連結，數量與順序都與展示頁的區塊相同；網址錨點對應的連結 SHALL 帶 `aria-current`，其他連結不帶。視窗寬度 767px 以下時目錄位於內容上方。
+元件展示頁的元件目錄 SHALL 是名稱為「元件目錄」的導覽地標，含二十一個指向各區塊的錨點連結，與 `gallerySections` 的區塊數量及順序相同；網址錨點對應的連結 SHALL 帶 `aria-current`，其他連結不帶。視窗寬度 767px 以下時目錄位於內容上方。
 
-來源：frontend-agent-rules F4、F9；clarification Q19（UI-6）；畫面 artifact 第 4 版 Gallery.dc.html §元件目錄；denied-and-not-found clarification Q8（目錄多一個「無權限與找不到」錨點；原條文的「七個」在 sidebar-nav 加入三個區塊後未同步，一併更正）；dashboard-shell `ui-design.md` §元件樹（多一個 Metric 錨點）；workspace-tabs `ui-design.md` §元件樹（多 Popover、Toast 兩個錨點）；區塊數與順序以程式的 `gallerySections` 為準，`gallery-nav.test.tsx` 與 `e2e/system-health/dev-gallery.spec.ts` 都斷言連結數為二十一。
+來源：frontend-agent-rules F4、F9；clarification Q19（UI-6）；畫面 artifact 第 4 版 Gallery.dc.html §元件目錄；denied-and-not-found clarification Q8（目錄多一個「無權限與找不到」錨點；原條文的「七個」在 sidebar-nav 加入三個區塊後未同步，一併更正）；dashboard-shell `ui-design.md` §元件樹（多一個 Metric 錨點）；workspace-tabs `ui-design.md` §元件樹（多 Popover、Toast 兩個錨點）。
 
 #### Scenario: 開啟帶錨點的網址時目錄標示該區塊
 
