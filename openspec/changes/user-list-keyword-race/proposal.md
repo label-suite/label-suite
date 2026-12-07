@@ -32,7 +32,7 @@
 
 ## 需求來源
 
-- 規格 06-01（`docs/specs/06-admin/01-user-management.mdx`）§規格 帳號列表 第 1、2、3、5、6 條與條下註「關鍵字搜尋比對不到已刪除的帳號」、§驗收標準 06-01-S09～S15、S82～S84、§邊界情況「篩選後無結果」（S11、S83）、§已確認決議 Q15。
+- 規格 06-01（`docs/specs/06-admin/01-user-management.mdx`）§規格 帳號列表 第 1、4、5 條與條下註「關鍵字搜尋比對不到已刪除的帳號」（「以關鍵字搜尋帳號」），第 5、6 條（「列表分頁並保留查詢條件」），交錯情境另引第 2、3 條（角色、狀態篩選）；§驗收標準 06-01-S09～S15、S82～S84、§邊界情況「篩選後無結果」（S11、S83）、§已確認決議 Q15。
 - `docs/specs/00-prd.mdx` §權限矩陣（不變）。
 - 前端實作層行為（延遲 300ms、網址狀態）：封存的 `openspec/changes/archive/2026-12-04-user-management/ui-design.md` 與 `.../2026-12-07-account-deletion/ui-design.md` §URL 狀態（UXC-11、UI-12），不在 `docs/specs/`。
 - 待決問題：system-analysis 待決 1（還原 e2e 繞過）、2（不改規格書）、3（修共用根因）、4（以搜尋框當下文字為準，由第 5、6 條推得）、5（先重現再決定修在 hook 或搜尋框），皆已決；ui-design 無待決；system-design 技術待決「修在 hook 或搜尋框」留待失敗測試結果，於 tasks 記錄。
