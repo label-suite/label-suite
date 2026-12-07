@@ -21,8 +21,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import AuditEvent, summary_view
 from app.core.auth import Principal
+from app.core.celery_app import create_celery_app
 from app.core.passwords import PasswordHasher
 from app.core.tokens import AccessTokenCodec, TokenKeys
+from app.mail import MailService
 from app.modules.account.models import User
 from app.modules.account.repository import UserRepository
 from app.modules.account.service import (
@@ -33,12 +35,14 @@ from app.modules.account.service import (
     ReauthLimitService,
     SessionService,
 )
+from app.modules.account.service.google_change_mail import GoogleChangeMailComposer
 from tests.conftest import TEST_AUTH_SECRET, make_test_settings
 from tests.factories.accounts import PLAIN
 from tests.support.browser import Browser
 from tests.support.clock import fake_utc_now
 from tests.support.google_oidc import CLIENT_ID, REDIRECT_URI, FakeGoogle
 from tests.support.lockout import FakeLoginFailureStore
+from tests.support.mail import worker_settings
 from tests.support.profile import set_user, signed_in
 from tests.support.users import audit_rows
 
@@ -199,11 +203,14 @@ async def direct_change(
     reauth = ReauthLimitService(
         FakeLoginFailureStore(fake_utc_now), KEYS.reauth_limit, PasswordHasher()
     )
+    settings = worker_settings(tmp_path, configured=False)
     service = GoogleAccountChangeService(
         db,
         flow=flow,
         sessions=sessions(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf),
         reauth=reauth,
+        composer=GoogleChangeMailComposer(),
+        mail=MailService(settings, create_celery_app(settings)),
         users=users,
     )
     return await service.complete(principal, "4/c", state, started.flow_cookie, now)

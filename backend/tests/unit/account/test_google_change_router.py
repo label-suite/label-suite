@@ -9,7 +9,7 @@ three refusals answer with only the flow cookie cleared and the sign-in cookies 
 
 import uuid
 from collections.abc import AsyncIterator
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -109,3 +109,59 @@ async def test_each_refusal_clears_only_the_flow_cookie(
     assert body["data"] is None
     assert cleared(response) == {OIDC_FLOW_COOKIE}
     assert not {ACCESS_COOKIE, REFRESH_COOKIE, CSRF_COOKIE} & cleared(response)
+
+
+NOTICE = GoogleChangeNotice(
+    to="amy@example.com",
+    new_google_email="new.name@gmail.com",
+    changed_at=datetime(2026, 12, 7, 6, 32, 41, tzinfo=UTC),
+)
+
+
+class NotifyingChanges(GoogleAccountChangeService):
+    """Completes with ``NOTICE`` or raises ``error``; records every ``notify``."""
+
+    def __init__(self, error: type[Exception] | None = None) -> None:
+        self._error = error
+        self.notified: list[GoogleChangeNotice] = []
+
+    async def complete(
+        self,
+        principal: Principal,
+        code: str,
+        state: str,
+        flow_cookie: str | None,
+        now: datetime,
+    ) -> GoogleChangeNotice:
+        """Return ``NOTICE``, or raise the chosen error."""
+        if self._error is not None:
+            raise self._error
+        return NOTICE
+
+    async def notify(self, notice: GoogleChangeNotice) -> None:
+        """Record the notice instead of queuing a mail."""
+        self.notified.append(notice)
+
+
+async def test_a_change_schedules_the_notice_once_after_the_response(make_client: Any) -> None:
+    service = NotifyingChanges()
+    async with make_client(service) as http:
+        response = await _finish(http)
+
+    assert response.status_code == 204
+    assert service.notified == [NOTICE]
+    assert {ACCESS_COOKIE, REFRESH_COOKIE, CSRF_COOKIE, OIDC_FLOW_COOKIE} <= cleared(response)
+
+
+@pytest.mark.parametrize(
+    "error", [GoogleChangeFailedError, GoogleAccountUnchangedError, AccountUpdateConflictError]
+)
+async def test_a_refused_change_schedules_no_notice(
+    make_client: Any, error: type[Exception]
+) -> None:
+    service = NotifyingChanges(error)
+    async with make_client(service) as http:
+        response = await _finish(http)
+
+    assert response.status_code in {400, 409}
+    assert service.notified == []

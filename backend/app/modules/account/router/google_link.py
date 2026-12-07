@@ -10,7 +10,7 @@ stay free of internal names.
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 
 from app.core.authz import AccessGrant
 from app.core.clock import utc_now
@@ -123,6 +123,7 @@ async def create_google_link_change_authorization(
 )
 async def create_google_link_change(
     request: Request,
+    background: BackgroundTasks,
     body: GoogleLinkChangeRequest,
     grant: Annotated[AccessGrant, Depends(REQUIRE_EDIT)],
     service: Annotated[GoogleAccountChangeService, Depends(get_google_account_change_service)],
@@ -133,7 +134,7 @@ async def create_google_link_change(
     clears this device's sign-in cookies.
     """
     try:
-        await service.complete(
+        notice = await service.complete(
             grant.principal,
             body.code,
             body.state,
@@ -147,6 +148,7 @@ async def create_google_link_change(
     ) as exc:
         exc.response_hook = SessionCookies.clear_oidc_flow
         raise
+    background.add_task(service.notify, notice)
     response = Response(status_code=204)
     SessionCookies.clear(response)
     SessionCookies.clear_oidc_flow(response)

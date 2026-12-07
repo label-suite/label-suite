@@ -620,6 +620,11 @@
       "note": "Several layers carry this ID; e2e owns it because the other account staying signed in in the same browser needs a real browser context."
     },
     {
+      "id": "01-04-S151",
+      "owner": "integration",
+      "note": "Backend unit and integration tests carry this ID; integration owns it because the one notice queued to the sign-in Email after the change commits is verified through the real route and queue spy, the unit test only builds its content."
+    },
+    {
       "id": "01-05-S13",
       "owner": "e2e",
       "note": "Several layers carry this ID; e2e owns it because this device staying signed in after a password change while the other one is not needs two real browser contexts."

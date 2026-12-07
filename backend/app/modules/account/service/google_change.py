@@ -14,13 +14,18 @@ re-reads it (system-design D5), rewrites the link, keeps the local password, rai
 credential version, cancels the pending Email change, ends every session and writes one
 ``user.google_changed`` record. One-time password links stay usable. Every refusal is
 the same ``GoogleChangeFailedError``; a write race is the retryable ``409``.
+
+``notify`` runs after the response is sent and queues one notice to the account's
+sign-in Email through the existing ``send_mail`` task (system-design D6); it never
+touches the request's session, and a notice the queue refuses is logged, not resent.
 """
 
+import logging
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +33,7 @@ from app.core.audit import AuditRecorder
 from app.core.audit_registry import AUDIT_REGISTRY, AuditRegistry
 from app.core.auth import AuthenticationRequiredError, Principal
 from app.core.db import get_db, is_write_conflict
+from app.mail import MailQueueUnavailableError, MailService
 from app.modules.account.models import User
 from app.modules.account.repository import EmailChangeRequestRepository, UserRepository
 from app.modules.account.service.errors import (
@@ -38,6 +44,7 @@ from app.modules.account.service.errors import (
     GoogleUnavailableError,
 )
 from app.modules.account.service.google_audit import GOOGLE_CHANGED_ACTION, google_link_entry
+from app.modules.account.service.google_change_mail import MAIL_KIND, GoogleChangeMailComposer
 from app.modules.account.service.google_flow import (
     GoogleAuthorization,
     GoogleFlowBinding,
@@ -61,6 +68,8 @@ __all__ = [
     "GoogleChangeNotice",
     "get_google_account_change_service",
 ]
+
+_log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -86,6 +95,8 @@ class GoogleAccountChangeService:
         flow: The Google flow, used with the intent ``change``.
         sessions: Ends every session of the account in the same transaction.
         reauth: Checks the current password under the per-session attempt limit.
+        composer: Builds the notice of a finished change.
+        mail: Queues the notice; ``NOT_CONFIGURED`` deployments queue nothing.
         users: Reads and locks the account; over ``db`` when omitted.
         email_changes: Cancels the pending Email change; over ``db`` when omitted.
         registry: The audit registry the change's record is checked against.
@@ -98,6 +109,8 @@ class GoogleAccountChangeService:
         flow: GoogleOidcFlow,
         sessions: SessionService,
         reauth: ReauthLimitService,
+        composer: GoogleChangeMailComposer,
+        mail: MailService,
         users: UserRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
         registry: AuditRegistry = AUDIT_REGISTRY,
@@ -106,6 +119,8 @@ class GoogleAccountChangeService:
         self._flow = flow
         self._sessions = sessions
         self._reauth = reauth
+        self._composer = composer
+        self._mail = mail
         self._users = users or UserRepository(db)
         self._email_changes = email_changes or EmailChangeRequestRepository(db)
         self._registry = registry
@@ -191,6 +206,26 @@ class GoogleAccountChangeService:
             raise
         return notice
 
+    async def notify(self, notice: GoogleChangeNotice) -> None:
+        """Queue the notice of a finished change once; run after the response is sent.
+
+        Uses only the composer and the mail entry, never the request's database session,
+        and raises nothing for a refused queue: the change already stands.
+
+        Args:
+            notice: What ``complete`` returned.
+
+        Side effects:
+            One ``MailService.enqueue``; nothing is queued when no mail service is
+            configured. When the queue refuses the mail one warning without the
+            recipient is logged and the notice is not resent (spec 01-04 Q59).
+        """
+        message = self._composer.notice(notice.to, notice.new_google_email, notice.changed_at)
+        try:
+            await self._mail.enqueue(message)
+        except MailQueueUnavailableError:
+            _log.warning("kind=%s outcome=queue_unavailable", MAIL_KIND)
+
     async def _change(
         self, principal: Principal, result: GoogleFlowResult, now: datetime
     ) -> GoogleChangeNotice:
@@ -241,10 +276,22 @@ def _may_change(user: User) -> bool:
 
 
 def get_google_account_change_service(
+    request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     flow: Annotated[GoogleOidcFlow, Depends(get_google_oidc_flow)],
     sessions: Annotated[SessionService, Depends(get_session_service)],
     reauth: Annotated[ReauthLimitService, Depends(get_reauth_limit_service)],
 ) -> GoogleAccountChangeService:
-    """FastAPI dependency: a ``GoogleAccountChangeService`` over the request's session."""
-    return GoogleAccountChangeService(db, flow=flow, sessions=sessions, reauth=reauth)
+    """FastAPI dependency: a ``GoogleAccountChangeService`` over the request's session.
+
+    Takes the mail service from ``app.state.mail_service``; the service itself never
+    reads ``app.state``.
+    """
+    return GoogleAccountChangeService(
+        db,
+        flow=flow,
+        sessions=sessions,
+        reauth=reauth,
+        composer=GoogleChangeMailComposer(),
+        mail=request.app.state.mail_service,
+    )
