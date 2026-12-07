@@ -14,5 +14,5 @@
 
 ## 3. 常駐文件核對與驗證
 
-- [ ] 3.1 核對 `docs/diagrams/architecture/backend-modules.mdx` §account 的 `retention.py`、`avatar_reclaim.py`、`avatar_orphan_sweep.py`、Tasks 列、Class Diagram、三張 Sequence Diagram 與 2026-12-07 決策紀錄與實作一致（規劃階段已改好，不符才校正；不跑本機 `notecraftapp build`）；`error-codes.mdx`、`endpoint-authorization.mdx`、`frontend-routes.mdx` 無異動 [@backend-developer]
-- [ ] 3.2 跑 `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy --strict app`，以及 SQLite 與 PostgreSQL 的 `uv run pytest -m 'not redis'`（PostgreSQL 0 skipped），確認無遺漏的 `datetime` deadline 呼叫端；本次無 API 變更，`openapi.json` 與前端型別不變，執行匯出指令確認無漂移（`cd backend && uv run python -m app.scripts.export_openapi && git diff --exit-code -- openapi.json ../docs/diagrams/architecture/api.openapi.json`）[@backend-developer]
+- [x] 3.1 核對 `docs/diagrams/architecture/backend-modules.mdx` §account 的 `retention.py`、`avatar_reclaim.py`、`avatar_orphan_sweep.py`、Tasks 列、Class Diagram、三張 Sequence Diagram 與 2026-12-07 決策紀錄與實作一致（規劃階段已改好，不符才校正；不跑本機 `notecraftapp build`）；`error-codes.mdx`、`endpoint-authorization.mdx`、`frontend-routes.mdx` 無異動 [@backend-developer]
+- [x] 3.2 跑 `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy --strict app`，以及 SQLite 與 PostgreSQL 的 `uv run pytest -m 'not redis'`（PostgreSQL 0 skipped），確認無遺漏的 `datetime` deadline 呼叫端；本次無 API 變更，`openapi.json` 與前端型別不變，執行匯出指令確認無漂移（`cd backend && uv run python -m app.scripts.export_openapi && git diff --exit-code -- openapi.json ../docs/diagrams/architecture/api.openapi.json`）[@backend-developer]
