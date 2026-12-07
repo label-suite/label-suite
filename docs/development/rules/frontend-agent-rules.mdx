@@ -4,7 +4,7 @@ description: '分層與允許 import、型別安全、Hooks、狀態的三個去
 category: '開發說明'
 tags: [開發說明, Agent, 規範, 前端]
 createdAt: '2026-11-10'
-updatedAt: '2026-11-27'
+updatedAt: '2026-12-07'
 ---
 
 # 前端開發規範
@@ -53,6 +53,13 @@ updatedAt: '2026-11-27'
 | styles | `src/styles/` | Tailwind 入口與 token 對照層（F6） | 無 |
 
 `features/<feature>/index.ts` 是 feature 的**唯一公開入口**，`pages/` 只從這裡匯入。feature 內的檔案可以互相匯入。新檔沿用既有流程子目錄。同一個獨立業務流程的元件、hooks、測試與專用的測試 helper，放在同一個以流程命名的子目錄，測試位置依 [T1](testing-agent-rules.mdx#t1-三層的範圍位置指令與生命週期)。跨流程的狀態與內部共用程式留在 feature 層級，共用元件依 [F5](#f5-重用與不過度抽象) 判定。
+
+最外層維持上表的 feature-based 分層，不改成原子設計的 atoms、molecules、organisms 目錄。`components/ui/` 內部出現下列任一情況時，才拆成 `primitives/`（原子元件）與 `composites/`（由共用元件組成的元件），並在 `eslint.config.js` 加規則，禁止 `primitives/` import `composites/`：
+
+| 門檻 | 現況 |
+| :--- | :--- |
+| `components/ui/` 超過約 40 個元件 | 19 個 |
+| 出現由 3 個以上共用元件組成的共用元件 | 尚未出現 |
 
 :::note{title="F1 的最小模組範例" collapsible}
 ```text
@@ -136,6 +143,8 @@ hook 一律在元件最上層無條件呼叫，伺服器資料一律用 Orval �
 **共用元件**是用到它的產品畫面分屬一個以上 feature 的設計系統元件，只能放 `components/`；只有一個 feature 的產品畫面用到的，留在那個 feature。用到它的畫面看 `design/system/screen-inventory.md` 的「元件 → 畫面」表；原型的元件展示頁（`components-showcase`）與原型索引（`index`）不是產品畫面，不算使用方；規格標「單頁專屬」或「原型鷹架」的一律不算共用。
 
 畫面歸哪個 feature 依一條對應慣例：產品畫面歸它的原型模組（畫面 ID 的第一段），一個原型模組對到一個 feature，例如原型的 `account` 對到 `features/auth`；`shared/app-shell` 是登入後的外殼，自成一個。對照寫在 `scripts/check-component-reuse.mjs` 的 `SCREEN_FEATURE`，出現對照沒有的畫面 ID 時檢查會失敗，不會猜。
+
+**功能內的元件升級**：留在 feature 內的元件（例如 `features/account-profile/avatar-slot.tsx`、`features/auth/form-error-banner.tsx`），第二個 feature 要用它的那個 PR 就把它搬到 `components/`，不複製一份。搬之前先查 [`design/system/MASTER.md` 的對照表](../../../design/system/MASTER.md#規格與實作對照)，已有規格就沿用規格名，沒有規格的屬於設計系統缺口，回報維護者，不自己補規格。搬過去的元件不得 import `features/`，各 feature 自己的 `notice.ts` 這類訊息對照留在 feature。判準仍是「同一個概念」，不是出現次數；兩個 feature 只是長得像、概念不同時不搬，在 PR 說明。
 
 | | |
 | :--- | :--- |
@@ -396,6 +405,8 @@ hook 一律在元件最上層無條件呼叫，伺服器資料一律用 Orval �
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-07 | 功能內的元件被第二個 feature 使用時搬到 `components/`（[F5](#f5-重用與不過度抽象)）；規則放在本文件，`design/system/MASTER.md` 只連過來 | 升級時機未明定 | [#970 的維護者裁定](https://github.com/label-suite/label-suite/issues/970#issuecomment-7478823805) |
+| 2026-12-07 | 前端最外層維持 feature-based 分層，不採原子設計目錄；`components/ui/` 超過約 40 個元件，或出現由 3 個以上共用元件組成的共用元件時，才拆 `primitives/` 與 `composites/`（[F1](#f1-分層與允許的-import)） | — | [#970](https://github.com/label-suite/label-suite/issues/970) |
 | 2026-12-02 | [F1](#f1-分層與允許的-import) 定義 feature 內以業務流程歸位及沿用根目錄公開入口 | feature 內部的分組方式未明定 | [#885](https://github.com/label-suite/label-suite/issues/885) |
 | 2026-11-28 | 語意色只來自 `tokens.css`；資料色（`--data-*`，角色色、圖表色）另外來自 `data-palette.css`，不進對照層，`components/ui/` 的原語不讀（[F6](#f6-視覺基準與-design-token-的映射)） | F6 的「`tokens.css` 是唯一色值來源」字面 | [#722](https://github.com/label-suite/label-suite/issues/722) 的 clarification Q8 補充決議 |
 | 2026-11-27 | F5 的元件部分改由 `scripts/check-component-reuse.mjs` 加審查檢查，設計系統的共用元件只能放 `components/`（[F5](#f5-重用與不過度抽象)） | F5 的檢查方式「待建置」，只靠 `code-reviewer` 判斷 | [#747](https://github.com/label-suite/label-suite/issues/747) |
