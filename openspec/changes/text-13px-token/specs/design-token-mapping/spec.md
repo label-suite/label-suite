@@ -35,13 +35,13 @@ Type Scale SHALL 定義 `--text-meta`（`13px`），且 MUST NOT 更動 Type Sca
 
 #### Scenario: 規則自證能辨識寫死形式且不誤殺
 
-- **WHEN** 以偵測樣式比對 `text-[13px]`、`h-[22px]`、`p-[3px]`、`ring-[3px]`
-- **THEN** 四者皆匹配
+- **WHEN** 比對 `text-[13px]`、`h-[22px]`、`p-[3px]`、`ring-[3px]`、`w-[min(384px,calc(100vw-32px))]`、`h-[22PX]`
+- **THEN** 六者皆匹配
 - **AND** `p-3.5`、`text-(length:--text-meta)`、`tracking-[0.05em]` 皆不匹配
 
 #### Scenario: 已登記的例外通過
 
-- **WHEN** `components/ui/` 內僅有的 `[Npx]` 都在例外清單中（資料表表頭 `text-[11px]`、開關的 `h-[22px]`、`p-[3px]`、`translate-x-[18px]`，與焦點環 `ring-[3px]`），且每筆理由非空
+- **WHEN** `components/ui/` 內僅有的 `[Npx]` 都在例外清單中（資料表表頭 `text-[11px]`、開關的 `h-[22px]`、`p-[3px]`、`translate-x-[18px]`，焦點環 `ring-[3px]`，容器寬度 `w-[min(384px,calc(100vw-32px))]`，與頁籤底線 `shadow-[inset_0_-2px_0_var(--border)]`），且每筆理由非空
 - **THEN** 寫死 px 的檢查通過
 
 #### Scenario: 過期的例外會失敗

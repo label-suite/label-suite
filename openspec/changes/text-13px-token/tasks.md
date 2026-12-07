@@ -31,7 +31,7 @@
 
 ## 3. 例外清單與 features 註解
 
-- [x] 3.1 依 1.1 紅燈輸出定稿 `PX_EXCEPTIONS`，每筆一句理由（對應 `ui-design.md` §B 表）：`data-table.tsx` 的 `text-[11px]`；`switch.tsx` 的 `h-[22px]`、`p-[3px]`、`translate-x-[18px]`；`ring-[3px]` 為 `button.tsx`、`content-tabs.tsx`、`data-table.tsx`、`dialog.tsx`、`input.tsx`、`list-toolbar.tsx`、`pagination.tsx`、`sheet.tsx`、`toast.tsx` 共 9 筆（一檔一筆，過期檢查逐檔成立）；另加 `toast.tsx` 的 `w-[min(384px,calc(100vw-32px))]`（toast.md 容器寬度字面值，無 384px 的 token，依 T3 登記），最終共 14 筆。偵測為先擷取每個任意值方括號片段，再不分大小寫比對 px 值（涵蓋 `calc()` 內的 px 與大寫單位）。出現無法歸入既有裁定的項目（例如需新增 token）則停下回報。`tokens-usage.test.ts` 全數轉綠。[@frontend-developer]
+- [x] 3.1 依 1.1 紅燈輸出定稿 `PX_EXCEPTIONS`，每筆一句理由（對應 `ui-design.md` §B 表）：`data-table.tsx` 的 `text-[11px]`；`switch.tsx` 的 `h-[22px]`、`p-[3px]`、`translate-x-[18px]`；`ring-[3px]` 為 `button.tsx`、`content-tabs.tsx`、`data-table.tsx`、`dialog.tsx`、`input.tsx`、`list-toolbar.tsx`、`pagination.tsx`、`sheet.tsx`、`toast.tsx` 共 9 筆（一檔一筆，過期檢查逐檔成立）；另加 `toast.tsx` 的 `w-[min(384px,calc(100vw-32px))]`（toast.md 容器寬度字面值，無 384px 的 token，依 T3 登記）與 `content-tabs.tsx` 的 `shadow-[inset_0_-2px_0_var(--border)]`（2px 頁籤底線，無 border 寬度 token），最終共 15 筆；權威清單是 `PX_EXCEPTIONS`（`frontend/src/components/ui/tokens-usage.test.ts`），此處列舉僅供參考。偵測為先擷取每個任意值方括號片段，再不分大小寫比對 px 值（涵蓋 `calc()` 內的 px 與大寫單位）。出現無法歸入既有裁定的項目（例如需新增 token）則停下回報。`tokens-usage.test.ts` 全數轉綠。[@frontend-developer]
 - [x] 3.2 在 `frontend/src/features/account-profile/profile-skeleton.tsx`、`avatar-slot.tsx`、`notification-preferences/notification-matrix.tsx` 的 `h-[42px]`、`w-[90px]`、`size-[72px]`、`outline-offset-[3px]` 處以程式註解寫明例外理由；不改值、不納入測試。[@frontend-developer]
 
 ## 4. 設計文件同步
