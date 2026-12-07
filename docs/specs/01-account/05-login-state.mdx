@@ -4,12 +4,12 @@ description: '使用者登入後的登入狀態能撐多久、什麼時候會失
 category: '規格書'
 tags: [規格書, 帳號, 已定案]
 createdAt: '2026-11-05'
-updatedAt: '2026-12-06'
+updatedAt: '2026-12-07'
 ---
 
 # 01-05 登入狀態與安全
 
-:badge[已定案]{variant="success"} :badge[變更 #726]{variant="warning" href="https://github.com/label-suite/label-suite/issues/726"} :badge[帳號]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #953]{variant="warning" href="https://github.com/label-suite/label-suite/issues/953"} :badge[帳號]{variant="neutral"}
 
 > 來源：舊 repo `specs/account/020-auth-session-security/spec.md`（33 條），釘在 `singyichen/label-suite@faf83356`，見 `docs/specs/legacy/01-05-login-state.ids` 的首行
 > 參考畫面：**無**。PRD §Site Map 把本頁列為「不是獨立頁面」——它定的是其他每一頁背後共用的規則，使用者不會「打開登入狀態與安全」這一頁
@@ -95,7 +95,7 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
   - 替代流程：
     - A1（第 3 步）不是改密碼——換 Email 驗證成功、重設密碼成功、系統管理員改了這個帳號的 Email、連結 Google 帳號成功，或帳號被停用 → **所有裝置的登入狀態全部失效，包含目前這一台**，使用者回到登入頁，流程結束
   - 例外流程：
-    - E1（第 1～3 步任一步）這個事件的任何一步失敗 → 整件事回到原狀：密碼沒換、Email 沒換、登入狀態也沒有任何一台被踢掉，流程結束（見 [§這些改動要麼全部生效、要麼全部不生效](#這些改動要麼全部生效要麼全部不生效)）
+    - E1（第 1～3 步任一步）這個事件的任何一步失敗 → 整件事回到原狀：密碼沒換、Email 沒換、登入狀態也沒有任何一台被踢掉，流程結束（見 [§這些改動要麼全部生效、要麼全部不生效](#這些改動要麼全部生效要麼全部不生效)）<mark>；更換 Google 帳號的通知信在更換完成之後才寄，寄不出去不算這一步失敗（[規格 01-04 §已確認決議](./04-profile.mdx#已確認決議) Q59）</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>
   - 結果：失去資格的登入狀態一律不能再通行；只有改密碼這一種保留操作者自己這一台
 
 - **時間到了自然結束**
@@ -112,7 +112,7 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
   - 結果：沒有任何一段登入狀態能無限期延續；這種結束**不算一次登出**
 
 - **保留與清除**
-  - 觸發：<mark>每天的清除時刻到了（系統每天清除一次）</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup>
+  - 觸發：每天的清除時刻到了（系統每天清除一次）
   - 前置條件：有登入狀態已經結束（自己登出、安全事件撤銷或時間到了自然結束）
   - 主流程：
     1. 系統逐筆檢查已經結束的登入狀態紀錄
@@ -152,7 +152,7 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 3. 滿 13 個月、而且沒有任何標記作業引用它 → **整筆清除**
 4. 滿 13 個月、但仍被標記作業引用 → **只清掉「登入來源資訊」**（來源網路位址與裝置資訊），**保留**開始時間、登出時間、這段登入狀態屬於哪個帳號與是否已失效
 5. 第 4 條**不產生新的狀態**：沒有「紀錄已清除」這種結果，因為保留下來的欄位就是耗時的來源，所以到期之後耗時照樣算得出來（[規格 04-02 §耗時](../04-annotation/02-annotation-workspace.mdx#耗時)）；清掉個資也不會讓已失效的登入狀態復活，登出紀錄不變
-6. 清除**每天進行一次**，所以一筆紀錄**最多比期限多保留一天**；這一天算在容許範圍內，不算違規。<mark>「最多多留一天」以每天的清除正常跑完為前提（[§已確認決議](#已確認決議) Q22）</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup>
+6. 清除**每天進行一次**，所以一筆紀錄**最多比期限多保留一天**；這一天算在容許範圍內，不算違規。「最多多留一天」以每天的清除正常跑完為前提（[§已確認決議](#已確認決議) Q22）
 
 - 清除機制本身怎麼排程、怎麼實作，不屬於規格
 
@@ -252,11 +252,11 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 | 密碼重設成功 | [規格 01-03 §設定新密碼](./03-reset-password.mdx#設定新密碼) |
 | 受邀者用設定密碼連結設定密碼成功 | [規格 01-03 §設定新密碼](./03-reset-password.mdx#設定新密碼)（[規格 01-03 §已確認決議](./03-reset-password.mdx#已確認決議) Q15） |
 | 系統管理員改了這個帳號的 Email | [規格 06-01 §規格](../06-admin/01-user-management.mdx#規格) 的「編輯帳號」 |
-| 連結 Google 帳號成功 | 由[規格 01-04 個人設定](./04-profile.mdx)的**第五個區塊**擁有（[§已確認決議](#已確認決議) Q7）；在登入頁用 Google 登入而自動連結 Email 相同且已驗證的既有帳號時，也算這一種事件（[規格 01-01 §用 Google 帳號登入](./01-login.mdx#用-google-帳號登入)） |
+| 連結 Google 帳號成功<mark>（含把連結的 Google 帳號更換成另一個）</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | 由[規格 01-04 個人設定](./04-profile.mdx)的**第五個區塊**擁有（[§已確認決議](#已確認決議) Q7<mark>；更換見[規格 01-04 §連結 Google 帳號](./04-profile.mdx#連結-google-帳號)第 11 條</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>）；在登入頁用 Google 登入而自動連結 Email 相同且已驗證的既有帳號時，也算這一種事件（[規格 01-01 §用 Google 帳號登入](./01-login.mdx#用-google-帳號登入)） |
 
 1. 事件成功 → 所有裝置的登入狀態失效
 2. 操作者現在這一台 → 也要回到登入頁重新登入
-3. 連結 Google 帳號成功 → 另外把這個帳號原本的本地密碼清掉，之後只能用 Google 登入，直到他自己再設一組密碼（見 [§沒有本地密碼的帳號](#沒有本地密碼的帳號)）
+3. <mark>第一次</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>連結 Google 帳號成功 → 另外把這個帳號原本的本地密碼清掉，之後只能用 Google 登入，直到他自己再設一組密碼（見 [§沒有本地密碼的帳號](#沒有本地密碼的帳號)）<mark>；更換連結的 Google 帳號不清密碼</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>
 4. 這四種撤銷都**不算一次登出**
 
 - 和 [§改密碼只踢掉其他裝置](#改密碼只踢掉其他裝置) 的差別是刻意的：改密碼的人知道舊密碼、人就在這一台；這四種事件要麼登入用的識別變了，要麼帳號可能已經外流
@@ -268,6 +268,7 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 1. 上面兩節的任何一種事件，在過程中任何一步失敗 → **整件事回到原狀**
 2. 回到原狀的意思是：密碼沒換、Email 沒換、也沒有任何一台裝置的登入狀態被踢掉
 3. 不會出現「密碼已經換了但其他裝置還登著」或「其他裝置被踢了但密碼沒換」這種半套結果
+4. <mark>更換 Google 帳號成功後寄出的通知信是更換完成之後的告知，不屬於這件事：信寄不出去，更換照樣生效、不回到原狀，也不重寄（[規格 01-04 §已確認決議](./04-profile.mdx#已確認決議) Q59）</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>
 
 - 使用者看到的是事件本身的失敗訊息（由各自那一頁定），而且他原本登入著的裝置都還登入著
 
@@ -279,7 +280,7 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 
 使用者常常同時開著好幾個分頁。它們可能在同一瞬間各自去延續同一段登入狀態，這是**正常現象，不是帳號被盜**。
 
-1. 兩個分頁同時延續同一段登入狀態 → <mark>兩個都取得新的，而且仍是同一段登入狀態；誰都不會因此被登出。再有第三個分頁同時延續，它就不會取得新的（見第 4 條）（[§已確認決議](#已確認決議) Q20）</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup>
+1. 兩個分頁同時延續同一段登入狀態 → 兩個都取得新的，而且仍是同一段登入狀態；誰都不會因此被登出。再有第三個分頁同時延續，它就不會取得新的（見第 4 條）（[§已確認決議](#已確認決議) Q20）
 2. 沒成功的那一個 → 短暫等一下同來源其他分頁的結果，然後把原本的操作重試**一次**
 3. 重試還是不通 → 最多再延續一次；還是不行就把使用者帶回登入頁
 4. 同一次延續被用到第三次 → **不給新的登入狀態，也不把任何其他裝置踢掉**
@@ -316,13 +317,13 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 | 延續登入狀態 | **不計次** | 直接要求重新登入 |
 | 自行註冊（同一個 Email） | **每小時 5 次** | 不寄信，畫面照樣顯示「驗證信已寄出」，不說明被擋（見 [規格 01-02 §驗證信已寄出](./02-register.mdx#驗證信已寄出)） |
 
-3. 擋住的訊息和 [規格 01-01](./01-login.mdx) 的「帳號或密碼錯誤」一樣**不透露帳號存不存在**<mark>；那一句的文字與顯示的位置寫在 [規格 01-01 §用 Email 與密碼登入](./01-login.mdx#用-email-與密碼登入) 第 15 條</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup>
+3. 擋住的訊息和 [規格 01-01](./01-login.mdx) 的「帳號或密碼錯誤」一樣**不透露帳號存不存在**；那一句的文字與顯示的位置寫在 [規格 01-01 §用 Email 與密碼登入](./01-login.mdx#用-email-與密碼登入) 第 15 條
 4. 第 2 條的「不計次」是刻意的：延續失敗代表這段登入狀態已經不能用了，再數次數沒有意義
-5. <mark>登入那一列的「連續失敗 10 次、擋住 30 分鐘」這樣算（[§已確認決議](#已確認決議) Q21）：</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup>
+5. 登入那一列的「連續失敗 10 次、擋住 30 分鐘」這樣算（[§已確認決議](#已確認決議) Q21）：
    - 「同一個人」是**同一個 Email 從同一個來源網路位址**送出；Email 依 [§Email 的識別規則](#email-的識別規則) 正規化後相同就算同一個
    - **每一次用 Email 與密碼登入失敗都算一次**：密碼錯誤、帳號不存在、帳號沒有本地密碼、帳號已停用都算，所以被擋住本身不會透露帳號存不存在
    - **登入成功一次 → 次數歸零**
-   - 失敗之間**不另設時間窗**：中間沒有成功過，隔多久的失敗都接著算；<mark>**唯一的例外**：還沒到 10 次的失敗，**30 天都沒再失敗就歸零**，之後從 0 重新算（[§已確認決議](#已確認決議) Q23）</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup>
+   - 失敗之間**不另設時間窗**：中間沒有成功過，隔多久的失敗都接著算；**唯一的例外**：還沒到 10 次的失敗，**30 天都沒再失敗就歸零**，之後從 0 重新算（[§已確認決議](#已確認決議) Q23）
    - 被擋住的 30 分鐘內 → **連正確的密碼也擋**，一樣顯示被擋住的那一句
    - 30 分鐘過後 → 次數**從 0 重新算**
    - **用 Google 登入不受影響**：被擋住的人仍然可以用 Google 登入，Google 登入也不計次
@@ -375,9 +376,10 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 1. 連結了 Google 帳號的人 → 帳號上可以**沒有**密碼；Google 只登入或綁定**既有**帳號，不能建立新帳號（[§已確認決議](#已確認決議) Q18）
 2. 沒有密碼的人 → 不能用 Email 與密碼登入，只能用 Google
 3. 沒有密碼的人想補一組 → 走 [規格 01-04 §密碼設定](./04-profile.mdx#密碼設定)，那一頁不顯示現有密碼欄
-4. 本來有密碼的人連結了 Google 帳號 → 原本的密碼被清掉，又回到「沒有密碼」的狀態
+4. 本來有密碼的人<mark>第一次</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>連結 Google 帳號 → 原本的密碼被清掉，又回到「沒有密碼」的狀態
+5. <mark>例外：已連結 Google 帳號、有本地密碼的人，在[規格 01-04 §連結 Google 帳號](./04-profile.mdx#連結-google-帳號)把連結更換成另一個 Google 帳號 → 本地密碼保留，不回到「沒有密碼」的狀態（[§已確認決議](#已確認決議) Q24）</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>
 
-- 第 4 條的結果和第 3 條合起來是一個來回：連結 Google 會清掉密碼，使用者之後可以自己再設一組
+- 第 4 條的結果和第 3 條合起來是一個來回：第一次連結 Google 會清掉密碼，使用者之後可以自己再設一組
 
 ### 資料欄位
 
@@ -415,7 +417,7 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 | 系統角色已變更 | 下一次操作就用新角色判定，不沿用登入時的角色 |
 | 同一次延續被用到第三次 | 不給新的登入狀態，**也不把其他裝置踢掉** |
 | 同一次延續在寬限期外又被使用 | 該使用者所有裝置的登入狀態全部失效 |
-| 安全事件的任何一步失敗 | 整件事回到原狀，不留半套結果 |
+| 安全事件的任何一步失敗 | 整件事回到原狀，不留半套結果<mark>；更換 Google 帳號後的通知信寄不出去不算，更換照樣生效</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> |
 | 兩個輸入的 Email 正規化後相同 | 擋下第二個帳號；**使用者看到什麼依路徑而不同**（這個部署有設定寄信服務時，註冊一律「驗證信已寄出」；邀請顯示「這個 Email 已被使用」，換 Email 顯示「這個電子郵件已被使用，請換一個」） |
 | Email 正規化後超過 254 字 | 擋下 |
 | 登出時兩種登入資料都不能驗證 | 只清掉本機留著的資料，不聲稱已讓伺服器端失效，不記成登出 |
@@ -424,11 +426,11 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 | 登入狀態結束滿 13 個月，且沒有標記作業引用 | 整筆清除 |
 | 登入狀態結束滿 13 個月，但仍被標記作業引用 | 只清掉登入來源資訊，保留開始時間、登出時間、這段登入狀態屬於哪個帳號與是否已失效 |
 | 登入連續失敗 10 次 | 擋住 30 分鐘；訊息不透露帳號存不存在 |
-| <mark>被擋住的 30 分鐘內用 Email 與密碼登入</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 即使密碼正確也擋下，顯示被擋住的那一句 |
-| <mark>被擋住之前登入成功一次</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 失敗次數歸零 |
-| <mark>擋住的 30 分鐘過了</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 失敗次數從 0 重新算 |
-| <mark>還沒到 10 次的失敗，30 天都沒再失敗</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 失敗次數歸零，之後從 0 重新算 |
-| <mark>用 Google 登入</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 不受登入失敗的擋住影響，也不計次 |
+| 被擋住的 30 分鐘內用 Email 與密碼登入 | 即使密碼正確也擋下，顯示被擋住的那一句 |
+| 被擋住之前登入成功一次 | 失敗次數歸零 |
+| 擋住的 30 分鐘過了 | 失敗次數從 0 重新算 |
+| 還沒到 10 次的失敗，30 天都沒再失敗 | 失敗次數歸零，之後從 0 重新算 |
+| 用 Google 登入 | 不受登入失敗的擋住影響，也不計次 |
 | 同一個人每小時申請重設密碼超過 5 次 | 超過的那幾次不寄信、不產生新的連結；畫面照樣顯示同一句通用訊息，不說明被擋 |
 | 延續登入狀態失敗 | 不計次，直接要求重新登入 |
 
@@ -440,8 +442,8 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 | 久久沒進來一次 | 超過閒置限制就要重新登入 |
 | 每天都進來，持續很久 | 絕對上限到的那一天還是要重新登入一次，之後重新起算 |
 | 在絕對上限快到時使用 | 可以操作，但閒置的延長不會越過絕對上限那條線 |
-| 同時開很多個分頁，全部一起延續 | 都正常，沒有人被登出；<mark>最多兩個取得新的，其餘跟著用</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
-| <mark>三個以上分頁同時延續，沒取得新的那一個</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 慢的那個短暫等一下就好，原本的操作會自動重試一次 |
+| 同時開很多個分頁，全部一起延續 | 都正常，沒有人被登出；最多兩個取得新的，其餘跟著用 |
+| 三個以上分頁同時延續，沒取得新的那一個 | 慢的那個短暫等一下就好，原本的操作會自動重試一次 |
 | 重試之後還是不通 | 被帶回登入頁，不會一直轉圈或一直重試 |
 | 在另一台裝置改了密碼 | 這一台下一次操作被帶回登入頁，要用新密碼登入 |
 | 在這一台改了密碼 | 這一台不必重新登入，其他裝置要 |
@@ -452,11 +454,12 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 | 註冊時用的信箱和別人只差大小寫 | 建不起第二個帳號；**畫面與一般送出沒有差別**，這個部署有設定寄信服務時一律「驗證信已寄出」 |
 | 管理員邀請時用的信箱和別人只差大小寫 | 擋下，顯示這個 Email 已被使用 |
 | 疑似被盜用而所有裝置一起被登出 | 每一台都回到登入頁，顯示「驗證失敗，請重新登入」 |
-| 連結 Google 帳號之後想用密碼登入 | 登不進來，因為原本的密碼已被清掉；要先自己設一組 |
-| 一段登入狀態剛好結束滿 13 個月 | 清除每天進行一次，最多多留一天；超過那一天仍留著就是違規<mark>；這以當天的清除正常跑完為前提</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
-| <mark>連續十次登入失敗後被擋住，這段期間想起正確的密碼</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 仍然被擋住，看到同一句；30 分鐘過後才能再用密碼登入，或改用 Google 登入 |
-| <mark>失敗了九次，第十次登入成功</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 正常進入；之後再失敗從第一次算起 |
-| <mark>失敗了九次，之後 30 天都沒再失敗，才又失敗一次</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 這一次當作第一次；沒有被擋住 |
+| <mark>第一次</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>連結 Google 帳號之後想用密碼登入 | 登不進來，因為原本的密碼已被清掉；要先自己設一組 |
+| <mark>更換連結的 Google 帳號之後想用密碼登入</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | 登得進來，原本的密碼沒有被清掉 |
+| 一段登入狀態剛好結束滿 13 個月 | 清除每天進行一次，最多多留一天；超過那一天仍留著就是違規；這以當天的清除正常跑完為前提 |
+| 連續十次登入失敗後被擋住，這段期間想起正確的密碼 | 仍然被擋住，看到同一句；30 分鐘過後才能再用密碼登入，或改用 Google 登入 |
+| 失敗了九次，第十次登入成功 | 正常進入；之後再失敗從第一次算起 |
+| 失敗了九次，之後 30 天都沒再失敗，才又失敗一次 | 這一次當作第一次；沒有被擋住 |
 | 紀錄到期的當天，標記作業仍引用它 | 只清登入來源資訊，時間欄位保留 |
 | 紀錄的登入來源資訊已被清掉，有人查看那段工作的耗時 | 耗時照樣算得出來，沒有「紀錄已清除」的顯示 |
 | 手機掉了、但使用者記得密碼 | 他**看不到**那一台、也不能遠端登出它；唯一的辦法是去個人設定改密碼，讓其他裝置一起失效 |
@@ -484,10 +487,10 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 | 01-05-S17 | 受邀者設定密碼成功後所有裝置重新登入 | 受邀者的帳號已在另一台裝置用 Google 登入著 | 受邀者用設定密碼連結設定密碼成功 | 那一台下一次操作被帶回登入頁 |
 | 01-05-S18 | 管理員改了 Email 後所有裝置重新登入 | 某帳號在兩台裝置都登入著 | 系統管理員改掉那個帳號的 Email | 兩台都被帶回登入頁 |
 | 01-05-S19 | 連結 Google 後所有裝置重新登入 | 帳號在兩台裝置都登入著 | 成功連結 Google 帳號 | 兩台都被帶回登入頁，含操作者現在這一台 |
-| 01-05-S20 | 連結 Google 後不能再用密碼登入 | 帳號原本有密碼 | 成功連結 Google 帳號 | 原本的密碼被清掉，用 Email 與密碼登不進來，只能用 Google |
+| 01-05-S20 | 連結 Google 後不能再用密碼登入 | 帳號原本有密碼<mark>、還沒連結過 Google 帳號</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | 成功連結 Google 帳號 | 原本的密碼被清掉，用 Email 與密碼登不進來，只能用 Google |
 | 01-05-S21 | 改動中途失敗就全部回到原狀 | 使用者送出改密碼 | 過程中任何一步失敗 | 密碼沒換、沒有任何一台裝置被踢掉 |
-| 01-05-S22 | 兩個分頁同時延續不會互相踢掉 | 使用者開著兩個分頁 | 兩個同時延續同一段登入狀態 | <mark>兩個都取得新的，仍是同一段登入狀態，兩個都沒有被登出，其他裝置也沒被踢掉</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
-| 01-05-S23 | 慢的那個分頁自動重試一次 | <mark>三個以上分頁同時延續，其中一個沒取得新的</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | 它短暫等候同來源另一個分頁的結果 | 原本的操作重試一次並成功，使用者沒有看到錯誤 |
+| 01-05-S22 | 兩個分頁同時延續不會互相踢掉 | 使用者開著兩個分頁 | 兩個同時延續同一段登入狀態 | 兩個都取得新的，仍是同一段登入狀態，兩個都沒有被登出，其他裝置也沒被踢掉 |
+| 01-05-S23 | 慢的那個分頁自動重試一次 | 三個以上分頁同時延續，其中一個沒取得新的 | 它短暫等候同來源另一個分頁的結果 | 原本的操作重試一次並成功，使用者沒有看到錯誤 |
 | 01-05-S24 | 重試仍失敗就帶回登入頁 | 重試之後仍然不通 | 再延續一次仍失敗 | 被帶回登入頁，沒有繼續重試 |
 | 01-05-S25 | 同一次延續用第三次就不給 | 同一次延續已經被用過兩次 | 第三次使用它 | 不給新的登入狀態，也沒有任何其他裝置被踢掉 |
 | 01-05-S26 | 疑似被盜用時所有裝置一起登出 | 同一次延續已過寬限期 | 它又被使用一次 | 該使用者所有裝置的登入狀態全部失效 |
@@ -508,23 +511,24 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 | 01-05-S41 | 滿 13 個月但被引用只清個資 | 一段登入狀態結束已滿 13 個月，仍被標記作業引用 | 清除工作執行 | 登入來源資訊被清掉，開始時間、登出時間、這段登入狀態屬於哪個帳號與是否已失效都還在 |
 | 01-05-S42 | 清掉個資後耗時照樣算得出來 | 一段有明確登出的登入狀態已被清掉登入來源資訊 | 查看用它算出的耗時 | 耗時照樣顯示，沒有「紀錄已清除」的狀態 |
 | 01-05-S43 | 清掉個資不讓登入狀態復活 | 一段已失效的登入狀態已被清掉登入來源資訊 | 拿它去操作 | 被拒絕並帶回登入頁，登出時間不變 |
-| 01-05-S44 | 超過期限最多多留一天 | 一段登入狀態結束剛好滿 13 個月 | <mark>滿期之後的第一次清除正常跑完</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>那一筆已被清除，比期限多留不到一天</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
+| 01-05-S44 | 超過期限最多多留一天 | 一段登入狀態結束剛好滿 13 個月 | 滿期之後的第一次清除正常跑完 | 那一筆已被清除，比期限多留不到一天 |
 | 01-05-S45 | 登入連續失敗十次被擋 | 同一個人連續十次用錯的密碼登入 | 第十一次送出 | 被擋住 30 分鐘，訊息和帳號密碼錯誤一樣不透露帳號存不存在 |
 | 01-05-S46 | 申請重設密碼每小時五次 | 同一個人在一小時內已申請五次 | 第六次送出 | 沒有寄信，畫面照樣顯示同一句通用訊息，沒有說明被擋 |
 | 01-05-S47 | 延續登入狀態失敗不計次 | 延續失敗 | 查看結果 | 直接要求重新登入，沒有累計次數也沒有鎖定 |
-| 01-05-S48 | 被擋住期間密碼正確也進不去 | <mark>同一個人連續十次登入失敗，正被擋住</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>在 30 分鐘內用正確的密碼登入</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>仍被擋住，看到被擋住的那一句，沒有進入平台</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
-| 01-05-S49 | 登入成功一次失敗次數就歸零 | <mark>同一個人連續失敗九次後登入成功一次，之後又失敗一次</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>再用錯的密碼送出一次</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>沒有被擋住，顯示的是「帳號或密碼錯誤，請再試一次」</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
-| 01-05-S50 | 擋住的三十分鐘過後重新從零算 | <mark>同一個人被擋住，30 分鐘已經過去</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>用錯的密碼送出一次</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>顯示「帳號或密碼錯誤，請再試一次」，沒有被擋住</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
-| 01-05-S51 | 失敗隔很久也接著算 | <mark>同一個人在幾天內陸續失敗十次，中間沒有成功過</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>第十一次送出</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>被擋住 30 分鐘</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
-| 01-05-S52 | 被擋住時仍能用 Google 登入 | <mark>同一個人用 Email 與密碼連續失敗十次正被擋住，帳號已連結 Google</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>用 Google 帳號登入</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>登入成功，進入儀表板</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
-| 01-05-S53 | 帳號不存在的失敗同樣計次 | <mark>有人用一個沒有註冊的 Email 連續失敗十次</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>第十一次送出</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>被擋住 30 分鐘，看到的那一句和已註冊的帳號被擋住時相同</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
-| 01-05-S54 | 沒有本地密碼或已停用的帳號失敗同樣計次 | <mark>某個沒有本地密碼或已停用的帳號，用 Email 與密碼連續失敗十次</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>第十一次送出</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>被擋住 30 分鐘</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
-| 01-05-S55 | 換一個來源網路位址不受擋住影響 | <mark>某個 Email 從一個來源網路位址連續失敗十次，正被擋住</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>同一個 Email 從另一個來源網路位址用正確的密碼登入</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>登入成功</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
-| 01-05-S56 | 失敗隔滿三十天沒再失敗就歸零 | <mark>同一個人失敗了九次，之後 30 天都沒有再失敗，中間沒有成功過</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>再用錯的密碼送出一次</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> | <mark>沒有被擋住，顯示「帳號或密碼錯誤，請再試一次」；這一次當作第一次失敗</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup> |
+| 01-05-S48 | 被擋住期間密碼正確也進不去 | 同一個人連續十次登入失敗，正被擋住 | 在 30 分鐘內用正確的密碼登入 | 仍被擋住，看到被擋住的那一句，沒有進入平台 |
+| 01-05-S49 | 登入成功一次失敗次數就歸零 | 同一個人連續失敗九次後登入成功一次，之後又失敗一次 | 再用錯的密碼送出一次 | 沒有被擋住，顯示的是「帳號或密碼錯誤，請再試一次」 |
+| 01-05-S50 | 擋住的三十分鐘過後重新從零算 | 同一個人被擋住，30 分鐘已經過去 | 用錯的密碼送出一次 | 顯示「帳號或密碼錯誤，請再試一次」，沒有被擋住 |
+| 01-05-S51 | 失敗隔很久也接著算 | 同一個人在幾天內陸續失敗十次，中間沒有成功過 | 第十一次送出 | 被擋住 30 分鐘 |
+| 01-05-S52 | 被擋住時仍能用 Google 登入 | 同一個人用 Email 與密碼連續失敗十次正被擋住，帳號已連結 Google | 用 Google 帳號登入 | 登入成功，進入儀表板 |
+| 01-05-S53 | 帳號不存在的失敗同樣計次 | 有人用一個沒有註冊的 Email 連續失敗十次 | 第十一次送出 | 被擋住 30 分鐘，看到的那一句和已註冊的帳號被擋住時相同 |
+| 01-05-S54 | 沒有本地密碼或已停用的帳號失敗同樣計次 | 某個沒有本地密碼或已停用的帳號，用 Email 與密碼連續失敗十次 | 第十一次送出 | 被擋住 30 分鐘 |
+| 01-05-S55 | 換一個來源網路位址不受擋住影響 | 某個 Email 從一個來源網路位址連續失敗十次，正被擋住 | 同一個 Email 從另一個來源網路位址用正確的密碼登入 | 登入成功 |
+| 01-05-S56 | 失敗隔滿三十天沒再失敗就歸零 | 同一個人失敗了九次，之後 30 天都沒有再失敗，中間沒有成功過 | 再用錯的密碼送出一次 | 沒有被擋住，顯示「帳號或密碼錯誤，請再試一次」；這一次當作第一次失敗 |
+| 01-05-S57 | 更換 Google 帳號後仍能用密碼登入 | <mark>帳號有本地密碼，已連結 Google 帳號</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | <mark>在個人設定把連結更換成另一個 Google 帳號成功</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | <mark>所有裝置都被帶回登入頁；用 Email 與原本的密碼登入成功</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> |
 
 ## 待釐清
 
-**沒有未決問題。** 這一頁的題目全部定案：**Q1、Q2、Q3、Q4、Q5、Q6、Q7、Q8 於 2026-11-09 由維護者裁定**，**Q17、Q19 於 2026-11-26 由維護者裁定**，**Q20、Q21、Q22、Q23 於 2026-11-30 由維護者裁定**，其餘先前已結，都在[§已確認決議](#已確認決議)。題號**只增不重排**。
+**沒有未決問題。** 這一頁的題目全部定案：**Q1、Q2、Q3、Q4、Q5、Q6、Q7、Q8 於 2026-11-09 由維護者裁定**，**Q17、Q19 於 2026-11-26 由維護者裁定**，**Q20、Q21、Q22、Q23 於 2026-11-30 由維護者裁定**，**Q24 於 2026-12-07 由維護者裁定**，其餘先前已結，都在[§已確認決議](#已確認決議)。題號**只增不重排**。
 
 ## 已確認決議
 
@@ -640,7 +644,7 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 > 理由：來源的 `AC-1.1` 明寫「即使自身效期尚未到，期限已到仍拒絕」，`AC-2.1`、`FR-002`、`FR-003` 要求延續出來的到期不超過這個上限，`SC-009` 專門驗收這一條。
 > **但來源的條文沒有給這個上限的數字**，見 [§已確認決議](#已確認決議) Q1；閒置的那一條見 Q2（#73、#183）。
 
-### Q13. 多個分頁同時延續會不會被當成被盜用？（已定案，沿用舊來源 2026-10-06；<mark>「只有一個取得新的」已被 Q20 取代</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup>）
+### Q13. 多個分頁同時延續會不會被當成被盜用？（已定案，沿用舊來源 2026-10-06；「只有一個取得新的」已被 Q20 取代）
 
 - [x] 不會；同一瞬間的競爭只有一個取得新的，另一個不被登出，也不撤銷其他裝置
 - [ ] 一律當成被盜用
@@ -712,9 +716,9 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 > 改到的地方：[§多個分頁同時延續登入狀態](#多個分頁同時延續登入狀態) 第 1 條、§邊界情況 兩列、Scenario「兩個分頁同時延續不會互相踢掉」與「慢的那個分頁自動重試一次」的 Given。
 > 來源：[Issue #726 的裁定](https://github.com/label-suite/label-suite/issues/726#issuecomment-7267920919)
 
-### Q21. 登入「連續失敗 10 次、擋住 30 分鐘」怎麼算？（已定案，維護者裁定 2026-11-30；<mark>「失敗之間不另設時間窗」已被 Q23 部分取代</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup>）
+### Q21. 登入「連續失敗 10 次、擋住 30 分鐘」怎麼算？（已定案，維護者裁定 2026-11-30；「失敗之間不另設時間窗」已被 Q23 部分取代）
 
-- [x] **被擋住的 30 分鐘內連正確的密碼也擋；登入成功一次就歸零，30 分鐘過後從 0 重新算，失敗之間不另設時間窗<mark>（~~已被 Q23 取代：還沒到 10 次的失敗，30 天都沒再失敗就歸零~~）</mark><sup>[#726](https://github.com/label-suite/label-suite/issues/726)</sup>；用 Google 登入不受影響；帳號不存在、沒有本地密碼、已停用的失敗一律計次；「同一個人」是同一個 Email 加同一個來源網路位址**
+- [x] **被擋住的 30 分鐘內連正確的密碼也擋；登入成功一次就歸零，30 分鐘過後從 0 重新算，失敗之間不另設時間窗（~~已被 Q23 取代：還沒到 10 次的失敗，30 天都沒再失敗就歸零~~）；用 Google 登入不受影響；帳號不存在、沒有本地密碼、已停用的失敗一律計次；「同一個人」是同一個 Email 加同一個來源網路位址**
 - [ ] 被擋住期間正確的密碼仍可登入，或只計已註冊帳號的失敗
 
 > 理由：Q3 只定了數字，沒定怎麼數。只計已註冊帳號的失敗，被擋住本身就會透露那個 Email 有沒有註冊；被擋住期間放行正確的密碼，擋住就擋不了猜中密碼的那一次。Google 登入不經過密碼，不在這條限制內。「同一個人」以 Email 加來源網路位址認定，同一個 Email 換一個位址分開算，避免任何人只要知道別人的 Email 就能把對方擋在門外。
@@ -737,10 +741,19 @@ import Spec0105LoginStateFlow from '@notes/components/spec-01-05-login-state-flo
 > 理由：永遠不忘會讓偶爾打錯密碼的人，隔了幾個月也只剩很少的機會，最後被擋住；30 天沒再失敗已經不像是在連續猜密碼。已經被擋住的人仍依 Q21 的 30 分鐘計算。
 > 來源：[Issue #726 的裁定](https://github.com/label-suite/label-suite/issues/726#issuecomment-7275656951)
 
+### Q24. 把連結的 Google 帳號更換成另一個時，本地密碼要不要清掉？（已定案，維護者裁定 2026-12-07）
+
+- [x] 不清；只有第一次連結會清掉本地密碼（[§沒有本地密碼的帳號](#沒有本地密碼的帳號)第 5 條的例外）
+- [ ] 與第一次連結相同，一律清掉
+
+> 理由：更換只開給有本地密碼的帳號（[規格 01-04 §已確認決議](./04-profile.mdx#已確認決議) Q52），換完就清掉的話這個前提隨即不成立。更換仍算「連結 Google 帳號成功」這一種事件，所有裝置的登入狀態一樣全部失效。
+> 來源：[Issue #953 的維護者裁定留言](https://github.com/label-suite/label-suite/issues/953#issuecomment-7469498720)（Q1）
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#953](https://github.com/label-suite/label-suite/issues/953) | 2026-12-07 | 頁首、§規格 › 四種改動讓所有裝置重新登入（連結 Google 帳號那一列、第 3 條）、§業務流程（安全事件撤銷 E1 的說明）、§規格 › 這些改動要麼全部生效、要麼全部不生效（新增第 4 條）、§規格 › 沒有本地密碼的帳號（第 4 條、新增第 5 條、註）、§卡控機制（安全事件的任何一步失敗）、§邊界情況（改 1 列、新增 1 列）、§驗收標準（改 `01-05-S20` 的 Given，新增 `01-05-S57`）、§已確認決議（新增 Q24）；清掉上一輪（#726）的變更標示，內容不變 | 連結 Google 帳號一律清掉本地密碼；連結之後不能換成另一個 Google 帳號 | 只有第一次連結清掉本地密碼；在規格 01-04 把連結更換成另一個 Google 帳號時本地密碼保留，仍算連結 Google 帳號成功這一種事件，所有裝置一樣重新登入；更換後的通知信寄不出去不算失敗、不回到原狀 | Q24（維護者裁定 2026-12-07；對應 [規格 01-04](./04-profile.mdx#已確認決議) Q52、Q53） |
 | [#942](https://github.com/label-suite/label-suite/issues/942) | 2026-12-06 | §使用角色（登出寫成 E 的理由） | 理由引 PRD「帳號沒有刪除，只有停用與啟用」 | PRD 已加入帳號刪除，理由改成帳號刪除只由系統管理員在使用者管理頁執行、不在本頁 | **無新決議，規則一條未改** |
 | [#868](https://github.com/label-suite/label-suite/issues/868) | 2026-12-01 | §規格 › 帳號的識別與登入方式（Email 的識別規則，「使用者看到什麼依路徑而不同」表的規格 01-04 那一列）、§邊界情況（兩個輸入的 Email 正規化後相同） | 兩處寫換 Email 顯示「這個 Email 已被使用」，在規格 01-04 Q41 定下字面之後已不正確 | 換 Email 那一句改成「這個電子郵件已被使用，請換一個」並連到 01-04 Q41；邀請那一句不變。只修正被後續改動打成假的敘述，不加變更標示，#726 的標示保留 | **無新決議**；見 [規格 01-04 §已確認決議](./04-profile.mdx#已確認決議) Q41 |
 | [#726](https://github.com/label-suite/label-suite/issues/726) | 2026-11-30 | 頁首、§業務流程（新增「保留與清除」）、§規格 › 登入狀態紀錄的保留與到期清理 第 6 條、多個分頁同時延續登入狀態 第 1 條、登入與申請的嘗試次數 第 3 條與新增第 5 條、§卡控機制、§邊界情況、§驗收標準、§已確認決議 Q13 的標題、Q21 的標題與一句、新增 Q20～Q23；#724 的標示清掉，內容不變 | 兩個分頁同時延續時只有一個取得新的；登入的鎖定只寫「連續失敗 10 次擋 30 分鐘、不透露帳號存不存在」，沒寫怎麼數；「最多多留一天」沒有前提；§業務流程 沒有紀錄的保留與清除 | 兩個分頁都取得新的、第三個起不給；鎖定寫明正確密碼也擋、成功一次歸零、30 分鐘後從 0 算、不設時間窗、Google 不受影響、四種失敗都計次、同一個人是 Email 加來源網路位址，被擋住的那一句連到 01-01；「最多多留一天」以清除正常跑完為前提；新增「保留與清除」流程；還沒到 10 次的失敗 30 天都沒再失敗就歸零（Q23，是「不另設時間窗」的例外）。`01-05-S44` 的 When／Then 改成以滿期後第一次清除驗收，`01-05-S22` 的 Then 與 `01-05-S23` 的 Given 改寫；新增 `01-05-S48`～`01-05-S56` 九條 Scenario | Q20、Q21、Q22、Q23（維護者裁定 2026-11-30） |
