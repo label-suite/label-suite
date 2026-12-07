@@ -4,7 +4,7 @@
 
 ## 1. 檢查先行（合成輸入證明有效）
 
-- [ ] 1.1 `pnpm install` 後新增 `frontend/src/styles/token-aliases.test.ts`：常數 `RETIRED_ALIASES`（`--color-text-muted`、`--color-text-soft`、六個 `--color-{error,success,warning}-soft-{bg,border}`、`--fg-2`、`--fg-3`），以 `import.meta.glob("/src/**/*.{ts,tsx,css}", { query: "?raw", import: "default", eager: true })` 掃描並排除測試檔自己；比對用整名邊界 `(?![\w-])`。案例：清單每個名稱都比對得到自己（含 `--color-text-soft`）、`--color-primary-soft-bg`／`--color-error-bg`／`--color-ink-muted` 不被判命中、掃描路徑集合含 `src/styles/theme.css`、一個案例列出所有命中（`[檔名, 別名]` 陣列）並斷言為空，失敗時訊息即含檔名與別名（不用逐檔 `it.each`）。以合成字串證明命中時會列出檔名與別名（不改真實檔）。驗證：`pnpm --filter frontend test -- src/styles/token-aliases.test.ts` 通過（真實 `frontend/src` 本來就 0 處，所以沒有真實紅燈，合成案例證明檢查有效）。[@frontend-developer]
+- [x] 1.1 `pnpm install` 後新增 `frontend/src/styles/token-aliases.test.ts`：常數 `RETIRED_ALIASES`（`--color-text-muted`、`--color-text-soft`、六個 `--color-{error,success,warning}-soft-{bg,border}`、`--fg-2`、`--fg-3`），以 `import.meta.glob("/src/**/*.{ts,tsx,css}", { query: "?raw", import: "default", eager: true })` 掃描並排除測試檔自己；比對用整名邊界 `(?![\w-])`。案例：清單每個名稱都比對得到自己（含 `--color-text-soft`）、`--color-primary-soft-bg`／`--color-error-bg`／`--color-ink-muted` 不被判命中、掃描路徑集合含 `src/styles/theme.css`、一個案例列出所有命中（`[檔名, 別名]` 陣列）並斷言為空，失敗時訊息即含檔名與別名（不用逐檔 `it.each`）。以合成字串證明命中時會列出檔名與別名（不改真實檔）。驗證：`pnpm --filter frontend test -- src/styles/token-aliases.test.ts` 通過（真實 `frontend/src` 本來就 0 處，所以沒有真實紅燈，合成案例證明檢查有效）。[@frontend-developer]
 
 ## 2. tokens.css 標棄用（不改行為）
 
