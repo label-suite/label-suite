@@ -17,6 +17,12 @@ import { createAccount } from "../shared/accounts.ts";
 import { fulfillError } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 
+// Wait for any route handler that is still calling route.fetch() before the page closes, so the
+// test never ends with "route.fetch: Test ended". A hook runs even when an assertion threw.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 const LOGIN_PATH = "/account/login";
 const LANDING_PATH = "/dashboard/dashboard";
 const PROFILE_PATH = "/account/profile";
