@@ -272,6 +272,21 @@ describe("findUncleanedFetchInterceptors", () => {
     );
   });
 
+  it("keeps two pages created by context.newPage() apart", () => {
+    const route = (name) =>
+      INTERCEPTOR.replace(
+        '  await page.route("**/x"',
+        `  const ${name} = await context.newPage();\n  await ${name}.route("**/x"`,
+      );
+    const two = `${route("firstPage")}\n${route("secondPage")}`;
+    const hook = (name) => HOOK.replace("page.unrouteAll", `${name}.unrouteAll`);
+    const check = (content) => findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content }]);
+    // Each page's own unrouteAll clears only that page's route.
+    assert.equal(check(`${hook("secondPage")}\n${two}`).length, 1);
+    assert.equal(check(`${hook("firstPage")}\n${two}`).length, 1);
+    assert.deepEqual(check(`${hook("firstPage")}\n${hook("secondPage")}\n${two}`), []);
+  });
+
   describe("a helper that registers the route", () => {
     const helper = {
       path: "shared/stubs.ts",

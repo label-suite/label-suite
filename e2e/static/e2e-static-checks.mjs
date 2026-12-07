@@ -199,6 +199,35 @@ function findAliasInitializer(sourceFile, name) {
 }
 
 /**
+ * Whether an alias initialiser names an existing object, so the alias and the
+ * initialiser are the same owner: a plain identifier, a property access, or
+ * the `X.context()` accessor. Anything else, such as `await context.newPage()`,
+ * creates a new object, and its variable name is the owner.
+ *
+ * @param {ts.Expression} initializer
+ * @returns {boolean}
+ */
+function preservesIdentity(initializer) {
+  let node = initializer;
+  while (
+    ts.isParenthesizedExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isAsExpression(node)
+  ) {
+    node = node.expression;
+  }
+  if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
+    return true;
+  }
+  return (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === "context" &&
+    node.arguments.length === 0
+  );
+}
+
+/**
  * Normalised text of the exact receiver of a call: identifiers resolve through
  * a local `const x = <expr>` alias, so `ctx` after `const ctx = page.context()`
  * becomes `page.context()`, and `otherPage` stays `otherPage`.
@@ -212,7 +241,9 @@ function resolveKey(expression, sourceFile, depth = 0) {
   const node = unwrap(expression);
   if (ts.isIdentifier(node)) {
     const alias = depth < 4 ? findAliasInitializer(sourceFile, node.text) : undefined;
-    return alias === undefined ? node.text : resolveKey(alias, sourceFile, depth + 1);
+    return alias === undefined || !preservesIdentity(alias)
+      ? node.text
+      : resolveKey(alias, sourceFile, depth + 1);
   }
   if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
     return `${resolveKey(node.expression.expression, sourceFile, depth)}.${node.expression.name.text}()`;
