@@ -353,7 +353,7 @@
 
 .logout-btn:hover {
   color: var(--color-error);
-  background: var(--color-error-soft-bg);
+  background: var(--color-error-bg);
 }
 
 .mobile-top-logout {
@@ -371,8 +371,8 @@
 
 .mobile-top-logout:hover {
   color: var(--color-error);
-  border-color: var(--color-error-soft-border);
-  background: var(--color-error-soft-bg);
+  border-color: var(--color-error-border);
+  background: var(--color-error-bg);
 }
 
 .mobile-theme-toggle-btn {
