@@ -193,27 +193,32 @@ Cookie 屬性、JWT 的欄位與任務角色不放進 JWT，見 [architecture.md
 
 ### 背景
 
-要決定 Google 登入的 email 與既有的 Email 加密碼帳號相同時，要不要綁定、怎麼綁。
+要決定 Google 登入的 email 與既有的 Email 加密碼帳號相同時，要不要綁定、怎麼綁，以及帳號已經連結 Google 之後，連結能不能換、換的時候本地密碼怎麼處理。
 
 | 限制 | 對選擇的影響 |
 | :--- | :--- |
 | Google 的驗證證明的是信箱的控制權 | 只有 Google 回報 `email_verified: true`，這個證明才成立 |
-| 連結之後只認一種主要身分，可以被接管的入口越少越好 | 綁定時丟掉本地帳號持有的所有憑證，不讓密碼與 Google 兩個入口並存 |
-| [規格 01-04 §連結 Google 帳號 第 4 條](../../specs/01-account/04-profile.mdx#連結-google-帳號)與 [01-05 §四種改動讓所有裝置重新登入](../../specs/01-account/05-login-state.mdx#四種改動讓所有裝置重新登入)已寫明連結 Google 會清掉本地密碼 | 本決定與規格一致，不改規格 |
+| 第一次連結之後只認一種主要身分，可以被接管的入口越少越好 | 第一次連結（個人設定的連結，或登入頁的自動連結）丟掉本地帳號持有的所有憑證 |
+| 已連結的帳號可以在個人設定把連結更換成另一個 Google 帳號，而且只開給有本地密碼的帳號，更換前先確認現有密碼（[規格 01-04 的 Q52、Q54](../../specs/01-account/04-profile.mdx#已確認決議)） | 更換不能清掉本地密碼，否則「有本地密碼」這個前提換完就不成立，帳號始終保有一種登入方式（[規格 01-04 的 Q53](../../specs/01-account/04-profile.mdx#已確認決議)、[01-05 的 Q24](../../specs/01-account/05-login-state.mdx#已確認決議)）；更換之後密碼與 Google 兩個入口並存 |
+| 換掉的舊 Google 帳號，Email 常與原本帳號的 Email 相同 | 若已連結的帳號也能被自動連結，用舊的 Google 帳號登入就會把連結換回去、還清掉本地密碼，更換就沒有效果（[規格 01-01 的 Q18](../../specs/01-account/01-login.mdx#已確認決議)） |
+| 更換只改原本這個帳號的連結 | 舊的 Google 帳號 Email 剛好是另一個還沒連結 Google 帳號的帳號時，那個帳號照一般規則自動連結（[規格 01-04 的 Q60](../../specs/01-account/04-profile.mdx#已確認決議)） |
+| 連結與更換都改變帳號的登入方式，事後要查得到是哪一個 Google 帳號、什麼時候換的（[規格 01-04 的 Q57](../../specs/01-account/04-profile.mdx#已確認決議)） | 第一次連結（含自動連結）與更換成功各寫一筆稽核紀錄 |
 
 ### 考慮過的選項
 
 | 選項 | 好處 | 代價 | 結論 |
 | :--- | :--- | :--- | :--- |
-| A 只在 Google 回報 `email_verified: true` 時自動綁定，其餘（沒有已連結的帳號時）拒絕登入；綁定時在同一筆交易內丟掉本地密碼、撤銷全部 session | 避免靠未驗證的 email 接管帳號；常見情形不需要手動綁定流程 | 本地密碼被丟掉，擁有者之後要另外重設；綁定的任何一步失敗，整筆交易回滾 | 採用 |
+| A 只在 Google 回報 `email_verified: true`、而且 email 相同的帳號還沒連結任何 Google 帳號時自動綁定，其餘拒絕登入；第一次連結在同一筆交易內丟掉本地密碼、撤銷全部 session；更換連結保留本地密碼、同樣撤銷全部 session | 避免靠未驗證的 email 接管帳號；常見情形不需要手動綁定流程；換掉的舊 Google 帳號不能再登入原本的帳號；更換之後帳號仍有密碼這一種登入方式 | 第一次連結時本地密碼被丟掉，擁有者之後要另外重設；更換之後密碼與 Google 兩個入口並存；連結的任何一步失敗，整筆交易回滾 | 採用 |
 | B 不看 `email_verified`，一律綁定 | — | 可以用未驗證的 email 接管帳號 | 不採用 |
 | C 一律走手動綁定流程 | — | 來源只寫常見情形不需要手動流程，沒有記錄其他代價 | 不採用，理由沒有記錄 |
+| D email 相同的帳號已經連結另一個 Google 帳號時，也自動連結，把原本的連結換掉 | — | 用換掉的舊 Google 帳號登入就把連結換回去、清掉本地密碼，個人設定的更換失效 | 不採用 |
+| E 更換連結時與第一次連結一樣清掉本地密碼 | — | 更換只開給有本地密碼的帳號，換完就清掉，這個前提隨即不成立 | 不採用 |
 
 ### 決定
 
-Google 回報 `email_verified: true` 時才自動綁定既有 Email 帳號，並在同一筆交易內把 `hashed_password` 設為 `null`、`credential_version` 加一、撤銷所有 session；沒有已連結的帳號、又沒有已驗證的 email 可對上既有帳號時，拒絕登入。
-沒有任何帳號連結這個 Google 帳號、也沒有 email 相同的既有帳號時，同樣拒絕登入，**不建立帳號**：Google 只登入或綁定既有帳號；已經連結這個 Google 帳號的帳號，不論 email 是否相同都能登入。兩種拒絕對使用者是同一句說明（[規格 01-05 的 Q18](../../specs/01-account/05-login-state.mdx#已確認決議)）。
-做法見 [architecture.mdx 的 §Google SSO](../architecture.mdx#google-sso)。
+Google 回報 `email_verified: true`、而且 email 相同的既有帳號還沒連結任何 Google 帳號時，才自動綁定那個帳號；第一次連結（個人設定的連結或登入時的自動連結）在同一筆交易內把 `hashed_password` 設為 `null`、`credential_version` 加一、撤銷所有 session，在個人設定把連結更換成另一個 Google 帳號時保留本地密碼，`credential_version` 同樣加一、撤銷所有 session。
+沒有任何帳號連結這個 Google 帳號，而 email 對不上既有帳號、Google 沒有回報已驗證，或 email 相同的帳號已經連結了另一個 Google 帳號時，一律拒絕登入，**不建立帳號**：Google 只登入或綁定既有帳號；已經連結這個 Google 帳號的帳號，不論 email 是否相同都能登入。這些拒絕對使用者是同一句說明（[規格 01-05 的 Q18](../../specs/01-account/05-login-state.mdx#已確認決議)、[01-01 的 Q18](../../specs/01-account/01-login.mdx#已確認決議)）。
+第一次連結與更換成功各寫一筆稽核紀錄。做法見 [architecture.mdx 的 §Google SSO](../architecture.mdx#google-sso)，更換的規則見[規格 01-04 §連結 Google 帳號](../../specs/01-account/04-profile.mdx#連結-google-帳號)。
 
 ### 後果
 
@@ -221,15 +226,21 @@ Google 回報 `email_verified: true` 時才自動綁定既有 Email 帳號，並
 
 - 不能靠未驗證的 email 接管帳號
 - 綁定的常見情形不需要手動流程
-- 綁定之前發出的 refresh token 與 access token，在下一個請求就失效
+- 連錯 Google 帳號時，有本地密碼的人可以自己更換，不必找系統管理員
+- 換掉的舊 Google 帳號立刻不能再登入原本的帳號
+- 連結或更換之前發出的 refresh token 與 access token，在下一個請求就失效
+- 事後查得到每一次連結與更換的時間與前後的 Google 帳號 Email
 
 **變困難**
 
-- 綁定之後帳號成為 Google SSO 帳號，本地密碼消失，擁有者要再設一個新密碼才能用密碼登入
+- 第一次連結之後帳號成為 Google SSO 帳號，本地密碼消失，擁有者要再設一個新密碼才能用密碼登入或更換連結
+- 更換之後密碼與 Google 兩個入口並存，可以被接管的入口比第一次連結之後多一個
+- email 相同的帳號已連結另一個 Google 帳號時，用 Google 登入只得到拒絕的那一句，看不出是因為已經連結
 
 ### 什麼情況要重新討論
 
-- [規格 01-04 §連結 Google 帳號 第 4 條](../../specs/01-account/04-profile.mdx#連結-google-帳號)或 01-05 的四種改動改成不清掉本地密碼之後，重看「丟掉本地憑證」這一步
+- [規格 01-04 §連結 Google 帳號](../../specs/01-account/04-profile.mdx#連結-google-帳號)開放沒有本地密碼的帳號更換，或開放只解除連結、不換新的之後，重看「帳號始終保有一種登入方式」這個前提
+- 規格 01-04 或 01-05 改成第一次連結也保留本地密碼之後，重看「第一次連結丟掉本地憑證」這一步
 
 ## D6 權限矩陣當授權輸入
 
@@ -339,7 +350,7 @@ Google 回報 `email_verified: true` 時才自動綁定既有 Email 帳號，並
 | D2 | 個人 repo ADR-021 的角色欄位修訂（Context 的落差說明、Decision、被否決的版本號方案、Cost、Consequences）；`credential_version` 只管高風險憑證變更，也出自同一份修訂 |
 | D3 | [#107 的留言](https://github.com/label-suite/label-suite/issues/107#issuecomment-6762365378)的 CSRF 裁定與四個要素；Origin 與 Referer 檢查出自個人 repo ADR-021 的 Consequences，它沒有記錄這個選項的好處與代價；`SameSite=Lax` 擋不住同站子網域出自 [architecture.mdx 的 §CSRF](../architecture.mdx#csrf)；只驗帶登入 cookie 的寫入、登入前的請求靠只收 `application/json` 加上 CORS 預檢，出自 [#719 留言](https://github.com/label-suite/label-suite/issues/719#issuecomment-7189470423)記下的維護者確認；本節的重新討論條件是推論，來源沒有記錄 |
 | D4 | 個人 repo ADR-035（Context 的限制表、Options Evaluated、Decision、Optional-integration guarantee、Reversal trigger、Consequences）；選項 A、B 的好處沒有記錄；沒設定時不顯示 Google 按鈕出自 [規格 01-01 §已確認決議](../../specs/01-account/01-login.mdx#已確認決議) Q10 |
-| D5 | 個人 repo ADR-035 的帳號綁定修訂（Account-linking strategy、Consequences）；來源以「註冊不驗證信箱」為由丟掉本地憑證，本 repo 的註冊與邀請都先驗證信箱，所以改採[維護者的裁定](https://github.com/label-suite/label-suite/issues/684)當理由；選項 B、C 沒有記錄好處，C 也沒有記錄代價 |
+| D5 | 個人 repo ADR-035 的帳號綁定修訂（Account-linking strategy、Consequences）；來源以「註冊不驗證信箱」為由丟掉本地憑證，本 repo 的註冊與邀請都先驗證信箱，所以改採[維護者的裁定](https://github.com/label-suite/label-suite/issues/684)當理由；選項 B、C 沒有記錄好處，C 也沒有記錄代價；只限還沒連結的帳號自動綁定與選項 D 出自[規格 01-01 §已確認決議](../../specs/01-account/01-login.mdx#已確認決議) Q18，更換保留本地密碼與選項 E 出自[規格 01-04 §已確認決議](../../specs/01-account/04-profile.mdx#已確認決議) Q52、Q53 與[規格 01-05 §已確認決議](../../specs/01-account/05-login-state.mdx#已確認決議) Q24，稽核紀錄出自 01-04 Q57，舊 Google 帳號 Email 對上另一個帳號出自 01-04 Q60，都是維護者在 [#953](https://github.com/label-suite/label-suite/issues/953#issuecomment-7469498720) 的裁定；選項 D、E 沒有記錄好處；本節的重新討論條件是推論，來源沒有記錄 |
 | D6 | 個人 repo ADR-037（Context、Decision、Consequences）；來源沒有列出選項，D6 的選項 A、B 是從 Context 的兩種失敗情形推出的；快取規則出自 [security-agent-rules.mdx 的 S3](../rules/security-agent-rules.mdx#s3-授權的四段順序)；本節的重新討論條件是推論，來源沒有記錄；第 3、4 步放在 `app/core/`、矩陣資料經 Protocol 接進來，出自維護者 2026-11-27 的裁定 3，記在 [#749](https://github.com/label-suite/label-suite/issues/749) 本文（只記做法，沒有列出其他選項）；`PrincipalLoader` 的接法出自 `backend/app/core/auth.py` 與 `backend/app/main.py` |
 | D7 | [#565 的本文與裁定留言](https://github.com/label-suite/label-suite/issues/565#issuecomment-7100090994)；規格 01-05 的 Q3；[ADR-003 的 D8](003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)；選項 A、B、C 的好處與 B、D 的代價來源沒有記錄；選項 A、B 的不採用或採用理由也沒有記錄；本節的重新討論條件是推論，來源沒有記錄 |
 | — | 個人 repo ADR-021 後來的修訂（token family 的資料表結構、30 秒寬限重發、email 的 Unicode 正規化、session 保留與刪除）、ADR-037 後來的修訂（permission key 的登錄與種子列、拒絕稽核的範圍、仲裁沿用審核 key），不在 [architecture.mdx](../architecture.mdx) 裡，本 ADR 不收；它們屬於資料庫與業務規格，由各自的 change 決定是否採用 |
@@ -348,6 +359,7 @@ Google 回報 `email_verified: true` 時才自動綁定既有 Email 帳號，並
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-07 | 自動綁定只限還沒連結任何 Google 帳號的帳號；第一次連結清掉本地密碼，在個人設定更換連結的 Google 帳號保留本地密碼，更換之後密碼與 Google 兩個入口並存；連結與更換各寫一筆稽核紀錄（[D5](#d5-google-登入綁定既有帳號的條件)） | 連結 Google 一律丟掉本地憑證、不讓兩個入口並存，以及「改成不清掉本地密碼之後重看」的重新討論條件 | [#953](https://github.com/label-suite/label-suite/issues/953#issuecomment-7469498720) |
 | 2026-11-30 | Redis 重啟或資料被清時登入失敗計數歸零，接受最多多試 10 次的風險，不另做持久化（[D7](#d7-不做全域速率限制登入失敗鎖定用-redis-計數)） | 「多個 worker 看到同一份失敗次數，重啟也不會讓次數歸零」 | [#726](https://github.com/label-suite/label-suite/issues/726) |
 | 2026-11-27 | 授權第 3、4 步的檢查做在 `app/core/`，權限矩陣的資料由 06-02 角色設定模組透過 `app/core/` 定義的 Protocol 提供、在 `app/main.py` 組裝時接上，與 `PrincipalLoader` 同一種接法（[D6](#d6-權限矩陣當授權輸入)） | —（D6 原本沒有寫檢查放在哪一層） | [#749](https://github.com/label-suite/label-suite/issues/749) |
 | 2026-11-26 | 連結 Google 時維持清掉本地密碼，理由改為連結之後只認一種主要身分、減少可被接管的入口，與規格 01-04、01-05 一致（[D5](#d5-google-登入綁定既有帳號的條件)） | 來源「註冊不驗證信箱」的理由，本 repo 的註冊與邀請都先驗證信箱，不適用 | [#684](https://github.com/label-suite/label-suite/issues/684) |
