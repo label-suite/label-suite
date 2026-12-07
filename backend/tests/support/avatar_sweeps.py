@@ -11,7 +11,7 @@ constructors.
 import os
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
@@ -48,11 +48,16 @@ def _frozen() -> float:
 
 @dataclass(frozen=True)
 class ScanState:
-    """The persisted scan position, read back for an assertion."""
+    """The persisted scan position, read back for an assertion.
+
+    ``updated_at`` is left out of equality so the position comparisons stay as they are;
+    a test that cares about when the cursor was last committed asserts it directly.
+    """
 
     position: UploadListCursor | None
     cycle_started_at: datetime
     last_completed_at: datetime | None
+    updated_at: datetime | None = field(default=None, compare=False)
 
 
 SweepRepositoryFactory = Callable[[Session], AvatarOrphanSweepRepository]
@@ -151,4 +156,4 @@ class SweepHarness:
                 if row.owner_key is None or row.object_key is None
                 else UploadListCursor(row.owner_key, row.object_key)
             )
-            return ScanState(position, row.cycle_started_at, row.last_completed_at)
+            return ScanState(position, row.cycle_started_at, row.last_completed_at, row.updated_at)

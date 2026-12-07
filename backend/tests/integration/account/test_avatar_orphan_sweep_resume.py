@@ -154,6 +154,7 @@ async def test_a_wall_clock_jump_does_not_change_the_sweep_budget(
     state = sweeps.state()
     assert state is not None
     assert (state.position, state.cycle_started_at) == (_at(user.id, keys[1]), NOW)
+    assert state.updated_at == NOW + jump
     assert sweeps.candidates() == {
         (user.id, keys[0]): (NOW, NOW + timedelta(hours=24)),
         (user.id, keys[1]): (NOW + jump, NOW + jump + timedelta(hours=24)),
