@@ -42,6 +42,8 @@ from app.modules.account.service.errors import (
     EmailChangeQueueUnavailableError,
     EmailChangeUnavailableError,
     EmailInUseError,
+    GoogleAccountUnchangedError,
+    GoogleChangeFailedError,
     GoogleFlowInvalidError,
     GoogleLinkFailedError,
     GoogleLoginRejectedError,
@@ -66,6 +68,11 @@ from app.modules.account.service.errors import (
 from app.modules.account.service.google import (
     GoogleLoginService,
     get_google_login_service,
+)
+from app.modules.account.service.google_change import (
+    GoogleAccountChangeService,
+    GoogleChangeNotice,
+    get_google_account_change_service,
 )
 from app.modules.account.service.google_flow import (
     CHANGE_STATE_PREFIX,
@@ -168,6 +175,9 @@ from app.modules.account.service.user_invitation import (
 )
 
 __all__ = [
+    "GoogleAccountChangeService",
+    "GoogleChangeNotice",
+    "get_google_account_change_service",
     "CHANGE_STATE_PREFIX",
     "EMAIL_CHANGE_LIMIT",
     "REAUTH_LIMIT_POLICY",
@@ -196,6 +206,8 @@ __all__ = [
     "GoogleFlowBinding",
     "GoogleFlowInvalidError",
     "GoogleFlowResult",
+    "GoogleAccountUnchangedError",
+    "GoogleChangeFailedError",
     "GoogleLinkFailedError",
     "GoogleLinkService",
     "GoogleLoginRejectedError",

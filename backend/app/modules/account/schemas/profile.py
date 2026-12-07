@@ -27,6 +27,8 @@ __all__ = [
     "EmailChangeRequest",
     "EmailChangeResendRequest",
     "GoogleLinkAuthorizationRequest",
+    "GoogleLinkChangeAuthorizationRequest",
+    "GoogleLinkChangeRequest",
     "GoogleLinkRequest",
     "NotificationPreferenceItem",
     "NotificationPreferencesData",
@@ -152,6 +154,30 @@ class GoogleLinkRequest(RequestModel):
     Attributes:
         code: The authorisation code, passed on as received.
         state: Must equal the ``state`` in the flow cookie, ``link.`` prefix included.
+    """
+
+    code: Annotated[str, Field(min_length=1, max_length=2048)]
+    state: Annotated[str, Field(min_length=1, max_length=512)]
+
+
+class GoogleLinkChangeAuthorizationRequest(RequestModel):
+    """Starting to change the linked Google account from the profile.
+
+    Attributes:
+        current_password: Required, 1 to 1024 characters as typed, the same type as
+            ``PasswordUpdateRequest.current_password``; a change is only open to an
+            account with a local password.
+    """
+
+    current_password: CurrentPassword
+
+
+class GoogleLinkChangeRequest(RequestModel):
+    """Finishing a change with what Google sent back to the callback page.
+
+    Attributes:
+        code: The authorisation code, passed on as received.
+        state: Must equal the ``state`` in the flow cookie, ``change.`` prefix included.
     """
 
     code: Annotated[str, Field(min_length=1, max_length=2048)]

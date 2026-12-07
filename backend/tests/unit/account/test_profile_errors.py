@@ -18,6 +18,8 @@ from app.core.middleware import LocaleMiddleware
 from app.modules.account.service import (
     AccountUpdateConflictError,
     CurrentPasswordInvalidError,
+    GoogleAccountUnchangedError,
+    GoogleChangeFailedError,
     ReauthLimitedError,
 )
 
@@ -33,6 +35,18 @@ from app.modules.account.service import (
         ),
         (ReauthLimitedError(), 429, "ACCOUNT_REAUTH_LIMITED", "account.reauth_limited"),
         (AccountUpdateConflictError(), 409, "ACCOUNT_UPDATE_CONFLICT", "account.update_conflict"),
+        (
+            GoogleChangeFailedError(),
+            400,
+            "ACCOUNT_GOOGLE_CHANGE_FAILED",
+            "account.google_change_failed",
+        ),
+        (
+            GoogleAccountUnchangedError(),
+            409,
+            "ACCOUNT_GOOGLE_ACCOUNT_UNCHANGED",
+            "account.google_account_unchanged",
+        ),
     ],
 )
 def test_each_profile_error_has_the_contract_status_code_and_key(

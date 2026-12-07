@@ -6,6 +6,8 @@
   "account.email_change_queue_unavailable": "The platform is not responding. Please try again later.",
   "account.email_change_unavailable": "Changing your own email is not available.",
   "account.email_in_use": "This email is already in use. Try a different one.",
+  "account.google_account_unchanged": "Your Google account was not changed. You chose the account that's already linked.",
+  "account.google_change_failed": "Your Google account was not changed. Please try again.",
   "account.google_flow_invalid": "Google sign-in did not complete. Please try again.",
   "account.google_link_failed": "Your Google account was not linked. Please try again.",
   "account.google_rejected": "You can't sign in with this Google account. If you need an account, ask an administrator to invite you.",
