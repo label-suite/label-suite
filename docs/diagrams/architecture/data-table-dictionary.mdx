@@ -276,7 +276,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | | |
 | :--- | :--- |
-| **寫入者** | 全部**系統寫入**，由本人發起：送出新 Email 時以新列取代這個帳號原有的列；重新寄送時換掉 `token_hash`、`expires_at`、`last_sent_at`；這一次的驗證信排不進佇列時還原成送出前的樣子。驗證成功時刪掉；本人改密碼、第一次設密碼、用連結重設密碼、連結 Google 帳號，以及系統管理員改這個帳號的 Email 或停用它時，在同一筆交易刪掉（[01-04 §換 Email](../../specs/01-account/04-profile.mdx#換-email) 第 12 條） |
+| **寫入者** | 全部**系統寫入**，由本人發起：送出新 Email 時以新列取代這個帳號原有的列；重新寄送時換掉 `token_hash`、`expires_at`、`last_sent_at`；這一次的驗證信排不進佇列時還原成送出前的樣子。驗證成功時刪掉；本人改密碼、第一次設密碼、用連結重設密碼、連結 Google 帳號（個人設定的連結與登入時的自動連結）、在個人設定更換連結的 Google 帳號，以及系統管理員改這個帳號的 Email 或停用它時，在同一筆交易刪掉（[01-04 §換 Email](../../specs/01-account/04-profile.mdx#換-email) 第 12 條） |
 | **讀取權限** | 本人：[01-04](../../specs/01-account/04-profile.mdx) 的 Email 列在還沒過期時顯示「已寄送驗證信至 {'{新 Email}'}」，新 Email 只回給本人；`token_hash` **沒有任何使用者讀得到** |
 | **不可變** | `user_id`；其餘欄位在送出與重新寄送時整組覆寫 |
 | **保留** | 過期即可刪除：過期的列不再顯示、連結也不能用，由每日工作 `purge_email_change_requests` 每天清一次。這張表存著**還沒驗證過所有權的 Email**，不得無限保留；帳號匿名化時一併刪除 |
@@ -1490,6 +1490,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-07 | `account_email_change_request` 的寫入者加上本人在個人設定更換連結的 Google 帳號：與連結 Google 帳號相同，在同一筆交易刪掉待驗證的 Email 變更；欄位與約束不變 | 寫入者只列連結 Google 帳號 | [#953](https://github.com/label-suite/label-suite/issues/953) |
 | 2026-12-07 | `users` 的寫入者加上本人在個人設定更換連結的 Google 帳號：改寫 `google_subject` 與 `google_email`、保留 `hashed_password`；欄位、型別、限制與索引都不變，沒有 Alembic migration | `google_email` 備註只列連結、自動連結與 Google 登入三種寫入 | [#953](https://github.com/label-suite/label-suite/issues/953) |
 | 2026-12-07 | `users.anonymized_code` 與 `user_deletion_request` 已以 Alembic revision `504d4e0682a9` 落地，型別、可空與限制照本字典：`anonymized_code` 為可空 `char(6)`、無預設值，唯一索引 `ix_users_anonymized_code`；`user_deletion_request` 的主鍵為 `pk_user_deletion_request`，沒有 FK 與其他索引；`downgrade` 先刪表與索引，再以原生 `DROP COLUMN` 移除欄位，不重建 `users`，`account_session` 的列與 Seeder 觸發器都保留 | 已落地 13 張 → 14 張；`anonymized_code` 與 `user_deletion_request` 的規劃標記 | [#942](https://github.com/label-suite/label-suite/issues/942) |
 | 2026-12-06 | 帳號刪除（規劃，待 Alembic 落地後校正）：`users` 新增 `anonymized_code`（`char(6)`、可空、唯一索引，不加 CHECK 以免 SQLite 重建 `users`）；匿名化的寫入範圍擴大為所有個資（`contact_info`、`avatar_url`、`google_subject`、`google_email`、`hashed_password` 一併清掉，解除 Google 連結），`account_session.source_info` 在刪除時清為空值；帳號刪除寫入的頭像回收候選 `eligible_at` 等於 `detached_at`；`user_deletion_request` 的寫入者、讀取、不可變與保留定案，兩層資料庫都建，備份之外那一份與還原程序交給正式部署的 change | 欄 391 → 392、本專案新增欄位 7 → 8；`users` 匿名化只清 `name`、`email`、`google_email`；`user_deletion_request` 與 `anonymized_at` 不可變的「提案」；`account` 組標題的「10 張」 | [#942](https://github.com/label-suite/label-suite/issues/942)；[06-01 §刪除帳號](../../specs/06-admin/01-user-management.mdx#刪除帳號)、[ADR-008 D7](../../development/adr/008-deployment-and-operations.mdx#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列) |
