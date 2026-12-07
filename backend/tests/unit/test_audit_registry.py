@@ -60,11 +60,20 @@ USER_ACTIONS: dict[str, tuple[str, dict[str, tuple[bool, int, frozenset[str] | N
         {"delivery": (False, 256, frozenset({"sent", "not_configured"}))},
     ),
     "user.deleted": ("event", {}),
+    "user.google_linked": (
+        "event",
+        {"previous_google_email": (True, 1024, None), "new_google_email": (True, 1024, None)},
+    ),
+    "user.google_changed": (
+        "event",
+        {"previous_google_email": (True, 1024, None), "new_google_email": (True, 1024, None)},
+    ),
 }
-"""The seven account actions of user management (system-design §給使用者的介面說明)."""
+"""The seven account actions of user management (system-design §給使用者的介面說明), then
+the two Google link actions of the account's own settings and sign-in."""
 
 
-def test_the_shipped_registry_holds_exactly_the_seven_user_actions() -> None:
+def test_the_shipped_registry_holds_exactly_the_nine_user_actions() -> None:
     assert [spec.action for spec in AUDIT_ACTIONS] == list(USER_ACTIONS)
 
 

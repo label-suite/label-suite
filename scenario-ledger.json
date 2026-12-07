@@ -29,7 +29,7 @@
     {
       "id": "01-01-S26",
       "owner": "integration",
-      "note": "Both layers fully verify the Then; integration owns it because auto-linking and signing other devices out happen on the server."
+      "note": "Both layers fully verify the Then; integration owns it because auto-linking, which only applies to an account not yet linked to any Google account, and signing other devices out happen on the server."
     },
     {
       "id": "01-01-S46",

@@ -25,6 +25,7 @@ from app.modules.account.service import SessionService, UserDeletionService
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import PLAIN, add_user, reload_user
 from tests.support.browser import SESSION_COOKIES, Browser, cleared, set_cookies
+from tests.support.google_link import google_records
 from tests.support.google_oidc import CLIENT_ID, REDIRECT_URI, FakeGoogle
 
 pytestmark = pytest.mark.integration
@@ -110,11 +111,15 @@ async def test_a_linked_account_signs_in_even_with_another_email(
 
 
 async def test_a_verified_email_links_the_account_and_signs_other_devices_out(
-    google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
+    google_client: httpx.AsyncClient, audit_db: AsyncSession, google: FakeGoogle
 ) -> None:
-    """[01-01-S26][01-05-S20] A verified email links the account and signs other devices out."""
+    """[01-01-S26][01-05-S20] A verified email links an account with no Google link yet.
 
-    user = await add_user(account_db)
+    The account has no Google link yet; linking it signs other devices out and writes
+    exactly one ``user.google_linked``.
+    """
+
+    user = await add_user(audit_db)
     other_device = Browser(google_client)
     assert (await other_device.sign_in()).status_code == 201
     browser = Browser(google_client)
@@ -122,7 +127,7 @@ async def test_a_verified_email_links_the_account_and_signs_other_devices_out(
     response = await _complete(browser, google)
 
     assert response.status_code == 201
-    linked = await reload_user(account_db, user.id)
+    linked = await reload_user(audit_db, user.id)
     assert linked.google_subject == "google-sub-1"
     assert linked.hashed_password is None
     assert linked.credential_version == 1
@@ -131,6 +136,7 @@ async def test_a_verified_email_links_the_account_and_signs_other_devices_out(
     assert (await other_device.refresh()).json()["code"] == "ACCOUNT_SESSION_INVALID"
     password = await Browser(google_client).sign_in("user@example.com", PLAIN)
     assert password.json()["code"] == "ACCOUNT_INVALID_CREDENTIALS"
+    assert [r.action for r in await google_records(audit_db, user.id)] == ["user.google_linked"]
 
 
 async def test_a_deactivated_account_with_the_same_email_is_not_linked(
@@ -316,14 +322,14 @@ async def test_an_unchanged_google_email_is_kept(
 
 
 async def test_linking_on_sign_in_records_the_google_email(
-    google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
+    google_client: httpx.AsyncClient, audit_db: AsyncSession, google: FakeGoogle
 ) -> None:
-    user = await add_user(account_db, email="amy@example.com")
+    user = await add_user(audit_db, email="amy@example.com")
     google.email = "amy@example.com"
 
     assert (await _complete(Browser(google_client), google)).status_code == 201
 
-    linked = await reload_user(account_db, user.id)
+    linked = await reload_user(audit_db, user.id)
     assert (linked.google_subject, linked.google_email) == ("google-sub-1", "amy@example.com")
 
 

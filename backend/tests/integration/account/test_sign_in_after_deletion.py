@@ -40,6 +40,7 @@ from app.modules.account.service.login import PasswordLoginService
 from app.oidc.google import GoogleIdentity
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import PLAIN, add_user, reload_user
+from tests.support.google_link import google_records
 from tests.support.lockout import FakeLoginFailureStore
 
 pytestmark = pytest.mark.integration
@@ -176,3 +177,4 @@ async def test_a_google_sign_in_resumed_after_the_deletion_writes_nothing(
             await service.complete("code", "state", "cookie", SOURCE, NOW)
 
     await _assert_deleted_untouched(audit_db, ann_id)
+    assert await google_records(audit_db, ann_id) == []

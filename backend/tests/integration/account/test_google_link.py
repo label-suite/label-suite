@@ -161,10 +161,10 @@ async def test_with_the_edit_cell_off_neither_step_links(
 
 
 async def test_01_04_s63_01_05_s19_linking_ends_every_session_and_clears_the_password(
-    google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
+    google_client: httpx.AsyncClient, audit_db: AsyncSession, google: FakeGoogle
 ) -> None:
     """[01-04-S63][01-04-S77][01-05-S19] Linking signs every device out, this one too."""
-    device_a, user = await signed_in(google_client, account_db)
+    device_a, user = await signed_in(google_client, audit_db)
     device_b = Browser(google_client)
     assert (await device_b.sign_in(EMAIL)).status_code == 201
     old_cookies = dict(device_a.cookies)
@@ -176,7 +176,7 @@ async def test_01_04_s63_01_05_s19_linking_ends_every_session_and_clears_the_pas
     assert response.status_code == 204
     assert response.content == b""
     assert cleared(response) == {*SESSION_COOKIES, OIDC_FLOW_COOKIE}
-    stored = await reload_user(account_db, user.id)
+    stored = await reload_user(audit_db, user.id)
     assert (stored.google_subject, stored.google_email) == ("google-sub-1", "ming.chen@gmail.com")
     assert (stored.hashed_password, stored.credential_version) == (None, 1)
     stale = Browser(google_client)
@@ -184,17 +184,17 @@ async def test_01_04_s63_01_05_s19_linking_ends_every_session_and_clears_the_pas
     assert_error(await stale.me(), 401, "AUTH_REQUIRED")
     assert_error(await device_b.me(), 401, "AUTH_REQUIRED")
     assert (await device_b.refresh()).status_code == 401
-    assert all(s.revoked_at is not None for s in await sessions_of(account_db, user.id))
-    assert all(s.logged_out_at is None for s in await sessions_of(account_db, user.id))
+    assert all(s.revoked_at is not None for s in await sessions_of(audit_db, user.id))
+    assert all(s.logged_out_at is None for s in await sessions_of(audit_db, user.id))
     password = await Browser(google_client).sign_in(EMAIL, PLAIN)
     assert_error(password, 401, "ACCOUNT_INVALID_CREDENTIALS")
 
 
 async def test_01_04_s63_the_linked_google_account_signs_in(
-    google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
+    google_client: httpx.AsyncClient, audit_db: AsyncSession, google: FakeGoogle
 ) -> None:
     """[01-04-S63] After linking, the Google account signs in."""
-    browser, _ = await signed_in(google_client, account_db)
+    browser, _ = await signed_in(google_client, audit_db)
     _, state = await link(browser, google)
     assert (await finish_link(browser, state)).status_code == 204
     signed_in_with_google = Browser(google_client)
@@ -209,24 +209,24 @@ async def test_01_04_s63_the_linked_google_account_signs_in(
 
 
 async def test_01_04_s70_another_unverified_email_still_links(
-    google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
+    google_client: httpx.AsyncClient, audit_db: AsyncSession, google: FakeGoogle
 ) -> None:
     """[01-04-S70] A different, unverified Google Email still links."""
-    browser, user = await signed_in(google_client, account_db, email="amy@example.com")
+    browser, user = await signed_in(google_client, audit_db, email="amy@example.com")
     _, state = await link(browser, google)
     google.email, google.email_verified = "amy.work@gmail.com", False
 
     assert (await finish_link(browser, state)).status_code == 204
 
-    assert (await reload_user(account_db, user.id)).google_email == "amy.work@gmail.com"
+    assert (await reload_user(audit_db, user.id)).google_email == "amy.work@gmail.com"
 
 
 async def test_01_04_s88_linking_keeps_unused_password_links_usable(
-    google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
+    google_client: httpx.AsyncClient, audit_db: AsyncSession, google: FakeGoogle
 ) -> None:
     """[01-04-S88] An unused reset link still sets a password after linking."""
-    browser, user = await signed_in(google_client, account_db)
-    raw = await add_password_link(account_db, user)
+    browser, user = await signed_in(google_client, audit_db)
+    raw = await add_password_link(audit_db, user)
     _, state = await link(browser, google)
     assert (await finish_link(browser, state)).status_code == 204
     visitor = Browser(google_client)
