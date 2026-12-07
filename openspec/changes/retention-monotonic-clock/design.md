@@ -44,7 +44,9 @@
 
 ### D3 測試以假的單調時鐘驅動預算，假的牆上時鐘驅動截止日期
 
-照 system-design §關鍵情境第三張圖與 clarification T2。既有整合測試中以牆上時鐘的步進假時鐘讓預算用完者，改注入假的單調時鐘；只用來決定 24 小時、截止日期的牆上時鐘維持。新增測試分別讓牆上時鐘往前跳過整個預算、往回跳，斷言預算長度不變。整合測試在 SQLite 與 PostgreSQL 各跑一次（B7）。
+照 system-design §關鍵情境第三張圖與 clarification T2。單調時鐘一律重用 `backend/tests/support/retention.py` 的 `SteppingTimer`（#934），不另寫輔助。既有整合測試中以牆上時鐘的步進假時鐘讓預算用完者，改注入 `SteppingTimer`；只用來決定 24 小時、截止日期的牆上時鐘維持。新增 Scenario「牆上時間往前跳不縮短預算」「牆上時間往回跳不延長預算」「截止日期仍以牆上時鐘決定」「牆上時間跳動不改變頭像回收的預算」「牆上時間跳動不改變孤兒掃描的預算」。整合測試在 SQLite 與 PostgreSQL 各跑一次（B7）。
+
+與 clarification T2 的差異：T2 只要求一個 Scenario 掛在「清除可重跑且分批進行」；specs 拆成三個帶具體數字的 Scenario（design-reviewer 意見），並為頭像回收與孤兒掃描各加一個同型 Scenario 掛在它們自己的 Requirement 下，因為這三處各自用 `timer`，單一 Scenario 無法證明每處都不受牆上時間影響。
 
 ## Risks / Trade-offs
 
