@@ -41,6 +41,7 @@ export function NotificationMatrix({ rows, disabled, onChange }: NotificationMat
             {t("notif.event")}
           </th>
           {CHANNELS.map(({ channel, labelKey }) => (
+            // The 90px channel column width has no matching size token.
             <th
               key={channel}
               scope="col"

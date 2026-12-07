@@ -113,8 +113,80 @@ export interface PxViolation {
   literal: string;
 }
 
+/** Why `ring-[3px]` is registered for every primitive that draws the focus ring. */
+const FOCUS_RING_REASON =
+  "The 3px focus ring every control shares (design-gaps G-02, G-04); there is no ring width token.";
+
 /** The registered hardcoded pixel values of components/ui (ui-design §B). */
-export const PX_EXCEPTIONS: ReadonlyArray<PxException> = [];
+export const PX_EXCEPTIONS: ReadonlyArray<PxException> = [
+  {
+    file: "data-table.tsx",
+    literal: "text-[11px]",
+    reason:
+      "The prototype header is 11px (data-table.md) and the type scale starts at 12px, so --text-label would enlarge it.",
+  },
+  {
+    file: "switch.tsx",
+    literal: "h-[22px]",
+    reason: "The 22px track height is a toggle-switch.md literal with no size token.",
+  },
+  {
+    file: "switch.tsx",
+    literal: "p-[3px]",
+    reason: "The 3px track inset is a toggle-switch.md literal; the spacing scale starts at 4px.",
+  },
+  {
+    file: "switch.tsx",
+    literal: "translate-x-[18px]",
+    reason:
+      "The thumb travel follows from the 40px track, 3px inset and 16px thumb (40 - 16 - 3 - 3).",
+  },
+  {
+    file: "button.tsx",
+    literal: "ring-[3px]",
+    reason: FOCUS_RING_REASON,
+  },
+  {
+    file: "content-tabs.tsx",
+    literal: "ring-[3px]",
+    reason: FOCUS_RING_REASON,
+  },
+  {
+    file: "data-table.tsx",
+    literal: "ring-[3px]",
+    reason: FOCUS_RING_REASON,
+  },
+  {
+    file: "dialog.tsx",
+    literal: "ring-[3px]",
+    reason: FOCUS_RING_REASON,
+  },
+  {
+    file: "input.tsx",
+    literal: "ring-[3px]",
+    reason: FOCUS_RING_REASON,
+  },
+  {
+    file: "list-toolbar.tsx",
+    literal: "ring-[3px]",
+    reason: FOCUS_RING_REASON,
+  },
+  {
+    file: "pagination.tsx",
+    literal: "ring-[3px]",
+    reason: FOCUS_RING_REASON,
+  },
+  {
+    file: "sheet.tsx",
+    literal: "ring-[3px]",
+    reason: FOCUS_RING_REASON,
+  },
+  {
+    file: "toast.tsx",
+    literal: "ring-[3px]",
+    reason: FOCUS_RING_REASON,
+  },
+];
 
 /** Turns a glob key (`./name.tsx`) into the basename used by the exception list. */
 function basename(path: string): string {

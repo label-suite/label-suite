@@ -42,6 +42,7 @@ export function AvatarSlot({
   const imageRef = useBlobImage(image);
   return (
     <div className="mb-(--space-sm) flex min-w-0 items-end gap-(--space-md)">
+      {/* The 72px avatar (avatar.md) and the 3px focus outline offset have no matching token. */}
       <button
         ref={trigger}
         type="button"
