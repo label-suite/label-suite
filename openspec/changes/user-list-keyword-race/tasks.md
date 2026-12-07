@@ -4,7 +4,7 @@
 
 ## 1. 先寫五種觸發的失敗測試並確認紅燈
 
-- [ ] 1.1 在 `frontend/src/features/admin/user-management/user-list.test.tsx` 新增七個案例，每個都有 `it("…")` 標題並寫明對應的 specs delta Scenario。計時器照 `user-writes.test.tsx:862` 的寫法：`vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })`、`userEvent.setup({ advanceTimers: vi.advanceTimersByTime })`，在 `act` 內推進 300 ms 後再 `waitFor`。沿用 `render-user-management.test-helper.tsx` 與既有 API mock。每個案例都斷言網址、搜尋框文字、最後一次列表請求的參數（`listQueries`），並在推進計時器之後再斷言一次。案例：
+- [x] 1.1 在 `frontend/src/features/admin/user-management/user-list.test.tsx` 新增七個案例，每個都有 `it("…")` 標題並寫明對應的 specs delta Scenario。計時器照 `user-writes.test.tsx:862` 的寫法：`vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })`、`userEvent.setup({ advanceTimers: vi.advanceTimersByTime })`，在 `act` 內推進 300 ms 後再 `waitFor`。沿用 `render-user-management.test-helper.tsx` 與既有 API mock。每個案例都斷言網址、搜尋框文字、最後一次列表請求的參數（`listQueries`），並在推進計時器之後再斷言一次。案例：
   - (a) 待套用期間清空關鍵字後切換狀態：起始網址 `q=old&offset=20`，清空搜尋框、不推進計時器切到「已刪除」；斷言網址無 `q`、`status=deleted`、`offset=0`，請求不含 `q`，一次操作只多一筆請求。
   - (b) 待套用期間清空關鍵字後切換角色：同 (a) 改切換角色，斷言 `role=super_admin`、`offset=0`、無 `q`。
   - (c) 待套用期間清空關鍵字後改每頁筆數：起始同 (a)，改為 50；斷言 `limit=50`、`offset=0`、`q` 不回舊值。
@@ -14,7 +14,19 @@
   - (g) 外部改變關鍵字時搜尋框跟著網址：MemoryRouter 起始於 `?q=old`，輸入新文字後導航到 `?q=other`；斷言搜尋框顯示 `other`，計時器到期時網址沒有被寫回「new」。
     [@frontend-developer]
 - [ ] 1.2 若紅燈原因落在 hook 層，另在 `frontend/src/features/admin/user-management/use-user-list-params.test.tsx` 補最小層測試（提供待套用文字時 `setStatus` 等取該文字為 `q`），並含一個 `setPage` 的測試（帶待套用文字換頁，以及 `onCreated` 後 `setPage(1)` 仍取該文字）。[@frontend-developer]
-- [ ] 1.3 在修正前執行 `pnpm --filter frontend test`，確認 1.1 的五個案例因「舊關鍵字被寫回或搜尋框被改回」而失敗，且既有 S10–S15、S82–S84 測試仍通過；把每個案例的實際紅燈原因（斷言訊息）記在本檔 1.3 下方，紅燈原因若不是預期的交錯而是測試寫錯，先改測試再重跑。[@frontend-developer]
+- [x] 1.3 在修正前執行 `pnpm --filter frontend test`，確認 1.1 的五個案例因「舊關鍵字被寫回或搜尋框被改回」而失敗，且既有 S10–S15、S82–S84 測試仍通過；把每個案例的實際紅燈原因（斷言訊息）記在本檔 1.3 下方，紅燈原因若不是預期的交錯而是測試寫錯，先改測試再重跑。[@frontend-developer]
+
+  紅燈紀錄（2026-12-07，修正前 `pnpm --filter frontend test`：6 failed／2333 passed，失敗的只有本次新增的案例，既有 S10–S15、S82–S84 全綠）：
+  - 測試寫法先修過一次：照 1.1 用 `userEvent.setup({ advanceTimers })` 搭配假的 `setTimeout` 時，七個案例都在 5000 ms 逾時，原因是 Testing Library 每個非同步步驟結束都用 0 ms 的 `setTimeout` 排空，假計時器下永不觸發。改為以 `vi.stubGlobal("jest", …)` 讓 Testing Library 認得假計時器，並以不推進時鐘的輪詢（`whileThePauseHolds`）取代 `waitFor`，避免等待時把 300 ms 延遲推過去。修正後的紅燈如下，都是預期的交錯：
+  - (a) 狀態：`expected '/admin/user-management?q=old&status=deleted' to be '/admin/user-management?status=deleted'`——切換狀態時把網址上的舊 `q=old` 整串寫回，送出 `q=old&status=deleted` 的查詢；延遲到點後才再送一次不帶 `q` 的查詢（一次操作兩筆查詢）。
+  - (b) 角色：`expected '/admin/user-management?q=old&role=super_admin' to be '/admin/user-management?role=super_admin'`，同 (a)。
+  - (c) 每頁筆數：`expected '/admin/user-management?q=old&limit=50' to be '/admin/user-management?limit=50'`，同 (a)。
+  - (d) 換頁：`expected '/admin/user-management?q=old&offset=20' to be '/admin/user-management?q=new&offset=20'`——換頁帶的是網址舊值而不是搜尋框的「new」。
+  - (e) 清除篩選：搜尋框 `toHaveValue("")` 實得 `new`——清除篩選把網址 `q` 寫成空字串，與搜尋框的「已套用」相同，搜尋框不認為是外部改變，文字與計時器都留著，到點後會把「new」寫回。
+  - (f) 新關鍵字加篩選：`expected '/admin/user-management?status=inactive' to be '/admin/user-management?q=new&status=inactive'`——切換篩選沒帶搜尋框的「new」。
+  - (g) 外部改變：修正前即通過（既有行為），保留為不倒退的防線。
+  - 另以一次性探測確認：jsdom 中延遲到點後搜尋框沒有被改回「old」（假說 2 的鏡像回寫未在此重現），列表最後落在正確條件，但中間多送了一筆 `q=old&status=deleted`。
+  - 案例 (f) 的網址寫成 `status=inactive`：「停用」在 API 與網址的值是 `inactive`，`disabled` 會被當成未設定（`use-user-list-params.test.tsx` 既有案例），specs delta 與 1.1 寫的 `status=disabled` 是筆誤。
 
 ## 2. 修正根因
 
