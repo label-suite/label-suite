@@ -36,8 +36,8 @@
 
 ## 4. 設計文件同步
 
-- [ ] 4.1 先在 `design/system/artifact/token-usage.json` 的 `tokens` 加 `"text-meta"` 用途說明（腳本對沒有用途說明的新 token 會中止），再執行 `node scripts/build-design-artifact-tokens.mjs` 重產 `design/system/artifact/project/tokens.json`（維護者核准，值由 `tokens.css` 來；`project/` 下只有此檔可變，其餘打包檔不動）。[@frontend-developer]
-- [ ] 4.2 只更新實際寫了該敘述的檔案：`design/system/components/{empty-state,breadcrumb,theme-toggle}.md`（13px 改為「前端取 `--text-meta`；prototype 該處仍是字面值」）、`data-table.md`（11px）、`skeleton.md`（42px）維持字面值並註明前端為登錄例外；未提 13px／11px／22px 的檔（如 `pagination.md`、`toggle-switch.md`）不加行。`design/system/design-gaps.md` G-66 尾端加一句 `--text-meta`（13px）的說明，只談 13px，原裁定不變。`design/system/MASTER.md` 不改。[@frontend-developer]
+- [x] 4.1 先在 `design/system/artifact/token-usage.json` 的 `tokens` 加 `"text-meta"` 用途說明（腳本對沒有用途說明的新 token 會中止），再執行 `node scripts/build-design-artifact-tokens.mjs` 重產 `design/system/artifact/project/tokens.json`（維護者核准，值由 `tokens.css` 來；`project/` 下只有此檔可變，其餘打包檔不動）。[@frontend-developer]
+- [x] 4.2 只更新實際寫了該敘述的檔案：`design/system/components/{empty-state,breadcrumb,theme-toggle}.md`（13px 改為「前端取 `--text-meta`；prototype 該處仍是字面值」）、`data-table.md`（11px）、`skeleton.md`（42px）維持字面值並註明前端為登錄例外；未提 13px／11px／22px 的檔（如 `pagination.md`、`toggle-switch.md`）不加行。`design/system/design-gaps.md` G-66 尾端加一句 `--text-meta`（13px）的說明，只談 13px，原裁定不變。`design/system/MASTER.md` 不改。[@frontend-developer]
 
 ## 5. 驗證
 

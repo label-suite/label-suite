@@ -112,7 +112,7 @@
   --text-h3:       18px;
   --text-body:     16px;
   --text-caption:  14px;
-  --text-meta:     13px;   /* 次要說明與頁碼（分頁資訊、空狀態、Sheet 說明、表單欄位 Label）；供前端取代寫死的 13px（#968） */
+  --text-meta:     13px;   /* 供前端取代寫死的 13px（#968）；既有字級不變 */
   --text-label:    12px;
 
   /* ── Leading (line-height) ────────────────────────────────── */

@@ -64,6 +64,7 @@
     "text-h3": "小節標題（H3）。",
     "text-body": "內文與輸入框字級。",
     "text-caption": "按鈕、表格、說明文字字級。",
+    "text-meta": "次要說明與頁碼的 13px 字級（分頁資訊、空狀態、Sheet 說明、表單欄位 Label）。",
     "text-label": "標籤、徽章、表頭等最小字級。",
     "leading-tight": "展示字級的行高。",
     "leading-snug": "H1 的行高。",

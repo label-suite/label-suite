@@ -32,7 +32,7 @@
 
 ## token
 
-`--color-text-soft`、`--color-primary-strong`、`--color-ink-muted`。字級 13px／11px 與 `margin-bottom: 12px` 是字面值。
+`--color-text-soft`、`--color-primary-strong`、`--color-ink-muted`。字級 13px／11px 與 `margin-bottom: 12px` 是字面值；13px 在 tokens.css 有同值的 `--text-meta`，prototype 該處仍是字面值，前端尚未實作。
 
 ## 鍵盤與焦點
 
