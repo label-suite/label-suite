@@ -6,11 +6,19 @@
  * URL; every change replaces the history entry, as the prototype's
  * `syncUrlToListState` does. This parameter set is the workspace tab's view
  * state (07-02).
+ *
+ * The search box's text is the current keyword (#952): it is held here, so
+ * every other change (role, status, page size, page, clearing the filters)
+ * writes the text the box shows, even while that text still waits for its
+ * pause; the URL's `q` is the result of applying it, never its source.
  */
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { ManagedUserDataRole, ManagedUserDataStatus } from "@/api/generated/label-suite.schemas";
+
+/** How long typed text waits after the last keystroke before it is applied. */
+export const SEARCH_DELAY_MS = 300;
 
 /** The page sizes the select offers; the first is the default. */
 export const PAGE_SIZES = [20, 50, 100] as const;
@@ -83,44 +91,76 @@ export interface UserListParamsControl {
   page: number;
   /** A keyword, a role or a status filter is set. */
   hasFilters: boolean;
-  /** Sets the keyword (trimmed) and goes back to the first page. */
-  setQuery: (q: string) => void;
-  /** Sets the role filter and goes back to the first page. */
+  /** The search box's text as typed; trimmed, it is the current keyword. */
+  text: string;
+  /** Takes what the box shows; applied, trimmed and from the first page, after {@link SEARCH_DELAY_MS}. */
+  setText: (text: string) => void;
+  /** Sets the role filter, with the box's text as the keyword, and goes back to the first page. */
   setRole: (role: ManagedUserDataRole | null) => void;
-  /** Sets the status filter and goes back to the first page. */
+  /** Sets the status filter, with the box's text as the keyword, and goes back to the first page. */
   setStatus: (status: ManagedUserDataStatus | null) => void;
-  /** Sets the page size and goes back to the first page. */
+  /** Sets the page size, with the box's text as the keyword, and goes back to the first page. */
   setLimit: (limit: PageSize) => void;
-  /** Goes to `page`, 1-based. */
+  /** Goes to `page`, 1-based, with the box's text as the keyword. */
   setPage: (page: number) => void;
   /** Clears the keyword and both filters and goes back to the first page; keeps the page size. */
   clearFilters: () => void;
 }
 
-/** Reads and writes the account list's parameters in the URL. */
+/**
+ * Reads and writes the account list's parameters in the URL, and holds the
+ * search box's text that the keyword is applied from.
+ */
 export function useUserListParams(): UserListParamsControl {
   const [search, setSearch] = useSearchParams();
   const params = useMemo(() => readUserListParams(search), [search]);
+  const [text, setText] = useState(params.q);
+  const [seenQuery, setSeenQuery] = useState(params.q);
+  const keyword = text.trim();
 
+  // A keyword changed from outside (going back) replaces the box's text. Only
+  // a real change of the URL's `q` since the last render counts, so the
+  // hook's own writes, which carry the box's text, never send it back
+  // (React's "adjust state on a prop change" pattern, without an effect).
+  if (params.q !== seenQuery) {
+    setSeenQuery(params.q);
+    if (params.q !== keyword) setText(params.q);
+  }
+
+  /** Writes one change, with the box's text as the keyword unless the change sets one. */
   const update = useCallback(
     (change: Partial<UserListParams>) => {
-      setSearch((previous) => writeUserListParams({ ...readUserListParams(previous), ...change }), {
-        replace: true,
-      });
+      setSearch(
+        (previous) =>
+          writeUserListParams({ ...readUserListParams(previous), q: keyword, ...change }),
+        { replace: true },
+      );
     },
-    [setSearch],
+    [setSearch, keyword],
   );
+
+  // Not a dependency of the pause below: a new `update` after any write must
+  // not restart a pause that is already running.
+  const applyKeyword = useEffectEvent((applied: string) => {
+    update({ q: applied, offset: 0 });
+  });
+
+  useEffect(() => {
+    if (keyword === params.q) return;
+    const timer = window.setTimeout(() => {
+      applyKeyword(keyword);
+    }, SEARCH_DELAY_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [keyword, params.q]);
 
   return {
     params,
     page: Math.floor(params.offset / params.limit) + 1,
     hasFilters: params.q !== "" || params.role !== null || params.status !== null,
-    setQuery: useCallback(
-      (q) => {
-        update({ q: q.trim(), offset: 0 });
-      },
-      [update],
-    ),
+    text,
+    setText,
     setRole: useCallback(
       (role) => {
         update({ role, offset: 0 });
@@ -146,6 +186,7 @@ export function useUserListParams(): UserListParamsControl {
       [update, params.limit],
     ),
     clearFilters: useCallback(() => {
+      setText("");
       update({ q: "", role: null, status: null, offset: 0 });
     }, [update]),
   };

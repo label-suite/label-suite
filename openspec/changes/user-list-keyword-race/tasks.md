@@ -13,7 +13,8 @@
   - (f) 待套用期間輸入新關鍵字後切換篩選：輸入「new」，在計時器前把狀態切到「停用」；斷言網址同時有 `q=new` 與 `status=disabled`，`listQueries` 剛好增加 1 筆，推進計時器後仍只增加 1 筆。
   - (g) 外部改變關鍵字時搜尋框跟著網址：MemoryRouter 起始於 `?q=old`，輸入新文字後導航到 `?q=other`；斷言搜尋框顯示 `other`，計時器到期時網址沒有被寫回「new」。
     [@frontend-developer]
-- [ ] 1.2 若紅燈原因落在 hook 層，另在 `frontend/src/features/admin/user-management/use-user-list-params.test.tsx` 補最小層測試（提供待套用文字時 `setStatus` 等取該文字為 `q`），並含一個 `setPage` 的測試（帶待套用文字換頁，以及 `onCreated` 後 `setPage(1)` 仍取該文字）。[@frontend-developer]
+- [x] 1.2 若紅燈原因落在 hook 層，另在 `frontend/src/features/admin/user-management/use-user-list-params.test.tsx` 補最小層測試（提供待套用文字時 `setStatus` 等取該文字為 `q`），並含一個 `setPage` 的測試（帶待套用文字換頁，以及 `onCreated` 後 `setPage(1)` 仍取該文字）。[@frontend-developer]
+      紀錄：紅燈落在 hook 層（1.3 的 (a)–(d)、(f)），所以補了 hook 層測試：狀態、角色、每頁筆數、換頁、`setPage(1)`、清除篩選各一，外加改寫既有的「drops the offset」案例。這些測試用的是修正後的介面（`text`／`setText`），修正前跑的結果是 8 個案例都 `TypeError: view.result.current.setText is not a function`；因 pre-commit 會跑 `tsc -b`，它們與修正放在同一個 commit。
 - [x] 1.3 在修正前執行 `pnpm --filter frontend test`，確認 1.1 的五個案例因「舊關鍵字被寫回或搜尋框被改回」而失敗，且既有 S10–S15、S82–S84 測試仍通過；把每個案例的實際紅燈原因（斷言訊息）記在本檔 1.3 下方，紅燈原因若不是預期的交錯而是測試寫錯，先改測試再重跑。[@frontend-developer]
 
   紅燈紀錄（2026-12-07，修正前 `pnpm --filter frontend test`：6 failed／2333 passed，失敗的只有本次新增的案例，既有 S10–S15、S82–S84 全綠）：
@@ -30,8 +31,16 @@
 
 ## 2. 修正根因
 
-- [ ] 2.1 依 1.3 的紅燈原因，修 `frontend/src/features/admin/user-management/use-user-list-params.ts` 與／或 `frontend/src/features/admin/user-management/user-list-toolbar.tsx`（design 決定 1–4，不必全採）；同步更新 `frontend/src/features/admin/user-management/user-list-pagination.tsx`、`frontend/src/features/admin/user-management/user-management-view.tsx` 的呼叫，`goToFirstPage`（`onCreated` 呼叫 `setPage(1)`，`user-management-view.tsx:63-70`）與 `use-user-list.ts` 的 `onPageChange: setPage`（含退回最後一頁）也要帶搜尋框文字，以及簽章變動波及的既有測試（`user-list.test.tsx`、`use-user-list-params.test.tsx`、`user-delete.test.tsx`、`user-writes.test.tsx`、`render-user-management.test-helper.tsx` 視實際影響）。不改文案、i18n、樣式、`frontend/src/components/`。1.1 的五個案例轉綠。[@frontend-developer]
-- [ ] 2.2 在本檔 2.2 下方記錄：實際修了哪一層（hook、搜尋框或兩者）、為什麼（對應 1.3 的紅燈原因）、哪些假說未成立（system-design §缺陷成因假說）；並說明 system-design 的 classDiagram 是否需要更新：需要就在這裡寫一則註記列出差異（由主 session 交 `sd` 更新，不自行改 system-design.md），不需要就寫「維持不變」。[@frontend-developer]
+- [x] 2.1 依 1.3 的紅燈原因，修 `frontend/src/features/admin/user-management/use-user-list-params.ts` 與／或 `frontend/src/features/admin/user-management/user-list-toolbar.tsx`（design 決定 1–4，不必全採）；同步更新 `frontend/src/features/admin/user-management/user-list-pagination.tsx`、`frontend/src/features/admin/user-management/user-management-view.tsx` 的呼叫，`goToFirstPage`（`onCreated` 呼叫 `setPage(1)`，`user-management-view.tsx:63-70`）與 `use-user-list.ts` 的 `onPageChange: setPage`（含退回最後一頁）也要帶搜尋框文字，以及簽章變動波及的既有測試（`user-list.test.tsx`、`use-user-list-params.test.tsx`、`user-delete.test.tsx`、`user-writes.test.tsx`、`render-user-management.test-helper.tsx` 視實際影響）。不改文案、i18n、樣式、`frontend/src/components/`。1.1 的五個案例轉綠。[@frontend-developer]
+- [x] 2.2 在本檔 2.2 下方記錄：實際修了哪一層（hook、搜尋框或兩者）、為什麼（對應 1.3 的紅燈原因）、哪些假說未成立（system-design §缺陷成因假說）；並說明 system-design 的 classDiagram 是否需要更新：需要就在這裡寫一則註記列出差異（由主 session 交 `sd` 更新，不自行改 system-design.md），不需要就寫「維持不變」。[@frontend-developer]
+      紀錄：
+  - **修在哪一層**：兩者都動，根因在 hook。`use-user-list-params.ts` 改為持有搜尋框文字（`text`／`setText`）與 300 ms 延遲；共用的 `update` 寫網址時以搜尋框當下文字（修剪後）為 `q`，除非該次變更自己指定 `q`；延遲用 `useEffectEvent` 呼叫最新的 `update`，不因 setter 換身分而重置；延遲在「關鍵字已等於網址 `q`」時自動作廢，所以篩選、換頁寫入後到點不再多送一次查詢；`clearFilters` 一併清空文字。`user-list-toolbar.tsx` 改為只顯示 `text`、回報 `onTextChange`，不再持有 `text`／`applied` 與計時器。`user-management-view.tsx` 改傳 `text`／`setText`。`goToFirstPage`（`onCreated`）與 `use-user-list.ts` 的 `onPageChange` 都呼叫 hook 的 `setPage`，因此不改呼叫端就帶著搜尋框文字；`user-list-pagination.tsx` 不必改。`SEARCH_DELAY_MS` 從搜尋框搬到 hook。
+  - **為什麼**：1.3 的 (a)–(d)、(f) 都是 `update` 從網址讀 `q` 再整串寫回（假說 1，寫入來源錯位）；換頁元件不在搜尋框內，只有把文字放在 hook 才能讓所有寫入共用同一份「目前的關鍵字」。(e) 則是搜尋框以「網址 `q` ≠ 已套用」判斷外部改變，清除篩選寫入的空 `q` 恰等於已套用值而被忽略；改成文字由 hook 持有、`clearFilters` 直接清空，外部改變只看網址 `q` 相對上一次渲染是否真的變了（決定 3），(g) 的上一頁仍會覆蓋文字。
+  - **未成立的假說**：假說 2（鏡像比對把搜尋框改回舊值）在 jsdom 沒有重現，修正前的探測顯示到點後搜尋框仍為空；但新的寫法已不再依賴該比對，瀏覽器中若有此時序也一併消失，由還原後的 e2e 旅程守住。放大因素（setter 換身分使計時器重置）在測試中沒有造成可觀察的錯誤，仍以 `useEffectEvent` 依決定 4 處理。
+  - **system-design classDiagram 需要更新**（交主 session 給 `sd`，本角色未改 system-design.md）：
+    - `UserListToolbar`：移除 `q : string`、`text : string`、`applied : string`、`onQueryChange(q)`；改為 `text : string`（由 props 傳入）與 `onTextChange(text)`；保留 `onRoleChange(role)`、`onStatusChange(status)`。
+    - `useUserListParams`：新增 `text : string`、`setText(text)`，以及持有 300 ms 延遲（`SEARCH_DELAY_MS`）；移除 `setQuery(q)`；`setRole`、`setStatus`、`setLimit`、`setPage` 寫入時以 `text` 修剪後為 `q`；`clearFilters()` 一併清空 `text`。
+    - 關係不變（`UserManagementView` 仍連到三者，`useUserListParams` 讀寫網址）；時序圖中「搜尋框 (text, applied)」改為「useUserListParams (text)」，計時器由 hook 持有。
 
 ## 3. 還原 e2e 繞過寫法
 

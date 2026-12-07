@@ -6,9 +6,13 @@
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter, useLocation, useNavigationType } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { readUserListParams, useUserListParams } from "./use-user-list-params";
+import { readUserListParams, SEARCH_DELAY_MS, useUserListParams } from "./use-user-list-params";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("readUserListParams", () => {
   it("uses the defaults for an empty query", () => {
@@ -89,11 +93,31 @@ describe("useUserListParams", () => {
     expect(view.location()).toBe("/admin/user-management?status=inactive&limit=50");
   });
 
-  it("drops the offset when the keyword or a filter changes", () => {
+  it("[06-01-S10] applies the typed text, trimmed, after the pause and from the first page", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const view = renderAt("/admin/user-management?offset=20");
 
     act(() => {
-      view.result.current.setQuery("Mei");
+      view.result.current.setText(" Mei ");
+    });
+    expect(view.location()).toBe("/admin/user-management?offset=20");
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS);
+    });
+
+    expect(view.location()).toBe("/admin/user-management?q=Mei");
+    expect(view.result.current.text).toBe(" Mei ");
+  });
+
+  it("drops the offset when the keyword or a filter changes", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const view = renderAt("/admin/user-management?offset=20");
+
+    act(() => {
+      view.result.current.setText("Mei");
+    });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS);
     });
     expect(view.location()).toBe("/admin/user-management?q=Mei");
 
@@ -127,5 +151,95 @@ describe("useUserListParams", () => {
 
     expect(view.location()).toBe("/admin/user-management?role=super_admin");
     expect(view.navigation()).toBe("REPLACE");
+  });
+});
+
+describe("useUserListParams while typed text waits for the pause (issue #952)", () => {
+  /** Renders at `url` with the pause held, and types `text` without letting it run out. */
+  function typedAt(url: string, text: string) {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const view = renderAt(url);
+    act(() => {
+      view.result.current.setText(text);
+    });
+    return view;
+  }
+
+  /** Lets the pause run out. */
+  function passThePause() {
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS);
+    });
+  }
+
+  it("[06-01-S13] takes the cleared box as no keyword when the status changes", () => {
+    const view = typedAt("/admin/user-management?q=old&offset=20", "");
+
+    act(() => {
+      view.result.current.setStatus("deleted");
+    });
+
+    expect(view.location()).toBe("/admin/user-management?status=deleted");
+    passThePause();
+    expect(view.location()).toBe("/admin/user-management?status=deleted");
+    expect(view.result.current.text).toBe("");
+  });
+
+  it("[06-01-S12] takes the waiting text as the keyword when the role changes", () => {
+    const view = typedAt("/admin/user-management?q=old", " new ");
+
+    act(() => {
+      view.result.current.setRole("super_admin");
+    });
+
+    expect(view.location()).toBe("/admin/user-management?q=new&role=super_admin");
+    passThePause();
+    expect(view.location()).toBe("/admin/user-management?q=new&role=super_admin");
+    expect(view.result.current.text).toBe(" new ");
+  });
+
+  it("[06-01-S15] takes the waiting text as the keyword when the page size changes", () => {
+    const view = typedAt("/admin/user-management?q=old&offset=20", "");
+
+    act(() => {
+      view.result.current.setLimit(50);
+    });
+
+    expect(view.location()).toBe("/admin/user-management?limit=50");
+  });
+
+  it("[06-01-S14] takes the waiting text as the keyword when the page changes", () => {
+    const view = typedAt("/admin/user-management?q=old", "new");
+
+    act(() => {
+      view.result.current.setPage(2);
+    });
+
+    expect(view.location()).toBe("/admin/user-management?q=new&offset=20");
+    passThePause();
+    expect(view.location()).toBe("/admin/user-management?q=new&offset=20");
+  });
+
+  it("[06-01-S14] keeps the waiting text when a new account sends the list back to page 1", () => {
+    const view = typedAt("/admin/user-management?q=old&offset=20", "new");
+
+    act(() => {
+      view.result.current.setPage(1);
+    });
+
+    expect(view.location()).toBe("/admin/user-management?q=new");
+  });
+
+  it("[06-01-S11] drops the waiting text with the filters, so the pause writes nothing back", () => {
+    const view = typedAt("/admin/user-management?role=user&limit=50&offset=50", "new");
+
+    act(() => {
+      view.result.current.clearFilters();
+    });
+
+    expect(view.location()).toBe("/admin/user-management?limit=50");
+    expect(view.result.current.text).toBe("");
+    passThePause();
+    expect(view.location()).toBe("/admin/user-management?limit=50");
   });
 });

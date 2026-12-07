@@ -29,7 +29,7 @@ import {
 } from "@/test/user-fixtures";
 
 import { renderUserManagement } from "./render-user-management.test-helper";
-import { SEARCH_DELAY_MS } from "./user-list-toolbar";
+import { SEARCH_DELAY_MS } from "./use-user-list-params";
 
 /** Every listUsers request's query string, in order. */
 let listQueries: URLSearchParams[] = [];
