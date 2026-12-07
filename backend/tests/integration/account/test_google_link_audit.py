@@ -21,11 +21,13 @@ from pydantic import SecretStr
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.core.audit import AuditRecorder
 from app.core.auth import Principal
 from app.core.passwords import PasswordHasher
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import User
 from app.modules.account.repository import UserRepository
+from app.modules.account.repository.account_changes import ACCOUNT_CHANGE_ACTIONS
 from app.modules.account.service import (
     AccountUpdateConflictError,
     GoogleFlowBinding,
@@ -36,20 +38,30 @@ from app.modules.account.service import (
     SessionService,
     SourceInfo,
 )
+from app.modules.account.service.google_audit import google_link_entry
 from tests.conftest import TEST_AUTH_SECRET, make_test_settings
 from tests.factories.accounts import PLAIN, add_user, reload_user
 from tests.support.browser import Browser
 from tests.support.clock import fake_utc_now
-from tests.support.google_link import emails_of, finish_link, google_records, link
+from tests.support.google_link import (
+    emails_of,
+    finish_change,
+    finish_link,
+    google_records,
+    link,
+    start_change,
+)
 from tests.support.google_oidc import CLIENT_ID, REDIRECT_URI, FakeGoogle
 from tests.support.lockout import FakeLoginFailureStore
-from tests.support.profile import assert_error, signed_in
+from tests.support.profile import PROFILE_KEYS, assert_error, signed_in
+from tests.support.users import admin, user_path
 
 pytestmark = pytest.mark.integration
 
 EMAIL = "user@example.com"
 KEYS = TokenKeys.derive(SecretStr(TEST_AUTH_SECRET))
 T0 = datetime(2026, 12, 7, 6, 32, 41, tzinfo=UTC)
+CHANGE_URL = "/api/v1/current-password"
 
 
 async def _google_sign_in(browser: Browser, google: FakeGoogle) -> httpx.Response:
@@ -210,3 +222,93 @@ async def test_01_05_s20_after_a_first_link_only_google_signs_in(
     assert response.status_code == 201
     profile = (await with_google.request("GET", "/api/v1/current-profile")).json()["data"]
     assert profile["hasPassword"] is False
+
+
+# --- where the records never appear ------------------------------------------------------
+
+
+async def _linked_then_changed(
+    client: httpx.AsyncClient, db: AsyncSession, google: FakeGoogle
+) -> tuple[Browser, User]:
+    """Link ``first@gmail.com`` from the profile, set a password, change to ``second@...``.
+
+    Returns the device signed in with the new Google account after the change, and the
+    account.
+    """
+    browser, user = await signed_in(client, db)
+    _, state = await link(browser, google)
+    google.subject, google.email = "google-sub-first", "first@gmail.com"
+    assert (await finish_link(browser, state)).status_code == 204
+    with_first = Browser(client)
+    assert (await _google_sign_in(with_first, google)).status_code == 201
+    body = {"newPassword": "NewPass456"}
+    first_password = await with_first.request("PUT", CHANGE_URL, json=body, csrf=True)
+    assert first_password.status_code == 204
+    started = await start_change(with_first, {"currentPassword": "NewPass456"})
+    change_state = google.remember(started.json()["data"]["authorizationUrl"])["state"]
+    google.subject, google.email = "google-sub-second", "second@gmail.com"
+    assert (await finish_change(with_first, change_state)).status_code == 204
+    with_second = Browser(client)
+    assert (await _google_sign_in(with_second, google)).status_code == 201
+    return with_second, user
+
+
+async def test_01_04_s168_user_management_never_lists_a_link_or_a_change(
+    google_client: httpx.AsyncClient, audit_db: AsyncSession, google: FakeGoogle
+) -> None:
+    """[01-04-S168] The change history holds neither action nor either Google Email."""
+    _, user = await _linked_then_changed(google_client, audit_db, google)
+    assert [r.action for r in await google_records(audit_db, user.id)] == [
+        "user.google_linked",
+        "user.google_changed",
+    ]
+    admin_browser, _ = await admin(google_client, audit_db)
+
+    response = await admin_browser.request("GET", user_path(user.id, "/account-changes"))
+
+    assert response.status_code == 200
+    assert all("google" not in item["action"] for item in response.json()["data"]["items"])
+    for hidden in ("google_linked", "google_changed", "first@gmail.com", "second@gmail.com"):
+        assert hidden not in response.text
+    assert len(ACCOUNT_CHANGE_ACTIONS) == 7
+    assert not set(ACCOUNT_CHANGE_ACTIONS) & {"user.google_linked", "user.google_changed"}
+
+
+async def test_01_04_s169_the_profile_never_shows_an_earlier_google_email(
+    google_client: httpx.AsyncClient, audit_db: AsyncSession, google: FakeGoogle
+) -> None:
+    """[01-04-S169] Nine profile keys; the current Google Email only, never the earlier."""
+    browser, _ = await _linked_then_changed(google_client, audit_db, google)
+
+    response = await browser.request("GET", "/api/v1/current-profile")
+
+    data = response.json()["data"]
+    assert set(data) == PROFILE_KEYS
+    assert data["googleEmail"] == "second@gmail.com"
+    assert "first@gmail.com" not in response.text
+    assert "google_linked" not in response.text and "google_changed" not in response.text
+
+
+async def test_deleting_an_account_clears_the_emails_of_its_link_and_change_records(
+    google_client: httpx.AsyncClient, audit_db: AsyncSession, google: FakeGoogle
+) -> None:
+    """Spec「帳號刪除時連結與更換紀錄的 Email 一併清除」; other records stay as they were."""
+    other = await add_user(audit_db, email="other@example.com")
+    other_entry = google_link_entry("user.google_linked", other.id, "user", None, "other@gmail.com")
+    AuditRecorder(clock=lambda: T0).record(audit_db, other_entry)
+    await audit_db.commit()
+    _, user = await _linked_then_changed(google_client, audit_db, google)
+    admin_browser, _ = await admin(google_client, audit_db)
+    status = {"status": "inactive"}
+    path = user_path(user.id, "/account-status")
+    assert (await admin_browser.request("PUT", path, json=status, csrf=True)).status_code == 200
+
+    response = await admin_browser.request("DELETE", user_path(user.id), csrf=True)
+
+    assert response.status_code == 204
+    records = await google_records(audit_db, user.id)
+    assert [r.action for r in records] == ["user.google_linked", "user.google_changed"]
+    assert all(r.pii_values is None for r in records)
+    assert all(emails_of(r) == (None, None) for r in records)
+    (kept,) = await google_records(audit_db, other.id)
+    assert emails_of(kept) == (None, "other@gmail.com")
