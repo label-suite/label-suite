@@ -620,6 +620,11 @@
       "note": "Several layers carry this ID; e2e owns it because the other account staying signed in in the same browser needs a real browser context."
     },
     {
+      "id": "01-04-S138",
+      "owner": "integration",
+      "note": "Frontend component and E2E tests carry this ID; integration owns it because the hint under the Email with no change button and no focusable hint is checked in the Google section component test; the E2E journey confirms the same screen in a real browser."
+    },
+    {
       "id": "01-04-S142",
       "owner": "integration",
       "note": "Backend integration and frontend tests carry this ID; integration owns it because the API refusing the wrong current password without starting a flow is verified against the real route, the component test only shows the sentence under the field."
@@ -643,6 +648,11 @@
       "id": "01-04-S154",
       "owner": "integration",
       "note": "Backend integration and frontend tests carry this ID; integration owns it because keeping the link, the session, no mail and no audit record when the same Google account is chosen is verified in the API integration test; the frontend tests cover the callback flag and the info banner."
+    },
+    {
+      "id": "01-04-S156",
+      "owner": "integration",
+      "note": "Frontend component and E2E tests carry this ID; integration owns it because sending no completion request and returning with the failed flag after a cancel on Google is checked in the callback component test; the E2E journey confirms the banner in a real browser."
     },
     {
       "id": "01-04-S157",
