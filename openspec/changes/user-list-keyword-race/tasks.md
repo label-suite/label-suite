@@ -49,6 +49,7 @@
 
 ## 4. 驗證
 
-- [ ] 4.1 在 worktree 依序執行並全數通過：`pnpm --filter frontend lint`、`pnpm --filter frontend typecheck`、`pnpm --filter frontend test`、`pnpm --filter frontend build`；不列本機 `notecraftapp build`。[@frontend-developer]
-- [ ] 4.2 執行 e2e 旅程 `e2e/admin/account-deletion.spec.ts`（`[06-01-S64]`）並通過，輸出貼進 `acceptance.md` 的證據由 acceptance-verifier 收。[@frontend-developer]
-- [ ] 4.3 執行 `pnpm check:scenarios --page 06-01` 通過，且 06-01 沒有新增 UNMATCHED、UNKNOWN_ID、MALFORMED；新測試可沿用既有編號（例如 `[06-01-S13]`、`[06-01-S15]`），不得自創編號；`pnpm exec openspec validate user-list-keyword-race --strict` 通過。[@frontend-developer]
+- [x] 4.1 在 worktree 依序執行並全數通過：`pnpm --filter frontend lint`、`pnpm --filter frontend typecheck`、`pnpm --filter frontend test`、`pnpm --filter frontend build`；不列本機 `notecraftapp build`。[@frontend-developer]
+- [x] 4.2 執行 e2e 旅程 `e2e/admin/account-deletion.spec.ts`（`[06-01-S64]`）並通過，輸出貼進 `acceptance.md` 的證據由 acceptance-verifier 收。[@frontend-developer]
+- [x] 4.3 執行 `pnpm check:scenarios --page 06-01` 通過，且 06-01 沒有新增 UNMATCHED、UNKNOWN_ID、MALFORMED；新測試可沿用既有編號（例如 `[06-01-S13]`、`[06-01-S15]`），不得自創編號；`pnpm exec openspec validate user-list-keyword-race --strict` 通過。[@frontend-developer]
+      紀錄（2026-12-07）：lint、typecheck、build 結束碼皆 0；`pnpm --filter frontend test` 141 個檔案、2346 個測試全過；e2e `admin/`（含 `account-deletion.spec.ts`、`account-deletion-acceptance.spec.ts`、`user-management.spec.ts`）以 `E2E_BASE_URL=http://localhost:5183 E2E_API_URL=http://localhost:8010` 跑 33 passed，`--repeat-each=3` 跑 97 passed；`check:scenarios --page 06-01`：90 scenarios、covered 88、exempt 2、unmatched 0、undetermined 0、0 finding；`openspec validate --strict`：valid。
