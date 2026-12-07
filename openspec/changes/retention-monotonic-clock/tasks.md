@@ -6,7 +6,7 @@
 
 ## 1. 帳號保留期清除改用單調計時
 
-- [ ] 1.1 `AccountRetentionService` 建構子新增 `timer: MonotonicClock = time.monotonic`；各 `purge_*` 以 `clock()` 算截止日期、以 `timer()` 記預算起點，`_in_batches(started: float, …)` 以 `timer() - started >= time_budget.total_seconds()` 判斷停止。程式：`backend/app/modules/account/service/retention.py`；測試：`backend/tests/integration/account/test_account_retention.py`（既有 SteppingClock 預算測試改用 `backend/tests/support/retention.py` 的 `SteppingTimer`；新增「牆上時間往前跳不縮短預算」「牆上時間往回跳不延長預算」「截止日期仍以牆上時鐘決定」）[@backend-developer]
+- [x] 1.1 `AccountRetentionService` 建構子新增 `timer: MonotonicClock = time.monotonic`；各 `purge_*` 以 `clock()` 算截止日期、以 `timer()` 記預算起點，`_in_batches(started: float, …)` 以 `timer() - started >= time_budget.total_seconds()` 判斷停止。程式：`backend/app/modules/account/service/retention.py`；測試：`backend/tests/integration/account/test_account_retention.py`（既有 SteppingClock 預算測試改用 `backend/tests/support/retention.py` 的 `SteppingTimer`；新增「牆上時間往前跳不縮短預算」「牆上時間往回跳不延長預算」「截止日期仍以牆上時鐘決定」）[@backend-developer]
 
 ## 2. 頭像回收、孤兒掃描與共享 deadline 改用單調計時（三個檔案互相依賴，合為一個 task：只改 service 而 `tasks.py` 仍傳 `datetime` 時，mypy 與執行期都會失敗）
 

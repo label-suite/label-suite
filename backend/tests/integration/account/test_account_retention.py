@@ -24,7 +24,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.celery_app import LabelSuiteCelery, create_celery_app, database_of, worker_session
-from app.core.clock import Clock
+from app.core.clock import Clock, MonotonicClock
 from app.core.config import WorkerSettings
 from app.modules.account.models import AccountRefreshToken, AccountSession, User
 from app.modules.account.service.retention import (
@@ -36,7 +36,12 @@ from app.modules.account.service.retention import (
 from tests.conftest import make_test_database_settings
 from tests.factories.accounts import add_user
 from tests.support.browser import Browser
-from tests.support.retention import FailingReferences, ReferencedSessions, SteppingClock
+from tests.support.retention import (
+    FailingReferences,
+    ReferencedSessions,
+    SteppingClock,
+    SteppingTimer,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -77,11 +82,14 @@ def _purge(
     app: LabelSuiteCelery,
     *,
     clock: Clock = lambda: NOW,
+    timer: MonotonicClock = lambda: 0.0,
     policy: RetentionPolicy | None = None,
     references: SessionReferenceChecker | None = None,
 ) -> RetentionOutcome:
     with worker_session(app) as db:
-        service = AccountRetentionService(db, policy=policy, references=references, clock=clock)
+        service = AccountRetentionService(
+            db, policy=policy, references=references, clock=clock, timer=timer
+        )
         return service.purge_login_sessions()
 
 
@@ -347,16 +355,67 @@ async def test_a_run_out_of_time_keeps_its_committed_batches(
     ids = [await _session(account_db, user, ended=_months_ago(14)) for _ in range(5)]
     policy = RetentionPolicy(batch_size=2, time_budget=timedelta(minutes=4))
 
-    first = _purge(worker, policy=policy, clock=SteppingClock(NOW, timedelta(minutes=2)))
+    first = _purge(worker, policy=policy, timer=SteppingTimer(120.0))
 
     remaining = [i for i in ids if await _row(account_db, i) is not None]
     assert first == RetentionOutcome(removed=4, scrubbed=0, batches=2, complete=False)
     assert len(remaining) == 1
 
-    second = _purge(worker, policy=policy, clock=SteppingClock(NOW, timedelta(minutes=2)))
+    second = _purge(worker, policy=policy, timer=SteppingTimer(120.0))
 
     assert second.complete is True
     assert [i for i in ids if await _row(account_db, i) is not None] == []
+
+
+async def test_a_wall_clock_jump_forward_does_not_shorten_the_budget(
+    worker: LabelSuiteCelery, account_db: AsyncSession
+) -> None:
+    user = await add_user(account_db)
+    ids = [await _session(account_db, user, ended=_months_ago(14)) for _ in range(6)]
+    policy = RetentionPolicy(batch_size=2, time_budget=timedelta(minutes=4))
+    wall = SteppingClock(NOW, timedelta(days=1))
+
+    first = _purge(worker, policy=policy, clock=wall, timer=SteppingTimer(120.0))
+
+    assert first == RetentionOutcome(removed=4, scrubbed=0, batches=2, complete=False)
+    assert len([i for i in ids if await _row(account_db, i) is not None]) == 2
+
+    second = _purge(worker, policy=policy, timer=SteppingTimer(120.0))
+
+    assert second.complete is True
+    assert [i for i in ids if await _row(account_db, i) is not None] == []
+
+
+async def test_a_wall_clock_jump_back_does_not_extend_the_budget(
+    worker: LabelSuiteCelery, account_db: AsyncSession
+) -> None:
+    user = await add_user(account_db)
+    ids = [await _session(account_db, user, ended=_months_ago(14)) for _ in range(6)]
+    policy = RetentionPolicy(batch_size=2, time_budget=timedelta(minutes=4))
+    wall = SteppingClock(NOW, timedelta(days=-1))
+
+    outcome = _purge(worker, policy=policy, clock=wall, timer=SteppingTimer(120.0))
+
+    assert outcome == RetentionOutcome(removed=4, scrubbed=0, batches=2, complete=False)
+    assert len([i for i in ids if await _row(account_db, i) is not None]) == 2
+
+
+async def test_the_cutoff_still_follows_the_wall_clock(
+    worker: LabelSuiteCelery, account_db: AsyncSession
+) -> None:
+    user = await add_user(account_db)
+    session_id = await _session(account_db, user, ended=_months_ago(13, days=1))
+    before = await _row(account_db, session_id)
+
+    early = _purge(worker, clock=lambda: NOW - timedelta(days=2), timer=SteppingTimer(1e6))
+
+    assert early == RetentionOutcome(removed=0, scrubbed=0, batches=0, complete=True)
+    assert await _row(account_db, session_id) == before
+
+    now = _purge(worker, clock=lambda: NOW, timer=SteppingTimer(1e6))
+
+    assert now == RetentionOutcome(removed=1, scrubbed=0, batches=1, complete=False)
+    assert await _row(account_db, session_id) is None
 
 
 async def test_a_failing_batch_keeps_the_batches_before_it(
