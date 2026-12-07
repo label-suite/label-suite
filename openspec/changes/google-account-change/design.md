@@ -13,6 +13,7 @@
 - Google 回程頁的邏輯在 `frontend/src/features/auth/google-callback-handler.tsx`，`frontend/src/pages/google-callback/google-callback-page.tsx` 只是把它掛上路由（`frontend-routes.mdx` §頁面元件表 `GoogleCallbackPage` 列）。
 - 前端型別由 `backend/openapi.json` 經 Orval 生成（api-agent-rules A5）；本 change 只新增端點、不改既有形狀，生成的新函式沒有呼叫端時前端仍能 build。
 - 測試不得連本機 `5432` 的 PostgreSQL 與 `6379` 的 Redis（沿用 account-deletion design D12）。
+- 文件站不在本機建置：`openspec/config.yaml` 的 apply guidance 寫了動到 `docs/` 時跑 `pnpm exec notecraftapp build docs --rebuild`，但從 worktree 建置會污染主倉庫共用的建置快取，worktree 刪掉之後主倉庫的建置就一直失敗；本 change 一律在 worktree 內工作，所以文件改動以 `pnpm check:specs` 驗本機，建置以 CI 的 `docs-site` job 為閘門（clarification §交給後續產出 最後一條）。
 
 ## Goals / Non-Goals
 
@@ -82,16 +83,18 @@ clarification §決議 已覆核 D2–D4，其餘照 sd 提案採用，本文不
 | Scenario                                                                                       | 後端整合（`backend/tests/integration/account/`） | 後端單元 | 前端（Vitest） | E2E（`e2e/account/google-change.spec.ts`） | ledger `owner`                 |
 | :--------------------------------------------------------------------------------------------- | :----------------------------------------------- | :------- | :------------- | :----------------------------------------- | :----------------------------- |
 | 01-04-S64                                                                                      | 是（既有 `test_profile.py`）                     | —        | 是（改寫）     | —                                          | `integration`（既有，改 note） |
-| 01-04-S136、S137、S139、S141、S144、S155、S159、S161、S162、S167、S172、S173                   | —                                                | —        | 是             | —                                          | 不需要                         |
+| 01-04-S136、S137、S139、S141、S144、S155、S159、S160、S161、S162、S167、S172、S173             | —                                                | —        | 是             | —                                          | 不需要                         |
 | 01-04-S138                                                                                     | —                                                | —        | 是             | 是（沒有密碼的提示）                       | `integration`                  |
 | 01-04-S140、S145、S146、S148、S149、S150、S152、S153、S163、S164、S165、S166、S168、S170、S171 | 是                                               | —        | —              | —                                          | 不需要                         |
-| 01-04-S142、S143、S157、S158、S160、S169                                                       | API 半段                                         | —        | 畫面半段       | —                                          | `integration`                  |
+| 01-04-S142、S143、S157、S158、S169                                                             | API 半段                                         | —        | 畫面半段       | —                                          | `integration`                  |
 | 01-04-S147                                                                                     | API 半段                                         | —        | 回程頁半段     | 是（更換成功）                             | `integration`                  |
 | 01-04-S151                                                                                     | 排進佇列的信                                     | 組信內容 | —              | —                                          | `integration`                  |
 | 01-04-S154                                                                                     | API 半段                                         | —        | 回程與橫幅半段 | 是（選到同一個）                           | `integration`                  |
 | 01-04-S156                                                                                     | —                                                | —        | 是             | 是（失敗）                                 | `integration`                  |
 | 01-05-S20、01-05-S57、01-01-S54、01-01-S55、01-01-S56                                          | 是                                               | —        | —              | —                                          | 不需要                         |
 | 01-01-S26                                                                                      | 是（既有，加「還沒連結」前提的斷言）             | —        | —              | 是（既有）                                 | `integration`（既有，改 note） |
+
+`01-04-S160` 的 When 是在 Google 那一側取消，回程頁不送任何請求，所以只由前端回程測試驗證；完成請求回 `400` 時登入狀態不變另立 spec「完成更換被拒時登入狀態不變」，由後端整合測試驗證，不帶 S160 的標記。`01-04-S168` 的畫面只畫 `listAccountChanges` 回來的動作，所以後端 API 層的負向測試就是完整證據，只在後端帶標記（主 session 決定）。
 
 `01-04-S64` 與 `01-01-S26` 的既有 ledger note 隨 Then 與前提改寫更新文字（proposal §Impact 驗收追蹤）。前端的 `integration` owner 指 Vitest 的元件或流程測試；E2E 以 stub 完成端點的回應走瀏覽器旅程（同 `e2e/account/google-callback.spec.ts` 的做法），Google 那一側不連線，所以伺服器端的結果一律由後端整合測試擁有。
 

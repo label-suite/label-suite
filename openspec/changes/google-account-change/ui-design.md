@@ -22,10 +22,10 @@
 
 - 常駐文件：`docs/diagrams/architecture/frontend-routes.mdx`
 
-| 節                                                            | 異動 | 摘要                                                                                                                                                              |
-| :------------------------------------------------------------ | :--- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 頁面元件表 `ProfilePage` 列                                   | 已改 | `GoogleLinkSection` 已連結時多「更換 Google 帳號」（有本地密碼）或無密碼提示、兩種一次性橫幅；`useCreateGoogleLinkAuthorization` 的更換用法標待 api-contract 定案 |
-| 路由表 `/account/google/callback` 列、`GoogleCallbackPage` 列 | 已改 | 加更換用途：`change.` 前綴、`createGoogleLinkChange`、`googleChangeFailed`／`googleChangeSame`                                                                    |
+| 節                                                            | 異動 | 摘要                                                                                                                                                                                                                                       |
+| :------------------------------------------------------------ | :--- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 頁面元件表 `ProfilePage` 列                                   | 已改 | `GoogleLinkSection` 已連結時多「更換 Google 帳號」（有本地密碼）或無密碼提示、兩種一次性橫幅；更換用獨立的 hook `useCreateGoogleLinkChangeAuthorization`（`createGoogleLinkChangeAuthorization`），`useCreateGoogleLinkAuthorization` 不變 |
+| 路由表 `/account/google/callback` 列、`GoogleCallbackPage` 列 | 已改 | 加更換用途：`change.` 前綴、`createGoogleLinkChange`、`googleChangeFailed`／`googleChangeSame`                                                                                                                                             |
 
 ## 元件樹
 

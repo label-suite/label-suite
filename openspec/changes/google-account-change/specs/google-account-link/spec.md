@@ -297,7 +297,7 @@
 
 完成更換沒有成功時（流程不成立或不是更換用途、綁定的不是呼叫者這一段登入狀態、Google 驗證不通過、新的 Google 帳號已連到別的帳號、呼叫者已沒有連結或沒有本地密碼），系統 SHALL 一律回 `400 ACCOUNT_GOOGLE_CHANGE_FAILED`、同一句 `message`，只清流程 cookie；兩個帳號與所有登入狀態 MUST 不變，回應 MUST NOT 說明原因或透露那個 Google 帳號屬於誰。畫面 SHALL 回到個人設定並以錯誤橫幅顯示「沒有更換 Google 帳號，請再試一次」。
 
-來源：規格 01-04 §連結 Google 帳號 第 16 條、§卡控機制、Q58；Scenario 01-04-S157、S158、S160；`api-contract.md` §createGoogleLinkChange 錯誤。
+來源：規格 01-04 §連結 Google 帳號 第 16 條、§卡控機制、Q58；Scenario 01-04-S157、S158；`api-contract.md` §createGoogleLinkChange 錯誤。
 
 #### Scenario: 更換時 Google 驗證不通過
 
@@ -311,7 +311,7 @@
 - **THEN** `POST /api/v1/google-link-changes` 回覆 `400 ACCOUNT_GOOGLE_CHANGE_FAILED`，回應 body 不含帳號乙的姓名、Email 或識別碼
 - **AND** 甲回到 `/account/profile`，Google 區塊最上方顯示「沒有更換 Google 帳號，請再試一次」；甲仍連結 G1、仍有本地密碼，乙仍連結 G2，甲的 A、B 與乙的登入狀態都仍可通行
 
-#### Scenario: 更換失敗不影響登入狀態
+#### Scenario: 完成更換被拒時登入狀態不變
 
 - **WHEN** 使用者在裝置 A、B 都登入著，在 A 完成更換時 `POST /api/v1/google-link-changes` 回覆 `400`
 - **THEN** 回應只清掉 `__Host-ls_oidc`，沒有清掉三個登入 cookie
@@ -352,9 +352,9 @@ Google 帶著 `error`、或沒有帶 `code` 回到回程頁，且 `state` 以 `c
 - **WHEN** 介面語言為英文，使用者更換時在 Google 那一側取消後回到個人設定
 - **THEN** Google 區塊最上方的錯誤橫幅顯示 `Your Google account was not changed. Please try again.`
 
-#### Scenario: 在 Google 那一側取消後所有裝置維持登入
+#### Scenario: 更換失敗不影響登入狀態
 
-- **WHEN** 使用者在裝置 A、B 都登入著，在 A 更換時在 Google 那一側取消
+- **WHEN** 使用者在裝置 A、B 都登入著，在 A 更換 Google 帳號時在 Google 那一側取消
 - **THEN** A 與 B 下一次送出 `GET /api/v1/current-session` 都回覆 `200`，沒有人被要求重新登入
 
 ### Requirement: 沒有更換的說明只顯示一次
