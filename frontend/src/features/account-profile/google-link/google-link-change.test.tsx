@@ -51,7 +51,7 @@ const TYPED_NEXT = "NewPass456";
 const AUTHORIZATION_URL = "https://accounts.google.com/o/oauth2/v2/auth?state=change.abc";
 const GOOGLE_EMAIL = "ming.chen@gmail.com";
 const CHANGE = "更換 Google 帳號";
-const NO_PASSWORD_HINT = "設定密碼後才能更換 Google 帳號";
+const NO_LOCAL_CREDENTIAL_HINT = "設定密碼後才能更換 Google 帳號";
 const CHANGE_HINT = "為了確認是你本人，更換前請輸入現有密碼";
 const CHANGE_FAILED = "沒有更換 Google 帳號，請再試一次";
 const CHANGE_SAME = "沒有更換 Google 帳號，你選的是目前連結的帳號";
@@ -170,7 +170,7 @@ describe("已連結時的更換入口", () => {
     const user = userEvent.setup();
     renderPage(LINKED_WITHOUT_PASSWORD_PROFILE);
 
-    const hint = within(region()).getByText(NO_PASSWORD_HINT);
+    const hint = within(region()).getByText(NO_LOCAL_CREDENTIAL_HINT);
     const email = within(region()).getByText(GOOGLE_EMAIL);
     expect(email.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(region()).queryByRole("button", { name: CHANGE })).toBeNull();
@@ -205,7 +205,7 @@ describe("已連結時的更換入口", () => {
     renderPage({ ...LINKED_WITHOUT_PASSWORD_PROFILE, googleEmail: null });
 
     const linked = within(region()).getByText("已連結");
-    const hint = within(region()).getByText(NO_PASSWORD_HINT);
+    const hint = within(region()).getByText(NO_LOCAL_CREDENTIAL_HINT);
     expect(linked.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(region()).queryByRole("button", { name: CHANGE })).toBeNull();
   });
@@ -219,14 +219,14 @@ describe("已連結時的更換入口", () => {
       ),
     );
     renderPage(LINKED_WITHOUT_PASSWORD_PROFILE);
-    expect(region()).toHaveTextContent(NO_PASSWORD_HINT);
+    expect(region()).toHaveTextContent(NO_LOCAL_CREDENTIAL_HINT);
 
     await user.type(screen.getByLabelText("新密碼", { selector: "input" }), TYPED_NEXT);
     await user.type(screen.getByLabelText("確認新密碼", { selector: "input" }), TYPED_NEXT);
     await user.click(screen.getByRole("button", { name: "設定密碼" }));
 
     expect(await within(region()).findByRole("button", { name: CHANGE })).toBeInTheDocument();
-    expect(region()).not.toHaveTextContent(NO_PASSWORD_HINT);
+    expect(region()).not.toHaveTextContent(NO_LOCAL_CREDENTIAL_HINT);
   });
 
   it("[01-04-S169] 個人設定不顯示連結與更換的紀錄: only the current Google Email and the controls", () => {
