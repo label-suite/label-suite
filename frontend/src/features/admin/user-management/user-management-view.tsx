@@ -107,10 +107,10 @@ export function UserManagementView(props: UserManagementViewProps) {
   return (
     <>
       <UserListToolbar
-        q={control.params.q}
+        text={control.text}
         role={control.params.role}
         status={control.params.status}
-        onQueryChange={control.setQuery}
+        onTextChange={control.setText}
         onRoleChange={control.setRole}
         onStatusChange={control.setStatus}
         onAdd={() => {

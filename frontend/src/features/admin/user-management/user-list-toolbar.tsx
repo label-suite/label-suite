@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { UserPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -14,9 +13,6 @@ import {
   NativeSelect,
 } from "@/components/ui/list-toolbar";
 
-/** How long the keyword waits after the last keystroke before it is applied. */
-export const SEARCH_DELAY_MS = 300;
-
 const ROLE_VALUES: readonly ManagedUserDataRole[] = Object.values(ManagedUserDataRole);
 /**
  * The status options in their fixed order, 啟用, 停用, 已刪除 (account-deletion
@@ -30,14 +26,14 @@ const STATUS_VALUES = [
 
 /** Props of {@link UserListToolbar}. */
 export interface UserListToolbarProps {
-  /** The applied keyword (from the URL). */
-  q: string;
+  /** The search box's text as typed; the list hook applies it after a pause. */
+  text: string;
   /** The applied role filter, or null for every role. */
   role: ManagedUserDataRole | null;
   /** The applied status filter, or null for every status. */
   status: ManagedUserDataStatus | null;
-  /** Applies a new keyword, trimmed. */
-  onQueryChange: (q: string) => void;
+  /** Takes what the search box now shows. */
+  onTextChange: (text: string) => void;
   /** Applies a role filter. */
   onRoleChange: (role: ManagedUserDataRole | null) => void;
   /** Applies a status filter. */
@@ -49,43 +45,21 @@ export interface UserListToolbarProps {
 /**
  * The search and filter row (user-management ui-design §元件樹 UserListToolbar):
  * the keyword box, the role and status selects showing screen words (E-6), and
- * 「新增使用者」 at the right end. The box shows what is typed and applies it
- * after a short pause; a keyword changed from outside (clearing the filters,
- * going back) replaces what the box shows.
+ * 「新增使用者」 at the right end. The box's text is held by the list
+ * parameters hook, which applies it after a short pause and writes it with
+ * every other change, so the box and the filters never disagree.
  */
 export function UserListToolbar(props: UserListToolbarProps) {
-  const { q, onQueryChange } = props;
   const { t } = useTranslation("admin");
-  const [text, setText] = useState(q);
-  const [applied, setApplied] = useState(q);
-
-  // A keyword changed from outside replaces the box's text (React's "adjust
-  // state on a prop change" pattern, without an effect).
-  if (q !== applied) {
-    setApplied(q);
-    setText(q);
-  }
-
-  useEffect(() => {
-    const keyword = text.trim();
-    if (keyword === applied) return;
-    const timer = window.setTimeout(() => {
-      setApplied(keyword);
-      onQueryChange(keyword);
-    }, SEARCH_DELAY_MS);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [text, applied, onQueryChange]);
 
   return (
     <ListToolbar>
       <ListToolbarSearch
         aria-label={t("toolbar.search")}
         placeholder={t("toolbar.searchPlaceholder")}
-        value={text}
+        value={props.text}
         onChange={(event) => {
-          setText(event.target.value);
+          props.onTextChange(event.target.value);
         }}
       />
       <NativeSelect

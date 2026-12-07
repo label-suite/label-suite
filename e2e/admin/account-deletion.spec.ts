@@ -157,16 +157,10 @@ test("[06-01-S64] 刪除已停用的帳號", async ({ page }) => {
   await expect(page.getByText(name)).toHaveCount(0);
 
   // 已刪除: the account reads as its short code, with 「—」 for the Email.
-  // The keyword is cleared first, and its read awaited before the filter
-  // changes: a search never finds a deleted account (S84).
-  const cleared = page.waitForResponse(
-    (answer) =>
-      answer.request().method() === "GET" &&
-      new URL(answer.url()).pathname === USERS_API &&
-      !new URL(answer.url()).searchParams.has("q"),
-  );
+  // The keyword is cleared and the filter changed at once, while the cleared
+  // keyword still waits for its pause: this guards against the filter
+  // writing the old keyword back with it (issue #952).
   await page.getByLabel("搜尋使用者").fill("");
-  expect((await cleared).status()).toBe(200);
   const deletedList = page.waitForResponse(
     (answer) =>
       answer.request().method() === "GET" &&

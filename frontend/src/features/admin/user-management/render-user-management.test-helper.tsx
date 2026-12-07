@@ -1,6 +1,7 @@
 /**
  * Renders the user management view for the tests beside it: a fresh query
- * cache (the app's own defaults), a router at `url` that reports where it is,
+ * cache (the app's own defaults), a router at `url` that reports where it is
+ * and can be moved from outside,
  * and a one-toast host shaped like the shell's (a new notice replaces the
  * old, and its trace id is drawn in the toast's trace slot), so a test reads
  * the toast the way a person would.
@@ -8,7 +9,7 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { render, type RenderResult } from "@testing-library/react";
 import { useState } from "react";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { vi, type Mock } from "vitest";
 
 import { createQueryClient } from "@/app/query-client";
@@ -25,6 +26,8 @@ export interface RenderedView extends RenderResult {
   client: QueryClient;
   /** The current path and query string. */
   location: () => string;
+  /** Moves the router to `to` from outside the view, as going back would; wrap it in `act`. */
+  navigate: (to: string) => void;
   /** Every notice the view asked for, in order. */
   notices: AdminNotice[];
   /** Called when the view forgets the session. */
@@ -47,10 +50,12 @@ export function renderUserManagement(options: RenderOptions = {}): RenderedView 
   const notices: AdminNotice[] = [];
   const onSignedOut = vi.fn<() => void>();
   let location = "";
+  let navigate: (to: string) => void = () => undefined;
 
   function LocationProbe() {
     const current = useLocation();
     location = `${current.pathname}${current.search}`;
+    navigate = useNavigate();
     return null;
   }
 
@@ -93,5 +98,14 @@ export function renderUserManagement(options: RenderOptions = {}): RenderedView 
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  return { ...result, client, location: () => location, notices, onSignedOut };
+  return {
+    ...result,
+    client,
+    location: () => location,
+    navigate: (to) => {
+      navigate(to);
+    },
+    notices,
+    onSignedOut,
+  };
 }

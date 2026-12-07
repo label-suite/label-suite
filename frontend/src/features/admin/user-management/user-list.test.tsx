@@ -4,7 +4,7 @@
  * §無障礙要點). MSW stands in for the backend only to drive the screen; who may
  * read the list is proven by the backend's integration tests.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,6 +29,7 @@ import {
 } from "@/test/user-fixtures";
 
 import { renderUserManagement } from "./render-user-management.test-helper";
+import { SEARCH_DELAY_MS } from "./use-user-list-params";
 
 /** Every listUsers request's query string, in order. */
 let listQueries: URLSearchParams[] = [];
@@ -45,6 +46,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
   server.events.removeAllListeners();
   vi.restoreAllMocks();
 });
@@ -62,6 +65,53 @@ function rowOf(name: string): HTMLElement {
   const row = cell.closest("tr");
   if (row === null) throw new Error(`no row for ${name}`);
   return row;
+}
+
+/**
+ * Holds the keyword's pause: from here on the timers move only when the test
+ * moves them, and the returned user moves them between its own steps. Testing
+ * Library drains each async step with a zero-length timer and moves fake
+ * timers only through a `jest` global, so one standing in for Vitest's keeps
+ * those steps from hanging.
+ */
+function holdThePause() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.stubGlobal("jest", { advanceTimersByTime: (ms: number) => vi.advanceTimersByTime(ms) });
+  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+}
+
+/** Lets the keyword's pause run out. */
+async function passThePause(): Promise<void> {
+  await act(async () => {
+    vi.advanceTimersByTime(SEARCH_DELAY_MS);
+    await Promise.resolve();
+  });
+}
+
+/**
+ * Waits for `check` to pass while the pause is held: it yields to the event
+ * loop between tries but never moves the fake clock, so the pause cannot run
+ * out while the test waits (Testing Library's `waitFor` would move it).
+ */
+async function whileThePauseHolds(check: () => void): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      check();
+      return;
+    } catch (error) {
+      if (attempt >= 100) throw error;
+      await act(async () => {
+        await new Promise<void>((resolve) => {
+          setImmediate(resolve);
+        });
+      });
+    }
+  }
+}
+
+/** The search box. */
+function searchBox(): HTMLElement {
+  return screen.getByRole("searchbox", { name: "搜尋使用者" });
 }
 
 describe("the list", () => {
@@ -217,6 +267,139 @@ describe("searching and filtering", () => {
   });
 });
 
+describe("searching and filtering while the keyword waits (issue #952)", () => {
+  it("[06-01-S13] 待套用期間清空關鍵字後切換狀態: lists 已刪除 without the cleared keyword, once", async () => {
+    server.use(usersHandler());
+    const view = renderUserManagement({ url: "/admin/user-management?q=old&offset=20" });
+    await screen.findByRole("cell", { name: "Rachel Su" });
+    const user = holdThePause();
+    const before = listQueries.length;
+
+    await user.clear(searchBox());
+    await user.selectOptions(screen.getByRole("combobox", { name: "狀態篩選" }), "已刪除");
+
+    expect(view.location()).toBe("/admin/user-management?status=deleted");
+    expect(searchBox()).toHaveValue("");
+    await whileThePauseHolds(() => {
+      expect(listQueries.length).toBe(before + 1);
+    });
+    expect(listQueries.at(-1)?.has("q")).toBe(false);
+    expect(listQueries.at(-1)?.get("status")).toBe("deleted");
+    expect(listQueries.at(-1)?.get("offset")).toBe("0");
+
+    await passThePause();
+
+    expect(view.location()).toBe("/admin/user-management?status=deleted");
+    expect(searchBox()).toHaveValue("");
+    expect(listQueries.length).toBe(before + 1);
+    expect(listQueries.at(-1)?.has("q")).toBe(false);
+  });
+
+  it("[06-01-S12] 待套用期間清空關鍵字後切換角色: lists 系統管理員 without the cleared keyword, once", async () => {
+    server.use(usersHandler());
+    const view = renderUserManagement({ url: "/admin/user-management?q=old&offset=20" });
+    await screen.findByRole("cell", { name: "Rachel Su" });
+    const user = holdThePause();
+    const before = listQueries.length;
+
+    await user.clear(searchBox());
+    await user.selectOptions(screen.getByRole("combobox", { name: "角色篩選" }), "系統管理員");
+
+    expect(view.location()).toBe("/admin/user-management?role=super_admin");
+    expect(searchBox()).toHaveValue("");
+    await whileThePauseHolds(() => {
+      expect(listQueries.length).toBe(before + 1);
+    });
+    expect(listQueries.at(-1)?.has("q")).toBe(false);
+    expect(listQueries.at(-1)?.get("role")).toBe("super_admin");
+    expect(listQueries.at(-1)?.get("offset")).toBe("0");
+
+    await passThePause();
+
+    expect(view.location()).toBe("/admin/user-management?role=super_admin");
+    expect(searchBox()).toHaveValue("");
+    expect(listQueries.length).toBe(before + 1);
+    expect(listQueries.at(-1)?.has("q")).toBe(false);
+  });
+
+  it("[06-01-S10] 待套用期間輸入新關鍵字後切換篩選: sends the new keyword and the status together, once", async () => {
+    server.use(usersHandler());
+    const view = renderUserManagement();
+    await screen.findByRole("cell", { name: "Rachel Su" });
+    const user = holdThePause();
+    const before = listQueries.length;
+
+    await user.type(searchBox(), "new");
+    await user.selectOptions(screen.getByRole("combobox", { name: "狀態篩選" }), "停用");
+
+    expect(view.location()).toBe("/admin/user-management?q=new&status=inactive");
+    expect(searchBox()).toHaveValue("new");
+    await whileThePauseHolds(() => {
+      expect(listQueries.length).toBe(before + 1);
+    });
+    expect(listQueries.at(-1)?.get("q")).toBe("new");
+    expect(listQueries.at(-1)?.get("status")).toBe("inactive");
+
+    await passThePause();
+
+    expect(view.location()).toBe("/admin/user-management?q=new&status=inactive");
+    expect(searchBox()).toHaveValue("new");
+    expect(listQueries.length).toBe(before + 1);
+  });
+
+  it("[06-01-S11] 待套用期間按清除篩選: drops the waiting keyword with the filters and keeps the page size", async () => {
+    server.use(
+      http.get(USERS_URL, ({ request }) => {
+        const search = new URL(request.url).searchParams;
+        return HttpResponse.json(userPageBody(search.has("role") ? [] : SAMPLE_ROWS));
+      }),
+    );
+    const view = renderUserManagement({
+      url: "/admin/user-management?role=user&status=active&limit=50&offset=50",
+    });
+    await screen.findByText("找不到符合條件的使用者");
+    const user = holdThePause();
+
+    await user.type(searchBox(), "new");
+    await user.click(screen.getByRole("button", { name: "清除篩選" }));
+
+    expect(view.location()).toBe("/admin/user-management?limit=50");
+    expect(searchBox()).toHaveValue("");
+    await whileThePauseHolds(() => {
+      expect(listQueries.at(-1)?.has("role")).toBe(false);
+    });
+    expect(listQueries.at(-1)?.get("limit")).toBe("50");
+    expect(listQueries.at(-1)?.get("offset")).toBe("0");
+
+    await passThePause();
+
+    expect(view.location()).toBe("/admin/user-management?limit=50");
+    expect(searchBox()).toHaveValue("");
+    expect(listQueries.filter((query) => query.has("q"))).toEqual([]);
+  });
+
+  it("[06-01-S10] 外部改變關鍵字時搜尋框跟著網址: going elsewhere replaces the waiting text", async () => {
+    server.use(usersHandler());
+    const view = renderUserManagement({ url: "/admin/user-management?q=old" });
+    await screen.findByRole("cell", { name: "Rachel Su" });
+    const user = holdThePause();
+
+    await user.clear(searchBox());
+    await user.type(searchBox(), "new");
+    act(() => {
+      view.navigate("/admin/user-management?q=other");
+    });
+
+    expect(searchBox()).toHaveValue("other");
+
+    await passThePause();
+
+    expect(view.location()).toBe("/admin/user-management?q=other");
+    expect(searchBox()).toHaveValue("other");
+    expect(listQueries.filter((query) => query.get("q") === "new")).toEqual([]);
+  });
+});
+
 describe("pagination", () => {
   it("[06-01-S14] moves to page 2 and keeps the keyword and filters", async () => {
     const user = userEvent.setup();
@@ -263,6 +446,68 @@ describe("pagination", () => {
       expect(listQueries.at(-1)?.get("limit")).toBe("50");
     });
     expect(listQueries.at(-1)?.get("status")).toBe("active");
+  });
+
+  it("[06-01-S15] 待套用期間清空關鍵字後改每頁筆數: 50 per page, page 1, without the cleared keyword", async () => {
+    server.use(usersHandler());
+    const view = renderUserManagement({ url: "/admin/user-management?q=old&offset=20" });
+    await screen.findByRole("cell", { name: "Rachel Su" });
+    const user = holdThePause();
+    const before = listQueries.length;
+
+    await user.clear(searchBox());
+    await user.selectOptions(screen.getByRole("combobox", { name: "每頁顯示" }), "50 筆/頁");
+
+    expect(view.location()).toBe("/admin/user-management?limit=50");
+    expect(searchBox()).toHaveValue("");
+    await whileThePauseHolds(() => {
+      expect(listQueries.length).toBe(before + 1);
+    });
+    expect(listQueries.at(-1)?.has("q")).toBe(false);
+    expect(listQueries.at(-1)?.get("limit")).toBe("50");
+    expect(listQueries.at(-1)?.get("offset")).toBe("0");
+
+    await passThePause();
+
+    expect(view.location()).toBe("/admin/user-management?limit=50");
+    expect(searchBox()).toHaveValue("");
+    expect(listQueries.length).toBe(before + 1);
+    expect(listQueries.at(-1)?.has("q")).toBe(false);
+  });
+
+  it("[06-01-S14] 待套用期間輸入新關鍵字後換頁: page 2 with the new keyword, once", async () => {
+    server.use(
+      http.get(USERS_URL, ({ request }) => {
+        const offset = Number(new URL(request.url).searchParams.get("offset"));
+        const row = managedUser({
+          id: `row-${String(offset)}`,
+          name: `Row from ${String(offset)}`,
+        });
+        return HttpResponse.json(userPageBody([row], { total: 45, offset }));
+      }),
+    );
+    const view = renderUserManagement({ url: "/admin/user-management?q=old" });
+    await screen.findByText("共 45 筆 · 第 1 / 3 頁");
+    const user = holdThePause();
+    const before = listQueries.length;
+
+    await user.clear(searchBox());
+    await user.type(searchBox(), "new");
+    await user.click(screen.getByRole("button", { name: "2" }));
+
+    expect(view.location()).toBe("/admin/user-management?q=new&offset=20");
+    expect(searchBox()).toHaveValue("new");
+    await whileThePauseHolds(() => {
+      expect(listQueries.length).toBe(before + 1);
+    });
+    expect(listQueries.at(-1)?.get("q")).toBe("new");
+    expect(listQueries.at(-1)?.get("offset")).toBe("20");
+
+    await passThePause();
+
+    expect(view.location()).toBe("/admin/user-management?q=new&offset=20");
+    expect(searchBox()).toHaveValue("new");
+    expect(listQueries.length).toBe(before + 1);
   });
 
   it("keeps the old rows, marked busy, while the next page is read", async () => {
