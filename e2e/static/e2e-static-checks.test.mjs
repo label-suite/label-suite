@@ -15,6 +15,7 @@ import {
   findFixtureDataFiles,
   findHostsAndPorts,
   findMisplacedSpecs,
+  findUncleanedFetchInterceptors,
   listE2eFiles,
   readE2eFiles,
 } from "./e2e-static-checks.mjs";
@@ -114,6 +115,263 @@ describe("findMisplacedSpecs", () => {
   });
 });
 
+describe("findUncleanedFetchInterceptors", () => {
+  const INTERCEPTOR = [
+    'test("a", async ({ page }) => {',
+    '  await page.route("**/x", async (route) => {',
+    "    const response = await route.fetch();",
+    "    await route.fulfill({ response });",
+    "  });",
+    "});",
+  ].join("\n");
+  const HOOK = [
+    "test.afterEach(async ({ page }) => {",
+    '  await page.unrouteAll({ behavior: "wait" });',
+    "});",
+  ].join("\n");
+
+  it("accepts a file whose file-level afterEach waits for the interceptors", () => {
+    assert.deepEqual(
+      findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: `${HOOK}\n${INTERCEPTOR}` }]),
+      [],
+    );
+  });
+
+  it("flags a file that fetches in a route handler but has no afterEach", () => {
+    const found = findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: INTERCEPTOR }]);
+    assert.deepEqual(
+      found.map((hit) => hit.path),
+      ["a/b.spec.ts"],
+    );
+  });
+
+  it("flags an unroute written at the end of a test body instead of a hook", () => {
+    const body = INTERCEPTOR.replace(
+      "  });\n});",
+      '  });\n  await page.unrouteAll({ behavior: "wait" });\n});',
+    );
+    const found = findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: body }]);
+    assert.equal(found.length, 1);
+  });
+
+  it("flags an afterEach that does not use behavior wait", () => {
+    const hook = HOOK.replace('{ behavior: "wait" }', "");
+    const found = findUncleanedFetchInterceptors([
+      { path: "a/b.spec.ts", content: `${hook}\n${INTERCEPTOR}` },
+    ]);
+    assert.equal(found.length, 1);
+  });
+
+  it("flags a real ignoreErrors behavior but not the word in a comment", () => {
+    const real = `${HOOK}\n${INTERCEPTOR}\nawait page.unrouteAll({ behavior: "ignoreErrors" });`;
+    assert.equal(
+      findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: real }]).length,
+      1,
+    );
+    const comment = `${HOOK}\n// never use ignoreErrors here\n${INTERCEPTOR}`;
+    assert.deepEqual(
+      findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: comment }]),
+      [],
+    );
+  });
+
+  it("flags a context route that is only cleaned up through the page", () => {
+    const content = `${HOOK}\n${INTERCEPTOR.replace("page.route", "context.route")}`;
+    assert.equal(findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content }]).length, 1);
+    const fixed = content.replace("page.unrouteAll", "context.unrouteAll");
+    assert.deepEqual(findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: fixed }]), []);
+  });
+
+  it("detects a handler whose parameter has another name", () => {
+    const content = INTERCEPTOR.replace("(route)", "(r)").replace("route.fetch", "r.fetch");
+    assert.equal(findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content }]).length, 1);
+  });
+
+  it("detects a fetching route registered by an imported helper", () => {
+    const helper = {
+      path: "shared/stubs.ts",
+      content: [
+        "export async function linked(page: Page) {",
+        '  await page.route("**/x", async (route) => {',
+        "    await route.fetch();",
+        "  });",
+        "}",
+      ].join("\n"),
+    };
+    const spec = [
+      'import { linked } from "../shared/stubs.ts";',
+      'test("a", async ({ page }) => { await linked(page); });',
+    ].join("\n");
+    assert.equal(
+      findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: spec }, helper]).length,
+      1,
+    );
+    assert.deepEqual(
+      findUncleanedFetchInterceptors([
+        { path: "a/b.spec.ts", content: `${HOOK}\n${spec}` },
+        helper,
+      ]),
+      [],
+    );
+  });
+
+  it("does not count an unrouteAll that only appears in a comment or a string", () => {
+    const content = [
+      '// test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "wait" }); });',
+      "const text = \"test.afterEach(() => page.unrouteAll({ behavior: 'wait' }))\";",
+      INTERCEPTOR,
+    ].join("\n");
+    assert.equal(findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content }]).length, 1);
+  });
+
+  it("accepts an afterEach scoped to the describe that holds the route", () => {
+    const inside = `test.describe("g", () => {\n${HOOK}\n${INTERCEPTOR}\n});`;
+    assert.deepEqual(
+      findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: inside }]),
+      [],
+    );
+    const elsewhere = `test.describe("g", () => {\n${HOOK}\n});\n${INTERCEPTOR}`;
+    assert.equal(
+      findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: elsewhere }]).length,
+      1,
+    );
+  });
+
+  it("tracks the exact receiver, not just page or context", () => {
+    const other = INTERCEPTOR.replace("page.route", "otherPage.route");
+    assert.equal(
+      findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: `${HOOK}\n${other}` }])
+        .length,
+      1,
+    );
+    const fixed = `${HOOK.replace("page.unrouteAll", "otherPage.unrouteAll")}\n${other}`;
+    assert.deepEqual(findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: fixed }]), []);
+  });
+
+  it("resolves a const alias of page.context() and requires cleanup through the same context", () => {
+    const route = INTERCEPTOR.replace(
+      '  await page.route("**/x"',
+      '  const ctx = page.context();\n  await ctx.route("**/x"',
+    );
+    // The separate `context` fixture is a different owner, so it does not clean `ctx`.
+    const viaFixture = HOOK.replace("page.unrouteAll", "context.unrouteAll");
+    assert.equal(
+      findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: `${viaFixture}\n${route}` }])
+        .length,
+      1,
+    );
+    const viaPage = HOOK.replace("page.unrouteAll", "page.context().unrouteAll");
+    assert.deepEqual(
+      findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: `${viaPage}\n${route}` }]),
+      [],
+    );
+    const hookAlias = `test.afterEach(async ({ page }) => {\n  const ctx = page.context();\n  await ctx.unrouteAll({ behavior: "wait" });\n});`;
+    assert.deepEqual(
+      findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: `${hookAlias}\n${route}` }]),
+      [],
+    );
+  });
+
+  it("keeps two pages created by context.newPage() apart", () => {
+    const route = (name) =>
+      INTERCEPTOR.replace(
+        '  await page.route("**/x"',
+        `  const ${name} = await context.newPage();\n  await ${name}.route("**/x"`,
+      );
+    const two = `${route("firstPage")}\n${route("secondPage")}`;
+    const hook = (name) => HOOK.replace("page.unrouteAll", `${name}.unrouteAll`);
+    const check = (content) => findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content }]);
+    // Each page's own unrouteAll clears only that page's route.
+    assert.equal(check(`${hook("secondPage")}\n${two}`).length, 1);
+    assert.equal(check(`${hook("firstPage")}\n${two}`).length, 1);
+    assert.deepEqual(check(`${hook("firstPage")}\n${hook("secondPage")}\n${two}`), []);
+  });
+
+  describe("a helper that registers the route", () => {
+    const helper = {
+      path: "shared/stubs.ts",
+      content: [
+        "export async function install(target: Page) {",
+        '  await target.route("**/x", async (route) => {',
+        "    await route.fetch();",
+        "  });",
+        "}",
+        "export async function installFixture({ page }: { page: Page }) {",
+        '  await page.route("**/x", async (route) => {',
+        "    await route.fetch();",
+        "  });",
+        "}",
+      ].join("\n"),
+    };
+    const IMPORT = 'import { install, installFixture } from "../shared/stubs.ts";';
+
+    /** @param {string} content */
+    const check = (content) =>
+      findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content }, helper]);
+
+    it("takes the owner from the call argument", () => {
+      const spec = `${IMPORT}\ntest("a", async ({ page, otherPage }) => { await install(otherPage); });`;
+      assert.equal(check(`${HOOK}\n${spec}`).length, 1);
+      assert.deepEqual(
+        check(`${HOOK.replace("page.unrouteAll", "otherPage.unrouteAll")}\n${spec}`),
+        [],
+      );
+    });
+
+    it("takes the owner from a destructured fixture argument", () => {
+      const spec = `${IMPORT}\ntest("a", async ({ page }) => { await installFixture({ page }); });`;
+      assert.equal(check(spec).length, 1);
+      assert.deepEqual(check(`${HOOK}\n${spec}`), []);
+    });
+
+    it("sees a registrar passed to test.beforeEach, test or test.describe", () => {
+      for (const host of [
+        "test.beforeEach(installFixture);",
+        'test("x", installFixture);',
+        'test.describe("g", installFixture);',
+      ]) {
+        const spec = `${IMPORT}\n${host}`;
+        assert.equal(check(spec).length, 1, host);
+        assert.deepEqual(check(`${HOOK}\n${spec}`), [], host);
+      }
+    });
+
+    it("sees a local registrar passed as a callback", () => {
+      const local = [
+        "async function installLocal({ context }) {",
+        '  await context.route("**/x", async (r) => { await r.fetch(); });',
+        "}",
+        "test.beforeAll(installLocal);",
+      ].join("\n");
+      assert.equal(
+        findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: local }]).length,
+        1,
+      );
+      const fixed = `${HOOK.replace("page.unrouteAll", "context.unrouteAll")}\n${local}`;
+      assert.deepEqual(
+        findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: fixed }]),
+        [],
+      );
+    });
+  });
+
+  it("ignores a spec that never calls route.fetch", () => {
+    assert.deepEqual(
+      findUncleanedFetchInterceptors([
+        { path: "a/b.spec.ts", content: 'await page.route("**/x", (r) => r.fulfill({}));' },
+      ]),
+      [],
+    );
+  });
+
+  it("ignores files that are not specs", () => {
+    assert.deepEqual(
+      findUncleanedFetchInterceptors([{ path: "shared/helper.ts", content: INTERCEPTOR }]),
+      [],
+    );
+  });
+});
+
 describe("the e2e package as it is", () => {
   const files = listE2eFiles(E2E_ROOT);
   const contents = readE2eFiles(E2E_ROOT, files);
@@ -128,6 +386,10 @@ describe("the e2e package as it is", () => {
 
   it("uses no fixed-time wait in any spec or shared file", () => {
     assert.deepEqual(findFixedWaits(contents), []);
+  });
+
+  it("cleans up every route.fetch interceptor in a file-level afterEach", () => {
+    assert.deepEqual(findUncleanedFetchInterceptors(contents), []);
   });
 
   it("keeps only TypeScript files under shared/fixtures/", () => {

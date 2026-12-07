@@ -17,6 +17,12 @@ const save = (page: Page) => section(page).getByRole("button", { name: /^(儲存
 const remove = (page: Page) => section(page).getByRole("button", { name: /移除頭像|Remove photo/ });
 test.use({ trace: "off" });
 
+// Wait for any route handler that is still calling route.fetch() before the page closes, so the
+// test never ends with "route.fetch: Test ended". A hook runs even when an assertion threw.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 async function signIn(page: Page, account = createAccount()) {
   await page.goto("/account/login");
   await page.getByLabel(/^(電子郵件|Email)$/).fill(account.email);
