@@ -60,7 +60,7 @@
 
 另兩類同步（維護者已裁定）：
 
-- 手寫的 `design/system/artifact/token-usage.json`：別名旁注刪除、`fg-2`、`fg-3` 旁注刪除、`contrast` 清單裡的 `color-text-muted` 改成 `color-ink-muted`，`color-text-soft` 條目保留並補棄用說明；再以 `scripts/build-design-artifact-tokens.mjs` 重新產生 `artifact/project/tokens.json`，並以 `--check` 驗證。`tokens.json` 不手改。
+- 手寫的 `design/system/artifact/token-usage.json`：別名旁注刪除、`fg-2`、`fg-3` 旁注刪除、`contrast` 清單裡以 `fg-3`、`fg-2`、`color-text-muted` 為前景色的條目直接刪除（不改名；`color-ink-muted` 已涵蓋同樣的配對），`color-text-soft` 條目保留並補棄用說明；再以 `scripts/build-design-artifact-tokens.mjs` 重新產生 `artifact/project/tokens.json`，並以 `--check` 驗證。`tokens.json` 不手改。
 - 未在維護者裁定名單、但含別名的設計系統檔案：`design/system/artifact/project/README.md` 第 33 行（`--fg-2`、`--fg-3`、`--color-text-muted`）、`components/Breadcrumb/README.md`、`Card/preview.html`、`Pagination/README.md`、`StepIndicator/README.md`。其中後四者經 `git grep` 只含 `--color-text-soft`，不用改；`project/README.md` 第 33 行含已刪除的名稱，屬待決問題。
 
 ### 四、兩份 label-suite-design SKILL.md
@@ -75,13 +75,13 @@
 
 原則：同一批頁面在「改之前」與「改之後」各取一份 computed style 快照，逐項比對，差異必須為零。
 
-1. **兩份來源**：改之前用主倉庫 `/Users/mandy610425/project/label-suite-oss`（`main`，埠 4331，`pnpm prototype`）；改之後用本 worktree（`PROTOTYPE_PORT=4332 node scripts/serve-prototype.mjs`）。兩者都要重啟 serve，不吃 rebuild；開頁後先比對頁面文字確認不是舊內容。
-2. **頁面範圍**：含別名的 12 個檔案所屬頁面，加上載入 `pages/shared/sidebar.css` 的每個頁面（側欄用到 error 系列別名）。實際頁面與狀態：`components-showcase.html`；`admin/role-settings`（state-default、state-dirty、state-conflict、state-stored-invalid）；`admin/user-management`（state-default、modal-edit、modal-invite、toast-action、state-filtered-empty）；`annotation/annotation-list`（state-default、state-dry-run-feedback、role-reviewer、role-project-leader、state-empty）；`annotation/annotation-workspace`（state-default、state-submitted-next、state-exception-pool、state-review-decision，涵蓋 `.config.js` 的 warning 字串）；`account/profile`（state-default、state-google-linked、toast-saved、state-avatar-preview）；`task-management/task-new`、`task-management/task-detail`（`task-config.css` 的 error 系列）；`dashboard`（`dashboard.layout.css`）。狀態網址以 `design/system/handoff/manifest.json` 的視圖 ID 為準。
+1. **兩份來源**：改之前用唯讀的 detached worktree `/Users/mandy610425/project/label-suite-oss/.claude/worktrees/issue-969-baseline`，檢出本分支與 `origin/main` 的 merge-base（實作時以 `git merge-base HEAD origin/main` 取得，並把 commit 雜湊記進驗證輸出；不得從過期的主 checkout 起服務），`PROTOTYPE_PORT=4331 node scripts/serve-prototype.mjs`；改之後用本 worktree，`PROTOTYPE_PORT=4332 node scripts/serve-prototype.mjs`。兩者都要重啟 serve，不吃 rebuild；開頁後先比對頁面文字確認不是舊內容。baseline worktree 不修改、用完移除。
+2. **頁面與狀態範圍**：含別名的 12 個檔案所屬頁面，加上載入 `pages/shared/sidebar.css` 的每個頁面（側欄用到 error 系列別名）。每個頁面取 `design/system/handoff/manifest.json` 中該頁全部 `state-*`、`modal-*`、`role-*` 視圖，加上頁面本身的基底視圖；`toast-*`、`param-*`、`sim-*`、`proto-*` 視圖不取（與 tasks 3.1、4.2 一致）。涉及頁面：`components-showcase.html`；`admin/role-settings`；`admin/user-management`；`annotation/annotation-list`；`annotation/annotation-workspace`（涵蓋 `.config.js` 的 warning 字串）；`account/profile`；`task-management/task-new`、`task-management/task-detail`（`task-config.css` 的 error 系列）；`dashboard`（`dashboard.layout.css`）。視圖網址以 manifest 的視圖 ID 為準。
 3. **兩個主題**：每頁每個狀態各跑淺色與深色（`localStorage['label-suite-theme']` 設 `light`、`dark`，或點頁面的主題切換），確認 `html[data-theme]` 為預期值才取樣。
-4. **取樣內容**：對頁面內每個元素，用 `getComputedStyle` 取 `color`、`background-color`、`border-{top,right,bottom,left}-color`、`outline-color`、`box-shadow`、`text-decoration-color`、`fill`、`stroke`，輸出為 JSON（以元素的選取路徑為鍵）。兩份 JSON 逐鍵比對，期望零差異。
+4. **取樣內容**：對頁面內每個元素，用 `getComputedStyle` 取 `color`、`background-color`、`border-{top,right,bottom,left}-color`、`outline-color`、`box-shadow`、`text-decoration-color`、`fill`、`stroke`、`caret-color`，輸出為 JSON（以元素的選取路徑為鍵）。兩份 JSON 逐鍵比對，期望零差異。
 5. **重點元素**：另外明列斷言，每一條在兩個主題都要成立。例如 `.status-submitted` 與 `.status-saved`（`components-showcase.html`）的底色分別等於 `--color-success-bg`、`--color-warning-bg` 解析值；error 區塊（表單錯誤、`task-config.css`、側欄的錯誤項）的底與邊框等於 `--color-error-bg`、`--color-error-border`；`role-settings` 與 `user-management` 的 warning 提示底與邊框等於 `--color-warning-bg`、`--color-warning-border`；`annotation-workspace.config.js` 注入的元素底色等於 `--color-warning-bg`。
 6. **互動狀態**：hover、focus、展開這類只在互動時出現的規則，快照取不到，補一道靜態檢查：以 `git diff --word-diff=porcelain` 抽出所有改動，確認每個被刪的詞與新增的詞恰好是第一節對照表裡的一組，沒有其他字元變動（尤其不得動到 `--color-text-soft`、`--color-primary-soft-bg`）。
-7. **殘留檢查**：改完後 `git grep` 七個舊名稱，在 `design/prototype/`、`design/system/`（排除 `bundle.css`）、兩份 SKILL.md 皆為 0；`--color-text-soft` 的處數與改之前相同（prototype 206 處）。
+7. **殘留檢查**：改完後 `git grep` 七個舊名稱，在 `design/prototype/`、`design/system/`（排除 `bundle.css`）、兩份 SKILL.md 皆為 0；`--color-text-soft` 的處數與改之前相同：`design/prototype/` 內 206 處、28 個檔案，不含 `assets/tokens.css`；`tokens.css` 淺色與深色各保留一行宣告。
 8. **產生物**：`node scripts/build-design-artifact-tokens.mjs --check` 通過；`pnpm check` 與前端對 `virtual:design-tokens.css` 的建置通過。
 
 不需要 loading／error／empty／無權限四種畫面狀態設計，也不需要版面與控制項對照：沒有任何區塊、斷點或控制項的預期變動。驗證計畫的第 2 點是在驗證既有狀態沒有被改變，不是新狀態。

@@ -41,7 +41,7 @@
 
 #### Scenario: 淺色主題的計算樣式與改名之前相同
 
-- **WHEN** 以改名之前的 prototype 與改名之後的 prototype 各載入含別名的頁面（`components-showcase.html`、`admin/role-settings`、`admin/user-management`、`annotation/annotation-list`、`annotation/annotation-workspace`、`account/profile`、`task-management/task-new`、`task-management/task-detail`、`dashboard`）於淺色主題，逐元素擷取 `color`、`background-color`、四邊 `border-*-color`、`outline-color`、`box-shadow`、`text-decoration-color`、`fill`、`stroke`
+- **WHEN** 以改名之前的 prototype 與改名之後的 prototype 各載入含別名的頁面（`components-showcase.html`、`admin/role-settings`、`admin/user-management`、`annotation/annotation-list`、`annotation/annotation-workspace`、`account/profile`、`task-management/task-new`、`task-management/task-detail`、`dashboard`）於淺色主題，逐元素擷取 `color`、`background-color`、四邊 `border-*-color`、`outline-color`、`box-shadow`、`text-decoration-color`、`fill`、`stroke`、`caret-color`，頁面含各頁既有的 `state-*`、`modal-*`、`role-*` 視圖
 - **THEN** 兩份擷取結果逐元素逐屬性的差異數為 0
 
 #### Scenario: 深色主題的計算樣式與改名之前相同
@@ -61,8 +61,9 @@
 
 #### Scenario: 保留的別名與正式名稱沒有被誤改
 
-- **WHEN** 在 `design/prototype/` 計算 `--color-text-soft` 與 `--color-primary-soft-bg` 的出現處數
-- **THEN** 兩者都與改名之前相同（`--color-text-soft` 為 206 處）
+- **WHEN** 在 `design/prototype/` 排除 `assets/tokens.css` 後計算 `--color-text-soft` 與 `--color-primary-soft-bg` 的出現處數
+- **THEN** 兩者都與改名之前相同（`--color-text-soft` 為 206 處，分布於 28 個檔案）
+- **AND** `tokens.css` 內 `--color-text-soft` 的宣告在淺色與深色區塊各恰好一個
 
 #### Scenario: 改名只置換名稱
 
@@ -71,7 +72,7 @@
 
 ### Requirement: 設計系統產生物與 tokens.css 一致
 
-`design/system/artifact/project/tokens.json` SHALL 由 `tokens.css` 與 `token-usage.json` 產生、不得手改，`tokens.css` 刪除別名後 MUST 重新產生，不一致時檢查 MUST 失敗。`token-usage.json` 的旁注與 `contrast` 前景色 MUST 只引用 `tokens.css` 仍宣告的 token：已刪別名改用正式名稱，保留的 `--color-text-soft` 條目保留並標棄用。
+`design/system/artifact/project/tokens.json` SHALL 由 `tokens.css` 與 `token-usage.json` 產生、不得手改，`tokens.css` 刪除別名後 MUST 重新產生，不一致時檢查 MUST 失敗。`token-usage.json` 的旁注與 `contrast` 前景色 MUST 只引用 `tokens.css` 仍宣告的 token：已刪別名與 `--fg-2`、`--fg-3` 的 `contrast` 條目一律刪除（`color-ink-muted` 已涵蓋 `color-text-muted` 的同一組對比，不是改名），保留的 `--color-text-soft` 條目保留並標棄用。
 
 來源：issue #969 維護者 2026-12-07 裁定（同步 `token-usage.json`、重新產生 `tokens.json` 並以 `--check` 驗證）；clarification T7；`design/system/artifact/README.md`。
 
@@ -84,15 +85,16 @@
 #### Scenario: 旁注指向未宣告的 token 時失敗
 
 - **WHEN** `token-usage.json` 為 `tokens.css` 未宣告的 token 保留旁注，執行產生
-- **THEN** 執行以非 0 結束碼失敗，訊息指出該 token
+- **THEN** 執行（含一致性檢查）以非 0 結束碼失敗，訊息指出該 token
 
-#### Scenario: tokens.json 過期時一致性檢查失敗
+#### Scenario: tokens.json 的值與 tokens.css 不符時一致性檢查失敗
 
-- **WHEN** `tokens.css` 已刪除別名但 `tokens.json` 未重新產生，執行一致性檢查
-- **THEN** 檢查以非 0 結束碼失敗
+- **WHEN** `tokens.json` 中某個 token 的值與 `tokens.css` 宣告的值不同，執行一致性檢查
+- **THEN** 檢查以非 0 結束碼失敗，訊息含該 token 名稱與兩邊的值
 
 #### Scenario: 對比清單不引用已刪除的 token
 
 - **WHEN** 檢視 `token-usage.json` 的 `contrast` 清單
-- **THEN** 前景色沒有 `color-text-muted`，對應項目改用 `color-ink-muted`
+- **THEN** 前景色沒有 `color-text-muted`、`fg-2`、`fg-3`
+- **AND** `color-ink-muted` 的條目仍涵蓋 `color-text-muted` 原有的對比組合
 - **AND** `color-text-soft` 的條目仍在
