@@ -24,7 +24,7 @@ Type Scale SHALL 定義 `--text-meta`（`13px`），且 MUST NOT 更動 Type Sca
 
 ### Requirement: 共用元件不得寫死 px 字級與尺寸，例外須登記理由且不得過期
 
-`components/ui/` 的元件原始碼 SHALL NOT 含 `[Npx]` 形式的任意值（例如 `text-[13px]`、`ring-[3px]`）；Tailwind 刻度類別、非 px 單位與 token 引用不算寫死。沒有對應 token 的值 SHALL 登記為例外，載明檔案、字面值與非空理由；未登記者 MUST 使測試失敗並列出檔名與字面值。例外 MUST NOT 過期：檔案不在檢查範圍、已不含該字面值或理由為空時，測試 MUST 失敗。
+`components/ui/` 的非測試元件檔（不含 `*.test.tsx`）原始碼 SHALL NOT 含 `[Npx]` 形式的任意值（例如 `text-[13px]`、`ring-[3px]`）；Tailwind 刻度類別、非 px 單位與 token 引用不算寫死。沒有對應 token 的值 SHALL 登記為例外，載明檔案、字面值與非空理由；未登記者 MUST 使測試失敗並列出檔名與字面值。例外 MUST NOT 過期：檔案不在非測試元件檔範圍、已不含該字面值或理由為空時，測試 MUST 失敗。
 
 來源：issue #968 待辦（`tokens-usage.test.ts` 擋寫死 px 與尺寸）與維護者 2026-12-07 裁定；clarification T2、T3；ADR-005 D3、D4；frontend-agent-rules F6。
 
@@ -56,5 +56,11 @@ Type Scale SHALL 定義 `--text-meta`（`13px`），且 MUST NOT 更動 Type Sca
 
 #### Scenario: 例外登記的檔案不在檢查範圍會失敗
 
-- **WHEN** 例外清單某筆的檔案不屬 `components/ui/` 的檢查範圍
+- **WHEN** 例外清單某筆的檔案不屬 `components/ui/` 的非測試元件檔（例如測試檔或不存在的檔名）
 - **THEN** 測試失敗
+
+#### Scenario: 測試檔內的寫死 px 不算違規
+
+- **WHEN** `components/ui/` 的某個 `*.test.tsx` 含 `ring-[3px]`（例如斷言焦點環類別），而對應元件檔已登記該例外
+- **THEN** 寫死 px 的檢查不因該測試檔失敗
+- **AND** 例外過期檢查不把測試檔計入

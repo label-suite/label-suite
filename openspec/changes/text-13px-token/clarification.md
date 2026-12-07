@@ -25,7 +25,7 @@
 
 無。
 
-維護者裁定（2026-12-07）：新增 13px 字級 token，名稱 `--text-meta`；畫面不變；可修改 `design/prototype/assets/tokens.css`（只新增）與 design/system 的文件、`token-usage.json`。
+維護者裁定（2026-12-07）：新增 13px 字級 token，名稱 `--text-meta`；畫面不變；可修改 `design/prototype/assets/tokens.css`（只新增）與 design/system 的文件、`token-usage.json`，以及腳本重產的 `design/system/artifact/project/tokens.json`（規劃審閱後追加核准）；`design/system/MASTER.md` 不改。
 
 主 session 決定（常設授權，2026-12-07）：
 
@@ -47,4 +47,4 @@
 
 - specs：先以 `openspec show design-token-mapping --type spec` 讀完整主規格，再決定 MODIFIED 或 ADDED；新增「共用元件不得寫死 px 字級與尺寸，例外須登記理由且不得過期」與「Type Scale 含 `--text-meta`」的 Requirement 與 Scenario。
 - design：寫明 T1–T5 與 `PX_EXCEPTIONS` 的結構、例外過期檢查。
-- tasks：前端一組；先寫測試規則（含反例證明 `text-[13px]` 會被擋下）再替換；例外清單以實作時的測試輸出定稿；設計文件同步；`design/system/MASTER.md` 等 #970 合併後再 merge origin/main 補一項；驗證 computed font-size 與 dev-gallery 截圖（1470、390，淺色與深色）逐像素不變；不列本機 `notecraftapp build`。
+- tasks：前端一組；先寫測試規則（含反例證明 `text-[13px]` 會被擋下）再替換；例外清單以實作時的測試輸出定稿；設計文件同步（含重產 `project/tokens.json`）；不改 `design/system/MASTER.md`；驗證 computed font-size 與 dev-gallery 截圖（1470、390，淺色與深色）逐像素不變；不列本機 `notecraftapp build`。

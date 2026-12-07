@@ -56,25 +56,27 @@
 | :-------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `design/prototype/assets/tokens.css`                                                    | Type Scale 新增 `--text-meta: 13px;`，附一行註解（供前端取用 13px、不改既有值）。不改其他檔                                                                                                                                                                                                                                       |
 | `design/system/artifact/token-usage.json`                                               | `tokens` 新增 `"text-meta"`：用途為「次要說明與頁碼等 13px 字級（分頁資訊、空狀態、Sheet 說明、表單欄位 Label）」；`text-label` 的說明不動。若該檔有字級刻度列舉（`fontSize` 說明、Typography 範例），補上 `text-meta` 即可，不新增排版樣式。改完跑 `scripts/build-design-artifact-tokens.mjs` 重產（值由 tokens.css 來，不手寫） |
-| `design/system/MASTER.md`                                                               | 字級刻度（若有列）補 `--text-meta` 13px                                                                                                                                                                                                                                                                                           |
 | `design/system/components/{empty-state,breadcrumb,data-table,skeleton,theme-toggle}.md` | 將「13px 是字面值」改為「前端取 `--text-meta`；prototype 該處仍是字面值」；`data-table.md` 的 11px、`skeleton.md`、`theme-toggle.md` 的 42px 維持字面值並註明前端為登錄例外                                                                                                                                                       |
-| `design/system/components/{pagination,toggle-switch}.md`                                | 同上，補 `--text-meta` 與例外登錄說明（若各檔未提 13px／22px 就只加一行對照）                                                                                                                                                                                                                                                     |
-| `design/system/design-gaps.md`                                                          | G-65、G-66 維持原裁定，只在尾端加一句「#968 起前端另有 `--text-meta`（13px），僅用於原本就寫死 13px 的位置，不回頭套用本條已降為 12px 的位置」                                                                                                                                                                                    |
+| `design/system/design-gaps.md`                                                          | G-65、G-66 維持原裁定；G-66 尾端加一句（只提 13px）「#968 起前端另有 `--text-meta`（13px），僅用於原本就寫死 13px 的位置，不回頭套用本條已降為 12px 的位置」                                                                                                                                                                      |
 
-不要改 `design/system/artifact/project/` 下的打包檔（`bundle.css` 等，由腳本產生）。
+`design/system/artifact/project/` 內只有 `tokens.json` 會變（由 `scripts/build-design-artifact-tokens.mjs` 重產）；`bundle.css`、`components/`、`design-system.json` 等其他打包檔一律不動。`design/system/MASTER.md` 依維護者 2026-12-07 裁定不改。元件規格只改實際寫了 13px、11px 或 22px 字面值的檔案（不含 pagination.md、toggle-switch.md）。
 
 ## 版面與控制項對照
 
 本次無畫面變更，不寫斷點預期。以下是「像素一致」的驗證做法，給 `frontend-developer` 自檢與 `acceptance-verifier` 比對，原型視圖欄不適用（對照基準是本 change 之前的前端畫面，不是 prototype）。
 
-| 區塊                                                                          | 視窗寬度            | 驗證                                                                   | 可驗證的預期                                                                                      |
-| :---------------------------------------------------------------------------- | :------------------ | :--------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
-| `/dev/gallery` 的 `pagination`、`sheet`、`data-table`、`switch`、`empty` 區段 | 桌面 1470、手機 390 | 計算樣式：對 7 處 13px 元素讀 `getComputedStyle(el).fontSize`          | 全部為 `13px`，與替換前相同；`line-height` 與替換前一致                                           |
-| 同上                                                                          | 桌面 1470、手機 390 | 在 `main` 與本分支各截一張區段圖（同視窗、同主題，淺色與深色各一）比對 | 逐像素無差異；若有差異即視為失敗，不得靠調整其他值抵銷                                            |
-| 使用者管理表單（欄位 Label）、稽核紀錄項                                      | 桌面 1470           | 同樣讀 `fontSize` 並截圖                                               | Label 與說明為 `13px`、粗細與位置不變                                                             |
-| `data-table` 表頭、`switch`、個人設定頁骨架與頭像                             | 桌面 1470           | 讀 `fontSize`／`height`／`width`／`padding`                            | 表頭 `11px`；switch 軌道高 `22px`、內距 `3px`；骨架 `42px`、`90px`、`72px`；頭像 `72px`（皆未變） |
+| 區塊                                                                          | 視窗寬度            | 驗證                                                                                                                                                             | 可驗證的預期                                                                                      |
+| :---------------------------------------------------------------------------- | :------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| `/dev/gallery` 的 `pagination`、`sheet`、`data-table`、`switch`、`empty` 區段 | 桌面 1470、手機 390 | 主證據：Playwright（`e2e/`）在 dev server 開 `/dev/gallery`，對 7 處 13px 元素讀 `getComputedStyle(el).fontSize`；並 `grep -c 'text-\[13px\]' frontend/src` 為 0 | 全部為 `13px`，與替換前相同；`line-height` 與替換前一致                                           |
+| 同上                                                                          | 桌面 1470、手機 390 | 在 `main` 與本分支各截一張區段圖（同視窗、同主題，淺色與深色各一）比對                                                                                           | 逐像素無差異；若有差異即視為失敗，不得靠調整其他值抵銷                                            |
+| 使用者管理表單（欄位 Label）、稽核紀錄項                                      | 桌面 1470           | 同樣讀 `fontSize` 並截圖                                                                                                                                         | Label 與說明為 `13px`、粗細與位置不變                                                             |
+| `data-table` 表頭、`switch`、個人設定頁骨架與頭像                             | 桌面 1470           | 讀 `fontSize`／`height`／`width`／`padding`                                                                                                                      | 表頭 `11px`；switch 軌道高 `22px`、內距 `3px`；骨架 `42px`、`90px`、`72px`；頭像 `72px`（皆未變） |
 
 另以單元測試鎖定：`tokens-usage.test.ts` 新規則對 `components/ui/` 通過（只剩允許清單內的例外），並有一個反向案例證明規則會抓到新增的 `text-[13px]`。
+
+已降為 12px 的位置（側欄、登入頁）：同一支 Playwright 讀側欄導覽項與登入頁原為 13px 的文字，`fontSize` 須仍為 `12px`，證明沒被誤套 `--text-meta`。
+
+截圖僅為輔助：用 Playwright（`e2e/playwright.config.ts`）各在 `main`（另一 worktree）與本分支啟動 Vite dev server（不同埠），同視窗、同主題各截一張比對；不作為通過的唯一依據。
 
 ## 元件與 design token
 
