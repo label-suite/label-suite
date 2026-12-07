@@ -32,7 +32,7 @@ from app.modules.account.service.avatar_orphan_sweep import (
 )
 
 NOW = datetime(2026, 12, 3, 12, 0, tzinfo=UTC)
-DEADLINE = NOW + timedelta(seconds=240)
+DEADLINE = 240.0
 OWNER = uuid.UUID(int=7)
 _Step = UploadListPage | Exception
 
@@ -139,12 +139,14 @@ def _sweep(
     db: _Db | None = None,
     policy: AvatarOrphanSweepPolicy | None = None,
     clock: Callable[[], datetime] = lambda: NOW,
+    timer: Callable[[], float] = lambda: 0.0,
 ) -> AvatarOrphanSweepOutcome:
     return AvatarOrphanSweepService(
         cast(Session, db or _Db()),
         listing=cast(UploadListing, listing),
         policy=policy,
         clock=clock,
+        timer=timer,
         repository=cast(AvatarOrphanSweepRepository, repository or _Repository()),
         reclaim_repository=cast(AvatarReclaimRepository, accounts or _Accounts()),
     ).sweep(DEADLINE)
@@ -159,7 +161,7 @@ def _busy() -> OperationalError:
 def test_an_expired_deadline_stops_before_any_listing_or_cursor_write() -> None:
     listing, repository = _Listing(), _Repository()
 
-    outcome = _sweep(listing, repository, clock=lambda: DEADLINE)
+    outcome = _sweep(listing, repository, timer=lambda: DEADLINE)
 
     assert outcome == AvatarOrphanSweepOutcome(0, 0, 0, 0, 0, 0, False)
     assert listing.calls == [] and repository.calls == []
@@ -171,14 +173,14 @@ def test_the_deadline_is_checked_before_each_page_and_each_object() -> None:
 
     listing, repository = _Listing(_full(_object(1), _object(2)), _full(_object(3))), _Repository()
     outcome = _sweep(
-        listing, repository, clock=lambda: NOW if inserted(repository) < 2 else DEADLINE
+        listing, repository, timer=lambda: 0.0 if inserted(repository) < 2 else DEADLINE
     )
     assert outcome == AvatarOrphanSweepOutcome(2, 0, 2, 0, 1, 0, False)
     assert len(listing.calls) == 1
 
     listing, repository = _Listing(_done(_object(1), _object(2), _object(3))), _Repository()
     outcome = _sweep(
-        listing, repository, clock=lambda: NOW if inserted(repository) < 1 else DEADLINE
+        listing, repository, timer=lambda: 0.0 if inserted(repository) < 1 else DEADLINE
     )
     assert outcome == AvatarOrphanSweepOutcome(1, 0, 1, 0, 1, 0, False)
     assert "complete" not in [call[0] for call in repository.calls]

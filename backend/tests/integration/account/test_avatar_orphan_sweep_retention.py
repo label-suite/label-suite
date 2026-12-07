@@ -25,7 +25,7 @@ LEGACY = "0-legacy-owner"
 
 
 def _sweep(sweeps: SweepHarness, at: datetime) -> None:
-    sweeps.sweep(at + timedelta(seconds=240), clock=lambda: at)
+    sweeps.sweep(clock=lambda: at)
 
 
 async def test_the_current_avatar_is_never_made_a_candidate(
@@ -37,7 +37,7 @@ async def test_the_current_avatar_is_never_made_a_candidate(
     user.avatar_url = sweeps.reference(current)
     await account_db.commit()
 
-    outcome = sweeps.sweep(NOW + timedelta(seconds=240), clock=lambda: NOW)
+    outcome = sweeps.sweep(clock=lambda: NOW)
 
     assert (outcome.referenced, outcome.confirmed) == (1, 1)
     assert list(sweeps.candidates()) == [(user.id, orphan)]

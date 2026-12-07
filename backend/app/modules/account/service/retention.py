@@ -6,6 +6,7 @@ at or before the cutoff" is three column-against-value comparisons and needs no 
 arithmetic in SQL. The cutoff is now minus 13 calendar months (``months_before``).
 """
 
+import time
 import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -14,7 +15,7 @@ from typing import Protocol
 
 from sqlalchemy.orm import Session
 
-from app.core.clock import Clock, months_before, utc_now
+from app.core.clock import Clock, MonotonicClock, months_before, utc_now
 from app.modules.account.repository.retention import RetentionRepository
 from app.modules.account.service.password_reset import PasswordResetPolicy
 from app.modules.account.service.registration import RegistrationPolicy
@@ -179,7 +180,9 @@ class AccountRetentionService:
         policy: The retention rules; ``RetentionPolicy()`` when omitted.
         references: Which sessions must keep their row; ``NoSessionReferences()`` when
             omitted.
-        clock: Where "now" and the time budget come from (B13).
+        clock: Where "now" comes from (B13); it sets every cutoff.
+        timer: Monotonic seconds that measure the time budget, so a wall-clock jump
+            neither ends a run early nor lets it run past its budget.
     """
 
     def __init__(
@@ -189,12 +192,14 @@ class AccountRetentionService:
         policy: RetentionPolicy | None = None,
         references: SessionReferenceChecker | None = None,
         clock: Clock = utc_now,
+        timer: MonotonicClock = time.monotonic,
     ) -> None:
         self._db = db
         self._repository = RetentionRepository(db)
         self._policy = policy or RetentionPolicy()
         self._references = references or NoSessionReferences()
         self._clock = clock
+        self._timer = timer
 
     def purge_login_sessions(self) -> RetentionOutcome:
         """Delete ended sessions kept past the retention period, or clear their source.
@@ -207,8 +212,9 @@ class AccountRetentionService:
             Deletes and updates ``account_session`` and ``account_refresh_token`` rows,
             committing after each batch.
         """
-        started = self._clock()
-        cutoffs = self._policy.session_cutoffs(started)
+        now = self._clock()
+        started = self._timer()
+        cutoffs = self._policy.session_cutoffs(now)
 
         def batch() -> tuple[int, int]:
             ids = self._repository.ended_session_batch(
@@ -235,8 +241,9 @@ class AccountRetentionService:
         Side effects:
             Deletes ``account_refresh_token`` rows, committing after each batch.
         """
-        started = self._clock()
-        cutoffs = self._policy.token_cutoffs(started)
+        now = self._clock()
+        started = self._timer()
+        cutoffs = self._policy.token_cutoffs(now)
         size = self._policy.batch_size
         return self._in_batches(
             started,
@@ -254,8 +261,9 @@ class AccountRetentionService:
         Side effects:
             Deletes ``account_registration_request`` rows, committing after each batch.
         """
-        started = self._clock()
-        before = self._policy.registration_before(started)
+        now = self._clock()
+        started = self._timer()
+        before = self._policy.registration_before(now)
         size = self._policy.batch_size
         return self._in_batches(
             started, lambda: (self._repository.delete_registration_requests(before, size), 0)
@@ -267,8 +275,9 @@ class AccountRetentionService:
         Side effects:
             Deletes ``account_password_reset_request`` rows, committing after each batch.
         """
-        started = self._clock()
-        before = self._policy.password_reset_before(started)
+        now = self._clock()
+        started = self._timer()
+        before = self._policy.password_reset_before(now)
         size = self._policy.batch_size
         return self._in_batches(
             started, lambda: (self._repository.delete_password_reset_requests(before, size), 0)
@@ -280,16 +289,16 @@ class AccountRetentionService:
         Side effects:
             Deletes ``account_email_change_request`` rows, committing after each batch.
         """
-        started = self._clock()
-        before = self._policy.email_change_before(started)
+        now = self._clock()
+        started = self._timer()
+        before = self._policy.email_change_before(now)
         size = self._policy.batch_size
         return self._in_batches(
             started, lambda: (self._repository.delete_email_change_requests(before, size), 0)
         )
 
-    def _in_batches(
-        self, started: datetime, batch: Callable[[], tuple[int, int]]
-    ) -> RetentionOutcome:
+    def _in_batches(self, started: float, batch: Callable[[], tuple[int, int]]) -> RetentionOutcome:
+        budget = self._policy.time_budget.total_seconds()
         removed = scrubbed = batches = 0
         while True:
             batch_removed, batch_scrubbed = batch()
@@ -301,5 +310,5 @@ class AccountRetentionService:
                 scrubbed + batch_scrubbed,
                 batches + 1,
             )
-            if self._clock() - started >= self._policy.time_budget:
+            if self._timer() - started >= budget:
                 return RetentionOutcome(removed, scrubbed, batches, complete=False)

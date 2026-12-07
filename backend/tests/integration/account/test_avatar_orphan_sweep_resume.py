@@ -32,14 +32,13 @@ from app.modules.account.service.avatar_orphan_sweep import (
     AvatarOrphanSweepPolicy,
 )
 from tests.factories.accounts import add_user
-from tests.support.avatar_sweeps import NAMESPACE, SweepHarness
+from tests.support.avatar_sweeps import BUDGET, NAMESPACE, SweepHarness
 from tests.support.avatars import png
 from tests.support.scan_directory import Scanner
 
 pytestmark = pytest.mark.integration
 
 NOW = datetime(2026, 12, 3, 18, 0, tzinfo=UTC)
-DEADLINE = NOW + timedelta(seconds=240)
 
 
 async def _users(db: AsyncSession, count: int) -> list[User]:
@@ -100,11 +99,11 @@ async def test_due_candidates_go_first_and_an_exhausted_budget_leaves_the_scan_u
     await account_db.commit()
 
     reclaimed, swept = sweeps.daily(
-        NOW, clock=lambda: NOW if sweeps.exists(user.id, due) else DEADLINE
+        NOW, timer=lambda: 0.0 if sweeps.exists(user.id, due) else BUDGET
     )
 
     assert (reclaimed.processed, reclaimed.deleted) == (1, 1)
-    assert (swept.processed, swept.complete) == (0, False)
+    assert (swept.processed, swept.pages, swept.complete) == (0, 0, False)
     assert sweeps.candidates() == {}
     assert sweeps.state() is None
     assert sweeps.exists(user.id, orphan)
@@ -118,8 +117,8 @@ async def test_a_spent_time_budget_resumes_after_the_last_committed_object(
     advanced: list[UploadListCursor] = []
 
     first = sweeps.sweep(
-        DEADLINE,
-        clock=lambda: NOW if len(advanced) < 2 else DEADLINE,
+        clock=lambda: NOW,
+        timer=lambda: 0.0 if len(advanced) < 2 else BUDGET,
         repository=lambda db: _Recording(db, advanced),
     )
 
@@ -129,12 +128,37 @@ async def test_a_spent_time_budget_resumes_after_the_last_committed_object(
     assert (first.processed, first.complete) == (2, False)
 
     later = NOW + timedelta(hours=1)
-    second = sweeps.sweep(later + timedelta(seconds=240), clock=lambda: later)
+    second = sweeps.sweep(clock=lambda: later)
 
     assert (second.processed, second.confirmed, second.complete) == (3, 3, True)
     candidates = sweeps.candidates()
     assert sorted(key for _, key in candidates) == keys
     assert candidates[(user.id, keys[0])][0] == NOW
+
+
+@pytest.mark.parametrize("jump", [timedelta(days=1), timedelta(days=-1)], ids=["ahead", "back"])
+async def test_a_wall_clock_jump_does_not_change_the_sweep_budget(
+    sweeps: SweepHarness, account_db: AsyncSession, jump: timedelta
+) -> None:
+    (user,) = await _users(account_db, 1)
+    keys = sweeps.save_many(user.id, 5)
+    advanced: list[UploadListCursor] = []
+
+    outcome = sweeps.sweep(
+        clock=lambda: NOW if not advanced else NOW + jump,
+        timer=lambda: 120.0 * len(advanced),
+        repository=lambda db: _Recording(db, advanced),
+    )
+
+    assert (outcome.processed, outcome.complete) == (2, False)
+    state = sweeps.state()
+    assert state is not None
+    assert (state.position, state.cycle_started_at) == (_at(user.id, keys[1]), NOW)
+    assert state.updated_at == NOW + jump
+    assert sweeps.candidates() == {
+        (user.id, keys[0]): (NOW, NOW + timedelta(hours=24)),
+        (user.id, keys[1]): (NOW + jump, NOW + jump + timedelta(hours=24)),
+    }
 
 
 async def test_the_object_cap_keeps_the_position_for_the_next_run(
@@ -169,7 +193,6 @@ async def test_many_unpublished_entries_never_make_the_scan_reread_in_place(
     for _ in range(10):
         scanner = Scanner()
         outcome = sweeps.sweep(
-            DEADLINE,
             clock=lambda: NOW,
             policy=policy,
             scan_directory=scanner,
@@ -194,14 +217,14 @@ async def test_an_interrupted_object_leaves_no_half_result_and_is_redone_once(
     keys = sweeps.save_many(user.id, 5)
 
     with pytest.raises(RuntimeError, match="worker stopped"):
-        sweeps.sweep(DEADLINE, clock=lambda: NOW, repository=_InterruptThird)
+        sweeps.sweep(clock=lambda: NOW, repository=_InterruptThird)
 
     assert {key for _, key in sweeps.candidates()} == set(keys[:2])
     state = sweeps.state()
     assert state is not None and state.position == _at(user.id, keys[1])
 
     later = NOW + timedelta(hours=1)
-    outcome = sweeps.sweep(later + timedelta(seconds=240), clock=lambda: later)
+    outcome = sweeps.sweep(clock=lambda: later)
 
     assert (outcome.processed, outcome.complete) == (3, True)
     candidates = sweeps.candidates()
@@ -214,10 +237,10 @@ async def test_a_finished_cycle_stops_and_earlier_new_objects_wait_for_the_next(
 ) -> None:
     early, late = await _users(account_db, 2)
     keys = sweeps.save_many(late.id, 3)
-    sweeps.sweep(DEADLINE, clock=lambda: NOW, policy=AvatarOrphanSweepPolicy(max_objects=2))
+    sweeps.sweep(clock=lambda: NOW, policy=AvatarOrphanSweepPolicy(max_objects=2))
     added = sweeps.save(early.id)
 
-    finishing = sweeps.sweep(DEADLINE, clock=lambda: NOW)
+    finishing = sweeps.sweep(clock=lambda: NOW)
 
     assert (finishing.processed, finishing.complete) == (1, True)
     assert sorted(key for _, key in sweeps.candidates()) == keys
@@ -225,7 +248,7 @@ async def test_a_finished_cycle_stops_and_earlier_new_objects_wait_for_the_next(
     assert state is not None and state.last_completed_at == NOW
 
     later = NOW + timedelta(days=1)
-    restarted = sweeps.sweep(later + timedelta(seconds=240), clock=lambda: later)
+    restarted = sweeps.sweep(clock=lambda: later)
 
     assert (restarted.processed, restarted.confirmed, restarted.complete) == (4, 4, True)
     assert sweeps.candidates()[(early.id, added)] == (later, later + timedelta(hours=24))
@@ -266,7 +289,7 @@ async def test_a_listing_fault_stops_the_scan_without_moving_the_position(
         scanner.failures[owner_directory] = error
     policy = AvatarOrphanSweepPolicy(page_size=2)
 
-    failed = sweeps.sweep(DEADLINE, clock=lambda: NOW, policy=policy, scan_directory=scanner)
+    failed = sweeps.sweep(clock=lambda: NOW, policy=policy, scan_directory=scanner)
 
     assert (failed.processed, failed.failed, failed.complete) == (2, 1, False)
     _assert_stopped_after_second(sweeps, first, keys, _at(first.id, keys[1]))
@@ -274,7 +297,7 @@ async def test_a_listing_fault_stops_the_scan_without_moving_the_position(
     if fault == "noncanonical":
         stray.rmdir()
     scanner.failures.clear()
-    retried = sweeps.sweep(DEADLINE, clock=lambda: NOW, policy=policy, scan_directory=scanner)
+    retried = sweeps.sweep(clock=lambda: NOW, policy=policy, scan_directory=scanner)
 
     assert (retried.processed, retried.failed, retried.complete) == (2, 0, True)
     assert {key for _, key in sweeps.candidates()} == {*keys, *later}
@@ -314,7 +337,6 @@ async def test_an_uncommittable_object_is_not_passed(
                 session.execute(select(func.set_config("lock_timeout", "100ms", True)))
 
         outcome = sweeps.sweep(
-            DEADLINE,
             clock=lambda: NOW,
             reclaim_repository=lambda db: _Interfering(db, second.id, act),
         )
@@ -337,7 +359,7 @@ async def test_a_directory_larger_than_the_page_budget_stops_without_moving_on(
     before = sorted(path.name for path in sweeps.root.rglob("*"))
     policy = AvatarOrphanSweepPolicy(page_entry_budget=10)
 
-    outcome = sweeps.sweep(DEADLINE, clock=lambda: NOW, policy=policy)
+    outcome = sweeps.sweep(clock=lambda: NOW, policy=policy)
 
     assert (outcome.processed, outcome.failed, outcome.complete) == (2, 1, False)
     _assert_stopped_after_second(sweeps, first, keys, UploadListCursor.owner_end(first.id.hex))

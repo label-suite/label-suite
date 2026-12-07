@@ -1,7 +1,7 @@
 """Unit tests for avatar reclaim control flow at repository boundaries."""
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
 from typing import cast
@@ -141,28 +141,30 @@ def _due(count: int) -> _ReclaimRepositoryStandIn:
 
 def test_a_shared_deadline_earlier_than_the_time_budget_stops_the_run(tmp_path: Path) -> None:
     repository = _due(3)
-    ticks = iter([NOW, NOW, NOW, NOW + timedelta(seconds=10)])
+    ticks = iter([0.0, 0.0, 10.0])
 
     with Session() as db:
         outcome = AvatarReclaimService(
             db,
             storage=UploadStorage(tmp_path / "uploads"),
-            clock=lambda: next(ticks),
+            clock=lambda: NOW,
+            timer=lambda: next(ticks),
             repository=cast(AvatarReclaimRepository, repository),
-        ).reclaim(deadline=NOW + timedelta(seconds=10))
+        ).reclaim(deadline=10.0)
 
     assert outcome == AvatarReclaimOutcome(1, 0, 0, 0, 1, 1, False)
 
 
 def test_without_a_deadline_the_time_budget_still_applies(tmp_path: Path) -> None:
     repository = _due(3)
-    ticks = iter([NOW, NOW, NOW, NOW + timedelta(seconds=10), NOW + timedelta(seconds=240)])
+    ticks = iter([0.0, 0.0, 0.0, 10.0, 240.0])
 
     with Session() as db:
         outcome = AvatarReclaimService(
             db,
             storage=UploadStorage(tmp_path / "uploads"),
-            clock=lambda: next(ticks),
+            clock=lambda: NOW,
+            timer=lambda: next(ticks),
             repository=cast(AvatarReclaimRepository, repository),
         ).reclaim()
 
