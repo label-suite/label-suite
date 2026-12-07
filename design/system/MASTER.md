@@ -47,11 +47,11 @@
 
 ## 元件一覽
 
-37 份。「正典」欄指 `MASTER.md` 的章節名是否由 prototype 註解指名；「b1」～「b4」欄是各批用到它的畫面數，來自 [`screen-inventory.md`](screen-inventory.md)。
+38 份。「正典」欄指 `MASTER.md` 的章節名是否由 prototype 註解指名；「b1」～「b4」欄是各批用到它的畫面數，來自 [`screen-inventory.md`](screen-inventory.md)。
 
 ### 規格與實作對照
 
-規格檔的 React 實作在哪裡、元件展示頁的哪個錨點看得到它，查這一張表；「React 檔案」欄與各規格的「程式實作」欄一致，兩邊不同時以規格為準。元件展示頁在 `/dev/gallery`，錨點是 `#<id>`，來源是 `frontend/src/pages/dev-gallery/variant-catalog.ts` 的 `gallerySections`；寫「無」的元件不在展示頁。升級與重用規則見 [frontend-agent-rules.mdx F5](../../docs/development/rules/frontend-agent-rules.mdx#f5-重用與不過度抽象)。
+規格檔的 React 實作在哪裡、元件展示頁的哪個錨點看得到它，查這一張表；「React 檔案」欄與各規格的「程式實作」欄一致，兩邊不同時以規格為準。本表由 `node scripts/check-component-reuse.mjs` 核對：每份規格恰好一列、React 檔案欄等於規格的「程式實作」、錨點是「無」或 `gallerySections` 的 id，對不上時 CI 的 `specs` job 失敗。元件展示頁在 `/dev/gallery`，錨點是 `#<id>`，來源是 `frontend/src/pages/dev-gallery/variant-catalog.ts` 的 `gallerySections`；寫「無」的元件不在展示頁。升級與重用規則見 [frontend-agent-rules.mdx F5](../../docs/development/rules/frontend-agent-rules.mdx#f5-重用與不過度抽象)。
 
 | 規格檔 | React 檔案（`frontend/src/` 底下） | dev-gallery 錨點 |
 | :--- | :--- | :--- |
@@ -291,7 +291,7 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 
 | 版本 | 日期 | 變更 |
 | :--- | :--- | :--- |
-| 11 | 2026-12-07 | #970：元件一覽加「規格與實作對照」表（規格檔、React 檔案、展示頁錨點）；新增「治理」一節。 |
+| 11 | 2026-12-07 | #970：元件一覽加「規格與實作對照」表（規格檔、React 檔案、展示頁錨點，由 `check-component-reuse.mjs` 核對）；元件數改為 38；新增「治理」一節。 |
 | 10 | 2026-11-30 | #854：依交付包 `503bafa`（第十四次重跑）重驗八個 prototype 改過的畫面；補上 12 個舊視圖與 6 個新視圖的 ID；11 份元件追加使用畫面（State Panel 加說明卡變體）；G-69；G-10、G-40、G-51、G-60、G-61、G-63 補記；`navigation.mdx` 補兩個 `sim_*` 參數；screen-inventory 重新生成（160 個視圖）。 |
 | 9 | 2026-11-27 | #720：新增 Brand Mark、Theme Toggle 兩份元件（共 37 份）；Language Toggle 補上 `shared/app-shell` 並改「程式實作」；App Shell 的「程式實作」寫 `components/app-shell/`；五個帳號頁與 `shared/app-shell` 的畫面規格列出新元件；G-66。 |
 | 8 | 2026-11-25 | #610：標記清單畫面規格登記可挑的任務清單與空狀態、`#state-no-task` 的條件排除 `entry=nav`；G-61；行號對齊。 |

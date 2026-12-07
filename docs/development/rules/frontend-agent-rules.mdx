@@ -155,7 +155,7 @@ hook 一律在元件最上層無條件呼叫，伺服器資料一律用 Orval �
 
 :::note{title="F5 的反例與檢查方式" collapsible}
 - **反例**：`features/annotation/components/my-button.tsx` 自己寫一顆按鈕；把只有一處用到的 `formatTaskName` 放進 `lib/`；整個 feature 的每個元件都包 `React.memo`
-- **檢查方式**：CI 的 `specs` job 與 `scripts/check-changed.sh` 的 `.ts`／`.tsx` 路由跑 `node scripts/check-component-reuse.mjs`：`features/` 或 `pages/` 底下的元件檔名對到共用元件（和規格名或它在 `components/` 的實作檔名同名、或最後一個字相同，例如 `*-toggle`、`*-banner`、`*-alert`）卻沒有 import 它在 `components/` 的實作、共用元件的「程式實作」指向 `features/` 或 `pages/`、「程式實作」的路徑不存在、或清冊的「程式實作」欄和規格不一致時失敗；現有的違規列在腳本的允許清單，每列寫明由哪張單（`#N`）搬走與觸發的元件，搬完那一列不刪也會失敗
+- **檢查方式**：CI 的 `specs` job 與 `scripts/check-changed.sh` 的 `.ts`／`.tsx` 路由跑 `node scripts/check-component-reuse.mjs`：`features/` 或 `pages/` 底下的元件檔名對到共用元件（和規格名或它在 `components/` 的實作檔名同名、或最後一個字相同，例如 `*-toggle`、`*-banner`、`*-alert`）卻沒有 import 它在 `components/` 的實作、共用元件的「程式實作」指向 `features/` 或 `pages/`、「程式實作」的路徑不存在、清冊的「程式實作」欄和規格不一致、或 `design/system/MASTER.md` 的「規格與實作對照」表缺列、與規格不一致、錨點不在 `gallerySections` 時失敗；現有的違規列在腳本的允許清單，每列寫明由哪張單（`#N`）搬走與觸發的元件，搬完那一列不刪也會失敗
 - **尚未檢查**：hook、util 的重複與「是不是同一個概念」沒有機械檢查，由 `code-reviewer` 依職責判斷。這一條**不以行數作為拆分判準；另有 [F12](#f12-檔案函式長度與複雜度上限) 的 CI 上限擋極端值**，F12 不是 F5 的檢查
 :::
 

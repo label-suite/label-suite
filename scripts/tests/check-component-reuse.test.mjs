@@ -11,11 +11,13 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
 import {
+  checkSpecMap,
   checkTree,
   featureOf,
   importedModules,
   parseInventory,
   parseSpec,
+  readGalleryIds,
 } from "../check-component-reuse.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../check-component-reuse.mjs", import.meta.url));
@@ -294,4 +296,67 @@ test("the CLI reports NA when the root has no component specs", () => {
   rmSync(root, { recursive: true });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^NA:/);
+});
+
+const mapOf = (rows) =>
+  `# M\n\n### 規格與實作對照\n\n| 規格檔 | React 檔案 | 錨點 |\n| :--- | :--- | :--- |\n${rows.join("\n")}\n\n### 下一節\n`;
+const MAP_SPECS = [
+  { name: "button", paths: ["frontend/src/components/ui/button.tsx"] },
+  { name: "chip", paths: [] },
+];
+const GOOD_ROWS = [
+  "| [button.md](components/button.md) | `components/ui/button.tsx` | `#button` |",
+  "| [chip.md](components/chip.md) | 未實作 | 無 |",
+];
+
+test("readGalleryIds reads the section ids", () => {
+  assert.deepEqual(
+    readGalleryIds('export const gallerySections = [\n  "button",\n  "data-table",\n] as const;'),
+    ["button", "data-table"],
+  );
+  assert.equal(readGalleryIds("nothing"), null);
+});
+
+test("checkSpecMap passes a table that matches the specs and the gallery", () => {
+  assert.deepEqual(checkSpecMap(mapOf(GOOD_ROWS), MAP_SPECS, ["button"]), []);
+});
+
+test("checkSpecMap reports a missing row, a stale row, a wrong file and a bad anchor", () => {
+  const e = checkSpecMap(
+    mapOf([
+      "| [button.md](components/button.md) | `components/ui/alert.tsx` | `#nope` |",
+      "| [ghost.md](components/ghost.md) | 未實作 | 無 |",
+    ]),
+    MAP_SPECS,
+    ["button"],
+  ).join("\n");
+  assert.match(e, /button 的 React 檔案/);
+  assert.match(e, /button 的展示頁錨點/);
+  assert.match(e, /沒有 chip 這一列/);
+  assert.match(e, /有 ghost/);
+});
+
+test("checkSpecMap reports a duplicated row and a missing section", () => {
+  assert.match(
+    checkSpecMap(mapOf([...GOOD_ROWS, GOOD_ROWS[1]]), MAP_SPECS, ["button"]).join(),
+    /chip 出現不只一列/,
+  );
+  assert.match(checkSpecMap("# M\n", MAP_SPECS, []).join(), /找不到/);
+});
+
+test("checkTree applies the spec map check when MASTER.md exists", () => {
+  const root = tree({
+    files: {
+      "design/system/MASTER.md": mapOf(["| [button.md](components/button.md) | 未實作 | 無 |"]),
+      "frontend/src/pages/dev-gallery/variant-catalog.ts":
+        'export const gallerySections = ["button"] as const;\n',
+    },
+  });
+  try {
+    const { errors } = checkTree(root, none);
+    assert.ok(errors.some((e) => /button 的 React 檔案/.test(e)));
+    assert.ok(errors.some((e) => /沒有 alert-banner 這一列/.test(e)));
+  } finally {
+    rmSync(root, { recursive: true });
+  }
 });
