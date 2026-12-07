@@ -221,6 +221,15 @@ EXPECTED_MESSAGES = {
         "沒有連結 Google 帳號，請再試一次",
         "Your Google account was not linked. Please try again.",
     ),
+    # google-account-change task 3.2; the same sentences as spec 01-04 第 15、16 條.
+    "account.google_change_failed": (
+        "沒有更換 Google 帳號，請再試一次",
+        "Your Google account was not changed. Please try again.",
+    ),
+    "account.google_account_unchanged": (
+        "沒有更換 Google 帳號，你選的是目前連結的帳號",
+        "Your Google account was not changed. You chose the account that's already linked.",
+    ),
     "account.avatar_request_too_large": (
         "頭像上傳請求過大。",
         "The avatar upload request is too large.",

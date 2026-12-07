@@ -9,8 +9,8 @@ to decide; the flagged fields are what a later retention job de-identifies.
 The list is data only, in the same shape as ``permissions.py`` and
 ``notification_events.py``: a new audited action is one reviewed entry in
 ``AUDIT_ACTIONS`` and never a change to ``app.core.audit`` (Hard Rule 5). Each caller's
-change registers its own; user management (spec 06-01) registered the seven ``user.*``
-actions.
+change registers its own; user management (spec 06-01) registered seven ``user.*``
+actions, and the account's Google link and change registered two more.
 
 ``AuditRegistry`` validates its entries when it is built, so a bad entry fails at import
 time: an empty or over-long ``action`` or ``target_type`` (both are ``varchar(64)``, and
@@ -191,6 +191,11 @@ _ROLE = AuditFieldSpec("role", pii=False, allowed_values=_SYSTEM_ROLES)
 _IS_ACTIVE = AuditFieldSpec("is_active", pii=False)
 _DELIVERY = AuditFieldSpec("delivery", pii=False, allowed_values=_DELIVERIES)
 """Whether the set-password mail was sent; callers put it in ``details`` only."""
+_GOOGLE_EMAILS = (
+    AuditFieldSpec("previous_google_email", pii=True, max_length=MAX_FIELD_MAX_LENGTH),
+    AuditFieldSpec("new_google_email", pii=True, max_length=MAX_FIELD_MAX_LENGTH),
+)
+"""The Google Email linked before and after; both go in ``details`` only."""
 
 AUDIT_ACTIONS: tuple[AuditActionSpec, ...] = (
     AuditActionSpec(
@@ -206,12 +211,18 @@ AUDIT_ACTIONS: tuple[AuditActionSpec, ...] = (
     AuditActionSpec("user.activated", "user", "change", "forbidden", (_IS_ACTIVE,)),
     AuditActionSpec("user.setup_mail_resent", "user", "event", "forbidden", (_DELIVERY,)),
     AuditActionSpec("user.deleted", "user", "event", "forbidden", ()),
+    AuditActionSpec("user.google_linked", "user", "event", "forbidden", _GOOGLE_EMAILS),
+    AuditActionSpec("user.google_changed", "user", "event", "forbidden", _GOOGLE_EMAILS),
 )
 """Every registered action; each caller's change adds its own entries.
 
-The seven ``user.*`` actions are written by the account module's user management
+The first seven ``user.*`` actions are written by the account module's user management
 (spec 06-01): the Email and the name are personal data, ``delivery`` is a ``details``
 field and never a changed value, and ``user.deleted`` carries no field at all.
+``user.google_linked`` and ``user.google_changed`` are written by the account's first
+Google link (in the profile or on sign-in) and its change of the linked Google account
+(spec 01-04): ``event``s, so a change is recorded even when two Google accounts report
+the same Email, with both Emails as personal data in ``details``.
 """
 
 AUDIT_REGISTRY = AuditRegistry(AUDIT_ACTIONS)

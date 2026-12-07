@@ -8,6 +8,11 @@
  * for Google, so the buttons stay disabled until the page is gone. A wrong
  * password or the pause shows under the field; anything else at the top of
  * the section.
+ *
+ * On a linked account with a local password the same steps change the linked
+ * Google account instead (google-account-change design D14): the start goes to
+ * `createGoogleLinkChangeAuthorization`, and a refused start that is not the
+ * field's says 「沒有更換 Google 帳號，請再試一次」.
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -17,8 +22,9 @@ import { isApiError, isAuthError, traceIdOf } from "@/api/api-error";
 import {
   getGetCurrentSessionQueryKey,
   useCreateGoogleLinkAuthorization,
+  useCreateGoogleLinkChangeAuthorization,
 } from "@/api/generated/label-suite";
-import type { GoogleLinkAuthorizationRequest } from "@/api/generated/label-suite.schemas";
+import type { GoogleAuthorizationData } from "@/api/generated/label-suite.schemas";
 import { goToExternalUrl } from "@/lib/external-navigation";
 
 import type { Notify } from "../notice";
@@ -28,10 +34,23 @@ import type { CurrentCredentialError } from "../use-password-form";
 /** Where the link stands on this page. */
 export type GoogleLinkStep = "idle" | "confirming" | "submitting";
 
+/** Whether the section links a first Google account or changes the linked one. */
+export type GoogleLinkPurpose = "link" | "change";
+
+/** What the account looks like to the section. */
+export interface GoogleLinkAccount {
+  /** Whether the account has a local password to confirm first. */
+  hasPassword: boolean;
+  /** Whether a Google account is already linked, which makes the purpose a change. */
+  googleLinked: boolean;
+}
+
 /** What the section draws and wires up. */
 export interface GoogleLink {
   /** Where the link stands. */
   step: GoogleLinkStep;
+  /** Linking a first Google account or changing the linked one. */
+  purpose: GoogleLinkPurpose;
   /** The sentence at the top of the section. */
   notice: GoogleLinkNotice | null;
   /** The failed request's trace id under the generic sentence, or null. */
@@ -40,7 +59,7 @@ export interface GoogleLink {
   password: string;
   /** The sentence under the confirmation's field. */
   passwordError: CurrentCredentialError | undefined;
-  /** 「連結 Google 帳號」: opens the confirmation, or starts at once without a local password. */
+  /** 「連結 Google 帳號」 or 「更換 Google 帳號」: opens the confirmation, or links at once without a local password. */
   open: () => void;
   /** Takes a new current password and clears its sentence. */
   changePassword: (value: string) => void;
@@ -51,12 +70,17 @@ export interface GoogleLink {
 }
 
 /** Maps a failed start to where its sentence goes. */
-function failureOf(error: unknown): { field?: CurrentCredentialError; notice?: GoogleLinkNotice } {
+function failureOf(
+  error: unknown,
+  purpose: GoogleLinkPurpose,
+): { field?: CurrentCredentialError; notice?: GoogleLinkNotice } {
   if (isApiError(error) && error.kind === "http") {
     if (error.code === "ACCOUNT_CURRENT_PASSWORD_INVALID")
       return { field: "password.wrongCurrent" };
     if (error.code === "ACCOUNT_REAUTH_LIMITED") return { field: "reauth.limited" };
-    if (error.status !== null && error.status < 500) return { notice: "failed" };
+    if (error.status !== null && error.status < 500) {
+      return { notice: purpose === "change" ? "changeFailed" : "failed" };
+    }
   }
   return { notice: "unavailable" };
 }
@@ -64,54 +88,65 @@ function failureOf(error: unknown): { field?: CurrentCredentialError; notice?: G
 /**
  * Holds the link's step and sends the start.
  *
- * @param hasPassword Whether the account has a local password to confirm first.
+ * @param account Whether the account has a local password and a linked Google account.
  * @param notify Shows the info toast before leaving for Google.
  */
-export function useGoogleLink(hasPassword: boolean, notify: Notify): GoogleLink {
+export function useGoogleLink(
+  { hasPassword, googleLinked }: GoogleLinkAccount,
+  notify: Notify,
+): GoogleLink {
   const { t } = useTranslation("profile");
   const queryClient = useQueryClient();
-  const mutation = useCreateGoogleLinkAuthorization();
+  const linkMutation = useCreateGoogleLinkAuthorization();
+  const changeMutation = useCreateGoogleLinkChangeAuthorization();
+  const purpose: GoogleLinkPurpose = googleLinked ? "change" : "link";
   const { notice, traceId, setNotice } = useGoogleLinkNotice();
   const [step, setStep] = useState<GoogleLinkStep>("idle");
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<CurrentCredentialError>();
   const sending = useRef(false);
 
-  const start = (data: GoogleLinkAuthorizationRequest, back: GoogleLinkStep) => {
+  /** Sends the start; `currentPassword` is left out only for a link without a local password. */
+  const start = (currentPassword: string | undefined, back: GoogleLinkStep) => {
     if (sending.current) return;
     sending.current = true;
     setStep("submitting");
     setPasswordError(undefined);
-    mutation.mutate(
-      { data },
-      {
-        onSuccess: (result) => {
-          notify({ variant: "info", message: t("google.linking") });
-          goToExternalUrl(result.data.authorizationUrl);
-        },
-        onError: (error) => {
-          sending.current = false;
-          if (isAuthError(error)) {
-            void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
-          }
-          const failure = failureOf(error);
-          setPasswordError(failure.field);
-          setNotice(
-            failure.notice === undefined
-              ? null
-              : {
-                  notice: failure.notice,
-                  traceId: failure.notice === "unavailable" ? traceIdOf(error) : null,
-                },
-          );
-          setStep(back);
-        },
+    const callbacks = {
+      onSuccess: (result: { data: GoogleAuthorizationData }) => {
+        notify({ variant: "info", message: t("google.linking") });
+        goToExternalUrl(result.data.authorizationUrl);
       },
-    );
+      onError: (error: unknown) => {
+        sending.current = false;
+        if (isAuthError(error)) {
+          void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
+        }
+        const failure = failureOf(error, purpose);
+        setPasswordError(failure.field);
+        setNotice(
+          failure.notice === undefined
+            ? null
+            : {
+                notice: failure.notice,
+                traceId: failure.notice === "unavailable" ? traceIdOf(error) : null,
+              },
+        );
+        setStep(back);
+      },
+    };
+    if (currentPassword === undefined) {
+      linkMutation.mutate({ data: {} }, callbacks);
+    } else if (purpose === "change") {
+      changeMutation.mutate({ data: { currentPassword } }, callbacks);
+    } else {
+      linkMutation.mutate({ data: { currentPassword } }, callbacks);
+    }
   };
 
   return {
     step,
+    purpose,
     notice,
     traceId,
     password,
@@ -119,14 +154,14 @@ export function useGoogleLink(hasPassword: boolean, notify: Notify): GoogleLink 
     open: () => {
       setNotice(null);
       if (hasPassword) setStep("confirming");
-      else start({}, "idle");
+      else if (purpose === "link") start(undefined, "idle");
     },
     changePassword: (value) => {
       setPassword(value);
       setPasswordError(undefined);
     },
     confirm: () => {
-      if (password !== "") start({ currentPassword: password }, "confirming");
+      if (password !== "") start(password, "confirming");
     },
     cancel: () => {
       setStep("idle");

@@ -256,7 +256,7 @@ CREDENTIAL_CHANGES = [
 
 @pytest.mark.parametrize("path", CREDENTIAL_CHANGES)
 async def test_a_credential_change_committed_mid_submit_leaves_no_pending_change(
-    account_db: AsyncSession,
+    audit_db: AsyncSession,
     other: AsyncSession,
     google: FakeGoogle,
     tmp_path: Path,
@@ -264,13 +264,11 @@ async def test_a_credential_change_committed_mid_submit_leaves_no_pending_change
     path: str,
 ) -> None:
     """The change cancels the old pending row; the submit then conflicts and writes nothing."""
-    case = _Case(account_db, other, google, tmp_path)
+    case = _Case(audit_db, other, google, tmp_path)
     user, principal, current, change = await _prepare(case, path)
     user_id = user.id
-    await add_pending(account_db, user_id, OLD_PENDING)
-    service = _email_change(
-        account_db, tmp_path, InterleavingUsers(account_db, "get_by_email", change)
-    )
+    await add_pending(audit_db, user_id, OLD_PENDING)
+    service = _email_change(audit_db, tmp_path, InterleavingUsers(audit_db, "get_by_email", change))
 
     with pytest.raises(AccountUpdateConflictError):
         await service.submit(principal, NEW, current, datetime.now(UTC))

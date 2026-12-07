@@ -136,7 +136,12 @@
     "confirmHint": "To confirm it's you, enter your current password before linking",
     "confirm": "Confirm and continue to Google",
     "cancel": "Cancel",
-    "failed": "Your Google account was not linked. Please try again."
+    "failed": "Your Google account was not linked. Please try again.",
+    "change": "Change Google account",
+    "changeConfirmHint": "To confirm it's you, enter your current password before changing",
+    "noPasswordHint": "Set a password to change your Google account",
+    "changeSame": "Your Google account was not changed. You chose the account that's already linked.",
+    "changeFailed": "Your Google account was not changed. Please try again."
   },
   "error": {
     "unavailable": "The platform is not responding. Please try again later."

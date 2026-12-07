@@ -20,6 +20,8 @@ import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 import {
   GOOGLE_LINK_AUTHORIZATIONS_URL,
+  LINKED_WITH_PASSWORD_PROFILE,
+  LINKED_WITHOUT_PASSWORD_PROFILE,
   SPEC_PROFILE,
   profileErrorBody,
   profileErrorResponse,
@@ -123,14 +125,28 @@ describe("連結 Google 區塊顯示目前的連結狀態", () => {
     expect(within(region()).queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("[01-04-S64] 沒有解除連結的入口: 已連結, the Email, the no-unlink line, no button", () => {
-    renderSection({ ...SPEC_PROFILE, googleLinked: true, googleEmail: "ming.chen@gmail.com" });
+  it("[01-04-S64] 沒有解除連結的入口: 已連結, the Email, 更換 Google 帳號 and the no-unlink line", () => {
+    renderSection(LINKED_WITH_PASSWORD_PROFILE);
 
     expect(region()).toHaveTextContent("已連結");
     expect(region()).toHaveTextContent("ming.chen@gmail.com");
     expect(region()).toHaveTextContent("目前不提供解除連結。");
-    expect(within(region()).queryAllByRole("button")).toHaveLength(0);
+    expect(
+      within(region())
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["更換 Google 帳號"]);
+    expect(within(region()).queryByRole("button", { name: /解除/ })).not.toBeInTheDocument();
+    expect(within(region()).queryByRole("button", { name: "連結 Google 帳號" })).toBeNull();
     expect(region()).not.toHaveTextContent("尚未連結");
+  });
+
+  it("has no control at all when linked without a local password", () => {
+    renderSection(LINKED_WITHOUT_PASSWORD_PROFILE);
+
+    expect(region()).toHaveTextContent("ming.chen@gmail.com");
+    expect(region()).toHaveTextContent("目前不提供解除連結。");
+    expect(within(region()).queryAllByRole("button")).toHaveLength(0);
   });
 
   it("[01-04-S72] 還沒記下 Google 帳號的 Email 時只顯示已連結: no Email, no empty line", () => {

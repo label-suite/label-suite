@@ -7,9 +7,10 @@ per-session attempt limit; only then is a flow bound to this account and session
 session's link flow before Google is contacted, exchanges the code outside the
 transaction (D4), then in one transaction links the account with a conditional
 ``UPDATE``, clears the local password, raises the credential version, cancels the
-pending Email change and ends every session. One-time password links stay usable
-(01-04-S88). Every failure is the same
-``GoogleLinkFailedError``; only a write race is the retryable ``409`` (D12).
+pending Email change, ends every session and writes one ``user.google_linked`` audit
+record. One-time password links stay usable (01-04-S88). Every failure is the same
+``GoogleLinkFailedError`` and writes no record; only a write race is the retryable
+``409`` (D12).
 """
 
 from datetime import datetime
@@ -19,6 +20,8 @@ from fastapi import Depends
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit import AuditRecorder
+from app.core.audit_registry import AUDIT_REGISTRY, AuditRegistry
 from app.core.auth import AuthenticationRequiredError, Principal
 from app.core.db import get_db
 from app.modules.account.repository import EmailChangeRequestRepository, UserRepository
@@ -28,6 +31,7 @@ from app.modules.account.service.errors import (
     GoogleLinkFailedError,
     GoogleUnavailableError,
 )
+from app.modules.account.service.google_audit import GOOGLE_LINKED_ACTION, google_link_entry
 from app.modules.account.service.google_flow import (
     GoogleAuthorization,
     GoogleFlowBinding,
@@ -57,6 +61,7 @@ class GoogleLinkService:
         reauth: Checks the current password under the per-session attempt limit.
         users: Reads and conditionally links the account; over ``db`` when omitted.
         email_changes: Cancels the pending Email change; over ``db`` when omitted.
+        registry: The audit registry the link's record is checked against.
     """
 
     def __init__(
@@ -68,8 +73,10 @@ class GoogleLinkService:
         reauth: ReauthLimitService,
         users: UserRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
+        registry: AuditRegistry = AUDIT_REGISTRY,
     ) -> None:
         self._db = db
+        self._registry = registry
         self._flow = flow
         self._sessions = sessions
         self._reauth = reauth
@@ -121,13 +128,13 @@ class GoogleLinkService:
             code: Google's authorisation code.
             state: The ``state`` Google echoed.
             flow_cookie: The ``__Host-ls_oidc`` value, or ``None``.
-            now: When the sessions end.
+            now: When the sessions end and the audit record is dated.
 
         Side effects:
             Two calls to Google before the transaction, only for this session's link
             flow; on success commits the link, the cleared password, the raised
-            credential version, the cancelled pending Email change and the ended
-            sessions together, otherwise rolls back.
+            credential version, the cancelled pending Email change, the ended sessions
+            and one ``user.google_linked`` record together, otherwise rolls back.
 
         Raises:
             GoogleLinkFailedError: For every reason the link does not happen, including
@@ -157,6 +164,10 @@ class GoogleLinkService:
                 raise AccountUpdateConflictError
             await self._email_changes.delete_for_user(principal.user_id)
             await self._sessions.revoke_all(principal.user_id, now)
+            entry = google_link_entry(
+                GOOGLE_LINKED_ACTION, user.id, principal.role, None, result.recorded_email
+            )
+            AuditRecorder(registry=self._registry, clock=lambda: now).record(self._db, entry)
             await self._db.commit()
         except IntegrityError:
             await self._db.rollback()

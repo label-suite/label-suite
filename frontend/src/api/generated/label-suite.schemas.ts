@@ -310,6 +310,42 @@ export interface GoogleLinkAuthorizationRequest {
 }
 
 /**
+ * Starting to change the linked Google account from the profile.
+ *
+ * Attributes:
+ *     current_password: Required, 1 to 1024 characters as typed, the same type as
+ *         ``PasswordUpdateRequest.current_password``; a change is only open to an
+ *         account with a local password.
+ */
+export interface GoogleLinkChangeAuthorizationRequest {
+  /**
+     * @minLength 1
+     * @maxLength 1024
+     */
+  currentPassword: string;
+}
+
+/**
+ * Finishing a change with what Google sent back to the callback page.
+ *
+ * Attributes:
+ *     code: The authorisation code, passed on as received.
+ *     state: Must equal the ``state`` in the flow cookie, ``change.`` prefix included.
+ */
+export interface GoogleLinkChangeRequest {
+  /**
+     * @minLength 1
+     * @maxLength 2048
+     */
+  code: string;
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  state: string;
+}
+
+/**
  * Finishing a link with what Google sent back to the callback page.
  *
  * Attributes:

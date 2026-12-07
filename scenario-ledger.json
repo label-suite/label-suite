@@ -29,7 +29,7 @@
     {
       "id": "01-01-S26",
       "owner": "integration",
-      "note": "Both layers fully verify the Then; integration owns it because auto-linking and signing other devices out happen on the server."
+      "note": "Both layers fully verify the Then; integration owns it because auto-linking, which only applies to an account not yet linked to any Google account, and signing other devices out happen on the server."
     },
     {
       "id": "01-01-S46",
@@ -397,7 +397,7 @@
     {
       "id": "01-04-S64",
       "owner": "integration",
-      "note": "Several layers carry this ID; integration owns it because showing the linked Google Email with no unlink control is checked in the Google section component test."
+      "note": "Several layers carry this ID; integration owns it because showing the linked Google Email with the change button and no unlink-only control is checked in the Google section component test."
     },
     {
       "id": "01-04-S66",
@@ -618,6 +618,56 @@
       "id": "01-04-S132",
       "owner": "e2e",
       "note": "Several layers carry this ID; e2e owns it because the other account staying signed in in the same browser needs a real browser context."
+    },
+    {
+      "id": "01-04-S138",
+      "owner": "integration",
+      "note": "Frontend component and E2E tests carry this ID; integration owns it because the hint under the Email with no change button and no focusable hint is checked in the Google section component test; the E2E journey confirms the same screen in a real browser."
+    },
+    {
+      "id": "01-04-S142",
+      "owner": "integration",
+      "note": "Backend integration and frontend tests carry this ID; integration owns it because the API refusing the wrong current password without starting a flow is verified against the real route, the component test only shows the sentence under the field."
+    },
+    {
+      "id": "01-04-S143",
+      "owner": "integration",
+      "note": "Backend integration and frontend tests carry this ID; integration owns it because the pause shared with the password and Email checks is counted on the real session in the API integration test, the component test only shows the sentence."
+    },
+    {
+      "id": "01-04-S147",
+      "owner": "integration",
+      "note": "Backend integration and frontend tests carry this ID; integration owns it because every session of the account being revoked by the change is verified in the API integration test with two sessions; the callback component test covers this device going to the sign-in page."
+    },
+    {
+      "id": "01-04-S151",
+      "owner": "integration",
+      "note": "Backend unit and integration tests carry this ID; integration owns it because the one notice queued to the sign-in Email after the change commits is verified through the real route and queue spy, the unit test only builds its content."
+    },
+    {
+      "id": "01-04-S154",
+      "owner": "integration",
+      "note": "Backend integration and frontend tests carry this ID; integration owns it because keeping the link, the session, no mail and no audit record when the same Google account is chosen is verified in the API integration test; the frontend tests cover the callback flag and the info banner."
+    },
+    {
+      "id": "01-04-S156",
+      "owner": "integration",
+      "note": "Frontend component and E2E tests carry this ID; integration owns it because sending no completion request and returning with the failed flag after a cancel on Google is checked in the callback component test; the E2E journey confirms the banner in a real browser."
+    },
+    {
+      "id": "01-04-S157",
+      "owner": "integration",
+      "note": "Backend integration and frontend tests carry this ID; integration owns it because the link staying unchanged after a Google check that does not pass is verified in the API integration test; the component test shows the banner."
+    },
+    {
+      "id": "01-04-S158",
+      "owner": "integration",
+      "note": "Backend integration and frontend tests carry this ID; integration owns it because both accounts staying unchanged when the new Google account is linked elsewhere is verified in the API integration test; the component test shows the banner."
+    },
+    {
+      "id": "01-04-S169",
+      "owner": "integration",
+      "note": "Backend integration and frontend tests carry this ID; integration owns it because the profile response carrying only the current Google Email and no earlier one is verified in the API integration test; the component test shows only that Email in the section."
     },
     {
       "id": "01-05-S13",

@@ -214,11 +214,11 @@ async def test_setting_a_password_with_an_invitee_link_cancels_the_pending_chang
 
 
 async def test_01_04_s125_linking_google_cancels_the_pending_change(
-    google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
+    google_client: httpx.AsyncClient, audit_db: AsyncSession, google: FakeGoogle
 ) -> None:
     """[01-04-S125] Google linked from the profile: the pending change and its link are gone."""
-    browser, user = await signed_in(google_client, account_db)
-    token = await add_pending(account_db, user.id, NEW)
+    browser, user = await signed_in(google_client, audit_db)
+    token = await add_pending(audit_db, user.id, NEW)
     _, state = await link(browser, google)
 
     response = await finish_link(browser, state)
@@ -227,23 +227,23 @@ async def test_01_04_s125_linking_google_cancels_the_pending_change(
     signed_again = Browser(google_client)
     assert (await _google_sign_in(signed_again, google)).status_code == 201
     assert await _pending_shown(signed_again) is None
-    await _assert_cancelled(google_client, account_db, user, token)
+    await _assert_cancelled(google_client, audit_db, user, token)
 
 
 async def test_the_automatic_link_of_a_google_sign_in_cancels_the_pending_change(
-    google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
+    google_client: httpx.AsyncClient, audit_db: AsyncSession, google: FakeGoogle
 ) -> None:
     """Spec ``account-login``: the first Google sign-in links the account and cancels it."""
-    user = await add_user(account_db, email=EMAIL)
-    token = await add_pending(account_db, user.id, NEW)
+    user = await add_user(audit_db, email=EMAIL)
+    token = await add_pending(audit_db, user.id, NEW)
     browser = Browser(google_client)
 
     response = await _google_sign_in(browser, google)
 
     assert response.status_code == 201, response.text
-    assert (await reload_user(account_db, user.id)).google_subject == google.subject
+    assert (await reload_user(audit_db, user.id)).google_subject == google.subject
     assert await _pending_shown(browser) is None
-    await _assert_cancelled(google_client, account_db, user, token)
+    await _assert_cancelled(google_client, audit_db, user, token)
 
 
 async def test_a_google_sign_in_of_a_linked_account_keeps_the_pending_change(

@@ -19,6 +19,7 @@ import {
   getCreateEmailChangeResendResponseMock,
   getCreateEmailChangeResponseMock,
   getCreateGoogleLinkAuthorizationResponseMock,
+  getCreateGoogleLinkChangeAuthorizationResponseMock,
   getCreateGoogleSessionResponseMock,
   getCreatePasswordLinkCheckResponseMock,
   getCreatePasswordLinkRedemptionResponseMock,
@@ -55,6 +56,8 @@ import type {
   EmailChangeVerificationRequest,
   GoogleAuthorizationDataResponse,
   GoogleLinkAuthorizationRequest,
+  GoogleLinkChangeAuthorizationRequest,
+  GoogleLinkChangeRequest,
   GoogleLinkRequest,
   GoogleSessionRequest,
   HealthDataResponse,
@@ -87,7 +90,7 @@ import type {
   UserUpdateRequest
 } from './label-suite.schemas';
 
-export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock, getListUsersResponseMock, getCreateUserResponseMock, getGetUserResponseMock, getUpdateUserResponseMock, getListAccountChangesResponseMock, getUpdateAccountStatusResponseMock, getCreatePasswordSetupMailResponseMock } from './label-suite.faker.ts';
+export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleLinkChangeAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock, getListUsersResponseMock, getCreateUserResponseMock, getGetUserResponseMock, getUpdateUserResponseMock, getListAccountChangesResponseMock, getUpdateAccountStatusResponseMock, getCreatePasswordSetupMailResponseMock } from './label-suite.faker.ts';
 
 
 export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<LoginOptionsDataResponse> | LoginOptionsDataResponse), options?: RequestHandlerOptions) => {
@@ -237,6 +240,28 @@ export const getCreateGoogleLinkAuthorizationMockHandler = (overrideResponse?: G
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getCreateGoogleLinkAuthorizationResponseMock(),
       { status: 200
+      })
+  }, options)
+}
+
+export const getCreateGoogleLinkChangeAuthorizationMockHandler = (overrideResponse?: GoogleAuthorizationDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, GoogleLinkChangeAuthorizationRequest>>[0]) => Promise<GoogleAuthorizationDataResponse> | GoogleAuthorizationDataResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, GoogleLinkChangeAuthorizationRequest>('*/api/v1/google-link-change-authorizations', async (info: Parameters<HttpResponseResolver<PathParams, GoogleLinkChangeAuthorizationRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateGoogleLinkChangeAuthorizationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCreateGoogleLinkChangeMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, GoogleLinkChangeRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, GoogleLinkChangeRequest>('*/api/v1/google-link-changes', async (info: Parameters<HttpResponseResolver<PathParams, GoogleLinkChangeRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
       })
   }, options)
 }
@@ -490,6 +515,8 @@ export const getLabelSuiteAPIMock = () => [
   getCreateEmailChangeMockHandler(),
   getGetGoogleAuthorizationMockHandler(),
   getCreateGoogleLinkAuthorizationMockHandler(),
+  getCreateGoogleLinkChangeAuthorizationMockHandler(),
+  getCreateGoogleLinkChangeMockHandler(),
   getCreateGoogleLinkMockHandler(),
   getCreateGoogleSessionMockHandler(),
   getGetHealthMockHandler(),

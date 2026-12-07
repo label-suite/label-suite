@@ -18,7 +18,6 @@ from starlette.types import Receive, Scope, Send
 
 from app.core.authz import AccessGrant, PermissionDeniedError, require_permission
 from app.core.clock import utc_now
-from app.core.cookies import SessionCookies
 from app.core.envelope import ok
 from app.core.paths import API_V1_PREFIX
 from app.core.permissions import PermissionKey
@@ -28,9 +27,6 @@ from app.modules.account.router.avatar_form import avatar_form, invalid_form, mu
 from app.modules.account.schemas import (
     EmailChangeRequest,
     EmailChangeResendRequest,
-    GoogleAuthorizationData,
-    GoogleLinkAuthorizationRequest,
-    GoogleLinkRequest,
     NotificationPreferencesData,
     NotificationPreferencesUpdateRequest,
     PasswordUpdateRequest,
@@ -39,15 +35,11 @@ from app.modules.account.schemas import (
     ProfileUpdateRequest,
 )
 from app.modules.account.service import (
-    AccountUpdateConflictError,
     EmailChangeService,
-    GoogleLinkFailedError,
-    GoogleLinkService,
     NotificationPreferenceService,
     PasswordChangeService,
     ProfileService,
     get_email_change_service,
-    get_google_link_service,
     get_notification_preference_service,
     get_password_change_service,
     get_profile_service,
@@ -249,57 +241,6 @@ async def update_notification_preferences(
 ) -> ApiResponse[NotificationPreferencesData]:
     """Replace the caller's switches for every configurable notification event at once."""
     return ok(await service.replace(grant.principal.user_id, body.events), request)
-
-
-@router.post(
-    "/google-link-authorizations",
-    responses={400: _ERROR, 401: _ERROR, 403: _ERROR, 409: _ERROR, 429: _ERROR},
-)
-async def create_google_link_authorization(
-    request: Request,
-    response: Response,
-    body: GoogleLinkAuthorizationRequest,
-    grant: Annotated[AccessGrant, Depends(REQUIRE_EDIT)],
-    service: Annotated[GoogleLinkService, Depends(get_google_link_service)],
-) -> ApiResponse[GoogleAuthorizationData]:
-    """Start linking a Google account to the caller's account.
-
-    Asks for the current password when the account has one. Returns Google's
-    authorisation URL for a full-page navigation; the flow state stays in a cookie.
-    """
-    started = await service.begin(grant.principal, body.current_password)
-    SessionCookies.set_oidc_flow(response, started.flow_cookie)
-    return ok(GoogleAuthorizationData(authorization_url=started.url), request)
-
-
-@router.post(
-    "/google-links", status_code=204, responses={400: _ERROR, 401: _ERROR, 403: _ERROR, 409: _ERROR}
-)
-async def create_google_link(
-    request: Request,
-    body: GoogleLinkRequest,
-    grant: Annotated[AccessGrant, Depends(REQUIRE_EDIT)],
-    service: Annotated[GoogleLinkService, Depends(get_google_link_service)],
-) -> Response:
-    """Finish linking with the code and state Google returned; every device signs out.
-
-    Answers 204 with no body and clears this device's sign-in cookies.
-    """
-    try:
-        await service.complete(
-            grant.principal,
-            body.code,
-            body.state,
-            SessionCookies.read_oidc_flow(request),
-            utc_now(),
-        )
-    except (GoogleLinkFailedError, AccountUpdateConflictError) as exc:
-        exc.response_hook = SessionCookies.clear_oidc_flow
-        raise
-    response = Response(status_code=204)
-    SessionCookies.clear(response)
-    SessionCookies.clear_oidc_flow(response)
-    return response
 
 
 @router.post(

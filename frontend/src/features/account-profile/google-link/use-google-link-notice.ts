@@ -7,6 +7,11 @@
  * StrictMode keeps nothing twice) and the router state is then cleared with a
  * `replace` to the same URL, so leaving and coming back or reloading does not
  * show it again. Starting a link sets or clears the same sentence.
+ *
+ * Changing the linked account (google-account-change ui-design §橫幅規則) adds
+ * `googleChangeFailed` and `googleChangeSame`; neither carries a trace id
+ * (spec 01-04 §連結 Google 帳號 第 15、16 條), and only one sentence shows at
+ * a time.
  */
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -15,7 +20,7 @@ import { isTraceId } from "@/api/api-error";
 import { isRecord } from "@/lib/type-guards";
 
 /** Which sentence the top of the section shows. */
-export type GoogleLinkNotice = "failed" | "unavailable";
+export type GoogleLinkNotice = "failed" | "unavailable" | "changeFailed" | "changeSame";
 
 /** A sentence and, for the generic one, the failed request's trace id. */
 export interface CarriedGoogleLinkNotice {
@@ -34,6 +39,8 @@ export interface CarriedGoogleLinkNotice {
 export function readGoogleLinkNotice(state: unknown): CarriedGoogleLinkNotice | null {
   if (!isRecord(state)) return null;
   if (state.googleLinkFailed === true) return { notice: "failed", traceId: null };
+  if (state.googleChangeFailed === true) return { notice: "changeFailed", traceId: null };
+  if (state.googleChangeSame === true) return { notice: "changeSame", traceId: null };
   if (state.googleLinkUnavailable === true) {
     return { notice: "unavailable", traceId: isTraceId(state.traceId) ? state.traceId : null };
   }

@@ -36,6 +36,8 @@ import type {
   GetCurrentProfileHeaders,
   GoogleAuthorizationDataResponse,
   GoogleLinkAuthorizationRequest,
+  GoogleLinkChangeAuthorizationRequest,
+  GoogleLinkChangeRequest,
   GoogleLinkRequest,
   GoogleSessionRequest,
   HealthDataResponse,
@@ -1221,6 +1223,160 @@ export const useCreateGoogleLinkAuthorization = <TError = ErrorType<ErrorRespons
         TContext
       > => {
       return useMutation(getCreateGoogleLinkAuthorizationMutationOptions(options), queryClient);
+    }
+
+/**
+ * Start changing the Google account linked to the caller's account.
+ *
+ * Asks for the current password; only an account that is linked and has a local
+ * password can change. Returns Google's authorisation URL for a full-page navigation;
+ * the flow state stays in a cookie.
+ * @summary Create Google Link Change Authorization
+ */
+export const createGoogleLinkChangeAuthorization = (
+    googleLinkChangeAuthorizationRequest: BodyType<GoogleLinkChangeAuthorizationRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<GoogleAuthorizationDataResponse>(
+      {url: `/api/v1/google-link-change-authorizations`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: googleLinkChangeAuthorizationRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateGoogleLinkChangeAuthorizationMutationKey = () => ['createGoogleLinkChangeAuthorization'] as const;
+
+export const getCreateGoogleLinkChangeAuthorizationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGoogleLinkChangeAuthorization>>, TError,CreateGoogleLinkChangeAuthorizationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createGoogleLinkChangeAuthorization>>, TError,CreateGoogleLinkChangeAuthorizationMutationVariables, TContext> => {
+
+const mutationKey = getCreateGoogleLinkChangeAuthorizationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createGoogleLinkChangeAuthorization>>, CreateGoogleLinkChangeAuthorizationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createGoogleLinkChangeAuthorization(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateGoogleLinkChangeAuthorizationMutationResult = NonNullable<Awaited<ReturnType<typeof createGoogleLinkChangeAuthorization>>>
+    export type CreateGoogleLinkChangeAuthorizationMutationBody = BodyType<GoogleLinkChangeAuthorizationRequest>
+    export type CreateGoogleLinkChangeAuthorizationMutationError = ErrorType<ErrorResponse>
+    export type CreateGoogleLinkChangeAuthorizationMutationVariables = {data: BodyType<GoogleLinkChangeAuthorizationRequest>}
+
+    /**
+ * Start changing the Google account linked to the caller's account.
+ *
+ * Asks for the current password; only an account that is linked and has a local
+ * password can change. Returns Google's authorisation URL for a full-page navigation;
+ * the flow state stays in a cookie.
+ * @summary Create Google Link Change Authorization
+ */
+export const useCreateGoogleLinkChangeAuthorization = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGoogleLinkChangeAuthorization>>, TError,CreateGoogleLinkChangeAuthorizationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createGoogleLinkChangeAuthorization>>,
+        TError,
+        CreateGoogleLinkChangeAuthorizationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateGoogleLinkChangeAuthorizationMutationOptions(options), queryClient);
+    }
+
+/**
+ * Finish changing the linked Google account with what Google returned.
+ *
+ * Every device signs out and the local password is kept. Answers 204 with no body and
+ * clears this device's sign-in cookies.
+ * @summary Create Google Link Change
+ */
+export const createGoogleLinkChange = (
+    googleLinkChangeRequest: BodyType<GoogleLinkChangeRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void>(
+      {url: `/api/v1/google-link-changes`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: googleLinkChangeRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateGoogleLinkChangeMutationKey = () => ['createGoogleLinkChange'] as const;
+
+export const getCreateGoogleLinkChangeMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGoogleLinkChange>>, TError,CreateGoogleLinkChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createGoogleLinkChange>>, TError,CreateGoogleLinkChangeMutationVariables, TContext> => {
+
+const mutationKey = getCreateGoogleLinkChangeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createGoogleLinkChange>>, CreateGoogleLinkChangeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createGoogleLinkChange(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateGoogleLinkChangeMutationResult = NonNullable<Awaited<ReturnType<typeof createGoogleLinkChange>>>
+    export type CreateGoogleLinkChangeMutationBody = BodyType<GoogleLinkChangeRequest>
+    export type CreateGoogleLinkChangeMutationError = ErrorType<ErrorResponse>
+    export type CreateGoogleLinkChangeMutationVariables = {data: BodyType<GoogleLinkChangeRequest>}
+
+    /**
+ * Finish changing the linked Google account with what Google returned.
+ *
+ * Every device signs out and the local password is kept. Answers 204 with no body and
+ * clears this device's sign-in cookies.
+ * @summary Create Google Link Change
+ */
+export const useCreateGoogleLinkChange = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGoogleLinkChange>>, TError,CreateGoogleLinkChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createGoogleLinkChange>>,
+        TError,
+        CreateGoogleLinkChangeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateGoogleLinkChangeMutationOptions(options), queryClient);
     }
 
 /**

@@ -40,6 +40,7 @@ from app.modules.account.service.login import PasswordLoginService
 from app.oidc.google import GoogleIdentity
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import PLAIN, add_user, reload_user
+from tests.support.google_link import google_records
 from tests.support.lockout import FakeLoginFailureStore
 
 pytestmark = pytest.mark.integration
@@ -148,7 +149,12 @@ class _Flow:
 
     async def identify(self, *_: Any, **__: Any) -> GoogleFlowResult:
         identity = GoogleIdentity(subject="google-sub-1", email=ANN, email_verified=True)
-        return GoogleFlowResult(identity=identity, binding=None, display_email="ann@gmail.example")
+        return GoogleFlowResult(
+            identity=identity,
+            binding=None,
+            display_email="ann@gmail.example",
+            recorded_email="ann@gmail.example",
+        )
 
 
 @pytest.mark.parametrize("branch", ["subject", "email"], ids=["linked", "auto-link"])
@@ -171,3 +177,4 @@ async def test_a_google_sign_in_resumed_after_the_deletion_writes_nothing(
             await service.complete("code", "state", "cookie", SOURCE, NOW)
 
     await _assert_deleted_untouched(audit_db, ann_id)
+    assert await google_records(audit_db, ann_id) == []

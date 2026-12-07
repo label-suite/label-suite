@@ -11,7 +11,8 @@ restrict deleting the accounts they name, so it resets the audit schema around t
 ``audit_client`` serves the harness app on top of it and stops before the reset on exit;
 ``mail_client`` does the same for the production app with mail configured, where
 ``resend`` answers the provider's API at the network boundary and ``publish`` records
-queued mail.
+queued mail. ``google_mail_client`` serves the production app with both Google and mail
+configured on top of ``audit_db``, for changing the linked Google account.
 """
 
 import secrets
@@ -45,16 +46,18 @@ def _use_fake_stores(app: FastAPI) -> None:
     app.state.email_change_limit_store = store
 
 
+def _google_values() -> dict[str, object]:
+    return {
+        "google_client_id": CLIENT_ID,
+        "google_client_secret": SecretStr(secrets.token_urlsafe(24)),
+        "google_redirect_uri": REDIRECT_URI,
+    }
+
+
 @pytest.fixture
 def google_app(tmp_path: Path, migrated_engine: AsyncEngine) -> FastAPI:
     """The production app with Google configured; a test reads its fake store from here."""
-    settings = make_test_settings(tmp_path).model_copy(
-        update={
-            "google_client_id": CLIENT_ID,
-            "google_client_secret": SecretStr(secrets.token_urlsafe(24)),
-            "google_redirect_uri": REDIRECT_URI,
-        }
-    )
+    settings = make_test_settings(tmp_path).model_copy(update=_google_values())
     app = create_app(settings)
     _use_fake_stores(app)
     return app
@@ -154,4 +157,21 @@ async def mail_client(
 ) -> AsyncIterator[httpx.AsyncClient]:
     """Yield a client for the mail-configured app; stopped before ``audit_db`` resets."""
     async with serve(mail_app) as http:
+        yield http
+
+
+@pytest.fixture
+def google_mail_app(tmp_path: Path, migrated_engine: AsyncEngine) -> FastAPI:
+    """The production app with Google and mail configured; one fake store for the counts."""
+    app = create_app(mail_settings(tmp_path, **_google_values()))
+    _use_fake_stores(app)
+    return app
+
+
+@pytest.fixture
+async def google_mail_client(
+    google_mail_app: FastAPI, audit_db: AsyncSession, publish: PublishSpy
+) -> AsyncIterator[httpx.AsyncClient]:
+    """Yield a client for the Google and mail app; stopped before ``audit_db`` resets."""
+    async with serve(google_mail_app) as http:
         yield http

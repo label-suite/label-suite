@@ -169,7 +169,7 @@ CSRF cookie 刻意讓 JS 讀得到，是系統裡唯一非 `httpOnly` 的 cookie
 
 為什麼不引入外部 IdP、為什麼這樣綁定，見 [ADR-004 的 D4](adr/004-auth-and-security.mdx#d4-google-sso-直接走-oidc) 與 [D5](adr/004-auth-and-security.mdx#d5-google-登入綁定既有帳號的條件)。
 直接整合 OIDC（`authlib`），不引入外部 IdP；沒設定 Google 時登入頁不顯示 Google 按鈕與「或」分隔線，所以 SSO 是可選的。
-Google 回報 `email_verified: true` 時才自動綁定既有 Email 帳號，並在同一筆交易內把 `hashed_password` 設為 `null`、`credential_version` 加一、撤銷所有 session。沒有任何帳號連結這個 Google 帳號、也沒有 email 相同的既有帳號，或沒有已連結的帳號、而 `email_verified` 不是 true，一律拒絕登入、不建立帳號；Google 只登入或綁定既有帳號。已連結的帳號不看 email 是否相同。
+Google 回報 `email_verified: true`、而且 email 相同的既有帳號還沒連結任何 Google 帳號時，才自動綁定那個帳號；其餘沒有帳號連結這個 Google 帳號的情形一律拒絕登入、不建立帳號，已連結的帳號不看 email 是否相同。第一次連結把 `hashed_password` 設為 `null`，在個人設定更換連結的 Google 帳號保留本地密碼；兩者都在同一筆交易內把 `credential_version` 加一、撤銷所有 session。完整的條件見 [ADR-004 的 D5](adr/004-auth-and-security.mdx#d5-google-登入綁定既有帳號的條件)。
 
 ## API 契約
 
@@ -534,6 +534,7 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-07 | Google 自動綁定只限還沒連結任何 Google 帳號的帳號，在個人設定更換連結的 Google 帳號保留本地密碼（[§Google SSO](#google-sso)，理由見 [ADR-004 D5](adr/004-auth-and-security.mdx#d5-google-登入綁定既有帳號的條件)） | 自動綁定沒有看帳號是否已連結 Google，綁定一律清掉本地密碼 | [#953](https://github.com/label-suite/label-suite/issues/953#issuecomment-7469498720) |
 | 2026-12-05 | 稽核紀錄一直保留，個資值另存 `pii_values` 並於 13 個月後每日清除；清除機制的審核以維護者裁定、規劃審閱、不同模型家族的程式審查三樣 PR 證據為準（[§稽核與可追溯](#稽核與可追溯)） | 「沒有自動刪除；任何封存或清除機制都要另外經過審核」；`payload_summary` 過了保留期去識別化 | [#934](https://github.com/label-suite/label-suite/issues/934)；audit-pii-purge clarification Q2 |
 | 2026-12-04 | `audit_events` 的 `actor_role` 記系統角色快照、任務角色放 `details`；`payload_summary` 存個資原值並在註冊表標 `pii`，過了保留期去識別化（[§稽核與可追溯](#稽核與可追溯)） | `actor_role`「當時的角色」；`payload_summary`「去識別化的 JSON」 | [#757](https://github.com/label-suite/label-suite/issues/757)；audit-log-core clarification Q1、Q4 |
 | 2026-12-02 | 前端 `pnpm audit` 暫時豁免 `GHSA-x8j4-g9rr-8j87`，等升到 React Router v7 後移除（[§部署與維運](#部署與維運)） | 前端 `pnpm audit --prod --audit-level high` 不留任何豁免 | [#882](https://github.com/label-suite/label-suite/issues/882)；升級見 [#881](https://github.com/label-suite/label-suite/issues/881) |

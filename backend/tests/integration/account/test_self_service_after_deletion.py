@@ -193,7 +193,12 @@ class _LinkFlow:
         identity = GoogleIdentity(
             subject="google-sub-1", email="ann@gmail.example", email_verified=True
         )
-        return GoogleFlowResult(identity=identity, binding=None, display_email="ann@gmail.example")
+        return GoogleFlowResult(
+            identity=identity,
+            binding=None,
+            display_email="ann@gmail.example",
+            recorded_email="ann@gmail.example",
+        )
 
 
 @pytest.mark.parametrize("when", WHEN)

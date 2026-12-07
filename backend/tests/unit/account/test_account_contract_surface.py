@@ -46,6 +46,7 @@ LIMITED_OPERATIONS = {
     "createSession",
     "updateCurrentPassword",
     "createGoogleLinkAuthorization",
+    "createGoogleLinkChangeAuthorization",
     "createEmailChange",
     "createEmailChangeResend",
 }

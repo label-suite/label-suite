@@ -136,7 +136,12 @@
     "confirmHint": "為了確認是你本人，連結前請輸入現有密碼",
     "confirm": "確認並前往 Google",
     "cancel": "取消",
-    "failed": "沒有連結 Google 帳號，請再試一次"
+    "failed": "沒有連結 Google 帳號，請再試一次",
+    "change": "更換 Google 帳號",
+    "changeConfirmHint": "為了確認是你本人，更換前請輸入現有密碼",
+    "noPasswordHint": "設定密碼後才能更換 Google 帳號",
+    "changeSame": "沒有更換 Google 帳號，你選的是目前連結的帳號",
+    "changeFailed": "沒有更換 Google 帳號，請再試一次"
   },
   "error": {
     "unavailable": "平台暫時沒有回應，請稍後再試。"

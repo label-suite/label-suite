@@ -245,6 +245,31 @@ class AccountUpdateConflictError(AppError):
     message_key = "account.update_conflict"
 
 
+class GoogleChangeFailedError(AppError):
+    """``400``: changing the linked Google account did not happen; one code for all.
+
+    The flow does not verify, is not a change flow or not this session's, Google
+    refuses, the Google account is linked to another account, or the caller has no
+    Google link or no local password. The answer never says which, nor whom the Google
+    account belongs to (spec 01-04 第 16 條, Q58).
+    """
+
+    status_code = 400
+    code = "ACCOUNT_GOOGLE_CHANGE_FAILED"
+    message_key = "account.google_change_failed"
+
+
+class GoogleAccountUnchangedError(AppError):
+    """``409``: Google verified the Google account that is already linked; nothing changed.
+
+    Nothing is written, no record is kept and no mail is sent (spec 01-04 第 15 條).
+    """
+
+    status_code = 409
+    code = "ACCOUNT_GOOGLE_ACCOUNT_UNCHANGED"
+    message_key = "account.google_account_unchanged"
+
+
 class GoogleLinkFailedError(AppError):
     """``400``: linking a Google account from the profile did not happen; one code for all.
 

@@ -1,11 +1,12 @@
-"""The Google OIDC flow shared by sign-in and linking (system-design D3, T1, ADR-004 D5).
+"""The Google OIDC flow shared by sign-in, linking and changing the linked account.
 
-The flow state (``state``, ``nonce``, PKCE verifier, expiry, the intent and, for a link,
-the account and session it was started for) travels in a signed, ``HttpOnly`` cookie, so
-the server keeps nothing between the two requests. A cookie read for another intent is
-no flow at all; a cookie from before intents existed reads as a sign-in. A link's
-``state`` starts with ``link.`` so the callback page can tell the two apart; the prefix
-is not a secret, because the whole ``state`` must match the signed cookie.
+The flow state (``state``, ``nonce``, PKCE verifier, expiry, the intent and, for a link
+or a change, the account and session it was started for) travels in a signed,
+``HttpOnly`` cookie, so the server keeps nothing between the two requests. A cookie read
+for another intent is no flow at all; a cookie from before intents existed reads as a
+sign-in. A link's ``state`` starts with ``link.`` and a change's with ``change.`` so the
+callback page can tell the three apart; the prefix is not a secret, because the whole
+``state`` must match the signed cookie.
 """
 
 import hmac
@@ -19,13 +20,15 @@ from fastapi import Request
 from app.core.clock import Clock, utc_now
 from app.core.config import Settings
 from app.core.cookies import OIDC_FLOW_MAX_AGE
-from app.core.email_identity import EmailTooLongError, normalize_email
+from app.core.email_identity import EmailTooLongError, fold_email, normalize_email
 from app.core.tokens import new_opaque_token, sign_payload, verify_payload
 from app.modules.account.service.errors import GoogleFlowInvalidError, GoogleUnavailableError
 from app.oidc.google import GoogleIdentity, GoogleOidcClient, GoogleOidcError
 
 __all__ = [
+    "CHANGE_STATE_PREFIX",
     "LINK_STATE_PREFIX",
+    "MAX_RECORDED_EMAIL_LENGTH",
     "GoogleAuthorization",
     "GoogleFlowBinding",
     "GoogleFlowIntent",
@@ -34,15 +37,29 @@ __all__ = [
     "ReadFlow",
     "display_email",
     "get_google_oidc_flow",
+    "recorded_email",
 ]
 
-GoogleFlowIntent = Literal["login", "link"]
-"""What a flow is for: signing in, or linking the signed-in caller's account."""
+GoogleFlowIntent = Literal["login", "link", "change"]
+"""What a flow is for: signing in, linking the signed-in caller's account, or changing
+the Google account it is linked to."""
 
 _INTENTS: frozenset[str] = frozenset(get_args(GoogleFlowIntent))
 
 LINK_STATE_PREFIX = "link."
 """The start of a link's ``state``; ``new_opaque_token`` never contains a ``.``."""
+
+CHANGE_STATE_PREFIX = "change."
+"""The start of a change's ``state``; ``new_opaque_token`` never contains a ``.``."""
+
+MAX_RECORDED_EMAIL_LENGTH = 1024
+"""The longest Email kept for the audit record and the notice (the audit field's limit)."""
+
+_STATE_PREFIXES: dict[str, str] = {
+    "login": "",
+    "link": LINK_STATE_PREFIX,
+    "change": CHANGE_STATE_PREFIX,
+}
 
 
 @dataclass(frozen=True)
@@ -60,7 +77,7 @@ class GoogleAuthorization:
 
 @dataclass(frozen=True)
 class GoogleFlowBinding:
-    """The account and session a link flow was started for.
+    """The account and session a link or change flow was started for.
 
     Attributes:
         user_id: The caller's account.
@@ -79,7 +96,8 @@ class ReadFlow:
         state: The ``state`` it was issued with.
         nonce: The ``nonce`` the ID token must carry.
         verifier: The PKCE verifier.
-        binding: The account and session of a link flow; ``None`` for a sign-in.
+        binding: The account and session of a link or change flow; ``None`` for a
+            sign-in.
     """
 
     state: str
@@ -94,14 +112,18 @@ class GoogleFlowResult:
 
     Attributes:
         identity: The verified Google identity.
-        binding: The account and session of a link flow; ``None`` for a sign-in.
+        binding: The account and session of a link or change flow; ``None`` for a
+            sign-in.
         display_email: Google's Email, normalised; ``None`` when longer than 254
-            characters once normalised.
+            characters once normalised. Only this is stored in ``users.google_email``.
+        recorded_email: Google's Email as the audit record and the change notice keep
+            it; never empty unless Google reported an empty Email (``recorded_email``).
     """
 
     identity: GoogleIdentity
     binding: GoogleFlowBinding | None
     display_email: str | None
+    recorded_email: str
 
 
 def display_email(reported: str) -> str | None:
@@ -113,8 +135,21 @@ def display_email(reported: str) -> str | None:
     return normalised or None
 
 
+def recorded_email(reported: str) -> str:
+    """Return Google's Email as the audit record and the change notice keep it.
+
+    The display value when there is one; otherwise the folded value (``fold_email``),
+    or ``reported`` itself when folding leaves nothing; cut to 1024 characters.
+    """
+    shown = display_email(reported)
+    if shown is not None:
+        return shown
+    folded = fold_email(reported) or reported
+    return folded[:MAX_RECORDED_EMAIL_LENGTH]
+
+
 class GoogleOidcFlow:
-    """Issues, reads and completes the Google flow for sign-in and linking.
+    """Issues, reads and completes the Google flow for sign-in, linking and changing.
 
     Args:
         settings: The running app's settings.
@@ -158,19 +193,19 @@ class GoogleOidcFlow:
         """Create a fresh flow for ``intent`` and Google's authorisation URL for it.
 
         Args:
-            intent: ``login`` or ``link``.
-            binding: The caller's account and session; required for ``link``.
+            intent: ``login``, ``link`` or ``change``.
+            binding: The caller's account and session; required for ``link`` and
+                ``change``, absent for ``login``.
 
         Raises:
             GoogleUnavailableError: This deployment has no Google sign-in.
-            ValueError: ``link`` without a binding, or a binding for ``login``.
+            ValueError: ``link`` or ``change`` without a binding, or a binding for
+                ``login``.
         """
-        if (intent == "link") != (binding is not None):
-            raise ValueError("a link flow needs a binding and a sign-in flow has none")
+        if (intent != "login") != (binding is not None):
+            raise ValueError("a link or change flow needs a binding and a sign-in flow has none")
         client = self._client()
-        state = new_opaque_token()
-        if intent == "link":
-            state = LINK_STATE_PREFIX + state
+        state = _STATE_PREFIXES[intent] + new_opaque_token()
         nonce, verifier = new_opaque_token(), new_opaque_token()
         payload: dict[str, Any] = {
             "state": state,
@@ -193,7 +228,8 @@ class GoogleOidcFlow:
         Raises:
             GoogleFlowInvalidError: The cookie is missing, forged, malformed or expired,
                 ``state`` differs, or it was issued for another intent (a cookie without
-                an intent counts as ``login``; a link cookie must carry its binding).
+                an intent counts as ``login``; a link or change cookie must carry its
+                binding).
         """
         payload = None if flow_cookie is None else verify_payload(self._flow_key, flow_cookie)
         if payload is None:
@@ -214,7 +250,7 @@ class GoogleOidcFlow:
             expired
             or issued_for not in _INTENTS
             or issued_for != intent
-            or (intent == "link") != (read.binding is not None)
+            or (intent != "login") != (read.binding is not None)
             or not hmac.compare_digest(read.state.encode(), state.encode())
         ):
             raise GoogleFlowInvalidError
@@ -258,7 +294,10 @@ class GoogleOidcFlow:
         except GoogleOidcError:
             raise GoogleFlowInvalidError from None
         return GoogleFlowResult(
-            identity=identity, binding=flow.binding, display_email=display_email(identity.email)
+            identity=identity,
+            binding=flow.binding,
+            display_email=display_email(identity.email),
+            recorded_email=recorded_email(identity.email),
         )
 
 

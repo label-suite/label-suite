@@ -7,12 +7,14 @@ import { Label } from "@/components/ui/label";
 
 import { FieldMessage } from "../field-message";
 import { SubmitButton } from "../submit-button";
-import type { GoogleLink } from "./use-google-link";
+import type { GoogleLink, GoogleLinkPurpose } from "./use-google-link";
 
 /** Props of {@link GoogleLinkConfirmation}. */
 export interface GoogleLinkConfirmationProps {
   /** The link's state and actions. */
   link: GoogleLink;
+  /** Linking a first Google account or changing the linked one; only the hint differs. */
+  purpose: GoogleLinkPurpose;
 }
 
 /**
@@ -20,9 +22,11 @@ export interface GoogleLinkConfirmationProps {
  * GoogleLinkConfirmation; spec 01-04 Q37): the same password field as the
  * password section, its hint, 「確認並前往 Google」 (disabled while the field
  * is empty) and 「取消」. While the start is sent, all three are natively
- * disabled. A wrong password or the pause shows under the field.
+ * disabled. A wrong password or the pause shows under the field. A change
+ * uses the same field and buttons with its own hint (spec 01-04 §連結 Google
+ * 帳號 第 11 條).
  */
-export function GoogleLinkConfirmation({ link }: GoogleLinkConfirmationProps) {
+export function GoogleLinkConfirmation({ link, purpose }: GoogleLinkConfirmationProps) {
   const { t } = useTranslation("profile");
   const id = useId();
   const submitting = link.step === "submitting";
@@ -57,7 +61,7 @@ export function GoogleLinkConfirmation({ link }: GoogleLinkConfirmationProps) {
           }}
         />
         <p id={`${id}-hint`} className="text-(length:--text-label) text-muted-foreground">
-          {t("google.confirmHint")}
+          {purpose === "change" ? t("google.changeConfirmHint") : t("google.confirmHint")}
         </p>
         <FieldMessage id={`${id}-error`} message={error} />
       </div>

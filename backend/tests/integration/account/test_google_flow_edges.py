@@ -97,16 +97,16 @@ async def test_an_account_linked_to_another_google_account_is_not_relinked(
 
 
 async def test_email_verified_as_the_string_true_links_the_account(
-    google_client: httpx.AsyncClient, account_db: AsyncSession, google: FakeGoogle
+    google_client: httpx.AsyncClient, audit_db: AsyncSession, google: FakeGoogle
 ) -> None:
-    user = await add_user(account_db)
+    user = await add_user(audit_db)
     google.email = "USER@example.com"
     google.email_verified = "true"
 
     response = await _complete(Browser(google_client), google)
 
     assert response.status_code == 201
-    assert (await reload_user(account_db, user.id)).google_subject == "google-sub-1"
+    assert (await reload_user(audit_db, user.id)).google_subject == "google-sub-1"
 
 
 async def test_a_token_for_another_audience_is_400_even_when_azp_names_us(
