@@ -31,7 +31,7 @@
 
 - **T1** #719、#720 已降為 `--text-label` 的位置不動。
 - **T2** 寫死 px 的測試規則只管 `components/ui/`；`features/` 的 13px 仍全部改用 `--text-meta`。
-- **T3** 「寫死」指 `[Npx]` 任意值；對不到 token 的值（11px 表頭、switch 的 22px／3px／18px、焦點環 3px）登記為例外並寫理由，不就近取值；焦點環 `ring-[3px]` 以單一例外值登記。
+- **T3** 「寫死」指任意值方括號內的數值 px（含 calc()、大小寫、巢狀括號、`/[...]` 行高修飾）；對不到 token 的值（11px 表頭、switch 的 22px／3px／18px、焦點環 3px、toast 容器寬度 384px、內容分頁 2px 底線）登記為例外並寫理由，不就近取值；焦點環 `ring-[3px]` 逐檔登記九筆。實作後共 15 筆，完整清單以 `frontend/src/components/ui/tokens-usage.test.ts` 的 `PX_EXCEPTIONS` 為準（toast、content-tabs 兩筆是審查擴大偵測後依本條登記）。
 - **T4** `theme.css` 只在 Tailwind 必須登記時才改；`--leading-*` 只在行高需要對齊時才加。
 - **T5** spec delta 的來源引用 #968 與上述裁定。
 
