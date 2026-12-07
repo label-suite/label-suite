@@ -9,3 +9,4 @@
 - [x] 1.5 驗證：用與 1.1 相同的 `E2E_BASE_URL`、`E2E_API_URL` 重跑 `pnpm --filter e2e exec playwright test account/google-change.spec.ts account/profile-avatar.spec.ts --repeat-each=20 --retries=0`，0 失敗且輸出無 `Test ended`；執行 `pnpm --filter e2e exec tsc --noEmit -p .` 與 `pnpm --filter e2e test:static` 都通過（含 1.2 的真實檔案樹檢查轉綠）。輸出的統計尾段與 `Test ended` 的 grep 結果留給 `acceptance.md` [@frontend-developer]
 
 - 1.2 補記：靜態檢查改以 TypeScript 編譯器 API 解析語法樹（會跟隨一層相對 import 的 helper、依 page／context 分別比對收尾、忽略註解與字串），取代原本的文字比對。
+- 1.2 補記二：靜態檢查改為追蹤精確的接收者（`page`、`otherPage`、`page.context()`，區域 `const` 別名會解開），helper 的參數對應到呼叫端的引數，並把以回呼傳入 `test`、`test.beforeEach`、`test.beforeAll`、`test.describe` 的註冊函式視為註冊點。已知限制（不偵測）：第二層 import、非函式的 handler 變數、`routeFromHAR`、經過一層以上間接傳遞的 owner。

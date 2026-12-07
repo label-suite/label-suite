@@ -154,25 +154,133 @@ function isFunctionNode(node) {
   );
 }
 
+/** @typedef {{ index: number, prop?: string }} ParameterBinding */
+
 /**
- * Whether a route owner is a browser context (`context`, `browserContext`,
- * `page.context()`) rather than a page; the two are cleaned up separately.
+ * Unwraps parentheses, `await`, `!` and `as` around an expression.
  *
- * @param {ts.Expression} receiver
- * @returns {"page" | "context"}
+ * @param {ts.Expression} expression
+ * @returns {ts.Expression}
  */
-function ownerKind(receiver) {
-  if (ts.isIdentifier(receiver)) {
-    return /context$/i.test(receiver.text) ? "context" : "page";
-  }
-  if (
-    ts.isCallExpression(receiver) &&
-    ts.isPropertyAccessExpression(receiver.expression) &&
-    receiver.expression.name.text === "context"
+function unwrap(expression) {
+  let current = expression;
+  while (
+    ts.isParenthesizedExpression(current) ||
+    ts.isAwaitExpression(current) ||
+    ts.isNonNullExpression(current) ||
+    ts.isAsExpression(current)
   ) {
-    return "context";
+    current = current.expression;
   }
-  return "page";
+  return current;
+}
+
+/**
+ * @param {ts.SourceFile} sourceFile
+ * @param {string} name
+ * @returns {ts.Expression | undefined} The initialiser of a local `const name = <expr>` that is not a function.
+ */
+function findAliasInitializer(sourceFile, name) {
+  /** @type {ts.Expression | undefined} */
+  let found;
+  walk(sourceFile, (node) => {
+    if (
+      found === undefined &&
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === name &&
+      node.initializer !== undefined &&
+      !isFunctionNode(node.initializer)
+    ) {
+      found = node.initializer;
+    }
+  });
+  return found;
+}
+
+/**
+ * Normalised text of the exact receiver of a call: identifiers resolve through
+ * a local `const x = <expr>` alias, so `ctx` after `const ctx = page.context()`
+ * becomes `page.context()`, and `otherPage` stays `otherPage`.
+ *
+ * @param {ts.Expression} expression
+ * @param {ts.SourceFile} sourceFile
+ * @param {number} [depth]
+ * @returns {string}
+ */
+function resolveKey(expression, sourceFile, depth = 0) {
+  const node = unwrap(expression);
+  if (ts.isIdentifier(node)) {
+    const alias = depth < 4 ? findAliasInitializer(sourceFile, node.text) : undefined;
+    return alias === undefined ? node.text : resolveKey(alias, sourceFile, depth + 1);
+  }
+  if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+    return `${resolveKey(node.expression.expression, sourceFile, depth)}.${node.expression.name.text}()`;
+  }
+  if (ts.isPropertyAccessExpression(node)) {
+    return `${resolveKey(node.expression, sourceFile, depth)}.${node.name.text}`;
+  }
+  return node.getText(sourceFile).replace(/\s+/g, "");
+}
+
+/**
+ * @param {ts.FunctionLikeDeclaration} fn
+ * @returns {Map<string, ParameterBinding>} Parameter names, and the names destructured from an object parameter, by position.
+ */
+function parameterBindings(fn) {
+  /** @type {Map<string, ParameterBinding>} */
+  const bindings = new Map();
+  fn.parameters.forEach((parameter, index) => {
+    if (ts.isIdentifier(parameter.name)) {
+      bindings.set(parameter.name.text, { index });
+    } else if (ts.isObjectBindingPattern(parameter.name)) {
+      for (const element of parameter.name.elements) {
+        if (ts.isIdentifier(element.name)) {
+          bindings.set(element.name.text, {
+            index,
+            prop: (element.propertyName ?? element.name).getText(),
+          });
+        }
+      }
+    }
+  });
+  return bindings;
+}
+
+/**
+ * Rewrites the root identifier of a receiver key from a helper's parameter to
+ * what the caller supplies: `install(otherPage)` gives `otherPage`, and
+ * `install({ page })` or a callback `install` given the fixtures gives `page`.
+ *
+ * @param {string} key
+ * @param {Map<string, ParameterBinding>} bindings
+ * @param {readonly ts.Expression[] | undefined} args Call arguments; undefined when used as a callback.
+ * @param {ts.SourceFile} callSite
+ * @returns {string}
+ */
+function bindKey(key, bindings, args, callSite) {
+  const root = /^[A-Za-z_$][\w$]*/.exec(key);
+  const binding = root === null ? undefined : bindings.get(root[0]);
+  if (root === null || binding === undefined) {
+    return key;
+  }
+  const rest = key.slice(root[0].length);
+  const arg = args?.[binding.index];
+  if (binding.prop === undefined) {
+    return (arg === undefined ? root[0] : resolveKey(arg, callSite)) + rest;
+  }
+  const prop = binding.prop;
+  if (arg !== undefined && ts.isObjectLiteralExpression(unwrap(arg))) {
+    for (const property of /** @type {ts.ObjectLiteralExpression} */ (unwrap(arg)).properties) {
+      if (ts.isShorthandPropertyAssignment(property) && property.name.text === prop) {
+        return resolveKey(property.name, callSite) + rest;
+      }
+      if (ts.isPropertyAssignment(property) && property.name.getText() === prop) {
+        return resolveKey(property.initializer, callSite) + rest;
+      }
+    }
+  }
+  return prop + rest;
 }
 
 /**
@@ -235,13 +343,13 @@ function handlerFetches(call, sourceFile) {
 }
 
 /**
- * Finds the `<owner>.route(...)` calls whose handler fetches.
+ * Finds the `<receiver>.route(...)` calls whose handler fetches.
  *
  * @param {ts.SourceFile} sourceFile
- * @returns {{ node: ts.CallExpression, owner: "page" | "context" }[]}
+ * @returns {{ node: ts.CallExpression, key: string }[]}
  */
 function findFetchingRoutes(sourceFile) {
-  /** @type {{ node: ts.CallExpression, owner: "page" | "context" }[]} */
+  /** @type {{ node: ts.CallExpression, key: string }[]} */
   const routes = [];
   walk(sourceFile, (node) => {
     if (
@@ -250,7 +358,7 @@ function findFetchingRoutes(sourceFile) {
       node.expression.name.text === "route" &&
       handlerFetches(node, sourceFile)
     ) {
-      routes.push({ node, owner: ownerKind(node.expression.expression) });
+      routes.push({ node, key: resolveKey(node.expression.expression, sourceFile) });
     }
   });
   return routes;
@@ -270,20 +378,22 @@ function isInside(node, functions) {
   return false;
 }
 
+/** @typedef {{ keys: Set<string>, bindings: Map<string, ParameterBinding> }} Registrar */
+
 /**
- * Maps the names of functions that register a fetching route to their owners.
+ * Finds the functions that register a fetching route, by name.
  *
  * @param {ts.SourceFile} sourceFile
- * @returns {{ byName: Map<string, Set<"page" | "context">>, functions: Set<ts.Node> }}
+ * @returns {{ byName: Map<string, Registrar>, functions: Set<ts.Node> }}
  */
 function findRegisteringFunctions(sourceFile) {
-  /** @type {Map<string, Set<"page" | "context">>} */
+  /** @type {Map<string, Registrar>} */
   const byName = new Map();
   /** @type {Set<ts.Node>} */
   const functions = new Set();
   const routes = findFetchingRoutes(sourceFile);
   walk(sourceFile, (node) => {
-    /** @type {{ name: string, fn: ts.Node } | undefined} */
+    /** @type {{ name: string, fn: ts.FunctionLikeDeclaration } | undefined} */
     let declared;
     if (ts.isFunctionDeclaration(node) && node.name !== undefined) {
       declared = { name: node.name.text, fn: node };
@@ -298,10 +408,14 @@ function findRegisteringFunctions(sourceFile) {
     if (declared === undefined) {
       return;
     }
-    const inner = routes.filter((route) => isInside(route.node, new Set([declared.fn])));
+    const fn = declared.fn;
+    const inner = routes.filter((route) => isInside(route.node, new Set([fn])));
     if (inner.length > 0) {
-      functions.add(declared.fn);
-      byName.set(declared.name, new Set(inner.map((route) => route.owner)));
+      functions.add(fn);
+      byName.set(declared.name, {
+        keys: new Set(inner.map((route) => route.key)),
+        bindings: parameterBindings(fn),
+      });
     }
   });
   return { byName, functions };
@@ -340,14 +454,28 @@ function lineOf(node, sourceFile) {
  * Finds spec files that register a route whose handler calls `fetch` on its
  * request and do not wait for it in a `test.afterEach` (spec "呼叫 route.fetch()
  * 的攔截器在測試結束前收乾淨"). The check reads the TypeScript syntax tree, so
- * comments and strings never count. A route is found when it is registered in
- * the spec or in a function the spec imports from a project helper (one level),
- * under any handler parameter name. Each such registration needs a
- * `test.afterEach` whose scope (the file or the enclosing `test.describe`)
- * contains it and whose body calls `<same owner>.unrouteAll({ behavior: "wait" })`,
- * where the owner is `page` or `context`. An `unrouteAll` call with
+ * comments and strings never count.
+ *
+ * A route is found when it is registered in the spec, or in a function the spec
+ * calls (or passes as the callback of `test`, `test.beforeEach`,
+ * `test.beforeAll` or `test.describe`) that is declared in the spec or imported
+ * one level from a project helper, under any handler parameter name. Its owner
+ * is the exact receiver: `page`, `otherPage`, `page.context()` and so on. A
+ * local `const ctx = page.context()` resolves to `page.context()`, so `ctx` and
+ * `page.context()` are the same owner but a separate `context` fixture is not.
+ * A helper's parameter is mapped to the argument at the call site
+ * (`install(otherPage)`, `install({ page })`) or, as a callback, to the fixture
+ * name it destructures.
+ *
+ * Each site needs a `test.afterEach` whose scope (the file or the enclosing
+ * `test.describe`) contains it and whose body calls
+ * `<same owner>.unrouteAll({ behavior: "wait" })`. An `unrouteAll` call with
  * `behavior: "ignoreErrors"` in such a file is also a violation. An unroute at
  * the end of a test body does not count: it is skipped when an assertion throws.
+ *
+ * Documented limits (not detected): second-level imports, handlers held in a
+ * non-function variable, `routeFromHAR`, and owners passed through more than
+ * one indirection. A same-named `const` elsewhere in the file may shadow an alias.
  *
  * @param {{ path: string, content: string }[]} files All files of the package.
  * @returns {{ path: string, reason: string }[]}
@@ -355,6 +483,7 @@ function lineOf(node, sourceFile) {
 export function findUncleanedFetchInterceptors(files) {
   /** @type {{ path: string, reason: string }[]} */
   const hits = [];
+  const CALLBACK_HOSTS = new Set(["test", "test.beforeEach", "test.beforeAll", "test.describe"]);
   for (const file of files.filter((candidate) => candidate.path.endsWith(SPEC_SUFFIX))) {
     const sourceFile = ts.createSourceFile(
       file.path,
@@ -365,8 +494,11 @@ export function findUncleanedFetchInterceptors(files) {
     );
     const local = findRegisteringFunctions(sourceFile);
 
-    /** @type {Map<string, Set<"page" | "context">>} */
-    const importedRegistering = new Map();
+    /** @type {Map<string, { registrar: Registrar, source: ts.SourceFile }>} */
+    const registrars = new Map();
+    for (const [name, registrar] of local.byName) {
+      registrars.set(name, { registrar, source: sourceFile });
+    }
     for (const statement of sourceFile.statements) {
       if (
         !ts.isImportDeclaration(statement) ||
@@ -389,26 +521,46 @@ export function findUncleanedFetchInterceptors(files) {
       );
       const { byName } = findRegisteringFunctions(helperSource);
       for (const element of statement.importClause.namedBindings.elements) {
-        const owners = byName.get((element.propertyName ?? element.name).text);
-        if (owners !== undefined) {
-          importedRegistering.set(element.name.text, owners);
+        const registrar = byName.get((element.propertyName ?? element.name).text);
+        if (registrar !== undefined) {
+          registrars.set(element.name.text, { registrar, source: helperSource });
         }
       }
     }
 
-    /** @type {{ node: ts.Node, owner: "page" | "context" }[]} */
+    /** @type {{ node: ts.Node, key: string }[]} */
     const sites = [];
     for (const route of findFetchingRoutes(sourceFile)) {
       if (!isInside(route.node, local.functions)) {
         sites.push(route);
       }
     }
+    /**
+     * @param {ts.Node} node The call or callback reference.
+     * @param {string} name The registrar's local name.
+     * @param {readonly ts.Expression[] | undefined} args
+     */
+    const addRegistrarSites = (node, name, args) => {
+      const entry = registrars.get(name);
+      if (entry === undefined) {
+        return;
+      }
+      for (const key of entry.registrar.keys) {
+        sites.push({ node, key: bindKey(key, entry.registrar.bindings, args, sourceFile) });
+      }
+    };
     walk(sourceFile, (node) => {
-      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-        const owners =
-          local.byName.get(node.expression.text) ?? importedRegistering.get(node.expression.text);
-        for (const owner of owners ?? []) {
-          sites.push({ node, owner });
+      if (!ts.isCallExpression(node)) {
+        return;
+      }
+      if (ts.isIdentifier(node.expression)) {
+        addRegistrarSites(node, node.expression.text, node.arguments);
+      }
+      if (CALLBACK_HOSTS.has(node.expression.getText(sourceFile))) {
+        for (const argument of node.arguments) {
+          if (ts.isIdentifier(argument)) {
+            addRegistrarSites(argument, argument.text, undefined);
+          }
         }
       }
     });
@@ -416,29 +568,38 @@ export function findUncleanedFetchInterceptors(files) {
       continue;
     }
 
-    /** @type {{ scope: ts.Node, owners: Set<"page" | "context"> }[]} */
+    /** @type {{ scope: ts.Node, owners: Set<string> }[]} */
     const hooks = [];
-    /** @type {boolean} */
     let ignoresErrors = false;
+    /**
+     * @param {ts.CallExpression} call
+     * @param {string} behavior
+     */
+    const hasBehavior = (call, behavior) => {
+      const options = call.arguments[0];
+      return (
+        options !== undefined &&
+        ts.isObjectLiteralExpression(options) &&
+        options.properties.some(
+          (property) =>
+            ts.isPropertyAssignment(property) &&
+            property.name.getText(sourceFile) === "behavior" &&
+            ts.isStringLiteralLike(property.initializer) &&
+            property.initializer.text === behavior,
+        )
+      );
+    };
     walk(sourceFile, (node) => {
       if (!ts.isCallExpression(node)) {
         return;
       }
       const callee = node.expression;
-      if (ts.isPropertyAccessExpression(callee) && callee.name.text === "unrouteAll") {
-        const options = node.arguments[0];
-        if (options !== undefined && ts.isObjectLiteralExpression(options)) {
-          for (const property of options.properties) {
-            if (
-              ts.isPropertyAssignment(property) &&
-              property.name.getText(sourceFile) === "behavior" &&
-              ts.isStringLiteralLike(property.initializer) &&
-              property.initializer.text === "ignoreErrors"
-            ) {
-              ignoresErrors = true;
-            }
-          }
-        }
+      if (
+        ts.isPropertyAccessExpression(callee) &&
+        callee.name.text === "unrouteAll" &&
+        hasBehavior(node, "ignoreErrors")
+      ) {
+        ignoresErrors = true;
       }
       if (
         ts.isPropertyAccessExpression(callee) &&
@@ -450,46 +611,33 @@ export function findUncleanedFetchInterceptors(files) {
         if (callback === undefined || !isFunctionNode(callback)) {
           return;
         }
-        /** @type {Set<"page" | "context">} */
+        /** @type {Set<string>} */
         const owners = new Set();
         walk(callback.body, (inner) => {
           if (
             ts.isCallExpression(inner) &&
             ts.isPropertyAccessExpression(inner.expression) &&
-            inner.expression.name.text === "unrouteAll"
+            inner.expression.name.text === "unrouteAll" &&
+            hasBehavior(inner, "wait")
           ) {
-            const options = inner.arguments[0];
-            const waits =
-              options !== undefined &&
-              ts.isObjectLiteralExpression(options) &&
-              options.properties.some(
-                (property) =>
-                  ts.isPropertyAssignment(property) &&
-                  property.name.getText(sourceFile) === "behavior" &&
-                  ts.isStringLiteralLike(property.initializer) &&
-                  property.initializer.text === "wait",
-              );
-            if (waits) {
-              owners.add(ownerKind(inner.expression.expression));
-            }
+            owners.add(resolveKey(inner.expression.expression, sourceFile));
           }
         });
-        const statement = node.parent;
-        hooks.push({ scope: statement.parent ?? sourceFile, owners });
+        hooks.push({ scope: node.parent.parent ?? sourceFile, owners });
       }
     });
 
     for (const site of sites) {
       const covered = hooks.some(
         (hook) =>
-          hook.owners.has(site.owner) &&
+          hook.owners.has(site.key) &&
           hook.scope.pos <= site.node.pos &&
           site.node.end <= hook.scope.end,
       );
       if (!covered) {
         hits.push({
           path: file.path,
-          reason: `line ${lineOf(site.node, sourceFile)}: no test.afterEach covering this ${site.owner} route with ${site.owner}.unrouteAll({ behavior: "wait" })`,
+          reason: `line ${lineOf(site.node, sourceFile)}: no test.afterEach covering this ${site.key}.route with ${site.key}.unrouteAll({ behavior: "wait" })`,
         });
       }
     }
