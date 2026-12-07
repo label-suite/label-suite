@@ -35,8 +35,9 @@
 | `features/account-profile/profile-skeleton.tsx:26,33,72`                                                              | `h-[42px]`、`w-[90px]`、`size-[72px]` | 例外                           | 骨架尺寸貼合載入後內容，`skeleton.md` 明寫「本來就不該 token 化」                                                                                                 |
 | `features/account-profile/notification-preferences/notification-matrix.tsx:47`                                        | `w-[90px]`                            | 例外                           | 矩陣欄寬，無對應 token（64 與 90 不等）                                                                                                                           |
 | `features/account-profile/avatar-slot.tsx:51`                                                                         | `size-[72px]`、`outline-offset-[3px]` | 例外                           | 頭像 72px（`avatar.md`、G-17、G-35，與骨架同值）；焦點外框偏移 3px 無 token                                                                                       |
+| `components/ui/toast.tsx`                                                                                             | `w-[min(384px,calc(100vw-32px))]`     | 例外                           | 容器寬度字面值（`toast.md:41`）；沒有任何尺寸 token 等於 384px，畫面不變。盤點時新發現，登錄於允許清單                                                            |
 
-測試規則（`tokens-usage.test.ts`）只掃 `components/ui/`（待決問題 3）：禁止字級類別與寬高、內距、尺寸類別的 `[Npx]` 任意值，允許清單只登錄上表 `components/ui/` 內的例外（`text-[11px]`、`h-[22px]`、`p-[3px]`、`translate-x-[18px]`、`ring-[3px]`），每項附理由。`features/` 與 `components/app-shell/` 內的 `ring-[3px]`（約 20 處，如 `auth/*`、`workspace-tab.tsx`、`nav-item-style.ts`）與 B 表 features 例外不在測試範圍，本 change 不改。`tracking-[0.05em]` 是 em 單位，不屬寫死 px。
+測試規則（`tokens-usage.test.ts`）只掃 `components/ui/`（待決問題 3）：禁止字級類別與寬高、內距、尺寸類別的 `[Npx]` 任意值，允許清單只登錄上表 `components/ui/` 內的例外（`text-[11px]`、`h-[22px]`、`p-[3px]`、`translate-x-[18px]`、`ring-[3px]`、toast 容器寬度），每項附理由。`features/` 與 `components/app-shell/` 內的 `ring-[3px]`（約 20 處，如 `auth/*`、`workspace-tab.tsx`、`nav-item-style.ts`）與 B 表 features 例外不在測試範圍，本 change 不改。`tracking-[0.05em]` 是 em 單位，不屬寫死 px。
 
 ## 常駐文件異動
 
