@@ -9,15 +9,21 @@
  *
  * The page sits outside both guards and splits on the `state` prefix, which
  * is not a secret: `link.` finishes a Google link started from the profile
- * page; anything else is a sign-in, which a signed-in visitor skips for the
- * dashboard without sending it.
+ * page, `change.` finishes a change of the linked Google account started there
+ * (google-account-change api-contract §回程頁的分流); anything else is a
+ * sign-in, which a signed-in visitor skips for the dashboard without sending
+ * it.
  */
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { useNavigate, useSearchParams, type NavigateFunction } from "react-router-dom";
 
 import { isApiError, isAuthError, traceIdOf } from "@/api/api-error";
-import { createGoogleLink, createGoogleSession } from "@/api/generated/label-suite";
+import {
+  createGoogleLink,
+  createGoogleLinkChange,
+  createGoogleSession,
+} from "@/api/generated/label-suite";
 import { PROFILE_HREF } from "@/lib/route-paths";
 
 import { noticeState, type LoginNotice } from "./notice";
@@ -27,6 +33,9 @@ import { reloadSessionState, sessionQueryOptions } from "./session-query";
 
 /** The `state` prefix of a link flow (api-contract §createGoogleLinkAuthorization). */
 const LINK_STATE_PREFIX = "link.";
+
+/** The `state` prefix of a change flow (api-contract §createGoogleLinkChangeAuthorization). */
+const CHANGE_STATE_PREFIX = "change.";
 
 /**
  * What a failed completion means for the sign-in page: E1 (the flow did not
@@ -62,6 +71,33 @@ function linkFlagFor(
   return traceId === null
     ? { googleLinkUnavailable: true }
     : { googleLinkUnavailable: true, traceId };
+}
+
+/** The router state the profile page reads for a change that did not finish. */
+type ChangeFlag =
+  { googleChangeFailed: true } | { googleChangeSame: true } | ReturnType<typeof linkFlagFor>;
+
+/**
+ * Where a refused change sends its sentence: `400` and `422` say it did not
+ * change, `409 ACCOUNT_GOOGLE_ACCOUNT_UNCHANGED` that the linked one was
+ * chosen, anything else is the generic sentence with its trace id.
+ */
+function changeFlagFor(error: unknown): ChangeFlag {
+  if (
+    isApiError(error) &&
+    error.kind === "http" &&
+    error.code === "ACCOUNT_GOOGLE_ACCOUNT_UNCHANGED"
+  ) {
+    return { googleChangeSame: true };
+  }
+  if (
+    isApiError(error) &&
+    error.kind === "http" &&
+    (error.status === 400 || error.status === 422)
+  ) {
+    return { googleChangeFailed: true };
+  }
+  return linkFlagFor(error);
 }
 
 /** Everything a branch needs to move on. */
@@ -109,10 +145,19 @@ async function completeSignIn(exit: Exit, code: string, state: string): Promise<
  * (spec 01-04 §連結 Google 帳號 第 3 條). A failure returns to the profile page
  * with a one-time flag; a `401` the HTTP boundary could not recover goes to
  * sign-in once the session says so.
+ *
+ * A change (spec 01-04 §連結 Google 帳號 第 13、15、16 條) ends the same way,
+ * with its own flags for a refusal.
  */
-async function completeLink(exit: Exit, code: string, state: string): Promise<void> {
+async function completeLink(
+  exit: Exit,
+  code: string,
+  state: string,
+  change: boolean,
+): Promise<void> {
   try {
-    await createGoogleLink({ code, state });
+    if (change) await createGoogleLinkChange({ code, state });
+    else await createGoogleLink({ code, state });
   } catch (error: unknown) {
     if (isAuthError(error)) {
       const session = await reloadSessionState(exit.queryClient);
@@ -121,7 +166,10 @@ async function completeLink(exit: Exit, code: string, state: string): Promise<vo
         return;
       }
     }
-    exit.navigate(PROFILE_HREF, { replace: true, state: linkFlagFor(error) });
+    exit.navigate(PROFILE_HREF, {
+      replace: true,
+      state: change ? changeFlagFor(error) : linkFlagFor(error),
+    });
     return;
   }
   exit.queryClient.clear();
@@ -135,7 +183,9 @@ export function GoogleCallbackHandler() {
   const queryClient = useQueryClient();
   const code = params.get("code");
   const state = params.get("state");
-  const isLink = state?.startsWith(LINK_STATE_PREFIX) === true;
+  const isChange = state?.startsWith(CHANGE_STATE_PREFIX) === true;
+  // A link and a change both finish from the profile page.
+  const isLink = isChange || state?.startsWith(LINK_STATE_PREFIX) === true;
   // Only a sign-in needs to know whether someone is already signed in.
   const session = useQuery({ ...sessionQueryOptions(), enabled: !isLink });
   const sessionKind = session.data?.kind;
@@ -153,10 +203,13 @@ export function GoogleCallbackHandler() {
 
     if (isLink) {
       if (!usable) {
-        navigate(PROFILE_HREF, { replace: true, state: { googleLinkFailed: true } });
+        navigate(PROFILE_HREF, {
+          replace: true,
+          state: isChange ? { googleChangeFailed: true } : { googleLinkFailed: true },
+        });
         return;
       }
-      void completeLink(exit, code, state);
+      void completeLink(exit, code, state, isChange);
       return;
     }
     if (sessionKind === "signedIn") {
@@ -168,7 +221,7 @@ export function GoogleCallbackHandler() {
       return;
     }
     void completeSignIn(exit, code, state);
-  }, [code, isLink, navigate, params, queryClient, sessionKind, state]);
+  }, [code, isChange, isLink, navigate, params, queryClient, sessionKind, state]);
 
   return <PageBackdrop />;
 }

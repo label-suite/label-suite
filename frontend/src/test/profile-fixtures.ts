@@ -34,6 +34,12 @@ export const GOOGLE_LINK_AUTHORIZATIONS_URL = `${TEST_API_BASE_URL}/api/v1/googl
 /** POST that finishes linking Google. */
 export const GOOGLE_LINKS_URL = `${TEST_API_BASE_URL}/api/v1/google-links`;
 
+/** POST that starts changing the linked Google account (createGoogleLinkChangeAuthorization). */
+export const GOOGLE_LINK_CHANGE_AUTHORIZATIONS_URL = `${TEST_API_BASE_URL}/api/v1/google-link-change-authorizations`;
+
+/** POST that finishes changing the linked Google account (createGoogleLinkChange). */
+export const GOOGLE_LINK_CHANGES_URL = `${TEST_API_BASE_URL}/api/v1/google-link-changes`;
+
 /** POST that asks to change the caller's Email (createEmailChange). */
 export const EMAIL_CHANGES_URL = `${TEST_API_BASE_URL}/api/v1/email-changes`;
 
@@ -57,6 +63,25 @@ export const SPEC_PROFILE: ProfileData = {
   googleEmail: null,
   pendingEmailChange: null,
   emailChangeAvailable: true,
+};
+
+/** Linked to Google with its Email recorded and a local password: the change entry shows. */
+export const LINKED_WITH_PASSWORD_PROFILE: ProfileData = {
+  ...SPEC_PROFILE,
+  googleLinked: true,
+  googleEmail: "ming.chen@gmail.com",
+};
+
+/** Linked to Google with its Email recorded but no local password: only the hint shows. */
+export const LINKED_WITHOUT_PASSWORD_PROFILE: ProfileData = {
+  ...LINKED_WITH_PASSWORD_PROFILE,
+  hasPassword: false,
+};
+
+/** Linked to Google with a local password, the Google Email not recorded yet. */
+export const LINKED_UNRECORDED_PROFILE: ProfileData = {
+  ...LINKED_WITH_PASSWORD_PROFILE,
+  googleEmail: null,
 };
 
 /** A pending change to `new@example.com`, mailed 20 seconds ago (01-04-S107). */
@@ -143,6 +168,8 @@ export type ProfileErrorCode =
   | "ACCOUNT_UPDATE_CONFLICT"
   | "ACCOUNT_GOOGLE_LINK_FAILED"
   | "ACCOUNT_GOOGLE_UNAVAILABLE"
+  | "ACCOUNT_GOOGLE_CHANGE_FAILED"
+  | "ACCOUNT_GOOGLE_ACCOUNT_UNCHANGED"
   | "ACCOUNT_EMAIL_CHANGE_UNAVAILABLE"
   | "ACCOUNT_EMAIL_IN_USE"
   | "ACCOUNT_EMAIL_CHANGE_LIMITED"

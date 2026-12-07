@@ -1,4 +1,5 @@
 import { Check, CircleAlert, Info, LoaderCircle } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ProfileData } from "@/api/generated/label-suite.schemas";
@@ -10,6 +11,7 @@ import { GoogleLinkConfirmation } from "./google-link-confirmation";
 import type { Notify } from "../notice";
 import { ProfileSectionCard } from "../profile-section-card";
 import { useGoogleLink } from "./use-google-link";
+import type { GoogleLinkNotice } from "./use-google-link-notice";
 
 /** Props of {@link GoogleLinkSection}. */
 export interface GoogleLinkSectionProps {
@@ -23,27 +25,97 @@ export interface GoogleLinkSectionProps {
 interface LinkedStateProps {
   /** The linked Google account's Email, or null when the platform has not recorded it. */
   googleEmail: string | null;
+  /** Whether the account has a local password, so the linked Google account can be changed. */
+  changeAvailable: boolean;
+  /** The change confirmation while it is open; the change button is hidden meanwhile. */
+  confirmation: ReactNode;
+  /** 「更換 Google 帳號」: opens the change confirmation. */
+  onChange: () => void;
 }
 
-/** 「已連結」, the Email when known, and the no-unlink line; no control at all. */
-function LinkedState({ googleEmail }: LinkedStateProps) {
+/**
+ * 「已連結」, the Email when known, then 「更換 Google 帳號」 at the right of
+ * that row with a local password, or the muted no-password hint under the
+ * Email (under 「已連結」 when no Email is recorded) without one (spec 01-04
+ * §連結 Google 帳號 第 11、12 條). The no-unlink line stays below.
+ */
+function LinkedState({ googleEmail, changeAvailable, confirmation, onChange }: LinkedStateProps) {
   const { t } = useTranslation("profile");
 
   return (
     <div className="flex flex-col gap-(--space-sm)">
       <div className="flex items-start gap-(--space-sm)">
         <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
-        <div>
+        <div className="min-w-0 flex-1">
           <p className="font-medium text-foreground">{t("google.linked")}</p>
           {googleEmail === null ? null : (
             <p data-testid="google-account-email" className="wrap-anywhere text-muted-foreground">
               {googleEmail}
             </p>
           )}
+          {changeAvailable ? null : (
+            <p className="text-(length:--text-label) text-muted-foreground">
+              {t("google.noPasswordHint")}
+            </p>
+          )}
         </div>
+        {changeAvailable && confirmation === null ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onChange}
+            className="shrink-0 rounded-(--radius-sm) font-semibold text-primary"
+          >
+            {t("google.change")}
+          </Button>
+        ) : null}
       </div>
+      {confirmation}
       <p className="text-(length:--text-label) text-muted-foreground">{t("google.noUnlink")}</p>
     </div>
+  );
+}
+
+/** Props of {@link GoogleLinkBanner}. */
+interface GoogleLinkBannerProps {
+  /** The sentence on show. */
+  notice: GoogleLinkNotice;
+  /** The trace id under the no-response sentence, or null. */
+  traceId: string | null;
+}
+
+/** The error sentence each failure notice shows. */
+const ERROR_SENTENCE = {
+  failed: "google.failed",
+  changeFailed: "google.changeFailed",
+  unavailable: "error.unavailable",
+} as const;
+
+/**
+ * The one sentence at the top of the section (google-account-change ui-design
+ * §橫幅規則): the same-account sentence is information (`role="status"`),
+ * every other one an error (`role="alert"`); neither takes focus.
+ */
+function GoogleLinkBanner({ notice, traceId }: GoogleLinkBannerProps) {
+  const { t } = useTranslation("profile");
+
+  if (notice === "changeSame") {
+    return (
+      <Alert variant="info" role="status">
+        <Info aria-hidden="true" />
+        <AlertDescription>{t("google.changeSame")}</AlertDescription>
+      </Alert>
+    );
+  }
+  return (
+    <Alert variant="error">
+      <CircleAlert aria-hidden="true" />
+      <AlertDescription>
+        {t(ERROR_SENTENCE[notice])}
+        {notice === "unavailable" ? <TraceIdLine traceId={traceId} /> : null}
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -56,8 +128,11 @@ function LinkedState({ googleEmail }: LinkedStateProps) {
  */
 export function GoogleLinkSection({ profile, notify }: GoogleLinkSectionProps) {
   const { t } = useTranslation("profile");
-  const link = useGoogleLink(profile.hasPassword, notify);
+  const link = useGoogleLink(profile, notify);
   const confirming = profile.hasPassword && link.step !== "idle";
+  const confirmation = confirming ? (
+    <GoogleLinkConfirmation link={link} purpose={link.purpose} />
+  ) : null;
 
   return (
     <ProfileSectionCard
@@ -66,16 +141,15 @@ export function GoogleLinkSection({ profile, notify }: GoogleLinkSectionProps) {
       description={t("google.desc")}
     >
       {link.notice === null ? null : (
-        <Alert variant="error">
-          <CircleAlert aria-hidden="true" />
-          <AlertDescription>
-            {link.notice === "failed" ? t("google.failed") : t("error.unavailable")}
-            {link.notice === "unavailable" ? <TraceIdLine traceId={link.traceId} /> : null}
-          </AlertDescription>
-        </Alert>
+        <GoogleLinkBanner notice={link.notice} traceId={link.traceId} />
       )}
       {profile.googleLinked ? (
-        <LinkedState googleEmail={profile.googleEmail} />
+        <LinkedState
+          googleEmail={profile.googleEmail}
+          changeAvailable={profile.hasPassword}
+          confirmation={confirmation}
+          onChange={link.open}
+        />
       ) : (
         <div className="flex flex-col gap-(--space-md)">
           <p className="font-medium text-foreground">{t("google.unlinked")}</p>
@@ -83,9 +157,7 @@ export function GoogleLinkSection({ profile, notify }: GoogleLinkSectionProps) {
             <Info aria-hidden="true" />
             <AlertDescription>{t("google.consequence")}</AlertDescription>
           </Alert>
-          {confirming ? (
-            <GoogleLinkConfirmation link={link} />
-          ) : (
+          {confirmation ?? (
             <div className="flex flex-col md:flex-row">
               <Button
                 type="button"
