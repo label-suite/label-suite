@@ -87,6 +87,200 @@ describe("components/ui uses only semantic variables", () => {
   });
 });
 
+/**
+ * A hardcoded pixel value written as a Tailwind arbitrary value, together with
+ * the utility it belongs to (`text-[13px]`, `ring-[3px]`, `-translate-x-[18px]`).
+ * Scale classes (`p-3.5`), other units (`tracking-[0.05em]`) and token
+ * references (`text-(length:--text-meta)`) do not match.
+ */
+const ARBITRARY_PX = /[a-z0-9-]*\[-?\d+(?:\.\d+)?px\]/;
+
+/** One registered hardcoded pixel value that has no matching token. */
+export interface PxException {
+  /** Basename of the component file, e.g. `data-table.tsx`. */
+  file: string;
+  /** The exact utility as written in the source, e.g. `text-[11px]`. */
+  literal: string;
+  /** One sentence on why no token applies; must not be empty. */
+  reason: string;
+}
+
+/** A hardcoded pixel value that no exception covers. */
+export interface PxViolation {
+  /** Basename of the component file. */
+  file: string;
+  /** The offending utility, e.g. `text-[13px]`. */
+  literal: string;
+}
+
+/** The registered hardcoded pixel values of components/ui (ui-design §B). */
+export const PX_EXCEPTIONS: ReadonlyArray<PxException> = [];
+
+/** Turns a glob key (`./name.tsx`) into the basename used by the exception list. */
+function basename(path: string): string {
+  return path.replace(/^\.\//, "");
+}
+
+/** The component sources the px rule covers: every file except tests, by basename. */
+function componentFiles(sources: Readonly<Record<string, string>>): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const [path, source] of Object.entries(sources)) {
+    if (!path.endsWith(".test.tsx")) {
+      files.set(basename(path), source);
+    }
+  }
+  return files;
+}
+
+/** Every distinct hardcoded pixel utility in one source. */
+function pxLiterals(source: string): Set<string> {
+  const pattern = new RegExp(ARBITRARY_PX.source, "g");
+  return new Set(Array.from(source.matchAll(pattern), (match) => match[0]));
+}
+
+/**
+ * Lists the hardcoded pixel utilities in the component files that the
+ * exception list does not register. Test files are never scanned.
+ */
+export function findPxViolations(
+  sources: Readonly<Record<string, string>>,
+  exceptions: ReadonlyArray<PxException>,
+): PxViolation[] {
+  const violations: PxViolation[] = [];
+  for (const [file, source] of componentFiles(sources)) {
+    for (const literal of pxLiterals(source)) {
+      const registered = exceptions.some(
+        (exception) => exception.file === file && exception.literal === literal,
+      );
+      if (!registered) {
+        violations.push({ file, literal });
+      }
+    }
+  }
+  return violations;
+}
+
+/**
+ * Lists the problems with the exception list itself: an entry whose file is
+ * not a component file in scope, whose file no longer contains the literal
+ * (stale), or whose reason is empty.
+ */
+export function validateExceptions(
+  sources: Readonly<Record<string, string>>,
+  exceptions: ReadonlyArray<PxException>,
+): string[] {
+  const files = componentFiles(sources);
+  const problems: string[] = [];
+  for (const exception of exceptions) {
+    const label = `${exception.file} ${exception.literal}`;
+    if (exception.reason.trim() === "") {
+      problems.push(`${label}: the reason is empty`);
+    }
+    const source = files.get(exception.file);
+    if (source === undefined) {
+      problems.push(`${label}: the file is not a component file in scope`);
+    } else if (!pxLiterals(source).has(exception.literal)) {
+      problems.push(`${label}: stale exception, the file no longer contains the literal`);
+    }
+  }
+  return problems;
+}
+
+/** Renders violations as the failure message a developer reads. */
+function describeViolations(violations: ReadonlyArray<PxViolation>): string {
+  return violations
+    .map(
+      ({ file, literal }) =>
+        `${file} writes ${literal}: use a token, or register it in PX_EXCEPTIONS with a reason`,
+    )
+    .join("\n");
+}
+
+describe("components/ui writes no hardcoded px value", () => {
+  it("recognises the hardcoded forms and leaves scale classes, other units and tokens alone", () => {
+    for (const literal of ["text-[13px]", "h-[22px]", "p-[3px]", "ring-[3px]"]) {
+      expect(literal).toMatch(ARBITRARY_PX);
+    }
+    for (const allowed of ["p-3.5", "text-(length:--text-meta)", "tracking-[0.05em]"]) {
+      expect(allowed).not.toMatch(ARBITRARY_PX);
+    }
+  });
+
+  it("blocks a new hardcoded px font size that is not registered", () => {
+    const violations = findPxViolations(
+      { "./widget.tsx": '<p className="text-[13px] text-muted-foreground" />' },
+      [],
+    );
+
+    expect(violations).toEqual([{ file: "widget.tsx", literal: "text-[13px]" }]);
+    expect(describeViolations(violations)).toContain("widget.tsx writes text-[13px]");
+    expect(describeViolations(violations)).toContain("register it in PX_EXCEPTIONS with a reason");
+  });
+
+  it("passes when every hardcoded px value is registered with a reason", () => {
+    const sources = { "./widget.tsx": '<span className="h-[22px] focus-visible:ring-[3px]" />' };
+    const exceptions = [
+      { file: "widget.tsx", literal: "h-[22px]", reason: "Track height of the component spec." },
+      { file: "widget.tsx", literal: "ring-[3px]", reason: "Shared focus ring width." },
+    ];
+
+    expect(findPxViolations(sources, exceptions)).toEqual([]);
+    expect(validateExceptions(sources, exceptions)).toEqual([]);
+  });
+
+  it("fails a stale exception whose file no longer contains the literal", () => {
+    const problems = validateExceptions({ "./widget.tsx": '<span className="h-6" />' }, [
+      { file: "widget.tsx", literal: "h-[22px]", reason: "Track height of the component spec." },
+    ]);
+
+    expect(problems).toEqual([
+      "widget.tsx h-[22px]: stale exception, the file no longer contains the literal",
+    ]);
+  });
+
+  it("fails an exception whose reason is empty", () => {
+    const problems = validateExceptions({ "./widget.tsx": '<span className="h-[22px]" />' }, [
+      { file: "widget.tsx", literal: "h-[22px]", reason: "  " },
+    ]);
+
+    expect(problems).toEqual(["widget.tsx h-[22px]: the reason is empty"]);
+  });
+
+  it("fails an exception registered for a test file or a file that does not exist", () => {
+    const sources = {
+      "./widget.tsx": '<span className="h-6" />',
+      "./widget.test.tsx": 'expect(el).toHaveClass("ring-[3px]")',
+    };
+    const problems = validateExceptions(sources, [
+      { file: "widget.test.tsx", literal: "ring-[3px]", reason: "Asserted focus ring." },
+      { file: "missing.tsx", literal: "ring-[3px]", reason: "Shared focus ring width." },
+    ]);
+
+    expect(problems).toEqual([
+      "widget.test.tsx ring-[3px]: the file is not a component file in scope",
+      "missing.tsx ring-[3px]: the file is not a component file in scope",
+    ]);
+  });
+
+  it("ignores hardcoded px values inside test files", () => {
+    const sources = {
+      "./widget.tsx": '<button className="focus-visible:ring-[3px]" />',
+      "./widget.test.tsx": 'expect(button).toHaveClass("focus-visible:ring-[3px]", "h-[22px]")',
+    };
+    const exceptions = [
+      { file: "widget.tsx", literal: "ring-[3px]", reason: "Shared focus ring width." },
+    ];
+
+    expect(findPxViolations(sources, exceptions)).toEqual([]);
+    expect(validateExceptions(sources, exceptions)).toEqual([]);
+  });
+
+  it("finds only registered exceptions in the real components, none of them stale", () => {
+    expect(describeViolations(findPxViolations(sources, PX_EXCEPTIONS))).toBe("");
+    expect(validateExceptions(sources, PX_EXCEPTIONS)).toEqual([]);
+  });
+});
+
 /** The shadcn mapping layer, read as text (a glob keeps it out of the import graph). */
 const themeSources = import.meta.glob<string>("../../styles/theme.css", {
   query: "?raw",

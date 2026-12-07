@@ -4,7 +4,7 @@
 
 ## 1. 測試先紅：寫死 px 規則與 `--text-meta`
 
-- [ ] 1.1 在 `frontend/src/components/ui/tokens-usage.test.ts` 先寫規則與測試，`PX_EXCEPTIONS` 此時為空。範圍只掃既有 `PRIMITIVES`（排除 `.test.tsx`）的非測試元件檔。以純函式 `findPxViolations(sources, exceptions)` 與 `validateExceptions(sources, exceptions)` 實作（匯出於同檔，取代「不新增 helper」）；`PX_EXCEPTIONS` 為 `{ file, literal, reason }` 陣列，`file` 為 basename（如 `data-table.tsx`）。每個 spec Scenario 一個具名測試，皆以合成輸入餵純函式：
+- [x] 1.1 在 `frontend/src/components/ui/tokens-usage.test.ts` 先寫規則與測試，`PX_EXCEPTIONS` 此時為空。範圍只掃既有 `PRIMITIVES`（排除 `.test.tsx`）的非測試元件檔。以純函式 `findPxViolations(sources, exceptions)` 與 `validateExceptions(sources, exceptions)` 實作（匯出於同檔，取代「不新增 helper」）；`PX_EXCEPTIONS` 為 `{ file, literal, reason }` 陣列，`file` 為 basename（如 `data-table.tsx`）。每個 spec Scenario 一個具名測試，皆以合成輸入餵純函式：
   - 「新增寫死的 px 字級會被擋下」：合成 `text-[13px]` 未登記，斷言結果含檔名與 `text-[13px]`。
   - 「規則自證」：`text-[13px]`、`h-[22px]`、`p-[3px]`、`ring-[3px]` 匹配；`p-3.5`、`text-(length:--text-meta)`、`tracking-[0.05em]` 不匹配。
   - 「已登記的例外通過」：合成登記完整時無違規；另有一條對真實清單與真實 `sources` 執行的「通過」測試（只有這條用真實資料）。
@@ -15,7 +15,7 @@
 
   執行 `pnpm --dir frontend test -- tokens-usage`，確認真實「通過」測試因未登記的 `text-[13px]` 等而失敗（紅），記下輸出。[@frontend-developer]
 
-- [ ] 1.2 在 `frontend/build/extract-tokens.test.ts`（`describe("extractCustomProperties")` 內、約 :81 的真實 `tokens.css` 測試旁）新增測試：對真實 `tokens.css` 取出的結果，`:root` 區塊含 `--text-meta: 13px`，`--text-caption` 仍為 `14px`、`--text-label` 仍為 `12px`；先執行確認紅（`--text-meta` 尚未存在）。[@frontend-developer]
+- [x] 1.2 在 `frontend/build/extract-tokens.test.ts`（`describe("extractCustomProperties")` 內、約 :81 的真實 `tokens.css` 測試旁）新增測試：對真實 `tokens.css` 取出的結果，`:root` 區塊含 `--text-meta: 13px`，`--text-caption` 仍為 `14px`、`--text-label` 仍為 `12px`；先執行確認紅（`--text-meta` 尚未存在）。[@frontend-developer]
 
 ## 2. 新增 `--text-meta` 並替換 7 處 13px
 
