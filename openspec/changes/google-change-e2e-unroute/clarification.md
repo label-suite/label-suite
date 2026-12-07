@@ -8,18 +8,18 @@
 
 ## 檢查結論
 
-| 面向             | 結論                                                                                   | 問題數 |
-| :--------------- | :------------------------------------------------------------------------------------- | :----- |
-| 規格完整性       | 通過：只修 e2e 測試的攔截收尾，不改產品行為；受影響的 01-04 Scenario 測試照常驗證      | 0      |
-| API Contract     | 通過：無 API 變更                                                                      | 0      |
-| 邏輯一致性       | 通過：五份產物對修法（檔案層級 `afterEach` 的 `unrouteAll({ behavior: "wait" })`）一致 | 0      |
-| 可行性           | 通過：`unrouteAll({ behavior: "wait" })` 已是 e2e 既有慣例                             | 0      |
-| 邊界情況         | 通過：`afterEach` 在斷言失敗時也會執行；不使用 `ignoreErrors`，避免吞掉真正的錯誤      | 0      |
-| 跨功能影響       | 通過：只改 `e2e/account/google-change.spec.ts`；`profile-avatar.spec.ts` 只回報        | 0      |
-| 可測試性         | 通過：`--repeat-each=20 --retries=0` 本機驗證，再看 CI                                 | 0      |
-| 規格範圍         | 通過：不改 `docs/specs/`、PRD、prototype                                               | 0      |
-| 任務設定驅動     | 通過：不涉任務類型                                                                     | 0      |
-| 測試集答案不外露 | 通過：只涉測試碼                                                                       | 0      |
+| 面向             | 結論                                                                                                           | 問題數 |
+| :--------------- | :------------------------------------------------------------------------------------------------------------- | :----- |
+| 規格完整性       | 通過：只修 e2e 測試的攔截收尾，不改產品行為；受影響的 01-04 Scenario 測試照常驗證                              | 0      |
+| API Contract     | 通過：無 API 變更                                                                                              | 0      |
+| 邏輯一致性       | 通過：五份產物對修法（檔案層級 `afterEach` 的 `unrouteAll({ behavior: "wait" })`）一致                         | 0      |
+| 可行性           | 通過：`unrouteAll({ behavior: "wait" })` 已是 e2e 既有慣例                                                     | 0      |
+| 邊界情況         | 通過：`afterEach` 在斷言失敗時也會執行；不使用 `ignoreErrors`，避免吞掉真正的錯誤                              | 0      |
+| 跨功能影響       | 通過：改 `e2e/account/google-change.spec.ts`、`e2e/account/profile-avatar.spec.ts` 與 `e2e/static/` 的靜態檢查 | 0      |
+| 可測試性         | 通過：`--repeat-each=20 --retries=0` 本機驗證，再看 CI                                                         | 0      |
+| 規格範圍         | 通過：不改 `docs/specs/`、PRD、prototype                                                                       | 0      |
+| 任務設定驅動     | 通過：不涉任務類型                                                                                             | 0      |
+| 測試集答案不外露 | 通過：只涉測試碼                                                                                               | 0      |
 
 ## 決議（Q）
 
