@@ -1,11 +1,12 @@
 """Daily reclamation of detached private avatar objects."""
 
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
-from app.core.clock import Clock, utc_now
+from app.core.clock import Clock, MonotonicClock, utc_now
 from app.core.db import is_write_conflict
 from app.core.upload_storage import UploadDeleteOutcome, UploadStorage, UploadStorageError
 from app.modules.account.models import AccountAvatarReclaimCandidate
@@ -25,7 +26,7 @@ class AvatarReclaimPolicy:
     Attributes:
         retention: Minimum time after detachment before deletion.
         batch_size: Maximum candidates selected at once.
-        time_budget: Maximum elapsed wall time before starting another candidate.
+        time_budget: Maximum elapsed monotonic time before starting another candidate.
 
     Raises:
         ValueError: A duration or batch size is not positive.
@@ -107,7 +108,9 @@ class AvatarReclaimService:
         db: Worker sync session; this service commits or rolls it back per candidate.
         storage: Deployment's private upload storage.
         policy: Retention and run bounds; defaults to ``AvatarReclaimPolicy``.
-        clock: Injectable wall clock for eligibility and the time budget (B13).
+        clock: Injectable wall clock that decides which candidates are due (B13).
+        timer: Monotonic seconds that measure the time budget, so a wall-clock jump
+            neither ends a run early nor lets it run past its budget.
         repository: Candidate data access over ``db``; constructed when omitted.
     """
 
@@ -118,20 +121,23 @@ class AvatarReclaimService:
         storage: UploadStorage,
         policy: AvatarReclaimPolicy | None = None,
         clock: Clock = utc_now,
+        timer: MonotonicClock = time.monotonic,
         repository: AvatarReclaimRepository | None = None,
     ) -> None:
         self._db = db
         self._storage = storage
         self._policy = policy or AvatarReclaimPolicy()
         self._clock = clock
+        self._timer = timer
         self._repository = repository or AvatarReclaimRepository(db)
 
-    def reclaim(self, *, deadline: datetime | None = None) -> AvatarReclaimOutcome:
+    def reclaim(self, *, deadline: float | None = None) -> AvatarReclaimOutcome:
         """Process committed, due candidates until none remain or time expires.
 
         Args:
-            deadline: A shared stop time for the whole daily job; when omitted, the run
-                stops at its start plus ``AvatarReclaimPolicy.time_budget``.
+            deadline: A shared stop point for the whole daily job, as a reading of this
+                service's ``timer``; when omitted, the run stops at its starting reading
+                plus ``AvatarReclaimPolicy.time_budget``.
 
         Returns:
             Fixed counters and whether the run completed without retained failures.
@@ -142,7 +148,8 @@ class AvatarReclaimService:
                 failures are counted and retained for the next run instead.
         """
         started = self._clock()
-        stop = started + self._policy.time_budget if deadline is None else deadline
+        budget = self._policy.time_budget.total_seconds()
+        stop = self._timer() + budget if deadline is None else deadline
         cursor: AvatarReclaimCursor | None = None
         counts = _ReclaimCounts()
         while not self._expired(stop):
@@ -202,5 +209,5 @@ class AvatarReclaimService:
         self._db.rollback()
         return counts.outcome(complete=complete)
 
-    def _expired(self, stop: datetime) -> bool:
-        return self._clock() >= stop
+    def _expired(self, stop: float) -> bool:
+        return self._timer() >= stop

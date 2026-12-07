@@ -1,9 +1,11 @@
 """A worker-side harness for the profile-avatar orphan sweep integration tests.
 
 It stores published objects under any owner segment, runs the sweep or the whole daily
-avatar job on the worker's sync session with an injected clock, and reads candidates and
-the persisted scan position back. Nothing in ``app`` is patched: listings, policies and
-repositories reach the services through their constructors.
+avatar job on the worker's sync session with an injected wall clock and monotonic timer,
+and reads candidates and the persisted scan position back. The timer defaults to a frozen
+reading, so the shared budget only runs out when a test makes it. Nothing in ``app`` is
+patched: listings, policies and repositories reach the services through their
+constructors.
 """
 
 import os
@@ -18,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.celery_app import LabelSuiteCelery, worker_session
-from app.core.clock import Clock
+from app.core.clock import Clock, MonotonicClock
 from app.core.upload_listing import ScanDirectory, UploadListCursor, UploadListing
 from app.core.upload_storage import UploadScope, UploadStorage
 from app.modules.account.models import AccountAvatarReclaimCandidate
@@ -36,6 +38,12 @@ from app.modules.account.tasks import reclaim_avatar_objects
 from tests.support.avatars import png
 
 NAMESPACE = "profile-avatar"
+BUDGET = 240.0
+"""The shared deadline a sweep gets when its timer starts at zero: the daily budget."""
+
+
+def _frozen() -> float:
+    return 0.0
 
 
 @dataclass(frozen=True)
@@ -84,21 +92,23 @@ class SweepHarness:
 
     def sweep(
         self,
-        deadline: datetime,
+        deadline: float = BUDGET,
         *,
         clock: Clock,
+        timer: MonotonicClock = _frozen,
         policy: AvatarOrphanSweepPolicy | None = None,
         scan_directory: ScanDirectory = os.scandir,
         repository: SweepRepositoryFactory | None = None,
         reclaim_repository: ReclaimRepositoryFactory | None = None,
     ) -> AvatarOrphanSweepOutcome:
-        """Run one sweep on a fresh worker session."""
+        """Run one sweep on a fresh worker session; ``deadline`` is a ``timer`` reading."""
         with worker_session(self.worker) as db:
             return AvatarOrphanSweepService(
                 db,
                 listing=UploadListing(self.root, scan_directory=scan_directory),
                 policy=policy,
                 clock=clock,
+                timer=timer,
                 repository=None if repository is None else repository(db),
                 reclaim_repository=None if reclaim_repository is None else reclaim_repository(db),
             ).sweep(deadline)
@@ -108,12 +118,13 @@ class SweepHarness:
         now: datetime,
         *,
         clock: Clock | None = None,
+        timer: MonotonicClock = _frozen,
         policy: AvatarOrphanSweepPolicy | None = None,
     ) -> tuple[AvatarReclaimOutcome, AvatarOrphanSweepOutcome]:
         """Run the daily avatar job body: reclaim due candidates, then sweep."""
         with worker_session(self.worker) as db:
             return reclaim_avatar_objects(
-                db, self.root, clock=clock or (lambda: now), sweep_policy=policy
+                db, self.root, clock=clock or (lambda: now), timer=timer, sweep_policy=policy
             )
 
     def candidates(self) -> dict[tuple[uuid.UUID, str], tuple[datetime, datetime]]:

@@ -23,7 +23,12 @@ from app.modules.account.service.avatar import AvatarReference, avatar_scope
 from app.modules.account.service.email_change import EmailChangePolicy
 from app.modules.account.service.profile import ProfileService
 from tests.factories.accounts import add_user, reload_user
-from tests.support.avatar_sweeps import NAMESPACE, ReclaimRepositoryFactory, SweepHarness
+from tests.support.avatar_sweeps import (
+    BUDGET,
+    NAMESPACE,
+    ReclaimRepositoryFactory,
+    SweepHarness,
+)
 from tests.support.avatars import png
 
 pytestmark = pytest.mark.integration
@@ -54,7 +59,7 @@ async def _current(db: AsyncSession, owner: uuid.UUID) -> str | None:
 
 
 def _sweep_in(sweeps: SweepHarness, repository: ReclaimRepositoryFactory | None = None) -> None:
-    sweeps.sweep(SWEPT + timedelta(seconds=240), clock=lambda: SWEPT, reclaim_repository=repository)
+    sweeps.sweep(clock=lambda: SWEPT, reclaim_repository=repository)
 
 
 class _Holding(AvatarReclaimRepository):
@@ -165,7 +170,7 @@ async def test_a_new_object_that_becomes_current_after_confirmation_is_kept(
 ) -> None:
     user = await add_user(account_db)
     pending = sweeps.save(user.id)
-    sweeps.sweep(NOW + timedelta(seconds=240), clock=lambda: NOW)
+    sweeps.sweep(clock=lambda: NOW)
     assert list(sweeps.candidates()) == [(user.id, pending)]
     user.avatar_url = sweeps.reference(pending)
     await account_db.commit()
@@ -230,16 +235,16 @@ async def test_an_unknown_commit_alone_never_creates_a_candidate_or_deletes(
     user.avatar_url = sweeps.reference(current)
     await account_db.commit()
     unknown = sweeps.save(user.id, png(2))
-    ticks = iter([NOW])
+    ticks = iter([0.0])
 
-    reclaimed, swept = sweeps.daily(NOW, clock=lambda: next(ticks, NOW + timedelta(seconds=240)))
+    reclaimed, swept = sweeps.daily(NOW, timer=lambda: next(ticks, BUDGET))
 
     assert (reclaimed.processed, swept.processed) == (0, 0)
     assert sweeps.candidates() == {}
     assert sweeps.exists(user.id, current) and sweeps.exists(user.id, unknown)
 
     later = NOW + timedelta(hours=1)
-    sweeps.sweep(later + timedelta(seconds=240), clock=lambda: later)
+    sweeps.sweep(clock=lambda: later)
     assert sweeps.candidates() == {(user.id, unknown): (later, later + DAY)}
     early, _ = sweeps.daily(later + ALMOST)
     due, _ = sweeps.daily(later + DAY)

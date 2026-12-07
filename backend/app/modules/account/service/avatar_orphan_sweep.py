@@ -5,6 +5,7 @@ records first confirmations as ordinary reclaim candidates; deletion stays with
 ``AvatarReclaimService`` and its 24-hour retention and pre-delete recheck.
 """
 
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -13,7 +14,7 @@ from typing import Literal
 
 from sqlalchemy.orm import Session
 
-from app.core.clock import Clock, utc_now
+from app.core.clock import Clock, MonotonicClock, utc_now
 from app.core.db import is_write_conflict
 from app.core.upload_listing import (
     MAX_ENTRY_BUDGET,
@@ -146,7 +147,9 @@ class AvatarOrphanSweepService:
         db: Worker sync session; this service commits or rolls it back per object.
         listing: Bounded listing over the deployment's private upload root.
         policy: Run bounds; defaults to ``AvatarOrphanSweepPolicy``.
-        clock: Injectable wall clock for the deadline and confirmation times (B13).
+        clock: Injectable wall clock for the cycle, cursor and confirmation times (B13).
+        timer: Monotonic seconds that the shared deadline is measured against, so a
+            wall-clock jump neither ends a run early nor lets it run past its budget.
         repository: Cursor and candidate access over ``db``; constructed when omitted.
         reclaim_repository: Account row lock over ``db``; constructed when omitted.
     """
@@ -158,6 +161,7 @@ class AvatarOrphanSweepService:
         listing: UploadListing,
         policy: AvatarOrphanSweepPolicy | None = None,
         clock: Clock = utc_now,
+        timer: MonotonicClock = time.monotonic,
         repository: AvatarOrphanSweepRepository | None = None,
         reclaim_repository: AvatarReclaimRepository | None = None,
     ) -> None:
@@ -165,15 +169,17 @@ class AvatarOrphanSweepService:
         self._listing = listing
         self._policy = policy or AvatarOrphanSweepPolicy()
         self._clock = clock
+        self._timer = timer
         self._repository = repository or AvatarOrphanSweepRepository(db)
         self._accounts = reclaim_repository or AvatarReclaimRepository(db)
         self._retention = AvatarReclaimPolicy()
 
-    def sweep(self, deadline: datetime) -> AvatarOrphanSweepOutcome:
+    def sweep(self, deadline: float) -> AvatarOrphanSweepOutcome:
         """Continue the scan cycle until it ends, a bound is reached, or it must stop.
 
         Args:
-            deadline: No listing call or object starts at or after this time.
+            deadline: No listing call or object starts once this service's ``timer``
+                reads this value or more.
 
         Returns:
             Fixed counters; ``complete`` only when this run recorded the end of a cycle.
@@ -185,7 +191,7 @@ class AvatarOrphanSweepService:
         """
         counts = _Counts()
         try:
-            if self._clock() >= deadline:
+            if self._timer() >= deadline:
                 return counts.outcome(complete=False)
             position = self._resume()
             return counts.outcome(complete=self._walk(position, deadline, counts))
@@ -205,10 +211,10 @@ class AvatarOrphanSweepService:
         self._commit(lambda: self._repository.start_cycle(completed_at, self._clock()))
         return None
 
-    def _walk(self, position: UploadListCursor | None, deadline: datetime, counts: _Counts) -> bool:
+    def _walk(self, position: UploadListCursor | None, deadline: float, counts: _Counts) -> bool:
         policy, entries = self._policy, 0
         while (
-            self._clock() < deadline
+            self._timer() < deadline
             and counts.processed < policy.max_objects
             and entries < policy.max_entries
         ):
@@ -221,7 +227,7 @@ class AvatarOrphanSweepService:
             entries += budget
             counts.pages += bool(page.items)
             for item in page.items:
-                if self._clock() >= deadline or counts.processed >= policy.max_objects:
+                if self._timer() >= deadline or counts.processed >= policy.max_objects:
                     return False
                 position = self._classify(item, position, counts)
             if page.complete:

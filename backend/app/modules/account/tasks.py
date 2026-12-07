@@ -8,6 +8,7 @@ batches in place, and the next day's run carries on. Each opens one sync session
 """
 
 import logging
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -16,7 +17,7 @@ from celery import Task, shared_task
 from sqlalchemy.orm import Session
 
 from app.core.celery_app import settings_of, worker_session
-from app.core.clock import Clock, utc_now
+from app.core.clock import Clock, MonotonicClock, utc_now
 from app.core.upload_listing import UploadListing
 from app.core.upload_storage import UploadStorage
 from app.modules.account.service.avatar_orphan_sweep import (
@@ -106,26 +107,31 @@ def reclaim_avatar_objects(
     root: Path,
     *,
     clock: Clock = utc_now,
+    timer: MonotonicClock = time.monotonic,
     sweep_policy: AvatarOrphanSweepPolicy | None = None,
 ) -> tuple[AvatarReclaimOutcome, AvatarOrphanSweepOutcome]:
     """Reclaim due candidates, then sweep for orphans until one shared deadline.
 
+    The deadline is one ``timer`` reading plus the reclaim time budget, taken once and
+    handed to both services together with the same ``clock`` and ``timer``.
+
     Args:
         db: The task's worker session; each service commits per object.
         root: The private upload storage root.
-        clock: Injectable wall clock read once for the shared deadline (B13).
+        clock: Injectable wall clock for due checks and confirmation times (B13).
+        timer: Monotonic seconds that measure the shared time budget.
         sweep_policy: Sweep run bounds; ``AvatarOrphanSweepPolicy`` when omitted.
 
     Returns:
         The reclaim outcome and the sweep outcome, in that order.
     """
     policy = AvatarReclaimPolicy()
-    deadline = clock() + policy.time_budget
+    deadline = timer() + policy.time_budget.total_seconds()
     reclaimed = AvatarReclaimService(
-        db, storage=UploadStorage(root), policy=policy, clock=clock
+        db, storage=UploadStorage(root), policy=policy, clock=clock, timer=timer
     ).reclaim(deadline=deadline)
     swept = AvatarOrphanSweepService(
-        db, listing=UploadListing(root), policy=sweep_policy, clock=clock
+        db, listing=UploadListing(root), policy=sweep_policy, clock=clock, timer=timer
     ).sweep(deadline)
     return reclaimed, swept
 

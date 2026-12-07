@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.celery_app import LabelSuiteCelery, create_celery_app, database_of, worker_session
-from app.core.clock import Clock
+from app.core.clock import Clock, MonotonicClock
 from app.core.config import WorkerSettings
 from app.core.upload_storage import UploadNotFoundError, UploadStorage
 from app.modules.account.models import AccountAvatarReclaimCandidate, User
@@ -25,6 +25,7 @@ from app.modules.account.service.avatar_reclaim import (
 from tests.conftest import make_test_database_settings
 from tests.factories.accounts import add_user
 from tests.support.avatars import png
+from tests.support.retention import SteppingClock, SteppingTimer
 
 pytestmark = pytest.mark.integration
 
@@ -94,6 +95,8 @@ def _run(
     *,
     policy: AvatarReclaimPolicy | None = None,
     clock: Clock | None = None,
+    timer: MonotonicClock = lambda: 0.0,
+    deadline: float | None = None,
 ) -> AvatarReclaimOutcome:
     with worker_session(worker) as db:
         return AvatarReclaimService(
@@ -101,7 +104,8 @@ def _run(
             storage=storage,
             policy=policy,
             clock=clock or (lambda: now),
-        ).reclaim()
+            timer=timer,
+        ).reclaim(deadline=deadline)
 
 
 async def test_candidate_at_twenty_three_hours_fifty_nine_minutes_is_kept(
@@ -282,9 +286,7 @@ async def test_time_budget_keeps_remaining_candidates_and_next_run_continues(
     await _candidate(account_db, first, first_ref, detached_at=detached_at)
     await _candidate(account_db, second, second_ref, detached_at=detached_at)
     policy = AvatarReclaimPolicy(batch_size=1, time_budget=timedelta(seconds=240))
-    ticks = iter([NOW, NOW, NOW, NOW + timedelta(seconds=240)])
-
-    first_run = _run(worker, storage, policy=policy, clock=lambda: next(ticks))
+    first_run = _run(worker, storage, policy=policy, timer=SteppingTimer(80.0))
     remaining = await _candidate_keys(account_db)
     second_run = _run(worker, storage, policy=policy)
 
@@ -292,6 +294,37 @@ async def test_time_budget_keeps_remaining_candidates_and_next_run_continues(
     assert len(remaining) == 1
     assert second_run == AvatarReclaimOutcome(1, 1, 0, 0, 0, 1, True)
     assert await _candidate_keys(account_db) == set()
+
+
+@pytest.mark.parametrize("jump", [timedelta(days=1), timedelta(days=-1)], ids=["ahead", "back"])
+async def test_a_wall_clock_jump_does_not_change_the_reclaim_budget(
+    worker: LabelSuiteCelery, account_db: AsyncSession, tmp_path: Path, jump: timedelta
+) -> None:
+    storage = UploadStorage(tmp_path / "uploads")
+    user = await add_user(account_db, email="jump-budget@example.test")
+    due = [_save(storage, user.id, png(index + 1)) for index in range(6)]
+    for reference in due:
+        await _candidate(account_db, user, reference, detached_at=NOW - timedelta(days=2))
+    young = _save(storage, user.id, png(9))
+    await _candidate(account_db, user, young, detached_at=NOW - timedelta(hours=12))
+    wall = SteppingClock(NOW, jump)
+
+    outcome = _run(
+        worker,
+        storage,
+        policy=AvatarReclaimPolicy(batch_size=2, time_budget=timedelta(minutes=4)),
+        clock=wall,
+        timer=SteppingTimer(40.0),
+        deadline=240.0,
+    )
+
+    assert outcome == AvatarReclaimOutcome(4, 4, 0, 0, 0, 2, False)
+    assert wall.calls == 1
+    remaining = {key for _, key in await _candidate_keys(account_db)}
+    assert len(remaining & {reference.object_key for reference in due}) == 2
+    assert young.object_key in remaining and len(remaining) == 3
+    with storage.open(avatar_scope(user.id), young.object_key) as stream:
+        assert stream.read() == png(9)
 
 
 async def test_the_reclaim_step_deletes_nothing_without_a_candidate(
