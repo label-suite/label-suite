@@ -90,10 +90,13 @@ describe("components/ui uses only semantic variables", () => {
 /**
  * A hardcoded pixel value written as a Tailwind arbitrary value, together with
  * the utility it belongs to (`text-[13px]`, `ring-[3px]`, `-translate-x-[18px]`).
- * Scale classes (`p-3.5`), other units (`tracking-[0.05em]`) and token
- * references (`text-(length:--text-meta)`) do not match.
+ * Covers a sign, leading-dot decimals (`text-[-.5px]`), a type hint
+ * (`text-[length:13px]`) and arbitrary properties (`[font-size:13px]`);
+ * variants and `!` sit outside the match. Scale classes (`p-3.5`), other units
+ * (`tracking-[0.05em]`) and token references (`text-(length:--text-meta)`) do
+ * not match.
  */
-const ARBITRARY_PX = /[a-z0-9-]*\[-?\d+(?:\.\d+)?px\]/;
+const ARBITRARY_PX = /[a-z0-9-]*\[(?:[a-z-]+:)?[-+]?(?:\d+(?:\.\d*)?|\.\d+)px\]/;
 
 /** One registered hardcoded pixel value that has no matching token. */
 export interface PxException {
@@ -274,6 +277,33 @@ describe("components/ui writes no hardcoded px value", () => {
       expect(literal).toMatch(ARBITRARY_PX);
     }
     for (const allowed of ["p-3.5", "text-(length:--text-meta)", "tracking-[0.05em]"]) {
+      expect(allowed).not.toMatch(ARBITRARY_PX);
+    }
+  });
+
+  it("recognises signed, decimal, important, variant, type-hinted and arbitrary-property px forms", () => {
+    const cases: ReadonlyArray<[string, string]> = [
+      ["-translate-x-[-18px]", "-translate-x-[-18px]"],
+      ["mt-[1.5px]", "mt-[1.5px]"],
+      ["text-[.5px]", "text-[.5px]"],
+      ["text-[-.5px]", "text-[-.5px]"],
+      ["text-[13px]!", "text-[13px]"],
+      ["!text-[13px]", "text-[13px]"],
+      ["md:text-[13px]", "text-[13px]"],
+      ["text-[length:13px]", "text-[length:13px]"],
+      ["[font-size:13px]", "[font-size:13px]"],
+      ["md:[font-size:13px]", "[font-size:13px]"],
+    ];
+    for (const [source, literal] of cases) {
+      expect(findPxViolations({ "./widget.tsx": `<p className="${source}" />` }, [])).toEqual([
+        { file: "widget.tsx", literal },
+      ]);
+    }
+    for (const allowed of [
+      "text-[length:var(--text-meta)]",
+      "[font-size:var(--text-meta)]",
+      "w-[50%]",
+    ]) {
       expect(allowed).not.toMatch(ARBITRARY_PX);
     }
   });
