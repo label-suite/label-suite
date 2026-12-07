@@ -12,8 +12,8 @@
 
 | class | 語意 | 色 |
 | :--- | :--- | :--- |
-| `.status-submitted` | 已送出 | `--color-success` ／ `--color-success-soft-bg` |
-| `.status-saved` | 已暫存 | `--color-warning` ／ `--color-warning-soft-bg` |
+| `.status-submitted` | 已送出 | `--color-success` ／ `--color-success-bg` |
+| `.status-saved` | 已暫存 | `--color-warning` ／ `--color-warning-bg` |
 | `.status-pending` | 未處理 | `--color-ink-muted` ／ `--color-border` |
 
 依據：`components-showcase.html:384`–`:386`。
@@ -27,7 +27,7 @@
 
 ## token
 
-`--radius-full`、`--color-success`、`--color-success-soft-bg`、`--color-warning`、`--color-warning-soft-bg`、`--color-ink-muted`、`--color-border`。**全部用 token，零寫死色值**——這是正典區塊裡少數完全乾淨的元件。
+`--radius-full`、`--color-success`、`--color-success-bg`、`--color-warning`、`--color-warning-bg`、`--color-ink-muted`、`--color-border`。**全部用 token，零寫死色值**——這是正典區塊裡少數完全乾淨的元件。
 
 ## 鍵盤與焦點
 

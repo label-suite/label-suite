@@ -167,7 +167,7 @@ prototype 的註解另外指名的章節裡，這一個不是元件（b1 原列�
 
 | 章節 | 引用處 | 待 |
 | :--- | :--- | :--- |
-| §Changelog | `assets/tokens.css:97` | 原件的版本紀錄，本檔從第 1 版起算 |
+| §Changelog | `assets/tokens.css:90` | 原件的版本紀錄，本檔從第 1 版起算 |
 
 ## 治理
 

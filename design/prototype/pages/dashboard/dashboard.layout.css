@@ -268,8 +268,8 @@
 
     .badge-error {
       color: var(--color-error);
-      background: var(--color-error-soft-bg);
-      border-color: var(--color-error-soft-border);
+      background: var(--color-error-bg);
+      border-color: var(--color-error-border);
     }
 
     /* issue label-suite/label-suite#179: task-state badges. #420 Q1 maps the
