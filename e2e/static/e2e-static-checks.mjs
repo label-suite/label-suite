@@ -127,3 +127,51 @@ export function findFixtureDataFiles(files) {
 export function findMisplacedSpecs(files) {
   return files.filter((file) => file.endsWith(SPEC_SUFFIX) && !SPEC_LOCATION.test(file));
 }
+
+const ROUTE_FETCH_CALL = /\broute\.fetch\s*\(/;
+const FILE_LEVEL_AFTER_EACH = /^test\.afterEach\s*\(/;
+const FILE_LEVEL_BLOCK_END = /^\}\);?\s*$/;
+const WAITING_UNROUTE = /\bunrouteAll\s*\(\s*\{\s*behavior\s*:\s*"wait"\s*\}\s*\)/;
+const IGNORE_ERRORS = /\bignoreErrors\b/;
+
+/**
+ * Finds spec files that call `route.fetch(` but do not wait for in-flight
+ * route handlers in a file-level `test.afterEach` (spec "呼叫 route.fetch() 的
+ * 攔截器在測試結束前收乾淨"). The hook must contain
+ * `unrouteAll({ behavior: "wait" })`, and the file must not use `ignoreErrors`.
+ * An unroute at the end of a test body does not count: it is skipped when an
+ * assertion throws.
+ *
+ * @param {{ path: string, content: string }[]} files
+ * @returns {{ path: string, reason: string }[]}
+ */
+export function findUncleanedFetchInterceptors(files) {
+  /** @type {{ path: string, reason: string }[]} */
+  const hits = [];
+  for (const file of files) {
+    if (!file.path.endsWith(SPEC_SUFFIX) || !ROUTE_FETCH_CALL.test(file.content)) {
+      continue;
+    }
+    const lines = file.content.split("\n");
+    /** @type {string[]} */
+    const hookBodies = [];
+    for (let start = 0; start < lines.length; start += 1) {
+      if (FILE_LEVEL_AFTER_EACH.test(lines[start])) {
+        let end = start;
+        while (end < lines.length - 1 && !FILE_LEVEL_BLOCK_END.test(lines[end])) {
+          end += 1;
+        }
+        hookBodies.push(lines.slice(start, end + 1).join("\n"));
+      }
+    }
+    if (!hookBodies.some((body) => WAITING_UNROUTE.test(body))) {
+      hits.push({
+        path: file.path,
+        reason: 'no file-level test.afterEach calling unrouteAll({ behavior: "wait" })',
+      });
+    } else if (IGNORE_ERRORS.test(file.content)) {
+      hits.push({ path: file.path, reason: "uses ignoreErrors" });
+    }
+  }
+  return hits;
+}

@@ -15,6 +15,7 @@ import {
   findFixtureDataFiles,
   findHostsAndPorts,
   findMisplacedSpecs,
+  findUncleanedFetchInterceptors,
   listE2eFiles,
   readE2eFiles,
 } from "./e2e-static-checks.mjs";
@@ -114,6 +115,81 @@ describe("findMisplacedSpecs", () => {
   });
 });
 
+describe("findUncleanedFetchInterceptors", () => {
+  const INTERCEPTOR = [
+    'test("a", async ({ page }) => {',
+    '  await page.route("**/x", async (route) => {',
+    "    const response = await route.fetch();",
+    "    await route.fulfill({ response });",
+    "  });",
+    "});",
+  ].join("\n");
+  const HOOK = [
+    "test.afterEach(async ({ page }) => {",
+    '  await page.unrouteAll({ behavior: "wait" });',
+    "});",
+  ].join("\n");
+
+  it("accepts a file whose file-level afterEach waits for the interceptors", () => {
+    assert.deepEqual(
+      findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: `${HOOK}\n${INTERCEPTOR}` }]),
+      [],
+    );
+  });
+
+  it("flags a file that fetches in a route handler but has no afterEach", () => {
+    const found = findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: INTERCEPTOR }]);
+    assert.deepEqual(
+      found.map((hit) => hit.path),
+      ["a/b.spec.ts"],
+    );
+  });
+
+  it("flags an unroute written at the end of a test body instead of a hook", () => {
+    const body = INTERCEPTOR.replace(
+      "  });\n});",
+      '  });\n  await page.unrouteAll({ behavior: "wait" });\n});',
+    );
+    const found = findUncleanedFetchInterceptors([{ path: "a/b.spec.ts", content: body }]);
+    assert.equal(found.length, 1);
+  });
+
+  it("flags an afterEach that does not use behavior wait", () => {
+    const hook = HOOK.replace('{ behavior: "wait" }', "");
+    const found = findUncleanedFetchInterceptors([
+      { path: "a/b.spec.ts", content: `${hook}\n${INTERCEPTOR}` },
+    ]);
+    assert.equal(found.length, 1);
+  });
+
+  it("flags ignoreErrors anywhere in the file", () => {
+    const hook = HOOK.replace('"wait"', '"ignoreErrors"').replace(
+      '{ behavior: "ignoreErrors" }',
+      '{ behavior: "wait" }',
+    );
+    const found = findUncleanedFetchInterceptors([
+      { path: "a/b.spec.ts", content: `${hook}\n// ignoreErrors\n${INTERCEPTOR}` },
+    ]);
+    assert.equal(found.length, 1);
+  });
+
+  it("ignores a spec that never calls route.fetch", () => {
+    assert.deepEqual(
+      findUncleanedFetchInterceptors([
+        { path: "a/b.spec.ts", content: 'await page.route("**/x", (r) => r.fulfill({}));' },
+      ]),
+      [],
+    );
+  });
+
+  it("ignores files that are not specs", () => {
+    assert.deepEqual(
+      findUncleanedFetchInterceptors([{ path: "shared/helper.ts", content: INTERCEPTOR }]),
+      [],
+    );
+  });
+});
+
 describe("the e2e package as it is", () => {
   const files = listE2eFiles(E2E_ROOT);
   const contents = readE2eFiles(E2E_ROOT, files);
@@ -128,6 +204,10 @@ describe("the e2e package as it is", () => {
 
   it("uses no fixed-time wait in any spec or shared file", () => {
     assert.deepEqual(findFixedWaits(contents), []);
+  });
+
+  it("cleans up every route.fetch interceptor in a file-level afterEach", () => {
+    assert.deepEqual(findUncleanedFetchInterceptors(contents), []);
   });
 
   it("keeps only TypeScript files under shared/fixtures/", () => {
