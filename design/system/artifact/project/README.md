@@ -30,10 +30,10 @@ Label Suite 是研究團隊用的 NLP 標記平台：以設定驅動的流程走
 | 主色淺底 | `--color-primary-soft-bg`、`--color-primary-border` | 選取列、hover 底、裝飾性的主色外框 |
 | 確認與完成 | `--color-cta`、`--color-cta-hover` | 確認、完成類主要鈕 |
 | 頁面層次 | `--color-surface`（頁底）、`--color-white`（卡片）、`--color-slate-50`（交錯列） | 語意別名是 `--bg-page`、`--bg-surface` |
-| 文字 | `--color-ink`、`--color-ink-muted`、`--color-on-ink` | 別名 `--fg-1`、`--fg-2`、`--fg-3`。`--color-text-muted` 是舊別名，新元件不用 |
+| 文字 | `--color-ink`、`--color-ink-muted`、`--color-on-ink` | 別名 `--fg-1`。`--color-text-soft` 已棄用保留（深色值與 `--color-ink-muted` 不同，待裁定），新元件用 `--color-ink-muted` |
 | 分隔 | `--color-border`、`--color-border-muted` | 分隔線與裝飾性外框 |
 | 控制項外框 | `--color-border-control` | 輸入框、下拉選單、文字區塊、搜尋框、勾選框，以及長得像欄位的觸發鈕（日期區間、分類選擇） |
-| 四個語意 | `--color-{success,warning,error,info}`，各配 `-bg`、`-border`；前三者另有 `-soft-bg`、`-soft-border` | 狀態、banner、toast、badge |
+| 四個語意 | `--color-{success,warning,error,info}`，各配 `-bg`、`-border` | 狀態、banner、toast、badge |
 | 工作頁籤 | `--color-tab-active-bg`、`--color-tab-hover-bg`、`--nav-active-bg` | 側欄的工作頁籤與導覽選取 |
 | 非語意強調 | `--color-file-markdown` | 只用來區分檔案類型圖示 |
 

@@ -173,7 +173,7 @@ token 名與值以 `tokens.css` 為準；本節只寫**怎麼用**。
 | 程式碼區 | `--color-code-bg`、`--color-code-fg` | 程式碼編輯區的底與字（#420） | `tokens.css:93`–`:94`、`:262`–`:263` |
 | 資料色 | `--data-entity-*`、`--data-task-type-*` 等，在 `assets/data-palette.css` | 實體類型、任務類型、角色卡這類**指派給資料**的顏色，不是語意色；不放進 `tokens.css`，有淺色與深色兩套（#420 Q4） | `assets/data-palette.css`；`task-config.data.js` 的 `ENTITY_COLORS` 與 `--data-entity-*` 同值 |
 
-`--color-text-muted` 是 `--color-ink-muted` 的舊別名，新元件不用（`tokens.css:29`、`:34`、skill）。
+`--color-text-soft` 已棄用、暫時保留：淺色與 `--color-ink-muted` 同值，深色（`#A1A1AA`）與 `--color-ink-muted`（`#9CA3AF`）不同，待維護者裁定；新元件用 `--color-ink-muted`（`tokens.css:29`、skill）。
 
 **淺色與深色是同一組 token 名、不同的值。**深色的 `--color-white` 其實是「抬高一階的卡片底」，不是白色（`tokens.css` 深色區塊 `--color-white` 註解）；所以**不要把 `--color-white` 當成字面上的白色用在文字**，需要固定白色字時用 `--color-on-cta`／`--color-on-ink`（G-12 正是這個問題）。
 
