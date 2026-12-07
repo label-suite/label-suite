@@ -87,21 +87,74 @@ describe("components/ui uses only semantic variables", () => {
   });
 });
 
-/**
- * One Tailwind arbitrary segment with the utility it belongs to: `text-[13px]`,
- * `text-[length:calc(13px)]`, `[font-size:13px]`, `h-[calc(100%-3px)]`.
- * Variants and `!` sit outside the match, so `md:text-[13px]!` yields
- * `text-[13px]`. Class strings never contain whitespace or quotes, so a
- * segment stops there.
- */
-const ARBITRARY_SEGMENT = /[a-z0-9-]*\[[^[\]\s"'`]*\]/gi;
+/** A character of a utility name before its `[`, as in `text-` or `-translate-x-`. */
+const UTILITY_CHAR = /[a-z0-9-]/i;
+
+/** The `prop:` head of an arbitrary property such as `[font-size:13px]`. */
+const ARBITRARY_PROPERTY = /^[a-z-]+:/i;
 
 /**
  * A numeric px value anywhere inside a segment, in any letter case
  * (`13px`, `-.5px`, `13PX`, the `3px` of `calc(100%-3px)`). The lookbehind keeps
- * a name such as `--space-2px` or `x1.5px` from counting as a number.
+ * `x1.5px` from counting as a number; names, paths and strings are removed
+ * first by {@link withoutNonValues}.
  */
 const PX_VALUE = /(?<![\w.])[-+]?(?:\d+(?:\.\d*)?|\.\d+)px\b/i;
+
+/**
+ * Drops what can spell `px` without being a length: quoted strings
+ * (`content-['13px']`), `url(...)` arguments and `--custom-property` names,
+ * and turns Tailwind's `_` back into the space it stands for.
+ */
+function withoutNonValues(content: string): string {
+  return content
+    .replace(/'[^']*'|"[^"]*"|`[^`]*`/g, "")
+    .replace(/url\([^)]*\)/gi, "url()")
+    .replace(/--[\w-]+/g, "")
+    .replace(/_/g, " ");
+}
+
+/**
+ * Every Tailwind arbitrary segment in `source` with the utility it belongs to.
+ * At each `[` the scan walks to the matching `]` by depth, so nested values such
+ * as `grid-cols-[[sidebar]_13px_[main]_1fr]` stay whole. Variants and `!` sit
+ * outside the result (`md:text-[13px]!` gives `text-[13px]`). A bracket that
+ * holds whitespace or never closes is not a class segment; neither is one
+ * without a utility name unless it is an arbitrary property. In both cases the
+ * scan moves on one character, so brackets inside it are still seen.
+ */
+function arbitrarySegments(source: string): Array<{ literal: string; content: string }> {
+  const segments: Array<{ literal: string; content: string }> = [];
+  let index = 0;
+  while (index < source.length) {
+    if (source[index] !== "[") {
+      index += 1;
+      continue;
+    }
+    let close = -1;
+    let depth = 0;
+    for (let cursor = index; cursor < source.length; cursor += 1) {
+      const char = source.charAt(cursor);
+      if (/\s/.test(char)) break;
+      if (char === "[") depth += 1;
+      if (char === "]") depth -= 1;
+      if (depth === 0) {
+        close = cursor;
+        break;
+      }
+    }
+    let start = index;
+    while (start > 0 && UTILITY_CHAR.test(source.charAt(start - 1))) start -= 1;
+    const content = close === -1 ? "" : source.slice(index + 1, close);
+    if (close === -1 || (start === index && !ARBITRARY_PROPERTY.test(content))) {
+      index += 1;
+      continue;
+    }
+    segments.push({ literal: source.slice(start, close + 1), content });
+    index = close + 1;
+  }
+  return segments;
+}
 
 /** One registered hardcoded pixel value that has no matching token. */
 export interface PxException {
@@ -158,6 +211,12 @@ export const PX_EXCEPTIONS: ReadonlyArray<PxException> = [
     file: "content-tabs.tsx",
     literal: "ring-[3px]",
     reason: FOCUS_RING_REASON,
+  },
+  {
+    file: "content-tabs.tsx",
+    literal: "shadow-[inset_0_-2px_0_var(--border)]",
+    reason:
+      "The 2px tab-strip underline is the content-tabs.md literal, matched by each tab's -2px offset; there is no border width token.",
   },
   {
     file: "data-table.tsx",
@@ -221,10 +280,9 @@ function componentFiles(sources: Readonly<Record<string, string>>): Map<string, 
 /** Every distinct utility in one source whose arbitrary segment holds a px value. */
 function pxLiterals(source: string): Set<string> {
   const literals = new Set<string>();
-  for (const [segment] of source.matchAll(ARBITRARY_SEGMENT)) {
-    const content = segment.slice(segment.indexOf("[") + 1, -1);
-    if (PX_VALUE.test(content)) {
-      literals.add(segment);
+  for (const { literal, content } of arbitrarySegments(source)) {
+    if (PX_VALUE.test(withoutNonValues(content))) {
+      literals.add(literal);
     }
   }
   return literals;
@@ -327,6 +385,29 @@ describe("components/ui writes no hardcoded px value", () => {
       "w-[50%]",
     ]) {
       expect(pxLiteralsOf(allowed)).toEqual([]);
+    }
+  });
+
+  it("scans a nested arbitrary value to its matching bracket", () => {
+    const cases: ReadonlyArray<[string, string]> = [
+      ["grid-cols-[[sidebar]_13px_[main]_1fr]", "grid-cols-[[sidebar]_13px_[main]_1fr]"],
+      ["md:grid-cols-[[a]_1fr_[b]_minmax(0,24px)]", "grid-cols-[[a]_1fr_[b]_minmax(0,24px)]"],
+      ["[grid-template-columns:[a]_13px]", "[grid-template-columns:[a]_13px]"],
+    ];
+    for (const [source, literal] of cases) {
+      expect(pxLiteralsOf(`<p className="${source}" />`)).toEqual([literal]);
+    }
+    expect(pxLiteralsOf('cn(["text-[13px]"])')).toEqual(["text-[13px]"]);
+  });
+
+  it("does not count custom property names, url paths or quoted strings as px", () => {
+    for (const allowed of [
+      "w-[var(--space-2px)]",
+      "bg-[url(/icons/icon-13px.svg)]",
+      "content-['13px']",
+      'content-["13px"]',
+    ]) {
+      expect(pxLiteralsOf(`<p className="${allowed}" />`)).toEqual([]);
     }
   });
 
