@@ -8,7 +8,7 @@
 
 ## 2. tokens.css 標棄用（不改行為）
 
-- [ ] 2.1 `design/prototype/assets/tokens.css` 淺色與深色兩區塊：7 個將刪別名的註解統一為 `/* deprecated alias of --color-xxx; removed in #969 */`（寫明對應正式名稱；這些註解只為讓這個中間提交可單獨驗證，4.1 會連同宣告一併刪除）；`--color-text-soft` 註解寫明已棄用、淺色同 `--color-ink-muted`、深色 `#A1A1AA` 與 `#9CA3AF` 不同、保留待維護者裁定、前端不得使用；更正 `--color-ink-muted` 註解（淺色 34 行、深色 212 行附近）不再宣稱 `--color-text-soft` 共用其值。只改註解。驗證：`git diff` 只有註解行變動；`pnpm --filter frontend build` 通過。[@frontend-developer]
+- [x] 2.1 `design/prototype/assets/tokens.css` 淺色與深色兩區塊：7 個將刪別名的註解統一為 `/* deprecated alias of --color-xxx; removed in #969 */`（寫明對應正式名稱；這些註解只為讓這個中間提交可單獨驗證，4.1 會連同宣告一併刪除）；`--color-text-soft` 註解寫明已棄用、淺色同 `--color-ink-muted`、深色 `#A1A1AA` 與 `#9CA3AF` 不同、保留待維護者裁定、前端不得使用；更正 `--color-ink-muted` 註解（淺色 34 行、深色 212 行附近）不再宣稱 `--color-text-soft` 共用其值。只改註解。驗證：`git diff` 只有註解行變動；`pnpm --filter frontend build` 通過。[@frontend-developer]
 
 ## 3. prototype 49 處改名
 

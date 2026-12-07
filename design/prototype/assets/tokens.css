@@ -26,12 +26,12 @@
   --color-border-control:   #7C899D;   /* form-control outline (input, select, textarea, search, checkbox) — WCAG 1.4.11: 3.55:1 on white, 3.23:1 on surface (issue #427) */
   --color-border-muted:     #F1F5F9;   /* slate-100 */
   --color-border-hover:     #CBD5E1;   /* slate-300 — hover outline of secondary buttons (.btn-oauth, .btn-icon, .btn-language); decorative, not a 3:1 control outline (issue #420) */
-  --color-text-muted:       #5E6B7F;   /* WCAG AA (issue #427): 4.93:1 on surface, 5.40:1 on white, 4.93:1 on border-muted; was #64748B, before that #94A3B8 (issue singyichen/label-suite#973); deprecated alias, use --color-ink-muted */
-  --color-text-soft:        #5E6B7F;   /* same value and ratios as --color-ink-muted (issue #427); was #64748B */
+  --color-text-muted:       #5E6B7F;   /* deprecated alias of --color-ink-muted; removed in #969 */
+  --color-text-soft:        #5E6B7F;   /* deprecated, kept pending a maintainer ruling; same as --color-ink-muted in light, but dark is #A1A1AA against #9CA3AF; the frontend must not use it (issue #427); was #64748B */
   --color-slate-50:         #F8FAFC;
 
   /* Canonical muted-text token (MASTER.md v1.7.1) */
-  --color-ink-muted:        #5E6B7F;   /* WCAG AA (issue #427): 4.93:1 on surface, 5.40:1 on white, 4.93:1 on border-muted; was #64748B (4.34:1 on border-muted), before that #94A3B8 (issue singyichen/label-suite#973); canonical, --color-text-muted is the legacy alias and --color-text-soft shares the value */
+  --color-ink-muted:        #5E6B7F;   /* WCAG AA (issue #427): 4.93:1 on surface, 5.40:1 on white, 4.93:1 on border-muted; was #64748B (4.34:1 on border-muted), before that #94A3B8 (issue singyichen/label-suite#973); canonical; the deprecated --color-text-soft matches it in light only */
 
   /* ── Workspace Tabs (issue singyichen/label-suite#1099 G1) ─────────────────────────
      --workspace-tab-min-width / --workspace-tab-max-width are non-color
@@ -48,20 +48,20 @@
   --color-error:            #B91C1C;
   --color-error-bg:         #FEF2F2;
   --color-error-border:     #FECACA;
-  --color-error-soft-bg:    #FEF2F2;   /* alias */
-  --color-error-soft-border:#FECACA;   /* alias */
+  --color-error-soft-bg:    #FEF2F2;   /* deprecated alias of --color-error-bg; removed in #969 */
+  --color-error-soft-border:#FECACA;   /* deprecated alias of --color-error-border; removed in #969 */
 
   --color-success:          #15803D;
   --color-success-bg:       #F0FDF4;
   --color-success-border:   #BBF7D0;
-  --color-success-soft-bg:  #F0FDF4;   /* alias */
-  --color-success-soft-border: #BBF7D0; /* alias */
+  --color-success-soft-bg:  #F0FDF4;   /* deprecated alias of --color-success-bg; removed in #969 */
+  --color-success-soft-border: #BBF7D0; /* deprecated alias of --color-success-border; removed in #969 */
 
   --color-warning:          #A16207;
   --color-warning-bg:       #FEFCE8;
   --color-warning-border:   #FEF08A;
-  --color-warning-soft-bg:  #FEFCE8;   /* alias */
-  --color-warning-soft-border: #FEF08A; /* alias */
+  --color-warning-soft-bg:  #FEFCE8;   /* deprecated alias of --color-warning-bg; removed in #969 */
+  --color-warning-soft-border: #FEF08A; /* deprecated alias of --color-warning-border; removed in #969 */
 
   --color-info:             #1D4ED8;
   --color-info-bg:          #EFF6FF;
@@ -204,12 +204,12 @@ html[data-theme="dark"] {
   --color-border-control:   #6B6B78;   /* form-control outline — WCAG 1.4.11: 3.42:1 on card #16161F, 3.73:1 on surface (issue #427) */
   --color-border-muted:     #1F1F28;
   --color-border-hover:     #3A3A47;   /* one step above --color-border (#2A2A35) */
-  --color-text-muted:       #9CA3AF;   /* deprecated alias, use --color-ink-muted */
-  --color-text-soft:        #A1A1AA;   /* zinc-400 */
+  --color-text-muted:       #9CA3AF;   /* deprecated alias of --color-ink-muted; removed in #969 */
+  --color-text-soft:        #A1A1AA;   /* zinc-400; deprecated, kept pending a maintainer ruling; differs from --color-ink-muted (#9CA3AF) in dark; the frontend must not use it */
   --color-slate-50:         #1F1F28;   /* hover bg in dark */
 
   /* Canonical muted-text token (MASTER.md v1.7.1) */
-  --color-ink-muted:        #9CA3AF;   /* raised from zinc-500 for WCAG AA; --color-text-muted is the legacy alias */
+  --color-ink-muted:        #9CA3AF;   /* raised from zinc-500 for WCAG AA; canonical */
 
   /* ── Workspace Tabs (issue singyichen/label-suite#1099 G1) ──────────────────────────
      --color-tab-hover-bg deliberately does NOT alias --color-border-muted
@@ -225,20 +225,20 @@ html[data-theme="dark"] {
   --color-error:            #F87171;
   --color-error-bg:         #2A1414;
   --color-error-border:     #5B2222;
-  --color-error-soft-bg:    #2A1414;
-  --color-error-soft-border:#5B2222;
+  --color-error-soft-bg:    #2A1414;   /* deprecated alias of --color-error-bg; removed in #969 */
+  --color-error-soft-border:#5B2222;   /* deprecated alias of --color-error-border; removed in #969 */
 
   --color-success:          #4ADE80;
   --color-success-bg:       #0F2A18;
   --color-success-border:   #1F5132;
-  --color-success-soft-bg:  #0F2A18;
-  --color-success-soft-border: #1F5132;
+  --color-success-soft-bg:  #0F2A18;   /* deprecated alias of --color-success-bg; removed in #969 */
+  --color-success-soft-border: #1F5132;   /* deprecated alias of --color-success-border; removed in #969 */
 
   --color-warning:          #FACC15;
   --color-warning-bg:       #2A2210;
   --color-warning-border:   #5C4A1A;
-  --color-warning-soft-bg:  #2A2210;
-  --color-warning-soft-border: #5C4A1A;
+  --color-warning-soft-bg:  #2A2210;   /* deprecated alias of --color-warning-bg; removed in #969 */
+  --color-warning-soft-border: #5C4A1A;   /* deprecated alias of --color-warning-border; removed in #969 */
 
   --color-info:             #60A5FA;
   --color-info-bg:          #0F1F33;
