@@ -66,7 +66,7 @@ function PaginationInfo({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="pagination-info"
       className={cn(
-        "flex flex-wrap items-center gap-(--space-md) text-[13px] text-muted-foreground",
+        "flex flex-wrap items-center gap-(--space-md) text-(length:--text-meta) text-muted-foreground",
         className,
       )}
       {...props}
@@ -75,7 +75,7 @@ function PaginationInfo({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 const pageButtonClasses =
-  "inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-border bg-card text-[13px] text-foreground transition-colors duration-(--dur-fast) outline-none motion-reduce:transition-none hover:border-ring hover:bg-accent hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:bg-control-disabled disabled:text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground [&_svg]:size-3.5";
+  "inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-border bg-card text-(length:--text-meta) text-foreground transition-colors duration-(--dur-fast) outline-none motion-reduce:transition-none hover:border-ring hover:bg-accent hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:bg-control-disabled disabled:text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground [&_svg]:size-3.5";
 
 /** Props of {@link PaginationControls}. */
 export interface PaginationControlsProps {
@@ -129,7 +129,7 @@ function PaginationControls({
           <span
             key={`ellipsis-${String(index)}`}
             aria-hidden="true"
-            className="inline-flex w-6 justify-center text-[13px] text-muted-foreground"
+            className="inline-flex w-6 justify-center text-(length:--text-meta) text-muted-foreground"
           >
             …
           </span>

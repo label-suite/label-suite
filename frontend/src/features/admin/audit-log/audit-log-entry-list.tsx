@@ -58,7 +58,7 @@ export function AuditLogEntryList({ entries }: AuditLogEntryListProps) {
               {t(`audit.actions.${entry.action}`)}
             </Badge>
           </div>
-          <p className="mb-1.5 text-[13px] text-muted-foreground">
+          <p className="mb-1.5 text-(length:--text-meta) text-muted-foreground">
             {t("audit.actor", {
               name: entry.actor === null ? t("audit.system") : accountLabel(entry.actor, t),
             })}

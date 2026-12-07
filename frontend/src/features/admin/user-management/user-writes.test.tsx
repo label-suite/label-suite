@@ -116,6 +116,19 @@ describe("adding an account", () => {
     expect(within(dialog).queryByText(/帳號狀態|啟用|停用/)).toBeNull();
   });
 
+  it("sets the field labels in the meta type size, not a hardcoded 13px", async () => {
+    const user = userEvent.setup();
+    renderUserManagement();
+    const dialog = await openAdd(user);
+
+    const labels = within(dialog).getAllByText(/^(姓名|電子郵件)/, { selector: "label" });
+    expect(labels).toHaveLength(2);
+    for (const label of labels) {
+      expect(label).toHaveClass("text-(length:--text-meta)");
+      expect(label).not.toHaveClass("text-[13px]");
+    }
+  });
+
   it("[06-01-S17] points task roles to the task page and offers no task role", async () => {
     const user = userEvent.setup();
     renderUserManagement();

@@ -38,7 +38,7 @@
 
 `--color-border`、`--color-border-muted`、`--color-ink-muted`、`--color-slate-50`。零寫死色值。
 
-內距（12px 20px／14px 20px）、字級（14px／11px）、字距（0.05em）是字面值。
+內距（12px 20px／14px 20px）、字級（14px／11px）、字距（0.05em）是字面值；前端表頭的 11px 維持字面值，登錄為 `tokens-usage.test.ts` 的例外（字級刻度最小為 12px）。
 
 ## 鍵盤與焦點
 

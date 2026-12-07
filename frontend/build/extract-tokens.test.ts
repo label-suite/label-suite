@@ -87,6 +87,15 @@ describe("extractCustomProperties", () => {
     expect(dark.some((body) => body.includes("--color-surface:"))).toBe(true);
   });
 
+  it("defines --text-meta at 13px in the real tokens.css and keeps the neighbouring sizes", async () => {
+    const result = extractCustomProperties(await readDesignTokens(REAL_TOKENS_PATH));
+
+    const light = blockBodies(result, ":root");
+    expect(light.some((body) => /--text-meta:\s*13px;/.test(body))).toBe(true);
+    expect(light.some((body) => /--text-caption:\s*14px;/.test(body))).toBe(true);
+    expect(light.some((body) => /--text-label:\s*12px;/.test(body))).toBe(true);
+  });
+
   it("never wraps the result in a cascade layer (design D8 name collision)", async () => {
     const result = extractCustomProperties(await readDesignTokens(REAL_TOKENS_PATH));
 

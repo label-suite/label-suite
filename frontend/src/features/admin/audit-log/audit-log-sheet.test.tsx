@@ -310,6 +310,17 @@ describe("the change history panel", () => {
     expect(await within(panel).findByText("操作者：系統")).toBeInTheDocument();
   });
 
+  it("sets the actor line in the meta type size, not a hardcoded 13px", async () => {
+    const user = userEvent.setup();
+    server.use(historyHandler({ [MEMBER_ROW.id]: [change({ actor: null })] }));
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+
+    const actor = await within(panel).findByText("操作者：系統");
+    expect(actor).toHaveClass("text-(length:--text-meta)");
+    expect(actor).not.toHaveClass("text-[13px]");
+  });
+
   it("shows three card-sized bars and a status line while reading", async () => {
     const user = userEvent.setup();
     server.use(

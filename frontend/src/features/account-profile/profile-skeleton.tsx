@@ -18,7 +18,11 @@ function TitleBars() {
   );
 }
 
-/** A field label bar over a 42px input bar (`.skel-input`). */
+/**
+ * A field label bar over a 42px input bar (`.skel-input`). The 42px is a
+ * hardcoded exception: skeleton sizes match the loaded content and skeleton.md
+ * keeps them out of the token scale.
+ */
 function FieldBars() {
   return (
     <div className="flex flex-col gap-1.5">
@@ -28,7 +32,10 @@ function FieldBars() {
   );
 }
 
-/** The 90x40 button bar (`.skel-btn`). */
+/**
+ * The 90x40 button bar (`.skel-btn`). The 90px width is a hardcoded exception:
+ * it matches the loaded button, and no size token equals it.
+ */
 function ButtonBar() {
   return <Skeleton className="h-10 w-[90px]" />;
 }
@@ -69,6 +76,7 @@ export function ProfileSkeleton() {
     >
       <p className="sr-only">{t("loading")}</p>
       <PlaceholderCard>
+        {/* 72px matches the loaded avatar (avatar.md); skeleton sizes stay hardcoded. */}
         <Skeleton className="size-[72px] rounded-full" />
         <FieldBars />
         <FieldBars />

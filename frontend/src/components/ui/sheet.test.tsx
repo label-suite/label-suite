@@ -53,6 +53,17 @@ describe("Sheet", () => {
     expect(panel).toHaveAttribute("data-side", "right");
   });
 
+  it("sets its subtitle in the meta type size, not a hardcoded 13px", async () => {
+    const user = userEvent.setup();
+    render(<Sample />);
+
+    await user.click(screen.getByRole("button", { name: "查看異動紀錄" }));
+
+    const subtitle = screen.getByText("目標帳號：Mei Lin");
+    expect(subtitle).toHaveClass("text-(length:--text-meta)");
+    expect(subtitle).not.toHaveClass("text-[13px]");
+  });
+
   it("moves focus to the close button first and keeps Tab inside", async () => {
     const user = userEvent.setup();
     render(<Sample />);

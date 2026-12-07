@@ -110,4 +110,18 @@ describe("Pagination", () => {
     const current = screen.getByRole("button", { name: "1" });
     expect(current).toHaveClass("aria-[current=page]:bg-primary", "focus-visible:ring-[3px]");
   });
+
+  it("sets the summary, the page numbers and the ellipsis in the meta type size, not a hardcoded 13px", () => {
+    render(<Sample page={1} pageCount={9} />);
+
+    const summary = document.querySelector('[data-slot="pagination-info"]');
+    for (const node of [
+      summary,
+      screen.getByRole("button", { name: "1" }),
+      screen.getByText("…"),
+    ]) {
+      expect(node).toHaveClass("text-(length:--text-meta)");
+      expect(node).not.toHaveClass("text-[13px]");
+    }
+  });
 });

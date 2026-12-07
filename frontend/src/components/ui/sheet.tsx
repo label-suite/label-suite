@@ -133,7 +133,7 @@ function SheetDescription({
   return (
     <DialogPrimitive.Description
       data-slot="sheet-description"
-      className={cn("text-[13px] text-muted-foreground", className)}
+      className={cn("text-(length:--text-meta) text-muted-foreground", className)}
       {...props}
     />
   );

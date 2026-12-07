@@ -37,7 +37,7 @@
 
 ## token
 
-`--color-border`、`--color-white`、`--color-ink-muted`、`--radius-md`；hover 另用 `--color-primary`（文字與邊框）與 `--color-primary-soft-bg`（底）；動態 `--dur-fast`。字面值有三個：高度 `height: 42px`（`sidebar.css:213`）、圖示 `width: 16px`（`sidebar.css:238`）、字級 `font-size: 13px`（`sidebar.css:219`）。13px 對到哪一個 token 見 `../design-gaps.md` G-66。
+`--color-border`、`--color-white`、`--color-ink-muted`、`--radius-md`；hover 另用 `--color-primary`（文字與邊框）與 `--color-primary-soft-bg`（底）；動態 `--dur-fast`。字面值有三個：高度 `height: 42px`（`sidebar.css:213`）、圖示 `width: 16px`（`sidebar.css:238`）、字級 `font-size: 13px`（`sidebar.css:219`）。13px 對到哪一個 token 見 `../design-gaps.md` G-66；前端按鈕只有圖示，不取用這個字級，`--text-meta` 也不套用到側欄。
 
 ## 鍵盤與焦點
 

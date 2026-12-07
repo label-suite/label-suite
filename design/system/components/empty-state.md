@@ -49,7 +49,7 @@
 
 `--color-ink`、`--color-text-soft`、`--color-error`、`--color-border`、`--color-slate-50`、`--color-border-muted`、`--color-ink-muted`、`--radius-lg`、`--radius-md`、`--space-2xl`、`--space-lg`、`--space-md`。
 
-字級（20／15／14／13px）、內距（40／48／20／14px）、寬度（520／420／400px）、圖示尺寸（48／40px）都是字面值。四處 `!important`（`:14`、`:15`、`:18`、`:20`）。
+字級（20／15／14／13px）、內距（40／48／20／14px）、寬度（520／420／400px）、圖示尺寸（48／40px）都是字面值；其中 13px（`.empty-state-compact`）前端取 `--text-meta`，prototype 該處仍是字面值。四處 `!important`（`:14`、`:15`、`:18`、`:20`）。
 
 ## 鍵盤與焦點
 

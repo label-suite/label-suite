@@ -35,7 +35,7 @@
 A：`--color-border`、`--color-white`、`--radius-lg`、`--radius-sm`、`--space-md`、`--space-lg`、`--dur-normal`、`--ease-standard`。
 B：`--radius-md`、`--radius-full`，漸層用 `--color-border` 與 `--color-border-muted`（#420，`components-showcase.html:460`）；1.5s 是字面值（`:463`）。原值見 `../design-gaps.md` G-02。
 
-尺寸一律字面值（`.skeleton-line.title` 220×20、`.body` 12px、`.skel-avatar` 72×72、`.skel-input` 42px、`.skel-btn` 90×40）——UXC-08 要求尺寸貼合載入後的內容，所以這些值**本來就不該 token 化**，是逐處量出來的。
+尺寸一律字面值（`.skeleton-line.title` 220×20、`.body` 12px、`.skel-avatar` 72×72、`.skel-input` 42px、`.skel-btn` 90×40）——UXC-08 要求尺寸貼合載入後的內容，所以這些值**本來就不該 token 化**，是逐處量出來的。前端 `profile-skeleton.tsx` 的 42px、90px、72px 維持字面值，以程式註解寫明例外。
 
 ## 鍵盤與焦點
 
