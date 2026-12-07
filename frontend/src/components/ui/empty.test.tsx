@@ -58,4 +58,12 @@ describe("EmptyCompact", () => {
     expect(container.querySelector("svg")).toBeNull();
     expect(screen.queryByRole("heading")).toBeNull();
   });
+
+  it("sets its text in the meta type size, not a hardcoded 13px", () => {
+    render(<EmptyCompact>尚無異動紀錄</EmptyCompact>);
+
+    const box = screen.getByText("尚無異動紀錄");
+    expect(box).toHaveClass("text-(length:--text-meta)");
+    expect(box).not.toHaveClass("text-[13px]");
+  });
 });

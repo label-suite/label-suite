@@ -19,8 +19,8 @@
 
 ## 2. 新增 `--text-meta` 並替換 7 處 13px
 
-- [ ] 2.1 在 `design/prototype/assets/tokens.css` Type Scale 的 `--text-caption` 與 `--text-label` 之間新增 `--text-meta: 13px;` 與一行註解，不更動既有值、不改 prototype 畫面；不改 `frontend/build/extract-tokens.ts`。1.2 的測試轉綠。[@frontend-developer]
-- [ ] 2.2 將 `text-[13px]` 改為 `text-(length:--text-meta)`，各處附斷言（類別為 `text-(length:--text-meta)`、不再有 `text-[13px]`）：
+- [x] 2.1 在 `design/prototype/assets/tokens.css` Type Scale 的 `--text-caption` 與 `--text-label` 之間新增 `--text-meta: 13px;` 與一行註解，不更動既有值、不改 prototype 畫面；不改 `frontend/build/extract-tokens.ts`。1.2 的測試轉綠。[@frontend-developer]
+- [x] 2.2 將 `text-[13px]` 改為 `text-(length:--text-meta)`，各處附斷言（類別為 `text-(length:--text-meta)`、不再有 `text-[13px]`）：
   - `frontend/src/components/ui/pagination.tsx`（3 處）：`pagination.test.tsx`
   - `frontend/src/components/ui/empty.tsx`：`empty.test.tsx`
   - `frontend/src/components/ui/sheet.tsx`：`sheet.test.tsx`

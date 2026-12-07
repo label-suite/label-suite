@@ -59,7 +59,7 @@ export function EmptyCompact({ className, ...props }: React.ComponentProps<"p">)
       data-slot="empty"
       data-variant="compact"
       className={cn(
-        "rounded-md border border-dashed border-border bg-surface-subtle p-3.5 text-center text-[13px] text-muted-foreground",
+        "rounded-md border border-dashed border-border bg-surface-subtle p-3.5 text-center text-(length:--text-meta) text-muted-foreground",
         className,
       )}
       {...props}

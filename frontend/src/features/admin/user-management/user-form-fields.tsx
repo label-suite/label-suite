@@ -102,7 +102,7 @@ interface FormFieldProps {
 function FormField({ id, label, hint, children }: FormFieldProps) {
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id} className="gap-0.5 text-[13px] font-semibold">
+      <Label htmlFor={id} className="gap-0.5 text-(length:--text-meta) font-semibold">
         {label}
         <span aria-hidden="true" className="text-error">
           *
