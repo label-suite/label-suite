@@ -27,6 +27,11 @@
 // ID it does not cover, or a spec missing from the table, fails instead of being
 // guessed.
 //
+// The spec map in design/system/MASTER.md (「規格與實作對照」) is checked against
+// the same sources: one row per spec file, the React-file column equals the
+// spec's 「程式實作」 field, and every gallery anchor is 無 or an id of
+// `gallerySections` in the dev gallery's variant catalog.
+//
 // Existing violations sit in MOVE, one row per file, each naming the issue that
 // moves it and the component the file hits; a row whose file no longer violates
 // fails, so it is deleted once the move lands. NOT_SAME holds files whose name
@@ -43,6 +48,16 @@ const NOT_YET = "尚未實作";
 const NOT_SHARED_MARKS = ["單頁專屬", "原型鷹架"];
 const INVENTORY = "design/system/screen-inventory.md";
 const ISSUE = /^#\d+$/;
+const MASTER = "design/system/MASTER.md";
+const MAP_HEADING = "### 規格與實作對照";
+// A spec whose gallery section is not named after its implementation file.
+// The anchor of an implemented spec must equal the file's basename unless a
+// row here names the section and why.
+export const MAP_ANCHOR_ALIAS = {
+  "empty-state": { id: "states", reason: "Empty 與 Skeleton 的樣本同在 #states 一個區塊" },
+  skeleton: { id: "states", reason: "Empty 與 Skeleton 的樣本同在 #states 一個區塊" },
+};
+const GALLERY_CATALOG = `${SRC}/pages/dev-gallery/variant-catalog.ts`;
 
 // Screen ID (as written in the inventory) → the frontend feature that owns it.
 // The convention: a product screen belongs to the feature of its prototype
@@ -154,6 +169,71 @@ export function parseSpec(name, text) {
   return { name, marked, field: fields[0] ?? "", paths, errors };
 }
 
+/**
+ * Check the spec map table in MASTER.md against the specs and the gallery.
+ *
+ * @param {string} master the MASTER.md text
+ * @param {{name: string, paths: string[]}[]} specs the parsed specs
+ * @param {string[]|null} anchors the ids in `gallerySections`, or null when unreadable
+ * @returns {string[]} diagnostics, empty when the table agrees
+ */
+export function checkSpecMap(master, specs, anchors) {
+  const errors = [];
+  const start = master.indexOf(MAP_HEADING);
+  if (start < 0) return [`${MASTER} 找不到「${MAP_HEADING.slice(4)}」一節`];
+  const rest = master.slice(start + MAP_HEADING.length);
+  const end = rest.search(/^#{1,3} /m);
+  const rows = new Map();
+  for (const line of (end < 0 ? rest : rest.slice(0, end)).split("\n")) {
+    const m = /^\|\s*\[[^\]]*\]\(components\/([a-z0-9-]+)\.md\)\s*\|(.*)\|([^|]*)\|\s*$/.exec(line);
+    if (!m) continue;
+    if (rows.has(m[1])) errors.push(`${MASTER} 的對照表 ${m[1]} 出現不只一列`);
+    rows.set(m[1], { cell: m[2].trim(), anchor: m[3].trim() });
+  }
+  const names = new Set(specs.map((s) => s.name));
+  for (const spec of specs) {
+    const row = rows.get(spec.name);
+    if (!row) {
+      errors.push(`${MASTER} 的對照表沒有 ${spec.name} 這一列；每份規格要有一列`);
+      continue;
+    }
+    const expected = spec.field.replaceAll(`\`${SRC}/`, "`").replace(NOT_YET, "未實作");
+    if (row.cell !== expected) {
+      errors.push(
+        `${MASTER} 的對照表 ${spec.name} 的 React 檔案是「${row.cell}」，要和規格的「程式實作」逐字一致：「${expected}」`,
+      );
+    }
+    if (row.anchor !== "無") {
+      const id = /^`#([a-z0-9-]+)`$/.exec(row.anchor)?.[1];
+      const own = spec.paths.length ? posix.basename(spec.paths[0]).replace(/\.tsx?$/, "") : null;
+      const alias = MAP_ANCHOR_ALIAS[spec.name]?.id;
+      if (!id || !anchors?.includes(id)) {
+        errors.push(
+          `${MASTER} 的對照表 ${spec.name} 的展示頁錨點是「${row.anchor}」，要寫「無」或 gallerySections 裡的 \`#id\``,
+        );
+      } else if (own === null) {
+        errors.push(
+          `${MASTER} 的對照表 ${spec.name} 尚未實作，展示頁錨點要寫「無」，現在是「${row.anchor}」`,
+        );
+      } else if (id !== own && id !== alias) {
+        errors.push(
+          `${MASTER} 的對照表 ${spec.name} 的錨點 #${id} 不是它的實作檔 ${own}.tsx 的區塊；要寫 #${alias ?? own}，或在 scripts/check-component-reuse.mjs 的 MAP_ANCHOR_ALIAS 補一列並寫明原因`,
+        );
+      }
+    }
+  }
+  for (const name of rows.keys()) {
+    if (!names.has(name)) errors.push(`${MASTER} 的對照表有 ${name}，但 ${SPEC_DIR}/ 沒有這份規格`);
+  }
+  return errors;
+}
+
+/** Read the ids of `gallerySections` from the catalog source, or null. */
+export function readGalleryIds(text) {
+  const block = /export const gallerySections = \[([^\]]*)\]/.exec(text)?.[1];
+  return block ? [...block.matchAll(/"([a-z0-9-]+)"/g)].map((m) => m[1]) : null;
+}
+
 /** List repo-relative component files under the scanned trees (tests excluded). */
 function listComponentFiles(root) {
   const out = [];
@@ -213,6 +293,15 @@ export function checkTree(root, { move = MOVE, notSame = NOT_SAME } = {}) {
     }
     spec.features = [...(inventory.features.get(spec.name) ?? [])].sort();
     spec.shared = !spec.marked && spec.features.length > 1;
+  }
+
+  // Rule 4: the spec map in MASTER.md agrees with the specs and the gallery.
+  if (existsSync(join(root, MASTER))) {
+    const catalog = existsSync(join(root, GALLERY_CATALOG))
+      ? readGalleryIds(readFileSync(join(root, GALLERY_CATALOG), "utf8"))
+      : null;
+    if (!catalog) errors.push(`${GALLERY_CATALOG} 讀不到 gallerySections，無法核對展示頁錨點`);
+    errors.push(...checkSpecMap(readFileSync(join(root, MASTER), "utf8"), specs, catalog));
   }
 
   const violations = new Map();

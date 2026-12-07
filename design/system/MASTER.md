@@ -47,7 +47,54 @@
 
 ## 元件一覽
 
-37 份。「正典」欄指 `MASTER.md` 的章節名是否由 prototype 註解指名；「b1」～「b4」欄是各批用到它的畫面數，來自 [`screen-inventory.md`](screen-inventory.md)。
+38 份。「正典」欄指 `MASTER.md` 的章節名是否由 prototype 註解指名；「b1」～「b4」欄是各批用到它的畫面數，來自 [`screen-inventory.md`](screen-inventory.md)。
+
+### 規格與實作對照
+
+規格檔的 React 實作在哪裡、元件展示頁的哪個錨點看得到它，查這一張表；「React 檔案」欄與各規格的「程式實作」欄一致，兩邊不同時以規格為準。本表由 `node scripts/check-component-reuse.mjs` 核對：每份規格恰好一列、React 檔案欄與規格的「程式實作」逐字一致、錨點是「無」或 `gallerySections` 裡它自己實作檔的區塊（未實作的一律「無」），對不上時 CI 的 `specs` job 失敗。元件展示頁在 `/dev/gallery`，錨點是 `#<id>`，來源是 `frontend/src/pages/dev-gallery/variant-catalog.ts` 的 `gallerySections`；寫「無」的元件不在展示頁。升級與重用規則見 [frontend-agent-rules.mdx F5](../../docs/development/rules/frontend-agent-rules.mdx#f5-重用與不過度抽象)。
+
+| 規格檔 | React 檔案（`frontend/src/` 底下） | dev-gallery 錨點 |
+| :--- | :--- | :--- |
+| [accordion.md](components/accordion.md) | 未實作 | 無 |
+| [alert-banner.md](components/alert-banner.md) | `components/ui/alert.tsx` | `#alert` |
+| [app-shell.md](components/app-shell.md) | `components/app-shell/app-shell.tsx` | 無 |
+| [auth-card.md](components/auth-card.md) | `features/auth/auth-card.tsx` | 無 |
+| [auth-navbar.md](components/auth-navbar.md) | `features/auth/auth-layout.tsx` | 無 |
+| [avatar.md](components/avatar.md) | 未實作 | 無 |
+| [badge.md](components/badge.md) | `components/ui/badge.tsx` | `#badge` |
+| [brand-mark.md](components/brand-mark.md) | `components/brand-mark.tsx` | 無 |
+| [breadcrumb.md](components/breadcrumb.md) | 未實作 | 無 |
+| [button.md](components/button.md) | `components/ui/button.tsx` | `#button` |
+| [card.md](components/card.md) | `components/ui/card.tsx` | `#card` |
+| [chip.md](components/chip.md) | 未實作 | 無 |
+| [color-dot.md](components/color-dot.md) | 未實作 | 無 |
+| [content-tabs.md](components/content-tabs.md) | `components/ui/content-tabs.tsx` | `#content-tabs` |
+| [data-table.md](components/data-table.md) | `components/ui/data-table.tsx` | `#data-table` |
+| [date-range-picker.md](components/date-range-picker.md) | 未實作 | 無 |
+| [divider.md](components/divider.md) | `components/ui/separator.tsx` | `#separator` |
+| [empty-state.md](components/empty-state.md) | `components/ui/empty.tsx` | `#states` |
+| [input.md](components/input.md) | `components/ui/input.tsx` | `#input` |
+| [lang-toggle.md](components/lang-toggle.md) | `components/language-toggle.tsx` | 無 |
+| [list-toolbar.md](components/list-toolbar.md) | `components/ui/list-toolbar.tsx` | `#list-toolbar` |
+| [metric.md](components/metric.md) | `components/ui/metric.tsx` | `#metric` |
+| [modal.md](components/modal.md) | `components/ui/dialog.tsx` | `#dialog` |
+| [pagination.md](components/pagination.md) | `components/ui/pagination.tsx` | `#pagination` |
+| [password-eye-toggle.md](components/password-eye-toggle.md) | `components/password-input.tsx` | 無 |
+| [progress-bar.md](components/progress-bar.md) | 未實作 | 無 |
+| [proto-toggle-bar.md](components/proto-toggle-bar.md) | 未實作 | 無 |
+| [review-status-track.md](components/review-status-track.md) | 未實作 | 無 |
+| [sheet.md](components/sheet.md) | `components/ui/sheet.tsx` | `#sheet` |
+| [skeleton.md](components/skeleton.md) | `components/ui/skeleton.tsx` | `#states` |
+| [spinner.md](components/spinner.md) | `components/ui/button.tsx`（`loading`） | `#button` |
+| [state-panel.md](components/state-panel.md) | `features/auth/state-panel.tsx` | 無 |
+| [status-pill.md](components/status-pill.md) | 未實作 | 無 |
+| [step-indicator.md](components/step-indicator.md) | 未實作 | 無 |
+| [theme-toggle.md](components/theme-toggle.md) | `components/theme-toggle.tsx` | 無 |
+| [toast.md](components/toast.md) | `components/ui/toast.tsx` | `#toast` |
+| [toggle-switch.md](components/toggle-switch.md) | `components/ui/switch.tsx` | `#switch` |
+| [tooltip.md](components/tooltip.md) | 未實作 | 無 |
+
+`components/ui/label.tsx` 與 `components/ui/popover.tsx` 在展示頁有區塊（`#label`、`#popover`），但目前沒有對應的規格檔。
 
 ### 正典區塊定義的（20）
 
@@ -121,6 +168,16 @@ prototype 的註解另外指名的章節裡，這一個不是元件（b1 原列�
 | 章節 | 引用處 | 待 |
 | :--- | :--- | :--- |
 | §Changelog | `assets/tokens.css:97` | 原件的版本紀錄，本檔從第 1 版起算 |
+
+## 治理
+
+token 與元件規格各有一個來源，改動的人和改完要重驗的地方如下。
+
+| 改什麼 | 誰可以改 | 改完要重新驗證 |
+| :--- | :--- | :--- |
+| token（`design/prototype/assets/tokens.css`、`data-palette.css`） | 屬於介面改動，先過 [AGENTS.md 的 Ready gate](../../AGENTS.md)；`design/prototype/` 只有維護者核准的 issue 才動 | 重跑 `design-handoff` 並依它點名的批次重驗；前端跑 `frontend/src/components/ui/tokens-usage.test.ts`，並看展示頁 `#tokens` 區塊的對照仍成立（[F6](../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射)） |
+| 元件規格（`components/<元件>.md`） | 有 open issue 的 agent，依 [`design-system-setup`](../../.claude/skills/design-system-setup/SKILL.md) 的欄位與鐵律；規格與原型對不上時記 [`design-gaps.md`](design-gaps.md)，不自行裁定 | 重新生成 [`screen-inventory.md`](screen-inventory.md)；跑 `node scripts/check-component-reuse.mjs`；更新上面的對照表 |
+| 元件的 React 實作或搬動位置 | 實作該元件的 issue | 規格的「程式實作」欄、上面的對照表、展示頁的區塊與 `gallerySections`，以及 `frontend/src/pages/dev-gallery/completeness.test.tsx` |
 
 ## 批次狀態
 
@@ -234,6 +291,7 @@ prototype 的註解另外指名的章節裡，這一個不是元件（b1 原列�
 
 | 版本 | 日期 | 變更 |
 | :--- | :--- | :--- |
+| 11 | 2026-12-07 | #970：元件一覽加「規格與實作對照」表（規格檔、React 檔案、展示頁錨點，由 `check-component-reuse.mjs` 核對）；元件數改為 38；新增「治理」一節。 |
 | 10 | 2026-11-30 | #854：依交付包 `503bafa`（第十四次重跑）重驗八個 prototype 改過的畫面；補上 12 個舊視圖與 6 個新視圖的 ID；11 份元件追加使用畫面（State Panel 加說明卡變體）；G-69；G-10、G-40、G-51、G-60、G-61、G-63 補記；`navigation.mdx` 補兩個 `sim_*` 參數；screen-inventory 重新生成（160 個視圖）。 |
 | 9 | 2026-11-27 | #720：新增 Brand Mark、Theme Toggle 兩份元件（共 37 份）；Language Toggle 補上 `shared/app-shell` 並改「程式實作」；App Shell 的「程式實作」寫 `components/app-shell/`；五個帳號頁與 `shared/app-shell` 的畫面規格列出新元件；G-66。 |
 | 8 | 2026-11-25 | #610：標記清單畫面規格登記可挑的任務清單與空狀態、`#state-no-task` 的條件排除 `entry=nav`；G-61；行號對齊。 |
