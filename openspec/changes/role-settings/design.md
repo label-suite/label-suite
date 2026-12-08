@@ -103,7 +103,7 @@
 
 ### D11 前端：儲存結果依 `code` 分七種後續
 
-`use-matrix-save.ts` 依回應分成成功有變更、成功無變更、`409 ADMIN_ROLE_MATRIX_CONFLICT`、`400 ADMIN_ROLE_MATRIX_INVALID`、`409 ADMIN_ROLE_MATRIX_STORED_INVALID`、一般失敗（網路與 `5xx`）、`403`（ui-design §資料來源、§互動與表單）。前端以 `code` 判斷、不比對 `message` 文字（api-agent-rules A8）；`ADMIN_ROLE_MATRIX_INVALID` 的通知由前端依 `errors` 與語系檔組，衝突與存檔不可信兩句通知直接顯示 `409` 回應的 `message`，這兩句不進 `admin.json`（clarification §交給後續產出「規劃審閱的技術決定」）。橫幅的標題與說明是畫面文案，照 ui-design §文案 進語系檔。
+`use-matrix-save.ts` 依回應分成成功有變更、成功無變更、`409 ADMIN_ROLE_MATRIX_CONFLICT`、`400 ADMIN_ROLE_MATRIX_INVALID`、`409 ADMIN_ROLE_MATRIX_STORED_INVALID`、一般失敗（網路與 `5xx`）、`403`（ui-design §資料來源、§互動與表單）。前端以 `code` 判斷、不比對 `message` 文字（api-agent-rules A8）；`ADMIN_ROLE_MATRIX_INVALID` 的通知由前端依 `errors` 與語系檔組，衝突與存檔不可信兩句通知直接顯示 `409` 回應的 `message`，這兩句不進 `admin.json`（clarification §交給後續產出「規劃審閱的技術決定」）。存檔不合法橫幅的標題同樣取自 409 的 `message`，不進 `admin.json`；它的說明與 `重試` 仍是前端字串。其餘橫幅的標題與說明是畫面文案，照 ui-design §文案、§互動與表單「儲存結果：已儲存不可信」進語系檔。
 
 ### D12 前端：無權限的處理移到 `features/admin/` 根層
 
