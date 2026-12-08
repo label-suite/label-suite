@@ -26,7 +26,7 @@ updatedAt: '2026-12-07'
 | 目錄分層 | **`pages/` 加 `features/`**，見 [F1](#f1-分層與允許的-import) |
 | 元件庫 | **shadcn/ui**，元件以原始碼形式放進 `components/ui/`。**不用 Storybook**，改用元件展示頁（[architecture.mdx](../architecture.mdx) §前端） |
 | API client 與型別 | **Orval**，產物在 `src/api/generated/`；規則在 [api-agent-rules.mdx](api-agent-rules.mdx) |
-| design token 的映射 | **寫一層對照，語意色仍只來自 `design/prototype/assets/tokens.css`；資料色 `--data-*` 另來自 `data-palette.css`，不進對照層**，見 [F6](#f6-視覺基準與-design-token-的映射) |
+| design token 的映射 | **寫一層對照，語意色仍只來自 `design/system/tokens/tokens.css`；資料色 `--data-*` 另來自同目錄的 `data-palette.css`，不進對照層**，見 [F6](#f6-視覺基準與-design-token-的映射) |
 | 深色模式 | **要做**：側欄一鍵切換、立即生效、跨頁保持（規格 07-01 §外觀切換）；「跟隨系統」**跟著作業系統的設定變**（規格 01-04 §偏好設定 第 4 條、規格 07-01 §已確認決議 Q14） |
 
 ## 規範
@@ -161,16 +161,16 @@ hook 一律在元件最上層無條件呼叫，伺服器資料一律用 Orval �
 
 ### F6 視覺基準與 design token 的映射
 
-語意色的色值只存在 `tokens.css` 一處，shadcn 的語意變數透過 `src/styles/` 的一層對照指過去，元件只用語意 class。資料色（`--data-*`，角色色、圖表色）另外來自 `design/prototype/assets/data-palette.css`，不進對照層，`components/ui/` 的原語不讀。
+語意色的色值只存在 `design/system/tokens/tokens.css` 一處，shadcn 的語意變數透過 `src/styles/` 的一層對照指過去，元件只用語意 class。資料色（`--data-*`，角色色、圖表色）另外來自 `design/system/tokens/data-palette.css`，不進對照層，`components/ui/` 的原語不讀。
 
 | | |
 | :--- | :--- |
 | **適用路徑** | `frontend/src/styles/**`、`frontend/src/components/ui/**`，以及任何寫樣式的地方 |
 | **禁止** | 在元件寫死色碼（class、`style`、SVG 屬性都算）；用 Tailwind 原色 class（`bg-blue-500`、`text-gray-600`）；寫 `p-[13px]` 這類**字面數值**的任意值去對齊品牌刻度（**引用變數的任意值不在此限**，見摺疊區塊第 3 點）；把 scaffold 的 `neutral.css`／`trendlink.css` 主題搬進來；在元件裡依主題做條件判斷；**改寫 `components/ui/` 的 shadcn 元件去讀別的變數名** |
-| **正例** | **對照層在 `src/styles/`**：shadcn 的語意變數指向 `tokens.css` 的值（`--background: var(--color-surface)`、`--foreground: var(--color-ink)`…），語意色的色值**只存在 `tokens.css` 一處**；資料色另來自 `data-palette.css`，不進對照層，由用到的 feature 以引用變數的任意值使用（例如 `bg-[var(--data-role-violet-bg)]`）；元件只用語意 class（`bg-background`、`text-muted-foreground`）；深色模式由 `html[data-theme="dark"]` 驅動，shadcn 的 dark variant 設成吃那個屬性 |
-| **例外** | `tokens.css` 與 `data-palette.css` 自己是色值的所在地，不受「不得寫色碼」限制。`design/prototype/` 的 HTML 另有自己的用法，不受本條約束（而且**本文件這一類工作不得改 `design/prototype/`**） |
+| **正例** | **對照層在 `src/styles/`**：shadcn 的語意變數指向 `design/system/tokens/tokens.css` 的值（`--background: var(--color-surface)`、`--foreground: var(--color-ink)`…），語意色的色值**只存在 `tokens.css` 一處**；資料色另來自 `data-palette.css`，不進對照層，由用到的 feature 以引用變數的任意值使用（例如 `bg-[var(--data-role-violet-bg)]`）；元件只用語意 class（`bg-background`、`text-muted-foreground`）；深色模式由 `html[data-theme="dark"]` 驅動，shadcn 的 dark variant 設成吃那個屬性 |
+| **例外** | `design/system/tokens/` 的 `tokens.css` 與 `data-palette.css` 自己是色值的所在地，不受「不得寫色碼」限制。`design/prototype/` 的 HTML 另有自己的用法，不受本條約束（而且**本文件這一類工作不得改 `design/prototype/` 與 `design/system/tokens/`**；改 token 視同改畫面，走 `AGENTS.md` 的 Ready gate） |
 
-視覺基準是 `tokens.css`（103 個不重複的變數名）與 `label-suite-design` skill。映射前要逐一確認三件事，不是改個名字就好，見下方摺疊區塊。
+視覺基準是 `design/system/tokens/tokens.css`（103 個不重複的變數名）與 `label-suite-design` skill。映射前要逐一確認三件事，不是改個名字就好，見下方摺疊區塊。
 
 :::note{title="F6 映射前要確認的三件事" collapsible}
 三件都是落地時已知、已經有人踩過的坑。第 1 點的落點已經裁定過（見[§決策紀錄](#決策紀錄)）；第 2、3 點是本文件的要求，不是維護者選定的內容（選定的只有「寫一層對照」與「語意色只來自 `tokens.css`、資料色另有來源檔」兩件）。
@@ -405,6 +405,7 @@ hook 一律在元件最上層無條件呼叫，伺服器資料一律用 Orval �
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-08 | token 正本搬到 `design/system/tokens/`，前端與 prototype 都從這裡取值；改 `design/system/tokens/` 視同改畫面，走 `AGENTS.md` 的 Ready gate（[F6](#f6-視覺基準與-design-token-的映射)） | 語意色與資料色來自 `design/prototype/assets/` 的 `tokens.css`、`data-palette.css`；例外只禁止改 `design/prototype/` | [#967](https://github.com/label-suite/label-suite/issues/967) 的維護者裁定 |
 | 2026-12-07 | 功能內的元件被第二個 feature 使用時搬到 `components/`（[F5](#f5-重用與不過度抽象)）；規則放在本文件，`design/system/MASTER.md` 只連過來 | 升級時機未明定 | [#970 的維護者裁定](https://github.com/label-suite/label-suite/issues/970#issuecomment-7478823805) |
 | 2026-12-07 | 前端最外層維持 feature-based 分層，不採原子設計目錄；`components/ui/` 超過約 40 個元件，或出現由 3 個以上共用元件組成的共用元件時，才拆 `primitives/` 與 `composites/`（[F1](#f1-分層與允許的-import)） | — | [#970](https://github.com/label-suite/label-suite/issues/970) |
 | 2026-12-02 | [F1](#f1-分層與允許的-import) 定義 feature 內以業務流程歸位及沿用根目錄公開入口 | feature 內部的分組方式未明定 | [#885](https://github.com/label-suite/label-suite/issues/885) |

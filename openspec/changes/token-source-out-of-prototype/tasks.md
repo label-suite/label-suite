@@ -41,9 +41,9 @@
 
 ## 6. 治理規則
 
-- [ ] 6.1 `AGENTS.md`：Ready gate 那一點改成涵蓋 `a token in design/system/tokens/`，補一句「A token change in `design/system/tokens/` counts as a screen change: the prototype and the frontend both render from those files.」，「Drawing the artifact is not permission to edit `design/prototype/`」補 `or design/system/tokens/`；Dispatch 段末與 SDD Workflow §What `/sdd` authorizes 的授權邊界並列 `design/system/tokens/`。英文撰寫，這句只在 Ready gate 寫一次。驗證：`git diff -- AGENTS.md` 只有這三處。[@technical-writer]
-- [ ] 6.2 `design/system/MASTER.md`：第 26 行改指 `design/system/tokens/tokens.css`（資料色 `data-palette.css`）或 `label-suite-design` skill，並把「本目錄一律只寫 token 名，不抄 hex」改為豁免 `tokens/`（正本本來就寫色值）；第 178 行 §治理 token 列照 `system-design.md` §治理規則的放置 改寫（改什麼、誰可以改引用 `AGENTS.md` Ready gate、改完要同 PR 更新 `frontend/build/fixtures/virtual-design-tokens.css` 並手動觸發重跑 `design-handoff`）；§變更紀錄新增版本 12。驗證：`node scripts/check-citations.mjs --strict` 為 0 errors。[@technical-writer]
-- [ ] 6.3 `docs/development/rules/frontend-agent-rules.mdx`：第 29、164、170、171、173 行路徑改 `design/system/tokens/`，例外列改為「不得改 `design/prototype/` 與 `design/system/tokens/`（改 token 視同改畫面，走 AGENTS.md 的 Ready gate）」；§決策紀錄依日期由新到舊加一列（來源 #967），既有列不改。驗證：`pnpm check:specs` 通過。[@technical-writer]
+- [x] 6.1 `AGENTS.md`：Ready gate 那一點改成涵蓋 `a token in design/system/tokens/`，補一句「A token change in `design/system/tokens/` counts as a screen change: the prototype and the frontend both render from those files.」，「Drawing the artifact is not permission to edit `design/prototype/`」補 `or design/system/tokens/`；Dispatch 段末與 SDD Workflow §What `/sdd` authorizes 的授權邊界並列 `design/system/tokens/`。英文撰寫，這句只在 Ready gate 寫一次。驗證：`git diff -- AGENTS.md` 只有這三處。[@technical-writer]
+- [x] 6.2 `design/system/MASTER.md`：第 26 行改指 `design/system/tokens/tokens.css`（資料色 `data-palette.css`）或 `label-suite-design` skill，並把「本目錄一律只寫 token 名，不抄 hex」改為豁免 `tokens/`（正本本來就寫色值）；第 178 行 §治理 token 列照 `system-design.md` §治理規則的放置 改寫（改什麼、誰可以改引用 `AGENTS.md` Ready gate、改完要同 PR 更新 `frontend/build/fixtures/virtual-design-tokens.css` 並手動觸發重跑 `design-handoff`）；§變更紀錄新增版本 12。驗證：`node scripts/check-citations.mjs --strict` 為 0 errors。[@technical-writer]
+- [x] 6.3 `docs/development/rules/frontend-agent-rules.mdx`：第 29、164、170、171、173 行路徑改 `design/system/tokens/`，例外列改為「不得改 `design/prototype/` 與 `design/system/tokens/`（改 token 視同改畫面，走 AGENTS.md 的 Ready gate）」；§決策紀錄依日期由新到舊加一列（來源 #967），既有列不改。驗證：`pnpm check:specs` 通過。[@technical-writer]
 
 ## 7. 整合驗證
 
