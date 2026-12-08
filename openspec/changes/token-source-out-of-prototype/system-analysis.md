@@ -86,7 +86,7 @@ flowchart LR
 
 **B. prototype 自己（畫面層）**
 
-- 17 個檔案以 `<link rel="stylesheet" href="…tokens.css">` 載入：16 個是 `../../assets/tokens.css`，1 個是首頁的 `assets/tokens.css`（共 40 個 HTML，其餘頁面不直接載入，靠 `components-showcase.html`、各頁自己的 CSS）。其中 8 個另有 `data-palette.css` 的 `<link>`（檔案內容寫「放在 `tokens.css` 之後」）。沒有 `@import` 引用這兩個檔。沒有 JavaScript 讀取它們。`components-showcase.html` 有 7 處提及，需另行確認（見 Q10）。
+- 17 個檔案以 `<link rel="stylesheet" href="…tokens.css">` 載入：16 個是 `../../assets/tokens.css`，1 個是首頁的 `assets/tokens.css`（共 40 個 HTML，其餘頁面不直接載入，靠 `components-showcase.html`、各頁自己的 CSS）。其中 9 個另有 `data-palette.css` 的 `<link>`（檔案內容寫「放在 `tokens.css` 之後」）。沒有 `@import` 引用這兩個檔。沒有 JavaScript 讀取它們。`components-showcase.html` 有 7 處提及，需另行確認（見 Q10）。
 - `design/prototype/assets/theme.js`、`theme-fouc.js` 只操作 `data-theme` 屬性，不讀這兩檔。
 - **prototype 的伺服方式限制**：`pnpm prototype` 執行 `scripts/serve-prototype.mjs`，伺服根是 `design/prototype/`，`resolveRequestPath` 會把解析後落在根目錄以外的路徑一律以 400 拒絕（有單元測試 `scripts/tests/serve-prototype.test.mjs`，CI 也跑）。所以頁面若寫 `href="../../../../design/system/tokens/tokens.css"`，**經 `pnpm prototype` 與 docs 站的 iframe 都會被拒絕**；直接開檔案（`file://`）則可以。這是「prototype 能不能跨目錄 import」的答案：**用現行伺服腳本不能**，要嘛改伺服腳本（它不在「畫面不變」的範圍，也不在 #967 任務清單內，需維護者同意），要嘛讓 prototype 目錄內仍有一份可被伺服的檔（Q2）。
 - 另外 `docs/specs/*.mdx` 以 iframe 嵌 prototype（`serve-prototype.mjs` 檔頭），這些嵌入畫面同樣受上述限制。

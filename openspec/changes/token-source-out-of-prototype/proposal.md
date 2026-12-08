@@ -7,7 +7,7 @@ design token 的宣告目前放在 `design/prototype/assets/tokens.css` 與 `dat
 ## What Changes
 
 - 新增 token 正本 `design/system/tokens/tokens.css` 與 `design/system/tokens/data-palette.css`：只放 token 宣告與註解（含行內註解），檔名沿用，五個區塊（淺色 `:root`、別名 `:root`、深色、資料色淺、資料色深）的順序、選擇器與宣告文字都不變，宣告的行號與原檔相同。
-- prototype 的 `design/prototype/assets/tokens.css` 改為入口檔：依序載入字型、`@import` 正本、prototype 的元素規則，本身不宣告 token；`data-palette.css` 改為只 `@import` 正本。17 個頁面與 8 個頁面的 `<link>` 都不改。
+- prototype 的 `design/prototype/assets/tokens.css` 改為入口檔：依序載入字型、`@import` 正本、prototype 的元素規則，本身不宣告 token；`data-palette.css` 改為只 `@import` 正本。載入 `tokens.css` 的 17 個頁面與載入 `data-palette.css` 的 9 個頁面，`<link>` 都不改。
 - prototype 的本機伺服另外開放 `design/system/tokens/`（只開放這一個目錄），讓 `pnpm prototype` 與文件站的 prototype iframe 都載得到正本；直接開檔（`file://`）以同一個相對路徑解析。
 - 元件展示頁（`components-showcase.html`）的 token 列舉改為走進入口檔 `@import` 的正本，列出的 token 名稱與順序和搬移前相同。
 - 前端的 token 取出改讀正本，缺檔時的錯誤訊息改寫成新路徑；`virtual:design-tokens.css` 的輸出與搬移前逐位元組相同（238 行、8396 位元組、SHA-256 `ebf3f8e6…7e90`），並把這份輸出留成常駐測試基準。
@@ -56,4 +56,4 @@ design token 的宣告目前放在 `design/prototype/assets/tokens.css` 與 `dat
 
 ## 上游待回修
 
-- `ui-design.md` §常駐文件異動寫「本次無常駐文件異動」，但 `docs/diagrams/architecture/frontend-routes.mdx` 前端骨架節第 290 行寫明 `extract-tokens.ts` 讀 `design/prototype/assets/tokens.css` 與 `data-palette.css`，搬移後就不成立；system-design §文件更新範圍也把這一句歸給 ui-design。依 `rules.ui-design`，前端骨架有異動時要寫進這一節，屬明確問題，應退回 `ui-ux` 補上。
+- **已解決**（clarification P1：`ui-ux` 已在 `ui-design.md` §常駐文件異動補列 `frontend-routes.mdx`，由實作者在 tasks 3.1 修改）。原問題：`ui-design.md` §常駐文件異動寫「本次無常駐文件異動」，但 `docs/diagrams/architecture/frontend-routes.mdx` 前端骨架節第 290 行寫明 `extract-tokens.ts` 讀 `design/prototype/assets/tokens.css` 與 `data-palette.css`，搬移後就不成立；system-design §文件更新範圍也把這一句歸給 ui-design。依 `rules.ui-design`，前端骨架有異動時要寫進這一節，屬明確問題，應退回 `ui-ux` 補上。

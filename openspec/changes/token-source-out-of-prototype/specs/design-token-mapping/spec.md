@@ -282,7 +282,7 @@ prototype 頁面 SHALL 照舊載入 `design/prototype/assets/tokens.css`、`desi
 
 #### Scenario: 淺色主題的計算樣式與搬移前相同
 
-- **WHEN** 以搬移前的 prototype 與搬移後的 prototype 各經 `pnpm prototype` 載入 17 個載入 `tokens.css` 的頁面與 8 個載入 `data-palette.css` 的頁面於淺色主題，逐元素擷取顏色類屬性與 `font-family`、`font-size`、`line-height`、`font-weight`，並擷取 `<html>` 上所有自訂屬性的計算值
+- **WHEN** 以搬移前的 prototype 與搬移後的 prototype 各經 `pnpm prototype` 載入 17 個載入 `tokens.css` 的頁面與 9 個載入 `data-palette.css` 的頁面（`components-showcase`、`annotation-list`、`annotation-workspace`、`dashboard`、`dataset-analysis-detail`、`dataset-analysis-list`、`task-detail`、`task-list`、`task-new`）於淺色主題，逐元素擷取顏色類屬性與 `font-family`、`font-size`、`line-height`、`font-weight`，並擷取 `<html>` 上所有自訂屬性的計算值
 - **THEN** 兩份擷取結果逐元素逐屬性的差異數為 0
 
 #### Scenario: 深色主題的計算樣式與搬移前相同

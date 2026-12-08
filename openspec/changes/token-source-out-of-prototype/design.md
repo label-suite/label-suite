@@ -41,7 +41,7 @@
 
 `design/prototype/assets/tokens.css` 依序是字型 `@import`、正本 `@import`、元素規則；`data-palette.css` 只 `@import` 正本。都用相對路徑 `../../system/tokens/<檔名>`（`system-design.md` §檔案設計 三、四）。
 
-- 理由：被 `@import` 的規則在層疊上等同寫在 `@import` 的位置，「宣告、元素規則、頁面內嵌樣式」的順序與現在相同；17 加 8 個頁面一個字不改，降低畫面變動的風險；相對路徑在伺服與 `file://` 兩種協定下都解析得到（D3）。
+- 理由：被 `@import` 的規則在層疊上等同寫在 `@import` 的位置，「宣告、元素規則、頁面內嵌樣式」的順序與現在相同；載入 `tokens.css` 的 17 個頁面與載入 `data-palette.css` 的 9 個頁面一個字不改，降低畫面變動的風險；相對路徑在伺服與 `file://` 兩種協定下都解析得到（D3）。
 - 捨棄：17 個頁面改 `<link>` 直接指正本。要改的 prototype 檔多，元素規則與字型還得另找地方放。也捨棄在 prototype 目錄留一份複本或用建置步驟產生：違反「唯一正本」。
 
 ### D3 本機伺服只多掛 `/system/tokens/`
@@ -71,9 +71,9 @@
 逐一改法見 `system-design.md` §機器讀取者逐一的改法。這裡只寫取捨：
 
 - Docker 允許清單與 `COPY` 換成 `design/system/tokens`，不保留 `design/prototype/assets`：前端建置不再讀 prototype 的任何檔，允許清單維持「只放建置真的讀的東西」。
-- CI 路徑表以 `design/system/tokens/` 取代 `design/prototype/assets/` 觸發前端與 e2e：入口檔只影響 prototype，並列會多跑不必要的 job。
+- CI 路徑表以 `design/system/tokens/` 取代 `design/prototype/assets/` 觸發前端與 e2e：入口檔只影響 prototype，並列會多跑不必要的 job。#967「規劃中的決定（2026-12-08）」寫「Docker 與 CI 觸發路徑補上新位置」；這裡把「補上」解讀為以新位置**取代**舊位置，不是並列，因為前端建置與 dashboard e2e 都不再讀 `design/prototype/assets/`。這個解讀讓 `design/prototype/assets/` 的異動不再觸發前端與 e2e，已在 `proposal.md` 標為 BREAKING（CI 觸發）。
 - Artifact 產生腳本另讀入口檔的元素規則（字級樣式的來源只剩入口檔），`meta.ref` 取兩個檔共同的最後異動；合併前 `origin/main` 還沒有正本時仍取得到 sha，不會失敗。
-- 文件引用檢查：色值表讀正本，正本缺檔改為報錯而不是靜默用空表；同名檔解析依序偏好 `design/system/tokens/`、`design/prototype/`，無前綴的 `tokens.css:N` 因此落到正本。
+- 文件引用檢查：色值表讀正本，正本缺檔改為報錯而不是靜默用空表（無條件報錯；既有測試的 `repo()` 暫存倉庫與「checkCitations reports spec reference errors with the rest」那一案的暫存倉庫沒有 token 檔，改為在這兩處補一份最小的 `design/system/tokens/tokens.css`，不為測試開例外開關，主 session 決定）；同名檔解析依序偏好 `design/system/tokens/`、`design/prototype/`，無前綴的 `tokens.css:N` 因此落到正本。
 - 捨棄：在外掛或腳本裡「新位置找不到就退回舊位置」。那會讓漏搬的檔案無聲通過，違反 agent-rules 的 loud failure。
 
 ### D7 「視同改畫面」只在 `AGENTS.md` 寫一次
@@ -88,12 +88,15 @@
 講「token 的值在哪裡、改 token 改哪裡」的改指正本；講「prototype 頁面載入哪個檔」的維持原文。決策紀錄、ADR 的決策紀錄、`openspec/changes/archive/`、打包輸出不改，唯一例外是 `bundle.css` 第 15 行的引用。行號換算：第 1–6、8–264 行只改路徑；第 7 行改指入口檔第 8 行；第 265 行以後改指入口檔、行號減 255（`system-design.md` §文件更新範圍；維護者 2026-12-08 裁定）。
 
 - 收尾以 `system-design.md` §文件更新範圍 末段的 `git grep` 盤點；剩下的每一筆都要能歸到「不改」那一列。
-- `frontend-routes.mdx` 前端骨架節的 token 讀取路徑屬常駐文件，由改 `extract-tokens.ts` 的實作角色同一個 task 校正（clarification P1、`ui-design.md` §常駐文件異動）。
+- `frontend-routes.mdx` 前端骨架節的 token 讀取路徑屬常駐文件，由改 `extract-tokens.ts` 的實作角色在同一個 task（tasks 3.1）校正（clarification P1、`ui-design.md` §常駐文件異動）。
+- `brand.md:31` 引用正本檔頭第 4 行「Import this file instead of redefining tokens in each page」：路徑改正本，並補一句說明頁面實際載入的是 prototype 入口檔、由入口檔匯入正本；正本保留這行檔頭是為了行號不變，不是要頁面直接載入正本。
+- `MASTER.md:26`「本目錄一律只寫 token 名，不抄 hex」改為豁免 `tokens/`：正本就在 `design/system/` 底下，本來就寫色值。
 
 ### D9 驗證的基準與方式
 
 - 基準一律來自 `git worktree add --detach <暫存路徑> origin/main` 建的唯讀 worktree，不用 `git stash`、不動主 checkout；比對完先 cd 回主 repo 再移除 worktree（`ui-design.md` §驗證計畫）。
 - 兩邊的 prototype 各自以 `pnpm prototype` 伺服，埠號錯開；計算樣式以 Playwright 擷取，擷取腳本放 scratchpad，不提交。
+- 不在本機跑 `notecraftapp build`，依據有二：主 session 指示不列本機建置；在 worktree 建置會污染主 repo 共用的建置快取，worktree 刪除後主 repo 的建置會一直失敗。`docs/` 的閘門是 CI 的 `docs-site` job。
 - 文件站 iframe 的情境不另建置文件站：`PrototypeFrame` 固定以 `http://127.0.0.1:4331/pages/…` 載入，直接開啟同一個位址就是 iframe 拿到的內容；`docs/` 的建置由 CI 的 `docs-site` job 驗證。這是對 `ui-design.md` 驗證計畫第 3 項「啟動 docs 站」的收窄，依據是主 session 的指示「不列本機 notecraftapp build」，iframe 內容與直接載入同一位址相同，驗證效力不變。
 
 ## Risks / Trade-offs
