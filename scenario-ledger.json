@@ -1011,6 +1011,42 @@
       "id": "06-01-S84",
       "owner": "integration",
       "note": "Both layers carry this ID; integration owns it because a keyword never matching a deleted account, nor its stored stand-in values, is a query condition; the frontend test checks the empty state."
+    },
+    {
+      "id": "06-02-S39",
+      "status": "moved",
+      "issue": 781,
+      "note": "Pending keys guard real operations only once 04-02 arbitration and final-exception actions exist; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
+    },
+    {
+      "id": "06-02-S42",
+      "status": "moved",
+      "issue": 763,
+      "note": "The resource condition needs a real task-detail operation; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
+    },
+    {
+      "id": "06-02-S43",
+      "status": "moved",
+      "issue": 766,
+      "note": "Lapsed membership needs real task membership management; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
+    },
+    {
+      "id": "06-02-S44",
+      "status": "moved",
+      "issue": 763,
+      "note": "The task-page permission union needs the real task detail page; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
+    },
+    {
+      "id": "06-02-S45",
+      "status": "moved",
+      "issue": 780,
+      "note": "Judging writes by the active role needs real workspace review writes; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
+    },
+    {
+      "id": "06-02-S46",
+      "status": "moved",
+      "issue": 777,
+      "note": "URL parameters granting no identity needs the real annotation workspace; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
     }
   ]
 }
