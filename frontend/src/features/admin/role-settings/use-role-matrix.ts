@@ -55,7 +55,7 @@ export interface RoleMatrix {
   /** Reports a refusal for lack of access from any of the page's requests. */
   reportAccessLost: () => void;
   /**
-   * Shows the stored-invalid state with `message` until the next read answers
+   * Shows the stored-invalid state with `message` until a read succeeds
    * (a save that met a saved matrix gone bad, Q21); the caller sends the notice.
    */
   markStoredInvalid: (message: string) => void;
