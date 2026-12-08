@@ -1,9 +1,9 @@
 # 覆蓋核對
 
-交付包版本：commit `503bafa882d6adad6275c6f7554826fdf92f7a14`，prototype tree `ee8c4ec52719b72504e0c92f804d4a7e18ec3c3e`。
+交付包版本：commit `0fe9ed8826120af620a11d3be3758e15ba3303b7`，prototype tree `5fbd8e6b3844bdd2898306811173956fa159ad3f`。
 產生依據：[`design-handoff` skill](../../../.claude/skills/design-handoff/SKILL.md) 的步驟 4。工作源頭是 [Issue #248](https://github.com/label-suite/label-suite/issues/248)。
 
-**本次是第十五版**（第十四次重跑）。差異見 §九。
+**本次是第十六版**（第十五次重跑）。差異見 §九。
 
 | 項目 | 數 |
 | :--- | ---: |
@@ -52,6 +52,8 @@
 兩個都是 `sim_` 模擬旗標，規格 01-01 §用 Google 帳號登入 也點名了 `?sim_google_no_account=1`，但契約沒有跟上。維護者 2026-11-30 裁定在同一張 PR 補進 `navigation.mdx`（1.3.2：§模擬旗標 `sim_*` 表與 §各頁專屬 的三列帳號頁），交付包因此釘在補完的那個 commit，**兩個方向各 0 筆**。四個視圖已收為 `#sim-no-mail`（login、register、profile）與 `account/login#sim-google-no-account`。
 
 同一期間新增的 `entry`（只認 `nav`）與 `annotation-list` 的 `view`（只認 `empty`）**契約已經有**（#610 同一張單補進 `navigation.mdx`），收為 `annotation/annotation-list#param-entry-nav`、`#param-view-empty`；`navigation.mdx` 新增的那一列 `Inline`（可挑的任務卡或「進入」）對到前者。
+
+第十五次重跑時，`design/prototype/` 裡所有 `.get(...)` 的讀取（字面量與變數兩種）與上一版逐字相同，`navigation.mdx` 也沒變，兩個方向仍各 0 筆。
 
 第十三次重跑時的結果是兩個方向各 0 筆。
 
@@ -116,7 +118,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 **22 個動態片段全部存在**（6 個 panel ＋ 16 個 partial），路徑是從兩個畫面的路徑對應表讀出來的、不是用檔名猜的。
 `task-detail.html` 自己的註解寫明降級行為：某個 panel 載入失敗時只留下它的佔位符，其餘 panel 仍載入、其他分頁仍可用——已收為 `task-management/task-detail#state-panel-load-failed`。
 
-`manifest.json` 一共指到 **535 個檔案路徑**（`loads` 275、`views[].evidence` 241、`screens[].file` 19），逐一確認存在，**0 筆缺失**。
+`manifest.json` 一共指到 **565 個檔案路徑**（`loads` 301、`views[].evidence` 245、`screens[].file` 19），逐一確認存在，**0 筆缺失**。`loads` 裡有兩個檔不在 `design/prototype/`：token 正本 `design/system/tokens/tokens.css` 與 `data-palette.css`，由 prototype 的兩個入口檔 `@import` 進來（#967），所以也算畫面載入的檔。
 
 > **注入片段的素材路徑是相對於宿主文件寫的，不是相對於片段自己的目錄。** `task-detail.panels/work-log.html:85` 寫 `../../assets/icons/clock.svg`，那個相對路徑只有從 `pages/task-management/` 解得開。本檔第一版用片段自己的目錄當基準，所以 `clock.svg` 與 `file-text.svg`（`annotation-results.html:165`）被靜默丟掉，連帶讓下面那個「全文搜不到」的斷言變成假的。獨立審查抓到，已修。
 
@@ -234,7 +236,60 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 ## 九、重跑紀錄
 
-### 第十四次（本版）
+### 第十五次（本版）
+
+上一版釘在 `503bafa`（2026-11-30，#854）。之後 `design/prototype/` 有 7 個 commit、14 個檔，出自三張單：[#968](https://github.com/label-suite/label-suite/issues/968)（新增 `--text-meta`）、[#969](https://github.com/label-suite/label-suite/issues/969)（淘汰 token 別名）、[#967](https://github.com/label-suite/label-suite/issues/967)（token 正本搬到 `design/system/tokens/`）。三張都不改畫面。`docs/specs/` 有 36 個 commit、14 個檔；`navigation.mdx` 沒變。本次由 [Issue #978](https://github.com/label-suite/label-suite/issues/978) 觸發：#967 的裁定是 token 正本搬家後手動重跑。
+
+| 欄位 | 第十五版 | 本版 | |
+| :--- | :--- | :--- | :--- |
+| `commit` | `503bafa882d6` | `0fe9ed882612` | 必然變（合併 #977 的 commit） |
+| `prototypeTree` | `ee8c4ec52719` | `5fbd8e6b3844` | **變了** |
+| `specsTree` | `7b3fd8043383` | `311e7d44254e` | **變了** |
+| `navigationBlob` | `757ed6301986` | `757ed6301986` | **沒變** |
+
+變動的 prototype 檔：
+
+| 檔 | 改了什麼 | 單 |
+| :--- | :--- | :--- |
+| `assets/tokens.css` | 先加 `--text-meta`（#968），再刪 9 個別名（`--color-text-muted`、六個 `-soft-` 別名、`--fg-2`、`--fg-3`，#969），最後只留字型 `@import`、對正本的 `@import` 與元素規則（325 行 → 55 行，#967） | #968、#969、#967 |
+| `assets/data-palette.css` | 宣告搬到正本，只留對它的 `@import`（118 行 → 4 行） | #967 |
+| `components-showcase.html` | 兩條狀態色改用正式名稱；token 圖庫腳本改為走進 `@import` 進來的 `tokens.css` 讀名稱。行數不變 | #969、#967 |
+| 其餘 11 個檔（`account/profile.html`、`admin/role-settings.html`、`admin/user-management.html`、`annotation/annotation-list.html`、`annotation-workspace.html`、`annotation-workspace.config.js`、`dashboard/dashboard.layout.css`、`shared/sidebar.css`、`task-management/task-config.css`、`task-detail.html`、`task-new.html`） | 49 處 `-soft-` 別名換成值相同的正式名稱，原地替換，行數不變 | #969 |
+
+| 類 | 數 | 內容 |
+| :--- | ---: | :--- |
+| 新增 | 0 | 沒有新的狀態 |
+| 移除 | 0 | |
+| 改寫 | 0 | 重現步驟都沒變；`manifest.json`、本檔與 `spec-index.md` 引用到這 14 個檔的行號全部不在改動的行上（逐一比對過改動的行號），`tokens.css` 與 `data-palette.css` 沒有被引用行號 |
+| `loads` 欄 | 26 | 載入 `assets/tokens.css` 的 17 個條目加 `design/system/tokens/tokens.css`，載入 `assets/data-palette.css` 的 9 個條目加 `design/system/tokens/data-palette.css`。`loads` 一向收 CSS `@import` 進來的檔（例：`sidebar.css` 的 `empty-state.css`），入口檔改成 `@import` 正本之後，正本也是畫面載入的檔 |
+| `params` 欄 | 0 | 改動的行沒有讀網址參數 |
+| 受影響（畫面自己的檔變了） | 18 個條目 | 只有 `index` 沒有：17 個畫面載入 `tokens.css`，`shared/app-shell` 的 `sidebar.css` 有別名改名 |
+| 受影響（依 `evidence` 規則） | 75／160 | b1 9、b2 39、b3 27、b4 0 |
+| 受影響（規格） | 62／160 | b1 34、b2 13、b3 15、b4 0。**所有 `spec` 錨點仍然解得到**（178 個，以 `scripts/check-specs.mjs` 的 `slug()` 逐一核對） |
+
+**畫面沒有變，有逐頁的證據。** 以 `node scripts/compare-prototype-styles.mjs --base 503bafa --limit 0` 把上一版與本版的 17 個載入 `tokens.css` 的頁面在淺色、深色各開一次比對：16 個產品頁面每個元素的計算樣式都相同，差異只有自訂屬性清單——少了被刪的 9 個別名、多了 `--text-meta`（每頁每主題 10 筆）；`components-showcase` 的 token 圖庫跟著少列 9 個別名、多列 `--text-meta`，所以它的列與色塊錯位（淺色 515 筆、深色 517 筆），這正是圖庫該有的變化。
+
+規格這一側的改動依性質分：
+
+| 性質 | 單 | 頁 |
+| :--- | :--- | :--- |
+| 交付進度欄與決策紀錄排序，不改條文 | #728、#866、#897、#906 | 01-account、06-admin 的 index，04-02、06-02、07-01 |
+| **規格新增、prototype 沒有跟著改** | #726（30 天未再失敗就清掉鎖定計數）、#727／#867／#868（個人資料的設定、連結 Google 前確認密碼、變更 Email）、#934（稽核紀錄的個資保存）、#941（一般錯誤下方顯示追蹤碼）、#942（刪除帳號）、#953（有密碼的帳號可以換連結的 Google 帳號） | 00-prd、01-01、01-03、01-04、01-05、06-01、06-02、07-01、glossary、index |
+
+「規格新增、prototype 沒有跟著改」那一類依維護者 2026-11-30 的裁定處理：不在重跑時逐條核對，改在各功能的 Ready gate 對照規格與 prototype 時處理。
+
+### 應重驗的批次（第十五次）
+
+| 批次 | 畫面自己的檔變了 | 新增視圖 | 受影響視圖（規格） | 判斷 |
+| :--- | :--- | ---: | ---: | :--- |
+| `b1-shared-account` | 六個帳號頁、`components-showcase`（`shared/app-shell` 只有 `sidebar.css` 的別名改名） | 0 | 34／47 | **不必重驗畫面**：計算樣式相同；`components-showcase` 的 token 圖庫少列 9 個別名、多列 `--text-meta` |
+| `b2-admin-dashboard-task` | 兩個管理頁、`dashboard/dashboard`、三個任務頁 | 0 | 13／54 | **不必重驗畫面**：計算樣式相同 |
+| `b3-annotation-review` | `annotation/annotation-list`、`annotation/annotation-workspace` | 0 | 15／27 | **不必重驗畫面**：計算樣式相同 |
+| `b4-dataset-sweep` | `dataset/dataset-analysis-detail`、`dataset/dataset-analysis-list`（只有入口檔變了） | 0 | 0／32 | **不必重驗** |
+
+**四批的畫面都不必重驗。** 依 `evidence` 規則會點到 75 個視圖，但那些檔的改動只是別名改名與 token 搬家，上面的逐頁比對已證明計算樣式相同。`design-system-setup` 要跟上的只有文字：元件規格裡被刪別名的名稱與 token 正本的新路徑，#969 與 #967 已經各自改過。規格那一側的新差異照上一節的分類，在各功能的 Ready gate 處理。
+
+### 第十四次
 
 上一版釘在 `b16b294`（2026-11-24，#597）。之後 `design/prototype/` 有 17 個 commit、19 個檔（+686／−73 行），出自五張單：[#610](https://github.com/label-suite/label-suite/issues/610)（入口標記與可挑的任務）、[#683](https://github.com/label-suite/label-suite/issues/683)／[#704](https://github.com/label-suite/label-suite/issues/704)（沒有設定寄信服務）、[#705](https://github.com/label-suite/label-suite/issues/705)（Google 沒有對應帳號）、[#698](https://github.com/label-suite/label-suite/issues/698)（任務詳情的編輯寫進 localStorage）。`docs/specs/` 有 134 個 commit、29 個檔；`navigation.mdx` 補了 #610 的入口與 `entry`／`view` 兩個參數，其餘是行號。本次由 [Issue #854](https://github.com/label-suite/label-suite/issues/854) 觸發：這些改動合併時都沒有重跑交付包。
 

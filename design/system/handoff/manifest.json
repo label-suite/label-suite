@@ -1,17 +1,17 @@
 {
   "packageVersion": 1,
-  "generatedAt": "2026-11-30",
+  "generatedAt": "2026-12-08",
   "source": {
-    "commit": "503bafa882d6adad6275c6f7554826fdf92f7a14",
-    "prototypeTree": "ee8c4ec52719b72504e0c92f804d4a7e18ec3c3e",
-    "specsTree": "7b3fd8043383a3be04bf0e5b4707d9c93552b867",
+    "commit": "0fe9ed8826120af620a11d3be3758e15ba3303b7",
+    "prototypeTree": "5fbd8e6b3844bdd2898306811173956fa159ad3f",
+    "specsTree": "311e7d44254e1bee6a9a878496cc924210f600a8",
     "navigationBlob": "757ed630198667b3f5dfeae54048cb4d4901fd4f",
     "referenceDesignDocs": {
       "repo": "singyichen/label-suite",
       "commit": "faf8335"
     },
     "openWith": [
-      "git switch --detach 503bafa882d6adad6275c6f7554826fdf92f7a14",
+      "git switch --detach 0fe9ed8826120af620a11d3be3758e15ba3303b7",
       "pnpm prototype"
     ]
   },
@@ -24,7 +24,8 @@
         "design/prototype/assets/analytics.js",
         "design/prototype/assets/logo/icon-colored.svg",
         "design/prototype/assets/tokens.css",
-        "design/prototype/pages/shared/sidebar.js"
+        "design/prototype/pages/shared/sidebar.js",
+        "design/system/tokens/tokens.css"
       ],
       "params": [
         "ap_stage",
@@ -81,7 +82,8 @@
         "design/prototype/assets/google-g.svg",
         "design/prototype/assets/logo/icon-colored.svg",
         "design/prototype/assets/tokens.css",
-        "design/prototype/pages/shared/sidebar.js"
+        "design/prototype/pages/shared/sidebar.js",
+        "design/system/tokens/tokens.css"
       ],
       "params": [
         "ap_stage",
@@ -171,7 +173,8 @@
         "design/prototype/pages/shared/card.css",
         "design/prototype/pages/shared/empty-state.css",
         "design/prototype/pages/shared/sidebar.css",
-        "design/prototype/pages/shared/sidebar.js"
+        "design/prototype/pages/shared/sidebar.js",
+        "design/system/tokens/tokens.css"
       ],
       "params": [
         "ap_stage",
@@ -238,7 +241,8 @@
         "design/prototype/assets/analytics.js",
         "design/prototype/assets/logo/icon-colored.svg",
         "design/prototype/assets/tokens.css",
-        "design/prototype/pages/shared/sidebar.js"
+        "design/prototype/pages/shared/sidebar.js",
+        "design/system/tokens/tokens.css"
       ],
       "params": [
         "ap_stage",
@@ -313,7 +317,8 @@
         "design/prototype/assets/analytics.js",
         "design/prototype/assets/logo/icon-colored.svg",
         "design/prototype/assets/tokens.css",
-        "design/prototype/pages/shared/sidebar.js"
+        "design/prototype/pages/shared/sidebar.js",
+        "design/system/tokens/tokens.css"
       ],
       "params": [
         "ap_stage",
@@ -386,7 +391,8 @@
         "design/prototype/assets/analytics.js",
         "design/prototype/assets/logo/icon-colored.svg",
         "design/prototype/assets/tokens.css",
-        "design/prototype/pages/shared/sidebar.js"
+        "design/prototype/pages/shared/sidebar.js",
+        "design/system/tokens/tokens.css"
       ],
       "params": [
         "ap_stage",
@@ -453,7 +459,8 @@
         "design/prototype/pages/shared/modal-focus.js",
         "design/prototype/pages/shared/modal.css",
         "design/prototype/pages/shared/sidebar.css",
-        "design/prototype/pages/shared/sidebar.js"
+        "design/prototype/pages/shared/sidebar.js",
+        "design/system/tokens/tokens.css"
       ],
       "params": [
         "ap_stage",
@@ -546,7 +553,8 @@
         "design/prototype/pages/shared/modal-focus.js",
         "design/prototype/pages/shared/modal.css",
         "design/prototype/pages/shared/sidebar.css",
-        "design/prototype/pages/shared/sidebar.js"
+        "design/prototype/pages/shared/sidebar.js",
+        "design/system/tokens/tokens.css"
       ],
       "params": [
         "ap_stage",
@@ -640,7 +648,9 @@
         "design/prototype/pages/shared/sidebar.js",
         "design/prototype/pages/shared/task-type-badge.css",
         "design/prototype/pages/task-management/task-detail.data.js",
-        "design/prototype/pages/task-management/task-list.data.js"
+        "design/prototype/pages/task-management/task-list.data.js",
+        "design/system/tokens/data-palette.css",
+        "design/system/tokens/tokens.css"
       ],
       "params": [
         "annotator_id",
@@ -795,7 +805,9 @@
         "design/prototype/pages/task-management/task-config.engine.js",
         "design/prototype/pages/task-management/task-config.yaml.js",
         "design/prototype/pages/task-management/task-detail.data.js",
-        "design/prototype/pages/task-management/task-list.data.js"
+        "design/prototype/pages/task-management/task-list.data.js",
+        "design/system/tokens/data-palette.css",
+        "design/system/tokens/tokens.css"
       ],
       "params": [
         "annotator_id",
@@ -955,7 +967,9 @@
         "design/prototype/assets/logo/icon-colored.svg",
         "design/prototype/assets/tokens.css",
         "design/prototype/pages/shared/date-range-picker.css",
-        "design/prototype/pages/shared/date-range-picker.js"
+        "design/prototype/pages/shared/date-range-picker.js",
+        "design/system/tokens/data-palette.css",
+        "design/system/tokens/tokens.css"
       ],
       "params": [],
       "entry": "開發與設計參考頁，不在產品導航流程內，沒有 Incoming／Outgoing 連結",
@@ -1009,7 +1023,9 @@
         "design/prototype/pages/shared/sidebar.js",
         "design/prototype/pages/shared/task-type-badge.css",
         "design/prototype/pages/task-management/task-detail.data.js",
-        "design/prototype/pages/task-management/task-list.data.js"
+        "design/prototype/pages/task-management/task-list.data.js",
+        "design/system/tokens/data-palette.css",
+        "design/system/tokens/tokens.css"
       ],
       "params": [
         "annotator_id",
@@ -1136,7 +1152,9 @@
         "design/prototype/pages/shared/sidebar.js",
         "design/prototype/pages/task-management/task-config.data.js",
         "design/prototype/pages/task-management/task-detail.data.js",
-        "design/prototype/pages/task-management/task-list.data.js"
+        "design/prototype/pages/task-management/task-list.data.js",
+        "design/system/tokens/data-palette.css",
+        "design/system/tokens/tokens.css"
       ],
       "params": [
         "annotator_id",
@@ -1410,7 +1428,9 @@
         "design/prototype/pages/shared/list-page.css",
         "design/prototype/pages/shared/sidebar.css",
         "design/prototype/pages/shared/sidebar.js",
-        "design/prototype/pages/shared/task-type-badge.css"
+        "design/prototype/pages/shared/task-type-badge.css",
+        "design/system/tokens/data-palette.css",
+        "design/system/tokens/tokens.css"
       ],
       "params": [
         "ap_stage",
@@ -1684,7 +1704,9 @@
         "design/prototype/pages/task-management/task-detail.panels/overview.html",
         "design/prototype/pages/task-management/task-detail.panels/settings.html",
         "design/prototype/pages/task-management/task-detail.panels/work-log.html",
-        "design/prototype/pages/task-management/task-list.data.js"
+        "design/prototype/pages/task-management/task-list.data.js",
+        "design/system/tokens/data-palette.css",
+        "design/system/tokens/tokens.css"
       ],
       "params": [
         "annotator_id",
@@ -1900,7 +1922,9 @@
         "design/prototype/pages/shared/sidebar.css",
         "design/prototype/pages/shared/sidebar.js",
         "design/prototype/pages/shared/task-type-badge.css",
-        "design/prototype/pages/task-management/task-list.data.js"
+        "design/prototype/pages/task-management/task-list.data.js",
+        "design/system/tokens/data-palette.css",
+        "design/system/tokens/tokens.css"
       ],
       "params": [
         "ap_stage",
@@ -2004,7 +2028,9 @@
         "design/prototype/pages/task-management/task-config.data.js",
         "design/prototype/pages/task-management/task-config.dataset.js",
         "design/prototype/pages/task-management/task-config.engine.js",
-        "design/prototype/pages/task-management/task-config.yaml.js"
+        "design/prototype/pages/task-management/task-config.yaml.js",
+        "design/system/tokens/data-palette.css",
+        "design/system/tokens/tokens.css"
       ],
       "params": [
         "annotator_id",
