@@ -2,16 +2,16 @@
   "packageVersion": 1,
   "generatedAt": "2026-12-08",
   "source": {
-    "commit": "0fe9ed8826120af620a11d3be3758e15ba3303b7",
-    "prototypeTree": "5fbd8e6b3844bdd2898306811173956fa159ad3f",
-    "specsTree": "311e7d44254e1bee6a9a878496cc924210f600a8",
-    "navigationBlob": "757ed630198667b3f5dfeae54048cb4d4901fd4f",
+    "commit": "580c1ea5c844cb7479c92294bc74b1bf0e05f92e",
+    "prototypeTree": "013eed4de23f49a1caa7317ce8bbcdfcfd6e54d7",
+    "specsTree": "4943fcfc6fec15646042316f2778d2c5250ff080",
+    "navigationBlob": "ca864544c018632ba776f54c10a1b33fd230edaf",
     "referenceDesignDocs": {
       "repo": "singyichen/label-suite",
       "commit": "faf8335"
     },
     "openWith": [
-      "git switch --detach 0fe9ed8826120af620a11d3be3758e15ba3303b7",
+      "git switch --detach 580c1ea5c844cb7479c92294bc74b1bf0e05f92e",
       "pnpm prototype"
     ]
   },
@@ -483,11 +483,38 @@
         },
         {
           "id": "admin/role-settings#modal-dirty",
-          "how": "按「編輯」進入編輯模式、改任一格後按「取消」：`showDirtyModal()` 開 `#dirtyModal`（`role-settings.html:858`）確認是否放棄變更。沒改任何格就按取消不會彈窗",
+          "how": "按「編輯」進入編輯模式、改任一格後按「取消」：`showDirtyModal()` 開 `#dirtyModal`（`role-settings.html:1035`）確認是否放棄變更。沒改任何格就按取消不會彈窗",
           "spec": "docs/specs/06-admin/02-role-settings.mdx#取消要先確認",
           "evidence": [
             "design/prototype/pages/admin/role-settings.html",
             "design/prototype/pages/shared/modal.css"
+          ]
+        },
+        {
+          "id": "admin/role-settings#proto-load-error",
+          "how": "點頁面底部原型狀態切換列（`proto-btn`，`role-settings.html:1085`）的「讀不到矩陣」，呼叫 `showState('load-error')`：重新載入並顯示 `#loadErrorBanner`（`:417`）、矩陣整份藏起來、「編輯」鈕停用；橫幅的「重試」鈕（`retryAfterLoadError()`）把切換列放回「正常」。與「存檔不合法」是兩條不同文案的橫幅",
+          "spec": "docs/specs/06-admin/02-role-settings.mdx#邊界情況edge-case",
+          "evidence": [
+            "design/prototype/pages/admin/role-settings.html",
+            "docs/prototype/navigation.mdx"
+          ]
+        },
+        {
+          "id": "admin/role-settings#proto-save-error",
+          "how": "點原型狀態切換列的「儲存失敗」（`showState('save-error')`），再按「編輯」、改任一格後按「儲存」：顯示一般儲存失敗的錯誤通知（不自動消失），留在編輯模式、未儲存變更的橫幅不收。沒改任何格就按儲存不會觸發（直接回閱覽模式、不顯示通知）",
+          "spec": "docs/specs/06-admin/02-role-settings.mdx#儲存成功與失敗的回饋",
+          "evidence": [
+            "design/prototype/pages/admin/role-settings.html",
+            "docs/prototype/navigation.mdx"
+          ]
+        },
+        {
+          "id": "admin/role-settings#proto-save-invalid",
+          "how": "點原型狀態切換列的「儲存內容不合法」（`showState('save-invalid')`），再按「編輯」、改一格以上後按「儲存」：這次改過的格子加錯誤色外框與「這一格的設定不合法」，錯誤通知點名第一格、多格時寫出共幾格，修改保留、留在編輯模式",
+          "spec": "docs/specs/06-admin/02-role-settings.mdx#儲存成功與失敗的回饋",
+          "evidence": [
+            "design/prototype/pages/admin/role-settings.html",
+            "docs/prototype/navigation.mdx"
           ]
         },
         {
@@ -517,8 +544,24 @@
           ]
         },
         {
+          "id": "admin/role-settings#state-mobile",
+          "how": "把視窗縮到 767px 以下：`@media (max-width: 767px)` 把權限矩陣表換成 `#mobileMatrix`，先用 `#mobileLayerTabs` 選「系統角色」（預設），再選一個角色晶片（`#mobileRoleChips`），逐模組列出該角色的權限開關；錯層的鍵不出現，固定格是鎖住的開關加鎖頭",
+          "spec": "docs/specs/06-admin/02-role-settings.mdx#不同螢幕寬度的呈現",
+          "evidence": [
+            "design/prototype/pages/admin/role-settings.html"
+          ]
+        },
+        {
+          "id": "admin/role-settings#state-mobile-task-layer",
+          "how": "在 state-mobile 的視窗寬度下點「任務角色」（`selectMobileLayer('task')`）：角色晶片換成任務角色，開關換成任務角色那一層的權限鍵",
+          "spec": "docs/specs/06-admin/02-role-settings.mdx#不同螢幕寬度的呈現",
+          "evidence": [
+            "design/prototype/pages/admin/role-settings.html"
+          ]
+        },
+        {
           "id": "admin/role-settings#state-stored-invalid",
-          "how": "在 localStorage 把 `labelsuite.roleSettings.matrix` 設成不合法的值（例：`{\"bogus\":1}`）後重新整理：顯示 `#storedInvalidBanner`（`role-settings.html:306`）。看完要刪掉那個鍵，否則每次開都會出現",
+          "how": "兩種叫法。一、在 localStorage 把 `labelsuite.roleSettings.matrix` 設成不合法的值（例：`{\"bogus\":1}`）後重新整理：顯示 `#storedInvalidBanner`（`role-settings.html:435`）。看完要刪掉那個鍵，否則每次開都會出現。二、不改儲存，點頁面底部原型狀態切換列（`proto-btn`）的「存檔不合法」，呼叫 `showState('stored-invalid')`：載入結果當成不合法，同一條橫幅與錯誤通知，再點「正常」收起",
           "spec": "docs/specs/06-admin/02-role-settings.mdx#讀回的矩陣不合法時",
           "evidence": [
             "design/prototype/pages/admin/role-settings.html"
