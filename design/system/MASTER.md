@@ -9,7 +9,7 @@
 本檔是依 [`design-system-setup`](../../.claude/skills/design-system-setup/SKILL.md) 的四種依據，**從 prototype 的實際程式碼反推重建**的。因此：
 
 - **章節名沿用**那些註解指名的名字（§Buttons、§Inputs、§Empty State、§Desktop Content Tabs、§Metric KPI Tile…），這樣既有註解才不會變成懸空引用。
-- **版本號與行號引用無法重現**：`tokens.css:3`（「updated 2026-04-18」）、`:33` 與 `:210`（「MASTER.md v1.7.1」）、`:97`（「MASTER.md Changelog」）、`annotation-workspace.config.js:3985`（「MASTER.md:1423-1482」）、`:3988`（「MASTER.md:1482」）指的都是原件的版本與行數。本檔從第 1 版重新起算，**那五處引用在本 repo 解析不到**，記在 [`design-gaps.md`](design-gaps.md) G-25。
+- **版本號與行號引用無法重現**：`design/system/tokens/tokens.css:3`（「updated 2026-04-18」）、`:33` 與 `:210`（「MASTER.md v1.7.1」）、`:97`（「MASTER.md Changelog」）、`annotation-workspace.config.js:3985`（「MASTER.md:1423-1482」）、`:3988`（「MASTER.md:1482」）指的都是原件的版本與行數。本檔從第 1 版重新起算，**那五處引用在本 repo 解析不到**，記在 [`design-gaps.md`](design-gaps.md) G-25。
 - 原始 repo 的 `design/system/` 依 `design-handoff` 鐵律是**參照，不是依據**，所以本檔沒有從它抄任何內容。
 
 ## 怎麼查
@@ -159,7 +159,7 @@ prototype 註解指名了章節，但 b1 沒有證據；b2 依它們的出貨實
 | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
 | [Card](components/card.md) | §Cards（`pages/dashboard/dashboard.layout.css:171`） | 0 | 3 | 2 | 1 | ✅ b2 完成（#423 抽成 `pages/shared/card.css`，G-41） |
 | [Tooltip](components/tooltip.md) | §Tooltip（`pages/task-management/task-config.css:259`） | 0 | 2 | 1 | 0 | ✅ b2 完成；b3 補上審核說明變體 |
-| [Step Indicator](components/step-indicator.md) | §Step Indicator（`assets/tokens.css:21`） | 0 | 1 | 0 | 0 | ✅ b2 完成（**單頁專屬**） |
+| [Step Indicator](components/step-indicator.md) | §Step Indicator（`design/system/tokens/tokens.css:21`） | 0 | 1 | 0 | 0 | ✅ b2 完成（**單頁專屬**） |
 
 ### 只「引用」、不重寫的
 
@@ -167,7 +167,7 @@ prototype 的註解另外指名的章節裡，這一個不是元件（b1 原列�
 
 | 章節 | 引用處 | 待 |
 | :--- | :--- | :--- |
-| §Changelog | `assets/tokens.css:90` | 原件的版本紀錄，本檔從第 1 版起算 |
+| §Changelog | `design/system/tokens/tokens.css:90` | 原件的版本紀錄，本檔從第 1 版起算 |
 
 ## 治理
 
