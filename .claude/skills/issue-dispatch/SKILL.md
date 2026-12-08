@@ -67,10 +67,10 @@ for N in $(gh project item-list 1 --owner label-suite --limit 400 --format json 
     -q '.items[]|select(.status=="In Progress")|.content.number'); do
   gh issue view "$N" --json number,title,issueType,createdAt,comments -q '
     select(.issueType.name != "Epic")
-    | ([.comments[] | select(.authorAssociation == "OWNER" or .authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR") | .createdAt] | last // .createdAt) as $last
-    | ((now - ($last | fromdateiso8601)) / 86400 | floor) as $days
-    | select($days > 3)
-    | "#\(.number)\t\($last)\t\($days) 天\t\(.title)"'
+    | (([.comments[] | select(.authorAssociation == "OWNER" or .authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR") | .createdAt] | last) // .createdAt) as $last
+    | (now - ($last | fromdateiso8601)) as $idle
+    | select($idle > 3 * 86400)
+    | "#\(.number)\t\($last)\t\($idle / 86400 | floor) 天\t\(.title)"'
 done
 ```
 
@@ -254,7 +254,15 @@ gh pr create --base main --head "${BRANCH}" \
 
 body 依 `.github/PULL_REQUEST_TEMPLATE.md`，要有 `Closes #N`，Test Plan 每一項都附上指令和結果才能打勾。
 
-5. 把最後一次審查結果以 PR comment 或 review 貼到剛開的 PR，明寫審查者模型與結論。內容先寫進 scratchpad 的檔案，再用 `--body-file` 傳。檔案連結一律寫 repo 內的相對路徑（`backend/app/main.py:42`）或 GitHub blob 連結（`https://github.com/label-suite/label-suite/blob/<head SHA>/<path>#L42`），不寫本機絕對路徑：審查者回報裡的 worktree 路徑在 GitHub 上點不開，貼之前改掉。貼之前 `grep -nE '/Users/|/home/|/private/|\.claude/worktrees/|\.codex/worktrees/' <檔案>` 要沒有輸出。Critical 或 High 的資安發現絕不公開張貼，依 `AGENTS.md` 的 Security findings 回報 `SECURITY ESCALATION REQUIRED`，只私下提供受影響範圍與緊急程度；PR comment 只記錄審查者模型與「發現已私下升級」，不寫發現內容。只有命令印出 comment 或 review 的網址才算完成。
+5. 把最後一次審查結果以 PR comment 或 review 貼到剛開的 PR，明寫審查者模型與結論。內容先寫進 scratchpad 的檔案，再用 `--body-file` 傳。每一個檔案引用都必須是可點的連結，只有兩種寫法：Markdown 的 repo 相對連結（`[backend/app/main.py:42](backend/app/main.py#L42)`），或帶 head SHA 與行號的 GitHub blob 連結（`https://github.com/label-suite/label-suite/blob/<head SHA>/<path>#L42`）。審查者回報裡的 worktree 路徑與本機絕對路徑在 GitHub 上點不開，貼之前改成這兩種之一。貼之前跑下面的檢查，找出連結目標或 code span 裡以 `/` 或磁碟代號開頭的路徑、常見的本機根目錄與 worktree 路徑：
+
+   ```bash
+   grep -nE '\]\((/|[A-Za-z]:[\\/])|`(/|[A-Za-z]:[\\/])|(^|[[:space:](<"])(/Users/|/home/|/private/|/tmp/|/var/|/root/|/workspace/|[A-Za-z]:[\\/])|\.claude/worktrees/|\.codex/worktrees/' <檔案>
+   ```
+
+   有輸出就逐行看：檔案路徑一律改成上面兩種連結；只有不是檔案的東西（例如 `/api/...` 這類 API 路徑）可以留。
+
+   Critical 或 High 的資安發現絕不公開張貼，依 `AGENTS.md` 的 Security findings 回報 `SECURITY ESCALATION REQUIRED`，只私下提供受影響範圍與緊急程度；PR comment 只記錄審查者模型與「發現已私下升級」，不寫發現內容。只有命令印出 comment 或 review 的網址才算完成。
 6. 卡片移到 In Review，留「PR 已開」的檢查點。
 7. 在拿到 PR 編號的**同一輪**就用 `run_in_background` 啟動 `gh pr checks <pr> --watch`。沒有啟動監看，就不會有任何事件把主 session 叫醒。
 
