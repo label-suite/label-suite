@@ -1,8 +1,7 @@
 """Data access of the admin module (backend-agent-rules B1, B4, B5).
 
-``AdminRolePermissionRepository`` only reads the role permission matrix through
-SQLAlchemy; it never writes and never commits. Editing the matrix arrives with the
-role settings page (#729).
+``AdminRolePermissionRepository`` reads and conditionally updates the role permission
+matrix through SQLAlchemy; it never commits, the service that owns the transaction does.
 """
 
 from sqlalchemy import select
@@ -11,11 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.permissions import PermissionLayer
 from app.modules.admin.models import AdminRolePermission, AdminRolePermissionVersion
 
-__all__ = ["AdminRolePermissionRepository"]
+__all__ = ["AdminRolePermissionRepository", "MatrixRow"]
+
+type MatrixRow = tuple[str, str, str, bool]
+"""One stored cell as read: ``(role_type, role_key, permission_key, allowed)``."""
 
 
 class AdminRolePermissionRepository:
-    """Reads ``admin_role_permission`` and ``admin_role_permission_version``.
+    """Reads and updates ``admin_role_permission`` and ``admin_role_permission_version``.
 
     Args:
         session: The async session of the current request.
@@ -53,3 +55,22 @@ class AdminRolePermissionRepository:
             )
         )
         return {role_key: bool(allowed) for role_key, allowed in result}
+
+    async def all_cells(self) -> list[MatrixRow]:
+        """Return every stored row, whatever its key or role, in primary-key order."""
+        result = await self._session.execute(
+            select(
+                AdminRolePermission.role_type,
+                AdminRolePermission.role_key,
+                AdminRolePermission.permission_key,
+                AdminRolePermission.allowed,
+            ).order_by(
+                AdminRolePermission.role_type,
+                AdminRolePermission.role_key,
+                AdminRolePermission.permission_key,
+            )
+        )
+        return [
+            (role_type, role_key, key, bool(allowed))
+            for role_type, role_key, key, allowed in result
+        ]

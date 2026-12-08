@@ -1506,6 +1506,48 @@
         "title": "PendingEmailChangeDataResponse",
         "type": "object"
       },
+      "PermissionKeyData": {
+        "additionalProperties": false,
+        "description": "One whitelisted permission key and where it is shown.",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "layer": {
+            "enum": [
+              "system",
+              "task"
+            ],
+            "title": "Layer",
+            "type": "string"
+          },
+          "section": {
+            "enum": [
+              "account",
+              "dashboard",
+              "task_management",
+              "annotation",
+              "dataset",
+              "admin"
+            ],
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "layer",
+          "section",
+          "enabled"
+        ],
+        "title": "PermissionKeyData",
+        "type": "object"
+      },
       "ProfileData": {
         "additionalProperties": false,
         "description": "``data`` of reading or changing the caller's profile.\n\nAttributes:\n    name: The display name, stored trimmed.\n    contact_info: The contact info as stored; ``\"\"`` when empty, never ``null``.\n    avatar_url: Authenticated URL of the current avatar, or None.\n    masked_email: The Email with most of its local part hidden (``mask_email``).\n    has_password: Whether the account has a local password.\n    google_linked: Whether a Google account is linked.\n    google_email: The linked Google account's Email as last recorded; ``None`` when\n        not linked or not recorded yet.\n    pending_email_change: The caller's own pending Email change that has not\n        expired; ``None`` when there is none, it expired, was used or was cancelled.\n    email_change_available: Whether this deployment can mail a verification link,\n        so the caller may change the Email; the pending change is answered either way.",
@@ -1750,6 +1792,152 @@
           "token"
         ],
         "title": "RegistrationVerificationRequest",
+        "type": "object"
+      },
+      "RoleMatrixCellData": {
+        "additionalProperties": false,
+        "description": "One applicable cell; ``fixed`` cells can never be changed.",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "fixed": {
+            "title": "Fixed",
+            "type": "boolean"
+          },
+          "permissionKey": {
+            "title": "Permissionkey",
+            "type": "string"
+          },
+          "roleKey": {
+            "enum": [
+              "user",
+              "super_admin",
+              "project_leader",
+              "reviewer",
+              "annotator"
+            ],
+            "title": "Rolekey",
+            "type": "string"
+          }
+        },
+        "required": [
+          "roleKey",
+          "permissionKey",
+          "allowed",
+          "fixed"
+        ],
+        "title": "RoleMatrixCellData",
+        "type": "object"
+      },
+      "RoleMatrixData": {
+        "additionalProperties": false,
+        "description": "The whole stored matrix in display order; cross-layer cells are never listed.",
+        "properties": {
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/RoleMatrixCellData"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "keys": {
+            "items": {
+              "$ref": "#/components/schemas/PermissionKeyData"
+            },
+            "title": "Keys",
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/RoleMatrixRoleData"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "roles",
+          "keys",
+          "cells"
+        ],
+        "title": "RoleMatrixData",
+        "type": "object"
+      },
+      "RoleMatrixDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RoleMatrixData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "RoleMatrixDataResponse",
+        "type": "object"
+      },
+      "RoleMatrixRoleData": {
+        "additionalProperties": false,
+        "description": "One matrix column: a role and its layer.",
+        "properties": {
+          "key": {
+            "enum": [
+              "user",
+              "super_admin",
+              "project_leader",
+              "reviewer",
+              "annotator"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "layer": {
+            "enum": [
+              "system",
+              "task"
+            ],
+            "title": "Layer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "layer"
+        ],
+        "title": "RoleMatrixRoleData",
         "type": "object"
       },
       "SessionData": {
@@ -4625,6 +4813,98 @@
         ]
       }
     },
+    "/api/v1/role-matrix": {
+      "get": {
+        "description": "Return the whole role permission matrix in display order.\n\nCells that do not apply to a role's layer are not listed. A stored matrix that\ncannot be trusted is refused as a whole.",
+        "operationId": "getRoleMatrix",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleMatrixDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Role Matrix",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/session-refreshes": {
       "post": {
         "description": "Extend the session of this device and rotate its credentials. The body is ``{}``.",
@@ -5887,6 +6167,10 @@
     {
       "description": "Sign-in, sessions and the signed-in caller.",
       "name": "account"
+    },
+    {
+      "description": "Role permission matrix and its change history.",
+      "name": "admin"
     },
     {
       "description": "Service and database availability check.",

@@ -37,6 +37,11 @@ from app.modules.account.service import (
     SetupNotPendingError,
     UserEmailExistsError,
 )
+from app.modules.admin.service import (
+    RoleMatrixConflictError,
+    RoleMatrixInvalidError,
+    RoleMatrixStoredInvalidError,
+)
 
 # --- resolve_locale -------------------------------------------------------------------
 
@@ -262,6 +267,15 @@ EXPECTED_MESSAGES = {
         "This account isn't deactivated, so it can't be deleted",
     ),
     "account.user_deleted": ("帳號已刪除", "Account deleted"),
+    "admin.role_matrix_invalid": ("部分權限設定不合法。", "Some permission settings are invalid."),
+    "admin.role_matrix_conflict": (
+        "版本衝突，請重新載入最新設定",
+        "Version conflict. Reload latest settings",
+    ),
+    "admin.role_matrix_stored_invalid": (
+        "已儲存的權限設定有問題，整份無法顯示",
+        "The saved permission settings are invalid and cannot be shown",
+    ),
 }
 
 
@@ -304,6 +318,9 @@ def test_every_app_error_message_key_exists_in_the_catalog() -> None:
         LastAdminError(),
         SetupMailFailedError(),
         SetupNotPendingError(),
+        RoleMatrixInvalidError(),
+        RoleMatrixConflictError(),
+        RoleMatrixStoredInvalidError(),
     ):
         assert error.message_key in catalog.keys()
 

@@ -1619,14 +1619,14 @@ Seeder 管理員只能由 `app/scripts/create_seeder.py` 建立；使用者管�
 | :--- | :--- | :--- |
 | Router | `router.py` | `GET /role-matrix`（`getRoleMatrix`）、`PUT /role-matrix`（`updateRoleMatrix`）、`GET /role-matrix-changes`（`listRoleMatrixChanges`）；只呼叫本模組的 service，把 `grant.principal` 交給儲存當操作者 |
 | Service | `service/`（套件） | 合起來超過 400 行（B11），拆成套件；import-linter 仍把 `app.modules.admin.service` 當成同一層，呼叫端只從 `service/__init__.py` import。各檔見下表 |
-| Repository | `repository.py` | `AdminRolePermissionRepository`：授權用的 `get_version()`、`cells_for(layer, key, role_keys)`；角色設定用的 `all_cells()`（全部列，依主鍵排序）、`lock_version(expected)`（把 `updated_at` 設回自己的條件式 `UPDATE … WHERE id = 1 AND version = :expected`，PostgreSQL 是列鎖、SQLite 是這個敘述開的寫鎖；回是否鎖到）、`set_allowed(role_type, role_key, permission_key, allowed, now)`（回影響列數是否為 1）、`bump_version(expected, now)`（條件式 `UPDATE` 把版本加一，回是否成功）。`RoleMatrixChangeRepository`：`page(limit, offset)` 與 `count()` 讀 `audit_events` 中 `action = 'role_permission.updated'`、`target_type = 'role_permission_matrix'`、`target_id = '1'` 的列，依 `occurred_at DESC, id DESC`，走 `(target_type, target_id, occurred_at)` 索引，不 join `users`。都不 commit |
+| Repository | `repository.py` | `AdminRolePermissionRepository`：授權用的 `get_version()`、`cells_for(layer, key, role_keys)`；角色設定用的 `all_cells()`（全部列，不論鍵與角色，依主鍵排序，每列是 `(role_type, role_key, permission_key, allowed)` 的 `MatrixRow`）、`lock_version(expected)`（把 `updated_at` 設回自己的條件式 `UPDATE … WHERE id = 1 AND version = :expected`，PostgreSQL 是列鎖、SQLite 是這個敘述開的寫鎖；回是否鎖到）、`set_allowed(role_type, role_key, permission_key, allowed, now)`（回影響列數是否為 1）、`bump_version(expected, now)`（條件式 `UPDATE` 把版本加一，回是否成功）。`RoleMatrixChangeRepository`：`page(limit, offset)` 與 `count()` 讀 `audit_events` 中 `action = 'role_permission.updated'`、`target_type = 'role_permission_matrix'`、`target_id = '1'` 的列，依 `occurred_at DESC, id DESC`，走 `(target_type, target_id, occurred_at)` 索引，不 join `users`。都不 commit |
 | Models | `models.py` | `AdminRolePermission`、`AdminRolePermissionVersion`；欄位見[候選資料表字典](./data-table-dictionary.mdx)的 `admin` 組 |
 | Schemas | `schemas.py` | 請求：`RoleMatrixUpdateRequest`（`version`、`cells`，未知欄位拒絕）、`RoleMatrixCellInput`（`roleKey` 限五個角色、`permissionKey` 是有長度與字元限制的字串、`allowed` 只收布林）。回應：`RoleMatrixData`（`version`、依顯示順序的 `roles`、`keys`、`cells`）、`RoleMatrixRoleData`（`key`、`layer`）、`PermissionKeyData`（`key`、`layer`、`section`、`enabled`）、`RoleMatrixCellData`（`roleKey`、`permissionKey`、`allowed`、`fixed`）、`RoleMatrixUpdateData`（`changed`、`matrix`）、`RoleMatrixChangeData`（`id`、`occurredAt`、`actor`、`versionBefore`、`versionAfter`、`cells`）、`RoleMatrixActorData`（`name`、`deletedCode`）、`RoleMatrixCellChangeData`（`roleKey`、`permissionKey`、`before`、`after`） |
 
 | `service/` 的檔案 | 做什麼 |
 | :--- | :--- |
 | `matrix_provider.py` | `AdminPermissionMatrixProvider` 實作 `core.authz.PermissionMatrixProvider`：每次 `lookup` 以請求的 session 建一個 repository，讀版本列與「一個鍵 × 這次的生效角色」的格，回 `MatrixLookup`；不快取、只讀、不 commit。版本列不在（`roleMatrix=version_missing`），或讀到的格是固定格而值不是登錄的固定值（`roleMatrix=fixed_cell_invalid`，只記鍵與角色）時記一行 WARNING，回傳值不變，授權照舊拒絕 |
-| `matrix_rules.py` | 純函式，不碰 session：`display_order(role_key, permission_key)`（段落依 `PermissionSection` 的順序、同段依登錄順序、同列依 `SYSTEM_ROLES` 再 `TASK_ROLES`；白名單外的鍵排在最後，依送上的順序）；`check_submission(cells)` 依五個拒絕條件回整理好的格，或依顯示順序排好的 `InvalidCell` 清單（`reason` 為 `unknown_key`、`cross_layer`、`duplicate`、`missing`、`fixed_cell`），待啟用的鍵缺列不算缺列、沒送的格沿用已儲存的值；`check_stored(rows)` 回已儲存內容各種問題的筆數；`diff_cells(stored, submitted)` 依顯示順序回有差異的格 |
+| `matrix_rules.py` | 純函式，不碰 session，只讀 `core.permissions`：`ROLE_LAYERS`（五個角色欄與層級，依欄的順序）、`MATRIX_ROLES`（把角色字串收窄成 `MatrixRole`）；`display_order(role_key, permission_key)`（段落依 `PermissionSection` 的順序、同段依登錄順序、同列依 `SYSTEM_ROLES` 再 `TASK_ROLES`；白名單外的鍵都排在最後、同一個排序值，穩定排序後保留送上的順序）與 `ordered_keys()`（24 個鍵依顯示順序）；`check_submission(cells)` 收任何有 `role_key`、`permission_key`、`allowed` 的物件（`SubmittedCell` Protocol），回整理好的格與依顯示順序排好的 `InvalidCell` 清單（`reason` 為 `unknown_key`、`cross_layer`、`duplicate`、`missing`、`fixed_cell`；一格只回一個原因，依這個順序判斷；重複的格只回一筆），待啟用的鍵缺列不算缺列、沒送的格沿用已儲存的值；`check_stored(rows)` 回已儲存內容四種問題的筆數（`unknown_keys`、`fixed_violations`、`missing`、`misplaced`，任一大於 0 就不可信）；`diff_cells(stored, submitted)` 依顯示順序回有差異的格，只比對有已儲存列的格 |
 | `role_settings.py` | `RoleSettingsService`（`get_matrix`、`save_matrix`）與依賴工廠 `get_role_settings_service`。建構子收 `db`，以及可替換的 repository、`AuditRecorder` 與 `clock`（預設 `utc_now`，每次儲存只取一次 `now`，B13）。`save_matrix` 自己 commit；任何一步失敗都 rollback，寫入衝突（`is_write_conflict`）轉成 `409 ADMIN_ROLE_MATRIX_CONFLICT`；稽核的動作名、對象種類與對象識別碼常數也在這裡 |
 | `operation_log.py` | `RoleMatrixLogService`（`list_changes(limit, offset)`）與依賴工廠 `get_role_matrix_log_service`：讀一頁稽核列，經 `core.audit.summary_view` 取版本前後值與格子差異，操作者名稱一次向 `account` 的 `actor_names` 取（跨模組呼叫，見 [§預期的跨模組呼叫](#預期的跨模組呼叫) 第 6 列）；只讀、不 commit |
 | `errors.py` | `RoleMatrixInvalidError`（`400`，`errors` 逐格帶出）、`RoleMatrixConflictError`（`409`）、`RoleMatrixStoredInvalidError`（`409`） |
@@ -1656,8 +1656,8 @@ classDiagram
   class matrix_rules {
     <<service 純函式>>
     +display_order(role_key str, permission_key str) tuple
-    +check_submission(cells Sequence~RoleMatrixCellInput~) SubmissionCheck
-    +check_stored(rows Sequence~StoredCell~) StoredCheck
+    +check_submission(cells Iterable~SubmittedCell~) SubmissionCheck
+    +check_stored(rows Iterable~StoredCell~) StoredCheck
     +diff_cells(stored Mapping, submitted Mapping) tuple~CellChange~
   }
   class AdminPermissionMatrixProvider {
@@ -1668,7 +1668,7 @@ classDiagram
     <<repository>>
     +get_version() int | None
     +cells_for(layer PermissionLayer, key str, role_keys frozenset~str~) dict~str, bool~
-    +all_cells() list~StoredCell~
+    +all_cells() list~MatrixRow~
     +lock_version(expected int) bool
     +set_allowed(role_type str, role_key str, permission_key str, allowed bool, now datetime) bool
     +bump_version(expected int, now datetime) bool
@@ -2198,7 +2198,7 @@ cd backend && uv run uvicorn app.main:create_app --factory
 | 3 | 載入訊息目錄，放進 `app.state.message_catalog` | `MessageCatalogError` |
 | 4 | 依序加中介層，見 [§請求管線](#請求管線)；`AccessLogMiddleware` 的 `quiet_success_routes` 在這裡傳入（`/api/v1/health`），core 不寫死路徑 | — |
 | 5 | 註冊 exception handler，見 [§錯誤怎麼對到 envelope](#錯誤怎麼對到-envelope) | — |
-| 6 | 建 `/api/v1` 父 router，把 `health`、`account` 與 `admin` 的 router 掛進去；掛載時用 `include_router(tags=["<module>"])` 帶模組 tag，模組的 `APIRouter()` 不寫 tags | — |
+| 6 | `_mount_modules(app)` 建 `/api/v1` 父 router，把 `health`、`account` 與 `admin` 的 router 掛進去；掛載時用 `include_router(tags=["<module>"])` 帶模組 tag，模組的 `APIRouter()` 不寫 tags | — |
 | 7 | 檢查 operationId 不重複，換上後處理過的 `app.openapi` | `OperationIdCollisionError` |
 
 步驟 1b 另以 `create_login_failure_store(settings)` 建登入失敗計數的 `RedisLoginFailureStore`（Redis 的 `/2`），放進 `app.state.login_failure_store`，不開連線；同一個實例也放進 `app.state.reauth_attempt_store` 與 `app.state.email_change_limit_store`，給個人設定的現有密碼嘗試次數與換 Email 次數用（鍵前綴不同，不另開連線池）。建在 `create_app` 而不是 lifespan，測試才能在第一個請求之前把三個值換成同一個 `FakeLoginFailureStore`（與正式環境同一個實例的形狀）；測試不得留下指向真 Redis 的任何一個，`tests/unit/test_test_apps_use_the_fake_lockout_store.py` 檢查每個自建 app 又登入的測試檔與共用 fixture 都換了三個。漏換時還有一層：`tests/conftest.py` 的 `make_test_settings` 把 `REDIS_URL` 預設成沒有服務的位址（`tests/support/mail.py` 的 `CLOSED_PORT_REDIS_URL`，`127.0.0.1:1`），沒換掉的 store 走連不上時放行的路；同一支守門測試也檢查除了 `redis` 標記的 `tests/integration/account/test_login_failure_store_redis.py` 之外，沒有測試自己建真的 store。

@@ -5,6 +5,7 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.routing import APIRoute
 from pydantic import SecretStr
 
 from app.core.config import ConfigError, Settings
@@ -18,6 +19,7 @@ from app.core.middleware import (
 from app.main import _lifespan_closing, create_app
 from app.modules.account.repository.login_failures import RedisLoginFailureStore
 from app.modules.account.service import AccountPrincipalLoader
+from app.modules.admin.router import REQUIRE_MANAGE, REQUIRE_VIEW
 from app.modules.admin.router import router as admin_router
 from app.modules.admin.service import AdminPermissionMatrixProvider
 
@@ -174,7 +176,9 @@ def test_the_admin_matrix_provider_is_wired_and_no_membership_reader_is(tmp_path
     assert not hasattr(app.state, "task_membership_reader")
 
 
-def test_the_admin_router_has_no_route_and_no_operation_is_tagged_admin(tmp_path: Path) -> None:
+def test_every_admin_operation_is_tagged_admin_and_asks_for_both_role_settings_cells(
+    tmp_path: Path,
+) -> None:
     app = create_app(
         Settings(
             cors_allowed_origins=["http://localhost:5173"],
@@ -183,11 +187,15 @@ def test_the_admin_router_has_no_route_and_no_operation_is_tagged_admin(tmp_path
         )
     )
 
-    assert admin_router.routes == []
-    paths = app.openapi()["paths"].values()
-    tags = {tag for item in paths for operation in item.values() for tag in operation["tags"]}
-    assert "admin" not in tags
-    assert "admin" not in {entry["name"] for entry in app.openapi()["tags"]}
+    routes = [route for route in admin_router.routes if isinstance(route, APIRoute)]
+    assert routes
+    paths = app.openapi()["paths"]
+    for route in routes:
+        calls = {dependency.call for dependency in route.dependant.dependencies}
+        assert {REQUIRE_VIEW, REQUIRE_MANAGE} <= calls
+        for method in route.methods:
+            assert paths[f"/api/v1{route.path}"][method.lower()]["tags"] == ["admin"]
+    assert "admin" in {entry["name"] for entry in app.openapi()["tags"]}
 
 
 # --- 沒有每日觸發者的執行方式在啟動時標示 (daily-scheduler design D9) ----------------------

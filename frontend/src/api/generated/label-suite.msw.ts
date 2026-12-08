@@ -37,6 +37,7 @@ import {
   getGetGoogleAuthorizationResponseMock,
   getGetHealthResponseMock,
   getGetNotificationPreferencesResponseMock,
+  getGetRoleMatrixResponseMock,
   getGetUserResponseMock,
   getListAccountChangesResponseMock,
   getListUsersResponseMock,
@@ -83,6 +84,7 @@ import type {
   RegistrationAcceptedDataResponse,
   RegistrationRequest,
   RegistrationVerificationRequest,
+  RoleMatrixDataResponse,
   SessionDataResponse,
   UpdateCurrentProfileAvatarBody,
   UpdatedUserDataResponse,
@@ -90,7 +92,7 @@ import type {
   UserUpdateRequest
 } from './label-suite.schemas';
 
-export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleLinkChangeAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock, getListUsersResponseMock, getCreateUserResponseMock, getGetUserResponseMock, getUpdateUserResponseMock, getListAccountChangesResponseMock, getUpdateAccountStatusResponseMock, getCreatePasswordSetupMailResponseMock } from './label-suite.faker.ts';
+export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleLinkChangeAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getGetRoleMatrixResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock, getListUsersResponseMock, getCreateUserResponseMock, getGetUserResponseMock, getUpdateUserResponseMock, getListAccountChangesResponseMock, getUpdateAccountStatusResponseMock, getCreatePasswordSetupMailResponseMock } from './label-suite.faker.ts';
 
 
 export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<LoginOptionsDataResponse> | LoginOptionsDataResponse), options?: RequestHandlerOptions) => {
@@ -384,6 +386,18 @@ export const getCreateRegistrationMockHandler = (overrideResponse?: Registration
   }, options)
 }
 
+export const getGetRoleMatrixMockHandler = (overrideResponse?: RoleMatrixDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<RoleMatrixDataResponse> | RoleMatrixDataResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/role-matrix', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetRoleMatrixResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getCreateSessionRefreshMockHandler = (overrideResponse?: SessionDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, RefreshRequest>>[0]) => Promise<SessionDataResponse> | SessionDataResponse), options?: RequestHandlerOptions) => {
   return http.post<PathParams, RefreshRequest>('*/api/v1/session-refreshes', async (info: Parameters<HttpResponseResolver<PathParams, RefreshRequest>>[0]) => {
 
@@ -527,6 +541,7 @@ export const getLabelSuiteAPIMock = () => [
   getCreatePasswordResetRequestMockHandler(),
   getCreateRegistrationVerificationMockHandler(),
   getCreateRegistrationMockHandler(),
+  getGetRoleMatrixMockHandler(),
   getCreateSessionRefreshMockHandler(),
   getCreateSessionMockHandler(),
   getListUsersMockHandler(),

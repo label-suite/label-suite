@@ -24,7 +24,7 @@
         "backend/app/core/csrf.py",
         "backend/app/core/authz.py",
         "backend/app/core/permissions.py",
-        "backend/app/modules/admin/service.py"
+        "backend/app/modules/admin/service/matrix_provider.py"
       ],
       "frontend": ["frontend/src/features/auth/route-guards.tsx"]
     }

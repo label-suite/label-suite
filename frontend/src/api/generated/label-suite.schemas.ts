@@ -769,6 +769,36 @@ export interface PendingEmailChangeDataResponse {
   traceId: string;
 }
 
+export type PermissionKeyDataLayer = typeof PermissionKeyDataLayer[keyof typeof PermissionKeyDataLayer];
+
+
+export const PermissionKeyDataLayer = {
+  system: 'system',
+  task: 'task',
+} as const;
+
+export type PermissionKeyDataSection = typeof PermissionKeyDataSection[keyof typeof PermissionKeyDataSection];
+
+
+export const PermissionKeyDataSection = {
+  account: 'account',
+  dashboard: 'dashboard',
+  task_management: 'task_management',
+  annotation: 'annotation',
+  dataset: 'dataset',
+  admin: 'admin',
+} as const;
+
+/**
+ * One whitelisted permission key and where it is shown.
+ */
+export interface PermissionKeyData {
+  enabled: boolean;
+  key: string;
+  layer: PermissionKeyDataLayer;
+  section: PermissionKeyDataSection;
+}
+
 /**
  * ``data`` of reading or changing the caller's profile.
  *
@@ -899,6 +929,73 @@ export interface RegistrationVerificationRequest {
      * @maxLength 512
      */
   token: string;
+}
+
+export type RoleMatrixCellDataRoleKey = typeof RoleMatrixCellDataRoleKey[keyof typeof RoleMatrixCellDataRoleKey];
+
+
+export const RoleMatrixCellDataRoleKey = {
+  user: 'user',
+  super_admin: 'super_admin',
+  project_leader: 'project_leader',
+  reviewer: 'reviewer',
+  annotator: 'annotator',
+} as const;
+
+/**
+ * One applicable cell; ``fixed`` cells can never be changed.
+ */
+export interface RoleMatrixCellData {
+  allowed: boolean;
+  fixed: boolean;
+  permissionKey: string;
+  roleKey: RoleMatrixCellDataRoleKey;
+}
+
+export type RoleMatrixRoleDataKey = typeof RoleMatrixRoleDataKey[keyof typeof RoleMatrixRoleDataKey];
+
+
+export const RoleMatrixRoleDataKey = {
+  user: 'user',
+  super_admin: 'super_admin',
+  project_leader: 'project_leader',
+  reviewer: 'reviewer',
+  annotator: 'annotator',
+} as const;
+
+export type RoleMatrixRoleDataLayer = typeof RoleMatrixRoleDataLayer[keyof typeof RoleMatrixRoleDataLayer];
+
+
+export const RoleMatrixRoleDataLayer = {
+  system: 'system',
+  task: 'task',
+} as const;
+
+/**
+ * One matrix column: a role and its layer.
+ */
+export interface RoleMatrixRoleData {
+  key: RoleMatrixRoleDataKey;
+  layer: RoleMatrixRoleDataLayer;
+}
+
+/**
+ * The whole stored matrix in display order; cross-layer cells are never listed.
+ */
+export interface RoleMatrixData {
+  cells: RoleMatrixCellData[];
+  keys: PermissionKeyData[];
+  roles: RoleMatrixRoleData[];
+  version: number;
+}
+
+export interface RoleMatrixDataResponse {
+  code: string;
+  data: RoleMatrixData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
 }
 
 export type SessionUserDataRole = typeof SessionUserDataRole[keyof typeof SessionUserDataRole];

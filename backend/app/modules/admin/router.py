@@ -1,13 +1,49 @@
-"""Routes of the admin module (HTTP layer).
+"""Routes of role settings (spec 06-02, ``api-contract.md``).
 
-The router has no route and is not mounted, so the admin module adds no operation and
-no OpenAPI tag (authz-steps-3-4 design D3). It exists because the ``Module layers``
-contract requires the router layer in every module; the role settings endpoints are
-added with #729.
+Every operation asks for both ``admin.role_settings.view`` and
+``admin.role_settings.manage``: the two cells are fixed on for system administrators and
+off for platform members, so asking for both widens nothing, and a broken cell of either
+is refused at authorization step 3 before the stored matrix is checked (design D2). The
+router only turns HTTP into service calls and wraps the result in the envelope. Handler
+docstrings become the published operation descriptions, so they stay free of internal
+names.
 """
 
-from fastapi import APIRouter
+from typing import Annotated
 
-__all__ = ["router"]
+from fastapi import APIRouter, Depends, Request
+
+from app.core.authz import AccessGrant, require_permission
+from app.core.envelope import ok
+from app.core.permissions import PermissionKey
+from app.core.schemas import ApiResponse, ErrorResponse
+from app.modules.admin.schemas import RoleMatrixData
+from app.modules.admin.service import RoleSettingsService, get_role_settings_service
+
+__all__ = ["REQUIRE_MANAGE", "REQUIRE_VIEW", "router"]
 
 router = APIRouter()
+
+_ERROR: dict[str, object] = {"model": ErrorResponse}
+REQUIRE_VIEW = require_permission(PermissionKey.ADMIN_ROLE_SETTINGS_VIEW)
+REQUIRE_MANAGE = require_permission(PermissionKey.ADMIN_ROLE_SETTINGS_MANAGE)
+
+ViewGrant = Annotated[AccessGrant, Depends(REQUIRE_VIEW)]
+RoleSettings = Annotated[RoleSettingsService, Depends(get_role_settings_service)]
+_BOTH_CELLS = [Depends(REQUIRE_MANAGE)]
+
+
+@router.get(
+    "/role-matrix",
+    dependencies=_BOTH_CELLS,
+    responses={401: _ERROR, 403: _ERROR, 409: _ERROR},
+)
+async def get_role_matrix(
+    request: Request, _grant: ViewGrant, service: RoleSettings
+) -> ApiResponse[RoleMatrixData]:
+    """Return the whole role permission matrix in display order.
+
+    Cells that do not apply to a role's layer are not listed. A stored matrix that
+    cannot be trusted is refused as a whole.
+    """
+    return ok(await service.get_matrix(), request)
