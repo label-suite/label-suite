@@ -278,6 +278,15 @@ const LONGHANDS = {
   padding: SIDES.map((s) => `padding-${s}`),
   "padding-block": ["padding-top", "padding-bottom"],
   "padding-inline": ["padding-left", "padding-right"],
+  // logical longhands, as the left-to-right, horizontal-writing pages lay them out
+  "margin-block-start": ["margin-top"],
+  "margin-block-end": ["margin-bottom"],
+  "margin-inline-start": ["margin-left"],
+  "margin-inline-end": ["margin-right"],
+  "padding-block-start": ["padding-top"],
+  "padding-block-end": ["padding-bottom"],
+  "padding-inline-start": ["padding-left"],
+  "padding-inline-end": ["padding-right"],
   gap: ["row-gap", "column-gap"],
   font: [
     "font-style",
@@ -321,50 +330,87 @@ const CUSTOM_PROPERTY_ALLOW = {
     "task-config.css passes a data colour to the regression slider rules that read it",
 };
 
-// Declarations whose value holds var(--…), from .css files and from <style>
-// blocks and style="" attributes of .html files: { property: first file }.
-function tokenDeclarations(dir) {
-  const found = {};
-  const scan = (css, file) => {
-    const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
-    for (const m of text.matchAll(
-      /(?:^|[;{\s])(-{0,2}[a-zA-Z][\w-]*)\s*:\s*([^;{}]*var\(--[^;{}]*)/g,
-    )) {
-      found[m[1].toLowerCase()] ??= file;
-    }
-  };
+// The prototype's .css, .html and .js files as { path: text }.
+function readTree(dir) {
+  const files = {};
   const walk = (d) => {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const f = join(d, e.name);
       if (e.isDirectory()) walk(f);
-      else if (f.endsWith(".css")) scan(readFileSync(f, "utf8"), f);
-      else if (f.endsWith(".html")) {
-        const html = readFileSync(f, "utf8");
-        for (const m of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) scan(m[1], f);
-        for (const m of html.matchAll(/\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi))
-          scan(`;${m[1] ?? m[2]}`, f);
-      }
+      else if (/\.(css|html|js)$/.test(f)) files[f] = readFileSync(f, "utf8");
     }
   };
   walk(dir);
+  return files;
+}
+
+// Properties a token is fed into, as { property: first file }. Sources:
+//   CSS        declarations in .css files, <style> blocks, style="" attributes
+//              and cssText strings
+//   attributes any other HTML or SVG attribute whose value holds var(--…), its
+//              name taken as the property (fill="var(--…)"); on…="" handlers
+//              are read as scripts. Markup inside script strings is read too.
+//   scripts    .js files, inline <script> blocks and handlers: el.style.<camel>
+//              = …, el.style.setProperty('<prop>', …) and el.style.cssText = …
+//              whose right-hand side holds var(--…)
+// Not detectable: a property or value built at runtime (style[name] = …, a
+// variable that holds the var(--…) string, Object.assign(el.style, …), a
+// cssText piece held in a variable). design-handoff.mdx notes the same gap.
+function tokenDeclarations(files) {
+  const found = {};
+  const add = (prop, file) => {
+    found[prop.toLowerCase()] ??= file;
+  };
+  const css = (text, file) => {
+    for (const m of text
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .matchAll(/(?:^|[;{\s])(-{0,2}[a-zA-Z][\w-]*)\s*:\s*([^;{}]*var\(--[^;{}]*)/g)) {
+      add(m[1], file);
+    }
+  };
+  // The text of the string literals in a JavaScript expression, joined.
+  const strings = (expr) =>
+    [...expr.matchAll(/(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)].map((m) => m[2]).join("");
+  const kebab = (camel) => camel.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+  const markup = (text, file) => {
+    for (const tag of text.matchAll(/<[a-zA-Z][\w:-]*\s[^<>]*>/g)) {
+      for (const m of tag[0].matchAll(
+        /\s([a-zA-Z_:][\w:.-]*)\s*=\s*(?:\\?"([^"\\]*)\\?"|'([^']*)')/g,
+      )) {
+        const name = m[1].toLowerCase();
+        const value = m[2] ?? m[3];
+        if (name === "style") css(`;${value}`, file);
+        else if (name.startsWith("on")) script(value, file);
+        else if (value.includes("var(--")) add(name, file);
+      }
+    }
+  };
+  const script = (text, file) => {
+    for (const m of text.matchAll(/\.style\.(\w+)\s*\+?=\s*([^\n]*)/g)) {
+      if (m[1] === "cssText") css(`;${strings(m[2])}`, file);
+      else if (m[2].includes("var(--")) add(kebab(m[1]), file);
+    }
+    for (const m of text.matchAll(/\.style\.setProperty\(\s*['"]([\w-]+)['"]\s*,([^\n]*)/g)) {
+      if (m[2].includes("var(--")) add(m[1], file);
+    }
+    markup(text, file);
+  };
+  for (const [f, text] of Object.entries(files)) {
+    if (f.endsWith(".css")) css(text, f);
+    else if (f.endsWith(".js")) script(text, f);
+    else if (f.endsWith(".html")) {
+      for (const m of text.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) css(m[1], f);
+      for (const m of text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) script(m[1], f);
+      markup(text.replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, ""), f);
+    }
+  }
   return found;
 }
 
-test("the scan finds token declarations in .css files, <style> blocks and style attributes", () => {
-  const found = tokenDeclarations(PROTOTYPE);
-  assert.ok(Object.keys(found).length > 20);
-  assert.ok(Object.values(found).some((f) => f.endsWith(".css")));
-  assert.ok(Object.values(found).some((f) => f.endsWith(".html")));
-});
-
-test("every longhand of a mapped shorthand is compared, whether or not a token uses it today", () => {
-  const missing = [...new Set(Object.values(LONGHANDS).flat())].filter((p) => !PROPS.includes(p));
-  assert.deepEqual(missing, []);
-});
-
-test("every property a prototype declaration feeds a token into is compared", () => {
+// Properties a token reaches that PROPS does not compare, as messages.
+function uncovered(found) {
   const missing = [];
-  for (const [prop, file] of Object.entries(tokenDeclarations(PROTOTYPE))) {
+  for (const [prop, file] of Object.entries(found)) {
     if (prop.startsWith("--")) {
       if (!(prop in CUSTOM_PROPERTY_ALLOW))
         missing.push(`${prop} (custom property, ${file}): allowlist it with a reason`);
@@ -374,5 +420,59 @@ test("every property a prototype declaration feeds a token into is compared", ()
       if (!PROPS.includes(longhand)) missing.push(`${longhand} (from ${prop}, ${file})`);
     }
   }
+  return missing;
+}
+
+test("the scan finds token declarations in .css files, <style> blocks and style attributes", () => {
+  const found = tokenDeclarations(readTree(PROTOTYPE));
+  assert.ok(Object.keys(found).length > 20);
+  assert.ok(Object.values(found).some((f) => f.endsWith(".css")));
+  assert.ok(Object.values(found).some((f) => f.endsWith(".html")));
+});
+
+test("a property a script sets to a token fails the guard when it is not compared", () => {
+  const files = {
+    "a.js": "el.style.scrollMarginTop = 'var(--space-md)';",
+    "b.js": "el.style.setProperty('scroll-padding-top', 'calc(2 * var(--space-sm))');",
+    "c.js": "box.style.cssText = 'display:block;' + 'mask-position: var(--space-md) 0';",
+    "d.html":
+      "<script>node.style.paddingInlineStart = 'calc(' + depth + ' * var(--space-md))';</script>",
+  };
+  const found = tokenDeclarations(files);
+  assert.deepEqual(Object.keys(found).sort(), [
+    "mask-position",
+    "padding-inline-start",
+    "scroll-margin-top",
+    "scroll-padding-top",
+  ]);
+  assert.deepEqual(
+    uncovered(found)
+      .map((m) => m.split(" ")[0])
+      .sort(),
+    ["mask-position", "scroll-margin-top", "scroll-padding-top"],
+  );
+});
+
+test("an SVG presentation attribute set to a token fails the guard when it is not compared", () => {
+  const files = {
+    "e.html": '<svg><rect fill="var(--color-primary)" paint-order="var(--x)"/></svg>',
+    "f.js": "host.innerHTML = '<svg><circle stop-color=\"var(--color-primary)\"/></svg>';",
+  };
+  const found = tokenDeclarations(files);
+  assert.deepEqual(Object.keys(found).sort(), ["fill", "paint-order", "stop-color"]);
+  assert.deepEqual(
+    uncovered(found)
+      .map((m) => m.split(" ")[0])
+      .sort(),
+    ["paint-order", "stop-color"],
+  );
+});
+
+test("every longhand of a mapped shorthand is compared, whether or not a token uses it today", () => {
+  const missing = [...new Set(Object.values(LONGHANDS).flat())].filter((p) => !PROPS.includes(p));
   assert.deepEqual(missing, []);
+});
+
+test("every property a prototype declaration feeds a token into is compared", () => {
+  assert.deepEqual(uncovered(tokenDeclarations(readTree(PROTOTYPE))), []);
 });

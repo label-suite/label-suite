@@ -53,7 +53,10 @@ export const RESERVED_PORTS = new Set([4331, 5173, 8000, 5432, 6379]);
 // Computed properties compared on every element and pseudo-element: every
 // longhand of each shorthand the prototype feeds a token into, per the CSS
 // specs (the scan test in compare-prototype-styles.test.mjs keeps this whole),
-// plus the size, inset and stacking properties tokens reach directly.
+// plus the size, inset and stacking properties tokens reach directly. The scan
+// reads CSS, HTML and SVG attributes and scripts that set el.style; a property
+// or value built at runtime (style[name] = …, a var(--…) string held in a
+// variable) is beyond it, so such a use needs its property added here by hand.
 export const PROPS = [
   "color",
   "accent-color",
