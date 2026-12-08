@@ -11,6 +11,7 @@ The failures come from a trigger on the test database that refuses audit records
 constructor; nothing in ``app`` is patched or overridden.
 """
 
+import asyncio
 import logging
 import uuid
 from typing import Any
@@ -111,6 +112,28 @@ async def test_a_conflict_never_overwrites_the_other_admins_save(
     rows = await stored_rows(role_db)
     assert ("task", "reviewer", "dataset.export", True) in rows
     assert ("system", "user", "task.create", True) in rows
+    assert await stored_version(role_db) == 2
+    assert await audit_count(role_db) == 1
+
+
+async def test_two_saves_of_the_same_version_at_once_leave_exactly_one_winner(
+    role_client: httpx.AsyncClient, role_db: AsyncSession
+) -> None:
+    """[06-02-S51] Overlapping saves on one version: one 200, one conflict, one audit record."""
+    a, _ = await admin(role_client, role_db)
+    b, _ = await admin(role_client, role_db, email="admin-b@example.com")
+    cells_a = CHANGED
+    cells_b = with_cell(initial_cells(), "user", "task.create", False)
+
+    responses = await asyncio.gather(_save(a, cells=cells_a), _save(b, cells=cells_b))
+
+    assert sorted(r.status_code for r in responses) == [200, 409]
+    won, lost = (0, 1) if responses[0].status_code == 200 else (1, 0)
+    assert_error(responses[lost], 409, "ADMIN_ROLE_MATRIX_CONFLICT")
+    won_cells = (cells_a, cells_b)[won]
+    expected = {(c["roleKey"], c["permissionKey"]): c["allowed"] for c in won_cells}
+    rows = await stored_rows(role_db)
+    assert {(r, k): v for _, r, k, v in rows} == expected
     assert await stored_version(role_db) == 2
     assert await audit_count(role_db) == 1
 
