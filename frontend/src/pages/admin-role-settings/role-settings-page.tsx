@@ -4,14 +4,14 @@ import { useTranslation } from "react-i18next";
 
 import { getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
 import { AdminTabs, RoleSettingsHeader, RoleSettingsView } from "@/features/admin";
-import { showToast } from "@/features/app-shell";
+import { showToast, useShellViewport } from "@/features/app-shell";
 import { useSessionState, type SessionState } from "@/features/auth";
 
 /**
  * /admin/role-settings (spec 06-02; role-settings ui-design §頁面與路由,
  * §元件樹): a composition layer inside the signed-in shell and the
  * system-admin guard. It takes the session from features/auth and the toast
- * from features/app-shell, and hands them to features/admin. The browser
+ * and the viewport from features/app-shell, and hands them to features/admin. The browser
  * title is 「角色設定」.
  *
  * When a read or a save is refused, the view asks {@link useRecheckAdmin}
@@ -23,6 +23,7 @@ export function RoleSettingsPage() {
   const { t } = useTranslation("admin");
   const session = useSessionState();
   const recheck = useRecheckAdmin();
+  const viewport = useShellViewport();
   const documentTitle = t("documentTitle", { ns: "common", page: t("roleSettings.title") });
 
   useEffect(() => {
@@ -43,6 +44,8 @@ export function RoleSettingsPage() {
         }
         notify={showToast}
         recheck={recheck}
+        sheetSide={viewport === "desktop" ? "right" : "bottom"}
+        layout={viewport === "desktop" ? "table" : "segments"}
       />
     </div>
   );

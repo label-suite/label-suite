@@ -78,6 +78,16 @@
    */
   --switch-on: var(--color-primary);
   --switch-thumb: var(--color-toggle-thumb);
+
+  /*
+   * The role matrix's task role columns: their header text and tint, the
+   * selected task role button and the task cells' checkbox colour
+   * (role-settings design D13). They only point at tokens.css's existing
+   * --color-task and --color-task-bg, which tokens.css gives separate dark
+   * values; no new token.
+   */
+  --task-role: var(--color-task);
+  --task-role-bg: var(--color-task-bg);
 }
 
 /*
@@ -140,5 +150,7 @@ html[data-theme="dark"] {
   --color-tab-hover: var(--tab-hover);
   --color-switch-on: var(--switch-on);
   --color-switch-thumb: var(--switch-thumb);
+  --color-task-role: var(--task-role);
+  --color-task-role-bg: var(--task-role-bg);
   --shadow-card: var(--card-shadow);
 }

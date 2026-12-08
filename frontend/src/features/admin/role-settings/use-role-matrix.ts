@@ -1,0 +1,131 @@
+/**
+ * The saved matrix as one value (role-settings ui-design §資料來源, §畫面狀態;
+ * design D11, D16). Four states besides ready, told apart by the error's
+ * `code` only, never its words:
+ * - loading: the first read, or access was lost and the session is rechecked;
+ * - denied: refused for lack of access while still a system administrator;
+ * - loadError: any other failure (network, 5xx), with the failed read's trace
+ *   id; a retry keeps the banner, marks 重試 busy and sends no notice (Q15);
+ * - storedInvalid: `409 ADMIN_ROLE_MATRIX_STORED_INVALID`, whose `message` is
+ *   both the banner title and a notice, sent again on every refused read.
+ * The read is not repeated on window focus or reconnect: only 重試, 重新載入
+ * and a save that changed something read it again.
+ */
+import { useEffect, useRef, useState } from "react";
+
+import { classifyRejection, isApiError, isAuthError, traceIdOf } from "@/api/api-error";
+import { useGetRoleMatrix } from "@/api/generated/label-suite";
+import type { RoleMatrixData } from "@/api/generated/label-suite.schemas";
+
+import type { Notify } from "../notice";
+import { useAccessLoss } from "../use-access-loss";
+import { isRoleSettingsRead } from "./role-matrix-reads";
+
+/** The code of a saved matrix the backend refuses to show. */
+export const STORED_INVALID = "ADMIN_ROLE_MATRIX_STORED_INVALID";
+
+/** A banner's way to read the matrix again. */
+export interface MatrixRetry {
+  /** Reads the matrix again. */
+  retry: () => void;
+  /** A read started by `retry` is on the way. */
+  retrying: boolean;
+}
+
+/** The matrix's state. */
+export type RoleMatrixState =
+  | { status: "loading" }
+  | { status: "denied" }
+  | ({ status: "loadError"; traceId: string | null } & MatrixRetry)
+  | ({ status: "storedInvalid"; message: string } & MatrixRetry)
+  | { status: "ready"; matrix: RoleMatrixData };
+
+/** Options of {@link useRoleMatrix}. */
+export interface RoleMatrixOptions {
+  /** Shows a toast in the shell. */
+  notify: Notify;
+  /** Asks the session again; resolves true when the person is still a system administrator. */
+  recheck: () => Promise<boolean>;
+}
+
+/** What {@link useRoleMatrix} gives back. */
+export interface RoleMatrix {
+  /** The matrix's state. */
+  state: RoleMatrixState;
+  /** Reports a refusal for lack of access from any of the page's requests. */
+  reportAccessLost: () => void;
+}
+
+/** Whether `error` is a refusal for lack of access (`403 PERMISSION_DENIED`, or a `401` left over). */
+export function isAccessLoss(error: unknown): boolean {
+  return classifyRejection(error) === "denied" || isAuthError(error);
+}
+
+/** Reads the saved matrix and follows a lost access. */
+export function useRoleMatrix({ notify, recheck }: RoleMatrixOptions): RoleMatrix {
+  const access = useAccessLoss({ clears: isRoleSettingsRead, recheck });
+  const query = useGetRoleMatrix({
+    query: { enabled: !access.lost, refetchOnWindowFocus: false, refetchOnReconnect: false },
+  });
+  const { errorUpdateCount, refetch, isFetching, isSuccess } = query;
+  // A read started from an error that never had data resets the query to
+  // pending; the last error stays on screen until that read answers (Q15).
+  const [lastError, setLastError] = useState<unknown>(null);
+  useEffect(() => {
+    if (query.error !== null) setLastError(query.error);
+    else if (isSuccess) setLastError(null);
+  }, [query.error, isSuccess]);
+  const error = query.error ?? (isFetching ? lastError : null);
+  const denied = query.error !== null && isAccessLoss(query.error);
+  const storedInvalid = isApiError(error) && error.code === STORED_INVALID ? error.message : null;
+
+  const { report } = access;
+  useEffect(() => {
+    if (denied) report();
+  }, [denied, report]);
+
+  // One notice per refused read: errorUpdateCount grows with each one.
+  const notified = useRef(0);
+  useEffect(() => {
+    if (storedInvalid !== null && errorUpdateCount !== notified.current) {
+      notified.current = errorUpdateCount;
+      notify({ variant: "error", message: storedInvalid });
+    }
+  }, [storedInvalid, errorUpdateCount, notify]);
+
+  const retry = () => {
+    void refetch();
+  };
+  const state = matrixState({
+    lost: access.lost || denied,
+    stillAllowed: access.stillAllowed,
+    error,
+    storedInvalid,
+    retry: { retry, retrying: isFetching },
+    data: query.data?.data,
+  });
+  return { state, reportAccessLost: report };
+}
+
+/** The inputs of {@link matrixState}. */
+interface MatrixStateInput {
+  lost: boolean;
+  stillAllowed: boolean;
+  error: unknown;
+  storedInvalid: string | null;
+  retry: MatrixRetry;
+  data: RoleMatrixData | undefined;
+}
+
+/** Folds the query into one of the five states. */
+function matrixState(input: MatrixStateInput): RoleMatrixState {
+  if (input.lost) return input.stillAllowed ? { status: "denied" } : { status: "loading" };
+  if (input.storedInvalid !== null) {
+    return { status: "storedInvalid", message: input.storedInvalid, ...input.retry };
+  }
+  if (input.error !== null) {
+    return { status: "loadError", traceId: traceIdOf(input.error), ...input.retry };
+  }
+  if (input.data === undefined) return { status: "loading" };
+  return { status: "ready", matrix: input.data };
+}

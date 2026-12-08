@@ -104,6 +104,9 @@ const EXPECTED_LIGHT_MAPPING: Record<string, string> = {
   // The Switch's on track and off thumb (profile-settings design P-D8).
   "--switch-on": "var(--color-primary)",
   "--switch-thumb": "var(--color-toggle-thumb)",
+  // The role matrix's task role columns (role-settings design D13): only token names.
+  "--task-role": "var(--color-task)",
+  "--task-role-bg": "var(--color-task-bg)",
 };
 
 /**
