@@ -636,6 +636,12 @@ jobs:
       - name: Install Chromium
         run: pnpm --filter e2e exec playwright install --with-deps chromium
 
+      # Needs the Chromium installed above; the scripts-tests jobs install no
+      # browser. The script resolves Playwright from e2e/, so it runs from the
+      # repository root, and under CI=true a missing browser fails, not skips.
+      - name: Style comparison browser tests
+        run: node --test scripts/tests/compare-prototype-styles-browser.test.mjs
+
       - name: Run the e2e journeys
         run: pnpm --filter e2e test
 

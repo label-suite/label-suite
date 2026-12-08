@@ -1,9 +1,10 @@
 // Browser tests for scripts/compare-prototype-styles.mjs: they open real pages
 // in Playwright's Chromium, so they need `pnpm install` and
-// `pnpm --filter e2e exec playwright install chromium`. pnpm test:scripts runs
-// them through its glob; CI's scripts-tests jobs list their files explicitly
-// and install no browser, so they leave this file out. Without a browser every
-// test here is skipped with the reason.
+// `pnpm --filter e2e exec playwright install chromium`. CI runs this file in
+// the e2e job, right after it installs Chromium; the scripts-tests jobs
+// install no browser and leave it out. pnpm test:scripts runs it through its
+// glob. Locally, without a browser every test is skipped with the reason;
+// under CI=true a missing browser fails instead, so a broken install shows.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -25,6 +26,7 @@ before(async () => {
     const probe = await chromium.launch();
     await probe.close();
   } catch (error) {
+    if (process.env.CI) throw error;
     skip = `no Playwright Chromium: ${error.message.split("\n")[0]}`;
   }
 });
