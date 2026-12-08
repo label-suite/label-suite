@@ -10,6 +10,7 @@ import { DiscardChangesDialog } from "./discard-changes-dialog";
 import { MatrixSkeleton } from "./matrix-skeleton";
 import { MatrixToolbar } from "./matrix-toolbar";
 import { PermissionMatrixTable } from "./permission-matrix-table";
+import { RoleAuditLogSheet } from "./role-audit-log-sheet";
 import { RoleSettingsBanners } from "./role-settings-banners";
 import { useMatrixDraft, type MatrixDraft } from "./use-matrix-draft";
 import { useMatrixSave, type MatrixSave } from "./use-matrix-save";
@@ -40,7 +41,7 @@ export interface RoleSettingsViewProps {
  * page passes in what belongs to other features: the toast, the session
  * recheck and the viewport.
  */
-export function RoleSettingsView({ header, notify, recheck }: RoleSettingsViewProps) {
+export function RoleSettingsView({ header, notify, recheck, sheetSide }: RoleSettingsViewProps) {
   const matrix = useRoleMatrix({ notify, recheck });
   const { state } = matrix;
   const saved = state.status === "ready" ? state.matrix : null;
@@ -75,7 +76,13 @@ export function RoleSettingsView({ header, notify, recheck }: RoleSettingsViewPr
       {state.status === "denied" ? (
         <DeniedScreen />
       ) : (
-        <MatrixSection state={state} draft={draft} saver={saver} />
+        <MatrixSection
+          state={state}
+          draft={draft}
+          saver={saver}
+          sheetSide={sheetSide}
+          onAccessLost={matrix.reportAccessLost}
+        />
       )}
     </>
   );
@@ -104,14 +111,19 @@ interface MatrixSectionProps {
   draft: MatrixDraft;
   /** Saving the draft. */
   saver: MatrixSave;
+  /** Which edge the change history comes from. */
+  sheetSide: SheetSide;
+  /** Reports a refusal for lack of access. */
+  onAccessLost: () => void;
 }
 
 /** The title, the actions, the matrix in its current state, and the cancel confirmation. */
-function MatrixSection({ state, draft, saver }: MatrixSectionProps) {
+function MatrixSection({ state, draft, saver, sheetSide, onAccessLost }: MatrixSectionProps) {
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const historyRef = useRef<HTMLButtonElement>(null);
   const [confirming, setConfirming] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const failed = state.status === "loadError" || state.status === "storedInvalid";
   const matrix = state.status === "ready" ? state.matrix : null;
   const editing = draft.mode === "edit" && matrix !== null;
@@ -133,7 +145,9 @@ function MatrixSection({ state, draft, saver }: MatrixSectionProps) {
           else draft.discard();
         }}
         onSave={saver.save}
-        onHistory={() => undefined}
+        onHistory={() => {
+          setHistoryOpen(true);
+        }}
       />
       {state.status === "loading" ? <MatrixSkeleton /> : null}
       {matrix !== null && draft.values !== null ? (
@@ -154,6 +168,19 @@ function MatrixSection({ state, draft, saver }: MatrixSectionProps) {
           onDiscard={() => {
             setConfirming(false);
             draft.discard();
+          }}
+        />
+      ) : null}
+      {historyOpen ? (
+        <RoleAuditLogSheet
+          side={sheetSide}
+          returnFocus={historyRef.current}
+          onClose={() => {
+            setHistoryOpen(false);
+          }}
+          onAccessLost={() => {
+            setHistoryOpen(false);
+            onAccessLost();
           }}
         />
       ) : null}
