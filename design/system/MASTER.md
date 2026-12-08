@@ -175,7 +175,7 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 
 | 改什麼 | 誰可以改 | 改完要重新驗證 |
 | :--- | :--- | :--- |
-| token（`design/system/tokens/tokens.css`、`data-palette.css`） | 改這兩個檔視同改畫面，先過 [AGENTS.md 的 Ready gate](../../AGENTS.md)，只有維護者核准的 issue 才動；`design/prototype/assets/` 的兩個同名入口檔只匯入正本，不放 token | `frontend/build/fixtures/virtual-design-tokens.css` 的基準同一個 PR 更新；合併後**手動觸發**重跑 `design-handoff`（正本不在 prototype 的 tree 裡，交付包的釘選檢查不會提醒；重跑只確認交付包沒漂移，不會因 token 而列出受影響的視圖）；前端跑 `frontend/src/components/ui/tokens-usage.test.ts`，並看展示頁 `#tokens` 區塊的對照仍成立（[F6](../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射)） |
+| token（`design/system/tokens/tokens.css`、`data-palette.css`） | 改這兩個檔視同改畫面，先過 [AGENTS.md 的 Ready gate](../../AGENTS.md)，只有維護者核准的 issue 才動；`design/prototype/assets/` 的兩個同名入口檔只匯入正本，不放 token | `frontend/build/fixtures/virtual-design-tokens.css` 的基準同一個 PR 更新；同一個 PR 跑 `node scripts/compare-prototype-styles.mjs --base <合併基點>`，把差異清單附在 PR 上（[設計交接](../../docs/development/workflow/design-handoff.mdx#什麼時候重跑哪一步)），受影響的畫面看這份清單；合併後**手動觸發**重跑 `design-handoff`（正本不在 prototype 的 tree 裡，交付包的釘選檢查不會提醒；重跑只確認交付包沒漂移，不會因 token 而列出受影響的視圖）；前端跑 `frontend/src/components/ui/tokens-usage.test.ts`，並看展示頁 `#tokens` 區塊的對照仍成立（[F6](../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射)） |
 | 元件規格（`components/<元件>.md`） | 有 open issue 的 agent，依 [`design-system-setup`](../../.claude/skills/design-system-setup/SKILL.md) 的欄位與鐵律；規格與原型對不上時記 [`design-gaps.md`](design-gaps.md)，不自行裁定 | 重新生成 [`screen-inventory.md`](screen-inventory.md)；跑 `node scripts/check-component-reuse.mjs`；更新上面的對照表 |
 | 元件的 React 實作或搬動位置 | 實作該元件的 issue | 規格的「程式實作」欄、上面的對照表、展示頁的區塊與 `gallerySections`，以及 `frontend/src/pages/dev-gallery/completeness.test.tsx` |
 
@@ -291,6 +291,7 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 
 | 版本 | 日期 | 變更 |
 | :--- | :--- | :--- |
+| 13 | 2026-12-08 | #978：治理的 token 列加上改 token 的 PR 要跑 `compare-prototype-styles.mjs` 並附差異清單。 |
 | 12 | 2026-12-08 | #967：token 正本搬到 `design/system/tokens/`，`design/prototype/assets/` 留入口檔；行號引用改指正本或入口檔；「怎麼查」的 token 列豁免 `tokens/`；治理的 token 列改寫（視同改畫面、基準檔同 PR 更新、手動重跑交付包）。 |
 | 11 | 2026-12-07 | #970：元件一覽加「規格與實作對照」表（規格檔、React 檔案、展示頁錨點，由 `check-component-reuse.mjs` 核對）；元件數改為 38；新增「治理」一節。 |
 | 10 | 2026-11-30 | #854：依交付包 `503bafa`（第十四次重跑）重驗八個 prototype 改過的畫面；補上 12 個舊視圖與 6 個新視圖的 ID；11 份元件追加使用畫面（State Panel 加說明卡變體）；G-69；G-10、G-40、G-51、G-60、G-61、G-63 補記；`navigation.mdx` 補兩個 `sim_*` 參數；screen-inventory 重新生成（160 個視圖）。 |
