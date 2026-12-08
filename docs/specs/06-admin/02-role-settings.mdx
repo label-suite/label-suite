@@ -1047,12 +1047,12 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 
 ### Q37. 系統管理員自己被拒絕時，頁面顯示什麼？（已定案，維護者裁定 2026-12-08）
 
-- [x] <mark>內容區換成規格 07-03 的無權限畫面：標題 `無法開啟角色權限設定`、說明 `目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。`、返回按鈕 `回儀表板`（英文 `Can't open role settings`、`Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.`、`Back to Dashboard`）</mark><sup>[#729](https://github.com/label-suite/label-suite/issues/729)</sup>
-- [ ] <mark>維持只寫「顯示沒有權限」，不定文案與返回去處</mark><sup>[#729](https://github.com/label-suite/label-suite/issues/729)</sup>
+- [x] 內容區換成規格 07-03 的無權限畫面：標題 `無法開啟角色權限設定`、說明 `目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。`、返回按鈕 `回儀表板`（英文 `Can't open role settings`、`Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.`、`Back to Dashboard`）
+- [ ] 維持只寫「顯示沒有權限」，不定文案與返回去處
 
-> <mark>理由：Q30、Q31 與儲存時先驗授權，都會讓系統管理員本人被拒絕；那時守門只轉走已不是系統管理員的人，頁面會停在空白。沿用規格 07-03 既有的版型，不新增畫面。只有重查後角色已不是系統管理員的人，才由[§怎麼進來、誰進得來](#怎麼進來誰進得來)第 5 條的守門導回儀表板。</mark><sup>[#729](https://github.com/label-suite/label-suite/issues/729)</sup>
-> <mark>落地位置：[§怎麼進來、誰進得來](#怎麼進來誰進得來)第 9 條、[§讀回的矩陣不合法時](#讀回的矩陣不合法時)第 7 條、[§儲存用樂觀鎖，版本衝突要重新載入](#儲存用樂觀鎖版本衝突要重新載入)第 7 條、[§儲存成功與失敗的回饋](#儲存成功與失敗的回饋)第 11 條、[§卡控機制](#卡控機制)、[§邊界情況（Edge Case）](#邊界情況edge-case)、[§驗收標準](#驗收標準)的「固定格被改過也整份拒絕載入」「版本資料不存在被拒絕」「儲存時發現存檔不可信就丟掉修改」；返回去處依[規格 07-03 §返回操作的去處](../07-shared/03-denied-and-not-found.mdx#返回操作的去處)由本頁指定。</mark><sup>[#729](https://github.com/label-suite/label-suite/issues/729)</sup>
-> <mark>來源：[#729](https://github.com/label-suite/label-suite/issues/729) clarification（Q22）</mark><sup>[#729](https://github.com/label-suite/label-suite/issues/729)</sup>
+> 理由：Q30、Q31 與儲存時先驗授權，都會讓系統管理員本人被拒絕；那時守門只轉走已不是系統管理員的人，頁面會停在空白。沿用規格 07-03 既有的版型，不新增畫面。只有重查後角色已不是系統管理員的人，才由[§怎麼進來、誰進得來](#怎麼進來誰進得來)第 5 條的守門導回儀表板。
+> 落地位置：[§怎麼進來、誰進得來](#怎麼進來誰進得來)第 9 條、[§讀回的矩陣不合法時](#讀回的矩陣不合法時)第 7 條、[§儲存用樂觀鎖，版本衝突要重新載入](#儲存用樂觀鎖版本衝突要重新載入)第 7 條、[§儲存成功與失敗的回饋](#儲存成功與失敗的回饋)第 11 條、[§卡控機制](#卡控機制)、[§邊界情況（Edge Case）](#邊界情況edge-case)、[§驗收標準](#驗收標準)的「固定格被改過也整份拒絕載入」「版本資料不存在被拒絕」「儲存時發現存檔不可信就丟掉修改」；返回去處依[規格 07-03 §返回操作的去處](../07-shared/03-denied-and-not-found.mdx#返回操作的去處)由本頁指定。
+> 來源：[#729](https://github.com/label-suite/label-suite/issues/729) clarification（Q22）
 
 ## 變更紀錄
 
