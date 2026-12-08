@@ -263,6 +263,8 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | Outgoing | 使用者 chip | `/account/profile` |
 | Outgoing | 登出 | `/account/login` |
 | Inline | 權限矩陣調整 / 儲存 / 還原 | 停留，顯示 dirty state、conflict 或 Toast |
+| Inline | 767 以下先選系統角色或任務角色、再選一個角色 | 停留，逐模組列出這個角色的權限開關 |
+| Inline | 原型狀態切換列（`proto-btn`）：讀不到矩陣、存檔不合法、儲存失敗、儲存內容不合法 | 停留，顯示對應的錯誤橫幅或錯誤通知與格子標示；見 §網址參數 的「不靠網址的兩種狀態」 |
 
 ---
 
@@ -537,7 +539,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | 機制 | 哪裡 |
 |------|------|
-| 頁內原型開關 | `/account/reset-password` 與 `/account/verify-email` 的 `proto-btn` 按鈕呼叫 `showState()`，值是 `valid`、`expired`、`used` 三種。那幾個連結狀態**沒有別的叫法** |
+| 頁內原型開關 | `/account/reset-password` 與 `/account/verify-email` 的 `proto-btn` 按鈕呼叫 `showState()`，值是 `valid`、`expired`、`used` 三種。那幾個連結狀態**沒有別的叫法**。`/admin/role-settings` 也有一組，`showState()` 的值是 `normal`（正常）、`load-error`（讀不到矩陣）、`stored-invalid`（已儲存的設定有問題）、`save-error`（下一次儲存一般失敗）、`save-invalid`（下一次儲存內容不合法，把這次改過的格子當成被拒絕的格子）五種：前兩種是載入時的狀態，按下去會重新載入；後兩種只決定下一次按「儲存」的結果 |
 | 瀏覽器儲存 | `localStorage` **7 個**：登入旗標 `labelsuite.loggedIn`、主題 `label-suite-theme`、語言 `labelsuite.lang`、側欄收合 `labelsuite.sidebarCollapsed`、系統角色 `labelsuite.systemRole`、頭像 `label-suite-profile-avatar`、標記作業類型 `labelsuite.activeTaskType`；工作頁籤另有 **6 個 `sessionStorage` 鍵** |
 
 ---
@@ -556,6 +558,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | Version | Date | Change Summary |
 |---------|------|----------------|
+| 1.3.3 | 2026-12-08 | `/admin/role-settings` 加上原型狀態切換列與 767 以下的角色選擇（[Issue #980](https://github.com/label-suite/label-suite/issues/980)，規格 06-02 Q16–Q19）：§網址參數 的「頁內原型開關」補上這一頁的五個 `showState()` 值，這一頁的 Incoming / Outgoing / Inline 表補兩列 Inline。這一頁仍然不讀任何網址參數。 |
 | 1.3.2 | 2026-11-30 | §網址參數 補上 `sim_no_mail`（登入、註冊、個人設定）與 `sim_google_no_account`（登入）。兩個參數早已在程式裡，但契約沒有跟上；交付包第十四次重跑的參數對照抓到（[Issue #854](https://github.com/label-suite/label-suite/issues/854)）。 |
 | 1.3.1 | 2026-11-16 | §網址參數 補上 `/task-management/task-detail` 的 `URL_VIEW_STATE` 16 個畫面狀態參數。1.3.0 的第一版漏了其中 14 個，因為那張表是**以變數讀**（`params.get(entry.param)`）而掃描法只找字面量——判例見 [PR #399](https://github.com/label-suite/label-suite/pull/399)。 |
 | 1.3.0 | 2026-11-16 | 新增 §網址參數：把這個 prototype 認得的參數寫成契約（共用腳本讀的、`sim_*` 模擬旗標、各頁專屬、以及不靠網址的頁內開關與瀏覽器儲存），並在 §維護說明 加第 5 點。起因是 [Issue #248](https://github.com/label-suite/label-suite/issues/248)：這套慣例原本只存在於程式裡，`design-handoff` 只能逐檔 grep `.get()` 反推，第一版因此編出兩個不存在的參數。 |

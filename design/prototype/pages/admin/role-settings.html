@@ -141,12 +141,9 @@
       border-right: 1px solid var(--color-border); min-width: 250px; z-index: 5;
     }
     .perm-row:hover .perm-cell { background: var(--color-primary-soft-bg); }
-    .perm-key {
-      display: block; font-family: var(--font-mono);
-      font-size: 12px; font-weight: 600; color: var(--color-primary-strong); line-height: 1.4;
-    }
+    /* 規格 06-02 §權限鍵 第 10 條（Q15）：功能權限欄只顯示說明，不顯示權限鍵的原始名稱 */
     .perm-desc {
-      display: block; font-size: 11px; color: var(--color-ink-muted); margin-top: 2px; line-height: 1.4;
+      display: block; font-size: 13px; color: var(--color-ink); line-height: 1.5;
     }
 
     /* Check / badge cells */
@@ -166,11 +163,13 @@
     }
     .matrix-checkbox.task-check { accent-color: var(--color-task); }
 
-    /* Locked cells (super_admin base permissions) */
+    /* Fixed cells（規格 06-02 §固定格不能改）：兩種系統角色欄的固定格都有鎖頭（Q21）。
+       data-lock 是這一格固定成的值，JS 依它把鎖頭的 title 與 aria-label
+       設成「固定開啟，不能修改」或「固定關閉，不能修改」。 */
     .locked-cell { background: var(--color-slate-50) !important; cursor: not-allowed; }
     .locked-wrapper { display: inline-flex; align-items: center; justify-content: center; gap: 3px; color: var(--color-ink-muted); }
 
-    /* Admin-locked cells (super_admin admin permissions — FR-008a) */
+    /* Admin-locked cells（兩種系統角色 × 系統管理類的鍵） */
     .admin-locked-cell { background: var(--color-primary-soft-bg) !important; cursor: not-allowed; }
     .admin-locked-wrapper { display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
 
@@ -192,6 +191,56 @@
       color: var(--color-ink-muted); font-size: 16px; min-width: 90px;
     }
     .na-cell.last-col { border-right: none; }
+
+    /* Invalid cells（規格 06-02 §儲存成功與失敗的回饋 第 8 條，Q19）：
+       錯誤色外框，格子下方顯示「這一格的設定不合法」 */
+    .cell-invalid { outline: 2px solid var(--color-error); outline-offset: -3px; background: var(--color-error-bg) !important; }
+    .cell-invalid-msg { display: block; font-size: var(--text-label); color: var(--color-error); line-height: 1.4; margin-top: 2px; }
+
+    /* ── Mobile matrix (≤767px, 規格 06-02 §不同螢幕寬度的呈現 第 2 條，Q16) ──
+       先選系統角色或任務角色，再選一個角色，逐模組列出這個角色的權限開關。
+       錯層的鍵不出現；固定格是鎖住的開關加鎖頭。 */
+    .mobile-matrix { display: none; flex-direction: column; gap: var(--space-md); }
+    .mobile-matrix .admin-tabs { margin-bottom: 0; }
+    .mobile-role-chips { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+    .mobile-role-chip {
+      min-height: 36px; padding: 0 14px; border-radius: var(--radius-full);
+      border: 1px solid var(--color-border-control); background: var(--color-white);
+      color: var(--color-ink); font-size: 13px;
+    }
+    .mobile-role-chip[aria-checked="true"] {
+      border-color: var(--color-primary); background: var(--color-primary-soft-bg);
+      color: var(--color-primary-strong); font-weight: 600;
+    }
+    .mobile-role-chip.task-chip[aria-checked="true"] {
+      border-color: var(--color-task); background: var(--color-task-bg); color: var(--color-task);
+    }
+    .mobile-module { background: var(--color-white); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+    .mobile-module-title {
+      padding: var(--space-sm) var(--space-md); font-size: 13px; font-weight: 600;
+      color: var(--color-primary-strong); border-bottom: 1px solid var(--color-border);
+    }
+    .mobile-perm-row {
+      display: flex; align-items: center; justify-content: space-between; gap: var(--space-md);
+      min-height: 48px; padding: var(--space-sm) var(--space-md);
+      border-bottom: 1px solid var(--color-border-muted); font-size: 14px; line-height: 1.5;
+    }
+    .mobile-perm-row:last-child { border-bottom: none; }
+    .mobile-perm-row.locked-row { background: var(--color-slate-50); }
+    .mobile-perm-row.cell-invalid { outline-offset: -2px; }
+    .mobile-perm-text { flex: 1; min-width: 0; }
+    .mobile-perm-control { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; color: var(--color-ink-muted); }
+
+    /* Toggle Switch：正典在 components-showcase.html（MASTER §Toggle Switch），照抄；
+       pages/shared/ 沒有它的 CSS。disabled 與 focus 正典沒有，這裡補在頁內。 */
+    .toggle-switch { position: relative; width: 40px; height: 22px; flex-shrink: 0; }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .toggle-slider { position: absolute; inset: 0; background: var(--color-border-control); border-radius: var(--radius-full); cursor: pointer; transition: background var(--dur-fast); }
+    .toggle-slider::before { content: ''; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; border-radius: 50%; background: var(--color-toggle-thumb); transition: transform var(--dur-fast); }
+    .toggle-switch input:checked + .toggle-slider { background: var(--color-primary); }
+    .toggle-switch input:checked + .toggle-slider::before { background: var(--color-on-cta); transform: translateX(18px); }
+    .toggle-switch input:disabled + .toggle-slider { opacity: 0.5; cursor: not-allowed; }
+    .toggle-switch input:focus-visible + .toggle-slider { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 
 
     /* ── Toast (bottom-right, UXC-07 / MASTER §Toast) ───────────────
@@ -233,13 +282,74 @@
     .toast-close:hover { opacity: 1; }
 
 
+    /* ── Tablet (768–1279px)：側欄展開時內容區只剩約 480px。規格 06-02 §不同螢幕寬度的呈現
+       第 1、4 條要矩陣看得完整、主要流程不靠橫向捲動，所以收窄欄寬、讓表頭與徽章換行。 */
+    @media (min-width: 768px) and (max-width: 1279px) {
+      .matrix-table { min-width: 0; table-layout: fixed; }
+      .col-perm-header, .perm-cell { width: 34%; min-width: 0; }
+      .check-cell, .na-cell { min-width: 0; padding: var(--space-sm) var(--space-xs); }
+      .col-role-header { white-space: normal; padding: 8px var(--space-xs); }
+      .col-group-system, .col-group-task { padding: 8px var(--space-xs); }
+      .task-role-badge { white-space: normal; padding: 3px 6px; line-height: 1.3; }
+      .task-role-badge svg { display: none; }
+      .readonly-note { white-space: normal; }
+    }
+
     /* ── Mobile ──────────────────────────────────────────────────── */
     @media (max-width: 767px) {
       .main-content { padding: var(--space-md); }
+      .matrix-scroll-wrapper { display: none; }
+      .mobile-matrix { display: flex; }
       .page-header-main { flex-direction: column; gap: var(--space-md); }
       .page-actions { width: 100%; }
       .page-actions .btn-ghost,
       .page-actions .btn-cta { flex: 1; justify-content: center; }
+    }
+
+    /* ── Prototype State Toggle（Proto Toggle Bar，照 verify-email.html 那一組） ──
+       原型鷹架，不是產品介面：叫出讀不到矩陣、已儲存的設定有問題、
+       一般儲存失敗與儲存內容不合法這四種正常操作走不到的狀態。 */
+    .main-content { padding-bottom: 96px; }
+    .proto-toggle-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      max-width: calc(100vw - 32px);
+      background: rgba(30,27,75,0.92);
+      border-radius: 20px;
+      padding: 8px 16px;
+      /* 壓在 Toast 底下：窄螢幕時兩者會疊在一起，要看得到的是通知（verify-email 那一組是 999） */
+      z-index: calc(var(--z-toast) - 1);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    }
+    .proto-toggle-bar span {
+      font-size: 11px;
+      color: rgba(255,255,255,0.5);
+      line-height: 28px;
+      white-space: nowrap;
+    }
+    .proto-btn {
+      height: 28px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: none;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+    .proto-btn.active  { background: var(--color-primary); color: var(--color-on-cta); }
+    .proto-btn.inactive { background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.7); }
+    .proto-btn.inactive:hover { background: rgba(255,255,255,0.2); }
+    @media (max-width: 767px) {
+      .proto-toggle-bar { bottom: 8px; padding: 6px 12px; }
+      .main-content { padding-bottom: 140px; }
     }
 
     /* ── Modal ───────────────────────────────────────────────────── */
@@ -302,7 +412,26 @@
         </div>
       </div>
 
-      <!-- Stored Matrix Invalid Banner -->
+      <!-- Matrix Load Error Banner（讀不到矩陣：規格 06-02 §邊界情況「矩陣載入失敗」，Q17）
+           和下面那一條「已儲存的設定有問題」刻意不同句：這一條是「這次沒讀到」。 -->
+      <div id="loadErrorBanner" class="banner conflict-banner hidden" role="alert">
+        <span class="banner-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+        </span>
+        <div class="banner-body">
+          <p class="banner-title" id="loadErrorTitle">無法載入角色權限設定</p>
+          <p class="banner-desc" id="loadErrorDesc">這次沒有讀到設定，可能是網路或伺服器暫時有問題。已儲存的設定沒有受影響。</p>
+        </div>
+        <div class="banner-action">
+          <button class="banner-reload-btn" id="loadErrorRetryBtn" onclick="retryAfterLoadError()">
+            <span id="loadErrorRetryLabel">重試</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Stored Matrix Invalid Banner（規格 06-02 §讀回的矩陣不合法時 第 2 條，Q18）：標題與載入時的通知同一句 -->
       <div id="storedInvalidBanner" class="banner conflict-banner hidden" role="alert">
         <span class="banner-icon">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -311,8 +440,8 @@
           </svg>
         </span>
         <div class="banner-body">
-          <p class="banner-title" id="storedInvalidTitle">已儲存的權限設定有問題，無法顯示</p>
-          <p class="banner-desc" id="storedInvalidDesc">存檔裡有認不得的權限鍵，或固定格被改過。已儲存的內容保持原樣，沒有被覆蓋；在處理好之前不能編輯。</p>
+          <p class="banner-title" id="storedInvalidTitle">已儲存的權限設定有問題，整份無法顯示</p>
+          <p class="banner-desc" id="storedInvalidDesc">存檔裡有認不得的權限鍵，或固定格被改過。已儲存的內容保持原樣，沒有被覆蓋；處理好之前不能編輯。</p>
         </div>
         <div class="banner-action">
           <button class="banner-reload-btn" id="storedInvalidRetryBtn" onclick="retryLoadMatrix()">
@@ -342,7 +471,7 @@
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-lg);flex-wrap:wrap;margin-bottom:var(--space-md);">
           <div>
             <h2 class="section-title" id="matrixSectionTitle">角色權限矩陣</h2>
-            <p class="section-desc" id="matrixSectionDesc">設定各角色對平台功能的存取權限。「需任務角色」徽章表示需透過任務角色授權，不由系統角色直接控制。鎖頭圖示表示核心管理權限，不可關閉。</p>
+            <p class="section-desc" id="matrixSectionDesc">設定各角色對平台功能的存取權限。「需任務角色」徽章表示需透過任務角色授權，不由系統角色直接控制。鎖頭圖示表示這一格固定開啟或固定關閉，不能修改。</p>
           </div>
           <div class="page-actions">
             <button class="btn-ghost" id="editBtn" onclick="enterEditMode()">
@@ -398,14 +527,13 @@
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">account.profile.view</code>
                   <span class="perm-desc" id="permDesc_account_profile_view">檢視個人設定頁</span>
                 </td>
                 <td class="check-cell sys-bg">
-                  <input type="checkbox" class="matrix-checkbox" data-key="account.profile.view" data-role="user" checked onchange="onCheckboxChange()" aria-label="user - account.profile.view" />
+                  <input type="checkbox" class="matrix-checkbox" data-key="account.profile.view" data-role="user" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell sys-bg sa-col">
-                  <input type="checkbox" class="matrix-checkbox" data-key="account.profile.view" data-role="super_admin" checked onchange="onCheckboxChange()" aria-label="super_admin - account.profile.view" />
+                  <input type="checkbox" class="matrix-checkbox" data-key="account.profile.view" data-role="super_admin" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="na-cell">—</td>
                 <td class="na-cell">—</td>
@@ -413,14 +541,13 @@
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">account.profile.edit</code>
                   <span class="perm-desc" id="permDesc_account_profile_edit">編輯個人資料與密碼</span>
                 </td>
                 <td class="check-cell sys-bg">
-                  <input type="checkbox" class="matrix-checkbox" data-key="account.profile.edit" data-role="user" checked onchange="onCheckboxChange()" aria-label="user - account.profile.edit" />
+                  <input type="checkbox" class="matrix-checkbox" data-key="account.profile.edit" data-role="user" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell sys-bg sa-col">
-                  <input type="checkbox" class="matrix-checkbox" data-key="account.profile.edit" data-role="super_admin" checked onchange="onCheckboxChange()" aria-label="super_admin - account.profile.edit" />
+                  <input type="checkbox" class="matrix-checkbox" data-key="account.profile.edit" data-role="super_admin" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="na-cell">—</td>
                 <td class="na-cell">—</td>
@@ -433,16 +560,18 @@
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">dashboard.view</code>
                   <span class="perm-desc" id="permDesc_dashboard_view">檢視儀表板</span>
                 </td>
-                <td class="check-cell sys-bg">
-                  <input type="checkbox" class="matrix-checkbox" data-key="dashboard.view" data-role="user" data-fixed="true" checked onchange="onCheckboxChange()" aria-label="user - dashboard.view" />
+                <td class="check-cell sys-bg locked-cell">
+                  <div class="locked-wrapper" data-lock="on">
+                    <input type="checkbox" class="matrix-checkbox" data-key="dashboard.view" data-role="user" data-fixed="true" checked onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
-                <td class="check-cell sys-bg sa-col locked-cell" title="super_admin 基礎權限不可更改">
-                  <div class="locked-wrapper">
-                    <input type="checkbox" class="matrix-checkbox" data-key="dashboard.view" data-role="super_admin" data-fixed="true" checked onchange="onCheckboxChange()" aria-label="super_admin - dashboard.view" />
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <td class="check-cell sys-bg sa-col locked-cell">
+                  <div class="locked-wrapper" data-lock="on">
+                    <input type="checkbox" class="matrix-checkbox" data-key="dashboard.view" data-role="super_admin" data-fixed="true" checked onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                   </div>
                 </td>
                 <td class="na-cell">—</td>
@@ -456,14 +585,13 @@
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">task.list.view</code>
                   <span class="perm-desc" id="permDesc_task_list_view">檢視任務列表</span>
                 </td>
                 <td class="check-cell sys-bg">
-                  <input type="checkbox" class="matrix-checkbox" data-key="task.list.view" data-role="user" checked onchange="onCheckboxChange()" aria-label="user - task.list.view" />
+                  <input type="checkbox" class="matrix-checkbox" data-key="task.list.view" data-role="user" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell sys-bg sa-col">
-                  <input type="checkbox" class="matrix-checkbox" data-key="task.list.view" data-role="super_admin" checked onchange="onCheckboxChange()" aria-label="super_admin - task.list.view" />
+                  <input type="checkbox" class="matrix-checkbox" data-key="task.list.view" data-role="super_admin" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="na-cell">—</td>
                 <td class="na-cell">—</td>
@@ -471,14 +599,13 @@
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">task.create</code>
                   <span class="perm-desc" id="permDesc_task_create">建立新任務</span>
                 </td>
                 <td class="check-cell sys-bg">
-                  <input type="checkbox" class="matrix-checkbox" data-key="task.create" data-role="user" checked onchange="onCheckboxChange()" aria-label="user - task.create" />
+                  <input type="checkbox" class="matrix-checkbox" data-key="task.create" data-role="user" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell sys-bg sa-col">
-                  <input type="checkbox" class="matrix-checkbox" data-key="task.create" data-role="super_admin" checked onchange="onCheckboxChange()" aria-label="super_admin - task.create" />
+                  <input type="checkbox" class="matrix-checkbox" data-key="task.create" data-role="super_admin" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="na-cell">—</td>
                 <td class="na-cell">—</td>
@@ -486,7 +613,6 @@
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">task.detail.view</code>
                   <span class="perm-desc" id="permDesc_task_detail_view">檢視任務詳情</span>
                 </td>
                 <td class="check-cell sys-bg">
@@ -496,19 +622,18 @@
                   <span class="task-role-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span class="trb-text">需任務角色</span></span>
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.view" data-role="project_leader" checked onchange="onCheckboxChange()" aria-label="project_leader - task.detail.view" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.view" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.view" data-role="reviewer" checked onchange="onCheckboxChange()" aria-label="reviewer - task.detail.view" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.view" data-role="reviewer" checked onchange="onCheckboxChange()" />
                   <span class="readonly-note" id="readonlyNote_task_detail_view">（唯讀）</span>
                 </td>
                 <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.view" data-role="annotator" onchange="onCheckboxChange()" aria-label="annotator - task.detail.view" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.view" data-role="annotator" onchange="onCheckboxChange()" />
                 </td>
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">task.detail.edit</code>
                   <span class="perm-desc" id="permDesc_task_detail_edit">編輯任務設定</span>
                 </td>
                 <td class="check-cell sys-bg">
@@ -518,18 +643,17 @@
                   <span class="task-role-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span class="trb-text">需任務角色</span></span>
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.edit" data-role="project_leader" checked onchange="onCheckboxChange()" aria-label="project_leader - task.detail.edit" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.edit" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.edit" data-role="reviewer" onchange="onCheckboxChange()" aria-label="reviewer - task.detail.edit" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.edit" data-role="reviewer" onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.edit" data-role="annotator" onchange="onCheckboxChange()" aria-label="annotator - task.detail.edit" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.edit" data-role="annotator" onchange="onCheckboxChange()" />
                 </td>
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">task.members.manage</code>
                   <span class="perm-desc" id="permDesc_task_members_manage">管理任務成員與任務角色</span>
                 </td>
                 <td class="check-cell sys-bg">
@@ -539,18 +663,17 @@
                   <span class="task-role-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span class="trb-text">需任務角色</span></span>
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.members.manage" data-role="project_leader" checked onchange="onCheckboxChange()" aria-label="project_leader - task.members.manage" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.members.manage" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.members.manage" data-role="reviewer" onchange="onCheckboxChange()" aria-label="reviewer - task.members.manage" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.members.manage" data-role="reviewer" onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.members.manage" data-role="annotator" onchange="onCheckboxChange()" aria-label="annotator - task.members.manage" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.members.manage" data-role="annotator" onchange="onCheckboxChange()" />
                 </td>
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">task.lifecycle.manage</code>
                   <span class="perm-desc" id="permDesc_task_lifecycle_manage">發布、退回 draft、結案、重試 IAA、停用資料隔離</span>
                 </td>
                 <td class="check-cell sys-bg">
@@ -560,18 +683,17 @@
                   <span class="task-role-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span class="trb-text">需任務角色</span></span>
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.lifecycle.manage" data-role="project_leader" checked onchange="onCheckboxChange()" aria-label="project_leader - task.lifecycle.manage" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.lifecycle.manage" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.lifecycle.manage" data-role="reviewer" onchange="onCheckboxChange()" aria-label="reviewer - task.lifecycle.manage" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.lifecycle.manage" data-role="reviewer" onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.lifecycle.manage" data-role="annotator" onchange="onCheckboxChange()" aria-label="annotator - task.lifecycle.manage" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.lifecycle.manage" data-role="annotator" onchange="onCheckboxChange()" />
                 </td>
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">task.delete</code>
                   <span class="perm-desc" id="permDesc_task_delete">刪除 draft 任務</span>
                 </td>
                 <td class="check-cell sys-bg">
@@ -581,13 +703,13 @@
                   <span class="task-role-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span class="trb-text">需任務角色</span></span>
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.delete" data-role="project_leader" checked onchange="onCheckboxChange()" aria-label="project_leader - task.delete" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.delete" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.delete" data-role="reviewer" onchange="onCheckboxChange()" aria-label="reviewer - task.delete" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.delete" data-role="reviewer" onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.delete" data-role="annotator" onchange="onCheckboxChange()" aria-label="annotator - task.delete" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.delete" data-role="annotator" onchange="onCheckboxChange()" />
                 </td>
               </tr>
 
@@ -597,7 +719,6 @@
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">annotation.workspace.annotate</code>
                   <span class="perm-desc" id="permDesc_annotation_workspace_annotate">以 annotator 模式執行標記</span>
                 </td>
                 <td class="check-cell sys-bg">
@@ -607,18 +728,17 @@
                   <span class="task-role-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span class="trb-text">需任務角色</span></span>
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.annotate" data-role="project_leader" onchange="onCheckboxChange()" aria-label="project_leader - annotation.workspace.annotate" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.annotate" data-role="project_leader" onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.annotate" data-role="reviewer" onchange="onCheckboxChange()" aria-label="reviewer - annotation.workspace.annotate" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.annotate" data-role="reviewer" onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.annotate" data-role="annotator" checked onchange="onCheckboxChange()" aria-label="annotator - annotation.workspace.annotate" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.annotate" data-role="annotator" checked onchange="onCheckboxChange()" />
                 </td>
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">annotation.workspace.review</code>
                   <span class="perm-desc" id="permDesc_annotation_workspace_review">以 reviewer 模式執行審核</span>
                 </td>
                 <td class="check-cell sys-bg">
@@ -628,18 +748,17 @@
                   <span class="task-role-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span class="trb-text">需任務角色</span></span>
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.review" data-role="project_leader" onchange="onCheckboxChange()" aria-label="project_leader - annotation.workspace.review" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.review" data-role="project_leader" onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.review" data-role="reviewer" checked onchange="onCheckboxChange()" aria-label="reviewer - annotation.workspace.review" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.review" data-role="reviewer" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.review" data-role="annotator" onchange="onCheckboxChange()" aria-label="annotator - annotation.workspace.review" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.review" data-role="annotator" onchange="onCheckboxChange()" />
                 </td>
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">annotation.exception.resolve</code>
                   <span class="perm-desc" id="permDesc_annotation_exception_resolve">最終例外池四種處置</span>
                 </td>
                 <td class="check-cell sys-bg">
@@ -649,18 +768,17 @@
                   <span class="task-role-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span class="trb-text">需任務角色</span></span>
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.exception.resolve" data-role="project_leader" checked onchange="onCheckboxChange()" aria-label="project_leader - annotation.exception.resolve" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.exception.resolve" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.exception.resolve" data-role="reviewer" onchange="onCheckboxChange()" aria-label="reviewer - annotation.exception.resolve" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.exception.resolve" data-role="reviewer" onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.exception.resolve" data-role="annotator" onchange="onCheckboxChange()" aria-label="annotator - annotation.exception.resolve" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.exception.resolve" data-role="annotator" onchange="onCheckboxChange()" />
                 </td>
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">annotation.dispute.adjudicate</code>
                   <span class="perm-desc" id="permDesc_annotation_dispute_adjudicate">arbiter_ids 為空時由專案負責人裁定爭議</span>
                 </td>
                 <td class="check-cell sys-bg">
@@ -670,13 +788,13 @@
                   <span class="task-role-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span class="trb-text">需任務角色</span></span>
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.dispute.adjudicate" data-role="project_leader" checked onchange="onCheckboxChange()" aria-label="project_leader - annotation.dispute.adjudicate" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.dispute.adjudicate" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.dispute.adjudicate" data-role="reviewer" onchange="onCheckboxChange()" aria-label="reviewer - annotation.dispute.adjudicate" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.dispute.adjudicate" data-role="reviewer" onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.dispute.adjudicate" data-role="annotator" onchange="onCheckboxChange()" aria-label="annotator - annotation.dispute.adjudicate" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.dispute.adjudicate" data-role="annotator" onchange="onCheckboxChange()" />
                 </td>
               </tr>
 
@@ -686,7 +804,6 @@
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">dataset.stats.view</code>
                   <span class="perm-desc" id="permDesc_dataset_stats_view">檢視資料集統計</span>
                 </td>
                 <td class="check-cell sys-bg">
@@ -696,18 +813,17 @@
                   <span class="task-role-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span class="trb-text">需任務角色</span></span>
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.stats.view" data-role="project_leader" checked onchange="onCheckboxChange()" aria-label="project_leader - dataset.stats.view" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.stats.view" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.stats.view" data-role="reviewer" checked onchange="onCheckboxChange()" aria-label="reviewer - dataset.stats.view" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.stats.view" data-role="reviewer" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.stats.view" data-role="annotator" onchange="onCheckboxChange()" aria-label="annotator - dataset.stats.view" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.stats.view" data-role="annotator" onchange="onCheckboxChange()" />
                 </td>
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">dataset.quality.view</code>
                   <span class="perm-desc" id="permDesc_dataset_quality_view">檢視資料品質頁</span>
                 </td>
                 <td class="check-cell sys-bg">
@@ -717,18 +833,17 @@
                   <span class="task-role-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span class="trb-text">需任務角色</span></span>
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.quality.view" data-role="project_leader" checked onchange="onCheckboxChange()" aria-label="project_leader - dataset.quality.view" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.quality.view" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.quality.view" data-role="reviewer" checked onchange="onCheckboxChange()" aria-label="reviewer - dataset.quality.view" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.quality.view" data-role="reviewer" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.quality.view" data-role="annotator" onchange="onCheckboxChange()" aria-label="annotator - dataset.quality.view" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.quality.view" data-role="annotator" onchange="onCheckboxChange()" />
                 </td>
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">dataset.export</code>
                   <span class="perm-desc" id="permDesc_dataset_export">下載/匯出資料結果</span>
                 </td>
                 <td class="check-cell sys-bg">
@@ -738,13 +853,53 @@
                   <span class="task-role-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span class="trb-text">需任務角色</span></span>
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.export" data-role="project_leader" checked onchange="onCheckboxChange()" aria-label="project_leader - dataset.export" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.export" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.export" data-role="reviewer" onchange="onCheckboxChange()" aria-label="reviewer - dataset.export" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.export" data-role="reviewer" onchange="onCheckboxChange()" />
                 </td>
                 <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.export" data-role="annotator" onchange="onCheckboxChange()" aria-label="annotator - dataset.export" />
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.export" data-role="annotator" onchange="onCheckboxChange()" />
+                </td>
+              </tr>
+              <tr class="perm-row">
+                <td class="perm-cell">
+                  <span class="perm-desc" id="permDesc_dataset_ingestion_view">看資料匯入與版本</span>
+                </td>
+                <td class="check-cell sys-bg">
+                  <span class="task-role-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span class="trb-text">需任務角色</span></span>
+                </td>
+                <td class="check-cell sys-bg sa-col">
+                  <span class="task-role-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span class="trb-text">需任務角色</span></span>
+                </td>
+                <td class="check-cell task-bg">
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.ingestion.view" data-role="project_leader" checked onchange="onCheckboxChange()" />
+                </td>
+                <td class="check-cell task-bg">
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.ingestion.view" data-role="reviewer" checked onchange="onCheckboxChange()" />
+                </td>
+                <td class="check-cell task-bg last-col">
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.ingestion.view" data-role="annotator" onchange="onCheckboxChange()" />
+                </td>
+              </tr>
+              <tr class="perm-row">
+                <td class="perm-cell">
+                  <span class="perm-desc" id="permDesc_dataset_ingestion_create">匯入資料並建立版本</span>
+                </td>
+                <td class="check-cell sys-bg">
+                  <span class="task-role-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span class="trb-text">需任務角色</span></span>
+                </td>
+                <td class="check-cell sys-bg sa-col">
+                  <span class="task-role-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span class="trb-text">需任務角色</span></span>
+                </td>
+                <td class="check-cell task-bg">
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.ingestion.create" data-role="project_leader" checked onchange="onCheckboxChange()" />
+                </td>
+                <td class="check-cell task-bg">
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.ingestion.create" data-role="reviewer" onchange="onCheckboxChange()" />
+                </td>
+                <td class="check-cell task-bg last-col">
+                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.ingestion.create" data-role="annotator" onchange="onCheckboxChange()" />
                 </td>
               </tr>
 
@@ -754,16 +909,18 @@
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">admin.user_management.view</code>
                   <span class="perm-desc" id="permDesc_admin_user_management_view">進入使用者管理頁</span>
                 </td>
-                <td class="check-cell sys-bg">
-                  <input type="checkbox" class="matrix-checkbox" data-key="admin.user_management.view" data-role="user" data-fixed="true" onchange="onCheckboxChange()" aria-label="user - admin.user_management.view" />
+                <td class="check-cell sys-bg admin-locked-cell">
+                  <div class="admin-locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox" data-key="admin.user_management.view" data-role="user" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
-                <td class="check-cell sys-bg sa-col admin-locked-cell" title="核心管理權限不可關閉（FR-008a）">
-                  <div class="admin-locked-wrapper">
-                    <input type="checkbox" class="matrix-checkbox" data-key="admin.user_management.view" data-role="super_admin" data-fixed="true" checked onchange="onCheckboxChange()" aria-label="super_admin - admin.user_management.view" />
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <td class="check-cell sys-bg sa-col admin-locked-cell">
+                  <div class="admin-locked-wrapper" data-lock="on">
+                    <input type="checkbox" class="matrix-checkbox" data-key="admin.user_management.view" data-role="super_admin" data-fixed="true" checked onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                   </div>
                 </td>
                 <td class="na-cell">—</td>
@@ -772,16 +929,18 @@
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">admin.user_management.manage</code>
                   <span class="perm-desc" id="permDesc_admin_user_management_manage">新增/編輯/停用使用者、指派 system role</span>
                 </td>
-                <td class="check-cell sys-bg">
-                  <input type="checkbox" class="matrix-checkbox" data-key="admin.user_management.manage" data-role="user" data-fixed="true" onchange="onCheckboxChange()" aria-label="user - admin.user_management.manage" />
+                <td class="check-cell sys-bg admin-locked-cell">
+                  <div class="admin-locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox" data-key="admin.user_management.manage" data-role="user" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
-                <td class="check-cell sys-bg sa-col admin-locked-cell" title="核心管理權限不可關閉（FR-008a）">
-                  <div class="admin-locked-wrapper">
-                    <input type="checkbox" class="matrix-checkbox" data-key="admin.user_management.manage" data-role="super_admin" data-fixed="true" checked onchange="onCheckboxChange()" aria-label="super_admin - admin.user_management.manage" />
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <td class="check-cell sys-bg sa-col admin-locked-cell">
+                  <div class="admin-locked-wrapper" data-lock="on">
+                    <input type="checkbox" class="matrix-checkbox" data-key="admin.user_management.manage" data-role="super_admin" data-fixed="true" checked onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                   </div>
                 </td>
                 <td class="na-cell">—</td>
@@ -790,16 +949,18 @@
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">admin.role_settings.view</code>
                   <span class="perm-desc" id="permDesc_admin_role_settings_view">進入角色權限設定頁</span>
                 </td>
-                <td class="check-cell sys-bg">
-                  <input type="checkbox" class="matrix-checkbox" data-key="admin.role_settings.view" data-role="user" data-fixed="true" onchange="onCheckboxChange()" aria-label="user - admin.role_settings.view" />
+                <td class="check-cell sys-bg admin-locked-cell">
+                  <div class="admin-locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox" data-key="admin.role_settings.view" data-role="user" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
-                <td class="check-cell sys-bg sa-col admin-locked-cell" title="核心管理權限不可關閉（FR-008a）">
-                  <div class="admin-locked-wrapper">
-                    <input type="checkbox" class="matrix-checkbox" data-key="admin.role_settings.view" data-role="super_admin" data-fixed="true" checked onchange="onCheckboxChange()" aria-label="super_admin - admin.role_settings.view" />
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <td class="check-cell sys-bg sa-col admin-locked-cell">
+                  <div class="admin-locked-wrapper" data-lock="on">
+                    <input type="checkbox" class="matrix-checkbox" data-key="admin.role_settings.view" data-role="super_admin" data-fixed="true" checked onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                   </div>
                 </td>
                 <td class="na-cell">—</td>
@@ -808,16 +969,18 @@
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">admin.role_settings.manage</code>
                   <span class="perm-desc" id="permDesc_admin_role_settings_manage">編輯並儲存角色權限矩陣</span>
                 </td>
-                <td class="check-cell sys-bg">
-                  <input type="checkbox" class="matrix-checkbox" data-key="admin.role_settings.manage" data-role="user" data-fixed="true" onchange="onCheckboxChange()" aria-label="user - admin.role_settings.manage" />
+                <td class="check-cell sys-bg admin-locked-cell">
+                  <div class="admin-locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox" data-key="admin.role_settings.manage" data-role="user" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
-                <td class="check-cell sys-bg sa-col admin-locked-cell" title="核心管理權限不可關閉（FR-008a）">
-                  <div class="admin-locked-wrapper">
-                    <input type="checkbox" class="matrix-checkbox" data-key="admin.role_settings.manage" data-role="super_admin" data-fixed="true" checked onchange="onCheckboxChange()" aria-label="super_admin - admin.role_settings.manage" />
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <td class="check-cell sys-bg sa-col admin-locked-cell">
+                  <div class="admin-locked-wrapper" data-lock="on">
+                    <input type="checkbox" class="matrix-checkbox" data-key="admin.role_settings.manage" data-role="super_admin" data-fixed="true" checked onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                   </div>
                 </td>
                 <td class="na-cell">—</td>
@@ -826,16 +989,18 @@
               </tr>
               <tr class="perm-row">
                 <td class="perm-cell">
-                  <code class="perm-key">admin.platform_overview.view</code>
                   <span class="perm-desc" id="permDesc_admin_platform_overview_view">檢視全平台統計</span>
                 </td>
-                <td class="check-cell sys-bg">
-                  <input type="checkbox" class="matrix-checkbox" data-key="admin.platform_overview.view" data-role="user" data-fixed="true" onchange="onCheckboxChange()" aria-label="user - admin.platform_overview.view" />
+                <td class="check-cell sys-bg admin-locked-cell">
+                  <div class="admin-locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox" data-key="admin.platform_overview.view" data-role="user" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
-                <td class="check-cell sys-bg sa-col admin-locked-cell" title="核心管理權限不可關閉（FR-008a）">
-                  <div class="admin-locked-wrapper">
-                    <input type="checkbox" class="matrix-checkbox" data-key="admin.platform_overview.view" data-role="super_admin" data-fixed="true" checked onchange="onCheckboxChange()" aria-label="super_admin - admin.platform_overview.view" />
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <td class="check-cell sys-bg sa-col admin-locked-cell">
+                  <div class="admin-locked-wrapper" data-lock="on">
+                    <input type="checkbox" class="matrix-checkbox" data-key="admin.platform_overview.view" data-role="super_admin" data-fixed="true" checked onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                   </div>
                 </td>
                 <td class="na-cell">—</td>
@@ -846,6 +1011,18 @@
             </tbody>
           </table>
         </div><!-- /matrix-scroll-wrapper -->
+
+        <!-- Mobile matrix（≤767px）：先選角色層級，再選一個角色，逐模組列出開關。
+             開關是上面那張表的代理，值與狀態都讀寫表裡的 .matrix-checkbox，
+             所以儲存、取消、比對變更都只看那張表。 -->
+        <div class="mobile-matrix" id="mobileMatrix">
+          <div class="admin-tabs" id="mobileLayerTabs" role="tablist" aria-label="角色類型">
+            <button type="button" class="admin-tab active" id="mobileLayerSystem" role="tab" aria-selected="true" data-layer="system" onclick="selectMobileLayer('system')">系統角色</button>
+            <button type="button" class="admin-tab" id="mobileLayerTask" role="tab" aria-selected="false" data-layer="task" onclick="selectMobileLayer('task')">任務角色</button>
+          </div>
+          <div class="mobile-role-chips" id="mobileRoleChips" role="radiogroup" aria-label="角色"></div>
+          <div class="mobile-modules" id="mobileModules"></div>
+        </div>
       </div><!-- /matrix-section -->
 
 
@@ -897,7 +1074,19 @@
     </div>
   </div>
 
-  <!-- ─── Scenario Switcher ───────────────────────────────────────── -->
+  <!-- ─── Prototype State Toggle Bar ─────────────────────────────── -->
+  <!-- 原型鷹架，不是產品介面（Proto Toggle Bar）。「讀不到矩陣」與「存檔不合法」
+       是載入時的狀態，按下去會重新載入；「儲存失敗」與「儲存內容不合法」決定
+       下一次按「儲存」的結果，不重新載入，正在編輯的內容保留。「儲存內容不合法」
+       把這次改過的格子當成伺服器拒絕的格子，所以改一格與改多格都看得到。 -->
+  <div class="proto-toggle-bar" role="group" aria-label="原型狀態切換">
+    <span>原型狀態：</span>
+    <button class="proto-btn active" id="protoNormal" data-proto-state="normal" onclick="showState('normal')" type="button">正常</button>
+    <button class="proto-btn inactive" id="protoLoadError" data-proto-state="load-error" onclick="showState('load-error')" type="button">讀不到矩陣</button>
+    <button class="proto-btn inactive" id="protoStoredInvalid" data-proto-state="stored-invalid" onclick="showState('stored-invalid')" type="button">存檔不合法</button>
+    <button class="proto-btn inactive" id="protoSaveError" data-proto-state="save-error" onclick="showState('save-error')" type="button">儲存失敗</button>
+    <button class="proto-btn inactive" id="protoSaveInvalid" data-proto-state="save-invalid" onclick="showState('save-invalid')" type="button">儲存內容不合法</button>
+  </div>
 
   <!-- ─── Scripts ─────────────────────────────────────────────────── -->
   <script src="../shared/sidebar.js"></script>
@@ -917,7 +1106,7 @@
         cancelBtnLabel:          '取消',
         saveBtnLabel:            '儲存',
         matrixSectionTitle:      '角色權限矩陣',
-        matrixSectionDesc:       '設定各角色對平台功能的存取權限。「需任務角色」徽章表示需透過任務角色授權，不由系統角色直接控制。鎖頭圖示表示核心管理權限，不可關閉。',
+        matrixSectionDesc:       '設定各角色對平台功能的存取權限。「需任務角色」徽章表示需透過任務角色授權，不由系統角色直接控制。鎖頭圖示表示這一格固定開啟或固定關閉，不能修改。',
         thPermission:            '功能權限',
         thSystemRoles:           '系統角色',
         thTaskRoles:             '任務角色',
@@ -940,9 +1129,22 @@
         toastSaved:              '角色權限設定已儲存',
         toastConflict:           '版本衝突，請重新載入最新設定',
         toastStoredInvalid:      '已儲存的權限設定有問題，整份無法顯示',
-        storedInvalidTitle:      '已儲存的權限設定有問題，無法顯示',
-        storedInvalidDesc:       '存檔裡有認不得的權限鍵，或固定格被改過。已儲存的內容保持原樣，沒有被覆蓋；在處理好之前不能編輯。',
+        storedInvalidTitle:      '已儲存的權限設定有問題，整份無法顯示',
+        storedInvalidDesc:       '存檔裡有認不得的權限鍵，或固定格被改過。已儲存的內容保持原樣，沒有被覆蓋；處理好之前不能編輯。',
         storedInvalidRetryLabel: '重試',
+        loadErrorTitle:          '無法載入角色權限設定',
+        loadErrorDesc:           '這次沒有讀到設定，可能是網路或伺服器暫時有問題。已儲存的設定沒有受影響。',
+        loadErrorRetryLabel:     '重試',
+        toastSaveFailed:         '無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。',
+        toastInvalidOne:         cell => `無法儲存：「${cell}」的設定不合法，你的修改仍保留。`,
+        toastInvalidMany:        (cell, count) => `無法儲存：「${cell}」等 ${count} 格的設定不合法，你的修改仍保留。`,
+        cellInvalidMsg:          '這一格的設定不合法',
+        lockOn:                  '固定開啟，不能修改',
+        lockOff:                 '固定關閉，不能修改',
+        mobileLayerTabsAria:     '角色類型',
+        mobileRoleChipsAria:     '角色',
+        mobileLayerSystem:       '系統角色',
+        mobileLayerTask:         '任務角色',
         readonlyNote:            '（唯讀）',
         langToggleAria:          '切換語言',
         moduleHeader_account:    '帳號（Account）',
@@ -968,6 +1170,8 @@
         permDesc_dataset_stats_view:                '檢視資料集統計',
         permDesc_dataset_quality_view:              '檢視資料品質頁',
         permDesc_dataset_export:                    '下載/匯出資料結果',
+        permDesc_dataset_ingestion_view:            '看資料匯入與版本',
+        permDesc_dataset_ingestion_create:          '匯入資料並建立版本',
         permDesc_admin_user_management_view:        '進入使用者管理頁',
         permDesc_admin_user_management_manage:      '新增/編輯/停用使用者、指派 system role',
         permDesc_admin_role_settings_view:          '進入角色權限設定頁',
@@ -990,7 +1194,7 @@
         cancelBtnLabel:          'Cancel',
         saveBtnLabel:            'Save',
         matrixSectionTitle:      'Role Permission Matrix',
-        matrixSectionDesc:       'Configure feature access for each role. The "task role required" badge means delegated to task roles, not controlled by system roles. The lock icon means critical admin permission, cannot be disabled.',
+        matrixSectionDesc:       'Configure feature access for each role. The "task role required" badge means delegated to task roles, not controlled by system roles. The lock icon means the cell is always on or always off and can\'t be changed.',
         thPermission:            'Permission',
         thSystemRoles:           'System Roles',
         thTaskRoles:             'Task Roles',
@@ -1014,8 +1218,21 @@
         toastConflict:           'Version conflict. Reload latest settings',
         toastStoredInvalid:      'The saved permission settings are invalid and cannot be shown',
         storedInvalidTitle:      'The saved permission settings are invalid and cannot be shown',
-        storedInvalidDesc:       'The save contains unknown permission keys, or a fixed cell was changed. What is stored is left untouched; editing stays unavailable until it is resolved.',
+        storedInvalidDesc:       'The saved file has an unknown permission key, or a fixed cell was changed. The saved content is left as it is; editing stays off until it is fixed.',
         storedInvalidRetryLabel: 'Retry',
+        loadErrorTitle:          'Couldn\'t load role permissions',
+        loadErrorDesc:           'We couldn\'t load the settings this time, possibly a network or server issue. Your saved settings are unaffected.',
+        loadErrorRetryLabel:     'Retry',
+        toastSaveFailed:         'Couldn\'t save role permissions. Your changes are kept. Select Save to try again.',
+        toastInvalidOne:         cell => `Couldn't save: the setting for “${cell}” is invalid. Your changes are kept.`,
+        toastInvalidMany:        (cell, count) => `Couldn't save: “${cell}” and ${count - 1} more settings are invalid. Your changes are kept.`,
+        cellInvalidMsg:          'This setting is invalid',
+        lockOn:                  'Always on, can\'t be changed',
+        lockOff:                 'Always off, can\'t be changed',
+        mobileLayerTabsAria:     'Role type',
+        mobileRoleChipsAria:     'Role',
+        mobileLayerSystem:       'System Roles',
+        mobileLayerTask:         'Task Roles',
         readonlyNote:            '(read-only)',
         langToggleAria:          'Switch language',
         moduleHeader_account:    'Account',
@@ -1041,6 +1258,8 @@
         permDesc_dataset_stats_view:                'View dataset statistics',
         permDesc_dataset_quality_view:              'View data quality page',
         permDesc_dataset_export:                    'Download/export data results',
+        permDesc_dataset_ingestion_view:            'View data imports and versions',
+        permDesc_dataset_ingestion_create:          'Import data and create versions',
         permDesc_admin_user_management_view:        'Access user management page',
         permDesc_admin_user_management_manage:      'Manage users and assign system roles',
         permDesc_admin_role_settings_view:          'Access role settings page',
@@ -1052,7 +1271,7 @@
         thRoleProjectLeader:                        'Project Leader',
         thRoleReviewer:                             'Reviewer',
         thRoleAnnotator:                            'Annotator',
-        roleIndicatorLabel:                         'Super Admin',
+        roleIndicatorLabel:                         'System Admin',
       },
     };
 
@@ -1073,6 +1292,8 @@
       'dataset.stats.view__project_leader': true, 'dataset.stats.view__reviewer': true, 'dataset.stats.view__annotator': false,
       'dataset.quality.view__project_leader': true, 'dataset.quality.view__reviewer': true, 'dataset.quality.view__annotator': false,
       'dataset.export__project_leader': true, 'dataset.export__reviewer': false, 'dataset.export__annotator': false,
+      'dataset.ingestion.view__project_leader': true, 'dataset.ingestion.view__reviewer': true, 'dataset.ingestion.view__annotator': false,
+      'dataset.ingestion.create__project_leader': true, 'dataset.ingestion.create__reviewer': false, 'dataset.ingestion.create__annotator': false,
       'admin.user_management.view__user': false, 'admin.user_management.manage__user': false,
       'admin.role_settings.view__user': false, 'admin.role_settings.manage__user': false, 'admin.platform_overview.view__user': false,
       'task.detail.edit__project_leader': true, 'task.detail.edit__reviewer': false, 'task.detail.edit__annotator': false,
@@ -1100,10 +1321,67 @@
       },
     ];
 
+    /* 錯誤通知點名「〈角色〉 × 〈權限〉」用的是中文權限名稱（規格 06-02 §權限鍵 表格），
+       不是功能權限欄顯示的說明；兩者有些鍵不同（例如「推進任務生命週期」）。 */
+    const PERM_NAMES = {
+      zh: {
+        'account.profile.view': '檢視個人設定頁', 'account.profile.edit': '編輯個人資料與密碼',
+        'dashboard.view': '檢視儀表板',
+        'task.list.view': '檢視任務列表', 'task.create': '建立新任務',
+        'task.detail.view': '檢視任務詳情', 'task.detail.edit': '編輯任務設定',
+        'task.members.manage': '管理任務成員與任務角色', 'task.lifecycle.manage': '推進任務生命週期', 'task.delete': '刪除草稿任務',
+        'annotation.workspace.annotate': '以標記員身分標記', 'annotation.workspace.review': '以審核員身分審核',
+        'annotation.exception.resolve': '處置最終例外', 'annotation.dispute.adjudicate': '裁定爭議',
+        'dataset.stats.view': '看任務統計', 'dataset.quality.view': '看品質分析', 'dataset.export': '匯出資料',
+        'dataset.ingestion.view': '看資料匯入與版本', 'dataset.ingestion.create': '匯入資料並建立版本',
+        'admin.user_management.view': '進入使用者管理頁', 'admin.user_management.manage': '新增／編輯／停用使用者、指派系統角色',
+        'admin.role_settings.view': '進入角色權限設定頁', 'admin.role_settings.manage': '編輯並儲存角色權限矩陣',
+        'admin.platform_overview.view': '檢視全平台統計',
+      },
+      en: {
+        'account.profile.view': 'View profile page', 'account.profile.edit': 'Edit profile and password',
+        'dashboard.view': 'View dashboard',
+        'task.list.view': 'View task list', 'task.create': 'Create new task',
+        'task.detail.view': 'View task details', 'task.detail.edit': 'Edit task settings',
+        'task.members.manage': 'Manage task members and task roles', 'task.lifecycle.manage': 'Advance task lifecycle', 'task.delete': 'Delete draft tasks',
+        'annotation.workspace.annotate': 'Annotate as annotator', 'annotation.workspace.review': 'Review as reviewer',
+        'annotation.exception.resolve': 'Resolve final exceptions', 'annotation.dispute.adjudicate': 'Adjudicate disputes',
+        'dataset.stats.view': 'View task statistics', 'dataset.quality.view': 'View quality analysis', 'dataset.export': 'Export data',
+        'dataset.ingestion.view': 'View data imports and versions', 'dataset.ingestion.create': 'Import data and create versions',
+        'admin.user_management.view': 'Access user management page', 'admin.user_management.manage': 'Manage users and assign system roles',
+        'admin.role_settings.view': 'Access role settings page', 'admin.role_settings.manage': 'Edit and save role permission matrix',
+        'admin.platform_overview.view': 'View platform-wide statistics',
+      },
+    };
+    const ROLE_LABEL_KEYS = {
+      user: 'thRoleUser', super_admin: 'thRoleSuperAdmin',
+      project_leader: 'thRoleProjectLeader', reviewer: 'thRoleReviewer', annotator: 'thRoleAnnotator',
+    };
+    const ROLE_LAYERS = { system: ['user', 'super_admin'], task: ['project_leader', 'reviewer', 'annotator'] };
+    const PROTO_STATES = ['normal', 'load-error', 'stored-invalid', 'save-error', 'save-invalid'];
+    const LOAD_PROTO_STATES = ['load-error', 'stored-invalid'];
+
     let lang = window.LabelSuiteSharedSidebar.getStoredLang();
     let matrixVersion = Number(window.localStorage.getItem(MATRIX_VERSION_KEY) || '1');
     // 讀回的矩陣整份不合法。規格 06-02 §讀回的矩陣不合法時：一格都不顯示、編輯按不了、已儲存的內容不動。
     let storedMatrixInvalid = false;
+    // 讀不到矩陣（這次沒讀到）。規格 06-02 §邊界情況「矩陣載入失敗」：不顯示不完整的配置。
+    let matrixLoadFailed = false;
+    // 原型狀態切換列目前選的狀態
+    let protoState = 'normal';
+    // 上一次儲存被判為不合法的格子（getCheckboxKey 的值）
+    let invalidCells = new Set();
+    // 767 以下：目前選的角色層級與角色
+    let mobileLayer = 'system';
+    let mobileRole = 'user';
+
+    function isMatrixUnavailable() {
+      return storedMatrixInvalid || matrixLoadFailed;
+    }
+
+    function permDescKey(key) {
+      return 'permDesc_' + key.replace(/\./g, '_');
+    }
 
     /* ── IDs requiring i18n text updates ──────────────────────────── */
     const TEXT_IDS = [
@@ -1115,6 +1393,8 @@
       'dirtyModalTitle', 'dirtyModalDesc', 'dirtyModalKeepLabel', 'dirtyModalDiscardLabel',
       'conflictTitle', 'conflictDesc', 'reloadBtnLabel',
       'storedInvalidTitle', 'storedInvalidDesc', 'storedInvalidRetryLabel',
+      'loadErrorTitle', 'loadErrorDesc', 'loadErrorRetryLabel',
+      'mobileLayerSystem', 'mobileLayerTask',
       'moduleHeader_account', 'moduleHeader_dashboard', 'moduleHeader_taskMgmt',
       'moduleHeader_annotation', 'moduleHeader_dataset', 'moduleHeader_admin',
       'permDesc_account_profile_view', 'permDesc_account_profile_edit',
@@ -1123,6 +1403,7 @@
       'permDesc_annotation_workspace_annotate', 'permDesc_annotation_workspace_review',
       'permDesc_annotation_exception_resolve', 'permDesc_annotation_dispute_adjudicate',
       'permDesc_dataset_stats_view', 'permDesc_dataset_quality_view', 'permDesc_dataset_export',
+      'permDesc_dataset_ingestion_view', 'permDesc_dataset_ingestion_create',
       'permDesc_admin_user_management_view', 'permDesc_admin_user_management_manage',
       'permDesc_admin_role_settings_view', 'permDesc_admin_role_settings_manage', 'permDesc_admin_platform_overview_view',
       'readonlyNote_task_detail_view',
@@ -1158,20 +1439,180 @@
         if (el && t[id] !== undefined) el.textContent = t[id];
       });
 
+      document.getElementById('mobileLayerTabs').setAttribute('aria-label', t.mobileLayerTabsAria);
+      document.getElementById('mobileRoleChips').setAttribute('aria-label', t.mobileRoleChipsAria);
+      updateFixedLocks(t);
+      updateCheckboxLabels(t);
+      applyInvalidMarks();
+
       window.LabelSuiteSharedSidebar.updateUserChip({ roleLabel: t.roleIndicatorLabel });
+    }
+
+    /* 鎖頭的滑鼠提示與螢幕報讀器念出的文字（規格 06-02 §固定格不能改 第 2 條，Q21）。
+       data-lock 是這一格固定成的值。 */
+    function updateFixedLocks(t) {
+      document.querySelectorAll('#matrixTable [data-lock]').forEach(wrapper => {
+        const label = wrapper.dataset.lock === 'on' ? t.lockOn : t.lockOff;
+        wrapper.title = label;
+        const icon = wrapper.querySelector('.fixed-lock');
+        if (icon) icon.setAttribute('aria-label', label);
+      });
+    }
+
+    // 每一格的螢幕報讀名稱用畫面上的角色名與說明，不念權限鍵的原始名稱（Q15）
+    function updateCheckboxLabels(t) {
+      document.querySelectorAll('.matrix-checkbox').forEach(cb => {
+        cb.setAttribute('aria-label', t[ROLE_LABEL_KEYS[cb.dataset.role]] + ' × ' + t[permDescKey(cb.dataset.key)]);
+      });
+    }
+
+    /* ── Mobile matrix (≤767px) ────────────────────────────────────── */
+    function selectMobileLayer(layer) {
+      if (!ROLE_LAYERS[layer]) return;
+      mobileLayer = layer;
+      mobileRole = ROLE_LAYERS[layer][0];
+      renderMobileMatrix();
+    }
+
+    function selectMobileRole(role) {
+      mobileRole = role;
+      renderMobileMatrix();
+      const chip = document.querySelector('.mobile-role-chip[data-role="' + role + '"]');
+      if (chip) chip.focus();
+    }
+
+    function onMobileSwitchChange(input, cb) {
+      cb.checked = input.checked;
+      onCheckboxChange(true);
+    }
+
+    // 逐模組列出目前角色的開關。資料一律讀上面那張表：模組標題、說明、（唯讀）、
+    // 鎖頭與不合法的標示都從表裡來，錯層的格在表裡沒有 checkbox，所以自然不出現。
+    function renderMobileMatrix() {
+      const t = i18n[lang];
+      const roles = ROLE_LAYERS[mobileLayer];
+      if (!roles.includes(mobileRole)) mobileRole = roles[0];
+
+      [['system', 'mobileLayerSystem'], ['task', 'mobileLayerTask']].forEach(([layer, id]) => {
+        const tab = document.getElementById(id);
+        const selected = layer === mobileLayer;
+        tab.classList.toggle('active', selected);
+        tab.setAttribute('aria-selected', String(selected));
+      });
+
+      const chips = document.getElementById('mobileRoleChips');
+      chips.textContent = '';
+      roles.forEach(role => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'mobile-role-chip' + (mobileLayer === 'task' ? ' task-chip' : '');
+        chip.setAttribute('role', 'radio');
+        chip.setAttribute('aria-checked', String(role === mobileRole));
+        chip.dataset.role = role;
+        chip.textContent = t[ROLE_LABEL_KEYS[role]];
+        chip.addEventListener('click', () => selectMobileRole(role));
+        chips.appendChild(chip);
+      });
+
+      const sections = [];
+      let current = null;
+      document.querySelectorAll('#matrixTable tbody tr').forEach(tr => {
+        if (tr.classList.contains('module-row')) {
+          current = { title: tr.textContent.trim(), rows: [] };
+          sections.push(current);
+          return;
+        }
+        const cb = tr.querySelector('.matrix-checkbox[data-role="' + mobileRole + '"]');
+        if (cb && current) current.rows.push({ tr, cb });
+      });
+
+      const host = document.getElementById('mobileModules');
+      host.textContent = '';
+      sections.filter(section => section.rows.length > 0).forEach(section => {
+        const block = document.createElement('section');
+        block.className = 'mobile-module';
+        const title = document.createElement('h3');
+        title.className = 'mobile-module-title';
+        title.textContent = section.title;
+        block.appendChild(title);
+
+        section.rows.forEach(({ tr, cb }) => {
+          const cell = cb.closest('td');
+          const row = document.createElement('div');
+          row.className = 'mobile-perm-row';
+          const invalid = invalidCells.has(getCheckboxKey(cb));
+          if (invalid) row.classList.add('cell-invalid');
+
+          const text = document.createElement('div');
+          text.className = 'mobile-perm-text';
+          const desc = document.createElement('span');
+          desc.className = 'perm-desc';
+          desc.textContent = tr.querySelector('.perm-desc').textContent;
+          text.appendChild(desc);
+          const readonly = cell.querySelector('.readonly-note');
+          if (readonly) {
+            const note = document.createElement('span');
+            note.className = 'readonly-note';
+            note.textContent = readonly.textContent;
+            text.appendChild(note);
+          }
+          if (invalid) {
+            const msg = document.createElement('span');
+            msg.className = 'cell-invalid-msg';
+            msg.textContent = t.cellInvalidMsg;
+            text.appendChild(msg);
+          }
+
+          const control = document.createElement('div');
+          control.className = 'mobile-perm-control';
+          const toggle = document.createElement('label');
+          toggle.className = 'toggle-switch';
+          const input = document.createElement('input');
+          input.type = 'checkbox';
+          input.setAttribute('role', 'switch');
+          input.checked = cb.checked;
+          input.disabled = cb.disabled;
+          input.setAttribute('aria-label', desc.textContent);
+          input.addEventListener('change', () => onMobileSwitchChange(input, cb));
+          const slider = document.createElement('span');
+          slider.className = 'toggle-slider';
+          toggle.appendChild(input);
+          toggle.appendChild(slider);
+          control.appendChild(toggle);
+
+          const lockWrapper = cell.querySelector('[data-lock]');
+          if (lockWrapper) {
+            row.classList.add('locked-row');
+            const label = lockWrapper.dataset.lock === 'on' ? t.lockOn : t.lockOff;
+            const icon = lockWrapper.querySelector('.fixed-lock').cloneNode(true);
+            icon.setAttribute('aria-label', label);
+            const lock = document.createElement('span');
+            lock.className = 'mobile-lock';
+            lock.title = label;
+            lock.appendChild(icon);
+            control.appendChild(lock);
+          }
+
+          row.appendChild(text);
+          row.appendChild(control);
+          block.appendChild(row);
+        });
+        host.appendChild(block);
+      });
     }
 
     /* ── Edit mode state ───────────────────────────────────────────── */
     let isEditMode = false;
 
     function enterEditMode() {
-      if (storedMatrixInvalid) return;
+      if (isMatrixUnavailable()) return;
       isEditMode = true;
       captureOriginalState();
       document.getElementById('editBtn').classList.add('hidden');
       document.getElementById('cancelBtn').classList.remove('hidden');
       document.getElementById('saveBtn').classList.remove('hidden');
       document.querySelectorAll('.matrix-checkbox').forEach(cb => { cb.disabled = cb.dataset.fixed === 'true'; });
+      renderMobileMatrix();
       window.LabelSuiteAnalytics && window.LabelSuiteAnalytics.track('prototype_role_settings_enter_edit', { page: 'role-settings' });
     }
 
@@ -1181,6 +1622,7 @@
       document.getElementById('cancelBtn').classList.add('hidden');
       document.getElementById('saveBtn').classList.add('hidden');
       document.querySelectorAll('.matrix-checkbox').forEach(cb => { cb.disabled = true; });
+      renderMobileMatrix();
     }
 
     /* ── Original checkbox state (for cancel / dirty detection) ────── */
@@ -1207,6 +1649,7 @@
         const k = getCheckboxKey(cb);
         if (state[k] !== undefined) cb.checked = Boolean(state[k]);
       });
+      renderMobileMatrix();
     }
 
     /* FR-011: reject the whole stored payload on unknown/layer-mismatched keys,
@@ -1232,22 +1675,33 @@
       return isValidStoredMatrix(state) ? { valid: true, state } : { valid: false, state: {} };
     }
 
+    // 回傳 'ok'、'load-error'（這次沒讀到）或 'stored-invalid'（讀到了但內容本身不合法）。
+    // 後兩種由原型狀態切換列模擬；'stored-invalid' 也會在 localStorage 真的不合法時出現。
     function loadPersistedMatrix() {
-      const stored = getStoredMatrixState();
-      if (stored.valid) {
-        applyMatrixState(DEFAULT_MATRIX);
-        applyMatrixState(stored.state);
+      clearInvalidCells();
+      let status;
+      if (protoState === 'load-error') status = 'load-error';
+      else if (protoState === 'stored-invalid') status = 'stored-invalid';
+      else {
+        const stored = getStoredMatrixState();
+        if (stored.valid) {
+          applyMatrixState(DEFAULT_MATRIX);
+          applyMatrixState(stored.state);
+        }
+        status = stored.valid ? 'ok' : 'stored-invalid';
       }
       matrixVersion = getStorageVersion();
-      setStoredInvalid(!stored.valid);
-      return stored.valid;
+      setMatrixAvailability(status);
+      return status;
     }
 
-    // 整份拒絕：矩陣一格都不顯示、編輯按不了、已儲存的內容保持原樣等人處理。
-    // 和版本衝突是兩件事，所以用自己的橫幅，出口是「重試」而不是「重新載入」。
-    function setStoredInvalid(invalid) {
-      storedMatrixInvalid = invalid;
-      if (invalid) {
+    // 讀不到與整份拒絕都是：矩陣一格都不顯示、編輯按不了、已儲存的內容保持原樣。
+    // 兩者各用自己的橫幅與文案（Q17、Q18）；和版本衝突也是兩件事，出口是「重試」而不是「重新載入」。
+    function setMatrixAvailability(status) {
+      storedMatrixInvalid = status === 'stored-invalid';
+      matrixLoadFailed = status === 'load-error';
+      const unavailable = isMatrixUnavailable();
+      if (unavailable) {
         // 沒有一份可信的現況：離開編輯模式、丟掉舊的基準。
         // 不丟的話，之後任何一次儲存都會把舊基準整份寫回去，無聲取代已儲存的內容。
         exitEditMode();
@@ -1255,23 +1709,36 @@
         originalState = {};
       }
       else hideToast();   // error toast 的 duration 是 0，不自己收就會一直掛在畫面上
-      document.getElementById('storedInvalidBanner').classList.toggle('hidden', !invalid);
-      document.getElementById('matrixScrollWrapper').classList.toggle('hidden', invalid);
+      document.getElementById('storedInvalidBanner').classList.toggle('hidden', !storedMatrixInvalid);
+      document.getElementById('loadErrorBanner').classList.toggle('hidden', !matrixLoadFailed);
+      document.getElementById('matrixScrollWrapper').classList.toggle('hidden', unavailable);
+      document.getElementById('mobileMatrix').classList.toggle('hidden', unavailable);
       // 區段說明講的是鎖頭圖示與「需任務角色」徽章，矩陣藏起來之後它在描述一張看不到的表
-      document.getElementById('matrixSectionDesc').classList.toggle('hidden', invalid);
-      document.getElementById('editBtn').disabled = invalid;
+      document.getElementById('matrixSectionDesc').classList.toggle('hidden', unavailable);
+      document.getElementById('editBtn').disabled = unavailable;
     }
 
     function retryLoadMatrix() {
       // 失敗時要說話：橫幅本來就在，再 toggle 一次畫面毫無變化，
       // 管理員分不清是「還沒修好」還是「按鈕壞了」。
-      if (loadPersistedMatrix()) captureOriginalState();
-      else showToast('error', i18n[lang].toastStoredInvalid);
+      const status = loadPersistedMatrix();
+      if (status === 'ok') captureOriginalState();
+      else if (status === 'stored-invalid') showToast('error', i18n[lang].toastStoredInvalid);
       window.LabelSuiteAnalytics && window.LabelSuiteAnalytics.track('prototype_role_settings_stored_invalid_retry', { page: 'role-settings' });
     }
 
+    // 「這次沒讀到」在原型裡當成暫時的問題：按重試就讀得到，切換列回到「正常」。
+    function retryAfterLoadError() {
+      protoState = 'normal';
+      updateProtoBar();
+      const status = loadPersistedMatrix();
+      if (status === 'ok') captureOriginalState();
+      else if (status === 'stored-invalid') showToast('error', i18n[lang].toastStoredInvalid);
+      window.LabelSuiteAnalytics && window.LabelSuiteAnalytics.track('prototype_role_settings_load_error_retry', { page: 'role-settings' });
+    }
+
     function captureOriginalState() {
-      if (storedMatrixInvalid) return;
+      if (isMatrixUnavailable()) return;
       originalState = {};
       document.querySelectorAll('.matrix-checkbox').forEach(cb => {
         originalState[getCheckboxKey(cb)] = cb.checked;
@@ -1281,7 +1748,7 @@
     /* ── Dirty state ───────────────────────────────────────────────── */
     let isDirty = false;
 
-    function onCheckboxChange() {
+    function onCheckboxChange(fromMobile) {
       if (!isEditMode) return;
       let dirty = false;
       document.querySelectorAll('.matrix-checkbox').forEach(cb => {
@@ -1289,6 +1756,8 @@
         if (originalState[k] !== undefined && originalState[k] !== cb.checked) dirty = true;
       });
       setDirty(dirty);
+      // 從手機版開關來的不重畫，否則正在操作的開關會被換掉、焦點跟著丟失
+      if (!fromMobile) renderMobileMatrix();
       window.LabelSuiteAnalytics && window.LabelSuiteAnalytics.track('prototype_matrix_permission_toggled', { page: 'role-settings', dirty });
     }
 
@@ -1350,10 +1819,47 @@
         if (originalState[k] !== undefined) cb.checked = originalState[k];
       });
       setDirty(false);
+      clearInvalidCells();
       document.getElementById('conflictBanner').classList.add('hidden');
       document.getElementById('saveBtn').disabled = false;
       exitEditMode();
       window.LabelSuiteAnalytics && window.LabelSuiteAnalytics.track('prototype_role_settings_cancel', { page: 'role-settings' });
+    }
+
+    /* ── Invalid cells（規格 06-02 §儲存成功與失敗的回饋 第 8 條，Q19） ── */
+    // 依矩陣的顯示順序列出這次改過的格子：由上而下依模組與權限列，同一列裡由左而右依角色欄。
+    // 表格的 DOM 順序就是顯示順序，所以 querySelectorAll 的順序即是。
+    function getChangedCheckboxes() {
+      return Array.from(document.querySelectorAll('.matrix-checkbox')).filter(cb => {
+        const k = getCheckboxKey(cb);
+        return originalState[k] !== undefined && originalState[k] !== cb.checked;
+      });
+    }
+
+    function cellLabel(cb) {
+      return i18n[lang][ROLE_LABEL_KEYS[cb.dataset.role]] + ' × ' + PERM_NAMES[lang][cb.dataset.key];
+    }
+
+    function applyInvalidMarks() {
+      const t = i18n[lang];
+      document.querySelectorAll('#matrixTable .cell-invalid-msg').forEach(el => el.remove());
+      document.querySelectorAll('#matrixTable .cell-invalid').forEach(el => el.classList.remove('cell-invalid'));
+      document.querySelectorAll('.matrix-checkbox').forEach(cb => {
+        if (!invalidCells.has(getCheckboxKey(cb))) return;
+        const cell = cb.closest('td');
+        cell.classList.add('cell-invalid');
+        const msg = document.createElement('span');
+        msg.className = 'cell-invalid-msg';
+        msg.textContent = t.cellInvalidMsg;
+        cell.appendChild(msg);
+      });
+      renderMobileMatrix();
+    }
+
+    function clearInvalidCells() {
+      if (invalidCells.size === 0) return;
+      invalidCells = new Set();
+      applyInvalidMarks();
     }
 
     /* ── Save ──────────────────────────────────────────────────────── */
@@ -1361,9 +1867,10 @@
       // 現在擋住寫入的是「diff 剛好為空」，不是狀態檢查。少了這一行，
       // 日後任何讓 originalState 在這個狀態下非空的改動，都會把 DOM 裡
       // 仍留著的預設矩陣整份寫回 localStorage。
-      if (storedMatrixInvalid) return;
+      if (isMatrixUnavailable()) return;
       const t = i18n[lang];
       window.LabelSuiteAnalytics && window.LabelSuiteAnalytics.track('prototype_role_settings_save_attempted', { page: 'role-settings' });
+      clearInvalidCells();
       if (getStorageVersion() !== matrixVersion) {
         document.getElementById('conflictBanner').classList.remove('hidden');
         document.getElementById('saveBtn').disabled = true;
@@ -1372,9 +1879,28 @@
       }
 
       const diff = buildDiff();
+      // 規格 06-02 §儲存用樂觀鎖 第 6 條（Q20）：真的沒有變更就不遞增版本、不寫稽核事件、
+      // 不顯示通知，直接回到閱覽模式。版本檢查在上面，照樣先做。
       if (diff === '—') {
         setDirty(false);
         exitEditMode();
+        return;
+      }
+      // 一般儲存失敗（Q19）：錯誤通知不自動消失；留在編輯模式，未儲存變更的橫幅不收。
+      if (protoState === 'save-error') {
+        showToast('error', t.toastSaveFailed);
+        window.LabelSuiteAnalytics && window.LabelSuiteAnalytics.track('prototype_role_settings_save_failed', { page: 'role-settings', reason: 'error' });
+        return;
+      }
+      // 儲存內容不合法（Q19）：點名第一格（依顯示順序），多格時寫出共幾格；
+      // 每一格加錯誤色外框與「這一格的設定不合法」，修改保留、留在編輯模式。
+      if (protoState === 'save-invalid') {
+        const rejected = getChangedCheckboxes();
+        invalidCells = new Set(rejected.map(getCheckboxKey));
+        applyInvalidMarks();
+        const first = cellLabel(rejected[0]);
+        showToast('error', rejected.length === 1 ? t.toastInvalidOne(first) : t.toastInvalidMany(first, rejected.length));
+        window.LabelSuiteAnalytics && window.LabelSuiteAnalytics.track('prototype_role_settings_save_failed', { page: 'role-settings', reason: 'invalid', cells: rejected.length });
         return;
       }
       const nextVersion = matrixVersion + 1;
@@ -1398,13 +1924,47 @@
 
     /* ── Reload (conflict resolution) ──────────────────────────────── */
     function reloadMatrix() {
-      if (!loadPersistedMatrix()) showToast('error', i18n[lang].toastStoredInvalid);
+      if (loadPersistedMatrix() === 'stored-invalid') showToast('error', i18n[lang].toastStoredInvalid);
 
       captureOriginalState();
       setDirty(false);
       document.getElementById('conflictBanner').classList.add('hidden');
       document.getElementById('saveBtn').disabled = false;
       window.LabelSuiteAnalytics && window.LabelSuiteAnalytics.track('prototype_role_settings_conflict_reload', { page: 'role-settings' });
+    }
+
+    /* ── Prototype state toggle ────────────────────────────────────── */
+    function updateProtoBar() {
+      document.querySelectorAll('[data-proto-state]').forEach(btn => {
+        const active = btn.dataset.protoState === protoState;
+        btn.classList.toggle('active', active);
+        btn.classList.toggle('inactive', !active);
+      });
+    }
+
+    // 載入類的狀態（讀不到、存檔不合法）一進一出都重新載入，正在編輯的內容直接丟掉；
+    // 儲存類的狀態只改下一次儲存的結果，不動畫面上的矩陣。
+    function showState(next) {
+      if (!PROTO_STATES.includes(next)) return;
+      const prev = protoState;
+      protoState = next;
+      updateProtoBar();
+      clearInvalidCells();
+      if (LOAD_PROTO_STATES.includes(prev) || LOAD_PROTO_STATES.includes(next)) {
+        if (document.getElementById('dirtyModal').classList.contains('show')) hideDirtyModal();
+        if (isEditMode) {
+          applyMatrixState(originalState);
+          setDirty(false);
+          document.getElementById('conflictBanner').classList.add('hidden');
+          document.getElementById('saveBtn').disabled = false;
+          exitEditMode();
+        }
+        hideToast();
+        const status = loadPersistedMatrix();
+        if (status === 'ok') captureOriginalState();
+        else if (status === 'stored-invalid') showToast('error', i18n[lang].toastStoredInvalid);
+      }
+      window.LabelSuiteAnalytics && window.LabelSuiteAnalytics.track('prototype_role_settings_state_switched', { page: 'role-settings', state: next });
     }
 
     /* ── Toast (UXC-07) ────────────────────────────────────────────── */
@@ -1540,12 +2100,12 @@
 
     /* ── Init ──────────────────────────────────────────────────────── */
     document.addEventListener('DOMContentLoaded', () => {
-      const storedValid = loadPersistedMatrix();
+      const loadStatus = loadPersistedMatrix();
       captureOriginalState();
       document.querySelectorAll('.matrix-checkbox').forEach(cb => { cb.disabled = true; });
       initSidebar();
       applyLang(lang);
-      if (!storedValid) showToast('error', i18n[lang].toastStoredInvalid);
+      if (loadStatus === 'stored-invalid') showToast('error', i18n[lang].toastStoredInvalid);
       wireLangToggle('mobileLangToggle');
 
       if (window.LabelSuiteAnalytics) {
