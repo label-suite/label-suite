@@ -385,7 +385,7 @@ sequenceDiagram
 
 ### Scenario: 讀回不合法的矩陣整份拒絕
 
-同一張圖涵蓋 06-02-S07 讀回不合法時不還原預設值、S08 讀回不合法時進不了編輯模式（儲存也會被同一個判斷擋下，見「多格不合法時只點名第一格」之後的儲存圖）、S09 讀回不合法時不寫稽核事件、S10 固定格被改過也整份拒絕載入。「不可信」的範圍依 T5：任一種不合法都整份拒絕。S10 的測試挑 `admin.role_settings.*` 以外的固定格（例如 `admin.user_management.view`），那兩格本身被改壞是已知限制（Q10）。
+同一張圖涵蓋 06-02-S07 讀回不合法時不還原預設值、S08 讀回不合法時進不了編輯模式（儲存也會被同一個判斷擋下，見「多格不合法時只點名第一格」之後的儲存圖）、S09 讀回不合法時不寫稽核事件、S10 固定格被改過也整份拒絕載入。「不可信」的範圍依 T5：任一種不合法都整份拒絕。S10 分兩種：(1) 一般固定格（例如 `admin.user_management.view`）被改壞，走本圖，回 `409 ADMIN_ROLE_MATRIX_STORED_INVALID`，畫面顯示不合法橫幅；(2) 系統管理員 × `admin.role_settings.*` 那兩格被改壞，授權第 3 步就回 `403 PERMISSION_DENIED`（Q10），畫面顯示沒有權限、不顯示不合法橫幅，不進本圖。
 
 ```mermaid
 sequenceDiagram
@@ -412,7 +412,7 @@ sequenceDiagram
 
 ### Scenario: 儲存成功回到閱覽模式
 
-同一張圖涵蓋 06-02-S57 稽核事件與矩陣一起完成、S58 稽核差異由伺服器計算、S19 儲存後橫幅隱藏與 S55 成功通知三秒後消失的後端側（回 `changed` 為真，畫面據此顯示通知）。
+同一張圖涵蓋 06-02-S57 稽核事件與矩陣一起完成、S58 稽核差異由伺服器計算、S12 儲存成功回到閱覽模式（含橫幅收起）與 S55 成功通知三秒後消失的後端側（回 `changed` 為真，畫面據此顯示通知）。
 
 ```mermaid
 sequenceDiagram
@@ -513,7 +513,7 @@ sequenceDiagram
 
 ### Scenario: 多格不合法時只點名第一格
 
-同一張圖涵蓋 06-02-S35 白名單外的鍵被拒絕、S36 缺列被拒絕、S37 多列被拒絕，以及 S26、S27 的「硬送出也被拒絕」（`fixed_cell`）。也畫出儲存時已儲存的矩陣不可信的那一條（S08 的伺服器端）。
+同一張圖涵蓋 06-02-S35 白名單外的鍵被拒絕、S36 缺列被拒絕、S37 多列被拒絕，以及 S26、S27 的「硬送出也被拒絕」（`fixed_cell`）。也畫出儲存時已儲存的矩陣不可信的那一條（S08 的伺服器端，以及 S76 儲存時發現存檔不可信就丟掉修改）。儲存的先後：先授權（第 3 步，系統管理員 × `admin.role_settings.*` 壞掉時回 `403`，S10 (2)），通過後才在鎖住之後的重讀判斷 `check_stored`（Q36），不可信回 `409 ADMIN_ROLE_MATRIX_STORED_INVALID`，前端丟掉未儲存的修改（S76）。
 
 ```mermaid
 sequenceDiagram
@@ -726,18 +726,18 @@ sequenceDiagram
 
 ### 本次設計提出的問題
 
-| #   | 問題                                                         | 決議與落點                                                                                                                                                                                                                |
-| :-- | :----------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| T1  | 跨模組呼叫的回傳型別放哪裡（ADR-003 §待決 第 2 列）          | Q11：`ActorName` 是 frozen dataclass，放在 `account` 的 service 層公開介面，由 `service/__init__.py` 匯出；`admin` 只依賴它，不碰 `account` 的 model 或 repository                                                        |
-| T2  | `ignore_imports` 的粒度（ADR-003 §待決 第 1 列）             | Q12：寫實際做 import 的子模組，一條：`app.modules.admin.service.operation_log -> app.modules.account.service`                                                                                                             |
-| T3  | 版本列不在時，授權第 3 步先於 06-02 要的「提示衝突」         | Q9：照授權順序回 `403 PERMISSION_DENIED`；`AdminPermissionMatrixProvider` 讀到版本列不在時記一行 WARNING（`roleMatrix=version_missing`）。service 的 `409 ADMIN_ROLE_MATRIX_CONFLICT` 只在版本列於授權之後才消失時出現    |
-| T4  | `admin.role_settings.*` 的系統管理員格本身被改壞時先回 `403` | Q10：列為已知限制（見下表）。`AdminPermissionMatrixProvider` 讀到固定格的值不是登錄的固定值時記一行 WARNING（`roleMatrix=fixed_cell_invalid`，只記鍵與角色，不記值）；S10 的測試挑其他固定格，這兩格另寫一個 `403` 的測試 |
-| T5  | 讀回時「不可信」的範圍                                       | 白名單外的鍵、固定格的值不對、啟用中的鍵缺適用列、錯層的列、認不得的角色或層級對不上，任一種都整份拒絕；只有待啟用的鍵缺列不算                                                                                            |
-| T6  | 已儲存不可信用哪個狀態碼                                     | `409 ADMIN_ROLE_MATRIX_STORED_INVALID`：請求本身沒錯，是伺服器上資源的現況不允許；與讀不到（網路、`5xx`）分得開                                                                                                           |
-| T7  | 五個拒絕條件用 `422` 還是 `400`                              | Q13：依 A7 用 `400 ADMIN_ROLE_MATRIX_INVALID`，帶依顯示順序排列的 `errors[]`；`AppError` 的 `errors` 放寬為 `400` 與 `422` 都可帶，`api-envelope` 的修改由 proposal 承接                                                  |
-| T10 | 交易與 session                                               | 只用 API 的 async session（`get_db`），沒有 worker；授權第 3 步與 service 共用同一個請求 session，`save_matrix` 以 `lock_version` 作為第一個寫入、由它 commit 或 rollback；讀的兩個操作不 commit                          |
-| T11 | 效能                                                         | 讀整份矩陣是兩個查詢（1 列加 62 列）；儲存最多 50 個單列 `UPDATE` 加兩個版本列 `UPDATE`，全在一筆交易；操作紀錄一頁兩個查詢加一次 `IN`（最多 100 個識別碼）。不需要快取，授權也維持不快取                                 |
-| C3  | `ADMIN_ROLE_MATRIX_INVALID` 的外層 `message`                 | 照 A8 依 `Accept-Language` 本地化，與其他錯誤相同：zh-TW `部分權限設定不合法。`、en `Some permission settings are invalid.`；畫面不直接顯示，通知由前端依 `errors` 組                                                     |
+| #   | 問題                                                         | 決議與落點                                                                                                                                                                                                                                                                                            |
+| :-- | :----------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T1  | 跨模組呼叫的回傳型別放哪裡（ADR-003 §待決 第 2 列）          | Q11：`ActorName` 是 frozen dataclass，放在 `account` 的 service 層公開介面，由 `service/__init__.py` 匯出；`admin` 只依賴它，不碰 `account` 的 model 或 repository                                                                                                                                    |
+| T2  | `ignore_imports` 的粒度（ADR-003 §待決 第 1 列）             | Q12：寫實際做 import 的子模組，一條：`app.modules.admin.service.operation_log -> app.modules.account.service`                                                                                                                                                                                         |
+| T3  | 版本列不在時，授權第 3 步先於 06-02 要的「提示衝突」         | Q9：照授權順序回 `403 PERMISSION_DENIED`；`AdminPermissionMatrixProvider` 讀到版本列不在時記一行 WARNING（`roleMatrix=version_missing`）。service 的 `409 ADMIN_ROLE_MATRIX_CONFLICT` 只在版本列於授權之後才消失時出現                                                                                |
+| T4  | `admin.role_settings.*` 的系統管理員格本身被改壞時先回 `403` | Q10：列為已知限制（見下表）；儲存也先授權，所以這兩格壞掉時回 `403`，不到 Q36 的 `409`（S10 (2)）。`AdminPermissionMatrixProvider` 讀到固定格的值不是登錄的固定值時記一行 WARNING（`roleMatrix=fixed_cell_invalid`，只記鍵與角色，不記值）；S10 (1) 的測試挑其他固定格，S10 (2) 另寫一個 `403` 的測試 |
+| T5  | 讀回時「不可信」的範圍                                       | 白名單外的鍵、固定格的值不對、啟用中的鍵缺適用列、錯層的列、認不得的角色或層級對不上，任一種都整份拒絕；只有待啟用的鍵缺列不算                                                                                                                                                                        |
+| T6  | 已儲存不可信用哪個狀態碼                                     | `409 ADMIN_ROLE_MATRIX_STORED_INVALID`：請求本身沒錯，是伺服器上資源的現況不允許；與讀不到（網路、`5xx`）分得開                                                                                                                                                                                       |
+| T7  | 五個拒絕條件用 `422` 還是 `400`                              | Q13：依 A7 用 `400 ADMIN_ROLE_MATRIX_INVALID`，帶依顯示順序排列的 `errors[]`；`AppError` 的 `errors` 放寬為 `400` 與 `422` 都可帶，`api-envelope` 的修改由 proposal 承接                                                                                                                              |
+| T10 | 交易與 session                                               | 只用 API 的 async session（`get_db`），沒有 worker；授權第 3 步與 service 共用同一個請求 session，`save_matrix` 以 `lock_version` 作為第一個寫入、由它 commit 或 rollback；讀的兩個操作不 commit                                                                                                      |
+| T11 | 效能                                                         | 讀整份矩陣是兩個查詢（1 列加 62 列）；儲存最多 50 個單列 `UPDATE` 加兩個版本列 `UPDATE`，全在一筆交易；操作紀錄一頁兩個查詢加一次 `IN`（最多 100 個識別碼）。不需要快取，授權也維持不快取                                                                                                             |
+| C3  | `ADMIN_ROLE_MATRIX_INVALID` 的外層 `message`                 | 照 A8 依 `Accept-Language` 本地化，與其他錯誤相同：zh-TW `部分權限設定不合法。`、en `Some permission settings are invalid.`；畫面不直接顯示，通知由前端依 `errors` 組                                                                                                                                 |
 
 ### 已知限制
 
