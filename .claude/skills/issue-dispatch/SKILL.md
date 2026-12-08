@@ -50,9 +50,31 @@ scripts/dispatch-scan.sh
 
 輸出每張 Ready、還開著、不是 Epic 的 issue 一列：編號、還沒關的 blocked-by、標題。查詢寫死在腳本裡，所以 `.claude/settings.json` 只允許這支腳本，不允許任意的 `gh api graphql`（那樣連 mutation 都會放行）。
 
-第二欄不是 `[]` 的，代表還有沒關的 blocked-by，跳過。
+第二欄不是 `[]` 的，代表還有沒關的 blocked-by，違反 `AGENTS.md` 的 Ready gate，不派，並且：
+
+1. 卡片移回 Todo（[看板 ID](#看板-id) 的 Todo 選項）。
+2. 在 issue 留一則檢查點，階段寫「被擋住，移回 Todo」：已完成欄寫「卡片移回 Todo；被 #<blocker> 擋住」，剩下欄寫「blocker 關閉後由維護者或 Ready gate 再移回 Ready」。
+3. 寫進波次報告的「被擋住，已移回 Todo」清單，列出編號與擋住它的 issue。
 
 每張候選都要讀完整串留言再判斷：`gh issue view <N> --comments`。裁定常寫在後面的留言裡；內文和最新留言講法不一致時，歸到「需要裁定」，不要猜。
+
+### 停滯的 In Progress 卡
+
+每一波開始時，列出最後一則進度超過 3 天的 In Progress 卡。只回報維護者，寫進波次報告的「停滯卡」清單，**不自動接手**、不移卡、不留言。進度以 `OWNER`、`MEMBER` 或 `COLLABORATOR` 的最新一則留言為準，沒有這種留言就以開單時間為準；Epic 隨子單推進，不列。
+
+```bash
+for N in $(gh project item-list 1 --owner label-suite --limit 400 --format json \
+    -q '.items[]|select(.status=="In Progress")|.content.number'); do
+  gh issue view "$N" --json number,title,issueType,createdAt,comments -q '
+    select(.issueType.name != "Epic")
+    | (([.comments[] | select(.authorAssociation == "OWNER" or .authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR") | .createdAt] | last) // .createdAt) as $last
+    | (now - ($last | fromdateiso8601)) as $idle
+    | select($idle > 3 * 86400)
+    | "#\(.number)\t\($last)\t\($idle / 86400 | floor) 天\t\(.title)"'
+done
+```
+
+沒有輸出就在波次報告寫「停滯卡：無」。
 
 ### 只給 issue 編號時
 
@@ -82,7 +104,7 @@ gh pr list --state all --search "${N}" --json number,title,state,headRefName
 
 比對裸的編號，不是 `issue-<N>-` 前綴；分支和 worktree 的命名不只一種。
 
-卡片在 In Progress 的，看最新一則進度留言：帶 `<!-- issue-dispatch checkpoint -->` 就是重入，從那則接著做；clarification 檢查點後的維護者回覆依[步驟 5](#步驟-5-派工)另行判斷。沒有這個錨點的 clarification 檢查點不是步驟 5 判斷回覆的有效起點，直接停下來回報維護者。最新一則進度留言沒有錨點時，只有留言的 `authorAssociation` 是 `OWNER`、`MEMBER` 或 `COLLABORATOR`，而且留言含 `## 🤖 Opened by`、`Agent: Codex`、`Agent: Claude Code`、`認領：Codex`，或標題以 `### 🤖` 開頭或含「檢查點」，才算本 repo 的 agent 痕跡；命中就停下來回報維護者，不移卡、不留言，也不把它靜默略過成「別人認領」。其他帳號的留言即使含相同文字也忽略，卡片視為別人認領而跳過；允許身分的留言沒有這些 agent 痕跡時，也視為別人認領而跳過。
+卡片在 In Progress 的，看最新一則進度留言：帶 `<!-- issue-dispatch checkpoint -->` 就是重入，從那則接著做；但那則是「換手」檢查點、交給的是另一個 agent 時，卡片屬於接手方，跳過並寫進波次報告（換手規則見 `AGENTS.md` §Project Board and Dispatch 的 Claiming 與 Card moves）；clarification 檢查點後的維護者回覆依[步驟 5](#步驟-5-派工)另行判斷。沒有這個錨點的 clarification 檢查點不是步驟 5 判斷回覆的有效起點，直接停下來回報維護者。最新一則進度留言沒有錨點時，只有留言的 `authorAssociation` 是 `OWNER`、`MEMBER` 或 `COLLABORATOR`，而且留言含 `## 🤖 Opened by`、`Agent: Codex`、`Agent: Claude Code`、`認領：Codex`，或標題以 `### 🤖` 開頭或含「檢查點」，才算本 repo 的 agent 痕跡；命中就停下來回報維護者，不移卡、不留言，也不把它靜默略過成「別人認領」。其他帳號的留言即使含相同文字也忽略，卡片視為別人認領而跳過；允許身分的留言沒有這些 agent 痕跡時，也視為別人認領而跳過。
 
 ## 步驟 3 分類
 
@@ -121,7 +143,7 @@ awk '/^## 驗收標準/{f=1;next} /^## /{f=0} f && /^\| / && !/^\| *:?-/{n++} EN
 
 同一波可以同時寫，但 **NoteCraft 的本機 build 不能同時跑**：快取在全機共用的 `~/.notecraft/`。lead 不跑本機 build，以 CI 的 `docs-site` job 為準；主 session 要在本機看頁面時，一次只 build 一個分支。
 
-派工前，先在對話裡寫出波次報告：候選清單、跳過的和原因、衝突圖、各波的成員。
+派工前，先在對話裡寫出波次報告：候選清單、跳過的和原因、被擋住而移回 Todo 的卡、停滯卡（見[步驟 1](#步驟-1-掃描) 的 §停滯的 In Progress 卡）、衝突圖、各波的成員。
 
 ## 步驟 5 派工
 
@@ -219,8 +241,10 @@ gh issue view <N> --json comments \
 lead 回報後：
 
 1. 主 session 用 `git -C <worktree> diff origin/main...HEAD` 讀完整個 diff，對照 issue 的工作項。不用 `cd` 進 lead 的 worktree。
-2. 從認領檢查點的已完成欄讀作者模型，另開一個沒寫過這份 diff、而且不同模型家族的審查者：作者是 Claude 就透過 `codex:codex-rescue` 交給 Codex；作者是 Codex，程式類交給 Claude `code-reviewer`，文件類交給新開的 Claude `general-purpose`，並依 `.claude/skills/doc-writing/SKILL.md` 步驟 5 的清單審查。認領發生在這次改動前、已完成欄沒有記錄作者模型時，停下來回報維護者，不猜審查者。prompt 只給 issue 編號、worktree 路徑、適用的清單與 `AGENTS.md` §Review Guidelines，不給主 session 自己的看法，並明寫「唯讀，只回報，不修改檔案」。`openspec/` 的 diff 改依 `openspec/config.yaml` 的規則，加上 `AGENTS.md` §Review Guidelines 審查，不用 `doc-writing` 的清單；diff 裡 `docs/` 的部分仍用 `doc-writing` 步驟 5。程式類的 diff 改了 `docs/` 時，同一位跨模型審查者另對 `docs/` 部分套用 `doc-writing` 步驟 5；Codex 作者則另開新的 Claude `general-purpose` 只審文件寫法。
+2. 從認領檢查點的已完成欄讀作者模型，另開一個沒寫過這份 diff、而且不同模型家族的審查者：作者是 Claude 就透過 `codex:codex-rescue` 交給 Codex；作者是 Codex，程式類交給 Claude `code-reviewer`，文件類交給新開的 Claude `general-purpose`，並依 `.claude/skills/doc-writing/SKILL.md` 步驟 5 的清單審查。認領發生在這次改動前、已完成欄沒有記錄作者模型時，停下來回報維護者，不猜審查者。prompt 只給 issue 編號、worktree 路徑、適用的清單與 `AGENTS.md` §Review Guidelines，不給主 session 自己的看法，並明寫「唯讀，只回報，不修改檔案」與「引用檔案一律寫 repo 內的相對路徑加行號（例如 `backend/app/main.py:42`），不寫本機絕對路徑」，主 session 貼到 PR 前再轉成 blob 連結。`openspec/` 的 diff 改依 `openspec/config.yaml` 的規則，加上 `AGENTS.md` §Review Guidelines 審查，不用 `doc-writing` 的清單；diff 裡 `docs/` 的部分仍用 `doc-writing` 步驟 5。程式類的 diff 改了 `docs/` 時，同一位跨模型審查者另對 `docs/` 部分套用 `doc-writing` 步驟 5；Codex 作者則另開新的 Claude `general-purpose` 只審文件寫法。
 3. 主 session 逐條核對審查意見。Critical 或 High 就用 `SendMessage` 交回原本的 lead 修，修完再由同一位跨模型審查者重審；作者是沒有 lead 的 Codex 主 session 時，由主 session 自己修，再交回同一位跨模型審查者重審。Medium 或 Low 寫進 PR 的「非阻擋」，但違反 `doc-writing` 鐵律的（例如來源沒有的理由、正文寫出來源 repo）即使是 Medium 也在合併前交回 lead 修，主 session 讀修正的 diff 確認即可，不必重審；真的有問題但在範圍外的，另開 issue，在 PR 裡寫出編號。
+
+   Codex 審查以 `codex:codex-rescue` 跑 `codex exec` 的審查為準，這一份才算 `AGENTS.md` Dispatch 一條要求的跨模型審查。GitHub 的 Codex 自動審查是補充：不能取代那一份，兩邊結論不一致時以 `codex exec` 為準；但它提出的每一條 Critical 或 High 都要處理，照上面的流程修，或在 PR 寫明不採納的理由。
 4. 開 PR。body 先寫進 scratchpad 的檔案，再用 `--body-file` 傳：
 
 ```bash
@@ -230,7 +254,15 @@ gh pr create --base main --head "${BRANCH}" \
 
 body 依 `.github/PULL_REQUEST_TEMPLATE.md`，要有 `Closes #N`，Test Plan 每一項都附上指令和結果才能打勾。
 
-5. 把最後一次審查結果以 PR comment 或 review 貼到剛開的 PR，明寫審查者模型與結論。Critical 或 High 的資安發現絕不公開張貼，依 `AGENTS.md` 的 Security findings 回報 `SECURITY ESCALATION REQUIRED`，只私下提供受影響範圍與緊急程度；PR comment 只記錄審查者模型與「發現已私下升級」，不寫發現內容。只有命令印出 comment 或 review 的網址才算完成。
+5. 把最後一次審查結果以 PR comment 或 review 貼到剛開的 PR，明寫審查者模型與結論。內容先寫進 scratchpad 的檔案，再用 `--body-file` 傳。每一個檔案引用都必須是帶 head SHA 與行號的 GitHub blob 連結，例如 `https://github.com/label-suite/label-suite/blob/<head-sha>/backend/app/main.py#L42`。repo 相對的 Markdown 連結在 PR 留言裡會解析到 `/pull/...` 底下，不會開到檔案；審查者回報裡的 worktree 路徑與本機絕對路徑在 GitHub 上也點不開。主 session 把審查者回報的 repo 相對路徑與行號逐一轉成 blob 連結後再貼。貼之前跑下面的檢查，找出連結目標或 code span 裡以 `/` 或磁碟代號開頭的路徑、常見的本機根目錄與 worktree 路徑：
+
+   ```bash
+   grep -nE '\]\((/|[A-Za-z]:[\\/])|`(/|[A-Za-z]:[\\/])|(^|[[:space:](<"])(/Users/|/home/|/private/|/tmp/|/var/|/root/|/workspace/|[A-Za-z]:[\\/])|\.claude/worktrees/|\.codex/worktrees/' <檔案>
+   ```
+
+   有輸出就逐行看：檔案路徑一律改成 blob 連結；只有不是檔案的東西（例如 `/api/...` 這類 API 路徑）可以留。
+
+   Critical 或 High 的資安發現絕不公開張貼，依 `AGENTS.md` 的 Security findings 回報 `SECURITY ESCALATION REQUIRED`，只私下提供受影響範圍與緊急程度；PR comment 只記錄審查者模型與「發現已私下升級」，不寫發現內容。只有命令印出 comment 或 review 的網址才算完成。
 6. 卡片移到 In Review，留「PR 已開」的檢查點。
 7. 在拿到 PR 編號的**同一輪**就用 `run_in_background` 啟動 `gh pr checks <pr> --watch`。沒有啟動監看，就不會有任何事件把主 session 叫醒。
 
@@ -247,7 +279,7 @@ gh pr view <pr> --json mergeable,mergeStateStatus,headRefOid,statusCheckRollup
 - `commit-messages`、`docs-site`、`format`、`hooks`、`specs` 五個 job 都在，而且都是 `SUCCESS`（每個 PR 都會跑，缺一個就代表還沒註冊）
 - 這個 head SHA 沒有還在 `queued` 或 `in_progress` 的 run：
   `gh run list --branch <branch> --json status,headSha --jq '[.[]|select(.headSha=="<sha>" and .status!="completed")]|length'` 要是 `0`
-- 審查已經通過，而且審查結果已經以 comment 或 review 留在 PR；issue 的工作項和 PR 的 Test Plan 全部勾完。issue 本文要實際查過沒有未勾的項目，`gh issue view <N> --json body -q .body | grep -c -- '- \[ \]'` 要是 `0`；不能只憑 lead 或角色的回報
+- 審查已經通過，而且審查結果已經以 comment 或 review 留在 PR；PR 上已有的 GitHub Codex 自動審查，每一條 Critical 或 High 都已修好或在 PR 寫明不採納的理由（見[步驟 6](#步驟-6-審查與開-pr)）；issue 的工作項和 PR 的 Test Plan 全部勾完。issue 本文要實際查過沒有未勾的項目，`gh issue view <N> --json body -q .body | grep -c -- '- \[ \]'` 要是 `0`；不能只憑 lead 或角色的回報
 
 程式類（SDD 派工）另外要全部成立：
 
@@ -302,9 +334,9 @@ lint 擋得住單一檔案，擋不住整體慢慢長歪。Epic 移到 Done 之�
 
 ## 步驟 8 檢查點留言
 
-每到一個階段就留一則：派工、待審查、審查結果、PR 已開、已合併、卡住、超過大小門檻（見[步驟 3](#步驟-3-分類) 的 §產品程式碼單的大小檢查），以及 SDD 類的「clarification 的 Q 項」（格式見[步驟 5](#步驟-5-派工)）。
+每到一個階段就留一則：派工、待審查、審查結果、PR 已開、已合併、卡住、被擋住，移回 Todo（見[步驟 1](#步驟-1-掃描)）、換手、超過大小門檻（見[步驟 3](#步驟-3-分類) 的 §產品程式碼單的大小檢查），以及 SDD 類的「clarification 的 Q 項」（格式見[步驟 5](#步驟-5-派工)）。
 
-一般檢查點逐字使用 `AGENTS.md` §Checkpoint comments 的格式；那裡是唯一來源，這裡不另抄。認領階段把「認領；作者模型：Claude」或「認領；作者模型：Codex」寫進既有的已完成欄，不新增欄位。clarification 的 Q 項仍使用[步驟 5](#步驟-5-派工)定義的變體。
+一般檢查點逐字使用 `AGENTS.md` §Checkpoint comments 的格式；那裡是唯一來源，這裡不另抄。認領階段把「認領；作者模型：Claude」或「認領；作者模型：Codex」寫進既有的已完成欄，不新增欄位。換手時，交出方的檢查點階段寫「換手」，剩下欄寫「交給 <agent>：<剩下的工作>」；接手方再留一則認領檢查點，作者模型寫自己的。clarification 的 Q 項仍使用[步驟 5](#步驟-5-派工)定義的變體。
 
 開頭的 HTML 註解是找最新一則檢查點的錨點。只有命令印出留言網址，才算留成功；GitHub 偶爾會回 502，失敗了就重試。
 
@@ -323,13 +355,32 @@ git branch -d "${BRANCH}"
 
 ## 步驟 10 循環
 
-一波做完就回到步驟 1。每一波結束時，逐條寫出下面三個停止條件是否成立，並附上證據：
+一波做完就回到步驟 1。每一波結束時，先列出孤兒 worktree，再逐條寫出下面三個停止條件是否成立，並附上證據：
 
 1. 沒有可以派的 Ready issue 了（範圍外的不算）
-2. 剩下的候選全部卡在 blocked-by 或「需要裁定」
+2. 剩下的候選全部被擋住（已移回 Todo）或「需要裁定」
 3. 剛做完的這一波全部失敗
 
 任何一條成立就停下來，並回報總結。只寫進度摘要不夠：換到別的 session 時，要靠這三條判斷要不要繼續。
+
+### 孤兒 worktree
+
+`.claude/worktrees/` 與 `~/.codex/worktrees/` 底下屬於本 repo、分支已有合併的 PR 或 issue 已關的 worktree，列進波次總結。**只回報清單**，不刪；要不要刪由維護者決定。`~/.codex/worktrees/` 也放別的 repo 的 worktree，以 `git-common-dir` 篩掉。
+
+```bash
+COMMON=$(git rev-parse --path-format=absolute --git-common-dir); ROOT=$(dirname "$COMMON")
+for d in "$ROOT"/.claude/worktrees/*/ ~/.codex/worktrees/*/*/; do
+  [ "$(git -C "$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" = "$COMMON" ] || continue
+  br=$(git -C "$d" rev-parse --abbrev-ref HEAD)
+  n=$(printf '%s %s' "$d" "$br" | grep -oE 'issue-[0-9]+' | head -1 | tr -dc 0-9)
+  pr=-; [ "$br" != HEAD ] && pr=$(gh pr list --state merged --head "$br" --json number -q '.[0].number // "-"')
+  st=-; [ -n "$n" ] && st=$(gh issue view "$n" --json state -q .state)
+  { [ "$pr" != - ] || [ "$st" = CLOSED ]; } && printf '%s\t%s\t#%s %s\tPR %s\tdirty=%s\n' \
+    "$d" "$br" "${n:--}" "$st" "$pr" "$(git -C "$d" status --porcelain | wc -l | tr -d ' ')"
+done
+```
+
+`dirty` 不是 0 的代表還有沒 commit 的改動，在清單上標出來。沒有輸出就在總結寫「孤兒 worktree：無」。
 
 要一直跑到條件成立，就搭配 `/goal`；要整天待命等卡片進 Ready，就用不帶間隔的 `/loop`。不要給 `/loop` 固定間隔：一波可能跑得比間隔久，下一次觸發就會重複派工。
 
@@ -375,6 +426,7 @@ gh project item-edit --project-id PVT_kwDOEWdNqs4BoCOI --id "$ITEM" \
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-08 | 被擋住的 Ready 卡移回 Todo 並留言；每一波開始時列出最後一則進度超過 3 天的 In Progress 卡、結束時列出孤兒 worktree，都只回報不處理；Codex 審查以 `codex exec` 為準，GitHub Codex 自動審查的 Critical／High 要修或在 PR 寫明不採納；審查留言的檔案連結用 repo 相對路徑或 GitHub blob 連結；換手時交出方與接手方各留檢查點（[步驟 1](#步驟-1-掃描)、[步驟 2](#步驟-2-撞車檢查)、[步驟 6](#步驟-6-審查與開-pr)、[步驟 7](#步驟-7-合併)、[步驟 10](#步驟-10-循環)；`AGENTS.md` Claiming、Card moves、Dispatch） | 被擋住的 Ready 卡只跳過不回報；停滯卡與殘留 worktree 沒人盤點；審查管道以哪條為準沒寫；審查留言貼本機絕對路徑；換手沒有交接紀錄 | [#982](https://github.com/label-suite/label-suite/issues/982) |
 | 2026-12-03 | 認領檢查點記錄作者模型；Claude 作者由 Codex 審，Codex 作者由 Claude 審，審查結果必須留在 PR；無標準錨點但有另一個 agent 痕跡的 In Progress 卡片改回報維護者（[步驟 2](#步驟-2-撞車檢查)、[步驟 6](#步驟-6-審查與開-pr)、[步驟 8](#步驟-8-檢查點留言)） | 同模型審查，以及把缺少標準錨點的 agent 留言靜默視為別人認領 | [#920](https://github.com/label-suite/label-suite/issues/920) |
 | 2026-11-30 | 子 issue 合併後補勾 parent Epic 本文上的對應項目並用 `gh issue view` 核對；Epic 移到 Done 前核對沒有未勾的子單項目（[步驟 7](#步驟-7-合併)；`AGENTS.md` §Development Workflow 第 3 步） | 只勾被派的子 issue 自己的工作項，Epic 本文的 checklist 沒人負責，E1 #712 因此在四張子單關閉後仍全未勾 | [#853](https://github.com/label-suite/label-suite/issues/853) |
 | 2026-11-29 | 改畫面的 issue 只有規格與 prototype 有落差時才要維護者看 artifact；完全一致由主 session 留對照紀錄後移 Ready（[步驟 5](#步驟-5-派工) 的畫面說明；`AGENTS.md` Ready gate） | 每張改畫面的 issue 都要維護者看過 artifact 才移 Ready | [#843](https://github.com/label-suite/label-suite/issues/843) |
