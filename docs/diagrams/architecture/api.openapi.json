@@ -389,7 +389,7 @@
       },
       "ErrorDetail": {
         "additionalProperties": false,
-        "description": "One field-level validation error of a ``422`` response.\n\nAttributes:\n    location: ``body``, ``query``, ``path``, ``header`` or ``cookie``.\n    field: Dot-joined camelCase field path; ``\"\"`` for the whole location.\n    code: The Pydantic error type, e.g. ``missing``.\n    message: The Pydantic message (English, not localised).",
+        "description": "One item-level error of a ``422`` response or a ``400`` application-rule error.\n\nAttributes:\n    location: ``body``, ``query``, ``path``, ``header`` or ``cookie``.\n    field: Dot-joined camelCase field path; ``\"\"`` for the whole location.\n    code: The Pydantic error type, e.g. ``missing``, or the endpoint's rule code.\n    message: The Pydantic or rule message (English, not localised).",
         "properties": {
           "code": {
             "title": "Code",
@@ -419,7 +419,7 @@
       },
       "ErrorResponse": {
         "additionalProperties": false,
-        "description": "The error envelope shared by every ``4xx`` and ``5xx`` response.\n\n``data`` is always ``None``; ``errors`` is a non-empty list only for ``422``\nand ``None`` otherwise.",
+        "description": "The error envelope shared by every ``4xx`` and ``5xx`` response.\n\n``data`` is always ``None``; ``errors`` is a non-empty list for ``422`` and\nfor a ``400`` application-rule error that names its items, ``None`` otherwise.",
         "properties": {
           "code": {
             "title": "Code",

@@ -26,11 +26,29 @@ from app.core.errors import (
 from app.core.i18n import MessageCatalog
 from app.core.log_config import install_trace_id_record_factory, is_error_logged
 from app.core.middleware import CorrelationIdMiddleware
-from app.core.schemas import RequestModel
+from app.core.schemas import ErrorDetail, RequestModel
 
 
 class Body(RequestModel):
     display_name: str
+
+
+class _RuleError(AppError):
+    status_code = 400
+    code = "SAMPLE_RULE_BROKEN"
+    message_key = "common.validation_failed"
+
+
+class _ConflictError(AppError):
+    status_code = 409
+    code = "SAMPLE_CONFLICT"
+    message_key = "common.validation_failed"
+
+
+_RULE_DETAILS = (
+    ErrorDetail(location="body", field="cells.reviewer.dataset.export", code="b", message="B."),
+    ErrorDetail(location="body", field="cells.annotator.task.detail.view", code="a", message="A."),
+)
 
 
 def _build_app() -> FastAPI:
@@ -63,6 +81,14 @@ def _build_app() -> FastAPI:
         error = NotFoundError()
         error.response_hook = _mark_response
         raise error
+
+    @app.get("/rule")
+    async def rule() -> None:
+        raise _RuleError(errors=list(_RULE_DETAILS))
+
+    @app.get("/rule-plain")
+    async def rule_plain() -> None:
+        raise _RuleError()
 
     @app.post("/body")
     async def body(payload: Body) -> None:
@@ -260,3 +286,43 @@ async def test_a_response_hook_on_the_error_adjusts_the_error_response(
 
 def test_an_app_error_has_no_response_hook_by_default() -> None:
     assert NotFoundError().response_hook is None
+
+
+# --- AppError(errors=...) (role-settings design D4) -----------------------------------
+
+
+async def test_a_400_error_carries_its_details_in_order(client: httpx.AsyncClient) -> None:
+    response = await client.get("/rule")
+
+    body = response.json()
+    assert response.status_code == 400
+    assert body["code"] == "SAMPLE_RULE_BROKEN"
+    assert body["data"] is None
+    assert body["errors"] == [detail.model_dump(mode="json") for detail in _RULE_DETAILS]
+    assert all(set(item) == {"location", "field", "code", "message"} for item in body["errors"])
+
+
+async def test_a_400_error_without_details_has_null_errors(client: httpx.AsyncClient) -> None:
+    response = await client.get("/rule-plain")
+
+    assert response.status_code == 400
+    assert response.json()["errors"] is None
+
+
+def test_details_on_an_error_that_is_not_400_or_422_are_refused() -> None:
+    with pytest.raises(ValueError, match="400 or 422"):
+        _ConflictError(errors=list(_RULE_DETAILS))
+
+
+def test_an_empty_details_sequence_is_the_same_as_none() -> None:
+    assert _RuleError(errors=[]).errors is None
+    assert _ConflictError(errors=[]).errors is None
+    assert _RuleError().errors is None
+
+
+def test_details_are_copied_into_a_tuple() -> None:
+    details = list(_RULE_DETAILS)
+    error = _RuleError(errors=details)
+    details.clear()
+
+    assert error.errors == _RULE_DETAILS

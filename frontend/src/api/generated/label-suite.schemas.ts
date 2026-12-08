@@ -245,13 +245,13 @@ export interface EmailChangeVerificationRequest {
 }
 
 /**
- * One field-level validation error of a ``422`` response.
+ * One item-level error of a ``422`` response or a ``400`` application-rule error.
  *
  * Attributes:
  *     location: ``body``, ``query``, ``path``, ``header`` or ``cookie``.
  *     field: Dot-joined camelCase field path; ``""`` for the whole location.
- *     code: The Pydantic error type, e.g. ``missing``.
- *     message: The Pydantic message (English, not localised).
+ *     code: The Pydantic error type, e.g. ``missing``, or the endpoint's rule code.
+ *     message: The Pydantic or rule message (English, not localised).
  */
 export interface ErrorDetail {
   code: string;
@@ -263,8 +263,8 @@ export interface ErrorDetail {
 /**
  * The error envelope shared by every ``4xx`` and ``5xx`` response.
  *
- * ``data`` is always ``None``; ``errors`` is a non-empty list only for ``422``
- * and ``None`` otherwise.
+ * ``data`` is always ``None``; ``errors`` is a non-empty list for ``422`` and
+ * for a ``400`` application-rule error that names its items, ``None`` otherwise.
  */
 export interface ErrorResponse {
   code: string;

@@ -42,7 +42,7 @@ from app.modules.account.repository.sessions import (
     AccountSessionRepository,
     RefreshTokenRepository,
 )
-from app.modules.account.repository.users import Credentials, UserRepository
+from app.modules.account.repository.users import Credentials, UserNameRow, UserRepository
 
 __all__ = [
     "ACCOUNT_CHANGE_ACTIONS",
@@ -66,5 +66,6 @@ __all__ = [
     "RegistrationRequestRepository",
     "UserDeletionRequestRepository",
     "UserFilters",
+    "UserNameRow",
     "UserRepository",
 ]

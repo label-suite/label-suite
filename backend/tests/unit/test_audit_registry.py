@@ -6,13 +6,14 @@ fails at import time; every test here builds its own ``AuditRegistry`` and never
 ``AUDIT_REGISTRY`` beyond reading it.
 """
 
+import json
 import uuid
 from typing import Any
 
 import pytest
 from sqlalchemy.orm import Session
 
-from app.core.audit import AuditActor, AuditEntry, AuditEvent, AuditRecorder
+from app.core.audit import MAX_PAYLOAD_BYTES, AuditActor, AuditEntry, AuditEvent, AuditRecorder
 from app.core.audit_registry import (
     AUDIT_ACTIONS,
     AUDIT_REGISTRY,
@@ -73,8 +74,23 @@ USER_ACTIONS: dict[str, tuple[str, dict[str, tuple[bool, int, frozenset[str] | N
 the two Google link actions of the account's own settings and sign-in."""
 
 
-def test_the_shipped_registry_holds_exactly_the_nine_user_actions() -> None:
-    assert [spec.action for spec in AUDIT_ACTIONS] == list(USER_ACTIONS)
+def test_the_shipped_registry_holds_the_nine_user_actions_and_the_matrix_update() -> None:
+    assert [spec.action for spec in AUDIT_ACTIONS] == [*USER_ACTIONS, "role_permission.updated"]
+
+
+def test_the_matrix_update_registers_its_kind_target_and_fields() -> None:
+    spec = AUDIT_REGISTRY.get("role_permission.updated")
+
+    assert spec is not None
+    assert (spec.target_type, spec.kind, spec.task_scope) == (
+        "role_permission_matrix",
+        "change",
+        "forbidden",
+    )
+    assert {
+        field.name: (field.pii, field.max_length, field.allowed_values) for field in spec.fields
+    } == {"version": (False, 256, None), "cells": (False, 64, None)}
+    assert AUDIT_REGISTRY.pii_fields("role_permission.updated") == ()
 
 
 @pytest.mark.parametrize("action", USER_ACTIONS)
@@ -296,3 +312,30 @@ def test_a_resent_setup_mail_is_an_event_with_only_the_delivery() -> None:
     )
 
     assert _recorded(entry).payload_summary == {"changes": {}, "details": {"delivery": "sent"}}
+
+
+def test_a_matrix_update_of_fifty_cells_fits_and_keeps_cells_in_details() -> None:
+    cells: list[Any] = [
+        {
+            "role": "annotator",
+            "key": f"dataset.ingestion.create_{i:02d}",
+            "before": False,
+            "after": True,
+        }
+        for i in range(50)
+    ]
+    entry = AuditEntry(
+        action="role_permission.updated",
+        target_type="role_permission_matrix",
+        target_id="1",
+        actor=AuditActor.user(uuid.uuid4(), "super_admin"),
+        before={"version": 3},
+        after={"version": 4},
+        details={"cells": cells},
+    )
+
+    summary = _recorded(entry).payload_summary
+
+    assert len(json.dumps(summary, sort_keys=True).encode()) <= MAX_PAYLOAD_BYTES
+    assert summary["changes"] == {"version": {"from": 3, "to": 4}}
+    assert summary["details"] == {"cells": cells}

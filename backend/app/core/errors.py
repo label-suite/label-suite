@@ -37,6 +37,9 @@ __all__ = [
 
 logger = logging.getLogger(__name__)
 
+_DETAIL_STATUSES = frozenset({400, 422})
+"""Statuses whose error envelope may list item-level ``errors`` (api-agent-rules A7)."""
+
 
 class AppError(Exception):
     """Base class of every error that maps to an error envelope.
@@ -57,6 +60,9 @@ class AppError(Exception):
             ``None``. A router sets it on an error it caught and re-raises when the
             error response needs an HTTP-level change the service cannot know
             about, such as clearing the login cookies through ``SessionCookies``.
+        errors: Item-level details copied into the envelope ``errors``, or ``None``.
+            Only a ``400`` (application rule) or ``422`` (schema) error may carry
+            them (api-agent-rules A7).
     """
 
     status_code: int = 500
@@ -64,7 +70,11 @@ class AppError(Exception):
     message_key: str = "common.internal_error"
 
     def __init__(
-        self, params: Mapping[str, str] | None = None, *, already_logged: bool = False
+        self,
+        params: Mapping[str, str] | None = None,
+        *,
+        already_logged: bool = False,
+        errors: Sequence[ErrorDetail] | None = None,
     ) -> None:
         """Create the error.
 
@@ -72,11 +82,26 @@ class AppError(Exception):
             params: Optional named values for the message template. They end up
                 in a response, so never pass internal identifiers or secrets.
             already_logged: Pass ``True`` only after logging the failure yourself.
+            errors: Item-level details for the envelope ``errors``, in the order the
+                endpoint promises. They reach the client unchanged, so a detail never
+                carries a submitted value, an internal identifier or a secret. An empty
+                sequence is the same as ``None``.
+
+        Raises:
+            ValueError: ``errors`` is non-empty and ``status_code`` is neither ``400``
+                nor ``422``; that is a programming error, not a client error.
         """
         super().__init__(self.code)
+        details = tuple(errors or ())
+        if details and self.status_code not in _DETAIL_STATUSES:
+            raise ValueError(
+                f"{type(self).__name__} is {self.status_code}; only 400 or 422 errors "
+                "may carry errors"
+            )
         self.params: dict[str, str] = dict(params or {})
         self.already_logged = already_logged
         self.response_hook: Callable[[Response], None] | None = None
+        self.errors: tuple[ErrorDetail, ...] | None = details or None
 
 
 class NotFoundError(AppError):
@@ -158,7 +183,8 @@ async def handle_app_error(request: Request, exc: Exception) -> JSONResponse:
     """Turn an ``AppError`` into its error envelope.
 
     When ``exc.already_logged`` is true the request is marked as already logged
-    (``mark_error_logged``), so the access log writes nothing for it. When
+    (``mark_error_logged``), so the access log writes nothing for it.
+    ``exc.errors`` becomes the envelope ``errors`` unchanged, in order. When
     ``exc.response_hook`` is set it is applied to the response last.
     """
     assert isinstance(exc, AppError)  # noqa: S101 - registered for AppError only
@@ -171,6 +197,7 @@ async def handle_app_error(request: Request, exc: Exception) -> JSONResponse:
         catalog=request.app.state.message_catalog,
         state=_state(request),
         params=exc.params,
+        errors=list(exc.errors) if exc.errors is not None else None,
     )
     if exc.response_hook is not None:
         exc.response_hook(response)

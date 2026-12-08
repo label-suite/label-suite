@@ -1,7 +1,9 @@
 """Reads, adds and conditionally updates ``users`` rows (backend-agent-rules B1, B5)."""
 
 import uuid
+from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,6 +13,7 @@ from app.modules.account.repository.results import rowcount
 
 __all__ = [
     "Credentials",
+    "UserNameRow",
     "UserRepository",
 ]
 
@@ -48,6 +51,16 @@ class Credentials:
         )
 
 
+@dataclass(frozen=True)
+class UserNameRow:
+    """The four columns that name an account: what ``names_of`` reads, nothing more."""
+
+    id: uuid.UUID
+    name: str
+    anonymized_at: datetime | None
+    anonymized_code: str | None
+
+
 class UserRepository:
     """Reads and adds ``users`` rows.
 
@@ -76,6 +89,19 @@ class UserRepository:
         """Return the Seeder admin, or ``None`` when there is none yet."""
         result = await self._session.execute(select(User).where(User.is_seeder.is_(True)))
         return result.scalar_one_or_none()
+
+    async def names_of(self, user_ids: Collection[uuid.UUID]) -> list[UserNameRow]:
+        """Return the naming columns of the accounts in ``user_ids`` that exist.
+
+        Reads ``id``, ``name``, ``anonymized_at`` and ``anonymized_code`` only, in one
+        query; an identifier with no account is absent from the result.
+        """
+        result = await self._session.execute(
+            select(User.id, User.name, User.anonymized_at, User.anonymized_code).where(
+                User.id.in_(sorted(user_ids))
+            )
+        )
+        return [UserNameRow(*row) for row in result]
 
     async def count(self) -> int:
         """Return how many accounts exist."""
