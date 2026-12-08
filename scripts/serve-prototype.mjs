@@ -12,7 +12,7 @@
 // Binds to 127.0.0.1 only; the prototype is a local design reference.
 
 import { createServer } from "node:http";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -44,9 +44,10 @@ function within(base, relative) {
   return target;
 }
 
-// Map a request URL to a file under root, or under the directory of the first
-// mount whose prefix it starts with; null when it escapes that directory.
-export function resolveRequestPath(root, url, mounts = []) {
+// The served directory a request URL falls in (root, or the first mount whose
+// prefix it starts with) and the lexical target below it; null when the URL is
+// malformed or the target escapes that directory.
+function locate(root, url, mounts) {
   let pathname;
   try {
     pathname = decodeURIComponent(new URL(url, "http://localhost").pathname);
@@ -54,8 +55,35 @@ export function resolveRequestPath(root, url, mounts = []) {
     return null;
   }
   const mount = mounts.find(({ prefix }) => pathname.startsWith(prefix));
-  if (mount) return within(mount.dir, pathname.slice(mount.prefix.length));
-  return within(root, pathname);
+  const base = mount ? mount.dir : root;
+  const target = within(base, mount ? pathname.slice(mount.prefix.length) : pathname);
+  return target ? { base, target } : null;
+}
+
+// Map a request URL to a file under root, or under the directory of the first
+// mount whose prefix it starts with; null when it escapes that directory.
+export function resolveRequestPath(root, url, mounts = []) {
+  return locate(root, url, mounts)?.target ?? null;
+}
+
+// True when the real path `target` is `base` itself or below it.
+function inside(base, target) {
+  return target === base || target.startsWith(base + sep);
+}
+
+// Follows symlinks and returns the file to read: "missing" when it does not
+// exist, "escape" when its real path leaves the real served directory.
+async function servedFile(base, target) {
+  let realBase, real;
+  try {
+    realBase = await realpath(base);
+    real = await realpath(target);
+  } catch {
+    return "missing";
+  }
+  if (!inside(realBase, real)) return "escape";
+  if (!(await stat(real)).isDirectory()) return real;
+  return servedFile(realBase, join(real, "index.html"));
 }
 
 export function resolvePort(env = process.env) {
@@ -63,14 +91,25 @@ export function resolvePort(env = process.env) {
   return Number.isInteger(parsed) && parsed > 0 && parsed <= 65535 ? parsed : DEFAULT_PORT;
 }
 
-async function handle(req, res) {
-  let file = resolveRequestPath(ROOT, req.url ?? "/", MOUNTS);
-  if (!file) {
+// Request handler serving root and mounts; the server below uses ROOT and MOUNTS.
+export function createHandler(root, mounts = []) {
+  return (req, res) => handle(root, mounts, req, res);
+}
+
+async function handle(root, mounts, req, res) {
+  const located = locate(root, req.url ?? "/", mounts);
+  if (!located) {
     res.writeHead(400).end("bad path");
     return;
   }
   try {
-    if ((await stat(file)).isDirectory()) file = join(file, "index.html");
+    // The lexical check above cannot see symlinks; the real paths must agree too.
+    const file = await servedFile(located.base, located.target);
+    if (file === "escape") {
+      res.writeHead(400).end("bad path");
+      return;
+    }
+    if (file === "missing") throw new Error("not found");
     const body = await readFile(file);
     res.writeHead(200, {
       "content-type": MIME[extname(file).toLowerCase()] ?? "application/octet-stream",
@@ -84,7 +123,7 @@ async function handle(req, res) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = resolvePort();
-  createServer(handle).listen(port, "127.0.0.1", () => {
+  createServer(createHandler(ROOT, MOUNTS)).listen(port, "127.0.0.1", () => {
     console.log(`prototype: http://127.0.0.1:${port}/`);
   });
 }

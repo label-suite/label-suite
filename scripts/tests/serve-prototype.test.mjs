@@ -1,11 +1,22 @@
 // Regression tests for scripts/serve-prototype.mjs. Run: node --test scripts/tests/
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
+  createHandler,
   DEFAULT_PORT,
   MOUNTS,
   ROOT,
@@ -141,3 +152,67 @@ for (const name of ENTRY_FILES) {
     assert.doesNotMatch(css, /--[\w-]+\s*:/);
   });
 }
+
+// Symlinks: a link inside a served directory must not reach a file outside it.
+// The links live in a temporary directory, never in the repository.
+async function withServer(run) {
+  const base = mkdtempSync(join(tmpdir(), "serve-prototype-"));
+  const root = join(base, "prototype");
+  const tokens = join(base, "tokens");
+  mkdirSync(join(root, "assets"), { recursive: true });
+  mkdirSync(tokens);
+  writeFileSync(join(base, "outside.txt"), "secret");
+  writeFileSync(join(root, "assets", "a.css"), "a {}");
+  writeFileSync(join(tokens, "tokens.css"), ":root {}");
+  symlinkSync(join("..", "outside.txt"), join(tokens, "leak.css"));
+  symlinkSync("tokens.css", join(tokens, "alias.css"));
+  symlinkSync(join("..", "outside.txt"), join(root, "leak.html"));
+  symlinkSync(join("..", "..", "outside.txt"), join(root, "assets", "leak.css"));
+  symlinkSync(join("..", "tokens"), join(root, "linked-tokens"));
+  symlinkSync(join(base, "outside-dir-missing"), join(tokens, "dangling.css"));
+  const server = createServer(createHandler(root, [{ prefix: "/system/tokens/", dir: tokens }]));
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address();
+  const get = async (path) => {
+    const res = await fetch(`http://127.0.0.1:${port}${path}`);
+    return { status: res.status, body: await res.text() };
+  };
+  try {
+    await run(get);
+  } finally {
+    await new Promise((done) => server.close(done));
+    rmSync(base, { recursive: true, force: true });
+  }
+}
+
+test("a symlink in the mount that points outside it is refused with 400", async () => {
+  await withServer(async (get) => {
+    const res = await get("/system/tokens/leak.css");
+    assert.equal(res.status, 400);
+    assert.notEqual(res.body, "secret");
+  });
+});
+
+test("a symlink in the root that points outside it is refused with 400", async () => {
+  await withServer(async (get) => {
+    assert.equal((await get("/leak.html")).status, 400);
+    assert.equal((await get("/assets/leak.css")).status, 400);
+    assert.equal((await get("/linked-tokens/tokens.css")).status, 400);
+  });
+});
+
+test("a symlink to a file inside the same mount is served", async () => {
+  await withServer(async (get) => {
+    assert.deepEqual(await get("/system/tokens/alias.css"), { status: 200, body: ":root {}" });
+  });
+});
+
+test("regular files are served and missing or dangling ones are 404", async () => {
+  await withServer(async (get) => {
+    assert.deepEqual(await get("/system/tokens/tokens.css"), { status: 200, body: ":root {}" });
+    assert.deepEqual(await get("/assets/a.css"), { status: 200, body: "a {}" });
+    assert.equal((await get("/system/tokens/missing.css")).status, 404);
+    assert.equal((await get("/system/tokens/dangling.css")).status, 404);
+    assert.equal((await get("/system/tokens/..%2f..%2fprototype/index.html")).status, 400);
+  });
+});
