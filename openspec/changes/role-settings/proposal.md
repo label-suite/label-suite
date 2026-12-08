@@ -34,8 +34,8 @@
 ### Modified Capabilities
 
 - `user-management`：「使用者管理與角色設定兩個分頁」要求現在寫明 06-01-S02 由 #729 接手；本次改成點「角色設定」分頁後真的進入角色設定頁，並拿掉接手說明。來源：規格 06-01 §存取與分頁切換 第 2 條、06-01-S02
-- `app-shell-sidebar`：補上角色設定頁的目前位置（「系統管理」與次選單「角色設定」）與從次選單直達角色設定頁兩項行為。來源：規格 07-01 §系統管理的次選單 第 1、2 條、§目前位置 第 4、5 條、07-01-S12、S21
-- `api-envelope`：「請求驗證失敗回 422 與逐欄位錯誤」目前只定義 `VALIDATION_FAILED`；本次讓應用規則錯誤以模組專屬碼回 `400`，且 `400` 可逐格帶 `errors`（clarification P4、Q13）。來源：api-agent-rules A7；規格 06-02 §儲存成功與失敗的回饋 第 8 條
+- `app-shell-sidebar`：補上角色設定頁的目前位置（「系統管理」與次選單「角色設定」）與從次選單直達角色設定頁兩項行為；「系統管理頁的角色標示讀作系統管理員」由只限使用者管理頁擴及角色設定頁（ui-design §頁面與路由 `roleIndicator`）。來源：規格 07-01 §系統管理的次選單 第 1、2 條、§目前位置 第 4、5 條、§導覽項目與可見性、07-01-S08、S12、S21；06-02-S04
+- `api-envelope`：「錯誤回應使用同一個錯誤外層」目前規定只有 `422` 的 `errors` 非空；本次改成帶逐項明細的 `400` 應用規則錯誤也可非空，並新增「應用規則錯誤回 400 並可逐項帶錯誤明細」（模組專屬碼、`message` 不回顯送出的值）（clarification P4、Q13）。來源：api-agent-rules A7、A8；規格 06-02 §儲存成功與失敗的回饋 第 8 條
 - `backend-code-boundaries`：「業務模組之間不得互相 import」「檢查豁免必須帶理由與來源」兩條要求寫著「今天沒有任何放行」；本次新增第一條放行 `admin` 的操作紀錄 → `account` 的公開函式。放行的粒度寫到實際 import 的子模組、回傳型別放 `account` 的 service 層公開介面（clarification Q11、Q12）。來源：ADR-003 D12、§待決 第 1、2 列；backend-agent-rules B12
 - `component-gallery`：展示頁的內容分頁區塊補上按鈕型樣本。來源：ui-design §元件樹（`content-tabs.tsx` 加按鈕型）；frontend-agent-rules F5
 
