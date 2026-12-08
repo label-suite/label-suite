@@ -63,7 +63,7 @@ model: opus
 - [ ] 元件放對層，與 `ui-design.md` 一致；下層沒有反向 import 上層、沒有循環依賴
 - [ ] **新增的元件沒有重做對照表裡已實作的元件**（`design/system/components/<元件>.md` 的「程式實作」），**共用元件放在 `components/`**（定義見 [frontend-agent-rules F5](../../docs/development/rules/frontend-agent-rules.mdx#f5-重用與不過度抽象)）；新增或搬移的元件已更新「程式實作」
 - [ ] 每個資料區塊處理 loading／error／empty／**無權限**；遮蔽欄位的顯示符合 `ui-design.md`，**不是空白或「無資料」**
-- [ ] 只用 `tokens.css` 的語意 token，**沒有寫死色碼、inline color 或原色 class**
+- [ ] 只用 `design/system/tokens/tokens.css` 的語意 token，**沒有寫死色碼、inline color 或原色 class**
 - [ ] 元件庫只用 shadcn/ui（元件在 `components/ui/`）、型別與 client 只來自 Orval 產物（`frontend/src/api/generated/`，未手改）；沒有其他元件庫或生成工具
 - [ ] 圖示是 Lucide；`data-testid` 沿用 prototype 的原字串
 - [ ] a11y：互動元素可鍵盤操作、有 label 或可存取名稱

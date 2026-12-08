@@ -9,7 +9,7 @@ model: sonnet
   Localized for Label Suite from the skill-template bundled with
   notecraftapp (slide-generator, see .claude/skills/content-present/VERSION).
   Label Suite changes: the design system is the label-suite-design skill
-  (source: design/prototype/assets/tokens.css); a deck's file name stays flat
+  (source: design/system/tokens/tokens.css); a deck's file name stays flat
   while its slug keeps the note's folders under docs/; layer-1 verification is
   pnpm docs:serve's rebuild or pnpm exec notecraftapp build docs --rebuild — never both at
   once (issue #172); there is no atoms.deck.tsx to copy from, so atom fields
@@ -36,7 +36,7 @@ model: sonnet
 
 1. **載入規範**（本對話尚未讀過才讀）：
    - `.claude/skills/content-present/SKILL.md` —— 契約、6 種版型、原子層、密度、圖表選型、版面自檢
-   - **`label-suite-design` Skill 的 SKILL.md**（`.claude/skills/label-suite-design/SKILL.md`）—— 本專案的設計系統，來源是 `design/prototype/assets/tokens.css`。`custom` 頁要寫版面，必須先知道間距節奏、圓角、陰影與色票語意。注意 deck 的顏色一律從 `dkt(dark)` 取，這份 Skill 是用來判斷語意與節奏，不是拿 hex 來硬編
+   - **`label-suite-design` Skill 的 SKILL.md**（`.claude/skills/label-suite-design/SKILL.md`）—— 本專案的設計系統，來源是 `design/system/tokens/tokens.css`。`custom` 頁要寫版面，必須先知道間距節奏、圓角、陰影與色票語意。注意 deck 的顏色一律從 `dkt(dark)` 取，這份 Skill 是用來判斷語意與節奏，不是拿 hex 來硬編
    - **few-shot 範例**：用 Glob 找 `.notecraft/components/*.deck.tsx`，挑**含有 `layout: "custom"` 的那份**讀（只有固定版型的舊 deck 不能照抄頁面組成）。**本專案目前一份都沒有**，那就跳過這步，欄位改查 `.claude/skills/content-present/references/atoms.md`
 2. **確認可用 viz**：規劃書的 `full-visual` 頁會指定既有元件 id；用 Glob / Read 確認 `.notecraft/components/<id>.tsx` 確實存在，才 import。**不存在就不要 import**（會 build fail）——回頭在回報中標出，改用占位（不給 `viz`，只填 `vizLabel` / `vizHint`）。
 3. **建立 deck 檔**（一份 deck 一個檔，不拆目錄）：

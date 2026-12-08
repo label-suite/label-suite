@@ -40,7 +40,7 @@ description: 把某個版本的 design/prototype/ 連同它的規格與導覽文
 | `design/prototype/`（釘住版本） | **畫面的唯一現況證據**。HTML、它載入的 `.js`／`.css`／`partial`、`assets/` |
 | `docs/prototype/navigation.mdx` | 兩件事：每一頁的 Incoming／Outgoing／Inline 轉場表（「入口」與覆蓋核對的主要來源），以及 **§網址參數**——這個 prototype 認得的參數契約，`design-handoff` 展開視圖就是依它（[#248](https://github.com/label-suite/label-suite/issues/248) 寫進去的） |
 | `docs/specs/`（釘住版本） | 每個視圖連回哪一條規格。只用來**連結**，不用來推測畫面 |
-| `design/prototype/assets/tokens.css` | 色值的唯一來源；本 skill 只記路徑，不抄值（值見 `label-suite-design`） |
+| `design/system/tokens/tokens.css` | 色值的唯一來源；本 skill 只記路徑，不抄值（值見 `label-suite-design`） |
 | 原始 repo 的 `design/system/` | **參照，不是依據。** 可以拿來比對「舊版盤到哪些畫面」，但本交付包只記本 repo 這個版本實際存在的東西 |
 
 ---

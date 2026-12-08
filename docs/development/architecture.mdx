@@ -375,7 +375,7 @@ Redis 7 同時當 broker、result backend 與應用快取，用 DB 編號隔開�
 | 元件庫 | shadcn/ui 當原語，元件以原始碼形式放進 `components/ui/`；不用 Storybook，改用元件展示頁 |
 | 元件展示頁 | 一頁只在開發時開的頁面，列出 `components/ui/` 與標記 widget 的各個 variant，並配一支完整性測試；理由見 [ADR-005 的 D3](adr/005-frontend-architecture.mdx#d3-元件庫用-shadcnui) |
 | 圖示 | **只用** Lucide（`lucide-react`）。不得加入其他圖示庫，不得用 emoji 或自己畫的 SVG 當圖示 |
-| design token | 只用語意 token；`frontend/src/styles/` 寫一層對照，把 shadcn 的語意變數指向 `design/prototype/assets/tokens.css`，**語意色仍只來自 `tokens.css`**；資料色（`--data-*`，角色色、圖表色）另外來自 `design/prototype/assets/data-palette.css`，不進對照層，`components/ui/` 的原語不讀。為了加 variant 可以改原語，但原語只用語意變數；shadcn 沒有的語意（`--cta`、`--success` 這類）在對照層新增 |
+| design token | 只用語意 token；`frontend/src/styles/` 寫一層對照，把 shadcn 的語意變數指向 `design/system/tokens/tokens.css`，**語意色仍只來自 `tokens.css`**；資料色（`--data-*`，角色色、圖表色）另外來自 `design/system/tokens/data-palette.css`，不進對照層，`components/ui/` 的原語不讀。為了加 variant 可以改原語，但原語只用語意變數；shadcn 沒有的語意（`--cta`、`--success` 這類）在對照層新增 |
 | 畫面狀態 | 每個資料區塊都要寫出 loading、error、empty、無權限（403）四種狀態與被遮蔽欄位的呈現，由 OpenSpec 的 `ui-design` 負責 |
 | onboarding | 做空狀態與情境提示；不做導覽與角色導向漸進揭露 |
 

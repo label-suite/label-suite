@@ -104,7 +104,7 @@ tags: [adr, frontend, react, shadcn, design-token]
 | :--- | :--- |
 | 來源記錄：要可及性好、可用鍵盤操作的元件（對話框、表格、表單、分頁） | 底層要有成熟的可及性原語 |
 | 來源記錄：要設定驅動的標註元件，有許多視覺變體 | 元件要能直接改，不能只靠主題設定 |
-| 來源記錄：視覺基準是 `design/prototype/assets/tokens.css` | 元件庫的樣式要能接上它，見 [D4](#d4-design-token-寫一層對照) |
+| 來源記錄：視覺基準是 `design/system/tokens/tokens.css` | 元件庫的樣式要能接上它，見 [D4](#d4-design-token-寫一層對照) |
 | 來源記錄：已有 i18next 管語系 | 元件庫不能再帶一套 locale 設定 |
 
 ### 考慮過的選項
@@ -161,7 +161,7 @@ tags: [adr, frontend, react, shadcn, design-token]
 
 ### 決定
 
-`frontend/src/styles/` 定義 shadcn 的語意變數，指向 `tokens.css` 的值（例如 `--background: var(--color-surface)`），shadcn 的 dark variant 設成吃 `html[data-theme="dark"]`，原語只用語意變數、不讀 `tokens.css` 的變數名，語意色只來自 `tokens.css`；資料色（`--data-*`，角色色、圖表色）另外來自 `design/prototype/assets/data-palette.css`，不進對照層，`components/ui/` 的原語不讀；設計交接的 Design System Artifact 也只從它產生，單向，見 [設計交接的 §單向規則](../workflow/design-handoff.mdx#單向規則)。規則本體見 [frontend-agent-rules.mdx 的 F6](../rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射)。
+`frontend/src/styles/` 定義 shadcn 的語意變數，指向 `tokens.css` 的值（例如 `--background: var(--color-surface)`），shadcn 的 dark variant 設成吃 `html[data-theme="dark"]`，原語只用語意變數、不讀 `tokens.css` 的變數名，語意色只來自 `tokens.css`；資料色（`--data-*`，角色色、圖表色）另外來自 `design/system/tokens/data-palette.css`，不進對照層，`components/ui/` 的原語不讀；設計交接的 Design System Artifact 也只從它產生，單向，見 [設計交接的 §單向規則](../workflow/design-handoff.mdx#單向規則)。規則本體見 [frontend-agent-rules.mdx 的 F6](../rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射)。
 
 ### 後果
 

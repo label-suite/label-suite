@@ -21,7 +21,7 @@
 | :--- | :--- | :--- |
 | 任務狀態 | `.badge-draft`、`.badge-dry-run-status`、`.badge-iaa`、`.badge-in-progress`、`.badge-completed`、`.badge-error` | `components-showcase.html:357`–`:362`。前兩個用中性 token `--color-ink-muted`／`--color-slate-50`／`--color-border`（#420 Q1），後四個用 `--color-warning/info/success/error` 系列 |
 | 角色 | `.badge-role`（`--radius-full` 藥丸、primary 色系） | `components-showcase.html:365` |
-| 任務型別 | `.badge-task-type-single`／`-sequence`／`-relation`／`-pairs`／`-scoring`／`-default` | `pages/shared/task-type-badge.css:9`–`:14`。前五個的配色取自 `assets/data-palette.css` 的 `--data-task-type-*`（淺深兩組都在那裡），`-default` 用中性 token（#420 Q1、Q4） |
+| 任務型別 | `.badge-task-type-single`／`-sequence`／`-relation`／`-pairs`／`-scoring`／`-default` | `pages/shared/task-type-badge.css:9`–`:14`。前五個的配色取自 `design/system/tokens/data-palette.css` 的 `--data-task-type-*`（淺深兩組都在那裡），`-default` 用中性 token（#420 Q1、Q4） |
 
 ## 適用狀態
 
@@ -31,7 +31,7 @@
 | hover／focus／disabled／載入中 | **未觀察到**。Badge 不是互動元素 | 正典區塊與 `task-type-badge.css` 都沒有互動偽類 |
 | 錯誤 | 有，`.badge-error` 是一個語意變體而非元件狀態 | `components-showcase.html:362` |
 | 空 | 未觀察到。沒有「沒有狀態」的樣式 | — |
-| 深色模式 | 全部跟著 token 翻轉：任務型別由 `data-palette.css` 的深色組負責，其餘由 `tokens.css` 的深色覆寫負責；徽章自己不寫深色規則 | `assets/data-palette.css`、`assets/tokens.css` |
+| 深色模式 | 全部跟著 token 翻轉：任務型別由 `data-palette.css` 的深色組負責，其餘由 `tokens.css` 的深色覆寫負責；徽章自己不寫深色規則 | `design/system/tokens/data-palette.css`、`design/system/tokens/tokens.css` |
 
 ## token
 

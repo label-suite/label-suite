@@ -248,7 +248,7 @@ React 19、`pages/` 加 `features/`、shadcn/ui 放 `components/ui/`、前端型
 | `operations.apply`／`archive` | `npm run lint`、`npm run check`、`eslint-plugin-jsdoc` | 本專案目前只有 `pnpm check:specs`、`pnpm test:scripts` |
 | `templates/system-design.md` | `ExampleController` → `ExampleService` → `ExampleEntity` 的分層、`ApiResponseDto` 回應包裝 | FastAPI 的 Router → Service → Repository／Model；回應包裝已定案為包一層 envelope |
 | `templates/api-contract.md` | response 寫「`data` 內容」，預設有統一包裝 | 同上 |
-| `templates/ui-design.md` | shadcn 元件與語意 token | `design/prototype/assets/tokens.css` 與 `label-suite-design` skill |
+| `templates/ui-design.md` | shadcn 元件與語意 token | `design/system/tokens/tokens.css` 與 `label-suite-design` skill |
 | `sd` agent | NestJS 分層、TypeORM、`ApiResponseDto`、`@nestjs/swagger`、必讀 `api/src/modules/`、`api/src/core/auth/`、`api/openapi.json` | 整份改寫成 FastAPI |
 | `ui-ux` agent | React 19 加 Vite、Orval 的 TanStack Query hooks、shadcn、`lucide-react`、必讀 `web/src/app/`、`web/src/components/ui/`、`web/src/styles/themes/` | 整份改寫；前端框架與元件庫已定案（React 19、shadcn/ui 放 `components/ui/`） |
 | `acceptance-verifier` agent | `docker compose up -d`、`npm run migration:run`、`POST /dev/auth/token`、Playwright 寫在 `web/e2e/`、`npm run contract:sync`、`npm run check` | 驗收骨架照留，指令全部換，並加人工驗收步驟 |
@@ -270,7 +270,7 @@ React 19、`pages/` 加 `features/`、shadcn/ui 放 `components/ui/`、前端型
 | 規則來源 | `.claude/rules/` 加 `CLAUDE.md` | `AGENTS.md` 單一來源 | agent 的引用要改寫 |
 | agent | 18 個 | 0 個（`.claude/agents/` 不存在） | 要新建 12 個 |
 | 需求文件 | `docs/specs/` 加 `00-prd.mdx`，`prd-writing`／`spec-writing` 產生 | 完全相同（已引入並在地化） | `sa`、`planner` 的假設可直接沿用 |
-| design token | shadcn 語意 token | `design/prototype/assets/tokens.css` 加 `label-suite-design` skill | `ui-design` 的 token 段落換來源 |
+| design token | shadcn 語意 token | `design/system/tokens/tokens.css` 加 `label-suite-design` skill | `ui-design` 的 token 段落換來源 |
 
 最後兩列是導入成本能壓低的原因。本專案的 `docs/specs/` 章節（目標、使用角色、業務流程、規格、卡控機制、邊界情況、驗收標準、待釐清、已確認決議）
 和 scaffold 同源，`scripts/check-specs.mjs` 還在機器檢查這些章節存在。
@@ -319,7 +319,7 @@ TypeORM 的 migration 慣例、`ApiResponseDto` 這個字面名稱、meta repo �
 | 3 | `templates/clarification.md` | 搬入，檢查結論表改十列 |
 | 4 | `templates/system-design.md` | 搬入並改寫成 FastAPI 分層與 Alembic |
 | 5 | `templates/api-contract.md` | 搬入，response 段落依回應包裝調整 |
-| 6 | `templates/ui-design.md` | 搬入，元件與 token 段落改成引用 `label-suite-design` 與 `design/prototype/assets/tokens.css` |
+| 6 | `templates/ui-design.md` | 搬入，元件與 token 段落改成引用 `label-suite-design` 與 `design/system/tokens/tokens.css` |
 | 7 | `templates/{proposal,spec,design,tasks}.md` | fork 帶出來的四份，不改 |
 | 8 | `openspec/config.yaml` | `schema:` 換成 `label-suite-sdd`；`context` 寫派工順序與兩個停點；`rules.*` 九組；`operations.apply` 加驗收與人工驗收輸出；`operations.archive` 拿掉驗收 |
 

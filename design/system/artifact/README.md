@@ -1,6 +1,6 @@
 # Design System Artifact 的來源檔
 
-`project/` 底下是 claude.ai Design System Artifact 的檔案樹，全部從本 repo 產生：token 來自 `design/prototype/assets/tokens.css`，元件樣式抄自 `design/prototype/pages/shared/*.css` 與 `components-showcase.html` 的正典區塊，品牌手冊與元件說明濃縮自 `design/system/` 的 brand.md、MASTER.md、ux-conventions.md 與 `components/*.md`。
+`project/` 底下是 claude.ai Design System Artifact 的檔案樹，全部從本 repo 產生：token 來自 `design/system/tokens/tokens.css`（字級樣式的元素規則來自 prototype 入口檔 `design/prototype/assets/tokens.css`），元件樣式抄自 `design/prototype/pages/shared/*.css` 與 `components-showcase.html` 的正典區塊，品牌手冊與元件說明濃縮自 `design/system/` 的 brand.md、MASTER.md、ux-conventions.md 與 `components/*.md`。
 
 這裡是唯一的來源，單向發布到 <https://claude.ai/artifact/VcrLimidXWTnazY16XTxjj>。不要在 Artifact 頁面上改內容再抄回來；要改就改 repo，再重新發布。`project/design-system.json`、`tokens.css`、`manifest.json` 與 `api/` 由發布端產生，不放在這裡。
 

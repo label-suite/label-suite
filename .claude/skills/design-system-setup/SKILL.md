@@ -30,7 +30,7 @@ description: 依 design-handoff 的交付包，分批把現行 prototype 重建�
 2. **只讀不改上游。** 不動 `design/prototype/`、`docs/specs/`、交付包
 3. **依據只有四種**（寫進規格的每一條都要指得出其中之一）：
    - prototype 的實際程式碼（檔名加行號）
-   - `design/prototype/assets/tokens.css` 的 token
+   - `design/system/tokens/tokens.css` 的 token
    - `docs/specs/` 的條文（連到章節錨點）
    - 維護者明確拍板且已記下日期
 

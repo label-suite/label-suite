@@ -8,7 +8,7 @@
 | 想知道 | 看哪裡 |
 | :--- | :--- |
 | 品牌層的規則：鐵律、語氣、視覺語彙、圖示、logo 與 CIS | **本檔** |
-| token 的實際值（色、字、距、圓角、陰影） | `design/prototype/assets/tokens.css`，或 [`label-suite-design`](../../.claude/skills/label-suite-design/SKILL.md) skill |
+| token 的實際值（色、字、距、圓角、陰影） | `design/system/tokens/tokens.css`（資料色 `design/system/tokens/data-palette.css`），或 [`label-suite-design`](../../.claude/skills/label-suite-design/SKILL.md) skill |
 | 元件長什麼樣、有哪些狀態 | [`components/`](components/)，索引見 [`MASTER.md`](MASTER.md) |
 | 跨元件的互動約定（UXC-NN） | [`ux-conventions.md`](ux-conventions.md) |
 | 原型與規格對不上之處 | [`design-gaps.md`](design-gaps.md)，下文以 G-NN 引用 |
@@ -171,7 +171,7 @@ token 名與值以 `tokens.css` 為準；本節只寫**怎麼用**。
 | 通知徽章 | `--color-badge-notify`、`--color-on-badge-notify` | 側欄通知數字的底與上面的字，白字 6.47:1；兩個都深淺主題同值（#420 Q5；字色 token 是 #437 補的） | `design/system/tokens/tokens.css:77`–`:78`、`:240` |
 | 開關圓鈕 | `--color-toggle-thumb` | Toggle Switch 關閉時的圓鈕（淺色白、深色 slate-200）；開啟時圓鈕在主色軌道上，改用 `--color-on-cta`（#437） | `design/system/tokens/tokens.css:83`、`:243` |
 | 程式碼區 | `--color-code-bg`、`--color-code-fg` | 程式碼編輯區的底與字（#420） | `design/system/tokens/tokens.css:86`–`:87`、`:246`–`:247` |
-| 資料色 | `--data-entity-*`、`--data-task-type-*` 等，在 `assets/data-palette.css` | 實體類型、任務類型、角色卡這類**指派給資料**的顏色，不是語意色；不放進 `tokens.css`，有淺色與深色兩套（#420 Q4） | `assets/data-palette.css`；`task-config.data.js` 的 `ENTITY_COLORS` 與 `--data-entity-*` 同值 |
+| 資料色 | `--data-entity-*`、`--data-task-type-*` 等，在 `design/system/tokens/data-palette.css` | 實體類型、任務類型、角色卡這類**指派給資料**的顏色，不是語意色；不放進 `tokens.css`，有淺色與深色兩套（#420 Q4） | `design/system/tokens/data-palette.css`；`task-config.data.js` 的 `ENTITY_COLORS` 與 `--data-entity-*` 同值 |
 
 `--color-text-soft` 已棄用、暫時保留：淺色與 `--color-ink-muted` 同值，深色（`#A1A1AA`）與 `--color-ink-muted`（`#9CA3AF`）不同，待維護者裁定；新元件用 `--color-ink-muted`（`design/system/tokens/tokens.css:29`、skill）。
 

@@ -1,11 +1,11 @@
 ---
 name: label-suite-design
-description: Label Suite 的設計 token（色票、字體、字級、間距、圓角、陰影），來源是 design/prototype/assets/tokens.css。為 NoteCraft 筆記生成視覺化元件、PRD 與規格書的 tsx 骨架、或任何需要對齊 Label Suite 視覺語彙的圖表時，先讀這份；content-visualize、prd-writing、spec-writing 的視覺樣式都以它為準。
+description: Label Suite 的設計 token（色票、字體、字級、間距、圓角、陰影），來源是 design/system/tokens/tokens.css。為 NoteCraft 筆記生成視覺化元件、PRD 與規格書的 tsx 骨架、或任何需要對齊 Label Suite 視覺語彙的圖表時，先讀這份；content-visualize、prd-writing、spec-writing 的視覺樣式都以它為準。
 ---
 
 # Label Suite Design Tokens
 
-唯一來源是 [`design/prototype/assets/tokens.css`](../../../design/prototype/assets/tokens.css)。本檔只整理「生成筆記元件時要用哪個值」；兩邊不一致時以 `tokens.css` 為準，並回頭更新本檔。
+唯一來源是 [`design/system/tokens/tokens.css`](../../../design/system/tokens/tokens.css)。本檔只整理「生成筆記元件時要用哪個值」；兩邊不一致時以 `tokens.css` 為準，並回頭更新本檔。
 
 **本檔只管 token 的值。** 一個畫面用哪些元件、每個元件有哪些狀態、跨元件的共同約定，在 `design/system/`（`MASTER.md`、`components/`、`pages/`、`ux-conventions.md`）；品牌的稱謂、用語、圖示與斷點在 `design/system/brand.md`。
 

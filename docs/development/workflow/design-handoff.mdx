@@ -19,7 +19,7 @@ prototype 是畫面現況，經 `design-handoff`、`design-system-setup` 整理�
 | 1. 原型 | 人工（改畫面先過 `AGENTS.md` 的 Ready gate） | 規格與設計決定 | `design/prototype/` |
 | 2. 交付包 | [`design-handoff`](../../../.claude/skills/design-handoff/SKILL.md) | 釘住版本的 prototype、規格與導覽文件 | `design/system/handoff/`：`manifest.json`、`coverage.md`、`spec-index.md` |
 | 3. 元件規格 | [`design-system-setup`](../../../.claude/skills/design-system-setup/SKILL.md)，一次一批 | 交付包 | `design/system/` 的 `MASTER.md`、`components/`、`pages/`、`ux-conventions.md`、`design-gaps.md`，以及生成的 `screen-inventory.md` |
-| 4. Artifact | `scripts/build-design-artifact-tokens.mjs`，加上一次單向發布 | `tokens.css` 與 `design/system/` | `design/system/artifact/project/` 發布成 Design System Artifact |
+| 4. Artifact | `scripts/build-design-artifact-tokens.mjs`，加上一次單向發布 | token 正本 `design/system/tokens/tokens.css`（字級的元素規則取自 prototype 入口檔 `design/prototype/assets/tokens.css`）與 `design/system/` | `design/system/artifact/project/` 發布成 Design System Artifact |
 
 Artifact 是生成的呈現層，而且是私人的，沒有分享給你就開不了；它的檔案結構與 token 指令見 [`design/system/artifact/README.md`](../../../design/system/artifact/README.md)。
 
@@ -39,7 +39,7 @@ repo 是唯一來源，Artifact 上線後改的內容不算數。
 | 改了什麼 | 重跑 | 怎麼做 |
 | :--- | :--- | :--- |
 | 畫面或 `docs/specs/` 變了（例如修正 prototype 與品牌書的落差） | 步驟 2、3、4 | 重跑 `design-handoff`，它比對 `source` 的四個 sha，列出受影響的視圖並把所屬批次標成「應重驗」；`design-system-setup` 只處理應重驗批次；再同步受影響的 Artifact 元件資料夾並重新發布 |
-| 只有 `tokens.css` 變了 | 步驟 2（比對）、步驟 4 | `tokens.css` 在 prototype 的 tree 裡，所以 sha 會變，交付包只重新比對，只有它列為證據的視圖才算受影響；Artifact 先 `git fetch origin`，再跑 `node scripts/build-design-artifact-tokens.mjs`，用 `--check` 核對；新 token 沒有行內註解時，先在 `token-usage.json` 補用途說明；然後重新發布 |
+| 只有 token 正本（`design/system/tokens/` 的 `tokens.css`、`data-palette.css`）變了 | 步驟 2（比對）、步驟 4，都要手動觸發 | 正本不在 prototype 的 tree 裡，交付包釘的 prototype、規格與導覽文件的 sha 都不會變，`check-handoff-pin.mjs` 也不會警告，所以改 token 的 pull request 合併後要自己觸發重跑；步驟 2 的比對只確認交付包沒漂移，不會因 token 而列出受影響的視圖；Artifact 先 `git fetch origin`，再跑 `node scripts/build-design-artifact-tokens.mjs`，用 `--check` 核對；新 token 沒有行內註解時，先在 `token-usage.json` 補用途說明；然後重新發布 |
 | 只改品牌書、`MASTER.md`、`ux-conventions.md` 或元件規格 | 步驟 4 | 同步 `artifact/project/` 裡濃縮的 `README.md` 與元件說明，然後重新發布 |
 | 只想確認沒漂移 | 步驟 2 | 四個 sha 都沒變時重新產生，除 `generatedAt` 外必須與舊檔相同 |
 | 只在 Artifact 線上改了內容 | 都不重跑 | 不算數；改 repo 的來源再重新發布 |
@@ -48,11 +48,12 @@ repo 是唯一來源，Artifact 上線後改的內容不算數。
 - 開啟交付包釘住的版本：`git switch --detach <commit>` 後跑 `pnpm prototype`；`manifest.json` 的 `openWith` 記著這兩行。
 - 步驟 3 完成後跑 `pnpm check:specs`、`pnpm check:flows`、`pnpm check:er`，不跑 `notecraftapp build`；原因見 `design-system-setup` skill 的步驟 8。
 - Token 腳本三個模式：預設重寫 `project/tokens.json`、`--check` 核對每個 `--變數` 都收進或列為略過、`--contrast` 列出兩種主題的對比值。
-- `tokens.css` 新增不屬於既有前綴的變數時，要先在腳本的 `FAMILY_RULES` 指定它屬於哪一族。
+- `design/system/tokens/tokens.css` 新增不屬於既有前綴的變數時，要先在腳本的 `FAMILY_RULES` 指定它屬於哪一族。
 :::
 
 ## 決策紀錄
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-08 | token 正本搬到 `design/system/tokens/`；只改 token 時，交付包與 Artifact 要手動觸發重跑，不改 `check-handoff-pin.mjs` | token 在 `design/prototype/assets/tokens.css`，改 token 會讓 `prototypeTree` 落後而出警告 | [#967](https://github.com/label-suite/label-suite/issues/967)；主 session 決定，改 token 後手動重跑交付包 |
 | 2026-11-30 | 改到 `design/prototype/` 的 PR 合併之後重跑交付包；CI 檢查 `manifest.json` 的 `prototypeTree` 是否等於目前的 prototype，對不上只出警告、不擋合併 | 靠人記得重跑（交付包曾落後 19 個檔） | [#854](https://github.com/label-suite/label-suite/issues/854)；維護者選定「CI 檢查」、只警告不擋 |
