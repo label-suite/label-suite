@@ -54,7 +54,7 @@
 
 ### D4 逐位元組相同以提交的基準檔做常駐測試
 
-把外掛 `load` 裡的讀檔與拼接抽成匯出的 `renderDesignTokens`，測試比對它的輸出與 `frontend/build/fixtures/virtual-design-tokens.css`，用 `readFile` 加 `toBe`；基準檔加入 `.prettierignore`（`system-design.md` §「輸出逐字相同」的常駐測試；clarification T2）。
+把外掛 `load` 裡的讀檔與拼接抽成匯出的 `renderDesignTokens`，測試比對它的輸出與 `frontend/build/fixtures/virtual-design-tokens.css`，用 `readFile` 加 `toBe`；基準檔加入 `.prettierignore`（`system-design.md` §「輸出逐字相同」的常駐測試；clarification T2）。常駐測試只斷言「取出結果等於提交的基準檔」；固定的行數、位元組數與 SHA-256 是搬移當下的證據，只在本 change 的 `acceptance.md` 記錄一次，不寫成常駐斷言，因為刻意改 token 的變更必須在同一個變更中更新基準檔（spec 與 `MASTER.md` §治理 token 列）。
 
 - 理由：測試比對的是外掛真正輸出的字串；更新基準必須是看得到、審得到的檔案修改。
 - 捨棄：`toMatchFileSnapshot`（`vitest -u` 會順手改掉基準）；只在測試寫 SHA 常數（失敗時看不出差在哪一行）；用 `vite build` 的產物比對（CSS 壓縮會改寫內容）。

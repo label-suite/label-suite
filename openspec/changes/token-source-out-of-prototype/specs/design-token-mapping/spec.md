@@ -208,7 +208,7 @@ token 的宣告 SHALL 只存在於 `design/system/tokens/tokens.css` 與 `design
 
 - **WHEN** 從 `design/system/tokens/tokens.css` 與 `design/system/tokens/data-palette.css` 取出自訂屬性，與基準檔比對
 - **THEN** 兩者逐位元組相同
-- **AND** 基準檔為 238 行、8396 位元組，SHA-256 為 `ebf3f8e6dc88054266c9a7c2f9eff0d6418174ab6b897816e6e70ebf45fd7e90`
+- **AND** 搬移當下（#967 驗收時一次性核對，不是常駐斷言），提交的基準檔與搬移前 `main` 的取出結果逐位元組相同：238 行、8396 位元組，SHA-256 為 `ebf3f8e6dc88054266c9a7c2f9eff0d6418174ab6b897816e6e70ebf45fd7e90`
 
 #### Scenario: 正本改了而基準沒更新時測試失敗
 
