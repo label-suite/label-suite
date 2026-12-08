@@ -136,7 +136,7 @@ function MatrixSection(props: MatrixSectionProps) {
   const editing = draft.mode === "edit" && matrix !== null;
 
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-(--space-lg)">
+    <section className="flex flex-col gap-(--space-lg)">
       <MatrixToolbar
         titleId={titleId}
         hideDescription={failed}
