@@ -1414,36 +1414,23 @@
       ];
 
       function collectTokenNames() {
-        var names = [];
-        var seen = {};
-        // assets/tokens.css @imports the token source; an imported sheet is not in
-        // document.styleSheets, so walk into it in place. The href is checked before
-        // cssRules is touched: the web-font import is cross-origin and would throw.
-        function isTokenSheet(sheet) {
-          return !!(sheet && sheet.href && sheet.href.indexOf('tokens.css') !== -1);
-        }
+        var names = [], seen = {};
+        function isTokenSheet(sheet) { return !!(sheet && sheet.href && sheet.href.indexOf('tokens.css') !== -1); }
+        /* assets/tokens.css @imports the token source; walk into it in place. href is checked before
+           cssRules: the web-font import is cross-origin and reading its rules would throw. */
         function collectFrom(sheet) {
-          var rules = sheet.cssRules;
-          for (var r = 0; r < rules.length; r++) {
-            var rule = rules[r];
-            if (rule instanceof CSSImportRule) {
-              if (isTokenSheet(rule.styleSheet)) collectFrom(rule.styleSheet);
-              continue;
-            }
-            var style = rule.style;
+          for (var r = 0; r < sheet.cssRules.length; r++) {
+            var rule = sheet.cssRules[r], style = rule.style;
+            if (rule instanceof CSSImportRule) { if (isTokenSheet(rule.styleSheet)) collectFrom(rule.styleSheet); continue; }
             if (!style) continue;
             for (var p = 0; p < style.length; p++) {
               var prop = style[p];
-              if (prop.indexOf('--') === 0 && !seen[prop]) {
-                seen[prop] = true;
-                names.push(prop);
-              }
+              if (prop.indexOf('--') === 0 && !seen[prop]) { seen[prop] = true; names.push(prop); }
             }
           }
         }
         for (var s = 0; s < document.styleSheets.length; s++) {
-          var sheet = document.styleSheets[s];
-          if (isTokenSheet(sheet)) collectFrom(sheet);
+          if (isTokenSheet(document.styleSheets[s])) collectFrom(document.styleSheets[s]);
         }
         return names;
       }
