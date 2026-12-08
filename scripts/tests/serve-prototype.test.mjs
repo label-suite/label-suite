@@ -45,3 +45,51 @@ test("reads PROTOTYPE_PORT and falls back on invalid values", () => {
   assert.equal(resolvePort({ PROTOTYPE_PORT: "70000" }), DEFAULT_PORT);
   assert.equal(resolvePort({ PROTOTYPE_PORT: "0" }), DEFAULT_PORT);
 });
+
+// Mounts: the prototype's entry stylesheets @import the token source from
+// design/system/tokens/, so the server maps /system/tokens/ onto that directory.
+const mountedRoot = "/srv/design/prototype";
+const tokenDir = "/srv/design/system/tokens";
+const mounts = [{ prefix: "/system/tokens/", dir: tokenDir }];
+
+test("maps a mounted prefix to the mount directory", () => {
+  assert.equal(
+    resolveRequestPath(mountedRoot, "/system/tokens/tokens.css", mounts),
+    join(tokenDir, "tokens.css"),
+  );
+});
+
+test("ignores the query and hash of a mounted path", () => {
+  assert.equal(
+    resolveRequestPath(mountedRoot, "/system/tokens/data-palette.css?v=1#x", mounts),
+    join(tokenDir, "data-palette.css"),
+  );
+});
+
+test("rejects encoded slashes that escape the mount directory", () => {
+  assert.equal(
+    resolveRequestPath(mountedRoot, "/system/tokens/..%2f..%2fprototype/index.html", mounts),
+    null,
+  );
+});
+
+test("folds encoded dot segments before matching a mount", () => {
+  assert.equal(
+    resolveRequestPath(mountedRoot, "/system/tokens/%2e%2e/x", mounts),
+    join(mountedRoot, "system/x"),
+  );
+});
+
+test("does not match a sibling that shares the mount prefix", () => {
+  assert.equal(
+    resolveRequestPath(mountedRoot, "/system/tokens-private/x", mounts),
+    join(mountedRoot, "system/tokens-private/x"),
+  );
+});
+
+test("keeps the root mapping when no mounts are given", () => {
+  assert.equal(
+    resolveRequestPath(mountedRoot, "/system/tokens/tokens.css"),
+    join(mountedRoot, "system/tokens/tokens.css"),
+  );
+});

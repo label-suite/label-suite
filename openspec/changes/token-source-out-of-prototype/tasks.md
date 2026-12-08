@@ -11,11 +11,11 @@
 
 ## 1. 準備基準
 
-- [ ] 1.1 建唯讀基準 worktree：`git worktree add --detach <scratchpad>/baseline-967 origin/main`，在其中 `pnpm install`；以基準 worktree 的 `frontend/build/extract-tokens.ts` 的 `extractCustomProperties` 對 `design/prototype/assets/tokens.css` 與 `data-palette.css` 取出並以 `${tokens}\n${palette}` 拼接，寫到 `<scratchpad>/virtual-baseline.css`；驗證：`shasum -a 256` 為 `ebf3f8e6dc88054266c9a7c2f9eff0d6418174ab6b897816e6e70ebf45fd7e90`、`wc -c` 為 8396、`wc -l` 為 238。[@frontend-developer]
+- [x] 1.1 建唯讀基準 worktree：`git worktree add --detach <scratchpad>/baseline-967 origin/main`，在其中 `pnpm install`；以基準 worktree 的 `frontend/build/extract-tokens.ts` 的 `extractCustomProperties` 對 `design/prototype/assets/tokens.css` 與 `data-palette.css` 取出並以 `${tokens}\n${palette}` 拼接，寫到 `<scratchpad>/virtual-baseline.css`；驗證：`shasum -a 256` 為 `ebf3f8e6dc88054266c9a7c2f9eff0d6418174ab6b897816e6e70ebf45fd7e90`、`wc -c` 為 8396、`wc -l` 為 238。[@frontend-developer]
 
 ## 2. 伺服掛載
 
-- [ ] 2.1 TDD 擴充 `scripts/serve-prototype.mjs`：先在 `scripts/tests/serve-prototype.test.mjs` 加 `system-design.md` §prototype 的 URL 對應 三 表列的 6 個掛載案例（假根 `/srv/design/prototype`、假掛載 `/srv/design/system/tokens`），確認失敗；再新增匯出 `MOUNTS`、`resolveRequestPath(root, url, mounts = [])` 的掛載解析與跳脫判斷、`handle()` 傳入 `MOUNTS`、檔頭註解補一句伺服 `design/system/tokens/` 的理由；只掛這一個目錄。驗證：`node --test scripts/tests/serve-prototype.test.mjs` 全過，既有 8 個案例不改。對應 spec「prototype 經入口檔載入 token 正本」的「編碼過的跳脫路徑被拒絕」「不開放正本目錄以外的設計文件」「正本目錄內不存在的檔」。[@frontend-developer]
+- [x] 2.1 TDD 擴充 `scripts/serve-prototype.mjs`：先在 `scripts/tests/serve-prototype.test.mjs` 加 `system-design.md` §prototype 的 URL 對應 三 表列的 6 個掛載案例（假根 `/srv/design/prototype`、假掛載 `/srv/design/system/tokens`），確認失敗；再新增匯出 `MOUNTS`、`resolveRequestPath(root, url, mounts = [])` 的掛載解析與跳脫判斷、`handle()` 傳入 `MOUNTS`、檔頭註解補一句伺服 `design/system/tokens/` 的理由；只掛這一個目錄。驗證：`node --test scripts/tests/serve-prototype.test.mjs` 全過，既有 8 個案例不改。對應 spec「prototype 經入口檔載入 token 正本」的「編碼過的跳脫路徑被拒絕」「不開放正本目錄以外的設計文件」「正本目錄內不存在的檔」。[@frontend-developer]
 
 ## 3. 正本、讀取者與入口檔
 
