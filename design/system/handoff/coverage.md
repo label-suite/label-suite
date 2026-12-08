@@ -260,7 +260,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 | :--- | ---: | :--- |
 | 新增 | 5 | `admin/role-settings#proto-load-error`、`#proto-save-error`、`#proto-save-invalid`（原型狀態切換列的三個狀態；`#state-stored-invalid` 同一個狀態也多了這個叫法，ID 不變）、`#state-mobile`、`#state-mobile-task-layer`（767 以下的行動版矩陣與它的任務角色層；行動版視圖用視窗寬度叫出，前例 `shared/app-shell#state-mobile`） |
 | 移除 | 0 | |
-| 改寫 | 3 | 只換行號與叫法：`admin/role-settings#modal-dirty` 引用 `#dirtyModal` 的行號由 858 改成 1035；`#state-stored-invalid` 引用 `#storedInvalidBanner` 的行號由 306 改成 435，並補上原型狀態切換列這個叫法。新行號逐一以內容比對過（`#dirtyModal` 與 `#storedInvalidBanner` 在新檔裡的位置）。ID 都不變 |
+| 改寫 | 2 | 只換行號與叫法：`admin/role-settings#modal-dirty` 引用 `#dirtyModal` 的行號由 858 改成 1035；`#state-stored-invalid` 引用 `#storedInvalidBanner` 的行號由 306 改成 435，並補上原型狀態切換列這個叫法。新行號逐一以內容比對過（`#dirtyModal` 與 `#storedInvalidBanner` 在新檔裡的位置）。ID 都不變 |
 | `loads` 欄 | 0 | `role-settings.html` 沒有新增或移除載入的檔 |
 | `params` 欄 | 0 | 這一頁仍不讀網址參數；`.get(...)` 兩步掃描與上一版逐字相同 |
 | `Super Admin` → `System Admin` 的四頁 | 0 | 改的是英文字串，沒有視圖的 `how`、`evidence` 引用到那幾行，`manifest.json` 裡這四頁的條目因此沒有任何變動；`dashboard/dashboard#param-scenario-super-admin-data` 等視圖用的是參數名 `super_admin_data`，沒有改 |
