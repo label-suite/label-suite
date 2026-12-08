@@ -261,6 +261,26 @@ describe("a version conflict (06-02 §儲存用樂觀鎖)", () => {
   });
 });
 
+describe("a failed 重新載入 (clarification Q15)", () => {
+  it("keeps the draft and the conflict banner, and does not take the cached matrix as the new base", async () => {
+    saveAnswers(() => roleMatrixError("ADMIN_ROLE_MATRIX_CONFLICT"));
+    const { user } = await editedExport();
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+    await toastWith(CONFLICT);
+    server.use(http.get(ROLE_MATRIX_URL, () => HttpResponse.error()));
+
+    await user.click(screen.getByRole("button", { name: "重新載入" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "重新載入" })).toBeEnabled();
+    });
+    expect(screen.getByText("版本衝突：設定已被其他管理員修改")).toBeInTheDocument();
+    expect(screen.getByText("有未儲存的變更")).toBeInTheDocument();
+    expect(checkbox("審核員", EXPORT)).toBeChecked();
+    expect(screen.getByRole("button", { name: "儲存" })).toBeDisabled();
+  });
+});
+
 describe("an invalid save (06-02 §儲存成功與失敗的回饋 第 8 條)", () => {
   it("[06-02-S36] names the one cell, outlines it with 這一格的設定不合法, and keeps the draft", async () => {
     saveAnswers(() =>

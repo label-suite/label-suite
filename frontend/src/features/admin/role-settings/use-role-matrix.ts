@@ -59,7 +59,7 @@ export interface RoleMatrix {
    * (a save that met a saved matrix gone bad, Q21); the caller sends the notice.
    */
   markStoredInvalid: (message: string) => void;
-  /** Reads the matrix again for 重新載入; resolves with it, or null when the read failed. */
+  /** Reads the matrix again for 重新載入; resolves with the fresh matrix, or null when the read failed (the cached one is never returned). */
   reload: () => Promise<RoleMatrixData | null>;
   /** A read is on the way. */
   reading: boolean;
@@ -116,7 +116,10 @@ export function useRoleMatrix({ notify, recheck }: RoleMatrixOptions): RoleMatri
     retry: { retry, retrying: isFetching },
     data: query.data?.data,
   });
-  const reload = useCallback(async () => (await refetch()).data?.data ?? null, [refetch]);
+  const reload = useCallback(async () => {
+    const result = await refetch();
+    return result.isSuccess ? result.data.data : null;
+  }, [refetch]);
   return {
     state,
     reportAccessLost: report,
@@ -142,7 +145,9 @@ function matrixState(input: MatrixStateInput): RoleMatrixState {
   if (input.storedInvalid !== null) {
     return { status: "storedInvalid", message: input.storedInvalid, ...input.retry };
   }
-  if (input.error !== null) {
+  // A failed re-read keeps the last matrix on screen (the draft and the
+  // conflict banner stay, Q15); only a read that never had data is a load error.
+  if (input.error !== null && input.data === undefined) {
     return { status: "loadError", traceId: traceIdOf(input.error), ...input.retry };
   }
   if (input.data === undefined) return { status: "loading" };

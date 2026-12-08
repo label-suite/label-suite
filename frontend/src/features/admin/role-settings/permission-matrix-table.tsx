@@ -23,6 +23,8 @@ import { permissionDescriptionKey, roleNameKey, sectionTitleKey } from "./matrix
 
 /** Props of {@link PermissionMatrixTable}. */
 export interface PermissionMatrixTableProps {
+  /** The id of the visible 角色權限矩陣 heading that names the table. */
+  titleId: string;
   /** The saved matrix: its roles, keys and cells, already in display order. */
   matrix: RoleMatrixData;
   /** The value of every cell on screen (the draft while editing). */
@@ -67,12 +69,11 @@ const HEAD = "px-(--space-md) py-2 text-[11px] font-bold tracking-[0.06em] upper
  * icon. Everything is drawn in the order the backend sends (design D5).
  */
 export function PermissionMatrixTable(props: PermissionMatrixTableProps) {
-  const { t } = useTranslation("admin");
   const { roles } = props.matrix;
 
   return (
     <DataTable
-      label={t("roleSettings.matrix.title")}
+      labelledBy={props.titleId}
       containerClassName="rounded-lg border border-border bg-card"
       className="min-w-0 table-fixed text-(length:--text-meta) whitespace-normal xl:min-w-195 xl:table-auto"
     >

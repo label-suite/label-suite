@@ -62,8 +62,7 @@ export function RoleSettingsView(props: RoleSettingsViewProps) {
       ? {
           retry: () => {
             void matrix.reload().then((latest) => {
-              if (latest === null) draft.leave();
-              else draft.reload(latest);
+              if (latest !== null) draft.reload(latest);
             });
           },
           retrying: matrix.reading,
@@ -160,6 +159,7 @@ function MatrixSection(props: MatrixSectionProps) {
       {matrix !== null && draft.values !== null ? (
         <MatrixBody
           layout={layout}
+          titleId={titleId}
           matrix={matrix}
           values={draft.values}
           editable={editing && !saver.saving}
@@ -197,7 +197,9 @@ function MatrixSection(props: MatrixSectionProps) {
 }
 
 /** Props of {@link MatrixBody}. */
-interface MatrixBodyProps extends Omit<PermissionMatrixTableProps, "matrix"> {
+interface MatrixBodyProps extends Omit<PermissionMatrixTableProps, "matrix" | "titleId"> {
+  /** The id of the visible matrix heading that names the table. */
+  titleId: string;
   /** The saved matrix. */
   matrix: RoleMatrixData;
   /** The table from 768px, the phone segments below. */
@@ -209,9 +211,9 @@ interface MatrixBodyProps extends Omit<PermissionMatrixTableProps, "matrix"> {
  * draft (design D10). The phone's layer and role stay while the page is open,
  * starting on 系統角色 › 平台成員, and never go into the URL.
  */
-function MatrixBody({ layout, ...props }: MatrixBodyProps) {
+function MatrixBody({ layout, titleId, ...props }: MatrixBodyProps) {
   const [selection, setSelection] = useState<MobileSelection>({ layer: "system", role: "user" });
 
-  if (layout === "table") return <PermissionMatrixTable {...props} />;
+  if (layout === "table") return <PermissionMatrixTable {...props} titleId={titleId} />;
   return <MobileRoleMatrix {...props} selection={selection} onSelect={setSelection} />;
 }

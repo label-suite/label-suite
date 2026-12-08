@@ -275,6 +275,20 @@ describe("the loaded matrix", () => {
     expect(within(table).getAllByText("需任務角色")[0]).toBeVisible();
     expect(screen.queryByRole("group", { name: "角色類型" })).toBeNull();
   });
+
+  it("names the table and its scroll region by the visible 角色權限矩陣 heading (aria-labelledby)", async () => {
+    server.use(roleMatrixHandler());
+    renderRoleSettings({ layout: "table" });
+
+    const table = await matrixTable();
+    const heading = screen.getByRole("heading", { name: "角色權限矩陣" });
+    expect(table).toHaveAttribute("aria-labelledby", heading.id);
+    expect(table).not.toHaveAttribute("aria-label");
+    expect(screen.getByRole("region", { name: "角色權限矩陣" })).toHaveAttribute(
+      "aria-labelledby",
+      heading.id,
+    );
+  });
 });
 
 describe("fixed cells (06-02 §固定格不能改)", () => {
