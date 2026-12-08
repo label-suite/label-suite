@@ -104,6 +104,15 @@ describe("matchOutputs: one positive and one negative example per output", () =>
     ["e2e", "e2e/system-health/dev-health.spec.ts", "design/prototype/assets/data-palette.css"],
     ["e2e", "design/system/tokens/data-palette.css", "docs/index.mdx"],
     ["e2e", "backend/app/main.py", "docs/index.mdx"],
+    // The e2e job runs the style comparison browser tests, so their script and
+    // the prototype server it serves through turn it on; other scripts do not.
+    ["e2e", "scripts/compare-prototype-styles.mjs", "scripts/check-specs.mjs"],
+    [
+      "e2e",
+      "scripts/tests/compare-prototype-styles-browser.test.mjs",
+      "scripts/tests/compare-prototype-styles.test.mjs",
+    ],
+    ["e2e", "scripts/serve-prototype.mjs", "scripts/tests/serve-prototype.test.mjs"],
     ["api_contract", "frontend/src/api/client.ts", "frontend/src/pages/Login.tsx"],
     [
       "api_contract",

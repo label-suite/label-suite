@@ -65,6 +65,12 @@ const CODE_EXACT = [
 const CODE_PREFIXES = ["backend/", "frontend/"];
 /** The token source, read by the frontend's token extraction and by the dashboard e2e journey. */
 const DESIGN_TOKENS = "design/system/tokens/";
+/** The style comparison and the prototype server it uses; the e2e job runs its browser tests. */
+const STYLE_COMPARISON = [
+  "scripts/compare-prototype-styles.mjs",
+  "scripts/tests/compare-prototype-styles-browser.test.mjs",
+  "scripts/serve-prototype.mjs",
+];
 
 /**
  * The path table. Each output is true when a changed path equals one of
@@ -73,7 +79,10 @@ const DESIGN_TOKENS = "design/system/tokens/";
 const TABLE = {
   code: { exact: CODE_EXACT, prefixes: CODE_PREFIXES },
   frontend: { exact: CODE_EXACT, prefixes: [...CODE_PREFIXES, DESIGN_TOKENS] },
-  e2e: { exact: CODE_EXACT, prefixes: [...CODE_PREFIXES, DESIGN_TOKENS, "e2e/"] },
+  e2e: {
+    exact: [...CODE_EXACT, ...STYLE_COMPARISON],
+    prefixes: [...CODE_PREFIXES, DESIGN_TOKENS, "e2e/"],
+  },
   api_contract: {
     exact: [
       "docs/diagrams/architecture/api.openapi.json",
