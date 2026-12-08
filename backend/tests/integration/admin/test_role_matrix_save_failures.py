@@ -5,23 +5,27 @@ role-settings cell of the system admin and a demoted caller are ``403``; a store
 that cannot be trusted is ``409 ADMIN_ROLE_MATRIX_STORED_INVALID``; a failure while
 writing rolls the matrix, the version and the audit record back together. None of them
 writes anything (design D2, D3, D6).
+
+The failures come from a trigger on the test database that refuses audit records
+(dropped in ``finally``) and from a repository subclass handed to the service's
+constructor; nothing in ``app`` is patched or overridden.
 """
 
 import logging
-from collections.abc import Callable, Iterator
-from typing import Annotated, Any
+import uuid
+from typing import Any
 
 import httpx
 import pytest
-from fastapi import Depends, FastAPI
 from sqlalchemy import delete, insert, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.audit import AuditEntry, AuditEntryError, AuditEvent, AuditRecorder
-from app.core.db import get_db
+from app.core.auth import Principal
+from app.core.authz import PermissionDeniedError
 from app.modules.admin.models import AdminRolePermission, AdminRolePermissionVersion
 from app.modules.admin.repository import AdminRolePermissionRepository
-from app.modules.admin.service import RoleSettingsService, get_role_settings_service
+from app.modules.admin.schemas import RoleMatrixUpdateRequest
+from app.modules.admin.service import RoleSettingsService
 from tests.integration.admin.conftest import (
     INITIAL_ROWS,
     MATRIX_PATH,
@@ -34,7 +38,7 @@ from tests.integration.admin.conftest import (
 )
 from tests.support.browser import Browser
 from tests.support.profile import assert_error, set_user
-from tests.support.users import admin, member
+from tests.support.users import admin, member, refused_audit_writes
 
 pytestmark = pytest.mark.integration
 
@@ -81,30 +85,6 @@ class _VanishingVersion(AdminRolePermissionRepository):
         return await super().lock_version(expected)
 
 
-class _BrokenRecorder(AuditRecorder):
-    """Refuses every entry, as a recorder handed an entry it does not accept would."""
-
-    def record(self, session: Any, entry: AuditEntry) -> AuditEvent | None:
-        raise AuditEntryError("payload_too_large", entry.action)
-
-
-type ServicePart = Callable[[AsyncSession], Any]
-
-
-@pytest.fixture
-def replace_service(app: FastAPI) -> Iterator[Callable[..., None]]:
-    """Yield ``replace(matrix=..., recorder=...)``: build the service with stand-ins."""
-
-    def replace(**parts: ServicePart) -> None:
-        def build(db: Annotated[AsyncSession, Depends(get_db)]) -> RoleSettingsService:
-            return RoleSettingsService(db, **{name: make(db) for name, make in parts.items()})
-
-        app.dependency_overrides[get_role_settings_service] = build
-
-    yield replace
-    app.dependency_overrides.pop(get_role_settings_service, None)
-
-
 async def test_a_stale_version_is_a_conflict_and_writes_nothing(
     role_client: httpx.AsyncClient, role_db: AsyncSession
 ) -> None:
@@ -149,18 +129,17 @@ async def test_a_missing_version_row_refuses_the_save_as_no_permission(
 
 
 async def test_a_version_row_vanishing_after_authorization_is_no_permission(
-    role_client: httpx.AsyncClient,
-    role_db: AsyncSession,
-    replace_service: Callable[..., None],
-    caplog: pytest.LogCaptureFixture,
+    role_db: AsyncSession, caplog: pytest.LogCaptureFixture
 ) -> None:
-    browser, _ = await admin(role_client, role_db)
-    replace_service(matrix=_VanishingVersion)
+    # Authorization already passed: the service is called the way the router calls it.
+    service = RoleSettingsService(role_db, matrix=_VanishingVersion(role_db))
+    principal = Principal(user_id=uuid.uuid4(), session_id=uuid.uuid4(), role="super_admin")
+    request = RoleMatrixUpdateRequest.model_validate({"version": 1, "cells": CHANGED})
     caplog.set_level(logging.WARNING, logger=SERVICE_LOGGER)
 
-    response = await _save(browser)
+    with pytest.raises(PermissionDeniedError):
+        await service.save_matrix(principal, request)
 
-    assert_error(response, 403, "PERMISSION_DENIED")
     await _nothing_written(role_db)
     messages = [r.getMessage() for r in caplog.records if r.name == SERVICE_LOGGER]
     assert messages == ["roleMatrix=version_missing"]
@@ -217,7 +196,7 @@ async def test_a_demoted_admin_cannot_save_with_the_same_sign_in(
 
 
 async def test_no_failed_or_unchanged_save_writes_an_audit_record(
-    role_client: httpx.AsyncClient, role_db: AsyncSession, replace_service: Callable[..., None]
+    role_client: httpx.AsyncClient, role_db: AsyncSession
 ) -> None:
     """[06-02-S60] A 400, a 409, a 500 and an unchanged save leave the audit log empty."""
     browser, _ = await admin(role_client, role_db)
@@ -225,8 +204,8 @@ async def test_no_failed_or_unchanged_save_writes_an_audit_record(
     invalid = await _save(browser, cells=with_cell(CHANGED, "user", "dashboard.view", False))
     conflict = await _save(browser, version=9)
     unchanged = await _save(browser, cells=initial_cells())
-    replace_service(recorder=lambda _db: _BrokenRecorder())
-    failed = await _save(browser)
+    async with refused_audit_writes(role_db):
+        failed = await _save(browser)
 
     assert [r.status_code for r in (invalid, conflict, unchanged, failed)] == [400, 409, 200, 500]
     assert unchanged.json()["data"]["changed"] is False
@@ -234,12 +213,12 @@ async def test_no_failed_or_unchanged_save_writes_an_audit_record(
 
 
 async def test_an_audit_write_failure_rolls_the_whole_save_back(
-    role_client: httpx.AsyncClient, role_db: AsyncSession, replace_service: Callable[..., None]
+    role_client: httpx.AsyncClient, role_db: AsyncSession
 ) -> None:
     browser, _ = await admin(role_client, role_db)
-    replace_service(recorder=lambda _db: _BrokenRecorder())
 
-    response = await _save(browser)
+    async with refused_audit_writes(role_db):
+        response = await _save(browser)
 
     assert_error(response, 500, "INTERNAL_ERROR")
     await _nothing_written(role_db)
