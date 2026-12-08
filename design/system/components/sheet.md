@@ -80,4 +80,4 @@ prototype 的遮罩是寫死的 `rgba(0,0,0,0.3)`（`:5`）；實作不照抄色
 | 畫面 | 怎麼用 |
 | :--- | :--- |
 | `admin/user-management#modal-audit-log` | 某一列的異動紀錄（`user-management.html:614`、`:647`；共用檔 `shared/audit-drawer.js`） |
-| `admin/role-settings#modal-audit-log` | 角色設定的操作紀錄（`role-settings.html:907` 以 `<script src="../shared/audit-drawer.js">` 載入同一份共用檔，見 [`admin-role-settings.md`](../pages/admin-role-settings.md)） |
+| `admin/role-settings#modal-audit-log` | 角色設定的操作紀錄（`role-settings.html:1096` 以 `<script src="../shared/audit-drawer.js">` 載入同一份共用檔，見 [`admin-role-settings.md`](../pages/admin-role-settings.md)） |
