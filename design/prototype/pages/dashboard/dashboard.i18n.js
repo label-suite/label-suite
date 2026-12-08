@@ -186,7 +186,7 @@
     scenarioHint:         'Switch role views',
     scenarioPills: {
       user:             'User',
-      super_admin_data: 'Super Admin',
+      super_admin_data: 'System Admin',
       project_leader:   'Project Leader',
       annotator:        'Annotator',
       reviewer:         'Reviewer',
