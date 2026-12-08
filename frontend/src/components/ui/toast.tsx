@@ -20,6 +20,13 @@ export const toastVariantValues = ["success", "info", "warning", "error"] as con
 export type ToastVariant = (typeof toastVariantValues)[number];
 
 /**
+ * Where the page's toast host puts the toast: the host's default spot
+ * (`bottom-center`), or the bottom-right corner (`bottom-end`) for a page whose
+ * spec asks for it (06-02 role settings, Q11).
+ */
+export type ToastPlacement = "bottom-center" | "bottom-end";
+
+/**
  * How long each variant stays, in milliseconds (toast.md §變體, UXC-07);
  * 0 means it never leaves by itself and only its close button removes it.
  */

@@ -8,6 +8,8 @@
  */
 import type { MouseEvent } from "react";
 
+import type { ToastPlacement } from "@/components/ui/toast";
+
 /** The six top-level destinations; picks the icon of each item. */
 export type NavKey =
   "dashboard" | "taskManagement" | "annotation" | "datasetAnalysis" | "systemAdmin" | "profile";
@@ -141,6 +143,8 @@ export interface ShellNotice {
   description?: string;
   /** The failed request's trace id, drawn as the notice's last row; omitted or null draws none. */
   traceId?: string | null;
+  /** Where the notice sits; omitted means the shell's default spot. */
+  placement?: ToastPlacement;
   /** A new key per notice. */
   key: number;
 }

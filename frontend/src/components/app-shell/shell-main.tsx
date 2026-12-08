@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 
 import { TraceIdLine } from "@/components/trace-id-line";
-import { Toast, ToastProvider, ToastViewport } from "@/components/ui/toast";
+import { Toast, ToastProvider, ToastViewport, type ToastPlacement } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
-import { MOBILE_CONTENT_INSET, NOTICE_POSITION } from "./dimensions";
+import { MOBILE_CONTENT_INSET, NOTICE_POSITION, NOTICE_POSITION_BOTTOM_END } from "./dimensions";
 import type { ShellNotice, ShellViewport, ShellWorkspaceTabs } from "./types";
 import { WorkspaceTabBar } from "./workspace-tab-bar";
 import { WORKSPACE_TAB_PANEL_ID, workspaceTabDomId } from "./workspace-tab-ids";
@@ -64,9 +64,8 @@ export function ShellMain(props: ShellMainProps) {
   const { viewport, workspaceTabs: tabs } = props;
   const desktop = viewport === "desktop";
   const active = tabs?.tabs.find((tab) => tab.id === tabs.activeId) ?? null;
-  const position = desktop
-    ? NOTICE_POSITION[props.collapsed ? "collapsed" : "expanded"]
-    : NOTICE_POSITION.mobile;
+  const placement = props.notice?.placement ?? "bottom-center";
+  const position = noticePosition(placement, desktop, props.collapsed);
 
   return (
     <main className={cn("min-w-0 flex-1", !desktop && MOBILE_CONTENT_INSET)}>
@@ -83,7 +82,7 @@ export function ShellMain(props: ShellMainProps) {
             }}
           />
         )}
-        <ToastViewport className={position} />
+        <ToastViewport data-placement={placement} className={position} />
       </ToastProvider>
       {tabs === undefined ? (
         props.children
@@ -114,4 +113,15 @@ export function ShellMain(props: ShellMainProps) {
       )}
     </main>
   );
+}
+
+/**
+ * The notice's position classes: the shell's default spot (the bottom centre
+ * of the main content), or the bottom-right corner when the notice asks for it.
+ */
+function noticePosition(placement: ToastPlacement, desktop: boolean, collapsed: boolean): string {
+  if (placement === "bottom-end") {
+    return desktop ? NOTICE_POSITION_BOTTOM_END.desktop : NOTICE_POSITION_BOTTOM_END.mobile;
+  }
+  return desktop ? NOTICE_POSITION[collapsed ? "collapsed" : "expanded"] : NOTICE_POSITION.mobile;
 }

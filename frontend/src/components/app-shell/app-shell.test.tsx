@@ -901,6 +901,54 @@ describe("the workspace tabs in the shell (workspace-tabs task 3.2; app-shell-si
   });
 });
 
+describe("where the shell places its notice (role-settings: only 06-02 asks for the bottom-right corner)", () => {
+  function viewport(): HTMLElement | null {
+    return document.querySelector<HTMLElement>('[data-slot="toast-viewport"]');
+  }
+
+  it("keeps a notice without a placement at the bottom centre of the main content", () => {
+    render(
+      <ShellHarness
+        notice={{ variant: "success", message: "已儲存", key: 1 }}
+        onNoticeDismiss={vi.fn()}
+      />,
+    );
+
+    expect(viewport()).toHaveAttribute("data-placement", "bottom-center");
+    expect(viewport()?.className).toContain("left-[calc(50%+120px)]");
+    expect(viewport()?.className).not.toContain("right-(--space-lg)");
+  });
+
+  it("puts a bottom-end notice in the bottom-right corner, a spacing token from both edges", () => {
+    render(
+      <ShellHarness
+        notice={{ variant: "success", message: "已儲存", key: 1, placement: "bottom-end" }}
+        onNoticeDismiss={vi.fn()}
+      />,
+    );
+
+    expect(viewport()).toHaveAttribute("data-placement", "bottom-end");
+    expect(viewport()?.className).toContain("right-(--space-lg)");
+    expect(viewport()?.className).toContain("bottom-(--space-lg)");
+    expect(viewport()?.className).not.toContain("left-[calc(50%+120px)]");
+    expect(viewport()?.className).not.toContain("-translate-x-1/2");
+  });
+
+  it("keeps a bottom-end notice clear of the phone's bottom navigation", () => {
+    render(
+      <ShellHarness
+        viewport="mobile"
+        notice={{ variant: "error", message: "失敗", key: 1, placement: "bottom-end" }}
+        onNoticeDismiss={vi.fn()}
+      />,
+    );
+
+    expect(viewport()).toHaveAttribute("data-placement", "bottom-end");
+    expect(viewport()?.className).toContain("bottom-25");
+    expect(viewport()?.className).toContain("right-(--space-lg)");
+  });
+});
+
 describe("the shell's notice (error-trace-id design D4)", () => {
   afterEach(() => {
     vi.useRealTimers();

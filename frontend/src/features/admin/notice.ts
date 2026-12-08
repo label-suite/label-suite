@@ -4,7 +4,7 @@
  * may not import (frontend-agent-rules F1), so the page passes the shell's
  * showToast down as {@link Notify}.
  */
-import type { ToastVariant } from "@/components/ui/toast";
+import type { ToastPlacement, ToastVariant } from "@/components/ui/toast";
 
 /** One toast: its variant, its title line and an optional supporting line, all translated. */
 export interface AdminNotice {
@@ -19,6 +19,8 @@ export interface AdminNotice {
    * (error-trace-id design D4, D7); a notice without one leaves the key out.
    */
   traceId?: string | null;
+  /** Where the shell puts it; left out, the shell's default spot. */
+  placement?: ToastPlacement;
 }
 
 /** Shows one toast in the shell, replacing the one on show. */

@@ -3,7 +3,7 @@ import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
-import { AdminTabs, RoleSettingsHeader, RoleSettingsView } from "@/features/admin";
+import { AdminTabs, RoleSettingsHeader, RoleSettingsView, type Notify } from "@/features/admin";
 import { showToast, useShellViewport } from "@/features/app-shell";
 import { useSessionState, type SessionState } from "@/features/auth";
 
@@ -42,7 +42,7 @@ export function RoleSettingsPage() {
             <AdminTabs current="roleSettings" />
           </>
         }
-        notify={showToast}
+        notify={notifyBottomEnd}
         recheck={recheck}
         sheetSide={viewport === "desktop" ? "right" : "bottom"}
         layout={viewport === "desktop" ? "table" : "segments"}
@@ -50,6 +50,14 @@ export function RoleSettingsPage() {
     </div>
   );
 }
+
+/**
+ * This page's notices sit in the bottom-right corner (06-02 §儲存成功與失敗的回饋
+ * 第 3 條, Q11); every other page keeps the shell's default spot.
+ */
+const notifyBottomEnd: Notify = (notice) => {
+  showToast({ ...notice, placement: "bottom-end" });
+};
 
 /**
  * Asks the backend for the session again and answers whether it still belongs
