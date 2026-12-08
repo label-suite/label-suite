@@ -419,8 +419,8 @@ button[disabled] {
   font-size: 12px;
   font-weight: 700;
 }
-.status-submitted { color: var(--color-success);   background: var(--color-success-soft-bg); }
-.status-saved     { color: var(--color-warning);   background: var(--color-warning-soft-bg); }
+.status-submitted { color: var(--color-success);   background: var(--color-success-bg); }
+.status-saved     { color: var(--color-warning);   background: var(--color-warning-bg); }
 .status-pending   { color: var(--color-ink-muted); background: var(--color-border); }
 
 /* §Error / Alert Banner — canonical sample in semantic tokens */
@@ -1709,7 +1709,7 @@ html[data-theme="dark"] .page-size-select { background-image: url("data:image/sv
 
 .logout-btn:hover {
   color: var(--color-error);
-  background: var(--color-error-soft-bg);
+  background: var(--color-error-bg);
 }
 
 .mobile-top-logout {
@@ -1727,8 +1727,8 @@ html[data-theme="dark"] .page-size-select { background-image: url("data:image/sv
 
 .mobile-top-logout:hover {
   color: var(--color-error);
-  border-color: var(--color-error-soft-border);
-  background: var(--color-error-soft-bg);
+  border-color: var(--color-error-border);
+  background: var(--color-error-bg);
 }
 
 .mobile-theme-toggle-btn {
