@@ -1,6 +1,6 @@
 # 規格章節索引
 
-交付包版本：commit `0fe9ed882612`，prototype tree `5fbd8e6b3844`。
+交付包版本：commit `580c1ea5c844`，prototype tree `013eed4de23f`。
 
 由 `manifest.json` 反轉而成：規格頁 → 指向它的視圖。「規格有、畫面沒有」一眼看得出來——沒有出現在下表的規格頁，就是沒有任何視圖指向它。
 
@@ -217,12 +217,17 @@
 
 | 章節錨點 | 視圖 |
 | :--- | :--- |
+| `#不同螢幕寬度的呈現` | `admin/role-settings#state-mobile` |
+| `#不同螢幕寬度的呈現` | `admin/role-settings#state-mobile-task-layer` |
+| `#儲存成功與失敗的回饋` | `admin/role-settings#proto-save-error` |
+| `#儲存成功與失敗的回饋` | `admin/role-settings#proto-save-invalid` |
 | `#卡控機制` | `admin/role-settings#state-dirty` |
 | `#取消要先確認` | `admin/role-settings#modal-dirty` |
 | `#操作紀錄抽屜` | `admin/role-settings#modal-audit-log` |
 | `#規格` | `admin/role-settings#state-default` |
 | `#規格` | `admin/role-settings#toast-saved` |
 | `#讀回的矩陣不合法時` | `admin/role-settings#state-stored-invalid` |
+| `#邊界情況edge-case` | `admin/role-settings#proto-load-error` |
 | `#邊界情況edge-case` | `admin/role-settings#state-conflict` |
 
 ## `docs/specs/07-shared/01-sidebar.mdx`
