@@ -23,7 +23,7 @@
 
 ## 決議（Q）
 
-維護者 2026-12-08 以問答逐題裁定 Q1–Q10、Q14–Q19、Q21；Q11–Q13、Q20 為技術決定，依維護者「技術題照建議並留痕」的常設授權由主 session 決定，記於此處。
+維護者 2026-12-08 以問答逐題裁定 Q1–Q10、Q14–Q19、Q21、Q22；Q11–Q13、Q20 為技術決定，依維護者「技術題照建議並留痕」的常設授權由主 session 決定，記於此處。
 
 ### Q1. 編輯中離開本頁要不要攔
 
@@ -140,7 +140,7 @@
 ### Q14. 抽屜讀取失敗的文案
 
 - **來源**：ui-design U-7
-- **決議**：沿用既有管理區「暫時無法載入」文案、重試按鈕與追蹤碼，與 06-01 異動紀錄一致。
+- **決議**：沿用既有管理區載入失敗文案「平台暫時沒有回應，請稍後再試。」（`admin:state.unavailable`）、重試按鈕與追蹤碼，與 06-01 異動紀錄一致。
 - **已回修**：規格 06-02 §操作紀錄抽屜（spec-writing，寫入逐字文案）；ui-design
 - **日期**：2026-12-08
 
@@ -197,11 +197,21 @@
 - **已回修**：規格 06-02 §讀回的矩陣不合法時或 §儲存成功與失敗的回饋（spec-writing）；ui-design §互動與表單
 - **日期**：2026-12-08
 
+### Q22. 系統管理員自己被拒絕時的無權限畫面
+
+- **來源**：design-reviewer 必須修正 1（規劃審閱時發現）
+- **問題**：S10 第二種、S50 與 Q31 的儲存，系統管理員收到 `403` 時，守門只轉走非系統管理員，頁面會停在空白；06-02 寫「顯示沒有權限」但沒有文案與返回去處。
+- **決議**：取代內容區顯示 07-03 的無權限畫面（`BlockedScreen kind="denied"`），文案逐字：標題「無法開啟角色權限設定」／`Can't open role settings`；說明「目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。」／`Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.`；返回鈕「回儀表板」／`Back to Dashboard`，去處 `/dashboard/dashboard`。只有重查後已不是系統管理員的人才交給守門轉頁。
+- **理由**：沿用 07-03 既有版型，不動 prototype。（維護者 2026-12-08 裁定）
+- **已回修**：規格 06-02（spec-writing）；ui-design §畫面狀態「無權限」；specs 三個 Scenario；tasks 6.2、7.2、8.1
+- **日期**：2026-12-08
+
 其餘技術項由主 session 依常設授權決定：
 
 - T5：讀回時缺適用列、多錯層列、角色認不得，一併整份拒絕（比規格列的兩種嚴）。
 - T6：已儲存不可信回 `409 ADMIN_ROLE_MATRIX_STORED_INVALID`。
 - T8、T9：降級與儲存同時發生的時間差、SQLite 寫鎖等待 5 秒回 `409`，列為已知限制。
+- 規劃審閱的技術決定（主 session 依常設授權，2026-12-08）：三個端點都同時要求 `admin.role_settings.view` 與 `.manage`，讓 Q31 兩格任一壞掉都先回 `403`（兩格對系統管理員固定開、對平台成員固定關，不放寬 PRD）；授權後版本列才消失也回 `403` 並記 WARNING，不回衝突（Q9）；衝突與已儲存不可信兩句只顯示 `409` 回應的 `message`，不進前端語系檔（A8）。
 - C3：`ADMIN_ROLE_MATRIX_INVALID` 外層 `message` 依 `api-agent-rules.mdx` A8 隨 `Accept-Language` 本地化（中文「部分權限設定不合法。」、英文 `Some permission settings are invalid.`），畫面不直接顯示，改由 `errors` 組通知；最初定的「固定英文」與 A8 衝突，照既有定案改回。
 - U-9：設計系統缺口（Checkbox、角色單選列、content-tabs 按鈕型、頁面規格缺的視圖）不在本次範圍，留給 design-system-setup。
 
@@ -232,7 +242,7 @@
 - 拒絕條件回 `400 ADMIN_ROLE_MATRIX_INVALID` 並帶依顯示順序排列的 `errors[]`；`409` 兩種（衝突、已儲存不可信）照 api-contract。
 - 改回原值不算變更；待啟用鍵不標示、可編輯；平台層鍵 × 任務角色顯示「—」。
 - 不攔離開本頁、不加 `beforeunload`；prototype 的 `beforeunload` 與規格不一致，記入 PR，不改 `design/prototype/`。
-- 抽屜：由新到舊、台北時間、一次 20 筆捲動載入；已刪除操作者顯示「已刪除的使用者 #短碼」；讀取失敗沿用「暫時無法載入」。
+- 抽屜：由新到舊、台北時間、一次 20 筆捲動載入；已刪除操作者顯示「已刪除的使用者 #短碼」；讀取失敗沿用「平台暫時沒有回應，請稍後再試。」。
 - 已知限制寫進 design：Q10（管理格被改壞）、Q20（無修復端點）、T8、T9。
 - tasks 要包含：`pyproject.toml` independence 契約的第一條 `ignore_imports`（Q12）；`api-envelope` 對 `400` 帶 `errors` 的修改（Q13）；`scenario-ledger.json` 六筆 `moved`（Q19）；ops 在 #763、#766、#777、#780、#781 寫入移交清單。
 - 移交接手的驗收：06-01-S02、06-02-S74、07-01-S12、07-01-S21（後兩條未登錄 ledger，acceptance-verifier 自行補入覆蓋表）。
