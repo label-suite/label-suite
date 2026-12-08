@@ -4,7 +4,7 @@ description: 'main 上前端現在的樣子：每條路由的頁面元件、對�
 category: '架構'
 tags: [架構, 前端, 路由, 骨架]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-08'
+updatedAt: '2026-12-09'
 ---
 
 # 前端路由與骨架
@@ -101,7 +101,7 @@ change 的 `ui-design.md` 仍然寫這次頁面的元件樹、資料來源、畫
 - 工作頁籤列（`WorkspaceTabBar`）：頁籤、小標籤、關閉鈕、空狀態那一句、總覽按鈕
 - 頁籤總覽選單（`WorkspaceTabOverview`，`components/ui/popover`）
 - 沒有任何頁籤時的內容區空狀態（`WorkspaceTabsEmpty`，`components/ui/empty`）
-- 頁籤說明的單一提示：`ShellMain` 裡唯一的一組 `components/ui/toast`；正在顯示的那一則存在 `features/app-shell` 的 `toast-store.ts`，新的一則取代舊的。預設位置是主要內容區底部置中（767 以下在底部導覽之上）；一則提示可帶 `placement: "bottom-end"`，改放視窗右下角、距右緣與下緣各 `--space-lg`（767 以下左右各留 `--space-lg`，仍在底部導覽之上），位置類別都在 `components/app-shell/dimensions.ts`，通知區以 `data-placement` 標出目前位置
+- 頁籤說明的單一提示：`ShellMain` 裡唯一的一組 `components/ui/toast`；正在顯示的那一則存在 `features/app-shell` 的 `toast-store.ts`，新的一則取代舊的。預設位置是主要內容區底部置中（767 以下在底部導覽之上）；一則提示可帶 `placement: "bottom-end"`，改放視窗右下角、距右緣與下緣各 `--space-lg`，寬度最多 384px、也不超過視窗寬減去兩側 `--space-lg`（767 以下距右緣同樣是 `--space-lg`，仍在底部導覽之上），位置類別都在 `components/app-shell/dimensions.ts`，通知區以 `data-placement` 標出目前位置
 - `src/app/workspace-tabs/` 的接線：位置判斷、頁籤層自己的取代導覽、捲動還原、焦點落點、關閉流程、三個快捷鍵
 :::
 

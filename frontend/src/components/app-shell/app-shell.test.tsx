@@ -946,6 +946,7 @@ describe("where the shell places its notice (role-settings: only 06-02 asks for 
     expect(viewport()).toHaveAttribute("data-placement", "bottom-end");
     expect(viewport()?.className).toContain("bottom-25");
     expect(viewport()?.className).toContain("right-(--space-lg)");
+    expect(viewport()?.className).toContain("w-[min(384px,calc(100vw-2*var(--space-lg)))]");
   });
 });
 

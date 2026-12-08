@@ -528,6 +528,27 @@ test("版面 390：S56 的通知靠右下、避開底部導覽，左右各留 24
   expect(Math.round(box.x)).toBe(24);
 });
 
+test("版面 600：S56 的通知最寬 384px、靠右留 24px、在底部導覽之上", async ({ page }) => {
+  const size = { width: 600, height: 844 };
+  await page.setViewportSize(size);
+  await signIn(page, createAdmin());
+  await page.goto(PAGE_PATH);
+  await expect(page.getByRole("group", { name: "角色類型" })).toBeVisible();
+
+  await answerSave(page, 500, async () => errorEnvelope("INTERNAL_ERROR", "Internal error"));
+  await editAndSave(page, "編輯個人資料與密碼");
+  const failed = toast(page, "無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。");
+  await expect(failed).toBeVisible();
+  const nav = await boxOf(page.getByRole("navigation", { name: "主導覽" }));
+  await expect
+    .poll(async () => (await edgeGaps(failed, size))[1])
+    .toBeGreaterThanOrEqual(Math.round(size.height - nav.y));
+  const box = await boxOf(failed);
+  // Prototype `.toast-container`: min(384px, 100vw - 48px) wide.
+  expect(Math.round(box.width)).toBeLessThanOrEqual(384);
+  expect(Math.round(size.width - (box.x + box.width))).toBe(24);
+});
+
 test("版面 390：動作列在標題下方撐滿，取消與儲存平分，確認視窗與抽屜不超出畫面", async ({
   page,
 }) => {

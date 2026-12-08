@@ -46,12 +46,13 @@ export const NOTICE_POSITION = {
  * Where a `bottom-end` notice sits, for the one page whose spec asks for the
  * bottom-right corner (06-02 role settings, Q11; prototype
  * admin/role-settings.html `.toast-container`): space-lg from the right and
- * bottom edges, at most 384px wide. On a phone it keeps space-lg from both
- * sides as the prototype does, and stays above the 84px bottom navigation
- * like the default notice.
+ * bottom edges, at most 384px wide. Below 768px it keeps the same width rule
+ * (space-lg from both sides on a 390px phone) and stays above the 84px bottom
+ * navigation like the default notice.
  */
 export const NOTICE_POSITION_BOTTOM_END = {
   desktop:
     "bottom-(--space-lg) right-(--space-lg) left-auto translate-x-0 w-[min(384px,calc(100vw-2*var(--space-lg)))]",
-  mobile: "bottom-25 right-(--space-lg) left-auto translate-x-0 w-[calc(100vw-2*var(--space-lg))]",
+  mobile:
+    "bottom-25 right-(--space-lg) left-auto translate-x-0 w-[min(384px,calc(100vw-2*var(--space-lg)))]",
 } as const;
