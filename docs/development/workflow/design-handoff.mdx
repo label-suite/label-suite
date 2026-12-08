@@ -49,7 +49,7 @@ repo 是唯一來源，Artifact 上線後改的內容不算數。
 - 步驟 3 完成後跑 `pnpm check:specs`、`pnpm check:flows`、`pnpm check:er`，不跑 `notecraftapp build`；原因見 `design-system-setup` skill 的步驟 8。
 - Token 腳本三個模式：預設重寫 `project/tokens.json`、`--check` 核對每個 `--變數` 都收進或列為略過、`--contrast` 列出兩種主題的對比值。
 - `design/system/tokens/tokens.css` 新增不屬於既有前綴的變數時，要先在腳本的 `FAMILY_RULES` 指定它屬於哪一族。
-- `compare-prototype-styles.mjs` 把 `--base` 取出成暫時的分離 worktree，兩邊的 prototype 各開在系統配的空閒埠，連結 `tokens.css` 的每一頁在淺色與深色各比一次：頁面宣告的每個自訂屬性，以及每個元素的顏色、字型、間距、圓角、陰影、動態與疊層等計算樣式。沒有差異結束碼 0，有差異 1 並逐條列出，參數或環境錯誤 2；`--pages` 只比指定的頁，`--limit` 改每頁列出的條數（0 全列）。結束時以 `git worktree remove` 移除暫時 worktree。
+- `compare-prototype-styles.mjs` 把 `--base` 取出成暫時的分離 worktree，兩邊的 prototype 各開在系統配的空閒埠，連結 `tokens.css` 的每一頁在淺色與深色各比一次每個元素與它的 `::before`、`::after` 的計算樣式（顏色、字型、間距、尺寸、位置、圓角、陰影、動態與疊層），只有這些差異算頁面受影響；token 宣告（`:root` 上自訂屬性的值）的差異在最後彙整列一次，附出現在幾頁，不算頁面差異。兩種都沒有差異結束碼 0，有任一種 1 並逐條列出，參數或環境錯誤 2，被中斷（SIGINT、SIGTERM）時先清理再以 130、143 結束；`--pages` 只比指定的頁，`--limit` 改每頁列出的條數（0 全列）。結束時以 `git worktree remove` 移除暫時 worktree。
 - 第一次跑之前先 `pnpm install`，再跑一次 `pnpm --filter e2e exec playwright install chromium`；腳本用 e2e 套件的 Playwright。
 :::
 
