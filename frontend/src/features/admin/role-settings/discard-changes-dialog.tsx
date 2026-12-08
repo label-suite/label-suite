@@ -70,7 +70,7 @@ export function DiscardChangesDialog({
           <DialogTitle>{t("roleSettings.discard.title")}</DialogTitle>
           <DialogDescription>{t("roleSettings.discard.description")}</DialogDescription>
         </DialogHeader>
-        <DialogFooter className="sm:justify-center">
+        <DialogFooter>
           <Button type="button" variant="ghost" onClick={onKeep}>
             {t("roleSettings.discard.keep")}
           </Button>

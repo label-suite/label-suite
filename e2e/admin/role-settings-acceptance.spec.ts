@@ -12,7 +12,7 @@
  * created itself. The matrix is one row set for the whole deployment, so the
  * journeys run one after another and put back every cell they save.
  */
-import type { ConsoleMessage, Locator, Page } from "@playwright/test";
+import type { ConsoleMessage, Locator, Page, Route } from "@playwright/test";
 
 import { createAccount, type TestAccount } from "../shared/accounts.ts";
 import { errorEnvelope, gate, okEnvelope } from "../shared/api-stubs.ts";
@@ -423,6 +423,109 @@ test("版面 1470：動作列靠右、編輯模式順序、未儲存橫幅在主
   await page.getByRole("button", { name: "重新載入" }).click();
   await expect(conflict).toHaveCount(0);
   await expect(page.getByRole("button", { name: "儲存" })).toBeEnabled();
+});
+
+/** Answers the page's next save with `status` and `body`, writing nothing to the shared matrix. */
+async function answerSave(
+  page: Page,
+  status: number,
+  body: (route: Route) => Promise<string>,
+): Promise<void> {
+  await page.route(`**${MATRIX_API}`, async (route) => {
+    if (route.request().method() !== "PUT") {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({ status, contentType: "application/json", body: await body(route) });
+  });
+}
+
+/**
+ * How far a toast sits from the viewport's right and bottom edges, in whole
+ * pixels, once its entry animation has come to rest.
+ */
+async function edgeGaps(
+  locator: Locator,
+  viewport: { width: number; height: number },
+): Promise<[number, number]> {
+  const box = await boxOf(locator);
+  return [
+    Math.round(viewport.width - (box.x + box.width)),
+    Math.round(viewport.height - (box.y + box.height)),
+  ];
+}
+
+/** Edits one cell and presses 儲存. */
+async function editAndSave(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: "編輯" }).click();
+  await page.getByRole("switch", { name }).or(page.getByRole("checkbox", { name })).click();
+  await page.getByRole("button", { name: "儲存" }).click();
+}
+
+test("版面 1470：S55、S56 的通知在右下角，取消確認視窗的按鈕靠右", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await signIn(page, createAdmin());
+  await page.goto(PAGE_PATH);
+  await expect(table(page)).toBeVisible();
+
+  // The saves are answered in the browser so this journey writes nothing to
+  // the shared matrix; only where the notices sit is under test here.
+  await answerSave(page, 200, async (route) => {
+    const current = await route.fetch({ method: "GET" });
+    const read = (await current.json()) as { data: unknown };
+    return okEnvelope({ changed: true, matrix: read.data });
+  });
+  await editAndSave(page, EXPORT);
+  const saved = toast(page, "角色權限設定已儲存");
+  await expect(saved).toBeVisible();
+  // Prototype admin/role-settings.html `.toast-container`: 24px from the right and bottom edges.
+  await expect.poll(() => edgeGaps(saved, DESKTOP)).toEqual([24, 24]);
+  expect((await boxOf(saved)).x).toBeGreaterThan(DESKTOP.width / 2);
+  await page.unroute(`**${MATRIX_API}`);
+
+  await answerSave(page, 500, async () => errorEnvelope("INTERNAL_ERROR", "Internal error"));
+  await editAndSave(page, EXPORT);
+  const failed = toast(page, "無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。");
+  await expect(failed).toBeVisible();
+  await expect.poll(() => edgeGaps(failed, DESKTOP)).toEqual([24, 24]);
+  await failed.getByRole("button", { name: "關閉通知" }).click();
+
+  // Still editing with the change kept: 取消 asks first.
+  await page.getByRole("button", { name: "取消" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "有未儲存的變更" });
+  await expect(dialog).toBeVisible();
+  const [frame, keep, discard] = [
+    await boxOf(dialog),
+    await boxOf(dialog.getByRole("button", { name: "繼續編輯" })),
+    await boxOf(dialog.getByRole("button", { name: "放棄變更" })),
+  ];
+  // Prototype shared/modal.css `.modal-actions`: justify-content flex-end.
+  expect(discard.x).toBeGreaterThan(keep.x);
+  expect(Math.abs(keep.y - discard.y)).toBeLessThanOrEqual(1);
+  expect(frame.x + frame.width - (discard.x + discard.width)).toBeLessThanOrEqual(32);
+  expect(keep.x).toBeGreaterThan(frame.x + frame.width / 2 - keep.width);
+  await dialog.getByRole("button", { name: "放棄變更" }).click();
+});
+
+test("版面 390：S56 的通知靠右下、避開底部導覽，左右各留 24px", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await signIn(page, createAdmin());
+  await page.goto(PAGE_PATH);
+  await expect(page.getByRole("group", { name: "角色類型" })).toBeVisible();
+
+  await answerSave(page, 500, async () => errorEnvelope("INTERNAL_ERROR", "Internal error"));
+  await editAndSave(page, "編輯個人資料與密碼");
+  const failed = toast(page, "無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。");
+  await expect(failed).toBeVisible();
+  // The prototype puts it 24px from the bottom, on top of the 84px bottom
+  // navigation; the shell keeps every notice above that bar on a phone.
+  const nav = await boxOf(page.getByRole("navigation", { name: "主導覽" }));
+  await expect
+    .poll(async () => (await edgeGaps(failed, PHONE))[1])
+    .toBeGreaterThanOrEqual(Math.round(PHONE.height - nav.y));
+  const box = await boxOf(failed);
+  expect(Math.round(PHONE.width - (box.x + box.width))).toBe(24);
+  expect(Math.round(box.x)).toBe(24);
 });
 
 test("版面 390：動作列在標題下方撐滿，取消與儲存平分，確認視窗與抽屜不超出畫面", async ({

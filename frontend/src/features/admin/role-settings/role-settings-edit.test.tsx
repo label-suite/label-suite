@@ -165,6 +165,19 @@ describe("cancelling (06-02 §取消要先確認)", () => {
     ).toEqual(["繼續編輯", "放棄變更"]);
   });
 
+  it("[06-02-S16] lines the dialog's two buttons up on the right, as the prototype's modal actions", async () => {
+    const { user } = await editing();
+    await user.click(checkbox("審核員", "下載/匯出資料結果"));
+
+    await user.click(screen.getByRole("button", { name: "取消" }));
+
+    const dialog = screen.getByRole("alertdialog", { name: "有未儲存的變更" });
+    const footer = within(dialog).getByRole("button", { name: "放棄變更" }).parentElement;
+    expect(footer).toHaveAttribute("data-slot", "dialog-footer");
+    expect(footer?.className).toContain("sm:justify-end");
+    expect(footer?.className).not.toContain("sm:justify-center");
+  });
+
   it("[06-02-S17] keeps the change and the banner on 繼續編輯, focus back on 取消", async () => {
     const { user } = await editing();
     const box = checkbox("審核員", "下載/匯出資料結果");
