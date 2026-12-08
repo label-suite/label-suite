@@ -46,7 +46,9 @@ import {
 import {
   ROLE_MATRIX_CHANGES_URL,
   ROLE_MATRIX_URL,
+  defaultMatrix,
   roleMatrixHandler,
+  roleMatrixSavedBody,
 } from "@/test/role-matrix-fixtures";
 import { USERS_URL, usersHandler } from "@/test/user-fixtures";
 
@@ -872,18 +874,69 @@ describe("the role settings page (06-02 §進到角色設定)", () => {
     );
   });
 
-  it("[06-02-S14] switches back to 使用者管理, where the list loads and the add form opens", async () => {
+  it("[06-02-S14] switches back to 使用者管理 after a successful save, where the list loads and the add form opens", async () => {
     const user = userEvent.setup();
-    server.use(signedInHandler(SAMPLE_ADMIN), usersHandler(), roleMatrixHandler());
+    server.use(
+      signedInHandler(SAMPLE_ADMIN),
+      usersHandler(),
+      roleMatrixHandler(),
+      http.put(ROLE_MATRIX_URL, () =>
+        HttpResponse.json(
+          roleMatrixSavedBody(
+            true,
+            defaultMatrix(4, [
+              { roleKey: "reviewer", permissionKey: "dataset.export", allowed: true },
+            ]),
+          ),
+        ),
+      ),
+    );
 
     const current = openAt("/admin/role-settings");
-    await screen.findByRole("heading", { level: 2, name: "角色權限矩陣" });
+    await screen.findByRole("table", { name: "角色權限矩陣" });
+    await user.click(screen.getByRole("button", { name: "編輯" }));
+    await user.click(screen.getByRole("checkbox", { name: "審核員 × 下載/匯出資料結果" }));
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+    expect(await screen.findByText("角色權限設定已儲存")).toBeInTheDocument();
+    expect(current.state.location.pathname).toBe("/admin/role-settings");
     await user.click(screen.getByRole("tab", { name: "使用者管理" }));
 
     await expectPath(current, "/admin/user-management");
     expect(await screen.findByRole("cell", { name: "Alex Wang" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "新增使用者" }));
     expect(await screen.findByRole("dialog", { name: "新增使用者" })).toBeInTheDocument();
+  });
+
+  it("編輯中途被降為平台成員: a refused save takes a demoted admin to the dashboard, replacing history, with no notice", async () => {
+    const user = userEvent.setup();
+    let demoted = false;
+    server.use(
+      http.get(CURRENT_SESSION_URL, () =>
+        HttpResponse.json(sessionBody(demoted ? SPEC_MEMBER : SAMPLE_ADMIN)),
+      ),
+      roleMatrixHandler(),
+      http.put(ROLE_MATRIX_URL, () => {
+        demoted = true;
+        return HttpResponse.json(
+          { ...errorBody({ code: "INTERNAL_ERROR" }), code: "PERMISSION_DENIED" },
+          { status: 403 },
+        );
+      }),
+    );
+    const before = window.history.length;
+
+    const current = openAt("/admin/role-settings");
+    await screen.findByRole("table", { name: "角色權限矩陣" });
+    await user.click(screen.getByRole("button", { name: "編輯" }));
+    await user.click(screen.getByRole("checkbox", { name: "審核員 × 下載/匯出資料結果" }));
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    await expectPath(current, "/dashboard/dashboard");
+    expect(window.history.length).toBe(before);
+    expect(screen.queryByText("無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "無法開啟角色權限設定" })).toBeNull();
+    // The shell keeps one toast across tests; this page must not have shown an error one.
+    expect(document.querySelector("[data-slot=toast][data-variant=error]")).toBeNull();
   });
 
   it("reads the role label 系統管理員, and System Admin in English", async () => {

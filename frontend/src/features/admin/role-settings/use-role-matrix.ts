@@ -11,7 +11,7 @@
  * The read is not repeated on window focus or reconnect: only 重試, 重新載入
  * and a save that changed something read it again.
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { classifyRejection, isApiError, isAuthError, traceIdOf } from "@/api/api-error";
 import { useGetRoleMatrix } from "@/api/generated/label-suite";
@@ -54,6 +54,15 @@ export interface RoleMatrix {
   state: RoleMatrixState;
   /** Reports a refusal for lack of access from any of the page's requests. */
   reportAccessLost: () => void;
+  /**
+   * Shows the stored-invalid state with `message` until the next read answers
+   * (a save that met a saved matrix gone bad, Q21); the caller sends the notice.
+   */
+  markStoredInvalid: (message: string) => void;
+  /** Reads the matrix again for 重新載入; resolves with it, or null when the read failed. */
+  reload: () => Promise<RoleMatrixData | null>;
+  /** A read is on the way. */
+  reading: boolean;
 }
 
 /** Whether `error` is a refusal for lack of access (`403 PERMISSION_DENIED`, or a `401` left over). */
@@ -93,18 +102,28 @@ export function useRoleMatrix({ notify, recheck }: RoleMatrixOptions): RoleMatri
     }
   }, [storedInvalid, errorUpdateCount, notify]);
 
+  const [override, setOverride] = useState<string | null>(null);
   const retry = () => {
-    void refetch();
+    void refetch().then(() => {
+      setOverride(null);
+    });
   };
   const state = matrixState({
     lost: access.lost || denied,
     stillAllowed: access.stillAllowed,
     error,
-    storedInvalid,
+    storedInvalid: storedInvalid ?? override,
     retry: { retry, retrying: isFetching },
     data: query.data?.data,
   });
-  return { state, reportAccessLost: report };
+  const reload = useCallback(async () => (await refetch()).data?.data ?? null, [refetch]);
+  return {
+    state,
+    reportAccessLost: report,
+    markStoredInvalid: setOverride,
+    reload,
+    reading: isFetching,
+  };
 }
 
 /** The inputs of {@link matrixState}. */

@@ -330,6 +330,41 @@ describe("apiFetch error envelopes", () => {
     expect(error.fieldErrors).toEqual(errors);
   });
 
+  it("carries the per-item errors of a 400 application-rule error (api-envelope delta)", async () => {
+    const errors = [
+      {
+        location: "body",
+        field: "cells.annotator.task.detail.view",
+        code: "missing",
+        message: "This cell is missing.",
+      },
+    ];
+    server.use(
+      http.get(HEALTH_URL, () =>
+        HttpResponse.json(
+          { ...errorBody({ code: "INTERNAL_ERROR" }), code: "ADMIN_ROLE_MATRIX_INVALID", errors },
+          { status: 400 },
+        ),
+      ),
+    );
+
+    const error = asApiError(await failureOf());
+
+    expect(error).toMatchObject({ kind: "http", status: 400, code: "ADMIN_ROLE_MATRIX_INVALID" });
+    expect(error.fieldErrors).toEqual(errors);
+  });
+
+  it("drops errors that any other status carries", async () => {
+    const errors = [{ location: "body", field: "x", code: "y", message: "z" }];
+    server.use(
+      http.get(HEALTH_URL, () =>
+        HttpResponse.json({ ...errorBody({ code: "INTERNAL_ERROR" }), errors }, { status: 409 }),
+      ),
+    );
+
+    expect(asApiError(await failureOf()).fieldErrors).toBeNull();
+  });
+
   it("still treats an error envelope without the errors key as http", async () => {
     const body: Record<string, unknown> = { ...errorBody({ code: "INTERNAL_ERROR" }) };
     delete body.errors;

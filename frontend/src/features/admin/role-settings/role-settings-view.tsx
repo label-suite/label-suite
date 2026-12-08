@@ -1,4 +1,4 @@
-import { useId, useMemo, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { BlockedScreen } from "@/components/blocked-screen";
@@ -6,12 +6,14 @@ import type { SheetSide } from "@/components/ui/sheet";
 import { DASHBOARD_HREF } from "@/lib/route-paths";
 
 import type { Notify } from "../notice";
-import { valuesOf } from "./matrix-cells";
+import { DiscardChangesDialog } from "./discard-changes-dialog";
 import { MatrixSkeleton } from "./matrix-skeleton";
 import { MatrixToolbar } from "./matrix-toolbar";
 import { PermissionMatrixTable } from "./permission-matrix-table";
 import { RoleSettingsBanners } from "./role-settings-banners";
-import { useRoleMatrix, type RoleMatrixState } from "./use-role-matrix";
+import { useMatrixDraft, type MatrixDraft } from "./use-matrix-draft";
+import { useMatrixSave, type MatrixSave } from "./use-matrix-save";
+import { useRoleMatrix, type MatrixRetry, type RoleMatrixState } from "./use-role-matrix";
 
 /** Props of {@link RoleSettingsView}. */
 export interface RoleSettingsViewProps {
@@ -27,25 +29,54 @@ export interface RoleSettingsViewProps {
   layout: "table" | "segments";
 }
 
-const NO_INVALID: ReadonlySet<string> = new Set();
-
 /**
  * The role settings page below the shell (role-settings ui-design §元件樹
- * RoleSettingsView, §畫面狀態): the page's banners, then the header the page
- * hands in, then the matrix section. Refused for lack of access while still a
- * system administrator, the whole section becomes the shared denied screen
- * and the banners go (clarification Q22, design D16); the header and the tabs
- * stay. The page passes in what belongs to other features: the toast, the
- * session recheck and the viewport.
+ * RoleSettingsView, §畫面狀態, §互動與表單): the page's banners, then the
+ * header the page hands in, then the matrix section. Refused for lack of
+ * access while still a system administrator, the whole section becomes the
+ * shared denied screen and the banners go (clarification Q22, design D16);
+ * the header and the tabs stay. Leaving the page is never held up and no
+ * `beforeunload` is set (clarification Q1): the draft goes with the page. The
+ * page passes in what belongs to other features: the toast, the session
+ * recheck and the viewport.
  */
 export function RoleSettingsView({ header, notify, recheck }: RoleSettingsViewProps) {
-  const { state } = useRoleMatrix({ notify, recheck });
+  const matrix = useRoleMatrix({ notify, recheck });
+  const { state } = matrix;
+  const saved = state.status === "ready" ? state.matrix : null;
+  const draft = useMatrixDraft(saved);
+  const saver = useMatrixSave({
+    notify,
+    matrix: saved,
+    draft,
+    onAccessLost: matrix.reportAccessLost,
+    onStoredInvalid: matrix.markStoredInvalid,
+  });
+  const editing = draft.mode === "edit" && saved !== null;
+  const conflict: MatrixRetry | null =
+    editing && draft.conflict
+      ? {
+          retry: () => {
+            void matrix.reload().then((latest) => {
+              if (latest === null) draft.leave();
+              else draft.reload(latest);
+            });
+          },
+          retrying: matrix.reading,
+        }
+      : null;
 
   return (
     <>
-      <RoleSettingsBanners state={state} />
+      {state.status === "denied" ? null : (
+        <RoleSettingsBanners state={state} unsaved={editing && draft.isDirty} conflict={conflict} />
+      )}
       {header}
-      {state.status === "denied" ? <DeniedScreen /> : <MatrixSection state={state} />}
+      {state.status === "denied" ? (
+        <DeniedScreen />
+      ) : (
+        <MatrixSection state={state} draft={draft} saver={saver} />
+      )}
     </>
   );
 }
@@ -69,31 +100,61 @@ function DeniedScreen() {
 interface MatrixSectionProps {
   /** The matrix's state, never denied here. */
   state: RoleMatrixState;
+  /** The mode and the draft. */
+  draft: MatrixDraft;
+  /** Saving the draft. */
+  saver: MatrixSave;
 }
 
-/** The title, the actions and the matrix in its loading, error or loaded state. */
-function MatrixSection({ state }: MatrixSectionProps) {
+/** The title, the actions, the matrix in its current state, and the cancel confirmation. */
+function MatrixSection({ state, draft, saver }: MatrixSectionProps) {
   const titleId = useId();
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const historyRef = useRef<HTMLButtonElement>(null);
+  const [confirming, setConfirming] = useState(false);
   const failed = state.status === "loadError" || state.status === "storedInvalid";
   const matrix = state.status === "ready" ? state.matrix : null;
-  const values = useMemo(() => (matrix === null ? null : valuesOf(matrix)), [matrix]);
+  const editing = draft.mode === "edit" && matrix !== null;
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-(--space-lg)">
       <MatrixToolbar
         titleId={titleId}
         hideDescription={failed}
+        mode={editing ? "edit" : "view"}
         canEdit={matrix !== null}
-        onEdit={() => undefined}
+        saving={saver.saving}
+        canSave={!draft.conflict}
+        cancelRef={cancelRef}
+        historyRef={historyRef}
+        onEdit={draft.enterEdit}
+        onCancel={() => {
+          if (draft.isDirty) setConfirming(true);
+          else draft.discard();
+        }}
+        onSave={saver.save}
+        onHistory={() => undefined}
       />
       {state.status === "loading" ? <MatrixSkeleton /> : null}
-      {matrix !== null && values !== null ? (
+      {matrix !== null && draft.values !== null ? (
         <PermissionMatrixTable
           matrix={matrix}
-          values={values}
-          editable={false}
-          invalid={NO_INVALID}
-          onChange={() => undefined}
+          values={draft.values}
+          editable={editing && !saver.saving}
+          invalid={draft.invalid}
+          onChange={draft.setCell}
+        />
+      ) : null}
+      {confirming ? (
+        <DiscardChangesDialog
+          returnFocus={cancelRef.current}
+          onKeep={() => {
+            setConfirming(false);
+          }}
+          onDiscard={() => {
+            setConfirming(false);
+            draft.discard();
+          }}
         />
       ) : null}
     </section>

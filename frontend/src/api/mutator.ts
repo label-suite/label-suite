@@ -270,7 +270,9 @@ async function sendOnce<T>(
         message: body.message,
         traceId: body.traceId,
         timestamp: body.timestamp,
-        fieldErrors: response.status === 422 ? (body.errors ?? null) : null,
+        // A 422 and a 400 application-rule error may name items (api-envelope delta).
+        fieldErrors:
+          response.status === 422 || response.status === 400 ? (body.errors ?? null) : null,
       });
     }
     throw new ApiError({
