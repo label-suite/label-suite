@@ -39,6 +39,15 @@ export const SCAN = [
 // Where a cited file is looked for, in this order, when the path is not
 // already relative to the repo root or to the citing document.
 const SEARCH_BASES = ["design/prototype", "design/system", "docs/specs", "docs"];
+
+// The token source: its first :root gives the light-theme colour of a token
+// cited next to a hex value (logo SVGs).
+export const TOKEN_SOURCE = "design/system/tokens/tokens.css";
+
+// When several files share a cited name, the first directory here that holds
+// exactly one of them wins: an unprefixed `tokens.css` is the token source, and
+// any other shared name prefers the prototype.
+export const PREFERRED_DIRS = ["design/system/tokens/", "design/prototype/"];
 const INDEX_SKIP = new Set(["node_modules", ".git", ".astro", "worktrees", "dist", ".impeccable"]);
 
 const EXT = "html|js|mjs|cjs|css|md|mdx|json|svg|tsx|ts|jsx|yaml|yml|py|sh";
@@ -102,8 +111,10 @@ export function resolveFile(cited, fromDoc, index) {
     hits.push(...[...index.keys()].filter((k) => k.endsWith(cited)));
   if (hits.length === 1) return { file: hits[0] };
   if (hits.length > 1) {
-    const proto = hits.filter((h) => h.startsWith("design/prototype/"));
-    if (proto.length === 1) return { file: proto[0] };
+    for (const dir of PREFERRED_DIRS) {
+      const preferred = hits.filter((h) => h.startsWith(dir));
+      if (preferred.length === 1) return { file: preferred[0] };
+    }
     return { error: `ambiguous file ${cited}: ${hits.join(", ")}` };
   }
   return { error: `file not found: ${cited}` };
@@ -1461,7 +1472,9 @@ export function checkCitations({
   const warnings = [];
   const stats = { citations: 0, historical: 0, external: 0, allowed: 0, verified: 0, unnamed: 0 };
   const usedAllow = new Set();
-  const tokensCss = index.get("design/prototype/assets/tokens.css");
+  const tokensCss = index.get(TOKEN_SOURCE);
+  if (!tokensCss)
+    errors.push(`token source ${TOKEN_SOURCE} not found; logo colour citations cannot be checked`);
   const values = tokensCss ? tokenValues(readFileSync(tokensCss, "utf8")) : new Map();
   for (const doc of docs) {
     const text = readFileSync(join(root, doc), "utf8");

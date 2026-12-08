@@ -12,10 +12,9 @@
 # The frontend package itself, including nginx.conf and the Vite build inputs
 !frontend
 
-# tokens.css is the single source of colour, type and spacing; the
-# extract-tokens plugin fails the build when it is missing (frontend-skeleton
-# design D8)
-!design/prototype/assets
+# The token source (tokens.css and data-palette.css); the extract-tokens plugin
+# fails the build when it is missing (frontend-skeleton design D8)
+!design/system/tokens
 
 # Workspace manifests. e2e/package.json is needed even though Playwright is not
 # installed: with an importer missing, --frozen-lockfile fails

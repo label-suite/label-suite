@@ -15,10 +15,15 @@ import {
   logicFlowComponentFiles,
   logicFlowDocs,
   logicFlowSegments,
+  resolveFile,
 } from "../check-citations.mjs";
 
-// A throwaway repo: one prototype page and one design doc citing it, plus
-// any extra files a test needs ({ path: text }).
+// The smallest token source checkCitations needs to find; without it every run
+// reports the missing source.
+const TOKEN_SOURCE_STUB = ":root { --color-primary: #4F46E5; }\n";
+
+// A throwaway repo: one prototype page, a stub token source and one design doc
+// citing them, plus any extra files a test needs ({ path: text }).
 function repo(doc, extra = {}, docPath = "design/system/pages/a.md") {
   const root = mkdtempSync(join(tmpdir(), "citations-"));
   const put = (rel, text) => {
@@ -35,6 +40,7 @@ function repo(doc, extra = {}, docPath = "design/system/pages/a.md") {
       "",
     ].join("\n"),
   );
+  put("design/system/tokens/tokens.css", TOKEN_SOURCE_STUB);
   for (const [rel, text] of Object.entries(extra)) put(rel, text);
   put(docPath, doc);
   return checkCitations({ root, docs: [docPath] });
@@ -178,7 +184,7 @@ test("`<svg>` is met by an opening tag with attributes, not by a longer tag name
 
 test("a design token is met by its light-theme value from tokens.css", () => {
   const extra = {
-    "design/prototype/assets/tokens.css": [
+    "design/system/tokens/tokens.css": [
       ":root {",
       "  --color-ink: #1E1B4B;",
       "}",
@@ -195,6 +201,41 @@ test("a design token is met by its light-theme value from tokens.css", () => {
   };
   assert.equal(repo("字標用 `--color-ink`（`assets/logo.svg:2`）\n", extra).stats.verified, 1);
   assert.equal(repo("字標用 `--color-ink`（`assets/logo.svg:3`）\n", extra).warnings.length, 1);
+});
+
+// Both the token source and the prototype entry are named tokens.css.
+const TOKEN_FILES = new Map(
+  [
+    "design/system/tokens/tokens.css",
+    "design/prototype/assets/tokens.css",
+    "design/prototype/pages/shared/sidebar.js",
+    "design/system/artifact/project/sidebar.js",
+  ].map((rel) => [rel, `/abs/${rel}`]),
+);
+
+test("an unprefixed tokens.css resolves to the token source", () => {
+  assert.deepEqual(resolveFile("tokens.css", "design/system/brand.md", TOKEN_FILES), {
+    file: "design/system/tokens/tokens.css",
+  });
+});
+
+test("assets/tokens.css still resolves to the prototype entry", () => {
+  assert.deepEqual(resolveFile("assets/tokens.css", "design/system/brand.md", TOKEN_FILES), {
+    file: "design/prototype/assets/tokens.css",
+  });
+});
+
+test("other same-name files still prefer design/prototype/", () => {
+  assert.deepEqual(resolveFile("sidebar.js", "design/system/brand.md", TOKEN_FILES), {
+    file: "design/prototype/pages/shared/sidebar.js",
+  });
+});
+
+test("a missing token source is an error", () => {
+  const root = mkdtempSync(join(tmpdir(), "citations-"));
+  const r = checkCitations({ root, docs: [], logicFlowDocs: [], logicFlowComponents: [] });
+  assert.equal(r.errors.length, 1);
+  assert.match(r.errors[0], /design\/system\/tokens\/tokens\.css not found/);
 });
 
 test("a usage row in a component doc is met by the component slug", () => {
@@ -446,6 +487,8 @@ test("an unused spec allowlist entry is an error", () => {
 test("checkCitations reports spec reference errors with the rest", () => {
   const root = mkdtempSync(join(tmpdir(), "spec-refs-"));
   mkdirSync(join(root, "docs/specs/01-mod"), { recursive: true });
+  mkdirSync(join(root, "design/system/tokens"), { recursive: true });
+  writeFileSync(join(root, "design/system/tokens/tokens.css"), TOKEN_SOURCE_STUB);
   writeFileSync(join(root, "docs/specs/01-mod/01-a.mdx"), PAGE_A);
   writeFileSync(
     join(root, "docs/specs/01-mod/index.mdx"),
