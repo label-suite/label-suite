@@ -63,8 +63,8 @@ const CODE_EXACT = [
   "scripts/check-junit-skips.mjs",
 ];
 const CODE_PREFIXES = ["backend/", "frontend/"];
-/** Read by the frontend's token extraction and by the dashboard e2e journey. */
-const PROTOTYPE_ASSETS = "design/prototype/assets/";
+/** The token source, read by the frontend's token extraction and by the dashboard e2e journey. */
+const DESIGN_TOKENS = "design/system/tokens/";
 
 /**
  * The path table. Each output is true when a changed path equals one of
@@ -72,8 +72,8 @@ const PROTOTYPE_ASSETS = "design/prototype/assets/";
  */
 const TABLE = {
   code: { exact: CODE_EXACT, prefixes: CODE_PREFIXES },
-  frontend: { exact: CODE_EXACT, prefixes: [...CODE_PREFIXES, PROTOTYPE_ASSETS] },
-  e2e: { exact: CODE_EXACT, prefixes: [...CODE_PREFIXES, PROTOTYPE_ASSETS, "e2e/"] },
+  frontend: { exact: CODE_EXACT, prefixes: [...CODE_PREFIXES, DESIGN_TOKENS] },
+  e2e: { exact: CODE_EXACT, prefixes: [...CODE_PREFIXES, DESIGN_TOKENS, "e2e/"] },
   api_contract: {
     exact: [
       "docs/diagrams/architecture/api.openapi.json",

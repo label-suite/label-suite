@@ -6,7 +6,7 @@ description: 為 NoteCraft 的 MDX 筆記生成豐富的視覺化與動態互動
 <!--
   Localized for Label Suite from fullstack-ai-sdd-workflow-scaffold (content-visualize, see VERSION).
   Label Suite changes: visual tokens come from the label-suite-design skill
-  (source: design/prototype/assets/tokens.css); notes live in docs/; commands use
+  (source: design/system/tokens/tokens.css); notes live in docs/; commands use
   pnpm docs:serve and pnpm exec notecraftapp build docs; step 4 warns that the
   serve watcher and a manual build must not run together (issue #172).
 
@@ -481,7 +481,7 @@ export default function ThreeSkeleton() {
 
 ## 預設樣式 —— 依循 label-suite-design
 
-本專案的設計 token 整理在 `label-suite-design` Skill（來源是 `design/prototype/assets/tokens.css`），定義了色票、字體、字級、間距、圓角、陰影等視覺語彙。生成元件時，**請以 `label-suite-design` 為預設樣式來源**：
+本專案的設計 token 整理在 `label-suite-design` Skill（來源是 `design/system/tokens/tokens.css`），定義了色票、字體、字級、間距、圓角、陰影等視覺語彙。生成元件時，**請以 `label-suite-design` 為預設樣式來源**：
 
 - 在第 3 步「生成元件」之前，若尚未在本次對話中讀過 `label-suite-design`，先讀取其 SKILL.md，了解色票 token 與對應的 Tailwind class、字級與間距系統
 - 元件的色彩、字級、間距、圓角、陰影、互動狀態（hover / focus / active）等，一律遵循 `label-suite-design` 的規範

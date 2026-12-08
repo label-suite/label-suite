@@ -16,7 +16,7 @@ import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 
 /* ================================================================ 【骨架】不可修改 ================================================================ */
 
-/* ---------------------------------------------------------------- 色票（label-suite-design，來源 design/prototype/assets/tokens.css） */
+/* ---------------------------------------------------------------- 色票（label-suite-design，來源 design/system/tokens/tokens.css） */
 
 const PRIMARY_STRONG = "#4F46E5"; // --color-primary-strong
 const PRIMARY = "#6366F1"; // --color-primary

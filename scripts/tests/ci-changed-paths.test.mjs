@@ -98,11 +98,11 @@ describe("matchOutputs: one positive and one negative example per output", () =>
   // [output, a path that turns it on, a path that leaves it off]
   const CASES = [
     ["code", "backend/app/main.py", "e2e/system-health/dev-health.spec.ts"],
-    ["code", "frontend/src/main.tsx", "design/prototype/assets/tokens.css"],
-    ["frontend", "design/prototype/assets/tokens.css", "design/prototype/pages/login.html"],
+    ["code", "frontend/src/main.tsx", "design/system/tokens/tokens.css"],
+    ["frontend", "design/system/tokens/tokens.css", "design/prototype/assets/tokens.css"],
     ["frontend", "frontend/src/main.tsx", "e2e/x.spec.ts"],
-    ["e2e", "e2e/system-health/dev-health.spec.ts", "design/prototype/pages/login.html"],
-    ["e2e", "design/prototype/assets/data-palette.css", "docs/index.mdx"],
+    ["e2e", "e2e/system-health/dev-health.spec.ts", "design/prototype/assets/data-palette.css"],
+    ["e2e", "design/system/tokens/data-palette.css", "docs/index.mdx"],
     ["e2e", "backend/app/main.py", "docs/index.mdx"],
     ["api_contract", "frontend/src/api/client.ts", "frontend/src/pages/Login.tsx"],
     [

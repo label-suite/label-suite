@@ -1,5 +1,5 @@
 {
-  "$comment": "Hand-maintained usage notes for scripts/build-design-artifact-tokens.mjs. Notes are drawn from design/system/MASTER.md and design/system/brand.md; the script appends the computed contrast and the tokens.css line comment. Values never live here: they come from design/prototype/assets/tokens.css.",
+  "$comment": "Hand-maintained usage notes for scripts/build-design-artifact-tokens.mjs. Notes are drawn from design/system/MASTER.md and design/system/brand.md; the script appends the computed contrast and the tokens.css line comment. Values never live here: they come from design/system/tokens/tokens.css.",
   "tokens": {
     "color-primary": "品牌主色（Indigo）。用於按鈕與 `.page-btn.active` 的填色、作用中分頁底線、焦點框、選取狀態與圖示。不當文字色：主色文字（含連結、次要按鈕文字）一律用 {color-primary-strong}。",
     "color-secondary": "輔助色（較淺的 Indigo），只作裝飾與大面積填色（含圖表的第二色），不承載文字，也不當圖示色（圖示用 {color-primary}）。",

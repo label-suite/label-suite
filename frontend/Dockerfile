@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # Frontend image. The build context is the repository root, not frontend/: the
-# production build reads pnpm-lock.yaml, pnpm-workspace.yaml and
-# design/prototype/assets/tokens.css, all of which sit outside frontend/
+# production build reads pnpm-lock.yaml, pnpm-workspace.yaml and the token
+# source in design/system/tokens/, all of which sit outside frontend/
 # (system-design component list, this file's row; frontend-skeleton design D8).
 # Two stages, so the served image carries only the static output - no Node, no
 # node_modules, no Playwright (system-design D6).
@@ -38,10 +38,10 @@ RUN npm install -g "pnpm@$(node -p "require('./package.json').packageManager.spl
 # @playwright/test is never downloaded into this stage.
 RUN pnpm install --frozen-lockfile --filter frontend...
 
-# The extract-tokens Vite plugin resolves the token file relative to
-# frontend/build/, so the repository layout is reproduced here; without it the
-# build fails loudly (frontend-skeleton design D8).
-COPY design/prototype/assets ./design/prototype/assets
+# The extract-tokens Vite plugin resolves the token source in design/system/tokens/
+# relative to frontend/build/, so the repository layout is reproduced here;
+# without it the build fails loudly (frontend-skeleton design D8).
+COPY design/system/tokens ./design/system/tokens
 COPY frontend ./frontend
 
 # Empty by default: this image's own nginx serves the API from the same origin,

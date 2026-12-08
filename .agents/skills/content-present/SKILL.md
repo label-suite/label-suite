@@ -7,7 +7,7 @@ description: 把一篇 NoteCraft MDX 筆記轉成一份 16:9 多頁簡報（deck
   Localized for Label Suite from the skill-template bundled with
   notecraftapp (content-present, see VERSION). Label Suite changes: the design
   system is the label-suite-design skill (source:
-  design/prototype/assets/tokens.css); notes live in docs/, so a deck's file
+  design/system/tokens/tokens.css); notes live in docs/, so a deck's file
   name stays flat while its slug keeps the note's folders; layer-1 verification
   is pnpm docs:serve's rebuild or pnpm exec notecraftapp build docs --rebuild — never both
   at once (issue #172); no subagent is dispatched in this copy (issue #313).

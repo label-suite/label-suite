@@ -9,7 +9,7 @@
 本檔是依 [`design-system-setup`](../../.claude/skills/design-system-setup/SKILL.md) 的四種依據，**從 prototype 的實際程式碼反推重建**的。因此：
 
 - **章節名沿用**那些註解指名的名字（§Buttons、§Inputs、§Empty State、§Desktop Content Tabs、§Metric KPI Tile…），這樣既有註解才不會變成懸空引用。
-- **版本號與行號引用無法重現**：`tokens.css:3`（「updated 2026-04-18」）、`:33` 與 `:210`（「MASTER.md v1.7.1」）、`:97`（「MASTER.md Changelog」）、`annotation-workspace.config.js:3985`（「MASTER.md:1423-1482」）、`:3988`（「MASTER.md:1482」）指的都是原件的版本與行數。本檔從第 1 版重新起算，**那五處引用在本 repo 解析不到**，記在 [`design-gaps.md`](design-gaps.md) G-25。
+- **版本號與行號引用無法重現**：`design/system/tokens/tokens.css:3`（「updated 2026-04-18」）、`:33` 與 `:210`（「MASTER.md v1.7.1」）、`:97`（「MASTER.md Changelog」）、`annotation-workspace.config.js:3985`（「MASTER.md:1423-1482」）、`:3988`（「MASTER.md:1482」）指的都是原件的版本與行數。本檔從第 1 版重新起算，**那五處引用在本 repo 解析不到**，記在 [`design-gaps.md`](design-gaps.md) G-25。
 - 原始 repo 的 `design/system/` 依 `design-handoff` 鐵律是**參照，不是依據**，所以本檔沒有從它抄任何內容。
 
 ## 怎麼查
@@ -23,7 +23,7 @@
 | 品牌層的規則：鐵律、內容與語氣、視覺語彙、圖示、logo 與 CIS 使用 | [`brand.md`](brand.md) |
 | 原型和規格對不上、或缺證據的地方 | [`design-gaps.md`](design-gaps.md) |
 | 某個視圖怎麼在 prototype 上叫出來 | [`handoff/manifest.json`](handoff/) 的視圖 ID 與 `how` |
-| token 的實際值 | `design/prototype/assets/tokens.css`，或 `label-suite-design` skill。**本目錄一律只寫 token 名，不抄 hex** |
+| token 的實際值 | `design/system/tokens/tokens.css`（資料色 `design/system/tokens/data-palette.css`），或 `label-suite-design` skill。**除了 `tokens/` 這份正本，本目錄一律只寫 token 名，不抄 hex** |
 | 業務規則 | `docs/specs/`。本目錄不重述規則，只連過去 |
 
 ## 命名約定
@@ -159,7 +159,7 @@ prototype 註解指名了章節，但 b1 沒有證據；b2 依它們的出貨實
 | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
 | [Card](components/card.md) | §Cards（`pages/dashboard/dashboard.layout.css:171`） | 0 | 3 | 2 | 1 | ✅ b2 完成（#423 抽成 `pages/shared/card.css`，G-41） |
 | [Tooltip](components/tooltip.md) | §Tooltip（`pages/task-management/task-config.css:259`） | 0 | 2 | 1 | 0 | ✅ b2 完成；b3 補上審核說明變體 |
-| [Step Indicator](components/step-indicator.md) | §Step Indicator（`assets/tokens.css:21`） | 0 | 1 | 0 | 0 | ✅ b2 完成（**單頁專屬**） |
+| [Step Indicator](components/step-indicator.md) | §Step Indicator（`design/system/tokens/tokens.css:21`） | 0 | 1 | 0 | 0 | ✅ b2 完成（**單頁專屬**） |
 
 ### 只「引用」、不重寫的
 
@@ -167,7 +167,7 @@ prototype 的註解另外指名的章節裡，這一個不是元件（b1 原列�
 
 | 章節 | 引用處 | 待 |
 | :--- | :--- | :--- |
-| §Changelog | `assets/tokens.css:90` | 原件的版本紀錄，本檔從第 1 版起算 |
+| §Changelog | `design/system/tokens/tokens.css:90` | 原件的版本紀錄，本檔從第 1 版起算 |
 
 ## 治理
 
@@ -175,7 +175,7 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 
 | 改什麼 | 誰可以改 | 改完要重新驗證 |
 | :--- | :--- | :--- |
-| token（`design/prototype/assets/tokens.css`、`data-palette.css`） | 屬於介面改動，先過 [AGENTS.md 的 Ready gate](../../AGENTS.md)；`design/prototype/` 只有維護者核准的 issue 才動 | 重跑 `design-handoff` 並依它點名的批次重驗；前端跑 `frontend/src/components/ui/tokens-usage.test.ts`，並看展示頁 `#tokens` 區塊的對照仍成立（[F6](../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射)） |
+| token（`design/system/tokens/tokens.css`、`data-palette.css`） | 改這兩個檔視同改畫面，先過 [AGENTS.md 的 Ready gate](../../AGENTS.md)，只有維護者核准的 issue 才動；`design/prototype/assets/` 的兩個同名入口檔只匯入正本，不放 token | `frontend/build/fixtures/virtual-design-tokens.css` 的基準同一個 PR 更新；合併後**手動觸發**重跑 `design-handoff`（正本不在 prototype 的 tree 裡，交付包的釘選檢查不會提醒；重跑只確認交付包沒漂移，不會因 token 而列出受影響的視圖）；前端跑 `frontend/src/components/ui/tokens-usage.test.ts`，並看展示頁 `#tokens` 區塊的對照仍成立（[F6](../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射)） |
 | 元件規格（`components/<元件>.md`） | 有 open issue 的 agent，依 [`design-system-setup`](../../.claude/skills/design-system-setup/SKILL.md) 的欄位與鐵律；規格與原型對不上時記 [`design-gaps.md`](design-gaps.md)，不自行裁定 | 重新生成 [`screen-inventory.md`](screen-inventory.md)；跑 `node scripts/check-component-reuse.mjs`；更新上面的對照表 |
 | 元件的 React 實作或搬動位置 | 實作該元件的 issue | 規格的「程式實作」欄、上面的對照表、展示頁的區塊與 `gallerySections`，以及 `frontend/src/pages/dev-gallery/completeness.test.tsx` |
 
@@ -291,6 +291,7 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 
 | 版本 | 日期 | 變更 |
 | :--- | :--- | :--- |
+| 12 | 2026-12-08 | #967：token 正本搬到 `design/system/tokens/`，`design/prototype/assets/` 留入口檔；行號引用改指正本或入口檔；「怎麼查」的 token 列豁免 `tokens/`；治理的 token 列改寫（視同改畫面、基準檔同 PR 更新、手動重跑交付包）。 |
 | 11 | 2026-12-07 | #970：元件一覽加「規格與實作對照」表（規格檔、React 檔案、展示頁錨點，由 `check-component-reuse.mjs` 核對）；元件數改為 38；新增「治理」一節。 |
 | 10 | 2026-11-30 | #854：依交付包 `503bafa`（第十四次重跑）重驗八個 prototype 改過的畫面；補上 12 個舊視圖與 6 個新視圖的 ID；11 份元件追加使用畫面（State Panel 加說明卡變體）；G-69；G-10、G-40、G-51、G-60、G-61、G-63 補記；`navigation.mdx` 補兩個 `sim_*` 參數；screen-inventory 重新生成（160 個視圖）。 |
 | 9 | 2026-11-27 | #720：新增 Brand Mark、Theme Toggle 兩份元件（共 37 份）；Language Toggle 補上 `shared/app-shell` 並改「程式實作」；App Shell 的「程式實作」寫 `components/app-shell/`；五個帳號頁與 `shared/app-shell` 的畫面規格列出新元件；G-66。 |

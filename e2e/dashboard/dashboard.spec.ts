@@ -324,10 +324,10 @@ function rgbOf(hex: string): string {
   return `rgb(${String((value >> 16) & 255)}, ${String((value >> 8) & 255)}, ${String(value & 255)})`;
 }
 
-/** Reads `--name` from the light (`:root`) or dark block of data-palette.css. */
+/** Reads `--name` from the light (`:root`) or dark block of design/system/tokens/data-palette.css. */
 function paletteValue(name: string, block: "light" | "dark"): string {
   const css = readFileSync(
-    path.join(E2E_DIR, "..", "design", "prototype", "assets", "data-palette.css"),
+    path.join(E2E_DIR, "..", "design", "system", "tokens", "data-palette.css"),
     "utf8",
   );
   const marker = block === "light" ? ":root" : 'html[data-theme="dark"]';

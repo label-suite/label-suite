@@ -191,7 +191,7 @@ services:
     build:
       # The build context is the repository root, not frontend/: the production
       # build also reads pnpm-lock.yaml, pnpm-workspace.yaml and
-      # design/prototype/assets (frontend/Dockerfile).
+      # design/system/tokens (frontend/Dockerfile).
       context: .
       dockerfile: frontend/Dockerfile
       args:

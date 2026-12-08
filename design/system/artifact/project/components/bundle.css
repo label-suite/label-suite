@@ -12,7 +12,7 @@
  */
 @import url('https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap');
 
-/* ═══ Source: design/prototype/assets/tokens.css:265-309 — semantic type rules (element rules the compiled tokens.css does not emit) ═══ */
+/* ═══ Source: design/prototype/assets/tokens.css:10-54 — semantic type rules (element rules the compiled tokens.css does not emit) ═══ */
 /* ── Semantic type rules ──────────────────────────────────── */
 html[lang="zh-TW"] body,
 html[lang="zh"] body { line-height: var(--leading-body-zh); }

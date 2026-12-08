@@ -2,7 +2,7 @@
  * Semantic mapping layer (design D8, ui-design.md §元件與 design token).
  *
  * Every value here is the NAME of a variable in
- * design/prototype/assets/tokens.css, which the extractTokens Vite plugin
+ * design/system/tokens/tokens.css, which the extractTokens Vite plugin
  * serves as virtual:design-tokens.css. This file holds no colour values (F6):
  * changing a theme means changing tokens.css, never this file or a component.
  *

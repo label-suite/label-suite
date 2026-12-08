@@ -8,7 +8,7 @@
 | 想知道 | 看哪裡 |
 | :--- | :--- |
 | 品牌層的規則：鐵律、語氣、視覺語彙、圖示、logo 與 CIS | **本檔** |
-| token 的實際值（色、字、距、圓角、陰影） | `design/prototype/assets/tokens.css`，或 [`label-suite-design`](../../.claude/skills/label-suite-design/SKILL.md) skill |
+| token 的實際值（色、字、距、圓角、陰影） | `design/system/tokens/tokens.css`（資料色 `design/system/tokens/data-palette.css`），或 [`label-suite-design`](../../.claude/skills/label-suite-design/SKILL.md) skill |
 | 元件長什麼樣、有哪些狀態 | [`components/`](components/)，索引見 [`MASTER.md`](MASTER.md) |
 | 跨元件的互動約定（UXC-NN） | [`ux-conventions.md`](ux-conventions.md) |
 | 原型與規格對不上之處 | [`design-gaps.md`](design-gaps.md)，下文以 G-NN 引用 |
@@ -28,8 +28,8 @@ banner 與 social preview 上的產品副標是「NLP Annotation Portal」（`de
 
 以下每一條都有明確的文字依據，不是撰寫者從畫面「覺得」出來的。
 
-1. **只用 token，不自創顏色。**`tokens.css` 的檔頭寫「Import this file instead of redefining tokens in each page」（`assets/tokens.css:4`）；skill 寫「不要自創 token 以外的顏色」（`label-suite-design/SKILL.md` §怎麼用）。#420 之前現況與這條不符：prototype 有大量寫死色值（`design-gaps.md` G-02）。#420 起頁面與 showcase 的色值都改用 token；剩下的寫死色值是資料色（`assets/data-palette.css`、樣本資料）、註解、`var()` 的後備值與一處固定白字（頭像遮罩上的上傳圖示，疊在固定的黑色遮罩上）；側欄通知徽章的白字在 #437 改用 `--color-on-badge-notify`，細節見 G-02。
-2. **主色當文字一律用 `--color-primary-strong`，不用 `--color-primary`；圖示用 `--color-primary`，`--color-secondary` 只做裝飾與大面積填色。**`--color-primary` 當文字在白底只有 4.47:1、在 `--color-primary-soft-bg` 上 3.99:1，`--color-primary-strong` 是白底 6.29、頁底 5.73、主色淺底 5.62:1（`tokens.css:19` 註解；維護者裁定 2026-11-18，#427）。`--color-primary` 留給按鈕填色、邊框、logo 與圖示（圖示只需 3:1）。次要文字最淺到 `--color-ink-muted`（淺色 `#5E6B7F`：頁底 4.93、白底 5.40、`--color-border-muted` 4.93:1），`slate-400` 以下的顏色不可用於文字（skill §無障礙）。
+1. **只用 token，不自創顏色。**`tokens.css` 的檔頭寫「Import this file instead of redefining tokens in each page」（`design/system/tokens/tokens.css:4`；頁面載入的是 prototype 入口檔 `design/prototype/assets/tokens.css`，由它匯入正本，正本保留這行檔頭是為了行號不變）；skill 寫「不要自創 token 以外的顏色」（`label-suite-design/SKILL.md` §怎麼用）。#420 之前現況與這條不符：prototype 有大量寫死色值（`design-gaps.md` G-02）。#420 起頁面與 showcase 的色值都改用 token；剩下的寫死色值是資料色（`assets/data-palette.css`、樣本資料）、註解、`var()` 的後備值與一處固定白字（頭像遮罩上的上傳圖示，疊在固定的黑色遮罩上）；側欄通知徽章的白字在 #437 改用 `--color-on-badge-notify`，細節見 G-02。
+2. **主色當文字一律用 `--color-primary-strong`，不用 `--color-primary`；圖示用 `--color-primary`，`--color-secondary` 只做裝飾與大面積填色。**`--color-primary` 當文字在白底只有 4.47:1、在 `--color-primary-soft-bg` 上 3.99:1，`--color-primary-strong` 是白底 6.29、頁底 5.73、主色淺底 5.62:1（`design/system/tokens/tokens.css:19` 註解；維護者裁定 2026-11-18，#427）。`--color-primary` 留給按鈕填色、邊框、logo 與圖示（圖示只需 3:1）。次要文字最淺到 `--color-ink-muted`（淺色 `#5E6B7F`：頁底 4.93、白底 5.40、`--color-border-muted` 4.93:1），`slate-400` 以下的顏色不可用於文字（skill §無障礙）。
 3. **語意色各有專屬用途。**`--color-warning` 與 `--color-error` 保留給例外、待確認與錯誤，不當區分色；用顏色區分模組或角色時最多五種，超過就靠標籤文字（skill §區分多個模組或角色）。
 4. **狀態不能只靠顏色。**Review Status Track 以文字前綴「目前：」、字重與線寬輔助（`components-showcase.html:1221` 的說明、[`components/review-status-track.md`](components/review-status-track.md)）。Color Dot 目前只靠顏色，已登記為缺口（G-14）。
 5. **錯誤 toast 不自動消失，只能手動關。**整頁只有一則 toast；success 3000ms、info 5000ms、warning 8000ms、error 0（UXC-07，`components-showcase.html:1507`）。
@@ -40,7 +40,7 @@ banner 與 social preview 上的產品副標是「NLP Annotation Portal」（`de
 10. **每個畫面同時支援繁中與英文、淺色與深色。**語言與外觀是共用介面的一部分（PRD 的「外觀切換（淺色／深色）」，`00-prd.mdx:138`、`docs/specs/07-shared/01-sidebar.mdx`）；元件要用語意 token，深色主題靠 `html[data-theme="dark"]` 重新對映同名 token，頁面不寫兩份（`tokens.css` 深色區塊的檔頭說明）。
 11. **互動元件要有 `prefers-reduced-motion` 的退路。**共用 CSS 與 showcase 都有 `@media (prefers-reduced-motion: reduce)`（`pages/shared/sidebar.css:185`、`components-showcase.html:979`）；`account/profile` 是唯一漏掉的帳號頁（G-30）。
 12. **圖示一律用 SVG，不用 emoji，也不用文字字元（`✕`、`←`、`→`、`✓` 等）充當圖示。**維護者裁定（2026-11-18）；repo 內早有同向的依據：ADR-030「Lucide 是唯一圖示來源」，`task-config.engine.js:870`、`:977` 的註解寫「no text-glyph icons」「no hand-drawn glyphs」。細節見 [§圖示](#圖示)。
-13. **控制項外框用 `--color-border-control`，`--color-border` 只做裝飾。**輸入框、下拉選單、文字區塊、搜尋框、勾選框，以及長得像欄位的觸發鈕（日期區間、分類選擇）的外框用前者（淺色 `#7C899D` 對白底 3.55、對頁底 3.23:1；深色 `#6B6B78` 對卡片 3.42、對頁底 3.73:1），才過 WCAG 1.4.11 的 3:1；卡片、表格、分隔線用 `--color-border`（對白底只有 1.23:1）。焦點與錯誤狀態維持各自的 token。維護者裁定（2026-11-18，#427）；`tokens.css:26`、`:195`。
+13. **控制項外框用 `--color-border-control`，`--color-border` 只做裝飾。**輸入框、下拉選單、文字區塊、搜尋框、勾選框，以及長得像欄位的觸發鈕（日期區間、分類選擇）的外框用前者（淺色 `#7C899D` 對白底 3.55、對頁底 3.23:1；深色 `#6B6B78` 對卡片 3.42、對頁底 3.73:1），才過 WCAG 1.4.11 的 3:1；卡片、表格、分隔線用 `--color-border`（對白底只有 1.23:1）。焦點與錯誤狀態維持各自的 token。維護者裁定（2026-11-18，#427）；`design/system/tokens/tokens.css:26`、`:195`。
 14. **`--color-primary-border` 不能是唯一的提示。**它對白底只有 1.49:1；只靠邊框標示的狀態改用 `--color-primary`，例如日期選擇器的「今天」（`date-range-picker.css:34`）。維護者裁定（2026-11-18，#427）。
 
 ## 設計決策
@@ -156,24 +156,24 @@ token 名與值以 `tokens.css` 為準；本節只寫**怎麼用**。
 | 角色 | token | 用在哪 | 依據 |
 | :--- | :--- | :--- | :--- |
 | 品牌主色 | `--color-primary`、`--color-secondary` | logo 底色、按鈕填色、邊框、選取、圖示；`--color-secondary` 只做裝飾與大面積填色（鐵律 2） | skill §色票；`navbar-logo`（`login.html:47`、`sidebar.css:52`） |
-| 主色文字 | `--color-primary-strong`、`--color-on-cta` | 前者是主色當文字（含連結、放在主色淺底上），後者是主色填色上的文字（鐵律 2） | `tokens.css:19`、`:21` |
+| 主色文字 | `--color-primary-strong`、`--color-on-cta` | 前者是主色當文字（含連結、放在主色淺底上），後者是主色填色上的文字（鐵律 2） | `design/system/tokens/tokens.css:19`、`:21` |
 | 確認與完成 | `--color-cta`、`--color-cta-hover` | 確認、完成類主要鈕 | skill §色票 |
 | 頁面與卡片 | `--color-surface`（頁底）、`--color-white`（卡片）、`--color-slate-50`（交錯列） | 版面底色層次 | skill §色票；`tokens.css` 語意別名 `--bg-page`／`--bg-surface` |
 | 文字 | `--color-ink`（內文標題）、`--color-ink-muted`（次要）、`--color-on-ink` | | `tokens.css` §Semantic aliases |
 | 分隔 | `--color-border`、`--color-border-muted` | 卡片、表格、分隔線，只做裝飾（鐵律 13） | skill §色票 |
-| 控制項外框 | `--color-border-control` | 輸入框、下拉選單、文字區塊、搜尋框、勾選框，以及長得像欄位的觸發鈕（日期區間、分類選擇）（鐵律 13） | `tokens.css:26`、`:195` |
+| 控制項外框 | `--color-border-control` | 輸入框、下拉選單、文字區塊、搜尋框、勾選框，以及長得像欄位的觸發鈕（日期區間、分類選擇）（鐵律 13） | `design/system/tokens/tokens.css:26`、`:195` |
 | 四個語意 | `--color-success`／`warning`／`error`／`info`，各配 `-bg`、`-border` | 狀態、banner、toast、badge | `tokens.css` §Semantic State Colors |
 | 非語意強調 | `--color-file-markdown` | 只用來區分檔案類型圖示，不是狀態 | `tokens.css`（檔案類型圖示強調）註解 |
 | 工作頁籤 | `--color-tab-active-bg`、`--color-tab-hover-bg` | 側欄上方頁籤；兩者在深色主題刻意不同值 | `tokens.css` §Workspace Tabs |
-| 次要鈕 hover 外框 | `--color-border-hover` | `.btn-oauth`、`.btn-icon`、`.btn-language` hover 時的外框，只做裝飾（#420 Q6） | `tokens.css:28`、`:197` |
-| 非狀態的強調 | `--color-accent`、`-bg`、`-border` | 分類 chip、`.badge-official` 這類要跟主色分開、又不是狀態的標記（#420 Q2） | `tokens.css:66`–`:68`、`:232`–`:234` |
-| 任務欄 | `--color-task`、`--color-task-bg` | 任務欄的表頭文字、底線、勾選框（#420 Q5）。淺色值為 Teal 700，疊在 `--color-task-bg` 上 5.25:1（維護者 2026-11-18 從 3.59:1 的 Teal 600 改定） | `tokens.css:71`–`:72`、`:237`–`:238` |
-| 通知徽章 | `--color-badge-notify`、`--color-on-badge-notify` | 側欄通知數字的底與上面的字，白字 6.47:1；兩個都深淺主題同值（#420 Q5；字色 token 是 #437 補的） | `tokens.css:77`–`:78`、`:240` |
-| 開關圓鈕 | `--color-toggle-thumb` | Toggle Switch 關閉時的圓鈕（淺色白、深色 slate-200）；開啟時圓鈕在主色軌道上，改用 `--color-on-cta`（#437） | `tokens.css:83`、`:243` |
-| 程式碼區 | `--color-code-bg`、`--color-code-fg` | 程式碼編輯區的底與字（#420） | `tokens.css:86`–`:87`、`:246`–`:247` |
-| 資料色 | `--data-entity-*`、`--data-task-type-*` 等，在 `assets/data-palette.css` | 實體類型、任務類型、角色卡這類**指派給資料**的顏色，不是語意色；不放進 `tokens.css`，有淺色與深色兩套（#420 Q4） | `assets/data-palette.css`；`task-config.data.js` 的 `ENTITY_COLORS` 與 `--data-entity-*` 同值 |
+| 次要鈕 hover 外框 | `--color-border-hover` | `.btn-oauth`、`.btn-icon`、`.btn-language` hover 時的外框，只做裝飾（#420 Q6） | `design/system/tokens/tokens.css:28`、`:197` |
+| 非狀態的強調 | `--color-accent`、`-bg`、`-border` | 分類 chip、`.badge-official` 這類要跟主色分開、又不是狀態的標記（#420 Q2） | `design/system/tokens/tokens.css:66`–`:68`、`:232`–`:234` |
+| 任務欄 | `--color-task`、`--color-task-bg` | 任務欄的表頭文字、底線、勾選框（#420 Q5）。淺色值為 Teal 700，疊在 `--color-task-bg` 上 5.25:1（維護者 2026-11-18 從 3.59:1 的 Teal 600 改定） | `design/system/tokens/tokens.css:71`–`:72`、`:237`–`:238` |
+| 通知徽章 | `--color-badge-notify`、`--color-on-badge-notify` | 側欄通知數字的底與上面的字，白字 6.47:1；兩個都深淺主題同值（#420 Q5；字色 token 是 #437 補的） | `design/system/tokens/tokens.css:77`–`:78`、`:240` |
+| 開關圓鈕 | `--color-toggle-thumb` | Toggle Switch 關閉時的圓鈕（淺色白、深色 slate-200）；開啟時圓鈕在主色軌道上，改用 `--color-on-cta`（#437） | `design/system/tokens/tokens.css:83`、`:243` |
+| 程式碼區 | `--color-code-bg`、`--color-code-fg` | 程式碼編輯區的底與字（#420） | `design/system/tokens/tokens.css:86`–`:87`、`:246`–`:247` |
+| 資料色 | `--data-entity-*`、`--data-task-type-*` 等，在 `design/system/tokens/data-palette.css` | 實體類型、任務類型、角色卡這類**指派給資料**的顏色，不是語意色；不放進 `tokens.css`，有淺色與深色兩套（#420 Q4） | `design/system/tokens/data-palette.css`；`task-config.data.js` 的 `ENTITY_COLORS` 與 `--data-entity-*` 同值 |
 
-`--color-text-soft` 已棄用、暫時保留：淺色與 `--color-ink-muted` 同值，深色（`#A1A1AA`）與 `--color-ink-muted`（`#9CA3AF`）不同，待維護者裁定；新元件用 `--color-ink-muted`（`tokens.css:29`、skill）。
+`--color-text-soft` 已棄用、暫時保留：淺色與 `--color-ink-muted` 同值，深色（`#A1A1AA`）與 `--color-ink-muted`（`#9CA3AF`）不同，待維護者裁定；新元件用 `--color-ink-muted`（`design/system/tokens/tokens.css:29`、skill）。
 
 **淺色與深色是同一組 token 名、不同的值。**深色的 `--color-white` 其實是「抬高一階的卡片底」，不是白色（`tokens.css` 深色區塊 `--color-white` 註解）；所以**不要把 `--color-white` 當成字面上的白色用在文字**，需要固定白色字時用 `--color-on-cta`／`--color-on-ink`（G-12 正是這個問題）。
 
@@ -189,7 +189,7 @@ token 名與值以 `tokens.css` 為準；本節只寫**怎麼用**。
 - 大標用襯線、其餘用無襯線，是 `tokens.css` 的規則；`h3` 起回到無襯線。
 - 字級：display 48、h1 36、h2 24、h3 18、body 16、caption 14、label 12（`tokens.css` §Type Scale）。圖內文字用 12–14（skill）。
 - **現況落差**：帳號頁的 wordmark 直接寫字面字體名 `'Crimson Pro', serif`（`login.html:62`），沒走 `--font-serif-display`；側欄的版本才用 token（`sidebar.css:69`）。
-- 字體由 `tokens.css:7` 以 Google Fonts 的 `@import` 載入。
+- 字體由 `design/prototype/assets/tokens.css:8` 以 Google Fonts 的 `@import` 載入。
 
 ### 間距、圓角、陰影、動態、層級
 
@@ -201,8 +201,8 @@ token 名與值以 `tokens.css` 為準；本節只寫**怎麼用**。
 
 ### 對比與無障礙
 
-- 對比修正是**有紀錄的**：`--color-cta` 與 `--color-ink-muted` 為過 WCAG AA 而換過值，註解保留舊值（`tokens.css:13`、`:33`）；`--color-ink-muted` 換過兩次，最近一次在 #427 由 `#64748B` 調為 `#5E6B7F`。此後新的文字／底色組合以 AA 為下限，非文字的控制項外框以 3:1 為下限（鐵律 13）。
-- `--color-on-cta` 疊在淺色主題的 `--color-primary` 上是 4.47:1，**低於 AA，被列為已接受的取捨**（`tokens.css:21` 註解）。這是唯一有明文豁免的一處。
+- 對比修正是**有紀錄的**：`--color-cta` 與 `--color-ink-muted` 為過 WCAG AA 而換過值，註解保留舊值（`design/system/tokens/tokens.css:13`、`:33`）；`--color-ink-muted` 換過兩次，最近一次在 #427 由 `#64748B` 調為 `#5E6B7F`。此後新的文字／底色組合以 AA 為下限，非文字的控制項外框以 3:1 為下限（鐵律 13）。
+- `--color-on-cta` 疊在淺色主題的 `--color-primary` 上是 4.47:1，**低於 AA，被列為已接受的取捨**（`design/system/tokens/tokens.css:21` 註解）。這是唯一有明文豁免的一處。
 - 焦點樣式現況幾乎缺席（G-05），所以「所有互動元件都有可見焦點」是**目標而非現況**。
 
 ### 招牌做法
@@ -359,7 +359,7 @@ SVG 檔無法引用 CSS 變數，維護者裁定保留寫死色值（2026-11-18�
 
 ### 深色主題的 logo（量測）
 
-深色主題把 `--color-primary` 換成較亮的靛藍，而產品內 logo 的標籤線稿在 #418 之前固定 `white`。以 WCAG 相對亮度公式、`tokens.css` 的值（深色 `--color-primary`：`tokens.css:180`；線稿：白色）量測：
+深色主題把 `--color-primary` 換成較亮的靛藍，而產品內 logo 的標籤線稿在 #418 之前固定 `white`。以 WCAG 相對亮度公式、`tokens.css` 的值（深色 `--color-primary`：`design/system/tokens/tokens.css:180`；線稿：白色）量測：
 
 | 組合 | 對比 |
 | :--- | :--- |
@@ -367,7 +367,7 @@ SVG 檔無法引用 CSS 變數，維護者裁定保留寫死色值（2026-11-18�
 | 白色線稿 ／ 深色主題 `--color-primary` | **2.98 : 1**（未達 3:1） |
 | 深色主題 `--color-on-cta` ／ 深色主題 `--color-primary` | 5.36 : 1 |
 
-**規則（維護者裁定 2026-11-18）：白色線稿在深色主題上不到 3:1（差 0.02），不能深淺共用一版；深色主題的 logo 標籤線稿用 `--color-on-cta`（深色主題的值是深墨色，5.36:1），與按鈕在深色主題的處理（`tokens.css:190`）一致。**實作屬 UI 修正，列在落差表；#418 已實作（落差表 Q11），線稿改 `currentColor`、色取 `--color-on-cta`。
+**規則（維護者裁定 2026-11-18）：白色線稿在深色主題上不到 3:1（差 0.02），不能深淺共用一版；深色主題的 logo 標籤線稿用 `--color-on-cta`（深色主題的值是深墨色，5.36:1），與按鈕在深色主題的處理（`design/system/tokens/tokens.css:190`）一致。**實作屬 UI 修正，列在落差表；#418 已實作（落差表 Q11），線稿改 `currentColor`、色取 `--color-on-cta`。
 
 ### 在產品裡實際怎麼用
 

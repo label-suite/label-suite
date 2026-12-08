@@ -18,7 +18,7 @@
 
 依據：`components-showcase.html:724`、`:733`、`:746`。
 
-**預設 8 色盤**在 `components-showcase.html:1249`–`:1257`。維護者裁定它們是**資料色**（指派給實體類型），不進 `tokens.css`（#420 Q4）：#420 起改取 `assets/data-palette.css` 的 `--data-entity-1`–`--data-entity-8`，淺色值與 `task-config.data.js` 的 `ENTITY_COLORS` 相同；深色主題另有一組同色相的 400 階（對深色卡片 6:1 以上）。任務設定存的是淺色 hex，引擎上色時經 `entityPaintColor()` 把預設色換成 `var(--data-entity-N)`，所以深色主題換得到；使用者自選、不在色盤裡的顏色照原值畫。原值見 `../design-gaps.md` G-02。
+**預設 8 色盤**在 `components-showcase.html:1249`–`:1257`。維護者裁定它們是**資料色**（指派給實體類型），不進 `tokens.css`（#420 Q4）：#420 起改取 `design/system/tokens/data-palette.css` 的 `--data-entity-1`–`--data-entity-8`，淺色值與 `task-config.data.js` 的 `ENTITY_COLORS` 相同；深色主題另有一組同色相的 400 階（對深色卡片 6:1 以上）。任務設定存的是淺色 hex，引擎上色時經 `entityPaintColor()` 把預設色換成 `var(--data-entity-N)`，所以深色主題換得到；使用者自選、不在色盤裡的顏色照原值畫。原值見 `../design-gaps.md` G-02。
 
 `.t-dot` 的樣本則用 `tokens.css` 的語意 token（`var(--color-success)`／`var(--color-error)`，`:1263`–`:1264`）——同一個元件的三個變體，兩種色源：色盤取資料色，狀態圓點取語意色。
 

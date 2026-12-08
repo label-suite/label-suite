@@ -2,7 +2,7 @@ import { compile } from "tailwindcss";
 import tailwindCss from "tailwindcss/index.css?raw";
 import { describe, expect, it } from "vitest";
 
-import tokensCss from "../../../design/prototype/assets/tokens.css?raw";
+import tokensCss from "../../../design/system/tokens/tokens.css?raw";
 
 import indexCss from "./index.css?raw";
 import themeCss from "./theme.css?raw";
