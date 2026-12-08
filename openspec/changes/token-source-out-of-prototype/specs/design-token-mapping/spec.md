@@ -1,0 +1,317 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: 建置只取 token 檔的自訂屬性
+
+前端在開發與建置時 SHALL 從 token 正本 `design/system/tokens/tokens.css` 與資料色檔 `design/system/tokens/data-palette.css` 只取出 `:root` 與 `html[data-theme="dark"]` 兩個區塊中的自訂屬性（`--` 開頭的宣告），`tokens.css` 的宣告排在資料色之前；元素規則（例如 `body`、`h1`）與外部字型的 `@import` MUST NOT 進入前端的樣式。前端建置 MUST NOT 讀取 `design/prototype/` 底下的任何檔。任一個檔案不存在時建置 MUST 失敗並指出缺少的檔案路徑。取出的結果不提交進版控。
+
+來源：ADR-005 D4（dashboard-shell 修訂：資料色另來自 `data-palette.css`）；frontend-agent-rules F6；clarification Q15；dashboard-shell clarification Q8 與其補充決議；`design/system/tokens/data-palette.css` 檔頭（載入順序在 `tokens.css` 之後）；規格 02-01 §還沒有任務角色的人看到什麼 第 2 條（三張卡的角色色以 prototype 為準）；issue #967 維護者裁定 2026-12-07 第二則（正本移到 `design/system/tokens/`，prototype 與前端都改讀這裡）。
+
+#### Scenario: 取出的樣式只有自訂屬性
+
+- **WHEN** token 檔含 `:root { --color-primary: #4F46E5; }`、`html[data-theme="dark"] { --color-primary: #818CF8; }`、`body { color: red; }` 與一行外部字型 `@import url(...)`，執行取出
+- **THEN** 結果含 `:root` 的 `--color-primary: #4F46E5` 與深色區塊的 `--color-primary: #818CF8`
+- **AND** 結果不含 `body` 規則，也不含 `@import`
+
+#### Scenario: 資料色的淺深兩組都被取出且排在 token 之後
+
+- **WHEN** 從實際的 `design/system/tokens/tokens.css` 與 `design/system/tokens/data-palette.css` 取出自訂屬性
+- **THEN** 結果的 `:root` 區塊與 `html[data-theme="dark"]` 區塊都定義 `--data-role-emerald-bg`、`--data-role-violet-bg`、`--data-role-indigo-bg`
+- **AND** 結果中第一個 `--data-` 宣告出現在最後一個來自 `tokens.css` 的宣告之後
+
+#### Scenario: 頁面不載入外部字型
+
+- **WHEN** 在開發模式開啟健康檢查頁
+- **THEN** 瀏覽器沒有對 `fonts.googleapis.com` 發出請求
+
+#### Scenario: token 檔不存在時建置失敗
+
+- **WHEN** token 檔路徑不存在，執行正式建置
+- **THEN** 建置以非 0 結束碼失敗，錯誤訊息含 `design/system/tokens/tokens.css`
+- **AND** 錯誤訊息不含 `design/prototype/assets/`
+
+#### Scenario: 資料色檔不存在時建置失敗
+
+- **WHEN** 資料色檔路徑不存在，執行正式建置
+- **THEN** 建置以非 0 結束碼失敗，錯誤訊息含 `design/system/tokens/data-palette.css`
+- **AND** 錯誤訊息不含 `design/prototype/assets/`
+
+#### Scenario: 前端映像只帶入 token 正本
+
+- **WHEN** 以專案的容器建置內容建置前端映像
+- **THEN** 建置成功，建置內容含 `design/system/tokens/`，不含 `design/prototype/`
+
+### Requirement: 深色主題由 html 屬性切換
+
+對照層 SHALL 同時對應淺色與深色：`<html>` 的 `data-theme` 為 `dark` 時，語意變數取得 token 檔深色區塊的值；沒有 `data-theme` 或為 `light` 時取得 `:root` 區塊的值。深色要指向另一個 token 名稱的語意變數才另列在以 `html[data-theme="dark"]` 為條件的區塊，該區塊同樣 MUST NOT 含色值。
+
+來源：ADR-005 D4；frontend-agent-rules F6；clarification Q13。
+
+#### Scenario: 取出的 token 同時保留淺色與深色
+
+- **WHEN** 從實際的 `design/system/tokens/tokens.css` 取出自訂屬性
+- **THEN** 結果同時含 `:root` 區塊與 `html[data-theme="dark"]` 區塊，兩者都定義 `--color-surface`
+
+#### Scenario: 切成深色時頁面底色改用深色 token
+
+- **WHEN** 在瀏覽器開啟元件展示頁，把 `<html>` 的 `data-theme` 設為 `dark`
+- **THEN** 頁面底色等於 token 檔深色區塊 `--color-surface` 的色值
+- **AND** 移除 `data-theme` 後頁面底色回到 `:root` 區塊 `--color-surface` 的色值
+
+### Requirement: 資料色不進對照層也不給原語用
+
+資料色（`--data-` 開頭的變數）SHALL 只由需要它的功能元件直接引用，淺色與深色都取資料色檔對應區塊的值。對照層 MUST NOT 宣告或引用任何 `--data-` 變數，`components/ui/` 的元件也 MUST NOT 引用；shadcn 的語意變數仍只指向 `tokens.css`。
+
+來源：ADR-005 D4（dashboard-shell 修訂）；frontend-agent-rules F6；dashboard-shell clarification Q8 補充決議；`design/system/tokens/data-palette.css` 檔頭（資料色不帶語意）。
+
+#### Scenario: 對照層與原語都不引用資料色
+
+- **WHEN** 搜尋對照層樣式檔與 `components/ui/` 下的所有原始碼
+- **THEN** 都找不到 `--data-` 開頭的變數名
+
+#### Scenario: 角色色隨主題取淺深兩組
+
+- **WHEN** 在瀏覽器開啟 `/dashboard/dashboard`（平台成員、沒有任務角色），讀取卡 B 角色圓形圖示的計算後背景色，接著把 `<html>` 的 `data-theme` 設為 `dark` 再讀一次
+- **THEN** 第一次等於資料色檔 `:root` 區塊 `--data-role-violet-bg` 的色值，第二次等於深色區塊 `--data-role-violet-bg` 的色值
+
+#### Scenario: 引用 token 的資料色解得出值
+
+- **WHEN** 在淺色主題讀取 `<html>` 上 `--data-role-emerald-fg` 的計算值
+- **THEN** 它等於 `tokens.css` `:root` 區塊 `--color-cta-hover` 的色值，不是空值
+
+### Requirement: 字級刻度含 13px 的 `--text-meta`
+
+Type Scale SHALL 定義 `--text-meta`（`13px`），且 MUST NOT 更動 Type Scale 既有變數的值。原本寫死 13px 的七處（分頁資訊與頁碼、空狀態、Sheet 說明、稽核紀錄項說明、表單欄位 Label）SHALL 取用 `--text-meta`，渲染仍為 13px。
+
+來源：issue #968 與維護者 2026-12-07 裁定（新增 13px 字級 token，名稱 `--text-meta`，畫面不變）；clarification T1、T2、T4；ADR-005 D3、D4；frontend-agent-rules F6。
+
+#### Scenario: token 檔含 `--text-meta` 且既有字級不變
+
+- **WHEN** 從實際的 `design/system/tokens/tokens.css` 取出自訂屬性
+- **THEN** 結果的 `:root` 區塊含 `--text-meta: 13px`
+- **AND** `--text-caption` 仍為 `14px`、`--text-label` 仍為 `12px`
+
+#### Scenario: 七處 13px 改用 token 後計算字級仍為 13px
+
+- **WHEN** 在元件展示頁與使用者管理表單、稽核紀錄頁讀取分頁資訊列、頁碼按鈕、省略號、空狀態面板、Sheet 說明、稽核紀錄項說明、表單欄位 Label 的計算字級
+- **THEN** 七處皆為 `13px`，且 `line-height` 與替換前一致
+
+#### Scenario: 已降為 12px 的位置不改用新 token
+
+- **WHEN** 讀取側欄與登入頁中先前依裁定取 `--text-label` 的元素計算字級
+- **THEN** 仍為 `12px`
+
+### Requirement: 別名改名後 prototype 畫面不變
+
+把 `design/prototype/` 的舊別名換成值相同的正式名稱後，受影響頁面在淺色與深色主題下每個元素的計算樣式 SHALL 與改名之前相同（差異數 0）。改名 MUST 只置換名稱本身；被刪的 7 個別名（`--color-text-muted` 與六個 soft 別名）在 `design/prototype/` 與 `design/system/`（`bundle.css` 除外）MUST NOT 殘留，`--color-text-soft` 的使用處數 MUST 不變。
+
+來源：issue #969 維護者 2026-12-07 裁定（design/ 核准限不改變畫面，改完畫面須與改之前完全相同）；clarification T6、T3；issue #967 維護者裁定 2026-12-07 第二則（token 宣告移到 `design/system/tokens/tokens.css`）。
+
+#### Scenario: 淺色主題的計算樣式與改名之前相同
+
+- **WHEN** 以改名之前的 prototype 與改名之後的 prototype 各載入含別名的頁面（`components-showcase.html`、`admin/role-settings`、`admin/user-management`、`annotation/annotation-list`、`annotation/annotation-workspace`、`account/profile`、`task-management/task-new`、`task-management/task-detail`、`dashboard`）於淺色主題，逐元素擷取 `color`、`background-color`、四邊 `border-*-color`、`outline-color`、`box-shadow`、`text-decoration-color`、`fill`、`stroke`、`caret-color`，頁面含各頁既有的 `state-*`、`modal-*`、`role-*` 視圖
+- **THEN** 兩份擷取結果逐元素逐屬性的差異數為 0
+
+#### Scenario: 深色主題的計算樣式與改名之前相同
+
+- **WHEN** 同上頁面與狀態於深色主題（`html[data-theme]` 為 `dark`）擷取
+- **THEN** 兩份擷取結果的差異數為 0
+
+#### Scenario: 動態注入的樣式一併不變
+
+- **WHEN** 載入由 `annotation-workspace.config.js` 注入元素的標註工作區頁面，淺色與深色各一次
+- **THEN** 注入元素的底色與邊框色與改名之前相同
+
+#### Scenario: 被刪除的別名沒有殘留
+
+- **WHEN** 在 `design/prototype/`、`design/system/`（不含 `bundle.css`）、兩份 `label-suite-design/SKILL.md` 搜尋 7 個被刪別名
+- **THEN** 命中數為 0
+
+#### Scenario: 保留的別名與正式名稱沒有被誤改
+
+- **WHEN** 在 `design/prototype/` 排除 `assets/tokens.css` 後計算 `--color-text-soft` 與 `--color-primary-soft-bg` 的出現處數
+- **THEN** 兩者都與改名之前相同（`--color-text-soft` 為 206 處，分布於 28 個檔案）
+- **AND** token 正本 `design/system/tokens/tokens.css` 內 `--color-text-soft` 的宣告在淺色與深色區塊各恰好一個
+
+#### Scenario: 改名只置換名稱
+
+- **WHEN** 以逐詞差異檢視 `design/prototype/` 的改動
+- **THEN** 每一個被刪除的詞與新增的詞恰為「舊別名 → 對應正式名稱」的一組，沒有其他字元變動
+
+### Requirement: 設計系統產生物與 tokens.css 一致
+
+`design/system/artifact/project/tokens.json` SHALL 由 token 正本 `design/system/tokens/tokens.css`、prototype 入口檔 `design/prototype/assets/tokens.css` 的字級元素規則與 `token-usage.json` 產生、不得手改，`tokens.css` 刪除別名後 MUST 重新產生，不一致時檢查 MUST 失敗。`token-usage.json` 的旁注與 `contrast` 前景色 MUST 只引用 `tokens.css` 仍宣告的 token：已刪別名與 `--fg-2`、`--fg-3` 的 `contrast` 條目一律刪除（`color-ink-muted` 已涵蓋 `color-text-muted` 的同一組對比，不是改名），保留的 `--color-text-soft` 條目保留並標棄用。
+
+來源：issue #969 維護者 2026-12-07 裁定（同步 `token-usage.json`、重新產生 `tokens.json` 並以 `--check` 驗證）；clarification T7；`design/system/artifact/README.md`；issue #967「規劃中的決定（2026-12-08）」（註解隨宣告搬到正本、本次不重跑交付包）。
+
+#### Scenario: 刪除別名後重新產生的檔案通過一致性檢查
+
+- **WHEN** `tokens.css` 已刪除 7 個別名與 `--fg-2`、`--fg-3`，`token-usage.json` 已同步，重新產生 `tokens.json` 後執行一致性檢查
+- **THEN** 檢查通過
+- **AND** `tokens.json` 不含已刪除的 token，仍含 `--color-text-soft`
+
+#### Scenario: 旁注指向未宣告的 token 時失敗
+
+- **WHEN** `token-usage.json` 為 `tokens.css` 未宣告的 token 保留旁注，執行產生
+- **THEN** 執行（含一致性檢查）以非 0 結束碼失敗，訊息指出該 token
+
+#### Scenario: tokens.json 的值與 tokens.css 不符時一致性檢查失敗
+
+- **WHEN** `tokens.json` 中某個 token 的值與 `tokens.css` 宣告的值不同，執行一致性檢查
+- **THEN** 檢查以非 0 結束碼失敗，訊息含該 token 名稱與兩邊的值
+
+#### Scenario: 對比清單不引用已刪除的 token
+
+- **WHEN** 檢視 `token-usage.json` 的 `contrast` 清單
+- **THEN** 前景色沒有 `color-text-muted`、`fg-2`、`fg-3`
+- **AND** `color-ink-muted` 的條目仍涵蓋 `color-text-muted` 原有的對比組合
+- **AND** `color-text-soft` 的條目仍在
+
+#### Scenario: 正本搬移後未重新產生仍通過一致性檢查
+
+- **WHEN** token 宣告已移到 `design/system/tokens/tokens.css`，`tokens.json` 沒有重新產生，執行一致性檢查
+- **THEN** 檢查通過，`tokens.json` 的內容與搬移前相同
+
+## ADDED Requirements
+
+### Requirement: token 正本只放宣告
+
+token 的宣告 SHALL 只存在於 `design/system/tokens/tokens.css` 與 `design/system/tokens/data-palette.css`。這兩個檔 MUST 只含註解與 `:root`、`html[data-theme="dark"]` 兩種選擇器的區塊，MUST NOT 含 `@import` 或元素規則。prototype 的入口檔 `design/prototype/assets/tokens.css` 與 `design/prototype/assets/data-palette.css` MUST NOT 宣告任何 `--` 開頭的自訂屬性。
+
+來源：issue #967 任務項目第二項；issue #967 維護者裁定 2026-12-07 第二則、「規劃中的決定（2026-12-08）」（兩個檔名沿用、只放宣告與其註解；prototype 入口檔保留字型 `@import` 與元素規則）；ADR-005 D4；frontend-agent-rules F6。
+
+#### Scenario: 正本只有宣告
+
+- **WHEN** 去掉 `design/system/tokens/tokens.css` 與 `design/system/tokens/data-palette.css` 的註解後檢查內容
+- **THEN** 兩檔都不含 `@import`
+- **AND** 每個區塊的選擇器都是 `:root` 或 `html[data-theme="dark"]`
+
+#### Scenario: 入口檔不宣告 token
+
+- **WHEN** 去掉 `design/prototype/assets/tokens.css` 與 `design/prototype/assets/data-palette.css` 的註解後搜尋 `--` 開頭的宣告
+- **THEN** 兩檔都沒有任何自訂屬性宣告
+
+#### Scenario: 正本的宣告行號與搬移前相同
+
+- **WHEN** 比對 `design/system/tokens/tokens.css` 第 1–264 行與搬移前 `design/prototype/assets/tokens.css` 第 1–264 行
+- **THEN** 只有第 7 行不同（外部字型的 `@import` 換成一行註解），其餘每一行逐字相同
+- **AND** `design/system/tokens/data-palette.css` 與搬移前的 `design/prototype/assets/data-palette.css` 逐字相同
+
+### Requirement: 取出結果與提交的基準逐位元組相同
+
+前端從 token 正本取出的 `virtual:design-tokens.css` 內容 SHALL 與版控中的基準檔 `frontend/build/fixtures/virtual-design-tokens.css` 逐位元組相同，前端測試 MUST 比對兩者，不同時 MUST 失敗並指出差異。基準檔 MUST NOT 被格式化工具改寫；刻意改 token 的變更 MUST 在同一個變更中更新基準檔。
+
+來源：issue #967 任務項目第四項（`virtual:design-tokens.css` 輸出與搬移前逐字相同）；issue #967「規劃中的決定（2026-12-08）」（逐位元組相同並留成常駐測試基準）；clarification T2。
+
+#### Scenario: 取出結果與搬移前逐位元組相同
+
+- **WHEN** 從 `design/system/tokens/tokens.css` 與 `design/system/tokens/data-palette.css` 取出自訂屬性，與基準檔比對
+- **THEN** 兩者逐位元組相同
+- **AND** 基準檔為 238 行、8396 位元組，SHA-256 為 `ebf3f8e6dc88054266c9a7c2f9eff0d6418174ab6b897816e6e70ebf45fd7e90`
+
+#### Scenario: 正本改了而基準沒更新時測試失敗
+
+- **WHEN** 正本中某個 token 的值被修改，基準檔沒有更新，執行前端測試
+- **THEN** 測試失敗，輸出指出取出結果與基準檔的差異
+
+#### Scenario: 合併區塊時測試失敗
+
+- **WHEN** 正本中別名的 `:root` 區塊被併入第一個 `:root` 區塊（宣告的文字不變），執行前端測試
+- **THEN** 測試失敗
+
+#### Scenario: 格式化不改寫基準檔
+
+- **WHEN** 對整個專案執行格式檢查
+- **THEN** 基準檔被略過，內容不變
+
+### Requirement: prototype 經入口檔載入 token 正本
+
+prototype 頁面 SHALL 照舊載入 `design/prototype/assets/tokens.css`、`design/prototype/assets/data-palette.css`，由入口檔以相對路徑載入 token 正本；經 prototype 本機伺服（含文件站嵌入的 prototype）與直接開檔兩種方式都 MUST 取得正本。本機伺服除 `design/prototype/` 外 MUST 只再開放 `design/system/tokens/`，解析後落在這兩個目錄以外的請求 MUST 被拒絕。
+
+來源：issue #967 任務項目第三項；issue #967「規劃中的決定（2026-12-08）」（伺服另外開放 `design/system/tokens/`；入口檔 `@import` 新位置；17 個頁面的 `<link>` 不改）；`AGENTS.md` §Ready gate。
+
+#### Scenario: 經本機伺服載入正本
+
+- **WHEN** 執行 `pnpm prototype`，瀏覽器開啟 `/pages/admin/user-management.html`
+- **THEN** 頁面請求 `/assets/tokens.css` 得到 200，入口檔再請求 `/system/tokens/tokens.css` 得到 200
+- **AND** 回應內容與 `design/system/tokens/tokens.css` 相同
+- **AND** `<html>` 上 `--color-primary` 的計算值不為空
+
+#### Scenario: 經本機伺服載入資料色正本
+
+- **WHEN** 經 `pnpm prototype` 開啟一個 `<link>` 載入 `assets/data-palette.css` 的頁面
+- **THEN** 請求 `/system/tokens/data-palette.css` 得到 200，`<html>` 上 `--data-role-violet-bg` 的計算值不為空
+
+#### Scenario: 直接開檔載入正本
+
+- **WHEN** 以 `file://` 直接開啟 `design/prototype/pages/` 底下一個載入 `../../assets/tokens.css` 的頁面
+- **THEN** `<html>` 上 `--color-cta-hover` 的計算值等於正本 `:root` 區塊 `--color-cta-hover` 的色值
+
+#### Scenario: 文件站嵌入的 prototype 載入正本
+
+- **WHEN** 以文件站嵌入 prototype 所用的位址 `http://127.0.0.1:4331/pages/…` 開啟含資料色的儀表板頁
+- **THEN** 樣式表請求都得到 200，沒有 400 回應
+- **AND** 計算樣式與搬移前相同
+
+#### Scenario: 編碼過的跳脫路徑被拒絕
+
+- **WHEN** 向本機伺服請求 `/system/tokens/..%2f..%2fprototype/index.html`
+- **THEN** 回應 400
+
+#### Scenario: 不開放正本目錄以外的設計文件
+
+- **WHEN** 向本機伺服請求 `/system/MASTER.md` 或 `/system/tokens-private/x`
+- **THEN** 回應 404，不回傳 `design/system/` 底下的任何檔
+
+#### Scenario: 正本目錄內不存在的檔
+
+- **WHEN** 向本機伺服請求 `/system/tokens/missing.css`
+- **THEN** 回應 404
+
+#### Scenario: 入口檔的路徑與伺服開放的位置一致
+
+- **WHEN** 取出兩個入口檔中指向正本的 `@import` 位址，分別以伺服位址 `/assets/<檔名>` 與入口檔的 `file://` 位址為基準解析
+- **THEN** 兩種解析都對到 `design/system/tokens/<檔名>`，且該檔存在
+
+### Requirement: 搬移後 prototype 畫面不變
+
+把 token 宣告移到正本後，prototype 每個直接載入 `assets/tokens.css` 或 `assets/data-palette.css` 的頁面，在淺色與深色主題下每個元素的計算樣式 SHALL 與搬移前相同（差異數 0），頁面的 `<link>` MUST NOT 改變。
+
+來源：issue #967 維護者裁定 2026-12-07 第二則（畫面不能變）；issue #967「規劃中的決定（2026-12-08）」（17 個頁面的 `<link>` 不改）。
+
+#### Scenario: 淺色主題的計算樣式與搬移前相同
+
+- **WHEN** 以搬移前的 prototype 與搬移後的 prototype 各經 `pnpm prototype` 載入 17 個載入 `tokens.css` 的頁面與 8 個載入 `data-palette.css` 的頁面於淺色主題，逐元素擷取顏色類屬性與 `font-family`、`font-size`、`line-height`、`font-weight`，並擷取 `<html>` 上所有自訂屬性的計算值
+- **THEN** 兩份擷取結果逐元素逐屬性的差異數為 0
+
+#### Scenario: 深色主題的計算樣式與搬移前相同
+
+- **WHEN** 同上頁面於深色主題（`html[data-theme]` 為 `dark`）擷取
+- **THEN** 兩份擷取結果的差異數為 0
+
+#### Scenario: 頁面的樣式表連結不變
+
+- **WHEN** 比對搬移前後 `design/prototype/` 底下所有 HTML 檔中載入 `tokens.css`、`data-palette.css` 的 `<link>`
+- **THEN** 數量、順序與 `href` 都相同
+
+### Requirement: 元件展示頁列舉的 token 不變
+
+prototype 元件展示頁 `components-showcase.html` 的 token 圖庫 SHALL 列出正本宣告的 token，名稱的集合與順序 MUST 與搬移前相同，每個色票在淺色與深色主題的計算值也 MUST 相同；頁面上的文字 MUST NOT 改變。
+
+來源：issue #967「規劃中的決定（2026-12-08）」（元件展示頁必須與搬移前完全相同）；issue #967「設計階段的維護者裁定（2026-12-08）」（圖庫改為讀 `@import` 進來的 `tokens.css`，名稱與順序不變）。
+
+#### Scenario: 圖庫列出的 token 名稱與順序與搬移前相同
+
+- **WHEN** 以搬移前與搬移後的 prototype 各經 `pnpm prototype` 開啟 `components-showcase.html`，讀取 token 圖庫依序列出的名稱
+- **THEN** 兩份名稱序列逐項相同，且不為空
+
+#### Scenario: 圖庫色票的值與搬移前相同
+
+- **WHEN** 同上兩份頁面於淺色與深色主題讀取每個色票的計算值
+- **THEN** 兩份結果的差異數為 0
+
+#### Scenario: 圖庫不讀外部字型的樣式表
+
+- **WHEN** 開啟 `components-showcase.html`
+- **THEN** 主控台沒有讀取樣式表規則造成的跨來源錯誤，圖庫照常列出 token
