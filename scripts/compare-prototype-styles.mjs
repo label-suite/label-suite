@@ -6,26 +6,35 @@
 // Checks out <ref> into a temporary detached worktree, serves design/prototype/
 // of both that tree and this checkout on free local ports, and opens every
 // prototype page that links tokens.css in Chromium, once in the light theme and
-// once in the dark one. For each page and theme it compares the computed value
-// of every custom property the page's stylesheets declare and a fixed list of
-// computed properties of every element, and prints each difference. A change to
-// design/system/tokens/ is meant to be judged by this list (design-handoff.mdx,
-// MASTER.md §治理): the design handoff only notices files under
-// design/prototype/, so it never names the screens a token change reaches.
+// once in the dark one. A change to design/system/tokens/ is meant to be judged
+// by its output (design-handoff.mdx, MASTER.md §治理): the design handoff only
+// notices files under design/prototype/, so it never names the screens a token
+// change reaches.
 //
-//   no difference                     exit 0
-//   at least one difference           exit 1, the list is printed
-//   bad arguments, unknown ref,       exit 2
+// Two kinds of difference are reported:
+//   page differences    a fixed list of computed properties of every element
+//                       and of its ::before and ::after. Only these mark a
+//                       page as affected.
+//   token declarations  the value of every custom property the stylesheets
+//                       declare, read on :root. Listed once in a summary, with
+//                       the number of pages each was seen on, because a
+//                       changed declaration no element uses changes no screen.
+//
+//   no difference of either kind        exit 0
+//   any difference                      exit 1, the list is printed
+//   bad arguments, unknown ref,         exit 2
 //   Playwright missing, setup error
+//   interrupted (SIGINT / SIGTERM)      exit 130 / 143, after cleanup
 //
 // The base worktree is only read: nothing is written into it, and it is removed
-// with `git worktree remove` (never --force) when the run ends, also on failure.
-// Ports come from the OS (port 0); the ones other local tools own are refused.
-// Playwright and its Chromium come from the e2e workspace package: run
-// `pnpm install` and, once, `pnpm --filter e2e exec playwright install chromium`.
+// with `git worktree remove` (never --force) when the run ends, also on failure
+// or interruption. Ports come from the OS (port 0); the ones other local tools
+// own are refused. Playwright and its Chromium come from the e2e workspace
+// package: run `pnpm install` and, once,
+// `pnpm --filter e2e exec playwright install chromium`.
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -41,8 +50,9 @@ export const THEMES = ["light", "dark"];
 // Ports other local tools listen on (prototype, Vite, API, PostgreSQL, Redis).
 export const RESERVED_PORTS = new Set([4331, 5173, 8000, 5432, 6379]);
 
-// Computed properties compared on every element. They cover what a token can
-// reach: colour, type, spacing, radius, shadow, motion and stacking.
+// Computed properties compared on every element and pseudo-element. They cover
+// what a token can reach: colour, type, spacing, size, inset, radius, shadow,
+// motion and stacking.
 export const PROPS = [
   "color",
   "background-color",
@@ -82,10 +92,29 @@ export const PROPS = [
   "margin-left",
   "row-gap",
   "column-gap",
+  "width",
+  "height",
+  "min-width",
+  "max-width",
+  "min-height",
+  "max-height",
+  "top",
+  "right",
+  "bottom",
+  "left",
   "z-index",
   "transition-duration",
   "transition-timing-function",
+  "animation-duration",
+  "animation-timing-function",
 ];
+
+// Read on elements through the typed computed value, not getComputedStyle:
+// the resolved value of these is a used length from layout ("auto" margins,
+// widths, insets), which moves by a subpixel with text layout from run to run.
+export const TYPED_PROPS = new Set(
+  PROPS.filter((p) => /^(margin-|width$|height$|top$|right$|bottom$|left$)/.test(p)),
+);
 
 const USAGE =
   "usage: node scripts/compare-prototype-styles.mjs --base <ref> [--pages <a.html,b.html>] [--limit <n>]";
@@ -137,21 +166,34 @@ export function tokenPages(...trees) {
   return [...pages].sort();
 }
 
-// Differences between two captures of one page in one theme. A capture is
-// { status, vars: { name: value }, elements: [{ key, styles: { prop: value } }] }.
-export function diffCaptures(base, head, { page, theme }) {
+// Differences between two sets of custom property values ({ name: value }).
+export function diffDeclarations(base, head) {
+  const out = [];
+  for (const name of [...new Set([...Object.keys(base), ...Object.keys(head)])].sort()) {
+    const a = base[name];
+    const b = head[name];
+    if (a === b) continue;
+    if (a === undefined) out.push(`${name}: added (${b})`);
+    else if (b === undefined) out.push(`${name}: removed (was ${a})`);
+    else out.push(`${name}: ${a} -> ${b}`);
+  }
+  return out;
+}
+
+function diffStyles(out, label, a, b) {
+  for (const prop of Object.keys({ ...a, ...b })) {
+    if (a[prop] !== b[prop]) out.push(`${label} ${prop}: ${a[prop]} -> ${b[prop]}`);
+  }
+}
+
+// Page differences between two captures of one page in one theme. A capture is
+// { status, vars, elements: [{ key, styles, before, after }] }, where before
+// and after are the pseudo-element styles, or null when it is not generated.
+// Custom properties (vars) are not looked at: see diffDeclarations.
+export function diffElements(base, head, { page, theme }) {
   const at = `${page} [${theme}]`;
   const out = [];
   if (base.status !== head.status) out.push(`${at} HTTP status: ${base.status} -> ${head.status}`);
-  const names = [...new Set([...Object.keys(base.vars), ...Object.keys(head.vars)])].sort();
-  for (const name of names) {
-    const a = base.vars[name];
-    const b = head.vars[name];
-    if (a === b) continue;
-    if (a === undefined) out.push(`${at} ${name}: added (${b})`);
-    else if (b === undefined) out.push(`${at} ${name}: removed (was ${a})`);
-    else out.push(`${at} ${name}: ${a} -> ${b}`);
-  }
   if (base.elements.length !== head.elements.length) {
     out.push(`${at} element count: ${base.elements.length} -> ${head.elements.length}`);
   }
@@ -163,17 +205,33 @@ export function diffCaptures(base, head, { page, theme }) {
       out.push(`${at} element #${i}: ${a.key} -> ${b.key}`);
       continue;
     }
-    for (const prop of Object.keys({ ...a.styles, ...b.styles })) {
-      if (a.styles[prop] !== b.styles[prop]) {
-        out.push(`${at} #${i} ${a.key} ${prop}: ${a.styles[prop]} -> ${b.styles[prop]}`);
-      }
+    diffStyles(out, `${at} #${i} ${a.key}`, a.styles, b.styles);
+    for (const pseudo of ["before", "after"]) {
+      const label = `${at} #${i} ${a.key}::${pseudo}`;
+      if (!a[pseudo] && !b[pseudo]) continue;
+      if (!a[pseudo]) out.push(`${label}: added`);
+      else if (!b[pseudo]) out.push(`${label}: removed`);
+      else diffStyles(out, label, a[pseudo], b[pseudo]);
     }
   }
   return out;
 }
 
-// The report: per page and theme the number of differences and at most
-// `limit` of them (0 prints all), then a total line.
+// Each declaration difference once per theme, in first-seen order, with the
+// number of pages it was seen on.
+export function summarizeDeclarations(results) {
+  const seen = new Map();
+  for (const { theme, declarations } of results) {
+    for (const d of declarations) {
+      const key = `[${theme}] ${d}`;
+      seen.set(key, (seen.get(key) ?? 0) + 1);
+    }
+  }
+  return [...seen].map(([key, n]) => `${key} (${n} page(s))`);
+}
+
+// The report: per page and theme the number of page differences and at most
+// `limit` of them (0 prints all), the token declaration summary, then a total.
 export function formatReport(results, { base, head, limit }) {
   const lines = [`compare-prototype-styles: base ${base} vs ${head}`];
   let total = 0;
@@ -187,13 +245,21 @@ export function formatReport(results, { base, head, limit }) {
     if (shown.length < diffs.length)
       lines.push(`  ... ${diffs.length - shown.length} more (raise --limit, 0 shows all)`);
   }
+  const declarations = summarizeDeclarations(results);
+  lines.push(
+    `Token declarations (custom properties on :root; not counted as page differences): ${declarations.length}`,
+  );
+  for (const d of declarations) lines.push(`  ${d}`);
   const pages = new Set(results.map((r) => r.page)).size;
-  lines.push(`TOTAL: ${pages} page(s) x ${THEMES.length} themes, ${total} difference(s)`);
+  const differing = new Set(results.filter((r) => r.diffs.length > 0).map((r) => r.page)).size;
+  lines.push(
+    `TOTAL: ${pages} page(s) x ${THEMES.length} themes, ${differing} page(s) differ, ${total} element difference(s), ${declarations.length} token declaration difference(s)`,
+  );
   return lines.join("\n");
 }
 
-// The token-linking pages of a tree, read from its design/prototype/.
-function readTokenFiles(root) {
+// The pages of a tree's design/prototype/, as { relative path: text }.
+function readPages(root) {
   const proto = join(root, "design/prototype");
   const files = {};
   const walk = (dir) => {
@@ -219,12 +285,17 @@ function serve(root) {
     server.on("error", reject);
     server.listen(0, "127.0.0.1", () => {
       const { port } = server.address();
+      const close = () =>
+        new Promise((r) => {
+          server.closeAllConnections();
+          server.close(() => r());
+        });
       if (RESERVED_PORTS.has(port)) {
-        server.close();
+        close();
         reject(new Error(`the OS handed out reserved port ${port}; run again`));
         return;
       }
-      resolvePromise({ port, close: () => new Promise((r) => server.close(r)) });
+      resolvePromise({ port, close });
     });
   });
 }
@@ -236,7 +307,7 @@ function git(args) {
   }).trim();
 }
 
-function loadChromium() {
+export function loadChromium() {
   try {
     return createRequire(join(REPO, "e2e/package.json"))("@playwright/test").chromium;
   } catch {
@@ -245,10 +316,10 @@ function loadChromium() {
 }
 
 // Runs in the page: settles the theme, then reads custom properties and the
-// computed styles of every element.
+// computed styles of every element and its ::before and ::after.
 async function snapshot(page, theme) {
   return page.evaluate(
-    async ({ theme, props }) => {
+    async ({ theme, props, typedProps }) => {
       document.documentElement.setAttribute("data-theme", theme);
       const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
       await frame();
@@ -275,9 +346,8 @@ async function snapshot(page, theme) {
         }
         await frame();
       }
-      // Web fonts arrive at their own pace, and an auto margin next to text
-      // set in one moves with them; load every face so both trees lay out the
-      // same glyphs.
+      // Web fonts arrive at their own pace; load every face so both trees lay
+      // out the same glyphs.
       await Promise.all([...document.fonts].map((f) => f.load().catch(() => {})));
       await document.fonts.ready;
       await frame();
@@ -307,24 +377,33 @@ async function snapshot(page, theme) {
       const root = getComputedStyle(document.documentElement);
       const vars = {};
       for (const n of [...names].sort()) vars[n] = root.getPropertyValue(n).trim();
-      const elements = [...document.querySelectorAll("*")].map((el) => {
-        const cs = getComputedStyle(el);
-        const typed = el.computedStyleMap();
+
+      const typed = new Set(typedProps);
+      const read = (el, pseudo) => {
+        const cs = getComputedStyle(el, pseudo);
+        if (pseudo && cs.getPropertyValue("content") === "none") return null;
+        const map = pseudo ? null : el.computedStyleMap();
         const styles = {};
-        // getComputedStyle resolves an auto margin to the used length, which
-        // shifts by a subpixel with text layout from run to run; the typed
-        // computed value keeps "auto".
         for (const p of props)
-          styles[p] = p.startsWith("margin-") ? String(typed.get(p)) : cs.getPropertyValue(p);
+          styles[p] = map && typed.has(p) ? String(map.get(p)) : cs.getPropertyValue(p);
+        if (pseudo) styles.content = cs.getPropertyValue("content");
+        return styles;
+      };
+      const elements = [...document.querySelectorAll("*")].map((el) => {
         const cls =
           typeof el.className === "string" && el.className.trim()
             ? `.${el.className.trim().split(/\s+/).join(".")}`
             : "";
-        return { key: `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}${cls}`, styles };
+        return {
+          key: `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}${cls}`,
+          styles: read(el, null),
+          before: read(el, "::before"),
+          after: read(el, "::after"),
+        };
       });
       return { vars, elements };
     },
-    { theme, props: PROPS },
+    { theme, props: PROPS, typedProps: [...TYPED_PROPS] },
   );
 }
 
@@ -347,57 +426,133 @@ async function capture(browser, port, path, theme) {
   }
 }
 
-async function compare({ base, pages: only, limit }) {
-  let sha;
-  try {
-    sha = git(["rev-parse", "--verify", "--quiet", `${base}^{commit}`]);
-  } catch {
-    throw new Error(`unknown ref ${base}`);
+// Compares two checked-out trees. `track` receives each resource to release
+// (browser, servers) as soon as it exists, so an interrupted run can close it.
+export async function compareTrees(
+  baseRoot,
+  headRoot,
+  { chromium, pages: only = null, track = () => {} },
+) {
+  const pages = tokenPages(readPages(baseRoot), readPages(headRoot)).filter(
+    (p) => !only || only.includes(p),
+  );
+  if (only && pages.length !== only.length) {
+    const missing = only.filter((p) => !pages.includes(p));
+    throw new Error(`not a page that links tokens.css: ${missing.join(", ")}`);
   }
-  const chromium = loadChromium();
-  const parent = mkdtempSync(join(tmpdir(), "prototype-compare-"));
-  const tree = join(parent, "base");
-  git(["worktree", "add", "--detach", tree, sha]);
-  const servers = [];
-  let browser;
+  const owned = [];
+  const own = (close) => {
+    owned.push(close);
+    track(close);
+  };
   try {
-    const pages = tokenPages(readTokenFiles(tree), readTokenFiles(REPO)).filter(
-      (p) => !only || only.includes(p),
-    );
-    if (only && pages.length !== only.length) {
-      const missing = only.filter((p) => !pages.includes(p));
-      throw new Error(`not a page that links tokens.css: ${missing.join(", ")}`);
-    }
-    const [b, h] = [await serve(tree), await serve(REPO)];
-    servers.push(b, h);
-    browser = await chromium.launch();
+    const b = await serve(baseRoot);
+    own(b.close);
+    const h = await serve(headRoot);
+    own(h.close);
+    const browser = await chromium.launch();
+    own(() => browser.close());
     const results = [];
     for (const page of pages) {
       for (const theme of THEMES) {
         const a = await capture(browser, b.port, page, theme);
         const c = await capture(browser, h.port, page, theme);
-        results.push({ page, theme, diffs: diffCaptures(a, c, { page, theme }) });
+        results.push({
+          page,
+          theme,
+          diffs: diffElements(a, c, { page, theme }),
+          declarations: diffDeclarations(a.vars, c.vars),
+        });
       }
     }
-    return { results, sha };
+    return results;
   } finally {
-    if (browser) await browser.close();
-    for (const s of servers) await s.close();
-    git(["worktree", "remove", tree]);
-    rmdirSync(parent);
+    for (const close of owned.reverse()) {
+      try {
+        await close();
+      } catch {
+        // already closed, or closing failed; the next resource is still released
+      }
+    }
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Releases everything a run holds, once, in order; each step is guarded on
+// its own so a failing close never skips removing the worktree.
+export function createCleanup(steps = []) {
+  let done = null;
+  const cleanup = () => {
+    done ??= (async () => {
+      const errors = [];
+      for (const step of steps.splice(0).reverse()) {
+        try {
+          await step();
+        } catch (error) {
+          errors.push(error);
+        }
+      }
+      return errors;
+    })();
+    return done;
+  };
+  cleanup.add = (step) => {
+    if (done) throw new Error("cleanup already ran");
+    steps.push(step);
+  };
+  return cleanup;
+}
+
+async function main(argv) {
   let args;
   try {
-    args = parseArgs(process.argv.slice(2));
+    args = parseArgs(argv);
   } catch (error) {
     console.error(error.message);
-    process.exit(2);
+    return 2;
   }
+  let sha;
   try {
-    const { results, sha } = await compare(args);
+    sha = git(["rev-parse", "--verify", "--quiet", `${args.base}^{commit}`]);
+  } catch {
+    console.error(`compare-prototype-styles: unknown ref ${args.base}`);
+    return 2;
+  }
+
+  const cleanup = createCleanup();
+  let interrupted = null;
+  const onSignal = (signal, code) => () => {
+    if (interrupted) return;
+    interrupted = code;
+    console.error(`compare-prototype-styles: ${signal}, cleaning up`);
+    cleanup().then(() => {
+      process.exitCode = code;
+      // Anything still pending (a page load) has lost its browser and fails
+      // fast; this only stops a run that would otherwise linger.
+      setTimeout(() => process.exit(code), 5000).unref();
+    });
+  };
+  const sigint = onSignal("SIGINT", 130);
+  const sigterm = onSignal("SIGTERM", 143);
+  process.on("SIGINT", sigint);
+  process.on("SIGTERM", sigterm);
+
+  try {
+    const chromium = loadChromium();
+    const parent = mkdtempSync(join(tmpdir(), "prototype-compare-"));
+    cleanup.add(() => rmdirSync(parent));
+    const tree = join(parent, "base");
+    cleanup.add(() => {
+      // only when `worktree add` got as far as creating it
+      if (existsSync(tree)) git(["worktree", "remove", tree]);
+    });
+    git(["worktree", "add", "--detach", tree, sha]);
+    if (interrupted) return interrupted;
+    const results = await compareTrees(tree, REPO, {
+      chromium,
+      pages: args.pages,
+      track: cleanup.add,
+    });
+    if (interrupted) return interrupted;
     console.log(
       formatReport(results, {
         base: `${args.base} (${sha.slice(0, 12)})`,
@@ -405,9 +560,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         limit: args.limit,
       }),
     );
-    process.exit(results.some((r) => r.diffs.length > 0) ? 1 : 0);
+    return results.some((r) => r.diffs.length > 0 || r.declarations.length > 0) ? 1 : 0;
   } catch (error) {
+    if (interrupted) return interrupted;
     console.error(`compare-prototype-styles: ${error.message}`);
-    process.exit(2);
+    return 2;
+  } finally {
+    const errors = await cleanup();
+    for (const error of errors)
+      console.error(`compare-prototype-styles: cleanup: ${error.message}`);
+    process.off("SIGINT", sigint);
+    process.off("SIGTERM", sigterm);
   }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = await main(process.argv.slice(2));
 }
