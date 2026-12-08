@@ -449,6 +449,32 @@ describe("the saved matrix went bad meanwhile (06-02 §儲存成功與失敗的�
   });
 });
 
+describe("the stored-invalid state after a save lasts until a read succeeds", () => {
+  it("keeps the banner and no matrix when 重試 fails, then reads normally once a retry succeeds", async () => {
+    saveAnswers(() => roleMatrixError("ADMIN_ROLE_MATRIX_STORED_INVALID"));
+    const { user } = await editedExport();
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+    await toastWith(STORED_INVALID);
+
+    server.use(http.get(ROLE_MATRIX_URL, () => roleMatrixError("INTERNAL_ERROR")));
+    await user.click(screen.getByRole("button", { name: "重試" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "重試" })).toBeEnabled();
+    });
+    expect(
+      screen.getByText(STORED_INVALID, { selector: "[data-slot=alert] *" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "編輯" })).toBeDisabled();
+
+    server.use(http.get(ROLE_MATRIX_URL, () => HttpResponse.json(roleMatrixBody(stored))));
+    await user.click(screen.getByRole("button", { name: "重試" }));
+    await screen.findByRole("table", { name: "角色權限矩陣" });
+    expect(screen.queryByText(STORED_INVALID, { selector: "[data-slot=alert] *" })).toBeNull();
+    expect(screen.getByRole("button", { name: "編輯" })).toBeEnabled();
+  });
+});
+
 describe("a save refused for lack of access (clarification Q22, design D16)", () => {
   it("[06-02-S50] shows the denied screen at the same address when still an admin, with no conflict banner or notice", async () => {
     saveAnswers(() => roleMatrixError("PERMISSION_DENIED"));

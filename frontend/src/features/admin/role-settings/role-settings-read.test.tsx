@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { getGetRoleMatrixQueryKey } from "@/api/generated/label-suite";
 import { i18n } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 import {
@@ -554,6 +555,43 @@ describe("the saved matrix is invalid (06-02 §讀回的矩陣不合法時)", ()
     expect(
       screen.getByText(STORED_INVALID, { selector: "[data-slot=alert] *" }),
     ).toBeInTheDocument();
+  });
+
+  it("keeps the stored-invalid banner and no matrix when 重試 fails on a cached matrix, and reads normally once a retry succeeds", async () => {
+    const user = userEvent.setup();
+    server.use(roleMatrixHandler());
+    const view = renderRoleSettings();
+    await matrixTable();
+
+    // A later read of the cached matrix is refused as stored-invalid.
+    server.use(
+      http.get(ROLE_MATRIX_URL, () => roleMatrixError("ADMIN_ROLE_MATRIX_STORED_INVALID")),
+    );
+    await act(async () => {
+      await view.client.invalidateQueries({ queryKey: getGetRoleMatrixQueryKey() });
+    });
+    await screen.findByText(STORED_INVALID, { selector: "[data-slot=alert] *" });
+    expect(screen.queryByRole("checkbox")).toBeNull();
+
+    // 重試 fails (5xx): the banner stays, the matrix does not come back.
+    server.use(http.get(ROLE_MATRIX_URL, () => roleMatrixError("INTERNAL_ERROR")));
+    await user.click(screen.getByRole("button", { name: "重試" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "重試" })).toBeEnabled();
+    });
+    expect(
+      screen.getByText(STORED_INVALID, { selector: "[data-slot=alert] *" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "編輯" })).toBeDisabled();
+
+    // A successful read of a valid matrix goes back to the normal view.
+    server.use(roleMatrixHandler());
+    await user.click(screen.getByRole("button", { name: "重試" }));
+    await matrixTable();
+    expect(screen.queryByText(STORED_INVALID, { selector: "[data-slot=alert] *" })).toBeNull();
+    expect(screen.getByRole("button", { name: "編輯" })).toBeEnabled();
   });
 
   it("[06-02-S10] refuses the whole matrix for either broken fixed cell: (1) 409 shows the stored-invalid banner, (2) 403 shows the denied screen", async () => {

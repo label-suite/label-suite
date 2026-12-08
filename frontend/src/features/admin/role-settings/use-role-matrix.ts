@@ -86,7 +86,15 @@ export function useRoleMatrix({ notify, recheck }: RoleMatrixOptions): RoleMatri
   }, [query.error, isSuccess]);
   const error = query.error ?? (isFetching ? lastError : null);
   const denied = query.error !== null && isAccessLoss(query.error);
-  const storedInvalid = isApiError(error) && error.code === STORED_INVALID ? error.message : null;
+  const refused = isApiError(error) && error.code === STORED_INVALID ? error.message : null;
+  // The refusal outlives a failed re-read (a 5xx keeps the old data and swaps
+  // the error): it ends only when a read succeeds, so the cached matrix never
+  // comes back to be edited (06-02 §讀回的矩陣不合法時).
+  const [kept, setKept] = useState<string | null>(null);
+  useEffect(() => {
+    if (refused !== null) setKept(refused);
+    else if (isSuccess) setKept(null);
+  }, [refused, isSuccess]);
 
   const { report } = access;
   useEffect(() => {
@@ -96,23 +104,23 @@ export function useRoleMatrix({ notify, recheck }: RoleMatrixOptions): RoleMatri
   // One notice per refused read: errorUpdateCount grows with each one.
   const notified = useRef(0);
   useEffect(() => {
-    if (storedInvalid !== null && errorUpdateCount !== notified.current) {
+    if (refused !== null && errorUpdateCount !== notified.current) {
       notified.current = errorUpdateCount;
-      notify({ variant: "error", message: storedInvalid });
+      notify({ variant: "error", message: refused });
     }
-  }, [storedInvalid, errorUpdateCount, notify]);
+  }, [refused, errorUpdateCount, notify]);
 
   const [override, setOverride] = useState<string | null>(null);
   const retry = () => {
-    void refetch().then(() => {
-      setOverride(null);
+    void refetch().then((result) => {
+      if (result.isSuccess) setOverride(null);
     });
   };
   const state = matrixState({
     lost: access.lost || denied,
     stillAllowed: access.stillAllowed,
     error,
-    storedInvalid: storedInvalid ?? override,
+    storedInvalid: refused ?? kept ?? override,
     retry: { retry, retrying: isFetching },
     data: query.data?.data,
   });
@@ -145,8 +153,9 @@ function matrixState(input: MatrixStateInput): RoleMatrixState {
   if (input.storedInvalid !== null) {
     return { status: "storedInvalid", message: input.storedInvalid, ...input.retry };
   }
-  // A failed re-read keeps the last matrix on screen (the draft and the
-  // conflict banner stay, Q15); only a read that never had data is a load error.
+  // After a conflict a failed re-read keeps the last matrix on screen (the
+  // draft and the conflict banner stay, Q15); only a read that never had data
+  // is a load error. The stored-invalid state above wins over both.
   if (input.error !== null && input.data === undefined) {
     return { status: "loadError", traceId: traceIdOf(input.error), ...input.retry };
   }
