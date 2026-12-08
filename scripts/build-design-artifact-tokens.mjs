@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Converts design/prototype/assets/tokens.css into the Design System Artifact's
-// project/tokens.json. Node 26 built-ins only.
+// Converts the token source design/system/tokens/tokens.css into the Design System
+// Artifact's project/tokens.json. Node 26 built-ins only. The type styles' element
+// rules (h1, body, ...) are not tokens, so they are read from the prototype's entry
+// stylesheet design/prototype/assets/tokens.css instead.
 //
 //   node scripts/build-design-artifact-tokens.mjs             write tokens.json
 //   node scripts/build-design-artifact-tokens.mjs --check     verify tokens.json against tokens.css
@@ -19,7 +21,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PATHS = {
-  tokens: "design/prototype/assets/tokens.css",
+  tokens: "design/system/tokens/tokens.css",
+  typeRules: "design/prototype/assets/tokens.css",
   usage: "design/system/artifact/token-usage.json",
   components: "design/prototype/pages/shared",
   brand: "design/system/brand.md",
@@ -106,8 +109,9 @@ function parseDeclarations(css) {
   return decls;
 }
 
-// Plain declarations (property: value) of the first block whose selector list equals `selector`.
-function ruleDeclarations(css, selector) {
+// Plain declarations (property: value) of the first block whose selector list equals
+// `selector`; `path` names the file `css` came from in the error.
+function ruleDeclarations(css, selector, path) {
   const bare = css.replace(/\/\*[\s\S]*?\*\//g, "");
   const norm = (s) => s.replace(/\s+/g, " ").trim();
   const blockRe = /([^{}]+)\{([^{}]*)\}/g;
@@ -120,7 +124,7 @@ function ruleDeclarations(css, selector) {
     }
     return out;
   }
-  fail(`no rule with selector "${selector}" in ${PATHS.tokens}`);
+  fail(`no rule with selector "${selector}" in ${path}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -299,11 +303,12 @@ function build() {
     const m = /^var\(--([\w-]+)\)$/.exec(ref) ?? [null, ref];
     return resolve(m[1], "light");
   };
+  const typeRules = read(PATHS.typeRules);
   const groups = sidecar.type.groups.map((g) => ({
     name: g.name,
     family: g.family,
     styles: g.styles.map((s) => {
-      const rule = s.from ? ruleDeclarations(css, s.from) : {};
+      const rule = s.from ? ruleDeclarations(typeRules, s.from, PATHS.typeRules) : {};
       const familyRef = s.family ?? /^var\(--font-([\w-]+)\)$/.exec(rule["font-family"] ?? "")?.[1];
       const style = {
         name: s.name,
@@ -319,16 +324,20 @@ function build() {
 
   const shortSha = (() => {
     try {
-      return execFileSync("git", ["log", "-1", "--format=%h", "origin/main", "--", PATHS.tokens], {
-        cwd: ROOT,
-        encoding: "utf8",
-      }).trim();
+      // tokens.json depends on both files, so its ref is the last change to either.
+      return execFileSync(
+        "git",
+        ["log", "-1", "--format=%h", "origin/main", "--", PATHS.tokens, PATHS.typeRules],
+        { cwd: ROOT, encoding: "utf8" },
+      ).trim();
     } catch {
       return "";
     }
   })();
   if (!shortSha)
-    fail("cannot read the last origin/main commit that touched tokens.css (fetch origin first)");
+    fail(
+      "cannot read the last origin/main commit that touched the token files (fetch origin first)",
+    );
 
   const out = {
     meta: {

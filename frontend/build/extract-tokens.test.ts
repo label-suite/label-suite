@@ -1,5 +1,9 @@
 // @vitest-environment node
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+//
+// BASELINE_PATH holds the exact output of the plugin for the committed token
+// source. A pull request that changes a token value on purpose updates that
+// file in the same pull request; its diff is then the token change itself.
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, URL } from "node:url";
@@ -13,15 +17,25 @@ import {
   extractCustomProperties,
   extractTokens,
   readDesignTokens,
+  renderDesignTokens,
 } from "./extract-tokens";
 
 const REAL_TOKENS_PATH = fileURLToPath(
-  new URL("../../design/prototype/assets/tokens.css", import.meta.url),
+  new URL("../../design/system/tokens/tokens.css", import.meta.url),
 );
 
 const REAL_PALETTE_PATH = fileURLToPath(
-  new URL("../../design/prototype/assets/data-palette.css", import.meta.url),
+  new URL("../../design/system/tokens/data-palette.css", import.meta.url),
 );
+
+const BASELINE_PATH = fileURLToPath(
+  new URL("./fixtures/virtual-design-tokens.css", import.meta.url),
+);
+
+const SOURCE_PATHS = [
+  fileURLToPath(new URL("../../design/system/tokens/tokens.css", import.meta.url)),
+  fileURLToPath(new URL("../../design/system/tokens/data-palette.css", import.meta.url)),
+];
 
 const SAMPLE = `
 @import url('https://fonts.googleapis.com/css2?family=Inter&display=swap');
@@ -30,6 +44,16 @@ const SAMPLE = `
 html[data-theme="dark"] { --color-primary: #818CF8; }
 body { color: red; }
 `;
+
+/** Awaits a promise expected to reject and returns the rejection's message. */
+async function rejectionMessage(promise: Promise<unknown>): Promise<string> {
+  const error: unknown = await promise.then(
+    () => undefined,
+    (reason: unknown) => reason,
+  );
+  expect(error).toBeInstanceOf(Error);
+  return error instanceof Error ? error.message : "";
+}
 
 /** Returns the declarations inside every block whose selector is `selector`. */
 function blockBodies(css: string, selector: string): string[] {
@@ -106,7 +130,7 @@ describe("extractCustomProperties", () => {
 });
 
 describe("data palette extraction", () => {
-  it("defaults to the prototype's data-palette.css", () => {
+  it("defaults to design/system/tokens/data-palette.css", () => {
     expect(DEFAULT_DATA_PALETTE_PATH).toBe(REAL_PALETTE_PATH);
   });
 
@@ -127,16 +151,18 @@ describe("data palette extraction", () => {
 });
 
 describe("readDesignTokens", () => {
-  it("throws an error naming design/prototype/assets/tokens.css when the file is missing", async () => {
-    const missing = "/no/such/place/design/prototype/assets/tokens.css";
+  it("throws an error naming design/system/tokens/tokens.css when the file is missing", async () => {
+    const missing = "/no/such/place/design/system/tokens/tokens.css";
 
     await expect(readDesignTokens(missing)).rejects.toThrow(missing);
     await expect(readDesignTokens("/nowhere.css")).rejects.toThrow(
-      "design/prototype/assets/tokens.css",
+      "design/system/tokens/tokens.css",
     );
+    const message = await rejectionMessage(readDesignTokens("/nowhere.css"));
+    expect(message).not.toContain("design/prototype/assets/");
   });
 
-  it("defaults to the prototype's tokens.css", () => {
+  it("defaults to design/system/tokens/tokens.css", () => {
     expect(DEFAULT_TOKENS_PATH).toBe(REAL_TOKENS_PATH);
   });
 });
@@ -192,9 +218,11 @@ describe("extractTokens plugin", () => {
   });
 
   it("fails the build with the missing path when tokens.css does not exist", async () => {
-    const missing = join(root, "design/prototype/assets/tokens.css");
+    const missing = join(root, "design/system/tokens/tokens.css");
 
-    await expect(buildWith(missing)).rejects.toThrow("design/prototype/assets/tokens.css");
+    await expect(buildWith(missing)).rejects.toThrow("design/system/tokens/tokens.css");
+    const message = await rejectionMessage(buildWith(missing));
+    expect(message).not.toContain("design/prototype/assets/");
   });
 
   it("serves the real tokens and data palette with every --data- declaration after the tokens.css ones", async () => {
@@ -213,10 +241,55 @@ describe("extractTokens plugin", () => {
   it("fails the build naming data-palette.css when that file does not exist", async () => {
     const tokensPath = join(root, "tokens.css");
     await writeFile(tokensPath, SAMPLE);
-    const missing = join(root, "design/prototype/assets/data-palette.css");
+    const missing = join(root, "design/system/tokens/data-palette.css");
 
     await expect(buildWith(tokensPath, missing)).rejects.toThrow(
-      "design/prototype/assets/data-palette.css",
+      "design/system/tokens/data-palette.css",
     );
+    const message = await rejectionMessage(buildWith(tokensPath, missing));
+    expect(message).not.toContain("design/prototype/assets/");
+  });
+});
+
+/** Returns the top-level selectors (and statement at-rules) of `css`, comments removed. */
+function topLevelPreludes(css: string): string[] {
+  const source = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const preludes: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source.charAt(index);
+    if (char === ";" && depth === 0) {
+      preludes.push(source.slice(start, index).trim());
+      start = index + 1;
+    } else if (char === "{") {
+      if (depth === 0) preludes.push(source.slice(start, index).trim());
+      depth += 1;
+    } else if (char === "}") {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) start = index + 1;
+    }
+  }
+  return preludes;
+}
+
+describe("token source", () => {
+  it("renders virtual:design-tokens.css byte for byte equal to the committed baseline", async () => {
+    const rendered = await renderDesignTokens(DEFAULT_TOKENS_PATH, DEFAULT_DATA_PALETTE_PATH);
+
+    expect(rendered).toBe(await readFile(BASELINE_PATH, "utf8"));
+  });
+
+  it("holds only declarations: no @import and no selector but :root and the dark block", async () => {
+    for (const path of SOURCE_PATHS) {
+      const css = await readFile(path, "utf8");
+      const preludes = topLevelPreludes(css);
+
+      expect(css.replace(/\/\*[\s\S]*?\*\//g, "")).not.toContain("@import");
+      expect(preludes.length).toBeGreaterThan(0);
+      for (const prelude of preludes) {
+        expect([":root", 'html[data-theme="dark"]']).toContain(prelude);
+      }
+    }
   });
 });

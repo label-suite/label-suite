@@ -50,3 +50,7 @@ backend/openapi.json
 frontend/src/api/generated/
 frontend/dist/
 frontend/coverage/
+
+# Byte-for-byte baseline of the extract-tokens plugin's output; reformatting it
+# would defeat the comparison
+frontend/build/fixtures/virtual-design-tokens.css

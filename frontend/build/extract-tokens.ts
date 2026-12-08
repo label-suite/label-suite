@@ -1,15 +1,17 @@
 /**
- * Vite plugin that serves only the custom properties of the prototype's
- * design tokens (design D8, clarification Q15).
+ * Vite plugin that serves only the custom properties of the design tokens
+ * (design D8, clarification Q15).
  *
- * `design/prototype/assets/tokens.css` is the source of semantic colour, type,
- * radius and shadow values, and `data-palette.css` (loaded after it) is the
- * source of data colours. Importing them whole would bring in a Google Fonts
- * request and global element rules (serif headings). This plugin reads both
- * at dev and build time, keeps only the `--*` declarations of the `:root`
- * and `html[data-theme="dark"]` rules, and serves them, tokens first, as the
- * virtual module `virtual:design-tokens.css`. Nothing is written to disk.
- * Order matters: a data colour may reference a `tokens.css` variable.
+ * `design/system/tokens/tokens.css` is the single source of semantic colour,
+ * type, radius and shadow values, and `design/system/tokens/data-palette.css`
+ * (loaded after it) is the source of data colours. Both hold declarations
+ * only; the prototype's entry stylesheets in `design/prototype/assets/` add
+ * the web fonts and element rules on top, and this plugin never reads them.
+ * It reads the two source files at dev and build time, keeps only the `--*`
+ * declarations of the `:root` and `html[data-theme="dark"]` rules, and serves
+ * them, tokens first, as the virtual module `virtual:design-tokens.css`.
+ * Nothing is written to disk. Order matters: a data colour may reference a
+ * `tokens.css` variable.
  *
  * The result is plain, unlayered CSS on purpose: Tailwind's theme variables
  * live in `@layer theme`, and unlayered declarations always win over layered
@@ -22,17 +24,17 @@ import { fileURLToPath, URL } from "node:url";
 import type { Plugin } from "vite";
 
 /** Repository-relative location of the token file, used in error messages. */
-const TOKENS_SOURCE = "design/prototype/assets/tokens.css";
+const TOKENS_SOURCE = "design/system/tokens/tokens.css";
 
 /** Repository-relative location of the data palette, used in error messages. */
-const DATA_PALETTE_SOURCE = "design/prototype/assets/data-palette.css";
+const DATA_PALETTE_SOURCE = "design/system/tokens/data-palette.css";
 
-/** Absolute path of the prototype's tokens.css, resolved from this file. */
+/** Absolute path of the token source tokens.css, resolved from this file. */
 export const DEFAULT_TOKENS_PATH = fileURLToPath(
   new URL(`../../${TOKENS_SOURCE}`, import.meta.url),
 );
 
-/** Absolute path of the prototype's data-palette.css, resolved from this file. */
+/** Absolute path of the token source data-palette.css, resolved from this file. */
 export const DEFAULT_DATA_PALETTE_PATH = fileURLToPath(
   new URL(`../../${DATA_PALETTE_SOURCE}`, import.meta.url),
 );
@@ -45,9 +47,9 @@ const KEPT_SELECTORS = new Set([":root", 'html[data-theme="dark"]']);
 
 /** Options for {@link extractTokens}. */
 export interface ExtractTokensOptions {
-  /** Absolute path of the token file; defaults to the prototype's tokens.css. */
+  /** Absolute path of the token file; defaults to design/system/tokens/tokens.css. */
   tokensPath?: string;
-  /** Absolute path of the data palette; defaults to the prototype's data-palette.css. */
+  /** Absolute path of the data palette; defaults to design/system/tokens/data-palette.css. */
   dataPalettePath?: string;
 }
 
@@ -143,10 +145,23 @@ async function readSource(path: string, source: string, what: string): Promise<s
     return await readFile(path, "utf8");
   } catch (error: unknown) {
     throw new Error(
-      `Design tokens not found at ${path}. The frontend reads its ${what} from ${source}; make sure that file is present (a Docker build context must include design/prototype/assets/).`,
+      `Design tokens not found at ${path}. The frontend reads its ${what} from ${source}; make sure that file is present (a Docker build context must include design/system/tokens/).`,
       { cause: error },
     );
   }
+}
+
+/**
+ * Returns the content of `virtual:design-tokens.css`: the custom properties of
+ * the token file followed by those of the data palette.
+ */
+export async function renderDesignTokens(
+  tokensPath: string,
+  dataPalettePath: string,
+): Promise<string> {
+  const tokens = extractCustomProperties(await readDesignTokens(tokensPath));
+  const palette = extractCustomProperties(await readDataPalette(dataPalettePath));
+  return `${tokens}\n${palette}`;
 }
 
 /** Vite plugin serving `virtual:design-tokens.css` (see the module comment). */
@@ -160,12 +175,10 @@ export function extractTokens(options: ExtractTokensOptions = {}): Plugin {
     },
     async load(id) {
       if (id !== RESOLVED_VIRTUAL_ID) return null;
-      // Reload in dev when the prototype's tokens change.
+      // Reload in dev when the token source changes.
       this.addWatchFile(tokensPath);
       this.addWatchFile(dataPalettePath);
-      const tokens = extractCustomProperties(await readDesignTokens(tokensPath));
-      const palette = extractCustomProperties(await readDataPalette(dataPalettePath));
-      return `${tokens}\n${palette}`;
+      return renderDesignTokens(tokensPath, dataPalettePath);
     },
   };
 }

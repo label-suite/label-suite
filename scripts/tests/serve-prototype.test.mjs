@@ -1,9 +1,17 @@
 // Regression tests for scripts/serve-prototype.mjs. Run: node --test scripts/tests/
 import assert from "node:assert/strict";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { DEFAULT_PORT, resolvePort, resolveRequestPath } from "../serve-prototype.mjs";
+import {
+  DEFAULT_PORT,
+  MOUNTS,
+  ROOT,
+  resolvePort,
+  resolveRequestPath,
+} from "../serve-prototype.mjs";
 
 const root = "/srv/prototype";
 
@@ -93,3 +101,43 @@ test("keeps the root mapping when no mounts are given", () => {
     join(mountedRoot, "system/tokens/tokens.css"),
   );
 });
+
+// The real entry stylesheets and the mount must agree: the relative @import an
+// entry file writes has to land on the token source both through the server and
+// when a page is opened straight from disk.
+const ENTRY_FILES = ["tokens.css", "data-palette.css"];
+const TOKEN_SOURCE_DIR = resolve(ROOT, "..", "system", "tokens");
+
+function stripComments(css) {
+  return css.replace(/\/\*[\s\S]*?\*\//g, "");
+}
+
+function sourceImport(entryPath) {
+  const css = stripComments(readFileSync(entryPath, "utf8"));
+  const hrefs = [...css.matchAll(/@import\s+url\(\s*['"]?([^'")]+)['"]?\s*\)/g)]
+    .map((match) => match[1])
+    .filter((href) => href.includes("system/tokens/"));
+  assert.equal(hrefs.length, 1, `${entryPath} imports the token source exactly once`);
+  return hrefs[0];
+}
+
+for (const name of ENTRY_FILES) {
+  const entryPath = join(ROOT, "assets", name);
+  const expected = join(TOKEN_SOURCE_DIR, name);
+
+  test(`assets/${name} imports the token source the server mounts`, () => {
+    const { pathname } = new URL(sourceImport(entryPath), `http://127.0.0.1/assets/${name}`);
+    assert.equal(resolveRequestPath(ROOT, pathname, MOUNTS), expected);
+    assert.ok(existsSync(expected), `${expected} exists`);
+  });
+
+  test(`assets/${name} imports the token source when opened from disk`, () => {
+    const url = new URL(sourceImport(entryPath), pathToFileURL(entryPath));
+    assert.equal(fileURLToPath(url), expected);
+  });
+
+  test(`assets/${name} declares no custom property`, () => {
+    const css = stripComments(readFileSync(entryPath, "utf8"));
+    assert.doesNotMatch(css, /--[\w-]+\s*:/);
+  });
+}

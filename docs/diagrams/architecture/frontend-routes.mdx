@@ -287,7 +287,7 @@ frontend/
 樣本的返回連結是 React Router 的 `Link`，所以展示頁要在 Router 裡畫：執行時由正式路由提供，測試一律經 `render-gallery.test-helper.tsx` 的 `renderGallery()` 以 `MemoryRouter` 包住，不直接 render `DevGalleryPage`。
 
 :::note{title="design token 怎麼進到元件" collapsible}
-- `build/extract-tokens.ts` 在開發與建置時讀 `design/prototype/assets/tokens.css` 與資料色 `design/prototype/assets/data-palette.css`（`tokens.css` 在前），只取 `:root` 與 `html[data-theme="dark"]` 的 `--*` 宣告，以虛擬模組 `virtual:design-tokens.css` 提供，不寫檔；資料色淺深兩組都有
+- `build/extract-tokens.ts` 在開發與建置時讀 token 正本 `design/system/tokens/tokens.css` 與資料色 `design/system/tokens/data-palette.css`（`tokens.css` 在前），只取 `:root` 與 `html[data-theme="dark"]` 的 `--*` 宣告，以虛擬模組 `virtual:design-tokens.css` 提供，不寫檔；資料色淺深兩組都有。輸出與 `build/fixtures/virtual-design-tokens.css` 逐位元組相同，由前端測試比對。prototype 不直接讀正本，而是經 `design/prototype/assets/` 的入口檔 `tokens.css`、`data-palette.css` 以 `@import` 載入它們
 - `main.tsx` 直接 import 它、不放在 `@layer` 裡，所以 `tokens.css` 的值會蓋過 Tailwind 同名的主題變數
 - `styles/theme.css` 只寫變數名，把 shadcn 的語意變數指向 `tokens.css` 的變數，沒有任何色值；理由見 [ADR-005 的 D4](../../development/adr/005-frontend-architecture.mdx#d4-design-token-寫一層對照)
 - 資料色（`--data-*`，例如儀表板行動入口卡的角色色 `--data-role-*`）不進 `styles/theme.css` 的對照，`components/ui/` 的原語也不讀；只由需要它的功能元件直接引用，所以 shadcn 的語意色仍只有 `tokens.css` 一個來源
@@ -311,6 +311,7 @@ frontend/
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-08 | token 抽取改讀正本 `design/system/tokens/` 的 `tokens.css` 與 `data-palette.css`，輸出以提交的基準檔逐位元組比對；prototype 經 `design/prototype/assets/` 的入口檔載入正本（[§前端骨架](#前端骨架)）；理由是 token 宣告只留一份，prototype 與前端都從同一處取值 | token 抽取讀 `design/prototype/assets/tokens.css` 與 `data-palette.css` | [#967](https://github.com/label-suite/label-suite/issues/967) |
 | 2026-12-07 | 個人設定的 Google 區塊與回程頁依實作校正更換連結的 Google 帳號：`GoogleLinkSection` 已連結時依有沒有本地密碼畫「更換 Google 帳號」或一行提示，`GoogleLinkConfirmation` 以 `purpose` 換說明，`useGoogleLink` 在已連結時改呼叫 `useCreateGoogleLinkChangeAuthorization`；`GoogleCallbackHandler` 以 `change.` 前綴送 `createGoogleLinkChange`，帶回 `googleChangeFailed`、`googleChangeSame` 或既有的 `googleLinkUnavailable`，與連結同樣不讀登入狀態（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)）；理由是規格 01-04 第 11～16 條加了更換，回程頁只能從 `state` 前綴分辨用途 | 已連結時區塊沒有任何控制項；回程頁只分登入與連結兩條 | [#953](https://github.com/label-suite/label-suite/issues/953) |
 | 2026-12-07 | 使用者管理頁的刪除依實作校正：刪除後的焦點交接由 `useDeleteFocus` 負責，分成仍在列表、已離開、列表空了、重查失敗四種落點；已刪除帳號的顯示名稱由 `accountLabel` 統一決定，可寫入的列以 `asLiveUser` 收窄（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)）；理由是 ui-design 定了四種落點，而生成型別的姓名與 Email 可為空 | 刪除成功後焦點落到原位置的下一列、列表空了時落到「清除篩選」 | [#942](https://github.com/label-suite/label-suite/issues/942) |
 | 2026-12-06 | 使用者管理頁加上刪除帳號：停用中的帳號那一列多「刪除」與確認視窗 `DeleteUserDialog`，狀態篩選多「已刪除」，已刪除的帳號以 `deletedCode` 組成「已刪除的使用者 #短碼」顯示、只剩查看異動紀錄；`useDeleteUser` 成功後使列表與所有異動紀錄失效（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)）；理由是規格 06-01 加了刪除帳號，短碼依介面語言組字、不取存放的姓名 | 帳號狀態只有啟用與停用；已匿名化的帳號不在列表、異動紀錄的操作者照存放的名稱顯示 | [#942](https://github.com/label-suite/label-suite/issues/942) |
