@@ -494,7 +494,7 @@
 | :--- | :--- |
 | **重現方式** | 在 b1 的九個畫面上找 UXC-03／04／05／09／10 的行為：找不到。 |
 | **受影響範圍** | [`ux-conventions.md`](ux-conventions.md) |
-| **依據** | 引用位置全在別批：UXC-03 → `admin/role-settings.html:1769`、`:1787`，`annotation-workspace.config.js:1989`、`:2041`；UXC-04 → `annotation-workspace.config.js:666`、`:3099`；UXC-05 → 同 `:666`；UXC-09 → `annotation-list.html:1957`；UXC-10 → `task-config.engine.js:22`、`:6203`，`task-new.html:544`，`user-management.html:1247`。 |
+| **依據** | 引用位置全在別批：UXC-03 → `admin/role-settings.html:1774`、`:1792`，`annotation-workspace.config.js:1989`、`:2041`；UXC-04 → `annotation-workspace.config.js:666`、`:3099`；UXC-05 → 同 `:666`；UXC-09 → `annotation-list.html:1957`；UXC-10 → `task-config.engine.js:22`、`:6203`，`task-new.html:544`，`user-management.html:1247`。 |
 | **待決問題** | 無（由 b2／b3 補完即可）。登記在此是為了讓 `ux-conventions.md` 的空缺有下落。 |
 
 **b2 補上**：UXC-03、09、10 已寫進 [`ux-conventions.md`](ux-conventions.md)；UXC-04、05 待 b3。

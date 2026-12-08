@@ -208,11 +208,11 @@
       border: 1px solid var(--color-border-control); background: var(--color-white);
       color: var(--color-ink); font-size: 13px;
     }
-    .mobile-role-chip[aria-checked="true"] {
+    .mobile-role-chip[aria-pressed="true"] {
       border-color: var(--color-primary); background: var(--color-primary-soft-bg);
       color: var(--color-primary-strong); font-weight: 600;
     }
-    .mobile-role-chip.task-chip[aria-checked="true"] {
+    .mobile-role-chip.task-chip[aria-pressed="true"] {
       border-color: var(--color-task); background: var(--color-task-bg); color: var(--color-task);
     }
     .mobile-module { background: var(--color-white); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
@@ -1016,11 +1016,11 @@
              開關是上面那張表的代理，值與狀態都讀寫表裡的 .matrix-checkbox，
              所以儲存、取消、比對變更都只看那張表。 -->
         <div class="mobile-matrix" id="mobileMatrix">
-          <div class="admin-tabs" id="mobileLayerTabs" role="tablist" aria-label="角色類型">
-            <button type="button" class="admin-tab active" id="mobileLayerSystem" role="tab" aria-selected="true" data-layer="system" onclick="selectMobileLayer('system')">系統角色</button>
-            <button type="button" class="admin-tab" id="mobileLayerTask" role="tab" aria-selected="false" data-layer="task" onclick="selectMobileLayer('task')">任務角色</button>
+          <div class="admin-tabs" id="mobileLayerTabs" role="group" aria-label="角色類型">
+            <button type="button" class="admin-tab active" id="mobileLayerSystem" aria-pressed="true" data-layer="system" onclick="selectMobileLayer('system')">系統角色</button>
+            <button type="button" class="admin-tab" id="mobileLayerTask" aria-pressed="false" data-layer="task" onclick="selectMobileLayer('task')">任務角色</button>
           </div>
-          <div class="mobile-role-chips" id="mobileRoleChips" role="radiogroup" aria-label="角色"></div>
+          <div class="mobile-role-chips" id="mobileRoleChips" role="group" aria-label="角色"></div>
           <div class="mobile-modules" id="mobileModules"></div>
         </div>
       </div><!-- /matrix-section -->
@@ -1497,7 +1497,7 @@
         const tab = document.getElementById(id);
         const selected = layer === mobileLayer;
         tab.classList.toggle('active', selected);
-        tab.setAttribute('aria-selected', String(selected));
+        tab.setAttribute('aria-pressed', String(selected));
       });
 
       const chips = document.getElementById('mobileRoleChips');
@@ -1506,8 +1506,7 @@
         const chip = document.createElement('button');
         chip.type = 'button';
         chip.className = 'mobile-role-chip' + (mobileLayer === 'task' ? ' task-chip' : '');
-        chip.setAttribute('role', 'radio');
-        chip.setAttribute('aria-checked', String(role === mobileRole));
+        chip.setAttribute('aria-pressed', String(role === mobileRole));
         chip.dataset.role = role;
         chip.textContent = t[ROLE_LABEL_KEYS[role]];
         chip.addEventListener('click', () => selectMobileRole(role));
@@ -1556,9 +1555,11 @@
             note.textContent = readonly.textContent;
             text.appendChild(note);
           }
+          const msgId = invalidMsgId(cb, 'm');
           if (invalid) {
             const msg = document.createElement('span');
             msg.className = 'cell-invalid-msg';
+            msg.id = msgId;
             msg.textContent = t.cellInvalidMsg;
             text.appendChild(msg);
           }
@@ -1573,6 +1574,10 @@
           input.checked = cb.checked;
           input.disabled = cb.disabled;
           input.setAttribute('aria-label', desc.textContent);
+          if (invalid) {
+            input.setAttribute('aria-invalid', 'true');
+            input.setAttribute('aria-describedby', msgId);
+          }
           input.addEventListener('change', () => onMobileSwitchChange(input, cb));
           const slider = document.createElement('span');
           slider.className = 'toggle-slider';
@@ -1840,18 +1845,30 @@
       return i18n[lang][ROLE_LABEL_KEYS[cb.dataset.role]] + ' × ' + PERM_NAMES[lang][cb.dataset.key];
     }
 
+    // 格下文字的 id：讓那一格的 checkbox 或手機版開關以 aria-describedby 指向它
+    function invalidMsgId(cb, prefix) {
+      return 'invalidMsg-' + prefix + '-' + getCheckboxKey(cb).replace(/[^a-z0-9_-]/gi, '-');
+    }
+
+    // 外框、格下文字、aria-invalid 與 aria-describedby 一起加、一起清（取消、重新載入、
+    // 切換原型狀態、下一次儲存都經過 clearInvalidCells → 這裡）
     function applyInvalidMarks() {
       const t = i18n[lang];
       document.querySelectorAll('#matrixTable .cell-invalid-msg').forEach(el => el.remove());
       document.querySelectorAll('#matrixTable .cell-invalid').forEach(el => el.classList.remove('cell-invalid'));
       document.querySelectorAll('.matrix-checkbox').forEach(cb => {
+        cb.removeAttribute('aria-invalid');
+        cb.removeAttribute('aria-describedby');
         if (!invalidCells.has(getCheckboxKey(cb))) return;
         const cell = cb.closest('td');
         cell.classList.add('cell-invalid');
         const msg = document.createElement('span');
         msg.className = 'cell-invalid-msg';
+        msg.id = invalidMsgId(cb, 'd');
         msg.textContent = t.cellInvalidMsg;
         cell.appendChild(msg);
+        cb.setAttribute('aria-invalid', 'true');
+        cb.setAttribute('aria-describedby', msg.id);
       });
       renderMobileMatrix();
     }

@@ -54,7 +54,7 @@
 
 遵守它的元件：[Toast](components/toast.md) 本身，以及 [App Shell](components/app-shell.md) 的通知（待 b2 核對是否同一套）。
 
-**b2 核對**：`admin/role-settings`（`role-settings.html:1973`）與 `admin/user-management`（`user-management.html:1461`）照抄 `TOAST_DURATIONS`，遵守；`task-management/task-list`（3000 ms）、`task-new`（3500 ms）、`task-detail`（2400 ms）原本一律固定秒數、錯誤也會自己消失，**不遵守** → [`design-gaps.md`](design-gaps.md) G-39；#423 起三頁都改用 `TOAST_DURATIONS`，error 只能手動關，已遵守。App Shell 的通知是 `sidebar.js` 的下拉選單，不是 toast，不適用。
+**b2 核對**：`admin/role-settings`（`role-settings.html:1990`）與 `admin/user-management`（`user-management.html:1461`）照抄 `TOAST_DURATIONS`，遵守；`task-management/task-list`（3000 ms）、`task-new`（3500 ms）、`task-detail`（2400 ms）原本一律固定秒數、錯誤也會自己消失，**不遵守** → [`design-gaps.md`](design-gaps.md) G-39；#423 起三頁都改用 `TOAST_DURATIONS`，error 只能手動關，已遵守。App Shell 的通知是 `sidebar.js` 的下拉選單，不是 toast，不適用。
 
 **b3 核對**：`annotation/annotation-workspace` 照抄 `TOAST_DURATIONS`（`annotation-workspace.config.js:426`–`:443`），遵守。`annotation-list` 沒有 toast。
 
@@ -97,10 +97,10 @@
 
 遵守它的元件：
 
-- [Modal](components/modal.md)：`admin/role-settings` 的 `#dirtyModal`（`design/prototype/pages/admin/role-settings.html:1035`；`cancelEdit` 在 `isDirty` 時先開它，`:1788`–`:1794`）；`task-management/task-new` 的 `leaveModal`（`task-new.html:533`）；`task-management/task-detail` 的 `settingsLeave`（`task-detail.html:1967`）
+- [Modal](components/modal.md)：`admin/role-settings` 的 `#dirtyModal`（`design/prototype/pages/admin/role-settings.html:1035`；`cancelEdit` 在 `isDirty` 時先開它，`:1793`–`:1799`）；`task-management/task-new` 的 `leaveModal`（`task-new.html:533`）；`task-management/task-detail` 的 `settingsLeave`（`task-detail.html:1967`）
 - [Alert Banner](components/alert-banner.md)：`admin/role-settings` 的 `.dirty-banner`（`role-settings.html:386`）在離開之前就先把「有未儲存的變更」說出來
 
-瀏覽器層：`role-settings.html:1770`–`:1774`、`task-new.html:1711`。**`task-detail` 沒有 `beforeunload`**——它只擋頁內切換（`task-detail.html` 全檔 `beforeunload` 0 次）。
+瀏覽器層：`role-settings.html:1775`–`:1779`、`task-new.html:1711`。**`task-detail` 沒有 `beforeunload`**——它只擋頁內切換（`task-detail.html` 全檔 `beforeunload` 0 次）。
 
 **b3 核對**：`annotation/annotation-workspace` 兩層都有，但頁內那一層**不是確認視窗**。瀏覽器層是 `beforeunload`（`design/prototype/pages/annotation/annotation-workspace.config.js:2064`–`:2068`）；頁內則是中欄任何 `input`／`change`／`click` 都把旗標設起來（`markUnsaved`，`:2047`；三個 capture 監聽，`:2060`–`:2062`），同時把自動儲存狀態改成「尚未儲存」（`renderAutosaveStatus`，`:2052`）——用狀態列說出來，而不是擋住切換。`:1989` 那段註解說的就是這兩者分工。
 
@@ -125,7 +125,7 @@
 
 遵守它的元件：
 
-- [Modal](components/modal.md)：`admin/user-management` 只讓新增與編輯可以點遮罩關閉，停用確認不行（`design/prototype/pages/admin/user-management.html:1247`–`:1252`）；停用確認開著時 Enter 送出（`:1259`–`:1262`）。`admin/role-settings` 的 `#dirtyModal` 同樣 Esc 取消、Enter 確認（`role-settings.html:1776`–`:1785`）。刪除分類分支的確認（`task-config.engine.js:6203`–`:6218`，`task-new.html:545` 的 `role="alertdialog"`）把焦點放在「刪除」鈕 `taxonomyDeleteConfirmBtn` 上（`task-config.engine.js:6218`），文案寫明一併刪除的子節點數
+- [Modal](components/modal.md)：`admin/user-management` 只讓新增與編輯可以點遮罩關閉，停用確認不行（`design/prototype/pages/admin/user-management.html:1247`–`:1252`）；停用確認開著時 Enter 送出（`:1259`–`:1262`）。`admin/role-settings` 的 `#dirtyModal` 同樣 Esc 取消、Enter 確認（`role-settings.html:1781`–`:1790`）。刪除分類分支的確認（`task-config.engine.js:6203`–`:6218`，`task-new.html:545` 的 `role="alertdialog"`）把焦點放在「刪除」鈕 `taxonomyDeleteConfirmBtn` 上（`task-config.engine.js:6218`），文案寫明一併刪除的子節點數
 - [Button](components/button.md)：確認動作一律用 `.btn-danger`（`user-management.html:604`、`role-settings.html:1049`、`task-list.html:280`–`:288`）
 
 **與規格不一致**：`task-management/task-list` 的刪除任務確認原本點遮罩會關；維護者 2026-11-18 裁定刪除任務也適用本約定，#423 已改成點遮罩不關（`task-list.html:1186`–`:1193`）。規格已由 #434 對齊（[`01-task-list.mdx` §刪除任務](../../docs/specs/03-task-management/01-task-list.mdx) 第 5 條與 A1 替代流程：點視窗外不關閉，Q22）→ [`design-gaps.md`](design-gaps.md) G-45。

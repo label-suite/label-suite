@@ -539,7 +539,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | 機制 | 哪裡 |
 |------|------|
-| 頁內原型開關 | `/account/reset-password` 與 `/account/verify-email` 的 `proto-btn` 按鈕呼叫 `showState()`，值是 `valid`、`expired`、`used` 三種。那幾個連結狀態**沒有別的叫法**。`/admin/role-settings` 也有一組，`showState()` 的值是 `normal`（正常）、`load-error`（讀不到矩陣）、`stored-invalid`（已儲存的設定有問題）、`save-error`（下一次儲存一般失敗）、`save-invalid`（下一次儲存內容不合法，把這次改過的格子當成被拒絕的格子）五種：前兩種是載入時的狀態，按下去會重新載入；後兩種只決定下一次按「儲存」的結果 |
+| 頁內原型開關 | `/account/reset-password` 與 `/account/verify-email` 的 `proto-btn` 按鈕呼叫 `showState()`，值是 `valid`、`expired`、`used` 三種。那幾個連結狀態**沒有別的叫法**。`/admin/role-settings` 也有一組，`showState()` 的值是 `normal`（正常）、`load-error`（讀不到矩陣）、`stored-invalid`（已儲存的設定有問題）、`save-error`（下一次儲存一般失敗）、`save-invalid`（下一次儲存內容不合法，把這次改過的格子當成被拒絕的格子）五種：`load-error` 與 `stored-invalid` 是載入時的狀態，按下去會重新載入；`save-error` 與 `save-invalid` 只決定下一次按「儲存」的結果 |
 | 瀏覽器儲存 | `localStorage` **7 個**：登入旗標 `labelsuite.loggedIn`、主題 `label-suite-theme`、語言 `labelsuite.lang`、側欄收合 `labelsuite.sidebarCollapsed`、系統角色 `labelsuite.systemRole`、頭像 `label-suite-profile-avatar`、標記作業類型 `labelsuite.activeTaskType`；工作頁籤另有 **6 個 `sessionStorage` 鍵** |
 
 ---
