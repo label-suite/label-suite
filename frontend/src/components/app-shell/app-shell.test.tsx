@@ -418,6 +418,29 @@ describe("AppShell collapse", () => {
     expect(screen.getByRole("link", { name: "角色設定" })).toHaveAttribute("data-current", "false");
   });
 
+  it("[07-01-S12] marks 系統管理 as the one current page and 角色設定 as the current entry on the role settings page", async () => {
+    const user = userEvent.setup();
+    const onRoleSettings: ShellNavItem = {
+      ...SYSTEM_ADMIN,
+      current: true,
+      children: (SYSTEM_ADMIN.children ?? []).map((entry) => ({
+        ...entry,
+        current: entry.key === "roleSettings",
+      })),
+    };
+    render(<ShellHarness navItems={[{ ...DASHBOARD, current: false }, onRoleSettings]} />);
+    const trigger = screen.getByRole("button", { name: "系統管理" });
+
+    await user.click(trigger);
+
+    expect(currentPages()).toEqual([trigger]);
+    expect(screen.getByRole("link", { name: "角色設定" })).toHaveAttribute("data-current", "true");
+    expect(screen.getByRole("link", { name: "使用者管理" })).toHaveAttribute(
+      "data-current",
+      "false",
+    );
+  });
+
   it("點擊導覽連結、登出、語言與外觀不會收合", async () => {
     const user = userEvent.setup();
     const onToggle = vi.fn();
@@ -775,6 +798,26 @@ describe("AppShell in English", () => {
     expect(screen.getByRole("link", { name: "Label Suite home" })).toBeInTheDocument();
     const profile = screen.getByRole("link", { name: "Go to Profile" });
     expect(within(profile).getByTestId("role-indicator")).toHaveTextContent("General user");
+  });
+
+  it("角色設定頁的角色標示讀作系統管理員: reads System Admin in English, never Super Admin", async () => {
+    render(
+      <ShellHarness
+        user={{ name: "王小明", email: "user@example.com", roleLabelKey: "role.systemAdmin" }}
+      />,
+    );
+    const chip = () =>
+      within(screen.getByRole("link", { name: /前往個人設定|Go to Profile/ })).getByTestId(
+        "role-indicator",
+      );
+    expect(chip()).toHaveTextContent("系統管理員");
+
+    await act(async () => {
+      await changeInterfaceLanguage("en");
+    });
+
+    expect(chip()).toHaveTextContent("System Admin");
+    expect(document.body.textContent).not.toContain("Super Admin");
   });
 
   it("[07-01-S29] 術語缺少翻譯時顯示備用文字: a missing English name shows the Chinese one, never the key", async () => {
