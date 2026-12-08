@@ -1268,6 +1268,7 @@ describe("C9: scripts-tests", () => {
     "check",
     "dev",
     "ci-workflow",
+    "compare-prototype-styles",
   ];
 
   test("needs only changes, so a failed test job cannot hide it", () => {

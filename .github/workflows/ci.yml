@@ -1646,7 +1646,8 @@ jobs:
             scripts/tests/ci-changed-paths.test.mjs \
             scripts/tests/check.test.mjs \
             scripts/tests/dev.test.mjs \
-            scripts/tests/ci-workflow.test.mjs
+            scripts/tests/ci-workflow.test.mjs \
+            scripts/tests/compare-prototype-styles.test.mjs
 
   # The same suites on Windows. A separate job rather than a matrix cell, so
   # the required `scripts-tests` check keeps its name and a Windows failure does
@@ -1683,4 +1684,5 @@ jobs:
             scripts/tests/ci-changed-paths.test.mjs \
             scripts/tests/check.test.mjs \
             scripts/tests/dev.test.mjs \
-            scripts/tests/ci-workflow.test.mjs
+            scripts/tests/ci-workflow.test.mjs \
+            scripts/tests/compare-prototype-styles.test.mjs
