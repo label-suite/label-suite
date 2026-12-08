@@ -931,6 +931,24 @@ export interface RegistrationVerificationRequest {
   token: string;
 }
 
+/**
+ * Who saved: the current name, or only the deletion code once the account is deleted.
+ */
+export interface RoleMatrixActorData {
+  deletedCode: string | null;
+  name: string | null;
+}
+
+/**
+ * One changed cell of a save, raw role and key as recorded.
+ */
+export interface RoleMatrixCellChangeData {
+  after: boolean;
+  before: boolean;
+  permissionKey: string;
+  roleKey: string;
+}
+
 export type RoleMatrixCellDataRoleKey = typeof RoleMatrixCellDataRoleKey[keyof typeof RoleMatrixCellDataRoleKey];
 
 
@@ -975,6 +993,53 @@ export interface RoleMatrixCellInput {
      */
   permissionKey: string;
   roleKey: RoleMatrixCellInputRoleKey;
+}
+
+/**
+ * One recorded save; never the actor's account ID, role or request ID.
+ *
+ * Attributes:
+ *     id: The record ID, a database ``bigint`` sent as a string.
+ *     occurred_at: When the save happened (UTC).
+ *     action: The kind of record; only ``permissionUpdated`` exists.
+ *     actor: Who saved; ``None`` when the account cannot be found.
+ *     version_before: The matrix version before the save.
+ *     version_after: The matrix version after the save.
+ *     cells: The changed cells in display order; at least one.
+ */
+export interface RoleMatrixChangeData {
+  action: 'permissionUpdated';
+  actor: RoleMatrixActorData | null;
+  cells: RoleMatrixCellChangeData[];
+  id: string;
+  occurredAt: string;
+  versionAfter: number;
+  versionBefore: number;
+}
+
+export interface RoleMatrixChangeDataPage {
+  /** Whether another page follows: ``offset + limit < total``. */
+  readonly hasMore: boolean;
+  items: RoleMatrixChangeData[];
+  /** @minimum 1 */
+  limit: number;
+  /** ``offset + limit`` when ``has_more``, otherwise ``None``. */
+  readonly nextOffset: number | null;
+  /** @minimum 0 */
+  offset: number;
+  /** @minimum 0 */
+  total: number;
+  /** ``ceil(total / limit)``; ``0`` when ``total`` is ``0``. */
+  readonly totalPages: number;
+}
+
+export interface RoleMatrixChangeDataPageResponse {
+  code: string;
+  data: RoleMatrixChangeDataPage;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
 }
 
 export type RoleMatrixRoleDataKey = typeof RoleMatrixRoleDataKey[keyof typeof RoleMatrixRoleDataKey];
@@ -1231,6 +1296,20 @@ export type UpdateCurrentProfileAvatarBody = {
      * @maxLength 100
      */
   name: string;
+};
+
+export type ListRoleMatrixChangesParams = {
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * Records to skip.
+   * @minimum 0
+   */
+  offset?: number;
 };
 
 export type ListUsersParams = {

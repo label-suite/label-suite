@@ -1794,6 +1794,70 @@
         "title": "RegistrationVerificationRequest",
         "type": "object"
       },
+      "RoleMatrixActorData": {
+        "additionalProperties": false,
+        "description": "Who saved: the current name, or only the deletion code once the account is deleted.",
+        "properties": {
+          "deletedCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletedcode"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "name",
+          "deletedCode"
+        ],
+        "title": "RoleMatrixActorData",
+        "type": "object"
+      },
+      "RoleMatrixCellChangeData": {
+        "additionalProperties": false,
+        "description": "One changed cell of a save, raw role and key as recorded.",
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "boolean"
+          },
+          "before": {
+            "title": "Before",
+            "type": "boolean"
+          },
+          "permissionKey": {
+            "title": "Permissionkey",
+            "type": "string"
+          },
+          "roleKey": {
+            "title": "Rolekey",
+            "type": "string"
+          }
+        },
+        "required": [
+          "roleKey",
+          "permissionKey",
+          "before",
+          "after"
+        ],
+        "title": "RoleMatrixCellChangeData",
+        "type": "object"
+      },
       "RoleMatrixCellData": {
         "additionalProperties": false,
         "description": "One applicable cell; ``fixed`` cells can never be changed.",
@@ -1864,6 +1928,164 @@
           "allowed"
         ],
         "title": "RoleMatrixCellInput",
+        "type": "object"
+      },
+      "RoleMatrixChangeData": {
+        "additionalProperties": false,
+        "description": "One recorded save; never the actor's account ID, role or request ID.\n\nAttributes:\n    id: The record ID, a database ``bigint`` sent as a string.\n    occurred_at: When the save happened (UTC).\n    action: The kind of record; only ``permissionUpdated`` exists.\n    actor: Who saved; ``None`` when the account cannot be found.\n    version_before: The matrix version before the save.\n    version_after: The matrix version after the save.\n    cells: The changed cells in display order; at least one.",
+        "properties": {
+          "action": {
+            "const": "permissionUpdated",
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoleMatrixActorData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/RoleMatrixCellChangeData"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "title": "Occurredat",
+            "type": "string"
+          },
+          "versionAfter": {
+            "title": "Versionafter",
+            "type": "integer"
+          },
+          "versionBefore": {
+            "title": "Versionbefore",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "occurredAt",
+          "action",
+          "actor",
+          "versionBefore",
+          "versionAfter",
+          "cells"
+        ],
+        "title": "RoleMatrixChangeData",
+        "type": "object"
+      },
+      "RoleMatrixChangeDataPage": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "Whether another page follows: ``offset + limit < total``.",
+            "readOnly": true,
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RoleMatrixChangeData"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "nextOffset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``offset + limit`` when ``has_more``, otherwise ``None``.",
+            "readOnly": true,
+            "title": "Nextoffset"
+          },
+          "offset": {
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "``ceil(total / limit)``; ``0`` when ``total`` is ``0``.",
+            "readOnly": true,
+            "title": "Totalpages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "hasMore",
+          "totalPages",
+          "nextOffset"
+        ],
+        "title": "RoleMatrixChangeDataPage",
+        "type": "object"
+      },
+      "RoleMatrixChangeDataPageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RoleMatrixChangeDataPage"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "RoleMatrixChangeDataPageResponse",
         "type": "object"
       },
       "RoleMatrixData": {
@@ -5140,6 +5362,127 @@
           }
         },
         "summary": "Update Role Matrix",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/role-matrix-changes": {
+      "get": {
+        "description": "List the saved changes of the role permission matrix, newest first.\n\nEach record names who saved, the versions before and after, and the changed cells.",
+        "operationId": "listRoleMatrixChanges",
+        "parameters": [
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Page size.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Records to skip.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Records to skip.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleMatrixChangeDataPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Role Matrix Changes",
         "tags": [
           "admin"
         ]

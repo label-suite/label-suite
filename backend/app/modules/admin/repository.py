@@ -1,19 +1,38 @@
 """Data access of the admin module (backend-agent-rules B1, B4, B5).
 
 ``AdminRolePermissionRepository`` reads and conditionally updates the role permission
-matrix through SQLAlchemy; it never commits, the service that owns the transaction does.
+matrix through SQLAlchemy; ``RoleMatrixChangeRepository`` reads the matrix's own audit
+records from ``audit_events`` (``core`` only writes them; the reading module queries the
+table itself). Neither commits: the service that owns the transaction does.
 """
 
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, select, update
+from sqlalchemy import ColumnElement, CursorResult, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit import AuditEvent
 from app.core.permissions import PermissionLayer
 from app.modules.admin.models import AdminRolePermission, AdminRolePermissionVersion
 
-__all__ = ["AdminRolePermissionRepository", "MatrixRow"]
+__all__ = [
+    "MATRIX_AUDIT_ACTION",
+    "MATRIX_TARGET_ID",
+    "MATRIX_TARGET_TYPE",
+    "AdminRolePermissionRepository",
+    "MatrixRow",
+    "RoleMatrixChangeRepository",
+]
+
+MATRIX_AUDIT_ACTION = "role_permission.updated"
+"""The audit action a save with a difference writes."""
+
+MATRIX_TARGET_TYPE = "role_permission_matrix"
+"""The audit ``target_type`` of the matrix."""
+
+MATRIX_TARGET_ID = "1"
+"""The version row's ``id``: the one matrix every record of a save is about."""
 
 type MatrixRow = tuple[str, str, str, bool]
 """One stored cell as read: ``(role_type, role_key, permission_key, allowed)``."""
@@ -126,3 +145,43 @@ class AdminRolePermissionRepository:
             .execution_options(synchronize_session=False)
         )
         return _one_row(result)
+
+
+def _matrix_changes() -> tuple[ColumnElement[bool], ...]:
+    return (
+        AuditEvent.action == MATRIX_AUDIT_ACTION,
+        AuditEvent.target_type == MATRIX_TARGET_TYPE,
+        AuditEvent.target_id == MATRIX_TARGET_ID,
+    )
+
+
+class RoleMatrixChangeRepository:
+    """Pages through the matrix's ``role_permission.updated`` records; never writes.
+
+    Reads through the ``(target_type, target_id, occurred_at)`` index and joins no other
+    table: the actor's name comes from the account module.
+
+    Args:
+        session: The async session of the current request.
+    """
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def page(self, limit: int, offset: int) -> list[AuditEvent]:
+        """Return one page of records, newest first, ``id`` descending on a tie."""
+        result = await self._session.execute(
+            select(AuditEvent)
+            .where(*_matrix_changes())
+            .order_by(AuditEvent.occurred_at.desc(), AuditEvent.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        return list(result.scalars())
+
+    async def count(self) -> int:
+        """Return how many records there are."""
+        result = await self._session.execute(
+            select(func.count()).select_from(AuditEvent).where(*_matrix_changes())
+        )
+        return int(result.scalar_one())

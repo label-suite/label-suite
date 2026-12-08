@@ -27,7 +27,12 @@ from app.core.clock import Clock, utc_now
 from app.core.db import get_db, is_write_conflict
 from app.core.permissions import PERMISSION_REGISTRY, PermissionKey
 from app.core.schemas import ErrorDetail
-from app.modules.admin.repository import AdminRolePermissionRepository
+from app.modules.admin.repository import (
+    MATRIX_AUDIT_ACTION,
+    MATRIX_TARGET_ID,
+    MATRIX_TARGET_TYPE,
+    AdminRolePermissionRepository,
+)
 from app.modules.admin.schemas import (
     PermissionKeyData,
     RoleMatrixCellData,
@@ -57,20 +62,9 @@ from app.modules.admin.service.matrix_rules import (
     ordered_keys,
 )
 
-__all__ = [
-    "MATRIX_AUDIT_ACTION",
-    "MATRIX_TARGET_ID",
-    "MATRIX_TARGET_TYPE",
-    "RoleSettingsService",
-    "get_role_settings_service",
-]
+__all__ = ["RoleSettingsService", "get_role_settings_service"]
 
 logger = logging.getLogger(__name__)
-
-MATRIX_AUDIT_ACTION = "role_permission.updated"
-MATRIX_TARGET_TYPE = "role_permission_matrix"
-MATRIX_TARGET_ID = "1"
-"""The version row's ``id``: the one matrix every audit record of a save is about."""
 
 _INVALID_MESSAGES: Mapping[InvalidReason, str] = {
     "unknown_key": "This permission key is not recognised.",

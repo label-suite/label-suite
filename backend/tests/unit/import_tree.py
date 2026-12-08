@@ -3,7 +3,10 @@
 Used by the import-contract tests (B1, B12; issue #563, clarification Q9). The file has
 no ``test_`` prefix, so pytest does not collect it. A sample tree holds every top-level
 package that an entry contract lists in ``source_modules``, because ``lint-imports``
-exits with ``Module 'app.scripts' does not exist.`` when one is missing.
+exits with ``Module 'app.scripts' does not exist.`` when one is missing. It also holds the
+one import the independence contract lets through (``OPERATION_LOG_EXEMPTION``): an
+ignored import that matches nothing fails the run, so a tree without it would fail every
+test for a reason none of them is about.
 """
 
 import os
@@ -31,6 +34,9 @@ ROUTER_MAIL = "Routers do not import the mail entry"
 MAIL_MODULES = "Mail entry does not import modules"
 
 SCHEDULER_MODULES = "Scheduler entry does not import modules"
+
+OPERATION_LOG_EXEMPTION = "app.modules.admin.service.operation_log -> app.modules.account.service"
+"""The one cross-module import ``pyproject.toml`` lets through (#729, ADR-003 D12)."""
 
 # Third-party packages each entry owns; must equal that contract's forbidden_modules (design D4).
 ENTRY_THIRD_PARTY: dict[str, set[str]] = {
@@ -76,6 +82,26 @@ def build_tree(root: Path, modules: tuple[str, ...] = ("health", "other")) -> No
             write(root, f"app/modules/{module}/{name}", content.format(m=module))
     imports = "".join(f"from app.modules.{m}.router import router as {m}_router\n" for m in modules)
     write(root, "app/main.py", imports)
+    write_operation_log_exemption(root)
+
+
+def write_operation_log_exemption(root: Path) -> None:
+    """Add ``account`` and an ``admin`` whose service package holds the exempt import.
+
+    ``admin.service`` is a package, as in the backend, and only its ``operation_log``
+    submodule imports ``account.service``.
+    """
+    for module in ("account", "admin"):
+        for name, content in MODULE_FILES.items():
+            write(root, f"app/modules/{module}/{name}", content.format(m=module))
+    service = root / "app/modules/admin/service.py"
+    write(root, "app/modules/admin/service/__init__.py", service.read_text())
+    service.unlink()
+    write(
+        root,
+        "app/modules/admin/service/operation_log.py",
+        "import app.modules.account.service as account_service\n",
+    )
 
 
 def run_lint_imports(cwd: Path) -> subprocess.CompletedProcess[str]:

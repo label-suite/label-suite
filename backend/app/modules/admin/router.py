@@ -11,18 +11,24 @@ names.
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 
 from app.core.authz import AccessGrant, require_permission
 from app.core.envelope import ok
 from app.core.permissions import PermissionKey
-from app.core.schemas import ApiResponse, ErrorResponse
+from app.core.schemas import ApiResponse, ErrorResponse, PaginatedResponse
 from app.modules.admin.schemas import (
+    RoleMatrixChangeData,
     RoleMatrixData,
     RoleMatrixUpdateData,
     RoleMatrixUpdateRequest,
 )
-from app.modules.admin.service import RoleSettingsService, get_role_settings_service
+from app.modules.admin.service import (
+    RoleMatrixLogService,
+    RoleSettingsService,
+    get_role_matrix_log_service,
+    get_role_settings_service,
+)
 
 __all__ = ["REQUIRE_MANAGE", "REQUIRE_VIEW", "router"]
 
@@ -34,6 +40,7 @@ REQUIRE_MANAGE = require_permission(PermissionKey.ADMIN_ROLE_SETTINGS_MANAGE)
 
 ViewGrant = Annotated[AccessGrant, Depends(REQUIRE_VIEW)]
 RoleSettings = Annotated[RoleSettingsService, Depends(get_role_settings_service)]
+RoleMatrixLog = Annotated[RoleMatrixLogService, Depends(get_role_matrix_log_service)]
 _BOTH_CELLS = [Depends(REQUIRE_MANAGE)]
 
 
@@ -68,3 +75,22 @@ async def update_role_matrix(
     whitelist are refused, each named in the errors.
     """
     return ok(await service.save_matrix(grant.principal, body), request)
+
+
+@router.get(
+    "/role-matrix-changes",
+    dependencies=_BOTH_CELLS,
+    responses={401: _ERROR, 403: _ERROR, 422: _ERROR},
+)
+async def list_role_matrix_changes(
+    request: Request,
+    _grant: ViewGrant,
+    service: RoleMatrixLog,
+    limit: Annotated[int, Query(ge=1, le=100, description="Page size.")] = 20,
+    offset: Annotated[int, Query(ge=0, description="Records to skip.")] = 0,
+) -> ApiResponse[PaginatedResponse[RoleMatrixChangeData]]:
+    """List the saved changes of the role permission matrix, newest first.
+
+    Each record names who saved, the versions before and after, and the changed cells.
+    """
+    return ok(await service.list_changes(limit, offset), request)

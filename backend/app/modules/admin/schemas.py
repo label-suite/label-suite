@@ -9,13 +9,16 @@ from typing import Annotated, Literal
 from pydantic import Field, StrictBool, StrictInt, StringConstraints
 
 from app.core.permissions import PermissionLayer, PermissionSection
-from app.core.schemas import RequestModel, ResponseModel
+from app.core.schemas import RequestModel, ResponseModel, Timestamp
 
 __all__ = [
     "MAX_MATRIX_VERSION",
     "PermissionKeyData",
     "PermissionKeyText",
     "RoleKey",
+    "RoleMatrixActorData",
+    "RoleMatrixCellChangeData",
+    "RoleMatrixChangeData",
     "RoleMatrixCellData",
     "RoleMatrixCellInput",
     "RoleMatrixData",
@@ -97,3 +100,41 @@ class RoleMatrixUpdateData(ResponseModel):
 
     changed: bool
     matrix: RoleMatrixData
+
+
+class RoleMatrixActorData(ResponseModel):
+    """Who saved: the current name, or only the deletion code once the account is deleted."""
+
+    name: str | None
+    deleted_code: str | None
+
+
+class RoleMatrixCellChangeData(ResponseModel):
+    """One changed cell of a save, raw role and key as recorded."""
+
+    role_key: str
+    permission_key: str
+    before: bool
+    after: bool
+
+
+class RoleMatrixChangeData(ResponseModel):
+    """One recorded save; never the actor's account ID, role or request ID.
+
+    Attributes:
+        id: The record ID, a database ``bigint`` sent as a string.
+        occurred_at: When the save happened (UTC).
+        action: The kind of record; only ``permissionUpdated`` exists.
+        actor: Who saved; ``None`` when the account cannot be found.
+        version_before: The matrix version before the save.
+        version_after: The matrix version after the save.
+        cells: The changed cells in display order; at least one.
+    """
+
+    id: str
+    occurred_at: Timestamp
+    action: Literal["permissionUpdated"]
+    actor: RoleMatrixActorData | None
+    version_before: int
+    version_after: int
+    cells: list[RoleMatrixCellChangeData]

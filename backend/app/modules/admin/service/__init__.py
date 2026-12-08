@@ -11,13 +11,19 @@ from app.modules.admin.service.errors import (
     RoleMatrixStoredInvalidError,
 )
 from app.modules.admin.service.matrix_provider import AdminPermissionMatrixProvider
+from app.modules.admin.service.operation_log import (
+    RoleMatrixLogService,
+    get_role_matrix_log_service,
+)
 from app.modules.admin.service.role_settings import RoleSettingsService, get_role_settings_service
 
 __all__ = [
     "AdminPermissionMatrixProvider",
     "RoleMatrixConflictError",
     "RoleMatrixInvalidError",
+    "RoleMatrixLogService",
     "RoleMatrixStoredInvalidError",
     "RoleSettingsService",
+    "get_role_matrix_log_service",
     "get_role_settings_service",
 ]

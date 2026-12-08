@@ -12,7 +12,14 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit.import_tree import PYPROJECT, append, build_tree, run_lint_imports
+from tests.unit.import_tree import (
+    INDEPENDENCE,
+    OPERATION_LOG_EXEMPTION,
+    PYPROJECT,
+    append,
+    build_tree,
+    run_lint_imports,
+)
 
 CONTRACT_START = "[[tool.importlinter.contracts]]"
 SOURCE = re.compile(r"#\d+|\b[A-Z]\d+\b")
@@ -158,11 +165,17 @@ def test_contract_that_silences_stale_ignores_is_named(tmp_path: Path, mode: str
     assert "unmatched_ignore_imports_alerting" in problems[0]
 
 
-def test_real_configuration_has_no_ignored_import_and_passes() -> None:
+def test_real_configuration_has_only_the_operation_log_exemption_and_passes() -> None:
     with PYPROJECT.open("rb") as handle:
         contracts = tomllib.load(handle)["tool"]["importlinter"]["contracts"]
 
-    assert [c["name"] for c in contracts if "ignore_imports" in c] == []
+    exempting = [c for c in contracts if c.get("ignore_imports")]
+    assert [c["name"] for c in exempting] == [INDEPENDENCE]
+    assert exempting[0]["ignore_imports"] == [OPERATION_LOG_EXEMPTION]
+    lines = PYPROJECT.read_text().splitlines()
+    entry = next(i for i, line in enumerate(lines) if OPERATION_LOG_EXEMPTION in line)
+    assert "#729" in lines[entry - 1]
+    assert "D12" in lines[entry - 1]
     assert find_bad_exemptions(PYPROJECT) == []
 
 
