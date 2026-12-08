@@ -1611,7 +1611,7 @@ Seeder 管理員只能由 `app/scripts/create_seeder.py` 建立；使用者管�
 
 系統管理的角色設定：權限矩陣的兩張表、授權用的讀矩陣，以及 06-02 的讀整份矩陣、帶版本儲存與操作紀錄。授權第 3 步經 `app/core/authz.py` 的 `PermissionMatrixProvider`（Protocol）向本模組讀矩陣，`app.main` 組裝時把 `AdminPermissionMatrixProvider` 放進 `app.state.permission_matrix_provider`，`core` 因此不必 import 本模組（契約 `Core does not depend on modules`；做法同 [§account](#account) 的 `AccountPrincipalLoader`）。規格依據是 06-02。
 
-三個端點掛在 `/api/v1` 下、tag 為 `admin`：讀整份矩陣與讀操作紀錄掛 `require_permission(admin.role_settings.view)`，儲存掛 `admin.role_settings.manage`；兩格對系統管理員固定開、對平台成員固定關，所以平台成員在授權第 3 步就被擋下（`403`），連矩陣資料都讀不到。授權在 body 驗證之前跑完，沒有權限的請求不會收到逐欄位錯誤。初始矩陣由 migration 寫入，值與 `app/core/permissions.py` 的 `applicable_cells()` 逐格相同；授權不快取矩陣，每個決定都讀一次，儲存一 commit，下一個決定就用新值（[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入)）。
+三個端點掛在 `/api/v1` 下、tag 為 `admin`：每個端點都同時掛 `require_permission(admin.role_settings.view)` 與 `require_permission(admin.role_settings.manage)`，任一格不通過就 `403`；兩格對系統管理員固定開、對平台成員固定關，所以平台成員在授權第 3 步就被擋下（`403`），連矩陣資料都讀不到，而這兩格任一在資料庫被改壞時，三個端點也都在 `check_stored` 之前一致回 `403`。授權通過之後版本列才消失時，`RoleSettingsService` 記一行 WARNING 並回 `403`，不回衝突。授權在 body 驗證之前跑完，沒有權限的請求不會收到逐欄位錯誤。初始矩陣由 migration 寫入，值與 `app/core/permissions.py` 的 `applicable_cells()` 逐格相同；授權不快取矩陣，每個決定都讀一次，儲存一 commit，下一個決定就用新值（[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入)）。
 
 讀整份矩陣與儲存都先判斷**已儲存的矩陣是否可信**：有白名單外的鍵、固定格的值不對，或結構不完整（啟用中的鍵缺適用列、錯層的列、認不得的角色、角色層級與角色對不上）就整份拒絕，回 `409 ADMIN_ROLE_MATRIX_STORED_INVALID` 並記一行 WARNING（只記各種問題的筆數），不回任何一格、不寫任何東西、不還原預設值。儲存再依序判斷：送上的內容（五個拒絕條件屬應用規則錯誤，回 `400 ADMIN_ROLE_MATRIX_INVALID`，`errors` 依矩陣顯示順序逐格列出）、版本（鎖版本列時版本不符或版本列不在，回 `409 ADMIN_ROLE_MATRIX_CONFLICT`）、有沒有變更（與已儲存的列逐格比，沒有差異就 rollback、版本不加、不寫稽核，回 `changed` 為假）；有變更才在同一筆交易改有差異的格、版本加一、寫一筆 `role_permission.updated` 稽核並 commit。
 
@@ -1757,7 +1757,7 @@ sequenceDiagram
   participant R as AdminRolePermissionRepository
   participant DB as 資料庫
   C->>A: GET /api/v1/role-matrix
-  A->>A: 第 1–3 步：admin.role_settings.view
+  A->>A: 第 1–3 步：admin.role_settings.view、admin.role_settings.manage 各查一次
   alt 未登入
     A-->>C: 401 AUTH_REQUIRED
   else 不是系統管理員、格不通過或版本列不在
@@ -1765,7 +1765,12 @@ sequenceDiagram
   end
   A->>RT: AccessGrant
   RT->>S: get_matrix()
-  S->>R: get_version()、all_cells()
+  S->>R: get_version()
+  alt 版本列在授權之後才消失（None）
+    S-->>RT: PermissionDeniedError（記 WARNING roleMatrix=version_missing）
+    RT-->>C: 403 PERMISSION_DENIED
+  end
+  S->>R: all_cells()
   R->>DB: SELECT
   S->>S: check_stored(rows)
   alt 已儲存的矩陣不可信
@@ -1788,7 +1793,7 @@ sequenceDiagram
   participant AU as AuditRecorder（core）
   participant DB as 資料庫
   C->>A: PUT /api/v1/role-matrix（version、cells）
-  A->>A: 第 1–3 步：admin.role_settings.manage（被降級者的下一次請求在這裡 403）
+  A->>A: 第 1–3 步：admin.role_settings.view、admin.role_settings.manage 各查一次（被降級者的下一次請求在這裡 403）
   A->>RT: AccessGrant（之後 body 驗不過才回 422 VALIDATION_FAILED）
   RT->>S: save_matrix(principal, request)
   S->>S: check_submission(cells)
@@ -1798,7 +1803,16 @@ sequenceDiagram
   end
   S->>R: lock_version(expected)
   R->>DB: UPDATE 版本列 SET updated_at = updated_at WHERE id = 1 AND version = :expected
-  alt 版本不符、版本列不在或寫入衝突
+  alt 0 列
+    S->>R: get_version()（重讀）
+    S->>DB: rollback
+    alt None（版本列在授權之後才消失）
+      S-->>RT: PermissionDeniedError（記 WARNING roleMatrix=version_missing）
+      RT-->>C: 403 PERMISSION_DENIED
+    else 版本不符
+      RT-->>C: 409 ADMIN_ROLE_MATRIX_CONFLICT
+    end
+  else 寫入衝突（is_write_conflict）
     S->>DB: rollback
     RT-->>C: 409 ADMIN_ROLE_MATRIX_CONFLICT
   end
@@ -1831,7 +1845,7 @@ sequenceDiagram
   participant AC as account_service.actor_names
   participant DB as 資料庫
   C->>A: GET /api/v1/role-matrix-changes?limit&offset
-  A->>A: 第 1–3 步：admin.role_settings.view
+  A->>A: 第 1–3 步：admin.role_settings.view、admin.role_settings.manage 各查一次
   A->>RT: AccessGrant
   RT->>L: list_changes(limit, offset)
   L->>R: count()、page(limit, offset)
@@ -2878,7 +2892,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-08 | `admin` 加角色設定（規劃，待實作後依程式校正）：三個端點 `getRoleMatrix`、`updateRoleMatrix`、`listRoleMatrixChanges` 掛進 `/api/v1`、`OPENAPI_TAGS` 加 `admin`；service 拆成套件（`matrix_provider.py`、`matrix_rules.py`、`role_settings.py`、`operation_log.py`、`errors.py`），儲存以鎖版本列的條件式 `UPDATE` 做樂觀鎖、與已儲存的列比對有差異才改格、加版本並寫稽核；`audit_registry` 登錄 `role_permission.updated`；`AppError` 加 `errors`，讓 `400` 的應用規則錯誤逐欄位帶出；`AdminPermissionMatrixProvider` 在版本列不在或固定格被改壞時記 WARNING；`account` 加給其他模組的 `actor_names`，`admin` → `account` 是第一條跨模組放行（[§admin](#admin)、[§預期的跨模組呼叫](#預期的跨模組呼叫)、[§稽核紀錄](#稽核紀錄)、[§錯誤怎麼對到 envelope](#錯誤怎麼對到-envelope)、[§app factory 與 lifespan](#app-factory-與-lifespan)） | §admin「本模組沒有端點」；`admin` 的 router 不掛進 app | [#729](https://github.com/label-suite/label-suite/issues/729)；[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)、[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
+| 2026-12-08 | `admin` 加角色設定（規劃，待實作後依程式校正）：三個端點 `getRoleMatrix`、`updateRoleMatrix`、`listRoleMatrixChanges` 掛進 `/api/v1`，每個都同時要求 `admin.role_settings.view` 與 `.manage`、`OPENAPI_TAGS` 加 `admin`；service 拆成套件（`matrix_provider.py`、`matrix_rules.py`、`role_settings.py`、`operation_log.py`、`errors.py`），儲存以鎖版本列的條件式 `UPDATE` 做樂觀鎖（0 列時重讀版本：版本列不在記 WARNING 回 `403`，否則 `409`）、與已儲存的列比對有差異才改格、加版本並寫稽核；`audit_registry` 登錄 `role_permission.updated`；`AppError` 加 `errors`，讓 `400` 的應用規則錯誤逐欄位帶出；`AdminPermissionMatrixProvider` 在版本列不在或固定格被改壞時記 WARNING；`account` 加給其他模組的 `actor_names`，`admin` → `account` 是第一條跨模組放行（[§admin](#admin)、[§預期的跨模組呼叫](#預期的跨模組呼叫)、[§稽核紀錄](#稽核紀錄)、[§錯誤怎麼對到 envelope](#錯誤怎麼對到-envelope)、[§app factory 與 lifespan](#app-factory-與-lifespan)） | §admin「本模組沒有端點」；`admin` 的 router 不掛進 app | [#729](https://github.com/label-suite/label-suite/issues/729)；[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)、[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
 | 2026-12-07 | `account` 加更換連結的 Google 帳號（已落地並依實作校正）：新 router 檔 `router/google_link.py` 放連結與更換的四個 handler（`profile.py` 的兩個搬過去，維持 B11 的行數上限）；新 service `GoogleAccountChangeService`（`google_change.py`）以用途 `change` 的流程完成更換，鎖列重讀後才寫、保留本地密碼，commit 後以 `BackgroundTasks` 排通知信（`google_change_mail.py`）；`GoogleOidcFlow` 多一種用途 `change` 與 `recorded_email`；第一次連結、登入時自動連結與更換都寫稽核紀錄（`google_audit.py`，`core.audit_registry` 加 `user.google_linked`、`user.google_changed`）（[§account](#account)、[§`core/` 各模組](#core-各模組)、[§稽核紀錄](#稽核紀錄)） | §account「個人設定另有十一個端點」、Router 列「`profile.py`（個人設定的十一個）」與 `router/__init__.py`「兩個 `APIRouter`」 | [#953](https://github.com/label-suite/label-suite/issues/953) |
 | 2026-12-07 | 帳號保留期清除與每日頭像工作的時間預算改以注入的單調計時量：`AccountRetentionService`、`AvatarReclaimService`、`AvatarOrphanSweepService` 的建構子加 `timer: MonotonicClock = time.monotonic`，共享的 `deadline` 改為單調秒數（`reclaim(deadline: float)`、`sweep(deadline: float)`），`reclaim_avatar_objects` 加 `timer`；截止日期與確認時間仍取 `clock`（[§account](#account)） | 這三個 service 以牆上時鐘量 240 秒預算 | [#944](https://github.com/label-suite/label-suite/issues/944)；[B13](../../development/rules/backend-agent-rules.mdx#b13-可測的時鐘) |
 | 2026-12-07 | 依帳號刪除的實作校正 `account` 一節：`models/registration_requests.py` 放 `AccountRegistrationRequest` 並由 `models/__init__.py` re-export；`UserDeletionService` 確認撞到短碼唯一索引時，改以不經注入的 `ManagedUserRepository` 讀已提交的短碼；§模組一覽 的 `account` 表數改成 10 張（[§模組一覽](#模組一覽)、[§account](#account)） | §模組一覽「`user_deletion_request` 的 model 規劃在 `models/deletion_requests.py`」 | [#942](https://github.com/label-suite/label-suite/issues/942) |

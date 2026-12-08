@@ -55,11 +55,23 @@
 - **THEN** 儲存被拒，網址成為 `/dashboard/dashboard`，畫面沒有出現 `無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。` 或任何錯誤通知
 - **AND** 已儲存的矩陣沒有改變
 
+### Requirement: 系統管理員被拒絕時顯示無權限畫面
+
+本頁任何一次讀取或儲存回 `403 PERMISSION_DENIED` 時，已不是系統管理員的人 SHALL 由守門以取代歷程的方式導回 `/dashboard/dashboard`；仍是系統管理員的人 SHALL 留在 `/admin/role-settings`，內容區換成 07-03 的無權限畫面：標題 `無法開啟角色權限設定`、說明 `目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。`、返回鈕 `回儀表板`（去處 `/dashboard/dashboard`）。兩種情況都 MUST NOT 顯示錯誤通知或重試。
+
+來源：06-02 §讀回的矩陣不合法時 第 7 條、§儲存用樂觀鎖 第 7 條、06-02-S10、S50；06-02 Q30、Q31；clarification Q22；07-03 無權限畫面。
+
+#### Scenario: 無權限畫面的英文與返回
+
+- **WHEN** 介面語系為英文，系統管理員開啟角色設定頁時 `GET /api/v1/role-matrix` 回 `403 PERMISSION_DENIED`，重查後他仍是系統管理員
+- **THEN** 網址仍為 `/admin/role-settings`，內容區標題 `Can't open role settings`、說明 `Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.`、返回鈕 `Back to Dashboard`；右下角沒有任何通知，畫面沒有 `重試` 或 `Retry`
+- **AND** 按 `Back to Dashboard` 到達 `/dashboard/dashboard`
+
 ### Requirement: 三個矩陣操作在伺服器端只放行系統管理員
 
-`GET /api/v1/role-matrix`、`GET /api/v1/role-matrix-changes` 以「進入角色權限設定頁」判斷，`PUT /api/v1/role-matrix` 以「編輯並儲存角色權限矩陣」判斷，系統角色一律取資料庫當下的值。未登入回 `401 AUTH_REQUIRED`；平台成員（含標記員）回 `403 PERMISSION_DENIED`；兩者的 `data` 與 `errors` MUST 為 `null`，矩陣不被改動。授權 MUST 先於 body 與 query 驗證。`PUT` 帶登入 cookie 而 CSRF 驗不過回 `403 CSRF_FAILED`。
+`GET /api/v1/role-matrix`、`GET /api/v1/role-matrix-changes`、`PUT /api/v1/role-matrix` 三個操作 SHALL 都同時要求「進入角色權限設定頁」與「編輯並儲存角色權限矩陣」兩格為開，任一格不通過即回 `403 PERMISSION_DENIED`；系統角色一律取資料庫當下的值。未登入回 `401 AUTH_REQUIRED`；平台成員（含標記員）回 `403 PERMISSION_DENIED`；兩者的 `data` 與 `errors` MUST 為 `null`，矩陣不被改動。授權 MUST 先於 body 與 query 驗證。`PUT` 帶登入 cookie 而 CSRF 驗不過回 `403 CSRF_FAILED`。
 
-來源：06-02 §怎麼進來 第 7、8 條、§卡控機制 第 3、4 列；PRD §權限矩陣「06 角色設定」；06-02-S24、S25；api-contract §共用約定。
+來源：06-02 §怎麼進來 第 7、8 條、§卡控機制 第 3、4 列；PRD §權限矩陣「06 角色設定」；06-02-S24、S25；06-02 Q31；clarification §交給後續產出「規劃審閱的技術決定」；api-contract §共用約定。
 
 #### Scenario: 沒有權限讀不到矩陣資料
 
@@ -85,6 +97,16 @@
 
 - **WHEN** 系統管理員帶登入 cookie、不帶 `X-CSRF-Token` 送出 `PUT /api/v1/role-matrix`
 - **THEN** 回 `403`、`code` 為 `CSRF_FAILED`，矩陣與版本沒有改變
+
+#### Scenario: 讀取時「編輯並儲存」那一格壞掉也被拒絕
+
+- **WHEN** 已儲存的矩陣把系統管理員的「編輯並儲存角色權限矩陣」固定格改成關，系統管理員送出 `GET /api/v1/role-matrix` 與 `GET /api/v1/role-matrix-changes`
+- **THEN** 兩者都回 `403 PERMISSION_DENIED`，`data` 與 `errors` 為 `null`；不是 `409 ADMIN_ROLE_MATRIX_STORED_INVALID`
+
+#### Scenario: 儲存時「進入角色權限設定頁」那一格壞掉也被拒絕
+
+- **WHEN** 已儲存的矩陣把系統管理員的「進入角色權限設定頁」固定格改成關，系統管理員以正確的 CSRF 標頭送出 `PUT /api/v1/role-matrix`，body 是合法的整份 62 格與一格改動
+- **THEN** 回 `403 PERMISSION_DENIED`，`data` 與 `errors` 為 `null`；矩陣版本與每一格都沒有改變，也沒有新增稽核事件
 
 #### Scenario: 標記員拿不到矩陣與操作紀錄
 
@@ -250,7 +272,8 @@
 #### Scenario: 固定格被改過也整份拒絕載入（系統管理員的角色設定格）
 
 - **WHEN** 已儲存的矩陣把系統管理員的「進入角色權限設定頁」固定格改成關，系統管理員開啟角色設定頁
-- **THEN** `GET /api/v1/role-matrix` 回 `403 PERMISSION_DENIED`，畫面導回 `/dashboard/dashboard`，沒有出現 `已儲存的權限設定有問題，整份無法顯示` 橫幅或通知
+- **THEN** `GET /api/v1/role-matrix` 回 `403 PERMISSION_DENIED`；網址仍為 `/admin/role-settings`，內容區換成無權限畫面：標題 `無法開啟角色權限設定`、說明 `目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。`、一個 `回儀表板` 返回鈕，按下後到達 `/dashboard/dashboard`
+- **AND** 沒有出現 `已儲存的權限設定有問題，整份無法顯示` 橫幅或通知，矩陣一格都不顯示
 
 #### Scenario: 已儲存的矩陣缺格或有錯層列也整份拒絕
 
@@ -395,19 +418,26 @@
 
 ### Requirement: 版本資料不存在時一律按沒有權限拒絕
 
-矩陣版本資料不存在時，三個矩陣操作 SHALL 回 `403 PERMISSION_DENIED`、`data` 為 `null`，MUST NOT 提示版本衝突，畫面依沒有權限的處理導回儀表板。
+矩陣版本資料不存在時，三個矩陣操作 SHALL 回 `403 PERMISSION_DENIED`、`data` 為 `null`，MUST NOT 提示版本衝突；授權通過之後版本資料才消失的那一次儲存同樣回 `403`。畫面依「系統管理員被拒絕時顯示無權限畫面」處理。
 
-來源：06-02 §儲存用樂觀鎖 第 7 條、§卡控機制「版本資料不存在」；06-02-S50；06-02 Q30。
+來源：06-02 §儲存用樂觀鎖 第 7 條、§卡控機制「版本資料不存在」；06-02-S50；06-02 Q30；clarification Q9、Q22、§交給後續產出「規劃審閱的技術決定」。
 
 #### Scenario: 版本資料不存在被拒絕
 
 - **WHEN** 矩陣版本資料被移除後，系統管理員送出 `PUT /api/v1/role-matrix`
-- **THEN** 回 `403`、`code` 為 `PERMISSION_DENIED`、`data` 為 `null`，矩陣沒有被改；畫面沒有出現 `版本衝突：設定已被其他管理員修改` 橫幅或 `版本衝突，請重新載入最新設定` 通知
+- **THEN** 回 `403`、`code` 為 `PERMISSION_DENIED`、`data` 為 `null`，矩陣沒有被改
+- **AND** 網址仍為 `/admin/role-settings`，內容區換成無權限畫面：標題 `無法開啟角色權限設定`、說明 `目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。`、一個 `回儀表板` 返回鈕；畫面沒有出現 `版本衝突：設定已被其他管理員修改` 橫幅或 `版本衝突，請重新載入最新設定` 通知
 
 #### Scenario: 版本資料不存在時讀取也被拒絕
 
 - **WHEN** 矩陣版本資料被移除後，系統管理員送出 `GET /api/v1/role-matrix` 與 `GET /api/v1/role-matrix-changes`
 - **THEN** 兩者都回 `403 PERMISSION_DENIED`、`data` 為 `null`
+- **AND** 系統管理員此時開啟角色設定頁，內容區是無權限畫面（標題 `無法開啟角色權限設定`），矩陣一格都不顯示
+
+#### Scenario: 授權之後版本資料才消失也按沒有權限拒絕
+
+- **WHEN** 系統管理員送出 `PUT /api/v1/role-matrix` 通過授權後、鎖住版本之前，矩陣版本資料被移除
+- **THEN** 回 `403 PERMISSION_DENIED`、`data` 為 `null`，不是 `409 ADMIN_ROLE_MATRIX_CONFLICT`；矩陣的每一格與稽核事件筆數沒有改變
 
 ### Requirement: 儲存內容違反五個拒絕條件時整份拒絕
 
@@ -508,7 +538,8 @@
 #### Scenario: 壞掉的是系統管理員的角色設定格時儲存按沒有權限拒絕
 
 - **WHEN** 系統管理員在編輯模式改過某些格，這期間已儲存的矩陣把系統管理員的「編輯並儲存角色權限矩陣」改成關，他按 `儲存`
-- **THEN** 回 `403 PERMISSION_DENIED`，畫面導回 `/dashboard/dashboard`，沒有出現 `已儲存的權限設定有問題，整份無法顯示`
+- **THEN** 回 `403 PERMISSION_DENIED`；網址仍為 `/admin/role-settings`，未儲存的修改與 `有未儲存的變更` 橫幅都不再顯示，內容區換成無權限畫面：標題 `無法開啟角色權限設定`、說明 `目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。`、一個 `回儀表板` 返回鈕
+- **AND** 沒有出現 `已儲存的權限設定有問題，整份無法顯示` 橫幅或通知，也沒有 `無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。` 通知
 
 ### Requirement: 真的有變更的儲存寫一筆權限更新稽核事件
 

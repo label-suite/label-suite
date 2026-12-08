@@ -37,15 +37,16 @@
 
 ### D2 伺服器端的判斷順序
 
-授權（`401`／`403`，含版本列不在與系統管理員 × 角色設定兩格被改壞）→ schema（`422`）→ 五個拒絕條件（`400`，不碰資料庫）→ 鎖版本列並比對（`409 CONFLICT`）→ 鎖住後重讀並判斷可信度（`409 STORED_INVALID`）→ 比差異（`changed`）。順序與每一步的回應見 api-contract §共用約定「授權順序」與 §updateRoleMatrix 的判斷順序段落。
+授權（`401`／`403`；三個端點都同時要求 `admin.role_settings.view` 與 `.manage` 兩格，含版本列不在與系統管理員 × 角色設定兩格任一被改壞）→ schema（`422`）→ 五個拒絕條件（`400`，不碰資料庫）→ 鎖版本列並比對（`409 CONFLICT`）→ 鎖住後重讀並判斷可信度（`409 STORED_INVALID`）→ 比差異（`changed`）。順序與每一步的回應見 api-contract §共用約定「授權順序」與 §updateRoleMatrix 的判斷順序段落。
 
 - 為什麼五個拒絕條件在鎖之前：不合法的送出不必拿寫鎖，也不會因為別人正在存而等 5 秒（T9）
 - 為什麼可信度在鎖之後：判斷與寫入要看同一份列；鎖之前讀到的列可能在鎖之前被改
-- 為什麼版本列不在回 `403` 而不是衝突：授權第 3 步本來就讀版本列，06-02 Q30 定為一律按沒有權限拒絕；授權之後版本列才消失的那一瞬間由 `lock_version` 回 0 列，照衝突處理（system-design §版本不一致被拒絕）
+- 為什麼三個端點都要兩格：06-02 Q31 規定系統管理員 × 角色設定兩格任一被改壞都先按沒有權限拒絕；只讀一格的端點會讓另一格壞掉時落到 `409 STORED_INVALID`，與 Q31 不符。兩格對系統管理員固定開、對平台成員固定關，同時要求不放寬也不收窄 PRD「06 角色設定」系統管理員 `R/E`、平台成員 `—`（clarification §交給後續產出「規劃審閱的技術決定」）。router 在每個端點掛 `REQUIRE_VIEW` 與 `REQUIRE_MANAGE` 兩個依賴（system-design §元件清單 Router 依賴）
+- 為什麼版本列不在回 `403` 而不是衝突：授權第 3 步本來就讀版本列，06-02 Q30 定為一律按沒有權限拒絕。授權之後版本列才消失的那一瞬間，`lock_version` 得 0 列時 service 再確認版本列是否存在：不存在就回 `403 PERMISSION_DENIED` 並記一行 WARNING（`roleMatrix=version_missing`），存在才是 `409 ADMIN_ROLE_MATRIX_CONFLICT`（clarification Q9、§交給後續產出「規劃審閱的技術決定」）。版本列不在是部署損壞，不給「重新載入」這條走不通的路
 
 ### D3 樂觀鎖以條件式 `UPDATE` 鎖住版本列
 
-`lock_version(expected)` 先發 `UPDATE … SET updated_at = updated_at WHERE id = 1 AND version = :expected`，得 1 列即取得鎖，0 列即衝突；資料庫回報的寫入衝突（SQLite 等滿 5 秒仍忙）經既有的 `is_write_conflict` 轉 `409 ADMIN_ROLE_MATRIX_CONFLICT`。兩種資料庫的差異見 system-design §資料模型異動 的差異表。
+`lock_version(expected)` 先發 `UPDATE … SET updated_at = updated_at WHERE id = 1 AND version = :expected`，得 1 列即取得鎖；0 列時版本列還在就是衝突，版本列不在就回 `403`（D2）；資料庫回報的寫入衝突（SQLite 等滿 5 秒仍忙）經既有的 `is_write_conflict` 轉 `409 ADMIN_ROLE_MATRIX_CONFLICT`。兩種資料庫的差異見 system-design §資料模型異動 的差異表。
 
 - 替代方案：`SELECT … FOR UPDATE`。否決：SQLite 不支援，兩種資料庫會走兩套程式（B5 的雙資料庫一致）
 - 替代方案：只在 commit 前比對版本。否決：比對與寫入之間沒有鎖，兩筆儲存可能都通過
@@ -79,7 +80,7 @@
 - 替代方案：`admin` 的 repository 直接 join `users`。否決：違反 ADR-003 D12，`users` 歸 `account`
 - 替代方案：稽核摘要裡存操作者姓名。否決：姓名是個資，13 個月後會被清掉，S74 要求抽屜照舊顯示；而且操作者改名後抽屜應顯示目前的名字，與 06-01 異動紀錄同一條規則
 - 這兩個決定結案 ADR-003 §待決 第 1、2 列：回寫 ADR-003（兩列移出 §待決，決策紀錄各記一列）與 backend-agent-rules B12 的「例外」欄（放行左邊寫到實際做 import 的 service 子模組、回傳型別放被呼叫端 service 的公開介面），由 `[@technical-writer]` 在獨立的一組完成
-- `actor_names.py` 落在 `critical-coverage.json` 列的 `backend/app/modules/account/service/` 目錄內，屬「認證」項的 90% 分支覆蓋範圍，測試要涵蓋找得到、已刪除、查不到、超過上限四個分支
+- `actor_names.py` 落在 `critical-coverage.json` 列的 `backend/app/modules/account/service/` 目錄內，屬「認證」項的 90% 分支覆蓋範圍，測試要涵蓋找得到、已刪除只回短碼、查不到、空集合不發查詢、超過 100 個、已匿名化卻沒有短碼六個分支（tasks 1.3）
 
 ### D8 `admin/service.py` 改成套件，關鍵覆蓋清單同步改路徑
 
@@ -102,11 +103,11 @@
 
 ### D11 前端：儲存結果依 `code` 分七種後續
 
-`use-matrix-save.ts` 依回應分成成功有變更、成功無變更、`409 ADMIN_ROLE_MATRIX_CONFLICT`、`400 ADMIN_ROLE_MATRIX_INVALID`、`409 ADMIN_ROLE_MATRIX_STORED_INVALID`、一般失敗（網路與 `5xx`）、`403`（ui-design §資料來源、§互動與表單）。前端以 `code` 判斷、不比對 `message` 文字（api-agent-rules A8）；`ADMIN_ROLE_MATRIX_INVALID` 的通知由前端依 `errors` 與語系檔組，衝突與存檔不可信的通知直接顯示後端 `message`。
+`use-matrix-save.ts` 依回應分成成功有變更、成功無變更、`409 ADMIN_ROLE_MATRIX_CONFLICT`、`400 ADMIN_ROLE_MATRIX_INVALID`、`409 ADMIN_ROLE_MATRIX_STORED_INVALID`、一般失敗（網路與 `5xx`）、`403`（ui-design §資料來源、§互動與表單）。前端以 `code` 判斷、不比對 `message` 文字（api-agent-rules A8）；`ADMIN_ROLE_MATRIX_INVALID` 的通知由前端依 `errors` 與語系檔組，衝突與存檔不可信兩句通知直接顯示 `409` 回應的 `message`，這兩句不進 `admin.json`（clarification §交給後續產出「規劃審閱的技術決定」）。橫幅的標題與說明是畫面文案，照 ui-design §文案 進語系檔。
 
 ### D12 前端：無權限的處理移到 `features/admin/` 根層
 
-`features/admin/user-management/use-access-loss.ts` 移到 `features/admin/use-access-loss.ts`，改成接收要清除的查詢鍵；使用者管理與角色設定兩頁共用（ui-design §元件樹「邏輯與文字對照」；F1 同一 feature 內、F5 同一概念）。
+`features/admin/user-management/use-access-loss.ts` 移到 `features/admin/use-access-loss.ts`，改成接收要清除的查詢鍵；使用者管理與角色設定兩頁共用，角色設定頁依 `lost` 與重查後的系統角色決定顯示無權限畫面（D16）（ui-design §元件樹「邏輯與文字對照」；F1 同一 feature 內、F5 同一概念）。
 
 ### D13 共用原語只擴充 `content-tabs.tsx` 的按鈕型
 
@@ -117,16 +118,24 @@
 - 規則判斷（五個拒絕條件、可信度、顯示順序、差異）是純函式，放 `backend/tests/unit/admin/`；端點、授權、交易、雙資料庫放 `backend/tests/integration/admin/`；畫面情境用 Vitest 加 RTL 加 MSW，與原始碼同目錄；跨頁與跨角色旅程放 `e2e/admin/role-settings.spec.ts` 與 `e2e/app-shell/sidebar.spec.ts`（T1）
 - 完整驗證某個 Scenario 的測試，標題前置 `[06-02-S01]` 這類標記；只驗一半的不加標記，或在註解寫明主責層（T3）
 - 不合法的已儲存矩陣以測試內直接寫資料庫建出：SQLite 以 `PRAGMA ignore_check_constraints = ON`，PostgreSQL 在測試交易內 `DROP CONSTRAINT` 後寫入、交易結束 rollback（system-design §資料模型異動 差異表最後一列）
-- S10 (1) 挑 `admin.user_management.view`；S10 (2) 另寫一個 `403` 的測試（clarification Q10）
+- S10 (1) 挑 `admin.user_management.view`；S10 (2) 另寫一個 `403` 的測試（clarification Q10）。S10 的 Then 是畫面（不合法橫幅、無權限畫面），主責層是前端 RTL（tasks 6.2 標 `[06-02-S10]`，兩種存檔都驗）；後端兩個 API 測試不加標記，註解寫明主責層
+- 排版的斷言（1024 寬沒有橫向捲軸、徽章不帶圖示、1279／1280 切換、欄寬）只在 e2e 以真實瀏覽器驗（tasks 10.1）；jsdom 不算版面，RTL 只驗結構（哪種呈現、哪些元素與屬性）
 - 時間一律以建構子注入的時鐘，不 patch `app` 物件（T4、T5）
 
 ### D15 不需要 migration
 
 沒有表、欄位、索引或 CHECK 的異動（system-design §資料模型異動），所以沒有 `[@dba]` task；`admin_role_permission*` 只多了應用層的 `UPDATE`，`audit_events` 只多一類動作的登錄。
 
+### D16 前端：系統管理員收到 `403` 時顯示無權限畫面
+
+本頁三個操作任一回 `403` 時，先依 D12 清快取並重查登入狀態：已不是系統管理員的人由 `RequireSystemAdminRoute` 導回儀表板；仍是系統管理員的人（版本列不在、角色設定兩格被改壞）留在本頁，內容區換成 `frontend/src/components/blocked-screen.tsx` 的 `BlockedScreen kind="denied"`，文案與返回去處照 clarification Q22 與 ui-design §畫面狀態「無權限」，標題層級 2（頁首保留自己的一級標題）。
+
+- 替代方案：一律交給守門導頁。否決：重查後仍是系統管理員時守門不會轉頁，頁面會停在空白（clarification Q22 的問題）
+- 替代方案：顯示錯誤通知加重試。否決：重試只會得到同一個 `403`；07-03 的無權限畫面已是全站既有版型，不新增元件
+
 ## Risks / Trade-offs
 
-- [系統管理員 × 角色設定兩格在資料庫被改壞（clarification Q10）] → 三個端點都在授權第 3 步回 `403`，畫面導回儀表板、看不到不合法橫幅；`AdminPermissionMatrixProvider` 記一行 WARNING（`roleMatrix=fixed_cell_invalid`）。只有直接改資料庫才會發生，接受為已知限制，寫進 `error-codes.mdx` §已知限制
+- [系統管理員 × 角色設定兩格在資料庫被改壞（clarification Q10）] → 三個端點都在授權第 3 步回 `403`，畫面顯示無權限畫面（D16）、看不到不合法橫幅；`AdminPermissionMatrixProvider` 記一行 WARNING（`roleMatrix=fixed_cell_invalid`）。只有直接改資料庫才會發生，接受為已知限制，寫進 `error-codes.mdx` §已知限制
 - [已儲存的矩陣不可信時沒有修復途徑（clarification Q20）] → 只回 `409` 並記筆數的 WARNING，部署者依日誌在資料庫修正；不做修復端點、不還原預設值
 - [降級與儲存同時進行（clarification T8）] → 降級在授權之後、儲存 commit 之前 commit 時，這一次儲存仍成功，下一個請求才被擋；與其他端點相同，授權不鎖 `users` 列
 - [SQLite 上兩筆儲存同時進來（clarification T9）] → 後到的等寫鎖最多 5 秒，等不到回 `409 ADMIN_ROLE_MATRIX_CONFLICT`，畫面顯示版本衝突；重新載入後再存即可。PostgreSQL 上是精確的版本比對
@@ -145,4 +154,4 @@
 
 ## Open Questions
 
-無。clarification 的 Q1–Q21 與技術項都已決議並寫進上面各節與 spec delta。
+無。clarification 的 Q1–Q22 與技術項都已決議並寫進上面各節與 spec delta。

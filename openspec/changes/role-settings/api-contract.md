@@ -4,30 +4,32 @@
 
 ## 端點總覽
 
-| Method | Path                          | operationId             | 模組（tag） | 角色                                       | 異動 |
-| :----- | :---------------------------- | :---------------------- | :---------- | :----------------------------------------- | :--- |
-| `GET`  | `/api/v1/role-matrix`         | `getRoleMatrix`         | `admin`     | 系統管理員（`admin.role_settings.view`）   | 新增 |
-| `PUT`  | `/api/v1/role-matrix`         | `updateRoleMatrix`      | `admin`     | 系統管理員（`admin.role_settings.manage`） | 新增 |
-| `GET`  | `/api/v1/role-matrix-changes` | `listRoleMatrixChanges` | `admin`     | 系統管理員（`admin.role_settings.view`）   | 新增 |
+| Method | Path                          | operationId             | 模組（tag） | 角色                                                  | 異動 |
+| :----- | :---------------------------- | :---------------------- | :---------- | :---------------------------------------------------- | :--- |
+| `GET`  | `/api/v1/role-matrix`         | `getRoleMatrix`         | `admin`     | 系統管理員（`admin.role_settings.view` 與 `.manage`） | 新增 |
+| `PUT`  | `/api/v1/role-matrix`         | `updateRoleMatrix`      | `admin`     | 系統管理員（`admin.role_settings.view` 與 `.manage`） | 新增 |
+| `GET`  | `/api/v1/role-matrix-changes` | `listRoleMatrixChanges` | `admin`     | 系統管理員（`admin.role_settings.view` 與 `.manage`） | 新增 |
+
+三個端點都同時要求 `admin.role_settings.view` 與 `admin.role_settings.manage` 兩格：這兩格對系統管理員固定開、對平台成員固定關，放行的角色與 PRD「06 角色設定」系統管理員 `R/E`、平台成員 `—` 相同，沒有放寬；兩格一起要求是為了讓任一格在資料庫被改壞時，三個端點都在已儲存可信度檢查之前一致回 `403`（Q10）。
 
 沒有既有端點改變，**沒有 BREAKING 變更**。三個 operationId 與既有的三十五個都不重複。
 
 ### 共用約定
 
 - **認證與 CSRF**：身分只來自 httpOnly cookie（S1、S2）。`updateRoleMatrix` 不在 CSRF 放行清單，帶 access cookie 時要帶 `X-CSRF-Token`
-- **授權順序**：`401 AUTH_REQUIRED`（沒有可通行的登入狀態）→ `403 PERMISSION_DENIED`（授權第 3 步：當下的系統角色是平台成員，含編輯中途被降級的系統管理員；或矩陣版本列不在，照授權順序回無權限並記一行 WARNING，見 Q9）→ body 與 query 驗證（`422 VALIDATION_FAILED`）→ 端點本身的檢查（`400 ADMIN_ROLE_MATRIX_INVALID`、`409`）。授權依賴先於 body 驗證，沒有權限的請求不會收到逐欄位錯誤。`401`、`403` 的外層 `data` 都是 `null`，不含任何矩陣資料（06-02 §怎麼進來 第 8 條、S24）。本次的操作沒有授權第 4 步的資源條件，所以沒有 `404` 的業務情況；`404` 只剩路由找不到
-- **語言**：依 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)：成功外層的 `message` 固定 `Success`、`Content-Language: en`；錯誤外層的 `message` 依 `Accept-Language` 選 `en` 或 `zh-TW`，`Content-Language` 標實際選用的語言。`400 ADMIN_ROLE_MATRIX_INVALID` 也照這條（C3），只是畫面不直接顯示它的 `message`，通知由前端依 `errors` 組。前端以 `code` 判斷，不改寫錯誤 `message`
+- **授權順序**：`401 AUTH_REQUIRED`（沒有可通行的登入狀態）→ `403 PERMISSION_DENIED`（授權第 3 步，`admin.role_settings.view` 與 `.manage` 各判一次、任一不通過就拒絕：當下的系統角色是平台成員，含編輯中途被降級的系統管理員；兩格任一的系統管理員格被改壞；或矩陣版本列不在，照授權順序回無權限並記一行 WARNING，見 Q9。授權通過之後版本列才消失也回這個碼，見各端點）→ body 與 query 驗證（`422 VALIDATION_FAILED`）→ 端點本身的檢查（`400 ADMIN_ROLE_MATRIX_INVALID`、`409`）。授權依賴先於 body 驗證，沒有權限的請求不會收到逐欄位錯誤。`401`、`403` 的外層 `data` 都是 `null`，不含任何矩陣資料（06-02 §怎麼進來 第 8 條、S24）。本次的操作沒有授權第 4 步的資源條件，所以沒有 `404` 的業務情況；`404` 只剩路由找不到
+- **語言**：依 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)：成功外層的 `message` 固定 `Success`、`Content-Language: en`；錯誤外層的 `message` 依 `Accept-Language` 選 `en` 或 `zh-TW`，`Content-Language` 標實際選用的語言。`400 ADMIN_ROLE_MATRIX_INVALID` 也照這條（C3），只是畫面不直接顯示它的 `message`，通知由前端依 `errors` 組。前端以 `code` 判斷，不改寫錯誤 `message`；兩個 `409` 的句子只來自後端 `message`，見下方「新錯誤碼的訊息」
 - **追蹤碼**：每個回應（成功與錯誤）的外層都有 `traceId`，等於回應標頭 `X-Correlation-ID`；ui-design 的讀不到、一般儲存失敗與抽屜錯誤橫幅附的追蹤碼就是它
 - **識別碼與時間**：權限鍵與角色是原始字串（例 `dataset.export`、`reviewer`），畫面上的名稱由前端語系檔依它們查（06-02 Q15：`功能權限` 欄不顯示鍵名，抽屜原樣顯示）。矩陣 `version` 是整數（小於 2³¹，不必以字串回傳）；操作紀錄的 `id` 是 `bigint`，以**字串**回傳。時間一律 UTC ISO 8601 加毫秒與 `Z`
 - **顯示順序**：回應裡的 `roles`、`keys`、`cells`、操作紀錄的 `cells`，以及 `ADMIN_ROLE_MATRIX_INVALID` 的 `errors`，都依同一個顯示順序排好：鍵依六個段落（`account`、`dashboard`、`task_management`、`annotation`、`dataset`、`admin`）再依白名單登錄順序；同一個鍵的格依角色欄 `user`、`super_admin`、`project_leader`、`reviewer`、`annotator`；白名單外的鍵排在最後、依送上的順序。前端照回應的順序畫，不自己排；S75 的「第一格」就是 `errors[0]`
 - **測試集答案隔離**：三個端點只碰角色權限矩陣、`role_permission.updated` 這一類稽核紀錄與操作者的姓名或刪除短碼，不讀任務、資料集、標記或標準答案；矩陣沒有、也不能有讀取標準答案的格（PRD §不是角色的讀取對象）；標記員是平台成員，在授權第 3 步就被擋。各端點的「測試集答案隔離」因此都是「無」
-- **新錯誤碼的訊息**：寫進 `backend/app/i18n/{zh-TW,en}/messages.json`，每個碼一個訊息鍵。兩個用規格已定的句子，前端直接顯示 `message`；`ADMIN_ROLE_MATRIX_INVALID` 的通知要點名角色與權限的中文名稱，那是前端語系檔的字，所以 toast 由前端依 `errors` 組，後端 `message` 是不帶格子的通用句，照 A8 依 `Accept-Language` 本地化（C3）
+- **新錯誤碼的訊息**：寫進 `backend/app/i18n/{zh-TW,en}/messages.json`，每個碼一個訊息鍵。`ADMIN_ROLE_MATRIX_CONFLICT` 與 `ADMIN_ROLE_MATRIX_STORED_INVALID` 用規格已定的句子，**這兩句只來自後端 `message`**（A8）：前端原樣顯示，不得在前端語系檔再寫一份、不得改寫或依 `code` 自己換句子；`ADMIN_ROLE_MATRIX_INVALID` 的通知要點名角色與權限的中文名稱，那是前端語系檔的字，所以 toast 由前端依 `errors` 組，後端 `message` 是不帶格子的通用句，照 A8 依 `Accept-Language` 本地化（C3）
 
-  | `code`                             | 訊息鍵                             | zh-TW                                | en                                                            | 畫面怎麼用                                                                         |
-  | :--------------------------------- | :--------------------------------- | :----------------------------------- | :------------------------------------------------------------ | :--------------------------------------------------------------------------------- |
-  | `ADMIN_ROLE_MATRIX_INVALID`        | `admin.role_matrix_invalid`        | 部分權限設定不合法。                 | Some permission settings are invalid.                         | 不直接顯示；toast 由前端依 `errors` 組成 06-02 §儲存成功與失敗的回饋 第 8 條的句子 |
-  | `ADMIN_ROLE_MATRIX_CONFLICT`       | `admin.role_matrix_conflict`       | 版本衝突，請重新載入最新設定         | Version conflict. Reload latest settings                      | toast 直接顯示；橫幅是前端字串（06-02 §儲存用樂觀鎖 第 3 條）                      |
-  | `ADMIN_ROLE_MATRIX_STORED_INVALID` | `admin.role_matrix_stored_invalid` | 已儲存的權限設定有問題，整份無法顯示 | The saved permission settings are invalid and cannot be shown | toast 直接顯示；橫幅標題同一句、說明與 `重試` 是前端字串                           |
+  | `code`                             | 訊息鍵                             | zh-TW                                | en                                                            | 畫面怎麼用                                                                                                                          |
+  | :--------------------------------- | :--------------------------------- | :----------------------------------- | :------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------- |
+  | `ADMIN_ROLE_MATRIX_INVALID`        | `admin.role_matrix_invalid`        | 部分權限設定不合法。                 | Some permission settings are invalid.                         | 不直接顯示；toast 由前端依 `errors` 組成 06-02 §儲存成功與失敗的回饋 第 8 條的句子                                                  |
+  | `ADMIN_ROLE_MATRIX_CONFLICT`       | `admin.role_matrix_conflict`       | 版本衝突，請重新載入最新設定         | Version conflict. Reload latest settings                      | toast 原樣顯示 `message`，前端語系檔不收這句；橫幅的標題、說明與 `重新載入` 是另外的句子，屬前端字串（06-02 §儲存用樂觀鎖 第 3 條） |
+  | `ADMIN_ROLE_MATRIX_STORED_INVALID` | `admin.role_matrix_stored_invalid` | 已儲存的權限設定有問題，整份無法顯示 | The saved permission settings are invalid and cannot be shown | toast 與橫幅標題（同一句）都原樣顯示 `message`，前端語系檔不收這句；橫幅說明與 `重試` 是前端字串                                    |
 
 - **未知欄位**：body 一律 `extra="forbid"`，多一個欄位（含 snake_case 寫法）就 `422 VALIDATION_FAILED`；query 只接受下面列出的參數，沒列的被忽略（A2）
 - **不屬 envelope 例外**：三個端點都回 JSON 並包 envelope，沒有 `204`、檔案或串流
@@ -57,20 +59,20 @@
 
 - 常駐文件：`docs/diagrams/architecture/error-codes.mdx`、`docs/diagrams/architecture/endpoint-authorization.mdx`
 
-| 文件                         | 節          | 異動     | 摘要                                                                                                                                                                                                          |
-| :--------------------------- | :---------- | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `error-codes.mdx`            | §通用碼     | 修改     | `VALIDATION_FAILED`、`AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`、`INTERNAL_ERROR` 的端點欄加上三個新端點與觸發情況                                                                                   |
-| `error-codes.mdx`            | §模組專屬碼 | 新增一節 | `### admin`：`ADMIN_ROLE_MATRIX_INVALID`（`400`，依 A7 屬應用規則錯誤，逐格帶 `errors`，外層 `message` 依 A8 本地化）、`ADMIN_ROLE_MATRIX_CONFLICT`、`ADMIN_ROLE_MATRIX_STORED_INVALID`（都是 `409`）         |
-| `error-codes.mdx`            | §已知限制   | 新增兩列 | 矩陣版本列不在時回 `403` 而不是衝突（Q9）；兩格 `admin.role_settings.*` 的系統管理員格被改壞時回 `403`、看不到不合法橫幅（Q10），兩者都記 WARNING                                                             |
-| `error-codes.mdx`            | §決策紀錄   | 新增一列 | 2026-12-08，上述異動                                                                                                                                                                                          |
-| `endpoint-authorization.mdx` | §端點       | 修改     | 端點數三十五改三十八並說明系統管理模組；加三列：只放行系統管理員，讀用 `admin.role_settings.view`、存用 `admin.role_settings.manage`，對到 PRD「06 角色設定」系統管理員 `R/E`、平台成員 `—`；遮蔽與不回的欄位 |
-| `endpoint-authorization.mdx` | §決策紀錄   | 新增一列 | 2026-12-08，上述異動；沒有超出 PRD 權限矩陣                                                                                                                                                                   |
+| 文件                         | 節          | 異動     | 摘要                                                                                                                                                                                                  |
+| :--------------------------- | :---------- | :------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `error-codes.mdx`            | §通用碼     | 修改     | `VALIDATION_FAILED`、`AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`、`INTERNAL_ERROR` 的端點欄加上三個新端點與觸發情況                                                                           |
+| `error-codes.mdx`            | §模組專屬碼 | 新增一節 | `### admin`：`ADMIN_ROLE_MATRIX_INVALID`（`400`，依 A7 屬應用規則錯誤，逐格帶 `errors`，外層 `message` 依 A8 本地化）、`ADMIN_ROLE_MATRIX_CONFLICT`、`ADMIN_ROLE_MATRIX_STORED_INVALID`（都是 `409`） |
+| `error-codes.mdx`            | §已知限制   | 新增兩列 | 矩陣版本列不在時（含授權之後才消失）回 `403` 而不是衝突（Q9）；兩格 `admin.role_settings.*` 的系統管理員格被改壞時回 `403`、看不到不合法橫幅（Q10），兩者都記 WARNING                                 |
+| `error-codes.mdx`            | §決策紀錄   | 新增一列 | 2026-12-08，上述異動                                                                                                                                                                                  |
+| `endpoint-authorization.mdx` | §端點       | 修改     | 端點數三十五改三十八並說明系統管理模組；加三列：只放行系統管理員，三個端點都同時要求 `admin.role_settings.view` 與 `.manage`，對到 PRD「06 角色設定」系統管理員 `R/E`、平台成員 `—`；遮蔽與不回的欄位 |
+| `endpoint-authorization.mdx` | §決策紀錄   | 新增一列 | 2026-12-08，上述異動；沒有超出 PRD 權限矩陣                                                                                                                                                           |
 
 ## getRoleMatrix
 
 - **Method / Path**：`GET /api/v1/role-matrix`
 - **模組（tag）**：`admin`
-- **角色**：系統管理員（含 Seeder 管理員），以資料庫當下的系統角色判定，再看矩陣的 `admin.role_settings.view` 格（系統管理員固定開、平台成員固定關）。對到 PRD「06 角色設定」系統管理員 `R`；平台成員 `—`，一律 `403`
+- **角色**：系統管理員（含 Seeder 管理員），以資料庫當下的系統角色判定，再看矩陣的 `admin.role_settings.view` 與 `admin.role_settings.manage` 兩格，兩格都要通過（都是系統管理員固定開、平台成員固定關）。對到 PRD「06 角色設定」系統管理員 `R/E`；平台成員 `—`，一律 `403`
 - **用途**：開頁、`重試`、版本衝突後的 `重新載入`、儲存後重整（S01、S02、S11、S23、S52、S65 的重讀）
 
 ### Request
@@ -142,12 +144,12 @@
 
 ### 錯誤
 
-| HTTP  | `code`                             | 觸發條件                                                                                                                                                                                                                                                  |
-| :---- | :--------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `401` | `AUTH_REQUIRED`                    | 未登入，或登入狀態已失效、帳號已停用                                                                                                                                                                                                                      |
-| `403` | `PERMISSION_DENIED`                | 當下的系統角色是平台成員；矩陣版本列不在（Q9：照授權順序回無權限，並記一行 WARNING）；`admin.role_settings.view` 的系統管理員格本身在資料庫被改壞（Q10：已知限制，看不到不合法橫幅，記一行 WARNING）                                                      |
-| `409` | `ADMIN_ROLE_MATRIX_STORED_INVALID` | 已儲存的矩陣不可信（T6）：有白名單外的鍵、固定格的值不對、啟用中的鍵缺適用列、錯層的列、認不得的角色，任一種都整份拒絕（T5）。不回任何一格、不寫任何東西、不還原預設值，也沒有修復端點（Q20）；畫面顯示「已儲存的設定有問題」橫幅、`編輯` 停用（S06–S10） |
-| `500` | `INTERNAL_ERROR`                   | 其他非預期錯誤，含資料庫連不上；畫面顯示「無法載入角色權限設定」橫幅並附 `traceId`（S65）                                                                                                                                                                 |
+| HTTP  | `code`                             | 觸發條件                                                                                                                                                                                                                                                                                           |
+| :---- | :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `401` | `AUTH_REQUIRED`                    | 未登入，或登入狀態已失效、帳號已停用                                                                                                                                                                                                                                                               |
+| `403` | `PERMISSION_DENIED`                | 當下的系統角色是平台成員；矩陣版本列不在（Q9：照授權順序回無權限，並記一行 WARNING），含授權通過之後 `get_matrix` 才讀到版本列不在（service 記 WARNING 後回同一個碼）；`admin.role_settings.view` 或 `.manage` 的系統管理員格本身在資料庫被改壞（Q10：已知限制，看不到不合法橫幅，記一行 WARNING） |
+| `409` | `ADMIN_ROLE_MATRIX_STORED_INVALID` | 已儲存的矩陣不可信（T6）：有白名單外的鍵、固定格的值不對、啟用中的鍵缺適用列、錯層的列、認不得的角色，任一種都整份拒絕（T5）。不回任何一格、不寫任何東西、不還原預設值，也沒有修復端點（Q20）；畫面顯示「已儲存的設定有問題」橫幅、`編輯` 停用（S06–S10）                                          |
+| `500` | `INTERNAL_ERROR`                   | 其他非預期錯誤，含資料庫連不上；畫面顯示「無法載入角色權限設定」橫幅並附 `traceId`（S65）                                                                                                                                                                                                          |
 
 `409 ADMIN_ROLE_MATRIX_STORED_INVALID` 與網路錯誤、`5xx` 是兩種不同的畫面狀態（06-02 §卡控機制「讀回不合法時顯示的錯誤和載入失敗用同一句話 → 違規」），前端只以 `code` 區分。
 
@@ -155,7 +157,7 @@
 
 - **Method / Path**：`PUT /api/v1/role-matrix`
 - **模組（tag）**：`admin`
-- **角色**：系統管理員（含 Seeder 管理員），以資料庫當下的系統角色判定，再看矩陣的 `admin.role_settings.manage` 格（系統管理員固定開、平台成員固定關）。對到 PRD「06 角色設定」系統管理員 `E`；平台成員 `—`，一律 `403`，含編輯中途被降級的人的下一次儲存（S25）
+- **角色**：系統管理員（含 Seeder 管理員），以資料庫當下的系統角色判定，再看矩陣的 `admin.role_settings.view` 與 `admin.role_settings.manage` 兩格，兩格都要通過（都是系統管理員固定開、平台成員固定關）。對到 PRD「06 角色設定」系統管理員 `R/E`；平台成員 `—`，一律 `403`，含編輯中途被降級的人的下一次儲存（S25）
 - **語意**：整份取代，但只有與已儲存值不同的格會被寫；每次都帶版本，包含沒有任何變更的那一次（S47）
 
 ### Request
@@ -182,7 +184,7 @@
 }
 ```
 
-伺服器端在通過 schema 之後依序判斷：五個拒絕條件（`400 ADMIN_ROLE_MATRIX_INVALID`）→ 鎖版本列比對版本（`409 ADMIN_ROLE_MATRIX_CONFLICT`）→ 已儲存的矩陣是否可信（`409 ADMIN_ROLE_MATRIX_STORED_INVALID`）→ 有沒有差異。
+伺服器端在通過 schema 之後依序判斷：五個拒絕條件（`400 ADMIN_ROLE_MATRIX_INVALID`）→ 鎖版本列比對版本（0 列時重讀版本：版本列不在回 `403 PERMISSION_DENIED`，否則 `409 ADMIN_ROLE_MATRIX_CONFLICT`）→ 已儲存的矩陣是否可信（`409 ADMIN_ROLE_MATRIX_STORED_INVALID`）→ 有沒有差異。
 
 ### Response
 
@@ -220,16 +222,16 @@
 
 ### 錯誤
 
-| HTTP  | `code`                             | 觸發條件                                                                                                                                                                                                                                                            |
-| :---- | :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `400` | `ADMIN_ROLE_MATRIX_INVALID`        | 五個拒絕條件任一成立（S35、S36、S37、S75，以及 S26、S27 的「硬送出被拒絕」）；在碰資料庫之前判斷，什麼都沒寫。依 A7 屬應用規則錯誤，所以是 `400` 而不是 `422`（Q13）；`errors[]` 見下表，外層 `message` 依 A8 本地化（C3）                                          |
-| `401` | `AUTH_REQUIRED`                    | 未登入，或登入狀態已失效、帳號已停用                                                                                                                                                                                                                                |
-| `403` | `CSRF_FAILED`                      | 帶 access cookie 但 CSRF 驗不過                                                                                                                                                                                                                                     |
-| `403` | `PERMISSION_DENIED`                | 當下的系統角色是平台成員（含編輯中途被降級的系統管理員，S25；降級與儲存同時發生的時間差是已知限制 T8）；矩陣版本列不在（S50，Q9：照授權順序一律回無權限，並記一行 WARNING）；`admin.role_settings.manage` 的系統管理員格本身被改壞（Q10：已知限制，記一行 WARNING） |
-| `409` | `ADMIN_ROLE_MATRIX_CONFLICT`       | 送上的 `version` 不是目前的版本（S49、S51）；版本列在授權之後才消失；另一筆儲存持有鎖而寫入衝突（SQLite 等滿 5 秒，已知限制 T9）。什麼都沒寫；畫面顯示衝突橫幅與 `重新載入`，不得沿用舊版本重送                                                                     |
-| `409` | `ADMIN_ROLE_MATRIX_STORED_INVALID` | 鎖住後重讀，已儲存的矩陣不可信（同 `getRoleMatrix`，任一種不合法都整份拒絕，T5、T6）。什麼都沒寫                                                                                                                                                                    |
-| `422` | `VALIDATION_FAILED`                | body 形狀不對：見上方 Request 的驗證；`errors[]` 是 Pydantic 的逐欄位錯誤，`field` 為 camelCase 路徑（例 `cells.3.allowed`）                                                                                                                                        |
-| `500` | `INTERNAL_ERROR`                   | 其他非預期錯誤，含資料庫連不上、稽核寫不進去、固定格 CHECK 擋下寫入；矩陣、版本與稽核一起 rollback。畫面顯示一般儲存失敗的通知並附 `traceId`，保留修改、留在編輯模式（S53、S54、S56）                                                                               |
+| HTTP  | `code`                             | 觸發條件                                                                                                                                                                                                                                                                                                                                                                                                           |
+| :---- | :--------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400` | `ADMIN_ROLE_MATRIX_INVALID`        | 五個拒絕條件任一成立（S35、S36、S37、S75，以及 S26、S27 的「硬送出被拒絕」）；在碰資料庫之前判斷，什麼都沒寫。依 A7 屬應用規則錯誤，所以是 `400` 而不是 `422`（Q13）；`errors[]` 見下表，外層 `message` 依 A8 本地化（C3）                                                                                                                                                                                         |
+| `401` | `AUTH_REQUIRED`                    | 未登入，或登入狀態已失效、帳號已停用                                                                                                                                                                                                                                                                                                                                                                               |
+| `403` | `CSRF_FAILED`                      | 帶 access cookie 但 CSRF 驗不過                                                                                                                                                                                                                                                                                                                                                                                    |
+| `403` | `PERMISSION_DENIED`                | 當下的系統角色是平台成員（含編輯中途被降級的系統管理員，S25；降級與儲存同時發生的時間差是已知限制 T8）；矩陣版本列不在（S50，Q9：照授權順序一律回無權限，並記一行 WARNING），含授權通過之後版本列才消失（鎖版本列得 0 列、重讀 `get_version()` 為 `None`，service rollback、記 WARNING 後回同一個碼，不回衝突）；`admin.role_settings.view` 或 `.manage` 的系統管理員格本身被改壞（Q10：已知限制，記一行 WARNING） |
+| `409` | `ADMIN_ROLE_MATRIX_CONFLICT`       | 送上的 `version` 不是目前的版本（鎖版本列得 0 列且重讀時版本列仍在，S49、S51）；另一筆儲存持有鎖而寫入衝突（SQLite 常立即回 busy，已知限制 T9）。什麼都沒寫；畫面顯示衝突橫幅與 `重新載入`，不得沿用舊版本重送                                                                                                                                                                                                     |
+| `409` | `ADMIN_ROLE_MATRIX_STORED_INVALID` | 鎖住後重讀，已儲存的矩陣不可信（同 `getRoleMatrix`，任一種不合法都整份拒絕，T5、T6）。什麼都沒寫                                                                                                                                                                                                                                                                                                                   |
+| `422` | `VALIDATION_FAILED`                | body 形狀不對：見上方 Request 的驗證；`errors[]` 是 Pydantic 的逐欄位錯誤，`field` 為 camelCase 路徑（例 `cells.3.allowed`）                                                                                                                                                                                                                                                                                       |
+| `500` | `INTERNAL_ERROR`                   | 其他非預期錯誤，含資料庫連不上、稽核寫不進去、固定格 CHECK 擋下寫入；矩陣、版本與稽核一起 rollback。畫面顯示一般儲存失敗的通知並附 `traceId`，保留修改、留在編輯模式（S53、S54、S56）                                                                                                                                                                                                                              |
 
 `ADMIN_ROLE_MATRIX_INVALID` 的 `errors[]`（每個不合法的格一筆，依顯示順序；`api-envelope` 的錯誤外層因此擴充成「`400` 的應用規則錯誤也能逐格帶 `errors`」，Q13）：
 
@@ -279,7 +281,7 @@ S75 的回應（節錄）：
 
 - **Method / Path**：`GET /api/v1/role-matrix-changes`
 - **模組（tag）**：`admin`
-- **角色**：系統管理員（含 Seeder 管理員），矩陣的 `admin.role_settings.view` 格。對到 PRD「06 角色設定」系統管理員 `R`（06-02 §查誰改了什麼 的前置條件是「使用者進得來這一頁」）；平台成員一律 `403`
+- **角色**：系統管理員（含 Seeder 管理員），矩陣的 `admin.role_settings.view` 與 `admin.role_settings.manage` 兩格都要通過。對到 PRD「06 角色設定」系統管理員 `R/E`（06-02 §查誰改了什麼 的前置條件是「使用者進得來這一頁」）；平台成員一律 `403`
 - **用途**：操作紀錄抽屜；開抽屜時讀，儲存成功且 `changed` 為 `true` 後使其失效
 
 ### Request
@@ -360,12 +362,12 @@ S75 的回應（節錄）：
 
 ### 錯誤
 
-| HTTP  | `code`              | 觸發條件                                                                                                               |
-| :---- | :------------------ | :--------------------------------------------------------------------------------------------------------------------- |
-| `401` | `AUTH_REQUIRED`     | 未登入，或登入狀態已失效、帳號已停用                                                                                   |
-| `403` | `PERMISSION_DENIED` | 當下的系統角色是平台成員；矩陣版本列不在（Q9，記一行 WARNING）；`admin.role_settings.view` 的系統管理員格被改壞（Q10） |
-| `422` | `VALIDATION_FAILED` | `limit` 或 `offset` 超出範圍或不是整數                                                                                 |
-| `500` | `INTERNAL_ERROR`    | 其他非預期錯誤，含資料庫連不上、操作者已匿名化卻沒有短碼；抽屜錯誤橫幅附 `traceId`                                     |
+| HTTP  | `code`              | 觸發條件                                                                                                                            |
+| :---- | :------------------ | :---------------------------------------------------------------------------------------------------------------------------------- |
+| `401` | `AUTH_REQUIRED`     | 未登入，或登入狀態已失效、帳號已停用                                                                                                |
+| `403` | `PERMISSION_DENIED` | 當下的系統角色是平台成員；矩陣版本列不在（Q9，記一行 WARNING）；`admin.role_settings.view` 或 `.manage` 的系統管理員格被改壞（Q10） |
+| `422` | `VALIDATION_FAILED` | `limit` 或 `offset` 超出範圍或不是整數                                                                                              |
+| `500` | `INTERNAL_ERROR`    | 其他非預期錯誤，含資料庫連不上、操作者已匿名化卻沒有短碼；抽屜錯誤橫幅附 `traceId`                                                  |
 
 ## 待決問題
 
@@ -388,8 +390,8 @@ S75 的回應（節錄）：
 | Q3  | `keys[].enabled`；待啟用鍵的格能不能送                  | 畫面不標示、可編輯；後端回 `enabled`，待啟用鍵的格送了就照存，沒送不算缺列                                                                            |
 | Q6  | `actor.name`、`actor.deletedCode`                       | 帳號已刪除時 `name` 為 `null`、回 `deletedCode`；畫面顯示「已刪除的使用者 #短碼」                                                                     |
 | Q7  | `listRoleMatrixChanges` 的分頁、排序、時間              | A3 分頁，`limit` 預設 20、上限 100，由新到舊，UTC 回傳，前端轉台北時間                                                                                |
-| Q9  | 版本列不在時三個端點的回應                              | 照授權順序回 `403 PERMISSION_DENIED`，並記一行 WARNING；S50 改寫為此情況一律拒絕                                                                      |
-| Q10 | `admin.role_settings.*` 的系統管理員格被改壞            | 已知限制：授權先回 `403`，看不到不合法橫幅；記一行 WARNING                                                                                            |
+| Q9  | 版本列不在時三個端點的回應                              | 照授權順序回 `403 PERMISSION_DENIED`，並記一行 WARNING；授權通過之後才消失也回 `403`、不回衝突；S50 改寫為此情況一律拒絕                              |
+| Q10 | `admin.role_settings.*` 的系統管理員格被改壞            | 已知限制：三個端點都同時要求兩格，任一格壞掉都由授權先回 `403`，看不到不合法橫幅；記一行 WARNING                                                      |
 | Q11 | 不影響契約形狀；`actor` 的值由 `account` 的公開函式提供 | `ActorName` 在 `account` 的 service 層                                                                                                                |
 | Q13 | 五個拒絕條件的狀態碼                                    | 依 A7 回 `400 ADMIN_ROLE_MATRIX_INVALID`，帶依顯示順序排列的 `errors[]`                                                                               |
 | Q20 | `ADMIN_ROLE_MATRIX_STORED_INVALID` 之後的恢復           | 不提供修復端點，列為已知限制；WARNING 日誌只記筆數，修復走資料庫維運                                                                                  |
@@ -401,9 +403,10 @@ Q12（`ignore_imports` 的粒度）與 Q1、Q4、Q5、Q8 不影響本契約。
 
 ### 已知限制
 
-| #   | 限制                                                                                                                             |
-| :-- | :------------------------------------------------------------------------------------------------------------------------------- |
-| Q10 | 兩格 `admin.role_settings.*` 的系統管理員格被直接改壞時，三個端點都回 `403`，系統管理員看不到不合法橫幅；只能從 WARNING 日誌發現 |
-| Q20 | 已儲存的矩陣不可信時沒有修復端點，只能由部署者在資料庫修正                                                                       |
-| T8  | 降級在授權之後、儲存 commit 之前 commit 時，這一次儲存仍成功；下一個請求才被擋                                                   |
-| T9  | SQLite 上兩筆儲存同時進來，後到的那一筆等寫鎖最多 5 秒，等不到回 `409 ADMIN_ROLE_MATRIX_CONFLICT`                                |
+| #        | 限制                                                                                                                                                                                                                      |
+| :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Q10      | 兩格 `admin.role_settings.*` 的系統管理員格被直接改壞時，三個端點都回 `403`，系統管理員看不到不合法橫幅；只能從 WARNING 日誌發現                                                                                          |
+| Q20      | 已儲存的矩陣不可信時沒有修復端點，只能由部署者在資料庫修正                                                                                                                                                                |
+| T8       | 降級在授權之後、儲存 commit 之前 commit 時，這一次儲存仍成功；下一個請求才被擋                                                                                                                                            |
+| T9       | SQLite 上兩筆儲存同時進來，後到的那一筆回 busy：讀交易升級成寫鎖時常立即回、不等滿 5 秒；結果都是 `409 ADMIN_ROLE_MATRIX_CONFLICT`                                                                                        |
+| 殘餘風險 | 本輪不修：繞過資料庫的固定格 CHECK 把平台成員 × `admin.role_settings.view` 與 `.manage` 都打開時，`listRoleMatrixChanges` 沒有可信度檢查，平台成員讀得到操作紀錄（另兩個端點會回 `409 ADMIN_ROLE_MATRIX_STORED_INVALID`） |
