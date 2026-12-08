@@ -241,7 +241,7 @@ gh issue view <N> --json comments \
 lead 回報後：
 
 1. 主 session 用 `git -C <worktree> diff origin/main...HEAD` 讀完整個 diff，對照 issue 的工作項。不用 `cd` 進 lead 的 worktree。
-2. 從認領檢查點的已完成欄讀作者模型，另開一個沒寫過這份 diff、而且不同模型家族的審查者：作者是 Claude 就透過 `codex:codex-rescue` 交給 Codex；作者是 Codex，程式類交給 Claude `code-reviewer`，文件類交給新開的 Claude `general-purpose`，並依 `.claude/skills/doc-writing/SKILL.md` 步驟 5 的清單審查。認領發生在這次改動前、已完成欄沒有記錄作者模型時，停下來回報維護者，不猜審查者。prompt 只給 issue 編號、worktree 路徑、適用的清單與 `AGENTS.md` §Review Guidelines，不給主 session 自己的看法，並明寫「唯讀，只回報，不修改檔案」與「引用檔案一律寫 repo 內的相對路徑，不寫本機絕對路徑」。`openspec/` 的 diff 改依 `openspec/config.yaml` 的規則，加上 `AGENTS.md` §Review Guidelines 審查，不用 `doc-writing` 的清單；diff 裡 `docs/` 的部分仍用 `doc-writing` 步驟 5。程式類的 diff 改了 `docs/` 時，同一位跨模型審查者另對 `docs/` 部分套用 `doc-writing` 步驟 5；Codex 作者則另開新的 Claude `general-purpose` 只審文件寫法。
+2. 從認領檢查點的已完成欄讀作者模型，另開一個沒寫過這份 diff、而且不同模型家族的審查者：作者是 Claude 就透過 `codex:codex-rescue` 交給 Codex；作者是 Codex，程式類交給 Claude `code-reviewer`，文件類交給新開的 Claude `general-purpose`，並依 `.claude/skills/doc-writing/SKILL.md` 步驟 5 的清單審查。認領發生在這次改動前、已完成欄沒有記錄作者模型時，停下來回報維護者，不猜審查者。prompt 只給 issue 編號、worktree 路徑、適用的清單與 `AGENTS.md` §Review Guidelines，不給主 session 自己的看法，並明寫「唯讀，只回報，不修改檔案」與「引用檔案一律寫 repo 內的相對路徑加行號（例如 `backend/app/main.py:42`），不寫本機絕對路徑」，主 session 貼到 PR 前再轉成 blob 連結。`openspec/` 的 diff 改依 `openspec/config.yaml` 的規則，加上 `AGENTS.md` §Review Guidelines 審查，不用 `doc-writing` 的清單；diff 裡 `docs/` 的部分仍用 `doc-writing` 步驟 5。程式類的 diff 改了 `docs/` 時，同一位跨模型審查者另對 `docs/` 部分套用 `doc-writing` 步驟 5；Codex 作者則另開新的 Claude `general-purpose` 只審文件寫法。
 3. 主 session 逐條核對審查意見。Critical 或 High 就用 `SendMessage` 交回原本的 lead 修，修完再由同一位跨模型審查者重審；作者是沒有 lead 的 Codex 主 session 時，由主 session 自己修，再交回同一位跨模型審查者重審。Medium 或 Low 寫進 PR 的「非阻擋」，但違反 `doc-writing` 鐵律的（例如來源沒有的理由、正文寫出來源 repo）即使是 Medium 也在合併前交回 lead 修，主 session 讀修正的 diff 確認即可，不必重審；真的有問題但在範圍外的，另開 issue，在 PR 裡寫出編號。
 
    Codex 審查以 `codex:codex-rescue` 跑 `codex exec` 的審查為準，這一份才算 `AGENTS.md` Dispatch 一條要求的跨模型審查。GitHub 的 Codex 自動審查是補充：不能取代那一份，兩邊結論不一致時以 `codex exec` 為準；但它提出的每一條 Critical 或 High 都要處理，照上面的流程修，或在 PR 寫明不採納的理由。
@@ -254,13 +254,13 @@ gh pr create --base main --head "${BRANCH}" \
 
 body 依 `.github/PULL_REQUEST_TEMPLATE.md`，要有 `Closes #N`，Test Plan 每一項都附上指令和結果才能打勾。
 
-5. 把最後一次審查結果以 PR comment 或 review 貼到剛開的 PR，明寫審查者模型與結論。內容先寫進 scratchpad 的檔案，再用 `--body-file` 傳。每一個檔案引用都必須是可點的連結，只有兩種寫法：Markdown 的 repo 相對連結（`[backend/app/main.py:42](backend/app/main.py#L42)`），或帶 head SHA 與行號的 GitHub blob 連結（`https://github.com/label-suite/label-suite/blob/<head SHA>/<path>#L42`）。審查者回報裡的 worktree 路徑與本機絕對路徑在 GitHub 上點不開，貼之前改成這兩種之一。貼之前跑下面的檢查，找出連結目標或 code span 裡以 `/` 或磁碟代號開頭的路徑、常見的本機根目錄與 worktree 路徑：
+5. 把最後一次審查結果以 PR comment 或 review 貼到剛開的 PR，明寫審查者模型與結論。內容先寫進 scratchpad 的檔案，再用 `--body-file` 傳。每一個檔案引用都必須是帶 head SHA 與行號的 GitHub blob 連結，例如 `https://github.com/label-suite/label-suite/blob/<head-sha>/backend/app/main.py#L42`。repo 相對的 Markdown 連結在 PR 留言裡會解析到 `/pull/...` 底下，不會開到檔案；審查者回報裡的 worktree 路徑與本機絕對路徑在 GitHub 上也點不開。主 session 把審查者回報的 repo 相對路徑與行號逐一轉成 blob 連結後再貼。貼之前跑下面的檢查，找出連結目標或 code span 裡以 `/` 或磁碟代號開頭的路徑、常見的本機根目錄與 worktree 路徑：
 
    ```bash
    grep -nE '\]\((/|[A-Za-z]:[\\/])|`(/|[A-Za-z]:[\\/])|(^|[[:space:](<"])(/Users/|/home/|/private/|/tmp/|/var/|/root/|/workspace/|[A-Za-z]:[\\/])|\.claude/worktrees/|\.codex/worktrees/' <檔案>
    ```
 
-   有輸出就逐行看：檔案路徑一律改成上面兩種連結；只有不是檔案的東西（例如 `/api/...` 這類 API 路徑）可以留。
+   有輸出就逐行看：檔案路徑一律改成 blob 連結；只有不是檔案的東西（例如 `/api/...` 這類 API 路徑）可以留。
 
    Critical 或 High 的資安發現絕不公開張貼，依 `AGENTS.md` 的 Security findings 回報 `SECURITY ESCALATION REQUIRED`，只私下提供受影響範圍與緊急程度；PR comment 只記錄審查者模型與「發現已私下升級」，不寫發現內容。只有命令印出 comment 或 review 的網址才算完成。
 6. 卡片移到 In Review，留「PR 已開」的檢查點。
