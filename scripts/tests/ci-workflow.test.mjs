@@ -458,6 +458,15 @@ describe("C8: e2e", () => {
     assert.equal(new Set(order).size, order.length, "each command is its own step");
   });
 
+  test("runs the style comparison browser tests right after Chromium is installed", () => {
+    const install = requireStep("e2e", /\bplaywright install --with-deps chromium\b/);
+    const browser = requireStep(
+      "e2e",
+      /^node --test scripts\/tests\/compare-prototype-styles-browser\.test\.mjs\s*$/m,
+    );
+    assert.equal(browser, install + 1);
+  });
+
   test("installs the backend from the backend directory", () => {
     const step = job("e2e").steps[requireStep("e2e", /\buv sync --locked\b/)];
     assert.ok(
@@ -1268,6 +1277,7 @@ describe("C9: scripts-tests", () => {
     "check",
     "dev",
     "ci-workflow",
+    "compare-prototype-styles",
   ];
 
   test("needs only changes, so a failed test job cannot hide it", () => {
