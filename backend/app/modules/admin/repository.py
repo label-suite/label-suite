@@ -4,7 +4,10 @@
 matrix through SQLAlchemy; it never commits, the service that owns the transaction does.
 """
 
-from sqlalchemy import select
+from datetime import datetime
+from typing import Any, cast
+
+from sqlalchemy import CursorResult, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import PermissionLayer
@@ -14,6 +17,11 @@ __all__ = ["AdminRolePermissionRepository", "MatrixRow"]
 
 type MatrixRow = tuple[str, str, str, bool]
 """One stored cell as read: ``(role_type, role_key, permission_key, allowed)``."""
+
+
+def _one_row(result: object) -> bool:
+    """Return whether an ``UPDATE`` changed exactly one row."""
+    return int(cast("CursorResult[Any]", result).rowcount) == 1
 
 
 class AdminRolePermissionRepository:
@@ -74,3 +82,47 @@ class AdminRolePermissionRepository:
             (role_type, role_key, key, bool(allowed))
             for role_type, role_key, key, allowed in result
         ]
+
+    async def lock_version(self, expected: int) -> bool:
+        """Lock the version row if it still holds ``expected``; return whether it did.
+
+        Assigns ``updated_at`` to itself, so nothing changes but the row is locked until
+        the transaction ends: a row lock on PostgreSQL, the database write lock on
+        SQLite. ``False`` means the version differs or the row is missing.
+        """
+        version = AdminRolePermissionVersion
+        result = await self._session.execute(
+            update(version)
+            .where(version.id == 1, version.version == expected)
+            .values(updated_at=version.updated_at)
+            .execution_options(synchronize_session=False)
+        )
+        return _one_row(result)
+
+    async def set_allowed(
+        self, role_type: str, role_key: str, permission_key: str, allowed: bool, now: datetime
+    ) -> bool:
+        """Set one existing cell's value; return whether exactly that row changed."""
+        cell = AdminRolePermission
+        result = await self._session.execute(
+            update(cell)
+            .where(
+                cell.role_type == role_type,
+                cell.role_key == role_key,
+                cell.permission_key == permission_key,
+            )
+            .values(allowed=allowed, updated_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        return _one_row(result)
+
+    async def bump_version(self, expected: int, now: datetime) -> bool:
+        """Raise the version from ``expected`` by one; return whether it did."""
+        version = AdminRolePermissionVersion
+        result = await self._session.execute(
+            update(version)
+            .where(version.id == 1, version.version == expected)
+            .values(version=expected + 1, updated_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        return _one_row(result)

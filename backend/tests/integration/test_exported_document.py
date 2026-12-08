@@ -132,9 +132,9 @@ def test_the_password_link_operations_follow_the_contract(
     assert "201" not in operation["responses"]
 
 
-OPERATION_COUNT = 36
+OPERATION_COUNT = 37
 """Health, the thirteen sign-in and account-flow operations, the thirteen profile settings,
-the eight user-management operations and the role-settings matrix read."""
+the eight user-management operations and the role-settings matrix read and save."""
 
 
 def test_the_api_has_the_expected_number_of_operations(exported: dict[str, Any]) -> None:

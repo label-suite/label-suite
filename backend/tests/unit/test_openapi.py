@@ -495,6 +495,7 @@ def test_the_account_operation_ids_follow_the_contract(
 
 ADMIN_OPERATION_IDS = {
     ("GET", "/api/v1/role-matrix"): "getRoleMatrix",
+    ("PUT", "/api/v1/role-matrix"): "updateRoleMatrix",
 }
 
 

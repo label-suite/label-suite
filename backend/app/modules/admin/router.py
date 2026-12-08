@@ -17,7 +17,11 @@ from app.core.authz import AccessGrant, require_permission
 from app.core.envelope import ok
 from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse, ErrorResponse
-from app.modules.admin.schemas import RoleMatrixData
+from app.modules.admin.schemas import (
+    RoleMatrixData,
+    RoleMatrixUpdateData,
+    RoleMatrixUpdateRequest,
+)
 from app.modules.admin.service import RoleSettingsService, get_role_settings_service
 
 __all__ = ["REQUIRE_MANAGE", "REQUIRE_VIEW", "router"]
@@ -47,3 +51,20 @@ async def get_role_matrix(
     cannot be trusted is refused as a whole.
     """
     return ok(await service.get_matrix(), request)
+
+
+@router.put(
+    "/role-matrix",
+    dependencies=_BOTH_CELLS,
+    responses={code: _ERROR for code in (400, 401, 403, 409, 422)},
+)
+async def update_role_matrix(
+    request: Request, body: RoleMatrixUpdateRequest, grant: ViewGrant, service: RoleSettings
+) -> ApiResponse[RoleMatrixUpdateData]:
+    """Save the whole role permission matrix against the version that was read.
+
+    Only cells whose value differs from the stored one are written; a save that changes
+    nothing keeps the version. Fixed cells, cells across layers and keys outside the
+    whitelist are refused, each named in the errors.
+    """
+    return ok(await service.save_matrix(grant.principal, body), request)

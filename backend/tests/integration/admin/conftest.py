@@ -20,6 +20,7 @@ has its own PostgreSQL database, so no other test sees the window.
 """
 
 from collections.abc import AsyncIterator, Awaitable, Callable
+from typing import Any
 
 import httpx
 import pytest
@@ -29,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.sql import Executable
 
 from app.core.audit import AuditEvent
+from app.core.permissions import applicable_cells
 from app.modules.admin.models import AdminRolePermission, AdminRolePermissionVersion
 from tests.integration.conftest import reset_audit_schema, reset_matrix
 from tests.support.registration import serve
@@ -37,6 +39,34 @@ MATRIX_PATH = "/api/v1/role-matrix"
 CHANGES_PATH = "/api/v1/role-matrix-changes"
 
 type StoredRows = list[tuple[str, str, str, bool]]
+type CellBody = dict[str, Any]
+
+INITIAL_ROWS: StoredRows = sorted(
+    (c.layer, c.role_key, c.key.value, c.allowed) for c in applicable_cells()
+)
+"""The 62 initial cells as ``stored_rows`` returns them."""
+
+
+def initial_cells() -> list[CellBody]:
+    """Return the 62 initial cells as a save body's ``cells``, in registry order."""
+    return [
+        {"roleKey": c.role_key, "permissionKey": c.key.value, "allowed": c.allowed}
+        for c in applicable_cells()
+    ]
+
+
+def with_cell(cells: list[CellBody], role: str, key: str, allowed: bool) -> list[CellBody]:
+    """Return ``cells`` with the value of one cell replaced."""
+    return [
+        {**c, "allowed": allowed} if (c["roleKey"], c["permissionKey"]) == (role, key) else c
+        for c in cells
+    ]
+
+
+def without_cell(cells: list[CellBody], role: str, key: str) -> list[CellBody]:
+    """Return ``cells`` without one cell."""
+    return [c for c in cells if (c["roleKey"], c["permissionKey"]) != (role, key)]
+
 
 type UncheckedWriter = Callable[..., Awaitable[None]]
 

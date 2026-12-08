@@ -952,6 +952,31 @@ export interface RoleMatrixCellData {
   roleKey: RoleMatrixCellDataRoleKey;
 }
 
+export type RoleMatrixCellInputRoleKey = typeof RoleMatrixCellInputRoleKey[keyof typeof RoleMatrixCellInputRoleKey];
+
+
+export const RoleMatrixCellInputRoleKey = {
+  user: 'user',
+  super_admin: 'super_admin',
+  project_leader: 'project_leader',
+  reviewer: 'reviewer',
+  annotator: 'annotator',
+} as const;
+
+/**
+ * One submitted cell; the role's layer is derived from the role, never sent.
+ */
+export interface RoleMatrixCellInput {
+  allowed: boolean;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     * @pattern ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$
+     */
+  permissionKey: string;
+  roleKey: RoleMatrixCellInputRoleKey;
+}
+
 export type RoleMatrixRoleDataKey = typeof RoleMatrixRoleDataKey[keyof typeof RoleMatrixRoleDataKey];
 
 
@@ -996,6 +1021,39 @@ export interface RoleMatrixDataResponse {
   success: boolean;
   timestamp: string;
   traceId: string;
+}
+
+/**
+ * The result of a save: whether anything changed, and the matrix after it.
+ */
+export interface RoleMatrixUpdateData {
+  changed: boolean;
+  matrix: RoleMatrixData;
+}
+
+export interface RoleMatrixUpdateDataResponse {
+  code: string;
+  data: RoleMatrixUpdateData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * A whole-matrix save: the version that was read and the cells to keep.
+ */
+export interface RoleMatrixUpdateRequest {
+  /**
+     * @minItems 1
+     * @maxItems 200
+     */
+  cells: RoleMatrixCellInput[];
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  version: number;
 }
 
 export type SessionUserDataRole = typeof SessionUserDataRole[keyof typeof SessionUserDataRole];

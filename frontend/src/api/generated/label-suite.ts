@@ -66,6 +66,8 @@ import type {
   RegistrationRequest,
   RegistrationVerificationRequest,
   RoleMatrixDataResponse,
+  RoleMatrixUpdateDataResponse,
+  RoleMatrixUpdateRequest,
   SessionDataResponse,
   UpdateCurrentProfileAvatarBody,
   UpdateCurrentProfileAvatarHeaders,
@@ -2276,6 +2278,84 @@ export function useGetRoleMatrix<TData = Awaited<ReturnType<typeof getRoleMatrix
 
 
 
+
+/**
+ * Save the whole role permission matrix against the version that was read.
+ *
+ * Only cells whose value differs from the stored one are written; a save that changes
+ * nothing keeps the version. Fixed cells, cells across layers and keys outside the
+ * whitelist are refused, each named in the errors.
+ * @summary Update Role Matrix
+ */
+export const updateRoleMatrix = (
+    roleMatrixUpdateRequest: BodyType<RoleMatrixUpdateRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<RoleMatrixUpdateDataResponse>(
+      {url: `/api/v1/role-matrix`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: roleMatrixUpdateRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateRoleMatrixMutationKey = () => ['updateRoleMatrix'] as const;
+
+export const getUpdateRoleMatrixMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRoleMatrix>>, TError,UpdateRoleMatrixMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateRoleMatrix>>, TError,UpdateRoleMatrixMutationVariables, TContext> => {
+
+const mutationKey = getUpdateRoleMatrixMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRoleMatrix>>, UpdateRoleMatrixMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateRoleMatrix(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateRoleMatrixMutationResult = NonNullable<Awaited<ReturnType<typeof updateRoleMatrix>>>
+    export type UpdateRoleMatrixMutationBody = BodyType<RoleMatrixUpdateRequest>
+    export type UpdateRoleMatrixMutationError = ErrorType<ErrorResponse>
+    export type UpdateRoleMatrixMutationVariables = {data: BodyType<RoleMatrixUpdateRequest>}
+
+    /**
+ * Save the whole role permission matrix against the version that was read.
+ *
+ * Only cells whose value differs from the stored one are written; a save that changes
+ * nothing keeps the version. Fixed cells, cells across layers and keys outside the
+ * whitelist are refused, each named in the errors.
+ * @summary Update Role Matrix
+ */
+export const useUpdateRoleMatrix = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRoleMatrix>>, TError,UpdateRoleMatrixMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateRoleMatrix>>,
+        TError,
+        UpdateRoleMatrixMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateRoleMatrixMutationOptions(options), queryClient);
+    }
 
 /**
  * Extend the session of this device and rotate its credentials. The body is ``{}``.

@@ -1831,6 +1831,41 @@
         "title": "RoleMatrixCellData",
         "type": "object"
       },
+      "RoleMatrixCellInput": {
+        "additionalProperties": false,
+        "description": "One submitted cell; the role's layer is derived from the role, never sent.",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "permissionKey": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+            "title": "Permissionkey",
+            "type": "string"
+          },
+          "roleKey": {
+            "enum": [
+              "user",
+              "super_admin",
+              "project_leader",
+              "reviewer",
+              "annotator"
+            ],
+            "title": "Rolekey",
+            "type": "string"
+          }
+        },
+        "required": [
+          "roleKey",
+          "permissionKey",
+          "allowed"
+        ],
+        "title": "RoleMatrixCellInput",
+        "type": "object"
+      },
       "RoleMatrixData": {
         "additionalProperties": false,
         "description": "The whole stored matrix in display order; cross-layer cells are never listed.",
@@ -1938,6 +1973,91 @@
           "layer"
         ],
         "title": "RoleMatrixRoleData",
+        "type": "object"
+      },
+      "RoleMatrixUpdateData": {
+        "additionalProperties": false,
+        "description": "The result of a save: whether anything changed, and the matrix after it.",
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "matrix": {
+            "$ref": "#/components/schemas/RoleMatrixData"
+          }
+        },
+        "required": [
+          "changed",
+          "matrix"
+        ],
+        "title": "RoleMatrixUpdateData",
+        "type": "object"
+      },
+      "RoleMatrixUpdateDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RoleMatrixUpdateData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "RoleMatrixUpdateDataResponse",
+        "type": "object"
+      },
+      "RoleMatrixUpdateRequest": {
+        "additionalProperties": false,
+        "description": "A whole-matrix save: the version that was read and the cells to keep.",
+        "properties": {
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/RoleMatrixCellInput"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Cells",
+            "type": "array"
+          },
+          "version": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "cells"
+        ],
+        "title": "RoleMatrixUpdateRequest",
         "type": "object"
       },
       "SessionData": {
@@ -4900,6 +5020,126 @@
           }
         },
         "summary": "Get Role Matrix",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "description": "Save the whole role permission matrix against the version that was read.\n\nOnly cells whose value differs from the stored one are written; a save that changes\nnothing keeps the version. Fixed cells, cells across layers and keys outside the\nwhitelist are refused, each named in the errors.",
+        "operationId": "updateRoleMatrix",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleMatrixUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleMatrixUpdateDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Role Matrix",
         "tags": [
           "admin"
         ]
