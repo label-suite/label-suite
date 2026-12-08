@@ -7,7 +7,7 @@
  * The account pages load tokens.css since #420 (G-03), so they no longer carry a :root mirror
  * or a dark block; their .login-btn / .sso-btn rules belong to buttons G-03 maps onto the
  * canonical variants and are not copied. Data colours (task-type badges, entity dots) come from
- * design/prototype/assets/data-palette.css, copied below because the compiled tokens.css does
+ * design/system/tokens/data-palette.css, copied below because the compiled tokens.css does
  * not hold them.
  */
 @import url('https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap');
@@ -622,7 +622,7 @@ button[disabled] {
   font-weight: 600;
 }
 
-/* ═══ Source: design/prototype/assets/data-palette.css — data colours (#420 Q4); the compiled tokens.css does not hold them ═══ */
+/* ═══ Source: design/system/tokens/data-palette.css — data colours (#420 Q4); the compiled tokens.css does not hold them ═══ */
 /* ═══════════════════════════════════════════════════════════════
    Label Suite — Data Palette
    資料色：用來區分「哪一筆資料」，不帶語意（成功／錯誤等語意色在 tokens.css）。
