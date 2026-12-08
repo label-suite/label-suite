@@ -70,11 +70,13 @@ export const PROPS = [
   "border-bottom-right-radius",
   "border-bottom-left-radius",
   "outline-color",
+  "outline-width",
   "box-shadow",
   "text-decoration-color",
   "fill",
   "stroke",
   "caret-color",
+  "accent-color",
   "opacity",
   "font-family",
   "font-size",
@@ -92,6 +94,7 @@ export const PROPS = [
   "margin-left",
   "row-gap",
   "column-gap",
+  "grid-template-columns",
   "width",
   "height",
   "min-width",
@@ -111,9 +114,11 @@ export const PROPS = [
 
 // Read on elements through the typed computed value, not getComputedStyle:
 // the resolved value of these is a used length from layout ("auto" margins,
-// widths, insets), which moves by a subpixel with text layout from run to run.
+// widths, insets, grid tracks), which moves by a subpixel with text layout from run to run.
 export const TYPED_PROPS = new Set(
-  PROPS.filter((p) => /^(margin-|width$|height$|top$|right$|bottom$|left$)/.test(p)),
+  PROPS.filter((p) =>
+    /^(margin-|width$|height$|top$|right$|bottom$|left$|grid-template-columns$)/.test(p),
+  ),
 );
 
 const USAGE =

@@ -2,7 +2,10 @@
 // run is covered by compare-prototype-styles-browser.test.mjs, which needs a
 // Playwright Chromium. Run: node --test scripts/tests/
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   createCleanup,
@@ -234,4 +237,96 @@ test("createCleanup runs every step once, newest first, even when one throws", a
   );
   assert.equal(again, errors);
   assert.throws(() => cleanup.add(() => {}), /already ran/);
+});
+
+// Every property a design/prototype/ declaration feeds a token into must be
+// compared, or a token used only there changes a screen with 0 page diffs.
+const PROTOTYPE = resolve(fileURLToPath(new URL("../../design/prototype", import.meta.url)));
+
+// Shorthands and logical properties, mapped to the longhands the script reads.
+// Only the parts a token can set are listed (no border or outline style tokens).
+const SIDES = ["top", "right", "bottom", "left"];
+const LONGHANDS = {
+  background: ["background-color", "background-image"],
+  border: SIDES.flatMap((s) => [`border-${s}-color`, `border-${s}-width`]),
+  ...Object.fromEntries(
+    SIDES.map((s) => [`border-${s}`, [`border-${s}-color`, `border-${s}-width`]]),
+  ),
+  "border-color": SIDES.map((s) => `border-${s}-color`),
+  "border-width": SIDES.map((s) => `border-${s}-width`),
+  "border-radius": ["top-left", "top-right", "bottom-right", "bottom-left"].map(
+    (c) => `border-${c}-radius`,
+  ),
+  outline: ["outline-color", "outline-width"],
+  inset: SIDES,
+  margin: SIDES.map((s) => `margin-${s}`),
+  "margin-block": ["margin-top", "margin-bottom"],
+  "margin-inline": ["margin-left", "margin-right"],
+  padding: SIDES.map((s) => `padding-${s}`),
+  "padding-block": ["padding-top", "padding-bottom"],
+  "padding-inline": ["padding-left", "padding-right"],
+  gap: ["row-gap", "column-gap"],
+  font: ["font-family", "font-size", "font-weight", "font-style", "line-height"],
+  transition: ["transition-duration", "transition-timing-function"],
+  animation: ["animation-duration", "animation-timing-function"],
+  "text-decoration": ["text-decoration-color"],
+};
+
+// Custom properties that take a token are not element styles: their value is
+// read wherever an element uses them, and that use is scanned like any other.
+const CUSTOM_PROPERTY_ALLOW = {
+  "--chip-color": "task-config.css passes a data colour to the chip rules that read it",
+  "--regression-dimension-color":
+    "task-config.css passes a data colour to the regression slider rules that read it",
+};
+
+// Declarations whose value holds var(--…), from .css files and from <style>
+// blocks and style="" attributes of .html files: { property: first file }.
+function tokenDeclarations(dir) {
+  const found = {};
+  const scan = (css, file) => {
+    const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const m of text.matchAll(
+      /(?:^|[;{\s])(-{0,2}[a-zA-Z][\w-]*)\s*:\s*([^;{}]*var\(--[^;{}]*)/g,
+    )) {
+      found[m[1].toLowerCase()] ??= file;
+    }
+  };
+  const walk = (d) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const f = join(d, e.name);
+      if (e.isDirectory()) walk(f);
+      else if (f.endsWith(".css")) scan(readFileSync(f, "utf8"), f);
+      else if (f.endsWith(".html")) {
+        const html = readFileSync(f, "utf8");
+        for (const m of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) scan(m[1], f);
+        for (const m of html.matchAll(/\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi))
+          scan(`;${m[1] ?? m[2]}`, f);
+      }
+    }
+  };
+  walk(dir);
+  return found;
+}
+
+test("the scan finds token declarations in .css files, <style> blocks and style attributes", () => {
+  const found = tokenDeclarations(PROTOTYPE);
+  assert.ok(Object.keys(found).length > 20);
+  assert.ok(Object.values(found).some((f) => f.endsWith(".css")));
+  assert.ok(Object.values(found).some((f) => f.endsWith(".html")));
+});
+
+test("every property a prototype declaration feeds a token into is compared", () => {
+  const missing = [];
+  for (const [prop, file] of Object.entries(tokenDeclarations(PROTOTYPE))) {
+    if (prop.startsWith("--")) {
+      if (!(prop in CUSTOM_PROPERTY_ALLOW))
+        missing.push(`${prop} (custom property, ${file}): allowlist it with a reason`);
+      continue;
+    }
+    for (const longhand of LONGHANDS[prop] ?? [prop]) {
+      if (!PROPS.includes(longhand)) missing.push(`${longhand} (from ${prop}, ${file})`);
+    }
+  }
+  assert.deepEqual(missing, []);
 });

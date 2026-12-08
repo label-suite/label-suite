@@ -107,6 +107,22 @@ test("a token used only in min-width makes the page differ", async (t) => {
   }
 });
 
+test("a token used only in accent-color makes the page differ", async (t) => {
+  const results = await run(
+    t,
+    { "--accent": "#4f46e5" },
+    { "--accent": "#dc2626" },
+    ".tab { accent-color: var(--accent); }",
+  );
+  if (!results) return;
+  for (const r of results) {
+    assert.deepEqual(
+      r.diffs.map((d) => d.replace(/^.*?\] /, "")),
+      ["#6 div.tab accent-color: rgb(79, 70, 229) -> rgb(220, 38, 38)"],
+    );
+  }
+});
+
 const worktrees = () =>
   execFileSync("git", ["-C", REPO, "worktree", "list", "--porcelain"], { encoding: "utf8" })
     .split("\n")
