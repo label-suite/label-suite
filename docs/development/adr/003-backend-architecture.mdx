@@ -628,7 +628,7 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 **變容易**
 
 - 03 與 04 之間的讀寫與「定稿 → 轉狀態 → 建評分工作」都在 `task` 一個模組裡，用同一個 service 的交易
-- 預期的跨模組 service 呼叫約 5 處，雙向依賴只有 `task`↔`dataset` 一對
+- 預期的跨模組 service 呼叫約 6 處，雙向依賴只有 `task`↔`dataset` 一對
 - 06-01 只動 `account` 的表，放進 `account` 不新增跨模組呼叫
 - 開新模組或加表時，表歸哪個模組已經定好，不必由各 change 的 `sd` 臨場決定
 
@@ -643,7 +643,7 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 ### 什麼情況要重新討論
 
 - 審查反覆發現 `task` 套件裡 03 的檔案直接使用 04 的 repository，或反過來
-- 實際加進 `backend/pyproject.toml` 的跨模組 `ignore_imports` 超過 7 條：[backend-modules.mdx](../../diagrams/architecture/backend-modules.mdx#預期的跨模組呼叫) 的 5 條確定項，加上看設計（`account` → `task`）與以後才需要（`dashboard` → `account`）的兩處；07-04 通知或 `ai_runs` 落地時新增的呼叫不算在內
+- 實際加進 `backend/pyproject.toml` 的跨模組 `ignore_imports` 超過 7 條：[backend-modules.mdx](../../diagrams/architecture/backend-modules.mdx#預期的跨模組呼叫) 的 6 條確定項，加上看設計（`account` → `task`）與以後才需要（`dashboard` → `account`）的兩處；07-04 通知或 `ai_runs` 落地時新增的呼叫不算在內
 - 03 與 04 的 issue 並行派工時反覆在 `app/modules/task/` 發生衝突
 
 ## D15 共用基礎建設的 Celery task 落在它自己的頂層套件
@@ -709,10 +709,6 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 | D13 | 維護者 2026-11-27 的裁定 2，記在 [#749](https://github.com/label-suite/label-suite/issues/749) 本文（只記做法與判準，沒有列出其他選項；選項 A 的代價取自本節「後果」）；`audit_events` 的性質見 [ADR-008 的 D6](008-deployment-and-operations.mdx#d6-使用者行為記在單一只新增的-audit_events-表)；model 的載入方式出自 `backend/alembic/env.py`；重新討論條件由裁定的判準反推，來源沒有記錄 |
 | D14 | 維護者 2026-11-27 選定方案 C 並把 06-01 放 `account`，記在 [#750 的檢查點](https://github.com/label-suite/label-suite/issues/750#issuecomment-7208259366)（只記選擇，沒有記理由）；四個選項與它們的好處、代價取自 #750 的方案比較（第二則檢查點所述、給維護者看過的 artifact），比較中的數字出自[資料表字典](../../diagrams/architecture/data-table-dictionary.mdx)的分組與關聯限制、各規格頁的資料欄位與 `backend/pyproject.toml` 的 independence 契約；九組各一個模組的 28–32 條是粗估，沒有逐項列；02-01 用獨立 `dashboard` 模組是維護者另一次的選擇，記在 [#750 的檢查點](https://github.com/label-suite/label-suite/issues/750#issuecomment-7208521478)（只記選擇，沒有記理由），三種取法取自方案比較 §八 第 7 題；重新討論的第 2 條的 7 取自方案比較 C 的範圍 5–8 扣掉 06-01 的 1 條；其餘兩條由「變困難」反推，來源沒有記錄 |
 | D15 | email-celery-worker 的 design D1（task 放 `app/modules/mail/` 與 `app/core/` 兩個替代方案的代價）與 clarification Q8（決議）；選項 C 的好處取自 design D1，選項 A、B 沒有記錄好處；重新討論條件由決定反推，來源沒有記錄 |
-
-## 待決
-
-目前沒有待決。
 
 ## 決策紀錄
 

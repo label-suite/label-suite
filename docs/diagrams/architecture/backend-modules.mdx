@@ -1613,7 +1613,7 @@ Seeder 管理員只能由 `app/scripts/create_seeder.py` 建立；使用者管�
 
 三個端點掛在 `/api/v1` 下、tag 為 `admin`：每個端點都同時掛 `require_permission(admin.role_settings.view)` 與 `require_permission(admin.role_settings.manage)`，任一格不通過就 `403`；兩格對系統管理員固定開、對平台成員固定關，所以平台成員在授權第 3 步就被擋下（`403`），連矩陣資料都讀不到，而這兩格任一在資料庫被改壞時，三個端點也都在 `check_stored` 之前一致回 `403`。授權通過之後版本列才消失時，`RoleSettingsService` 記一行 WARNING 並回 `403`，不回衝突。授權在 body 驗證之前跑完，沒有權限的請求不會收到逐欄位錯誤。初始矩陣由 migration 寫入，值與 `app/core/permissions.py` 的 `applicable_cells()` 逐格相同；授權不快取矩陣，每個決定都讀一次，儲存一 commit，下一個決定就用新值（[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入)）。
 
-讀整份矩陣與儲存都先判斷**已儲存的矩陣是否可信**：有白名單外的鍵、固定格的值不對，或結構不完整（啟用中的鍵缺適用列、錯層的列、認不得的角色、角色層級與角色對不上）就整份拒絕，回 `409 ADMIN_ROLE_MATRIX_STORED_INVALID` 並記一行 WARNING（只記各種問題的筆數），不回任何一格、不寫任何東西、不還原預設值。儲存再依序判斷：送上的內容（五個拒絕條件屬應用規則錯誤，回 `400 ADMIN_ROLE_MATRIX_INVALID`，`errors` 依矩陣顯示順序逐格列出）、版本（鎖版本列時版本不符或版本列不在，回 `409 ADMIN_ROLE_MATRIX_CONFLICT`）、有沒有變更（與已儲存的列逐格比，沒有差異就 rollback、版本不加、不寫稽核，回 `changed` 為假）；有變更才在同一筆交易改有差異的格、版本加一、寫一筆 `role_permission.updated` 稽核並 commit。
+讀整份矩陣與儲存都先判斷**已儲存的矩陣是否可信**：有白名單外的鍵、固定格的值不對，或結構不完整（啟用中的鍵缺適用列、錯層的列、認不得的角色、角色層級與角色對不上）就整份拒絕，回 `409 ADMIN_ROLE_MATRIX_STORED_INVALID` 並記一行 WARNING（只記各種問題的筆數），不回任何一格、不寫任何東西、不還原預設值。儲存再依序判斷：送上的內容（五個拒絕條件屬應用規則錯誤，回 `400 ADMIN_ROLE_MATRIX_INVALID`，`errors` 依矩陣顯示順序逐格列出）、版本（鎖版本列時版本不符回 `409 ADMIN_ROLE_MATRIX_CONFLICT`，版本列在授權之後才消失則記 WARNING 回 `403 PERMISSION_DENIED`）、有沒有變更（與已儲存的列逐格比，沒有差異就 rollback、版本不加、不寫稽核，回 `changed` 為假）；有變更才在同一筆交易改有差異的格、版本加一、寫一筆 `role_permission.updated` 稽核並 commit。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
@@ -1634,6 +1634,8 @@ Seeder 管理員只能由 `app/scripts/create_seeder.py` 建立；使用者管�
 `operation_log.py` 是本模組唯一 import 其他業務模組的地方：只寫 `import app.modules.account.service as account_service`，independence 契約對它加一條附理由與來源的 `ignore_imports`。
 
 ### 分層與類別
+
+`admin` 的 Router 只呼叫 `RoleSettingsService` 與 `RoleMatrixLogService`，兩者再經各自的 repository 讀寫資料庫，儲存另外寫一筆稽核。
 
 ```mermaid
 classDiagram
@@ -1725,6 +1727,8 @@ classDiagram
 
 #### 授權第 3 步讀矩陣
 
+授權第 3 步由 `core` 的 `Authorizer` 經 `PermissionMatrixProvider` 向 `admin` 讀矩陣，只看這次要用的格。
+
 ```mermaid
 sequenceDiagram
   participant Z as Authorizer（core）
@@ -1747,6 +1751,8 @@ sequenceDiagram
 `Authorizer` 只看這次要用的格：認不得的鍵的列被忽略，壞掉的某一列只影響用到它的操作。所以 `admin.role_settings.*` 的系統管理員格被改壞、或版本列不在時，角色設定三個端點在這裡就回 `403`，看不到下兩張圖的「已儲存的矩陣不可信」；這是已知限制，只留上面的 WARNING，修復走資料庫維運。整份矩陣是否可信由角色設定的讀取與儲存判斷，見下兩張圖。
 
 #### 讀整份矩陣
+
+讀整份矩陣先判斷已儲存的矩陣是否可信，可信才回版本與所有格，不可信回 `409 ADMIN_ROLE_MATRIX_STORED_INVALID`。
 
 ```mermaid
 sequenceDiagram
@@ -1782,6 +1788,8 @@ sequenceDiagram
 ```
 
 #### 帶版本儲存角色權限矩陣
+
+儲存依序判斷送上的內容、鎖版本列、已儲存的矩陣是否可信與有無差異：版本不符回 `409 ADMIN_ROLE_MATRIX_CONFLICT`，版本列在授權之後才消失回 `403 PERMISSION_DENIED`，有差異才改格、加版本並寫稽核。
 
 ```mermaid
 sequenceDiagram
@@ -1834,6 +1842,8 @@ sequenceDiagram
 ```
 
 #### 讀操作紀錄
+
+操作紀錄由新到舊分頁讀 `audit_events`，這一頁的操作者姓名一次向 `account` 的 `actor_names` 取。
 
 ```mermaid
 sequenceDiagram
