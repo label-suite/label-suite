@@ -267,7 +267,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 | 受影響（依 `evidence` 規則） | 75／160 | b1 9、b2 39、b3 27、b4 0 |
 | 受影響（規格） | 62／160 | b1 34、b2 13、b3 15、b4 0。**所有 `spec` 錨點仍然解得到**（178 個，以 `scripts/check-specs.mjs` 的 `slug()` 逐一核對） |
 
-**畫面沒有變，有逐頁的證據。** 以 `node scripts/compare-prototype-styles.mjs --base 503bafa --limit 0` 把上一版與本版的 17 個載入 `tokens.css` 的頁面在淺色、深色各開一次比對：16 個產品頁面每個元素與它的 `::before`、`::after` 的計算樣式都相同。token 宣告的差異另列一次：每個主題少了被刪的 9 個別名、多了 `--text-meta`，共 20 筆，不算頁面差異。唯一有頁面差異的是 `components-showcase`：它的 token 圖庫跟著少列 9 個別名、多列 `--text-meta`，所以列與色塊錯位（淺色 505 筆、深色 507 筆），這正是圖庫該有的變化。
+**畫面沒有變，有逐頁的證據。** 以 `node scripts/compare-prototype-styles.mjs --base 503bafa --limit 0` 把上一版與本版的 17 個載入 `tokens.css` 的頁面在淺色、深色各開一次比對：16 個產品頁面每個元素與它的 `::before`、`::after` 的計算樣式都相同。token 宣告的差異另列一次：每個主題少了被刪的 9 個別名、多了 `--text-meta`，共 20 筆，不算頁面差異。唯一有頁面差異的是 `components-showcase`：它的 token 圖庫跟著少列 9 個別名、多列 `--text-meta`，所以列與色塊錯位（淺色 510 筆、深色 512 筆），這正是圖庫該有的變化。
 
 規格這一側的改動依性質分：
 

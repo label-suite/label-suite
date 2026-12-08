@@ -243,21 +243,34 @@ test("createCleanup runs every step once, newest first, even when one throws", a
 // compared, or a token used only there changes a screen with 0 page diffs.
 const PROTOTYPE = resolve(fileURLToPath(new URL("../../design/prototype", import.meta.url)));
 
-// Shorthands and logical properties, mapped to the longhands the script reads.
-// Only the parts a token can set are listed (no border or outline style tokens).
+// Shorthands and logical properties, mapped to every longhand they set per
+// the CSS specs, not only the parts a token is expected to reach: a guessed
+// subset is how transition-delay and accent-color went uncompared. Longhands a
+// shorthand only resets to their initial value (border-image under border,
+// font-variant-* other than caps under font) are left out, since no value in
+// the declaration can reach them.
 const SIDES = ["top", "right", "bottom", "left"];
+const CORNERS = ["top-left", "top-right", "bottom-right", "bottom-left"];
+const BORDER_SIDE = (s) => [`border-${s}-width`, `border-${s}-style`, `border-${s}-color`];
 const LONGHANDS = {
-  background: ["background-color", "background-image"],
-  border: SIDES.flatMap((s) => [`border-${s}-color`, `border-${s}-width`]),
-  ...Object.fromEntries(
-    SIDES.map((s) => [`border-${s}`, [`border-${s}-color`, `border-${s}-width`]]),
-  ),
+  background: [
+    "background-color",
+    "background-image",
+    "background-position-x",
+    "background-position-y",
+    "background-size",
+    "background-repeat",
+    "background-attachment",
+    "background-origin",
+    "background-clip",
+  ],
+  border: SIDES.flatMap(BORDER_SIDE),
+  ...Object.fromEntries(SIDES.map((s) => [`border-${s}`, BORDER_SIDE(s)])),
   "border-color": SIDES.map((s) => `border-${s}-color`),
   "border-width": SIDES.map((s) => `border-${s}-width`),
-  "border-radius": ["top-left", "top-right", "bottom-right", "bottom-left"].map(
-    (c) => `border-${c}-radius`,
-  ),
-  outline: ["outline-color", "outline-width"],
+  "border-style": SIDES.map((s) => `border-${s}-style`),
+  "border-radius": CORNERS.map((c) => `border-${c}-radius`),
+  outline: ["outline-color", "outline-style", "outline-width"],
   inset: SIDES,
   margin: SIDES.map((s) => `margin-${s}`),
   "margin-block": ["margin-top", "margin-bottom"],
@@ -266,10 +279,38 @@ const LONGHANDS = {
   "padding-block": ["padding-top", "padding-bottom"],
   "padding-inline": ["padding-left", "padding-right"],
   gap: ["row-gap", "column-gap"],
-  font: ["font-family", "font-size", "font-weight", "font-style", "line-height"],
-  transition: ["transition-duration", "transition-timing-function"],
-  animation: ["animation-duration", "animation-timing-function"],
-  "text-decoration": ["text-decoration-color"],
+  font: [
+    "font-style",
+    "font-variant-caps",
+    "font-weight",
+    "font-stretch",
+    "font-size",
+    "line-height",
+    "font-family",
+  ],
+  transition: [
+    "transition-property",
+    "transition-duration",
+    "transition-timing-function",
+    "transition-delay",
+    "transition-behavior",
+  ],
+  animation: [
+    "animation-name",
+    "animation-duration",
+    "animation-timing-function",
+    "animation-delay",
+    "animation-iteration-count",
+    "animation-direction",
+    "animation-fill-mode",
+    "animation-play-state",
+  ],
+  "text-decoration": [
+    "text-decoration-line",
+    "text-decoration-style",
+    "text-decoration-color",
+    "text-decoration-thickness",
+  ],
 };
 
 // Custom properties that take a token are not element styles: their value is
@@ -314,6 +355,11 @@ test("the scan finds token declarations in .css files, <style> blocks and style 
   assert.ok(Object.keys(found).length > 20);
   assert.ok(Object.values(found).some((f) => f.endsWith(".css")));
   assert.ok(Object.values(found).some((f) => f.endsWith(".html")));
+});
+
+test("every longhand of a mapped shorthand is compared, whether or not a token uses it today", () => {
+  const missing = [...new Set(Object.values(LONGHANDS).flat())].filter((p) => !PROPS.includes(p));
+  assert.deepEqual(missing, []);
 });
 
 test("every property a prototype declaration feeds a token into is compared", () => {

@@ -123,6 +123,22 @@ test("a token used only in accent-color makes the page differ", async (t) => {
   }
 });
 
+test("a token used only in transition-delay makes the page differ", async (t) => {
+  const results = await run(
+    t,
+    { "--delay": "150ms" },
+    { "--delay": "300ms" },
+    ".tab { transition: opacity 0s var(--delay); }",
+  );
+  if (!results) return;
+  for (const r of results) {
+    assert.deepEqual(
+      r.diffs.map((d) => d.replace(/^.*?\] /, "")),
+      ["#6 div.tab transition-delay: 0.15s -> 0.3s"],
+    );
+  }
+});
+
 const worktrees = () =>
   execFileSync("git", ["-C", REPO, "worktree", "list", "--porcelain"], { encoding: "utf8" })
     .split("\n")

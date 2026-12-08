@@ -50,40 +50,56 @@ export const THEMES = ["light", "dark"];
 // Ports other local tools listen on (prototype, Vite, API, PostgreSQL, Redis).
 export const RESERVED_PORTS = new Set([4331, 5173, 8000, 5432, 6379]);
 
-// Computed properties compared on every element and pseudo-element. They cover
-// what a token can reach: colour, type, spacing, size, inset, radius, shadow,
-// motion and stacking.
+// Computed properties compared on every element and pseudo-element: every
+// longhand of each shorthand the prototype feeds a token into, per the CSS
+// specs (the scan test in compare-prototype-styles.test.mjs keeps this whole),
+// plus the size, inset and stacking properties tokens reach directly.
 export const PROPS = [
   "color",
+  "accent-color",
+  "caret-color",
+  "opacity",
+  // background
   "background-color",
   "background-image",
-  "border-top-color",
-  "border-right-color",
-  "border-bottom-color",
-  "border-left-color",
-  "border-top-width",
-  "border-right-width",
-  "border-bottom-width",
-  "border-left-width",
+  "background-position-x",
+  "background-position-y",
+  "background-size",
+  "background-repeat",
+  "background-attachment",
+  "background-origin",
+  "background-clip",
+  // border and outline
+  ...["top", "right", "bottom", "left"].flatMap((s) => [
+    `border-${s}-width`,
+    `border-${s}-style`,
+    `border-${s}-color`,
+  ]),
   "border-top-left-radius",
   "border-top-right-radius",
   "border-bottom-right-radius",
   "border-bottom-left-radius",
   "outline-color",
+  "outline-style",
   "outline-width",
+  "outline-offset",
   "box-shadow",
+  // text
+  "text-decoration-line",
+  "text-decoration-style",
   "text-decoration-color",
+  "text-decoration-thickness",
   "fill",
   "stroke",
-  "caret-color",
-  "accent-color",
-  "opacity",
   "font-family",
   "font-size",
   "font-weight",
   "font-style",
+  "font-stretch",
+  "font-variant-caps",
   "line-height",
   "letter-spacing",
+  // box, size and position
   "padding-top",
   "padding-right",
   "padding-bottom",
@@ -106,10 +122,20 @@ export const PROPS = [
   "bottom",
   "left",
   "z-index",
+  // motion
+  "transition-property",
   "transition-duration",
   "transition-timing-function",
+  "transition-delay",
+  "transition-behavior",
+  "animation-name",
   "animation-duration",
   "animation-timing-function",
+  "animation-delay",
+  "animation-iteration-count",
+  "animation-direction",
+  "animation-fill-mode",
+  "animation-play-state",
 ];
 
 // Read on elements through the typed computed value, not getComputedStyle:
