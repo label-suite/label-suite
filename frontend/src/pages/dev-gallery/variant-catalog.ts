@@ -42,8 +42,12 @@ export const dialogSampleValues = ["basic"] as const;
 export const popoverSampleValues = ["basic"] as const;
 /** The Empty samples: the panel-sized empty state and the compact one-line notice. */
 export const emptySampleValues = ["panel", "compact"] as const;
-/** The Content Tabs sample: one row of two tabs, the first current (user-management D11). */
-export const contentTabsSampleValues = ["links"] as const;
+/**
+ * The Content Tabs samples: a row of two link tabs, the first current
+ * (user-management D11), and a group of two button tabs that switch in place
+ * (role-settings design D13).
+ */
+export const contentTabsSampleValues = ["links", "buttons"] as const;
 /** The List Toolbar sample: a search box, one select and an action. */
 export const listToolbarSampleValues = ["filters"] as const;
 /** The Data Table sample: a two-row table in its scroll region. */
@@ -175,7 +179,7 @@ export const variantCatalog = {
     side: { right: {}, bottom: {} } satisfies Record<SheetSide, Demo>,
   },
   contentTabs: {
-    sample: { links: {} } satisfies Record<ContentTabsSample, Demo>,
+    sample: { links: {}, buttons: {} } satisfies Record<ContentTabsSample, Demo>,
   },
   listToolbar: {
     sample: { filters: {} } satisfies Record<ListToolbarSample, Demo>,

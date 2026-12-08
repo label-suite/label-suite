@@ -29,6 +29,8 @@ export interface RenderedRoleSettings extends RenderResult {
   location: () => string;
   /** Every notice the view asked for, in order. */
   notices: AdminNotice[];
+  /** Switches the layout, as the window crossing 768px does; wrap it in `act`. */
+  setLayout: (layout: RoleSettingsViewProps["layout"]) => void;
 }
 
 /** Options of {@link renderRoleSettings}. */
@@ -51,6 +53,7 @@ export function renderRoleSettings(options: RenderRoleSettingsOptions = {}): Ren
   const client = createQueryClient();
   const notices: AdminNotice[] = [];
   let location = "";
+  let setLayout: (layout: RoleSettingsViewProps["layout"]) => void = () => undefined;
 
   function LocationProbe() {
     location = useLocation().pathname;
@@ -59,6 +62,8 @@ export function renderRoleSettings(options: RenderRoleSettingsOptions = {}): Ren
 
   function Host() {
     const [shown, setShown] = useState<(AdminNotice & { key: number }) | null>(null);
+    const [layout, changeLayout] = useState(options.layout ?? "table");
+    setLayout = changeLayout;
     const notify: Notify = (notice) => {
       notices.push(notice);
       setShown((previous) => ({ ...notice, key: (previous?.key ?? 0) + 1 }));
@@ -75,7 +80,7 @@ export function renderRoleSettings(options: RenderRoleSettingsOptions = {}): Ren
           notify={notify}
           recheck={recheck}
           sheetSide={options.sheetSide ?? "right"}
-          layout={options.layout ?? "table"}
+          layout={layout}
         />
         {shown === null ? null : (
           <Toast
@@ -105,5 +110,13 @@ export function renderRoleSettings(options: RenderRoleSettingsOptions = {}): Ren
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  return { ...result, client, location: () => location, notices };
+  return {
+    ...result,
+    client,
+    location: () => location,
+    notices,
+    setLayout: (layout) => {
+      setLayout(layout);
+    },
+  };
 }

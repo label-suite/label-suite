@@ -401,7 +401,9 @@ describe("the drawer and the rest of the page", () => {
     server.use(http.get(ROLE_MATRIX_CHANGES_URL, () => roleMatrixError("PERMISSION_DENIED")));
     const view = renderRoleSettings();
 
-    await openDrawer(user);
+    await screen.findByRole("table", { name: "角色權限矩陣" });
+    // The refusal can close the drawer before a test would see it open.
+    await user.click(screen.getByRole("button", { name: "操作紀錄" }));
 
     expect(
       await screen.findByRole("heading", { level: 2, name: "無法開啟角色權限設定" }),

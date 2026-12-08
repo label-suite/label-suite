@@ -4,12 +4,13 @@
  * tablist semantics the prototype page adds by hand and a focus outline the
  * prototype lacks (G-05, G-22).
  */
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { MemoryRouter, Link } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
-import { ContentTab, ContentTabs } from "./content-tabs";
+import { ContentTab, ContentTabButton, ContentTabs } from "./content-tabs";
 
 function Sample() {
   return (
@@ -63,5 +64,96 @@ describe("ContentTabs", () => {
     render(<Sample />);
 
     expect(screen.getByRole("tablist")).toHaveClass("overflow-x-auto", "flex-nowrap");
+  });
+});
+
+/** A button-type row that switches in place, as the role matrix's layer choice does. */
+function ButtonSample() {
+  const [current, setCurrent] = useState("system");
+  return (
+    <ContentTabs kind="buttons" aria-label="角色類型">
+      {[
+        ["system", "系統角色"],
+        ["task", "任務角色"],
+      ].map(([value = "", label]) => (
+        <ContentTabButton
+          key={value}
+          active={value === current}
+          onClick={() => {
+            setCurrent(value);
+          }}
+        >
+          {label}
+        </ContentTabButton>
+      ))}
+    </ContentTabs>
+  );
+}
+
+describe("ContentTabs, button type (role-settings design D13)", () => {
+  it("is a named group of buttons whose current one is pressed, not a tablist", () => {
+    render(<ButtonSample />);
+
+    const group = screen.getByRole("group", { name: "角色類型" });
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(within(group).queryAllByRole("tab")).toHaveLength(0);
+    expect(within(group).getByRole("button", { name: "系統角色" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(within(group).getByRole("button", { name: "任務角色" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(within(group).getByRole("button", { name: "系統角色" })).toHaveAttribute(
+      "type",
+      "button",
+    );
+  });
+
+  it("moves aria-pressed to the button pressed with the pointer", async () => {
+    const user = userEvent.setup();
+    render(<ButtonSample />);
+
+    await user.click(screen.getByRole("button", { name: "任務角色" }));
+
+    expect(screen.getByRole("button", { name: "任務角色" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "系統角色" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("is reached with Tab and pressed with Enter and Space", async () => {
+    const user = userEvent.setup();
+    render(<ButtonSample />);
+
+    await user.tab();
+    await user.tab();
+    const task = screen.getByRole("button", { name: "任務角色" });
+    expect(task).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(task).toHaveAttribute("aria-pressed", "true");
+    await user.tab({ shift: true });
+    await user.keyboard(" ");
+    expect(screen.getByRole("button", { name: "系統角色" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("looks like the link tabs: the same underline and focus outline, keyed on aria-pressed", () => {
+    render(<ButtonSample />);
+
+    const current = screen.getByRole("button", { name: "系統角色" });
+    expect(current).toHaveClass(
+      "focus-visible:ring-[3px]",
+      "aria-pressed:text-primary",
+      "border-b-2",
+    );
+    expect(current).toHaveAttribute("data-state", "active");
   });
 });

@@ -133,10 +133,10 @@
     "body": "Scrolling content. Focus stays inside; Esc or a click on the mask closes it."
   },
   "contentTabs": {
-    "meta": "Links that switch pages; the current tab has aria-selected",
     "label": "Sample tabs",
     "first": "First tab",
-    "second": "Second tab"
+    "second": "Second tab",
+    "buttonLabel": "Sample button tabs"
   },
   "listToolbar": {
     "meta": "Stacked on a phone; one row from 768px with actions on the right",

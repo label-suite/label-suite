@@ -247,6 +247,37 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     expect(label.compareDocumentPosition(value) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("Content Tabs 區塊展示連結型與按鈕型: a link row with a selected tab, and a button group that presses in place", async () => {
+    const user = userEvent.setup();
+    renderGallery();
+    const section = screen.getByRole("region", { name: "Content Tabs" });
+    expect(contentTabsSampleValues).toEqual(["links", "buttons"]);
+    expect(section.querySelectorAll("[data-gallery-item]")).toHaveLength(2);
+
+    const links = within(section).getByRole("tablist");
+    expect(
+      within(links)
+        .getAllByRole("tab")
+        .every((tab) => tab.tagName === "A"),
+    ).toBe(true);
+    expect(within(links).getByRole("tab", { name: "第一個分頁" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    const group = within(section).getByRole("group");
+    const [first, second] = within(group).getAllByRole("button");
+    if (first === undefined || second === undefined) throw new Error("two buttons expected");
+    expect(first).toHaveAttribute("aria-pressed", "true");
+    expect(second).toHaveAttribute("aria-pressed", "false");
+    const address = window.location.href;
+
+    await user.click(second);
+
+    expect(second).toHaveAttribute("aria-pressed", "true");
+    expect(first).toHaveAttribute("aria-pressed", "false");
+    expect(window.location.href).toBe(address);
+  });
+
   it("derives each section's count from the declared values", () => {
     renderGallery();
 
@@ -259,6 +290,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
       Separator: "horizontal · vertical",
       Toast: "variant × 4",
       無權限與找不到: "樣本 × 3",
+      "Content Tabs": `樣本 × ${String(contentTabsSampleValues.length)}`,
     };
     for (const [section, count] of Object.entries(counts)) {
       expect(within(screen.getByRole("region", { name: section })).getByText(count)).toBeVisible();

@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { BlockedScreen } from "@/components/blocked-screen";
+import type { RoleMatrixData } from "@/api/generated/label-suite.schemas";
 import type { SheetSide } from "@/components/ui/sheet";
 import { DASHBOARD_HREF } from "@/lib/route-paths";
 
@@ -9,7 +10,8 @@ import type { Notify } from "../notice";
 import { DiscardChangesDialog } from "./discard-changes-dialog";
 import { MatrixSkeleton } from "./matrix-skeleton";
 import { MatrixToolbar } from "./matrix-toolbar";
-import { PermissionMatrixTable } from "./permission-matrix-table";
+import { MobileRoleMatrix, type MobileSelection } from "./mobile-role-matrix";
+import { PermissionMatrixTable, type PermissionMatrixTableProps } from "./permission-matrix-table";
 import { RoleAuditLogSheet } from "./role-audit-log-sheet";
 import { RoleSettingsBanners } from "./role-settings-banners";
 import { useMatrixDraft, type MatrixDraft } from "./use-matrix-draft";
@@ -41,7 +43,8 @@ export interface RoleSettingsViewProps {
  * page passes in what belongs to other features: the toast, the session
  * recheck and the viewport.
  */
-export function RoleSettingsView({ header, notify, recheck, sheetSide }: RoleSettingsViewProps) {
+export function RoleSettingsView(props: RoleSettingsViewProps) {
+  const { header, notify, recheck, sheetSide, layout } = props;
   const matrix = useRoleMatrix({ notify, recheck });
   const { state } = matrix;
   const saved = state.status === "ready" ? state.matrix : null;
@@ -81,6 +84,7 @@ export function RoleSettingsView({ header, notify, recheck, sheetSide }: RoleSet
           draft={draft}
           saver={saver}
           sheetSide={sheetSide}
+          layout={layout}
           onAccessLost={matrix.reportAccessLost}
         />
       )}
@@ -113,12 +117,15 @@ interface MatrixSectionProps {
   saver: MatrixSave;
   /** Which edge the change history comes from. */
   sheetSide: SheetSide;
+  /** The table from 768px, the phone segments below. */
+  layout: RoleSettingsViewProps["layout"];
   /** Reports a refusal for lack of access. */
   onAccessLost: () => void;
 }
 
 /** The title, the actions, the matrix in its current state, and the cancel confirmation. */
-function MatrixSection({ state, draft, saver, sheetSide, onAccessLost }: MatrixSectionProps) {
+function MatrixSection(props: MatrixSectionProps) {
+  const { state, draft, saver, sheetSide, layout, onAccessLost } = props;
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const historyRef = useRef<HTMLButtonElement>(null);
@@ -149,9 +156,10 @@ function MatrixSection({ state, draft, saver, sheetSide, onAccessLost }: MatrixS
           setHistoryOpen(true);
         }}
       />
-      {state.status === "loading" ? <MatrixSkeleton /> : null}
+      {state.status === "loading" ? <MatrixSkeleton layout={layout} /> : null}
       {matrix !== null && draft.values !== null ? (
-        <PermissionMatrixTable
+        <MatrixBody
+          layout={layout}
           matrix={matrix}
           values={draft.values}
           editable={editing && !saver.saving}
@@ -186,4 +194,24 @@ function MatrixSection({ state, draft, saver, sheetSide, onAccessLost }: MatrixS
       ) : null}
     </section>
   );
+}
+
+/** Props of {@link MatrixBody}. */
+interface MatrixBodyProps extends Omit<PermissionMatrixTableProps, "matrix"> {
+  /** The saved matrix. */
+  matrix: RoleMatrixData;
+  /** The table from 768px, the phone segments below. */
+  layout: RoleSettingsViewProps["layout"];
+}
+
+/**
+ * The loaded matrix as the table or as the phone segments, both over the same
+ * draft (design D10). The phone's layer and role stay while the page is open,
+ * starting on 系統角色 › 平台成員, and never go into the URL.
+ */
+function MatrixBody({ layout, ...props }: MatrixBodyProps) {
+  const [selection, setSelection] = useState<MobileSelection>({ layer: "system", role: "user" });
+
+  if (layout === "table") return <PermissionMatrixTable {...props} />;
+  return <MobileRoleMatrix {...props} selection={selection} onSelect={setSelection} />;
 }
