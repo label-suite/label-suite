@@ -1,14 +1,14 @@
 # 覆蓋核對
 
-交付包版本：commit `0fe9ed8826120af620a11d3be3758e15ba3303b7`，prototype tree `5fbd8e6b3844bdd2898306811173956fa159ad3f`。
+交付包版本：commit `580c1ea5c844cb7479c92294bc74b1bf0e05f92e`，prototype tree `013eed4de23f49a1caa7317ce8bbcdfcfd6e54d7`。
 產生依據：[`design-handoff` skill](../../../.claude/skills/design-handoff/SKILL.md) 的步驟 4。工作源頭是 [Issue #248](https://github.com/label-suite/label-suite/issues/248)。
 
-**本次是第十六版**（第十五次重跑）。差異見 §九。
+**本次是第十七版**（第十六次重跑）。差異見 §九。
 
 | 項目 | 數 |
 | :--- | ---: |
 | 條目 | 19（18 個畫面 ＋ 1 個共用外殼） |
-| 視圖 | 160 |
+| 視圖 | 165 |
 | 批次 | 5（`b0` 本 skill 做完，`b1`–`b4` 交給 `design-system-setup`） |
 | 無法重現的視圖 | 3 |
 | 沒有規格可連的視圖 | 2 |
@@ -32,11 +32,11 @@
 
 ## 二、`navigation.mdx` 的 `Inline` 列 vs 展開出來的視圖
 
-`navigation.mdx` 共 **25 列 `Inline`**，分佈在 16 個頁面（`index.html` 與 `components-showcase.html` 沒有）。**每一列都對得到至少一個視圖**——視圖就是從那些列加上掃出來的 URL 參數展開的。
+`navigation.mdx` 共 **27 列 `Inline`**，分佈在 16 個頁面（`index.html` 與 `components-showcase.html` 沒有）。**每一列都對得到至少一個視圖**——視圖就是從那些列加上掃出來的 URL 參數展開的。
 
 這是一個**刻意寬鬆**的斷言：「至少一個」不等於逐項涵蓋。逐列看，`task-detail` 的「設定、抽樣、guideline、run control、成員操作、匯出」整列對到六個分頁、五個設定區段（`#param-section-*`，第二次重跑才補上）與 `state-panel-load-failed`，但「run control、成員操作、匯出」三項仍然沒有各自的視圖——一個 12,501 行、6 個 panel、含日期區間選擇器與分類刪除彈窗的畫面只收 17 個視圖，`modal-`／`toast-` 一個都沒有。`design-system-setup` 在 `b2` 會吃到這個缺口。
 
-視圖數比 `Inline` 列多很多（160 vs 25），因為 `Inline` 把「搜尋／篩選／排序／分頁」這類寫成一列，而 URL 參數掃描把它們拆成可個別重現的狀態。
+視圖數比 `Inline` 列多很多（165 vs 27），因為 `Inline` 把「搜尋／篩選／排序／分頁」這類寫成一列，而 URL 參數掃描把它們拆成可個別重現的狀態。
 
 ### 另一道對照：網址參數契約 vs 掃出來的全集
 
@@ -52,6 +52,8 @@
 兩個都是 `sim_` 模擬旗標，規格 01-01 §用 Google 帳號登入 也點名了 `?sim_google_no_account=1`，但契約沒有跟上。維護者 2026-11-30 裁定在同一張 PR 補進 `navigation.mdx`（1.3.2：§模擬旗標 `sim_*` 表與 §各頁專屬 的三列帳號頁），交付包因此釘在補完的那個 commit，**兩個方向各 0 筆**。四個視圖已收為 `#sim-no-mail`（login、register、profile）與 `account/login#sim-google-no-account`。
 
 同一期間新增的 `entry`（只認 `nav`）與 `annotation-list` 的 `view`（只認 `empty`）**契約已經有**（#610 同一張單補進 `navigation.mdx`），收為 `annotation/annotation-list#param-entry-nav`、`#param-view-empty`；`navigation.mdx` 新增的那一列 `Inline`（可挑的任務卡或「進入」）對到前者。
+
+第十六次重跑時，`design/prototype/` 裡所有 `.get(...)` 的讀取（字面量與變數兩種）與上一版逐字相同（改動的檔只有 `role-settings.html` 與四個頁的英文字串，沒有一行碰到 `.get`），`navigation.mdx` 只多 `/admin/role-settings` 的兩列 `Inline` 與 §頁內原型開關 的五個值，不是網址參數，兩個方向仍各 0 筆。
 
 第十五次重跑時，`design/prototype/` 裡所有 `.get(...)` 的讀取（字面量與變數兩種）與上一版逐字相同，`navigation.mdx` 也沒變，兩個方向仍各 0 筆。
 
@@ -236,7 +238,58 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 ## 九、重跑紀錄
 
-### 第十五次（本版）
+### 第十六次（本版）
+
+上一版釘在 `0fe9ed8`（2026-12-08，#978）。之後 `design/prototype/` 有 1 張單、5 個檔：[#980](https://github.com/label-suite/label-suite/issues/980)（PR #984）改了 `admin/role-settings.html`（+721／−144 行），並把英文的系統管理員標示由 `Super Admin` 改成 `System Admin`，連帶改了四個頁的英文字串。`docs/specs/` 只有 `06-admin/02-role-settings.mdx` 變了（[#979](https://github.com/label-suite/label-suite/issues/979)，新增 Q15–Q22）；`navigation.mdx` 升到 1.3.3。本次由 [Issue #986](https://github.com/label-suite/label-suite/issues/986) 觸發：#978 的交付包釘在 #984 之前。
+
+| 欄位 | 第十六版 | 本版 | |
+| :--- | :--- | :--- | :--- |
+| `commit` | `0fe9ed882612` | `580c1ea5c844` | 必然變（合併 #985 的 commit） |
+| `prototypeTree` | `5fbd8e6b3844` | `013eed4de23f` | **變了** |
+| `specsTree` | `311e7d442549` | `4943fcfc6fec` | **變了** |
+| `navigationBlob` | `757ed6301986` | `ca864544c018` | **變了**（1.3.3：`/admin/role-settings` 的轉場表補兩列 `Inline`，§頁內原型開關補這一頁的五個 `showState()` 值；這一頁仍不讀網址參數） |
+
+變動的 prototype 檔：
+
+| 檔 | 改了什麼 | 單 |
+| :--- | :--- | :--- |
+| `admin/role-settings.html` | 767 以下的行動版矩陣（`#mobileMatrix`：先選系統角色或任務角色、再選一個角色）；頁面底部的原型狀態切換列（`proto-btn`，五個 `showState()` 值）；讀不到矩陣的橫幅 `#loadErrorBanner`；已儲存的設定有問題的橫幅 `#storedInvalidBanner` 改成帶標題、說明與「重試」；一般儲存失敗的錯誤通知與「儲存內容不合法」的格子外框與格下文字；沒有變更就按儲存直接回閱覽模式；鎖頭提示文字；英文系統管理員改 `System Admin`。這個檔的行號整個下移 | #980 |
+| `account/profile.html`、`admin/user-management.html`、`task-management/task-list.html`、`dashboard/dashboard.i18n.js` | 只改英文字串：`Super Admin` → `System Admin`（各 1–2 行，行數不變，沒有任何行號下移） | #980 |
+
+| 類 | 數 | 內容 |
+| :--- | ---: | :--- |
+| 新增 | 5 | `admin/role-settings#proto-load-error`、`#proto-save-error`、`#proto-save-invalid`（原型狀態切換列的三個狀態；`#state-stored-invalid` 同一個狀態也多了這個叫法，ID 不變）、`#state-mobile`、`#state-mobile-task-layer`（767 以下的行動版矩陣與它的任務角色層；行動版視圖用視窗寬度叫出，前例 `shared/app-shell#state-mobile`） |
+| 移除 | 0 | |
+| 改寫 | 3 | 只換行號與叫法：`admin/role-settings#modal-dirty` 引用 `#dirtyModal` 的行號由 858 改成 1035；`#state-stored-invalid` 引用 `#storedInvalidBanner` 的行號由 306 改成 435，並補上原型狀態切換列這個叫法。新行號逐一以內容比對過（`#dirtyModal` 與 `#storedInvalidBanner` 在新檔裡的位置）。ID 都不變 |
+| `loads` 欄 | 0 | `role-settings.html` 沒有新增或移除載入的檔 |
+| `params` 欄 | 0 | 這一頁仍不讀網址參數；`.get(...)` 兩步掃描與上一版逐字相同 |
+| `Super Admin` → `System Admin` 的四頁 | 0 | 改的是英文字串，沒有視圖的 `how`、`evidence` 引用到那幾行，`manifest.json` 裡這四頁的條目因此沒有任何變動；`dashboard/dashboard#param-scenario-super-admin-data` 等視圖用的是參數名 `super_admin_data`，沒有改 |
+| 受影響（畫面自己的檔變了） | 5 個畫面 | `admin/role-settings`（內容）、`account/profile`、`admin/user-management`、`task-management/task-list`、`dashboard/dashboard`（只有英文字串） |
+| 受影響（依 `evidence` 規則） | 54／165 | b1 22、b2 29、b3 3、b4 0。多數是因為 `navigation.mdx` 與上列四個檔是它們的 `evidence`；畫面真的變了的範圍是上一列 |
+| 受影響（規格） | 12／165 | 全在 b2：`06-admin/02-role-settings.mdx` 的 12 個視圖（7 個原有、5 個新增）。**所有 `spec` 錨點仍然解得到**（163 個，以 `scripts/check-specs.mjs` 的 `slug()` 逐一核對） |
+
+**逐頁比對。** 以 `node scripts/compare-prototype-styles.mjs --base 0fe9ed8 --limit 0`（17 頁 × 淺色與深色，連接埠由系統配發）對上一版釘選比對：**只有 `admin/role-settings` 有差異**（淺色、深色各 524 筆，共 1048 筆；元素數 814 → 987，`main-content` 的 `padding-bottom` 24px → 96px，後面的差異是新增的橫幅與切換列讓元素序號整列位移）；其餘 16 頁每個元素與它的 `::before`、`::after` 的計算樣式都相同；token 宣告差異 0。
+
+預期會有差異的四個英文字串頁（`user-management`、`task-list`、`profile`、`dashboard`）**比對結果是 0 差異，不是文字差異**：這支腳本只開預設語言（中文），而 `Super Admin` → `System Admin` 只出現在英文介面，所以比對看不到它。那四頁的英文字串變動由上面的 diff 證明（各 1–2 行、只換標示），**要看英文畫面需要手動切語言**。
+
+規格這一側的改動：
+
+| 性質 | 單 | 頁 |
+| :--- | :--- | :--- |
+| **與本次 prototype 改動同一件事** | #979（Q15–Q22：功能權限欄只顯示說明、767 以下先選角色層級再選角色、四種錯誤各有逐字文案、沒有變更就按儲存不顯示通知、鎖頭提示、英文一律 `System Admin`）↔ #980 | 06-02 |
+
+### 應重驗的批次（第十六次）
+
+| 批次 | 畫面自己的檔變了 | 新增視圖 | 受影響視圖（規格） | 判斷 |
+| :--- | :--- | ---: | ---: | :--- |
+| `b1-shared-account` | `account/profile`（只有英文字串） | 0 | 0／47 | **不必重驗畫面**：計算樣式相同；只有一個英文字串，元件規格若引用 `Super Admin` 這個字，改成 `System Admin` |
+| `b2-admin-dashboard-task` | `admin/role-settings`（內容）、`admin/user-management`、`task-management/task-list`、`dashboard/dashboard`（只有英文字串） | 5 | 12／59 | **應重驗 `admin/role-settings`**：多了行動版矩陣、原型狀態切換列、兩條錯誤橫幅與儲存失敗的畫面狀態，頁面與元件規格要重建；其餘三個頁只換英文字串，計算樣式相同，不必重驗畫面 |
+| `b3-annotation-review` | 無 | 0 | 0／27 | **不必重驗**（`evidence` 點到 3 個視圖只因為它們引用 `navigation.mdx`，那一份只動了 role-settings 的列） |
+| `b4-dataset-sweep` | 無 | 0 | 0／32 | **不必重驗** |
+
+**要重驗的只有 `b2` 的 `admin/role-settings`。** 其餘三批的畫面都不必重驗。`design-system-setup` 要跟上的文字：`design/system/pages/admin-role-settings.md` 與引用 `Super Admin` 的元件規格與 `design-gaps.md`（那些檔不在本次範圍，#984 已部分改過）。
+
+### 第十五次
 
 上一版釘在 `503bafa`（2026-11-30，#854）。之後 `design/prototype/` 有 7 個 commit、14 個檔，出自三張單：[#968](https://github.com/label-suite/label-suite/issues/968)（新增 `--text-meta`）、[#969](https://github.com/label-suite/label-suite/issues/969)（淘汰 token 別名）、[#967](https://github.com/label-suite/label-suite/issues/967)（token 正本搬到 `design/system/tokens/`）。三張都不改畫面。`docs/specs/` 有 36 個 commit、14 個檔；`navigation.mdx` 沒變。本次由 [Issue #978](https://github.com/label-suite/label-suite/issues/978) 觸發：#967 的裁定是 token 正本搬家後手動重跑。
 
