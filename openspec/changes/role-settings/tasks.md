@@ -48,7 +48,7 @@
 
 本組只依賴第 4 組，可與第 6–10 組同時進行。
 
-- [ ] 5.1 依 design D7，改 `docs/development/adr/003-backend-architecture.mdx`：§待決 第 1、2 列移除（表格沒有列時寫「目前沒有待決」），決策紀錄各加一列（第 1 列：`ignore_imports` 寫到呼叫端實際做 import 的 service 子模組，一處一條；第 2 列：跨模組回傳型別放被呼叫端 service 層的公開介面、由 `service/__init__.py` 匯出），依日期由新到舊；第 608 行附近「計算單位未決，見 §待決 第 1 列」改成現況。改 `docs/development/rules/backend-agent-rules.mdx` B12 的「例外」欄：放行寫成 `app.modules.<呼叫方>.service.<子模組> -> app.modules.<對方>.service`（呼叫方 service 是單檔時寫到 `service`），回傳型別放對方 service 的公開介面，`Modules do not import each other` 目前恰有一條放行；決策紀錄加一列。以 `rg -n "003-backend-architecture.mdx#" docs` 確認既有錨點仍指得到。跑 `pnpm check:specs`。[@technical-writer]
+- [x] 5.1 依 design D7，改 `docs/development/adr/003-backend-architecture.mdx`：§待決 第 1、2 列移除（表格沒有列時寫「目前沒有待決」），決策紀錄各加一列（第 1 列：`ignore_imports` 寫到呼叫端實際做 import 的 service 子模組，一處一條；第 2 列：跨模組回傳型別放被呼叫端 service 層的公開介面、由 `service/__init__.py` 匯出），依日期由新到舊；第 608 行附近「計算單位未決，見 §待決 第 1 列」改成現況。改 `docs/development/rules/backend-agent-rules.mdx` B12 的「例外」欄：放行寫成 `app.modules.<呼叫方>.service.<子模組> -> app.modules.<對方>.service`（呼叫方 service 是單檔時寫到 `service`），回傳型別放對方 service 的公開介面，`Modules do not import each other` 目前恰有一條放行；決策紀錄加一列。以 `rg -n "003-backend-architecture.mdx#" docs` 確認既有錨點仍指得到。跑 `pnpm check:specs`。[@technical-writer]
 
 ## 6. 前端：角色設定頁的路由、閱覽與讀取狀態
 
