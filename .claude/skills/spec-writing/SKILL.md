@@ -191,14 +191,14 @@ docs/specs/
 - [ ] §已確認決議 的題號由小到大排序，沒有亂序、新題都接在最後
 - [ ] 卡控用「條件 → 結果」寫死，沒有「應該要擋」
 - [ ] 邊界情況涵蓋空狀態、極值、跨期、並發、載入失敗；每條都寫出使用者看到的結果
-- [ ] 每條卡控、邊界情況、替代與例外流程都有對應的 Scenario；每個 Scenario 只有一個 When、Then 可驗證
-- [ ] 參數化寫法（同一列分「(1)…(2)…」）的每一種情況各自只有一個操作
+- [ ] 每條卡控、邊界情況、替代與例外流程都有對應的 Scenario；Then 可驗證
+- [ ] 每個 Scenario，以及參數化寫法（同一列分「(1)…(2)…」）的每一種情況，各自只有一個操作
 - [ ] 規格裡的每條規則都有 Scenario；角色之間的差異（例如只能看自己的、唯讀、可編輯）每個角色各有一個
 - [ ] 改寫 Given 後，原本的覆蓋沒有消失：改寫前的每一種前置情況，仍有 Scenario 驗到
 - [ ] Scenario 名稱與它的 Given、When、Then 一致
 - [ ] 同一張流程圖在 MDX 裡的兩份 prompt（`@ai-visualize` 標記裡的，以及 `<GeneratedFrame ... prompt={...}>` 屬性裡的）逐字相同，並和業務流程正文、已生成的流程元件一致；模組 Logic Flow 的標記若有同樣兩處 prompt，適用同一條
 - [ ] 邊界情況沒有和新規則矛盾：新增或改寫一條規則後，逐條重讀 §邊界情況 與 §卡控機制
-- [ ] 驗收標準的列數依 [`AGENTS.md` 的 Project Board and Dispatch](../../../AGENTS.md#project-board-and-dispatch) 的 Size gate 計算，超過 75 列就停下來回報，不自行拆頁
+- [ ] 驗收標準的列數依 [`AGENTS.md` 的 Project Board and Dispatch](../../../AGENTS.md#project-board-and-dispatch) 的 Size gate 計算，超過門檻就停下來回報，不自行拆頁
 - [ ] 術語表的 `id` 全站唯一，`:ref` 的 `id` 都存在
 - [ ] 指到其他章節或規格的「§…」「規格 NN-NN」都是連結；錨點用 Grep 對過標題確實存在，沒有連到單一 Q 題或沒有錨點的分組；**例外只有 §Logic Flow 的分段清單——它的出處一律純文字，因為每條都要與元件的 `edges[].text` 逐字對齊；該節的導言（一句結論與固定段）、節點清單、分段小引言、「三類判準逐條盤點」與「缺口」兩個摺疊區塊不在例外內，都要用連結**
 - [ ] 凡「…」引的是某份規格的文字，都要在來源檔逐字對得上：兩支檢查器比對時都忽略 `**粗體**`，所以引文可以保留或去掉粗體；來源句中間夾著 Markdown 連結時，不要把連結語法抄進引文，改成在連結前後分段引（`check-specs` 不會略過連結語法）。來源句夾著粗體或連結時最容易引錯。`node scripts/check-citations.mjs --strict` 會查 §Logic Flow 裡的規格出處與其後的引文；`check-specs` 只查緊接在連結或反引號檔名後面的 §節名與引文（`[規格 0X-0Y](path#anchor) §節 的「…」`），其他位置的引文要自己對
@@ -304,7 +304,7 @@ prototype 頁面有變動時，檢查嵌入的 `page` 路徑仍存在。
 
 ## 委派給 lead 時
 
-lead 動筆前，要裁定的點一次問完，不留到寫完才冒出來：
+lead 動筆前，要裁定的點全部問完，不留到寫完才冒出來：
 
 1. 主 session 先派唯讀 agent，依步驟 2 與步驟 4 掃出所有要裁定的點，不寫任何檔案。要掃的有五類：
    - 跨頁規則衝突：這次的規則與其他規格已定案的規則互相矛盾
@@ -312,11 +312,11 @@ lead 動筆前，要裁定的點一次問完，不留到寫完才冒出來：
    - 角色之間的差異
    - 規格沒有逐字定下的畫面文字
    - 和既有規則讀法分歧的地方
-2. 主 session 用步驟 4 的提問方式，一次把所有點問完維護者，不分批追問；維護者的答案連同原文貼進 lead 的 prompt。
+2. 主 session 用步驟 4 的提問方式，把掃出的所有點問完維護者，可以連續問幾批，全部有答案之後才派 lead；維護者的答案連同原文貼進 lead 的 prompt。
 3. 之後才派 lead 動筆。lead 寫作中遇到清單外的新點就停下來回報，不自行決定。
 4. lead 交件前，用和主 session 相同的審查 prompt 自己跑一次 `codex exec -s read-only`：依 `AGENTS.md` 的 Review Guidelines 審這次的 diff，每條意見以嚴重度前綴開頭，引用檔案一律寫 repo 內的相對路徑加行號，唯讀、只回報。
-   Critical 與 High 修到沒有為止才回報，回報時附審查輸出。
-5. 主 session 核對這份審查輸出並貼到 PR。審查者是 Codex、沒寫過這份 diff，用的又是和主 session 相同的審查 prompt，所以這一份算 `AGENTS.md` Dispatch 要求的跨模型審查；輸出針對最終的 head commit 且完整時，直接貼到 PR，不重跑；審查之後 head 又變動，或輸出不完整時，主 session 才重跑。
+   Critical 與 High 修到沒有為止才回報，回報時附審查輸出與審查時的 HEAD SHA。
+5. 主 session 核對這份審查輸出並貼到 PR。這是 [`issue-dispatch` 步驟 6](../issue-dispatch/SKILL.md#步驟-6-審查與開-pr)「另開審查者」的一種形式，不另立規則。只有同時成立以下四點，主 session 才直接沿用並貼到 PR：作者模型是 Claude（從認領檢查點的已完成欄讀）、審查者是 `codex exec`、審查輸出記錄了審查時的 HEAD SHA、該 SHA 等於最終要合併的 head。其他情況（作者是 Codex、SHA 不符、輸出不完整）照步驟 6 重新派跨模型審查者。lead 回報時附上審查時的 HEAD SHA。
 
 ---
 
@@ -342,4 +342,4 @@ lead 動筆前，要裁定的點一次問完，不留到寫完才冒出來：
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-09 | 委派 lead 前先由唯讀 agent 掃出要裁定的點並一次問完（[§委派給 lead 時](#委派給-lead-時)）；lead 交件前自跑 `codex exec -s read-only` 審查；步驟 6 補上 Scenario 與同步的檢查項 | 要裁定的點寫完才冒出來，審查一輪接一輪 | [#1002](https://github.com/label-suite/label-suite/issues/1002) |
+| 2026-12-09 | 委派 lead 前先由唯讀 agent 掃出要裁定的點並全部問完（[§委派給 lead 時](#委派給-lead-時)）；lead 交件前自跑 `codex exec -s read-only` 審查；步驟 6 補上 Scenario 與同步的檢查項 | — | [#1002](https://github.com/label-suite/label-suite/issues/1002) |
