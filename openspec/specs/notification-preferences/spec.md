@@ -97,32 +97,6 @@
 - **WHEN** 已登入的使用者在通知偏好讀取成功後查看整個通知設定區塊
 - **THEN** 區塊內沒有任何連結，按鈕只有「儲存設定」
 
-### Requirement: 通知偏好只限已登入的本人
-
-通知偏好的讀寫 SHALL 只作用在呼叫者自己的帳號：沒有可通行登入狀態時回 `401 AUTH_REQUIRED`；儲存時帶著登入 cookie 卻沒有正確的 `X-CSRF-Token` 回 `403 CSRF_FAILED`；角色的個人設定檢視或編輯權限被關掉時，對應的讀或寫回 `403 PERMISSION_DENIED`。
-
-來源：PRD §權限矩陣「01 帳號」`R/E (o)`；`api-contract.md` §共用約定、§getNotificationPreferences 錯誤、§updateNotificationPreferences 錯誤；security-agent-rules S3。
-
-#### Scenario: 未登入讀取通知偏好回 401
-
-- **WHEN** 沒有任何 cookie 的呼叫端送出 `GET /api/v1/notification-preferences`
-- **THEN** 系統回覆 `401`，`code` 為 `"AUTH_REQUIRED"`
-
-#### Scenario: 儲存通知偏好沒帶 CSRF 標頭被拒
-
-- **WHEN** 已登入的呼叫端帶著登入 cookie、不帶 `X-CSRF-Token`，以合法的六列送出 `PUT /api/v1/notification-preferences`
-- **THEN** 系統回覆 `403`，`code` 為 `"CSRF_FAILED"`，偏好沒有改變
-
-#### Scenario: 編輯權限被關掉時不能存通知偏好
-
-- **WHEN** 角色權限設定把平台成員的 `account.profile.edit` 關掉，平台成員以合法的六列送出 `PUT /api/v1/notification-preferences`
-- **THEN** 系統回覆 `403`，`code` 為 `"PERMISSION_DENIED"`，偏好沒有改變
-
-#### Scenario: 讀取權限被關掉時不能讀通知偏好
-
-- **WHEN** 角色權限設定把平台成員的 `account.profile.view` 關掉，平台成員送出 `GET /api/v1/notification-preferences`
-- **THEN** 系統回覆 `403`，`code` 為 `"PERMISSION_DENIED"`，`data` 為 `null`
-
 ### Requirement: 在通知設定區塊重試讀取並保留其他表單草稿
 
 個人設定頁已進入可編輯狀態時，系統 SHALL 將通知偏好讀取失敗後的重試限制在通知設定區塊，並保留其他表單的操作狀態與未送出草稿。
@@ -137,3 +111,35 @@
 - **THEN** 回應前只在通知區塊內呈現忙碌狀態與六列骨架，暫時隱藏錯誤與重試操作。其他區塊保持可操作，聯絡方式仍為已輸入的值，整頁骨架不出現
 - **AND** 若重試回 `200`，同一區塊顯示回應中的六列事件、每列兩個開關與既有「儲存設定」；其他區塊保留已輸入的值
 - **AND** 若重試再次回 `503`，同一區塊恢復既有錯誤訊息與可操作的「重試」；其他區塊保留已輸入的值
+
+### Requirement: 通知偏好只限已登入、看得到個人設定的本人
+
+通知偏好的讀寫 SHALL 只作用在呼叫者自己的帳號：沒有可通行登入狀態時回 `401 AUTH_REQUIRED`；儲存時帶著登入 cookie 卻沒有正確的 `X-CSRF-Token` 回 `403 CSRF_FAILED`；呼叫者系統角色的「檢視個人設定頁」被關掉時，讀與寫都回 `403 PERMISSION_DENIED`。「編輯個人資料與密碼」被關掉 MUST NOT 影響通知偏好的讀寫。
+
+來源：PRD §權限矩陣「01 帳號」`R (o)`、「07 共用介面」`R/E (o)`；規格 01-04 §權限設定收窄這一頁時 第 3、5、9 條、Q62、Q64；`api-contract.md` §共用約定、§getNotificationPreferences 錯誤；本 change `api-contract.md` §updateNotificationPreferences；security-agent-rules S3；Scenario 01-04-S185、S195 的儲存部分。
+
+#### Scenario: 未登入讀取通知偏好回 401
+
+- **WHEN** 沒有任何 cookie 的呼叫端送出 `GET /api/v1/notification-preferences`
+- **THEN** 系統回覆 `401`，`code` 為 `"AUTH_REQUIRED"`
+
+#### Scenario: 儲存通知偏好沒帶 CSRF 標頭被拒
+
+- **WHEN** 已登入的呼叫端帶著登入 cookie、不帶 `X-CSRF-Token`，以合法的六列送出 `PUT /api/v1/notification-preferences`
+- **THEN** 系統回覆 `403`，`code` 為 `"CSRF_FAILED"`，偏好沒有改變
+
+#### Scenario: 編輯權限關掉時照常儲存通知設定
+
+- **WHEN** 權限設定把平台成員的 `account.profile.edit` 關掉、`account.profile.view` 開著，使用者在個人設定頁關掉「審核員完成審核」的電子郵件開關並點「儲存設定」
+- **THEN** `PUT /api/v1/notification-preferences` 回覆 `200`，`data.events` 中 `review_completed` 那列 `emailEnabled` 為 `false`；畫面顯示與 Scenario「儲存通知設定」相同的儲存成功提示
+- **AND** 重新開啟個人設定頁時，「審核員完成審核」的電子郵件開關仍是關閉的
+
+#### Scenario: 檢視權限關掉時不能存通知偏好
+
+- **WHEN** 權限設定把平台成員的 `account.profile.view` 關掉、`account.profile.edit` 開著，平台成員以合法的六列送出 `PUT /api/v1/notification-preferences`
+- **THEN** 系統回覆 `403`，`code` 為 `"PERMISSION_DENIED"`，`data` 為 `null`，偏好沒有改變
+
+#### Scenario: 讀取權限被關掉時不能讀通知偏好
+
+- **WHEN** 角色權限設定把平台成員的 `account.profile.view` 關掉，平台成員送出 `GET /api/v1/notification-preferences`
+- **THEN** 系統回覆 `403`，`code` 為 `"PERMISSION_DENIED"`，`data` 為 `null`
