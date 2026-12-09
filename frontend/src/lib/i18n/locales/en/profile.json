@@ -94,7 +94,7 @@
     "inApp": "In-app",
     "email": "Email",
     "save": "Save settings",
-    "saved": "Notification settings saved",
+    "saved": "Settings saved",
     "toggleLabel": "{{event}} — {{channel}}",
     "events": {
       "annotation_completed": {

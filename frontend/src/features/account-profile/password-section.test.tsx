@@ -154,7 +154,7 @@ describe("密碼區塊依有無本地密碼顯示欄位", () => {
     expect(field("新密碼")).toBeInTheDocument();
     expect(field("確認新密碼")).toBeInTheDocument();
     expect(within(region).getByRole("button", { name: "修改密碼" })).toBeInTheDocument();
-    expect(region).not.toHaveTextContent("設定密碼後即可同時使用電子郵件與密碼登入");
+    expect(region).not.toHaveTextContent("設定密碼後即可同時使用 Email / Password 登入");
     expect(region).toHaveTextContent("至少 8 個字元，含大寫英文、小寫英文與數字");
   });
 
@@ -165,7 +165,7 @@ describe("密碼區塊依有無本地密碼顯示欄位", () => {
     expect(screen.queryByLabelText("現有密碼", { selector: "input" })).not.toBeInTheDocument();
     expect(field("新密碼")).toBeInTheDocument();
     expect(field("確認新密碼")).toBeInTheDocument();
-    expect(region).toHaveTextContent("設定密碼後即可同時使用電子郵件與密碼登入");
+    expect(region).toHaveTextContent("設定密碼後即可同時使用 Email / Password 登入");
     expect(within(region).getByRole("button", { name: "設定密碼" })).toBeInTheDocument();
   });
 });
@@ -584,6 +584,8 @@ describe("locked (編輯個人資料與密碼被關掉)", () => {
   it("[01-04-S203] never shows the set-password banner", () => {
     render(<PasswordSection hasPassword={false} notify={() => undefined} locked />);
 
-    expect(screen.queryByText("設定密碼後即可同時使用電子郵件與密碼登入")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("設定密碼後即可同時使用 Email / Password 登入"),
+    ).not.toBeInTheDocument();
   });
 });

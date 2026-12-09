@@ -187,7 +187,7 @@ describe("停在頁面時編輯被關掉後送出被鎖區段", () => {
 
     await user.click(screen.getByRole("button", { name: "儲存設定" }));
 
-    expect(await screen.findByText("通知設定已儲存")).toBeInTheDocument();
+    expect(await screen.findByText("設定已儲存")).toBeInTheDocument();
     expect(screen.getByText(LOCKED_NOTICE)).toBeInTheDocument();
   });
 
@@ -287,7 +287,7 @@ describe("停在頁面時編輯被關掉後送出被鎖區段", () => {
 
     await user.click(screen.getByRole("button", { name: "儲存設定" }));
 
-    expect(await screen.findByText("通知設定已儲存")).toBeInTheDocument();
+    expect(await screen.findByText("設定已儲存")).toBeInTheDocument();
     expect(screen.getByText(LOCKED_NOTICE)).toBeInTheDocument();
   });
 

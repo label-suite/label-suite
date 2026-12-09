@@ -227,7 +227,9 @@ describe("編輯權限關掉時四個區段被鎖住", () => {
 
     await screen.findByText(LOCKED_NOTICE);
     expect(screen.queryByText(/還沒有設定寄信服務/)).not.toBeInTheDocument();
-    expect(screen.queryByText("設定密碼後即可同時使用電子郵件與密碼登入")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("設定密碼後即可同時使用 Email / Password 登入"),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText("設定密碼後才能更換 Google 帳號")).not.toBeInTheDocument();
     expect(screen.queryByText("目前不提供解除連結。")).not.toBeInTheDocument();
   });
