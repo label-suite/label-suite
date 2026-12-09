@@ -91,18 +91,18 @@ flowchart LR
 
 ## 參考檔案
 
-- `/Users/mandy610425/project/label-suite-oss/.claude/worktrees/issue-997-access-loss-check/docs/specs/06-admin/index.mdx`
-- `.../docs/specs/06-admin/01-user-management.mdx`（§使用角色、§業務流程、§規格 存取與分頁切換）
-- `.../docs/specs/06-admin/02-role-settings.mdx`（§怎麼進來、誰進得來 第 8、9 條；§業務流程 E4；§已確認決議 Q30、Q31、Q37）
-- `.../docs/specs/07-shared/03-denied-and-not-found.mdx`
-- `.../docs/specs/01-account/05-login-state.mdx`
-- `.../docs/development/rules/frontend-agent-rules.mdx`（F1、F5、F8）
-- `.../docs/development/rules/security-agent-rules.mdx`
-- `.../frontend/src/api/api-error.ts`
-- `.../frontend/src/features/admin/use-access-loss.ts`
-- `.../frontend/src/features/admin/role-settings/use-role-matrix.ts`、`role-audit-log-sheet.tsx`、`use-matrix-save.ts`
-- `.../frontend/src/features/admin/user-management/use-user-list.ts`、`user-error-notice.ts`
-- `.../frontend/src/features/admin/audit-log/audit-log-sheet.tsx`
-- `.../frontend/src/features/account-profile/profile-query.ts`
-- `.../.claude/agents/frontend-developer.md`、`code-reviewer.md`
+- `docs/specs/06-admin/index.mdx`
+- `docs/specs/06-admin/01-user-management.mdx`（§使用角色、§業務流程、§規格 存取與分頁切換）
+- `docs/specs/06-admin/02-role-settings.mdx`（§怎麼進來、誰進得來 第 8、9 條；§業務流程 E4；§已確認決議 Q30、Q31、Q37）
+- `docs/specs/07-shared/03-denied-and-not-found.mdx`
+- `docs/specs/01-account/05-login-state.mdx`
+- `docs/development/rules/frontend-agent-rules.mdx`（F1、F5、F8）
+- `docs/development/rules/security-agent-rules.mdx`
+- `frontend/src/api/api-error.ts`
+- `frontend/src/features/admin/use-access-loss.ts`
+- `frontend/src/features/admin/role-settings/use-role-matrix.ts`、`role-audit-log-sheet.tsx`、`use-matrix-save.ts`
+- `frontend/src/features/admin/user-management/use-user-list.ts`、`user-error-notice.ts`
+- `frontend/src/features/admin/audit-log/audit-log-sheet.tsx`
+- `frontend/src/features/account-profile/profile-query.ts`
+- `.claude/agents/frontend-developer.md`、`code-reviewer.md`
 - Issues #997、#994、#989
