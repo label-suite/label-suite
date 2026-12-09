@@ -18,7 +18,7 @@ import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-quer
 import { useEffect, useRef } from "react";
 import { useNavigate, useSearchParams, type NavigateFunction } from "react-router-dom";
 
-import { isApiError, isAuthError, traceIdOf } from "@/api/api-error";
+import { classifyRejection, isApiError, isAuthError, traceIdOf } from "@/api/api-error";
 import {
   createGoogleLink,
   createGoogleLinkChange,
@@ -147,7 +147,7 @@ async function completeSignIn(exit: Exit, code: string, state: string): Promise<
  * sign-in once the session says so.
  *
  * A change (spec 01-04 §連結 Google 帳號 第 13、15、16 條) ends the same way,
- * with its own flags for a refusal.
+ * with its own flags for a refusal. A `403 PERMISSION_DENIED` carries no flag.
  */
 async function completeLink(
   exit: Exit,
@@ -166,10 +166,16 @@ async function completeLink(
         return;
       }
     }
-    exit.navigate(PROFILE_HREF, {
-      replace: true,
-      state: change ? changeFlagFor(error) : linkFlagFor(error),
-    });
+    // The editing cell closed while the person was at Google: the profile page reads
+    // `canEdit` and shows its locked page, so no flag and no sentence is carried
+    // (spec 01-04-S198; profile-permission-narrowing design D13).
+    const flag =
+      classifyRejection(error) === "denied"
+        ? null
+        : change
+          ? changeFlagFor(error)
+          : linkFlagFor(error);
+    exit.navigate(PROFILE_HREF, { replace: true, state: flag });
     return;
   }
   exit.queryClient.clear();

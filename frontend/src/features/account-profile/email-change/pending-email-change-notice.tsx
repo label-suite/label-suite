@@ -67,6 +67,8 @@ export interface PendingEmailChangeNoticeProps {
   canResend: boolean;
   /** The page's resend state and action. */
   resend: EmailChangeResend;
+  /** The editing cell is closed: nothing is drawn (spec 01-04-S200). */
+  locked?: boolean;
 }
 
 /**
@@ -81,8 +83,11 @@ export function PendingEmailChangeNotice({
   email,
   canResend,
   resend,
+  locked = false,
 }: PendingEmailChangeNoticeProps) {
   const { t } = useTranslation("profile");
+
+  if (locked) return null;
 
   return (
     <div className="flex flex-col gap-(--space-xs)">

@@ -567,3 +567,23 @@ describe("密碼區塊的追蹤碼 (error-trace-id)", () => {
     expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
   });
 });
+
+describe("locked (編輯個人資料與密碼被關掉)", () => {
+  it.each([true, false])(
+    "[01-04-S202] keeps only the title, with a local password: %s",
+    (hasPassword) => {
+      render(<PasswordSection hasPassword={hasPassword} notify={() => undefined} locked />);
+
+      const region = screen.getByRole("region", { name: "密碼設定" });
+      expect(within(region).getByRole("heading", { level: 2, name: "密碼設定" })).toBeVisible();
+      expect(region.querySelector("input, button, form")).toBeNull();
+      expect(within(region).queryByText("定期更新密碼以維護帳號安全")).not.toBeInTheDocument();
+    },
+  );
+
+  it("[01-04-S203] never shows the set-password banner", () => {
+    render(<PasswordSection hasPassword={false} notify={() => undefined} locked />);
+
+    expect(screen.queryByText("設定密碼後即可同時使用電子郵件與密碼登入")).not.toBeInTheDocument();
+  });
+});

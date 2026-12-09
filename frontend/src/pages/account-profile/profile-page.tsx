@@ -1,6 +1,6 @@
 import { CircleAlert } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { BlockedScreen } from "@/components/blocked-screen";
@@ -14,6 +14,7 @@ import type { ProfileData } from "@/api/generated/label-suite.schemas";
 import type { AccountName } from "@/features/account-profile";
 import { DASHBOARD_HREF } from "@/lib/route-paths";
 import {
+  AccessLossProvider,
   EmailChangeView,
   type EmailChangeController,
   type ProfileDataState,
@@ -25,6 +26,7 @@ import {
   useProfileData,
 } from "@/features/account-profile";
 
+import { useFocusHeadingWhenLocked } from "./use-focus-heading-when-locked";
 import { useProfileTabMarks } from "./use-profile-tab-marks";
 
 const FRAME =
@@ -86,6 +88,15 @@ interface ProfileReadyProps {
 
 /** The sections, the 「變更電子郵件」 input state or the 「驗證信已寄送」 state. */
 function ProfileReady({ state, account, emailChange }: ProfileReadyProps) {
+  return (
+    <AccessLossProvider value={state.reportAccessLoss}>
+      <ProfileReadyScreen state={state} account={account} emailChange={emailChange} />
+    </AccessLossProvider>
+  );
+}
+
+/** Which of the three screens the Email change says is showing. */
+function ProfileReadyScreen({ state, account, emailChange }: ProfileReadyProps) {
   if (emailChange.view === "emailChange") {
     return <EmailChangeView hasPassword={state.profile.hasPassword} emailChange={emailChange} />;
   }
@@ -103,6 +114,7 @@ function ProfileReady({ state, account, emailChange }: ProfileReadyProps) {
       googleEnabled={state.googleEnabled}
       notify={showToast}
       emailChange={emailChange}
+      locked={!state.canEdit}
     />
   );
 }
@@ -133,7 +145,10 @@ export function ProfilePage() {
     owner,
     state.status === "ready" ? state.profile : undefined,
     showToast,
+    state.status === "ready" ? state.reportAccessLoss : undefined,
   );
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useFocusHeadingWhenLocked(state.status === "ready" ? !state.canEdit : null, headingRef);
   const account = useProfileAccount(user);
   const documentTitle = t("documentTitle", { ns: "common", page: t("title") });
 
@@ -157,7 +172,7 @@ export function ProfilePage() {
 
   return (
     <div className={FRAME}>
-      <ProfileHeader />
+      <ProfileHeader headingRef={headingRef} />
       {state.status === "loading" || screen === "leaving" ? <ProfileSkeleton /> : null}
       {state.status === "error" ? (
         <ProfileLoadError traceId={state.traceId} onRetry={state.retry} />

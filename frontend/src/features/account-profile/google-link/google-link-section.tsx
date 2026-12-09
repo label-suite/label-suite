@@ -19,6 +19,8 @@ export interface GoogleLinkSectionProps {
   profile: ProfileData;
   /** Shows a toast in the shell. */
   notify: Notify;
+  /** The editing cell is closed: only the title and the current state, as text. */
+  locked?: boolean;
 }
 
 /** Props of {@link LinkedState}. */
@@ -126,7 +128,46 @@ function GoogleLinkBanner({ notice, traceId }: GoogleLinkBannerProps) {
  * the entry and, with a local password, the confirmation. The page leaves the
  * section out when the deployment has no Google sign-in.
  */
-export function GoogleLinkSection({ profile, notify }: GoogleLinkSectionProps) {
+export function GoogleLinkSection({ profile, notify, locked = false }: GoogleLinkSectionProps) {
+  const { t } = useTranslation("profile");
+  if (locked) {
+    return (
+      <ProfileSectionCard id="google-link-section" title={t("google.title")}>
+        <LockedGoogleState googleLinked={profile.googleLinked} googleEmail={profile.googleEmail} />
+      </ProfileSectionCard>
+    );
+  }
+  return <EditableGoogleLinkSection profile={profile} notify={notify} />;
+}
+
+/** Props of {@link LockedGoogleState}. */
+interface LockedGoogleStateProps {
+  /** Whether a Google account is linked. */
+  googleLinked: boolean;
+  /** The linked Google account's Email, when the platform has recorded it. */
+  googleEmail: string | null;
+}
+
+/** The current link state as text: no button, no consequence, no hint (spec 01-04-S182, S203). */
+function LockedGoogleState({ googleLinked, googleEmail }: LockedGoogleStateProps) {
+  const { t } = useTranslation("profile");
+
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="font-medium text-foreground">
+        {googleLinked ? t("google.linked") : t("google.unlinked")}
+      </p>
+      {googleLinked && googleEmail !== null ? (
+        <p data-testid="google-account-email" className="wrap-anywhere text-muted-foreground">
+          {googleEmail}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The editable Google section: the entry, the confirmation and the banner. */
+function EditableGoogleLinkSection({ profile, notify }: GoogleLinkSectionProps) {
   const { t } = useTranslation("profile");
   const link = useGoogleLink(profile, notify);
   const confirming = profile.hasPassword && link.step !== "idle";

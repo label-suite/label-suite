@@ -72,10 +72,12 @@ function answerPatch(answer: () => Response | Promise<Response>): void {
 interface WithEmailChangeProps {
   /** The stored profile. */
   profile: ProfileData;
+  /** Whether the editing cell is closed, so the section shows values only. */
+  locked?: boolean;
 }
 
 /** The section with the page's Email change hook, as ProfilePage wires it. */
-function WithEmailChange({ profile }: WithEmailChangeProps) {
+function WithEmailChange({ profile, locked = false }: WithEmailChangeProps) {
   const notify = (notice: ProfileNotice) => {
     notices.push(notice);
   };
@@ -92,12 +94,13 @@ function WithEmailChange({ profile }: WithEmailChangeProps) {
       }}
       notify={notify}
       emailChange={emailChange}
+      locked={locked}
     />
   );
 }
 
 /** Renders the section for `profile` with a fresh cache. */
-function renderSection(profile: ProfileData = SPEC_PROFILE): QueryClient {
+function renderSection(profile: ProfileData = SPEC_PROFILE, locked = false): QueryClient {
   const client = createQueryClient();
   client.setQueryData(profileQueryKey(SPEC_MEMBER.id), {
     data: profile,
@@ -105,7 +108,7 @@ function renderSection(profile: ProfileData = SPEC_PROFILE): QueryClient {
   });
   render(
     <QueryClientProvider client={client}>
-      <WithEmailChange profile={profile} />
+      <WithEmailChange profile={profile} locked={locked} />
     </QueryClientProvider>,
   );
   return client;
@@ -642,5 +645,58 @@ describe("個人資料區塊的追蹤碼 (error-trace-id)", () => {
       new RegExp(`^${UNAVAILABLE}$`),
     );
     expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+});
+
+describe("locked (編輯個人資料與密碼被關掉)", () => {
+  const PENDING_PROFILE: ProfileData = {
+    ...SPEC_PROFILE,
+    name: "陳小明",
+    pendingEmailChange: { email: "new@example.com", resendAvailableInSeconds: 0 },
+  };
+
+  it("[01-04-S182] shows name, contact and the masked Email as text only", () => {
+    renderSection({ ...PENDING_PROFILE, contactInfo: "" }, true);
+
+    const region = screen.getByRole("region", { name: "個人資料" });
+    expect(within(region).getByRole("definition", { name: "姓名" })).toHaveTextContent("陳小明");
+    expect(within(region).getByRole("definition", { name: "聯絡方式" })).toHaveTextContent("—");
+    expect(
+      within(region).getByRole("definition", { name: "電子郵件（已遮蔽）" }),
+    ).toHaveTextContent("ms.***@gmail.com");
+    expect(within(region).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(region.querySelector("input, textarea, [disabled]")).toBeNull();
+  });
+
+  it("draws no Save, no change button and no avatar picker", () => {
+    renderSection(PENDING_PROFILE, true);
+
+    const region = screen.getByRole("region", { name: "個人資料" });
+    expect(within(region).queryByRole("button")).not.toBeInTheDocument();
+    expect(region.querySelector('input[type="file"]')).toBeNull();
+    expect(within(region).queryByText("儲存")).not.toBeInTheDocument();
+  });
+
+  it("[01-04-S200] [01-04-S203] drops the section description, the pending notice and the resend", () => {
+    renderSection(PENDING_PROFILE, true);
+
+    const region = screen.getByRole("region", { name: "個人資料" });
+    expect(within(region).queryByText("修改你的姓名與聯絡方式")).not.toBeInTheDocument();
+    expect(within(region).queryByText(/已寄送驗證信至/)).not.toBeInTheDocument();
+    expect(within(region).queryByText("重新寄送驗證信")).not.toBeInTheDocument();
+  });
+
+  it("[01-04-S203] drops the no-mail-service line", () => {
+    renderSection({ ...SPEC_PROFILE, emailChangeAvailable: false }, true);
+
+    expect(screen.queryByTestId("email-no-mail-hint")).not.toBeInTheDocument();
+    expect(screen.queryByText(/還沒有設定寄信服務/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the avatar picture out of the tab order", () => {
+    renderSection(PENDING_PROFILE, true);
+
+    expect(screen.getByTestId("avatar-preview")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "上傳大頭照" })).not.toBeInTheDocument();
   });
 });

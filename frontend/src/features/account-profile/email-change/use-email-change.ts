@@ -48,11 +48,13 @@ export interface EmailChangeController {
  *   countdown, `hasPassword` decides whether the current password is asked and
  *   `emailChangeAvailable` whether 「變更」 opens anything.
  * @param notify Shows the resend's success toast.
+ * @param reportAccessLoss Tells the page a write was refused as lost access, so it rechecks.
  */
 export function useEmailChange(
   owner: string | undefined,
   profile: ProfileData | undefined,
   notify: Notify,
+  reportAccessLoss: () => void = () => undefined,
 ): EmailChangeController {
   const [view, setView] = useState<EmailChangeView>("profile");
   const [sentEmail, setSentEmail] = useState("");
@@ -64,9 +66,18 @@ export function useEmailChange(
     setView("profile");
   };
 
-  const resend = useEmailChangeResend(owner, profile?.pendingEmailChange, notify, () => {
-    if (view === "emailSent") backToProfile();
-  });
+  const resend = useEmailChangeResend(
+    owner,
+    profile?.pendingEmailChange,
+    notify,
+    () => {
+      if (view === "emailSent") backToProfile();
+    },
+    () => {
+      if (view === "emailSent") backToProfile();
+      reportAccessLoss();
+    },
+  );
   const form = useEmailChangeForm(profile?.hasPassword === true, {
     onSent: (pending) => {
       resend.restart(pending.resendAvailableInSeconds);
@@ -77,6 +88,10 @@ export function useEmailChange(
     onUnavailable: () => {
       form.reset();
       backToProfile();
+    },
+    onAccessLoss: () => {
+      backToProfile();
+      reportAccessLoss();
     },
   });
 

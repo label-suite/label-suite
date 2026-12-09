@@ -143,6 +143,10 @@
     "changeSame": "Your Google account was not changed. You chose the account that's already linked.",
     "changeFailed": "Your Google account was not changed. Please try again."
   },
+  "locked": {
+    "notice": "Your current permissions don't allow you to change your profile or password. Contact your platform operator to check the permission settings.",
+    "empty": "—"
+  },
   "denied": {
     "title": "Can't open profile settings",
     "description": "Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.",

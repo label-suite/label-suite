@@ -13,12 +13,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type RefObject, type SubmitEvent } from "react";
 
-import { isApiError, isAuthError, traceIdOf } from "@/api/api-error";
-import {
-  getGetCurrentProfileQueryKey,
-  getGetCurrentSessionQueryKey,
-  useCreateEmailChange,
-} from "@/api/generated/label-suite";
+import { isAccessLoss, isApiError, traceIdOf } from "@/api/api-error";
+import { getGetCurrentProfileQueryKey, useCreateEmailChange } from "@/api/generated/label-suite";
 import type {
   EmailChangeRequest,
   PendingEmailChangeData,
@@ -80,6 +76,8 @@ export interface EmailChangeFormHandlers {
   onSent: (pending: PendingEmailChangeData) => void;
   /** The deployment cannot mail any more. */
   onUnavailable: () => void;
+  /** The submit was refused as lost access: back to the profile and report it to the page. */
+  onAccessLoss: () => void;
 }
 
 const EMPTY: EmailChangeValues = { newEmail: "", currentPassword: "" };
@@ -126,6 +124,16 @@ function withoutSentenceOf(field: keyof EmailChangeValues, failure: SubmitFailur
     : { newEmail: failure.newEmail };
 }
 
+/** The field whose sentence a refused submit puts up takes focus once it is usable again. */
+function focusTarget(
+  found: SubmitFailure,
+  newEmail: RefObject<HTMLInputElement | null>,
+  password: RefObject<HTMLInputElement | null>,
+): RefObject<HTMLInputElement | null> | null {
+  if (found.newEmail !== undefined) return newEmail;
+  return found.currentCredential === undefined ? null : password;
+}
+
 /**
  * Holds the input state's fields and sends them.
  *
@@ -156,9 +164,17 @@ export function useEmailChangeForm(
   const canSubmit =
     emailAccepted(values.newEmail) && (!hasPassword || values.currentPassword !== "");
 
+  const reset = () => {
+    setValues(EMPTY);
+    setFailure({});
+  };
+
   const onError = (error: unknown) => {
-    if (isAuthError(error)) {
-      void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
+    if (isAccessLoss(error)) {
+      // The typed values go and no sentence is shown; the page rechecks and swaps screens.
+      reset();
+      handlers.onAccessLoss();
+      return;
     }
     const found = submitFailure(error);
     if (found.unavailable === true) {
@@ -167,8 +183,7 @@ export function useEmailChangeForm(
       return;
     }
     setFailure(found);
-    if (found.newEmail !== undefined) focusAfter.current = newEmailRef;
-    else if (found.currentCredential !== undefined) focusAfter.current = passwordRef;
+    focusAfter.current = focusTarget(found, newEmailRef, passwordRef);
   };
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -210,9 +225,6 @@ export function useEmailChangeForm(
       setFailure((current) => withoutSentenceOf(field, current));
     },
     submit,
-    reset: () => {
-      setValues(EMPTY);
-      setFailure({});
-    },
+    reset,
   };
 }

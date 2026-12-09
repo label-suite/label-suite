@@ -35,6 +35,7 @@ import {
   BLOCKED_DESCRIPTION,
   BLOCKED_TITLE,
   DASHBOARD_PATH,
+  LOCKED_NOTICE,
   PROFILE_PATH,
   UNAVAILABLE,
   VIEW_NOTICE,
@@ -399,6 +400,8 @@ describe("個人設定頁只在進入、切回與被擋下後的重查時讀取"
 
     expect(profile.count()).toBe(0);
     expect(preferences.count()).toBe(0);
+    expect(screen.getByText(LOCKED_NOTICE)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
   it("恢復連線時不重讀: offline then online sends no read", async () => {

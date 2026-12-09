@@ -7,7 +7,7 @@
  * hook (email-change.test-helper); MSW answers the resend and the profile reads.
  */
 import type { QueryClient } from "@tanstack/react-query";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,6 +30,7 @@ import { SPEC_MEMBER } from "@/test/session-fixtures";
 
 import { profileQueryKey } from "../profile-query";
 import { renderEmailChangePage } from "./email-change.test-helper";
+import { PendingEmailChangeNotice } from "./pending-email-change-notice";
 import type { ProfileNotice } from "../notice";
 
 const PENDING_SENTENCE =
@@ -360,5 +361,22 @@ describe("重新寄送失敗的追蹤碼 (error-trace-id)", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(new RegExp(`^${UNAVAILABLE}$`));
     expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+});
+
+describe("PendingEmailChangeNotice locked", () => {
+  it("[01-04-S200] draws neither the sentence nor the resend", () => {
+    const { container } = render(
+      <PendingEmailChangeNotice
+        email="new@example.com"
+        canResend
+        locked
+        resend={{ seconds: 0, sending: false, error: undefined, traceId: null, run: vi.fn() }}
+      />,
+    );
+
+    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByText(PENDING_SENTENCE)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "重新寄送驗證信" })).not.toBeInTheDocument();
   });
 });
