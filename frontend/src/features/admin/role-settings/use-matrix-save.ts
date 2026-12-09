@@ -21,7 +21,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import { isApiError, traceIdOf } from "@/api/api-error";
+import { isAccessLoss, isApiError, traceIdOf } from "@/api/api-error";
 import { getGetRoleMatrixQueryKey, useUpdateRoleMatrix } from "@/api/generated/label-suite";
 import type {
   ErrorDetail,
@@ -34,7 +34,7 @@ import { cellId, type CellId } from "./matrix-cells";
 import { isRoleKey, permissionNameKey, roleNameKey } from "./matrix-labels";
 import { isRoleMatrixChangesRead } from "./role-matrix-reads";
 import type { MatrixDraft } from "./use-matrix-draft";
-import { STORED_INVALID, isAccessLoss } from "./use-role-matrix";
+import { STORED_INVALID } from "./use-role-matrix";
 
 /** Translates an `admin` key with interpolation values. */
 type Translate = (key: string, values?: Readonly<Record<string, string>>) => string;

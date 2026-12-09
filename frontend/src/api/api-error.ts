@@ -125,3 +125,15 @@ export function classifyRejection(value: unknown): RejectionKind {
   }
   return "other";
 }
+
+/**
+ * True when a request was refused for lack of access: a 401, or a
+ * `403 PERMISSION_DENIED`. A `403 CSRF_FAILED`, a 404, any other status and
+ * every non-http failure are not. Pages hand a refusal over to the access
+ * guard through this check instead of comparing statuses or codes themselves.
+ *
+ * @param value Any thrown value, such as a query's or a mutation's `error`.
+ */
+export function isAccessLoss(value: unknown): boolean {
+  return classifyRejection(value) === "denied" || isAuthError(value);
+}

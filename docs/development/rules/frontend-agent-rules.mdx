@@ -210,12 +210,12 @@ hook 一律在元件最上層無條件呼叫，伺服器資料一律用 Orval �
 | | |
 | :--- | :--- |
 | **適用路徑** | `frontend/src/pages/**`、`frontend/src/features/**` |
-| **禁止** | 取資料的區塊少處理任何一種狀態；把 `403` 當成一般錯誤顯示重試；用「沒有資料」當成載入失敗的呈現；表單在送出期間還能再按一次；前端自己猜某個角色看不到什麼而把欄位藏起來 |
-| **正例** | 每個資料區塊四種狀態齊備：**loading** 用 skeleton、維持版面不跳動；**error**（非 `403`）顯示訊息與重試；**empty** 顯示說明，有權限時附新增入口；**無權限**（`403`）顯示無權限說明、**不給重試**。表單要處理驗證訊息、送出期間 disabled、以及可預期錯誤（`409`、`400`）顯示在對應欄位 |
+| **禁止** | 取資料的區塊少處理任何一種狀態；把失去權限（`401`，或 `403 PERMISSION_DENIED`）當成一般錯誤顯示重試；用「沒有資料」當成載入失敗的呈現；表單在送出期間還能再按一次；前端自己猜某個角色看不到什麼而把欄位藏起來；在頁面或 hook 自己比對 `401`、`403` 或錯誤碼來判斷是否已失去權限 |
+| **正例** | 每個資料區塊四種狀態齊備：**loading** 用 skeleton、維持版面不跳動；**error**（不是失去權限的錯誤，`403 CSRF_FAILED` 也在內）顯示訊息與重試；**empty** 顯示說明，有權限時附新增入口；**無權限**（失去權限，即 `isAccessLoss` 為 true）顯示無權限說明、**不給重試**。表單要處理驗證訊息、送出期間 disabled、以及可預期錯誤（`409`、`400`）顯示在對應欄位。判斷是否已失去權限（`401`，或 `403` 且錯誤碼為 `PERMISSION_DENIED`；`403 CSRF_FAILED` 不算）只用 `src/api/api-error.ts` 的 `isAccessLoss`，這個單一入口讓各頁的反應一致 |
 | **例外** | 不取資料的靜態區塊沒有這四種狀態。樂觀更新允許，但要在該 change 的 `design.md` 寫出回滾方式。**逐頁的規格可以比這四種更嚴**：規格 05-01 §四種互斥的頁面狀態 與規格 05-02 §兩個分頁各有一組自己的狀態（統計四種、品質六種，明文「不得互相代用」）就是更嚴的版本，那兩頁以規格為準 |
 
 :::note{title="F8 的反例與檢查方式" collapsible}
-- **反例**：`if (isLoading) return null`（版面跳動）；`403` 顯示「載入失敗，請重試」（重試永遠不會成功）；後端已經把欄位遮成固定值，前端又依角色再判斷一次要不要顯示
+- **反例**：`if (isLoading) return null`（版面跳動）；在頁面自己寫 `error.status === 403 || error.status === 401` 判斷是否失去權限（漏掉錯誤碼的區分，會把 `403 CSRF_FAILED` 當成失去權限）；失去權限（`403 PERMISSION_DENIED`）顯示「載入失敗，請重試」（重試永遠不會成功）；後端已經把欄位遮成固定值，前端又依角色再判斷一次要不要顯示
 - **檢查方式**：**待建置**。四種狀態與遮蔽欄位的呈現由該 change 的 `ui-design.md` 逐區塊寫出，`design-reviewer` 與 `code-reviewer` 的 checklist 已各有一條；E2E 由規格的 Scenario 驗——但要注意**規格 03-01 §空狀態與載入失敗 只涵蓋三種**（完全沒有任務、篩選後沒有符合、載入失敗），**沒有 `403`**；無權限那一種的 Scenario 在各頁的權限條文裡（例如規格 03-01 的「沒有權限時停在列表」）
 :::
 
@@ -405,6 +405,7 @@ hook 一律在元件最上層無條件呼叫，伺服器資料一律用 Orval �
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-09 | 判斷是否已失去權限只用 `src/api/api-error.ts` 的 `isAccessLoss`，審查項由 `code-reviewer` 判斷，仍無機械檢查；`403 CSRF_FAILED` 不算失去權限，照一般錯誤處理（[F8](#f8-四種畫面狀態與表單)） | 各頁自寫 401／403 判斷 | [#997](https://github.com/label-suite/label-suite/issues/997) |
 | 2026-12-08 | token 正本搬到 `design/system/tokens/`，前端與 prototype 都從這裡取值；改 `design/system/tokens/` 視同改畫面，走 `AGENTS.md` 的 Ready gate（[F6](#f6-視覺基準與-design-token-的映射)） | 語意色與資料色來自 `design/prototype/assets/` 的 `tokens.css`、`data-palette.css`；例外只禁止改 `design/prototype/` | [#967](https://github.com/label-suite/label-suite/issues/967) 的維護者裁定 |
 | 2026-12-07 | 功能內的元件被第二個 feature 使用時搬到 `components/`（[F5](#f5-重用與不過度抽象)）；規則放在本文件，`design/system/MASTER.md` 只連過來 | 升級時機未明定 | [#970 的維護者裁定](https://github.com/label-suite/label-suite/issues/970#issuecomment-7478823805) |
 | 2026-12-07 | 前端最外層維持 feature-based 分層，不採原子設計目錄；`components/ui/` 超過約 40 個元件，或出現由 3 個以上共用元件組成的共用元件時，才拆 `primitives/` 與 `composites/`（[F1](#f1-分層與允許的-import)） | — | [#970](https://github.com/label-suite/label-suite/issues/970) |

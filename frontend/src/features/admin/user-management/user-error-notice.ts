@@ -27,7 +27,7 @@
  * which the approved scope names. The key is left out everywhere else and
  * whenever there is no trace id.
  */
-import { isApiError, traceIdOf, type ApiError } from "@/api/api-error";
+import { isAccessLoss, isApiError, traceIdOf, type ApiError } from "@/api/api-error";
 
 import type { AdminNotice } from "../notice";
 
@@ -171,8 +171,7 @@ export function reactToError(
   if (value.kind === "aborted") {
     return { notice: null, refreshList: false, keepForm: true, accessLost: false };
   }
-  const permissionDenied = value.status === 403 && value.code === "PERMISSION_DENIED";
-  if (value.kind === "http" && (value.status === 401 || permissionDenied)) {
+  if (isAccessLoss(value)) {
     return { notice: null, refreshList: false, keepForm: false, accessLost: true };
   }
   if (value.kind !== "http" || value.code === null) {
