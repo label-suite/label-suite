@@ -10,7 +10,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Toast, ToastProvider, ToastViewport, toastDurations, toastVariantValues } from "./toast";
-import type { ToastVariant } from "./toast";
+import type { ToastNotice, ToastVariant } from "./toast";
 
 /** One shown toast: which variant, and the key that makes it a new one. */
 interface Shown {
@@ -306,6 +306,21 @@ describe("Toast", () => {
 
       expect(onClose).not.toHaveBeenCalled();
       expect(shownToasts()).toHaveLength(1);
+    });
+  });
+
+  describe("ToastNotice", () => {
+    it("describes a notice of every variant, with or without a trace id", () => {
+      const notices: ToastNotice[] = toastVariantValues.map((variant) => ({
+        variant,
+        message: "m",
+      }));
+      notices.push(
+        { variant: "error", message: "m", description: "d", traceId: null },
+        { variant: "error", message: "m", traceId: "9c1d7e2a", placement: "bottom-end" },
+      );
+
+      expect(notices).toHaveLength(toastVariantValues.length + 2);
     });
   });
 });

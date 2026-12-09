@@ -150,7 +150,7 @@ hook 一律在元件最上層無條件呼叫，伺服器資料一律用 Orval �
 | :--- | :--- |
 | **適用路徑** | `frontend/src/**` |
 | **禁止** | 新寫一個 component／hook／util 之前沒有先搜尋既有的；每一頁各自重造 Button、Dialog、Table、Skeleton；把共用元件建在 `features/` 或 `pages/`；把還只有一處用到的程式先抽成共用元件；無差別地 `memo`／`useMemo`／`useCallback` 包一層 |
-| **正例** | 先查 `design/system/components/<元件>.md` 的「程式實作」、再 grep 既有的名稱與相近語意，然後才決定新增；shadcn 已有的元件優先用 `components/ui/`，不夠用時先擴充它的 props；**兩處確實是同一個概念時**才抽（判準見 [agent-rules.mdx](agent-rules.mdx) R4），不以出現次數為門檻；`memo` 只在有量測到的重繪問題時加，並在註解寫出原因；一個檔案一個主要元件 |
+| **正例** | 先查 `design/system/components/<元件>.md` 的「程式實作」、再 grep 既有的名稱與相近語意，然後才決定新增；shadcn 已有的元件優先用 `components/ui/`，不夠用時先擴充它的 props；**兩處確實是同一個概念時**才抽（判準見 [agent-rules.mdx](agent-rules.mdx) R4），不以出現次數為門檻；`memo` 只在有量測到的重繪問題時加，並在註解寫出原因；一個檔案一個主要元件；通知的中性型別只定義一次（`components/ui/toast.tsx` 的 `ToastNotice`），各處延伸它而不重寫 |
 | **例外** | 無。設計上需要一次抽象（例如同一個 change 內同時建立三個同構頁面）時，在該 change 的 `design.md` 寫明 |
 
 :::note{title="F5 的反例與檢查方式" collapsible}
@@ -405,6 +405,7 @@ hook 一律在元件最上層無條件呼叫，伺服器資料一律用 Orval �
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-09 | 通知的中性型別只在 `components/ui/toast.tsx` 定義一次（`ToastNotice`），各處延伸它（[F5](#f5-重用與不過度抽象)） | 各處各自重寫通知型別 | [#998](https://github.com/label-suite/label-suite/issues/998) |
 | 2026-12-09 | 判斷是否已失去權限只用 `src/api/api-error.ts` 的 `isAccessLoss`，審查項由 `code-reviewer` 判斷，仍無機械檢查；`403 CSRF_FAILED` 不算失去權限，照一般錯誤處理（[F8](#f8-四種畫面狀態與表單)） | 各頁自寫 401／403 判斷 | [#997](https://github.com/label-suite/label-suite/issues/997) |
 | 2026-12-08 | token 正本搬到 `design/system/tokens/`，前端與 prototype 都從這裡取值；改 `design/system/tokens/` 視同改畫面，走 `AGENTS.md` 的 Ready gate（[F6](#f6-視覺基準與-design-token-的映射)） | 語意色與資料色來自 `design/prototype/assets/` 的 `tokens.css`、`data-palette.css`；例外只禁止改 `design/prototype/` | [#967](https://github.com/label-suite/label-suite/issues/967) 的維護者裁定 |
 | 2026-12-07 | 功能內的元件被第二個 feature 使用時搬到 `components/`（[F5](#f5-重用與不過度抽象)）；規則放在本文件，`design/system/MASTER.md` 只連過來 | 升級時機未明定 | [#970 的維護者裁定](https://github.com/label-suite/label-suite/issues/970#issuecomment-7478823805) |

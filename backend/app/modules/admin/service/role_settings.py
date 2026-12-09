@@ -21,6 +21,7 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import AuditActor, AuditEntry, AuditRecorder, AuditValue
+from app.core.audit_registry import AUDIT_REGISTRY, AuditRegistry
 from app.core.auth import Principal
 from app.core.authz import PermissionDeniedError
 from app.core.clock import Clock, utc_now
@@ -141,7 +142,7 @@ class RoleSettingsService:
     Args:
         db: The request's session; a save commits or rolls it back.
         matrix: The matrix repository; one over ``db`` when ``None``.
-        recorder: The audit recorder; the shipped registry's when ``None``.
+        registry: The audit registry records are checked against.
         clock: Where a save reads the time once (backend-agent-rules B13).
     """
 
@@ -150,12 +151,12 @@ class RoleSettingsService:
         db: AsyncSession,
         *,
         matrix: AdminRolePermissionRepository | None = None,
-        recorder: AuditRecorder | None = None,
+        registry: AuditRegistry = AUDIT_REGISTRY,
         clock: Clock = utc_now,
     ) -> None:
         self._db = db
         self._matrix = matrix or AdminRolePermissionRepository(db)
-        self._recorder = recorder or AuditRecorder()
+        self._registry = registry
         self._clock = clock
 
     async def _trusted_cells(self) -> Mapping[CellRef, bool]:
@@ -252,7 +253,7 @@ class RoleSettingsService:
                 raise RuntimeError("a matrix row changed while the version was locked")
         if not await self._matrix.bump_version(expected, now):
             raise RuntimeError("the matrix version changed while it was locked")
-        self._recorder.record(
+        AuditRecorder(registry=self._registry, clock=lambda: now).record(
             self._db,
             AuditEntry(
                 action=MATRIX_AUDIT_ACTION,

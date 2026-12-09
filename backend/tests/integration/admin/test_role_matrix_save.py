@@ -6,6 +6,8 @@ audit record is written in the same transaction. A save that changes nothing wri
 nothing and answers ``changed: false`` (design D1-D3).
 """
 
+import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -14,6 +16,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import AuditEvent
+from app.core.auth import Principal
+from app.modules.admin.models import AdminRolePermission, AdminRolePermissionVersion
+from app.modules.admin.schemas import RoleMatrixUpdateRequest
+from app.modules.admin.service.role_settings import RoleSettingsService
 from tests.integration.admin.conftest import (
     INITIAL_ROWS,
     MATRIX_PATH,
@@ -189,3 +195,74 @@ async def test_missing_cells_of_a_pending_key_keep_their_stored_values(
     rows = await stored_rows(role_db)
     lifecycle = [row for row in rows if row[2] == "task.lifecycle.manage"]
     assert lifecycle == [r for r in INITIAL_ROWS if r[2] == "task.lifecycle.manage"]
+
+
+_STAMP = datetime(2020, 3, 4, 5, 6, 7, tzinfo=UTC)
+
+
+def _utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+class _CountingClock:
+    """A fixed clock that counts how often it is read."""
+
+    def __init__(self) -> None:
+        self.reads = 0
+
+    def __call__(self) -> datetime:
+        self.reads += 1
+        return _STAMP
+
+
+async def _save_with_clock(
+    db: AsyncSession, user_id: uuid.UUID, cells: list[dict[str, Any]]
+) -> tuple[_CountingClock, bool]:
+    clock = _CountingClock()
+    principal = Principal(user_id=user_id, session_id=uuid.uuid4(), role="super_admin")
+    request = RoleMatrixUpdateRequest.model_validate({"version": 1, "cells": cells})
+    result = await RoleSettingsService(db, clock=clock).save_matrix(principal, request)
+    return clock, result.changed
+
+
+async def test_a_save_stamps_the_audit_event_and_the_rows_with_one_time(
+    role_client: httpx.AsyncClient, role_db: AsyncSession
+) -> None:
+    _, user = await admin(role_client, role_db)
+
+    clock, changed = await _save_with_clock(
+        role_db, user.id, with_cell(initial_cells(), "reviewer", "dataset.export", True)
+    )
+
+    assert changed is True
+    assert clock.reads == 1
+    (event,) = await _audits(role_db)
+    cell_query = (
+        select(AdminRolePermission.updated_at)
+        .where(
+            AdminRolePermission.role_key == "reviewer",
+            AdminRolePermission.permission_key == "dataset.export",
+        )
+        .execution_options(populate_existing=True)
+    )
+    version_query = select(AdminRolePermissionVersion.updated_at).execution_options(
+        populate_existing=True
+    )
+    cell_at = (await role_db.execute(cell_query)).scalar_one()
+    version_at = (await role_db.execute(version_query)).scalar_one()
+    assert _utc(event.occurred_at) == _STAMP
+    assert _utc(cell_at) == _STAMP
+    assert _utc(version_at) == _STAMP
+
+
+async def test_a_save_without_a_difference_writes_no_event_and_keeps_the_version(
+    role_client: httpx.AsyncClient, role_db: AsyncSession
+) -> None:
+    _, user = await admin(role_client, role_db)
+
+    clock, changed = await _save_with_clock(role_db, user.id, initial_cells())
+
+    assert changed is False
+    assert clock.reads == 1
+    assert await audit_count(role_db) == 0
+    assert await stored_version(role_db) == 1

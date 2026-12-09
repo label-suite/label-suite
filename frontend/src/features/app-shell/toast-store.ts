@@ -7,24 +7,10 @@
  */
 import { useSyncExternalStore } from "react";
 
-import type { ToastPlacement, ToastVariant } from "@/components/ui/toast";
+import type { ToastNotice } from "@/components/ui/toast";
 
 /** A notice to show. */
-export interface ToastRequest {
-  /** Toast variant; it sets the colours and how long it stays. */
-  variant: ToastVariant;
-  /** The message text, already translated; the title line when a description follows. */
-  message: string;
-  /** An optional supporting line under the message, already translated. */
-  description?: string;
-  /**
-   * The failed request's trace id, drawn as the toast's last row
-   * (error-trace-id design D4); a request without one leaves the key out.
-   */
-  traceId?: string | null;
-  /** Where the notice sits; left out, it takes the shell's default spot. */
-  placement?: ToastPlacement;
-}
+export type ToastRequest = ToastNotice;
 
 /** The notice on show. */
 export interface ToastEntry extends ToastRequest {

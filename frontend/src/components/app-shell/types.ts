@@ -8,7 +8,7 @@
  */
 import type { MouseEvent } from "react";
 
-import type { ToastPlacement } from "@/components/ui/toast";
+import type { ToastNotice } from "@/components/ui/toast";
 
 /** The six top-level destinations; picks the icon of each item. */
 export type NavKey =
@@ -134,17 +134,7 @@ export interface ShellWorkspaceTabs {
 }
 
 /** The one notice the shell shows (UXC-07: one per page, a new key replaces the old). */
-export interface ShellNotice {
-  /** Toast variant. */
-  variant: "success" | "info" | "warning" | "error";
-  /** The message text. */
-  message: string;
-  /** An optional supporting line under the message. */
-  description?: string;
-  /** The failed request's trace id, drawn as the notice's last row; omitted or null draws none. */
-  traceId?: string | null;
-  /** Where the notice sits; omitted means the shell's default spot. */
-  placement?: ToastPlacement;
+export type ShellNotice = ToastNotice & {
   /** A new key per notice. */
   key: number;
-}
+};
