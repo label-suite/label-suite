@@ -149,5 +149,183 @@
     "value": "{{field}}: <value></value>",
     "removed": "Removed",
     "resent": "A new password setup link was created; the old link no longer works."
+  },
+  "roleSettings": {
+    "title": "Role Settings",
+    "subtitle": "Configure access permissions for system roles and task roles",
+    "matrix": {
+      "title": "Role Permission Matrix",
+      "description": "Configure feature access for each role. The \"task role required\" badge means delegated to task roles, not controlled by system roles. The lock icon means the cell is always on or always off and can't be changed.",
+      "permission": "Permission",
+      "systemRoles": "System Roles",
+      "taskRoles": "Task Roles",
+      "taskRoleRequired": "Task role required",
+      "readOnly": "(read-only)",
+      "fixedOn": "Always on, can't be changed",
+      "fixedOff": "Always off, can't be changed",
+      "invalid": "This setting is invalid",
+      "cell": "{{role}} × {{permission}}"
+    },
+    "roles": {
+      "user": "Platform Member",
+      "super_admin": "System Admin",
+      "project_leader": "Project Leader",
+      "reviewer": "Reviewer",
+      "annotator": "Annotator"
+    },
+    "sections": {
+      "account": "Account",
+      "dashboard": "Dashboard",
+      "task_management": "Task Management",
+      "annotation": "Annotation",
+      "dataset": "Dataset",
+      "admin": "Admin"
+    },
+    "actions": {
+      "edit": "Edit",
+      "cancel": "Cancel",
+      "save": "Save",
+      "history": "Change History"
+    },
+    "mobile": {
+      "layers": "Role type",
+      "roles": "Role",
+      "system": "System Roles",
+      "task": "Task Roles"
+    },
+    "banners": {
+      "unsaved": "Unsaved Changes",
+      "conflictTitle": "Version conflict: settings were modified by another admin",
+      "conflictDescription": "Reload the latest settings before editing to avoid overwriting others' changes",
+      "reload": "Reload",
+      "loadErrorTitle": "Couldn't load role permissions",
+      "loadErrorDescription": "We couldn't load the settings this time, possibly a network or server issue. Your saved settings are unaffected.",
+      "storedInvalidDescription": "The saved file has an unknown permission key, or a fixed cell was changed. The saved content is left as it is; editing stays off until it is fixed.",
+      "retry": "Retry"
+    },
+    "discard": {
+      "title": "Unsaved Changes",
+      "description": "Discard your current edits? All changes will be lost.",
+      "keep": "Keep Editing",
+      "confirm": "Discard Changes"
+    },
+    "notices": {
+      "saved": "Role permissions saved",
+      "saveFailed": "Couldn't save role permissions. Your changes are kept. Select Save to try again.",
+      "invalidOne": "Couldn't save: the setting for “{{cell}}” is invalid. Your changes are kept.",
+      "invalidMany": "Couldn't save: “{{cell}}” and {{more}} more settings are invalid. Your changes are kept."
+    },
+    "denied": {
+      "title": "Can't open role settings",
+      "description": "Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.",
+      "back": "Back to Dashboard"
+    },
+    "history": {
+      "title": "Change History",
+      "subtitle": "Role Permission Matrix",
+      "close": "Close",
+      "empty": "No changes recorded",
+      "actor": "By: ",
+      "action": "Permission Update",
+      "unknownActor": "—"
+    },
+    "permissions": {
+      "accountProfileView": {
+        "description": "View profile page",
+        "name": "View profile page"
+      },
+      "accountProfileEdit": {
+        "description": "Edit profile and password",
+        "name": "Edit profile and password"
+      },
+      "dashboardView": {
+        "description": "View dashboard",
+        "name": "View dashboard"
+      },
+      "taskListView": {
+        "description": "View task list",
+        "name": "View task list"
+      },
+      "taskCreate": {
+        "description": "Create new task",
+        "name": "Create new task"
+      },
+      "taskDetailView": {
+        "description": "View task details",
+        "name": "View task details"
+      },
+      "taskDetailEdit": {
+        "description": "Edit task settings",
+        "name": "Edit task settings"
+      },
+      "taskMembersManage": {
+        "description": "Manage task members and roles, including the review roster",
+        "name": "Manage task members and task roles"
+      },
+      "taskLifecycleManage": {
+        "description": "Publish, return to draft, close, retry IAA, and disable data isolation",
+        "name": "Advance task lifecycle"
+      },
+      "taskDelete": {
+        "description": "Delete draft tasks",
+        "name": "Delete draft tasks"
+      },
+      "annotationAnnotate": {
+        "description": "Annotate in annotator mode",
+        "name": "Annotate as annotator"
+      },
+      "annotationReview": {
+        "description": "Review in reviewer mode",
+        "name": "Review as reviewer"
+      },
+      "annotationExceptionResolve": {
+        "description": "Resolve final exception pool items",
+        "name": "Resolve final exceptions"
+      },
+      "annotationDisputeAdjudicate": {
+        "description": "Adjudicate disputes as project leader when no arbiter is set",
+        "name": "Adjudicate disputes"
+      },
+      "datasetStatsView": {
+        "description": "View dataset statistics",
+        "name": "View task statistics"
+      },
+      "datasetQualityView": {
+        "description": "View data quality page",
+        "name": "View quality analysis"
+      },
+      "datasetExport": {
+        "description": "Download/export data results",
+        "name": "Export data"
+      },
+      "datasetIngestionView": {
+        "description": "View data imports and versions",
+        "name": "View data imports and versions"
+      },
+      "datasetIngestionCreate": {
+        "description": "Import data and create versions",
+        "name": "Import data and create versions"
+      },
+      "adminUserManagementView": {
+        "description": "Access user management page",
+        "name": "Access user management page"
+      },
+      "adminUserManagementManage": {
+        "description": "Manage users and assign system roles",
+        "name": "Manage users and assign system roles"
+      },
+      "adminRoleSettingsView": {
+        "description": "Access role settings page",
+        "name": "Access role settings page"
+      },
+      "adminRoleSettingsManage": {
+        "description": "Edit and save role permission matrix",
+        "name": "Edit and save role permission matrix"
+      },
+      "adminPlatformOverviewView": {
+        "description": "View platform-wide statistics",
+        "name": "View platform-wide statistics"
+      }
+    }
   }
 }

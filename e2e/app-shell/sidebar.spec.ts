@@ -458,6 +458,46 @@ test.describe("System Administration lands on User Management", () => {
     }
   });
 
+  test("[07-01-S21] 展開系統管理次選單直達角色設定", async ({ page }) => {
+    await page.setViewportSize(WIDE);
+    await signIn(page, createAccount({ name: "管理員", role: "super_admin" }));
+    const visited: string[] = [];
+    page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame()) visited.push(new URL(frame.url()).pathname);
+    });
+
+    await page.getByRole("button", { name: "系統管理" }).click();
+    await page.getByTestId("admin-nav-role-settings-link").click();
+
+    await expect(page).toHaveURL(pathIs("/admin/role-settings"));
+    await expect(page.getByRole("heading", { level: 1, name: "角色設定" })).toBeVisible();
+    await expect(page.getByRole("table", { name: "角色權限矩陣" })).toBeVisible();
+    // User management was never in between.
+    expect(visited).toContain("/admin/role-settings");
+    expect(visited).not.toContain("/admin/user-management");
+  });
+
+  test("[07-01-S12] 在角色設定頁時系統管理是目前位置", async ({ page }) => {
+    await page.setViewportSize(WIDE);
+    await signIn(page, createAccount({ name: "管理員", role: "super_admin" }));
+    await page.goto("/admin/role-settings");
+    await expect(page.getByRole("table", { name: "角色權限矩陣" })).toBeVisible();
+    const trigger = page.getByRole("button", { name: "系統管理" });
+
+    if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+
+    await expect(currentItems(page)).toHaveCount(1);
+    await expect(trigger).toHaveAttribute("aria-current", "page");
+    await expect(page.getByTestId("admin-nav-role-settings-link")).toHaveAttribute(
+      "data-current",
+      "true",
+    );
+    await expect(page.getByTestId("admin-nav-user-management-link")).toHaveAttribute(
+      "data-current",
+      "false",
+    );
+  });
+
   test("[07-01-S24] 手機點擊系統管理直接進入使用者管理", async ({ page }) => {
     await page.setViewportSize(NARROW);
     await signIn(page, createAccount({ name: "管理員", role: "super_admin" }));

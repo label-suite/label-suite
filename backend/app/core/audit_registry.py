@@ -10,7 +10,8 @@ The list is data only, in the same shape as ``permissions.py`` and
 ``notification_events.py``: a new audited action is one reviewed entry in
 ``AUDIT_ACTIONS`` and never a change to ``app.core.audit`` (Hard Rule 5). Each caller's
 change registers its own; user management (spec 06-01) registered seven ``user.*``
-actions, and the account's Google link and change registered two more.
+actions, the account's Google link and change registered two more, and role settings
+(spec 06-02) registered ``role_permission.updated``.
 
 ``AuditRegistry`` validates its entries when it is built, so a bad entry fails at import
 time: an empty or over-long ``action`` or ``target_type`` (both are ``varchar(64)``, and
@@ -196,6 +197,9 @@ _GOOGLE_EMAILS = (
     AuditFieldSpec("new_google_email", pii=True, max_length=MAX_FIELD_MAX_LENGTH),
 )
 """The Google Email linked before and after; both go in ``details`` only."""
+_MATRIX_VERSION = AuditFieldSpec("version", pii=False)
+_MATRIX_CELLS = AuditFieldSpec("cells", pii=False, max_length=64)
+"""The changed cells (role, key, before, after); callers put them in ``details`` only."""
 
 AUDIT_ACTIONS: tuple[AuditActionSpec, ...] = (
     AuditActionSpec(
@@ -213,6 +217,13 @@ AUDIT_ACTIONS: tuple[AuditActionSpec, ...] = (
     AuditActionSpec("user.deleted", "user", "event", "forbidden", ()),
     AuditActionSpec("user.google_linked", "user", "event", "forbidden", _GOOGLE_EMAILS),
     AuditActionSpec("user.google_changed", "user", "event", "forbidden", _GOOGLE_EMAILS),
+    AuditActionSpec(
+        "role_permission.updated",
+        "role_permission_matrix",
+        "change",
+        "forbidden",
+        (_MATRIX_VERSION, _MATRIX_CELLS),
+    ),
 )
 """Every registered action; each caller's change adds its own entries.
 
@@ -223,6 +234,9 @@ field and never a changed value, and ``user.deleted`` carries no field at all.
 Google link (in the profile or on sign-in) and its change of the linked Google account
 (spec 01-04): ``event``s, so a change is recorded even when two Google accounts report
 the same Email, with both Emails as personal data in ``details``.
+``role_permission.updated`` is written by the admin module's role settings (spec 06-02)
+when a save changes at least one cell: the matrix version goes in ``before`` and
+``after``, the changed cells in ``details``, and neither is personal data.
 """
 
 AUDIT_REGISTRY = AuditRegistry(AUDIT_ACTIONS)

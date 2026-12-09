@@ -945,21 +945,9 @@
       "note": "Both layers fully verify the Then; integration owns it because the session row's revoked and logout times are asserted directly against the database there."
     },
     {
-      "id": "06-01-S02",
-      "status": "moved",
-      "issue": 729,
-      "note": "The tab links to /admin/role-settings in this change; entering the role settings page is spec 06-02, so the acceptance is handed to #729 (user-management clarification Q3)."
-    },
-    {
       "id": "07-01-S22",
       "owner": "e2e",
       "note": "Several layers carry this ID; e2e owns it because opening the submenu, following the entry to the real page and reading which item carries aria-current is a browser journey; app-shell.test.tsx checks the marking alone."
-    },
-    {
-      "id": "06-02-S74",
-      "status": "moved",
-      "issue": 729,
-      "note": "Role-permission audit events are written only once role settings (06-02) ship; moved out of the audit-pii-purge change (#934)."
     },
     {
       "id": "06-01-S77",
@@ -1011,6 +999,82 @@
       "id": "06-01-S84",
       "owner": "integration",
       "note": "Both layers carry this ID; integration owns it because a keyword never matching a deleted account, nor its stored stand-in values, is a query condition; the frontend test checks the empty state."
+    },
+    {
+      "id": "06-02-S39",
+      "status": "moved",
+      "issue": 781,
+      "note": "Pending keys guard real operations only once 04-02 arbitration and final-exception actions exist; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
+    },
+    {
+      "id": "06-02-S42",
+      "status": "moved",
+      "issue": 763,
+      "note": "The resource condition needs a real task-detail operation; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
+    },
+    {
+      "id": "06-02-S43",
+      "status": "moved",
+      "issue": 766,
+      "note": "Lapsed membership needs real task membership management; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
+    },
+    {
+      "id": "06-02-S44",
+      "status": "moved",
+      "issue": 763,
+      "note": "The task-page permission union needs the real task detail page; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
+    },
+    {
+      "id": "06-02-S45",
+      "status": "moved",
+      "issue": 780,
+      "note": "Judging writes by the active role needs real workspace review writes; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
+    },
+    {
+      "id": "06-02-S46",
+      "status": "moved",
+      "issue": 777,
+      "note": "URL parameters granting no identity needs the real annotation workspace; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
+    },
+    {
+      "id": "06-02-S14",
+      "owner": "e2e",
+      "note": "Both layers carry this ID; e2e owns it because saving for real and then managing users on the real 使用者管理 page is a browser journey; router.test.tsx checks the tab switch against mocked responses."
+    },
+    {
+      "id": "06-02-S21",
+      "owner": "e2e",
+      "note": "Both layers carry this ID; e2e owns it because landing on the dashboard with the history replaced and no matrix request is seen in the browser; router.test.tsx checks the guard alone."
+    },
+    {
+      "id": "06-02-S22",
+      "owner": "e2e",
+      "note": "Both layers carry this ID; e2e owns it because arriving on the sign-in page without a matrix request is seen in the browser; router.test.tsx checks the guard alone."
+    },
+    {
+      "id": "06-02-S30",
+      "owner": "integration",
+      "note": "Both layers carry this ID; integration owns it because the 62 applicable cells are what the API returns from the stored matrix on both databases; the frontend test checks one checkbox per cell."
+    },
+    {
+      "id": "06-02-S48",
+      "owner": "integration",
+      "note": "Both layers carry this ID; integration owns it because leaving the version and the audit log untouched is asserted against the database; the frontend test checks the banner, the missing notice and the return to view mode."
+    },
+    {
+      "id": "06-02-S49",
+      "owner": "integration",
+      "note": "Both layers carry this ID; integration owns it because refusing a stale version is decided on the server under the version lock; the frontend test checks the banner and the reload action."
+    },
+    {
+      "id": "06-02-S51",
+      "owner": "integration",
+      "note": "Both layers carry this ID; integration owns it because the stored matrix and version after the losing save are read back from the database on both databases; e2e checks the conflict banner and the reload in two browsers."
+    },
+    {
+      "id": "07-01-S12",
+      "owner": "e2e",
+      "note": "Several layers carry this ID; e2e owns it because which sidebar item carries aria-current on the real role settings page is seen in the browser; the frontend tests check the route declaration and the marking alone."
     }
   ]
 }

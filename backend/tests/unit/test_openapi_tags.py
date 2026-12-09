@@ -160,6 +160,9 @@ EXPECTED_OPERATION_TAGS = {
     ("POST", "/api/v1/users"): ["account"],
     ("POST", "/api/v1/users/{userId}/password-setup-mails"): ["account"],
     ("DELETE", "/api/v1/users/{userId}"): ["account"],
+    ("GET", "/api/v1/role-matrix"): ["admin"],
+    ("PUT", "/api/v1/role-matrix"): ["admin"],
+    ("GET", "/api/v1/role-matrix-changes"): ["admin"],
 }
 
 
@@ -167,7 +170,7 @@ def test_the_tags_follow_the_contract(production_app: FastAPI) -> None:
     document = production_app.openapi()
     operations = _operations(document)
 
-    assert [entry["name"] for entry in document["tags"]] == ["account", "health"]
+    assert [entry["name"] for entry in document["tags"]] == ["account", "admin", "health"]
     assert {key: op["tags"] for key, op in operations.items()} == EXPECTED_OPERATION_TAGS
 
 

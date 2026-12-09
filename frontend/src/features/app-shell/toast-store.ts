@@ -7,7 +7,7 @@
  */
 import { useSyncExternalStore } from "react";
 
-import type { ToastVariant } from "@/components/ui/toast";
+import type { ToastPlacement, ToastVariant } from "@/components/ui/toast";
 
 /** A notice to show. */
 export interface ToastRequest {
@@ -22,6 +22,8 @@ export interface ToastRequest {
    * (error-trace-id design D4); a request without one leaves the key out.
    */
   traceId?: string | null;
+  /** Where the notice sits; left out, it takes the shell's default spot. */
+  placement?: ToastPlacement;
 }
 
 /** The notice on show. */

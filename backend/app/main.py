@@ -42,6 +42,7 @@ from app.mail import MailService
 from app.modules.account.router import router as account_router
 from app.modules.account.router.profile import EXPECTED_ACCOUNT_HEADER
 from app.modules.account.service import AccountPrincipalLoader, create_login_failure_store
+from app.modules.admin.router import router as admin_router
 from app.modules.admin.service import AdminPermissionMatrixProvider
 from app.modules.health.router import router as health_router
 
@@ -63,6 +64,7 @@ API_V1_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
 
 OPENAPI_TAGS: list[dict[str, str]] = [
     {"name": "account", "description": "Sign-in, sessions and the signed-in caller."},
+    {"name": "admin", "description": "Role permission matrix and its change history."},
     {"name": "health", "description": "Service and database availability check."},
 ]
 """One tag per backend module, in spec chapter order with ``health`` last (api-agent-rules A1).
@@ -166,6 +168,19 @@ def _flag_missing_scheduler(settings: Settings) -> None:
         _log.warning(SCHEDULER_DISABLED_LINE)
 
 
+def _mount_modules(app: FastAPI) -> None:
+    """Mount every module router under ``/api/v1`` with its module tag.
+
+    The module tag is given here, not in the module's ``APIRouter()``, so each operation
+    carries exactly one tag (api-agent-rules A1).
+    """
+    api = create_api_router()
+    api.include_router(health_router, tags=["health"])
+    api.include_router(account_router, tags=["account"])
+    api.include_router(admin_router, tags=["admin"])
+    app.include_router(api)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the API app.
 
@@ -246,8 +261,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     _attach_credentials(app, keys, codec, login_failure_store)
     # core.auth only defines the protocol; the account module implements it.
     app.state.principal_loader = AccountPrincipalLoader()
-    # core.authz only defines the protocol; the admin module owns the matrix. The admin
-    # router has no route yet, so it is not mounted and no admin tag is declared.
+    # core.authz only defines the protocol; the admin module owns the matrix.
     app.state.permission_matrix_provider = AdminPermissionMatrixProvider()
     _attach_mail(app, resolved)
 
@@ -275,12 +289,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(CorrelationIdMiddleware)
 
     register_exception_handlers(app)
-    api = create_api_router()
-    # The module tag is given here, not in the module's APIRouter(), so each
-    # operation carries exactly one tag (api-agent-rules A1).
-    api.include_router(health_router, tags=["health"])
-    api.include_router(account_router, tags=["account"])
-    app.include_router(api)
+    _mount_modules(app)
     assert_unique_operation_ids(app)
     install_openapi(app)
     return app

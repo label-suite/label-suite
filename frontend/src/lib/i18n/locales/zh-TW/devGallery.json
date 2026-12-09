@@ -133,10 +133,10 @@
     "body": "內容區，可捲動。焦點鎖在面板內，Esc 或點遮罩關閉。"
   },
   "contentTabs": {
-    "meta": "以連結切換頁面；目前分頁標 aria-selected",
     "label": "範例分頁",
     "first": "第一個分頁",
-    "second": "第二個分頁"
+    "second": "第二個分頁",
+    "buttonLabel": "範例按鈕型分頁"
   },
   "listToolbar": {
     "meta": "手機直向堆疊；768px 起同一列、動作靠右",

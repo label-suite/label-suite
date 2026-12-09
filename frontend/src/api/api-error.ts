@@ -26,7 +26,7 @@ export interface ApiErrorInit {
   traceId?: string | null;
   /** The error envelope's timestamp (UTC); set for `http` only. */
   timestamp?: string | null;
-  /** The envelope's `errors`; set for an `http` 422 only. */
+  /** The envelope's `errors`; set for an `http` 422 or 400 only. */
   fieldErrors?: ErrorDetail[] | null;
 }
 
@@ -41,7 +41,7 @@ export class ApiError extends Error {
   readonly traceId: string | null;
   /** The error envelope's timestamp, or null when there was no error envelope. */
   readonly timestamp: string | null;
-  /** Field-level validation errors of a 422, otherwise null. */
+  /** The per-item errors of a 422 or of a 400 application-rule error, otherwise null. */
   readonly fieldErrors: ErrorDetail[] | null;
 
   constructor(init: ApiErrorInit) {

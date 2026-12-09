@@ -1,14 +1,15 @@
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { getListUsersQueryKey } from "@/api/generated/label-suite";
 import type { ManagedUserData } from "@/api/generated/label-suite.schemas";
 import type { SheetSide } from "@/components/ui/sheet";
 
 import { AuditLogSheet } from "../audit-log/audit-log-sheet";
 import type { Notify } from "../notice";
+import { useAccessLoss, type QueryKeyPicker } from "../use-access-loss";
 import { DeleteUserDialog } from "./delete-user-dialog";
 import { DisableUserDialog } from "./disable-user-dialog";
-import { useAccessLoss } from "./use-access-loss";
 import { useDeleteFocus, type DeleteFocus } from "./use-delete-focus";
 import { useUserActions, type LiveUser, type UserActions } from "./use-user-actions";
 import { useUserList, type UserListState } from "./use-user-list";
@@ -21,6 +22,14 @@ import { UserListToolbar } from "./user-list-toolbar";
 import type { RowHandlers } from "./user-row-actions";
 import { UserTable } from "./user-table";
 import { UserTableSkeleton } from "./user-table-skeleton";
+
+/** The suffix every listAccountChanges key starts with, after the user id. */
+const ACCOUNT_CHANGES_SUFFIX = "/account-changes";
+
+/** The account lists and every account's change history (user-management design D11). */
+const userManagementReads: QueryKeyPicker = ([root]) =>
+  root === getListUsersQueryKey()[0] ||
+  (typeof root === "string" && root.endsWith(ACCOUNT_CHANGES_SUFFIX));
 
 /** Which dialog or panel is open, and for whom. */
 type OverlayKind =
@@ -61,7 +70,7 @@ export interface UserManagementViewProps {
  */
 export function UserManagementView(props: UserManagementViewProps) {
   const control = useUserListParams();
-  const access = useAccessLoss();
+  const access = useAccessLoss({ clears: userManagementReads });
   const { setPage } = control;
   const list = useUserList({
     params: control.params,

@@ -42,6 +42,7 @@ import type {
   GoogleSessionRequest,
   HealthDataResponse,
   ListAccountChangesParams,
+  ListRoleMatrixChangesParams,
   ListUsersParams,
   LoginOptionsDataResponse,
   LoginRequest,
@@ -65,6 +66,10 @@ import type {
   RegistrationAcceptedDataResponse,
   RegistrationRequest,
   RegistrationVerificationRequest,
+  RoleMatrixChangeDataPageResponse,
+  RoleMatrixDataResponse,
+  RoleMatrixUpdateDataResponse,
+  RoleMatrixUpdateRequest,
   SessionDataResponse,
   UpdateCurrentProfileAvatarBody,
   UpdateCurrentProfileAvatarHeaders,
@@ -2154,6 +2159,322 @@ export const useCreateRegistration = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getCreateRegistrationMutationOptions(options), queryClient);
     }
+
+/**
+ * Return the whole role permission matrix in display order.
+ *
+ * Cells that do not apply to a role's layer are not listed. A stored matrix that
+ * cannot be trusted is refused as a whole.
+ * @summary Get Role Matrix
+ */
+export const getRoleMatrix = (
+
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<RoleMatrixDataResponse>(
+      {url: `/api/v1/role-matrix`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetRoleMatrixQueryKey = () => {
+    return [
+    `/api/v1/role-matrix`
+    ] as const;
+    }
+
+
+export const getGetRoleMatrixQueryOptions = <TData = Awaited<ReturnType<typeof getRoleMatrix>>, TError = ErrorType<ErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoleMatrix>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRoleMatrixQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRoleMatrix>>> = ({ signal }) => getRoleMatrix(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRoleMatrix>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRoleMatrixQueryResult = NonNullable<Awaited<ReturnType<typeof getRoleMatrix>>>
+export type GetRoleMatrixQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return the whole role permission matrix in display order.
+ *
+ * Cells that do not apply to a role's layer are not listed. A stored matrix that
+ * cannot be trusted is refused as a whole.
+ * @summary Get Role Matrix
+ */
+export function useGetRoleMatrix<TData = Awaited<ReturnType<typeof getRoleMatrix>>, TError = ErrorType<ErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoleMatrix>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRoleMatrix>>,
+          TError,
+          Awaited<ReturnType<typeof getRoleMatrix>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the whole role permission matrix in display order.
+ *
+ * Cells that do not apply to a role's layer are not listed. A stored matrix that
+ * cannot be trusted is refused as a whole.
+ * @summary Get Role Matrix
+ */
+export function useGetRoleMatrix<TData = Awaited<ReturnType<typeof getRoleMatrix>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoleMatrix>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRoleMatrix>>,
+          TError,
+          Awaited<ReturnType<typeof getRoleMatrix>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the whole role permission matrix in display order.
+ *
+ * Cells that do not apply to a role's layer are not listed. A stored matrix that
+ * cannot be trusted is refused as a whole.
+ * @summary Get Role Matrix
+ */
+export function useGetRoleMatrix<TData = Awaited<ReturnType<typeof getRoleMatrix>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoleMatrix>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the whole role permission matrix in display order.
+ *
+ * Cells that do not apply to a role's layer are not listed. A stored matrix that
+ * cannot be trusted is refused as a whole.
+ * @summary Get Role Matrix
+ */
+export function useGetRoleMatrix<TData = Awaited<ReturnType<typeof getRoleMatrix>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoleMatrix>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRoleMatrixQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Save the whole role permission matrix against the version that was read.
+ *
+ * Only cells whose value differs from the stored one are written; a save that changes
+ * nothing keeps the version. Fixed cells, cells across layers and keys outside the
+ * whitelist are refused, each named in the errors.
+ * @summary Update Role Matrix
+ */
+export const updateRoleMatrix = (
+    roleMatrixUpdateRequest: BodyType<RoleMatrixUpdateRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<RoleMatrixUpdateDataResponse>(
+      {url: `/api/v1/role-matrix`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: roleMatrixUpdateRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateRoleMatrixMutationKey = () => ['updateRoleMatrix'] as const;
+
+export const getUpdateRoleMatrixMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRoleMatrix>>, TError,UpdateRoleMatrixMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateRoleMatrix>>, TError,UpdateRoleMatrixMutationVariables, TContext> => {
+
+const mutationKey = getUpdateRoleMatrixMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRoleMatrix>>, UpdateRoleMatrixMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateRoleMatrix(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateRoleMatrixMutationResult = NonNullable<Awaited<ReturnType<typeof updateRoleMatrix>>>
+    export type UpdateRoleMatrixMutationBody = BodyType<RoleMatrixUpdateRequest>
+    export type UpdateRoleMatrixMutationError = ErrorType<ErrorResponse>
+    export type UpdateRoleMatrixMutationVariables = {data: BodyType<RoleMatrixUpdateRequest>}
+
+    /**
+ * Save the whole role permission matrix against the version that was read.
+ *
+ * Only cells whose value differs from the stored one are written; a save that changes
+ * nothing keeps the version. Fixed cells, cells across layers and keys outside the
+ * whitelist are refused, each named in the errors.
+ * @summary Update Role Matrix
+ */
+export const useUpdateRoleMatrix = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRoleMatrix>>, TError,UpdateRoleMatrixMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateRoleMatrix>>,
+        TError,
+        UpdateRoleMatrixMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateRoleMatrixMutationOptions(options), queryClient);
+    }
+
+/**
+ * List the saved changes of the role permission matrix, newest first.
+ *
+ * Each record names who saved, the versions before and after, and the changed cells.
+ * @summary List Role Matrix Changes
+ */
+export const listRoleMatrixChanges = (
+    params?: ListRoleMatrixChangesParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<RoleMatrixChangeDataPageResponse>(
+      {url: `/api/v1/role-matrix-changes`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getListRoleMatrixChangesQueryKey = (params?: ListRoleMatrixChangesParams,) => {
+    return [
+    `/api/v1/role-matrix-changes`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListRoleMatrixChangesQueryOptions = <TData = Awaited<ReturnType<typeof listRoleMatrixChanges>>, TError = ErrorType<ErrorResponse>>(params?: ListRoleMatrixChangesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoleMatrixChanges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRoleMatrixChangesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRoleMatrixChanges>>> = ({ signal }) => listRoleMatrixChanges(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRoleMatrixChanges>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListRoleMatrixChangesQueryResult = NonNullable<Awaited<ReturnType<typeof listRoleMatrixChanges>>>
+export type ListRoleMatrixChangesQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * List the saved changes of the role permission matrix, newest first.
+ *
+ * Each record names who saved, the versions before and after, and the changed cells.
+ * @summary List Role Matrix Changes
+ */
+export function useListRoleMatrixChanges<TData = Awaited<ReturnType<typeof listRoleMatrixChanges>>, TError = ErrorType<ErrorResponse>>(
+ params: undefined |  ListRoleMatrixChangesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoleMatrixChanges>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRoleMatrixChanges>>,
+          TError,
+          Awaited<ReturnType<typeof listRoleMatrixChanges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the saved changes of the role permission matrix, newest first.
+ *
+ * Each record names who saved, the versions before and after, and the changed cells.
+ * @summary List Role Matrix Changes
+ */
+export function useListRoleMatrixChanges<TData = Awaited<ReturnType<typeof listRoleMatrixChanges>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListRoleMatrixChangesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoleMatrixChanges>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRoleMatrixChanges>>,
+          TError,
+          Awaited<ReturnType<typeof listRoleMatrixChanges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the saved changes of the role permission matrix, newest first.
+ *
+ * Each record names who saved, the versions before and after, and the changed cells.
+ * @summary List Role Matrix Changes
+ */
+export function useListRoleMatrixChanges<TData = Awaited<ReturnType<typeof listRoleMatrixChanges>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListRoleMatrixChangesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoleMatrixChanges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the saved changes of the role permission matrix, newest first.
+ *
+ * Each record names who saved, the versions before and after, and the changed cells.
+ * @summary List Role Matrix Changes
+ */
+export function useListRoleMatrixChanges<TData = Awaited<ReturnType<typeof listRoleMatrixChanges>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListRoleMatrixChangesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoleMatrixChanges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListRoleMatrixChangesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * Extend the session of this device and rotate its credentials. The body is ``{}``.

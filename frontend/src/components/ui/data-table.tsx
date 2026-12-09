@@ -12,8 +12,10 @@ import { cn } from "@/lib/utils";
 
 /** Props of {@link DataTable}. */
 export interface DataTableProps extends Omit<React.ComponentProps<"table">, "aria-label"> {
-  /** The table's accessible name; the scroll region gets the same name. */
-  label: string;
+  /** The table's accessible name; the scroll region gets the same name. Ignored when `labelledBy` is given. */
+  label?: string;
+  /** The id of a visible heading that names the table and the scroll region (`aria-labelledby`). */
+  labelledBy?: string;
   /** New rows are on the way: the old rows stay and the table reports `aria-busy`. */
   busy?: boolean;
   /** Extra classes for the scroll container. */
@@ -23,6 +25,7 @@ export interface DataTableProps extends Omit<React.ComponentProps<"table">, "ari
 /** The scroll container and the table. */
 function DataTable({
   label,
+  labelledBy,
   busy = false,
   className,
   containerClassName,
@@ -32,7 +35,8 @@ function DataTable({
     <div
       data-slot="data-table"
       role="region"
-      aria-label={label}
+      aria-label={labelledBy === undefined ? label : undefined}
+      aria-labelledby={labelledBy}
       tabIndex={0}
       className={cn(
         "overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
@@ -40,7 +44,8 @@ function DataTable({
       )}
     >
       <table
-        aria-label={label}
+        aria-label={labelledBy === undefined ? label : undefined}
+        aria-labelledby={labelledBy}
         aria-busy={busy ? true : undefined}
         className={cn(
           "w-full min-w-160 border-collapse text-left text-(length:--text-caption) whitespace-nowrap",

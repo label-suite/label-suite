@@ -2,9 +2,12 @@
 
 The provider implements ``app.core.authz.PermissionMatrixProvider``: one read of the
 version row and of the requested roles' cells for one key, nothing cached and nothing
-written. Every test here changes the matrix, so every one uses ``matrix_db``.
+written. Every test here changes the matrix, so every one uses ``matrix_db``. A missing
+version row or a fixed cell holding the wrong value is logged as one WARNING with no value
+(role-settings clarification Q9, Q10), and the lookup result stays the same.
 """
 
+import logging
 from collections.abc import AsyncIterator
 
 import pytest
@@ -16,6 +19,7 @@ from app.core.authz import MatrixLookup, PermissionMatrixProvider
 from app.core.permissions import PermissionKey
 from app.modules.admin.models import AdminRolePermission, AdminRolePermissionVersion
 from app.modules.admin.service import AdminPermissionMatrixProvider
+from tests.integration.admin.conftest import UncheckedWriter
 
 pytestmark = pytest.mark.integration
 
@@ -138,3 +142,63 @@ async def test_a_lookup_writes_nothing_and_leaves_no_pending_change(db: AsyncSes
     assert not db.new
     assert not db.dirty
     assert not db.deleted
+
+
+PROVIDER_LOGGER = "app.modules.admin.service.matrix_provider"
+
+
+def _warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == PROVIDER_LOGGER and record.levelno == logging.WARNING
+    ]
+
+
+async def test_a_missing_version_row_logs_one_warning(
+    matrix_db: AsyncEngine, db: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger=PROVIDER_LOGGER)
+    await _execute(matrix_db, delete(AdminRolePermissionVersion))
+
+    lookup = await AdminPermissionMatrixProvider().lookup(
+        db, "system", K.ADMIN_ROLE_SETTINGS_VIEW, frozenset({"super_admin"})
+    )
+
+    assert lookup.version is None
+    assert _warnings(caplog) == ["roleMatrix=version_missing"]
+
+
+async def test_a_fixed_cell_with_the_wrong_value_logs_its_key_and_role_only(
+    unchecked: UncheckedWriter, db: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger=PROVIDER_LOGGER)
+    await unchecked(
+        update(AdminRolePermission)
+        .where(_cell("system", "super_admin", "admin.role_settings.manage"))
+        .values(allowed=False)
+    )
+
+    lookup = await AdminPermissionMatrixProvider().lookup(
+        db, "system", K.ADMIN_ROLE_SETTINGS_MANAGE, frozenset({"super_admin"})
+    )
+
+    assert lookup == MatrixLookup(version=1, cells={"super_admin": False})
+    (message,) = _warnings(caplog)
+    assert message == (
+        "roleMatrix=fixed_cell_invalid key=admin.role_settings.manage role=super_admin"
+    )
+    assert "False" not in message
+    assert "allowed" not in message
+
+
+async def test_a_trustworthy_lookup_logs_nothing(
+    db: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger=PROVIDER_LOGGER)
+
+    await AdminPermissionMatrixProvider().lookup(
+        db, "system", K.ADMIN_ROLE_SETTINGS_VIEW, frozenset({"user", "super_admin"})
+    )
+
+    assert _warnings(caplog) == []

@@ -22,8 +22,6 @@ const TABS = [
  * The admin pages' tab row (user-management ui-design §元件樹 AdminTabs; spec
  * 06-01 §存取與分頁切換): 「使用者管理」 and 「角色設定」 as links, the current
  * one selected. 06-02 uses the same row, so it lives at the feature root.
- * Until 06-02 lands the role settings address is not registered and falls
- * through `/` to the dashboard (clarification Q3).
  */
 export function AdminTabs({ current }: AdminTabsProps) {
   const { t } = useTranslation("admin");

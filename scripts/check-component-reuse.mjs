@@ -81,7 +81,13 @@ export const MOVE = [];
 
 // Files whose name matches a spec only by accident: `reason` says why it is a
 // different component. Prefer renaming the file over adding a row here.
-export const NOT_SAME = [];
+export const NOT_SAME = [
+  {
+    file: "frontend/src/features/admin/role-settings/matrix-toolbar.tsx",
+    component: "list-toolbar",
+    reason: "角色權限矩陣區塊的標題、說明與編輯／儲存動作；List Toolbar 是列表上方的搜尋與篩選列",
+  },
+];
 
 const toPosix = (p) => p.split(sep).join("/");
 const lastWord = (name) => name.split("-").at(-1);

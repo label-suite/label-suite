@@ -37,7 +37,7 @@ export interface ErrorEnvelope {
   timestamp: string;
   /** Correlation id, equal to the X-Correlation-ID response header. */
   traceId: string;
-  /** Field-level errors of a 422; null or absent otherwise. */
+  /** Per-item errors of a 422 or a 400; null or absent otherwise. */
   errors?: ErrorDetail[] | null;
 }
 

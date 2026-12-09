@@ -10,7 +10,7 @@ import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
-import { ContentTab, ContentTabs } from "@/components/ui/content-tabs";
+import { ContentTab, ContentTabButton, ContentTabs } from "@/components/ui/content-tabs";
 import {
   DataTable,
   DataTableBody,
@@ -38,7 +38,12 @@ import {
 } from "@/components/ui/sheet";
 
 import { GallerySection } from "./gallery-section";
-import { catalogEntries, galleryItem, variantCatalog } from "./variant-catalog";
+import {
+  catalogEntries,
+  contentTabsSampleValues,
+  galleryItem,
+  variantCatalog,
+} from "./variant-catalog";
 
 const NAMESPACE = "devGallery";
 
@@ -75,7 +80,7 @@ export function SheetSection() {
   );
 }
 
-/** The Content Tabs section: two tabs, the first current. */
+/** The Content Tabs section: a link row and a button group, each of two tabs, the first current. */
 export function ContentTabsSection() {
   const { t } = useTranslation(NAMESPACE);
 
@@ -83,19 +88,48 @@ export function ContentTabsSection() {
     <GallerySection
       id="content-tabs"
       title={t("sections.content-tabs")}
-      meta={t("contentTabs.meta")}
+      meta={t("count.samples", { n: contentTabsSampleValues.length })}
     >
       {catalogEntries(variantCatalog.contentTabs.sample).map(([sample]) => (
         <div key={sample} data-gallery-item={galleryItem("content-tabs", "sample", sample)}>
-          <ContentTabs aria-label={t("contentTabs.label")}>
-            <ContentTab active href="#content-tabs">
-              {t("contentTabs.first")}
-            </ContentTab>
-            <ContentTab href="#content-tabs">{t("contentTabs.second")}</ContentTab>
-          </ContentTabs>
+          {sample === "links" ? <LinkTabsSample /> : <ButtonTabsSample />}
         </div>
       ))}
     </GallerySection>
+  );
+}
+
+/** Two link tabs, the first current. */
+function LinkTabsSample() {
+  const { t } = useTranslation(NAMESPACE);
+  return (
+    <ContentTabs aria-label={t("contentTabs.label")}>
+      <ContentTab active href="#content-tabs">
+        {t("contentTabs.first")}
+      </ContentTab>
+      <ContentTab href="#content-tabs">{t("contentTabs.second")}</ContentTab>
+    </ContentTabs>
+  );
+}
+
+/** Two button tabs that switch in place; the first starts current. */
+function ButtonTabsSample() {
+  const { t } = useTranslation(NAMESPACE);
+  const [current, setCurrent] = useState<"first" | "second">("first");
+  return (
+    <ContentTabs kind="buttons" aria-label={t("contentTabs.buttonLabel")}>
+      {(["first", "second"] as const).map((tab) => (
+        <ContentTabButton
+          key={tab}
+          active={tab === current}
+          onClick={() => {
+            setCurrent(tab);
+          }}
+        >
+          {t(`contentTabs.${tab}`)}
+        </ContentTabButton>
+      ))}
+    </ContentTabs>
   );
 }
 

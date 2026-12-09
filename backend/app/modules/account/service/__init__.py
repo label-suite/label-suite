@@ -5,6 +5,7 @@ limit (B11); import-linter still treats ``app.modules.account.service`` as one l
 Callers import from here, not from the submodules.
 """
 
+from app.modules.account.service.actor_names import MAX_ACTOR_IDS, ActorName, actor_names
 from app.modules.account.service.avatar_orphan_sweep import (
     AvatarOrphanSweepOutcome,
     AvatarOrphanSweepPolicy,
@@ -180,8 +181,10 @@ __all__ = [
     "get_google_account_change_service",
     "CHANGE_STATE_PREFIX",
     "EMAIL_CHANGE_LIMIT",
+    "MAX_ACTOR_IDS",
     "REAUTH_LIMIT_POLICY",
     "AccountPrincipalLoader",
+    "ActorName",
     "AccountUpdateConflictError",
     "AvatarOrphanSweepOutcome",
     "AvatarOrphanSweepPolicy",
@@ -263,6 +266,7 @@ __all__ = [
     "UserInvitationService",
     "UserNotDeactivatedError",
     "WindowCounterStore",
+    "actor_names",
     "create_login_failure_store",
     "display_email",
     "recorded_email",

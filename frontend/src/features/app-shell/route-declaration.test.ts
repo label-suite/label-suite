@@ -72,3 +72,36 @@ describe("the user management page's declaration (user-management D11)", () => {
     expect(admin?.children?.find((child) => child.key === "roleSettings")?.current).toBe(false);
   });
 });
+
+describe("the role settings page's declaration (role-settings ui-design §頁面與路由)", () => {
+  /** The handle /admin/role-settings declares in app/router.tsx. */
+  const ROLE_SETTINGS_HANDLE = {
+    navKey: "systemAdmin",
+    adminSubKey: "roleSettings",
+    roleIndicator: "systemAdmin",
+  };
+
+  it("[07-01-S12] marks System Administration and its 角色設定 entry as the current place, not 使用者管理", () => {
+    const model = buildSidebarNav({
+      systemRole: "super_admin",
+      taskRoles: NO_TASK_ROLE,
+      route: readRouteDeclaration([undefined, ROLE_SETTINGS_HANDLE]),
+    });
+
+    const current = model.items.filter((item) => item.current);
+    expect(current.map((item) => item.key)).toEqual(["systemAdmin"]);
+    const admin = model.items.find((item) => item.key === "systemAdmin");
+    expect(admin?.children?.find((child) => child.key === "roleSettings")?.current).toBe(true);
+    expect(admin?.children?.find((child) => child.key === "userManagement")?.current).toBe(false);
+  });
+
+  it("角色設定頁的角色標示讀作系統管理員: for an admin with no task role", () => {
+    const model = buildSidebarNav({
+      systemRole: "super_admin",
+      taskRoles: NO_TASK_ROLE,
+      route: readRouteDeclaration([ROLE_SETTINGS_HANDLE]),
+    });
+
+    expect(model.roleLabelKey).toBe("role.systemAdmin");
+  });
+});

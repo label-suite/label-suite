@@ -149,5 +149,183 @@
     "value": "{{field}}：<value></value>",
     "removed": "已清除",
     "resent": "已產生新的設定密碼連結，舊連結已失效。"
+  },
+  "roleSettings": {
+    "title": "角色設定",
+    "subtitle": "設定系統角色與任務角色的功能存取權限",
+    "matrix": {
+      "title": "角色權限矩陣",
+      "description": "設定各角色對平台功能的存取權限。「需任務角色」徽章表示需透過任務角色授權，不由系統角色直接控制。鎖頭圖示表示這一格固定開啟或固定關閉，不能修改。",
+      "permission": "功能權限",
+      "systemRoles": "系統角色",
+      "taskRoles": "任務角色",
+      "taskRoleRequired": "需任務角色",
+      "readOnly": "（唯讀）",
+      "fixedOn": "固定開啟，不能修改",
+      "fixedOff": "固定關閉，不能修改",
+      "invalid": "這一格的設定不合法",
+      "cell": "{{role}} × {{permission}}"
+    },
+    "roles": {
+      "user": "平台成員",
+      "super_admin": "系統管理員",
+      "project_leader": "專案負責人",
+      "reviewer": "審核員",
+      "annotator": "標記員"
+    },
+    "sections": {
+      "account": "帳號（Account）",
+      "dashboard": "儀表板（Dashboard）",
+      "task_management": "任務管理（Task Management）",
+      "annotation": "標記（Annotation）",
+      "dataset": "資料集（Dataset）",
+      "admin": "系統管理（Admin）"
+    },
+    "actions": {
+      "edit": "編輯",
+      "cancel": "取消",
+      "save": "儲存",
+      "history": "操作紀錄"
+    },
+    "mobile": {
+      "layers": "角色類型",
+      "roles": "角色",
+      "system": "系統角色",
+      "task": "任務角色"
+    },
+    "banners": {
+      "unsaved": "有未儲存的變更",
+      "conflictTitle": "版本衝突：設定已被其他管理員修改",
+      "conflictDescription": "請重新載入最新設定後再進行編輯，以避免覆蓋他人變更",
+      "reload": "重新載入",
+      "loadErrorTitle": "無法載入角色權限設定",
+      "loadErrorDescription": "這次沒有讀到設定，可能是網路或伺服器暫時有問題。已儲存的設定沒有受影響。",
+      "storedInvalidDescription": "存檔裡有認不得的權限鍵，或固定格被改過。已儲存的內容保持原樣，沒有被覆蓋；處理好之前不能編輯。",
+      "retry": "重試"
+    },
+    "discard": {
+      "title": "有未儲存的變更",
+      "description": "確定要放棄目前的修改？取消後所有變更將遺失。",
+      "keep": "繼續編輯",
+      "confirm": "放棄變更"
+    },
+    "notices": {
+      "saved": "角色權限設定已儲存",
+      "saveFailed": "無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。",
+      "invalidOne": "無法儲存：「{{cell}}」的設定不合法，你的修改仍保留。",
+      "invalidMany": "無法儲存：「{{cell}}」等 {{total}} 格的設定不合法，你的修改仍保留。"
+    },
+    "denied": {
+      "title": "無法開啟角色權限設定",
+      "description": "目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。",
+      "back": "回儀表板"
+    },
+    "history": {
+      "title": "操作紀錄",
+      "subtitle": "角色權限矩陣",
+      "close": "關閉",
+      "empty": "尚無操作紀錄",
+      "actor": "操作者：",
+      "action": "權限更新",
+      "unknownActor": "—"
+    },
+    "permissions": {
+      "accountProfileView": {
+        "description": "檢視個人設定頁",
+        "name": "檢視個人設定頁"
+      },
+      "accountProfileEdit": {
+        "description": "編輯個人資料與密碼",
+        "name": "編輯個人資料與密碼"
+      },
+      "dashboardView": {
+        "description": "檢視儀表板",
+        "name": "檢視儀表板"
+      },
+      "taskListView": {
+        "description": "檢視任務列表",
+        "name": "檢視任務列表"
+      },
+      "taskCreate": {
+        "description": "建立新任務",
+        "name": "建立新任務"
+      },
+      "taskDetailView": {
+        "description": "檢視任務詳情",
+        "name": "檢視任務詳情"
+      },
+      "taskDetailEdit": {
+        "description": "編輯任務設定",
+        "name": "編輯任務設定"
+      },
+      "taskMembersManage": {
+        "description": "管理任務成員與任務角色，含審核名冊",
+        "name": "管理任務成員與任務角色"
+      },
+      "taskLifecycleManage": {
+        "description": "發布、退回 draft、結案、重試 IAA、停用資料隔離",
+        "name": "推進任務生命週期"
+      },
+      "taskDelete": {
+        "description": "刪除 draft 任務",
+        "name": "刪除草稿任務"
+      },
+      "annotationAnnotate": {
+        "description": "以 annotator 模式執行標記",
+        "name": "以標記員身分標記"
+      },
+      "annotationReview": {
+        "description": "以 reviewer 模式執行審核",
+        "name": "以審核員身分審核"
+      },
+      "annotationExceptionResolve": {
+        "description": "最終例外池四種處置",
+        "name": "處置最終例外"
+      },
+      "annotationDisputeAdjudicate": {
+        "description": "arbiter_ids 為空時由專案負責人裁定爭議",
+        "name": "裁定爭議"
+      },
+      "datasetStatsView": {
+        "description": "檢視資料集統計",
+        "name": "看任務統計"
+      },
+      "datasetQualityView": {
+        "description": "檢視資料品質頁",
+        "name": "看品質分析"
+      },
+      "datasetExport": {
+        "description": "下載/匯出資料結果",
+        "name": "匯出資料"
+      },
+      "datasetIngestionView": {
+        "description": "看資料匯入與版本",
+        "name": "看資料匯入與版本"
+      },
+      "datasetIngestionCreate": {
+        "description": "匯入資料並建立版本",
+        "name": "匯入資料並建立版本"
+      },
+      "adminUserManagementView": {
+        "description": "進入使用者管理頁",
+        "name": "進入使用者管理頁"
+      },
+      "adminUserManagementManage": {
+        "description": "新增/編輯/停用使用者、指派 system role",
+        "name": "新增／編輯／停用使用者、指派系統角色"
+      },
+      "adminRoleSettingsView": {
+        "description": "進入角色權限設定頁",
+        "name": "進入角色權限設定頁"
+      },
+      "adminRoleSettingsManage": {
+        "description": "編輯並儲存角色權限矩陣",
+        "name": "編輯並儲存角色權限矩陣"
+      },
+      "adminPlatformOverviewView": {
+        "description": "檢視全平台統計",
+        "name": "檢視全平台統計"
+      }
+    }
   }
 }

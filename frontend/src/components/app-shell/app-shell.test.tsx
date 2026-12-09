@@ -418,6 +418,29 @@ describe("AppShell collapse", () => {
     expect(screen.getByRole("link", { name: "角色設定" })).toHaveAttribute("data-current", "false");
   });
 
+  it("[07-01-S12] marks 系統管理 as the one current page and 角色設定 as the current entry on the role settings page", async () => {
+    const user = userEvent.setup();
+    const onRoleSettings: ShellNavItem = {
+      ...SYSTEM_ADMIN,
+      current: true,
+      children: (SYSTEM_ADMIN.children ?? []).map((entry) => ({
+        ...entry,
+        current: entry.key === "roleSettings",
+      })),
+    };
+    render(<ShellHarness navItems={[{ ...DASHBOARD, current: false }, onRoleSettings]} />);
+    const trigger = screen.getByRole("button", { name: "系統管理" });
+
+    await user.click(trigger);
+
+    expect(currentPages()).toEqual([trigger]);
+    expect(screen.getByRole("link", { name: "角色設定" })).toHaveAttribute("data-current", "true");
+    expect(screen.getByRole("link", { name: "使用者管理" })).toHaveAttribute(
+      "data-current",
+      "false",
+    );
+  });
+
   it("點擊導覽連結、登出、語言與外觀不會收合", async () => {
     const user = userEvent.setup();
     const onToggle = vi.fn();
@@ -777,6 +800,26 @@ describe("AppShell in English", () => {
     expect(within(profile).getByTestId("role-indicator")).toHaveTextContent("General user");
   });
 
+  it("角色設定頁的角色標示讀作系統管理員: reads System Admin in English, never Super Admin", async () => {
+    render(
+      <ShellHarness
+        user={{ name: "王小明", email: "user@example.com", roleLabelKey: "role.systemAdmin" }}
+      />,
+    );
+    const chip = () =>
+      within(screen.getByRole("link", { name: /前往個人設定|Go to Profile/ })).getByTestId(
+        "role-indicator",
+      );
+    expect(chip()).toHaveTextContent("系統管理員");
+
+    await act(async () => {
+      await changeInterfaceLanguage("en");
+    });
+
+    expect(chip()).toHaveTextContent("System Admin");
+    expect(document.body.textContent).not.toContain("Super Admin");
+  });
+
   it("[07-01-S29] 術語缺少翻譯時顯示備用文字: a missing English name shows the Chinese one, never the key", async () => {
     const user = userEvent.setup();
     const onNavClick = vi.fn();
@@ -855,6 +898,55 @@ describe("the workspace tabs in the shell (workspace-tabs task 3.2; app-shell-si
 
     expect(screen.queryByText("Page content")).toBeNull();
     expect(screen.getByRole("button", { name: "回儀表板" })).toBeInTheDocument();
+  });
+});
+
+describe("where the shell places its notice (role-settings: only 06-02 asks for the bottom-right corner)", () => {
+  function viewport(): HTMLElement | null {
+    return document.querySelector<HTMLElement>('[data-slot="toast-viewport"]');
+  }
+
+  it("keeps a notice without a placement at the bottom centre of the main content", () => {
+    render(
+      <ShellHarness
+        notice={{ variant: "success", message: "已儲存", key: 1 }}
+        onNoticeDismiss={vi.fn()}
+      />,
+    );
+
+    expect(viewport()).toHaveAttribute("data-placement", "bottom-center");
+    expect(viewport()?.className).toContain("left-[calc(50%+120px)]");
+    expect(viewport()?.className).not.toContain("right-(--space-lg)");
+  });
+
+  it("puts a bottom-end notice in the bottom-right corner, a spacing token from both edges", () => {
+    render(
+      <ShellHarness
+        notice={{ variant: "success", message: "已儲存", key: 1, placement: "bottom-end" }}
+        onNoticeDismiss={vi.fn()}
+      />,
+    );
+
+    expect(viewport()).toHaveAttribute("data-placement", "bottom-end");
+    expect(viewport()?.className).toContain("right-(--space-lg)");
+    expect(viewport()?.className).toContain("bottom-(--space-lg)");
+    expect(viewport()?.className).not.toContain("left-[calc(50%+120px)]");
+    expect(viewport()?.className).not.toContain("-translate-x-1/2");
+  });
+
+  it("keeps a bottom-end notice clear of the phone's bottom navigation", () => {
+    render(
+      <ShellHarness
+        viewport="mobile"
+        notice={{ variant: "error", message: "失敗", key: 1, placement: "bottom-end" }}
+        onNoticeDismiss={vi.fn()}
+      />,
+    );
+
+    expect(viewport()).toHaveAttribute("data-placement", "bottom-end");
+    expect(viewport()?.className).toContain("bottom-25");
+    expect(viewport()?.className).toContain("right-(--space-lg)");
+    expect(viewport()?.className).toContain("w-[min(384px,calc(100vw-2*var(--space-lg)))]");
   });
 });
 

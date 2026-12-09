@@ -128,7 +128,8 @@ def error_response(
         catalog: The loaded message catalog.
         state: The request's ``scope["state"]``; its ``locale`` picks the
             message language, English when absent or unsupported.
-        errors: Field-level details, only for ``422``.
+        errors: Item-level details: ``422`` schema errors, or a ``400``
+            application-rule error that names the items it refused.
         params: Named values for the message template; they reach the client,
             so never pass internal identifiers.
         headers: Extra response headers, e.g. ``Allow`` for ``405``.

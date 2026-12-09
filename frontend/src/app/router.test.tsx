@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   clearWorkspaceTabs,
+  dismissToast,
   readRouteDeclaration,
   readWorkspaceTabDeclaration,
 } from "@/features/app-shell";
@@ -43,6 +44,13 @@ import {
   signedOutHandlers,
   type AccountErrorCode,
 } from "@/test/session-fixtures";
+import {
+  ROLE_MATRIX_CHANGES_URL,
+  ROLE_MATRIX_URL,
+  defaultMatrix,
+  roleMatrixHandler,
+  roleMatrixSavedBody,
+} from "@/test/role-matrix-fixtures";
 import { USERS_URL, usersHandler } from "@/test/user-fixtures";
 
 import { App } from "./app";
@@ -108,6 +116,8 @@ afterEach(() => {
   // Each test starts as a fresh browser tab: no stored or remembered workspace tabs.
   window.sessionStorage.clear();
   clearWorkspaceTabs();
+  // The shell's one notice outlives a test; a test that shows one must not leak it.
+  dismissToast();
 });
 
 describe("the guard while the session is being checked", () => {
@@ -808,6 +818,217 @@ describe("the user management page (06-01 §存取與分頁切換)", () => {
   });
 });
 
+describe("the role settings page (06-02 §進到角色設定)", () => {
+  // 06-02-S01's route half: the tab leads to the page; the whole journey is e2e 10.1.
+  it("[06-01-S02] switches from 使用者管理 to the current 角色設定 tab without falling back to the dashboard", async () => {
+    const user = userEvent.setup();
+    server.use(signedInHandler(SAMPLE_ADMIN), usersHandler(), roleMatrixHandler());
+
+    const current = openAt("/admin/user-management");
+    await user.click(await screen.findByRole("tab", { name: "角色設定" }));
+
+    await expectPath(current, "/admin/role-settings");
+    expect(await screen.findByRole("heading", { level: 1, name: "角色設定" })).toBeInTheDocument();
+    expect(screen.getByText("設定系統角色與任務角色的功能存取權限")).toBeInTheDocument();
+    const tabs = screen.getByRole("tablist", { name: "管理功能分頁" });
+    expect(within(tabs).getByRole("tab", { name: "角色設定" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(within(tabs).getByRole("tab", { name: "使用者管理" })).toHaveAttribute(
+      "aria-selected",
+      "false",
+    );
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "角色權限矩陣" }),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — 角色設定");
+    });
+  });
+
+  it("[06-02-S21] sends a platform member to the dashboard, replacing history and reading nothing", async () => {
+    server.use(signedInHandler(SPEC_MEMBER));
+    const before = window.history.length;
+
+    const current = openAt("/admin/role-settings");
+
+    await expectPath(current, "/dashboard/dashboard");
+    expect(await screen.findByRole("heading", { level: 1, name: "儀表板" })).toBeInTheDocument();
+    expect(window.history.length).toBe(before);
+    expect(countOf(`GET ${ROLE_MATRIX_URL}`)).toBe(0);
+    expect(seen.some((request) => request.startsWith(`GET ${ROLE_MATRIX_CHANGES_URL}`))).toBe(
+      false,
+    );
+  });
+
+  it("[06-02-S22] sends a signed-out visitor to the sign-in page, reading no matrix", async () => {
+    server.use(...signedOutHandlers());
+    const before = window.history.length;
+
+    const current = openAt("/admin/role-settings");
+
+    await expectPath(current, "/account/login");
+    expect(await screen.findByRole("region", { name: "登入" })).toBeInTheDocument();
+    expect(window.history.length).toBe(before);
+    expect(countOf(`GET ${ROLE_MATRIX_URL}`)).toBe(0);
+    expect(seen.some((request) => request.startsWith(`GET ${ROLE_MATRIX_CHANGES_URL}`))).toBe(
+      false,
+    );
+  });
+
+  it("[06-02-S14] switches back to 使用者管理 after a successful save, where the list loads and the add form opens", async () => {
+    const user = userEvent.setup();
+    server.use(
+      signedInHandler(SAMPLE_ADMIN),
+      usersHandler(),
+      roleMatrixHandler(),
+      http.put(ROLE_MATRIX_URL, () =>
+        HttpResponse.json(
+          roleMatrixSavedBody(
+            true,
+            defaultMatrix(4, [
+              { roleKey: "reviewer", permissionKey: "dataset.export", allowed: true },
+            ]),
+          ),
+        ),
+      ),
+    );
+
+    const current = openAt("/admin/role-settings");
+    await screen.findByRole("table", { name: "角色權限矩陣" });
+    await user.click(screen.getByRole("button", { name: "編輯" }));
+    await user.click(screen.getByRole("checkbox", { name: "審核員 × 下載/匯出資料結果" }));
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+    expect(await screen.findByText("角色權限設定已儲存")).toBeInTheDocument();
+    expect(current.state.location.pathname).toBe("/admin/role-settings");
+    await user.click(screen.getByRole("tab", { name: "使用者管理" }));
+
+    await expectPath(current, "/admin/user-management");
+    expect(await screen.findByRole("cell", { name: "Alex Wang" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "新增使用者" }));
+    expect(await screen.findByRole("dialog", { name: "新增使用者" })).toBeInTheDocument();
+  });
+
+  it("[06-02-S55] shows the saved notice in the bottom-right corner", async () => {
+    const user = userEvent.setup();
+    server.use(
+      signedInHandler(SAMPLE_ADMIN),
+      roleMatrixHandler(),
+      http.put(ROLE_MATRIX_URL, () =>
+        HttpResponse.json(
+          roleMatrixSavedBody(
+            true,
+            defaultMatrix(4, [
+              { roleKey: "reviewer", permissionKey: "dataset.export", allowed: true },
+            ]),
+          ),
+        ),
+      ),
+    );
+
+    openAt("/admin/role-settings");
+    await screen.findByRole("table", { name: "角色權限矩陣" });
+    await user.click(screen.getByRole("button", { name: "編輯" }));
+    await user.click(screen.getByRole("checkbox", { name: "審核員 × 下載/匯出資料結果" }));
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    expect(await screen.findByText("角色權限設定已儲存")).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="toast-viewport"]')).toHaveAttribute(
+      "data-placement",
+      "bottom-end",
+    );
+  });
+
+  it("[06-02-S56] shows the general save failure in the bottom-right corner", async () => {
+    const user = userEvent.setup();
+    server.use(
+      signedInHandler(SAMPLE_ADMIN),
+      roleMatrixHandler(),
+      http.put(ROLE_MATRIX_URL, () =>
+        HttpResponse.json(errorBody({ code: "INTERNAL_ERROR" }), { status: 500 }),
+      ),
+    );
+
+    openAt("/admin/role-settings");
+    await screen.findByRole("table", { name: "角色權限矩陣" });
+    await user.click(screen.getByRole("button", { name: "編輯" }));
+    await user.click(screen.getByRole("checkbox", { name: "審核員 × 下載/匯出資料結果" }));
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    expect(
+      await screen.findByText("無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。"),
+    ).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="toast-viewport"]')).toHaveAttribute(
+      "data-placement",
+      "bottom-end",
+    );
+  });
+
+  it("編輯中途被降為平台成員: a refused save takes a demoted admin to the dashboard, replacing history, with no notice", async () => {
+    const user = userEvent.setup();
+    let demoted = false;
+    server.use(
+      http.get(CURRENT_SESSION_URL, () =>
+        HttpResponse.json(sessionBody(demoted ? SPEC_MEMBER : SAMPLE_ADMIN)),
+      ),
+      roleMatrixHandler(),
+      http.put(ROLE_MATRIX_URL, () => {
+        demoted = true;
+        return HttpResponse.json(
+          { ...errorBody({ code: "INTERNAL_ERROR" }), code: "PERMISSION_DENIED" },
+          { status: 403 },
+        );
+      }),
+    );
+    const before = window.history.length;
+
+    const current = openAt("/admin/role-settings");
+    await screen.findByRole("table", { name: "角色權限矩陣" });
+    await user.click(screen.getByRole("button", { name: "編輯" }));
+    await user.click(screen.getByRole("checkbox", { name: "審核員 × 下載/匯出資料結果" }));
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    await expectPath(current, "/dashboard/dashboard");
+    expect(window.history.length).toBe(before);
+    expect(screen.queryByText("無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "無法開啟角色權限設定" })).toBeNull();
+    // The shell keeps one toast across tests; this page must not have shown an error one.
+    expect(document.querySelector("[data-slot=toast][data-variant=error]")).toBeNull();
+  });
+
+  it("reads the role label 系統管理員, and System Admin in English", async () => {
+    const user = userEvent.setup();
+    server.use(signedInHandler(SAMPLE_ADMIN), roleMatrixHandler());
+
+    openAt("/admin/role-settings");
+    await screen.findByRole("heading", { level: 1, name: "角色設定" });
+
+    const chipRole = () => screen.getByTestId("role-indicator").textContent;
+    expect(chipRole()).toBe("系統管理員");
+    await user.click(screen.getByRole("button", { name: /ZH/ }));
+    await waitFor(() => {
+      expect(chipRole()).toBe("System Admin");
+    });
+    expect(document.body.textContent).not.toContain("Super Admin");
+  });
+
+  it("shows one workspace tab named 角色設定, with no chip", async () => {
+    server.use(signedInHandler(SAMPLE_ADMIN), roleMatrixHandler());
+
+    openAt("/admin/role-settings");
+
+    const strip = await screen.findByRole("tablist", { name: "工作頁籤" });
+    await waitFor(() => {
+      expect(
+        within(strip)
+          .getAllByRole("tab")
+          .map((tab) => tab.textContent),
+      ).toEqual(["角色設定"]);
+    });
+  });
+});
+
 describe("createAppRouter in development mode", () => {
   beforeEach(() => {
     server.use(...signedOutHandlers());
@@ -1140,6 +1361,29 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
       expect(declaresNavKey(fixture.handle)).toBe(true);
       expect(declaresWorkspaceTab(fixture.handle)).toBe(true);
     }
+  });
+
+  it("puts the role settings page beside user management under the system-admin guard", () => {
+    const current = createAppRouter();
+    router = current;
+
+    const shell = current.routes
+      .flatMap((route) => route.children ?? [])
+      .flatMap((route) => route.children ?? [])
+      .find(drawsShell);
+    const adminGuard = shell?.children?.[2];
+    const roleSettings = adminGuard?.children?.[1];
+    expect([roleSettings?.path, readRouteDeclaration([roleSettings?.handle])]).toEqual([
+      "/admin/role-settings",
+      { navKey: "systemAdmin", adminSubKey: "roleSettings", roleIndicator: "systemAdmin" },
+    ]);
+    expect(readWorkspaceTabDeclaration([roleSettings?.handle])).toEqual({
+      kind: "roleSettings",
+      title: "workspaceTabs.pageName.roleSettings",
+      iconNavKey: "systemAdmin",
+      identity: "viewState",
+      reportsUnsaved: false,
+    });
   });
 
   it("fails and names the path when a route under the shell declares no navKey", () => {

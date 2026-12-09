@@ -528,6 +528,8 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 ### 決定
 
 一個模組要讀或寫另一個模組的資料，只由自己的 service 呼叫對方 service 公開的函式；router 只呼叫自己模組的 service。每一處在 independence 契約加一條附理由註解的 `ignore_imports`，左邊必須是呼叫方自己的 `service`，右邊只准是對方的 `service`，不准是 `repository` 或 `models`。
+放行寫到呼叫端實際做 import 的 service 子模組，一處一條：`app.modules.<呼叫方>.service.<子模組> -> app.modules.<對方>.service`；呼叫方的 service 是單檔時寫到 `service`。右邊是對方的 service 套件整體，不寫到對方的子模組。
+跨模組呼叫的回傳型別放在被呼叫端 service 層的公開介面，由對方的 `service/__init__.py` 匯出，呼叫端只依賴它，不 import 對方的 `schemas`、`models` 或 `repository`。
 跨模組寫入時，被呼叫的 service 不 commit，由發起動作的 service 在同一個交易裡 commit（交易由 service 擁有，見 [B4](../rules/backend-agent-rules.mdx#b4-交易的擁有層)）。
 模組之間允許雙向依賴；約定只 import 對方的模組（例如 `import app.modules.task.service as task_service`），不寫頂層的 `from app.modules.task.service import fn`，以免循環 import。
 允許的放行形式見 [B12 的例外](../rules/backend-agent-rules.mdx#b12-單一入口)。稽核紀錄不走這條路，見 [D13](#d13-稽核紀錄的-model-與寫入函式放在-core)。
@@ -605,7 +607,7 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 
 ### 考慮過的選項
 
-`ignore_imports` 的條數以「有向模組對一條」估計，是下限（計算單位未決，見 [§待決](#待決) 第 1 列）。
+`ignore_imports` 一處一條，寫到呼叫端實際做 import 的 service 子模組（[D12](#d12-跨模組呼叫只走-service-對-service-的公開函式)）；這裡的條數以「有向模組對一條」估計，是下限，同一對模組若有多個子模組各自 import，會多出條數。
 
 | 選項 | 好處 | 代價 | 結論 |
 | :--- | :--- | :--- | :--- |
@@ -626,7 +628,7 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 **變容易**
 
 - 03 與 04 之間的讀寫與「定稿 → 轉狀態 → 建評分工作」都在 `task` 一個模組裡，用同一個 service 的交易
-- 預期的跨模組 service 呼叫約 5 處，雙向依賴只有 `task`↔`dataset` 一對
+- 預期的跨模組 service 呼叫約 6 處，雙向依賴只有 `task`↔`dataset` 一對
 - 06-01 只動 `account` 的表，放進 `account` 不新增跨模組呼叫
 - 開新模組或加表時，表歸哪個模組已經定好，不必由各 change 的 `sd` 臨場決定
 
@@ -641,7 +643,7 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 ### 什麼情況要重新討論
 
 - 審查反覆發現 `task` 套件裡 03 的檔案直接使用 04 的 repository，或反過來
-- 實際加進 `backend/pyproject.toml` 的跨模組 `ignore_imports` 超過 7 條：[backend-modules.mdx](../../diagrams/architecture/backend-modules.mdx#預期的跨模組呼叫) 的 5 條確定項，加上看設計（`account` → `task`）與以後才需要（`dashboard` → `account`）的兩處；07-04 通知或 `ai_runs` 落地時新增的呼叫不算在內
+- 實際加進 `backend/pyproject.toml` 的跨模組 `ignore_imports` 超過 7 條：[backend-modules.mdx](../../diagrams/architecture/backend-modules.mdx#預期的跨模組呼叫) 的 6 條確定項，加上看設計（`account` → `task`）與以後才需要（`dashboard` → `account`）的兩處；07-04 通知或 `ai_runs` 落地時新增的呼叫不算在內
 - 03 與 04 的 issue 並行派工時反覆在 `app/modules/task/` 發生衝突
 
 ## D15 共用基礎建設的 Celery task 落在它自己的頂層套件
@@ -703,22 +705,17 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 | D10 | 個人 repo ADR-024 的 §Dialect-Specific Paths 第一條「Atomic upsert (FR-083)」：Celery 背景工作的寫入在兩層都要原子，依 dialect 偵測選 PostgreSQL 或 SQLite 的 `on_conflict_do_update()`／`on_conflict_do_nothing()`，兩層都不得用 `session.merge()` 或 check-then-act。選項 A 與選項 C 的拒絕理由都出自這一條；選項 B、D 是推論。本 repo 既有的 [B9](../rules/backend-agent-rules.mdx#b9-celery-的界線) 已要求 task 冪等，本節是第一次把理由與「冪等要落在結果表的唯一鍵上」寫下來（[#490](https://github.com/label-suite/label-suite/issues/490)）。重試三次的設定出自 [architecture.mdx 的 §非同步任務](../architecture.mdx#非同步任務)；`trial_round_id` 當 PK 兼 FK 出自[資料表字典](../../diagrams/architecture/data-table-dictionary.mdx)的 `task_trial_iaa_result` |
 | — | 個人 repo ADR-024 後來的修訂（以資料庫 trigger 保護 append-only 與封存的資料表）、ADR-022 的轉移表與快照不變式，不在 [architecture.mdx](../architecture.mdx) 裡，本 ADR 不收；它們屬於資料庫與業務規格，由各自的 change 決定是否採用 |
 | D11 | 個人 repo ADR-026（Context 的兩類字串與兩種反模式、Alternatives Considered 的三個選項與拒絕理由、Decision 的兩層與前端渲染契約、Consequences 的 Easier 與 Harder）。**兩處與來源不同**：來源把後端那一層的欄位叫 `detail`，本 repo 的人讀訊息在回應外層的 `message`（見 [D5](#d5-api-路徑前綴與成功回應外層) 與 [api-agent-rules 的 A8](../rules/api-agent-rules.mdx#a8-i18n-的兩層分工)）；來源 Harder 第 1 條把「字串不得內嵌」的強制放在 `.claude/rules/backend.md`，本 repo 沒有那份 canon（決定於 [#53](https://github.com/label-suite/label-suite/issues/53)），該條由 A8 的禁止格承接。來源的 `Accept-Language` 解析細節（q-value、`*` 通配、`q=0` 拒絕、全部被拒回 `406`）已在 A8，本節不重述。**來源的 Alternatives Considered 只有選項、說明與拒絕理由三欄**，所以選項表的「好處」與「代價」兩欄是推論；**來源也沒有「什麼情況要重新討論」這一節**，該節的兩條同樣是推論 |
-| D12 | 維護者 2026-11-27 的裁定 1，記在 [#749](https://github.com/label-suite/label-suite/issues/749) 本文（只記做法與不准的兩層，沒有記選項的好處與代價；選項表只填本節「後果」已有的事實，其餘留「—」）；契約原本的寫法出自 `backend/pyproject.toml` 跨模組契約上方的註解；`ignore_imports` 的寫法與檢查見 [B12](../rules/backend-agent-rules.mdx#b12-單一入口)；寫入、雙向依賴與 import 寫法、只准 service 對 service 三項，出自維護者 2026-11-27 對 [#749 檢查點](https://github.com/label-suite/label-suite/issues/749#issuecomment-7208259754)的補充裁定（只 import 模組的理由是避免循環 import，其餘只記做法，沒有記理由）；重新討論條件改寫自 [D3](#d3-後端採模組內分層) 原本的「跨模組共用的 service 或 schema 沒有合適的位置」，去掉其中已經過去的「第一批模組合併之後」 |
+| D12 | 放行寫到子模組與回傳型別放對方 service 公開介面兩項，出自 role-settings change 的 design D7 與 clarification Q11、Q12（替代方案只有 design D7 記錄的「`admin` 的 repository 直接 join `users`」，違反本決定的 service 對 service；放行粒度的理由只記到「放行範圍最小」，回傳型別的理由只記到「型別跟著提供者走」）；維護者 2026-11-27 的裁定 1，記在 [#749](https://github.com/label-suite/label-suite/issues/749) 本文（只記做法與不准的兩層，沒有記選項的好處與代價；選項表只填本節「後果」已有的事實，其餘留「—」）；契約原本的寫法出自 `backend/pyproject.toml` 跨模組契約上方的註解；`ignore_imports` 的寫法與檢查見 [B12](../rules/backend-agent-rules.mdx#b12-單一入口)；寫入、雙向依賴與 import 寫法、只准 service 對 service 三項，出自維護者 2026-11-27 對 [#749 檢查點](https://github.com/label-suite/label-suite/issues/749#issuecomment-7208259754)的補充裁定（只 import 模組的理由是避免循環 import，其餘只記做法，沒有記理由）；重新討論條件改寫自 [D3](#d3-後端採模組內分層) 原本的「跨模組共用的 service 或 schema 沒有合適的位置」，去掉其中已經過去的「第一批模組合併之後」 |
 | D13 | 維護者 2026-11-27 的裁定 2，記在 [#749](https://github.com/label-suite/label-suite/issues/749) 本文（只記做法與判準，沒有列出其他選項；選項 A 的代價取自本節「後果」）；`audit_events` 的性質見 [ADR-008 的 D6](008-deployment-and-operations.mdx#d6-使用者行為記在單一只新增的-audit_events-表)；model 的載入方式出自 `backend/alembic/env.py`；重新討論條件由裁定的判準反推，來源沒有記錄 |
 | D14 | 維護者 2026-11-27 選定方案 C 並把 06-01 放 `account`，記在 [#750 的檢查點](https://github.com/label-suite/label-suite/issues/750#issuecomment-7208259366)（只記選擇，沒有記理由）；四個選項與它們的好處、代價取自 #750 的方案比較（第二則檢查點所述、給維護者看過的 artifact），比較中的數字出自[資料表字典](../../diagrams/architecture/data-table-dictionary.mdx)的分組與關聯限制、各規格頁的資料欄位與 `backend/pyproject.toml` 的 independence 契約；九組各一個模組的 28–32 條是粗估，沒有逐項列；02-01 用獨立 `dashboard` 模組是維護者另一次的選擇，記在 [#750 的檢查點](https://github.com/label-suite/label-suite/issues/750#issuecomment-7208521478)（只記選擇，沒有記理由），三種取法取自方案比較 §八 第 7 題；重新討論的第 2 條的 7 取自方案比較 C 的範圍 5–8 扣掉 06-01 的 1 條；其餘兩條由「變困難」反推，來源沒有記錄 |
 | D15 | email-celery-worker 的 design D1（task 放 `app/modules/mail/` 與 `app/core/` 兩個替代方案的代價）與 clarification Q8（決議）；選項 C 的好處取自 design D1，選項 A、B 沒有記錄好處；重新討論條件由決定反推，來源沒有記錄 |
-
-## 待決
-
-| # | 問題 | 卡住什麼 | 誰決定 |
-| :--- | :--- | :--- | :--- |
-| 1 | `ignore_imports` 的計算單位：一個有向模組對一條，還是呼叫端的 service 是套件時每個子模組各一條，或每個公開函式各一條 | [D14](#d14-後端業務模組的切分) 的條數估計只是下限；[B12](../rules/backend-agent-rules.mdx#b12-單一入口) 的放行要寫到多細 | 維護者 |
-| 2 | 跨模組呼叫的回傳型別若定義在被呼叫端的 `schemas`，呼叫端要 import 對方的 `schemas`，而 [D12](#d12-跨模組呼叫只走-service-對-service-的公開函式) 的放行右邊只准 `service`：型別放哪裡 | 第一個有跨模組呼叫的 change 的 service 簽章 | 維護者 |
 
 ## 決策紀錄
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-08 | 跨模組呼叫的回傳型別放被呼叫端 service 層的公開介面，由 `service/__init__.py` 匯出，呼叫端不 import 對方的 `schemas`（[D12](#d12-跨模組呼叫只走-service-對-service-的公開函式)）；型別跟著提供者走 | 原待決第 2 列：型別放對方的 `schemas` 會讓放行右邊超出 `service` | [#729](https://github.com/label-suite/label-suite/issues/729)；role-settings clarification Q11 |
+| 2026-12-08 | `ignore_imports` 寫到呼叫端實際做 import 的 service 子模組，一處一條（[D12](#d12-跨模組呼叫只走-service-對-service-的公開函式)）；放行範圍最小。第一條為 `app.modules.admin.service.operation_log -> app.modules.account.service` | 原待決第 1 列：計算單位未決（一個有向模組對一條，或每個子模組、每個公開函式各一條） | [#729](https://github.com/label-suite/label-suite/issues/729)；role-settings clarification Q12 |
 | 2026-12-02 | 將成功訊息固定英文，錯誤依請求語言協商（[D11](#d11-i18n-分前端與後端兩層)） | 成功與錯誤共用語言協商 | [#910](https://github.com/label-suite/label-suite/issues/910) |
 | 2026-11-30 | 第二個有 task 的共用基礎建設 `app/scheduler/` 沿用 `include` 登記，做法仍適用：task 由 `app/worker.py` 的 `TASK_MODULES` 帶入，`app.core.celery_app` 仍不 import 任何 task。不同的是 `app/scheduler/` 不是入口套件，而是列在每條入口契約 `source_modules` 裡的非入口套件，另有契約 `Scheduler entry does not import modules`；D15 的落點因此改寫成「它自己的頂層套件」，入口套件與非入口套件兩種都可以（[D15](#d15-共用基礎建設的-celery-task-落在它自己的頂層套件)） | D15 只寫「落在它的入口套件」（「什麼情況要重新討論」第 1 條已觸發） | [#857](https://github.com/label-suite/label-suite/issues/857)；daily-scheduler design D3、system-design T5 |
 | 2026-11-29 | 申請重設密碼以 FastAPI `BackgroundTasks` 在回應送出之後發布一次 `.delay()`；寄送、重試與逾時仍全由 Celery 處理。[D8](#d8-非同步任務用-celery-加-redis) 不採用候選 D 的理由不受影響，因為 `BackgroundTasks` 只延後發布、不執行任務本體 | —（D8 原本沒有寫發布的時機） | [#724](https://github.com/label-suite/label-suite/issues/724)；reset-password clarification Q8 |

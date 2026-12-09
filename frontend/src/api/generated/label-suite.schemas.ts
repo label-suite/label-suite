@@ -245,13 +245,13 @@ export interface EmailChangeVerificationRequest {
 }
 
 /**
- * One field-level validation error of a ``422`` response.
+ * One item-level error of a ``422`` response or a ``400`` application-rule error.
  *
  * Attributes:
  *     location: ``body``, ``query``, ``path``, ``header`` or ``cookie``.
  *     field: Dot-joined camelCase field path; ``""`` for the whole location.
- *     code: The Pydantic error type, e.g. ``missing``.
- *     message: The Pydantic message (English, not localised).
+ *     code: The Pydantic error type, e.g. ``missing``, or the endpoint's rule code.
+ *     message: The Pydantic or rule message (English, not localised).
  */
 export interface ErrorDetail {
   code: string;
@@ -263,8 +263,8 @@ export interface ErrorDetail {
 /**
  * The error envelope shared by every ``4xx`` and ``5xx`` response.
  *
- * ``data`` is always ``None``; ``errors`` is a non-empty list only for ``422``
- * and ``None`` otherwise.
+ * ``data`` is always ``None``; ``errors`` is a non-empty list for ``422`` and
+ * for a ``400`` application-rule error that names its items, ``None`` otherwise.
  */
 export interface ErrorResponse {
   code: string;
@@ -769,6 +769,36 @@ export interface PendingEmailChangeDataResponse {
   traceId: string;
 }
 
+export type PermissionKeyDataLayer = typeof PermissionKeyDataLayer[keyof typeof PermissionKeyDataLayer];
+
+
+export const PermissionKeyDataLayer = {
+  system: 'system',
+  task: 'task',
+} as const;
+
+export type PermissionKeyDataSection = typeof PermissionKeyDataSection[keyof typeof PermissionKeyDataSection];
+
+
+export const PermissionKeyDataSection = {
+  account: 'account',
+  dashboard: 'dashboard',
+  task_management: 'task_management',
+  annotation: 'annotation',
+  dataset: 'dataset',
+  admin: 'admin',
+} as const;
+
+/**
+ * One whitelisted permission key and where it is shown.
+ */
+export interface PermissionKeyData {
+  enabled: boolean;
+  key: string;
+  layer: PermissionKeyDataLayer;
+  section: PermissionKeyDataSection;
+}
+
 /**
  * ``data`` of reading or changing the caller's profile.
  *
@@ -899,6 +929,196 @@ export interface RegistrationVerificationRequest {
      * @maxLength 512
      */
   token: string;
+}
+
+/**
+ * Who saved: the current name, or only the deletion code once the account is deleted.
+ */
+export interface RoleMatrixActorData {
+  deletedCode: string | null;
+  name: string | null;
+}
+
+/**
+ * One changed cell of a save, raw role and key as recorded.
+ */
+export interface RoleMatrixCellChangeData {
+  after: boolean;
+  before: boolean;
+  permissionKey: string;
+  roleKey: string;
+}
+
+export type RoleMatrixCellDataRoleKey = typeof RoleMatrixCellDataRoleKey[keyof typeof RoleMatrixCellDataRoleKey];
+
+
+export const RoleMatrixCellDataRoleKey = {
+  user: 'user',
+  super_admin: 'super_admin',
+  project_leader: 'project_leader',
+  reviewer: 'reviewer',
+  annotator: 'annotator',
+} as const;
+
+/**
+ * One applicable cell; ``fixed`` cells can never be changed.
+ */
+export interface RoleMatrixCellData {
+  allowed: boolean;
+  fixed: boolean;
+  permissionKey: string;
+  roleKey: RoleMatrixCellDataRoleKey;
+}
+
+export type RoleMatrixCellInputRoleKey = typeof RoleMatrixCellInputRoleKey[keyof typeof RoleMatrixCellInputRoleKey];
+
+
+export const RoleMatrixCellInputRoleKey = {
+  user: 'user',
+  super_admin: 'super_admin',
+  project_leader: 'project_leader',
+  reviewer: 'reviewer',
+  annotator: 'annotator',
+} as const;
+
+/**
+ * One submitted cell; the role's layer is derived from the role, never sent.
+ */
+export interface RoleMatrixCellInput {
+  allowed: boolean;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     * @pattern ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$
+     */
+  permissionKey: string;
+  roleKey: RoleMatrixCellInputRoleKey;
+}
+
+/**
+ * One recorded save; never the actor's account ID, role or request ID.
+ *
+ * Attributes:
+ *     id: The record ID, a database ``bigint`` sent as a string.
+ *     occurred_at: When the save happened (UTC).
+ *     action: The kind of record; only ``permissionUpdated`` exists.
+ *     actor: Who saved; ``None`` when the account cannot be found.
+ *     version_before: The matrix version before the save.
+ *     version_after: The matrix version after the save.
+ *     cells: The changed cells in display order; at least one.
+ */
+export interface RoleMatrixChangeData {
+  action: 'permissionUpdated';
+  actor: RoleMatrixActorData | null;
+  cells: RoleMatrixCellChangeData[];
+  id: string;
+  occurredAt: string;
+  versionAfter: number;
+  versionBefore: number;
+}
+
+export interface RoleMatrixChangeDataPage {
+  /** Whether another page follows: ``offset + limit < total``. */
+  readonly hasMore: boolean;
+  items: RoleMatrixChangeData[];
+  /** @minimum 1 */
+  limit: number;
+  /** ``offset + limit`` when ``has_more``, otherwise ``None``. */
+  readonly nextOffset: number | null;
+  /** @minimum 0 */
+  offset: number;
+  /** @minimum 0 */
+  total: number;
+  /** ``ceil(total / limit)``; ``0`` when ``total`` is ``0``. */
+  readonly totalPages: number;
+}
+
+export interface RoleMatrixChangeDataPageResponse {
+  code: string;
+  data: RoleMatrixChangeDataPage;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type RoleMatrixRoleDataKey = typeof RoleMatrixRoleDataKey[keyof typeof RoleMatrixRoleDataKey];
+
+
+export const RoleMatrixRoleDataKey = {
+  user: 'user',
+  super_admin: 'super_admin',
+  project_leader: 'project_leader',
+  reviewer: 'reviewer',
+  annotator: 'annotator',
+} as const;
+
+export type RoleMatrixRoleDataLayer = typeof RoleMatrixRoleDataLayer[keyof typeof RoleMatrixRoleDataLayer];
+
+
+export const RoleMatrixRoleDataLayer = {
+  system: 'system',
+  task: 'task',
+} as const;
+
+/**
+ * One matrix column: a role and its layer.
+ */
+export interface RoleMatrixRoleData {
+  key: RoleMatrixRoleDataKey;
+  layer: RoleMatrixRoleDataLayer;
+}
+
+/**
+ * The whole stored matrix in display order; cross-layer cells are never listed.
+ */
+export interface RoleMatrixData {
+  cells: RoleMatrixCellData[];
+  keys: PermissionKeyData[];
+  roles: RoleMatrixRoleData[];
+  version: number;
+}
+
+export interface RoleMatrixDataResponse {
+  code: string;
+  data: RoleMatrixData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * The result of a save: whether anything changed, and the matrix after it.
+ */
+export interface RoleMatrixUpdateData {
+  changed: boolean;
+  matrix: RoleMatrixData;
+}
+
+export interface RoleMatrixUpdateDataResponse {
+  code: string;
+  data: RoleMatrixUpdateData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * A whole-matrix save: the version that was read and the cells to keep.
+ */
+export interface RoleMatrixUpdateRequest {
+  /**
+     * @minItems 1
+     * @maxItems 200
+     */
+  cells: RoleMatrixCellInput[];
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  version: number;
 }
 
 export type SessionUserDataRole = typeof SessionUserDataRole[keyof typeof SessionUserDataRole];
@@ -1076,6 +1296,20 @@ export type UpdateCurrentProfileAvatarBody = {
      * @maxLength 100
      */
   name: string;
+};
+
+export type ListRoleMatrixChangesParams = {
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * Records to skip.
+   * @minimum 0
+   */
+  offset?: number;
 };
 
 export type ListUsersParams = {
