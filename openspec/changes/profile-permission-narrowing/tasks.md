@@ -64,7 +64,7 @@
 
 本組只做跨組的整合檢查，不補前面各組欠的測試或文件。
 
-- [ ] 8.1 後端整體：兩種資料庫各跑 `cd backend && uv run pytest -m 'not redis'`（回報 pytest 摘要與 skipped 數量，PostgreSQL 回合 0 skipped）；`uv run ruff check . && uv run ruff format --check . && uv run mypy --strict app && uv run lint-imports`；2.6 的後端契約漂移檢查沒有差異；`grep -n "REQUIRE_VIEW\|REQUIRE_EDIT" backend/app/modules/account/router/*.py` 列出的每個端點掛的格，與 `endpoint-authorization.mdx` 寫的一致。[@backend-developer]
+- [x] 8.1 後端整體：兩種資料庫各跑 `cd backend && uv run pytest -m 'not redis'`（回報 pytest 摘要與 skipped 數量，PostgreSQL 回合 0 skipped）；`uv run ruff check . && uv run ruff format --check . && uv run mypy --strict app && uv run lint-imports`；2.6 的後端契約漂移檢查沒有差異；`grep -n "REQUIRE_VIEW\|REQUIRE_EDIT" backend/app/modules/account/router/*.py` 列出的每個端點掛的格，與 `endpoint-authorization.mdx` 寫的一致。[@backend-developer]
 - [ ] 8.2 前端與 E2E 整體：`pnpm --filter frontend lint`、`typecheck`、`test`、`build` 與 2.6 的前端契約漂移檢查；`E2E_BASE_URL=http://localhost:5904 E2E_API_URL=http://localhost:8904 pnpm --filter e2e test` 全部旅程通過、`pnpm --filter e2e test:static` 通過；`pnpm check:scenarios --page 01-04,02-01` 的報告裡 `01-04-S174`～`S206` 與 `02-01-S91`～`S94` 都對得到測試，兩處以上標註的都有 `owner`；`node scripts/check-scenario-coverage.mjs --check-input`、`pnpm check:specs`、`node scripts/check-citations.mjs --strict` 通過；`grep -rn "shouldRecheckProfileSession" frontend/src` 沒有結果。[@frontend-developer]
 
 ## Workflow follow-up
