@@ -4,13 +4,17 @@
  * owns the tagged journeys; this file adds what acceptance has to see in a
  * browser and the other layers cannot: the requests the page sends and the
  * session they carry, the four screen states, where the session lives, what a
- * platform member's browser receives, and the layout of the actions, banners,
- * drawer and dialog at 1470 and 390. Titles carry the Scenario number without
- * the bracketed tag, so the coverage map keeps the owners it has.
+ * platform member's browser receives, the layout of the actions, banners,
+ * drawer and dialog at 1470 and 390, where this page's notices sit at 1470, 600
+ * and 390, and that 06-01 and 07-02 keep the shell's default bottom-centre spot
+ * (maintainer ruling 2026-12-09). Titles carry the Scenario number without the
+ * bracketed tag, so the coverage map keeps the owners it has.
  *
  * Every journey signs in through the real sign-in page with an account it
- * created itself. The matrix is one row set for the whole deployment, so the
- * journeys run one after another and put back every cell they save.
+ * created itself. The matrix is one row set for the whole deployment and other
+ * files save it in parallel, so no journey here writes it: saves and conflicts
+ * are answered in the browser with page.route, after the page has built and
+ * sent the request.
  */
 import type { ConsoleMessage, Locator, Page, Route } from "@playwright/test";
 
@@ -610,4 +614,72 @@ test("版面 390：動作列在標題下方撐滿，取消與儲存平分，確�
   expect(Math.round(sheetBox.y + sheetBox.height)).toBe(PHONE.height);
   expect(sheetBox.height / PHONE.height).toBeGreaterThan(0.6);
   expect(sheetBox.height / PHONE.height).toBeLessThan(0.8);
+});
+
+/**
+ * How far the toast's centre sits from the main content area's centre and how
+ * far its bottom edge sits from the viewport's, once it has come to rest.
+ */
+async function centreAndBottom(
+  page: Page,
+  notice: Locator,
+  viewport: { width: number; height: number },
+): Promise<[number, number]> {
+  const [box, main] = [await boxOf(notice), await boxOf(page.locator("main").first())];
+  return [
+    Math.round(box.x + box.width / 2 - (main.x + main.width / 2)),
+    Math.round(viewport.height - (box.y + box.height)),
+  ];
+}
+
+test("其他頁面的通知維持主要內容區底部置中：06-01 使用者管理與 07-02 頁籤提示（2026-12-09 裁定只有角色設定頁靠右下）", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await signIn(page, createAdmin());
+  const viewportHost = page.locator("[data-slot=toast-viewport]");
+
+  // 06-01: deactivating an account notices at the shell's default spot.
+  const member = createAccount({ name: "通知位置成員" });
+  await page.goto(`/admin/user-management?q=${encodeURIComponent(member.email)}`);
+  const row = page
+    .getByRole("table", { name: "使用者列表" })
+    .getByRole("row")
+    .filter({ hasText: member.email });
+  await row.getByRole("button", { name: /^停用/ }).click();
+  await page
+    .getByRole("alertdialog", { name: "停用帳號" })
+    .getByRole("button", { name: "停用", exact: true })
+    .click();
+  const disabled = toast(page, "帳號已停用");
+  await expect(disabled).toBeVisible();
+  await expect(viewportHost).toHaveAttribute("data-placement", "bottom-center");
+  await expect.poll(() => centreAndBottom(page, disabled, DESKTOP)).toEqual([0, 24]);
+
+  // 07-02: an in-page link that lands on a page already open in another tab.
+  const panel = page.getByRole("tabpanel");
+  const catalogHeading = panel.getByRole("heading", { level: 1, name: "頁籤夾具", exact: true });
+  const fromCatalog = async (name: string): Promise<void> => {
+    await page
+      .getByTestId("workspace-tab-bar")
+      .getByRole("tab", { name: "頁籤夾具", exact: true })
+      .click();
+    await expect(catalogHeading).toBeVisible();
+    await panel.getByRole("link", { name, exact: true }).click();
+    await expect(catalogHeading).toHaveCount(0);
+  };
+  await page.goto("/dev/tabs");
+  await expect(catalogHeading).toBeVisible();
+  await fromCatalog("示範頁面 A");
+  await panel.getByRole("link", { name: "成員" }).click();
+  await expect(page).toHaveURL(/\/dev\/tabs\/plain\/a\?view=members$/);
+  await fromCatalog("示範頁面 A");
+  await panel.getByRole("link", { name: "總覽" }).click();
+  await expect(page).toHaveURL(/\/dev\/tabs\/plain\/a\?view=overview$/);
+  await panel.getByRole("link", { name: "成員" }).click();
+
+  const switched = toast(page, "已切換至既有頁籤");
+  await expect(switched).toBeVisible();
+  await expect(viewportHost).toHaveAttribute("data-placement", "bottom-center");
+  await expect.poll(() => centreAndBottom(page, switched, DESKTOP)).toEqual([0, 24]);
 });
