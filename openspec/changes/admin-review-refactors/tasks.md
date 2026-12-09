@@ -13,10 +13,10 @@
 
 先做本組再做群組 3：兩組都在同一個 worktree 跑全前端的驗證，且都可能校正 `frontend-routes.mdx`，所以依序進行。
 
-- [ ] 2.1 新增 `frontend/src/features/admin/audit-log/audit-log-read-failed.tsx`（`AuditLogReadFailed`，props `error`、`onRetry`）與 `frontend/src/features/admin/audit-log/audit-log-loading.tsx`（`AuditLogLoading`，props `count`），測試同目錄 `audit-log-read-failed.test.tsx`、`audit-log-loading.test.tsx`。先寫測試並確認它失敗，再實作元件（TDD）。測試斷言「平台暫時沒有回應」、追蹤碼行、「重試」呼叫 `onRetry`；`aria-busy="true"`、`role="status"` 的 `sr-only`「載入中」與骨架數量等於 `count`。位置與 props 依 `ui-design.md` 元件樹；不收 className 與文案 props [@frontend-developer]
-- [ ] 2.2 `frontend/src/features/admin/audit-log/audit-log-sheet.tsx` 與 `frontend/src/features/admin/role-settings/role-audit-log-sheet.tsx` 改用上面兩個元件，刪掉各自重複的橫幅與骨架；外框、Esc 的 `onKeyDown`、查詢、分頁、錯誤顯示判斷與重試動作維持不動。既有 `audit-log-sheet.test.tsx`、`role-audit-log-sheet.test.tsx` 不改且全過 [@frontend-developer]
-- [ ] 2.3 驗證：`pnpm --filter frontend lint`、`pnpm --filter frontend typecheck`、`pnpm --filter frontend test`、`pnpm --filter frontend build`；既有測試全過即證明畫面與行為不變；契約漂移檢查：`pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated` [@frontend-developer]
-- [ ] 2.4 依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`：`UserManagementPage` 與 `RoleSettingsPage` 兩列的元件欄補 `AuditLogReadFailed`、`AuditLogLoading`，並照該檔「決策紀錄」寫法加一列 [@frontend-developer]
+- [x] 2.1 新增 `frontend/src/features/admin/audit-log/audit-log-read-failed.tsx`（`AuditLogReadFailed`，props `error`、`onRetry`）與 `frontend/src/features/admin/audit-log/audit-log-loading.tsx`（`AuditLogLoading`，props `count`），測試同目錄 `audit-log-read-failed.test.tsx`、`audit-log-loading.test.tsx`。先寫測試並確認它失敗，再實作元件（TDD）。測試斷言「平台暫時沒有回應」、追蹤碼行、「重試」呼叫 `onRetry`；`aria-busy="true"`、`role="status"` 的 `sr-only`「載入中」與骨架數量等於 `count`。位置與 props 依 `ui-design.md` 元件樹；不收 className 與文案 props [@frontend-developer]
+- [x] 2.2 `frontend/src/features/admin/audit-log/audit-log-sheet.tsx` 與 `frontend/src/features/admin/role-settings/role-audit-log-sheet.tsx` 改用上面兩個元件，刪掉各自重複的橫幅與骨架；外框、Esc 的 `onKeyDown`、查詢、分頁、錯誤顯示判斷與重試動作維持不動。既有 `audit-log-sheet.test.tsx`、`role-audit-log-sheet.test.tsx` 不改且全過 [@frontend-developer]
+- [x] 2.3 驗證：`pnpm --filter frontend lint`、`pnpm --filter frontend typecheck`、`pnpm --filter frontend test`、`pnpm --filter frontend build`；既有測試全過即證明畫面與行為不變；契約漂移檢查：`pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated` [@frontend-developer]
+- [x] 2.4 依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`：`UserManagementPage` 與 `RoleSettingsPage` 兩列的元件欄補 `AuditLogReadFailed`、`AuditLogLoading`，並照該檔「決策紀錄」寫法加一列 [@frontend-developer]
 
 ## 3. 前端：收斂通知型別（接在群組 2 之後）
 

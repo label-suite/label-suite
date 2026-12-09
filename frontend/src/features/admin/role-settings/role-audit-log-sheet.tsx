@@ -1,17 +1,13 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { CircleAlert } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isAccessLoss, traceIdOf } from "@/api/api-error";
+import { isAccessLoss } from "@/api/api-error";
 import {
   getListRoleMatrixChangesQueryKey,
   listRoleMatrixChanges,
 } from "@/api/generated/label-suite";
 import type { RoleMatrixChangeData } from "@/api/generated/label-suite.schemas";
-import { TraceIdLine } from "@/components/trace-id-line";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { EmptyCompact } from "@/components/ui/empty";
 import {
   Sheet,
@@ -22,8 +18,9 @@ import {
   SheetTitle,
   type SheetSide,
 } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
 
+import { AuditLogLoading } from "../audit-log/audit-log-loading";
+import { AuditLogReadFailed } from "../audit-log/audit-log-read-failed";
 import { RoleAuditLogEntryList } from "./role-audit-log-entry-list";
 
 /** The drawer reads this many records at a time (spec 06-02 Q29). */
@@ -126,18 +123,18 @@ function RoleAuditLogContent({ onAccessLost }: RoleAuditLogContentProps) {
   if (denied) return null;
   if (pages === undefined) {
     return query.isError && !query.isFetching ? (
-      <ReadFailed error={query.error} onRetry={() => void query.refetch()} />
+      <AuditLogReadFailed error={query.error} onRetry={() => void query.refetch()} />
     ) : (
-      <LoadingCards count={3} />
+      <AuditLogLoading count={3} />
     );
   }
   if (entries.length === 0) return <EmptyCompactText />;
   return (
     <div className="flex flex-col gap-3">
       <RoleAuditLogEntryList entries={entries} />
-      {query.isFetchingNextPage ? <LoadingCards count={1} /> : null}
+      {query.isFetchingNextPage ? <AuditLogLoading count={1} /> : null}
       {query.isFetchNextPageError ? (
-        <ReadFailed error={query.error} onRetry={() => void query.fetchNextPage()} />
+        <AuditLogReadFailed error={query.error} onRetry={() => void query.fetchNextPage()} />
       ) : null}
       {query.hasNextPage && !query.isFetchingNextPage && !query.isFetchNextPageError ? (
         <NextPageSentinel onShow={() => void query.fetchNextPage()} />
@@ -150,54 +147,6 @@ function RoleAuditLogContent({ onAccessLost }: RoleAuditLogContentProps) {
 function EmptyCompactText() {
   const { t } = useTranslation("admin");
   return <EmptyCompact>{t("roleSettings.history.empty")}</EmptyCompact>;
-}
-
-/** Props of {@link LoadingCards}. */
-interface LoadingCardsProps {
-  /** How many card-high bars. */
-  count: number;
-}
-
-/** Card-high bars while a page is read; 載入中 for assistive technology. */
-function LoadingCards({ count }: LoadingCardsProps) {
-  const { t } = useTranslation("admin");
-  return (
-    <div aria-busy="true" className="flex flex-col gap-3">
-      <p role="status" className="sr-only">
-        {t("state.loading")}
-      </p>
-      {Array.from({ length: count }, (_, card) => (
-        <Skeleton key={card} className="h-28 w-full rounded-lg" />
-      ))}
-    </div>
-  );
-}
-
-/** Props of {@link ReadFailed}. */
-interface ReadFailedProps {
-  /** The failed read's error, for its trace id. */
-  error: unknown;
-  /** Reads that page again. */
-  onRetry: () => void;
-}
-
-/** A failed read: the admin area's sentence, the trace id and 重試 (Q32). */
-function ReadFailed({ error, onRetry }: ReadFailedProps) {
-  const { t } = useTranslation("admin");
-  return (
-    <Alert variant="error" className="items-center">
-      <CircleAlert aria-hidden="true" />
-      <AlertDescription className="flex flex-wrap items-center justify-between gap-(--space-sm)">
-        <div className="flex min-w-0 flex-col gap-(--space-xs)">
-          <span>{t("state.unavailable")}</span>
-          <TraceIdLine traceId={traceIdOf(error)} />
-        </div>
-        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-          {t("state.retry")}
-        </Button>
-      </AlertDescription>
-    </Alert>
-  );
 }
 
 /** Props of {@link NextPageSentinel}. */
