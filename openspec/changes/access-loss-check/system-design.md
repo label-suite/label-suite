@@ -56,7 +56,7 @@ classDiagram
   ProfileQuery ..> ApiErrorModule : 仍自寫，留給 #989
 ```
 
-沿用的既有元件：`isApiError`、`isAuthError`、`classifyRejection`（`api-error.ts`）。新增的共用元件只有 `isAccessLoss` 一個函式；搜過 `frontend/src/` 對 `isAuthError`／`classifyRejection`／`PERMISSION_DENIED` 的所有使用處，確認共有六處自寫（含 `account-profile`），其中一處已具名（`use-role-matrix.ts`）；未新增其他檔案或 hook（R1）。
+沿用的既有元件：`isApiError`、`isAuthError`、`classifyRejection`（`api-error.ts`）。新增的共用元件只有 `isAccessLoss` 一個函式；搜過 `frontend/src/` 對 `isAuthError`／`classifyRejection`／`PERMISSION_DENIED` 的所有使用處，確認判斷共五份自寫（後台管理四份、`account-profile` 一份），其中一份已具名（`use-role-matrix.ts`），本單改六個呼叫點（不含 `profile-query.ts`）；未新增其他檔案或 hook（R1）。
 
 ### 各呼叫點的改動
 
