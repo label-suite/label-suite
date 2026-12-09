@@ -493,6 +493,16 @@ def test_the_account_operation_ids_follow_the_contract(
     assert _operations(app.openapi())[key]["operationId"] == operation_id
 
 
+DASHBOARD_OPERATION_IDS = {("GET", "/api/v1/dashboard-entry-access"): "getDashboardEntryAccess"}
+
+
+@pytest.mark.parametrize(("key", "operation_id"), DASHBOARD_OPERATION_IDS.items())
+def test_the_dashboard_operation_id_follows_the_contract(
+    app: FastAPI, key: tuple[str, str], operation_id: str
+) -> None:
+    assert _operations(app.openapi())[key]["operationId"] == operation_id
+
+
 ADMIN_OPERATION_IDS = {
     ("GET", "/api/v1/role-matrix"): "getRoleMatrix",
     ("PUT", "/api/v1/role-matrix"): "updateRoleMatrix",

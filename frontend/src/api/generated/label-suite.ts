@@ -28,6 +28,7 @@ import type {
   AccountChangeDataPageResponse,
   AccountStatusUpdateRequest,
   CreatedUserDataResponse,
+  DashboardEntryAccessDataResponse,
   EmailChangeRequest,
   EmailChangeResendRequest,
   EmailChangeVerificationRequest,
@@ -808,6 +809,127 @@ export function useGetCurrentSession<TData = Awaited<ReturnType<typeof getCurren
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetCurrentSessionQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Report whether the caller may create tasks and view the task list.
+ *
+ * Only the caller's own two permissions are returned, each as a boolean; a permission
+ * that is switched off is reported as false and does not refuse the request.
+ * @summary Get Dashboard Entry Access
+ */
+export const getDashboardEntryAccess = (
+
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<DashboardEntryAccessDataResponse>(
+      {url: `/api/v1/dashboard-entry-access`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetDashboardEntryAccessQueryKey = () => {
+    return [
+    `/api/v1/dashboard-entry-access`
+    ] as const;
+    }
+
+
+export const getGetDashboardEntryAccessQueryOptions = <TData = Awaited<ReturnType<typeof getDashboardEntryAccess>>, TError = ErrorType<ErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboardEntryAccess>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDashboardEntryAccessQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDashboardEntryAccess>>> = ({ signal }) => getDashboardEntryAccess(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDashboardEntryAccess>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDashboardEntryAccessQueryResult = NonNullable<Awaited<ReturnType<typeof getDashboardEntryAccess>>>
+export type GetDashboardEntryAccessQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Report whether the caller may create tasks and view the task list.
+ *
+ * Only the caller's own two permissions are returned, each as a boolean; a permission
+ * that is switched off is reported as false and does not refuse the request.
+ * @summary Get Dashboard Entry Access
+ */
+export function useGetDashboardEntryAccess<TData = Awaited<ReturnType<typeof getDashboardEntryAccess>>, TError = ErrorType<ErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboardEntryAccess>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDashboardEntryAccess>>,
+          TError,
+          Awaited<ReturnType<typeof getDashboardEntryAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Report whether the caller may create tasks and view the task list.
+ *
+ * Only the caller's own two permissions are returned, each as a boolean; a permission
+ * that is switched off is reported as false and does not refuse the request.
+ * @summary Get Dashboard Entry Access
+ */
+export function useGetDashboardEntryAccess<TData = Awaited<ReturnType<typeof getDashboardEntryAccess>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboardEntryAccess>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDashboardEntryAccess>>,
+          TError,
+          Awaited<ReturnType<typeof getDashboardEntryAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Report whether the caller may create tasks and view the task list.
+ *
+ * Only the caller's own two permissions are returned, each as a boolean; a permission
+ * that is switched off is reported as false and does not refuse the request.
+ * @summary Get Dashboard Entry Access
+ */
+export function useGetDashboardEntryAccess<TData = Awaited<ReturnType<typeof getDashboardEntryAccess>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboardEntryAccess>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Report whether the caller may create tasks and view the task list.
+ *
+ * Only the caller's own two permissions are returned, each as a boolean; a permission
+ * that is switched off is reported as false and does not refuse the request.
+ * @summary Get Dashboard Entry Access
+ */
+export function useGetDashboardEntryAccess<TData = Awaited<ReturnType<typeof getDashboardEntryAccess>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboardEntryAccess>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDashboardEntryAccessQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

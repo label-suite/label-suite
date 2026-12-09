@@ -333,6 +333,65 @@
         "title": "CreatedUserDataResponse",
         "type": "object"
       },
+      "DashboardEntryAccessData": {
+        "additionalProperties": false,
+        "description": "The caller's own two permission cells that decide the dashboard's action entries.\n\nNothing else about the matrix is part of it: no other cell, role, matrix version, task\nrole or task identifier.\n\nAttributes:\n    can_create_task: Whether the caller's system role has ``task.create`` on.\n    can_view_task_list: Whether the caller's system role has ``task.list.view`` on.",
+        "properties": {
+          "canCreateTask": {
+            "title": "Cancreatetask",
+            "type": "boolean"
+          },
+          "canViewTaskList": {
+            "title": "Canviewtasklist",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "canCreateTask",
+          "canViewTaskList"
+        ],
+        "title": "DashboardEntryAccessData",
+        "type": "object"
+      },
+      "DashboardEntryAccessDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/DashboardEntryAccessData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "DashboardEntryAccessDataResponse",
+        "type": "object"
+      },
       "EmailChangeRequest": {
         "additionalProperties": false,
         "description": "Asking to change the caller's Email to ``new_email``.\n\nNo account identifier is a field, so sending one fails with ``extra_forbidden``.\n\nAttributes:\n    new_email: The new Email under the same rule as at registration; holds the\n        normalised value after validation.\n    current_password: Checked only when the account has a local password; omitted\n        or ``null`` otherwise. When sent, 1 to 1024 characters, never trimmed.",
@@ -3380,6 +3439,96 @@
         "summary": "Get Current Session",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/api/v1/dashboard-entry-access": {
+      "get": {
+        "description": "Report whether the caller may create tasks and view the task list.\n\nOnly the caller's own two permissions are returned, each as a boolean; a permission\nthat is switched off is reported as false and does not refuse the request.",
+        "operationId": "getDashboardEntryAccess",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardEntryAccessDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Dashboard Entry Access",
+        "tags": [
+          "dashboard"
         ]
       }
     },
@@ -6755,6 +6904,10 @@
     {
       "description": "Sign-in, sessions and the signed-in caller.",
       "name": "account"
+    },
+    {
+      "description": "Dashboard entry permissions of the signed-in caller.",
+      "name": "dashboard"
     },
     {
       "description": "Role permission matrix and its change history.",
