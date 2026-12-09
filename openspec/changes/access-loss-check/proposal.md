@@ -2,7 +2,7 @@
 
 ## Why
 
-「是否已失去權限」的規則是：`401`，或 `403` 且錯誤碼為 `PERMISSION_DENIED`，才算；`403 CSRF_FAILED` 不算。這條規則目前在前端各頁各寫一份，共有六處（其中一處在個人設定頁）。這是安全上敏感的判斷，只改其中幾份，各頁對同一個回應的反應就會不一致（frontend-agent-rules F1、F5）。#994 架構審查第 2 條指出此問題，維護者 2026-12-09 決定開 #997，並把共用判斷放在 API 層，讓個人設定頁等其他頁面之後也能直接取用。
+「是否已失去權限」的規則是：`401`，或 `403` 且錯誤碼為 `PERMISSION_DENIED`，才算；`403 CSRF_FAILED` 不算。這條規則目前在前端各頁各寫一份：後台管理四份（`use-role-matrix.ts`、`use-user-list.ts`、`audit-log-sheet.tsx`、`user-error-notice.ts`），個人設定頁另有一份（`profile-query.ts`）。本單改六個呼叫點：上述後台管理四份，加上原本引用 `use-role-matrix.ts` 舊匯出的 `use-matrix-save.ts` 與 `role-audit-log-sheet.tsx`；個人設定頁那一份留給 #989。這是安全上敏感的判斷，只改其中幾份，各頁對同一個回應的反應就會不一致（frontend-agent-rules F1、F5）。#994 架構審查第 2 條指出此問題，維護者 2026-12-09 決定開 #997，並把共用判斷放在 API 層，讓個人設定頁等其他頁面之後也能直接取用。
 
 ## What Changes
 
@@ -37,7 +37,7 @@
 - 程式（皆在 `frontend/src/`）：`api/api-error.ts`、`api/api-error.test.ts`，以及 `features/admin/` 下上述六個檔案；只改 import 與判斷那一行。
 - 工具與規則文件：視評估結論，可能改動 `.claude/agents/frontend-developer.md`、`.claude/agents/code-reviewer.md`、`.claude/skills/`、`docs/development/rules/frontend-agent-rules.mdx`、`docs/development/rules/security-agent-rules.mdx`。
 - API、資料模型、常駐文件（`backend-modules`、`error-codes`、`endpoint-authorization`、`frontend-routes`）：無異動。
-- 與 #998 的檔案撞車：#998 同樣改 `features/admin`；tasks 註明合併順序，後合併者 rebase。
+- 與 #998 的檔案撞車：#998 同樣改 `features/admin`；先合併的一方照常合併，後合併的一方先 `git merge origin/main` 解衝突、重跑檢查後再合併。
 - 下游：#989 的實作單把 `profile-query.ts` 改成 `isAccessLoss(error)`，規則完全相同，可直接取代。
 
 ## 引用的需求來源
