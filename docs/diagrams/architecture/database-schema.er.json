@@ -1250,7 +1250,7 @@
      "name": "status",
      "type": "varchar(32)",
      "required": "required",
-     "note": "任務狀態；CHECK 限五值。來源：PRD §共用狀態機：草稿、試標中、等待 IAA 確認、正式標記中、已完成。03-01：只有草稿可以刪除"
+     "note": "任務狀態；CHECK 限五值：draft、dry_run_in_progress、waiting_iaa_confirmation、official_run_in_progress、completed。來源：PRD §共用狀態機：草稿、試標中、等待 IAA 確認、正式標記中、已完成。03-01：只有草稿可以刪除"
     },
     {
      "name": "sampling_value",
@@ -1305,10 +1305,10 @@
      "name": "updated_at",
      "type": "timestamptz",
      "required": "required",
-     "note": "更新時間；索引（排序用）。來源：03-01：預設由新到舊排序"
+     "note": "更新時間；索引 ix_task_updated_at_id (updated_at, id)（排序用，id 是打破同值的尾鍵）。來源：03-01：預設由新到舊排序"
     }
    ],
-   "description": "**只保存當前可變設定與版本指標**，不複製歷史執行的資料集、設定與指引——那些在各自的版本表裡。\n\n**兩欄是本專案新增的，原始規劃完全沒有：** `archived_at` 與 `archived_by_user_id`。原始 `task` 的 15 欄裡**沒有任何封存欄**，而 [03-01](/notes/specs/03-task-management/01-task-list#資料欄位) 明寫封存後「資料留著供查核與復原」。\n\n**三個「當前版本指標」是延後複合 FK，不是普通 FK。** 任務與它的設定版本互相參照（任務指向當前版本、版本指向擁有任務），所以建立時要在**同一個交易**裡預配置 UUID、兩邊都寫完才檢查。複合而不是單欄，是為了擋住「當前版本屬於另一個任務」——這和 `dataset_version` 的父版本同一個理由。\n\n**規格來源**：[03-01](/notes/specs/03-task-management/01-task-list#資料欄位)、[03-02](/notes/specs/03-task-management/02-task-new#資料欄位)、[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)"
+   "description": "**只保存當前可變設定與版本指標**，不複製歷史執行的資料集、設定與指引——那些在各自的版本表裡。\n\n**兩欄是本專案新增的，原始規劃完全沒有：** `archived_at` 與 `archived_by_user_id`。原始 `task` 的 15 欄裡**沒有任何封存欄**，而 [03-01](/notes/specs/03-task-management/01-task-list#資料欄位) 明寫封存後「資料留著供查核與復原」。\n\n**這張表分批落地。** 第一批只有列表與刪除草稿任務用到的九欄：`id`、`created_by_user_id`、`current_config_version_id`、`name`、`status`、`archived_at`、`archived_by_user_id`、`created_at`、`updated_at`；其餘欄位隨各自依賴的表落地，由建立任務與任務詳情的 migration 補上。\n\n**三個「當前版本指標」是延後複合 FK，不是普通 FK。** 任務與它的設定版本互相參照（任務指向當前版本、版本指向擁有任務），所以建立時要在**同一個交易**裡預配置 UUID、兩邊都寫完才檢查。複合而不是單欄，是為了擋住「當前版本屬於另一個任務」——這和 `dataset_version` 的父版本同一個理由。\n\n**規格來源**：[03-01](/notes/specs/03-task-management/01-task-list#資料欄位)、[03-02](/notes/specs/03-task-management/02-task-new#資料欄位)、[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)"
   },
   {
    "name": "task_config_version",
@@ -1443,7 +1443,7 @@
      "name": "user_id",
      "type": "uuid",
      "required": "required",
-     "note": "真實使用者；FK → users.id，RESTRICT。來源：03-03",
+     "note": "真實使用者；FK → users.id，RESTRICT；索引 ix_task_membership_user_status (user_id, membership_status)（平台成員的可見範圍用）。來源：03-03",
      "fk": "users"
     },
     {
@@ -1830,7 +1830,7 @@
      "name": "run_type",
      "type": "varchar(16)",
      "required": "required",
-     "note": "標記階段；CHECK 限 dry_run／official_run。來源：03-01、02-01：試標／正式標記。畫面上的「未建立清單」是顯示值不是階段"
+     "note": "標記階段；CHECK 限 dry_run／official_run。來源：03-01、02-01：試標／正式標記。畫面上的「未建立清單」是顯示值不是階段。task_run 落地之前，標記階段由 task.status 推出（試標中、等待 IAA 確認是試標，正式標記中、已完成是正式標記，草稿沒有階段）"
     },
     {
      "name": "trial_round_id",

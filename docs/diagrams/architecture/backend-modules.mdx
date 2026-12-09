@@ -49,7 +49,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | :--- | :--- | ---: | :--- |
 | `account` | [01-01](../../specs/01-account/01-login.mdx)～[01-05](../../specs/01-account/05-login-state.mdx)、[06-01 使用者管理](../../specs/06-admin/01-user-management.mdx) | 10 | 已有程式，見 [§account](#account)：model 有 `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`user_deletion_request` 10 張 |
 | `dashboard` | [02-01 儀表板](../../specs/02-dashboard/01-dashboard.mdx) | 0 | 部分有程式，見 [§dashboard](#dashboard)：只有讀取「建立新任務」「檢視任務列表」兩格的一個端點；任務角色摘要與任務列未實作 |
-| `task` | [03-01](../../specs/03-task-management/01-task-list.mdx)～[03-03](../../specs/03-task-management/03-task-detail.mdx)、[04-01](../../specs/04-annotation/01-annotation-list.mdx)、[04-02](../../specs/04-annotation/02-annotation-workspace.mdx) | 25 | 未實作 |
+| `task` | [03-01](../../specs/03-task-management/01-task-list.mdx)～[03-03](../../specs/03-task-management/03-task-detail.mdx)、[04-01](../../specs/04-annotation/01-annotation-list.mdx)、[04-02](../../specs/04-annotation/02-annotation-workspace.mdx) | 25 | 規劃中，見 [§task](#task)：先落地 `task`（分批，九欄）、`task_config_version`、`task_membership` 三張，只做 03-01 的列表與刪除草稿任務；其餘 22 張與 03-02、03-03、04 未實作 |
 | `dataset` | [05-01](../../specs/05-dataset/01-analysis-list.mdx)～[05-03](../../specs/05-dataset/03-ingestion-lineage.mdx) | 5 | 未實作 |
 | `admin` | [06-02 角色設定](../../specs/06-admin/02-role-settings.mdx) | 4 | 部分有程式，見 [§admin](#admin)：`admin_role_permission`、`admin_role_permission_version` 兩張表、初始矩陣、授權用的讀矩陣，以及 06-02 的讀整份矩陣、帶版本儲存與操作紀錄；`ai_runs`、`ai_run_events` 未實作 |
 | `app/core/`（不是業務模組） | — | 1 | `audit_events`，[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)；model 與寫入見 [§稽核紀錄](#稽核紀錄) |
@@ -1945,6 +1945,211 @@ sequenceDiagram
   end
 ```
 
+## task
+
+任務管理的後端，目前只規劃 03-01 任務列表的部分：列表、篩選器選項與刪除（移到封存）草稿任務。資料表先落地 `task`（分批，九欄）、`task_config_version`、`task_membership` 三張，其餘 22 張隨 03-02、03-03、04 落地。三個端點掛在 `/api/v1` 下、tag 為 `task`，都掛 `require_permission(task.list.view)`：列表與選項只讀，刪除由 service 擁有交易。可見範圍只由呼叫者的系統角色與有效成員資格決定，不讀任何 query 參數；刪除只認系統角色與有效專案負責人加上草稿狀態，不使用尚未啟用的 `task.delete`。`task` 與其他業務模組沒有 import 關係，所以沒有新增的 `ignore_imports`；使用者只以資料庫層的 FK 參照 `users`。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router.py` | `GET /tasks`（`listTasks`）、`GET /task-list-options`（`getTaskListOptions`）、`DELETE /tasks/{taskId}`（`deleteTask`，成功 `204`）；列表的 query 參數逐一宣告，沒宣告的被忽略；輸出類型以 `OutputTypeCatalog` 驗證，不認得回 `422`；解析請求語言後以參數交給 service；`delete_task` 呼叫 `utc_now()` 後把 `now` 傳給 service；列表與選項回 `Cache-Control: private, no-store` |
+| Service | `service/`（套件） | `listing.py` 的 `TaskListService`（`list_tasks`、`options`）、`archiving.py` 的 `TaskArchiveService`（`archive`，自己 commit）、`search.py` 的 `build_keyword_match`（純函式）；呼叫端只從 `service/__init__.py` import |
+| Repository | `repository.py` | `TaskRepository`：`page`（總筆數與一頁用同一組條件，排序 `updated_at DESC, id DESC`）、`archive_draft`（條件式 `UPDATE`）、`find_for_archive`、`active_roles`；回 dataclass，不回 ORM |
+| Models | `models/`（套件） | `Task`、`TaskConfigVersion`、`TaskMembership`；欄位見[候選資料表字典](./data-table-dictionary.mdx)的 `task` 組 |
+| Schemas | `schemas.py` | `TaskListItem`、`TaskListOptionsData`、`OutputTypeOption`（回應）、`TaskListQuery`（service 的輸入） |
+| 設定與常數 | `output_types.py`、`output_types.json`、`statuses.py` | 輸出類型的 key、順序與中英文名稱來自資料檔；五個狀態與兩個標記階段的名稱，以及 `stage_of(status)` |
+| 錯誤 | `errors.py` | `TaskDeleteForbiddenError`（`403 TASK_DELETE_FORBIDDEN`）、`TaskNotDeletableError`（`409 TASK_NOT_DELETABLE`） |
+
+### 分層與類別
+
+```mermaid
+classDiagram
+  direction LR
+  class TaskRouter {
+    <<router>>
+    +list_tasks(request, response, grant AccessGrant, service TaskListService, keyword, output_type, annotation_stage, status, limit, offset) ApiResponse~PaginatedResponse~TaskListItem~~
+    +get_task_list_options(request, response, grant AccessGrant, service TaskListService) ApiResponse~TaskListOptionsData~
+    +delete_task(task_id UUID, grant AccessGrant, service TaskArchiveService) Response
+  }
+  class TaskListService {
+    <<service listing.py>>
+    +__init__(db AsyncSession, *, authorizer Authorizer, catalog OutputTypeCatalog)
+    +list_tasks(principal Principal, query TaskListQuery, locale str) PaginatedResponse~TaskListItem~
+    +options(role SystemRole) TaskListOptionsData
+  }
+  class TaskArchiveService {
+    <<service archiving.py>>
+    +__init__(db AsyncSession)
+    +archive(principal Principal, task_id UUID, now datetime) None
+  }
+  class KeywordMatch {
+    <<value search.py>>
+    +pattern str
+    +statuses frozenset~str~
+    +output_types frozenset~str~
+  }
+  class OutputTypeCatalog {
+    <<config output_types.py>>
+    +keys() tuple~str~
+    +is_known(key str) bool
+    +name(key str, locale str) str
+    +options() tuple~OutputTypeOption~
+  }
+  class TaskStatuses {
+    <<constants statuses.py>>
+    +STATUSES tuple~TaskStatus~
+    +stage_of(status TaskStatus) AnnotationStage | None
+    +statuses_in_stage(stage AnnotationStage) frozenset~TaskStatus~
+    +status_name(status TaskStatus, locale str) str
+    +stage_name(stage AnnotationStage | None, locale str) str
+  }
+  class TaskRepository {
+    <<repository>>
+    +page(scope TaskScope, filters TaskFilters, limit int, offset int) TaskPage
+    +archive_draft(task_id UUID, actor_id UUID, now datetime, *, leader_user_id UUID | None) bool
+    +find_for_archive(task_id UUID) ArchiveTarget | None
+    +active_roles(task_id UUID, user_id UUID) frozenset~TaskRole~
+  }
+  class Task {
+    <<model>>
+    +id UUID
+    +created_by_user_id UUID
+    +current_config_version_id UUID
+    +name str
+    +status str
+    +archived_at datetime | None
+    +archived_by_user_id UUID | None
+    +created_at datetime
+    +updated_at datetime
+  }
+  class TaskConfigVersion {
+    <<model>>
+    +id UUID
+    +task_id UUID
+    +version_no int
+    +config_payload dict
+    +content_digest str
+    +created_at datetime
+  }
+  class TaskMembership {
+    <<model>>
+    +id UUID
+    +task_id UUID
+    +user_id UUID
+    +task_role str
+    +membership_status str
+    +last_activity_at datetime | None
+    +created_at datetime
+    +updated_at datetime
+  }
+  class TaskListItem {
+    <<schema>>
+    +id UUID
+    +name str
+    +output_types list~str~
+    +annotation_stage str | None
+    +status str
+    +updated_at Timestamp
+    +can_delete bool
+    +can_view_detail bool
+  }
+  class TaskListOptionsData {
+    <<schema>>
+    +output_types list~OutputTypeOption~
+    +can_create_task bool
+  }
+  class TaskDeleteForbiddenError {
+    <<error 403>>
+  }
+  class TaskNotDeletableError {
+    <<error 409>>
+  }
+  class AccessGrant {
+    <<core>>
+  }
+  class Authorizer {
+    <<core>>
+    +allows_system_role(key, role, db) bool
+  }
+  class PaginatedResponse {
+    <<core>>
+  }
+  TaskRouter --> TaskListService : Depends
+  TaskRouter --> TaskArchiveService : Depends
+  TaskRouter ..> AccessGrant : require_permission(task.list.view)
+  TaskListService --> TaskRepository
+  TaskListService --> OutputTypeCatalog
+  TaskListService --> TaskStatuses
+  TaskListService --> KeywordMatch : build
+  TaskListService --> Authorizer : options 讀 task.create
+  TaskListService ..> TaskListItem
+  TaskListService ..> PaginatedResponse
+  TaskArchiveService --> TaskRepository
+  TaskArchiveService ..> TaskDeleteForbiddenError
+  TaskArchiveService ..> TaskNotDeletableError
+  TaskRepository --> Task
+  TaskRepository --> TaskConfigVersion
+  TaskRepository --> TaskMembership
+```
+
+### 主要情境
+
+列表：平台成員只看到自己有效參與、未封存的任務。
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Auth as get_current_principal
+  participant Perm as require_permission(task.list.view)
+  participant Router as TaskRouter
+  participant Service as TaskListService
+  participant Repo as TaskRepository
+  participant DB
+
+  Client->>Auth: GET /api/v1/tasks?limit=20&offset=0（cookie）
+  alt 沒有有效登入狀態或帳號已停用
+    Auth-->>Client: 401
+  else 登入有效
+    Auth->>Perm: Principal（role=user，取自資料庫）
+    Perm->>DB: 讀矩陣版本與 user 的 task.list.view 格（只讀，不快取）
+    alt 格缺漏、關閉或版本列缺漏
+      Perm-->>Client: 403 PERMISSION_DENIED
+    else 格開啟
+      Perm->>Router: AccessGrant
+      Router->>Service: list_tasks(grant.principal, TaskListQuery, locale)
+      Service->>Repo: page(scope=只含有效成員的任務, filters, limit, offset)
+      Repo->>DB: count(*) 與一頁（archived_at IS NULL、EXISTS 有效成員、依 updated_at DESC, id DESC）
+      DB-->>Repo: 筆數與列（輸出類型只取 config_payload 的 outputs）
+      Repo-->>Service: TaskPage
+      Service->>Service: 轉成 allowlist 欄位：標記階段由狀態推出、canDelete = 草稿且為有效專案負責人、canViewDetail = 有效專案負責人或審核員
+      Service-->>Router: PaginatedResponse~TaskListItem~
+      Router-->>Client: 200 envelope，Cache-Control private, no-store
+    end
+  end
+```
+
+刪除草稿任務：判斷與寫入在同一個條件式 `UPDATE` 內，沒更新到列時才重讀並依「找不到、無權限、狀態不允許」的順序回錯誤。
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Perm as require_permission(task.list.view)
+  participant Router as TaskRouter
+  participant Service as TaskArchiveService
+  participant Repo as TaskRepository
+  participant DB
+
+  Client->>Perm: DELETE /api/v1/tasks/{taskId}（cookie、CSRF）
+  Perm->>Router: AccessGrant（矩陣格開啟）
+  Router->>Router: now = utc_now()
+  Router->>Service: archive(grant.principal, task_id, now)
+  Note over Service: principal.role 是 user：leader_user_id = principal.user_id
+  Service->>Repo: archive_draft(task_id, actor, now, leader_user_id)
+  Repo->>DB: UPDATE task SET archived_at, archived_by_user_id, updated_at WHERE id AND status = draft AND archived_at IS NULL AND EXISTS 有效專案負責人
+  DB-->>Repo: 影響 1 列
+  Service->>DB: commit
+  Router-->>Client: 204（沒有 body；任務資料保留，不真的刪除）
+```
+
 ## 後端基礎建設
 
 `app/core/` 放換一個業務也照樣需要的東西，業務邏輯一律在 `app/modules/<module>/`；理由見 [ADR-003 的 D3](../../development/adr/003-backend-architecture.mdx#d3-後端採模組內分層)。
@@ -2977,6 +3182,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-09 | 新增 `task` 模組一節（規劃，待實作後依程式校正）：03-01 的 `listTasks`、`getTaskListOptions`、`deleteTask` 三個端點，tag 為 `task`，`OPENAPI_TAGS` 在 `dashboard` 與 `admin` 之間；列表的搜尋依請求語言把關鍵字展開成狀態與輸出類型的集合，輸出類型名單來自模組內的資料檔；刪除是條件式 `UPDATE`，判斷順序為 404、403、409；沒有新增 `ignore_imports`（[§task](#task)、[§預定模組與資料表歸屬](#預定模組與資料表歸屬)） | §預定模組與資料表歸屬 `task` 列的「未實作」 | [#730](https://github.com/label-suite/label-suite/issues/730)；[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)、[ADR-003 的 D14](../../development/adr/003-backend-architecture.mdx#d14-後端業務模組的切分) |
 | 2026-12-09 | `account` 與 `authz.py` 已落地並依實作校正：`ProfileService.get` 另收 router 算好的 `can_edit`，`profile_data` 組十個欄位；`ProfileRouter.get_current_profile` 以 `Depends(get_authorizer)` 與 `allows_system_role` 算 `canEdit`；九個寫入在路由的 `dependencies` 多掛 `REQUIRE_VIEW`；`EmailChangeVerificationService` 建構時必收 `Authorizer`，在帳號檢查之後、改 Email 之前問帳號角色的編輯格（[§account](#account)、[§`core/` 各模組](#core-各模組)） | 同日規劃列中 `account` 與 `authz.py` 的「待實作後依程式校正」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
 | 2026-12-09 | `dashboard` 模組已落地並依實作校正：`router.py`、`service.py`、`schemas.py`、`repository.py`（只有模組說明）；`get_dashboard_entry_access` 掛 `require_permission(dashboard.view)`，回應 `Cache-Control: private, no-store`；`main.py` 以 `tags=["dashboard"]` 掛進 `/api/v1`，`OPENAPI_TAGS` 的順序是 `account`、`dashboard`、`admin`、`health`；`/api/v1` 共三十九個操作（[§dashboard](#dashboard)、[§模組一覽](#模組一覽)） | 同日規劃列中 `dashboard` 的「待實作後依程式校正」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
 | 2026-12-09 | 權限設定收窄個人設定與儀表板（規劃，待實作後依程式校正）：新增 `dashboard` 模組與 `getDashboardEntryAccess`；`authz.py` 加 `Authorizer.allows_system_role` 與 `get_authorizer`；`account` 的個人資料回應加 `canEdit`、存通知偏好改看檢視格、換 Email 驗證連結看權杖所屬帳號的編輯格（[§dashboard](#dashboard)、[§account](#account)、[§`core/` 各模組](#core-各模組)） | §預定模組與資料表歸屬 `dashboard` 列的「未實作」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
