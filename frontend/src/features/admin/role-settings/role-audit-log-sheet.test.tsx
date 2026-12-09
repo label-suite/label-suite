@@ -1,7 +1,7 @@
 /**
  * The change history drawer (role-settings design D9; ui-design §元件樹
  * RoleAuditLogSheet, §資料來源「操作紀錄抽屜」, §版面與控制項對照「操作紀錄抽屜」;
- * spec 06-02 §操作紀錄抽屜, Q28, Q29, Q32). jsdom has no IntersectionObserver,
+ * spec 06-02 §操作紀錄抽屜, Q28, Q38, Q32; times follow the device's time zone per Q38). jsdom has no IntersectionObserver,
  * so a stand-in lets the test say when the sentinel at the list's end shows.
  */
 import { act, getDefaultNormalizer, screen, waitFor, within } from "@testing-library/react";
@@ -146,7 +146,7 @@ describe("the drawer's records", () => {
     expect(historyReads).toHaveLength(2);
   });
 
-  it("shows Taipei time even when the device is in Tokyo (Q29)", async () => {
+  it("[06-02-S61] shows the time in the device's time zone (Tokyo)", async () => {
     const reported = new Intl.DateTimeFormat().resolvedOptions();
     vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
       ...reported,
@@ -158,7 +158,7 @@ describe("the drawer's records", () => {
 
     const drawer = await openDrawer(user);
 
-    expect(await within(drawer).findByText("2026-12-08 10:30")).toBeInTheDocument();
+    expect(await within(drawer).findByText("2026-12-08 11:30")).toBeInTheDocument();
   });
 
   it("[06-02-S62] shows only 尚無操作紀錄 when there is no record", async () => {
@@ -175,6 +175,11 @@ describe("the drawer's records", () => {
   });
 
   it("[06-02-S74] still shows the time, the actor and the cells of a record older than 13 months", async () => {
+    const reported = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      ...reported,
+      timeZone: "Asia/Taipei",
+    });
     const user = userEvent.setup();
     server.use(
       matrixChangesHandler([
