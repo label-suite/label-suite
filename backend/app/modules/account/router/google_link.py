@@ -17,7 +17,7 @@ from app.core.clock import utc_now
 from app.core.cookies import SessionCookies
 from app.core.envelope import ok
 from app.core.schemas import ApiResponse, ErrorResponse
-from app.modules.account.router.profile import REQUIRE_EDIT
+from app.modules.account.router.profile import REQUIRE_EDIT, REQUIRE_VIEW
 from app.modules.account.schemas import (
     GoogleAuthorizationData,
     GoogleLinkAuthorizationRequest,
@@ -45,6 +45,7 @@ _ERROR: dict[str, object] = {"model": ErrorResponse}
 
 @router.post(
     "/google-link-authorizations",
+    dependencies=[Depends(REQUIRE_VIEW)],
     responses={400: _ERROR, 401: _ERROR, 403: _ERROR, 409: _ERROR, 429: _ERROR},
 )
 async def create_google_link_authorization(
@@ -65,7 +66,10 @@ async def create_google_link_authorization(
 
 
 @router.post(
-    "/google-links", status_code=204, responses={400: _ERROR, 401: _ERROR, 403: _ERROR, 409: _ERROR}
+    "/google-links",
+    dependencies=[Depends(REQUIRE_VIEW)],
+    status_code=204,
+    responses={400: _ERROR, 401: _ERROR, 403: _ERROR, 409: _ERROR},
 )
 async def create_google_link(
     request: Request,
@@ -96,6 +100,7 @@ async def create_google_link(
 
 @router.post(
     "/google-link-change-authorizations",
+    dependencies=[Depends(REQUIRE_VIEW)],
     responses={400: _ERROR, 401: _ERROR, 403: _ERROR, 409: _ERROR, 429: _ERROR},
 )
 async def create_google_link_change_authorization(
@@ -118,6 +123,7 @@ async def create_google_link_change_authorization(
 
 @router.post(
     "/google-link-changes",
+    dependencies=[Depends(REQUIRE_VIEW)],
     status_code=204,
     responses={400: _ERROR, 401: _ERROR, 403: _ERROR, 409: _ERROR},
 )

@@ -357,6 +357,7 @@ def test_export_limits_profile_and_session_to_required_caller_fields(
             "pendingEmailChange",
             "emailChangeAvailable",
             "avatarUrl",
+            "canEdit",
         },
     }
     for name, fields in projections.items():
@@ -364,6 +365,7 @@ def test_export_limits_profile_and_session_to_required_caller_fields(
         assert set(schema["properties"]) == set(schema["required"]) == fields
         assert schema["additionalProperties"] is False
         assert schema["properties"]["avatarUrl"]["anyOf"] == [{"type": "string"}, {"type": "null"}]
+    assert components["ProfileData"]["properties"]["canEdit"]["type"] == "boolean"
     assert components["SessionUserData"]["properties"]["role"]["enum"] == ["user", "super_admin"]
     assert components["SessionData"]["properties"] == {
         "user": {"$ref": "#/components/schemas/SessionUserData"}

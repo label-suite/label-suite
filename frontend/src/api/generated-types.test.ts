@@ -99,6 +99,10 @@ describe("generated Email change types (email-change api-contract)", () => {
     }>();
   });
 
+  it("makes the profile's canEdit a required, non-null boolean", () => {
+    expectTypeOf<Pick<ProfileData, "canEdit">>().toEqualTypeOf<{ canEdit: boolean }>();
+  });
+
   it("takes the new Email with an optional current password, and only the token to verify", () => {
     expectTypeOf<EmailChangeRequest>().toEqualTypeOf<{
       newEmail: string;

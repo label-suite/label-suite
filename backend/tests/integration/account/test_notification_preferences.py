@@ -205,23 +205,39 @@ async def test_saving_without_the_csrf_header_is_refused(
     assert await _rows(account_db) == 0
 
 
-@pytest.mark.parametrize(
-    ("key", "method"), [("account.profile.view", "GET"), ("account.profile.edit", "PUT")]
-)
-async def test_a_turned_off_cell_refuses_reading_or_saving(
-    client: httpx.AsyncClient,
-    account_db: AsyncSession,
-    matrix_db: AsyncEngine,
-    key: str,
-    method: str,
+async def test_the_view_cell_off_refuses_reading(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
 ) -> None:
     browser, _ = await signed_in(client, account_db)
-    await turn_off(matrix_db, "user", key)
+    await turn_off(matrix_db, "user", "account.profile.view")
 
-    if method == "GET":
-        response = await browser.request("GET", PREFERENCES)
-    else:
-        response = await _save(browser, _events(trial_completed=(False, False)))
+    assert_error(await browser.request("GET", PREFERENCES), 403, "PERMISSION_DENIED")
+
+
+async def test_01_04_s185_the_edit_cell_off_still_saves_the_preferences(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    """[01-04-S185] Only the edit cell is off: the save is 200 and is stored (API half)."""
+    browser, _ = await signed_in(client, account_db)
+    await turn_off(matrix_db, "user", "account.profile.edit")
+    wanted = _events(trial_completed=(False, False))
+
+    response = await _save(browser, wanted)
+
+    assert response.status_code == 200
+    assert response.json()["data"]["events"] == wanted
+    assert await _read(browser) == wanted
+    assert await _rows(account_db) > 0
+
+
+async def test_01_04_s195_the_view_cell_off_refuses_the_save_and_stores_nothing(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    """[01-04-S195] The view cell is off: the save is 403 and nothing is stored (API half)."""
+    browser, _ = await signed_in(client, account_db)
+    await turn_off(matrix_db, "user", "account.profile.view")
+
+    response = await _save(browser, _events(trial_completed=(False, False)))
 
     assert_error(response, 403, "PERMISSION_DENIED")
     assert await _rows(account_db) == 0

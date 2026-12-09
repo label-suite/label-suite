@@ -81,6 +81,7 @@ async def test_valid_multipart_returns_exact_private_bytes_until_replaced_or_rem
         url = avatar_url(user.id, (await reload_user(account_db, user.id)).avatar_url)
         assert url and url == data["avatarUrl"]
         assert set(data) == PROFILE_KEYS
+        assert data["canEdit"] is True
         return url
 
     url = await save(image)

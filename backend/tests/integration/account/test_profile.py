@@ -12,8 +12,12 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.core.errors import DatabaseUnavailableError
+from app.modules.admin.models import AdminRolePermission
 from tests.factories.accounts import add_user, reload_user
 from tests.support.browser import Browser
 from tests.support.profile import PROFILE_KEYS, assert_error, set_user, signed_in, turn_off
@@ -60,10 +64,10 @@ async def _patch(browser: Browser, body: object, *, csrf: bool = True) -> httpx.
 # --- reading ---------------------------------------------------------------------------
 
 
-async def test_01_04_s01_the_profile_has_exactly_nine_masked_fields(
+async def test_01_04_s01_the_profile_has_exactly_ten_masked_fields(
     registration_client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """[01-04-S01] The profile answers exactly nine fields, the Email masked."""
+    """[01-04-S01] The profile answers exactly ten fields, the Email masked."""
     browser, _ = await signed_in(
         registration_client, account_db, email="ms.chen@gmail.com", name="陳小明"
     )
@@ -83,6 +87,7 @@ async def test_01_04_s01_the_profile_has_exactly_nine_masked_fields(
         "pendingEmailChange": None,
         "emailChangeAvailable": True,
         "avatarUrl": None,
+        "canEdit": True,
     }
     assert "ms.chen@gmail.com" not in response.text
     for key in HIDDEN_KEYS:
@@ -165,6 +170,110 @@ async def test_reading_with_the_view_cell_off_is_refused(
     await turn_off(matrix_db, "user", "account.profile.view")
 
     assert_error(await browser.request("GET", PROFILE), 403, "PERMISSION_DENIED")
+
+
+async def test_the_edit_cell_off_reads_200_with_can_edit_false(
+    registration_client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    """The view cell stays on, the edit cell is off: the read works and says it cannot edit."""
+    browser, _ = await signed_in(
+        registration_client, account_db, email="ms.chen@gmail.com", name="陳小明"
+    )
+    await turn_off(matrix_db, "user", "account.profile.edit")
+
+    response = await browser.request("GET", PROFILE)
+
+    assert response.status_code == 200
+    assert response.json()["data"] == {
+        "name": "陳小明",
+        "contactInfo": "",
+        "maskedEmail": "ms.***@gmail.com",
+        "hasPassword": True,
+        "googleLinked": False,
+        "googleEmail": None,
+        "pendingEmailChange": None,
+        "emailChangeAvailable": True,
+        "avatarUrl": None,
+        "canEdit": False,
+    }
+    for text in ("account.profile", "role", "version"):
+        assert text not in response.text
+
+
+async def test_the_admin_edit_cell_off_reports_false_for_both_admins_only(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    """Turning off the system admin column leaves the platform member able to edit."""
+    await turn_off(matrix_db, "super_admin", "account.profile.edit")
+    seen: dict[str, bool] = {}
+    for label, email, role, is_seeder in (
+        ("admin", "admin@example.org", "super_admin", False),
+        ("seeder", "seeder@example.org", "super_admin", True),
+        ("member", "member@example.org", "user", False),
+    ):
+        browser, _ = await signed_in(
+            client, account_db, email=email, role=role, is_seeder=is_seeder
+        )
+        response = await browser.request("GET", PROFILE)
+        assert response.status_code == 200
+        seen[label] = response.json()["data"]["canEdit"]
+
+    assert seen == {"admin": False, "seeder": False, "member": True}
+
+
+async def test_a_missing_edit_cell_row_reads_can_edit_false_and_refuses_the_save(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    """A deleted edit row is a closed cell: the read says so and the save is 403."""
+    browser, user = await signed_in(client, account_db, name="王小明")
+    async with matrix_db.begin() as conn:
+        await conn.execute(
+            delete(AdminRolePermission).where(
+                AdminRolePermission.role_type == "system",
+                AdminRolePermission.role_key == "user",
+                AdminRolePermission.permission_key == "account.profile.edit",
+            )
+        )
+
+    read = await browser.request("GET", PROFILE)
+    saved = await _patch(browser, {"name": "王大明", "contactInfo": ""})
+
+    assert read.status_code == 200 and read.json()["data"]["canEdit"] is False
+    assert_error(saved, 403, "PERMISSION_DENIED")
+    assert (await reload_user(account_db, user.id)).name == "王小明"
+
+
+async def test_a_failed_matrix_read_for_the_edit_cell_fails_the_request_instead_of_reading_false(
+    app: FastAPI, client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """The view cell passes, then the edit cell's read fails: a server error, not canEdit false."""
+    browser, _ = await signed_in(client, account_db)
+    real = app.state.permission_matrix_provider
+
+    class FailsOnEdit:
+        async def lookup(self, db: Any, layer: Any, key: Any, role_keys: Any) -> Any:
+            if str(key) == "account.profile.edit":
+                raise DatabaseUnavailableError
+            return await real.lookup(db, layer, key, role_keys)
+
+    app.state.permission_matrix_provider = FailsOnEdit()
+
+    response = await browser.request("GET", PROFILE)
+
+    assert response.status_code == 503
+    assert response.json()["data"] is None
+    assert "canEdit" not in response.text
+
+
+async def test_a_successful_save_reports_can_edit_true(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    browser, _ = await signed_in(client, account_db)
+
+    response = await _patch(browser, {"name": "王大明", "contactInfo": ""})
+
+    assert response.status_code == 200
+    assert response.json()["data"]["canEdit"] is True
 
 
 # --- changing --------------------------------------------------------------------------

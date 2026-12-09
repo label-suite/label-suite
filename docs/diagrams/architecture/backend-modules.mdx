@@ -303,7 +303,7 @@ Email 與密碼登入有失敗鎖定：同一個正規化 Email 從同一個來�
 | `login.py` | `PasswordLoginService`（建構子收 `LoginLockoutService`：`login` 先 `admit`、commit 之後 `succeeded`）、`LoginOptionsService`，與依賴工廠 `get_password_login_service`（多注入 `get_login_lockout_service`）、`get_login_options_service` |
 | `lockout.py` | `LoginLockoutService`（`admit` 組計數鍵、交給 store、到上限丟 `LoginLockedError`，store 不可用時放行並回 `counted=False`；`succeeded` 只在 `counted` 時清掉計數、失敗只寫 log）、`LoginLockoutPolicy`（10 次、30 分鐘、30 天；不合理時建構就丟 `ValueError`）、`LockoutTicket`（`repr` 不顯示鍵）、Protocol `LoginFailureStore`；`create_login_failure_store`（`app.main` 呼叫，建 `RedisLoginFailureStore`，不開連線）與依賴工廠 `get_login_lockout_service`（從 `app.state.login_failure_store` 與 `app.state.token_keys.lockout` 組） |
 | `email_change.py` | `EmailChangeService`（`submit`、`resend`）、`EmailChangePolicy`（連結有效期 30 分鐘、重新寄送冷卻 60 秒；`expires_at`、`resend_wait_seconds`）、模組內函式 `pending_email_change`（那一列在後端當下時間還沒過期時轉成 `PendingEmailChangeData`，`expires_at` 不晚於當下或沒有列時是 `None`；給 `profile.py` 的 `profile_data` 用）、部署沒有寄信服務時丟 `409` 的依賴 `require_email_change`，與依賴工廠 `get_email_change_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`，`PUBLIC_BASE_URL` 沒設時不組 composer，`submit` 與 `resend` 一開始就丟 `409`）。`submit` 依序：有本地密碼時經 `ReauthLimitService` 驗現有密碼、經 `EmailChangeLimitService.admit` 計一次、新 Email 等於自己的或 `users.email` 已有人用就丟 `409`（別的帳號待驗證的、還沒完成註冊的都不算）、記下舊列、以 `replace` 寫新列並 commit、排信。寫入的每一次嘗試都在同一筆交易先以 `UserRepository.lock_if_credentials_unchanged` 重新核對憑證並鎖住 `users` 那一列（憑證和驗現有密碼時讀到的 `Credentials` 不同就 rollback 後丟 `409`、什麼都不寫），再碰 `account_email_change_request`，鎖的順序與取消待驗證變更的四種憑證異動相同（先 `users` 再那一列）；主鍵撞到時 rollback 重做一次，再撞到丟 `409`。`resend` 不另外核對：憑證異動已在自己的交易刪掉那一列，`rotate_if_cooled` 受影響列數為 0，重讀後分類成 `404`。`resend` 依序：沒有還沒過期的列丟 `404`、距上一次寄信不到 60 秒丟 `429`、`rotate_if_cooled` 換權杖與兩個時間（受影響列數 0 時 rollback、重讀再分類成 `404` 或 `429`，不計數）、`admit` 計一次（已滿時 rollback 後丟 `429`，前一封的連結照常可用）、commit、排信。排信回報沒有寄信服務時另開交易 `restore` 後丟 `409`，佇列收不下時 `restore` 後丟 `503`；還原只在那一列的權杖仍是這一次寫的時才動 |
-| `email_change_verification.py` | `EmailChangeVerificationService`（`verify`）與依賴工廠 `get_email_change_verification_service`：一筆交易依序以 `get_by_token_hash` 找到那一列（找不到丟 `400`）、以 `UserRepository.lock` 鎖住帳號的 `users` 那一列（帳號不在丟 `400`；鎖的順序與送出相同，先 `users` 再待驗證的變更）、以 `take_if_usable` 刪掉那一列（權杖相符且還沒過期，受影響列數 0 丟 `400`）、確認帳號啟用且未匿名化、新 Email 不等於目前的且沒有別的帳號在用（`400`）、以 `UserRepository.change_email_if_unchanged` 換 Email 並把 `credential_version` 加一（`users.email` 唯一限制撞到丟 `400`，受影響列數 0 丟 `409`）、作廢設定密碼連結、`revoke_all`、以 `RefreshTokenRepository` 判斷這一台的 refresh cookie 是否屬於這個帳號，最後 commit；任何一步失敗都 rollback 再往上丟。回 `EmailChangeVerified`（只有 `this_device_signed_out`）。不讀 `mail_configured()` |
+| `email_change_verification.py` | `EmailChangeVerificationService`（`verify`）與依賴工廠 `get_email_change_verification_service`（以 `Depends(get_authorizer)` 帶入 `Authorizer`）：一筆交易依序以 `get_by_token_hash` 找到那一列（找不到丟 `400`）、以 `UserRepository.lock` 鎖住帳號的 `users` 那一列（帳號不在丟 `400`；鎖的順序與送出相同，先 `users` 再待驗證的變更）、以 `take_if_usable` 刪掉那一列（權杖相符且還沒過期，受影響列數 0 丟 `400`）、確認帳號啟用且未匿名化、以建構時收到的 `Authorizer.allows_system_role` 看這個帳號的系統角色（不是點連結的人）`account.profile.edit` 那一格是否開著（關掉、缺列、矩陣版本列缺漏都丟 `400`，整筆 rollback，待驗證的變更與連結保留；讀矩陣失敗則原樣往上丟）、新 Email 不等於目前的且沒有別的帳號在用（`400`）、以 `UserRepository.change_email_if_unchanged` 換 Email 並把 `credential_version` 加一（`users.email` 唯一限制撞到丟 `400`，受影響列數 0 丟 `409`）、作廢設定密碼連結、`revoke_all`、以 `RefreshTokenRepository` 判斷這一台的 refresh cookie 是否屬於這個帳號，最後 commit；任何一步失敗都 rollback 再往上丟。回 `EmailChangeVerified`（只有 `this_device_signed_out`）。不讀 `mail_configured()` |
 | `email_change_mail.py` | `EmailChangeMailComposer`：組換 Email 驗證信（中英雙語、繁中在前、`kind` 是 `email_change`、只有一條連結、不寫帳號狀態）與信中連結 `{PUBLIC_BASE_URL}/account/verify-email-change#token=<權杖>`；只組內容，寄送交給 `app.mail` |
 | `email_change_limit.py` | `EmailChangeLimitService`（`admit(user_id)`：以 `email-change-limit:v1:` 加 `HMAC-SHA256(TokenKeys.email_change_limit, user_id)` 為鍵，經 store 的 `hit` 計一次，這個帳號一小時內已滿 5 次時丟 `EmailChangeLimitedError`（`429`）；store 不可用時放行，寫一行 `WARNING emailChangeLimit=unavailable excType=…`，不含鍵與帳號）、`EMAIL_CHANGE_LIMIT`（值物件 `WindowLimit`：5 次、3600 秒；也是建構子 `limit`、`window_seconds` 的預設值）、Protocol `WindowCounterStore`，與依賴工廠 `get_email_change_limit_service`（從 `app.state.email_change_limit_store` 與 `app.state.token_keys.email_change_limit` 組） |
 | `reauth_limit.py` | `ReauthLimitService`（`verify_current_password(principal, hashed_password, supplied)`：以 `reauth-limit:v1:` 加 `HMAC-SHA256(TokenKeys.reauth_limit, session_id)` 為鍵，先經 store 的 `attempt` 計一次、到上限丟 `ReauthLimitedError`（`429`）不驗密碼；在 worker thread 驗證，不符丟 `CurrentPasswordInvalidError`（`400`）、計數保留；相符就 `clear`。store 不可用時放行、照常驗證，寫一行 `WARNING reauthLimit=unavailable step=… excType=…`，不含鍵）、`REAUTH_LIMIT_POLICY`（`LoginLockoutPolicy` 的另一個實例：10 次、30 分鐘、30 天）與依賴工廠 `get_reauth_limit_service`（從 `app.state.reauth_attempt_store` 與 `app.state.token_keys.reauth_limit` 組）；沿用 `lockout.py` 的 Protocol、政策與計數票，與 `LoginLockoutService` 的計數互不影響；改密碼、開始連結 Google 與送出新 Email 三處共用 |
@@ -320,7 +320,7 @@ Email 與密碼登入有失敗鎖定：同一個正規化 Email 從同一個來�
 | `password_reset.py` | `PasswordResetService`（`request`、`deliver`）、`PasswordResetPolicy`（重設連結有效期、申請次數上限與時間窗；次數上限小於 1 或時長不為正時建構就丟 `ValueError`）、`ResetRequestOutcome`（回應的 `data` 與要寄的信）、`PendingResetMail`（要寄的收件者與連結權杖原文，只活在記憶體，`repr` 不顯示兩者）與依賴工廠 `get_password_reset_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`，`PUBLIC_BASE_URL` 沒設時組出只有路徑的連結）。`request` 的時間由呼叫端傳入；Email 正規化後超過 254 字就什麼都不寫、直接回同一個結果；否則一筆交易依序清掉超過時間窗的申請紀錄、查帳號、計次（已達上限就只 commit 清除、不寫不寄）、寫一列申請紀錄，帳號存在、啟用且未匿名化時再作廢這個帳號所有可用的連結並寫一條 `reset` 連結，commit 一次；有帳號與沒有帳號的回應相同，**不在請求內排信**。開放中連結的部分唯一索引撞到時 rollback，從清除開始重做一次清除、查帳號、計次、寫申請紀錄、作廢與寫連結，再撞到就 rollback 後往上丟（`500`）。`deliver` 在回應送出之後執行：沒有要寄的就什麼都不做；有就組信、`enqueue` 一次，回報沒有寄信服務時把連結交給 `record_unsent_link`（由建構子注入，預設就是它），佇列收不下時只記一行不含收件者與連結的警告；它不碰資料庫，也不丟例外 |
 | `password_reset_mail.py` | `PasswordResetMailComposer`：組重設密碼信（中英雙語、繁中在前、`kind` 是 `password_reset`；字面依 #724 已核可畫面草稿 E1，去掉有效期那一句、加上所有裝置都要重新登入那一句）與信中連結 `{PUBLIC_BASE_URL}/account/reset-password#token=<權杖>`（由模組內的 `password_page_link` 組成，設定密碼信也用它；`PUBLIC_BASE_URL` 沒設時只有路徑；受邀者的連結同一個路徑、同一個形式，不帶用途標記，種類只由檢查回應的 `purpose` 決定）；只組內容，寄送交給 `app.mail` |
 | `password_link.py` | `PasswordLinkService`（`check`、`redeem`）與依賴工廠 `get_password_link_service`（以 `get_session_service` 取 `SessionService`）。`check` 只讀不寫、不 commit：權杖查得到、未用、未作廢、現在早於 `expires_at`，而且所屬帳號啟用且未匿名化，才回連結用途，否則丟 `400`。`redeem` 先在任何寫入之前雜湊新密碼（連結不能用時也雜湊），再於一筆交易做完：條件式 `UPDATE` 使用連結、確認帳號啟用且未匿名化、寫入新的密碼雜湊並把 `credential_version` 加一、作廢這個帳號其餘可用的連結（不分用途）、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_all` 撤銷全部登入狀態，commit 一次；任何一步失敗（含連結不能用與撤銷登入狀態失敗）都先 rollback 再往上丟，連結不能用一律是 `400`，密碼、連結、待驗證的 Email 變更與登入狀態都不變。`SessionService`、`PasswordHasher`、`PasswordTokenRepository` 與 `EmailChangeRequestRepository` 都由建構子注入（後三者省略時自己建），測試因此能直接建構它、注入會失敗的協作者。兩種用途走同一段，只把用途交回給前端選文案，不讀 `mail_configured()` |
-| `profile.py` | `ProfileService`（`get`、`update`，都收 `now`；帳號在授權之後消失時丟 `AuthenticationRequiredError`；建構子另收 `EmailChangeRequestRepository`、`EmailChangePolicy` 與部署能不能自行換 Email 的布林值，由依賴工廠從 `Settings.mail_configured()` 取，service 不讀 `app.state`）、模組內函式 `mask_email`（以最後一個 `@` 分；本地部分超過 3 個字元留前 3 個、否則留第 1 個，後接固定的 `***` 與完整網域）與 `profile_data`（組九個回應欄位，Google 未連結時 `googleEmail` 一律 `null`，待驗證的變更經 `pending_email_change`），以及依賴工廠 `get_profile_service`：讀與改呼叫者自己的 `name`、`contact_info`；回應的 Email 在這裡遮住一部分。`update_avatar` 同筆儲存姓名、聯絡方式、圖片參照；`open_avatar` 經本人帳號已提交參照開啟圖片，回傳資料流與媒體型別。`service/avatar.py` 定義頭像驗證政策及 profile 與 session 共用的網址投影 |
+| `profile.py` | `ProfileService`（`get`、`update`，都收 `now`，`get` 另收 router 算好的 `can_edit`、`update` 與頭像更新的回應固定為 `true`；帳號在授權之後消失時丟 `AuthenticationRequiredError`；建構子另收 `EmailChangeRequestRepository`、`EmailChangePolicy` 與部署能不能自行換 Email 的布林值，由依賴工廠從 `Settings.mail_configured()` 取，service 不讀 `app.state`）、模組內函式 `mask_email`（以最後一個 `@` 分；本地部分超過 3 個字元留前 3 個、否則留第 1 個，後接固定的 `***` 與完整網域）與 `profile_data`（組十個回應欄位，含 `canEdit`，Google 未連結時 `googleEmail` 一律 `null`，待驗證的變更經 `pending_email_change`），以及依賴工廠 `get_profile_service`：讀與改呼叫者自己的 `name`、`contact_info`；回應的 Email 在這裡遮住一部分。`update_avatar` 同筆儲存姓名、聯絡方式、圖片參照；`open_avatar` 經本人帳號已提交參照開啟圖片，回傳資料流與媒體型別。`service/avatar.py` 定義頭像驗證政策及 profile 與 session 共用的網址投影 |
 | `avatar_reclaim.py` | 同步 `AvatarReclaimService` 與 `AvatarReclaimPolicy`：每日工作先依到期順序處理既有候選，到期判斷取注入的 `clock`、時間預算與 `deadline` 以注入的 `timer`（`MonotonicClock`，預設 `time.monotonic`）量，每個候選各自開短交易，由同步 `AvatarReclaimRepository.lock_user_and_get_avatar` 鎖定並核對現用參照；仍被引用時刪候選，無引用時呼叫 `UploadStorage.delete(scope, object_key)`。`DELETED` 計入 `deleted`，`NOT_FOUND` 計入 `missing`，仍被引用計入 `still_referenced`；`UploadStorageError` 只 rollback 該候選、計入 `failed` 並保留候選，以 `(eligible_at, user_id, object_key)` keyset cursor 在本次執行越過它後繼續 |
 | `avatar_orphan_sweep.py` | 同步 `AvatarOrphanSweepService`、`AvatarOrphanSweepPolicy`（`page_size` 500、`max_objects` 20000、`page_entry_budget` 200000、`max_entries` 2000000，拒絕非正整數、`bool` 與超過列舉介面上限的值）與七欄的 `AvatarOrphanSweepOutcome`。`sweep(deadline)` 的 `deadline` 是注入的 `timer` 的單調秒數讀數（不是牆上時間），確認時間與游標時間仍取注入的 `clock`；先檢查 deadline，再讀游標：沒有列或上一輪已完成就以讀到的 `last_completed_at` 呼叫 `start_cycle`，否則從保存的位置接續。每次 `UploadListing.list_page` 前檢查 deadline、`max_objects` 與 `max_entries`，`limit` 與 `entry_budget` 取剩餘額度，呼叫後整份 `entry_budget` 計入已讀量。每個物件開始前再檢查 deadline 與 `max_objects`，然後各用一筆短交易：owner 不是 32 位小寫十六進位就直接計入 `unknown_owner`；否則以 `AvatarReclaimRepository.lock_user_and_get_avatar` 鎖定並重讀目前頭像，沒有帳號列也計入 `unknown_owner`，仍是目前頭像計入 `referenced`，其餘（含匿名化帳號）以 `AvatarReclaimPolicy.eligible_at(now)` 寫 insert-if-absent 候選並計入 `confirmed`；同筆交易以 `advance_cursor` 推到這個物件後 commit。頁尾是更後面的邊界位置時另以一筆只推游標的短交易提交；`complete=True` 時 `complete_cycle` 後結束，不在同一次執行開新的一輪。游標寫入回 `False`、`is_write_conflict` 為真、`UploadStorageError`、或以完整 `page_entry_budget` 仍無法前進時 rollback、`failed` 記 1 並停止；只因 `max_entries` 剩餘不足而無法前進時只停止。其他例外 rollback 後往外丟 |
 | `password_change.py` | `PasswordChangeService`（`change`）與依賴工廠 `get_password_change_service`：有本地密碼時先經 `ReauthLimitService` 驗證現有密碼（錯了丟 `400`、嘗試次數已滿丟 `429`，不經過登入失敗鎖定；沒有本地密碼時不看現有密碼、不計數），驗過或略過之後才在 worker thread 雜湊新密碼；再於一筆交易以條件式 `UPDATE`（`credential_version` 與 `hashed_password` 都等於讀到的值，補設時 `IS NULL`）寫入新的雜湊（受影響列數為 0 時 rollback 後丟 `409`）、作廢設定密碼連結、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_others` 撤銷其他登入狀態並 commit；`credential_version` 不加，這一台的 access token 因此照常可用。任何一步失敗都 rollback 後往上丟。`SessionService`、`ReauthLimitService`、`PasswordHasher`、`PasswordTokenRepository`、`UserRepository`、`EmailChangeRequestRepository` 都由建構子注入 |
@@ -365,7 +365,7 @@ classDiagram
   }
   class ProfileRouter {
     <<router router/profile.py>>
-    +get_current_profile(request, grant AccessGrant, service) ApiResponse~ProfileData~
+    +get_current_profile(request, response, grant AccessGrant, service, authorizer Authorizer, db AsyncSession) ApiResponse~ProfileData~
     +update_current_profile(request, body ProfileUpdateRequest, grant AccessGrant, service) ApiResponse~ProfileData~
     +get_current_profile_avatar(request, v str, grant AccessGrant, service) StreamingResponse
     +update_current_profile_avatar(request, grant AccessGrant, service) ApiResponse~ProfileData~
@@ -378,7 +378,7 @@ classDiagram
   class ProfileService {
     <<service>>
     +__init__(db AsyncSession, *, policy EmailChangePolicy, email_change_available bool, storage UploadStorage, users UserRepository optional, email_changes EmailChangeRequestRepository optional, avatar_reclaims AsyncAvatarReclaimRepository optional)
-    +get(user_id UUID, now datetime) ProfileData
+    +get(user_id UUID, now datetime, *, can_edit bool) ProfileData
     +update(user_id UUID, name str, contact_info str, now datetime) ProfileData
     +update_avatar(user_id UUID, fields ProfileUpdateRequest, upload Optional~tuple~, now datetime) ProfileData
     +open_avatar(user_id UUID, version str) tuple
@@ -391,7 +391,7 @@ classDiagram
   }
   class EmailChangeVerificationService {
     <<service email_change_verification.py>>
-    +__init__(db AsyncSession, *, sessions SessionService, users UserRepository | None, requests EmailChangeRequestRepository | None, tokens PasswordTokenRepository | None, refresh_tokens RefreshTokenRepository | None)
+    +__init__(db AsyncSession, *, sessions SessionService, authorizer Authorizer, users UserRepository | None, requests EmailChangeRequestRepository | None, tokens PasswordTokenRepository | None, refresh_tokens RefreshTokenRepository | None)
     +verify(raw_token str, device_refresh str | None, now datetime) EmailChangeVerified
   }
   class EmailChangePolicy {
@@ -818,6 +818,7 @@ classDiagram
   AccountPrincipalLoader ..|> PrincipalLoader
   AccountPrincipalLoader --> AccountSessionRepository
   ProfileRouter --> ProfileService : Depends
+  ProfileRouter --> Authorizer : can_edit 用 allows_system_role
   ProfileRouter --> PasswordChangeService : Depends
   ProfileRouter --> NotificationPreferenceService : Depends
   GoogleLinkRouter --> GoogleLinkService : Depends
@@ -868,6 +869,7 @@ classDiagram
   EmailChangeVerificationService --> PasswordTokenRepository
   EmailChangeVerificationService --> RefreshTokenRepository
   EmailChangeVerificationService --> SessionService
+  EmailChangeVerificationService --> Authorizer : 權杖所屬帳號的編輯格
   class UsersRouter {
     <<router router/users.py>>
     +list_users(request, grant AccessGrant, service, q, role, status, limit, offset) ApiResponse~PaginatedResponse~ManagedUserData~~
@@ -1443,6 +1445,7 @@ sequenceDiagram
   participant C as 落地頁（前端）
   participant R as AccountRouter
   participant S as EmailChangeVerificationService
+  participant Z as Authorizer（core）
   participant Q as EmailChangeRequestRepository
   participant U as UserRepository
   participant SS as SessionService
@@ -1454,8 +1457,10 @@ sequenceDiagram
   U->>DB: UPDATE users SET updated_at = updated_at WHERE id（先鎖 users，再碰待驗證的變更）
   S->>Q: take_if_usable(user_id, hash, now)
   Q->>DB: DELETE account_email_change_request WHERE user_id AND token_hash AND expires_at > now
-  S->>U: get_by_id(user_id)、get_by_email(新 Email)
-  alt 查不到、帳號不在、受影響列數 0（過期、被蓋掉、已取消）、帳號停用或匿名化、新 Email 是目前的或已被占用
+  S->>U: get_by_id(user_id)
+  S->>Z: allows_system_role(account.profile.edit, 帳號的 role, db)
+  S->>U: get_by_email(新 Email)
+  alt 查不到、帳號不在、受影響列數 0（過期、被蓋掉、已取消）、帳號停用或匿名化、帳號角色的編輯格關掉或缺列、新 Email 是目前的或已被占用
     S->>DB: rollback
     R-->>C: 400 連結不能用（一律同一個碼）
   end
@@ -2971,6 +2976,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-09 | `account` 與 `authz.py` 已落地並依實作校正：`ProfileService.get` 另收 router 算好的 `can_edit`，`profile_data` 組十個欄位；`ProfileRouter.get_current_profile` 以 `Depends(get_authorizer)` 與 `allows_system_role` 算 `canEdit`；九個寫入在路由的 `dependencies` 多掛 `REQUIRE_VIEW`；`EmailChangeVerificationService` 建構時必收 `Authorizer`，在帳號檢查之後、改 Email 之前問帳號角色的編輯格（[§account](#account)、[§`core/` 各模組](#core-各模組)） | 同日規劃列中 `account` 與 `authz.py` 的「待實作後依程式校正」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
 | 2026-12-09 | 權限設定收窄個人設定與儀表板（規劃，待實作後依程式校正）：新增 `dashboard` 模組與 `getDashboardEntryAccess`；`authz.py` 加 `Authorizer.allows_system_role` 與 `get_authorizer`；`account` 的個人資料回應加 `canEdit`、存通知偏好改看檢視格、換 Email 驗證連結看權杖所屬帳號的編輯格（[§dashboard](#dashboard)、[§account](#account)、[§`core/` 各模組](#core-各模組)） | §預定模組與資料表歸屬 `dashboard` 列的「未實作」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
 | 2026-12-08 | `admin` 角色設定已落地並依實作校正：`all_cells()` 回 `MatrixRow`（tuple），由 service 轉成 `matrix_rules.StoredCell`；`matrix_rules` 多了 `ROLE_LAYERS`、`MATRIX_ROLES`、`ordered_keys()`，`check_submission` 收 `SubmittedCell` Protocol；稽核的動作名與對象常數放在 `repository.py`，寫入與讀取共用；操作紀錄的 `limit`、`offset` 逐一宣告成 query 參數；`create_app` 的掛載移到 `_mount_modules`；`account` 的 `names_of` 回 `UserNameRow`、`actor_names` 另匯出上限常數 `MAX_ACTOR_IDS`（[§admin](#admin)、[§account](#account)、[§app factory 與 lifespan](#app-factory-與-lifespan)） | 同日規劃列的 `all_cells() list~StoredCell~`、`check_submission(Sequence~RoleMatrixCellInput~)` 與「常數在 `role_settings.py`」 | [#729](https://github.com/label-suite/label-suite/issues/729) |
 | 2026-12-08 | `admin` 加角色設定（規劃，待實作後依程式校正）：三個端點 `getRoleMatrix`、`updateRoleMatrix`、`listRoleMatrixChanges` 掛進 `/api/v1`，每個都同時要求 `admin.role_settings.view` 與 `.manage`、`OPENAPI_TAGS` 加 `admin`；service 拆成套件（`matrix_provider.py`、`matrix_rules.py`、`role_settings.py`、`operation_log.py`、`errors.py`），儲存以鎖版本列的條件式 `UPDATE` 做樂觀鎖（0 列時重讀版本：版本列不在記 WARNING 回 `403`，否則 `409`）、與已儲存的列比對有差異才改格、加版本並寫稽核；`audit_registry` 登錄 `role_permission.updated`；`AppError` 加 `errors`，讓 `400` 的應用規則錯誤逐欄位帶出；`AdminPermissionMatrixProvider` 在版本列不在或固定格被改壞時記 WARNING；`account` 加給其他模組的 `actor_names`，`admin` → `account` 是第一條跨模組放行（[§admin](#admin)、[§預期的跨模組呼叫](#預期的跨模組呼叫)、[§稽核紀錄](#稽核紀錄)、[§錯誤怎麼對到 envelope](#錯誤怎麼對到-envelope)、[§app factory 與 lifespan](#app-factory-與-lifespan)） | §admin「本模組沒有端點」；`admin` 的 router 不掛進 app | [#729](https://github.com/label-suite/label-suite/issues/729)；[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)、[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |

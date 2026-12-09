@@ -9,6 +9,9 @@ account's unused one-time password links, revoke every session without recording
 logout, find out whether this device's refresh token belongs to the account, and commit.
 The ``users`` row is locked before the pending change, the same order as submitting a new
 Email and every credential change, so two of them never wait on each other in a cycle.
+The account's ``account.profile.edit`` cell is asked about after the account check and
+before the Email changes; a closed or missing cell is the same ``LinkUnusableError`` and
+rolls back, so the pending change and its link survive until the cell is opened again.
 Any failure rolls everything back, so the pending change and its link stay usable and
 the landing page can retry with the same link (spec 01-04 Q49).
 
@@ -29,7 +32,9 @@ from fastapi import Depends
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.authz import Authorizer, get_authorizer
 from app.core.db import get_db
+from app.core.permissions import PermissionKey
 from app.core.tokens import hash_token
 from app.modules.account.repository import (
     EmailChangeRequestRepository,
@@ -70,6 +75,7 @@ class EmailChangeVerificationService:
         db: The request's session; committed or rolled back here.
         sessions: Revokes every session of the account; it stages the update and
             leaves the commit to this service.
+        authorizer: Tells whether the account's system role has the edit cell on.
         users: Reads and conditionally updates the account; over ``db`` when omitted.
         requests: Reads and takes the pending change; over ``db`` when omitted.
         tokens: Invalidates the one-time password links; over ``db`` when omitted.
@@ -82,6 +88,7 @@ class EmailChangeVerificationService:
         db: AsyncSession,
         *,
         sessions: SessionService,
+        authorizer: Authorizer,
         users: UserRepository | None = None,
         requests: EmailChangeRequestRepository | None = None,
         tokens: PasswordTokenRepository | None = None,
@@ -89,6 +96,7 @@ class EmailChangeVerificationService:
     ) -> None:
         self._db = db
         self._sessions = sessions
+        self._authorizer = authorizer
         self._users = users or UserRepository(db)
         self._requests = requests or EmailChangeRequestRepository(db)
         self._tokens = tokens or PasswordTokenRepository(db)
@@ -115,11 +123,14 @@ class EmailChangeVerificationService:
 
         Raises:
             LinkUnusableError: Unknown, expired, replaced, cancelled or used link; an
-                account that may not sign in; a new Email that is the account's own or
-                already another account's (found by the lookup or the unique index).
+                account that may not sign in; an account whose role has the edit cell
+                closed or missing (also when the matrix version row is missing); a new
+                Email that is the account's own or already another account's (found by
+                the lookup or the unique index).
             AccountUpdateConflictError: The account's Email or credential version
                 changed after it was read; the link stays usable.
-            Exception: Any other failure of a step is re-raised after the rollback.
+            Exception: Any other failure of a step, including a failed read of the
+                matrix, is re-raised after the rollback.
         """
         try:
             return await self._change(raw_token, device_refresh, now)
@@ -142,6 +153,10 @@ class EmailChangeVerificationService:
             raise LinkUnusableError
         user = await self._users.get_by_id(user_id)
         if user is None or not may_sign_in(user):
+            raise LinkUnusableError
+        if not await self._authorizer.allows_system_role(
+            PermissionKey.ACCOUNT_PROFILE_EDIT, user.role, self._db
+        ):
             raise LinkUnusableError
         current_email, version = user.email, user.credential_version
         if new_email == current_email or await self._users.get_by_email(new_email) is not None:
@@ -173,10 +188,11 @@ class EmailChangeVerificationService:
 def get_email_change_verification_service(
     db: Annotated[AsyncSession, Depends(get_db)],
     sessions: Annotated[SessionService, Depends(get_session_service)],
+    authorizer: Annotated[Authorizer, Depends(get_authorizer)],
 ) -> EmailChangeVerificationService:
     """FastAPI dependency: an ``EmailChangeVerificationService`` over the request's session.
 
     The ``SessionService`` comes from its own dependency over the same request session
     (FastAPI caches ``get_db`` per request), so the revocation joins this transaction.
     """
-    return EmailChangeVerificationService(db, sessions=sessions)
+    return EmailChangeVerificationService(db, sessions=sessions, authorizer=authorizer)

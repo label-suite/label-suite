@@ -815,9 +815,13 @@ export interface PermissionKeyData {
  *         expired; ``None`` when there is none, it expired, was used or was cancelled.
  *     email_change_available: Whether this deployment can mail a verification link,
  *         so the caller may change the Email; the pending change is answered either way.
+ *     can_edit: Whether the caller's system role has ``account.profile.edit`` on; the
+ *         screen locks the four sections with it. A save and a read of the matrix are
+ *         separate checks, so this never replaces the refusal of a write.
  */
 export interface ProfileData {
   avatarUrl: string | null;
+  canEdit: boolean;
   contactInfo: string;
   emailChangeAvailable: boolean;
   googleEmail: string | null;

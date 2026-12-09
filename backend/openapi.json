@@ -1550,7 +1550,7 @@
       },
       "ProfileData": {
         "additionalProperties": false,
-        "description": "``data`` of reading or changing the caller's profile.\n\nAttributes:\n    name: The display name, stored trimmed.\n    contact_info: The contact info as stored; ``\"\"`` when empty, never ``null``.\n    avatar_url: Authenticated URL of the current avatar, or None.\n    masked_email: The Email with most of its local part hidden (``mask_email``).\n    has_password: Whether the account has a local password.\n    google_linked: Whether a Google account is linked.\n    google_email: The linked Google account's Email as last recorded; ``None`` when\n        not linked or not recorded yet.\n    pending_email_change: The caller's own pending Email change that has not\n        expired; ``None`` when there is none, it expired, was used or was cancelled.\n    email_change_available: Whether this deployment can mail a verification link,\n        so the caller may change the Email; the pending change is answered either way.",
+        "description": "``data`` of reading or changing the caller's profile.\n\nAttributes:\n    name: The display name, stored trimmed.\n    contact_info: The contact info as stored; ``\"\"`` when empty, never ``null``.\n    avatar_url: Authenticated URL of the current avatar, or None.\n    masked_email: The Email with most of its local part hidden (``mask_email``).\n    has_password: Whether the account has a local password.\n    google_linked: Whether a Google account is linked.\n    google_email: The linked Google account's Email as last recorded; ``None`` when\n        not linked or not recorded yet.\n    pending_email_change: The caller's own pending Email change that has not\n        expired; ``None`` when there is none, it expired, was used or was cancelled.\n    email_change_available: Whether this deployment can mail a verification link,\n        so the caller may change the Email; the pending change is answered either way.\n    can_edit: Whether the caller's system role has ``account.profile.edit`` on; the\n        screen locks the four sections with it. A save and a read of the matrix are\n        separate checks, so this never replaces the refusal of a write.",
         "properties": {
           "avatarUrl": {
             "anyOf": [
@@ -1562,6 +1562,10 @@
               }
             ],
             "title": "Avatarurl"
+          },
+          "canEdit": {
+            "title": "Canedit",
+            "type": "boolean"
           },
           "contactInfo": {
             "title": "Contactinfo",
@@ -1618,7 +1622,8 @@
           "googleEmail",
           "pendingEmailChange",
           "emailChangeAvailable",
-          "avatarUrl"
+          "avatarUrl",
+          "canEdit"
         ],
         "title": "ProfileData",
         "type": "object"

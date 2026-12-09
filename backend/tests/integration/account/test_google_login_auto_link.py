@@ -16,7 +16,7 @@ import httpx
 import pytest
 from pydantic import SecretStr
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.auth import Principal
 from app.core.cookies import OIDC_FLOW_COOKIE
@@ -35,7 +35,7 @@ from tests.factories.accounts import PLAIN, add_user, reload_user
 from tests.support.browser import SESSION_COOKIES, Browser, cleared, set_cookies
 from tests.support.google_link import emails_of, google_records
 from tests.support.google_oidc import FakeGoogle
-from tests.support.profile import assert_error, signed_in
+from tests.support.profile import assert_error, signed_in, turn_off
 
 pytestmark = pytest.mark.integration
 
@@ -79,6 +79,28 @@ async def test_01_01_s55_linking_on_sign_in_writes_one_linked_record(
     assert (record.target_type, record.target_id) == ("user", str(user.id))
     assert emails_of(record) == (None, AMY)
     assert record.payload_summary["pii"]["details"] == ["new_google_email"]
+
+
+async def test_01_04_s205_a_closed_edit_cell_does_not_stop_the_auto_link(
+    google_client: httpx.AsyncClient,
+    audit_db: AsyncSession,
+    google: FakeGoogle,
+    matrix_db: AsyncEngine,
+) -> None:
+    """[01-04-S205] The edit cell is off: Google sign-in is 201 and links; the profile says so."""
+    user = await add_user(audit_db, email=AMY)
+    google.email = AMY
+    await turn_off(matrix_db, "user", "account.profile.edit")
+    browser = Browser(google_client)
+
+    response = await _complete(browser, google)
+
+    assert response.status_code == 201
+    assert response.json()["data"]["user"]["id"] == str(user.id)
+    profile = await browser.request("GET", "/api/v1/current-profile")
+    assert profile.status_code == 200
+    data = profile.json()["data"]
+    assert (data["googleLinked"], data["canEdit"]) == (True, False)
 
 
 class _Flow:

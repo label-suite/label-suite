@@ -79,7 +79,7 @@ async def test_01_04_s117_the_countdown_follows_the_platform_clock(
 
     seconds = []
     for elapsed in (0, 20, 45, 59.5, 60, 61):
-        data = await service.get(user.id, sent + timedelta(seconds=elapsed))
+        data = await service.get(user.id, sent + timedelta(seconds=elapsed), can_edit=True)
         assert data.pending_email_change is not None
         seconds.append(data.pending_email_change.resend_available_in_seconds)
 
@@ -115,8 +115,8 @@ async def test_01_04_s119_the_pending_change_ends_exactly_at_its_expiry(
     )
     expiry = sent + timedelta(minutes=30)
 
-    before = await service.get(user.id, expiry - timedelta(microseconds=1))
-    at = await service.get(user.id, expiry)
+    before = await service.get(user.id, expiry - timedelta(microseconds=1), can_edit=True)
+    at = await service.get(user.id, expiry, can_edit=True)
 
     assert before.pending_email_change is not None
     assert before.pending_email_change.email == NEW

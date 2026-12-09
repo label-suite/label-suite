@@ -32,6 +32,7 @@ from app.modules.account.service import (
     SessionService,
 )
 from tests.factories.accounts import PLAIN, add_password_link, reload_user, sessions_of
+from tests.support.authz import matrix_authorizer
 from tests.support.browser import Browser
 from tests.support.email_change import add_pending, pending_of, verify
 from tests.support.profile import assert_error, signed_in
@@ -85,7 +86,9 @@ async def test_a_failed_revocation_leaves_everything_as_it_was(
     reset_link = await add_password_link(account_db, user)
     token = await add_pending(account_db, user_id, NEW)
     failing = RevocationFails(account_db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
-    service = EmailChangeVerificationService(account_db, sessions=failing)
+    service = EmailChangeVerificationService(
+        account_db, sessions=failing, authorizer=matrix_authorizer()
+    )
 
     with pytest.raises(RuntimeError, match="revoke_all failed"):
         await service.verify(token, None, datetime.now(UTC))
@@ -119,7 +122,10 @@ async def test_an_account_changed_after_the_read_is_a_conflict_and_the_link_stay
     user_id, version = user.id, user.credential_version
     token = await add_pending(account_db, user_id, NEW)
     service = EmailChangeVerificationService(
-        account_db, sessions=_sessions(account_db), users=ChangedAfterRead(account_db)
+        account_db,
+        sessions=_sessions(account_db),
+        authorizer=matrix_authorizer(),
+        users=ChangedAfterRead(account_db),
     )
 
     with pytest.raises(AccountUpdateConflictError):

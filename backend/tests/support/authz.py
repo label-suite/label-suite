@@ -18,15 +18,17 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.authz import AccessContext, ConditionKind, MatrixLookup
+from app.core.authz import AccessContext, Authorizer, ConditionKind, MatrixLookup
 from app.core.errors import AppError
 from app.core.permissions import PermissionKey, PermissionLayer, TaskRole, applicable_cells
+from app.modules.admin.service.matrix_provider import AdminPermissionMatrixProvider
 
 __all__ = [
     "FakePermissionMatrixProvider",
     "FakeTaskMembershipReader",
     "PassingCondition",
     "RefusingCondition",
+    "matrix_authorizer",
 ]
 
 CellId = tuple[str, str, str]
@@ -134,3 +136,8 @@ class PassingCondition:
     async def check(self, context: AccessContext, db: AsyncSession) -> None:
         """Record the call."""
         self.calls.append(context)
+
+
+def matrix_authorizer() -> Authorizer:
+    """Return an ``Authorizer`` over the real admin matrix provider, as ``create_app`` wires it."""
+    return Authorizer(AdminPermissionMatrixProvider())
