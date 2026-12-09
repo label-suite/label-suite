@@ -63,8 +63,9 @@ scripts/dispatch-scan.sh
 每一波開始時，列出最後一則進度超過 3 天的 In Progress 卡。只回報維護者，寫進波次報告的「停滯卡」清單，**不自動接手**、不移卡、不留言。進度以 `OWNER`、`MEMBER` 或 `COLLABORATOR` 的最新一則留言為準，沒有這種留言就以開單時間為準；Epic 隨子單推進，不列。
 
 ```bash
-for N in $(gh project item-list 1 --owner label-suite --limit 1000 --format json \
-    -q 'if .totalCount > (.items|length) then error("board has \(.totalCount) cards, only \(.items|length) fetched: raise --limit") else .items[]|select(.status=="In Progress")|.content.number end'); do
+NS=$(gh project item-list 1 --owner label-suite --limit 1000 --format json \
+    -q 'if .totalCount > (.items|length) then error("board has \(.totalCount) cards, only \(.items|length) fetched: raise --limit") else .items[]|select(.status=="In Progress")|.content.number end') || exit 1
+for N in $NS; do
   gh issue view "$N" --json number,title,issueType,createdAt,comments -q '
     select(.issueType.name != "Epic")
     | (([.comments[] | select(.authorAssociation == "OWNER" or .authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR") | .createdAt] | last) // .createdAt) as $last
@@ -402,7 +403,7 @@ done
 
 ```bash
 ITEM=$(gh project item-list 1 --owner label-suite --limit 1000 --format json \
-  -q 'if .totalCount > (.items|length) then error("board has \(.totalCount) cards, only \(.items|length) fetched: raise --limit") else .items[]|select(.content.number=='"$N"')|.id end')
+  -q 'if .totalCount > (.items|length) then error("board has \(.totalCount) cards, only \(.items|length) fetched: raise --limit") else .items[]|select(.content.number=='"$N"')|.id end') || exit 1
 gh project item-edit --project-id PVT_kwDOEWdNqs4BoCOI --id "$ITEM" \
   --field-id PVTSSF_lADOEWdNqs4BoCOIzhmkHS4 --single-select-option-id <選項 ID>
 ```
@@ -413,7 +414,7 @@ gh project item-edit --project-id PVT_kwDOEWdNqs4BoCOI --id "$ITEM" \
 | :--- | :--- |
 | `gh api graphql --paginate` 的游標變數不叫 `$endCursor` 時，每一頁都從頭查，形成無窮迴圈 | 掃描一律用 `scripts/dispatch-scan.sh`；自己寫查詢時變數一定命名為 `$endCursor` |
 | 白名單寫 `gh api graphql` 或 `gh pr merge` 的前綴，會連 mutation 和 `--admin`（繞過分支保護）一起放行 | 掃描包成固定查詢的腳本；合併只允許 `--merge`，並在 `deny` 擋掉 `--admin` 與 `--auto` |
-| `gh project item-list --limit` 超過看板卡數時才完整，超過就靜默漏卡（看板 458 張時 `--limit 400` 漏了 58 張） | 一律 `--limit 1000`，並在 `-q` 開頭比對 `.totalCount` 與回傳筆數，不相等就報錯；看板逼近 1000 張時調高上限 |
+| 看板卡數超過 `--limit` 時會靜默漏卡（看板 458 張時，`--limit 400` 漏了 58 張） | 一律 `--limit 1000`，並在 `-q` 開頭比對 `.totalCount` 與回傳筆數，不相等就報錯；看板逼近 1000 張時調高上限 |
 | `gh project item-list --format json` 的輸出含控制字元，整份丟給 `jq` 會解析失敗 | 用 `gh` 自己的 `-q` 過濾，不要把輸出接給 `jq` |
 | 刪掉的 worktree 路徑殘留在 `~/.notecraft/app-*/.astro/data-store.json` 與 `node_modules/.astro/data-store.json`，之後的 build 會找不到模組 | lead 不跑本機 build；本機要 build 時若遇到，把這兩個快取移開再 build |
 | 裁定寫在後面的留言，不在內文 | 步驟 1 讀完整串留言 |
