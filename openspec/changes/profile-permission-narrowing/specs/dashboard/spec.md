@@ -218,11 +218,11 @@
 
 儀表板能接觸到的一切——頁首、行動入口卡、平台使用者統計、骨架、錯誤畫面、擋下說明、頁面送出的請求與收到的回應，以及卡片連結交給下一頁的網址——MUST NOT 含標準答案、參考答案、測試集標記或任何任務、資料集、項目的資料。頁面用於判斷身分的後端查詢 SHALL 只有讀取目前登入者自己身分的那一個（不含收到 `401 AUTH_REQUIRED` 時為延續登入狀態送出的那一次請求）。還沒有任務角色的平台成員另讀一次 `GET /api/v1/dashboard-entry-access`，回應只有兩個布林，同樣受上面的限制。只有桌面展開使用者區且本人有圖片時，外殼另可讀該版本的私有圖片；首頁不查個人資料。
 
-來源：01-04「上傳頭像後側欄立刻更新」、07-01 §不同螢幕寬度的呈現、02-01 儀表板不出現標準答案（本次部分：頁首、行動入口卡、區塊 A、骨架、錯誤畫面與它們的請求；任務列移交）；02-01 §這一頁看不到標準答案 第 1–3 條、§卡控機制「這一頁要用的資料」；`AGENTS.md` Hard Rule 6；PRD §權限矩陣 附註；`api-contract.md` §getCurrentSession；02-01 §還沒有任務角色的人看到什麼 第 9 條；本 change `api-contract.md` §getDashboardEntryAccess。
+來源：01-04-S11；07-01 §不同螢幕寬度的呈現；02-01-S78（任務列移交）、§這一頁看不到標準答案 第 1–3 條、§還沒有任務角色的人看到什麼 第 9 條、§卡控機制；Hard Rule 6；PRD §權限矩陣 附註；`api-contract.md` §getCurrentSession、本單 §getDashboardEntryAccess。
 
 #### Scenario: 儀表板不出現標準答案
 
-- **WHEN** 記錄平台成員（沒有任務角色）與系統管理員各自開啟 `/dashboard/dashboard` 期間頁面送出的所有後端請求與回應、頁面上的文字與每個連結的 `href`
+- **WHEN** 記錄沒有自訂頭像的平台成員（沒有任務角色）與系統管理員各自開啟 `/dashboard/dashboard` 期間頁面送出的所有後端請求與回應、頁面上的文字與每個連結的 `href`
 - **THEN** 身分查詢只有 `GET /api/v1/current-session`（這個請求數不含 `frontend-api-client` 在收到 `401 AUTH_REQUIRED` 時送出的那一次延續請求 `POST /api/v1/session-refreshes`），它的 `data` 恰好是 `{"user": {"id", "name", "email", "role", "avatarUrl"}}` 五欄，沒有任何任務、資料集或項目的欄位
 - **AND** 平台成員另外只有一次 `GET /api/v1/dashboard-entry-access`，它的 `data` 恰好是 `canCreateTask` 與 `canViewTaskList` 兩個布林；系統管理員沒有這一次
 - **AND** 回應（含入口權限讀取的回應）、頁面文字與連結中都沒有名稱含 `answer`、`groundTruth`、`ground_truth`、`gold`、`isTest`、`is_test` 的欄位或參數，也沒有任何任務或資料集的識別碼
