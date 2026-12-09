@@ -20,10 +20,10 @@
 
 ## 3. 前端：收斂通知型別（接在群組 2 之後）
 
-- [ ] 3.1 在 `frontend/src/components/ui/toast.tsx` 新增並匯出 `ToastNotice`（`variant: ToastVariant`、`message`、`description?`、`traceId?: string | null`、`placement?: ToastPlacement`，JSDoc 保留 D4、D7 那版），不動 `Toast` 元件 props；測試 `frontend/src/components/ui/toast.test.tsx` 補一則以 `ToastNotice` 型別建立通知物件的案例（四種 `variant` 與 `traceId: null` 都能通過）。先寫測試並確認它失敗（型別尚未匯出），再加型別（TDD）；型別斷言由 `pnpm --filter frontend typecheck` 檢查（`frontend/tsconfig.json` 的 `include` 含 `src`，涵蓋測試檔）。既有案例全過 [@frontend-developer]
-- [ ] 3.2 三處改為延伸 `ToastNotice`：`frontend/src/features/admin/notice.ts`（`AdminNotice = ToastNotice`）、`frontend/src/features/app-shell/toast-store.ts`（`ToastRequest = ToastNotice`，`ToastEntry` 不動）、`frontend/src/components/app-shell/types.ts`（`ShellNotice = ToastNotice & { key: number }`，`variant` 取自 `ToastVariant`）。三個既有名稱保留，使用端匯入與簽章不變。既有測試 `frontend/src/features/app-shell/toast-store.test.ts`、`frontend/src/components/app-shell/app-shell.test.tsx` 與 `frontend/src/features/admin/` 下的測試不改且全過 [@frontend-developer]
-- [ ] 3.3 驗證：`pnpm --filter frontend lint`、`pnpm --filter frontend typecheck`、`pnpm --filter frontend test`、`pnpm --filter frontend build`；契約漂移檢查同 2.3 [@frontend-developer]
-- [ ] 3.4 `docs/diagrams/architecture/frontend-routes.mdx` 依實作校正；預期無異動（路由表與骨架不變），確認並在提交說明寫明 [@frontend-developer]
+- [x] 3.1 在 `frontend/src/components/ui/toast.tsx` 新增並匯出 `ToastNotice`（`variant: ToastVariant`、`message`、`description?`、`traceId?: string | null`、`placement?: ToastPlacement`，JSDoc 保留 D4、D7 那版），不動 `Toast` 元件 props；測試 `frontend/src/components/ui/toast.test.tsx` 補一則以 `ToastNotice` 型別建立通知物件的案例（四種 `variant` 與 `traceId: null` 都能通過）。先寫測試並確認它失敗（型別尚未匯出），再加型別（TDD）；型別斷言由 `pnpm --filter frontend typecheck` 檢查（`frontend/tsconfig.json` 的 `include` 含 `src`，涵蓋測試檔）。既有案例全過 [@frontend-developer]
+- [x] 3.2 三處改為延伸 `ToastNotice`：`frontend/src/features/admin/notice.ts`（`AdminNotice = ToastNotice`）、`frontend/src/features/app-shell/toast-store.ts`（`ToastRequest = ToastNotice`，`ToastEntry` 不動）、`frontend/src/components/app-shell/types.ts`（`ShellNotice = ToastNotice & { key: number }`，`variant` 取自 `ToastVariant`）。三個既有名稱保留，使用端匯入與簽章不變。既有測試 `frontend/src/features/app-shell/toast-store.test.ts`、`frontend/src/components/app-shell/app-shell.test.tsx` 與 `frontend/src/features/admin/` 下的測試不改且全過 [@frontend-developer]
+- [x] 3.3 驗證：`pnpm --filter frontend lint`、`pnpm --filter frontend typecheck`、`pnpm --filter frontend test`、`pnpm --filter frontend build`；契約漂移檢查同 2.3 [@frontend-developer]
+- [x] 3.4 `docs/diagrams/architecture/frontend-routes.mdx` 依實作校正；預期無異動（路由表與骨架不變），確認並在提交說明寫明 [@frontend-developer]
 
 ## 4. 文件：同步規則與 agent 檔（clarification D5）
 
