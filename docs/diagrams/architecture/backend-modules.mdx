@@ -1633,7 +1633,7 @@ Seeder 管理員只能由 `app/scripts/create_seeder.py` 建立；使用者管�
 | :--- | :--- |
 | `matrix_provider.py` | `AdminPermissionMatrixProvider` 實作 `core.authz.PermissionMatrixProvider`：每次 `lookup` 以請求的 session 建一個 repository，讀版本列與「一個鍵 × 這次的生效角色」的格，回 `MatrixLookup`；不快取、只讀、不 commit。版本列不在（`roleMatrix=version_missing`），或讀到的格是固定格而值不是登錄的固定值（`roleMatrix=fixed_cell_invalid`，只記鍵與角色）時記一行 WARNING，回傳值不變，授權照舊拒絕 |
 | `matrix_rules.py` | 純函式，不碰 session，只讀 `core.permissions`：`ROLE_LAYERS`（五個角色欄與層級，依欄的順序）、`MATRIX_ROLES`（把角色字串收窄成 `MatrixRole`）；`display_order(role_key, permission_key)`（段落依 `PermissionSection` 的順序、同段依登錄順序、同列依 `SYSTEM_ROLES` 再 `TASK_ROLES`；白名單外的鍵都排在最後、同一個排序值，穩定排序後保留送上的順序）與 `ordered_keys()`（24 個鍵依顯示順序）；`check_submission(cells)` 收任何有 `role_key`、`permission_key`、`allowed` 的物件（`SubmittedCell` Protocol），回整理好的格與依顯示順序排好的 `InvalidCell` 清單（`reason` 為 `unknown_key`、`cross_layer`、`duplicate`、`missing`、`fixed_cell`；一格只回一個原因，依這個順序判斷；重複的格只回一筆），待啟用的鍵缺列不算缺列、沒送的格沿用已儲存的值；`check_stored(rows)` 回已儲存內容四種問題的筆數（`unknown_keys`、`fixed_violations`、`missing`、`misplaced`，任一大於 0 就不可信）；`diff_cells(stored, submitted)` 依顯示順序回有差異的格，只比對有已儲存列的格 |
-| `role_settings.py` | `RoleSettingsService`（`get_matrix`、`save_matrix`）與依賴工廠 `get_role_settings_service`。建構子收 `db`，以及可替換的 repository、`AuditRecorder` 與 `clock`（預設 `utc_now`，每次儲存只取一次 `now`，B13）。`save_matrix` 自己 commit；任何一步失敗都 rollback，寫入衝突（`is_write_conflict`）轉成 `409 ADMIN_ROLE_MATRIX_CONFLICT`；鎖住版本列之後 `set_allowed` 或 `bump_version` 沒有改到一列時丟 `RuntimeError`（不該發生，回 `500` 並整筆 rollback）；回應的矩陣由鎖住後重讀的列加上這次的差異組成，不再讀一次。五個拒絕條件各有一句固定的英文 `message`（`_INVALID_MESSAGES`，不含送上的值） |
+| `role_settings.py` | `RoleSettingsService`（`get_matrix`、`save_matrix`）與依賴工廠 `get_role_settings_service`。建構子收 `db`，以及可替換的 repository、稽核登錄表 `registry`（預設 `AUDIT_REGISTRY`）與 `clock`（預設 `utc_now`，每次儲存只取一次 `now`，B13）；稽核紀錄由每次儲存以 `AuditRecorder(registry=…, clock=lambda: now)` 現建，資料列、版本列與 `audit_events.occurred_at` 取自同一個 `now`。`save_matrix` 自己 commit；任何一步失敗都 rollback，寫入衝突（`is_write_conflict`）轉成 `409 ADMIN_ROLE_MATRIX_CONFLICT`；鎖住版本列之後 `set_allowed` 或 `bump_version` 沒有改到一列時丟 `RuntimeError`（不該發生，回 `500` 並整筆 rollback）；回應的矩陣由鎖住後重讀的列加上這次的差異組成，不再讀一次。五個拒絕條件各有一句固定的英文 `message`（`_INVALID_MESSAGES`，不含送上的值） |
 | `operation_log.py` | `RoleMatrixLogService`（`list_changes(limit, offset)`）與依賴工廠 `get_role_matrix_log_service`：先 `count()` 再讀一頁稽核列，經 `core.audit.summary_view` 取版本前後值與格子差異，這一頁不重複的操作者名稱一次向 `account` 的 `actor_names` 取（跨模組呼叫，見 [§預期的跨模組呼叫](#預期的跨模組呼叫) 第 6 列）；查不到帳號時 `actor` 為 `null`；只讀、不 commit |
 | `errors.py` | `RoleMatrixInvalidError`（`400`，`errors` 逐格帶出）、`RoleMatrixConflictError`（`409`）、`RoleMatrixStoredInvalidError`（`409`） |
 
@@ -1841,7 +1841,7 @@ sequenceDiagram
   else 有差異
     S->>R: set_allowed(...)，只改有差異的格
     S->>R: bump_version(expected, now)
-    S->>AU: record(db, role_permission.updated：版本前後值、格子差異)
+    S->>AU: record(db, role_permission.updated：版本前後值、格子差異；occurred_at 用同一個 now)
     S->>DB: commit
     RT-->>C: 200，changed 為真，新版本與整份矩陣
   end
@@ -2977,6 +2977,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-09 | `RoleSettingsService` 的稽核紀錄改由每次儲存以同一個 `now` 現建的 `AuditRecorder` 寫入，建構子的 `recorder` 參數換成 `registry`，與 `account` 的 `UserAdminService` 一致（[§admin](#admin)） | 建構子收預設 `AuditRecorder()`，稽核時間與資料列時間各讀一次時鐘 | [#998](https://github.com/label-suite/label-suite/issues/998)；[backend-agent-rules B13](../../development/rules/backend-agent-rules.mdx#b13-可測的時鐘) |
 | 2026-12-09 | `account` 與 `authz.py` 已落地並依實作校正：`ProfileService.get` 另收 router 算好的 `can_edit`，`profile_data` 組十個欄位；`ProfileRouter.get_current_profile` 以 `Depends(get_authorizer)` 與 `allows_system_role` 算 `canEdit`；九個寫入在路由的 `dependencies` 多掛 `REQUIRE_VIEW`；`EmailChangeVerificationService` 建構時必收 `Authorizer`，在帳號檢查之後、改 Email 之前問帳號角色的編輯格（[§account](#account)、[§`core/` 各模組](#core-各模組)） | 同日規劃列中 `account` 與 `authz.py` 的「待實作後依程式校正」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
 | 2026-12-09 | `dashboard` 模組已落地並依實作校正：`router.py`、`service.py`、`schemas.py`、`repository.py`（只有模組說明）；`get_dashboard_entry_access` 掛 `require_permission(dashboard.view)`，回應 `Cache-Control: private, no-store`；`main.py` 以 `tags=["dashboard"]` 掛進 `/api/v1`，`OPENAPI_TAGS` 的順序是 `account`、`dashboard`、`admin`、`health`；`/api/v1` 共三十九個操作（[§dashboard](#dashboard)、[§模組一覽](#模組一覽)） | 同日規劃列中 `dashboard` 的「待實作後依程式校正」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
 | 2026-12-09 | 權限設定收窄個人設定與儀表板（規劃，待實作後依程式校正）：新增 `dashboard` 模組與 `getDashboardEntryAccess`；`authz.py` 加 `Authorizer.allows_system_role` 與 `get_authorizer`；`account` 的個人資料回應加 `canEdit`、存通知偏好改看檢視格、換 Email 驗證連結看權杖所屬帳號的編輯格（[§dashboard](#dashboard)、[§account](#account)、[§`core/` 各模組](#core-各模組)） | §預定模組與資料表歸屬 `dashboard` 列的「未實作」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
