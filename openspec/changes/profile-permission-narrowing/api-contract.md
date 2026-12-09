@@ -26,6 +26,22 @@
 
 以上每一列都沒有超出 PRD §權限矩陣；改動的是「同一格的檢查用在哪個端點」，沒有放寬任何角色。
 
+## 個人設定的九個寫入：兩格都要開
+
+`updateCurrentProfile`、`updateCurrentProfileAvatar`、`updateCurrentPassword`、`createEmailChange`、`createEmailChangeResend`、`createGoogleLinkAuthorization`、`createGoogleLink`、`createGoogleLinkChangeAuthorization`、`createGoogleLinkChange`（模組 tag 都是 `account`）。請求與回應都不變，只改授權：除了原本的 `account.profile.edit`，還要 `account.profile.view` 開著，否則停在頁面上的寫入會在「檢視個人設定頁」被關掉時仍然成功，與規格 01-04 第 3、5 條、Q64 不符。來源：規格 01-04 §權限設定收窄這一頁時第 3、5 條。
+
+| 項目           | 說明                                                                                                                    |
+| :------------- | :---------------------------------------------------------------------------------------------------------------------- |
+| 角色           | 平台成員、系統管理員（含 Seeder 管理員）；`account.profile.view` 與 `account.profile.edit` 兩格都要開，沒有放寬任何角色 |
+| 欄位遮蔽       | 無變動                                                                                                                  |
+| 測試集答案隔離 | 無；不讀任務、資料集或標記                                                                                              |
+
+### 錯誤（新增）
+
+| HTTP | 觸發條件                                                                                                                              |
+| :--- | :------------------------------------------------------------------------------------------------------------------------------------ |
+| 403  | `PERMISSION_DENIED`：「檢視個人設定頁」關掉，或「編輯個人資料與密碼」關掉，不說是哪一格；Service 沒被呼叫，什麼都沒改。其餘錯誤碼不變 |
+
 ## getCurrentProfile
 
 - **Method / Path**：`GET /api/v1/current-profile`
