@@ -134,6 +134,7 @@ describe("clearing the tabs when the session ends (design D10)", () => {
       activeId: null,
       recentlyClosed: [],
       blockedIds: [],
+      freshIds: [],
     });
     expect(window.sessionStorage.getItem(WORKSPACE_TABS_STORAGE_KEY)).toBeNull();
   });

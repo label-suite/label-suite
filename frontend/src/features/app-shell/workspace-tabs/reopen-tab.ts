@@ -7,6 +7,7 @@
 import { findSameTab, insertTab, type OpenOptions } from "./open-tab";
 import {
   withActive,
+  withFresh,
   type FocusTarget,
   type ModelContext,
   type WorkspaceTabsState,
@@ -54,7 +55,7 @@ export function reopenTab(
   }
   return {
     type: "opened",
-    state: outcome.state,
+    state: withFresh(outcome.state, outcome.tabId),
     navigateTo: entry.url,
     focus: { type: "tab", tabId: outcome.tabId },
   };

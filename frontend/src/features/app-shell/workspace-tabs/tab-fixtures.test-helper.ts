@@ -113,8 +113,9 @@ export function stateOf(
   activeId: string | null,
   recentlyClosed: ClosedTab[] = [],
   blockedIds: string[] = [],
+  freshIds: string[] = [],
 ): WorkspaceTabsState {
-  return { tabs, activeId, recentlyClosed, blockedIds };
+  return { tabs, activeId, recentlyClosed, blockedIds, freshIds };
 }
 
 /** The tab ids in order. */

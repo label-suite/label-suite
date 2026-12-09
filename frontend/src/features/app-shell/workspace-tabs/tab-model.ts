@@ -99,6 +99,12 @@ export interface WorkspaceTabsState {
    * user without confirmation. Runtime only; never stored.
    */
   blockedIds: readonly string[];
+  /**
+   * Tabs this arrival just opened, whose page has not yet had a final result
+   * (profile-permission-narrowing design D11): the page may drop such a tab
+   * with `removeTab` when it cannot be entered. Runtime only; never stored.
+   */
+  freshIds: readonly string[];
 }
 
 /** Where focus goes after an operation (design D6). */
@@ -119,6 +125,7 @@ export const emptyWorkspaceTabs: WorkspaceTabsState = {
   activeId: null,
   recentlyClosed: [],
   blockedIds: [],
+  freshIds: [],
 };
 
 /** The query parameters of a same-site URL. */
@@ -193,11 +200,18 @@ export function pushClosed(
   return { ...state, recentlyClosed };
 }
 
-/** `state` without the tabs in `ids` (and their blocked marks). */
+/** `state` with tab `id` marked as freshly opened. */
+export function withFresh(state: WorkspaceTabsState, id: string): WorkspaceTabsState {
+  if (state.freshIds.includes(id)) return state;
+  return { ...state, freshIds: [...state.freshIds, id] };
+}
+
+/** `state` without the tabs in `ids` (and their blocked and fresh marks). */
 export function withoutTabs(state: WorkspaceTabsState, ids: readonly string[]): WorkspaceTabsState {
   return {
     ...state,
     tabs: state.tabs.filter((each) => !ids.includes(each.id)),
     blockedIds: state.blockedIds.filter((id) => !ids.includes(id)),
+    freshIds: state.freshIds.filter((id) => !ids.includes(id)),
   };
 }

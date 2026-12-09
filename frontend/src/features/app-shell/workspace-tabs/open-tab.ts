@@ -118,7 +118,13 @@ export function insertTab(
   if (options.singleTab === true) {
     return {
       type: "opened",
-      state: { tabs: [tab], activeId: tab.id, recentlyClosed: [], blockedIds: [] },
+      state: {
+        tabs: [tab],
+        activeId: tab.id,
+        recentlyClosed: [],
+        blockedIds: [],
+        freshIds: [tab.id],
+      },
       tabId: tab.id,
     };
   }

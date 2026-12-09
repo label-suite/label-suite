@@ -11,6 +11,7 @@ import {
   findTab,
   taskIdFor,
   withActive,
+  withFresh,
   type ModelContext,
   type WorkspaceTabsState,
 } from "./tab-model";
@@ -51,7 +52,12 @@ export interface ReconcileResult {
 
 function fromOpen(outcome: OpenOutcome, silentSwitch: boolean): ReconcileResult {
   if (outcome.type === "opened") {
-    return { action: "open", state: outcome.state, navigateTo: null, notice: null };
+    return {
+      action: "open",
+      state: withFresh(outcome.state, outcome.tabId),
+      navigateTo: null,
+      notice: null,
+    };
   }
   if (outcome.type === "blocked") {
     return {
