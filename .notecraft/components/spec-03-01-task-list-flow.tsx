@@ -616,6 +616,7 @@ const FLOWS: Flow[] = [
       { id: "n3", lane: 1, col: 2, kind: "decision", label: ["有符合", "的？"] },
       { id: "n4", lane: 1, col: 3, kind: "system", end: true, label: ["看到要處理", "的那一筆"] },
       { id: "n5", lane: 1, col: 4, kind: "system", exception: true, label: ["空結果與", "清除篩選"] },
+      { id: "n6", lane: 1, col: 0, kind: "system", exception: true, end: true, label: ["換成無權限", "畫面"] },
     ],
     edges: [
       { id: "a0", from: "s", to: "n1" },
@@ -624,6 +625,7 @@ const FLOWS: Flow[] = [
       { id: "a3", from: "n3", to: "n4", label: "是" },
       { id: "e1", from: "n3", to: "n5", exception: true, label: "否", exit: "bottom", enter: "bottom", via: laneBottom(1) - 8 },
       { id: "a4", from: "n5", to: "n2", exception: true, exit: "top", enter: "top", via: laneTop(1) + 12 },
+      { id: "e2", from: "n1", to: "n6", exception: true },
     ],
     steps: [
       {
@@ -646,6 +648,13 @@ const FLOWS: Flow[] = [
         scenarios: ["篩選後沒有結果", "從空結果一鍵清除", "清除所有篩選", "有條件時才出現清除", "沒有條件時不顯示清除"],
         ref: "A1",
         highlight: ["n3", "e1", "n5", "a4", "n2"],
+      },
+      {
+        title: "例外：頁籤開著時那一格被關掉",
+        body: "使用者停在任務列表的頁籤上、沒有切走，權限矩陣「檢視任務列表」那一格在這期間被關掉：這次搜尋、篩選或換頁被擋下，什麼都不改，這個頁籤的內容區換成「無法開啟任務列表」的無權限畫面，不是載入失敗或空列表。系統管理員也一樣拿不到全平台任務。流程結束。",
+        scenarios: ["系統管理員的全平台範圍也要過那一格"],
+        ref: "E1",
+        highlight: ["n1", "e2", "n6"],
       },
       {
         title: "結果：看到要處理的那幾筆",
@@ -732,7 +741,7 @@ const FLOWS: Flow[] = [
       { id: "n4", lane: 1, col: 3, kind: "system", label: ["送出刪除"] },
       { id: "n5", lane: 1, col: 4, kind: "system", end: true, label: ["移到封存", "從列表消失"] },
       { id: "n6", lane: 0, col: 4, kind: "action", exception: true, end: true, label: ["任務不變", "回到列表"] },
-      { id: "n8", lane: 1, col: 5, kind: "system", exception: true, end: true, label: ["仍在列表", "說明可重試"] },
+      { id: "n8", lane: 1, col: 5, kind: "system", exception: true, end: true, label: ["沒有刪除", "任務不變"] },
     ],
     edges: [
       { id: "a0", from: "s", to: "n1" },
@@ -782,9 +791,16 @@ const FLOWS: Flow[] = [
       },
       {
         title: "例外：送出之後失敗",
-        body: "任務仍在列表上，顯示刪除未完成與可以重試的說明，不會讓使用者以為已經刪掉了。流程結束。",
+        body: "沒有刪除，任務不變、仍在列表上，顯示「刪除未完成，任務仍在列表上，請重試」，不會讓使用者以為已經刪掉了。這則通知不會自己消失，可以手動關掉。流程結束。",
         scenarios: ["刪除送出之後失敗", "手動關掉錯誤通知"],
         ref: "E2",
+        highlight: ["e2", "n8"],
+      },
+      {
+        title: "例外：頁籤開著時那一格被關掉",
+        body: "使用者停在任務列表的頁籤上，權限矩陣「檢視任務列表」那一格在確認之前被關掉：送出的刪除被擋下，沒有刪除，任務不變，這個頁籤的內容區換成「無法開啟任務列表」的無權限畫面。和上一步共用同一個結束點。流程結束。",
+        scenarios: ["系統管理員的全平台範圍也要過那一格"],
+        ref: "E3",
         highlight: ["e2", "n8"],
       },
       {
