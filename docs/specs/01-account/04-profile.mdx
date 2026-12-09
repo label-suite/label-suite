@@ -4,14 +4,14 @@ description: '已登入的使用者在這一頁維護自己的個人資料、換
 category: '規格書'
 tags: [規格書, 帳號, 已定案]
 createdAt: '2026-11-05'
-updatedAt: '2026-12-07'
+updatedAt: '2026-12-09'
 ---
 
 import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 01-04 個人設定
 
-:badge[已定案]{variant="success"} :badge[變更 #953]{variant="warning" href="https://github.com/label-suite/label-suite/issues/953"} :badge[帳號]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #989]{variant="warning" href="https://github.com/label-suite/label-suite/issues/989"} :badge[帳號]{variant="neutral"}
 
 > 來源：舊 repo `specs/account/005-profile-settings/spec.md`（52 條），釘在 `singyichen/label-suite@faf83356`，見 `docs/specs/legacy/01-04-profile.ids` 的首行
 > 參考畫面：`design/prototype/pages/account/profile.html`
@@ -31,7 +31,7 @@ import PrototypeFrame from '@notes/components/prototype-frame';
 R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　D：Delete（可刪除）　(o)：只限自己的資料　—：無權限
 :::
 
-這一頁只動自己的帳號，而且每個角色都一樣。
+這一頁只動自己的帳號，而且<mark>在權限設定沒有收窄這一頁的時候</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup>每個角色都一樣。
 
 | 角色 | 這一頁能做什麼 | PRD §權限矩陣的上限 |
 | :--- | :--- | :--- |
@@ -42,6 +42,7 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 
 - 系統管理員與 Seeder 管理員在這一頁也**只能動自己的帳號**，動別人的要走 [規格 06-01 使用者管理](../06-admin/01-user-management.mdx)
 - 這一頁不能改自己的系統角色，也不能停用自己的帳號；那兩件事只在 [規格 06-01](../06-admin/01-user-management.mdx)
+- <mark>權限矩陣的 :ref[檢視個人設定頁]{id="term.perm-profile-view"} 與 :ref[編輯個人資料與密碼]{id="term.perm-profile-edit"} 兩格會收窄這一頁：前者關掉時進不了這一頁，後者關掉時看得到這一頁、但改不了個人資料、Email、密碼與連結的 Google 帳號；兩格都不是固定格，系統管理員與 Seeder 管理員也一樣，見 [§規格 › 權限設定收窄這一頁時](#權限設定收窄這一頁時)</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup>
 
 ## 業務流程
 
@@ -161,7 +162,7 @@ import Spec0104ProfileFlow from '@notes/components/spec-01-04-profile-flow'
     1. 使用者點「更換 Google 帳號」→ 區塊內展開「現有密碼」欄與「確認並前往 Google」「取消」兩個按鈕
     2. 使用者輸入現有密碼 → 點「確認並前往 Google」→ 系統確認現有密碼正確 → 交給 Google 驗證
     3. 使用者在 Google 那一側通過驗證 → 系統確認選的不是目前連結的那一個，而且沒有連結到平台上的另一個帳號
-    4. 系統把連結換成新的 Google 帳號，**本地密碼保留** → 舊的 Google 帳號立刻<mark>不能再登入這個帳號</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>，**所有裝置的登入狀態全部失效**，待驗證中的 Email 變更取消，寫一筆稽核紀錄，寄一封通知信到平台登入用的 Email
+    4. 系統把連結換成新的 Google 帳號，**本地密碼保留** → 舊的 Google 帳號立刻不能再登入這個帳號，**所有裝置的登入狀態全部失效**，待驗證中的 Email 變更取消，寫一筆稽核紀錄，寄一封通知信到平台登入用的 Email
     5. 使用者這一台直接回到登入頁，不另顯示說明；之後可以用新的 Google 帳號，或用 Email 與原本的密碼登入
   - 替代流程：
     - A1（第 2 步）使用者點「取消」→ 收起現有密碼欄，區塊回到原本的樣子，不前往 Google，流程結束
@@ -172,7 +173,7 @@ import Spec0104ProfileFlow from '@notes/components/spec-01-04-profile-flow'
     - E2（第 3 步）新的 Google 帳號已經連結到平台上的另一個帳號 → 與 E1 相同，兩個帳號都不改，也不透露那個 Google 帳號屬於誰，流程結束
     - E3（第 2 步）現有密碼錯誤 → 欄位下方顯示「現有密碼錯誤」，不前往 Google，流程結束
     - E4（第 2 步）同一段登入狀態的現有密碼已合計輸錯 10 次、正在擋下的 30 分鐘內 → 不論密碼對不對，顯示「嘗試次數過多，請 30 分鐘後再試」，不前往 Google，流程結束（見 [§規格 › 密碼設定](#密碼設定) 第 11 條）
-  - 結果：帳號改連結新的 Google 帳號，本地密碼不變；舊的 Google 帳號不能再登入<mark>這個帳號</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>，每一台裝置都要重新登入；有設定寄信服務時，平台登入用的 Email 收到一封通知信
+  - 結果：帳號改連結新的 Google 帳號，本地密碼不變；舊的 Google 帳號不能再登入這個帳號，每一台裝置都要重新登入；有設定寄信服務時，平台登入用的 Email 收到一封通知信
 
 ## 規格
 
@@ -180,7 +181,7 @@ import Spec0104ProfileFlow from '@notes/components/spec-01-04-profile-flow'
 
 ### 頁面的內容
 
-已登入的使用者在個人設定頁的五個區塊裡維護自己的帳號，每個角色看到的都一樣。
+已登入的使用者在個人設定頁的五個區塊裡維護自己的帳號，<mark>權限設定沒有收窄這一頁時</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup>每個角色看到的都一樣。
 
 1. 使用者開啟這一頁 → 頁首顯示主標題「個人設定」與副標題「管理你的個人資料與帳號安全」
 2. 頁面依序有**五個區塊**：個人資料、偏好設定、密碼設定、通知設定、**連結 Google 帳號**；這個部署沒有設定 Google 登入時不顯示「連結 Google 帳號」，只有前四個區塊，與登入頁不顯示 Google 入口一致（[§已確認決議](#已確認決議) Q26）
@@ -188,6 +189,34 @@ import Spec0104ProfileFlow from '@notes/components/spec-01-04-profile-flow'
 4. 未登入的人直接開這一頁 → 被帶到登入頁
 
 - 頭像、通知設定與偏好設定三項收進 PRD 對這一頁的描述（[§已確認決議](#已確認決議) Q1）：PRD §範圍內 寫的是「個人設定（含頭像、外觀偏好、通知設定與連結 Google 帳號）」，第 3 條的「連結 Google 帳號」也在其中
+
+### 權限設定收窄這一頁時
+
+<mark>系統管理員在[規格 06-02 角色設定](../06-admin/02-role-settings.mdx)替某一種系統角色關掉 :ref[檢視個人設定頁]{id="term.perm-profile-view"} 時，那一種角色的使用者進不了這一頁；只關掉 :ref[編輯個人資料與密碼]{id="term.perm-profile-edit"} 時，他看得到這一頁，但改不了自己的個人資料與密碼。</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup>
+
+1. 「檢視個人設定頁」被關掉、這一頁還沒有開著的頁籤時，使用者從側欄的「個人設定」或直接用網址開這一頁 → 進不了這一頁，被帶回[儀表板](../02-dashboard/01-dashboard.mdx)，頁首下方顯示「無權限檢視個人設定」；這則說明只出現一次，重新整理之後不再出現，位置與呈現同[規格 07-01 §進入模組的條件](../07-shared/01-sidebar.mdx#進入模組的條件)第 3 條被擋下的說明（[§已確認決議](#已確認決議) Q61、Q67）
+2. 這一頁已經開在某個頁籤，「檢視個人設定頁」被關掉之後，使用者切回那個頁籤，或點側欄的「個人設定」（依[規格 07-02 §開啟頁籤與去重](../07-shared/02-workspace-tabs.mdx#開啟頁籤與去重)切到那個頁籤）→ 不被帶回儀表板，頁籤也不自動關閉（[規格 07-02 §權限或資料失效](../07-shared/02-workspace-tabs.mdx#權限或資料失效)第 1 條）：那個頁籤的內容區換成[規格 07-03 §無權限的畫面](../07-shared/03-denied-and-not-found.mdx#無權限的畫面)，這一頁的頁首與五個區塊都不顯示，看不到任何個人資料。畫面的字逐字如下，說明與返回按鈕和[規格 06-02 §怎麼進來、誰進得來](../06-admin/02-role-settings.mdx#怎麼進來誰進得來)第 9 條相同（Q61、Q67）：
+   - 標題「無法開啟個人設定」
+   - 說明「目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。」
+   - 返回按鈕「回儀表板」，按了回到儀表板；去處依[規格 07-03 §返回操作的去處](../07-shared/03-denied-and-not-found.mdx#返回操作的去處)第 1 條由本頁指定
+3. 使用者停在這一頁（作用中的頁籤）時「檢視個人設定頁」被關掉，他沒有切換頁籤、繼續操作 → 任何存到平台或向平台讀取的操作都擋下，什麼都不改，這個頁籤的內容區換成第 2 條的無權限畫面；只記在這台瀏覽器的外觀模式照常切換（[§已確認決議](#已確認決議) Q64）
+4. 側欄的「個人設定」照常顯示，不因為「檢視個人設定頁」被關掉而隱藏（Q61）
+5. 「檢視個人設定頁」被關掉時，這一頁上的外觀模式完整設定、通知設定與連結 Google 帳號都跟著用不了，外觀只剩側欄的淺色／深色切換（[規格 07-01 §外觀切換](../07-shared/01-sidebar.mdx#外觀切換)）；這是預期的後果（Q61）
+6. 「編輯個人資料與密碼」被關掉、「檢視個人設定頁」仍開著的使用者開這一頁 → 頁首下方顯示一則說明「目前的權限設定讓你無法修改個人資料與密碼。請聯絡平台維運人員檢查權限設定。」（[§已確認決議](#已確認決議) Q62）
+7. 同一個情況下，[§個人資料](#個人資料)（姓名、聯絡方式與頭像）、[§換 Email](#換-email)、[§密碼設定](#密碼設定)與[§連結 Google 帳號](#連結-google-帳號)四個區段被鎖住：只顯示目前的值，不顯示編輯、儲存、變更、連結等按鈕（Q62）
+8. 鎖住時，[§密碼設定](#密碼設定)只留區段標題，不顯示三個密碼欄與按鈕；下面三句提示也都不顯示：[§換 Email](#換-email)第 10 條沒有設定寄信服務時 Email 那一列下方的說明、[§密碼設定](#密碼設定)第 5 條的「設定密碼後即可同時使用 Email / Password 登入」、[§連結 Google 帳號](#連結-google-帳號)第 12 條的「設定密碼後才能更換 Google 帳號」（[§已確認決議](#已確認決議) Q66）
+9. [§偏好設定](#偏好設定)與[§通知設定](#通知設定)不受「編輯個人資料與密碼」管，照常可以改（Q62）
+10. 使用者停在這一頁時「編輯個人資料與密碼」被關掉，畫面上還看得到按鈕，他在被鎖的區段送出（儲存個人資料或頭像、換 Email 的送出或「重新寄送驗證信」、改密碼或第一次設密碼、連結或更換 Google 帳號，含已經前往 Google、回來時那一格已被關掉）→ 這次送出不生效，什麼都不改；頁面直接換成第 6 到 8 條鎖住的樣子，已填的內容丟掉，不另加說明（[§已確認決議](#已確認決議) Q63）
+11. 已有待驗證的 Email 變更，之後「編輯個人資料與密碼」被關掉 → 鎖住的頁面不顯示 Email 那一列下方的待驗證提示（「重新寄送驗證信」依第 7 條也不顯示）；使用者點信裡的驗證連結 → 擋下、不換 Email，落地頁顯示[§換 Email](#換-email)第 9 條的「連結無法使用，請重新申請」面板，不說原因；那一格重新打開後，連結只要還沒過期就照常能用（[§已確認決議](#已確認決議) Q65）
+12. 「編輯個人資料與密碼」被關掉時，繞過畫面送出第 7 條四個區段的改動 → 一律拒絕，什麼都不改
+13. 「編輯個人資料與密碼」只管個人設定頁上的操作，包括從這一頁送出、在信裡點連結完成的換 Email（第 11 條）；未登入時的流程不受這一格影響：[規格 01-03 §申請重設密碼](./03-reset-password.mdx#申請重設密碼)的忘記密碼重設，以及[規格 01-01 §用 Google 帳號登入](./01-login.mdx#用-google-帳號登入)登入時的自動連結，都照常（[§已確認決議](#已確認決議) Q68）
+14. 改密碼跟著個人資料一起被鎖住（第 7 條）。帳號外洩、而這一格又被關掉時，有兩條路：這個部署有設定寄信服務時，用忘記密碼自行重設（第 13 條，不受這一格管）；或由系統管理員停用這個帳號（[規格 06-01 §停用與啟用](../06-admin/01-user-management.mdx#停用與啟用)）（Q62）
+15. 兩格都被關掉 → 照第 1 到 5 條，進不了這一頁
+16. 這兩格都不是[規格 06-02 §固定格不能改](../06-admin/02-role-settings.mdx#固定格不能改)的固定格，所以系統管理員與 :ref[Seeder 管理員]{id="term.seeder-admin"} 的這兩格被關掉時，第 1 到 15 條同樣適用
+
+- 第 1、2 條的去處都是儀表板：「檢視儀表板」對兩種系統角色都是固定開啟的格（[規格 06-02 §固定格不能改](../06-admin/02-role-settings.mdx#固定格不能改)），回到那裡一定進得去，符合[規格 07-03 §返回操作的去處](../07-shared/03-denied-and-not-found.mdx#返回操作的去處)第 2 條
+- 第 15 條：進不了這一頁，就談不上哪些區段被鎖住
+- 儀表板那一側只引這則說明，位置寫在[規格 02-01 §這一頁顯示哪一種版面](../02-dashboard/01-dashboard.mdx#這一頁顯示哪一種版面)第 6 條
 
 ### 個人資料
 
@@ -228,7 +257,7 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 6. 使用者在新信箱點了還有效的連結 → Email 換成新的，待驗證的紀錄清掉；這個帳號還沒用過的一次性連結（重設密碼、設定密碼的連結）全部失效（[§已確認決議](#已確認決議) Q33）
 7. 換好之後 → 只有新 Email 能登入，舊的不行
 8. 換好之後 → **所有裝置的登入狀態全部失效**（包含使用者現在這一台），回到登入頁用新 Email 重新登入；使用者點連結的這一台直接回到登入頁，不另顯示說明（[§已確認決議](#已確認決議) Q29）；點連結的瀏覽器登入的是另一個帳號時，只有換 Email 的這個帳號的登入狀態失效，那個瀏覽器原本的登入不受影響（[§已確認決議](#已確認決議) Q50）
-9. 連結過期、已經失效，或被新請求蓋掉，或那筆變更已被取消（第 12、16 條），或點連結時新 Email 已經有別的帳號在用、這個帳號已停用或已匿名化（[§已確認決議](#已確認決議) Q30） → 不換 Email，顯示與[規格 01-03 §連結無法使用](./03-reset-password.mdx#連結無法使用)、[規格 01-02 §註冊成功](./02-register.mdx#註冊成功)**同一套**的一次性連結失效面板，訊息不分原因，一律是「連結無法使用，請重新申請」
+9. 連結過期、已經失效，或被新請求蓋掉，或那筆變更已被取消（第 12、16 條），或點連結時新 Email 已經有別的帳號在用、這個帳號已停用或已匿名化（[§已確認決議](#已確認決議) Q30）<mark>，或點連結時權限設定已關掉這個帳號系統角色的「編輯個人資料與密碼」（[§權限設定收窄這一頁時](#權限設定收窄這一頁時)第 11 條）</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> → 不換 Email，顯示與[規格 01-03 §連結無法使用](./03-reset-password.mdx#連結無法使用)、[規格 01-02 §註冊成功](./02-register.mdx#註冊成功)**同一套**的一次性連結失效面板，訊息不分原因，一律是「連結無法使用，請重新申請」
    - 面板上的按鈕看使用者**當時有沒有登入**：已登入顯示「回個人設定」→ 前往這一頁；未登入顯示「前往登入」→ 前往登入頁；英文分別是 `Back to profile` 與 `Go to sign in`（[§已確認決議](#已確認決議) Q24）
    - 按鈕不寫「重新申請」：重新寄送驗證信的入口在這一頁的 Email 區塊，按鈕若寫「重新申請」卻跳回個人設定，語意不對（[§已確認決議](#已確認決議) Q19）
    - 這個驗證連結的落地頁，卡片標題是「變更電子郵件」（英文 `Change Email`）；副標沿用 [規格 01-02 §註冊成功](./02-register.mdx#註冊成功)與[規格 01-03](./03-reset-password.mdx) 驗證連結落地頁已有的兩個：連結不能用時「連結無效」（`Invalid link`）、檢查連結時平台沒有回應時「連結尚未確認」（`Link not yet confirmed`）（[§已確認決議](#已確認決議) Q44）
@@ -344,27 +373,27 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 8. 第 7 條的錯誤橫幅在使用者再點一次連結入口，或離開這一頁時收起；回到這一頁不再顯示（[§已確認決議](#已確認決議) Q25）
 9. 要連結的 Google 帳號已經連結到平台上的另一個帳號 → 當作驗證不通過，同第 7 條：同一句說明，兩個帳號都不改，也不透露那個 Google 帳號屬於誰（[§已確認決議](#已確認決議) Q27）
 10. Google 帳號的 Email 與平台上的 Email 不同，或在 Google 那一側還沒驗證過 → 照樣可以連結（同 Q27）；第 11 條的更換也一樣
-11. 已經連結了、而且帳號有本地密碼 → 連結的 Google 帳號 Email 旁有「更換 Google 帳號」（英文 `Change Google account`）<mark>；平台還沒記下那個 Email、只顯示「已連結」時（第 5 條），按鈕在「已連結」旁</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>，按下去換成另一個 Google 帳號（[§已確認決議](#已確認決議) Q52）。身分確認沿用第 2 條（[§已確認決議](#已確認決議) Q54）：
+11. 已經連結了、而且帳號有本地密碼 → 連結的 Google 帳號 Email 旁有「更換 Google 帳號」（英文 `Change Google account`）；平台還沒記下那個 Email、只顯示「已連結」時（第 5 條），按鈕在「已連結」旁，按下去換成另一個 Google 帳號（[§已確認決議](#已確認決議) Q52）。身分確認沿用第 2 條（[§已確認決議](#已確認決議) Q54）：
     - 按下「更換 Google 帳號」→ 區塊內展開與第 2 條相同的「現有密碼」欄與「確認並前往 Google」「取消」兩個按鈕；說明改為「為了確認是你本人，更換前請輸入現有密碼」，英文 `To confirm it's you, enter your current password before changing`
     - 現有密碼正確才交給 Google 驗證；錯誤時欄位下方顯示「現有密碼錯誤」，不前往 Google；點「取消」→ 收起現有密碼欄，區塊回到原本的樣子
     - 這裡輸錯的次數算在第 2 條的連結裡，與[§密碼設定](#密碼設定)、[§換 Email](#換-email)合計，見[§密碼設定](#密碼設定)第 11 條
-12. 已經連結了、但帳號沒有本地密碼 → 沒有「更換 Google 帳號」；連結的 Google 帳號 Email 下方顯示一行提示「設定密碼後才能更換 Google 帳號」（英文 `Set a password to change your Google account`）<mark>；只顯示「已連結」時，提示在「已連結」下方</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>，在[§密碼設定](#密碼設定)第 5 條補設一組密碼之後才出現更換的入口（[§已確認決議](#已確認決議) Q52）；繞過畫面要求更換一律拒絕，連結不變
+12. 已經連結了、但帳號沒有本地密碼 → 沒有「更換 Google 帳號」；連結的 Google 帳號 Email 下方顯示一行提示「設定密碼後才能更換 Google 帳號」（英文 `Set a password to change your Google account`）；只顯示「已連結」時，提示在「已連結」下方，在[§密碼設定](#密碼設定)第 5 條補設一組密碼之後才出現更換的入口（[§已確認決議](#已確認決議) Q52）；繞過畫面要求更換一律拒絕，連結不變
 13. 更換成功 →
-    - 帳號改連結新的 Google 帳號；舊的 Google 帳號**立刻不能<mark>再登入這個帳號</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>**，用它登入看到[規格 01-01 §用 Google 帳號登入](./01-login.mdx#用-google-帳號登入)第 4 條同一句說明
-    - <mark>例外：舊的 Google 帳號 Email 與平台上另一個還沒連結 Google 帳號的帳號相同、而且 Google 回報已驗證 → 用它登入時照[規格 01-01 §用 Google 帳號登入](./01-login.mdx#用-google-帳號登入)第 5 條自動連結到那個帳號，原本的帳號仍連結新的 Google 帳號（[§已確認決議](#已確認決議) Q60）</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>
+    - 帳號改連結新的 Google 帳號；舊的 Google 帳號**立刻不能再登入這個帳號**，用它登入看到[規格 01-01 §用 Google 帳號登入](./01-login.mdx#用-google-帳號登入)第 4 條同一句說明
+    - 例外：舊的 Google 帳號 Email 與平台上另一個還沒連結 Google 帳號的帳號相同、而且 Google 回報已驗證 → 用它登入時照[規格 01-01 §用 Google 帳號登入](./01-login.mdx#用-google-帳號登入)第 5 條自動連結到那個帳號，原本的帳號仍連結新的 Google 帳號（[§已確認決議](#已確認決議) Q60）
     - **本地密碼保留**，之後照樣能用 Email 與原本的密碼登入（[§已確認決議](#已確認決議) Q53；這是[規格 01-05 §沒有本地密碼的帳號](./05-login-state.mdx#沒有本地密碼的帳號)第 4 條的例外）
     - 所有裝置的登入狀態一律失效，與第 3 條相同；使用者這一台直接回到登入頁，不另顯示說明
     - 與第 4 條相同：不讓這個帳號還沒用過的一次性連結失效，但取消待驗證中的 Email 變更
     - 寄一封通知信到平台登入用的 Email（第 14 條）
 14. 更換成功的通知信（[§已確認決議](#已確認決議) Q55）：只寄到平台登入用的 Email，與[§換 Email](#換-email)第 11 條的驗證信同一套寫法（中英雙語、中文在前，不看使用者當時的介面語言，同時附純文字版本），內容只有下面三樣，不放連結：
     - 主旨：「你的 Label Suite 帳號已更換連結的 Google 帳號」，英文 `The Google account linked to your Label Suite account was changed`
-    - 內文：「你的 Label Suite 帳號在 \{更換時間\} 更換了連結的 Google 帳號，現在連結的是 \{新的 Google 帳號 Email\}。」，英文 `The Google account linked to your Label Suite account was changed at {change time}. It is now {new Google account email}.`；更換時間<mark>一律用台北時間寫到分鐘，標「UTC+8」，例如「2026-12-07 14:32（UTC+8）」，英文 `2026-12-07 14:32 (UTC+8)`</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>，新的 Google 帳號 Email 與[§個人資料](#個人資料)的 Email 同一種方式遮住一部分
+    - 內文：「你的 Label Suite 帳號在 \{更換時間\} 更換了連結的 Google 帳號，現在連結的是 \{新的 Google 帳號 Email\}。」，英文 `The Google account linked to your Label Suite account was changed at {change time}. It is now {new Google account email}.`；更換時間一律用台北時間寫到分鐘，標「UTC+8」，例如「2026-12-07 14:32（UTC+8）」，英文 `2026-12-07 14:32 (UTC+8)`，新的 Google 帳號 Email 與[§個人資料](#個人資料)的 Email 同一種方式遮住一部分
     - 提醒：「如果不是你本人操作，請立即重設密碼並聯絡系統管理員。」，英文 `If this wasn't you, reset your password right away and contact your system administrator.`
     - 這個部署沒有設定寄信服務 → 照常可以更換，只是不寄這封信（[§已確認決議](#已確認決議) Q56）；有設定寄信服務、但這一封這次寄不出去 → 更換照樣生效，畫面與寄出時相同，不重寄，第 17 條的稽核紀錄照樣寫（[§已確認決議](#已確認決議) Q59）
 15. 在 Google 那一側選的就是目前連結的那一個 Google 帳號 → 當作沒有更換：回到這一頁，連結不變、登入狀態不變，不寄信、不寫稽核紀錄；區塊最上方以提示橫幅（不是錯誤橫幅）顯示「沒有更換 Google 帳號，你選的是目前連結的帳號」，英文 `Your Google account was not changed. You chose the account that's already linked.`（[§已確認決議](#已確認決議) Q58）
 16. 更換時在 Google 那一側取消、驗證不通過，或新的 Google 帳號已經連結到平台上的另一個帳號 → 回到這一頁，連結不變（舊的 Google 帳號仍連結著、仍能登入），登入狀態不變，兩個帳號都不改，也不透露那個 Google 帳號屬於誰；區塊最上方以錯誤橫幅顯示「沒有更換 Google 帳號，請再試一次」，英文 `Your Google account was not changed. Please try again.`，不分原因同一句（[§已確認決議](#已確認決議) Q58）
     - 第 15、16 條的說明與第 8 條同樣在使用者再點一次「更換 Google 帳號」，或離開這一頁時收起；回到這一頁不再顯示
-17. 第一次連結成功（含在[規格 01-01 §用 Google 帳號登入](./01-login.mdx#用-google-帳號登入)第 5 條登入時的自動連結）與更換成功，各寫一筆稽核紀錄：操作者（這個帳號自己）、時間、動作（連結或更換）、之前與之後連結的 Google 帳號 Email（第一次連結時「之前」是空的<mark>；平台還沒記下目前連結的 Google 帳號 Email、只顯示「已連結」時（第 5 條）更換，「之前」也是空的</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>）（[§已確認決議](#已確認決議) Q57）
+17. 第一次連結成功（含在[規格 01-01 §用 Google 帳號登入](./01-login.mdx#用-google-帳號登入)第 5 條登入時的自動連結）與更換成功，各寫一筆稽核紀錄：操作者（這個帳號自己）、時間、動作（連結或更換）、之前與之後連結的 Google 帳號 Email（第一次連結時「之前」是空的；平台還沒記下目前連結的 Google 帳號 Email、只顯示「已連結」時（第 5 條）更換，「之前」也是空的）（[§已確認決議](#已確認決議) Q57）
     - 連結或更換沒有成功（取消、驗證不通過、已連在另一個帳號、現有密碼錯誤或被擋下），以及第 15 條的沒有更換，都不寫
     - 這些紀錄屬於平台共用的稽核事件，保存期限、其中個資的清除、帳號刪除時的處理都依[規格 06-02 §稽核事件與保存期限](../06-admin/02-role-settings.mdx#稽核事件與保存期限)
 
@@ -406,10 +435,11 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 | 密碼 | 文字 | 是 | 至少 8 個字元，含大寫英文、小寫英文與數字 | 三個密碼欄預設遮住內容，各有一個切換顯示的按鈕 |
 | 外觀模式 | 單選：跟隨系統、淺色、深色 | 是 | 只記在這台瀏覽器；沒設定過時當成跟隨系統 | 偏好設定的三個選項 |
 | 通知偏好 | 六個事件 × 兩種方式的開關 | 是 | 存在帳號上、跨裝置；從來沒存過時全部開啟 | 通知設定的表格 |
-| 連結的 Google 帳號 | 文字 | 否 | 連結時記下那個 Google 帳號的 Email，每次用 Google 登入時更新；有本地密碼時可以更換成另一個 Google 帳號，換了之後舊的那個不能再登入<mark>這個帳號</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>；這一版不提供只解除、不換新的解除連結 | Google 區塊顯示的 Email；還沒記下時只顯示「已連結」；有本地密碼時旁邊有「更換 Google 帳號」，沒有時下方是「設定密碼後才能更換 Google 帳號」<mark>；只顯示「已連結」時兩者都對著「已連結」</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> |
-| Google 帳號的連結紀錄 | 稽核紀錄 | 是 | 第一次連結（含登入時的自動連結）與更換成功時各寫一筆：操作者、時間、動作（連結或更換）、之前與之後連結的 Google 帳號 Email<mark>（第一次連結，或平台還沒記下目前的 Google 帳號 Email 時更換，「之前」是空的）</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>；沒有成功或沒有更換不寫；保存與清除依[規格 06-02 §稽核事件與保存期限](../06-admin/02-role-settings.mdx#稽核事件與保存期限) | 這一頁不顯示 |
+| 連結的 Google 帳號 | 文字 | 否 | 連結時記下那個 Google 帳號的 Email，每次用 Google 登入時更新；有本地密碼時可以更換成另一個 Google 帳號，換了之後舊的那個不能再登入這個帳號；這一版不提供只解除、不換新的解除連結 | Google 區塊顯示的 Email；還沒記下時只顯示「已連結」；有本地密碼時旁邊有「更換 Google 帳號」，沒有時下方是「設定密碼後才能更換 Google 帳號」；只顯示「已連結」時兩者都對著「已連結」 |
+| Google 帳號的連結紀錄 | 稽核紀錄 | 是 | 第一次連結（含登入時的自動連結）與更換成功時各寫一筆：操作者、時間、動作（連結或更換）、之前與之後連結的 Google 帳號 Email（第一次連結，或平台還沒記下目前的 Google 帳號 Email 時更換，「之前」是空的）；沒有成功或沒有更換不寫；保存與清除依[規格 06-02 §稽核事件與保存期限](../06-admin/02-role-settings.mdx#稽核事件與保存期限) | 這一頁不顯示 |
 
 - 這一頁不顯示也不編輯系統角色、帳號狀態或任何別人的資料
+- <mark>「編輯個人資料與密碼」被關掉時，姓名、聯絡方式、Email、待驗證的 Email、頭像、密碼與連結的 Google 帳號這幾列的「使用者看到」改依[§權限設定收窄這一頁時](#權限設定收窄這一頁時)第 7、8、11 條：只顯示目前的值，不顯示按鈕、待驗證的提示與那三句提示；「檢視個人設定頁」被關掉時，上表的欄位一個都看不到（同一節第 1 到 3 條）</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup>
 
 ## 卡控機制
 
@@ -450,14 +480,23 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 | 有待驗證的 Email 變更時，使用者改密碼、第一次設密碼、重設密碼或連結或更換 Google 帳號成功 | 那筆變更取消，Email 那一列下方不再顯示提示，它的連結點開是連結無法使用的面板 |
 | 點驗證連結的瀏覽器登入的是另一個帳號 | 只有換 Email 的帳號的登入狀態失效，那個瀏覽器原本的登入不受影響 |
 | 新 Email 是另一個帳號待驗證中的新 Email，或還沒完成註冊的 Email | 不算已被使用，照常寄信；最後由誰換成在點連結時判定 |
-| 帳號已連結 Google 帳號、有本地密碼 | Google 區塊的 Email 旁有「更換 Google 帳號」<mark>（只顯示「已連結」時在「已連結」旁）</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>；點了先在區塊內輸入現有密碼，點「確認並前往 Google」且密碼正確才前往 Google |
-| 帳號已連結 Google 帳號、沒有本地密碼 | 沒有「更換 Google 帳號」，Email 下方顯示「設定密碼後才能更換 Google 帳號」<mark>（只顯示「已連結」時在「已連結」下方）</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>；繞過畫面要求更換一律拒絕，連結不變 |
+| 帳號已連結 Google 帳號、有本地密碼 | Google 區塊的 Email 旁有「更換 Google 帳號」（只顯示「已連結」時在「已連結」旁）；點了先在區塊內輸入現有密碼，點「確認並前往 Google」且密碼正確才前往 Google |
+| 帳號已連結 Google 帳號、沒有本地密碼 | 沒有「更換 Google 帳號」，Email 下方顯示「設定密碼後才能更換 Google 帳號」（只顯示「已連結」時在「已連結」下方）；繞過畫面要求更換一律拒絕，連結不變 |
 | 更換前輸入的現有密碼錯誤 | 不前往 Google，欄位下方顯示「現有密碼錯誤」，連結不變；算進改密碼、連結 Google 與換 Email 的合計次數 |
-| 更換 Google 帳號成功 | 舊的 Google 帳號立刻不能<mark>再登入這個帳號</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>；所有裝置的登入狀態一律失效；本地密碼保留；待驗證中的 Email 變更取消；寫一筆稽核紀錄；有設定寄信服務時寄通知信到平台登入用的 Email |
+| 更換 Google 帳號成功 | 舊的 Google 帳號立刻不能再登入這個帳號；所有裝置的登入狀態一律失效；本地密碼保留；待驗證中的 Email 變更取消；寫一筆稽核紀錄；有設定寄信服務時寄通知信到平台登入用的 Email |
 | 更換時選的是目前連結的那一個 Google 帳號 | 當作沒有更換：連結與登入狀態都不變，不寄信、不寫稽核紀錄，顯示「沒有更換 Google 帳號，你選的是目前連結的帳號」 |
 | 更換時在 Google 那一側取消、驗證不通過，或新的 Google 帳號已經連結到平台上的另一個帳號 | 連結不變，舊的 Google 帳號仍能登入，兩個帳號都不改、登入狀態不變，不透露那個 Google 帳號屬於誰；顯示「沒有更換 Google 帳號，請再試一次」 |
 | 這個部署沒有設定寄信服務時更換 Google 帳號 | 照常更換，不寄通知信 |
 | 第一次連結（含登入時的自動連結）或更換 Google 帳號成功 | 寫一筆稽核紀錄：操作者、時間、動作、之前與之後連結的 Google 帳號 Email；沒有成功或沒有更換不寫 |
+| <mark>權限設定關掉「檢視個人設定頁」，這一頁還沒有開著的頁籤，使用者從側欄或網址開這一頁</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 進不了這一頁；帶回儀表板，頁首下方顯示一次「無權限檢視個人設定」 |
+| <mark>權限設定關掉「檢視個人設定頁」，使用者切回已開著的個人設定頁籤，或在已開著時點側欄的「個人設定」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 切到那個頁籤，內容區換成無權限畫面「無法開啟個人設定」，附「回儀表板」；不帶回儀表板，頁籤不自動關閉 |
+| <mark>使用者停在這一頁時「檢視個人設定頁」被關掉，他繼續做存到平台或向平台讀取的操作</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 一律擋下、什麼都不改；這個頁籤的內容區換成「無法開啟個人設定」的無權限畫面；外觀模式照常 |
+| <mark>權限設定關掉「編輯個人資料與密碼」，「檢視個人設定頁」仍開著</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 個人資料、換 Email、密碼設定、連結 Google 帳號四個區段只顯示目前的值，沒有編輯、儲存、變更、連結等按鈕，密碼設定只留區段標題；頁首下方顯示「目前的權限設定讓你無法修改個人資料與密碼。請聯絡平台維運人員檢查權限設定。」；偏好設定與通知設定照常可以改 |
+| <mark>使用者停在這一頁時「編輯個人資料與密碼」被關掉，他在被鎖的區段送出</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 不生效、什麼都不改；頁面換成鎖住的樣子，已填的內容丟掉，不另加說明 |
+| <mark>點換 Email 的驗證連結時，權限設定已關掉「編輯個人資料與密碼」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 不換 Email，顯示連結無法使用的面板，不說原因 |
+| <mark>權限設定關掉「編輯個人資料與密碼」，有人繞過畫面送出那四個區段的改動</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 一律拒絕，什麼都不改 |
+| <mark>權限設定把這兩格都關掉</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 同「檢視個人設定頁」被關掉，進不了這一頁 |
+| <mark>系統管理員或 Seeder 管理員的這兩格被關掉</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 與平台成員相同；這兩格不是固定格 |
 
 ## 邊界情況（Edge Case）
 
@@ -484,7 +523,7 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 | 換 Email 驗證成功或連結或更換 Google 帳號成功後，操作的這一台 | 直接回到登入頁，沒有另外的說明 |
 | 「沒有連結 Google 帳號，請再試一次」顯示著，使用者再點一次連結入口或離開這一頁 | 那句說明收起；回到這一頁不再顯示 |
 | Google 帳號的 Email 與平台上的不同，或在 Google 那一側沒有驗證過 | 照樣可以連結 |
-| 已連結 Google 帳號，但平台還沒有記下那個 Google 帳號的 Email | 只顯示「已連結」；下次用 Google 登入之後顯示 Email<mark>；有本地密碼時「更換 Google 帳號」在「已連結」旁，沒有時「設定密碼後才能更換 Google 帳號」在「已連結」下方</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> |
+| 已連結 Google 帳號，但平台還沒有記下那個 Google 帳號的 Email | 只顯示「已連結」；下次用 Google 登入之後顯示 Email；有本地密碼時「更換 Google 帳號」在「已連結」旁，沒有時「設定密碼後才能更換 Google 帳號」在「已連結」下方 |
 | 剛寄出驗證信不到 60 秒就送出另一個新 Email | 照常寄出，不受冷卻限制；舊連結失效；仍算進每小時 5 次 |
 | 冷卻結束後重新寄送，再點前一封信的連結 | 顯示連結無法使用的面板；新的這封從寄出起算 30 分鐘 |
 | 連結或更換 Google 帳號時手上還有沒用過的重設密碼連結 | 那條連結照常可用，可以用它補一組密碼 |
@@ -502,13 +541,21 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 | 平台沒有回應時使用者重新整理落地頁 | 不會再檢查同一個連結；要重試只能按「重試」或回信裡再點一次 |
 | 兩個帳號送出同一個新 Email | 兩邊都寄出驗證信；先點連結的那個換成，另一個點開時顯示連結無法使用的面板 |
 | 在登入著另一個帳號的瀏覽器點開驗證連結 | 換 Email 的帳號所有登入狀態失效；這個瀏覽器原本登入的帳號不受影響 |
-| 更換 Google 帳號成功後用舊的 Google 帳號登入<mark>，平台上沒有另一個 Email 與它相同、還沒連結 Google 帳號的帳號</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | 登不進來，看到[規格 01-01 §用 Google 帳號登入](./01-login.mdx#用-google-帳號登入)第 4 條同一句說明 |
-| <mark>更換 Google 帳號成功後用舊的 Google 帳號登入，它的 Email 與平台上另一個還沒連結 Google 帳號的帳號相同、Google 回報已驗證</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | 自動連結到那個帳號並進入平台；原本的帳號仍連結新的 Google 帳號 |
-| <mark>平台還沒記下目前連結的 Google 帳號 Email 時更換成功</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | 稽核紀錄的「之前」是空的，「之後」是新的 Google 帳號 Email |
+| 更換 Google 帳號成功後用舊的 Google 帳號登入，平台上沒有另一個 Email 與它相同、還沒連結 Google 帳號的帳號 | 登不進來，看到[規格 01-01 §用 Google 帳號登入](./01-login.mdx#用-google-帳號登入)第 4 條同一句說明 |
+| 更換 Google 帳號成功後用舊的 Google 帳號登入，它的 Email 與平台上另一個還沒連結 Google 帳號的帳號相同、Google 回報已驗證 | 自動連結到那個帳號並進入平台；原本的帳號仍連結新的 Google 帳號 |
+| 平台還沒記下目前連結的 Google 帳號 Email 時更換成功 | 稽核紀錄的「之前」是空的，「之後」是新的 Google 帳號 Email |
 | 更換 Google 帳號成功後用 Email 與原本的密碼登入 | 登得進來，密碼沒有變 |
 | 更換時新的 Google 帳號 Email 與平台上的不同，或在 Google 那一側沒有驗證過 | 照樣可以更換 |
 | 已設定寄信服務，但更換成功後通知信這一次寄不出去 | 更換照樣生效，畫面與寄出時相同；不重寄，稽核紀錄照樣寫 |
 | 「沒有更換 Google 帳號…」的說明顯示著，使用者再點一次「更換 Google 帳號」或離開這一頁 | 那句說明收起；回到這一頁不再顯示 |
+| <mark>換 Email 的驗證連結失效、使用者已登入，而「檢視個人設定頁」被關掉</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 面板上的「回個人設定」照常顯示；按了之後依[§權限設定收窄這一頁時](#權限設定收窄這一頁時)第 1、2 條處理，沒有開著的個人設定頁籤時被帶回儀表板並顯示「無權限檢視個人設定」 |
+| <mark>個人設定頁開在某個頁籤，使用者在別的頁籤時「編輯個人資料與密碼」被關掉，之後切回來</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 依[規格 07-02 §切換頁籤與狀態還原](../07-shared/02-workspace-tabs.mdx#切換頁籤與狀態還原)重新檢查後換成鎖住的呈現；切走之前沒送出的內容本來就不會保留（同一節：頁籤只保留網址與捲動位置） |
+| <mark>「檢視個人設定頁」被關掉之後又打開，頁籤裡正顯示著「無法開啟個人設定」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 畫面不會自動變回去（[規格 07-03 §無權限的畫面](../07-shared/03-denied-and-not-found.mdx#無權限的畫面)第 3 條）；使用者下一次切回那個頁籤時重新檢查，照常顯示個人設定頁 |
+| <mark>「編輯個人資料與密碼」被關掉之後又打開</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 使用者下一次開這一頁或切回頁籤時，四個區段恢復可以改，頁首那一則說明不再顯示；待驗證的 Email 變更還沒過期時，Email 那一列下方的提示重新出現，信裡的連結照常可用 |
+| <mark>連結或更換 Google 帳號時已經前往 Google，這時「編輯個人資料與密碼」被關掉</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 回到個人設定時連結沒有改變，頁面是鎖住的樣子，沒有另外的說明 |
+| <mark>「編輯個人資料與密碼」被關掉的使用者忘了密碼，或在登入頁用 Google 帳號登入</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | [規格 01-03](./03-reset-password.mdx) 的忘記密碼重設與[規格 01-01](./01-login.mdx) 登入時的自動連結都照常，不受這一格影響 |
+| <mark>帳號外洩，而「編輯個人資料與密碼」被關掉</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 在這一頁改不了密碼；這個部署有設定寄信服務時用忘記密碼自行重設，或請系統管理員停用帳號 |
+| <mark>「檢視個人設定頁」被關掉的使用者要改外觀、通知設定或連結的 Google 帳號</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 外觀只剩側欄的淺色／深色切換；外觀的完整設定、通知設定與 Google 連結都用不了 |
 
 ## 驗收標準
 
@@ -658,13 +705,13 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 | 01-04-S142 | 更換前現有密碼錯誤 | 按下「更換 Google 帳號」後現有密碼欄已展開，使用者輸入錯的現有密碼 | 點「確認並前往 Google」 | 欄位下方顯示「現有密碼錯誤」，沒有前往 Google，連結的 Google 帳號沒有變 |
 | 01-04-S143 | 被擋下時更換 Google 帳號也擋 | 同一段登入狀態在改密碼輸錯現有密碼 6 次、在換 Email 輸錯 4 次，還不到 30 分鐘 | 在更換 Google 帳號輸入正確的現有密碼並點「確認並前往 Google」 | 顯示「嘗試次數過多，請 30 分鐘後再試」，沒有前往 Google |
 | 01-04-S144 | 取消更換前的密碼確認 | 按下「更換 Google 帳號」後現有密碼欄已展開 | 點「取消」 | 欄位收起，區塊回到連結的 Google 帳號 Email 與「更換 Google 帳號」，沒有前往 Google |
-| 01-04-S145 | 更換 Google 帳號後舊的不能登入 | 帳號已從 Google 帳號甲更換成 Google 帳號乙<mark>；平台上沒有另一個 Email 與甲相同、還沒連結 Google 帳號的帳號</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | 用 Google 帳號甲登入 | 登不進來，顯示「無法用這個 Google 帳號登入。需要帳號的話，請聯絡系統管理員邀請你。」 |
+| 01-04-S145 | 更換 Google 帳號後舊的不能登入 | 帳號已從 Google 帳號甲更換成 Google 帳號乙；平台上沒有另一個 Email 與甲相同、還沒連結 Google 帳號的帳號 | 用 Google 帳號甲登入 | 登不進來，顯示「無法用這個 Google 帳號登入。需要帳號的話，請聯絡系統管理員邀請你。」 |
 | 01-04-S146 | 更換 Google 帳號後新的能登入 | 帳號已從 Google 帳號甲更換成 Google 帳號乙 | 用 Google 帳號乙登入 | 登入成功，進入儀表板 |
 | 01-04-S147 | 更換 Google 帳號後所有裝置重新登入 | 使用者在兩台裝置都登入著 | 在其中一台更換 Google 帳號成功 | 兩台都要重新登入；操作的這一台直接回到登入頁，沒有顯示任何說明 |
 | 01-04-S148 | 更換 Google 帳號後本地密碼保留 | 帳號有本地密碼，已更換 Google 帳號成功 | 用 Email 與原本的密碼登入 | 登入成功 |
 | 01-04-S149 | 更換 Google 帳號取消待驗證的換 Email | 使用者有一筆待驗證的 Email 變更，之後在這一頁更換 Google 帳號成功 | 點開那封驗證信的連結 | 顯示連結無法使用的面板，Email 沒有換掉 |
 | 01-04-S150 | 更換 Google 帳號不讓一次性連結失效 | 使用者申請了重設密碼信還沒用，之後在這一頁更換 Google 帳號成功 | 用那封信的連結設定密碼 | 設定成功 |
-| 01-04-S151 | 更換 Google 帳號寄出通知信 | 這個部署有設定寄信服務，介面是英文 | 更換 Google 帳號成功 | 平台登入用的 Email 收到一封中英雙語、中文在前的信，主旨「你的 Label Suite 帳號已更換連結的 Google 帳號」；內文有更換時間<mark>（台北時間到分鐘，標「UTC+8」，例如「2026-12-07 14:32（UTC+8）」）</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>與遮住一部分的新 Google 帳號 Email，以及「如果不是你本人操作，請立即重設密碼並聯絡系統管理員。」；英文部分的主旨是 `The Google account linked to your Label Suite account was changed`，內文是 `The Google account linked to your Label Suite account was changed at {change time}. It is now {new Google account email}.`<mark>，更換時間寫成例如 `2026-12-07 14:32 (UTC+8)`</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>，提醒是 `If this wasn't you, reset your password right away and contact your system administrator.`；信裡沒有連結 |
+| 01-04-S151 | 更換 Google 帳號寄出通知信 | 這個部署有設定寄信服務，介面是英文 | 更換 Google 帳號成功 | 平台登入用的 Email 收到一封中英雙語、中文在前的信，主旨「你的 Label Suite 帳號已更換連結的 Google 帳號」；內文有更換時間（台北時間到分鐘，標「UTC+8」，例如「2026-12-07 14:32（UTC+8）」）與遮住一部分的新 Google 帳號 Email，以及「如果不是你本人操作，請立即重設密碼並聯絡系統管理員。」；英文部分的主旨是 `The Google account linked to your Label Suite account was changed`，內文是 `The Google account linked to your Label Suite account was changed at {change time}. It is now {new Google account email}.`，更換時間寫成例如 `2026-12-07 14:32 (UTC+8)`，提醒是 `If this wasn't you, reset your password right away and contact your system administrator.`；信裡沒有連結 |
 | 01-04-S152 | 沒有寄信服務時仍可更換 Google 帳號 | 這個部署沒有設定寄信服務，帳號已連結 Google 帳號、有本地密碼 | 更換 Google 帳號成功 | 帳號改連結新的 Google 帳號，所有裝置都要重新登入；沒有寄出任何信 |
 | 01-04-S153 | 通知信寄不出去時更換照樣生效 | 這個部署有設定寄信服務，但這一次寄不出通知信 | 更換 Google 帳號成功 | 帳號改連結新的 Google 帳號，舊的不能登入，所有裝置都要重新登入；沒有重寄通知信，稽核紀錄照樣寫下 |
 | 01-04-S154 | 選了目前連結的 Google 帳號 | 帳號已連結 Google 帳號甲、有本地密碼 | 按「更換 Google 帳號」並在 Google 那一側選 Google 帳號甲通過驗證 | 回到個人設定頁，區塊最上方以提示橫幅顯示「沒有更換 Google 帳號，你選的是目前連結的帳號」；連結仍是甲，登入狀態不變，沒有寄信，沒有寫稽核紀錄 |
@@ -683,10 +730,42 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 | 01-04-S167 | 英文介面的更換前確認 | 介面是英文，帳號已連結 Google 帳號、有本地密碼 | 點 `Change Google account` | 欄位標籤是 `Current password`，說明是 `To confirm it's you, enter your current password before changing`，按鈕是 `Confirm and continue to Google` 與 `Cancel` |
 | 01-04-S168 | 使用者管理的異動紀錄不顯示連結與更換 | 使用者在個人設定連結或更換 Google 帳號成功，稽核紀錄已寫下 | 系統管理員在使用者管理開啟這個帳號的異動紀錄 | 看不到連結或更換 Google 帳號的紀錄 |
 | 01-04-S169 | 個人設定不顯示連結與更換的紀錄 | 使用者連結或更換 Google 帳號成功，稽核紀錄已寫下 | 重新登入後開啟個人設定頁 | 頁面上沒有任何連結或更換的紀錄，Google 區塊只顯示目前連結的 Google 帳號 Email |
-| 01-04-S170 | 舊的 Google 帳號自動連結到 Email 相同的另一個帳號 | <mark>帳號 A 已從 Google 帳號甲更換成 Google 帳號乙；平台上另一個帳號 B 的 Email 與甲相同、還沒連結 Google 帳號，Google 回報甲的 Email 已驗證</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | <mark>用 Google 帳號甲登入</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | <mark>甲自動連結到帳號 B 並以 B 進入平台；帳號 A 仍連結乙</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> |
-| 01-04-S171 | 還沒記下 Google 帳號 Email 時更換的稽核紀錄 | <mark>帳號已連結 Google 帳號、有本地密碼，平台還沒有記下那個 Google 帳號的 Email</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | <mark>在這一頁更換成 Google 帳號乙成功</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | <mark>留下一筆稽核紀錄：動作是更換、之前的 Google 帳號 Email 是空的、之後是乙的 Email</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> |
-| 01-04-S172 | 只顯示已連結時更換入口在已連結旁 | <mark>帳號已連結 Google 帳號、有本地密碼，平台還沒有記下那個 Google 帳號的 Email</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | <mark>查看連結 Google 帳號區塊</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | <mark>「已連結」旁有「更換 Google 帳號」</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> |
-| 01-04-S173 | 只顯示已連結時設定密碼提示在已連結下方 | <mark>帳號已連結 Google 帳號、沒有本地密碼，平台還沒有記下那個 Google 帳號的 Email</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | <mark>查看連結 Google 帳號區塊</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | <mark>沒有「更換 Google 帳號」，「已連結」下方顯示「設定密碼後才能更換 Google 帳號」</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> |
+| 01-04-S170 | 舊的 Google 帳號自動連結到 Email 相同的另一個帳號 | 帳號 A 已從 Google 帳號甲更換成 Google 帳號乙；平台上另一個帳號 B 的 Email 與甲相同、還沒連結 Google 帳號，Google 回報甲的 Email 已驗證 | 用 Google 帳號甲登入 | 甲自動連結到帳號 B 並以 B 進入平台；帳號 A 仍連結乙 |
+| 01-04-S171 | 還沒記下 Google 帳號 Email 時更換的稽核紀錄 | 帳號已連結 Google 帳號、有本地密碼，平台還沒有記下那個 Google 帳號的 Email | 在這一頁更換成 Google 帳號乙成功 | 留下一筆稽核紀錄：動作是更換、之前的 Google 帳號 Email 是空的、之後是乙的 Email |
+| 01-04-S172 | 只顯示已連結時更換入口在已連結旁 | 帳號已連結 Google 帳號、有本地密碼，平台還沒有記下那個 Google 帳號的 Email | 查看連結 Google 帳號區塊 | 「已連結」旁有「更換 Google 帳號」 |
+| 01-04-S173 | 只顯示已連結時設定密碼提示在已連結下方 | 帳號已連結 Google 帳號、沒有本地密碼，平台還沒有記下那個 Google 帳號的 Email | 查看連結 Google 帳號區塊 | 沒有「更換 Google 帳號」，「已連結」下方顯示「設定密碼後才能更換 Google 帳號」 |
+| 01-04-S174 | 檢視權限關掉時從側欄進入被帶回儀表板 | <mark>權限設定關掉這個使用者系統角色的「檢視個人設定頁」，沒有開著的個人設定頁籤</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>點側欄的「個人設定」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>被帶回儀表板，頁首下方、版面內容之上顯示「無權限檢視個人設定」；沒有看到個人設定頁的任何內容</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S175 | 檢視權限關掉時直接開網址被帶回儀表板 | <mark>權限設定關掉這個使用者系統角色的「檢視個人設定頁」，沒有開著的個人設定頁籤</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>直接用網址開個人設定頁</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>被帶回儀表板，頁首下方顯示「無權限檢視個人設定」；沒有看到個人設定頁的任何內容</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S176 | 無權限檢視個人設定的說明只出現一次 | <mark>使用者因為「檢視個人設定頁」被關掉而被帶回儀表板，頁首下方顯示「無權限檢視個人設定」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>重新整理儀表板</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>那句說明不再出現</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S177 | 切回已開著的頁籤時顯示無權限畫面 | <mark>個人設定頁開在一個頁籤，使用者在別的頁籤時「檢視個人設定頁」被關掉</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>切回個人設定的頁籤</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>頁籤的內容區換成無權限畫面：標題「無法開啟個人設定」、說明「目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。」、按鈕「回儀表板」；頁籤沒有自動關閉</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S178 | 個人設定的無權限畫面回儀表板 | <mark>頁籤內顯示「無法開啟個人設定」的無權限畫面</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>點「回儀表板」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>回到儀表板</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S179 | 英文介面的個人設定無權限畫面 | <mark>介面是英文，個人設定頁開在一個頁籤，使用者在別的頁籤時「檢視個人設定頁」被關掉</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>切回個人設定的頁籤</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>標題是 `Can't open profile settings`，說明是 `Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.`，按鈕是 `Back to Dashboard`</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S180 | 英文介面的無權限檢視個人設定 | <mark>介面是英文，權限設定關掉這個使用者系統角色的「檢視個人設定頁」，沒有開著的個人設定頁籤</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>點側欄的 `Profile`</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>被帶回儀表板，頁首下方顯示 `No permission to view profile settings`</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S181 | 檢視權限關掉時側欄照常顯示個人設定 | <mark>權限設定關掉這個使用者系統角色的「檢視個人設定頁」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>查看側欄</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>「個人設定」照常顯示；外觀只剩側欄的淺色／深色切換，照常可以用</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S182 | 編輯權限關掉時四個區段被鎖住 | <mark>權限設定關掉「編輯個人資料與密碼」，「檢視個人設定頁」仍開著</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>開啟個人設定頁</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>頁首下方顯示「目前的權限設定讓你無法修改個人資料與密碼。請聯絡平台維運人員檢查權限設定。」；個人資料、換 Email、密碼設定、連結 Google 帳號四個區段只顯示目前的值，沒有編輯、儲存、變更、連結等按鈕</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S183 | 英文介面的鎖住說明 | <mark>介面是英文，權限設定關掉「編輯個人資料與密碼」，「檢視個人設定頁」仍開著</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>開啟個人設定頁</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>頁首下方顯示 `Your current permissions don't allow you to change your profile or password. Contact your platform operator to check the permission settings.`</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S184 | 編輯權限關掉時照常改外觀模式 | <mark>權限設定關掉「編輯個人資料與密碼」，使用者在個人設定頁</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>在偏好設定選「深色」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>整站的外觀立刻變成深色</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S185 | 編輯權限關掉時照常儲存通知設定 | <mark>權限設定關掉「編輯個人資料與密碼」，使用者在個人設定頁</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>切任一個通知開關並點「儲存設定」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>顯示「設定已儲存」，重新開啟這一頁時開關和存的一樣</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S186 | 編輯權限關掉時繞過畫面送出被拒 | <mark>權限設定關掉「編輯個人資料與密碼」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>繞過畫面直接送出新的姓名</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>被拒絕，姓名沒有改變</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S187 | 兩格都關掉時進不了這一頁 | <mark>權限設定把「檢視個人設定頁」與「編輯個人資料與密碼」都關掉，沒有開著的個人設定頁籤</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>點側欄的「個人設定」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>被帶回儀表板並顯示「無權限檢視個人設定」，沒有出現鎖住的個人設定頁</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S188 | 系統管理員同樣受這兩格收窄 | <mark>使用者是系統管理員，沒有開著的個人設定頁籤，分兩種設定：(1) 系統管理員的「檢視個人設定頁」被關掉；(2) 系統管理員的「編輯個人資料與密碼」被關掉</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>點側欄的「個人設定」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>(1) 被帶回儀表板並顯示「無權限檢視個人設定」；(2) 進得了這一頁，四個區段被鎖住，頁首下方顯示「目前的權限設定讓你無法修改個人資料與密碼。請聯絡平台維運人員檢查權限設定。」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S189 | 檢視權限關掉時失效連結面板的回個人設定 | <mark>權限設定關掉這個使用者系統角色的「檢視個人設定頁」，沒有開著的個人設定頁籤，使用者已登入，換 Email 的驗證連結已失效</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>點開它，再點面板上的「回個人設定」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>被帶回儀表板，頁首下方顯示「無權限檢視個人設定」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S190 | 切回頁籤時換成鎖住的呈現 | <mark>個人設定頁開在一個頁籤，使用者在別的頁籤時「編輯個人資料與密碼」被關掉</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>切回個人設定的頁籤</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>頁首下方出現「目前的權限設定讓你無法修改個人資料與密碼。請聯絡平台維運人員檢查權限設定。」，四個區段只顯示目前的值，沒有編輯、儲存、變更、連結等按鈕</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S191 | 檢視權限恢復後無權限畫面不自動變回去 | <mark>頁籤內顯示「無法開啟個人設定」，之後「檢視個人設定頁」又被打開，使用者一直停在那個頁籤</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>查看那個頁籤</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>仍是無權限畫面，沒有自動變回個人設定頁</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S192 | 檢視權限恢復後切回頁籤照常顯示 | <mark>頁籤內顯示「無法開啟個人設定」，之後「檢視個人設定頁」又被打開</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>切到別的頁籤再切回來</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>重新檢查之後照常顯示個人設定頁</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S193 | 編輯權限恢復後四個區段恢復可以改 | <mark>「編輯個人資料與密碼」被關掉之後又被打開</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>重新開啟個人設定頁</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>四個區段恢復可以改，頁首不再顯示「目前的權限設定讓你無法修改個人資料與密碼。請聯絡平台維運人員檢查權限設定。」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S194 | 已開著頁籤時點側欄切到無權限畫面 | <mark>個人設定頁開在一個頁籤、使用者停在別的頁籤，之後「檢視個人設定頁」被關掉</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>點側欄的「個人設定」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>切到個人設定的頁籤，頁籤內顯示「無法開啟個人設定」的無權限畫面；沒有被帶回儀表板</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S195 | 停在頁面時檢視權限被關掉後送出被擋 | <mark>使用者停在個人設定頁，之後「檢視個人設定頁」被關掉，他沒有切換頁籤</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>切任一個通知開關並點「儲存設定」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>沒有存起來；這個頁籤的內容區換成「無法開啟個人設定」的無權限畫面</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S196 | 停在頁面時檢視權限被關掉外觀模式照常 | <mark>使用者停在個人設定頁，之後「檢視個人設定頁」被關掉，他沒有切換頁籤</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>在偏好設定選「深色」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>整站的外觀立刻變成深色</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S197 | 停在頁面時編輯權限被關掉後送出被鎖區段 | <mark>使用者在個人設定頁改了姓名還沒儲存，這時「編輯個人資料與密碼」被關掉</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>點「儲存」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>姓名沒有改變；頁面換成鎖住的樣子：頁首下方出現「目前的權限設定讓你無法修改個人資料與密碼。請聯絡平台維運人員檢查權限設定。」，四個區段只顯示目前的值，剛才填的姓名不見了，沒有其他說明</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S198 | 前往 Google 時編輯權限被關掉 | <mark>帳號還沒連結 Google 帳號，使用者確認現有密碼後已前往 Google，這時「編輯個人資料與密碼」被關掉</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>在 Google 那一側通過驗證回到平台</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>連結沒有改變；回到的個人設定頁是鎖住的樣子，沒有另外的說明</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S199 | 編輯權限關掉時驗證連結被擋 | <mark>這個帳號有一筆沒過期的待驗證 Email 變更，之後「編輯個人資料與密碼」被關掉</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>點開那封驗證信的連結</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>顯示「連結無法使用，請重新申請」的面板，沒有說原因，Email 沒有換掉</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S200 | 編輯權限關掉時不顯示待驗證提示 | <mark>這個帳號有一筆沒過期的待驗證 Email 變更，之後「編輯個人資料與密碼」被關掉</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>開啟個人設定頁</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>Email 那一列下方沒有待驗證的提示，也沒有「重新寄送驗證信」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S201 | 編輯權限重新打開後驗證連結照常可用 | <mark>這個帳號有一筆沒過期的待驗證 Email 變更，「編輯個人資料與密碼」被關掉之後又被打開</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>點開那封驗證信的連結</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>Email 換成新的，所有裝置的登入狀態全部失效</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S202 | 鎖住時密碼設定只留標題 | <mark>權限設定關掉「編輯個人資料與密碼」，「檢視個人設定頁」仍開著</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>查看密碼設定區段</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>只有區段標題「密碼設定」，沒有三個密碼欄，也沒有任何按鈕</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S203 | 鎖住時不顯示三句提示 | <mark>權限設定關掉「編輯個人資料與密碼」；這個部署沒有設定寄信服務；帳號已連結 Google 帳號、沒有本地密碼</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>開啟個人設定頁</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>沒有「這個 Label Suite 還沒有設定寄信服務…」那一行說明，也沒有「設定密碼後即可同時使用 Email / Password 登入」與「設定密碼後才能更換 Google 帳號」</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S204 | 編輯權限關掉時忘記密碼重設照常 | <mark>帳號所屬系統角色的「編輯個人資料與密碼」被關掉，這個部署有設定寄信服務；使用者沒有登入，已經收到忘記密碼的重設信</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>用信裡的連結設定新密碼</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>設定成功，之後能用新密碼登入</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
+| 01-04-S205 | 編輯權限關掉時 Google 登入照常自動連結 | <mark>平台上有一個還沒連結 Google 帳號的帳號，它所屬系統角色的「編輯個人資料與密碼」被關掉；某個 Google 帳號的 Email 與它相同，Google 回報已驗證</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>在登入頁用這個 Google 帳號登入</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | <mark>自動連結到那個帳號並進入平台</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> |
 
 ## 待釐清
 
@@ -1111,7 +1190,7 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 
 ### Q52. 已連結 Google 帳號的人，能不能自己換成另一個 Google 帳號、或只解除連結？（已定案，維護者裁定 2026-12-07）
 
-- [x] 有本地密碼的帳號可以更換：Email 旁有「更換 Google 帳號」（`Change Google account`）；沒有本地密碼的帳號沒有入口，Email 下方提示「設定密碼後才能更換 Google 帳號」（`Set a password to change your Google account`）<mark>。平台還沒記下那個 Email、只顯示「已連結」時，按鈕在「已連結」旁、提示在「已連結」下方</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>。只解除、不換新的動作不提供
+- [x] 有本地密碼的帳號可以更換：Email 旁有「更換 Google 帳號」（`Change Google account`）；沒有本地密碼的帳號沒有入口，Email 下方提示「設定密碼後才能更換 Google 帳號」（`Set a password to change your Google account`）。平台還沒記下那個 Email、只顯示「已連結」時，按鈕在「已連結」旁、提示在「已連結」下方。只解除、不換新的動作不提供
 - [ ] 一律不能更換，維持原本的不提供解除連結
 - [ ] 同時開放更換與只解除
 
@@ -1136,7 +1215,7 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 
 ### Q55. 更換成功後要不要寄通知信？信怎麼寫？（已定案，維護者裁定 2026-12-07）
 
-- [x] 寄到平台登入用的 Email：主旨「你的 Label Suite 帳號已更換連結的 Google 帳號」，內文寫更換時間<mark>（固定台北時間，標「UTC+8」，例如「2026-12-07 14:32（UTC+8）」）</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>與遮住一部分的新 Google 帳號 Email，並提醒「如果不是你本人操作，請立即重設密碼並聯絡系統管理員。」；與帳號模組其他信同一套寫法，中英雙語、中文在前
+- [x] 寄到平台登入用的 Email：主旨「你的 Label Suite 帳號已更換連結的 Google 帳號」，內文寫更換時間（固定台北時間，標「UTC+8」，例如「2026-12-07 14:32（UTC+8）」）與遮住一部分的新 Google 帳號 Email，並提醒「如果不是你本人操作，請立即重設密碼並聯絡系統管理員。」；與帳號模組其他信同一套寫法，中英雙語、中文在前
 - [ ] 不寄信
 
 > 理由：更換讓登入方式換了人，萬一是登入狀態被冒用，帳號主人要能從平台登入用的 Email 發現。與 Q36 不同：那一題是換 Email 時要不要通知舊信箱，這一題通知的是沒有變的登入信箱。
@@ -1152,7 +1231,7 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 
 ### Q57. 連結與更換 Google 帳號要不要寫稽核紀錄？（已定案，維護者裁定 2026-12-07）
 
-- [x] 第一次連結（含在登入頁用 Google 登入時的自動連結）與更換成功都寫一筆：操作者（這個帳號自己）、時間、動作、之前與之後連結的 Google 帳號 Email<mark>（平台還沒記下目前連結的 Google 帳號 Email 時，「之前」留空，與第一次連結相同）</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>；依[規格 06-02 §稽核事件與保存期限](../06-admin/02-role-settings.mdx#稽核事件與保存期限)保存與清除
+- [x] 第一次連結（含在登入頁用 Google 登入時的自動連結）與更換成功都寫一筆：操作者（這個帳號自己）、時間、動作、之前與之後連結的 Google 帳號 Email（平台還沒記下目前連結的 Google 帳號 Email 時，「之前」留空，與第一次連結相同）；依[規格 06-02 §稽核事件與保存期限](../06-admin/02-role-settings.mdx#稽核事件與保存期限)保存與清除
 - [ ] 只有更換寫
 - [ ] 都不寫
 
@@ -1185,10 +1264,81 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 > 理由：更換只改原本這個帳號的連結，不該讓另一個帳號失去規格 01-01 給的自動連結；原本的帳號仍連結新的 Google 帳號，不受影響。
 > 來源：[Issue #953 實作規劃中的決定](https://github.com/label-suite/label-suite/issues/953#issuecomment-7471203033)（維護者 2026-12-07 裁定）
 
+### Q61. 權限設定關掉「檢視個人設定頁」時，使用者在哪裡被擋下、看到什麼？（已定案，維護者裁定 2026-12-09）
+
+- [x] 比照任務列表那一格被關掉時的做法：從側欄或網址進入時，與[規格 03-01 §已確認決議](../03-task-management/01-task-list.mdx#已確認決議) Q23 一樣帶回儀表板，頁首下方顯示一次「無權限檢視個人設定」（英文 `No permission to view profile settings`），呈現與規格 07-01 被擋下的說明相同；切回已開著的個人設定頁籤時，照規格 07-02 留在頁籤裡，頁籤內顯示規格 07-03 的無權限畫面，標題「無法開啟個人設定」（英文 `Can't open profile settings`），說明與返回按鈕沿用[規格 06-02 §已確認決議](../06-admin/02-role-settings.mdx#已確認決議) Q37 的「目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。」與「回儀表板」（英文 `Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.`、`Back to Dashboard`）；側欄的「個人設定」照常顯示。關掉之後，這一頁上的外觀完整設定、通知設定與連結 Google 帳號都跟著用不了，外觀只剩側欄的淺色／深色切換
+- [ ] 一律帶回儀表板，切回頁籤時也一樣
+- [ ] 側欄不顯示「個人設定」
+
+> 理由：與任務列表那一格被關掉時同一套擋法，使用者不必在兩種頁面學兩種；切回頁籤時依[規格 07-02 §權限或資料失效](../07-shared/02-workspace-tabs.mdx#權限或資料失效)第 1 條留在頁籤裡，畫面的說明與返回按鈕沿用規格 06-02 既有的字，不新增說明。兩格都關掉時照這一題（進不了這一頁，就談不上哪些區段被鎖住）；這一格不是固定格，系統管理員與 Seeder 管理員同樣適用。頁上那幾項跟著用不了是預期的後果；側欄隱藏「個人設定」與改寫說明、按鈕的提議都沒有採用，維持這一題的版本。
+> 來源：[Issue #989 的維護者裁定](https://github.com/label-suite/label-suite/issues/989#issuecomment-7536226945)（第 1 條）；兩句新字面的英文由[第二批裁定](https://github.com/label-suite/label-suite/issues/989#issuecomment-7536814307)確認，說明比照任務列表被擋下那一句的寫法 `No permission to view …`，標題比照規格 06-02 Q37 的 `Can't open role settings`；後果與維持原版本見[第三批裁定](https://github.com/label-suite/label-suite/issues/989#issuecomment-7536856811)
+
+### Q62. 權限設定關掉「編輯個人資料與密碼」、但看得到這一頁時，哪些區段不能改、怎麼呈現？（已定案，維護者裁定 2026-12-09）
+
+- [x] 個人資料（姓名、聯絡方式與頭像）、換 Email、密碼設定、連結 Google 帳號四個區段不能改：只顯示目前的值，不顯示編輯、儲存、變更、連結等按鈕；頁首下方一則說明「目前的權限設定讓你無法修改個人資料與密碼。請聯絡平台維運人員檢查權限設定。」（英文 `Your current permissions don't allow you to change your profile or password. Contact your platform operator to check the permission settings.`）。偏好設定與通知設定照常可改；改密碼和個人資料一起鎖住
+- [ ] 偏好設定與通知設定一起鎖住
+- [ ] 四個區段照常顯示按鈕，按了才說明沒有權限
+- [ ] 改密碼排除在這一格之外，一律可以改
+
+> 理由：偏好設定與通知設定是使用者自己的偏好，維護者裁定它們屬於 PRD §權限矩陣「07 共用介面」的個人偏好，不受「01 帳號」的 `E` 這一格管。被鎖住的區段不顯示按鈕，使用者不會按了才被告知不能改；頁首那一則說明讓他知道為什麼、可以找誰。改密碼維持一起鎖：帳號外洩時，這個部署有設定寄信服務就用未登入的忘記密碼自行重設，那一條路不受這一格管（Q68），或由系統管理員停用帳號。
+> 來源：[Issue #989 的維護者裁定](https://github.com/label-suite/label-suite/issues/989#issuecomment-7536226945)（第 2、3 條）；改密碼一起鎖與帳號外洩時的兩條路見[第三批裁定](https://github.com/label-suite/label-suite/issues/989#issuecomment-7536856811)
+
+### Q63. 使用者停在這一頁時「編輯個人資料與密碼」被關掉，他在被鎖的區段送出，畫面怎麼變？（已定案，維護者裁定 2026-12-09）
+
+- [x] 這次送出不生效，什麼都不改；頁面直接換成鎖住的樣子（頁首那一則說明，區段只顯示目前的值），已填的內容丟掉，不加新的文字。連結或更換 Google 帳號時已經前往 Google、回來時那一格已被關掉，也一樣
+- [ ] 留在原畫面，在送出的區段加一句沒有權限的說明
+- [ ] 帶回儀表板
+
+> 理由：比照 Q43，送出被拒之後，畫面直接變成一開始就是那個狀態的樣子，不另寫文字。權限變更不會主動通知（[規格 07-02 §權限或資料失效](../07-shared/02-workspace-tabs.mdx#權限或資料失效)第 4 條），使用者要到送出那一刻才知道。
+> 來源：[Issue #989 的維護者裁定，第二批](https://github.com/label-suite/label-suite/issues/989#issuecomment-7536814307)（G1）
+
+### Q64. 使用者停在這一頁時「檢視個人設定頁」被關掉，他沒有切換頁籤、繼續操作，怎麼處理？（已定案，維護者裁定 2026-12-09）
+
+- [x] 所有存到平台或向平台讀取的操作都擋下，什麼都不改；這個頁籤的內容區換成「無法開啟個人設定」的無權限畫面，和切回頁籤時一樣。只記在這台瀏覽器的外觀模式照常
+- [ ] 通知設定照常存，其他操作擋下
+- [ ] 帶回儀表板
+
+> 理由：和切回頁籤時看到同一個畫面，不另寫文字；外觀模式不經過平台，沒有東西要擋。任務列表同一套。
+> 來源：[Issue #989 的維護者裁定，第二批](https://github.com/label-suite/label-suite/issues/989#issuecomment-7536814307)（G2）
+
+### Q65. 已有待驗證的 Email 變更，之後「編輯個人資料與密碼」被關掉，驗證連結還能不能用？（已定案，維護者裁定 2026-12-09）
+
+- [x] 點連結時擋下、不換 Email，落地頁顯示「連結無法使用，請重新申請」面板，不說原因（比照 Q30）；鎖住的頁面不顯示待驗證的提示；那一格重新打開後，連結只要還沒過期就照常能用
+- [ ] 照常可以換，已寄出的連結是使用者合法拿到的
+- [ ] 那一格被關掉的當下就取消這筆變更
+
+> 理由：換 Email 在點連結的那一刻才算換成，所以在那一刻看這一格；不取消那筆變更，那一格只是暫時被關掉時，使用者不必重新送出。
+> 來源：[Issue #989 的維護者裁定，第二批](https://github.com/label-suite/label-suite/issues/989#issuecomment-7536814307)（G3）
+
+### Q66. 被鎖住時，密碼設定與幾句說明操作的提示怎麼呈現？（已定案，維護者裁定 2026-12-09）
+
+- [x] 密碼設定只留區段標題，不顯示三個密碼欄與按鈕；三句提示都不顯示：沒有設定寄信服務時 Email 那一列下方的說明、「設定密碼後即可同時使用 Email / Password 登入」、「設定密碼後才能更換 Google 帳號」
+- [ ] 三句提示照常顯示
+
+> 理由：密碼一律不顯示，沒有目前的值可以留；三句提示講的都是已經不能做的操作，原因由頁首那一則說明交代。
+> 來源：[Issue #989 的維護者裁定，第二批](https://github.com/label-suite/label-suite/issues/989#issuecomment-7536814307)（G4）
+
+### Q67. 已經開著個人設定頁籤時「檢視個人設定頁」被關掉，使用者點側欄的「個人設定」，帶回儀表板還是切到那個頁籤？（已定案，維護者裁定 2026-12-09）
+
+- [x] 照規格 07-02 切到那個頁籤，頁籤內顯示無權限畫面；Q61 的「從側欄或網址進入時帶回儀表板」只適用於這一頁還沒有開著的頁籤時
+- [ ] 一律帶回儀表板，不管有沒有開著的頁籤
+
+> 理由：[規格 07-02 §開啟頁籤與去重](../07-shared/02-workspace-tabs.mdx#開啟頁籤與去重)規定點側欄時這一頁已經開著就切過去，那就是 Q61 的「切回已開著的頁籤」；任務列表同一套。
+> 來源：[Issue #989 的維護者裁定，第二批](https://github.com/label-suite/label-suite/issues/989#issuecomment-7536814307)（G6）
+
+### Q68. 「編輯個人資料與密碼」管不管未登入時的流程？（已定案，維護者裁定 2026-12-09）
+
+- [x] 不管：這一格只管個人設定頁上的操作；[規格 01-03](./03-reset-password.mdx) 的忘記密碼重設、[規格 01-01](./01-login.mdx) 用 Google 登入時的自動連結都不受影響
+- [ ] 一起擋下
+
+> 理由：權限矩陣管的是登入之後的功能（見[§使用角色](#使用角色)未登入的訪客那一列）；帳號外洩時，忘記密碼重設也是使用者自己能走的一條路（Q62）。
+> 來源：[Issue #989 的維護者裁定，第二批](https://github.com/label-suite/label-suite/issues/989#issuecomment-7536814307)（未登入的流程）
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#989](https://github.com/label-suite/label-suite/issues/989) | 2026-12-09 | 頁首、§使用角色（開頭一句、新增一條）、§規格 › 頁面的內容（摘要句）、**新增 §規格 › 權限設定收窄這一頁時**（16 條與 3 則補充；標題不加標示，否則會改掉它的錨點，改標它的摘要句）、§規格 › 換 Email 第 9 條、§資料欄位（新增一條）、§卡控機制（新增 9 列）、§邊界情況（新增 8 列）、§驗收標準（新增 `01-04-S174`～`S205` 共 32 列）、§已確認決議（新增 Q61–Q68）；清掉上一輪（#953）的變更標示，內容不變。業務流程與流程圖沒有改 | 沒有寫權限矩陣的「檢視個人設定頁」與「編輯個人資料與密碼」兩格被關掉時這一頁怎麼呈現；§使用角色與§頁面的內容寫每個角色都一樣 | 「檢視個人設定頁」被關掉：這一頁還沒有開著的頁籤時，從側欄或網址進入會被帶回儀表板，頁首下方顯示一次「無權限檢視個人設定」；已開著的頁籤，切回或點側欄都切到那個頁籤，內容區換成「無法開啟個人設定」的無權限畫面，說明與「回儀表板」沿用規格 06-02 Q37；停在頁面上繼續操作時，存到平台或向平台讀取的操作都擋下並換成同一個畫面，外觀模式照常；側欄的「個人設定」照常顯示；頁上的外觀完整設定、通知設定與 Google 連結跟著用不了，外觀只剩側欄的淺色／深色切換。「編輯個人資料與密碼」被關掉、看得到這一頁：個人資料、換 Email、密碼設定、連結 Google 帳號四個區段只顯示目前的值，不顯示按鈕，密碼設定只留標題，三句提示與待驗證的 Email 提示都不顯示，頁首下方一則說明「目前的權限設定讓你無法修改個人資料與密碼。請聯絡平台維運人員檢查權限設定。」；偏好設定與通知設定照常可改；停在頁面上送出被鎖的區段時不生效、頁面換成鎖住的樣子；點換 Email 的驗證連結時擋下並顯示連結無法使用的面板，那一格重新打開後沒過期的連結照常可用；繞過畫面送出一律拒絕；這一格只管個人設定頁上的操作，未登入的忘記密碼重設與 Google 登入時的自動連結照常，帳號外洩時可以用前者自行重設或請系統管理員停用帳號。兩格都關掉時以前者為準；兩格都不是固定格，系統管理員與 Seeder 管理員同樣適用 | **新增 Q61–Q68**（維護者裁定 2026-12-09，[#989](https://github.com/label-suite/label-suite/issues/989) 的三批留言） |
 | [#953](https://github.com/label-suite/label-suite/issues/953) | 2026-12-07 | 頁首、§目標（新增一條）、§業務流程（連結 Google 帳號的主流程 4；**新增「更換 Google 帳號」一段**，流程圖同步）、§規格 › 連結 Google 帳號（導言、第 4、6、10 條，新增第 11–17 條，改寫第 6 條的註、新增一則註）、§資料欄位（連結的 Google 帳號，新增 Google 帳號的連結紀錄）、§卡控機制、§邊界情況、§驗收標準（改 `01-04-S64` 的 Given 與 Then，新增 `01-04-S136`～`S169` 共 34 列）、§已確認決議（新增 Q52–Q59）；清掉上一輪（#868）的變更標示，內容不變。**第二輪（實作規劃中的裁定）**：§業務流程（更換 Google 帳號的主流程 4 與結果，流程圖同步）、§規格 › 連結 Google 帳號（第 11、12、13、14、17 條）、§資料欄位（連結的 Google 帳號、Google 帳號的連結紀錄）、§卡控機制（改 3 列）、§邊界情況（改 2 列、新增 2 列）、§驗收標準（改 `01-04-S145` 的 Given、`01-04-S151` 的 Then，新增 `01-04-S170`～`S173` 共 4 列）、§已確認決議（Q52、Q55、Q57 補充，新增 Q60）；清掉第一輪的變更標示，內容不變 | 連結 Google 帳號之後不能換成另一個，連錯了只能找系統管理員；第 6 條以「來源沒有這個動作、解除後可能沒有任何登入方式」為由不提供解除連結；連結與自動連結都沒有稽核紀錄。**第二輪**：第 13 條寫舊的 Google 帳號立刻不能登入，沒有分是哪個帳號；通知信的更換時間只寫「標明時區」；平台沒記下目前的 Google 帳號 Email 時，稽核紀錄的「之前」與更換入口、設定密碼提示的位置都沒寫 | 有本地密碼的帳號可以在區塊內輸入現有密碼後更換成另一個 Google 帳號：本地密碼保留、舊的 Google 帳號立刻不能登入、所有裝置重新登入、待驗證的 Email 變更取消、一次性連結照常可用、寄通知信到平台登入用的 Email（沒有寄信服務時不寄但照常更換）；沒有本地密碼的帳號只看到「設定密碼後才能更換 Google 帳號」；選到同一個當作沒有更換，取消、驗證不通過或已連在別的帳號時連結不變並顯示「沒有更換 Google 帳號，請再試一次」；只解除不換新仍不提供，第 6 條改為範圍決定；第一次連結（含登入時自動連結）與更換成功都寫一筆稽核紀錄，保存依規格 06-02。卡控新增 8 列、改 3 列；邊界新增 5 列、改 2 列。**第二輪**：舊的 Google 帳號只是不能再登入原本的帳號，Email 與另一個還沒連結 Google 的帳號相同、Google 回報已驗證時照規格 01-01 自動連結到那個帳號；更換時間固定台北時間、標「UTC+8」；沒記下 Email 時「之前」留空，更換入口在「已連結」旁、提示在「已連結」下方；流程圖「更換 Google 帳號」的入口、稽核紀錄與結果步驟同步，並對到 `01-04-S170`～`S173` | Q52–Q59（Q52–Q57 維護者裁定 2026-12-07 於 Issue 留言；按鈕、提示、說明與信件字面、更換前的密碼說明、同一個帳號那一句用提示橫幅、Q58、Q59 與 Q57 的「目前不列進規格 06-01 §異動紀錄」維護者 2026-12-07 在對話中確認）；第二輪 Q60 與 Q52、Q55、Q57 的補充（維護者 2026-12-07 於 Issue 留言「實作規劃中的決定」與對話中裁定） |
 | [#868](https://github.com/label-suite/label-suite/issues/868) | 2026-12-01 | 頁首、§規格 › 換 Email（第 4、9、10 條、重新寄送冷卻的條目）、§驗收標準（新增 `01-04-S105`～`S111` 共 7 列）、§已確認決議（新增 Q41–Q44）；清掉上一輪（#727、#867）的變更標示，內容不變。**第二輪（system-analysis 之後的裁定）**：§業務流程（送出新的 Email 的主流程改成四步、A1 改回到第 2 步、新增 A2、E3–E5；用驗證連結換掉 Email 的 A1 改寫、新增 A3、A4、E2，E1 加上被取消；改密碼的主流程 4；連結 Google 帳號的主流程 4；流程圖同步）、§規格 › 換 Email（第 1、3、4、8、9 條，新增第 13–17 條，重新寄送的註）、§規格 › 密碼設定（第 6、11 條）、§規格 › 連結 Google 帳號（第 2、4 條）、§資料欄位、§卡控機制、§邊界情況、§驗收標準（改 `01-04-S25` 的 When 與 Then，新增 `01-04-S112`～`S135` 共 24 列）、§已確認決議（Q38 加註、新增 Q45–Q51）；第一輪的標示保留 | 新 Email 已被使用只寫「顯示已被使用」，沒有字面與位置；冷卻中只寫「顯示還要等多久」，沒有指定呈現；開著頁面時寄信服務被拿掉後畫面顯示什麼沒寫；驗證連結落地頁沒有寫標題與副標 | 已被使用顯示「這個電子郵件已被使用，請換一個」在新 Email 欄下方；冷卻中按鈕停用並顯示「重新寄送驗證信（{'{秒數}'} 秒）」逐秒倒數、結束恢復原字；寄信服務被拿掉後的被拒沿用 Q21 那一行說明；落地頁標題「變更電子郵件」、副標沿用「連結無效」「連結尚未確認」。按鈕對齊屬 prototype 符合度，不是規格變更，不在本頁。**第二輪**：原本換 Email 只要填新 Email 就能送出、送出後只顯示一次已寄送、沒有次數上限、只有系統管理員的操作會取消待驗證的變更、落地頁平台沒有回應沒寫、在另一個帳號的瀏覽器點連結與別人待驗證中的 Email 沒寫；冷卻中寫「點了才顯示還要等多久」→ 有本地密碼要先輸入現有密碼，輸錯與改密碼、連結 Google 合計 10 次上限；沒過期的待驗證變更一直顯示在 Email 列下方並附重新寄送；每個帳號每小時送出加重寄合計 5 次；改密碼、第一次設密碼、重設密碼、連結 Google 都取消待驗證的變更；落地頁比照註冊顯示「重試」、重新整理不重送；只撤銷換 Email 那個帳號的登入狀態；別人待驗證中或未完成註冊的 Email 不算已被使用；冷卻中按鈕停用並倒數。卡控新增 6 列、改 2 列；邊界新增 8 列、改 3 列 | Q41–Q44（維護者 2026-12-01 於 Ready gate 核可）；Q45–Q49（維護者 2026-12-01 在對話中確認）；Q50、Q51（主 session 建議，依維護者授權定案）；Q38 部分由 Q45 擴大 |
 | [#867](https://github.com/label-suite/label-suite/issues/867) | 2026-12-01 | 頁首、§業務流程（改密碼新增 E3；連結 Google 帳號的前置條件、主流程 1、2 改寫並把原本的 2–4 順延為 3–5，新增 A1、E3、E4，E1、E2 改指第 3 步；流程圖同步）、§規格（密碼設定新增第 11 條、改寫一則註、新增一則已知限制的註；連結 Google 帳號第 2 條）、§卡控機制、§邊界情況、§驗收標準、§已確認決議（Q15 加註、新增 Q37–Q40）；#727 同一天的變更標示保留 | 按下連結入口就直接前往 Google，不確認現有密碼；現有密碼連錯不鎖定、也不變慢，每次都只回報錯誤；補設密碼不另驗證只寫在 Q14；同時送出造成的寫入失敗沒寫 | 有本地密碼的帳號連結前先在區塊內輸入現有密碼，正確才前往 Google，錯誤顯示「現有密碼錯誤」，可以取消；同一段登入狀態在改密碼與連結 Google 合計輸錯 10 次，30 分鐘內兩處都擋下並顯示「嘗試次數過多，請 30 分鐘後再試」，不鎖帳號、其他裝置與重新登入不受影響、輸對一次歸零；補設密碼照 Q14，寫成已知限制；同時送出造成的寫入失敗沿用 Q9 那一句。卡控新增 3 列、改 1 列；邊界新增 5 列、改 1 列；驗收標準新增 `01-04-S92`～`S104` 共 13 列 | Q37–Q40（維護者 2026-12-01 在對話中確認）；Q15 部分由 Q38 取代 |
