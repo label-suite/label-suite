@@ -140,11 +140,7 @@ awk '/^## 驗收標準/{f=1;next} /^## /{f=0} f && /^\| / && !/^\| *:?-/{n++} EN
 
 一波是衝突圖裡最大的獨立集合，最多 3 張。
 
-**SDD 派工一波最多排兩張**，兩張都要符合下列條件才排在同一波；一般派工仍照衝突圖，一波最多 3 張。這條限制的是 SDD 那一類的張數，沒有禁止同一波同時帶一般派工。
-
-- 兩張動到的後端模組（`backend/app/modules/<module>/`）不重疊。
-- 兩張動到的前端 feature（`frontend/src/features/<feature>/`、`frontend/src/pages/` 底下各自的頁）不重疊。
-- 只要有一張需要改共用層（`backend/app/core/`、`frontend/src/components/`、app-shell、路由、`frontend/src/lib/`），就不並行，兩張排進不同波次。
+**SDD 派工一波最多排兩張**，兩張同一波的條件只寫在 `AGENTS.md` §Project Board and Dispatch 的 Dispatch 一條，這裡不重列：[Dispatch](../../../AGENTS.md#project-board-and-dispatch)。一般派工仍照衝突圖，一波最多 3 張。這條限制的是 SDD 那一類的張數，沒有禁止同一波同時帶一般派工。
 
 估不準的照前面的規則當作衝突。
 
@@ -206,7 +202,7 @@ PR 的開法照步驟 6，但時機不同：**實作期間就先開**，不等�
 **一波兩張時**（條件見[步驟 4](#步驟-4-排波次)）：
 
 - 兩張各有自己的 worktree、自己的 SDD 角色序列，由主 session 交錯派角色；每張內部仍是同一個 issue、同一個分支、同一個 worktree。
-- 本機服務與 e2e 用不同的埠。
+- 本機服務用不同的埠。兩張的 e2e 不同時跑，一張跑完再跑另一張：`e2e/playwright.config.ts` 的 mail stub 固定在 `127.0.0.1:4319`，本機 `reuseExistingServer` 為真，同時跑會共用同一個 mail stub 而互相汙染。跑 e2e 一律設 `E2E_BASE_URL` 與 `E2E_API_URL` 指到空閒的埠，因為預設的 5173、8000 會沿用維護者本機在跑的開發服務。
 - 其中一張的 clarification 有 Q 項時，那張照常停在 In Progress（見下一節），另一張繼續做。
 
 ### clarification 有 Q 項時怎麼停
@@ -308,7 +304,7 @@ gh pr view <pr> --json mergeable,mergeStateStatus,headRefOid,statusCheckRollup
 gh pr merge <pr> --merge
 ```
 
-一次只合併一張。同一波的兩張都過了合併條件時，先合併一張，再處理另一張。兩張的共用生成檔有衝突時（`openapi.json`、`frontend/src/api/generated/`、`scenario-ledger.json`、語系檔），後合併的那張先 `git merge origin/main` 解衝突，重跑契約漂移與 CI 後再合併。
+一次只合併一張。第一張合併後，第二張一律先 `git fetch origin main`、`git merge origin/main`、push，重跑契約漂移與完整 CI，再重新走一次上面的合併條件。共用生成檔（`openapi.json`、`frontend/src/api/generated/`、`scenario-ledger.json`、語系檔）的衝突在這一步解。本 repo 的分支保護不要求分支先跟上 main，不會卡在 BEHIND，但兩張各自通過、合在一起才壞的情況要靠這一步擋。
 
 合併後確認 issue 已經被 `Closes` 關掉，卡片移到 Done，留「已合併」的檢查點。
 
@@ -442,7 +438,7 @@ gh project item-edit --project-id PVT_kwDOEWdNqs4BoCOI --id "$ITEM" \
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-09 | 產品程式一波最多排兩張：兩張的後端模組與前端 feature 不重疊，且沒有任何一張需要改共用層；兩張各有自己的 worktree 與角色序列、由主 session 交錯派角色，本機服務與 e2e 用不同的埠；一次只合併一張，共用生成檔衝突時後合併的那張先 `git merge origin/main` 解衝突，重跑契約漂移與 CI（[步驟 3](#步驟-3-分類)、[步驟 4](#步驟-4-排波次)、[步驟 5](#步驟-5-派工)、[步驟 7](#步驟-7-合併)；`AGENTS.md` Dispatch） | 產品程式一波只排一張 | [#1001](https://github.com/label-suite/label-suite/issues/1001) |
+| 2026-12-09 | 產品程式一波最多排兩張，條件在 `AGENTS.md` Dispatch；兩張各有 worktree、一次只合併一張（[步驟 4](#步驟-4-排波次)、[步驟 5](#步驟-5-派工) 的 §SDD 類、[步驟 7](#步驟-7-合併)） | 產品程式一波只排一張 | [#1001](https://github.com/label-suite/label-suite/issues/1001) |
 | 2026-12-09 | 查看板卡片的 `gh project item-list` 一律 `--limit 1000`，並以 `.totalCount` 比對回傳筆數，漏卡時報錯（停滯卡、只給編號、[看板 ID](#看板-id)） | `--limit 400`，看板超過 400 張後靜默漏卡 | [#1000](https://github.com/label-suite/label-suite/issues/1000) |
 | 2026-12-08 | 被擋住的 Ready 卡移回 Todo 並留言；每一波開始時列出最後一則進度超過 3 天的 In Progress 卡、結束時列出孤兒 worktree，都只回報不處理；Codex 審查以 `codex exec` 為準，GitHub Codex 自動審查的 Critical／High 要修或在 PR 寫明不採納；審查留言的檔案連結用 repo 相對路徑或 GitHub blob 連結；換手時交出方與接手方各留檢查點（[步驟 1](#步驟-1-掃描)、[步驟 2](#步驟-2-撞車檢查)、[步驟 6](#步驟-6-審查與開-pr)、[步驟 7](#步驟-7-合併)、[步驟 10](#步驟-10-循環)；`AGENTS.md` Claiming、Card moves、Dispatch） | 被擋住的 Ready 卡只跳過不回報；停滯卡與殘留 worktree 沒人盤點；審查管道以哪條為準沒寫；審查留言貼本機絕對路徑；換手沒有交接紀錄 | [#982](https://github.com/label-suite/label-suite/issues/982) |
 | 2026-12-03 | 認領檢查點記錄作者模型；Claude 作者由 Codex 審，Codex 作者由 Claude 審，審查結果必須留在 PR；無標準錨點但有另一個 agent 痕跡的 In Progress 卡片改回報維護者（[步驟 2](#步驟-2-撞車檢查)、[步驟 6](#步驟-6-審查與開-pr)、[步驟 8](#步驟-8-檢查點留言)） | 同模型審查，以及把缺少標準錨點的 agent 留言靜默視為別人認領 | [#920](https://github.com/label-suite/label-suite/issues/920) |
@@ -470,7 +466,7 @@ gh project item-edit --project-id PVT_kwDOEWdNqs4BoCOI --id "$ITEM" \
 | `senior-qa` 寫 Red、`senior-*` 寫 Green 的 TDD 流程 | 不搬 | 本 repo 的程式類走 `label-suite-sdd` 的角色，TDD 寫在 `backend-developer`、`frontend-developer` 各自的角色定義裡，不另設 Red／Green 的分工 |
 | 審查者 `senior-code-reviewer` 或 Codex | 改成跨模型審查：Claude 作者透過 `codex:codex-rescue` 由 Codex 審；Codex 作者由 Claude `code-reviewer` 審程式，或由新的 general-purpose 依 `doc-writing` 清單審文件 | `AGENTS.md` 要求審查者與作者使用不同模型家族 |
 | Codex companion 的 Green | 不搬；Codex 審查改走 `codex:codex-rescue` | 本 repo 沒有 `scripts/codex-companion.sh` |
-| Playwright port、每波最多兩個完整套件 | 不搬；改成 NoteCraft build 一次只跑一個，程式類一波最多排兩張（條件見[步驟 4](#步驟-4-排波次)） | `e2e/` 還不存在（`frontend/` 已落地）；本 repo 會衝突的是全機共用的 NoteCraft 快取 |
+| Playwright port、每波最多兩個完整套件 | 不搬；改成 NoteCraft build 一次只跑一個，程式類一波最多排兩張（條件見[步驟 4](#步驟-4-排波次)） | 本 repo 會衝突的是全機共用的 NoteCraft 快取；`e2e/` 已存在，兩張的 e2e 共用固定埠的 mail stub，所以不同時跑（見[步驟 5](#步驟-5-派工) 的 §SDD 類） |
 | `specs/STATUS.md`、規格版本號、FR/AC 編號的分配 | 不搬 | 本 repo 沒有這些 |
 | OpenSpec 路徑與 MAJOR 停點 | 不搬 MAJOR 停點；`openspec/` 目錄的 issue 可派但只改該目錄的檔案、不跑角色流程，產品程式的 issue 才走全流程 | 唯一的人工停點是 clarification 的 Q 項，見[步驟 5](#步驟-5-派工) |
 | stacked PR、pre-tool-use hook、`claude-progress.md` 的例外 | 不搬 | 本 repo 都沒有 |
