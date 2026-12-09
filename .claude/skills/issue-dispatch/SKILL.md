@@ -63,8 +63,9 @@ scripts/dispatch-scan.sh
 每一波開始時，列出最後一則進度超過 3 天的 In Progress 卡。只回報維護者，寫進波次報告的「停滯卡」清單，**不自動接手**、不移卡、不留言。進度以 `OWNER`、`MEMBER` 或 `COLLABORATOR` 的最新一則留言為準，沒有這種留言就以開單時間為準；Epic 隨子單推進，不列。
 
 ```bash
-for N in $(gh project item-list 1 --owner label-suite --limit 400 --format json \
-    -q '.items[]|select(.status=="In Progress")|.content.number'); do
+NS=$(gh project item-list 1 --owner label-suite --limit 1000 --format json \
+    -q 'if .totalCount > (.items|length) then error("board has \(.totalCount) cards, only \(.items|length) fetched: raise --limit") else .items[]|select(.status=="In Progress")|.content.number end') || exit 1
+for N in $NS; do
   gh issue view "$N" --json number,title,issueType,createdAt,comments -q '
     select(.issueType.name != "Epic")
     | (([.comments[] | select(.authorAssociation == "OWNER" or .authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR") | .createdAt] | last) // .createdAt) as $last
@@ -82,8 +83,8 @@ done
 
 ```bash
 gh issue view <N> --json state -q .state
-gh project item-list 1 --owner label-suite --limit 400 --format json \
-  -q '.items[]|select(.content.number==<N>)|.status'
+gh project item-list 1 --owner label-suite --limit 1000 --format json \
+  -q 'if .totalCount > (.items|length) then error("board has \(.totalCount) cards, only \(.items|length) fetched: raise --limit") else .items[]|select(.content.number==<N>)|.status end'
 ```
 
 `state` 必須是 `OPEN`。新認領的 Status 必須是 Ready；In Progress 或 In Review 的，照步驟 2 依最新一則進度留言判斷是不是重入。Todo、Done、已關閉，或第二個指令沒有輸出（issue 不在看板上），都算不符，就停下來回報維護者，不動卡片、不留言。
@@ -401,8 +402,8 @@ done
 | Todo / Ready / In Progress / In Review / Done | `ffb16e90` / `f2fdd464` / `7bd48096` / `bd485826` / `9521793b` |
 
 ```bash
-ITEM=$(gh project item-list 1 --owner label-suite --limit 400 --format json \
-  -q '.items[]|select(.content.number=='"$N"')|.id')
+ITEM=$(gh project item-list 1 --owner label-suite --limit 1000 --format json \
+  -q 'if .totalCount > (.items|length) then error("board has \(.totalCount) cards, only \(.items|length) fetched: raise --limit") else .items[]|select(.content.number=='"$N"')|.id end') || exit 1
 gh project item-edit --project-id PVT_kwDOEWdNqs4BoCOI --id "$ITEM" \
   --field-id PVTSSF_lADOEWdNqs4BoCOIzhmkHS4 --single-select-option-id <選項 ID>
 ```
@@ -413,6 +414,7 @@ gh project item-edit --project-id PVT_kwDOEWdNqs4BoCOI --id "$ITEM" \
 | :--- | :--- |
 | `gh api graphql --paginate` 的游標變數不叫 `$endCursor` 時，每一頁都從頭查，形成無窮迴圈 | 掃描一律用 `scripts/dispatch-scan.sh`；自己寫查詢時變數一定命名為 `$endCursor` |
 | 白名單寫 `gh api graphql` 或 `gh pr merge` 的前綴，會連 mutation 和 `--admin`（繞過分支保護）一起放行 | 掃描包成固定查詢的腳本；合併只允許 `--merge`，並在 `deny` 擋掉 `--admin` 與 `--auto` |
+| 看板卡數超過 `--limit` 時會靜默漏卡（看板 458 張時，`--limit 400` 漏了 58 張） | 一律 `--limit 1000`，並在 `-q` 開頭比對 `.totalCount` 與回傳筆數，不相等就報錯；看板逼近 1000 張時調高上限 |
 | `gh project item-list --format json` 的輸出含控制字元，整份丟給 `jq` 會解析失敗 | 用 `gh` 自己的 `-q` 過濾，不要把輸出接給 `jq` |
 | 刪掉的 worktree 路徑殘留在 `~/.notecraft/app-*/.astro/data-store.json` 與 `node_modules/.astro/data-store.json`，之後的 build 會找不到模組 | lead 不跑本機 build；本機要 build 時若遇到，把這兩個快取移開再 build |
 | 裁定寫在後面的留言，不在內文 | 步驟 1 讀完整串留言 |
@@ -426,6 +428,7 @@ gh project item-edit --project-id PVT_kwDOEWdNqs4BoCOI --id "$ITEM" \
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-09 | 查看板卡片的 `gh project item-list` 一律 `--limit 1000`，並以 `.totalCount` 比對回傳筆數，漏卡時報錯（停滯卡、只給編號、[看板 ID](#看板-id)） | `--limit 400`，看板超過 400 張後靜默漏卡 | [#1000](https://github.com/label-suite/label-suite/issues/1000) |
 | 2026-12-08 | 被擋住的 Ready 卡移回 Todo 並留言；每一波開始時列出最後一則進度超過 3 天的 In Progress 卡、結束時列出孤兒 worktree，都只回報不處理；Codex 審查以 `codex exec` 為準，GitHub Codex 自動審查的 Critical／High 要修或在 PR 寫明不採納；審查留言的檔案連結用 repo 相對路徑或 GitHub blob 連結；換手時交出方與接手方各留檢查點（[步驟 1](#步驟-1-掃描)、[步驟 2](#步驟-2-撞車檢查)、[步驟 6](#步驟-6-審查與開-pr)、[步驟 7](#步驟-7-合併)、[步驟 10](#步驟-10-循環)；`AGENTS.md` Claiming、Card moves、Dispatch） | 被擋住的 Ready 卡只跳過不回報；停滯卡與殘留 worktree 沒人盤點；審查管道以哪條為準沒寫；審查留言貼本機絕對路徑；換手沒有交接紀錄 | [#982](https://github.com/label-suite/label-suite/issues/982) |
 | 2026-12-03 | 認領檢查點記錄作者模型；Claude 作者由 Codex 審，Codex 作者由 Claude 審，審查結果必須留在 PR；無標準錨點但有另一個 agent 痕跡的 In Progress 卡片改回報維護者（[步驟 2](#步驟-2-撞車檢查)、[步驟 6](#步驟-6-審查與開-pr)、[步驟 8](#步驟-8-檢查點留言)） | 同模型審查，以及把缺少標準錨點的 agent 留言靜默視為別人認領 | [#920](https://github.com/label-suite/label-suite/issues/920) |
 | 2026-11-30 | 子 issue 合併後補勾 parent Epic 本文上的對應項目並用 `gh issue view` 核對；Epic 移到 Done 前核對沒有未勾的子單項目（[步驟 7](#步驟-7-合併)；`AGENTS.md` §Development Workflow 第 3 步） | 只勾被派的子 issue 自己的工作項，Epic 本文的 checklist 沒人負責，E1 #712 因此在四張子單關閉後仍全未勾 | [#853](https://github.com/label-suite/label-suite/issues/853) |
