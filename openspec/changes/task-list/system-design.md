@@ -4,28 +4,29 @@
 
 端點名稱與路徑是本設計的暫定值，由 `api-contract.md` 定案：
 
-| 暫定 operationId     | 暫定路徑                        | 用途                                                      |
-| :------------------- | :------------------------------ | :-------------------------------------------------------- |
-| `listTasks`          | `GET /api/v1/tasks`             | 列表：關鍵字、輸出類型、標記階段、狀態、`limit`、`offset` |
-| `getTaskListOptions` | `GET /api/v1/task-list-options` | 篩選器的輸出類型選項與「新增任務」入口是否顯示            |
-| `deleteTask`         | `DELETE /api/v1/tasks/{taskId}` | 把草稿任務移到封存，成功 `204`                            |
+| 暫定 operationId           | 暫定路徑                               | 用途                                                              |
+| :------------------------- | :------------------------------------- | :---------------------------------------------------------------- |
+| `listTasks`                | `GET /api/v1/tasks`                    | 列表：關鍵字、輸出類型、標記階段、狀態、`limit`、`offset`         |
+| `getTaskListAccess`        | `GET /api/v1/task-list-access`         | 「新增任務」入口是否顯示（與列表是否讀得到無關）                  |
+| `getTaskOutputTypeCatalog` | `GET /api/v1/task-output-type-catalog` | 篩選器與標籤用的輸出類型名單（key、順序、依語言的名稱、標籤分組） |
+| `deleteTask`               | `DELETE /api/v1/tasks/{taskId}`        | 把草稿任務移到封存，成功 `204`                                    |
 
 ## 元件清單
 
 模組目錄 `backend/app/modules/task/`，一個業務模組一個資料夾；`task` 與其他業務模組沒有 import 關係，所以不新增 `ignore_imports`（使用者姓名、頭像這次不顯示；`users` 只以資料庫層的 FK 參照，不 import `account`）。
 
-| 層         | 元件（檔案）                                                                                                                                 | 職責                                                                                                                                                                                                                                                                                                                  | 新增／沿用                                                   |
-| :--------- | :------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------- |
-| Router     | `TaskRouter`（`router.py`）                                                                                                                  | 三個端點；`list_tasks` 逐一宣告 query 參數（沒宣告的參數被忽略，所以「要看哪些人的任務」之類的參數不會進到 service）；掛 `require_permission(task.list.view)`；取呼叫者的語言傳給 service；`delete_task` 呼叫 `utc_now()` 後把 `now` 傳給 service；成功外層用 `ok()`，列表與選項回 `Cache-Control: private, no-store` | 新增；`require_permission`、`ok`、`utc_now` 沿用 `app/core/` |
-| Service    | `TaskListService`（`service/listing.py`）                                                                                                    | 依呼叫者的系統角色決定可見範圍（平台成員只看自己有效參與的、系統管理員看全部未封存的）；把關鍵字展開成「名稱、狀態集合、輸出類型集合」三種條件；組出回應的 allowlist 欄位與每列的 `canDelete`、`canViewDetail`；`options` 算「新增任務」是否顯示                                                                      | 新增                                                         |
-| Service    | `TaskArchiveService`（`service/archiving.py`）                                                                                               | 刪除草稿任務：以一個條件式 `UPDATE` 封存，沒更新到列時依固定順序判斷 404、403、409；自己 commit                                                                                                                                                                                                                       | 新增                                                         |
-| Service    | `build_keyword_match`（`service/search.py`）                                                                                                 | 純函式：把關鍵字依語言比對狀態、標記階段、輸出類型的內部值與顯示文字，回 `KeywordMatch`；逐欄比對，不跨欄湊字                                                                                                                                                                                                         | 新增                                                         |
-| 設定       | `OutputTypeCatalog`（`output_types.py` 與 `output_types.json`）                                                                              | 八種輸出類型的 key、順序與中英文名稱，來自資料檔，不在程式裡寫八個分支（Hard Rule 5）；03-02 沿用並在同一份檔案擴充每一種的設定                                                                                                                                                                                       | 新增（見下方「搜過什麼」）                                   |
-| 常數       | `TaskStatuses`（`statuses.py`）                                                                                                              | 五個狀態的 key 與中英文名稱、標記階段兩個 key 與名稱、「未建立清單」的名稱、`stage_of(status)`；狀態機本身屬 service，這裡只放名稱與狀態到階段的對應                                                                                                                                                                  | 新增                                                         |
-| Repository | `TaskRepository`（`repository.py`）                                                                                                          | 讀一頁列表與總筆數（同一組條件）、條件式封存、封存失敗後的重讀、查呼叫者在任務的有效角色；回 dataclass，不回 ORM                                                                                                                                                                                                      | 新增                                                         |
-| Model      | `Task`、`TaskConfigVersion`、`TaskMembership`（`models/`）                                                                                   | 三張表的 ORM 對映；欄位以[候選資料表字典](../../../docs/diagrams/architecture/data-table-dictionary.mdx)為準                                                                                                                                                                                                          | 新增                                                         |
-| Schema     | `TaskListItem`、`TaskListOptionsData`、`OutputTypeOption`（回應，繼承 `ResponseModel`）；`TaskListQuery`（service 的輸入，frozen dataclass） | 回應只列 allowlist 欄位；列表的外層是 `PaginatedResponse[TaskListItem]`                                                                                                                                                                                                                                               | 新增；`PaginatedResponse`、`ResponseModel` 沿用              |
-| 錯誤       | `TaskDeleteForbiddenError`（`403 TASK_DELETE_FORBIDDEN`）、`TaskNotDeletableError`（`409 TASK_NOT_DELETABLE`）（`errors.py`）                | 兩種使用者可修正的拒絕；其餘沿用 `NotFoundError`（`404`）、`PermissionDeniedError`（`403 PERMISSION_DENIED`）、`DatabaseUnavailableError`（`503`）                                                                                                                                                                    | 新增兩個；其餘沿用                                           |
+| 層         | 元件（檔案）                                                                                                                                                             | 職責                                                                                                                                                                                                                                                                                                                  | 新增／沿用                                                   |
+| :--------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------- |
+| Router     | `TaskRouter`（`router.py`）                                                                                                                                              | 四個端點；`list_tasks` 逐一宣告 query 參數（沒宣告的參數被忽略，所以「要看哪些人的任務」之類的參數不會進到 service）；掛 `require_permission(task.list.view)`；取呼叫者的語言傳給 service；`delete_task` 呼叫 `utc_now()` 後把 `now` 傳給 service；成功外層用 `ok()`，列表與選項回 `Cache-Control: private, no-store` | 新增；`require_permission`、`ok`、`utc_now` 沿用 `app/core/` |
+| Service    | `TaskListService`（`service/listing.py`）                                                                                                                                | 依呼叫者的系統角色決定可見範圍（平台成員只看自己有效參與的、系統管理員看全部未封存的）；把關鍵字展開成「名稱、狀態集合、輸出類型集合」三種條件；組出回應的 allowlist 欄位與每列的 `canDelete`、`canViewDetail`；`options` 算「新增任務」是否顯示                                                                      | 新增                                                         |
+| Service    | `TaskArchiveService`（`service/archiving.py`）                                                                                                                           | 刪除草稿任務：以一個條件式 `UPDATE` 封存，沒更新到列時依固定順序判斷 404、403、409；自己 commit                                                                                                                                                                                                                       | 新增                                                         |
+| Service    | `build_keyword_match`（`service/search.py`）                                                                                                                             | 純函式：把關鍵字依語言比對狀態、標記階段、輸出類型的內部值與顯示文字，回 `KeywordMatch`；逐欄比對，不跨欄湊字                                                                                                                                                                                                         | 新增                                                         |
+| 設定       | `OutputTypeCatalog`（`output_types.py` 與 `output_types.json`）                                                                                                          | 八種輸出類型的 key、順序與中英文名稱，來自資料檔，不在程式裡寫八個分支（Hard Rule 5）；03-02 沿用並在同一份檔案擴充每一種的設定                                                                                                                                                                                       | 新增（見下方「搜過什麼」）                                   |
+| 常數       | `TaskStatuses`（`statuses.py`）                                                                                                                                          | 五個狀態的 key 與中英文名稱、標記階段兩個 key 與名稱、「未建立清單」的名稱、`stage_of(status)`；狀態機本身屬 service，這裡只放名稱與狀態到階段的對應                                                                                                                                                                  | 新增                                                         |
+| Repository | `TaskRepository`（`repository.py`）                                                                                                                                      | 讀一頁列表與總筆數（同一組條件）、條件式封存、封存失敗後的重讀、查呼叫者在任務的有效角色；回 dataclass，不回 ORM                                                                                                                                                                                                      | 新增                                                         |
+| Model      | `Task`、`TaskConfigVersion`、`TaskMembership`（`models/`）                                                                                                               | 三張表的 ORM 對映；欄位以[候選資料表字典](../../../docs/diagrams/architecture/data-table-dictionary.mdx)為準                                                                                                                                                                                                          | 新增                                                         |
+| Schema     | `TaskListItem`、`TaskListAccessData`、`TaskOutputTypeCatalogData`、`OutputTypeOption`（回應，繼承 `ResponseModel`）；`TaskListQuery`（service 的輸入，frozen dataclass） | 回應只列 allowlist 欄位；列表的外層是 `PaginatedResponse[TaskListItem]`                                                                                                                                                                                                                                               | 新增；`PaginatedResponse`、`ResponseModel` 沿用              |
+| 錯誤       | `TaskDeleteForbiddenError`（`403 TASK_DELETE_FORBIDDEN`）、`TaskNotDraftError`（`409 TASK_NOT_DRAFT`）（`errors.py`）                                                    | 兩種使用者可修正的拒絕；其餘沿用 `NotFoundError`（`404`）、`PermissionDeniedError`（`403 PERMISSION_DENIED`）、`DatabaseUnavailableError`（`503`）                                                                                                                                                                    | 新增兩個；其餘沿用                                           |
 
 **沿用的 `app/core/` 元件**：`get_current_principal`（授權第 1、2 步，帳號當下的狀態與系統角色）、`require_permission` 與 `AccessGrant`（第 3 步，`task.list.view` 是平台層的鍵，兩種系統角色各有一格）、`Authorizer.allows_system_role`（算「新增任務」是否顯示，讀 `task.create` 那一格，格關了回 `false` 而不是拒絕）、`PaginatedResponse`（A3 的七個欄位）、`ok`、`utc_now`、`NotFoundError`、`DatabaseUnavailableError`、`Base`、`UtcDateTime`、`NAMING_CONVENTION`、`get_db`。
 
@@ -41,14 +42,16 @@ classDiagram
   class TaskRouter {
     <<router>>
     +list_tasks(request, response, grant AccessGrant, service TaskListService, keyword, output_type, annotation_stage, status, limit, offset) ApiResponse~PaginatedResponse~TaskListItem~~
-    +get_task_list_options(request, response, grant AccessGrant, service TaskListService) ApiResponse~TaskListOptionsData~
+    +get_task_list_access(request, response, grant AccessGrant, service TaskListService) ApiResponse~TaskListAccessData~
+    +get_task_output_type_catalog(request, response, grant AccessGrant, service TaskListService, locale str) ApiResponse~TaskOutputTypeCatalogData~
     +delete_task(task_id UUID, grant AccessGrant, service TaskArchiveService) Response
   }
   class TaskListService {
     <<service listing.py>>
     +__init__(db AsyncSession, *, authorizer Authorizer, catalog OutputTypeCatalog)
     +list_tasks(principal Principal, query TaskListQuery, locale str) PaginatedResponse~TaskListItem~
-    +options(role SystemRole) TaskListOptionsData
+    +access(role SystemRole) TaskListAccessData
+    +output_type_catalog(locale str) TaskOutputTypeCatalogData
   }
   class TaskArchiveService {
     <<service archiving.py>>
@@ -126,15 +129,18 @@ classDiagram
     +can_delete bool
     +can_view_detail bool
   }
-  class TaskListOptionsData {
+  class TaskListAccessData {
+    <<schema>>
+    +can_create_task bool
+  }
+  class TaskOutputTypeCatalogData {
     <<schema>>
     +output_types list~OutputTypeOption~
-    +can_create_task bool
   }
   class TaskDeleteForbiddenError {
     <<error 403>>
   }
-  class TaskNotDeletableError {
+  class TaskNotDraftError {
     <<error 409>>
   }
   class AccessGrant {
@@ -159,7 +165,7 @@ classDiagram
   TaskListService ..> PaginatedResponse
   TaskArchiveService --> TaskRepository
   TaskArchiveService ..> TaskDeleteForbiddenError
-  TaskArchiveService ..> TaskNotDeletableError
+  TaskArchiveService ..> TaskNotDraftError
   TaskRepository --> Task
   TaskRepository --> TaskConfigVersion
   TaskRepository --> TaskMembership
@@ -178,7 +184,7 @@ classDiagram
 
 ## 關鍵情境
 
-每張圖的標題是規格 03-01 驗收標準的名稱，圖止於 Router 回傳回應。三個端點的授權依賴都是 `require_permission(task.list.view)`，圖中以 `Perm` 表示；`Authz` 是它背後的 `Authorizer`。S45「成員資格失效後看不到那個任務」與 S63「封存後不再出現」共用 S01 的篩選條件（只認有效成員、排除已封存），S52「沒有權限時停在列表」由 S01 回應裡的每列 `canViewDetail` 承接，不另畫圖。
+每張圖的標題是規格 03-01 驗收標準的名稱，圖止於 Router 回傳回應。四個端點的授權依賴都是 `require_permission(task.list.view)`，圖中以 `Perm` 表示；`Authz` 是它背後的 `Authorizer`。S45「成員資格失效後看不到那個任務」與 S63「封存後不再出現」共用 S01 的篩選條件（只認有效成員、排除已封存），S52「沒有權限時停在列表」由 S01 回應裡的每列 `canViewDetail` 承接，不另畫圖。
 
 ### Scenario: 平台成員只看到自己參與的任務
 
@@ -244,7 +250,7 @@ sequenceDiagram
 
 ### Scenario: 那一格關掉就進不來
 
-S05「那一格缺列也進不來」、S06「系統管理員的全平台範圍也要過那一格」是同一條路徑：列表、選項與刪除三個端點的每一次呼叫都重新讀矩陣，格一關，下一個請求就在第 3 步被擋下，service 與 repository 都不會執行。
+S05「那一格缺列也進不來」、S06「系統管理員的全平台範圍也要過那一格」是同一條路徑：列表、新增任務入口、輸出類型名單與刪除四個端點的每一次呼叫都重新讀矩陣，格一關，下一個請求就在第 3 步被擋下，service 與 repository 都不會執行。
 
 ```mermaid
 sequenceDiagram
@@ -254,7 +260,7 @@ sequenceDiagram
   participant Router as TaskRouter
   participant DB
 
-  Client->>Auth: GET /tasks、GET /task-list-options 或 DELETE /tasks/{taskId}
+  Client->>Auth: GET /tasks、GET /task-list-access、GET /task-output-type-catalog 或 DELETE /tasks/{taskId}
   Auth->>Perm: Principal（平台成員或系統管理員）
   Perm->>DB: 讀該角色的 task.list.view 格
   alt 格缺列、版本列缺漏或值為關閉
@@ -399,14 +405,13 @@ sequenceDiagram
   participant Authz as Authorizer
   participant DB
 
-  Client->>Perm: GET /api/v1/task-list-options
+  Client->>Perm: GET /api/v1/task-list-access
   Perm->>Router: AccessGrant（task.list.view 已通過）
-  Router->>Service: options(grant.principal.role)
+  Router->>Service: access(grant.principal.role)
   Service->>Authz: allows_system_role(task.create, role, db)
   Authz->>DB: 讀 task.create 的格（只讀）
   Authz-->>Service: true 或 false
-  Service->>Service: 輸出類型選項取自 OutputTypeCatalog（key、順序、中英文名稱）
-  Service-->>Router: TaskListOptionsData(outputTypes, canCreateTask)
+  Service-->>Router: TaskListAccessData(canCreateTask)
   Router-->>Client: 200 envelope，Cache-Control private, no-store（task.list.view 關閉時在 Perm 就是 403）
 ```
 
@@ -509,7 +514,7 @@ sequenceDiagram
   DB-->>Repo: 影響 0 列（status 已不是 draft）
   Service->>Repo: find_for_archive(task_id) 與 active_roles(task_id, user_id)
   Note over Service: 任務存在、未封存，呼叫者仍是有效專案負責人（系統管理員則不查角色）
-  Router-->>Client: 409 TASK_NOT_DELETABLE，任務維持試標中、不寫任何東西
+  Router-->>Client: 409 TASK_NOT_DRAFT，任務維持試標中、不寫任何東西
 ```
 
 ### Scenario: 刪除送出之後失敗
@@ -538,12 +543,12 @@ sequenceDiagram
 
 授權依 [security-agent-rules S3](../../../docs/development/rules/security-agent-rules.mdx#s3-授權的四段順序) 的四段順序，權限不超出 PRD §權限矩陣（平台成員「03 任務列表」`R (o)`、系統管理員 `R`；「03 新增任務」；專案負責人「03 刪除草稿任務」，系統管理員刪草稿走矩陣之外的硬邊界）。每個請求都重新判定，沒有任何快取。
 
-| 步驟                      | `listTasks`                                                                                                                                               | `getTaskListOptions`                                              | `deleteTask`                                                                                                                                                                                           |
-| :------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1 登入者與帳號狀態        | `get_current_principal`：cookie、帳號啟用、角色取自資料庫（`role` claim 不算數）                                                                          | 同左                                                              | 同左；寫入端點另過 CSRF 驗證                                                                                                                                                                           |
-| 2 系統角色與任務成員身分  | 平台層操作，不宣告 `task_id_param`，所以不走 2b；成員身分不是閘門，而是篩選條件：服務層以 `principal.role` 決定「全部未封存」或「只含自己的有效成員資格」 | 同左，不查成員身分                                                | 路徑的 `taskId` 不放進 `require_permission`（任務層的鍵 `task.delete` 尚未啟用，宣告它會一律 `403`）；成員身分在第 4 步以條件式 `UPDATE` 與重讀判定                                                    |
-| 3 permission key 與矩陣格 | `task.list.view`，平台層，只看呼叫者系統角色那一格，缺列、版本列缺漏、關閉都是 `403 PERMISSION_DENIED`                                                    | 同左；`canCreateTask` 另讀 `task.create` 那一格，不拒絕、只回布林 | `task.list.view`（刪除也是「向平台存」的操作，格被關掉時擋下，任務不會被封存）；不使用 `task.delete`（依 clarification 待決問題第 4 條，暫採讀法 A）                                                   |
-| 4 附加條件                | 範圍：只由 `principal` 決定，query 參數不參與；每列 `canDelete`、`canViewDetail` 是呼叫者自己的權限布林                                                   | 無                                                                | 判定順序固定為：任務不存在或已封存（`404`）→ 非系統管理員且不是有效專案負責人（`403 TASK_DELETE_FORBIDDEN`）→ 狀態不是草稿（`409 TASK_NOT_DELETABLE`）；系統管理員跳過角色那一步，不看他有沒有任務角色 |
+| 步驟                      | `listTasks`                                                                                                                                               | `getTaskListAccess`                                               | `deleteTask`                                                                                                                                                                                       |
+| :------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 登入者與帳號狀態        | `get_current_principal`：cookie、帳號啟用、角色取自資料庫（`role` claim 不算數）                                                                          | 同左                                                              | 同左；寫入端點另過 CSRF 驗證                                                                                                                                                                       |
+| 2 系統角色與任務成員身分  | 平台層操作，不宣告 `task_id_param`，所以不走 2b；成員身分不是閘門，而是篩選條件：服務層以 `principal.role` 決定「全部未封存」或「只含自己的有效成員資格」 | 同左，不查成員身分                                                | 路徑的 `taskId` 不放進 `require_permission`（任務層的鍵 `task.delete` 尚未啟用，宣告它會一律 `403`）；成員身分在第 4 步以條件式 `UPDATE` 與重讀判定                                                |
+| 3 permission key 與矩陣格 | `task.list.view`，平台層，只看呼叫者系統角色那一格，缺列、版本列缺漏、關閉都是 `403 PERMISSION_DENIED`                                                    | 同左；`canCreateTask` 另讀 `task.create` 那一格，不拒絕、只回布林 | `task.list.view`（刪除也是「向平台存」的操作，格被關掉時擋下，任務不會被封存）；不使用 `task.delete`（依 clarification 待決問題第 4 條，暫採讀法 A）                                               |
+| 4 附加條件                | 範圍：只由 `principal` 決定，query 參數不參與；每列 `canDelete`、`canViewDetail` 是呼叫者自己的權限布林                                                   | 無                                                                | 判定順序固定為：任務不存在或已封存（`404`）→ 非系統管理員且不是有效專案負責人（`403 TASK_DELETE_FORBIDDEN`）→ 狀態不是草稿（`409 TASK_NOT_DRAFT`）；系統管理員跳過角色那一步，不看他有沒有任務角色 |
 
 **欄位遮蔽與答案隔離**：回應以 `TaskListItem` allowlist，只有 `id`、`name`、`outputTypes`、`annotationStage`、`status`、`updatedAt`、`canDelete`、`canViewDetail`；沒有建立者、成員名單、成員角色、封存人與封存時間、設定內容。repository 回 dataclass，不回 ORM；輸出類型只取 `config_payload` 的 `outputs` 路徑，整份設定快照不載入。這一頁沒有依角色遮蔽的欄位，所有角色的欄位集合相同；兩個每列布林只描述呼叫者自己的權限，不描述別人。標記員、審核員能到達的這些端點，回應與資料來源都不含標記結果、標準答案或測試集辨識資訊（`task` 模組這次沒有任何一張表存答案，也不讀 `dataset_item_private`），符合 Hard Rule 6。
 
@@ -606,7 +611,7 @@ migration 與種子的分工：schema 只由 Alembic 管理；沒有正式的建
 
 | #   | 問題                                                                                                                                                                                                                                                                                                                                                                   | 處理方式                                                                                      |
 | :-- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------- |
-| T1  | **交易邊界**：列表與選項只讀，不 commit；`deleteTask` 由 `TaskArchiveService` 擁有交易，單一條件式 `UPDATE` 加 `commit`，失敗 `rollback`；API 用 async session，這次沒有 worker 與 Celery，不涉及同步 session                                                                                                                                                          | 照 B4                                                                                         |
+| T1  | **交易邊界**：列表與兩個讀取端點只讀，不 commit；`deleteTask` 由 `TaskArchiveService` 擁有交易，單一條件式 `UPDATE` 加 `commit`，失敗 `rollback`；API 用 async session，這次沒有 worker 與 Celery，不涉及同步 session                                                                                                                                                  | 照 B4                                                                                         |
 | T2  | **JSON 取值的雙資料庫可攜性**：輸出類型篩選與搜尋要判斷 `config_payload` 的 `outputs` 陣列是否含某個 key。採「取出 `outputs` 子樹、轉成文字、比對 `"key"`」，key 只含小寫字母與底線，加引號後不會誤中別的 key，且完全沒有方言分支；SQLite 的 `JSON_QUOTE(JSON_EXTRACT(...))` 與 PostgreSQL 的 `json -> 'outputs'` 轉文字格式不同，比對字串只含引號與 key，不受空白影響 | 實作時以兩資料庫的整合測試確認；若 SQLAlchemy 在任一邊產生不同的子樹文字，才回頭討論方言分支  |
 | T3  | **效能**：名稱與輸出類型的 `LIKE '%x%'` 用不到索引，總筆數另需一次 `count`；`OFFSET` 越大越慢。Lite 與目前規模（每人只看自己的任務、管理員看全部）可接受；成員可見範圍由 `ix_task_membership_user_status` 與 `UNIQUE (task_id, user_id, task_role)` 支撐                                                                                                               | 不預先優化；出現實際瓶頸再另開 issue                                                          |
 | T4  | **大小寫比對的兩資料庫差異**：用 `lower(name) LIKE lower(樣式)` 取代 `ILIKE`，讓兩邊走同一段程式；PostgreSQL 的 `lower()` 認得 Unicode，SQLite 只轉 ASCII，所以非 ASCII 的大小寫（例如帶重音的拉丁字母）在 SQLite 上不會被忽略。規格的例子是中文與英文字母                                                                                                             | 接受；寫進測試的已知差異                                                                      |
@@ -622,7 +627,7 @@ migration 與種子的分工：schema 只由 Alembic 管理；沒有正式的建
 | 待決問題                               | 暫採讀法                                                                                              | 設計裡依賴它的地方                                                                                                  | 若改採另一種讀法的差異                                                                                                                                                                                               |
 | :------------------------------------- | :---------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1 落地多少任務資料                     | A：`task` 九欄、`task_config_version`、`task_membership` 整張；標記階段由 `status` 推出；測試專用種子 | 資料模型異動整節；`stage_of`；`tests/factories/tasks.py` 與 `e2e/shared/task_db.py`；T7                             | 讀法 B（整個任務組一次落地）：多出約 22 張表與 `dataset_version`、`task_run` 等前置依賴，`stage_of` 改讀 `task_run.run_type`，本 change 的規模大幅增加                                                               |
-| 2 輸出類型由什麼提供                   | A：`output_types.json` 加 `OutputTypeCatalog`，由設定驅動                                             | 元件清單、`getTaskListOptions`、輸出類型篩選與搜尋                                                                  | 讀法 B（先寫死八個值）：違反 Hard Rule 5 的字面，`OutputTypeCatalog` 改成常數，03-02 再改                                                                                                                            |
+| 2 輸出類型由什麼提供                   | A：`output_types.json` 加 `OutputTypeCatalog`，由設定驅動                                             | 元件清單、`getTaskListAccess`、輸出類型篩選與搜尋                                                                   | 讀法 B（先寫死八個值）：違反 Hard Rule 5 的字面，`OutputTypeCatalog` 改成常數，03-02 再改                                                                                                                            |
 | 3 任務有沒有中英兩個名稱               | A：只有一個 `name`                                                                                    | 搜尋只比對 `name` 與三種分類欄位的顯示文字；`TaskListItem.name` 單一欄位                                            | 讀法 B：`task` 加名稱欄（`name_zh`、`name_en` 之類）、搜尋與回應依語言取值、牽動字典、03-02、03-03                                                                                                                   |
 | 4 「刪除草稿任務」那一格關掉要不要收窄 | A：不使用 `task.delete`，刪除只看系統角色或有效專案負責人加草稿                                       | 授權表第 3、4 步；`deleteTask` 只掛 `task.list.view`                                                                | 讀法 B：需要把 `task.delete` 改為啟用、`deleteTask` 宣告 `task_id_param` 並改走任務層授權（第 2b 步會先於矩陣，非成員回 `404`），系統管理員的硬邊界要另外處理，`app.state.task_membership_reader` 要在本 change 組裝 |
 | 5 停用的成員看不看得到任務             | A：停用與移除都看不到，只認 `membership_status = 'active'`                                            | 可見範圍的成員條件，集中在 repository 的一個常數                                                                    | 讀法 B：常數改成 `active`、`disabled`；有效角色旗標的條件同步改                                                                                                                                                      |

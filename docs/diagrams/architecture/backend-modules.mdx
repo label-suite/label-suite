@@ -1947,17 +1947,17 @@ sequenceDiagram
 
 ## task
 
-任務管理的後端，目前只規劃 03-01 任務列表的部分：列表、篩選器選項與刪除（移到封存）草稿任務。資料表先落地 `task`（分批，九欄）、`task_config_version`、`task_membership` 三張，其餘 22 張隨 03-02、03-03、04 落地。三個端點掛在 `/api/v1` 下、tag 為 `task`，都掛 `require_permission(task.list.view)`：列表與選項只讀，刪除由 service 擁有交易。可見範圍只由呼叫者的系統角色與有效成員資格決定，不讀任何 query 參數；刪除只認系統角色與有效專案負責人加上草稿狀態，不使用尚未啟用的 `task.delete`。`task` 與其他業務模組沒有 import 關係，所以沒有新增的 `ignore_imports`；使用者只以資料庫層的 FK 參照 `users`。
+任務管理的後端，目前只規劃 03-01 任務列表的部分：列表、篩選器選項與刪除（移到封存）草稿任務。資料表先落地 `task`（分批，九欄）、`task_config_version`、`task_membership` 三張，其餘 22 張隨 03-02、03-03、04 落地。四個端點掛在 `/api/v1` 下、tag 為 `task`，都掛 `require_permission(task.list.view)`：三個讀取端點只讀，刪除由 service 擁有交易。可見範圍只由呼叫者的系統角色與有效成員資格決定，不讀任何 query 參數；刪除只認系統角色與有效專案負責人加上草稿狀態，不使用尚未啟用的 `task.delete`。`task` 與其他業務模組沒有 import 關係，所以沒有新增的 `ignore_imports`；使用者只以資料庫層的 FK 參照 `users`。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| Router | `router.py` | `GET /tasks`（`listTasks`）、`GET /task-list-options`（`getTaskListOptions`）、`DELETE /tasks/{taskId}`（`deleteTask`，成功 `204`）；列表的 query 參數逐一宣告，沒宣告的被忽略；輸出類型以 `OutputTypeCatalog` 驗證，不認得回 `422`；解析請求語言後以參數交給 service；`delete_task` 呼叫 `utc_now()` 後把 `now` 傳給 service；列表與選項回 `Cache-Control: private, no-store` |
+| Router | `router.py` | `GET /tasks`（`listTasks`）、`GET /task-list-access`（`getTaskListAccess`）、`GET /task-output-type-catalog`（`getTaskOutputTypeCatalog`）、`DELETE /tasks/{taskId}`（`deleteTask`，成功 `204`）；列表的 query 參數逐一宣告，沒宣告的被忽略；輸出類型以 `OutputTypeCatalog` 驗證，不認得回 `422`；解析請求語言後以參數交給 service；`delete_task` 呼叫 `utc_now()` 後把 `now` 傳給 service；列表與兩個讀取端點回 `Cache-Control: private, no-store` |
 | Service | `service/`（套件） | `listing.py` 的 `TaskListService`（`list_tasks`、`options`）、`archiving.py` 的 `TaskArchiveService`（`archive`，自己 commit）、`search.py` 的 `build_keyword_match`（純函式）；呼叫端只從 `service/__init__.py` import |
 | Repository | `repository.py` | `TaskRepository`：`page`（總筆數與一頁用同一組條件，排序 `updated_at DESC, id DESC`）、`archive_draft`（條件式 `UPDATE`）、`find_for_archive`、`active_roles`；回 dataclass，不回 ORM |
 | Models | `models/`（套件） | `Task`、`TaskConfigVersion`、`TaskMembership`；欄位見[候選資料表字典](./data-table-dictionary.mdx)的 `task` 組 |
-| Schemas | `schemas.py` | `TaskListItem`、`TaskListOptionsData`、`OutputTypeOption`（回應）、`TaskListQuery`（service 的輸入） |
+| Schemas | `schemas.py` | `TaskListItem`、`TaskListAccessData`、`TaskOutputTypeCatalogData`、`OutputTypeOption`（回應）、`TaskListQuery`（service 的輸入） |
 | 設定與常數 | `output_types.py`、`output_types.json`、`statuses.py` | 輸出類型的 key、順序與中英文名稱來自資料檔；五個狀態與兩個標記階段的名稱，以及 `stage_of(status)` |
-| 錯誤 | `errors.py` | `TaskDeleteForbiddenError`（`403 TASK_DELETE_FORBIDDEN`）、`TaskNotDeletableError`（`409 TASK_NOT_DELETABLE`） |
+| 錯誤 | `errors.py` | `TaskDeleteForbiddenError`（`403 TASK_DELETE_FORBIDDEN`）、`TaskNotDraftError`（`409 TASK_NOT_DRAFT`） |
 
 ### 分層與類別
 
@@ -1967,14 +1967,16 @@ classDiagram
   class TaskRouter {
     <<router>>
     +list_tasks(request, response, grant AccessGrant, service TaskListService, keyword, output_type, annotation_stage, status, limit, offset) ApiResponse~PaginatedResponse~TaskListItem~~
-    +get_task_list_options(request, response, grant AccessGrant, service TaskListService) ApiResponse~TaskListOptionsData~
+    +get_task_list_access(request, response, grant AccessGrant, service TaskListService) ApiResponse~TaskListAccessData~
+    +get_task_output_type_catalog(request, response, grant AccessGrant, service TaskListService, locale str) ApiResponse~TaskOutputTypeCatalogData~
     +delete_task(task_id UUID, grant AccessGrant, service TaskArchiveService) Response
   }
   class TaskListService {
     <<service listing.py>>
     +__init__(db AsyncSession, *, authorizer Authorizer, catalog OutputTypeCatalog)
     +list_tasks(principal Principal, query TaskListQuery, locale str) PaginatedResponse~TaskListItem~
-    +options(role SystemRole) TaskListOptionsData
+    +access(role SystemRole) TaskListAccessData
+    +output_type_catalog(locale str) TaskOutputTypeCatalogData
   }
   class TaskArchiveService {
     <<service archiving.py>>
@@ -2052,15 +2054,18 @@ classDiagram
     +can_delete bool
     +can_view_detail bool
   }
-  class TaskListOptionsData {
+  class TaskListAccessData {
+    <<schema>>
+    +can_create_task bool
+  }
+  class TaskOutputTypeCatalogData {
     <<schema>>
     +output_types list~OutputTypeOption~
-    +can_create_task bool
   }
   class TaskDeleteForbiddenError {
     <<error 403>>
   }
-  class TaskNotDeletableError {
+  class TaskNotDraftError {
     <<error 409>>
   }
   class AccessGrant {
@@ -2085,7 +2090,7 @@ classDiagram
   TaskListService ..> PaginatedResponse
   TaskArchiveService --> TaskRepository
   TaskArchiveService ..> TaskDeleteForbiddenError
-  TaskArchiveService ..> TaskNotDeletableError
+  TaskArchiveService ..> TaskNotDraftError
   TaskRepository --> Task
   TaskRepository --> TaskConfigVersion
   TaskRepository --> TaskMembership
@@ -3182,7 +3187,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-09 | 新增 `task` 模組一節（規劃，待實作後依程式校正）：03-01 的 `listTasks`、`getTaskListOptions`、`deleteTask` 三個端點，tag 為 `task`，`OPENAPI_TAGS` 在 `dashboard` 與 `admin` 之間；列表的搜尋依請求語言把關鍵字展開成狀態與輸出類型的集合，輸出類型名單來自模組內的資料檔；刪除是條件式 `UPDATE`，判斷順序為 404、403、409；沒有新增 `ignore_imports`（[§task](#task)、[§預定模組與資料表歸屬](#預定模組與資料表歸屬)） | §預定模組與資料表歸屬 `task` 列的「未實作」 | [#730](https://github.com/label-suite/label-suite/issues/730)；[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)、[ADR-003 的 D14](../../development/adr/003-backend-architecture.mdx#d14-後端業務模組的切分) |
+| 2026-12-09 | 新增 `task` 模組一節（規劃，待實作後依程式校正）：03-01 的 `listTasks`、`getTaskListAccess`、`getTaskOutputTypeCatalog`、`deleteTask` 四個端點，tag 為 `task`，`OPENAPI_TAGS` 在 `dashboard` 與 `admin` 之間；列表的搜尋依請求語言把關鍵字展開成狀態與輸出類型的集合，輸出類型名單來自模組內的資料檔；刪除是條件式 `UPDATE`，判斷順序為 404、403、409；沒有新增 `ignore_imports`（[§task](#task)、[§預定模組與資料表歸屬](#預定模組與資料表歸屬)） | §預定模組與資料表歸屬 `task` 列的「未實作」 | [#730](https://github.com/label-suite/label-suite/issues/730)；[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)、[ADR-003 的 D14](../../development/adr/003-backend-architecture.mdx#d14-後端業務模組的切分) |
 | 2026-12-09 | `account` 與 `authz.py` 已落地並依實作校正：`ProfileService.get` 另收 router 算好的 `can_edit`，`profile_data` 組十個欄位；`ProfileRouter.get_current_profile` 以 `Depends(get_authorizer)` 與 `allows_system_role` 算 `canEdit`；九個寫入在路由的 `dependencies` 多掛 `REQUIRE_VIEW`；`EmailChangeVerificationService` 建構時必收 `Authorizer`，在帳號檢查之後、改 Email 之前問帳號角色的編輯格（[§account](#account)、[§`core/` 各模組](#core-各模組)） | 同日規劃列中 `account` 與 `authz.py` 的「待實作後依程式校正」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
 | 2026-12-09 | `dashboard` 模組已落地並依實作校正：`router.py`、`service.py`、`schemas.py`、`repository.py`（只有模組說明）；`get_dashboard_entry_access` 掛 `require_permission(dashboard.view)`，回應 `Cache-Control: private, no-store`；`main.py` 以 `tags=["dashboard"]` 掛進 `/api/v1`，`OPENAPI_TAGS` 的順序是 `account`、`dashboard`、`admin`、`health`；`/api/v1` 共三十九個操作（[§dashboard](#dashboard)、[§模組一覽](#模組一覽)） | 同日規劃列中 `dashboard` 的「待實作後依程式校正」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
 | 2026-12-09 | 權限設定收窄個人設定與儀表板（規劃，待實作後依程式校正）：新增 `dashboard` 模組與 `getDashboardEntryAccess`；`authz.py` 加 `Authorizer.allows_system_role` 與 `get_authorizer`；`account` 的個人資料回應加 `canEdit`、存通知偏好改看檢視格、換 Email 驗證連結看權杖所屬帳號的編輯格（[§dashboard](#dashboard)、[§account](#account)、[§`core/` 各模組](#core-各模組)） | §預定模組與資料表歸屬 `dashboard` 列的「未實作」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
