@@ -235,6 +235,7 @@ H2 兩邊都由腳本自己在無法判斷時 exit `2`、原因寫 stderr，這�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-09 | `issue-dispatch` 的產品程式碼一波上限由一張改為兩張（條件見 [AGENTS.md §Project Board and Dispatch](../../../AGENTS.md#project-board-and-dispatch) 的 Dispatch） | 2026-11-20 那列的「程式類一波只排一張」 | [#1001](https://github.com/label-suite/label-suite/issues/1001) |
 | 2026-11-29 | 會改畫面的 issue，主 session 先比對規格與 `design/prototype/`：完全一致就留對照紀錄後移 Ready，有落差才只把落差畫成 artifact、維護者說可以後移 Ready（[AGENTS.md §Project Board and Dispatch](../../../AGENTS.md#project-board-and-dispatch) 的 Ready gate） | 2026-11-10 那列的「每張改畫面的 issue 都要維護者看過 artifact」 | [#843](https://github.com/label-suite/label-suite/issues/843) |
 | 2026-11-26 | D3、D4、D5 的背景不補 hook 的接線現況，只連到 [agent-hook-contract.mdx 的 §能力缺口與承接](../rules/agent-hook-contract.mdx#能力缺口與承接) | 原 §待決 第 1 列「要不要補上接線現況」 | [#689](https://github.com/label-suite/label-suite/issues/689) |
 | 2026-11-26 | D5 採用選項 B：Claude 的 H2 handler 另加 `onFailure: "block"`，腳本自己 exit `2` 仍是兩邊共通的基線（[D5](#d5-h2-失敗時由腳本-exit-2-擋下claude-另加-onfailure)） | D5 原決定「H2 兩邊都只由腳本自己 exit `2`」與選項 B 的「延後」；重新討論條件「在本機實測確實擋下缺檔的 hook 之後」已成立（Claude Code 2.1.323 實測，缺檔與 exit 1 都擋下） | 維護者決定（記錄於 [#111](https://github.com/label-suite/label-suite/issues/111)） |
