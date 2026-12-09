@@ -175,6 +175,11 @@ describe("the drawer's records", () => {
   });
 
   it("[06-02-S74] still shows the time, the actor and the cells of a record older than 13 months", async () => {
+    const reported = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      ...reported,
+      timeZone: "Asia/Taipei",
+    });
     const user = userEvent.setup();
     server.use(
       matrixChangesHandler([
