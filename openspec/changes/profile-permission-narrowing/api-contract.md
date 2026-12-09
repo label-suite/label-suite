@@ -32,7 +32,7 @@
 | `error-codes.mdx`            | `PERMISSION_DENIED`、`ACCOUNT_LINK_UNUSABLE` 兩列                                        | 改               | 通知設定改看檢視格；九個寫入兩格都要開；換 Email 連結加上「權杖所屬帳號的編輯格被關掉」這個原因；決策紀錄加一列                                                                                                                                                                                                                                                                               |
 | `endpoint-authorization.mdx` | §端點                                                                                    | 改十二列、加一列 | 個人設定的九個寫入（見下方「兩格都要開」）授權格改成檢視與編輯兩格都要開；`getCurrentProfile` 加 `canEdit` 的遮蔽說明；`updateNotificationPreferences` 的格改 `account.profile.view`（對到 PRD 01 帳號 `R`、07 共用介面 `R/E`）；`createEmailChangeVerification` 加點連結時看權杖所屬帳號的編輯格；新增 `getDashboardEntryAccess`（`dashboard.view`，對到 PRD 02 儀表板 `R`）；端點數改三十九 |
 | `endpoint-authorization.mdx` | §決策紀錄                                                                                | 加一列           | 2026-12-09，規劃，待實作後依程式校正                                                                                                                                                                                                                                                                                                                                                          |
-| `backend-modules.mdx`        | §模組一覽、§預定模組與資料表歸屬、§dashboard（新）、§account、§`core/` 各模組、§決策紀錄 | 改與新增         | `dashboard` 模組一節與 Class 圖；`Authorizer.allows_system_role`、`get_authorizer`；account 的 `canEdit`、通知偏好改看檢視格、換 Email 連結看編輯格                                                                                                                                                                                                                                           |
+| `backend-modules.mdx`        | §模組一覽、§預定模組與資料表歸屬、§dashboard（新）、§account、§`core/` 各模組、§決策紀錄 | 改與新增         | `dashboard` 模組一節與 Class 圖；`Authorizer.allows_system_role`、`get_authorizer`；account 的 `canEdit`、通知偏好改看檢視格、換 Email 連結看編輯格；§account 的九個寫入多掛檢視格（`account.profile.view` 與 `account.profile.edit` 兩格都要開）；§dashboard 加 `repository.py` 與主要 Sequence                                                                                              |
 
 以上每一列都沒有超出 PRD §權限矩陣；改動的是「同一格的檢查用在哪個端點」，沒有放寬任何角色。
 
@@ -48,9 +48,9 @@
 
 ### 錯誤（新增）
 
-| HTTP | 觸發條件                                                                                                                              |
-| :--- | :------------------------------------------------------------------------------------------------------------------------------------ |
-| 403  | `PERMISSION_DENIED`：「檢視個人設定頁」關掉，或「編輯個人資料與密碼」關掉，不說是哪一格；Service 沒被呼叫，什麼都沒改。其餘錯誤碼不變 |
+| HTTP | 觸發條件                                                                                                                                                                                                                                                   |
+| :--- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 403  | `PERMISSION_DENIED`：「檢視個人設定頁」關掉，或「編輯個人資料與密碼」關掉，不說是哪一格；Service 沒被呼叫，什麼都沒改。其餘錯誤碼不變。對 `createEmailChange`、`createEmailChangeResend`，授權（含檢視格）先於 `409 ACCOUNT_EMAIL_CHANGE_UNAVAILABLE` 判定 |
 
 ## getCurrentProfile
 

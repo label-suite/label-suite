@@ -1907,6 +1907,38 @@ classDiagram
   DashboardService ..> DashboardEntryAccessData
 ```
 
+主要情境：進入儀表板時讀兩格。
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Auth as get_current_principal
+  participant Perm as require_permission(dashboard.view)
+  participant Router as DashboardRouter
+  participant Service as DashboardService
+  participant Authz as Authorizer
+  participant DB
+
+  Client->>Auth: GET /api/v1/dashboard-entry-access（cookie）
+  alt 沒有有效登入狀態
+    Auth-->>Client: 401
+  else 登入有效
+    Auth->>Perm: Principal
+    Perm->>Authz: authorize(principal, dashboard.view, db)
+    alt 格缺漏或矩陣版本列缺漏
+      Perm-->>Client: 403 PERMISSION_DENIED
+    else 固定開啟
+      Perm-->>Router: AccessGrant
+      Router->>Service: entry_access(grant.principal.role)
+      Service->>Authz: allows_system_role(task.create, role, db)
+      Service->>Authz: allows_system_role(task.list.view, role, db)
+      Authz->>DB: 讀矩陣（只讀）
+      Service-->>Router: DashboardEntryAccessData
+      Router-->>Client: 200 envelope，Cache-Control private no-store
+    end
+  end
+```
+
 ## 後端基礎建設
 
 `app/core/` 放換一個業務也照樣需要的東西，業務邏輯一律在 `app/modules/<module>/`；理由見 [ADR-003 的 D3](../../development/adr/003-backend-architecture.mdx#d3-後端採模組內分層)。
