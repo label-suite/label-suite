@@ -39,13 +39,13 @@
 
 - 常駐文件：`docs/diagrams/architecture/frontend-routes.mdx`
 
-本單的 ui-design 這一步依指示只提交 `ui-design.md`，常駐文件的修改列在下面，由 apply 階段隨實作落地（照該文件的寫法約束：正文只寫現況，依據寫進決策紀錄）。沒有新增路由，所以「路由」表只改既有兩列的敘述。
+已在同一個 commit 改好（照該文件的寫法約束：正文只寫現況，依據寫進決策紀錄）。沒有新增路由，所以「路由」表只改既有兩列的敘述；下表是異動摘要，不重抄常駐文件。
 
 | 節                                                  | 異動   | 摘要                                                                                                                                                                                                                                                                                                   |
 | :-------------------------------------------------- | :----- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | §路由 `/account/profile` 列                         | 改     | 讀取遇 `403 PERMISSION_DENIED` 且重讀也被擋為「無權限」：這次到達才新開的頁籤關閉並導向儀表板，已開著的頁籤內容區換成無權限畫面；`canEdit` 為假時頁首下方多資訊樣式說明，個人資料、換 Email、連結 Google 三區只顯示目前的值，密碼設定只留標題；規格欄加 01-04 §權限設定收窄這一頁時；Logic Flow 欄不變 |
 | §路由 `/dashboard/dashboard` 列                     | 改     | 沒有任務角色的平台成員多一個讀取兩格的請求；兩格都開著三張卡，任一關掉只剩卡 B、C 且副標改兩個；規格欄加 02-01 §還沒有任務角色的人看到什麼第 9 條                                                                                                                                                      |
-| §頁面與功能元件 `ProfilePage`、`DashboardPage` 兩列 | 改     | `ProfilePage` 加 `denied`、`locked` 與 `BlockedScreen`、寫入端的失去權限處理；`DashboardPage` 加兩格讀取與兩張卡的版本；資料來源欄加 `getDashboardEntryAccess`（待與 api-contract 對齊）與 `getCurrentProfile` 的 `canEdit`                                                                            |
+| §頁面與功能元件 `ProfilePage`、`DashboardPage` 兩列 | 改     | `ProfilePage` 加 `denied`、`locked` 與 `BlockedScreen`、寫入端的失去權限處理；`DashboardPage` 加兩格讀取與兩張卡的版本；資料來源欄加 `getDashboardEntryAccess`與 `getCurrentProfile` 的 `canEdit`                                                                                                      |
 | §頁面與功能元件 `AppShellLayout`／工作頁籤相關列    | 改     | `features/app-shell/workspace-tabs/` 加執行期的 `freshIds`；被擋下說明多一種 `profileView`                                                                                                                                                                                                             |
 | §決策紀錄                                           | 加一列 | 依據：規格 01-04 §權限設定收窄這一頁時、02-01 第 9 條；理由一句；連到 ADR 的部分由 design.md 補                                                                                                                                                                                                        |
 
@@ -73,8 +73,9 @@ ProfilePage（pages/account-profile/profile-page.tsx，沿用，改）
    └─ GoogleLinkSection（連結 Google 帳號） card.md：沿用；locked 時只畫目前的值（已連結或尚未連結、有記下才顯示的 Google Email）
 
 features/account-profile/use-profile-data.ts（沿用，改）：狀態加 denied、canEdit
-features/account-profile/use-profile-access-loss.ts（新建，放 frontend/src/features/account-profile/）：寫入端被擋下後的處理
-                                      （設計系統無：它不是畫面元件）
+個人設定頁的失去權限處理：沿用共用 hook `useAccessLoss`（system-design 把它由 features/admin/use-access-loss.ts 搬到
+                                      frontend/src/lib/use-access-loss.ts，admin 留薄包裝）；個人設定帶自己的 clears 與 recheck；
+                                      設計系統無：它不是畫面元件，個人設定不新建檔案；表單草稿的丟棄留在各表單
 
 DashboardPage（pages/dashboard/dashboard-page.tsx，沿用，改）
 ├─ DashboardHeader           沿用 frontend/src/features/dashboard/dashboard-header.tsx
@@ -83,7 +84,7 @@ DashboardPage（pages/dashboard/dashboard-page.tsx，沿用，改）
 ├─ [loading] DashboardSkeleton  skeleton.md：沿用 frontend/src/features/dashboard/dashboard-skeleton.tsx
 ├─ [error] DashboardLoadError   alert-banner.md、button.md：沿用 frontend/src/features/dashboard/dashboard-load-error.tsx
 └─ ActionEntrySection        沿用 frontend/src/features/dashboard/action-entry/action-entry-section.tsx，吃 showLeaderCard
-   └─ ActionEntryCard ×2 或 ×3   card.md、button.md：沿用 .../action-entry-card.tsx，內容與按鈕不變
+   └─ ActionEntryCard ×2 或 ×3   card.md、button.md：沿用 frontend/src/features/dashboard/action-entry/action-entry-card.tsx，內容與按鈕不變
 features/dashboard/ 新增讀取兩格的 hook（新建，放 frontend/src/features/dashboard/，設計系統無）
 ```
 
@@ -95,24 +96,24 @@ features/dashboard/ 新增讀取兩格的 hook（新建，放 frontend/src/featu
 
 ## 資料來源
 
-operationId 取自既有的 `frontend/src/api` 生成 hooks 與 system-design；`api-contract.md` 尚未產出的項目標「待對齊」。
+operationId 取自既有的 `frontend/src/api` 生成 hooks 與 system-design；名稱已與 `api-contract.md` 對齊。
 
 | 區塊                             | operationId                                                                                                                                                                                           | 查詢參數與 URL 狀態                             | 快取鍵／失效時機                                                                                                                                                                                                 |
 | :------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 個人設定頁的個人資料、鎖住旗標   | `getCurrentProfile`（回應加 `canEdit`，待與 api-contract 對齊欄位名）                                                                                                                                 | 沒有 query string；`X-Expected-Account-Id` 沿用 | `getGetCurrentProfileQueryKey()` 加登入者 ID。被 `isAccessLoss` 判為失去權限時 `removeQueries`（個人資料與通知設定）再 `invalidateQueries` 重讀；切回頁籤、頁籤新開時重讀                                        |
+| 個人設定頁的個人資料、鎖住旗標   | `getCurrentProfile`（回應加 `canEdit`：boolean、非 null；`updateCurrentProfile`、`updateCurrentProfileAvatar` 的回應也帶，值固定為 `true`）                                                           | 沒有 query string；`X-Expected-Account-Id` 沿用 | `getGetCurrentProfileQueryKey()` 加登入者 ID。被 `isAccessLoss` 判為失去權限時 `removeQueries`（個人資料與通知設定）再 `invalidateQueries` 重讀；切回頁籤、頁籤新開時重讀                                        |
 | 個人設定頁的通知設定             | `getNotificationPreferences`、`updateNotificationPreferences`                                                                                                                                         | 無                                              | 讀取回 `403`：與個人資料同樣判為 `denied`；儲存成功回填快取；儲存被 `403` 擋下：重讀 `getCurrentProfile` 判斷是檢視還是編輯被關                                                                                  |
 | 個人設定頁的 Google 區塊顯示與否 | `getAuthOptions`                                                                                                                                                                                      | 無                                              | 沿用，與登入頁共用                                                                                                                                                                                               |
 | 被鎖區段的寫入                   | `updateCurrentProfile`、`updateCurrentProfileAvatar`、`updateCurrentPassword`、`createEmailChange`、`createEmailChangeResend`、`createGoogleLinkAuthorization`、`createGoogleLinkChangeAuthorization` | 無                                              | 被 `403` 擋下：丟掉表單草稿，`removeQueries` 再 `invalidateQueries(getCurrentProfile)`，並重查 `getCurrentSession` 一次（帳號被換掉時也是 `403`）；重讀 `200` 且 `canEdit=false` 換鎖住，重讀 `403` 換無權限畫面 |
 | 登入狀態                         | `getCurrentSession`                                                                                                                                                                                   | 無                                              | 只有 `401` 與 `403` 才重查；其餘失敗不動它                                                                                                                                                                       |
 | 失效連結面板                     | `createEmailChangeVerification`                                                                                                                                                                       | 網址的 token                                    | 沿用；後端以 `400 ACCOUNT_LINK_UNUSABLE` 回，前端不分原因                                                                                                                                                        |
-| 儀表板行動入口兩格（新）         | `getDashboardEntryAccess`（待對齊：operationId、路徑與欄位名以 `api-contract.md` 為準；預期回 `canCreateTask`、`canViewTaskList` 兩個布林）                                                           | 無                                              | 只在系統角色 `user`、任務角色來源 `ready` 且持有任務角色為空時啟用；不啟用時不送。查詢鍵含登入者 ID，登出與換帳號時移除；視窗重新取得焦點不自動重查（由「進入儀表板」的掛載決定）。不回寫任何其他快取            |
+| 儀表板行動入口兩格（新）         | `getDashboardEntryAccess`（`GET /api/v1/dashboard-entry-access`，回 `canCreateTask`、`canViewTaskList` 兩個布林；兩個都為 `true` 才顯示卡 A）                                                         | 無                                              | 只在系統角色 `user`、任務角色來源 `ready` 且持有任務角色為空時啟用；不啟用時不送。查詢鍵含登入者 ID，登出與換帳號時移除；視窗重新取得焦點不自動重查（由「進入儀表板」的掛載決定）。不回寫任何其他快取            |
 | 被擋下說明                       | 無（router state）                                                                                                                                                                                    | 不進網址                                        | `blockedNotice: "profileView"` 讀到後顯示一次，重新整理不再出現                                                                                                                                                  |
 
 狀態管理分工：
 
 - **伺服器狀態（TanStack Query）**：個人資料與 `canEdit`、通知設定、登入狀態、儀表板兩格。`canEdit` 與兩格只是顯示用旗標，授權仍由後端判定，前端不以它取代授權。
 - **URL 狀態**：個人設定頁與儀表板都沒有可分享的篩選或分頁，不加 query string。被擋下說明走一次性 router state，不進網址。
-- **純 UI 狀態**：表單草稿、換 Email 目前畫面（輸入或已寄送）、Google 展開狀態，都放元件內；失去權限時由 `use-profile-access-loss.ts` 一次丟掉，所以不放在會留住它的全域位置。
+- **純 UI 狀態**：表單草稿、換 Email 目前畫面（輸入或已寄送）、Google 展開狀態，都放元件內；失去權限時由共用的 `useAccessLoss`（個人設定帶自己的 `clears` 與 `recheck`）清掉快取，表單草稿的丟棄留在各表單，所以不放在會留住它的全域位置。
 - **全域 store**：不需要。工作頁籤的執行期 `freshIds` 屬於既有的 `features/app-shell/workspace-tabs/` 狀態，不新增 store。
 - **mutation 成功後 invalidate**：本單沒有新增 mutation；既有 mutation 的失效時機不變（見 `frontend-routes.mdx` §頁面與功能元件 `ProfilePage` 的資料來源欄）。
 
@@ -124,7 +125,7 @@ operationId 取自既有的 `frontend/src/api` 生成 hooks 與 system-design；
 | :---------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | loading                             | 個人資料、通知偏好、部署設定三個讀取都回來之前，沿用既有五張卡的骨架（容器標忙碌中，不含帳號資料）。**不得**在讀到 `canEdit` 之前先畫出可編輯的表單再縮成鎖住（會閃一下按鈕）。骨架不顯示任何受權限影響的內容 |
 | error（非權限的失敗）               | 沿用既有：個人資料讀不到時頁首下方「平台暫時沒有回應」橫幅與「重試」；通知偏好讀不到只有通知設定區塊顯示那一句與「重試」。**403 不再落到這一格**：`isAccessLoss` 為真一律走下面的「無權限」                   |
-| empty                               | 不適用：個人設定頁一定有資料。聯絡方式為空是欄位沒填，鎖住時怎麼顯示見 §待決問題 U1                                                                                                                           |
+| empty                               | 不適用：個人設定頁一定有資料。聯絡方式為空是欄位沒填，鎖住時唯讀值顯示「—」（見 §畫面狀態 欄位被遮蔽之外的說明）                                                                                              |
 | 無權限（檢視被關掉，403）           | 見下一節「無權限畫面」；頁首與五個區塊都不畫，不顯示任何個人資料，也不顯示骨架或錯誤橫幅（避免把「無權限」說成「暫時沒有回應」）；已快取的個人資料與通知設定一併丟掉                                          |
 | 鎖住（編輯被關掉，`canEdit=false`） | 見下一節「鎖住的樣子」                                                                                                                                                                                        |
 | 欄位被遮蔽                          | Email 仍是後端遮蔽過的值，標籤「電子郵件（已遮蔽）」，鎖住時也不顯示完整 Email、不放「變更」；遮蔽欄位不得顯示成空白或「無資料」。待驗證的新 Email 在鎖住時整段不顯示（`S200`）                               |
@@ -152,11 +153,11 @@ operationId 取自既有的 `frontend/src/api` 生成 hooks 與 system-design；
 
 1. 頁首（主標題「個人設定」與副標題，不變）。
 2. 說明：資訊樣式（藍）的橫幅，位置在頁首下方、五個區塊之上。
-3. 個人資料：區段標題 ＋ 純文字的目前值（姓名、聯絡方式、電子郵件（已遮蔽）、頭像圖）。不放輸入框（也不放停用的輸入框）、「儲存」、「變更」與頭像選檔；**不顯示區段說明**；Email 那一列下方的待驗證提示、「重新寄送驗證信」、沒有寄信服務的那一行說明都不顯示（`S200`、`S203`）。
+3. 個人資料：區段標題 ＋ 純文字的目前值（姓名、聯絡方式、電子郵件（已遮蔽）、頭像圖）；聯絡方式沒填時顯示「—」（依規格 06-01 Q17、03-03 的既有慣例）。不放輸入框（也不放停用的輸入框）、「儲存」、「變更」與頭像選檔；**不顯示區段說明**；Email 那一列下方的待驗證提示、「重新寄送驗證信」、沒有寄信服務的那一行說明都不顯示（`S200`、`S203`）。
 4. 偏好設定：照常可改（`S184`）。
 5. 密碼設定：**只留區段標題**，區段留在原位；沒有三個密碼欄、沒有按鈕、沒有「設定密碼後即可同時使用 Email / Password 登入」（`S202`、`S203`）。
 6. 通知設定：照常可改、可儲存（`S185`）。
-7. 連結 Google 帳號（部署有設定 Google 登入時）：區段標題 ＋ 純文字的目前值（已連結與有記下才顯示的 Google Email，或「尚未連結」）。沒有「連結 Google 帳號」「更換 Google 帳號」，沒有「設定密碼後才能更換 Google 帳號」，不顯示區段說明（`S203`）。
+7. 連結 Google 帳號（部署有設定 Google 登入時）：區段標題 ＋ 純文字的目前值（已連結與有記下才顯示的 Google Email，或「尚未連結」）。沒有「連結 Google 帳號」「更換 Google 帳號」，沒有「設定密碼後才能更換 Google 帳號」；「目前不提供解除連結。」與尚未連結時的後果說明也都不顯示，只留標題與目前的值（依維護者核可的「被鎖的區段只留標題與目前的值」）（`S203`）。
 
 從「可編輯」變成鎖住（`S197`、`S198`）：
 
@@ -258,11 +259,6 @@ a11y 與鍵盤：
 
 ## 待決問題
 
-| #   | 事項                                                                                                                                                                                     | 影響                             | 建議                                                                                                                                                    |
-| :-- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| U1  | 規格與 artifact 沒寫：聯絡方式沒填（空值）時，鎖住的唯讀值列顯示什麼。不可顯示成空白或「無資料」以免誤以為資料被藏起來                                                                   | `S182` 個人資料區                | 沿用該頁可編輯時的空值寫法（placeholder 的語意）：顯示一個「尚未填寫」的淡色文字；文案需維護者在 `spec-writing` 補一句；在補齊前實作顯示「—」並記為待補 |
-| U2  | 連結 Google 帳號區在鎖住時，既有的「目前不提供解除連結。」（已連結時）與尚未連結時的「後果說明」算不算「區段說明」（第 7 條：被鎖的區段不顯示區段說明）。規格第 8 條只列了三句提示不顯示 | `S182`、`S203`                   | 建議兩句都不顯示（只留標題與目前的值，與維護者確認的「被鎖的區段不顯示區段說明」一致）；若要保留「目前不提供解除連結。」需維護者說明                    |
-| U3  | 儀表板兩格的 `getDashboardEntryAccess` 的 operationId、欄位名與 `canEdit` 的欄位名，`api-contract.md` 尚未產出                                                                           | 資料來源                         | 待 `api-contract.md` 對齊後回填，本檔不先改                                                                                                             |
-| U4  | 規格 02-01 對系統管理員與專案負責人版面的「查看全部」與 IAA 卡，在「檢視任務列表」關掉時沒寫要隱藏、停用或照常顯示（system-design T3）                                                   | 不影響本單：那兩個版面目前沒實作 | 維持現狀，不新增隱藏規則；由實作那些版面的單處理                                                                                                        |
-| U5  | 英文的三張卡副標（既有語言檔字串）本檔沒逐字抄；實作時以語言檔現況為準，不更動                                                                                                           | `02-01-S94` 只指定兩張卡的副標   | 無需決定，列此備查                                                                                                                                      |
-| U6  | `frontend-routes.mdx` 依本單指示不在這一步修改，由 apply 階段隨實作先改再改程式                                                                                                          | 常駐文件                         | 已列在 §常駐文件異動                                                                                                                                    |
+| #   | 事項                                                                                                                                   | 影響                  | 建議                           |
+| :-- | :------------------------------------------------------------------------------------------------------------------------------------- | :-------------------- | :----------------------------- |
+| U4  | 規格 02-01 對系統管理員與專案負責人版面的「查看全部」與 IAA 卡，在「檢視任務列表」關掉時沒寫要隱藏、停用或照常顯示（system-design T3） | 已移到 #766，不屬本單 | 等那些版面實作時再請維護者決定 |
