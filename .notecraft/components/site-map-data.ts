@@ -81,6 +81,7 @@ export const SITE_MAP_PAGES: SiteMapPage[] = [
     standalone: true,
     features: [
       { title: "頁面的內容", anchor: "頁面的內容" },
+      { title: "權限設定收窄這一頁時", anchor: "權限設定收窄這一頁時" },
       { title: "個人資料", anchor: "個人資料" },
       { title: "換 Email", anchor: "換-email" },
       { title: "偏好設定", anchor: "偏好設定" },

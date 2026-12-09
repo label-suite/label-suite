@@ -4,12 +4,12 @@ description: '讓學術 NLP 研究團隊用設定建立標記任務，在同一�
 category: '產品'
 tags: [PRD, 定稿]
 createdAt: '2026-11-04'
-updatedAt: '2026-12-06'
+updatedAt: '2026-12-09'
 ---
 
 # Label Suite PRD
 
-:badge[定稿]{variant="success"} :badge[變更 #942]{variant="warning" href="https://github.com/label-suite/label-suite/issues/942"}
+:badge[定稿]{variant="success"} :badge[變更 #989]{variant="warning" href="https://github.com/label-suite/label-suite/issues/989"}
 
 Label Suite 是給學術 NLP 研究團隊用的資料標記與品質評估平台：研究人員用設定組出標記任務，再由團隊在同一個平台完成試標、正式標記、審核與資料品質分析。
 
@@ -22,7 +22,7 @@ Label Suite 是給學術 NLP 研究團隊用的資料標記與品質評估平台
 | 專案 | Label Suite（`label-suite`） |
 | 文件狀態 | 定稿 |
 | 負責人 | 論文作者（專案維護者） |
-| 最後更新 | 2026-12-06 |
+| 最後更新 | 2026-12-09 |
 
 ### 章節完成度
 
@@ -91,7 +91,7 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 | 02 儀表板 | R (o) | R |
 | 03 任務列表 | R (o) | R |
 | 03 新增任務 | C | C |
-| 06 使用者管理 | — | <mark>R/C/E/D</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> |
+| 06 使用者管理 | — | R/C/E/D |
 | 06 角色設定 | — | R/E |
 | 07 共用介面 | R/E (o) | R/E (o) |
 
@@ -109,7 +109,7 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 
 - 這兩張表是預設值，也是上限：系統管理員在角色設定（[規格 06-02](./06-admin/02-role-settings.mdx)）只能在表內收窄權限，不能放寬；「06 系統管理」兩列固定，系統管理員可用、平台成員不可用
 - 平台成員在任務列表與儀表板只看得到自己參與的任務；系統管理員看得到所有任務的列表，但沒有任務角色時，進不了該任務的詳情、標記與分析
-- <mark>:ref[帳號刪除]{id="term.account-deletion"}只由系統管理員代為執行（使用者向管理員提出請求），而且只能刪除已經停用的帳號。刪除不可復原：帳號不能再登入，姓名與 Email 被清掉，稽核紀錄裡這個帳號的個資也當下清除；這個人留下的標記、審核與稽核紀錄照舊保留、仍然串得起來，只是不再顯示身分。原本的 Email 釋出，可以再拿來註冊或建立新帳號，新帳號與被刪除的帳號互不相連（見 [規格 06-01](./06-admin/01-user-management.mdx)）</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup>。那說的是**帳號**；任務的刪除是上表的「03 刪除草稿任務」，兩者不衝突
+- :ref[帳號刪除]{id="term.account-deletion"}只由系統管理員代為執行（使用者向管理員提出請求），而且只能刪除已經停用的帳號。刪除不可復原：帳號不能再登入，姓名與 Email 被清掉，稽核紀錄裡這個帳號的個資也當下清除；這個人留下的標記、審核與稽核紀錄照舊保留、仍然串得起來，只是不再顯示身分。原本的 Email 釋出，可以再拿來註冊或建立新帳號，新帳號與被刪除的帳號互不相連（見 [規格 06-01](./06-admin/01-user-management.mdx)）。那說的是**帳號**；任務的刪除是上表的「03 刪除草稿任務」，兩者不衝突
 - 標記員只看得到被指派給自己的資料；標記員能接觸到的任何地方，都看不到標準答案與測試集資訊
 - 專案負責人在標記工作區只處理審核員無法收斂的例外，不產出標記；他的 `E` 只用在[最終例外池](./04-annotation/02-annotation-workspace.mdx#最終例外池是最後一道出口)的逐筆收尾
 - 「07 共用介面」的 `E (o)` **只作用在使用者自己的偏好與狀態**：語言、外觀、側欄收合狀態、通知已讀狀態、工作頁籤。**上限不含任何業務資料**——共用介面本身不持有業務資料，也不得用這一格去編輯別處的資料
@@ -363,8 +363,8 @@ import PrdTaskState from '@notes/components/prd-task-state'
 | 來源模組 | 事件或資料 | 受影響模組 | 影響 |
 | :--- | :--- | :--- | :--- |
 | 06 系統管理 | 停用帳號、變更系統角色 | 01、02、03、04、05 | 停用後該帳號登入狀態失效；角色變更從下一次操作起生效 |
-| <mark>06 系統管理</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>刪除帳號</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>01、02、03、04、05、06</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>該帳號不能再登入；各模組顯示這個人的地方不再顯示他的身分，他留下的紀錄照舊保留</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> |
-| 06 系統管理 | 修改角色權限 | 03、04、05 | 各模組依新的權限顯示與擋下操作 |
+| 06 系統管理 | 刪除帳號 | 01、02、03、04、05、06 | 該帳號不能再登入；各模組顯示這個人的地方不再顯示他的身分，他留下的紀錄照舊保留 |
+| 06 系統管理 | 修改角色權限 | <mark>01、02、03、04、05</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 各模組依新的權限顯示與擋下操作 |
 | 03 任務管理 | 任務設定、成員指派 | 04 標記作業、05 資料集 | 決定標記員看到什麼資料與作答方式、分析依哪些標籤統計 |
 | 03 任務管理 | 任務狀態改變 | 02 儀表板、04 標記作業 | 儀表板與標記清單顯示新的狀態與可做的事 |
 
