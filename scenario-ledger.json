@@ -945,21 +945,9 @@
       "note": "Both layers fully verify the Then; integration owns it because the session row's revoked and logout times are asserted directly against the database there."
     },
     {
-      "id": "06-01-S02",
-      "status": "moved",
-      "issue": 729,
-      "note": "The tab links to /admin/role-settings in this change; entering the role settings page is spec 06-02, so the acceptance is handed to #729 (user-management clarification Q3)."
-    },
-    {
       "id": "07-01-S22",
       "owner": "e2e",
       "note": "Several layers carry this ID; e2e owns it because opening the submenu, following the entry to the real page and reading which item carries aria-current is a browser journey; app-shell.test.tsx checks the marking alone."
-    },
-    {
-      "id": "06-02-S74",
-      "status": "moved",
-      "issue": 729,
-      "note": "Role-permission audit events are written only once role settings (06-02) ship; moved out of the audit-pii-purge change (#934)."
     },
     {
       "id": "06-01-S77",
