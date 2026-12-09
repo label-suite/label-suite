@@ -11,6 +11,7 @@
   "entry": {
     "title": "Start Your First Workflow",
     "subtitle": "Use these three action entry points to reach your first success quickly.",
+    "subtitleTwoCards": "Use these two action entry points to reach your first success quickly.",
     "cards": {
       "leader": {
         "title": "Create Labeling Project",

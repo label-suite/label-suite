@@ -145,7 +145,7 @@ describe("從來沒存過時通知偏好全部開啟", () => {
 });
 
 describe("儲存通知偏好且跨裝置一致", () => {
-  it("[01-04-S51] 儲存通知設定: the whole set is sent, 通知設定已儲存, the switch stays off", async () => {
+  it("[01-04-S51] 儲存通知設定: the whole set is sent, 設定已儲存, the switch stays off", async () => {
     const user = userEvent.setup();
     answerPuts();
     const { client } = renderSection(ready());
@@ -154,7 +154,7 @@ describe("儲存通知偏好且跨裝置一致", () => {
     await user.click(screen.getByRole("button", { name: "儲存設定" }));
 
     await waitFor(() => {
-      expect(notices).toEqual([{ variant: "success", message: "通知設定已儲存" }]);
+      expect(notices).toEqual([{ variant: "success", message: "設定已儲存" }]);
     });
     expect(puts).toEqual([
       {
@@ -205,6 +205,28 @@ describe("儲存通知偏好且跨裝置一致", () => {
     expect(screen.getByRole("columnheader", { name: "電子郵件" })).toBeInTheDocument();
     expect(toggle("試標完成 — 電子郵件")).not.toBeChecked();
     expect(toggle("試標完成 — 站內通知")).toBeEnabled();
+  });
+});
+
+describe("編輯個人資料與密碼被關掉時通知設定照常可存", () => {
+  it("[01-04-S185] 編輯權限關掉時照常儲存通知設定: 設定已儲存, and the switch stays as saved when the section is opened again", async () => {
+    const user = userEvent.setup();
+    answerPuts();
+    const first = renderSection(ready());
+
+    await user.click(toggle("標記員完成標記作業 — 站內通知"));
+    await user.click(screen.getByRole("button", { name: "儲存設定" }));
+
+    await waitFor(() => {
+      expect(notices).toEqual([{ variant: "success", message: "設定已儲存" }]);
+    });
+    const saved = first.client.getQueryData<{ data: { events: NotificationPreferenceItem[] } }>(
+      getGetNotificationPreferencesQueryKey(),
+    );
+    first.unmount();
+    renderSection(ready(saved?.data.events ?? []), first.client);
+    expect(toggle("標記員完成標記作業 — 站內通知")).not.toBeChecked();
+    expect(toggle("標記員完成標記作業 — 電子郵件")).toBeChecked();
   });
 });
 

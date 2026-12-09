@@ -21,6 +21,7 @@ import { E2E_DIR } from "../shared/run-paths.ts";
 const LOGIN_PATH = "/account/login";
 const LANDING_PATH = "/dashboard/dashboard";
 const CURRENT = "/api/v1/current-session";
+const ENTRY_ACCESS = "/api/v1/dashboard-entry-access";
 
 /** Matches a path on the base URL with no query string. */
 function pathIs(pathname: string): RegExp {
@@ -169,6 +170,7 @@ test("the browser holds no token, sends cookies with every API call, and gets no
 
   const allowed = new Set([
     "GET /api/v1/current-session",
+    "GET /api/v1/dashboard-entry-access",
     "POST /api/v1/session-refreshes",
     "GET /api/v1/auth-options",
     "POST /api/v1/sessions",
@@ -755,7 +757,7 @@ test.describe("acceptance: role colours", () => {
 
 test.describe("acceptance: requests and answers", () => {
   for (const role of ["user", "super_admin"] as const) {
-    test(`儀表板不出現標準答案 / the only request is GET current-session (${role})`, async ({
+    test(`儀表板不出現標準答案 / the identity query, plus the two entry cells for a member (${role})`, async ({
       page,
     }) => {
       const account = await signInAs(page, role);
@@ -782,10 +784,11 @@ test.describe("acceptance: requests and answers", () => {
       // Let every request the page started be reported: one more round trip to its own origin.
       await page.evaluate(() => fetch("/theme-init.js", { cache: "no-store" }));
 
+      // A platform member with no task role also reads the two entry cells; an administrator does not.
       expect(
-        finished.map((request) => `${request.method()} ${new URL(request.url()).pathname}`),
-      ).toEqual([`GET ${CURRENT}`]);
-      const request = finished[0];
+        finished.map((each) => `${each.method()} ${new URL(each.url()).pathname}`).sort(),
+      ).toEqual(role === "user" ? [`GET ${CURRENT}`, `GET ${ENTRY_ACCESS}`] : [`GET ${CURRENT}`]);
+      const request = finished.find((each) => new URL(each.url()).pathname === CURRENT);
       if (!request) throw new Error("the session query finished");
       expect(new URL(request.url()).search).toBe("");
       expect((await request.allHeaders()).cookie ?? "").toContain("__Host-ls_at=");
@@ -805,6 +808,18 @@ test.describe("acceptance: requests and answers", () => {
       expect(body.data.user.role).toBe(role);
       expect(JSON.stringify(body)).not.toMatch(ANSWER_NAMES);
       expect(JSON.stringify(body)).not.toMatch(/task|dataset|item/i);
+      if (role === "user") {
+        const access = finished.find((each) => new URL(each.url()).pathname === ENTRY_ACCESS);
+        const accessBody = (await (await access?.response())?.json()) as {
+          data: Record<string, unknown>;
+        };
+        // Exactly the caller's own two cells, as booleans, and nothing about any task.
+        expect(Object.keys(accessBody.data).sort()).toEqual(["canCreateTask", "canViewTaskList"]);
+        expect(Object.values(accessBody.data).every((value) => typeof value === "boolean")).toBe(
+          true,
+        );
+        expect(JSON.stringify(accessBody)).not.toMatch(ANSWER_NAMES);
+      }
 
       const text = await page.locator("body").innerText();
       expect(text).not.toMatch(ANSWER_NAMES);
@@ -938,13 +953,16 @@ test("a saved avatar adds only its private download when the dashboard sidebar s
         /^blob:/,
       );
     await page.evaluate(() => fetch("/theme-init.js", { cache: "no-store" }));
-    expect(finished).toEqual(
+    // These requests finish in no fixed order; the avatar download is told apart by its path.
+    const downloads = finished.filter((each) => each.includes("current-profile-avatar"));
+    expect(finished.filter((each) => !downloads.includes(each)).sort()).toEqual([
+      "GET " + CURRENT,
+      "GET " + ENTRY_ACCESS,
+    ]);
+    expect(downloads).toEqual(
       visible
-        ? [
-            "GET " + CURRENT,
-            expect.stringMatching(/^GET \/api\/v1\/current-profile-avatar\?v=[0-9a-f]{64}$/),
-          ]
-        : ["GET " + CURRENT],
+        ? [expect.stringMatching(/^GET \/api\/v1\/current-profile-avatar\?v=[0-9a-f]{64}$/)]
+        : [],
     );
     expect(await page.locator("body").innerText()).not.toMatch(ANSWER_NAMES);
   }

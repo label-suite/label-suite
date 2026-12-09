@@ -154,7 +154,7 @@ describe("密碼區塊依有無本地密碼顯示欄位", () => {
     expect(field("新密碼")).toBeInTheDocument();
     expect(field("確認新密碼")).toBeInTheDocument();
     expect(within(region).getByRole("button", { name: "修改密碼" })).toBeInTheDocument();
-    expect(region).not.toHaveTextContent("設定密碼後即可同時使用電子郵件與密碼登入");
+    expect(region).not.toHaveTextContent("設定密碼後即可同時使用 Email / Password 登入");
     expect(region).toHaveTextContent("至少 8 個字元，含大寫英文、小寫英文與數字");
   });
 
@@ -165,7 +165,7 @@ describe("密碼區塊依有無本地密碼顯示欄位", () => {
     expect(screen.queryByLabelText("現有密碼", { selector: "input" })).not.toBeInTheDocument();
     expect(field("新密碼")).toBeInTheDocument();
     expect(field("確認新密碼")).toBeInTheDocument();
-    expect(region).toHaveTextContent("設定密碼後即可同時使用電子郵件與密碼登入");
+    expect(region).toHaveTextContent("設定密碼後即可同時使用 Email / Password 登入");
     expect(within(region).getByRole("button", { name: "設定密碼" })).toBeInTheDocument();
   });
 });
@@ -565,5 +565,27 @@ describe("密碼區塊的追蹤碼 (error-trace-id)", () => {
 
     expect(await screen.findByText(UNAVAILABLE)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+});
+
+describe("locked (編輯個人資料與密碼被關掉)", () => {
+  it.each([true, false])(
+    "[01-04-S202] keeps only the title, with a local password: %s",
+    (hasPassword) => {
+      render(<PasswordSection hasPassword={hasPassword} notify={() => undefined} locked />);
+
+      const region = screen.getByRole("region", { name: "密碼設定" });
+      expect(within(region).getByRole("heading", { level: 2, name: "密碼設定" })).toBeVisible();
+      expect(region.querySelector("input, button, form")).toBeNull();
+      expect(within(region).queryByText("定期更新密碼以維護帳號安全")).not.toBeInTheDocument();
+    },
+  );
+
+  it("[01-04-S203] never shows the set-password banner", () => {
+    render(<PasswordSection hasPassword={false} notify={() => undefined} locked />);
+
+    expect(
+      screen.queryByText("設定密碼後即可同時使用 Email / Password 登入"),
+    ).not.toBeInTheDocument();
   });
 });

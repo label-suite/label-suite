@@ -8,8 +8,8 @@ export interface ProfileSectionCardProps {
   id: string;
   /** The h2 text that names the section. */
   title: string;
-  /** The line under the title. */
-  description: string;
+  /** The line under the title; a locked section leaves it out. */
+  description?: string;
   /** The section's content. */
   children?: ReactNode;
 }
@@ -29,7 +29,9 @@ export function ProfileSectionCard({ id, title, description, children }: Profile
           <h2 id={titleId} className="text-(length:--text-h3) font-semibold text-foreground">
             {title}
           </h2>
-          <p className="text-(length:--text-caption) text-muted-foreground">{description}</p>
+          {description === undefined ? null : (
+            <p className="text-(length:--text-caption) text-muted-foreground">{description}</p>
+          )}
         </div>
         {children}
       </Card>

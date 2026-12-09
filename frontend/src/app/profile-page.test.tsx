@@ -209,27 +209,33 @@ describe("private avatar account ownership", () => {
   });
 
   it("rechecks a denied profile read once and keeps a genuine permission failure on screen", async () => {
-    let sessions = 0;
+    const user = userEvent.setup();
     let profiles = 0;
+    let denyProfile = false;
     server.use(
-      http.get(CURRENT_SESSION_URL, () => {
-        sessions++;
-        return HttpResponse.json(sessionBody(SPEC_MEMBER));
-      }),
       http.get(CURRENT_PROFILE_URL, () => {
+        if (!denyProfile) return HttpResponse.json(profileBody());
         profiles++;
         return profileErrorResponse("PERMISSION_DENIED", 403);
       }),
     );
     const client = createQueryClient();
     openAt(PROFILE_PATH, client);
-    await screen.findByRole("button", { name: "重試" });
+    await screen.findByRole("region", { name: "個人資料" });
+    // The tab is already open: leave it and come back, as in 「未儲存的欄位不攔截換頁」.
+    await user.click(screen.getByRole("link", { name: "儀表板" }));
+    await pageHeading("儀表板");
+    denyProfile = true;
+
+    await user.click(screen.getByRole("link", { name: "前往個人設定" }));
+
+    await screen.findByRole("heading", { level: 1, name: "無法開啟個人設定" });
     await waitFor(() => {
-      expect(sessions).toBe(2);
       expect(client.isFetching()).toBe(0);
     });
-    expect(profiles).toBe(1);
+    expect(profiles).toBe(2);
     expect(screen.queryByRole("region", { name: "個人資料" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "重試" })).toBeNull();
   });
 
   it("discards a delayed profile read when a different account opens the page", async () => {

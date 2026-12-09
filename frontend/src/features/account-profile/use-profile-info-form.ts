@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type SubmitEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isApiError, traceIdOf } from "@/api/api-error";
+import { isAccessLoss, isApiError, traceIdOf } from "@/api/api-error";
 import {
   getGetCurrentSessionQueryKey,
   updateCurrentProfile,
@@ -11,8 +11,9 @@ import {
 } from "@/api/generated/label-suite";
 import type { ProfileData, ProfileUpdateRequest } from "@/api/generated/label-suite.schemas";
 
+import { useReportAccessLoss } from "./access-loss-report";
 import type { AccountName, Notify } from "./notice";
-import { profileQueryKey, shouldRecheckProfileSession } from "./profile-query";
+import { profileQueryKey } from "./profile-query";
 import { checkProfileInfo, type ProfileInfoErrors } from "./profile-info-rules";
 
 /** What the section draws and wires up. */
@@ -60,6 +61,15 @@ function isCurrentProfileWrite({ owner, signal }: ProfileWrite, account: Account
   return owner === account.id && !signal.aborted && account.isCurrent();
 }
 
+/** The save was aborted, or its account is no longer the signed-in one: its answer is not for the page. */
+function isSuperseded(error: unknown, operation: AbortController, account: AccountName): boolean {
+  return (
+    operation.signal.aborted ||
+    !account.isCurrent() ||
+    (isApiError(error) && error.kind === "aborted")
+  );
+}
+
 function saveProfile({ owner, fields, avatar, signal }: ProfileWrite) {
   const headers = { "X-Expected-Account-Id": owner };
   if (avatar === undefined) return updateCurrentProfile(fields, headers, undefined, signal);
@@ -84,7 +94,11 @@ function useAvatarDraft() {
     setInvalidAvatar(invalid);
     if (!invalid) setAvatar(file);
   };
-  return { avatar, invalidAvatar, changeAvatar, setAvatar, setInvalidAvatar };
+  const discard = () => {
+    setAvatar(undefined);
+    setInvalidAvatar(false);
+  };
+  return { avatar, invalidAvatar, changeAvatar, setAvatar, setInvalidAvatar, discard };
 }
 
 function useProfileFields(profile: ProfileData) {
@@ -105,6 +119,12 @@ function useProfileFields(profile: ProfileData) {
     setName,
     setContact,
     setServerErrors,
+    reset: (stored: ProfileData) => {
+      setName(stored.name);
+      setContact(stored.contactInfo);
+      setErrors({});
+      setServerErrors({});
+    },
     validate: () => {
       const found = checkProfileInfo(name, contact);
       setErrors(found);
@@ -150,6 +170,7 @@ export function useProfileInfoForm(
 ): ProfileInfoForm {
   const { t } = useTranslation("profile");
   const queryClient = useQueryClient();
+  const reportAccessLoss = useReportAccessLoss();
   const draft = useAvatarDraft();
   const fields = useProfileFields(profile);
   const { name, contact } = fields;
@@ -190,12 +211,7 @@ export function useProfileInfoForm(
       },
       {
         onError: (error) => {
-          if (
-            operation.signal.aborted ||
-            !account.isCurrent() ||
-            (isApiError(error) && error.kind === "aborted")
-          )
-            return;
+          if (isSuperseded(error, operation, account)) return;
           if (
             isApiError(error) &&
             (error.status === 413 || error.fieldErrors?.some((field) => field.field === "avatar"))
@@ -204,8 +220,12 @@ export function useProfileInfoForm(
             return;
           }
           if (applyFieldErrors(error, fields)) return;
-          if (shouldRecheckProfileSession(error)) {
-            void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
+          if (isAccessLoss(error)) {
+            // The page rechecks and swaps screens; the draft goes and no sentence is shown.
+            fields.reset(profile);
+            draft.discard();
+            reportAccessLoss();
+            return;
           }
           setFailure({ traceId: traceIdOf(error) });
         },

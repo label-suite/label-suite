@@ -1147,7 +1147,10 @@ test.describe("acceptance additions (workspace-tabs acceptance.md)", () => {
     await signIn(page);
     await openCatalog(page);
     // Listen from here: the sign-in and the page load before it are not the tab layer's.
-    page.on("requestfailed", (request) => failed.push(request.url()));
+    page.on("requestfailed", (request) => {
+      // Leaving the dashboard tab cancels the entry-cells read it started: an abort, not a failure.
+      if (request.failure()?.errorText !== "net::ERR_ABORTED") failed.push(request.url());
+    });
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(message.text());
     });
@@ -1166,8 +1169,15 @@ test.describe("acceptance additions (workspace-tabs acceptance.md)", () => {
     await page.keyboard.press("Alt+Digit1");
     await expectActive(page, "儀表板");
 
-    // Opening, switching, closing and reopening tabs ask the backend nothing.
-    expect(api.filter((entry) => entry !== "GET /api/v1/current-session")).toEqual([]);
+    // Opening, switching, closing and reopening tabs ask the backend nothing. The only calls are
+    // the shell's session read and the dashboard page's own two entry cells, read when its tab
+    // is shown again (Alt+1), which the tab layer does not send.
+    expect(
+      api.filter(
+        (entry) =>
+          entry !== "GET /api/v1/current-session" && entry !== "GET /api/v1/dashboard-entry-access",
+      ),
+    ).toEqual([]);
     expect(failed).toEqual([]);
     expect(errors).toEqual([]);
 

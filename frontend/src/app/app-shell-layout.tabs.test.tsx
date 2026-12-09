@@ -16,7 +16,9 @@ import {
   clearWorkspaceTabs,
   dismissToast,
   getWorkspaceTabsSnapshot,
+  loadWorkspaceTabs,
   registerUnsavedConfirm,
+  removeTab,
   reportBlocked,
   reportUnsaved,
   showToast,
@@ -869,5 +871,76 @@ describe("the phone layout", () => {
     await user.keyboard("{Escape}");
 
     expect(screen.getByText("從下方選單開啟一個頁面，它會出現在這裡。")).toBeInTheDocument();
+  });
+});
+
+describe("removing a page that could not be entered (workspace-tabs design D11)", () => {
+  /** Drops the active tab as a page does when its result is "denied", then goes to the dashboard. */
+  async function dropActiveTab(): Promise<void> {
+    const { activeId } = getWorkspaceTabsSnapshot().state;
+    if (activeId === null) throw new Error("no active tab");
+    act(() => {
+      removeTab(activeId);
+    });
+    await visit("/dashboard/dashboard");
+  }
+
+  it("takes the fresh tab off the tab bar and Alt+Shift+T brings nothing back when the list was empty", async () => {
+    const user = userEvent.setup();
+    openAt("/dashboard/dashboard");
+    await tabNames();
+    await visit("/p/a");
+    await screen.findByRole("heading", { name: "page a" });
+
+    await dropActiveTab();
+
+    expect(await tabNames()).toEqual(["儀表板"]);
+    await user.keyboard("{Alt>}{Shift>}t{/Shift}{/Alt}");
+    expect(await tabNames()).toEqual(["儀表板"]);
+    expect(url()).toBe("/dashboard/dashboard");
+    await user.click(screen.getByRole("button", { name: "已開啟 1 頁" }));
+    expect(await screen.findByRole("button", { name: "重開剛關閉的" })).toBeDisabled();
+  });
+
+  it("reopens the entry that was already on the list, not the removed tab", async () => {
+    const user = userEvent.setup();
+    openAt("/p/a");
+    await tabNames();
+    await visit("/p/b");
+    await user.click(screen.getAllByRole("button", { name: "關閉 任務列表" })[0] ?? document.body);
+    await visit("/u/1");
+    await screen.findByRole("heading", { name: "unsaved 1" });
+
+    await dropActiveTab();
+    await user.keyboard("{Alt>}{Shift>}t{/Shift}{/Alt}");
+
+    await waitFor(() => {
+      expect(url()).toBe("/p/a");
+    });
+    expect(await tabNames()).not.toContain("新增任務");
+  });
+
+  it("treats a tab restored after a reload as not fresh, and a newly opened one as fresh", async () => {
+    openAt("/dashboard/dashboard");
+    await tabNames();
+    await visit("/p/a");
+    await screen.findByRole("heading", { name: "page a" });
+    const opened = getWorkspaceTabsSnapshot().state;
+    expect(opened.freshIds).toContain(opened.activeId);
+    router().dispose();
+    current = undefined;
+    document.body.innerHTML = "";
+    // A reload starts the module again: the tabs come back from sessionStorage alone.
+    const ownerId = getWorkspaceTabsSnapshot().ownerId;
+    if (ownerId === null) throw new Error("no owner");
+    loadWorkspaceTabs(ownerId);
+
+    openAt("/p/a");
+    await tabNames();
+
+    await waitFor(() => {
+      expect(activeTabName()).toBe("任務列表");
+    });
+    expect(getWorkspaceTabsSnapshot().state.freshIds).toEqual([]);
   });
 });

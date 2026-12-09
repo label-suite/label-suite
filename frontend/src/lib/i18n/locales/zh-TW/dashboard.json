@@ -11,6 +11,7 @@
   "entry": {
     "title": "開始你的第一個工作流程",
     "subtitle": "從三個行動入口開始，快速達成第一個可交付成果",
+    "subtitleTwoCards": "從兩個行動入口開始，快速達成第一個可交付成果",
     "cards": {
       "leader": {
         "title": "建立標記專案",

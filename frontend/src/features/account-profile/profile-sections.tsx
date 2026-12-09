@@ -1,4 +1,8 @@
+import { Info } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
 import type { ProfileData } from "@/api/generated/label-suite.schemas";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 import { AppearanceSection } from "./appearance-section";
 import { GoogleLinkSection } from "./google-link/google-link-section";
@@ -23,6 +27,8 @@ export interface ProfileSectionsProps {
   notify: Notify;
   /** The page's Email change, for the Email row. */
   emailChange: EmailChangeController;
+  /** The editing cell is closed: the notice shows and four sections lock (`!canEdit`). */
+  locked?: boolean;
 }
 
 /**
@@ -38,19 +44,31 @@ export function ProfileSections({
   googleEnabled,
   notify,
   emailChange,
+  locked = false,
 }: ProfileSectionsProps) {
+  const { t } = useTranslation("profile");
+
   return (
     <div className="flex flex-col gap-(--space-lg)">
+      {locked ? (
+        <Alert variant="info">
+          <Info aria-hidden="true" />
+          <AlertDescription>{t("locked.notice")}</AlertDescription>
+        </Alert>
+      ) : null}
       <ProfileInfoSection
         profile={profile}
         account={account}
         notify={notify}
         emailChange={emailChange}
+        locked={locked}
       />
       <AppearanceSection />
-      <PasswordSection hasPassword={profile.hasPassword} notify={notify} />
+      <PasswordSection hasPassword={profile.hasPassword} notify={notify} locked={locked} />
       <NotificationSection preferences={preferences} notify={notify} />
-      {googleEnabled ? <GoogleLinkSection profile={profile} notify={notify} /> : null}
+      {googleEnabled ? (
+        <GoogleLinkSection profile={profile} notify={notify} locked={locked} />
+      ) : null}
     </div>
   );
 }

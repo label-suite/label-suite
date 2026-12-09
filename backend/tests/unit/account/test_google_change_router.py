@@ -21,7 +21,7 @@ from app.core.authz import AccessGrant
 from app.core.cookies import ACCESS_COOKIE, CSRF_COOKIE, OIDC_FLOW_COOKIE, REFRESH_COOKIE
 from app.core.permissions import PermissionKey
 from app.main import create_app
-from app.modules.account.router.profile import REQUIRE_EDIT
+from app.modules.account.router.profile import REQUIRE_EDIT, REQUIRE_VIEW
 from app.modules.account.service import (
     AccountUpdateConflictError,
     GoogleAccountChangeService,
@@ -71,6 +71,7 @@ def _grant() -> AccessGrant:
 def make_client(tmp_path: Path) -> Any:
     def build(service: GoogleAccountChangeService) -> AsyncIterator[httpx.AsyncClient]:
         app = create_app(make_test_settings(tmp_path))
+        app.dependency_overrides[REQUIRE_VIEW] = _grant
         app.dependency_overrides[REQUIRE_EDIT] = _grant
         app.dependency_overrides[get_google_account_change_service] = lambda: service
         transport = httpx.ASGITransport(app=app)

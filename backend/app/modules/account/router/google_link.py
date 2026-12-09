@@ -1,7 +1,7 @@
 """Routes of linking a Google account and changing the linked one (spec 01-04).
 
-Both steps of a first link and both steps of a change authorize with
-``require_permission(account.profile.edit)`` and act only on ``grant.principal``. They
+Both steps of a first link and both steps of a change need both ``account.profile.view``
+and ``account.profile.edit`` (``require_permission``) and act only on ``grant.principal``. They
 share the flow cookie, ``GoogleAuthorizationData`` and the rule that a refused finish
 clears only the flow cookie, so they live together, apart from the rest of the profile
 settings (B11). Handler docstrings become the published operation descriptions, so they
@@ -17,7 +17,7 @@ from app.core.clock import utc_now
 from app.core.cookies import SessionCookies
 from app.core.envelope import ok
 from app.core.schemas import ApiResponse, ErrorResponse
-from app.modules.account.router.profile import REQUIRE_EDIT
+from app.modules.account.router.profile import REQUIRE_EDIT, REQUIRE_VIEW
 from app.modules.account.schemas import (
     GoogleAuthorizationData,
     GoogleLinkAuthorizationRequest,
@@ -45,6 +45,7 @@ _ERROR: dict[str, object] = {"model": ErrorResponse}
 
 @router.post(
     "/google-link-authorizations",
+    dependencies=[Depends(REQUIRE_VIEW)],
     responses={400: _ERROR, 401: _ERROR, 403: _ERROR, 409: _ERROR, 429: _ERROR},
 )
 async def create_google_link_authorization(
@@ -65,7 +66,10 @@ async def create_google_link_authorization(
 
 
 @router.post(
-    "/google-links", status_code=204, responses={400: _ERROR, 401: _ERROR, 403: _ERROR, 409: _ERROR}
+    "/google-links",
+    dependencies=[Depends(REQUIRE_VIEW)],
+    status_code=204,
+    responses={400: _ERROR, 401: _ERROR, 403: _ERROR, 409: _ERROR},
 )
 async def create_google_link(
     request: Request,
@@ -96,6 +100,7 @@ async def create_google_link(
 
 @router.post(
     "/google-link-change-authorizations",
+    dependencies=[Depends(REQUIRE_VIEW)],
     responses={400: _ERROR, 401: _ERROR, 403: _ERROR, 409: _ERROR, 429: _ERROR},
 )
 async def create_google_link_change_authorization(
@@ -118,6 +123,7 @@ async def create_google_link_change_authorization(
 
 @router.post(
     "/google-link-changes",
+    dependencies=[Depends(REQUIRE_VIEW)],
     status_code=204,
     responses={400: _ERROR, 401: _ERROR, 403: _ERROR, 409: _ERROR},
 )

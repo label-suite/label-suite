@@ -34,6 +34,7 @@ import {
   getGetCurrentProfileAvatarResponseMock,
   getGetCurrentProfileResponseMock,
   getGetCurrentSessionResponseMock,
+  getGetDashboardEntryAccessResponseMock,
   getGetGoogleAuthorizationResponseMock,
   getGetHealthResponseMock,
   getGetNotificationPreferencesResponseMock,
@@ -54,6 +55,7 @@ import type {
   AccountChangeDataPageResponse,
   AccountStatusUpdateRequest,
   CreatedUserDataResponse,
+  DashboardEntryAccessDataResponse,
   EmailChangeRequest,
   EmailChangeResendRequest,
   EmailChangeVerificationRequest,
@@ -97,7 +99,7 @@ import type {
   UserUpdateRequest
 } from './label-suite.schemas';
 
-export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleLinkChangeAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getGetRoleMatrixResponseMock, getUpdateRoleMatrixResponseMock, getListRoleMatrixChangesResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock, getListUsersResponseMock, getCreateUserResponseMock, getGetUserResponseMock, getUpdateUserResponseMock, getListAccountChangesResponseMock, getUpdateAccountStatusResponseMock, getCreatePasswordSetupMailResponseMock } from './label-suite.faker.ts';
+export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getGetDashboardEntryAccessResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleLinkChangeAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getGetRoleMatrixResponseMock, getUpdateRoleMatrixResponseMock, getListRoleMatrixChangesResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock, getListUsersResponseMock, getCreateUserResponseMock, getGetUserResponseMock, getUpdateUserResponseMock, getListAccountChangesResponseMock, getUpdateAccountStatusResponseMock, getCreatePasswordSetupMailResponseMock } from './label-suite.faker.ts';
 
 
 export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<LoginOptionsDataResponse> | LoginOptionsDataResponse), options?: RequestHandlerOptions) => {
@@ -188,6 +190,18 @@ export const getGetCurrentSessionMockHandler = (overrideResponse?: SessionDataRe
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getGetCurrentSessionResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetDashboardEntryAccessMockHandler = (overrideResponse?: DashboardEntryAccessDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<DashboardEntryAccessDataResponse> | DashboardEntryAccessDataResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/dashboard-entry-access', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetDashboardEntryAccessResponseMock(),
       { status: 200
       })
   }, options)
@@ -553,6 +567,7 @@ export const getLabelSuiteAPIMock = () => [
   getUpdateCurrentProfileAvatarMockHandler(),
   getDeleteCurrentSessionMockHandler(),
   getGetCurrentSessionMockHandler(),
+  getGetDashboardEntryAccessMockHandler(),
   getCreateEmailChangeResendMockHandler(),
   getCreateEmailChangeVerificationMockHandler(),
   getCreateEmailChangeMockHandler(),

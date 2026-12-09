@@ -4,7 +4,7 @@ description: 'main 上後端現在的樣子：每個業務模組的分層、Clas
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-08'
+updatedAt: '2026-12-09'
 ---
 
 # 後端模組與基礎建設
@@ -30,12 +30,13 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 
 ## 模組一覽
 
-一個業務模組一個資料夾 `backend/app/modules/<module>/`；目前有 `health`、`account` 與 `admin`。
+一個業務模組一個資料夾 `backend/app/modules/<module>/`；目前有 `health`、`account`、`admin` 與 `dashboard`。
 
 | 模組 | 資料夾 | 端點（operationId） | 行為的契約 |
 | :--- | :--- | :--- | :--- |
 | [health](#health) | `app/modules/health/` | `getHealth`（`GET /api/v1/health`） | `openspec/specs/health-check/` |
 | [account](#account) | `app/modules/account/` | `getAuthOptions`、`createSession`、`getCurrentSession`、`createSessionRefresh`、`deleteCurrentSession`、`getGoogleAuthorization`、`createGoogleSession`、`createRegistration`、`createRegistrationVerification`、`createPasswordResetRequest`、`createPasswordLinkCheck`、`createPasswordLinkRedemption`、`createEmailChangeVerification`；個人設定的 `getCurrentProfile`、`updateCurrentProfile`、`getCurrentProfileAvatar`、`updateCurrentProfileAvatar`、`updateCurrentPassword`、`getNotificationPreferences`、`updateNotificationPreferences`、`createGoogleLinkAuthorization`、`createGoogleLink`、`createGoogleLinkChangeAuthorization`、`createGoogleLinkChange`、`createEmailChange`、`createEmailChangeResend`；使用者管理的 `listUsers`、`getUser`、`createUser`、`updateUser`、`updateAccountStatus`、`deleteUser`、`createPasswordSetupMail`、`listAccountChanges`（路徑以 `backend/openapi.json` 為準） | `openspec/specs/` 的 `account-login`、`login-session`、`auth-guard`、`csrf-protection`、`password-reset`（01-03）、`login-lockout`、`account-retention`、承接 01-02 與 01-04 的 capability；使用者管理與 Seeder 指令是 `user-management` |
+| [dashboard](#dashboard) | `app/modules/dashboard/` | `getDashboardEntryAccess`（`GET /api/v1/dashboard-entry-access`） | `openspec/specs/dashboard/` |
 | [admin](#admin) | `app/modules/admin/` | 角色設定的 `getRoleMatrix`、`updateRoleMatrix`、`listRoleMatrixChanges`（路徑以 `backend/openapi.json` 為準）；另提供權限矩陣給授權依賴 | `openspec/specs/` 的 `role-permission-matrix` 與承接 06-02 的 capability；授權怎麼用矩陣見 `permission-authorization` |
 
 還沒有程式的模組與每張資料表歸哪個模組，見 [§預定模組與資料表歸屬](#預定模組與資料表歸屬)。
@@ -47,7 +48,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | 模組 | 負責的規格頁 | 表 | 現況 |
 | :--- | :--- | ---: | :--- |
 | `account` | [01-01](../../specs/01-account/01-login.mdx)～[01-05](../../specs/01-account/05-login-state.mdx)、[06-01 使用者管理](../../specs/06-admin/01-user-management.mdx) | 10 | 已有程式，見 [§account](#account)：model 有 `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`user_deletion_request` 10 張 |
-| `dashboard` | [02-01 儀表板](../../specs/02-dashboard/01-dashboard.mdx) | 0 | 未實作 |
+| `dashboard` | [02-01 儀表板](../../specs/02-dashboard/01-dashboard.mdx) | 0 | 部分有程式，見 [§dashboard](#dashboard)：只有讀取「建立新任務」「檢視任務列表」兩格的一個端點；任務角色摘要與任務列未實作 |
 | `task` | [03-01](../../specs/03-task-management/01-task-list.mdx)～[03-03](../../specs/03-task-management/03-task-detail.mdx)、[04-01](../../specs/04-annotation/01-annotation-list.mdx)、[04-02](../../specs/04-annotation/02-annotation-workspace.mdx) | 25 | 未實作 |
 | `dataset` | [05-01](../../specs/05-dataset/01-analysis-list.mdx)～[05-03](../../specs/05-dataset/03-ingestion-lineage.mdx) | 5 | 未實作 |
 | `admin` | [06-02 角色設定](../../specs/06-admin/02-role-settings.mdx) | 4 | 部分有程式，見 [§admin](#admin)：`admin_role_permission`、`admin_role_permission_version` 兩張表、初始矩陣、授權用的讀矩陣，以及 06-02 的讀整份矩陣、帶版本儲存與操作紀錄；`ai_runs`、`ai_run_events` 未實作 |
@@ -273,7 +274,7 @@ sequenceDiagram
 
 帳號：登入（Email 與密碼、Google）、自行註冊（送出與點驗證連結）、用一次性連結設定密碼（申請重設、開啟連結時檢查、設定密碼；重設與受邀兩種用途共用使用連結的那一段）、一段登入狀態的開始、延續與結束、之後每個模組共用的「目前是誰」判定所需的資料讀取，以及建立第一位 Seeder 管理員的初始化指令。十三個端點的資源直接接在 `/api/v1` 後面（api-agent-rules A1 不插模組段）；規格依據是 01-01、01-02、01-03、01-05 與 06-01；第十三個是不需登入的「點換 Email 的驗證連結」（01-04）。
 
-個人設定（01-04）另有十三個端點：讀與改自己的姓名與聯絡方式、讀取本人頭像與一併儲存頭像及個人資料、改密碼或補設密碼、讀與存通知偏好、從個人設定連結 Google 帳號（開始與完成）、把連結的 Google 帳號換成另一個（開始與完成）、送出新 Email 與重新寄送驗證信。十三個都掛 `require_permission`（`account.profile.view` 或 `account.profile.edit`），只作用在呼叫者自己的帳號，路徑與 body 都沒有帳號識別碼。改密碼只撤銷其他裝置、`credential_version` 不加，並在同一筆交易作廢這個帳號所有未使用的設定密碼連結；第一次連結 Google 撤銷全部裝置、`credential_version` 加一、清掉本地密碼，不作廢設定密碼連結；更換 Google 帳號只開給已連結而且有本地密碼的帳號，同樣撤銷全部裝置、`credential_version` 加一、取消待驗證的 Email 變更、不作廢設定密碼連結，但**保留本地密碼**，commit 之後在回應送出之後排一封通知信到平台登入用的 Email（沒有寄信服務時不寄，排不進佇列時只記一行 log、不補寄）。第一次連結（含登入頁的自動連結）與更換都在寫入的同一筆交易以 `AuditRecorder` 寫一筆 `user.google_linked` 或 `user.google_changed`，選到目前連結的那一個或沒有成功都不寫。帳號有本地密碼時，改密碼、開始連結或更換 Google 與送出新 Email 都要先輸入現有密碼；這幾處共用一個以登入狀態為範圍的嘗試次數，合計輸錯 10 次後同一段登入狀態 30 分鐘內這幾處都回 `429`，輸對一次歸零，不鎖帳號、不影響其他登入狀態與登入失敗鎖定（`ReauthLimitService`，計數與登入失敗鎖定同一個 Redis store、不同鍵前綴與金鑰）。改密碼與完成連結的寫入都是條件式 `UPDATE`；完成更換先以 `lock_for_sign_in` 在憑證與帳號狀態都沒變時鎖列再重讀，之後才寫；同時送出的另一個改動先寫入、或帳號在讀取之後被停用或刪除時回 `409`、什麼都不寫。
+個人設定（01-04）另有十三個端點：讀與改自己的姓名與聯絡方式、讀取本人頭像與一併儲存頭像及個人資料、改密碼或補設密碼、讀與存通知偏好、從個人設定連結 Google 帳號（開始與完成）、把連結的 Google 帳號換成另一個（開始與完成）、送出新 Email 與重新寄送驗證信。十三個都掛 `require_permission`：三個讀取與存通知偏好用 `account.profile.view`（編輯格被關掉時通知偏好仍可存），其餘九個寫入（`updateCurrentProfile`、`updateCurrentProfileAvatar`、`updateCurrentPassword`、`createEmailChange`、`createEmailChangeResend` 與連結、更換 Google 的四個）同時要求 `account.profile.view` 與 `account.profile.edit`，兩格都要開，任一格關掉回 `403`；個人資料的讀取另回 `canEdit`（呼叫者自己的 `account.profile.edit` 那一格，由 `Authorizer.allows_system_role` 算出，不因它關掉而拒絕），點換 Email 驗證連結時，`EmailChangeVerificationService` 以同一個方法看權杖所屬帳號的那一格，關掉時回 `400 ACCOUNT_LINK_UNUSABLE`，只作用在呼叫者自己的帳號，路徑與 body 都沒有帳號識別碼。改密碼只撤銷其他裝置、`credential_version` 不加，並在同一筆交易作廢這個帳號所有未使用的設定密碼連結；第一次連結 Google 撤銷全部裝置、`credential_version` 加一、清掉本地密碼，不作廢設定密碼連結；更換 Google 帳號只開給已連結而且有本地密碼的帳號，同樣撤銷全部裝置、`credential_version` 加一、取消待驗證的 Email 變更、不作廢設定密碼連結，但**保留本地密碼**，commit 之後在回應送出之後排一封通知信到平台登入用的 Email（沒有寄信服務時不寄，排不進佇列時只記一行 log、不補寄）。第一次連結（含登入頁的自動連結）與更換都在寫入的同一筆交易以 `AuditRecorder` 寫一筆 `user.google_linked` 或 `user.google_changed`，選到目前連結的那一個或沒有成功都不寫。帳號有本地密碼時，改密碼、開始連結或更換 Google 與送出新 Email 都要先輸入現有密碼；這幾處共用一個以登入狀態為範圍的嘗試次數，合計輸錯 10 次後同一段登入狀態 30 分鐘內這幾處都回 `429`，輸對一次歸零，不鎖帳號、不影響其他登入狀態與登入失敗鎖定（`ReauthLimitService`，計數與登入失敗鎖定同一個 Redis store、不同鍵前綴與金鑰）。改密碼與完成連結的寫入都是條件式 `UPDATE`；完成更換先以 `lock_for_sign_in` 在憑證與帳號狀態都沒變時鎖列再重讀，之後才寫；同時送出的另一個改動先寫入、或帳號在讀取之後被停用或刪除時回 `409`、什麼都不寫。
 
 使用者管理（06-01）另有八個端點：帳號列表、單一帳號、新增帳號、編輯姓名與 Email 與系統角色、停用與啟用、刪除已停用的帳號、重發設定密碼信、單一帳號的異動紀錄。讀的三個掛 `require_permission(admin.user_management.view)`，寫的五個掛 `admin.user_management.manage`；兩格對系統管理員固定開、對平台成員固定關。帳號狀態有三種：啟用、停用與已刪除（`anonymized_at` 有值）。`UserDirectoryService` 只讀，列表不給狀態時只列啟用與停用、狀態給 `deleted` 時只列已刪除，關鍵字只比對未刪除帳號的姓名與 Email，依 `created_at DESC, id DESC` 排序；已刪除的帳號回 `name`、`email` 為 `null` 與 `deletedCode`（短碼），單一帳號與異動紀錄照常可讀，並推導「尚未設定密碼」（`hashed_password` 與 `google_subject` 都為空）與「信未寄出」（尚未設定密碼、啟用中、部署沒有寄信服務）；異動紀錄直接讀 `audit_events` 中目標是這個帳號的列，只回登錄欄位的前後值。`UserInvitationService` 負責新增與重發，**先寄後寫**：唯讀檢查後先結束交易，以 `MailService.send_now` 當場寄一次；`FAILED` 時什麼都不寫並回 `503`，`SENT` 或 `NOT_CONFIGURED` 才開交易寫帳號、作廢舊連結、寫 `invite` 連結（24 小時）與異動紀錄並 commit，`NOT_CONFIGURED` 時 commit 之後以 `record_unsent_link` 把連結交給部署者。`UserAdminService` 負責編輯、停用與啟用，一筆交易做完：會改到角色或啟用狀態時先鎖全部啟用中的系統管理員列、再鎖目標列、再重讀，擋下 Seeder 管理員的停用與降級，以及會讓平台沒有啟用中系統管理員的停用與降級（`409`）；改 Email 與停用時 `credential_version` 加一、`revoke_all`、作廢設定密碼連結、以 `delete_for_user` 取消待驗證的 Email 變更；目標是操作者自己時回報這一台已登出，router 清三個登入 cookie。每種異動在同一筆交易以 `AuditRecorder` 寫一筆，一次儲存同時改了姓名或 Email 與系統角色時寫兩筆；寫入衝突一律 rollback 後回 `409 ACCOUNT_UPDATE_CONFLICT`。`UserDeletionService` 負責刪除，一筆交易做完：`UserRepository.lock` 鎖目標列、`ManagedUserRepository.get(fresh=True)` 重讀；已刪除的帳號什麼都不寫、照樣回成功（`204`，不多記一筆），Seeder 管理員丟 `SeederProtectedError`、啟用中丟 `UserNotDeactivatedError`（都是 `409`）；否則配發短碼、以條件式 `UPDATE` 就地匿名化（只在停用、未匿名化、不是 Seeder 時成立）、新增 `user_deletion_request`、清掉登入狀態的 `source_info`、作廢設定密碼連結、取消待驗證的 Email 變更、為原頭像寫一筆立即到期的回收候選、記 `user.deleted`、清掉這個帳號在稽核紀錄裡的個資，最後 commit；任何一步失敗都 rollback。編輯、停用、啟用與重發遇到已刪除的帳號一律丟 `UserDeletedError`（`409`），什麼都不寫。
 
@@ -302,7 +303,7 @@ Email 與密碼登入有失敗鎖定：同一個正規化 Email 從同一個來�
 | `login.py` | `PasswordLoginService`（建構子收 `LoginLockoutService`：`login` 先 `admit`、commit 之後 `succeeded`）、`LoginOptionsService`，與依賴工廠 `get_password_login_service`（多注入 `get_login_lockout_service`）、`get_login_options_service` |
 | `lockout.py` | `LoginLockoutService`（`admit` 組計數鍵、交給 store、到上限丟 `LoginLockedError`，store 不可用時放行並回 `counted=False`；`succeeded` 只在 `counted` 時清掉計數、失敗只寫 log）、`LoginLockoutPolicy`（10 次、30 分鐘、30 天；不合理時建構就丟 `ValueError`）、`LockoutTicket`（`repr` 不顯示鍵）、Protocol `LoginFailureStore`；`create_login_failure_store`（`app.main` 呼叫，建 `RedisLoginFailureStore`，不開連線）與依賴工廠 `get_login_lockout_service`（從 `app.state.login_failure_store` 與 `app.state.token_keys.lockout` 組） |
 | `email_change.py` | `EmailChangeService`（`submit`、`resend`）、`EmailChangePolicy`（連結有效期 30 分鐘、重新寄送冷卻 60 秒；`expires_at`、`resend_wait_seconds`）、模組內函式 `pending_email_change`（那一列在後端當下時間還沒過期時轉成 `PendingEmailChangeData`，`expires_at` 不晚於當下或沒有列時是 `None`；給 `profile.py` 的 `profile_data` 用）、部署沒有寄信服務時丟 `409` 的依賴 `require_email_change`，與依賴工廠 `get_email_change_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`，`PUBLIC_BASE_URL` 沒設時不組 composer，`submit` 與 `resend` 一開始就丟 `409`）。`submit` 依序：有本地密碼時經 `ReauthLimitService` 驗現有密碼、經 `EmailChangeLimitService.admit` 計一次、新 Email 等於自己的或 `users.email` 已有人用就丟 `409`（別的帳號待驗證的、還沒完成註冊的都不算）、記下舊列、以 `replace` 寫新列並 commit、排信。寫入的每一次嘗試都在同一筆交易先以 `UserRepository.lock_if_credentials_unchanged` 重新核對憑證並鎖住 `users` 那一列（憑證和驗現有密碼時讀到的 `Credentials` 不同就 rollback 後丟 `409`、什麼都不寫），再碰 `account_email_change_request`，鎖的順序與取消待驗證變更的四種憑證異動相同（先 `users` 再那一列）；主鍵撞到時 rollback 重做一次，再撞到丟 `409`。`resend` 不另外核對：憑證異動已在自己的交易刪掉那一列，`rotate_if_cooled` 受影響列數為 0，重讀後分類成 `404`。`resend` 依序：沒有還沒過期的列丟 `404`、距上一次寄信不到 60 秒丟 `429`、`rotate_if_cooled` 換權杖與兩個時間（受影響列數 0 時 rollback、重讀再分類成 `404` 或 `429`，不計數）、`admit` 計一次（已滿時 rollback 後丟 `429`，前一封的連結照常可用）、commit、排信。排信回報沒有寄信服務時另開交易 `restore` 後丟 `409`，佇列收不下時 `restore` 後丟 `503`；還原只在那一列的權杖仍是這一次寫的時才動 |
-| `email_change_verification.py` | `EmailChangeVerificationService`（`verify`）與依賴工廠 `get_email_change_verification_service`：一筆交易依序以 `get_by_token_hash` 找到那一列（找不到丟 `400`）、以 `UserRepository.lock` 鎖住帳號的 `users` 那一列（帳號不在丟 `400`；鎖的順序與送出相同，先 `users` 再待驗證的變更）、以 `take_if_usable` 刪掉那一列（權杖相符且還沒過期，受影響列數 0 丟 `400`）、確認帳號啟用且未匿名化、新 Email 不等於目前的且沒有別的帳號在用（`400`）、以 `UserRepository.change_email_if_unchanged` 換 Email 並把 `credential_version` 加一（`users.email` 唯一限制撞到丟 `400`，受影響列數 0 丟 `409`）、作廢設定密碼連結、`revoke_all`、以 `RefreshTokenRepository` 判斷這一台的 refresh cookie 是否屬於這個帳號，最後 commit；任何一步失敗都 rollback 再往上丟。回 `EmailChangeVerified`（只有 `this_device_signed_out`）。不讀 `mail_configured()` |
+| `email_change_verification.py` | `EmailChangeVerificationService`（`verify`）與依賴工廠 `get_email_change_verification_service`（以 `Depends(get_authorizer)` 帶入 `Authorizer`）：一筆交易依序以 `get_by_token_hash` 找到那一列（找不到丟 `400`）、以 `UserRepository.lock` 鎖住帳號的 `users` 那一列（帳號不在丟 `400`；鎖的順序與送出相同，先 `users` 再待驗證的變更）、以 `take_if_usable` 刪掉那一列（權杖相符且還沒過期，受影響列數 0 丟 `400`）、確認帳號啟用且未匿名化、以建構時收到的 `Authorizer.allows_system_role` 看這個帳號的系統角色（不是點連結的人）`account.profile.edit` 那一格是否開著（關掉、缺列、矩陣版本列缺漏都丟 `400`，整筆 rollback，待驗證的變更與連結保留；讀矩陣失敗則原樣往上丟）、新 Email 不等於目前的且沒有別的帳號在用（`400`）、以 `UserRepository.change_email_if_unchanged` 換 Email 並把 `credential_version` 加一（`users.email` 唯一限制撞到丟 `400`，受影響列數 0 丟 `409`）、作廢設定密碼連結、`revoke_all`、以 `RefreshTokenRepository` 判斷這一台的 refresh cookie 是否屬於這個帳號，最後 commit；任何一步失敗都 rollback 再往上丟。回 `EmailChangeVerified`（只有 `this_device_signed_out`）。不讀 `mail_configured()` |
 | `email_change_mail.py` | `EmailChangeMailComposer`：組換 Email 驗證信（中英雙語、繁中在前、`kind` 是 `email_change`、只有一條連結、不寫帳號狀態）與信中連結 `{PUBLIC_BASE_URL}/account/verify-email-change#token=<權杖>`；只組內容，寄送交給 `app.mail` |
 | `email_change_limit.py` | `EmailChangeLimitService`（`admit(user_id)`：以 `email-change-limit:v1:` 加 `HMAC-SHA256(TokenKeys.email_change_limit, user_id)` 為鍵，經 store 的 `hit` 計一次，這個帳號一小時內已滿 5 次時丟 `EmailChangeLimitedError`（`429`）；store 不可用時放行，寫一行 `WARNING emailChangeLimit=unavailable excType=…`，不含鍵與帳號）、`EMAIL_CHANGE_LIMIT`（值物件 `WindowLimit`：5 次、3600 秒；也是建構子 `limit`、`window_seconds` 的預設值）、Protocol `WindowCounterStore`，與依賴工廠 `get_email_change_limit_service`（從 `app.state.email_change_limit_store` 與 `app.state.token_keys.email_change_limit` 組） |
 | `reauth_limit.py` | `ReauthLimitService`（`verify_current_password(principal, hashed_password, supplied)`：以 `reauth-limit:v1:` 加 `HMAC-SHA256(TokenKeys.reauth_limit, session_id)` 為鍵，先經 store 的 `attempt` 計一次、到上限丟 `ReauthLimitedError`（`429`）不驗密碼；在 worker thread 驗證，不符丟 `CurrentPasswordInvalidError`（`400`）、計數保留；相符就 `clear`。store 不可用時放行、照常驗證，寫一行 `WARNING reauthLimit=unavailable step=… excType=…`，不含鍵）、`REAUTH_LIMIT_POLICY`（`LoginLockoutPolicy` 的另一個實例：10 次、30 分鐘、30 天）與依賴工廠 `get_reauth_limit_service`（從 `app.state.reauth_attempt_store` 與 `app.state.token_keys.reauth_limit` 組）；沿用 `lockout.py` 的 Protocol、政策與計數票，與 `LoginLockoutService` 的計數互不影響；改密碼、開始連結 Google 與送出新 Email 三處共用 |
@@ -319,7 +320,7 @@ Email 與密碼登入有失敗鎖定：同一個正規化 Email 從同一個來�
 | `password_reset.py` | `PasswordResetService`（`request`、`deliver`）、`PasswordResetPolicy`（重設連結有效期、申請次數上限與時間窗；次數上限小於 1 或時長不為正時建構就丟 `ValueError`）、`ResetRequestOutcome`（回應的 `data` 與要寄的信）、`PendingResetMail`（要寄的收件者與連結權杖原文，只活在記憶體，`repr` 不顯示兩者）與依賴工廠 `get_password_reset_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`，`PUBLIC_BASE_URL` 沒設時組出只有路徑的連結）。`request` 的時間由呼叫端傳入；Email 正規化後超過 254 字就什麼都不寫、直接回同一個結果；否則一筆交易依序清掉超過時間窗的申請紀錄、查帳號、計次（已達上限就只 commit 清除、不寫不寄）、寫一列申請紀錄，帳號存在、啟用且未匿名化時再作廢這個帳號所有可用的連結並寫一條 `reset` 連結，commit 一次；有帳號與沒有帳號的回應相同，**不在請求內排信**。開放中連結的部分唯一索引撞到時 rollback，從清除開始重做一次清除、查帳號、計次、寫申請紀錄、作廢與寫連結，再撞到就 rollback 後往上丟（`500`）。`deliver` 在回應送出之後執行：沒有要寄的就什麼都不做；有就組信、`enqueue` 一次，回報沒有寄信服務時把連結交給 `record_unsent_link`（由建構子注入，預設就是它），佇列收不下時只記一行不含收件者與連結的警告；它不碰資料庫，也不丟例外 |
 | `password_reset_mail.py` | `PasswordResetMailComposer`：組重設密碼信（中英雙語、繁中在前、`kind` 是 `password_reset`；字面依 #724 已核可畫面草稿 E1，去掉有效期那一句、加上所有裝置都要重新登入那一句）與信中連結 `{PUBLIC_BASE_URL}/account/reset-password#token=<權杖>`（由模組內的 `password_page_link` 組成，設定密碼信也用它；`PUBLIC_BASE_URL` 沒設時只有路徑；受邀者的連結同一個路徑、同一個形式，不帶用途標記，種類只由檢查回應的 `purpose` 決定）；只組內容，寄送交給 `app.mail` |
 | `password_link.py` | `PasswordLinkService`（`check`、`redeem`）與依賴工廠 `get_password_link_service`（以 `get_session_service` 取 `SessionService`）。`check` 只讀不寫、不 commit：權杖查得到、未用、未作廢、現在早於 `expires_at`，而且所屬帳號啟用且未匿名化，才回連結用途，否則丟 `400`。`redeem` 先在任何寫入之前雜湊新密碼（連結不能用時也雜湊），再於一筆交易做完：條件式 `UPDATE` 使用連結、確認帳號啟用且未匿名化、寫入新的密碼雜湊並把 `credential_version` 加一、作廢這個帳號其餘可用的連結（不分用途）、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_all` 撤銷全部登入狀態，commit 一次；任何一步失敗（含連結不能用與撤銷登入狀態失敗）都先 rollback 再往上丟，連結不能用一律是 `400`，密碼、連結、待驗證的 Email 變更與登入狀態都不變。`SessionService`、`PasswordHasher`、`PasswordTokenRepository` 與 `EmailChangeRequestRepository` 都由建構子注入（後三者省略時自己建），測試因此能直接建構它、注入會失敗的協作者。兩種用途走同一段，只把用途交回給前端選文案，不讀 `mail_configured()` |
-| `profile.py` | `ProfileService`（`get`、`update`，都收 `now`；帳號在授權之後消失時丟 `AuthenticationRequiredError`；建構子另收 `EmailChangeRequestRepository`、`EmailChangePolicy` 與部署能不能自行換 Email 的布林值，由依賴工廠從 `Settings.mail_configured()` 取，service 不讀 `app.state`）、模組內函式 `mask_email`（以最後一個 `@` 分；本地部分超過 3 個字元留前 3 個、否則留第 1 個，後接固定的 `***` 與完整網域）與 `profile_data`（組九個回應欄位，Google 未連結時 `googleEmail` 一律 `null`，待驗證的變更經 `pending_email_change`），以及依賴工廠 `get_profile_service`：讀與改呼叫者自己的 `name`、`contact_info`；回應的 Email 在這裡遮住一部分。`update_avatar` 同筆儲存姓名、聯絡方式、圖片參照；`open_avatar` 經本人帳號已提交參照開啟圖片，回傳資料流與媒體型別。`service/avatar.py` 定義頭像驗證政策及 profile 與 session 共用的網址投影 |
+| `profile.py` | `ProfileService`（`get`、`update`，都收 `now`，`get` 另收 router 算好的 `can_edit`、`update` 與頭像更新的回應固定為 `true`；帳號在授權之後消失時丟 `AuthenticationRequiredError`；建構子另收 `EmailChangeRequestRepository`、`EmailChangePolicy` 與部署能不能自行換 Email 的布林值，由依賴工廠從 `Settings.mail_configured()` 取，service 不讀 `app.state`）、模組內函式 `mask_email`（以最後一個 `@` 分；本地部分超過 3 個字元留前 3 個、否則留第 1 個，後接固定的 `***` 與完整網域）與 `profile_data`（組十個回應欄位，含 `canEdit`，Google 未連結時 `googleEmail` 一律 `null`，待驗證的變更經 `pending_email_change`），以及依賴工廠 `get_profile_service`：讀與改呼叫者自己的 `name`、`contact_info`；回應的 Email 在這裡遮住一部分。`update_avatar` 同筆儲存姓名、聯絡方式、圖片參照；`open_avatar` 經本人帳號已提交參照開啟圖片，回傳資料流與媒體型別。`service/avatar.py` 定義頭像驗證政策及 profile 與 session 共用的網址投影 |
 | `avatar_reclaim.py` | 同步 `AvatarReclaimService` 與 `AvatarReclaimPolicy`：每日工作先依到期順序處理既有候選，到期判斷取注入的 `clock`、時間預算與 `deadline` 以注入的 `timer`（`MonotonicClock`，預設 `time.monotonic`）量，每個候選各自開短交易，由同步 `AvatarReclaimRepository.lock_user_and_get_avatar` 鎖定並核對現用參照；仍被引用時刪候選，無引用時呼叫 `UploadStorage.delete(scope, object_key)`。`DELETED` 計入 `deleted`，`NOT_FOUND` 計入 `missing`，仍被引用計入 `still_referenced`；`UploadStorageError` 只 rollback 該候選、計入 `failed` 並保留候選，以 `(eligible_at, user_id, object_key)` keyset cursor 在本次執行越過它後繼續 |
 | `avatar_orphan_sweep.py` | 同步 `AvatarOrphanSweepService`、`AvatarOrphanSweepPolicy`（`page_size` 500、`max_objects` 20000、`page_entry_budget` 200000、`max_entries` 2000000，拒絕非正整數、`bool` 與超過列舉介面上限的值）與七欄的 `AvatarOrphanSweepOutcome`。`sweep(deadline)` 的 `deadline` 是注入的 `timer` 的單調秒數讀數（不是牆上時間），確認時間與游標時間仍取注入的 `clock`；先檢查 deadline，再讀游標：沒有列或上一輪已完成就以讀到的 `last_completed_at` 呼叫 `start_cycle`，否則從保存的位置接續。每次 `UploadListing.list_page` 前檢查 deadline、`max_objects` 與 `max_entries`，`limit` 與 `entry_budget` 取剩餘額度，呼叫後整份 `entry_budget` 計入已讀量。每個物件開始前再檢查 deadline 與 `max_objects`，然後各用一筆短交易：owner 不是 32 位小寫十六進位就直接計入 `unknown_owner`；否則以 `AvatarReclaimRepository.lock_user_and_get_avatar` 鎖定並重讀目前頭像，沒有帳號列也計入 `unknown_owner`，仍是目前頭像計入 `referenced`，其餘（含匿名化帳號）以 `AvatarReclaimPolicy.eligible_at(now)` 寫 insert-if-absent 候選並計入 `confirmed`；同筆交易以 `advance_cursor` 推到這個物件後 commit。頁尾是更後面的邊界位置時另以一筆只推游標的短交易提交；`complete=True` 時 `complete_cycle` 後結束，不在同一次執行開新的一輪。游標寫入回 `False`、`is_write_conflict` 為真、`UploadStorageError`、或以完整 `page_entry_budget` 仍無法前進時 rollback、`failed` 記 1 並停止；只因 `max_entries` 剩餘不足而無法前進時只停止。其他例外 rollback 後往外丟 |
 | `password_change.py` | `PasswordChangeService`（`change`）與依賴工廠 `get_password_change_service`：有本地密碼時先經 `ReauthLimitService` 驗證現有密碼（錯了丟 `400`、嘗試次數已滿丟 `429`，不經過登入失敗鎖定；沒有本地密碼時不看現有密碼、不計數），驗過或略過之後才在 worker thread 雜湊新密碼；再於一筆交易以條件式 `UPDATE`（`credential_version` 與 `hashed_password` 都等於讀到的值，補設時 `IS NULL`）寫入新的雜湊（受影響列數為 0 時 rollback 後丟 `409`）、作廢設定密碼連結、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_others` 撤銷其他登入狀態並 commit；`credential_version` 不加，這一台的 access token 因此照常可用。任何一步失敗都 rollback 後往上丟。`SessionService`、`ReauthLimitService`、`PasswordHasher`、`PasswordTokenRepository`、`UserRepository`、`EmailChangeRequestRepository` 都由建構子注入 |
@@ -364,7 +365,7 @@ classDiagram
   }
   class ProfileRouter {
     <<router router/profile.py>>
-    +get_current_profile(request, grant AccessGrant, service) ApiResponse~ProfileData~
+    +get_current_profile(request, response, grant AccessGrant, service, authorizer Authorizer, db AsyncSession) ApiResponse~ProfileData~
     +update_current_profile(request, body ProfileUpdateRequest, grant AccessGrant, service) ApiResponse~ProfileData~
     +get_current_profile_avatar(request, v str, grant AccessGrant, service) StreamingResponse
     +update_current_profile_avatar(request, grant AccessGrant, service) ApiResponse~ProfileData~
@@ -377,7 +378,7 @@ classDiagram
   class ProfileService {
     <<service>>
     +__init__(db AsyncSession, *, policy EmailChangePolicy, email_change_available bool, storage UploadStorage, users UserRepository optional, email_changes EmailChangeRequestRepository optional, avatar_reclaims AsyncAvatarReclaimRepository optional)
-    +get(user_id UUID, now datetime) ProfileData
+    +get(user_id UUID, now datetime, *, can_edit bool) ProfileData
     +update(user_id UUID, name str, contact_info str, now datetime) ProfileData
     +update_avatar(user_id UUID, fields ProfileUpdateRequest, upload Optional~tuple~, now datetime) ProfileData
     +open_avatar(user_id UUID, version str) tuple
@@ -390,7 +391,7 @@ classDiagram
   }
   class EmailChangeVerificationService {
     <<service email_change_verification.py>>
-    +__init__(db AsyncSession, *, sessions SessionService, users UserRepository | None, requests EmailChangeRequestRepository | None, tokens PasswordTokenRepository | None, refresh_tokens RefreshTokenRepository | None)
+    +__init__(db AsyncSession, *, sessions SessionService, authorizer Authorizer, users UserRepository | None, requests EmailChangeRequestRepository | None, tokens PasswordTokenRepository | None, refresh_tokens RefreshTokenRepository | None)
     +verify(raw_token str, device_refresh str | None, now datetime) EmailChangeVerified
   }
   class EmailChangePolicy {
@@ -817,6 +818,7 @@ classDiagram
   AccountPrincipalLoader ..|> PrincipalLoader
   AccountPrincipalLoader --> AccountSessionRepository
   ProfileRouter --> ProfileService : Depends
+  ProfileRouter --> Authorizer : can_edit 用 allows_system_role
   ProfileRouter --> PasswordChangeService : Depends
   ProfileRouter --> NotificationPreferenceService : Depends
   GoogleLinkRouter --> GoogleLinkService : Depends
@@ -867,6 +869,7 @@ classDiagram
   EmailChangeVerificationService --> PasswordTokenRepository
   EmailChangeVerificationService --> RefreshTokenRepository
   EmailChangeVerificationService --> SessionService
+  EmailChangeVerificationService --> Authorizer : 權杖所屬帳號的編輯格
   class UsersRouter {
     <<router router/users.py>>
     +list_users(request, grant AccessGrant, service, q, role, status, limit, offset) ApiResponse~PaginatedResponse~ManagedUserData~~
@@ -1442,6 +1445,7 @@ sequenceDiagram
   participant C as 落地頁（前端）
   participant R as AccountRouter
   participant S as EmailChangeVerificationService
+  participant Z as Authorizer（core）
   participant Q as EmailChangeRequestRepository
   participant U as UserRepository
   participant SS as SessionService
@@ -1453,8 +1457,10 @@ sequenceDiagram
   U->>DB: UPDATE users SET updated_at = updated_at WHERE id（先鎖 users，再碰待驗證的變更）
   S->>Q: take_if_usable(user_id, hash, now)
   Q->>DB: DELETE account_email_change_request WHERE user_id AND token_hash AND expires_at > now
-  S->>U: get_by_id(user_id)、get_by_email(新 Email)
-  alt 查不到、帳號不在、受影響列數 0（過期、被蓋掉、已取消）、帳號停用或匿名化、新 Email 是目前的或已被占用
+  S->>U: get_by_id(user_id)
+  S->>Z: allows_system_role(account.profile.edit, 帳號的 role, db)
+  S->>U: get_by_email(新 Email)
+  alt 查不到、帳號不在、受影響列數 0（過期、被蓋掉、已取消）、帳號停用或匿名化、帳號角色的編輯格關掉或缺列、新 Email 是目前的或已被占用
     S->>DB: rollback
     R-->>C: 400 連結不能用（一律同一個碼）
   end
@@ -1870,6 +1876,75 @@ sequenceDiagram
 
 這一類紀錄不含個資，個資清除不動它；操作者名稱取自帳號本身，不取自稽核紀錄。
 
+## dashboard
+
+儀表板的後端：沒有表，目前只有一個端點，告訴「還沒有任務角色」的版面要不要顯示行動入口卡 A。service 只呼叫 `app/core/` 的 `Authorizer`，不呼叫別的業務模組，所以沒有要加的 `ignore_imports`；任務角色摘要與任務列由 `task` 模組實作後再從 `DashboardService` 呼叫它的 service 公開函式。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router.py` | `get_dashboard_entry_access` 掛 `require_permission(dashboard.view)`，呼叫 service，用 `ok()` 包成功外層，回應 `Cache-Control: private, no-store` |
+| Service | `service.py` | `DashboardService.entry_access(role)` 以 `Authorizer.allows_system_role` 各算一次 `task.create` 與 `task.list.view`；依賴工廠 `get_dashboard_service` 以 `get_db` 與 `get_authorizer` 組出 service，也在這裡 |
+| Repository | `repository.py` | 只有模組說明、沒有類別：矩陣的讀取歸 `admin` 模組、經 `app/core/` 的 `PermissionMatrixProvider` 取得，`dashboard` 沒有自己的表；保留這個檔是為了符合每個模組都有 router、service、repository、schemas 的分層契約 |
+| Schemas | `schemas.py` | `DashboardEntryAccessData`：`can_create_task`、`can_view_task_list` 兩個布林，輸出名 `canCreateTask`、`canViewTaskList` |
+
+```mermaid
+classDiagram
+  direction LR
+  class DashboardRouter {
+    <<router>>
+    +get_dashboard_entry_access(request, response, grant AccessGrant, service) ApiResponse~DashboardEntryAccessData~
+  }
+  class DashboardService {
+    <<service>>
+    +__init__(db AsyncSession, *, authorizer Authorizer)
+    +entry_access(role SystemRole) DashboardEntryAccessData
+  }
+  class DashboardEntryAccessData {
+    <<schema>>
+    +can_create_task bool
+    +can_view_task_list bool
+  }
+  class Authorizer {
+    <<core>>
+    +allows_system_role(key, role, db) bool
+  }
+  DashboardRouter --> DashboardService : Depends
+  DashboardService --> Authorizer : 兩次
+  DashboardService ..> DashboardEntryAccessData
+```
+
+主要情境：進入儀表板時讀兩格。
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Auth as get_current_principal
+  participant Perm as require_permission(dashboard.view)
+  participant Router as DashboardRouter
+  participant Service as DashboardService
+  participant Authz as Authorizer
+  participant DB
+
+  Client->>Auth: GET /api/v1/dashboard-entry-access（cookie）
+  alt 沒有有效登入狀態
+    Auth-->>Client: 401
+  else 登入有效
+    Auth->>Perm: Principal
+    Perm->>Authz: authorize(principal, dashboard.view, db)
+    alt 格缺漏或矩陣版本列缺漏
+      Perm-->>Client: 403 PERMISSION_DENIED
+    else 固定開啟
+      Perm-->>Router: AccessGrant
+      Router->>Service: entry_access(grant.principal.role)
+      Service->>Authz: allows_system_role(task.create, role, db)
+      Service->>Authz: allows_system_role(task.list.view, role, db)
+      Authz->>DB: 讀矩陣（只讀）
+      Service-->>Router: DashboardEntryAccessData
+      Router-->>Client: 200 envelope，Cache-Control private no-store
+    end
+  end
+```
+
 ## 後端基礎建設
 
 `app/core/` 放換一個業務也照樣需要的東西，業務邏輯一律在 `app/modules/<module>/`；理由見 [ADR-003 的 D3](../../development/adr/003-backend-architecture.mdx#d3-後端採模組內分層)。
@@ -1947,7 +2022,7 @@ backend/
 | `audit_summary.py` | 稽核摘要裡個資的儲存形狀與它唯一的讀法：寫入時把標 `pii` 的非空值搬出 `payload_summary`、原位留 `null` 並加 `pii` 標記；讀取時依標記把 `pii_values` 合回來，已清除的格回「已清除」。純 Python、只用標準庫，不碰 session；公開名稱由 `audit.py` 重新匯出，其他檔案不直接 import 本檔 | `split_personal_data(summary, pii_fields)`（回 `(summary, pii_values)`，沒有個資值時 `pii_values` 為 `None`）、`read_summary(summary, pii_values)`（回 `AuditSummaryView`）、`AuditSummaryView`、`AuditChangeView`、`AuditSlot`、`AuditSummaryError`、`AuditSummaryReason` |
 | `audit_registry.py` | 稽核動作的設定登錄：每個動作的對象種類、是「變更」還是「事件」、任務範圍要不要帶、允許寫進摘要的欄位與每欄是否算個資；登錄表唯讀。新增一種動作只加一筆登錄，不改 `audit.py` | `AuditActionSpec`、`AuditFieldSpec`、`AuditKind`（`change`／`event`）、`TaskScope`（`required`／`forbidden`／`optional`）、`AuditRegistry`（`get` 未登錄時回 `None`；`pii_fields` 依登錄順序列出標為個資的欄位名）、`AUDIT_ACTIONS`（使用者管理的七個 `user.*` 動作，以及第一次連結與更換 Google 帳號的 `user.google_linked`、`user.google_changed`）、`AUDIT_REGISTRY`、`FORBIDDEN_FIELD_FRAGMENTS`、`is_forbidden_field_name`（登錄與寫入共用的欄位名規則）、`MAX_NAME_LENGTH`（64）、`DEFAULT_FIELD_MAX_LENGTH`（256）、`MAX_FIELD_MAX_LENGTH`（1024） |
 | `audit_retention.py` | 稽核個資的保留期清除：每天把寫下已滿 13 個月、還留著個資的紀錄清掉個資，一批一筆交易、時間預算用完就停、隔天接著做；「清除一組紀錄的個資」與「找出某個對象還留著個資的紀錄」都是只產生 SQL 敘述、不做 I/O 的函式，帳號刪除以它們當下清掉這個帳號的個資。只 import `core` 的 `audit` 與 `clock`，見 [§稽核紀錄](#稽核紀錄) | `AuditRetentionPolicy`（`retention_months` 13、`batch_size` 500、`time_budget` 240 秒；`cutoff(now)`；建構時 `retention_months` 小於 1、`batch_size` 不在 1～1000、`time_budget` 不為正就丟 `ValueError`）、`AuditPersonalDataPurge`（`run`，同步 `Session`；13 個月的界線取注入的 `clock`（預設 `utc_now`），時間預算以注入的 `timer`（`MonotonicClock`，預設 `time.monotonic`）量，牆上時間跳動不會提早結束或拖長一次執行；每批 commit 後才檢查預算，例外不接住）、`AuditRetentionOutcome`（`cleared`、`batches`、`complete`）、`due_personal_data(cutoff, limit)`（`Select`；`cutoff` 不帶時區或 `limit` 不在 1～1000 丟 `ValueError`）、`personal_data_of_target(target_type, target_id, limit)`（`Select`；某個對象還留著個資的紀錄 ID，依 `occurred_at`、`id` 由舊到新；`target_type` 或 `target_id` 不是 1～64 字元、`limit` 不在 1～1000 丟 `ValueError`）、`clear_personal_data(event_ids)`（`Update`；空集合、超過 1000 個或含非正整數丟 `ValueError`）、`MAX_BATCH_SIZE`（1000） |
-| `authz.py` | 授權四步裡接在 `get_current_principal` 之後的部分，依序判斷、任一步不通過就停：任務範圍的操作先讀生效中的任務角色（沒有、或作用角色不是他的 → `404`），再判斷鍵在白名單且已啟用、層級相符、矩陣版本列在、每個生效角色的格都在且至少一個為開（否則 `403`），最後依序跑附加條件。生效角色是系統角色、任務角色的聯集，或指定作用角色時只有它。任務識別碼與作用角色只從端點宣告的路徑參數取，無法轉換時回 `404`；`app.state` 缺矩陣提供者、任務範圍的操作缺成員身分讀取者，或宣告的路徑參數不存在，都丟 `RuntimeError`。矩陣與任務成員身分經 Protocol 取得，由持有資料的模組實作、`app.main` 組裝，`core` 不 import 模組；不快取，每次都重讀 | `require_permission`（依賴工廠，參數 `task_id_param`、`acting_role_param`、`conditions`）、`Authorizer`（`authorize`、`check_conditions`）、`PermissionMatrixProvider`、`TaskMembershipReader`、`AccessCondition`（三者為 Protocol）、`ConditionKind`（七種，含預留的 `acting_role`）、`GroundTruthBarrier`、`AccessContext`、`AccessGrant`（含 `acting_role` 與 `matrix_version`）、`MatrixLookup`、`PermissionDeniedError` |
+| `authz.py` | `Authorizer.allows_system_role(key, role, db)` 以第 3 步同一套規則回布林，不丟 `PermissionDeniedError`，資料庫故障原樣往上傳；`get_authorizer` 從 `app.state` 組出 `Authorizer`，`require_permission` 也用它。授權四步裡接在 `get_current_principal` 之後的部分，依序判斷、任一步不通過就停：任務範圍的操作先讀生效中的任務角色（沒有、或作用角色不是他的 → `404`），再判斷鍵在白名單且已啟用、層級相符、矩陣版本列在、每個生效角色的格都在且至少一個為開（否則 `403`），最後依序跑附加條件。生效角色是系統角色、任務角色的聯集，或指定作用角色時只有它。任務識別碼與作用角色只從端點宣告的路徑參數取，無法轉換時回 `404`；`app.state` 缺矩陣提供者、任務範圍的操作缺成員身分讀取者，或宣告的路徑參數不存在，都丟 `RuntimeError`。矩陣與任務成員身分經 Protocol 取得，由持有資料的模組實作、`app.main` 組裝，`core` 不 import 模組；不快取，每次都重讀 | `require_permission`（依賴工廠，參數 `task_id_param`、`acting_role_param`、`conditions`）、`Authorizer`（`authorize`、`check_conditions`）、`PermissionMatrixProvider`、`TaskMembershipReader`、`AccessCondition`（三者為 Protocol）、`ConditionKind`（七種，含預留的 `acting_role`）、`GroundTruthBarrier`、`AccessContext`、`AccessGrant`（含 `acting_role` 與 `matrix_version`）、`MatrixLookup`、`PermissionDeniedError` |
 | `tokens.py` | 從 `AUTH_SECRET` 以用途標籤衍生六把金鑰（access JWT、CSRF、Google 流程 cookie、登入失敗計數鍵的 HMAC 金鑰 `lockout`、現有密碼嘗試次數計數鍵的 HMAC 金鑰 `reauth_limit`、換 Email 次數計數鍵的 HMAC 金鑰 `email_change_limit`，`repr` 都不顯示）；access JWT 的簽發與驗證；不透明 token 與它的雜湊；綁定登入狀態的 CSRF 值；短期簽章 payload | `TokenKeys`（`derive`）、`AccessClaims`、`AccessTokenCodec`（`issue`、`decode`、給 CSRF 用的 `decode_ignoring_expiry`）、`InvalidAccessTokenError`、`new_opaque_token`、`hash_token`、`csrf_value_for`、`sign_payload`、`verify_payload` |
 | `cookies.py` | 發、清與讀登入 cookie 的唯一 helper（B12 入口 5）；四個 cookie 都是 `__Host-`、`Secure`、`Path=/`、`SameSite=Lax`，只有 CSRF cookie 不是 `HttpOnly` | `SessionCookies`：`set_session`（收 access、refresh、CSRF 三個純值與 `expires_at`、`now`）、`set_oidc_flow`、`clear`、`clear_oidc_flow`、`read_access`、`read_refresh`、`read_csrf`、`read_oidc_flow`；cookie 名稱常數與 `OIDC_FLOW_MAX_AGE`（600 秒） |
 | `csrf.py` | CSRF 驗證 middleware（B12 入口 6）；放行清單只寫在這裡，共八條：密碼登入、Google 登入完成、延續、登出、點註冊驗證連結、檢查設定密碼連結、用連結設定密碼、點換 Email 驗證連結 | `CsrfMiddleware`、`CsrfFailedError`、`CSRF_EXEMPT_OPERATIONS`、`CSRF_HEADER`（`X-CSRF-Token`） |
@@ -2902,6 +2977,9 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-09 | `account` 與 `authz.py` 已落地並依實作校正：`ProfileService.get` 另收 router 算好的 `can_edit`，`profile_data` 組十個欄位；`ProfileRouter.get_current_profile` 以 `Depends(get_authorizer)` 與 `allows_system_role` 算 `canEdit`；九個寫入在路由的 `dependencies` 多掛 `REQUIRE_VIEW`；`EmailChangeVerificationService` 建構時必收 `Authorizer`，在帳號檢查之後、改 Email 之前問帳號角色的編輯格（[§account](#account)、[§`core/` 各模組](#core-各模組)） | 同日規劃列中 `account` 與 `authz.py` 的「待實作後依程式校正」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
+| 2026-12-09 | `dashboard` 模組已落地並依實作校正：`router.py`、`service.py`、`schemas.py`、`repository.py`（只有模組說明）；`get_dashboard_entry_access` 掛 `require_permission(dashboard.view)`，回應 `Cache-Control: private, no-store`；`main.py` 以 `tags=["dashboard"]` 掛進 `/api/v1`，`OPENAPI_TAGS` 的順序是 `account`、`dashboard`、`admin`、`health`；`/api/v1` 共三十九個操作（[§dashboard](#dashboard)、[§模組一覽](#模組一覽)） | 同日規劃列中 `dashboard` 的「待實作後依程式校正」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
+| 2026-12-09 | 權限設定收窄個人設定與儀表板（規劃，待實作後依程式校正）：新增 `dashboard` 模組與 `getDashboardEntryAccess`；`authz.py` 加 `Authorizer.allows_system_role` 與 `get_authorizer`；`account` 的個人資料回應加 `canEdit`、存通知偏好改看檢視格、換 Email 驗證連結看權杖所屬帳號的編輯格（[§dashboard](#dashboard)、[§account](#account)、[§`core/` 各模組](#core-各模組)） | §預定模組與資料表歸屬 `dashboard` 列的「未實作」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
 | 2026-12-08 | `admin` 角色設定已落地並依實作校正：`all_cells()` 回 `MatrixRow`（tuple），由 service 轉成 `matrix_rules.StoredCell`；`matrix_rules` 多了 `ROLE_LAYERS`、`MATRIX_ROLES`、`ordered_keys()`，`check_submission` 收 `SubmittedCell` Protocol；稽核的動作名與對象常數放在 `repository.py`，寫入與讀取共用；操作紀錄的 `limit`、`offset` 逐一宣告成 query 參數；`create_app` 的掛載移到 `_mount_modules`；`account` 的 `names_of` 回 `UserNameRow`、`actor_names` 另匯出上限常數 `MAX_ACTOR_IDS`（[§admin](#admin)、[§account](#account)、[§app factory 與 lifespan](#app-factory-與-lifespan)） | 同日規劃列的 `all_cells() list~StoredCell~`、`check_submission(Sequence~RoleMatrixCellInput~)` 與「常數在 `role_settings.py`」 | [#729](https://github.com/label-suite/label-suite/issues/729) |
 | 2026-12-08 | `admin` 加角色設定（規劃，待實作後依程式校正）：三個端點 `getRoleMatrix`、`updateRoleMatrix`、`listRoleMatrixChanges` 掛進 `/api/v1`，每個都同時要求 `admin.role_settings.view` 與 `.manage`、`OPENAPI_TAGS` 加 `admin`；service 拆成套件（`matrix_provider.py`、`matrix_rules.py`、`role_settings.py`、`operation_log.py`、`errors.py`），儲存以鎖版本列的條件式 `UPDATE` 做樂觀鎖（0 列時重讀版本：版本列不在記 WARNING 回 `403`，否則 `409`）、與已儲存的列比對有差異才改格、加版本並寫稽核；`audit_registry` 登錄 `role_permission.updated`；`AppError` 加 `errors`，讓 `400` 的應用規則錯誤逐欄位帶出；`AdminPermissionMatrixProvider` 在版本列不在或固定格被改壞時記 WARNING；`account` 加給其他模組的 `actor_names`，`admin` → `account` 是第一條跨模組放行（[§admin](#admin)、[§預期的跨模組呼叫](#預期的跨模組呼叫)、[§稽核紀錄](#稽核紀錄)、[§錯誤怎麼對到 envelope](#錯誤怎麼對到-envelope)、[§app factory 與 lifespan](#app-factory-與-lifespan)） | §admin「本模組沒有端點」；`admin` 的 router 不掛進 app | [#729](https://github.com/label-suite/label-suite/issues/729)；[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)、[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
 | 2026-12-07 | `account` 加更換連結的 Google 帳號（已落地並依實作校正）：新 router 檔 `router/google_link.py` 放連結與更換的四個 handler（`profile.py` 的兩個搬過去，維持 B11 的行數上限）；新 service `GoogleAccountChangeService`（`google_change.py`）以用途 `change` 的流程完成更換，鎖列重讀後才寫、保留本地密碼，commit 後以 `BackgroundTasks` 排通知信（`google_change_mail.py`）；`GoogleOidcFlow` 多一種用途 `change` 與 `recorded_email`；第一次連結、登入時自動連結與更換都寫稽核紀錄（`google_audit.py`，`core.audit_registry` 加 `user.google_linked`、`user.google_changed`）（[§account](#account)、[§`core/` 各模組](#core-各模組)、[§稽核紀錄](#稽核紀錄)） | §account「個人設定另有十一個端點」、Router 列「`profile.py`（個人設定的十一個）」與 `router/__init__.py`「兩個 `APIRouter`」 | [#953](https://github.com/label-suite/label-suite/issues/953) |

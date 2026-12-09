@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+import { ReadOnlyField } from "../read-only-field";
+
 /** Props of {@link EmailRow}. */
 export interface EmailRowProps {
   /** The Email as the backend masked it, e.g. `ms.***@gmail.com`. */
@@ -14,6 +16,8 @@ export interface EmailRowProps {
   onOpen: () => void;
   /** The 「變更」 button, so the page can return focus to it. */
   buttonRef?: Ref<HTMLButtonElement>;
+  /** The editing cell is closed: only the masked value as text, no button and no hint. */
+  locked?: boolean;
 }
 
 /**
@@ -25,9 +29,17 @@ export interface EmailRowProps {
  * `aria-disabled`, so it stays in the Tab order, a click does nothing, and the
  * hint under the row describes it.
  */
-export function EmailRow({ maskedEmail, available, onOpen, buttonRef }: EmailRowProps) {
+export function EmailRow({
+  maskedEmail,
+  available,
+  onOpen,
+  buttonRef,
+  locked = false,
+}: EmailRowProps) {
   const { t } = useTranslation("profile");
   const hintId = useId();
+
+  if (locked) return <ReadOnlyField label={t("info.emailMaskedLabel")} value={maskedEmail} />;
 
   return (
     <div className="flex flex-col gap-1.5">

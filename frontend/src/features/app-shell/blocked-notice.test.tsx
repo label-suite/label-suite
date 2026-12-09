@@ -18,6 +18,8 @@ const LANDING = "/dashboard/dashboard";
 const ANNOTATION_ZH = "你目前在任何任務都沒有標記或審核角色，所以還不能進入標記作業。";
 const ANNOTATION_EN =
   "You don't have an annotation or review role in any task yet, so you can't open Annotation.";
+const PROFILE_VIEW_ZH = "無權限檢視個人設定";
+const PROFILE_VIEW_EN = "No permission to view profile settings";
 const DATASET_ZH = "資料集分析需要你在這個任務擔任專案負責人或審核員。";
 
 type Router = ReturnType<typeof createMemoryRouter>;
@@ -80,6 +82,26 @@ describe("BlockedNotice", () => {
     await arriveBlocked(blockedNoticeState("datasetAnalysis"));
 
     expect(screen.getByRole("alert")).toHaveTextContent(DATASET_ZH);
+  });
+
+  it("shows the profile-settings explanation once, then clears the router state", async () => {
+    const current = await arriveBlocked(blockedNoticeState("profileView"));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(PROFILE_VIEW_ZH);
+    await waitFor(() => {
+      expect(current.state.location.state).toBeNull();
+    });
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
+  it("shows the profile-settings explanation in English", async () => {
+    await act(async () => {
+      await changeInterfaceLanguage("en");
+    });
+
+    await arriveBlocked(blockedNoticeState("profileView"));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(PROFILE_VIEW_EN);
   });
 
   it("clears the router state but keeps showing the explanation", async () => {

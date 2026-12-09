@@ -220,3 +220,49 @@ describe("reconcileLocation, row 5: any other page change", () => {
     expect(result.state.activeId).toBe("new-1");
   });
 });
+
+describe("reconcileLocation and the fresh marks (只有這次到達才新開的頁籤)", () => {
+  it("marks a tab the open rule just opened as fresh", () => {
+    const result = reconcileLocation(input(threeTabs(), "/p/D"), context());
+
+    expect(result.action).toBe("open");
+    expect(result.state.freshIds).toEqual(["new-1"]);
+  });
+
+  it("marks the opened tab on the first judgement of a mount too", () => {
+    const result = reconcileLocation(input(threeTabs(), "/p/D", { firstInMount: true }), context());
+
+    expect(result.state.freshIds).toEqual(["new-1"]);
+  });
+
+  it("does not mark a tab it only switches to", () => {
+    const result = reconcileLocation(input(threeTabs(), "/p/A"), context());
+
+    expect(result.action).toBe("switch");
+    expect(result.state.freshIds).toEqual([]);
+  });
+
+  it("does not mark the tab it syncs, or the one restored after a reload", () => {
+    const synced = reconcileLocation(
+      input(threeTabs(), "/p/C", { expectedUrl: "/p/C" }),
+      context(),
+    );
+    const restored = reconcileLocation(
+      input(threeTabs(), "/p/B?view=overview", { firstInMount: true }),
+      context(),
+    );
+
+    expect(synced.action).toBe("sync");
+    expect(synced.state.freshIds).toEqual([]);
+    expect(restored.state.freshIds).toEqual([]);
+  });
+
+  it("marks the one tab of the single-tab mode on every arrival", () => {
+    const result = reconcileLocation(
+      input(stateOf(plainTabs("A"), "A"), "/p/D", { singleTab: true }),
+      context(),
+    );
+
+    expect(result.state.freshIds).toEqual(["new-1"]);
+  });
+});

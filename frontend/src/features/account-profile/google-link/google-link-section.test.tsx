@@ -472,3 +472,41 @@ describe("Google 連結的追蹤碼 (error-trace-id)", () => {
     expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
   });
 });
+
+describe("locked (編輯個人資料與密碼被關掉)", () => {
+  /** Renders the locked section; no query client or router is needed because it sends nothing. */
+  function renderLocked(profile: ProfileData) {
+    render(<GoogleLinkSection profile={profile} notify={() => undefined} locked />);
+    return screen.getByRole("region", { name: "連結 Google 帳號" });
+  }
+
+  it("[01-04-S182] shows 已連結 and the Google Email as text, with no button", () => {
+    const section = renderLocked(LINKED_WITH_PASSWORD_PROFILE);
+
+    expect(section).toHaveTextContent("已連結");
+    expect(within(section).getByText("ming.chen@gmail.com")).toBeInTheDocument();
+    expect(within(section).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("[01-04-S203] drops the no-unlink line and the no-password hint", () => {
+    const section = renderLocked({ ...LINKED_WITH_PASSWORD_PROFILE, hasPassword: false });
+
+    expect(section).not.toHaveTextContent("目前不提供解除連結。");
+    expect(section).not.toHaveTextContent("設定密碼後才能更換 Google 帳號");
+    expect(section).not.toHaveTextContent("定期更新密碼");
+  });
+
+  it("shows only 尚未連結 when nothing is linked, without the consequence or the entry", () => {
+    const section = renderLocked(SPEC_PROFILE);
+
+    expect(section).toHaveTextContent("尚未連結");
+    expect(section).not.toHaveTextContent(CONSEQUENCE);
+    expect(within(section).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("draws no banner even when the callback page left a flag", () => {
+    const section = renderLocked(SPEC_PROFILE);
+
+    expect(within(section).queryByRole("alert")).not.toBeInTheDocument();
+  });
+});

@@ -44,6 +44,7 @@ from app.modules.account.router.profile import EXPECTED_ACCOUNT_HEADER
 from app.modules.account.service import AccountPrincipalLoader, create_login_failure_store
 from app.modules.admin.router import router as admin_router
 from app.modules.admin.service import AdminPermissionMatrixProvider
+from app.modules.dashboard.router import router as dashboard_router
 from app.modules.health.router import router as health_router
 
 __all__ = ["API_V1_ERROR_RESPONSES", "OPENAPI_TAGS", "create_api_router", "create_app"]
@@ -64,6 +65,7 @@ API_V1_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
 
 OPENAPI_TAGS: list[dict[str, str]] = [
     {"name": "account", "description": "Sign-in, sessions and the signed-in caller."},
+    {"name": "dashboard", "description": "Dashboard entry permissions of the signed-in caller."},
     {"name": "admin", "description": "Role permission matrix and its change history."},
     {"name": "health", "description": "Service and database availability check."},
 ]
@@ -177,6 +179,7 @@ def _mount_modules(app: FastAPI) -> None:
     api = create_api_router()
     api.include_router(health_router, tags=["health"])
     api.include_router(account_router, tags=["account"])
+    api.include_router(dashboard_router, tags=["dashboard"])
     api.include_router(admin_router, tags=["admin"])
     app.include_router(api)
 

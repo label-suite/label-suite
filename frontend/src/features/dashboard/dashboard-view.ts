@@ -5,6 +5,8 @@
  */
 import type { TaskRole } from "@/lib/task-roles";
 
+import type { DashboardEntryAccessState } from "./use-dashboard-entry-access";
+
 /**
  * The slice of the task-role source this function reads. The role type comes
  * from lib/task-roles; the state shape is still declared here rather than
@@ -24,6 +26,7 @@ export type DashboardView =
   | "loading"
   | "error"
   | "noTaskRole"
+  | "noTaskRoleTwoCards"
   | "projectLeader"
   | "reviewer"
   | "annotator";
@@ -37,11 +40,15 @@ export type DashboardView =
  *
  * @param systemRole The signed-in person's system role as received.
  * @param taskRoleState The task-role source's state; ignored for `super_admin`.
+ * @param entryAccess The two cells that decide card A; read only for a member with no task role.
  * @returns Exactly one view; project leader outranks reviewer outranks annotator.
+ *   With no task role the layout waits for the two cells (`loading`), fails with them
+ *   (`error`), and then is three cards or, when either cell is closed, two.
  */
 export function resolveDashboardView(
   systemRole: string,
   taskRoleState: DashboardTaskRoleState,
+  entryAccess: DashboardEntryAccessState,
 ): DashboardView {
   if (systemRole === "super_admin") {
     return "systemAdmin";
@@ -65,5 +72,18 @@ export function resolveDashboardView(
   if (held.has("annotator")) {
     return "annotator";
   }
-  return "noTaskRole";
+  return noTaskRoleView(entryAccess);
+}
+
+/** The no-task-role layout once the two cells are known; the skeleton or the error before that. */
+function noTaskRoleView(entryAccess: DashboardEntryAccessState): DashboardView {
+  if (entryAccess.status === "error") {
+    return "error";
+  }
+  if (entryAccess.status !== "ready") {
+    return "loading";
+  }
+  return entryAccess.canCreateTask && entryAccess.canViewTaskList
+    ? "noTaskRole"
+    : "noTaskRoleTwoCards";
 }

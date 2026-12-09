@@ -48,7 +48,8 @@
   },
   "blocked": {
     "annotation": "你目前在任何任務都沒有標記或審核角色，所以還不能進入標記作業。",
-    "datasetAnalysis": "資料集分析需要你在這個任務擔任專案負責人或審核員。"
+    "datasetAnalysis": "資料集分析需要你在這個任務擔任專案負責人或審核員。",
+    "profileView": "無權限檢視個人設定"
   },
   "collapse": {
     "collapse": "收合側欄",

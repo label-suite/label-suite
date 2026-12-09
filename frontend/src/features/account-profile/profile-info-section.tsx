@@ -12,6 +12,7 @@ import { FieldMessage } from "./field-message";
 import type { AccountName, Notify } from "./notice";
 import { PendingEmailChangeNotice } from "./email-change/pending-email-change-notice";
 import { ProfileSectionCard } from "./profile-section-card";
+import { ReadOnlyField, ReadOnlyList } from "./read-only-field";
 import { SubmitButton } from "./submit-button";
 import type { EmailChangeController } from "./email-change/use-email-change";
 import { useProfileInfoForm, type ProfileInfoForm } from "./use-profile-info-form";
@@ -27,6 +28,8 @@ export interface ProfileInfoSectionProps {
   notify: Notify;
   /** The page's Email change: 「變更」, the pending notice and its resend. */
   emailChange: EmailChangeController;
+  /** The editing cell is closed: plain values only, no form (ui-design §畫面狀態 鎖住的樣子). */
+  locked?: boolean;
 }
 
 /** Props of {@link EmailField}. */
@@ -35,23 +38,27 @@ interface EmailFieldProps {
   profile: ProfileData;
   /** The page's Email change. */
   emailChange: EmailChangeController;
+  /** The editing cell is closed: the masked value only. */
+  locked?: boolean;
 }
 
 /** The Email row and, under it, any pending Email change (ui-design.md §版面與控制項對照 區塊三). */
-function EmailField({ profile, emailChange }: EmailFieldProps) {
+function EmailField({ profile, emailChange, locked = false }: EmailFieldProps) {
   return (
-    <div className="flex flex-col gap-(--space-sm)">
+    <div className={locked ? "contents" : "flex flex-col gap-(--space-sm)"}>
       <EmailRow
         maskedEmail={profile.maskedEmail}
         available={profile.emailChangeAvailable}
         onOpen={emailChange.open}
         buttonRef={emailChange.changeButtonRef}
+        locked={locked}
       />
       {profile.pendingEmailChange === null ? null : (
         <PendingEmailChangeNotice
           email={profile.pendingEmailChange.email}
           canResend={profile.emailChangeAvailable}
           resend={emailChange.resend}
+          locked={locked}
         />
       )}
     </div>
@@ -81,18 +88,49 @@ function AvatarEditor({
 }
 
 /**
+ * The profile section while the editing cell is closed (ui-design.md §畫面狀態
+ * 鎖住的樣子): the avatar as a picture and the name, contact and masked Email as
+ * plain text. No field, no button, no section description, no pending notice.
+ */
+function LockedProfileInfo({ profile, account, emailChange }: ProfileInfoSectionProps) {
+  const { t } = useTranslation("profile");
+  const saved = useSavedAvatar(account.id, profile.avatarUrl);
+
+  return (
+    <ProfileSectionCard id="profile-section" title={t("info.title")}>
+      <div className="flex flex-col gap-(--space-md)">
+        <AvatarSlot
+          locked
+          account={account}
+          image={saved}
+          removable={false}
+          disabled={false}
+          invalid={false}
+          onChange={() => undefined}
+        />
+        <ReadOnlyList>
+          <ReadOnlyField label={t("info.name")} value={profile.name} />
+          <ReadOnlyField label={t("info.contact")} value={profile.contactInfo} />
+          <EmailField profile={profile} emailChange={emailChange} locked />
+        </ReadOnlyList>
+      </div>
+    </ProfileSectionCard>
+  );
+}
+
+/**
  * The profile section (ui-design.md §元件樹 ProfileInfoSection): the avatar
  * position, the required name, the contact with its live count, the masked
  * read-only Email with 「變更」 and, under it, any pending Email change, then
  * Save. Nothing here changes a role, a status or another account (spec
  * account-profile 「沒有改自己角色、停用自己或動別人帳號的操作」).
  */
-export function ProfileInfoSection({
-  profile,
-  account,
-  notify,
-  emailChange,
-}: ProfileInfoSectionProps) {
+export function ProfileInfoSection(props: ProfileInfoSectionProps) {
+  return props.locked ? <LockedProfileInfo {...props} /> : <EditableProfileInfo {...props} />;
+}
+
+/** The editable profile section: the form and its draft. */
+function EditableProfileInfo({ profile, account, notify, emailChange }: ProfileInfoSectionProps) {
   const { t } = useTranslation("profile");
   const form = useProfileInfoForm(profile, account, notify);
   const ids = { name: useId(), contact: useId(), hint: useId(), count: useId(), alert: useId() };

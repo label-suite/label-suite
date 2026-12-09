@@ -5,6 +5,7 @@
  * tampered URLs dropped. sessionStorage is replaced by an in-memory double or
  * by one that throws; nothing of this project is mocked.
  */
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { isRecord } from "@/lib/type-guards";
@@ -13,14 +14,18 @@ import {
   WORKSPACE_TABS_STORAGE_KEY,
   clearWorkspaceTabs,
   commitWorkspaceTabs,
+  consumeFresh,
   getWorkspaceTabsSnapshot,
   loadWorkspaceTabs,
   registerUnsavedConfirm,
   reportBlocked,
   reportTaskName,
   reportUnsaved,
+  removeTab,
   subscribeWorkspaceTabs,
   unsavedConfirmFor,
+  useActiveTabBlocked,
+  useActiveTabFresh,
 } from "./store";
 import { WORKSPACE, plainTabs, stateOf, tab } from "./tab-fixtures.test-helper";
 import { toClosed } from "./tab-model";
@@ -337,5 +342,96 @@ describe("the page-facing reports", () => {
     reportBlocked(true);
 
     expect(JSON.stringify(stored(window.sessionStorage))).not.toContain("blocked");
+  });
+});
+
+describe("fresh marks and removing a tab", () => {
+  beforeEach(() => {
+    loadWorkspaceTabs("user-1");
+  });
+
+  it("never stores the fresh marks, and a reload restores tabs as not fresh", () => {
+    commitWorkspaceTabs(stateOf(plainTabs("A", "B"), "B", [], [], ["B"]));
+
+    expect(JSON.stringify(stored(window.sessionStorage))).not.toContain("fresh");
+    loadWorkspaceTabs("user-1");
+    expect(getWorkspaceTabsSnapshot().state.freshIds).toEqual([]);
+  });
+
+  it("consumeFresh drops only that tab's mark", () => {
+    commitWorkspaceTabs(stateOf(plainTabs("A", "B"), "B", [], [], ["A", "B"]));
+
+    consumeFresh("B");
+
+    expect(getWorkspaceTabsSnapshot().state.freshIds).toEqual(["A"]);
+  });
+
+  it("removeTab leaves the recently closed list alone and clears the tab's marks", () => {
+    const closed = toClosed(tab("Z", "/p/Z"));
+    commitWorkspaceTabs(stateOf(plainTabs("A", "B"), "B", [closed], ["B"], ["B"]));
+
+    removeTab("B");
+
+    const { state } = getWorkspaceTabsSnapshot();
+    expect(state.tabs.map((each) => each.id)).toEqual(["A"]);
+    expect(state.recentlyClosed).toEqual([closed]);
+    expect(state.freshIds).toEqual([]);
+    expect(state.blockedIds).toEqual([]);
+    expect(state.activeId).toBeNull();
+  });
+
+  it("removeTab of an unknown id changes nothing", () => {
+    commitWorkspaceTabs(stateOf(plainTabs("A"), "A"));
+    const before = getWorkspaceTabsSnapshot();
+
+    removeTab("nope");
+
+    expect(getWorkspaceTabsSnapshot()).toBe(before);
+  });
+
+  it("useActiveTabFresh follows the active tab's mark until it is consumed", () => {
+    commitWorkspaceTabs(stateOf(plainTabs("A", "B"), "B", [], [], ["B"]));
+    const { result } = renderHook(() => useActiveTabFresh());
+    expect(result.current).toBe(true);
+
+    act(() => {
+      consumeFresh("B");
+    });
+
+    expect(result.current).toBe(false);
+  });
+
+  it("useActiveTabBlocked survives a switch away and back, and ends on reportBlocked(false)", () => {
+    commitWorkspaceTabs(stateOf(plainTabs("A", "B"), "B"));
+    const { result } = renderHook(() => useActiveTabBlocked());
+    expect(result.current).toBe(false);
+
+    act(() => {
+      reportBlocked(true);
+    });
+    expect(result.current).toBe(true);
+
+    act(() => {
+      commitWorkspaceTabs({ ...getWorkspaceTabsSnapshot().state, activeId: "A" });
+    });
+    expect(result.current).toBe(false);
+    act(() => {
+      commitWorkspaceTabs({ ...getWorkspaceTabsSnapshot().state, activeId: "B" });
+    });
+    expect(result.current).toBe(true);
+
+    act(() => {
+      reportBlocked(false);
+    });
+    expect(result.current).toBe(false);
+  });
+
+  it("keeps only the active tab's fresh mark in the single-tab mode", () => {
+    useStorage(refusingStorage());
+    loadWorkspaceTabs("user-1");
+
+    commitWorkspaceTabs(stateOf(plainTabs("A", "B"), "B", [], [], ["A", "B"]));
+
+    expect(getWorkspaceTabsSnapshot().state.freshIds).toEqual(["B"]);
   });
 });

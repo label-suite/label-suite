@@ -376,6 +376,21 @@ describe("連結用途的回程", () => {
     },
   );
 
+  it("前往 Google 時編輯權限被關掉: a 403 PERMISSION_DENIED goes back to the profile with no flag at all", async () => {
+    const links = countLinks(() => profileErrorResponse("PERMISSION_DENIED", 403));
+
+    const router = renderCallback(LINK, { before: "/account/profile" });
+
+    await expectPath(router, "/account/profile");
+    expect(await screen.findByText("profile page null")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/googleLinkFailed|googleLinkUnavailable|googleChangeFailed/),
+    ).toBeNull();
+    expect(router.state.historyAction).toBe("REPLACE");
+    expect(router.state.location.search).toBe("");
+    expect(links.count()).toBe(1);
+  });
+
   it.each([
     [
       "[01-04-S66] Google 驗證不通過後回到個人設定",

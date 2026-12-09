@@ -204,6 +204,30 @@ export interface CreatedUserDataResponse {
 }
 
 /**
+ * The caller's own two permission cells that decide the dashboard's action entries.
+ *
+ * Nothing else about the matrix is part of it: no other cell, role, matrix version, task
+ * role or task identifier.
+ *
+ * Attributes:
+ *     can_create_task: Whether the caller's system role has ``task.create`` on.
+ *     can_view_task_list: Whether the caller's system role has ``task.list.view`` on.
+ */
+export interface DashboardEntryAccessData {
+  canCreateTask: boolean;
+  canViewTaskList: boolean;
+}
+
+export interface DashboardEntryAccessDataResponse {
+  code: string;
+  data: DashboardEntryAccessData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
  * Asking to change the caller's Email to ``new_email``.
  *
  * No account identifier is a field, so sending one fails with ``extra_forbidden``.
@@ -815,9 +839,13 @@ export interface PermissionKeyData {
  *         expired; ``None`` when there is none, it expired, was used or was cancelled.
  *     email_change_available: Whether this deployment can mail a verification link,
  *         so the caller may change the Email; the pending change is answered either way.
+ *     can_edit: Whether the caller's system role has ``account.profile.edit`` on; the
+ *         screen locks the four sections with it. A save and a read of the matrix are
+ *         separate checks, so this never replaces the refusal of a write.
  */
 export interface ProfileData {
   avatarUrl: string | null;
+  canEdit: boolean;
   contactInfo: string;
   emailChangeAvailable: boolean;
   googleEmail: string | null;

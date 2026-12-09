@@ -75,15 +75,17 @@ def profile_data(
     *,
     policy: EmailChangePolicy,
     email_change_available: bool,
+    can_edit: bool,
     now: datetime,
 ) -> ProfileData:
-    """Return the nine profile fields of ``user``; the Email masked, secrets as booleans.
+    """Return the ten profile fields of ``user``; the Email masked, secrets as booleans.
 
     Args:
         user: The caller's account.
         pending: The account's pending Email change as stored, expired or not.
         policy: Gives the seconds until a resend.
         email_change_available: Whether this deployment has a mail service.
+        can_edit: Whether the caller's ``account.profile.edit`` cell is on.
         now: The platform's current time; a change expiring at or before it is left out.
     """
     linked = user.google_subject is not None
@@ -97,6 +99,7 @@ def profile_data(
         google_email=user.google_email if linked else None,
         pending_email_change=pending_email_change(pending, policy, now),
         email_change_available=email_change_available,
+        can_edit=can_edit,
     )
 
 
@@ -136,14 +139,20 @@ class ProfileService:
         self._email_changes = email_changes or EmailChangeRequestRepository(db)
         self._avatar_reclaims = avatar_reclaims or AsyncAvatarReclaimRepository(db)
 
-    async def get(self, user_id: uuid.UUID, now: datetime) -> ProfileData:
+    async def get(self, user_id: uuid.UUID, now: datetime, *, can_edit: bool) -> ProfileData:
         """Return the account's profile as of ``now``.
+
+        Args:
+            user_id: The caller's account.
+            now: The platform's current time, for the pending Email change.
+            can_edit: Whether the caller's edit cell is on, as the router found out;
+                answered as ``canEdit``.
 
         Raises:
             AuthenticationRequiredError: The account vanished, was deactivated or was
                 deleted after authorization.
         """
-        return await self._data(await self._account(user_id, fresh=True), now)
+        return await self._data(await self._account(user_id, fresh=True), now, can_edit=can_edit)
 
     async def update(
         self, user_id: uuid.UUID, name: str, contact_info: str, now: datetime
@@ -155,6 +164,10 @@ class ProfileService:
             name: Already validated and trimmed by ``DisplayName``.
             contact_info: Already validated; stored as given.
             now: The platform's current time, for the pending Email change.
+
+        Returns:
+            The changed profile; ``canEdit`` is ``True``, because a save only gets here
+            after the edit cell was found on.
 
         Side effects:
             Updates ``users.name``, ``users.contact_info`` and ``updated_at``; commits.
@@ -240,7 +253,7 @@ class ProfileService:
                         self._avatar_reclaim_policy.eligible_at(now),
                     )
             await self._db.flush()
-            data = await self._data(user, now)
+            data = await self._data(user, now, can_edit=True)
             committing = True
             await self._db.commit()
         except BaseException as exc:
@@ -277,12 +290,13 @@ class ProfileService:
             if batch is not None:
                 await to_thread.run_sync(_discard_batch, batch)
 
-    async def _data(self, user: User, now: datetime) -> ProfileData:
+    async def _data(self, user: User, now: datetime, *, can_edit: bool) -> ProfileData:
         return profile_data(
             user,
             await self._email_changes.get_for_user(user.id),
             policy=self._policy,
             email_change_available=self._email_change_available,
+            can_edit=can_edit,
             now=now,
         )
 

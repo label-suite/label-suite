@@ -23,6 +23,35 @@ export interface AvatarSlotProps {
   invalid: boolean;
   /** Stage a file or an explicit removal. */
   onChange: (file: File | null) => void;
+  /** The editing cell is closed: only the picture, out of the tab order, with no actions. */
+  locked?: boolean;
+}
+
+/** Props of {@link AvatarPicture}. */
+interface AvatarPictureProps {
+  /** Account used to derive the default initials. */
+  account: AccountName;
+  /** The image to show, if any. */
+  image: Blob | undefined;
+  /** Receives the image element, so the blob URL is released on leave. */
+  imageRef: ReturnType<typeof useBlobImage>;
+}
+
+/** The 72px circle: the picture, or the initials when there is none. */
+function AvatarPicture({ account, image, imageRef }: AvatarPictureProps) {
+  return (
+    <span
+      data-testid="avatar-preview"
+      aria-hidden="true"
+      className="flex size-[72px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-ring text-(length:--text-h3) font-bold text-primary-foreground"
+    >
+      {image ? (
+        <img ref={imageRef} alt="" className="size-full object-cover object-center" />
+      ) : (
+        avatarInitials(shownName({ ...account, roleLabelKey: "" }))
+      )}
+    </span>
+  );
 }
 
 /** A native file picker with a keyboard-operable circular preview. */
@@ -33,6 +62,7 @@ export function AvatarSlot({
   disabled,
   invalid,
   onChange,
+  locked = false,
 }: AvatarSlotProps) {
   const { t } = useTranslation("profile");
   const picker = useRef<HTMLInputElement>(null);
@@ -40,6 +70,13 @@ export function AvatarSlot({
   const hint = useId();
   const error = useId();
   const imageRef = useBlobImage(image);
+  if (locked) {
+    return (
+      <div className="mb-(--space-sm) flex min-w-0 items-end gap-(--space-md)">
+        <AvatarPicture account={account} image={image} imageRef={imageRef} />
+      </div>
+    );
+  }
   return (
     <div className="mb-(--space-sm) flex min-w-0 items-end gap-(--space-md)">
       {/* The 72px avatar (avatar.md) and the 3px focus outline offset have no matching token. */}
@@ -52,17 +89,7 @@ export function AvatarSlot({
         className="group relative size-[72px] shrink-0 cursor-pointer rounded-full outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[3px] focus-visible:outline-ring disabled:cursor-default"
         onClick={() => picker.current?.click()}
       >
-        <span
-          data-testid="avatar-preview"
-          aria-hidden="true"
-          className="flex size-full items-center justify-center overflow-hidden rounded-full bg-ring text-(length:--text-h3) font-bold text-primary-foreground"
-        >
-          {image ? (
-            <img ref={imageRef} alt="" className="size-full object-cover object-center" />
-          ) : (
-            avatarInitials(shownName({ ...account, roleLabelKey: "" }))
-          )}
-        </span>
+        <AvatarPicture account={account} image={image} imageRef={imageRef} />
         <span
           aria-hidden="true"
           className="absolute inset-0 flex items-center justify-center rounded-full bg-foreground/50 text-primary-foreground opacity-0 transition-opacity group-hover:opacity-100 motion-reduce:transition-none"

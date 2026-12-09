@@ -71,7 +71,7 @@
     "newHint": "至少 8 個字元，含大寫英文、小寫英文與數字",
     "change": "修改密碼",
     "set": "設定密碼",
-    "ssoBanner": "設定密碼後即可同時使用電子郵件與密碼登入",
+    "ssoBanner": "設定密碼後即可同時使用 Email / Password 登入",
     "show": "顯示密碼",
     "hide": "隱藏密碼",
     "toggleLabel": "{{action}}（{{field}}）",
@@ -94,7 +94,7 @@
     "inApp": "站內通知",
     "email": "電子郵件",
     "save": "儲存設定",
-    "saved": "通知設定已儲存",
+    "saved": "設定已儲存",
     "toggleLabel": "{{event}} — {{channel}}",
     "events": {
       "annotation_completed": {
@@ -142,6 +142,15 @@
     "noPasswordHint": "設定密碼後才能更換 Google 帳號",
     "changeSame": "沒有更換 Google 帳號，你選的是目前連結的帳號",
     "changeFailed": "沒有更換 Google 帳號，請再試一次"
+  },
+  "locked": {
+    "notice": "目前的權限設定讓你無法修改個人資料與密碼。請聯絡平台維運人員檢查權限設定。",
+    "empty": "—"
+  },
+  "denied": {
+    "title": "無法開啟個人設定",
+    "description": "目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。",
+    "back": "回儀表板"
   },
   "error": {
     "unavailable": "平台暫時沒有回應，請稍後再試。"

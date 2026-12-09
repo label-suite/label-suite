@@ -63,6 +63,7 @@ export const SPEC_PROFILE: ProfileData = {
   googleEmail: null,
   pendingEmailChange: null,
   emailChangeAvailable: true,
+  canEdit: true,
 };
 
 /** Linked to Google with its Email recorded and a local password: the change entry shows. */

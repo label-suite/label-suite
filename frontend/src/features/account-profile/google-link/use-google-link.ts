@@ -14,19 +14,18 @@
  * `createGoogleLinkChangeAuthorization`, and a refused start that is not the
  * field's says 「沒有更換 Google 帳號，請再試一次」.
  */
-import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isApiError, isAuthError, traceIdOf } from "@/api/api-error";
+import { isAccessLoss, isApiError, traceIdOf } from "@/api/api-error";
 import {
-  getGetCurrentSessionQueryKey,
   useCreateGoogleLinkAuthorization,
   useCreateGoogleLinkChangeAuthorization,
 } from "@/api/generated/label-suite";
 import type { GoogleAuthorizationData } from "@/api/generated/label-suite.schemas";
 import { goToExternalUrl } from "@/lib/external-navigation";
 
+import { useReportAccessLoss } from "../access-loss-report";
 import type { Notify } from "../notice";
 import { useGoogleLinkNotice, type GoogleLinkNotice } from "./use-google-link-notice";
 import type { CurrentCredentialError } from "../use-password-form";
@@ -96,7 +95,7 @@ export function useGoogleLink(
   notify: Notify,
 ): GoogleLink {
   const { t } = useTranslation("profile");
-  const queryClient = useQueryClient();
+  const reportAccessLoss = useReportAccessLoss();
   const linkMutation = useCreateGoogleLinkAuthorization();
   const changeMutation = useCreateGoogleLinkChangeAuthorization();
   const purpose: GoogleLinkPurpose = googleLinked ? "change" : "link";
@@ -105,6 +104,11 @@ export function useGoogleLink(
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<CurrentCredentialError>();
   const sending = useRef(false);
+  const cancel = () => {
+    setStep("idle");
+    setPassword("");
+    setPasswordError(undefined);
+  };
 
   /** Sends the start; `currentPassword` is left out only for a link without a local password. */
   const start = (currentPassword: string | undefined, back: GoogleLinkStep) => {
@@ -119,8 +123,12 @@ export function useGoogleLink(
       },
       onError: (error: unknown) => {
         sending.current = false;
-        if (isAuthError(error)) {
-          void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
+        if (isAccessLoss(error)) {
+          // The page rechecks and swaps screens; the confirmation folds away and no sentence is shown.
+          cancel();
+          setNotice(null);
+          reportAccessLoss();
+          return;
         }
         const failure = failureOf(error, purpose);
         setPasswordError(failure.field);
@@ -163,10 +171,6 @@ export function useGoogleLink(
     confirm: () => {
       if (password !== "") start(password, "confirming");
     },
-    cancel: () => {
-      setStep("idle");
-      setPassword("");
-      setPasswordError(undefined);
-    },
+    cancel,
   };
 }

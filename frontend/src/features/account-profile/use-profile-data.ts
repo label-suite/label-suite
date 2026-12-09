@@ -1,138 +1,109 @@
 /**
  * The three reads the profile settings page waits for (ui-design.md §資料來源,
  * §畫面狀態 整頁): the caller's profile, the notification preferences and the
- * deployment's sign-in options. The page shows the skeleton until all three
- * have answered, the page-level error when the profile could not be read,
- * and the sections otherwise; a failed preferences read stays inside its own
- * section. A `401` that the HTTP boundary could not recover asks the shared
- * session query again, so the guard takes the page to sign-in.
+ * deployment's sign-in options, and what the page draws from them. A refused
+ * read (`401`, or `403 PERMISSION_DENIED`) only reports to the shared access
+ * recheck; the page draws what its outcome says, never what one error says
+ * (profile-permission-narrowing design D7).
+ *
+ * Neither read refetches on window focus or reconnect, so a permission change
+ * shows only on entering, on switching back, or after a refused request.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-import { isAuthError, traceIdOf } from "@/api/api-error";
+import { isAccessLoss } from "@/api/api-error";
 import {
   getGetCurrentSessionQueryKey,
+  getGetNotificationPreferencesQueryKey,
   useGetAuthOptions,
   useGetNotificationPreferences,
 } from "@/api/generated/label-suite";
-import type { NotificationPreferenceItem, ProfileData } from "@/api/generated/label-suite.schemas";
+import { useAccessLoss } from "@/lib/use-access-loss";
 
-import { profileQueryOptions, shouldRecheckProfileSession } from "./profile-query";
+import { resolveProfileData, type ProfileDataState } from "./profile-data-state";
+import { profileQueryKey, profileQueryOptions } from "./profile-query";
 
-/** What the notification section has to show. */
-export type PreferencesState =
-  | {
-      /** The preferences were read. */
-      status: "ready";
-      /** One row per configurable event, in the order the backend sent. */
-      events: NotificationPreferenceItem[];
-    }
-  | {
-      /** The read failed; the section shows its own retry. */
-      status: "error";
-      /** Reads the preferences again. */
-      retry: () => void;
-      /** The failed read's trace id, or null when there is none to show. */
-      traceId: string | null;
-    }
-  | {
-      /** A retry is under way. */
-      status: "loading";
-    };
+export type { PreferencesState, ProfileDataState } from "./profile-data-state";
 
-/** The page's state as one value. */
-export type ProfileDataState =
-  | {
-      /** At least one read has not answered yet. */
-      status: "loading";
-    }
-  | {
-      /** The profile could not be read. */
-      status: "error";
-      /** Reads every failed request again. */
-      retry: () => void;
-      /**
-       * The profile read's trace id, or null. Only the read that put the page
-       * into its error state is shown, never the preferences read's too
-       * (error-trace-id design D3, T3).
-       */
-      traceId: string | null;
-    }
-  | {
-      /** The page can draw its sections. */
-      status: "ready";
-      /** The caller's profile. */
-      profile: ProfileData;
-      /** The notification section's state. */
-      preferences: PreferencesState;
-      /** Whether the deployment has Google sign-in, so the Google section shows. */
-      googleEnabled: boolean;
-    };
+/** The page's two tab marks, read by the page and passed in (frontend-agent-rules F1). */
+export interface ProfileDataOptions {
+  /** The tab was opened by this arrival and has had no final result yet. */
+  fresh: boolean;
+  /** The tab last stopped on the blocked screen. */
+  blocked: boolean;
+}
+
+/** Drops nothing when access is reported lost: the page keeps what it drew while it rechecks. */
+const clearsNothing = () => false;
 
 /** Reads the profile page's data and folds it into one state. */
-export function useProfileData(owner: string | undefined): ProfileDataState {
+export function useProfileData(
+  owner: string | undefined,
+  { fresh, blocked }: ProfileDataOptions,
+): ProfileDataState {
   const queryClient = useQueryClient();
-  const profile = useQuery(profileQueryOptions(owner));
-  const preferences = useGetNotificationPreferences();
+  // Only the value at mount counts: the page itself flips the mark when it draws the blocked screen.
+  const [startedBlocked] = useState(blocked);
+
+  const recheck = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
+    // A read still in flight would be joined, not repeated; the recheck needs a read of its own.
+    await queryClient.cancelQueries({ queryKey: profileQueryKey(owner), exact: true });
+    try {
+      await queryClient.query({ ...profileQueryOptions(owner), staleTime: 0 });
+      return true;
+    } catch (error) {
+      if (isAccessLoss(error)) return false;
+      throw error;
+    }
+  }, [queryClient, owner]);
+  const loss = useAccessLoss({ clears: clearsNothing, recheck, rearm: true });
+  const { outcome, report, reset } = loss;
+
+  // The signed-in account changed: read the new account's profile, forget the old recheck.
+  useEffect(() => {
+    reset();
+  }, [owner, reset]);
+
+  const reading = outcome === "idle" || outcome === "allowed";
+  // Right after a recheck the profile was just read; reading it again would be a second request.
+  const staleTime = outcome === "allowed" && !fresh ? Number.POSITIVE_INFINITY : 0;
+  const readOptions = {
+    enabled: reading,
+    staleTime,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  } as const;
+  const profile = useQuery({
+    ...profileQueryOptions(owner),
+    ...readOptions,
+    enabled: reading && Boolean(owner),
+  });
+  const preferences = useGetNotificationPreferences({ query: readOptions });
   // Shared with the sign-in page's cache: the deployment's switches do not change.
   const options = useGetAuthOptions({ query: { staleTime: Number.POSITIVE_INFINITY } });
 
-  const lostSession = shouldRecheckProfileSession(profile.error) || isAuthError(preferences.error);
+  const refused = isAccessLoss(profile.error) || isAccessLoss(preferences.error);
   useEffect(() => {
-    if (lostSession) {
-      void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
-    }
-  }, [lostSession, queryClient]);
+    if (refused) report();
+  }, [refused, report]);
 
-  if (profile.data === undefined && profile.isError && !profile.isFetching) {
-    return {
-      status: "error",
-      retry: () => {
-        void profile.refetch();
-        if (preferences.isError) void preferences.refetch();
-      },
-      traceId: traceIdOf(profile.error),
-    };
-  }
-  // A retry without cached data is pending again, but its first read already settled.
-  const preferencesLoadingInitially = preferences.isPending && !preferences.isFetched;
-  if (profile.data === undefined || preferencesLoadingInitially || options.isPending) {
-    return { status: "loading" };
-  }
-  return {
-    status: "ready",
-    profile: profile.data.data,
-    preferences: preferencesState(preferences),
+  // Only once access is known gone are the cached reads dropped; the page then draws the outcome.
+  useEffect(() => {
+    if (outcome !== "denied") return;
+    queryClient.removeQueries({ queryKey: profileQueryKey(owner) });
+    queryClient.removeQueries({ queryKey: getGetNotificationPreferencesQueryKey() });
+  }, [outcome, owner, queryClient]);
+
+  return resolveProfileData({
+    outcome,
+    report,
+    profile,
+    preferences,
+    optionsPending: options.isPending,
     googleEnabled: options.data?.data.googleEnabled === true,
-  };
-}
-
-/** The part of a preferences query this hook reads. */
-interface PreferencesQuery {
-  /** The last answer, if any. */
-  data: { data: { events: NotificationPreferenceItem[] } } | undefined;
-  /** A request is under way. */
-  isFetching: boolean;
-  /** The last failure, if any. */
-  error: unknown;
-  /** Asks again. */
-  refetch: () => Promise<unknown>;
-}
-
-/** Maps the settled preferences query to what the section shows. */
-function preferencesState(query: PreferencesQuery): PreferencesState {
-  if (query.data !== undefined) {
-    return { status: "ready", events: query.data.data.events };
-  }
-  if (query.isFetching) {
-    return { status: "loading" };
-  }
-  return {
-    status: "error",
-    retry: () => {
-      void query.refetch();
-    },
-    traceId: traceIdOf(query.error),
-  };
+    fresh,
+    startedBlocked,
+  });
 }

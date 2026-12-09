@@ -930,6 +930,16 @@
       "note": "Several layers fully verify the Then; e2e owns it because the dead-link panel and the profile without a pending notice after signing in with the admin's Email are seen in the browser."
     },
     {
+      "id": "01-04-S185",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because the saved preferences with the editing cell closed are checked against the real matrix, and the notification component test checks the saved message and the reopened switches."
+    },
+    {
+      "id": "01-04-S195",
+      "owner": "integration",
+      "note": "Several layers carry this ID; integration owns it because the refused save with the viewing cell closed is checked against the real matrix, and the profile page test checks the blocked screen that replaces the page."
+    },
+    {
       "id": "01-05-S11",
       "owner": "integration",
       "note": "Both layers fully verify the Then; integration owns it because refusing a Google sign-in after deactivation can only be exercised in the backend test; the e2e journey covers the two devices."

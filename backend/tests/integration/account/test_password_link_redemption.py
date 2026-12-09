@@ -21,7 +21,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 from pydantic import SecretStr
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.cookies import ACCESS_COOKIE
 from app.core.passwords import PasswordHasher
@@ -44,6 +44,7 @@ from tests.support.password_reset import (
     link_by_value,
     redeem_link,
 )
+from tests.support.profile import turn_off
 
 pytestmark = pytest.mark.integration
 
@@ -97,6 +98,20 @@ async def test_a_successful_set_answers_only_the_purpose_and_changes_the_passwor
     assert (await Browser(client).sign_in(EMAIL, PLAIN)).status_code == 401
     assert (await reload_user(account_db, user.id)).credential_version == version + 1
     assert (await link_by_value(account_db, raw)).used_at is not None
+
+
+async def test_01_04_s204_a_closed_edit_cell_does_not_stop_a_reset_link(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    """[01-04-S204] The edit cell is off: a signed-out reset still sets the password (201 after)."""
+    user = await add_user(account_db)
+    raw = await add_password_link(account_db, user)
+    await turn_off(matrix_db, "user", "account.profile.edit")
+
+    response = await redeem_link(client, raw)
+
+    _redeemed(response)
+    assert (await Browser(client).sign_in(EMAIL, CANDIDATE)).status_code == 201
 
 
 async def test_an_invalidated_link_never_sets_the_password(

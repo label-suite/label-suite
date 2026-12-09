@@ -17,6 +17,7 @@ import {
   useGetHealth,
 } from "./generated/label-suite";
 import type {
+  DashboardEntryAccessData,
   EmailChangeRequest,
   EmailChangeVerificationRequest,
   HealthData,
@@ -50,6 +51,21 @@ describe("generated profile avatar types", () => {
       data: ProfileData;
       meta: ResponseMeta;
     }>();
+  });
+});
+
+describe("generated dashboard entry access type", () => {
+  it("requires the two booleans and nothing else", () => {
+    expectTypeOf<DashboardEntryAccessData>().toEqualTypeOf<{
+      canCreateTask: boolean;
+      canViewTaskList: boolean;
+    }>();
+  });
+});
+
+describe("generated profile permission flag", () => {
+  it("requires a boolean canEdit on the profile", () => {
+    expectTypeOf<Pick<ProfileData, "canEdit">>().toEqualTypeOf<{ canEdit: boolean }>();
   });
 });
 
@@ -97,6 +113,10 @@ describe("generated Email change types (email-change api-contract)", () => {
       emailChangeAvailable: boolean;
       pendingEmailChange: PendingEmailChangeData | null;
     }>();
+  });
+
+  it("makes the profile's canEdit a required, non-null boolean", () => {
+    expectTypeOf<Pick<ProfileData, "canEdit">>().toEqualTypeOf<{ canEdit: boolean }>();
   });
 
   it("takes the new Email with an optional current password, and only the token to verify", () => {

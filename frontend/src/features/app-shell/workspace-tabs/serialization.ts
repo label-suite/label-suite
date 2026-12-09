@@ -157,6 +157,6 @@ export function parseWorkspaceTabs(raw: string | null): RestoredTabs | null {
   const activeId = tabs.some((tab) => tab.id === data.activeId) ? String(data.activeId) : null;
   return {
     ownerId: data.ownerId,
-    state: { tabs, activeId, recentlyClosed, blockedIds: [] },
+    state: { tabs, activeId, recentlyClosed, blockedIds: [], freshIds: [] },
   };
 }

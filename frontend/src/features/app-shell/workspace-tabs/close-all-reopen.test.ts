@@ -174,4 +174,24 @@ describe("reopenTab", () => {
 
     expect(result).toEqual({ type: "blocked", state, navigateTo: "/p/A" });
   });
+
+  it("marks a reopened tab as fresh, but not one it only switches to", () => {
+    let state = stateOf(plainTabs("A", "P"), "A");
+    state = closeTab(state, "P", context()).state;
+
+    const opened = reopenTab(state, context());
+
+    expect(opened).toMatchObject({ type: "opened" });
+    if (opened.type !== "opened") return;
+    expect(opened.state.freshIds).toEqual(["new-1"]);
+
+    const clash = {
+      ...state,
+      tabs: [...state.tabs, tab("P2", "/p/P")],
+    };
+    const switched = reopenTab(clash, context());
+    expect(switched).toMatchObject({ type: "switched" });
+    if (switched.type !== "switched") return;
+    expect(switched.state.freshIds).toEqual([]);
+  });
 });

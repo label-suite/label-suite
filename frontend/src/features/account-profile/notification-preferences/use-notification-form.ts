@@ -9,14 +9,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isAuthError, traceIdOf } from "@/api/api-error";
+import { isAccessLoss, traceIdOf } from "@/api/api-error";
 import {
-  getGetCurrentSessionQueryKey,
   getGetNotificationPreferencesQueryKey,
   useUpdateNotificationPreferences,
 } from "@/api/generated/label-suite";
 import type { NotificationPreferenceItem } from "@/api/generated/label-suite.schemas";
 
+import { useReportAccessLoss } from "../access-loss-report";
 import type { Notify } from "../notice";
 
 /** One switch of a row. */
@@ -51,6 +51,7 @@ export function useNotificationForm(
   const { t } = useTranslation("profile");
   const queryClient = useQueryClient();
   const mutation = useUpdateNotificationPreferences();
+  const reportAccessLoss = useReportAccessLoss();
   const [draft, setDraft] = useState(events);
   // The sentence and its trace id live in one value, so one never outlives the other.
   const [failure, setFailure] = useState<{ traceId: string | null } | null>(null);
@@ -69,8 +70,11 @@ export function useNotificationForm(
           notify({ variant: "success", message: t("notif.saved") });
         },
         onError: (error) => {
-          if (isAuthError(error)) {
-            void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
+          if (isAccessLoss(error)) {
+            // The page rechecks and swaps screens; the switches go back and no sentence is shown.
+            setDraft(events);
+            reportAccessLoss();
+            return;
           }
           setFailure({ traceId: traceIdOf(error) });
         },

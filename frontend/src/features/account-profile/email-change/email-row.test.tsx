@@ -67,3 +67,15 @@ describe("EmailRow", () => {
     expect(screen.getByRole("button", { name: "變更電子郵件" })).toHaveFocus();
   });
 });
+
+describe("EmailRow locked", () => {
+  it("[01-04-S203] shows the masked Email as text with no input, no change button and no hint", () => {
+    render(<EmailRow maskedEmail="ms.***@gmail.com" available={false} onOpen={vi.fn()} locked />);
+
+    expect(screen.getByText("ms.***@gmail.com")).toBeInTheDocument();
+    expect(screen.getByRole("definition", { name: "電子郵件（已遮蔽）" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByText(NO_MAIL_HINT)).not.toBeInTheDocument();
+  });
+});

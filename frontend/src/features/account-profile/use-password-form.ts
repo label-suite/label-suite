@@ -13,13 +13,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type RefObject, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isApiError, isAuthError, traceIdOf } from "@/api/api-error";
+import { isAccessLoss, isApiError, traceIdOf } from "@/api/api-error";
 import {
   getGetCurrentProfileQueryKey,
-  getGetCurrentSessionQueryKey,
   useUpdateCurrentPassword,
 } from "@/api/generated/label-suite";
 
+import { useReportAccessLoss } from "./access-loss-report";
 import type { Notify } from "./notice";
 import { checkNewPassword, type PasswordErrors } from "./password-rules";
 
@@ -110,6 +110,7 @@ export function usePasswordForm(hasPassword: boolean, notify: Notify): PasswordF
   const { t } = useTranslation("profile");
   const queryClient = useQueryClient();
   const mutation = useUpdateCurrentPassword();
+  const reportAccessLoss = useReportAccessLoss();
   const [values, setValues] = useState<PasswordValues>(EMPTY);
   const [errors, setErrors] = useState<PasswordErrors>({});
   const [currentError, setCurrentError] = useState<CurrentCredentialError>();
@@ -131,8 +132,14 @@ export function usePasswordForm(hasPassword: boolean, notify: Notify): PasswordF
   };
 
   const onError = (error: unknown) => {
-    if (isAuthError(error)) {
-      void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
+    if (isAccessLoss(error)) {
+      // The page rechecks and swaps screens; the typed passwords go and no sentence is shown.
+      setValues(EMPTY);
+      setErrors({});
+      setCurrentError(undefined);
+      setSection(undefined);
+      reportAccessLoss();
+      return;
     }
     const sentence = sentenceFor(error);
     setCurrentError(sentence.current);

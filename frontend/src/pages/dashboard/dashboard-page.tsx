@@ -11,6 +11,7 @@ import {
   DashboardSkeleton,
   PlatformUserStats,
   resolveDashboardView,
+  useDashboardEntryAccess,
   type DashboardView,
 } from "@/features/dashboard";
 
@@ -42,7 +43,16 @@ export function DashboardPage() {
   const [retryFocus, setRetryFocus] = useState<RetryFocus>("idle");
 
   const systemRole = session.data?.kind === "signedIn" ? session.data.user.role : "";
-  const view = resolveDashboardView(systemRole, taskRoleState);
+  // Only a platform member whose task-role answer is "none anywhere" asks for card A's two cells.
+  const askEntryAccess =
+    systemRole === "user" &&
+    taskRoleState.status === "ready" &&
+    taskRoleState.answer.heldRoles.size === 0;
+  const entryAccess = useDashboardEntryAccess(
+    session.data?.kind === "signedIn" ? session.data.user.id : undefined,
+    askEntryAccess,
+  );
+  const view = resolveDashboardView(systemRole, taskRoleState, entryAccess);
   const documentTitle = t("documentTitle", { ns: "common", page: t("pageName") });
 
   useEffect(() => {
@@ -68,13 +78,19 @@ export function DashboardPage() {
   }
 
   const focusOnMount = retryFocus !== "idle";
-  const retry =
+  const retryRead =
     taskRoleState.status === "error"
-      ? () => {
+      ? taskRoleState.retry
+      : entryAccess.status === "error"
+        ? entryAccess.retry
+        : undefined;
+  const retry =
+    retryRead === undefined
+      ? undefined
+      : () => {
           setRetryFocus("requested");
-          taskRoleState.retry();
-        }
-      : undefined;
+          retryRead();
+        };
 
   return (
     <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-(--space-lg) px-(--space-md) pt-(--space-md) pb-(--space-xl) md:p-(--space-lg)">
@@ -115,6 +131,8 @@ function LayoutArea({ view, focusOnMount, onRetry }: LayoutAreaProps) {
       );
     case "noTaskRole":
       return <ActionEntrySection focusOnMount={focusOnMount} />;
+    case "noTaskRoleTwoCards":
+      return <ActionEntrySection focusOnMount={focusOnMount} showLeaderCard={false} />;
     case "systemAdmin":
       return <PlatformUserStats />;
     case "projectLeader":

@@ -1,7 +1,8 @@
 """Routes of the signed-in caller's own profile settings (spec 01-04).
 
-Every operation here authorizes with ``require_permission``: reads with
-``account.profile.view``, writes with ``account.profile.edit``. The account comes only
+Every operation here authorizes with ``require_permission``: reads and the notification
+preference save with ``account.profile.view``, the other writes with both
+``account.profile.view`` and ``account.profile.edit``. The account comes only
 from ``grant.principal``; no path, query or body carries an account identifier, so there
 is no way to read or change another account. Handler docstrings become the published
 operation descriptions, so they stay free of internal names.
@@ -13,11 +14,19 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from pydantic import WithJsonSchema
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import StreamingResponse
 from starlette.types import Receive, Scope, Send
 
-from app.core.authz import AccessGrant, PermissionDeniedError, require_permission
+from app.core.authz import (
+    AccessGrant,
+    Authorizer,
+    PermissionDeniedError,
+    get_authorizer,
+    require_permission,
+)
 from app.core.clock import utc_now
+from app.core.db import get_db
 from app.core.envelope import ok
 from app.core.paths import API_V1_PREFIX
 from app.core.permissions import PermissionKey
@@ -142,6 +151,7 @@ async def get_current_profile_avatar(
 
 @router.put(
     "/current-profile-avatar",
+    dependencies=[Depends(REQUIRE_VIEW)],
     openapi_extra=multipart_schema(),
     responses={401: _ERROR, 403: _ERROR, 409: _ERROR, 413: _ERROR, 422: _ERROR, 500: _ERROR},
 )
@@ -181,16 +191,25 @@ async def get_current_profile(
     response: Response,
     grant: Annotated[AccessGrant, Depends(REQUIRE_VIEW)],
     service: Annotated[ProfileService, Depends(get_profile_service)],
+    authorizer: Annotated[Authorizer, Depends(get_authorizer)],
+    db: Annotated[AsyncSession, Depends(get_db)],
     expected_account_id: ExpectedAccountId = None,
 ) -> ApiResponse[ProfileData]:
     """Return the caller's own profile; the Email is partly masked."""
     owner = _profile_owner(grant, expected_account_id)
-    data = await service.get(owner, utc_now())
+    can_edit = await authorizer.allows_system_role(
+        PermissionKey.ACCOUNT_PROFILE_EDIT, grant.principal.role, db
+    )
+    data = await service.get(owner, utc_now(), can_edit=can_edit)
     response.headers["Cache-Control"] = "private, no-store"
     return ok(data, request)
 
 
-@router.patch("/current-profile", responses={401: _ERROR, 403: _ERROR, 409: _ERROR})
+@router.patch(
+    "/current-profile",
+    dependencies=[Depends(REQUIRE_VIEW)],
+    responses={401: _ERROR, 403: _ERROR, 409: _ERROR},
+)
 async def update_current_profile(
     request: Request,
     body: ProfileUpdateRequest,
@@ -207,6 +226,7 @@ async def update_current_profile(
 @router.put(
     "/current-password",
     status_code=204,
+    dependencies=[Depends(REQUIRE_VIEW)],
     responses={400: _ERROR, 401: _ERROR, 403: _ERROR, 409: _ERROR, 429: _ERROR},
 )
 async def update_current_password(
@@ -236,7 +256,7 @@ async def get_notification_preferences(
 async def update_notification_preferences(
     request: Request,
     body: NotificationPreferencesUpdateRequest,
-    grant: Annotated[AccessGrant, Depends(REQUIRE_EDIT)],
+    grant: Annotated[AccessGrant, Depends(REQUIRE_VIEW)],
     service: Annotated[NotificationPreferenceService, Depends(get_notification_preference_service)],
 ) -> ApiResponse[NotificationPreferencesData]:
     """Replace the caller's switches for every configurable notification event at once."""
@@ -246,7 +266,7 @@ async def update_notification_preferences(
 @router.post(
     "/email-changes",
     status_code=201,
-    dependencies=[Depends(REQUIRE_EDIT), Depends(require_email_change)],
+    dependencies=[Depends(REQUIRE_VIEW), Depends(REQUIRE_EDIT), Depends(require_email_change)],
     responses={**_EMAIL_CHANGE_RESPONSES, 400: _ERROR},
 )
 async def create_email_change(
@@ -269,7 +289,7 @@ async def create_email_change(
 @router.post(
     "/email-change-resends",
     status_code=201,
-    dependencies=[Depends(REQUIRE_EDIT), Depends(require_email_change)],
+    dependencies=[Depends(REQUIRE_VIEW), Depends(REQUIRE_EDIT), Depends(require_email_change)],
     responses={**_EMAIL_CHANGE_RESPONSES, 404: _ERROR},
 )
 async def create_email_change_resend(

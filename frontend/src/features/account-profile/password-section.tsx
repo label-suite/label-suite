@@ -18,6 +18,8 @@ export interface PasswordSectionProps {
   hasPassword: boolean;
   /** Shows a toast in the shell. */
   notify: Notify;
+  /** The editing cell is closed: only the section title stays (ui-design §畫面狀態 鎖住的樣子). */
+  locked?: boolean;
 }
 
 /** Props of {@link PasswordField}. */
@@ -96,7 +98,14 @@ function PasswordField({
  * one, the info banner, the two new-password fields and 「設定密碼」. Every
  * field is masked by default and toggles on its own.
  */
-export function PasswordSection({ hasPassword, notify }: PasswordSectionProps) {
+export function PasswordSection({ hasPassword, notify, locked = false }: PasswordSectionProps) {
+  const { t } = useTranslation("profile");
+  if (locked) return <ProfileSectionCard id="password-section" title={t("password.title")} />;
+  return <EditablePasswordSection hasPassword={hasPassword} notify={notify} />;
+}
+
+/** The editable password section: the form and its draft. */
+function EditablePasswordSection({ hasPassword, notify }: PasswordSectionProps) {
   const { t } = useTranslation("profile");
   const form = usePasswordForm(hasPassword, notify);
   const alertId = useId();

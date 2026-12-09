@@ -7,13 +7,15 @@
  * no recently closed list, and no error shown.
  *
  * It also holds the four page-facing reports (design D4), which act on the
- * active tab: the page reporting is the one on screen.
+ * active tab: the page reporting is the one on screen, and the fresh and
+ * blocked marks a page reads and clears for its own tab
+ * (profile-permission-narrowing design D11).
  */
 import { useSyncExternalStore } from "react";
 
 import { parseWorkspaceTabs, serializeWorkspaceTabs } from "./serialization";
 import { setBlocked, setTaskName, setUnsaved, type TaskNameReport } from "./tab-flags";
-import { emptyWorkspaceTabs, findTab, type WorkspaceTabsState } from "./tab-model";
+import { emptyWorkspaceTabs, findTab, withoutTabs, type WorkspaceTabsState } from "./tab-model";
 
 /** The sessionStorage key of the stored copy. */
 export const WORKSPACE_TABS_STORAGE_KEY = "labelsuite.workspaceTabs";
@@ -53,6 +55,7 @@ function singleTabOf(state: WorkspaceTabsState): WorkspaceTabsState {
     activeId: active.id,
     recentlyClosed: [],
     blockedIds: state.blockedIds.filter((id) => id === active.id),
+    freshIds: state.freshIds.filter((id) => id === active.id),
   };
 }
 
@@ -146,6 +149,37 @@ export function reportUnsaved(unsaved: boolean): void {
 /** The page shows (true) or stops showing (false) the blocked screen. */
 export function reportBlocked(blocked: boolean): void {
   changeActive((state, id) => setBlocked(state, id, blocked));
+}
+
+/** The page's first final result arrived: the active tab no longer counts as freshly opened. */
+export function consumeFresh(id: string): void {
+  const { state } = snapshot;
+  if (!state.freshIds.includes(id)) return;
+  commitWorkspaceTabs({ ...state, freshIds: state.freshIds.filter((each) => each !== id) });
+}
+
+/**
+ * Drops tab `id` because its page cannot be entered: no entry on the
+ * recently closed list, and its fresh and blocked marks go with it. When it
+ * was the active tab nothing is active until the next location is judged.
+ */
+export function removeTab(id: string): void {
+  const { state } = snapshot;
+  if (findTab(state, id) === undefined) return;
+  const next = withoutTabs(state, [id]);
+  commitWorkspaceTabs(state.activeId === id ? { ...next, activeId: null } : next);
+}
+
+/** Whether the active tab was freshly opened and its page has no final result yet. */
+export function useActiveTabFresh(): boolean {
+  const { state } = useWorkspaceTabsSnapshot();
+  return state.activeId !== null && state.freshIds.includes(state.activeId);
+}
+
+/** Whether the active tab's page last stopped on the blocked screen. */
+export function useActiveTabBlocked(): boolean {
+  const { state } = useWorkspaceTabsSnapshot();
+  return state.activeId !== null && state.blockedIds.includes(state.activeId);
 }
 
 /**

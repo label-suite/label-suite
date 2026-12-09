@@ -32,6 +32,7 @@ from app.core.db import get_db
 from app.core.errors import AppError, NotFoundError
 from app.core.permissions import (
     PERMISSION_REGISTRY,
+    SYSTEM_ROLES,
     TASK_ROLES,
     PermissionKey,
     PermissionLayer,
@@ -50,6 +51,7 @@ __all__ = [
     "PermissionDeniedError",
     "PermissionMatrixProvider",
     "TaskMembershipReader",
+    "get_authorizer",
     "require_permission",
 ]
 
@@ -267,6 +269,41 @@ class Authorizer:
         await self.check_conditions(grant, conditions, db)
         return grant
 
+    async def allows_system_role(self, key: PermissionKey, role: str, db: AsyncSession) -> bool:
+        """Report whether a system role's cell for a platform-layer key is on.
+
+        It applies the same rules as step 3 (the key is whitelisted and enabled, its layer
+        is ``system``, the matrix version row exists, the role's cell exists and is on), but
+        a closed or missing cell is ``False`` instead of ``PermissionDeniedError``, because
+        the caller wants a boolean and not a refusal. A role that is not a system role has
+        no cell, so it is ``False`` too. Nothing is written and nothing is committed.
+
+        Args:
+            key: The platform-layer permission key.
+            role: The system role key of the account being asked about.
+            db: The request's session; only read.
+
+        Returns:
+            ``True`` only when the cell is on.
+
+        Raises:
+            Exception: Whatever the matrix provider raises, unchanged; a failed read is a
+                server fault and must not look like a closed cell.
+        """
+        if role not in SYSTEM_ROLES:
+            return False
+        try:
+            self._resolve_spec(key, task_scoped=False)
+        except PermissionDeniedError:
+            return False
+        role_keys = frozenset({role})
+        lookup = await self._matrix.lookup(db, "system", key, role_keys)
+        try:
+            self._require_cell(role_keys, lookup)
+        except PermissionDeniedError:
+            return False
+        return True
+
     async def check_conditions(
         self, grant: AccessGrant, conditions: Sequence[AccessCondition], db: AsyncSession
     ) -> None:
@@ -318,6 +355,31 @@ class Authorizer:
         return lookup.version
 
 
+def get_authorizer(request: Request) -> Authorizer:
+    """Build the request's ``Authorizer`` from ``app.state``.
+
+    Use it as ``Depends(get_authorizer)`` where code needs to ask about a cell without
+    being refused (``Authorizer.allows_system_role``); ``require_permission`` builds its
+    authorizer the same way. Nothing is cached, so each request reads the matrix afresh.
+
+    Args:
+        request: The current request.
+
+    Returns:
+        An ``Authorizer`` over ``app.state.permission_matrix_provider`` and, when set,
+        ``app.state.task_membership_reader``.
+
+    Raises:
+        RuntimeError: ``app.state.permission_matrix_provider`` is not set.
+    """
+    state = request.app.state
+    matrix: PermissionMatrixProvider | None = getattr(state, "permission_matrix_provider", None)
+    if matrix is None:
+        raise RuntimeError("app.state.permission_matrix_provider is required")
+    memberships: TaskMembershipReader | None = getattr(state, "task_membership_reader", None)
+    return Authorizer(matrix, memberships)
+
+
 def require_permission(
     key: PermissionKey,
     *,
@@ -358,16 +420,12 @@ def require_permission(
         principal: Principal = Depends(get_current_principal),  # noqa: B008 - FastAPI dependency
         db: AsyncSession = Depends(get_db),  # noqa: B008 - FastAPI dependency
     ) -> AccessGrant:
-        state = request.app.state
-        matrix: PermissionMatrixProvider | None = getattr(state, "permission_matrix_provider", None)
-        memberships: TaskMembershipReader | None = getattr(state, "task_membership_reader", None)
-        if matrix is None:
-            raise RuntimeError("app.state.permission_matrix_provider is required")
-        if task_id_param is not None and memberships is None:
+        authorizer = get_authorizer(request)
+        if task_id_param is not None and authorizer._memberships is None:  # noqa: SLF001 - same module
             raise RuntimeError("a task-scoped operation needs app.state.task_membership_reader")
         task_id = _task_id(request, task_id_param)
         acting_role = _acting_role(request, acting_role_param)
-        return await Authorizer(matrix, memberships).authorize(
+        return await authorizer.authorize(
             principal, key, db, task_id=task_id, acting_role=acting_role, conditions=declared
         )
 

@@ -234,6 +234,9 @@ class ProfileData(ResponseModel):
             expired; ``None`` when there is none, it expired, was used or was cancelled.
         email_change_available: Whether this deployment can mail a verification link,
             so the caller may change the Email; the pending change is answered either way.
+        can_edit: Whether the caller's system role has ``account.profile.edit`` on; the
+            screen locks the four sections with it. A save and a read of the matrix are
+            separate checks, so this never replaces the refusal of a write.
     """
 
     name: str
@@ -245,3 +248,4 @@ class ProfileData(ResponseModel):
     pending_email_change: PendingEmailChangeData | None
     email_change_available: bool
     avatar_url: str | None
+    can_edit: bool

@@ -1,4 +1,3 @@
-import { classifyRejection, isAuthError } from "@/api/api-error";
 import {
   getGetCurrentProfileQueryKey,
   getGetCurrentProfileQueryOptions,
@@ -14,9 +13,4 @@ export function profileQueryOptions(owner: string | undefined) {
   return getGetCurrentProfileQueryOptions(owner ? { "X-Expected-Account-Id": owner } : undefined, {
     query: { queryKey: profileQueryKey(owner), enabled: Boolean(owner) },
   });
-}
-
-/** A denied owner-bound operation can mean the browser has signed in to a different account. */
-export function shouldRecheckProfileSession(error: unknown) {
-  return isAuthError(error) || classifyRejection(error) === "denied";
 }

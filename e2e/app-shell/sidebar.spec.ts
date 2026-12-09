@@ -218,6 +218,10 @@ test.describe("every width has the full navigation", () => {
   test("手機底部導覽不遮擋主要操作", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await signIn(page, createAccount());
+    // The cards arrive after the two entry cells are read; scroll once the page has its full height.
+    await expect(
+      page.getByRole("region", { name: "開始你的第一個工作流程", exact: true }),
+    ).toBeVisible();
 
     await page.evaluate(() => {
       window.scrollTo(0, document.documentElement.scrollHeight);

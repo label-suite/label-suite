@@ -38,6 +38,7 @@ from app.modules.account.service import (
 )
 from tests.conftest import TEST_AUTH_SECRET, TEST_DATABASE_URL
 from tests.factories.accounts import PLAIN, add_user, reload_user
+from tests.support.authz import matrix_authorizer
 from tests.support.clock import fake_utc_now
 from tests.support.email_change import add_pending, pending_of
 from tests.support.lockout import FakeLoginFailureStore
@@ -128,7 +129,11 @@ def _verification(
     requests: EmailChangeRequestRepository | None = None,
 ) -> EmailChangeVerificationService:
     return EmailChangeVerificationService(
-        db, sessions=_sessions(db), users=users, requests=requests
+        db,
+        sessions=_sessions(db),
+        authorizer=matrix_authorizer(),
+        users=users,
+        requests=requests,
     )
 
 

@@ -12,10 +12,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isApiError, isAuthError, traceIdOf } from "@/api/api-error";
+import { isAccessLoss, isApiError, traceIdOf } from "@/api/api-error";
 import {
   getGetCurrentProfileQueryKey,
-  getGetCurrentSessionQueryKey,
   useCreateEmailChangeResend,
 } from "@/api/generated/label-suite";
 import type { PendingEmailChangeData } from "@/api/generated/label-suite.schemas";
@@ -75,12 +74,14 @@ function resendFailure(error: unknown): ResendFailure {
  * @param pending The profile's pending change; a newer read restarts the countdown.
  * @param notify Shows the success toast.
  * @param onGone Called when the change is gone or cannot be mailed any more.
+ * @param onAccessLoss Called when the resend was refused as lost access.
  */
 export function useEmailChangeResend(
   owner: string | undefined,
   pending: PendingEmailChangeData | null | undefined,
   notify: Notify,
   onGone: () => void,
+  onAccessLoss: () => void,
 ): EmailChangeResendControl {
   const { t } = useTranslation("profile");
   const queryClient = useQueryClient();
@@ -99,8 +100,11 @@ export function useEmailChangeResend(
   };
 
   const onError = (failed: unknown) => {
-    if (isAuthError(failed)) {
-      void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
+    if (isAccessLoss(failed)) {
+      // No sentence: the page rechecks and swaps screens.
+      setFailure(undefined);
+      onAccessLoss();
+      return;
     }
     const refusal = resendFailure(failed);
     if ("error" in refusal) {

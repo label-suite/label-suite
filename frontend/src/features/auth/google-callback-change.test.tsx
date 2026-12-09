@@ -149,6 +149,22 @@ describe("更換用途的回程", () => {
     });
   });
 
+  it("更換 Google 帳號時編輯權限被關掉: a 403 PERMISSION_DENIED goes back to the profile with no flag at all", async () => {
+    const traffic = watchTraffic(() => profileErrorResponse("PERMISSION_DENIED", 403));
+
+    const router = renderCallback(CHANGE, client);
+
+    await expectPath(router, "/account/profile");
+    expect(await screen.findByText("profile page null")).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        /googleChangeFailed|googleChangeSame|googleLinkFailed|googleLinkUnavailable/,
+      ),
+    ).toBeNull();
+    expect(router.state.historyAction).toBe("REPLACE");
+    expect(traffic.changes).toHaveLength(1);
+  });
+
   it("[01-04-S154] 選了目前連結的 Google 帳號: back to the profile with the same-account flag", async () => {
     const traffic = watchTraffic(() =>
       profileErrorResponse("ACCOUNT_GOOGLE_ACCOUNT_UNCHANGED", 409),
