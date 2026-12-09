@@ -11,7 +11,7 @@ from typing import Any, cast
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.authz import Authorizer, MatrixLookup, get_authorizer
+from app.core.authz import Authorizer, MatrixLookup, PermissionDeniedError, get_authorizer
 from app.core.permissions import PermissionKey, PermissionLayer
 from tests.support.authz import FakePermissionMatrixProvider
 
@@ -93,6 +93,22 @@ class _FailingProvider:
 async def test_a_provider_failure_goes_up_instead_of_being_false() -> None:
     with pytest.raises(ConnectionError):
         await Authorizer(_FailingProvider()).allows_system_role(EDIT, "user", DB)
+
+
+class _DenyingProvider:
+    async def lookup(
+        self,
+        db: AsyncSession,
+        layer: PermissionLayer,
+        key: PermissionKey,
+        role_keys: frozenset[str],
+    ) -> MatrixLookup:
+        raise PermissionDeniedError
+
+
+async def test_a_permission_denied_raised_by_the_provider_goes_up_instead_of_being_false() -> None:
+    with pytest.raises(PermissionDeniedError):
+        await Authorizer(_DenyingProvider()).allows_system_role(EDIT, "user", DB)
 
 
 def _request(**state: Any) -> Any:

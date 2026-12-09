@@ -294,8 +294,11 @@ class Authorizer:
             return False
         try:
             self._resolve_spec(key, task_scoped=False)
-            role_keys = frozenset({role})
-            lookup = await self._matrix.lookup(db, "system", key, role_keys)
+        except PermissionDeniedError:
+            return False
+        role_keys = frozenset({role})
+        lookup = await self._matrix.lookup(db, "system", key, role_keys)
+        try:
             self._require_cell(role_keys, lookup)
         except PermissionDeniedError:
             return False

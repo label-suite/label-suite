@@ -1,7 +1,7 @@
 """Routes of linking a Google account and changing the linked one (spec 01-04).
 
-Both steps of a first link and both steps of a change authorize with
-``require_permission(account.profile.edit)`` and act only on ``grant.principal``. They
+Both steps of a first link and both steps of a change need both ``account.profile.view``
+and ``account.profile.edit`` (``require_permission``) and act only on ``grant.principal``. They
 share the flow cookie, ``GoogleAuthorizationData`` and the rule that a refused finish
 clears only the flow cookie, so they live together, apart from the rest of the profile
 settings (B11). Handler docstrings become the published operation descriptions, so they
