@@ -12,12 +12,12 @@
 - 不改後端、API、資料表、畫面、prototype、設計 token；沒有 **BREAKING** 變更（API 契約見 `api-contract.md`：本次無 API 變更）。
 - `date-time-display` 已規定前端不得寫死顯示時區，其要求不需修改，本次只是讓角色設定頁符合它。
 
-### 待 clarification 定案
+### 已由 clarification 定案（D1、D2）
 
-以下兩項來自 `system-analysis.md` §待決問題，暫採讀法如下，由 clarification 確認後才寫進 specs、design、tasks：
+以下兩項來自 `system-analysis.md` §待決問題，已於 `clarification.md` 定案，結論如下：
 
-1. `06-02-S61` 的「裝置時區」由哪一層驗證：暫採比照 06-01-S57，只在前端測試以東京裝置驗證，不加 e2e。
-2. 測試案例數量：暫採只留一則東京裝置案例，不另保留「台北裝置顯示台北時間」的對照。
+1. `06-02-S61` 的「裝置時區」由哪一層驗證：比照 06-01-S57，只在前端測試以東京裝置驗證，不加 e2e。
+2. 測試案例數量：只留一則東京裝置案例，不另保留「台北裝置顯示台北時間」的對照。
 
 ## Capabilities
 
