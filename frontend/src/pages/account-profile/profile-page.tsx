@@ -3,15 +3,20 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
+import { BlockedScreen } from "@/components/blocked-screen";
 import { TraceIdLine } from "@/components/trace-id-line";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { showToast } from "@/features/app-shell";
+import { showToast, useActiveTabBlocked, useActiveTabFresh } from "@/features/app-shell";
 import { useSessionState, type SessionState } from "@/features/auth";
 import { getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
 import type { ProfileData } from "@/api/generated/label-suite.schemas";
+import type { AccountName } from "@/features/account-profile";
+import { DASHBOARD_HREF } from "@/lib/route-paths";
 import {
   EmailChangeView,
+  type EmailChangeController,
+  type ProfileDataState,
   EmailSentView,
   ProfileHeader,
   ProfileSections,
@@ -19,6 +24,88 @@ import {
   useEmailChange,
   useProfileData,
 } from "@/features/account-profile";
+
+import { useProfileTabMarks } from "./use-profile-tab-marks";
+
+const FRAME =
+  "mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-(--space-lg) px-(--space-md) pt-(--space-md) pb-(--space-xl) md:p-(--space-lg)";
+
+/** The signed-in account as the sections need it: who it is, whether it is still current, how to refresh it. */
+function useProfileAccount(
+  user:
+    { id: string; name: string; email: string; avatarUrl: string | null; role: string } | undefined,
+): (AccountName & { id: string }) | undefined {
+  const client = useQueryClient();
+  const key = getGetCurrentSessionQueryKey();
+  return (
+    user && {
+      ...user,
+      isCurrent: () => {
+        const latest = client.getQueryData<SessionState>(key);
+        return latest?.kind === "signedIn" && latest.user.id === user.id;
+      },
+      updateSession: ({ name, avatarUrl }: ProfileData) => {
+        client.setQueryData<SessionState>(key, (latest) =>
+          latest?.kind === "signedIn" && latest.user.id === user.id
+            ? { ...latest, user: { ...latest.user, name, avatarUrl } }
+            : latest,
+        );
+      },
+    }
+  );
+}
+
+/** The page-level failure: the platform did not answer, with the trace id and Retry. */
+function ProfileLoadError({ traceId, onRetry }: { traceId: string | null; onRetry: () => void }) {
+  const { t } = useTranslation("profile");
+  return (
+    <Alert variant="error" className="items-center">
+      <CircleAlert aria-hidden="true" />
+      <AlertDescription className="flex flex-wrap items-center justify-between gap-(--space-sm)">
+        <div className="flex min-w-0 flex-col gap-(--space-xs)">
+          <span>{t("error.unavailable")}</span>
+          <TraceIdLine traceId={traceId} />
+        </div>
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+          {t("retry")}
+        </Button>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** Props of {@link ProfileReady}. */
+interface ProfileReadyProps {
+  /** The state once the profile is read. */
+  state: Extract<ProfileDataState, { status: "ready" }>;
+  /** The signed-in account. */
+  account: AccountName & { id: string };
+  /** The Email change, which also says which of the three screens shows. */
+  emailChange: EmailChangeController;
+}
+
+/** The sections, the 「變更電子郵件」 input state or the 「驗證信已寄送」 state. */
+function ProfileReady({ state, account, emailChange }: ProfileReadyProps) {
+  if (emailChange.view === "emailChange") {
+    return <EmailChangeView hasPassword={state.profile.hasPassword} emailChange={emailChange} />;
+  }
+  if (emailChange.view === "emailSent") {
+    return (
+      <EmailSentView canResend={state.profile.emailChangeAvailable} emailChange={emailChange} />
+    );
+  }
+  return (
+    <ProfileSections
+      key={account.id}
+      profile={state.profile}
+      account={account}
+      preferences={state.preferences}
+      googleEnabled={state.googleEnabled}
+      notify={showToast}
+      emailChange={emailChange}
+    />
+  );
+}
 
 /**
  * /account/profile (spec 01-04; profile-settings ui-design.md §頁面與路由,
@@ -38,68 +125,45 @@ export function ProfilePage() {
   const session = useSessionState();
   const user = session.data?.kind === "signedIn" ? session.data.user : undefined;
   const owner = user?.id;
-  const state = useProfileData(owner);
-  const client = useQueryClient();
+  const fresh = useActiveTabFresh();
+  const blocked = useActiveTabBlocked();
+  const state = useProfileData(owner, { fresh, blocked });
+  const screen = useProfileTabMarks(state, fresh, blocked);
   const emailChange = useEmailChange(
     owner,
     state.status === "ready" ? state.profile : undefined,
     showToast,
   );
-  const key = getGetCurrentSessionQueryKey();
-  const account = user && {
-    ...user,
-    isCurrent: () => {
-      const latest = client.getQueryData<SessionState>(key);
-      return latest?.kind === "signedIn" && latest.user.id === user.id;
-    },
-    updateSession: ({ name, avatarUrl }: ProfileData) => {
-      client.setQueryData<SessionState>(key, (latest) =>
-        latest?.kind === "signedIn" && latest.user.id === user.id
-          ? { ...latest, user: { ...latest.user, name, avatarUrl } }
-          : latest,
-      );
-    },
-  };
+  const account = useProfileAccount(user);
   const documentTitle = t("documentTitle", { ns: "common", page: t("title") });
 
   useEffect(() => {
     document.title = documentTitle;
   }, [documentTitle]);
 
-  return (
-    <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-(--space-lg) px-(--space-md) pt-(--space-md) pb-(--space-xl) md:p-(--space-lg)">
-      <ProfileHeader />
-      {state.status === "loading" ? <ProfileSkeleton /> : null}
-      {state.status === "error" ? (
-        <Alert variant="error" className="items-center">
-          <CircleAlert aria-hidden="true" />
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-(--space-sm)">
-            <div className="flex min-w-0 flex-col gap-(--space-xs)">
-              <span>{t("error.unavailable")}</span>
-              <TraceIdLine traceId={state.traceId} />
-            </div>
-            <Button type="button" variant="outline" size="sm" onClick={state.retry}>
-              {t("retry")}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      {state.status === "ready" && account && emailChange.view === "profile" ? (
-        <ProfileSections
-          key={account.id}
-          profile={state.profile}
-          account={account}
-          preferences={state.preferences}
-          googleEnabled={state.googleEnabled}
-          notify={showToast}
-          emailChange={emailChange}
+  if (screen === "blockedScreen") {
+    return (
+      <div className={FRAME}>
+        <BlockedScreen
+          kind="denied"
+          title={t("denied.title")}
+          description={t("denied.description")}
+          backTo={DASHBOARD_HREF}
+          backLabel={t("denied.back")}
         />
+      </div>
+    );
+  }
+
+  return (
+    <div className={FRAME}>
+      <ProfileHeader />
+      {state.status === "loading" || screen === "leaving" ? <ProfileSkeleton /> : null}
+      {state.status === "error" ? (
+        <ProfileLoadError traceId={state.traceId} onRetry={state.retry} />
       ) : null}
-      {state.status === "ready" && emailChange.view === "emailChange" ? (
-        <EmailChangeView hasPassword={state.profile.hasPassword} emailChange={emailChange} />
-      ) : null}
-      {state.status === "ready" && emailChange.view === "emailSent" ? (
-        <EmailSentView canResend={state.profile.emailChangeAvailable} emailChange={emailChange} />
+      {state.status === "ready" && account ? (
+        <ProfileReady state={state} account={account} emailChange={emailChange} />
       ) : null}
     </div>
   );

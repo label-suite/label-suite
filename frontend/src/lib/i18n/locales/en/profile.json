@@ -143,6 +143,11 @@
     "changeSame": "Your Google account was not changed. You chose the account that's already linked.",
     "changeFailed": "Your Google account was not changed. Please try again."
   },
+  "denied": {
+    "title": "Can't open profile settings",
+    "description": "Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.",
+    "back": "Back to Dashboard"
+  },
   "error": {
     "unavailable": "The platform is not responding. Please try again later."
   }

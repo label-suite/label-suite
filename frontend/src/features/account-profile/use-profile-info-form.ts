@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type SubmitEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isApiError, traceIdOf } from "@/api/api-error";
+import { isAccessLoss, isApiError, traceIdOf } from "@/api/api-error";
 import {
   getGetCurrentSessionQueryKey,
   updateCurrentProfile,
@@ -12,7 +12,7 @@ import {
 import type { ProfileData, ProfileUpdateRequest } from "@/api/generated/label-suite.schemas";
 
 import type { AccountName, Notify } from "./notice";
-import { profileQueryKey, shouldRecheckProfileSession } from "./profile-query";
+import { profileQueryKey } from "./profile-query";
 import { checkProfileInfo, type ProfileInfoErrors } from "./profile-info-rules";
 
 /** What the section draws and wires up. */
@@ -204,7 +204,7 @@ export function useProfileInfoForm(
             return;
           }
           if (applyFieldErrors(error, fields)) return;
-          if (shouldRecheckProfileSession(error)) {
+          if (isAccessLoss(error)) {
             void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
           }
           setFailure({ traceId: traceIdOf(error) });
