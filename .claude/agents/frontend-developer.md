@@ -38,6 +38,7 @@ model: opus
 - **不手寫 API 型別、不修改生成的產物**；需要的端點或欄位不存在時**停下回報**（要後端改 contract 並重新匯出），不自行補型別或繞過
 - **token 完全不經前端**：access 與 refresh 都是 **httpOnly cookie**（`architecture.mdx` §認證與授權）。前端**不儲存、不讀取 token**，**不放 localStorage／sessionStorage**，也**不從可修改的 UI state 判斷權限**
 - 401 的處理：更新或清掉 session，並處理併發 refresh；**403 不重試**；看不到的資源後端回 404，前端不得據此推斷它存在
+- **判斷是否已失去權限（401，或 403 且錯誤碼為 `PERMISSION_DENIED`；`403 CSRF_FAILED` 不算）一律用 `frontend/src/api/api-error.ts` 的 `isAccessLoss`**，不在頁面或 hook 自己比對 401／403 或錯誤碼
 - mutation 成功後依 `ui-design.md` 指定的查詢 invalidate
 - UI 字串由前端提供。依 [api-agent-rules A8](../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工) 送出 `Accept-Language`，直接顯示後端的錯誤 `message`，並使用符合契約的測試回應範例。
 

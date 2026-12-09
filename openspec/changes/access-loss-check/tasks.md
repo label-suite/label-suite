@@ -13,11 +13,11 @@
 
 本組與第 1 組沒有檔案重疊，可平行。依 issue #997 本文逐項評估，要補的就改、不用改的不動；每一項的結論（改或不改、理由一句）整理成清單交給 PR 說明。只補「失去權限的判斷用 `frontend/src/api/api-error.ts` 的 `isAccessLoss`」這類新增指引；規則文件中「檢查方式：待建置」的條目不得寫成已強制。
 
-- [ ] 2.1 評估 `.claude/agents/frontend-developer.md`：是否寫明判斷是否失去權限一律用共用函式 `isAccessLoss`；有必要則修改，驗證為 `git diff` 只含該指引，且 `pnpm check:specs` 通過；結論為不改時記下一句理由 [@technical-writer]
-- [ ] 2.2 評估 `.claude/agents/code-reviewer.md`：是否把「自己寫 401／403 判斷」列為審查項；有必要則修改，驗證同 2.1 [@technical-writer]
-- [ ] 2.3 評估 `.claude/skills/` 底下產生或審查前端程式的 skill（目前 `clarify`、`design-handoff` 提到 401／403，確認是否與前端產生程式有關）；有必要則修改，不相關則記錄理由 [@technical-writer]
-- [ ] 2.4 評估 `docs/development/rules/frontend-agent-rules.mdx`（F1、F5）與 `docs/development/rules/security-agent-rules.mdx`：是否記下單一入口；有必要則修改，不改任何「檢查方式」欄的狀態；動到 `docs/` 時 `pnpm exec notecraftapp build docs --rebuild` 通過 [@technical-writer]
-- [ ] 2.5 整理四項評估的結論清單（哪些改、哪些不改、理由各一句），供 PR 說明使用；驗證為清單涵蓋 2.1 至 2.4 全部檔案且與實際 `git diff` 一致 [@technical-writer]
+- [x] 2.1 評估 `.claude/agents/frontend-developer.md`：是否寫明判斷是否失去權限一律用共用函式 `isAccessLoss`；有必要則修改，驗證為 `git diff` 只含該指引，且 `pnpm check:specs` 通過；結論為不改時記下一句理由 [@technical-writer]
+- [x] 2.2 評估 `.claude/agents/code-reviewer.md`：是否把「自己寫 401／403 判斷」列為審查項；有必要則修改，驗證同 2.1 [@technical-writer]
+- [x] 2.3 評估 `.claude/skills/` 底下產生或審查前端程式的 skill（目前 `clarify`、`design-handoff` 提到 401／403，確認是否與前端產生程式有關）；有必要則修改，不相關則記錄理由 [@technical-writer]
+- [x] 2.4 評估 `docs/development/rules/frontend-agent-rules.mdx`（F1、F5）與 `docs/development/rules/security-agent-rules.mdx`：是否記下單一入口；有必要則修改，不改任何「檢查方式」欄的狀態；動到 `docs/` 時 `pnpm exec notecraftapp build docs --rebuild` 通過 [@technical-writer]
+- [x] 2.5 整理四項評估的結論清單（哪些改、哪些不改、理由各一句），供 PR 說明使用；驗證為清單涵蓋 2.1 至 2.4 全部檔案且與實際 `git diff` 一致 [@technical-writer]
 
 ## Workflow follow-up
 
