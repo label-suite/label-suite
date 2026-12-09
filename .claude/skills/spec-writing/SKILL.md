@@ -196,7 +196,7 @@ docs/specs/
 - [ ] 規格裡的每條規則都有 Scenario；角色之間的差異（例如只能看自己的、唯讀、可編輯）每個角色各有一個
 - [ ] 改寫 Given 後，原本的覆蓋沒有消失：改寫前的每一種前置情況，仍有 Scenario 驗到
 - [ ] Scenario 名稱與它的 Given、When、Then 一致
-- [ ] 業務流程、流程圖標記的 prompt（含模組 Logic Flow 的標記）與已生成的流程元件三者一致，改了一處就同步另外兩處
+- [ ] 同一張流程圖在 MDX 裡的兩份 prompt（`@ai-visualize` 標記裡的，以及 `<GeneratedFrame ... prompt={...}>` 屬性裡的）逐字相同，並和業務流程正文、已生成的流程元件一致；模組 Logic Flow 的標記若有同樣兩處 prompt，適用同一條
 - [ ] 邊界情況沒有和新規則矛盾：新增或改寫一條規則後，逐條重讀 §邊界情況 與 §卡控機制
 - [ ] 驗收標準的列數依 [`AGENTS.md` 的 Project Board and Dispatch](../../../AGENTS.md#project-board-and-dispatch) 的 Size gate 計算，超過 75 列就停下來回報，不自行拆頁
 - [ ] 術語表的 `id` 全站唯一，`:ref` 的 `id` 都存在
@@ -316,7 +316,7 @@ lead 動筆前，要裁定的點一次問完，不留到寫完才冒出來：
 3. 之後才派 lead 動筆。lead 寫作中遇到清單外的新點就停下來回報，不自行決定。
 4. lead 交件前，用和主 session 相同的審查 prompt 自己跑一次 `codex exec -s read-only`：依 `AGENTS.md` 的 Review Guidelines 審這次的 diff，每條意見以嚴重度前綴開頭，引用檔案一律寫 repo 內的相對路徑加行號，唯讀、只回報。
    Critical 與 High 修到沒有為止才回報，回報時附審查輸出。
-5. 主 session 仍要核對審查輸出並貼到 PR；lead 這一次審查不取代 `AGENTS.md` Dispatch 要求的跨模型審查，主 session 另開的跨模型審查照舊。
+5. 主 session 核對這份審查輸出並貼到 PR。審查者是 Codex、沒寫過這份 diff，用的又是和主 session 相同的審查 prompt，所以這一份算 `AGENTS.md` Dispatch 要求的跨模型審查；輸出針對最終的 head commit 且完整時，直接貼到 PR，不重跑；審查之後 head 又變動，或輸出不完整時，主 session 才重跑。
 
 ---
 
