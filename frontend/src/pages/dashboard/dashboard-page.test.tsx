@@ -14,7 +14,10 @@ import { Profiler, useSyncExternalStore, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
+import {
+  getGetCurrentSessionQueryKey,
+  getGetDashboardEntryAccessQueryKey,
+} from "@/api/generated/label-suite";
 import type { SessionUserData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import {
@@ -24,7 +27,13 @@ import {
   type TaskRoleSourceState,
 } from "@/features/app-shell";
 import { changeInterfaceLanguage } from "@/lib/i18n";
+import {
+  DASHBOARD_ENTRY_ACCESS_URL,
+  dashboardEntryAccessBody,
+  dashboardEntryAccessHandler,
+} from "@/test/dashboard-fixtures";
 import { server } from "@/test/msw-server";
+import { profileErrorResponse } from "@/test/profile-fixtures";
 import {
   CURRENT_SESSION_URL,
   SAMPLE_ADMIN,
@@ -369,7 +378,8 @@ describe("loading and failing (讀取任務角色時顯示骨架並直接換成�
       source.set(READY);
     });
 
-    expect(screen.getByRole("heading", { level: 2, name: ENTRY_TITLE })).toHaveFocus();
+    // The two cells are read before any card is drawn, so the title arrives a moment later.
+    expect(await screen.findByRole("heading", { level: 2, name: ENTRY_TITLE })).toHaveFocus();
   });
 
   it("does not move focus on a later first-time load after a retry has finished", async () => {
@@ -383,7 +393,7 @@ describe("loading and failing (讀取任務角色時顯示骨架並直接換成�
     act(() => {
       source.set(READY);
     });
-    screen.getByRole("heading", { level: 2, name: ENTRY_TITLE }).blur();
+    (await screen.findByRole("heading", { level: 2, name: ENTRY_TITLE })).blur();
 
     // The source reloads on its own (no Retry pressed): no focus move this time.
     act(() => {
@@ -420,24 +430,242 @@ describe("儀表板碰不到標準答案與測試集", () => {
   const FORBIDDEN = /answer|groundTruth|ground_truth|gold|isTest|is_test|task_id|task_type/i;
 
   it.each([
-    ["a platform member", SPEC_MEMBER],
-    ["a system administrator", SAMPLE_ADMIN],
-  ] satisfies [string, SessionUserData][])(
-    "儀表板不出現標準答案: %s's page sends only the session query",
-    async (_name, account) => {
+    [
+      "a platform member",
+      SPEC_MEMBER,
+      ["GET /api/v1/current-session", "GET /api/v1/dashboard-entry-access"],
+    ],
+    ["a system administrator", SAMPLE_ADMIN, ["GET /api/v1/current-session"]],
+  ] satisfies [string, SessionUserData, string[]][])(
+    "儀表板不出現標準答案: %s's page sends the identity query and, for a member, the two entry cells",
+    async (_name, account, expected) => {
       server.use(signedInHandler(account));
       const { client } = await renderPage(scriptedSource(READY));
       await screen.findByRole("heading", { level: 2 });
 
-      expect(requests()).toEqual(["GET /api/v1/current-session"]);
+      expect([...requests()].sort()).toEqual([...expected].sort());
       const state = client.getQueryData(getGetCurrentSessionQueryKey());
       expect(state).toEqual({ kind: "signedIn", user: account });
       expect(Object.keys(account).sort()).toEqual(["avatarUrl", "email", "id", "name", "role"]);
       expect(account.avatarUrl).toBeNull();
+      const access = client.getQueryData<{ data: Record<string, unknown> }>([
+        ...getGetDashboardEntryAccessQueryKey(),
+        account.id,
+      ]);
+      if (account.role === "user") {
+        expect(Object.keys(access?.data ?? {}).sort()).toEqual([
+          "canCreateTask",
+          "canViewTaskList",
+        ]);
+        expect(Object.values(access?.data ?? {}).every((value) => typeof value === "boolean")).toBe(
+          true,
+        );
+      } else {
+        expect(access).toBeUndefined();
+      }
       expect(document.body.textContent).not.toMatch(FORBIDDEN);
       for (const link of screen.queryAllByRole("link")) {
         expect(link.getAttribute("href")).not.toMatch(FORBIDDEN);
       }
     },
   );
+});
+
+/** A promise a handler waits on, and the way to let it through. */
+function gate(): { wait: Promise<void>; open: () => void } {
+  let open: () => void = () => undefined;
+  const wait = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { wait, open };
+}
+
+/** The action cards, each an article. */
+function cardTitles(): string[] {
+  return screen
+    .queryAllByRole("article")
+    .map((card) => within(card).getByRole("heading", { level: 3 }).textContent);
+}
+
+describe("權限設定關掉建立新任務或檢視任務列表時不顯示卡 A", () => {
+  it("[02-01-S91] 建立新任務關掉時不顯示卡 A: only cards B and C, no 開始建立任務", async () => {
+    server.use(dashboardEntryAccessHandler({ canCreateTask: false, canViewTaskList: true }));
+    await renderPage(scriptedSource(READY));
+
+    await screen.findByRole("region", { name: ENTRY_TITLE });
+
+    expect(cardTitles()).toEqual(["進行資料標記", "進行標記審核"]);
+    expect(screen.queryByText("建立標記專案")).toBeNull();
+    expect(screen.queryByText("開始建立任務")).toBeNull();
+  });
+
+  it("[02-01-S92] 檢視任務列表關掉時不顯示卡 A: only cards B and C", async () => {
+    server.use(dashboardEntryAccessHandler({ canCreateTask: true, canViewTaskList: false }));
+    await renderPage(scriptedSource(READY));
+
+    await screen.findByRole("region", { name: ENTRY_TITLE });
+
+    expect(cardTitles()).toEqual(["進行資料標記", "進行標記審核"]);
+    expect(screen.queryByText("建立標記專案")).toBeNull();
+  });
+
+  it("[02-01-S93] 只剩兩張卡時副標寫兩個: the same title, the two-entry subtitle", async () => {
+    server.use(dashboardEntryAccessHandler({ canCreateTask: false, canViewTaskList: true }));
+    await renderPage(scriptedSource(READY));
+
+    expect(await screen.findByRole("heading", { level: 2, name: ENTRY_TITLE })).toBeInTheDocument();
+    expect(screen.getByText("從兩個行動入口開始，快速達成第一個可交付成果")).toBeInTheDocument();
+    expect(screen.queryByText(/從三個行動入口/)).toBeNull();
+  });
+
+  it("[02-01-S94] 英文介面只剩兩張卡時的副標: the English two-entry sentence", async () => {
+    await changeInterfaceLanguage("en");
+    server.use(dashboardEntryAccessHandler({ canCreateTask: true, canViewTaskList: false }));
+    await renderPage(scriptedSource(READY));
+
+    expect(
+      await screen.findByText(
+        "Use these two action entry points to reach your first success quickly.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("卡 A 的兩格回來之前仍是骨架: never a card until the answer, then straight to two cards", async () => {
+    const answer = gate();
+    server.use(
+      http.get(DASHBOARD_ENTRY_ACCESS_URL, async () => {
+        await answer.wait;
+        return HttpResponse.json(
+          dashboardEntryAccessBody({ canCreateTask: false, canViewTaskList: true }),
+        );
+      }),
+    );
+    let sawLeaderCard = false;
+    const observer = new MutationObserver(() => {
+      if (document.body.textContent.includes("建立標記專案")) sawLeaderCard = true;
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    await renderPage(scriptedSource(READY));
+
+    const skeleton = await screen.findByRole("region", { name: "載入中" });
+    expect(skeleton).toHaveAttribute("aria-busy", "true");
+    expect(cardTitles()).toEqual([]);
+    answer.open();
+
+    await screen.findByRole("region", { name: ENTRY_TITLE });
+    observer.disconnect();
+    expect(cardTitles()).toEqual(["進行資料標記", "進行標記審核"]);
+    expect(sawLeaderCard).toBe(false);
+    expect(screen.queryByTestId("dashboard-skeleton")).toBeNull();
+  });
+});
+
+describe("只有還沒有任務角色的平台成員才讀卡 A 的兩格", () => {
+  it("系統管理員不讀卡 A 的兩格: the administrator's page sends no entry-access request", async () => {
+    useAdmin();
+    await renderPage(scriptedSource(READY));
+
+    await screen.findByRole("region", { name: STATS_TITLE });
+
+    expect(requests()).toEqual(["GET /api/v1/current-session"]);
+  });
+
+  it("沒有任務角色的平台成員只讀一次: window focus does not read again", async () => {
+    await renderPage(scriptedSource(READY));
+    await screen.findByRole("region", { name: ENTRY_TITLE });
+
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+      window.dispatchEvent(new Event("focus"));
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+
+    expect(requests()).toEqual([
+      "GET /api/v1/current-session",
+      "GET /api/v1/dashboard-entry-access",
+    ]);
+  });
+
+  it("任務角色還沒讀到時不讀兩格: skeleton and no entry-access request", async () => {
+    await renderPage(scriptedSource(LOADING));
+
+    await screen.findByRole("region", { name: "載入中" });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+
+    expect(requests()).not.toContain("GET /api/v1/dashboard-entry-access");
+  });
+
+  it("does not read the two cells when the task-role read failed", async () => {
+    await renderPage(scriptedSource({ status: "error", retry: () => undefined }));
+
+    await screen.findByRole("alert");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+
+    expect(requests()).not.toContain("GET /api/v1/dashboard-entry-access");
+  });
+});
+
+describe("卡 A 的兩格讀不到時顯示錯誤與重試", () => {
+  it("卡 A 的兩格讀不到時顯示錯誤與重試: the same error screen as a failed task-role read", async () => {
+    server.use(
+      http.get(DASHBOARD_ENTRY_ACCESS_URL, () => profileErrorResponse("DATABASE_UNAVAILABLE", 503)),
+    );
+    const { current } = await renderPage(scriptedSource(READY));
+
+    const alert = await screen.findByRole("alert");
+
+    expect(alert).toHaveTextContent(ERROR_TITLE);
+    expect(alert).toHaveTextContent("無法載入任務成員資格資料，請稍後再試。");
+    expect(screen.getByRole("button", { name: "重試" })).toBeInTheDocument();
+    expect(screen.queryByTestId("dashboard-skeleton")).toBeNull();
+    expect(cardTitles()).toEqual([]);
+    expect(requests()).not.toContain("DELETE /api/v1/current-session");
+    expect(current.state.location.pathname).toBe(LANDING);
+  });
+
+  it("重試後讀到兩格就顯示對應的卡: the skeleton while it reads, then three cards", async () => {
+    const user = userEvent.setup();
+    let failing = true;
+    const answer = gate();
+    server.use(
+      http.get(DASHBOARD_ENTRY_ACCESS_URL, async () => {
+        if (failing) {
+          return profileErrorResponse("DATABASE_UNAVAILABLE", 503);
+        }
+        await answer.wait;
+        return HttpResponse.json(dashboardEntryAccessBody());
+      }),
+    );
+    await renderPage(scriptedSource(READY));
+    const retry = await screen.findByRole("button", { name: "重試" });
+    failing = false;
+    await user.click(retry);
+    await screen.findByTestId("dashboard-skeleton");
+    expect(cardTitles()).toEqual([]);
+    answer.open();
+
+    await screen.findByRole("region", { name: ENTRY_TITLE });
+    expect(cardTitles()).toHaveLength(3);
+  });
+
+  it("不預期的 403 也當成讀取失敗: the error screen, no blocked screen, no hint of which cell", async () => {
+    server.use(
+      http.get(DASHBOARD_ENTRY_ACCESS_URL, () => profileErrorResponse("PERMISSION_DENIED", 403)),
+    );
+    await renderPage(scriptedSource(READY));
+
+    const alert = await screen.findByRole("alert");
+
+    expect(alert).toHaveTextContent(ERROR_TITLE);
+    expect(screen.getByRole("button", { name: "重試" })).toBeInTheDocument();
+    expect(screen.queryByText(/無權限|沒有權限/)).toBeNull();
+    expect(cardTitles()).toEqual([]);
+  });
 });

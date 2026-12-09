@@ -15,3 +15,7 @@ export {
   type DashboardView,
 } from "./dashboard-view";
 export { PlatformUserStats, type PlatformUserStatsProps } from "./platform-user-stats";
+export {
+  useDashboardEntryAccess,
+  type DashboardEntryAccessState,
+} from "./use-dashboard-entry-access";

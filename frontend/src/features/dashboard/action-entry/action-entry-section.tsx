@@ -125,6 +125,12 @@ export interface ActionEntrySectionProps {
    * load succeeded (design D9); a first load leaves focus alone.
    */
   focusOnMount?: boolean;
+  /**
+   * Whether card A (建立標記專案) shows. It does not when 「建立新任務」 or
+   * 「檢視任務列表」 is closed; cards B and C then split the width in two and the
+   * subtitle says two entry points (spec 02-01 §還沒有任務角色的人看到什麼 第 9 條).
+   */
+  showLeaderCard?: boolean;
 }
 
 /**
@@ -133,10 +139,14 @@ export interface ActionEntrySectionProps {
  * action entry cards, three columns from 768px and one below. The outer block
  * has no frame; only the cards do (`dashboard.components.css:380`–`:384`).
  */
-export function ActionEntrySection({ focusOnMount = false }: ActionEntrySectionProps) {
+export function ActionEntrySection({
+  focusOnMount = false,
+  showLeaderCard = true,
+}: ActionEntrySectionProps) {
   const { t } = useTranslation("dashboard");
   const titleId = useId();
   const titleRef = useFocusOnMount<HTMLHeadingElement>(focusOnMount);
+  const cards = showLeaderCard ? CARDS : CARDS.filter((card) => card.key !== "leader");
 
   return (
     <section
@@ -154,11 +164,17 @@ export function ActionEntrySection({ focusOnMount = false }: ActionEntrySectionP
           {t("entry.title")}
         </h2>
         <p className="mt-(--space-xs) text-(length:--text-caption) leading-(--leading-relaxed) text-muted-foreground">
-          {t("entry.subtitle")}
+          {t(showLeaderCard ? "entry.subtitle" : "entry.subtitleTwoCards")}
         </p>
       </div>
-      <div className="grid grid-cols-1 gap-(--space-md) md:grid-cols-3">
-        {CARDS.map((card) => (
+      <div
+        className={
+          showLeaderCard
+            ? "grid grid-cols-1 gap-(--space-md) md:grid-cols-3"
+            : "grid grid-cols-1 gap-(--space-md) md:grid-cols-2"
+        }
+      >
+        {cards.map((card) => (
           <ActionEntryCard
             key={card.key}
             icon={card.icon}

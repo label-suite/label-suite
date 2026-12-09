@@ -13,10 +13,10 @@ import enDashboard from "@/lib/i18n/locales/en/dashboard.json";
 import { ActionEntrySection } from "./action-entry-section";
 
 /** Renders the section inside a router, since the buttons are router links. */
-function renderSection(focusOnMount = false) {
+function renderSection(focusOnMount = false, showLeaderCard = true) {
   return render(
     <MemoryRouter>
-      <ActionEntrySection focusOnMount={focusOnMount} />
+      <ActionEntrySection focusOnMount={focusOnMount} showLeaderCard={showLeaderCard} />
     </MemoryRouter>,
   );
 }
@@ -264,5 +264,79 @@ describe("ActionEntrySection", () => {
     for (const card of cards()) {
       expect(card).toHaveClass("shadow-none");
     }
+  });
+});
+
+describe("ActionEntrySection without card A (權限設定關掉建立新任務或檢視任務列表)", () => {
+  it("[02-01-S91] [02-01-S92] shows only cards B and C, with no 建立標記專案 and no 開始建立任務", () => {
+    renderSection(false, false);
+
+    const found = cards();
+    expect(found).toHaveLength(2);
+    expect(
+      found.map((card) => within(card).getByRole("heading", { level: 3 }).textContent),
+    ).toEqual(["進行資料標記", "進行標記審核"]);
+    expect(screen.queryByText("建立標記專案")).not.toBeInTheDocument();
+    expect(screen.queryByText("開始建立任務")).not.toBeInTheDocument();
+  });
+
+  it("[02-01-S93] says two entry points under the same section title", () => {
+    renderSection(false, false);
+
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("開始你的第一個工作流程");
+    expect(screen.getByText("從兩個行動入口開始，快速達成第一個可交付成果")).toBeInTheDocument();
+    expect(screen.queryByText(/從三個行動入口/)).not.toBeInTheDocument();
+  });
+
+  it("[02-01-S94] says the English subtitle for two cards", async () => {
+    await toEnglish();
+    renderSection(false, false);
+
+    expect(
+      screen.getByText("Use these two action entry points to reach your first success quickly."),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps cards B and C's content and buttons as they are with three cards", () => {
+    renderSection(false, false);
+
+    const [cardB, cardC] = cards();
+    if (cardB === undefined || cardC === undefined) throw new Error("a card is missing");
+    for (const [card, text] of [
+      [cardB, ZH[1]],
+      [cardC, ZH[2]],
+    ] as const) {
+      if (text === undefined) throw new Error("no expected text");
+      expect(within(card).getByText(text.description)).toBeInTheDocument();
+      expect(stepNames(card)).toEqual(text.steps);
+      expect(within(card).getByRole("link")).toHaveTextContent(text.cta);
+    }
+  });
+
+  it("只剩兩張卡時按鈕的去處不變: two links, annotator and reviewer, nothing to the task list", () => {
+    renderSection(false, false);
+
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(HREFS.slice(1));
+    expect(links.map((link) => link.textContent)).toEqual(["開始標記", "開始審核"]);
+    expect(screen.queryByRole("link", { name: "開始建立任務" })).not.toBeInTheDocument();
+    for (const link of links) expect(link.getAttribute("href")).not.toBe(HREFS[0]);
+  });
+
+  it("splits two columns evenly from 768px and one column below", () => {
+    renderSection(false, false);
+
+    const grid = cards()[0]?.parentElement;
+    if (grid === null || grid === undefined) throw new Error("no card grid");
+    expect(grid).toHaveClass("grid-cols-1", "md:grid-cols-2");
+    expect(grid).not.toHaveClass("md:grid-cols-3");
+  });
+
+  it("keeps three columns from 768px when all three cards show", () => {
+    renderSection();
+
+    const grid = cards()[0]?.parentElement;
+    if (grid === null || grid === undefined) throw new Error("no card grid");
+    expect(grid).toHaveClass("grid-cols-1", "md:grid-cols-3");
   });
 });
