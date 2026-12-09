@@ -3,7 +3,7 @@ import { CircleAlert } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { traceIdOf } from "@/api/api-error";
+import { isAccessLoss, traceIdOf } from "@/api/api-error";
 import {
   getListRoleMatrixChangesQueryKey,
   listRoleMatrixChanges,
@@ -25,7 +25,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { RoleAuditLogEntryList } from "./role-audit-log-entry-list";
-import { isAccessLoss } from "./use-role-matrix";
 
 /** The drawer reads this many records at a time (spec 06-02 Q29). */
 export const ROLE_AUDIT_LOG_LIMIT = 20;
@@ -116,7 +115,7 @@ function RoleAuditLogContent({ onAccessLost }: RoleAuditLogContentProps) {
       return read < last.data.total ? last.data.offset + last.data.limit : undefined;
     },
   });
-  const denied = query.error !== null && isAccessLoss(query.error);
+  const denied = isAccessLoss(query.error);
   const pages = query.data?.pages;
   const entries = useMemo(() => uniqueById((pages ?? []).map((page) => page.data.items)), [pages]);
 

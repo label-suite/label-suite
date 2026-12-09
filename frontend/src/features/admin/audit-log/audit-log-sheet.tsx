@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { CircleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { classifyRejection, isAuthError, traceIdOf } from "@/api/api-error";
+import { isAccessLoss, traceIdOf } from "@/api/api-error";
 import { useListAccountChanges } from "@/api/generated/label-suite";
 import type { ManagedUserData } from "@/api/generated/label-suite.schemas";
 import { TraceIdLine } from "@/components/trace-id-line";
@@ -113,9 +113,7 @@ interface AuditLogContentProps {
 function AuditLogContent({ userId, onAccessLost }: AuditLogContentProps) {
   const { t } = useTranslation("admin");
   const query = useListAccountChanges(userId, { limit: AUDIT_LOG_LIMIT, offset: 0 });
-  const denied =
-    query.error !== null &&
-    (classifyRejection(query.error) === "denied" || isAuthError(query.error));
+  const denied = isAccessLoss(query.error);
 
   useEffect(() => {
     if (denied) onAccessLost();

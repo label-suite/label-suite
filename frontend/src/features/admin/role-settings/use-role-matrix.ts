@@ -13,7 +13,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { classifyRejection, isApiError, isAuthError, traceIdOf } from "@/api/api-error";
+import { isAccessLoss, isApiError, traceIdOf } from "@/api/api-error";
 import { useGetRoleMatrix } from "@/api/generated/label-suite";
 import type { RoleMatrixData } from "@/api/generated/label-suite.schemas";
 
@@ -65,11 +65,6 @@ export interface RoleMatrix {
   reading: boolean;
 }
 
-/** Whether `error` is a refusal for lack of access (`403 PERMISSION_DENIED`, or a `401` left over). */
-export function isAccessLoss(error: unknown): boolean {
-  return classifyRejection(error) === "denied" || isAuthError(error);
-}
-
 /** Reads the saved matrix and follows a lost access. */
 export function useRoleMatrix({ notify, recheck }: RoleMatrixOptions): RoleMatrix {
   const access = useAccessLoss({ clears: isRoleSettingsRead, recheck });
@@ -85,7 +80,7 @@ export function useRoleMatrix({ notify, recheck }: RoleMatrixOptions): RoleMatri
     else if (isSuccess) setLastError(null);
   }, [query.error, isSuccess]);
   const error = query.error ?? (isFetching ? lastError : null);
-  const denied = query.error !== null && isAccessLoss(query.error);
+  const denied = isAccessLoss(query.error);
   const refused = isApiError(error) && error.code === STORED_INVALID ? error.message : null;
   // The refusal outlives a failed re-read (a 5xx keeps the old data and swaps
   // the error): it ends only when a read succeeds, so the cached matrix never

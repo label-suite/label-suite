@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   ApiError,
   classifyRejection,
+  isAccessLoss,
   isApiError,
   isAuthError,
   isTraceId,
@@ -91,6 +92,55 @@ describe("isAuthError", () => {
   it("is false for values that are not ApiError", () => {
     expect(isAuthError(new Error("401"))).toBe(false);
     expect(isAuthError({ kind: "http", status: 401 })).toBe(false);
+  });
+});
+
+describe("isAccessLoss", () => {
+  const http = (status: number | null, code: string | null) =>
+    new ApiError({ kind: "http", status, code, message: "m" });
+
+  it("is true for a 401", () => {
+    expect(isAccessLoss(http(401, "UNAUTHENTICATED"))).toBe(true);
+  });
+
+  it("is true for a 403 PERMISSION_DENIED", () => {
+    expect(isAccessLoss(http(403, "PERMISSION_DENIED"))).toBe(true);
+  });
+
+  it("is false for a 403 CSRF_FAILED, a 403 with a null or empty code, and a 404", () => {
+    expect(isAccessLoss(http(403, "CSRF_FAILED"))).toBe(false);
+    expect(isAccessLoss(http(403, null))).toBe(false);
+    expect(isAccessLoss(http(403, ""))).toBe(false);
+    expect(isAccessLoss(http(404, "NOT_FOUND"))).toBe(false);
+  });
+
+  it("is false for an http error without a status", () => {
+    expect(isAccessLoss(http(null, null))).toBe(false);
+  });
+
+  it("is false for a non-http kind even when it carries a 401 or 403", () => {
+    expect(isAccessLoss(new ApiError({ kind: "network", message: "m" }))).toBe(false);
+    expect(isAccessLoss(new ApiError({ kind: "timeout", message: "m" }))).toBe(false);
+    expect(isAccessLoss(new ApiError({ kind: "invalidResponse", status: 401, message: "m" }))).toBe(
+      false,
+    );
+    expect(
+      isAccessLoss(
+        new ApiError({
+          kind: "invalidResponse",
+          status: 403,
+          code: "PERMISSION_DENIED",
+          message: "m",
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("is false for null, undefined and values that are not an ApiError", () => {
+    expect(isAccessLoss(null)).toBe(false);
+    expect(isAccessLoss(undefined)).toBe(false);
+    expect(isAccessLoss(new Error("401"))).toBe(false);
+    expect(isAccessLoss({ kind: "http", status: 401 })).toBe(false);
   });
 });
 

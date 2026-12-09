@@ -9,7 +9,7 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { classifyRejection, isAuthError, traceIdOf } from "@/api/api-error";
+import { isAccessLoss, traceIdOf } from "@/api/api-error";
 import { useListUsers } from "@/api/generated/label-suite";
 import type { ListUsersParams, ManagedUserData } from "@/api/generated/label-suite.schemas";
 
@@ -75,7 +75,7 @@ export function useUserList({
     query: { enabled, placeholderData: keepPreviousData },
   });
   const { error, data, refetch } = query;
-  const denied = error !== null && (classifyRejection(error) === "denied" || isAuthError(error));
+  const denied = isAccessLoss(error);
   const page = data?.data;
   const pastLastPage = page !== undefined && page.items.length === 0 && page.total > 0;
 
