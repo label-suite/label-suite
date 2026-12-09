@@ -107,7 +107,7 @@ sequenceDiagram
 
 - 例外：不丟例外。任何輸入（含 `null`、`undefined`、非 `ApiError` 的值）都回傳 boolean，未知的值回 false。
 - 同步／非同步：同步純函式，不送請求、不讀寫快取、不阻塞。
-- 失敗後的重試或清理：判斷本身不重試也不清理；回 true 後由呼叫頁交給 `useAccessLoss` 清快取、重問登入狀態；回 false（含 `403 CSRF_FAILED`）由各頁自己的錯誤處理，F8 禁止把 403 當一般錯誤重試的規則不變。
+- 失敗後的重試或清理：判斷本身不重試也不清理；回 true 後由呼叫頁交給 `useAccessLoss` 清快取、重問登入狀態；回 false（含 `403 CSRF_FAILED`）照各頁的一般錯誤處理；F8 的不給重試只針對失去權限（401 或 `403 PERMISSION_DENIED`）。
 - 生命週期：無狀態，沒有物件或快取，可在 render、effect、mutation callback 內呼叫。
 - 下一個已知呼叫者：`account-profile/profile-query.ts` 的 `shouldRecheckProfileSession`，由 #989 的實作單改成 `isAccessLoss(error)`（可直接取代，規則完全相同）。
 
