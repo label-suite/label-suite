@@ -41,3 +41,33 @@
 
 - **WHEN** 角色權限設定把平台成員的 `account.profile.view` 關掉，平台成員送出 `GET /api/v1/notification-preferences`
 - **THEN** 系統回覆 `403`，`code` 為 `"PERMISSION_DENIED"`，`data` 為 `null`
+
+## MODIFIED Requirements
+
+### Requirement: 儲存通知偏好且跨裝置一致
+
+`PUT /api/v1/notification-preferences` SHALL 以 body 的 `events` 整份取代呼叫者自己的通知偏好並回 `200`，`data` 是存好的偏好（依事件清單順序）。之後在任何裝置、重新登入後讀到的都 MUST 是最後存的那一份。是否設定寄信服務 MUST NOT 影響電子郵件欄的顯示、切換與儲存。畫面儲存成功時顯示「設定已儲存」，不跳頁。
+
+來源：規格 01-04 §通知設定 第 5、6、8 條與說明、§邊界情況「換一台裝置開這一頁」「這個部署沒有設定寄信服務時開通知設定」、§已確認決議 Q16、Q35；Scenario「儲存通知設定」（01-04-S51）、「換裝置看到同一份通知設定」（01-04-S52）、「沒有寄信服務時電子郵件的通知開關照常」（01-04-S90）；`api-contract.md` §updateNotificationPreferences；提示字面照 01-04-S51、S90、S185 逐字（PR #1009 的 `2957fbe5` 修正）。
+
+#### Scenario: 儲存通知設定
+
+- **WHEN** 使用者關掉「審核員完成審核」的電子郵件開關，點「儲存設定」
+- **THEN** `PUT /api/v1/notification-preferences` 回覆 `200`，`data.events` 中 `review_completed` 那列 `emailEnabled` 為 `false`、其餘值為 `true`
+- **AND** 畫面顯示「設定已儲存」，網址仍是 `/account/profile`，該開關維持關閉
+
+#### Scenario: 換裝置看到同一份通知設定
+
+- **WHEN** 使用者在裝置 A 存好通知設定（`formal_annotation_completed` 的 `inAppEnabled` 為 `false`），之後在裝置 B 登入並開啟 `/account/profile`
+- **THEN** 裝置 B 送出 `GET /api/v1/notification-preferences` 讀到與 A 存的完全相同的六列，畫面上「正式標記全員完成」的站內通知開關是關閉的
+- **AND** 使用者從 A 登出再重新登入後讀到的也是同一份
+
+#### Scenario: 沒有寄信服務時電子郵件的通知開關照常
+
+- **WHEN** 這個部署沒有設定寄信服務，使用者關掉「試標完成」的電子郵件開關並點「儲存設定」，之後重新開啟 `/account/profile`
+- **THEN** 畫面顯示「設定已儲存」；重新開啟後電子郵件那一欄照常顯示，「試標完成」的電子郵件開關是關閉的，其他開關可以切換
+
+#### Scenario: 一個帳號存的偏好不影響另一個帳號
+
+- **WHEN** 帳號 A 存了全部關閉的通知偏好，從來沒存過的帳號 B 送出 `GET /api/v1/notification-preferences`
+- **THEN** B 讀到的六列兩個值都為 `true`
