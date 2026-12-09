@@ -24,7 +24,7 @@
 
 ### D-1 稽核寫入改用同一次取得的 `now`（重構一）
 
-`RoleSettingsService` 建構子的 `recorder: AuditRecorder | None` 換成 `registry: AuditRegistry = AUDIT_REGISTRY`；每次 `save_matrix` 取得 `now` 後，現建 `AuditRecorder(registry=…, clock=lambda: now)`，比照 `backend/app/modules/account/service/user_admin.py`。不保留可注入的 `recorder`，因為注入的 recorder 自帶時鐘，缺口會換個形式留著；已查證沒有任何呼叫端傳過 `recorder=`。不另做共用 helper（只有兩處，不到 R1 值得抽的程度）。細節、類別圖與 Sequence 見 `system-design.md` §分層與類別、§關鍵情境；測試要點見 §測試要點。
+`RoleSettingsService` 建構子的 `recorder: AuditRecorder | None` 換成 `registry: AuditRegistry = AUDIT_REGISTRY`；每次 `save_matrix` 取得 `now` 後，現建 `AuditRecorder(registry=…, clock=lambda: now)`，比照 `backend/app/modules/account/service/user_admin.py`。不保留可注入的 `recorder`，因為注入的 recorder 自帶時鐘，缺口會換個形式留著；已查證沒有任何呼叫端傳過 `recorder=`。不另做共用 helper（只有兩處，不到 R1 值得抽的程度）。細節、類別圖與 Sequence 見 `system-design.md` §分層與類別、§關鍵情境；測試要點見 §測試要點，其中包含「整次儲存只取一次時間」的斷言（tasks 1.1）。
 
 替代方案：保留 `recorder` 參數並在測試注入 → 缺口仍在；改 `AuditRecorder` 預設行為 → 動 `app/core/`，影響所有呼叫端，超出範圍。
 
