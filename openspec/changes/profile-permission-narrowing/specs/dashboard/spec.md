@@ -79,12 +79,12 @@
 
 #### Scenario: 系統管理員不讀卡 A 的兩格
 
-- **WHEN** 系統管理員到達 `/dashboard/dashboard`，畫面顯示「平台使用者統計」
+- **WHEN** 沒有自訂頭像的系統管理員到達 `/dashboard/dashboard`，畫面顯示「平台使用者統計」
 - **THEN** 頁面送出的 `/api/v1/` 請求只有 `GET /api/v1/current-session`，沒有 `GET /api/v1/dashboard-entry-access`
 
 #### Scenario: 沒有任務角色的平台成員只讀一次
 
-- **WHEN** 沒有任務角色的平台成員到達 `/dashboard/dashboard`，看到行動入口卡之後，讓瀏覽器視窗失去焦點再取得焦點
+- **WHEN** 沒有自訂頭像、沒有任務角色的平台成員到達 `/dashboard/dashboard`，看到行動入口卡之後，讓瀏覽器視窗失去焦點再取得焦點
 - **THEN** 頁面送出的 `/api/v1/` 請求依序是 `GET /api/v1/current-session` 與 `GET /api/v1/dashboard-entry-access` 各一次，回焦之後沒有再送
 
 #### Scenario: 任務角色還沒讀到時不讀兩格
@@ -213,3 +213,26 @@
 - **WHEN** 權限設定關掉平台成員的 `task.create`，沒有任務角色的平台成員檢視行動入口卡的按鈕
 - **THEN** 畫面上恰有兩個行動連結「開始標記」「開始審核」，`href` 依序為 `/annotation/annotation-list?entry=nav&role=annotator` 與 `/annotation/annotation-list?entry=nav&role=reviewer`
 - **AND** 畫面上沒有「開始建立任務」，也沒有指向 `/task-management/task-list` 的行動連結
+
+### Requirement: 儀表板碰不到標準答案與測試集
+
+儀表板能接觸到的一切——頁首、行動入口卡、平台使用者統計、骨架、錯誤畫面、擋下說明、頁面送出的請求與收到的回應，以及卡片連結交給下一頁的網址——MUST NOT 含標準答案、參考答案、測試集標記或任何任務、資料集、項目的資料。頁面用於判斷身分的後端查詢 SHALL 只有讀取目前登入者自己身分的那一個（不含收到 `401 AUTH_REQUIRED` 時為延續登入狀態送出的那一次請求）。還沒有任務角色的平台成員另讀一次 `GET /api/v1/dashboard-entry-access`，回應只有兩個布林，同樣受上面的限制。只有桌面展開使用者區且本人有圖片時，外殼另可讀該版本的私有圖片；首頁不查個人資料。
+
+來源：01-04「上傳頭像後側欄立刻更新」、07-01 §不同螢幕寬度的呈現、02-01 儀表板不出現標準答案（本次部分：頁首、行動入口卡、區塊 A、骨架、錯誤畫面與它們的請求；任務列移交）；02-01 §這一頁看不到標準答案 第 1–3 條、§卡控機制「這一頁要用的資料」；`AGENTS.md` Hard Rule 6；PRD §權限矩陣 附註；`api-contract.md` §getCurrentSession；02-01 §還沒有任務角色的人看到什麼 第 9 條；本 change `api-contract.md` §getDashboardEntryAccess。
+
+#### Scenario: 儀表板不出現標準答案
+
+- **WHEN** 記錄平台成員（沒有任務角色）與系統管理員各自開啟 `/dashboard/dashboard` 期間頁面送出的所有後端請求與回應、頁面上的文字與每個連結的 `href`
+- **THEN** 身分查詢只有 `GET /api/v1/current-session`（這個請求數不含 `frontend-api-client` 在收到 `401 AUTH_REQUIRED` 時送出的那一次延續請求 `POST /api/v1/session-refreshes`），它的 `data` 恰好是 `{"user": {"id", "name", "email", "role", "avatarUrl"}}` 五欄，沒有任何任務、資料集或項目的欄位
+- **AND** 平台成員另外只有一次 `GET /api/v1/dashboard-entry-access`，它的 `data` 恰好是 `canCreateTask` 與 `canViewTaskList` 兩個布林；系統管理員沒有這一次
+- **AND** 回應（含入口權限讀取的回應）、頁面文字與連結中都沒有名稱含 `answer`、`groundTruth`、`ground_truth`、`gold`、`isTest`、`is_test` 的欄位或參數，也沒有任何任務或資料集的識別碼
+
+#### Scenario: 骨架與錯誤畫面不帶任何資料
+
+- **WHEN** 平台成員分別在任務角色來源讀取中與讀取失敗時檢視 `/dashboard/dashboard`
+- **THEN** 骨架只有灰色佔位塊與「載入中」，錯誤畫面只有固定的標題、說明與「重試」；兩者都沒有任務名稱、任務數或任何後端訊息
+
+#### Scenario: 首頁只在顯示本人自訂頭像時讀圖片
+
+- **WHEN** 同一個有自訂圖的帳號分別以展開側欄、收合側欄與手機寬度開啟儀表板，另以沒有自訂圖的帳號開啟展開側欄的儀表板；兩個帳號都是沒有任務角色的平台成員
+- **THEN** 只有第一種在本人身分查詢之外讀取一次該身分提供的版本圖檔；四種都另有一次 `GET /api/v1/dashboard-entry-access`，這幾個請求完成的先後不拘。四種均未查個人設定或新增任務、資料集、項目、答案的資料請求；圖檔回應只有本人已提交的位元組。

@@ -21,9 +21,9 @@
 具體變更：
 
 - **個人設定頁改用 `isAccessLoss`**：取代 `shouldRecheckProfileSession`。「檢視」被關時，這次到達才新開的頁籤導回儀表板並顯示一次說明，已開著的頁籤換成無權限畫面（標題「無法開啟個人設定」，去處儀表板），不再顯示成「平台暫時沒有回應」。
-- **「編輯個人資料與密碼」被關掉時鎖住頁面**：`getCurrentProfile` 回應新增 `canEdit`（非破壞性）。鎖住時個人資料、變更電子郵件、連結 Google 帳號三區只顯示目前的值（聯絡方式空值顯示「—」，依規格 06-01 Q17、03-03 的慣例）；鎖住的區段不顯示區段說明（連結 Google 的兩句說明也不顯示）；密碼設定只留區段標題；偏好設定與通知設定照常可改；頁首下方加資訊樣式說明。畫面依維護者 2026-12-09 在 Ready gate 核可的 artifact（見 #1004 留言）。
+- **「編輯個人資料與密碼」被關掉時鎖住頁面**：`getCurrentProfile` 回應新增 `canEdit`（非破壞性）。鎖住時個人資料、變更電子郵件、連結 Google 帳號三區只顯示目前的值（聯絡方式空值顯示「—」，維護者 2026-12-09 確認，沿用規格 03-03 Q3、06-01-S71）；鎖住的區段不顯示區段說明（連結 Google 的兩句說明也不顯示）；密碼設定只留區段標題；偏好設定與通知設定照常可改；頁首下方加資訊樣式說明。畫面依維護者 2026-12-09 在 Ready gate 核可的 artifact（見 #1004 留言）。
 - **通知設定的儲存改看「檢視個人設定頁」**（待決 1）：`updateNotificationPreferences` 的授權格由 `account.profile.edit` 改為 `account.profile.view`。依 `openspec/config.yaml`，openspec 與 `docs/specs/` 不一致時以 `docs/specs/` 為準，所以 `notification-preferences` 主規格「編輯權限被關掉時不能存通知偏好」由本單的 spec delta 改掉。這是行為改變：編輯格關、檢視格開時由 `403` 變成儲存成功；沒有請求與回應結構的變動，不算 **BREAKING**。
-- **個人設定的寫入改為兩格都要開著**：規格 01-04 第 3、5 條、§卡控機制與 Q64 要求「檢視個人設定頁」被關掉時任何儲存都擋下，但個人資料、頭像、密碼、換 Email（送出與重新寄送）、連結與更換 Google 帳號（開始與完成）這九個寫入目前只看「編輯個人資料與密碼」。這九個寫入改為兩格都要開著，任一格關掉回既有的 `403 PERMISSION_DENIED`，不說是哪一格。system-design §關鍵情境（S177、S194、S195 那一張）寫的「任一讀寫」被檢視格擋下就是這個行為；api-contract 的端點總覽還沒列出這九個端點。這是行為改變：檢視格關、編輯格開時由成功變成 `403`；請求與回應結構不變，不算 **BREAKING**。
+- **個人設定的寫入改為兩格都要開著**：規格 01-04 第 3、5 條、§卡控機制與 Q64 要求「檢視個人設定頁」被關掉時任何儲存都擋下，但個人資料、頭像、密碼、換 Email（送出與重新寄送）、連結與更換 Google 帳號（開始與完成）這九個寫入目前只看「編輯個人資料與密碼」。這九個寫入改為兩格都要開著，任一格關掉回既有的 `403 PERMISSION_DENIED`，不說是哪一格。system-design §關鍵情境（S177、S194、S195 那一張）寫的「任一讀寫」被檢視格擋下就是這個行為；api-contract §個人設定的九個寫入：兩格都要開 與 system-design §權限檢查點 已列出這九個端點。這是行為改變：檢視格關、編輯格開時由成功變成 `403`；請求與回應結構不變，不算 **BREAKING**。
 - **換 Email 驗證連結多一個失效原因**：`createEmailChangeVerification` 在點連結當下檢查權杖所屬帳號的「編輯個人資料與密碼」，格關掉回既有的 `400 ACCOUNT_LINK_UNUSABLE`、訊息不分原因；整筆交易回滾，格重新打開後同一條連結（沒過期）照常可用。
 - **連結 Google 的回程被擋時**：前端判斷為被拒絕後回到個人設定頁，不帶失敗旗標（01-04-S198）。
 - **儀表板卡 A 的顯示條件**：新增 `GET /api/v1/dashboard-entry-access`（`getDashboardEntryAccess`，放新的 `dashboard` 模組），回 `canCreateTask`、`canViewTaskList`；兩者都為真才顯示卡 A，否則只剩卡 B、C 兩欄均分（手機一欄一張），副標改兩個行動入口的寫法。技術決定（system-design T1）：依維護者 2026-11-25 起的常設授權，採用 sd 的建議並留痕，不是維護者當場裁定。
@@ -65,5 +65,5 @@ specs 階段逐一核對主規格後，以上九個都有 requirement 變動，�
   - 依 `AGENTS.md` Dispatch，共用層改動使本單不與其他產品單並行，#730 排在本單合併之後。
 - **API**：`getCurrentProfile`、`updateNotificationPreferences`、`createEmailChangeVerification` 修改；`getDashboardEntryAccess` 新增；`updateCurrentProfile`、`updateCurrentProfileAvatar`、`updateCurrentPassword`、`createEmailChange`、`createEmailChangeResend`、`createGoogleLinkAuthorization`、`createGoogleLink`、`createGoogleLinkChangeAuthorization`、`createGoogleLinkChange` 改為兩格都要開著（請求與回應不變）；`backend/openapi.json` 與前端產生的 client 要同步。
 - **資料與 migration**：無。
-- **常駐文件**：規劃階段已改 `docs/diagrams/architecture/endpoint-authorization.mdx`、`backend-modules.mdx`、`frontend-routes.mdx`；實作後由寫那段程式的角色依程式校正，`endpoint-authorization.mdx` 另補九個寫入端點的檢視格，`error-codes.mdx` 的 `ACCOUNT_LINK_UNUSABLE` 列在 `createEmailChangeVerification` 的觸發原因補上那一格關掉。
+- **常駐文件**：規劃階段已改 `docs/diagrams/architecture/endpoint-authorization.mdx`（含九個寫入端點的檢視格）、`error-codes.mdx`（`PERMISSION_DENIED` 與 `ACCOUNT_LINK_UNUSABLE` 兩列）、`backend-modules.mdx`、`frontend-routes.mdx`；實作後由寫那段程式的角色依程式校正這四份。
 - **測試集答案**：不讀任務、資料集或標記，新增的兩個回應只有呼叫者自己的權限格布林，沒有答案外露風險。
