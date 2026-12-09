@@ -27,10 +27,10 @@
 
 ## 4. 文件：同步規則與 agent 檔（clarification D5）
 
-- [ ] 4.1 `docs/development/rules/backend-agent-rules.mdx` B13 正例補上「同一次操作只取一次 `now`，同時用於資料列與稽核寫入」 [@technical-writer]
-- [ ] 4.2 `.claude/agents/backend-developer.md`（第 92、120 行的 B13 項）與 `.claude/agents/code-reviewer.md`（第 46 行的 B13 項）各補一句同樣的內容 [@technical-writer]
-- [ ] 4.3 `docs/development/rules/frontend-agent-rules.mdx` F5 補上「通知的中性型別只定義一次（`frontend/src/components/ui/toast.tsx` 的 `ToastNotice`），各處延伸它」 [@technical-writer]
-- [ ] 4.4 驗證：`pnpm check:specs` 通過；`notecraftapp build` 不在本機跑，以 PR 的 CI `docs-site` job 為準；其餘不改的檔案與理由（`frontend-developer.md`、`dba.md`、`ui-ux.md`、`acceptance-verifier.md`、`.claude/skills/`、稽核抽屜共用元件不入規則）留給 PR 說明 [@technical-writer]
+- [x] 4.1 `docs/development/rules/backend-agent-rules.mdx` B13 正例補上「同一次操作只取一次 `now`，同時用於資料列與稽核寫入」 [@technical-writer]
+- [x] 4.2 `.claude/agents/backend-developer.md`（第 92、120 行的 B13 項）與 `.claude/agents/code-reviewer.md`（第 46 行的 B13 項）各補一句同樣的內容 [@technical-writer]
+- [x] 4.3 `docs/development/rules/frontend-agent-rules.mdx` F5 補上「通知的中性型別只定義一次（`frontend/src/components/ui/toast.tsx` 的 `ToastNotice`），各處延伸它」 [@technical-writer]
+- [x] 4.4 驗證：`pnpm check:specs` 通過；`notecraftapp build` 不在本機跑，以 PR 的 CI `docs-site` job 為準；其餘不改的檔案與理由（`frontend-developer.md`、`dba.md`、`ui-ux.md`、`acceptance-verifier.md`、`.claude/skills/`、稽核抽屜共用元件不入規則）留給 PR 說明 [@technical-writer]
 
 ## Workflow follow-up
 
