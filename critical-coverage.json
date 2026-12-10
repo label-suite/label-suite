@@ -23,6 +23,7 @@
         "backend/app/core/auth.py",
         "backend/app/core/csrf.py",
         "backend/app/core/authz.py",
+        "backend/app/core/authz_types.py",
         "backend/app/core/permissions.py",
         "backend/app/modules/admin/service/matrix_provider.py"
       ],
