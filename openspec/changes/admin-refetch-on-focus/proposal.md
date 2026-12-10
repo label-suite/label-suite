@@ -24,7 +24,7 @@
   - 不論提示與抽屜誰先出現，結果都相同（06-02-S77 的條件不分先後；system-analysis §待決問題 第 2 題）。
   - 提示不分種類（成功、提示、警告蓋在抽屜上也一樣）是設計推論，不是維護者決議：與使用者管理的現況一致，原型的提示也不接 Esc（clarification D7；ui-design §互動：Esc 與提示、system-design §Esc：錯誤提示蓋在操作紀錄抽屜上）。
   - 只改 `frontend/src/features/admin/role-settings/role-audit-log-sheet.tsx`，寫法與使用者管理的異動紀錄面板相同。
-  - 使用者管理的異動紀錄面板現況已符合 06-01-S91，不改行為，只在它的 Esc 測試補上「錯誤提示仍在頁面上」的斷言（D5）。
+  - 使用者管理的異動紀錄面板現況已符合 06-01-S91，不改行為。它的 Esc 測試補上「錯誤提示仍在頁面上」的斷言（D5），另加兩支守門測試：錯誤提示先出現、再開面板的順序，以及走真實頁面、驗面板關閉後回到列表的那一支（design D7）。
   - 使用者管理的四個對話框、`frontend/src/components/ui/toast.tsx`、`frontend/src/components/ui/sheet.tsx` 與 `design/system/components/toast.md` 都不動。
 - **兩支既有測試**：`frontend/src/app/app-shell-layout.test.tsx:260` 與 `e2e/app-shell/workspace-tabs.spec.ts:741` 在 `document` 上派發不冒泡的 `visibilitychange`，讀取機制收不到。改成讓 `window` 收得到（system-design 技術待決 4），真的驗到主規格 `app-shell-sidebar`「視窗重新取得焦點 MUST NOT 讓側欄改變」與 `workspace-tabs` Scenario「視窗回焦時不重新檢查」。被測的讀取本來就不回焦重讀，修正後照樣通過；「先失敗」要另外證明修正後的測試抓得到回焦重讀，做法寫在 design.md 與 tasks（system-analysis §範圍 第 4 點）。
 - **測試先行**：每一項都有先在修正前的程式上失敗、修正後通過的測試（issue §工作項「以上每一項都有先失敗、修正後通過的測試」；system-design §失敗測試先行計畫）。
@@ -40,14 +40,14 @@
 
 ### Modified Capabilities
 
-- `frontend-api-client`：新增一條與「伺服器資料快取不自動重試」並列的 Requirement「伺服器資料快取不在回焦或恢復連線時重讀」：預設不在瀏覽器視窗重新取得焦點或網路恢復連線時重讀；頁面重新掛載、使用者自己的操作與寫入成功後的失效照常讀取；個別讀取可以明寫打開，目前只有開發用健康檢查頁（D2）；離線時發起、被暫停的讀取在恢復連線時送出原本那一次，不算重讀（D4）。權限矩陣既有的「不回焦重讀」也由這一條涵蓋（D6）。來源：規格 07-02 §權限或資料失效 第 4 條、Q12；clarification D1、D2。
+- `frontend-api-client`：新增一條與「伺服器資料快取不自動重試」並列的 Requirement「伺服器資料快取不在回焦或恢復連線時重讀」：預設不在瀏覽器視窗重新取得焦點或網路恢復連線時重讀；頁面重新掛載、使用者自己的操作與寫入成功後的失效照常讀取；例外寫成封閉清單，唯一的例外是開發用健康檢查頁（D2），新增例外要以 delta 修改這一條的例外清單（design D3）；離線時發起、被暫停的讀取在恢復連線時送出原本那一次，不算重讀（D4）。權限矩陣既有的「不回焦重讀」也由這一條涵蓋（D6）。來源：規格 07-02 §權限或資料失效 第 4 條、Q12；clarification D1、D2。
 - `workspace-tabs`：修改 Requirement「切回時權限或資料失效顯示攔阻畫面且不自動關閉」，把網路恢復連線與視窗重新取得焦點並列為 MUST NOT 重新檢查的時機，新增 Scenario「恢復連線時不重新檢查」；既有 6 個 Scenario 的文字不變。來源：規格 07-02 §權限或資料失效 第 4 條「狀態只在下一次切回時重新檢查」、§不支援的事 第 4 條、Q12、07-02-S29；system-analysis §需求矛盾 第 6 點。頁籤夾具原本恢復連線會重讀（system-design §讀取盤點 第 8 列），新預設讓它符合這一條。
 - `user-management`：
   - 新增 Requirement「帳號列表與異動紀錄不在回焦或恢復連線時重讀」：被降級的系統管理員回焦時不被帶離頁面，到下一次操作或切回頁籤才被擋下；讀取失敗後恢復連線，畫面停在錯誤說明與「重試」。來源：規格 07-02 §權限或資料失效 第 4 條、Q12；06-01 §存取與分頁切換 條列後第 1 點、§卡控機制 第 3 條。
   - 新增 Requirement「異動紀錄面板被錯誤提示蓋住時按 Esc 仍關閉」：面板關閉、錯誤提示留在頁面上；Scenario 沿用 06-01-S91「錯誤通知蓋在異動紀錄面板上時按 Esc」。來源：06-01 §邊界情況「異動紀錄」最後一條、Q21。行為現況已是如此，這一條讓 capability 寫明，並由測試守住。
 - `role-settings`：
   - 新增 Requirement「操作紀錄不在回焦或恢復連線時重讀」：已載入的每一批都不重讀；第一批或下一批讀取失敗後恢復連線，抽屜停在錯誤說明與「重試」。來源：規格 07-02 §權限或資料失效 第 4 條、Q12；06-02 §怎麼進來、誰進得來 第 5 條、§查看操作紀錄 › 操作紀錄抽屜 第 7–9、11 條。
-  - 新增 Requirement「操作紀錄抽屜被錯誤通知蓋住時按 Esc 仍關閉」：抽屜關閉、錯誤通知留在頁面上，正在編輯的內容不受影響；Scenario 沿用 06-02-S77「錯誤通知蓋在操作紀錄抽屜上時按 Esc」。來源：06-02 §邊界情況「操作紀錄」最後一條、Q39。
+  - 新增 Requirement「操作紀錄抽屜被錯誤提示蓋住時按 Esc 仍關閉」：抽屜關閉、錯誤提示留在頁面上，正在編輯的內容不受影響；Scenario 沿用 06-02-S77「錯誤通知蓋在操作紀錄抽屜上時按 Esc」。來源：06-02 §邊界情況「操作紀錄」最後一條、Q39。
 
 不出 delta 的相關 capability：
 
@@ -61,7 +61,7 @@
 - 程式：`frontend/src/app/query-client.ts`（兩個新預設與檔頭註解）、`frontend/src/features/system-health/health-status-panel.tsx`（健康檢查明寫打開，D2）、`frontend/src/features/admin/role-settings/role-audit-log-sheet.tsx`（Esc）。`use-user-list.ts` 與 `audit-log-sheet.tsx` 不改；`role-audit-log-sheet.tsx` 的讀取也不改，只改 Esc（D1）。
 - 測試：`frontend/src/app/query-client.test.ts`（第 119 行的等值斷言改成新的整組預設，另加回焦、恢復連線、重新掛載三種，以及鎖住 D4 的「離線時發起的讀取在恢復連線時送出一次」）、`frontend/src/features/system-health/health-status-panel.test.tsx`（健康檢查仍會回焦與恢復連線重讀）、`frontend/src/features/admin/user-management/user-list.test.tsx`、`frontend/src/features/admin/audit-log/audit-log-sheet.test.tsx`、`frontend/src/features/admin/role-settings/role-audit-log-sheet.test.tsx`、`e2e/app-shell/workspace-tabs.spec.ts`（新增「恢復連線時不重新檢查」），以及上述兩支既有測試；各支的操作與斷言見 system-design §失敗測試先行計畫 與 design.md。
 - 共用層與派工：動到 `frontend/src/app/`，依 AGENTS.md「Project Board and Dispatch」的 Dispatch，本單不與其他產品單同一波平行。
-- 常駐文件：`docs/diagrams/architecture/frontend-routes.mdx` 兩個頁面元件列、兩條路由的規格欄與決策紀錄，已由 ui-ux 在 ed5cad25 改好。另需改三處，由改 `query-client.ts` 的 [@frontend-developer] task 同步：§前端骨架 › 單一 HTTP 邊界「`createQueryClient()` 把查詢與寫入的 `retry` 都關掉」那一句；§頁面與功能元件 `DevTabFixturePage` 列的「視窗取得焦點不重查」補上恢復連線；§決策紀錄 2026-12-10 那一列補上這兩處異動與 §單一 HTTP 邊界 的連結。`backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx` 不動。
+- 常駐文件：`docs/diagrams/architecture/frontend-routes.mdx` 兩個頁面元件列、兩條路由的規格欄與決策紀錄，已由 ui-ux 在 ed5cad25 改好。另需改四處，由改 `query-client.ts` 的 [@frontend-developer] task 同步：§前端骨架 › 單一 HTTP 邊界「`createQueryClient()` 把查詢與寫入的 `retry` 都關掉」那一句；§頁面與功能元件 `DevTabFixturePage` 列與 §前端骨架 › 登入狀態與守門 `useSessionState`、`sessionQueryOptions` 列的「視窗取得焦點不重查」都補上恢復連線；§決策紀錄 2026-12-10 那一列補上這幾處異動，以及 §單一 HTTP 邊界、§登入狀態與守門 的連結。`backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx` 不動。
 - API 與後端：無。`backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json` 與 `frontend/src/api/generated/` 不需重新產生。
 - 使用者看得到的差異：system-analysis §修正後使用者看得到的差異 第 1–4 點。其中第 2 點：其他系統管理員新增或修改的帳號與紀錄，要等切回頁籤或自己操作才出現在畫面上。登入前頁面與頭像的連帶改變見 D3，由 PR 說明列出。
 - 驗收：acceptance 的規格頁覆蓋表要列 06-01-S91、06-02-S77；兩個真實的系統管理頁替 07-02 §權限或資料失效 第 4 條補上證據。06-01-S06、S07 的觸發是改篩選與停用帳號，修正後照樣成立；07-02-S26～S29、S80 不在 `scenario-ledger.json` 的移交清單裡（system-analysis §會影響或被依賴的部分）。
@@ -89,7 +89,7 @@
 | #   | 問題                                                                                     | 決議                                                                                                           | 對本 proposal 的影響                                                                                                                                       | 來源                                                                                   |
 | :-- | :--------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------- |
 | 1   | 回焦與恢復連線不重讀，要改全站讀取的預設（方案 A），還是只在三處讀取各自設定（方案 B）？ | 已決（D1）：方案 A。`createQueryClient()` 預設兩個 `false`；三個目標讀取不另寫 `false`，既有已明寫的保留       | `frontend-api-client`、`workspace-tabs` 出 delta；改 `query-client.ts` 與 `query-client.test.ts`，同步 `frontend-routes.mdx`；本單不與其他產品單同一波平行 | system-analysis 待決 4；system-design §待決問題 4 的提案、技術待決 1；ui-design 待決 2 |
-| 2   | 方案 A 下，開發用健康檢查頁 `/dev/health` 的讀取要不要明寫打開回焦與恢復連線重讀？       | 已決（D2）：明寫打開，保留原行為                                                                               | 多改 `health-status-panel.tsx`；`dev-health-page` 不出 delta；`frontend-api-client` 的新條文容許個別讀取明寫例外                                           | system-design 技術待決 2                                                               |
+| 2   | 方案 A 下，開發用健康檢查頁 `/dev/health` 的讀取要不要明寫打開回焦與恢復連線重讀？       | 已決（D2）：明寫打開，保留原行為                                                                               | 多改 `health-status-panel.tsx`；`dev-health-page` 不出 delta；`frontend-api-client` 的新條文把它列為唯一的例外（封閉清單）                                 | system-design 技術待決 2                                                               |
 | 3   | 方案 A 下，登入前頁面的行為改變要不要接受？                                              | 已決（D3）：接受。登入頁設定讀取失敗後不再自動補讀；註冊頁不再填到一半被換成說明卡；頭像下載失敗後不再自動重試 | 程式不另外處理；`account-login`、`self-registration`、`account-profile` 的條文不動；PR 說明列出這三項連帶改變                                              | system-design §登入與註冊頁、技術待決 3；system-analysis 待決 4 的影響欄               |
 
 上游待決的狀態：

@@ -23,11 +23,16 @@
     - `frontend/src/features/admin/user-management/user-list.test.tsx`：「被降級的系統管理員視窗回焦時不被帶離頁面」（比照同檔 06-01-S06 那支：第一次讀取回列表、之後回 `403 PERMISSION_DENIED`；派送回焦後沒有新的 `/api/v1/users` 請求、列表還在、`getCurrentSession` 沒有被標為失效、`notices` 為空；接著改角色篩選，登入狀態被標為失效、帳號資料清掉、`notices` 仍為空）、「恢復連線時不重讀帳號列表」、「列表讀取失敗後恢復連線停在錯誤與重試」（回應比照同檔「shows ST-02 with 重試」那支）。
     - `frontend/src/features/admin/audit-log/audit-log-sheet.test.tsx`：「異動紀錄面板回焦與恢復連線時不重讀」「異動紀錄讀取失敗後恢復連線停在錯誤與重試」，以 `historyRequests` 計數。
     - `frontend/src/features/admin/role-settings/role-audit-log-sheet.test.tsx`：「操作紀錄抽屜回焦與恢復連線時不重讀」（25 筆、捲到底讀完兩批後派送，`historyReads` 維持 2 筆）、「操作紀錄讀取失敗後恢復連線停在錯誤與重試」（錯誤回應比照同檔 06-02-S63 那支）、「下一批讀取失敗後恢復連線停在錯誤與重試」（比照同檔「keeps the loaded records and puts the error at the list's end when the next page fails」）。
-    - `e2e/app-shell/workspace-tabs.spec.ts`：在「視窗回焦時不重新檢查」之後加 `test("恢復連線時不重新檢查")`：`blockedWithRestorePending` → `expectStillBlockedAfterRestore` → `page.evaluate` 對 `window` 依序派送 `offline`、`online` → 「無權限檢視此任務」仍在，再呼叫一次 `expectStillBlockedAfterRestore`。不用固定時間等待。
+    - `e2e/app-shell/workspace-tabs.spec.ts`：在「視窗回焦時不重新檢查」之後加 `test("恢復連線時不重新檢查")`，開頭呼叫 `test.slow()`（與同檔相鄰的測試一致）：`blockedWithRestorePending` → `expectStillBlockedAfterRestore(page, asked)`（等背景恢復發生）→ `page.evaluate` 對 `window` 依序派送 `offline`、`online` → 「無權限檢視此任務」仍在 → 以派送當下為錨點呼叫 `expectStillBlockedAfterRestore(page, Date.now() - RESTORE_SECONDS * 1000)`，讓攔阻畫面在派送後再撐 `HOLD_AFTER_RESTORE_MS`（沿用 `asked` 當錨點時第一次 poll 就回 `held`，看不到紅燈；design D7）。不用固定時間等待。
     - `frontend/src/features/system-health/health-status-panel.test.tsx`：「開發用健康檢查頁照舊在回焦與恢復連線時重讀」：面板顯示「正常」後派送回焦，`GET /api/v1/health` 多 1 次；再派送 `offline`、`online`，又多 1 次。這一支此時是綠的。
   - 第二步，改 `frontend/src/app/query-client.ts`：`queries` 加 `refetchOnWindowFocus: false`、`refetchOnReconnect: false`，`retry: false` 照舊，`refetchOnMount`、`staleTime`、`gcTime` 不設；檔頭註解改寫成整組規則（design D1）。重跑：第一步的測試除了健康檢查那支都通過，健康檢查那支轉為失敗，失敗訊息寫進回報。
   - 第三步，改 `frontend/src/features/system-health/health-status-panel.tsx`：`useGetHealth({ query: { refetchOnWindowFocus: true, refetchOnReconnect: true } })`，加一行英文註解寫出理由（design D3）；健康檢查那支轉綠。`use-user-list.ts`、`audit-log-sheet.tsx` 與 `role-audit-log-sheet.tsx` 的讀取不加任何選項（design D2）。
-  - 第四步，`docs/diagrams/architecture/frontend-routes.mdx` 改三處（design D10）：§前端骨架 › 單一 HTTP 邊界「`createQueryClient()` 把查詢與寫入的 `retry` 都關掉」那一句補上查詢不在視窗重新取得焦點或網路恢復連線時重讀、頁面重新掛載照常重讀，以及唯一明寫打開的是 `/dev/health` 的健康檢查；§頁面與功能元件 `DevTabFixturePage` 列的「視窗取得焦點不重查」改成視窗取得焦點與恢復連線都不重查；§決策紀錄 2026-12-10、來源 #1012 那一列補上這兩處異動與 §單一 HTTP 邊界 的連結，「取代了什麼」補上原本只關掉 `retry`，不另加一列。正文不寫日期、issue 編號與決議代號。
+  - 第四步，`docs/diagrams/architecture/frontend-routes.mdx` 改四處（design D10）：
+    - §前端骨架 › 單一 HTTP 邊界「`createQueryClient()` 把查詢與寫入的 `retry` 都關掉」那一句補上查詢不在視窗重新取得焦點或網路恢復連線時重讀、頁面重新掛載照常重讀，以及唯一明寫打開的是 `/dev/health` 的健康檢查。
+    - §頁面與功能元件 `DevTabFixturePage` 列的「視窗取得焦點不重查」改成視窗取得焦點與恢復連線都不重查。
+    - §前端骨架 › 登入狀態與守門 `useSessionState`、`sessionQueryOptions` 列的「視窗取得焦點不重查」同樣改成視窗取得焦點與恢復連線都不重查。
+    - §決策紀錄 2026-12-10、來源 #1012 那一列補上前三處異動，以及 §單一 HTTP 邊界、§登入狀態與守門 的連結；「取代了什麼」補上原本只關掉 `retry`。不另加一列。
+    - 正文不寫日期、issue 編號與決議代號。
   - 驗證：上面五個前端測試檔與 `pnpm --filter e2e test app-shell/workspace-tabs.spec.ts` 全部通過；回報附第一步每支紅燈的失敗訊息摘要。[@frontend-developer]
 - [ ] 1.2 驗證本組：前端四項檢查通過（全套測試含既有的 06-01-S06、S07、06-02-S63，以及個人設定與儀表板的回焦測試）；契約漂移無差異；`pnpm --filter e2e test:static` 通過；`pnpm check:specs` 通過。文件站建置以 PR 的 CI `docs-site` job 為準，不在 worktree 跑 `notecraftapp build`（會把 worktree 路徑寫進 NoteCraft 的共用快取，之後主倉庫的建置會一直失敗），回報裡註明 [@frontend-developer]
 
@@ -35,17 +40,20 @@
 
 本組完成後勾 issue #1012 §工作項：「角色設定的操作紀錄抽屜被錯誤提示蓋住時，Esc 直接關抽屜，錯誤提示留在頁面上（與使用者管理一致）」。
 
-- [ ] 2.1 先寫 06-02-S77 的紅燈測試，再讓操作紀錄抽屜被錯誤通知蓋住時按 Esc 仍關閉（TDD；design D4、D7、D9）：
+- [ ] 2.1 先寫 06-02-S77 的紅燈測試，再讓操作紀錄抽屜被錯誤提示蓋住時按 Esc 仍關閉（TDD；design D4、D7、D9）：
   - 測試 `frontend/src/features/admin/role-settings/role-audit-log-sheet.test.tsx`，三支都以 `[06-02-S77]` 開頭：
-    - harness（比照 `audit-log-sheet.test.tsx`「the panel under an error toast」）：`RoleAuditLogSheet` 開著，之後才掛上 error 變體的 `Toast`，焦點在抽屜的「關閉」上按 Esc：`onClose` 被呼叫、錯誤通知仍在。改動前失敗。
-    - 真實頁面（`renderRoleSettings`）：按「編輯」、改一格、按「儲存」，`PUT /api/v1/role-matrix` 延遲後回 `500 INTERNAL_ERROR`；回應前按「操作紀錄」，等錯誤通知「無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。」出現，焦點在抽屜內按 Esc：操作紀錄抽屜不在、錯誤通知仍在、焦點回到「操作紀錄」、改過的那一格仍是改過的值、「有未儲存的變更」仍在。改動前失敗。
-    - 真實頁面守門：儲存回 `500 INTERNAL_ERROR`、錯誤通知先出現，再開抽屜、按 Esc，斷言同上一支。改動前就通過。
+    - harness（比照 `audit-log-sheet.test.tsx`「the panel under an error toast」）：`RoleAuditLogSheet` 開著，之後才掛上 error 變體的 `Toast`，焦點在抽屜的「關閉」上按 Esc：`onClose` 被呼叫、錯誤提示仍在。改動前失敗。
+    - 真實頁面（`renderRoleSettings`）：按「編輯」、改一格、按「儲存」，`PUT /api/v1/role-matrix` 延遲後回 `500 INTERNAL_ERROR`；回應前按「操作紀錄」，等錯誤提示「無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。」出現，焦點在抽屜內按 Esc：操作紀錄抽屜不在、錯誤提示仍在、焦點回到「操作紀錄」、改過的那一格仍是改過的值、「有未儲存的變更」仍在。改動前失敗。
+    - 真實頁面守門：儲存回 `500 INTERNAL_ERROR`、錯誤提示先出現，再開抽屜、按 Esc，斷言同上一支。改動前就通過。
   - 實作 `frontend/src/features/admin/role-settings/role-audit-log-sheet.tsx`：`SheetContent` 加 `onKeyDown`，`event.key === "Escape"` 時呼叫 `onClose`，寫法與英文註解照 `frontend/src/features/admin/audit-log/audit-log-sheet.tsx` 的同一段；不改 `frontend/src/components/ui/sheet.tsx`、`frontend/src/components/ui/toast.tsx` 與 `role-settings-view.tsx`。
   - 對照 `docs/diagrams/architecture/frontend-routes.mdx` §頁面與功能元件 `RoleSettingsPage` 列（ui-ux 已寫入 Esc）：與實作一致就不改，不同才依程式校正。
   - 驗證：該測試檔全部通過；回報附兩支紅燈改動前的失敗訊息摘要。[@frontend-developer]
 - [ ] 2.2 06-01-S91 的守門測試（使用者管理現況已符合，不改程式；design D7、D9；clarification D5）：
-  - `frontend/src/features/admin/audit-log/audit-log-sheet.test.tsx`「the panel under an error toast」：既有那支改名為以 `[06-01-S91]` 開頭，除了 `onClose` 被呼叫，補斷言錯誤提示仍在；新增一支同樣以 `[06-01-S91]` 開頭，harness 先畫錯誤提示、再掛上面板，焦點在面板的「關閉」上按 Esc：`onClose` 被呼叫、錯誤提示仍在。
-  - 兩支改動前就通過：這是現況的守門測試，不是 TDD 紅燈；比照 T2 例外的寫法在回報寫明，由主 session 寫進 PR 說明。
+  - `frontend/src/features/admin/audit-log/audit-log-sheet.test.tsx`，三支都以 `[06-01-S91]` 開頭：
+    - 「the panel under an error toast」既有那支改名，除了 `onClose` 被呼叫，補斷言錯誤提示仍在。
+    - 同一個 harness 新增一支：先畫錯誤提示、再掛上面板，焦點在面板的「關閉」上按 Esc：`onClose` 被呼叫、錯誤提示仍在。
+    - 真實頁面（`renderUserManagement`，照 ui-design §瀏覽器重現方式 第 4 點）：Rachel Su 那一列的「重發設定密碼信」（`POST /api/v1/users/{userId}/password-setup-mails`）延遲後回 `503 ACCOUNT_SETUP_MAIL_FAILED`；按下後、回應前開另一列的「查看 … 的異動紀錄」，等錯誤提示出現，焦點在面板內按 Esc：`dialog` 不在、錯誤提示仍在、焦點回到那一列的「查看 … 的異動紀錄」。harness 的 `onClose` 是 `vi.fn()`，證明不了面板關閉後回到列表，由這一支證明。
+  - 三支改動前就通過：這是現況的守門測試，不是 TDD 紅燈；比照 T2 例外的寫法在回報寫明，由主 session 寫進 PR 說明。
   - 驗證：該測試檔全部通過。[@frontend-developer]
 - [ ] 2.3 驗證本組：前端四項檢查通過；契約漂移無差異；`pnpm check:scenarios --offline --page 06-01,06-02` 的輸出裡，06-01-S91、06-02-S77 不在 `UNMATCHED`、`NO_OWNER`、`OWNER_NOT_NEEDED` 之列；`scenario-ledger.json` 不改（兩個 ID 都只在 `frontend/src` 一個測試位置，design D9） [@frontend-developer]
 
@@ -60,7 +68,7 @@
   - 驗證：`git diff --exit-code -- frontend/src/features/auth/session-query.ts` 以 0 結束；三次結果（測試名稱與失敗訊息摘要）寫進回報，供 PR 說明與 acceptance.md 引用。[@frontend-developer]
 - [ ] 3.2 `e2e/app-shell/workspace-tabs.spec.ts` 的「視窗回焦時不重新檢查」改成讓讀取機制收得到回焦：
   - 暫時把 `frontend/src/pages/dev-tab-fixtures/fixture-store.ts` 裡 `useFixtureTask` 的 `refetchOnWindowFocus` 改成 `true`，以 `pnpm --filter e2e test app-shell/workspace-tabs.spec.ts -g "視窗回焦時不重新檢查"` 跑修改前的測試：照樣通過。
-  - 把 `page.evaluate` 裡 `document.dispatchEvent(new Event("visibilitychange"))` 改成對 `window` 派送（`blur`、`focus` 可留），在同一個暫時改動下再跑：失敗（攔阻畫面消失）。
+  - 把 `page.evaluate` 裡 `document.dispatchEvent(new Event("visibilitychange"))` 改成對 `window` 派送（`blur`、`focus` 可留），並把派送之後的 `expectStillBlockedAfterRestore(page, asked)` 改成以派送當下為錨點的 `expectStillBlockedAfterRestore(page, Date.now() - RESTORE_SECONDS * 1000)`（design D8），在同一個暫時改動下再跑：失敗（攔阻畫面消失）。
   - 還原 `fixture-store.ts` 再跑：通過。
   - 驗證：`git diff --exit-code -- frontend/src/pages/dev-tab-fixtures/fixture-store.ts` 以 0 結束；三次結果寫進回報。[@frontend-developer]
 - [ ] 3.3 驗證本組：前端四項檢查通過；`pnpm --filter e2e test app-shell/workspace-tabs.spec.ts` 與 `pnpm --filter e2e test:static` 通過；`git status --porcelain -- frontend/src/features/auth/session-query.ts frontend/src/pages/dev-tab-fixtures/fixture-store.ts` 沒有輸出 [@frontend-developer]
