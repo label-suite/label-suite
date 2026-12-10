@@ -1093,6 +1093,46 @@
       "note": "Several layers carry this ID; e2e owns it because which sidebar item carries aria-current on the real role settings page is seen in the browser; the frontend tests check the route declaration and the marking alone."
     },
     {
+      "id": "03-01-S16",
+      "owner": "integration",
+      "note": "The Then is split: the backend list test verifies the newest-first order and the frontend row test the YYYY-MM-DD date in the viewer's time zone; integration owns it because the order is decided by the real query."
+    },
+    {
+      "id": "03-01-S41",
+      "owner": "integration",
+      "note": "The Then is split: the backend integration test verifies a reviewer with the delete cell on still gets canDelete false, and the frontend row test that a false canDelete draws no Delete; integration owns it because the flag is computed on the real matrix."
+    },
+    {
+      "id": "03-01-S43",
+      "owner": "integration",
+      "note": "The Then is split: the backend integration test verifies a failed archive commit answers 500 and leaves the draft, and the frontend delete test the closed dialog, the remaining row and the error notice that stays; integration owns it because only the API test reaches the real commit."
+    },
+    {
+      "id": "03-01-S55",
+      "owner": "integration",
+      "note": "The Then is split: the backend integration test verifies the 204, the archive and that the task leaves every list, and the frontend delete test the loading lock, the closed dialog, the row leaving and the success notice; integration owns it because the archive itself happens in the API."
+    },
+    {
+      "id": "03-01-S61",
+      "owner": "integration",
+      "note": "The Then is split: the backend integration test verifies a removed leader on a task already in dry run gets 403 before any status check, and the frontend delete test shows the no-permission sentence for that answer; integration owns it because the refusal order is decided by the API."
+    },
+    {
+      "id": "03-01-S62",
+      "owner": "integration",
+      "note": "The Then is split: the backend integration test verifies the draft on page two is archived and the total drops by one, and the frontend delete test that the list goes back to the first page; integration owns it because the archive happens in the API."
+    },
+    {
+      "id": "03-01-S74",
+      "owner": "integration",
+      "note": "The Then is split: the backend integration test verifies canCreateTask is false when task.create is closed, and the frontend states test that no New Task is drawn and the empty state keeps only its first sentence; integration owns it because the permission is read from the real matrix."
+    },
+    {
+      "id": "03-01-S75",
+      "owner": "integration",
+      "note": "The Then is split: the backend integration test verifies a task pushed past draft answers TASK_NOT_DRAFT and stays unchanged, and the frontend delete test the status sentence for that code; integration owns it because the task's state is checked in the API."
+    },
+    {
       "id": "03-01-S50",
       "status": "partial",
       "issue": 763,

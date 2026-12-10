@@ -4,8 +4,8 @@
  *
  * The sign-in page, the Google callback, the register page, the
  * forgot-password page, the set-password page, the dashboard, the profile
- * settings page, the user management and role settings pages (behind the
- * system-admin guard) and `/` exist
+ * settings page, the task list, the user management and role settings pages
+ * (behind the system-admin guard) and `/` exist
  * in every build and go
  * through the page guards; the two verification-link landing pages and the
  * Google callback exist in every build outside the guards; the signed-in pages
@@ -34,7 +34,12 @@ import {
   VERIFY_EMAIL_PATH,
 } from "@/features/auth";
 import { WORKSPACE_TAB_SHORTCUT_GROUP } from "@/features/app-shell";
-import { PROFILE_HREF, ROLE_SETTINGS_HREF, USER_MANAGEMENT_HREF } from "@/lib/route-paths";
+import {
+  PROFILE_HREF,
+  ROLE_SETTINGS_HREF,
+  TASK_LIST_HREF,
+  USER_MANAGEMENT_HREF,
+} from "@/lib/route-paths";
 import { ForgotPasswordPage } from "@/pages/account-forgot-password";
 import { ProfilePage } from "@/pages/account-profile";
 import { RoleSettingsPage } from "@/pages/admin-role-settings";
@@ -50,6 +55,7 @@ import {
   registerDevTabFixtureText,
 } from "@/pages/dev-tab-fixtures/fixture-routes";
 import { GoogleCallbackPage } from "@/pages/google-callback";
+import { TaskListPage } from "@/pages/task-management-task-list";
 
 import { AppRoot } from "./app-root";
 import { AppShellLayout } from "./app-shell-layout";
@@ -187,6 +193,21 @@ function appRoutes(devShellRoutes: RouteObject[]): RouteObject[] {
                   kind: "profile",
                   title: "workspaceTabs.pageName.profile",
                   iconNavKey: "profile",
+                  identity: "viewState",
+                  reportsUnsaved: false,
+                },
+              },
+            },
+            {
+              path: TASK_LIST_HREF,
+              element: <TaskListPage />,
+              handle: {
+                navKey: "taskManagement",
+                // 07-02: no chip, one tab per view state (the six conditions); no unsaved work.
+                workspaceTab: {
+                  kind: "taskList",
+                  title: "workspaceTabs.pageName.taskList",
+                  iconNavKey: "taskManagement",
                   identity: "viewState",
                   reportsUnsaved: false,
                 },

@@ -79,17 +79,21 @@ async function openLanding(path = LANDING): Promise<AppRouter> {
   return current;
 }
 
-/** Clicks Task Management and waits until the redirect chain is back on the landing page. */
+/** A signed-in path with no page yet: it goes through `/` back to the landing page. */
+const UNBUILT_PAGE = "/annotation/annotation-list";
+
+/** Moves to a page not built yet and waits until the redirect chain is back on the landing page. */
 async function walkRedirectChain(current: AppRouter): Promise<void> {
-  const user = userEvent.setup();
   const seen: string[] = [];
   const unsubscribe = current.subscribe((state) => {
     seen.push(state.location.pathname);
   });
-  await user.click(screen.getByRole("link", { name: "任務管理" }));
+  await act(async () => {
+    await current.navigate(UNBUILT_PAGE);
+  });
   await waitFor(() => {
-    expect(seen).toContain("/task-management/task-list");
-    expect(current.state.location.pathname).not.toBe("/task-management/task-list");
+    expect(seen).toContain(UNBUILT_PAGE);
+    expect(current.state.location.pathname).not.toBe(UNBUILT_PAGE);
     expect(current.state.location.pathname).not.toBe("/");
   });
   unsubscribe();
