@@ -1,0 +1,202 @@
+"""Arrange task state for the e2e journeys directly in this run's database.
+
+There is no endpoint that creates a task yet (spec 03-02 is not built), so the task
+list journeys write their tasks the way the backend's own test factory does
+(``backend/tests/factories/tasks.py``): through the ORM, a task and its first
+configuration version in one transaction, then the memberships. Nothing here issues a
+sign-in cookie; every journey still signs in through the real sign-in page. The data is
+made up and holds no ground-truth answer (Hard Rule 6).
+
+A journey that needs a permission cell closed does that through the real role settings
+page; only a missing row (spec 03-01 「那一格缺列」), which no API can produce, is written
+here, together with the way to put the row back.
+
+Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
+``SQLITE_PATH`` (or ``DATABASE_URL``) in the environment, as account_db.py is. Output is
+one JSON document on standard output.
+"""
+
+import argparse
+import asyncio
+import hashlib
+import json
+import sys
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy import ColumnElement, delete, select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.config import DatabaseSettings, load_settings
+from app.core.db import create_engine
+from app.core.email_identity import normalize_email
+from app.modules.account.models import User
+from app.modules.admin.models import AdminRolePermission
+from app.modules.task.models import Task, TaskConfigVersion, TaskMembership
+
+_STATUSES = [
+    "draft",
+    "dry_run_in_progress",
+    "waiting_iaa_confirmation",
+    "official_run_in_progress",
+    "completed",
+]
+_TASK_ROLES = ["project_leader", "reviewer", "annotator"]
+
+
+async def _user_id(db: AsyncSession, email: str) -> uuid.UUID:
+    found = await db.scalar(select(User.id).where(User.email == normalize_email(email)))
+    if found is None:
+        raise SystemExit(f"no account with that Email: {email}")
+    return found
+
+
+def _member(spec: str) -> tuple[str, str, str]:
+    """Reads ``email:role`` or ``email:role:removed`` into its three parts."""
+    parts = spec.split(":")
+    if len(parts) not in (2, 3) or parts[1] not in _TASK_ROLES:
+        raise SystemExit(f"a member is email:role[:removed], role one of {_TASK_ROLES}: {spec}")
+    status = "removed" if len(parts) == 3 and parts[2] == "removed" else "active"
+    return parts[0], parts[1], status
+
+
+async def _add_one(db: AsyncSession, args: argparse.Namespace, name: str) -> uuid.UUID:
+    """Add one task with its first configuration version and its memberships."""
+    creator = await _user_id(db, args.creator)
+    payload = {"input_type": "single", "outputs": args.outputs.split(",")}
+    task_id = uuid.uuid4()
+    version_id = uuid.uuid4()
+    updated = None if args.updated_at is None else datetime.fromisoformat(args.updated_at)
+    db.add(
+        Task(
+            id=task_id,
+            created_by_user_id=creator,
+            current_config_version_id=version_id,
+            name=name,
+            status=args.status,
+            archived_at=datetime.now(UTC) if args.archived else None,
+            archived_by_user_id=creator if args.archived else None,
+            **({} if updated is None else {"updated_at": updated}),
+        )
+    )
+    await db.flush()
+    db.add(
+        TaskConfigVersion(
+            id=version_id,
+            task_id=task_id,
+            version_no=1,
+            config_payload=payload,
+            content_digest=hashlib.sha256(
+                json.dumps(payload, sort_keys=True).encode("utf-8")
+            ).hexdigest(),
+        )
+    )
+    for spec in args.member:
+        email, role, status = _member(spec)
+        db.add(
+            TaskMembership(
+                id=uuid.uuid4(),
+                task_id=task_id,
+                user_id=await _user_id(db, email),
+                task_role=role,
+                membership_status=status,
+            )
+        )
+    await db.commit()
+    return task_id
+
+
+async def _add(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Add ``--count`` tasks; with more than one, each name ends with its number."""
+    names = (
+        [args.name]
+        if args.count == 1
+        else [f"{args.name} {n:02d}" for n in range(1, args.count + 1)]
+    )
+    return [{"id": str(await _add_one(db, args, name)), "name": name} for name in names]
+
+
+async def _show(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Read one task back: its status and whether it is archived."""
+    task = await db.get(Task, uuid.UUID(args.id))
+    if task is None:
+        raise SystemExit(f"no task with that id: {args.id}")
+    return {"id": str(task.id), "status": task.status, "archived": task.archived_at is not None}
+
+
+def _cell_filter(args: argparse.Namespace) -> list[ColumnElement[bool]]:
+    return [
+        AdminRolePermission.role_type == "system",
+        AdminRolePermission.role_key == args.role,
+        AdminRolePermission.permission_key == args.key,
+    ]
+
+
+async def _drop_cell(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Remove one system-role cell's row: the matrix then has no such row."""
+    await db.execute(delete(AdminRolePermission).where(*_cell_filter(args)))
+    await db.commit()
+    return {"dropped": f"{args.role} {args.key}"}
+
+
+async def _restore_cell(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Put one system-role cell back open, adding its row when it is missing."""
+    found = await db.scalar(select(AdminRolePermission).where(*_cell_filter(args)))
+    if found is None:
+        db.add(
+            AdminRolePermission(
+                role_type="system", role_key=args.role, permission_key=args.key, allowed=True
+            )
+        )
+    else:
+        await db.execute(
+            update(AdminRolePermission).where(*_cell_filter(args)).values(allowed=True)
+        )
+    await db.commit()
+    return {"restored": f"{args.role} {args.key}"}
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    add = commands.add_parser("add", help="add a task, its configuration and its members")
+    add.add_argument("--creator", required=True, help="the creating account's Email")
+    add.add_argument("--name", required=True)
+    add.add_argument("--status", choices=_STATUSES, default="draft")
+    add.add_argument("--outputs", default="single_label", help="comma-separated keys, in order")
+    add.add_argument("--updated-at", help="ISO 8601 with an offset; now when left out")
+    add.add_argument("--archived", action="store_true")
+    add.add_argument("--member", action="append", default=[], help="email:role[:removed]")
+    add.add_argument("--count", type=int, default=1, help="how many tasks, numbered")
+    add.set_defaults(run=_add)
+
+    show = commands.add_parser("show", help="read one task back by id")
+    show.add_argument("--id", required=True)
+    show.set_defaults(run=_show)
+
+    for name, run, text in (
+        ("drop-cell", _drop_cell, "remove a system-role cell's row"),
+        ("restore-cell", _restore_cell, "put a system-role cell back open"),
+    ):
+        command = commands.add_parser(name, help=text)
+        command.add_argument("--role", choices=["user", "super_admin"], required=True)
+        command.add_argument("--key", required=True)
+        command.set_defaults(run=run)
+    return parser
+
+
+async def _main(args: argparse.Namespace) -> object:
+    engine = create_engine(load_settings(DatabaseSettings))
+    try:
+        async with async_sessionmaker(engine, expire_on_commit=False)() as db:
+            return await args.run(db, args)
+    finally:
+        await engine.dispose()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        _parser().print_help()
+        raise SystemExit(2)
+    print(json.dumps(asyncio.run(_main(_parser().parse_args()))))

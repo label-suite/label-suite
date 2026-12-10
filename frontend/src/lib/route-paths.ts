@@ -11,6 +11,24 @@ export const DASHBOARD_HREF = "/dashboard/dashboard";
 /** The task list (07-shared X2). */
 export const TASK_LIST_HREF = "/task-management/task-list";
 
+/** New Task, the task list's "New Task" target (docs/prototype/navigation.mdx Outgoing). */
+export const TASK_NEW_HREF = "/task-management/task-new";
+
+/** The task detail page, without a query string. */
+const TASK_DETAIL_PATH = "/task-management/task-detail";
+
+/**
+ * The link to one task's detail page (docs/prototype/navigation.mdx Outgoing).
+ * Builds the string only; whether the person may open it is the caller's and
+ * the server's call.
+ *
+ * @param taskId The task's id, encoded so it stays one `task_id` value.
+ * @returns `/task-management/task-detail?task_id=<taskId>`.
+ */
+export function taskDetailHref(taskId: string): string {
+  return `${TASK_DETAIL_PATH}?task_id=${encodeURIComponent(taskId)}`;
+}
+
 /** The dataset analysis list, the sidebar's dataset analysis target (07-01 §導覽項目與可見性). */
 export const DATASET_ANALYSIS_LIST_HREF = "/dataset/dataset-analysis-list";
 

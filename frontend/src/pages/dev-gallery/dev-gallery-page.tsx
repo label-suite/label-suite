@@ -18,7 +18,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Empty, EmptyCompact } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 
 import { GalleryNav } from "./gallery-nav";
@@ -30,8 +29,8 @@ import {
   LabelSection,
   MetricSection,
   SeparatorSection,
+  StatesSection,
   SwitchSection,
-  SkeletonSamples,
 } from "./primitive-sections";
 import { TokenMappingSection } from "./token-mapping-section";
 import { SharedComponentSections } from "./trace-id-section";
@@ -270,17 +269,7 @@ export function DevGalleryPage() {
 
           <ToastSection />
 
-          <GallerySection id="states" title={t("sections.states")} meta={t("states.meta")}>
-            <SkeletonSamples />
-            <Empty
-              data-gallery-item={galleryItem("empty", "sample", "panel")}
-              title={t("states.emptyTitle")}
-              description={t("states.emptyDescription")}
-            />
-            <EmptyCompact data-gallery-item={galleryItem("empty", "sample", "compact")}>
-              {t("states.emptyCompact")}
-            </EmptyCompact>
-          </GallerySection>
+          <StatesSection />
 
           <ListPrimitiveSections />
 

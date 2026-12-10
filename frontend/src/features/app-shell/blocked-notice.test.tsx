@@ -21,6 +21,8 @@ const ANNOTATION_EN =
 const PROFILE_VIEW_ZH = "無權限檢視個人設定";
 const PROFILE_VIEW_EN = "No permission to view profile settings";
 const DATASET_ZH = "資料集分析需要你在這個任務擔任專案負責人或審核員。";
+const TASK_LIST_VIEW_ZH = "無權限檢視任務列表";
+const TASK_LIST_VIEW_EN = "No permission to view the task list";
 
 type Router = ReturnType<typeof createMemoryRouter>;
 
@@ -102,6 +104,28 @@ describe("BlockedNotice", () => {
     await arriveBlocked(blockedNoticeState("profileView"));
 
     expect(screen.getByRole("alert")).toHaveTextContent(PROFILE_VIEW_EN);
+  });
+
+  it("shows the task-list explanation once, then clears the router state", async () => {
+    const current = await arriveBlocked(blockedNoticeState("taskListView"));
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(TASK_LIST_VIEW_ZH);
+    expect(alert).toHaveAttribute("data-variant", "info");
+    await waitFor(() => {
+      expect(current.state.location.state).toBeNull();
+    });
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
+  it("shows the task-list explanation in English", async () => {
+    await act(async () => {
+      await changeInterfaceLanguage("en");
+    });
+
+    await arriveBlocked(blockedNoticeState("taskListView"));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(TASK_LIST_VIEW_EN);
   });
 
   it("clears the router state but keeps showing the explanation", async () => {

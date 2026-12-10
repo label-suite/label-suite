@@ -107,6 +107,10 @@ const EXPECTED_LIGHT_MAPPING: Record<string, string> = {
   // The role matrix's task role columns (role-settings design D13): only token names.
   "--task-role": "var(--color-task)",
   "--task-role-bg": "var(--color-task-bg)",
+  // The "official run" stage badge (task-list clarification D18): only token names.
+  "--official-run": "var(--color-accent)",
+  "--official-run-bg": "var(--color-accent-bg)",
+  "--official-run-border": "var(--color-accent-border)",
 };
 
 /**
@@ -147,6 +151,15 @@ describe("theme.css, the semantic mapping layer", () => {
     expect(light.get("--destructive")).toBe("var(--color-error)");
     expect(light.get("--background")).toBe("var(--color-surface)");
     expect(light.get("--input")).toBe("var(--color-border-control)");
+  });
+
+  it("maps the official-run names to the accent tokens in the light block only", () => {
+    expect(light.get("--official-run")).toBe("var(--color-accent)");
+    expect(light.get("--official-run-bg")).toBe("var(--color-accent-bg)");
+    expect(light.get("--official-run-border")).toBe("var(--color-accent-border)");
+    for (const name of ["--official-run", "--official-run-bg", "--official-run-border"]) {
+      expect(dark.has(name), `${name} is re-declared in the dark block`).toBe(false);
+    }
   });
 
   it("maps every semantic variable listed in ui-design.md, and nothing else", () => {
@@ -237,6 +250,9 @@ describe("index.css, the Tailwind entry", () => {
       "text-icon-accent",
       "bg-switch-on",
       "bg-switch-thumb",
+      "text-official-run",
+      "bg-official-run-bg",
+      "border-official-run-border",
     ]);
 
     expect(css).toContain(".bg-primary");
@@ -256,6 +272,12 @@ describe("index.css, the Tailwind entry", () => {
     expect(css).toContain("var(--switch-on)");
     expect(css).toContain(".bg-switch-thumb");
     expect(css).toContain("var(--switch-thumb)");
+    expect(css).toContain(".text-official-run");
+    expect(css).toContain("var(--official-run)");
+    expect(css).toContain(".bg-official-run-bg");
+    expect(css).toContain("var(--official-run-bg)");
+    expect(css).toContain(".border-official-run-border");
+    expect(css).toContain("var(--official-run-border)");
   });
 
   it("imports Tailwind and the mapping layer", () => {

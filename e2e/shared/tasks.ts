@@ -1,0 +1,178 @@
+/**
+ * Tasks for the task list journeys (task-list design decision 13). There is no
+ * endpoint that creates a task yet, so shared/task_db.py writes them into this
+ * run's SQLite file through the backend's ORM, the way the backend's own test
+ * factory does. Nothing here issues a sign-in cookie: every journey still
+ * signs in through the real sign-in page. Each journey names its tasks with a
+ * random tag, so journeys stay independent when Playwright runs them in
+ * parallel.
+ *
+ * A permission cell is closed through the real role settings page
+ * (`setCellOnRoleSettings`, as e2e/admin/role-settings.spec.ts does); only a
+ * missing row, which no API can produce, is written by the helper, which also
+ * puts any cell back open after a journey.
+ */
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import path from "node:path";
+
+import type { Page } from "@playwright/test";
+
+import type { TestAccount } from "./accounts.ts";
+import { expect } from "./fixtures/index.ts";
+import { BACKEND_DIR, E2E_DIR, SQLITE_PATH } from "./run-paths.ts";
+
+/** The helper script, run with the backend's interpreter. */
+const HELPER = path.join(E2E_DIR, "shared", "task_db.py");
+
+/** This run's SQLite file and the backend on the import path; never an inherited DATABASE_URL. */
+const HELPER_ENV: NodeJS.ProcessEnv = Object.fromEntries(
+  Object.entries({ ...process.env, SQLITE_PATH, PYTHONPATH: BACKEND_DIR }).filter(
+    ([name]) => name !== "DATABASE_URL",
+  ),
+);
+
+/** Runs one helper command and reads its JSON answer. */
+function runHelper(args: string[]): unknown {
+  const output = execFileSync("uv", ["run", "python", HELPER, ...args], {
+    cwd: BACKEND_DIR,
+    env: HELPER_ENV,
+    encoding: "utf8",
+  });
+  const lines = output.trim().split("\n");
+  return JSON.parse(lines[lines.length - 1] ?? "null");
+}
+
+/** A random tag that keeps one journey's task names apart from every other's. */
+export function journeyTag(): string {
+  return randomBytes(4).toString("hex");
+}
+
+/** The five task statuses. */
+export type TaskStatus =
+  | "draft"
+  | "dry_run_in_progress"
+  | "waiting_iaa_confirmation"
+  | "official_run_in_progress"
+  | "completed";
+
+/** A task role an account holds in a task. */
+export type TaskRole = "project_leader" | "reviewer" | "annotator";
+
+/** One membership of a new task. */
+export interface NewMember {
+  /** Who holds the role. */
+  account: TestAccount;
+  /** The task role. */
+  role: TaskRole;
+  /** The membership was removed: the account no longer takes part. */
+  removed?: boolean;
+}
+
+/** Options for a new task. */
+export interface NewTask {
+  /** The account recorded as creator. */
+  creator: TestAccount;
+  /** The task's one name. */
+  name: string;
+  /** The status; draft by default. */
+  status?: TaskStatus;
+  /** Output type keys, in the task's order; one single label by default. */
+  outputs?: readonly string[];
+  /** When it last changed, ISO 8601 with an offset; now by default. */
+  updatedAt?: string;
+  /** The task is already archived. */
+  archived?: boolean;
+  /** Its memberships. */
+  members?: readonly NewMember[];
+  /** How many such tasks; with more than one each name ends with its two-digit number. */
+  count?: number;
+}
+
+/** A task a journey created. */
+export interface TestTask {
+  /** The task's id. */
+  id: string;
+  /** The task's name. */
+  name: string;
+}
+
+/** Creates the tasks with their first configuration and their memberships. */
+export function createTasks(task: NewTask): TestTask[] {
+  const args = ["add", "--creator", task.creator.email, "--name", task.name];
+  if (task.status !== undefined) args.push("--status", task.status);
+  if (task.outputs !== undefined) args.push("--outputs", task.outputs.join(","));
+  if (task.updatedAt !== undefined) args.push("--updated-at", task.updatedAt);
+  if (task.archived === true) args.push("--archived");
+  if (task.count !== undefined) args.push("--count", String(task.count));
+  for (const member of task.members ?? []) {
+    const removed = member.removed === true ? ":removed" : "";
+    args.push("--member", `${member.account.email}:${member.role}${removed}`);
+  }
+  const answer = runHelper(args);
+  if (
+    !Array.isArray(answer) ||
+    !answer.every(
+      (item: unknown) =>
+        typeof item === "object" && item !== null && "id" in item && "name" in item,
+    )
+  ) {
+    throw new Error("task_db.py answered something other than the new tasks.");
+  }
+  return answer.map((item: { id: unknown; name: unknown }) => ({
+    id: String(item.id),
+    name: String(item.name),
+  }));
+}
+
+/** Creates one task with its first configuration and its memberships. */
+export function createTask(task: Omit<NewTask, "count">): TestTask {
+  const [created] = createTasks(task);
+  if (created === undefined) throw new Error("task_db.py created no task.");
+  return created;
+}
+
+/** One task as the database holds it. */
+export interface StoredTask {
+  /** The status. */
+  status: TaskStatus;
+  /** Whether it was moved to the archive. */
+  archived: boolean;
+}
+
+/** Reads one task back from this run's database. */
+export function showTask(id: string): StoredTask {
+  return runHelper(["show", "--id", id]) as StoredTask;
+}
+
+/** A system role of the matrix. */
+export type SystemRole = "user" | "super_admin";
+
+/** Removes a system-role cell's row, so the matrix has no such row (spec 03-01 「那一格缺列」). */
+export function dropCell(role: SystemRole, key: string): void {
+  runHelper(["drop-cell", "--role", role, "--key", key]);
+}
+
+/** Puts a system-role cell back open, adding its row when it is missing. */
+export function restoreCell(role: SystemRole, key: string): void {
+  runHelper(["restore-cell", "--role", role, "--key", key]);
+}
+
+/**
+ * On a page signed in as a system administrator, opens the role settings page
+ * and saves one cell, named 「角色 × 說明」 as the page reads it, through the real
+ * matrix API.
+ */
+export async function setCellOnRoleSettings(
+  page: Page,
+  cell: string,
+  allowed: boolean,
+): Promise<void> {
+  await page.goto("/admin/role-settings");
+  await expect(page.getByRole("table", { name: "角色權限矩陣" })).toBeVisible();
+  await page.getByRole("button", { name: "編輯" }).click();
+  await page.getByRole("checkbox", { name: cell }).setChecked(allowed);
+  await page.getByRole("button", { name: "儲存" }).click();
+  await expect(page.getByRole("button", { name: "編輯" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: cell })).toBeChecked({ checked: allowed });
+}

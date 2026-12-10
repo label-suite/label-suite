@@ -4,8 +4,17 @@
  * the URL, so a reload, Back or Forward does not bring it back.
  */
 
-/** The explanations: one per blocked sidebar item, and one for a profile page that could not be entered. */
-export const blockedNoticeKinds = ["annotation", "datasetAnalysis", "profileView"] as const;
+/**
+ * The explanations: one per blocked sidebar item, one for a profile page that
+ * could not be entered, and one for a task list that could not be entered
+ * (task-list clarification D6).
+ */
+export const blockedNoticeKinds = [
+  "annotation",
+  "datasetAnalysis",
+  "profileView",
+  "taskListView",
+] as const;
 
 /** Which explanation the landing page shows. */
 export type BlockedNoticeKind = (typeof blockedNoticeKinds)[number];

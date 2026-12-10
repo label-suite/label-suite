@@ -42,6 +42,7 @@ from app.modules.admin.service import (
     RoleMatrixInvalidError,
     RoleMatrixStoredInvalidError,
 )
+from app.modules.task.errors import TaskDeleteForbiddenError, TaskNotDraftError
 
 # --- resolve_locale -------------------------------------------------------------------
 
@@ -276,6 +277,8 @@ EXPECTED_MESSAGES = {
         "已儲存的權限設定有問題，整份無法顯示",
         "The saved permission settings are invalid and cannot be shown",
     ),
+    "task.delete_forbidden": ("無權限刪除任務", "No permission to delete this task"),
+    "task.not_draft": ("此任務狀態不允許刪除", "This task can't be deleted in its current status"),
 }
 
 
@@ -321,6 +324,8 @@ def test_every_app_error_message_key_exists_in_the_catalog() -> None:
         RoleMatrixInvalidError(),
         RoleMatrixConflictError(),
         RoleMatrixStoredInvalidError(),
+        TaskDeleteForbiddenError(),
+        TaskNotDraftError(),
     ):
         assert error.message_key in catalog.keys()
 

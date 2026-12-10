@@ -14,26 +14,56 @@ export interface EmptyProps extends Omit<React.ComponentProps<"div">, "title"> {
   description: React.ReactNode;
   /** An optional next step, usually a Button. */
   action?: React.ReactNode;
-  /** The Lucide icon; Inbox when omitted. */
+  /** The Lucide icon; Inbox when omitted. The cell size draws no icon. */
   icon?: LucideIcon;
+  /**
+   * `panel` (the default) is the dashed box with an icon; `cell` sits inside a
+   * table cell with no box and no icon (empty-state.md §變體 `.empty-state-cell`).
+   */
+  size?: EmptySize;
 }
 
+/** The sizes {@link Empty} draws. */
+export type EmptySize = "panel" | "cell";
+
 /**
- * The panel-sized empty state: a dashed border around the Inbox icon, a title,
- * a description and an optional action (empty-state.md §變體 `.empty-state-panel`;
- * icon chosen in Q19 UI-5).
+ * The empty state. The panel size is a dashed border around the Inbox icon, a
+ * title, a description and an optional action (empty-state.md §變體
+ * `.empty-state-panel`; icon chosen in Q19 UI-5). The cell size is the same
+ * text without box or icon, at most 520px wide and centred, with a 20px bold
+ * title (`.empty-state-cell`); a load error reuses it with its own title colour.
  */
 export function Empty({
   title,
   description,
   action,
   icon: Icon = Inbox,
+  size = "panel",
   className,
   ...props
 }: EmptyProps) {
+  if (size === "cell") {
+    return (
+      <div
+        data-slot="empty"
+        data-variant="cell"
+        className={cn(
+          "mx-auto flex w-full max-w-[520px] flex-col items-center text-center",
+          className,
+        )}
+        {...props}
+      >
+        <p className="mb-(--space-sm) text-[20px] font-bold text-foreground">{title}</p>
+        <p className="text-(length:--text-caption) text-muted-foreground">{description}</p>
+        {action === undefined ? null : <div className="mt-(--space-md)">{action}</div>}
+      </div>
+    );
+  }
+
   return (
     <div
       data-slot="empty"
+      data-variant="panel"
       className={cn(
         "flex flex-col items-center gap-(--space-sm) rounded-lg border border-dashed border-border bg-surface-subtle p-(--space-lg) text-center",
         className,

@@ -688,6 +688,14 @@ test.describe("acceptance: keyboard", () => {
       await page.getByRole("link", { name }).focus();
       await page.keyboard.press("Enter");
       await expect.poll(async () => (await read())[0]).toBe(CARD_HREFS[index]);
+      if (CARD_HREFS[index] === "/task-management/task-list") {
+        // The task list is a real page now: come back to the dashboard for the next card.
+        await expect(page.getByRole("heading", { level: 1, name: "任務列表" })).toBeVisible();
+        await page
+          .getByRole("navigation", { name: "主導覽" })
+          .getByRole("link", { name: "儀表板" })
+          .click();
+      }
       await expect(header(page)).toBeVisible();
       await expect(entrySection(page)).toBeVisible();
     }

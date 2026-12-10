@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Badge, badgeVariantValues } from "./badge";
 
 describe("Badge", () => {
-  it("declares exactly the success, warning, error, info, neutral and role variants", () => {
+  it("declares exactly the success, warning, error, info, neutral, role and official variants", () => {
     expect([...badgeVariantValues]).toEqual([
       "success",
       "warning",
@@ -12,7 +12,21 @@ describe("Badge", () => {
       "info",
       "neutral",
       "role",
+      "official",
     ]);
+  });
+
+  it("draws the official variant only from the mapping layer's official-run names", () => {
+    render(<Badge variant="official">正式標記</Badge>);
+
+    const badge = screen.getByText("正式標記");
+    expect(badge).toHaveAttribute("data-variant", "official");
+    expect(badge).toHaveClass(
+      "text-official-run",
+      "bg-official-run-bg",
+      "border-official-run-border",
+    );
+    expect(badge.className).not.toMatch(/accent/);
   });
 
   it("draws the role variant as a primary-family pill", () => {

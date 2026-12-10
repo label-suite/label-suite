@@ -33,14 +33,16 @@ function ListToolbar({ className, ...props }: React.ComponentProps<"div">) {
 export interface ListToolbarSearchProps extends Omit<React.ComponentProps<"input">, "type"> {
   /** The search box's accessible name; it has no visible label. */
   "aria-label": string;
+  /** Extra classes for the wrapper, e.g. a narrower width limit from 768px. */
+  wrapperClassName?: string;
 }
 
-/** The search box with a leading search icon; 220–360px wide from 768px. */
-function ListToolbarSearch({ className, ...props }: ListToolbarSearchProps) {
+/** The search box with a leading search icon; 220–360px wide from 768px unless the page narrows it. */
+function ListToolbarSearch({ className, wrapperClassName, ...props }: ListToolbarSearchProps) {
   return (
     <div
       data-slot="list-toolbar-search"
-      className="relative w-full md:max-w-90 md:min-w-55 md:flex-1"
+      className={cn("relative w-full md:max-w-90 md:min-w-55 md:flex-1", wrapperClassName)}
     >
       <Search
         aria-hidden="true"

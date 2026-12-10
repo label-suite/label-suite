@@ -11,8 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { closeEvents, useLockedSubmit } from "@/lib/use-locked-submit";
 
-import { closeEvents, useLockedSubmit } from "./dialog-lock";
 import type { ActionOutcome, LiveUser } from "./use-user-actions";
 
 /** Props of {@link DisableUserDialog}. */

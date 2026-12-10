@@ -93,6 +93,28 @@ describe("initI18n", () => {
   });
 });
 
+describe("任務列表的語言檔啟動時就在 (task-list 5.4)", () => {
+  it("has the page title, the draft status and No List Yet at start-up, in both languages", () => {
+    const instance = mod.initI18n();
+
+    expect(instance.t("title", { ns: "taskList", lng: "zh-TW" })).toBe("任務列表");
+    expect(instance.t("title", { ns: "taskList", lng: "en" })).toBe("Task List");
+    expect(instance.t("statuses.draft", { ns: "taskList", lng: "zh-TW" })).toBe("草稿");
+    expect(instance.t("statuses.draft", { ns: "taskList", lng: "en" })).toBe("Draft");
+    expect(instance.t("stages.none", { ns: "taskList", lng: "zh-TW" })).toBe("未建立清單");
+    expect(instance.t("stages.none", { ns: "taskList", lng: "en" })).toBe("No List Yet");
+  });
+
+  it("has the profile and admin namespaces loaded in both languages too", () => {
+    const instance = mod.initI18n();
+
+    for (const namespace of ["profile", "admin", "taskList"]) {
+      expect(instance.hasResourceBundle("zh-TW", namespace)).toBe(true);
+      expect(instance.hasResourceBundle("en", namespace)).toBe(true);
+    }
+  });
+});
+
 describe("註冊頁與落地頁的文字在 auth 語言檔 (the register page's half)", () => {
   it("has the register title and the closed notice's title at start-up, in both languages", () => {
     const instance = mod.initI18n();

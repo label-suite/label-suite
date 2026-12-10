@@ -12,6 +12,7 @@ const NAMESPACES = [
   "devTabFixtures",
   "profile",
   "systemHealth",
+  "taskList",
 ];
 const LANGUAGES = ["en", "zh-TW"];
 

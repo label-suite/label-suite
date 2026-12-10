@@ -284,7 +284,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     const counts = {
       Button: "variant × 10 · size × 4 · 狀態 × 2",
       Input: "狀態 × 3",
-      Badge: "variant × 6",
+      Badge: "variant × 7",
       Alert: "variant × 4",
       Card: "header · content · footer",
       Separator: "horizontal · vertical",

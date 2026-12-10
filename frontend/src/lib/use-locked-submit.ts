@@ -1,12 +1,13 @@
 /**
- * What the page's three dialogs share (form, disable and delete) (user-management ui-design §互動與表單
- * 送出中, UXC-06): while a write is in flight every way out is locked, and a
- * kept dialog puts focus back on its submit button; on close, focus goes back
- * to the button that opened the dialog.
+ * The submit lock a confirm or form dialog shares (UXC-06): while a write is
+ * in flight every way out is locked, and a kept dialog puts focus back on its
+ * submit button; on close, focus goes back to the button that opened the
+ * dialog.
  */
 import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
 
-import type { ActionOutcome } from "./use-user-actions";
+/** What a dialog's write asks of the dialog: close it, or keep it open. */
+export type LockedSubmitOutcome = "close" | "keep";
 
 /** A dialog's submit state. */
 export interface LockedSubmit {
@@ -15,22 +16,30 @@ export interface LockedSubmit {
   /** The submit button, focused again when the dialog stays open. */
   submitRef: RefObject<HTMLButtonElement | null>;
   /** Runs `write` once at a time, then closes or keeps the dialog by its outcome. */
-  run: (write: () => Promise<ActionOutcome>) => Promise<void>;
+  run: (write: () => Promise<LockedSubmitOutcome>) => Promise<void>;
 }
 
-/** Tracks a dialog's in-flight write. */
+/**
+ * Tracks a dialog's in-flight write. The lock is a ref, set synchronously, so a
+ * second press that lands before React re-renders (and before `submitting`
+ * turns true in the closure it calls) is still refused; the state only drives
+ * what the dialog shows.
+ */
 export function useLockedSubmit(onClose: () => void): LockedSubmit {
   const [submitting, setSubmitting] = useState(false);
+  const lockedRef = useRef(false);
   const submitRef = useRef<HTMLButtonElement>(null);
 
-  const run = async (write: () => Promise<ActionOutcome>) => {
-    if (submitting) return;
+  const run = async (write: () => Promise<LockedSubmitOutcome>) => {
+    if (lockedRef.current) return;
+    lockedRef.current = true;
     setSubmitting(true);
     const outcome = await write();
     if (outcome === "close") {
       onClose();
       return;
     }
+    lockedRef.current = false;
     setSubmitting(false);
     submitRef.current?.focus();
   };

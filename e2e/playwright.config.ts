@@ -33,6 +33,9 @@
  *   initialisation command; the chromium project depends on it (login-auth-guard
  *   design D11). In compose mode the avatar journey signs in with a disposable
  *   member provisioned in the running tier and supplied through the environment.
+ * - The journeys in task-management/task-list-matrix.spec.ts close the task
+ *   list's viewing cell for a whole system role, so they run in their own
+ *   project after every other journey has finished.
  * - The backend has a mail service and Google sign-in configured, with
  *   placeholder credentials, so the sign-in page shows both entrances
  *   (self-register design D14). Its mail goes to a third web server, the mail
@@ -60,6 +63,12 @@ const MAIL_STUB_URL = new URL("http://127.0.0.1:4319");
 const PLACEHOLDER = "e2e-placeholder";
 
 const isCI = Boolean(process.env.CI);
+
+/** What the default run never collects as specs. */
+const DEV_IGNORE = ["shared/**", "node_modules/**", "public-entry/**"];
+
+/** The spec whose journeys close permission cells for a whole system role. */
+const MATRIX_EXCLUSIVE = "task-management/task-list-matrix.spec.ts";
 
 /**
  * Reads an http(s) URL from the environment, falling back when unset or empty.
@@ -150,11 +159,26 @@ function devServerConfig(): Config {
   return {
     ...shared,
     testMatch: "**/*.spec.ts",
-    testIgnore: ["shared/**", "node_modules/**", "public-entry/**"],
+    testIgnore: DEV_IGNORE,
     use: { ...useFor(baseUrl), mailStubUrl: MAIL_STUB_URL.origin },
     projects: [
       { name: "setup", testMatch: "**/*.setup.ts" },
-      { name: "chromium", use: { ...devices["Desktop Chrome"] }, dependencies: ["setup"] },
+      {
+        name: "chromium",
+        use: { ...devices["Desktop Chrome"] },
+        dependencies: ["setup"],
+        // A project's testIgnore replaces the config's, so it repeats it.
+        testIgnore: [...DEV_IGNORE, MATRIX_EXCLUSIVE],
+      },
+      // Journeys that close a permission cell every other journey relies on run
+      // only after the chromium project has finished, so no journey sees the
+      // matrix while it is narrowed (task-list design decision 13).
+      {
+        name: "matrix-exclusive",
+        testMatch: MATRIX_EXCLUSIVE,
+        use: { ...devices["Desktop Chrome"] },
+        dependencies: ["chromium"],
+      },
     ],
     webServer: [
       {

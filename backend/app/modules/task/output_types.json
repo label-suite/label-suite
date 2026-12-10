@@ -1,0 +1,34 @@
+[
+  {
+    "key": "single_label",
+    "group": "single",
+    "name": { "zh-TW": "單一標籤", "en": "Single Label" }
+  },
+  { "key": "multi_label", "group": "single", "name": { "zh-TW": "多標籤", "en": "Multi-Label" } },
+  {
+    "key": "single_dimension",
+    "group": "scoring",
+    "name": { "zh-TW": "單維度", "en": "Single Dimension" }
+  },
+  {
+    "key": "multi_dimension",
+    "group": "scoring",
+    "name": { "zh-TW": "多維度", "en": "Multi-Dimension" }
+  },
+  {
+    "key": "sequence_tagging",
+    "group": "sequence",
+    "name": { "zh-TW": "序列標註", "en": "Sequence Tagging" }
+  },
+  {
+    "key": "entity_recognition",
+    "group": "sequence",
+    "name": { "zh-TW": "實體辨識", "en": "Entity Recognition" }
+  },
+  {
+    "key": "relation_identification",
+    "group": "relation",
+    "name": { "zh-TW": "關係識別", "en": "Relation Identification" }
+  },
+  { "key": "free_text", "group": "pairs", "name": { "zh-TW": "自由文字", "en": "Free Text" } }
+]

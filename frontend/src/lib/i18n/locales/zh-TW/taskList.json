@@ -1,0 +1,89 @@
+{
+  "title": "任務列表",
+  "subtitle": "查看與管理所有標記任務",
+  "toolbar": {
+    "label": "任務搜尋與篩選",
+    "searchPlaceholder": "搜尋",
+    "search": "搜尋任務名稱、輸出類型、標記階段與狀態",
+    "outputTypeFilter": "依輸出類型篩選",
+    "stageFilter": "依標記階段篩選",
+    "statusFilter": "依狀態篩選",
+    "allOutputTypes": "全部輸出類型",
+    "allStages": "全部標記階段",
+    "allStatuses": "全部狀態",
+    "clearFilters": "清除篩選",
+    "newTask": "新增任務"
+  },
+  "table": {
+    "label": "任務列表",
+    "name": "任務名稱",
+    "outputTypes": "輸出類型",
+    "stage": "標記階段",
+    "status": "狀態",
+    "updatedAt": "更新時間",
+    "actions": "操作"
+  },
+  "row": {
+    "edit": "編輯",
+    "delete": "刪除",
+    "outputTypesLabel": "輸出類型：{{names}}",
+    "outputTypesSeparator": "、"
+  },
+  "stages": {
+    "dry_run": "試標",
+    "official_run": "正式標記",
+    "none": "未建立清單"
+  },
+  "statuses": {
+    "draft": "草稿",
+    "dry_run_in_progress": "試標中",
+    "waiting_iaa_confirmation": "等待 IAA 確認",
+    "official_run_in_progress": "正式標記中",
+    "completed": "已完成"
+  },
+  "empty": {
+    "title": "尚無任務",
+    "description": "你目前沒有任何任務。建立第一個任務以開始標記工作流程。",
+    "descriptionNoCreate": "你目前沒有任何任務。"
+  },
+  "filteredEmpty": {
+    "title": "找不到符合條件的任務",
+    "description": "請調整搜尋條件或清除篩選，重新查詢。",
+    "clear": "清除所有篩選"
+  },
+  "loadError": {
+    "title": "任務列表載入失敗",
+    "description": "請重試或稍後再回到任務列表。",
+    "retry": "重試"
+  },
+  "notices": {
+    "openingDetail": "前往任務詳情…",
+    "detailDenied": "無權限檢視任務詳情",
+    "deleted": "任務已移至封存",
+    "notDraft": "此任務狀態不允許刪除",
+    "deleteDenied": "無權限刪除任務",
+    "deleteFailed": "刪除未完成，任務仍在列表上，請重試"
+  },
+  "deleteDialog": {
+    "title": "確認刪除任務",
+    "body": "將「{{name}}」移到封存？移到封存後不會再出現在任務列表。",
+    "cancel": "取消",
+    "confirm": "刪除"
+  },
+  "pagination": {
+    "label": "分頁",
+    "info": "共 {{total}} 筆 · 第 {{page}} / {{pages}} 頁",
+    "pageSize": "每頁顯示",
+    "pageSizeOption": "{{size}} 筆/頁",
+    "previous": "上一頁",
+    "next": "下一頁"
+  },
+  "denied": {
+    "title": "無法開啟任務列表",
+    "description": "目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。",
+    "back": "回儀表板"
+  },
+  "state": {
+    "loading": "載入中"
+  }
+}

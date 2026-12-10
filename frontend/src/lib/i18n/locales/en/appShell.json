@@ -49,7 +49,8 @@
   "blocked": {
     "annotation": "You don't have an annotation or review role in any task yet, so you can't open Annotation.",
     "datasetAnalysis": "Dataset Analytics requires you to be the project leader or a reviewer on this task.",
-    "profileView": "No permission to view profile settings"
+    "profileView": "No permission to view profile settings",
+    "taskListView": "No permission to view the task list"
   },
   "collapse": {
     "collapse": "Collapse sidebar",

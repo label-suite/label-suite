@@ -274,10 +274,10 @@ test.describe("items by role", () => {
     expect(queries()).toBe(0);
 
     await page.getByRole("link", { name: "任務管理" }).click();
-    await expect(page).toHaveURL(pathIs(LANDING_PATH));
+    await expect(page).toHaveURL(pathIs("/task-management/task-list"));
     await expectItems(page, MEMBER_ITEMS);
     await expect(page.getByRole("button", { name: "系統管理" })).toHaveCount(0);
-    // The next page asked once, also through the redirect chain and StrictMode.
+    // The next page asked once, also under StrictMode.
     await settleRequests(page);
     expect(queries()).toBe(1);
   });

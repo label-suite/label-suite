@@ -1339,7 +1339,7 @@
      "name": "config_payload",
      "type": "jsonb",
      "required": "required",
-     "note": "完整設定快照；Lite 層（SQLite）是 JSON 文字。來源：03-02 的十二列內嵌欄位全在這裡"
+     "note": "完整設定快照；Lite 層（SQLite）是 JSON 文字。來源：03-02 的十二列內嵌欄位全在這裡；其中 outputs 的每一項是輸出類型名單的 key，名單與順序由後端的輸出類型設定提供"
     },
     {
      "name": "content_digest",
@@ -1830,7 +1830,7 @@
      "name": "run_type",
      "type": "varchar(16)",
      "required": "required",
-     "note": "標記階段；CHECK 限 dry_run／official_run。來源：03-01、02-01：試標／正式標記。畫面上的「未建立清單」是顯示值不是階段"
+     "note": "標記階段；CHECK 限 dry_run／official_run。來源：03-01、02-01：試標／正式標記。畫面上的「未建立清單」是顯示值不是階段。task_run 落地之前，標記階段由 task.status 推出（試標中、等待 IAA 確認是試標，正式標記中、已完成是正式標記，草稿沒有階段）"
     },
     {
      "name": "trial_round_id",

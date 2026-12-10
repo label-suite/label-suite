@@ -7,7 +7,10 @@ import { cn } from "@/lib/utils";
 /**
  * The variants the approved screens use (ui-design.md §/dev/gallery, Q9).
  * `role` is the system-role pill of the landing page (design/system Badge
- * `.badge-role`; login-auth-guard ui-design §元件與 design token).
+ * `.badge-role`; login-auth-guard ui-design §元件與 design token). `official`
+ * is the purple "official run" stage badge (design/system Badge
+ * `.badge-official`; task-list clarification D18), drawn from the mapping
+ * layer's `--official-run*` names only.
  */
 export const badgeVariantValues = [
   "success",
@@ -16,6 +19,7 @@ export const badgeVariantValues = [
   "info",
   "neutral",
   "role",
+  "official",
 ] as const;
 
 export type BadgeVariant = (typeof badgeVariantValues)[number];
@@ -27,6 +31,7 @@ const variantClasses = {
   info: "border-info-border bg-info-bg text-info",
   neutral: "border-border bg-muted text-muted-foreground",
   role: "border-primary-border bg-accent px-2.5 py-1 text-accent-foreground",
+  official: "border-official-run-border bg-official-run-bg text-official-run",
 } satisfies Record<BadgeVariant, string>;
 
 export const badgeVariants = cva(

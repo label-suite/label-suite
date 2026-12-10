@@ -1,0 +1,333 @@
+/**
+ * The task list's conditions in the URL (task-list design decision 8; ui-design
+ * §網址上的查詢條件, §網址與 API 參數的換算): six parameters read with
+ * fallbacks, the URL tidied by replacing the history entry, and every change
+ * written the same way.
+ */
+import { act, renderHook } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { MemoryRouter, useLocation, useNavigationType } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { changeInterfaceLanguage } from "@/lib/i18n";
+
+import {
+  SEARCH_DELAY_MS,
+  readTaskListParams,
+  tidyTaskListSearch,
+  toListTasksParams,
+  useTaskListParams,
+} from "./use-task-list-params";
+
+const KEYS = ["single_label", "entity_recognition", "relation_identification"];
+const LIST = "/task-management/task-list";
+
+afterEach(async () => {
+  vi.useRealTimers();
+  await changeInterfaceLanguage("zh-TW");
+});
+
+describe("readTaskListParams", () => {
+  it("uses the defaults for an empty query", () => {
+    expect(readTaskListParams(new URLSearchParams(), KEYS)).toEqual({
+      keyword: "",
+      outputType: null,
+      runStage: null,
+      status: null,
+      limit: 20,
+      page: 1,
+    });
+  });
+
+  it("reads every known value", () => {
+    expect(
+      readTaskListParams(
+        new URLSearchParams(
+          "keyword=%20情緒%20&output_type=entity_recognition&run_stage=official_run&status=draft&limit=50&page=3",
+        ),
+        KEYS,
+      ),
+    ).toEqual({
+      keyword: "情緒",
+      outputType: "entity_recognition",
+      runStage: "official_run",
+      status: "draft",
+      limit: 50,
+      page: 3,
+    });
+  });
+
+  it.each([
+    ["limit=30", { limit: 20 }],
+    ["status=archived", { status: null }],
+    ["run_stage=none", { runStage: null }],
+    ["page=abc", { page: 1 }],
+    ["page=0", { page: 1 }],
+    ["page=-2", { page: 1 }],
+    ["page=1.5", { page: 1 }],
+    ["output_type=unknown_type", { outputType: null }],
+    ["keyword=%20%20", { keyword: "" }],
+  ])("treats %s as not set", (query, expected) => {
+    expect(readTaskListParams(new URLSearchParams(query), KEYS)).toMatchObject(expected);
+  });
+
+  it("keeps an output type as it is while the catalog is not known", () => {
+    expect(readTaskListParams(new URLSearchParams("output_type=unknown_type"), null)).toMatchObject(
+      { outputType: "unknown_type" },
+    );
+  });
+});
+
+describe("tidyTaskListSearch and toListTasksParams", () => {
+  it("drops invalid values and leaves parameters it does not know alone (S07)", () => {
+    const tidy = tidyTaskListSearch(
+      new URLSearchParams("scope=all&status=archived&limit=30&page=abc&keyword=%20a%20"),
+      KEYS,
+    );
+    expect(tidy.toString()).toBe("scope=all&keyword=a");
+  });
+
+  it("turns the page into an offset and leaves empty conditions out", () => {
+    expect(
+      toListTasksParams(
+        readTaskListParams(new URLSearchParams("status=draft&limit=50&page=3"), KEYS),
+      ),
+    ).toEqual({ status: "draft", limit: 50, offset: 100 });
+    expect(
+      toListTasksParams(
+        readTaskListParams(
+          new URLSearchParams("keyword=x&output_type=single_label&run_stage=dry_run"),
+          KEYS,
+        ),
+      ),
+    ).toEqual({
+      keyword: "x",
+      outputType: "single_label",
+      annotationStage: "dry_run",
+      limit: 20,
+      offset: 0,
+    });
+  });
+});
+
+/** Renders the hook at `url` and reports the location and the last navigation type. */
+function renderAt(url: string, keys: readonly string[] | null = KEYS) {
+  let location = "";
+  let navigation = "";
+  const entries: string[] = [];
+  function Probe({ children }: { children: ReactNode }) {
+    const current = useLocation();
+    location = `${current.pathname}${current.search}`;
+    navigation = useNavigationType();
+    if (entries.at(-1) !== location) entries.push(location);
+    return children;
+  }
+  const result = renderHook(
+    ({ outputTypeKeys }: { outputTypeKeys: readonly string[] | null }) =>
+      useTaskListParams({ outputTypeKeys }),
+    {
+      initialProps: { outputTypeKeys: keys },
+      wrapper: ({ children }) => (
+        <MemoryRouter initialEntries={[url]}>
+          <Probe>{children}</Probe>
+        </MemoryRouter>
+      ),
+    },
+  );
+  return { ...result, location: () => location, navigation: () => navigation };
+}
+
+describe("useTaskListParams", () => {
+  it("[03-01-S17] 重新整理還原查詢條件: the keyword and two filters come back from the URL", () => {
+    const view = renderAt(`${LIST}?keyword=情緒&status=draft&run_stage=dry_run`);
+
+    expect(view.result.current.params).toMatchObject({
+      keyword: "情緒",
+      status: "draft",
+      runStage: "dry_run",
+    });
+    expect(view.result.current.text).toBe("情緒");
+    expect(view.result.current.ready).toBe(true);
+  });
+
+  it("[03-01-S18] 網址上的每頁筆數無效: 20 per page and a tidied URL, by replacing", () => {
+    const view = renderAt(`${LIST}?limit=37&status=draft`);
+
+    expect(view.result.current.params.limit).toBe(20);
+    expect(view.location()).toBe(`${LIST}?status=draft`);
+    expect(view.navigation()).toBe("REPLACE");
+  });
+
+  it("[03-01-S19] 網址上的篩選值無效: no status filter and a tidied URL", () => {
+    const view = renderAt(`${LIST}?status=not_a_status`);
+
+    expect(view.result.current.params.status).toBeNull();
+    expect(view.location()).toBe(LIST);
+    expect(view.navigation()).toBe("REPLACE");
+  });
+
+  it("[03-01-S20] 網址上的頁次無效: page=abc loads the first page and leaves the URL without page", () => {
+    const view = renderAt(`${LIST}?page=abc`);
+
+    expect(view.result.current.params.page).toBe(1);
+    expect(view.location()).toBe(LIST);
+  });
+
+  it("reads page=9 as page 9 until an answer shows it is past the last page, then loads the first page", () => {
+    const view = renderAt(`${LIST}?page=9&status=draft`);
+    expect(view.result.current.params.page).toBe(9);
+
+    act(() => {
+      view.result.current.correctOverflow(2);
+    });
+
+    expect(view.result.current.params.page).toBe(1);
+    expect(view.location()).toBe(`${LIST}?status=draft`);
+    expect(view.navigation()).toBe("REPLACE");
+  });
+
+  it("[03-01-S66] stops on the new last page when the overflow follows a language switch", async () => {
+    const view = renderAt(`${LIST}?keyword=draft&page=3`);
+
+    await act(async () => {
+      await changeInterfaceLanguage("en");
+    });
+    act(() => {
+      view.result.current.correctOverflow(2);
+    });
+
+    expect(view.result.current.params.page).toBe(2);
+    expect(view.location()).toBe(`${LIST}?keyword=draft&page=2`);
+  });
+
+  it("uses the language mark once: a later overflow goes back to the first page", async () => {
+    const view = renderAt(`${LIST}?page=3`);
+    await act(async () => {
+      await changeInterfaceLanguage("en");
+    });
+    act(() => {
+      view.result.current.settleLanguage();
+    });
+
+    act(() => {
+      view.result.current.correctOverflow(2);
+    });
+
+    expect(view.result.current.params.page).toBe(1);
+  });
+
+  it("[03-01-S73] 篩選與換頁不留瀏覽紀錄: every filter and page change replaces the entry", () => {
+    const view = renderAt(LIST);
+
+    act(() => {
+      view.result.current.setStatus("draft");
+    });
+    expect(view.navigation()).toBe("REPLACE");
+    act(() => {
+      view.result.current.setRunStage("dry_run");
+    });
+    act(() => {
+      view.result.current.setPage(2);
+    });
+
+    expect(view.location()).toBe(`${LIST}?status=draft&run_stage=dry_run&page=2`);
+    expect(view.navigation()).toBe("REPLACE");
+  });
+
+  it("goes back to the first page when a filter, the output type or the page size changes", () => {
+    const view = renderAt(`${LIST}?page=3`);
+
+    act(() => {
+      view.result.current.setOutputType("single_label");
+    });
+    expect(view.result.current.params.page).toBe(1);
+    act(() => {
+      view.result.current.setPage(3);
+    });
+    act(() => {
+      view.result.current.setLimit(50);
+    });
+
+    expect(view.result.current.params).toMatchObject({ page: 1, limit: 50 });
+    expect(view.location()).toBe(`${LIST}?output_type=single_label&limit=50`);
+  });
+
+  it("搜尋輸入停頓後才寫網址: the keyword is written 300 ms after the last keystroke, from the first page", () => {
+    vi.useFakeTimers();
+    const view = renderAt(`${LIST}?page=2`);
+
+    act(() => {
+      view.result.current.setText("情");
+    });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS - 1);
+    });
+    act(() => {
+      view.result.current.setText("情緒");
+    });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS - 1);
+    });
+    expect(view.location()).toBe(`${LIST}?page=2`);
+    expect(view.result.current.showClear).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+
+    expect(view.location()).toBe(`${LIST}?keyword=${encodeURIComponent("情緒")}`);
+    expect(view.navigation()).toBe("REPLACE");
+  });
+
+  it("[03-01-S22] treats a box of spaces as no keyword: nothing is written and Clear does not show", () => {
+    vi.useFakeTimers();
+    const view = renderAt(LIST);
+
+    act(() => {
+      view.result.current.setText("   ");
+    });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS);
+    });
+
+    expect(view.location()).toBe(LIST);
+    expect(view.result.current.showClear).toBe(false);
+  });
+
+  it("keeps at most 200 characters in the box", () => {
+    const view = renderAt(LIST);
+
+    act(() => {
+      view.result.current.setText("a".repeat(250));
+    });
+
+    expect(view.result.current.text).toHaveLength(200);
+  });
+
+  it("[03-01-S21] clears the keyword and the three filters and keeps the page size", () => {
+    const view = renderAt(
+      `${LIST}?keyword=a&output_type=single_label&run_stage=dry_run&status=draft&limit=50&page=2`,
+    );
+
+    act(() => {
+      view.result.current.clearFilters();
+    });
+
+    expect(view.location()).toBe(`${LIST}?limit=50`);
+    expect(view.result.current.text).toBe("");
+    expect(view.result.current.filtered).toBe(false);
+  });
+
+  it("leaves an unknown output type in the URL and waits until the catalog is known", () => {
+    const view = renderAt(`${LIST}?output_type=mystery`, null);
+
+    expect(view.result.current.ready).toBe(false);
+    expect(view.location()).toBe(`${LIST}?output_type=mystery`);
+
+    view.rerender({ outputTypeKeys: KEYS });
+
+    expect(view.location()).toBe(LIST);
+    expect(view.result.current.params.outputType).toBeNull();
+    expect(view.result.current.ready).toBe(true);
+  });
+});

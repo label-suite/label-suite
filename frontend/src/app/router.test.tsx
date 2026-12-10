@@ -1336,7 +1336,10 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
       .flatMap((route) => route.children ?? [])
       .flatMap((route) => route.children ?? [])
       .find(drawsShell);
-    const [landing, profile, adminGuard, ...fixtures] = shell?.children ?? [];
+    const children = shell?.children ?? [];
+    const [landing, profile] = children;
+    // The third child, the task list, is checked in its own test below.
+    const [adminGuard, ...fixtures] = children.slice(3);
     expect([landing?.path, readRouteDeclaration([landing?.handle])]).toEqual([
       "/dashboard/dashboard",
       { navKey: "dashboard" },
@@ -1363,6 +1366,28 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
     }
   });
 
+  it("declares the task list's sidebar item and workspace tab (task-list task 7.6)", () => {
+    const current = createAppRouter();
+    router = current;
+
+    const shell = current.routes
+      .flatMap((route) => route.children ?? [])
+      .flatMap((route) => route.children ?? [])
+      .find(drawsShell);
+    const taskList = shell?.children?.[2];
+    expect([taskList?.path, readRouteDeclaration([taskList?.handle])]).toEqual([
+      "/task-management/task-list",
+      { navKey: "taskManagement" },
+    ]);
+    expect(readWorkspaceTabDeclaration([taskList?.handle])).toEqual({
+      kind: "taskList",
+      title: "workspaceTabs.pageName.taskList",
+      iconNavKey: "taskManagement",
+      identity: "viewState",
+      reportsUnsaved: false,
+    });
+  });
+
   it("puts the role settings page beside user management under the system-admin guard", () => {
     const current = createAppRouter();
     router = current;
@@ -1371,7 +1396,7 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
       .flatMap((route) => route.children ?? [])
       .flatMap((route) => route.children ?? [])
       .find(drawsShell);
-    const adminGuard = shell?.children?.[2];
+    const adminGuard = shell?.children?.[3];
     const roleSettings = adminGuard?.children?.[1];
     expect([roleSettings?.path, readRouteDeclaration([roleSettings?.handle])]).toEqual([
       "/admin/role-settings",

@@ -110,7 +110,9 @@
     "meta": "Shared components for the four screen states",
     "emptyTitle": "No data yet",
     "emptyDescription": "Explain why it is empty, and the next step",
-    "emptyCompact": "One line saying there is nothing here"
+    "emptyCompact": "One line saying there is nothing here",
+    "emptyCellTitle": "Nothing matches the filters",
+    "emptyCellDescription": "Try other conditions, or clear the filters"
   },
   "blocked": {
     "notFound": {
