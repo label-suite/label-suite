@@ -80,7 +80,7 @@
 
 - **來源**：`system-analysis.md` 待決 6；主 session 核對 `docs/development/rules/security-agent-rules.mdx` S3 與 `backend/app/core/permissions.py`
 - **問題**：
-  - 03-01 §誰看得到哪些任務 第 3 條「使用者看不了這個任務的詳情 → 停在這一頁」，不分原因。
+  - 03-01 §點任務進入任務詳情 第 3 條「使用者看不了這個任務的詳情 → 停在這一頁」，不分原因。
   - `task.detail.view` 是已啟用的任務層鍵（`backend/app/core/permissions.py` 的 `_task(_K.TASK_DETAIL_VIEW, …)`，沒有 `enabled=False`），專案負責人與審核員的那一格可以被系統管理員關掉（規格 06-02）。照字面，每一列的 `canViewDetail` 要同時看任務角色與那一格。
   - 目前 core 只有系統層的判定（`require_permission`、`allows_system_role`），沒有任務層的 cell 判定。
   - `AGENTS.md` §Size gate 的 Shared infrastructure first 把 S3 的第 3、4 段列為共用基礎建設：第一次有功能需要時，先開獨立的單，以 blocked-by 排在功能單前面。
@@ -135,6 +135,7 @@
 | D21  | UI-5：輸出類型名單讀不到                             | 整區當成列表載入失敗，用 03-01 已定的文案與「重試」；重試時一併重讀名單                                                                                                                                                                                | 暫採的降級做法：<br>• 違反 03-01「其後是正好 8 個」；<br>• 違反 Q31 的名稱；<br>• 也會讓 S65 失敗                                                                                                                                                                              | • ui-ux。<br>• sd 改 api-contract 的降級說明                                                |
 | D22  | UI-6：資料集分析的說明與無權限畫面同時成立           | 無權限畫面優先                                                                                                                                                                                                                                         | • 03-01 §誰看得到哪些任務 第 10 條：這時頁首、工具列、表格、分頁列都不顯示。<br>• 07-03：無權限畫面取代整個內容區                                                                                                                                                              | 無                                                                                          |
 | D23  | PL-1：主規格列舉原本就有缺漏                         | 修改同一條 requirement 時一併補齊                                                                                                                                                                                                                      | `AGENTS.md` §Required Behaviors：改到的地方有錯，就在同一個 PR 修並說明                                                                                                                                                                                                        | planner 寫 delta 時                                                                         |
+| D24  | sa 待決 15：任務設定版本由哪一張單落地               | 併進 #1019：`task`、`task_config_version`、`task_membership` 三張表都由 #1019 落地，本單不建資料表（2026-12-10 主 session 依維護者授權裁定）                                                                                                           | `task` 第一批 9 欄的「當前設定版本」是必填、指向任務設定版本；只把 `task` 拆給 #1019，這一欄在 #1019 合併時無處可指，之後再補必填外鍵欄位要重建表（SQLite）。三張表本來就是 D1 的最小集合，一起落地最單純                                                                      | sd：system-design 的資料模型與異動表；planner：proposal；#1019 本文同步                     |
 
 ## 移出本次的驗收標準
 
@@ -153,11 +154,13 @@
 
 ## 交給後續產出
 
-- Q1–Q3 回覆前，不產生 specs、design、tasks。
+- Q1–Q3 已於 2026-12-10 回覆，specs、design、tasks 可以產生。
 - specs、design、tasks 依 D1–D23 撰寫。Q3 的答案決定兩件事：`task` 與 `task_membership` 在哪裡落地，以及 `backend/app/core/` 要不要改。
 - specs 要有負向 Scenario：以標記員身分呼叫 `listTasks`，取不到任何答案或測試集欄位（4.10）。
 - 狀態與標記階段的文字有兩份：前端語言檔與後端 `statuses.py`。tasks 要加一個測試，比對兩份與 03-01 Q31（P4）。
 - 規格回寫：依 Q1、Q2 的答案用 spec-writing 回寫 03-01，必要時含 07-02；同一個 docs PR 修 `docs/specs/glossary.mdx` 的過時敘述（D12），Refs #730。
+- Q3 的答案是 B：`task`、`task_membership`、`task_config_version`（D24）與 `backend/app/core/` 的任務層判定都由 #1019 落地；本單只呼叫它，不改 core，也不建資料表。
+- specs 要為三種分類欄位（狀態、標記階段、輸出類型）各加一個「用內部的值搜尋仍會命中」的正向 Scenario（D15）。規格 03-01 §搜尋 補充條已寫明會比對內部的值，但驗收標準只有反向的 S48。這是 Codex 審查規格 docs PR 時指出的既有缺口，改由本單的 specs 覆蓋。
 
 ## 已修正（P）
 
