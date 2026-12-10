@@ -97,7 +97,15 @@
 - 依 testing-agent-rules T1：後端單元放 `backend/tests/unit/`（矩陣規則放 `backend/tests/unit/admin/`），整合放 `backend/tests/integration/admin/`；前端測試與原始碼同目錄；E2E 放 `e2e/admin/`。
 - 依 `scenario-coverage`：完整驗證某條 06-02 驗收標準 Then 的測試，在標題或 docstring 開頭帶 `[06-02-S<n>]`。Then 分成 API 與畫面兩半、各由一層驗一半時，兩層都標，並在 `scenario-ledger.json` 加一筆 `owner` 與一句 `note`；只驗一半且另一層驗全的，照既有寫法在註解寫「The API half of 06-02-S<n>」、不標 ID。升版修正沒有規格 ID，測試的 docstring 寫 spec 的 Scenario 名稱。
 - S80 與 S79 的前提（存檔裡上限外的格是開、送出的內容把上限外的格設成開）在畫面上造不出來：後端整合直接寫資料庫或直接送請求；S79 的 E2E 以 `page.route` 改寫送出的 body。
-- **S80 的 E2E 放自己的 spec 檔，跑在 `matrix-exclusive` project**：它以 `e2e/shared/task_db.py` 新增的子指令把標記員 × `task.detail.view` 直接寫成開，這段期間整份矩陣不可信，同時跑的其他旅程開角色設定頁會讀到 `409`。照 task-list design 決策 13 的做法，把 `e2e/playwright.config.ts` 的 `MATRIX_EXCLUSIVE` 改成陣列、列入這支檔案：`chromium` project 以 `testIgnore` 排除整個陣列，`matrix-exclusive` project 以 `testMatch` 收整個陣列，並依賴 `chromium` 跑完才開始。那一格在 `afterEach`（或 `finally`）一律改回關，旅程失敗也不留下壞掉的存檔。
+- **會動整份矩陣的 E2E 各占一段獨占的時間**：Playwright 設定是 `fullyParallel: true`，同一個 project 裡的檔案會同時跑。照 task-list design 決策 13 的做法，把互斥的檔案移出 `chromium`，以 `dependencies` 串成一條鏈，每一段只有一種會影響別人的旅程：
+  - `chromium`：一般旅程，含只讀不存的 `e2e/admin/role-settings-ceiling.spec.ts`（S78、S40 與版面對照）
+  - `matrix-exclusive`（依賴 `chromium`）：既有的 `task-management/task-list-matrix.spec.ts`，會收窄矩陣格
+  - `matrix-ceiling`（依賴 `matrix-exclusive`）：`e2e/admin/role-settings-ceiling-save.spec.ts`，S79、S82、S83 會送出整份矩陣並把專案負責人 × `annotation.review` 存成開再改回關；檔內再以 `test.describe.configure({ mode: "serial" })` 依序跑。不放進 `matrix-exclusive`：那一段的 `task-list-matrix.spec.ts` 同時以角色設定 API 改格，版本一變，這裡的儲存就會拿到版本衝突
+  - `matrix-corrupt`（依賴 `matrix-ceiling`）：`e2e/admin/role-settings-stored-ceiling.spec.ts`，S80 以 `e2e/shared/task_db.py` 的新子指令把標記員 × `task.detail.view` 直接寫成開，這段期間整份矩陣不可信，任何開角色設定頁或存矩陣的旅程都會讀到 `409`，所以必須單獨跑、排在最後。那一格在 `afterEach`（或 `finally`）一律改回關，旅程失敗也不留下壞掉的存檔
+
+  `e2e/playwright.config.ts` 的三組檔案都是陣列常數（`MATRIX_EXCLUSIVE`、`MATRIX_CEILING`、`MATRIX_CORRUPT`），前面的 project 以 `testIgnore` 排除後面每一組，`playwright test --list` 確認每支檔案只出現在自己的 project。
+
+- **仍在 `chromium` 平行的風險**：換格之後，`e2e/admin/role-settings.spec.ts`、`role-settings-acceptance.spec.ts`、`admin-refetch-acceptance.spec.ts` 三支既有旅程都改專案負責人 × `annotation.review`，與換格前三支都改審核員 × `dataset.export` 的情況相同，沒有新增平行寫同一格的檔案；它們原本怎麼避開彼此（各自的帳號、還原與版本處理）照舊。
 - **E2E 何時回綠**：第 2 組讓 23 格變成固定格之後，三支既有 E2E 以審核員 × 匯出資料當可改格的旅程會失敗，直到第 4 組換格為止。每組提交只要求該組的檢查（不含 E2E）通過；E2E 在第 4 組與整合組跑，CI 的 e2e job 以 PR 的最終狀態為準。
 
 ### 決策 8：常駐文件與字典的分工
