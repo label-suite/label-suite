@@ -64,7 +64,7 @@
 
 ## 6. 後端：前後端狀態文字對照
 
-- [ ] 6.1 前後端兩份狀態文字的對照（決策 6；P4）：新增 `backend/tests/unit/task/test_status_labels.py`，讀 `frontend/src/lib/i18n/locales/{zh-TW,en}/taskList.json` 與 `backend/app/modules/task/statuses.py`，兩份的五個狀態、兩個標記階段與「未建立清單」逐字相同，且等於測試內寫死的規格 03-01 Q31 對照表。驗證：`cd backend && uv run pytest tests/unit/task/test_status_labels.py`。[@backend-developer]
+- [x] 6.1 前後端兩份狀態文字的對照（決策 6；P4）：新增 `backend/tests/unit/task/test_status_labels.py`，讀 `frontend/src/lib/i18n/locales/{zh-TW,en}/taskList.json` 與 `backend/app/modules/task/statuses.py`，兩份的五個狀態、兩個標記階段與「未建立清單」逐字相同，且等於測試內寫死的規格 03-01 Q31 對照表。驗證：`cd backend && uv run pytest tests/unit/task/test_status_labels.py`。[@backend-developer]
 
 ## 7. 前端：任務列表頁
 
