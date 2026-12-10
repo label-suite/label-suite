@@ -26,8 +26,10 @@ const PAGE_PATH = "/admin/role-settings";
 const USER_MANAGEMENT_PATH = "/admin/user-management";
 const MATRIX_API = "/api/v1/role-matrix";
 const CHANGES_API = "/api/v1/role-matrix-changes";
-const EXPORT = "審核員 × 下載/匯出資料結果";
-const STATS = "標記員 × 檢視資料集統計";
+/** The one task cell that starts off and is not fixed (06-02 §固定格不能改 第 7 條). */
+const LEADER_REVIEW = "專案負責人 × 以 reviewer 模式執行審核";
+/** A task cell inside the ceiling that starts on. */
+const ANNOTATE = "標記員 × 以 annotator 模式執行標記";
 const WIDE = { width: 1470, height: 900 };
 
 /** A system administrator for one journey. */
@@ -196,22 +198,22 @@ test.describe("saving", () => {
     await page.setViewportSize(WIDE);
     await signIn(page, createAdmin());
     await openPage(page);
-    await expect(cell(page, EXPORT)).not.toBeChecked();
+    await expect(cell(page, LEADER_REVIEW)).not.toBeChecked();
 
-    await saveCell(page, EXPORT, true);
+    await saveCell(page, LEADER_REVIEW, true);
     await page.reload();
 
-    await expect(cell(page, EXPORT)).toBeChecked();
+    await expect(cell(page, LEADER_REVIEW)).toBeChecked();
     await expect(table(page).getByRole("rowheader")).toHaveCount(24);
     await expect(table(page).getByRole("checkbox")).toHaveCount(62);
-    await saveCell(page, EXPORT, false);
+    await saveCell(page, LEADER_REVIEW, false);
   });
 
   test("[06-02-S14] 存完切回使用者管理", async ({ page }) => {
     await page.setViewportSize(WIDE);
     await signIn(page, createAdmin());
     await openPage(page);
-    await saveCell(page, EXPORT, true);
+    await saveCell(page, LEADER_REVIEW, true);
     await expect(
       page.locator("[data-slot=toast]").filter({ hasText: "角色權限設定已儲存" }),
     ).toBeVisible();
@@ -227,7 +229,7 @@ test.describe("saving", () => {
     await page.keyboard.press("Escape");
     await adminTab(page, "角色設定").click();
     await expect(table(page)).toBeVisible();
-    await saveCell(page, EXPORT, false);
+    await saveCell(page, LEADER_REVIEW, false);
   });
 
   test("[06-02-S51] 衝突不覆蓋別人的變更: B meets a conflict and reloads A's version", async ({
@@ -241,10 +243,10 @@ test.describe("saving", () => {
     await page.getByRole("button", { name: "編輯" }).click();
     await other.getByRole("button", { name: "編輯" }).click();
 
-    await cell(page, EXPORT).check();
+    await cell(page, LEADER_REVIEW).check();
     await page.getByRole("button", { name: "儲存" }).click();
     await expect(page.getByRole("button", { name: "編輯" })).toBeVisible();
-    await cell(other, STATS).check();
+    await cell(other, ANNOTATE).uncheck();
     await other.getByRole("button", { name: "儲存" }).click();
 
     await expect(other.getByText("版本衝突：設定已被其他管理員修改")).toBeVisible();
@@ -254,15 +256,15 @@ test.describe("saving", () => {
     await expect(other.getByRole("button", { name: "儲存" })).toBeDisabled();
     await other.getByRole("button", { name: "重新載入" }).click();
     await expect(other.getByText("版本衝突：設定已被其他管理員修改")).toHaveCount(0);
-    await expect(cell(other, EXPORT)).toBeChecked();
-    await expect(cell(other, STATS)).not.toBeChecked();
+    await expect(cell(other, LEADER_REVIEW)).toBeChecked();
+    await expect(cell(other, ANNOTATE)).toBeChecked();
     await expect(other.getByRole("button", { name: "儲存" })).toBeEnabled();
     await other.context().close();
 
     await page.reload();
-    await expect(cell(page, EXPORT)).toBeChecked();
-    await expect(cell(page, STATS)).not.toBeChecked();
-    await saveCell(page, EXPORT, false);
+    await expect(cell(page, LEADER_REVIEW)).toBeChecked();
+    await expect(cell(page, ANNOTATE)).toBeChecked();
+    await saveCell(page, LEADER_REVIEW, false);
   });
 });
 
@@ -292,7 +294,7 @@ test.describe("widths (06-02 §不同螢幕寬度的呈現)", () => {
     }
   });
 
-  test("[06-02-S66] 手機版分段呈現: edit a reviewer switch at 375px without sideways scrolling", async ({
+  test("[06-02-S66] 手機版分段呈現: edit the leader's review switch at 375px without sideways scrolling", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
@@ -304,11 +306,18 @@ test.describe("widths (06-02 §不同螢幕寬度的呈現)", () => {
 
     await page.getByRole("button", { name: "編輯" }).click();
     await page.getByRole("button", { name: "任務角色" }).click();
-    await page.getByRole("button", { name: "審核員" }).click();
+    await page.getByRole("button", { name: "專案負責人" }).click();
+    await expect(page.getByRole("button", { name: "專案負責人" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await expectNoSideScroll(page);
-    await page.getByRole("switch", { name: "下載/匯出資料結果" }).click();
+    // Under 專案負責人 this switch is the leader's cell, inside the ceiling and off.
+    const review = page.getByRole("switch", { name: "以 reviewer 模式執行審核" });
+    await expect(review).not.toBeChecked();
+    await review.click();
 
-    await expect(page.getByRole("switch", { name: "下載/匯出資料結果" })).toBeChecked();
+    await expect(review).toBeChecked();
     await expect(page.getByRole("alert").filter({ hasText: "有未儲存的變更" })).toBeVisible();
     await expect(page.getByRole("table")).toHaveCount(0);
     await expectNoSideScroll(page);

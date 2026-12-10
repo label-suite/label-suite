@@ -10,7 +10,9 @@
  * A permission cell is closed through the real role settings page
  * (`setCellOnRoleSettings`, as e2e/admin/role-settings.spec.ts does); only a
  * missing row, which no API can produce, is written by the helper, which also
- * puts any cell back open after a journey.
+ * puts any cell back open after a journey. Likewise a task cell outside the PRD
+ * ceiling stored on, which the API refuses, is written by the helper
+ * (`setTaskCell`).
  */
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -156,6 +158,16 @@ export function dropCell(role: SystemRole, key: string): void {
 /** Puts a system-role cell back open, adding its row when it is missing. */
 export function restoreCell(role: SystemRole, key: string): void {
   runHelper(["restore-cell", "--role", role, "--key", key]);
+}
+
+/**
+ * Writes one task-role cell's stored value straight into the database. The
+ * role settings API refuses a task cell outside the PRD ceiling set on, so this
+ * is the only way to store one (spec 06-02-S80), and how the journey puts it
+ * back off afterwards.
+ */
+export function setTaskCell(role: TaskRole, key: string, allowed: boolean): void {
+  runHelper(["set-task-cell", "--role", role, "--key", key, "--allowed", String(allowed)]);
 }
 
 /**

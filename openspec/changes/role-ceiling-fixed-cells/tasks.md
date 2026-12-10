@@ -89,13 +89,13 @@
 
 定位字串同第 3 組的名稱規則（決策 6）。
 
-- [ ] 4.1 E2E 的矩陣種子：`e2e/shared/task_db.py` 新增子指令（例如 `set-task-cell --role <project_leader|reviewer|annotator> --key <任務層鍵> --allowed <true|false>`），直接把一個任務層格寫成開或關，只接受白名單內的任務層鍵，不經 API（比照既有的 `drop-cell`、`restore-cell`）；`e2e/shared/tasks.ts` 加對應的包裝 `setTaskCell(role, key, allowed)`。驗證：`pnpm --filter e2e test:static`。[@frontend-developer]
-- [ ] 4.2 換掉三支 spec 的可改範例格（決策 6；ui-design 表的 e2e 三列，行號依該表的 HEAD）：
+- [x] 4.1 E2E 的矩陣種子：`e2e/shared/task_db.py` 新增子指令（例如 `set-task-cell --role <project_leader|reviewer|annotator> --key <任務層鍵> --allowed <true|false>`），直接把一個任務層格寫成開或關，只接受白名單內的任務層鍵，不經 API（比照既有的 `drop-cell`、`restore-cell`）；`e2e/shared/tasks.ts` 加對應的包裝 `setTaskCell(role, key, allowed)`。驗證：`pnpm --filter e2e test:static`。[@frontend-developer]
+- [x] 4.2 換掉三支 spec 的可改範例格（決策 6；ui-design 表的 e2e 三列，行號依該表的 HEAD）：
   - `e2e/admin/role-settings.spec.ts`：第 29 行 `EXPORT` 的值改成 `專案負責人 × 以 reviewer 模式執行審核`，常數改名 `LEADER_REVIEW`（不用顯示名稱當常數名）；第 199–265 行用到它的地方跟著改。S51 衝突測試的第二位管理員：第 30 行 `STATS` 改成 `ANNOTATE`，值為 `標記員 × 以 annotator 模式執行標記`；第 247 行 `cell(other, STATS).check()` 改成 `cell(other, ANNOTATE).uncheck()`（開改關）；第 258、264 行的 `not.toBeChecked()` 改成 `toBeChecked()`（那一格沒有被存下，維持開）。第 309–311 行手機：先選任務角色與專案負責人，開關名稱 `以 reviewer 模式執行審核`
   - `e2e/admin/role-settings-acceptance.spec.ts`：第 37 行 `EXPORT` 的值改成 `專案負責人 × 以 reviewer 模式執行審核`（常數改名 `LEADER_REVIEW`），第 146、388、482、491 行跟著改；第 184 行的紀錄資料同步改成 `project_leader`、`annotation.review`
   - `e2e/admin/admin-refetch-acceptance.spec.ts`：第 85 行 `DESKTOP_CELL` 改成 `專案負責人 × 以 reviewer 模式執行審核`；第 753 行紀錄資料同步改；第 86 行 `PHONE_CELL`（`編輯個人資料與密碼`，系統角色格）不改
   - 驗證：`E2E_BASE_URL=http://localhost:5722 E2E_API_URL=http://localhost:8722 pnpm --filter e2e test admin/role-settings.spec.ts admin/role-settings-acceptance.spec.ts admin/admin-refetch-acceptance.spec.ts`。[@frontend-developer]
-- [ ] 4.3 新旅程（決策 7），真前後端與真瀏覽器，系統管理員經真登入頁登入：
+- [x] 4.3 新旅程（決策 7），真前後端與真瀏覽器，系統管理員經真登入頁登入：
   - 新檔 `e2e/admin/role-settings-ceiling.spec.ts`（跑在 `chromium` project，**只讀不存**）：`[06-02-S78]` 1470 與 390 兩種寬度的 `標記員 × 檢視任務詳情`、`審核員 × 刪除 draft 任務`、`審核員 × 最終例外池四種處置`（手機為選角色後的 `檢視任務詳情`、`刪除 draft 任務`、`最終例外池四種處置`）：鎖頭的名稱與 `title`、改不動、沒有未儲存橫幅；`[06-02-S40]` 四個待啟用鍵的審核員與標記員 8 格帶鎖頭、專案負責人 4 格可操作、沒有待啟用標示；ui-design §版面與控制項對照 每一列在 1470、1024、390 的預期（標題不加 Scenario 前綴）
   - 新檔 `e2e/admin/role-settings-ceiling-save.spec.ts`（跑在 `matrix-ceiling` project，檔內 `test.describe.configure({ mode: "serial" })`；決策 7）：`[06-02-S79]` 勾選 `專案負責人 × 以 reviewer 模式執行審核` 後以 `page.route` 把送出的 body 再改成 `審核員 × 編輯任務設定` 為開，看到通知 `無法儲存：「審核員 × 編輯任務設定」的設定不合法，你的修改仍保留。`、仍在編輯模式，再以 API 讀回那一格仍是關、版本不變；`[06-02-S82]`、`[06-02-S83]` 勾選 `專案負責人 × 以 reviewer 模式執行審核`、看到 `有未儲存的變更`、儲存看到 `角色權限設定已儲存`，`afterEach` 以 API 改回關
   - 新檔 `e2e/admin/role-settings-stored-ceiling.spec.ts`（跑在 `matrix-corrupt` project）：`[06-02-S80]` 以 4.1 的 `setTaskCell("annotator", "task.detail.view", true)` 寫成開後進入角色設定頁，看到錯誤橫幅標題 `已儲存的權限設定有問題，整份無法顯示` 與 `重試`、矩陣一格都不顯示、「編輯」停用；`afterEach`（或 `finally`）一律 `setTaskCell("annotator", "task.detail.view", false)`，失敗也還原

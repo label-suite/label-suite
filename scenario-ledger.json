@@ -950,6 +950,36 @@
       "note": "Both layers carry this ID; integration owns it because the stored matrix and version after the losing save are read back from the database on both databases; e2e checks the conflict banner and the reload in two browsers."
     },
     {
+      "id": "06-02-S40",
+      "owner": "e2e",
+      "note": "Both layers carry this ID; e2e owns it because the reviewer's and annotator's 8 pending cells come back locked from the real backend's fixed flags; the frontend test checks the same locks against the fixture."
+    },
+    {
+      "id": "06-02-S78",
+      "owner": "e2e",
+      "note": "Both layers carry this ID; e2e owns it because the locks, their names and that a click changes nothing are seen in a real browser on the cells the real backend marks fixed; the frontend test checks the same drawing against the fixture."
+    },
+    {
+      "id": "06-02-S79",
+      "owner": "e2e",
+      "note": "Both layers carry this ID; e2e owns it because the real backend refuses the rewritten save and the matrix is read back unchanged; the frontend test checks the notice and the kept draft against a mocked 400."
+    },
+    {
+      "id": "06-02-S80",
+      "owner": "e2e",
+      "note": "Both layers carry this ID; e2e owns it because the cell is written on in the real database and the real backend refuses the whole matrix; the frontend test checks the banner against a mocked 409."
+    },
+    {
+      "id": "06-02-S82",
+      "owner": "e2e",
+      "note": "Both layers carry this ID; e2e owns it because the real backend answers the leader's review cell as not fixed and the browser shows no lock and the unsaved banner; the frontend test checks the same against the fixture."
+    },
+    {
+      "id": "06-02-S83",
+      "owner": "e2e",
+      "note": "Both layers carry this ID; e2e owns it because the save is stored by the real backend and read back through the API; the frontend test checks the success notice against a mocked save."
+    },
+    {
       "id": "06-02-S81",
       "status": "partial",
       "issue": 763,

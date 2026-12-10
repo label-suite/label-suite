@@ -34,7 +34,8 @@ const PAGE_PATH = "/admin/role-settings";
 const MATRIX_API = "/api/v1/role-matrix";
 const CHANGES_API = "/api/v1/role-matrix-changes";
 const ACCESS_COOKIE = "__Host-ls_at";
-const EXPORT = "審核員 × 下載/匯出資料結果";
+/** The one task cell that starts off and is not fixed (06-02 §固定格不能改 第 7 條). */
+const LEADER_REVIEW = "專案負責人 × 以 reviewer 模式執行審核";
 const DESKTOP = { width: 1470, height: 900 };
 const PHONE = { width: 390, height: 844 };
 /** Words that would mean an answer or a test-set marker reached the browser. */
@@ -143,7 +144,7 @@ test("網路與憑證：進頁、儲存與抽屜只打契約裡的端點，讀�
   await page.goto(PAGE_PATH);
   await expect(table(page).getByRole("checkbox")).toHaveCount(62);
   await page.getByRole("button", { name: "編輯" }).click();
-  await page.getByRole("checkbox", { name: EXPORT }).check();
+  await page.getByRole("checkbox", { name: LEADER_REVIEW }).check();
   await page.getByRole("button", { name: "儲存" }).click();
   await expect(toast(page, "角色權限設定已儲存")).toBeVisible();
   await page.getByRole("button", { name: "操作紀錄" }).click();
@@ -181,8 +182,8 @@ test("網路與憑證：進頁、儲存與抽屜只打契約裡的端點，讀�
     expect(Object.keys(body as object).sort()).toEqual(["cells", "version"]);
     expect((body as { cells: unknown[] }).cells).toHaveLength(62);
     expect((body as { cells: unknown[] }).cells).toContainEqual({
-      roleKey: "reviewer",
-      permissionKey: "dataset.export",
+      roleKey: "project_leader",
+      permissionKey: "annotation.review",
       allowed: true,
     });
   }
@@ -385,7 +386,9 @@ test("版面 1470：動作列靠右、編輯模式順序、未儲存橫幅在主
   expect(order).toEqual([...order].sort((a, b) => a - b));
   await expect(page.getByRole("button", { name: "編輯" })).toHaveCount(0);
 
-  await page.getByRole("checkbox", { name: EXPORT }).check();
+  // A click, not check(): a parallel journey may have that cell saved on, and
+  // either way the click makes a change.
+  await page.getByRole("checkbox", { name: LEADER_REVIEW }).click();
   const dirty = page.getByRole("alert").filter({ hasText: "有未儲存的變更" });
   await expect(dirty).toBeVisible();
   await expect(dirty.getByRole("button")).toHaveCount(0);
@@ -479,7 +482,7 @@ test("版面 1470：S55、S56 的通知在右下角，取消確認視窗的按�
     const read = (await current.json()) as { data: unknown };
     return okEnvelope({ changed: true, matrix: read.data });
   });
-  await editAndSave(page, EXPORT);
+  await editAndSave(page, LEADER_REVIEW);
   const saved = toast(page, "角色權限設定已儲存");
   await expect(saved).toBeVisible();
   // Prototype admin/role-settings.html `.toast-container`: 24px from the right and bottom edges.
@@ -488,7 +491,7 @@ test("版面 1470：S55、S56 的通知在右下角，取消確認視窗的按�
   await page.unroute(`**${MATRIX_API}`);
 
   await answerSave(page, 500, async () => errorEnvelope("INTERNAL_ERROR", "Internal error"));
-  await editAndSave(page, EXPORT);
+  await editAndSave(page, LEADER_REVIEW);
   const failed = toast(page, "無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。");
   await expect(failed).toBeVisible();
   await expect.poll(() => edgeGaps(failed, DESKTOP)).toEqual([24, 24]);
