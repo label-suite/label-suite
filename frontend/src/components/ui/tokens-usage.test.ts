@@ -243,6 +243,18 @@ export const PX_EXCEPTIONS: ReadonlyArray<PxException> = [
     reason: FOCUS_RING_REASON,
   },
   {
+    file: "empty.tsx",
+    literal: "max-w-[520px]",
+    reason:
+      "The table-cell empty state is at most 520px wide (empty-state.md .empty-state-cell); there is no width token.",
+  },
+  {
+    file: "empty.tsx",
+    literal: "text-[20px]",
+    reason:
+      "The table-cell empty state's title is 20px (empty-state.md .empty-state-cell), between --text-h3 (18px) and --text-h2 (24px).",
+  },
+  {
     file: "content-tabs.tsx",
     literal: "shadow-[inset_0_-2px_0_var(--border)]",
     reason:

@@ -24,6 +24,27 @@ describe("DevGalleryPage Alert samples", () => {
   });
 });
 
+describe("DevGalleryPage Empty samples (component-gallery, Empty 區塊有表格儲存格樣本)", () => {
+  it("shows the panel, compact and cell samples in order; the cell has no dashed box or icon", () => {
+    renderGallery();
+
+    const states = screen.getByRole("region", { name: "Skeleton · Empty" });
+    const samples = Array.from(
+      states.querySelectorAll<HTMLElement>('[data-gallery-item^="empty:sample:"]'),
+      (item) => item.dataset.galleryItem,
+    );
+    expect(samples).toEqual(["empty:sample:panel", "empty:sample:compact", "empty:sample:cell"]);
+
+    const cell = states.querySelector<HTMLElement>('[data-gallery-item="empty:sample:cell"]');
+    expect(cell).not.toBeNull();
+    expect(cell).toHaveAttribute("data-variant", "cell");
+    expect(cell).not.toHaveClass("border-dashed");
+    expect(cell).toHaveClass("mx-auto", "max-w-[520px]");
+    expect(cell?.querySelector("svg")).toBeNull();
+    expect(within(states).getByText("篩選後沒有符合的資料")).toBeVisible();
+  });
+});
+
 describe("DevGalleryPage interface language", () => {
   it("follows the remembered English and offers no language switch", async () => {
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, "en");

@@ -48,6 +48,43 @@ describe("Empty", () => {
   });
 });
 
+describe("Empty, table-cell size", () => {
+  it("draws no icon and no dashed box, centred within 520px (empty-state.md .empty-state-cell)", () => {
+    const { container } = render(
+      <Empty size="cell" title="尚無任務" description="建立第一個任務後，它會出現在這裡。" />,
+    );
+    const cell = container.firstElementChild;
+
+    expect(cell).toHaveAttribute("data-variant", "cell");
+    expect(container.querySelector("svg")).toBeNull();
+    expect(cell).not.toHaveClass("border-dashed");
+    expect(cell).not.toHaveClass("bg-surface-subtle");
+    expect(cell).toHaveClass("mx-auto", "w-full", "max-w-[520px]", "text-center");
+  });
+
+  it("sets its title in 20px bold and keeps the description and action", () => {
+    render(
+      <Empty
+        size="cell"
+        title="尚無任務"
+        description="建立第一個任務後，它會出現在這裡。"
+        action={<button type="button">重試</button>}
+      />,
+    );
+
+    expect(screen.getByText("尚無任務")).toHaveClass("text-[20px]", "font-bold");
+    expect(screen.getByText("建立第一個任務後，它會出現在這裡。")).toBeVisible();
+    expect(screen.getByRole("button", { name: "重試" })).toBeVisible();
+  });
+
+  it("stays the panel size when no size is given", () => {
+    const { container } = render(<Empty title="t" description="d" />);
+
+    expect(container.firstElementChild).toHaveAttribute("data-variant", "panel");
+    expect(container.firstElementChild).toHaveClass("border-dashed");
+  });
+});
+
 describe("EmptyCompact", () => {
   it("is a description-only notice in a dashed box, with no icon or title (empty-state.md .empty-state-compact)", () => {
     const { container } = render(<EmptyCompact>尚無異動紀錄</EmptyCompact>);

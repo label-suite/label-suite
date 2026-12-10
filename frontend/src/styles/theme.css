@@ -88,6 +88,17 @@
    */
   --task-role: var(--color-task);
   --task-role-bg: var(--color-task-bg);
+
+  /*
+   * The "official run" stage badge (task-list clarification D18, design/system
+   * Badge `.badge-official`). The mapping layer's --accent already means the
+   * light primary tint, so tokens.css's same-named --color-accent family gets
+   * its own semantic names here. They only point at existing tokens, which
+   * tokens.css gives separate dark values; no new token.
+   */
+  --official-run: var(--color-accent);
+  --official-run-bg: var(--color-accent-bg);
+  --official-run-border: var(--color-accent-border);
 }
 
 /*
@@ -152,5 +163,8 @@ html[data-theme="dark"] {
   --color-switch-thumb: var(--switch-thumb);
   --color-task-role: var(--task-role);
   --color-task-role-bg: var(--task-role-bg);
+  --color-official-run: var(--official-run);
+  --color-official-run-bg: var(--official-run-bg);
+  --color-official-run-border: var(--official-run-border);
   --shadow-card: var(--card-shadow);
 }

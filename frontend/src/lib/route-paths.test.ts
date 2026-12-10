@@ -14,8 +14,10 @@ import {
   PROFILE_HREF,
   ROLE_SETTINGS_HREF,
   TASK_LIST_HREF,
+  TASK_NEW_HREF,
   USER_MANAGEMENT_HREF,
   annotationEntryHref,
+  taskDetailHref,
 } from "./route-paths";
 
 const TASK_PARAMETERS = ["task", "task_id", "taskId", "task_type", "output_type", "view"];
@@ -72,4 +74,24 @@ describe("annotationEntryHref", () => {
       }
     },
   );
+});
+
+describe("task addresses (task-list design 決策 12, docs/prototype/navigation.mdx Outgoing)", () => {
+  it("points New Task at the task-new page, with no query string", () => {
+    expect(TASK_NEW_HREF).toBe("/task-management/task-new");
+  });
+
+  it("links a task's detail page by its task_id", () => {
+    expect(taskDetailHref("7f3c2a10-5b1e-4c8d-9a6f-0e2b4d6c8a10")).toBe(
+      "/task-management/task-detail?task_id=7f3c2a10-5b1e-4c8d-9a6f-0e2b4d6c8a10",
+    );
+  });
+
+  it("encodes the task id, so it stays one task_id value", () => {
+    const href = taskDetailHref("a b/c&view=x#y");
+
+    expect(href).toBe("/task-management/task-detail?task_id=a%20b%2Fc%26view%3Dx%23y");
+    expect(parameterNames(href)).toEqual(["task_id"]);
+    expect(new URL(href, "https://app.invalid").searchParams.get("task_id")).toBe("a b/c&view=x#y");
+  });
 });

@@ -1,0 +1,85 @@
+{
+  "title": "Task List",
+  "subtitle": "View and manage all annotation tasks",
+  "toolbar": {
+    "label": "Task search and filters",
+    "searchPlaceholder": "Search",
+    "search": "Search by task name, output type, annotation stage or status",
+    "outputTypeFilter": "Filter by output type",
+    "stageFilter": "Filter by annotation stage",
+    "statusFilter": "Filter by status",
+    "allOutputTypes": "All output types",
+    "allStages": "All annotation stages",
+    "allStatuses": "All statuses",
+    "clearFilters": "Clear Filters",
+    "newTask": "New Task"
+  },
+  "table": {
+    "label": "Task list",
+    "name": "Task Name",
+    "outputTypes": "Output Types",
+    "stage": "Annotation Stage",
+    "status": "Status",
+    "updatedAt": "Updated",
+    "actions": "Actions"
+  },
+  "row": {
+    "edit": "Edit",
+    "delete": "Delete",
+    "outputTypesLabel": "Output types: {{names}}",
+    "outputTypesSeparator": ", "
+  },
+  "stages": {
+    "dry_run": "Dry Run",
+    "official_run": "Official Run",
+    "none": "No List Yet"
+  },
+  "statuses": {
+    "draft": "Draft",
+    "dry_run_in_progress": "Dry Run in Progress",
+    "waiting_iaa_confirmation": "Awaiting IAA Confirmation",
+    "official_run_in_progress": "Official Run in Progress",
+    "completed": "Completed"
+  },
+  "empty": {
+    "title": "No tasks yet",
+    "description": "You don't have any tasks yet. Create your first task to start annotating.",
+    "descriptionNoCreate": "You don't have any tasks yet."
+  },
+  "filteredEmpty": {
+    "title": "No matching tasks",
+    "description": "Try changing your search or clearing the filters.",
+    "clear": "Clear All Filters"
+  },
+  "loadError": {
+    "title": "Couldn't load the task list",
+    "description": "Retry, or come back to the task list later.",
+    "retry": "Retry"
+  },
+  "notices": {
+    "openingDetail": "Opening task details…",
+    "detailDenied": "No permission to view task details",
+    "deleted": "Task moved to archive",
+    "notDraft": "This task can't be deleted in its current status",
+    "deleteDenied": "No permission to delete this task",
+    "deleteFailed": "The task wasn't deleted and is still in the list. Try again."
+  },
+  "deleteDialog": {
+    "title": "Delete Task",
+    "body": "Move \"{{name}}\" to archive? It will no longer appear in the task list.",
+    "cancel": "Cancel",
+    "confirm": "Delete"
+  },
+  "pagination": {
+    "info": "{{total}} records · Page {{page}} / {{pages}}",
+    "pageSize": "Rows per page",
+    "pageSizeOption": "{{size}} / page",
+    "previous": "Previous page",
+    "next": "Next page"
+  },
+  "denied": {
+    "title": "Can't open the task list",
+    "description": "Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.",
+    "back": "Back to Dashboard"
+  }
+}

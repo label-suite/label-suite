@@ -1,7 +1,8 @@
 /**
  * The gallery sections of the primitives added after the first gallery: Label
  * and Separator (login-auth-guard task 6.3), Switch (profile-settings task 8.2), Dialog (sidebar-nav task 1.5),
- * Metric (dashboard-shell task 4.2) and the Skeleton animations (task 4.1).
+ * Metric (dashboard-shell task 4.2), the Skeleton animations (task 4.1) and
+ * the Skeleton · Empty section with Empty's three sizes (task-list task 5.2).
  * Kept apart from dev-gallery-page.tsx so that page stays under its size
  * ceiling (eslint.config.js NAMED_EXEMPTIONS).
  */
@@ -19,6 +20,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Empty, EmptyCompact } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Metric } from "@/components/ui/metric";
@@ -111,7 +113,7 @@ export function MetricSection() {
  * The Skeleton samples (dashboard-shell D7): each declared animation once,
  * named by its value, as two bars.
  */
-export function SkeletonSamples() {
+function SkeletonSamples() {
   return (
     <div className="grid grid-cols-1 gap-(--space-lg) md:grid-cols-2">
       {catalogEntries(variantCatalog.skeleton.animation).map(([animation]) => (
@@ -126,6 +128,34 @@ export function SkeletonSamples() {
         </div>
       ))}
     </div>
+  );
+}
+
+/**
+ * The Skeleton · Empty section: the Skeleton animations, then Empty's panel,
+ * compact and table-cell samples (empty-state.md §變體).
+ */
+export function StatesSection() {
+  const { t } = useTranslation(NAMESPACE);
+
+  return (
+    <GallerySection id="states" title={t("sections.states")} meta={t("states.meta")}>
+      <SkeletonSamples />
+      <Empty
+        data-gallery-item={galleryItem("empty", "sample", "panel")}
+        title={t("states.emptyTitle")}
+        description={t("states.emptyDescription")}
+      />
+      <EmptyCompact data-gallery-item={galleryItem("empty", "sample", "compact")}>
+        {t("states.emptyCompact")}
+      </EmptyCompact>
+      <Empty
+        size="cell"
+        data-gallery-item={galleryItem("empty", "sample", "cell")}
+        title={t("states.emptyCellTitle")}
+        description={t("states.emptyCellDescription")}
+      />
+    </GallerySection>
   );
 }
 

@@ -11,9 +11,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { closeEvents, useLockedSubmit } from "@/lib/use-locked-submit";
 
 import type { Notify } from "../notice";
-import { closeEvents, useLockedSubmit } from "./dialog-lock";
 import type { ActionOutcome, LiveUser } from "./use-user-actions";
 import { UserFormFields } from "./user-form-fields";
 import { toUserRequest, type UserFormValues } from "./user-form-rules";

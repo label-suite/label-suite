@@ -110,7 +110,9 @@
     "meta": "四種畫面狀態的共用元件",
     "emptyTitle": "還沒有資料",
     "emptyDescription": "說明為什麼是空的，以及下一步",
-    "emptyCompact": "沒有資料時的一行說明"
+    "emptyCompact": "沒有資料時的一行說明",
+    "emptyCellTitle": "篩選後沒有符合的資料",
+    "emptyCellDescription": "換個條件或清除篩選再試一次"
   },
   "blocked": {
     "notFound": {
