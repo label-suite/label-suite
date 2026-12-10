@@ -17,7 +17,7 @@
 
 本組完成後勾 issue #1012 §工作項：「全站讀取預設改成視窗回焦、重新連線都不重讀（…），`/dev/health` 明寫保留原行為（D2）；連帶改變見 D3」「使用者列表（`use-user-list.ts`）關掉視窗回焦與重新連線時的重讀」「角色設定的操作紀錄抽屜（`role-audit-log-sheet.tsx`）關掉視窗回焦與重新連線時的重讀」「使用者管理的異動紀錄抽屜確認讀取設定，關掉視窗回焦與重新連線時的重讀」。
 
-- [ ] 1.1 先寫紅燈測試，再把全站讀取預設改成回焦與恢復連線都不重讀、`/dev/health` 明寫打開，並在同一個 task 同步檔頭註解與 `frontend-routes.mdx`（TDD；design D1–D3、D5–D7、D10）：
+- [x] 1.1 先寫紅燈測試，再把全站讀取預設改成回焦與恢復連線都不重讀、`/dev/health` 明寫打開，並在同一個 task 同步檔頭註解與 `frontend-routes.mdx`（TDD；design D1–D3、D5–D7、D10）：
   - 第一步，寫測試並先跑（除了標「守門」的，改動前都要失敗）：
     - `frontend/src/app/query-client.test.ts`：第 119 行「keeps the other TanStack Query defaults」改成斷言 `{ queries: { retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false }, mutations: { retry: false } }`；`renderHealthQuery` 改成可傳入 client；新增「視窗回焦時不重讀」「恢復連線時不重讀」兩支，以及守門的「重新掛載時照常重讀」（卸載後以同一個 client 再掛載，請求共 2 次）、「離線時發起的讀取在恢復連線時送出一次」（先派送 `offline` 再開始讀，沒有請求；派送 `online` 後恰好 1 次並讀到結果）。
     - `frontend/src/features/admin/user-management/user-list.test.tsx`：「被降級的系統管理員視窗回焦時不被帶離頁面」（比照同檔 06-01-S06 那支：第一次讀取回列表、之後回 `403 PERMISSION_DENIED`；派送回焦後沒有新的 `/api/v1/users` 請求、列表還在、`getCurrentSession` 沒有被標為失效、`notices` 為空；接著改角色篩選，登入狀態被標為失效、帳號資料清掉、`notices` 仍為空）、「恢復連線時不重讀帳號列表」、「列表讀取失敗後恢復連線停在錯誤與重試」（回應比照同檔「shows ST-02 with 重試」那支）。
@@ -34,7 +34,7 @@
     - §決策紀錄 2026-12-10、來源 #1012 那一列補上前三處異動，以及 §單一 HTTP 邊界、§登入狀態與守門 的連結；「取代了什麼」補上原本只關掉 `retry`。不另加一列。
     - 正文不寫日期、issue 編號與決議代號。
   - 驗證：上面五個前端測試檔與 `pnpm --filter e2e test app-shell/workspace-tabs.spec.ts` 全部通過；回報附第一步每支紅燈的失敗訊息摘要。[@frontend-developer]
-- [ ] 1.2 驗證本組：前端四項檢查通過（全套測試含既有的 06-01-S06、S07、06-02-S63，以及個人設定與儀表板的回焦測試）；契約漂移無差異；`pnpm --filter e2e test:static` 通過；`pnpm check:specs` 通過。文件站建置以 PR 的 CI `docs-site` job 為準，不在 worktree 跑 `notecraftapp build`（會把 worktree 路徑寫進 NoteCraft 的共用快取，之後主倉庫的建置會一直失敗），回報裡註明 [@frontend-developer]
+- [x] 1.2 驗證本組：前端四項檢查通過（全套測試含既有的 06-01-S06、S07、06-02-S63，以及個人設定與儀表板的回焦測試）；契約漂移無差異；`pnpm --filter e2e test:static` 通過；`pnpm check:specs` 通過。文件站建置以 PR 的 CI `docs-site` job 為準，不在 worktree 跑 `notecraftapp build`（會把 worktree 路徑寫進 NoteCraft 的共用快取，之後主倉庫的建置會一直失敗），回報裡註明 [@frontend-developer]
 
 ## 2. Esc：角色設定修正（06-02-S77），使用者管理加上守門（06-01-S91）
 

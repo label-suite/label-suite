@@ -2,8 +2,8 @@
  * The change history panel (spec 06-01 §異動紀錄; user-management ui-design
  * §元件樹 AuditLogSheet, §畫面狀態, §文案 AL-*), opened from a row of the list.
  */
-import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider, onlineManager } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -132,7 +132,31 @@ beforeEach(() => {
 afterEach(() => {
   server.events.removeAllListeners();
   vi.restoreAllMocks();
+  // onlineManager is a module-level singleton: the next test starts online.
+  onlineManager.setOnline(true);
 });
+
+/** Lets a macrotask pass, so a read an event started would have begun. */
+async function settle(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  });
+}
+
+/** The window regaining focus as TanStack Query hears it: `visibilitychange` on `window`. */
+function focusWindow(): void {
+  act(() => {
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+
+/** The connection going away and coming back: `offline`, then `online`, on `window`. */
+function reconnect(): void {
+  act(() => {
+    window.dispatchEvent(new Event("offline"));
+    window.dispatchEvent(new Event("online"));
+  });
+}
 
 function historyHandler(byUser: Record<string, AccountChangeData[]>) {
   return http.get(ACCOUNT_CHANGES_URL, ({ params }) =>
@@ -587,6 +611,66 @@ describe("cleared names and Emails (spec 06-01 §異動紀錄, Q13)", () => {
     if (item === undefined) throw new Error("no record shown");
     expect(line(item, "Name: Removed → Alex Wang")).toBeInTheDocument();
     expect(within(item).getByText("Removed")).toHaveClass("text-muted-foreground");
+  });
+});
+
+describe("no read when the window regains focus or the connection comes back (spec 07-02 §權限或資料失效 第 4 條)", () => {
+  it("異動紀錄面板回焦與恢復連線時不重讀: the open panel keeps its records and reads nothing", async () => {
+    const user = userEvent.setup();
+    const newer = change({ id: "6", action: "deactivated" });
+    let calls = 0;
+    server.use(
+      http.get(ACCOUNT_CHANGES_URL, () => {
+        calls += 1;
+        // Someone else changes the account after the first read.
+        return HttpResponse.json(
+          accountChangesBody(calls === 1 ? FIVE_CHANGES : [newer, ...FIVE_CHANGES]),
+        );
+      }),
+    );
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+    expect(await within(panel).findAllByRole("listitem")).toHaveLength(5);
+
+    focusWindow();
+    await settle();
+
+    expect(historyRequests).toHaveLength(1);
+
+    reconnect();
+    await settle();
+
+    expect(historyRequests).toHaveLength(1);
+    expect(screen.getByRole("dialog", { name: "異動紀錄" })).toBe(panel);
+    expect(within(panel).getAllByRole("listitem")).toHaveLength(5);
+  });
+
+  it("異動紀錄讀取失敗後恢復連線停在錯誤與重試: the error and 重試 stay in the open panel and nothing is read", async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    server.use(
+      http.get(ACCOUNT_CHANGES_URL, () => {
+        calls += 1;
+        return calls === 1
+          ? userErrorResponse("INTERNAL_ERROR", 500)
+          : HttpResponse.json(accountChangesBody(FIVE_CHANGES));
+      }),
+    );
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+    expect(await within(panel).findByRole("alert")).toHaveTextContent(
+      "平台暫時沒有回應，請稍後再試。",
+    );
+
+    reconnect();
+    await settle();
+
+    expect(historyRequests).toHaveLength(1);
+    expect(screen.getByRole("dialog", { name: "異動紀錄" })).toBe(panel);
+    const alert = within(panel).getByRole("alert");
+    expect(alert).toHaveTextContent("平台暫時沒有回應，請稍後再試。");
+    expect(within(alert).getByRole("button", { name: "重試" })).toBeEnabled();
+    expect(within(panel).queryByRole("listitem")).toBeNull();
   });
 });
 

@@ -4,6 +4,7 @@
  * spec 06-02 §操作紀錄抽屜, Q28, Q38, Q32; times follow the device's time zone per Q38). jsdom has no IntersectionObserver,
  * so a stand-in lets the test say when the sentinel at the list's end shows.
  */
+import { onlineManager } from "@tanstack/react-query";
 import { act, getDefaultNormalizer, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
@@ -103,7 +104,31 @@ afterEach(() => {
   server.events.removeAllListeners();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  // onlineManager is a module-level singleton: the next test starts online.
+  onlineManager.setOnline(true);
 });
+
+/** Lets a macrotask pass, so a read an event started would have begun. */
+async function settle(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  });
+}
+
+/** The window regaining focus as TanStack Query hears it: `visibilitychange` on `window`. */
+function focusWindow(): void {
+  act(() => {
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+
+/** The connection going away and coming back: `offline`, then `online`, on `window`. */
+function reconnect(): void {
+  act(() => {
+    window.dispatchEvent(new Event("offline"));
+    window.dispatchEvent(new Event("online"));
+  });
+}
 
 describe("the drawer's records", () => {
   it("[06-02-S61] lists the newest 20, the other 5 once scrolled to the end, the oldest by a deleted user", async () => {
@@ -334,6 +359,100 @@ describe("loading and failing", () => {
     await waitFor(() => {
       expect(within(drawer).getAllByRole("listitem")).toHaveLength(25);
     });
+  });
+});
+
+describe("no read when the window regains focus or the connection comes back (spec 07-02 §權限或資料失效 第 4 條)", () => {
+  const BOTH_PAGES = ["?limit=20&offset=0", "?limit=20&offset=20"];
+
+  it("操作紀錄抽屜回焦與恢復連線時不重讀: the two pages read stay and neither is read again", async () => {
+    const user = userEvent.setup();
+    server.use(matrixChangesHandler(matrixChanges(25)));
+    renderRoleSettings();
+    const drawer = await openDrawer(user);
+    await waitFor(() => {
+      expect(within(drawer).getAllByRole("listitem")).toHaveLength(20);
+    });
+    scrollToEnd();
+    await waitFor(() => {
+      expect(within(drawer).getAllByRole("listitem")).toHaveLength(25);
+    });
+    expect(historyReads).toEqual(BOTH_PAGES);
+
+    focusWindow();
+    await settle();
+
+    expect(historyReads).toEqual(BOTH_PAGES);
+
+    reconnect();
+    await settle();
+
+    expect(historyReads).toEqual(BOTH_PAGES);
+    expect(screen.getByRole("dialog", { name: "操作紀錄" })).toBe(drawer);
+    expect(within(drawer).getAllByRole("listitem")).toHaveLength(25);
+  });
+
+  it("操作紀錄讀取失敗後恢復連線停在錯誤與重試: the error, its trace id and 重試 stay and nothing is read", async () => {
+    const user = userEvent.setup();
+    const all = matrixChanges(25);
+    let calls = 0;
+    server.use(
+      http.get(ROLE_MATRIX_CHANGES_URL, ({ request }) => {
+        calls += 1;
+        const offset = Number(new URL(request.url).searchParams.get("offset"));
+        return calls === 1
+          ? roleMatrixError("INTERNAL_ERROR", { traceId: "7a7a7a7a" })
+          : HttpResponse.json(matrixChangesPage(all, offset, 20));
+      }),
+    );
+    renderRoleSettings();
+    const drawer = await openDrawer(user);
+    const banner = await within(drawer).findByRole("alert");
+    expect(banner).toHaveTextContent("平台暫時沒有回應，請稍後再試。");
+    expect(banner).toHaveTextContent("7a7a7a7a");
+
+    reconnect();
+    await settle();
+
+    expect(historyReads).toEqual(["?limit=20&offset=0"]);
+    expect(screen.getByRole("dialog", { name: "操作紀錄" })).toBe(drawer);
+    const still = within(drawer).getByRole("alert");
+    expect(still).toHaveTextContent("平台暫時沒有回應，請稍後再試。");
+    expect(still).toHaveTextContent("7a7a7a7a");
+    expect(within(still).getByRole("button", { name: "重試" })).toBeEnabled();
+    expect(within(drawer).queryByRole("listitem")).toBeNull();
+  });
+
+  it("下一批讀取失敗後恢復連線停在錯誤與重試: the 20 records, the error at the list's end and 重試 stay", async () => {
+    const user = userEvent.setup();
+    const all = matrixChanges(25);
+    server.use(
+      http.get(ROLE_MATRIX_CHANGES_URL, ({ request }) => {
+        const offset = Number(new URL(request.url).searchParams.get("offset"));
+        return offset === 0
+          ? HttpResponse.json(matrixChangesPage(all, 0, 20))
+          : roleMatrixError("INTERNAL_ERROR", { traceId: "8b8b8b8b" });
+      }),
+    );
+    renderRoleSettings();
+    const drawer = await openDrawer(user);
+    await waitFor(() => {
+      expect(within(drawer).getAllByRole("listitem")).toHaveLength(20);
+    });
+    scrollToEnd();
+    expect(await within(drawer).findByRole("alert")).toHaveTextContent("8b8b8b8b");
+
+    reconnect();
+    await settle();
+
+    expect(historyReads).toEqual(BOTH_PAGES);
+    expect(within(drawer).getAllByRole("listitem")).toHaveLength(20);
+    const still = within(drawer).getByRole("alert");
+    expect(still).toHaveTextContent("平台暫時沒有回應，請稍後再試。");
+    expect(still).toHaveTextContent("8b8b8b8b");
+    expect(within(still).getByRole("button", { name: "重試" })).toBeEnabled();
+    const list = within(drawer).getByRole("list");
+    expect(list.compareDocumentPosition(still) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 

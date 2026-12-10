@@ -4,7 +4,7 @@ description: 'main 上前端現在的樣子：每條路由的頁面元件、對�
 category: '架構'
 tags: [架構, 前端, 路由, 骨架]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-09'
+updatedAt: '2026-12-10'
 ---
 
 # 前端路由與骨架
@@ -80,7 +80,7 @@ change 的 `ui-design.md` 仍然寫這次頁面的元件樹、資料來源、畫
 | :--- | :--- | :--- | :--- |
 | `DevHealthPage` | `HealthStatusPanel`（`features/system-health/`） | `useGetHealth`（`getHealth`） | `systemHealth` |
 | `DevGalleryPage` | 無；直接列出 `components/ui/` 的原語 | 無，不送任何請求 | `devGallery` |
-| `DevTabFixturePage`（`/dev/tabs` 與其下各夾具共用） | 無功能元件；向 `features/app-shell` 回報任務名稱、未儲存變更與攔阻、登記自己的確認對話；權限與資料失效時畫 `BlockedScreen`（`components/`），確認對話用 `components/ui/dialog`；夾具任務的名稱、權限與存在與否放在這個資料夾自己的記憶體夾具（`fixture-store.ts`），以 TanStack Query 讀（每次掛載重新檢查、先畫上次的結果，視窗取得焦點不重查、不重試），不經 `api/` | 無，不送任何請求 | `devTabFixtures`（啟動時由 `router.tsx` 的開發分支註冊）、`appShell` |
+| `DevTabFixturePage`（`/dev/tabs` 與其下各夾具共用） | 無功能元件；向 `features/app-shell` 回報任務名稱、未儲存變更與攔阻、登記自己的確認對話；權限與資料失效時畫 `BlockedScreen`（`components/`），確認對話用 `components/ui/dialog`；夾具任務的名稱、權限與存在與否放在這個資料夾自己的記憶體夾具（`fixture-store.ts`），以 TanStack Query 讀（每次掛載重新檢查、先畫上次的結果，視窗取得焦點與恢復連線都不重查、不重試），不經 `api/` | 無，不送任何請求 | `devTabFixtures`（啟動時由 `router.tsx` 的開發分支註冊）、`appShell` |
 | `LoginPage` | `LoginView`（`features/auth/login/`）：`AuthLayout`（頁首；品牌標誌 `BrandMark` 與語言切換 `LanguageToggle` 取自 `components/`）、`AuthCard`、`FormErrorBanner`、`GoogleSignIn`、`LoginForm`（含 `components/` 的 `PasswordInput`）；送出與 Google 開始由 `useLoginController` 處理 | `useGetAuthOptions`（`getAuthOptions`）；請求函式 `createSession`、`getGoogleAuthorization`；登入成功後重查 `getCurrentSession` | `auth` |
 | `RegisterPage` | `RegisterView`（`features/auth/registration/`）：`AuthLayout`、`AuthCard`（不帶副標）、`RegisterCardSkeleton`（`components/ui/skeleton`）、`FormErrorBanner`、`RegisterSentNotice`（`components/ui/alert` 的 success 變體）、`RegisterForm`（含 `PasswordInput`，確認密碼欄以 Lucide `LockKeyhole` 為前置圖示、切換鈕用自己的名稱；`FieldError` 與登入表單共用）、`RegistrationClosedNotice`；四欄的檢查規則在 `register-rules.ts`，與後端的密碼組成、密碼長度上限與 Email 形狀規則同一組條件；送出由 `useRegisterController` 處理 | `useGetAuthOptions`（`getAuthOptions`，與登入頁共用快取，讀 `selfRegistrationEnabled`）；請求函式 `createRegistration`；送出被拒成說明卡時使 `getAuthOptions` 失效 | `auth` |
 | `VerifyEmailPage` | `VerifyEmailView`（`features/auth/email-verification/`）：`AuthLayout`、`AuthCard`（標題固定、副標隨結果換）、`VerifyPendingPanel`（`components/ui/skeleton`）、`StatePanel` 的 success 變體、`OneTimeLinkUnusablePanel`（`StatePanel` 的 error 變體，句子固定、按鈕文字與去處由呼叫端傳入）、`OneTimeLinkRetryPanel`（`FormErrorBanner` 帶「重試」次要動作，前置 Lucide `RefreshCw`，句子由呼叫端傳入，與重設頁共用）；送出與重試由 `useVerifyEmailController` 處理，讀連結值與 512 字元上限在與重設頁共用的 `one-time-link-token.ts` | 請求函式 `createRegistrationVerification`；成功後清掉登入狀態以外的查詢快取、重查 `getCurrentSession` | `auth` |
@@ -208,7 +208,7 @@ frontend/
 | 逾時 | `ApiError`，`kind: "timeout"` |
 | 呼叫端取消 | `ApiError`，`kind: "aborted"` |
 
-失敗一律不自動重試：`apiFetch` 只在 `401 AUTH_REQUIRED` 時延續登入狀態後重送（見 [§登入狀態與守門](#登入狀態與守門)），其他失敗不重試；`createQueryClient()` 把查詢與寫入的 `retry` 都關掉。元件與 hook 只會看到 `ApiError`，不會看到原生的 `TypeError`、`DOMException` 或 `Response`。
+失敗一律不自動重試：`apiFetch` 只在 `401 AUTH_REQUIRED` 時延續登入狀態後重送（見 [§登入狀態與守門](#登入狀態與守門)），其他失敗不重試；`createQueryClient()` 把查詢與寫入的 `retry` 都關掉。查詢也不在視窗重新取得焦點或網路恢復連線時重讀，讀取失敗之後同樣不因這兩件事再讀；頁面重新掛載（進入頁面、切回頁籤）照常重讀。唯一明寫打開這兩個時機的是 `/dev/health` 的健康檢查（`HealthStatusPanel`）。元件與 hook 只會看到 `ApiError`，不會看到原生的 `TypeError`、`DOMException` 或 `Response`。
 
 畫面顯示「平台暫時沒有回應」這類通用錯誤、而那次失敗帶有追蹤碼時，說明下方多一行追蹤碼：`components/trace-id-line.tsx` 的 `TraceIdLine` 畫「追蹤碼：\{traceId\}」與「複製」按鈕，表單錯誤橫幅、區塊載入失敗、區段錯誤訊息與錯誤提示都用它；`traceId` 是 `null` 或空字串時整個不畫。要不要附上只看兩件事：畫面選的是通用說明，以及取到合格的追蹤碼，不看狀態碼；使用者管理頁「設定密碼信寄送失敗」的提示不是通用說明，是唯一照樣附上的例外。追蹤碼的每一個來源（錯誤物件、回應標頭、導覽 state、登入狀態快取）都經 `api-error.ts` 的 `traceIdOf` 或 `isTraceId`，只收完全符合 `^[A-Za-z0-9-]{8,64}$` 的值：`traceIdOf(error)` 只在錯誤是 `ApiError` 且其 `traceId` 合格時回值，連不上、逾時與取消沒有 `traceId`，那一行不出現；跟著說明帶到下一個畫面的值（被帶回登入頁、從 Google 回來），讀的一側只在說明本身是通用說明時才讀，再以 `isTraceId` 驗證，不合格就不顯示那一行。
 
@@ -233,7 +233,7 @@ frontend/
 
 | 元件 | 在哪裡 | 做什麼 |
 | :--- | :--- | :--- |
-| `useSessionState`、`sessionQueryOptions` | `features/auth/session-query.ts` | 以生成的 `getGetCurrentSessionQueryKey()` 為 key 查 `getCurrentSession`，`staleTime` 無限、視窗取得焦點不重查；查詢**不會失敗**：除了取消，每一種拒絕或沒有回應都轉成 `{ kind: "signedOut", notice }`，守門只看資料分支。重查發現換帳號或登出時，清除舊帳號查詢，已登入頁面依本人 ID 重新掛載。回 `200` 但 `data.user.role` 不是生成的 `SessionUserDataRole` 值（`user`、`super_admin`）時也轉成 `{ kind: "signedOut", notice: null }`：不登出、不送 `DELETE /api/v1/current-session`，三個守門與儀表板對同一個登入者給出同一個判定，只導向登入頁一次、不在登入頁與落點之間來回 |
+| `useSessionState`、`sessionQueryOptions` | `features/auth/session-query.ts` | 以生成的 `getGetCurrentSessionQueryKey()` 為 key 查 `getCurrentSession`，`staleTime` 無限、視窗取得焦點與恢復連線都不重查；查詢**不會失敗**：除了取消，每一種拒絕或沒有回應都轉成 `{ kind: "signedOut", notice }`，守門只看資料分支。重查發現換帳號或登出時，清除舊帳號查詢，已登入頁面依本人 ID 重新掛載。回 `200` 但 `data.user.role` 不是生成的 `SessionUserDataRole` 值（`user`、`super_admin`）時也轉成 `{ kind: "signedOut", notice: null }`：不登出、不送 `DELETE /api/v1/current-session`，三個守門與儀表板對同一個登入者給出同一個判定，只導向登入頁一次、不在登入頁與落點之間來回 |
 | `RequireAuthRoute`、`PublicOnlyRoute`、`RootRedirect` | `features/auth/route-guards.tsx` | 查詢回來前只畫頁面底色，避免頁面閃一下再跳走；之後以取代歷史紀錄的方式導向登入頁或落點 |
 | `RequireSystemAdminRoute` | `features/auth/route-guards.tsx` | 包在 `RequireAuthRoute` 與登入後外殼之內，只看登入狀態裡的系統角色：不是系統管理員時以取代歷史紀錄的方式導向落點、不帶擋下說明，底下的頁面不掛載、不送請求；是系統管理員才畫子路由。被降級的人以舊的快取進來時，由頁面的讀取被拒為無權限後使登入狀態失效，重查後由它帶走 |
 | `useForgetSession` | `features/auth/use-sign-out.ts` | 不送請求就忘掉這一台的登入狀態：清掉登入狀態以外的查詢快取、記成未登入且不帶句子，守門以取代的方式導向登入頁。用在後端已在回應裡清掉 cookie 的時候（系統管理員改了自己的 Email 或停用自己） |
@@ -313,7 +313,7 @@ frontend/
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-10 | 使用者管理的帳號列表與異動紀錄、角色設定的變更紀錄不在視窗重新取得焦點或重新連線時重讀，讀取失敗後恢復連線也停在錯誤與「重試」；兩個紀錄面板按 Esc 都關閉面板，提示蓋在面板上時也一樣（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)）；理由是規格 07-02 §權限或資料失效 第 4 條只在切回頁籤時重新檢查，Esc 依維護者裁定與使用者管理一致 | 三處讀取沿用 TanStack Query 的預設，視窗回焦或重新連線就重讀；角色設定的操作紀錄面板被後出現的提示蓋住時按 Esc 沒有作用 | [#1012](https://github.com/label-suite/label-suite/issues/1012) |
+| 2026-12-10 | 查詢的全站預設改成不在視窗重新取得焦點或網路恢復連線時重讀，頁面重新掛載照常重讀，只有 `/dev/health` 的健康檢查明寫打開；因此使用者管理的帳號列表與異動紀錄、角色設定的變更紀錄、頁籤夾具與登入狀態都不在這兩個時機重讀，讀取失敗後恢復連線也停在錯誤與「重試」；兩個紀錄面板按 Esc 都關閉面板，提示蓋在面板上時也一樣（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)、[§單一 HTTP 邊界](#單一-http-邊界)、[§登入狀態與守門](#登入狀態與守門)）；理由是規格 07-02 §權限或資料失效 第 4 條只在切回頁籤時重新檢查，Esc 依維護者裁定與使用者管理一致 | `createQueryClient()` 原本只關掉 `retry`，三處讀取沿用 TanStack Query 的預設，視窗回焦或重新連線就重讀；頁籤夾具與登入狀態只關掉視窗回焦；角色設定的操作紀錄面板被後出現的提示蓋住時按 Esc 沒有作用 | [#1012](https://github.com/label-suite/label-suite/issues/1012) |
 | 2026-12-09 | 使用者管理的異動紀錄面板與角色設定的操作紀錄面板共用載入中 `AuditLogLoading` 與讀取失敗橫幅 `AuditLogReadFailed`，放 `features/admin/audit-log/`（[§頁面與功能元件](#頁面與功能元件)）；理由是兩邊文案與版面相同，只有 `features/admin` 用到，依 [F5](../../development/rules/frontend-agent-rules.mdx#f5-重用與不過度抽象) 留在該 feature | 兩個面板各寫一份橫幅與骨架 | [#998](https://github.com/label-suite/label-suite/issues/998) |
 | 2026-12-09 | 測試共用的 MSW server 加一個預設替身：儀表板入口權限讀取回兩格都開，排在生成的 handler 之前、`resetHandlers` 之後仍在（[§生成的 hooks 與 MSW mock](#生成的-hooks-與-msw-mock)）；理由是生成的 handler 回隨機的 `success`，`envelope.ts` 要求 `true`，沒有替身的測試會隨機失敗 | 預設只掛生成的 handler | 規格 02-01 第 9 條 |
 | 2026-12-09 | 個人設定頁加上檢視被關掉的無權限畫面與編輯被關掉的鎖住樣子，儀表板行動入口依「建立新任務」「檢視任務列表」兩格決定顯示兩張或三張卡（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)）；理由是規格 01-04 §權限設定收窄這一頁時與 02-01 第 9 條 | 個人設定頁把無權限顯示成「平台暫時沒有回應」，儀表板恆顯示三張卡 | 規格 01-04、02-01 |

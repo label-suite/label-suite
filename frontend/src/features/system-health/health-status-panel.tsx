@@ -195,7 +195,8 @@ const INITIAL_STATE: HealthViewState = { kind: "loading" };
  */
 export function HealthStatusPanel() {
   const { t } = useTranslation(NAMESPACE);
-  const query = useGetHealth();
+  // Listed exception: a dev page outside spec 07-02, whose own spec rereads on return to the tab.
+  const query = useGetHealth({ query: { refetchOnWindowFocus: true, refetchOnReconnect: true } });
   const [userRefetching, setUserRefetching] = useState(false);
   const lastState = useRef<HealthViewState>(INITIAL_STATE);
 

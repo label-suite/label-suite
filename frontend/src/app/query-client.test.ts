@@ -1,13 +1,24 @@
-import { QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import {
+  QueryClientProvider,
+  onlineManager,
+  useMutation,
+  useQuery,
+  type QueryClient,
+} from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { createElement, type ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { isAuthError } from "@/api/api-error";
 import type { ErrorResponse, HealthDataResponse } from "@/api/generated/label-suite.schemas";
 import { apiFetch } from "@/api/mutator";
-import { HEALTH_URL, TEST_API_BASE_URL, errorBody } from "@/test/envelope-fixtures";
+import {
+  HEALTH_URL,
+  TEST_API_BASE_URL,
+  errorBody,
+  healthOkHandler,
+} from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
 
 import { createQueryClient } from "./query-client";
@@ -37,8 +48,47 @@ function authEnvelope(status: 401 | 403): ErrorResponse {
   };
 }
 
-function renderHealthQuery() {
-  const client = createQueryClient();
+/** Counts, from now on, every health check request MSW sees start. */
+function countStartedHealthRequests(): { count: () => number } {
+  let started = 0;
+  server.events.on("request:start", ({ request }) => {
+    if (request.method === "GET" && new URL(request.url).pathname === "/api/v1/health") {
+      started += 1;
+    }
+  });
+  return { count: () => started };
+}
+
+/** Lets a macrotask pass, so a read an event started would have begun. */
+async function settle(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  });
+}
+
+/** The window regaining focus as TanStack Query hears it: `visibilitychange` on `window`. */
+function focusWindow(): void {
+  act(() => {
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+
+/** The connection going away and coming back: `offline`, then `online`, on `window`. */
+function reconnect(): void {
+  act(() => {
+    window.dispatchEvent(new Event("offline"));
+    window.dispatchEvent(new Event("online"));
+  });
+}
+
+afterEach(() => {
+  server.events.removeAllListeners();
+  // onlineManager is a module-level singleton: the next test starts online.
+  onlineManager.setOnline(true);
+});
+
+/** Reads the health check through `client`, a fresh one with the app's defaults unless given. */
+function renderHealthQuery(client: QueryClient = createQueryClient()) {
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client }, children);
   return renderHook(
@@ -119,6 +169,91 @@ describe("createQueryClient", () => {
   it("keeps the other TanStack Query defaults", () => {
     const defaults = createQueryClient().getDefaultOptions();
 
-    expect(defaults).toEqual({ queries: { retry: false }, mutations: { retry: false } });
+    expect(defaults).toEqual({
+      queries: { retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false },
+      mutations: { retry: false },
+    });
+  });
+});
+
+describe("createQueryClient: when a query reads again", () => {
+  it("視窗回焦時不重讀: the window regaining focus sends no second request", async () => {
+    server.use(healthOkHandler());
+    const requests = countStartedHealthRequests();
+    const { result } = renderHealthQuery();
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+
+    focusWindow();
+    await settle();
+
+    expect(requests.count()).toBe(1);
+  });
+
+  it("恢復連線時不重讀: going offline and back online sends no second request", async () => {
+    server.use(healthOkHandler());
+    const requests = countStartedHealthRequests();
+    const { result } = renderHealthQuery();
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+
+    reconnect();
+    await settle();
+
+    expect(requests.count()).toBe(1);
+  });
+
+  it("重新掛載時照常重讀: mounting again over the same cache reads again, twice in all", async () => {
+    server.use(healthOkHandler());
+    const requests = countStartedHealthRequests();
+    const client = createQueryClient();
+    const first = renderHealthQuery(client);
+    await waitFor(() => {
+      expect(first.result.current.isSuccess).toBe(true);
+    });
+    first.unmount();
+
+    const second = renderHealthQuery(client);
+
+    await waitFor(() => {
+      expect(requests.count()).toBe(2);
+    });
+    await waitFor(() => {
+      expect(second.result.current.isFetching).toBe(false);
+    });
+    await settle();
+    expect(requests.count()).toBe(2);
+  });
+
+  it("離線時發起的讀取在恢復連線時送出一次: a read started offline goes out once when back online", async () => {
+    server.use(healthOkHandler());
+    const requests = countStartedHealthRequests();
+    const client = createQueryClient();
+    // The app is already up, listening for the connection, when it goes away.
+    client.mount();
+    onTestFinished(() => {
+      client.unmount();
+    });
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+    });
+
+    const { result } = renderHealthQuery(client);
+    await settle();
+
+    expect(requests.count()).toBe(0);
+    expect(result.current.fetchStatus).toBe("paused");
+
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+    await settle();
+    expect(requests.count()).toBe(1);
   });
 });
