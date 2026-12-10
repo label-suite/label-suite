@@ -68,8 +68,8 @@ export interface AreaRead<Data> {
   dataUpdatedAt: number;
   /** When the last failure arrived; 0 before any. */
   errorUpdatedAt: number;
-  /** Asks again. */
-  refetch: () => Promise<unknown>;
+  /** Asks again; resolves with whether that read failed. */
+  refetch: () => Promise<{ isError: boolean }>;
 }
 
 /** What {@link useListArea} decides from. */
@@ -201,13 +201,16 @@ function useRetry(input: ListAreaInputs) {
   const { catalog, list, refetchAccess } = input;
   const over = started !== null && retryOver(started, now);
   if (over) setStarted(null);
-  // One Retry reads again whatever failed: the catalog first (the list waits for it and then
-  // reads by itself), otherwise the list; and New Task's permission with them.
+  // One Retry rereads the catalog, then the list once the catalog has answered (the list
+  // waits for it, D21), and New Task's permission with them. After a failed catalog the
+  // list was never read and starts by itself; after a failed list it is read again here.
   const retry = () => {
     setStarted(now);
-    if (failed(catalog)) void catalog.refetch();
-    else void list.refetch();
+    const listFailed = failed(list);
     void refetchAccess();
+    void catalog.refetch().then((result) => {
+      if (listFailed && !result.isError) void list.refetch();
+    });
   };
   return { retry, retrying: started !== null && !over };
 }

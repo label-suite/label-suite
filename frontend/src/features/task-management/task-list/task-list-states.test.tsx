@@ -290,6 +290,62 @@ describe("第一次載入、空狀態與載入失敗", () => {
     expect(screen.queryByText("任務列表載入失敗")).not.toBeInTheDocument();
   });
 
+  it("one Retry after a failed list rereads the catalog, then the list, keeping the error row loading", async () => {
+    const user = userEvent.setup();
+    const catalogGate = gate();
+    let catalogCalls = 0;
+    let accessCalls = 0;
+    const list = listHandler((_request, n) =>
+      n === 1
+        ? taskErrorResponse("INTERNAL_ERROR", 500)
+        : HttpResponse.json(pageBody({ items: [taskItem({ name: "名單與列表都重讀了" })] })),
+    );
+    server.use(
+      http.get(CATALOG_URL, async () => {
+        catalogCalls += 1;
+        if (catalogCalls > 1) await catalogGate.wait;
+        return HttpResponse.json({
+          success: true,
+          code: "OK",
+          message: "Success",
+          data: { outputTypes: [{ key: "single_label", name: "單一標籤", group: "single" }] },
+          timestamp: "2026-12-10T08:00:00.000Z",
+          traceId: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c60",
+        });
+      }),
+      http.get(/task-list-access$/, () => {
+        accessCalls += 1;
+        return HttpResponse.json({
+          success: true,
+          code: "OK",
+          message: "Success",
+          data: { canCreateTask: true },
+          timestamp: "2026-12-10T08:00:00.000Z",
+          traceId: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c61",
+        });
+      }),
+      list,
+    );
+    renderTaskList();
+    await user.click(await screen.findByRole("button", { name: "重試" }));
+
+    // The catalog is read again first; the list waits for it.
+    await waitFor(() => {
+      expect(catalogCalls).toBe(2);
+    });
+    expect(list.count()).toBe(1);
+    expect(screen.getByText("任務列表載入失敗")).toBeVisible();
+    expect(screen.getByRole("button", { name: "重試" })).toHaveAttribute("aria-busy", "true");
+
+    await act(async () => {
+      catalogGate.open();
+      await Promise.resolve();
+    });
+    expect(await screen.findByRole("link", { name: "名單與列表都重讀了" })).toBeVisible();
+    expect(list.count()).toBe(2);
+    expect(accessCalls).toBe(2);
+  });
+
   it("列表載入失敗時新增任務照實顯示", async () => {
     server.use(
       catalogHandler(),
