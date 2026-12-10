@@ -228,6 +228,16 @@ describe("the loaded matrix", () => {
       expect(within(row).getAllByRole("checkbox").length).toBeGreaterThanOrEqual(2);
       expect(row.textContent).not.toMatch(/待啟用|pending/i);
     }
+    for (const description of [
+      "發布、退回 draft、結案、重試 IAA、停用資料隔離",
+      "刪除 draft 任務",
+      "最終例外池四種處置",
+      "arbiter_ids 為空時由專案負責人裁定爭議",
+    ]) {
+      expect(
+        within(rowOf(table, description)).getAllByRole("img", { name: "固定關閉，不能修改" }),
+      ).toHaveLength(2);
+    }
   });
 
   it("[06-02-S38] marks only the reviewer's 檢視任務詳情 cell （唯讀）, still an on/off checkbox", async () => {
@@ -326,7 +336,7 @@ describe("fixed cells (06-02 §固定格不能改)", () => {
       "固定開啟，不能修改",
     );
     expect(checkbox("系統管理員", "編輯並儲存角色權限矩陣")).toBeDisabled();
-    expect(table.querySelectorAll("[data-fixed-lock]")).toHaveLength(12);
+    expect(table.querySelectorAll("[data-fixed-lock]")).toHaveLength(35);
 
     await act(async () => {
       await i18n.changeLanguage("en");
@@ -625,6 +635,29 @@ describe("the saved matrix is invalid (06-02 §讀回的矩陣不合法時)", ()
     await user.click(screen.getByRole("link", { name: "回儀表板" }));
     expect(second.location()).toBe("/dashboard/dashboard");
   });
+
+  it("[06-02-S80] refuses the whole matrix when a cell outside the ceiling was stored on: banner title and text word for word, 重試, no cell, 編輯 disabled", async () => {
+    // The annotator's 檢視任務詳情 cell was written on in the database; the
+    // backend refuses the whole stored matrix with 409.
+    server.use(
+      http.get(ROLE_MATRIX_URL, () => roleMatrixError("ADMIN_ROLE_MATRIX_STORED_INVALID")),
+    );
+    renderRoleSettings();
+
+    const banner = await screen.findByRole("alert");
+    await waitFor(() => {
+      expect(within(banner).getByText("已儲存的權限設定有問題，整份無法顯示")).toBeInTheDocument();
+    });
+    expect(
+      within(banner).getByText(
+        "存檔裡有認不得的權限鍵，或固定格被改過。已儲存的內容保持原樣，沒有被覆蓋；處理好之前不能編輯。",
+      ),
+    ).toBeInTheDocument();
+    expect(within(banner).getByRole("button", { name: "重試" })).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "編輯" })).toBeDisabled();
+  });
 });
 
 describe("refused for lack of access (clarification Q22, design D16)", () => {
@@ -719,5 +752,26 @@ describe("defaultMatrix (the fixture)", () => {
     const matrix = defaultMatrix();
     expect(matrix.cells).toHaveLength(62);
     expect(matrix.keys).toHaveLength(24);
+  });
+
+  it("has exactly 23 fixed task cells (15 on enabled keys, 8 on pending keys), all off, and leaves the leader's review cell editable", () => {
+    const matrix = defaultMatrix();
+    const enabled = new Map(matrix.keys.map((key) => [key.key, key.enabled]));
+    const taskRoles = new Set(["project_leader", "reviewer", "annotator"]);
+    const fixedTask = matrix.cells.filter((cell) => taskRoles.has(cell.roleKey) && cell.fixed);
+    expect(fixedTask).toHaveLength(23);
+    expect(fixedTask.filter((cell) => enabled.get(cell.permissionKey) === true)).toHaveLength(15);
+    expect(fixedTask.filter((cell) => enabled.get(cell.permissionKey) === false)).toHaveLength(8);
+    expect(fixedTask.every((cell) => !cell.allowed)).toBe(true);
+    expect(
+      matrix.cells.find(
+        (cell) => cell.roleKey === "project_leader" && cell.permissionKey === "annotation.review",
+      ),
+    ).toEqual({
+      roleKey: "project_leader",
+      permissionKey: "annotation.review",
+      allowed: false,
+      fixed: false,
+    });
   });
 });

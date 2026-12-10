@@ -888,7 +888,7 @@ describe("the role settings page (06-02 §進到角色設定)", () => {
           roleMatrixSavedBody(
             true,
             defaultMatrix(4, [
-              { roleKey: "reviewer", permissionKey: "dataset.export", allowed: true },
+              { roleKey: "project_leader", permissionKey: "annotation.review", allowed: true },
             ]),
           ),
         ),
@@ -898,7 +898,9 @@ describe("the role settings page (06-02 §進到角色設定)", () => {
     const current = openAt("/admin/role-settings");
     await screen.findByRole("table", { name: "角色權限矩陣" });
     await user.click(screen.getByRole("button", { name: "編輯" }));
-    await user.click(screen.getByRole("checkbox", { name: "審核員 × 下載/匯出資料結果" }));
+    await user.click(
+      screen.getByRole("checkbox", { name: "專案負責人 × 以 reviewer 模式執行審核" }),
+    );
     await user.click(screen.getByRole("button", { name: "儲存" }));
     expect(await screen.findByText("角色權限設定已儲存")).toBeInTheDocument();
     expect(current.state.location.pathname).toBe("/admin/role-settings");
@@ -920,7 +922,7 @@ describe("the role settings page (06-02 §進到角色設定)", () => {
           roleMatrixSavedBody(
             true,
             defaultMatrix(4, [
-              { roleKey: "reviewer", permissionKey: "dataset.export", allowed: true },
+              { roleKey: "project_leader", permissionKey: "annotation.review", allowed: true },
             ]),
           ),
         ),
@@ -930,7 +932,9 @@ describe("the role settings page (06-02 §進到角色設定)", () => {
     openAt("/admin/role-settings");
     await screen.findByRole("table", { name: "角色權限矩陣" });
     await user.click(screen.getByRole("button", { name: "編輯" }));
-    await user.click(screen.getByRole("checkbox", { name: "審核員 × 下載/匯出資料結果" }));
+    await user.click(
+      screen.getByRole("checkbox", { name: "專案負責人 × 以 reviewer 模式執行審核" }),
+    );
     await user.click(screen.getByRole("button", { name: "儲存" }));
 
     expect(await screen.findByText("角色權限設定已儲存")).toBeInTheDocument();
@@ -953,7 +957,9 @@ describe("the role settings page (06-02 §進到角色設定)", () => {
     openAt("/admin/role-settings");
     await screen.findByRole("table", { name: "角色權限矩陣" });
     await user.click(screen.getByRole("button", { name: "編輯" }));
-    await user.click(screen.getByRole("checkbox", { name: "審核員 × 下載/匯出資料結果" }));
+    await user.click(
+      screen.getByRole("checkbox", { name: "專案負責人 × 以 reviewer 模式執行審核" }),
+    );
     await user.click(screen.getByRole("button", { name: "儲存" }));
 
     expect(
@@ -986,7 +992,9 @@ describe("the role settings page (06-02 §進到角色設定)", () => {
     const current = openAt("/admin/role-settings");
     await screen.findByRole("table", { name: "角色權限矩陣" });
     await user.click(screen.getByRole("button", { name: "編輯" }));
-    await user.click(screen.getByRole("checkbox", { name: "審核員 × 下載/匯出資料結果" }));
+    await user.click(
+      screen.getByRole("checkbox", { name: "專案負責人 × 以 reviewer 模式執行審核" }),
+    );
     await user.click(screen.getByRole("button", { name: "儲存" }));
 
     await expectPath(current, "/dashboard/dashboard");

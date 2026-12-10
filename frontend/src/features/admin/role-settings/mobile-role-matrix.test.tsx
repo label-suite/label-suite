@@ -47,6 +47,25 @@ function toggle(description: string): HTMLElement {
   return screen.getByRole("switch", { name: description });
 }
 
+/** The switch `description` is off, disabled, in a locked row, with a 固定關閉 lock. */
+function expectLocked(description: string): void {
+  const item = toggle(description);
+  expect(item).toBeDisabled();
+  expect(item).not.toBeChecked();
+  const row = item.closest("[data-row]");
+  if (!(row instanceof HTMLElement)) throw new Error(`no row for ${description}`);
+  expect(row).toHaveAttribute("data-locked");
+  expect(within(row).getByRole("img", { name: "固定關閉，不能修改" })).toBeInTheDocument();
+}
+
+/** The switch names of the locked rows on screen, top to bottom. */
+function lockedRows(): (string | null)[] {
+  return Array.from(
+    document.querySelectorAll("[data-row][data-locked]"),
+    (row) => row.querySelector("[role=switch]")?.getAttribute("aria-label") ?? null,
+  );
+}
+
 beforeEach(() => {
   server.use(
     roleMatrixHandler(),
@@ -105,8 +124,8 @@ describe("the phone segments", () => {
     ]);
 
     await user.click(screen.getByRole("button", { name: "編輯" }));
-    await user.click(toggle("下載/匯出資料結果"));
-    expect(toggle("下載/匯出資料結果")).toBeChecked();
+    await user.click(toggle("以 reviewer 模式執行審核"));
+    expect(toggle("以 reviewer 模式執行審核")).not.toBeChecked();
     expect(screen.getByRole("alert")).toHaveTextContent("有未儲存的變更");
   });
 
@@ -146,18 +165,52 @@ describe("the phone segments", () => {
     const view = renderRoleSettings({ layout: "table" });
     await screen.findByRole("table", { name: "角色權限矩陣" });
     await user.click(screen.getByRole("button", { name: "編輯" }));
-    await user.click(screen.getByRole("checkbox", { name: "審核員 × 下載/匯出資料結果" }));
+    await user.click(
+      screen.getByRole("checkbox", { name: "專案負責人 × 以 reviewer 模式執行審核" }),
+    );
 
     act(() => {
       view.setLayout("segments");
     });
     await user.click(screen.getByRole("button", { name: "任務角色" }));
-    await user.click(screen.getByRole("button", { name: "審核員" }));
+    expect(pressed(pickers().roles)).toBe("專案負責人");
 
     expect(screen.queryByRole("table")).toBeNull();
-    expect(toggle("下載/匯出資料結果")).toBeChecked();
-    expect(toggle("下載/匯出資料結果")).toBeEnabled();
+    expect(toggle("以 reviewer 模式執行審核")).toBeChecked();
+    expect(toggle("以 reviewer 模式執行審核")).toBeEnabled();
     expect(screen.getByRole("alert")).toHaveTextContent("有未儲存的變更");
+  });
+
+  it("[06-02-S78] locks the task cells outside the ceiling under each task role: 9 rows for the reviewer, only 以 annotator 模式執行標記 for the leader", async () => {
+    const user = userEvent.setup();
+    renderRoleSettings({ layout: "segments" });
+    await screen.findByRole("group", { name: "角色" });
+    await user.click(screen.getByRole("button", { name: "編輯" }));
+    await user.click(screen.getByRole("button", { name: "任務角色" }));
+
+    await user.click(screen.getByRole("button", { name: "標記員" }));
+    expectLocked("檢視任務詳情");
+
+    await user.click(screen.getByRole("button", { name: "審核員" }));
+    expectLocked("刪除 draft 任務");
+    expectLocked("最終例外池四種處置");
+    expect(lockedRows()).toEqual([
+      "編輯任務設定",
+      "管理任務成員與任務角色，含審核名冊",
+      "發布、退回 draft、結案、重試 IAA、停用資料隔離",
+      "刪除 draft 任務",
+      "以 annotator 模式執行標記",
+      "最終例外池四種處置",
+      "arbiter_ids 為空時由專案負責人裁定爭議",
+      "下載/匯出資料結果",
+      "匯入資料並建立版本",
+    ]);
+    expect(toggle("以 reviewer 模式執行審核")).toBeEnabled();
+    expect(toggle("檢視任務詳情")).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: "專案負責人" }));
+    expect(lockedRows()).toEqual(["以 annotator 模式執行標記"]);
+    expect(screen.queryByText("有未儲存的變更")).toBeNull();
   });
 
   it("outlines an invalid cell only under its own role", async () => {

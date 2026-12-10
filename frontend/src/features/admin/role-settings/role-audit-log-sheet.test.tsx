@@ -159,7 +159,7 @@ describe("the drawer's records", () => {
       expect(within(item).getByText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)).toBeInTheDocument();
       expect(within(item).getByText("權限更新")).toBeInTheDocument();
       expect(
-        within(item).getByText("reviewer · dataset.export  OFF → ON", RAW),
+        within(item).getByText("project_leader · annotation.review  OFF → ON", RAW),
       ).toBeInTheDocument();
     }
     const times = within(drawer)
@@ -308,8 +308,10 @@ describe("loading and failing", () => {
     renderRoleSettings();
     await screen.findByRole("table", { name: "角色權限矩陣" });
     await user.click(screen.getByRole("button", { name: "編輯" }));
-    await user.click(screen.getByRole("checkbox", { name: "審核員 × 下載/匯出資料結果" }));
-    await user.click(screen.getByRole("checkbox", { name: "標記員 × 檢視資料集統計" }));
+    await user.click(
+      screen.getByRole("checkbox", { name: "專案負責人 × 以 reviewer 模式執行審核" }),
+    );
+    await user.click(screen.getByRole("checkbox", { name: "標記員 × 以 annotator 模式執行標記" }));
     const trigger = screen.getByRole("button", { name: "操作紀錄" });
 
     await user.click(trigger);
@@ -327,8 +329,12 @@ describe("loading and failing", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "操作紀錄" })).toHaveFocus();
     });
-    expect(screen.getByRole("checkbox", { name: "審核員 × 下載/匯出資料結果" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "標記員 × 檢視資料集統計" })).toBeChecked();
+    expect(
+      screen.getByRole("checkbox", { name: "專案負責人 × 以 reviewer 模式執行審核" }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole("checkbox", { name: "標記員 × 以 annotator 模式執行標記" }),
+    ).not.toBeChecked();
     expect(screen.getByText("有未儲存的變更")).toBeInTheDocument();
   });
 
@@ -461,7 +467,7 @@ describe("no read when the window regains focus or the connection comes back (sp
 
 /** The notice of a failed save (06-02 §儲存成功與失敗的回饋 第 6 條). */
 const SAVE_FAILED = "無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。";
-const EXPORT_CELL = "審核員 × 下載/匯出資料結果";
+const LEADER_REVIEW_CELL = "專案負責人 × 以 reviewer 模式執行審核";
 
 /** Props of {@link DrawerUnderToast}. */
 interface DrawerUnderToastProps {
@@ -495,11 +501,11 @@ function DrawerUnderToast({ client, drawer = true, toast, onClose }: DrawerUnder
   );
 }
 
-/** Enters edit mode on the page, turns the reviewer's 匯出資料 on and presses 儲存. */
+/** Enters edit mode on the page, turns the leader's 以 reviewer 模式執行審核 on and presses 儲存. */
 async function editAndSave(user: UserEvent): Promise<void> {
   await screen.findByRole("table", { name: "角色權限矩陣" });
   await user.click(screen.getByRole("button", { name: "編輯" }));
-  await user.click(screen.getByRole("checkbox", { name: EXPORT_CELL }));
+  await user.click(screen.getByRole("checkbox", { name: LEADER_REVIEW_CELL }));
   await user.click(screen.getByRole("button", { name: "儲存" }));
 }
 
@@ -512,7 +518,7 @@ async function expectClosedWithToastAndDraft(): Promise<void> {
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "操作紀錄" })).toHaveFocus();
   });
-  expect(screen.getByRole("checkbox", { name: EXPORT_CELL })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: LEADER_REVIEW_CELL })).toBeChecked();
   expect(screen.getByText("有未儲存的變更")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "儲存" })).toBeInTheDocument();
 }
@@ -657,7 +663,7 @@ describe("the drawer and the rest of the page", () => {
       }),
       http.put(ROLE_MATRIX_URL, () => {
         stored = defaultMatrix(4, [
-          { roleKey: "reviewer", permissionKey: "dataset.export", allowed: true },
+          { roleKey: "project_leader", permissionKey: "annotation.review", allowed: true },
         ]);
         records = [
           matrixChange({ id: "3", actor: { name: "Admin Chen", deletedCode: null } }),
@@ -673,7 +679,9 @@ describe("the drawer and the rest of the page", () => {
     });
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "編輯" }));
-    await user.click(screen.getByRole("checkbox", { name: "審核員 × 下載/匯出資料結果" }));
+    await user.click(
+      screen.getByRole("checkbox", { name: "專案負責人 × 以 reviewer 模式執行審核" }),
+    );
     await user.click(screen.getByRole("button", { name: "儲存" }));
     await screen.findByRole("button", { name: "編輯" });
     historyReads = [];
