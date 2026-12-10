@@ -1,6 +1,6 @@
 # Proposal
 
-本份是 change `role-ceiling-fixed-cells`（issue #1022）的提案。範圍、設計與契約分別以 `system-analysis.md`、`system-design.md`、`ui-design.md`、`api-contract.md` 為準，這裡只收斂成「為什麼做、改了什麼、動到哪些 capability」。clarification 還沒寫；system-analysis 的三個待決問題，這裡照主 session 的暫定答案寫（見 [§待決問題](#待決問題)），clarification 定案後若有不同再回修。正文裡的「sa 待決 N」指 system-analysis §待決問題，「sd TN」指 system-design §技術待決與取捨；06-02 的決議寫成「06-02 Q40」。
+本份是 change `role-ceiling-fixed-cells`（issue #1022）的提案。範圍、設計與契約分別以 `system-analysis.md`、`system-design.md`、`ui-design.md`、`api-contract.md` 為準，這裡只收斂成「為什麼做、改了什麼、動到哪些 capability」。本份已依 `clarification.md` 定案回修：system-analysis 的三個待決問題由 clarification Q1–Q3 裁定，兩個明確問題 P1、P2 已修，逐項落點見 [§決議與落點](#決議與落點)。正文裡的 Q、P 指 clarification，「sd TN」指 system-design §技術待決與取捨；06-02 的決議寫成「06-02 Q40」。
 
 ## Why
 
@@ -17,7 +17,7 @@ PRD §權限矩陣 說兩張表「是預設值，也是上限」，系統管理�
 - 23 格（已啟用的鍵 15 格、待啟用的鍵 8 格，逐格見 api-contract §23 格）的值永遠是關；讀矩陣時這 23 格回 `fixed: true`、`allowed: false`
 - 角色設定頁在閱覽與編輯兩種模式、768 以上的表格與 767 以下的分段呈現，都把它們畫成鎖住的開關加鎖頭，提示與報讀文字 `固定關閉，不能修改`／`Always off, can't be changed`（06-02 §固定格不能改 第 2 條、§不同螢幕寬度的呈現 第 2 條；S78、S66）。沒有新控制項、沒有新文案、沒有新元件（ui-design §元件樹）
 - 專案負責人 ×「以審核員身分審核」屬上限內，不是固定格：沒有鎖頭、打得開、存得下（06-02 §固定格不能改 第 7 條、Q41；S82、S83）
-- 待啟用的鍵上限外的 8 格同樣固定，「待啟用的鍵可以編輯」不含固定格（06-02 Q25、Q40；S40）
+- 待啟用的鍵上限外的 8 格同樣固定，「待啟用的鍵可以編輯」不含固定格（06-02 Q25、Q40；S40，clarification Q2）
 - 固定格的定義只有一個來源：任務層的固定格由 PRD 上限推出，前端不另寫清單，依回應的 `fixed` 決定（system-design §`_task` 推出 `fixed` 的規則、§一致性檢查；ui-design §元件樹）
 
 **儲存與讀回的拒絕涵蓋 23 格**（06-02 §矩陣儲存的五個拒絕條件 第 1 條、§讀回的矩陣不合法時、§儲存成功與失敗的回饋 第 8、11 條）
@@ -26,7 +26,7 @@ PRD §權限矩陣 說兩張表「是預設值，也是上限」，系統管理�
 - 已儲存的矩陣裡 23 格任一格是開：整份拒絕載入，`409 ADMIN_ROLE_MATRIX_STORED_INVALID`，顯示既有的錯誤橫幅與 `重試`，不改動、不還原存檔（S80）；按儲存時才發現的同樣處理
 - 錯誤碼、訊息鍵、端點、請求與回應形狀都不變（api-contract）
 
-**升版時的一次性資料修正**（issue §需求目標第 3 條、§從 #1019 移交 第 2 項；sa 待決 1）
+**升版時的一次性資料修正**（issue §需求目標第 3 條、§從 #1019 移交 第 2 項；clarification Q1）
 
 - 升版時把已存成開的 23 格改成關；有改到至少一格才讓矩陣版本加一，一格都沒改到不動版本（sd T2；06-02 §資料欄位「矩陣版本」的「真的沒變更就不遞增」）
 - 不寫稽核事件，操作紀錄抽屜不多一筆；降版時不還原（system-design §資料修正）
@@ -67,7 +67,7 @@ PRD §權限矩陣 說兩張表「是預設值，也是上限」，系統管理�
   - 修改「固定格有鎖頭且改不動」：範圍由 12 格擴到加上任務角色欄的 23 格，兩種模式、三種寬度；新增 S78「上限外的任務層格固定關閉」、S82「專案負責人的以審核員身分審核打得開」、S83「專案負責人的以審核員身分審核存得下」
   - 修改「儲存內容違反五個拒絕條件時整份拒絕」與「內容不合法時點名第一格並保留修改」：新增 S79「上限外的格送成開被拒絕」
   - 修改「讀回不合法的矩陣整份拒絕」：新增 S80「存檔裡上限外的格被打開也整份拒絕載入」
-  - 修改「讀取矩陣回傳整份已儲存的矩陣」：S40「待啟用的鍵仍有適用列」改寫，上限外的 8 格固定、上限內的格可改（sa 待決 2）
+  - 修改「讀取矩陣回傳整份已儲存的矩陣」：S40「待啟用的鍵仍有適用列」改寫，上限外的 8 格固定、上限內的格可改（clarification Q2）
   - 改寫以「審核員 × 匯出資料」當可改格的 Scenario（分布在「讀取矩陣回傳整份已儲存的矩陣」「初始矩陣是回歸測試的基準」「有未儲存的變更時頁首提示」「有變更的儲存成功後回到閱覽模式」「儲存內容違反五個拒絕條件時整份拒絕」「真的有變更的儲存寫一筆權限更新稽核事件」「操作紀錄抽屜」「三種寬度都能完整檢視與編輯」等 Requirement），改用上限內的格
 
 不修改的既有 capability：
@@ -79,7 +79,7 @@ PRD §權限矩陣 說兩張表「是預設值，也是上限」，系統管理�
 ## Impact
 
 - **後端程式**（system-design §元件清單）：
-  - `backend/app/core/permissions.py`：任務層的 `fixed` 由 `ceiling` 推出，`_task` 不再收 `fixed`；平台層照舊逐鍵寫
+  - `backend/app/core/permissions.py`：`_task` 建 `PermissionSpec` 時，任務層的 `fixed` 改由 `ceiling` 推出（目前傳的是空的 `_NONE_FIXED`）；`_task` 本來就沒有 `fixed` 參數，簽章不變；平台層的 `_system` 照舊逐鍵寫
   - `backend/app/modules/admin/`：程式不改（五個拒絕條件、讀回可信判斷、回應的 `fixed` 都讀登錄表），`models.py` 只改 docstring
 - **資料庫**：新增一個資料修正 Alembic revision，接在實作當時的 head（目前 `c5917723a094`）；沒有 schema 變更，`downgrade` 可執行但不還原資料（system-design §資料修正、§資料模型異動）。已部署的環境若有存成開的 23 格，升版後那些格變關、版本加一，升版前開著編輯模式的人下一次儲存會拿到版本衝突
 - **API**：無變更（api-contract）
@@ -104,21 +104,21 @@ PRD §權限矩陣 說兩張表「是預設值，也是上限」，系統管理�
 - 已歸檔 change：task-layer-authz（design R4–R6、system-design T11、acceptance 覆蓋表）、role-settings（clarification Q20、S75 證據）
 - 既有 capability：`role-permission-matrix`、`role-settings`、`permission-authorization`、`database-migration`
 - 規則：security-agent-rules S3；backend-agent-rules B6、B7；testing-agent-rules T1、T4；ADR-004 D6
-- system-analysis 待決問題 1、2、3；system-design T1–T6；ui-design §待決問題 1–3
+- system-analysis 待決問題 1、2、3（clarification Q1–Q3）；system-design T1–T6；ui-design §待決問題 1–3
+
+## 決議與落點
+
+| 編號 | 決議                                                                                                                                                                               | 落點                                                                                                                                           |
+| :--- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1   | 升版時以一次性 Alembic 資料修正把已存成開的 23 格改成關；有改到才讓版本加一，不寫稽核，降版不還原；06-02 讀回不合法的執行期規則（§讀回的矩陣不合法時、Q5）不變，不改 `docs/specs/` | What Changes「升版時的一次性資料修正」；spec `role-permission-matrix` 新增「升版時把已存成開的上限外任務層格改成關」；design 決策 3；tasks 1.1 |
+| Q2   | 改寫過的 S40 算本單的驗收列，本次重驗                                                                                                                                              | spec `role-settings`「待啟用的鍵仍有適用列」；tasks 2.3、3.3、4.3                                                                              |
+| Q3   | 維持 06-02 Q41，專案負責人 ×「以審核員身分審核」初始為關；PRD 字面不屬本次                                                                                                         | 無須回修                                                                                                                                       |
+| P1   | ui-design 的儲存失敗碼由 `422` 改成 `400 ADMIN_ROLE_MATRIX_INVALID`                                                                                                                | ui-design §資料來源（已由 `ui-ux` 修）                                                                                                         |
+| P2   | 固定格分兩類：平台層 12 格由資料庫層拒絕，任務層 23 格由儲存規則拒絕（sd T1 不加 CHECK）                                                                                           | spec `role-permission-matrix`「固定格不能被改成別的值」；design 決策 2                                                                         |
 
 ## 待決問題
 
-### system-analysis 的三題（主 session 暫定答案，clarification 定案）
+無。clarification 的 Q、P 都已定案，上表是落點。另有兩件不需維護者決定的事：
 
-| #         | 問題                                     | 暫定答案                                                                                                                                                                                             | 本提案的落點                                                                      |
-| :-------- | :--------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------- |
-| sa 待決 1 | 升版時要不要把已存成開的 23 格改回關     | 要：一次性 Alembic 資料修正，有改到格才讓版本前進，不寫稽核，降版不還原。這是實作 issue 需求目標的升版資料修正，不改 06-02 讀回不合法的執行期規則（§讀回的矩陣不合法時、Q5），所以不改 `docs/specs/` | What Changes「升版時的一次性資料修正」；`role-permission-matrix` 新增 Requirement |
-| sa 待決 2 | 改寫過的 S40 算不算本單的驗收列          | 算，本次重驗                                                                                                                                                                                         | `role-settings` 修改 S40                                                          |
-| sa 待決 3 | PRD「預設值」字面與 06-02 Q41 初始值為關 | 維持 Q41，本次範圍不變；PRD 字面是否同步由維護者另行處理，不屬本次                                                                                                                                   | 無                                                                                |
-
-### 本提案新發現的問題
-
-1. **ui-design 與 api-contract 的狀態碼不一致（明確問題，退回 `ui-ux`）。** ui-design §資料來源「儲存」列寫「`422` 的『這一格的設定不合法』標示」，但 api-contract §updateRoleMatrix、`error-codes.mdx` 與現行程式（`backend/app/modules/admin/service/errors.py`、`frontend/src/features/admin/role-settings/use-matrix-save.ts`）都是 `400 ADMIN_ROLE_MATRIX_INVALID`；`422 VALIDATION_FAILED` 是 body 形狀驗不過。ui-design 應改成 `400`，不影響範圍。
-2. **`role-permission-matrix` 的固定格要求資料庫層拒絕，與 sd T1「不加 CHECK」需在 clarification 記下結論。** 既有 Requirement「固定格不能被改成別的值」要求固定格被改時「SQLite 與 PostgreSQL MUST 都在資料庫層拒絕，繞過應用直接寫入也一樣」（來源 role-permission-matrix clarification P3）。照 sd T1，23 格不加 CHECK，所以 delta 必須把固定格分成「平台層 12 格：資料庫層拒絕」與「任務層 23 格：儲存規則拒絕、授權取交集，直接改資料庫寫得進、讀回整份拒絕（S80）」兩類。06-02 規格本身沒有要求資料庫層拒絕，S80 也預設這種存檔做得出來，所以這不改需求；但它改了既有 capability 的保證範圍，請 clarification 確認 T1 並寫入理由。
-3. **issue §從 #1019 移交 第 3 項的勾選方式。** 該項以「若以資料庫 CHECK 鎖住」為前提；照 sd T1 不加 CHECK，這一項不需實作。另外該項列的檔名是 `test_task_cells_report.py`，system-design §對既有測試的影響列的是 `test_authz_task_matrix.py`，兩者都不改。合併前由主 session 在 issue 上註明「不適用」與理由後勾選，或在 clarification 決定其他處理。
-4. **ui-design §待決問題 1（任務層固定格的底色）。** 沿用現況 `bg-surface-subtle`，ui-design 標為不阻擋，已列入已核可例外 E1 的範圍；clarification 確認即可。ui-design §待決問題 3（api-contract 尚未存在）已因 api-contract 寫成而消解，operationId 一致。
+- **issue §從 #1019 移交 第 3 項**：以「若以資料庫 CHECK 鎖住」為前提，照 sd T1 不加 CHECK，不需實作。issue 列的檔名是 `test_task_cells_report.py`，system-design 列的是 `test_authz_task_matrix.py`，兩者都不改。合併前由主 session 在 issue 註明「不適用」與理由後勾選（tasks §Workflow follow-up）。
+- **任務層固定格的底色**：沿用現況 `bg-surface-subtle`（ui-design §待決問題 1，不阻擋），屬已核可例外 E1 的範圍。
