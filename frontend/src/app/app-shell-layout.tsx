@@ -23,7 +23,7 @@ import { avatarOwnerKey, useSavedAvatar } from "@/features/account-profile";
 import { DASHBOARD_HREF, PROFILE_HREF } from "@/lib/route-paths";
 
 import { useSessionCheckOnArrival } from "./session-check";
-import { useWorkspaceTabs } from "./workspace-tabs/use-workspace-tabs";
+import { noteSidebarLink, useWorkspaceTabs } from "./workspace-tabs/use-workspace-tabs";
 
 /** A plain left click: modified and middle clicks are the browser's (new tab, new window). */
 function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
@@ -33,7 +33,9 @@ function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
 /**
  * Turns a plain click on a blocked item into a trip to its landing page with
  * the explanation in router state (design D5); replaces the entry when the
- * page is already the landing page, so history does not pile up.
+ * page is already the landing page, so history does not pile up. Every plain
+ * click also tells the tab layer a sidebar link is being followed, so it
+ * opens or switches by the identity rule even on the active tab's path.
  */
 function useBlockedClick(model: SidebarNavModel): ShellNavClickHandler {
   const navigate = useNavigate();
@@ -42,10 +44,15 @@ function useBlockedClick(model: SidebarNavModel): ShellNavClickHandler {
   return useCallback(
     (item, event) => {
       const block = model.items.find((entry) => entry.key === item.key)?.blocked ?? null;
-      if (block === null || !isPlainClick(event)) {
+      if (!isPlainClick(event)) {
+        return;
+      }
+      if (block === null) {
+        noteSidebarLink(item.href);
         return;
       }
       event.preventDefault();
+      noteSidebarLink(block.landing);
       navigate(block.landing, {
         state: blockedNoticeState(block.kind),
         replace: pathname === block.landing,

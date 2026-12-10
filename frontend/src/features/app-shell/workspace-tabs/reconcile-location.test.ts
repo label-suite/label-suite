@@ -117,6 +117,14 @@ describe("reconcileLocation, row 3: the active tab's path with another query", (
     expect(result.state.tabs).toHaveLength(2);
   });
 
+  it("opens a new tab when a sidebar link reaches the active tab's path with another query (07-02 §開啟頁籤與去重 第 1 條)", () => {
+    const result = reconcileLocation(input(threeTabs(), "/p/B", { sidebarLink: true }), context());
+
+    expect(result.action).toBe("open");
+    expect(result.state.tabs).toHaveLength(4);
+    expect(result.state.tabs[1]?.url).toBe("/p/B?view=overview");
+  });
+
   it("does nothing when the URL is the active tab's URL", () => {
     const state = threeTabs();
 

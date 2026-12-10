@@ -25,6 +25,18 @@ import { modelContext, usePendingFocus, useTabEffects, type TabEffects } from ".
 import { useTabActions, type TabActions } from "./use-tab-actions";
 import { useTabView } from "./tab-view";
 
+/** The URL a plain sidebar click is about to reach, until that location is judged. */
+let sidebarTarget: string | null = null;
+
+/**
+ * Records that a plain click on a sidebar link is about to reach `href`, so
+ * the tab layer opens or switches by the identity rule even when `href` is
+ * the active tab's path with another query (07-02 §開啟頁籤與去重 第 1 條).
+ */
+export function noteSidebarLink(href: string): void {
+  sidebarTarget = href;
+}
+
 /** What {@link useWorkspaceTabs} returns. */
 export interface WorkspaceTabsWiring {
   /** What the shell draws. */
@@ -66,11 +78,13 @@ function useReconcile(ownerId: string | null, effects: TabEffects): boolean {
           firstInMount: !judgedOnce.current,
           expectedUrl: effects.expectedUrl.current,
           singleTab,
+          sidebarLink: sidebarTarget === url,
         },
         modelContext(),
       );
       judgedOnce.current = true;
       effects.expectedUrl.current = null;
+      sidebarTarget = null;
       effects.commit(result.state);
       if (result.notice !== null) effects.notify(result.notice);
       effects.go(result.navigateTo);

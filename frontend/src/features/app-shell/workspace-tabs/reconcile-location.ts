@@ -36,6 +36,13 @@ export interface ReconcileInput {
   expectedUrl: string | null;
   /** Storage is unavailable: one tab only (design D1). */
   singleTab?: boolean;
+  /**
+   * The location was reached by a plain click on a sidebar link, which opens
+   * or switches by the identity rule even on the active tab's path
+   * (07-02 §開啟頁籤與去重 第 1 條); left out, a change of query on that
+   * path is the page's own (第 4 條).
+   */
+  sidebarLink?: boolean;
 }
 
 /** What to do. */
@@ -103,7 +110,8 @@ function withinActivePath(
  * Decides one location change (design D3, rows in order):
  * 1. the first judgement of this mount, or no active tab: the open rule;
  * 2. the tab layer's own navigation: mark that tab active;
- * 3. the active tab's path with another query: update it, or switch on a clash;
+ * 3. the active tab's path with another query, unless a sidebar link was
+ *    followed: update it, or switch on a clash;
  * 4. a POP to another path: go back to the active tab;
  * 5. anything else: the open rule.
  */
@@ -128,7 +136,7 @@ export function reconcileLocation(input: ReconcileInput, context: ModelContext):
   if (arrival.url === active.url) {
     return { action: "none", state, navigateTo: null, notice: null };
   }
-  if (pathOf(arrival.url) === pathOf(active.url)) {
+  if (pathOf(arrival.url) === pathOf(active.url) && input.sidebarLink !== true) {
     return withinActivePath(input, active.id, context);
   }
   // In the single-tab mode there is no other tab to protect: a POP opens like any page change.
