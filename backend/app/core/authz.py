@@ -155,9 +155,10 @@ class TaskMembershipReader(Protocol):
     ) -> frozenset[TaskRole]:
         """Return the user's active roles in the task.
 
-        Invited and disabled memberships are not active, so they are not returned; a
-        task the user has no role in, or that does not exist, gives an empty set.
-        Implementations only read.
+        Invited, disabled and removed memberships are not active, so they are not
+        returned, and no member of an archived task holds an active role; a task the
+        user has no role in, or that does not exist, gives an empty set. Implementations
+        only read.
         """
         ...
 
