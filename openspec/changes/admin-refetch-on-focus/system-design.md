@@ -1,6 +1,6 @@
 # System Design
 
-> change：`admin-refetch-on-focus`（issue #1012，分支 `fix/admin-refetch-on-focus`）。本單是前端修正，**沒有後端異動**：Router、Service、Repository、Model、Pydantic schema、資料模型、錯誤碼與端點授權都不變（見 `api-contract.md`）。以下以前端模組表示設計，不含程式碼。兩件事：一、使用者管理的帳號列表與兩個稽核抽屜，不因瀏覽器視窗重新取得焦點或網路恢復連線而重讀；二、角色設定的操作紀錄抽屜被錯誤提示蓋住時，Esc 直接關抽屜，錯誤提示留在頁面上。程式與函式庫行為的盤點日期是 2026-12-10。
+> change：`admin-refetch-on-focus`（issue #1012，分支 `fix/admin-refetch-on-focus`）。本單是前端修正，**沒有後端異動**：Router、Service、Repository、Model、Pydantic schema、資料模型、錯誤碼與端點授權都不變（見 `api-contract.md`）。以下以前端模組表示設計，不含程式碼。兩件事：一、使用者管理的帳號列表與兩個稽核抽屜，不因瀏覽器視窗重新取得焦點或網路恢復連線而重讀；二、角色設定的操作紀錄抽屜被錯誤提示蓋住時，Esc 直接關抽屜，錯誤提示留在頁面上；兩個稽核抽屜的 Esc 都只經 `onKeyDown` 關一次。程式與函式庫行為的盤點日期是 2026-12-10。
 
 ## 設計依據
 
@@ -41,13 +41,15 @@ classDiagram
     +useListUsers 帶查詢參數、enabled、placeholderData
   }
   class AuditLogSheet {
-    <<admin/audit-log/audit-log-sheet.tsx 不改>>
+    <<admin/audit-log/audit-log-sheet.tsx 修改>>
     +onKeyDown 按 Escape 時 onClose
+    +onEscapeKeyDown preventDefault 新增
     +AuditLogContent 以 useListAccountChanges 讀 100 筆
   }
   class RoleAuditLogSheet {
     <<admin/role-settings/role-audit-log-sheet.tsx 修改>>
     +onKeyDown 按 Escape 時 onClose 新增
+    +onEscapeKeyDown preventDefault 新增
     +RoleAuditLogContent 以 useInfiniteQuery 讀 listRoleMatrixChanges 每批 20 筆
   }
   class RoleSettingsView {
@@ -92,14 +94,15 @@ classDiagram
 
 - `createQueryClient()`（方案 A 修改）：查詢的預設加上 `refetchOnWindowFocus: false`、`refetchOnReconnect: false`；`retry` 照舊關掉；`refetchOnMount`、`staleTime`、`gcTime` 不設，維持函式庫預設。檔頭註解「其他維持函式庫預設」改寫成新的整組規則。
 - `useUserList`、`AuditLogContent`、`RoleAuditLogContent`：不改，吃預設，不另寫 `false`（D1；見「既有已個別關掉的讀取」）。
-- `RoleAuditLogSheet`（修改）：`SheetContent` 加 `onKeyDown`，按 Esc 時呼叫 `onClose`，寫法與 `AuditLogSheet`（`audit-log-sheet.tsx:81`）相同，註解沿用同一句理由。
+- `RoleAuditLogSheet`（修改）：`SheetContent` 加 `onKeyDown`（`event.key === "Escape"` 時呼叫 `onClose`）與 `onEscapeKeyDown`（呼叫 `event.preventDefault()`，取消 Radix 自己的 Esc 關閉），Esc 只經 `onKeyDown` 關一次（見「Esc」節）。
+- `AuditLogSheet`（修改）：原本已有 `onKeyDown`，自己是最上層時 Radix 與 `onKeyDown` 各關一次；加上同一個 `onEscapeKeyDown`，改成與角色設定同一條關閉路徑。讀取不改，使用者看到的行為不變。
 - `HealthStatusPanel`（修改，D2）：`useGetHealth()` 改傳 `query` 選項 `refetchOnWindowFocus: true`、`refetchOnReconnect: true`，註解寫明理由：`/dev/health` 是開發頁，不在規格 07-02 的範圍內，主規格 `dev-health-page`「等待回應時顯示載入中」以切回分頁為背景更新的例子。這是唯一明寫打開的讀取。
-- 沿用、不改：`AppProviders`、`AuditLogSheet`、`RoleSettingsView`、`components/ui/sheet.tsx`、`components/ui/toast.tsx`，以及已經明寫關掉的讀取。
+- 沿用、不改：`AppProviders`、`RoleSettingsView`、`components/ui/sheet.tsx`、`components/ui/toast.tsx`，以及已經明寫關掉的讀取。
 
 搜尋紀錄（[R1](../../../docs/development/rules/agent-rules.mdx#r1-先搜尋再新增)）：
 
 - 在 `frontend/src` 與 `e2e` 搜 `refetchOnWindowFocus`、`refetchOnReconnect`、`focusManager`、`onlineManager`、`visibilitychange`：明寫關掉的有 `use-role-matrix.ts`、`use-profile-data.ts`、`use-dashboard-entry-access.ts`（兩個都關），以及 `session-query.ts`、`fixture-store.ts`（只關回焦）。沒有任何共用的「不重讀」設定或 helper；能一次涵蓋全部讀取的地方只有既有的 `createQueryClient()`，所以方案 A 不新增元件。
-- 在 `frontend/src/features/admin` 搜 `Escape`：`audit-log-sheet.tsx` 與 `user-management/dialog-lock.ts` 的 `closeEvents` 已用 `onKeyDown` 處理「錯誤提示蓋著也照樣關」。角色設定沿用同一寫法，不新增 helper：只有一行，抽出來多一層間接，收益不夠（[R4](../../../docs/development/rules/agent-rules.mdx#r4-不過度抽象)、[F5](../../../docs/development/rules/frontend-agent-rules.mdx#f5-重用與不過度抽象)）。
+- 在 `frontend/src/features/admin` 搜 `Escape`：`audit-log-sheet.tsx` 與 `user-management/dialog-lock.ts` 的 `closeEvents` 已用 `onKeyDown` 處理「錯誤提示蓋著也照樣關」。兩個抽屜改用同一寫法（`onKeyDown` 加上取消 Radix 關閉的 `onEscapeKeyDown`），不新增 helper：每個抽屜只有兩個事件處理，抽出來多一層間接，收益不夠（[R4](../../../docs/development/rules/agent-rules.mdx#r4-不過度抽象)、[F5](../../../docs/development/rules/frontend-agent-rules.mdx#f5-重用與不過度抽象)）。
 - 產品程式只有一個 `QueryClient`（`app/providers.tsx`），登入前與登入後的頁面共用。測試約 30 個檔以 `createQueryClient()` 建 client，與正式執行同一組預設；`pages/dev-tab-fixtures/fixture-store.test.tsx` 與 `lib/use-access-loss.test.ts` 直接 `new QueryClient()`，不吃這組預設。
 
 ### 讀取盤點
@@ -109,7 +112,7 @@ classDiagram
 | #   | 讀取（operationId）                                                     | 位置                                                                                                                                          | 現在的設定                                                | 回焦、恢復連線時現在會不會重讀                                     | 方案 A（改預設）                                                                                      | 方案 B（只改三處） |
 | :-- | :---------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------- | :----------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- | :----------------- |
 | 1   | 帳號列表（`listUsers`）                                                 | `features/admin/user-management/use-user-list.ts:74`                                                                                          | `enabled`、`placeholderData`；其餘是預設（`staleTime` 0） | 兩種都重讀；被降級的系統管理員因此被帶離頁面，就是本單的缺陷       | 都不重讀；檔案不改                                                                                    | 都不重讀；檔案要改 |
-| 2   | 異動紀錄（`listAccountChanges`）                                        | `features/admin/audit-log/audit-log-sheet.tsx:112`                                                                                            | 全是預設                                                  | 兩種都重讀                                                         | 同上                                                                                                  | 同上               |
+| 2   | 異動紀錄（`listAccountChanges`）                                        | `features/admin/audit-log/audit-log-sheet.tsx:112`                                                                                            | 全是預設                                                  | 兩種都重讀                                                         | 都不重讀；讀取不改，檔案只為 Esc 而改                                                                 | 同上               |
 | 3   | 操作紀錄（`listRoleMatrixChanges`，infinite query）                     | `features/admin/role-settings/role-audit-log-sheet.tsx:105`                                                                                   | 全是預設                                                  | 兩種都重讀，而且把已載入的每一批依序重讀一次                       | 同上；檔案只為 Esc 而改                                                                               | 同上               |
 | 4   | 健康檢查（`getHealth`）                                                 | `features/system-health/health-status-panel.tsx:198`（`/dev/health`，只在開發模式）                                                           | 全是預設                                                  | 兩種都重讀                                                         | 明寫打開，兩種照舊重讀（D2）                                                                          | 不變               |
 | 5   | 登入頁設定（`getAuthOptions`）                                          | `features/auth/login/login-view.tsx:51`、`features/auth/registration/register-view.tsx:26`、`features/account-profile/use-profile-data.ts:85` | `staleTime` 無限                                          | 平常不重讀；只有讀取失敗（沒有資料）或被標為失效之後，兩種都會再讀 | 失敗後不再自動補讀（見「登入與註冊頁」；D3 接受）                                                     | 不變               |
@@ -172,15 +175,15 @@ classDiagram
 
 依 issue 目前的工作項順序；做法照 D1 採用的方案 A。
 
-| 工作項                                                               | 做法                                                                                                             | 證明                                                                                     |
-| :------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------- |
-| 全站讀取預設改成回焦、恢復連線都不重讀，`/dev/health` 明寫保留原行為 | `createQueryClient()` 加兩個 `false`；`HealthStatusPanel` 明寫兩個 `true`（D2）；連帶改變見盤點表第 5–8 列（D3） | `query-client.test.ts` 的預設值與三支行為測試；`health-status-panel.test.tsx` 的守門測試 |
-| 使用者列表關掉回焦與恢復連線時的重讀                                 | 由新預設做到，`use-user-list.ts` 不改                                                                            | `user-list.test.tsx` 先失敗的測試                                                        |
-| 操作紀錄抽屜關掉回焦與恢復連線時的重讀                               | 同上，`role-audit-log-sheet.tsx` 的讀取不改                                                                      | `role-audit-log-sheet.test.tsx` 先失敗的測試                                             |
-| 異動紀錄抽屜確認讀取設定並關掉                                       | 同上，`audit-log-sheet.tsx` 不改（確認結果：全用預設）                                                           | `audit-log-sheet.test.tsx` 先失敗的測試                                                  |
-| 操作紀錄抽屜被錯誤提示蓋住時 Esc 直接關抽屜                          | `RoleAuditLogSheet` 加 `onKeyDown`                                                                               | `role-audit-log-sheet.test.tsx` 先失敗的 06-02-S77 測試                                  |
-| 修正兩個沒有真的驗到「回焦不重讀」的既有測試                         | 改成讓 `window` 收到 `visibilitychange`（技術待決 4）                                                            | 先失敗的證明方式見 clarification §交給後續產出 › design                                  |
-| 每一項都有先失敗、修正後通過的測試                                   | 見「失敗測試先行計畫」                                                                                           | —                                                                                        |
+| 工作項                                                               | 做法                                                                                                             | 證明                                                                                                    |
+| :------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
+| 全站讀取預設改成回焦、恢復連線都不重讀，`/dev/health` 明寫保留原行為 | `createQueryClient()` 加兩個 `false`；`HealthStatusPanel` 明寫兩個 `true`（D2）；連帶改變見盤點表第 5–8 列（D3） | `query-client.test.ts` 的預設值與三支行為測試；`health-status-panel.test.tsx` 的守門測試                |
+| 使用者列表關掉回焦與恢復連線時的重讀                                 | 由新預設做到，`use-user-list.ts` 不改                                                                            | `user-list.test.tsx` 先失敗的測試                                                                       |
+| 操作紀錄抽屜關掉回焦與恢復連線時的重讀                               | 同上，`role-audit-log-sheet.tsx` 的讀取不改                                                                      | `role-audit-log-sheet.test.tsx` 先失敗的測試                                                            |
+| 異動紀錄抽屜確認讀取設定並關掉                                       | 同上，`audit-log-sheet.tsx` 的讀取不改（確認結果：全用預設）                                                     | `audit-log-sheet.test.tsx` 先失敗的測試                                                                 |
+| 操作紀錄抽屜被錯誤提示蓋住時 Esc 直接關抽屜                          | `RoleAuditLogSheet` 加 `onKeyDown` 與取消 Radix 關閉的 `onEscapeKeyDown`；`AuditLogSheet` 改成同一條關閉路徑     | `role-audit-log-sheet.test.tsx` 先失敗的 06-02-S77 測試；兩個抽屜的 Esc 測試都鎖住 `onClose` 只呼叫一次 |
+| 修正兩個沒有真的驗到「回焦不重讀」的既有測試                         | 改成讓 `window` 收到 `visibilitychange`（技術待決 4）                                                            | 先失敗的證明方式見 clarification §交給後續產出 › design                                                 |
+| 每一項都有先失敗、修正後通過的測試                                   | 見「失敗測試先行計畫」                                                                                           | —                                                                                                       |
 
 「用 spec-writing 把 Esc 規則寫回規格 06-01、06-02」那一項已由 #1021 完成並合併（06-01 Q21／S91、06-02 Q39／S77），不在本設計。
 
@@ -190,26 +193,31 @@ classDiagram
 
 - Radix 的疊層（`DismissableLayer`）只讓**最上層**處理 Esc：最上層在 `document` 的擷取階段聽 `keydown`。
 - 錯誤提示也是一層。它在抽屜之後掛上時就是最上層；`components/ui/toast.tsx` 依 toast.md §鍵盤與焦點 在 `onEscapeKeyDown` 呼叫 `preventDefault`，提示不關；抽屜不是最上層，Radix 不替它處理，所以什麼都沒關。
-- 使用者管理的面板（`audit-log-sheet.tsx:81`）與四個對話框（`dialog-lock.ts` 的 `closeEvents`）另外在內容元素上掛 `onKeyDown`：`keydown` 從抽屜裡的焦點冒泡上來時照樣呼叫 `onClose`，所以提示蓋著也關得掉。角色設定的 `RoleAuditLogSheet` 少了這一段。
+- 使用者管理的面板（`audit-log-sheet.tsx`）與四個對話框（`dialog-lock.ts` 的 `closeEvents`）另外在內容元素上掛 `onKeyDown`：`keydown` 從抽屜裡的焦點冒泡上來時照樣呼叫 `onClose`，所以提示蓋著也關得掉。角色設定的 `RoleAuditLogSheet` 少了這一段。
+- 使用者管理的面板在自己是最上層時（沒有提示，或提示先出現），Radix 以 `onOpenChange(false)` 關一次，同一個 `keydown` 冒泡到 `onKeyDown` 再關一次，一次 Esc 呼叫兩次 `onClose`。`onClose` 只把 state 設回關閉，畫面上看不出來。
 
 ### 改法
 
-- `RoleAuditLogSheet` 的 `SheetContent` 加上 `onKeyDown`：`event.key === "Escape"` 時呼叫 `onClose`。
-- **兩種先後順序結果相同**：提示後出現（提示是最上層）時，由新加的 `onKeyDown` 關抽屜；提示先出現、再開抽屜（抽屜是最上層）時，Radix 本來就會關。兩種情況提示都留著，錯誤提示只能用它自己的關閉鈕關掉。
+- `RoleAuditLogSheet` 的 `SheetContent` 加上兩個處理：`onKeyDown` 在 `event.key === "Escape"` 時呼叫 `onClose`；`onEscapeKeyDown` 呼叫 `event.preventDefault()`，取消 Radix 自己的 Esc 關閉。Esc 只經 `onKeyDown` 這一條路徑關抽屜。
+- `AuditLogSheet` 加上同一個 `onEscapeKeyDown`，與角色設定走同一條路徑，不再一次 Esc 關兩次；使用者看到的行為不變。
+- **單一路徑，兩種先後順序都只關一次**：
+  - 提示後出現（提示是最上層）：提示的 `onEscapeKeyDown` 擋下 Esc，抽屜不是最上層，Radix 不處理它；同一個 `keydown` 冒泡到 `onKeyDown` 關抽屜。
+  - 提示先出現、再開抽屜，或沒有提示（抽屜是最上層）：Radix 先呼叫抽屜的 `onEscapeKeyDown`，它呼叫 `preventDefault`，Radix 就不經 `onOpenChange` 關抽屜；同一個 `keydown` 冒泡到 `onKeyDown` 關一次。
+  - 不論哪一種，同一次 Esc 只呼叫一次 `onClose`；提示都留著，錯誤提示只能用它自己的關閉鈕關掉。
+- **不用 `event.defaultPrevented` 判斷 Radix 關過沒有**：抽屜是最上層時，Radix 處理後自己會 `preventDefault`；提示是最上層時，提示的 `onEscapeKeyDown` 也會 `preventDefault`。兩種情況到了 `onKeyDown` 都是 true，分不出 Radix 有沒有關過（design.md D4）。
 - **不分提示種類**：`onKeyDown` 不看上面是哪一種提示；會自動消失的成功、提示、警告在顯示期間同樣是最上層，結果與錯誤提示相同。這與使用者管理現在的處理一樣，也與 `ui-design.md` §互動：Esc 與提示 一致。這一點是設計推論，不是維護者決議：留言「Esc 的決定更正」與 06-01 Q21、06-02 Q39 都只寫錯誤通知（clarification D7）。
-- **沒有提示時**：Radix 先以 `onOpenChange(false)` 呼叫一次 `onClose`，冒泡上來的 `onKeyDown` 再呼叫一次。`RoleSettingsView` 的 `onClose` 只是 `setHistoryOpen(false)`，重複呼叫沒有副作用，與使用者管理相同。
 - **焦點與草稿**：抽屜卸載時 `onCloseAutoFocus` 把焦點交回「操作紀錄」，與點「關閉」相同；關抽屜不碰草稿與編輯狀態（規格 06-02 §操作紀錄抽屜 第 8 條、06-02-S63 照舊成立）。
-- **前提**：Esc 在焦點位於抽屜內時按。抽屜開著時 Radix 的焦點陷阱讓焦點留在裡面，與使用者管理相同。
+- **前提**：Esc 在焦點位於抽屜內時按，`onKeyDown` 才收得到。抽屜開著時 Radix 的焦點陷阱讓焦點留在裡面；Radix 自己的關閉已取消，這也是 Esc 能關抽屜的唯一條件。
 
 ### 不改的部分
 
 - `components/ui/toast.tsx`：提示照舊不因 Esc 關閉，toast.md 不改。
-- `components/ui/sheet.tsx`：不把這個行為推到所有抽屜，只改角色設定這一處。
-- 使用者管理的異動紀錄面板與四個對話框：本來就是這個行為。
+- `components/ui/sheet.tsx`：不把這個行為推到所有抽屜，只改兩個稽核抽屜。
+- 使用者管理的四個對話框（`dialog-lock.ts` 的 `closeEvents`）：維護者裁定不動，提示蓋著時 Esc 本來就會關。它們沒有提示時同樣由 Radix 與 `onKeyDown` 各關一次；`onClose` 只把 state 設回關閉，畫面上看不出來。要不要比照兩個抽屜改，不在本單決定。
 
 ## 關鍵情境
 
-情境標題沿用既有的 Scenario 名稱：回焦用主規格 `workspace-tabs` 的「視窗回焦時不重新檢查」，恢復連線用主規格 `account-profile` 的「恢復連線時不重讀」，切回頁籤用規格 07-02-S28。planner 寫 `user-management`、`role-settings` 的 delta 時，建議沿用同名，並在 Then 寫出各頁的結果。Esc 用 #1021 寫回的驗收標準名稱：06-02-S77「錯誤通知蓋在操作紀錄抽屜上時按 Esc」；使用者管理的對應條 06-01-S91「錯誤通知蓋在異動紀錄面板上時按 Esc」現況已符合，不另畫圖。圖畫到讀取 hook 或頁面狀態為止，不畫畫面。
+情境標題沿用既有的 Scenario 名稱：回焦用主規格 `workspace-tabs` 的「視窗回焦時不重新檢查」，恢復連線用主規格 `account-profile` 的「恢復連線時不重讀」，切回頁籤用規格 07-02-S28。planner 寫 `user-management`、`role-settings` 的 delta 時，建議沿用同名，並在 Then 寫出各頁的結果。Esc 用 #1021 寫回的驗收標準名稱：06-02-S77「錯誤通知蓋在操作紀錄抽屜上時按 Esc」；使用者管理的對應條 06-01-S91「錯誤通知蓋在異動紀錄面板上時按 Esc」畫面行為現況已符合；面板改成與下圖同一條關閉路徑，不另畫圖。圖畫到讀取 hook 或頁面狀態為止，不畫畫面。
 
 ### Scenario: 視窗回焦時不重新檢查
 
@@ -309,11 +317,12 @@ sequenceDiagram
     T->>T: preventDefault，提示不關（toast.md §鍵盤與焦點）
     Note over DL,SC: 抽屜不是最上層，Radix 不替它處理；修正前到這裡為止，什麼都沒關
   else 沒有提示，或提示比抽屜先出現（抽屜是最上層）
-    DL->>V: onOpenChange(false) 呼叫 onClose
+    DL->>SC: onEscapeKeyDown
+    SC->>SC: preventDefault，Radix 不經 onOpenChange 關抽屜（本次新增）
   end
   U->>SC: 同一個 keydown 從抽屜裡的焦點冒泡上來
-  SC->>V: onKeyDown，key 是 Escape 時呼叫 onClose（本次新增，與使用者管理的面板相同）
-  V->>V: setHistoryOpen(false)，重複呼叫沒有副作用
+  SC->>V: onKeyDown，key 是 Escape 時呼叫 onClose（本次新增），兩種情況都只有這一次
+  V->>V: setHistoryOpen(false)
   Note over T: 錯誤提示留在頁面上，只能用它的關閉鈕關掉
   Note over V: 抽屜卸載，onCloseAutoFocus 把焦點交回「操作紀錄」，草稿與編輯狀態不受影響
 ```
@@ -322,25 +331,27 @@ sequenceDiagram
 
 每一列標「修正前失敗」的測試，都要先在修正前的程式上跑一次、確認失敗，再修。兩條 Esc 用規格的正式名稱（06-01-S91、06-02-S77），其餘案例名稱是暫名，依 planner 的 Scenario 名稱定稿。
 
-| 測試檔                                                                    | 案例                                            | 操作                                                                                                                                                                                                                                    | 斷言                                                                                                                                             | 修正前                                               |
-| :------------------------------------------------------------------------ | :---------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------- |
-| `frontend/src/app/query-client.test.ts`（方案 A）                         | 預設值                                          | 取 `getDefaultOptions()`                                                                                                                                                                                                                | 等於 `{ queries: { retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false }, mutations: { retry: false } }`（改寫第 119 行那一條） | 失敗                                                 |
-| 同上                                                                      | 回焦不重讀                                      | 以 `createQueryClient()` 讀健康檢查，讀到後派送回焦                                                                                                                                                                                     | 完成的請求仍是 1 次                                                                                                                              | 失敗                                                 |
-| 同上                                                                      | 恢復連線不重讀                                  | 派送 `offline` 再 `online`                                                                                                                                                                                                              | 完成的請求仍是 1 次                                                                                                                              | 失敗                                                 |
-| 同上                                                                      | 重新掛載照常重讀                                | 卸載後以同一個 client 再掛載                                                                                                                                                                                                            | 完成的請求變成 2 次                                                                                                                              | 通過（守門用，防止連 `refetchOnMount` 一起關掉）     |
-| `frontend/src/features/system-health/health-status-panel.test.tsx`        | 回焦、恢復連線照舊重讀（D2）                    | 面板讀到結果後，分別派送回焦與 `offline` 再 `online`                                                                                                                                                                                    | 每派送一次，健康檢查的請求多 1 次                                                                                                                | 通過（守門用：只改預設、漏了明寫的 `true` 時會失敗） |
-| `frontend/src/features/admin/user-management/user-list.test.tsx`          | 被降級的系統管理員視窗回焦時不被帶離頁面        | 比照同檔 06-01-S06 那支：第一次回列表，之後的讀取回 `403 PERMISSION_DENIED`；不改篩選，改派送回焦                                                                                                                                       | 沒有新的 `/api/v1/users` 請求、列表還在、`getCurrentSession` 沒有被標為失效、沒有提示                                                            | 失敗                                                 |
-| 同上                                                                      | 恢復連線時不重讀帳號列表                        | 派送 `offline` 再 `online`                                                                                                                                                                                                              | 同上                                                                                                                                             | 失敗                                                 |
-| 同上                                                                      | 讀取失敗後恢復連線，停在錯誤與重試              | 第一次讀取回 `500 INTERNAL_ERROR`、之後回列表（比照同檔「shows ST-02 with 重試」那支）；錯誤說明與「重試」出現後，對 `window` 派送 `offline` 再 `online`                                                                                | 沒有新的 `/api/v1/users` 請求；錯誤說明與「重試」仍在，沒有換成列表                                                                              | 失敗                                                 |
-| `frontend/src/features/admin/audit-log/audit-log-sheet.test.tsx`          | 異動紀錄面板回焦、恢復連線時不重讀              | 開面板、等紀錄出現，分別派送兩種事件                                                                                                                                                                                                    | `historyRequests` 不增加、紀錄還在                                                                                                               | 失敗                                                 |
-| 同上                                                                      | 讀取失敗後恢復連線，停在錯誤與重試              | 開面板，第一次讀取回 `500 INTERNAL_ERROR`、之後回紀錄（比照同檔「shows ST-02 with 重試」那支）；錯誤說明與「重試」出現後，對 `window` 派送 `offline` 再 `online`                                                                        | `historyRequests` 不增加；面板開著，錯誤說明與「重試」仍在，沒有換成紀錄                                                                         | 失敗                                                 |
-| 同上                                                                      | 錯誤通知蓋在異動紀錄面板上時按 Esc（06-01-S91） | 既有「the panel under an error toast」那支，名稱補上 Scenario ID                                                                                                                                                                        | 除了 `onClose` 被呼叫，補斷言錯誤通知仍在（D5）                                                                                                  | 通過（現況已如此，只補斷言）                         |
-| `frontend/src/features/admin/role-settings/role-audit-log-sheet.test.tsx` | 操作紀錄抽屜回焦、恢復連線時不重讀              | 開抽屜、捲到底讀第二批，分別派送兩種事件                                                                                                                                                                                                | `historyReads` 不增加（修正前會把兩批都重讀）、紀錄還在                                                                                          | 失敗                                                 |
-| 同上                                                                      | 讀取失敗後恢復連線，停在錯誤與重試              | 開抽屜，第一批讀取回 `500 INTERNAL_ERROR`（比照同檔 06-02-S63 那支的錯誤回應）、之後回紀錄；錯誤說明、追蹤碼與「重試」出現後，對 `window` 派送 `offline` 再 `online`                                                                    | `historyReads` 不增加；抽屜開著，錯誤說明、追蹤碼與「重試」仍在                                                                                  | 失敗                                                 |
-| 同上                                                                      | 下一批讀取失敗後恢復連線，停在錯誤與重試        | 比照同檔「keeps the loaded records and puts the error at the list's end when the next page fails」：第一批 20 筆讀到後捲到底，第二批回 `500 INTERNAL_ERROR`；列表末端的錯誤說明與「重試」出現後，對 `window` 派送 `offline` 再 `online` | `historyReads` 不增加；已載入的 20 筆、列表末端的錯誤說明與「重試」仍在                                                                          | 失敗                                                 |
-| 同上                                                                      | 錯誤通知蓋在操作紀錄抽屜上時按 Esc（06-02-S77） | 比照 `audit-log-sheet.test.tsx`「the panel under an error toast」的寫法：抽屜開著、錯誤通知後出現，焦點在抽屜的「關閉」上按 Esc                                                                                                         | `onClose` 被呼叫、錯誤通知仍在（D5）                                                                                                             | 失敗                                                 |
-| 同上（建議）                                                              | 同上，走真實頁面                                | `renderRoleSettings`：儲存進行中開抽屜（「操作紀錄」在儲存中仍可按），儲存失敗、錯誤提示出現後按 Esc                                                                                                                                    | 抽屜關閉、錯誤提示仍在、焦點回到「操作紀錄」、編輯中的格子還在                                                                                   | 失敗                                                 |
-| 同上（守門）                                                              | 錯誤提示先出現、再開抽屜時按 Esc                | 先讓錯誤提示出現，再開抽屜、按 Esc                                                                                                                                                                                                      | 抽屜關閉、錯誤提示仍在                                                                                                                           | 通過（現況已如此）                                   |
+| 測試檔                                                                    | 案例                                            | 操作                                                                                                                                                                                                                                    | 斷言                                                                                                                                             | 修正前                                                            |
+| :------------------------------------------------------------------------ | :---------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------- |
+| `frontend/src/app/query-client.test.ts`（方案 A）                         | 預設值                                          | 取 `getDefaultOptions()`                                                                                                                                                                                                                | 等於 `{ queries: { retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false }, mutations: { retry: false } }`（改寫第 119 行那一條） | 失敗                                                              |
+| 同上                                                                      | 回焦不重讀                                      | 以 `createQueryClient()` 讀健康檢查，讀到後派送回焦                                                                                                                                                                                     | 完成的請求仍是 1 次                                                                                                                              | 失敗                                                              |
+| 同上                                                                      | 恢復連線不重讀                                  | 派送 `offline` 再 `online`                                                                                                                                                                                                              | 完成的請求仍是 1 次                                                                                                                              | 失敗                                                              |
+| 同上                                                                      | 重新掛載照常重讀                                | 卸載後以同一個 client 再掛載                                                                                                                                                                                                            | 完成的請求變成 2 次                                                                                                                              | 通過（守門用，防止連 `refetchOnMount` 一起關掉）                  |
+| `frontend/src/features/system-health/health-status-panel.test.tsx`        | 回焦、恢復連線照舊重讀（D2）                    | 面板讀到結果後，分別派送回焦與 `offline` 再 `online`                                                                                                                                                                                    | 每派送一次，健康檢查的請求多 1 次                                                                                                                | 通過（守門用：只改預設、漏了明寫的 `true` 時會失敗）              |
+| `frontend/src/features/admin/user-management/user-list.test.tsx`          | 被降級的系統管理員視窗回焦時不被帶離頁面        | 比照同檔 06-01-S06 那支：第一次回列表，之後的讀取回 `403 PERMISSION_DENIED`；不改篩選，改派送回焦                                                                                                                                       | 沒有新的 `/api/v1/users` 請求、列表還在、`getCurrentSession` 沒有被標為失效、沒有提示                                                            | 失敗                                                              |
+| 同上                                                                      | 恢復連線時不重讀帳號列表                        | 派送 `offline` 再 `online`                                                                                                                                                                                                              | 同上                                                                                                                                             | 失敗                                                              |
+| 同上                                                                      | 讀取失敗後恢復連線，停在錯誤與重試              | 第一次讀取回 `500 INTERNAL_ERROR`、之後回列表（比照同檔「shows ST-02 with 重試」那支）；錯誤說明與「重試」出現後，對 `window` 派送 `offline` 再 `online`                                                                                | 沒有新的 `/api/v1/users` 請求；錯誤說明與「重試」仍在，沒有換成列表                                                                              | 失敗                                                              |
+| `frontend/src/features/admin/audit-log/audit-log-sheet.test.tsx`          | 異動紀錄面板回焦、恢復連線時不重讀              | 開面板、等紀錄出現，分別派送兩種事件                                                                                                                                                                                                    | `historyRequests` 不增加、紀錄還在                                                                                                               | 失敗                                                              |
+| 同上                                                                      | 讀取失敗後恢復連線，停在錯誤與重試              | 開面板，第一次讀取回 `500 INTERNAL_ERROR`、之後回紀錄（比照同檔「shows ST-02 with 重試」那支）；錯誤說明與「重試」出現後，對 `window` 派送 `offline` 再 `online`                                                                        | `historyRequests` 不增加；面板開著，錯誤說明與「重試」仍在，沒有換成紀錄                                                                         | 失敗                                                              |
+| 同上                                                                      | 沒有提示時按 Esc 只關一次                       | 面板開著、沒有提示，焦點在面板的「關閉」上按 Esc                                                                                                                                                                                        | `onClose` 只被呼叫一次                                                                                                                           | 失敗（Radix 與 `onKeyDown` 各關一次）                             |
+| 同上                                                                      | 錯誤通知蓋在異動紀錄面板上時按 Esc（06-01-S91） | 既有「the panel under an error toast」那支（提示後出現）補上 Scenario ID；同一個 harness 另加「提示先出現、再開面板」；另有一支走真實頁面（提示後出現）                                                                                 | 面板關閉、錯誤通知仍在（D5）；harness 兩支另斷言 `onClose` 只被呼叫一次                                                                          | 提示後出現的兩支：通過；提示先出現：失敗（關兩次）                |
+| `frontend/src/features/admin/role-settings/role-audit-log-sheet.test.tsx` | 操作紀錄抽屜回焦、恢復連線時不重讀              | 開抽屜、捲到底讀第二批，分別派送兩種事件                                                                                                                                                                                                | `historyReads` 不增加（修正前會把兩批都重讀）、紀錄還在                                                                                          | 失敗                                                              |
+| 同上                                                                      | 讀取失敗後恢復連線，停在錯誤與重試              | 開抽屜，第一批讀取回 `500 INTERNAL_ERROR`（比照同檔 06-02-S63 那支的錯誤回應）、之後回紀錄；錯誤說明、追蹤碼與「重試」出現後，對 `window` 派送 `offline` 再 `online`                                                                    | `historyReads` 不增加；抽屜開著，錯誤說明、追蹤碼與「重試」仍在                                                                                  | 失敗                                                              |
+| 同上                                                                      | 下一批讀取失敗後恢復連線，停在錯誤與重試        | 比照同檔「keeps the loaded records and puts the error at the list's end when the next page fails」：第一批 20 筆讀到後捲到底，第二批回 `500 INTERNAL_ERROR`；列表末端的錯誤說明與「重試」出現後，對 `window` 派送 `offline` 再 `online` | `historyReads` 不增加；已載入的 20 筆、列表末端的錯誤說明與「重試」仍在                                                                          | 失敗                                                              |
+| 同上                                                                      | 沒有提示時按 Esc 只關一次                       | 抽屜開著、沒有提示，焦點在抽屜的「關閉」上按 Esc                                                                                                                                                                                        | `onClose` 只被呼叫一次                                                                                                                           | 通過（守門用：只加 `onKeyDown`、沒有取消 Radix 的關閉時會關兩次） |
+| 同上                                                                      | 錯誤通知蓋在操作紀錄抽屜上時按 Esc（06-02-S77） | 比照 `audit-log-sheet.test.tsx`「the panel under an error toast」的寫法：抽屜開著、錯誤通知後出現，焦點在抽屜的「關閉」上按 Esc                                                                                                         | `onClose` 只被呼叫一次、錯誤通知仍在（D5）                                                                                                       | 失敗                                                              |
+| 同上（建議）                                                              | 同上，走真實頁面                                | `renderRoleSettings`：儲存進行中開抽屜（「操作紀錄」在儲存中仍可按），儲存失敗、錯誤提示出現後按 Esc                                                                                                                                    | 抽屜關閉、錯誤提示仍在、焦點回到「操作紀錄」、編輯中的格子還在                                                                                   | 失敗                                                              |
+| 同上（守門）                                                              | 錯誤通知先出現、再開抽屜時按 Esc（06-02-S77）   | 先讓錯誤提示出現，再開抽屜、按 Esc；harness 與真實頁面各一支                                                                                                                                                                            | 抽屜關閉、錯誤提示仍在；harness 那支另斷言 `onClose` 只被呼叫一次                                                                                | 通過（守門用：同上）                                              |
 
 讀取失敗那四列在修正前失敗的原因：讀取失敗、沒有資料的查詢一律算過時，函式庫預設在恢復連線時就重讀，錯誤說明先換成載入中；下一批失敗時，已載入的批次也已過時（`staleTime` 0），會整個重讀，讀到後列表末端的錯誤說明跟著消失。兩種情況請求數都會增加。
 
@@ -377,18 +388,18 @@ sequenceDiagram
 - **授權不變，仍在後端**：三個讀取端點都由後端在 Router 之前以 `require_permission` 判定，以資料庫當下的角色為準：`listUsers`、`listAccountChanges` 要 `admin.user_management.view`；`listRoleMatrixChanges` 同時要 `admin.role_settings.view` 與 `admin.role_settings.manage`。對到 PRD §權限矩陣「06 使用者管理」系統管理員 `R`、「06 角色設定」系統管理員 `R/E`，平台成員都是 `—`。本單不新增也不放寬任何權限。
 - **「下一次操作」才擋**：前端只是少送背景的重讀，後端每一次請求照樣驗（規格 06-01 §卡控機制 第 3 條、06-02 §怎麼進來、誰進得來 第 5 條、01-05 §每一次操作都用最新的身分判定）。被降級者畫面上留著的，是他降級前合法讀到的內容，直到他下一次操作或切回頁籤才被擋下，這正是規格要的時機，不是新的資料外露。
 - **欄位遮蔽**：不變，三個端點的遮蔽依 `docs/diagrams/architecture/endpoint-authorization.mdx` 各自那一列。
-- **Esc**：與角色無關，只有進得來角色設定的系統管理員會遇到。
+- **Esc**：與角色無關；兩個稽核抽屜都只有系統管理員進得來。
 - **測試集答案**：不涉及。系統管理頁標記員到不了（PRD 平台成員 `—`），三個回應都不讀任務、資料集或答案。
 
 ## system-analysis 待決問題的處理
 
-| #   | 狀態                                                                                  | 本檔的處理                                                                                                                      |
-| :-- | :------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | 已定案（維護者 2026-12-10，issue #1012 留言「Esc 的決定更正」；06-01 Q21、06-02 Q39） | Esc 直接關抽屜，錯誤提示留在頁面上，提示照舊不吃 Esc；只改角色設定。見「Esc」節                                                 |
-| 2   | 已定案（同上）                                                                        | 不分先後：提示先出現或後出現，Esc 都關抽屜、提示留著                                                                            |
-| 3   | 已定案（同上）                                                                        | 使用者管理的四個對話框不動，本來就是這個行為                                                                                    |
-| 4   | 已定案（clarification D1：方案 A）                                                    | 採方案 A，見「待決問題 4 的提案」；子題依 D2（`/dev/health` 明寫打開）、D3（接受連帶改變）定案，見技術待決 2、3                 |
-| 5   | 已定案（#1021 已合併）                                                                | Esc 規則已寫回 06-01 Q21／S91、06-02 Q39／S77；本檔 Esc 情境與測試用 06-02-S77 的正式名稱「錯誤通知蓋在操作紀錄抽屜上時按 Esc」 |
+| #   | 狀態                                                                                  | 本檔的處理                                                                                                                          |
+| :-- | :------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | 已定案（維護者 2026-12-10，issue #1012 留言「Esc 的決定更正」；06-01 Q21、06-02 Q39） | Esc 直接關抽屜，錯誤提示留在頁面上，提示照舊不吃 Esc；行為上只改角色設定，使用者管理的面板只在程式上改成同一條關閉路徑。見「Esc」節 |
+| 2   | 已定案（同上）                                                                        | 不分先後：提示先出現或後出現，Esc 都關抽屜、提示留著                                                                                |
+| 3   | 已定案（同上）                                                                        | 使用者管理的四個對話框不動，本來就是這個行為                                                                                        |
+| 4   | 已定案（clarification D1：方案 A）                                                    | 採方案 A，見「待決問題 4 的提案」；子題依 D2（`/dev/health` 明寫打開）、D3（接受連帶改變）定案，見技術待決 2、3                     |
+| 5   | 已定案（#1021 已合併）                                                                | Esc 規則已寫回 06-01 Q21／S91、06-02 Q39／S77；本檔 Esc 情境與測試用 06-02-S77 的正式名稱「錯誤通知蓋在操作紀錄抽屜上時按 Esc」     |
 
 ## 技術待決問題
 
