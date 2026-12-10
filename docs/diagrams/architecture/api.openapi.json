@@ -6562,6 +6562,115 @@
         ]
       }
     },
+    "/api/v1/tasks/{taskId}": {
+      "delete": {
+        "description": "Move a draft task to the archive.\n\nA system administrator may archive any draft task; a platform member only a draft task\nthey lead. The task's data is kept and it leaves every task list. A task that is not\na draft cannot be archived.",
+        "operationId": "deleteTask",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete Task",
+        "tags": [
+          "task"
+        ]
+      }
+    },
     "/api/v1/users": {
       "get": {
         "description": "List every account of the platform, newest first.\n\nThe keyword matches part of the name or the Email, ignoring case; percent signs,\nunderscores and backslashes are plain characters.",

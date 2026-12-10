@@ -120,8 +120,8 @@ updatedAt: '2026-12-10'
 
 | `code` | HTTP | 訊息鍵 | 在哪裡產生 | 會回這個碼的端點 |
 | :--- | :--- | :--- | :--- | :--- |
-| `TASK_DELETE_FORBIDDEN` | `403` | `task.delete_forbidden` | `TaskArchiveService.archive` 丟 `TaskDeleteForbiddenError`：條件式封存沒更新到列、任務存在且未封存，呼叫者不是系統管理員，在該任務有生效角色但沒有專案負責人（沒有任何生效角色時回 `404 NOT_FOUND`）；先於 `TASK_NOT_DRAFT` 判斷，所以任務同時不是草稿時也回這個碼 | [`deleteTask`](/view/diagrams/architecture/api.openapi#op/deleteTask) |
-| `TASK_NOT_DRAFT` | `409` | `task.not_draft` | `TaskArchiveService.archive` 丟 `TaskNotDraftError`：呼叫者有權刪除（系統管理員，或有效專案負責人），但任務的狀態不是 `draft` | [`deleteTask`](/view/diagrams/architecture/api.openapi#op/deleteTask) |
+| `TASK_DELETE_FORBIDDEN` | `403` | `task.delete_forbidden` | `TaskArchiveService.archive` 丟 `TaskDeleteForbiddenError`：條件式封存沒更新到列、任務存在且未封存，呼叫者不是系統管理員，在該任務有生效角色但沒有專案負責人（沒有任何生效角色時回 `404 NOT_FOUND`）；先於 `TASK_NOT_DRAFT` 判斷，所以任務同時不是草稿時也回這個碼 | [`deleteTask`](/view/diagrams/architecture/api.openapi#op/deleteTask)；任務維持原狀。訊息 zh-TW 為「無權限刪除任務」，英文為 `No permission to delete this task` |
+| `TASK_NOT_DRAFT` | `409` | `task.not_draft` | `TaskArchiveService.archive` 丟 `TaskNotDraftError`：呼叫者有權刪除（系統管理員，或有效專案負責人），但任務的狀態不是 `draft` | [`deleteTask`](/view/diagrams/architecture/api.openapi#op/deleteTask)；任務維持原狀。訊息 zh-TW 為「此任務狀態不允許刪除」，英文為 `This task can't be deleted in its current status` |
 
 ## 已知限制
 
@@ -136,6 +136,7 @@ updatedAt: '2026-12-10'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-10 | 刪除草稿任務已落地並依實作校正：`TASK_DELETE_FORBIDDEN`（`403`）與 `TASK_NOT_DRAFT`（`409`）由 `app/modules/task/errors.py` 定義、`TaskArchiveService.archive` 丟出，訊息鍵 `task.delete_forbidden`、`task.not_draft` 的句子是「無權限刪除任務」／`No permission to delete this task` 與「此任務狀態不允許刪除」／`This task can't be deleted in its current status`；`NOT_FOUND`、`CSRF_FAILED`、`VALIDATION_FAILED`、`PERMISSION_DENIED`、`AUTH_REQUIRED` 端點欄的 `deleteTask` 與實作一致（[§task](#task)、[§通用碼](#通用碼)） | 同日規劃列中 `deleteTask` 的「待實作後依程式校正」 | [#730](https://github.com/label-suite/label-suite/issues/730) |
 | 2026-12-10 | 任務列表的三個讀取端點已落地並依實作校正：`VALIDATION_FAILED`、`PERMISSION_DENIED`、`AUTH_REQUIRED` 端點欄的 `listTasks`、`getTaskListAccess`、`getTaskOutputTypeCatalog` 與實作一致（`outputType` 不在名單也是 `VALIDATION_FAILED`，`errors` 指出 `outputType`）；`INTERNAL_ERROR` 的端點欄加 `listTasks` 讀生效角色或矩陣失敗的情況；沒有新的碼或訊息鍵（[§通用碼](#通用碼)） | 同日規劃列中三個讀取端點的「待實作後依程式校正」 | [#730](https://github.com/label-suite/label-suite/issues/730) |
 | 2026-12-10 | 任務列表（規劃，待實作後依程式校正）：`deleteTask` 的平台成員在該任務沒有任何生效角色時回 `404 NOT_FOUND`，與任務不存在或已封存同一個回應，`TASK_DELETE_FORBIDDEN` 只留給有角色但不是專案負責人的人；刪除的三種通知改由前端語言檔依錯誤碼對應，不顯示後端 `message`；沒有新的碼或訊息鍵（[§通用碼](#通用碼)、[§task](#task)） | 2026-12-09 規劃列的 `NOT_FOUND` 是否也回這個碼（待維護者裁定）；§task 的「兩個碼的句子都只來自後端 `message`」 | [#730](https://github.com/label-suite/label-suite/issues/730) |
 | 2026-12-10 | 任務層授權（已實作，依程式校正）：`NOT_FOUND` 的授權第 2 步加上成員資格已移除與任務已封存，兩者與不是成員同一個回應；`PERMISSION_DENIED` 的第 3 步改成矩陣存的值與 PRD 權限矩陣的上限取交集，上限外的格不論存的值都當關；沒有新的錯誤碼、訊息鍵或端點，訊息不變（[§通用碼](#通用碼)） | `NOT_FOUND` 第 2 步只列不是成員、已停用、仍在邀請中；`PERMISSION_DENIED` 的「全部為關」只看矩陣存的值 | [#1019](https://github.com/label-suite/label-suite/issues/1019) |

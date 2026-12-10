@@ -9,12 +9,14 @@ calls and wraps the result in the envelope. Handler docstrings become the publis
 operation descriptions, so they stay free of internal names.
 """
 
+import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 
 from app.core.authz import AccessGrant, require_permission
+from app.core.clock import utc_now
 from app.core.envelope import ok
 from app.core.i18n import MessageCatalog
 from app.core.permissions import PermissionKey
@@ -28,7 +30,12 @@ from app.modules.task.schemas import (
     TaskListQuery,
     TaskOutputTypeCatalogData,
 )
-from app.modules.task.service import TaskListService, get_task_list_service
+from app.modules.task.service import (
+    TaskArchiveService,
+    TaskListService,
+    get_task_archive_service,
+    get_task_list_service,
+)
 from app.modules.task.statuses import AnnotationStage, TaskStatus
 
 __all__ = ["router"]
@@ -41,6 +48,8 @@ REQUIRE_VIEW = require_permission(PermissionKey.TASK_LIST_VIEW)
 ViewGrant = Annotated[AccessGrant, Depends(REQUIRE_VIEW)]
 Listing = Annotated[TaskListService, Depends(get_task_list_service)]
 Catalog = Annotated[OutputTypeCatalog, Depends(get_output_type_catalog)]
+Archiving = Annotated[TaskArchiveService, Depends(get_task_archive_service)]
+TaskId = Annotated[uuid.UUID, Path(alias="taskId", description="The task ID.")]
 
 NO_STORE = "private, no-store"
 _NO_STORE_HEADER: dict[str, object] = {
@@ -167,3 +176,20 @@ async def get_task_output_type_catalog(
     data = service.output_type_catalog(_locale(request))
     _no_store(response, by_language=True)
     return ok(data, request)
+
+
+@router.delete(
+    "/tasks/{taskId}",
+    status_code=204,
+    response_class=Response,
+    responses={code: _ERROR for code in (401, 403, 404, 409, 422)},
+)
+async def delete_task(task_id: TaskId, grant: ViewGrant, service: Archiving) -> Response:
+    """Move a draft task to the archive.
+
+    A system administrator may archive any draft task; a platform member only a draft task
+    they lead. The task's data is kept and it leaves every task list. A task that is not
+    a draft cannot be archived.
+    """
+    await service.archive(grant.principal, task_id, utc_now())
+    return Response(status_code=204)

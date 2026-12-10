@@ -15,10 +15,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.permissions import TaskRole
+from app.modules.account.models import User
 from app.modules.admin.models import AdminRolePermission
 from app.modules.task.models import MembershipStatus, Task
 from app.modules.task.statuses import TASK_STATUSES, TaskStatus
@@ -34,6 +35,7 @@ __all__ = [
     "ListSeed",
     "Role",
     "add_creator",
+    "delete_task",
     "item",
     "item_ids",
     "list_tasks",
@@ -41,6 +43,7 @@ __all__ = [
     "set_task_cell",
     "sign_in",
     "stored_task",
+    "user_id_of",
 ]
 
 LIST = "/api/v1/tasks"
@@ -196,8 +199,28 @@ async def set_task_cell(
 
 
 async def stored_task(db: AsyncSession, task_id: uuid.UUID) -> Task:
-    """Read the task row as committed now, bypassing the session's identity map."""
-    db.expire_all()
-    task = await db.get(Task, task_id)
+    """Read the task row as committed now, refreshing it in the session's identity map.
+
+    The session's open transaction is ended first (``account_db`` does not expire on
+    commit), so the read sees what the app committed since.
+    """
+    await db.commit()
+    task = await db.scalar(
+        select(Task).where(Task.id == task_id).execution_options(populate_existing=True)
+    )
     assert task is not None
     return task
+
+
+async def delete_task(
+    browser: Browser, task_id: uuid.UUID | str, *, csrf: bool = True
+) -> httpx.Response:
+    """Send ``DELETE /api/v1/tasks/{task_id}``, with the CSRF header unless ``csrf`` is false."""
+    return await browser.request("DELETE", f"{LIST}/{task_id}", csrf=csrf)
+
+
+async def user_id_of(db: AsyncSession, email: str) -> uuid.UUID:
+    """Return the id of the account with ``email``."""
+    user_id = await db.scalar(select(User.id).where(User.email == email))
+    assert user_id is not None
+    return user_id

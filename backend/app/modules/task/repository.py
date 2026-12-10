@@ -14,13 +14,27 @@ test is the same SQL on SQLite and PostgreSQL even though their subtree text dif
 applies to ASCII letters only (system-design T4).
 """
 
+import typing
 import uuid
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, String, and_, cast, exists, false, func, or_, select
+from sqlalchemy import (
+    ColumnElement,
+    CursorResult,
+    Select,
+    String,
+    and_,
+    cast,
+    exists,
+    false,
+    func,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import TASK_ROLES, TaskRole
@@ -28,6 +42,7 @@ from app.modules.task.models import Task, TaskConfigVersion, TaskMembership
 
 __all__ = [
     "LIKE_ESCAPE",
+    "ArchiveTarget",
     "TaskFilters",
     "TaskKeyword",
     "TaskMembershipRepository",
@@ -220,8 +235,21 @@ def _output_keys(value: object) -> tuple[str, ...]:
     return tuple(key for key in value if isinstance(key, str))
 
 
+@dataclass(frozen=True)
+class ArchiveTarget:
+    """An open task as the archive reads it again after a conditional archive missed.
+
+    Attributes:
+        id: The task ID.
+        status: The stored status.
+    """
+
+    id: uuid.UUID
+    status: str
+
+
 class TaskRepository:
-    """Reads the task list; never commits.
+    """Reads the task list and archives draft tasks; never commits.
 
     Args:
         session: The async session of the current request.
@@ -282,3 +310,61 @@ class TaskRepository:
             for task_id, name, status, updated_at, outputs in result.all()
         )
         return TaskPage(rows=rows, total=total or 0)
+
+    async def archive_draft(
+        self,
+        task_id: uuid.UUID,
+        actor_id: uuid.UUID,
+        now: datetime,
+        *,
+        leader_user_id: uuid.UUID | None,
+    ) -> bool:
+        """Archive the task in one conditional ``UPDATE`` when it is an open draft.
+
+        The decision and the write are one statement, so a task pushed on or a leader
+        removed in between is never archived. ``archived_at`` and ``updated_at`` become
+        ``now`` and ``archived_by_user_id`` becomes ``actor_id``.
+
+        Args:
+            task_id: The task.
+            actor_id: The account recorded as archiving it.
+            now: The archive time.
+            leader_user_id: When given, the task must also have this account as an
+                effective project leader (``active_membership``); ``None`` for a system
+                administrator, who is decided by the system role alone.
+
+        Returns:
+            Whether one row was archived.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        conditions = [Task.id == task_id, Task.status == "draft", Task.archived_at.is_(None)]
+        if leader_user_id is not None:
+            conditions.append(
+                exists().where(
+                    TaskMembership.task_id == Task.id,
+                    TaskMembership.task_role == "project_leader",
+                    active_membership(leader_user_id),
+                )
+            )
+        result = await self._session.execute(
+            update(Task)
+            .where(*conditions)
+            .values(archived_at=now, archived_by_user_id=actor_id, updated_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        return int(typing.cast("CursorResult[Any]", result).rowcount) == 1
+
+    async def find_for_archive(self, task_id: uuid.UUID) -> ArchiveTarget | None:
+        """Return the task when it exists and is not archived, otherwise ``None``.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        row = (
+            await self._session.execute(
+                select(Task.id, Task.status).where(Task.id == task_id, Task.archived_at.is_(None))
+            )
+        ).first()
+        return None if row is None else ArchiveTarget(id=row.id, status=row.status)

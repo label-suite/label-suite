@@ -23,9 +23,11 @@ from tests.support.task_list import (
     LIST,
     Role,
     add_creator,
+    delete_task,
     item_ids,
     list_tasks,
     sign_in,
+    stored_task,
 )
 
 pytestmark = pytest.mark.integration
@@ -104,6 +106,26 @@ async def test_invalid_parameters_still_get_forbidden_when_the_cell_is_closed(
 async def test_reads_without_sign_in_are_unauthorized(client: httpx.AsyncClient, path: str) -> None:
     """Scenario: 沒有登入時四個端點都回 401 (the three reads)."""
     assert_error(await client.get(path), 401, "AUTH_REQUIRED")
+
+
+async def test_a_delete_without_sign_in_is_unauthorized(client: httpx.AsyncClient) -> None:
+    """Scenario: 沒有登入時四個端點都回 401 (``deleteTask``)."""
+    response = await client.delete(f"{LIST}/00000000-0000-4000-8000-000000000000")
+
+    assert_error(response, 401, "AUTH_REQUIRED")
+
+
+async def test_closing_the_cell_refuses_the_delete(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    """Scenario: 那一格關掉時四個端點都被拒絕 (``deleteTask``)."""
+    creator = await add_creator(account_db)
+    t1 = await add_task(account_db, created_by=creator)
+    member = await sign_in(client, account_db, "a@example.com", Role(t1.id, "project_leader"))
+    await set_cell(matrix_db, "user", VIEW, False)
+
+    assert_error(await delete_task(member, t1.id), 403, "PERMISSION_DENIED")
+    assert (await stored_task(account_db, t1.id)).archived_at is None
 
 
 @pytest.mark.parametrize("path", [ACCESS, CATALOG])

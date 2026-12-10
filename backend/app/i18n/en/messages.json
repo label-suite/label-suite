@@ -42,5 +42,7 @@
   "common.not_found": "The requested resource was not found.",
   "common.ok": "Success",
   "common.permission_denied": "You do not have permission to perform this action.",
-  "common.validation_failed": "Some fields are invalid. Please check the highlighted fields."
+  "common.validation_failed": "Some fields are invalid. Please check the highlighted fields.",
+  "task.delete_forbidden": "No permission to delete this task",
+  "task.not_draft": "This task can't be deleted in its current status"
 }
