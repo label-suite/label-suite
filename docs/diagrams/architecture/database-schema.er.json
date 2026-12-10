@@ -1339,7 +1339,7 @@
      "name": "config_payload",
      "type": "jsonb",
      "required": "required",
-     "note": "完整設定快照；Lite 層（SQLite）是 JSON 文字。來源：03-02 的十二列內嵌欄位全在這裡"
+     "note": "完整設定快照；Lite 層（SQLite）是 JSON 文字。來源：03-02 的十二列內嵌欄位全在這裡；其中 outputs 的每一項是輸出類型名單的 key，名單與順序由後端的輸出類型設定提供"
     },
     {
      "name": "content_digest",

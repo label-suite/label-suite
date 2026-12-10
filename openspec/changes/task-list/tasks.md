@@ -52,7 +52,7 @@
 
 ## 4. 資料表字典：依實作確認推導值
 
-- [ ] 4.1 依實作校正資料表字典與 ER（sd §資料模型異動；D1、D24）：本單沒有 schema 變更，不加落地標記也沒有新的 Alembic revision。確認 `docs/diagrams/architecture/data-table-dictionary.mdx` §`task` 組「不進表的推導值」寫的標記階段推導（草稿沒有階段；試標中、等待 IAA 確認是試標；正式標記中、已完成是正式標記）與 1.2 的 `stage_of` 一致，`docs/diagrams/architecture/database-schema.er.json` 的 `task_run.run_type` 說明同步；`task_config_version.config_payload` 的 `outputs` 說明寫明每一項是輸出類型名單的 key。不一致就改成實際，並在字典 §決策紀錄 加一列（依日期由新到舊）；一致就不動。跑 `pnpm check:er`、`pnpm check:specs`、`node scripts/check-citations.mjs --strict`。[@dba]
+- [x] 4.1 依實作校正資料表字典與 ER（sd §資料模型異動；D1、D24）：本單沒有 schema 變更，不加落地標記也沒有新的 Alembic revision。確認 `docs/diagrams/architecture/data-table-dictionary.mdx` §`task` 組「不進表的推導值」寫的標記階段推導（草稿沒有階段；試標中、等待 IAA 確認是試標；正式標記中、已完成是正式標記）與 1.2 的 `stage_of` 一致，`docs/diagrams/architecture/database-schema.er.json` 的 `task_run.run_type` 說明同步；`task_config_version.config_payload` 的 `outputs` 說明寫明每一項是輸出類型名單的 key。不一致就改成實際，並在字典 §決策紀錄 加一列（依日期由新到舊）；一致就不動。跑 `pnpm check:er`、`pnpm check:specs`、`node scripts/check-citations.mjs --strict`。[@dba]
 
 ## 5. 前端共用層（5.1～5.4 可平行，5.5 在它們全部完成後最後跑）
 
