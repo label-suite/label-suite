@@ -10,7 +10,9 @@ that fails; there is no default allow (security-agent-rules S3):
   ``NotFoundError``, so a non-member cannot tell whether the task exists.
 - 3a-3d: the key is whitelisted and enabled, its layer matches the operation's scope,
   the matrix version row exists, and every effective role's cell exists with at least
-  one on. Every refusal is the same ``PermissionDeniedError`` (``403``).
+  one on. "On" is the intersection of the stored value and the key's PRD ceiling
+  (``PermissionSpec.ceiling``): a cell outside the ceiling is off whatever the matrix
+  stores. Every refusal is the same ``PermissionDeniedError`` (``403``).
 - 4: the declared conditions, in order; each raises its own error.
   ``GroundTruthBarrier`` is the answer-isolation condition and refuses everyone.
 
@@ -20,7 +22,7 @@ values passed between them; the modules holding the data implement them and ``ap
 puts the provider and the reader in ``app.state``. Nothing is cached.
 """
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -147,7 +149,7 @@ class Authorizer:
         else:
             role_keys = frozenset(task_roles)
         lookup = await self._matrix.lookup(db, spec.layer, spec.key, role_keys)
-        version = self._require_cell(role_keys, lookup)
+        version = self._require_cell(role_keys, lookup, spec.ceiling)
         grant = AccessGrant(
             principal=principal,
             key=spec.key,
@@ -164,7 +166,8 @@ class Authorizer:
         """Report whether a system role's cell for a platform-layer key is on.
 
         It applies the same rules as step 3 (the key is whitelisted and enabled, its layer
-        is ``system``, the matrix version row exists, the role's cell exists and is on), but
+        is ``system``, the matrix version row exists, the role's cell exists and is on
+        inside the PRD ceiling), but
         a closed or missing cell is ``False`` instead of ``PermissionDeniedError``, because
         the caller wants a boolean and not a refusal. A role that is not a system role has
         no cell, so it is ``False`` too. Nothing is written and nothing is committed.
@@ -184,16 +187,12 @@ class Authorizer:
         if role not in SYSTEM_ROLES:
             return False
         try:
-            self._resolve_spec(key, task_scoped=False)
+            spec = self._resolve_spec(key, task_scoped=False)
         except PermissionDeniedError:
             return False
         role_keys = frozenset({role})
         lookup = await self._matrix.lookup(db, "system", key, role_keys)
-        try:
-            self._require_cell(role_keys, lookup)
-        except PermissionDeniedError:
-            return False
-        return True
+        return _cells_pass(role_keys, lookup.version, lookup.cells, spec.ceiling)
 
     async def check_conditions(
         self, grant: AccessGrant, conditions: Sequence[AccessCondition], db: AsyncSession
@@ -236,14 +235,31 @@ class Authorizer:
         return spec
 
     @staticmethod
-    def _require_cell(role_keys: frozenset[str], lookup: MatrixLookup) -> int:
-        if lookup.version is None:
-            raise PermissionDeniedError
-        if any(role not in lookup.cells for role in role_keys):
-            raise PermissionDeniedError
-        if not any(lookup.cells[role] for role in role_keys):
+    def _require_cell(
+        role_keys: frozenset[str], lookup: MatrixLookup, ceiling: Mapping[str, bool]
+    ) -> int:
+        if lookup.version is None or not _cells_pass(
+            role_keys, lookup.version, lookup.cells, ceiling
+        ):
             raise PermissionDeniedError
         return lookup.version
+
+
+def _cells_pass(
+    role_keys: frozenset[str],
+    version: int | None,
+    cells: Mapping[str, bool],
+    ceiling: Mapping[str, bool],
+) -> bool:
+    """Return whether step 3 passes for the effective roles: the one cell rule.
+
+    It passes when the version row exists, every role has a stored cell, and at least one
+    role's cell is stored on and inside the PRD ceiling. A role missing from ``ceiling`` is
+    outside it. No effective role never passes.
+    """
+    if version is None or any(role not in cells for role in role_keys):
+        return False
+    return any(cells[role] and ceiling.get(role, False) for role in role_keys)
 
 
 def get_authorizer(request: Request) -> Authorizer:

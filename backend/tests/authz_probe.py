@@ -13,7 +13,9 @@ For every whitelisted key there are three routes, so a test picks any key in any
 - ``acting_path(key, task_id, role)``: a task-scoped operation with an acting role.
 
 Further routes carry a key outside the whitelist (one platform-scope, one task-scoped),
-declared step-4 conditions and the ground-truth barrier. The condition doubles are
+declared step-4 conditions, and two routes that read ground truth behind the barrier: one
+needs ``task.detail.view``, the other ``annotation.annotate``, so an annotator reaches
+step 4 with a key inside his PRD ceiling. The condition doubles are
 module-level so a test can read their ``calls``; a test that does clears them first.
 Every success returns only ``{"granted": true}``.
 """
@@ -38,6 +40,7 @@ from app.core.schemas import ApiResponse, ResponseModel
 from tests.support.authz import PassingCondition, RefusingCondition
 
 __all__ = [
+    "ANNOTATE_ANSWER_PATH",
     "ANSWER_PATH",
     "EDIT_HIDDEN_CONDITION",
     "PASSING_CONDITIONS",
@@ -47,6 +50,7 @@ __all__ = [
     "ProbeTaskStateError",
     "acting_path",
     "add_authz_probes",
+    "annotate_answer_path",
     "answer_path",
     "conditions_path",
     "edit_hidden_path",
@@ -65,6 +69,7 @@ UNKNOWN_TASK_KEY = "task.unknown.view"
 
 PREFIX = "/authz-probe"
 ANSWER_PATH = PREFIX + "/tasks/{taskId}/ground-truth"
+ANNOTATE_ANSWER_PATH = PREFIX + "/tasks/{taskId}/annotate-ground-truth"
 
 
 class ProbeTaskStateError(AppError):
@@ -128,6 +133,11 @@ def edit_hidden_path(task_id: object) -> str:
 def answer_path(task_id: object) -> str:
     """Return the path of the ``task.detail.view`` probe that reads ground truth."""
     return "/api/v1" + ANSWER_PATH.replace("{taskId}", str(task_id))
+
+
+def annotate_answer_path(task_id: object) -> str:
+    """Return the path of the ``annotation.annotate`` probe that reads ground truth."""
+    return "/api/v1" + ANNOTATE_ANSWER_PATH.replace("{taskId}", str(task_id))
 
 
 REFUSING_CONDITIONS: dict[ConditionKind, RefusingCondition] = {
@@ -227,3 +237,9 @@ def add_authz_probes(router: APIRouter) -> None:
         conditions=[EDIT_HIDDEN_CONDITION],
     )
     _add_task_probe(router, ANSWER_PATH, view, conditions=[GroundTruthBarrier()])
+    _add_task_probe(
+        router,
+        ANNOTATE_ANSWER_PATH,
+        PermissionKey.ANNOTATION_ANNOTATE,
+        conditions=[GroundTruthBarrier()],
+    )

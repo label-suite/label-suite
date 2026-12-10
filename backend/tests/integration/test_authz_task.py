@@ -13,7 +13,7 @@ from collections.abc import Iterator
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.admin.models import AdminRolePermission
@@ -22,6 +22,7 @@ from tests.authz_probe import (
     PASSING_CONDITIONS,
     REFUSING_CONDITIONS,
     acting_path,
+    annotate_answer_path,
     answer_path,
     conditions_path,
     edit_hidden_path,
@@ -283,32 +284,28 @@ async def test_an_operation_passes_only_when_every_condition_passes(
 
 
 async def test_ground_truth_is_closed_to_every_role(
-    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine, tasks: Tasks
+    client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks
 ) -> None:
-    async with matrix_db.begin() as conn:
-        await conn.execute(
-            update(AdminRolePermission)
-            .where(
-                AdminRolePermission.role_type == "task",
-                AdminRolePermission.role_key == "annotator",
-                AdminRolePermission.permission_key == "task.detail.view",
-            )
-            .values(allowed=True)
-        )
+    """Scenario: 標準答案不經任何角色放行 (the matrix stays at its initial cells)."""
     t = tasks.t
+    view, annotate = task_path("task.detail.view", t), task_path("annotation.annotate", t)
     callers = [
-        await sign_in_member(
+        (await sign_in_member(
             client, account_db, "admin@example.com", t, "project_leader",
             system_role="super_admin",
-        ),
-        await sign_in_member(client, account_db, "leader@example.com", t, "project_leader"),
-        await sign_in_member(client, account_db, "reviewer@example.com", t, "reviewer"),
-        await sign_in_member(client, account_db, "annotator@example.com", t, "annotator"),
+        ), view, answer_path(t)),
+        (await sign_in_member(client, account_db, "leader@example.com", t, "project_leader"),
+         view, answer_path(t)),
+        (await sign_in_member(client, account_db, "reviewer@example.com", t, "reviewer"),
+         view, answer_path(t)),
+        # task.detail.view is outside the annotator's PRD ceiling; annotate is inside it.
+        (await sign_in_member(client, account_db, "annotator@example.com", t, "annotator"),
+         annotate, annotate_answer_path(t)),
     ]  # fmt: skip
 
-    for caller in callers:
-        assert_granted(await get(caller, task_path("task.detail.view", t)))
-        body = assert_status(await get(caller, answer_path(t)), 404, "NOT_FOUND")
+    for caller, plain, reads_answers in callers:
+        assert_granted(await get(caller, plain))
+        body = assert_status(await get(caller, reads_answers), 404, "NOT_FOUND")
         assert body["message"] == await not_found_message(caller)
         assert_no_answer(body, t)
 
