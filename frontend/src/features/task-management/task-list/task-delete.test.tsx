@@ -188,6 +188,50 @@ describe("刪除的結果", () => {
     ]);
   });
 
+  it("returns focus to 新增任務 after a delete (ui-design §響應式與 a11y 焦點)", async () => {
+    const user = userEvent.setup();
+    const served = serveTasks([taskItem({ name: DRAFT_NAME }), taskItem({ name: "另一個任務" })]);
+    server.use(
+      deleteHandler((taskId) => {
+        served.archive(taskId);
+        return deleted();
+      }),
+    );
+    renderTaskList();
+    await screen.findByRole("link", { name: DRAFT_NAME });
+    const { dialog } = await openDialog(user, DRAFT_NAME);
+
+    await user.click(within(dialog).getByRole("button", { name: "刪除" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "新增任務" })).toHaveFocus();
+    });
+  });
+
+  it("returns focus to the first remaining row after a delete when New Task is not shown", async () => {
+    const user = userEvent.setup();
+    const rows = [taskItem({ name: DRAFT_NAME }), taskItem({ name: "另一個任務" })];
+    let left = [...rows];
+    server.use(
+      catalogHandler(),
+      accessHandler(false),
+      listHandler(() => HttpResponse.json(pageBody({ items: left }))),
+      deleteHandler((taskId) => {
+        left = left.filter((task) => task.id !== taskId);
+        return deleted();
+      }),
+    );
+    renderTaskList();
+    await screen.findByRole("link", { name: DRAFT_NAME });
+    const { dialog } = await openDialog(user, DRAFT_NAME);
+
+    await user.click(within(dialog).getByRole("button", { name: "刪除" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "另一個任務" })).toHaveFocus();
+    });
+  });
+
   it("[03-01-S62] 系統管理員可以刪除草稿任務 (the screen half): the list goes back to the first page", async () => {
     const user = userEvent.setup();
     const target = taskItem({ name: "第二頁的草稿" });

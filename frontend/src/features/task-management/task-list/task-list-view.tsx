@@ -62,6 +62,24 @@ function useOpenTask(notify: Notify): (task: TaskListItem) => void {
   };
 }
 
+/**
+ * Where focus goes once a task is archived (task-list ui-design §響應式與 a11y
+ * 焦點, as user management does): 「新增任務」, or the first row left when that
+ * button is not shown, or the table when no row is left.
+ */
+function focusAfterArchive(card: HTMLElement | null, archivedId: string): HTMLElement | null {
+  const page = card?.parentElement ?? null;
+  const create = page?.querySelector<HTMLElement>("[role='search'] a[href]") ?? null;
+  if (create !== null) return create;
+  const rows = Array.from(card?.querySelectorAll<HTMLElement>("tbody tr[data-task-id]") ?? []);
+  const first = rows.find((row) => row.dataset.taskId !== archivedId);
+  return (
+    first?.querySelector<HTMLElement>("a[href]") ??
+    card?.querySelector<HTMLElement>("[data-slot='data-table']") ??
+    null
+  );
+}
+
 /** The task a delete confirmation is open for, and the button that opened it. */
 interface DeleteTarget {
   /** The task to archive. */
@@ -129,10 +147,10 @@ export function TaskListView({ model, notify, notice }: TaskListViewProps) {
             setTarget(null);
           }}
           returnFocus={() => {
-            // After an archive the row is about to go: focus the table instead.
-            const button = deletedRef.current ? null : target.button;
+            const archived = deletedRef.current;
             deletedRef.current = false;
-            if (button?.isConnected === true) return button;
+            if (archived) return focusAfterArchive(cardRef.current, target.task.id);
+            if (target.button.isConnected) return target.button;
             return cardRef.current?.querySelector<HTMLElement>("[data-slot='data-table']") ?? null;
           }}
         />
