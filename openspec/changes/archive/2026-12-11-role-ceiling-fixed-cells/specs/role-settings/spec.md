@@ -2,7 +2,7 @@
 
 ### Requirement: 讀取矩陣回傳整份已儲存的矩陣
 
-系統管理員讀取 `GET /api/v1/role-matrix` SHALL 得到 `200`，`data` 恰含 `version`、`roles`（5 個角色，依 `user`、`super_admin`、`project_leader`、`reviewer`、`annotator`）、`keys`（24 個權限鍵，每個帶 `layer`、`section`、`enabled`）與 `cells`（62 個適用格，每格帶 `allowed`、`fixed`）；錯層的格 MUST NOT 出現在 `cells`。`keys` 與 `cells` 依顯示順序排列：六段依序，同段依白名單登錄順序，同一鍵的格依角色欄順序。固定格（平台層 12 格與上限外的 23 個任務層格）的 `fixed` 為 `true`，其他格為 `false`。
+系統管理員讀 `GET /api/v1/role-matrix` SHALL 得 `200`，`data` 恰含 `version`、`roles`（5 個，依 `user`、`super_admin`、`project_leader`、`reviewer`、`annotator`）、`keys`（24 個鍵，各帶 `layer`、`section`、`enabled`）與 `cells`（62 個適用格，各帶 `allowed`、`fixed`）；錯層格 MUST NOT 在 `cells` 裡。`keys`、`cells` 依顯示順序（六段、登錄順序、角色欄）。固定格（平台層 12 格、任務層上限外 23 格）`fixed` 為 `true`，其餘 `false`。
 
 來源：06-02 §權限鍵、§適用格 第 1、3、6 條、§五個已登錄待啟用的鍵 第 5 條、§資料欄位、§固定格不能改 第 6、7 條；06-02-S11、S30、06-02-S40「待啟用的鍵仍有適用列」；api-contract §getRoleMatrix；本 change clarification Q2。
 
