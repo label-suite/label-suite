@@ -4,7 +4,8 @@
 uses (both are keyed on ``tmp_path``). PostgreSQL runs share one database, so the
 eight account tables and the avatar orphan scan cursor, which has no foreign key to
 cascade from, are emptied before and after each test; emptying ``users`` lifts the
-Seeder protection triggers for that one delete. ``matrix_db`` rewrites
+Seeder protection triggers for that one delete. The three task tables point at ``users``
+with ``RESTRICT``, so they are emptied first in the same transaction. ``matrix_db`` rewrites
 the role permission matrix to the admin-group migration's initial cells and
 version before and after each test that writes it. ``reset_audit_schema`` empties the
 append-only ``audit_events`` the only way it can be emptied: by stepping its revision
@@ -17,7 +18,7 @@ from typing import cast
 
 import pytest
 from alembic.script import ScriptDirectory
-from sqlalchemy import delete, insert, text
+from sqlalchemy import delete, insert, inspect, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.modules.account.models import (
@@ -32,11 +33,18 @@ from app.modules.account.models import (
 )
 from app.modules.account.models.avatar_reclaims import AccountAvatarOrphanScanCursor
 from app.modules.admin.models import AdminRolePermission, AdminRolePermissionVersion
+from app.modules.task.models import Task, TaskConfigVersion, TaskMembership
 from tests.conftest import alembic_config, run_alembic
 
 
 async def clear_accounts(engine: AsyncEngine) -> None:
-    """Delete every row of the eight account tables, children first, and the scan cursor."""
+    """Delete every row of the task tables, the eight account tables and the scan cursor.
+
+    Children go first, all in one transaction. The task tables are emptied first because
+    they restrict deleting accounts: memberships, then configuration versions, then tasks;
+    the task's deferred foreign key to its current version is only checked on commit. They
+    are skipped when they do not exist, as after ``reset_audit_schema`` steps below them.
+    """
     models = (
         AccountAvatarOrphanScanCursor,
         AccountEmailChangeRequest,
@@ -48,6 +56,9 @@ async def clear_accounts(engine: AsyncEngine) -> None:
         AccountSession,
     )
     async with engine.begin() as conn:
+        if await conn.run_sync(lambda sync: inspect(sync).has_table(Task.__tablename__)):
+            for task_model in (TaskMembership, TaskConfigVersion, Task):
+                await conn.execute(delete(task_model))
         for model in models:
             await conn.execute(delete(model))
         await _delete_users(conn)
