@@ -5,3 +5,4 @@
  */
 export { TaskListView, type TaskListViewProps } from "./task-list/task-list-view";
 export { useTaskList, type TaskListModel, type TaskListOptions } from "./task-list/use-task-list";
+export { releaseTaskListCaches } from "./task-list/task-list-cache";

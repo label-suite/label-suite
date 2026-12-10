@@ -23,6 +23,7 @@ import { avatarOwnerKey, useSavedAvatar } from "@/features/account-profile";
 import { DASHBOARD_HREF, PROFILE_HREF } from "@/lib/route-paths";
 
 import { useSessionCheckOnArrival } from "./session-check";
+import { useTabCacheRelease } from "./workspace-tabs/use-tab-cache-release";
 import { noteSidebarLink, useWorkspaceTabs } from "./workspace-tabs/use-workspace-tabs";
 
 /** A plain left click: modified and middle clicks are the browser's (new tab, new window). */
@@ -110,6 +111,7 @@ export function AppShellLayout() {
     [client, owner],
   );
   const tabs = useWorkspaceTabs(signedInUser?.id ?? null, viewport, closeShortcuts);
+  useTabCacheRelease();
   const model = buildSidebarNav({
     systemRole: signedInUser?.role ?? "user",
     // Until the source has answered, the sidebar reads as holding no task role (dashboard-shell D2).
