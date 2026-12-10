@@ -1093,6 +1093,12 @@
       "note": "The task list leaves no history entries (03-01-S73), so it only verifies that Back never jumps to another tab and the tab count stays the same; the sub-tab history in the Given is verified by #763 on the task detail page."
     },
     {
+      "id": "07-02-S65",
+      "status": "partial",
+      "issue": 738,
+      "note": "The task list change verifies the Task List name in English on a real tab; the Dataset Analysis List name, the only other page name the workspace-tabs change (#725) handed off for this scenario, is verified by #738, which builds that page."
+    },
+    {
       "id": "07-03-S10",
       "status": "partial",
       "issue": 759,
