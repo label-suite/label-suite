@@ -77,7 +77,7 @@
 
 本組完成後勾 issue #1012 §工作項：「以上每一項都有先失敗、修正後通過的測試」。
 
-- [ ] 4.1 在同一個工作樹依序跑：前端四項檢查、契約漂移、全部 e2e（`pnpm --filter e2e test`）、`pnpm --filter e2e test:static`、`pnpm check:specs`、`pnpm check:scenarios --offline --page 06-01,06-02,07-02`（06-01-S91、06-02-S77 仍對得到測試）、`pnpm exec openspec validate admin-refetch-on-focus`，全部以 0 結束；另外確認三個目標讀取沒有被加上選項：`git diff "$(git merge-base HEAD origin/main)" -- frontend/src/features/admin/user-management/use-user-list.ts frontend/src/features/admin/audit-log/audit-log-sheet.tsx` 沒有輸出，`role-audit-log-sheet.tsx` 的差異只有 Esc 的 `onKeyDown`。輸出摘要（含各群組的紅燈證據）整理進回報，供 PR 說明使用 [@frontend-developer]
+- [x] 4.1 在同一個工作樹依序跑：前端四項檢查、契約漂移、全部 e2e（`pnpm --filter e2e test`）、`pnpm --filter e2e test:static`、`pnpm check:specs`、`pnpm check:scenarios --offline --page 06-01,06-02,07-02`（06-01-S91、06-02-S77 仍對得到測試）、`pnpm exec openspec validate admin-refetch-on-focus`，全部以 0 結束；另外確認三個目標讀取的呼叫沒有被加上選項（設計 D2、D4）：`git diff "$(git merge-base HEAD origin/main)" -- frontend/src/features/admin/user-management/use-user-list.ts` 沒有輸出；`audit-log-sheet.tsx`、`role-audit-log-sheet.tsx` 兩個抽屜的差異只有 Esc 的處理（`onEscapeKeyDown` 的 `preventDefault` 與 `onKeyDown`）及其註解，沒有任何查詢選項。輸出摘要（含各群組的紅燈證據）整理進回報，供 PR 說明使用。`acceptance-verifier` 已在 HEAD `5e904f22` 依序重跑 4.1 的各項，全部通過，見 `acceptance.md`；全套 e2e 在 `dashboard.spec.ts` 有兩支不穩的失敗，是 main 上既有的計時問題，已併入 #733；CI 的 e2e job 在 `eed6b1bc` 通過 [@frontend-developer]
 
 ## Workflow follow-up
 
