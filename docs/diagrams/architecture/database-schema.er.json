@@ -1436,7 +1436,7 @@
      "name": "task_id",
      "type": "uuid",
      "required": "required",
-     "note": "任務作用域；FK → task.id，RESTRICT；唯一 (task_id, user_id, task_role)",
+     "note": "任務作用域；FK → task.id，RESTRICT；部分唯一索引 ix_task_membership_task_user_role_not_removed (task_id, user_id, task_role) WHERE membership_status <> 'removed'：同一任務同一人同一角色只有一列未移除的",
      "fk": "task"
     },
     {
@@ -1456,7 +1456,7 @@
      "name": "membership_status",
      "type": "varchar(16)",
      "required": "required",
-     "note": "成員狀態；CHECK 限 invited／active／disabled。來源：03-03：啟用、停用、邀請中。「邀請中」只能移除"
+     "note": "成員狀態；CHECK 限 invited／active／disabled／removed。來源：03-03：啟用、停用、邀請中。「邀請中」只能移除。removed 不是畫面上的狀態：移除不刪列，見下"
     },
     {
      "name": "last_activity_at",
@@ -1477,7 +1477,7 @@
      "note": "最後狀態變更"
     }
    ],
-   "description": "**同一人可以同時持有多個任務角色**，一個角色一列。\n\n[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位) 的「最後活動」**規則欄是 `—`**——規格只說成員清單要顯示它，沒說它怎麼來，所以存或算要另外決定。\n\n**存成欄位**：每次活動更新這一欄。代價是每個標記動作都要多寫一次；換到的是成員清單不必為了一個時間戳去查整張歷程表。另一個選項（取該成員最新一筆 `annotation_history_event` 的時間）已被排除。\n\n這與[盤點總帳](/notes/diagrams/architecture/data-field-inventory)把它歸為**持久**一致，兩份文件不必再對齊。\n\n**「任務角色加入時決定、之後唯讀」在 DB 擋不住。** 唯一限制 `(task_id, user_id, task_role)` 只保證不重複，**不保證沒人 UPDATE 那一欄**——那要在應用層擋，或加一個拒絕更新該欄的觸發器。\n\n**規格來源**：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)"
+   "description": "**同一人可以同時持有多個任務角色**，一個角色一列。\n\n[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位) 的「最後活動」**規則欄是 `—`**——規格只說成員清單要顯示它，沒說它怎麼來，所以存或算要另外決定。\n\n**存成欄位**：每次活動更新這一欄。代價是每個標記動作都要多寫一次；換到的是成員清單不必為了一個時間戳去查整張歷程表。另一個選項（取該成員最新一筆 `annotation_history_event` 的時間）已被排除。\n\n這與[盤點總帳](/notes/diagrams/architecture/data-field-inventory)把它歸為**持久**一致，兩份文件不必再對齊。\n\n**移除不刪列，改標 `removed`。** [03-03](/notes/specs/03-task-management/03-task-detail#移除與停用的後果) 移除之後已提交的紀錄全部保留，而 §六、§七、§九 以成員資格記操作者的表都以 RESTRICT 指向這張表，有紀錄之後那一列就刪不掉；03-03 又允許以同一個角色重新加入（換角色要先移除再加入、沒接受的邀請要先移除再邀一次）。所以重新加入是新的一列，舊的那一列標 `removed` 留著，讓舊紀錄仍串得起來；唯一限制只算未移除的列。`removed` 與邀請中、停用一樣不算生效。\n\n**「任務角色加入時決定、之後唯讀」在 DB 擋不住。** 部分唯一索引只保證未移除的列不重複，**不保證沒人 UPDATE 那一欄**——那要在應用層擋，或加一個拒絕更新該欄的觸發器。\n\n**規格來源**：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)"
   },
   {
    "name": "task_reviewer_roster_member",

@@ -787,10 +787,10 @@ import PluginView from '@/components/PluginView.astro';
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `id` | 成員資格主鍵 | `uuid` | NOT NULL | **PK** | — |
-| `task_id` | 任務作用域 | `uuid` | NOT NULL | **FK → `task.id`，RESTRICT**；**唯一 `(task_id, user_id, task_role)`** | — |
+| `task_id` | 任務作用域 | `uuid` | NOT NULL | **FK → `task.id`，RESTRICT**；**部分唯一索引** `ix_task_membership_task_user_role_not_removed (task_id, user_id, task_role) WHERE membership_status <> 'removed'`：同一任務同一人同一角色只有一列未移除的 | — |
 | `user_id` | 真實使用者 | `uuid` | NOT NULL | **FK → `users.id`，RESTRICT**；索引 `ix_task_membership_user_status (user_id, membership_status)`（平台成員的可見範圍與讀生效角色用） | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) |
 | `task_role` | 任務角色 | `varchar(24)` | NOT NULL | CHECK 限 `project_leader`／`annotator`／`reviewer` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**加入時決定、之後唯讀**；**同一個人可以各有一列** |
-| `membership_status` | 成員狀態 | `varchar(16)` | NOT NULL | CHECK 限 `invited`／`active`／`disabled` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：啟用、停用、邀請中。**「邀請中」只能移除** |
+| `membership_status` | 成員狀態 | `varchar(16)` | NOT NULL | CHECK 限 `invited`／`active`／`disabled`／`removed` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：啟用、停用、邀請中。**「邀請中」只能移除**。`removed` 不是畫面上的狀態：移除不刪列，見下 |
 | `last_activity_at` | 最後活動 | `timestamptz` | **可空** | — | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 的「最後活動」。**原始規劃沒有這一欄**；盤點總帳把它歸為持久，見下 |
 | `created_at` | 加入時間 | `timestamptz` | NOT NULL | — | — |
 | `updated_at` | 最後狀態變更 | `timestamptz` | NOT NULL | — | — |
@@ -803,7 +803,9 @@ import PluginView from '@/components/PluginView.astro';
 這與[盤點總帳](./data-field-inventory.mdx)把它歸為**持久**一致，兩份文件不必再對齊。
 :::
 
-**「任務角色加入時決定、之後唯讀」在 DB 擋不住。** 唯一限制 `(task_id, user_id, task_role)` 只保證不重複，**不保證沒人 UPDATE 那一欄**——那要在應用層擋，或加一個拒絕更新該欄的觸發器。
+**移除不刪列，改標 `removed`。** [03-03](../../specs/03-task-management/03-task-detail.mdx#移除與停用的後果) 移除之後已提交的紀錄全部保留，而 §六、§七、§九 以成員資格記操作者的表都以 RESTRICT 指向這張表，有紀錄之後那一列就刪不掉；03-03 又允許以同一個角色重新加入（換角色要先移除再加入、沒接受的邀請要先移除再邀一次）。所以重新加入是新的一列，舊的那一列標 `removed` 留著，讓舊紀錄仍串得起來；唯一限制只算未移除的列。`removed` 與邀請中、停用一樣不算生效。
+
+**「任務角色加入時決定、之後唯讀」在 DB 擋不住。** 部分唯一索引只保證未移除的列不重複，**不保證沒人 UPDATE 那一欄**——那要在應用層擋，或加一個拒絕更新該欄的觸發器。
 
 ### `task_reviewer_roster_member` — 審核員與仲裁者名冊
 
@@ -1487,13 +1489,13 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- | :--- | :--- |
 | 2 | `user_deletion_request` 在備份之外那一份放在哪個儲存、怎麼同步，以及從備份還原後重新套用刪除的程序 | 從備份還原後重新套用刪除 | 有備份環境的正式部署 change |
 | 3 | `dataset_version.withdrawal_reason` 是否必填 | 這一欄的可空性與 CHECK | — |
-| 4 | `task_membership` 的兩件事：成員被移除後那一列怎麼留、以同一個角色再加入時新舊兩列怎麼並存；以 Email 邀請還沒有帳號的人時，「邀請中」的資格怎麼記（`user_id` 目前必填） | `membership_status` 的允許值；唯一 `(task_id, user_id, task_role)` 要不要改成只限未移除的部分唯一；`user_id` 的可空性；之後以成員資格記操作者的各表 | 維護者 |
+| 4 | 以 Email 邀請還沒有帳號的人時，邀請怎麼記：`task_membership.user_id` 維持必填，只收已有帳號的人，需要時另建一張邀請表 | 03-03 以 Email 邀請還沒有帳號的人；重複邀請同一個角色要依 Email 還是依帳號判斷 | 03-03 成員管理的 change |
 
 ## 決策紀錄
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-10 | 任務層授權（規劃，待 Alembic 落地後校正）：`task`、`task_config_version`、`task_membership` 三張一起落地，`task` 分批、第一批九欄，後補的 `NOT NULL` 欄位要在第一筆任務寫入之前補齊；`task.status` 的五個值定名；`task.updated_at` 的索引定為 `ix_task_updated_at_id (updated_at, id)`；`task_membership.user_id` 加 `ix_task_membership_user_status (user_id, membership_status)`；`task_config_version` 另有唯一 `(task_id, id)` 當複合 FK 父鍵；延後複合 FK 寫明 `DEFERRABLE INITIALLY DEFERRED` 與 NO ACTION；`config_payload` 依 [ADR-003 的 D7](../../development/adr/003-backend-architecture.mdx#d7-資料庫分兩層) 在 PostgreSQL 用 `jsonb`；`config_payload.outputs[]` 的每一項定為輸出類型清單的 key；待決加第 4 列；表、欄與單欄 FK 的數目不變 | `task.status` 只寫「CHECK 限五值」；`updated_at` 只寫「索引」；`config_payload` 的 `json` | [#1019](https://github.com/label-suite/label-suite/issues/1019) |
+| 2026-12-10 | 任務層授權（規劃，待 Alembic 落地後校正）：`task`、`task_config_version`、`task_membership` 三張一起落地，`task` 分批、第一批九欄，後補的 `NOT NULL` 欄位要在第一筆任務寫入之前補齊；`task.status` 的五個值定名；`task.updated_at` 的索引定為 `ix_task_updated_at_id (updated_at, id)`；`task_membership.user_id` 加 `ix_task_membership_user_status (user_id, membership_status)`；`task_membership.membership_status` 加 `removed`，移除不刪列，唯一 `(task_id, user_id, task_role)` 改成只算未移除列的部分唯一索引 `ix_task_membership_task_user_role_not_removed`；`task_config_version` 另有唯一 `(task_id, id)` 當複合 FK 父鍵；延後複合 FK 寫明 `DEFERRABLE INITIALLY DEFERRED` 與 NO ACTION；`config_payload` 依 [ADR-003 的 D7](../../development/adr/003-backend-architecture.mdx#d7-資料庫分兩層) 在 PostgreSQL 用 `jsonb`；`config_payload.outputs[]` 的每一項定為輸出類型清單的 key；待決加第 4 列（以 Email 邀請還沒有帳號的人，`user_id` 維持必填）；表、欄與單欄 FK 的數目不變 | `task.status` 只寫「CHECK 限五值」；`updated_at` 只寫「索引」；`config_payload` 的 `json`；`membership_status` 的三個值與唯一 `(task_id, user_id, task_role)` | [#1019](https://github.com/label-suite/label-suite/issues/1019) |
 | 2026-12-07 | `account_email_change_request` 的寫入者加上本人在個人設定更換連結的 Google 帳號：與連結 Google 帳號相同，在同一筆交易刪掉待驗證的 Email 變更；欄位與約束不變 | 寫入者只列連結 Google 帳號 | [#953](https://github.com/label-suite/label-suite/issues/953) |
 | 2026-12-07 | `users` 的寫入者加上本人在個人設定更換連結的 Google 帳號：改寫 `google_subject` 與 `google_email`、保留 `hashed_password`；欄位、型別、限制與索引都不變，沒有 Alembic migration | `google_email` 備註只列連結、自動連結與 Google 登入三種寫入 | [#953](https://github.com/label-suite/label-suite/issues/953) |
 | 2026-12-07 | `users.anonymized_code` 與 `user_deletion_request` 已以 Alembic revision `504d4e0682a9` 落地，型別、可空與限制照本字典：`anonymized_code` 為可空 `char(6)`、無預設值，唯一索引 `ix_users_anonymized_code`；`user_deletion_request` 的主鍵為 `pk_user_deletion_request`，沒有 FK 與其他索引；`downgrade` 先刪表與索引，再以原生 `DROP COLUMN` 移除欄位，不重建 `users`，`account_session` 的列與 Seeder 觸發器都保留 | 已落地 13 張 → 14 張；`anonymized_code` 與 `user_deletion_request` 的規劃標記 | [#942](https://github.com/label-suite/label-suite/issues/942) |
