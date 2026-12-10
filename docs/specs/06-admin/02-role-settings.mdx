@@ -223,7 +223,7 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 | 任務管理 | :ref[推進任務生命週期]{id="term.perm-task-lifecycle-manage"} | `發布、退回 draft、結案、重試 IAA、停用資料隔離` | 「03 任務詳情」的 `E`（推進那一部分） |
 | 任務管理 | :ref[刪除草稿任務]{id="term.perm-task-delete"} | `刪除 draft 任務` | 「03 刪除草稿任務」那一列的 `D（限草稿）`，見下方第 6 條 |
 | 標記 | :ref[以標記員身分標記]{id="term.perm-annotate"} | `以 annotator 模式執行標記` | 「04 標記清單與標記工作區（產出標記）」 |
-| 標記 | :ref[以審核員身分審核]{id="term.perm-review"} | `以 reviewer 模式執行審核` | 「04 標記清單與標記工作區（審核與仲裁）」的審核員 `R/E` |
+| 標記 | :ref[以審核員身分審核]{id="term.perm-review"} | `以 reviewer 模式執行審核` | 「04 標記清單與標記工作區（審核與仲裁）」的審核員 `R/E`<mark>；專案負責人在同一列的 `R/E` 也涵蓋這個鍵，見[§固定格不能改](#固定格不能改)第 7 條</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
 | 標記 | :ref[處置最終例外]{id="term.perm-exception-resolve"} | `最終例外池四種處置` | 同上一列的專案負責人格（`R/E`），見下方第 7 條 |
 | 標記 | :ref[裁定爭議]{id="term.perm-dispute-adjudicate"} | `arbiter_ids 為空時由專案負責人裁定爭議` | 同上 |
 | 資料集 | :ref[看任務統計]{id="term.perm-dataset-stats-view"} | `檢視資料集統計` | 「05 資料集分析」 |
@@ -298,8 +298,8 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 | 刪除草稿任務 | 開 | <mark>關（固定）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>關（固定）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
 | 以標記員身分標記 | <mark>關（固定）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>關（固定）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | 開 |
 | 以審核員身分審核 | 關 | 開 | <mark>關（固定）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
-| 處置最終例外 | 開 | 關 | <mark>關（固定）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
-| 裁定爭議 | 開 | 關 | <mark>關（固定）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
+| 處置最終例外 | 開 | <mark>關（固定）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>關（固定）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
+| 裁定爭議 | 開 | <mark>關（固定）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>關（固定）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
 | 看任務統計 | 開 | 開 | <mark>關（固定）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
 | 看品質分析 | 開 | 開 | <mark>關（固定）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
 | 匯出資料 | 開 | <mark>關（固定）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>關（固定）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
@@ -473,30 +473,30 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 | 兩種系統角色 × 檢視儀表板 | **固定開啟** |
 | <mark>三種任務角色 × PRD 上限外的任務層格（判準與清單見第 6 條）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | **固定關閉** |
 
-2. 固定格在畫面上有**鎖頭圖示**，兩種系統角色欄的每一個固定格都有，平台成員欄的 6 格固定格也不例外（[§已確認決議](#已確認決議) Q21）<mark>；三種任務角色欄的固定格（第 6 條的 21 格）也一樣</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup>：
+2. 固定格在畫面上有**鎖頭圖示**，兩種系統角色欄的每一個固定格都有，平台成員欄的 6 格固定格也不例外（[§已確認決議](#已確認決議) Q21）<mark>；三種任務角色欄的固定格（第 6 條的 23 格）也一樣</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup>：
    - 固定開啟的格，鎖頭的滑鼠提示與螢幕報讀器念出的文字是 `固定開啟，不能修改`，英文是 `Always on, can't be changed`
    - 固定關閉的格是 `固定關閉，不能修改`，英文是 `Always off, can't be changed`
 3. 第 1 條第一列的理由是**平台不能把自己鎖在門外**：系統管理員的管理權限一旦關得掉，就可能再也沒有人能開回來
 4. 矩陣**不能**把平台成員的系統管理類格提升成開啟——那等於繞過系統角色這道硬邊界
 5. 新增系統管理類的鍵時，它的固定格要**一次建立到位**：系統管理員開、平台成員關
-6. <mark>**PRD 上限外的任務層格**一律**固定關閉**，系統管理員在這一頁打不開（[§已確認決議](#已確認決議) Q40）。判準是：這個任務層的鍵依[§權限鍵與它們對應的 PRD 格](#權限鍵與它們對應的-prd-格)第 2 條對到 [PRD §權限矩陣](../00-prd.mdx#權限矩陣) 的某一列，那一列給這個任務角色的是 `—`，或沒有這個鍵對到的那個字母（例如審核員在「03 任務詳情」只有 `R`，而「編輯任務設定」對到的是 `E`）。依目前的 14 個任務層鍵逐格對照，共 **21 格**（已啟用的 10 個鍵佔 15 格，待啟用的 4 個鍵佔 6 格），逐格如下：</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup>
+6. <mark>**PRD 上限外的任務層格**一律**固定關閉**，系統管理員在這一頁打不開（[§已確認決議](#已確認決議) Q40）。判準是：這個任務層的鍵依[§權限鍵與它們對應的 PRD 格](#權限鍵與它們對應的-prd-格)第 2 條對到 [PRD §權限矩陣](../00-prd.mdx#權限矩陣) 的某一列，那一列給這個任務角色的是 `—`，或沒有這個鍵對到的那個字母（例如審核員在「03 任務詳情」只有 `R`，而「編輯任務設定」對到的是 `E`）。「處置最終例外」與「裁定爭議」對到的是 PRD 給專案負責人、只用在最終例外池的那個 `E`（[§權限鍵與它們對應的 PRD 格](#權限鍵與它們對應的-prd-格)第 7 條），所以審核員雖然在同一列有 `R/E`，這兩格仍在上限外。依目前的 14 個任務層鍵逐格對照，共 **23 格**（已啟用的 10 個鍵佔 15 格，待啟用的 4 個鍵佔 8 格），逐格如下：</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup>
 
 | 任務層的鍵 | 固定關閉的角色 | PRD 那一列給這個角色的 |
 | :--- | :--- | :--- |
-| 檢視任務詳情 | 標記員 | 「03 任務詳情」標記員 `—` |
-| 編輯任務設定 | 審核員、標記員 | 「03 任務詳情」審核員只有 `R`、標記員 `—`，而這個鍵對到的是 `E` |
-| 管理任務成員與任務角色 | 審核員、標記員 | 同上 |
-| 推進任務生命週期（待啟用） | 審核員、標記員 | 同上 |
-| 刪除草稿任務（待啟用） | 審核員、標記員 | 「03 刪除草稿任務」審核員、標記員都是 `—` |
-| 以標記員身分標記 | 專案負責人、審核員 | 「04 標記清單與標記工作區（產出標記）」專案負責人、審核員都是 `—` |
-| 以審核員身分審核 | 標記員 | 「04 標記清單與標記工作區（審核與仲裁）」標記員 `—` |
-| 處置最終例外（待啟用） | 標記員 | 同上 |
-| 裁定爭議（待啟用） | 標記員 | 同上 |
-| 看任務統計 | 標記員 | 「05 資料集分析」標記員 `—` |
-| 看品質分析 | 標記員 | 同上 |
-| 匯出資料 | 審核員、標記員 | 「03 匯出標記結果」審核員、標記員都是 `—` |
-| 看資料匯入與版本 | 標記員 | 「05 資料匯入與版本」標記員 `—` |
-| 匯入資料並建立版本 | 審核員、標記員 | 同一列審核員只有 `R`、標記員 `—`，而這個鍵對到的是 `C` |
+| <mark>檢視任務詳情</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | 標記員 | 「03 任務詳情」標記員 `—` |
+| <mark>編輯任務設定</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | 審核員、標記員 | 「03 任務詳情」審核員只有 `R`、標記員 `—`，而這個鍵對到的是 `E` |
+| <mark>管理任務成員與任務角色</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | 審核員、標記員 | 同上 |
+| <mark>推進任務生命週期（待啟用）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | 審核員、標記員 | 同上 |
+| <mark>刪除草稿任務（待啟用）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | 審核員、標記員 | 「03 刪除草稿任務」審核員、標記員都是 `—` |
+| <mark>以標記員身分標記</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | 專案負責人、審核員 | 「04 標記清單與標記工作區（產出標記）」專案負責人、審核員都是 `—` |
+| <mark>以審核員身分審核</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | 標記員 | 「04 標記清單與標記工作區（審核與仲裁）」標記員 `—` |
+| <mark>處置最終例外（待啟用）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | 審核員、標記員 | 同一列標記員 `—`；這個鍵對到的是專案負責人只用在最終例外池的 `E`，PRD 沒有給審核員 |
+| <mark>裁定爭議（待啟用）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | 審核員、標記員 | 同上 |
+| <mark>看任務統計</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | 標記員 | 「05 資料集分析」標記員 `—` |
+| <mark>看品質分析</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | 標記員 | 同上 |
+| <mark>匯出資料</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | 審核員、標記員 | 「03 匯出標記結果」審核員、標記員都是 `—` |
+| <mark>看資料匯入與版本</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | 標記員 | 「05 資料匯入與版本」標記員 `—` |
+| <mark>匯入資料並建立版本</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | 審核員、標記員 | 同一列審核員只有 `R`、標記員 `—`，而這個鍵對到的是 `C` |
 
 7. <mark>專案負責人 ×「以審核員身分審核」**屬上限內**，不是固定格：PRD 在「04 標記清單與標記工作區（審核與仲裁）」那一列給專案負責人 `R/E`；初始值是關，系統管理員打開就生效（[§已確認決議](#已確認決議) Q41）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup>
 
@@ -556,7 +556,7 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 - 矩陣想把平台成員的系統管理類格改成開啟 → **拒絕**；不得繞過系統角色硬邊界
 - 想關掉系統管理員的任何系統管理類權限 → **拒絕**
 - 想改兩種系統角色的「檢視儀表板」 → **拒絕**（固定開啟）
-- <mark>想打開 PRD 上限外的任務層格（[§固定格不能改](#固定格不能改)第 6 條的 21 格）→ **拒絕**（固定關閉）；不得放寬 PRD 上限</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup>
+- <mark>想打開 PRD 上限外的任務層格（[§固定格不能改](#固定格不能改)第 6 條的 23 格）→ **拒絕**（固定關閉）；不得放寬 PRD 上限</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup>
 - <mark>專案負責人的「以審核員身分審核」被當成固定格鎖住 → 違規；它屬上限內</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup>
 - 儲存含**非白名單**的鍵 → 拒絕
 - 儲存含**錯層**的格 → 拒絕
@@ -621,7 +621,7 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 - **固定格與待啟用的鍵**
   - 想把系統管理員的系統管理類格關掉 → 那一格有鎖頭、改不動
   - 送出的內容硬是改了固定格 → 儲存被拒絕
-  - <mark>想打開標記員的「檢視任務詳情」，或其他 PRD 上限外的任務層格 → 那一格有鎖頭、改不動；待啟用的鍵上限外的那幾格也一樣</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup>
+  - <mark>想打開標記員的「檢視任務詳情」，或其他 PRD 上限外的任務層格 → 那一格有鎖頭、改不動；待啟用的鍵上限外的那幾格也一樣，包括審核員的「處置最終例外」與「裁定爭議」</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup>
   - <mark>專案負責人的「以審核員身分審核」→ 沒有鎖頭，打得開也存得下</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup>
   - 以待啟用的鍵做授權判斷 → 按認不得的鍵拒絕，而對應操作**仍然做得到**（走原本的閘門）
   - 待啟用的鍵在矩陣上**仍然有格**，而且算進適用格的總數
@@ -728,11 +728,12 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 | 06-02-S75 | 多格不合法時只點名第一格 | 送出的內容有三格不合法：「檢視任務詳情」的標記員格、「編輯任務設定」的審核員格與標記員格 | 儲存 | 拒絕；錯誤通知 `無法儲存：「標記員 × 檢視任務詳情」等 3 格的設定不合法，你的修改仍保留。`，三格都加上錯誤色外框並顯示 `這一格的設定不合法` |
 | 06-02-S76 | 儲存時發現存檔不可信就丟掉修改 | 編輯模式下已改過某些格，這期間已儲存的矩陣變成：(1) 含一個認不得的權限鍵；(2) 把系統管理員的「進入角色權限設定頁」固定格關掉了 | 儲存 | (1) 拒絕這次儲存，未儲存的修改被丟掉；畫面顯示與載入時相同的錯誤橫幅（標題 `已儲存的權限設定有問題，整份無法顯示`、說明 `存檔裡有認不得的權限鍵，或固定格被改過。已儲存的內容保持原樣，沒有被覆蓋；處理好之前不能編輯。`、一個 `重試` 按鈕）與錯誤通知 `已儲存的權限設定有問題，整份無法顯示`，沒有新的文案；(2) 授權先擋下，儲存按沒有權限拒絕，內容區換成規格 07-03 的無權限畫面：標題 `無法開啟角色權限設定`（英文 `Can't open role settings`）、說明 `目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。`（英文 `Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.`）、按鈕 `回儀表板`（英文 `Back to Dashboard`），按了回到儀表板；不顯示 (1) 的錯誤橫幅 |
 | 06-02-S77 | 錯誤通知蓋在操作紀錄抽屜上時按 Esc | 系統管理員已開啟操作紀錄抽屜，頁面上有一則錯誤通知蓋在抽屜上 | 按 Esc | 抽屜關閉，回到矩陣頁；錯誤通知仍留在頁面上 |
-| 06-02-S78 | 上限外的任務層格固定關閉 | <mark>編輯模式；分兩種格：(1) 標記員的「檢視任務詳情」；(2) 審核員的「刪除草稿任務」（待啟用的鍵）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>嘗試打開那一格</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>兩種都一樣：那一格有鎖頭，滑鼠提示與螢幕報讀器念出的文字都是 `固定關閉，不能修改`；英文介面下兩者都是 `Always off, can't be changed`；改不動，仍是關</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
+| 06-02-S78 | 上限外的任務層格固定關閉 | <mark>編輯模式；分三種格：(1) 標記員的「檢視任務詳情」；(2) 審核員的「刪除草稿任務」（待啟用的鍵）；(3) 審核員的「處置最終例外」（待啟用的鍵，審核員在 PRD 同一列有 `R/E`）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>嘗試打開那一格</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>三種都一樣：那一格有鎖頭，滑鼠提示與螢幕報讀器念出的文字都是 `固定關閉，不能修改`；英文介面下兩者都是 `Always off, can't be changed`；改不動，仍是關</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
 | 06-02-S79 | 上限外的格送成開被拒絕 | <mark>送出的內容把審核員的「編輯任務設定」設成開</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>儲存</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>拒絕，錯誤通知 `無法儲存：「審核員 × 編輯任務設定」的設定不合法，你的修改仍保留。`；已儲存的矩陣沒有變，那一格仍是關</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
 | 06-02-S80 | 存檔裡上限外的格被打開也整份拒絕載入 | <mark>已儲存的矩陣把標記員的「檢視任務詳情」存成開</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>進入角色設定頁</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>整份拒絕載入：顯示錯誤橫幅，標題 `已儲存的權限設定有問題，整份無法顯示`，附一個 `重試` 按鈕；矩陣一格都不顯示，已儲存的內容沒有被改動</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
 | 06-02-S81 | 存檔被改壞時授權仍把上限外的格當關 | <mark>已儲存的矩陣把標記員的「檢視任務詳情」存成開；某人在某個任務只有標記員這個任務角色</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>他開啟那個任務的任務詳情</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>授權判斷把那一格當成關，他進不了任務詳情，結果與那一格存成關時相同</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
-| 06-02-S82 | 專案負責人的以審核員身分審核可以打開 | <mark>編輯模式下已把專案負責人的「以審核員身分審核」打開，那一格沒有鎖頭</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>儲存</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>儲存成功並顯示 `角色權限設定已儲存`，那一格存成開</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
+| 06-02-S82 | 專案負責人的以審核員身分審核打得開 | <mark>編輯模式，專案負責人的「以審核員身分審核」是關</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>打開那一格</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>那一格沒有鎖頭，切成開；頁首出現 `有未儲存的變更` 橫幅</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
+| 06-02-S83 | 專案負責人的以審核員身分審核存得下 | <mark>編輯模式下已把專案負責人的「以審核員身分審核」打開</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>儲存</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> | <mark>儲存成功並顯示 `角色權限設定已儲存`，那一格存成開</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup> |
 
 ## 待釐清
 
@@ -972,7 +973,7 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 
 ### Q25. 五個已登錄、待啟用的鍵，畫面上要不要標示？能不能編輯？（已定案，維護者裁定 2026-12-08<mark>；上限外的格固定關閉、不能編輯，見 Q40</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup>）
 
-- [x] 不標示、可以編輯；存下的值在啟用後直接生效
+- [x] 不標示、可以編輯<mark>（固定格除外：上限外的格固定關閉、不能編輯，由 Q40 限定）</mark><sup>[#1019](https://github.com/label-suite/label-suite/issues/1019)</sup>；存下的值在啟用後直接生效
 - [ ] 標示為待啟用，而且不能編輯
 
 > 理由：原本 §資料欄位 自承這是缺口。不標示與畫面一致，也不必新增文案；授權判斷照舊按「認不得的鍵」拒絕（[§五個已登錄、待啟用的鍵](#五個已登錄待啟用的鍵)第 3 條）。
@@ -1113,8 +1114,10 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 - [ ] 維持原樣：預設關，系統管理員可以打開，打開就生效
 - [ ] 這一頁照樣打得開，只在授權判斷時一律當成關
 
-> 理由：[PRD §權限矩陣](../00-prd.mdx#權限矩陣) 的兩張表是上限，這一頁只能在表內收窄（[§這一頁碰不到的東西](#這一頁碰不到的東西)第 5 條）；但原本的固定格只有系統管理類的鍵與檢視儀表板，儲存的五個拒絕條件也擋不到超出上限的格，所以任務層有 21 格（例如標記員 ×「檢視任務詳情」、審核員 ×「編輯任務設定」）在上限外、預設關，卻打得開也存得下。任務層的格一旦真正決定授權結果，打開這些格就等於放寬上限，標記員甚至能進到任務詳情。改成固定關閉，畫面上就不會留一個打開了也沒效果的開關；授權判斷另外套用上限，存檔被改壞時也守得住。
-> 判準與 21 格的清單見[§固定格不能改](#固定格不能改)第 6 條：已啟用的 10 個鍵佔 15 格，待啟用的 4 個鍵佔 6 格。待啟用的鍵上限外的格同樣固定關閉，所以 Q25 的「可以編輯」不含這些格。專案負責人 ×「以審核員身分審核」屬上限內，見 Q41。
+> 理由：[PRD §權限矩陣](../00-prd.mdx#權限矩陣) 的兩張表是上限，這一頁只能在表內收窄（[§這一頁碰不到的東西](#這一頁碰不到的東西)第 5 條）；但原本的固定格只有系統管理類的鍵與檢視儀表板，儲存的五個拒絕條件也擋不到超出上限的格，所以任務層有 23 格（例如標記員 ×「檢視任務詳情」、審核員 ×「編輯任務設定」）在上限外、預設關，卻打得開也存得下。任務層的格一旦真正決定授權結果，打開這些格就等於放寬上限，標記員甚至能進到任務詳情。改成固定關閉，畫面上就不會留一個打開了也沒效果的開關；授權判斷另外套用上限，存檔被改壞時也守得住。
+> 判準與 23 格的清單見[§固定格不能改](#固定格不能改)第 6 條：已啟用的 10 個鍵佔 15 格，待啟用的 4 個鍵佔 8 格。
+> 依 PRD，審核員不處置最終例外、不裁定爭議：這兩個鍵對到的是 PRD 給專案負責人、只用在最終例外池的那個 `E`（[§權限鍵與它們對應的 PRD 格](#權限鍵與它們對應的-prd-格)第 7 條）；審核員在同一列的 `R/E` 是審核與擔任仲裁者，由「以審核員身分審核」承接，最終例外池的收尾審核員不可（[規格 04-02 §正式上線之後的授權](../04-annotation/02-annotation-workspace.mdx#正式上線之後的授權) 第 9、11 條）。所以審核員這兩格雖然在同一列有 `R/E`，仍算上限外。
+> 待啟用的鍵上限外的格同樣固定關閉，所以 Q25 的「可以編輯」不含這些格。專案負責人 ×「以審核員身分審核」屬上限內，見 Q41。
 > 落地位置：[§預設矩陣：每一格的初始值](#預設矩陣每一格的初始值)第 2 條、[§矩陣儲存的五個拒絕條件](#矩陣儲存的五個拒絕條件)第 1 條、[§授權判斷的順序](#授權判斷的順序)第 3 條、[§固定格不能改](#固定格不能改)第 1、2、6 條、[§這一頁碰不到的東西](#這一頁碰不到的東西)第 5 條、[§資料欄位](#資料欄位)的「啟用狀態」、[§卡控機制](#卡控機制)、[§邊界情況（Edge Case）](#邊界情況edge-case)、[§驗收標準](#驗收標準)的「待啟用的鍵仍有適用列」「上限外的任務層格固定關閉」「上限外的格送成開被拒絕」「存檔裡上限外的格被打開也整份拒絕載入」「存檔被改壞時授權仍把上限外的格當關」。
 > 來源：維護者 2026-12-10，[#1019](https://github.com/label-suite/label-suite/issues/1019) clarification Q1
 
@@ -1124,14 +1127,14 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 - [ ] 算上限外：列進 Q40 的固定關閉格
 
 > 理由：PRD 在「04 標記清單與標記工作區（審核與仲裁）」那一列給專案負責人 `R/E`，並註明他的 `E` 只用在最終例外池；這一頁把那一格對到的「處置最終例外」「裁定爭議」（[§權限鍵與它們對應的 PRD 格](#權限鍵與它們對應的-prd-格)第 7 條），正是那個 `E` 的用途。初始值照舊是關。
-> 落地位置：[§固定格不能改](#固定格不能改)第 7 條、[§卡控機制](#卡控機制)、[§邊界情況（Edge Case）](#邊界情況edge-case)、[§驗收標準](#驗收標準)的「專案負責人的以審核員身分審核可以打開」。
+> 落地位置：[§權限鍵與它們對應的 PRD 格](#權限鍵與它們對應的-prd-格)第 2 條、[§固定格不能改](#固定格不能改)第 7 條、[§卡控機制](#卡控機制)、[§邊界情況（Edge Case）](#邊界情況edge-case)、[§驗收標準](#驗收標準)的「專案負責人的以審核員身分審核打得開」「專案負責人的以審核員身分審核存得下」。
 > 來源：維護者 2026-12-10，[#1019](https://github.com/label-suite/label-suite/issues/1019) clarification Q2
 
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1019](https://github.com/label-suite/label-suite/issues/1019) | 2026-12-10 | 頁首、§規格（預設矩陣 第 2 條、矩陣儲存的五個拒絕條件 第 1 條、授權判斷的順序 第 3 條、固定格不能改 第 1、2 條與新增第 6、7 條、這一頁碰不到的東西 第 5 條）、§資料欄位（啟用狀態）、§卡控機制、§邊界情況、§驗收標準、§待釐清、§已確認決議（Q25 標註，新增 Q40、Q41）；清掉上一輪（#1012）的變更標示，內容不變 | PRD 上限外的任務層格預設關，但不是固定格：系統管理員在這一頁打得開，儲存不擋，授權判斷照存的值；待啟用的四個任務層鍵每一格都可以編輯 | 上限外的任務層格改成固定關閉，判準與 21 格的清單在 §固定格不能改 第 6 條：畫面上有鎖頭、改不動，送成開就拒絕儲存，存檔裡被打開就整份拒絕載入，授權判斷不論存的值一律當成關；專案負責人 ×「以審核員身分審核」屬上限內、不是固定格；待啟用的鍵上限外的格同樣固定，Q25 的「可以編輯」不含固定格；新增三條卡控、三條邊界情況與 Scenario `06-02-S78` 到 `06-02-S82`，改寫一條卡控（鎖頭含任務角色欄）與 `06-02-S40` 的 Then；頁首與待釐清改成四十一題 | **新增 Q40、Q41**（維護者裁定 2026-12-10，#1019 clarification Q1、Q2） |
+| [#1019](https://github.com/label-suite/label-suite/issues/1019) | 2026-12-10 | 頁首、§規格（權限鍵與它們對應的 PRD 格 第 2 條、預設矩陣 第 2 條、矩陣儲存的五個拒絕條件 第 1 條、授權判斷的順序 第 3 條、固定格不能改 第 1、2 條與新增第 6、7 條、這一頁碰不到的東西 第 5 條）、§資料欄位（啟用狀態）、§卡控機制、§邊界情況、§驗收標準、§待釐清、§已確認決議（Q25 標註，新增 Q40、Q41）；清掉上一輪（#1012）的變更標示，內容不變 | PRD 上限外的任務層格預設關，但不是固定格：系統管理員在這一頁打得開，儲存不擋，授權判斷照存的值；待啟用的四個任務層鍵每一格都可以編輯；「以審核員身分審核」只對到審核員那一格 | 上限外的任務層格改成固定關閉，判準與 23 格的清單在 §固定格不能改 第 6 條，審核員的「處置最終例外」「裁定爭議」依 PRD 也算上限外：畫面上有鎖頭、改不動，送成開就拒絕儲存，存檔裡被打開就整份拒絕載入，授權判斷不論存的值一律當成關；專案負責人 ×「以審核員身分審核」屬上限內、不是固定格，權限鍵對照表註明專案負責人同一列的 `R/E` 也涵蓋這個鍵；待啟用的鍵上限外的格同樣固定，Q25 的「可以編輯」不含固定格；新增三條卡控、三條邊界情況與 Scenario `06-02-S78` 到 `06-02-S83`，改寫一條卡控（鎖頭含任務角色欄）與 `06-02-S40` 的 Then；頁首與待釐清改成四十一題 | **新增 Q40、Q41**（維護者裁定 2026-12-10，#1019 clarification Q1、Q2） |
 | [#1012](https://github.com/label-suite/label-suite/issues/1012) | 2026-12-10 | 頁首、§邊界情況（操作紀錄）、§驗收標準、§待釐清、§已確認決議（新增 Q39）；清掉上一輪（#995）的變更標示，內容不變 | 規格沒有寫操作紀錄抽屜開著、頁面上的錯誤通知蓋在抽屜上時按 Esc 會怎樣 | 抽屜關閉，錯誤通知留在頁面上，與規格 06-01 的異動紀錄面板一致；新增 Scenario `06-02-S77`；頁首與待釐清改成三十九題 | **新增 Q39**（維護者裁定 2026-12-10，#1012） |
 | [#995](https://github.com/label-suite/label-suite/issues/995) | 2026-12-09 | §規格（操作紀錄抽屜 第 9 條）、§驗收標準（`06-02-S61`）、§待釐清、§已確認決議（Q29 標註，新增 Q38）；清掉上一輪（#729）的變更標示，內容不變 | 操作紀錄的時間固定用台北時間（UTC+8）顯示，與使用者管理（06-01）的異動紀錄依裝置時區不一致 | 依瀏覽者裝置的時區顯示成 `YYYY-MM-DD HH:mm`，畫面不標時區偏移；不新增 Scenario，只改 `06-02-S61` 的 Then；頁首與待釐清改成三十八題 | **新增 Q38**（維護者裁定 2026-12-09，#995） |
 | [#729](https://github.com/label-suite/label-suite/issues/729) | 2026-12-08 | §規格（怎麼進來、誰進得來 第 9 條，讀回的矩陣不合法時 第 7 條、儲存用樂觀鎖 第 7 條、儲存成功與失敗的回饋 第 11 條的畫面寫法）、§業務流程（E4）、§卡控機制、§邊界情況、§驗收標準（`06-02-S10`、`06-02-S50`、`06-02-S76`）、§待釐清、§已確認決議（Q30、Q31、Q36 標註，新增 Q37）；流程圖 E4 同步 | 系統管理員自己因版本資料不存在，或系統管理員 × 角色設定兩格壞掉被拒絕時，只寫「顯示沒有權限」，沒有文案與返回去處；`06-02-S76` 的 Given 觸發不到那兩格的情形 | 內容區換成規格 07-03 的無權限畫面：標題 `無法開啟角色權限設定`、說明、返回按鈕 `回儀表板`（中英文逐字寫在「怎麼進來、誰進得來」第 9 條），只有已不是系統管理員的人由守門導回儀表板；`06-02-S10`（2）、`06-02-S50`、`06-02-S76` 的 Then 逐字列出這個畫面，`06-02-S76` 分兩種存檔，驗收標準仍 75 列；頁首與待釐清改成三十七題 | **新增 Q37**（維護者裁定 2026-12-08，#729 clarification Q22） |
