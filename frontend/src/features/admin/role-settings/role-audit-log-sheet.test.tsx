@@ -467,23 +467,27 @@ const EXPORT_CELL = "審核員 × 下載/匯出資料結果";
 interface DrawerUnderToastProps {
   /** The query cache the drawer reads through. */
   client: QueryClient;
-  /** Whether the error toast is shown next to the open drawer. */
+  /** Whether the drawer is open; open unless set to false. */
+  drawer?: boolean;
+  /** Whether the error toast is shown. */
   toast: boolean;
   /** Called when the drawer asks to close. */
   onClose: () => void;
 }
 
-/** The open drawer, with an error toast mounted beside it once `toast` is set. */
-function DrawerUnderToast({ client, toast, onClose }: DrawerUnderToastProps) {
+/** The drawer and an error toast in one toast host, each mounted while its flag is set. */
+function DrawerUnderToast({ client, drawer = true, toast, onClose }: DrawerUnderToastProps) {
   return (
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <RoleAuditLogSheet
-          side="right"
-          onClose={onClose}
-          onAccessLost={() => undefined}
-          returnFocus={null}
-        />
+        {drawer ? (
+          <RoleAuditLogSheet
+            side="right"
+            onClose={onClose}
+            onAccessLost={() => undefined}
+            returnFocus={null}
+          />
+        ) : null}
         {toast ? <Toast variant="error" message={SAVE_FAILED} /> : null}
         <ToastViewport />
       </ToastProvider>
@@ -514,6 +518,40 @@ async function expectClosedWithToastAndDraft(): Promise<void> {
 }
 
 describe("the drawer under an error toast", () => {
+  it("closes once on Esc with no toast shown: Radix and the keydown handler do not both close it", async () => {
+    const user = userEvent.setup();
+    server.use(matrixChangesHandler([]));
+    const onClose = vi.fn();
+    render(<DrawerUnderToast client={createQueryClient()} toast={false} onClose={onClose} />);
+    const drawer = screen.getByRole("dialog", { name: "操作紀錄" });
+    await within(drawer).findByText("尚無操作紀錄");
+    within(drawer).getByRole("button", { name: "關閉" }).focus();
+
+    await user.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("[06-02-S77] closes once on Esc when it opened over an error toast already shown, and the toast stays", async () => {
+    const user = userEvent.setup();
+    server.use(matrixChangesHandler([]));
+    const client = createQueryClient();
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <DrawerUnderToast client={client} drawer={false} toast onClose={onClose} />,
+    );
+    await screen.findByText(SAVE_FAILED);
+    rerender(<DrawerUnderToast client={client} toast onClose={onClose} />);
+    const drawer = screen.getByRole("dialog", { name: "操作紀錄" });
+    await within(drawer).findByText("尚無操作紀錄");
+    within(drawer).getByRole("button", { name: "關閉" }).focus();
+
+    await user.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(SAVE_FAILED)).toBeInTheDocument();
+  });
+
   it("[06-02-S77] closes on Esc when an error toast shown after it opened is the top layer, and the toast stays", async () => {
     const user = userEvent.setup();
     server.use(matrixChangesHandler([]));
@@ -530,7 +568,7 @@ describe("the drawer under an error toast", () => {
 
     await user.keyboard("{Escape}");
 
-    expect(onClose).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.getByText(SAVE_FAILED)).toBeInTheDocument();
   });
 

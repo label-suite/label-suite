@@ -709,6 +709,20 @@ function PanelUnderToast({ client, panel, toast, onClose }: PanelUnderToastProps
 }
 
 describe("the panel under an error toast", () => {
+  it("closes once on Esc with no toast shown: Radix and the keydown handler do not both close it", async () => {
+    const user = userEvent.setup();
+    server.use(historyHandler({}));
+    const onClose = vi.fn();
+    render(<PanelUnderToast client={createQueryClient()} panel toast={false} onClose={onClose} />);
+    const panel = screen.getByRole("dialog", { name: "異動紀錄" });
+    await within(panel).findByText("尚無異動紀錄");
+    within(panel).getByRole("button", { name: "關閉" }).focus();
+
+    await user.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("[06-01-S91] still closes on Esc when an error toast shown after it opened is the top layer, and the toast stays", async () => {
     const user = userEvent.setup();
     server.use(historyHandler({}));
@@ -725,7 +739,7 @@ describe("the panel under an error toast", () => {
 
     await user.keyboard("{Escape}");
 
-    expect(onClose).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.getByText("錯誤提示")).toBeInTheDocument();
   });
 
@@ -745,7 +759,7 @@ describe("the panel under an error toast", () => {
 
     await user.keyboard("{Escape}");
 
-    expect(onClose).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.getByText("錯誤提示")).toBeInTheDocument();
   });
 

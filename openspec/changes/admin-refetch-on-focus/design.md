@@ -49,13 +49,14 @@
 
 ### D4 Esc 寫在 `RoleAuditLogSheet` 自己
 
-`RoleAuditLogSheet` 的 `SheetContent` 加 `onKeyDown`：`event.key === "Escape"` 時呼叫 `onClose`，寫法與註解照 `features/admin/audit-log/audit-log-sheet.tsx` 的同一段。兩種先後順序、提示種類與重複呼叫 `onClose` 的分析見 system-design §Esc：錯誤提示蓋在操作紀錄抽屜上 › 改法；「提示不分種類」是設計推論（clarification D7），所以只寫進 design，不寫進 spec。
+`RoleAuditLogSheet` 的 `SheetContent` 加 `onKeyDown`：`event.key === "Escape"` 時呼叫 `onClose`；同時加 `onEscapeKeyDown` 呼叫 `event.preventDefault()`，關掉 Radix 自己的 Esc 關閉，讓 `onKeyDown` 成為按鍵關閉的唯一路徑，同一次 Esc 只呼叫一次 `onClose`，不論有沒有提示、誰先出現。`features/admin/audit-log/audit-log-sheet.tsx` 原本是 Radix 與 `onKeyDown` 各關一次，一併改成同一寫法。理由：Radix 只讓最上層在 `document` 的擷取階段處理 Esc；抽屜是最上層時它先 `preventDefault`、再以 `onOpenChange(false)` 關掉抽屜，同一個事件接著冒泡到 `onKeyDown`；提示是最上層時，提示自己的 `onEscapeKeyDown` 也會 `preventDefault`。兩種情況到了 `onKeyDown` 時 `event.defaultPrevented` 都是 true，分不出 Radix 有沒有關過。焦點由 Radix 的焦點陷阱留在抽屜內，所以 `onKeyDown` 一定收得到 Esc。兩種先後順序與提示種類的分析見 system-design §Esc：錯誤提示蓋在操作紀錄抽屜上 › 改法；「提示不分種類」是設計推論（clarification D7），所以只寫進 design，不寫進 spec。
 
 替代方案：
 
 - **放進 `components/ui/sheet.tsx`**：會改變每一個抽屜，超出維護者「改角色設定那邊」的裁定（ui-design §元件樹 的放置理由）。不採用。
 - **改 `components/ui/toast.tsx` 讓提示吃 Esc**：違反 `design/system/components/toast.md` §鍵盤與焦點，維護者明示不改。不採用。
-- **抽共用 helper**：只有一行，多一層間接（[R4](../../../docs/development/rules/agent-rules.mdx#r4-不過度抽象)、[F5](../../../docs/development/rules/frontend-agent-rules.mdx#f5-重用與不過度抽象)）。不採用。
+- **在 `onKeyDown` 以 `event.defaultPrevented` 判斷 Radix 是否已關閉**：抽屜是最上層與提示是最上層兩種情況都是 true，分不出來。不採用。
+- **抽共用 helper**：每個抽屜只有兩個事件處理，多一層間接（[R4](../../../docs/development/rules/agent-rules.mdx#r4-不過度抽象)、[F5](../../../docs/development/rules/frontend-agent-rules.mdx#f5-重用與不過度抽象)）。不採用。
 
 ### D5 先寫全部紅燈，再改那一行預設
 
@@ -131,7 +132,7 @@
 - [事件派送的對象錯了，測試永遠通過] → 每支新測試都先在改動前的程式上看到紅燈（D5），兩支舊測試另以暫時改動證明（D8）。
 - [`onlineManager` 是模組層級的單例，離線狀態漏到下一支測試] → `afterEach` 呼叫 `onlineManager.setOnline(true)`。
 - [e2e 依賴 8 秒的背景恢復，時間抓不準] → 沿用同檔既有的兩個 helper 與門檻，不另設等待；派送之後以派送當下為錨點再撐 `HOLD_AFTER_RESTORE_MS`，讓重讀有時間換掉畫面（D7）。
-- [沒有提示時，Esc 讓 `onClose` 被呼叫兩次] → `RoleSettingsView` 的 `onClose` 只是 `setHistoryOpen(false)`，重複呼叫沒有副作用，與使用者管理相同（system-design §Esc › 改法）。
+- [Radix 與 `onKeyDown` 都處理 Esc，同一次按鍵呼叫兩次 `onClose`] → 兩個抽屜的 `onEscapeKeyDown` 都取消 Radix 自己的 Esc 關閉，Esc 只經 `onKeyDown` 關一次（D4）；由兩個抽屜各一支「沒有提示時按 Esc」與「提示先出現、再開抽屜」的 harness 測試以 `toHaveBeenCalledTimes(1)` 鎖住。前提是焦點在抽屜內，由 Radix 的焦點陷阱保證。
 - [其他系統管理員的新增或修改，要等切回頁籤或自己操作才看得到] → 這正是規格 07-02 Q12 的取捨；寫在 proposal §Impact 的使用者看得到的差異。
 - [動到共用層 `frontend/src/app/`] → 本單不與其他產品單同一波平行（AGENTS.md Dispatch）。
 - [#730 已規劃逐處明寫兩個 `false`] → 本單合併後由主 session 在 #730 留言，請它沿用預設（clarification P4）；它若先合併，多寫的 `false` 也只是多餘、不會出錯。
