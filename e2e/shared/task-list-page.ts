@@ -1,0 +1,165 @@
+/**
+ * Locators and steps the task list journeys share (task-list tasks 8.2): the
+ * page, its table and toast, the workspace tabs and the overview menu. Waits
+ * are web-first assertions or expect.poll; there is no fixed sleep.
+ */
+import type { Locator, Page } from "@playwright/test";
+
+import { createAccount, type TestAccount } from "./accounts.ts";
+import { expect } from "./fixtures/index.ts";
+
+export const LIST_PATH = "/task-management/task-list";
+export const DESKTOP = { width: 1470, height: 900 };
+export const PHONE = { width: 390, height: 844 };
+export const TABLET = { width: 820, height: 1180 };
+export const VIEW_NOTICE = "無權限檢視任務列表";
+export const BLOCKED_TITLE = "無法開啟任務列表";
+export const BLOCKED_DESCRIPTION =
+  "目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。";
+export const DATASET_NOTICE = "資料集分析需要你在這個任務擔任專案負責人或審核員。";
+
+/** A platform member for one journey. */
+export function member(name = "任務列表旅程"): TestAccount {
+  return createAccount({ name });
+}
+
+/** A system administrator for one journey. */
+export function admin(name = "任務列表管理員"): TestAccount {
+  return createAccount({ name, role: "super_admin" });
+}
+
+/** Matches the list's path with exactly `query` (none by default). */
+export function listUrl(query = ""): RegExp {
+  const escaped = `${LIST_PATH}${query}`.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^[a-z]+://[^/]+${escaped}$`);
+}
+
+/** The list's own heading. */
+export function listHeading(page: Page, name = "任務列表"): Locator {
+  return page.getByRole("tabpanel").getByRole("heading", { level: 1, name, exact: true });
+}
+
+/** The task table. */
+export function table(page: Page, name = "任務列表"): Locator {
+  return page.getByRole("table", { name, exact: true });
+}
+
+/** The table row of the task named `name`. */
+export function rowOf(page: Page, name: string): Locator {
+  return table(page)
+    .getByRole("row")
+    .filter({ has: page.getByRole("link", { name, exact: true }) });
+}
+
+/** Opens the list at `query` and waits for its heading and its first answer. */
+export async function openList(page: Page, query = ""): Promise<void> {
+  await page.goto(`${LIST_PATH}${query}`);
+  await expect(listHeading(page)).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "載入中" })).toHaveCount(0);
+}
+
+/** The shell's one toast. */
+export function toast(page: Page): Locator {
+  return page.locator("[data-slot='toast']");
+}
+
+/** The main navigation: the sidebar on a desktop, the bottom bar on a phone. */
+export function mainNav(page: Page): Locator {
+  return page.getByRole("navigation", { name: "主導覽" });
+}
+
+/** The workspace tab strip. */
+export function tabBar(page: Page): Locator {
+  return page.getByTestId("workspace-tab-bar");
+}
+
+/** Every workspace tab, left to right. */
+export function tabs(page: Page): Locator {
+  return tabBar(page).getByRole("tab", { includeHidden: true });
+}
+
+/** The tab titles, left to right. */
+export async function tabTitles(page: Page): Promise<string[]> {
+  return tabs(page).evaluateAll((all) => all.map((each) => each.getAttribute("title") ?? ""));
+}
+
+/** The index of the active tab. */
+export async function activeIndex(page: Page): Promise<number> {
+  return tabs(page).evaluateAll((all) =>
+    all.findIndex((each) => each.getAttribute("aria-selected") === "true"),
+  );
+}
+
+/** Closes the tab at `index` with its close button. */
+export async function closeTabAt(page: Page, index: number): Promise<void> {
+  const target = tabs(page).nth(index);
+  await target.hover();
+  const title = (await target.getAttribute("title")) ?? "";
+  await target
+    .locator("xpath=..")
+    .getByRole("button", { name: `關閉 ${title}`, exact: true })
+    .click();
+}
+
+/** Opens the overview menu and returns it. */
+export async function openOverview(page: Page): Promise<Locator> {
+  await page.getByRole("button", { name: /^(已開啟 \d+ 頁|\d+ tabs? open)$/ }).click();
+  const menu = page.getByTestId("workspace-tab-overview-menu");
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** The document is no wider than the window. */
+export async function expectNoSideScroll(page: Page): Promise<void> {
+  const widths = await page.evaluate(() => ({
+    document: document.documentElement.scrollWidth,
+    window: document.documentElement.clientWidth,
+  }));
+  expect(widths.document, "the page has no horizontal scrollbar").toBeLessThanOrEqual(
+    widths.window,
+  );
+}
+
+/** The box of a visible locator. */
+export async function boxOf(locator: Locator): Promise<{
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}> {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error(`no box for ${locator.toString()}`);
+  return box;
+}
+
+/** No two of `locators` overlap. */
+export async function expectNoOverlap(locators: readonly Locator[]): Promise<void> {
+  const boxes = await Promise.all(locators.map(boxOf));
+  for (const [i, a] of boxes.entries()) {
+    for (const b of boxes.slice(i + 1)) {
+      const apart =
+        a.x + a.width <= b.x + 0.5 ||
+        b.x + b.width <= a.x + 0.5 ||
+        a.y + a.height <= b.y + 0.5 ||
+        b.y + b.height <= a.y + 0.5;
+      expect(apart, `${JSON.stringify(a)} and ${JSON.stringify(b)} overlap`).toBe(true);
+    }
+  }
+}
+
+/**
+ * Scrolls `locator` to the middle of the window (or the page to its end when it
+ * cannot get there) and expects it clear of the phone's bottom navigation.
+ */
+export async function expectAboveBottomNav(page: Page, locator: Locator): Promise<void> {
+  await locator.evaluate((element) => {
+    element.scrollIntoView({ block: "center" });
+  });
+  const nav = await boxOf(mainNav(page));
+  const box = await boxOf(locator);
+  expect(
+    box.y + box.height,
+    `${locator.toString()} sits above the bottom navigation`,
+  ).toBeLessThanOrEqual(nav.y + 0.5);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+}

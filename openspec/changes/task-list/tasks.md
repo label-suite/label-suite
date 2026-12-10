@@ -78,8 +78,8 @@
 
 ## 8. E2E：跨頁旅程與移交的列表端驗收
 
-- [ ] 8.1 E2E 的任務種子（決策 13）：新增 `e2e/shared/task_db.py`（比照 `e2e/shared/account_db.py`：在 `backend/` 以 `uv run python` 執行，透過 ORM 寫任務、設定版本與成員資格，可指定名稱、狀態、輸出類型、更新時間、封存與成員狀態，輸出一份 JSON；不發登入 cookie）與 `e2e/shared/tasks.ts`（Playwright 端的呼叫包裝，比照 `e2e/shared/accounts.ts`）；關矩陣某一格走真實的角色設定 API，比照 `e2e/admin/role-settings.spec.ts`。驗證：`pnpm --filter e2e test:static` 通過（共用檔沒有固定等待與寫死的主機埠）。[@frontend-developer]
-- [ ] 8.2 任務列表旅程：新增 `e2e/task-management/task-list.spec.ts`，真前後端與真瀏覽器，帳號以 `e2e/shared/accounts.ts` 建立、經真登入頁登入：
+- [x] 8.1 E2E 的任務種子（決策 13）：新增 `e2e/shared/task_db.py`（比照 `e2e/shared/account_db.py`：在 `backend/` 以 `uv run python` 執行，透過 ORM 寫任務、設定版本與成員資格，可指定名稱、狀態、輸出類型、更新時間、封存與成員狀態，輸出一份 JSON；不發登入 cookie）與 `e2e/shared/tasks.ts`（Playwright 端的呼叫包裝，比照 `e2e/shared/accounts.ts`）；關矩陣某一格走真實的角色設定 API，比照 `e2e/admin/role-settings.spec.ts`。驗證：`pnpm --filter e2e test:static` 通過（共用檔沒有固定等待與寫死的主機埠）。[@frontend-developer]
+- [x] 8.2 任務列表旅程：新增 `e2e/task-management/task-list.spec.ts`，真前後端與真瀏覽器，帳號以 `e2e/shared/accounts.ts` 建立、經真登入頁登入：
   - 03-01：`[03-01-S01]`、`[03-01-S02]`、`[03-01-S03]`、`[03-01-S07]` 的畫面那一半、`[03-01-S38]`、`03-01-S54` 的列表端（不標 ID，標題寫 spec 的 Scenario 名稱）、`03-01-S67` 的列表端（不標 ID）、`[03-01-S68]` 的畫面那一半、「桌機的通知位置」、「窄螢幕上出現通知」、「手機能完整操作」；
   - 失權（真矩陣）：`[03-01-S04]`、`[03-01-S05]` 的 API 與畫面合起來的整條（畫面的斷言同 7.6：沒有任務名稱或筆數、沒有任務列表頁籤）、`[03-01-S77]`、`[03-01-S78]`、`[03-01-S69]`、`[03-01-S06]` 的第 (4) 種（真的送出 `DELETE` 被擋、任務未封存）；
   - 移交（標題寫原規格的 ID，依 `scenario-coverage` 的寫法）：`[07-01-S19]`（#720）、`[07-01-S28]`、`[07-01-S58]`；`[02-01-S20]` 與 `[07-01-S15]` 的卡 A 到達（#722，spec `dashboard`「卡 A 實際到達任務列表」）；#725 的 `07-02-S01`、`S03`、`S04`、`S05`、`S19`、`S20`、`S26`、`S28`、`S29`、`S80`、`S82` 與 `S65` 的任務列表那一項；#852 指向 #730 的 19 筆 07-02 與 `07-01-S60`～`S62`（`07-02-S69` 以不同查詢條件的任務列表頁籤湊滿八個，D11）；`07-02-S25` 只驗列表端（spec「上一頁只在同一個頁籤內移動（列表端）」，不標 ID）；`07-03-S10` 的列表端（spec「資料集分析被擋下又失去檢視任務列表時只顯示一句」，不標 ID）；

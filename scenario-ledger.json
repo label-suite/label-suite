@@ -107,138 +107,6 @@
       "note": "Both layers fully verify the Then; e2e owns it because being taken back to the sign-in page is something only the browser journey can observe."
     },
     {
-      "id": "07-02-S21",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-02-S22",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-02-S31",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-02-S32",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-02-S33",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-02-S37",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-02-S43",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-02-S45",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-02-S46",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-02-S47",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-02-S48",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-02-S49",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-02-S51",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-02-S52",
-      "status": "moved",
-      "issue": 730,
-      "note": "Moved out of the app-shell-review-findings change (#852) to #730: with only the dashboard tab, the only target is the tab already active, so \"no tab switch\" cannot fail; it needs two real tabs."
-    },
-    {
-      "id": "07-02-S68",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-02-S69",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-02-S71",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-02-S76",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-02-S81",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-01-S60",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-01-S61",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
-      "id": "07-01-S62",
-      "status": "moved",
-      "issue": 730,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
       "id": "07-01-S69",
       "owner": "e2e",
       "note": "Both layers fully verify the Then; e2e owns it because the Then is what the browser shows after a real sidebar navigation re-checks the session and lands on the sign-in page, with the trace id line and no internal code or path (error-trace-id #941)."
@@ -1091,6 +959,56 @@
       "id": "07-01-S12",
       "owner": "e2e",
       "note": "Several layers carry this ID; e2e owns it because which sidebar item carries aria-current on the real role settings page is seen in the browser; the frontend tests check the route declaration and the marking alone."
+    },
+    {
+      "id": "03-01-S01",
+      "owner": "integration",
+      "note": "The Then is split: the backend integration test verifies the list API returns exactly the member's two tasks, and the e2e journey that the page shows only those two; integration owns it because the scope is decided by the real query."
+    },
+    {
+      "id": "03-01-S02",
+      "owner": "integration",
+      "note": "The Then is split: the backend integration test verifies a system administrator's list holds every unarchived task, and the e2e journey that the page shows them and not the archived one; integration owns it because the scope is decided by the real query."
+    },
+    {
+      "id": "03-01-S07",
+      "owner": "integration",
+      "note": "The Then is split: the backend integration test verifies scope parameters on the API change nothing, and the e2e journey that the page opened with them still shows only the member's tasks; integration owns it because the parameters are ignored by the API."
+    },
+    {
+      "id": "03-01-S68",
+      "owner": "integration",
+      "note": "The Then is split: the backend integration test verifies the list response carries no answer fields, and the e2e journey that the page shows only task information; integration owns it because the allowlist is enforced by the API."
+    },
+    {
+      "id": "03-01-S04",
+      "owner": "e2e",
+      "note": "Both layers verify the screen; e2e owns it because only the browser journey closes the real matrix cell, so the refusal and the way back to the dashboard are checked together end to end."
+    },
+    {
+      "id": "03-01-S05",
+      "owner": "e2e",
+      "note": "Both layers verify the screen; e2e owns it because only the browser journey removes the real matrix row, so the refusal and the way back to the dashboard are checked together end to end."
+    },
+    {
+      "id": "03-01-S06",
+      "owner": "e2e",
+      "note": "The frontend test covers all five actions with a stubbed refusal; e2e owns it because the confirmed delete is sent to the real API with the real matrix cell closed and the task is read back unarchived."
+    },
+    {
+      "id": "03-01-S69",
+      "owner": "e2e",
+      "note": "Both layers verify the blocked screen; e2e owns it because only the browser journey closes the real matrix cell and switches back through the real tab bar and sidebar."
+    },
+    {
+      "id": "03-01-S77",
+      "owner": "e2e",
+      "note": "Both layers verify the screen; e2e owns it because only the browser journey closes the real matrix cell and counts the real tabs left after the sidebar click."
+    },
+    {
+      "id": "03-01-S78",
+      "owner": "e2e",
+      "note": "Both layers verify the blocked screen; e2e owns it because only the browser journey closes the real matrix cell and switches to the conditioned tab through the real tab bar."
     },
     {
       "id": "03-01-S16",
