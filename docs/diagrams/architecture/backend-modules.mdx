@@ -2121,7 +2121,7 @@ classDiagram
     +keys() tuple~str~
     +is_known(key str) bool
     +name(key str, locale str) str
-    +options() tuple~OutputTypeOption~
+    +options(locale str) tuple~OutputTypeOption~
   }
   class TaskStatuses {
     <<constants statuses.py>>
