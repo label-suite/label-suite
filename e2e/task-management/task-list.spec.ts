@@ -346,7 +346,7 @@ test.describe("handed over from the shell and the dashboard", () => {
     await expect(page.getByRole("button", { name: "展開側欄" })).toBeVisible();
   });
 
-  test("[02-01-S20][07-01-S15] 卡 A 實際到達任務列表", async ({ page }) => {
+  test("卡 A 實際到達任務列表", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await signIn(page, member());
 
