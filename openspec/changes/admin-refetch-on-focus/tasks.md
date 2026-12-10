@@ -40,7 +40,7 @@
 
 本組完成後勾 issue #1012 §工作項：「角色設定的操作紀錄抽屜被錯誤提示蓋住時，Esc 直接關抽屜，錯誤提示留在頁面上（與使用者管理一致）」。
 
-- [ ] 2.1 先寫 06-02-S77 的紅燈測試，再讓操作紀錄抽屜被錯誤提示蓋住時按 Esc 仍關閉（TDD；design D4、D7、D9）：
+- [x] 2.1 先寫 06-02-S77 的紅燈測試，再讓操作紀錄抽屜被錯誤提示蓋住時按 Esc 仍關閉（TDD；design D4、D7、D9）：
   - 測試 `frontend/src/features/admin/role-settings/role-audit-log-sheet.test.tsx`，三支都以 `[06-02-S77]` 開頭：
     - harness（比照 `audit-log-sheet.test.tsx`「the panel under an error toast」）：`RoleAuditLogSheet` 開著，之後才掛上 error 變體的 `Toast`，焦點在抽屜的「關閉」上按 Esc：`onClose` 被呼叫、錯誤提示仍在。改動前失敗。
     - 真實頁面（`renderRoleSettings`）：按「編輯」、改一格、按「儲存」，`PUT /api/v1/role-matrix` 延遲後回 `500 INTERNAL_ERROR`；回應前按「操作紀錄」，等錯誤提示「無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。」出現，焦點在抽屜內按 Esc：操作紀錄抽屜不在、錯誤提示仍在、焦點回到「操作紀錄」、改過的那一格仍是改過的值、「有未儲存的變更」仍在。改動前失敗。
@@ -48,14 +48,14 @@
   - 實作 `frontend/src/features/admin/role-settings/role-audit-log-sheet.tsx`：`SheetContent` 加 `onKeyDown`，`event.key === "Escape"` 時呼叫 `onClose`，寫法與英文註解照 `frontend/src/features/admin/audit-log/audit-log-sheet.tsx` 的同一段；不改 `frontend/src/components/ui/sheet.tsx`、`frontend/src/components/ui/toast.tsx` 與 `role-settings-view.tsx`。
   - 對照 `docs/diagrams/architecture/frontend-routes.mdx` §頁面與功能元件 `RoleSettingsPage` 列（ui-ux 已寫入 Esc）：與實作一致就不改，不同才依程式校正。
   - 驗證：該測試檔全部通過；回報附兩支紅燈改動前的失敗訊息摘要。[@frontend-developer]
-- [ ] 2.2 06-01-S91 的守門測試（使用者管理現況已符合，不改程式；design D7、D9；clarification D5）：
+- [x] 2.2 06-01-S91 的守門測試（使用者管理現況已符合，不改程式；design D7、D9；clarification D5）：
   - `frontend/src/features/admin/audit-log/audit-log-sheet.test.tsx`，三支都以 `[06-01-S91]` 開頭：
     - 「the panel under an error toast」既有那支改名，除了 `onClose` 被呼叫，補斷言錯誤提示仍在。
     - 同一個 harness 新增一支：先畫錯誤提示、再掛上面板，焦點在面板的「關閉」上按 Esc：`onClose` 被呼叫、錯誤提示仍在。
     - 真實頁面（`renderUserManagement`，照 ui-design §瀏覽器重現方式 第 4 點）：Rachel Su 那一列的「重發設定密碼信」（`POST /api/v1/users/{userId}/password-setup-mails`）延遲後回 `503 ACCOUNT_SETUP_MAIL_FAILED`；按下後、回應前開另一列的「查看 … 的異動紀錄」，等錯誤提示出現，焦點在面板內按 Esc：`dialog` 不在、錯誤提示仍在、焦點回到那一列的「查看 … 的異動紀錄」。harness 的 `onClose` 是 `vi.fn()`，證明不了面板關閉後回到列表，由這一支證明。
   - 三支改動前就通過：這是現況的守門測試，不是 TDD 紅燈；比照 T2 例外的寫法在回報寫明，由主 session 寫進 PR 說明。
   - 驗證：該測試檔全部通過。[@frontend-developer]
-- [ ] 2.3 驗證本組：前端四項檢查通過；契約漂移無差異；`pnpm check:scenarios --offline --page 06-01,06-02` 的輸出裡，06-01-S91、06-02-S77 不在 `UNMATCHED`、`NO_OWNER`、`OWNER_NOT_NEEDED` 之列；`scenario-ledger.json` 不改（兩個 ID 都只在 `frontend/src` 一個測試位置，design D9） [@frontend-developer]
+- [x] 2.3 驗證本組：前端四項檢查通過；契約漂移無差異；`pnpm check:scenarios --offline --page 06-01,06-02` 的輸出裡，06-01-S91、06-02-S77 不在 `UNMATCHED`、`NO_OWNER`、`OWNER_NOT_NEEDED` 之列；`scenario-ledger.json` 不改（兩個 ID 都只在 `frontend/src` 一個測試位置，design D9） [@frontend-developer]
 
 ## 3. 修好兩支沒有真的驗到回焦的既有測試（system-design 技術待決 4）
 

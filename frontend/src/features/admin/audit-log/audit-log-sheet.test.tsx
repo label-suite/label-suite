@@ -2,7 +2,7 @@
  * The change history panel (spec 06-01 §異動紀錄; user-management ui-design
  * §元件樹 AuditLogSheet, §畫面狀態, §文案 AL-*), opened from a row of the list.
  */
-import { QueryClientProvider, onlineManager } from "@tanstack/react-query";
+import { QueryClientProvider, onlineManager, type QueryClient } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
@@ -23,6 +23,7 @@ import {
   DISABLED_ROW,
   INVITEE_ROW,
   MEMBER_ROW,
+  SETUP_MAILS_URL,
   accountChangesBody,
   userErrorBody,
   userErrorResponse,
@@ -674,39 +675,116 @@ describe("no read when the window regains focus or the connection comes back (sp
   });
 });
 
+/** Props of {@link PanelUnderToast}. */
+interface PanelUnderToastProps {
+  /** The query cache the panel reads through. */
+  client: QueryClient;
+  /** Whether the panel is open. */
+  panel: boolean;
+  /** Whether the error toast is shown. */
+  toast: boolean;
+  /** Called when the panel asks to close. */
+  onClose: () => void;
+}
+
+/** The panel and an error toast in one toast host, each mounted while its flag is set. */
+function PanelUnderToast({ client, panel, toast, onClose }: PanelUnderToastProps) {
+  return (
+    <QueryClientProvider client={client}>
+      <ToastProvider>
+        {panel ? (
+          <AuditLogSheet
+            target={MEMBER_ROW}
+            side="right"
+            onClose={onClose}
+            onAccessLost={() => undefined}
+            returnFocus={null}
+          />
+        ) : null}
+        {toast ? <Toast variant="error" message="錯誤提示" /> : null}
+        <ToastViewport />
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+}
+
 describe("the panel under an error toast", () => {
-  it("still closes on Esc when an error toast shown over it is the top layer", async () => {
+  it("[06-01-S91] still closes on Esc when an error toast shown after it opened is the top layer, and the toast stays", async () => {
     const user = userEvent.setup();
     server.use(historyHandler({}));
-    const onClose = vi.fn();
-    function Harness({ toast }: { toast: boolean }) {
-      return (
-        <QueryClientProvider client={client}>
-          <ToastProvider>
-            <AuditLogSheet
-              target={MEMBER_ROW}
-              side="right"
-              onClose={onClose}
-              onAccessLost={vi.fn()}
-              returnFocus={null}
-            />
-            {toast ? <Toast variant="error" message="錯誤提示" /> : null}
-            <ToastViewport />
-          </ToastProvider>
-        </QueryClientProvider>
-      );
-    }
     const client = createQueryClient();
-    const { rerender } = render(<Harness toast={false} />);
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <PanelUnderToast client={client} panel toast={false} onClose={onClose} />,
+    );
     const panel = screen.getByRole("dialog", { name: "異動紀錄" });
     await within(panel).findByText("尚無異動紀錄");
-    rerender(<Harness toast />);
+    rerender(<PanelUnderToast client={client} panel toast onClose={onClose} />);
     await screen.findByText("錯誤提示");
     within(panel).getByRole("button", { name: "關閉" }).focus();
 
     await user.keyboard("{Escape}");
 
     expect(onClose).toHaveBeenCalled();
+    expect(screen.getByText("錯誤提示")).toBeInTheDocument();
+  });
+
+  it("[06-01-S91] closes on Esc when it opened over an error toast already shown, and the toast stays", async () => {
+    const user = userEvent.setup();
+    server.use(historyHandler({}));
+    const client = createQueryClient();
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <PanelUnderToast client={client} panel={false} toast onClose={onClose} />,
+    );
+    await screen.findByText("錯誤提示");
+    rerender(<PanelUnderToast client={client} panel toast onClose={onClose} />);
+    const panel = screen.getByRole("dialog", { name: "異動紀錄" });
+    await within(panel).findByText("尚無異動紀錄");
+    within(panel).getByRole("button", { name: "關閉" }).focus();
+
+    await user.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalled();
+    expect(screen.getByText("錯誤提示")).toBeInTheDocument();
+  });
+
+  it("[06-01-S91] on the page, Esc closes the panel the failed-resend toast came over, back to the list with the toast kept", async () => {
+    const user = userEvent.setup();
+    let sending = false;
+    let answer: () => void = () => undefined;
+    server.use(
+      historyHandler({ [MEMBER_ROW.id]: FIVE_CHANGES }),
+      http.post(SETUP_MAILS_URL, async () => {
+        sending = true;
+        // The resend fails only after the panel has been opened.
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return userErrorResponse("ACCOUNT_SETUP_MAIL_FAILED", 503, "測試用：寄不出去");
+      }),
+    );
+    renderUserManagement();
+    await user.click(await screen.findByRole("button", { name: "重發設定密碼信 Rachel Su" }));
+    await waitFor(() => {
+      expect(sending).toBe(true);
+    });
+    const panel = await openHistory(user, "Alex Wang");
+    expect(await within(panel).findAllByRole("listitem")).toHaveLength(5);
+    answer();
+    const title = await screen.findByText("測試用：寄不出去");
+    expect(title.closest("[data-slot=toast]")).toHaveAttribute("data-variant", "error");
+    within(panel).getByRole("button", { name: "關閉" }).focus();
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(screen.getByText("測試用：寄不出去")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "查看 Alex Wang 的異動紀錄" })).toHaveFocus();
+    });
   });
 });
 

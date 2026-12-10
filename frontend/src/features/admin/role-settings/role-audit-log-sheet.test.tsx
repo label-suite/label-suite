@@ -4,12 +4,14 @@
  * spec 06-02 §操作紀錄抽屜, Q28, Q38, Q32; times follow the device's time zone per Q38). jsdom has no IntersectionObserver,
  * so a stand-in lets the test say when the sentinel at the list's end shows.
  */
-import { onlineManager } from "@tanstack/react-query";
-import { act, getDefaultNormalizer, screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider, onlineManager, type QueryClient } from "@tanstack/react-query";
+import { act, getDefaultNormalizer, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createQueryClient } from "@/app/query-client";
+import { Toast, ToastProvider, ToastViewport } from "@/components/ui/toast";
 import { server } from "@/test/msw-server";
 import {
   ROLE_MATRIX_CHANGES_URL,
@@ -32,6 +34,7 @@ import {
 } from "@/test/session-fixtures";
 
 import { renderRoleSettings } from "./render-role-settings.test-helper";
+import { RoleAuditLogSheet } from "./role-audit-log-sheet";
 
 /** Matches a change line exactly, its two spaces included. */
 const RAW = { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) };
@@ -453,6 +456,133 @@ describe("no read when the window regains focus or the connection comes back (sp
     expect(within(still).getByRole("button", { name: "重試" })).toBeEnabled();
     const list = within(drawer).getByRole("list");
     expect(list.compareDocumentPosition(still) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+/** The notice of a failed save (06-02 §儲存成功與失敗的回饋 第 6 條). */
+const SAVE_FAILED = "無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。";
+const EXPORT_CELL = "審核員 × 下載/匯出資料結果";
+
+/** Props of {@link DrawerUnderToast}. */
+interface DrawerUnderToastProps {
+  /** The query cache the drawer reads through. */
+  client: QueryClient;
+  /** Whether the error toast is shown next to the open drawer. */
+  toast: boolean;
+  /** Called when the drawer asks to close. */
+  onClose: () => void;
+}
+
+/** The open drawer, with an error toast mounted beside it once `toast` is set. */
+function DrawerUnderToast({ client, toast, onClose }: DrawerUnderToastProps) {
+  return (
+    <QueryClientProvider client={client}>
+      <ToastProvider>
+        <RoleAuditLogSheet
+          side="right"
+          onClose={onClose}
+          onAccessLost={() => undefined}
+          returnFocus={null}
+        />
+        {toast ? <Toast variant="error" message={SAVE_FAILED} /> : null}
+        <ToastViewport />
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+}
+
+/** Enters edit mode on the page, turns the reviewer's 匯出資料 on and presses 儲存. */
+async function editAndSave(user: UserEvent): Promise<void> {
+  await screen.findByRole("table", { name: "角色權限矩陣" });
+  await user.click(screen.getByRole("button", { name: "編輯" }));
+  await user.click(screen.getByRole("checkbox", { name: EXPORT_CELL }));
+  await user.click(screen.getByRole("button", { name: "儲存" }));
+}
+
+/** The drawer is gone, the failed-save toast and the draft stay, and focus is back on 操作紀錄. */
+async function expectClosedWithToastAndDraft(): Promise<void> {
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog", { name: "操作紀錄" })).toBeNull();
+  });
+  expect(screen.getByText(SAVE_FAILED)).toBeInTheDocument();
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "操作紀錄" })).toHaveFocus();
+  });
+  expect(screen.getByRole("checkbox", { name: EXPORT_CELL })).toBeChecked();
+  expect(screen.getByText("有未儲存的變更")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "儲存" })).toBeInTheDocument();
+}
+
+describe("the drawer under an error toast", () => {
+  it("[06-02-S77] closes on Esc when an error toast shown after it opened is the top layer, and the toast stays", async () => {
+    const user = userEvent.setup();
+    server.use(matrixChangesHandler([]));
+    const client = createQueryClient();
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <DrawerUnderToast client={client} toast={false} onClose={onClose} />,
+    );
+    const drawer = screen.getByRole("dialog", { name: "操作紀錄" });
+    await within(drawer).findByText("尚無操作紀錄");
+    rerender(<DrawerUnderToast client={client} toast onClose={onClose} />);
+    await screen.findByText(SAVE_FAILED);
+    within(drawer).getByRole("button", { name: "關閉" }).focus();
+
+    await user.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalled();
+    expect(screen.getByText(SAVE_FAILED)).toBeInTheDocument();
+  });
+
+  it("[06-02-S77] on the page, Esc closes the drawer the failed-save toast came over; the toast, focus and draft stay", async () => {
+    const user = userEvent.setup();
+    let saving = false;
+    let answer: () => void = () => undefined;
+    server.use(
+      matrixChangesHandler(matrixChanges(2)),
+      http.put(ROLE_MATRIX_URL, async () => {
+        saving = true;
+        // The save fails only after the drawer has been opened.
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return roleMatrixError("INTERNAL_ERROR");
+      }),
+    );
+    renderRoleSettings();
+    await editAndSave(user);
+    await waitFor(() => {
+      expect(saving).toBe(true);
+    });
+    await user.click(screen.getByRole("button", { name: "操作紀錄" }));
+    const drawer = await screen.findByRole("dialog", { name: "操作紀錄" });
+    expect(await within(drawer).findAllByRole("listitem")).toHaveLength(2);
+    answer();
+    await screen.findByText(SAVE_FAILED);
+    within(drawer).getByRole("button", { name: "關閉" }).focus();
+
+    await user.keyboard("{Escape}");
+
+    await expectClosedWithToastAndDraft();
+  });
+
+  it("[06-02-S77] on the page, Esc closes the drawer opened over the failed-save toast; the toast, focus and draft stay", async () => {
+    const user = userEvent.setup();
+    server.use(
+      matrixChangesHandler(matrixChanges(2)),
+      http.put(ROLE_MATRIX_URL, () => roleMatrixError("INTERNAL_ERROR")),
+    );
+    renderRoleSettings();
+    await editAndSave(user);
+    await screen.findByText(SAVE_FAILED);
+    await user.click(screen.getByRole("button", { name: "操作紀錄" }));
+    const drawer = await screen.findByRole("dialog", { name: "操作紀錄" });
+    expect(await within(drawer).findAllByRole("listitem")).toHaveLength(2);
+    within(drawer).getByRole("button", { name: "關閉" }).focus();
+
+    await user.keyboard("{Escape}");
+
+    await expectClosedWithToastAndDraft();
   });
 });
 

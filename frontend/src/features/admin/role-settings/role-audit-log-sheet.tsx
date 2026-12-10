@@ -71,6 +71,11 @@ export function RoleAuditLogSheet({
           event.preventDefault();
           returnFocus?.focus();
         }}
+        onKeyDown={(event) => {
+          // An error toast shown over the drawer is the top Radix layer and keeps
+          // Esc for itself; Esc inside the drawer still closes the drawer.
+          if (event.key === "Escape") onClose();
+        }}
       >
         <SheetHeader>
           <SheetTitle>{t("roleSettings.history.title")}</SheetTitle>
