@@ -127,7 +127,6 @@ updatedAt: '2026-12-10'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-10 | 任務層授權的規劃列依實作確認無誤，改為已實作；沒有新的錯誤碼或訊息鍵 | — | [#1019](https://github.com/label-suite/label-suite/issues/1019) |
 | 2026-12-10 | 任務層授權（已實作，依程式校正）：`NOT_FOUND` 的授權第 2 步加上成員資格已移除與任務已封存，兩者與不是成員同一個回應；`PERMISSION_DENIED` 的第 3 步改成矩陣存的值與 PRD 權限矩陣的上限取交集，上限外的格不論存的值都當關；沒有新的錯誤碼、訊息鍵或端點，訊息不變（[§通用碼](#通用碼)） | `NOT_FOUND` 第 2 步只列不是成員、已停用、仍在邀請中；`PERMISSION_DENIED` 的「全部為關」只看矩陣存的值 | [#1019](https://github.com/label-suite/label-suite/issues/1019) |
 | 2026-12-09 | 依實作核對 `PERMISSION_DENIED` 與 `ACCOUNT_LINK_UNUSABLE` 兩列：九個寫入任一格關掉都回同一個 `403`（碼、訊息與 `Content-Language` 相同），授權先於 `ACCOUNT_EMAIL_CHANGE_UNAVAILABLE`；通知設定儲存只看檢視格；點換 Email 連結時權杖所屬帳號的編輯格關掉、缺列或矩陣版本列缺漏都回同一個 `ACCOUNT_LINK_UNUSABLE`，讀矩陣失敗不是它而是伺服器錯誤；沒有新的錯誤碼（已落地並依實作校正；[§account](#account)、[§通用碼](#通用碼)） | 同日規劃列的「待實作後依程式校正」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
 | 2026-12-09 | 權限設定收窄個人設定（規劃，待實作後依程式校正）：`PERMISSION_DENIED` 的個人設定端點改為通知設定看檢視格、九個寫入兩格都要開；`ACCOUNT_LINK_UNUSABLE` 的換 Email 連結加上「權杖所屬帳號的編輯格被關掉」這個原因 | 通知設定原看編輯格；九個寫入原只看編輯格 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
