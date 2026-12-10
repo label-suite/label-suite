@@ -4,12 +4,12 @@ description: '所有登入後的使用者用頁籤同時保留多個頁面的檢
 category: '規格書'
 tags: [規格書, 共用介面, 已定案]
 createdAt: '2026-11-04'
-updatedAt: '2026-11-30'
+updatedAt: '2026-12-10'
 ---
 
 # 07-02 工作頁籤
 
-:badge[已定案]{variant="success"} :badge[變更 #725]{variant="warning" href="https://github.com/label-suite/label-suite/issues/725"} :badge[共用介面]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #730]{variant="warning" href="https://github.com/label-suite/label-suite/issues/730"} :badge[共用介面]{variant="neutral"}
 
 > 來源：舊 repo `specs/shared/019-workspace-tabs/spec.md`（112 條，釘在 `singyichen/label-suite@faf83356`，見 `docs/specs/legacy/07-02-workspace-tabs.ids` 的首行）
 > 參考畫面：無獨立頁面。頁籤列掛在側欄殼層上，出現在每一個登入後頁面裡，畫面以 `design/prototype/pages/shared/sidebar.js` 與 `sidebar.css` 為準，不嵌入 `PrototypeFrame`（[§已確認決議](#已確認決議) Q14，與[規格 07-01](./01-sidebar.mdx#已確認決議) Q5 同一個裁決）
@@ -107,7 +107,7 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
   - 替代流程：
     - A1（第 3 步）使用者點「重開剛關閉的」或按 `Alt+Shift+T` → 取出最近關閉的一筆重新開啟，回到「開啟頁籤」的第 1 步
   - 例外流程：
-    - E1（第 1 步）該頁籤有未儲存變更 → 沿用該頁原有的確認對話；使用者取消就不關閉，流程結束（見 [§規格 › 未儲存保護](#未儲存保護)）<mark>；關的是非作用中的頁籤時，先切到該頁籤再由該頁問，取消就停在該頁籤，確認關閉後回到原本作用中的頁籤</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>
+    - E1（第 1 步）該頁籤有未儲存變更 → 沿用該頁原有的確認對話；使用者取消就不關閉，流程結束（見 [§規格 › 未儲存保護](#未儲存保護)）；關的是非作用中的頁籤時，先切到該頁籤再由該頁問，取消就停在該頁籤，確認關閉後回到原本作用中的頁籤
   - 結果：頁籤關閉且可以重開；有未儲存變更時使用者一定先被問過
 
 ## 規格
@@ -120,29 +120,29 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 
 所有登入後、有側欄的頁面都有頁籤列，系統管理的頁面也一樣。
 
-1. 使用者進入任何登入後的頁面 → 主要內容區的上方顯示頁籤列，至少包含目前這一頁的頁籤<mark>；唯一的例外是使用者把頁籤全部關掉之後，見第 4 條</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>
+1. 使用者進入任何登入後的頁面 → 主要內容區的上方顯示頁籤列，至少包含目前這一頁的頁籤；唯一的例外是使用者把頁籤全部關掉之後，見第 4 條
 2. 使用者在較窄的螢幕 → 不顯示頁籤列，改在頂部顯示總覽選單的按鈕，上面寫目前開了幾頁
 3. 任何時候，頁籤列與頂部的總覽按鈕恰有一個看得到
-4. <mark>使用者把頁籤全部關掉、一個都不剩 → 頁籤列寫「沒有開啟的頁籤」；內容區不顯示網址那一頁，改顯示同一句「沒有開啟的頁籤」、說明「從左側選單開啟一個頁面，它會出現在這裡。」與「回儀表板」（[§已確認決議](#已確認決議) Q16）</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>
-5. <mark>使用者在較窄的螢幕看到這個空狀態 → 說明改為「從下方選單開啟一個頁面，它會出現在這裡。」，其餘相同</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>
-6. <mark>使用者在空狀態點「回儀表板」→ 依 [§開啟頁籤與去重](#開啟頁籤與去重) 開啟儀表板的頁籤</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>
-7. <mark>空狀態下網址不變；使用者重新整理瀏覽器 → 依網址重新開回那一頁的頁籤</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>
+4. 使用者把頁籤全部關掉、一個都不剩 → 頁籤列寫「沒有開啟的頁籤」；內容區不顯示網址那一頁，改顯示同一句「沒有開啟的頁籤」、說明「從左側選單開啟一個頁面，它會出現在這裡。」與「回儀表板」（[§已確認決議](#已確認決議) Q16）
+5. 使用者在較窄的螢幕看到這個空狀態 → 說明改為「從下方選單開啟一個頁面，它會出現在這裡。」，其餘相同
+6. 使用者在空狀態點「回儀表板」→ 依 [§開啟頁籤與去重](#開啟頁籤與去重) 開啟儀表板的頁籤
+7. 空狀態下網址不變；使用者重新整理瀏覽器 → 依網址重新開回那一頁的頁籤
 
 #### 頁籤的標題
 
 頁籤的標題要讓使用者一眼分辨「這是哪一種頁面」和「對象是誰」，所以分成種類小標籤與對象名稱兩部分。
 
 1. 使用者開了多個頁籤 → 每個頁籤顯示它的種類小標籤加對象名稱
-2. 儀表板、個人設定、任務列表、新增任務、標記清單、資料集分析列表、使用者管理、角色設定<mark>、資料匯入與版本（[§已確認決議](#已確認決議) Q19）</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> → 沒有小標籤，只顯示頁面名稱
+2. 儀表板、個人設定、任務列表、新增任務、標記清單、資料集分析列表、使用者管理、角色設定、資料匯入與版本（[§已確認決議](#已確認決議) Q19） → 沒有小標籤，只顯示頁面名稱
 3. 標記工作區 → 小標籤依模式是「標記」、「審核」或「例外處置」，後面接任務名稱
 4. 任務詳情 → 沒有階段時小標籤是「詳情」，試標是「試標 R`{n}`」（`n` 是試標的回合數），正式標記是「正式」，後面都接任務名稱
 5. 資料集分析詳情 → 小標籤是「分析」，後面接任務名稱
 6. 任務名稱查不到時 → 依序退回頁籤上記的名稱、再退回任務的編號，不顯示空白
 7. 名稱太長 → 以省略號截斷，完整文字仍可從滑鼠停留的提示與總覽選單看到
 
-- 英文介面的小標籤依序是 `Annotate`、`Review`、`Exception Disposition`、`Detail`、`Dry Run RN`、`Official`、`Analysis`；名稱取英文名，英文名缺漏時退回中文名
-- <mark>英文介面的頁面名稱依序是 `Dashboard`、`Profile`、`Task List`、`New Task`、`Annotation List`、`Dataset Analysis List`、`User Management`、`Role Settings`（[§已確認決議](#已確認決議) Q20）；資料匯入與版本是 `Data Import & Versions`（[§已確認決議](#已確認決議) Q21）</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>
-- <mark>有小標籤的三種頁面，頁面種類名稱是：任務詳情／`Task Detail`、標記工作區／`Annotation Workspace`、資料集分析詳情／`Dataset Analysis Detail`（[§已確認決議](#已確認決議) Q20）；總覽選單的篩選會比對它（見 [§頁籤總覽選單](#頁籤總覽選單) 第 5 條）</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>
+- 英文介面的小標籤依序是 `Annotate`、`Review`、`Exception Disposition`、`Detail`、`Dry Run RN`、`Official`、`Analysis`；<mark>任務名稱只有一個，不分語言，英文介面顯示的也是同一個名稱（[規格 03-01 §已確認決議](../03-task-management/01-task-list.mdx#已確認決議) Q34）</mark><sup>[#730](https://github.com/label-suite/label-suite/issues/730)</sup>
+- 英文介面的頁面名稱依序是 `Dashboard`、`Profile`、`Task List`、`New Task`、`Annotation List`、`Dataset Analysis List`、`User Management`、`Role Settings`（[§已確認決議](#已確認決議) Q20）；資料匯入與版本是 `Data Import & Versions`（[§已確認決議](#已確認決議) Q21）
+- 有小標籤的三種頁面，頁面種類名稱是：任務詳情／`Task Detail`、標記工作區／`Annotation Workspace`、資料集分析詳情／`Dataset Analysis Detail`（[§已確認決議](#已確認決議) Q20）；總覽選單的篩選會比對它（見 [§頁籤總覽選單](#頁籤總覽選單) 第 5 條）
 - 小標籤的顏色依語意區分（試標用警示色、正式用主色、審核用資訊色、其餘用中性色），具體色票以 prototype 為準
 - 「R`{n}`」的 `n` 只用在試標的回合編號（第一輪是「試標 R1」）；正式標記不編號
 - 總覽選單與小螢幕的選單顯示的是「小標籤加空格加名稱」的純文字，不另外畫小標籤
@@ -195,10 +195,10 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 
 1. 使用者切到另一個頁籤 → 系統先記住目前頁籤的捲動位置
 2. 系統掛載目標頁籤的頁面 → 由網址還原子分頁、篩選、頁碼與階段，再還原該頁籤的捲動位置
-3. 目標頁籤先前已經載入過 → 不顯示整頁載入中<mark>，先顯示上次的內容，同時重新檢查權限與資料（[§已確認決議](#已確認決議) Q18）</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>
+3. 目標頁籤先前已經載入過 → 不顯示整頁載入中，先顯示上次的內容，同時重新檢查權限與資料（[§已確認決議](#已確認決議) Q18）
 4. 使用者重新整理瀏覽器 → 頁籤清單與目前停在哪一個都還原回來
 5. 使用者另開一個瀏覽器分頁進入平台 → 那個分頁的頁籤列從空白開始，不帶入別的分頁開過的頁籤
-6. 使用者的<mark>登入狀態結束（主動登出或登入狀態失效都算，[§已確認決議](#已確認決議) Q17）</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> → 頁籤清單、捲動位置與最近關閉的清單都清空；下一位登入的人從空白開始
+6. 使用者的登入狀態結束（主動登出或登入狀態失效都算，[§已確認決議](#已確認決議) Q17） → 頁籤清單、捲動位置與最近關閉的清單都清空；下一位登入的人從空白開始
 7. 使用者按瀏覽器的上一頁 → 只回到同一個頁籤裡的上一個檢視狀態，不會跳到別的頁籤，也不會增減頁籤
 
 - 頁籤不保留頁面本身的執行狀態，只保留網址與捲動位置；還原得回來的前提是那一頁把檢視狀態寫進網址
@@ -212,7 +212,7 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 2. 使用者切回某個頁籤，而它指向的任務已經被刪掉 → 該頁籤顯示找不到的畫面，不自動關閉
 3. 兩種情況都由使用者自己關閉那個頁籤
 4. 系統不主動推播權限變更；狀態只在下一次切回時重新檢查
-5. <mark>切回的頁籤先前已經載入過 → 先顯示上次的內容，依 [§切換頁籤與狀態還原](#切換頁籤與狀態還原) 第 3 條同時重新檢查；檢查發現已經沒有權限或資料已不存在 → 上次的內容換成無權限或找不到的畫面</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>
+5. 切回的頁籤先前已經載入過 → 先顯示上次的內容，依 [§切換頁籤與狀態還原](#切換頁籤與狀態還原) 第 3 條同時重新檢查；檢查發現已經沒有權限或資料已不存在 → 上次的內容換成無權限或找不到的畫面
 
 - 這兩個畫面**裡面寫什麼、有沒有返回的操作**定義在[規格 07-03 無權限與找不到](./03-denied-and-not-found.mdx)（[§已確認決議](#已確認決議) Q5）；本頁只定義「顯示哪一種畫面、不自動關閉」
 
@@ -229,7 +229,7 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 3. 專案負責人在標記工作區有還沒送出的例外處置決定 → 同樣視為有未儲存變更
 4. 使用者在新增任務填了一半 → 該頁籤視為有未儲存變更
 5. 有未儲存變更的頁籤 → 不會被自動淘汰
-6. 使用者主動關閉有未儲存變更的頁籤 → 沿用該頁原本就有的確認對話，不另外做第二套<mark>；關的是非作用中的頁籤時，先切到該頁籤由該頁顯示確認對話，使用者取消就停在該頁籤，確認關閉後回到原本作用中的頁籤，焦點落點依 [規格 07-01 §工作頁籤的位置](./01-sidebar.mdx#工作頁籤的位置)（[§已確認決議](#已確認決議) Q15）</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>
+6. 使用者主動關閉有未儲存變更的頁籤 → 沿用該頁原本就有的確認對話，不另外做第二套；關的是非作用中的頁籤時，先切到該頁籤由該頁顯示確認對話，使用者取消就停在該頁籤，確認關閉後回到原本作用中的頁籤，焦點落點依 [規格 07-01 §工作頁籤的位置](./01-sidebar.mdx#工作頁籤的位置)（[§已確認決議](#已確認決議) Q15）
 
 - **只有標記工作區與新增任務會回報未儲存狀態**，其餘頁面一律視為沒有未儲存變更（[§已確認決議](#已確認決議) Q2）
 - 標記工作區的**三種模式都算**：Q2 定的是「標記工作區這個頁面會回報」，而 [§已確認決議](#已確認決議) Q1 把例外處置定為該頁面的第三種模式，所以第 3 條是這兩條裁決的直接結果，不是另一個決定
@@ -251,7 +251,7 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 1. 使用者點「全部關閉」→ 關掉所有沒有未儲存變更的頁籤，有未儲存變更的留下
 2. 有頁籤被跳過 → 顯示說明，寫出被跳過的數量
 3. 作用中頁籤被關掉、但還有被跳過的頁籤 → 焦點落在其中一個被跳過的頁籤
-4. 關完之後沒有任何頁籤 → <mark>頁籤列寫「沒有開啟的頁籤」，內容區顯示空狀態，見 [§頁籤列的位置](#頁籤列的位置) 第 4 條</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>
+4. 關完之後沒有任何頁籤 → 頁籤列寫「沒有開啟的頁籤」，內容區顯示空狀態，見 [§頁籤列的位置](#頁籤列的位置) 第 4 條
 5. 被關掉的頁籤 → 都推進最近關閉的清單，可以依關閉的反序一個一個重開
 
 - 全部關閉本身不彈確認對話，只跳過並說明；使用者一個一個關的時候仍然會看到該頁原本的確認對話
@@ -268,7 +268,7 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 2. 作用中的頁籤在清單裡有看得出來的標示
 3. 清單每一列只有一行：頁面種類的圖示、標題、關閉按鈕
 4. 選單最下面是「重開剛關閉的」與「全部關閉」
-5. 使用者在篩選框輸入文字 → 只留下標題或頁面種類名稱<mark>（任務詳情、標記工作區、資料集分析詳情；英文介面是 `Task Detail`、`Annotation Workspace`、`Dataset Analysis Detail`，見 [§頁籤的標題](#頁籤的標題)）</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>命中的那幾列，不分大小寫，不比對網址上的參數
+5. 使用者在篩選框輸入文字 → 只留下標題或頁面種類名稱（任務詳情、標記工作區、資料集分析詳情；英文介面是 `Task Detail`、`Annotation Workspace`、`Dataset Analysis Detail`，見 [§頁籤的標題](#頁籤的標題)）命中的那幾列，不分大小寫，不比對網址上的參數
 6. 使用者點清單裡某一列 → 切到那個頁籤並關閉選單，行為和點頁籤列上的頁籤一樣
 7. 使用者在桌機橫向捲動頁籤列 → 總覽按鈕留在頁籤列最右端，不跟著移動
 
@@ -336,7 +336,7 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 | 最後使用時間 | 時間 | 是 | 最後一次成為作用中頁籤的時間；達上限時用來挑淘汰對象 | 不直接顯示 |
 | 有未儲存變更 | 是／否 | 是 | 只有標記工作區與新增任務會回報，其餘固定為否 | 關閉時是否出現確認對話 |
 | 捲動位置 | 數值 | 否 | 不寫進網址；只在同一個瀏覽器分頁內記住 | 切回去時畫面停在原來的位置 |
-| 最近關閉的清單 | 清單 | 否 | 後關的排前面，最多 10 筆，超過丟最舊的；<mark>登入狀態結束時清空</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | 「重開剛關閉的」能不能點、重開哪一個 |
+| 最近關閉的清單 | 清單 | 否 | 後關的排前面，最多 10 筆，超過丟最舊的；登入狀態結束時清空 | 「重開剛關閉的」能不能點、重開哪一個 |
 
 ## 卡控機制
 
@@ -346,14 +346,14 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 | 已有 8 個頁籤且每一個都有未儲存變更 | 擋下開啟並顯示說明，不淘汰任何頁籤 |
 | 頁籤有未儲存變更 | 不會被自動淘汰 |
 | 使用者主動關閉有未儲存變更的頁籤 | 沿用該頁原有的確認對話，不另做第二套 |
-| <mark>使用者關閉非作用中、有未儲存變更的頁籤</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | 先切到該頁籤由該頁確認；取消就停在該頁籤，確認關閉後回到原本作用中的頁籤 |
+| 使用者關閉非作用中、有未儲存變更的頁籤 | 先切到該頁籤由該頁確認；取消就停在該頁籤，確認關閉後回到原本作用中的頁籤 |
 | 「全部關閉」遇到有未儲存變更的頁籤 | 跳過它並在說明裡寫出被跳過的數量 |
 | 最近關閉的清單是空的 | 「重開剛關閉的」不能點 |
 | 要重開的那一筆已經有頁籤開著 | 切到那個頁籤，不新開，並把該筆移除 |
 | 使用者按住 `Ctrl`／`⌘` 或用滑鼠中鍵點擊 | 交給瀏覽器開新分頁，不建立工作頁籤 |
 | 焦點在輸入框、文字區或可編輯區域 | 頁籤的三個快捷鍵都不攔截 |
 | 切回頁籤時已經沒有權限或資料已不存在 | 顯示無權限或找不到的畫面，不自動關閉 |
-| <mark>使用者的登入狀態結束（主動登出或失效）</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | 頁籤清單、捲動位置與最近關閉的清單全部清空 |
+| 使用者的登入狀態結束（主動登出或失效） | 頁籤清單、捲動位置與最近關閉的清單全部清空 |
 
 ## 邊界情況（Edge Case）
 
@@ -367,8 +367,8 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 | 任務名稱很長 | 頁籤上以省略號截斷，完整文字仍可從滑鼠停留的提示與總覽選單看到 |
 | 任務名稱在目前語言沒有對應文字 | 退回另一種語言的名稱，再退回任務編號，不顯示空白 |
 | 使用者只用鍵盤操作頁籤列 | 方向鍵移得到每一個頁籤，看得出目前焦點在哪，Enter 才切換 |
-| <mark>頁籤全部關掉、一個都不剩</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | 頁籤列寫「沒有開啟的頁籤」，內容區顯示同一句、說明與「回儀表板」，網址不變；重新整理就依網址開回那一頁 |
-| <mark>切回的頁籤先前已經載入過，但閒置期間失去權限或資料已不存在</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | 先看到上次的內容，重新檢查之後換成無權限或找不到的畫面 |
+| 頁籤全部關掉、一個都不剩 | 頁籤列寫「沒有開啟的頁籤」，內容區顯示同一句、說明與「回儀表板」，網址不變；重新整理就依網址開回那一頁 |
+| 切回的頁籤先前已經載入過，但閒置期間失去權限或資料已不存在 | 先看到上次的內容，重新檢查之後換成無權限或找不到的畫面 |
 
 ## 驗收標準
 
@@ -390,18 +390,18 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 | 07-02-S14 | 審核還沒送出也算未儲存 | 審核員在標記工作區有還沒送出的審核決定 | 檢查該頁籤的未儲存狀態 | 視為有未儲存變更，與標記的作答同等對待 |
 | 07-02-S15 | 例外處置還沒送出也算未儲存 | 專案負責人在標記工作區有還沒送出的例外處置決定 | 開第 9 個頁籤觸發淘汰判定 | 該頁籤不被淘汰，與標記的作答同等對待 |
 | 07-02-S16 | 關閉有未儲存變更的頁籤 | 某頁籤有未儲存變更 | 使用者點它的關閉按鈕 | 出現該頁原有的確認對話，取消就不關閉 |
-| 07-02-S17 | 關閉有未儲存變更的非作用中頁籤先切過去 | <mark>頁籤 A 作用中，頁籤 B 不是作用中且有未儲存變更</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>點 B 的關閉按鈕</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>先切到 B，出現 B 這一頁原有的確認對話</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> |
-| 07-02-S18 | 非作用中頁籤的確認對話取消就停在那裡 | <mark>承上，B 的確認對話已出現</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>取消</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>B 沒有關閉，畫面停在 B</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> |
+| 07-02-S17 | 關閉有未儲存變更的非作用中頁籤先切過去 | 頁籤 A 作用中，頁籤 B 不是作用中且有未儲存變更 | 點 B 的關閉按鈕 | 先切到 B，出現 B 這一頁原有的確認對話 |
+| 07-02-S18 | 非作用中頁籤的確認對話取消就停在那裡 | 承上，B 的確認對話已出現 | 取消 | B 沒有關閉，畫面停在 B |
 | 07-02-S19 | 切回頁籤還原子分頁與捲動 | 頁籤 A 停在某子分頁、已篩選、已翻頁、已捲動 | 切到頁籤 B 再切回 A | 子分頁、篩選、頁碼與捲動位置都和離開前一致 |
-| 07-02-S20 | 已載入過的頁籤不顯示載入中 | 頁籤 A 先前已經載入過 | 切回頁籤 A | 不出現整頁載入中的畫面<mark>，先顯示上次的內容</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> |
+| 07-02-S20 | 已載入過的頁籤不顯示載入中 | 頁籤 A 先前已經載入過 | 切回頁籤 A | 不出現整頁載入中的畫面，先顯示上次的內容 |
 | 07-02-S21 | 重新整理後頁籤還在 | 已開多個頁籤 | 重新整理瀏覽器 | 頁籤清單與目前停在哪一個都還原回來 |
 | 07-02-S22 | 另開瀏覽器分頁從空白開始 | 已開多個頁籤 | 在新的瀏覽器分頁進入平台 | 那個分頁的頁籤列是空白的，沒有帶入別的分頁的頁籤 |
 | 07-02-S23 | 登出後下一位從空白開始 | 使用者開過多個頁籤後登出 | 下一位使用者登入 | 頁籤列空白，看不到前一位開過的任務名稱；「重開剛關閉的」不能點 |
-| 07-02-S24 | 登入狀態失效後頁籤清空 | <mark>使用者開過多個頁籤後，登入狀態被動失效</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>重新登入</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>頁籤列空白，看不到失效前開過的任務名稱；「重開剛關閉的」不能點</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> |
+| 07-02-S24 | 登入狀態失效後頁籤清空 | 使用者開過多個頁籤後，登入狀態被動失效 | 重新登入 | 頁籤列空白，看不到失效前開過的任務名稱；「重開剛關閉的」不能點 |
 | 07-02-S25 | 上一頁只在同一個頁籤內移動 | 使用者在某頁籤內切換過子分頁 | 按瀏覽器的上一頁 | 回到同一個頁籤裡的上一個檢視狀態，沒有跳到別的頁籤，頁籤數不變 |
 | 07-02-S26 | 切回時沒有權限 | 某頁籤指向的東西在閒置期間被收回權限 | 切回那個頁籤 | 顯示無權限的畫面，頁籤沒有自動關閉 |
 | 07-02-S27 | 切回時資料已不存在 | 某頁籤指向的任務在閒置期間被刪掉 | 切回那個頁籤 | 顯示找不到的畫面，頁籤沒有自動關閉 |
-| 07-02-S28 | 切回已載入過的頁籤時發現失去權限 | <mark>頁籤 A 先前已經載入過，閒置期間被收回權限</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>切回頁籤 A</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>先顯示上次的內容，重新檢查之後換成無權限的畫面，頁籤沒有自動關閉</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> |
+| 07-02-S28 | 切回已載入過的頁籤時發現失去權限 | 頁籤 A 先前已經載入過，閒置期間被收回權限 | 切回頁籤 A | 先顯示上次的內容，重新檢查之後換成無權限的畫面，頁籤沒有自動關閉 |
 | 07-02-S29 | 不主動推播權限變更 | 某頁籤正顯示無權限的畫面 | 在背景恢復該使用者的權限 | 該頁籤沒有自動更新也沒有自動關閉，要等使用者下次切回才重新檢查 |
 | 07-02-S30 | 重開剛關閉的頁籤 | 使用者剛關閉一個頁籤 | 點「重開剛關閉的」 | 那個頁籤重新開啟，和關閉前是同一頁 |
 | 07-02-S31 | 重開依後關的先出 | 使用者依序關閉頁籤 A、再關 B | 連續點「重開剛關閉的」兩次 | 第一次重開 B，第二次重開 A |
@@ -411,13 +411,13 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 | 07-02-S35 | 全部關閉跳過未儲存的 | 已開五個頁籤，其中兩個有未儲存變更 | 點「全部關閉」 | 三個沒有未儲存變更的被關閉，兩個保留，說明寫出被跳過兩個 |
 | 07-02-S36 | 全部關閉後焦點落在被跳過的 | 承上，作用中頁籤是被關閉的三個之一 | 全部關閉執行完成 | 焦點落在其中一個被保留的頁籤 |
 | 07-02-S37 | 全部關閉後可以逐一重開 | 全部關閉關掉了三個頁籤 | 連續點「重開剛關閉的」三次 | 三個頁籤依關閉的反序一個一個重開 |
-| 07-02-S38 | 全部關閉後沒有頁籤時顯示空狀態 | <mark>桌機，已開的頁籤都沒有未儲存變更</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>點「全部關閉」</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>頁籤列寫「沒有開啟的頁籤」；內容區顯示同一句、「從左側選單開啟一個頁面，它會出現在這裡。」與「回儀表板」；網址不變</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> |
-| 07-02-S39 | 空狀態點回儀表板 | <mark>沒有任何頁籤，內容區顯示空狀態</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>點「回儀表板」</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>開啟儀表板的頁籤，空狀態消失</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> |
-| 07-02-S40 | 空狀態重新整理依網址重開 | <mark>沒有任何頁籤，網址停在關閉前的那一頁</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>重新整理瀏覽器</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>依網址重新開回那一頁的頁籤</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> |
-| 07-02-S41 | 小螢幕的空狀態說明 | <mark>使用者在較窄的螢幕，沒有任何頁籤</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>查看內容區</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>說明是「從下方選單開啟一個頁面，它會出現在這裡。」，標題與「回儀表板」和桌機相同</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> |
+| 07-02-S38 | 全部關閉後沒有頁籤時顯示空狀態 | 桌機，已開的頁籤都沒有未儲存變更 | 點「全部關閉」 | 頁籤列寫「沒有開啟的頁籤」；內容區顯示同一句、「從左側選單開啟一個頁面，它會出現在這裡。」與「回儀表板」；網址不變 |
+| 07-02-S39 | 空狀態點回儀表板 | 沒有任何頁籤，內容區顯示空狀態 | 點「回儀表板」 | 開啟儀表板的頁籤，空狀態消失 |
+| 07-02-S40 | 空狀態重新整理依網址重開 | 沒有任何頁籤，網址停在關閉前的那一頁 | 重新整理瀏覽器 | 依網址重新開回那一頁的頁籤 |
+| 07-02-S41 | 小螢幕的空狀態說明 | 使用者在較窄的螢幕，沒有任何頁籤 | 查看內容區 | 說明是「從下方選單開啟一個頁面，它會出現在這裡。」，標題與「回儀表板」和桌機相同 |
 | 07-02-S42 | 總覽選單顯示頁籤數 | 已開 N 個頁籤 | 展開總覽選單 | 按鈕與選單都看得到 N，清單項目數等於 N，作用中的那一列有標示 |
 | 07-02-S43 | 總覽選單的篩選 | 選單已展開，有一個頁籤標題含某字串 | 在篩選框輸入那個字串的小寫 | 只留下標題或頁面種類名稱命中的那幾列，其餘隱藏 |
-| 07-02-S44 | 總覽選單以頁面種類名稱篩選 | <mark>介面語言是英文，選單已展開，開著任務詳情與其他種類的頁籤</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>在篩選框輸入 `task detail`</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>只留下任務詳情的那幾列</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> |
+| 07-02-S44 | 總覽選單以頁面種類名稱篩選 | 介面語言是英文，選單已展開，開著任務詳情與其他種類的頁籤 | 在篩選框輸入 `task detail` | 只留下任務詳情的那幾列 |
 | 07-02-S45 | 總覽選單不比對網址參數 | 選單已展開 | 在篩選框輸入只出現在網址參數裡的文字 | 沒有任何一列被留下 |
 | 07-02-S46 | 點總覽選單的項目切換頁籤 | 選單已展開，清單裡有非作用中的頁籤 | 點那一列 | 切到那個頁籤並關閉選單 |
 | 07-02-S47 | 總覽按鈕不隨頁籤列捲動 | 桌機，頁籤多到頁籤列可以橫向捲動 | 橫向捲動頁籤列 | 總覽按鈕留在頁籤列最右端，位置不變 |
@@ -434,11 +434,11 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 | 07-02-S58 | 同任務的標記與審核分得開 | 同一任務的標記與審核頁籤都開著 | 查看頁籤列 | 小標籤分別是「標記」與「審核」，名稱欄相同 |
 | 07-02-S59 | 同任務的例外處置小標籤分得開 | 同一任務的審核與例外處置頁籤都開著 | 查看頁籤列 | 小標籤分別是「審核」與「例外處置」，名稱欄相同 |
 | 07-02-S60 | 任務詳情沒有階段時的小標籤 | 某任務詳情頁籤沒有階段 | 查看它的標題 | 小標籤是「詳情」 |
-| 07-02-S61 | 資料匯入與版本沒有小標籤 | <mark>資料匯入與版本的頁籤開著</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>查看它的標題</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>沒有小標籤，只顯示頁面名稱「資料匯入與版本」</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> |
+| 07-02-S61 | 資料匯入與版本沒有小標籤 | 資料匯入與版本的頁籤開著 | 查看它的標題 | 沒有小標籤，只顯示頁面名稱「資料匯入與版本」 |
 | 07-02-S62 | 資料集分析的小標籤 | 資料集分析列表與某任務的分析詳情都開著 | 查看頁籤列 | 詳情顯示「分析」小標籤加任務名稱，列表只顯示頁面名稱、沒有小標籤 |
 | 07-02-S63 | 任務名稱查不到時退回 | 某頁籤的任務名稱查不到 | 查看它的標題 | 依序退回頁籤上記的名稱、再退回任務編號，沒有空白 |
-| 07-02-S64 | 英文介面的小標籤 | 介面語言是英文 | 查看各種頁籤的小標籤 | 依序是 `Annotate`、`Review`、<mark>`Exception Disposition`、</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>`Detail`、`Dry Run RN`、`Official`、`Analysis`，名稱取英文名；英文名缺漏時退回中文名 |
-| 07-02-S65 | 英文介面的頁面名稱 | <mark>介面語言是英文，沒有小標籤的九種頁面都開著</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>查看頁籤列</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> | <mark>依序顯示 `Dashboard`、`Profile`、`Task List`、`New Task`、`Annotation List`、`Dataset Analysis List`、`User Management`、`Role Settings`、`Data Import & Versions`，沒有小標籤</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup> |
+| 07-02-S64 | 英文介面的小標籤 | 介面語言是英文 | 查看各種頁籤的小標籤 | 依序是 `Annotate`、`Review`、`Exception Disposition`、`Detail`、`Dry Run RN`、`Official`、`Analysis`，<mark>後面接的任務名稱和中文介面相同</mark><sup>[#730](https://github.com/label-suite/label-suite/issues/730)</sup> |
+| 07-02-S65 | 英文介面的頁面名稱 | 介面語言是英文，沒有小標籤的九種頁面都開著 | 查看頁籤列 | 依序顯示 `Dashboard`、`Profile`、`Task List`、`New Task`、`Annotation List`、`Dataset Analysis List`、`User Management`、`Role Settings`、`Data Import & Versions`，沒有小標籤 |
 | 07-02-S66 | 名稱太長時截斷 | 某任務名稱特別長 | 查看頁籤與它的滑鼠停留提示 | 頁籤上以省略號截斷，提示顯示完整的純文字標題 |
 | 07-02-S67 | 小螢幕不顯示頁籤列 | 使用者在較窄的螢幕 | 頁面載入 | 不顯示頁籤列，頂部的總覽按鈕寫著目前開了幾頁 |
 | 07-02-S68 | 小螢幕點選單切換頁籤 | 使用者在較窄的螢幕，選單已展開 | 點清單裡某一列 | 切到那個頁籤並關閉選單 |
@@ -516,7 +516,7 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 
 > 理由：舊來源的 Q2 已拍板（方案 A）。這個做法接上平台既有的「網址即檢視狀態」慣例，代價是某一頁沒把狀態寫進網址時就還原不了，而那是該頁自己要補的（#68）。
 
-### Q7. 頁籤記到什麼範圍？（已定案，沿用舊來源 2026-10-01；<mark>**「登出清空」已由 Q17 擴大為登入狀態結束就清空**</mark><sup>[#725](https://github.com/label-suite/label-suite/issues/725)</sup>）
+### Q7. 頁籤記到什麼範圍？（已定案，沿用舊來源 2026-10-01；**「登出清空」已由 Q17 擴大為登入狀態結束就清空**）
 
 - [x] 只在同一個瀏覽器分頁內還原；另開新分頁從空白開始；登出清空
 - [ ] 跨瀏覽器分頁或跨裝置同步
@@ -633,6 +633,7 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#730](https://github.com/label-suite/label-suite/issues/730) | 2026-12-10 | 頁首、§規格 › 頁籤的標題（英文介面的小標籤那一條）、§驗收標準（07-02-S64 的 Then） | 小標籤那一條寫「名稱取英文名，英文名缺漏時退回中文名」，S64 的 Then 同；任務沒有英文名之後這一句對任務不成立 | 任務名稱只有一個，不分語言，英文介面顯示同一個名稱；有小標籤的三種頁面後面接的都是任務名稱；其餘規則不變，清掉 #725 的舊標示 | 套用規格 03-01 Q34（維護者 2026-12-10，#730 clarification Q1），**不新增決議** |
 | [#820](https://github.com/label-suite/label-suite/issues/820) | 2026-11-30 | §驗收標準 | 表格四欄（Scenario／Given／When／Then），沒有編號 | 表格最前面加一欄 ID，84 列依現有列序從 1 起填號；只增不重排，之後新增列接在後面，刪除的 ID 記入本表。Scenario、Given、When、Then 的文字一字未改 | **無新決議，條文一字未改** |
 | [#849](https://github.com/label-suite/label-suite/issues/849) | 2026-11-30 | §業務流程（流程圖與 prompt 的走查對應） | 流程圖停在 #86 的版本：關閉有未儲存變更的頁籤只寫沿用確認對話、清單只在登出時清空、切回已載入過的頁籤只寫不顯示載入中；走查對應沒有 #725 新增的空狀態、窄螢幕、登入狀態失效等 Scenario | 流程圖依現行條文重新生成：走查卡片補上非作用中頁籤先切過去、登入狀態結束就清空、先顯示上次的內容、關到不剩時的空狀態；走查對應列入那些 Scenario，標題與篩選的 Scenario 寫明不走查 | 無新決議，規則一條未改 |
 | [#725](https://github.com/label-suite/label-suite/issues/725) | 2026-11-29 | 頁首、§業務流程（關閉與重開的 E1 與流程圖 prompt）、§規格 › 頁籤列的位置／頁籤的標題／切換頁籤與狀態還原／權限或資料失效／未儲存保護／全部關閉／頁籤總覽選單、§資料欄位、§卡控機制、§邊界情況、§驗收標準、§待釐清、§已確認決議 | 頁籤列至少有目前這一頁、全部關閉後只寫「頁籤列顯示空狀態」；關閉有未儲存變更的頁籤只寫沿用該頁的確認對話；只有登出才清空；切回已載入過的頁籤只寫不顯示載入中；第 2 條沒有資料匯入與版本、沒有英文頁面名稱與頁面種類名稱；Scenario「英文介面的小標籤」只列六個 | 關到一個都不剩時頁籤列寫「沒有開啟的頁籤」、內容區顯示同一句加說明與「回儀表板」，網址不變，較窄的螢幕說明換字；非作用中、有未儲存變更的頁籤先切過去由該頁確認，取消停在那裡，確認後回到原本作用中的頁籤；登入狀態結束（含被動失效）就清空；切回已載入過的頁籤先顯示上次的內容、同時重新檢查，失效時換成兩種畫面；第 2 條補資料匯入與版本，加上英文頁面名稱與三種頁面種類名稱；Scenario「英文介面的小標籤」補 `Exception Disposition`、「已載入過的頁籤不顯示載入中」的 Then 補上次的內容，新增 11 條 Scenario；資料匯入與版本的英文頁面名稱定為 `Data Import & Versions`。流程圖元件未重新生成 | Q15～Q21 |
