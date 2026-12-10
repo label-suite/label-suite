@@ -35,10 +35,13 @@ import { renderRoleSettings } from "./render-role-settings.test-helper";
 const CONFLICT = ROLE_MATRIX_MESSAGES.ADMIN_ROLE_MATRIX_CONFLICT["zh-TW"];
 const STORED_INVALID = ROLE_MATRIX_MESSAGES.ADMIN_ROLE_MATRIX_STORED_INVALID["zh-TW"];
 const SAVE_FAILED = "無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。";
-const EXPORT = "下載/匯出資料結果";
-const REVIEWER_EXPORT = {
-  roleKey: "reviewer",
-  permissionKey: "dataset.export",
+/** The one task cell that starts off and is not fixed (06-02 §固定格不能改 第 7 條). */
+const LEADER_REVIEW = "以 reviewer 模式執行審核";
+/** A task cell inside the ceiling that starts on. */
+const ANNOTATOR_MARK = "以 annotator 模式執行標記";
+const LEADER_REVIEW_ON = {
+  roleKey: "project_leader",
+  permissionKey: "annotation.review",
   allowed: true,
 } as const;
 
@@ -68,8 +71,8 @@ function sessionIs(user: typeof SAMPLE_ADMIN): void {
   server.use(http.get(CURRENT_SESSION_URL, () => HttpResponse.json(sessionBody(user))));
 }
 
-/** Renders the page, enters edit mode and ticks the reviewer's 匯出資料. */
-async function editedExport(): Promise<{
+/** Renders the page, enters edit mode and ticks the leader's 以 reviewer 模式執行審核. */
+async function editedLeaderReview(): Promise<{
   user: UserEvent;
   view: ReturnType<typeof renderRoleSettings>;
 }> {
@@ -77,7 +80,7 @@ async function editedExport(): Promise<{
   const view = renderRoleSettings();
   await screen.findByRole("table", { name: "角色權限矩陣" });
   await user.click(screen.getByRole("button", { name: "編輯" }));
-  await user.click(checkbox("審核員", EXPORT));
+  await user.click(checkbox("專案負責人", LEADER_REVIEW));
   return { user, view };
 }
 
@@ -109,10 +112,10 @@ afterEach(() => {
 describe("a save that changed something", () => {
   it("[06-02-S12] shows 角色權限設定已儲存, hides the banner, returns to view mode with the new value and reads again", async () => {
     saveAnswers(() => {
-      stored = defaultMatrix(4, [REVIEWER_EXPORT]);
+      stored = defaultMatrix(4, [LEADER_REVIEW_ON]);
       return HttpResponse.json(roleMatrixSavedBody(true, stored));
     });
-    const { user, view } = await editedExport();
+    const { user, view } = await editedLeaderReview();
     expect(screen.getByText("有未儲存的變更")).toBeInTheDocument();
     const readsBefore = matrixReads;
 
@@ -122,8 +125,8 @@ describe("a save that changed something", () => {
     expect(view.notices).toEqual([{ variant: "success", message: "角色權限設定已儲存" }]);
     expect(screen.queryByText("有未儲存的變更")).toBeNull();
     expect(screen.getByRole("button", { name: "編輯" })).toBeInTheDocument();
-    expect(checkbox("審核員", EXPORT)).toBeChecked();
-    expect(checkbox("審核員", EXPORT)).toBeDisabled();
+    expect(checkbox("專案負責人", LEADER_REVIEW)).toBeChecked();
+    expect(checkbox("專案負責人", LEADER_REVIEW)).toBeDisabled();
     await waitFor(() => {
       expect(matrixReads).toBeGreaterThan(readsBefore);
     });
@@ -131,9 +134,9 @@ describe("a save that changed something", () => {
 
   it("[06-02-S55] lets the success notice go by itself after 3 seconds", async () => {
     saveAnswers(() =>
-      HttpResponse.json(roleMatrixSavedBody(true, defaultMatrix(4, [REVIEWER_EXPORT]))),
+      HttpResponse.json(roleMatrixSavedBody(true, defaultMatrix(4, [LEADER_REVIEW_ON]))),
     );
-    const { user } = await editedExport();
+    const { user } = await editedLeaderReview();
 
     await user.click(screen.getByRole("button", { name: "儲存" }));
     const toast = await toastWith("角色權限設定已儲存");
@@ -157,9 +160,9 @@ describe("a save that changed something", () => {
       await new Promise<void>((resolve) => {
         release = resolve;
       });
-      return HttpResponse.json(roleMatrixSavedBody(true, defaultMatrix(4, [REVIEWER_EXPORT])));
+      return HttpResponse.json(roleMatrixSavedBody(true, defaultMatrix(4, [LEADER_REVIEW_ON])));
     });
-    const { user } = await editedExport();
+    const { user } = await editedLeaderReview();
 
     await user.click(screen.getByRole("button", { name: "儲存" }));
 
@@ -192,16 +195,16 @@ describe("a save with nothing changed", () => {
     expect(body?.version).toBe(3);
     expect(body?.cells).toHaveLength(62);
     expect(body?.cells).toContainEqual({
-      roleKey: "reviewer",
-      permissionKey: "dataset.export",
+      roleKey: "project_leader",
+      permissionKey: "annotation.review",
       allowed: false,
     });
   });
 
   it("[06-02-S48] hides the banner before saving, then shows no notice and returns to view mode", async () => {
     saveAnswers(() => HttpResponse.json(roleMatrixSavedBody(false, defaultMatrix(3))));
-    const { user, view } = await editedExport();
-    await user.click(checkbox("審核員", EXPORT));
+    const { user, view } = await editedLeaderReview();
+    await user.click(checkbox("專案負責人", LEADER_REVIEW));
     expect(screen.queryByText("有未儲存的變更")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "儲存" }));
@@ -212,10 +215,30 @@ describe("a save with nothing changed", () => {
   });
 });
 
+describe("the leader's 以 reviewer 模式執行審核 (06-02 §固定格不能改 第 7 條)", () => {
+  it("[06-02-S83] saves the leader's review cell on: 角色權限設定已儲存 and the cell stays on", async () => {
+    saveAnswers(() => {
+      stored = defaultMatrix(4, [LEADER_REVIEW_ON]);
+      return HttpResponse.json(roleMatrixSavedBody(true, stored));
+    });
+    const { user } = await editedLeaderReview();
+
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    expect(await toastWith("角色權限設定已儲存")).toBeInTheDocument();
+    expect(sent[0]?.cells).toContainEqual(LEADER_REVIEW_ON);
+    expect(await screen.findByRole("button", { name: "編輯" })).toBeInTheDocument();
+    expect(checkbox("專案負責人", LEADER_REVIEW)).toBeChecked();
+    expect(
+      checkbox("專案負責人", LEADER_REVIEW).closest("td")?.querySelector("[data-fixed-lock]"),
+    ).toBeNull();
+  });
+});
+
 describe("a version conflict (06-02 §儲存用樂觀鎖)", () => {
   it("[06-02-S49] shows the backend's sentence as a notice and the conflict banner, keeping the draft with 儲存 off", async () => {
     saveAnswers(() => roleMatrixError("ADMIN_ROLE_MATRIX_CONFLICT"));
-    const { user, view } = await editedExport();
+    const { user, view } = await editedLeaderReview();
 
     await user.click(screen.getByRole("button", { name: "儲存" }));
 
@@ -225,8 +248,8 @@ describe("a version conflict (06-02 §儲存用樂觀鎖)", () => {
     if (!(banner instanceof HTMLElement)) throw new Error("no banner");
     expect(banner).toHaveTextContent("請重新載入最新設定後再進行編輯，以避免覆蓋他人變更");
     expect(within(banner).getByRole("button", { name: "重新載入" })).toBeInTheDocument();
-    expect(checkbox("審核員", EXPORT)).toBeChecked();
-    expect(checkbox("審核員", EXPORT)).toBeEnabled();
+    expect(checkbox("專案負責人", LEADER_REVIEW)).toBeChecked();
+    expect(checkbox("專案負責人", LEADER_REVIEW)).toBeEnabled();
     expect(screen.getByText("有未儲存的變更")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "儲存" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "取消" })).toBeEnabled();
@@ -234,11 +257,11 @@ describe("a version conflict (06-02 §儲存用樂觀鎖)", () => {
 
   it("[06-02-S52] reloads the newer matrix on 重新載入: both banners go, still editing, 儲存 back on", async () => {
     saveAnswers(() => roleMatrixError("ADMIN_ROLE_MATRIX_CONFLICT"));
-    const { user } = await editedExport();
+    const { user } = await editedLeaderReview();
     await user.click(screen.getByRole("button", { name: "儲存" }));
     await toastWith(CONFLICT);
     const newer = defaultMatrix(4, [
-      { roleKey: "annotator", permissionKey: "dataset.export", allowed: true },
+      { roleKey: "annotator", permissionKey: "annotation.annotate", allowed: false },
     ]);
     server.use(http.get(ROLE_MATRIX_URL, () => HttpResponse.json(roleMatrixBody(newer))));
 
@@ -248,9 +271,9 @@ describe("a version conflict (06-02 §儲存用樂觀鎖)", () => {
       expect(screen.queryByText("版本衝突：設定已被其他管理員修改")).toBeNull();
     });
     expect(screen.queryByText("有未儲存的變更")).toBeNull();
-    expect(checkbox("標記員", EXPORT)).toBeChecked();
-    expect(checkbox("審核員", EXPORT)).not.toBeChecked();
-    expect(checkbox("審核員", EXPORT)).toBeEnabled();
+    expect(checkbox("標記員", ANNOTATOR_MARK)).not.toBeChecked();
+    expect(checkbox("專案負責人", LEADER_REVIEW)).not.toBeChecked();
+    expect(checkbox("專案負責人", LEADER_REVIEW)).toBeEnabled();
     expect(screen.getByRole("button", { name: "儲存" })).toBeEnabled();
 
     saveAnswers(() => HttpResponse.json(roleMatrixSavedBody(false, newer)));
@@ -264,7 +287,7 @@ describe("a version conflict (06-02 §儲存用樂觀鎖)", () => {
 describe("a failed 重新載入 (clarification Q15)", () => {
   it("keeps the draft and the conflict banner, and does not take the cached matrix as the new base", async () => {
     saveAnswers(() => roleMatrixError("ADMIN_ROLE_MATRIX_CONFLICT"));
-    const { user } = await editedExport();
+    const { user } = await editedLeaderReview();
     await user.click(screen.getByRole("button", { name: "儲存" }));
     await toastWith(CONFLICT);
     server.use(http.get(ROLE_MATRIX_URL, () => HttpResponse.error()));
@@ -276,7 +299,7 @@ describe("a failed 重新載入 (clarification Q15)", () => {
     });
     expect(screen.getByText("版本衝突：設定已被其他管理員修改")).toBeInTheDocument();
     expect(screen.getByText("有未儲存的變更")).toBeInTheDocument();
-    expect(checkbox("審核員", EXPORT)).toBeChecked();
+    expect(checkbox("專案負責人", LEADER_REVIEW)).toBeChecked();
     expect(screen.getByRole("button", { name: "儲存" })).toBeDisabled();
   });
 });
@@ -288,7 +311,7 @@ describe("an invalid save (06-02 §儲存成功與失敗的回饋 第 8 條)", (
         errors: [invalidCell("annotator", "task.detail.view", "missing")],
       }),
     );
-    const { user, view } = await editedExport();
+    const { user, view } = await editedLeaderReview();
 
     await user.click(screen.getByRole("button", { name: "儲存" }));
 
@@ -299,7 +322,7 @@ describe("an invalid save (06-02 §儲存成功與失敗的回饋 第 8 條)", (
     expect(cell).toHaveAttribute("aria-invalid", "true");
     expect(cell).toHaveAccessibleDescription("這一格的設定不合法");
     expect(cell.closest("td")).toHaveAttribute("data-invalid", "true");
-    expect(checkbox("審核員", EXPORT)).toBeChecked();
+    expect(checkbox("專案負責人", LEADER_REVIEW)).toBeChecked();
     expect(screen.getByText("有未儲存的變更")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "儲存" })).toBeEnabled();
   });
@@ -314,7 +337,7 @@ describe("an invalid save (06-02 §儲存成功與失敗的回饋 第 8 條)", (
         ],
       }),
     );
-    const { user } = await editedExport();
+    const { user } = await editedLeaderReview();
 
     await user.click(screen.getByRole("button", { name: "儲存" }));
 
@@ -326,9 +349,34 @@ describe("an invalid save (06-02 §儲存成功與失敗的回饋 第 8 條)", (
       ["審核員", "編輯任務設定"],
       ["標記員", "編輯任務設定"],
     ] as const) {
-      expect(checkbox(role, description)).toHaveAccessibleDescription("這一格的設定不合法");
+      const box = checkbox(role, description);
+      expect(box).toHaveAccessibleDescription("這一格的設定不合法");
+      // All three are task cells outside the ceiling: the outline is drawn on a locked cell.
+      const cell = box.closest("td");
+      expect(cell).toHaveAttribute("data-invalid", "true");
+      expect(cell?.querySelector("[data-fixed-lock]")).toHaveAccessibleName("固定關閉，不能修改");
     }
     expect(screen.getAllByText("這一格的設定不合法")).toHaveLength(3);
+  });
+
+  it("[06-02-S79] names 審核員 × 編輯任務設定 when the backend refuses it as a fixed cell, and stays in edit mode with the draft", async () => {
+    saveAnswers(() =>
+      roleMatrixError("ADMIN_ROLE_MATRIX_INVALID", {
+        errors: [invalidCell("reviewer", "task.detail.edit", "fixed_cell")],
+      }),
+    );
+    const { user, view } = await editedLeaderReview();
+
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    const message = "無法儲存：「審核員 × 編輯任務設定」的設定不合法，你的修改仍保留。";
+    expect(await toastWith(message)).toBeInTheDocument();
+    expect(view.notices).toEqual([{ variant: "error", message }]);
+    expect(checkbox("審核員", "編輯任務設定")).toHaveAccessibleDescription("這一格的設定不合法");
+    expect(checkbox("審核員", "編輯任務設定")).not.toBeChecked();
+    expect(checkbox("專案負責人", LEADER_REVIEW)).toBeChecked();
+    expect(screen.getByRole("button", { name: "儲存" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "編輯" })).toBeNull();
   });
 
   it("白名單外的鍵以原始值點名: names the raw key and outlines no cell", async () => {
@@ -337,7 +385,7 @@ describe("an invalid save (06-02 §儲存成功與失敗的回饋 第 8 條)", (
         errors: [invalidCell("reviewer", "dataset.delete", "unknown_key")],
       }),
     );
-    const { user } = await editedExport();
+    const { user } = await editedLeaderReview();
 
     await user.click(screen.getByRole("button", { name: "儲存" }));
 
@@ -354,7 +402,7 @@ describe("an invalid save (06-02 §儲存成功與失敗的回饋 第 8 條)", (
         errors: [invalidCell("annotator", "task.detail.view", "missing")],
       }),
     );
-    const { user } = await editedExport();
+    const { user } = await editedLeaderReview();
     await user.click(screen.getByRole("button", { name: "儲存" }));
     await screen.findByText("這一格的設定不合法");
     saveAnswers(() => roleMatrixError("INTERNAL_ERROR"));
@@ -369,13 +417,13 @@ describe("an invalid save (06-02 §儲存成功與失敗的回饋 第 8 條)", (
 describe("a general save failure (06-02 §儲存成功與失敗的回饋 第 6、7 條)", () => {
   it("[06-02-S53] keeps both changed cells, edit mode and the banner; 儲存 again sends the same version", async () => {
     saveAnswers(() => roleMatrixError("INTERNAL_ERROR"));
-    const { user } = await editedExport();
+    const { user } = await editedLeaderReview();
     await user.click(checkbox("專案負責人", "匯入資料並建立版本"));
 
     await user.click(screen.getByRole("button", { name: "儲存" }));
     await toastWith(SAVE_FAILED);
 
-    expect(checkbox("審核員", EXPORT)).toBeChecked();
+    expect(checkbox("專案負責人", LEADER_REVIEW)).toBeChecked();
     expect(checkbox("專案負責人", "匯入資料並建立版本")).not.toBeChecked();
     expect(screen.getByText("有未儲存的變更")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "儲存" }));
@@ -388,7 +436,7 @@ describe("a general save failure (06-02 §儲存成功與失敗的回饋 第 6�
 
   it("[06-02-S54] shows the failure notice with the response's trace id", async () => {
     saveAnswers(() => roleMatrixError("INTERNAL_ERROR", { traceId: "9c1d7e2a" }));
-    const { user, view } = await editedExport();
+    const { user, view } = await editedLeaderReview();
 
     await user.click(screen.getByRole("button", { name: "儲存" }));
 
@@ -400,7 +448,7 @@ describe("a general save failure (06-02 §儲存成功與失敗的回饋 第 6�
 
   it("[06-02-S56] keeps the failure notice after 60 seconds", async () => {
     saveAnswers(() => roleMatrixError("INTERNAL_ERROR"));
-    const { user } = await editedExport();
+    const { user } = await editedLeaderReview();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
 
     await user.click(screen.getByRole("button", { name: "儲存" }));
@@ -414,12 +462,12 @@ describe("a general save failure (06-02 §儲存成功與失敗的回饋 第 6�
 
   it("treats 403 CSRF_FAILED as a general failure: same notice, still editing, no denied screen", async () => {
     saveAnswers(() => roleMatrixError("CSRF_FAILED", { traceId: "5e6f7a8b" }));
-    const { user } = await editedExport();
+    const { user } = await editedLeaderReview();
 
     await user.click(screen.getByRole("button", { name: "儲存" }));
 
     expect(await toastWith(SAVE_FAILED)).toHaveTextContent("5e6f7a8b");
-    expect(checkbox("審核員", EXPORT)).toBeChecked();
+    expect(checkbox("專案負責人", LEADER_REVIEW)).toBeChecked();
     expect(screen.getByText("有未儲存的變更")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "無法開啟角色權限設定" })).toBeNull();
   });
@@ -428,7 +476,7 @@ describe("a general save failure (06-02 §儲存成功與失敗的回饋 第 6�
 describe("the saved matrix went bad meanwhile (06-02 §儲存成功與失敗的回饋 第 10 條)", () => {
   it("[06-02-S76] drops the draft and leaves edit mode for the stored-invalid banner and the same notice", async () => {
     saveAnswers(() => roleMatrixError("ADMIN_ROLE_MATRIX_STORED_INVALID"));
-    const { user, view } = await editedExport();
+    const { user, view } = await editedLeaderReview();
 
     await user.click(screen.getByRole("button", { name: "儲存" }));
 
@@ -452,7 +500,7 @@ describe("the saved matrix went bad meanwhile (06-02 §儲存成功與失敗的�
 describe("the stored-invalid state after a save lasts until a read succeeds", () => {
   it("keeps the banner and no matrix when 重試 fails, then reads normally once a retry succeeds", async () => {
     saveAnswers(() => roleMatrixError("ADMIN_ROLE_MATRIX_STORED_INVALID"));
-    const { user } = await editedExport();
+    const { user } = await editedLeaderReview();
     await user.click(screen.getByRole("button", { name: "儲存" }));
     await toastWith(STORED_INVALID);
 
@@ -478,7 +526,7 @@ describe("the stored-invalid state after a save lasts until a read succeeds", ()
 describe("a save refused for lack of access (clarification Q22, design D16)", () => {
   it("[06-02-S50] shows the denied screen at the same address when still an admin, with no conflict banner or notice", async () => {
     saveAnswers(() => roleMatrixError("PERMISSION_DENIED"));
-    const { user, view } = await editedExport();
+    const { user, view } = await editedLeaderReview();
 
     await user.click(screen.getByRole("button", { name: "儲存" }));
 
@@ -497,7 +545,7 @@ describe("a save refused for lack of access (clarification Q22, design D16)", ()
 
   it("壞掉的是系統管理員的角色設定格時儲存按沒有權限拒絕: the draft and the unsaved banner go, no notice at all", async () => {
     saveAnswers(() => roleMatrixError("PERMISSION_DENIED"));
-    const { user, view } = await editedExport();
+    const { user, view } = await editedLeaderReview();
 
     await user.click(screen.getByRole("button", { name: "儲存" }));
 
@@ -513,7 +561,7 @@ describe("a save refused for lack of access (clarification Q22, design D16)", ()
 
   it("編輯中途被降為平台成員: draws no denied screen and no notice, and drops the cached matrix", async () => {
     saveAnswers(() => roleMatrixError("PERMISSION_DENIED"));
-    const { user, view } = await editedExport();
+    const { user, view } = await editedLeaderReview();
     let rechecked = false;
     server.use(
       http.get(CURRENT_SESSION_URL, () => {

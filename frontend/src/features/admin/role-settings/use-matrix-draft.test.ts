@@ -12,7 +12,10 @@ import { defaultMatrix } from "@/test/role-matrix-fixtures";
 import { cellId } from "./matrix-cells";
 import { useMatrixDraft } from "./use-matrix-draft";
 
-const EXPORT = cellId("reviewer", "dataset.export");
+/** The one cell that starts off and is not fixed (06-02 §固定格不能改 第 7 條). */
+const LEADER_REVIEW = cellId("project_leader", "annotation.review");
+/** A cell inside the ceiling that starts on. */
+const ANNOTATOR_MARK = cellId("annotator", "annotation.annotate");
 
 function render(saved: RoleMatrixData | null = defaultMatrix(3)) {
   return renderHook(({ matrix }) => useMatrixDraft(matrix), { initialProps: { matrix: saved } });
@@ -23,7 +26,7 @@ describe("useMatrixDraft", () => {
     const { result } = render();
 
     expect(result.current.mode).toBe("view");
-    expect(result.current.values?.get(EXPORT)).toBe(false);
+    expect(result.current.values?.get(LEADER_REVIEW)).toBe(false);
     expect(result.current.isDirty).toBe(false);
   });
 
@@ -34,13 +37,13 @@ describe("useMatrixDraft", () => {
       result.current.enterEdit();
     });
     act(() => {
-      result.current.setCell(EXPORT, true);
+      result.current.setCell(LEADER_REVIEW, true);
     });
     expect(result.current.isDirty).toBe(true);
-    expect(result.current.values?.get(EXPORT)).toBe(true);
+    expect(result.current.values?.get(LEADER_REVIEW)).toBe(true);
 
     act(() => {
-      result.current.setCell(EXPORT, false);
+      result.current.setCell(LEADER_REVIEW, false);
     });
     expect(result.current.isDirty).toBe(false);
   });
@@ -51,18 +54,18 @@ describe("useMatrixDraft", () => {
       result.current.enterEdit();
     });
     act(() => {
-      result.current.setCell(EXPORT, true);
+      result.current.setCell(LEADER_REVIEW, true);
     });
 
     rerender({
       matrix: defaultMatrix(4, [
-        { roleKey: "annotator", permissionKey: "dataset.export", allowed: true },
+        { roleKey: "annotator", permissionKey: "annotation.annotate", allowed: false },
       ]),
     });
 
     expect(result.current.baseVersion).toBe(3);
-    expect(result.current.values?.get(EXPORT)).toBe(true);
-    expect(result.current.values?.get(cellId("annotator", "dataset.export"))).toBe(false);
+    expect(result.current.values?.get(LEADER_REVIEW)).toBe(true);
+    expect(result.current.values?.get(ANNOTATOR_MARK)).toBe(true);
     expect(result.current.isDirty).toBe(true);
   });
 
@@ -72,7 +75,7 @@ describe("useMatrixDraft", () => {
       result.current.enterEdit();
     });
     act(() => {
-      result.current.setCell(EXPORT, true);
+      result.current.setCell(LEADER_REVIEW, true);
     });
 
     act(() => {
@@ -80,7 +83,7 @@ describe("useMatrixDraft", () => {
     });
 
     expect(result.current.mode).toBe("view");
-    expect(result.current.values?.get(EXPORT)).toBe(false);
+    expect(result.current.values?.get(LEADER_REVIEW)).toBe(false);
     expect(result.current.isDirty).toBe(false);
   });
 
@@ -90,14 +93,14 @@ describe("useMatrixDraft", () => {
       result.current.enterEdit();
     });
     act(() => {
-      result.current.setCell(EXPORT, true);
+      result.current.setCell(LEADER_REVIEW, true);
       result.current.markConflict();
     });
 
     act(() => {
       result.current.reload(
         defaultMatrix(4, [
-          { roleKey: "reviewer", permissionKey: "dataset.ingestion.create", allowed: true },
+          { roleKey: "annotator", permissionKey: "annotation.annotate", allowed: false },
         ]),
       );
     });
@@ -106,7 +109,7 @@ describe("useMatrixDraft", () => {
     expect(result.current.baseVersion).toBe(4);
     expect(result.current.conflict).toBe(false);
     expect(result.current.isDirty).toBe(false);
-    expect(result.current.values?.get(EXPORT)).toBe(false);
-    expect(result.current.values?.get(cellId("reviewer", "dataset.ingestion.create"))).toBe(true);
+    expect(result.current.values?.get(LEADER_REVIEW)).toBe(false);
+    expect(result.current.values?.get(ANNOTATOR_MARK)).toBe(false);
   });
 });

@@ -82,7 +82,7 @@ const UNAVAILABLE = "平台暫時沒有回應，請稍後再試。";
 const SAVE_FAILED = "無法儲存角色權限設定，你的修改仍保留。請再按一次儲存。";
 const MAIL_FAILED = "設定密碼信寄送失敗";
 /** The cell toggled on the desktop matrix, and the switch on the phone layout. */
-const DESKTOP_CELL = "審核員 × 下載/匯出資料結果";
+const DESKTOP_CELL = "專案負責人 × 以 reviewer 模式執行審核";
 const PHONE_CELL = "編輯個人資料與密碼";
 /** The invitee name shared/accounts.ts gives every invitee. */
 const INVITEE_NAME = "受邀旅程";
@@ -750,7 +750,9 @@ const MADE_UP_CHANGES = Array.from({ length: 25 }, (_, index) => {
     actor: { name: `驗收管理員 ${String(id)}`, deletedCode: null },
     versionBefore: id,
     versionAfter: id + 1,
-    cells: [{ roleKey: "reviewer", permissionKey: "dataset.export", before: false, after: true }],
+    cells: [
+      { roleKey: "project_leader", permissionKey: "annotation.review", before: false, after: true },
+    ],
   };
 });
 

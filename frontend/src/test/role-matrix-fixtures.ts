@@ -57,12 +57,19 @@ interface SeedRow {
   enabled: boolean;
   /** Initial values in role-column order of the row's layer. */
   values: readonly boolean[];
-  /** Fixed cells (platform layer only). */
-  fixed?: boolean;
+  /**
+   * Which cells are fixed, in the same role-column order as `values`. Both
+   * layers have fixed cells: the platform cells of 06-02 §固定格不能改 第 1–2 條
+   * and the task cells outside the PRD ceiling (第 6 條). Omitted means none.
+   */
+  fixed?: readonly boolean[];
 }
 
 const ON = true;
 const OFF = false;
+/** A fixed cell / an editable cell, for the `fixed` column. */
+const LOCK = true;
+const FREE = false;
 
 /** The 24 keys in display order (six sections, registration order inside each). */
 const SEED: readonly SeedRow[] = [
@@ -86,7 +93,7 @@ const SEED: readonly SeedRow[] = [
     layer: "system",
     enabled: true,
     values: [ON, ON],
-    fixed: true,
+    fixed: [LOCK, LOCK],
   },
   {
     key: "task.list.view",
@@ -108,6 +115,7 @@ const SEED: readonly SeedRow[] = [
     layer: "task",
     enabled: true,
     values: [ON, ON, OFF],
+    fixed: [FREE, FREE, LOCK],
   },
   {
     key: "task.detail.edit",
@@ -115,6 +123,7 @@ const SEED: readonly SeedRow[] = [
     layer: "task",
     enabled: true,
     values: [ON, OFF, OFF],
+    fixed: [FREE, LOCK, LOCK],
   },
   {
     key: "task.members.manage",
@@ -122,6 +131,7 @@ const SEED: readonly SeedRow[] = [
     layer: "task",
     enabled: true,
     values: [ON, OFF, OFF],
+    fixed: [FREE, LOCK, LOCK],
   },
   {
     key: "task.lifecycle.manage",
@@ -129,6 +139,7 @@ const SEED: readonly SeedRow[] = [
     layer: "task",
     enabled: false,
     values: [ON, OFF, OFF],
+    fixed: [FREE, LOCK, LOCK],
   },
   {
     key: "task.delete",
@@ -136,6 +147,7 @@ const SEED: readonly SeedRow[] = [
     layer: "task",
     enabled: false,
     values: [ON, OFF, OFF],
+    fixed: [FREE, LOCK, LOCK],
   },
   {
     key: "annotation.annotate",
@@ -143,6 +155,7 @@ const SEED: readonly SeedRow[] = [
     layer: "task",
     enabled: true,
     values: [OFF, OFF, ON],
+    fixed: [LOCK, LOCK, FREE],
   },
   {
     key: "annotation.review",
@@ -150,6 +163,7 @@ const SEED: readonly SeedRow[] = [
     layer: "task",
     enabled: true,
     values: [OFF, ON, OFF],
+    fixed: [FREE, FREE, LOCK],
   },
   {
     key: "annotation.exception.resolve",
@@ -157,6 +171,7 @@ const SEED: readonly SeedRow[] = [
     layer: "task",
     enabled: false,
     values: [ON, OFF, OFF],
+    fixed: [FREE, LOCK, LOCK],
   },
   {
     key: "annotation.dispute.adjudicate",
@@ -164,6 +179,7 @@ const SEED: readonly SeedRow[] = [
     layer: "task",
     enabled: false,
     values: [ON, OFF, OFF],
+    fixed: [FREE, LOCK, LOCK],
   },
   {
     key: "dataset.stats.view",
@@ -171,6 +187,7 @@ const SEED: readonly SeedRow[] = [
     layer: "task",
     enabled: true,
     values: [ON, ON, OFF],
+    fixed: [FREE, FREE, LOCK],
   },
   {
     key: "dataset.quality.view",
@@ -178,6 +195,7 @@ const SEED: readonly SeedRow[] = [
     layer: "task",
     enabled: true,
     values: [ON, ON, OFF],
+    fixed: [FREE, FREE, LOCK],
   },
   {
     key: "dataset.export",
@@ -185,6 +203,7 @@ const SEED: readonly SeedRow[] = [
     layer: "task",
     enabled: true,
     values: [ON, OFF, OFF],
+    fixed: [FREE, LOCK, LOCK],
   },
   {
     key: "dataset.ingestion.view",
@@ -192,6 +211,7 @@ const SEED: readonly SeedRow[] = [
     layer: "task",
     enabled: true,
     values: [ON, ON, OFF],
+    fixed: [FREE, FREE, LOCK],
   },
   {
     key: "dataset.ingestion.create",
@@ -199,6 +219,7 @@ const SEED: readonly SeedRow[] = [
     layer: "task",
     enabled: true,
     values: [ON, OFF, OFF],
+    fixed: [FREE, LOCK, LOCK],
   },
   {
     key: "admin.user_management.view",
@@ -206,7 +227,7 @@ const SEED: readonly SeedRow[] = [
     layer: "system",
     enabled: true,
     values: [OFF, ON],
-    fixed: true,
+    fixed: [LOCK, LOCK],
   },
   {
     key: "admin.user_management.manage",
@@ -214,7 +235,7 @@ const SEED: readonly SeedRow[] = [
     layer: "system",
     enabled: true,
     values: [OFF, ON],
-    fixed: true,
+    fixed: [LOCK, LOCK],
   },
   {
     key: "admin.role_settings.view",
@@ -222,7 +243,7 @@ const SEED: readonly SeedRow[] = [
     layer: "system",
     enabled: true,
     values: [OFF, ON],
-    fixed: true,
+    fixed: [LOCK, LOCK],
   },
   {
     key: "admin.role_settings.manage",
@@ -230,7 +251,7 @@ const SEED: readonly SeedRow[] = [
     layer: "system",
     enabled: true,
     values: [OFF, ON],
-    fixed: true,
+    fixed: [LOCK, LOCK],
   },
   {
     key: "admin.platform_overview.view",
@@ -238,7 +259,7 @@ const SEED: readonly SeedRow[] = [
     layer: "system",
     enabled: false,
     values: [OFF, ON],
-    fixed: true,
+    fixed: [LOCK, LOCK],
   },
 ];
 
@@ -267,7 +288,7 @@ export function defaultMatrix(version = 3, changes: readonly CellValue[] = []): 
         roleKey: role.key,
         permissionKey: row.key,
         allowed: change?.allowed ?? row.values[index] ?? false,
-        fixed: row.fixed ?? false,
+        fixed: row.fixed?.[index] ?? false,
       };
     });
   });
@@ -384,7 +405,9 @@ export function matrixChange(overrides: Partial<RoleMatrixChangeData> = {}): Rol
     actor: { name: "Admin Chen", deletedCode: null },
     versionBefore: 3,
     versionAfter: 4,
-    cells: [{ roleKey: "reviewer", permissionKey: "dataset.export", before: false, after: true }],
+    cells: [
+      { roleKey: "project_leader", permissionKey: "annotation.review", before: false, after: true },
+    ],
     ...overrides,
   };
 }

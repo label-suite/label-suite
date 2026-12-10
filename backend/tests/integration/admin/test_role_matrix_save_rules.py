@@ -88,11 +88,13 @@ async def test_a_repeated_cell_is_refused_once(
 ) -> None:
     """[06-02-S37] The repeated pair has exactly one ``duplicate`` item."""
     browser, _ = await admin(role_client, role_db)
-    extra = {"roleKey": "reviewer", "permissionKey": "dataset.export", "allowed": True}
+    extra = {"roleKey": "project_leader", "permissionKey": "annotation.review", "allowed": True}
 
     response = await _save(browser, [*initial_cells(), extra, extra])
 
-    assert await _refused(role_db, response) == [("cells.reviewer.dataset.export", "duplicate")]
+    assert await _refused(role_db, response) == [
+        ("cells.project_leader.annotation.review", "duplicate")
+    ]
 
 
 async def test_a_cross_layer_cell_is_refused(

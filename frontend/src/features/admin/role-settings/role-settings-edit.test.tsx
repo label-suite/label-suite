@@ -3,11 +3,12 @@
  * ui-design §互動與表單; spec 06-02 §閱覽模式與編輯模式, §未儲存變更的提示,
  * §取消要先確認; clarification Q1, Q2, Q16, Q17).
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { i18n } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 import { roleMatrixHandler } from "@/test/role-matrix-fixtures";
 import { CURRENT_SESSION_URL, SAMPLE_ADMIN, sessionBody } from "@/test/session-fixtures";
@@ -45,9 +46,27 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
+  await i18n.changeLanguage("zh-TW");
 });
+
+/** The lock drawn in the cell of `box`, or null when the cell has none. */
+function lockOf(box: HTMLElement): HTMLElement | null {
+  const cell = box.closest("td");
+  if (cell === null) throw new Error("the checkbox is not in a cell");
+  return cell.querySelector<HTMLElement>("[data-fixed-lock]");
+}
+
+/** Three of the 23 task cells outside the ceiling (06-02-S78). */
+const OUTSIDE_CEILING = [
+  ["標記員", "檢視任務詳情"],
+  ["審核員", "刪除 draft 任務"],
+  ["審核員", "最終例外池四種處置"],
+] as const;
+
+/** The task role columns. */
+const TASK_ROLES = ["專案負責人", "審核員", "標記員"];
 
 describe("edit mode", () => {
   it("[06-02-S05] lets the non-fixed cells be ticked only after 編輯", async () => {
@@ -77,11 +96,12 @@ describe("edit mode", () => {
     }
     expect(
       screen.getAllByRole("checkbox").filter((box) => !box.hasAttribute("disabled")),
-    ).toHaveLength(50);
+    ).toHaveLength(27);
   });
 
-  it("[06-02-S40] lets the four pending task keys' cells be ticked with no pending mark", async () => {
+  it("[06-02-S40] lets the leader's four pending task cells be changed and locks the reviewer's and annotator's 8, with no pending mark", async () => {
     const { user } = await editing();
+    const table = screen.getByRole("table", { name: "角色權限矩陣" });
 
     for (const description of [
       "發布、退回 draft、結案、重試 IAA、停用資料隔離",
@@ -89,10 +109,19 @@ describe("edit mode", () => {
       "最終例外池四種處置",
       "arbiter_ids 為空時由專案負責人裁定爭議",
     ]) {
-      const box = checkbox("審核員", description);
+      const box = checkbox("專案負責人", description);
       expect(box).toBeEnabled();
       await user.click(box);
-      expect(box).toBeChecked();
+      expect(box).not.toBeChecked();
+      for (const role of ["審核員", "標記員"]) {
+        const locked = checkbox(role, description);
+        expect(locked).toBeDisabled();
+        const cell = locked.closest("td");
+        if (cell === null) throw new Error(`no cell for ${role} × ${description}`);
+        expect(within(cell).getByRole("img", { name: "固定關閉，不能修改" })).toBeInTheDocument();
+      }
+      const header = within(table).getByRole("rowheader", { name: description });
+      expect(header.closest("tr")?.textContent).not.toMatch(/待啟用|pending/i);
     }
   });
 
@@ -112,12 +141,77 @@ describe("edit mode", () => {
   });
 });
 
+describe("task cells outside the ceiling (06-02 §固定格不能改 第 6、7 條)", () => {
+  it("[06-02-S78] locks 標記員 × 檢視任務詳情, 審核員 × 刪除 draft 任務 and 審核員 × 最終例外池四種處置: disabled, 固定關閉，不能修改, and a click changes nothing", async () => {
+    const { user } = await editing();
+
+    for (const [role, description] of OUTSIDE_CEILING) {
+      const box = checkbox(role, description);
+      expect(box).toBeDisabled();
+      expect(box).not.toBeChecked();
+      const lock = lockOf(box);
+      expect(lock).toHaveAccessibleName("固定關閉，不能修改");
+      expect(lock).toHaveAttribute("title", "固定關閉，不能修改");
+      await user.click(box);
+      expect(box).not.toBeChecked();
+    }
+    expect(screen.queryByText("有未儲存的變更")).toBeNull();
+
+    await act(async () => {
+      await i18n.changeLanguage("en");
+    });
+    const englishLock = lockOf(
+      screen.getByRole("checkbox", { name: "Annotator × View task details" }),
+    );
+    expect(englishLock).toHaveAccessibleName("Always off, can't be changed");
+    expect(englishLock).toHaveAttribute("title", "Always off, can't be changed");
+  });
+
+  it("[06-02-S78] draws the same locks in view mode", async () => {
+    renderRoleSettings();
+    await screen.findByRole("table", { name: "角色權限矩陣" });
+
+    for (const [role, description] of OUTSIDE_CEILING) {
+      expect(lockOf(checkbox(role, description))).toHaveAccessibleName("固定關閉，不能修改");
+    }
+  });
+
+  it("任務角色欄恰有 23 個固定格: in edit mode exactly 23 task cells are disabled, each off with a 固定關閉 lock", async () => {
+    await editing();
+
+    const locked = screen
+      .getAllByRole("checkbox")
+      .filter((box) =>
+        TASK_ROLES.some((role) => box.getAttribute("aria-label")?.startsWith(`${role} × `)),
+      )
+      .filter((box) => box.hasAttribute("disabled"));
+    expect(locked).toHaveLength(23);
+    for (const box of locked) {
+      expect(box).not.toBeChecked();
+      expect(lockOf(box)).toHaveAccessibleName("固定關閉，不能修改");
+    }
+  });
+
+  it("[06-02-S82] leaves 專案負責人 × 以 reviewer 模式執行審核 without a lock: it can be ticked and the unsaved banner shows", async () => {
+    const { user } = await editing();
+    const box = checkbox("專案負責人", "以 reviewer 模式執行審核");
+    expect(lockOf(box)).toBeNull();
+    expect(box).toBeEnabled();
+    expect(box).not.toBeChecked();
+
+    await user.click(box);
+
+    expect(box).toBeChecked();
+    expect(screen.getByRole("alert")).toHaveTextContent("有未儲存的變更");
+  });
+});
+
 describe("the unsaved banner (06-02 §未儲存變更的提示)", () => {
   it("[06-02-S18] appears as an alert with no button once a cell differs", async () => {
     const { user } = await editing();
     expect(screen.queryByText("有未儲存的變更")).toBeNull();
 
-    await user.click(checkbox("審核員", "下載/匯出資料結果"));
+    await user.click(checkbox("專案負責人", "以 reviewer 模式執行審核"));
 
     const banner = screen.getByRole("alert");
     expect(banner).toHaveTextContent("有未儲存的變更");
@@ -126,7 +220,7 @@ describe("the unsaved banner (06-02 §未儲存變更的提示)", () => {
 
   it("改了一格又改回原值不算變更: the banner goes, and 取消 asks nothing", async () => {
     const { user } = await editing();
-    const box = checkbox("審核員", "下載/匯出資料結果");
+    const box = checkbox("專案負責人", "以 reviewer 模式執行審核");
     await user.click(box);
     expect(screen.getByRole("alert")).toHaveTextContent("有未儲存的變更");
 
@@ -152,7 +246,7 @@ describe("cancelling (06-02 §取消要先確認)", () => {
 
   it("[06-02-S16] asks first when a cell changed", async () => {
     const { user } = await editing();
-    await user.click(checkbox("審核員", "下載/匯出資料結果"));
+    await user.click(checkbox("專案負責人", "以 reviewer 模式執行審核"));
 
     await user.click(screen.getByRole("button", { name: "取消" }));
 
@@ -167,7 +261,7 @@ describe("cancelling (06-02 §取消要先確認)", () => {
 
   it("[06-02-S16] lines the dialog's two buttons up on the right, as the prototype's modal actions", async () => {
     const { user } = await editing();
-    await user.click(checkbox("審核員", "下載/匯出資料結果"));
+    await user.click(checkbox("專案負責人", "以 reviewer 模式執行審核"));
 
     await user.click(screen.getByRole("button", { name: "取消" }));
 
@@ -180,7 +274,7 @@ describe("cancelling (06-02 §取消要先確認)", () => {
 
   it("[06-02-S17] keeps the change and the banner on 繼續編輯, focus back on 取消", async () => {
     const { user } = await editing();
-    const box = checkbox("審核員", "下載/匯出資料結果");
+    const box = checkbox("專案負責人", "以 reviewer 模式執行審核");
     await user.click(box);
     await user.click(screen.getByRole("button", { name: "取消" }));
 
@@ -197,7 +291,7 @@ describe("cancelling (06-02 §取消要先確認)", () => {
 
   it("[06-02-S13] discards on Enter like 放棄變更: back to the saved values in view mode, same address", async () => {
     const { user, view } = await editing();
-    const box = checkbox("審核員", "下載/匯出資料結果");
+    const box = checkbox("專案負責人", "以 reviewer 模式執行審核");
     await user.click(box);
     await user.click(screen.getByRole("button", { name: "取消" }));
     await screen.findByRole("alertdialog");
@@ -214,7 +308,7 @@ describe("cancelling (06-02 §取消要先確認)", () => {
 
   it("確認對話框按 Esc 保留變更: closes and keeps the change in edit mode", async () => {
     const { user } = await editing();
-    const box = checkbox("審核員", "下載/匯出資料結果");
+    const box = checkbox("專案負責人", "以 reviewer 模式執行審核");
     await user.click(box);
     await user.click(screen.getByRole("button", { name: "取消" }));
     await screen.findByRole("alertdialog");
@@ -228,7 +322,7 @@ describe("cancelling (06-02 §取消要先確認)", () => {
 
   it("does not close when the mask is clicked", async () => {
     const { user } = await editing();
-    await user.click(checkbox("審核員", "下載/匯出資料結果"));
+    await user.click(checkbox("專案負責人", "以 reviewer 模式執行審核"));
     await user.click(screen.getByRole("button", { name: "取消" }));
     const dialog = await screen.findByRole("alertdialog");
 
@@ -244,7 +338,7 @@ describe("leaving with unsaved changes (clarification Q1)", () => {
   it("編輯到一半離開不攔: no leave hook, and coming back is view mode with the saved values", async () => {
     const listen = vi.spyOn(window, "addEventListener");
     const { user, view } = await editing();
-    await user.click(checkbox("審核員", "下載/匯出資料結果"));
+    await user.click(checkbox("專案負責人", "以 reviewer 模式執行審核"));
 
     expect(window.onbeforeunload).toBeNull();
     expect(listen.mock.calls.some(([type]) => type === "beforeunload")).toBe(false);
@@ -252,8 +346,8 @@ describe("leaving with unsaved changes (clarification Q1)", () => {
 
     renderRoleSettings();
     await screen.findByRole("table", { name: "角色權限矩陣" });
-    expect(checkbox("審核員", "下載/匯出資料結果")).not.toBeChecked();
-    expect(checkbox("審核員", "下載/匯出資料結果")).toBeDisabled();
+    expect(checkbox("專案負責人", "以 reviewer 模式執行審核")).not.toBeChecked();
+    expect(checkbox("專案負責人", "以 reviewer 模式執行審核")).toBeDisabled();
     expect(screen.getByRole("button", { name: "編輯" })).toBeInTheDocument();
   });
 });

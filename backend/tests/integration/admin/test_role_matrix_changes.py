@@ -37,7 +37,7 @@ pytestmark = pytest.mark.integration
 
 T0 = datetime(2026, 11, 4, 1, 0, tzinfo=UTC)
 ITEM_KEYS = {"id", "occurredAt", "action", "actor", "versionBefore", "versionAfter", "cells"}
-CELL = {"role": "reviewer", "key": "dataset.export", "before": False, "after": True}
+CELL = {"role": "project_leader", "key": "annotation.review", "before": False, "after": True}
 
 
 async def _record(db: AsyncSession, actor: User, version: int, at: datetime) -> int:
@@ -108,8 +108,8 @@ async def test_a_record_reads_back_with_the_actor_versions_and_cells(
         "versionAfter": 4,
         "cells": [
             {
-                "roleKey": "reviewer",
-                "permissionKey": "dataset.export",
+                "roleKey": "project_leader",
+                "permissionKey": "annotation.review",
                 "before": False,
                 "after": True,
             }
@@ -201,7 +201,7 @@ async def test_a_record_a_year_old_survives_the_daily_purge(
         AuditPersonalDataPurge(db, clock=lambda: now).run()
 
     assert (await _page(browser))["items"] == before
-    assert before[0]["cells"][0]["permissionKey"] == "dataset.export"
+    assert before[0]["cells"][0]["permissionKey"] == "annotation.review"
 
 
 async def test_a_record_over_13_months_old_keeps_time_actor_and_cells(
@@ -295,5 +295,5 @@ async def test_a_platform_member_or_annotator_reads_no_history(
     response = await browser.request("GET", CHANGES_PATH)
 
     assert_error(response, 403, "PERMISSION_DENIED")
-    for word in ("dataset.export", "permissionUpdated", "task", "answer", "gold"):
+    for word in ("annotation.review", "permissionUpdated", "task", "answer", "gold"):
         assert word not in response.text

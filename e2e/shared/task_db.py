@@ -9,7 +9,10 @@ made up and holds no ground-truth answer (Hard Rule 6).
 
 A journey that needs a permission cell closed does that through the real role settings
 page; only a missing row (spec 03-01 「那一格缺列」), which no API can produce, is written
-here, together with the way to put the row back.
+here, together with the way to put the row back. Likewise a task-role cell outside the PRD
+ceiling stored on (spec 06-02 §讀回的矩陣不合法時, S80) can only be made by writing the
+database, since the role settings API refuses it; ``set-task-cell`` writes one task-role
+cell either way and is how such a journey puts the cell back off.
 
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
 ``SQLITE_PATH`` (or ``DATABASE_URL``) in the environment, as account_db.py is. Output is
@@ -30,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import DatabaseSettings, load_settings
 from app.core.db import create_engine
 from app.core.email_identity import normalize_email
+from app.core.permissions import PERMISSION_REGISTRY
 from app.modules.account.models import User
 from app.modules.admin.models import AdminRolePermission
 from app.modules.task.models import Task, TaskConfigVersion, TaskMembership
@@ -42,6 +46,7 @@ _STATUSES = [
     "completed",
 ]
 _TASK_ROLES = ["project_leader", "reviewer", "annotator"]
+_TASK_KEYS = sorted(key for key, spec in PERMISSION_REGISTRY.items() if spec.layer == "task")
 
 
 async def _user_id(db: AsyncSession, email: str) -> uuid.UUID:
@@ -156,6 +161,24 @@ async def _restore_cell(db: AsyncSession, args: argparse.Namespace) -> object:
     return {"restored": f"{args.role} {args.key}"}
 
 
+async def _set_task_cell(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Write one task-role cell's stored value directly, bypassing the save rules."""
+    allowed = args.allowed == "true"
+    result = await db.execute(
+        update(AdminRolePermission)
+        .where(
+            AdminRolePermission.role_type == "task",
+            AdminRolePermission.role_key == args.role,
+            AdminRolePermission.permission_key == args.key,
+        )
+        .values(allowed=allowed)
+    )
+    if getattr(result, "rowcount", 0) != 1:
+        raise SystemExit(f"no stored task cell to write: {args.role} {args.key}")
+    await db.commit()
+    return {"set": f"{args.role} {args.key}", "allowed": allowed}
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -183,6 +206,12 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--role", choices=["user", "super_admin"], required=True)
         command.add_argument("--key", required=True)
         command.set_defaults(run=run)
+
+    task_cell = commands.add_parser("set-task-cell", help="write one task-role cell on or off")
+    task_cell.add_argument("--role", choices=_TASK_ROLES, required=True)
+    task_cell.add_argument("--key", choices=_TASK_KEYS, required=True)
+    task_cell.add_argument("--allowed", choices=["true", "false"], required=True)
+    task_cell.set_defaults(run=_set_task_cell)
     return parser
 
 

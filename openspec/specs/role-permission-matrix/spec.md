@@ -48,9 +48,9 @@
 
 ### Requirement: 初始矩陣照預設矩陣逐格建立
 
-資料庫升到最新後，矩陣 SHALL 逐格等於規格 06-02 §預設矩陣 的初始值，矩陣版本恰好一列、值為 1。初始矩陣隨資料庫升級建立，部署者不需另外執行任何指令；這份初始值也是授權判斷的回歸測試基準。
+資料庫升到最新後，矩陣 SHALL 逐格等於規格 06-02 §預設矩陣 的初始值，矩陣版本恰好一列、值為 1。初始矩陣隨資料庫升級建立，部署者不需另外執行任何指令；這份初始值也是授權判斷的回歸測試基準。PRD §權限矩陣 上限外的 23 個任務層格初始值是關，這同時是它們的永久值。
 
-來源：規格 06-02 §預設矩陣：每一格的初始值 第 1–8 條、§五個已登錄、待啟用的鍵 第 6、7 條；issue #755；#753 D1；clarification Q2、P1。
+來源：規格 06-02 §預設矩陣：每一格的初始值 第 1–8 條（第 2、5 條的「關（固定）」）、§五個已登錄、待啟用的鍵 第 6、7 條；issue #755；#753 D1；clarification Q2、P1；本 change clarification §交給後續產出。
 
 #### Scenario: 預設矩陣的平台層初始值
 
@@ -73,11 +73,19 @@
 - **WHEN** 資料庫升到最新後，把 62 列與白名單記載的 62 個適用格與初始值逐格比對
 - **THEN** 兩邊的格集合相同、每一格的值相同，矩陣版本恰好一列、值為 1
 
+#### Scenario: 上限外的任務層格初始值就是永久值
+
+- **WHEN** 對空的 SQLite 與 PostgreSQL 測試資料庫各升到最新，讀上限外的 23 個任務層格
+- **THEN** 23 格都是關，每一格都等於白名單記載的固定值；矩陣版本恰好一列、值為 1
+
 ### Requirement: 固定格不能被改成別的值
 
-系統管理員 × 五個系統管理類鍵 SHALL 永遠為開、平台成員 × 五個系統管理類鍵永遠為關、兩種系統角色 × `dashboard.view` 永遠為開；任何寫入把固定格改成別的值時，SQLite 與 PostgreSQL MUST 都在資料庫層拒絕，繞過應用直接寫入也一樣。
+固定格 SHALL 只有一個永久值，分兩類：
 
-來源：規格 06-02 §固定格不能改 第 1–5 條、§已確認決議 Q6、Q13；PRD §權限矩陣「06 系統管理」兩列；clarification P3。
+- **平台層 12 格**：系統管理員 × 五個系統管理類鍵永遠為開、平台成員 × 五個系統管理類鍵永遠為關、兩種系統角色 × `dashboard.view` 永遠為開。任何寫入把它們改成別的值時，SQLite 與 PostgreSQL MUST 都在資料庫層拒絕，繞過應用直接寫入也一樣。
+- **任務層 23 格**：PRD §權限矩陣 上限外的任務層格永遠為關，逐格依規格 06-02 §固定格不能改 第 6 條；專案負責人 × `annotation.review` 在上限內，不是固定格。它們由儲存規則拒絕，資料庫層不擋；直接改資料庫寫成開時，讀回整份不可信。
+
+來源：規格 06-02 §固定格不能改 第 1–7 條、§已確認決議 Q6、Q13、Q40、Q41；PRD §權限矩陣「06 系統管理」兩列、表下第 1 條；clarification P3；本 change clarification P2。
 
 #### Scenario: 平台成員的系統管理類格寫不成開
 
@@ -99,6 +107,18 @@
 - **WHEN** 在兩種資料庫上直接把平台成員 × `task.create` 的格更新為關
 - **THEN** 寫入成功
 
+#### Scenario: 白名單把上限外的 23 個任務層格記為固定關
+
+- **WHEN** 列出白名單記載為固定格的任務層格與它們的固定值
+- **THEN** 恰好是 23 格，每一格的固定值都是關：`task.detail.view` 的標記員；`task.detail.edit`、`task.members.manage`、`task.lifecycle.manage`、`task.delete`、`annotation.exception.resolve`、`annotation.dispute.adjudicate`、`dataset.export`、`dataset.ingestion.create` 的審核員與標記員；`annotation.annotate` 的專案負責人與審核員；`annotation.review`、`dataset.stats.view`、`dataset.quality.view`、`dataset.ingestion.view` 的標記員
+- **AND** 這 23 格恰好是 PRD 上限外的任務層格；專案負責人 × `annotation.review` 不在其中
+
+#### Scenario: 任務層的固定格由儲存規則擋，資料庫層不擋
+
+- **WHEN** 在兩種資料庫上直接把標記員 × `task.detail.view` 的格更新為開
+- **THEN** 兩種資料庫都接受這次寫入
+- **AND** 之後系統管理員讀取矩陣得到 `409 ADMIN_ROLE_MATRIX_STORED_INVALID`，授權判斷仍把那一格當成關
+
 ### Requirement: 矩陣版本只有一列
 
 矩陣版本 SHALL 至多一列，版本值 MUST 為大於或等於 1 的整數；在兩種資料庫上寫入第二列版本或小於 1 的版本值都 MUST 被資料庫拒絕。
@@ -114,3 +134,35 @@
 
 - **WHEN** 在兩種資料庫上直接把矩陣版本更新為 0
 - **THEN** 兩種資料庫都拒絕這次寫入，版本仍為 1
+
+### Requirement: 升版時把已存成開的上限外任務層格改成關
+
+資料庫升到包含這次資料修正的版本時，系統 SHALL 把上限外的 23 個任務層格中存成開的列改成關，其他格與其他種類的損壞不碰、缺列不補。至少改到一格時矩陣版本 SHALL 加一；一格都沒改到 MUST NOT 動版本。這次修正 MUST NOT 寫稽核事件；降版 MUST NOT 把改掉的值還原。SQLite 與 PostgreSQL 的結果相同。
+
+來源：issue #1022 §需求目標 第 3 條、§從 #1019 移交 第 2 項；本 change clarification Q1；規格 06-02 §資料欄位「矩陣版本」（真的沒變更就不遞增）；#1019 design R4。
+
+#### Scenario: 升版時把存成開的上限外格改成關
+
+- **WHEN** 兩種資料庫都停在這次資料修正的前一個版本，矩陣版本為 3，標記員 × `task.detail.view` 與審核員 × `dataset.export` 存成開，接著升到最新
+- **THEN** 那兩格都變成關，其餘 60 格的值不變，矩陣版本為 4
+- **AND** 稽核事件的筆數與升版前相同；系統管理員讀取矩陣得到 `200`，那兩格是 `allowed: false`、`fixed: true`
+
+#### Scenario: 上限外的格都是關時升版不動版本
+
+- **WHEN** 兩種資料庫都停在這次資料修正的前一個版本，上限外的 23 格都是關，矩陣版本為 3，接著升到最新
+- **THEN** 62 格的值與每一格的更新時間都不變，矩陣版本仍為 3
+
+#### Scenario: 上限內的格不受升版修正影響
+
+- **WHEN** 升版前專案負責人 × `annotation.review` 與標記員 × `task.detail.view` 都存成開，接著升到最新
+- **THEN** 專案負責人 × `annotation.review` 仍為開，標記員 × `task.detail.view` 變成關
+
+#### Scenario: 其他種類的損壞不由升版修正處理
+
+- **WHEN** 升版前矩陣多了一列白名單外的權限鍵，標記員 × `task.detail.view` 也存成開，接著升到最新
+- **THEN** 標記員 × `task.detail.view` 變成關，那一列白名單外的權限鍵仍在；系統管理員讀取矩陣仍得到 `409 ADMIN_ROLE_MATRIX_STORED_INVALID`
+
+#### Scenario: 降版不還原升版修正改掉的值
+
+- **WHEN** 升版修正把標記員 × `task.detail.view` 由開改成關、版本由 3 變 4 之後，降回前一個版本
+- **THEN** 降版在兩種資料庫上都成功；那一格仍為關，矩陣版本仍為 4

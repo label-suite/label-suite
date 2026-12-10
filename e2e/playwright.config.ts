@@ -33,9 +33,16 @@
  *   initialisation command; the chromium project depends on it (login-auth-guard
  *   design D11). In compose mode the avatar journey signs in with a disposable
  *   member provisioned in the running tier and supplied through the environment.
- * - The journeys in task-management/task-list-matrix.spec.ts close the task
- *   list's viewing cell for a whole system role, so they run in their own
- *   project after every other journey has finished.
+ * - Three groups of journeys change the matrix in a way another journey would
+ *   notice, so each runs in its own project, chained after the chromium
+ *   project in this order (task-list design decision 13; role-ceiling-fixed-cells
+ *   design decision 7): task-management/task-list-matrix.spec.ts closes the
+ *   task list's viewing cell for a whole system role (matrix-exclusive);
+ *   admin/role-settings-ceiling-save.spec.ts saves the whole matrix, which
+ *   would hand a version conflict to any save running beside it
+ *   (matrix-ceiling); admin/role-settings-stored-ceiling.spec.ts writes a
+ *   task cell outside the PRD ceiling on, so the stored matrix is refused
+ *   whole until it puts the cell back, and it runs last (matrix-corrupt).
  * - The backend has a mail service and Google sign-in configured, with
  *   placeholder credentials, so the sign-in page shows both entrances
  *   (self-register design D14). Its mail goes to a third web server, the mail
@@ -68,7 +75,11 @@ const isCI = Boolean(process.env.CI);
 const DEV_IGNORE = ["shared/**", "node_modules/**", "public-entry/**"];
 
 /** The spec whose journeys close permission cells for a whole system role. */
-const MATRIX_EXCLUSIVE = "task-management/task-list-matrix.spec.ts";
+const MATRIX_EXCLUSIVE = ["task-management/task-list-matrix.spec.ts"];
+/** The spec whose journeys save the whole matrix around the PRD ceiling. */
+const MATRIX_CEILING = ["admin/role-settings-ceiling-save.spec.ts"];
+/** The spec whose journey stores a task cell outside the ceiling on: the matrix is refused meanwhile. */
+const MATRIX_CORRUPT = ["admin/role-settings-stored-ceiling.spec.ts"];
 
 /**
  * Reads an http(s) URL from the environment, falling back when unset or empty.
@@ -168,7 +179,7 @@ function devServerConfig(): Config {
         use: { ...devices["Desktop Chrome"] },
         dependencies: ["setup"],
         // A project's testIgnore replaces the config's, so it repeats it.
-        testIgnore: [...DEV_IGNORE, MATRIX_EXCLUSIVE],
+        testIgnore: [...DEV_IGNORE, ...MATRIX_EXCLUSIVE, ...MATRIX_CEILING, ...MATRIX_CORRUPT],
       },
       // Journeys that close a permission cell every other journey relies on run
       // only after the chromium project has finished, so no journey sees the
@@ -176,8 +187,29 @@ function devServerConfig(): Config {
       {
         name: "matrix-exclusive",
         testMatch: MATRIX_EXCLUSIVE,
+        testIgnore: [...DEV_IGNORE, ...MATRIX_CEILING, ...MATRIX_CORRUPT],
         use: { ...devices["Desktop Chrome"] },
         dependencies: ["chromium"],
+      },
+      // Journeys that save the whole matrix: not beside matrix-exclusive, whose
+      // saves would move the version under them (role-ceiling-fixed-cells
+      // design decision 7).
+      {
+        name: "matrix-ceiling",
+        testMatch: MATRIX_CEILING,
+        testIgnore: [...DEV_IGNORE, ...MATRIX_CORRUPT],
+        use: { ...devices["Desktop Chrome"] },
+        dependencies: ["matrix-exclusive"],
+      },
+      // The journey that leaves the stored matrix refused until it puts the
+      // cell back: anything that opens role settings or saves the matrix beside
+      // it would meet that error, so it runs alone and last.
+      {
+        name: "matrix-corrupt",
+        testMatch: MATRIX_CORRUPT,
+        testIgnore: DEV_IGNORE,
+        use: { ...devices["Desktop Chrome"] },
+        dependencies: ["matrix-ceiling"],
       },
     ],
     webServer: [

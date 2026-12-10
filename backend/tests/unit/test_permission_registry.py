@@ -121,12 +121,36 @@ SECTIONS: dict[str, str] = {
 
 ADMIN_KEYS = {key for key, section in SECTIONS.items() if section == "admin"}
 
-# 06-02 §固定格不能改 第 1 條: (role_key, key) -> permanent value.
+# 06-02 §固定格不能改 第 1 條 and 第 6 條: (role_key, key) -> permanent value. The 23
+# task-layer cells outside the PRD ceiling are fixed off.
 FIXED: dict[tuple[str, str], bool] = {
     **{("super_admin", key): True for key in ADMIN_KEYS},
     **{("user", key): False for key in ADMIN_KEYS},
     ("user", "dashboard.view"): True,
     ("super_admin", "dashboard.view"): True,
+    ("annotator", "task.detail.view"): False,
+    ("reviewer", "task.detail.edit"): False,
+    ("annotator", "task.detail.edit"): False,
+    ("reviewer", "task.members.manage"): False,
+    ("annotator", "task.members.manage"): False,
+    ("reviewer", "task.lifecycle.manage"): False,
+    ("annotator", "task.lifecycle.manage"): False,
+    ("reviewer", "task.delete"): False,
+    ("annotator", "task.delete"): False,
+    ("project_leader", "annotation.annotate"): False,
+    ("reviewer", "annotation.annotate"): False,
+    ("annotator", "annotation.review"): False,
+    ("reviewer", "annotation.exception.resolve"): False,
+    ("annotator", "annotation.exception.resolve"): False,
+    ("reviewer", "annotation.dispute.adjudicate"): False,
+    ("annotator", "annotation.dispute.adjudicate"): False,
+    ("annotator", "dataset.stats.view"): False,
+    ("annotator", "dataset.quality.view"): False,
+    ("reviewer", "dataset.export"): False,
+    ("annotator", "dataset.export"): False,
+    ("annotator", "dataset.ingestion.view"): False,
+    ("reviewer", "dataset.ingestion.create"): False,
+    ("annotator", "dataset.ingestion.create"): False,
 }
 
 
@@ -317,7 +341,7 @@ def test_the_task_layer_has_exactly_the_23_cells_outside_the_ceiling() -> None:
 
 
 def test_the_platform_cells_outside_the_ceiling_are_exactly_the_fixed_off_ones() -> None:
-    fixed_off = {cell for cell, value in FIXED.items() if not value}
+    fixed_off = {cell for cell, value in FIXED.items() if not value and cell[1] in SYSTEM_KEYS}
 
     assert _outside("system") == fixed_off
     assert fixed_off == {("user", key) for key in ADMIN_KEYS}
