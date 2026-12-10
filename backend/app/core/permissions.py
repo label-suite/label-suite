@@ -4,7 +4,12 @@ Every key that authorization step 3 can resolve is a member of ``PermissionKey``
 value outside it is not a permission key and is always refused (security-agent-rules
 S3). Each key's ``PermissionSpec`` records its layer, the 06-02 section it is shown
 under, whether it is enabled yet, which of its cells are fixed and the initial value
-of every applicable cell (spec 06-02 §預設矩陣).
+of every applicable cell (spec 06-02 §預設矩陣), and the PRD ceiling of every applicable cell:
+whether the PRD permission matrix grants that role the key at all (spec 06-02 §固定格不能改
+第 6 條). Step 3 of authorization intersects the stored cell with the ceiling, so a cell
+outside it is off whatever the matrix stores. The ceiling is written out key by key, not
+derived from ``initial`` or ``fixed``: an initial value may be narrower than the ceiling
+(the project leader reviewing as a reviewer is inside it and starts off).
 
 ``applicable_cells()`` derives the 62 applicable cells and their initial values from
 this registry. It is the reference the integration parity test compares the migrated
@@ -97,6 +102,8 @@ class PermissionSpec:
         initial: The initial value of every applicable cell, by role key.
         fixed: The permanent value of each fixed cell, by role key; empty when none
             of the key's cells is fixed.
+        ceiling: Whether each applicable cell is inside the PRD ceiling, by role key; a
+            cell outside it is never granted.
     """
 
     key: PermissionKey
@@ -105,6 +112,7 @@ class PermissionSpec:
     enabled: bool
     initial: Mapping[str, bool]
     fixed: Mapping[str, bool]
+    ceiling: Mapping[str, bool]
 
 
 @dataclass(frozen=True)
@@ -120,6 +128,13 @@ class MatrixCell:
 _ADMIN_FIXED: Mapping[str, bool] = MappingProxyType({"user": False, "super_admin": True})
 _ALWAYS_ON: Mapping[str, bool] = MappingProxyType({"user": True, "super_admin": True})
 _NONE_FIXED: Mapping[str, bool] = MappingProxyType({})
+_SYSTEM_ALL_INSIDE: Mapping[str, bool] = MappingProxyType({"user": True, "super_admin": True})
+_ADMIN_ONLY_INSIDE: Mapping[str, bool] = MappingProxyType({"user": False, "super_admin": True})
+
+
+def _inside(leader: bool, reviewer: bool, annotator: bool) -> Mapping[str, bool]:
+    """Return a task-layer ceiling: whether each task role's cell is inside the PRD ceiling."""
+    return MappingProxyType(dict(zip(TASK_ROLES, (leader, reviewer, annotator), strict=True)))
 
 
 def _system(
@@ -128,13 +143,14 @@ def _system(
     member: bool,
     admin: bool,
     *,
+    ceiling: Mapping[str, bool],
     enabled: bool = True,
     fixed: Mapping[str, bool] = _NONE_FIXED,
 ) -> PermissionSpec:
     initial: Mapping[str, bool] = MappingProxyType(
         dict(zip(SYSTEM_ROLES, (member, admin), strict=True))
     )
-    return PermissionSpec(key, "system", section, enabled, initial, fixed)
+    return PermissionSpec(key, "system", section, enabled, initial, fixed, ceiling)
 
 
 def _task(
@@ -144,42 +160,101 @@ def _task(
     reviewer: bool,
     annotator: bool,
     *,
+    ceiling: Mapping[str, bool],
     enabled: bool = True,
 ) -> PermissionSpec:
     values = (leader, reviewer, annotator)
     initial: Mapping[str, bool] = MappingProxyType(dict(zip(TASK_ROLES, values, strict=True)))
-    return PermissionSpec(key, "task", section, enabled, initial, _NONE_FIXED)
+    return PermissionSpec(key, "task", section, enabled, initial, _NONE_FIXED, ceiling)
 
 
 _K = PermissionKey
+_ALL = _SYSTEM_ALL_INSIDE
+_ADM = _ADMIN_ONLY_INSIDE
+# Task ceilings are (project leader, reviewer, annotator); see spec 06-02 §固定格不能改 第 6 條.
 _SPECS: tuple[PermissionSpec, ...] = (
-    _system(_K.ACCOUNT_PROFILE_VIEW, "account", True, True),
-    _system(_K.ACCOUNT_PROFILE_EDIT, "account", True, True),
-    _system(_K.DASHBOARD_VIEW, "dashboard", True, True, fixed=_ALWAYS_ON),
-    _system(_K.TASK_LIST_VIEW, "task_management", True, True),
-    _system(_K.TASK_CREATE, "task_management", True, True),
-    _system(_K.ADMIN_USER_MANAGEMENT_VIEW, "admin", False, True, fixed=_ADMIN_FIXED),
-    _system(_K.ADMIN_USER_MANAGEMENT_MANAGE, "admin", False, True, fixed=_ADMIN_FIXED),
-    _system(_K.ADMIN_ROLE_SETTINGS_VIEW, "admin", False, True, fixed=_ADMIN_FIXED),
-    _system(_K.ADMIN_ROLE_SETTINGS_MANAGE, "admin", False, True, fixed=_ADMIN_FIXED),
+    _system(_K.ACCOUNT_PROFILE_VIEW, "account", True, True, ceiling=_ALL),
+    _system(_K.ACCOUNT_PROFILE_EDIT, "account", True, True, ceiling=_ALL),
+    _system(_K.DASHBOARD_VIEW, "dashboard", True, True, ceiling=_ALL, fixed=_ALWAYS_ON),
+    _system(_K.TASK_LIST_VIEW, "task_management", True, True, ceiling=_ALL),
+    _system(_K.TASK_CREATE, "task_management", True, True, ceiling=_ALL),
     _system(
-        _K.ADMIN_PLATFORM_OVERVIEW_VIEW, "admin", False, True, enabled=False, fixed=_ADMIN_FIXED
+        _K.ADMIN_USER_MANAGEMENT_VIEW, "admin", False, True, ceiling=_ADM, fixed=_ADMIN_FIXED
     ),
-    _task(_K.TASK_DETAIL_VIEW, "task_management", True, True, False),
-    _task(_K.TASK_DETAIL_EDIT, "task_management", True, False, False),
-    _task(_K.TASK_MEMBERS_MANAGE, "task_management", True, False, False),
-    _task(_K.TASK_LIFECYCLE_MANAGE, "task_management", True, False, False, enabled=False),
-    _task(_K.TASK_DELETE, "task_management", True, False, False, enabled=False),
-    _task(_K.ANNOTATION_ANNOTATE, "annotation", False, False, True),
-    _task(_K.ANNOTATION_REVIEW, "annotation", False, True, False),
-    _task(_K.ANNOTATION_EXCEPTION_RESOLVE, "annotation", True, False, False, enabled=False),
-    _task(_K.ANNOTATION_DISPUTE_ADJUDICATE, "annotation", True, False, False, enabled=False),
-    _task(_K.DATASET_STATS_VIEW, "dataset", True, True, False),
-    _task(_K.DATASET_QUALITY_VIEW, "dataset", True, True, False),
-    _task(_K.DATASET_EXPORT, "dataset", True, False, False),
-    _task(_K.DATASET_INGESTION_VIEW, "dataset", True, True, False),
-    _task(_K.DATASET_INGESTION_CREATE, "dataset", True, False, False),
-)
+    _system(
+        _K.ADMIN_USER_MANAGEMENT_MANAGE, "admin", False, True, ceiling=_ADM, fixed=_ADMIN_FIXED
+    ),
+    _system(_K.ADMIN_ROLE_SETTINGS_VIEW, "admin", False, True, ceiling=_ADM, fixed=_ADMIN_FIXED),
+    _system(
+        _K.ADMIN_ROLE_SETTINGS_MANAGE, "admin", False, True, ceiling=_ADM, fixed=_ADMIN_FIXED
+    ),
+    _system(
+        _K.ADMIN_PLATFORM_OVERVIEW_VIEW,
+        "admin",
+        False,
+        True,
+        ceiling=_ADM,
+        enabled=False,
+        fixed=_ADMIN_FIXED,
+    ),
+    _task(
+        _K.TASK_DETAIL_VIEW, "task_management", True, True, False,
+        ceiling=_inside(True, True, False),
+    ),
+    _task(
+        _K.TASK_DETAIL_EDIT, "task_management", True, False, False,
+        ceiling=_inside(True, False, False),
+    ),
+    _task(
+        _K.TASK_MEMBERS_MANAGE, "task_management", True, False, False,
+        ceiling=_inside(True, False, False),
+    ),
+    _task(
+        _K.TASK_LIFECYCLE_MANAGE, "task_management", True, False, False,
+        ceiling=_inside(True, False, False), enabled=False,
+    ),
+    _task(
+        _K.TASK_DELETE, "task_management", True, False, False,
+        ceiling=_inside(True, False, False), enabled=False,
+    ),
+    _task(
+        _K.ANNOTATION_ANNOTATE, "annotation", False, False, True,
+        ceiling=_inside(False, False, True),
+    ),
+    # The leader's review cell is inside the ceiling but starts off (clarification Q2).
+    _task(
+        _K.ANNOTATION_REVIEW, "annotation", False, True, False,
+        ceiling=_inside(True, True, False),
+    ),
+    _task(
+        _K.ANNOTATION_EXCEPTION_RESOLVE, "annotation", True, False, False,
+        ceiling=_inside(True, False, False), enabled=False,
+    ),
+    _task(
+        _K.ANNOTATION_DISPUTE_ADJUDICATE, "annotation", True, False, False,
+        ceiling=_inside(True, False, False), enabled=False,
+    ),
+    _task(
+        _K.DATASET_STATS_VIEW, "dataset", True, True, False,
+        ceiling=_inside(True, True, False),
+    ),
+    _task(
+        _K.DATASET_QUALITY_VIEW, "dataset", True, True, False,
+        ceiling=_inside(True, True, False),
+    ),
+    _task(
+        _K.DATASET_EXPORT, "dataset", True, False, False,
+        ceiling=_inside(True, False, False),
+    ),
+    _task(
+        _K.DATASET_INGESTION_VIEW, "dataset", True, True, False,
+        ceiling=_inside(True, True, False),
+    ),
+    _task(
+        _K.DATASET_INGESTION_CREATE, "dataset", True, False, False,
+        ceiling=_inside(True, False, False),
+    ),
+)  # fmt: skip
 
 PERMISSION_REGISTRY: Mapping[PermissionKey, PermissionSpec] = MappingProxyType(
     {spec.key: spec for spec in _SPECS}

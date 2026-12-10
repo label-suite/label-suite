@@ -10,24 +10,36 @@ that fails; there is no default allow (security-agent-rules S3):
   ``NotFoundError``, so a non-member cannot tell whether the task exists.
 - 3a-3d: the key is whitelisted and enabled, its layer matches the operation's scope,
   the matrix version row exists, and every effective role's cell exists with at least
-  one on. Every refusal is the same ``PermissionDeniedError`` (``403``).
+  one on. "On" is the intersection of the stored value and the key's PRD ceiling
+  (``PermissionSpec.ceiling``): a cell outside the ceiling is off whatever the matrix
+  stores. Every refusal is the same ``PermissionDeniedError`` (``403``).
 - 4: the declared conditions, in order; each raises its own error.
   ``GroundTruthBarrier`` is the answer-isolation condition and refuses everyone.
 
 ``app.core`` imports no business module, so the matrix, the task memberships and the
-business conditions are protocols here; the modules holding the data implement them and
-``app.main`` puts the provider and the reader in ``app.state``. Nothing is cached.
+business conditions are protocols in ``app.core.authz_types``, re-exported here with the
+values passed between them; the modules holding the data implement them and ``app.main``
+puts the provider and the reader in ``app.state``. Nothing is cached.
 """
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from types import MappingProxyType
 from uuid import UUID
 
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import Principal, get_current_principal
+from app.core.authz_types import (
+    AccessCondition,
+    AccessContext,
+    AccessGrant,
+    ConditionKind,
+    MatrixLookup,
+    PermissionMatrixProvider,
+    TaskMembershipReader,
+)
 from app.core.db import get_db
 from app.core.errors import AppError, NotFoundError
 from app.core.permissions import (
@@ -35,7 +47,6 @@ from app.core.permissions import (
     SYSTEM_ROLES,
     TASK_ROLES,
     PermissionKey,
-    PermissionLayer,
     PermissionSpec,
     TaskRole,
 )
@@ -52,15 +63,9 @@ __all__ = [
     "PermissionMatrixProvider",
     "TaskMembershipReader",
     "get_authorizer",
+    "TaskCells",
     "require_permission",
 ]
-
-ConditionKind = Literal[
-    "task_ownership", "task_state", "assignment", "reviewer_identity",
-    "dataset_visibility", "answer_isolation", "acting_role",
-]  # fmt: skip
-"""Step-4 condition kinds; ``acting_role`` is reserved for conditions that depend on the
-role the caller acts as (for example hiding test-set markers from an annotator)."""
 
 
 class PermissionDeniedError(AppError):
@@ -69,116 +74,6 @@ class PermissionDeniedError(AppError):
     status_code = 403
     code = "PERMISSION_DENIED"
     message_key = "common.permission_denied"
-
-
-@dataclass(frozen=True)
-class MatrixLookup:
-    """What one matrix read returned.
-
-    Attributes:
-        version: The matrix version, or ``None`` when the version row does not exist.
-        cells: The requested roles' cells that exist, by role key; a missing role
-            means its row is missing.
-    """
-
-    version: int | None
-    cells: Mapping[str, bool]
-
-
-@dataclass(frozen=True)
-class AccessContext:
-    """The input of a step-4 condition.
-
-    Attributes:
-        principal: The caller.
-        key: The permission key that passed step 3.
-        task_id: The task of a task-scoped operation, otherwise ``None``.
-        effective_roles: The roles whose cells were checked.
-        acting_role: The role the caller acts as, or ``None``.
-    """
-
-    principal: Principal
-    key: PermissionKey
-    task_id: UUID | None
-    effective_roles: frozenset[str]
-    acting_role: TaskRole | None
-
-
-@dataclass(frozen=True)
-class AccessGrant:
-    """The result of a successful authorization, handed to the handler and service.
-
-    Never part of a response schema.
-
-    Attributes:
-        principal: The caller.
-        key: The permission key that was granted.
-        task_id: The task of a task-scoped operation, otherwise ``None``.
-        task_roles: All of the caller's active task roles in that task.
-        effective_roles: The roles whose cells were checked: the system role, the
-            union of the task roles, or only the acting role.
-        acting_role: The role the caller acts as, or ``None``.
-        matrix_version: The matrix version the decision was made on.
-    """
-
-    principal: Principal
-    key: PermissionKey
-    task_id: UUID | None
-    task_roles: frozenset[TaskRole]
-    effective_roles: frozenset[str]
-    acting_role: TaskRole | None
-    matrix_version: int
-
-
-class PermissionMatrixProvider(Protocol):
-    """Reads the permission matrix; implemented by the module that owns it."""
-
-    async def lookup(
-        self,
-        db: AsyncSession,
-        layer: PermissionLayer,
-        key: PermissionKey,
-        role_keys: frozenset[str],
-    ) -> MatrixLookup:
-        """Return the matrix version and the given roles' cells for one key.
-
-        Implementations only read; they never write or commit.
-        """
-        ...
-
-
-class TaskMembershipReader(Protocol):
-    """Reads task memberships; implemented by the module that owns them."""
-
-    async def active_roles(
-        self, db: AsyncSession, task_id: UUID, user_id: UUID
-    ) -> frozenset[TaskRole]:
-        """Return the user's active roles in the task.
-
-        Invited and disabled memberships are not active, so they are not returned; a
-        task the user has no role in, or that does not exist, gives an empty set.
-        Implementations only read.
-        """
-        ...
-
-
-class AccessCondition(Protocol):
-    """One step-4 condition; implemented by the module that holds its data."""
-
-    @property
-    def kind(self) -> ConditionKind:
-        """The kind of condition."""
-        ...
-
-    async def check(self, context: AccessContext, db: AsyncSession) -> None:
-        """Return when the condition holds; otherwise raise.
-
-        Raises:
-            NotFoundError: When the resource is not visible to the caller.
-            AppError: The condition's own error when the resource is visible but the
-                operation is not allowed in its current state.
-        """
-        ...
 
 
 @dataclass(frozen=True)
@@ -198,6 +93,46 @@ class GroundTruthBarrier:
             NotFoundError: Always.
         """
         raise NotFoundError
+
+
+_EMPTY: Mapping[str, bool] = MappingProxyType({})
+
+
+@dataclass(frozen=True)
+class TaskCells:
+    """One task-layer key's cells as one request read them (``Authorizer.task_cells``).
+
+    It lives only in the request that read it: it is not kept across requests and none of
+    its fields goes into a response.
+
+    Attributes:
+        key: The permission key asked about.
+        version: The matrix version, or ``None`` when it is missing or the key cannot be
+            granted.
+        cells: The stored cells of the three task roles that exist, by role key.
+        ceiling: The key's PRD ceiling, by role key; empty when the key cannot be granted.
+    """
+
+    key: str
+    version: int | None
+    cells: Mapping[str, bool]
+    ceiling: Mapping[str, bool]
+
+    def allows(self, roles: frozenset[TaskRole], *, acting_role: TaskRole | None = None) -> bool:
+        """Return whether step 3 would pass for these effective roles in one task.
+
+        Args:
+            roles: The caller's effective roles in the task, as this request read them.
+            acting_role: The role the caller acts as, or ``None`` for the union.
+
+        Returns:
+            ``False`` without an effective role, for an acting role the caller does not
+            hold, or when the cell rule of step 3 fails; otherwise ``True``.
+        """
+        if not roles or (acting_role is not None and acting_role not in roles):
+            return False
+        role_keys = frozenset(roles) if acting_role is None else frozenset({acting_role})
+        return _cells_pass(role_keys, self.version, self.cells, self.ceiling)
 
 
 class Authorizer:
@@ -256,7 +191,7 @@ class Authorizer:
         else:
             role_keys = frozenset(task_roles)
         lookup = await self._matrix.lookup(db, spec.layer, spec.key, role_keys)
-        version = self._require_cell(role_keys, lookup)
+        version = self._require_cell(role_keys, lookup, spec.ceiling)
         grant = AccessGrant(
             principal=principal,
             key=spec.key,
@@ -273,7 +208,8 @@ class Authorizer:
         """Report whether a system role's cell for a platform-layer key is on.
 
         It applies the same rules as step 3 (the key is whitelisted and enabled, its layer
-        is ``system``, the matrix version row exists, the role's cell exists and is on), but
+        is ``system``, the matrix version row exists, the role's cell exists and is on
+        inside the PRD ceiling), but
         a closed or missing cell is ``False`` instead of ``PermissionDeniedError``, because
         the caller wants a boolean and not a refusal. A role that is not a system role has
         no cell, so it is ``False`` too. Nothing is written and nothing is committed.
@@ -293,16 +229,42 @@ class Authorizer:
         if role not in SYSTEM_ROLES:
             return False
         try:
-            self._resolve_spec(key, task_scoped=False)
+            spec = self._resolve_spec(key, task_scoped=False)
         except PermissionDeniedError:
             return False
         role_keys = frozenset({role})
         lookup = await self._matrix.lookup(db, "system", key, role_keys)
-        try:
-            self._require_cell(role_keys, lookup)
-        except PermissionDeniedError:
-            return False
-        return True
+        return _cells_pass(role_keys, lookup.version, lookup.cells, spec.ceiling)
+
+    async def task_cells(self, key: PermissionKey, db: AsyncSession) -> TaskCells:
+        """Read one task-layer key's cells for the three task roles, for a per-task report.
+
+        The caller then decides each task with ``TaskCells.allows`` and the effective roles
+        it already read, so a page of tasks costs one matrix read. A key that is not
+        whitelisted, is pending or is not task-layer reads nothing and gives cells that
+        are always ``False``. Nothing is written and nothing is committed.
+
+        Args:
+            key: The task-layer permission key.
+            db: The request's session; only read.
+
+        Returns:
+            The cells read, with the key's PRD ceiling; never part of a response.
+
+        Raises:
+            Exception: Whatever the matrix provider raises, unchanged; a failed read is a
+                server fault and must not look like a closed cell.
+        """
+        spec = PERMISSION_REGISTRY.get(key)
+        if spec is None or not spec.enabled or spec.layer != "task":
+            return TaskCells(key=str(key), version=None, cells=_EMPTY, ceiling=_EMPTY)
+        lookup = await self._matrix.lookup(db, "task", spec.key, frozenset(TASK_ROLES))
+        return TaskCells(
+            key=str(spec.key),
+            version=lookup.version,
+            cells=MappingProxyType(dict(lookup.cells)),
+            ceiling=spec.ceiling,
+        )
 
     async def check_conditions(
         self, grant: AccessGrant, conditions: Sequence[AccessCondition], db: AsyncSession
@@ -345,14 +307,31 @@ class Authorizer:
         return spec
 
     @staticmethod
-    def _require_cell(role_keys: frozenset[str], lookup: MatrixLookup) -> int:
-        if lookup.version is None:
-            raise PermissionDeniedError
-        if any(role not in lookup.cells for role in role_keys):
-            raise PermissionDeniedError
-        if not any(lookup.cells[role] for role in role_keys):
+    def _require_cell(
+        role_keys: frozenset[str], lookup: MatrixLookup, ceiling: Mapping[str, bool]
+    ) -> int:
+        if lookup.version is None or not _cells_pass(
+            role_keys, lookup.version, lookup.cells, ceiling
+        ):
             raise PermissionDeniedError
         return lookup.version
+
+
+def _cells_pass(
+    role_keys: frozenset[str],
+    version: int | None,
+    cells: Mapping[str, bool],
+    ceiling: Mapping[str, bool],
+) -> bool:
+    """Return whether step 3 passes for the effective roles: the one cell rule.
+
+    It passes when the version row exists, every role has a stored cell, and at least one
+    role's cell is stored on and inside the PRD ceiling. A role missing from ``ceiling`` is
+    outside it. No effective role never passes.
+    """
+    if version is None or any(role not in cells for role in role_keys):
+        return False
+    return any(cells[role] and ceiling.get(role, False) for role in role_keys)
 
 
 def get_authorizer(request: Request) -> Authorizer:

@@ -252,3 +252,93 @@ def test_the_registry_cannot_be_changed_at_runtime() -> None:
         PERMISSION_REGISTRY[PermissionKey.TASK_CREATE] = spec  # type: ignore[index]
     with pytest.raises(TypeError):
         spec.initial["user"] = False  # type: ignore[index]
+
+
+# --- the PRD ceiling (task-layer-authz design D2; clarification Q1, Q2) -----------------
+
+# Spec 06-02 §固定格不能改 第 6 條: the 23 task-layer cells outside the PRD ceiling.
+TASK_OUTSIDE_CEILING: set[tuple[str, str]] = {
+    ("annotator", "task.detail.view"),
+    ("reviewer", "task.detail.edit"),
+    ("annotator", "task.detail.edit"),
+    ("reviewer", "task.members.manage"),
+    ("annotator", "task.members.manage"),
+    ("reviewer", "task.lifecycle.manage"),
+    ("annotator", "task.lifecycle.manage"),
+    ("reviewer", "task.delete"),
+    ("annotator", "task.delete"),
+    ("project_leader", "annotation.annotate"),
+    ("reviewer", "annotation.annotate"),
+    ("annotator", "annotation.review"),
+    ("reviewer", "annotation.exception.resolve"),
+    ("annotator", "annotation.exception.resolve"),
+    ("reviewer", "annotation.dispute.adjudicate"),
+    ("annotator", "annotation.dispute.adjudicate"),
+    ("annotator", "dataset.stats.view"),
+    ("annotator", "dataset.quality.view"),
+    ("reviewer", "dataset.export"),
+    ("annotator", "dataset.export"),
+    ("annotator", "dataset.ingestion.view"),
+    ("reviewer", "dataset.ingestion.create"),
+    ("annotator", "dataset.ingestion.create"),
+}
+
+ALL_CELLS = [(role, str(key)) for key, spec in PERMISSION_REGISTRY.items() for role in spec.initial]
+
+
+def _outside(layer: str) -> set[tuple[str, str]]:
+    return {
+        (role, str(key))
+        for key, spec in PERMISSION_REGISTRY.items()
+        if spec.layer == layer
+        for role, inside in spec.ceiling.items()
+        if not inside
+    }
+
+
+def test_the_ceiling_covers_exactly_the_roles_of_the_initial_values() -> None:
+    for key, spec in PERMISSION_REGISTRY.items():
+        assert set(spec.ceiling) == set(spec.initial), key
+
+
+def test_every_cell_that_starts_on_is_inside_the_ceiling() -> None:
+    for key, spec in PERMISSION_REGISTRY.items():
+        for role, value in spec.initial.items():
+            assert not value or spec.ceiling[role], (key, role)
+
+
+def test_the_task_layer_has_exactly_the_23_cells_outside_the_ceiling() -> None:
+    """Source: spec 06-02 §固定格不能改 第 6 條 (23 cells, 15 of them on enabled keys)."""
+    outside = _outside("task")
+
+    assert outside == TASK_OUTSIDE_CEILING
+    assert len(outside) == 23
+    assert len({cell for cell in outside if cell[1] not in PENDING_KEYS}) == 15
+
+
+def test_the_platform_cells_outside_the_ceiling_are_exactly_the_fixed_off_ones() -> None:
+    fixed_off = {cell for cell, value in FIXED.items() if not value}
+
+    assert _outside("system") == fixed_off
+    assert fixed_off == {("user", key) for key in ADMIN_KEYS}
+
+
+@pytest.mark.parametrize(("role", "key"), ALL_CELLS)
+def test_a_fixed_cell_sits_on_the_side_of_the_ceiling_its_value_says(role: str, key: str) -> None:
+    """A fixed-off cell is outside the ceiling and a fixed-on cell is inside it."""
+    spec = PERMISSION_REGISTRY[PermissionKey(key)]
+    if role in spec.fixed:
+        assert spec.ceiling[role] is spec.fixed[role]
+
+
+def test_the_leader_reviewing_as_reviewer_is_inside_the_ceiling_but_starts_off() -> None:
+    spec = PERMISSION_REGISTRY[PermissionKey.ANNOTATION_REVIEW]
+
+    assert spec.ceiling["project_leader"] is True
+    assert spec.initial["project_leader"] is False
+
+
+def test_the_ceiling_cannot_be_changed_at_runtime() -> None:
+    spec = PERMISSION_REGISTRY[PermissionKey.TASK_DETAIL_VIEW]
+    with pytest.raises(TypeError):
+        spec.ceiling["annotator"] = True  # type: ignore[index]

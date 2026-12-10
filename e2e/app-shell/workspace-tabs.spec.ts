@@ -738,12 +738,30 @@ test.describe("access lost while away", () => {
 
     await page.evaluate(() => {
       window.dispatchEvent(new Event("blur"));
-      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("visibilitychange"));
       window.dispatchEvent(new Event("focus"));
     });
 
     await expect(heading(page, "無權限檢視此任務")).toBeVisible();
+    // Anchored at the dispatch, so a re-read it caused would have time to replace the screen.
+    await expectStillBlockedAfterRestore(page, Date.now() - RESTORE_SECONDS * 1000);
+  });
+
+  test("恢復連線時不重新檢查", async ({ page }) => {
+    test.slow();
+    await page.setViewportSize(DESKTOP);
+    await signIn(page);
+    const asked = await blockedWithRestorePending(page);
     await expectStillBlockedAfterRestore(page, asked);
+
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("offline"));
+      window.dispatchEvent(new Event("online"));
+    });
+
+    await expect(heading(page, "無權限檢視此任務")).toBeVisible();
+    // Anchored at the dispatch, so a re-read it caused would have time to replace the screen.
+    await expectStillBlockedAfterRestore(page, Date.now() - RESTORE_SECONDS * 1000);
   });
 
   test("有未儲存變更的頁籤失去權限後仍關得掉", async ({ page }) => {

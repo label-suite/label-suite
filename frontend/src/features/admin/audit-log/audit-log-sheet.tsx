@@ -1,13 +1,9 @@
 import { useEffect } from "react";
-import { CircleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { isAccessLoss, traceIdOf } from "@/api/api-error";
+import { isAccessLoss } from "@/api/api-error";
 import { useListAccountChanges } from "@/api/generated/label-suite";
 import type { ManagedUserData } from "@/api/generated/label-suite.schemas";
-import { TraceIdLine } from "@/components/trace-id-line";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { EmptyCompact } from "@/components/ui/empty";
 import {
   Sheet,
@@ -18,10 +14,11 @@ import {
   SheetTitle,
   type SheetSide,
 } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
 
 import { accountLabel } from "../deleted-user-label";
 import { AuditLogEntryList } from "./audit-log-entry-list";
+import { AuditLogLoading } from "./audit-log-loading";
+import { AuditLogReadFailed } from "./audit-log-read-failed";
 
 /** The panel reads one page of this many records (clarification T12, UI-11). */
 export const AUDIT_LOG_LIMIT = 100;
@@ -81,9 +78,14 @@ export function AuditLogSheet({
           event.preventDefault();
           returnFocus?.focus();
         }}
+        onEscapeKeyDown={(event) => {
+          // Esc closes the panel only in onKeyDown below: Radix closing it too
+          // would call onClose twice for one key.
+          event.preventDefault();
+        }}
         onKeyDown={(event) => {
           // An error toast shown over the panel is the top Radix layer and keeps
-          // Esc for itself; Esc inside the panel still closes the panel.
+          // Esc for itself; Esc inside the panel still closes the panel, once.
           if (event.key === "Escape") onClose();
         }}
       >
@@ -122,38 +124,16 @@ function AuditLogContent({ userId, onAccessLost }: AuditLogContentProps) {
   if (denied) return null;
   if (query.error !== null && !query.isFetching) {
     return (
-      <Alert variant="error" className="items-center">
-        <CircleAlert aria-hidden="true" />
-        <AlertDescription className="flex flex-wrap items-center justify-between gap-(--space-sm)">
-          <div className="flex min-w-0 flex-col gap-(--space-xs)">
-            <span>{t("state.unavailable")}</span>
-            <TraceIdLine traceId={traceIdOf(query.error)} />
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              void query.refetch();
-            }}
-          >
-            {t("state.retry")}
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <AuditLogReadFailed
+        error={query.error}
+        onRetry={() => {
+          void query.refetch();
+        }}
+      />
     );
   }
   if (query.data === undefined) {
-    return (
-      <div aria-busy="true" className="flex flex-col gap-3">
-        <p role="status" className="sr-only">
-          {t("state.loading")}
-        </p>
-        {[0, 1, 2].map((card) => (
-          <Skeleton key={card} className="h-28 w-full rounded-lg" />
-        ))}
-      </div>
-    );
+    return <AuditLogLoading count={3} />;
   }
   const entries = query.data.data.items;
   return entries.length === 0 ? (

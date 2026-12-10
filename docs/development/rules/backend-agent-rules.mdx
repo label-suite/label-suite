@@ -262,7 +262,7 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 | :--- | :--- |
 | **適用路徑** | `backend/app/**`。`backend/alembic/` 與 `backend/tests/` 不適用 |
 | **禁止** | 在 `app.core.clock` 以外直接呼叫 `datetime.now`、`datetime.utcnow`、`time.time`；另外定義取得現在時間的函式（例如各檔自己的 `_now`、`_utc_now`） |
-| **正例** | 所有牆上時間走 `app.core.clock.utc_now`；要判斷時間的 service 在建構子加 keyword-only 的 `clock: Clock = utc_now`，測試注入固定時鐘；model 欄位的 `default=`／`onupdate=` 直接指向 `utc_now` |
+| **正例** | 所有牆上時間走 `app.core.clock.utc_now`；要判斷時間的 service 在建構子加 keyword-only 的 `clock: Clock = utc_now`，測試注入固定時鐘；model 欄位的 `default=`／`onupdate=` 直接指向 `utc_now`；同一次操作只取一次 `now`，同時用於資料列與稽核寫入，例如 `AuditRecorder(clock=lambda: now)`，資料列與稽核列的時間才會一致 |
 | **例外** | 單調計時（`time.perf_counter`、`time.monotonic`）不受本條約束：它量的是經過時間，不是「現在幾點」，換成牆上時鐘反而會受系統校時影響 |
 
 :::note{title="B13 的反例與檢查方式" collapsible}
@@ -388,6 +388,7 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-09 | B13 的正例加上同一次操作只取一次 `now`，資料列與稽核寫入共用（[B13](#b13-可測的時鐘)） | 稽核寫入另取一次時間，與資料列的時間可能不同 | [#998](https://github.com/label-suite/label-suite/issues/998) |
 | 2026-12-08 | B12 的例外：跨模組放行寫到呼叫端實際做 import 的 service 子模組、一處一條；回傳型別放對方 service 的公開介面；`Modules do not import each other` 目前恰有一條放行（[B12](#b12-單一入口)） | 放行寫成 `app.modules.<呼叫方>.service -> app.modules.<對方>.service`，沒有規定呼叫方 service 是套件時寫到哪、回傳型別放哪 | [#729](https://github.com/label-suite/label-suite/issues/729)；[ADR-003 的 D12](../adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式) |
 | 2026-12-05 | B8 的稽核事件列永遠不刪，標 `pii` 的值自寫下起保留 13 個月、由每日工作清除，清除只能把 `pii_values` 改成空值（[B8](#b8-刪除軟刪除與匿名化)） | B8 的「過了最短保留期只能把 PII 欄位墓碑化」 | [#934](https://github.com/label-suite/label-suite/issues/934)；audit-pii-purge design D12 |
 | 2026-12-04 | B4 的例外加上 06-01 新增帳號與重發設定密碼信的「先寄後寫」：交易外同步寄一次、不重試，寄不出就不寫入（[B4](#b4-交易的擁有層)） | —（B4 原本只允許外部呼叫放在 commit 之後） | [#728](https://github.com/label-suite/label-suite/issues/728)；user-management clarification Q1、design D2 |

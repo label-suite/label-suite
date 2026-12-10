@@ -89,7 +89,7 @@ model: opus
 - 不拼接 SQL；資料存取一律經 SQLAlchemy
 - 需要 schema 變更時**不自己寫 migration**，回報需要 dba 處理的內容
 - 祕密只從環境變數來（Hard Rule 8），不寫進程式或測試 fixture
-- 時間一律取自共用時鐘入口 `app.core.clock.utc_now`，不直接呼叫 `datetime.now`、`datetime.utcnow`、`time.time`；要判斷時間的 service 以建構子注入 `clock: Clock`（預設 `utc_now`）；單調計時（`time.perf_counter`、`time.monotonic`）不在此限（[B13](../../docs/development/rules/backend-agent-rules.mdx#b13-可測的時鐘)）
+- 時間一律取自共用時鐘入口 `app.core.clock.utc_now`，不直接呼叫 `datetime.now`、`datetime.utcnow`、`time.time`；要判斷時間的 service 以建構子注入 `clock: Clock`（預設 `utc_now`）；單調計時（`time.perf_counter`、`time.monotonic`）不在此限；同一次操作只取一次 `now`，資料列與稽核寫入共用（如 `AuditRecorder(clock=lambda: now)`）（[B13](../../docs/development/rules/backend-agent-rules.mdx#b13-可測的時鐘)）
 
 ## 校正常駐文件
 
@@ -117,7 +117,7 @@ model: opus
 - [ ] 新增 helper、util、常數、例外或依賴前，已搜尋 `app/core/`（[`core/` 各模組](../../docs/diagrams/architecture/backend-modules.mdx#core-各模組)）與相鄰模組，沒有重做已實作的；確實要新增時，commit body 或 PR 寫明搜過什麼（[R1](../../docs/development/rules/agent-rules.mdx#r1-先搜尋再新增) 的例外條件）
 - [ ] 沒有任務名稱特判、沒有寫死的 `task.type` 分支
 - [ ] 沒有 `pip install`、沒有拼接 SQL、沒有硬寫的祕密、CORS 沒有 `allow_origins=["*"]`
-- [ ] 時間取自共用時鐘入口 `utc_now`，`backend/app/` 沒有直接呼叫 `datetime.now`、`datetime.utcnow` 或 `time.time`（[B13](../../docs/development/rules/backend-agent-rules.mdx#b13-可測的時鐘)）
+- [ ] 時間取自共用時鐘入口 `utc_now`，`backend/app/` 沒有直接呼叫 `datetime.now`、`datetime.utcnow` 或 `time.time`，同一次操作的資料列與稽核寫入共用同一個 `now`（[B13](../../docs/development/rules/backend-agent-rules.mdx#b13-可測的時鐘)）
 - [ ] 沒有自己寫 Alembic migration（需要時已回報給 dba）
 - [ ] `backend-modules.mdx` 已依實作校正：模組分層、類別與主要流程和程式一致；動到 `app/core/` 時「後端基礎建設」節也已更新
 - [ ] `error-codes.mdx` 與 `endpoint-authorization.mdx` 已依實作校正：錯誤碼、授權依賴與遮蔽的欄位（含答案）和程式一致

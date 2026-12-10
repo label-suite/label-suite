@@ -22,6 +22,7 @@ from app.modules.account.service import AccountPrincipalLoader
 from app.modules.admin.router import REQUIRE_MANAGE, REQUIRE_VIEW
 from app.modules.admin.router import router as admin_router
 from app.modules.admin.service import AdminPermissionMatrixProvider
+from app.modules.task.service import TaskRoleReader
 
 
 def test_create_app_without_settings_reads_the_environment_and_fails_loudly(
@@ -162,7 +163,7 @@ def test_the_email_change_limit_store_is_the_same_store_built_without_connecting
     assert app.state.email_change_limit_store is store
 
 
-def test_the_admin_matrix_provider_is_wired_and_no_membership_reader_is(tmp_path: Path) -> None:
+def test_the_admin_matrix_provider_and_the_task_role_reader_are_wired(tmp_path: Path) -> None:
     app = create_app(
         Settings(
             cors_allowed_origins=["http://localhost:5173"],
@@ -172,8 +173,7 @@ def test_the_admin_matrix_provider_is_wired_and_no_membership_reader_is(tmp_path
     )
 
     assert isinstance(app.state.permission_matrix_provider, AdminPermissionMatrixProvider)
-    # No module implements the reader yet; a task-scoped check fails loudly (design D7).
-    assert not hasattr(app.state, "task_membership_reader")
+    assert isinstance(app.state.task_membership_reader, TaskRoleReader)
 
 
 def test_every_admin_operation_is_tagged_admin_and_asks_for_both_role_settings_cells(

@@ -2,8 +2,8 @@
  * The change history panel (spec 06-01 §異動紀錄; user-management ui-design
  * §元件樹 AuditLogSheet, §畫面狀態, §文案 AL-*), opened from a row of the list.
  */
-import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider, onlineManager, type QueryClient } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,6 +23,7 @@ import {
   DISABLED_ROW,
   INVITEE_ROW,
   MEMBER_ROW,
+  SETUP_MAILS_URL,
   accountChangesBody,
   userErrorBody,
   userErrorResponse,
@@ -132,7 +133,31 @@ beforeEach(() => {
 afterEach(() => {
   server.events.removeAllListeners();
   vi.restoreAllMocks();
+  // onlineManager is a module-level singleton: the next test starts online.
+  onlineManager.setOnline(true);
 });
+
+/** Lets a macrotask pass, so a read an event started would have begun. */
+async function settle(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  });
+}
+
+/** The window regaining focus as TanStack Query hears it: `visibilitychange` on `window`. */
+function focusWindow(): void {
+  act(() => {
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+
+/** The connection going away and coming back: `offline`, then `online`, on `window`. */
+function reconnect(): void {
+  act(() => {
+    window.dispatchEvent(new Event("offline"));
+    window.dispatchEvent(new Event("online"));
+  });
+}
 
 function historyHandler(byUser: Record<string, AccountChangeData[]>) {
   return http.get(ACCOUNT_CHANGES_URL, ({ params }) =>
@@ -590,39 +615,190 @@ describe("cleared names and Emails (spec 06-01 §異動紀錄, Q13)", () => {
   });
 });
 
+describe("no read when the window regains focus or the connection comes back (spec 07-02 §權限或資料失效 第 4 條)", () => {
+  it("異動紀錄面板回焦與恢復連線時不重讀: the open panel keeps its records and reads nothing", async () => {
+    const user = userEvent.setup();
+    const newer = change({ id: "6", action: "deactivated" });
+    let calls = 0;
+    server.use(
+      http.get(ACCOUNT_CHANGES_URL, () => {
+        calls += 1;
+        // Someone else changes the account after the first read.
+        return HttpResponse.json(
+          accountChangesBody(calls === 1 ? FIVE_CHANGES : [newer, ...FIVE_CHANGES]),
+        );
+      }),
+    );
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+    expect(await within(panel).findAllByRole("listitem")).toHaveLength(5);
+
+    focusWindow();
+    await settle();
+
+    expect(historyRequests).toHaveLength(1);
+
+    reconnect();
+    await settle();
+
+    expect(historyRequests).toHaveLength(1);
+    expect(screen.getByRole("dialog", { name: "異動紀錄" })).toBe(panel);
+    expect(within(panel).getAllByRole("listitem")).toHaveLength(5);
+  });
+
+  it("異動紀錄讀取失敗後恢復連線停在錯誤與重試: the error and 重試 stay in the open panel and nothing is read", async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    server.use(
+      http.get(ACCOUNT_CHANGES_URL, () => {
+        calls += 1;
+        return calls === 1
+          ? userErrorResponse("INTERNAL_ERROR", 500)
+          : HttpResponse.json(accountChangesBody(FIVE_CHANGES));
+      }),
+    );
+    renderUserManagement();
+    const panel = await openHistory(user, "Alex Wang");
+    expect(await within(panel).findByRole("alert")).toHaveTextContent(
+      "平台暫時沒有回應，請稍後再試。",
+    );
+
+    reconnect();
+    await settle();
+
+    expect(historyRequests).toHaveLength(1);
+    expect(screen.getByRole("dialog", { name: "異動紀錄" })).toBe(panel);
+    const alert = within(panel).getByRole("alert");
+    expect(alert).toHaveTextContent("平台暫時沒有回應，請稍後再試。");
+    expect(within(alert).getByRole("button", { name: "重試" })).toBeEnabled();
+    expect(within(panel).queryByRole("listitem")).toBeNull();
+  });
+});
+
+/** Props of {@link PanelUnderToast}. */
+interface PanelUnderToastProps {
+  /** The query cache the panel reads through. */
+  client: QueryClient;
+  /** Whether the panel is open. */
+  panel: boolean;
+  /** Whether the error toast is shown. */
+  toast: boolean;
+  /** Called when the panel asks to close. */
+  onClose: () => void;
+}
+
+/** The panel and an error toast in one toast host, each mounted while its flag is set. */
+function PanelUnderToast({ client, panel, toast, onClose }: PanelUnderToastProps) {
+  return (
+    <QueryClientProvider client={client}>
+      <ToastProvider>
+        {panel ? (
+          <AuditLogSheet
+            target={MEMBER_ROW}
+            side="right"
+            onClose={onClose}
+            onAccessLost={() => undefined}
+            returnFocus={null}
+          />
+        ) : null}
+        {toast ? <Toast variant="error" message="錯誤提示" /> : null}
+        <ToastViewport />
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+}
+
 describe("the panel under an error toast", () => {
-  it("still closes on Esc when an error toast shown over it is the top layer", async () => {
+  it("closes once on Esc with no toast shown: Radix and the keydown handler do not both close it", async () => {
     const user = userEvent.setup();
     server.use(historyHandler({}));
     const onClose = vi.fn();
-    function Harness({ toast }: { toast: boolean }) {
-      return (
-        <QueryClientProvider client={client}>
-          <ToastProvider>
-            <AuditLogSheet
-              target={MEMBER_ROW}
-              side="right"
-              onClose={onClose}
-              onAccessLost={vi.fn()}
-              returnFocus={null}
-            />
-            {toast ? <Toast variant="error" message="錯誤提示" /> : null}
-            <ToastViewport />
-          </ToastProvider>
-        </QueryClientProvider>
-      );
-    }
-    const client = createQueryClient();
-    const { rerender } = render(<Harness toast={false} />);
+    render(<PanelUnderToast client={createQueryClient()} panel toast={false} onClose={onClose} />);
     const panel = screen.getByRole("dialog", { name: "異動紀錄" });
     await within(panel).findByText("尚無異動紀錄");
-    rerender(<Harness toast />);
+    within(panel).getByRole("button", { name: "關閉" }).focus();
+
+    await user.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("[06-01-S91] still closes on Esc when an error toast shown after it opened is the top layer, and the toast stays", async () => {
+    const user = userEvent.setup();
+    server.use(historyHandler({}));
+    const client = createQueryClient();
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <PanelUnderToast client={client} panel toast={false} onClose={onClose} />,
+    );
+    const panel = screen.getByRole("dialog", { name: "異動紀錄" });
+    await within(panel).findByText("尚無異動紀錄");
+    rerender(<PanelUnderToast client={client} panel toast onClose={onClose} />);
     await screen.findByText("錯誤提示");
     within(panel).getByRole("button", { name: "關閉" }).focus();
 
     await user.keyboard("{Escape}");
 
-    expect(onClose).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("錯誤提示")).toBeInTheDocument();
+  });
+
+  it("[06-01-S91] closes on Esc when it opened over an error toast already shown, and the toast stays", async () => {
+    const user = userEvent.setup();
+    server.use(historyHandler({}));
+    const client = createQueryClient();
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <PanelUnderToast client={client} panel={false} toast onClose={onClose} />,
+    );
+    await screen.findByText("錯誤提示");
+    rerender(<PanelUnderToast client={client} panel toast onClose={onClose} />);
+    const panel = screen.getByRole("dialog", { name: "異動紀錄" });
+    await within(panel).findByText("尚無異動紀錄");
+    within(panel).getByRole("button", { name: "關閉" }).focus();
+
+    await user.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("錯誤提示")).toBeInTheDocument();
+  });
+
+  it("[06-01-S91] on the page, Esc closes the panel the failed-resend toast came over, back to the list with the toast kept", async () => {
+    const user = userEvent.setup();
+    let sending = false;
+    let answer: () => void = () => undefined;
+    server.use(
+      historyHandler({ [MEMBER_ROW.id]: FIVE_CHANGES }),
+      http.post(SETUP_MAILS_URL, async () => {
+        sending = true;
+        // The resend fails only after the panel has been opened.
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return userErrorResponse("ACCOUNT_SETUP_MAIL_FAILED", 503, "測試用：寄不出去");
+      }),
+    );
+    renderUserManagement();
+    await user.click(await screen.findByRole("button", { name: "重發設定密碼信 Rachel Su" }));
+    await waitFor(() => {
+      expect(sending).toBe(true);
+    });
+    const panel = await openHistory(user, "Alex Wang");
+    expect(await within(panel).findAllByRole("listitem")).toHaveLength(5);
+    answer();
+    const title = await screen.findByText("測試用：寄不出去");
+    expect(title.closest("[data-slot=toast]")).toHaveAttribute("data-variant", "error");
+    within(panel).getByRole("button", { name: "關閉" }).focus();
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(screen.getByText("測試用：寄不出去")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "查看 Alex Wang 的異動紀錄" })).toHaveFocus();
+    });
   });
 });
 

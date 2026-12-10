@@ -46,6 +46,7 @@ from app.modules.admin.router import router as admin_router
 from app.modules.admin.service import AdminPermissionMatrixProvider
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.health.router import router as health_router
+from app.modules.task.service import TaskRoleReader
 
 __all__ = ["API_V1_ERROR_RESPONSES", "OPENAPI_TAGS", "create_api_router", "create_app"]
 
@@ -213,9 +214,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         values. Builds the Celery app
         (``create_celery_app``), makes it Celery's default app and puts it in
         ``app.state.celery_app``, and puts the mail entry's ``MailService`` in
-        ``app.state.mail_service``; neither opens a connection. ``app.state.task_membership_reader``
-        is not set: no module implements it yet, so a task-scoped permission check
-        fails loudly with ``RuntimeError`` (authz-steps-3-4 design D7).
+        ``app.state.mail_service``; neither opens a connection. Puts the task module's
+        ``TaskRoleReader`` in ``app.state.task_membership_reader`` for step 2 of
+        task-scoped authorization.
 
     Returns:
         The app with the six middlewares, the exception handlers, the
@@ -266,6 +267,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.principal_loader = AccountPrincipalLoader()
     # core.authz only defines the protocol; the admin module owns the matrix.
     app.state.permission_matrix_provider = AdminPermissionMatrixProvider()
+    # core.authz only defines the protocol; the task module owns the memberships.
+    app.state.task_membership_reader = TaskRoleReader()
     _attach_mail(app, resolved)
 
     # add_middleware puts each new layer outside the previous ones, so this runs

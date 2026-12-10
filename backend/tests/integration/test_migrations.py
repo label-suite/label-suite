@@ -414,11 +414,11 @@ def test_the_audit_revision_sits_on_the_orphan_scan_revision() -> None:
     assert revision.down_revision == AVATAR_ORPHAN_SCAN_REVISION
 
 
-def test_the_account_deletion_revision_sits_on_the_audit_pii_revision_as_the_only_head() -> None:
+def test_the_task_group_revision_sits_on_the_account_deletion_revision_as_the_only_head() -> None:
     script = _script()
 
-    assert script.get_heads() == ["504d4e0682a9"]
-    assert getattr(script.get_revision("504d4e0682a9"), "down_revision", None) == "ca7b3831f63d"
+    assert script.get_heads() == ["c5917723a094"]
+    assert getattr(script.get_revision("c5917723a094"), "down_revision", None) == "504d4e0682a9"
 
 
 async def test_avatar_reclaim_revision_up_down_up_is_reversible(

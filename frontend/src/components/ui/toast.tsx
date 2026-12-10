@@ -27,6 +27,27 @@ export type ToastVariant = (typeof toastVariantValues)[number];
 export type ToastPlacement = "bottom-center" | "bottom-end";
 
 /**
+ * One notice as a page asks for it, before the shell gives it a key: the one
+ * neutral shape the admin pages, the shell's toast store and the shell view
+ * all extend.
+ */
+export interface ToastNotice {
+  /** Toast variant; sets its colours and how long it stays. */
+  variant: ToastVariant;
+  /** The title line, already translated. */
+  message: string;
+  /** The supporting line under the title, already translated. */
+  description?: string;
+  /**
+   * The failed request's trace id, drawn as the toast's last row
+   * (error-trace-id design D4, D7); a notice without one leaves the key out.
+   */
+  traceId?: string | null;
+  /** Where the notice sits; left out, the shell's default spot. */
+  placement?: ToastPlacement;
+}
+
+/**
  * How long each variant stays, in milliseconds (toast.md §變體, UXC-07);
  * 0 means it never leaves by itself and only its close button removes it.
  */

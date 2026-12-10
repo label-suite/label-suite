@@ -4,14 +4,14 @@ description: '系統管理員在這頁管理全平台帳號、系統角色與帳
 category: '規格書'
 tags: [規格書, 系統管理, 已定案]
 createdAt: '2026-11-04'
-updatedAt: '2026-12-06'
+updatedAt: '2026-12-10'
 ---
 
 import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 06-01 使用者管理
 
-:badge[已定案]{variant="success"} :badge[變更 #942]{variant="warning" href="https://github.com/label-suite/label-suite/issues/942"} :badge[系統管理]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #1012]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1012"} :badge[系統管理]{variant="neutral"}
 
 > 來源：舊規格 `specs/admin/006-user-management/spec.md` v1.4.0（`label-suite` repo，2026-10-12），以及 2026-10-29 的決議（#17）；依 Issue #32 改寫為新的章節結構
 > 參考畫面：`design/prototype/pages/admin/user-management.html`
@@ -126,7 +126,7 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
   - 前置條件：系統管理員已登入，且具備管理帳號的權限；目標帳號已停用
   - 主流程：
     1. 系統管理員在已停用的帳號那一列點擊「刪除」 → 系統顯示確認視窗「確定要刪除 \{姓名\} 的帳號嗎？」，並說明刪除後無法復原
-    2. 系統管理員點擊「刪除」 → 系統清掉帳號的姓名、Email <mark>與其他個資，解除它連結的 Google 帳號</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup>，讓它無法再登入，清除稽核紀錄裡這個帳號的個資，帳號狀態改為「已刪除」，顯示「帳號已刪除」
+    2. 系統管理員點擊「刪除」 → 系統清掉帳號的姓名、Email 與其他個資，解除它連結的 Google 帳號，讓它無法再登入，清除稽核紀錄裡這個帳號的個資，帳號狀態改為「已刪除」，顯示「帳號已刪除」
   - 替代流程：
     - A1（第 2 步）系統管理員點擊「取消」 → 關閉確認視窗，帳號維持停用，流程結束
   - 例外流程：
@@ -221,8 +221,8 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 - 只有已停用的帳號出現「刪除」；啟用中的帳號要先停用（[§已確認決議](#已確認決議) Q14）。Seeder 管理員不能停用，所以也不能刪除
 - 確認視窗是一般的確認，不必輸入對方的資料（[§已確認決議](#已確認決議) Q16）
 - 刪除時，異動紀錄與其他稽核紀錄裡這個帳號的姓名與 Email 當下清除，顯示方式同 [§異動紀錄](#異動紀錄)；他做過的標記、審核與其他紀錄照舊保留
-- <mark>刪除時清掉這個帳號的所有個資：姓名、Email、聯絡方式、頭像、Google 帳號回報的 Email、尚未驗證的新 Email，以及登入狀態紀錄裡的登入來源資訊；通知開關不是個資，照留（[§已確認決議](#已確認決議) Q18）</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup>
-- <mark>刪除時一併解除這個帳號連結的 Google 帳號，之後那個 Google 帳號可以再連結到其他帳號（[§已確認決議](#已確認決議) Q19）</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup>
+- 刪除時清掉這個帳號的所有個資：姓名、Email、聯絡方式、頭像、Google 帳號回報的 Email、尚未驗證的新 Email，以及登入狀態紀錄裡的登入來源資訊；通知開關不是個資，照留（[§已確認決議](#已確認決議) Q18）
+- 刪除時一併解除這個帳號連結的 Google 帳號，之後那個 Google 帳號可以再連結到其他帳號（[§已確認決議](#已確認決議) Q19）
 - 原本的 Email 釋出，可以再拿來新增帳號或註冊；新帳號與已刪除的帳號互不相連，各自有自己的異動紀錄
 - 已刪除的帳號不能編輯、啟用、停用或重發設定密碼信，也沒有任何方式復原
 
@@ -280,7 +280,7 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 - 停用的是目前登入的自己 → 須在確認視窗再次確認；仍受 Seeder 管理員與「至少保留一位啟用中的系統管理員」的限制
 - 刪除的帳號不是停用狀態（啟用中，或在確認前已被重新啟用） → 系統擋下，顯示「帳號未停用，無法刪除」，帳號維持原狀；不論是從頁面或其他途徑
 - 對已刪除的帳號編輯、啟用、停用或重發設定密碼信 → 系統擋下，帳號維持已刪除；頁面上那一列沒有這些操作
-- <mark>對已刪除的帳號再刪除一次 → 不再刪除、不多留一筆「刪除」紀錄，視為已經完成，顯示「帳號已刪除」（[§已確認決議](#已確認決議) Q20）</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup>
+- 對已刪除的帳號再刪除一次 → 不再刪除、不多留一筆「刪除」紀錄，視為已經完成，顯示「帳號已刪除」（[§已確認決議](#已確認決議) Q20）
 - 已刪除的帳號以任何方式登入，或以刪除前的登入狀態操作 → 擋下，和停用的帳號一樣無法登入
 - 帳號異動的異動紀錄沒有留下 → 該次異動一併失敗，帳號維持原狀，不會出現有異動卻沒有紀錄的情況
 - Seeder 管理員只能由平台部署者在部署時執行初始化建立，頁面上沒有建立的入口：
@@ -323,6 +323,7 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
   - 做過操作的系統管理員後來被刪除 → 他做的那些紀錄，操作者都顯示同一個「已刪除的使用者 #短碼」
   - 「新增」或「編輯」紀錄裡的姓名與 Email 已被清除 → 每一個被清掉的值顯示「已清除」，時間、操作類型與操作者照舊顯示
   - 「停用」「啟用」「角色變更」「重發設定密碼信」的紀錄寫下已超過 13 個月 → 內容照舊，不出現「已清除」
+  - <mark>異動紀錄面板開著，頁面上的錯誤通知蓋在面板上時按 Esc → 面板關閉，錯誤通知留在頁面上（[§已確認決議](#已確認決議) Q21）</mark><sup>[#1012](https://github.com/label-suite/label-suite/issues/1012)</sup>
 
 ## 驗收標準
 
@@ -408,16 +409,17 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 | 06-01-S78 | 不經過頁面編輯已刪除的帳號 | 帳號 B 已刪除 | 不經過頁面修改 B 的姓名或 Email | 被擋下，B 維持已刪除 |
 | 06-01-S79 | 不經過頁面停用已刪除的帳號 | 帳號 B 已刪除 | 不經過頁面停用 B | 被擋下，B 維持已刪除 |
 | 06-01-S80 | 不經過頁面對已刪除的帳號重發 | 帳號 B 已刪除 | 不經過頁面對 B 重發設定密碼信 | 被擋下，沒有產生任何連結 |
-| 06-01-S81 | 不經過頁面再刪除一次 | 帳號 B 已刪除 | 不經過頁面再刪除 B | <mark>沒有任何變更，回覆「帳號已刪除」；B 的異動紀錄仍只有一筆「刪除」</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> |
+| 06-01-S81 | 不經過頁面再刪除一次 | 帳號 B 已刪除 | 不經過頁面再刪除 B | 沒有任何變更，回覆「帳號已刪除」；B 的異動紀錄仍只有一筆「刪除」 |
 | 06-01-S82 | 只看已刪除的帳號 | 帳號 B 已刪除、帳號 C 停用 | 在狀態篩選選擇「已刪除」 | 只看到 B |
 | 06-01-S83 | 沒有已刪除的帳號 | 平台上沒有任何已刪除的帳號 | 在狀態篩選選擇「已刪除」 | 顯示「找不到符合條件的使用者」與「清除篩選」，不顯示錯誤 |
 | 06-01-S84 | 搜尋比對不到已刪除的帳號 | 帳號 B 原本姓名含「Lin」，B 已被刪除 | 在「已刪除」篩選下搜尋「lin」 | 看不到 B |
 | 06-01-S85 | 以刪除前的登入狀態操作 | 帳號 B 已刪除，手上留有 B 停用前的登入狀態 | 以那個登入狀態開啟任何頁面 | 被擋下，回到登入頁 |
 | 06-01-S86 | 以手機寬度開啟刪除 | 系統管理員以手機寬度開啟頁面，帳號 B 已停用 | 點擊 B 的「刪除」 | 顯示刪除的確認視窗，「取消」與「刪除」都完整可點 |
 | 06-01-S87 | 以手機寬度完成刪除 | 系統管理員以手機寬度開啟頁面，已對停用的帳號 B 點擊「刪除」，確認視窗已開啟 | 點擊確認視窗的「刪除」 | B 的狀態改為「已刪除」，顯示「帳號已刪除」 |
-| 06-01-S88 | 刪除時清掉其他個資 | <mark>帳號 B 已停用，留有聯絡方式、頭像、Google 帳號回報的 Email、尚未驗證的新 Email 與登入來源資訊</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>系統管理員刪除 B</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>B 的聯絡方式、頭像、Google 帳號回報的 Email、尚未驗證的新 Email 與登入來源資訊都不再保存；通知開關照舊</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> |
-| 06-01-S89 | 刪除時解除 Google 連結 | <mark>帳號 B 已停用，連結了一個 Google 帳號</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>系統管理員刪除 B</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>B 不再連結任何 Google 帳號</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> |
-| 06-01-S90 | 解除後的 Google 帳號可以連到新帳號 | <mark>帳號 B 刪除前連結的 Google 帳號，與 B 原本的 Email 已用來建立新帳號 C</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>C 在個人設定連結那個 Google 帳號</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> | <mark>連結成功，C 之後可以用那個 Google 帳號登入</mark><sup>[#942](https://github.com/label-suite/label-suite/issues/942)</sup> |
+| 06-01-S88 | 刪除時清掉其他個資 | 帳號 B 已停用，留有聯絡方式、頭像、Google 帳號回報的 Email、尚未驗證的新 Email 與登入來源資訊 | 系統管理員刪除 B | B 的聯絡方式、頭像、Google 帳號回報的 Email、尚未驗證的新 Email 與登入來源資訊都不再保存；通知開關照舊 |
+| 06-01-S89 | 刪除時解除 Google 連結 | 帳號 B 已停用，連結了一個 Google 帳號 | 系統管理員刪除 B | B 不再連結任何 Google 帳號 |
+| 06-01-S90 | 解除後的 Google 帳號可以連到新帳號 | 帳號 B 刪除前連結的 Google 帳號，與 B 原本的 Email 已用來建立新帳號 C | C 在個人設定連結那個 Google 帳號 | 連結成功，C 之後可以用那個 Google 帳號登入 |
+| 06-01-S91 | 錯誤通知蓋在異動紀錄面板上時按 Esc | 系統管理員已開啟某個帳號的異動紀錄面板，頁面上有一則錯誤通知蓋在面板上 | <mark>按 Esc</mark><sup>[#1012](https://github.com/label-suite/label-suite/issues/1012)</sup> | <mark>面板關閉，回到列表；錯誤通知仍留在頁面上</mark><sup>[#1012](https://github.com/label-suite/label-suite/issues/1012)</sup> |
 
 ## 待釐清
 
@@ -616,10 +618,21 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 > 落地位置：[§卡控機制](#卡控機制)、[§驗收標準](#驗收標準)。
 > 來源：[Issue #942](https://github.com/label-suite/label-suite/issues/942) 的 SDD 系統分析，維護者 2026-12-06 裁定
 
+### Q21. 異動紀錄面板開著、頁面上的錯誤通知蓋在面板上時按 Esc，要關哪一個？（已定案，維護者裁定 2026-12-10）
+
+- [x] **直接關閉面板，錯誤通知留在頁面上**
+- [ ] 錯誤通知吃掉 Esc，面板與通知都不關
+- [ ] 先關錯誤通知，再關面板
+
+> 理由：錯誤通知本來就不能用 Esc 關，所以 Esc 只作用在面板；與[規格 06-02](./02-role-settings.mdx#已確認決議) 操作紀錄抽屜的規則相同，同一位管理員在兩個稽核畫面按 Esc 得到同樣的結果。這是規格原本沒寫的情況，使用者管理現況本來就是這樣。
+> 落地位置：[§邊界情況（Edge Case）](#邊界情況edge-case)的異動紀錄、[§驗收標準](#驗收標準)的「錯誤通知蓋在異動紀錄面板上時按 Esc」。
+> 來源：維護者 2026-12-10，[#1012](https://github.com/label-suite/label-suite/issues/1012)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#1012](https://github.com/label-suite/label-suite/issues/1012) | 2026-12-10 | 頁首、§邊界情況（異動紀錄）、§驗收標準、§已確認決議；清掉上一輪（#942）的變更標示，內容不變 | 規格沒有寫異動紀錄面板開著、頁面上的錯誤通知蓋在面板上時按 Esc 會怎樣 | 面板關閉，錯誤通知留在頁面上；新增 Scenario `06-01-S91`。這是現況的明文化，使用者管理不需要改行為 | **新增 Q21**（維護者裁定 2026-12-10，#1012） |
 | [#942](https://github.com/label-suite/label-suite/issues/942) | 2026-12-06 | §業務流程（刪除帳號 第 2 步）、§刪除帳號、§卡控機制、§驗收標準、§已確認決議 | 刪除只寫清掉姓名與 Email；沒說 Google 連結；對已刪除的帳號再刪除一次被擋下（S81） | 刪除時清掉所有個資並解除 Google 連結；再刪除一次視為已完成、不多記一筆；新增 Scenario `06-01-S88`～`06-01-S90` | **新增 Q18～Q20**（維護者裁定 2026-12-06） |
 | [#942](https://github.com/label-suite/label-suite/issues/942) | 2026-12-06 | 頁首、§目標、§使用角色、§業務流程、§規格（存取與分頁切換、帳號列表、新增 §刪除帳號、異動紀錄）、§資料欄位、§卡控機制、§邊界情況、§驗收標準、§已確認決議；清掉上一輪（#934）的變更標示，內容不變 | 帳號不能刪除，只能停用；帳號狀態只有啟用、停用；異動紀錄六種操作類型 | 系統管理員可以應請求刪除已停用的帳號，刪除不可復原；帳號狀態多「已刪除」，只在篩選選「已刪除」時出現，姓名顯示「已刪除的使用者 #短碼」；刪除時一併清除稽核紀錄裡這個帳號的個資；原本的 Email 可以再用；異動紀錄多「刪除」一種；新增 Scenario `06-01-S64`～`06-01-S87`；Q3 標註由 Q15 擴充；Q&A「為什麼帳號不能刪除」改為「為什麼刪除帳號前要先停用」 | **新增 Q14～Q17**（維護者裁定 2026-12-06） |
 | [#934](https://github.com/label-suite/label-suite/issues/934) | 2026-12-05 | 頁首、§規格（異動紀錄）、§邊界情況、§驗收標準、§已確認決議；清掉上一輪（#724）的變更標示，內容不變 | 異動紀錄裡的姓名與 Email 沒有保留期，也沒有被清除後的顯示 | 「新增」「編輯」紀錄的姓名與 Email 依規格 06-02 保留 13 個月、帳號刪除時當下清除；被清掉的值每一個顯示「已清除」（英文介面「Removed」），次要文字色，兩種情況同一個詞；其他異動種類與操作者名稱不受影響；新增 Scenario `06-01-S62`、`06-01-S63` | **新增 Q13**（維護者裁定 2026-12-05；規則本體見規格 06-02 Q14） |

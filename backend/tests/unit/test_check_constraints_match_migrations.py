@@ -2,8 +2,9 @@
 
 Alembic's ``compare_metadata`` does not compare CHECK conditions, and tests that
 build their database with ``Base.metadata.create_all`` take the condition straight
-from the model. The model constants behind these three CHECKs are derived from
-``app.core``, so a change to the registry would silently change the SQL; these
+from the model. The model constants behind these CHECKs are derived from ``app.core``
+and from the task module's status tuples, so a change to them would silently change the
+SQL; these
 tests read the condition each migration actually wrote and compare it with the
 model. The migrations are parsed with ``ast`` and never imported, so no literal is
 repeated here and no Alembic context is needed.
@@ -21,11 +22,19 @@ from app.core.auth import SystemRole
 from app.core.permissions import SYSTEM_ROLES
 from app.modules.account.models import User
 from app.modules.admin.models import AdminRolePermission
+from app.modules.task.models import (
+    MEMBERSHIP_STATUSES,
+    MembershipStatus,
+    Task,
+    TaskMembership,
+)
+from app.modules.task.statuses import TASK_STATUSES, TaskStatus
 
 VERSIONS_DIR = Path(__file__).resolve().parents[2] / "alembic" / "versions"
 ACCOUNT_MIGRATION = VERSIONS_DIR / "20261126_1844_7bf0f909ce8f_create_account_tables.py"
 ADMIN_MIGRATION = VERSIONS_DIR / "20261127_1427_4180e5b4471c_create_admin_permission_tables.py"
 AUDIT_MIGRATION = VERSIONS_DIR / "20261204_0821_bf7c320e6b58_create_audit_events.py"
+TASK_MIGRATION = VERSIONS_DIR / "20261210_1543_c5917723a094_create_task_tables.py"
 
 
 def _is_check_constraint_call(node: ast.Call) -> bool:
@@ -118,6 +127,13 @@ def model_check_text(table: Table, constraint_name: str) -> str:
         ),
         (AdminRolePermission.__table__, ADMIN_MIGRATION, "ck_admin_role_permission_fixed_cells"),
         (AuditEvent.__table__, AUDIT_MIGRATION, "ck_audit_events_actor_matches_role"),
+        (Task.__table__, TASK_MIGRATION, "ck_task_status_allowed"),
+        (TaskMembership.__table__, TASK_MIGRATION, "ck_task_membership_task_role_allowed"),
+        (
+            TaskMembership.__table__,
+            TASK_MIGRATION,
+            "ck_task_membership_membership_status_allowed",
+        ),
     ],
 )
 def test_the_model_check_text_equals_the_migration_text(
@@ -130,3 +146,11 @@ def test_the_model_check_text_equals_the_migration_text(
 
 def test_the_system_role_tuple_and_type_hold_the_same_values() -> None:
     assert set(SYSTEM_ROLES) == set(get_args(SystemRole))
+
+
+def test_the_task_status_tuple_and_type_hold_the_same_values() -> None:
+    assert set(TASK_STATUSES) == set(get_args(TaskStatus))
+
+
+def test_the_membership_status_tuple_and_type_hold_the_same_values() -> None:
+    assert set(MEMBERSHIP_STATUSES) == set(get_args(MembershipStatus))
