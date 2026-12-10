@@ -4,7 +4,7 @@ description: 'main 上每個 /api/v1 端點開給誰：系統角色、任務成�
 category: '架構'
 tags: [架構, 後端, API, 授權]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-09'
+updatedAt: '2026-12-10'
 ---
 
 # 端點授權
@@ -100,7 +100,7 @@ updatedAt: '2026-12-09'
 | :--- | :--- | :--- | :--- |
 | `/docs`、`/docs/oauth2-redirect`、`/redoc`、`/openapi.json` | `API_DOCS_ENABLED=true`（預設，Lite 與本機開發）：任何人，不需登入。`false`（正式層 compose）：沒有人，路由不註冊，回 `404` 的共通外層 | FastAPI 內建的 API 文件頁，不在 `/api/v1` 底下、不套外層，也不在 `openapi.json` 的 `paths` 裡 | `app/main.py` 的 `create_app` 依 `API_DOCS_ENABLED` 決定是否註冊；已歸檔的 [backend-skeleton `api-contract.md`](https://github.com/label-suite/label-suite/blob/main/openspec/changes/archive/2026-11-20-backend-skeleton/api-contract.md) §端點總覽 |
 | `/api/v1/probe`（`GET`、`POST`）、`/api/v1/probe-crash`、`/api/v1/probe-bad-response`、`/api/v1/probe-db-error` | 只有後端的測試 | 只在測試掛載：`backend/tests/probe.py` 定義，`backend/tests/conftest.py` 的 `app` fixture 掛進 `/api/v1`；正式的 `create_app` 不掛，`openapi.json` 裡也沒有 | `backend/tests/probe.py`、`backend/tests/conftest.py` |
-| `/api/v1/authz-probe/...`（每個權限鍵的平台、任務範圍與帶作用角色三條，加上白名單外的鍵、附加條件與讀標準答案的路由；都是 `GET`） | 只有後端的測試；各自掛 `require_permission`，依登入者的系統角色、測試放進 `app.state` 的任務成員身分替身與資料庫的矩陣放行 | 只在測試掛載：`backend/tests/authz_probe.py` 定義，加進 `probe.py` 的 `probe_router`；讀標準答案的那條掛 `GroundTruthBarrier`：通過第 2、3 步的人在第 4 步一律拿到 `404`，在更早一步被擋的人拿到那一步的拒絕（例如非任務成員回 `404`、第 3 步的矩陣格子未開回 `403`）；不論哪一種，回應都不含答案資料，也沒有任何設定能打開。正式的 `create_app` 不掛，`openapi.json` 裡也沒有 | `backend/tests/authz_probe.py`；`openspec/specs/permission-authorization/` |
+| `/api/v1/authz-probe/...`（每個權限鍵的平台、任務範圍與帶作用角色三條，加上白名單外的鍵、附加條件與讀標準答案的路由；都是 `GET`） | 只有後端的測試；各自掛 `require_permission`，依登入者的系統角色、資料庫裡的任務成員資格（`create_app` 接上的 `task` 模組 `TaskRoleReader`）與資料庫的矩陣放行 | 只在測試掛載：`backend/tests/authz_probe.py` 定義，加進 `probe.py` 的 `probe_router`；讀標準答案的那條掛 `GroundTruthBarrier`：通過第 2、3 步的人在第 4 步一律拿到 `404`，在更早一步被擋的人拿到那一步的拒絕（例如非任務成員回 `404`、第 3 步的矩陣格子未開回 `403`）；不論哪一種，回應都不含答案資料，也沒有任何設定能打開。正式的 `create_app` 不掛，`openapi.json` 裡也沒有 | `backend/tests/authz_probe.py`；`openspec/specs/permission-authorization/` |
 | 任何 `/api/v1` 路徑的 CORS 預檢（帶 `Origin` 與 `Access-Control-Request-Method` 的 `OPTIONS`） | 任何來源都可以送；只有允許清單內的來源拿到 CORS 標頭 | 由 `CORSMiddleware` 自己回，不到任何端點 | `app/main.py` 的 `CORSMiddleware` 設定；`api-envelope` spec 的「錯誤回應使用同一個錯誤外層」 |
 
 前端的 `/dev/health`、`/dev/gallery` 是前端路由，不是 API 端點，見 [前端路由與骨架](./frontend-routes.mdx#路由)。
@@ -109,7 +109,7 @@ updatedAt: '2026-12-09'
 
 | 還沒有 | 風險 | 追蹤 |
 | :--- | :--- | :--- |
-| 任務範圍授權的資料來源：第 2 步的任務成員身分與第 4 步的業務條件（任務歸屬與狀態、指派、審核者身分、資料集可見性、依作用角色的條件） | 第 3、4 步的判斷已由 `require_permission`（`app/core/authz.py`）提供，平台層的格讀 `admin` 模組的矩陣，讀標準答案的操作由 `GroundTruthBarrier` 對所有人關閉；平台層只有個人設定與使用者管理的端點掛它，任務範圍的端點還沒有，`app.state.task_membership_reader` 也沒有實作者，第一個任務範圍的端點沒接上它時一律回 `500` | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
+| 任務範圍的端點，以及第 4 步業務條件的資料來源（任務歸屬與狀態、指派、審核者身分、資料集可見性、依作用角色的條件） | 第 2 步的任務成員身分由 `task` 模組的 `TaskRoleReader` 提供、`create_app` 已接上，第 3、4 步的判斷由 `require_permission`（`app/core/authz.py`）提供，任務層的格與平台層一樣讀 `admin` 模組的矩陣，讀標準答案的操作由 `GroundTruthBarrier` 對所有人關閉；但還沒有任何正式端點掛任務層的鍵，第 4 步的業務條件也還沒有模組實作 | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
 | [`getHealth`](/view/diagrams/architecture/api.openapi#op/getHealth) 還沒有由規格 01-01 在權限矩陣列為刻意的例外 | 刻意公開目前只記在 `health-check` spec；它要求認證上線後由規格 01-01 在權限矩陣列為刻意的例外 | `openspec/specs/health-check/` 的「健康檢查刻意公開」 |
 | 本文與程式的自動一致性檢查 | 只靠審查與驗收時人工對照，漏改不會讓任何檢查失敗 | [#547](https://github.com/label-suite/label-suite/issues/547) §不在範圍 |
 
@@ -117,6 +117,7 @@ updatedAt: '2026-12-09'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-10 | 任務成員身分接上真實來源（規劃，待實作後依程式校正）：`task` 模組的 `TaskRoleReader` 由 `create_app` 放進 `app.state.task_membership_reader`，授權探測路由的任務範圍判斷改讀資料庫裡的成員資格；已知限制只剩任務範圍的正式端點與第 4 步業務條件的資料來源；沒有新增或修改任何端點，[§端點](#端點)不變（[§不在本表的路徑](#不在本表的路徑)、[§已知限制](#已知限制)） | 已知限制的「`app.state.task_membership_reader` 也沒有實作者，第一個任務範圍的端點沒接上它時一律回 `500`」；授權探測路由的「測試放進 `app.state` 的任務成員身分替身」 | [#1019](https://github.com/label-suite/label-suite/issues/1019) |
 | 2026-12-09 | 依實作核對 `getDashboardEntryAccess` 一列：`router.py` 掛 `require_permission(dashboard.view)`，`DashboardService.entry_access` 以 `Authorizer.allows_system_role` 各問一次 `task.create` 與 `task.list.view`，回應只有兩個布林，`Cache-Control: private, no-store`；與規劃一致（已落地並依實作校正；[§端點](#端點)） | 同日規劃列的「待實作後依程式校正」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
 | 2026-12-09 | 依實作核對個人設定的十一列：九個寫入在路由的 `dependencies` 掛 `REQUIRE_VIEW`（`createEmailChange`、`createEmailChangeResend` 依序是 `REQUIRE_VIEW`、`REQUIRE_EDIT`、`require_email_change`，授權先於寄信服務的條件），`grant` 仍取自 `REQUIRE_EDIT`；`updateNotificationPreferences` 的 `grant` 改掛 `REQUIRE_VIEW`；`getCurrentProfile` 的 `canEdit` 由 router 以 `Depends(get_authorizer)` 與 `allows_system_role` 算出；`createEmailChangeVerification` 由 `EmailChangeVerificationService` 問權杖所屬帳號的編輯格（已落地並依實作校正；[§端點](#端點)） | 同日規劃列的「待實作後依程式校正」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
 | 2026-12-09 | 權限設定收窄個人設定與儀表板（規劃，待實作後依程式校正）：`getCurrentProfile` 加 `canEdit`；個人設定的九個寫入（`updateCurrentProfile`、`updateCurrentProfileAvatar`、`updateCurrentPassword`、`createEmailChange`、`createEmailChangeResend`、`createGoogleLinkAuthorization`、`createGoogleLink`、`createGoogleLinkChangeAuthorization`、`createGoogleLinkChange`）改成 `account.profile.view` 與 `account.profile.edit` 兩格都要開，沒有放寬任何角色；`updateNotificationPreferences` 的格由 `account.profile.edit` 改為 `account.profile.view`，沒有超出 PRD 權限矩陣（01 帳號 `R`、07 共用介面 `R/E`）；`createEmailChangeVerification` 點連結時看權杖所屬帳號的 `account.profile.edit`；新增 `getDashboardEntryAccess`，用 `dashboard.view`，沒有超出 PRD（[§端點](#端點)） | `updateNotificationPreferences` 原本的 `account.profile.edit` | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
