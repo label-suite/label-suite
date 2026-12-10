@@ -9,14 +9,16 @@ fails the whole request instead of turning every row false. Real login and real 
 changed through ``matrix_db``.
 """
 
+from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI, Request
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.core.authz import Authorizer
+from app.core.db import get_db
 from tests.factories.tasks import add_task
 from tests.support.task_list import (
     Role,
@@ -29,6 +31,8 @@ from tests.support.task_list import (
 )
 
 pytestmark = pytest.mark.integration
+
+VIEW_DETAIL = "task.detail.view"
 
 
 def _flags(response: httpx.Response, task_id: Any) -> tuple[bool, bool]:
@@ -130,21 +134,54 @@ async def test_delete_is_not_granted_through_another_permission(
     assert _flags(await list_tasks(reviewer), t1.id) == (False, True)
 
 
+class DetailCellReadFails:
+    """A request session whose read of the ``task.detail.view`` cells fails.
+
+    Mirrors ``MembershipReadFails`` in ``test_task_cells_report.py``: signing in, the
+    ``task.list.view`` check, the list page and the membership read all go through the
+    same ``get_db`` session, so only the statement whose bound values name
+    ``task.detail.view`` fails, the way a lost connection would fail it.
+    """
+
+    def __init__(self, inner: AsyncSession) -> None:
+        self._inner = inner
+        self.failed = 0
+
+    async def execute(self, statement: Any, *args: Any, **kwargs: Any) -> Any:
+        bound = getattr(statement, "compile", None)
+        if bound is not None and VIEW_DETAIL in bound().params.values():
+            self.failed += 1
+            raise OperationalError(str(statement), {}, Exception("connection lost"))
+        return await self._inner.execute(statement, *args, **kwargs)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+
 async def test_a_failed_matrix_read_fails_the_list_with_the_error_envelope(
-    client: httpx.AsyncClient, account_db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    app: FastAPI, client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     """Scenario: 讀矩陣失敗時列表回錯誤外層 (``500``; core maps no driver error to ``503``)."""
     creator = await add_creator(account_db)
     t1 = await add_task(account_db, created_by=creator, name="Hidden on failure")
     leader = await sign_in(client, account_db, "a@example.com", Role(t1.id, "project_leader"))
+    sessions: list[DetailCellReadFails] = []
 
-    async def unreachable(self: Authorizer, key: object, db: object) -> object:
-        raise OperationalError("SELECT allowed", {}, Exception("connection refused"))
+    async def failing_db(request: Request) -> AsyncIterator[Any]:
+        async with request.app.state.sessionmaker() as session:
+            sessions.append(DetailCellReadFails(session))
+            yield sessions[-1]
 
-    monkeypatch.setattr(Authorizer, "task_cells", unreachable)
-    response = await list_tasks(leader)
+    # nosemgrep: label-suite-test-dependency-overrides -- T4 fault injection, design decision 13
+    app.dependency_overrides[get_db] = failing_db
+    try:
+        response = await list_tasks(leader)
+    finally:
+        # nosemgrep: label-suite-test-dependency-overrides -- T4 fault injection, design decision 13
+        app.dependency_overrides.pop(get_db)
 
     body = response.json()
+    assert [session.failed for session in sessions] == [1]
     assert response.status_code == 500
     assert (body["success"], body["code"], body["data"]) == (False, "INTERNAL_ERROR", None)
     assert "Hidden on failure" not in response.text
