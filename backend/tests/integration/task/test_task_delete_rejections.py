@@ -9,11 +9,15 @@ changes nothing, and no message names the task or the caller's role.
 """
 
 import uuid
+from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from app.modules.task.models import Task
 from tests.factories.tasks import add_task
 from tests.support.profile import assert_error, set_cell
 from tests.support.task_list import Role, add_creator, delete_task, sign_in, stored_task
@@ -160,3 +164,41 @@ async def test_a_closed_list_cell_refuses_every_delete_first(
     assert_error(await delete_task(leader, t1.id), 403, "PERMISSION_DENIED")
     assert_error(await delete_task(leader, "not-a-uuid"), 403, "PERMISSION_DENIED")
     await _unchanged(account_db, t1.id)
+
+
+async def test_a_failed_commit_leaves_the_draft_in_place(
+    client: httpx.AsyncClient, account_db: AsyncSession, migrated_engine: AsyncEngine
+) -> None:
+    """[03-01-S43] (API half) The archive's commit fails: ``500``, and the draft stays open.
+
+    ``AsyncSession.commit`` (SQLAlchemy, an external-library boundary, T6) raises only
+    while the delete request runs; a fresh session then reads the committed row.
+    """
+    creator = await add_creator(account_db)
+    t1 = await add_task(account_db, created_by=creator, name=NAME)
+    leader = await sign_in(client, account_db, "a@example.com", Role(t1.id, "project_leader"))
+
+    commits: list[AsyncSession] = []
+
+    async def unreachable(self: AsyncSession, *_: Any, **__: Any) -> None:
+        commits.append(self)
+        raise OperationalError("COMMIT", {}, Exception("connection lost"))
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(AsyncSession, "commit", unreachable)
+        response = await delete_task(leader, t1.id)
+
+    body = response.json()
+    assert len(commits) == 1
+    assert response.status_code == 500, response.text
+    assert (body["success"], body["code"], body["data"]) == (False, "INTERNAL_ERROR", None)
+    _no_details(response)
+    async with async_sessionmaker(migrated_engine)() as fresh:
+        row = (
+            await fresh.execute(
+                select(Task.status, Task.archived_at, Task.archived_by_user_id).where(
+                    Task.id == t1.id
+                )
+            )
+        ).one()
+    assert tuple(row) == ("draft", None, None)
