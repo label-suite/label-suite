@@ -97,13 +97,13 @@
 - 把無效值直接送後端、遇 `422` 再整理：多一次失敗請求，而且 `422` 與「載入失敗」要另外區分。
 - 照使用者管理一律停在最後一頁：違反 03-01-S20（P1）。
 
-### 決策 9：失權處理沿用 `useAccessLoss` 與個人設定頁的頁籤標記，重新檢查用 `getTaskListAccess`
+### 決策 9：失權處理沿用 `useAccessLoss` 與個人設定頁的頁籤標記，重新檢查照個人設定頁
 
-依 ui-design §工作頁籤的行為、§讀取設定與快取；規格 03-01 Q27、Q33、Q35；P9。四個端點任一個回 `403 PERMISSION_DENIED` 都交給 `frontend/src/lib/use-access-loss.ts`：`clears` 只挑發現失權那一頁、目前條件的那一筆 `listTasks` 快取（P9），`recheck` 重讀 `getTaskListAccess`（同一格把關、回應最小，`403` 即拒絕）。`use-task-list-tab-marks.ts` 照 `use-profile-tab-marks.ts`：這次到達才新開的頁籤被拒就 `removeTab` 並以取代方式導向儀表板、router state 帶 `taskListView`；已開著的頁籤標成 blocked、內容區畫 `BlockedScreen`（`headingLevel` 1）。三個讀取的快取活到頁籤關閉（ui-design §讀取設定與快取），切回時先畫快取再重查。
+依 ui-design §工作頁籤的行為、§讀取設定與快取；規格 03-01 Q27、Q33、Q35；P9。四個端點任一個回 `403 PERMISSION_DENIED` 都交給 `frontend/src/lib/use-access-loss.ts`：`clears` 只挑發現失權那一頁、目前條件的那一筆 `listTasks` 快取（P9），`recheck` 照 `features/account-profile/use-profile-data.ts`：先使登入狀態的查詢失效並重查，再以 `staleTime: 0` 重讀目前條件的那一筆 `listTasks`，回 `403 PERMISSION_DENIED` 即拒絕（與 `frontend-routes.mdx` §頁面與功能元件 `TaskListPage` 列寫的「重查登入狀態再重讀同一份條件」一致）。`use-task-list-tab-marks.ts` 照 `use-profile-tab-marks.ts`：這次到達才新開的頁籤被拒就 `removeTab` 並以取代方式導向儀表板、router state 帶 `taskListView`；已開著的頁籤標成 blocked、內容區畫 `BlockedScreen`（`headingLevel` 1）。三個讀取的快取活到頁籤關閉（ui-design §讀取設定與快取），切回時先畫快取再重查。
 
 替代方案：
 
-- 重新檢查用 `listTasks`：回應較大，且帶著條件時可能撞到 `422`。
+- 重新檢查改讀 `getTaskListAccess`：回應較小，但它不重查登入狀態，帳號停用或登出時要多一條路徑；與個人設定頁的做法也不一致。
 - 失權時清掉整組 `listTasks` 快取：帶條件的頁籤切回時只剩骨架，違反 07-02-S28（P9）。
 
 ### 決策 10：共用層只增加，不改既有元件的行為
