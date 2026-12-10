@@ -92,7 +92,7 @@
 
 ## 6. 整合驗證
 
-- [ ] 6.1 在 repo 根目錄執行 `pnpm check:specs`、`pnpm check:er`、`node scripts/check-citations.mjs --strict` 與 `pnpm check:scenarios --page 06-02`：本次的測試沒有帶任何 Scenario ID（決策 9），06-02-S78～S83 照預期仍是 UNMATCHED（S81 見決策 9，其餘屬 #1022），沒有新的 MALFORMED、UNKNOWN_ID 或 LEDGER_UNKNOWN_ID；以 `git diff --stat origin/main...HEAD -- frontend docs/specs design` 確認沒有輸出；最後執行 `pnpm exec openspec validate task-layer-authz --strict` 通過。本組只做整合檢查，不加測試；#1019 的驗收條件在前面各組都已對應。[@backend-developer]
+- [x] 6.1 在 repo 根目錄執行 `pnpm check:specs`、`pnpm check:er`、`node scripts/check-citations.mjs --strict` 與 `pnpm check:scenarios --page 06-02`：本次的測試沒有帶任何 Scenario ID（決策 9），06-02-S78～S83 照預期仍是 UNMATCHED（S81 見決策 9，其餘屬 #1022），沒有新的 MALFORMED、UNKNOWN_ID 或 LEDGER_UNKNOWN_ID；以 `git diff --stat origin/main...HEAD -- frontend docs/specs design` 確認沒有輸出；最後執行 `pnpm exec openspec validate task-layer-authz --strict` 通過。本組只做整合檢查，不加測試；#1019 的驗收條件在前面各組都已對應。[@backend-developer]
 
 ## Workflow follow-up
 
