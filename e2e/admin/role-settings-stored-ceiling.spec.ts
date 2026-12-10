@@ -31,7 +31,7 @@ test.afterEach(() => {
 
 /** The banner's title, description and 重試; no cell; 編輯 disabled. */
 async function expectRefused(page: Page): Promise<void> {
-  const banner = page.locator("[data-slot=alert]").filter({ hasText: TITLE });
+  const banner = page.getByRole("alert").filter({ hasText: TITLE });
   await expect(banner).toBeVisible();
   await expect(banner.getByText(DESCRIPTION)).toBeVisible();
   await expect(banner.getByRole("button", { name: "重試" })).toBeVisible();

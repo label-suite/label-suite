@@ -9,7 +9,7 @@
  * or saves the matrix, one after another, and every journey puts 專案負責人 ×
  * 以 reviewer 模式執行審核 back off through the API.
  */
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { createAccount } from "../shared/accounts.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
@@ -34,6 +34,14 @@ interface Cell {
 interface Matrix {
   version: number;
   cells: (Cell & { fixed: boolean })[];
+}
+
+/**
+ * The notice that reads `text`. The notifications region also repeats the text
+ * for screen readers, so the text alone would match twice.
+ */
+function toast(page: Page, text: string): Locator {
+  return page.getByRole("region", { name: /通知/ }).getByText(text, { exact: true });
 }
 
 /** Where the API answered the page's first matrix read; learned in `openPage`. */
@@ -120,9 +128,7 @@ test("[06-02-S79] 上限外的格送成開被拒絕: the notice names 審核員 
   await page.getByRole("button", { name: "儲存" }).click();
 
   await expect(
-    page
-      .locator("[data-slot=toast]")
-      .filter({ hasText: "無法儲存：「審核員 × 編輯任務設定」的設定不合法，你的修改仍保留。" }),
+    toast(page, "無法儲存：「審核員 × 編輯任務設定」的設定不合法，你的修改仍保留。"),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "儲存" })).toBeVisible();
   await expect(page.getByRole("button", { name: "編輯" })).toHaveCount(0);
@@ -147,8 +153,14 @@ test("[06-02-S82] 專案負責人的以審核員身分審核打得開: no lock, 
     fixed: false,
   });
   await page.getByRole("button", { name: "編輯" }).click();
-  const review = page.getByRole("checkbox", { name: LEADER_REVIEW });
-  await expect(review.locator("xpath=ancestor::td[1]").locator("[data-fixed-lock]")).toHaveCount(0);
+  const review = page.getByRole("checkbox", { name: LEADER_REVIEW, exact: true });
+  await expect(
+    page
+      .getByRole("table", { name: "角色權限矩陣" })
+      .getByRole("cell")
+      .filter({ has: review })
+      .getByRole("img", { name: /^固定(開啟|關閉)，不能修改$/ }),
+  ).toHaveCount(0);
 
   await review.check();
 
@@ -166,9 +178,7 @@ test("[06-02-S83] 專案負責人的以審核員身分審核存得下: 角色權
 
   await page.getByRole("button", { name: "儲存" }).click();
 
-  await expect(
-    page.locator("[data-slot=toast]").filter({ hasText: "角色權限設定已儲存" }),
-  ).toBeVisible();
+  await expect(toast(page, "角色權限設定已儲存")).toBeVisible();
   await expect(page.getByRole("button", { name: "編輯" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: LEADER_REVIEW })).toBeChecked();
   const after = await readMatrix(page);

@@ -65,18 +65,21 @@ function table(page: Page): Locator {
 
 /** The checkbox of one cell, named 「角色 × 說明」. */
 function cell(page: Page, name: string): Locator {
-  return page.getByRole("checkbox", { name });
+  return page.getByRole("checkbox", { name, exact: true });
 }
 
-/** The table cell around `checkbox`. */
-function tableCellOf(checkbox: Locator): Locator {
-  return checkbox.locator("xpath=ancestor::td[1]");
+/** The table cell holding the checkbox named `name`. */
+function tableCell(page: Page, name: string): Locator {
+  return table(page)
+    .getByRole("cell")
+    .filter({ has: cell(page, name) });
 }
 
-/** The phone row around `toggle`. */
-function rowOf(toggle: Locator): Locator {
-  return toggle.locator("xpath=ancestor::*[@data-row][1]");
-}
+/** A lock of a fixed cell, by its accessible name. */
+const ANY_LOCK = { name: /^固定(開啟|關閉)，不能修改$/ };
+
+/** The task-role checkboxes, named 「任務角色 × 說明」. */
+const TASK_CELL_NAME = /^(專案負責人|審核員|標記員) × /;
 
 /** Signs in an administrator at `viewport` and opens the page in edit mode. */
 async function editing(page: Page, viewport: { width: number; height: number }): Promise<void> {
@@ -94,35 +97,42 @@ async function expectLockedCell(page: Page, name: string): Promise<void> {
   const box = cell(page, name);
   await expect(box).toBeDisabled();
   await expect(box).not.toBeChecked();
-  const lock = tableCellOf(box).getByRole("img", { name: FIXED_OFF });
+  const lock = tableCell(page, name).getByRole("img", { name: FIXED_OFF });
   await expect(lock).toBeVisible();
   await expect(lock).toHaveAttribute("title", FIXED_OFF);
 }
 
-/** The switch is off, disabled, in a locked row with the 固定關閉 lock. */
+/** The switch is off and disabled while editing: in edit mode only a fixed row is. */
 async function expectLockedRow(page: Page, description: string): Promise<void> {
-  const toggle = page.getByRole("switch", { name: description });
+  const toggle = page.getByRole("switch", { name: description, exact: true });
   await expect(toggle).toBeDisabled();
   await expect(toggle).not.toBeChecked();
-  const row = rowOf(toggle);
-  await expect(row).toHaveAttribute("data-locked", "");
-  const lock = row.getByRole("img", { name: FIXED_OFF });
-  await expect(lock).toBeVisible();
-  await expect(lock).toHaveAttribute("title", FIXED_OFF);
 }
 
-/** The switch names of the locked rows on screen, top to bottom. */
-async function lockedRows(page: Page): Promise<(string | null)[]> {
-  return page
-    .locator("[data-row][data-locked] [role=switch]")
-    .evaluateAll((items) => items.map((item) => item.getAttribute("aria-label")));
+/**
+ * Expects exactly `descriptions` as the locked rows on screen, top to bottom:
+ * those switches alone are disabled while editing, each row carries one
+ * 固定關閉 lock (as many locks as disabled switches), and the lock says so on
+ * hover.
+ */
+async function expectLockedRows(page: Page, descriptions: readonly string[]): Promise<void> {
+  const locked = page.getByRole("switch", { disabled: true });
+  await expect(locked).toHaveCount(descriptions.length);
+  for (const [index, description] of descriptions.entries()) {
+    await expect(locked.nth(index)).toHaveAccessibleName(description);
+    await expectLockedRow(page, description);
+  }
+  const locks = page.getByRole("img", { name: FIXED_OFF });
+  await expect(locks).toHaveCount(descriptions.length);
+  for (const lock of await locks.all()) {
+    await expect(lock).toBeVisible();
+    await expect(lock).toHaveAttribute("title", FIXED_OFF);
+  }
 }
 
 /** The task-role checkboxes that are disabled while editing. */
 function lockedTaskCells(page: Page): Locator {
-  return table(page)
-    .getByRole("checkbox", { name: /^(專案負責人|審核員|標記員) × / })
-    .and(page.locator(":disabled"));
+  return table(page).getByRole("checkbox", { name: TASK_CELL_NAME, disabled: true });
 }
 
 /** The document is no wider than the window. */
@@ -165,10 +175,14 @@ test.describe("task cells outside the ceiling (06-02 §固定格不能改 第 6 
 
     await page.getByRole("button", { name: "標記員" }).click();
     await expectLockedRow(page, "檢視任務詳情");
+    await expect(page.getByRole("img", { name: FIXED_OFF }).first()).toHaveAttribute(
+      "title",
+      FIXED_OFF,
+    );
     await page.getByRole("button", { name: "審核員" }).click();
     await expectLockedRow(page, "刪除 draft 任務");
     await expectLockedRow(page, "最終例外池四種處置");
-    await page.getByRole("switch", { name: "刪除 draft 任務" }).click({ force: true });
+    await page.getByRole("switch", { name: "刪除 draft 任務", exact: true }).click({ force: true });
     await expect(page.getByText("有未儲存的變更")).toHaveCount(0);
   });
 
@@ -199,16 +213,16 @@ test.describe("layout and controls (ui-design §版面與控制項對照)", () =
 
     await expect(lockedTaskCells(page)).toHaveCount(23);
     for (const name of OUTSIDE_CEILING) await expectLockedCell(page, name);
-    const locked = await tableCellOf(cell(page, "標記員 × 檢視任務詳情")).evaluate(
+    const locked = await tableCell(page, "標記員 × 檢視任務詳情").evaluate(
       (node) => getComputedStyle(node).backgroundColor,
     );
-    const editable = await tableCellOf(cell(page, "審核員 × 檢視任務詳情")).evaluate(
+    const editable = await tableCell(page, "審核員 × 檢視任務詳情").evaluate(
       (node) => getComputedStyle(node).backgroundColor,
     );
     expect(locked, "a fixed cell's tint differs from an editable one's").not.toBe(editable);
 
     const review = cell(page, LEADER_REVIEW);
-    await expect(tableCellOf(review).locator("[data-fixed-lock]")).toHaveCount(0);
+    await expect(tableCell(page, LEADER_REVIEW).getByRole("img", ANY_LOCK)).toHaveCount(0);
     await expect(review).toBeEnabled();
     await review.click();
     await expect(page.getByRole("alert").filter({ hasText: "有未儲存的變更" })).toBeVisible();
@@ -225,7 +239,7 @@ test.describe("layout and controls (ui-design §版面與控制項對照)", () =
     for (const name of OUTSIDE_CEILING) {
       await expectLockedCell(page, name);
       const box = await cell(page, name).boundingBox();
-      const lock = await tableCellOf(cell(page, name)).locator("[data-fixed-lock]").boundingBox();
+      const lock = await tableCell(page, name).getByRole("img", { name: FIXED_OFF }).boundingBox();
       if (box === null || lock === null) throw new Error(`no box for ${name}`);
       const boxMiddle = box.y + box.height / 2;
       const lockMiddle = lock.y + lock.height / 2;
@@ -244,14 +258,17 @@ test.describe("layout and controls (ui-design §版面與控制項對照)", () =
     await page.goto(PAGE_PATH);
     await expect(table(page)).toBeVisible();
 
-    await expect(table(page).getByRole("checkbox").and(page.locator(":enabled"))).toHaveCount(0);
+    await expect(table(page).getByRole("checkbox", { disabled: false })).toHaveCount(0);
     await expect(
       table(page)
-        .getByRole("checkbox", { name: /^(專案負責人|審核員|標記員) × / })
-        .locator("xpath=ancestor::td[1]")
-        .locator("[data-fixed-lock]"),
+        .getByRole("cell")
+        .filter({ has: page.getByRole("checkbox", { name: TASK_CELL_NAME }) })
+        .getByRole("img", ANY_LOCK),
     ).toHaveCount(23);
-    await expect(tableCellOf(cell(page, "審核員 × 檢視任務詳情"))).toContainText("（唯讀）");
+    for (const name of OUTSIDE_CEILING) {
+      await expect(tableCell(page, name).getByRole("img", { name: FIXED_OFF })).toBeVisible();
+    }
+    await expect(tableCell(page, "審核員 × 檢視任務詳情")).toContainText("（唯讀）");
   });
 
   test("390 edit mode, 審核員: nine locked rows, the in-ceiling rows switchable; 專案負責人: only 以 annotator 模式執行標記 locked", async ({
@@ -261,18 +278,15 @@ test.describe("layout and controls (ui-design §版面與控制項對照)", () =
     await page.getByRole("button", { name: "任務角色" }).click();
 
     await page.getByRole("button", { name: "審核員" }).click();
-    expect(await lockedRows(page)).toEqual(REVIEWER_LOCKED_ROWS);
-    for (const description of REVIEWER_LOCKED_ROWS) await expectLockedRow(page, description);
-    // Under 審核員 these switches are the reviewer's cells, inside the ceiling.
+    await expectLockedRows(page, REVIEWER_LOCKED_ROWS);
+    // Under 審核員 these switches are the reviewer's cells, inside the ceiling;
+    // expectLockedRows has shown no lock beyond the nine locked rows.
     for (const description of ["以 reviewer 模式執行審核", "檢視任務詳情"]) {
-      const toggle = page.getByRole("switch", { name: description });
-      await expect(toggle).toBeEnabled();
-      await expect(rowOf(toggle).locator("[data-fixed-lock]")).toHaveCount(0);
+      await expect(page.getByRole("switch", { name: description, exact: true })).toBeEnabled();
     }
 
     await page.getByRole("button", { name: "專案負責人" }).click();
-    expect(await lockedRows(page)).toEqual(["以 annotator 模式執行標記"]);
-    await expectLockedRow(page, "以 annotator 模式執行標記");
+    await expectLockedRows(page, ["以 annotator 模式執行標記"]);
     await expectNoSideScroll(page);
   });
 
@@ -282,13 +296,10 @@ test.describe("layout and controls (ui-design §版面與控制項對照)", () =
     await editing(page, PHONE);
     await page.getByRole("button", { name: "任務角色" }).click();
     await page.getByRole("button", { name: "專案負責人" }).click();
-    await expect(page.getByRole("button", { name: "專案負責人" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await expect(page.getByRole("button", { name: "專案負責人", pressed: true })).toBeVisible();
 
     // Under 專案負責人 this switch is the leader's cell, inside the ceiling.
-    const review = page.getByRole("switch", { name: "以 reviewer 模式執行審核" });
+    const review = page.getByRole("switch", { name: "以 reviewer 模式執行審核", exact: true });
     await expect(review).toBeEnabled();
     await review.click();
     await expect(page.getByRole("alert").filter({ hasText: "有未儲存的變更" })).toBeVisible();
