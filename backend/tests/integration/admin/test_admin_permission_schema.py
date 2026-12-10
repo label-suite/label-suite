@@ -261,9 +261,13 @@ async def test_pending_keys_keep_their_applicable_rows(migrated_engine: AsyncEng
 FIXED_CELLS = [
     (role, str(spec.key), value)
     for spec in PERMISSION_REGISTRY.values()
+    if spec.layer == "system"
     for role, value in spec.fixed.items()
 ]
-"""Every fixed platform cell in the registry, with its permanent value."""
+"""Every fixed platform cell in the registry, with its permanent value.
+
+Only the platform layer: the CHECK covers no task-layer cell, and the task-layer fixed
+cells are pinned as unchecked by ``test_task_fixed_cells_storage.py``."""
 
 CHANGEABLE_CELLS = [
     (cell.layer, cell.role_key, str(cell.key), cell.allowed)

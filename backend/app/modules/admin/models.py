@@ -8,9 +8,13 @@ PostgreSQL carry the same names.
 
 The permission-key whitelist, the layer of each key and the fixed cells are
 properties of the keys and live in application code, not in these rows. Only the
-fixed cells are also enforced here, by ``ck_admin_role_permission_fixed_cells``, so
-no write that bypasses the application can change them (spec 06-02 §固定格不能改).
-The initial 62 cells and the version row are written by the Alembic data migration.
+platform-layer fixed cells are also enforced here, by
+``ck_admin_role_permission_fixed_cells``, so no write that bypasses the application can
+change them (spec 06-02 §固定格不能改). The task-layer fixed cells, the 23 outside the
+PRD ceiling, have no CHECK: the save rules refuse them, a stored matrix holding one on is
+refused when read, and authorization intersects every cell with the ceiling. The initial
+62 cells and the version row are written by the Alembic data migration; a later data-fix
+revision turned off any of the 23 task-layer cells an older release had stored on.
 """
 
 from datetime import datetime

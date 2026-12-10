@@ -454,7 +454,7 @@ import PluginView from '@/components/PluginView.astro';
 | `role_type` | 角色層級 | `varchar` | NOT NULL | **複合 PK 之一**；CHECK 限 `system`／`task` | [06-02](../../specs/06-admin/02-role-settings.mdx#資料欄位)：系統角色／任務角色，**兩層不可互相推導** |
 | `role_key` | 角色 | `varchar` | NOT NULL | **複合 PK 之一** | `system` 時為 `user`／`super_admin`；`task` 時為專案負責人／審核員／標記員 |
 | `permission_key` | 權限鍵 | `varchar` | NOT NULL | **複合 PK 之一**。**不加 CHECK**——白名單在後端程式 | [06-02](../../specs/06-admin/02-role-settings.mdx#資料欄位)：**由後端白名單定義；白名單外一律拒絕** |
-| `allowed` | 是否允許 | `boolean` | NOT NULL | 平台層的固定格另加 **CHECK**；任務層 PRD 上限外的固定格不加 CHECK，由應用層擋 | [06-02](../../specs/06-admin/02-role-settings.mdx#資料欄位)：**開或關兩種**；**「唯讀」由兩個鍵的組合表達，不是第三種值** |
+| `allowed` | 是否允許 | `boolean` | NOT NULL | **CHECK** 只管平台層的固定格；任務層 PRD 上限外的 23 個固定格不加 CHECK，由應用層的儲存檢查擋 | [06-02](../../specs/06-admin/02-role-settings.mdx#資料欄位)：**開或關兩種**；**「唯讀」由兩個鍵的組合表達，不是第三種值** |
 | `updated_at` | 最後被改變的時間 | `timestamptz` | NOT NULL | — | — |
 
 **[06-02](../../specs/06-admin/02-role-settings.mdx#資料欄位) 有十一個欄位概念，但只有三個進這張表**（權限鍵、角色層級、允許）。其餘**八個**的去處：
@@ -470,7 +470,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | | |
 | :--- | :--- |
-| **寫入者** | 系統管理員。固定格**改不動**（畫面加鎖頭）。升版時有一個資料修正 revision 把任務層 PRD 上限外存成開的格改成關，有改到才把版本加一，不寫稽核 |
+| **寫入者** | 系統管理員。固定格**改不動**（畫面加鎖頭）。另有升版時的資料修正 Alembic revision `62c090bfe99d`：把任務層 PRD 上限外 23 格中存成開的列改成關、`updated_at` 設為升版時間，其他格與缺列不碰，不寫稽核，`downgrade` 不還原 |
 | **讀取權限** | 系統管理員讀全部；授權判斷本身讀它 |
 | **不可變** | 三個 PK 欄 |
 | **保留** | 隨矩陣；變更歷程在 `audit_events` |
@@ -488,6 +488,10 @@ import PluginView from '@/components/PluginView.astro';
 | `updated_at` | 最後一次儲存時間 | `timestamptz` | NOT NULL | — | — |
 
 **「真的沒變更就不遞增」是應用層的事，不是 DB 的。** DB 只能保證「比對預期版本後才允許寫」，判斷有沒有實際差異要在服務層做——這一條屬§應用層才擋得住的限制。
+
+| | |
+| :--- | :--- |
+| **寫入者** | 系統管理員儲存矩陣時；升版時的資料修正 Alembic revision `62c090bfe99d` 有改到格才把版本加一、`updated_at` 設為升版時間，一格都沒改到不動；版本列不在時不建立 |
 
 ### `ai_runs` — AI 輔助流程的 run
 
@@ -1501,6 +1505,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-11 | 任務層 PRD 上限外固定格已落地並依實作校正：資料修正為 Alembic revision `62c090bfe99d`（接在 `c5917723a094` 之後，沒有 schema 變更），§`admin_role_permission` 的 `allowed` 限制與寫入者、§`admin_role_permission_version` 新增的寫入者寫上 revision 編號與實際行為；ER 兩張表的說明同步；已落地張數不變 | §`admin_role_permission` 寫入者沒有 revision 編號；§`admin_role_permission_version` 沒有寫入者 | [#1022](https://github.com/label-suite/label-suite/issues/1022) |
 | 2026-12-11 | `admin_role_permission` 的固定格擴及任務層 PRD 上限外的 23 格（規劃，待實作後校正）：`allowed` 的限制寫明 CHECK 只管平台層的固定格，任務層那 23 格由應用層的儲存檢查擋、授權本來就與上限取交集；寫入者加上升版時的資料修正 revision，把已存成開的格改成關、有改到才把版本加一、不寫稽核、`downgrade` 不還原；表、欄、索引與 CHECK 都不變 | `allowed` 寫「固定格另加 CHECK」，沒有分平台層與任務層 | [#1022](https://github.com/label-suite/label-suite/issues/1022) |
 | 2026-12-10 | 任務列表已落地並依實作校正：標記階段的推導與 `stage_of` 一致（`draft` 沒有階段，`dry_run_in_progress`、`waiting_iaa_confirmation` 是試標，`official_run_in_progress`、`completed` 是正式標記），字典與 ER 的 `task_run.run_type` 說明不動；ER 的 `task_config_version.config_payload` 說明補上 `outputs` 每一項是輸出類型名單的 key，與字典 §`task_config_version` 的 `outputs[]` 列一致；沒有 schema 變更與新的 Alembic revision | ER 的 `config_payload` 說明沒有寫 `outputs` 的 key 來源 | [#730](https://github.com/label-suite/label-suite/issues/730) |
 | 2026-12-10 | 任務列表（規劃，待實作後校正）：§`task` 組不進表的推導值寫明標記階段在 `task_run` 落地前由 `task.status` 推出，`draft` 沒有階段、試標中與等待 IAA 確認是試標、正式標記中與已完成是正式標記；ER 的 `task_run.run_type` 說明同步；表、欄、索引與限制都不變 | 標記階段只寫從 `task_run.run_type` 來 | [#730](https://github.com/label-suite/label-suite/issues/730) |
