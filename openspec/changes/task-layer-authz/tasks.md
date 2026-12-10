@@ -88,7 +88,7 @@
 
 ## 5. 路線圖同步（可與第 2–4 組平行實作，不依賴任何程式；但同一個 worktree，commit 要依序做）
 
-- [ ] 5.1 依 sd T10 與 `AGENTS.md` §Project Board and Dispatch 的 Dependencies，改 `docs/product/roadmap.mdx`：§排序依據 第 7 條寫進「任務層授權（任務成員身分與任務層權限格）排在 03-01 任務列表之前」；§排序依據 與該列一併寫進「#1022（06-02 上限外的任務層格改成固定關）依賴 #1019」（blocked-by 已設，若它影響 §排序依據 的順序才寫進正文，只是 issue 依賴而不改順序時只寫在決策紀錄的來源）；§決策紀錄 加一列，日期 2026-12-10，決策寫「任務層授權依共用基礎建設先行，插在 03-01 任務列表之前（[§排序依據](#排序依據)第 7 條）；#1022 依賴 #1019」，取代了什麼寫「—」，來源列 #1019 與 #730，寫法比照 2026-11-30 每日排程、worker 資料庫連線那兩列，依日期由新到舊排在最上面。其他段落不動。本組只改文件，沒有測試。驗證：`pnpm check:specs`、`node scripts/check-citations.mjs --strict`；文件站建置以 CI 的 `docs-site` job 為準。完成後可勾的 #1019 驗收條件：「依 `AGENTS.md` Dependencies：本單插在 #730 之前，在同一張 PR 或下一張 PR 同步 roadmap 的 `## 排序依據` 與其決策紀錄」。[@technical-writer]
+- [x] 5.1 依 sd T10 與 `AGENTS.md` §Project Board and Dispatch 的 Dependencies，改 `docs/product/roadmap.mdx`：§排序依據 第 7 條寫進「任務層授權（任務成員身分與任務層權限格）排在 03-01 任務列表之前」；§排序依據 與該列一併寫進「#1022（06-02 上限外的任務層格改成固定關）依賴 #1019」（blocked-by 已設，若它影響 §排序依據 的順序才寫進正文，只是 issue 依賴而不改順序時只寫在決策紀錄的來源）；§決策紀錄 加一列，日期 2026-12-10，決策寫「任務層授權依共用基礎建設先行，插在 03-01 任務列表之前（[§排序依據](#排序依據)第 7 條）；#1022 依賴 #1019」，取代了什麼寫「—」，來源列 #1019 與 #730，寫法比照 2026-11-30 每日排程、worker 資料庫連線那兩列，依日期由新到舊排在最上面。其他段落不動。本組只改文件，沒有測試。驗證：`pnpm check:specs`、`node scripts/check-citations.mjs --strict`；文件站建置以 CI 的 `docs-site` job 為準。完成後可勾的 #1019 驗收條件：「依 `AGENTS.md` Dependencies：本單插在 #730 之前，在同一張 PR 或下一張 PR 同步 roadmap 的 `## 排序依據` 與其決策紀錄」。[@technical-writer]
 
 ## 6. 整合驗證
 
