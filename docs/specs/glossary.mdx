@@ -231,59 +231,59 @@ updatedAt: '2026-12-10'
 ### 任務層的權限（對任務角色給值）
 
 :::define{id="term.perm-task-detail-view" label="檢視任務詳情"}
-<strong>檢視任務詳情</strong>：看一個任務的詳情。對應「03 任務詳情」的 <code>R</code>。
+<strong>檢視任務詳情</strong>：看一個任務的詳情。對應「03 任務詳情」的 <code>R</code>；標記員這一格在 PRD 上限外，**固定關閉**。
 :::
 
 :::define{id="term.perm-task-detail-edit" label="編輯任務設定"}
-<strong>編輯任務設定</strong>：改任務詳情裡允許修改的內容；仍受任務狀態與欄位規則限制。對應「03 任務詳情」的 <code>E</code>。
+<strong>編輯任務設定</strong>：改任務詳情裡允許修改的內容；仍受任務狀態與欄位規則限制。對應「03 任務詳情」的 <code>E</code>；審核員與標記員這兩格在 PRD 上限外，**固定關閉**。
 :::
 
 :::define{id="term.perm-task-members-manage" label="管理任務成員與任務角色"}
-<strong>管理任務成員與任務角色</strong>：加減任務成員、指派任務角色，含審核與仲裁的名冊。對應「03 任務詳情」的 <code>E</code>。
+<strong>管理任務成員與任務角色</strong>：加減任務成員、指派任務角色，含審核與仲裁的名冊。對應「03 任務詳情」的 <code>E</code>；審核員與標記員這兩格在 PRD 上限外，**固定關閉**。
 :::
 
 :::define{id="term.perm-task-lifecycle-manage" label="推進任務生命週期"}
-<strong>推進任務生命週期</strong>：發布、退回草稿、結案、重試 :ref[IAA]{id="term.iaa"}、停用:ref[資料隔離]{id="term.data-isolation"}。**已登錄、待啟用**；對應「03 任務詳情」的 <code>E</code>。
+<strong>推進任務生命週期</strong>：發布、退回草稿、結案、重試 :ref[IAA]{id="term.iaa"}、停用:ref[資料隔離]{id="term.data-isolation"}。**已登錄、待啟用**；對應「03 任務詳情」的 <code>E</code>；審核員與標記員這兩格在 PRD 上限外，**固定關閉**。
 :::
 
 :::define{id="term.perm-task-delete" label="刪除草稿任務"}
-<strong>刪除草稿任務</strong>：把一個還是草稿的任務移到:ref[封存]{id="term.archived-task"}。**已登錄、待啟用**；對應 PRD §權限矩陣「03 刪除草稿任務」專案負責人的 <code>D</code>（限草稿）；已登錄的鍵與 PRD 的上限一致，尚待啟用，見規格 03-01 與 06-02。
+<strong>刪除草稿任務</strong>：把一個還是草稿的任務移到:ref[封存]{id="term.archived-task"}。**已登錄、待啟用**；對應 PRD §權限矩陣「03 刪除草稿任務」專案負責人的 <code>D</code>（限草稿），審核員與標記員這兩格在 PRD 上限外，**固定關閉**；已登錄的鍵與 PRD 的上限一致，尚待啟用，見規格 03-01 與 06-02。
 :::
 
 :::define{id="term.perm-annotate" label="以標記員身分標記"}
-<strong>以標記員身分標記</strong>：在標記工作區產出標記。對應「04 標記清單與標記工作區（產出標記）」。
+<strong>以標記員身分標記</strong>：在標記工作區產出標記。對應「04 標記清單與標記工作區（產出標記）」；專案負責人與審核員這兩格在 PRD 上限外，**固定關閉**。
 :::
 
 :::define{id="term.perm-review" label="以審核員身分審核"}
-<strong>以審核員身分審核</strong>：在標記工作區審核標記結果。對應「04 標記清單與標記工作區（審核與仲裁）」的審核員 <code>R/E</code>。
+<strong>以審核員身分審核</strong>：在標記工作區審核標記結果。對應「04 標記清單與標記工作區（審核與仲裁）」的審核員 <code>R/E</code>，專案負責人同一列的 <code>R/E</code> 也涵蓋這一格（規格 06-02 §已確認決議 Q41）；標記員這一格在 PRD 上限外，**固定關閉**。
 :::
 
 :::define{id="term.perm-exception-resolve" label="處置最終例外"}
-<strong>處置最終例外</strong>：在最終例外池做四種收尾處置。**已登錄、待啟用**；PRD 給專案負責人那一格的上限只有 <code>R</code>，而這是寫入動作，落差見規格 04-02 與 06-02。
+<strong>處置最終例外</strong>：在最終例外池做四種收尾處置。**已登錄、待啟用**；對應 PRD §權限矩陣「04 標記清單與標記工作區（審核與仲裁）」專案負責人的 <code>R/E</code>，這個 <code>E</code> 只用在最終例外池。審核員與標記員這兩格在 PRD 上限外，**固定關閉**：依 PRD，審核員不處置最終例外（規格 06-02 §已確認決議 Q40）。
 :::
 
 :::define{id="term.perm-dispute-adjudicate" label="裁定爭議"}
-<strong>裁定爭議</strong>：仲裁名冊為空時由:ref[專案負責人]{id="term.project-leader"}對:ref[爭議]{id="term.dispute"}做最終決定。**已登錄、待啟用**；上限落差同「處置最終例外」。
+<strong>裁定爭議</strong>：仲裁名冊為空時由:ref[專案負責人]{id="term.project-leader"}對:ref[爭議]{id="term.dispute"}做最終決定。**已登錄、待啟用**；對應 PRD §權限矩陣「04 標記清單與標記工作區（審核與仲裁）」專案負責人的 <code>R/E</code>，與「處置最終例外」相同。審核員與標記員這兩格在 PRD 上限外，**固定關閉**：依 PRD，審核員不裁定爭議；被指定為:ref[仲裁者]{id="term.arbiter"}的審核員仲裁時沿用:ref[以審核員身分審核]{id="term.perm-review"}（規格 06-02 §已確認決議 Q40）。
 :::
 
 :::define{id="term.perm-dataset-stats-view" label="看任務統計"}
-<strong>看任務統計</strong>：看一個任務的標記統計。對應「05 資料集分析」。
+<strong>看任務統計</strong>：看一個任務的標記統計。對應「05 資料集分析」；標記員這一格在 PRD 上限外，**固定關閉**。
 :::
 
 :::define{id="term.perm-dataset-quality-view" label="看品質分析"}
-<strong>看品質分析</strong>：看一個任務的品質監控（含 :ref[IAA]{id="term.iaa"}）。對應「05 資料集分析」。
+<strong>看品質分析</strong>：看一個任務的品質監控（含 :ref[IAA]{id="term.iaa"}）。對應「05 資料集分析」；標記員這一格在 PRD 上限外，**固定關閉**。
 :::
 
 :::define{id="term.perm-dataset-export" label="匯出資料"}
-<strong>匯出資料</strong>：下載或匯出標記結果。對應「03 匯出標記結果」的 <code>C</code>；來源把它歸在資料集模組，**鍵留在資料集那一段、在說明裡註明對應那一格**（規格 06-02 §已確認決議 Q1，維護者裁定 2026-11-09）。
+<strong>匯出資料</strong>：下載或匯出標記結果。對應「03 匯出標記結果」的 <code>C</code>，審核員與標記員這兩格在 PRD 上限外，**固定關閉**；來源把它歸在資料集模組，**鍵留在資料集那一段、在說明裡註明對應那一格**（規格 06-02 §已確認決議 Q1，維護者裁定 2026-11-09）。
 :::
 
 :::define{id="term.perm-dataset-ingestion-view" label="看資料匯入與版本"}
-<strong>看資料匯入與版本</strong>：看得到一個任務的資料是從哪一次匯入來的、綁的是哪一個資料集版本。這個權限鍵**舊規格沒有**，是依 PRD §權限矩陣「05 資料匯入與版本」那一列補上的（規格 06-02 §已確認決議 Q2，維護者裁定 2026-11-09）：PRD 給專案負責人與審核員都看得到。
+<strong>看資料匯入與版本</strong>：看得到一個任務的資料是從哪一次匯入來的、綁的是哪一個資料集版本。這個權限鍵**舊規格沒有**，是依 PRD §權限矩陣「05 資料匯入與版本」那一列補上的（規格 06-02 §已確認決議 Q2，維護者裁定 2026-11-09）：PRD 給專案負責人與審核員都看得到；標記員這一格在 PRD 上限外，**固定關閉**。
 :::
 
 :::define{id="term.perm-dataset-ingestion-create" label="匯入資料並建立版本"}
-<strong>匯入資料並建立版本</strong>：把一批資料匯進來並產生一個新的資料集版本。和:ref[看資料匯入與版本]{id="term.perm-dataset-ingestion-view"}拆成兩個鍵，是因為 PRD 在同一列給了專案負責人 `R/C`、審核員只有 `R`——一個鍵表達不出「審核員看得到但不能匯入」（規格 06-02 §已確認決議 Q2，維護者裁定 2026-11-09）。
+<strong>匯入資料並建立版本</strong>：把一批資料匯進來並產生一個新的資料集版本。和:ref[看資料匯入與版本]{id="term.perm-dataset-ingestion-view"}拆成兩個鍵，是因為 PRD 在同一列給了專案負責人 `R/C`、審核員只有 `R`——一個鍵表達不出「審核員看得到但不能匯入」（規格 06-02 §已確認決議 Q2，維護者裁定 2026-11-09）。審核員與標記員這兩格在 PRD 上限外，**固定關閉**。
 :::
 
 ## 共用介面
