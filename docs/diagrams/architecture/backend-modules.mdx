@@ -4,7 +4,7 @@ description: 'main 上後端現在的樣子：每個業務模組的分層、Clas
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-09'
+updatedAt: '2026-12-10'
 ---
 
 # 後端模組與基礎建設
@@ -30,26 +30,27 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 
 ## 模組一覽
 
-一個業務模組一個資料夾 `backend/app/modules/<module>/`；目前有 `health`、`account`、`admin` 與 `dashboard`。
+一個業務模組一個資料夾 `backend/app/modules/<module>/`；目前有 `health`、`account`、`admin`、`dashboard` 與 `task`。
 
 | 模組 | 資料夾 | 端點（operationId） | 行為的契約 |
 | :--- | :--- | :--- | :--- |
 | [health](#health) | `app/modules/health/` | `getHealth`（`GET /api/v1/health`） | `openspec/specs/health-check/` |
 | [account](#account) | `app/modules/account/` | `getAuthOptions`、`createSession`、`getCurrentSession`、`createSessionRefresh`、`deleteCurrentSession`、`getGoogleAuthorization`、`createGoogleSession`、`createRegistration`、`createRegistrationVerification`、`createPasswordResetRequest`、`createPasswordLinkCheck`、`createPasswordLinkRedemption`、`createEmailChangeVerification`；個人設定的 `getCurrentProfile`、`updateCurrentProfile`、`getCurrentProfileAvatar`、`updateCurrentProfileAvatar`、`updateCurrentPassword`、`getNotificationPreferences`、`updateNotificationPreferences`、`createGoogleLinkAuthorization`、`createGoogleLink`、`createGoogleLinkChangeAuthorization`、`createGoogleLinkChange`、`createEmailChange`、`createEmailChangeResend`；使用者管理的 `listUsers`、`getUser`、`createUser`、`updateUser`、`updateAccountStatus`、`deleteUser`、`createPasswordSetupMail`、`listAccountChanges`（路徑以 `backend/openapi.json` 為準） | `openspec/specs/` 的 `account-login`、`login-session`、`auth-guard`、`csrf-protection`、`password-reset`（01-03）、`login-lockout`、`account-retention`、承接 01-02 與 01-04 的 capability；使用者管理與 Seeder 指令是 `user-management` |
 | [dashboard](#dashboard) | `app/modules/dashboard/` | `getDashboardEntryAccess`（`GET /api/v1/dashboard-entry-access`） | `openspec/specs/dashboard/` |
+| [task](#task) | `app/modules/task/` | 沒有端點；提供任務成員身分給授權依賴 | 成員身分怎麼用見 `permission-authorization`；三張表的遷移見 `database-migration` |
 | [admin](#admin) | `app/modules/admin/` | 角色設定的 `getRoleMatrix`、`updateRoleMatrix`、`listRoleMatrixChanges`（路徑以 `backend/openapi.json` 為準）；另提供權限矩陣給授權依賴 | `openspec/specs/` 的 `role-permission-matrix` 與承接 06-02 的 capability；授權怎麼用矩陣見 `permission-authorization` |
 
 還沒有程式的模組與每張資料表歸哪個模組，見 [§預定模組與資料表歸屬](#預定模組與資料表歸屬)。
 
 ## 預定模組與資料表歸屬
 
-**本節是規劃，不是現況**：除了 `health` 與已有程式的 `account`、`admin`，下列模組都還沒有程式；開新模組或替模組加表時照本節放，實作後該模組照 [§誰改、什麼時候改](#誰改什麼時候改) 另寫一節。為什麼這樣切見 [ADR-003 的 D14](../../development/adr/003-backend-architecture.mdx#d14-後端業務模組的切分)。
+**本節是規劃，不是現況**：各模組有沒有程式、有多少，寫在下表的「現況」欄；開新模組或替模組加表時照本節放，實作後該模組照 [§誰改、什麼時候改](#誰改什麼時候改) 另寫一節。為什麼這樣切見 [ADR-003 的 D14](../../development/adr/003-backend-architecture.mdx#d14-後端業務模組的切分)。
 
 | 模組 | 負責的規格頁 | 表 | 現況 |
 | :--- | :--- | ---: | :--- |
 | `account` | [01-01](../../specs/01-account/01-login.mdx)～[01-05](../../specs/01-account/05-login-state.mdx)、[06-01 使用者管理](../../specs/06-admin/01-user-management.mdx) | 10 | 已有程式，見 [§account](#account)：model 有 `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`user_deletion_request` 10 張 |
 | `dashboard` | [02-01 儀表板](../../specs/02-dashboard/01-dashboard.mdx) | 0 | 部分有程式，見 [§dashboard](#dashboard)：只有讀取「建立新任務」「檢視任務列表」兩格的一個端點；任務角色摘要與任務列未實作 |
-| `task` | [03-01](../../specs/03-task-management/01-task-list.mdx)～[03-03](../../specs/03-task-management/03-task-detail.mdx)、[04-01](../../specs/04-annotation/01-annotation-list.mdx)、[04-02](../../specs/04-annotation/02-annotation-workspace.mdx) | 25 | 未實作 |
+| `task` | [03-01](../../specs/03-task-management/01-task-list.mdx)～[03-03](../../specs/03-task-management/03-task-detail.mdx)、[04-01](../../specs/04-annotation/01-annotation-list.mdx)、[04-02](../../specs/04-annotation/02-annotation-workspace.mdx) | 25 | 部分有程式，見 [§task](#task)：`task`（分批落地，第一批九欄）、`task_config_version`、`task_membership` 三張表與授權用的任務成員身分讀取；沒有端點，其餘 22 張表與 03、04 的功能未實作 |
 | `dataset` | [05-01](../../specs/05-dataset/01-analysis-list.mdx)～[05-03](../../specs/05-dataset/03-ingestion-lineage.mdx) | 5 | 未實作 |
 | `admin` | [06-02 角色設定](../../specs/06-admin/02-role-settings.mdx) | 4 | 部分有程式，見 [§admin](#admin)：`admin_role_permission`、`admin_role_permission_version` 兩張表、初始矩陣、授權用的讀矩陣，以及 06-02 的讀整份矩陣、帶版本儲存與操作紀錄；`ai_runs`、`ai_run_events` 未實作 |
 | `app/core/`（不是業務模組） | — | 1 | `audit_events`，[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)；model 與寫入見 [§稽核紀錄](#稽核紀錄) |
@@ -1750,8 +1751,8 @@ sequenceDiagram
   opt 版本列不在，或固定格的值不是登錄的固定值
     P->>P: log WARNING roleMatrix=version_missing／fixed_cell_invalid
   end
-  P-->>Z: MatrixLookup（版本列不在時 version 為 None；缺列的角色不在 cells 裡）
-  Z->>Z: version 為 None、任一生效角色缺列或全部為關 → 403 PERMISSION_DENIED
+  P-->>Z: MatrixLookup（版本列不在時 version 為 None；缺列的角色不在 cells 裡；值是矩陣存的值）
+  Z->>Z: 每一格與 PermissionSpec.ceiling（PRD 上限）取交集；version 為 None、任一生效角色缺列，或取交集後全部為關 → 403 PERMISSION_DENIED
 ```
 
 `Authorizer` 只看這次要用的格：認不得的鍵的列被忽略，壞掉的某一列只影響用到它的操作。所以 `admin.role_settings.*` 的系統管理員格被改壞、或版本列不在時，角色設定三個端點在這裡就回 `403`，看不到下兩張圖的「已儲存的矩陣不可信」；這是已知限制，只留上面的 WARNING，修復走資料庫維運。整份矩陣是否可信由角色設定的讀取與儲存判斷，見下兩張圖。
@@ -1945,6 +1946,130 @@ sequenceDiagram
   end
 ```
 
+## task
+
+任務管理的後端。目前只有任務組的三張表與授權用的任務成員身分：`task`（分批落地，第一批九欄）、`task_config_version`、`task_membership`，以及讀生效中任務角色的 `TaskRoleReader`；03、04 的端點與其餘 22 張表未實作。`app.main` 組裝時把 `TaskRoleReader` 放進 `app.state.task_membership_reader`，授權第 2 步經 `app/core/authz.py` 的 `TaskMembershipReader`（Protocol）讀任務角色，`core` 因此不必 import 本模組（契約 `Core does not depend on modules`；做法同 [§admin](#admin) 的 `AdminPermissionMatrixProvider`）。本模組沒有端點：`router.py` 與 `schemas.py` 只有模組說明，保留它們是為了分層契約，router 不掛進 `/api/v1`，`OPENAPI_TAGS` 也沒有 `task`。本模組不 import 其他業務模組，沒有 `ignore_imports`；`users` 只以資料庫層的 FK 參照。
+
+「生效中」只認 `membership_status = 'active'`，而且任務沒有封存：邀請中、已停用、已移除（`removed`）與不是成員的人，以及已封存任務的每一位成員，都讀不到任何角色；系統角色也不隱含任務角色。已封存的任務因此在每個任務範圍的操作與回報裡都與不存在相同，之後的復原封存要走平台層的授權，不能用任務範圍的授權。單一任務與一批任務走同一個查詢，有效成員的條件 `active_membership` 只寫在 repository 一處，本模組其他要篩「自己參與的任務」的查詢也用它，所以授權第 2 步與之後的列表對「有效成員」只有一種認定。每次都從資料庫讀，不快取、只讀、不 commit。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router.py` | 只有模組說明，沒有端點 |
+| Service | `service/`（套件） | `memberships.py` 的 `TaskRoleReader`：`active_roles(db, task_id, user_id)` 實作 `core.authz.TaskMembershipReader`，回這個人在這個任務的生效角色（沒有時是空集合）；`active_roles_by_task(db, task_ids, user_id)` 一次讀一批任務，至多 `MAX_TASK_IDS`（100）個（重複的任務只算一次）、超過丟 `ValueError` 而且不查詢，空集合不查詢，每個要求的任務都在結果裡、沒有生效角色時是空集合。兩個方法都只呼叫 repository 的同一個查詢。呼叫端只從 `service/__init__.py` import；其他模組要讀成員身分時經這裡的公開函式（[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)） |
+| Repository | `repository.py` | `TaskMembershipRepository`：`active_role_rows(task_ids, user_id)` 以一個 `SELECT` 讀 `(task_id, task_role)`，資料庫裡不是三種任務角色之一的值不回；模組層函式 `active_membership(user_id)` 回有效成員的 SQL 條件：這個人的 `membership_status = 'active'`，加上以 `EXISTS` 子查詢確認任務的 `archived_at` 為空。不 commit |
+| Models | `models/`（套件） | `tasks.py` 的 `Task`（第一批九欄）、`config_versions.py` 的 `TaskConfigVersion`、`memberships.py` 的 `TaskMembership`；欄位見[候選資料表字典](./data-table-dictionary.mdx)的 `task` 組。`task_role` 的 CHECK 由 `core.permissions.TASK_ROLES` 推出，`status` 的 CHECK 由 `statuses.py` 推出，`membership_status` 的 CHECK 由 `MEMBERSHIP_STATUSES`（`invited`、`active`、`disabled`、`removed`）推出；`TaskMembership` 的唯一限制是只算未移除列的部分唯一索引 `ix_task_membership_task_user_role_not_removed`，`postgresql_where` 與 `sqlite_where` 寫同一個條件；`Task` 指向當前設定版本的延後複合 FK 設 `use_alter=True`，見 [§資料庫雙層](#資料庫雙層) |
+| Schemas | `schemas.py` | 只有模組說明 |
+| 常數 | `statuses.py` | 五個任務狀態的 key：`TaskStatus`（`Literal`）與 `TASK_STATUSES` |
+
+### 分層與類別
+
+```mermaid
+classDiagram
+  direction LR
+  class TaskRoleReader {
+    <<service memberships.py>>
+    +active_roles(db AsyncSession, task_id UUID, user_id UUID) frozenset~TaskRole~
+    +active_roles_by_task(db AsyncSession, task_ids Collection~UUID~, user_id UUID) Mapping~UUID, frozenset~
+  }
+  class TaskMembershipRepository {
+    <<repository>>
+    +active_role_rows(task_ids Collection~UUID~, user_id UUID) list~tuple~
+  }
+  class active_membership {
+    <<repository 模組層函式>>
+    +active_membership(user_id UUID) ColumnElement~bool~
+  }
+  class Task {
+    <<model>>
+    +id UUID
+    +created_by_user_id UUID
+    +current_config_version_id UUID
+    +name str
+    +status str
+    +archived_at datetime | None
+    +archived_by_user_id UUID | None
+    +created_at datetime
+    +updated_at datetime
+  }
+  class TaskConfigVersion {
+    <<model>>
+    +id UUID
+    +task_id UUID
+    +version_no int
+    +config_payload dict
+    +content_digest str
+    +created_at datetime
+  }
+  class TaskMembership {
+    <<model>>
+    +id UUID
+    +task_id UUID
+    +user_id UUID
+    +task_role str
+    +membership_status str
+    +last_activity_at datetime | None
+    +created_at datetime
+    +updated_at datetime
+  }
+  class TaskMembershipReader {
+    <<Protocol: core.authz>>
+  }
+  TaskRoleReader ..|> TaskMembershipReader
+  TaskRoleReader --> TaskMembershipRepository
+  TaskMembershipRepository ..> active_membership
+  TaskMembershipRepository ..> TaskMembership
+```
+
+三張表之間的 FK 與多重性見[候選資料表 ER 圖](/view/diagrams/architecture/database-schema.er)；`Task` 與 `TaskConfigVersion` 互相參照，所以寫入第一份設定時兩邊要在同一個交易裡寫完。
+
+### 主要情境
+
+#### 授權第 2 步讀生效中的任務角色
+
+```mermaid
+sequenceDiagram
+  participant Z as Authorizer（core）
+  participant S as TaskRoleReader
+  participant R as TaskMembershipRepository
+  participant DB as 資料庫
+  Z->>S: active_roles(db, task_id, user_id)
+  S->>R: active_role_rows({task_id}, user_id)
+  R->>DB: SELECT task_id, task_role FROM task_membership WHERE user_id = :user AND task_id IN (:tasks) AND membership_status = 'active' AND EXISTS (SELECT 1 FROM task WHERE task.id = task_membership.task_id AND task.archived_at IS NULL)
+  DB-->>R: 零到三列（邀請中、已停用、已移除，或任務已封存時都是零列）
+  R-->>S: (task_id, task_role) 列
+  S-->>Z: frozenset（沒有列時為空）
+  Z->>Z: 空集合 → 404 NOT_FOUND；指定的作用角色不在其中 → 404 NOT_FOUND；否則往第 3 步
+```
+
+#### 一次判一頁任務的任務層格
+
+列表這類一頁有多個任務、每一列都要一個布林的地方，先一次讀這一頁的生效角色，再讀一次那個鍵的格，逐列在記憶體裡判斷；不逐列呼叫 `authorize`。
+
+```mermaid
+sequenceDiagram
+  participant C as 呼叫端的 service
+  participant S as TaskRoleReader
+  participant Z as Authorizer（core）
+  participant P as AdminPermissionMatrixProvider
+  participant DB as 資料庫
+  C->>S: active_roles_by_task(db, 這一頁的任務, principal.user_id)
+  S->>DB: 一個 SELECT（同上一張圖）
+  S-->>C: 每個任務 → 生效角色（可能是空集合）
+  C->>Z: task_cells(key, db)
+  alt 鍵不在白名單、待啟用或不是任務層
+    Z-->>C: 一律為否的 TaskCells（不讀矩陣）
+  else 任務層的已啟用鍵
+    Z->>P: lookup(db, task, key, 三個任務角色)
+    P->>DB: 讀版本列與這個鍵的三格
+    Z-->>C: TaskCells（版本、存在的格與這個鍵的 PRD 上限）
+  end
+  loop 這一頁的每個任務
+    C->>C: TaskCells.allows(生效角色) → 布林
+  end
+```
+
+`TaskCells.allows` 與授權第 3 步呼叫同一個判格函式：沒有生效角色、版本列不在、任一生效角色的格缺列，或沒有任何一格「存的值為開而且在 PRD 上限內」，都是否；讀成員身分或矩陣失敗不回報為否，原樣往上傳。
+
 ## 後端基礎建設
 
 `app/core/` 放換一個業務也照樣需要的東西，業務邏輯一律在 `app/modules/<module>/`；理由見 [ADR-003 的 D3](../../development/adr/003-backend-architecture.mdx#d3-後端採模組內分層)。
@@ -1957,7 +2082,7 @@ backend/
 ├─ alembic.ini
 ├─ alembic/
 │  ├─ env.py                 只讀 DatabaseSettings；自動載入各模組的 models，另外明確載入 app.core.audit
-│  └─ versions/              基準 revision、account 與 admin 各表、admin 的初始矩陣、audit_events 與它的只新增觸發器、audit_events 的個資欄與只放行清除個資的更新觸發器
+│  └─ versions/              基準 revision、account 與 admin 各表、admin 的初始矩陣、audit_events 與它的只新增觸發器、audit_events 的個資欄與只放行清除個資的更新觸發器、task 組的三張表
 ├─ openapi.json              匯出的 API 文件，提交進 repo
 ├─ app/
 │  ├─ main.py                create_app()：API 的組裝入口
@@ -1974,8 +2099,8 @@ backend/
 └─ tests/
    ├─ unit/
    ├─ integration/
-   ├─ factories/             建立測試資料的 helper（目前是 accounts.py）
-   ├─ support/               測試用的替身與客戶端（browser.py、google_oidc.py、authz.py、resend.py、mail.py、clock.py、daily_jobs.py、worker_db.py、lockout.py、retention.py）
+   ├─ factories/             建立測試資料的 helper（accounts.py、tasks.py）
+   ├─ support/               測試用的替身與客戶端（browser.py、google_oidc.py、authz.py、task_authz.py、resend.py、mail.py、clock.py、daily_jobs.py、worker_db.py、lockout.py、retention.py）
    ├─ probe.py               只在測試掛載的探測路由
    └─ authz_probe.py         只在測試掛載的授權探測路由，加進 probe.py 的 probe_router
 ```
@@ -2016,13 +2141,14 @@ backend/
 | `upload_paths.py` | 私有上傳儲存共用的安全路徑操作與正規名稱規則：逐層確認目錄、拒絕符號連結與非私有權限、核對一般檔案身分，並以不跟隨連結的 descriptor 開檔；`upload_storage.py` 與 `upload_listing.py` 共用的 segment、裝置名稱、物件鍵、`.staged` 與 `objects` 常數 | `UnsafeUploadPath`、`check_upload_directories`、`upload_file_identity`、`open_upload_file`、`SEGMENT`、`DEVICE_NAME`、`OBJECT_KEY`、`STAGED_DIRECTORY`、`PUBLISHED_DIRECTORY` |
 | `clock.py` | 唯一的「現在的 UTC 時間」入口，純 Python、只用標準庫；回傳帶時區的 UTC `datetime`。後端程式取得現在時間一律經這裡，不直接呼叫 `datetime.now` 或 `time.time`（量經過時間的 `time.perf_counter` 不算）；model 的 `default=`、`onupdate=` 直接指向 `utc_now`（零參數的可呼叫物件）。需要在測試控制時間的類別以建構子參數接 `Clock`，預設 `utc_now`，不替換全域；以經過時間算預算的類別另接 `MonotonicClock`，預設 `time.monotonic`。日曆月的回推也放這裡，帳號紀錄與稽核個資兩套 13 個月共用同一個算法 | `utc_now`、`Clock`（`Callable[[], datetime]` 的別名）、`MonotonicClock`（`Callable[[], float]` 的別名，只用兩次讀數的差）、`months_before(moment, months)`（往回推日曆月、保留時刻；目標月沒有那一天時取該月最後一天） |
 | `auth.py` | 取得目前使用者（B12 入口 4）；授權四步的第 1、2 步 | `Principal`、`SystemRole`、`PrincipalLoader`（Protocol）、`get_current_principal`、`AuthenticationRequiredError` |
-| `permissions.py` | 權限鍵白名單：24 個鍵各自的層級（`system`／`task`）、06-02 的所屬段落、是否啟用、固定格與初始值，登錄表唯讀；矩陣的 62 個適用格與初始值只由這裡推出 | `PermissionKey`（`StrEnum`）、`PermissionLayer`、`PermissionSection`、`TaskRole`、`SYSTEM_ROLES`、`TASK_ROLES`、`PermissionSpec`、`PERMISSION_REGISTRY`、`MatrixCell`、`applicable_cells` |
+| `permissions.py` | 權限鍵白名單：24 個鍵各自的層級（`system`／`task`）、06-02 的所屬段落、是否啟用、固定格、初始值，以及 PRD 權限矩陣的上限（`ceiling`：每個適用格在不在上限內），登錄表唯讀；矩陣的 62 個適用格與初始值只由這裡推出，上限只寫在這裡。上限逐鍵明寫，不由初始值或固定格推出：初始值可以比上限窄（專案負責人的「以審核員身分審核」在上限內、初始為關）。平台層在上限外的格都是固定關的格 | `PermissionKey`（`StrEnum`）、`PermissionLayer`、`PermissionSection`、`TaskRole`、`SYSTEM_ROLES`、`TASK_ROLES`、`PermissionSpec`（含 `initial`、`fixed`、`ceiling`）、`PERMISSION_REGISTRY`、`MatrixCell`、`applicable_cells` |
 | `notification_events.py` | 通知事件的設定登錄：每個事件的鍵、畫面上的順序，以及使用者能不能在個人設定開關它；登錄表唯讀。個人設定的通知偏好只認這裡列為可設定的事件，之後送達通知的一方也從這裡讀 | `NotificationEventKey`（`StrEnum`）、`NotificationEventSpec`、`NOTIFICATION_EVENTS`、`configurable_events` |
 | `audit.py` | 共用稽核紀錄：`audit_events` 的 model、寫入，以及摘要的讀法（把另存的個資值合回來、標出已清除的值）；只新增，唯一放行的更新是清除個資，見 [§稽核紀錄](#稽核紀錄)。讀法的型別與實作在 `audit_summary.py`，由本檔重新匯出，呼叫端一律從 `app.core.audit` import。只 import `core` 的 `db`、`clock`、`envelope`、`permissions`、`audit_registry` 與 `audit_summary` | `AuditEvent`（model）、`AuditRecorder`（`record`；建構子只收 keyword 的 `registry`、`clock`）、`AuditEntry`、`AuditActor`（`user`、`system`）、`AuditValue`、`AuditEntryError`（`reason`、`action`、`field`）、`AuditEntryReason`（八個固定代碼）、`summary_view`（`AuditEvent` → `AuditSummaryView`，純函式）、`AuditSummaryView`、`AuditChangeView`、`AuditSlot`（`value`、`removed`）、`AuditSummaryError`（`reason`；`pii` 標記與 `pii_values` 對不起來，資料損毀，伺服器故障）、`AuditSummaryReason`（四個固定代碼）、`SYSTEM_ACTOR_ROLE`（`system`）、`MAX_PAYLOAD_BYTES`（16384）、`MAX_TARGET_ID_LENGTH`（64） |
 | `audit_summary.py` | 稽核摘要裡個資的儲存形狀與它唯一的讀法：寫入時把標 `pii` 的非空值搬出 `payload_summary`、原位留 `null` 並加 `pii` 標記；讀取時依標記把 `pii_values` 合回來，已清除的格回「已清除」。純 Python、只用標準庫，不碰 session；公開名稱由 `audit.py` 重新匯出，其他檔案不直接 import 本檔 | `split_personal_data(summary, pii_fields)`（回 `(summary, pii_values)`，沒有個資值時 `pii_values` 為 `None`）、`read_summary(summary, pii_values)`（回 `AuditSummaryView`）、`AuditSummaryView`、`AuditChangeView`、`AuditSlot`、`AuditSummaryError`、`AuditSummaryReason` |
 | `audit_registry.py` | 稽核動作的設定登錄：每個動作的對象種類、是「變更」還是「事件」、任務範圍要不要帶、允許寫進摘要的欄位與每欄是否算個資；登錄表唯讀。新增一種動作只加一筆登錄，不改 `audit.py` | `AuditActionSpec`、`AuditFieldSpec`、`AuditKind`（`change`／`event`）、`TaskScope`（`required`／`forbidden`／`optional`）、`AuditRegistry`（`get` 未登錄時回 `None`；`pii_fields` 依登錄順序列出標為個資的欄位名）、`AUDIT_ACTIONS`（使用者管理的七個 `user.*` 動作，以及第一次連結與更換 Google 帳號的 `user.google_linked`、`user.google_changed`）、`AUDIT_REGISTRY`、`FORBIDDEN_FIELD_FRAGMENTS`、`is_forbidden_field_name`（登錄與寫入共用的欄位名規則）、`MAX_NAME_LENGTH`（64）、`DEFAULT_FIELD_MAX_LENGTH`（256）、`MAX_FIELD_MAX_LENGTH`（1024） |
 | `audit_retention.py` | 稽核個資的保留期清除：每天把寫下已滿 13 個月、還留著個資的紀錄清掉個資，一批一筆交易、時間預算用完就停、隔天接著做；「清除一組紀錄的個資」與「找出某個對象還留著個資的紀錄」都是只產生 SQL 敘述、不做 I/O 的函式，帳號刪除以它們當下清掉這個帳號的個資。只 import `core` 的 `audit` 與 `clock`，見 [§稽核紀錄](#稽核紀錄) | `AuditRetentionPolicy`（`retention_months` 13、`batch_size` 500、`time_budget` 240 秒；`cutoff(now)`；建構時 `retention_months` 小於 1、`batch_size` 不在 1～1000、`time_budget` 不為正就丟 `ValueError`）、`AuditPersonalDataPurge`（`run`，同步 `Session`；13 個月的界線取注入的 `clock`（預設 `utc_now`），時間預算以注入的 `timer`（`MonotonicClock`，預設 `time.monotonic`）量，牆上時間跳動不會提早結束或拖長一次執行；每批 commit 後才檢查預算，例外不接住）、`AuditRetentionOutcome`（`cleared`、`batches`、`complete`）、`due_personal_data(cutoff, limit)`（`Select`；`cutoff` 不帶時區或 `limit` 不在 1～1000 丟 `ValueError`）、`personal_data_of_target(target_type, target_id, limit)`（`Select`；某個對象還留著個資的紀錄 ID，依 `occurred_at`、`id` 由舊到新；`target_type` 或 `target_id` 不是 1～64 字元、`limit` 不在 1～1000 丟 `ValueError`）、`clear_personal_data(event_ids)`（`Update`；空集合、超過 1000 個或含非正整數丟 `ValueError`）、`MAX_BATCH_SIZE`（1000） |
-| `authz.py` | `Authorizer.allows_system_role(key, role, db)` 以第 3 步同一套規則回布林，不丟 `PermissionDeniedError`，資料庫故障原樣往上傳；`get_authorizer` 從 `app.state` 組出 `Authorizer`，`require_permission` 也用它。授權四步裡接在 `get_current_principal` 之後的部分，依序判斷、任一步不通過就停：任務範圍的操作先讀生效中的任務角色（沒有、或作用角色不是他的 → `404`），再判斷鍵在白名單且已啟用、層級相符、矩陣版本列在、每個生效角色的格都在且至少一個為開（否則 `403`），最後依序跑附加條件。生效角色是系統角色、任務角色的聯集，或指定作用角色時只有它。任務識別碼與作用角色只從端點宣告的路徑參數取，無法轉換時回 `404`；`app.state` 缺矩陣提供者、任務範圍的操作缺成員身分讀取者，或宣告的路徑參數不存在，都丟 `RuntimeError`。矩陣與任務成員身分經 Protocol 取得，由持有資料的模組實作、`app.main` 組裝，`core` 不 import 模組；不快取，每次都重讀 | `require_permission`（依賴工廠，參數 `task_id_param`、`acting_role_param`、`conditions`）、`Authorizer`（`authorize`、`check_conditions`）、`PermissionMatrixProvider`、`TaskMembershipReader`、`AccessCondition`（三者為 Protocol）、`ConditionKind`（七種，含預留的 `acting_role`）、`GroundTruthBarrier`、`AccessContext`、`AccessGrant`（含 `acting_role` 與 `matrix_version`）、`MatrixLookup`、`PermissionDeniedError` |
+| `authz.py` | 第 3 步、`allows_system_role` 與 `TaskCells.allows` 呼叫同一個判格函式：版本列在、每個生效角色的格都在，而且至少一格「矩陣存的值為開，同時在 `PermissionSpec.ceiling`（PRD 上限）內」才算通過；上限外的格不論存的值都當關，所以角色設定把它打開也不生效。`Authorizer.allows_system_role(key, role, db)` 以第 3 步同一套規則回布林，不丟 `PermissionDeniedError`，資料庫故障原樣往上傳。`Authorizer.task_cells(key, db)` 讀一個任務層鍵在三個任務角色的格，回唯讀的 `TaskCells`（存的格與這個鍵的上限）；呼叫端再以這個請求已讀到的生效任務角色呼叫 `TaskCells.allows(roles, acting_role=None)` 得到布林，規則與第 3 步相同（沒有生效角色、作用角色不在其中、版本列不在、任一生效角色缺列，或取交集後全部為關都是否），一頁多個任務只讀一次矩陣；鍵不在白名單、待啟用或不是任務層時不讀矩陣、一律為否，讀矩陣失敗原樣往上傳。`TaskCells` 只在讀它的那個請求裡用，不跨請求保存、不放進回應。`get_authorizer` 從 `app.state` 組出 `Authorizer`，`require_permission` 也用它。授權四步裡接在 `get_current_principal` 之後的部分，依序判斷、任一步不通過就停：任務範圍的操作先讀生效中的任務角色（沒有、或作用角色不是他的 → `404`），再判斷鍵在白名單且已啟用、層級相符、矩陣版本列在、每個生效角色的格都在，而且至少一格在上限內為開（否則 `403`），最後依序跑附加條件。生效角色是系統角色、任務角色的聯集，或指定作用角色時只有它。任務識別碼與作用角色只從端點宣告的路徑參數取，無法轉換時回 `404`；`app.state` 缺矩陣提供者、任務範圍的操作缺成員身分讀取者，或宣告的路徑參數不存在，都丟 `RuntimeError`。矩陣與任務成員身分經 Protocol 取得，由持有資料的模組實作、`app.main` 組裝（矩陣是 `admin` 的 `AdminPermissionMatrixProvider`，任務成員身分是 `task` 的 `TaskRoleReader`），`core` 不 import 模組；不快取，每次都重讀 | `require_permission`（依賴工廠，參數 `task_id_param`、`acting_role_param`、`conditions`）、`Authorizer`（`authorize`、`check_conditions`、`allows_system_role`、`task_cells`）、`TaskCells`（`allows`）、`GroundTruthBarrier`、`PermissionDeniedError`、`get_authorizer`；另 re-export `authz_types.py` 的七個名稱，呼叫端一律從這裡 import |
+| `authz_types.py` | 授權跨 Protocol 共用的型別：持有資料的模組要實作的三個 Protocol，以及在 Protocol 與 `Authorizer` 之間傳遞的值。獨立成檔只為讓 `authz.py` 守 400 行（B11）；呼叫端不直接 import 它 | `PermissionMatrixProvider`、`TaskMembershipReader`、`AccessCondition`（三者為 Protocol）、`ConditionKind`（七種，含預留的 `acting_role`）、`AccessContext`、`AccessGrant`（含 `acting_role` 與 `matrix_version`）、`MatrixLookup` |
 | `tokens.py` | 從 `AUTH_SECRET` 以用途標籤衍生六把金鑰（access JWT、CSRF、Google 流程 cookie、登入失敗計數鍵的 HMAC 金鑰 `lockout`、現有密碼嘗試次數計數鍵的 HMAC 金鑰 `reauth_limit`、換 Email 次數計數鍵的 HMAC 金鑰 `email_change_limit`，`repr` 都不顯示）；access JWT 的簽發與驗證；不透明 token 與它的雜湊；綁定登入狀態的 CSRF 值；短期簽章 payload | `TokenKeys`（`derive`）、`AccessClaims`、`AccessTokenCodec`（`issue`、`decode`、給 CSRF 用的 `decode_ignoring_expiry`）、`InvalidAccessTokenError`、`new_opaque_token`、`hash_token`、`csrf_value_for`、`sign_payload`、`verify_payload` |
 | `cookies.py` | 發、清與讀登入 cookie 的唯一 helper（B12 入口 5）；四個 cookie 都是 `__Host-`、`Secure`、`Path=/`、`SameSite=Lax`，只有 CSRF cookie 不是 `HttpOnly` | `SessionCookies`：`set_session`（收 access、refresh、CSRF 三個純值與 `expires_at`、`now`）、`set_oidc_flow`、`clear`、`clear_oidc_flow`、`read_access`、`read_refresh`、`read_csrf`、`read_oidc_flow`；cookie 名稱常數與 `OIDC_FLOW_MAX_AGE`（600 秒） |
 | `csrf.py` | CSRF 驗證 middleware（B12 入口 6）；放行清單只寫在這裡，共八條：密碼登入、Google 登入完成、延續、登出、點註冊驗證連結、檢查設定密碼連結、用連結設定密碼、點換 Email 驗證連結 | `CsrfMiddleware`、`CsrfFailedError`、`CSRF_EXEMPT_OPERATIONS`、`CSRF_HEADER`（`X-CSRF-Token`） |
@@ -2277,7 +2403,7 @@ cd backend && uv run uvicorn app.main:create_app --factory
 | :--- | :--- | :--- |
 | 1 | `settings` 是 `None` 時用 `load_settings(Settings)` 從環境變數讀 | `ConfigError`，只寫變數名與原因 |
 | 1a | `configure_logging(settings)`：安裝帶 `trace_id` 的 record factory；root 掛一個 `KeyValueFormatter` 的 handler（預設寫 stderr，測試可用可選的 `stream` 參數擷取輸出），root 與 handler 的等級都是 `LOG_LEVEL`；`sqlalchemy`（含 `engine`、`pool`）、`aiosqlite`、`asyncpg`、`httpx`、`httpcore` 固定 `WARNING`；`uvicorn` 改走 root handler，`uvicorn.access` 清空 handler 並 `propagate=False`（關掉 uvicorn 內建 access log）。重複呼叫不會疊加 handler。`CELERY_TASK_ALWAYS_EAGER` 為 `true` 時接著寫一行 `WARNING` `scheduler=disabled reason=in_process_tasks hint=run_daily_jobs`（見 [§每日排程](#每日排程)），服務照常啟動 | — |
-| 1b | `resolve_auth_secret` 決定 `AUTH_SECRET`，寫回 `settings`；`TokenKeys.derive` 衍生六把金鑰，建 `AccessTokenCodec`。組好 app 後，金鑰、codec、`AccountPrincipalLoader` 與 `AdminPermissionMatrixProvider` 分別放進 `app.state.token_keys`、`access_codec`、`principal_loader`、`permission_matrix_provider`。`app.state.task_membership_reader` 還沒有實作者，不放；任務範圍的授權判斷遇到它不在時丟 `RuntimeError`（接線錯誤） | `ConfigError`（正式層沒設，或 Lite 層存的祕密檔不合格），只寫變數名 |
+| 1b | `resolve_auth_secret` 決定 `AUTH_SECRET`，寫回 `settings`；`TokenKeys.derive` 衍生六把金鑰，建 `AccessTokenCodec`。組好 app 後，金鑰、codec、`AccountPrincipalLoader`、`AdminPermissionMatrixProvider` 與 `TaskRoleReader` 分別放進 `app.state.token_keys`、`access_codec`、`principal_loader`、`permission_matrix_provider`、`task_membership_reader`。測試自建的 app 沒放 `task_membership_reader` 時，任務範圍的授權判斷丟 `RuntimeError`（接線錯誤），不會退回成 `404` | `ConfigError`（正式層沒設，或 Lite 層存的祕密檔不合格），只寫變數名 |
 | 1c | `create_celery_app(settings)` 建 Celery app，`set_default()` 設成 Celery 的預設 app，放進 `app.state.celery_app`；`MailService(settings, celery_app)` 放進 `app.state.mail_service`。兩者都不開連線 | — |
 | 2 | 建 `FastAPI`：版號讀 `pyproject.toml`、`generate_unique_id_function` 設成 `generate_operation_id`、`openapi_tags` 傳 `OPENAPI_TAGS`（宣告順序即 API 文件的分組顯示順序：照規格章節，目前是 `account`、`admin`、`health`，`health` 最後）；`API_DOCS_ENABLED` 為 `false` 時 `docs_url`、`redoc_url`、`openapi_url` 傳 `None`（四條內建路由都不註冊，請求落入既有 404 envelope） | 讀不到版號就失敗，沒有預設值 |
 | 3 | 載入訊息目錄，放進 `app.state.message_catalog` | `MessageCatalogError` |
@@ -2465,6 +2591,7 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 | session | `get_db` 一個請求開一個 `AsyncSession`；發生例外時 rollback 再往外拋，**從不 commit**，交易由 service 負責。worker：一個 task 一個同步 `Session`，經 `worker_session(self.app)` 取得；入口同樣不 commit，`Exception` 時 rollback 後原樣往上丟，結束時 close、連線回到 pool，task 自己在需要的地方 commit（一個 task 可 commit 多次）。API 的 `AsyncSession` 與 worker 的 `Session` 各有自己的 engine，不共用 |
 | model | 繼承 `core.db.Base`，放在 `app/modules/<module>/models.py`；超過 B11 上限時可改為同名 `models/` 套件並從 `__init__.py` re-export；Alembic 自動載入，不必改 `env.py` |
 | 約束命名 | `Base.metadata` 帶固定的命名慣例，SQLite 重建表時 batch migration 才找得到約束 |
+| 延後的 FK | 兩張表互相參照時（例如 `task` 與 `task_config_version`），其中一個方向是 `DEFERRABLE INITIALLY DEFERRED` 的 FK，刪除行為只能是 NO ACTION（PostgreSQL 的 RESTRICT 不能延後）。migration 依資料庫分兩條路、都不重建表：PostgreSQL 先建兩張表，再 `ALTER TABLE … ADD CONSTRAINT`，`downgrade` 先拿掉這個 FK 再刪表；SQLite 建表時就把 FK 寫進去（SQLite 允許指向還沒建立的表），`downgrade` 依序刪表，延後的 FK 在提交時才檢查。不用 batch 重建，因為 SQLite 重建一張已被別的表以 RESTRICT 指向、又有列的表時，刪掉舊表那一步會失敗。model 端同一個 FK 設 `use_alter=True`，`Base.metadata` 的排序與 ORM 寫入順序才不會因循環而報錯；寫入時兩邊在同一個交易裡寫完，提交時才檢查 |
 | migration | `render_as_batch` 一律開啟，一份 migration 兩種資料庫都能跑；目前有空的基準 revision `0dfb129ee036` 與建立 `account` 三張表的 `7bf0f909ce8f` |
 
 :::note{title="兩層 engine 的差異" collapsible}
@@ -2907,8 +3034,8 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 - [ ] 業務錯誤繼承 `AppError`，設定 `status_code`、`code`、`message_key`；新的訊息鍵同時加進 `zh-TW` 與 `en` 的 `messages.json`
 - [ ] 在 `create_app` 把模組的 router 掛進 `/api/v1` 父 router：掛載時用 `include_router(tags=["<module>"])` 指定模組 tag、模組的 `APIRouter()` 不寫 tags，在 `OPENAPI_TAGS`（傳給 `openapi_tags`）依規格章節的位置加一筆英文說明，同時更新 `tests/unit/test_openapi_tags.py` 契約測試的順序與值（[api-agent-rules A1](../../development/rules/api-agent-rules.mdx#a1-路由http-statusoperationid-與回應外層)）
 - [ ] 需要登入的端點掛 `Depends(get_current_principal)`（`app.core.auth`），不自己讀 cookie；角色一律取 `Principal.role`，不讀 JWT 的 `role`
-- [ ] 需要權限的端點掛 `Depends(require_permission(<PermissionKey>, ...))`（`app.core.authz`），不自己讀矩陣、不自己比對角色；任務範圍的端點宣告 `task_id_param`（工作區另宣告 `acting_role_param`），需要讀那一筆才能判斷的條件由 service 呼叫 `Authorizer.check_conditions`；router 另宣告 `403` 與 `404` 回應。新的權限鍵只加在 `app/core/permissions.py`，預設 `enabled=False`
-- [ ] 第一個掛任務層鍵的模組在 `create_app` 放進 `app.state.task_membership_reader`（實作 `core.authz.TaskMembershipReader`）；沒放時任務範圍的端點一律回 `500 INTERNAL_ERROR`，不會退回成 `404`
+- [ ] 需要權限的端點掛 `Depends(require_permission(<PermissionKey>, ...))`（`app.core.authz`），不自己讀矩陣、不自己比對角色；任務範圍的端點宣告 `task_id_param`（工作區另宣告 `acting_role_param`），需要讀那一筆才能判斷的條件由 service 呼叫 `Authorizer.check_conditions`；router 另宣告 `403` 與 `404` 回應。新的權限鍵只加在 `app/core/permissions.py`，預設 `enabled=False`，並逐格寫明它在 PRD 權限矩陣的上限（`ceiling`）
+- [ ] 任務範圍的端點只宣告 `task_id_param`，任務成員身分由 `task` 模組的 `TaskRoleReader` 提供，`create_app` 已放進 `app.state.task_membership_reader`，不另寫成員查詢；已封存的任務在第 2 步就與不存在相同，不必再宣告封存的條件。一次要回報多個任務的任務層格（例如列表每一列一個布林）時，先以 `task` service 的 `active_roles_by_task` 一次讀這一批任務的生效角色（`task` 以外的模組經跨模組呼叫，加一條 `ignore_imports`），再以 `Authorizer.task_cells` 讀一次格、逐列 `allows`；不逐列呼叫 `authorize`。同一個任務要問好幾個鍵時，角色取自 `AccessGrant.task_roles`
 - [ ] 取得現在時間一律經 `app.core.clock`：model 的 `default=`、`onupdate=` 指向 `utc_now`，router 呼叫 `utc_now()` 後把 `now` 傳給 service，需要在測試控制時間的 service 以 `clock: Clock = utc_now` 接收；不直接呼叫 `datetime.now` 或 `time.time`
 - [ ] service 擁有交易：需要寫入時自己 commit，`get_db` 不會幫你 commit
 - [ ] 要留稽核紀錄時，在 `app/core/audit_registry.py` 的 `AUDIT_ACTIONS` 加一筆 `AuditActionSpec`（摘要欄位逐一列出，每欄都寫 `pii`，個資標 `pii=True`；審查時確認沒有欄位的內容是答案或測試集辨識資訊），service 在改業務資料的同一個交易裡先鎖列或比對版本、呼叫 `AuditRecorder.record` 後才 commit，`AuditEntryError` 不接住；不 import 別的模組、不自己寫 `audit_events`；讀自己的紀錄時以 `summary_view` 取值，被清除的個資照「已清除」呈現，不自己解析 `payload_summary`，見 [§稽核紀錄](#稽核紀錄)
@@ -2930,9 +3057,11 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 檔案 | 提供什麼 |
 | :--- | :--- |
 | `factories/accounts.py` | `add_user` 以 ORM 加真正的 argon2id 雜湊建立並 commit 一個帳號（`plain=None` 時沒有本地密碼），與 Seeder 指令寫入的方式相同；`sessions_of`、`tokens_of`、`reload_user` 重新讀回資料庫的狀態；`PLAIN` 是測試帳號的預設密碼 |
+| `factories/tasks.py` | `add_task` 以 ORM 在同一個交易裡寫一個任務與它的第一份設定版本並 commit（先預配置設定版本的 UUID，延後的 FK 在提交時才檢查），可指定名稱、狀態、第一份設定的內容與封存；`add_membership` 寫一筆任務成員資格，可指定角色與狀態。只有測試用，不放進 `app/`，也不隨 migration 寫入正式資料 |
 | `support/browser.py` | `Browser` 代表一台裝置：自己保存 cookie、以 `Cookie` 標頭送出（`__Host-` 加 `Secure` 的 cookie 不會被一般 cookie jar 送回 `http://testserver`），`csrf=True` 時像前端一樣把 CSRF cookie 複製到 `X-CSRF-Token`；另有 `set_cookies`、`cleared` 解析 `Set-Cookie` |
-| `support/authz.py` | 授權的測試替身，各自實作 `app.core.authz` 的 Protocol，直接交給 `Authorizer` 或放進 `app.state`：`FakePermissionMatrixProvider`（從 62 個初始格與版本 `1` 開始的記憶體內矩陣，可改格、刪列、拿掉版本）、`FakeTaskMembershipReader`（依 `task_id` 與 `user_id` 回固定的生效任務角色，沒登記的回空集合）、`RefusingCondition`（任一種 `ConditionKind`，一律丟指定的錯）與 `PassingCondition`（一律通過）；兩個條件替身都記下每次收到的 `AccessContext`。`task`、`dataset` 落地前，授權第 2、4 步的測試靠它們 |
-| `authz_probe.py` | 授權的探測路由，由 `add_authz_probes(probe_router)` 直接加進 `probe.py` 的 `probe_router`（不用 `include_router`：FastAPI 0.165 把包含進來的 router 當成一個延遲展開的項目，`test_harness_parity.py` 的 `probe_paths()` 看不到它的路徑）。每個白名單的鍵各有平台、任務範圍（宣告 `taskId: UUID`）與帶作用角色三條路由，另有一個白名單外的鍵、六種會拒絕的附加條件、兩個都通過的條件、格為關時不該執行的條件，以及掛 `GroundTruthBarrier` 的讀標準答案路由；`path` 輔助函式組出各自的網址 |
+| `support/authz.py` | 授權的測試替身，各自實作 `app.core.authz` 的 Protocol，直接交給 `Authorizer` 或放進 `app.state`：`FakePermissionMatrixProvider`（從 62 個初始格與版本 `1` 開始的記憶體內矩陣，可改格、刪列、拿掉版本）、`FakeTaskMembershipReader`（依 `task_id` 與 `user_id` 回固定的生效任務角色，沒登記的回空集合）、`RefusingCondition`（任一種 `ConditionKind`，一律丟指定的錯）與 `PassingCondition`（一律通過）；兩個條件替身都記下每次收到的 `AccessContext`。`Authorizer` 的單元測試用它們；任務範圍授權的整合測試改用 `factories/tasks.py` 寫進資料庫的成員資格，走 `create_app` 接上的 `TaskRoleReader`，第 4 步的業務條件仍靠條件替身 |
+| `authz_probe.py` | 授權的探測路由，由 `add_authz_probes(probe_router)` 直接加進 `probe.py` 的 `probe_router`（不用 `include_router`：FastAPI 0.165 把包含進來的 router 當成一個延遲展開的項目，`test_harness_parity.py` 的 `probe_paths()` 看不到它的路徑）。每個白名單的鍵各有平台、任務範圍（宣告 `taskId: UUID`）與帶作用角色三條路由，另有兩個白名單外的鍵（平台範圍的 `admin.unknown.view` 與任務範圍的 `task.unknown.view`，`unknown_key_path`、`unknown_task_key_path`）、六種會拒絕的附加條件、兩個都通過的條件、格為關時不該執行的條件，以及掛 `GroundTruthBarrier` 的兩條讀標準答案路由（`task.detail.view` 與 `annotation.annotate`，讓標記員能用他在 PRD 上限內的鍵走到第 4 步），以及一條回報一批任務任務層格的路由（`task_cells_path(key, task_ids)`：依序呼叫 `TaskRoleReader().active_roles_by_task` 與 `Authorizer.task_cells`，每個任務只回一個布林，讀取失敗時整個請求以 `500` 失敗）；`path` 輔助函式組出各自的網址 |
+| `support/task_authz.py` | 任務範圍授權的整合測試（`test_authz_task*.py`）共用：`add_tasks` 以 `factories/tasks.py` 建一位不是成員的建立者與三個任務（開放的 T、U 與已封存的 A），`sign_in_member` 建帳號、以指定的角色與成員狀態寫進成員資格再經真實的登入取得 cookie，另有送出請求與斷言外層、答案字樣不外露、取「找不到」訊息的 helper；不用任何成員身分的替身 |
 | `support/resend.py` | `FakeResend` 在網路邊界替換 `httpx.Client.send`，只接 Resend 的 `POST /emails`：依序回設定好的答覆（狀態碼、`(狀態碼, 本文)` 或 `httpx` 的連線錯誤與逾時），可延遲回應，記下每個請求的標頭與本文（`idempotency_keys`）；app 用的仍是正式的 `ResendTransport` |
 | `support/mail.py` | 寄信測試共用：`worker_settings` 建每個欄位都明寫的 `WorkerSettings`、`sample_message`；`PublishSpy` 替換 `kombu.Producer.publish`，記下排入的工作而不連 Redis；`ConnectionAttempts` 計算 `kombu.Connection` 真正開連線的次數（eager 的 `apply_async` 會建連線物件但不連線，所以不數物件） |
 | `support/clock.py` | 以假時鐘驅動 beat：`fake_utc_now` 是傳給 `build_beat_schedule` 的 `Clock`，`set_fake_now` 推進它。寫成模組層函式讀模組層狀態，因為 `PersistentScheduler` 每次同步都把 entry 連同 `crontab` 的 `nowfun` pickle 進狀態檔，帶狀態的時鐘物件會被複製。測試以 `LabelSuiteScheduler(app, lazy=True, schedule_filename=<tmp_path 下的檔>)` 加 `setup_schedule()` 逐次 `tick()`，app 的 broker 設 `memory://`（`Scheduler.producer` 會真的連線），以 `PublishSpy` 攔截送出；排程的 task 都要先以 `ignore_result=True` 註冊，否則 Celery 會去 Redis 訂閱結果 |
@@ -2955,7 +3084,8 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 引用登入狀態的判定只有預設實作 | `NoSessionReferences` 一律回「沒有引用」；標記作業的表落地之前，13 個月的清除會整筆刪掉到期的登入狀態。那兩張表對 `account_session` 的 FK 是 `RESTRICT`，漏接時刪除會被資料庫拒絕、整批 rollback、工作記 `failed`，不會靜默刪掉 | 標記工作區與歷程事件的 change 實作 `SessionReferenceChecker` 並接線 |
 | 登入失敗計數不持久化 | Redis 重啟或資料被清時計數歸零，攻擊者最多多試 10 次；未滿 10 次的鍵 30 天沒再嘗試就過期 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：接受這個風險 |
 | 全域速率限制 | 端點沒有呼叫上限 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：後端不做，全域上限日後交給反向代理層 |
-| 授權第 2 步的任務成員身分與第 4 步的業務條件（任務歸屬與狀態、指派、審核者身分、資料集可見性、依作用角色的條件） | 只有 `app/core/authz.py` 的 Protocol 與測試替身；`app.state.task_membership_reader` 沒有實作者，任務範圍的端點在 `task` 模組接上之前一律回 `500 INTERNAL_ERROR`。平台層的判斷已接上 `admin` 的矩陣；讀標準答案的操作已由 `GroundTruthBarrier` 對所有人關閉。平台層的正式端點只有 `account` 的個人設定與使用者管理掛 `require_permission` | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
+| 授權第 4 步的業務條件（任務歸屬與狀態、指派、審核者身分、資料集可見性、依作用角色的條件），以及正式的任務範圍端點 | 第 2 步的任務成員身分已接上 `task` 的 `TaskRoleReader`，第 3 步的平台層與任務層判斷都讀 `admin` 的矩陣，讀標準答案的操作已由 `GroundTruthBarrier` 對所有人關閉；第 4 步的業務條件只有 `app/core/authz.py` 的 Protocol 與測試替身，還沒有任何正式端點掛任務層的鍵。平台層的正式端點有 `account` 的個人設定與使用者管理、`admin` 的角色設定與 `dashboard` 的入口 | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
+| 角色設定還擋不住 PRD 上限外的任務層格 | 規格 06-02 已把上限外的任務層格（例如標記員的「檢視任務詳情」、審核員的「編輯任務設定」）列為固定關，但 `permissions.py` 登錄表的 `fixed` 與角色設定還沒跟上：角色設定的儲存收得下、畫面也顯示為開；授權第 3 步與任務層的回報以 `ceiling` 一律當關，所以系統管理員會看到一個打開了卻沒有效果的開關。登錄表跟上之後，已經存成開的格會讓讀整份矩陣回 `409 ADMIN_ROLE_MATRIX_STORED_INVALID`，那時要附一個把它們改回關的資料修正 | 角色設定跟進 06-02 任務層固定格的 change |
 | Cloudflare 或其他邊緣代理在 Nginx 前面；TLS 邊緣之後的 scheme | 後端拿到的是邊緣位址而不是真實用戶端，還原需要 Nginx 的 real_ip 設定；後端看到的 scheme 恆為 `http`；Docker 發布埠的來源位址依平台而異（Docker Desktop 為 `192.168.65.1`，Linux 未測）。後端只信任 Nginx 的固定位址，見 [architecture.mdx 的 §部署與維運](../../development/architecture.mdx#部署與維運) | [ADR-008 的 D1](../../development/adr/008-deployment-and-operations.mdx#d1-compose-加-nginx-當-runtimecloudflare-可選) 尚未落地的 origin 憑證設定（Full (strict) 已決，憑證怎麼放進 Nginx 留到正式部署的 change） |
 | 設定密碼信寄出後寫入失敗 | 新增帳號與重發設定密碼信先當場寄、後寫資料庫；寄出之後寫入失敗（同時有人新增同一個 Email、資料庫故障）時，收件人拿到一條不存在的連結，打開只看到「連結無法使用」，回應是 `409` 或 `500` | 接受：寄不出就不建立帳號是規格要求，交易開著時寄信違反 [B4](../../development/rules/backend-agent-rules.mdx#b4-交易的擁有層) |
 | 佇列持久化 | Redis 單實例、不掛 volume；Redis 重啟或掉訊息時，還在佇列裡的信會遺失，寄信紀錄只在 worker 的 log | [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)：這些信使用者都能重新觸發 |
@@ -2977,6 +3107,10 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-10 | 一批任務的任務層格回報已落地並依實作校正：`Authorizer.task_cells` 與 `TaskCells.allows` 照設計實作，`TaskCells` 留在 `authz.py`（未超過 400 行，不必移到 `authz_types.py`）；授權探測路由多一條回報一批任務的路由，驗讀取失敗時請求以 `500` 失敗；同日「規劃，待實作後依程式校正」那一列改為已實作（[§task](#task)、[§`core/` 各模組](#core-各模組)、[§測試輔助](#測試輔助)） | 探測路由沒有回報一批任務的路由 | [#1019](https://github.com/label-suite/label-suite/issues/1019) |
+| 2026-12-10 | PRD 上限已落地並依實作校正：`PermissionSpec.ceiling` 由 `_system`、`_task` 的必填參數逐鍵寫出，第 3 步與 `allows_system_role` 經 `authz.py` 的同一個判格函式取交集；授權探測路由多一條掛 `annotation.annotate` 的讀標準答案路由；已知限制改寫成規格已列為固定關、登錄表與角色設定尚未跟上（[§`core/` 各模組](#core-各模組)、[§已知限制](#已知限制)） | 已知限制寫成「規格把這些格改成固定關之後」 | [#1019](https://github.com/label-suite/label-suite/issues/1019) |
+| 2026-12-10 | `task` 模組讀成員身分已落地並依實作校正：`TaskRoleReader` 的批次上限以相異的任務數計，超過時不查詢；任務範圍授權的整合測試改用 `support/task_authz.py` 與 `factories/tasks.py` 寫進資料庫的成員資格；`authz_probe.py` 多一條任務範圍的白名單外鍵（[§task](#task)、[§測試輔助](#測試輔助)） | `support/task_authz.py` 未列；探測路由只有一個白名單外的鍵 | [#1019](https://github.com/label-suite/label-suite/issues/1019) |
+| 2026-12-10 | 任務層授權（已實作，依程式校正）：新增 `task` 模組，先有 `task`（分批，第一批九欄）、`task_config_version`、`task_membership` 三個 model、`TaskMembershipRepository`、讀生效任務角色的 `TaskRoleReader`（單一任務與一批任務走同一個查詢；有效成員只認 `active` 而且任務未封存，成員狀態多一個 `removed`、唯一限制只算未移除的列）與 `statuses.py`，沒有端點；`create_app` 把 `TaskRoleReader` 放進 `app.state.task_membership_reader`；`permissions.py` 的 `PermissionSpec` 加 PRD 上限 `ceiling`，`authz.py` 的第 3 步、`allows_system_role` 與新的 `TaskCells.allows` 共用一個判格函式，矩陣存的值與上限取交集；`authz.py` 加 `Authorizer.task_cells` 與 `TaskCells`，一頁多個任務只讀一次矩陣；§資料庫雙層加延後 FK 的做法；檢查清單、測試輔助與已知限制跟著改，已知限制加「角色設定還擋不住 PRD 上限外的任務層格」（[§task](#task)、[§admin](#admin)、[§模組一覽](#模組一覽)、[§預定模組與資料表歸屬](#預定模組與資料表歸屬)、[§`core/` 各模組](#core-各模組)、[§app factory 與 lifespan](#app-factory-與-lifespan)、[§資料庫雙層](#資料庫雙層)、[§新增業務模組的檢查清單](#新增業務模組的檢查清單)、[§測試輔助](#測試輔助)、[§已知限制](#已知限制)） | §預定模組與資料表歸屬 `task` 列的「未實作」；§已知限制「`app.state.task_membership_reader` 沒有實作者」；檢查清單「第一個掛任務層鍵的模組放進 `app.state.task_membership_reader`」；第 3 步只看矩陣存的值 | [#1019](https://github.com/label-suite/label-suite/issues/1019)；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
 | 2026-12-09 | `RoleSettingsService` 的稽核紀錄改由每次儲存以同一個 `now` 現建的 `AuditRecorder` 寫入，建構子的 `recorder` 參數換成 `registry`，與 `account` 的 `UserAdminService` 一致（[§admin](#admin)） | 建構子收預設 `AuditRecorder()`，稽核時間與資料列時間各讀一次時鐘 | [#998](https://github.com/label-suite/label-suite/issues/998)；[backend-agent-rules B13](../../development/rules/backend-agent-rules.mdx#b13-可測的時鐘) |
 | 2026-12-09 | `account` 與 `authz.py` 已落地並依實作校正：`ProfileService.get` 另收 router 算好的 `can_edit`，`profile_data` 組十個欄位；`ProfileRouter.get_current_profile` 以 `Depends(get_authorizer)` 與 `allows_system_role` 算 `canEdit`；九個寫入在路由的 `dependencies` 多掛 `REQUIRE_VIEW`；`EmailChangeVerificationService` 建構時必收 `Authorizer`，在帳號檢查之後、改 Email 之前問帳號角色的編輯格（[§account](#account)、[§`core/` 各模組](#core-各模組)） | 同日規劃列中 `account` 與 `authz.py` 的「待實作後依程式校正」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |
 | 2026-12-09 | `dashboard` 模組已落地並依實作校正：`router.py`、`service.py`、`schemas.py`、`repository.py`（只有模組說明）；`get_dashboard_entry_access` 掛 `require_permission(dashboard.view)`，回應 `Cache-Control: private, no-store`；`main.py` 以 `tags=["dashboard"]` 掛進 `/api/v1`，`OPENAPI_TAGS` 的順序是 `account`、`dashboard`、`admin`、`health`；`/api/v1` 共三十九個操作（[§dashboard](#dashboard)、[§模組一覽](#模組一覽)） | 同日規劃列中 `dashboard` 的「待實作後依程式校正」 | [#1004](https://github.com/label-suite/label-suite/issues/1004) |

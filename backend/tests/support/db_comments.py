@@ -41,6 +41,10 @@ LANDED_TABLES: frozenset[str] = frozenset(
         "account_avatar_reclaim_candidate",
         "account_avatar_orphan_scan_cursor",
         "audit_events",
+        "user_deletion_request",
+        "task",
+        "task_config_version",
+        "task_membership",
     }
 )
 """Tables that already exist; the loaded metadata must contain all of them (subset check)."""
@@ -108,6 +112,15 @@ def mapped_modules(orm_registry: registry) -> set[str]:
     return {mapper.class_.__module__ for mapper in orm_registry.mappers}
 
 
+def registers_a_model(module: str, mapped: Iterable[str]) -> bool:
+    """Return whether a class mapped in ``module`` itself or in one of its submodules exists.
+
+    A ``models`` package may keep its classes in submodules and re-export them, so a class
+    of ``app.modules.task.models.tasks`` belongs to ``app.modules.task.models``.
+    """
+    return any(name == module or name.startswith(f"{module}.") for name in mapped)
+
+
 def metadata_tables(metadata: MetaData) -> list[Table]:
     """Return the tables to check, derived only from ``metadata`` (never from the database)."""
     return list(metadata.sorted_tables)
@@ -122,7 +135,7 @@ def load_problems(
     """Return why the loaded metadata cannot be trusted, one message per problem.
 
     Guards against a vacuous pass: an empty table set, a landed table that is missing, and a
-    ``models.py`` module that registered no mapped class.
+    models module that registered no mapped class, in itself or in its submodules.
     """
     problems: list[str] = []
     names = {table.name for table in metadata.sorted_tables}
@@ -137,7 +150,7 @@ def load_problems(
     problems.extend(
         f"{module}: module has a models file but no mapped class"
         for module in model_modules
-        if module not in registered
+        if not registers_a_model(module, registered)
     )
     return problems
 

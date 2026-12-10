@@ -1082,6 +1082,12 @@
       "note": "Both layers carry this ID; integration owns it because the stored matrix and version after the losing save are read back from the database on both databases; e2e checks the conflict banner and the reload in two browsers."
     },
     {
+      "id": "06-02-S81",
+      "status": "partial",
+      "issue": 763,
+      "note": "The task-layer-authz change (#1019) verifies the authorization half on a test-mounted task.detail.view operation in test_authz_task_ceiling.py; that the annotator cannot open the real task detail entry stays for #763."
+    },
+    {
       "id": "07-01-S12",
       "owner": "e2e",
       "note": "Several layers carry this ID; e2e owns it because which sidebar item carries aria-current on the real role settings page is seen in the browser; the frontend tests check the route declaration and the marking alone."

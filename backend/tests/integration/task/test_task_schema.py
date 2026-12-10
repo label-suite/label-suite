@@ -1,0 +1,232 @@
+"""Integration tests for the task-group revision's structure (task-layer-authz design D6, D7).
+
+Covers the ``database-migration`` scenarios "升到最新後有三張任務表且沒有資料", "三張任務表的
+約束名稱在兩種資料庫相同" and "三張表在兩種資料庫都能升級也能還原", and checks that the three
+models and the migration do not drift. That the revision sits on ``504d4e0682a9`` as the
+only head is checked in ``tests/integration/test_migrations.py``.
+
+PostgreSQL runs share one database, so every test starts from ``downgrade base`` plus
+``upgrade head`` and leaves the schema at an empty head.
+"""
+
+from collections.abc import AsyncIterator
+from typing import Any
+
+import pytest
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import Connection, func, inspect, select, text
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+
+from app.core.db import Base
+from app.modules.account.models import User
+from app.modules.task.models import Task, TaskConfigVersion, TaskMembership
+from tests.conftest import run_alembic
+from tests.factories.accounts import add_user
+from tests.factories.tasks import add_membership, add_task
+
+pytestmark = pytest.mark.integration
+
+PRIOR_REVISION = "504d4e0682a9"
+TASK_TABLES = frozenset({"task", "task_config_version", "task_membership"})
+DEFERRED_FK = "fk_task_id_task_config_version"
+NOT_REMOVED_INDEX = "ix_task_membership_task_user_role_not_removed"
+TASK_COLUMNS = {
+    "id",
+    "created_by_user_id",
+    "current_config_version_id",
+    "name",
+    "status",
+    "archived_at",
+    "archived_by_user_id",
+    "created_at",
+    "updated_at",
+}
+CONSTRAINT_NAMES = {
+    "task": {
+        "pk_task",
+        "fk_task_created_by_user_id_users",
+        "fk_task_archived_by_user_id_users",
+        DEFERRED_FK,
+        "ck_task_status_allowed",
+        "ck_task_name_length",
+        "ck_task_archived_pair",
+        "ix_task_updated_at_id",
+    },
+    "task_config_version": {
+        "pk_task_config_version",
+        "fk_task_config_version_task_id_task",
+        "uq_task_config_version_task_id_version_no",
+        "uq_task_config_version_task_id_id",
+        "ck_task_config_version_version_no_positive",
+    },
+    "task_membership": {
+        "pk_task_membership",
+        "fk_task_membership_task_id_task",
+        "fk_task_membership_user_id_users",
+        "ck_task_membership_task_role_allowed",
+        "ck_task_membership_membership_status_allowed",
+        "ix_task_membership_user_status",
+        NOT_REMOVED_INDEX,
+    },
+}
+
+
+@pytest.fixture
+async def task_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
+    """Yield the test database at an empty head and leave it at an empty head."""
+    await run_alembic(db_engine, "downgrade", "base")
+    await run_alembic(db_engine, "upgrade", "head")
+    try:
+        yield db_engine
+    finally:
+        await run_alembic(db_engine, "downgrade", "base")
+        await run_alembic(db_engine, "upgrade", "head")
+
+
+def _table_names(connection: Connection) -> set[str]:
+    return set(inspect(connection).get_table_names())
+
+
+def _row_counts(connection: Connection) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for model in (Task, TaskConfigVersion, TaskMembership):
+        counts[model.__tablename__] = connection.execute(
+            select(func.count()).select_from(model)
+        ).scalar_one()
+    return counts
+
+
+def _constraint_names(connection: Connection, table: str) -> set[str]:
+    inspector = inspect(connection)
+    names: set[str | None] = {inspector.get_pk_constraint(table)["name"]}
+    names |= {fk["name"] for fk in inspector.get_foreign_keys(table)}
+    names |= {uq["name"] for uq in inspector.get_unique_constraints(table)}
+    names |= {ck["name"] for ck in inspector.get_check_constraints(table)}
+    names |= {ix["name"] for ix in inspector.get_indexes(table)}
+    assert None not in names, f"{table} has an unnamed constraint or index"
+    return {name for name in names if name is not None}
+
+
+async def test_head_has_the_three_empty_task_tables(task_engine: AsyncEngine) -> None:
+    """升到最新後有三張任務表且沒有資料."""
+    async with task_engine.connect() as conn:
+        tables = await conn.run_sync(_table_names)
+        counts = await conn.run_sync(_row_counts)
+        columns = await conn.run_sync(
+            lambda sync: {col["name"] for col in inspect(sync).get_columns("task")}
+        )
+
+    assert tables >= TASK_TABLES
+    assert counts == dict.fromkeys(TASK_TABLES, 0)
+    assert columns == TASK_COLUMNS
+
+
+async def test_the_task_tables_carry_the_same_constraint_names_on_both_tiers(
+    task_engine: AsyncEngine,
+) -> None:
+    """三張任務表的約束名稱在兩種資料庫相同.
+
+    Each tier is compared with one fixed set, so passing on both means the sets are equal.
+    """
+    async with task_engine.connect() as conn:
+        names = {table: await conn.run_sync(_constraint_names, table) for table in CONSTRAINT_NAMES}
+
+    assert names == CONSTRAINT_NAMES
+
+
+def _drift(connection: Connection) -> list[Any]:
+    context = MigrationContext.configure(connection, opts={"compare_type": True})
+    return list(compare_metadata(context, Base.metadata))
+
+
+def _deferred_and_predicate(connection: Connection) -> dict[str, Any]:
+    """Read what reflection cannot: the deferral of the composite FK and the index predicate.
+
+    SQLite reflection does not report ``DEFERRABLE`` (design R1), so SQLite is read from the
+    ``CREATE`` statements stored in ``sqlite_master`` and PostgreSQL from ``pg_constraint``
+    (``condeferrable``, ``condeferred``) and ``pg_indexes``. The model side is read from the
+    ORM table, so both sides of the comparison come from their own source.
+    """
+    if connection.dialect.name == "postgresql":
+        deferral = connection.execute(
+            text("SELECT condeferrable, condeferred FROM pg_constraint WHERE conname = :name"),
+            {"name": DEFERRED_FK},
+        ).one()
+        indexdef = connection.execute(
+            text("SELECT indexdef FROM pg_indexes WHERE indexname = :name"),
+            {"name": NOT_REMOVED_INDEX},
+        ).scalar_one()
+        return {
+            "deferrable": bool(deferral[0]),
+            "initially_deferred": bool(deferral[1]),
+            "predicate": "membership_status)::text <> 'removed'::text" in indexdef,
+        }
+    task_ddl = connection.execute(
+        text("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'task'")
+    ).scalar_one()
+    index_ddl = connection.execute(
+        text("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = :name"),
+        {"name": NOT_REMOVED_INDEX},
+    ).scalar_one()
+    clause = task_ddl.split(f"CONSTRAINT {DEFERRED_FK}", 1)[1].split("CONSTRAINT", 1)[0]
+    return {
+        "deferrable": "DEFERRABLE" in clause,
+        "initially_deferred": "INITIALLY DEFERRED" in clause,
+        "predicate": "WHERE membership_status <> 'removed'" in index_ddl,
+    }
+
+
+async def test_the_task_models_and_the_migration_do_not_drift(task_engine: AsyncEngine) -> None:
+    """``compare_metadata`` finds no difference; deferral and the predicate are read directly.
+
+    ``compare_metadata`` covers tables, columns, types, nullability, indexes, unique and
+    foreign keys. It does not see ``DEFERRABLE INITIALLY DEFERRED`` on SQLite nor the partial
+    index predicate, so those are compared against the model separately (design R1).
+    """
+    async with task_engine.connect() as conn:
+        drift = await conn.run_sync(_drift)
+        stored = await conn.run_sync(_deferred_and_predicate)
+
+    fk = next(
+        fk for fk in Base.metadata.tables["task"].foreign_key_constraints if fk.name == DEFERRED_FK
+    )
+    index = next(
+        ix for ix in Base.metadata.tables["task_membership"].indexes if ix.name == NOT_REMOVED_INDEX
+    )
+    assert drift == []
+    assert fk.use_alter
+    assert (fk.deferrable, fk.initially) == (True, "DEFERRED")
+    assert stored == {"deferrable": True, "initially_deferred": True, "predicate": True}
+    for dialect in ("postgresql", "sqlite"):
+        where = index.dialect_options[dialect]["where"]
+        assert str(where) == "membership_status <> 'removed'"
+
+
+async def test_downgrade_with_rows_drops_only_the_task_tables_and_upgrade_restores_them(
+    task_engine: AsyncEngine,
+) -> None:
+    """三張表在兩種資料庫都能升級也能還原."""
+    async with async_sessionmaker(task_engine, expire_on_commit=False)() as db:
+        user = await add_user(db, email="task-schema@example.test", plain=None)
+        task = await add_task(db, created_by=user.id)
+        await add_membership(db, task_id=task.id, user_id=user.id, task_role="reviewer")
+    async with task_engine.connect() as conn:
+        before = await conn.run_sync(_table_names)
+        counts = await conn.run_sync(_row_counts)
+    assert counts == dict.fromkeys(TASK_TABLES, 1)
+
+    await run_alembic(task_engine, "downgrade", PRIOR_REVISION)
+    async with task_engine.connect() as conn:
+        downgraded = await conn.run_sync(_table_names)
+        kept = (await conn.execute(select(User.id).where(User.id == user.id))).all()
+
+    await run_alembic(task_engine, "upgrade", "head")
+    async with task_engine.connect() as conn:
+        again = await conn.run_sync(_table_names)
+        counts_again = await conn.run_sync(_row_counts)
+
+    assert downgraded == before - TASK_TABLES
+    assert kept == [(user.id,)]
+    assert again == before
+    assert counts_again == dict.fromkeys(TASK_TABLES, 0)

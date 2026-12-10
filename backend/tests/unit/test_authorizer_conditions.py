@@ -222,27 +222,25 @@ def test_the_barrier_is_the_answer_isolation_kind() -> None:
 
 
 @pytest.mark.parametrize(
-    ("system_role", "task_role"),
+    ("system_role", "task_role", "key"),
     [
-        ("super_admin", "project_leader"),
-        ("user", "project_leader"),
-        ("user", "reviewer"),
-        ("user", "annotator"),
+        ("super_admin", "project_leader", K.TASK_DETAIL_VIEW),
+        ("user", "project_leader", K.TASK_DETAIL_VIEW),
+        ("user", "reviewer", K.TASK_DETAIL_VIEW),
+        # task.detail.view is outside the annotator's PRD ceiling; annotate is inside it.
+        ("user", "annotator", K.ANNOTATION_ANNOTATE),
     ],
 )
 async def test_the_barrier_refuses_every_role_after_the_cell_has_passed(
-    system_role: SystemRole, task_role: TaskRole
+    system_role: SystemRole, task_role: TaskRole, key: PermissionKey
 ) -> None:
-    principal, authorizer, matrix = _member(task_role, system_role=system_role)
-    matrix.set("task", "annotator", "task.detail.view", True)
+    principal, authorizer, _ = _member(task_role, system_role=system_role)
     spy = SpyCondition(GroundTruthBarrier())
 
-    grant = await authorizer.authorize(principal, K.TASK_DETAIL_VIEW, DB, task_id=TASK_T)
+    grant = await authorizer.authorize(principal, key, DB, task_id=TASK_T)
     assert grant.effective_roles == frozenset({task_role})
     with pytest.raises(NotFoundError) as raised:
-        await authorizer.authorize(
-            principal, K.TASK_DETAIL_VIEW, DB, task_id=TASK_T, conditions=(spy,)
-        )
+        await authorizer.authorize(principal, key, DB, task_id=TASK_T, conditions=(spy,))
 
     assert len(spy.calls) == 1
     assert raised.value.params == {}
@@ -261,7 +259,6 @@ async def test_the_barrier_is_not_reached_when_the_cell_is_off() -> None:
 
 async def test_an_annotator_reading_ground_truth_gets_a_plain_not_found_envelope() -> None:
     annotator, _, matrix = _member("annotator")
-    matrix.set("task", "annotator", "task.detail.view", True)
     reader = FakeTaskMembershipReader()
     reader.grant(TASK_T, annotator.user_id, "annotator")
     app = FastAPI()
@@ -279,7 +276,7 @@ async def test_an_annotator_reading_ground_truth_gets_a_plain_not_found_envelope
     app.dependency_overrides[get_db] = fake_db
     app.dependency_overrides[get_current_principal] = caller
     reads_answers = require_permission(
-        K.TASK_DETAIL_VIEW, task_id_param="taskId", conditions=(GroundTruthBarrier(),)
+        K.ANNOTATION_ANNOTATE, task_id_param="taskId", conditions=(GroundTruthBarrier(),)
     )
 
     @app.get("/tasks/{taskId}/ground-truth")

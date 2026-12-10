@@ -30,6 +30,7 @@ from tests.support.db_comments import (
     metadata_tables,
     missing_comments,
     model_modules_on_disk,
+    registers_a_model,
 )
 
 # --- the real shared metadata ----------------------------------------------------------
@@ -52,7 +53,7 @@ def test_every_models_module_registers_a_mapper() -> None:
     assert model_modules_on_disk(), "no app.modules.<m>.models file was found on disk"
     registered = mapped_modules(Base.registry)
     for module in model_modules_on_disk():
-        assert module in registered, module
+        assert registers_a_model(module, registered), module
 
 
 def test_every_table_and_column_has_a_comment() -> None:
@@ -195,6 +196,18 @@ def test_a_models_module_without_a_mapper_is_named() -> None:
     assert problems == ["app.modules.future.models: module has a models file but no mapped class"]
 
 
+def test_a_models_package_counts_the_classes_of_its_submodules() -> None:
+    """A ``models`` package whose classes live in its submodules has registered models."""
+    problems = load_problems(
+        _sample(),
+        {"app.modules.task.models.tasks", "app.modules.future.models_extra"},
+        ["app.modules.task.models", "app.modules.future.models"],
+        {"sample"},
+    )
+
+    assert problems == ["app.modules.future.models: module has a models file but no mapped class"]
+
+
 @pytest.mark.parametrize("missing", sorted(LANDED_TABLES))
 def test_each_landed_table_missing_from_the_metadata_is_named(missing: str) -> None:
     metadata = MetaData()
@@ -206,7 +219,8 @@ def test_each_landed_table_missing_from_the_metadata_is_named(missing: str) -> N
     assert problems == [f"{missing}: landed table is missing from the loaded metadata"]
 
 
-def test_the_landed_baseline_is_the_thirteen_known_tables() -> None:
+def test_the_landed_baseline_is_the_seventeen_known_tables() -> None:
+    """資料表集合缺少已落地的表時失敗: the baseline is these 17 tables."""
     assert LANDED_TABLES == {
         "users",
         "account_session",
@@ -221,6 +235,10 @@ def test_the_landed_baseline_is_the_thirteen_known_tables() -> None:
         "account_avatar_reclaim_candidate",
         "account_avatar_orphan_scan_cursor",
         "audit_events",
+        "user_deletion_request",
+        "task",
+        "task_config_version",
+        "task_membership",
     }
     assert db_comments.is_blank(None)
     assert db_comments.is_blank("  ")

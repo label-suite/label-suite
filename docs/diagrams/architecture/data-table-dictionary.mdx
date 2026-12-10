@@ -1,10 +1,10 @@
 ---
 title: '候選資料表字典與關聯限制'
-description: '46 張候選資料表、392 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 11 張與系統管理組的權限矩陣 2 張、稽核紀錄 1 張已落地，其餘仍是規劃結構。'
+description: '46 張候選資料表、392 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 11 張、系統管理組的權限矩陣 2 張、稽核紀錄 1 張與任務組的 3 張已落地，其餘仍是規劃結構。'
 category: '架構'
 tags: [架構, 資料模型, 字典, 關聯限制]
 createdAt: '2026-11-11'
-updatedAt: '2026-12-07'
+updatedAt: '2026-12-10'
 ---
 
 import PluginView from '@/components/PluginView.astro';
@@ -14,9 +14,9 @@ import PluginView from '@/components/PluginView.astro';
 [候選資料表 ER 圖](/view/diagrams/architecture/database-schema.er)由本文件產生，兩邊不一致時是圖要重新產生。複合 FK 與只能在應用層擋的限制只記在這裡：各組的「組的關聯與限制」小節（[`admin`](#admin-組的關聯與限制)、[`dataset`](#dataset-組的關聯與限制)、[`run`](#run-組的關聯與限制)、[`annotation` 與 `review`](#annotation-與-review-組的關聯與限制)），以及 `task_reviewer_roster_member` 與 `task_trial_round` 自己的限制表；**圖上沒有線不代表沒有限制**。
 
 :::warning{title="大部分的表還沒有落地"}
-目前只有十四張已落地：`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）、`account_registration_request`（Alembic revision `35fe8f207552`）與 `account_password_token`、`account_password_reset_request`（Alembic revision `93afc46933b9`）、`account_notification_preference`（Alembic revision `31d64e7c8477`）、`account_email_change_request`（Alembic revision `4b4000eee523`）、`account_avatar_reclaim_candidate`（Alembic revision `6ce3b91e00c7`）、`account_avatar_orphan_scan_cursor`（Alembic revision `01a3ae43a139`）、`user_deletion_request`（Alembic revision `504d4e0682a9`），ORM model 都在 `backend/app/modules/account/models/`；以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`，ORM model 在 `backend/app/modules/admin/models.py`）與 `audit_events`（Alembic revision `bf7c320e6b58`，ORM model 在 `backend/app/core/audit.py`）。**其餘 32 張仍是候選設計**，沒有 revision 也沒有 model。
+目前只有十七張已落地：`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）、`account_registration_request`（Alembic revision `35fe8f207552`）與 `account_password_token`、`account_password_reset_request`（Alembic revision `93afc46933b9`）、`account_notification_preference`（Alembic revision `31d64e7c8477`）、`account_email_change_request`（Alembic revision `4b4000eee523`）、`account_avatar_reclaim_candidate`（Alembic revision `6ce3b91e00c7`）、`account_avatar_orphan_scan_cursor`（Alembic revision `01a3ae43a139`）、`user_deletion_request`（Alembic revision `504d4e0682a9`），ORM model 都在 `backend/app/modules/account/models/`；以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`，ORM model 在 `backend/app/modules/admin/models.py`）與 `audit_events`（Alembic revision `bf7c320e6b58`，ORM model 在 `backend/app/core/audit.py`）；以及 `task` 組的 `task`（只有第一批九欄）、`task_config_version`、`task_membership`（Alembic revision `c5917723a094`，ORM model 在 `backend/app/modules/task/models/`）。**其餘 29 張仍是候選設計**，沒有 revision 也沒有 model。
 
-表落地之後，由 `dba` 在該表標題下方加一行 `` **已落地**：Alembic revision `<revision id>` ``，ER 圖的表說明同步加上同一行；`pnpm check:er` 比對兩邊的標記，並確認每個 revision 真的在 `backend/alembic/versions/` 裡。**沒有這一行的表就是還沒落地**——目前有這一行的是上面那十四張。標記只是索引，結構的最終依據仍是 Alembic revision 與資料庫 metadata。prototype 的 `localStorage` 與 fixture 也不是資料表。
+表落地之後，由 `dba` 在該表標題下方加一行 `` **已落地**：Alembic revision `<revision id>` ``，ER 圖的表說明同步加上同一行；`pnpm check:er` 比對兩邊的標記，並確認每個 revision 真的在 `backend/alembic/versions/` 裡。**沒有這一行的表就是還沒落地**——目前有這一行的是上面那十七張。標記只是索引，結構的最終依據仍是 Alembic revision 與資料庫 metadata。prototype 的 `localStorage` 與 fixture 也不是資料表。
 :::
 
 <PluginView src="diagrams/architecture/database-schema.er.json" caption="候選資料表 ER 圖（46 張表，從本文件產生）" />
@@ -36,7 +36,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ### 規模
 
-字典收 **46 張候選表、392 欄、43 個單欄 FK**；其中 14 張已落地，其餘是規劃結構。
+字典收 **46 張候選表、392 欄、43 個單欄 FK**；其中 17 張已落地，其餘是規劃結構。
 
 | 項目 | 數 | 說明 |
 | :--- | ---: | :--- |
@@ -44,7 +44,7 @@ import PluginView from '@/components/PluginView.astro';
 | 欄位 | **392 欄** | 只收持久與內嵌；推導值列在各組的§不進表的推導值。算式見[附錄](#附錄統計與驗收對照) |
 | 單欄 FK | **43** | 畫在 ER 圖上 |
 | 複合 FK | 不寫條數 | 逐條在各組的§關聯與限制；為什麼不寫條數見[附錄](#附錄統計與驗收對照)的「計數方式」 |
-| 已落地 | **14 張** | `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`account_avatar_orphan_scan_cursor`、`user_deletion_request`、`admin_role_permission`、`admin_role_permission_version`、`audit_events`；落地的標法見開頭的警示框 |
+| 已落地 | **17 張** | `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`account_avatar_orphan_scan_cursor`、`user_deletion_request`、`admin_role_permission`、`admin_role_permission_version`、`audit_events`、`task`（第一批九欄）、`task_config_version`、`task_membership`；落地的標法見開頭的警示框 |
 
 ### 收錄原則
 
@@ -686,6 +686,8 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `task` — 任務
 
+**已落地**：Alembic revision `c5917723a094`（只落地第一批九欄：`id`、`created_by_user_id`、`current_config_version_id`、`name`、`status`、`archived_at`、`archived_by_user_id`、`created_at`、`updated_at`）
+
 **只保存當前可變設定與版本指標**，不複製歷史執行的資料集、設定與指引——那些在各自的版本表裡。
 
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
@@ -697,7 +699,7 @@ import PluginView from '@/components/PluginView.astro';
 | `current_guideline_version_id` | 當前指引版本 | `uuid` | NOT NULL | **延後複合 FK** `(id, current_guideline_version_id)` → `task_guideline_version(task_id, id)` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**每一個回合釘住當時的版本** |
 | `current_run_cycle_id` | 當前發布週期 | `uuid` | **可空** | **延後複合 FK** `(id, current_run_cycle_id)` → `task_run_cycle(task_id, id)` | 尚未發布或**退回草稿後為空**；已完成後保留指向最終已關閉週期 |
 | `name` | 任務名稱 | `varchar(100)` | NOT NULL | CHECK 長度 ≤ 100；**不加唯一** | [03-02](../../specs/03-task-management/02-task-new.mdx#資料欄位)：上限 100 字、**可以重複**；[03-01](../../specs/03-task-management/01-task-list.mdx#資料欄位) 搜尋比對它 |
-| `status` | 任務狀態 | `varchar(32)` | NOT NULL | CHECK 限五值 | PRD §共用狀態機：草稿、試標中、等待 IAA 確認、正式標記中、已完成。[03-01](../../specs/03-task-management/01-task-list.mdx#資料欄位)：**只有草稿可以刪除** |
+| `status` | 任務狀態 | `varchar(32)` | NOT NULL | CHECK 限五值：`draft`、`dry_run_in_progress`、`waiting_iaa_confirmation`、`official_run_in_progress`、`completed` | PRD §共用狀態機：草稿、試標中、等待 IAA 確認、正式標記中、已完成。[03-01](../../specs/03-task-management/01-task-list.mdx#資料欄位)：**只有草稿可以刪除** |
 | `sampling_value` | 每回合抽樣筆數 | `integer` | NOT NULL | CHECK `>= 1` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**大於等於 1 且小於資料集總筆數**（上界是**應用層**，DB 不知道總筆數） |
 | `target_agreement_overrides` | 目標一致性門檻 | `json` | NOT NULL | 預設 `{}` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**每個輸出類型各一個**，範圍 0 到 1；**只有登錄過預設門檻的輸出類型可填** |
 | `min_annotators` | 最少標記者數 | `integer` | NOT NULL | **CHECK `>= 2`** | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：大於等於 2 |
@@ -706,11 +708,13 @@ import PluginView from '@/components/PluginView.astro';
 | `archived_at` | 封存時間 | `timestamptz` | **可空** | — | [03-01](../../specs/03-task-management/01-task-list.mdx#資料欄位)：非空＝已封存，不出現在列表。**可逆**，復原時清空 |
 | `archived_by_user_id` | 封存的人 | `uuid` | **可空** | **FK → `users.id`，RESTRICT**；**CHECK** 兩欄同時為空或同時非空 | [03-01](../../specs/03-task-management/01-task-list.mdx#資料欄位)：封存時記下。**復原時一併清空，不記復原者** |
 | `created_at` | 建立時間 | `timestamptz` | NOT NULL | — | — |
-| `updated_at` | 更新時間 | `timestamptz` | NOT NULL | 索引（排序用） | [03-01](../../specs/03-task-management/01-task-list.mdx#資料欄位)：**預設由新到舊排序** |
+| `updated_at` | 更新時間 | `timestamptz` | NOT NULL | 索引 `ix_task_updated_at_id (updated_at, id)`（排序用，`id` 是打破同值的尾鍵） | [03-01](../../specs/03-task-management/01-task-list.mdx#資料欄位)：**預設由新到舊排序** |
 
 **兩欄是本專案新增的，原始規劃完全沒有：** `archived_at` 與 `archived_by_user_id`。原始 `task` 的 15 欄裡**沒有任何封存欄**，而 [03-01](../../specs/03-task-management/01-task-list.mdx#資料欄位) 明寫封存後「資料留著供查核與復原」。
 
-**三個「當前版本指標」是延後複合 FK，不是普通 FK。** 任務與它的設定版本互相參照（任務指向當前版本、版本指向擁有任務），所以建立時要在**同一個交易**裡預配置 UUID、兩邊都寫完才檢查。複合而不是單欄，是為了擋住「當前版本屬於另一個任務」——這和 `dataset_version` 的父版本同一個理由。
+**這張表分批落地。** 第一批只有任務列表、刪除草稿任務與任務層授權用到的九欄：`id`、`created_by_user_id`、`current_config_version_id`、`name`、`status`、`archived_at`、`archived_by_user_id`、`created_at`、`updated_at`；`dataset_version_id`、`current_guideline_version_id`、`current_run_cycle_id`、`sampling_value`、`target_agreement_overrides`、`min_annotators`、`isolation_enabled`、`force_guideline` 隨各自依賴的表落地，由建立任務與任務詳情的 migration 補上。上面的欄位表仍是整張表的目標形狀；已落地標記寫在標題下一行時，同行註明目前落地的欄位範圍。後補的 `NOT NULL` 欄位要在第一筆任務寫入之前補齊：SQLite 的 `ADD COLUMN` 加不了沒有預設值的 `NOT NULL` 欄位，也加不了帶 FK 的 `NOT NULL` 欄位，只能重建這張表；`task_config_version`、`task_membership` 已有列指向它時，重建時刪掉舊表會撞上它們的 RESTRICT。
+
+**三個「當前版本指標」是延後複合 FK，不是普通 FK。** 任務與它的設定版本互相參照（任務指向當前版本、版本指向擁有任務），所以建立時要在**同一個交易**裡預配置 UUID、兩邊都寫完才檢查。複合而不是單欄，是為了擋住「當前版本屬於另一個任務」——這和 `dataset_version` 的父版本同一個理由。延後的 FK 是 `DEFERRABLE INITIALLY DEFERRED`，刪除行為只能是 NO ACTION（PostgreSQL 的 RESTRICT 不能延後）；兩種資料庫都在交易提交時才檢查，SQLite 靠每條連線都開的 `PRAGMA foreign_keys`。
 
 | | |
 | :--- | :--- |
@@ -722,14 +726,16 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `task_config_version` — 不可變的任務設定
 
+**已落地**：Alembic revision `c5917723a094`
+
 一列是同任務的一個完整設定快照。**這是本專案「JSON 內嵌」的主要落點。**
 
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `id` | 設定版本主鍵 | `uuid` | NOT NULL | **PK**；`(task_id, id)` 另供複合 FK 父鍵 | — |
+| `id` | 設定版本主鍵 | `uuid` | NOT NULL | **PK**；另有唯一 `(task_id, id)`，當複合 FK 的父鍵 | — |
 | `task_id` | 擁有任務 | `uuid` | NOT NULL | **FK → `task.id`，RESTRICT** | — |
 | `version_no` | 版本號 | `integer` | NOT NULL | **唯一 `(task_id, version_no)`**；CHECK `>= 1` | 每次完整儲存 +1 |
-| `config_payload` | 完整設定快照 | `json` | NOT NULL | — | [03-02](../../specs/03-task-management/02-task-new.mdx#資料欄位) 的十二列內嵌欄位全在這裡 |
+| `config_payload` | 完整設定快照 | `jsonb` | NOT NULL | Lite 層（SQLite）是 JSON 文字 | [03-02](../../specs/03-task-management/02-task-new.mdx#資料欄位) 的十二列內嵌欄位全在這裡 |
 | `content_digest` | 內容摘要 | `char(64)` | NOT NULL | — | 用來判斷「真的改過了嗎」 |
 | `created_at` | 建立時間 | `timestamptz` | NOT NULL | — | — |
 
@@ -739,7 +745,7 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- | :--- |
 | `categories[]` | 大分類（分類／回歸／序列／生成），多選 | [03-02](../../specs/03-task-management/02-task-new.mdx#資料欄位) |
 | `input_type` | 輸入類型（單一項目／項目對），單選 | 同上：決定輸入欄位要幾個 |
-| `outputs[]` | 輸出類型，**有順序** | 同上：至少一個；**分類與回歸同組單選**，序列與生成多選。順序要保留（[02-01](../../specs/02-dashboard/01-dashboard.mdx#資料欄位) 明寫「依原始順序，不得只取第一種」） |
+| `outputs[]` | 輸出類型，**有順序**；每一項是輸出類型清單登錄的 key（字串，只含小寫字母與底線，例如 `entity_recognition`），名單與順序由後端的輸出類型設定提供，不寫在程式裡 | 同上：至少一個；**分類與回歸同組單選**，序列與生成多選。順序要保留（[02-01](../../specs/02-dashboard/01-dashboard.mdx#資料欄位) 明寫「依原始順序，不得只取第一種」） |
 | `output_configs{}` | **每一種輸出類型的設定**，結構隨型別而變 | 同上。**這是不建硬編表的理由**——八種型別各有不同欄位 |
 | `bypass_allowed{}` | 每型一個「允許無法判定」開關 | 同上：**預設開啟** |
 | `field_role_map{}` | 每個欄位的用途（不使用／背景／輸入／輸出） | 同上：預設不使用；**只帶已指定的欄位** |
@@ -780,15 +786,17 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `task_membership` — 任務成員角色
 
+**已落地**：Alembic revision `c5917723a094`
+
 **同一人可以同時持有多個任務角色**，一個角色一列。
 
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `id` | 成員資格主鍵 | `uuid` | NOT NULL | **PK** | — |
-| `task_id` | 任務作用域 | `uuid` | NOT NULL | **FK → `task.id`，RESTRICT**；**唯一 `(task_id, user_id, task_role)`** | — |
-| `user_id` | 真實使用者 | `uuid` | NOT NULL | **FK → `users.id`，RESTRICT** | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) |
+| `task_id` | 任務作用域 | `uuid` | NOT NULL | **FK → `task.id`，RESTRICT**；**部分唯一索引** `ix_task_membership_task_user_role_not_removed (task_id, user_id, task_role) WHERE membership_status <> 'removed'`：同一任務同一人同一角色只有一列未移除的 | — |
+| `user_id` | 真實使用者 | `uuid` | NOT NULL | **FK → `users.id`，RESTRICT**；索引 `ix_task_membership_user_status (user_id, membership_status)`（平台成員的可見範圍與讀生效角色用） | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) |
 | `task_role` | 任務角色 | `varchar(24)` | NOT NULL | CHECK 限 `project_leader`／`annotator`／`reviewer` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**加入時決定、之後唯讀**；**同一個人可以各有一列** |
-| `membership_status` | 成員狀態 | `varchar(16)` | NOT NULL | CHECK 限 `invited`／`active`／`disabled` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：啟用、停用、邀請中。**「邀請中」只能移除** |
+| `membership_status` | 成員狀態 | `varchar(16)` | NOT NULL | CHECK 限 `invited`／`active`／`disabled`／`removed` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：啟用、停用、邀請中。**「邀請中」只能移除**。`removed` 不是畫面上的狀態：移除不刪列，見下 |
 | `last_activity_at` | 最後活動 | `timestamptz` | **可空** | — | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 的「最後活動」。**原始規劃沒有這一欄**；盤點總帳把它歸為持久，見下 |
 | `created_at` | 加入時間 | `timestamptz` | NOT NULL | — | — |
 | `updated_at` | 最後狀態變更 | `timestamptz` | NOT NULL | — | — |
@@ -801,7 +809,9 @@ import PluginView from '@/components/PluginView.astro';
 這與[盤點總帳](./data-field-inventory.mdx)把它歸為**持久**一致，兩份文件不必再對齊。
 :::
 
-**「任務角色加入時決定、之後唯讀」在 DB 擋不住。** 唯一限制 `(task_id, user_id, task_role)` 只保證不重複，**不保證沒人 UPDATE 那一欄**——那要在應用層擋，或加一個拒絕更新該欄的觸發器。
+**移除不刪列，改標 `removed`。** [03-03](../../specs/03-task-management/03-task-detail.mdx#移除與停用的後果) 移除之後已提交的紀錄全部保留，而 §六、§七、§九 以成員資格記操作者的表都以 RESTRICT 指向這張表，有紀錄之後那一列就刪不掉；03-03 又允許以同一個角色重新加入（換角色要先移除再加入、沒接受的邀請要先移除再邀一次）。所以重新加入是新的一列，舊的那一列標 `removed` 留著，讓舊紀錄仍串得起來；唯一限制只算未移除的列。`removed` 與邀請中、停用一樣不算生效。
+
+**「任務角色加入時決定、之後唯讀」在 DB 擋不住。** 部分唯一索引只保證未移除的列不重複，**不保證沒人 UPDATE 那一欄**——那要在應用層擋，或加一個拒絕更新該欄的觸發器。
 
 ### `task_reviewer_roster_member` — 審核員與仲裁者名冊
 
@@ -1485,11 +1495,14 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- | :--- | :--- |
 | 2 | `user_deletion_request` 在備份之外那一份放在哪個儲存、怎麼同步，以及從備份還原後重新套用刪除的程序 | 從備份還原後重新套用刪除 | 有備份環境的正式部署 change |
 | 3 | `dataset_version.withdrawal_reason` 是否必填 | 這一欄的可空性與 CHECK | — |
+| 4 | 以 Email 邀請還沒有帳號的人時，邀請怎麼記：`task_membership.user_id` 維持必填，只收已有帳號的人，需要時另建一張邀請表 | 03-03 以 Email 邀請還沒有帳號的人；重複邀請同一個角色要依 Email 還是依帳號判斷 | 03-03 成員管理的 change |
 
 ## 決策紀錄
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-10 | `task`（第一批九欄）、`task_config_version`、`task_membership` 已以 Alembic revision `c5917723a094` 落地，欄位、型別、可空與限制照本字典；CHECK 名稱為 `ck_task_status_allowed`、`ck_task_name_length`、`ck_task_archived_pair`、`ck_task_config_version_version_no_positive`、`ck_task_membership_task_role_allowed`、`ck_task_membership_membership_status_allowed`，FK 為 `fk_task_created_by_user_id_users`、`fk_task_archived_by_user_id_users`、`fk_task_config_version_task_id_task`、`fk_task_membership_task_id_task`、`fk_task_membership_user_id_users`（RESTRICT）與延後複合 FK `fk_task_id_task_config_version`（NO ACTION，`DEFERRABLE INITIALLY DEFERRED`），兩種資料庫相同；延後複合 FK 在 PostgreSQL 建完三張表後以 `ALTER TABLE` 加上，SQLite 寫在建 `task` 的敘述裡，兩邊都不用 batch 重建；`downgrade` 連同資料刪三張表，SQLite 先依成員資格、設定版本、任務的順序刪列再刪表，因為 SQLite 的 DDL 不在交易裡，有列時延後的 FK 會在刪表那一句就檢查 | 已落地 14 張 → 17 張；三張表的「規劃，待 Alembic 落地後校正」 | [#1019](https://github.com/label-suite/label-suite/issues/1019) |
+| 2026-12-10 | 任務層授權（規劃，待 Alembic 落地後校正）：`task`、`task_config_version`、`task_membership` 三張一起落地，`task` 分批、第一批九欄，後補的 `NOT NULL` 欄位要在第一筆任務寫入之前補齊；`task.status` 的五個值定名；`task.updated_at` 的索引定為 `ix_task_updated_at_id (updated_at, id)`；`task_membership.user_id` 加 `ix_task_membership_user_status (user_id, membership_status)`；`task_membership.membership_status` 加 `removed`，移除不刪列，唯一 `(task_id, user_id, task_role)` 改成只算未移除列的部分唯一索引 `ix_task_membership_task_user_role_not_removed`；`task_config_version` 另有唯一 `(task_id, id)` 當複合 FK 父鍵；延後複合 FK 寫明 `DEFERRABLE INITIALLY DEFERRED` 與 NO ACTION；`config_payload` 依 [ADR-003 的 D7](../../development/adr/003-backend-architecture.mdx#d7-資料庫分兩層) 在 PostgreSQL 用 `jsonb`；`config_payload.outputs[]` 的每一項定為輸出類型清單的 key；待決加第 4 列（以 Email 邀請還沒有帳號的人，`user_id` 維持必填）；表、欄與單欄 FK 的數目不變 | `task.status` 只寫「CHECK 限五值」；`updated_at` 只寫「索引」；`config_payload` 的 `json`；`membership_status` 的三個值與唯一 `(task_id, user_id, task_role)` | [#1019](https://github.com/label-suite/label-suite/issues/1019) |
 | 2026-12-07 | `account_email_change_request` 的寫入者加上本人在個人設定更換連結的 Google 帳號：與連結 Google 帳號相同，在同一筆交易刪掉待驗證的 Email 變更；欄位與約束不變 | 寫入者只列連結 Google 帳號 | [#953](https://github.com/label-suite/label-suite/issues/953) |
 | 2026-12-07 | `users` 的寫入者加上本人在個人設定更換連結的 Google 帳號：改寫 `google_subject` 與 `google_email`、保留 `hashed_password`；欄位、型別、限制與索引都不變，沒有 Alembic migration | `google_email` 備註只列連結、自動連結與 Google 登入三種寫入 | [#953](https://github.com/label-suite/label-suite/issues/953) |
 | 2026-12-07 | `users.anonymized_code` 與 `user_deletion_request` 已以 Alembic revision `504d4e0682a9` 落地，型別、可空與限制照本字典：`anonymized_code` 為可空 `char(6)`、無預設值，唯一索引 `ix_users_anonymized_code`；`user_deletion_request` 的主鍵為 `pk_user_deletion_request`，沒有 FK 與其他索引；`downgrade` 先刪表與索引，再以原生 `DROP COLUMN` 移除欄位，不重建 `users`，`account_session` 的列與 Seeder 觸發器都保留 | 已落地 13 張 → 14 張；`anonymized_code` 與 `user_deletion_request` 的規劃標記 | [#942](https://github.com/label-suite/label-suite/issues/942) |
