@@ -25,7 +25,9 @@
         "backend/app/core/authz.py",
         "backend/app/core/authz_types.py",
         "backend/app/core/permissions.py",
-        "backend/app/modules/admin/service/matrix_provider.py"
+        "backend/app/modules/admin/service/matrix_provider.py",
+        "backend/app/modules/task/service/memberships.py",
+        "backend/app/modules/task/repository.py"
       ],
       "frontend": ["frontend/src/features/auth/route-guards.tsx"]
     }
