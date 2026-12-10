@@ -82,10 +82,10 @@ def stand_in(app: FastAPI) -> Iterator[None]:
         {"key": key, "group": "single", "name": {"zh-TW": key, "en": key.title()}}
         for key in ("free_text", "alpha", "beta")
     )
-    # nosemgrep: label-suite-test-dependency-overrides -- T4 the catalog is configuration; swapping it verifies the list follows config without code changes  # noqa: E501
+    # nosemgrep: label-suite-test-dependency-overrides -- T4 catalog is config, swapped on purpose
     app.dependency_overrides[get_output_type_catalog] = lambda: catalog
     yield
-    # nosemgrep: label-suite-test-dependency-overrides -- T4 the catalog is configuration; swapping it verifies the list follows config without code changes  # noqa: E501
+    # nosemgrep: label-suite-test-dependency-overrides -- T4 catalog is config, swapped on purpose
     app.dependency_overrides.pop(get_output_type_catalog, None)
 
 
