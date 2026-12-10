@@ -44,7 +44,7 @@ from tests.support.users import admin, member, refused_audit_writes
 pytestmark = pytest.mark.integration
 
 SERVICE_LOGGER = "app.modules.admin.service.role_settings"
-CHANGED = with_cell(initial_cells(), "reviewer", "dataset.export", True)
+CHANGED = with_cell(initial_cells(), "project_leader", "annotation.review", True)
 
 
 async def _save(
@@ -110,7 +110,7 @@ async def test_a_conflict_never_overwrites_the_other_admins_save(
 
     assert_error(response, 409, "ADMIN_ROLE_MATRIX_CONFLICT")
     rows = await stored_rows(role_db)
-    assert ("task", "reviewer", "dataset.export", True) in rows
+    assert ("task", "project_leader", "annotation.review", True) in rows
     assert ("system", "user", "task.create", True) in rows
     assert await stored_version(role_db) == 2
     assert await audit_count(role_db) == 1

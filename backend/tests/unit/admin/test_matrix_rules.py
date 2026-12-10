@@ -144,11 +144,11 @@ def test_a_cell_across_layers_is_named(role: str, key: str) -> None:
 def test_a_repeated_cell_is_named_once() -> None:
     cells = [
         *_initial(),
-        Cell("reviewer", "dataset.export", True),
-        Cell("reviewer", "dataset.export", False),
+        Cell("project_leader", "annotation.review", True),
+        Cell("project_leader", "annotation.review", False),
     ]
 
-    assert _invalid(cells) == [("reviewer", "dataset.export", "duplicate")]
+    assert _invalid(cells) == [("project_leader", "annotation.review", "duplicate")]
 
 
 def test_a_missing_cell_of_an_enabled_key_is_named() -> None:
@@ -278,12 +278,12 @@ def test_each_kind_of_damage_makes_the_stored_matrix_untrusted(
 def test_only_changed_cells_are_listed_in_display_order() -> None:
     stored = check_stored(_stored()).cells
     submitted = dict(stored)
-    submitted[("reviewer", "dataset.export")] = True
+    submitted[("project_leader", "annotation.review")] = True
     submitted[("user", "task.create")] = False
 
     assert diff_cells(stored, submitted) == (
         CellChange("user", "task.create", True, False),
-        CellChange("reviewer", "dataset.export", False, True),
+        CellChange("project_leader", "annotation.review", False, True),
     )
 
 

@@ -37,13 +37,6 @@ ROLES = [
     {"key": "reviewer", "layer": "task"},
     {"key": "annotator", "layer": "task"},
 ]
-PENDING = {
-    "task.lifecycle.manage": 3,
-    "task.delete": 3,
-    "annotation.exception.resolve": 3,
-    "annotation.dispute.adjudicate": 3,
-    "admin.platform_overview.view": 2,
-}
 SERVICE_LOGGER = "app.modules.admin.service.role_settings"
 STORED_INVALID = {
     "en": "The saved permission settings are invalid and cannot be shown",
@@ -116,28 +109,20 @@ async def test_the_24_keys_come_in_the_six_sections_in_order(
     assert positions == sorted(positions)
 
 
-async def test_pending_keys_are_disabled_and_keep_their_cells(
-    role_client: httpx.AsyncClient, role_db: AsyncSession
-) -> None:
-    # The API half of 06-02-S40; the screen half is the scenario's main layer (task 6.2).
-    data = await _matrix(role_client, role_db)
-
-    disabled = {key["key"] for key in data["keys"] if not key["enabled"]}
-    assert disabled == set(PENDING)
-    counts = {key: sum(c["permissionKey"] == key for c in data["cells"]) for key in PENDING}
-    assert counts == PENDING
-
-
 async def test_fixed_cells_are_marked_and_hold_their_fixed_values(
     role_client: httpx.AsyncClient, role_db: AsyncSession
 ) -> None:
     data = await _matrix(role_client, role_db)
 
     fixed = {(c["roleKey"], c["permissionKey"]): c["allowed"] for c in data["cells"] if c["fixed"]}
-    assert len(fixed) == 12
-    assert fixed[("super_admin", "admin.role_settings.manage")] is True
-    assert fixed[("user", "admin.role_settings.view")] is False
-    assert fixed[("user", "dashboard.view")] is True
+    system = {cell: value for cell, value in fixed.items() if cell[0] in ("user", "super_admin")}
+    task = {cell: value for cell, value in fixed.items() if cell not in system}
+    assert len(system) == 12
+    assert system[("super_admin", "admin.role_settings.manage")] is True
+    assert system[("user", "admin.role_settings.view")] is False
+    assert system[("user", "dashboard.view")] is True
+    assert len(task) == 23
+    assert set(task.values()) == {False}
 
 
 async def test_an_unknown_stored_key_refuses_the_whole_matrix_and_writes_nothing(

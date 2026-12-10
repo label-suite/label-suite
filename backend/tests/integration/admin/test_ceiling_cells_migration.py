@@ -184,3 +184,21 @@ async def test_a_downgrade_keeps_the_values_the_fix_changed(
         assert await stored_version(role_db) == 4
     finally:
         await run_alembic(matrix_db, "upgrade", "head")
+
+
+async def test_after_the_fix_the_reset_cells_read_back_fixed_off(
+    matrix_db: AsyncEngine, role_db: AsyncSession, role_client: httpx.AsyncClient
+) -> None:
+    """升版時把存成開的上限外格改成關 (the read half)."""
+    await _write(matrix_db, _turn_on(*ANNOTATOR_DETAIL), _turn_on(*REVIEWER_EXPORT))
+    await _rerun_fix(matrix_db)
+    browser, _ = await admin(role_client, role_db)
+
+    response = await browser.request("GET", MATRIX_PATH)
+
+    assert response.status_code == 200, response.text
+    data = response.json()["data"]
+    assert data["version"] == 4
+    cells = {(c["roleKey"], c["permissionKey"]): c for c in data["cells"]}
+    for role, key in (ANNOTATOR_DETAIL, REVIEWER_EXPORT):
+        assert (cells[(role, key)]["allowed"], cells[(role, key)]["fixed"]) == (False, True)

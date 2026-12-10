@@ -121,6 +121,7 @@ updatedAt: '2026-12-10'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-11 | 角色設定的固定格擴及 PRD 權限矩陣上限外的 23 個任務層格已落地並依實作校正：`getRoleMatrix` 回這些格 `fixed` 為真、`allowed` 為假，存成開時整份不回；`updateRoleMatrix` 擋下把它們打開，專案負責人的「以審核員身分審核」仍可打開；授權依賴、放行的角色與回應欄位都沒有改，§端點 正文不改（[§端點](#端點)） | 同日規劃列的「待實作後依程式校正」 | [#1022](https://github.com/label-suite/label-suite/issues/1022) |
 | 2026-12-11 | 角色設定的固定格擴及 PRD 權限矩陣上限外的 23 個任務層格（規劃，待實作後依程式校正）：`getRoleMatrix` 回這些格 `fixed` 為真，存成開時整份不回；`updateRoleMatrix` 擋下把它們打開；放行的角色、對到的 PRD 格與遮蔽都不變，沒有超出 PRD 權限矩陣（[§端點](#端點)） | `updateRoleMatrix` 的伺服器端檢查只擋平台成員的系統管理類格 | [#1022](https://github.com/label-suite/label-suite/issues/1022) |
 | 2026-12-10 | `deleteTask` 已落地並依實作校正：掛 `require_permission(task.list.view)`，放行的角色、判斷順序（`404`、`404`、`403`、`409`）與沒有 body 的 `204` 和規劃相同；`taskId` 的格式驗證排在授權依賴之後；端點總數照實際回到四十三（[§端點](#端點)） | 同日讀取端點落地列的「四十二個端點、`deleteTask` 仍規劃中」 | [#730](https://github.com/label-suite/label-suite/issues/730) |
 | 2026-12-10 | 任務列表的三個讀取端點已落地並依實作校正：`listTasks`、`getTaskListAccess`、`getTaskOutputTypeCatalog` 都掛 `require_permission(task.list.view)`，放行的角色、每列兩個布林的判定與回應的明列欄位和規劃相同；`outputType` 的名單驗證排在授權依賴之後；端點總數照實際是四十二，`deleteTask` 仍規劃中（[§端點](#端點)） | 開頭段的「四十三個端點」與同日規劃列中三個讀取端點的「待實作後依程式校正」 | [#730](https://github.com/label-suite/label-suite/issues/730) |

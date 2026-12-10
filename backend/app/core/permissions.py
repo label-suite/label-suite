@@ -11,6 +11,12 @@ outside it is off whatever the matrix stores. The ceiling is written out key by 
 derived from ``initial`` or ``fixed``: an initial value may be narrower than the ceiling
 (the project leader reviewing as a reviewer is inside it and starts off).
 
+Fixed cells come from two places. A system-layer key lists its fixed cells by hand (spec
+06-02 §固定格不能改 第 1 條). A task-layer key derives them from its ceiling: every cell
+outside the ceiling is fixed off, and no cell inside it is fixed (第 6 條、第 7 條), so the
+23 task-layer cells outside the ceiling cannot be saved on and a stored ``True`` on any of
+them makes the whole stored matrix untrusted.
+
 ``applicable_cells()`` derives the 62 applicable cells and their initial values from
 this registry. It is the reference the integration parity test compares the migrated
 matrix with; the migration itself keeps its own literal copy and never imports this
@@ -165,7 +171,11 @@ def _task(
 ) -> PermissionSpec:
     values = (leader, reviewer, annotator)
     initial: Mapping[str, bool] = MappingProxyType(dict(zip(TASK_ROLES, values, strict=True)))
-    return PermissionSpec(key, "task", section, enabled, initial, _NONE_FIXED, ceiling)
+    # A cell outside the ceiling is fixed off; a cell inside it is never fixed.
+    fixed: Mapping[str, bool] = MappingProxyType(
+        {role: False for role, inside in ceiling.items() if not inside}
+    )
+    return PermissionSpec(key, "task", section, enabled, initial, fixed, ceiling)
 
 
 _K = PermissionKey

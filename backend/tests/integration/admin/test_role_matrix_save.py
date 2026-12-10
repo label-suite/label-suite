@@ -61,7 +61,7 @@ async def test_a_changed_save_raises_the_version_and_returns_the_new_matrix(
     browser, _ = await admin(role_client, role_db)
 
     response = await _save(
-        browser, 1, with_cell(initial_cells(), "reviewer", "dataset.export", True)
+        browser, 1, with_cell(initial_cells(), "project_leader", "annotation.review", True)
     )
 
     assert response.status_code == 200, response.text
@@ -70,7 +70,7 @@ async def test_a_changed_save_raises_the_version_and_returns_the_new_matrix(
     assert data["changed"] is True
     assert data["matrix"]["version"] == 2
     assert len(data["matrix"]["cells"]) == 62
-    assert _value(data["matrix"], "reviewer", "dataset.export") is True
+    assert _value(data["matrix"], "project_leader", "annotation.review") is True
     assert await stored_version(role_db) == 2
 
 
@@ -79,13 +79,13 @@ async def test_a_saved_value_is_what_the_next_read_returns(
 ) -> None:
     # The API half of 06-02-S11; the browser journey is its main layer (task 10.1).
     browser, _ = await admin(role_client, role_db)
-    await _save(browser, 1, with_cell(initial_cells(), "reviewer", "dataset.export", True))
+    await _save(browser, 1, with_cell(initial_cells(), "project_leader", "annotation.review", True))
 
     response = await browser.request("GET", MATRIX_PATH)
 
     matrix = response.json()["data"]
     assert matrix["version"] == 2
-    assert _value(matrix, "reviewer", "dataset.export") is True
+    assert _value(matrix, "project_leader", "annotation.review") is True
     assert len(matrix["keys"]) == 24
     assert len(matrix["cells"]) == 62
 
@@ -110,8 +110,8 @@ async def test_a_cell_changed_and_changed_back_is_no_change(
 ) -> None:
     """[06-02-S48] Same version, same values: ``changed`` false, no version, no audit."""
     browser, _ = await admin(role_client, role_db)
-    cells = with_cell(initial_cells(), "reviewer", "dataset.export", True)
-    cells = with_cell(cells, "reviewer", "dataset.export", False)
+    cells = with_cell(initial_cells(), "project_leader", "annotation.review", True)
+    cells = with_cell(cells, "project_leader", "annotation.review", False)
 
     response = await _save(browser, 1, cells)
 
@@ -129,7 +129,7 @@ async def test_the_audit_record_lands_with_the_matrix(
     """[06-02-S57] One record: the actor, version 1 to 2 and exactly the changed cell."""
     browser, user = await admin(role_client, role_db)
 
-    await _save(browser, 1, with_cell(initial_cells(), "reviewer", "dataset.export", True))
+    await _save(browser, 1, with_cell(initial_cells(), "project_leader", "annotation.review", True))
 
     (event,) = await _audits(role_db)
     assert (event.action, event.target_type, event.target_id) == (
@@ -141,10 +141,17 @@ async def test_the_audit_record_lands_with_the_matrix(
     assert event.payload_summary == {
         "changes": {"version": {"from": 1, "to": 2}},
         "details": {
-            "cells": [{"role": "reviewer", "key": "dataset.export", "before": False, "after": True}]
+            "cells": [
+                {
+                    "role": "project_leader",
+                    "key": "annotation.review",
+                    "before": False,
+                    "after": True,
+                }
+            ]
         },
     }
-    assert ("task", "reviewer", "dataset.export", True) in await stored_rows(role_db)
+    assert ("task", "project_leader", "annotation.review", True) in await stored_rows(role_db)
     assert await stored_version(role_db) == 2
 
 
@@ -156,12 +163,12 @@ async def test_the_audit_difference_is_computed_from_the_stored_rows(
     cells = with_cell(initial_cells(), "user", "task.create", False)
     await _save(browser, 1, cells)
 
-    await _save(browser, 2, with_cell(cells, "reviewer", "dataset.export", True))
+    await _save(browser, 2, with_cell(cells, "project_leader", "annotation.review", True))
 
     events = await _audits(role_db)
     assert [e.payload_summary["details"]["cells"] for e in events] == [
         [{"role": "user", "key": "task.create", "before": True, "after": False}],
-        [{"role": "reviewer", "key": "dataset.export", "before": False, "after": True}],
+        [{"role": "project_leader", "key": "annotation.review", "before": False, "after": True}],
     ]
 
 
@@ -170,7 +177,7 @@ async def test_changing_a_cell_and_changing_it_back_restores_the_initial_matrix(
 ) -> None:
     """[06-02-S34] Two saves later the 62 cells equal the initial matrix again."""
     browser, _ = await admin(role_client, role_db)
-    await _save(browser, 1, with_cell(initial_cells(), "reviewer", "dataset.export", True))
+    await _save(browser, 1, with_cell(initial_cells(), "project_leader", "annotation.review", True))
 
     response = await _save(browser, 2, initial_cells())
 
@@ -188,7 +195,9 @@ async def test_missing_cells_of_a_pending_key_keep_their_stored_values(
     for role in ("project_leader", "reviewer", "annotator"):
         cells = without_cell(cells, role, "task.lifecycle.manage")
 
-    response = await _save(browser, 1, with_cell(cells, "reviewer", "dataset.export", True))
+    response = await _save(
+        browser, 1, with_cell(cells, "project_leader", "annotation.review", True)
+    )
 
     assert response.status_code == 200, response.text
     assert response.json()["data"]["changed"] is True
@@ -231,7 +240,7 @@ async def test_a_save_stamps_the_audit_event_and_the_rows_with_one_time(
     _, user = await admin(role_client, role_db)
 
     clock, changed = await _save_with_clock(
-        role_db, user.id, with_cell(initial_cells(), "reviewer", "dataset.export", True)
+        role_db, user.id, with_cell(initial_cells(), "project_leader", "annotation.review", True)
     )
 
     assert changed is True
@@ -240,8 +249,8 @@ async def test_a_save_stamps_the_audit_event_and_the_rows_with_one_time(
     cell_query = (
         select(AdminRolePermission.updated_at)
         .where(
-            AdminRolePermission.role_key == "reviewer",
-            AdminRolePermission.permission_key == "dataset.export",
+            AdminRolePermission.role_key == "project_leader",
+            AdminRolePermission.permission_key == "annotation.review",
         )
         .execution_options(populate_existing=True)
     )
