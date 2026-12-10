@@ -46,13 +46,13 @@
 
 ## 2. 任務模組：讀任務成員身分，接上授權第 2 段
 
-- [ ] 2.1 讀生效中的任務角色（決策 3；D1、D3；system-design §元件清單 Service 與 Repository 列、§給使用者的介面說明 `TaskRoleReader`）：
+- [x] 2.1 讀生效中的任務角色（決策 3；D1、D3；system-design §元件清單 Service 與 Repository 列、§給使用者的介面說明 `TaskRoleReader`）：
   - `backend/app/modules/task/repository.py`：模組層函式 `active_membership(user_id)`（有效成員的 SQL 條件只寫這一處：`membership_status = 'active'`，加上以 `EXISTS` 確認任務的 `archived_at` 為空）與 `TaskMembershipRepository.active_role_rows(task_ids, user_id)`（一個 `SELECT`，不 commit；資料庫裡不是三種任務角色之一的值不回）。
   - `backend/app/modules/task/service/memberships.py`：`TaskRoleReader.active_roles(db, task_id, user_id)` 與 `active_roles_by_task(db, task_ids, user_id)`，兩者走同一個查詢、只讀、不快取；`active_roles_by_task` 超過 `MAX_TASK_IDS`（100）丟 `ValueError`，空集合不查詢，每個傳入的任務都在結果裡，沒有角色時是空集合。由 `service/__init__.py` 匯出。
   - `backend/app/core/authz.py`：`TaskMembershipReader.active_roles` 的 docstring 補上已移除的成員資格與已封存任務的成員也不回角色。
   - 先寫測試：`backend/tests/integration/task/test_task_role_reader.py`（兩種資料庫）：生效角色（單一與多角色）；停用、邀請中、已移除讀不到；移除後以同一個角色再加入讀得到新的那一列；已封存任務對每一種成員狀態都讀不到；只在別的任務有角色、任務不存在都讀不到；批次回每個任務的生效角色，沒有角色的任務是空集合；100 個任務恰好一次查詢（以 SQLAlchemy 的 `before_cursor_execute` 事件計數）；101 個丟 `ValueError`；空集合回空、沒有查詢。`backend/tests/unit/task/__init__.py` 與 `backend/tests/unit/task/test_task_role_reader.py`：session 的 `execute` 丟 `sqlalchemy.exc.OperationalError` 時，兩個方法以至少一個任務呼叫都把它原樣往上傳（spec「讀不到成員身分或矩陣時請求失敗而不是回報為否」的成員身分那一半）。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/task/ -m 'not redis'`；`uv run pytest tests/unit/task/`；`uv run lint-imports`、`uv run mypy --strict app`。[@backend-developer]
-- [ ] 2.2 組裝，並讓任務範圍授權的整合測試改走真實資料（決策 1、8；D5；system-design T8「接上 `TaskRoleReader` 之後要改的既有測試」）：
+- [x] 2.2 組裝，並讓任務範圍授權的整合測試改走真實資料（決策 1、8；D5；system-design T8「接上 `TaskRoleReader` 之後要改的既有測試」）：
   - `backend/app/main.py`：`create_app` 放 `app.state.task_membership_reader = TaskRoleReader()`，docstring 拿掉「沒有實作者」的說明。
   - `backend/tests/unit/test_main.py`：`test_the_admin_matrix_provider_is_wired_and_no_membership_reader_is` 改成斷言 `app.state.task_membership_reader` 是 `TaskRoleReader`，並改名。
   - `backend/tests/support/task_authz.py`（新）：從 `backend/tests/integration/test_authz_task.py` 搬出登入與斷言的 helper，成員資格改以 `tests/factories/tasks.py` 寫進資料庫。
@@ -61,7 +61,7 @@
   - `backend/tests/integration/test_authz_task_matrix.py`（新；會改矩陣的測試用 `matrix_db`）：spec「任務層的格關掉後下一次操作被拒」；任務範圍的白名單外鍵對專案負責人回 `403 PERMISSION_DENIED`；審核員 × `task.detail.view` 那一列被刪除後審核員回 `403`、專案負責人仍成功；矩陣版本那一列被刪除後任務範圍的操作回 `403`。
   - 依實作校正常駐文件：`docs/diagrams/architecture/backend-modules.mdx` 依 system-design §常駐文件異動 兩張表中屬 `task` 模組、組裝與測試輔助的各列（§模組一覽、§預定模組與資料表歸屬、§task 的開頭、分層表、Class 圖與「授權第 2 步讀生效中的任務角色」、§目錄、§app factory 與 lifespan、§資料庫雙層 的延後 FK、§新增業務模組的檢查清單、§測試輔助、§已知限制）；`docs/diagrams/architecture/error-codes.mdx` §通用碼 `NOT_FOUND` 的觸發條件（已移除、已封存）；`docs/diagrams/architecture/endpoint-authorization.mdx` §不在本表的路徑（探測路由讀資料庫裡的成員資格）與 §已知限制。跑 `pnpm check:specs`、`node scripts/check-citations.mjs --strict`。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/test_authz_task.py tests/integration/test_authz_task_matrix.py tests/integration/test_authz_platform.py tests/integration/test_harness_parity.py tests/integration/test_app_assembly.py -m 'not redis'`；`uv run pytest tests/unit/test_main.py tests/unit/test_size_limits.py`。[@backend-developer]
-- [ ] 2.3 重新產生 openapi.json 與前端型別並確認與 api-contract 一致：`pnpm run api:sync` 後三處都沒有差異（`task` 的 router 不掛、沒有 `task` tag，api-contract §為什麼沒有 API 變更）。跑共同約定的後端全套檢查七項。完成後可勾的 #1019 驗收條件：「兩種資料庫都有測試：有效成員、停用或移除的成員、權限格被關掉、未知鍵」。[@backend-developer]
+- [x] 2.3 重新產生 openapi.json 與前端型別並確認與 api-contract 一致：`pnpm run api:sync` 後三處都沒有差異（`task` 的 router 不掛、沒有 `task` tag，api-contract §為什麼沒有 API 變更）。跑共同約定的後端全套檢查七項。完成後可勾的 #1019 驗收條件：「兩種資料庫都有測試：有效成員、停用或移除的成員、權限格被關掉、未知鍵」。[@backend-developer]
 
 ## 3. 共用層：PRD 上限與共用的判格函式
 
