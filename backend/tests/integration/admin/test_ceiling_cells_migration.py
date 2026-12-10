@@ -45,6 +45,7 @@ VERSION = sa.table(
     sa.column("version", sa.Integer),
     sa.column("updated_at", sa.DateTime(timezone=True)),
 )
+ALEMBIC_VERSION = sa.table("alembic_version", sa.column("version_num", sa.String))
 
 ANNOTATOR_DETAIL = ("annotator", "task.detail.view")
 REVIEWER_EXPORT = ("reviewer", "dataset.export")
@@ -178,7 +179,7 @@ async def test_a_downgrade_keeps_the_values_the_fix_changed(
     await run_alembic(matrix_db, "downgrade", "-1")
     try:
         async with matrix_db.connect() as conn:
-            current = await conn.execute(sa.text("SELECT version_num FROM alembic_version"))
+            current = await conn.execute(sa.select(ALEMBIC_VERSION.c.version_num))
             assert list(current.scalars()) == [PRIOR_REVISION]
         assert _task_row(ANNOTATOR_DETAIL, False) in await stored_rows(role_db)
         assert await stored_version(role_db) == 4
