@@ -805,7 +805,7 @@
      "name": "allowed",
      "type": "boolean",
      "required": "required",
-     "note": "是否允許；固定格另加 CHECK。來源：06-02：開或關兩種；「唯讀」由兩個鍵的組合表達，不是第三種值"
+     "note": "是否允許；平台層的固定格另加 CHECK；任務層 PRD 上限外的固定格不加 CHECK，由應用層擋。來源：06-02：開或關兩種；「唯讀」由兩個鍵的組合表達，不是第三種值"
     },
     {
      "name": "updated_at",
