@@ -232,6 +232,52 @@ describe("刪除的結果", () => {
     });
   });
 
+  it("deleting on page two without New Task holds focus on the table, then moves it to page one's first row", async () => {
+    const user = userEvent.setup();
+    const target = taskItem({ name: "第二頁要刪的草稿" });
+    const firstPage = Array.from({ length: 20 }, (_, index) =>
+      taskItem({ name: `第一頁任務 ${String(index + 1)}` }),
+    );
+    let archived = false;
+    const pageOne = gate();
+    server.use(
+      catalogHandler(),
+      accessHandler(false),
+      listHandler(async (request) => {
+        const offset = new URL(request.url).searchParams.get("offset");
+        if (offset === "20") {
+          return HttpResponse.json(
+            pageBody({ items: archived ? [] : [target], total: archived ? 20 : 21, offset: 20 }),
+          );
+        }
+        if (archived) await pageOne.wait;
+        return HttpResponse.json(pageBody({ items: firstPage, total: archived ? 20 : 21 }));
+      }),
+      deleteHandler(() => {
+        archived = true;
+        return deleted();
+      }),
+    );
+    renderTaskList({ url: `${LIST_PATH}?page=2` });
+    await screen.findByRole("link", { name: target.name });
+    const { dialog } = await openDialog(user, target.name);
+
+    await user.click(within(dialog).getByRole("button", { name: "刪除" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+    // Page one is still on its way: focus waits on the table, never on a row about to go.
+    expect(screen.getByRole("region", { name: "任務列表" })).toHaveFocus();
+    await act(async () => {
+      pageOne.open();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "第一頁任務 1" })).toHaveFocus();
+    });
+  });
+
   it("[03-01-S62] 系統管理員可以刪除草稿任務 (the screen half): the list goes back to the first page", async () => {
     const user = userEvent.setup();
     const target = taskItem({ name: "第二頁的草稿" });

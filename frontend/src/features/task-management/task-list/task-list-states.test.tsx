@@ -245,6 +245,51 @@ describe("第一次載入、空狀態與載入失敗", () => {
     expect(list.count()).toBe(1);
   });
 
+  it("one Retry rereads the catalog and then the list, keeping the error row loading until both answer", async () => {
+    const user = userEvent.setup();
+    const listGate = gate();
+    let catalogCalls = 0;
+    const list = listHandler(async () => {
+      await listGate.wait;
+      return HttpResponse.json(pageBody({ items: [taskItem({ name: "重試後才有的任務" })] }));
+    });
+    server.use(
+      http.get(CATALOG_URL, () => {
+        catalogCalls += 1;
+        return catalogCalls === 1
+          ? taskErrorResponse("INTERNAL_ERROR", 500)
+          : HttpResponse.json({
+              success: true,
+              code: "OK",
+              message: "Success",
+              data: { outputTypes: [{ key: "single_label", name: "單一標籤", group: "single" }] },
+              timestamp: "2026-12-10T08:00:00.000Z",
+              traceId: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5f",
+            });
+      }),
+      accessHandler(true),
+      list,
+    );
+    renderTaskList();
+    await user.click(await screen.findByRole("button", { name: "重試" }));
+
+    // The catalog has answered and the list is on its way: still the error row, Retry loading.
+    await waitFor(() => {
+      expect(list.count()).toBe(1);
+    });
+    expect(catalogCalls).toBe(2);
+    expect(screen.getByText("任務列表載入失敗")).toBeVisible();
+    expect(screen.getByRole("button", { name: "重試" })).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    await act(async () => {
+      listGate.open();
+      await Promise.resolve();
+    });
+    expect(await screen.findByRole("link", { name: "重試後才有的任務" })).toBeVisible();
+    expect(screen.queryByText("任務列表載入失敗")).not.toBeInTheDocument();
+  });
+
   it("列表載入失敗時新增任務照實顯示", async () => {
     server.use(
       catalogHandler(),

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -62,22 +62,42 @@ function useOpenTask(notify: Notify): (task: TaskListItem) => void {
   };
 }
 
+/** The table's scroll region: it stays while rows come and go, and takes focus. */
+function tableRegion(card: HTMLElement | null): HTMLElement | null {
+  return card?.querySelector<HTMLElement>("[data-slot='data-table']") ?? null;
+}
+
+/** 「新增任務」 in the toolbar, when it is shown. */
+function createLink(card: HTMLElement | null): HTMLElement | null {
+  return card?.parentElement?.querySelector<HTMLElement>("[role='search'] a[href]") ?? null;
+}
+
 /**
  * Where focus goes once a task is archived (task-list ui-design §響應式與 a11y
- * 焦點, as user management does): 「新增任務」, or the first row left when that
- * button is not shown, or the table when no row is left.
+ * 焦點, as user management does): 「新增任務」 when it is shown. Otherwise the
+ * table holds focus until the list read again after the archive has answered,
+ * then the first row takes it (useFocusFirstRowWhenRead); a row of the old
+ * page would unmount under focus.
  */
-function focusAfterArchive(card: HTMLElement | null, archivedId: string): HTMLElement | null {
-  const page = card?.parentElement ?? null;
-  const create = page?.querySelector<HTMLElement>("[role='search'] a[href]") ?? null;
-  if (create !== null) return create;
-  const rows = Array.from(card?.querySelectorAll<HTMLElement>("tbody tr[data-task-id]") ?? []);
-  const first = rows.find((row) => row.dataset.taskId !== archivedId);
-  return (
-    first?.querySelector<HTMLElement>("a[href]") ??
-    card?.querySelector<HTMLElement>("[data-slot='data-table']") ??
-    null
-  );
+function useFocusFirstRowWhenRead(
+  area: TaskListModel["area"],
+  card: RefObject<HTMLDivElement | null>,
+): () => void {
+  const [waiting, setWaiting] = useState(false);
+  const settled = area.kind === "empty" || (area.kind === "rows" && !area.busy);
+
+  useEffect(() => {
+    if (!waiting || !settled) return;
+    setWaiting(false);
+    const region = tableRegion(card.current);
+    // Only while focus is still where the delete left it.
+    if (region === null || document.activeElement !== region) return;
+    card.current?.querySelector<HTMLElement>("tbody tr[data-task-id] a[href]")?.focus();
+  }, [waiting, settled, card]);
+
+  return () => {
+    setWaiting(true);
+  };
 }
 
 /** The task a delete confirmation is open for, and the button that opened it. */
@@ -108,6 +128,7 @@ export function TaskListView({ model, notify, notice }: TaskListViewProps) {
     onAccessLost: model.reportAccessLoss,
   });
   const open = useOpenTask(notify);
+  const awaitFirstRow = useFocusFirstRowWhenRead(model.area, cardRef);
   useDetailDeniedNotice(notify);
 
   return (
@@ -149,7 +170,12 @@ export function TaskListView({ model, notify, notice }: TaskListViewProps) {
           returnFocus={() => {
             const archived = deletedRef.current;
             deletedRef.current = false;
-            if (archived) return focusAfterArchive(cardRef.current, target.task.id);
+            if (archived) {
+              const create = createLink(cardRef.current);
+              if (create !== null) return create;
+              awaitFirstRow();
+              return tableRegion(cardRef.current);
+            }
             if (target.button.isConnected) return target.button;
             return cardRef.current?.querySelector<HTMLElement>("[data-slot='data-table']") ?? null;
           }}

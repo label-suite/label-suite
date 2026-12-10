@@ -114,11 +114,36 @@ function rowsOf(page: TaskListItemPage, current: number, busy: boolean): ListAre
   };
 }
 
-/** Changes whenever either read answers, so a retry knows when it is over. */
-function answerStamp({ catalog, list }: ListAreaInputs): string {
-  return [catalog.dataUpdatedAt, catalog.errorUpdatedAt, list.dataUpdatedAt, list.errorUpdatedAt]
-    .map(String)
-    .join(":");
+/** When each read last answered or failed, so a retry can tell a new answer from an old one. */
+interface Stamps {
+  /** The catalog's last failure. */
+  catalogError: number;
+  /** The list's last answer. */
+  listData: number;
+  /** The list's last failure. */
+  listError: number;
+}
+
+function stampsOf({ catalog, list }: ListAreaInputs): Stamps {
+  return {
+    catalogError: catalog.errorUpdatedAt,
+    listData: list.dataUpdatedAt,
+    listError: list.errorUpdatedAt,
+  };
+}
+
+/**
+ * A retry is over once it has an outcome: the catalog failed again, or the
+ * list (read after the catalog, D21) answered or failed. The catalog answering
+ * alone is not the end: the list still has to come back (ui-design §畫面狀態
+ * loading（重試）).
+ */
+function retryOver(started: Stamps, now: Stamps): boolean {
+  return (
+    now.catalogError > started.catalogError ||
+    now.listData > started.listData ||
+    now.listError > started.listError
+  );
 }
 
 /** The list area, before rows: the recheck, the catalog and a failed list read. */
@@ -171,17 +196,20 @@ function usePageCorrections(
 
 /** Retry, and whether a retry is waiting for its answer (S35). */
 function useRetry(input: ListAreaInputs) {
-  const [retryStamp, setRetryStamp] = useState<string | null>(null);
-  const stamp = answerStamp(input);
+  const [started, setStarted] = useState<Stamps | null>(null);
+  const now = stampsOf(input);
   const { catalog, list, refetchAccess } = input;
-  // Retry reads the catalog when it failed, else the list, and New Task's permission with them.
+  const over = started !== null && retryOver(started, now);
+  if (over) setStarted(null);
+  // One Retry reads again whatever failed: the catalog first (the list waits for it and then
+  // reads by itself), otherwise the list; and New Task's permission with them.
   const retry = () => {
-    setRetryStamp(stamp);
+    setStarted(now);
     if (failed(catalog)) void catalog.refetch();
     else void list.refetch();
     void refetchAccess();
   };
-  return { retry, retrying: retryStamp === stamp };
+  return { retry, retrying: started !== null && !over };
 }
 
 /** Decides the list area and makes the corrections an answer calls for. */
