@@ -30,7 +30,7 @@
 
 #### Scenario: 網址帶範圍參數不改變範圍
 
-- **WHEN** 平台成員 A 只參與 T1、T2，他開 `/task-management/task-list?user=B&scope=all`，前端同時送出 `GET /api/v1/tasks?userId=B&scope=all`
+- **WHEN** 平台成員 A 只參與 T1、T2，他開 `/task-management/task-list?user=B&scope=all`，另以 API 直接送出 `GET /api/v1/tasks?userId=B&scope=all`
 - **THEN** 列表只顯示 T1、T2；API 回覆 `200`，`data.items` 恰好是 T1、T2，不因那兩個參數回 `422`
 
 #### Scenario: 成員資格失效後看不到那個任務
@@ -90,7 +90,7 @@
 
 - **WHEN** 權限設定把平台成員的 `task.list.view` 關掉，平台成員沒有開著任何任務列表頁籤，停在 `/dashboard/dashboard` 點側欄「任務管理」；另一次，系統管理員的那一格被關掉，他在網址列直接開 `/task-management/task-list`
 - **THEN** 兩人都停在 `/dashboard/dashboard`，頁首之後、版面內容之前顯示一次「無權限檢視任務列表」
-- **AND** 從點下去到回到儀表板，畫面上沒有出現任何任務名稱，也沒有任務列表的工具列或表格；工作頁籤列沒有任務列表頁籤
+- **AND** 從點下去到回到儀表板，畫面上沒有出現任何任務名稱或筆數；工作頁籤列沒有任務列表頁籤
 - **AND** 重新整理儀表板後那句說明不再出現，網址沒有 query string
 
 #### Scenario: 那一格缺列也進不來
@@ -212,7 +212,8 @@
 #### Scenario: 讀矩陣失敗時列表回錯誤外層
 
 - **WHEN** 平台成員送出 `GET /api/v1/tasks`，讀 `task.detail.view` 的格時資料庫連不上
-- **THEN** 系統回覆 `503 DATABASE_UNAVAILABLE` 的錯誤外層，不回 `200` 與 `canViewDetail` 全為 `false` 的列表
+- **THEN** 系統回覆 `500`，body 是錯誤外層：`success` 為 `false`、`code` 為 `INTERNAL_ERROR`、`data` 為 `null`，不含堆疊或內部識別碼
+- **AND** 回應不是 `200`，也不是每一列 `canViewDetail` 都為 `false` 的列表
 
 ### Requirement: 任務列以六欄顯示且輸出類型逐項成為標籤
 
@@ -288,7 +289,7 @@
 
 #### Scenario: 用標記階段的內部值搜尋仍會命中
 
-- **WHEN** 介面是繁體中文，T1 是正式標記中（標記階段的內部的值 `official_run`），T2 是試標中，名稱都不含 `official`，使用者搜尋 `official_run`
+- **WHEN** 介面是繁體中文，T1 是已完成（狀態的內部的值 `completed`，標記階段的內部的值 `official_run`），T2 是試標中，名稱都不含 `official`，使用者搜尋 `official_run`
 - **THEN** 結果只有 T1
 
 #### Scenario: 用輸出類型的內部值搜尋仍會命中
@@ -298,7 +299,7 @@
 
 #### Scenario: 搜尋只比對目前語言
 
-- **WHEN** 介面是繁體中文，T1 是試標中（英文顯示文字 `Dry Run in Progress`），`progress` 這個字不出現在任何任務名稱、任何分類欄位的中文顯示文字或內部的值裡，使用者搜尋 `progress`
+- **WHEN** 介面是繁體中文，T1 的狀態是等待 IAA 確認（英文顯示文字 `Awaiting IAA Confirmation`，內部的值 `waiting_iaa_confirmation`）；`awaiting` 這個字不出現在任何任務名稱、任何分類欄位的中文顯示文字或任何內部的值裡；使用者搜尋 `Awaiting`
 - **THEN** T1 不在結果裡；表格內顯示「找不到符合條件的任務」
 
 #### Scenario: 搜尋不比對更新時間

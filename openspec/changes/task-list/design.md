@@ -110,14 +110,14 @@
 
 依 ui-design §共用層異動；D18、D25。
 
-| 檔案                                                          | 異動                                                                                     | 為什麼不在 feature 內做                                          |
-| :------------------------------------------------------------ | :--------------------------------------------------------------------------------------- | :--------------------------------------------------------------- |
-| `features/app-shell/blocked-notice-state.ts`、`appShell.json` | 第四種擋下說明 `taskListView`                                                            | 說明由儀表板既有的 `BlockedNotice` 讀，不改儀表板頁              |
-| `lib/route-paths.ts`                                          | `TASK_NEW_HREF` 與 `taskDetailHref(taskId)`                                              | 位址只有一份；#759、#763 建頁時沿用                              |
-| `lib/use-locked-submit.ts`                                    | 從 `features/admin/user-management/dialog-lock.ts` 搬出 `useLockedSubmit`、`closeEvents` | 第二個 feature 要用，依 F5 往下搬；使用者管理改 import，行為不變 |
-| `components/ui/empty.tsx`                                     | 加表格儲存格尺寸                                                                         | 設計系統 `.empty-state-cell`，三種空與錯誤列共用                 |
-| `styles/theme.css`、`components/ui/badge.tsx`                 | `--official-run*` 三個語意名稱與 `official` 變體                                         | feature 不得直接讀 `tokens.css`（D18）                           |
-| `app/router.tsx`                                              | 註冊路由與 `handle.workspaceTab`                                                         | 頁籤層只靠路由宣告                                               |
+| 檔案                                                          | 異動                                                                                     | 為什麼不在 feature 內做                                                                                                                                                               |
+| :------------------------------------------------------------ | :--------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `features/app-shell/blocked-notice-state.ts`、`appShell.json` | 第四種擋下說明 `taskListView`                                                            | 說明由儀表板既有的 `BlockedNotice` 讀，不改儀表板頁                                                                                                                                   |
+| `lib/route-paths.ts`                                          | `TASK_NEW_HREF` 與 `taskDetailHref(taskId)`                                              | 位址只有一份；#759、#763 建頁時沿用                                                                                                                                                   |
+| `lib/use-locked-submit.ts`                                    | 從 `features/admin/user-management/dialog-lock.ts` 搬出 `useLockedSubmit`、`closeEvents` | 第二個 feature 要用，依 F5 往下搬；搬移時把鎖從 state 改成同步旗標，修正原本同一輪渲染前的第二次點擊會重複送出的缺陷（`AGENTS.md` §Required Behaviors，PR 寫明）；使用者管理改 import |
+| `components/ui/empty.tsx`                                     | 加表格儲存格尺寸                                                                         | 設計系統 `.empty-state-cell`，三種空與錯誤列共用                                                                                                                                      |
+| `styles/theme.css`、`components/ui/badge.tsx`                 | `--official-run*` 三個語意名稱與 `official` 變體                                         | feature 不得直接讀 `tokens.css`（D18）                                                                                                                                                |
+| `app/router.tsx`                                              | 註冊路由與 `handle.workspaceTab`                                                         | 頁籤層只靠路由宣告                                                                                                                                                                    |
 
 中性徽章沿用 `neutral`，淺色底色與原型不同，是已核可例外（D25），不加變體。元件展示頁的 Token 對照區塊仍只顯示已核可 artifact 的四組（`theme-mapping.ts` 的 `approvedVariables`），不加 `--official-run*`；新的三組由 `design-token-mapping` 的對照層 Scenario 守。
 
@@ -167,9 +167,9 @@ ui-design §共用層異動 只寫了「加新增任務位址與前往任務詳�
 - [`limit` 上限與 `MAX_TASK_IDS` 日後各改各的] → unit 測試綁住兩者，`active_roles_by_task` 超過時丟 `ValueError`，不會靜默截斷（sd T9）。
 - [前後端兩份狀態文字漂移] → 決策 6 的對照測試。
 - [任務詳情與新增任務的位址在 #763、#759 改掉] → 位址只在 `route-paths.ts`（決策 12）；改了要同步本單 spec 的三個 Scenario，由改的那張單處理。
-- [共用層與同時進行的單撞車] → 本單執行期間不和其他產品單並行（`AGENTS.md` Dispatch）；`useLockedSubmit` 搬移由使用者管理既有的測試守住行為不變。
+- [共用層與同時進行的單撞車] → 本單執行期間不和其他產品單並行（`AGENTS.md` Dispatch）；`useLockedSubmit` 搬移時改成同步旗標，新測試先在舊實作上紅燈證明重複送出、改後轉綠，使用者管理既有測試守住其餘行為。
 - [測試工廠預設的輸出類型改掉，影響 #1019 的測試] → 只改 `add_task` 的預設，`test_task_constraints.py` 直接寫 `config_payload` 的那一支不受影響；兩種資料庫重跑 `backend/tests/integration/task/` 確認。
-- [ui-design 的 UI-7 仍標待裁定、未同步 D25] → 實作照 D25 沿用 `neutral`；交 `ui-ux` 同步文件，不影響程式。
+- [中性徽章的淺色底色與原型不同] → D25 已核可為例外，ui-design 已同步（d79c93af）；實作照 D25 沿用 `neutral`。
 
 ## Migration Plan
 
