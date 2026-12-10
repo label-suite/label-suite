@@ -69,7 +69,9 @@
 
 system-design §元件清單 要在 `authz.py` 加 `TaskCells`（含 `allows`）、`Authorizer.task_cells` 與 `_cells_pass`。照本專案的 docstring 寫法約 70 計數行，`authz.py` 會從 372 超過 400；B11 不加 `EXEMPTIONS`。
 
-決定：第 3 組的第一個 task 先做純搬移、不改行為。把 `ConditionKind`、`MatrixLookup`、`AccessContext`、`AccessGrant` 與三個 Protocol（`PermissionMatrixProvider`、`TaskMembershipReader`、`AccessCondition`）共約 90 計數行搬到新檔 `backend/app/core/authz_types.py`；`authz.py` 從那裡 import，並照舊列在 `__all__`，所以每一處 `from app.core.authz import …` 都不改。`PermissionDeniedError`、`GroundTruthBarrier`、`Authorizer`、`get_authorizer`、`require_permission` 與路徑參數的 helper 留在 `authz.py`；system-design 指定的 `TaskCells`、`task_cells`、`_cells_pass` 也照它放在 `authz.py`。搬完約 290 行，三樣都加完約 360 行。`authz_types.py` 只 import `app.core` 與標準庫、SQLAlchemy 的型別。
+決定：第 3 組的第一個 task 先做純搬移、不改行為。把 `ConditionKind`、`MatrixLookup`、`AccessContext`、`AccessGrant` 與三個 Protocol（`PermissionMatrixProvider`、`TaskMembershipReader`、`AccessCondition`）共約 90 計數行搬到新檔 `backend/app/core/authz_types.py`；`authz.py` 從那裡 import，並照舊列在 `__all__`，所以每一處 `from app.core.authz import …` 都不改。`PermissionDeniedError`、`GroundTruthBarrier`、`Authorizer`、`get_authorizer`、`require_permission` 與路徑參數的 helper 留在 `authz.py`；system-design 指定的 `TaskCells`、`task_cells`、`_cells_pass` 也照它放在 `authz.py`。搬完約 290 行，三樣都加完約 360 行。
+
+後備方案：4.1 完成後若 `authz.py` 仍超過 400 計數行，下一步把 `TaskCells` 與公開的 `cells_pass`（由私有的 `_cells_pass` 改名公開）一起搬到 `authz_types.py`，`authz.py` 仍從那裡 import 並列在 `__all__`，呼叫端不必改；這是第二次純搬移，不得改行為，也不加 `EXEMPTIONS`。`authz_types.py` 只 import `app.core` 與標準庫、SQLAlchemy 的型別。
 
 同一個 task 把 `backend/app/core/authz_types.py` 加進 `critical-coverage.json` 的「授權與權限檢查」（同 role-settings 把 `admin/service.py` 拆成套件時改清單的做法），並在 `backend-modules.mdx` §`core/` 各模組 加一列、改 `authz.py` 那一列列出的名稱。
 
@@ -111,22 +113,22 @@ system-design §元件清單 要在 `authz.py` 加 `TaskCells`（含 `allows`）
 
 新增的測試與檔案（路徑相對於 `backend/`；每個檔守 400 計數行）：
 
-| 檔案                                               | 層          | 涵蓋                                                                                                                                                                                                       | 組  |
-| :------------------------------------------------- | :---------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-- |
-| `tests/integration/task/test_task_schema.py`       | integration | `database-migration` 的「升到最新後有三張任務表且沒有資料」「三張任務表的約束名稱在兩種資料庫相同」「三張表在兩種資料庫都能升級也能還原」，revision 接在前一個 head 之上，以及 model 與 migration 沒有落差 | 1   |
-| `tests/integration/task/test_task_constraints.py`  | integration | 「任務組三張表擋下不合法的值」「任務與第一份設定要在同一個交易寫完」「已移除的成員資格不擋同一個角色再加入」                                                                                               | 1   |
-| `tests/integration/task/test_task_role_reader.py`  | integration | `TaskRoleReader` 單一與批次讀取、只認啟用、停用／邀請中／已移除／已封存讀不到、移除後再加入、上限 100、空集合不查詢、100 個任務只有一次查詢                                                                | 2   |
-| `tests/unit/task/test_task_role_reader.py`         | unit        | session 的 `execute` 丟例外時原樣往上傳                                                                                                                                                                    | 2   |
-| `tests/integration/test_authz_task_matrix.py`      | integration | 任務範圍第 3 步在真實矩陣上：「任務層的格關掉後下一次操作被拒」、任務範圍的白名單外鍵、任務層格缺列、矩陣版本不存在                                                                                        | 2   |
-| `tests/unit/test_authorizer_ceiling.py`            | unit        | 上限外的格存成開仍拒絕、聯集裡只有上限外的格為開時拒絕、專案負責人 ×「以審核員身分審核」在上限內、平台成員 × 系統管理類的格在替身裡設成開時第 3 步與 `allows_system_role` 仍當關                           | 3   |
-| `tests/integration/test_authz_task_ceiling.py`     | integration | 「存檔被改壞時授權仍把上限外的格當關」「聯集不因上限外的格而放行」「專案負責人的以審核員身分審核打開就生效」                                                                                               | 3   |
-| `tests/unit/test_authorizer_task_cells.py`         | unit        | `TaskCells.allows` 的規則；`task_cells` 對認不得、待啟用、平台層的鍵不讀矩陣；提供者丟的例外原樣往上傳                                                                                                     | 4   |
-| `tests/integration/task/test_task_cells_report.py` | integration | `permission-authorization`「回報某個帳號在一批任務的任務層格開關」除了讀取失敗以外的全部 Scenario；查詢次數以 SQLAlchemy 的 `before_cursor_execute` 事件計數                                               | 4   |
+| 檔案                                               | 層          | 涵蓋                                                                                                                                                                                                                                                        | 組  |
+| :------------------------------------------------- | :---------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-- |
+| `tests/integration/task/test_task_schema.py`       | integration | `database-migration` 的「升到最新後有三張任務表且沒有資料」「三張任務表的約束名稱在兩種資料庫相同」「三張表在兩種資料庫都能升級也能還原」，以及 model 與 migration 沒有落差（revision 接在前一個 head 之上由第 1 列的 `test_migrations.py` 驗，這裡不重複） | 1   |
+| `tests/integration/task/test_task_constraints.py`  | integration | 「任務組三張表擋下不合法的值」「任務與第一份設定要在同一個交易寫完」「已移除的成員資格不擋同一個角色再加入」                                                                                                                                                | 1   |
+| `tests/integration/task/test_task_role_reader.py`  | integration | `TaskRoleReader` 單一與批次讀取、只認啟用、停用／邀請中／已移除／已封存讀不到、移除後再加入、上限 100、空集合不查詢、100 個任務只有一次查詢                                                                                                                 | 2   |
+| `tests/unit/task/test_task_role_reader.py`         | unit        | session 的 `execute` 丟例外時原樣往上傳                                                                                                                                                                                                                     | 2   |
+| `tests/integration/test_authz_task_matrix.py`      | integration | 任務範圍第 3 步在真實矩陣上：「任務層的格關掉後下一次操作被拒」、任務範圍的白名單外鍵、任務層格缺列、矩陣版本不存在                                                                                                                                         | 2   |
+| `tests/unit/test_authorizer_ceiling.py`            | unit        | 已啟用鍵在上限外的 15 格逐格參數化：存成開仍拒絕，`TaskCells.allows` 也一樣；聯集裡只有上限外的格為開時拒絕、專案負責人 ×「以審核員身分審核」在上限內、平台成員 × 系統管理類的格在替身裡設成開時第 3 步與 `allows_system_role` 仍當關                       | 3   |
+| `tests/integration/test_authz_task_ceiling.py`     | integration | 「存檔被改壞時授權仍把上限外的格當關」「聯集不因上限外的格而放行」「專案負責人的以審核員身分審核打開就生效」                                                                                                                                                | 3   |
+| `tests/unit/test_authorizer_task_cells.py`         | unit        | `TaskCells.allows` 的規則；`task_cells` 對認不得、待啟用、平台層的鍵不讀矩陣；提供者丟的例外原樣往上傳                                                                                                                                                      | 4   |
+| `tests/integration/task/test_task_cells_report.py` | integration | `permission-authorization`「回報某個帳號在一批任務的任務層格開關」除了讀取失敗以外的全部 Scenario；查詢次數以 SQLAlchemy 的 `before_cursor_execute` 事件計數                                                                                                | 4   |
 
 另外：
 
 - `tests/unit/test_permission_registry.py` 加登錄表的不變式（第 3 組）：`ceiling` 的角色集合等於 `initial` 的角色集合；初始為開的格都在上限內；平台層上限外的格恰好是固定關的格；任務層上限外恰好是 system-design §權限檢查點 的 23 格；專案負責人 × `annotation.review` 在上限內而且初始為關。
-- `tests/authz_probe.py`：第 2 組加任務範圍、白名單外鍵的探測路由與 `unknown_task_key_path(task_id)`；第 3 組照 system-design T8「授權探測路由」加 `ANNOTATE_ANSWER_PATH` 與 `annotate_answer_path(task_id)`。兩條都直接加在 `probe_router` 上，`test_harness_parity.py` 不必改。
+- `tests/authz_probe.py`：第 4 組加會呼叫 `task_cells` 的探測路由（決策 13）；第 2 組加任務範圍、白名單外鍵的探測路由與 `unknown_task_key_path(task_id)`；第 3 組照 system-design T8「授權探測路由」加 `ANNOTATE_ANSWER_PATH` 與 `annotate_answer_path(task_id)`。兩條都直接加在 `probe_router` 上，`test_harness_parity.py` 不必改。
 - `test_authz_task.py` 的登入與斷言 helper 搬到 `tests/support/task_authz.py`（沒有 `test_` 前綴，pytest 不收集），給 `test_authz_task*.py` 三個檔共用；成員資格一律以 `tests/factories/tasks.py` 寫入。
 - `tests/factories/tasks.py` 由第 1 組的 `dba` 建立（`add_task` 在同一個交易寫任務與第一份設定、可指定封存；`add_membership` 可指定角色與狀態，含 `removed`），之後的組沿用、不另寫一套。
 - `tests/unit/test_authorizer_task.py` 與 `tests/support/authz.py` 的兩個替身不改：單元測試繼續用替身（system-design §元件清單 測試輔助列）。
@@ -161,14 +163,20 @@ docker run --rm -d --name ls1019-pg -e POSTGRES_USER=ls_test -e POSTGRES_PASSWOR
 - 字典與 ER 由 `dba` 依實作標記三張表已落地與 revision，已落地 14 → 17 張（system-design §資料模型異動）。
 - 路線圖 `docs/product/roadmap.mdx` 不是常駐文件，§排序依據 第 7 條與 §決策紀錄 的同步由 `technical-writer` 做（sd T10），在本 PR 完成，寫法比照 2026-11-30 每日排程、worker 資料庫連線那兩列。
 
+### 決策 13：`task_cells` 的讀取失敗要用探測路由驗到端點的錯誤外層
+
+裁定者：主 session，2026-12-10（回應 design-reviewer 阻擋 2）。Scenario「讀不到成員身分或矩陣時請求失敗而不是回報為否」的 THEN 保留「用在端點時整個請求以 `5xx` 的錯誤外層失敗」這半句。因此在 `backend/tests/authz_probe.py` 加一條會呼叫 `Authorizer.task_cells` 的探測路由，排進 4.1 的整合測試：讀不到成員身分、讀不到矩陣時，該路由回 `5xx` 的錯誤外層，不回任何任務為否的結果。探測路由直接加在 `probe_router` 上，`test_harness_parity.py` 不必改（同決策 8「另外」）。
+
+替代方案「把這半句從 Scenario 拿掉，只驗回報本身失敗」：否決，因為「失敗時不得偽裝成否」的意義就在端點最後看到的是 `5xx`，只驗到函式丟例外驗不到。
+
 ## Risks / Trade-offs
 
 - **R1** [SQLite 反射讀不出 `DEFERRABLE`，model 與 migration 的比對可能誤報或漏報（sd T2）] → 結構比對測試在 SQLite 改以 `sqlite_master` 的建表 DDL、在 PostgreSQL 以 `pg_constraint` 的 `condeferrable`、`condeferred` 比對，並在測試的 docstring 寫明；不以略過處理。
 - **R2** [SQLite 有資料時的降級，依賴三個 `DROP` 在同一個交易、延後的 FK 在提交時才檢查（sd T2）] → `test_task_schema.py` 寫入任務、設定與成員資格後降級；失敗時在 migration 裡修（例如先刪列再刪表），不改成只在空表時測。
 - **R3** [`task` 第一批之後的 `NOT NULL` 欄位，SQLite 只能重建表補，有列指向時會撞上 RESTRICT（sd T3）] → 字典已寫明「後補的 `NOT NULL` 欄位要在第一筆任務寫入之前補齊」；交 03-02 建立任務的 change（#759 起）。正式環境在那之前沒有寫入任務的路徑。
 - **R4** [#1022 落地之前，角色設定頁仍打得開上限外的格；06-02 改成固定格之後，已存成開的格會讓讀整份矩陣回 `409 ADMIN_ROLE_MATRIX_STORED_INVALID`（sd T11）] → 判定一律當關，不放行；`backend-modules.mdx` §已知限制 記下；資料修正由 #1022 附上。
-- **R5** [#1022 若以資料庫 CHECK 鎖住上限外的格，本單整合測試裡「把上限外的格存成開」的前提就寫不進資料庫] → 那些情境改用單元測試的替身造前提（平台層固定格的做法，system-design §關鍵情境「存檔被改壞時授權仍把上限外的格當關」圖下第 2 點），由 #1022 在它的 tasks 處理；主 session 把這一條連同 sd T11 的兩項寫進 #1022 本文。
-- **R6** [上限（`ceiling`）與固定格（`fixed`）是兩份資料，#1022 之後可能不一致（sd T11）] → 本單以單元測試守「初始值都在上限內」「平台層上限外的格恰好是固定關」「任務層上限外恰好 23 格」；#1022 加「任務層固定關的格等於上限外的格」。
+- **R5** [#1022 若以資料庫 CHECK 鎖住上限外的格，本單整合測試裡「把上限外的格存成開」的前提就寫不進資料庫] → 假設的順序：#1022 已設成 blocked-by #1019，主 session 於 2026-12-10 完成並把 sd T11 的兩項寫進 #1022 本文，所以本單先落地、#1022 才可能加 CHECK，本單的整合測試寫得進去。順序顛倒（#1022 先合併）時：上限外「存成開」的情境一律用單元測試的替身造前提（平台層固定格的做法，system-design §關鍵情境「存檔被改壞時授權仍把上限外的格當關」圖下第 2 點）；整合測試則在寫入前先確認資料庫沒有那條 CHECK，有就改走替身。
+- **R6** [上限（`ceiling`）與固定格（`fixed`）是兩份資料，#1022 之後可能不一致（sd T11）] → 本單以單元測試守「初始值都在上限內」「平台層上限外的格恰好是固定關」「任務層上限外恰好 23 格」，以及雙向不變式「`fixed` 為關的格一定在上限外，`fixed` 為開的格一定在上限內」（逐格參數化）；寫死 23 格的那支測試，docstring 的來源是規格 06-02 §固定格不能改 第 6 條；#1022 加「任務層固定關的格等於上限外的格」。
 - **R7** [#730 的分支改過同一批常駐文件段落（sd T9）] → #730 接續時以本單合併後的 `main` 為準，介面名稱改用本單的。
 - **R8** [每個任務範圍的請求多一次 `SELECT`，列表一頁多三次讀取（sd T5）] → 不預先優化；出現實際瓶頸再另開 issue。
 - **R9** [決策 5 的搬移讓審查多看一段沒有行為改動的 diff] → 搬移是第 3 組第一個獨立的 task，既有測試一支都不改就要全綠，審查時可以單獨看這一段。
