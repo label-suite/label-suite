@@ -281,6 +281,7 @@ PR #1023 說明寫「紅燈證據見 PR 留言」，但 PR 上沒有那則留言
    - 4.1 要求 `audit-log-sheet.tsx` 對 main 沒有差異、`role-audit-log-sheet.tsx` 只多 `onKeyDown`。Codex 審查後的 `039b0fff` 依修訂後的 design D4，在兩個抽屜都加了 `onEscapeKeyDown`，所以這段字面檢查已不成立。
    - 它想確認的事仍然成立：`use-user-list.ts` 沒有差異（0 行）；兩個抽屜的差異只有 Esc 的兩個處理器與註解；三個讀取（`useListUsers`、`useListAccountChanges`、`useInfiniteQuery`）都沒有加任何選項。
    - 4.1 其餘各項本報告都已重跑通過，見 DoD。issue #1012 的工作項也還沒勾。這幾處由主 session 在歸檔與合併前處理，本角色不打勾。
+   - 已處理：`c76002c1` 依 design D4 改寫 4.1 的字面並打勾。
 2. **PR #1023 的紅燈證據**：PR 說明寫「紅燈證據見 PR 留言」，但 PR 上只有 Codex 的兩則留言，沒有實作的紅燈證據。tasks Workflow follow-up 要求的「群組 1、2 的紅燈證據、群組 3 兩支舊測試的三次結果」，本報告已在「改動前先失敗的證據」自行重現，可直接引用。
 3. **07-02 的驗收列沒有對到測試標籤**：`workspace-tabs.spec.ts` 的「不主動推播權限變更」等測試沒帶 `[07-02-S29]` 這類標籤，`check:scenarios` 把 07-02 的 40 列列為 UNMATCHED。這是既有狀況，不是本單造成的。本單新增的「視窗回焦／恢復連線時不重新檢查」依 clarification 不自編 ID，在 07-02 也沒有對應的驗收列。
 4. **提示先出現、再開抽屜時，抽屜開著期間滑鼠點不到提示**：驗收旅程第一版用命中測試（`elementFromPoint`）判斷提示在上層，結果「提示先出現」這個順序命中的都不是提示；改用 `z-index` 圖層比對後才通過。合理推斷是 Radix 模態抽屜把較早的圖層設成 `pointer-events: none`，所以抽屜開著時點不到提示的「關閉通知」，關掉抽屜後就點得到。本單沒有改圖層或 `pointer-events`，這不是本單造成的；規格只要求提示留著、用自己的關閉鈕關掉，不受影響。只記錄，沒有在改動前的程式上另外量。
