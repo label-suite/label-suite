@@ -61,17 +61,17 @@
 
 本組完成後勾 issue #1012 §工作項：「修正兩個沒有真的驗到『回焦不重讀』的既有測試：…」。兩支都照 design D8 的步驟證明「先失敗」；暫時改動不提交。
 
-- [ ] 3.1 `frontend/src/app/app-shell-layout.test.tsx` 的「角色被改掉時側欄不立刻變: focus does not refetch; the next page does, once」改成讓讀取機制收得到回焦：
+- [x] 3.1 `frontend/src/app/app-shell-layout.test.tsx` 的「角色被改掉時側欄不立刻變: focus does not refetch; the next page does, once」改成讓讀取機制收得到回焦：
   - 暫時把 `frontend/src/features/auth/session-query.ts` 的 `refetchOnWindowFocus` 改成 `'always'`，以 `pnpm --filter frontend exec vitest run src/app/app-shell-layout.test.tsx -t "角色被改掉時側欄不立刻變"` 跑修改前的測試：照樣通過。
   - 把測試裡 `document.dispatchEvent(new Event("visibilitychange"))` 改成 `window.dispatchEvent(new Event("visibilitychange"))`（`blur`、`focus` 可留），在同一個暫時改動下再跑：失敗（`answered` 變成 2）。
   - 還原 `session-query.ts` 再跑：通過。
   - 驗證：`git diff --exit-code -- frontend/src/features/auth/session-query.ts` 以 0 結束；三次結果（測試名稱與失敗訊息摘要）寫進回報，供 PR 說明與 acceptance.md 引用。[@frontend-developer]
-- [ ] 3.2 `e2e/app-shell/workspace-tabs.spec.ts` 的「視窗回焦時不重新檢查」改成讓讀取機制收得到回焦：
+- [x] 3.2 `e2e/app-shell/workspace-tabs.spec.ts` 的「視窗回焦時不重新檢查」改成讓讀取機制收得到回焦：
   - 暫時把 `frontend/src/pages/dev-tab-fixtures/fixture-store.ts` 裡 `useFixtureTask` 的 `refetchOnWindowFocus` 改成 `true`，以 `pnpm --filter e2e test app-shell/workspace-tabs.spec.ts -g "視窗回焦時不重新檢查"` 跑修改前的測試：照樣通過。
   - 把 `page.evaluate` 裡 `document.dispatchEvent(new Event("visibilitychange"))` 改成對 `window` 派送（`blur`、`focus` 可留），並把派送之後的 `expectStillBlockedAfterRestore(page, asked)` 改成以派送當下為錨點的 `expectStillBlockedAfterRestore(page, Date.now() - RESTORE_SECONDS * 1000)`（design D8），在同一個暫時改動下再跑：失敗（攔阻畫面消失）。
   - 還原 `fixture-store.ts` 再跑：通過。
   - 驗證：`git diff --exit-code -- frontend/src/pages/dev-tab-fixtures/fixture-store.ts` 以 0 結束；三次結果寫進回報。[@frontend-developer]
-- [ ] 3.3 驗證本組：前端四項檢查通過；`pnpm --filter e2e test app-shell/workspace-tabs.spec.ts` 與 `pnpm --filter e2e test:static` 通過；`git status --porcelain -- frontend/src/features/auth/session-query.ts frontend/src/pages/dev-tab-fixtures/fixture-store.ts` 沒有輸出 [@frontend-developer]
+- [x] 3.3 驗證本組：前端四項檢查通過；`pnpm --filter e2e test app-shell/workspace-tabs.spec.ts` 與 `pnpm --filter e2e test:static` 通過；`git status --porcelain -- frontend/src/features/auth/session-query.ts frontend/src/pages/dev-tab-fixtures/fixture-store.ts` 沒有輸出 [@frontend-developer]
 
 ## 4. 整合檢查
 

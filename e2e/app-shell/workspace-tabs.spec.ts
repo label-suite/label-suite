@@ -738,12 +738,13 @@ test.describe("access lost while away", () => {
 
     await page.evaluate(() => {
       window.dispatchEvent(new Event("blur"));
-      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("visibilitychange"));
       window.dispatchEvent(new Event("focus"));
     });
 
     await expect(heading(page, "無權限檢視此任務")).toBeVisible();
-    await expectStillBlockedAfterRestore(page, asked);
+    // Anchored at the dispatch, so a re-read it caused would have time to replace the screen.
+    await expectStillBlockedAfterRestore(page, Date.now() - RESTORE_SECONDS * 1000);
   });
 
   test("恢復連線時不重新檢查", async ({ page }) => {
