@@ -6,5 +6,6 @@ here, not from the submodules.
 """
 
 from app.modules.task.service.memberships import MAX_TASK_IDS, TaskRoleReader
+from app.modules.task.service.search import LIKE_ESCAPE, KeywordMatch, build_keyword_match
 
-__all__ = ["MAX_TASK_IDS", "TaskRoleReader"]
+__all__ = ["LIKE_ESCAPE", "MAX_TASK_IDS", "KeywordMatch", "TaskRoleReader", "build_keyword_match"]
