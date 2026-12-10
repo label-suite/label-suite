@@ -12,10 +12,10 @@ For every whitelisted key there are three routes, so a test picks any key in any
   ``taskId: UUID``, so a malformed ID would be a ``422`` if authorization ran later.
 - ``acting_path(key, task_id, role)``: a task-scoped operation with an acting role.
 
-Further routes carry a key outside the whitelist, declared step-4 conditions and the
-ground-truth barrier. The condition doubles are module-level so a test can read their
-``calls``; a test that does clears them first. Every success returns only
-``{"granted": true}``.
+Further routes carry a key outside the whitelist (one platform-scope, one task-scoped),
+declared step-4 conditions and the ground-truth barrier. The condition doubles are
+module-level so a test can read their ``calls``; a test that does clears them first.
+Every success returns only ``{"granted": true}``.
 """
 
 from collections.abc import Sequence
@@ -43,6 +43,7 @@ __all__ = [
     "PASSING_CONDITIONS",
     "REFUSING_CONDITIONS",
     "UNKNOWN_KEY",
+    "UNKNOWN_TASK_KEY",
     "ProbeTaskStateError",
     "acting_path",
     "add_authz_probes",
@@ -53,10 +54,14 @@ __all__ = [
     "system_path",
     "task_path",
     "unknown_key_path",
+    "unknown_task_key_path",
 ]
 
 UNKNOWN_KEY = "admin.unknown.view"
 """A value outside the whitelist; production code cannot spell it (design D2)."""
+
+UNKNOWN_TASK_KEY = "task.unknown.view"
+"""A task-looking value outside the whitelist, declared on a task-scoped route."""
 
 PREFIX = "/authz-probe"
 ANSWER_PATH = PREFIX + "/tasks/{taskId}/ground-truth"
@@ -98,6 +103,11 @@ def acting_path(key: str, task_id: object, role: str) -> str:
 def unknown_key_path() -> str:
     """Return the API path of the platform-scope probe that declares ``UNKNOWN_KEY``."""
     return system_path(UNKNOWN_KEY)
+
+
+def unknown_task_key_path(task_id: object) -> str:
+    """Return the API path of the task-scoped probe that declares ``UNKNOWN_TASK_KEY``."""
+    return task_path(UNKNOWN_TASK_KEY, task_id)
 
 
 def conditions_path(kind: str, task_id: object) -> str:
@@ -193,6 +203,11 @@ def add_authz_probes(router: APIRouter) -> None:
     # Deliberately outside the type: the authorizer must still refuse it (S3).
     _add_system_probe(
         router, f"{PREFIX}/system-{_slug(UNKNOWN_KEY)}", cast(PermissionKey, UNKNOWN_KEY)
+    )
+    _add_task_probe(
+        router,
+        f"{PREFIX}/tasks/{{taskId}}/task-{_slug(UNKNOWN_TASK_KEY)}",
+        cast(PermissionKey, UNKNOWN_TASK_KEY),
     )
     view = PermissionKey.TASK_DETAIL_VIEW
     for kind, condition in REFUSING_CONDITIONS.items():

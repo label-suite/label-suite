@@ -1,16 +1,14 @@
-"""Task-scoped authorization on the real app (authz-steps-3-4 design D7, D8, D9).
+"""Task-scoped authorization on the real app (authz-steps-3-4 design D7-D9; task-layer-authz D8).
 
-No module implements ``TaskMembershipReader`` yet, so each test puts a
-``FakeTaskMembershipReader`` in ``app.state`` the way the assembly point will put the
-real one; the login, ``require_permission`` and the matrix on the test database are all
-real. Covers spec ``permission-authorization`` steps 2b and 4 for task-scoped operations,
-answer isolation included. Tests that change the matrix use ``matrix_db``.
+Tasks and memberships are written to the test database with ``tests/factories/tasks.py``;
+the login, ``require_permission``, the ``TaskRoleReader`` that ``create_app`` wires and the
+matrix on the test database are all real. Covers spec ``permission-authorization`` steps
+2b and 4 for task-scoped operations, answer isolation included. Tests that change the
+matrix use ``matrix_db``; ``account_db`` empties the task and account tables around each
+test.
 """
 
-import json
-import uuid
 from collections.abc import Iterator
-from typing import Any
 
 import httpx
 import pytest
@@ -18,7 +16,6 @@ from fastapi import FastAPI
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.core.permissions import TaskRole
 from app.modules.admin.models import AdminRolePermission
 from tests.authz_probe import (
     EDIT_HIDDEN_CONDITION,
@@ -31,23 +28,23 @@ from tests.authz_probe import (
     passing_path,
     task_path,
 )
-from tests.factories.accounts import add_user
-from tests.support.authz import FakeTaskMembershipReader
-from tests.support.browser import Browser
+from tests.support.task_authz import (
+    Tasks,
+    add_tasks,
+    assert_granted,
+    assert_no_answer,
+    assert_status,
+    get,
+    not_found_message,
+    sign_in_member,
+)
 
 pytestmark = pytest.mark.integration
 
-TASK_T = uuid.uuid4()
-TASK_U = uuid.uuid4()
-MISSING = "/api/v1/no-such-resource"
-ANSWER_WORDS = ("answer", "groundTruth", "isTestItem")
-
 
 @pytest.fixture
-def reader(app: FastAPI) -> FakeTaskMembershipReader:
-    fake = FakeTaskMembershipReader()
-    app.state.task_membership_reader = fake
-    return fake
+async def tasks(account_db: AsyncSession) -> Tasks:
+    return await add_tasks(account_db)
 
 
 @pytest.fixture(autouse=True)
@@ -58,156 +55,144 @@ def clear_condition_calls() -> Iterator[None]:
     yield
 
 
-async def _caller(
-    client: httpx.AsyncClient,
-    db: AsyncSession,
-    reader: FakeTaskMembershipReader | None,
-    email: str,
-    *roles: TaskRole,
-    system_role: str = "user",
-) -> Browser:
-    user = await add_user(db, email=email, role=system_role)
-    if reader is not None and roles:
-        reader.grant(TASK_T, user.id, *roles)
-    browser = Browser(client)
-    assert (await browser.sign_in(email)).status_code == 201
-    return browser
-
-
-async def _get(browser: Browser, path: str) -> httpx.Response:
-    return await browser.request("GET", path)
-
-
-def _assert_granted(response: httpx.Response) -> None:
-    assert response.status_code == 200, response.text
-    assert response.json()["data"] == {"granted": True}
-
-
-def _assert_status(response: httpx.Response, status: int, code: str) -> dict[str, Any]:
-    body: dict[str, Any] = response.json()
-    assert response.status_code == status, response.text
-    assert body["code"] == code
-    assert body["data"] is None
-    return body
-
-
-async def _not_found_message(browser: Browser) -> str:
-    return str((await _get(browser, MISSING)).json()["message"])
-
-
 # --- step 2b: the task membership ------------------------------------------------------
 
 
 async def test_a_caller_without_membership_gets_not_found_rather_than_forbidden(
-    client: httpx.AsyncClient, account_db: AsyncSession, reader: FakeTaskMembershipReader
+    client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks
 ) -> None:
-    outsider = await _caller(client, account_db, reader, "outsider@example.com")
+    outsider = await sign_in_member(client, account_db, "outsider@example.com", None)
 
-    _assert_status(await _get(outsider, task_path("task.detail.edit", TASK_T)), 404, "NOT_FOUND")
+    assert_status(await get(outsider, task_path("task.detail.edit", tasks.t)), 404, "NOT_FOUND")
 
 
 async def test_inactive_and_absent_memberships_get_the_plain_not_found(
-    client: httpx.AsyncClient, account_db: AsyncSession, reader: FakeTaskMembershipReader
+    client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks
 ) -> None:
-    # The reader returns no role for a disabled or an invited membership, exactly as for
-    # someone who never joined; all three look the same here.
+    """Scenario: 失效的成員身分被拒絕."""
     callers = [
-        await _caller(client, account_db, reader, f"{name}@example.com")
-        for name in ("disabled", "invited", "never")
+        await sign_in_member(
+            client, account_db, f"{status}@example.com", tasks.t, "reviewer", status=status
+        )
+        for status in ("disabled", "invited", "removed")
     ]
+    callers.append(await sign_in_member(client, account_db, "never@example.com", None))
 
     for caller in callers:
-        body = _assert_status(
-            await _get(caller, task_path("task.detail.view", TASK_T)), 404, "NOT_FOUND"
+        body = assert_status(
+            await get(caller, task_path("task.detail.view", tasks.t)), 404, "NOT_FOUND"
         )
-        assert body["message"] == await _not_found_message(caller)
+        assert body["message"] == await not_found_message(caller)
+
+
+async def test_an_archived_tasks_active_leader_gets_the_plain_not_found(
+    client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks
+) -> None:
+    """Scenario: 已封存任務的成員一律當成找不到."""
+    leader = await sign_in_member(
+        client, account_db, "leader@example.com", tasks.archived, "project_leader"
+    )
+
+    response = await get(leader, task_path("task.detail.view", tasks.archived))
+
+    body = assert_status(response, 404, "NOT_FOUND")
+    assert body["message"] == await not_found_message(leader)
+    assert str(tasks.archived) not in response.text
 
 
 async def test_a_system_admin_holds_no_task_role_by_default(
-    client: httpx.AsyncClient, account_db: AsyncSession, reader: FakeTaskMembershipReader
+    client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks
 ) -> None:
-    admin = await _caller(
-        client, account_db, reader, "admin@example.com", system_role="super_admin"
+    """Scenario: 系統管理員沒有任務角色時拿不到任務層的鍵."""
+    admin = await sign_in_member(
+        client, account_db, "admin@example.com", None, system_role="super_admin"
     )
 
-    _assert_status(await _get(admin, task_path("task.detail.view", TASK_T)), 404, "NOT_FOUND")
+    assert_status(await get(admin, task_path("task.detail.view", tasks.t)), 404, "NOT_FOUND")
 
 
 async def test_switching_to_another_task_is_refused(
-    client: httpx.AsyncClient, account_db: AsyncSession, reader: FakeTaskMembershipReader
+    client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks
 ) -> None:
-    leader = await _caller(client, account_db, reader, "leader@example.com", "project_leader")
+    """Scenario: 換成另一個任務被拒絕."""
+    leader = await sign_in_member(
+        client, account_db, "leader@example.com", tasks.t, "project_leader"
+    )
 
-    _assert_granted(await _get(leader, task_path("task.detail.view", TASK_T)))
-    _assert_status(await _get(leader, task_path("task.detail.view", TASK_U)), 404, "NOT_FOUND")
+    assert_granted(await get(leader, task_path("task.detail.view", tasks.t)))
+    assert_status(await get(leader, task_path("task.detail.view", tasks.u)), 404, "NOT_FOUND")
 
 
 async def test_a_malformed_task_id_is_not_found_rather_than_a_validation_error(
-    client: httpx.AsyncClient, account_db: AsyncSession, reader: FakeTaskMembershipReader
+    client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks
 ) -> None:
-    leader = await _caller(client, account_db, reader, "leader@example.com", "project_leader")
-
-    _assert_status(
-        await _get(leader, task_path("task.detail.view", "not-a-uuid")), 404, "NOT_FOUND"
+    """Scenario: 任務識別碼格式不對時當成找不到."""
+    leader = await sign_in_member(
+        client, account_db, "leader@example.com", tasks.t, "project_leader"
     )
+
+    assert_status(await get(leader, task_path("task.detail.view", "not-a-uuid")), 404, "NOT_FOUND")
 
 
 async def test_a_task_scoped_operation_without_a_reader_is_an_internal_error(
-    client: httpx.AsyncClient, account_db: AsyncSession
+    app: FastAPI, client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks
 ) -> None:
-    leader = await _caller(client, account_db, None, "leader@example.com")
+    leader = await sign_in_member(
+        client, account_db, "leader@example.com", tasks.t, "project_leader"
+    )
+    del app.state.task_membership_reader
 
-    _assert_status(await _get(leader, task_path("task.detail.view", TASK_T)), 500, "INTERNAL_ERROR")
+    assert_status(await get(leader, task_path("task.detail.view", tasks.t)), 500, "INTERNAL_ERROR")
 
 
 # --- step 3 for task roles: union and acting role --------------------------------------
 
 
 async def test_a_task_page_takes_the_union_of_active_roles(
-    client: httpx.AsyncClient, account_db: AsyncSession, reader: FakeTaskMembershipReader
+    client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks
 ) -> None:
-    both = await _caller(client, account_db, reader, "both@example.com", "reviewer", "annotator")
-
-    _assert_granted(await _get(both, task_path("task.detail.view", TASK_T)))
-    _assert_status(
-        await _get(both, task_path("task.detail.edit", TASK_T)), 403, "PERMISSION_DENIED"
+    both = await sign_in_member(
+        client, account_db, "both@example.com", tasks.t, "reviewer", "annotator"
     )
+
+    assert_granted(await get(both, task_path("task.detail.view", tasks.t)))
+    assert_status(await get(both, task_path("task.detail.edit", tasks.t)), 403, "PERMISSION_DENIED")
 
 
 async def test_a_cell_that_is_off_stops_before_any_condition_runs(
-    client: httpx.AsyncClient, account_db: AsyncSession, reader: FakeTaskMembershipReader
+    client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks
 ) -> None:
-    reviewer = await _caller(client, account_db, reader, "reviewer@example.com", "reviewer")
+    reviewer = await sign_in_member(client, account_db, "reviewer@example.com", tasks.t, "reviewer")
 
-    _assert_status(await _get(reviewer, edit_hidden_path(TASK_T)), 403, "PERMISSION_DENIED")
+    assert_status(await get(reviewer, edit_hidden_path(tasks.t)), 403, "PERMISSION_DENIED")
     assert EDIT_HIDDEN_CONDITION.calls == []
 
 
 async def test_a_workspace_follows_only_the_acting_role(
-    client: httpx.AsyncClient, account_db: AsyncSession, reader: FakeTaskMembershipReader
+    client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks
 ) -> None:
-    caller = await _caller(
-        client, account_db, reader, "dual@example.com", "project_leader", "reviewer"
+    caller = await sign_in_member(
+        client, account_db, "dual@example.com", tasks.t, "project_leader", "reviewer"
     )
 
-    _assert_status(
-        await _get(caller, acting_path("task.detail.edit", TASK_T, "reviewer")),
+    assert_status(
+        await get(caller, acting_path("task.detail.edit", tasks.t, "reviewer")),
         403,
         "PERMISSION_DENIED",
     )
-    _assert_granted(await _get(caller, acting_path("annotation.review", TASK_T, "reviewer")))
+    assert_granted(await get(caller, acting_path("annotation.review", tasks.t, "reviewer")))
 
 
 async def test_the_acting_role_is_stricter_than_the_union(
-    client: httpx.AsyncClient, account_db: AsyncSession, reader: FakeTaskMembershipReader
+    client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks
 ) -> None:
-    caller = await _caller(
-        client, account_db, reader, "dual@example.com", "project_leader", "reviewer"
+    caller = await sign_in_member(
+        client, account_db, "dual@example.com", tasks.t, "project_leader", "reviewer"
     )
 
-    _assert_granted(await _get(caller, task_path("task.detail.edit", TASK_T)))
-    _assert_status(
-        await _get(caller, acting_path("task.detail.edit", TASK_T, "reviewer")),
+    assert_granted(await get(caller, task_path("task.detail.edit", tasks.t)))
+    assert_status(
+        await get(caller, acting_path("task.detail.edit", tasks.t, "reviewer")),
         403,
         "PERMISSION_DENIED",
     )
@@ -215,57 +200,62 @@ async def test_the_acting_role_is_stricter_than_the_union(
 
 @pytest.mark.parametrize("role", ["annotator", "owner"])
 async def test_a_path_role_cannot_create_an_identity(
-    client: httpx.AsyncClient,
-    account_db: AsyncSession,
-    reader: FakeTaskMembershipReader,
-    role: str,
+    client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks, role: str
 ) -> None:
-    reviewer = await _caller(client, account_db, reader, "reviewer@example.com", "reviewer")
+    reviewer = await sign_in_member(client, account_db, "reviewer@example.com", tasks.t, "reviewer")
 
-    response = await _get(reviewer, acting_path("annotation.annotate", TASK_T, role))
+    response = await get(reviewer, acting_path("annotation.annotate", tasks.t, role))
 
-    _assert_status(response, 404, "NOT_FOUND")
+    assert_status(response, 404, "NOT_FOUND")
 
 
 async def test_a_platform_key_on_a_task_operation_is_refused(
-    client: httpx.AsyncClient, account_db: AsyncSession, reader: FakeTaskMembershipReader
+    client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks
 ) -> None:
-    leader = await _caller(client, account_db, reader, "leader@example.com", "project_leader")
+    leader = await sign_in_member(
+        client, account_db, "leader@example.com", tasks.t, "project_leader"
+    )
 
-    _assert_status(await _get(leader, task_path("task.create", TASK_T)), 403, "PERMISSION_DENIED")
+    assert_status(await get(leader, task_path("task.create", tasks.t)), 403, "PERMISSION_DENIED")
 
 
 async def test_a_pending_task_key_is_refused_although_the_leader_cell_is_on(
-    client: httpx.AsyncClient, account_db: AsyncSession, reader: FakeTaskMembershipReader
+    client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks
 ) -> None:
-    leader = await _caller(client, account_db, reader, "leader@example.com", "project_leader")
+    leader = await sign_in_member(
+        client, account_db, "leader@example.com", tasks.t, "project_leader"
+    )
 
-    _assert_status(await _get(leader, task_path("task.delete", TASK_T)), 403, "PERMISSION_DENIED")
+    assert_status(await get(leader, task_path("task.delete", tasks.t)), 403, "PERMISSION_DENIED")
 
 
 # --- step 4: the declared conditions ---------------------------------------------------
 
 
 async def test_authorization_has_to_pass_the_resource_condition(
-    client: httpx.AsyncClient, account_db: AsyncSession, reader: FakeTaskMembershipReader
+    client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks
 ) -> None:
-    leader = await _caller(client, account_db, reader, "leader@example.com", "project_leader")
+    leader = await sign_in_member(
+        client, account_db, "leader@example.com", tasks.t, "project_leader"
+    )
 
-    response = await _get(leader, conditions_path("task_ownership", TASK_T))
+    response = await get(leader, conditions_path("task_ownership", tasks.t))
 
-    _assert_status(response, 404, "NOT_FOUND")
+    assert_status(response, 404, "NOT_FOUND")
     assert len(REFUSING_CONDITIONS["task_ownership"].calls) == 1
 
 
 async def test_each_failing_condition_kind_refuses_although_the_cell_is_on(
-    client: httpx.AsyncClient, account_db: AsyncSession, reader: FakeTaskMembershipReader
+    client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks
 ) -> None:
-    leader = await _caller(client, account_db, reader, "leader@example.com", "project_leader")
+    leader = await sign_in_member(
+        client, account_db, "leader@example.com", tasks.t, "project_leader"
+    )
 
     outcomes = {
         kind: (r.status_code, r.json()["code"])
         for kind in REFUSING_CONDITIONS
-        for r in [await _get(leader, conditions_path(kind, TASK_T))]
+        for r in [await get(leader, conditions_path(kind, tasks.t))]
     }
 
     assert outcomes == {
@@ -279,11 +269,13 @@ async def test_each_failing_condition_kind_refuses_although_the_cell_is_on(
 
 
 async def test_an_operation_passes_only_when_every_condition_passes(
-    client: httpx.AsyncClient, account_db: AsyncSession, reader: FakeTaskMembershipReader
+    client: httpx.AsyncClient, account_db: AsyncSession, tasks: Tasks
 ) -> None:
-    leader = await _caller(client, account_db, reader, "leader@example.com", "project_leader")
+    leader = await sign_in_member(
+        client, account_db, "leader@example.com", tasks.t, "project_leader"
+    )
 
-    _assert_granted(await _get(leader, passing_path(TASK_T)))
+    assert_granted(await get(leader, passing_path(tasks.t)))
     assert [len(condition.calls) for condition in PASSING_CONDITIONS] == [1, 1]
 
 
@@ -291,10 +283,7 @@ async def test_an_operation_passes_only_when_every_condition_passes(
 
 
 async def test_ground_truth_is_closed_to_every_role(
-    client: httpx.AsyncClient,
-    account_db: AsyncSession,
-    matrix_db: AsyncEngine,
-    reader: FakeTaskMembershipReader,
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine, tasks: Tasks
 ) -> None:
     async with matrix_db.begin() as conn:
         await conn.execute(
@@ -306,32 +295,26 @@ async def test_ground_truth_is_closed_to_every_role(
             )
             .values(allowed=True)
         )
+    t = tasks.t
     callers = [
-        await _caller(
-            client, account_db, reader, "admin@example.com", "project_leader",
+        await sign_in_member(
+            client, account_db, "admin@example.com", t, "project_leader",
             system_role="super_admin",
         ),
-        await _caller(client, account_db, reader, "leader@example.com", "project_leader"),
-        await _caller(client, account_db, reader, "reviewer@example.com", "reviewer"),
-        await _caller(client, account_db, reader, "annotator@example.com", "annotator"),
+        await sign_in_member(client, account_db, "leader@example.com", t, "project_leader"),
+        await sign_in_member(client, account_db, "reviewer@example.com", t, "reviewer"),
+        await sign_in_member(client, account_db, "annotator@example.com", t, "annotator"),
     ]  # fmt: skip
 
     for caller in callers:
-        _assert_granted(await _get(caller, task_path("task.detail.view", TASK_T)))
-        response = await _get(caller, answer_path(TASK_T))
-        body = _assert_status(response, 404, "NOT_FOUND")
-        assert body["message"] == await _not_found_message(caller)
-        serialized = json.dumps(body)
-        for word in ANSWER_WORDS:
-            assert word not in serialized
-        assert str(TASK_T) not in serialized
+        assert_granted(await get(caller, task_path("task.detail.view", t)))
+        body = assert_status(await get(caller, answer_path(t)), 404, "NOT_FOUND")
+        assert body["message"] == await not_found_message(caller)
+        assert_no_answer(body, t)
 
 
 async def test_an_annotator_whose_cell_is_off_is_refused_before_ground_truth(
-    client: httpx.AsyncClient,
-    account_db: AsyncSession,
-    matrix_db: AsyncEngine,
-    reader: FakeTaskMembershipReader,
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine, tasks: Tasks
 ) -> None:
     async with matrix_db.connect() as conn:
         cell = await conn.scalar(
@@ -342,12 +325,11 @@ async def test_an_annotator_whose_cell_is_off_is_refused_before_ground_truth(
             )
         )
     assert cell is False
-    annotator = await _caller(client, account_db, reader, "annotator@example.com", "annotator")
+    annotator = await sign_in_member(
+        client, account_db, "annotator@example.com", tasks.t, "annotator"
+    )
 
     # 403, not the barrier's 404: see unit test_the_barrier_is_not_reached_when_the_cell_is_off
-    body = _assert_status(await _get(annotator, answer_path(TASK_T)), 403, "PERMISSION_DENIED")
+    body = assert_status(await get(annotator, answer_path(tasks.t)), 403, "PERMISSION_DENIED")
 
-    serialized = json.dumps(body)
-    for word in ANSWER_WORDS:
-        assert word not in serialized
-    assert str(TASK_T) not in serialized
+    assert_no_answer(body, tasks.t)
