@@ -165,7 +165,7 @@ docker run --rm -d --name ls1019-pg -e POSTGRES_USER=ls_test -e POSTGRES_PASSWOR
 
 ### 決策 13：`task_cells` 的讀取失敗要用探測路由驗到端點的錯誤外層
 
-裁定者：主 session，2026-12-10（回應 design-reviewer 阻擋 2）。Scenario「讀不到成員身分或矩陣時請求失敗而不是回報為否」的 THEN 保留「用在端點時整個請求以 `5xx` 的錯誤外層失敗」這半句。因此在 `backend/tests/authz_probe.py` 加一條會呼叫 `Authorizer.task_cells` 的探測路由，排進 4.1 的整合測試：讀不到成員身分、讀不到矩陣時，該路由回 `500 INTERNAL_ERROR`，`data` 為 `null`，不回任何任務為否的結果。路由依序呼叫 `TaskRoleReader().active_roles_by_task` 與 `Authorizer.task_cells`，照 #730 的呼叫順序。讀取失敗這樣造：成員身分讀不到，以 `app.dependency_overrides[get_db]` 換成 `execute` 會丟 `sqlalchemy.exc.OperationalError` 的 session；矩陣讀不到，換掉 `app.state.permission_matrix_provider` 為會丟例外的提供者。探測路由直接加在 `probe_router` 上，`test_harness_parity.py` 不必改（同決策 8「另外」）。
+裁定者：主 session，2026-12-10（回應 design-reviewer 阻擋 2）。Scenario「讀不到成員身分或矩陣時請求失敗而不是回報為否」的 THEN 保留「用在端點時整個請求以 `5xx` 的錯誤外層失敗」這半句。因此在 `backend/tests/authz_probe.py` 加一條會呼叫 `Authorizer.task_cells` 的探測路由，排進 4.1 的整合測試：讀不到成員身分、讀不到矩陣時，該路由回 `500 INTERNAL_ERROR`，`data` 為 `null`，不回任何任務為否的結果。路由依序呼叫 `TaskRoleReader().active_roles_by_task` 與 `Authorizer.task_cells`，照 #730 的呼叫順序。讀取失敗這樣造：成員身分讀不到，以 `app.dependency_overrides[get_db]` 換成包裝原本 session 的物件，只有讀 `task_membership` 的 statement 丟 `sqlalchemy.exc.OperationalError`，其他照常轉給真的 session（`get_current_principal` 也經 `get_db` 讀 `users`，一律丟例外的話請求會在登入那一步就 500，驗不到成員身分讀取失敗）；矩陣讀不到，換掉 `app.state.permission_matrix_provider` 為會丟例外的提供者。探測路由是 `GET /api/v1/authz-probe/task-cells?key=…&taskId=…`，只要求登入，回 `{"allowed": [bool…]}`，順序與傳入的任務相同，正式的 `create_app` 不掛它；它直接加在 `probe_router` 上，`test_harness_parity.py` 不必改（同決策 8「另外」）。
 
 替代方案「把這半句從 Scenario 拿掉，只驗回報本身失敗」：否決，因為「失敗時不得偽裝成否」的意義就在端點最後看到的是 `5xx`，只驗到函式丟例外驗不到。
 
