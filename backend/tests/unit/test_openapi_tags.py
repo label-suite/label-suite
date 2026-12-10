@@ -161,6 +161,9 @@ EXPECTED_OPERATION_TAGS = {
     ("POST", "/api/v1/users/{userId}/password-setup-mails"): ["account"],
     ("DELETE", "/api/v1/users/{userId}"): ["account"],
     ("GET", "/api/v1/dashboard-entry-access"): ["dashboard"],
+    ("GET", "/api/v1/tasks"): ["task"],
+    ("GET", "/api/v1/task-list-access"): ["task"],
+    ("GET", "/api/v1/task-output-type-catalog"): ["task"],
     ("GET", "/api/v1/role-matrix"): ["admin"],
     ("PUT", "/api/v1/role-matrix"): ["admin"],
     ("GET", "/api/v1/role-matrix-changes"): ["admin"],
@@ -174,6 +177,7 @@ def test_the_tags_follow_the_contract(production_app: FastAPI) -> None:
     assert [entry["name"] for entry in document["tags"]] == [
         "account",
         "dashboard",
+        "task",
         "admin",
         "health",
     ]

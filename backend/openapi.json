@@ -1189,6 +1189,31 @@
         "title": "NotificationPreferencesUpdateRequest",
         "type": "object"
       },
+      "OutputTypeOption": {
+        "additionalProperties": false,
+        "description": "One output type of the platform's output-type catalog, named in one language.\n\nAttributes:\n    key: The stable key, lower-case letters and underscores only.\n    name: The display name in the request's language.\n    group: The tag colour group; colour is only a hint, the tag also has text.",
+        "properties": {
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "group"
+        ],
+        "title": "OutputTypeOption",
+        "type": "object"
+      },
       "PasswordLinkCheckData": {
         "additionalProperties": false,
         "description": "``data`` of a usable link check.\n\nAttributes:\n    purpose: What the link is for; the page picks its texts from it.",
@@ -2443,6 +2468,292 @@
           "avatarUrl"
         ],
         "title": "SessionUserData",
+        "type": "object"
+      },
+      "TaskListAccessData": {
+        "additionalProperties": false,
+        "description": "The caller's own ``task.create`` cell, which decides whether New Task is shown.\n\nNothing else about the matrix is part of it: no other cell, role or matrix version.\n\nAttributes:\n    can_create_task: Whether the caller's system role has ``task.create`` on.",
+        "properties": {
+          "canCreateTask": {
+            "title": "Cancreatetask",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "canCreateTask"
+        ],
+        "title": "TaskListAccessData",
+        "type": "object"
+      },
+      "TaskListAccessDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskListAccessData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskListAccessDataResponse",
+        "type": "object"
+      },
+      "TaskListItem": {
+        "additionalProperties": false,
+        "description": "One row of the task list, as every role sees it.\n\nAttributes:\n    id: The task ID.\n    name: The task name, at most 100 characters; names may repeat.\n    output_types: The output-type keys, in the task configuration's order.\n    annotation_stage: The annotation stage; ``None`` for a draft.\n    status: The task status.\n    updated_at: When the task last changed (UTC).\n    can_delete: Whether the caller may move this draft task to the archive.\n    can_view_detail: Whether the caller may open the task's details.",
+        "properties": {
+          "annotationStage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dry_run",
+                  "official_run"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotationstage"
+          },
+          "canDelete": {
+            "title": "Candelete",
+            "type": "boolean"
+          },
+          "canViewDetail": {
+            "title": "Canviewdetail",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outputTypes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outputtypes",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "dry_run_in_progress",
+              "waiting_iaa_confirmation",
+              "official_run_in_progress",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "outputTypes",
+          "annotationStage",
+          "status",
+          "updatedAt",
+          "canDelete",
+          "canViewDetail"
+        ],
+        "title": "TaskListItem",
+        "type": "object"
+      },
+      "TaskListItemPage": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "Whether another page follows: ``offset + limit < total``.",
+            "readOnly": true,
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TaskListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "nextOffset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``offset + limit`` when ``has_more``, otherwise ``None``.",
+            "readOnly": true,
+            "title": "Nextoffset"
+          },
+          "offset": {
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "``ceil(total / limit)``; ``0`` when ``total`` is ``0``.",
+            "readOnly": true,
+            "title": "Totalpages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "hasMore",
+          "totalPages",
+          "nextOffset"
+        ],
+        "title": "TaskListItemPage",
+        "type": "object"
+      },
+      "TaskListItemPageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskListItemPage"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskListItemPageResponse",
+        "type": "object"
+      },
+      "TaskOutputTypeCatalogData": {
+        "additionalProperties": false,
+        "description": "The platform's output-type catalog in the request's language; no task data.\n\nAttributes:\n    output_types: Every output type, in catalog order.",
+        "properties": {
+          "outputTypes": {
+            "items": {
+              "$ref": "#/components/schemas/OutputTypeOption"
+            },
+            "title": "Outputtypes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "outputTypes"
+        ],
+        "title": "TaskOutputTypeCatalogData",
+        "type": "object"
+      },
+      "TaskOutputTypeCatalogDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskOutputTypeCatalogData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskOutputTypeCatalogDataResponse",
         "type": "object"
       },
       "UpdatedUserData": {
@@ -5846,6 +6157,411 @@
         ]
       }
     },
+    "/api/v1/task-list-access": {
+      "get": {
+        "description": "Report whether the caller may create tasks, for showing New Task on the task list.\n\nOnly the caller's own permission is returned, as a boolean; a permission that is\nswitched off is reported as false and does not refuse the request.",
+        "operationId": "getTaskListAccess",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskListAccessDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task List Access",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/task-output-type-catalog": {
+      "get": {
+        "description": "Return the platform's output types in order, named in the request's language.\n\nThe list, its order and its names come from the platform's configuration.",
+        "operationId": "getTaskOutputTypeCatalog",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOutputTypeCatalogDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task Output Type Catalog",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks": {
+      "get": {
+        "description": "List the tasks the caller may see, most recently updated first.\n\nA platform member sees the tasks they take part in; a system administrator sees every\ntask. Archived tasks are never listed. The keyword ignores case and is matched in the\nrequest's language; percent signs, underscores and backslashes are plain characters.",
+        "operationId": "listTasks",
+        "parameters": [
+          {
+            "description": "Part of the task name, or of a status, annotation stage or output type in the request's language or as its key.",
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Part of the task name, or of a status, annotation stage or output type in the request's language or as its key.",
+              "title": "Keyword"
+            }
+          },
+          {
+            "description": "Keep one annotation stage.",
+            "in": "query",
+            "name": "annotationStage",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "dry_run",
+                    "official_run"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep one annotation stage.",
+              "title": "Annotationstage"
+            }
+          },
+          {
+            "description": "Keep one status.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "draft",
+                    "dry_run_in_progress",
+                    "waiting_iaa_confirmation",
+                    "official_run_in_progress",
+                    "completed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep one status.",
+              "title": "Status"
+            }
+          },
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Page size.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Matches to skip.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Matches to skip.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Keep one output type.",
+            "in": "query",
+            "name": "outputType",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep one output type.",
+              "title": "Outputtype"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskListItemPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Tasks",
+        "tags": [
+          "task"
+        ]
+      }
+    },
     "/api/v1/users": {
       "get": {
         "description": "List every account of the platform, newest first.\n\nThe keyword matches part of the name or the Email, ignoring case; percent signs,\nunderscores and backslashes are plain characters.",
@@ -6908,6 +7624,10 @@
     {
       "description": "Dashboard entry permissions of the signed-in caller.",
       "name": "dashboard"
+    },
+    {
+      "description": "Task list, its filters and moving draft tasks to the archive.",
+      "name": "task"
     },
     {
       "description": "Role permission matrix and its change history.",

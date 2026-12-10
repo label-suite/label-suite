@@ -581,6 +581,20 @@ export interface NotificationPreferencesUpdateRequest {
   events: NotificationPreferenceItem[];
 }
 
+/**
+ * One output type of the platform's output-type catalog, named in one language.
+ *
+ * Attributes:
+ *     key: The stable key, lower-case letters and underscores only.
+ *     name: The display name in the request's language.
+ *     group: The tag colour group; colour is only a hint, the tag also has text.
+ */
+export interface OutputTypeOption {
+  group: string;
+  key: string;
+  name: string;
+}
+
 export type PasswordLinkCheckDataPurpose = typeof PasswordLinkCheckDataPurpose[keyof typeof PasswordLinkCheckDataPurpose];
 
 
@@ -1192,6 +1206,114 @@ export interface SessionDataResponse {
 }
 
 /**
+ * The caller's own ``task.create`` cell, which decides whether New Task is shown.
+ *
+ * Nothing else about the matrix is part of it: no other cell, role or matrix version.
+ *
+ * Attributes:
+ *     can_create_task: Whether the caller's system role has ``task.create`` on.
+ */
+export interface TaskListAccessData {
+  canCreateTask: boolean;
+}
+
+export interface TaskListAccessDataResponse {
+  code: string;
+  data: TaskListAccessData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type TaskListItemAnnotationStage = typeof TaskListItemAnnotationStage[keyof typeof TaskListItemAnnotationStage] | null;
+
+
+export const TaskListItemAnnotationStage = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type TaskListItemStatus = typeof TaskListItemStatus[keyof typeof TaskListItemStatus];
+
+
+export const TaskListItemStatus = {
+  draft: 'draft',
+  dry_run_in_progress: 'dry_run_in_progress',
+  waiting_iaa_confirmation: 'waiting_iaa_confirmation',
+  official_run_in_progress: 'official_run_in_progress',
+  completed: 'completed',
+} as const;
+
+/**
+ * One row of the task list, as every role sees it.
+ *
+ * Attributes:
+ *     id: The task ID.
+ *     name: The task name, at most 100 characters; names may repeat.
+ *     output_types: The output-type keys, in the task configuration's order.
+ *     annotation_stage: The annotation stage; ``None`` for a draft.
+ *     status: The task status.
+ *     updated_at: When the task last changed (UTC).
+ *     can_delete: Whether the caller may move this draft task to the archive.
+ *     can_view_detail: Whether the caller may open the task's details.
+ */
+export interface TaskListItem {
+  annotationStage: TaskListItemAnnotationStage;
+  canDelete: boolean;
+  canViewDetail: boolean;
+  id: string;
+  name: string;
+  outputTypes: string[];
+  status: TaskListItemStatus;
+  updatedAt: string;
+}
+
+export interface TaskListItemPage {
+  /** Whether another page follows: ``offset + limit < total``. */
+  readonly hasMore: boolean;
+  items: TaskListItem[];
+  /** @minimum 1 */
+  limit: number;
+  /** ``offset + limit`` when ``has_more``, otherwise ``None``. */
+  readonly nextOffset: number | null;
+  /** @minimum 0 */
+  offset: number;
+  /** @minimum 0 */
+  total: number;
+  /** ``ceil(total / limit)``; ``0`` when ``total`` is ``0``. */
+  readonly totalPages: number;
+}
+
+export interface TaskListItemPageResponse {
+  code: string;
+  data: TaskListItemPage;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * The platform's output-type catalog in the request's language; no task data.
+ *
+ * Attributes:
+ *     output_types: Every output type, in catalog order.
+ */
+export interface TaskOutputTypeCatalogData {
+  outputTypes: OutputTypeOption[];
+}
+
+export interface TaskOutputTypeCatalogDataResponse {
+  code: string;
+  data: TaskOutputTypeCatalogData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
  * The account after an edit or a status change.
  *
  * Attributes:
@@ -1339,6 +1461,47 @@ export type ListRoleMatrixChangesParams = {
    */
   offset?: number;
 };
+
+export type ListTasksParams = {
+  /** Part of the task name, or of a status, annotation stage or output type in the request's language or as its key. */
+  keyword?: string | null;
+  /** Keep one annotation stage. */
+  annotationStage?: ListTasksAnnotationStage;
+  /** Keep one status. */
+  status?: ListTasksStatus;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * Matches to skip.
+   * @minimum 0
+   */
+  offset?: number;
+  /** Keep one output type. */
+  outputType?: string | null;
+};
+
+export type ListTasksAnnotationStage = typeof ListTasksAnnotationStage[keyof typeof ListTasksAnnotationStage] | null;
+
+
+export const ListTasksAnnotationStage = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type ListTasksStatus = typeof ListTasksStatus[keyof typeof ListTasksStatus] | null;
+
+
+export const ListTasksStatus = {
+  draft: 'draft',
+  dry_run_in_progress: 'dry_run_in_progress',
+  waiting_iaa_confirmation: 'waiting_iaa_confirmation',
+  official_run_in_progress: 'official_run_in_progress',
+  completed: 'completed',
+} as const;
 
 export type ListUsersParams = {
   /** Part of the name or the Email. */

@@ -8,6 +8,7 @@ ground-truth answer (Hard Rule 6).
 import hashlib
 import json
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -22,8 +23,9 @@ from app.modules.task.models import (
 )
 from app.modules.task.statuses import TaskStatus
 
-DEFAULT_CONFIG: dict[str, Any] = {"input_type": "single", "outputs": ["sentiment"]}
-"""A small made-up configuration; its keys follow data-table-dictionary ``config_payload``."""
+DEFAULT_CONFIG: dict[str, Any] = {"input_type": "single", "outputs": ["single_label"]}
+"""A small made-up configuration; its keys follow data-table-dictionary ``config_payload``,
+and every entry of ``outputs`` is a key of the output-type catalog."""
 
 
 async def add_task(
@@ -34,6 +36,8 @@ async def add_task(
     status: TaskStatus = "draft",
     archived_by: uuid.UUID | None = None,
     config: dict[str, Any] | None = None,
+    outputs: Sequence[str] | None = None,
+    updated_at: datetime | None = None,
 ) -> Task:
     """Insert and commit a task together with its first configuration version.
 
@@ -49,11 +53,16 @@ async def add_task(
         status: Task status.
         archived_by: When given, the task is archived by this account now.
         config: The first configuration; ``DEFAULT_CONFIG`` when omitted.
+        outputs: When given, replaces ``outputs`` of the configuration: output-type keys
+            in the task's order.
+        updated_at: When given, the task's ``updated_at``; now when omitted.
 
     Returns:
         The committed task.
     """
-    payload = DEFAULT_CONFIG if config is None else config
+    payload = dict(DEFAULT_CONFIG if config is None else config)
+    if outputs is not None:
+        payload["outputs"] = list(outputs)
     task_id = uuid.uuid4()
     version_id = uuid.uuid4()
     task = Task(
@@ -64,6 +73,7 @@ async def add_task(
         status=status,
         archived_at=None if archived_by is None else datetime.now(UTC),
         archived_by_user_id=archived_by,
+        **({} if updated_at is None else {"updated_at": updated_at}),
     )
     version = TaskConfigVersion(
         id=version_id,

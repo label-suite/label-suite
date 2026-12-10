@@ -22,6 +22,7 @@ __all__ = [
     "OUTPUT_TYPE_CATALOG",
     "OutputTypeCatalog",
     "OutputTypeCatalogError",
+    "get_output_type_catalog",
 ]
 
 CATALOG_FILE = Path(__file__).resolve().parent / "output_types.json"
@@ -161,3 +162,12 @@ class OutputTypeCatalog:
 
 OUTPUT_TYPE_CATALOG = OutputTypeCatalog.load()
 """The shipped catalog, loaded and validated when the module is imported."""
+
+
+def get_output_type_catalog() -> OutputTypeCatalog:
+    """FastAPI dependency: the shipped catalog.
+
+    Routes and services take the catalog through this dependency, so a test can serve a
+    stand-in catalog with ``app.dependency_overrides``.
+    """
+    return OUTPUT_TYPE_CATALOG

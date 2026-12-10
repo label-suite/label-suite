@@ -5,7 +5,15 @@ import-linter still treats ``app.modules.task.service`` as one layer. Callers im
 here, not from the submodules.
 """
 
+from app.modules.task.service.listing import TaskListService, get_task_list_service
 from app.modules.task.service.memberships import MAX_TASK_IDS, TaskRoleReader
-from app.modules.task.service.search import LIKE_ESCAPE, KeywordMatch, build_keyword_match
+from app.modules.task.service.search import KeywordMatch, build_keyword_match
 
-__all__ = ["LIKE_ESCAPE", "MAX_TASK_IDS", "KeywordMatch", "TaskRoleReader", "build_keyword_match"]
+__all__ = [
+    "MAX_TASK_IDS",
+    "KeywordMatch",
+    "TaskListService",
+    "TaskRoleReader",
+    "build_keyword_match",
+    "get_task_list_service",
+]

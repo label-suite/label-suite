@@ -10,6 +10,7 @@ task name is compared in SQL through ``pattern``.
 from dataclasses import dataclass
 
 from app.modules.task.output_types import OutputTypeCatalog
+from app.modules.task.repository import LIKE_ESCAPE
 from app.modules.task.statuses import (
     ANNOTATION_STAGES,
     TASK_STATUSES,
@@ -20,10 +21,7 @@ from app.modules.task.statuses import (
     statuses_in_stage,
 )
 
-__all__ = ["LIKE_ESCAPE", "KeywordMatch", "build_keyword_match"]
-
-LIKE_ESCAPE = "\\"
-"""The escape character ``pattern`` uses; the ``LIKE`` must declare it."""
+__all__ = ["KeywordMatch", "build_keyword_match"]
 
 
 @dataclass(frozen=True)

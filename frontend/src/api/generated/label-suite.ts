@@ -44,6 +44,7 @@ import type {
   HealthDataResponse,
   ListAccountChangesParams,
   ListRoleMatrixChangesParams,
+  ListTasksParams,
   ListUsersParams,
   LoginOptionsDataResponse,
   LoginRequest,
@@ -72,6 +73,9 @@ import type {
   RoleMatrixUpdateDataResponse,
   RoleMatrixUpdateRequest,
   SessionDataResponse,
+  TaskListAccessDataResponse,
+  TaskListItemPageResponse,
+  TaskOutputTypeCatalogDataResponse,
   UpdateCurrentProfileAvatarBody,
   UpdateCurrentProfileAvatarHeaders,
   UpdateCurrentProfileHeaders,
@@ -2737,6 +2741,370 @@ export const useCreateSession = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getCreateSessionMutationOptions(options), queryClient);
     }
+
+/**
+ * Report whether the caller may create tasks, for showing New Task on the task list.
+ *
+ * Only the caller's own permission is returned, as a boolean; a permission that is
+ * switched off is reported as false and does not refuse the request.
+ * @summary Get Task List Access
+ */
+export const getTaskListAccess = (
+
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskListAccessDataResponse>(
+      {url: `/api/v1/task-list-access`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskListAccessQueryKey = () => {
+    return [
+    `/api/v1/task-list-access`
+    ] as const;
+    }
+
+
+export const getGetTaskListAccessQueryOptions = <TData = Awaited<ReturnType<typeof getTaskListAccess>>, TError = ErrorType<ErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskListAccess>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskListAccessQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskListAccess>>> = ({ signal }) => getTaskListAccess(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskListAccess>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskListAccessQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskListAccess>>>
+export type GetTaskListAccessQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Report whether the caller may create tasks, for showing New Task on the task list.
+ *
+ * Only the caller's own permission is returned, as a boolean; a permission that is
+ * switched off is reported as false and does not refuse the request.
+ * @summary Get Task List Access
+ */
+export function useGetTaskListAccess<TData = Awaited<ReturnType<typeof getTaskListAccess>>, TError = ErrorType<ErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskListAccess>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskListAccess>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskListAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Report whether the caller may create tasks, for showing New Task on the task list.
+ *
+ * Only the caller's own permission is returned, as a boolean; a permission that is
+ * switched off is reported as false and does not refuse the request.
+ * @summary Get Task List Access
+ */
+export function useGetTaskListAccess<TData = Awaited<ReturnType<typeof getTaskListAccess>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskListAccess>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskListAccess>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskListAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Report whether the caller may create tasks, for showing New Task on the task list.
+ *
+ * Only the caller's own permission is returned, as a boolean; a permission that is
+ * switched off is reported as false and does not refuse the request.
+ * @summary Get Task List Access
+ */
+export function useGetTaskListAccess<TData = Awaited<ReturnType<typeof getTaskListAccess>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskListAccess>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Report whether the caller may create tasks, for showing New Task on the task list.
+ *
+ * Only the caller's own permission is returned, as a boolean; a permission that is
+ * switched off is reported as false and does not refuse the request.
+ * @summary Get Task List Access
+ */
+export function useGetTaskListAccess<TData = Awaited<ReturnType<typeof getTaskListAccess>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskListAccess>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskListAccessQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Return the platform's output types in order, named in the request's language.
+ *
+ * The list, its order and its names come from the platform's configuration.
+ * @summary Get Task Output Type Catalog
+ */
+export const getTaskOutputTypeCatalog = (
+
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskOutputTypeCatalogDataResponse>(
+      {url: `/api/v1/task-output-type-catalog`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskOutputTypeCatalogQueryKey = () => {
+    return [
+    `/api/v1/task-output-type-catalog`
+    ] as const;
+    }
+
+
+export const getGetTaskOutputTypeCatalogQueryOptions = <TData = Awaited<ReturnType<typeof getTaskOutputTypeCatalog>>, TError = ErrorType<ErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskOutputTypeCatalog>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskOutputTypeCatalogQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskOutputTypeCatalog>>> = ({ signal }) => getTaskOutputTypeCatalog(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskOutputTypeCatalog>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskOutputTypeCatalogQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskOutputTypeCatalog>>>
+export type GetTaskOutputTypeCatalogQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return the platform's output types in order, named in the request's language.
+ *
+ * The list, its order and its names come from the platform's configuration.
+ * @summary Get Task Output Type Catalog
+ */
+export function useGetTaskOutputTypeCatalog<TData = Awaited<ReturnType<typeof getTaskOutputTypeCatalog>>, TError = ErrorType<ErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskOutputTypeCatalog>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskOutputTypeCatalog>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskOutputTypeCatalog>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the platform's output types in order, named in the request's language.
+ *
+ * The list, its order and its names come from the platform's configuration.
+ * @summary Get Task Output Type Catalog
+ */
+export function useGetTaskOutputTypeCatalog<TData = Awaited<ReturnType<typeof getTaskOutputTypeCatalog>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskOutputTypeCatalog>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskOutputTypeCatalog>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskOutputTypeCatalog>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the platform's output types in order, named in the request's language.
+ *
+ * The list, its order and its names come from the platform's configuration.
+ * @summary Get Task Output Type Catalog
+ */
+export function useGetTaskOutputTypeCatalog<TData = Awaited<ReturnType<typeof getTaskOutputTypeCatalog>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskOutputTypeCatalog>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the platform's output types in order, named in the request's language.
+ *
+ * The list, its order and its names come from the platform's configuration.
+ * @summary Get Task Output Type Catalog
+ */
+export function useGetTaskOutputTypeCatalog<TData = Awaited<ReturnType<typeof getTaskOutputTypeCatalog>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskOutputTypeCatalog>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskOutputTypeCatalogQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * List the tasks the caller may see, most recently updated first.
+ *
+ * A platform member sees the tasks they take part in; a system administrator sees every
+ * task. Archived tasks are never listed. The keyword ignores case and is matched in the
+ * request's language; percent signs, underscores and backslashes are plain characters.
+ * @summary List Tasks
+ */
+export const listTasks = (
+    params?: ListTasksParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskListItemPageResponse>(
+      {url: `/api/v1/tasks`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getListTasksQueryKey = (params?: ListTasksParams,) => {
+    return [
+    `/api/v1/tasks`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListTasksQueryOptions = <TData = Awaited<ReturnType<typeof listTasks>>, TError = ErrorType<ErrorResponse>>(params?: ListTasksParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTasks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTasksQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTasks>>> = ({ signal }) => listTasks(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTasks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListTasksQueryResult = NonNullable<Awaited<ReturnType<typeof listTasks>>>
+export type ListTasksQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * List the tasks the caller may see, most recently updated first.
+ *
+ * A platform member sees the tasks they take part in; a system administrator sees every
+ * task. Archived tasks are never listed. The keyword ignores case and is matched in the
+ * request's language; percent signs, underscores and backslashes are plain characters.
+ * @summary List Tasks
+ */
+export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TError = ErrorType<ErrorResponse>>(
+ params: undefined |  ListTasksParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTasks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTasks>>,
+          TError,
+          Awaited<ReturnType<typeof listTasks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the tasks the caller may see, most recently updated first.
+ *
+ * A platform member sees the tasks they take part in; a system administrator sees every
+ * task. Archived tasks are never listed. The keyword ignores case and is matched in the
+ * request's language; percent signs, underscores and backslashes are plain characters.
+ * @summary List Tasks
+ */
+export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListTasksParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTasks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTasks>>,
+          TError,
+          Awaited<ReturnType<typeof listTasks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the tasks the caller may see, most recently updated first.
+ *
+ * A platform member sees the tasks they take part in; a system administrator sees every
+ * task. Archived tasks are never listed. The keyword ignores case and is matched in the
+ * request's language; percent signs, underscores and backslashes are plain characters.
+ * @summary List Tasks
+ */
+export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListTasksParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTasks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the tasks the caller may see, most recently updated first.
+ *
+ * A platform member sees the tasks they take part in; a system administrator sees every
+ * task. Archived tasks are never listed. The keyword ignores case and is matched in the
+ * request's language; percent signs, underscores and backslashes are plain characters.
+ * @summary List Tasks
+ */
+export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListTasksParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTasks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListTasksQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * List every account of the platform, newest first.
