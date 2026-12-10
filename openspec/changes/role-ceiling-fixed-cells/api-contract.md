@@ -239,4 +239,4 @@ S79 的回應（請求帶 `Accept-Language: zh-TW`，所以外層 `message` 是 
 
 ## 待決問題
 
-本契約沒有新的待決問題。依賴 system-analysis 待決 1（資料修正，暫定：要、不寫稽核、有改到才加版本）與 2（S40 納入本次）的定案；clarification 若改變它們，`getRoleMatrix` 的 `409` 說明與 `listRoleMatrixChanges` 的版本說明要跟著改。
+本契約沒有待決問題。clarification 已決議：Q1 升版時做一次性資料修正，不寫稽核、有改到才加版本（`getRoleMatrix` 的 `409` 說明與 `listRoleMatrixChanges` 的版本說明依此）；Q2 S40 納入本次。
