@@ -7,42 +7,56 @@
 後續工作都在等這一頁：
 
 - #759（03-02 新增任務）直接被本單阻擋。
-- #763（03-03 任務詳情）與 #733（儀表板任務區塊）要沿用本單落地的任務資料與網址查詢條件。
+- #763（03-03 任務詳情）與 #733（儀表板任務區塊）要接上這一頁：#763 把看不了詳情的人退回列表，由列表顯示提示；#733 沿用本單定下的網址查詢條件。
 - #722、#720、#725、#852、#721 把需要「第二種真實頁面」的驗收移交到本單（system-analysis §移交驗收盤點）。
 
 ## What Changes
 
-範圍是規格 03-01 全頁，驗收標準 75 列（`03-01-S01`～`S76`，`S31` 已刪），在 Size gate 門檻內。另加五張單移交到本單的驗收；那些屬於其他規格頁，不計入 75 列（system-analysis §範圍）。
+範圍是規格 03-01 全頁。驗收標準在 `main` 上是 75 列（`03-01-S01`～`S76`，`S31` 已刪）；Q2 的規格回寫新增 `03-01-S77`、`S78`，合併後是 77 列，超過 Size gate 的 75 列門檻，見 §待決問題 N2。另加五張單移交到本單的驗收；那些屬於其他規格頁，不計入（system-analysis §範圍）。proposal 原列的待定項已由 clarification 全數定案，對照見 §clarification 的決議。
 
-- **後端 `task` 模組與三張表**（system-design §元件清單、§資料模型異動）
-  - 新模組 `backend/app/modules/task/`：Router、`service/`（列表、封存、關鍵字比對）、Repository、`models/`、schemas、錯誤，以及輸出類型名單（資料檔 `output_types.json`）與狀態名稱常數。它不 import 任何其他業務模組。
-  - 新的 Alembic revision 建立三張表：`task`（先落地九欄）、`task_config_version`、`task_membership`。兩種資料庫都可升可降；降級會丟資料，這個階段除了測試種子沒有任何資料。
-  - 標記階段在 `task_run` 落地前由狀態推出；草稿任務沒有階段，畫面顯示「未建立清單」。
-  - 沒有正式的建立任務入口，驗收資料只靠測試專用的種子：`backend/tests/factories/tasks.py`、`e2e/shared/task_db.py`。種子不放進 `app/`，也不隨 migration 寫入。
-  - 落地範圍依待決 1 的暫採讀法。
+- **前置：任務層授權與三張任務表由 #1019 落地**（clarification Q3、D24；`AGENTS.md` §Size gate 的 Shared infrastructure first）
+  - #1019 在 `backend/app/core/` 落地任務層授權：讀出使用者在某任務目前有效的成員身分，判定那個身分在任務層權限格是否開著；未知鍵、缺列或層級不符一律拒絕。
+  - `task`（第一批九欄）、`task_config_version`、`task_membership` 三張表都隨 #1019 落地，欄位以 D1 的最小集合為準。`task` 的當前設定版本必填、指向任務設定版本，所以三張一起落地（D24）。本單沿用，不建任何資料表。
+  - 本單依賴 #1019（blocked-by），只呼叫它的共用判定，不改 `backend/app/core/`。本單要呼叫的 #1019 介面還沒定，見 §待決問題 N1。
+- **後端 `task` 模組**（system-design §元件清單、§資料模型異動）
+  - `backend/app/modules/task/`：本單加 Router、`service/`（列表、封存、關鍵字比對）、Repository、schemas、錯誤，以及輸出類型名單（資料檔 `output_types.json`，D2）與狀態名稱常數。三張表的 model 由 #1019 建立，system-design 依 `backend-modules.mdx` §預定模組與資料表歸屬 假設它們也在這個模組（見 N1）。它不 import 任何其他業務模組。
+  - 本單不建資料表，也沒有 Alembic revision（D24）。輸出類型存在 `task_config_version` 的設定內容裡，列表只讀它的 `outputs`。
+  - 標記階段在 `task_run` 落地前由狀態推出；草稿任務沒有階段，畫面顯示「未建立清單」（D1）。
+  - 沒有正式的建立任務入口，驗收資料只靠測試專用的種子：`backend/tests/factories/tasks.py`、`e2e/shared/task_db.py`。種子不放進 `app/`，也不隨 migration 寫入；#1019 若已建了測試工廠，本單沿用並補上輸出類型，不另寫一份（system-design §資料模型異動）。
 - **四個新端點**（api-contract §端點總覽；tag `task`）
-  - `listTasks`（`GET /api/v1/tasks`）：範圍只由登入者決定，平台成員只看自己有效參與的任務，系統管理員看全部，兩者都不含已封存。關鍵字逐欄比對目前語言的文字；三個篩選；以 `limit`、`offset` 分頁；依 `updatedAt` 由新到舊排序。每列帶呼叫者自己的 `canDelete`、`canViewDetail`。
+  - `listTasks`（`GET /api/v1/tasks`）：
+    - 範圍只由登入者決定：平台成員只看自己有效參與的任務，成員資格被停用或移除都不算（D4）；系統管理員看全部；兩者都不含已封存。
+    - 關鍵字逐欄比對任務名稱（任務只有一個名稱，Q1），以及狀態、標記階段、輸出類型三種欄位目前語言的顯示文字（含「未建立清單」／`No List Yet`）與內部的值（D15）。比對的語言取自 `Accept-Language`，回應帶 `Vary: Accept-Language` 與 `no-store`（D16）。
+    - 三個篩選；以 `limit`、`offset` 分頁，點頁碼時由前端換算 `offset`（D14）；依 `updatedAt` 由新到舊排序。
+    - 每列帶呼叫者自己的 `canDelete`、`canViewDetail`。`canViewDetail` 同時看他在該任務的有效任務角色，以及那個角色的「檢視任務詳情」（`task.detail.view`）那一格，用 #1019 的任務層判定（Q3）。
   - `getTaskListAccess`（`GET /api/v1/task-list-access`）：回 `canCreateTask`；「建立新任務」那一格關掉時是 `false`，不是拒絕。它獨立於列表，所以列表載入失敗時「新增任務」照實顯示。
-  - `getTaskOutputTypeCatalog`（`GET /api/v1/task-output-type-catalog`）：回輸出類型的 `key`、依語言的 `name` 與標籤分組 `group`，名單來自後端設定檔。
-  - `deleteTask`（`DELETE /api/v1/tasks/{taskId}`）：把草稿任務移到封存並記下封存的人與時間，成功回 `204`。通過「檢視任務列表」那一格之後，判定順序是 `404 NOT_FOUND` → `403 TASK_DELETE_FORBIDDEN` → `409 TASK_NOT_DRAFT`；在該任務沒有任何角色的呼叫者落在哪一種，見 E1。
+  - `getTaskOutputTypeCatalog`（`GET /api/v1/task-output-type-catalog`）：回輸出類型的 `key`、依語言的 `name` 與標籤分組 `group`，名單來自後端設定檔（D2）。
+  - `deleteTask`（`DELETE /api/v1/tasks/{taskId}`，D17）：
+    - 把草稿任務移到封存並記下封存的人與時間，成功回 `204`；不寫稽核紀錄（D10）。
+    - 通過「檢視任務列表」那一格之後依序判定：`taskId` 不是 UUID 回 `422`（P6）→ 任務不存在、已封存，或呼叫者不是系統管理員、在該任務也沒有任何有效角色，回 `404 NOT_FOUND`（D13）→ 不是系統管理員也不是有效專案負責人，回 `403 TASK_DELETE_FORBIDDEN` → 不是草稿，回 `409 TASK_NOT_DRAFT`。
+    - 不看「刪除草稿任務」（`task.delete`）那一格，那個鍵仍待啟用（D3）。
   - 四個端點都要「檢視任務列表」（`task.list.view`）那一格開著，每個請求重新判定。新增兩個錯誤碼：`TASK_DELETE_FORBIDDEN`（`403`）、`TASK_NOT_DRAFT`（`409`）。
 - **前端任務列表頁**（ui-design §頁面與路由、§元件樹、§畫面狀態）
   - 路由 `/task-management/task-list`。頁面放 `frontend/src/pages/task-management-task-list/`，業務元件與 hooks 放 `frontend/src/features/task-management/task-list/`。
-  - 畫面由上而下：頁首、工具列（三個篩選、清除篩選、搜尋、新增任務）、六欄表格與輸出類型標籤、分頁列；另有刪除確認視窗。
-  - 表格內有四種狀態：骨架、尚無任務、找不到符合條件、載入失敗。通知出現在右下角。
-  - 網址記六個查詢條件：`keyword`、`output_type`、`run_stage`、`status`、`limit`、`page`（依待決 11 的暫採讀法），由前端換算成 API 參數。
+  - 畫面由上而下：頁首、工具列（三個篩選、清除篩選、搜尋、新增任務）、六欄表格與輸出類型標籤、分頁列；另有刪除確認視窗。更新時間中英文都是 `YYYY-MM-DD`（D9）。
+  - 表格內有四種狀態：骨架、尚無任務、找不到符合條件、載入失敗。輸出類型名單讀不到時，整區當成列表載入失敗，「重試」一併重讀名單（D21）。
+  - 刪除被擋下時比照刪除失敗：關閉視窗、顯示通知、重讀列表（D19）。`deleteTask` 回 `404` 一律顯示錯誤通知「無權限刪除任務」，關閉視窗並重讀列表（D13、D20）。通知出現在右下角。
+  - 網址記六個查詢條件：`keyword`、`output_type`、`run_stage`、`status`、`limit`、`page`（D8），由前端換算成 API 參數。
 - **共用層異動**（ui-design §共用層異動；system-design T8）
   - `frontend/src/features/app-shell/blocked-notice-state.ts` 與 `frontend/src/lib/i18n/locales/{zh-TW,en}/appShell.json` 加第四種擋下說明 `taskListView`：「無權限檢視任務列表」。
   - `frontend/src/lib/route-paths.ts` 加新增任務的位址與前往任務詳情的連結產生函式。
   - `useLockedSubmit` 從 `frontend/src/features/admin/user-management/dialog-lock.ts` 搬到 `frontend/src/lib/use-locked-submit.ts`；使用者管理改 import 新位置，行為不變。
   - `frontend/src/components/ui/empty.tsx` 加「表格儲存格」尺寸。
+  - 「正式標記」徽章的紫色走對照層：`frontend/src/styles/theme.css` 加 `--official-run`、`--official-run-bg`、`--official-run-border`，分別指向 `--color-accent`、`--color-accent-bg`、`--color-accent-border`；`frontend/src/components/ui/badge.tsx` 加 `official` 變體；feature 不直接讀 `tokens.css`（D18）。
   - `frontend/src/app/router.tsx` 註冊路由與頁籤宣告。
   - 後端 `backend/app/main.py` 掛載 `task` router；`OPENAPI_TAGS` 在 `dashboard` 與 `admin` 之間加 `task`。
-  - `backend/app/core/` 不改。
+  - `backend/app/core/` 本單不改：任務層授權由 #1019 在 core 落地，本單依賴它（blocked-by）；`task`、`task_config_version`、`task_membership` 三張表也隨 #1019 落地，本單沿用（Q3、D24）。
 - **工作頁籤與兩格被關掉時**（ui-design §工作頁籤的行為；規格 03-01 Q27、Q32、Q33）
-  - 任務列表宣告成頁籤種類 `taskList`：沒有小標籤，同一性是完整檢視狀態（依待決 7、8 的暫採讀法），不回報未儲存。
+  - 任務列表宣告成頁籤種類 `taskList`：沒有小標籤，不回報未儲存。同一性是完整檢視狀態，頁籤內改條件撞到另一個已開的任務列表頁籤就切過去；搜尋停頓 300 毫秒才寫網址（D5）。
   - 「檢視任務列表」被關掉時，這次到達才新開的頁籤被移除，以取代的方式回到儀表板，頁首下方顯示一次「無權限檢視任務列表」。
-  - 已經開著的頁籤不關閉，內容區換成「無法開啟任務列表」的無權限畫面。
+  - 只開著帶條件的任務列表頁籤時點側欄「任務管理」，結果相同：側欄的目標不帶條件，算沒開著，新開的頁籤被移除並帶回儀表板；帶條件的頁籤不動，切回時才顯示無權限畫面（Q2）。
+  - 資料集分析被擋下而落在任務列表、這一格又被關掉時，儀表板只顯示「無權限檢視任務列表」（D6）。
+  - 已經開著的頁籤不關閉，內容區換成「無法開啟任務列表」的無權限畫面；和資料集分析的說明同時成立時，無權限畫面優先（D22）。
   - 停在頁籤上繼續搜尋、篩選、換頁、重試或送出刪除，一律擋下，內容區換成同一個無權限畫面。
   - 「建立新任務」被關掉時，整頁不顯示「新增任務」，空狀態的說明只留第一句。
 - **移交驗收**（system-analysis §移交驗收盤點；#730 本文與留言）
@@ -54,23 +68,23 @@
   - 驗不完整的部分見 §範圍外。
 - **沒有 BREAKING**
   - 四個端點都是新增；既有端點的請求、回應與錯誤碼不變（api-contract 開頭）。
-  - 資料庫只新增三張表，不改既有欄位。
+  - 資料庫：本單不建也不改資料表，三張表由 #1019 新增（D24）。
   - 共用層只增加；既有頁面的行為不變。
 
 ## Capabilities
 
 ### New Capabilities
 
-- `task-list`：任務列表頁與它的四個端點。來源：規格 03-01 全頁。
+- `task-list`：任務列表頁與它的四個端點。來源：規格 03-01 全頁，以 spec-writing 回寫後的版本為準（Q34、Q35；新增的 `03-01-S77`、`S78` 怎麼算見 N2）。
   - 進入與範圍：誰進得來、看得到哪些任務；「檢視任務列表」那一格當下判定；網址參數不改範圍；已封存與成員資格失效的任務不出現。
   - 任務列：六欄、輸出類型標籤、更新時間只顯示到日。
-  - 查詢：搜尋、三個篩選、清除、排序、分頁與網址條件。
-  - 前往：前往任務詳情與新增任務的列表端。
+  - 查詢：搜尋、三個篩選、清除、排序、分頁與網址條件；三種分類欄位各有一個「用內部的值搜尋仍會命中」的正向 Scenario（D15；clarification §交給後續產出）。
+  - 前往：前往任務詳情與新增任務的列表端；看不了詳情就停在列表，判定含任務角色與「檢視任務詳情」那一格（Q3）。
   - 刪除草稿任務：確認視窗、移到封存、擋下與失敗的提示、送出中鎖住。
   - 畫面狀態：骨架、空狀態、載入失敗；「新增任務」的可見性。
-  - 權限被關掉：兩格被關掉時的進入、切回與停留，含被帶回儀表板時那一句「無權限檢視任務列表」。比照 `account-profile`，這一句寫在頁面自己的 capability。
+  - 權限被關掉：兩格被關掉時的進入、切回與停留，含只開著帶條件的頁籤時點側欄（Q2），以及被帶回儀表板時那一句「無權限檢視任務列表」。比照 `account-profile`，這一句寫在頁面自己的 capability。
   - 其他：通知的位置與秒數、語言切換、各種寬度。
-  - 端點：四個端點的契約、授權順序與答案隔離。
+  - 端點：四個端點的契約、授權順序與答案隔離，含以標記員身分呼叫 `listTasks` 取不到任何答案或測試集欄位的負向 Scenario。
 
 ### Modified Capabilities
 
@@ -79,37 +93,40 @@
   - 「側欄的語言切換讓整頁一起換」加 `07-01-S28`「換頁後語言保持」。
   - 「桌機可以收合側欄並記住」加 `07-01-S58`「換頁後收合狀態保持」。
 - `dashboard`：「行動入口卡的按鈕連到各模組入口頁且不經側欄擋下」補上卡 A 實際到達任務列表（#722 移交，dashboard-shell clarification Q3）；來源註記改成只剩卡 B、C 的到達仍在移交。
-- `database-migration`：新增「任務組的三張表在兩種資料庫上可升可降」，比照稽核紀錄表等既有條文；落地哪幾張表依待決 1。
 - `frontend-routing`：
   - 「每頁設定瀏覽器標題」加任務列表：「Label Suite — 任務列表」／`Label Suite — Task List`（規格 03-01 §頁面的內容 第 1 條、Q31）。
   - 「正式建置含登入相關頁面且不含開發頁與測試替身」加任務列表。
-  - 這兩條原本就有的缺漏見 PL-1。
-- `frontend-i18n`：「介面文字只取自語言檔」的語言檔分組加 `taskList`。原本就有的缺漏見 PL-1。
-- `component-gallery`：`Empty` 多一個「表格儲存格」尺寸，展示頁「Skeleton · Empty」區塊的樣本與完整性檢查跟著加（ui-design §常駐文件異動）。
-- `api-schema-export`：「頂層分組依規格章節排序且健康檢查放最後」的 Scenario 目前只列 `account`、`health`。本單加 `task` 後改成 `account`、`dashboard`、`task`、`admin`、`health`；requirement 本文已含 `task`，不改。要不要列入依 PL-1。
+  - 兩條原本就有的缺漏一併補齊（D23）：標題清單缺使用者管理、角色設定；正式建置清單缺個人設定、使用者管理、角色設定。
+- `frontend-i18n`：「介面文字只取自語言檔」
+  - 語言檔分組加 `taskList`，並補齊原本缺的 `admin`、`profile`（D23）。
+  - 寫明例外：輸出類型的顯示名稱由後端名單依請求語言提供，不在語言檔（Hard Rule 5；clarification P4）。
+  - 刪除通知的句子取自語言檔還是後端 `message`，依 api-contract「回修發現的待決問題」第 1 條；若取自語言檔，「後端回的訊息原樣顯示」也要寫明這個例外。
+- `component-gallery`：Badge 多一個 `official` variant（「正式標記」的紫色，D18），`Empty` 多一個「表格儲存格」尺寸；展示頁的樣本與完整性檢查跟著加（ui-design §常駐文件異動）。
+- `design-token-mapping`：「元件只用語意變數且對照層不寫色值」的已核可對照，加上 `--official-run` ← `--color-accent`、`--official-run-bg` ← `--color-accent-bg`、`--official-run-border` ← `--color-accent-border`（D18）。
+- `api-schema-export`：「頂層分組依規格章節排序且健康檢查放最後」的 Scenario 目前只列 `account`、`health`，改成 `account`、`dashboard`、`task`、`admin`、`health`（D23）；requirement 本文已含 `task`，不改。
 
 不列為修改的既有 capability：
 
 - `workspace-tabs`：不修改。
-  - 任務列表的頁名、沒有小標籤、「其餘頁面看完整的檢視狀態」、「只移除這次到達才新開的頁籤」都已寫在主規格。
-  - 移交的 Scenario 也都已在主規格；本單只補真實頁面的驗證，並更新 ledger。
-  - 待決 7、8、14 改判讀法 B 時才會修改。
-- `denied-and-not-found-screens`：它只規定共用畫面的組成。「無法開啟任務列表」的字面與「回儀表板」的去處寫在 `task-list`（比照 profile-permission-narrowing）。`07-03-S10` 依待決 10 暫採為部分驗證，列表端由 `task-list` 承接。
-- `permission-authorization`、`role-permission-matrix`、`role-settings`：本單只使用已啟用的「檢視任務列表」「建立新任務」兩格；`task.delete` 維持待啟用（待決 4 暫採）。改採讀法 B 時，這三者的「待啟用的鍵」條文都要改。
-- `audit-log`：待決 13 暫採不寫稽核。即使改判要寫，依 role-settings 先例，新動作只在登錄表加一筆，事件內容寫在 `task-list`。
-- `date-time-display`：「更新時間只到日」是這一頁的規則，寫在 `task-list`；換算到裝置時區沿用既有條文。
-- `backend-code-boundaries`：新模組由既有的「涵蓋每個現有與日後新增的模組」檢查，沒有新的跨模組 import 或豁免。
+  - 任務列表的頁名、沒有小標籤、「其餘頁面看完整的檢視狀態」、「只移除這次到達才新開的頁籤」都已寫在主規格；Q2、D5 都照 07-02 的同一性，不改這些條文。
+  - 移交的 Scenario 也都已在主規格；本單只補真實頁面的驗證，並更新 ledger（`07-02-S69` 全驗，`07-02-S25` 部分驗證，D11）。
+  - 主規格裡假設任務名稱分中、英兩種的條文，在 Q1 的規格回寫改了 07-02 之後與規格不一致；任務列表的頁籤不顯示任務名稱，由誰修改見 N3。
+- `denied-and-not-found-screens`：它只規定共用畫面的組成。「無法開啟任務列表」的字面與「回儀表板」的去處寫在 `task-list`（比照 profile-permission-narrowing）。`07-03-S10` 的列表端由 `task-list` 承接，「從新增任務被帶回」那一半移交 #759（D7）。
+- `permission-authorization`、`role-permission-matrix`、`role-settings`：本單讀平台層已啟用的「檢視任務列表」「建立新任務」兩格，並經 #1019 的任務層判定讀「檢視任務詳情」那一格；任務層判定的條文屬 #1019 的範圍。`task.delete` 維持待啟用（D3），三者的「待啟用的鍵」條文都不改。
+- `database-migration`：本單不建資料表（D24）；三張表在兩種資料庫上可升可降的條文隨 #1019。
+- `audit-log`：封存不寫稽核（D10）。
+- `date-time-display`：「更新時間只到日」、中英文都用 `YYYY-MM-DD`（D9）是這一頁的規則，寫在 `task-list`；換算到裝置時區沿用既有條文。
+- `response-localization`：`Content-Language` 只標外層 `message` 的語言；`listTasks` 與輸出類型名單隨 `Accept-Language` 改變的是 `data`（D16），不動這個 capability 的條文。
+- `backend-code-boundaries`：`task` 模組由既有的「每個模組都受分層檢查」涵蓋，沒有新的跨模組 import 或豁免。
 - `user-management`：`useLockedSubmit` 換位置，行為不變。
-- `design-token-mapping`：UI-1 暫採不在對照層加語意名稱。改判時這一條要改，`component-gallery` 的 Badge variant 集合也要跟著改。
 
 ## Impact
 
 - **後端**
-  - `backend/app/modules/task/`（新）。
+  - `backend/app/modules/task/`：Router、service、Repository、schemas、錯誤與輸出類型名單；三張表的 model 由 #1019 建立。
   - `backend/app/main.py`：掛載與 `OPENAPI_TAGS`。
-  - `backend/alembic/versions/`：新 revision。
-  - 測試：新增 `backend/tests/factories/tasks.py`；`backend/tests/unit/test_openapi_tags.py` 要更新。
-  - `app.state.task_membership_reader` 這次不組裝（system-design T6）。
+  - 測試：種子 `backend/tests/factories/tasks.py`；`backend/tests/unit/test_openapi_tags.py` 要更新。
+  - 任務成員身分的讀取、任務層權限格的判定與 `app.state.task_membership_reader` 的組裝都沿用 #1019（system-design T6），`backend/app/core/` 本單不改。
 - **前端**
   - `frontend/src/pages/task-management-task-list/`、`frontend/src/features/task-management/task-list/`（新）。
   - 共用層：見 §What Changes。
@@ -118,101 +135,130 @@
   - 四個新端點、兩個新錯誤碼。
   - `backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json` 與前端產生的 client 同步。
 - **資料與 migration**
-  - 三張新表，Alembic 可升可降。
-  - SQLite 與 PostgreSQL 的差異由雙資料庫整合測試驗證：JSON 取值（system-design T2），以及 `lower()` 對非 ASCII 大小寫的差異（T4）。
-  - 之後補欄位的做法交給補欄位的 change（T7）。
-- **權限**：沒有超出 PRD §權限矩陣的「03 任務列表」「03 新增任務」「03 刪除草稿任務」，以及表下方的「矩陣之外的平台硬邊界」（system-design §授權檢查點與欄位遮蔽）。
+  - 本單沒有 migration：`task`、`task_config_version`、`task_membership` 由 #1019 建立（D24）。
+  - 列表查詢在 SQLite 與 PostgreSQL 的差異由雙資料庫整合測試驗證：JSON 取值（system-design T2），以及 `lower()` 對非 ASCII 大小寫的差異（T4）。
+- **權限**：沒有超出 PRD §權限矩陣的「03 任務列表」「03 新增任務」「03 任務詳情」「03 刪除草稿任務」，以及表下方的「矩陣之外的平台硬邊界」（system-design §權限檢查點）。「03 任務詳情」只用在每列的 `canViewDetail`（Q3）。
 - **任務設定驅動（Hard Rule 5，clarification 第 9 面向）**
-  - 輸出類型的名單、順序與名稱只來自後端設定檔；程式與前端都不寫死八種，也沒有依任務類型的分支。
+  - 輸出類型的名單、順序與名稱只來自後端設定檔（D2）；程式與前端都不寫死八種，也沒有依任務類型的分支。
   - 頁籤只靠路由宣告。
-  - 依待決 2 的暫採讀法。
 - **測試集答案（Hard Rule 6，clarification 第 10 面向）**
   - 四個端點的回應都只列允許的欄位：列表只有任務本身的資訊與呼叫者自己的兩個權限布林；另外兩個讀取只回一個權限布林或輸出類型名單；刪除沒有 body。
-  - 不含標記結果、標準答案或測試集辨識資訊，也不讀 `dataset_item_private`。
-  - `task` 模組沒有任何一張表存答案（api-contract §listTasks 的「測試集答案隔離」）。
+  - 不含標記結果、標準答案或測試集辨識資訊，也不讀 `dataset_item_private`；本單讀到的任務表都沒有存答案（api-contract §listTasks 的「測試集答案隔離」）。
+  - specs 以標記員身分呼叫 `listTasks` 的負向 Scenario 驗證。
+- **介面文字的來源（clarification P4）**
+  - 輸出類型的名稱只有後端名單一份，經 `getTaskOutputTypeCatalog` 依請求語言提供，前端不放語言檔。這是 `frontend-i18n`「介面文字只取自語言檔」的例外，寫進那一條的 delta。
+  - 狀態與標記階段的文字有兩份：前端語言檔供畫面顯示，後端 `statuses.py` 供關鍵字比對。tasks 加一個測試，比對兩份與規格 03-01 Q31 的對照表。
 - **常駐文件**
-  - 規劃階段已改：`docs/diagrams/architecture/backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`、`frontend-routes.mdx`、`data-table-dictionary.mdx`、`database-schema.er.json`。
-  - 實作後由寫那段程式的角色依程式校正；`dba` 標記已落地與 revision。
+  - 本分支在規劃階段已改：`docs/diagrams/architecture/backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`、`frontend-routes.mdx`、`data-table-dictionary.mdx`、`database-schema.er.json`。
+  - Q3、D24 之後，任務組三張表、任務層授權與成員身分讀取的部分改由 #1019 負責。與本次回修不一致、之後要同步的地方，列在 system-design §常駐文件異動、§資料模型異動 與 api-contract §常駐文件異動。
+  - 實作後由寫那段程式的角色依程式校正；三張表的落地標記由 #1019 加。
 - **驗收追溯**
-  - `scenario-ledger.json` 指向 #730 的 22 筆，依驗收結果更新。
+  - `scenario-ledger.json` 指向 #730 的 22 筆依驗收結果更新；移出本次的 8 筆已在 clarification 寫入，指向 #763、#759。
   - 其他移交只寫在 issue 與歸檔，由 acceptance-verifier 補進覆蓋表與 ledger。
+  - 歸檔時 `ops` 在 #763、#759 加入移交驗收清單；#763 的清單寫明被退回時用的一次性 router state `taskDetailDenied`（D7）。
   - 歸檔時更新三個模組索引的實作進度：`docs/specs/03-task-management/index.mdx`（第一次加「實作進度」欄）、`docs/specs/07-shared/index.mdx`、`docs/specs/02-dashboard/index.mdx`。
-- **並行**：本單會改共用層（`frontend/src/features/app-shell/`、`frontend/src/lib/`、`frontend/src/components/ui/`、`frontend/src/app/`）。依 `AGENTS.md` Dispatch，執行期間不和其他產品單並行。
+- **依賴與排程**
+  - #1019（blocked-by）：任務層授權與 `task`、`task_config_version`、`task_membership` 三張表；本單的實作在它合併後開始。
+  - #881（blocked-by，React Router 升到 v7）：維護者 2026-12-10 排在 #1019 與本單的實作之前；本單的前端路由在它合併後的 `main` 上實作。
+  - 規格回寫：spec-writing docs 分支 `docs/task-list-spec-rulings`（Refs #730，尚未合併）依 Q1、Q2、D12 改 03-01、07-02 與術語表；本單的 specs 與驗收以回寫後的版本為準。
+  - 並行：本單會改共用層（`frontend/src/features/app-shell/`、`frontend/src/lib/`、`frontend/src/components/ui/`、`frontend/src/app/`、`frontend/src/styles/`），#1019 與 #881 也會；這三張單依上面的順序執行，本單執行期間依 `AGENTS.md` Dispatch 不和其他產品單並行。
 - **效能**：關鍵字的 `LIKE '%x%'` 用不到索引，總筆數另要一次 `count`，`OFFSET` 越大越慢。目前的規模可以接受，出現實際瓶頸再另開 issue（system-design T3）。
 
 ## 範圍外
 
 - 規格 03-02 新增任務、03-03 任務詳情兩頁本身（#759 起、#763 起）。本單只做前往它們的連結，以及被它們帶回時列表這一端的行為。
-- 只能驗到列表端的驗收。暫採待決 10、14 的讀法，移交對象由 clarification 定：
-  - 規格 03-01：
-    - `S50`、`S51`、`S54`、`S67` 的「到達任務詳情或新增任務」那一半；
-    - `S53`「從詳情被退回也要有說明」的觸發；
-    - `S64`「用舊連結打開已封存的任務」，畫面在 03-03。
-  - `07-03-S10`「從新增任務被帶回」那一半，需要 03-02。
-  - 規格 07-02：`S25` 需要會留下檢視狀態歷史的頁；`S27` 屬任務詳情；`S65` 其餘八種頁面由各自的單補。
+- 任務層授權本身（任務成員身分的讀取、任務層權限格的判定）與 `task`、`task_config_version`、`task_membership` 三張表：#1019（Q3、D24）。
+- 只能驗到列表端的驗收，依 D7、D11 移交（clarification §移出本次的驗收標準；ledger 已寫入）：
+  - 規格 03-01：`S50`、`S51`、`S67` 到達任務詳情的那一半，`S53` 從詳情被退回的觸發，`S64` 全部，移交 #763；`S54` 到達新增任務，移交 #759。
+  - `07-03-S10`「從新增任務被帶回」那一半，移交 #759。
+  - 規格 07-02：`S25` 的子分頁歷史，移交 #763；`S27` 屬任務詳情；`S65` 其餘八種頁面由各自的單補。
   - 從新增任務被帶回時的「無權限建立任務」，由 03-02 顯示與驗收（規格 03-01 Q30）。
 - 儀表板的任務區塊與「查看全部」「等待 IAA 確認」入口（#733）。本單只收下它們帶來的查詢條件。
 - 這一版不做的，以及交給後續 change 的：
   - 任務復原的畫面（規格 03-01 Q7：這一版沒有）。
   - 成員管理與成員資格何時失效（規格 03-03，#766 起）。
-  - 側欄與儀表板的任務角色來源換成真實讀取（依待決 1 暫採不在本單）。
+  - 側欄與儀表板的任務角色來源換成真實讀取（D1；由 #766 接上）。
   - 字典裡 `task` 其餘欄位與任務組的其他表（`task_run`、`dataset_version` 等），由 03-02、03-03 的 change 補。
-- 不改 `docs/specs/`、`docs/specs/00-prd.mdx`、`design/prototype/`、`design/system/tokens/`。要回寫規格的決議走 `spec-writing`。
+- 不改 `docs/specs/`、`docs/specs/00-prd.mdx`、`design/prototype/`、`design/system/tokens/`。Q1、Q2 與 D12 的規格回寫走獨立的 spec-writing docs PR（見 §Impact 的「依賴與排程」）。
 
 ## 需求來源
 
-- `docs/specs/00-prd.mdx`：§權限矩陣（依系統角色的「03 任務列表」「03 新增任務」、依任務角色的「03 刪除草稿任務」、表下方的「矩陣之外的平台硬邊界」）、§共用狀態機、§模組依賴
+- `docs/specs/00-prd.mdx`：§權限矩陣（依系統角色的「03 任務列表」「03 新增任務」、依任務角色的「03 任務詳情」「03 刪除草稿任務」、表下方的「矩陣之外的平台硬邊界」）、§共用狀態機、§模組依賴
 - 規格 03-01 全頁：
   - §使用角色、§業務流程（四段）
   - §規格：頁面的內容、誰看得到哪些任務、任務列的欄位、搜尋、輸出類型篩選、標記階段篩選、狀態篩選、清除篩選、排序與分頁、查詢條件保留在網址、點任務進入任務詳情、新增任務、刪除任務、空狀態與載入失敗、語言切換、不同螢幕寬度的呈現、資料欄位
   - §卡控機制、§邊界情況、§驗收標準 `03-01-S01`～`S76`、§已確認決議 Q1～Q33
+  - spec-writing docs 分支 `docs/task-list-spec-rulings`（Refs #730，尚未合併）的回寫：§搜尋 補充條、§誰看得到哪些任務 第 7 條、`03-01-S04`、`S05`、`S48`，新增 `03-01-S77`、`S78` 與 §已確認決議 Q34、Q35
 - 規格 03-02 §業務流程（起點是任務列表的「新增任務」）、§卡控機制
-- 規格 03-03 §誰進得來、誰看得到哪些分頁 第 1、4 條、§共用任務標頭 第 8 條、§載入中、空的與載入失敗 第 3 條、§移除與停用的後果
+- 規格 03-03 §誰進得來、誰看得到哪些分頁 第 1、4、5 條、§共用任務標頭 第 8 條、§載入中、空的與載入失敗 第 3 條、§移除與停用的後果
 - 規格 02-01 §這一頁顯示哪一種版面 第 6 條、§還沒有任務角色的人看到什麼 第 3、7、8、9 條、§「查看全部」去哪裡、看得到誰的任務；`02-01-S20`
 - 規格 07-01 §導覽項目與可見性、§目前位置、§進入模組的條件 第 3、4、5 條、§語言切換、§側欄收合；`07-01-S15`、`S19`、`S28`、`S58`、`S60`～`S62`
-- 規格 07-02 §開啟頁籤與去重（含同一性規則）、§切換頁籤與狀態還原、§權限或資料失效、§頁籤的標題、§關閉與重開、§頁籤總覽選單、§快捷鍵；移交到本單的各列驗收標準
+- 規格 07-02 §開啟頁籤與去重（含同一性規則）、§切換頁籤與狀態還原、§權限或資料失效、§頁籤的標題、§關閉與重開、§頁籤總覽選單、§快捷鍵、§已確認決議 Q9；移交到本單的各列驗收標準；同一個 docs 分支改了 §頁籤的標題、§邊界情況「任務名稱查不到」與 `07-02-S64` 的任務名稱（N3）
 - 規格 07-03 §無權限的畫面、§找不到的畫面、§返回操作的去處 第 1～3 條；`07-03-S10`
-- 規格 06-02 §已確認決議 Q11、Q37、§五個已登錄、待啟用的鍵 第 3、4、9 條
+- 規格 06-02 §權限鍵與它們對應的 PRD 格（「檢視任務詳情」對到「03 任務詳情」的 `R`）、§預設矩陣：每一格的初始值、§五個已登錄、待啟用的鍵 第 3、4、9 條、§一人多任務角色：聯集與作用角色、§已確認決議 Q8、Q11、Q25、Q37
 - 規格 01-04 §權限設定收窄這一頁時（同類先例）
-- `docs/specs/glossary.mdx`：平台成員、系統管理員、專案負責人、審核員、標記員、封存、檢視任務列表、建立新任務、刪除草稿任務、八個輸出類型
+- `docs/specs/glossary.mdx`：平台成員、系統管理員、專案負責人、審核員、標記員、封存、檢視任務列表、建立新任務、檢視任務詳情、刪除草稿任務（過時敘述由同一個 docs 分支修正，D12）、八個輸出類型
 - `docs/specs/03-task-management/index.mdx` §Logic Flow
 - `design/prototype/pages/task-management/task-list.html`、`task-list.data.js`（只讀）
-- #730 本文與留言：Ready gate 對照與維護者裁定（2026-12-09）、補充比對、移到 Ready 的紀錄、五張單的移交
-- `AGENTS.md` Hard Rule 5、6；`docs/development/rules/api-agent-rules.mdx` A1、A3、A8；`docs/development/rules/security-agent-rules.mdx` S3
+- `openspec/changes/task-list/clarification.md`：Q1～Q3、D1～D25、P4、§移出本次的驗收標準、§交給後續產出
+- #730 本文與留言：Ready gate 對照與維護者裁定（2026-12-09）、補充比對、移到 Ready 的紀錄、五張單的移交、主 session 的裁定（2026-12-09）、維護者回覆 Q 項的檢查點（2026-12-10）
+- #1019 本文（任務層授權的範圍、驗收條件與排程）；#881 本文
+- `AGENTS.md` Hard Rule 5、6，§Size gate（門檻、Shared infrastructure first）；`docs/development/rules/api-agent-rules.mdx` A1、A3、A8；`docs/development/rules/security-agent-rules.mdx` S3
+- `docs/diagrams/architecture/data-table-dictionary.mdx` §`task`（當前設定版本必填、指向任務設定版本，D24 的依據）、`backend-modules.mdx` §預定模組與資料表歸屬、§新增業務模組的檢查清單（任務成員身分讀取者的組裝）
 - 已歸檔的先例與移交來源：`openspec/changes/archive/2026-11-28-dashboard-shell/`（clarification Q3）、`2026-11-27-sidebar-nav/`（clarification Q4）、`2026-11-27-denied-and-not-found/`、`2026-11-29-workspace-tabs/`、`2026-12-09-profile-permission-narrowing/`
 
-## 待 clarification 定案
+## clarification 的決議
 
-下列各項都還沒定案，由 clarification 的停點處理。system-design、ui-design、api-contract 目前都依「暫採讀法」設計；標「衝突」的，暫採讀法本身與規格或規則的字面有出入。
+proposal 原列的 26 項待定案已全數定案：Q1～Q3 由維護者於 2026-12-10 決定；D1～D23 由主 session 於 2026-12-09 裁定，維護者 2026-12-10 確認全部照裁定。本文各處以決議編號引用，細節與依據見 `clarification.md`。
 
-- system-analysis 的需求矛盾 M1～M7 併入對應的待決問題：M1 → 待決 3、M2 → 待決 4、M3 → 待決 5、M4 → 待決 12、M6 → 待決 14、M7 → 待決 7；M5 單獨列。
-- ui-design 的 UI-4（「新增任務」與列表讀不讀得到無關）已由 api-contract 定案為獨立的 `getTaskListAccess`，不列入。
+| 原編號        | 決議                  | 結論                                                                                                                                    |
+| :------------ | :-------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| 待決 1        | D1（依 Q3、D24 調整） | 最小集合三張表都隨 #1019 落地，本單沿用、不建資料表；標記階段由狀態推出；驗收用測試種子；側欄與儀表板的任務角色來源不在本單換成真實讀取 |
+| 待決 2        | D2                    | 輸出類型由後端設定檔 `output_types.json` 經 `getTaskOutputTypeCatalog` 提供                                                             |
+| 待決 3（M1）  | Q1                    | 任務只有一個名稱；規格由 spec-writing 回寫（Q34）                                                                                       |
+| 待決 4（M2）  | D3                    | 刪除不收窄，本單不使用 `task.delete`                                                                                                    |
+| 待決 5（M3）  | D4                    | 成員資格停用、移除都從列表消失，只認有效                                                                                                |
+| 待決 6        | Q3                    | 「看得了詳情」也看「檢視任務詳情」那一格；任務層授權拆成 #1019，以 blocked-by 排在本單之前                                              |
+| 待決 7（M7）  | D5                    | 照 07-02：同一性是完整檢視狀態，撞到就切過去；搜尋停頓 300 毫秒才寫網址                                                                 |
+| 待決 8        | Q2                    | 照 07-02 的同一性：只開著帶條件的頁籤算沒開著；規格由 spec-writing 回寫（Q35）                                                          |
+| 待決 9        | D6                    | 儀表板只顯示「無權限檢視任務列表」                                                                                                      |
+| 待決 10       | D7                    | 本單驗連結去處與列表端；到達、被退回與舊連結移交 #759、#763                                                                             |
+| 待決 11       | D8                    | 網址沿用原型名稱，偏移量換成 `page`；API 參數用 camelCase，由前端換算                                                                   |
+| 待決 12（M4） | D9                    | 中英文都用 `YYYY-MM-DD`                                                                                                                 |
+| 待決 13       | D10                   | 封存不寫稽核，只在任務上記封存的人與時間                                                                                                |
+| 待決 14（M6） | D11                   | `07-02-S69` 在本單全驗；`07-02-S25` 驗列表端，原 Scenario 以部分驗證移交 #763                                                           |
+| M5            | D12                   | 照 PRD；術語表的過時敘述由同一個 spec-writing docs 分支修正                                                                             |
+| E1            | D13                   | 沒有任何有效角色的非管理員刪除回 `404`；前端把 `deleteTask` 的 `404` 顯示成「無權限刪除任務」                                           |
+| E2            | D14                   | API 維持 `limit`／`offset`，點頁碼時由前端換算，不必為 A3 開例外                                                                        |
+| E3            | D15                   | 三種分類欄位比對目前語言的顯示文字（含「未建立清單」／`No List Yet`）與內部的值                                                         |
+| E4            | D16                   | 語言取自 `Accept-Language`，回應帶 `Vary` 與 `no-store`                                                                                 |
+| E5            | D17                   | `DELETE /api/v1/tasks/{taskId}`，成功回 `204`                                                                                           |
+| UI-1          | D18                   | 走對照層：`theme.css` 加語意名稱、`badge.tsx` 加變體；`component-gallery`、`design-token-mapping` 列入修改                              |
+| UI-2          | D19                   | 刪除被擋下比照刪除失敗：關閉視窗、顯示通知、重讀列表                                                                                    |
+| UI-3          | D20                   | 刪除遇到 `404` 一律顯示「無權限刪除任務」，關閉視窗並重讀列表                                                                           |
+| UI-5          | D21                   | 輸出類型名單讀不到時整區當成列表載入失敗，「重試」一併重讀名單                                                                          |
+| UI-6          | D22                   | 無權限畫面優先於資料集分析的說明                                                                                                        |
+| PL-1          | D23                   | 修改同一條 requirement 時一併補齊；`api-schema-export` 列入修改                                                                         |
 
-| 編號               | 問題                                                                                            | 暫採讀法                                                                                                                                                                                                                                              | 改判或衝突的影響                                                                                                                                                                                                             |
-| :----------------- | :---------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 待決 1             | 本單落地多少任務資料                                                                            | A：只落地列表與刪除用得到的最小集合（`task` 九欄、`task_config_version`、`task_membership`）；標記階段由狀態推出；驗收靠測試專用種子；側欄與儀表板的任務角色來源不在本單換成真實讀取                                                                  | B 一次落地整個任務組，約多 22 張表與 `dataset_version`、`task_run` 等前置依賴；牽動 `database-migration`、字典與 ER、#759、#763 的前提                                                                                       |
-| 待決 2             | 八個輸出類型的名單、順序與英文名稱由什麼提供                                                    | A：後端設定檔 `output_types.json`，經 `getTaskOutputTypeCatalog` 提供；03-02 沿用並擴充                                                                                                                                                               | B 先寫死八個值，違反 Hard Rule 5 的字面                                                                                                                                                                                      |
-| 待決 3（M1，衝突） | 任務有沒有中、英兩個名稱                                                                        | A：只有一個 `name`，列表與搜尋都用它                                                                                                                                                                                                                  | 衝突：03-01 §搜尋 與 `S48` 的 Given「某任務的英文名」在 A 下不成立，`S48` 只能改用狀態、標記階段、輸出類型驗；07-02 §頁籤的標題 也假設有兩種語言的名稱。B 要用 `spec-writing` 改 03-01、03-02、03-03、07-02，`task` 多名稱欄 |
-| 待決 4（M2）       | 角色設定把「刪除草稿任務」那一格關掉，專案負責人的「刪除」要不要跟著收窄                        | A：不收窄；`task.delete` 維持待啟用，刪除只看系統管理員或有效專案負責人加草稿                                                                                                                                                                         | B 啟用 `task.delete`，`deleteTask` 改走任務層授權，錯誤順序要重排；`permission-authorization`、`role-permission-matrix`、`role-settings` 要改                                                                                |
-| 待決 5（M3）       | 成員資格被停用時，任務會不會從他的列表消失                                                      | A：停用與移除都消失，只認有效成員資格                                                                                                                                                                                                                 | B 只有移除才消失；牽動 `S45` 的資料與 #766 的交界                                                                                                                                                                            |
-| 待決 6             | 「看不了這個任務的詳情」只看任務角色，還是也看「任務詳情」那一格                                | A：只看任務角色；有效的專案負責人或審核員看得了                                                                                                                                                                                                       | B 要在 `backend/app/core/` 加任務層的查詢，每列多一次矩陣讀取                                                                                                                                                                |
-| 待決 7（M7）       | 頁籤內改條件後，和另一個已開的任務列表頁籤相同時怎麼辦                                          | A：照 07-02 字面，同一性是完整檢視狀態，撞到就切過去並顯示說明；搜尋停頓 300 毫秒才寫網址                                                                                                                                                             | B 只用部分條件當同一性，要改 07-02 與 `workspace-tabs`                                                                                                                                                                       |
-| 待決 8             | 開著帶條件的任務列表頁籤時，點側欄「任務管理」算不算已開著                                      | A：不算；側欄只對到不帶條件的頁籤。失權時新開的頁籤被移除並回儀表板，帶條件的頁籤不動                                                                                                                                                                 | B 要改 07-02 與 `workspace-tabs`                                                                                                                                                                                             |
-| 待決 9             | 資料集分析被擋下而落在任務列表、「檢視任務列表」也關掉時，儀表板顯示哪一句                      | A：只顯示「無權限檢視任務列表」                                                                                                                                                                                                                       | B（兩句都顯示或定優先序）、C（只顯示資料集分析那一句）要補規格                                                                                                                                                               |
-| 待決 10            | 新增任務、任務詳情兩頁還沒建，前往與被帶回的驗收歸誰                                            | A：本單驗連結去處與列表端提示；到達、被退回的說明、舊連結的找不到任務、被帶回時再判一次，移交 #759、#763，並登記 ledger 與覆蓋表。兩頁的位址與「被退回」的傳遞方式（暫定一次性 router state `taskDetailDenied`）待與 03-02、03-03 對齊                | B 另做暫代頁，超出 03-01 範圍，之後要拆掉                                                                                                                                                                                    |
-| 待決 11            | 網址查詢條件的名稱與值                                                                          | A：沿用原型名稱（`keyword`、`output_type`、`run_stage`、`status`、`limit`），偏移量換成頁次 `page`；API 參數用 camelCase，由前端換算                                                                                                                  | B 由規格先訂名稱（`spec-writing`），#733 的深連結跟著用                                                                                                                                                                      |
-| 待決 12（M4）      | 英文介面的更新時間仍是 YYYY-MM-DD 嗎                                                            | A：中英文都固定 YYYY-MM-DD（規格 03-01 Q29、Q31）                                                                                                                                                                                                     | B 依 07-01 §語言切換 第 5 條用英文寫法，要回改 Q29、Q31                                                                                                                                                                      |
-| 待決 13            | 刪除（封存）要不要寫稽核紀錄                                                                    | A：不寫，只記任務上的封存人與時間                                                                                                                                                                                                                     | B 加一筆稽核動作，與封存同一個交易                                                                                                                                                                                           |
-| 待決 14（M6）      | `07-02-S25`、`S69` 在本頁無法照原 Scenario 驗                                                   | A：`S25` 只驗「任務列表沒有增加瀏覽紀錄」，原 Scenario 以部分驗證移交 #763；`S69` 用不同條件開出多個任務列表頁籤湊滿八個                                                                                                                              | B 請維護者改 07-02 的這兩列                                                                                                                                                                                                  |
-| M5                 | 術語表「刪除草稿任務」仍寫 PRD 的 03 模組沒有 D，與 PRD 矛盾                                    | 本單行為依 PRD §權限矩陣（已有「03 刪除草稿任務」列）；術語表的回寫不在本單，交 `spec-writing`                                                                                                                                                        | 不影響實作                                                                                                                                                                                                                   |
-| E1（衝突）         | 刪除時呼叫者不是系統管理員、在該任務也沒有任何有效角色，回 `404` 還是 `403`                     | 無暫採，兩種並列，實作前必須定案。X：回 `404 NOT_FOUND`（看不到的資源回 404），前端要把刪除的 `404` 也顯示成「無權限刪除任務」才符合 `S61`。Y：回 `403 TASK_DELETE_FORBIDDEN`（`S61` 的字面），代價是剛被移除的人得知任務還在                         | `deleteTask` 的錯誤表、UI-3 的文案                                                                                                                                                                                           |
-| E2（衝突）         | 點頁碼直接跳頁要前端算 `offset`，違反 api-agent-rules A3「不讓前端自己算下一頁的 offset」的字面 | P1：API 維持 `limit`、`offset`，前端以 `(頁次 - 1) × limit` 換算；請維護者決定 A3 要不要為頁碼元件開明文例外                                                                                                                                          | P2、P3 要改 `listTasks` 或共用的分頁契約；P0 違反 `03-01-S27`，不採                                                                                                                                                          |
-| E3                 | 搜尋要不要比對標記階段欄顯示的「未建立清單」                                                    | 要，含英文 `No List Yet`；內部值 `dry_run`、`official_run` 也比對                                                                                                                                                                                     | 不比：草稿只能用狀態文字搜到                                                                                                                                                                                                 |
-| E4                 | 搜尋比對的語言取自 `Accept-Language` 還是明確參數                                               | `Accept-Language`；回應加 `Vary: Accept-Language`，不快取                                                                                                                                                                                             | 改判只動 Router 與 query                                                                                                                                                                                                     |
-| E5                 | 刪除的語意是封存，方法用 `DELETE` 加 `204` 還是 `POST` 動作                                     | `DELETE /api/v1/tasks/{taskId}`，成功 `204`                                                                                                                                                                                                           | 改成 `POST` 封存動作，要對照 A1 的動詞規則                                                                                                                                                                                   |
-| UI-1               | 「正式標記」徽章的紫色用哪個語意名稱                                                            | `RunStageBadge` 在 feature 內直接用 `tokens.css` 的 `--color-accent`、`--color-accent-bg`、`--color-accent-border`；不改 `theme.css`，不新增 token 名或 Badge 變體                                                                                    | 改判時 `design-token-mapping` 與 `component-gallery` 的 Badge variant 集合要改                                                                                                                                               |
-| UI-2               | 刪除被「不是草稿」或「沒有刪除權限」擋下時，視窗關不關、要不要重讀                              | 比照失敗：視窗關閉、顯示通知、重讀列表                                                                                                                                                                                                                | 只動 `use-delete-task.ts`                                                                                                                                                                                                    |
-| UI-3               | 刪除遇 `404`（任務不存在或已被別人封存）怎麼顯示                                                | 顯示「刪除未完成，任務仍在列表上，請重試」並重讀，那一列重讀後消失                                                                                                                                                                                    | 與 E1 一起定文案                                                                                                                                                                                                             |
-| UI-5               | 輸出類型名單讀不到時怎麼降級                                                                    | 篩選器只剩「全部輸出類型」且停用，標籤退成純文字 key，不傳 `outputType`，不擋整頁                                                                                                                                                                     | 改成整頁載入失敗                                                                                                                                                                                                             |
-| UI-6               | 資料集分析的說明與無權限畫面同時成立時                                                          | 無權限畫面優先，整頁不畫那則說明                                                                                                                                                                                                                      | 與待決 9 一併定                                                                                                                                                                                                              |
-| PL-1               | 本單要修改的主規格列舉，原本就有缺漏                                                            | 修改同一條 requirement 時一併補齊：`frontend-routing` 的標題清單缺使用者管理、角色設定，正式建置清單缺個人設定、使用者管理、角色設定；`frontend-i18n` 的語言檔分組缺 `admin`、`profile`；`api-schema-export` 的分組 Scenario 只列 `account`、`health` | 不補：只加任務列表，`api-schema-export` 不列為修改                                                                                                                                                                           |
+ui-design 的 UI-4 在 proposal 階段已由 api-contract 定案（`getTaskListAccess` 獨立），不在上表。回修期間另有兩項裁定：
+
+- D24（system-analysis 待決 15、system-design T10）：`task`、`task_config_version`、`task_membership` 三張表都由 #1019 落地，本單不建資料表。
+- D25（ui-design UI-7）：中性徽章沿用 `components/ui/badge.tsx` 的 neutral 變體，淺色底色與原型不同，登記為已核可例外；不動任何 capability。
+
+clarification 指給 planner 的 P4（介面文字的來源）在本次回修處理，見 §Impact。
+
+## 待決問題
+
+上游還沒定案、與本文有關的：
+
+- system-analysis 待決 16 與 api-contract「回修發現的待決問題」第 2 條：改寫後的 `03-01-S48` 用哪個字，兩份寫的是同一題。
+- api-contract 同一節第 1 條：刪除通知的文字來源，牽動 `frontend-i18n` 的 delta。
+- system-design T9：每列判定 `canViewDetail` 的次數，交給 #1019 的介面。
+
+system-analysis 待決 15 與 system-design T10 已由 D24 定案，ui-design UI-7 已由 D25 定案。下面三項是 proposal 回修時另外發現的，本文不替它們選邊。
+
+| #   | 問題                                                         | 來源與衝突                                                                                                                                                                                                                                                                                                                                                                                                                                             | 讀法                                                                                                                                                                                 | 影響                                                                                                                          |
+| :-- | :----------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
+| N1  | 本單要呼叫的 #1019 介面，目前沒有文件可依                    | #1019 還沒規劃（等 #881 合併後才移到 Ready），本文只寫範圍與驗收條件。本單的 `canViewDetail` 要呼叫它的任務層判定，Repository 要讀它落地的三張表，測試要造這三張表的資料。system-design 先用佔位名 `TaskLayerAuthz` 表示那個判定，並假設三張表的 model 建在 `task` 模組、`TaskMembershipReader` 的實作與組裝由 #1019 負責（T6）；T9 還需要它能用已讀出的有效角色判定，或一次判定一批任務。這些都要等 #1019 規劃時才確認得了                            | 甲：先完成 #1019 的規劃（至少它的介面），本單的 design 與 tasks 再依它寫。乙：本單照 system-design 的佔位與假設先寫，#1019 落地後再校正名稱與路徑                                    | design 的授權決策與 T9 的效能；tasks 依 `rules.tasks` 要寫出程式與測試的實際路徑，讀法乙會讓呼叫 #1019 的幾個 task 先用佔位名 |
+| N2  | 規格回寫後，驗收標準超過 Size gate 的門檻                    | spec-writing docs 分支依 Q2 新增 `03-01-S77`「只開著帶條件的頁籤時點側欄被帶回儀表板」、`S78`「之後切回帶條件的頁籤顯示無權限畫面」，03-01 從 75 列變 77 列。`AGENTS.md` §Size gate 規定超過 75 列要先依 `## 規格` 小節拆單，沒有寫已經認領之後才增加的情形；#730 已在進行中                                                                                                                                                                           | 甲：照 Size gate 拆單。乙：維護者接受 77 列，本單照現在的範圍做                                                                                                                      | 本單範圍與 `task-list` 的 Scenario 清單；拆單時另要改 Epic 的清單、blocked-by 與 roadmap 的排序依據                           |
+| N3  | `workspace-tabs` 主規格的任務名稱條文與回寫後的 07-02 不一致 | 同一個 docs 分支依 Q1 改 07-02：任務名稱只有一個、不分語言，查不到時依序退回頁籤上記的名稱、任務編號。`workspace-tabs` 主規格仍寫對象名稱依序取「目前語言的任務名稱、另一種語言的任務名稱」，英文介面「名稱取任務的英文名，英文名缺漏時退回中文名」，保存的頁籤資料含「任務名稱（中、英各一）」。`openspec/config.yaml` 的 context 規定 delta 與 `docs/specs/` 不一致時以 `docs/specs/` 為準；任務列表的頁籤不顯示任務名稱，本單的程式路徑不經過這幾條 | 甲：本單修改 `workspace-tabs`，連同頁籤層的保存格式與顯示。乙：交給第一個顯示任務名稱頁籤的單（例如 #763）。丙：依 `AGENTS.md` §Required Behaviors，改動路徑以外的問題只回報，另開單 | 本單要不要多改共用的頁籤層與它的保存格式；`workspace-tabs` 主規格何時與 07-02 一致                                            |
