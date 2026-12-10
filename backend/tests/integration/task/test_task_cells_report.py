@@ -290,10 +290,12 @@ async def test_a_failed_membership_read_fails_the_request(
         async with request.app.state.sessionmaker() as session:
             yield MembershipReadFails(session)
 
+    # nosemgrep: label-suite-test-dependency-overrides -- T4 fault injection, design decision 13
     app.dependency_overrides[get_db] = failing_db
     try:
         response = await get(leader, task_cells_path(VIEW, [a]))
     finally:
+        # nosemgrep: label-suite-test-dependency-overrides -- T4 fault injection, design decision 13
         app.dependency_overrides.pop(get_db)
 
     _assert_failed_without_a_report(response)
