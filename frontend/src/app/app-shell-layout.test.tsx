@@ -257,7 +257,7 @@ describe("refetching the session on the next page (design D6, clarification Q11)
     act(() => {
       window.dispatchEvent(new Event("blur"));
       window.dispatchEvent(new Event("focus"));
-      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("visibilitychange"));
     });
     await act(async () => {
       await Promise.resolve();

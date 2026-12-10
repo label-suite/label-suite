@@ -4,7 +4,7 @@
  * real apiFetch. The device time zone is pinned to Asia/Taipei through
  * resolvedOptions, the same path the panel uses at runtime (design D12).
  */
-import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { QueryClientProvider, onlineManager, type QueryClient } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse, type HttpHandler } from "msw";
@@ -112,7 +112,17 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  server.events.removeAllListeners();
+  // onlineManager is a module-level singleton: the next test starts online.
+  onlineManager.setOnline(true);
 });
+
+/** Lets a macrotask pass, so a read an event started would have begun. */
+async function settle(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  });
+}
 
 describe("HealthStatusPanel loading", () => {
   it("shows the loading state until the response arrives", async () => {
@@ -401,6 +411,38 @@ describe("HealthStatusPanel background refetch", () => {
     expect(await screen.findByText("資料庫無法連線")).toBeInTheDocument();
     expect(gate.started()).toBe(1);
     expect(gate.aborted()).toBe(0);
+  });
+});
+
+describe("HealthStatusPanel reads again on focus and on reconnect", () => {
+  it("開發用健康檢查頁照舊在回焦與恢復連線時重讀: one more request after focus, one more after reconnect", async () => {
+    const reads: string[] = [];
+    server.events.on("request:start", ({ request }) => {
+      reads.push(`${request.method} ${new URL(request.url).pathname}`);
+    });
+    server.use(healthOkHandler());
+    renderPanel();
+    expect(await screen.findByText("正常")).toBeInTheDocument();
+    expect(reads).toEqual(["GET /api/v1/health"]);
+
+    act(() => {
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+    await settle();
+
+    expect(reads).toEqual(["GET /api/v1/health", "GET /api/v1/health"]);
+    await waitFor(() => {
+      expect(recheckButton()).not.toHaveAttribute("aria-disabled");
+    });
+
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+      window.dispatchEvent(new Event("online"));
+    });
+    await settle();
+
+    expect(reads).toEqual(["GET /api/v1/health", "GET /api/v1/health", "GET /api/v1/health"]);
+    expect(screen.getByText("正常")).toBeInTheDocument();
   });
 });
 

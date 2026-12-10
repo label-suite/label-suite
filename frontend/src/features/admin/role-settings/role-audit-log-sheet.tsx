@@ -71,6 +71,16 @@ export function RoleAuditLogSheet({
           event.preventDefault();
           returnFocus?.focus();
         }}
+        onEscapeKeyDown={(event) => {
+          // Esc closes the drawer only in onKeyDown below: Radix closing it too
+          // would call onClose twice for one key.
+          event.preventDefault();
+        }}
+        onKeyDown={(event) => {
+          // An error toast shown over the drawer is the top Radix layer and keeps
+          // Esc for itself; Esc inside the drawer still closes the drawer, once.
+          if (event.key === "Escape") onClose();
+        }}
       >
         <SheetHeader>
           <SheetTitle>{t("roleSettings.history.title")}</SheetTitle>

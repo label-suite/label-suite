@@ -4,6 +4,7 @@
  * §無障礙要點). MSW stands in for the backend only to drive the screen; who may
  * read the list is proven by the backend's integration tests.
  */
+import { onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
@@ -50,6 +51,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   server.events.removeAllListeners();
   vi.restoreAllMocks();
+  // onlineManager is a module-level singleton: the next test starts online.
+  onlineManager.setOnline(true);
 });
 
 /** The table's body rows, once the real table is shown. */
@@ -112,6 +115,28 @@ async function whileThePauseHolds(check: () => void): Promise<void> {
 /** The search box. */
 function searchBox(): HTMLElement {
   return screen.getByRole("searchbox", { name: "搜尋使用者" });
+}
+
+/** Lets a macrotask pass, so a read an event started would have begun. */
+async function settle(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  });
+}
+
+/** The window regaining focus as TanStack Query hears it: `visibilitychange` on `window`. */
+function focusWindow(): void {
+  act(() => {
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+
+/** The connection going away and coming back: `offline`, then `online`, on `window`. */
+function reconnect(): void {
+  act(() => {
+    window.dispatchEvent(new Event("offline"));
+    window.dispatchEvent(new Event("online"));
+  });
 }
 
 describe("the list", () => {
@@ -832,6 +857,94 @@ describe("loading and failure", () => {
     const requests = listQueries.length;
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(listQueries.length).toBe(requests);
+  });
+});
+
+describe("no read when the window regains focus or the connection comes back (spec 07-02 §權限或資料失效 第 4 條)", () => {
+  it("被降級的系統管理員視窗回焦時不被帶離頁面: focus reads nothing; the next filter change is refused and hands over", async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    server.use(
+      http.get(USERS_URL, () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json(userPageBody(SAMPLE_ROWS))
+          : userErrorResponse("PERMISSION_DENIED", 403);
+      }),
+    );
+    const view = renderUserManagement();
+    const sessionKey = getGetCurrentSessionQueryKey();
+    view.client.setQueryData(sessionKey, { kind: "signedIn", user: SAMPLE_ADMIN });
+    await screen.findByRole("cell", { name: "Rachel Su" });
+
+    // Demoted elsewhere; the window only regains focus, which is not an operation.
+    focusWindow();
+    await settle();
+
+    expect(listQueries).toHaveLength(1);
+    expect(view.location()).toBe("/admin/user-management");
+    expect(screen.getByRole("cell", { name: "Rachel Su" })).toBeInTheDocument();
+    expect(view.client.getQueryState(sessionKey)?.isInvalidated).toBe(false);
+    expect(view.notices).toEqual([]);
+
+    // The next operation is the one refused.
+    await user.selectOptions(screen.getByRole("combobox", { name: "角色篩選" }), "平台成員");
+
+    await waitFor(() => {
+      expect(view.client.getQueryState(sessionKey)?.isInvalidated).toBe(true);
+    });
+    expect(screen.queryByText(/@example\.com/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(view.notices).toEqual([]);
+  });
+
+  it("恢復連線時不重讀帳號列表: no read when the connection comes back", async () => {
+    let calls = 0;
+    const newcomer = managedUser({ id: "6e7f8a9b-0c1d-4e2f-8a3b-5c6d7e8f9a0b", name: "New Comer" });
+    server.use(
+      http.get(USERS_URL, () => {
+        calls += 1;
+        // Another administrator adds an account after the first read.
+        const items = calls === 1 ? SAMPLE_ROWS : [newcomer, ...SAMPLE_ROWS];
+        return HttpResponse.json(userPageBody(items));
+      }),
+    );
+    renderUserManagement();
+    expect(await rows()).toHaveLength(SAMPLE_ROWS.length);
+
+    reconnect();
+    await settle();
+
+    expect(listQueries).toHaveLength(1);
+    expect(await rows()).toHaveLength(SAMPLE_ROWS.length);
+    expect(screen.queryByRole("cell", { name: "New Comer" })).toBeNull();
+    expect(screen.getByRole("navigation", { name: "分頁" })).toHaveTextContent(
+      "共 5 筆 · 第 1 / 1 頁",
+    );
+    expect(searchBox()).toBeEnabled();
+  });
+
+  it("列表讀取失敗後恢復連線停在錯誤與重試: the error and 重試 stay and nothing is read", async () => {
+    let calls = 0;
+    server.use(
+      http.get(USERS_URL, () => {
+        calls += 1;
+        return calls === 1
+          ? userErrorResponse("INTERNAL_ERROR", 500)
+          : HttpResponse.json(userPageBody(SAMPLE_ROWS));
+      }),
+    );
+    renderUserManagement();
+    expect(await screen.findByRole("alert")).toHaveTextContent("平台暫時沒有回應，請稍後再試。");
+
+    reconnect();
+    await settle();
+
+    expect(listQueries).toHaveLength(1);
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("平台暫時沒有回應，請稍後再試。");
+    expect(within(alert).getByRole("button", { name: "重試" })).toBeEnabled();
+    expect(screen.queryByRole("cell", { name: "Rachel Su" })).toBeNull();
   });
 });
 

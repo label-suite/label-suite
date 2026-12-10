@@ -78,9 +78,14 @@ export function AuditLogSheet({
           event.preventDefault();
           returnFocus?.focus();
         }}
+        onEscapeKeyDown={(event) => {
+          // Esc closes the panel only in onKeyDown below: Radix closing it too
+          // would call onClose twice for one key.
+          event.preventDefault();
+        }}
         onKeyDown={(event) => {
           // An error toast shown over the panel is the top Radix layer and keeps
-          // Esc for itself; Esc inside the panel still closes the panel.
+          // Esc for itself; Esc inside the panel still closes the panel, once.
           if (event.key === "Escape") onClose();
         }}
       >
