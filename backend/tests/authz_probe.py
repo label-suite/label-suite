@@ -18,25 +18,36 @@ needs ``task.detail.view``, the other ``annotation.annotate``, so an annotator r
 step 4 with a key inside his PRD ceiling. The condition doubles are
 module-level so a test can read their ``calls``; a test that does clears them first.
 Every success returns only ``{"granted": true}``.
+
+``task_cells_path(key, task_ids)`` reports one task-layer key for a page of tasks the way a
+task list will (task-layer-authz design D13): it reads the caller's effective roles with
+``TaskRoleReader().active_roles_by_task``, then the cells with ``Authorizer.task_cells``,
+and answers one boolean per task, in the order asked; a failed read fails the request.
 """
 
 from collections.abc import Sequence
 from typing import Annotated, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth import Principal, get_current_principal
 from app.core.authz import (
     AccessCondition,
     AccessGrant,
+    Authorizer,
     ConditionKind,
     GroundTruthBarrier,
+    get_authorizer,
     require_permission,
 )
+from app.core.db import get_db
 from app.core.envelope import ok
 from app.core.errors import AppError, NotFoundError
 from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse, ResponseModel
+from app.modules.task.service import TaskRoleReader
 from tests.support.authz import PassingCondition, RefusingCondition
 
 __all__ = [
@@ -56,6 +67,7 @@ __all__ = [
     "edit_hidden_path",
     "passing_path",
     "system_path",
+    "task_cells_path",
     "task_path",
     "unknown_key_path",
     "unknown_task_key_path",
@@ -84,6 +96,34 @@ class GrantData(ResponseModel):
     """The probe's success payload; never the grant itself."""
 
     granted: bool
+
+
+class TaskCellsData(ResponseModel):
+    """The report probe's payload: one boolean per task asked, in order, nothing else."""
+
+    allowed: list[bool]
+
+
+TASK_CELLS_PATH = PREFIX + "/task-cells"
+
+
+def task_cells_path(key: str, task_ids: Sequence[object]) -> str:
+    """Return the path of the report probe for ``key`` over ``task_ids``, in order."""
+    query = "&".join([f"key={key}", *(f"taskId={task_id}" for task_id in task_ids)])
+    return f"/api/v1{TASK_CELLS_PATH}?{query}"
+
+
+async def _task_cells_probe(
+    request: Request,
+    key: Annotated[str, Query()],
+    task_ids: Annotated[list[UUID], Query(alias="taskId")],
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    authorizer: Annotated[Authorizer, Depends(get_authorizer)],
+) -> ApiResponse[TaskCellsData]:
+    roles = await TaskRoleReader().active_roles_by_task(db, task_ids, principal.user_id)
+    cells = await authorizer.task_cells(cast(PermissionKey, key), db)
+    return ok(TaskCellsData(allowed=[cells.allows(roles[task]) for task in task_ids]), request)
 
 
 def _slug(key: str) -> str:
@@ -237,6 +277,7 @@ def add_authz_probes(router: APIRouter) -> None:
         conditions=[EDIT_HIDDEN_CONDITION],
     )
     _add_task_probe(router, ANSWER_PATH, view, conditions=[GroundTruthBarrier()])
+    router.add_api_route(TASK_CELLS_PATH, _task_cells_probe, methods=["GET"])
     _add_task_probe(
         router,
         ANNOTATE_ANSWER_PATH,

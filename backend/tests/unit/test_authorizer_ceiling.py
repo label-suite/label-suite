@@ -2,9 +2,10 @@
 
 Step 3 takes the intersection of the stored cell and ``PermissionSpec.ceiling``: a cell
 outside the ceiling is off whatever the matrix stores, so opening it in role settings or
-editing the database grants nothing. The matrix is ``FakePermissionMatrixProvider`` with
-the outside cell stored as on; the membership is ``FakeTaskMembershipReader``. The 15
-outside cells of enabled keys are listed by hand from spec 06-02 §固定格不能改 第 6 條.
+editing the database grants nothing, and ``TaskCells.allows`` reports such a cell as
+closed. The matrix is ``FakePermissionMatrixProvider`` with the outside cell stored as on;
+the membership is ``FakeTaskMembershipReader``. The 15 outside cells of enabled keys are
+listed by hand from spec 06-02 §固定格不能改 第 6 條.
 """
 
 import uuid
@@ -62,6 +63,17 @@ async def test_an_outside_cell_stored_as_on_is_still_refused(role: TaskRole, key
 
     with pytest.raises(PermissionDeniedError):
         await authorizer.authorize(principal, PermissionKey(key), DB, task_id=TASK_T)
+
+
+@pytest.mark.parametrize(("role", "key"), ENABLED_OUTSIDE_CEILING)
+async def test_an_outside_cell_stored_as_on_is_reported_closed(role: TaskRole, key: str) -> None:
+    _, authorizer, matrix = _member(role)
+    matrix.set("task", role, key, True)
+
+    cells = await authorizer.task_cells(PermissionKey(key), DB)
+
+    assert cells.allows(frozenset({role})) is False
+    assert cells.allows(frozenset({role}), acting_role=role) is False
 
 
 @pytest.mark.parametrize(("role", "key"), ENABLED_OUTSIDE_CEILING)
