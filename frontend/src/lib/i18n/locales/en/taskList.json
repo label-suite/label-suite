@@ -71,6 +71,7 @@
     "confirm": "Delete"
   },
   "pagination": {
+    "label": "Pagination",
     "info": "{{total}} records · Page {{page}} / {{pages}}",
     "pageSize": "Rows per page",
     "pageSizeOption": "{{size}} / page",
@@ -81,5 +82,8 @@
     "title": "Can't open the task list",
     "description": "Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.",
     "back": "Back to Dashboard"
+  },
+  "state": {
+    "loading": "Loading"
   }
 }

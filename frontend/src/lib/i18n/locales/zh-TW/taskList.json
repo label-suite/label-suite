@@ -71,6 +71,7 @@
     "confirm": "刪除"
   },
   "pagination": {
+    "label": "分頁",
     "info": "共 {{total}} 筆 · 第 {{page}} / {{pages}} 頁",
     "pageSize": "每頁顯示",
     "pageSizeOption": "{{size}} 筆/頁",
@@ -81,5 +82,8 @@
     "title": "無法開啟任務列表",
     "description": "目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。",
     "back": "回儀表板"
+  },
+  "state": {
+    "loading": "載入中"
   }
 }

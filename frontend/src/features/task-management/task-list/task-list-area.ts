@@ -1,0 +1,204 @@
+/**
+ * What the list area (table and pagination) shows, folded from the catalog
+ * read, the list read and the access recheck (task-list ui-design §畫面狀態
+ * 列表區; D21, P1). The hook also carries out the page corrections a read
+ * answers with: a page past the last one, and the end of the one-time
+ * language mark.
+ */
+import { useEffect, useState } from "react";
+
+import { isAccessLoss } from "@/api/api-error";
+import type {
+  TaskListItem,
+  TaskListItemPage,
+  TaskOutputTypeCatalogData,
+} from "@/api/generated/label-suite.schemas";
+import type { AccessOutcome } from "@/lib/use-access-loss";
+
+import type { TaskListParamsControl } from "./use-task-list-params";
+
+/** What the list area shows. */
+export type ListArea =
+  | {
+      /** The first read, or a recheck on a tab that has drawn nothing: skeleton rows. */
+      kind: "skeleton";
+    }
+  | {
+      /** The list or the catalog could not be read. */
+      kind: "error";
+      /** Reads again whatever failed. */
+      retry: () => void;
+      /** A retry is under way. */
+      retrying: boolean;
+    }
+  | {
+      /** Nothing matches. */
+      kind: "empty";
+      /** Conditions are applied, so this is "no match", not "no tasks yet". */
+      filtered: boolean;
+    }
+  | {
+      /** Rows to show. */
+      kind: "rows";
+      /** This page's rows, most recently updated first. */
+      items: TaskListItem[];
+      /** Every match across all pages. */
+      total: number;
+      /** How many pages the matches fill; at least 1. */
+      totalPages: number;
+      /** The page these rows belong to, 1-based. */
+      page: number;
+      /** A newer read is on the way; the rows are the previous answer. */
+      busy: boolean;
+    };
+
+/** The part of a query this module reads. */
+export interface AreaRead<Data> {
+  /** The last answer, or the previous key's answer while this one is read. */
+  data: Data | undefined;
+  /** The last failure, if any. */
+  error: unknown;
+  /** The last read failed. */
+  isError: boolean;
+  /** A request is under way. */
+  isFetching: boolean;
+  /** `data` belongs to the previous key. */
+  isPlaceholderData: boolean;
+  /** When the last answer arrived; 0 before any. */
+  dataUpdatedAt: number;
+  /** When the last failure arrived; 0 before any. */
+  errorUpdatedAt: number;
+  /** Asks again. */
+  refetch: () => Promise<unknown>;
+}
+
+/** What {@link useListArea} decides from. */
+export interface ListAreaInputs {
+  /** The access recheck's outcome. */
+  outcome: AccessOutcome;
+  /** Starts the recheck again: the retry of a failed recheck. */
+  report: () => void;
+  /** A read was refused and the recheck has not answered yet. */
+  refused: boolean;
+  /** The tab was opened by this arrival. */
+  fresh: boolean;
+  /** The URL's conditions. */
+  params: TaskListParamsControl;
+  /** The catalog read. */
+  catalog: AreaRead<{ data: TaskOutputTypeCatalogData }>;
+  /** The list read. */
+  list: AreaRead<{ data: TaskListItemPage }>;
+  /** Reads New Task's permission again with the list's Retry. */
+  refetchAccess: () => Promise<unknown>;
+}
+
+/** A read that failed for a reason other than access. */
+function failed(read: AreaRead<unknown>): boolean {
+  return read.isError && !isAccessLoss(read.error);
+}
+
+/** The answer is past the last page, or empty on a later page. */
+function overflows(page: TaskListItemPage, current: number): boolean {
+  return page.items.length === 0 && (page.total > 0 || current > 1);
+}
+
+/** The rows of `page`. */
+function rowsOf(page: TaskListItemPage, current: number, busy: boolean): ListArea {
+  return {
+    kind: "rows",
+    items: page.items,
+    total: page.total,
+    totalPages: Math.max(1, page.totalPages),
+    page: current,
+    busy,
+  };
+}
+
+/** Changes whenever either read answers, so a retry knows when it is over. */
+function answerStamp({ catalog, list }: ListAreaInputs): string {
+  return [catalog.dataUpdatedAt, catalog.errorUpdatedAt, list.dataUpdatedAt, list.errorUpdatedAt]
+    .map(String)
+    .join(":");
+}
+
+/** The list area, before rows: the recheck, the catalog and a failed list read. */
+function decidedEarly(
+  input: ListAreaInputs,
+  retry: () => void,
+  retrying: boolean,
+): ListArea | null {
+  const { outcome, catalog, list, params } = input;
+  if (outcome === "failed") {
+    return { kind: "error", retry: input.report, retrying: false };
+  }
+  const lost = outcome === "checking" || (outcome === "idle" && input.refused);
+  if (lost && (list.data === undefined || input.fresh)) return { kind: "skeleton" };
+  // A retry keeps the error row, with Retry loading, until an answer arrives (S35).
+  if (retrying) return { kind: "error", retry, retrying: true };
+  if (failed(catalog)) return { kind: "error", retry, retrying: false };
+  if (catalog.data === undefined) return { kind: "skeleton" };
+  if (failed(list) && !list.isPlaceholderData) return { kind: "error", retry, retrying: false };
+  if (!params.ready || list.data === undefined) return { kind: "skeleton" };
+  return null;
+}
+
+/** The rows an overflowing answer leaves on screen, and the corrections an answer calls for. */
+function usePageCorrections(
+  params: TaskListParamsControl,
+  page: TaskListItemPage | undefined,
+  answered: boolean,
+) {
+  const current = params.params.page;
+  const overflow = answered && page !== undefined && overflows(page, current);
+  const [shown, setShown] = useState<TaskListItemPage | null>(null);
+
+  // The rows on screen before an overflowing answer stay until the corrected page arrives.
+  if (page !== undefined && !overflow && page !== shown && page.items.length > 0) {
+    setShown(page);
+  }
+
+  const { correctOverflow, settleLanguage } = params;
+  const totalPages = page?.totalPages ?? 0;
+  useEffect(() => {
+    if (overflow) correctOverflow(totalPages);
+  }, [overflow, totalPages, correctOverflow]);
+  useEffect(() => {
+    if (answered && !overflow) settleLanguage();
+  }, [answered, overflow, settleLanguage]);
+
+  return { overflow, shown };
+}
+
+/** Retry, and whether a retry is waiting for its answer (S35). */
+function useRetry(input: ListAreaInputs) {
+  const [retryStamp, setRetryStamp] = useState<string | null>(null);
+  const stamp = answerStamp(input);
+  const { catalog, list, refetchAccess } = input;
+  // Retry reads the catalog when it failed, else the list, and New Task's permission with them.
+  const retry = () => {
+    setRetryStamp(stamp);
+    if (failed(catalog)) void catalog.refetch();
+    else void list.refetch();
+    void refetchAccess();
+  };
+  return { retry, retrying: retryStamp === stamp };
+}
+
+/** Decides the list area and makes the corrections an answer calls for. */
+export function useListArea(input: ListAreaInputs): ListArea {
+  const { params, list } = input;
+  const page = list.data?.data;
+  const current = params.params.page;
+  const answered = page !== undefined && !list.isPlaceholderData && !list.isFetching;
+  const { overflow, shown } = usePageCorrections(params, page, answered);
+  const { retry, retrying } = useRetry(input);
+
+  const early = decidedEarly(input, retry, retrying);
+  if (early !== null) return early;
+  if (page === undefined) return { kind: "skeleton" };
+  if (overflow) {
+    return shown === null ? { kind: "skeleton" } : rowsOf(shown, current, true);
+  }
+  if (page.total === 0) return { kind: "empty", filtered: params.filtered };
+  return rowsOf(page, current, list.isPlaceholderData || list.isFetching);
+}
