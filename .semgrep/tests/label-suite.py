@@ -65,3 +65,14 @@ class Client:
     def reset(self):
         # ruleid: label-suite-hardcoded-secret
         self.client.password = "hunter2"
+
+# ruleid: label-suite-hardcoded-secret
+dotted = {"auth.token": "real-secret-123"}
+
+# ruleid: label-suite-hardcoded-secret
+slashed = {"a": 1, "auth/token": "real-secret-123"}
+
+# ruleid: label-suite-hardcoded-secret
+spaced = {
+    "auth token": "real-secret-123",
+}

@@ -56,3 +56,17 @@ settings.auth.password = "hunter2";
 
 // ruleid: label-suite-hardcoded-secret
 const cfg = { auth: { clientSecret: "abc123" } };
+
+// ruleid: label-suite-hardcoded-secret
+const dotted = { "auth.token": "real-secret-123" };
+
+// ruleid: label-suite-hardcoded-secret
+const slashed = { a: 1, "auth/token": "real-secret-123" };
+
+// ruleid: label-suite-hardcoded-secret
+const spaced = {
+  "auth token": "real-secret-123",
+};
+
+// ok: label-suite-hardcoded-secret
+const label = t(isPassword ? "register.hidePassword" : "register.hideConfirmPassword");
