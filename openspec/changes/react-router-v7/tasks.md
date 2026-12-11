@@ -3,7 +3,7 @@
 共用約定（每個 task 都適用）：
 
 - 相依只用 `pnpm add`／`pnpm remove`，不用 `npm install`；不改 `frontend/package.json` 的 version（Hard Rule 3、4）。
-- 既有測試的斷言一律不改，只換匯入來源；若某個測試必須改斷言或加等待才能通過，視為行為改變，停下回報，不遷就測試（clarification Q2）。
+- 既有測試的斷言一律不改，只換匯入來源；若某個測試必須改斷言或加等待才能通過，視為行為改變，停下回報，不遷就測試（clarification Q2）。transitions 例外：正式 `RouterProvider` 與所有測試建立的 router 一律 `useTransitions={false}`（Q12）。
 - 不改 `openspec/changes/archive/**`。
 - 不寫 `any`、不加 `eslint-disable`、不放寬 lint 規則。
 - 起服務與跑 e2e 只用空閒的埠，不佔用維護者本機已在用的埠（例如 docs serve 的 4330），不寫死埠號進程式或測試（testing-agent-rules T8）；e2e 單獨在空閒埠上跑，不與其他本機服務同時啟動。
@@ -12,10 +12,11 @@
 ## 1. 相依升級與匯入遷移 [@frontend-developer]
 
 - [x] 1.1 以 `pnpm --filter frontend add react-router@^7.18.7` 與 `pnpm --filter frontend remove react-router-dom` 更新 `frontend/package.json` 與 `pnpm-lock.yaml`（version 欄不動）；驗證：`pnpm install --frozen-lockfile` 成功、鎖檔只有 `react-router@7`、`frontend/package.json` 的 version 與 `main` 相同。
-- [x] 1.2 依 system-design「匯入對照」改 `frontend/src` 內全部 69 個檔案的匯入（含測試與 `render-*.test-helper.tsx`、`render-gallery.test-helper.tsx`）：`RouterProvider` 從 `react-router/dom`（`frontend/src/app/app.tsx` 與其他用到處），其餘從 `react-router`；`handle` 型別沿用現有收窄（Q9）。驗證：`rg "react-router-dom" frontend/ e2e/ package.json pnpm-lock.yaml .github docs openspec/config.yaml .claude` 為 0（歷史決策紀錄列若含該字樣，只允許出現在決策紀錄表內）；`pnpm --filter frontend typecheck` 的匯入錯誤歸零。
+- [x] 1.2 依 system-design「匯入對照」改 `frontend/src` 內全部 69 個檔案的匯入（含測試與 `render-*.test-helper.tsx`、`render-gallery.test-helper.tsx`）：`RouterProvider` 從 `react-router/dom`（`frontend/src/app/app.tsx` 與其他用到處），其餘從 `react-router`；`handle` 型別沿用現有收窄（Q9）。驗證：`rg "react-router-dom" frontend/ e2e/ package.json pnpm-lock.yaml .github docs openspec/config.yaml .claude` 為 0（歷史決策紀錄列若含該字樣，只允許出現在決策紀錄表內）；`pnpm --filter frontend typecheck` 的匯入錯誤歸零。；`frontend/src/pages/dev-gallery/blocked-flow.test.tsx` 改用檔內 `RouterWrapper`（設 `useTransitions={false}`）取代 `{ wrapper: MemoryRouter }`；所有 router 設 `useTransitions={false}`（Q12）。`rg` 的允許例外只有防護本身：`frontend/eslint.config.js`（限制）、`frontend/build/eslint-config.test.ts`（探針）與決策紀錄列
 - [x] 1.3 依 D-3 把非測試 13 檔 21 處的 `navigate(...)` 改為 `void navigate(...)`（`frontend/src/app/app-shell-layout.tsx`、`frontend/src/app/workspace-tabs/tab-effects.ts`、`frontend/src/app/workspace-tabs/use-workspace-tabs.ts`、`frontend/src/features/account-profile/google-link/use-google-link-notice.ts`、`frontend/src/features/app-shell/blocked-notice.tsx`、`frontend/src/features/auth/email-verification/use-verify-email-change-controller.ts`、`frontend/src/features/auth/email-verification/use-verify-email-controller.ts`、`frontend/src/features/auth/google-callback-handler.tsx`、`frontend/src/features/auth/login/login-view.tsx`、`frontend/src/features/auth/password-recovery/use-reset-password-controller.ts`、`frontend/src/features/task-management/task-list/task-list-view.tsx`、`frontend/src/pages/account-profile/use-profile-tab-marks.ts`、`frontend/src/pages/task-management-task-list/use-task-list-tab-marks.ts`。兩個測試輔助（`frontend/src/features/task-management/task-list/render-task-list.test-helper.tsx`、`frontend/src/features/admin/user-management/render-user-management.test-helper.tsx`）把 `navigate` 宣告為 `(to: string) => void`，不會觸發 `no-floating-promises`：以 lint 結果為準，沒被擋就不加 `void`）；`setSearchParams` 若同樣被 lint 擋下一併處理。驗證：`pnpm --filter frontend lint` 與 `pnpm --filter frontend typecheck` 全過，沒有 `await` 取代、沒有新增 `eslint-disable`。
 - [x] 1.4 跑前端既有測試與建置；驗證：`pnpm --filter frontend test` 全過且沒有任何斷言被修改（`git diff` 只含匯入與 `void`）；重點檔 `frontend/src/app/router.test.tsx`、`app-shell-layout.tabs.test.tsx`、`dev-tab-fixtures.test.tsx`、列表參數 hook 測試、`frontend/src/components/blocked-screen.test.tsx`、`frontend/src/pages/dev-gallery/blocked-flow.test.tsx`；`pnpm --filter frontend build` 成功，輸出不含 `/dev/` 字串與夾具文字（`frontend-routing` 的剪除開發頁 Scenario）。
 - [x] 1.5 確認前端型別漂移無差異；驗證：重新產生前端 API 型別後 `git status` 無 `frontend/src/api/generated` 變動。
+- [x] 1.6 在 `frontend/vitest.config.ts` 的 `resolve.conditions` 拿掉 `module`、加 `module-sync`（Q13），避免測試同時載入兩份 `react-router`；驗證：`pnpm --filter frontend test` 全過。
 
 ## 2. 防止回到 `react-router-dom` [@frontend-developer]
 
@@ -52,4 +53,4 @@
   - R11 焦點與捲動：以 Playwright 錄影或逐幀截圖（不憑肉眼）記錄側欄換頁與頁籤切換，確認無空白一幀、焦點遺失或捲動跳動，並用鍵盤操作確認焦點；`e2e/app-shell/workspace-tabs.spec.ts`。
   - R12 開發頁只在開發模式：`frontend/src/app/dev-tab-fixtures.test.tsx`、`e2e/system-health/dev-*.spec.ts`、1.4 的建置輸出檢查。
   - R13 展示頁返回連結與 `renderGallery()`：`frontend/src/pages/dev-gallery/blocked-flow.test.tsx`、`e2e/system-health/dev-gallery.spec.ts`。
-- [ ] 5.3 最後彙整驗證：`rg "react-router-dom" frontend/ e2e/ package.json pnpm-lock.yaml .github docs openspec/config.yaml .claude` 為 0（只允許決策紀錄表內的歷史字樣）；`pnpm --filter frontend lint`、`typecheck`、`test`、`build` 全過；`pnpm audit --prod --audit-level high` 通過；`pnpm exec openspec validate react-router-v7 --strict` 通過。
+- [ ] 5.3 最後彙整驗證：`rg "react-router-dom" frontend/ e2e/ package.json pnpm-lock.yaml .github docs openspec/config.yaml .claude` 只剩防護本身（`frontend/eslint.config.js` 的限制、`frontend/build/eslint-config.test.ts` 的探針）與決策紀錄列；`pnpm --filter frontend lint`、`typecheck`、`test`、`build` 全過；`pnpm audit --prod --audit-level high` 通過；`pnpm exec openspec validate react-router-v7 --strict` 通過。
