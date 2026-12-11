@@ -312,11 +312,11 @@
   - 其餘 `account` 碼產生位置提到的舊鎖法改成入口。
   - §決策紀錄 新增一列「已落地並依實作校正」。
   - 驗證：`grep -nE "lock_for_sign_in|lock_if_credentials_unchanged|_lock_target" docs/diagrams/architecture/error-codes.mdx` 只剩決策紀錄的列；`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@backend-developer]
-- [ ] 5.3 `docs/development/rules/backend-agent-rules.mdx` 新增 B16「帳號寫入先經入口」（Q11；sd §常駐文件異動 最後一段）
+- [x] 5.3 `docs/development/rules/backend-agent-rules.mdx` 新增 B16「帳號寫入先經入口」（Q11；sd §常駐文件異動 最後一段）
   - 照該文件既有條文的形狀寫：適用路徑、禁止、正例、G1 例外清單的理由、檢查方式（import 契約 `Only the account write gate locks account rows` 與 `backend/tests/unit/test_account_write_gate.py`，標明已建、在 CI 的 `backend-sqlite`／`backend-postgres` job 執行）。
   - 不放進 B12 的單一入口清單；附錄來源對照與決策紀錄照該文件慣例補一列。
   - 驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過，B16 的錨點可由本 change 的 spec 與程式註解連到。[@technical-writer]
-- [ ] 5.4 `docs/development/rules/security-agent-rules.mdx` §OWASP 對照 的 A07 列改正（Q8）
+- [x] 5.4 `docs/development/rules/security-agent-rules.mdx` §OWASP 對照 的 A07 列改正（Q8）
   - 停用、管理員改 Email、刪除已實作憑證版本加一與撤銷，改寫成現況並附程式路徑（`service/user_admin.py`、`service/user_deletion.py`）。
   - 登入失敗鎖定與速率限制那一句依現況核對，不在本 change 擴寫。
   - 文件有決策紀錄時補一列。
