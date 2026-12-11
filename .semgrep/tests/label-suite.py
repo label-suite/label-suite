@@ -88,3 +88,6 @@ secret_key: Optional[dict[str, list[int]]] = "real-secret"
 
 # ruleid: label-suite-hardcoded-secret
 password: str | None = "real-secret"
+
+# ruleid: label-suite-hardcoded-secret
+api_token: list[list[list[list[list[list[list[str]]]]]]] = "real-secret"

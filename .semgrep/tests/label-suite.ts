@@ -79,3 +79,6 @@ const authSecret: Map<string, Array<number>> = "real-secret";
 
 // ruleid: label-suite-hardcoded-secret
 const password: string | undefined = "real-secret";
+
+// ruleid: label-suite-hardcoded-secret
+const apiToken: A<B<C<D<E<F<G<string>>>>>>> = "real-secret";
