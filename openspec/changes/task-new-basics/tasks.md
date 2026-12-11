@@ -383,7 +383,7 @@
 
 ## 6. E2E：真實路由的旅程與移交驗收
 
-- [ ] 6.1 新增任務旅程：新增 `e2e/task-management/task-new.spec.ts`。真前後端、真瀏覽器、真 Worker；帳號以 `e2e/shared/accounts.ts` 建立，經真登入頁登入；矩陣以真實的角色設定 API 關格（比照 `e2e/admin/role-settings.spec.ts`）；資料集用 3.1 的 `e2e/shared/fixtures/task-new-datasets.ts` 以 `setInputFiles({ name, mimeType, buffer })` 上傳；150 MB 與超限檔在執行時於暫存目錄產生，跑完刪掉。涵蓋：
+- [x] 6.1 新增任務旅程：新增 `e2e/task-management/task-new.spec.ts`。真前後端、真瀏覽器、真 Worker；帳號以 `e2e/shared/accounts.ts` 建立，經真登入頁登入；矩陣以真實的角色設定 API 關格（比照 `e2e/admin/role-settings.spec.ts`）；資料集用 3.1 的 `e2e/shared/fixtures/task-new-datasets.ts` 以 `setInputFiles({ name, mimeType, buffer })` 上傳；150 MB 與超限檔在執行時於暫存目錄產生，跑完刪掉。涵蓋：
   - `[03-01-S54]`：手機寬度 390 點「新增任務」後到達新增任務頁，顯示主標題與停在「基本資料」的進度指示
   - `[03-02-S01]`、`[03-02-S03]`（真矩陣）
   - `[07-03-S10]`：真矩陣關掉 `task.create` 與 `task.list.view`，直接開新增任務，落在儀表板且只有「無權限檢視任務列表」
@@ -394,6 +394,7 @@
   - ui-design §版面與控制項對照 每一區塊在 1470 與 390 的每一條預期，標題不加 Scenario 前綴
 
   驗證：`E2E_BASE_URL=http://localhost:5759 E2E_API_URL=http://localhost:8759 pnpm --filter e2e test task-management/task-new.spec.ts` 與 `pnpm --filter e2e test:static`。[@frontend-developer]
+  - 實作備註：以真矩陣關格的旅程（`[03-02-S03]`、「重新整理後說明不再出現」、`[07-03-S10]`，以及 6.2 的 `[07-02-S26]`、`[07-02-S28]`、「點回任務列表」）放在 `e2e/task-management/task-new-matrix.spec.ts`，列入 `playwright.config.ts` 的 matrix-exclusive project，並把該 project 設成 `workers: 1`。理由：關掉平台成員的「建立新任務」與「檢視任務列表」會讓 chromium project 裡同時跑的任務列表旅程失敗，而與 `task-list-matrix.spec.ts` 同時跑又會互相改到對方要開著的格子。
 
 - [ ] 6.2 新增任務的工作頁籤旅程（#725 移交）：新增 `e2e/task-management/task-new-tabs.spec.ts`，以 `/task-management/task-new` 真實路由驗證：
   - 開啟：在目前頁籤右邊新開
