@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 
 import { NAV_ICONS, navItemClassName, phoneLabelKey } from "./nav-item-style";
 import type { ShellNavClickHandler, ShellNavItem, ShellViewport } from "./types";

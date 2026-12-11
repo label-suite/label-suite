@@ -22,7 +22,7 @@ updatedAt: '2026-12-07'
 
 | 前提 | 內容 |
 | :--- | :--- |
-| 版本與框架 | **React 19** 加 Vite 加 TypeScript strict；路由 React Router v6、伺服器狀態 TanStack Query |
+| 版本與框架 | **React 19** 加 Vite 加 TypeScript strict；路由 React Router v7、伺服器狀態 TanStack Query |
 | 目錄分層 | **`pages/` 加 `features/`**，見 [F1](#f1-分層與允許的-import) |
 | 元件庫 | **shadcn/ui**，元件以原始碼形式放進 `components/ui/`。**不用 Storybook**，改用元件展示頁（[architecture.mdx](../architecture.mdx) §前端） |
 | API client 與型別 | **Orval**，產物在 `src/api/generated/`；規則在 [api-agent-rules.mdx](api-agent-rules.mdx) |
@@ -405,6 +405,7 @@ hook 一律在元件最上層無條件呼叫，伺服器資料一律用 Orval �
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-11 | 路由用 React Router v7，沿用資料路由（data mode）（[前提](#前提)） | 前提的 React Router v6 | [#881](https://github.com/label-suite/label-suite/issues/881) |
 | 2026-12-09 | 通知的中性型別只在 `components/ui/toast.tsx` 定義一次（`ToastNotice`），各處延伸它（[F5](#f5-重用與不過度抽象)） | 各處各自重寫通知型別 | [#998](https://github.com/label-suite/label-suite/issues/998) |
 | 2026-12-09 | 判斷是否已失去權限只用 `src/api/api-error.ts` 的 `isAccessLoss`，審查項由 `code-reviewer` 判斷，仍無機械檢查；`403 CSRF_FAILED` 不算失去權限，照一般錯誤處理（[F8](#f8-四種畫面狀態與表單)） | 各頁自寫 401／403 判斷 | [#997](https://github.com/label-suite/label-suite/issues/997) |
 | 2026-12-08 | token 正本搬到 `design/system/tokens/`，前端與 prototype 都從這裡取值；改 `design/system/tokens/` 視同改畫面，走 `AGENTS.md` 的 Ready gate（[F6](#f6-視覺基準與-design-token-的映射)） | 語意色與資料色來自 `design/prototype/assets/` 的 `tokens.css`、`data-palette.css`；例外只禁止改 `design/prototype/` | [#967](https://github.com/label-suite/label-suite/issues/967) 的維護者裁定 |

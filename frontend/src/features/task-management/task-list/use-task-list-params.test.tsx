@@ -6,7 +6,7 @@
  */
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { MemoryRouter, useLocation, useNavigationType } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigationType } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { changeInterfaceLanguage } from "@/lib/i18n";
@@ -128,7 +128,7 @@ function renderAt(url: string, keys: readonly string[] | null = KEYS) {
     {
       initialProps: { outputTypeKeys: keys },
       wrapper: ({ children }) => (
-        <MemoryRouter initialEntries={[url]}>
+        <MemoryRouter useTransitions={false} initialEntries={[url]}>
           <Probe>{children}</Probe>
         </MemoryRouter>
       ),

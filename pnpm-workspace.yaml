@@ -8,13 +8,5 @@ onlyBuiltDependencies:
   - esbuild
   - msw
 
-# Temporary audit exemption: GHSA-x8j4-g9rr-8j87 (react-router ReDoS, high).
-# The fix is only in react-router >=7.18.3, and the v7 migration is tracked in
-# #881. Remove this block when that migration lands; the CI dependency-audit
-# job must then pass without it. Do not add other advisories here.
-auditConfig:
-  ignoreGhsas:
-    - GHSA-x8j4-g9rr-8j87
-
 patchedDependencies:
   notecraftapp@1.16.1: patches/notecraftapp@1.16.1.patch

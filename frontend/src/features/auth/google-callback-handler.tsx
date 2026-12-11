@@ -16,7 +16,7 @@
  */
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { useNavigate, useSearchParams, type NavigateFunction } from "react-router-dom";
+import { useNavigate, useSearchParams, type NavigateFunction } from "react-router";
 
 import { classifyRejection, isApiError, isAuthError, traceIdOf } from "@/api/api-error";
 import {
@@ -117,7 +117,7 @@ function backToLogin(
   notice: LoginNotice | null,
   traceId: string | null = null,
 ): void {
-  navigate(LOGIN_PATH, {
+  void navigate(LOGIN_PATH, {
     replace: true,
     state: notice === null ? null : noticeState(notice, notice === "unavailable" ? traceId : null),
   });
@@ -136,7 +136,7 @@ async function completeSignIn(exit: Exit, code: string, state: string): Promise<
     backToLogin(exit, session.notice ?? "unavailable", session.traceId);
     return;
   }
-  exit.navigate(LANDING_PATH, { replace: true });
+  void exit.navigate(LANDING_PATH, { replace: true });
 }
 
 /**
@@ -175,11 +175,11 @@ async function completeLink(
         : change
           ? changeFlagFor(error)
           : linkFlagFor(error);
-    exit.navigate(PROFILE_HREF, { replace: true, state: flag });
+    void exit.navigate(PROFILE_HREF, { replace: true, state: flag });
     return;
   }
   exit.queryClient.clear();
-  exit.navigate(LOGIN_PATH, { replace: true });
+  void exit.navigate(LOGIN_PATH, { replace: true });
 }
 
 /** Reads Google's answer from the URL and completes the sign-in or the link once. */
@@ -209,7 +209,7 @@ export function GoogleCallbackHandler() {
 
     if (isLink) {
       if (!usable) {
-        navigate(PROFILE_HREF, {
+        void navigate(PROFILE_HREF, {
           replace: true,
           state: isChange ? { googleChangeFailed: true } : { googleLinkFailed: true },
         });
@@ -219,7 +219,7 @@ export function GoogleCallbackHandler() {
       return;
     }
     if (sessionKind === "signedIn") {
-      navigate(LANDING_PATH, { replace: true });
+      void navigate(LANDING_PATH, { replace: true });
       return;
     }
     if (!usable || state === "") {

@@ -14,7 +14,7 @@
  * a time.
  */
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router";
 
 import { isTraceId } from "@/api/api-error";
 import { isRecord } from "@/lib/type-guards";
@@ -78,7 +78,7 @@ export function useGoogleLinkNotice(): GoogleLinkNoticeState {
       return;
     }
     clearedKey.current = location.key;
-    navigate(
+    void navigate(
       { pathname: location.pathname, search: location.search, hash: location.hash },
       { replace: true, state: null },
     );

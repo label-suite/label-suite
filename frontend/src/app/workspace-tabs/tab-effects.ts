@@ -5,7 +5,7 @@
  * location change is recognised as ours), the focus target and the notice.
  */
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -124,7 +124,7 @@ export function useTabEffects({ closeOverlays, liveScrollY }: TabEffectsOptions)
     (url: string | null) => {
       if (url === null) return;
       expectedUrl.current = url;
-      navigate(url, { replace: true });
+      void navigate(url, { replace: true });
     },
     [navigate],
   );

@@ -4,7 +4,7 @@
  * 入口頁」「缺少翻譯時不中斷互動」; design D4, D5; clarification Q3, Q8, Q9, Q12).
  */
 import { act, render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { changeInterfaceLanguage, i18n } from "@/lib/i18n";
@@ -15,7 +15,7 @@ import { ActionEntrySection } from "./action-entry-section";
 /** Renders the section inside a router, since the buttons are router links. */
 function renderSection(focusOnMount = false, showLeaderCard = true) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter useTransitions={false}>
       <ActionEntrySection focusOnMount={focusOnMount} showLeaderCard={showLeaderCard} />
     </MemoryRouter>,
   );

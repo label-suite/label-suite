@@ -9,7 +9,8 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { StrictMode, useEffect, useState } from "react";
-import { createMemoryRouter, Link, RouterProvider, useParams } from "react-router-dom";
+import { createMemoryRouter, Link, useParams } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -213,7 +214,7 @@ function openAt(...entries: string[]) {
   render(
     <StrictMode>
       <AppProviders client={createQueryClient()}>
-        <RouterProvider router={current} />
+        <RouterProvider useTransitions={false} router={current} />
       </AppProviders>
     </StrictMode>,
   );

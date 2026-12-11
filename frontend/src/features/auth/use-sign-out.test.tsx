@@ -9,7 +9,8 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { StrictMode } from "react";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { createMemoryRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { describe, expect, it } from "vitest";
 
 import { createQueryClient } from "@/app/query-client";
@@ -48,7 +49,7 @@ function renderSignedIn(client: QueryClient = createQueryClient()) {
   render(
     <StrictMode>
       <QueryClientProvider client={client}>
-        <RouterProvider router={router} />
+        <RouterProvider useTransitions={false} router={router} />
       </QueryClientProvider>
     </StrictMode>,
   );

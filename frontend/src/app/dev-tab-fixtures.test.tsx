@@ -10,7 +10,8 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { StrictMode } from "react";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { createMemoryRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { clearWorkspaceTabs, getWorkspaceTabsSnapshot } from "@/features/app-shell";
@@ -52,7 +53,7 @@ function openAt(path: string) {
   render(
     <StrictMode>
       <AppProviders client={createQueryClient()}>
-        <RouterProvider router={current} />
+        <RouterProvider useTransitions={false} router={current} />
       </AppProviders>
     </StrictMode>,
   );

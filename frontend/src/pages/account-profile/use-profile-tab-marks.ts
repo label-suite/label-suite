@@ -5,7 +5,7 @@
  * must not import it (frontend-agent-rules F1).
  */
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 
 import type { ProfileDataState } from "@/features/account-profile";
 import {
@@ -43,7 +43,7 @@ export function useProfileTabMarks(
     if (!leaving) return;
     const { activeId } = getWorkspaceTabsSnapshot().state;
     if (activeId !== null) removeTab(activeId);
-    navigate(DASHBOARD_HREF, { replace: true, state: blockedNoticeState("profileView") });
+    void navigate(DASHBOARD_HREF, { replace: true, state: blockedNoticeState("profileView") });
   }, [leaving, navigate]);
 
   useEffect(() => {

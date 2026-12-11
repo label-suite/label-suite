@@ -6,7 +6,8 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ArrowLeft } from "lucide-react";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { createMemoryRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { describe, expect, it } from "vitest";
 
 import { StatePanel, type StatePanelProps } from "./state-panel";
@@ -23,7 +24,7 @@ function renderPanel(props: StatePanelProps): Router {
     ],
     { initialEntries: ["/before", "/here"], initialIndex: 1 },
   );
-  render(<RouterProvider router={router} />);
+  render(<RouterProvider useTransitions={false} router={router} />);
   return router;
 }
 

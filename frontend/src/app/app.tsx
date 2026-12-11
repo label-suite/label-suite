@@ -1,6 +1,6 @@
 /** The application root (design D6): the app-wide providers around the router. */
 import type { QueryClient } from "@tanstack/react-query";
-import { RouterProvider } from "react-router-dom";
+import { RouterProvider } from "react-router/dom";
 
 import { AppProviders } from "./providers";
 import type { AppRouter } from "./router";
@@ -17,7 +17,8 @@ export interface AppProps {
 export function App({ router, queryClient }: AppProps) {
   return (
     <AppProviders client={queryClient}>
-      <RouterProvider router={router} />
+      {/* Route updates stay outside startTransition, keeping the v6 timing the pages rely on. */}
+      <RouterProvider useTransitions={false} router={router} />
     </AppProviders>
   );
 }

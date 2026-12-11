@@ -18,7 +18,7 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router";
 
 import { isApiError, traceIdOf } from "@/api/api-error";
 import { createEmailChangeVerification } from "@/api/generated/label-suite";
@@ -109,7 +109,7 @@ export function useVerifyEmailChangeController(): VerifyEmailChangeController {
     started.current = true;
     const value = readOneTimeLinkToken(location.hash);
     if (location.hash !== "" || location.search !== "") {
-      navigate(VERIFY_EMAIL_CHANGE_PATH, { replace: true });
+      void navigate(VERIFY_EMAIL_CHANGE_PATH, { replace: true });
     }
     if (value === null) {
       setShown({ outcome: "unusable", traceId: null });
@@ -121,7 +121,7 @@ export function useVerifyEmailChangeController(): VerifyEmailChangeController {
 
   useEffect(() => {
     if (outcome === "success") {
-      navigate(LOGIN_PATH, { replace: true });
+      void navigate(LOGIN_PATH, { replace: true });
     }
   }, [outcome, navigate]);
 

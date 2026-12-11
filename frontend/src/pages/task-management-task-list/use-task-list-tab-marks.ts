@@ -6,7 +6,7 @@
  * (frontend-agent-rules F1).
  */
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 
 import {
   blockedNoticeState,
@@ -46,7 +46,7 @@ export function useTaskListTabMarks(
     if (!leaving) return;
     const { activeId } = getWorkspaceTabsSnapshot().state;
     if (activeId !== null) removeTab(activeId);
-    navigate(DASHBOARD_HREF, { replace: true, state: blockedNoticeState("taskListView") });
+    void navigate(DASHBOARD_HREF, { replace: true, state: blockedNoticeState("taskListView") });
   }, [leaving, navigate]);
 
   useEffect(() => {

@@ -12,7 +12,7 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router";
 
 import { isApiError, traceIdOf } from "@/api/api-error";
 import { createRegistrationVerification } from "@/api/generated/label-suite";
@@ -110,7 +110,7 @@ export function useVerifyEmailController(): VerifyEmailController {
     started.current = true;
     const value = readOneTimeLinkToken(location.hash);
     if (location.hash !== "" || location.search !== "") {
-      navigate(VERIFY_EMAIL_PATH, { replace: true });
+      void navigate(VERIFY_EMAIL_PATH, { replace: true });
     }
     if (value === null) {
       setShown({ outcome: "unusable", traceId: null });
@@ -125,7 +125,7 @@ export function useVerifyEmailController(): VerifyEmailController {
       return undefined;
     }
     const timer = window.setTimeout(() => {
-      navigate(LANDING_PATH, { replace: true });
+      void navigate(LANDING_PATH, { replace: true });
     }, SUCCESS_REDIRECT_DELAY_MS);
     return () => {
       window.clearTimeout(timer);

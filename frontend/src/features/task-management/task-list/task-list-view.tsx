@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router";
 
 import type { TaskListItem } from "@/api/generated/label-suite.schemas";
 import { taskDetailHref } from "@/lib/route-paths";
@@ -44,7 +44,7 @@ function useDetailDeniedNotice(notify: Notify): void {
     if (!denied || shown.current === location.key) return;
     shown.current = location.key;
     notify({ variant: "error", message: t("notices.detailDenied"), placement: NOTICE_PLACEMENT });
-    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    void navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   }, [denied, location.key, location.pathname, location.search, navigate, notify, t]);
 }
 
@@ -58,7 +58,7 @@ function useOpenTask(notify: Notify): (task: TaskListItem) => void {
       return;
     }
     notify({ variant: "info", message: t("notices.openingDetail"), placement: NOTICE_PLACEMENT });
-    navigate(taskDetailHref(task.id));
+    void navigate(taskDetailHref(task.id));
   };
 }
 

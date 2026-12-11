@@ -1,5 +1,5 @@
 import { useId, type MouseEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 
 import type { OutputTypeOption, TaskListItem } from "@/api/generated/label-suite.schemas";
 import { DataTableCell, DataTableRow } from "@/components/ui/data-table";
