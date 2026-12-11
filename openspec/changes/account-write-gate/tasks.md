@@ -513,7 +513,7 @@
   - 檢查方式中的 G5 改成只守 seal，加上輔助項；「檢查放過的寫法」補 `pause=`（不是安全邊界）。
   - §決策紀錄 補一列。
   - 驗證：`grep -nE "lock=" docs/development/rules/backend-agent-rules.mdx` 只剩決策紀錄；`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@technical-writer]
-- [ ] 6.16 收尾
+- [x] 6.16 收尾
   - 跑共同約定的後端全套檢查七項，兩種資料庫都跑，PostgreSQL 0 skipped。本組不改 API，第 6、7 項要沒有差異。
   - 另跑 semgrep，指令同 CI 的 `semgrep` job（`.github/workflows/ci.yml`）。
   - `grep -rnE "(^|[^c])lock=" backend/app` 為 0。`grep -rn "claim_minting_seal" backend/app` 只出現在定義與 `service/account_gate.py` 那一處。[@backend-developer]
