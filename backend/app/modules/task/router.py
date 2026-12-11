@@ -1,12 +1,18 @@
-"""Routes of the task module (router layer; spec 03-01, api-contract.md).
+"""Routes of the task module (router layer; specs 03-01 and 03-02, api-contract.md).
 
-Every route authorizes with ``task.list.view``, the caller's system-role cell, before any
-parameter is validated: FastAPI runs the dependencies first and validates the route's own
-query and path parameters afterwards, and ``outputType`` is checked against the catalog by
-a dependency declared after the grant (clarification P6). Query parameters are declared
-one by one, so an undeclared one is ignored (A2). The router only turns HTTP into service
-calls and wraps the result in the envelope. Handler docstrings become the published
-operation descriptions, so they stay free of internal names.
+Every route authorizes with one system-role cell of the caller, read on every request:
+
+- The task-list routes (``listTasks``, ``getTaskListAccess``, ``getTaskOutputTypeCatalog``
+  and ``deleteTask``) use ``task.list.view``.
+- The New Task route (``getTaskCreationOptions``) uses ``task.create``; task roles and
+  ``task.list.view`` play no part in it.
+
+The grant comes before any parameter is validated: FastAPI runs the dependencies first and
+validates the route's own query and path parameters afterwards, and ``outputType`` is
+checked against the catalog by a dependency declared after the grant (clarification P6).
+Query parameters are declared one by one, so an undeclared one is ignored (A2). The router
+only turns HTTP into service calls and wraps the result in the envelope. Handler docstrings
+become the published operation descriptions, so they stay free of internal names.
 """
 
 import uuid
