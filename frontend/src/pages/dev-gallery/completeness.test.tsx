@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import { alertVariantValues } from "@/components/ui/alert";
 import { badgeVariantValues } from "@/components/ui/badge";
 import { buttonSizeValues, buttonVariantValues } from "@/components/ui/button";
+import { chipSelectionValues } from "@/components/ui/chip";
 import { separatorOrientationValues } from "@/components/ui/separator";
 import { sheetSideValues } from "@/components/ui/sheet";
 import { skeletonAnimationValues } from "@/components/ui/skeleton";
@@ -35,6 +36,7 @@ import {
   metricSampleValues,
   paginationSampleValues,
   popoverSampleValues,
+  progressSampleValues,
   switchStateValues,
   traceIdSampleValues,
   variantCatalog,
@@ -50,6 +52,7 @@ const PRIMITIVE_SECTIONS: Record<string, string> = {
   "label.tsx": "label",
   "switch.tsx": "switch",
   "badge.tsx": "badge",
+  "chip.tsx": "chip",
   "alert.tsx": "alert",
   "card.tsx": "card",
   "content-tabs.tsx": "content-tabs",
@@ -64,6 +67,7 @@ const PRIMITIVE_SECTIONS: Record<string, string> = {
   "toast.tsx": "toast",
   "skeleton.tsx": "states",
   "empty.tsx": "states",
+  "progress.tsx": "progress",
 };
 
 /** Every primitive source file; the primitives' own tests are excluded. */
@@ -99,6 +103,7 @@ const DECLARED: Declared[] = [
   { component: "label", axis: "sample", values: labelSampleValues },
   { component: "switch", axis: "state", values: switchStateValues },
   { component: "badge", axis: "variant", values: badgeVariantValues },
+  { component: "chip", axis: "selection", values: chipSelectionValues },
   { component: "alert", axis: "variant", values: alertVariantValues },
   { component: "card", axis: "part", values: cardPartValues },
   { component: "metric", axis: "sample", values: metricSampleValues },
@@ -113,6 +118,7 @@ const DECLARED: Declared[] = [
   { component: "pagination", axis: "sample", values: paginationSampleValues },
   { component: "skeleton", axis: "animation", values: skeletonAnimationValues },
   { component: "empty", axis: "sample", values: emptySampleValues },
+  { component: "progress", axis: "sample", values: progressSampleValues },
   { component: "blocked-screen", axis: "kind", values: blockedSampleValues },
   { component: "trace-id-line", axis: "context", values: traceIdSampleValues },
 ];
@@ -158,6 +164,7 @@ describe("variant catalog (layer 1)", () => {
     ["label sample", variantCatalog.label.sample, labelSampleValues],
     ["switch state", variantCatalog.switch.state, switchStateValues],
     ["badge variant", variantCatalog.badge.variant, badgeVariantValues],
+    ["chip selection", variantCatalog.chip.selection, chipSelectionValues],
     ["alert variant", variantCatalog.alert.variant, alertVariantValues],
     ["card part", variantCatalog.card.part, cardPartValues],
     ["metric sample", variantCatalog.metric.sample, metricSampleValues],
@@ -172,6 +179,7 @@ describe("variant catalog (layer 1)", () => {
     ["pagination sample", variantCatalog.pagination.sample, paginationSampleValues],
     ["skeleton animation", variantCatalog.skeleton.animation, skeletonAnimationValues],
     ["empty sample", variantCatalog.empty.sample, emptySampleValues],
+    ["progress sample", variantCatalog.progress.sample, progressSampleValues],
   ] as const)("has exactly the declared %s values", (_label, demos, values) => {
     expect(new Set(Object.keys(demos))).toEqual(new Set(values));
   });
@@ -285,6 +293,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
       Button: "variant × 10 · size × 4 · 狀態 × 2",
       Input: "狀態 × 3",
       Badge: "variant × 7",
+      Chip: "selection × 2",
       Alert: "variant × 4",
       Card: "header · content · footer",
       Separator: "horizontal · vertical",
@@ -297,7 +306,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     }
   });
 
-  it("names each of the twenty-one sections with an h2, in order", () => {
+  it("新原語各有一個區塊: names each of the twenty-three sections with an h2, in order", () => {
     renderGallery();
 
     const titles = [
@@ -306,6 +315,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
       "Label",
       "Switch",
       "Badge",
+      "Chip",
       "Alert",
       "Card",
       "Metric",
@@ -314,6 +324,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
       "Popover",
       "Toast",
       "Skeleton · Empty",
+      "Progress",
       "Sheet",
       "Content Tabs",
       "List Toolbar",

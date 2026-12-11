@@ -27,13 +27,15 @@ const PALETTE_CLASS =
  * The primitives of system-design.md §目錄結構, plus label and separator
  * (login-auth-guard 6.3), dialog (sidebar-nav D9), metric (dashboard-shell D7),
  * popover and toast (workspace-tabs D11), switch (profile-settings P-D8), and
- * content-tabs, data-table, list-toolbar, pagination and sheet (user-management D11).
+ * content-tabs, data-table, list-toolbar, pagination and sheet (user-management D11),
+ * and chip and progress (task-new-basics D8).
  */
 const PRIMITIVES = [
   "./alert.tsx",
   "./badge.tsx",
   "./button.tsx",
   "./card.tsx",
+  "./chip.tsx",
   "./content-tabs.tsx",
   "./data-table.tsx",
   "./dialog.tsx",
@@ -44,6 +46,7 @@ const PRIMITIVES = [
   "./metric.tsx",
   "./pagination.tsx",
   "./popover.tsx",
+  "./progress.tsx",
   "./separator.tsx",
   "./sheet.tsx",
   "./skeleton.tsx",
@@ -56,7 +59,7 @@ describe("components/ui uses only semantic variables", () => {
     .filter((path) => !path.endsWith(".test.tsx"))
     .sort();
 
-  it("holds exactly the nineteen primitives", () => {
+  it("holds exactly the twenty-one primitives", () => {
     expect(primitives).toEqual(PRIMITIVES);
   });
 
@@ -239,6 +242,22 @@ export const PX_EXCEPTIONS: ReadonlyArray<PxException> = [
   },
   {
     file: "content-tabs.tsx",
+    literal: "ring-[3px]",
+    reason: FOCUS_RING_REASON,
+  },
+  {
+    file: "chip.tsx",
+    literal: "border-[1.5px]",
+    reason:
+      "The chip and its mark have the 1.5px outline of chip.md .task-type-chip; there is no border width token.",
+  },
+  {
+    file: "chip.tsx",
+    literal: "rounded-[3px]",
+    reason: "The square check box has chip.md's 3px corner, below --radius-sm (4px).",
+  },
+  {
+    file: "chip.tsx",
     literal: "ring-[3px]",
     reason: FOCUS_RING_REASON,
   },

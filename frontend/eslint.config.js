@@ -214,6 +214,7 @@ export default defineConfig(
             "buttonVariants",
             "buttonVariantValues",
             "buttonSizeValues",
+            "chipSelectionValues",
             "pageItems",
             "separatorOrientationValues",
             "sheetSideValues",

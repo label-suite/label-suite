@@ -5,12 +5,13 @@
  * these records, and the completeness test compares their keys with the
  * arrays at run time. The values below without a primitive array (Button
  * states, Input states, Switch states, Card parts, the Metric, Dialog, Popover,
- * Empty, Content Tabs, List Toolbar, Data Table and Pagination samples) are
+ * Empty, Progress, Content Tabs, List Toolbar, Data Table and Pagination samples) are
  * declared by the catalog itself.
  */
 import type { AlertVariant } from "@/components/ui/alert";
 import type { BadgeVariant } from "@/components/ui/badge";
 import type { ButtonSize, ButtonVariant } from "@/components/ui/button";
+import type { ChipSelection } from "@/components/ui/chip";
 import type { SeparatorOrientation } from "@/components/ui/separator";
 import type { SheetSide } from "@/components/ui/sheet";
 import type { SkeletonAnimation } from "@/components/ui/skeleton";
@@ -45,6 +46,8 @@ export const popoverSampleValues = ["basic"] as const;
  * and the table-cell size (empty-state.md `.empty-state-cell`).
  */
 export const emptySampleValues = ["panel", "compact", "cell"] as const;
+/** The Progress sample: one named bar at a fixed value (task-new-basics D8). */
+export const progressSampleValues = ["bar"] as const;
 /**
  * The Content Tabs samples: a row of two link tabs, the first current
  * (user-management D11), and a group of two button tabs that switch in place
@@ -89,6 +92,7 @@ export type MetricSample = (typeof metricSampleValues)[number];
 export type DialogSample = (typeof dialogSampleValues)[number];
 export type PopoverSample = (typeof popoverSampleValues)[number];
 export type EmptySample = (typeof emptySampleValues)[number];
+export type ProgressSample = (typeof progressSampleValues)[number];
 export type BlockedSample = (typeof blockedSampleValues)[number];
 export type TraceIdSample = (typeof traceIdSampleValues)[number];
 export type ContentTabsSample = (typeof contentTabsSampleValues)[number];
@@ -142,6 +146,9 @@ export const variantCatalog = {
       official: {},
     } satisfies Record<BadgeVariant, Demo>,
   },
+  chip: {
+    selection: { single: {}, multiple: {} } satisfies Record<ChipSelection, Demo>,
+  },
   alert: {
     variant: {
       info: { sampleKey: "alert.samples.info" },
@@ -179,6 +186,9 @@ export const variantCatalog = {
   empty: {
     sample: { panel: {}, compact: {}, cell: {} } satisfies Record<EmptySample, Demo>,
   },
+  progress: {
+    sample: { bar: {} } satisfies Record<ProgressSample, Demo>,
+  },
   sheet: {
     side: { right: {}, bottom: {} } satisfies Record<SheetSide, Demo>,
   },
@@ -210,13 +220,17 @@ export function galleryItem(component: string, axis: string, value: string): str
   return `${component}:${axis}:${value}`;
 }
 
-/** The twenty-one sections, in page order; ids are the anchors the nav links to. */
+/**
+ * The twenty-three sections, in page order; ids are the anchors the nav links
+ * to. Chip follows Badge and Progress follows Skeleton · Empty (task-new-basics D8).
+ */
 export const gallerySections = [
   "button",
   "input",
   "label",
   "switch",
   "badge",
+  "chip",
   "alert",
   "card",
   "metric",
@@ -225,6 +239,7 @@ export const gallerySections = [
   "popover",
   "toast",
   "states",
+  "progress",
   "sheet",
   "content-tabs",
   "list-toolbar",

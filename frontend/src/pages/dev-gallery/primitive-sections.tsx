@@ -2,14 +2,16 @@
  * The gallery sections of the primitives added after the first gallery: Label
  * and Separator (login-auth-guard task 6.3), Switch (profile-settings task 8.2), Dialog (sidebar-nav task 1.5),
  * Metric (dashboard-shell task 4.2), the Skeleton animations (task 4.1) and
- * the Skeleton · Empty section with Empty's three sizes (task-list task 5.2).
+ * the Skeleton · Empty section with Empty's three sizes (task-list task 5.2),
+ * and Chip and Progress (task-new-basics task 2.4).
  * Kept apart from dev-gallery-page.tsx so that page stays under its size
  * ceiling (eslint.config.js NAMED_EXEMPTIONS).
  */
-import { useId } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { Chip, ChipGroup, chipSelectionValues, type ChipSelection } from "@/components/ui/chip";
 import {
   Dialog,
   DialogClose,
@@ -24,6 +26,7 @@ import { Empty, EmptyCompact } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Metric } from "@/components/ui/metric";
+import { Progress } from "@/components/ui/progress";
 import { Separator, separatorOrientationValues } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -215,6 +218,101 @@ export function DialogSection() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
+        </div>
+      ))}
+    </GallerySection>
+  );
+}
+
+/** The fixed options of each Chip sample, as devGallery keys under `chip.<selection>.options`. */
+const CHIP_OPTIONS = {
+  single: ["small", "medium", "large"],
+  multiple: ["apple", "banana", "cherry"],
+} as const satisfies Record<ChipSelection, readonly string[]>;
+
+/** Props of {@link ChipSample}. */
+interface ChipSampleProps {
+  /** Which selection mode this sample shows. */
+  selection: ChipSelection;
+}
+
+/** One titled chip group with fixed options, the first one selected. */
+function ChipSample({ selection }: ChipSampleProps) {
+  const { t } = useTranslation(NAMESPACE);
+  const titleId = useId();
+  const options = CHIP_OPTIONS[selection];
+  const [single, setSingle] = useState<string | null>(options[0]);
+  const [multiple, setMultiple] = useState<string[]>([options[0]]);
+  const chips = options.map((option) => (
+    <Chip key={option} value={option}>
+      {t(`chip.${selection}.options.${option}`)}
+    </Chip>
+  ));
+
+  return (
+    <div
+      data-gallery-item={galleryItem("chip", "selection", selection)}
+      className="flex flex-col gap-(--space-sm)"
+    >
+      <span id={titleId} className="text-(length:--text-caption) text-muted-foreground">
+        {t(`chip.${selection}.title`)}
+      </span>
+      {selection === "single" ? (
+        <ChipGroup
+          selection="single"
+          aria-labelledby={titleId}
+          value={single}
+          onValueChange={setSingle}
+        >
+          {chips}
+        </ChipGroup>
+      ) : (
+        <ChipGroup
+          selection="multiple"
+          aria-labelledby={titleId}
+          value={multiple}
+          onValueChange={setMultiple}
+        >
+          {chips}
+        </ChipGroup>
+      )}
+    </div>
+  );
+}
+
+/** The Chip section (task-new-basics D8): a single group, then a multiple group. */
+export function ChipSection() {
+  const { t } = useTranslation(NAMESPACE);
+
+  return (
+    <GallerySection
+      id="chip"
+      title={t("sections.chip")}
+      meta={t("count.selection", { n: chipSelectionValues.length })}
+    >
+      {catalogEntries(variantCatalog.chip.selection).map(([selection]) => (
+        <ChipSample key={selection} selection={selection} />
+      ))}
+    </GallerySection>
+  );
+}
+
+/** The Progress section (task-new-basics D8): one bar at a fixed value, named. */
+export function ProgressSection() {
+  const { t } = useTranslation(NAMESPACE);
+
+  return (
+    <GallerySection id="progress" title={t("sections.progress")} meta={t("progress.meta")}>
+      {catalogEntries(variantCatalog.progress.sample).map(([sample]) => (
+        <div
+          key={sample}
+          data-gallery-item={galleryItem("progress", "sample", sample)}
+          className="flex max-w-sm flex-col gap-(--space-sm)"
+        >
+          <span aria-hidden="true" className="text-(length:--text-caption) text-muted-foreground">
+            {t("progress.label")}
+          </span>
+          <Progress value={40} aria-label={t("progress.label")} />
         </div>
       ))}
     </GallerySection>
