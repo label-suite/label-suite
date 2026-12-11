@@ -97,6 +97,24 @@
 - **決議**：這次只升到 v7（`^7.18.7`），React Router 8 另開單評估。
 - **日期**：`2026-12-11`（維護者）
 
+### Q12. 實作中發現 transitions 改變 03-01-S66 的行為（推翻 Q2 中 transitions 的部分）
+
+- **來源**：實作第 1 組 1.4；`frontend/src/features/task-management/task-list/task-list-toolbar.test.tsx`「[03-01-S66] 切換語言不清掉篩選」
+- **問題**：v7 預設把路由更新包進 `React.startTransition` 後，切換語言時超出範圍的頁碼從「停在最後一頁」變成「跳回第 1 頁」，測試穩定失敗；加 `useTransitions={false}` 即恢復。
+- **決議**：關掉 transitions。正式 `RouterProvider` 與所有測試建立的 router（`RouterProvider`、`MemoryRouter`）都設 `useTransitions={false}`，維持 v6 時序；`use-task-list-params.ts` 與所有斷言不改。採用 transitions 另開單評估。
+- **理由**：本單只為修安全公告，行為必須完全不變（Q7）；改 hook 等於擴大範圍，其他頁面也可能有同類時序問題。
+- **已回修**：第 1 組 commit 7aecd1cc；design、tasks 由 `planner` 同步。
+- **日期**：`2026-12-11`（維護者）
+
+### Q13. Vitest 同時載入兩份 react-router
+
+- **來源**：實作第 1 組；Q3 決議 `RouterProvider` 從 `react-router/dom` 匯入
+- **問題**：Vitest 預設解析條件把 `react-router` 解析成 CJS，而 `react-router/dom` 以 Node 原生 `require` 取到 ESM，兩份實例的 context 不同，697 個測試失敗；正式建置走 browser 條件不受影響。
+- **決議**：在 `frontend/vitest.config.ts` 加 `resolve.conditions`（拿掉 `module`、加 `module-sync`），讓測試與 Node 解析一致；不推翻 Q3。
+- **理由**：一行設定即解決，維持 Q3 與 v6 等價的 `flushSync` 行為。
+- **已回修**：第 1 組 commit 7aecd1cc；tasks 由 `planner` 同步。
+- **日期**：`2026-12-11`（維護者）
+
 ## 已修正（P）
 
 | 編號 | 位置             | 問題                                        | 修正                               |
