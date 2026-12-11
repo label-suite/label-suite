@@ -14,14 +14,140 @@ rules:
   - id: label-suite-hardcoded-secret
     message: >-
       Do not hardcode secrets; read them from environment variables
-      (AGENTS.md Hard Rule 8).
+      (AGENTS.md Hard Rule 8). A real secret never belongs in the source,
+      not even temporarily. If this is not a secret (a UI sentence, a
+      test-id table, a fixture), keep the code as it is, put
+      `// nosemgrep: label-suite-hardcoded-secret` (TypeScript) or
+      `# nosemgrep: label-suite-hardcoded-secret` (Python) on the line with a
+      short reason, and say in the PR why it is not a secret. If you think the
+      rule itself is wrong, add the snippet as an `ok:` case to
+      .semgrep/tests/label-suite.ts or .semgrep/tests/label-suite.py and open
+      an issue.
     severity: ERROR
     languages: [python, typescript]
+    # TypeScript test files, and TypeScript under e2e/, have their own
+    # token-shape-only rule in label-suite-token-shape.test.yml. Python and
+    # other files under e2e/ stay on this strict rule.
+    paths:
+      exclude:
+        - "*.test.ts"
+        - "*.test.tsx"
+        - "/e2e/**/*.ts"
     # A single regex keeps one rule valid for both languages: Semgrep parses a
     # multi-language rule's AST patterns with the first language only, so an
     # AST pattern cannot cover Python keyword arguments and TypeScript object
     # keys at once. Matches a name containing api_key, secret, token or
-    # password (optionally quoted or type-annotated) assigned, or given as a
-    # keyword argument or object property, a non-empty string literal.
+    # password given a non-empty string literal by `=` (optionally with a type
+    # annotation of one type expression), or by `:` as a keyword argument or
+    # object property. A type annotation is words, `|`, and balanced
+    # `[...]` or `<...>` groups (which may hold commas, nested to any depth) that
+    # must end at the `=`. Not matched: a `type X = "..."` declaration, a string
+    # that merely ends in the keyword inside a ternary (`"a.password" : "b"`),
+    # and a property whose value is not a string literal (the regex never
+    # reads across a comma into the next key). A quoted key may hold any
+    # separator (`"auth.token"`, `"auth token"`) when it follows `{` or `,`,
+    # which keeps it apart from a ternary string.
     pattern-regex: >-
-      (?i)["']?\b\w*(?:api_?key|secret|token|password)\w*["']?(?:\s*:\s*[A-Za-z_][\w.\[\], |]*)?\s*(?::|=(?!=))\s*["'][^"']
+      (?i)(?<!type )(?:"[\w-]*(?:api_?key|secret|token|password)[\w-]*"|'[\w-]*(?:api_?key|secret|token|password)[\w-]*'|(?<=[{,])\s*"[^"\n]*(?:api_?key|secret|token|password)[^"\n]*"|(?<=[{,])\s*'[^'\n]*(?:api_?key|secret|token|password)[^'\n]*'|(?<![\w\-"'])\w*(?:api_?key|secret|token|password)\w*(?![\w"']))(?:(?:\s*:\s*[A-Za-z_](?:[\w.| ]|(?<g>\[(?:[^\[\]\n]|(?&g))*\]|<(?:[^<>\n]|(?&g))*>))*)?\s*=(?!=)|\s*:)\s*["'][^"']
+
+  - id: label-suite-wall-clock-time-budget
+    message: >-
+      Do not measure a time budget or deadline with the wall clock: a clock
+      jump would end the run early or let it overrun. Take a
+      `timer: app.core.clock.MonotonicClock = time.monotonic` next to the
+      `Clock` and subtract or compare its readings; keep the `Clock` for
+      timestamps and cutoffs (backend-agent-rules B13). The rule finds a wall
+      clock read (a call to a name ending in `clock` or `_clock`, such as
+      `clock()`, `_clock()` or `self.clock()`) that is subtracted from another
+      wall clock read, or added to, subtracted from or compared with a name
+      containing `deadline`, `budget` or `stop`. If the line really compares two
+      timestamps, put `# nosemgrep: label-suite-wall-clock-time-budget` on it
+      with a short reason and say why in the PR.
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern-either:
+          # started = clock(); ... clock() - started
+          - patterns:
+              - pattern-inside: |
+                  $S = $C1()
+                  ...
+              - pattern: $C2() - $S
+              - metavariable-regex:
+                  metavariable: $C1
+                  regex: (?:.*\.)?_?clock$
+              - metavariable-regex:
+                  metavariable: $C2
+                  regex: (?:.*\.)?_?clock$
+          # started = clock(); ended = clock(); ended - started
+          - patterns:
+              - pattern-inside: |
+                  $S = $C1()
+                  ...
+                  $E = $C2()
+                  ...
+              - pattern: $E - $S
+              - metavariable-regex:
+                  metavariable: $C1
+                  regex: (?:.*\.)?_?clock$
+              - metavariable-regex:
+                  metavariable: $C2
+                  regex: (?:.*\.)?_?clock$
+          # clock() >= deadline, deadline > clock(), clock() + budget
+          - patterns:
+              - pattern-either:
+                  - pattern: $C() >= $D
+                  - pattern: $C() > $D
+                  - pattern: $C() <= $D
+                  - pattern: $C() < $D
+                  - pattern: $D >= $C()
+                  - pattern: $D > $C()
+                  - pattern: $D <= $C()
+                  - pattern: $D < $C()
+                  - pattern: $C() + $D
+                  - pattern: $D + $C()
+                  - pattern: $D - $C()
+                  # clock() - started >= budget, with started passed in
+                  - pattern: $C() - $X >= $D
+                  - pattern: $C() - $X > $D
+                  - pattern: $C() - $X <= $D
+                  - pattern: $C() - $X < $D
+                  # (clock() - started).total_seconds() >= budget
+                  - pattern: ($C() - $X).total_seconds() >= $D
+                  - pattern: ($C() - $X).total_seconds() > $D
+                  - pattern: ($C() - $X).total_seconds() <= $D
+                  - pattern: ($C() - $X).total_seconds() < $D
+                  - pattern: $D <= ($C() - $X).total_seconds()
+                  - pattern: $D < ($C() - $X).total_seconds()
+                  - pattern: $D >= ($C() - $X).total_seconds()
+                  - pattern: $D > ($C() - $X).total_seconds()
+              - metavariable-regex:
+                  metavariable: $C
+                  regex: (?:.*\.)?_?clock$
+              - metavariable-regex:
+                  metavariable: $D
+                  regex: (?is).*(?:deadline|budget|(?:^|[._])stop(?:$|[._]))
+          # started = clock(); stop = started + budget
+          - patterns:
+              - pattern-inside: |
+                  $S = $C()
+                  ...
+              - pattern-either:
+                  - pattern: $S + $D
+                  - pattern: $D + $S
+                  - pattern: $S >= $D
+                  - pattern: $S > $D
+                  - pattern: $D <= $S
+                  - pattern: $D < $S
+                  - pattern: $S <= $D
+                  - pattern: $S < $D
+                  - pattern: $D >= $S
+                  - pattern: $D > $S
+                  - pattern: $D - $S
+                  - pattern: $S - $D
+              - metavariable-regex:
+                  metavariable: $C
+                  regex: (?:.*\.)?_?clock$
+              - metavariable-regex:
+                  metavariable: $D
+                  regex: (?is).*(?:deadline|budget|(?:^|[._])stop(?:$|[._]))

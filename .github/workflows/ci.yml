@@ -718,8 +718,8 @@ jobs:
           fi
 
   # The official image at a pinned version, so a new Semgrep release cannot
-  # change what a pull request is judged by. The scan names the one rule file:
-  # .semgrep/tests/label-suite.yml is a symlink that `semgrep --test` needs, and
+  # change what a pull request is judged by. The scan names the two project rule files:
+  # .semgrep/tests/*.yml are symlinks that `semgrep --test` needs, and
   # `--config .semgrep/` would load every rule twice.
   semgrep:
     name: semgrep
@@ -733,7 +733,7 @@ jobs:
         run: semgrep --test .semgrep/
 
       - name: Scan for the project rules
-        run: semgrep scan --error --config .semgrep/label-suite.yml backend/ frontend/ e2e/
+        run: semgrep scan --error --config .semgrep/label-suite.yml --config .semgrep/label-suite-token-shape.test.yml backend/ frontend/ e2e/
 
       # T4, T6 (#562): integration tests and the harness files must not mock
       # this project's own modules. Semgrep skips tests/ by default, so this
