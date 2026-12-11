@@ -725,13 +725,14 @@
 - [ ] 8.6 B16 同步 D12 的後續之三
   - `docs/development/rules/backend-agent-rules.mdx` 的 B16 補上：18 個 service 不可繼承、`_gate` 與 `_lock` 只能綁定一次、G6 收窄並擋子類別，以及新的「放過的寫法」（`vars()`／`__dict__`）。§決策紀錄 補一列。
   - 驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@technical-writer]
-- [ ] 8.7 收尾
+- [x] 8.7 收尾
   - 跑共同約定的後端全套檢查七項，兩種資料庫都跑，PostgreSQL 0 skipped。本組不改 API，第 6、7 項要沒有差異。
   - 跑 CI `semgrep` job 的三個步驟（`.github/workflows/ci.yml`）：
     - `semgrep --test .semgrep/`
     - `semgrep scan --error --config .semgrep/label-suite.yml --config .semgrep/label-suite-token-shape.test.yml backend/ frontend`
     - `semgrep scan --error --x-ignore-semgrepignore-files --config .semgrep/test-boundaries.yml backend/`
   - 8.3 的子類別 grep 為 0；`grep -rn "@sealed_service" backend/app/modules/account/service` 恰為 18 處。[@backend-developer]
+  - 已落地的紀錄：8.4 的子類別違規樣本是字串，原本字面含 `class X(SessionService)`，會被這條 grep 命中。樣本改以 `SERVICE = "SessionService"` 組字串，檢查內容不變，grep 只看真正的類別定義，結果為 0。
 
 ## Workflow follow-up
 

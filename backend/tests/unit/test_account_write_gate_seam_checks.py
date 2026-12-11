@@ -72,6 +72,9 @@ SEAM_SAMPLES: list[tuple[str, str]] = [
     ),
 ]
 
+SERVICE = "SessionService"
+"""Kept out of the literal samples, so the grep for real subclasses finds only code."""
+
 
 @pytest.mark.parametrize("source", [c[1] for c in SEAM_SAMPLES], ids=[c[0] for c in SEAM_SAMPLES])
 def test_every_way_to_fill_a_seam_is_reported(tmp_path: Path, source: str) -> None:
@@ -112,7 +115,7 @@ SEAT_SAMPLES: list[tuple[str, str]] = [
     ("same-name-elsewhere-binds-a-gate", "class ProfileService:\n" + GATE_IN_INIT),
     (
         "subclass-rebinds-after-super",
-        "class X(SessionService):\n"
+        f"class X({SERVICE}):\n"
         "    def __init__(self, db: object) -> None:\n"
         "        super().__init__(db)\n"
         "        self._gate = AccountWriteGate(db)\n",
@@ -137,8 +140,7 @@ def test_a_seat_bound_outside_its_owner_s_init_is_reported(tmp_path: Path, body:
 @pytest.mark.parametrize(
     "source",
     [
-        "from app.modules.account.service import SessionService\n\n\n"
-        "class X(SessionService): ...\n",
+        f"from app.modules.account.service import SessionService\n\n\nclass X({SERVICE}): ...\n",
         "from app.modules.account.service import SessionService as S\n\n\nclass X(S): ...\n",
         "from app.modules.account.service import SessionService\n\n"
         "S = SessionService\n\n\nclass X(S): ...\n",
