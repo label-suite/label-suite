@@ -8,22 +8,29 @@ Parses the account module with ``ast`` (agent-rules R8) and reports six rules (i
   self._session)``; a check after a write, or on another session, does not count. A write
   is: a name bound to SQLAlchemy's ``update``, ``delete`` or ``insert`` (from
   ``sqlalchemy`` or any ``sqlalchemy.*`` module, aliases included); ``sa.update(...)`` on
-  a name bound to a SQLAlchemy module; ``Model.__table__.update()`` (and ``delete``,
-  ``insert``); a module-level helper in a repository file that does any of these, through
-  any chain of helpers; ``self._session.add``/``add_all``/``delete``/``merge``; or an
-  attribute set on one of the method's parameters. A private method passes when every
-  caller in its class passes or is exempt. ``EXEMPTIONS`` lists the rest, with reasons.
+  a name bound to a SQLAlchemy module (``import sqlalchemy as sa``, or ``from sqlalchemy
+  import sql as sa``, resolved with ``importlib.util.find_spec``);
+  ``Model.__table__.update()`` (and ``delete``, ``insert``); a module-level helper in a
+  repository file that does any of these, through any chain of helpers;
+  ``self._session.add``/``add_all``/``delete``/``merge``; or an attribute set on one of
+  the method's parameters. A private method passes when every caller in its class passes
+  or is exempt. ``EXEMPTIONS`` lists the rest, with reasons.
 - G2: a service, router or ``tasks.py`` may not set an account column on an object (``=``,
-  ``+=``, tuple targets, ``self.user.name = ...``, ``setattr(obj, "column", ...)``) nor
-  make a write as G1 defines it. Column names come from the seven account tables' metadata
-  at run time; ``self.<column> = ...`` on the object itself is not one.
+  ``+=``, tuple targets, ``self.user.name = ...``, ``setattr(obj, "column", ...)``), make
+  a SQLAlchemy write as G1 binds it, or call
+  ``self._session.add``/``add_all``/``delete``/``merge``. Column names come from the seven
+  account tables' metadata at run time; ``self.<column> = ...`` on the object itself is
+  not one.
 - G3: a call to a write method (one whose first parameter is a ``LockedAccount``) must
   pass, as that argument, a ``LockedAccount`` parameter or a name assigned from a call
   that returns a ``LockedAccount`` (``AccountWriteGate.enter``, or a service helper
   annotated to return one); what the row locks' ``acquire`` hands out is never trusted,
   even through the gate's own ``_lock``. Receivers resolve through ``self._x``, ``name =
   self._x`` in the same function, annotated parameters and direct ``Cls(...)``; an
-  unresolved ``self._x`` calling a write method's name is a violation too.
+  unresolved ``self._x`` calling a write method's name is a violation too. The trusted
+  sources are matched by method name (``enter`` and the annotated helpers), so a
+  same-named method on another object is not told apart; at run time ``ensure_held`` and
+  the seal refuse what such a method returns.
 - G4: ``LockedAccount(...)`` is built only in
   ``app/modules/account/service/account_gate.py`` (compared by full path); an alias
   (``LockedAccount as Held``) and ``module.LockedAccount(...)`` count. A build without the
