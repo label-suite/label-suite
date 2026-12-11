@@ -128,11 +128,31 @@ rules:
                   - pattern: $D > $C().$M(...)
                   - pattern: $D <= $C().$M(...)
                   - pattern: $D < $C().$M(...)
+                  - pattern: $C().$M(...) == $D
+                  - pattern: $C().$M(...) != $D
+                  - pattern: $D == $C().$M(...)
+                  - pattern: $D != $C().$M(...)
+                  - pattern: $C().$M(...) + $D
+                  - pattern: $D + $C().$M(...)
+                  - pattern: $C().$M(...) - $D
+                  - pattern: $D - $C().$M(...)
                   # clock() - started >= budget, with started passed in
                   - pattern: $C() - $X >= $D
                   - pattern: $C() - $X > $D
                   - pattern: $C() - $X <= $D
                   - pattern: $C() - $X < $D
+                  - pattern: $D >= $C() - $X
+                  - pattern: $D > $C() - $X
+                  - pattern: $D <= $C() - $X
+                  - pattern: $D < $C() - $X
+                  - pattern: $C() - $X == $D
+                  - pattern: $C() - $X != $D
+                  - pattern: $D == $C() - $X
+                  - pattern: $D != $C() - $X
+                  - pattern: $C() - $X + $D
+                  - pattern: $D + ($C() - $X)
+                  - pattern: $C() - $X - $D
+                  - pattern: $D - ($C() - $X)
                   # (clock() - started).total_seconds() >= budget
                   - pattern: ($C() - $X).total_seconds() >= $D
                   - pattern: ($C() - $X).total_seconds() > $D
