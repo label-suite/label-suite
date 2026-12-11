@@ -442,7 +442,11 @@
   - `pnpm --filter e2e test:static` 通過。
   - `node scripts/check-component-reuse.mjs`、`pnpm check:specs`、`node scripts/check-citations.mjs --strict` 通過。
   - `pnpm exec openspec validate task-new-basics --strict` 通過。[@frontend-developer]
-  - 實作備註：全套 E2E 在第 6 組跑過，之後沒有程式異動；唯一失敗的 `e2e/dashboard/dashboard.spec.ts`「儀表板不出現標準答案 (user)」換回 origin/main 的前端也同樣失敗，是 #733 追蹤的既有不穩定測試，與本單無關。
+  - 實作備註（2026-12-12 在 `2d4e9017` 重跑，涵蓋第 6 組之後 Codex 六輪審查的前端修正）：
+    - 前端全套檢查：lint 0 個問題、`tsc -b` 通過、vitest 200 個檔案 3,206 個測試全過、build 成功；前端契約漂移沒有差異。
+    - 全套 E2E（埠 5759／8759）：chromium 495 通過、1 失敗；失敗的是 `e2e/dashboard/dashboard.spec.ts`「鍵盤可以走完整頁 (focus ring is a solid 2px outline)」，在整套負載下按 Tab 後找不到取得焦點的元素（預期「開始建立任務」），單獨重跑 3 次都通過，本單沒有改動儀表板。因 chromium 有失敗而沒有執行的 26 個依序補跑：matrix-exclusive 22、matrix-ceiling 3、matrix-corrupt 1，全部通過。
+    - `test:static` 51 通過；`check-component-reuse`、`pnpm check:specs`、`check-citations --strict`、`openspec validate task-new-basics --strict` 都通過。
+    - 第 6 組後端只改了 `backend/app/modules/task/router.py` 的模組說明（`30e794c9`）；重新匯出的後端契約沒有差異，ruff 檢查與格式檢查通過，7.1 的 pytest 結果仍有效。
 
 ## Workflow follow-up
 
