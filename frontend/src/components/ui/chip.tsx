@@ -153,7 +153,7 @@ export interface ChipProps {
 }
 
 const CHIP_CLASSES =
-  "group/chip inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-(length:--text-caption) font-medium text-foreground transition-colors duration-(--dur-fast) outline-none select-none hover:border-ring hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none data-[state=on]:border-ring data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-primary";
+  "group/chip inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-(length:--text-caption) font-medium text-foreground transition-colors duration-(--dur-fast) outline-none select-none hover:border-ring hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid motion-reduce:transition-none data-[state=on]:border-ring data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-primary";
 
 const MARK_CLASSES =
   "inline-flex size-3.5 shrink-0 items-center justify-center border border-current group-data-[state=on]/chip:border-ring group-data-[state=on]/chip:bg-ring";

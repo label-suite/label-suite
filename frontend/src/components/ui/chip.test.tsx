@@ -138,6 +138,16 @@ describe("Chip", () => {
     expect(gamma).toHaveAttribute("aria-checked", "false");
   });
 
+  it("draws a visible focus outline: outline-none's none style is overridden on focus", () => {
+    render(<SingleGroup initial="alpha" />);
+
+    const chip = screen.getByRole("radio", { name: "甲" });
+    // Tailwind v4's outline-none sets the outline style to none, which a width
+    // and colour alone do not undo.
+    expect(chip.className).toMatch(/focus-visible:outline-solid/);
+    expect(chip.className).toMatch(/focus-visible:outline-ring/);
+  });
+
   it("shows selection with a check box or dot, not by colour alone", () => {
     render(
       <>
