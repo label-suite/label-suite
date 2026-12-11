@@ -342,7 +342,7 @@ DRY 與 KISS 衝突時**以 KISS 為先**：重複兩次而語意不同，不是
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-11 | 新增 R8：自寫檢查器解析語法，測試涵蓋每個被繞過的寫法；附被繞過紀錄與仍以文字比對為主的檢查器清單（只列不改寫）；規則留在本文件，不升級進 `AGENTS.md` | — | [#1018](https://github.com/label-suite/label-suite/issues/1018) |
+| 2026-12-11 | 新增 R8：自寫檢查器解析語法，測試涵蓋每個被繞過的寫法；附被繞過紀錄與仍以文字比對為主的檢查器清單（只列不改寫）；規則留在本文件，不升級進 `AGENTS.md`；維護者確認 R8 的兩項例外（單行格式可用 regex、沒有 parser 時列出放過的寫法並在 PR 說明） | — | [#1018](https://github.com/label-suite/label-suite/issues/1018) |
 | 2026-12-03 | 總覽「人工／獨立審查」的清單補上新增的 B14 與 B15，共十一條 | 清單共九條 | [#921](https://github.com/label-suite/label-suite/issues/921) |
 | 2026-11-30 | 總覽「人工／獨立審查」的清單補上 B13 與 S9，共九條 | 清單只列 R1、R3 至 R7 與 B8，共七條；S9 早已標人工／獨立審查卻沒列入 | [#849](https://github.com/label-suite/label-suite/issues/849) |
 | 2026-11-25 | 「200 行→50 行」不採用作為拆分判準，但另設 CI 上限擋極端值（[F12](frontend-agent-rules.mdx)、[B11](backend-agent-rules.mdx)）；R3、R4 的判準不變 | 兩處「不採用」只寫了不設機械行數門檻，與新增的 CI 上限字面衝突 | [#561](https://github.com/label-suite/label-suite/issues/561) |
