@@ -24,6 +24,7 @@ from app.core.tokens import AccessClaims, AccessTokenCodec, TokenKeys
 from app.modules.account.models import AccountSession, User
 from app.modules.account.service import AccountPrincipalLoader, SessionService, SourceInfo
 from tests.factories.accounts import add_user
+from tests.support.locked import locked
 
 NOW = datetime(2026, 11, 26, 8, 0, tzinfo=UTC)
 KEYS = TokenKeys.derive(SecretStr(secrets.token_urlsafe(48)))
@@ -46,7 +47,7 @@ def _loader(at: datetime = NOW) -> AccountPrincipalLoader:
 
 async def _claims(db: AsyncSession, user: User) -> AccessClaims:
     service = SessionService(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
-    issued = await service.start(user, SourceInfo(address="", user_agent=""), NOW)
+    issued = await service.start(await locked(db, user), SourceInfo(address="", user_agent=""), NOW)
     await db.commit()
     return AccessTokenCodec(KEYS.access).decode(issued.access_token, now=NOW)
 

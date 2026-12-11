@@ -11,10 +11,9 @@ only (technical default T10); Emails are stored normalised, so both databases ag
 them.
 
 The writes are conditional ``UPDATE`` statements whose row count says whether they
-matched. ``lock_active_admins`` locks every active, not anonymised system administrator
-by assigning ``updated_at`` to itself: a row lock on PostgreSQL, the database write lock
-on SQLite. A service that may change a role or a status calls it first, then locks the
-target, so two such requests always lock in the same order.
+matched, each on an account the caller locked through the account write gate.
+``active_admin_conditions`` is shared with ``AccountRowLock.acquire_with_active_admins``,
+which locks every active administrator before the target.
 """
 
 import uuid
@@ -25,10 +24,16 @@ from sqlalchemy import ColumnElement, Select, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import User
+from app.modules.account.repository.locked_account import LockedAccount, ensure_held
 from app.modules.account.repository.results import rowcount
 from app.modules.account.schemas import AccountStatus
 
-__all__ = ["AnonymizedValues", "ManagedUserRepository", "UserFilters"]
+__all__ = [
+    "AnonymizedValues",
+    "ManagedUserRepository",
+    "UserFilters",
+    "active_admin_conditions",
+]
 
 _ESCAPE = "\\"
 
@@ -135,53 +140,64 @@ class ManagedUserRepository:
         """
         return await self._session.get(User, user_id, populate_existing=fresh)
 
-    async def lock_active_admins(self) -> int:
-        """Lock every active, not anonymised system administrator's row; change nothing.
-
-        Returns:
-            How many rows were locked.
-        """
-        result = await self._session.execute(
-            update(User)
-            .where(*_active_admin())
-            .values(updated_at=User.updated_at)
-            .execution_options(synchronize_session=False)
-        )
-        return rowcount(result)
-
     async def count_active_admins(self, *, excluding: uuid.UUID) -> int:
         """Return how many active, not anonymised system administrators besides ``excluding``."""
         result = await self._session.execute(
-            select(func.count()).select_from(User).where(*_active_admin(), User.id != excluding)
+            select(func.count())
+            .select_from(User)
+            .where(*active_admin_conditions(), User.id != excluding)
         )
         return int(result.scalar_one())
 
-    async def set_name(self, user_id: uuid.UUID, name: str) -> bool:
-        """Store ``name``; return whether the account's row was updated."""
-        return await self._set(user_id, name=name)
+    async def set_name(self, account: LockedAccount, name: str) -> bool:
+        """Store ``name`` on the locked account; return whether its row was updated.
 
-    async def set_role(self, user_id: uuid.UUID, role: str) -> bool:
-        """Store ``role``; return whether the account's row was updated."""
-        return await self._set(user_id, role=role)
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        return await self._set(account.id, name=name)
 
-    async def deactivate_if_active(self, user_id: uuid.UUID) -> bool:
-        """Deactivate the account and raise its credential version, if it is active.
+    async def set_role(self, account: LockedAccount, role: str) -> bool:
+        """Store ``role`` on the locked account; return whether its row was updated.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        return await self._set(account.id, role=role)
+
+    async def deactivate_if_active(self, account: LockedAccount) -> bool:
+        """Deactivate the locked account and raise its credential version, if it is active.
 
         The new credential version stops every access token of the account at once.
 
         Returns:
             Whether the row was updated.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
         """
+        ensure_held(account, self._session)
         return await self._set(
-            user_id,
+            account.id,
             User.is_active.is_(True),
             is_active=False,
             credential_version=User.credential_version + 1,
         )
 
-    async def activate_if_inactive(self, user_id: uuid.UUID) -> bool:
-        """Activate the account if it is inactive; return whether the row was updated."""
-        return await self._set(user_id, User.is_active.is_(False), is_active=True)
+    async def activate_if_inactive(self, account: LockedAccount) -> bool:
+        """Activate the locked account if it is inactive; return whether it was.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        return await self._set(account.id, User.is_active.is_(False), is_active=True)
 
     async def code_taken(self, code: str) -> bool:
         """Return whether another account already holds the deletion code ``code``."""
@@ -190,8 +206,10 @@ class ManagedUserRepository:
         )
         return result.first() is not None
 
-    async def anonymize_if_deactivated(self, user_id: uuid.UUID, values: AnonymizedValues) -> bool:
-        """Anonymise the account in place, if it is inactive, not anonymised and no Seeder.
+    async def anonymize_if_deactivated(
+        self, account: LockedAccount, values: AnonymizedValues
+    ) -> bool:
+        """Anonymise the locked account in place, if it is inactive, not anonymised and no Seeder.
 
         Clears the contact info, the avatar reference, the Google link and its Email and
         the local password, writes the stand-in name and Email, the code and the time,
@@ -202,11 +220,14 @@ class ManagedUserRepository:
             Whether the row was updated.
 
         Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
             IntegrityError: Another account already holds ``values.code`` (the unique
                 index ``ix_users_anonymized_code``).
         """
+        ensure_held(account, self._session)
         return await self._set(
-            user_id,
+            account.id,
             User.is_active.is_(False),
             User.anonymized_at.is_(None),
             User.is_seeder.is_(False),
@@ -235,7 +256,8 @@ class ManagedUserRepository:
         return rowcount(result) == 1
 
 
-def _active_admin() -> tuple[ColumnElement[bool], ...]:
+def active_admin_conditions() -> tuple[ColumnElement[bool], ...]:
+    """The row conditions of an active, not anonymised system administrator."""
     return (
         User.role == "super_admin",
         User.is_active.is_(True),

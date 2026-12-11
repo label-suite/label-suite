@@ -9,7 +9,7 @@ before the transaction opens; a failure there opens none. Linking on sign-in wri
 """
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,7 +19,20 @@ from app.core.audit_registry import AUDIT_REGISTRY, AuditRegistry
 from app.core.db import get_db
 from app.core.email_identity import EmailTooLongError, normalize_email
 from app.modules.account.models import User
-from app.modules.account.repository import EmailChangeRequestRepository, UserRepository
+from app.modules.account.repository import (
+    Credentials,
+    EmailChangeRequestRepository,
+    LockedAccount,
+    UserRepository,
+)
+from app.modules.account.service.account_gate import (
+    AccountGateRefused,
+    AccountRequirement,
+    AccountWriteGate,
+    AsyncLockPause,
+    may_sign_in,
+    sealed_service,
+)
 from app.modules.account.service.errors import GoogleLoginRejectedError
 from app.modules.account.service.google_audit import GOOGLE_LINKED_ACTION, google_link_entry
 from app.modules.account.service.google_flow import (
@@ -32,14 +45,14 @@ from app.modules.account.service.session import (
     SessionService,
     SourceInfo,
     get_session_service,
-    lock_for_sign_in,
-    may_sign_in,
 )
 from app.oidc.google import GoogleIdentity
 
 __all__ = ["GoogleAuthorization", "GoogleLoginService", "get_google_login_service"]
 
 
+@final
+@sealed_service
 class GoogleLoginService:
     """Starts and completes Google sign-in; owns the completion transaction.
 
@@ -51,6 +64,8 @@ class GoogleLoginService:
             sign-in; over ``db`` when omitted.
         users: Finds and locks the account; over ``db`` when omitted.
         registry: The audit registry a link's record is checked against.
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -62,8 +77,10 @@ class GoogleLoginService:
         email_changes: EmailChangeRequestRepository | None = None,
         users: UserRepository | None = None,
         registry: AuditRegistry = AUDIT_REGISTRY,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
+        self._gate = AccountWriteGate(db, pause=pause)
         self._registry = registry
         self._users = users or UserRepository(db)
         self._sessions = sessions
@@ -109,10 +126,11 @@ class GoogleLoginService:
         """
         result = await self._flow.identify(code, state, flow_cookie, "login")
         try:
-            user, linked = await self._account_for(result.identity, now)
+            account, linked = await self._account_for(result.identity, now)
+            user = account.user
             if user.google_email != result.display_email:
-                user.google_email = result.display_email
-            issued = await self._sessions.start(user, source, now)
+                await self._users.set_google_email(account, result.display_email)
+            issued = await self._sessions.start(account, source, now)
             if linked:
                 entry = google_link_entry(
                     GOOGLE_LINKED_ACTION, user.id, user.role, None, result.recorded_email
@@ -124,11 +142,14 @@ class GoogleLoginService:
             raise
         return issued
 
-    async def _account_for(self, identity: GoogleIdentity, now: datetime) -> tuple[User, bool]:
-        """Find, lock and re-read the account this Google identity signs in to.
+    async def _account_for(
+        self, identity: GoogleIdentity, now: datetime
+    ) -> tuple[LockedAccount, bool]:
+        """Find the account this Google identity signs in to and enter the gate for it.
 
-        Every write of the sign-in comes after the lock, so a deactivation or deletion
-        committed after the first read refuses the sign-in instead of writing over it.
+        Every write of the sign-in comes after the gate, so a deactivation, deletion or
+        credential change committed after the first read refuses the sign-in instead of
+        writing over it.
 
         Returns:
             The locked account, and whether it was linked to Google just now.
@@ -137,10 +158,10 @@ class GoogleLoginService:
         if linked is not None:
             if not may_sign_in(linked):
                 raise GoogleLoginRejectedError
-            locked = await lock_for_sign_in(self._users, linked)
-            if locked is None or locked.google_subject != identity.subject:
+            account = await self._enter(linked)
+            if account.user.google_subject != identity.subject:
                 raise GoogleLoginRejectedError
-            return locked, False
+            return account, False
         if not identity.email_verified:
             raise GoogleLoginRejectedError
         try:
@@ -150,15 +171,21 @@ class GoogleLoginService:
         found = await self._users.get_by_email(normalized)
         if found is None or not may_sign_in(found) or found.google_subject is not None:
             raise GoogleLoginRejectedError
-        user = await lock_for_sign_in(self._users, found)
-        if user is None or user.email != normalized:
-            raise GoogleLoginRejectedError
-        user.google_subject = identity.subject
-        user.hashed_password = None
-        user.credential_version += 1
-        await self._email_changes.delete_for_user(user.id)
-        await self._sessions.revoke_all(user.id, now)
-        return user, True
+        account = await self._enter(found, email=normalized)
+        await self._users.link_google(account, identity.subject, account.user.google_email)
+        await self._email_changes.delete_for_user(account)
+        await self._sessions.revoke_all(account, now)
+        return account, True
+
+    async def _enter(self, user: User, *, email: str | None = None) -> LockedAccount:
+        """Enter the gate for ``user`` with the credentials read; refuse when it fails."""
+        requirement = AccountRequirement(
+            state="may_sign_in", credentials=Credentials.of(user), email=email
+        )
+        try:
+            return await self._gate.enter(user.id, requirement)
+        except AccountGateRefused:
+            raise GoogleLoginRejectedError from None
 
 
 def get_google_login_service(

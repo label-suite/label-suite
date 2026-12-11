@@ -36,8 +36,8 @@ PATH = "/api/v1/google-links"
 PRINCIPAL = Principal(user_id=uuid.uuid4(), session_id=uuid.uuid4(), role="user")
 
 
-class RefusingLinks(GoogleLinkService):
-    """A ``GoogleLinkService`` whose ``complete`` raises the given error."""
+class RefusingLinks:
+    """Stands in for ``GoogleLinkService``: its ``complete`` raises the given error."""
 
     def __init__(self, error: type[Exception]) -> None:
         self._error = error
@@ -72,7 +72,9 @@ def make_client(tmp_path: Path) -> Any:
         app = create_app(make_test_settings(tmp_path))
         app.dependency_overrides[REQUIRE_VIEW] = _grant
         app.dependency_overrides[REQUIRE_EDIT] = _grant
-        app.dependency_overrides[get_google_link_service] = lambda: RefusingLinks(error)
+        app.dependency_overrides[get_google_link_service] = lambda: cast(
+            GoogleLinkService, RefusingLinks(error)
+        )
         transport = httpx.ASGITransport(app=app)
         return cast(
             AsyncIterator[httpx.AsyncClient],

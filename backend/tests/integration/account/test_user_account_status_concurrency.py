@@ -14,6 +14,7 @@ instead; either way only one deactivation succeeds.
 """
 
 import asyncio
+import uuid
 from collections.abc import Awaitable, Callable
 
 import pytest
@@ -23,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.auth import Principal
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import User
-from app.modules.account.repository import ManagedUserRepository
+from app.modules.account.repository.account_lock import AsyncLockPause, LockPoint
 from app.modules.account.service import LastAdminError, SessionService, UserAdminService
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import add_user, reload_user
@@ -34,23 +35,19 @@ KEYS = TokenKeys.derive(SecretStr(TEST_AUTH_SECRET))
 HOLD_SECONDS = 0.5
 
 
-class HoldingAdmins(ManagedUserRepository):
-    """Runs ``while_locked`` right after the administrators are locked, then carries on."""
-
-    def __init__(self, session: AsyncSession, while_locked: Callable[[], Awaitable[None]]):
-        super().__init__(session)
-        self._while_locked = while_locked
-
-    async def lock_active_admins(self) -> int:
-        """Lock as usual, then hand control to ``while_locked`` before returning."""
-        locked = await super().lock_active_admins()
-        await self._while_locked()
-        return locked
-
-
-def _service(db: AsyncSession, managed: ManagedUserRepository | None = None) -> UserAdminService:
+def _service(db: AsyncSession, pause: AsyncLockPause | None = None) -> UserAdminService:
     sessions = SessionService(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
-    return UserAdminService(db, sessions=sessions, mail_configured=False, managed=managed)
+    return UserAdminService(db, sessions=sessions, mail_configured=False, pause=pause)
+
+
+def _holding_admins(while_locked: Callable[[], Awaitable[None]]) -> AsyncLockPause:
+    """Run ``while_locked`` right after the administrators are locked, then carry on."""
+
+    async def pause(point: LockPoint, _user_id: uuid.UUID) -> None:
+        if point == "before_target":
+            await while_locked()
+
+    return pause
 
 
 def _principal(user: User) -> Principal:
@@ -73,7 +70,7 @@ async def test_only_one_of_two_crossed_deactivations_succeeds(audit_db: AsyncSes
         await asyncio.sleep(HOLD_SECONDS)
 
     async with factory() as db:
-        first = await _service(db, HoldingAdmins(db, start_b_and_wait)).set_status(
+        first = await _service(db, _holding_admins(start_b_and_wait)).set_status(
             _principal(a), b.id, active=False
         )
     (late,) = await asyncio.gather(*second, return_exceptions=True)

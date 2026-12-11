@@ -1,11 +1,15 @@
 """The worker's sync database, held per process (worker-db-session design D4, D5).
 
 ``WorkerDatabase`` gives a Celery worker process its sync SQLAlchemy sessions. Building it
-only records the settings: the engine and the sessionmaker are created by the first
-``session()`` call, so the API process and the scheduler, which build the same Celery app but
-never run a database task, never connect. The engine belongs to the process that built it; a
-forked child that finds a different process id drops the inherited pool without closing the
-parent's connections and builds its own.
+only records the settings: the engine is created by the first ``session()`` call, so the
+API process and the scheduler, which build the same Celery app but never run a database
+task, never connect. The engine belongs to the process that built it; a forked child that
+finds a different process id drops the inherited pool without closing the parent's
+connections and builds its own.
+
+Each session is built as ``Session(engine, expire_on_commit=False)`` itself, not through a
+``sessionmaker``: a sync ``sessionmaker`` builds a generated subclass, and the account row
+lock accepts only a session whose type is exactly ``Session``.
 
 Tasks reach it through ``app.core.celery_app.worker_session(self.app)``. This module does not
 import Celery.
@@ -17,7 +21,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 from sqlalchemy import Engine
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
 from app.core.config import DatabaseSettings
 from app.core.db import create_sync_engine
@@ -38,7 +42,6 @@ class WorkerDatabase:
         self._pid = pid
         self._lock = threading.Lock()
         self._engine: Engine | None = None
-        self._sessionmaker: sessionmaker[Session] | None = None
         self._owner_pid: int | None = None
 
     @property
@@ -62,7 +65,7 @@ class WorkerDatabase:
         Yields:
             The session.
         """
-        session = self._sessionmaker_for_this_process()()
+        session = Session(self._engine_for_this_process(), expire_on_commit=False)
         try:
             yield session
         except Exception:
@@ -81,21 +84,18 @@ class WorkerDatabase:
         with self._lock:
             engine, owner_pid = self._engine, self._owner_pid
             self._engine = None
-            self._sessionmaker = None
             self._owner_pid = None
         if engine is not None:
             engine.dispose(close=owner_pid == self._pid())
 
-    def _sessionmaker_for_this_process(self) -> sessionmaker[Session]:
-        """Return this process's sessionmaker, building the engine first when needed."""
+    def _engine_for_this_process(self) -> Engine:
+        """Return this process's engine, building it first when needed."""
         with self._lock:
             current_pid = self._pid()
             if self._engine is not None and self._owner_pid != current_pid:
                 self._engine.dispose(close=False)
                 self._engine = None
-                self._sessionmaker = None
-            if self._sessionmaker is None:
+            if self._engine is None:
                 self._engine = create_sync_engine(self._settings)
-                self._sessionmaker = sessionmaker(self._engine, expire_on_commit=False)
                 self._owner_pid = current_pid
-            return self._sessionmaker
+            return self._engine

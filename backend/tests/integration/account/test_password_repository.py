@@ -23,6 +23,7 @@ from app.modules.account.repository import (
     PasswordTokenRepository,
 )
 from tests.factories.accounts import add_user
+from tests.support.locked import locked
 
 pytestmark = pytest.mark.integration
 
@@ -72,7 +73,7 @@ async def test_add_stages_a_link_that_the_caller_commits(account_db: AsyncSessio
     user = await add_user(account_db, email=EMAIL)
     row = _link(user)
 
-    PasswordTokenRepository(account_db).add(row)
+    PasswordTokenRepository(account_db).add(await locked(account_db, user), row)
     await account_db.commit()
 
     assert (await _fresh(account_db, row.id)).user_id == user.id
@@ -99,8 +100,9 @@ async def test_the_conditional_use_succeeds_only_once(account_db: AsyncSession) 
     tokens = PasswordTokenRepository(account_db)
     at = T0 + timedelta(minutes=5)
 
-    first = await tokens.use_if_usable(row.id, at)
-    second = await tokens.use_if_usable(row.id, at + timedelta(seconds=1))
+    account = await locked(account_db, user)
+    first = await tokens.use_if_usable(account, row.id, at)
+    second = await tokens.use_if_usable(account, row.id, at + timedelta(seconds=1))
     await account_db.commit()
 
     assert (first, second) == (True, False)
@@ -130,7 +132,9 @@ async def test_the_conditional_use_refuses_a_link_that_is_not_usable(
         ),
     )
 
-    used = await PasswordTokenRepository(account_db).use_if_usable(row.id, now)
+    used = await PasswordTokenRepository(account_db).use_if_usable(
+        await locked(account_db, user), row.id, now
+    )
     await account_db.commit()
 
     assert used is False
@@ -149,7 +153,9 @@ async def test_invalidation_reaches_open_links_even_when_expired(
     others = await _stored(account_db, _link(other))
     at = T0 + timedelta(minutes=3)
 
-    count = await PasswordTokenRepository(account_db).invalidate_open_for_user(user.id, at)
+    count = await PasswordTokenRepository(account_db).invalidate_open_for_user(
+        await locked(account_db, user), at
+    )
     await account_db.commit()
 
     assert count == 1
@@ -164,9 +170,10 @@ async def test_invalidation_frees_the_open_link_slot(account_db: AsyncSession) -
     first = await _stored(account_db, _link(user, purpose="invite"))
     tokens = PasswordTokenRepository(account_db)
 
-    await tokens.invalidate_open_for_user(user.id, T0)
+    account = await locked(account_db, user)
+    await tokens.invalidate_open_for_user(account, T0)
     second = _link(user)
-    tokens.add(second)
+    tokens.add(account, second)
     await account_db.commit()
 
     assert (await _fresh(account_db, first.id)).invalidated_at == T0

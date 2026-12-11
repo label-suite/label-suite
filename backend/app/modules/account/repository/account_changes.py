@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.audit import AuditEvent
 from app.core.audit_retention import MAX_BATCH_SIZE, clear_personal_data, personal_data_of_target
 from app.modules.account.models import User
+from app.modules.account.repository.locked_account import LockedAccount, ensure_held
 from app.modules.account.repository.results import rowcount
 
 __all__ = ["ACCOUNT_CHANGE_ACTIONS", "AccountChangeRepository", "AccountChangeRow"]
@@ -93,23 +94,21 @@ class AccountChangeRepository:
         )
         return int(result.scalar_one())
 
-    async def clear_personal_data_of(self, user_id: uuid.UUID) -> int:
-        """Clear the personal data of every audit record about the account.
-
-        Any record whose target is this account, whatever its age or action, is cleared
-        in batches of at most ``MAX_BATCH_SIZE`` until none is left; records already
-        cleared are skipped, so running it again clears nothing.
+    async def clear_personal_data_of(self, account: LockedAccount) -> int:
+        """Clear the personal data of every audit record about the locked account.
 
         Returns:
             How many records were cleared.
 
         Raises:
-            IntegrityError: The database refused a clearing (a broken trigger).
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
         """
+        ensure_held(account, self._session)
         cleared = 0
         while ids := list(
             await self._session.scalars(
-                personal_data_of_target("user", str(user_id), MAX_BATCH_SIZE)
+                personal_data_of_target("user", str(account.id), MAX_BATCH_SIZE)
             )
         ):
             cleared += rowcount(await self._session.execute(clear_personal_data(ids)))

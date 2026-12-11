@@ -1,7 +1,7 @@
 """Email-and-password sign-in and the sign-in page options (spec ``account-login``)."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,8 +10,16 @@ from app.core.config import Settings
 from app.core.db import get_db
 from app.core.email_identity import EmailTooLongError, normalize_email
 from app.core.passwords import PasswordHasher
-from app.modules.account.repository import UserRepository
+from app.modules.account.repository import Credentials, UserRepository
 from app.modules.account.schemas import LoginOptionsData
+from app.modules.account.service.account_gate import (
+    AccountGateRefused,
+    AccountRequirement,
+    AccountWriteGate,
+    AsyncLockPause,
+    may_sign_in,
+    sealed_service,
+)
 from app.modules.account.service.errors import InvalidCredentialsError
 from app.modules.account.service.lockout import LoginLockoutService, get_login_lockout_service
 from app.modules.account.service.session import (
@@ -19,7 +27,6 @@ from app.modules.account.service.session import (
     SessionService,
     SourceInfo,
     get_session_service,
-    lock_for_sign_in,
 )
 
 __all__ = [
@@ -30,6 +37,8 @@ __all__ = [
 ]
 
 
+@final
+@sealed_service
 class PasswordLoginService:
     """Signs in with Email and password; owns the sign-in transaction.
 
@@ -38,6 +47,8 @@ class PasswordLoginService:
         sessions: Starts the session on success.
         lockout: Admits or refuses the attempt before the account is looked up.
         hasher: Verifies the password; a default ``PasswordHasher`` when omitted.
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -46,8 +57,11 @@ class PasswordLoginService:
         sessions: SessionService,
         lockout: LoginLockoutService,
         hasher: PasswordHasher | None = None,
+        *,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
+        self._gate = AccountWriteGate(db, pause=pause)
         self._users = UserRepository(db)
         self._sessions = sessions
         self._lockout = lockout
@@ -86,13 +100,15 @@ class PasswordLoginService:
             await self._hasher.verify_dummy(password)
             raise InvalidCredentialsError
         matches = await self._hasher.verify(user.hashed_password, password)
-        if not matches or not user.is_active or user.anonymized_at is not None:
+        if not matches or not may_sign_in(user):
             raise InvalidCredentialsError
-        locked = await lock_for_sign_in(self._users, user)
-        if locked is None:
+        requirement = AccountRequirement(state="may_sign_in", credentials=Credentials.of(user))
+        try:
+            account = await self._gate.enter(user.id, requirement)
+        except AccountGateRefused:
             await self._db.rollback()
-            raise InvalidCredentialsError
-        issued = await self._sessions.start(locked, source, now)
+            raise InvalidCredentialsError from None
+        issued = await self._sessions.start(account, source, now)
         await self._db.commit()
         await self._lockout.succeeded(ticket)
         return issued

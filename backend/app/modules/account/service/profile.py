@@ -10,7 +10,7 @@ Email and the seconds until a resend, never its link, hash or expiry.
 
 import uuid
 from datetime import datetime
-from typing import Annotated, BinaryIO
+from typing import Annotated, BinaryIO, final
 
 from anyio import to_thread
 from fastapi import Depends, Request
@@ -31,9 +31,18 @@ from app.modules.account.models import AccountEmailChangeRequest, User
 from app.modules.account.repository import (
     AsyncAvatarReclaimRepository,
     EmailChangeRequestRepository,
+    LockedAccount,
     UserRepository,
 )
 from app.modules.account.schemas import ProfileData, ProfileUpdateRequest
+from app.modules.account.service.account_gate import (
+    AccountGateRefused,
+    AccountRequirement,
+    AccountWriteGate,
+    AsyncLockPause,
+    may_sign_in,
+    sealed_service,
+)
 from app.modules.account.service.avatar import (
     AVATAR_POLICY,
     AvatarReference,
@@ -43,7 +52,6 @@ from app.modules.account.service.avatar import (
 from app.modules.account.service.avatar_reclaim import AvatarReclaimPolicy
 from app.modules.account.service.email_change import EmailChangePolicy, pending_email_change
 from app.modules.account.service.errors import AccountUpdateConflictError
-from app.modules.account.service.session import may_sign_in
 
 __all__ = ["MASK", "ProfileService", "get_profile_service", "mask_email", "profile_data"]
 
@@ -103,6 +111,8 @@ def profile_data(
     )
 
 
+@final
+@sealed_service
 class ProfileService:
     """Read and atomically update the caller's profile and private avatar reference.
 
@@ -116,6 +126,8 @@ class ProfileService:
         users: Reads the account; a ``UserRepository`` over ``db`` when omitted.
         email_changes: Reads the pending Email change; over ``db`` when omitted.
         avatar_reclaims: Writes detached avatar candidates; over ``db`` when omitted.
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -129,6 +141,7 @@ class ProfileService:
         users: UserRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
         avatar_reclaims: AsyncAvatarReclaimRepository | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
         self._storage = storage
@@ -138,6 +151,7 @@ class ProfileService:
         self._users = users or UserRepository(db)
         self._email_changes = email_changes or EmailChangeRequestRepository(db)
         self._avatar_reclaims = avatar_reclaims or AsyncAvatarReclaimRepository(db)
+        self._gate = AccountWriteGate(db, pause=pause)
 
     async def get(self, user_id: uuid.UUID, now: datetime, *, can_edit: bool) -> ProfileData:
         """Return the account's profile as of ``now``.
@@ -240,20 +254,19 @@ class ProfileService:
                 saved = await to_thread.run_sync(batch.stage, *upload, AVATAR_POLICY)
                 reference = AvatarReference.from_upload(saved).encode()
                 await to_thread.run_sync(batch.publish)
-            user = await self._locked_account(user_id)
-            user.name, user.contact_info = name, contact_info
+            account = await self._enter(user_id)
+            await self._users.set_profile(account, name, contact_info)
             if change_avatar:
-                previous = AvatarReference.parse(user.avatar_url)
-                user.avatar_url = reference
+                previous = AvatarReference.parse(account.user.avatar_url)
+                await self._users.set_avatar(account, reference)
                 if previous is not None and previous.encode() != reference:
                     await self._avatar_reclaims.upsert(
-                        user_id,
+                        account,
                         previous.object_key,
                         now,
                         self._avatar_reclaim_policy.eligible_at(now),
                     )
-            await self._db.flush()
-            data = await self._data(user, now, can_edit=True)
+            data = await self._data(account.user, now, can_edit=True)
             committing = True
             await self._db.commit()
         except BaseException as exc:
@@ -268,20 +281,21 @@ class ProfileService:
             await to_thread.run_sync(batch.retain)
         return data
 
-    async def _locked_account(self, user_id: uuid.UUID) -> User:
-        """Lock and re-read the caller's row; refuse one that may no longer sign in.
+    async def _enter(self, user_id: uuid.UUID) -> LockedAccount:
+        """Enter the account write gate for the caller; refuse one that may not sign in.
 
         Authorization ran when the request started; an upload may take long enough for
-        an administrator to deactivate or delete the account meanwhile. Checking after
+        an administrator to deactivate or delete the account meanwhile. Checking inside
         the lock keeps such a save from writing personal data back over a deleted row.
 
         Raises:
             AuthenticationRequiredError: The account vanished, was deactivated or was
                 deleted since the request was authorized.
         """
-        if not await self._users.lock(user_id):
-            raise AuthenticationRequiredError
-        return await self._account(user_id, fresh=True)
+        try:
+            return await self._gate.enter(user_id, AccountRequirement(state="may_sign_in"))
+        except AccountGateRefused:
+            raise AuthenticationRequiredError from None
 
     async def _rollback(self, batch: UploadBatch | None) -> None:
         try:

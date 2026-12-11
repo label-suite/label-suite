@@ -11,6 +11,7 @@ an injected moment, with optional replacements for its session service and repos
 
 import secrets
 import uuid
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -188,7 +189,7 @@ async def direct_change(
     principal: Principal,
     now: datetime,
     *,
-    sessions: type[SessionService] = SessionService,
+    sessions: Callable[..., SessionService] = SessionService,
     users: UserRepository | None = None,
 ) -> GoogleChangeNotice:
     """Start a change flow for ``principal`` and finish it on a directly built service.

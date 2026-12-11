@@ -41,6 +41,7 @@ from tests.support.browser import Browser, cleared
 from tests.support.clock import fake_utc_now
 from tests.support.google_link import finish_link, link
 from tests.support.google_oidc import CLIENT_ID, REDIRECT_URI, FakeGoogle
+from tests.support.locked import locked
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.profile import assert_error, set_user, signed_in
 
@@ -186,8 +187,8 @@ async def test_01_04_s104_a_credential_change_before_the_update_is_a_conflict(
     user_id, hashed = user.id, user.hashed_password
     sessions = SessionService(account_db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
     source = SourceInfo(address="203.0.113.7", user_agent="pytest")
-    this = await sessions.start(user, source, T0)
-    await sessions.start(user, source, T0)
+    this = await sessions.start(await locked(account_db, user), source, T0)
+    await sessions.start(await locked(account_db, user), source, T0)
     await account_db.commit()
     principal = Principal(user_id=user_id, session_id=this.session_id, role="user")
     flow = _google_flow(tmp_path)

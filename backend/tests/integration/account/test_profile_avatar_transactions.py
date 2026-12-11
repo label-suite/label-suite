@@ -20,9 +20,8 @@ from app.core.upload_storage import UploadStorage, UploadStorageError
 from app.modules.account.models import AccountAvatarReclaimCandidate, User
 from app.modules.account.repository import (
     AsyncAvatarReclaimRepository,
-    AvatarReclaimRepository,
-    UserRepository,
 )
+from app.modules.account.repository.account_lock import AccountRowLock, SyncAccountRowLock
 from app.modules.account.schemas import ProfileUpdateRequest
 from app.modules.account.service.avatar import AvatarReference, avatar_scope
 from app.modules.account.service.avatar_reclaim import AvatarReclaimOutcome, AvatarReclaimService
@@ -32,6 +31,7 @@ from app.modules.account.service.profile import ProfileService
 from tests.conftest import make_test_database_settings
 from tests.factories.accounts import add_user, reload_user
 from tests.support.avatars import png
+from tests.support.locked import locked
 
 pytestmark = pytest.mark.integration
 
@@ -220,7 +220,7 @@ async def test_database_lock_rejection_discards_only_the_losing_batch(
     owner = (await add_user(account_db)).id
     await write(service(account_db, tmp_path), owner, "original", png())
     async with AsyncSession(migrated_engine) as locker:
-        assert await UserRepository(locker).lock(owner)
+        assert await AccountRowLock(locker).acquire(owner)
         if migrated_engine.dialect.name == "postgresql":
             await account_db.execute(select(func.set_config("lock_timeout", "100ms", True)))
         with pytest.raises(AccountUpdateConflictError):
@@ -239,7 +239,7 @@ async def test_worker_lock_timeout_keeps_the_current_avatar_readable(
     await write(service(account_db, tmp_path), owner, "current", png())
 
     with worker_session(worker) as db:
-        locked = AvatarReclaimRepository(db).lock_user_and_get_avatar(owner)
+        locked = SyncAccountRowLock(db).acquire(owner)
         assert locked is not None
         if migrated_engine.dialect.name == "postgresql":
             await account_db.execute(select(func.set_config("lock_timeout", "100ms", True)))
@@ -359,21 +359,22 @@ async def test_earlier_or_equal_retry_never_moves_the_candidate_deadline_earlier
     object_key = f"{'a' * 32}-{'b' * 32}"
     detached_at = datetime(2026, 12, 2, 8, 0, tzinfo=UTC)
     repository = AsyncAvatarReclaimRepository(account_db)
+    account = await locked(account_db, owner)
 
     await repository.upsert(
-        owner,
+        account,
         object_key,
         detached_at,
         detached_at + timedelta(hours=24),
     )
     await repository.upsert(
-        owner,
+        account,
         object_key,
         detached_at - timedelta(hours=5),
         detached_at + timedelta(hours=19),
     )
     await repository.upsert(
-        owner,
+        account,
         object_key,
         detached_at,
         detached_at + timedelta(hours=24),

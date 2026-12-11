@@ -16,7 +16,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends, Request
 from sqlalchemy.exc import IntegrityError
@@ -27,15 +27,23 @@ from app.core.db import get_db
 from app.core.email_identity import EmailTooLongError, normalize_email
 from app.core.tokens import hash_token, new_opaque_token
 from app.mail import DispatchStatus, MailQueueUnavailableError, MailService, record_unsent_link
-from app.modules.account.models import AccountPasswordResetRequest, AccountPasswordToken, User
+from app.modules.account.models import AccountPasswordResetRequest, AccountPasswordToken
 from app.modules.account.repository import (
+    LockedAccount,
     PasswordResetRequestRepository,
     PasswordTokenRepository,
     UserRepository,
 )
 from app.modules.account.schemas import PasswordResetAcceptedData
+from app.modules.account.service.account_gate import (
+    AccountGateRefused,
+    AccountRequirement,
+    AccountWriteGate,
+    AsyncLockPause,
+    may_sign_in,
+    sealed_service,
+)
 from app.modules.account.service.password_reset_mail import MAIL_KIND, PasswordResetMailComposer
-from app.modules.account.service.session import may_sign_in
 
 __all__ = [
     "PasswordResetPolicy",
@@ -122,6 +130,8 @@ def _accepted(pending: PendingResetMail | None = None) -> ResetRequestOutcome:
     return ResetRequestOutcome(data=PasswordResetAcceptedData(), pending=pending)
 
 
+@final
+@sealed_service
 class PasswordResetService:
     """Accepts password-reset requests and queues their mail; owns the request transaction.
 
@@ -135,6 +145,8 @@ class PasswordResetService:
         tokens: Invalidates and adds password links; built over ``db`` when omitted.
         unsent_link: Receives the link when no mail service is configured;
             ``record_unsent_link`` when omitted.
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -148,8 +160,10 @@ class PasswordResetService:
         requests: PasswordResetRequestRepository | None = None,
         tokens: PasswordTokenRepository | None = None,
         unsent_link: Callable[[str, str], None] = record_unsent_link,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
+        self._gate = AccountWriteGate(db, pause=pause)
         self._policy = policy
         self._composer = composer
         self._mail = mail
@@ -241,38 +255,42 @@ class PasswordResetService:
             AccountPasswordResetRequest(id=uuid.uuid4(), email=normalized, created_at=now)
         )
         pending: PendingResetMail | None = None
+        locked = None
         if account is not None and may_sign_in(account):
-            account = await self._locked(account.id, normalized)
-        if account is not None and may_sign_in(account):
-            await self._tokens.invalidate_open_for_user(account.id, now)
+            locked = await self._enter(account.id, normalized)
+        if locked is not None:
+            await self._tokens.invalidate_open_for_user(locked, now)
             raw_token = new_opaque_token()
             self._tokens.add(
+                locked,
                 AccountPasswordToken(
                     id=uuid.uuid4(),
-                    user_id=account.id,
+                    user_id=locked.id,
                     purpose="reset",
                     token_hash=hash_token(raw_token),
                     expires_at=self._policy.expires_at(now),
                     used_at=None,
                     invalidated_at=None,
                     created_at=now,
-                )
+                ),
             )
             pending = PendingResetMail(to=normalized, raw_token=raw_token)
         await self._db.commit()
         return _accepted(pending)
 
-    async def _locked(self, user_id: uuid.UUID, normalized: str) -> User | None:
-        """Lock the account found by the lookup and re-read it before writing its link.
+    async def _enter(self, user_id: uuid.UUID, normalized: str) -> LockedAccount | None:
+        """Enter the account write gate for the account found by the lookup.
 
         A deactivation or deletion that committed after the lookup shows in the re-read,
         so no link is written or mailed for it; one not yet committed waits for this
-        transaction. Returns ``None`` when the account is gone or its Email changed.
+        transaction. Returns ``None`` when the account is gone, may no longer sign in or
+        its Email changed.
         """
-        if not await self._users.lock(user_id):
+        requirement = AccountRequirement(state="may_sign_in", email=normalized)
+        try:
+            return await self._gate.enter(user_id, requirement)
+        except AccountGateRefused:
             return None
-        fresh = await self._users.get_by_id(user_id, fresh=True)
-        return fresh if fresh is not None and fresh.email == normalized else None
 
 
 def get_password_reset_service(

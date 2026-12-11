@@ -13,9 +13,10 @@ their exact boundaries. Nothing under ``app`` is replaced.
 """
 
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 
 import pytest
 from pydantic import SecretStr
@@ -36,6 +37,8 @@ from app.modules.account.service import (
 )
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import PLAIN, add_password_link, add_user
+from tests.support.locked import locked
+from tests.support.sessions import FailingRevocation
 
 pytestmark = pytest.mark.integration
 
@@ -46,17 +49,18 @@ SOURCE = SourceInfo(address="203.0.113.7", user_agent="pytest")
 
 
 class RevocationFailedError(RuntimeError):
-    """Raised by ``FailingSessions.revoke_all``."""
+    """Raised by the ``revoke_all`` of ``_failing_sessions``."""
 
 
-class FailingSessions(SessionService):
+def _failing_sessions(db: AsyncSession, **kwargs: Any) -> SessionService:
     """A real ``SessionService`` whose ``revoke_all`` fails after the other writes."""
+    failing = FailingRevocation(SessionService(db, **kwargs), RevocationFailedError())
+    return cast(SessionService, failing)
 
-    async def revoke_all(self, user_id: uuid.UUID, now: datetime) -> int:
-        raise RevocationFailedError
 
-
-def _sessions(db: AsyncSession, cls: type[SessionService] = SessionService) -> SessionService:
+def _sessions(
+    db: AsyncSession, cls: Callable[..., SessionService] = SessionService
+) -> SessionService:
     return cls(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
 
 
@@ -102,11 +106,11 @@ async def test_a_failure_while_revoking_sessions_rolls_everything_back(
 ) -> None:
     user = await add_user(account_db)
     user_id = user.id
-    issued = await _sessions(account_db).start(user, SOURCE, T0)
+    issued = await _sessions(account_db).start(await locked(account_db, user), SOURCE, T0)
     await account_db.commit()
     raw = await add_password_link(account_db, user, created_at=T0)
     before = await _snapshot(reader, user_id, raw, issued.session_id)
-    service = PasswordLinkService(account_db, sessions=_sessions(account_db, FailingSessions))
+    service = PasswordLinkService(account_db, sessions=_sessions(account_db, _failing_sessions))
 
     with pytest.raises(RevocationFailedError):
         await service.redeem(raw, CANDIDATE, T0 + timedelta(minutes=5))

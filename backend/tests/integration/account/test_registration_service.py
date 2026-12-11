@@ -1,4 +1,4 @@
-"""Unit tests for ``RegistrationService.submit`` with recording doubles (task 3.3, design D4).
+"""``RegistrationService.submit`` with recording doubles on a real session (task 3.3, D4).
 
 Spec ``self-registration`` "兩條 Email 路徑的回應與工作量相同" at the service layer: an
 Email with an active account, with an inactive account, with a Google-only account and
@@ -6,15 +6,22 @@ with no account all make the same calls in the same order (purge, one account lo
 one real hash, one count, one invalidation, one insert, one commit, one enqueue); only
 the composer method differs. The same holds when the hourly limit stops a submission
 and when the queue refuses the mail. No wall-clock time is measured (system-design T10).
+
+The service always builds the real account write gate on its session, which accepts only
+a real ``AsyncSession`` (issue #1017), so the session is a real one on both databases
+whose ``commit`` and ``rollback`` are noted in the shared log; ``submit`` never enters the
+gate, and every other collaborator is still a recording double.
 """
 
 import uuid
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 import pytest
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.tokens import hash_token
 from app.mail import DispatchStatus, MailDispatch, MailMessage, MailQueueUnavailableError
@@ -27,6 +34,8 @@ from app.modules.account.service import (
     RegistrationService,
     RegistrationUnavailableError,
 )
+
+pytestmark = pytest.mark.integration
 
 NOW = datetime(2026, 11, 29, 8, 0, tzinfo=UTC)
 BASE = "https://labels.example.test"
@@ -62,6 +71,7 @@ def _account(kind: str) -> User | None:
 class Doubles:
     """Every collaborator of ``submit``, writing one shared call log."""
 
+    db: AsyncSession
     account: User | None = None
     count: int = 0
     count_after_collision: int | None = None
@@ -76,14 +86,24 @@ class Doubles:
     mails: list[MailMessage] = field(default_factory=list)
     arguments: dict[str, Any] = field(default_factory=dict)
 
-    # --- AsyncSession ---
-    async def commit(self) -> None:
-        self.calls.append("commit")
-        if self.commit_errors:
-            raise self.commit_errors.pop(0)
+    # --- AsyncSession: noted, then run on the real session ---
+    def wire(self) -> None:
+        """Note the real session's ``commit`` and ``rollback`` in this log."""
+        session = self.db
+        commit = AsyncSession.commit.__get__(session)
+        rollback = AsyncSession.rollback.__get__(session)
 
-    async def rollback(self) -> None:
-        self.calls.append("rollback")
+        async def noted_commit() -> None:
+            self.calls.append("commit")
+            if self.commit_errors:
+                raise self.commit_errors.pop(0)
+            await commit()
+
+        async def noted_rollback() -> None:
+            self.calls.append("rollback")
+            await rollback()
+
+        vars(self.db).update(commit=noted_commit, rollback=noted_rollback)
 
     # --- UserRepository ---
     async def get_by_email(self, normalized: str) -> User | None:
@@ -148,10 +168,18 @@ class RecordingComposer(RegistrationMailComposer):
         return super().existing_account(to)
 
 
+@pytest.fixture
+async def db(account_db: AsyncSession, migrated_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
+    async with async_sessionmaker(migrated_engine, expire_on_commit=False)() as session:
+        yield session
+        await session.rollback()
+
+
 def _service(doubles: Doubles, policy: RegistrationPolicy | None = None) -> RegistrationService:
+    doubles.wire()
     stand_in = cast(Any, doubles)
     return RegistrationService(
-        stand_in,
+        doubles.db,
         policy=policy or RegistrationPolicy(),
         sessions=stand_in,
         composer=RecordingComposer(doubles),
@@ -170,8 +198,10 @@ ACCOUNTS = ["active", "inactive", "google_only", "none"]
 
 
 @pytest.mark.parametrize("kind", ACCOUNTS)
-async def test_every_email_path_makes_the_same_calls_in_the_same_order(kind: str) -> None:
-    doubles = Doubles(account=_account(kind))
+async def test_every_email_path_makes_the_same_calls_in_the_same_order(
+    db: AsyncSession, kind: str
+) -> None:
+    doubles = Doubles(db, account=_account(kind))
 
     result = await _submit(doubles)
 
@@ -182,10 +212,10 @@ async def test_every_email_path_makes_the_same_calls_in_the_same_order(kind: str
     assert doubles.composed == [expected]
 
 
-async def test_only_the_composed_mail_differs_between_the_paths() -> None:
+async def test_only_the_composed_mail_differs_between_the_paths(db: AsyncSession) -> None:
     logs = []
     for kind in ACCOUNTS:
-        doubles = Doubles(account=_account(kind))
+        doubles = Doubles(db, account=_account(kind))
         await _submit(doubles)
         logs.append((doubles.calls, doubles.composed))
 
@@ -193,10 +223,10 @@ async def test_only_the_composed_mail_differs_between_the_paths() -> None:
     assert [composed for _, composed in logs] == [["existing_account"]] * 3 + [["verification"]]
 
 
-async def test_the_inactive_and_the_google_only_account_get_the_same_mail() -> None:
+async def test_the_inactive_and_the_google_only_account_get_the_same_mail(db: AsyncSession) -> None:
     mails = []
     for kind in ("inactive", "google_only", "active"):
-        doubles = Doubles(account=_account(kind))
+        doubles = Doubles(db, account=_account(kind))
         await _submit(doubles)
         mails.append(doubles.mails[0])
 
@@ -205,9 +235,9 @@ async def test_the_inactive_and_the_google_only_account_get_the_same_mail() -> N
 
 @pytest.mark.parametrize("kind", ["active", "none"])
 async def test_the_row_holds_the_normalised_email_the_hash_and_a_30_minute_link(
-    kind: str,
+    db: AsyncSession, kind: str
 ) -> None:
-    doubles = Doubles(account=_account(kind))
+    doubles = Doubles(db, account=_account(kind))
 
     await _submit(doubles, email=" User@Example.COM ")
 
@@ -221,8 +251,10 @@ async def test_the_row_holds_the_normalised_email_the_hash_and_a_30_minute_link(
     assert len(row.token_hash) == 64
 
 
-async def test_the_verification_link_carries_the_token_whose_hash_was_stored() -> None:
-    doubles = Doubles()
+async def test_the_verification_link_carries_the_token_whose_hash_was_stored(
+    db: AsyncSession,
+) -> None:
+    doubles = Doubles(db)
 
     await _submit(doubles)
 
@@ -232,8 +264,8 @@ async def test_the_verification_link_carries_the_token_whose_hash_was_stored() -
     assert hash_token(token) == row.token_hash
 
 
-async def test_the_existing_account_path_stores_a_token_but_mails_no_link() -> None:
-    doubles = Doubles(account=_account("active"))
+async def test_the_existing_account_path_stores_a_token_but_mails_no_link(db: AsyncSession) -> None:
+    doubles = Doubles(db, account=_account("active"))
 
     await _submit(doubles)
 
@@ -241,8 +273,8 @@ async def test_the_existing_account_path_stores_a_token_but_mails_no_link() -> N
     assert "#token=" not in doubles.mails[0].text
 
 
-async def test_the_window_and_the_purge_use_the_policy_and_the_given_now() -> None:
-    doubles = Doubles()
+async def test_the_window_and_the_purge_use_the_policy_and_the_given_now(db: AsyncSession) -> None:
+    doubles = Doubles(db)
 
     await _submit(doubles)
 
@@ -252,8 +284,10 @@ async def test_the_window_and_the_purge_use_the_policy_and_the_given_now() -> No
 
 
 @pytest.mark.parametrize("kind", ["active", "none"])
-async def test_the_sixth_submission_in_the_window_is_stopped_the_same_way(kind: str) -> None:
-    doubles = Doubles(account=_account(kind), count=5)
+async def test_the_sixth_submission_in_the_window_is_stopped_the_same_way(
+    db: AsyncSession, kind: str
+) -> None:
+    doubles = Doubles(db, account=_account(kind), count=5)
 
     result = await _submit(doubles)
 
@@ -262,16 +296,16 @@ async def test_the_sixth_submission_in_the_window_is_stopped_the_same_way(kind: 
     assert (doubles.added, doubles.mails, doubles.composed) == ([], [], [])
 
 
-async def test_the_fifth_submission_in_the_window_still_goes_out() -> None:
-    doubles = Doubles(count=4)
+async def test_the_fifth_submission_in_the_window_still_goes_out(db: AsyncSession) -> None:
+    doubles = Doubles(db, count=4)
 
     await _submit(doubles)
 
     assert doubles.calls == WORK
 
 
-async def test_without_a_limit_nothing_is_counted() -> None:
-    doubles = Doubles(count=99)
+async def test_without_a_limit_nothing_is_counted(db: AsyncSession) -> None:
+    doubles = Doubles(db, count=99)
 
     await _service(doubles, RegistrationPolicy(max_per_window=None)).submit(
         "王小明", "user@example.com", "Secret123", NOW
@@ -288,9 +322,9 @@ async def test_without_a_limit_nothing_is_counted() -> None:
     ids=["queue_unavailable", "not_configured"],
 )
 async def test_a_refused_mail_withdraws_the_row_the_same_way_on_both_paths(
-    kind: str, dispatch: MailDispatch | Exception
+    db: AsyncSession, kind: str, dispatch: MailDispatch | Exception
 ) -> None:
-    doubles = Doubles(account=_account(kind), dispatch=dispatch)
+    doubles = Doubles(db, account=_account(kind), dispatch=dispatch)
 
     with pytest.raises(RegistrationQueueUnavailableError):
         await _submit(doubles)
@@ -299,9 +333,11 @@ async def test_a_refused_mail_withdraws_the_row_the_same_way_on_both_paths(
     assert doubles.deleted == [doubles.added[0].id]
 
 
-async def test_a_collision_on_the_open_request_index_redoes_the_insert_once() -> None:
+async def test_a_collision_on_the_open_request_index_redoes_the_insert_once(
+    db: AsyncSession,
+) -> None:
     collision = IntegrityError("INSERT", {}, Exception("unique"))
-    doubles = Doubles(commit_errors=[collision])
+    doubles = Doubles(db, commit_errors=[collision])
 
     result = await _submit(doubles)
 
@@ -323,11 +359,11 @@ async def test_a_collision_on_the_open_request_index_redoes_the_insert_once() ->
 
 @pytest.mark.parametrize("kind", ["active", "none"])
 async def test_a_collision_that_leaves_the_limit_reached_stops_before_the_retry(
-    kind: str,
+    db: AsyncSession, kind: str
 ) -> None:
     collision = IntegrityError("INSERT", {}, Exception("unique"))
     doubles = Doubles(
-        account=_account(kind), count=4, count_after_collision=5, commit_errors=[collision]
+        db, account=_account(kind), count=4, count_after_collision=5, commit_errors=[collision]
     )
 
     result = await _submit(doubles)
@@ -344,9 +380,11 @@ async def test_a_collision_that_leaves_the_limit_reached_stops_before_the_retry(
     assert (doubles.mails, doubles.composed) == ([], [])
 
 
-async def test_a_second_collision_is_an_internal_error_and_nothing_is_mailed() -> None:
+async def test_a_second_collision_is_an_internal_error_and_nothing_is_mailed(
+    db: AsyncSession,
+) -> None:
     collision = IntegrityError("INSERT", {}, Exception("unique"))
-    doubles = Doubles(commit_errors=[collision, collision])
+    doubles = Doubles(db, commit_errors=[collision, collision])
 
     with pytest.raises(IntegrityError):
         await _submit(doubles)
@@ -355,11 +393,12 @@ async def test_a_second_collision_is_an_internal_error_and_nothing_is_mailed() -
     assert "enqueue" not in doubles.calls
 
 
-async def test_without_a_public_address_submit_refuses_before_any_work() -> None:
-    doubles = Doubles()
+async def test_without_a_public_address_submit_refuses_before_any_work(db: AsyncSession) -> None:
+    doubles = Doubles(db)
+    doubles.wire()
     stand_in = cast(Any, doubles)
     service = RegistrationService(
-        stand_in,
+        db,
         policy=RegistrationPolicy(),
         sessions=stand_in,
         composer=None,

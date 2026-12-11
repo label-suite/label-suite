@@ -9,8 +9,8 @@ password, so the account always keeps one way to sign in.
 Finishing verifies that the flow is this session's change flow before Google is
 contacted and exchanges the code outside the transaction. Then, in one transaction, it
 re-reads the account, refuses the Google account already linked (``409``, nothing
-written) or one linked to another account, locks the row with ``lock_for_sign_in`` and
-re-reads it (system-design D5), rewrites the link, keeps the local password, raises the
+written) or one linked to another account, enters the account write gate with the
+credentials it read (issue #1017), rewrites the link, keeps the local password, raises the
 credential version, cancels the pending Email change, ends every session and writes one
 ``user.google_changed`` record. One-time password links stay usable. Every refusal is
 the same ``GoogleChangeFailedError``; a write race is the retryable ``409``.
@@ -23,7 +23,7 @@ touches the request's session, and a notice the queue refuses is logged, not res
 import logging
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends, Request
 from sqlalchemy.exc import IntegrityError
@@ -35,7 +35,15 @@ from app.core.auth import AuthenticationRequiredError, Principal
 from app.core.db import get_db, is_write_conflict
 from app.mail import MailQueueUnavailableError, MailService
 from app.modules.account.models import User
-from app.modules.account.repository import EmailChangeRequestRepository, UserRepository
+from app.modules.account.repository import Credentials, EmailChangeRequestRepository, UserRepository
+from app.modules.account.service.account_gate import (
+    AccountGateRefused,
+    AccountRequirement,
+    AccountWriteGate,
+    AsyncLockPause,
+    may_sign_in,
+    sealed_service,
+)
 from app.modules.account.service.errors import (
     AccountUpdateConflictError,
     GoogleAccountUnchangedError,
@@ -59,8 +67,6 @@ from app.modules.account.service.reauth_limit import (
 from app.modules.account.service.session import (
     SessionService,
     get_session_service,
-    lock_for_sign_in,
-    may_sign_in,
 )
 
 __all__ = [
@@ -87,6 +93,8 @@ class GoogleChangeNotice:
     changed_at: datetime
 
 
+@final
+@sealed_service
 class GoogleAccountChangeService:
     """Starts and finishes changing the caller's linked Google account; owns the transaction.
 
@@ -100,6 +108,8 @@ class GoogleAccountChangeService:
         users: Reads and locks the account; over ``db`` when omitted.
         email_changes: Cancels the pending Email change; over ``db`` when omitted.
         registry: The audit registry the change's record is checked against.
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -114,8 +124,10 @@ class GoogleAccountChangeService:
         users: UserRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
         registry: AuditRegistry = AUDIT_REGISTRY,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
+        self._gate = AccountWriteGate(db, pause=pause)
         self._flow = flow
         self._sessions = sessions
         self._reauth = reauth
@@ -238,21 +250,21 @@ class GoogleAccountChangeService:
             raise GoogleAccountUnchangedError
         if await self._users.get_by_google_subject(subject) is not None:
             raise GoogleChangeFailedError
-        locked = await lock_for_sign_in(self._users, user)
-        if locked is None:
-            raise AccountUpdateConflictError
-        previous = locked.google_email
-        locked.google_subject = subject
-        locked.google_email = result.display_email
-        locked.credential_version += 1
-        await self._email_changes.delete_for_user(locked.id)
-        await self._sessions.revoke_all(locked.id, now)
+        requirement = AccountRequirement(state="may_sign_in", credentials=Credentials.of(user))
+        try:
+            account = await self._gate.enter(user.id, requirement)
+        except AccountGateRefused:
+            raise AccountUpdateConflictError from None
+        previous = account.user.google_email
+        await self._users.change_google(account, subject, result.display_email)
+        await self._email_changes.delete_for_user(account)
+        await self._sessions.revoke_all(account, now)
         entry = google_link_entry(
-            GOOGLE_CHANGED_ACTION, locked.id, principal.role, previous, result.recorded_email
+            GOOGLE_CHANGED_ACTION, account.id, principal.role, previous, result.recorded_email
         )
         AuditRecorder(registry=self._registry, clock=lambda: now).record(self._db, entry)
         return GoogleChangeNotice(
-            to=locked.email, new_google_email=result.recorded_email, changed_at=now
+            to=account.user.email, new_google_email=result.recorded_email, changed_at=now
         )
 
     async def _taken_elsewhere(self, subject: str, principal: Principal) -> bool:

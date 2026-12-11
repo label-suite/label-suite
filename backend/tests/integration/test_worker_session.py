@@ -23,6 +23,7 @@ from typing import Any
 import pytest
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+from sqlalchemy.orm import Session
 
 from app.core.celery_app import LabelSuiteCelery, create_celery_app, database_of, worker_session
 from app.core.config import WorkerSettings
@@ -83,6 +84,12 @@ def _checked_out(app: LabelSuiteCelery) -> int:
 def _emails(app: LabelSuiteCelery) -> list[str]:
     with worker_session(app) as db:
         return list(db.scalars(select(User.email).order_by(User.email)))
+
+
+def test_a_worker_session_is_exactly_a_session(celery_app: LabelSuiteCelery) -> None:
+    """The account row lock refuses anything but ``Session`` itself (issue #1017)."""
+    with worker_session(celery_app) as session:
+        assert type(session) is Session
 
 
 def test_a_task_writes_commits_and_reads_back_then_returns_the_connection(

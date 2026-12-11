@@ -37,8 +37,8 @@ PATH = "/api/v1/google-link-changes"
 PRINCIPAL = Principal(user_id=uuid.uuid4(), session_id=uuid.uuid4(), role="user")
 
 
-class RefusingChanges(GoogleAccountChangeService):
-    """A ``GoogleAccountChangeService`` whose ``complete`` raises the given error."""
+class RefusingChanges:
+    """Stands in for ``GoogleAccountChangeService``: ``complete`` raises the given error."""
 
     def __init__(self, error: type[Exception]) -> None:
         self._error = error
@@ -69,11 +69,13 @@ def _grant() -> AccessGrant:
 
 @pytest.fixture
 def make_client(tmp_path: Path) -> Any:
-    def build(service: GoogleAccountChangeService) -> AsyncIterator[httpx.AsyncClient]:
+    def build(service: object) -> AsyncIterator[httpx.AsyncClient]:
         app = create_app(make_test_settings(tmp_path))
         app.dependency_overrides[REQUIRE_VIEW] = _grant
         app.dependency_overrides[REQUIRE_EDIT] = _grant
-        app.dependency_overrides[get_google_account_change_service] = lambda: service
+        app.dependency_overrides[get_google_account_change_service] = lambda: cast(
+            GoogleAccountChangeService, service
+        )
         transport = httpx.ASGITransport(app=app)
         return cast(
             AsyncIterator[httpx.AsyncClient],
@@ -119,8 +121,9 @@ NOTICE = GoogleChangeNotice(
 )
 
 
-class NotifyingChanges(GoogleAccountChangeService):
-    """Completes with ``NOTICE`` or raises ``error``; records every ``notify``."""
+class NotifyingChanges:
+    """Stands in for ``GoogleAccountChangeService``: completes with ``NOTICE`` or raises
+    ``error``, and records every ``notify``."""
 
     def __init__(self, error: type[Exception] | None = None) -> None:
         self._error = error

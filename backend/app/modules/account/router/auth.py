@@ -260,7 +260,7 @@ async def create_password_link_redemption(
     return ok(await service.redeem(body.token, body.password, utc_now()), request)
 
 
-@router.post("/email-change-verifications", status_code=204, responses={400: _ERROR, 409: _ERROR})
+@router.post("/email-change-verifications", status_code=204, responses={400: _ERROR})
 async def create_email_change_verification(
     request: Request,
     body: EmailChangeVerificationRequest,

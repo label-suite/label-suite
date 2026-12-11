@@ -5,7 +5,6 @@ Used by the worker's sync session only. Every cursor write is a conditional ``UP
 whether its expected previous state still held; nothing here commits.
 """
 
-import uuid
 from datetime import datetime
 
 from sqlalchemy import ColumnElement, and_, select, update
@@ -14,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.upload_listing import UploadListCursor
 from app.modules.account.models.avatar_reclaims import AccountAvatarOrphanScanCursor
 from app.modules.account.repository.avatar_reclaims import candidate_insert, dialect_insert
+from app.modules.account.repository.locked_account import LockedAccount, ensure_held
 from app.modules.account.repository.results import rowcount
 
 __all__ = ["AVATAR_SCAN_SCOPE", "AvatarOrphanSweepRepository"]
@@ -120,17 +120,23 @@ class AvatarOrphanSweepRepository:
         return rowcount(completed) == 1
 
     def insert_candidate_if_absent(
-        self, user_id: uuid.UUID, object_key: str, confirmed_at: datetime, eligible_at: datetime
+        self,
+        account: LockedAccount,
+        object_key: str,
+        confirmed_at: datetime,
+        eligible_at: datetime,
     ) -> None:
-        """Record a first confirmation unless the object already has a candidate.
+        """Record a first confirmation for the locked account unless one already exists.
 
-        An existing candidate keeps both of its times. ``IntegrityError`` from a missing
-        account propagates to the caller.
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
         """
+        ensure_held(account, self._session)
         statement = candidate_insert(
             self._session,
             {
-                "user_id": user_id,
+                "user_id": account.id,
                 "object_key": object_key,
                 "detached_at": confirmed_at,
                 "eligible_at": eligible_at,

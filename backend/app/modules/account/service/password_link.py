@@ -14,7 +14,7 @@ failure rolls the whole transaction back. Every refusal is the same
 """
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,15 +23,27 @@ from app.core.db import get_db
 from app.core.passwords import PasswordHasher
 from app.core.tokens import hash_token
 from app.modules.account.models import AccountPasswordToken, User
-from app.modules.account.repository import EmailChangeRequestRepository, PasswordTokenRepository
+from app.modules.account.repository import (
+    EmailChangeRequestRepository,
+    PasswordTokenRepository,
+    UserRepository,
+)
 from app.modules.account.schemas import (
     PASSWORD_LINK_PURPOSES,
     PasswordLinkCheckData,
     PasswordLinkPurpose,
     PasswordLinkRedemptionData,
 )
+from app.modules.account.service.account_gate import (
+    AccountGateRefused,
+    AccountRequirement,
+    AccountWriteGate,
+    AsyncLockPause,
+    may_sign_in,
+    sealed_service,
+)
 from app.modules.account.service.errors import LinkUnusableError
-from app.modules.account.service.session import SessionService, get_session_service, may_sign_in
+from app.modules.account.service.session import SessionService, get_session_service
 
 __all__ = ["PasswordLinkService", "get_password_link_service"]
 
@@ -53,6 +65,8 @@ def _usable(link: AccountPasswordToken, user: User, now: datetime) -> bool:
     )
 
 
+@final
+@sealed_service
 class PasswordLinkService:
     """Checks one-time password links and sets a password with one; owns that transaction.
 
@@ -63,7 +77,10 @@ class PasswordLinkService:
             the commit to this service.
         hasher: Hashes the new password; a default ``PasswordHasher`` when omitted.
         tokens: Reads, uses and invalidates links; built over ``db`` when omitted.
+        users: Sets the new password; built over ``db`` when omitted.
         email_changes: Cancels the pending Email change; built over ``db`` when omitted.
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -73,12 +90,16 @@ class PasswordLinkService:
         sessions: SessionService,
         hasher: PasswordHasher | None = None,
         tokens: PasswordTokenRepository | None = None,
+        users: UserRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
+        self._gate = AccountWriteGate(db, pause=pause)
         self._sessions = sessions
         self._hasher = hasher or PasswordHasher()
         self._tokens = tokens or PasswordTokenRepository(db)
+        self._users = users or UserRepository(db)
         self._email_changes = email_changes or EmailChangeRequestRepository(db)
 
     async def check(self, raw_token: str, now: datetime) -> PasswordLinkCheckData:
@@ -111,9 +132,10 @@ class PasswordLinkService:
         """Set the account's password with a link, and sign the account out everywhere.
 
         The new password is hashed first, before any write and also when the link turns
-        out to be unusable. Then one transaction: use the link with a conditional update,
-        check the account may sign in, write the hash and add one to
-        ``credential_version``, invalidate the account's other open links of any purpose,
+        out to be unusable. Then one transaction: read the link without writing, enter the
+        account write gate (the account must still sign in), use the link with a
+        conditional update, write the hash and add one to the ``credential_version`` read
+        inside the lock, invalidate the account's other open links of any purpose,
         cancel its pending Email change, revoke every session without recording a logout,
         and commit. Whether mail is
         configured is not read, so a link mailed earlier still works. A repeat of a
@@ -151,16 +173,16 @@ class PasswordLinkService:
             raise LinkUnusableError
         link, user = found
         purpose = _purpose(link.purpose)
-        if not await self._tokens.use_if_usable(link.id, now):
+        try:
+            account = await self._gate.enter(user.id, AccountRequirement(state="may_sign_in"))
+        except AccountGateRefused:
+            raise LinkUnusableError from None
+        if not await self._tokens.use_if_usable(account, link.id, now):
             raise LinkUnusableError
-        if not may_sign_in(user):
-            raise LinkUnusableError
-        user.hashed_password = hashed
-        user.credential_version += 1
-        await self._db.flush()
-        await self._tokens.invalidate_open_for_user(user.id, now)
-        await self._email_changes.delete_for_user(user.id)
-        await self._sessions.revoke_all(user.id, now)
+        await self._users.set_password(account, hashed, bump=True)
+        await self._tokens.invalidate_open_for_user(account, now)
+        await self._email_changes.delete_for_user(account)
+        await self._sessions.revoke_all(account, now)
         await self._db.commit()
         return purpose
 

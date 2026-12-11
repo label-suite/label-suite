@@ -14,7 +14,7 @@ record. One-time password links stay usable (01-04-S88). Every failure is the sa
 """
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends
 from sqlalchemy.exc import IntegrityError
@@ -24,7 +24,21 @@ from app.core.audit import AuditRecorder
 from app.core.audit_registry import AUDIT_REGISTRY, AuditRegistry
 from app.core.auth import AuthenticationRequiredError, Principal
 from app.core.db import get_db
-from app.modules.account.repository import EmailChangeRequestRepository, UserRepository
+from app.modules.account.models import User
+from app.modules.account.repository import (
+    Credentials,
+    EmailChangeRequestRepository,
+    LockedAccount,
+    UserRepository,
+)
+from app.modules.account.service.account_gate import (
+    AccountGateRefused,
+    AccountRequirement,
+    AccountWriteGate,
+    AsyncLockPause,
+    may_sign_in,
+    sealed_service,
+)
 from app.modules.account.service.errors import (
     AccountUpdateConflictError,
     GoogleFlowInvalidError,
@@ -45,12 +59,13 @@ from app.modules.account.service.reauth_limit import (
 from app.modules.account.service.session import (
     SessionService,
     get_session_service,
-    may_sign_in,
 )
 
 __all__ = ["GoogleLinkService", "get_google_link_service"]
 
 
+@final
+@sealed_service
 class GoogleLinkService:
     """Starts and finishes linking the caller's account to Google; owns the transaction.
 
@@ -62,6 +77,8 @@ class GoogleLinkService:
         users: Reads and conditionally links the account; over ``db`` when omitted.
         email_changes: Cancels the pending Email change; over ``db`` when omitted.
         registry: The audit registry the link's record is checked against.
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -74,8 +91,10 @@ class GoogleLinkService:
         users: UserRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
         registry: AuditRegistry = AUDIT_REGISTRY,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
+        self._gate = AccountWriteGate(db, pause=pause)
         self._registry = registry
         self._flow = flow
         self._sessions = sessions
@@ -140,7 +159,7 @@ class GoogleLinkService:
             GoogleLinkFailedError: For every reason the link does not happen, including
                 an account deactivated or deleted after authorization.
             AccountUpdateConflictError: The account changed, or was deactivated or
-                deleted, between the read and the conditional ``UPDATE``.
+                deleted, between the read and the account write gate.
         """
         binding = GoogleFlowBinding(user_id=principal.user_id, session_id=principal.session_id)
         try:
@@ -154,16 +173,10 @@ class GoogleLinkService:
             user = await self._users.get_by_id(principal.user_id, fresh=True)
             if user is None or not may_sign_in(user) or user.google_subject is not None:
                 raise GoogleLinkFailedError
-            linked = await self._users.link_google_if_unchanged(
-                user.id,
-                credential_version=user.credential_version,
-                subject=subject,
-                google_email=result.display_email,
-            )
-            if not linked:
-                raise AccountUpdateConflictError
-            await self._email_changes.delete_for_user(principal.user_id)
-            await self._sessions.revoke_all(principal.user_id, now)
+            account = await self._enter(user)
+            await self._users.link_google(account, subject, result.display_email)
+            await self._email_changes.delete_for_user(account)
+            await self._sessions.revoke_all(account, now)
             entry = google_link_entry(
                 GOOGLE_LINKED_ACTION, user.id, principal.role, None, result.recorded_email
             )
@@ -175,6 +188,14 @@ class GoogleLinkService:
         except BaseException:
             await self._db.rollback()
             raise
+
+    async def _enter(self, user: User) -> LockedAccount:
+        """Enter the gate with the credentials read; a refusal is a write conflict."""
+        requirement = AccountRequirement(state="may_sign_in", credentials=Credentials.of(user))
+        try:
+            return await self._gate.enter(user.id, requirement)
+        except AccountGateRefused:
+            raise AccountUpdateConflictError from None
 
 
 def get_google_link_service(

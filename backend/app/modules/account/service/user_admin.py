@@ -22,7 +22,7 @@ nothing is refused.
 import uuid
 from collections.abc import Awaitable, Mapping
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends, Request
 from sqlalchemy.exc import IntegrityError
@@ -38,11 +38,19 @@ from app.core.errors import NotFoundError
 from app.modules.account.models import User
 from app.modules.account.repository import (
     EmailChangeRequestRepository,
+    LockedAccount,
     ManagedUserRepository,
     PasswordTokenRepository,
     UserRepository,
 )
 from app.modules.account.schemas import UpdatedUserData
+from app.modules.account.service.account_gate import (
+    AccountGateRefused,
+    AccountRequirement,
+    AccountWriteGate,
+    AsyncLockPause,
+    sealed_service,
+)
 from app.modules.account.service.errors import (
     AccountUpdateConflictError,
     LastAdminError,
@@ -56,6 +64,8 @@ from app.modules.account.service.user_directory import managed_user_data
 __all__ = ["UserAdminService", "get_user_admin_service"]
 
 
+@final
+@sealed_service
 class UserAdminService:
     """Edits, deactivates and activates accounts for system administrators.
 
@@ -70,6 +80,8 @@ class UserAdminService:
             ``db`` when omitted.
         tokens: Invalidates password links; built over ``db`` when omitted.
         email_changes: Cancels a pending Email change; built over ``db`` when omitted.
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -84,8 +96,10 @@ class UserAdminService:
         managed: ManagedUserRepository | None = None,
         tokens: PasswordTokenRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
+        self._gate = AccountWriteGate(db, pause=pause)
         self._sessions = sessions
         self._mail_configured = mail_configured
         self._registry = registry
@@ -129,9 +143,8 @@ class UserAdminService:
         now = self._clock()
         recorder = AuditRecorder(registry=self._registry, clock=lambda: now)
         actor = AuditActor.user(principal.user_id, principal.role)
-        if role == "user":
-            await self._run(self._managed.lock_active_admins())
-        user = await self._run(self._lock_target(user_id))
+        account = await self._run(self._enter(user_id, with_active_admins=role == "user"))
+        user = account.user
         before: dict[str, AuditValue] = {"name": user.name, "email": user.email}
         after: dict[str, AuditValue] = {"name": name, "email": email}
         old_role, email_changed = user.role, email != user.email
@@ -141,11 +154,11 @@ class UserAdminService:
         if role != old_role and role == "user":
             await self._run(self._check_may_lose_admin(user))
         if email_changed:
-            await self._run(self._change_email(user, email, now))
+            await self._run(self._change_email(account, email, now))
         if name != user.name:
-            await self._run(self._managed.set_name(user_id, name))
+            await self._run(self._managed.set_name(account, name))
         if role != old_role:
-            await self._run(self._managed.set_role(user_id, role))
+            await self._run(self._managed.set_role(account, role))
         self._record(recorder, "user.updated", user_id, actor, before, after)
         self._record(
             recorder, "user.role_changed", user_id, actor, {"role": old_role}, {"role": role}
@@ -183,17 +196,17 @@ class UserAdminService:
             AuditEntryError: The record does not match its registration (a bug).
         """
         now = self._clock()
-        await self._run(self._managed.lock_active_admins())
-        user = await self._run(self._lock_target(user_id))
+        account = await self._run(self._enter(user_id, with_active_admins=True))
+        user = account.user
         if user.is_active == active:
             await self._db.rollback()
             return await self._data(user_id, signed_out=False)
         if active:
-            changed = await self._run(self._managed.activate_if_inactive(user_id))
+            changed = await self._run(self._managed.activate_if_inactive(account))
         else:
             await self._run(self._check_may_lose_admin(user))
-            changed = await self._run(self._managed.deactivate_if_active(user_id))
-            await self._run(self._end_access(user_id, now))
+            changed = await self._run(self._managed.deactivate_if_active(account))
+            await self._run(self._end_access(account, now))
         if not changed:
             await self._db.rollback()
             raise AccountUpdateConflictError
@@ -219,16 +232,22 @@ class UserAdminService:
                 raise AccountUpdateConflictError from None
             raise
 
-    async def _lock_target(self, user_id: uuid.UUID) -> User:
-        """Lock and re-read the target; refuse one that is missing or deleted."""
-        if not await self._users.lock(user_id):
-            raise NotFoundError
-        user = await self._managed.get(user_id, fresh=True)
-        if user is None:
-            raise NotFoundError
-        if user.anonymized_at is not None:
-            raise UserDeletedError
-        return user
+    async def _enter(self, user_id: uuid.UUID, *, with_active_admins: bool) -> LockedAccount:
+        """Enter the gate for the target; refuse one that is missing or deleted.
+
+        ``with_active_admins`` locks every active system administrator first, for a
+        change that may take an administrator away (system-design §鎖的順序).
+        """
+        try:
+            return await self._gate.enter(
+                user_id,
+                AccountRequirement(state="not_deleted"),
+                with_active_admins=with_active_admins,
+            )
+        except AccountGateRefused as refused:
+            if refused.failure == "missing":
+                raise NotFoundError from None
+            raise UserDeletedError from None
 
     async def _check_may_lose_admin(self, user: User) -> None:
         """Refuse to take away the Seeder admin or the last active system administrator."""
@@ -238,27 +257,20 @@ class UserAdminService:
             if await self._managed.count_active_admins(excluding=user.id) == 0:
                 raise LastAdminError
 
-    async def _change_email(self, user: User, email: str, now: datetime) -> None:
+    async def _change_email(self, account: LockedAccount, email: str, now: datetime) -> None:
         if await self._users.get_by_email(email) is not None:
             raise UserEmailExistsError
         try:
-            changed = await self._users.change_email_if_unchanged(
-                user.id,
-                credential_version=user.credential_version,
-                current_email=user.email,
-                new_email=email,
-            )
+            await self._users.change_email(account, email)
         except IntegrityError:
             raise UserEmailExistsError from None
-        if not changed:
-            raise AccountUpdateConflictError
-        await self._end_access(user.id, now)
+        await self._end_access(account, now)
 
-    async def _end_access(self, user_id: uuid.UUID, now: datetime) -> None:
+    async def _end_access(self, account: LockedAccount, now: datetime) -> None:
         """End the account's sessions, password links and pending Email change."""
-        await self._sessions.revoke_all(user_id, now)
-        await self._tokens.invalidate_open_for_user(user_id, now)
-        await self._email_changes.delete_for_user(user_id)
+        await self._sessions.revoke_all(account, now)
+        await self._tokens.invalidate_open_for_user(account, now)
+        await self._email_changes.delete_for_user(account)
 
     def _record(
         self,

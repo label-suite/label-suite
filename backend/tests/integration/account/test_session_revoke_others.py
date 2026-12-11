@@ -15,6 +15,7 @@ from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.service import SessionService, SourceInfo
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import add_user, sessions_of
+from tests.support.locked import locked
 
 pytestmark = pytest.mark.integration
 
@@ -33,17 +34,17 @@ async def test_01_04_s37_others_are_revoked_and_the_kept_session_stays(
     """[01-04-S37] Ending the other sessions keeps this one and records no logout."""
     service = _service(account_db)
     user = await add_user(account_db)
-    kept = await service.start(user, SOURCE, T0)
-    second = await service.start(user, SOURCE, T0 + timedelta(seconds=1))
-    third = await service.start(user, SOURCE, T0 + timedelta(seconds=2))
-    ended = await service.start(user, SOURCE, T0 + timedelta(seconds=3))
+    kept = await service.start(await locked(account_db, user), SOURCE, T0)
+    second = await service.start(await locked(account_db, user), SOURCE, T0 + timedelta(seconds=1))
+    third = await service.start(await locked(account_db, user), SOURCE, T0 + timedelta(seconds=2))
+    ended = await service.start(await locked(account_db, user), SOURCE, T0 + timedelta(seconds=3))
     earlier = T0 - timedelta(days=1)
     rows = {row.id: row for row in await sessions_of(account_db, user.id)}
     rows[ended.session_id].revoked_at = earlier
     await account_db.commit()
     at = T0 + timedelta(minutes=5)
 
-    revoked = await service.revoke_others(user.id, kept.session_id, at)
+    revoked = await service.revoke_others(await locked(account_db, user.id), kept.session_id, at)
     await account_db.commit()
 
     assert revoked == 2
@@ -60,11 +61,11 @@ async def test_another_accounts_active_sessions_are_left_alone(account_db: Async
     service = _service(account_db)
     user = await add_user(account_db)
     other_user = await add_user(account_db, email="other@example.com")
-    kept = await service.start(user, SOURCE, T0)
-    await service.start(other_user, SOURCE, T0)
+    kept = await service.start(await locked(account_db, user), SOURCE, T0)
+    await service.start(await locked(account_db, other_user), SOURCE, T0)
     await account_db.commit()
 
-    assert await service.revoke_others(user.id, kept.session_id, T0) == 0
+    assert await service.revoke_others(await locked(account_db, user.id), kept.session_id, T0) == 0
     await account_db.commit()
 
     [other_row] = await sessions_of(account_db, other_user.id)
@@ -75,11 +76,11 @@ async def test_revoke_others_does_not_commit(account_db: AsyncSession) -> None:
     service = _service(account_db)
     user = await add_user(account_db)
     user_id = user.id
-    kept = await service.start(user, SOURCE, T0)
-    other = await service.start(user, SOURCE, T0)
+    kept = await service.start(await locked(account_db, user), SOURCE, T0)
+    other = await service.start(await locked(account_db, user), SOURCE, T0)
     await account_db.commit()
 
-    await service.revoke_others(user_id, kept.session_id, T0)
+    await service.revoke_others(await locked(account_db, user_id), kept.session_id, T0)
     await account_db.rollback()
 
     rows = {row.id: row for row in await sessions_of(account_db, user_id)}

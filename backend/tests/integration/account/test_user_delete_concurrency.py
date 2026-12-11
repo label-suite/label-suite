@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.auth import Principal
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import User
-from app.modules.account.repository import UserRepository
+from app.modules.account.repository.account_lock import AsyncLockPause, LockPoint
 from app.modules.account.service import SessionService, UserDeletionService
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import add_user, reload_user
@@ -36,18 +36,14 @@ KEYS = TokenKeys.derive(SecretStr(TEST_AUTH_SECRET))
 HOLD_SECONDS = 0.5
 
 
-class HoldingTarget(UserRepository):
-    """Runs ``while_locked`` right after the target is locked, then carries on."""
+def _holding_target(while_locked: Callable[[], Awaitable[None]]) -> AsyncLockPause:
+    """Run ``while_locked`` right after the target is locked, then carry on."""
 
-    def __init__(self, session: AsyncSession, while_locked: Callable[[], Awaitable[None]]):
-        super().__init__(session)
-        self._while_locked = while_locked
+    async def pause(point: LockPoint, _user_id: uuid.UUID) -> None:
+        if point == "target_locked":
+            await while_locked()
 
-    async def lock(self, user_id: uuid.UUID) -> bool:
-        """Lock as usual, then hand control to ``while_locked`` before returning."""
-        locked = await super().lock(user_id)
-        await self._while_locked()
-        return locked
+    return pause
 
 
 def _principal(user: User) -> Principal:
@@ -87,7 +83,7 @@ async def test_two_deletions_at_once_both_succeed_and_delete_once(
             db,
             sessions=sessions,
             code_source=drawing,
-            users=HoldingTarget(db, start_a2_and_wait),
+            pause=_holding_target(start_a2_and_wait),
         ).delete(_principal(a1), x.id)
     (late,) = await asyncio.gather(*second, return_exceptions=True)
 

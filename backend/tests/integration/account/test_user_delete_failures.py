@@ -30,7 +30,7 @@ from app.modules.account.models import (
     User,
     UserDeletionRequest,
 )
-from app.modules.account.repository import AnonymizedValues, ManagedUserRepository
+from app.modules.account.repository import AnonymizedValues, LockedAccount, ManagedUserRepository
 from app.modules.account.service import (
     AccountUpdateConflictError,
     SessionService,
@@ -198,9 +198,11 @@ class _Managed(ManagedUserRepository):
     async def code_taken(self, code: str) -> bool:
         return await super().code_taken(code) if self._taken is None else self._taken
 
-    async def anonymize_if_deactivated(self, user_id: uuid.UUID, values: AnonymizedValues) -> bool:
+    async def anonymize_if_deactivated(
+        self, account: LockedAccount, values: AnonymizedValues
+    ) -> bool:
         if self._anonymize is None:
-            return await super().anonymize_if_deactivated(user_id, values)
+            return await super().anonymize_if_deactivated(account, values)
         return self._anonymize
 
 

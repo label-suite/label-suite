@@ -275,15 +275,15 @@ sequenceDiagram
 
 帳號：登入（Email 與密碼、Google）、自行註冊（送出與點驗證連結）、用一次性連結設定密碼（申請重設、開啟連結時檢查、設定密碼；重設與受邀兩種用途共用使用連結的那一段）、一段登入狀態的開始、延續與結束、之後每個模組共用的「目前是誰」判定所需的資料讀取，以及建立第一位 Seeder 管理員的初始化指令。十三個端點的資源直接接在 `/api/v1` 後面（api-agent-rules A1 不插模組段）；規格依據是 01-01、01-02、01-03、01-05 與 06-01；第十三個是不需登入的「點換 Email 的驗證連結」（01-04）。
 
-個人設定（01-04）另有十三個端點：讀與改自己的姓名與聯絡方式、讀取本人頭像與一併儲存頭像及個人資料、改密碼或補設密碼、讀與存通知偏好、從個人設定連結 Google 帳號（開始與完成）、把連結的 Google 帳號換成另一個（開始與完成）、送出新 Email 與重新寄送驗證信。十三個都掛 `require_permission`：三個讀取與存通知偏好用 `account.profile.view`（編輯格被關掉時通知偏好仍可存），其餘九個寫入（`updateCurrentProfile`、`updateCurrentProfileAvatar`、`updateCurrentPassword`、`createEmailChange`、`createEmailChangeResend` 與連結、更換 Google 的四個）同時要求 `account.profile.view` 與 `account.profile.edit`，兩格都要開，任一格關掉回 `403`；個人資料的讀取另回 `canEdit`（呼叫者自己的 `account.profile.edit` 那一格，由 `Authorizer.allows_system_role` 算出，不因它關掉而拒絕），點換 Email 驗證連結時，`EmailChangeVerificationService` 以同一個方法看權杖所屬帳號的那一格，關掉時回 `400 ACCOUNT_LINK_UNUSABLE`，只作用在呼叫者自己的帳號，路徑與 body 都沒有帳號識別碼。改密碼只撤銷其他裝置、`credential_version` 不加，並在同一筆交易作廢這個帳號所有未使用的設定密碼連結；第一次連結 Google 撤銷全部裝置、`credential_version` 加一、清掉本地密碼，不作廢設定密碼連結；更換 Google 帳號只開給已連結而且有本地密碼的帳號，同樣撤銷全部裝置、`credential_version` 加一、取消待驗證的 Email 變更、不作廢設定密碼連結，但**保留本地密碼**，commit 之後在回應送出之後排一封通知信到平台登入用的 Email（沒有寄信服務時不寄，排不進佇列時只記一行 log、不補寄）。第一次連結（含登入頁的自動連結）與更換都在寫入的同一筆交易以 `AuditRecorder` 寫一筆 `user.google_linked` 或 `user.google_changed`，選到目前連結的那一個或沒有成功都不寫。帳號有本地密碼時，改密碼、開始連結或更換 Google 與送出新 Email 都要先輸入現有密碼；這幾處共用一個以登入狀態為範圍的嘗試次數，合計輸錯 10 次後同一段登入狀態 30 分鐘內這幾處都回 `429`，輸對一次歸零，不鎖帳號、不影響其他登入狀態與登入失敗鎖定（`ReauthLimitService`，計數與登入失敗鎖定同一個 Redis store、不同鍵前綴與金鑰）。改密碼與完成連結的寫入都是條件式 `UPDATE`；完成更換先以 `lock_for_sign_in` 在憑證與帳號狀態都沒變時鎖列再重讀，之後才寫；同時送出的另一個改動先寫入、或帳號在讀取之後被停用或刪除時回 `409`、什麼都不寫。
+個人設定（01-04）另有十三個端點：讀與改自己的姓名與聯絡方式、讀取本人頭像與一併儲存頭像及個人資料、改密碼或補設密碼、讀與存通知偏好、從個人設定連結 Google 帳號（開始與完成）、把連結的 Google 帳號換成另一個（開始與完成）、送出新 Email 與重新寄送驗證信。十三個都掛 `require_permission`：三個讀取與存通知偏好用 `account.profile.view`（編輯格被關掉時通知偏好仍可存），其餘九個寫入（`updateCurrentProfile`、`updateCurrentProfileAvatar`、`updateCurrentPassword`、`createEmailChange`、`createEmailChangeResend` 與連結、更換 Google 的四個）同時要求 `account.profile.view` 與 `account.profile.edit`，兩格都要開，任一格關掉回 `403`；個人資料的讀取另回 `canEdit`（呼叫者自己的 `account.profile.edit` 那一格，由 `Authorizer.allows_system_role` 算出，不因它關掉而拒絕），點換 Email 驗證連結時，`EmailChangeVerificationService` 以同一個方法看權杖所屬帳號的那一格，關掉時回 `400 ACCOUNT_LINK_UNUSABLE`，只作用在呼叫者自己的帳號，路徑與 body 都沒有帳號識別碼。改密碼只撤銷其他裝置、`credential_version` 不加，並在同一筆交易作廢這個帳號所有未使用的設定密碼連結；第一次連結 Google 撤銷全部裝置、`credential_version` 加一、清掉本地密碼，不作廢設定密碼連結；更換 Google 帳號只開給已連結而且有本地密碼的帳號，同樣撤銷全部裝置、`credential_version` 加一、取消待驗證的 Email 變更、不作廢設定密碼連結，但**保留本地密碼**，commit 之後在回應送出之後排一封通知信到平台登入用的 Email（沒有寄信服務時不寄，排不進佇列時只記一行 log、不補寄）。第一次連結（含登入頁的自動連結）與更換都在寫入的同一筆交易以 `AuditRecorder` 寫一筆 `user.google_linked` 或 `user.google_changed`，選到目前連結的那一個或沒有成功都不寫。帳號有本地密碼時，改密碼、開始連結或更換 Google 與送出新 Email 都要先輸入現有密碼；這幾處共用一個以登入狀態為範圍的嘗試次數，合計輸錯 10 次後同一段登入狀態 30 分鐘內這幾處都回 `429`，輸對一次歸零，不鎖帳號、不影響其他登入狀態與登入失敗鎖定（`ReauthLimitService`，計數與登入失敗鎖定同一個 Redis store、不同鍵前綴與金鑰）。改密碼、完成連結與完成更換都在驗證之後經帳號寫入入口（`may_sign_in` 加讀到的憑證）鎖列重讀，之後才寫；同時送出的另一個改動先寫入、或帳號在讀取之後被停用或刪除時回 `409`、什麼都不寫。
 
-使用者管理（06-01）另有八個端點：帳號列表、單一帳號、新增帳號、編輯姓名與 Email 與系統角色、停用與啟用、刪除已停用的帳號、重發設定密碼信、單一帳號的異動紀錄。讀的三個掛 `require_permission(admin.user_management.view)`，寫的五個掛 `admin.user_management.manage`；兩格對系統管理員固定開、對平台成員固定關。帳號狀態有三種：啟用、停用與已刪除（`anonymized_at` 有值）。`UserDirectoryService` 只讀，列表不給狀態時只列啟用與停用、狀態給 `deleted` 時只列已刪除，關鍵字只比對未刪除帳號的姓名與 Email，依 `created_at DESC, id DESC` 排序；已刪除的帳號回 `name`、`email` 為 `null` 與 `deletedCode`（短碼），單一帳號與異動紀錄照常可讀，並推導「尚未設定密碼」（`hashed_password` 與 `google_subject` 都為空）與「信未寄出」（尚未設定密碼、啟用中、部署沒有寄信服務）；異動紀錄直接讀 `audit_events` 中目標是這個帳號的列，只回登錄欄位的前後值。`UserInvitationService` 負責新增與重發，**先寄後寫**：唯讀檢查後先結束交易，以 `MailService.send_now` 當場寄一次；`FAILED` 時什麼都不寫並回 `503`，`SENT` 或 `NOT_CONFIGURED` 才開交易寫帳號、作廢舊連結、寫 `invite` 連結（24 小時）與異動紀錄並 commit，`NOT_CONFIGURED` 時 commit 之後以 `record_unsent_link` 把連結交給部署者。`UserAdminService` 負責編輯、停用與啟用，一筆交易做完：會改到角色或啟用狀態時先鎖全部啟用中的系統管理員列、再鎖目標列、再重讀，擋下 Seeder 管理員的停用與降級，以及會讓平台沒有啟用中系統管理員的停用與降級（`409`）；改 Email 與停用時 `credential_version` 加一、`revoke_all`、作廢設定密碼連結、以 `delete_for_user` 取消待驗證的 Email 變更；目標是操作者自己時回報這一台已登出，router 清三個登入 cookie。每種異動在同一筆交易以 `AuditRecorder` 寫一筆，一次儲存同時改了姓名或 Email 與系統角色時寫兩筆；寫入衝突一律 rollback 後回 `409 ACCOUNT_UPDATE_CONFLICT`。`UserDeletionService` 負責刪除，一筆交易做完：`UserRepository.lock` 鎖目標列、`ManagedUserRepository.get(fresh=True)` 重讀；已刪除的帳號什麼都不寫、照樣回成功（`204`，不多記一筆），Seeder 管理員丟 `SeederProtectedError`、啟用中丟 `UserNotDeactivatedError`（都是 `409`）；否則配發短碼、以條件式 `UPDATE` 就地匿名化（只在停用、未匿名化、不是 Seeder 時成立）、新增 `user_deletion_request`、清掉登入狀態的 `source_info`、作廢設定密碼連結、取消待驗證的 Email 變更、為原頭像寫一筆立即到期的回收候選、記 `user.deleted`、清掉這個帳號在稽核紀錄裡的個資，最後 commit；任何一步失敗都 rollback。編輯、停用、啟用與重發遇到已刪除的帳號一律丟 `UserDeletedError`（`409`），什麼都不寫。
+使用者管理（06-01）另有八個端點：帳號列表、單一帳號、新增帳號、編輯姓名與 Email 與系統角色、停用與啟用、刪除已停用的帳號、重發設定密碼信、單一帳號的異動紀錄。讀的三個掛 `require_permission(admin.user_management.view)`，寫的五個掛 `admin.user_management.manage`；兩格對系統管理員固定開、對平台成員固定關。帳號狀態有三種：啟用、停用與已刪除（`anonymized_at` 有值）。`UserDirectoryService` 只讀，列表不給狀態時只列啟用與停用、狀態給 `deleted` 時只列已刪除，關鍵字只比對未刪除帳號的姓名與 Email，依 `created_at DESC, id DESC` 排序；已刪除的帳號回 `name`、`email` 為 `null` 與 `deletedCode`（短碼），單一帳號與異動紀錄照常可讀，並推導「尚未設定密碼」（`hashed_password` 與 `google_subject` 都為空）與「信未寄出」（尚未設定密碼、啟用中、部署沒有寄信服務）；異動紀錄直接讀 `audit_events` 中目標是這個帳號的列，只回登錄欄位的前後值。`UserInvitationService` 負責新增與重發，**先寄後寫**：唯讀檢查後先結束交易，以 `MailService.send_now` 當場寄一次；`FAILED` 時什麼都不寫並回 `503`，`SENT` 或 `NOT_CONFIGURED` 才開交易寫帳號、作廢舊連結、寫 `invite` 連結（24 小時）與異動紀錄並 commit，`NOT_CONFIGURED` 時 commit 之後以 `record_unsent_link` 把連結交給部署者。`UserAdminService` 負責編輯、停用與啟用，一筆交易做完：會改到角色或啟用狀態時先鎖全部啟用中的系統管理員列、再鎖目標列、再重讀，擋下 Seeder 管理員的停用與降級，以及會讓平台沒有啟用中系統管理員的停用與降級（`409`）；改 Email 與停用時 `credential_version` 加一、`revoke_all`、作廢設定密碼連結、以 `delete_for_user` 取消待驗證的 Email 變更；目標是操作者自己時回報這一台已登出，router 清三個登入 cookie。每種異動在同一筆交易以 `AuditRecorder` 寫一筆，一次儲存同時改了姓名或 Email 與系統角色時寫兩筆；寫入衝突一律 rollback 後回 `409 ACCOUNT_UPDATE_CONFLICT`。`UserDeletionService` 負責刪除，一筆交易做完：經帳號寫入入口（`exists`）鎖目標列並重讀；已刪除的帳號什麼都不寫、照樣回成功（`204`，不多記一筆），Seeder 管理員丟 `SeederProtectedError`、啟用中丟 `UserNotDeactivatedError`（都是 `409`）；否則配發短碼、以條件式 `UPDATE` 就地匿名化（只在停用、未匿名化、不是 Seeder 時成立）、新增 `user_deletion_request`、清掉登入狀態的 `source_info`、作廢設定密碼連結、取消待驗證的 Email 變更、為原頭像寫一筆立即到期的回收候選、記 `user.deleted`、清掉這個帳號在稽核紀錄裡的個資，最後 commit；任何一步失敗都 rollback。編輯、停用、啟用與重發遇到已刪除的帳號一律丟 `UserDeletedError`（`409`），什麼都不寫。
 
 本人頭像由 `ProfileService` 以登入者專屬的 `UploadScope` 交給私有儲存。`users.avatar_url` 保存已提交的私有參照與已驗證的格式，清空即恢復預設頭像。個人設定與登入狀態提供版本化的本人圖片網址，讀取時再核對目前帳號與版本。姓名、聯絡方式及本次選取或移除的頭像在同一次交易提交。文字 PATCH 與頭像 PUT 都先鎖定並重讀本人資料列。更換頭像時先發佈新批次，確認交易失敗才清除該批；提交結果不明時保留檔案，以便後續讀回已提交的參照。
 
-頭像實體檔回收以 `account_avatar_reclaim_candidate` 記錄已確認解除的本人舊參照。替換或移除頭像的同一筆交易以原子 upsert 寫候選，`ProfileService` 以 `AvatarReclaimPolicy.eligible_at` 計算 `eligible_at`，預設為 `detached_at` 加 24 小時；同一物件再次解除引用時，兩個時間各自只保留較晚值。每日工作只處理已到期的候選，刪檔前由同步 `AvatarReclaimRepository` 鎖定使用者列並讀取 `users.avatar_url`。物件再次成為現用頭像時只移除候選，不刪檔；安全刪除成功或物件已不存在後才刪候選。本次不掃描沒有候選的孤兒檔。
+頭像實體檔回收以 `account_avatar_reclaim_candidate` 記錄已確認解除的本人舊參照。替換或移除頭像的同一筆交易以原子 upsert 寫候選，`ProfileService` 以 `AvatarReclaimPolicy.eligible_at` 計算 `eligible_at`，預設為 `detached_at` 加 24 小時；同一物件再次解除引用時，兩個時間各自只保留較晚值。每日工作只處理已到期的候選，刪檔前經同步的帳號寫入入口 `SyncAccountWriteGate`（`exists`）鎖定使用者列並重讀 `users.avatar_url`。物件再次成為現用頭像時只移除候選，不刪檔；安全刪除成功或物件已不存在後才刪候選。本次不掃描沒有候選的孤兒檔。
 
-換 Email：每個帳號同時最多一筆待驗證的變更（`account_email_change_request` 以帳號為主鍵，只留目前那一列）。送出新 Email 時依序確認部署有寄信服務（沒有就 `409`、不計數）、現有密碼（有本地密碼時）、這個帳號一小時內送出與重新寄送合計不到 5 次（`EmailChangeLimitService`，計數與登入失敗鎖定同一個 Redis store、另一支固定時間窗的 Lua、不同鍵前綴與金鑰；Redis 連不上時放行並寫一行 `WARNING`）、新 Email 不是自己的也沒有別的帳號在用，再於寫入的交易一開始以條件式 `UPDATE` 重新核對帳號的憑證（`credential_version`、密碼雜湊、Google 連結都等於驗現有密碼時讀到的值）並鎖住 `users` 那一列，之後才以新列取代舊列、commit，commit 之後才排信；重新寄送另要距上一次寄信滿 60 秒，以條件式 `UPDATE` 換掉權杖與兩個時間。驗證信排不進佇列（或排的當下發現沒有寄信服務）時另開交易把那一列還原成送出前的樣子，再回 `503`（或 `409`）。點驗證連結不需登入：一筆交易以權杖找到那一列、以 `UserRepository.lock` 先鎖住帳號的 `users` 那一列（與送出、四種憑證異動同樣先 `users` 再待驗證的變更），再以條件式 `DELETE` 用掉那一列，再確認帳號啟用、未匿名化、新 Email 沒被占用，條件式 `UPDATE` 換掉 `users.email` 並把 `credential_version` 加一、作廢設定密碼連結、撤銷全部登入狀態後 commit；任何一步失敗都 rollback，那一列與連結因此照常可用。不讀 `mail_configured()`。只有這一台的 refresh cookie 屬於被換 Email 的帳號時，回應才清這一台的登入 cookie。改密碼、第一次設密碼、用連結重設密碼、從個人設定或 Google 登入時連結 Google，都在各自的交易內以 `EmailChangeRequestRepository.delete_for_user` 取消待驗證的變更；06-01 改 Email 與停用帳號之後也用同一個方法。
+換 Email：每個帳號同時最多一筆待驗證的變更（`account_email_change_request` 以帳號為主鍵，只留目前那一列）。送出新 Email 時依序確認部署有寄信服務（沒有就 `409`、不計數）、現有密碼（有本地密碼時）、這個帳號一小時內送出與重新寄送合計不到 5 次（`EmailChangeLimitService`，計數與登入失敗鎖定同一個 Redis store、另一支固定時間窗的 Lua、不同鍵前綴與金鑰；Redis 連不上時放行並寫一行 `WARNING`）、新 Email 不是自己的也沒有別的帳號在用，再於寫入的交易一開始經帳號寫入入口（`may_sign_in` 加驗現有密碼時讀到的 `credential_version`、密碼雜湊、Google 連結）鎖住 `users` 那一列並重讀，不成立就回 `409`、什麼都不寫，之後才以新列取代舊列、commit，commit 之後才排信；重新寄送另要距上一次寄信滿 60 秒，先經入口（`may_sign_in`，不成立回 `401`），再以條件式 `UPDATE` 換掉權杖與兩個時間。驗證信排不進佇列（或排的當下發現沒有寄信服務）時另開交易把那一列還原成送出前的樣子，再回 `503`（或 `409`）。點驗證連結不需登入：一筆交易以權杖找到那一列、經帳號寫入入口（`may_sign_in`）先鎖住帳號的 `users` 那一列並重讀（與送出、四種憑證異動同樣先 `users` 再待驗證的變更；帳號不在、停用或已刪除就回 `400`），再以條件式 `DELETE` 用掉那一列，再確認新 Email 沒被占用，以 `change_email` 換掉 `users.email` 並把 `credential_version` 加一、作廢設定密碼連結、撤銷全部登入狀態後 commit；任何一步失敗都 rollback，那一列與連結因此照常可用。不讀 `mail_configured()`。只有這一台的 refresh cookie 屬於被換 Email 的帳號時，回應才清這一台的登入 cookie。改密碼、第一次設密碼、用連結重設密碼、從個人設定或 Google 登入時連結 Google，都在各自的交易內以 `EmailChangeRequestRepository.delete_for_user` 取消待驗證的變更；06-01 改 Email 與停用帳號之後也用同一個方法。
 
 Email 與密碼登入有失敗鎖定：同一個正規化 Email 從同一個來源位址嘗試 10 次後擋 30 分鐘，被擋住期間正確密碼也擋、不計入也不延長；登入成功一次就歸零，未滿 10 次的計數 30 天沒再嘗試就歸零。判斷在 `PasswordLoginService.login` 查帳號之前（`LoginLockoutService.admit`），所以回應與帳號存不存在無關；計數放在 Redis 的 `/2`，鍵是 HMAC、不含 Email 與位址；Redis 連不上時放行、不計數，寫一行 `WARNING`。Google 登入、延續與欄位驗證失敗不經過它。
 
@@ -293,7 +293,7 @@ Email 與密碼登入有失敗鎖定：同一個正規化 Email 從同一個來�
 | :--- | :--- | :--- |
 | Router | `router/`（套件） | 合起來超過 400 行（B11），拆成 `auth.py`（下列十三個）、`profile.py`（個人設定的九個）、`google_link.py`（個人設定裡連結與更換 Google 帳號的四個）與 `users.py`（使用者管理），`router/__init__.py` 把四個 `APIRouter` 合成一個 `router` 交給 `app.main`。十三個登入與帳號流程的 handler：`get_auth_options`、`create_session`、`get_current_session`、`create_session_refresh`、`delete_current_session`、`get_google_authorization`、`create_google_session`、`create_registration`（`202`）、`create_registration_verification`、`create_password_reset_request`（`202`，回應送出後才以 FastAPI 的 `BackgroundTasks` 執行 `PasswordResetService.deliver`）、`create_password_link_check`（`200`）、`create_password_link_redemption`（`200`）、`create_email_change_verification`（`204`，不需登入；service 回報這一台的 refresh cookie 屬於被換 Email 的帳號時才清三個登入 cookie）。組 `SourceInfo`、發與清 cookie 一律經 `core.cookies.SessionCookies`、在四個建立登入狀態的 `201` 回應（密碼登入、延續、Google 登入完成、點驗證連結）加 `Location: /api/v1/current-session`；錯誤回應也要清 cookie 時，在接住後重丟的錯誤上設 `response_hook`（見 [§錯誤怎麼對到 envelope](#錯誤怎麼對到-envelope)）。頭像表單由同目錄的 `avatar_form.py` 計算實收請求大小、驗證 multipart 欄位，並在處理結束時關閉暫存檔。個人設定在 `profile.py` 的九個 handler：`get_current_profile`、`update_current_profile`、`get_current_profile_avatar`、`update_current_profile_avatar`、`update_current_password`（`204`，不碰 cookie）、`get_notification_preferences`、`update_notification_preferences`、`create_email_change`（`201`）與 `create_email_change_resend`（`201`），兩者都帶 `Location: /api/v1/current-profile`，後兩個另以路由的 `dependencies` 掛 `require_email_change`，部署沒有寄信服務時在驗 body 之前回 `409`。連結與更換 Google 帳號的四個 handler 在 `google_link.py`，掛 `profile.py` 的 `REQUIRE_EDIT`：`create_google_link_authorization` 與 `create_google_link_change_authorization`（都設 Google 流程 cookie）、`create_google_link`（`204`；成功時清三個登入 cookie 與流程 cookie，失敗時以 `response_hook` 只清流程 cookie）、`create_google_link_change`（`204`；成功時清三個登入 cookie 與流程 cookie，並把 service 回的通知交給 `BackgroundTasks`，回應送出之後才執行 `GoogleAccountChangeService.notify`；失敗、選到目前連結的那一個與寫入衝突都以 `response_hook` 只清流程 cookie）。使用者管理的七個 handler 在 `users.py`：`list_users`、`get_user`、`create_user`（`201`，`Location: /api/v1/users/{id}`）、`update_user`、`update_account_status`、`delete_user`（`204` 沒有 body，不碰 cookie）、`create_password_setup_mail`（`201`，`Location` 指向該帳號）、`list_account_changes`；`update_user` 與 `update_account_status` 在 service 回報這一台已登出時以 `SessionCookies.clear` 清三個登入 cookie |
 | Service | `service/`（套件） | 合起來超過 400 行（B11），所以拆成套件；import-linter 仍把 `app.modules.account.service` 當成同一層，呼叫端只從 `service/__init__.py` import。交易都由這一層 commit，依賴工廠也在這裡，各檔見下表 |
-| Repository | `repository/`（套件） | `users.py` 的 `UserRepository` 維持 async request 專用，`names_of(user_ids)` 一次讀多個帳號的識別碼、姓名、`anonymized_at` 與短碼這四欄，回 `UserNameRow` 的清單（給 `actor_names`）；`avatar_reclaims.py` 保留 async 寫候選與同步到期回收，並提供依 dialect 選原生 `INSERT` 的 `dialect_insert(session, model)` 與候選專用的 `candidate_insert(session, values)`（`upsert` 與掃描的 insert-if-absent 共用，不支援的 dialect 丟 `RuntimeError("unsupported_database")`）；`avatar_orphan_sweeps.py` 的同步 `AvatarOrphanSweepRepository` 讀 `profile-avatar` 單列游標，`start_cycle`、`advance_cursor`、`complete_cycle` 都是比較後寫入（重開一輪時以讀到的 `last_completed_at` 為條件的 `UPDATE`，推進與完成以讀到的位置為條件，建列時 `ON CONFLICT DO NOTHING`），以影響列數回 `bool`，另以 `candidate_insert` 加 `ON CONFLICT DO NOTHING` 保存首次確認。帳號列鎖定沿用 `AvatarReclaimRepository.lock_user_and_get_avatar`。使用者管理另有 `managed_users.py` 的 `ManagedUserRepository`（列表的搜尋、篩選、計數，條件是值物件 `UserFilters`（`keyword`、`role`、`state`：`None` 為啟用與停用、`active`、`inactive`、`deleted`），關鍵字跳脫 `%`、`_`、`\` 後比對 `lower(name)` 與 `email`，且只比對 `anonymized_at` 為空的列；`get` 讀單一帳號，含已匿名化的；`lock_active_admins` 以對自己做一次 `UPDATE` 鎖住全部啟用中的系統管理員列；`count_active_admins(excluding)`；改姓名、角色與條件式停用、啟用；`code_taken(code)` 查短碼是否已被使用；`anonymize_if_deactivated(user_id, values)` 以條件式 `UPDATE` 就地匿名化，只在停用、未匿名化、不是 Seeder 時成立，以影響列數回 `bool`）、`account_changes.py` 的 `AccountChangeRepository`（讀 `audit_events` 中 `target_type = 'user'`、目標是這個帳號且 `action` 是七個 `user.*` 動作之一的列，左外連 `users` 取操作者目前的姓名與短碼，依 `occurred_at DESC, id DESC`，一列回一個 `AccountChangeRow`；`clear_personal_data_of(user_id)` 以 `core.audit_retention` 的 `personal_data_of_target` 與 `clear_personal_data` 每批至多 1000 筆、清到沒有為止，回清掉的筆數）與 `deletion_requests.py` 的 `UserDeletionRequestRepository`（`add(user_id, requested_at)`，只新增）；`sessions.py` 的 `AccountSessionRepository` 另有 `clear_source_info_for_user(user_id)`。Repository 不碰檔案系統、不 commit；兩種資料庫共用相同方法簽章與排序 |
+| Repository | `repository/`（套件） | `users.py` 的 `UserRepository` 維持 async request 專用，`names_of(user_ids)` 一次讀多個帳號的識別碼、姓名、`anonymized_at` 與短碼這四欄，回 `UserNameRow` 的清單（給 `actor_names`）；`avatar_reclaims.py` 保留 async 寫候選與同步到期回收，並提供依 dialect 選原生 `INSERT` 的 `dialect_insert(session, model)` 與候選專用的 `candidate_insert(session, values)`（`upsert` 與掃描的 insert-if-absent 共用，不支援的 dialect 丟 `RuntimeError("unsupported_database")`）；`avatar_orphan_sweeps.py` 的同步 `AvatarOrphanSweepRepository` 讀 `profile-avatar` 單列游標，`start_cycle`、`advance_cursor`、`complete_cycle` 都是比較後寫入（重開一輪時以讀到的 `last_completed_at` 為條件的 `UPDATE`，推進與完成以讀到的位置為條件，建列時 `ON CONFLICT DO NOTHING`），以影響列數回 `bool`，另以 `candidate_insert` 加 `ON CONFLICT DO NOTHING` 保存首次確認。帳號列鎖定經同步的 `SyncAccountWriteGate`。`account_lock.py`（`AccountRowLock`、`SyncAccountRowLock`，只由入口 import）與 `locked_account.py`（`LockedAccount`、`Credentials`、`ensure_held`、`StaleAccountLockError`）見 §帳號寫入入口；寫帳號或帳號擁有資料的方法第一個參數都是 `LockedAccount`，開頭先呼叫 `ensure_held`。使用者管理另有 `managed_users.py` 的 `ManagedUserRepository`（列表的搜尋、篩選、計數，條件是值物件 `UserFilters`（`keyword`、`role`、`state`：`None` 為啟用與停用、`active`、`inactive`、`deleted`），關鍵字跳脫 `%`、`_`、`\` 後比對 `lower(name)` 與 `email`，且只比對 `anonymized_at` 為空的列；`get` 讀單一帳號，含已匿名化的；`active_admin_conditions()` 是啟用中、未刪除系統管理員的條件，與 `AccountRowLock.acquire_with_active_admins` 共用；`count_active_admins(excluding)`；改姓名、角色與條件式停用、啟用；`code_taken(code)` 查短碼是否已被使用；`anonymize_if_deactivated(account, values)` 以條件式 `UPDATE` 就地匿名化，只在停用、未匿名化、不是 Seeder 時成立，以影響列數回 `bool`）、`account_changes.py` 的 `AccountChangeRepository`（讀 `audit_events` 中 `target_type = 'user'`、目標是這個帳號且 `action` 是七個 `user.*` 動作之一的列，左外連 `users` 取操作者目前的姓名與短碼，依 `occurred_at DESC, id DESC`，一列回一個 `AccountChangeRow`；`clear_personal_data_of(account)` 以 `core.audit_retention` 的 `personal_data_of_target` 與 `clear_personal_data` 每批至多 1000 筆、清到沒有為止，回清掉的筆數）與 `deletion_requests.py` 的 `UserDeletionRequestRepository`（`add(account, requested_at)`，只新增）；`sessions.py` 的 `AccountSessionRepository` 另有 `clear_source_info_for_user(account)`。Repository 不碰檔案系統、不 commit；兩種資料庫共用相同方法簽章與排序 |
 | Tasks | `tasks.py` | 六支每日工作：既有五支 `purge_*` 加 `reclaim_avatar_files`；全部 `bind=True`、`ignore_result=True`、`max_retries=0`、不收參數。頭像工作呼叫 `reclaim_avatar_objects(db, root, *, clock=utc_now, timer=time.monotonic, sweep_policy=None)`：以注入的 `timer` 算一次共享 deadline（單調秒數：`timer()` 加 `AvatarReclaimPolicy.time_budget` 的 240 秒），並把同一個 `clock` 與 `timer` 交給兩個 service，先 `AvatarReclaimService.reclaim(deadline=...)` 處理已到期候選，再以 `UploadListing(root)` 建 `AvatarOrphanSweepService` 並 `sweep(deadline)`；排程在 `default` 佇列受 270／300 秒 soft／hard 上限。回收與掃描都以每個物件一筆短交易。`avatar_reclaim_line(reclaim, sweep)` 輸出十四欄固定 log：既有七欄後依序是 `scanProcessed`、`scanReferenced`、`scanConfirmed`、`scanUnknownOwner`、`scanPages`、`scanFailed`、`scanComplete`，只有數字與 `true`／`false`，不寫帳號、物件鍵或檔案路徑 |
 | Models | `models/`（套件） | `registration_requests.py` 放 `AccountRegistrationRequest`、`deletion_requests.py` 放 `UserDeletionRequest`（`user_deletion_request`），兩者都由 `__init__.py` import 並 re-export，呼叫端照舊從 `app.modules.account.models` import；`User` 加 `anonymized_code`（`CHAR(6)`、可空、唯一索引）；`avatar_reclaims.py` 放 `AccountAvatarReclaimCandidate` 與孤兒掃描游標 `AccountAvatarOrphanScanCursor`；`__init__.py` import 這個檔案，兩個 model 因此登記到同一份 metadata，但只 re-export `AccountAvatarReclaimCandidate`，游標的使用者從 `app.modules.account.models.avatar_reclaims` 直接 import。import-linter 仍視為 `app.modules.account.models` 層，欄位見[候選資料表字典](./data-table-dictionary.mdx)的 `account` 組 |
 | Schemas | `schemas/`（套件） | 合起來超過 400 行（B11），拆成 `auth.py`（下列）、`profile.py`（個人設定）與 `fields.py`（共用的欄位型別），呼叫端只從 `schemas/__init__.py` import；`fields.py` 放姓名的共用型別 `DisplayName`（註冊與個人設定都用它）、正規化並檢查形狀與長度的 Email 型別 `NormalizedEmail`（註冊與換 Email 都用它）與新密碼組成規則的檢查 `check_password_policy`。個人設定的 request 有 `ProfileUpdateRequest`（`name`、`contactInfo`）、`AvatarFields`（沿用兩欄，另驗證 `avatarAction`）、`PasswordUpdateRequest`（`currentPassword` 可省略、`newPassword`，不收確認密碼）、`NotificationPreferencesUpdateRequest`（每個可設定事件一列、不得重複或缺漏）、`GoogleLinkAuthorizationRequest`（`currentPassword` 可省略，與 `PasswordUpdateRequest` 同一個型別）、`GoogleLinkRequest`（`code`、`state`）、`GoogleLinkChangeAuthorizationRequest`（`currentPassword` 必填，同一個型別）、`GoogleLinkChangeRequest`（`code`、`state`）、`EmailChangeRequest`（`newEmail`、`currentPassword` 可省略）、`EmailChangeResendRequest`（空物件 `{}`）；response 有 `ProfileData`（姓名、聯絡方式、本人頭像網址、遮住一部分的 Email、有沒有本地密碼、Google 連結狀態與顯示用 Email、部署能不能自行換 Email、還沒過期的待驗證變更）、`PendingEmailChangeData`（待驗證的新 Email 與重新寄送還要等幾秒，只回給本人）與 `NotificationPreferencesData`，同樣**不回**完整 Email、密碼雜湊、`google_subject` 與 `credential_version`。登入與帳號流程的 request 有 `LoginRequest`、`RefreshRequest`（一律是空物件 `{}`）、`GoogleSessionRequest`、`RegistrationRequest`（不收確認密碼與角色）、`RegistrationVerificationRequest`、`PasswordResetRequest`（只有 `email`）、`PasswordLinkCheckRequest`（只有 `token`）、`PasswordLinkRedemptionRequest`（`token`、`password`，不收確認密碼）、`EmailChangeVerificationRequest`（只有 `token`）；response 一律明列欄位（登入者自己的 `id`、`name`、`email`、`role`、`avatarUrl`；送出註冊只回正規化後的 `email`；申請重設的 `PasswordResetAcceptedData` 是空物件；檢查連結與用連結設定密碼只回連結用途 `purpose`），**不回** `hashed_password`、`google_subject`、`credential_version`、`is_seeder` 與登入狀態的識別碼。使用者管理的 `users.py`：列表的 `q`、`role`、`status`、`limit`、`offset` 由 router 逐一宣告（沒宣告的 query 參數被忽略，A2），共用的型別是 `UserListKeyword`（去前後空白後 0–254 字）、`AccountStatus`（`active`／`inactive`／`deleted`，回應與列表篩選用）與 `AccountStatusChange`（`active`／`inactive`，停用與啟用的 request 用）；request 有`UserCreateRequest` 與 `UserUpdateRequest`（`name`、`email`、`role`，沿用 `DisplayName`、`NormalizedEmail`）、`AccountStatusUpdateRequest`（`status`，型別是 `AccountStatusChange`）、`PasswordSetupMailRequest`（空物件 `{}`）；刪除沒有 request body；response 有 `ManagedUserData`（`id`、`name`（已刪除時 `null`）、完整 `email`（已刪除時 `null`）、`role`、`status`、`createdAt`、`isSeeder`、`passwordSetupPending`、`setupMailUnsent`、`deletedCode`（只有已刪除時是 6 個字元的短碼））、`CreatedUserData`、`UpdatedUserData`、`PasswordSetupMailData` 與 `AccountChangeData`，同樣不回密碼雜湊、`google_subject`、`google_email`、`credential_version`、聯絡方式與任何連結 |
@@ -303,34 +303,36 @@ Email 與密碼登入有失敗鎖定：同一個正規化 Email 從同一個來�
 | `__init__.py` | 對外唯一的 import 入口，re-export 下列各檔的公開名稱 |
 | `login.py` | `PasswordLoginService`（建構子收 `LoginLockoutService`：`login` 先 `admit`、commit 之後 `succeeded`）、`LoginOptionsService`，與依賴工廠 `get_password_login_service`（多注入 `get_login_lockout_service`）、`get_login_options_service` |
 | `lockout.py` | `LoginLockoutService`（`admit` 組計數鍵、交給 store、到上限丟 `LoginLockedError`，store 不可用時放行並回 `counted=False`；`succeeded` 只在 `counted` 時清掉計數、失敗只寫 log）、`LoginLockoutPolicy`（10 次、30 分鐘、30 天；不合理時建構就丟 `ValueError`）、`LockoutTicket`（`repr` 不顯示鍵）、Protocol `LoginFailureStore`；`create_login_failure_store`（`app.main` 呼叫，建 `RedisLoginFailureStore`，不開連線）與依賴工廠 `get_login_lockout_service`（從 `app.state.login_failure_store` 與 `app.state.token_keys.lockout` 組） |
-| `email_change.py` | `EmailChangeService`（`submit`、`resend`）、`EmailChangePolicy`（連結有效期 30 分鐘、重新寄送冷卻 60 秒；`expires_at`、`resend_wait_seconds`）、模組內函式 `pending_email_change`（那一列在後端當下時間還沒過期時轉成 `PendingEmailChangeData`，`expires_at` 不晚於當下或沒有列時是 `None`；給 `profile.py` 的 `profile_data` 用）、部署沒有寄信服務時丟 `409` 的依賴 `require_email_change`，與依賴工廠 `get_email_change_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`，`PUBLIC_BASE_URL` 沒設時不組 composer，`submit` 與 `resend` 一開始就丟 `409`）。`submit` 依序：有本地密碼時經 `ReauthLimitService` 驗現有密碼、經 `EmailChangeLimitService.admit` 計一次、新 Email 等於自己的或 `users.email` 已有人用就丟 `409`（別的帳號待驗證的、還沒完成註冊的都不算）、記下舊列、以 `replace` 寫新列並 commit、排信。寫入的每一次嘗試都在同一筆交易先以 `UserRepository.lock_if_credentials_unchanged` 重新核對憑證並鎖住 `users` 那一列（憑證和驗現有密碼時讀到的 `Credentials` 不同就 rollback 後丟 `409`、什麼都不寫），再碰 `account_email_change_request`，鎖的順序與取消待驗證變更的四種憑證異動相同（先 `users` 再那一列）；主鍵撞到時 rollback 重做一次，再撞到丟 `409`。`resend` 不另外核對：憑證異動已在自己的交易刪掉那一列，`rotate_if_cooled` 受影響列數為 0，重讀後分類成 `404`。`resend` 依序：沒有還沒過期的列丟 `404`、距上一次寄信不到 60 秒丟 `429`、`rotate_if_cooled` 換權杖與兩個時間（受影響列數 0 時 rollback、重讀再分類成 `404` 或 `429`，不計數）、`admit` 計一次（已滿時 rollback 後丟 `429`，前一封的連結照常可用）、commit、排信。排信回報沒有寄信服務時另開交易 `restore` 後丟 `409`，佇列收不下時 `restore` 後丟 `503`；還原只在那一列的權杖仍是這一次寫的時才動 |
-| `email_change_verification.py` | `EmailChangeVerificationService`（`verify`）與依賴工廠 `get_email_change_verification_service`（以 `Depends(get_authorizer)` 帶入 `Authorizer`）：一筆交易依序以 `get_by_token_hash` 找到那一列（找不到丟 `400`）、以 `UserRepository.lock` 鎖住帳號的 `users` 那一列（帳號不在丟 `400`；鎖的順序與送出相同，先 `users` 再待驗證的變更）、以 `take_if_usable` 刪掉那一列（權杖相符且還沒過期，受影響列數 0 丟 `400`）、確認帳號啟用且未匿名化、以建構時收到的 `Authorizer.allows_system_role` 看這個帳號的系統角色（不是點連結的人）`account.profile.edit` 那一格是否開著（關掉、缺列、矩陣版本列缺漏都丟 `400`，整筆 rollback，待驗證的變更與連結保留；讀矩陣失敗則原樣往上丟）、新 Email 不等於目前的且沒有別的帳號在用（`400`）、以 `UserRepository.change_email_if_unchanged` 換 Email 並把 `credential_version` 加一（`users.email` 唯一限制撞到丟 `400`，受影響列數 0 丟 `409`）、作廢設定密碼連結、`revoke_all`、以 `RefreshTokenRepository` 判斷這一台的 refresh cookie 是否屬於這個帳號，最後 commit；任何一步失敗都 rollback 再往上丟。回 `EmailChangeVerified`（只有 `this_device_signed_out`）。不讀 `mail_configured()` |
+| `email_change.py` | `EmailChangeService`（`submit`、`resend`）、`EmailChangePolicy`（連結有效期 30 分鐘、重新寄送冷卻 60 秒；`expires_at`、`resend_wait_seconds`）、模組內函式 `pending_email_change`（那一列在後端當下時間還沒過期時轉成 `PendingEmailChangeData`，`expires_at` 不晚於當下或沒有列時是 `None`；給 `profile.py` 的 `profile_data` 用）、部署沒有寄信服務時丟 `409` 的依賴 `require_email_change`，與依賴工廠 `get_email_change_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`，`PUBLIC_BASE_URL` 沒設時不組 composer，`submit` 與 `resend` 一開始就丟 `409`）。`submit` 依序：有本地密碼時經 `ReauthLimitService` 驗現有密碼、經 `EmailChangeLimitService.admit` 計一次、新 Email 等於自己的或 `users.email` 已有人用就丟 `409`（別的帳號待驗證的、還沒完成註冊的都不算）、記下舊列、以 `replace` 寫新列並 commit、排信。寫入的每一次嘗試都在同一筆交易先經帳號寫入入口（`may_sign_in` 加驗現有密碼時讀到的 `Credentials`）鎖住 `users` 那一列並重讀（憑證變了或帳號不能再登入就 rollback 後丟 `409`、什麼都不寫），再碰 `account_email_change_request`，鎖的順序與取消待驗證變更的四種憑證異動相同（先 `users` 再那一列）；主鍵撞到時 rollback 重做一次，再撞到丟 `409`。`resend` 依序：沒有還沒過期的列丟 `404`、距上一次寄信不到 60 秒丟 `429`、經帳號寫入入口（`may_sign_in`，帳號在讀取之後被停用或刪除就 rollback 後丟 `401`，不輪替、不計數、不寄信）、`rotate_if_cooled` 換權杖與兩個時間（受影響列數 0 時 rollback、重讀再分類成 `404` 或 `429`，不計數）、`admit` 計一次（已滿時 rollback 後丟 `429`，前一封的連結照常可用）、commit、排信。排信回報沒有寄信服務時另開交易 `restore` 後丟 `409`，佇列收不下時 `restore` 後丟 `503`；還原的交易先經帳號寫入入口（`exists`，帳號不在就不還原，照舊丟原本的錯誤）；還原只在那一列的權杖仍是這一次寫的時才動 |
+| `email_change_verification.py` | `EmailChangeVerificationService`（`verify`）與依賴工廠 `get_email_change_verification_service`（以 `Depends(get_authorizer)` 帶入 `Authorizer`）：一筆交易依序以 `get_by_token_hash` 找到那一列（找不到丟 `400`）、經帳號寫入入口（`may_sign_in`）鎖住帳號的 `users` 那一列並重讀（帳號不在、停用或已刪除丟 `400`；鎖的順序與送出相同，先 `users` 再待驗證的變更）、以 `take_if_usable` 刪掉那一列（權杖相符且還沒過期，受影響列數 0 丟 `400`）、以建構時收到的 `Authorizer.allows_system_role` 看這個帳號的系統角色（不是點連結的人）`account.profile.edit` 那一格是否開著（關掉、缺列、矩陣版本列缺漏都丟 `400`，整筆 rollback，待驗證的變更與連結保留；讀矩陣失敗則原樣往上丟）、新 Email 不等於目前的且沒有別的帳號在用（`400`）、以 `UserRepository.change_email` 換 Email 並把鎖內讀到的 `credential_version` 加一（`users.email` 唯一限制撞到丟 `400`）、作廢設定密碼連結、`revoke_all`、以 `RefreshTokenRepository` 判斷這一台的 refresh cookie 是否屬於這個帳號，最後 commit；任何一步失敗都 rollback 再往上丟。回 `EmailChangeVerified`（只有 `this_device_signed_out`）。不讀 `mail_configured()` |
 | `email_change_mail.py` | `EmailChangeMailComposer`：組換 Email 驗證信（中英雙語、繁中在前、`kind` 是 `email_change`、只有一條連結、不寫帳號狀態）與信中連結 `{PUBLIC_BASE_URL}/account/verify-email-change#token=<權杖>`；只組內容，寄送交給 `app.mail` |
 | `email_change_limit.py` | `EmailChangeLimitService`（`admit(user_id)`：以 `email-change-limit:v1:` 加 `HMAC-SHA256(TokenKeys.email_change_limit, user_id)` 為鍵，經 store 的 `hit` 計一次，這個帳號一小時內已滿 5 次時丟 `EmailChangeLimitedError`（`429`）；store 不可用時放行，寫一行 `WARNING emailChangeLimit=unavailable excType=…`，不含鍵與帳號）、`EMAIL_CHANGE_LIMIT`（值物件 `WindowLimit`：5 次、3600 秒；也是建構子 `limit`、`window_seconds` 的預設值）、Protocol `WindowCounterStore`，與依賴工廠 `get_email_change_limit_service`（從 `app.state.email_change_limit_store` 與 `app.state.token_keys.email_change_limit` 組） |
 | `reauth_limit.py` | `ReauthLimitService`（`verify_current_password(principal, hashed_password, supplied)`：以 `reauth-limit:v1:` 加 `HMAC-SHA256(TokenKeys.reauth_limit, session_id)` 為鍵，先經 store 的 `attempt` 計一次、到上限丟 `ReauthLimitedError`（`429`）不驗密碼；在 worker thread 驗證，不符丟 `CurrentPasswordInvalidError`（`400`）、計數保留；相符就 `clear`。store 不可用時放行、照常驗證，寫一行 `WARNING reauthLimit=unavailable step=… excType=…`，不含鍵）、`REAUTH_LIMIT_POLICY`（`LoginLockoutPolicy` 的另一個實例：10 次、30 分鐘、30 天）與依賴工廠 `get_reauth_limit_service`（從 `app.state.reauth_attempt_store` 與 `app.state.token_keys.reauth_limit` 組）；沿用 `lockout.py` 的 Protocol、政策與計數票，與 `LoginLockoutService` 的計數互不影響；改密碼、開始連結 Google 與送出新 Email 三處共用 |
 | `retention.py` | 同步的 `AccountRetentionService`（只給每日工作用：五個 `purge_*` 方法各清一種紀錄、各回 `RetentionOutcome`；每一批一筆交易並 commit，每批之間檢查時間預算，用完就回 `complete=False`；截止日期的「現在」取注入的 `clock`（預設 `utc_now`），時間預算以注入的 `timer`（`MonotonicClock`，預設 `time.monotonic`）量，牆上時間跳動不會提早結束或拖長一次執行；例外不接住，由 `worker_session` rollback 後原樣往上丟）、`RetentionPolicy`（13 個月、延續憑證在自然到期後多留 1 天、Email 變更申請在 `expires_at` 不晚於執行當下時清（`email_change_before` 直接回當下時間）、每批 500 列、預算 240 秒；兩條期限、註冊申請保留與重設時間窗取自 `SessionPolicy`、`RegistrationPolicy`、`PasswordResetPolicy`）、`SessionCutoffs`、`TokenCutoffs`、`RetentionOutcome`（13 個月的回推用 `core.clock.months_before`），以及 Protocol `SessionReferenceChecker` 與預設實作 `NoSessionReferences`（目前沒有標記作業，回空集合） |
 | `google_flow.py` | `GoogleOidcFlow`：登入與連結共用的 Google 流程，組 `GoogleOidcClient`（部署沒有設定 Google 時丟 `409`）、簽發流程 cookie（`state`、`nonce`、PKCE verifier、到期時刻，加上用途 `intent`（`login`、`link`、`change`）與連結、更換時綁定的帳號與登入狀態；連結用途的 `state` 以 `link.` 開頭，更換用途以 `change.` 開頭）、讀回並比對 `state` 與用途（`read`，不連 Google；用途不符、連結或更換的 cookie 缺綁定，或沒有用途欄卻要讀成連結或更換，一律當成流程不成立）、向 Google 換 ID token（`identify`；連結與更換時另收呼叫者的綁定，cookie 的綁定不符就在連 Google 之前丟出），以及以模組內函式 `display_email` 把 Google 回報的 Email 經 `normalize_email` 轉成顯示用 Email（超過 254 字為空值）；`identify` 的結果另帶 `recorded_email`，是稽核紀錄與通知信用的 Email，一定有值：顯示用 Email 為空時改用 `fold_email` 摺疊後的原值（摺疊後是空字串時用原值），截到 1024 字。唯讀屬性 `enabled` 表示部署有沒有設定 Google；依賴工廠 `get_google_oidc_flow`。建構子帶可注入的 `clock`，見下方摺疊區塊 |
-| `google.py` | `GoogleLoginService`（經 `GoogleOidcFlow` 以用途 `login` 開始與讀回流程；用途不是 `login` 的流程 cookie 一律當成流程不成立；已連結的帳號登入時更新 `google_email`；自動連結只對還沒連結任何 Google 帳號的帳號，以 `lock_for_sign_in` 鎖列重讀之後一併寫入，在同一筆交易、撤銷全部登入狀態之前以 `delete_for_user` 取消待驗證的 Email 變更，並以 `AuditRecorder` 寫 `user.google_linked`（操作者是被連結的帳號自己、角色取鎖住重讀的那一列）；已連結帳號的登入不取消；`EmailChangeRequestRepository` 可由建構子的關鍵字參數注入，失敗時由請求的 session 依賴 rollback）、`GoogleAuthorization`、依賴工廠 `get_google_login_service` |
-| `google_link.py` | `GoogleLinkService`（`begin`、`complete`）與依賴工廠 `get_google_link_service`：`begin` 依序判斷部署有設定 Google（`GoogleOidcFlow.enabled`）、帳號還沒有連結 Google、帳號有本地密碼時經 `ReauthLimitService` 驗現有密碼，都通過才建立流程，流程 cookie 綁定呼叫者的帳號與登入狀態；`complete` 先核對流程 cookie 是連結用途且綁定呼叫者這一段（不符就不連 Google），再在交易外向 Google 換 ID token，之後於一筆交易依序確認那個 Google 帳號沒有連到別的帳號、呼叫者還沒連結，再寫入 `google_subject`、`google_email`，清掉 `hashed_password`、`credential_version` 加一、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_all` 撤銷全部登入狀態、以 `AuditRecorder` 寫 `user.google_linked`（`previous_google_email` 為空、`new_google_email` 是 `recorded_email`）並 commit；不看 Google 的 Email 是否相同或已驗證，**不作廢設定密碼連結**。流程不成立、用途或綁定不符、Google 驗證不通過、那個 Google 帳號已連結到別的帳號（含唯一限制撞到）、呼叫者已經連結過，一律 rollback 後丟同一個 `400`，登入狀態不變；寫入的條件式 `UPDATE`（`google_subject IS NULL` 且 `credential_version` 等於讀到的值）受影響列數為 0 時 rollback 後丟 `409` |
-| `google_change.py` | `GoogleAccountChangeService`（`begin`、`complete`、`notify`）、`GoogleChangeNotice`（commit 之後要寄的通知：平台登入用的 Email、`recorded_email`、更換時刻）與依賴工廠 `get_google_account_change_service`（從 `app.state` 取 `mail_service`）。`begin` 依序判斷部署有設定 Google、帳號已連結 Google 而且有本地密碼（不符丟 `400`，不計嘗試次數）、經 `ReauthLimitService` 驗現有密碼，都通過才以用途 `change` 建立流程，流程 cookie 綁定呼叫者的帳號與登入狀態；`complete` 先在交易外經 `GoogleOidcFlow.identify`（用途 `change`、綁定呼叫者這一段，不符就不連 Google）換 ID token，再於一筆交易依序：重讀帳號（不能登入、沒有連結或沒有本地密碼丟 `400`）、新的 `sub` 等於目前連結的那一個時丟 `409` 且什麼都不寫、那個 Google 帳號已連到別的帳號丟 `400`、以 `lock_for_sign_in` 鎖列重讀（憑證、Google 連結或帳號狀態在讀取之後變了就 rollback 後丟 `409`）、改寫 `google_subject` 與 `google_email`（`display_email`）、`credential_version` 加一、**`hashed_password` 不動**、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_all` 撤銷全部登入狀態、以 `AuditRecorder` 寫 `user.google_changed`（之前是鎖住重讀時的 `google_email`，沒有記下時為空；之後是 `recorded_email`），commit 後回 `GoogleChangeNotice`；任何例外都 rollback，寫入衝突（`is_write_conflict`）轉成 `409`，`IntegrityError` 只在 rollback 後確認另一個帳號已持有那個 `sub`（撞到 `google_subject` 唯一限制）時轉成同一個 `400`，其他照舊往外拋；不看 Google 的 Email 是否相同或已驗證，**不作廢設定密碼連結**。`notify` 不碰資料庫：以 `GoogleChangeMailComposer` 組信、`MailService.enqueue` 排一次；`NOT_CONFIGURED` 時什麼都不做，`MailQueueUnavailableError` 只記一行不含收件人的 warning，不補寄、不往外丟 |
+| `google.py` | `GoogleLoginService`（經 `GoogleOidcFlow` 以用途 `login` 開始與讀回流程；用途不是 `login` 的流程 cookie 一律當成流程不成立；已連結的帳號登入時更新 `google_email`；自動連結只對還沒連結任何 Google 帳號的帳號，經帳號寫入入口（`may_sign_in` 加讀到的憑證與 Email）鎖列重讀之後以 `link_google` 一併寫入，在同一筆交易、撤銷全部登入狀態之前以 `delete_for_user` 取消待驗證的 Email 變更，並以 `AuditRecorder` 寫 `user.google_linked`（操作者是被連結的帳號自己、角色取鎖住重讀的那一列）；已連結帳號的登入不取消；`EmailChangeRequestRepository` 可由建構子的關鍵字參數注入，失敗時由請求的 session 依賴 rollback）、`GoogleAuthorization`、依賴工廠 `get_google_login_service` |
+| `google_link.py` | `GoogleLinkService`（`begin`、`complete`）與依賴工廠 `get_google_link_service`：`begin` 依序判斷部署有設定 Google（`GoogleOidcFlow.enabled`）、帳號還沒有連結 Google、帳號有本地密碼時經 `ReauthLimitService` 驗現有密碼，都通過才建立流程，流程 cookie 綁定呼叫者的帳號與登入狀態；`complete` 先核對流程 cookie 是連結用途且綁定呼叫者這一段（不符就不連 Google），再在交易外向 Google 換 ID token，之後於一筆交易依序確認那個 Google 帳號沒有連到別的帳號、呼叫者還沒連結，再寫入 `google_subject`、`google_email`，清掉 `hashed_password`、`credential_version` 加一、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_all` 撤銷全部登入狀態、以 `AuditRecorder` 寫 `user.google_linked`（`previous_google_email` 為空、`new_google_email` 是 `recorded_email`）並 commit；不看 Google 的 Email 是否相同或已驗證，**不作廢設定密碼連結**。流程不成立、用途或綁定不符、Google 驗證不通過、那個 Google 帳號已連結到別的帳號（含唯一限制撞到）、呼叫者已經連結過，一律 rollback 後丟同一個 `400`，登入狀態不變；寫入前經帳號寫入入口（`may_sign_in` 加讀到的憑證，Google 連結必須仍是空的）鎖列重讀，不成立時 rollback 後丟 `409`，之後以 `link_google` 寫入 |
+| `google_change.py` | `GoogleAccountChangeService`（`begin`、`complete`、`notify`）、`GoogleChangeNotice`（commit 之後要寄的通知：平台登入用的 Email、`recorded_email`、更換時刻）與依賴工廠 `get_google_account_change_service`（從 `app.state` 取 `mail_service`）。`begin` 依序判斷部署有設定 Google、帳號已連結 Google 而且有本地密碼（不符丟 `400`，不計嘗試次數）、經 `ReauthLimitService` 驗現有密碼，都通過才以用途 `change` 建立流程，流程 cookie 綁定呼叫者的帳號與登入狀態；`complete` 先在交易外經 `GoogleOidcFlow.identify`（用途 `change`、綁定呼叫者這一段，不符就不連 Google）換 ID token，再於一筆交易依序：重讀帳號（不能登入、沒有連結或沒有本地密碼丟 `400`）、新的 `sub` 等於目前連結的那一個時丟 `409` 且什麼都不寫、那個 Google 帳號已連到別的帳號丟 `400`、經帳號寫入入口（`may_sign_in` 加讀到的憑證）鎖列重讀（憑證、Google 連結或帳號狀態在讀取之後變了就 rollback 後丟 `409`）、以 `change_google` 改寫 `google_subject` 與 `google_email`（`display_email`）、`credential_version` 加一、**`hashed_password` 不動**、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_all` 撤銷全部登入狀態、以 `AuditRecorder` 寫 `user.google_changed`（之前是鎖住重讀時的 `google_email`，沒有記下時為空；之後是 `recorded_email`），commit 後回 `GoogleChangeNotice`；任何例外都 rollback，寫入衝突（`is_write_conflict`）轉成 `409`，`IntegrityError` 只在 rollback 後確認另一個帳號已持有那個 `sub`（撞到 `google_subject` 唯一限制）時轉成同一個 `400`，其他照舊往外拋；不看 Google 的 Email 是否相同或已驗證，**不作廢設定密碼連結**。`notify` 不碰資料庫：以 `GoogleChangeMailComposer` 組信、`MailService.enqueue` 排一次；`NOT_CONFIGURED` 時什麼都不做，`MailQueueUnavailableError` 只記一行不含收件人的 warning，不補寄、不往外丟 |
 | `google_change_mail.py` | `GoogleChangeMailComposer`（`notice(to, new_google_email, changed_at)`）：組 Google 連結已變更的通知信，中英雙語、中文在前、附純文字版本、不放連結；新的 Google Email 經 `mask_email` 遮住一部分、經 `html.escape` 放進 HTML；更換時刻換算成固定的 UTC+8、寫到分鐘並標「UTC+8」（模組內函式 `format_change_time`）；`MAIL_KIND` 是 `google_account_change` |
 | `google_audit.py` | `GOOGLE_LINKED_ACTION`（`user.google_linked`）、`GOOGLE_CHANGED_ACTION`（`user.google_changed`）與 `google_link_entry(action, user_id, role, previous, new)`：組第一次連結與更換的 `AuditEntry`（對象 `user` 與帳號 ID、操作者是帳號自己、`details` 的 `previous_google_email` 與 `new_google_email`），由 `GoogleLoginService`、`GoogleLinkService` 與 `GoogleAccountChangeService` 共用 |
-| `session.py` | `SessionService`（含點驗證連結時撤銷這一台舊登入狀態的 `end_on_this_device`，Google 連結與設定密碼成功時撤銷全部登入狀態的 `revoke_all`，在個人設定改密碼時只保留這一段的 `revoke_others`，以及帳號刪除時清掉這個帳號每一段登入狀態來源資訊的 `erase_source_info`）、`SessionPolicy`、`SourceInfo`、`IssuedSession`、實作 `core.auth.PrincipalLoader` 的 `AccountPrincipalLoader`、`session_data`、`may_sign_in`、依賴工廠 `get_session_service` |
-| `registration.py` | `RegistrationService`（`submit`、`verify`）、`RegistrationPolicy`（連結有效期、再送出是否作廢舊連結、送出次數上限與時間窗、過期列保留期；作廢舊連結只接受真，有效期加保留期短於時間窗時建構就丟 `ValueError`）、依賴工廠 `get_registration_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`、以 `get_session_service` 取 `SessionService`，組好再注入；本身不拒絕，`PUBLIC_BASE_URL` 沒設時不組 `RegistrationMailComposer`，這時 `submit` 一開始就丟 `409`、什麼都不寫（設定層已保證有寄信服務時一定有設），`verify` 照常可用）與部署沒有寄信服務時丟 `409` 的依賴 `require_self_registration`。`submit` 的時間由呼叫端傳入；Email 已有帳號與沒有帳號兩條路做同樣的查詢、雜湊、計次、寫入與排信，只差組哪一封信；commit 之後才排信，排信失敗或回報沒有寄信服務時另開交易刪掉剛寫的那列並丟 `503`；開放中請求的部分唯一索引撞到時重做一次作廢與寫入，再撞到就往上丟（`500`）。`verify` 的時間同樣由呼叫端傳入，一筆交易做完使用連結、建帳號、作廢同一 Email 其餘未用的請求、以 `end_on_this_device` 撤銷這一台原本的登入狀態、開始新的登入狀態，最後 commit 一次；不讀 `mail_configured()`。連結不能用（查不到、條件式 `UPDATE` 沒搶到、那個 Email 已有帳號、`users.email` 唯一限制撞到）一律 rollback 後丟 `400`，這一台原本的登入狀態因此不動；已 commit 之後再送同一個權杖只會拿到 `400`，不重放登入狀態 |
+| `session.py` | `SessionService`（含點驗證連結時撤銷這一台舊登入狀態的 `end_on_this_device`，Google 連結與設定密碼成功時撤銷全部登入狀態的 `revoke_all`，在個人設定改密碼時只保留這一段的 `revoke_others`，以及帳號刪除時清掉這個帳號每一段登入狀態來源資訊的 `erase_source_info`）、`SessionPolicy`、`SourceInfo`、`IssuedSession`（定義在 `session_values.py`，由 `session.py` 再匯出）、實作 `core.auth.PrincipalLoader` 的 `AccountPrincipalLoader`、`session_data`、依賴工廠 `get_session_service`；延續登入狀態先讀 token 與登入狀態、再經帳號寫入入口（`may_sign_in`）鎖列並重讀登入狀態，之後的寫入都帶 `LockedAccount`；自己登出以 `log_out`、註冊時結束這台舊帳號的那一段以 `end_without_logout`，兩者不經入口 |
+| `session_values.py` | `SessionPolicy`、`SourceInfo`、`IssuedSession` 三個值物件，從 `session.py` 拆出以守 400 行（B11），由 `session.py` 再匯出 |
+| `account_gate.py` | 帳號寫入入口：`AccountWriteGate`、`SyncAccountWriteGate`、`AccountRequirement`、`AccountState`、`GateFailure`、`AccountGateRefused` 與 `may_sign_in`（比對前提的 `_check_requirement` 是模組私有的純函式），不由 `service/__init__.py` 匯出；見 §帳號寫入入口 |
+| `registration.py` | `RegistrationService`（`submit`、`verify`）、`RegistrationPolicy`（連結有效期、再送出是否作廢舊連結、送出次數上限與時間窗、過期列保留期；作廢舊連結只接受真，有效期加保留期短於時間窗時建構就丟 `ValueError`）、依賴工廠 `get_registration_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`、以 `get_session_service` 取 `SessionService`，組好再注入；本身不拒絕，`PUBLIC_BASE_URL` 沒設時不組 `RegistrationMailComposer`，這時 `submit` 一開始就丟 `409`、什麼都不寫（設定層已保證有寄信服務時一定有設），`verify` 照常可用）與部署沒有寄信服務時丟 `409` 的依賴 `require_self_registration`。`submit` 的時間由呼叫端傳入；Email 已有帳號與沒有帳號兩條路做同樣的查詢、雜湊、計次、寫入與排信，只差組哪一封信；commit 之後才排信，排信失敗或回報沒有寄信服務時另開交易刪掉剛寫的那列並丟 `503`；開放中請求的部分唯一索引撞到時重做一次作廢與寫入，再撞到就往上丟（`500`）。`verify` 的時間同樣由呼叫端傳入，一筆交易做完使用連結、建帳號、作廢同一 Email 其餘未用的請求、以 `end_on_this_device` 撤銷這一台原本的登入狀態、建帳號 `flush` 之後對新的那一列經帳號寫入入口（`exists`）、再開始新的登入狀態，最後 commit 一次；不讀 `mail_configured()`。連結不能用（查不到、條件式 `UPDATE` 沒搶到、那個 Email 已有帳號、`users.email` 唯一限制撞到）一律 rollback 後丟 `400`，這一台原本的登入狀態因此不動；已 commit 之後再送同一個權杖只會拿到 `400`，不重放登入狀態 |
 | `registration_mail.py` | `RegistrationMailComposer`：組驗證信與已有帳號說明信（都是中英雙語、`kind` 都是 `registration`）與信中連結；已有帳號說明信帶一條連到忘記密碼頁（`/account/forgot-password`）的連結，不帶 token；只組內容，寄送交給 `app.mail` |
-| `password_reset.py` | `PasswordResetService`（`request`、`deliver`）、`PasswordResetPolicy`（重設連結有效期、申請次數上限與時間窗；次數上限小於 1 或時長不為正時建構就丟 `ValueError`）、`ResetRequestOutcome`（回應的 `data` 與要寄的信）、`PendingResetMail`（要寄的收件者與連結權杖原文，只活在記憶體，`repr` 不顯示兩者）與依賴工廠 `get_password_reset_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`，`PUBLIC_BASE_URL` 沒設時組出只有路徑的連結）。`request` 的時間由呼叫端傳入；Email 正規化後超過 254 字就什麼都不寫、直接回同一個結果；否則一筆交易依序清掉超過時間窗的申請紀錄、查帳號、計次（已達上限就只 commit 清除、不寫不寄）、寫一列申請紀錄，帳號存在、啟用且未匿名化時再作廢這個帳號所有可用的連結並寫一條 `reset` 連結，commit 一次；有帳號與沒有帳號的回應相同，**不在請求內排信**。開放中連結的部分唯一索引撞到時 rollback，從清除開始重做一次清除、查帳號、計次、寫申請紀錄、作廢與寫連結，再撞到就 rollback 後往上丟（`500`）。`deliver` 在回應送出之後執行：沒有要寄的就什麼都不做；有就組信、`enqueue` 一次，回報沒有寄信服務時把連結交給 `record_unsent_link`（由建構子注入，預設就是它），佇列收不下時只記一行不含收件者與連結的警告；它不碰資料庫，也不丟例外 |
+| `password_reset.py` | `PasswordResetService`（`request`、`deliver`）、`PasswordResetPolicy`（重設連結有效期、申請次數上限與時間窗；次數上限小於 1 或時長不為正時建構就丟 `ValueError`）、`ResetRequestOutcome`（回應的 `data` 與要寄的信）、`PendingResetMail`（要寄的收件者與連結權杖原文，只活在記憶體，`repr` 不顯示兩者）與依賴工廠 `get_password_reset_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`，`PUBLIC_BASE_URL` 沒設時組出只有路徑的連結）。`request` 的時間由呼叫端傳入；Email 正規化後超過 254 字就什麼都不寫、直接回同一個結果；否則一筆交易依序清掉超過時間窗的申請紀錄、查帳號、計次（已達上限就只 commit 清除、不寫不寄）、寫一列申請紀錄，帳號存在時再經帳號寫入入口（`may_sign_in` 加查到的 Email，不成立就不產生連結、回應不變）作廢這個帳號所有可用的連結並寫一條 `reset` 連結；重做時重新經入口，commit 一次；有帳號與沒有帳號的回應相同，**不在請求內排信**。開放中連結的部分唯一索引撞到時 rollback，從清除開始重做一次清除、查帳號、計次、寫申請紀錄、作廢與寫連結，再撞到就 rollback 後往上丟（`500`）。`deliver` 在回應送出之後執行：沒有要寄的就什麼都不做；有就組信、`enqueue` 一次，回報沒有寄信服務時把連結交給 `record_unsent_link`（由建構子注入，預設就是它），佇列收不下時只記一行不含收件者與連結的警告；它不碰資料庫，也不丟例外 |
 | `password_reset_mail.py` | `PasswordResetMailComposer`：組重設密碼信（中英雙語、繁中在前、`kind` 是 `password_reset`；字面依 #724 已核可畫面草稿 E1，去掉有效期那一句、加上所有裝置都要重新登入那一句）與信中連結 `{PUBLIC_BASE_URL}/account/reset-password#token=<權杖>`（由模組內的 `password_page_link` 組成，設定密碼信也用它；`PUBLIC_BASE_URL` 沒設時只有路徑；受邀者的連結同一個路徑、同一個形式，不帶用途標記，種類只由檢查回應的 `purpose` 決定）；只組內容，寄送交給 `app.mail` |
-| `password_link.py` | `PasswordLinkService`（`check`、`redeem`）與依賴工廠 `get_password_link_service`（以 `get_session_service` 取 `SessionService`）。`check` 只讀不寫、不 commit：權杖查得到、未用、未作廢、現在早於 `expires_at`，而且所屬帳號啟用且未匿名化，才回連結用途，否則丟 `400`。`redeem` 先在任何寫入之前雜湊新密碼（連結不能用時也雜湊），再於一筆交易做完：條件式 `UPDATE` 使用連結、確認帳號啟用且未匿名化、寫入新的密碼雜湊並把 `credential_version` 加一、作廢這個帳號其餘可用的連結（不分用途）、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_all` 撤銷全部登入狀態，commit 一次；任何一步失敗（含連結不能用與撤銷登入狀態失敗）都先 rollback 再往上丟，連結不能用一律是 `400`，密碼、連結、待驗證的 Email 變更與登入狀態都不變。`SessionService`、`PasswordHasher`、`PasswordTokenRepository` 與 `EmailChangeRequestRepository` 都由建構子注入（後三者省略時自己建），測試因此能直接建構它、注入會失敗的協作者。兩種用途走同一段，只把用途交回給前端選文案，不讀 `mail_configured()` |
+| `password_link.py` | `PasswordLinkService`（`check`、`redeem`）與依賴工廠 `get_password_link_service`（以 `get_session_service` 取 `SessionService`）。`check` 只讀不寫、不 commit：權杖查得到、未用、未作廢、現在早於 `expires_at`，而且所屬帳號啟用且未匿名化，才回連結用途，否則丟 `400`。`redeem` 先在任何寫入之前雜湊新密碼（連結不能用時也雜湊），再於一筆交易做完：讀連結（不寫）、經帳號寫入入口（`may_sign_in`，不成立丟 `400`）、條件式 `UPDATE` 使用連結、以 `set_password(bump=True)` 寫入新的密碼雜湊並把鎖內讀到的 `credential_version` 加一、作廢這個帳號其餘可用的連結（不分用途）、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_all` 撤銷全部登入狀態，commit 一次；任何一步失敗（含連結不能用與撤銷登入狀態失敗）都先 rollback 再往上丟，連結不能用一律是 `400`，密碼、連結、待驗證的 Email 變更與登入狀態都不變。`SessionService`、`PasswordHasher`、`PasswordTokenRepository` 與 `EmailChangeRequestRepository` 都由建構子注入（後三者省略時自己建），測試因此能直接建構它、注入會失敗的協作者。兩種用途走同一段，只把用途交回給前端選文案，不讀 `mail_configured()` |
 | `profile.py` | `ProfileService`（`get`、`update`，都收 `now`，`get` 另收 router 算好的 `can_edit`、`update` 與頭像更新的回應固定為 `true`；帳號在授權之後消失時丟 `AuthenticationRequiredError`；建構子另收 `EmailChangeRequestRepository`、`EmailChangePolicy` 與部署能不能自行換 Email 的布林值，由依賴工廠從 `Settings.mail_configured()` 取，service 不讀 `app.state`）、模組內函式 `mask_email`（以最後一個 `@` 分；本地部分超過 3 個字元留前 3 個、否則留第 1 個，後接固定的 `***` 與完整網域）與 `profile_data`（組十個回應欄位，含 `canEdit`，Google 未連結時 `googleEmail` 一律 `null`，待驗證的變更經 `pending_email_change`），以及依賴工廠 `get_profile_service`：讀與改呼叫者自己的 `name`、`contact_info`；回應的 Email 在這裡遮住一部分。`update_avatar` 同筆儲存姓名、聯絡方式、圖片參照；`open_avatar` 經本人帳號已提交參照開啟圖片，回傳資料流與媒體型別。`service/avatar.py` 定義頭像驗證政策及 profile 與 session 共用的網址投影 |
-| `avatar_reclaim.py` | 同步 `AvatarReclaimService` 與 `AvatarReclaimPolicy`：每日工作先依到期順序處理既有候選，到期判斷取注入的 `clock`、時間預算與 `deadline` 以注入的 `timer`（`MonotonicClock`，預設 `time.monotonic`）量，每個候選各自開短交易，由同步 `AvatarReclaimRepository.lock_user_and_get_avatar` 鎖定並核對現用參照；仍被引用時刪候選，無引用時呼叫 `UploadStorage.delete(scope, object_key)`。`DELETED` 計入 `deleted`，`NOT_FOUND` 計入 `missing`，仍被引用計入 `still_referenced`；`UploadStorageError` 只 rollback 該候選、計入 `failed` 並保留候選，以 `(eligible_at, user_id, object_key)` keyset cursor 在本次執行越過它後繼續 |
-| `avatar_orphan_sweep.py` | 同步 `AvatarOrphanSweepService`、`AvatarOrphanSweepPolicy`（`page_size` 500、`max_objects` 20000、`page_entry_budget` 200000、`max_entries` 2000000，拒絕非正整數、`bool` 與超過列舉介面上限的值）與七欄的 `AvatarOrphanSweepOutcome`。`sweep(deadline)` 的 `deadline` 是注入的 `timer` 的單調秒數讀數（不是牆上時間），確認時間與游標時間仍取注入的 `clock`；先檢查 deadline，再讀游標：沒有列或上一輪已完成就以讀到的 `last_completed_at` 呼叫 `start_cycle`，否則從保存的位置接續。每次 `UploadListing.list_page` 前檢查 deadline、`max_objects` 與 `max_entries`，`limit` 與 `entry_budget` 取剩餘額度，呼叫後整份 `entry_budget` 計入已讀量。每個物件開始前再檢查 deadline 與 `max_objects`，然後各用一筆短交易：owner 不是 32 位小寫十六進位就直接計入 `unknown_owner`；否則以 `AvatarReclaimRepository.lock_user_and_get_avatar` 鎖定並重讀目前頭像，沒有帳號列也計入 `unknown_owner`，仍是目前頭像計入 `referenced`，其餘（含匿名化帳號）以 `AvatarReclaimPolicy.eligible_at(now)` 寫 insert-if-absent 候選並計入 `confirmed`；同筆交易以 `advance_cursor` 推到這個物件後 commit。頁尾是更後面的邊界位置時另以一筆只推游標的短交易提交；`complete=True` 時 `complete_cycle` 後結束，不在同一次執行開新的一輪。游標寫入回 `False`、`is_write_conflict` 為真、`UploadStorageError`、或以完整 `page_entry_budget` 仍無法前進時 rollback、`failed` 記 1 並停止；只因 `max_entries` 剩餘不足而無法前進時只停止。其他例外 rollback 後往外丟 |
-| `password_change.py` | `PasswordChangeService`（`change`）與依賴工廠 `get_password_change_service`：有本地密碼時先經 `ReauthLimitService` 驗證現有密碼（錯了丟 `400`、嘗試次數已滿丟 `429`，不經過登入失敗鎖定；沒有本地密碼時不看現有密碼、不計數），驗過或略過之後才在 worker thread 雜湊新密碼；再於一筆交易以條件式 `UPDATE`（`credential_version` 與 `hashed_password` 都等於讀到的值，補設時 `IS NULL`）寫入新的雜湊（受影響列數為 0 時 rollback 後丟 `409`）、作廢設定密碼連結、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_others` 撤銷其他登入狀態並 commit；`credential_version` 不加，這一台的 access token 因此照常可用。任何一步失敗都 rollback 後往上丟。`SessionService`、`ReauthLimitService`、`PasswordHasher`、`PasswordTokenRepository`、`UserRepository`、`EmailChangeRequestRepository` 都由建構子注入 |
-| `notification_preferences.py` | `NotificationPreferenceService`（`get`、`replace`）與依賴工廠 `get_notification_preference_service`：事件清單取自 `core.notification_events` 的可設定事件，缺列的事件兩個頻道都當開啟、讀取不建列；儲存時在一筆交易刪掉這個帳號的舊列、寫入每個可設定事件各一列，PostgreSQL 上與同時的另一次儲存撞主鍵時 rollback 後重做一次、再撞就往上丟；不看 `mail_configured()`。事件鍵恰好各一次的檢查在 request schema 的 `events` 欄位驗證（`errors[].field` 為 `events`），不在這一層 |
+| `avatar_reclaim.py` | 同步 `AvatarReclaimService` 與 `AvatarReclaimPolicy`：每日工作先依到期順序處理既有候選，到期判斷取注入的 `clock`、時間預算與 `deadline` 以注入的 `timer`（`MonotonicClock`，預設 `time.monotonic`）量，每個候選各自開短交易，經 `SyncAccountWriteGate.enter`（`exists`）鎖定帳號並核對現用參照（帳號不在時記為失敗、留到下次）；仍被引用時刪候選，無引用時呼叫 `UploadStorage.delete(scope, object_key)`。`DELETED` 計入 `deleted`，`NOT_FOUND` 計入 `missing`，仍被引用計入 `still_referenced`；`UploadStorageError` 只 rollback 該候選、計入 `failed` 並保留候選，以 `(eligible_at, user_id, object_key)` keyset cursor 在本次執行越過它後繼續 |
+| `avatar_orphan_sweep.py` | 同步 `AvatarOrphanSweepService`、`AvatarOrphanSweepPolicy`（`page_size` 500、`max_objects` 20000、`page_entry_budget` 200000、`max_entries` 2000000，拒絕非正整數、`bool` 與超過列舉介面上限的值）與七欄的 `AvatarOrphanSweepOutcome`。`sweep(deadline)` 的 `deadline` 是注入的 `timer` 的單調秒數讀數（不是牆上時間），確認時間與游標時間仍取注入的 `clock`；先檢查 deadline，再讀游標：沒有列或上一輪已完成就以讀到的 `last_completed_at` 呼叫 `start_cycle`，否則從保存的位置接續。每次 `UploadListing.list_page` 前檢查 deadline、`max_objects` 與 `max_entries`，`limit` 與 `entry_budget` 取剩餘額度，呼叫後整份 `entry_budget` 計入已讀量。每個物件開始前再檢查 deadline 與 `max_objects`，然後各用一筆短交易：owner 不是 32 位小寫十六進位就直接計入 `unknown_owner`；否則經 `SyncAccountWriteGate.enter`（`exists`）鎖定並重讀目前頭像，沒有帳號列也計入 `unknown_owner`，仍是目前頭像計入 `referenced`，其餘（含匿名化帳號）以 `AvatarReclaimPolicy.eligible_at(now)` 寫 insert-if-absent 候選並計入 `confirmed`；同筆交易以 `advance_cursor` 推到這個物件後 commit。頁尾是更後面的邊界位置時另以一筆只推游標的短交易提交；`complete=True` 時 `complete_cycle` 後結束，不在同一次執行開新的一輪。游標寫入回 `False`、`is_write_conflict` 為真、`UploadStorageError`、或以完整 `page_entry_budget` 仍無法前進時 rollback、`failed` 記 1 並停止；只因 `max_entries` 剩餘不足而無法前進時只停止。其他例外 rollback 後往外丟 |
+| `password_change.py` | `PasswordChangeService`（`change`）與依賴工廠 `get_password_change_service`：有本地密碼時先經 `ReauthLimitService` 驗證現有密碼（錯了丟 `400`、嘗試次數已滿丟 `429`，不經過登入失敗鎖定；沒有本地密碼時不看現有密碼、不計數），驗過或略過之後才在 worker thread 雜湊新密碼；再於一筆交易經帳號寫入入口（`may_sign_in` 加讀到的憑證，不成立時 rollback 後丟 `409`）、以 `set_password(bump=False)` 寫入新的雜湊、作廢設定密碼連結、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_others` 撤銷其他登入狀態並 commit；`credential_version` 不加，這一台的 access token 因此照常可用。任何一步失敗都 rollback 後往上丟。`SessionService`、`ReauthLimitService`、`PasswordHasher`、`PasswordTokenRepository`、`UserRepository`、`EmailChangeRequestRepository` 都由建構子注入 |
+| `notification_preferences.py` | `NotificationPreferenceService`（`get`、`replace`）與依賴工廠 `get_notification_preference_service`：事件清單取自 `core.notification_events` 的可設定事件，缺列的事件兩個頻道都當開啟、讀取不建列；儲存時在一筆交易先經帳號寫入入口（`may_sign_in`，不成立回 `401`、什麼都不寫）再刪掉這個帳號的舊列、寫入每個可設定事件各一列，PostgreSQL 上與同時的另一次儲存撞主鍵時 rollback 後重新經入口重做一次、再撞就往上丟；不看 `mail_configured()`。事件鍵恰好各一次的檢查在 request schema 的 `events` 欄位驗證（`errors[].field` 為 `events`），不在這一層 |
 | `user_directory.py` | `UserDirectoryService`（`list_users`、`get_user`、`list_changes`，只讀、不 commit；建構子收部署有沒有寄信服務的布林值，由依賴工廠從 `Settings.mail_configured()` 取）、`password_setup_pending`（`hashed_password` 與 `google_subject` 都為空）、`managed_user_data`（把帳號組成 `ManagedUserData` 的唯一入口，三個 service 共用）、`account_change_data`（把一筆稽核列組成 `AccountChangeData`，經 `core.audit.summary_view` 讀每一格的值與是否已清除）與依賴工廠 `get_user_directory_service`。`list_users` 把 `status` 換成 `UserFilters.state`、組成 repository 的 `UserFilters`。已刪除的帳號只在 `status=deleted` 時列出，單一帳號與異動紀錄照常回 `200`；`managed_user_data` 對已刪除的帳號回 `name`、`email` 為 `null`、`status` 為 `deleted`、`deletedCode` 為短碼、三個布林為假，已匿名化卻沒有短碼時丟 `ValueError`（伺服器故障）；異動紀錄只取摘要 `changes` 的登錄欄位，`is_active` 轉成 `status`，被清除的值回 `null` 並把 `beforeRemoved` 或 `afterRemoved` 設為真，`user.deleted` 轉成 `deleted`、`changes` 為空，操作者已刪除時回 `name` 為 `null` 與 `deletedCode`，不回 `request_id`、`actor_role` 與 `details` |
 | `actor_names.py` | 給其他模組的公開函式 `actor_names(db, user_ids) -> Mapping[UUID, ActorName]` 與它的回傳型別 `ActorName`（frozen dataclass：`name`、`deleted_code`）、上限常數 `MAX_ACTOR_IDS`（100），由 `service/__init__.py` 匯出；目前唯一的呼叫端是 `admin` 的操作紀錄。以 `UserRepository.names_of(user_ids)` 一次查完，只讀、不 commit；已刪除（`anonymized_at` 有值）的帳號回 `name` 為 `None` 與短碼，與 `user_directory.py` 的異動紀錄同一條規則；已匿名化卻沒有短碼時丟 `ValueError`（伺服器故障）；查不到的識別碼不放進結果；`user_ids` 為空時不查，超過 100 個丟 `ValueError`；回傳的 `Mapping` 不可變 |
-| `user_admin.py` | `UserAdminService`（`update`、`set_status`，都回 response schema `UpdatedUserData`：儲存後的帳號與 `this_device_signed_out`）與依賴工廠 `get_user_admin_service`。一筆交易依序：可能拿掉系統管理員的操作（要求的角色是 `user` 的編輯、任何狀態變更）先 `ManagedUserRepository.lock_active_admins`，再 `UserRepository.lock` 目標、`ManagedUserRepository.get(fresh=True)` 重讀（不存在丟 `NotFoundError`，已匿名化丟 `UserDeletedError`，都在比較任何值之前）；三個欄位都沒變時 rollback、什麼都不寫；Seeder 管理員的停用或降級丟 `SeederProtectedError`，目標是啟用中的系統管理員且 `count_active_admins(excluding)` 為 0 時丟 `LastAdminError`（都是 `409`）；Email 被別的帳號占用丟 `UserEmailExistsError`（`409`）；改 Email 以 `change_email_if_unchanged`、停用以 `deactivate_if_active` 寫入並把 `credential_version` 加一，接著 `revoke_all`、`invalidate_open_for_user`、`delete_for_user`；狀態已是目標值時什麼都不寫；以 `AuditRecorder` 寫 `user.updated`、`user.role_changed`、`user.deactivated`、`user.activated`，最後 commit。操作者的 `actor_role` 取自請求的 `Principal.role`，是授權當下、任何寫入之前的系統角色，所以把自己降級時記 `super_admin`。每一步失敗都先 rollback；寫入衝突（`is_write_conflict`）轉成 `AccountUpdateConflictError`，條件式寫入受影響列數為 0 也丟它。回應的帳號在 commit 之後以 `get(fresh=True)` 重讀，經 `managed_user_data` 組成 |
-| `user_deletion.py` | `UserDeletionService`（`delete(principal, user_id) -> None`）、短碼產生函式 `new_deletion_code()`（從 31 個不易混淆的大寫英數字以 `secrets.choice` 抽 6 個）與依賴工廠 `get_user_deletion_service`。建構子收 `db`、`sessions: SessionService`、`registry`、`clock: Clock = utc_now`、`code_source: Callable[[], str] = new_deletion_code`，各 repository 可注入、省略時建在 `db` 上。每次只取一次 `now`。一筆交易依序：`UserRepository.lock` 目標（不存在丟 `NotFoundError`）→ `ManagedUserRepository.get(fresh=True)` → 已匿名化就 rollback 後直接回（不寫、不記）→ Seeder 管理員丟 `SeederProtectedError` → 啟用中丟 `UserNotDeactivatedError` → 以 `code_source` 抽短碼、`code_taken` 為真就重抽，最多 5 次，仍撞號丟 `RuntimeError`（伺服器故障）→ `anonymize_if_deactivated`（受影響列數 0 丟 `AccountUpdateConflictError`）→ `UserDeletionRequestRepository.add` → `SessionService.revoke_all` 與 `erase_source_info` → `PasswordTokenRepository.invalidate_open_for_user` → `EmailChangeRequestRepository.delete_for_user` → 原頭像參照存在時 `AsyncAvatarReclaimRepository.upsert(user_id, object_key, now, now)` → `AuditRecorder.record(user.deleted)` → `AccountChangeRepository.clear_personal_data_of(user_id)` → commit。每一步失敗都先 rollback；寫入衝突（`is_write_conflict`）轉成 `AccountUpdateConflictError`；短碼撞到唯一索引 `ix_users_anonymized_code` 是 `IntegrityError`、不是 `is_write_conflict` 認得的寫入衝突，另外接住：rollback 後以一個不經注入、直接建在 `db` 上的 `ManagedUserRepository` 查這個短碼是否已被其他帳號提交，是就轉成 `AccountUpdateConflictError`（注入的 `managed` 正是先前沒看到對方短碼的那一個，不能拿來確認），其他 `IntegrityError` 往外丟成 `500`，`AuditEntryError` 與其他例外往外丟成 `500`。不碰檔案系統：頭像實體檔由下一次每日頭像工作回收 |
-| `user_invitation.py` | `UserInvitationService`（`create`、`resend`）與依賴工廠 `get_user_invitation_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`）。兩者都先寄後寫（[B4](../../development/rules/backend-agent-rules.mdx#b4-交易的擁有層) 的 06-01 例外列，程式註解指回該列）：唯讀檢查（新增時 Email 已有帳號丟 `UserEmailExistsError`；重發時以 `ManagedUserRepository.get` 讀帳號，不存在丟 `NotFoundError`、已匿名化丟 `UserDeletedError`，沒有本地密碼且沒有連結 Google 且啟用中以外都丟 `SetupNotPendingError`）後 rollback 結束唯讀交易，在記憶體產生連結權杖並組信，`send_now`；`FAILED` 丟 `SetupMailFailedError`（`503`），什麼都不寫；否則開新交易寫帳號（新增）或鎖列重讀（重發；這段時間內帳號設了密碼、連結 Google、被停用或 Email 被改都丟 `SetupNotPendingError`，什麼都不寫）、`invalidate_open_for_user`（重發），再加一條 `invite` 連結、寫 `user.created` 或 `user.setup_mail_resent`（`details.delivery` 記 `sent` 或 `not_configured`）並 commit；`NOT_CONFIGURED` 時 commit 之後才 `record_unsent_link("password_setup", link)`。新增時寫入失敗一律 rollback；是 `IntegrityError` 且 rollback 後這個 Email 已有帳號（寄信期間有人新增同一個 Email）才轉成 `UserEmailExistsError`，其餘（含稽核寫入失敗）往外拋成 `500`。新增回應的 `setupMailUnsent` 依這次寄送結果推導（`NOT_CONFIGURED` 時為真）。`record_unsent_link` 由建構子注入，預設就是它。`UserAdminService` 與本 service 照 [B13](../../development/rules/backend-agent-rules.mdx#b13-可測的時鐘) 在建構子收 `clock: Clock = utc_now`、方法不收 `now`：每次操作只取一次 `now = self._clock()`，連結的建立與到期時間、`invalidate_open_for_user`、`revoke_all` 與稽核的 `occurred_at` 都用它；稽核以 `AuditRecorder(registry=…, clock=lambda: now)` 綁住這個值 |
+| `user_admin.py` | `UserAdminService`（`update`、`set_status`，都回 response schema `UpdatedUserData`：儲存後的帳號與 `this_device_signed_out`）與依賴工廠 `get_user_admin_service`。一筆交易依序：可能拿掉系統管理員的操作（要求的角色是 `user` 的編輯、任何狀態變更）經帳號寫入入口時加 `with_active_admins=True` 先鎖全部啟用中的系統管理員，其餘編輯只鎖目標；入口宣告 `not_deleted`，鎖目標並重讀（不存在丟 `NotFoundError`，已匿名化丟 `UserDeletedError`，都在比較任何值之前）；三個欄位都沒變時 rollback、什麼都不寫；Seeder 管理員的停用或降級丟 `SeederProtectedError`，目標是啟用中的系統管理員且 `count_active_admins(excluding)` 為 0 時丟 `LastAdminError`（都是 `409`）；Email 被別的帳號占用丟 `UserEmailExistsError`（`409`）；改 Email 以 `change_email`、停用以 `deactivate_if_active` 寫入並把 `credential_version` 加一，接著 `revoke_all`、`invalidate_open_for_user`、`delete_for_user`；狀態已是目標值時什麼都不寫；以 `AuditRecorder` 寫 `user.updated`、`user.role_changed`、`user.deactivated`、`user.activated`，最後 commit。操作者的 `actor_role` 取自請求的 `Principal.role`，是授權當下、任何寫入之前的系統角色，所以把自己降級時記 `super_admin`。每一步失敗都先 rollback；寫入衝突（`is_write_conflict`）轉成 `AccountUpdateConflictError`，條件式寫入受影響列數為 0 也丟它。回應的帳號在 commit 之後以 `get(fresh=True)` 重讀，經 `managed_user_data` 組成 |
+| `user_deletion.py` | `UserDeletionService`（`delete(principal, user_id) -> None`）、短碼產生函式 `new_deletion_code()`（從 31 個不易混淆的大寫英數字以 `secrets.choice` 抽 6 個）與依賴工廠 `get_user_deletion_service`。建構子收 `db`、`sessions: SessionService`、`registry`、`clock: Clock = utc_now`、`code_source: Callable[[], str] = new_deletion_code`，各 repository 可注入、省略時建在 `db` 上。每次只取一次 `now`。一筆交易依序：經帳號寫入入口（`exists`）鎖目標並重讀（不存在丟 `NotFoundError`）→ 已匿名化就 rollback 後直接回（不寫、不記）→ Seeder 管理員丟 `SeederProtectedError` → 啟用中丟 `UserNotDeactivatedError` → 以 `code_source` 抽短碼、`code_taken` 為真就重抽，最多 5 次，仍撞號丟 `RuntimeError`（伺服器故障）→ `anonymize_if_deactivated`（受影響列數 0 丟 `AccountUpdateConflictError`）→ `UserDeletionRequestRepository.add` → `SessionService.revoke_all` 與 `erase_source_info` → `PasswordTokenRepository.invalidate_open_for_user` → `EmailChangeRequestRepository.delete_for_user` → 原頭像參照存在時 `AsyncAvatarReclaimRepository.upsert(account, object_key, now, now)` → `AuditRecorder.record(user.deleted)` → `AccountChangeRepository.clear_personal_data_of(account)` → commit。每一步失敗都先 rollback；寫入衝突（`is_write_conflict`）轉成 `AccountUpdateConflictError`；短碼撞到唯一索引 `ix_users_anonymized_code` 是 `IntegrityError`、不是 `is_write_conflict` 認得的寫入衝突，另外接住：rollback 後以一個不經注入、直接建在 `db` 上的 `ManagedUserRepository` 查這個短碼是否已被其他帳號提交，是就轉成 `AccountUpdateConflictError`（注入的 `managed` 正是先前沒看到對方短碼的那一個，不能拿來確認），其他 `IntegrityError` 往外丟成 `500`，`AuditEntryError` 與其他例外往外丟成 `500`。不碰檔案系統：頭像實體檔由下一次每日頭像工作回收 |
+| `user_invitation.py` | `UserInvitationService`（`create`、`resend`）與依賴工廠 `get_user_invitation_service`（從 `app.state` 取 `mail_service` 與 `PUBLIC_BASE_URL`）。兩者都先寄後寫（[B4](../../development/rules/backend-agent-rules.mdx#b4-交易的擁有層) 的 06-01 例外列，程式註解指回該列）：唯讀檢查（新增時 Email 已有帳號丟 `UserEmailExistsError`；重發時以 `ManagedUserRepository.get` 讀帳號，不存在丟 `NotFoundError`、已匿名化丟 `UserDeletedError`，沒有本地密碼且沒有連結 Google 且啟用中以外都丟 `SetupNotPendingError`）後 rollback 結束唯讀交易，在記憶體產生連結權杖並組信，`send_now`；`FAILED` 丟 `SetupMailFailedError`（`503`），什麼都不寫；否則開新交易寫帳號並在 `flush` 之後經帳號寫入入口（`exists`）鎖住新的那一列（新增），或經入口（`not_deleted` 加寄信時讀到的 Email）鎖列重讀（重發；帳號不在丟 `404`、已刪除丟 `409 ACCOUNT_USER_DELETED`；這段時間內帳號設了密碼、連結 Google、被停用或 Email 被改都丟 `SetupNotPendingError`，什麼都不寫）、`invalidate_open_for_user`（重發），再加一條 `invite` 連結、寫 `user.created` 或 `user.setup_mail_resent`（`details.delivery` 記 `sent` 或 `not_configured`）並 commit；`NOT_CONFIGURED` 時 commit 之後才 `record_unsent_link("password_setup", link)`。新增時寫入失敗一律 rollback；是 `IntegrityError` 且 rollback 後這個 Email 已有帳號（寄信期間有人新增同一個 Email）才轉成 `UserEmailExistsError`，其餘（含稽核寫入失敗）往外拋成 `500`。新增回應的 `setupMailUnsent` 依這次寄送結果推導（`NOT_CONFIGURED` 時為真）。`record_unsent_link` 由建構子注入，預設就是它。`UserAdminService` 與本 service 照 [B13](../../development/rules/backend-agent-rules.mdx#b13-可測的時鐘) 在建構子收 `clock: Clock = utc_now`、方法不收 `now`：每次操作只取一次 `now = self._clock()`，連結的建立與到期時間、`invalidate_open_for_user`、`revoke_all` 與稽核的 `occurred_at` 都用它；稽核以 `AuditRecorder(registry=…, clock=lambda: now)` 綁住這個值 |
 | `password_setup_mail.py` | `PasswordSetupMailComposer`：組設定密碼信（中英雙語、繁中在前、`kind` 是 `password_setup`；字面照已核可文案 ML-01～ML-07，插入的姓名與連結在 HTML 經 `html.escape`）與信中連結，連結與重設密碼信同一個形式 `{PUBLIC_BASE_URL}/account/reset-password#token=<權杖>`，由 `password_reset_mail.py` 的 `password_page_link` 組成，兩個 composer 共用；`PasswordSetupPolicy`（受邀連結有效期 24 小時、`expires_at`）；只組內容，寄送交給 `app.mail` |
 | `seeder.py` | `SeederService`、`SeederCheck`、`SeederConflictError`（密碼規則改用 `core.passwords.password_meets_policy`）；只有初始化指令呼叫，見 [§Seeder 初始化指令](#seeder-初始化指令) |
 | `errors.py` | 三十一個繼承 `AppError` 的帳號錯誤（換 Email 的六個：部署不開放自行換 Email 的 `EmailChangeUnavailableError` 與新 Email 已被使用的 `EmailInUseError`，都是 `409`；次數已滿的 `EmailChangeLimitedError` 與冷卻中的 `EmailChangeCooldownError`，都是 `429`；沒有待驗證變更可重新寄送的 `EmailChangeNotFoundError`，`404`；驗證信排不進佇列的 `EmailChangeQueueUnavailableError`，`503`；含登入被擋住的 `LoginLockedError`，`429`；個人設定的現有密碼錯誤、連結 Google 沒有成功與更換 Google 沒有成功（`GoogleChangeFailedError`），三個都是 `400`；更換時選到目前連結的那一個 Google 帳號的 `GoogleAccountUnchangedError`，`409`；現有密碼嘗試次數已滿的 `ReauthLimitedError`，`429`；條件式寫入受影響列數為 0 的 `AccountUpdateConflictError`，`409`），都不帶參數（`LinkUnusableError` 由自行註冊、設定密碼與換 Email 共用）；登入失敗的幾種原因共用同一個錯誤碼，不分是帳號不存在、密碼錯誤還是停用。使用者管理另有七個：Email 已被別的帳號使用的 `UserEmailExistsError`、Seeder 管理員受保護的 `SeederProtectedError`、會讓平台沒有啟用中系統管理員的 `LastAdminError`、帳號不在等設定密碼信的 `SetupNotPendingError`、刪除的帳號不是停用狀態的 `UserNotDeactivatedError`、對已刪除的帳號編輯、停用、啟用或重發的 `UserDeletedError`，都是 `409`；設定密碼信寄不出的 `SetupMailFailedError`，`503`。碼與 HTTP 狀態見[錯誤碼](./error-codes.mdx#account) |
@@ -420,11 +422,11 @@ classDiagram
     <<repository email_changes.py>>
     +get_for_user(user_id UUID) AccountEmailChangeRequest | None
     +get_by_token_hash(token_hash str) AccountEmailChangeRequest | None
-    +replace(row AccountEmailChangeRequest) None
-    +rotate_if_cooled(user_id UUID, read_hash str, new_hash str, expires_at datetime, sent_at datetime, sent_before datetime) bool
-    +restore(user_id UUID, current_hash str, previous EmailChangeSnapshot | None) None
-    +take_if_usable(user_id UUID, token_hash str, now datetime) bool
-    +delete_for_user(user_id UUID) int
+    +replace(account LockedAccount, row AccountEmailChangeRequest) None
+    +rotate_if_cooled(account LockedAccount, read_hash str, new_hash str, expires_at datetime, sent_at datetime, sent_before datetime) bool
+    +restore(account LockedAccount, current_hash str, previous EmailChangeSnapshot | None) None
+    +take_if_usable(account LockedAccount, token_hash str, now datetime) bool
+    +delete_for_user(account LockedAccount) int
   }
   class PasswordChangeService {
     <<service>>
@@ -439,7 +441,7 @@ classDiagram
   class NotificationPreferenceRepository {
     <<repository>>
     +list_for_user(user_id UUID) list~AccountNotificationPreference~
-    +replace_for_user(user_id UUID, rows Sequence~AccountNotificationPreference~) None
+    +replace_for_user(account LockedAccount, rows Sequence~AccountNotificationPreference~) None
   }
   class GoogleLinkRouter {
     <<router router/google_link.py>>
@@ -525,21 +527,16 @@ classDiagram
     +start_cycle(completed_at datetime optional, now datetime) bool
     +advance_cursor(previous UploadListCursor optional, current UploadListCursor, now datetime) bool
     +complete_cycle(previous UploadListCursor optional, now datetime) bool
-    +insert_candidate_if_absent(user_id UUID, object_key str, confirmed_at datetime, eligible_at datetime) None
+    +insert_candidate_if_absent(account LockedAccount, object_key str, confirmed_at datetime, eligible_at datetime) None
   }
   class AsyncAvatarReclaimRepository {
     <<repository async>>
-    +upsert(user_id UUID, object_key str, detached_at datetime, eligible_at datetime) None
+    +upsert(account LockedAccount, object_key str, detached_at datetime, eligible_at datetime) None
   }
   class AvatarReclaimRepository {
     <<repository sync>>
     +due_batch(now datetime, limit int, after AvatarReclaimCursor optional) list~AccountAvatarReclaimCandidate~
-    +lock_user_and_get_avatar(user_id UUID) LockedAvatar optional
-    +delete(user_id UUID, object_key str) int
-  }
-  class LockedAvatar {
-    <<value object>>
-    +avatar_url str optional
+    +delete(account LockedAccount, object_key str) int
   }
   class AvatarReclaimCursor {
     <<value object>>
@@ -618,13 +615,13 @@ classDiagram
   }
   class SessionService {
     <<service>>
-    +start(user User, source SourceInfo, now datetime) IssuedSession
+    +start(account LockedAccount, source SourceInfo, now datetime) IssuedSession
     +current(principal Principal) SessionData
     +refresh(raw_refresh str, now datetime) IssuedSession
     +logout(raw_refresh str | None, now datetime) None
-    +revoke_all(user_id UUID, now datetime) int
-    +erase_source_info(user_id UUID) int
-    +revoke_others(user_id UUID, keep_session_id UUID, now datetime) int
+    +revoke_all(account LockedAccount, now datetime) int
+    +erase_source_info(account LockedAccount) int
+    +revoke_others(account LockedAccount, keep_session_id UUID, now datetime) int
     +end_on_this_device(raw_refresh str, now datetime) None
   }
   class AccountPrincipalLoader {
@@ -649,28 +646,34 @@ classDiagram
     +get_by_google_subject(subject str) User | None
     +get_seeder() User | None
     +count() int
-    +change_email_if_unchanged(user_id UUID, *, credential_version int, current_email str, new_email str) bool
-    +lock(user_id UUID) bool
-    +lock_if_credentials_unchanged(user_id UUID, credentials Credentials) bool
+    +set_profile(account LockedAccount, name str, contact_info str) None
+    +set_avatar(account LockedAccount, reference str optional) None
+    +set_password(account LockedAccount, new_hash str, *, bump bool) None
+    +link_google(account LockedAccount, subject str, google_email str optional) None
+    +change_google(account LockedAccount, subject str, google_email str optional) None
+    +set_google_email(account LockedAccount, google_email str optional) None
+    +change_email(account LockedAccount, new_email str) None
     +add(user User) None
   }
   class AccountSessionRepository {
     <<repository>>
-    +add(row AccountSession) None
+    +add(account LockedAccount, row AccountSession) None
     +get_with_user(session_id UUID) tuple | None
-    +touch(session_id UUID, at datetime) None
-    +revoke(session_id UUID, at datetime, logged_out bool) bool
-    +revoke_all_for_user(user_id UUID, at datetime) int
-    +revoke_all_except(user_id UUID, keep_session_id UUID, at datetime) int
-    +clear_source_info_for_user(user_id UUID) int
+    +touch(account LockedAccount, session_id UUID, at datetime) None
+    +revoke(account LockedAccount, session_id UUID, at datetime, logged_out bool) bool
+    +log_out(session_id UUID, at datetime) bool
+    +end_without_logout(session_id UUID, at datetime) bool
+    +revoke_all_for_user(account LockedAccount, at datetime) int
+    +revoke_all_except(account LockedAccount, keep_session_id UUID, at datetime) int
+    +clear_source_info_for_user(account LockedAccount) int
   }
   class RefreshTokenRepository {
     <<repository>>
-    +add(row AccountRefreshToken) None
+    +add(account LockedAccount, row AccountRefreshToken) None
     +get_with_session(token_hash str) tuple | None
-    +consume_if_unused(token_id UUID, at datetime) bool
+    +consume_if_unused(account LockedAccount, token_id UUID, at datetime) bool
     +consumed_at(token_id UUID) datetime | None
-    +reissue_if_below(token_id UUID, limit int) bool
+    +reissue_if_below(account LockedAccount, token_id UUID, limit int) bool
   }
   class RegistrationService {
     <<service>>
@@ -735,10 +738,10 @@ classDiagram
   }
   class PasswordTokenRepository {
     <<repository>>
-    +add(row AccountPasswordToken) None
+    +add(account LockedAccount, row AccountPasswordToken) None
     +get_with_user(token_hash str) tuple | None
-    +use_if_usable(token_id UUID, now datetime) bool
-    +invalidate_open_for_user(user_id UUID, now datetime) int
+    +use_if_usable(account LockedAccount, token_id UUID, now datetime) bool
+    +invalidate_open_for_user(account LockedAccount, now datetime) int
   }
   class PasswordResetRequestRepository {
     <<repository>>
@@ -801,7 +804,6 @@ classDiagram
   AvatarOrphanSweepRepository --> AccountAvatarReclaimCandidate
   UploadListing ..> UploadListPage
   AvatarReclaimRepository --> AccountAvatarReclaimCandidate
-  AvatarReclaimRepository ..> LockedAvatar
   AsyncAvatarReclaimRepository --> AccountAvatarReclaimCandidate
   AccountRetentionService --> RetentionPolicy
   AccountRetentionService --> SessionReferenceChecker
@@ -844,7 +846,8 @@ classDiagram
   GoogleLinkService --> AuditRecorder : 以 clock=lambda: now 建構
   GoogleAccountChangeService --> GoogleOidcFlow : 用途 change
   GoogleAccountChangeService --> ReauthLimitService
-  GoogleAccountChangeService --> UserRepository : lock_if_credentials_unchanged（經 lock_for_sign_in）
+  GoogleAccountChangeService --> AccountWriteGate : enter（may_sign_in 加讀到的憑證）
+  GoogleAccountChangeService --> UserRepository : change_google
   GoogleAccountChangeService --> SessionService : revoke_all
   GoogleAccountChangeService --> EmailChangeRequestRepository : delete_for_user
   GoogleAccountChangeService --> AuditRecorder : 以 clock=lambda: now 建構
@@ -901,7 +904,7 @@ classDiagram
   }
   class UserDeletionRequestRepository {
     <<repository deletion_requests.py>>
-    +add(user_id UUID, requested_at datetime) None
+    +add(account LockedAccount, requested_at datetime) None
   }
   class UserDeletionRequest {
     <<model deletion_requests.py>>
@@ -924,20 +927,19 @@ classDiagram
     +search(filters UserFilters, limit int, offset int) list~User~
     +count(filters UserFilters) int
     +get(user_id UUID, *, fresh bool) User | None
-    +lock_active_admins() int
     +count_active_admins(excluding UUID) int
-    +set_name(user_id UUID, name str) bool
-    +set_role(user_id UUID, role str) bool
-    +deactivate_if_active(user_id UUID) bool
-    +activate_if_inactive(user_id UUID) bool
+    +set_name(account LockedAccount, name str) bool
+    +set_role(account LockedAccount, role str) bool
+    +deactivate_if_active(account LockedAccount) bool
+    +activate_if_inactive(account LockedAccount) bool
     +code_taken(code str) bool
-    +anonymize_if_deactivated(user_id UUID, values AnonymizedValues) bool
+    +anonymize_if_deactivated(account LockedAccount, values AnonymizedValues) bool
   }
   class AccountChangeRepository {
     <<repository account_changes.py>>
     +page_for_user(user_id UUID, limit int, offset int) list~AccountChangeRow~
     +count_for_user(user_id UUID) int
-    +clear_personal_data_of(user_id UUID) int
+    +clear_personal_data_of(account LockedAccount) int
   }
   class AuditRecorder {
     <<core audit.py>>
@@ -983,6 +985,94 @@ classDiagram
 - 登出只在 refresh token 對得到、登入狀態仍有效且未過期時才撤銷並記 `logged_out_at`；其他情況什麼都不寫，回應一律 `204`
 :::
 
+### 帳號寫入入口
+
+改一個既有帳號，或改這個帳號擁有的資料（登入狀態與 refresh token、一次性設定密碼連結、待驗證的 Email 變更、通知設定、頭像回收候選、刪除請求紀錄、以這個帳號為對象的稽核個資），一律先經 `AccountWriteGate.enter`（`service/account_gate.py`）：鎖住 `users` 那一列、在鎖內重讀、確認帳號存在，再依呼叫端宣告的前提逐項比對，全部成立才交回 `LockedAccount`。每日頭像回收與孤兒掃描用同一支的同步版 `SyncAccountWriteGate`。新建帳號（自行註冊、新增帳號、Seeder 初始化）、自己登出這一台、註冊時結束這台裝置上舊帳號的那一段登入狀態，以及每日的保留與清除不經入口；新建帳號之後要寫它擁有的資料時，對剛插入的那一列照樣經入口。
+
+- **鎖**：`repository/account_lock.py` 的 `AccountRowLock`（async）與 `SyncAccountRowLock`（sync）以 `UPDATE users SET updated_at = updated_at WHERE id = :id` 鎖列，不改任何值（`acquire_with_active_admins` 先以同樣的語句鎖全部啟用中、未刪除的系統管理員，條件取自 `managed_users.py` 的 `active_admin_conditions`）；PostgreSQL 上是列鎖，SQLite 上是資料庫寫鎖，都持有到交易結束。鎖之後以 `populate_existing` 重讀，交回一般的 `User`（鎖不到回 `None`），不交出 `LockedAccount`。建構子另收 `pause`（型別 `AsyncLockPause`／`SyncLockPause`，正式程式不傳），在 `LockPoint` 的三個位置呼叫並忽略回傳值：`before_admins`（管理員集合的 `UPDATE` 之前，只在 `acquire_with_active_admins`）、`before_target`（目標的 `UPDATE` 之前）、`target_locked`（目標的 `UPDATE` 之後、重讀之前）。列鎖在目標的 `UPDATE` 之後記下最內層的交易，重讀之後以 `still_open`（與 `ensure_held` 共用的交易鏈比對）確認它仍開著，否則丟 `RuntimeError("account_lock_released_during_pause")`；暫停點丟出的例外原樣往上傳。只有入口用得到它們，由 import 契約 `Only the account write gate locks account rows` 擋住其他 import。
+- **前提**：`AccountRequirement` 宣告三種帳號狀態之一（`may_sign_in`：啟用且未刪除；`not_deleted`；`exists`），可另加 `credentials`（讀到的 `Credentials`：憑證版本、密碼雜湊、Google 連結三者都比）與 `email`（仍是讀到的 Email）。比對由模組私有的純函式 `_check_requirement(user, requirement)` 做，只有入口呼叫，不送任何語句：不成立時丟 `AccountGateRefused`，`failure` 是 `missing`、`deleted`、`inactive`、`credentials_changed`、`email_changed` 之一，依這個順序判斷；入口不 rollback、不轉成 HTTP 錯誤，由呼叫的 service rollback 並換成它原本回給使用者的錯誤。
+- **持有的憑據**：`LockedAccount`（`repository/locked_account.py`）帶著重讀後的 `User`、取得它的 session 與當時的 `SessionTransaction`，只由入口在前提全部成立後簽發。簽發要出示 seal：`locked_account.py` 的 `claim_minting_seal()` 只回傳一次新的 seal，`account_gate.py` 在模組載入時取走，之後再呼叫丟 `RuntimeError`，別處先取走時入口載入就失敗；`LockedAccount` 是帶 `__slots__`、建構後不能改屬性的一般類別，建構時 seal 不對丟 `ForgedAccountLockError`。入口的建構子是 `AccountWriteGate(session, *, pause=None)` 與 `SyncAccountWriteGate(session, *, pause=None)`，一律自己建真的列鎖並把 `pause` 交給它，沒有傳入列鎖的參數；測試只能經 `pause` 在列鎖的三個固定位置暫停或觀察，SQL 與重讀照常由列鎖發出，重讀在最後一個暫停點之後、與簽發之間不跑外來程式碼，暫停點中途結束交易時列鎖丟 `RuntimeError("account_lock_released_during_pause")`、不簽發。入口先以 `_check_requirement` 比對前提，再確認列鎖交回的 `User` 就是要求的帳號、而且這個 session 有開著的交易，後兩者不成立都是 `RuntimeError`。`claim_minting_seal` 只由 `repository/locked_account.py` 定義、只在 `account_gate.py` 呼叫一次，`repository/__init__.py` 不匯出它。`ensure_held` 先驗型別與 seal（不符丟 `ForgedAccountLockError`），再驗 session 與交易，所以手建的物件、列鎖交回的 `User` 或 `uuid.UUID` 在第一個寫入方法、第一個 SQL 語句之前就失敗。每個寫帳號或帳號擁有資料的 repository 方法都以它為第一個參數，第一個敘述（docstring 之後）就是 `ensure_held(account, self._session)`，確認它屬於同一個 session、同一筆還開著的交易，不是就丟 `StaleAccountLockError`（程式錯誤，回 `500`）；判斷方式是比對 `SessionTransaction` 的物件身分，只用 SQLAlchemy 的公開 API：從目前最內層的交易（`get_nested_transaction()`，沒有就 `get_transaction()`）沿 `parent` 往上要找得到取得時的那一筆，且它的 `is_active` 仍成立。commit 或 rollback 之後 session 下一筆交易是新物件，比對不到；取得之後才開的 savepoint，不論還開著或已結束，都不影響持有；在 savepoint 裡取得的，savepoint 一結束（不分 release 或 rollback）就視為失效。commit 或 rollback 之後要寫就重新經入口。`users` 的欄位只由 `UserRepository` 的 `set_profile`、`set_avatar`、`set_password`、`link_google`、`change_google`、`set_google_email`、`change_email` 改 `LockedAccount.user` 的屬性再 flush，service 不直接改；`credential_version` 以鎖內讀到的值加一。寫入也綁在這個帳號自己的列上：以列識別碼更新的寫入另加擁有者條件（`AccountSession.user_id`，refresh token 經它所屬的登入狀態），插入時以 `ensure_owned` 確認 `row.user_id`（refresh token 是它所屬登入狀態的擁有者）就是這個帳號，不是就丟 `ForeignRowError`（程式錯誤，回 `500`）。測試要直接呼叫這些寫入方法時，經 `tests/support/locked.py` 的 `locked(db, user)` 以 `AccountWriteGate(db).enter(user.id, AccountRequirement(state="exists"))` 取得；需要在列鎖的固定位置插入另一條連線的動作時，以 `pause_once(point, action)` 或自己的 hook 傳給入口的 `pause`；每個帳號 service 在 `__init__` 一律自己建 `AccountWriteGate(db, pause=pause)`（同步的兩個每日工作建 `SyncAccountWriteGate`），建構子不收外來的入口，只收給測試的 `pause`；所以 service 原始碼裡寫在 `enter` 那一行的前提，就是實際被檢查的前提。`AccountWriteGate`、`SyncAccountWriteGate`、`AccountRowLock`、`SyncAccountRowLock` 以 `__init_subclass__` 禁止繼承並設 `__slots__`，入口的 `_lock` 建構後再指派丟 `AttributeError("account_gate_lock_already_bound")`、刪除丟 `AttributeError("account_gate_lock_not_removable")`；18 個帳號 service 套上 `account_gate.py` 的 `@sealed_service`，並另寫字面上的 `@final`（mypy 只認這個寫法），定義子類別丟 `TypeError("account_service_is_final")`，`_gate` 綁定後再指派丟 `AttributeError("account_gate_already_bound")`、刪除丟 `AttributeError("account_gate_not_removable")`，類別本身定義 `_gate` 時裝飾就丟 `TypeError("account_gate_class_attribute")`（實例的入口因此是唯一的一個），子類別無法先建好真入口再換成包裝物件；`backend/tests/integration/account/test_account_service_discovery.py` 讀 `service/` 底下每個模組，在 `__init__` 指派 `self._gate` 的類別必須恰是測試裡寫的 18 個名單，而且每一個在執行時都不可繼承、不能重新綁定；需要讓撤銷失敗的測試以 `tests/support/sessions.py` 的 `FailingRevocation` 包住真的 `SessionService`，不繼承它；列鎖在建構時只接受確切的 `AsyncSession`／`Session`，不是就丟 `RuntimeError("account_lock_untrusted_session")`，代理 session 無法假造鎖；worker 的 session 因此由 `WorkerDatabase.session()` 直接建 `Session`。寫入用的 repository 參數仍可由測試替換：替身寫不進資料庫（寫入方法以 `ensure_held` 開頭、帶擁有者條件），但它的讀取會影響交給入口的輸入（鎖哪個帳號、`credentials` 與 `email` 的比對值），所以正式程式不傳這些參數，由 `ast` 檢查擋。需要簽發的測試一律用真的 SQLite 或 PostgreSQL session，沒有假 session 的簽發路徑。
+- **鎖的順序**：可能拿掉系統管理員的操作以 `enter(..., with_active_admins=True)` 先鎖全部啟用中的系統管理員，再鎖目標；其餘一律先鎖目標的 `users` 列，再寫它擁有的任何一列。除管理員集合之外，一筆交易只鎖一個帳號。不經入口的寫入（登出、保留與清除、結束舊帳號這一台的登入狀態）都不碰 `users` 列，不會與入口形成循環等待。
+- **交易外的步驟**：上傳頭像、驗現有密碼與雜湊新密碼、Google 往返、06-01 的先寄後寫，都在 `enter` 之前做完；入口只管寫入那一段。
+- **寫入衝突**：鎖列遇到 SQLite 忙碌或 PostgreSQL 序列化失敗時，入口不攔，原樣往上丟，呼叫端照舊以 `is_write_conflict` 換成自己的錯誤。
+
+| 寫入路徑 | 呼叫端 | 宣告的前提 | 前提不成立時呼叫端回的錯誤 |
+| :--- | :--- | :--- | :--- |
+| Email 與密碼登入 | `PasswordLoginService.login` | `may_sign_in` + `credentials` | `401 ACCOUNT_INVALID_CREDENTIALS` |
+| Google 登入（已連結、自動連結） | `GoogleLoginService.complete` | `may_sign_in` + `credentials`；自動連結另加 `email` | `401 ACCOUNT_GOOGLE_REJECTED` |
+| 延續登入狀態 | `SessionService.refresh` | `may_sign_in` | `401 ACCOUNT_SESSION_INVALID` |
+| 改個人資料與頭像 | `ProfileService` | `may_sign_in` | `401 AUTH_REQUIRED` |
+| 存通知設定 | `NotificationPreferenceService.replace` | `may_sign_in` | `401 AUTH_REQUIRED` |
+| 改密碼、補設密碼 | `PasswordChangeService.change` | `may_sign_in` + `credentials` | `409 ACCOUNT_UPDATE_CONFLICT` |
+| 送出新 Email | `EmailChangeService.submit` | `may_sign_in` + `credentials` | `409 ACCOUNT_UPDATE_CONFLICT` |
+| 重新寄送驗證信 | `EmailChangeService.resend` | `may_sign_in` | `401 AUTH_REQUIRED` |
+| 寄不出驗證信時還原 | `EmailChangeService` 的還原 | `exists` | 不還原，照舊回原本的寄送錯誤 |
+| 點換 Email 驗證連結 | `EmailChangeVerificationService.verify` | `may_sign_in`（先鎖帳號，再用掉連結） | `400 ACCOUNT_LINK_UNUSABLE` |
+| 連結 Google 帳號 | `GoogleLinkService.complete` | `may_sign_in` + `credentials` | `409 ACCOUNT_UPDATE_CONFLICT` |
+| 更換 Google 帳號 | `GoogleAccountChangeService.complete` | `may_sign_in` + `credentials` | `409 ACCOUNT_UPDATE_CONFLICT` |
+| 申請重設密碼 | `PasswordResetService.request` | `may_sign_in` + `email` | 不產生連結，回應不變 |
+| 用連結設定密碼 | `PasswordLinkService.redeem` | `may_sign_in`（先鎖帳號，再用掉連結） | `400 ACCOUNT_LINK_UNUSABLE` |
+| 新增帳號後寫設定密碼連結、註冊後開始登入狀態 | `UserInvitationService.create`、`RegistrationService.verify` | `exists`（剛插入的列，`flush` 之後） | 不會發生；發生時是程式錯誤 |
+| 重發設定密碼信 | `UserInvitationService.resend` | `not_deleted` + `email` | `404 NOT_FOUND`、`409 ACCOUNT_USER_DELETED`、`409 ACCOUNT_SETUP_NOT_PENDING` |
+| 編輯帳號、停用與啟用 | `UserAdminService` | `not_deleted`；降級與狀態變更加 `with_active_admins` | `404 NOT_FOUND`、`409 ACCOUNT_USER_DELETED` |
+| 刪除帳號 | `UserDeletionService.delete` | `exists`（已刪除由呼叫端當成已完成） | `404 NOT_FOUND` |
+| 每日頭像回收、孤兒掃描 | `AvatarReclaimService`、`AvatarOrphanSweepService` | `exists`（同步版） | 留到下次、記為未知擁有者 |
+
+繞過入口主要由執行時的 seal 擋下：入口以外拿不到合法的 `LockedAccount`，而每個寫入方法第一個敘述就是 `ensure_held`。靜態檢查是輔助，守住執行時保證之外的部分（寫入方法真的呼叫 `ensure_held`、上層不自己改欄位、沒有程式刻意取用 seal 或以 `object.__new__`、`object.__setattr__` 繞過建構）。import 契約擋「入口以外的程式拿到鎖」：來源同時列 `app.modules.account.repository` 與 `app.modules.account.repository.*`，因為 import-linter 的 forbidden 契約會跳過與禁止模組互相包含的來源，只列套件時 repository 子模組直接 import 鎖不會被檢查；契約帶一條模組內的 `ignore_imports`（`account_gate -> account_lock`）。`backend/tests/unit/test_account_write_gate.py` 以 Python `ast` 讀 `app/modules/account/` 的原始碼，擋下列幾件事：repository 裡寫入帳號資料的方法沒有 `LockedAccount` 參數或沒有以它呼叫 `ensure_held`、也不在例外清單（例外清單逐項寫理由；「寫入」依 import 綁定認 SQLAlchemy 的 `update`、`delete`、`insert`（含 `sqlalchemy.*` 任一模組與別名、`sa.update(...)`、`Model.__table__.update()`，以及 repository 檔裡會寫入的模組層級輔助函式）與 session 的 `add`、`add_all`、`delete`、`merge`，不比對名稱文字）；service、router 與 `tasks.py` 直接改帳號資料表欄位的屬性（欄位名取自 model 的 metadata）；呼叫那些寫入方法時傳的不是入口交回、或參數型別標成 `LockedAccount` 的名稱；`LockedAccount` 在 `service/account_gate.py` 以外被建構（含別名與 `module.LockedAccount(...)`；型別定義在 `repository/locked_account.py`）。檢查器放過的寫法寫在它的開頭：`text("UPDATE users …")` 這類完全不經 repository 寫入方法的原生 SQL、以 `exec`／`eval`／`getattr` 動態取名取出 seal 或改屬性、`__dict__`、解析不出類別的區域變數接收者、G6 看不到的以變數當名稱的 `getattr`／`setattr` 與不是單純指派取得的類別別名，以及掃描範圍外的程式。規則實作在 `backend/tests/support/account_write_gate_check.py`（G1 到 G6 的組合、例外清單 `EXEMPTIONS`、讀整個 `backend/app/` 的 `check_seams` 與它放過的寫法）、`account_write_gate_seams.py`（G6 與它的例外清單 `SEAM_EXEMPTIONS`）、`account_write_gate_parse.py`（`ast` 的讀取與 import 綁定）與 `account_write_gate_seal.py`（G4、G5：入口與列鎖檔的完整路徑、seal 與建構子的守門，以及指名列鎖的輔助項）；G1 是 repository 寫入（第一個敘述必須是 `ensure_held(<LockedAccount 參數>, self._session)`）、G2 是上層直接改欄位或呼叫 SQLAlchemy 寫入、G3 是傳給寫入方法的帳號（只信任 `AccountWriteGate.enter` 或標成回傳 `LockedAccount` 的 service 輔助方法，列鎖的 `acquire` 交回的一律不信任）、G4 是 `LockedAccount` 的建構處（只准入口）、G5 守 seal：只有 `app/modules/account/service/account_gate.py`（完整路徑）能呼叫 `claim_minting_seal` 或指名 `_SEAL`，任何檔（含入口）都不得讀 `._seal`、呼叫 `object.__new__(LockedAccount)`，或在 `LockedAccount` 自己的類別本體以外呼叫 `object.__setattr__`；G6 擋正式程式替換協作者或改寫入口：`app/` 裡任何呼叫傳 `gate=`、`lock=`、`pause=`、`hasher=`（`ReauthLimitService` 例外）或寫入用 repository 的參數名，帳號 service 建構呼叫裡的 `**` 展開，只准 18 個 service 與兩個入口自己類別本體的 `__init__` 指派 `self._gate`／`self._lock`（以 `ClassDef` 名稱加完整路徑認定），其他地方指派 `_gate` 都擋，指派 `_lock` 只在 `app/modules/account/` 裡擋（`app/core` 的類別在自己的 `__init__` 綁自己的 threading `_lock`），以 `setattr`／`delattr`、`object.__setattr__`／`__delattr__`、`type.__setattr__`／`__delattr__` 帶字面 `"_gate"`、`"_lock"` 則全 `app/` 都擋，`del x._gate` 全 `app/` 擋、`del x._lock` 只在 `app/modules/account/` 擋，也擋在 `app/` 與 `backend/tests/` 定義 18 個 service 的子類別（`check_seams(..., subclasses_only=True)` 讀 `tests/`），以及對入口與列鎖四個類別指派屬性或 `setattr`，只看關鍵字與屬性名，別名擋得到；`__init__` 以 `pause=pause` 轉交自己的 `pause` 參數（service 建入口、入口建列鎖）不算，`SEAM_EXEMPTIONS` 逐項寫理由放過 `ReauthLimitService` 的 `hasher=` 與回應 schema `AccountChangeData` 的 `changes=`；輔助項是只有入口與 `app/modules/account/repository/account_lock.py`（完整路徑）能指名 `AccountRowLock`／`SyncAccountRowLock`。每項豁免只針對它自己那一項，每個節點對每一項都比對，入口檔的其餘規則照常檢查。G3 在執行時保證之下對安全性已是多餘，保留是為了讓修正前的反例在單元測試就失敗。私有的寫入輔助方法（例如 `ManagedUserRepository._set`、`AccountSessionRepository._end`）只要同一類別裡呼叫它的方法都合規或在例外清單，就算通過。失敗訊息寫出規則、檔案、行號，並以 `enter the account write gate first: AccountWriteGate.enter (app/modules/account/service/account_gate.py)` 結尾。四份修正前的原始檔以 `.py.txt` 放在 `backend/tests/unit/fixtures/account_write_gate/` 當反例（pytest、ruff、mypy、Semgrep 都不收），證明檢查真的會失敗；真實的 `app/modules/account/` 零違規。
+
+```mermaid
+classDiagram
+  class AccountWriteGate {
+    -_lock AccountRowLock
+    +AccountWriteGate(session AsyncSession, *, pause AsyncLockPause optional)
+    +enter(user_id UUID, requirement AccountRequirement, *, with_active_admins bool) LockedAccount
+  }
+  class SyncAccountWriteGate {
+    -_lock SyncAccountRowLock
+    +SyncAccountWriteGate(session Session, *, pause SyncLockPause optional)
+    +enter(user_id UUID, requirement AccountRequirement) LockedAccount
+  }
+  class _check_requirement {
+    <<function>>
+    -_check_requirement(user User optional, requirement AccountRequirement) None
+  }
+  class AccountRequirement {
+    +state Literal~may_sign_in, not_deleted, exists~
+    +credentials Credentials optional
+    +email str optional
+  }
+  class AccountGateRefused {
+    +failure GateFailure
+  }
+  class AccountRowLock {
+    -_pause AsyncLockPause optional
+    +acquire(user_id UUID) User optional
+    +acquire_with_active_admins(user_id UUID) User optional
+  }
+  class SyncAccountRowLock {
+    -_pause SyncLockPause optional
+    +acquire(user_id UUID) User optional
+  }
+  class LockedAccount {
+    +id UUID
+    +user User
+    +session AsyncSession or Session
+    +transaction SessionTransaction
+  }
+  class ensure_held {
+    <<function>>
+    +ensure_held(account LockedAccount, session) None
+  }
+  AccountWriteGate --> AccountRowLock
+  SyncAccountWriteGate --> SyncAccountRowLock
+  AccountWriteGate ..> AccountRequirement
+  AccountWriteGate ..> _check_requirement : 鎖內重讀之後比對
+  AccountWriteGate ..> AccountGateRefused : 前提不成立時丟
+  AccountWriteGate ..> LockedAccount : 前提通過後以 seal 簽發（唯一的建構處）
+  SyncAccountWriteGate ..> LockedAccount : 同上
+  ensure_held ..> LockedAccount : 同一個 session、交易仍開著
+```
+
 ### 主要情境
 
 #### 登入成功進入儀表板
@@ -1006,8 +1096,9 @@ sequenceDiagram
   U->>DB: SELECT users
   DB-->>U: User
   L->>L: 驗密碼（帳號不存在或沒有本地密碼時空跑一次）、is_active、anonymized_at 為空
-  L->>S: start(user, source, now)
-  S->>Q: add(AccountSession)、flush、add(AccountRefreshToken)、flush
+  L->>L: AccountWriteGate.enter(user.id, may_sign_in 加讀到的憑證)：鎖 users 列、重讀、比對（不成立就 rollback 後當成帳密不對）
+  L->>S: start(account, source, now)
+  S->>Q: add(account, AccountSession)、flush、add(account, AccountRefreshToken)、flush
   Q->>DB: INSERT
   S-->>L: IssuedSession（不 commit）
   L->>DB: commit
@@ -1133,7 +1224,8 @@ sequenceDiagram
     S->>SS: end_on_this_device(replaced_refresh, now)
     SS->>DB: UPDATE account_session SET revoked_at（不寫 logged_out_at；查不到或已失效就不動）
   end
-  S->>SS: start(user, source, now)
+  S->>S: AccountWriteGate.enter(新帳號的 id, exists)（鎖剛插入的那一列）
+  S->>SS: start(account, source, now)
   SS->>DB: INSERT account_session、account_refresh_token（不 commit）
   S->>DB: commit
   R->>R: SessionCookies.set_session（蓋掉舊的三個 cookie）並加 Location
@@ -1159,15 +1251,17 @@ sequenceDiagram
   R->>R: request schema 驗證長度與 password_meets_policy（不符回 422，連結不被使用）
   R->>S: redeem(raw_token, password, now)
   S->>H: hash(password)（在任何寫入之前）
-  S->>T: get_with_user(hash_token(raw))、use_if_usable(id, now)
-  T->>DB: SELECT JOIN users、UPDATE SET used_at WHERE 未用、未作廢、未過期
-  alt 查不到、rowcount 0，或帳號停用、已匿名化
+  S->>T: get_with_user(hash_token(raw))（只讀）
+  S->>S: AccountWriteGate.enter(link.user_id, may_sign_in)（先鎖 users，再碰連結）
+  S->>T: use_if_usable(account, id, now)
+  T->>DB: UPDATE SET used_at WHERE 這個帳號的、未用、未作廢、未過期
+  alt 查不到、AccountGateRefused（帳號停用、已匿名化），或 rowcount 0
     S->>DB: rollback（密碼、連結與登入狀態都不變）
     R-->>C: 400 ACCOUNT_LINK_UNUSABLE，不說明原因
   end
-  S->>DB: UPDATE users SET hashed_password、credential_version + 1
-  S->>T: invalidate_open_for_user(user_id, now)
-  S->>SS: revoke_all(user_id, now)
+  S->>DB: set_password(account, bump=True)：UPDATE users SET hashed_password、credential_version = 鎖內讀到的值 + 1
+  S->>T: invalidate_open_for_user(account, now)
+  S->>SS: revoke_all(account, now)
   SS->>DB: UPDATE account_session SET revoked_at（不寫 logged_out_at）
   S->>DB: commit
   R-->>C: 200 成功外層，data 只有 purpose，不發也不清 cookie
@@ -1191,9 +1285,9 @@ sequenceDiagram
   opt 選取新圖
     S->>U: 以本人 scope 暫存、驗證並 publish
   end
-  S->>D: 鎖定並重讀本人，保存舊參照，寫入欄位與新參照或 NULL
+  S->>D: AccountWriteGate.enter(user_id, may_sign_in) 鎖定並重讀本人，保存舊參照，以 set_profile、set_avatar 寫入欄位與新參照或 NULL
   opt 舊參照有效且與新參照不同
-    S->>Q: upsert(user_id, object_key, detached_at, eligible_at)
+    S->>Q: upsert(account, object_key, detached_at, eligible_at)
     Q->>D: INSERT ON CONFLICT UPDATE，兩個時間各取較晚值
   end
   alt 已確認提交
@@ -1215,6 +1309,7 @@ sequenceDiagram
 sequenceDiagram
   participant W as reclaim_avatar_files
   participant S as AvatarReclaimService
+  participant G as SyncAccountWriteGate
   participant R as AvatarReclaimRepository
   participant DB as 資料庫
   participant U as UploadStorage
@@ -1224,18 +1319,18 @@ sequenceDiagram
     R->>DB: 依 eligible_at、user_id、object_key 穩定排序，讀 cursor 之後一批
     loop 每個候選
       S->>DB: 開始該候選的短交易
-      S->>R: lock_user_and_get_avatar(user_id)
-      R->>DB: 鎖定並重讀 users.avatar_url
+      S->>G: enter(user_id, exists)
+      G->>DB: UPDATE users SET updated_at = updated_at WHERE id，再重讀 users.avatar_url
       alt 物件仍是現用頭像
-        S->>R: delete(user_id, object_key)，不碰檔案
+        S->>R: delete(account, object_key)，不碰檔案
         S->>DB: commit 該候選；still_referenced 加一
       else 已確認沒有現用引用
         S->>U: delete(avatar_scope(user_id), object_key)
         alt DELETED
-          S->>R: delete(user_id, object_key)
+          S->>R: delete(account, object_key)
           S->>DB: commit 該候選；deleted 加一
         else NOT_FOUND
-          S->>R: delete(user_id, object_key)
+          S->>R: delete(account, object_key)
           S->>DB: commit 該候選；missing 加一
         else UploadStorageError
           S->>DB: rollback 該候選
@@ -1254,7 +1349,7 @@ sequenceDiagram
   participant W as reclaim_avatar_files
   participant S as AvatarOrphanSweepService
   participant R as AvatarOrphanSweepRepository
-  participant A as AvatarReclaimRepository
+  participant A as SyncAccountWriteGate
   participant DB as 資料庫
   participant L as UploadListing
   W->>W: deadline = timer() + 240 秒（單調秒數）
@@ -1270,15 +1365,15 @@ sequenceDiagram
     L-->>S: items、resume_after、complete、exhausted
     loop 每個物件（開始前再檢查 deadline 與物件額度）
       alt owner 是 32 位小寫十六進位
-        S->>A: lock_user_and_get_avatar(user_id)
-        A->>DB: 鎖定並重讀 users.avatar_url
+        S->>A: enter(user_id, exists)
+        A->>DB: UPDATE users SET updated_at = updated_at WHERE id，再重讀 users.avatar_url
       end
       alt owner 格式不符或沒有帳號列
         Note over S,A: 保留檔案，計入 unknown_owner
       else 物件是目前頭像
         Note over S,A: 不建候選，計入 referenced
       else 沒有引用（含匿名化帳號）
-        S->>R: insert_candidate_if_absent(user_id, object_key, now, now + 24h)
+        S->>R: insert_candidate_if_absent(account, object_key, now, now + 24h)
       end
       S->>R: advance_cursor(previous, this_object, now)
       R->>DB: 比較後寫入；本物件的候選與游標同交易 commit
@@ -1330,13 +1425,14 @@ sequenceDiagram
     RL->>RL: store.clear(reauth-limit 鍵)
   end
   S->>H: hash(new_password)（驗過或略過現有密碼之後、任何寫入之前）
-  S->>DB: UPDATE users SET hashed_password WHERE credential_version 與 hashed_password 等於讀到的值（credential_version 不變）
-  alt 受影響列數 0（同時送出的另一個改動先寫入）
+  S->>S: AccountWriteGate.enter(user_id, may_sign_in 加讀到的憑證)
+  alt AccountGateRefused（同時送出的另一個改動先寫入，或帳號已停用或刪除）
     S->>DB: rollback
     R-->>C: 409 寫入衝突，什麼都不寫
   end
-  S->>T: invalidate_open_for_user(user_id, now)
-  S->>SS: revoke_others(user_id, principal.session_id, now)
+  S->>DB: set_password(account, bump=False)：UPDATE users SET hashed_password（credential_version 不變）
+  S->>T: invalidate_open_for_user(account, now)
+  S->>SS: revoke_others(account, principal.session_id, now)
   SS->>DB: UPDATE account_session SET revoked_at WHERE user_id 且 id ≠ 這一段且未撤銷
   S->>DB: commit
   R-->>C: 204，不發也不清 cookie；這一台的 access token 照常可用
@@ -1372,12 +1468,13 @@ sequenceDiagram
     S->>DB: rollback
     R-->>C: 400 連結 Google 沒有成功（同一個碼），只清流程 cookie，登入狀態不變
   end
-  S->>DB: UPDATE users SET google_subject、google_email、hashed_password = NULL、credential_version + 1 WHERE google_subject IS NULL 且 credential_version 等於讀到的值
-  alt 受影響列數 0（同時送出的另一個改動先寫入）
+  S->>S: AccountWriteGate.enter(user_id, may_sign_in 加讀到的憑證)
+  alt AccountGateRefused（同時送出的另一個改動先寫入，或帳號已停用或刪除）
     S->>DB: rollback
     R-->>C: 409 寫入衝突，只清流程 cookie，登入狀態不變
   end
-  S->>SS: revoke_all(user_id, now)
+  S->>DB: link_google(account)：UPDATE users SET google_subject、google_email、hashed_password = NULL、credential_version + 1
+  S->>SS: revoke_all(account, now)
   SS->>DB: UPDATE account_session SET revoked_at（不寫 logged_out_at）
   S->>L: record(user.google_linked，previous = 空，new = recorded_email)
   S->>DB: commit（撞到 google_subject 唯一限制：rollback 後確認另一個帳號持有那個 sub，回同一個 400）
@@ -1397,6 +1494,7 @@ sequenceDiagram
   participant F as GoogleOidcFlow
   participant G as Google
   participant U as UserRepository
+  participant W as AccountWriteGate
   participant SS as SessionService
   participant L as AuditRecorder（core）
   participant DB as 資料庫
@@ -1416,14 +1514,15 @@ sequenceDiagram
     S->>DB: rollback（什麼都沒寫）
     R-->>C: 409 選到目前連結的帳號，只清流程 cookie，登入狀態不變
   end
-  S->>U: lock_for_sign_in：UPDATE users SET updated_at = updated_at WHERE 憑證版本、密碼雜湊、google_subject 等於讀到的值且啟用、未刪除，再重讀
-  alt 受影響列數 0（同時的改動先寫入，或帳號已停用或刪除）
+  S->>W: enter(user_id, may_sign_in 加讀到的憑證)
+  W->>DB: UPDATE users SET updated_at = updated_at WHERE id，再重讀並比對憑證版本、密碼雜湊、google_subject
+  alt AccountGateRefused（同時的改動先寫入，或帳號已停用或刪除）
     S->>DB: rollback
     R-->>C: 409 寫入衝突，只清流程 cookie，登入狀態不變
   end
-  S->>DB: 改寫 google_subject、google_email，credential_version + 1，hashed_password 不動
-  S->>DB: DELETE account_email_change_request（delete_for_user）
-  S->>SS: revoke_all(user_id, now)
+  S->>U: change_google(account, sub, display_email)：credential_version + 1，hashed_password 不動
+  S->>DB: DELETE account_email_change_request（delete_for_user(account)）
+  S->>SS: revoke_all(account, now)
   S->>L: record(user.google_changed，previous = 鎖住重讀時的 google_email，new = recorded_email)
   S->>DB: commit（撞到 google_subject 唯一限制：rollback 後確認另一個帳號持有那個 sub，回同一個 400）
   S-->>R: GoogleChangeNotice（平台登入用的 Email、recorded_email、now）
@@ -1448,34 +1547,31 @@ sequenceDiagram
   participant S as EmailChangeVerificationService
   participant Z as Authorizer（core）
   participant Q as EmailChangeRequestRepository
+  participant W as AccountWriteGate
   participant U as UserRepository
   participant SS as SessionService
   participant DB as 資料庫
   C->>R: POST /api/v1/email-change-verifications（token；CSRF middleware 對這條放行）
   R->>S: verify(token, 這一台的 refresh cookie, now)
   S->>Q: get_by_token_hash(sha256(token))
-  S->>U: lock(user_id)
-  U->>DB: UPDATE users SET updated_at = updated_at WHERE id（先鎖 users，再碰待驗證的變更）
-  S->>Q: take_if_usable(user_id, hash, now)
+  S->>W: enter(user_id, may_sign_in)
+  W->>DB: UPDATE users SET updated_at = updated_at WHERE id，再重讀（先鎖 users，再碰待驗證的變更）
+  S->>Q: take_if_usable(account, hash, now)
   Q->>DB: DELETE account_email_change_request WHERE user_id AND token_hash AND expires_at > now
-  S->>U: get_by_id(user_id)
   S->>Z: allows_system_role(account.profile.edit, 帳號的 role, db)
   S->>U: get_by_email(新 Email)
-  alt 查不到、帳號不在、受影響列數 0（過期、被蓋掉、已取消）、帳號停用或匿名化、帳號角色的編輯格關掉或缺列、新 Email 是目前的或已被占用
+  alt 查不到、AccountGateRefused（帳號不在、停用或匿名化）、受影響列數 0（過期、被蓋掉、已取消）、帳號角色的編輯格關掉或缺列、新 Email 是目前的或已被占用
     S->>DB: rollback
     R-->>C: 400 連結不能用（一律同一個碼）
   end
-  S->>U: change_email_if_unchanged(user_id, credential_version, 目前的 Email, 新 Email)
-  U->>DB: UPDATE users SET email, credential_version + 1 WHERE id AND credential_version AND email
-  alt 受影響列數 0（同時有別的改動先寫入）
-    S->>DB: rollback（那一列還在，連結照常可用）
-    R-->>C: 409 寫入衝突
-  else 撞到 users.email 的唯一限制
+  S->>U: change_email(account, 新 Email)
+  U->>DB: UPDATE users SET email, credential_version = 鎖內讀到的值 + 1 WHERE id
+  alt 撞到 users.email 的唯一限制
     S->>DB: rollback
     R-->>C: 400 連結不能用
   end
   S->>DB: UPDATE account_password_token SET invalidated_at（這個帳號未用的連結）
-  S->>SS: revoke_all(user_id, now)
+  S->>SS: revoke_all(account, now)
   SS->>DB: UPDATE account_session SET revoked_at（不寫 logged_out_at）
   S->>DB: SELECT 這一台 refresh cookie 所屬的登入狀態
   S->>DB: commit
@@ -1530,23 +1626,22 @@ sequenceDiagram
   participant R as update_account_status
   participant S as UserAdminService
   participant Q as ManagedUserRepository
-  participant U as UserRepository
+  participant W as AccountWriteGate
   participant SS as SessionService
   participant L as AuditRecorder
   participant DB as 資料庫
   C->>R: PUT /api/v1/users/{userId}/account-status {status: inactive}（已通過 admin.user_management.manage）
   R->>S: set_status(principal, user_id, active=False)
   S->>S: now = self._clock()（這次操作唯一的現在時間）
-  S->>Q: lock_active_admins()
-  S->>U: lock(user_id)
-  S->>Q: get(user_id, fresh=True)
+  S->>W: enter(user_id, not_deleted, with_active_admins=True)
+  W->>DB: 先鎖全部啟用中的系統管理員，再鎖目標並重讀
   alt Seeder 管理員，或停用後沒有啟用中的系統管理員
     S->>DB: rollback
     R-->>C: 409 ACCOUNT_SEEDER_PROTECTED 或 ACCOUNT_LAST_ADMIN
   end
-  S->>Q: deactivate_if_active（credential_version 加一）
-  S->>SS: revoke_all（不寫 logged_out_at）
-  S->>DB: invalidate_open_for_user、delete_for_user（同一筆交易）
+  S->>Q: deactivate_if_active(account)（credential_version 加一）
+  S->>SS: revoke_all(account)（不寫 logged_out_at）
+  S->>DB: invalidate_open_for_user(account)、delete_for_user(account)（同一筆交易）
   S->>L: record(user.deactivated)
   S->>DB: commit
   opt 停用的是自己
@@ -1555,7 +1650,7 @@ sequenceDiagram
   R-->>C: 200 成功外層；對方下一個請求在 AccountPrincipalLoader 被擋成 401
 ```
 
-兩位系統管理員同時停用對方時，後到的請求在 `lock_active_admins` 等前一個 commit：PostgreSQL 等列鎖，SQLite 等資料庫寫鎖（driver 預設的 busy timeout 5 秒）。前一個 commit 後重新計數只剩自己，回 `409 ACCOUNT_LAST_ADMIN`；只有在 SQLite 上等超過 busy timeout 時才是 `409 ACCOUNT_UPDATE_CONFLICT`。兩種都只有一個成功。
+兩位系統管理員同時停用對方時，後到的請求在入口鎖管理員集合時等前一個 commit：PostgreSQL 等列鎖，SQLite 等資料庫寫鎖（driver 預設的 busy timeout 5 秒）。前一個 commit 後重新計數只剩自己，回 `409 ACCOUNT_LAST_ADMIN`；只有在 SQLite 上等超過 busy timeout 時才是 `409 ACCOUNT_UPDATE_CONFLICT`。兩種都只有一個成功。
 
 #### 刪除已停用的帳號
 
@@ -1564,7 +1659,7 @@ sequenceDiagram
   participant C as Client
   participant R as delete_user
   participant S as UserDeletionService
-  participant U as UserRepository
+  participant W as AccountWriteGate
   participant Q as ManagedUserRepository
   participant A as AccountChangeRepository
   participant L as AuditRecorder
@@ -1572,12 +1667,11 @@ sequenceDiagram
   C->>R: DELETE /api/v1/users/{userId}（已通過 admin.user_management.manage 與 CSRF）
   R->>S: delete(principal, user_id)
   S->>S: now = self._clock()
-  S->>U: lock(user_id)
-  alt 帳號不存在
+  S->>W: enter(user_id, exists)
+  alt AccountGateRefused（帳號不存在）
     S->>DB: rollback
     R-->>C: 404 NOT_FOUND
   end
-  S->>Q: get(user_id, fresh=True)
   alt 已刪除（重複或同時刪除）
     S->>DB: rollback（不寫、不記）
     R-->>C: 204
@@ -1589,16 +1683,16 @@ sequenceDiagram
     R-->>C: 409 ACCOUNT_USER_NOT_DEACTIVATED
   end
   S->>Q: code_taken(code)（撞號就重抽，最多 5 次）
-  S->>Q: anonymize_if_deactivated（條件式 UPDATE）
+  S->>Q: anonymize_if_deactivated(account)（條件式 UPDATE）
   S->>DB: user_deletion_request、source_info 清空、revoke_all、作廢連結、取消 Email 變更、頭像回收候選（同一筆交易）
   S->>L: record(user.deleted)
-  S->>A: clear_personal_data_of(user_id)
+  S->>A: clear_personal_data_of(account)
   A->>DB: personal_data_of_target 取 id，clear_personal_data 只把 pii_values 改成 null
   S->>DB: commit
   R-->>C: 204（沒有 body）
 ```
 
-刪除不鎖其他系統管理員列：目標是停用中的帳號，刪除不改變啟用中系統管理員的人數。兩位系統管理員同時刪除同一個帳號時，後到的請求在 `lock` 等前一個 commit，重讀後看到已匿名化，什麼都不寫、回 `204`。稽核紀錄寫不進去或任何一步失敗，整筆 rollback，帳號維持停用。
+刪除不鎖其他系統管理員列：目標是停用中的帳號，刪除不改變啟用中系統管理員的人數。兩位系統管理員同時刪除同一個帳號時，後到的請求在入口鎖目標時等前一個 commit，重讀後看到已匿名化，什麼都不寫、回 `204`。稽核紀錄寫不進去或任何一步失敗，整筆 rollback，帳號維持停用。
 
 ### Seeder 初始化指令
 
@@ -2397,7 +2491,7 @@ backend/
 | `email_identity.py` | Email 的正規化與長度上限（01-05 Q14，登入、註冊、邀請、換 Email 共用）；上限以正規化之後的值計算 | `fold_email`（只做去空白、NFKC、casefold、再 NFKC，不檢查長度；登入失敗計數鍵用它，所以超過 254 字的 Email 也照樣計數）、`normalize_email`（呼叫 `fold_email` 再檢查上限）、`MAX_EMAIL_LENGTH`（254）、`EmailTooLongError`（訊息不含 Email）；Email 形狀規則 `email_has_valid_shape`（`[^@\s]+@[^@\s]+`，比對正規化後的值），註冊 schema 與 Seeder 共用 |
 
 :::note{title="WorkerDatabase 的行程與 fork 細節" collapsible}
-`WorkerDatabase` 的 engine 以行程為單位持有，fork 後由子行程重建。建構時只記設定、不建 engine、不開連線；第一次取 session 才建立 engine 與 `sessionmaker(expire_on_commit=False)`，並在鎖內記下行程編號。子行程發現行程編號不同時，丟掉繼承來的 pool 後在本行程重建；`dispose()` 釋放本行程的 engine 並回到未建立狀態，若 engine 從其他行程繼承而來則只丟棄，不關閉該行程的連線。建構子的 `pid` 參數可替換行程編號來源，測試以此模擬 fork；`engine` 是唯讀屬性，未建立時為 `None`。
+`WorkerDatabase` 的 engine 以行程為單位持有，fork 後由子行程重建。建構時只記設定、不建 engine、不開連線；第一次取 session 才建立 engine，並在鎖內記下行程編號；之後每次取 session 都直接建 `Session(engine, expire_on_commit=False)`，不經 `sessionmaker`，因為同步的 `sessionmaker` 產生的是動態子類別，帳號的列鎖只接受 `Session` 本身。子行程發現行程編號不同時，丟掉繼承來的 pool 後在本行程重建；`dispose()` 釋放本行程的 engine 並回到未建立狀態，若 engine 從其他行程繼承而來則只丟棄，不關閉該行程的連線。建構子的 `pid` 參數可替換行程編號來源，測試以此模擬 fork；`engine` 是唯讀屬性，未建立時為 `None`。
 :::
 
 `log_safety.py` 與 `paths.py` 不 import `app` 的任何東西，任何模組都能用而不產生循環；`envelope.py` 擁有 correlation id 的 contextvar，所以依賴方向只會是 middleware → envelope。`log_config.py` 只 import `envelope` 與 `config`，`middleware.py`、`errors.py` 與 `celery_app.py` 都能 import 它。
@@ -3347,6 +3441,18 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-11 | 帳號 service 的入口與入口的列鎖不能刪除，也不能被類別屬性遮住：§帳號寫入入口的 `account_gate_not_removable`、`account_gate_lock_not_removable`、`account_gate_class_attribute`，以及 G6 擋 `type.__setattr__`／`__delattr__`、`object.__delattr__` 帶 `_gate`／`_lock` 與 `del x._gate`（`del x._lock` 只在 `app/modules/account/`）；這一輪之後依維護者裁定劃定信任邊界，更深的反射手法列為審查項 | 先以 `type.__setattr__` 在類別上放一個 `_gate`、再以 `object.__delattr__` 刪掉實例的，`service._gate` 就解析到類別屬性 | [#1017](https://github.com/label-suite/label-suite/issues/1017)（Codex 第六次審查、裁定 13） |
+| 2026-12-11 | 帳號 service 不可繼承已落地並依實作校正：§帳號寫入入口的 `@sealed_service` 加字面 `@final`、`account_service_is_final`、`account_gate_already_bound`、入口 `_lock` 的 `account_gate_lock_already_bound`、發現式測試、`FailingRevocation`，以及 G6 只准擁有者自己的 `__init__` 綁定、`_lock` 的指派檢查只在 `app/modules/account/`（`app/core` 有自己的 threading `_lock`）、擋 `app/` 與 `tests/` 的子類別，都依程式校正 | 同日規劃列的「待實作後依程式校正」 | [#1017](https://github.com/label-suite/label-suite/issues/1017) |
+| 2026-12-11 | 帳號 service 不可繼承（規劃，待實作後依程式校正）：18 個 service 套上 `@sealed_service`，定義子類別丟 `TypeError`、`_gate` 綁定後再指派丟 `AttributeError`；入口的 `_lock` 同樣只能指派一次；G6 只准這 20 個類別自己類別本體的 `__init__` 指派 `_gate`／`_lock`，並擋 service 的子類別；測試裡繼承 service 的替身改成組合或普通類別（[§帳號寫入入口](#帳號寫入入口)） | service 可以被繼承，子類別能在 `super().__init__()` 之後把 `_gate` 換成以較弱前提呼叫真入口的包裝物件 | [ADR-003 的 D7](../../development/adr/003-backend-architecture.mdx#d7-資料庫分兩層) |
+| 2026-12-11 | 帳號 service 不再收外來的入口、worker 的 session 改成直接建 `Session` 已落地並依實作校正：§帳號寫入入口的 18 個 service 只收 `pause`、四個類別以 `__init_subclass__` 與 `__slots__` 封住、列鎖建構時只認確切的 session 型別、`_check_requirement` 回到模組私有、G6 實作在 `account_write_gate_seams.py`（`__init__` 轉交 `pause=pause` 不算，`SEAM_EXEMPTIONS` 放過 `ReauthLimitService` 的 `hasher=` 與 `AccountChangeData` 的 `changes=`）、測試替身已刪除，以及 §後端基礎建設 的 `WorkerDatabase` 只保存 engine、`session()` 直接建 `Session`，都依程式校正 | 同日兩列規劃列的「待實作後依程式校正」 | [#1017](https://github.com/label-suite/label-suite/issues/1017) |
+| 2026-12-11 | worker 的 session 改成直接建 `Session`（規劃，待實作後依程式校正）：`WorkerDatabase` 只保存 engine，`session()` 每次建 `Session(engine, expire_on_commit=False)`，讓帳號列鎖的確切型別檢查認得它（[§後端基礎建設](#後端基礎建設)、[§帳號寫入入口](#帳號寫入入口)） | `WorkerDatabase` 以 `sessionmaker` 產生 session，型別是動態子類別 | [ADR-003 的 D7](../../development/adr/003-backend-architecture.mdx#d7-資料庫分兩層) |
+| 2026-12-11 | 帳號 service 不再收外來的入口（規劃，待實作後依程式校正）：18 個 service 刪掉 `gate` 參數，在 `__init__` 自己建入口、只收給測試的 `pause`；入口與列鎖不可繼承、設 `__slots__`；列鎖只接受確切的 `AsyncSession`／`Session`；新增 G6 擋正式程式傳 `gate=`、`lock=`、`pause=`、寫入用 repository 參數與改寫入口；原本以 `GateDouble` 換掉入口的單元測試移到整合測試（[§帳號寫入入口](#帳號寫入入口)） | service 收 `gate=`，包裝物件可以用較弱的前提呼叫真的入口並拿到帶 seal 的 `LockedAccount` | [ADR-003 的 D7](../../development/adr/003-backend-architecture.mdx#d7-資料庫分兩層)、[testing-agent-rules T6](../../development/rules/testing-agent-rules.mdx) |
+| 2026-12-11 | 帳號寫入入口不再接受注入的列鎖已落地並依實作校正：§帳號寫入入口的入口建構子只收 `pause`、列鎖的三個暫停點與 `LockPoint`／`AsyncLockPause`／`SyncLockPause`、暫停中結束交易丟 `account_lock_released_during_pause`（與 `ensure_held` 共用 `still_open`）、公開的 `check_requirement`、單元測試的 `GateDouble`／`SyncGateDouble` 與 `StandIn`、G5 只守 seal 並以指名列鎖為輔助項，以及 Class Diagram 的入口與列鎖，都依程式校正；較早「已鎖帳號改由入口簽發已落地並依實作校正」那一列寫的「入口簽發前確認注入的鎖同一個 session」與列鎖的唯讀 `session` 已被這一列取代（列鎖不再有 `session` 屬性） | 同日規劃列的「待實作後依程式校正」 | [#1017](https://github.com/label-suite/label-suite/issues/1017) |
+| 2026-12-11 | 帳號寫入入口不再接受注入的列鎖（規劃，待實作後依程式校正）：入口一律自己建 `AccountRowLock`／`SyncAccountRowLock`，測試改以 `pause` 在 `before_admins`、`before_target`、`target_locked` 三個位置暫停，重讀在最後一個暫停點之後，暫停中結束交易時不簽發；單元測試改以 `GateDouble` 換掉整個入口；G5 不再擋 `lock=`（[§帳號寫入入口](#帳號寫入入口)） | 入口收 `lock=`，同一個 session 的假鎖可以不發 `UPDATE` 就換來帶 seal 的 `LockedAccount` | [ADR-003 的 D7](../../development/adr/003-backend-architecture.mdx#d7-資料庫分兩層)、[testing-agent-rules T6](../../development/rules/testing-agent-rules.mdx) |
+| 2026-12-11 | 已鎖帳號改由入口簽發已落地並依實作校正：§帳號寫入入口的列鎖回傳 `User` 與唯讀 `session`、seal 只由 `account_gate.py` 登記一次、`ensure_held` 先驗型別與 seal 再驗 session 與交易、入口簽發前確認注入的鎖同一個 session 與交回的帳號、G4 只准入口建構、G5 以完整路徑豁免並守 seal 與 `object.__new__`／`object.__setattr__`，以及 G4、G5 搬到 `account_write_gate_seal.py`，都依程式校正；較早那列連到 §帳號寫入入口 的連結文字拿掉「規劃中」 | 同日規劃列的「待實作後依程式校正」 | [#1017](https://github.com/label-suite/label-suite/issues/1017) |
+| 2026-12-11 | 帳號寫入入口的已鎖帳號改由入口簽發（規劃，待實作後依程式校正）：列鎖只交回 `User`；`LockedAccount` 要出示只登記一次的 seal 才建得起來，由入口在前提通過後簽發；`ensure_held` 先驗型別與 seal 再驗 session 與交易；`ast` 檢查改為輔助，G4 的建構處改成入口，G5 改以完整路徑豁免並擋取用 seal（[§帳號寫入入口](#帳號寫入入口)） | 列鎖直接交出 `LockedAccount`，是否經入口只靠 `ast` 檢查 | [ADR-003 的 D7](../../development/adr/003-backend-architecture.mdx#d7-資料庫分兩層)、[backend-agent-rules B4](../../development/rules/backend-agent-rules.mdx#b4-交易的擁有層) |
+| 2026-12-11 | 帳號寫入入口已落地並依實作校正：§帳號寫入入口拿掉「規劃中」，補上 `ensure_held` 以 `SessionTransaction` 物件身分判斷與 savepoint 的行為、`locked(db, user)` 測試輔助、兩個檢查器模組與反例；§account 的分層表、各 service 說明、classDiagram 與主要情境改成經入口，刪掉已移除的舊鎖法，加上 `session_values.py`、`account_gate.py` | 規劃中的入口描述，以及各流程自己的鎖法 | [#1017](https://github.com/label-suite/label-suite/issues/1017) |
+| 2026-12-11 | `account` 加帳號寫入入口（規劃，待實作後依程式校正）：改既有帳號與它擁有的資料一律先經 `AccountWriteGate.enter`（同步版 `SyncAccountWriteGate` 給每日頭像工作）鎖 `users` 列、重讀、確認存在，再比對各路徑宣告的前提；寫入方法以 `LockedAccount` 為第一個參數；先鎖目標的 `users` 列再寫它擁有的列，用連結設定密碼改成先鎖帳號再用掉連結；import 契約 `Only the account write gate locks account rows` 與 `ast` 架構測試擋繞過；新建帳號、登出與保留清除不經入口（[§帳號寫入入口](#帳號寫入入口)） | 各流程各自的鎖法：`lock_for_sign_in`、`_lock_for_refresh`、`lock_if_credentials_unchanged`、`lock`、兩份 `_lock_target`、`lock_user_and_get_avatar`、`lock_active_admins` 與三個以條件式 `UPDATE` 代替鎖的寫入 | [ADR-003 的 D7](../../development/adr/003-backend-architecture.mdx#d7-資料庫分兩層)、[backend-agent-rules B4](../../development/rules/backend-agent-rules.mdx#b4-交易的擁有層)、[B7](../../development/rules/backend-agent-rules.mdx#b7-雙資料庫的測試要求)、[agent-rules R8](../../development/rules/agent-rules.mdx#r8-自寫檢查器解析語法) |
 | 2026-12-11 | 任務層 PRD 上限外的 23 格成為固定關已落地並依實作校正：`_task` 以 `ceiling` 推出 `fixed`（上限外的角色記為 `False`、上限內的不放進去），簽章不變；`matrix_rules` 的儲存檢查與可信判斷、`RoleSettingsService` 回應的 `fixed` 與 `AdminPermissionMatrixProvider` 的 WARNING 都只讀登錄表，沒有改程式；資料修正 revision 為 `62c090bfe99d`。§admin、§`core/` 各模組 與 §已知限制 與規劃相同，正文不改（[§admin](#admin)、[§`core/` 各模組](#core-各模組)） | 同日規劃列的「待實作後依程式校正」 | [#1022](https://github.com/label-suite/label-suite/issues/1022) |
 | 2026-12-11 | 任務層 PRD 上限外的 23 格成為固定關（規劃，待實作後依程式校正）：`permissions.py` 的 `_task` 由 `ceiling` 推出 `fixed`，角色設定的儲存檢查、已儲存矩陣的可信判斷、回應的 `fixed` 與授權讀矩陣時的 WARNING 都跟著登錄表涵蓋這 23 格，程式不另寫清單；不加資料庫 CHECK；加一個資料修正 revision 把已存成開的格改成關，有改到才把版本加一、不寫稽核、`downgrade` 不還原（[§admin](#admin)、[§`core/` 各模組](#core-各模組)、[§已知限制](#已知限制)） | §已知限制「角色設定還擋不住 PRD 上限外的任務層格」；§admin「固定格由資料庫 CHECK 擋住」不分平台層與任務層 | [#1022](https://github.com/label-suite/label-suite/issues/1022)；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
 | 2026-12-10 | 03-01 刪除草稿任務已落地並依實作校正：`deleteTask` 掛進 `/api/v1`，`TaskArchiveService.archive` 以 `archive_draft` 的條件式 `UPDATE` 封存，沒更新到列時以 `find_for_archive`（回 `ArchiveTarget`）與 `TaskRoleReader.active_roles` 依 `404`、`404`、`403`、`409` 回錯誤，任何例外都先 rollback；建構子多收可注入的 `tasks`，依賴工廠 `get_task_archive_service` 只用 `get_db`；`errors.py` 的兩個錯誤與訊息鍵 `task.delete_forbidden`、`task.not_draft`；兩個語句之間任務又變回草稿時回 `409`、重試即可；測試輔助多 `delete_task`、`user_id_of`（[§模組一覽](#模組一覽)、[§預定模組與資料表歸屬](#預定模組與資料表歸屬)、[§task](#task)、[§03-01 任務列表](#03-01-任務列表)、[§測試輔助](#測試輔助)） | 同日規劃列中刪除的「待實作後依程式校正」與同日三個讀取端點落地列的「刪除仍規劃中」 | [#730](https://github.com/label-suite/label-suite/issues/730) |

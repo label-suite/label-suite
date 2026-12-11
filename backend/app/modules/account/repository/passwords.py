@@ -11,6 +11,11 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import AccountPasswordResetRequest, AccountPasswordToken, User
+from app.modules.account.repository.locked_account import (
+    LockedAccount,
+    ensure_held,
+    ensure_owned,
+)
 from app.modules.account.repository.purge_statements import old_password_reset_requests
 from app.modules.account.repository.results import rowcount
 
@@ -74,8 +79,16 @@ class PasswordTokenRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    def add(self, row: AccountPasswordToken) -> None:
-        """Stage a new password link for insertion at the next flush."""
+    def add(self, account: LockedAccount, row: AccountPasswordToken) -> None:
+        """Stage a new one-time password link of the locked account for the next flush.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+            ForeignRowError: A row to write belongs to another account.
+        """
+        ensure_held(account, self._session)
+        ensure_owned(account, row.user_id)
         self._session.add(row)
 
     async def get_with_user(self, token_hash: str) -> tuple[AccountPasswordToken, User] | None:
@@ -88,19 +101,27 @@ class PasswordTokenRepository:
         row = result.one_or_none()
         return None if row is None else (row[0], row[1])
 
-    async def use_if_usable(self, token_id: uuid.UUID, now: datetime) -> bool:
-        """Mark the link used at ``now`` if it is open and not yet expired.
+    async def use_if_usable(
+        self, account: LockedAccount, token_id: uuid.UUID, now: datetime
+    ) -> bool:
+        """Mark the locked account's link used at ``now`` if it is open and not expired.
 
         One conditional ``UPDATE``: of two concurrent calls only one sees a row count of 1.
-        Whether the account may sign in is not checked here.
+        Whether the account may sign in is checked by the gate that locked it.
 
         Returns:
             Whether this call used it.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
         """
+        ensure_held(account, self._session)
         result = await self._session.execute(
             update(AccountPasswordToken)
             .where(
                 AccountPasswordToken.id == token_id,
+                AccountPasswordToken.user_id == account.id,
                 AccountPasswordToken.used_at.is_(None),
                 AccountPasswordToken.invalidated_at.is_(None),
                 AccountPasswordToken.expires_at > now,
@@ -110,16 +131,21 @@ class PasswordTokenRepository:
         )
         return rowcount(result) == 1
 
-    async def invalidate_open_for_user(self, user_id: uuid.UUID, now: datetime) -> int:
-        """Invalidate every open link of the account at ``now``, of any purpose, expired or not.
+    async def invalidate_open_for_user(self, account: LockedAccount, now: datetime) -> int:
+        """Invalidate every open link of the locked account at ``now``.
 
         Returns:
             How many links were invalidated.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
         """
+        ensure_held(account, self._session)
         result = await self._session.execute(
             update(AccountPasswordToken)
             .where(
-                AccountPasswordToken.user_id == user_id,
+                AccountPasswordToken.user_id == account.id,
                 AccountPasswordToken.used_at.is_(None),
                 AccountPasswordToken.invalidated_at.is_(None),
             )

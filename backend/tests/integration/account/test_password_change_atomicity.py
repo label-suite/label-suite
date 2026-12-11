@@ -8,10 +8,10 @@ service's session is committed again, so nothing may merely be left pending.
 """
 
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from pydantic import SecretStr
@@ -35,7 +35,9 @@ from app.modules.account.service import (
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import PLAIN, add_password_link, add_user, sessions_of
 from tests.support.clock import fake_utc_now
+from tests.support.locked import locked
 from tests.support.lockout import FakeLoginFailureStore
+from tests.support.sessions import FailingRevocation
 
 pytestmark = pytest.mark.integration
 
@@ -46,16 +48,15 @@ NEW = "NewPass456"
 
 
 class RevocationFailedError(RuntimeError):
-    """Raised by ``FailingSessions.revoke_others``."""
+    """Raised by the ``revoke_others`` of ``_failing_sessions``."""
 
 
-class FailingSessions(SessionService):
+def _failing_sessions(db: AsyncSession, **kwargs: Any) -> SessionService:
     """A real ``SessionService`` whose ``revoke_others`` fails after the other writes."""
-
-    async def revoke_others(
-        self, user_id: uuid.UUID, keep_session_id: uuid.UUID, now: datetime
-    ) -> int:
-        raise RevocationFailedError
+    failing = FailingRevocation(
+        SessionService(db, **kwargs), RevocationFailedError(), ("revoke_others",)
+    )
+    return cast(SessionService, failing)
 
 
 class CountingHasher(PasswordHasher):
@@ -103,7 +104,9 @@ async def reader(migrated_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
         yield session
 
 
-def _sessions(db: AsyncSession, cls: type[SessionService] = SessionService) -> SessionService:
+def _sessions(
+    db: AsyncSession, cls: Callable[..., SessionService] = SessionService
+) -> SessionService:
     return cls(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
 
 
@@ -143,8 +146,8 @@ async def _two_devices(db: AsyncSession) -> Setup:
     """Sign the account in on two devices; read every value before any rollback expires it."""
     user = await add_user(db)
     sessions = _sessions(db)
-    this = await sessions.start(user, SOURCE, T0)
-    await sessions.start(user, SOURCE, T0 + timedelta(seconds=1))
+    this = await sessions.start(await locked(db, user), SOURCE, T0)
+    await sessions.start(await locked(db, user), SOURCE, T0 + timedelta(seconds=1))
     await db.commit()
     raw = await add_password_link(db, user, created_at=T0)
     principal = Principal(user_id=user.id, session_id=this.session_id, role="user")
@@ -159,7 +162,7 @@ async def test_01_05_s21_a_failure_while_ending_sessions_rolls_everything_back(
     setup = await _two_devices(account_db)
     before = await _snapshot(reader, setup.user_id, setup.link)
     service = PasswordChangeService(
-        account_db, sessions=_sessions(account_db, FailingSessions), reauth=_reauth()
+        account_db, sessions=_sessions(account_db, _failing_sessions), reauth=_reauth()
     )
 
     with pytest.raises(RevocationFailedError):

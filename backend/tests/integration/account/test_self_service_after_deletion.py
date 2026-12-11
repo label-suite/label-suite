@@ -28,10 +28,10 @@ from app.mail import MailService
 from app.modules.account.models import (
     AccountEmailChangeRequest,
     AccountRefreshToken,
-    AccountSession,
     User,
 )
 from app.modules.account.repository import UserRepository
+from app.modules.account.repository.account_lock import AsyncLockPause, LockPoint
 from app.modules.account.service import (
     AccountUpdateConflictError,
     GoogleLinkFailedError,
@@ -51,6 +51,7 @@ from app.modules.account.service.reauth_limit import ReauthLimitService
 from app.oidc.google import GoogleIdentity
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import PLAIN, add_user
+from tests.support.locked import locked
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.registration import PUBLIC_BASE_URL, mail_settings
 
@@ -118,7 +119,7 @@ class _World:
 async def _world(db: AsyncSession) -> tuple[_World, str]:
     admin = await add_user(db, email="admin@example.com", role="super_admin")
     ann = await add_user(db, email="ann@example.com", name="Ann Lin")
-    issued = await _sessions(db).start(ann, SOURCE, NOW)
+    issued = await _sessions(db).start(await locked(db, ann), SOURCE, NOW)
     await db.commit()
     return _World(db, admin, ann, issued.session_id), issued.refresh_token
 
@@ -221,18 +222,21 @@ async def test_a_google_link_after_the_deletion_writes_nothing(
     assert await world.state() == world.after_deletion
 
 
-class PausingSessions(SessionService):
-    """Runs ``pause`` between the refresh lookup and the lock that follows it."""
+def _pausing(pause: Pause) -> AsyncLockPause:
+    """Run ``pause`` right before the account write gate locks the account."""
 
-    def __init__(self, db: AsyncSession, pause: Pause) -> None:
-        super().__init__(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
-        self._pause = pause
+    async def hook(point: LockPoint, _user_id: uuid.UUID) -> None:
+        if point == "before_target":
+            await pause()
 
-    async def _lock_for_refresh(
-        self, user: User, session: AccountSession
-    ) -> tuple[User, AccountSession]:
-        await self._pause()
-        return await super()._lock_for_refresh(user, session)
+    return hook
+
+
+def _pausing_sessions(db: AsyncSession, pause: Pause) -> SessionService:
+    """A ``SessionService`` that runs ``pause`` between the refresh lookup and the lock."""
+    return SessionService(
+        db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf, pause=_pausing(pause)
+    )
 
 
 async def test_a_refresh_after_the_deletion_rotates_nothing(audit_db: AsyncSession) -> None:
@@ -240,6 +244,6 @@ async def test_a_refresh_after_the_deletion_rotates_nothing(audit_db: AsyncSessi
     world, raw = await _world(audit_db)
     async with world.factory() as db:
         with pytest.raises(SessionInvalidError):
-            await PausingSessions(db, world.delete_ann).refresh(raw, NOW)
+            await _pausing_sessions(db, world.delete_ann).refresh(raw, NOW)
 
     assert await world.state() == world.after_deletion

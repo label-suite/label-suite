@@ -2,7 +2,8 @@
 
 A package rather than one file so each file stays within the 400-line limit (B11);
 import-linter still treats ``app.modules.account.repository`` as one layer. Callers
-import from here, not from the submodules.
+import from here, not from the submodules; ``account_lock`` is the one exception, not
+exported here, because only the account write gate may lock an account's row.
 
 Repositories only read and write through SQLAlchemy and never commit: the service that
 owns the transaction does.
@@ -18,12 +19,20 @@ from app.modules.account.repository.avatar_reclaims import (
     AsyncAvatarReclaimRepository,
     AvatarReclaimCursor,
     AvatarReclaimRepository,
-    LockedAvatar,
 )
 from app.modules.account.repository.deletion_requests import UserDeletionRequestRepository
 from app.modules.account.repository.email_changes import (
     EmailChangeRequestRepository,
     EmailChangeSnapshot,
+)
+from app.modules.account.repository.locked_account import (
+    Credentials,
+    ForeignRowError,
+    ForgedAccountLockError,
+    LockedAccount,
+    StaleAccountLockError,
+    ensure_held,
+    ensure_owned,
 )
 from app.modules.account.repository.managed_users import (
     AnonymizedValues,
@@ -42,7 +51,7 @@ from app.modules.account.repository.sessions import (
     AccountSessionRepository,
     RefreshTokenRepository,
 )
-from app.modules.account.repository.users import Credentials, UserNameRow, UserRepository
+from app.modules.account.repository.users import UserNameRow, UserRepository
 
 __all__ = [
     "ACCOUNT_CHANGE_ACTIONS",
@@ -57,15 +66,20 @@ __all__ = [
     "Credentials",
     "EmailChangeRequestRepository",
     "EmailChangeSnapshot",
-    "LockedAvatar",
+    "ForeignRowError",
+    "ForgedAccountLockError",
+    "LockedAccount",
     "ManagedUserRepository",
     "NotificationPreferenceRepository",
     "PasswordResetRequestRepository",
     "PasswordTokenRepository",
     "RefreshTokenRepository",
     "RegistrationRequestRepository",
+    "StaleAccountLockError",
     "UserDeletionRequestRepository",
     "UserFilters",
     "UserNameRow",
     "UserRepository",
+    "ensure_held",
+    "ensure_owned",
 ]

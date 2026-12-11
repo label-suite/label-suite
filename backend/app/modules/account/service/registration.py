@@ -12,7 +12,7 @@ session (system-design §點連結：步驟與交易). The values the specificat
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends, Request
 from sqlalchemy.exc import IntegrityError
@@ -27,6 +27,12 @@ from app.mail import DispatchStatus, MailMessage, MailQueueUnavailableError, Mai
 from app.modules.account.models import AccountRegistrationRequest, User
 from app.modules.account.repository import RegistrationRequestRepository, UserRepository
 from app.modules.account.schemas import RegistrationAcceptedData
+from app.modules.account.service.account_gate import (
+    AccountRequirement,
+    AccountWriteGate,
+    AsyncLockPause,
+    sealed_service,
+)
 from app.modules.account.service.errors import (
     LinkUnusableError,
     RegistrationQueueUnavailableError,
@@ -97,6 +103,8 @@ class RegistrationPolicy:
         return now - self.retention_after_expiry
 
 
+@final
+@sealed_service
 class RegistrationService:
     """Accepts self-registration submissions and their links; owns both transactions.
 
@@ -111,6 +119,8 @@ class RegistrationService:
         hasher: Hashes the password; a default ``PasswordHasher`` when omitted.
         users: Looks the Email up; built over ``db`` when omitted.
         requests: Stores the request rows; built over ``db`` when omitted.
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -124,8 +134,10 @@ class RegistrationService:
         hasher: PasswordHasher | None = None,
         users: UserRepository | None = None,
         requests: RegistrationRequestRepository | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
+        self._gate = AccountWriteGate(db, pause=pause)
         self._policy = policy
         self._sessions = sessions
         self._composer = composer
@@ -234,10 +246,12 @@ class RegistrationService:
         except LinkUnusableError:
             await self._db.rollback()
             raise
+        # The account was just inserted, so it exists; a refusal is a programming error.
+        account = await self._gate.enter(user.id, AccountRequirement(state="exists"))
         await self._requests.invalidate_open_for_email(user.email, now)
         if replaced_refresh:
             await self._sessions.end_on_this_device(replaced_refresh, now)
-        issued = await self._sessions.start(user, source, now)
+        issued = await self._sessions.start(account, source, now)
         await self._db.commit()
         return issued
 
