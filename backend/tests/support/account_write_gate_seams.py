@@ -12,7 +12,10 @@ reports, by keyword name alone so a renamed class does not hide the call:
 - assigning ``._gate`` or ``._lock`` anywhere but on ``self`` in the ``__init__`` of the
   class that owns it, found by its ``ClassDef`` name and its full path (``SEATS``): a
   subclass's ``__init__``, a class of the same name elsewhere and any other class count;
-  ``setattr``/``delattr`` and ``object.__setattr__`` naming ``_gate`` or ``_lock`` count too.
+  ``setattr``/``delattr``, ``object.__setattr__``/``__delattr__`` and
+  ``type.__setattr__``/``__delattr__`` naming ``_gate`` or ``_lock`` count too, and so
+  does ``del x._gate`` (``del x._lock`` in the account module): a class attribute
+  ``_gate`` would show through once the instance's is gone.
   The assignment check for ``_lock`` covers only ``app/modules/account/``, where the gates
   live and their runtime ``__setattr__`` already binds ``_lock`` once; other classes
   (``app/core``) hold their own threading ``_lock``. ``_gate`` is checked everywhere;
@@ -230,9 +233,9 @@ def _call_findings(
         found.append((node, f"passes {keyword.arg}=, a seam only tests may fill"))
     object_setattr = (
         isinstance(node.func, ast.Attribute)
-        and node.func.attr == "__setattr__"
+        and node.func.attr in {"__setattr__", "__delattr__"}
         and isinstance(node.func.value, ast.Name)
-        and node.func.value.id == "object"
+        and node.func.value.id in {"object", "type"}
     )
     if (object_setattr or callee in {"setattr", "delattr"}) and node.args:
         first = node.args[0]
@@ -278,6 +281,12 @@ def g6_findings(
             targets = list(node.targets)
         elif isinstance(node, ast.AnnAssign | ast.AugAssign):
             targets = [node.target]
+        if isinstance(node, ast.Delete):
+            found += [
+                (node, f"deletes {t.attr}")
+                for t in node.targets
+                if isinstance(t, ast.Attribute) and _sets_private_seat(t, in_account)
+            ]
         for target in targets:
             if _sets_private_seat(target, in_account) and id(node) not in seated:
                 found.append((node, f"replaces {getattr(target, 'attr', '')} after construction"))

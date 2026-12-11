@@ -198,3 +198,35 @@ def test_a_class_outside_account_may_hold_its_own_threading_lock(tmp_path: Path)
     )
 
     assert [str(v) for v in check_seams([path])] == []
+
+
+REMOVAL_SAMPLES: list[tuple[str, str]] = [
+    (
+        "class-gate-then-instance-delete",
+        'type.__setattr__(ProfileService, "_gate", weaker)\nobject.__delattr__(service, "_gate")\n',
+    ),
+    ("type-delattr-gate", 'type.__delattr__(ProfileService, "_gate")\n'),
+    ("object-delattr-lock", 'object.__delattr__(gate, "_lock")\n'),
+    ("del-gate", "del service._gate\n"),
+]
+
+
+@pytest.mark.parametrize(
+    "source", [c[1] for c in REMOVAL_SAMPLES], ids=[c[0] for c in REMOVAL_SAMPLES]
+)
+def test_every_way_to_remove_or_shadow_a_seat_is_reported(tmp_path: Path, source: str) -> None:
+    path = tmp_path / "service" / "sample.py"
+    path.parent.mkdir(parents=True)
+    path.write_text(source)
+
+    assert "G6" in {v.rule for v in check_seams([path])}
+
+
+def test_deleting_a_gate_s_lock_in_the_account_module_is_reported(tmp_path: Path) -> None:
+    path = tmp_path / "service" / "sample.py"
+    path.parent.mkdir(parents=True)
+    source = "del gate._lock\n"
+
+    found = g6_findings(path, ast.parse(source), account_root=tmp_path)
+
+    assert [what for _, what in found] == ["deletes _lock"]
