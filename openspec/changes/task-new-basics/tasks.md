@@ -286,6 +286,7 @@
     - `frontend/src/lib/i18n/locales.test.ts`：鍵集一致涵蓋十一組
     - `use-task-creation-options.test.tsx`：每次掛載都送請求、`403` 回報無權限、換語言時舊名稱留到新的回來
   - 驗證：`pnpm --filter frontend test src/lib/i18n/ src/features/task-management/task-new/`。[@frontend-developer]
+  - 實作備註：上傳區說明的「200 MB」與「至少要 2 筆」照規格文案寫成固定字，不由 `limits` 組字；`limits-copy.test.ts` 讀後端 `creation_options.py` 的 `DATASET_FILE_MAX_BYTES`、`DATASET_MIN_RECORDS`（`getTaskCreationOptions` 回傳的 `limits` 即取自它們），兩者與文案不符時測試失敗，避免各自漂移。
 - [x] 4.2 頁首、進度指示、骨架、載入失敗、操作列、第二步骨架與任務名稱（ui-design §元件樹、§操作列、§第二步骨架、§任務名稱、§畫面狀態；Q17）：
   - 在 `frontend/src/features/task-management/task-new/` 新增：`task-new-header.tsx`、`step-indicator.tsx`、`task-new-skeleton.tsx`、`task-new-load-error.tsx`、`wizard-action-bar.tsx`、`step-two-skeleton.tsx`、`basic-info-card.tsx`、`task-name-field.tsx`。
   - 「下一步」不能點時用原生 `disabled`；換步時焦點移到新卡片標題。
@@ -299,6 +300,7 @@
     - 「任務名稱最多 100 字」
     - 「名稱和既有任務相同也能前進」
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/task-new-steps.test.tsx`。[@frontend-developer]
+  - 實作備註（TDD 未照做）：本 task 的八個元件先寫了實作，`task-new-steps.test.tsx` 是之後補上的，沒有先確認紅燈；測試內容照本 task 列的項目。
 - [x] 4.3 上傳、檔案列、擋下說明與單檔預覽（ui-design §上傳資料集、§Web Worker 的讀取狀態、§單檔預覽視窗；Q14、Q15）：
   - 在 `frontend/src/features/task-management/task-new/dataset/` 新增：`dataset-field.tsx`、`dataset-drop-zone.tsx`、`dataset-file-row.tsx`（Progress 來自 2.2；300 毫秒內讀完不畫）、`dataset-rejections.tsx`（FieldError 來自 2.3）、`dataset-preview-dialog.tsx`。
   - 先寫同目錄測試 `dataset-field.test.tsx`，Worker 用替身：
@@ -308,6 +310,7 @@
     - 「擋下的說明在下一次選取檔案時換掉」
     - 「多個檔案合成一個資料集」
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/dataset/`。[@frontend-developer]
+  - 實作備註（TDD 未照做）：`dataset-samples.test-helper.test.ts` 與本 task 的元件同樣是先寫實作、後補測試；`dataset-field.test.tsx` 起的測試改為先寫，但與實作在同一輪一起跑，沒有單獨確認紅燈。
 - [x] 4.4 欄位預覽、清單標題與對話串（ui-design §欄位預覽區、§元件樹 `FieldPreview` 以下）：
   - 在 `frontend/src/features/task-management/task-new/field-preview/` 新增：`field-preview.tsx`、`record-source-bar.tsx`、`field-preview-table.tsx`、`field-role-note.tsx`、`list-title-preview.tsx`、`dialogue-fields.tsx`。
   - 輸入欄位數量的說明用 `components/field-error.tsx`。
