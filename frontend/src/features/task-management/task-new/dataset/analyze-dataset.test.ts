@@ -98,6 +98,22 @@ describe("previewDatasetPage", () => {
     for (const page of pages) expect(page?.text).not.toMatch(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/);
   });
 
+  it("keeps every page within the size when only a start, not the next end, would split a pair", () => {
+    // `{\n  "t": "` is 10 characters, so with pages of 11 the first page would
+    // end inside the first emoji while the second page's end (22) would not.
+    const value = { t: "😀".repeat(30) };
+    const source = JSON.stringify([value]);
+    const json = JSON.stringify(value, null, 2);
+    const count = previewDatasetPage(source, null, 0, 11)?.count ?? 0;
+    const pages = Array.from({ length: count }, (_, index) =>
+      previewDatasetPage(source, null, index, 11),
+    );
+
+    for (const page of pages) expect(page?.text.length).toBeLessThanOrEqual(11);
+    expect(pages.map((page) => page?.text).join("")).toBe(json);
+    for (const page of pages) expect(page?.text).not.toMatch(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/);
+  });
+
   it("gives null for a page past the end or text that does not parse", () => {
     expect(previewDatasetPage(text("nestedTwoSources"), null, 5)).toBeNull();
     expect(previewDatasetPage("{", null, 0)).toBeNull();

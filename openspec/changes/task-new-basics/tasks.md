@@ -318,6 +318,7 @@
   - 實作備註（TDD 未照做）：`dataset-samples.test-helper.test.ts` 與本 task 的元件同樣是先寫實作、後補測試；`dataset-field.test.tsx` 起的測試改為先寫，但與實作在同一輪一起跑，沒有單獨確認紅燈。
   - 實作備註（Codex 再審 d92b92be 後修改）：單檔預覽依規格顯示第一筆紀錄的完整原始 JSON，不再截在 200,000 字。Worker 每次重讀檔案、把該筆紀錄序列化，回傳第 k 頁（每頁 1,000,000 字，頁界不切開代理對）；視窗捲到接近底部時以 `IntersectionObserver` 載入下一頁，鍵盤使用者用「載入更多」，可以一路讀到最後一個字，頁面只保留已載入的頁。關閉視窗會以 `cancelJob` 停掉等待中的頁，重開後舊的回覆一律忽略。表格儲存格滑過時的原始 JSON 上限 600 字，超過的結尾加「…」與「完整內容請開預覽」（clarification Q20，實作上限，在授權下決定）；「載入更多」與該提示的中英文字串是新增文案。
   - 實作備註（Codex 再審 d92b92be 後修改，無障礙）：檔案列只有檔名是按鈕（開預覽），大小、進度條與狀態文字移到按鈕外。讀取狀態另以 `aria-live="polite"` 的隱藏區域報讀「{檔名} 讀取中 {p}%」或「{檔名} 分析中…」：進度條出現時報一次，之後只在進度跨進下一個四分之一或開始分析時再報，避免報讀過於頻繁。
+  - 實作備註（Codex 第三輪審查 a8834265 後修改）：預覽分頁改為依序切：第 k 頁是 `[上一頁結尾, min(上一頁結尾 + 1,000,000, 長度))`，結尾會切開代理對時往前退一個字。原本是把頁首往前退，頁尾沒退時那一頁會有 1,000,001 字而被訊息驗證拒收，使用者讀不到結尾。
 - [x] 4.4 欄位預覽、清單標題與對話串（ui-design §欄位預覽區、§元件樹 `FieldPreview` 以下）：
   - 在 `frontend/src/features/task-management/task-new/field-preview/` 新增：`field-preview.tsx`、`record-source-bar.tsx`、`field-preview-table.tsx`、`field-role-note.tsx`、`list-title-preview.tsx`、`dialogue-fields.tsx`。
   - 輸入欄位數量的說明用 `components/field-error.tsx`。

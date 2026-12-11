@@ -103,18 +103,29 @@ export function analyzeDatasetBytes(
   return analyzeDatasetText(decoded.text, request);
 }
 
-/** Where page `index` starts: a multiple of `size`, moved back off a surrogate pair. */
-function pageStart(json: string, index: number, size: number): number {
-  const start = Math.min(index * size, json.length);
-  return start > 0 && start < json.length && /[\uD800-\uDBFF]/.test(json.charAt(start - 1))
-    ? start - 1
-    : start;
+/**
+ * Where each page ends: page k is `[end(k-1), end(k))`, at most `size`
+ * characters, its end stepped back by one when it would split a surrogate
+ * pair. Pages never exceed the size and never overlap.
+ */
+function pageEnds(json: string, size: number): number[] {
+  const ends: number[] = [];
+  let start = 0;
+  do {
+    let end = Math.min(start + size, json.length);
+    if (end < json.length && end - start > 1 && /[\uD800-\uDBFF]/.test(json.charAt(end - 1))) {
+      end -= 1;
+    }
+    ends.push(end);
+    start = end;
+  } while (start < json.length);
+  return ends;
 }
 
 /**
  * Page `index` of the single-file preview: the record `previewRecord` picks,
- * as indented JSON, cut into pages of `size` characters that never split a
- * surrogate pair. Null past the last page, or when the text does not parse.
+ * as indented JSON, cut into pages of at most `size` characters that never
+ * split a surrogate pair. Null past the last page, or when the text does not parse.
  */
 export function previewDatasetPage(
   text: string,
@@ -126,11 +137,8 @@ export function previewDatasetPage(
   if (!parsed.ok) return null;
   const record = previewRecord(parsed.root, findRecordSources(parsed.root), current);
   const json = JSON.stringify(record, null, 2);
-  const count = Math.max(1, Math.ceil(json.length / size));
-  if (!Number.isInteger(index) || index < 0 || index >= count) return null;
-  return {
-    text: json.slice(pageStart(json, index, size), pageStart(json, index + 1, size)),
-    index,
-    count,
-  };
+  const ends = pageEnds(json, size);
+  const end = ends[index];
+  if (!Number.isInteger(index) || index < 0 || end === undefined) return null;
+  return { text: json.slice(ends[index - 1] ?? 0, end), index, count: ends.length };
 }
