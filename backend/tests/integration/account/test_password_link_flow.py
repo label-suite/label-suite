@@ -7,8 +7,10 @@ Both tiers, with mail caught by ``PublishSpy`` at ``kombu.Producer.publish``. Sp
 "權杖不進一般紀錄"; "用一次性連結設定密碼不碰任務資料" (all three scenarios: the ``data``
 key sets ``{}``, ``{purpose}``, ``{purpose}`` and the queued job's keys as in
 ``mail-delivery``; the module-independence scenario is ``lint-imports`` plus the
-``ignore_imports`` check below; the task-field scenario reads the exported
-``openapi.json``). Nothing under ``app`` is replaced.
+``ignore_imports`` check below, which skips an exemption whose target is also inside the
+account module, because an in-module allowance lets account import nothing else; the
+task-field scenario reads the exported ``openapi.json``). Nothing under ``app`` is
+replaced.
 """
 
 import io
@@ -227,4 +229,7 @@ def test_the_account_module_has_no_import_exemption() -> None:
     assert (independence["type"], independence["modules"]) == ("independence", ["app.modules.*"])
     for contract in contracts:
         for ignored in contract.get("ignore_imports", []):
-            assert "app.modules.account" not in ignored.split("->")[0], ignored
+            importer, target = (side.strip() for side in ignored.split("->"))
+            if target.startswith("app.modules.account"):
+                continue
+            assert "app.modules.account" not in importer, ignored

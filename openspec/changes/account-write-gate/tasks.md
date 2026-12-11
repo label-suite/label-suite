@@ -274,6 +274,7 @@
     - 保留 `find_bad_exemptions(PYPROJECT) == []`。
     - 測試名稱改成能反映兩條豁免的名字。
     - 對應 spec「既有設定只有一條豁免」「既有設定沒有任何豁免」。檔裡其他讀樣本設定檔的 `len(problems) == 1` 不動。
+  - **有意的測試改動**：`backend/tests/integration/account/test_password_link_flow.py::test_the_account_module_has_no_import_exemption` 仍逐一檢查每條契約的 `ignore_imports`，但略過目標（`->` 右邊）也在 `app.modules.account` 內的放行項。這個測試守的是「帳號模組不 import 其他模組」，新契約的模組內放行（`account_gate -> account_lock`）不削弱這件事；逐條契約檢查也讓日後別的契約加上跨模組放行時仍會被抓到。在 PR 說明寫出理由。
   - 驗證：`cd backend && uv run lint-imports && uv run pytest tests/unit/test_layer_boundaries.py tests/unit/test_contract_exemptions.py tests/unit/test_size_limits.py`，其他用到 `import_tree` 的測試全綠。[@backend-developer]
 - [x] 4.2 以 `ast` 解析的架構測試 G1–G4 與四份反例（sd §架構測試的規則、§反例：修正前的程式；D6、D8；agent-rules R8；spec `backend-code-boundaries`「繞過帳號寫入入口時檢查失敗」其餘的 Scenario）
   - 新增 `backend/tests/support/account_write_gate_check.py`：
@@ -295,7 +296,7 @@
     - 真實的 `backend/app/modules/account/` 零違規。
   - 確認 `.py.txt` 不會被 pytest、ruff、mypy、Semgrep 收到：`cd backend && uv run ruff check . && uv run mypy --strict app` 都沒有提到這四份。
   - 驗證：`cd backend && uv run pytest tests/unit/test_account_write_gate.py tests/unit/test_size_limits.py`。[@backend-developer]
-- [ ] 4.3 本組收尾：跑共同約定的後端全套檢查七項。本組不改 API，第 6、7 項要沒有差異；`backend/openapi.json` 與 `frontend/src/api/generated/` 不變，與 api-contract 一致。[@backend-developer]
+- [x] 4.3 本組收尾：跑共同約定的後端全套檢查七項。本組不改 API，第 6、7 項要沒有差異；`backend/openapi.json` 與 `frontend/src/api/generated/` 不變，與 api-contract 一致。[@backend-developer]
 
 ## 5. 常駐文件校正與規則文件（可平行）
 
