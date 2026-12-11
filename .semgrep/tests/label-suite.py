@@ -222,6 +222,24 @@ class DirectShapes:
         return operator.ge(self._clock(), deadline)
 
 
+class AssignedEquality:
+    def assigned(self, deadline):
+        now = self._clock()
+        # ruleid: label-suite-wall-clock-time-budget
+        a = now == deadline
+        # ruleid: label-suite-wall-clock-time-budget
+        b = now != deadline
+        # ruleid: label-suite-wall-clock-time-budget
+        c = deadline == now
+        # ruleid: label-suite-wall-clock-time-budget
+        d = deadline != now
+        return a, b, c, d
+
+    def shadowed_operator(self, operator, deadline):
+        # ok: label-suite-wall-clock-time-budget
+        return operator.audit(self._clock(), deadline)
+
+
 class PurgeAfterFix:
     def run(self):
         # ok: label-suite-wall-clock-time-budget

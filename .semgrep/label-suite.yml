@@ -128,8 +128,6 @@ rules:
                   - pattern: $D > $C().$M(...)
                   - pattern: $D <= $C().$M(...)
                   - pattern: $D < $C().$M(...)
-                  - pattern: operator.$F($C(), $D)
-                  - pattern: operator.$F($D, $C())
                   # clock() - started >= budget, with started passed in
                   - pattern: $C() - $X >= $D
                   - pattern: $C() - $X > $D
@@ -144,6 +142,20 @@ rules:
                   - pattern: $D < ($C() - $X).total_seconds()
                   - pattern: $D >= ($C() - $X).total_seconds()
                   - pattern: $D > ($C() - $X).total_seconds()
+              - metavariable-regex:
+                  metavariable: $C
+                  regex: (?:.*\.)?_?clock$
+              - metavariable-regex:
+                  metavariable: $D
+                  regex: (?is).*(?:deadline|budget|(?:^|[._])stop(?:$|[._]))
+          # operator.ge(clock(), deadline)
+          - patterns:
+              - pattern-either:
+                  - pattern: operator.$F($C(), $D)
+                  - pattern: operator.$F($D, $C())
+              - metavariable-regex:
+                  metavariable: $F
+                  regex: (?:ge|gt|le|lt|eq|ne|sub|add)$
               - metavariable-regex:
                   metavariable: $C
                   regex: (?:.*\.)?_?clock$
@@ -177,6 +189,10 @@ rules:
                   - pattern: $D > $S
                   - pattern: $D - $S
                   - pattern: $S - $D
+                  - pattern: $S == $D
+                  - pattern: $S != $D
+                  - pattern: $D == $S
+                  - pattern: $D != $S
               - metavariable-regex:
                   metavariable: $C
                   regex: (?:.*\.)?_?clock$
