@@ -268,7 +268,7 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 :::note{title="B13 的反例與檢查方式" collapsible}
 - **反例**：service 內直接 `int(time.time())` 判斷到期，測試無法控制時間；各 model 檔案各自定義 `_utc_now` 給 `default=`
 - **反例（時間預算）**：`if self._clock() - started >= self._policy.time_budget`，系統校時會讓背景工作提早結束或超時
-- **檢查方式**：時間預算那一項由 semgrep 規則 `label-suite-wall-clock-time-budget`（`.semgrep/label-suite.yml`）檢查，CI 的 `semgrep` job 掃 `backend/`；規則只認名稱以 `clock` 或 `_clock` 結尾的呼叫（`clock()`、`_clock()`、`self.clock()`），`utc_now()`、`datetime.now()`、`time.time()` 的讀數不在範圍內（後兩者本來就歸人工審查）；與預算比較、相加或相減的那一側，名稱要含 `deadline`、`budget` 或 `stop`，`limit`、`ends_at`、`max_runtime` 等其他名稱掃不到；`stop += budget` 單獨出現也掃不到；兩個時鐘讀數在同一個作用域相減（含包上 `.total_seconds()` 再比較）時不看變數名稱；若先把經過時間存進變數（`elapsed = self._clock() - started`，`started` 由參數傳入），再拿 `elapsed` 與預算比較，掃不到。其餘（直接呼叫 `datetime.now`、自定 `_now`）由**人工／獨立審查**，由 code-reviewer 審查，機械檢查待建置，不得宣稱已被強制
+- **檢查方式**：時間預算那一項由 semgrep 規則 `label-suite-wall-clock-time-budget`（`.semgrep/label-suite.yml`）檢查，CI 的 `semgrep` job 掃 `backend/`。**擋得住**：名稱以 `clock` 或 `_clock` 結尾的呼叫（`clock()`、`_clock()`、`self.clock()`）與 `deadline`、`budget`、`stop` 名稱的比較（`>=`、`>`、`<=`、`<`、`==`、`!=`）、相加、相減，含升冪鏈式比較（`lower < self._clock() < deadline`）、包一層方法呼叫的讀數（`self._clock().astimezone() >= deadline`）與 `operator.ge(self._clock(), deadline)` 這類 `operator.*` 兩參數呼叫；兩個時鐘讀數相減（`self._clock() - self._clock()`，或在同一作用域先存進變數再相減）不看變數名稱，含包上 `.total_seconds()` 再比較，以及 `self._clock() - started` 與預算比較（`started` 由參數傳入也擋）。**擋不住**：`utc_now()`、`datetime.now()`、`time.time()` 的讀數（後兩者本來就歸人工審查）；名稱不含 `deadline`、`budget`、`stop` 的一側（`limit`、`ends_at`、`max_runtime`）；`stop += budget` 單獨出現；先把經過時間存進變數（`elapsed = self._clock() - started`，`started` 由參數傳入）再拿 `elapsed` 比較；降冪鏈式比較（`deadline > self._clock() > lower`，Semgrep 不綁定鏈首的運算元，名稱檢查做不了）；讀數先經自訂函式、`max()` 或 `min()` 包裝（`max(self._clock(), x) >= deadline`）；不經 `operator.` 前綴的 `ge(self._clock(), deadline)`；`deadline.__le__(self._clock())`；`operator.sub(self._clock(), started)` 這類另一側名稱不含 `deadline`、`budget`、`stop` 的呼叫；與 `timedelta` 字面值或 `.seconds` 比較。其餘（直接呼叫 `datetime.now`、自定 `_now`）由**人工／獨立審查**，由 code-reviewer 審查，機械檢查待建置，不得宣稱已被強制
 :::
 
 ### B14 外部輸入的總量上限
@@ -389,6 +389,7 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-11 | B13 檢查方式列出 semgrep 規則實際涵蓋與擋不住的寫法：補上直接相減、兩個讀數相減、`==`／`!=`、升冪鏈式比較、包一層方法呼叫與 `operator.*`；降冪鏈式比較、`max()` 包裝等仍列為限制 | 合併後的跨模型補審發現規則漏掉這幾種寫法，限制說明又高估涵蓋範圍 | [#1047](https://github.com/label-suite/label-suite/issues/1047) |
 | 2026-12-11 | B13 的時間預算（兩次牆上時鐘相減、或與 deadline、budget 比較）改由 semgrep 規則 `label-suite-wall-clock-time-budget` 檢查；正例加上 `timer: MonotonicClock`；其餘仍人工／獨立審查 | B13 整條只有人工審查，同一個錯誤發生三次才被抓到 | [#1016](https://github.com/label-suite/label-suite/issues/1016) |
 | 2026-12-09 | B13 的正例加上同一次操作只取一次 `now`，資料列與稽核寫入共用（[B13](#b13-可測的時鐘)） | 稽核寫入另取一次時間，與資料列的時間可能不同 | [#998](https://github.com/label-suite/label-suite/issues/998) |
 | 2026-12-08 | B12 的例外：跨模組放行寫到呼叫端實際做 import 的 service 子模組、一處一條；回傳型別放對方 service 的公開介面；`Modules do not import each other` 目前恰有一條放行（[B12](#b12-單一入口)） | 放行寫成 `app.modules.<呼叫方>.service -> app.modules.<對方>.service`，沒有規定呼叫方 service 是套件時寫到哪、回傳型別放哪 | [#729](https://github.com/label-suite/label-suite/issues/729)；[ADR-003 的 D12](../adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式) |

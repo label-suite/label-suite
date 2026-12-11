@@ -193,6 +193,35 @@ class TotalSecondsBudget:
         return now - deadline
 
 
+class DirectShapes:
+    def direct_subtract(self, deadline):
+        # ruleid: label-suite-wall-clock-time-budget
+        return self._clock() - deadline
+
+    def two_reads(self):
+        # ruleid: label-suite-wall-clock-time-budget
+        return self._clock() - self._clock()
+
+    def equality(self, deadline):
+        # ruleid: label-suite-wall-clock-time-budget
+        a = self._clock() == deadline
+        # ruleid: label-suite-wall-clock-time-budget
+        b = deadline != self._clock()
+        return a, b
+
+    def chained(self, lower, deadline):
+        # ruleid: label-suite-wall-clock-time-budget
+        return lower < self._clock() < deadline
+
+    def wrapped_read(self, deadline):
+        # ruleid: label-suite-wall-clock-time-budget
+        return self._clock().astimezone() >= deadline
+
+    def functional(self, deadline):
+        # ruleid: label-suite-wall-clock-time-budget
+        return operator.ge(self._clock(), deadline)
+
+
 class PurgeAfterFix:
     def run(self):
         # ok: label-suite-wall-clock-time-budget
@@ -223,3 +252,11 @@ class PurgeAfterFix:
             return None
         # ok: label-suite-wall-clock-time-budget
         return self._repository.complete_cycle(None, self._clock())
+
+    def direct_ok(self, other):
+        # ok: label-suite-wall-clock-time-budget
+        a = self._clock() - other
+        # ok: label-suite-wall-clock-time-budget
+        b = self._timer() - self._timer()
+        # ok: label-suite-wall-clock-time-budget
+        return a, b, self._clock().astimezone() >= self._expires_at
