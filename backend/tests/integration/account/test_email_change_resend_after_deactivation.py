@@ -2,136 +2,132 @@
 
 Spec ``account-email-change`` "重新寄送驗證信時帳號剛被停用／刪除": the resend has read the
 pending change, and right before it locks the account another connection deactivates or
-deletes the account and commits. The resend answers ``401 AUTH_REQUIRED``: the link is
-not rotated, the hourly count is not taken and no mail is queued. The pause is an
-``AccountRowLock`` subclass handed to the service's gate through FastAPI's dependency
-override of the service itself; nothing in ``app`` is patched. Both tiers.
+deletes the account and commits. The resend refuses with ``AuthenticationRequiredError``
+(``401 AUTH_REQUIRED``): the link is not rotated, the hourly count is not taken and no
+mail is queued. ``EmailChangeService`` is built directly on the test database with a
+gate whose ``AccountRowLock`` subclass runs the change right before the lock, and a
+``MailService`` stand-in, both through the constructor (testing-agent-rules T6). Both
+tiers.
 """
 
+import secrets
 import uuid
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from pathlib import Path
 
-import httpx
 import pytest
-from fastapi import Depends, FastAPI, Request
+from pydantic import SecretStr
 from sqlalchemy import delete, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from app.core.db import get_db
+from app.core.auth import AuthenticationRequiredError, Principal
+from app.core.celery_app import create_celery_app
+from app.core.passwords import PasswordHasher
+from app.core.tokens import TokenKeys
+from app.mail import DispatchStatus, MailDispatch, MailMessage, MailService
 from app.modules.account.models import AccountEmailChangeRequest, User
 from app.modules.account.repository import LockedAccount
 from app.modules.account.repository.account_lock import AccountRowLock
-from app.modules.account.service.account_gate import AccountWriteGate
-from app.modules.account.service.email_change import (
+from app.modules.account.service import (
+    EmailChangeLimitService,
+    EmailChangeMailComposer,
     EmailChangePolicy,
     EmailChangeService,
-    get_email_change_service,
+    ReauthLimitService,
 )
-from app.modules.account.service.email_change_limit import (
-    EmailChangeLimitService,
-    get_email_change_limit_service,
-)
-from app.modules.account.service.email_change_mail import EmailChangeMailComposer
-from app.modules.account.service.reauth_limit import ReauthLimitService, get_reauth_limit_service
-from tests.support.email_change import email_change_mails, pending_of, resend, rewind, submit
-from tests.support.mail import PublishSpy
-from tests.support.profile import assert_error, signed_in
+from app.modules.account.service.account_gate import AccountWriteGate
+from tests.factories.accounts import add_user
+from tests.support.clock import fake_utc_now
+from tests.support.email_change import add_pending, pending_of
+from tests.support.lockout import FakeLoginFailureStore
+from tests.support.registration import PUBLIC_BASE_URL, mail_settings
 
 pytestmark = pytest.mark.integration
 
-EMAIL = "amy@example.com"
-NEW = "new@example.com"
+KEYS = TokenKeys.derive(SecretStr(secrets.token_urlsafe(48)))
 Concurrent = Callable[[], Awaitable[None]]
 
 
 class PausingLock(AccountRowLock):
-    """Runs the pending concurrent change once, right before the account is locked."""
+    """Runs ``before_lock`` once, right before the account is locked."""
 
-    def __init__(self, session: AsyncSession, pending: dict[str, Concurrent]) -> None:
+    def __init__(self, session: AsyncSession, before_lock: Concurrent) -> None:
         super().__init__(session)
-        self._pending = pending
+        self._before_lock: Concurrent | None = before_lock
 
     async def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
-        concurrent = self._pending.pop("before_lock", None)
-        if concurrent is not None:
-            await concurrent()
+        if self._before_lock is not None:
+            pending, self._before_lock = self._before_lock, None
+            await pending()
         return await super().acquire(user_id)
 
 
-@pytest.fixture
-def pending(registration_app: FastAPI) -> Iterator[dict[str, Concurrent]]:
-    """Build the production service with ``PausingLock``; a test sets ``before_lock``."""
-    changes: dict[str, Concurrent] = {}
+class RecordingMail(MailService):
+    """A ``MailService`` that records every mail and reports it queued."""
 
-    def service(
-        request: Request,
-        db: Annotated[AsyncSession, Depends(get_db)],
-        reauth: Annotated[ReauthLimitService, Depends(get_reauth_limit_service)],
-        limit: Annotated[EmailChangeLimitService, Depends(get_email_change_limit_service)],
-    ) -> EmailChangeService:
-        base_url = request.app.state.settings.public_base_url
-        return EmailChangeService(
-            db,
-            policy=EmailChangePolicy(),
-            reauth=reauth,
-            limit=limit,
-            composer=EmailChangeMailComposer(base_url),
-            mail=request.app.state.mail_service,
-            gate=AccountWriteGate(db, lock=PausingLock(db, changes)),
-        )
+    def __init__(self, tmp_path: Path) -> None:
+        settings = mail_settings(tmp_path)
+        super().__init__(settings, create_celery_app(settings))
+        self.enqueued: list[MailMessage] = []
 
-    registration_app.dependency_overrides[get_email_change_service] = service
-    yield changes
-    registration_app.dependency_overrides.clear()
+    async def enqueue(self, message: MailMessage) -> MailDispatch:
+        """Record the mail and report it queued."""
+        self.enqueued.append(message)
+        return MailDispatch(DispatchStatus.QUEUED, "mail-1")
 
 
-def _ended_elsewhere(db: AsyncSession, user_id: uuid.UUID, *, deleted: bool) -> Concurrent:
+def _ended(engine: AsyncEngine, user_id: uuid.UUID, *, deleted: bool) -> Concurrent:
     """Deactivate the account, or delete it the way a deletion does, and commit."""
 
     async def change() -> None:
         values: dict[str, object] = {"is_active": False}
-        if deleted:
-            values |= {"anonymized_at": datetime.now(UTC), "anonymized_code": "ABC234"}
-            await db.execute(
-                delete(AccountEmailChangeRequest).where(
-                    AccountEmailChangeRequest.user_id == user_id
+        async with async_sessionmaker(engine)() as other:
+            if deleted:
+                values |= {"anonymized_at": datetime.now(UTC), "anonymized_code": "ABC234"}
+                await other.execute(
+                    delete(AccountEmailChangeRequest).where(
+                        AccountEmailChangeRequest.user_id == user_id
+                    )
                 )
-            )
-        await db.execute(update(User).where(User.id == user_id).values(**values))
-        await db.commit()
+            await other.execute(update(User).where(User.id == user_id).values(**values))
+            await other.commit()
 
     return change
 
 
 @pytest.mark.parametrize("deleted", [False, True], ids=["deactivated", "deleted"])
 async def test_a_resend_for_an_account_just_ended_rotates_and_sends_nothing(
-    registration_client: httpx.AsyncClient,
-    registration_app: FastAPI,
-    account_db: AsyncSession,
-    publish: PublishSpy,
-    pending: dict[str, Concurrent],
-    deleted: bool,
+    account_db: AsyncSession, migrated_engine: AsyncEngine, tmp_path: Path, deleted: bool
 ) -> None:
-    browser, user = await signed_in(registration_client, account_db, email=EMAIL)
-    assert (await submit(browser, NEW)).status_code == 201
-    await rewind(account_db, user.id, timedelta(seconds=61))
+    user = await add_user(account_db, email="amy@example.com")
+    sent = datetime.now(UTC) - timedelta(minutes=2)
+    await add_pending(account_db, user.id, "new@example.com", sent_at=sent)
     before = await pending_of(account_db, user.id)
     assert before is not None
     held_hash = before.token_hash
-    hits = len(registration_app.state.email_change_limit_store.hits)
-    mails = len(email_change_mails(publish))
-    pending["before_lock"] = _ended_elsewhere(account_db, user.id, deleted=deleted)
+    store = FakeLoginFailureStore(fake_utc_now)
+    mail = RecordingMail(tmp_path)
+    principal = Principal(user_id=user.id, session_id=uuid.uuid4(), role="user")
 
-    response = await resend(browser)
+    async with async_sessionmaker(migrated_engine, expire_on_commit=False)() as db:
+        lock = PausingLock(db, _ended(migrated_engine, user.id, deleted=deleted))
+        service = EmailChangeService(
+            db,
+            policy=EmailChangePolicy(),
+            reauth=ReauthLimitService(store, KEYS.reauth_limit, PasswordHasher()),
+            limit=EmailChangeLimitService(store, KEYS.email_change_limit),
+            composer=EmailChangeMailComposer(PUBLIC_BASE_URL),
+            mail=mail,
+            gate=AccountWriteGate(db, lock=lock),
+        )
+        with pytest.raises(AuthenticationRequiredError):
+            await service.resend(principal, datetime.now(UTC))
 
-    body = assert_error(response, 401, "AUTH_REQUIRED")
-    assert body["data"] is None
     after = await pending_of(account_db, user.id)
     if deleted:
         assert after is None
     else:
         assert after is not None and after.token_hash == held_hash
-    assert len(registration_app.state.email_change_limit_store.hits) == hits
-    assert len(email_change_mails(publish)) == mails
+    assert store.hits == []
+    assert mail.enqueued == []

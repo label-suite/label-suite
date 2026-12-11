@@ -4,81 +4,74 @@ Spec ``account-email-change`` "點換 Email 連結時同一帳號的其他改動
 link use has read its link, and right before it locks the account another connection
 commits a change to the same account. The link use then decides on what it finds inside
 the lock: an administrator's Email change cancelled the pending change, so the link is
-unusable (``400 ACCOUNT_LINK_UNUSABLE``); the account owner's name change leaves the link
-usable, so the Email changes (``204``). Neither answers ``409``. The pause is an
-``AccountRowLock`` subclass handed to the service's gate through FastAPI's dependency
-override of the service itself; nothing in ``app`` is patched. Both tiers.
+unusable (``LinkUnusableError``, ``400 ACCOUNT_LINK_UNUSABLE``); the owner's name change
+leaves the link usable, so the Email changes (``204``). Neither is a conflict
+(``409``). ``EmailChangeVerificationService`` is built directly with a gate whose
+``AccountRowLock`` subclass runs the change right before the lock, through the
+constructor (testing-agent-rules T6). Both tiers.
 """
 
 import uuid
-from collections.abc import Awaitable, Callable, Iterator
-from typing import Annotated
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 
-import httpx
 import pytest
-from fastapi import Depends, FastAPI
+from pydantic import SecretStr
 from sqlalchemy import delete, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from app.core.authz import Authorizer, get_authorizer
-from app.core.db import get_db
+from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import AccountEmailChangeRequest, User
 from app.modules.account.repository import LockedAccount
 from app.modules.account.repository.account_lock import AccountRowLock
-from app.modules.account.service.account_gate import AccountWriteGate
-from app.modules.account.service.email_change_verification import (
+from app.modules.account.service import (
     EmailChangeVerificationService,
-    get_email_change_verification_service,
+    LinkUnusableError,
+    SessionService,
 )
-from app.modules.account.service.session import SessionService, get_session_service
+from app.modules.account.service.account_gate import AccountWriteGate
+from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import add_user, reload_user
-from tests.support.email_change import add_pending, pending_of, verify
-from tests.support.profile import assert_error
+from tests.support.authz import matrix_authorizer
+from tests.support.email_change import add_pending, pending_of
 
 pytestmark = pytest.mark.integration
 
 EMAIL = "amy@example.com"
 NEW = "new@example.com"
 ADMIN_SET = "admin-set@example.com"
+KEYS = TokenKeys.derive(SecretStr(TEST_AUTH_SECRET))
 Concurrent = Callable[[], Awaitable[None]]
 
 
 class PausingLock(AccountRowLock):
-    """Runs the pending concurrent change once, right before the account is locked."""
+    """Runs ``before_lock`` once, right before the account is locked."""
 
-    def __init__(self, session: AsyncSession, pending: dict[str, Concurrent]) -> None:
+    def __init__(self, session: AsyncSession, before_lock: Concurrent) -> None:
         super().__init__(session)
-        self._pending = pending
+        self._before_lock: Concurrent | None = before_lock
 
     async def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
-        concurrent = self._pending.pop("before_lock", None)
-        if concurrent is not None:
-            await concurrent()
+        if self._before_lock is not None:
+            pending, self._before_lock = self._before_lock, None
+            await pending()
         return await super().acquire(user_id)
 
 
-@pytest.fixture
-def pending(app: FastAPI) -> Iterator[dict[str, Concurrent]]:
-    """Route the link use through ``PausingLock``; a test sets ``before_lock``."""
-    changes: dict[str, Concurrent] = {}
-
-    def service(
-        db: Annotated[AsyncSession, Depends(get_db)],
-        sessions: Annotated[SessionService, Depends(get_session_service)],
-        authorizer: Annotated[Authorizer, Depends(get_authorizer)],
-    ) -> EmailChangeVerificationService:
-        gate = AccountWriteGate(db, lock=PausingLock(db, changes))
-        return EmailChangeVerificationService(
-            db, sessions=sessions, authorizer=authorizer, gate=gate
+async def _verify(engine: AsyncEngine, token: str, before_lock: Concurrent) -> None:
+    async with async_sessionmaker(engine, expire_on_commit=False)() as db:
+        sessions = SessionService(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
+        service = EmailChangeVerificationService(
+            db,
+            sessions=sessions,
+            authorizer=matrix_authorizer(),
+            gate=AccountWriteGate(db, lock=PausingLock(db, before_lock)),
         )
-
-    app.dependency_overrides[get_email_change_verification_service] = service
-    yield changes
-    app.dependency_overrides.clear()
+        await service.verify(token, None, datetime.now(UTC))
 
 
 async def test_an_administrators_email_change_first_makes_the_link_unusable(
-    client: httpx.AsyncClient, account_db: AsyncSession, pending: dict[str, Concurrent]
+    account_db: AsyncSession, migrated_engine: AsyncEngine
 ) -> None:
     user = await add_user(account_db, email=EMAIL)
     token = await add_pending(account_db, user.id, NEW)
@@ -94,17 +87,14 @@ async def test_an_administrators_email_change_first_makes_the_link_unusable(
         )
         await account_db.commit()
 
-    pending["before_lock"] = administrator_changes_the_email
+    with pytest.raises(LinkUnusableError):
+        await _verify(migrated_engine, token, administrator_changes_the_email)
 
-    response = await verify(client, token)
-
-    assert response.status_code != 409
-    assert_error(response, 400, "ACCOUNT_LINK_UNUSABLE")
     assert (await reload_user(account_db, user.id)).email == ADMIN_SET
 
 
 async def test_the_owners_name_change_first_leaves_the_link_usable(
-    client: httpx.AsyncClient, account_db: AsyncSession, pending: dict[str, Concurrent]
+    account_db: AsyncSession, migrated_engine: AsyncEngine
 ) -> None:
     user = await add_user(account_db, email=EMAIL)
     token = await add_pending(account_db, user.id, NEW)
@@ -113,11 +103,8 @@ async def test_the_owners_name_change_first_leaves_the_link_usable(
         await account_db.execute(update(User).where(User.id == user.id).values(name="Amy Lin"))
         await account_db.commit()
 
-    pending["before_lock"] = owner_changes_the_name
+    await _verify(migrated_engine, token, owner_changes_the_name)
 
-    response = await verify(client, token)
-
-    assert response.status_code == 204, response.text
     stored = await reload_user(account_db, user.id)
     assert (stored.email, stored.name) == (NEW, "Amy Lin")
     assert await pending_of(account_db, user.id) is None

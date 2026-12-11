@@ -251,6 +251,8 @@
   - 核對 `updateNotificationPreferences`、`createEmailChangeResend` 仍宣告 `401`，三個 operationId 都沒變。
   - 跑共同約定的後端全套檢查七項。第 6、7 項提交後再跑一次，要沒有差異。[@backend-developer]
 
+- **有意的測試改動**（CI `semgrep` 的 T4 規則 `label-suite-test-dependency-overrides`）：3.2、3.3、3.5 與 2.1 新增的四個檔（`test_notification_preferences_after_deactivation.py`、`test_email_change_resend_after_deactivation.py`、`test_email_change_verification_interleaving.py`、`test_account_write_gate_failures.py` 的登入與改密碼兩條）原本以 `dependency_overrides` 換掉本專案的 service 依賴來注入暫停點，違反 T4。改成與既有並發測試相同的寫法：直接建構 service，經建構子注入 `AccountRowLock` 子類別或 `PasswordHasher` 子類別（T6），斷言丟出的領域錯誤（`AuthenticationRequiredError`、`LinkUnusableError`、`InvalidCredentialsError`、`AccountUpdateConflictError`）與資料庫狀態；錯誤到 HTTP 外層（狀態碼、`code`、`data: null`）的對應由既有的錯誤外層測試涵蓋。沒有使用 `nosemgrep`，T4 的例外（harness 更嚴格、或替換外部依賴）不適用。
+
 ## 4. 繞過入口的 CI 檢查
 
 - [x] 4.1 import 契約（sd §import 契約；D7；spec `backend-code-boundaries`「入口以外的程式匯入帳號列鎖時檢查失敗」，以及 MODIFIED 的兩條 Requirement）

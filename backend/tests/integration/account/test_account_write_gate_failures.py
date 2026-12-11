@@ -1,44 +1,48 @@
 """A re-check that fails inside the lock answers each path's own error (issue #1017, both tiers).
 
 The gate only reports which requirement failed; each service maps it to the error the
-path answered before the gate existed (decision 5). Signing in and changing the password
-are interleaved with a credential change committed on another connection between the
-password check and the write: the pause is a ``PasswordHasher`` subclass handed to the
-service through FastAPI's dependency override of the service itself, so the real route,
-authentication and database run. Every refusal's envelope has ``data: null`` and a
-stock message that names neither the account nor the gate's failure. The daily reclaim still
-reclaims a deleted account's candidate, since it only needs the account to exist.
+path answered before the gate existed. Signing in and changing the password are
+interleaved with a credential change committed on another connection between the
+password check and the write: the services are built directly with a ``PasswordHasher``
+subclass passed to the constructor (testing-agent-rules T6), so sign-in raises
+``InvalidCredentialsError`` with no session started and the change raises
+``AccountUpdateConflictError``. Editing a deleted or missing account goes through the
+real routes, and its envelope has ``data: null`` and only the path's stock message. The
+daily reclaim still reclaims a deleted account's candidate, since it only needs the
+account to exist.
 """
 
 import json
 import uuid
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Annotated
 
 import httpx
 import pytest
-from fastapi import Depends, FastAPI
+from pydantic import SecretStr
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 import app as app_package
-from app.core.db import get_db
+from app.core.auth import Principal
 from app.core.passwords import PasswordHasher
+from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import AccountSession, User
-from app.modules.account.service.lockout import LoginLockoutService, get_login_lockout_service
-from app.modules.account.service.login import PasswordLoginService, get_password_login_service
+from app.modules.account.service import AccountUpdateConflictError, InvalidCredentialsError
+from app.modules.account.service.lockout import LoginLockoutService
+from app.modules.account.service.login import PasswordLoginService
 from app.modules.account.service.password_change import (
     PasswordChangeService,
-    get_password_change_service,
 )
-from app.modules.account.service.reauth_limit import ReauthLimitService, get_reauth_limit_service
-from app.modules.account.service.session import SessionService, get_session_service
+from app.modules.account.service.reauth_limit import ReauthLimitService
+from app.modules.account.service.session import SessionService, SourceInfo
+from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import PLAIN, add_user
 from tests.support.avatar_sweeps import SweepHarness
-from tests.support.browser import Browser, set_cookies
-from tests.support.profile import assert_error, signed_in
+from tests.support.locked import locked
+from tests.support.lockout import FakeLoginFailureStore
+from tests.support.profile import assert_error
 from tests.support.users import admin, user_path
 
 pytestmark = pytest.mark.integration
@@ -114,72 +118,56 @@ def _assert_opaque(response: httpx.Response, status: int, code: str, user_id: uu
     assert not [failure for failure in FAILURES if "_" in failure and failure in message]
 
 
-@pytest.fixture
-def interleaved(app: FastAPI) -> Iterator[dict[str, Concurrent]]:
-    """Route both services through ``InterleavingHasher``; tests set the concurrent change."""
-    pending: dict[str, Concurrent] = {}
+KEYS = TokenKeys.derive(SecretStr(TEST_AUTH_SECRET))
+SOURCE = SourceInfo(address="203.0.113.7", user_agent="pytest")
 
-    async def noop() -> None:
-        return None
 
-    def login_service(
-        db: Annotated[AsyncSession, Depends(get_db)],
-        sessions: Annotated[SessionService, Depends(get_session_service)],
-        lockout: Annotated[LoginLockoutService, Depends(get_login_lockout_service)],
-    ) -> PasswordLoginService:
-        hasher = InterleavingHasher(pending.get("login", noop), on="verify")
-        return PasswordLoginService(db, sessions, lockout, hasher)
+def _sessions(db: AsyncSession) -> SessionService:
+    return SessionService(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
 
-    def change_service(
-        db: Annotated[AsyncSession, Depends(get_db)],
-        sessions: Annotated[SessionService, Depends(get_session_service)],
-        reauth: Annotated[ReauthLimitService, Depends(get_reauth_limit_service)],
-    ) -> PasswordChangeService:
-        hasher = InterleavingHasher(pending.get("change", noop), on="hash")
-        return PasswordChangeService(db, sessions=sessions, reauth=reauth, hasher=hasher)
 
-    app.dependency_overrides[get_password_login_service] = login_service
-    app.dependency_overrides[get_password_change_service] = change_service
-    yield pending
-    app.dependency_overrides.clear()
+async def _session_count(db: AsyncSession) -> int:
+    return int((await db.execute(select(func.count()).select_from(AccountSession))).scalar_one())
 
 
 async def test_signing_in_while_the_password_changes_elsewhere_starts_no_session(
-    client: httpx.AsyncClient,
-    account_db: AsyncSession,
-    migrated_engine: AsyncEngine,
-    interleaved: dict[str, Concurrent],
+    account_db: AsyncSession, migrated_engine: AsyncEngine
 ) -> None:
     user = await add_user(account_db)
-    interleaved["login"] = _change_password_elsewhere(migrated_engine, user.id)
+    hasher = InterleavingHasher(_change_password_elsewhere(migrated_engine, user.id), on="verify")
+    lockout = LoginLockoutService(FakeLoginFailureStore(), KEYS.lockout)
 
-    response = await Browser(client).sign_in(user.email, PLAIN)
+    async with async_sessionmaker(migrated_engine, expire_on_commit=False)() as db:
+        service = PasswordLoginService(db, _sessions(db), lockout, hasher)
+        with pytest.raises(InvalidCredentialsError):
+            await service.login(user.email, PLAIN, SOURCE, datetime.now(UTC))
 
-    _assert_opaque(response, 401, "ACCOUNT_INVALID_CREDENTIALS", user.id)
-    assert not set_cookies(response)
-    count = select(func.count()).select_from(AccountSession)
-    assert (await account_db.execute(count)).scalar_one() == 0
+    assert await _session_count(account_db) == 0
 
 
 async def test_changing_the_password_while_it_changes_elsewhere_is_a_conflict(
-    client: httpx.AsyncClient,
-    account_db: AsyncSession,
-    migrated_engine: AsyncEngine,
-    interleaved: dict[str, Concurrent],
+    account_db: AsyncSession, migrated_engine: AsyncEngine
 ) -> None:
-    browser, user = await signed_in(client, account_db)
-    interleaved["change"] = _change_password_elsewhere(migrated_engine, user.id)
-    body = {"currentPassword": PLAIN, "newPassword": REPLACEMENT}
+    user = await add_user(account_db)
+    version = user.credential_version
+    async with async_sessionmaker(migrated_engine, expire_on_commit=False)() as db:
+        issued = await _sessions(db).start(await locked(db, user.id), SOURCE, datetime.now(UTC))
+        await db.commit()
+    principal = Principal(user_id=user.id, session_id=issued.session_id, role="user")
+    hasher = InterleavingHasher(_change_password_elsewhere(migrated_engine, user.id), on="hash")
+    reauth = ReauthLimitService(FakeLoginFailureStore(), KEYS.reauth_limit, PasswordHasher())
 
-    response = await browser.request("PUT", "/api/v1/current-password", json=body, csrf=True)
+    async with async_sessionmaker(migrated_engine, expire_on_commit=False)() as db:
+        service = PasswordChangeService(db, sessions=_sessions(db), reauth=reauth, hasher=hasher)
+        with pytest.raises(AccountUpdateConflictError):
+            await service.change(principal, PLAIN, REPLACEMENT, datetime.now(UTC))
 
-    _assert_opaque(response, 409, "ACCOUNT_UPDATE_CONFLICT", user.id)
     stored = await account_db.execute(
         select(User.credential_version)
         .where(User.id == user.id)
         .execution_options(populate_existing=True)
     )
-    assert stored.scalar_one() == user.credential_version + 1
+    assert stored.scalar_one() == version + 1
 
 
 async def test_editing_a_deleted_account_answers_user_deleted(
