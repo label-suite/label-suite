@@ -526,7 +526,7 @@
 
 7.2 刪掉 `gate=` 之後，所有傳 `gate=` 的測試會一起壞掉，所以 7.2 到 7.5 之間允許紅燈，7.5 結束時要全綠。其餘照共同約定：機械改動規則、兩種資料庫、`test_size_limits.py`。
 
-- [ ] 7.1 執行時測試（新增測試，先紅燈）
+- [x] 7.1 執行時測試（新增測試，先紅燈）
   - 在 `backend/tests/integration/account/test_account_write_gate_runtime.py` 新增下列測試，兩種資料庫都跑：
     - 18 個 service 各以 `gate=` 建構都丟 `TypeError`，以參數化列出全部 18 個類別名。
     - 不傳 `gate=` 時，`service._gate` 的型別恰為 `AccountWriteGate`（同步的兩個 service 是 `SyncAccountWriteGate`），而且綁在傳入的那個 session。
@@ -535,7 +535,8 @@
     - 以包住真 session 的代理物件、以 `AsyncSession`／`Session` 的子類別實例建立列鎖或入口，都丟 `RuntimeError("account_lock_untrusted_session")`，而且沒有送出任何語句。
     - 以 fixture 正式取得的 session 建立時照常簽發。
   - 驗證：兩種資料庫各跑這個檔；紅燈的原因是 service 仍收 `gate=`、類別可以繼承、列鎖不檢查 session 型別。[@backend-developer]
-- [ ] 7.2 18 個 service 的建構子
+  - 已落地的紀錄：測試放在新檔 `backend/tests/integration/account/test_account_write_gate_seams.py`（加進 runtime 檔會超過 B11 的 400 行）。18 個 service 的 `TypeError` 案例以 `inspect.signature` 為每個必填參數補一個哨兵物件、只多傳 `gate=`，所以丟 `TypeError` 只會是因為 `gate`。
+- [x] 7.2 18 個 service 的建構子
   - 下列 `backend/app/modules/account/service/` 檔裡的 service 刪掉 `gate` 參數，改收 `pause: AsyncLockPause | None = None`（同步的兩個用 `SyncLockPause`），在 `__init__` 一律 `self._gate = AccountWriteGate(db, pause=pause)`：
     - `profile.py`、`notification_preferences.py`、`email_change.py`、`email_change_verification.py`
     - `google.py`（`GoogleLoginService`）、`google_link.py`、`google_change.py`
@@ -546,7 +547,8 @@
   - 每個 `self._gate.enter(...)` 的 `requirement` 都是同一檔裡寫出的 `AccountRequirement(...)`，逐一核對。
   - 依賴工廠與 `tasks.py` 不改，因為正式程式原本就不傳 `gate=`。
   - 驗證：`cd backend && uv run mypy --strict app`；`grep -rnE "\bgate=" backend/app` 只出現在兩個入口類別自己的檔裡（若有），其餘為 0。[@backend-developer]
-- [ ] 7.3 入口與列鎖加固
+  - 已落地的紀錄：`AsyncLockPause`、`SyncLockPause` 由 `service/account_gate.py` 再匯出，service 從入口模組取型別，不 import `repository/account_lock.py`（import 契約維持 14 條）。逐一核對：每個 `self._gate.enter(...)` 的 `requirement` 都是同一檔寫出的 `AccountRequirement(...)`，或同一個方法裡在前一兩行建好的區域變數。
+- [x] 7.3 入口與列鎖加固
   - `service/account_gate.py`：
     - `AccountWriteGate`、`SyncAccountWriteGate` 加 `__init_subclass__`（一律丟 `TypeError`）與 `__slots__`。
     - `check_requirement` 改回模組私有（`_check_requirement`）。
@@ -561,7 +563,8 @@
   - `backend/tests/integration/test_worker_session.py` 加一條斷言 `type(session) is Session`，之後有人改回 `sessionmaker` 就在這裡失敗。
   - `docs/diagrams/architecture/backend-modules.mdx` 的「後端基礎建設」節，`worker_db` 那一列依實作校正，留在 7.7 一起做。
   - 驗證：`cd backend && uv run mypy --strict app`；兩種資料庫各跑 `uv run pytest tests/integration/test_worker_session.py tests/integration/test_worker_db.py tests/integration/account/ -k "worker or avatar or write_gate" -m 'not redis'`；7.1 中不需要 service 的那些測試轉綠。[@backend-developer]
-- [ ] 7.4 測試改經 service 傳 `pause`，五個單元測試檔移到整合測試（sd 同節「沒有資料庫的單元測試」表）
+  - 已落地的紀錄：`__init_subclass__` 丟的 `TypeError` 訊息是 `account_write_gate_is_final`／`account_row_lock_is_final`。`worker_db.py` 不再保存 `sessionmaker`，`session()` 每次 `Session(self._engine_for_this_process(), expire_on_commit=False)`；`test_worker_session.py` 新增 `test_a_worker_session_is_exactly_a_session`。
+- [x] 7.4 測試改經 service 傳 `pause`，五個單元測試檔移到整合測試（sd 同節「沒有資料庫的單元測試」表）
   - **整合測試傳 `gate=` 的地方改成經 service 的 `pause=` 傳入**，屬於機械改動，斷言不變：暫停替身沿用 6.11 的對照表，只是交給 service 而不是入口。涉及的檔：
     - `backend/tests/integration/account/` 下：`test_email_change_lock_order.py`、`test_email_change_resend_after_deactivation.py`、`test_email_change_verification_interleaving.py`、`test_notification_preferences_after_deactivation.py`、`test_password_link_lock_order.py`、`test_profile_write_after_deletion.py`、`test_self_service_after_deletion.py`（含 `SessionService(db, …, pause=…)` 的延續那段）、`test_user_account_status_concurrency.py`、`test_user_delete_concurrency.py`
     - `backend/tests/support/avatar_sweeps.py`：改成 `AvatarOrphanSweepService(db, listing=…, pause=pause(db))` 與 `AvatarReclaimService(…, pause=…)`，不再自己建入口。
@@ -578,7 +581,13 @@
     - 需要真簽發的過期判斷移到 `test_account_write_gate_runtime.py`。
     - 刪掉「正式 repository 拒絕 `StandIn`」那一個測試，因為 `StandIn` 不再存在。這也是有意的改動，已落地，PR 說明要寫明。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/ tests/unit/account/ -m 'not redis'`；`uv run pytest tests/unit/test_size_limits.py`。[@backend-developer]
-- [ ] 7.4b 其餘三個建在假 session 上的測試，移到整合測試（sd §worker 的 session 與其餘測試的搬遷 第 2、3 點）
+  - 已落地的紀錄：
+    - 真 session 的 `commit`／`rollback` 以 `vars(session).update(...)` 包一層記錄再呼叫原本的方法，實例型別仍是 `AsyncSession`／`Session`。帳號改成真的資料列（`add_user`、直接存進的 `User`，或回收測試一次插入 1001 個擁有者）。
+    - `test_password_reset_service.py` 的 `get_by_email` 替身會 `refresh` 帳號，因為 rollback 會讓那份物件過期；`test_password_link_service_order.py` 的 rollback 之後同樣重讀帳號。這兩處只是讓替身照真 repository 的行為讀資料，不是斷言改動。
+    - `test_password_link_service_order.py` 的期望序列原本就沒有 `"lock"` 與 `"get_by_id"`，斷言不變。
+    - `test_avatar_reclaim_service.py` 的 `_ReclaimRepositoryStandIn` 改名為 `_ReclaimRepositoryDouble`，讓 7.5 的 `StandIn` grep 為 0。
+    - `test_locked_account.py` 留下的部分補了「手建 `LockedAccount` 丟 `ForgedAccountLockError`」與「四個類別不能繼承」兩個案例；過期判斷改名為 `test_ensure_held_reports_a_minted_value_as_stale_once_its_transaction_ends`，放進 runtime 檔，經真入口簽發。
+- [x] 7.4b 其餘三個建在假 session 上的測試，移到整合測試（sd §worker 的 session 與其餘測試的搬遷 第 2、3 點）
   - `backend/tests/unit/account/test_registration_service.py` 整檔移到 `backend/tests/integration/account/test_registration_service.py`，兩種資料庫都跑。
     - 驗證連結的案例改用真的 `UserRepository`。
     - 原本對呼叫紀錄的斷言，`users.add` 與重讀的呼叫，改成直接檢查資料：帳號列確實建立、這一台的登入狀態列確實建立。期望的結果（建了哪個帳號、登入狀態屬於誰）不變。
@@ -592,7 +601,11 @@
     - 斷言不變，不加 `nosemgrep`。
     - 這個檔要通過 CI `semgrep` job 的 `test-boundaries.yml` 那條指令。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/test_registration_service.py tests/integration/account/test_google_login_clock.py tests/integration/account/test_password_reset_request_after_response.py tests/unit/account/test_google_flow_clock.py tests/unit/test_size_limits.py`；另跑 `semgrep scan --error --x-ignore-semgrepignore-files --config .semgrep/test-boundaries.yml backend/`。[@backend-developer]
-- [ ] 7.5 刪除測試替身
+  - 已落地的紀錄：
+    - `test_registration_service.py` 只測 `submit`，沒有驗證連結的案例，`submit` 也不經入口，所以沒有 `users.add` 或重讀的呼叫紀錄要改。搬過去只把 session 換成真的（`commit`／`rollback` 照樣記進呼叫紀錄），其餘替身不變，**斷言全部不變**；上面「有意的斷言改動」一條因此沒有發生。這和計畫的描述不同，PR 說明要寫明。
+    - `test_google_login_clock.py` 的 `_flow` 只留 `google=True` 這一種（兩個 service 測試都用它），斷言不變。
+    - `test_password_reset_request_after_response.py`：commit 以 `event.listen(Session, "after_commit", …)` 記錄；建帳號那一次 commit 前後暫時拿掉 listener，不算進紀錄。`kombu.Producer.publish` 換成只記錄、不送出的版本（和 `PublishSpy` 相同的做法），`BackgroundTask.__call__` 記下 `deliver` 與它的參數後呼叫原本的方法。舊的單元測試檔已刪除。斷言不變，沒有 `nosemgrep`，`test-boundaries.yml` 的 semgrep 指令 0 findings。
+- [x] 7.5 刪除測試替身
   - `backend/tests/support/locked.py` 刪掉 `GateDouble`、`SyncGateDouble`、`StandIn`，保留 `locked(db, user)`（經真入口）與 `pause_once`，模組 docstring 同步。
   - 驗證：`grep -rnE "GateDouble|StandIn" backend/` 為 0；`grep -rnE "\bgate=" backend/tests` 為 0（7.1 的 `TypeError` 參數化測試除外）；後端全套測試在兩種資料庫全綠。[@backend-developer]
 - [ ] 7.6 靜態規則 G6（sd 同節 G6 一段）
