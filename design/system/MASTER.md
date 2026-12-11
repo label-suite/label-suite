@@ -66,7 +66,7 @@
 | [breadcrumb.md](components/breadcrumb.md) | 未實作 | 無 |
 | [button.md](components/button.md) | `components/ui/button.tsx` | `#button` |
 | [card.md](components/card.md) | `components/ui/card.tsx` | `#card` |
-| [chip.md](components/chip.md) | 未實作 | 無 |
+| [chip.md](components/chip.md) | `components/ui/chip.tsx` | `#chip` |
 | [color-dot.md](components/color-dot.md) | 未實作 | 無 |
 | [content-tabs.md](components/content-tabs.md) | `components/ui/content-tabs.tsx` | `#content-tabs` |
 | [data-table.md](components/data-table.md) | `components/ui/data-table.tsx` | `#data-table` |
@@ -80,7 +80,7 @@
 | [modal.md](components/modal.md) | `components/ui/dialog.tsx` | `#dialog` |
 | [pagination.md](components/pagination.md) | `components/ui/pagination.tsx` | `#pagination` |
 | [password-eye-toggle.md](components/password-eye-toggle.md) | `components/password-input.tsx` | 無 |
-| [progress-bar.md](components/progress-bar.md) | 未實作 | 無 |
+| [progress-bar.md](components/progress-bar.md) | `components/ui/progress.tsx` | `#progress` |
 | [proto-toggle-bar.md](components/proto-toggle-bar.md) | 未實作 | 無 |
 | [review-status-track.md](components/review-status-track.md) | 未實作 | 無 |
 | [sheet.md](components/sheet.md) | `components/ui/sheet.tsx` | `#sheet` |

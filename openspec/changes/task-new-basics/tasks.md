@@ -123,7 +123,7 @@
 
 ## 2. 前端共用層（2.1～2.3 可平行，2.4 在它們全部完成後跑）
 
-- [ ] 2.1 【共用層】Chip 原語（決策 8；ui-design §共用層異動 第 1 列、§響應式與 a11y「三組選擇」；spec `component-gallery`「原語宣告的 variant 集合固定」）：
+- [x] 2.1 【共用層】Chip 原語（決策 8；ui-design §共用層異動 第 1 列、§響應式與 a11y「三組選擇」；spec `component-gallery`「原語宣告的 variant 集合固定」）：
   - 新增 `frontend/src/components/ui/chip.tsx`，以 `radix-ui` 的 `ToggleGroup` 為底，匯出 `chipSelectionValues = ["single", "multiple"] as const`。
     - `multiple`：容器 `role="group"`，每個 chip 是 `role="checkbox"` 加 `aria-checked`，帶方形勾選框
     - `single`：容器 `role="radiogroup"`，每個 chip 是 `role="radio"` 加 `aria-checked`，帶圓點；方向鍵移動並選取，整組只有一個 Tab 位
@@ -135,15 +135,15 @@
     - 多選組 Space 切換 `aria-checked`
     - 選中狀態不只靠顏色（勾選框或圓點的元素存在）
   - 驗證：`pnpm --filter frontend test src/components/ui/chip.test.tsx`。[@frontend-developer]
-- [ ] 2.2 【共用層】Progress 原語（決策 8；ui-design §共用層異動 第 2 列）：
+- [x] 2.2 【共用層】Progress 原語（決策 8；ui-design §共用層異動 第 2 列）：
   - 新增 `frontend/src/components/ui/progress.tsx`，以 `radix-ui` 的 `Progress` 為底：`role="progressbar"`、`aria-valuenow`、`aria-valuemin`、`aria-valuemax`，可存取名稱由呼叫端傳入；軌道 `--color-border`、填充 `--color-cta`、`--radius-full`；`prefers-reduced-motion` 時沒有過場。
   - 先寫測試 `frontend/src/components/ui/progress.test.tsx`：值 40 時 `aria-valuenow="40"`；可存取名稱是傳入的檔名。
   - 驗證：`pnpm --filter frontend test src/components/ui/progress.test.tsx`。[@frontend-developer]
-- [ ] 2.3 【共用層】FieldError 往下搬（決策 8；ui-design §共用層異動 第 3 列；frontend-agent-rules F5）：
+- [x] 2.3 【共用層】FieldError 往下搬（決策 8；ui-design §共用層異動 第 3 列；frontend-agent-rules F5）：
   - 把 `frontend/src/features/auth/field-error.tsx` 與 `field-error.test.tsx` 搬到 `frontend/src/components/field-error.tsx` 與 `frontend/src/components/field-error.test.tsx`，行為不變，不加 `role="alert"`。
   - 改 import 位置的四個檔：`features/auth/login/login-form.tsx`、`features/auth/registration/register-form.tsx`、`features/auth/password-recovery/forgot-password-form.tsx`、`features/auth/password-recovery/set-password-form.tsx`。
   - 驗證：`pnpm --filter frontend test src/components/field-error.test.tsx src/features/auth/`，既有斷言不改，全部綠燈；`grep -rn "features/auth/field-error\|from \"\./field-error\"\|from \"\.\./field-error\"" frontend/src/features` 沒有結果。[@frontend-developer]
-- [ ] 2.4 【共用層】展示頁、擋下說明與設計系統對照（決策 5、8；spec `component-gallery` 三條 MODIFIED Requirement；ui-design §共用層異動 第 4、5 列）：
+- [x] 2.4 【共用層】展示頁、擋下說明與設計系統對照（決策 5、8；spec `component-gallery` 三條 MODIFIED Requirement；ui-design §共用層異動 第 4、5 列）：
   - 展示頁：
     - `frontend/src/pages/dev-gallery/variant-catalog.ts`：`gallerySections` 在 Badge 之後加 `chip`、在 Skeleton · Empty 之後加 `progress`，共二十三個區塊；加 Chip 的 `selection` 集合
     - `frontend/src/pages/dev-gallery/primitive-sections.tsx`：加兩個區塊的樣本，Chip 的 `single` 與 `multiple` 各一組、Progress 一個，都用固定示意文字
