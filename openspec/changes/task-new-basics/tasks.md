@@ -318,7 +318,7 @@
     - `[03-02-S44]`～`[03-02-S50]` 的畫面那一半
     - 「換來源後取不出紀錄的檔案被指名」
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/field-preview/`。[@frontend-developer]
-- [ ] 4.5 三組選擇與頁首說明（ui-design §三組選擇、§頁首說明與欄位下方的說明；E1、E2、E9、E10）：
+- [x] 4.5 三組選擇與頁首說明（ui-design §三組選擇、§頁首說明與欄位下方的說明；E1、E2、E9、E10）：
   - 新增 `frontend/src/features/task-management/task-new/output-selection/output-selection.tsx`：三組都用 2.1 的 Chip，名稱只取自建立選項，選取狀態以 key 保存。
   - 新增 `frontend/src/features/task-management/task-new/step-one-blocker-banner.tsx`：Alert error、`aria-live="polite"`。
   - 先寫同目錄測試 `output-selection.test.tsx` 與 `step-one-blocker-banner.test.tsx`：

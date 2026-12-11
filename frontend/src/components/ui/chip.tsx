@@ -47,6 +47,8 @@ const ChipGroupContext = React.createContext<ChipGroupContextValue | null>(null)
 interface ChipGroupBaseProps {
   /** The id of the group's visible title, which names the group. */
   "aria-labelledby": string;
+  /** The id of a message about the group, such as a field error below it. */
+  "aria-describedby"?: string;
   /** The {@link Chip}s. */
   children: React.ReactNode;
   /** Extra classes for the wrapping row. */
@@ -85,6 +87,7 @@ const ARROW_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
 export function ChipGroup(props: ChipGroupProps) {
   const { selection, children, className } = props;
   const labelledBy = props["aria-labelledby"];
+  const describedBy = props["aria-describedby"];
   const arrowPending = React.useRef(false);
   const selected: readonly string[] =
     props.selection === "single" ? (props.value === null ? [] : [props.value]) : props.value;
@@ -108,6 +111,7 @@ export function ChipGroup(props: ChipGroupProps) {
           data-slot="chip-group"
           data-selection="single"
           aria-labelledby={labelledBy}
+          aria-describedby={describedBy}
           value={props.value ?? ""}
           onValueChange={selectSingle}
           className={cn(GROUP_CLASSES, className)}
@@ -122,6 +126,7 @@ export function ChipGroup(props: ChipGroupProps) {
           data-slot="chip-group"
           data-selection="multiple"
           aria-labelledby={labelledBy}
+          aria-describedby={describedBy}
           value={[...props.value]}
           onValueChange={props.onValueChange}
           className={cn(GROUP_CLASSES, className)}
