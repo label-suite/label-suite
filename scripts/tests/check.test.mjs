@@ -159,7 +159,7 @@ describe("runCheck", () => {
       "pnpm --filter e2e test:static",
       "pnpm --filter e2e test",
       "semgrep --test .semgrep/",
-      "semgrep scan --error --config .semgrep/label-suite.yml backend/ frontend/ e2e/",
+      "semgrep scan --error --config .semgrep/label-suite.yml --config .semgrep/label-suite-token-shape.test.yml backend/ frontend/ e2e/",
       BOUNDARY_SCAN,
     ]);
     assert.match(output, /^PASS e2e/m);

@@ -155,7 +155,7 @@ export const OPTIONAL_STEPS = {
       name: "Semgrep",
       commands: [
         "semgrep --test .semgrep/",
-        "semgrep scan --error --config .semgrep/label-suite.yml backend/ frontend/ e2e/",
+        "semgrep scan --error --config .semgrep/label-suite.yml --config .semgrep/label-suite-token-shape.test.yml backend/ frontend/ e2e/",
       ],
     },
     // T4, T6 (#562): integration tests and the harness files must not mock this

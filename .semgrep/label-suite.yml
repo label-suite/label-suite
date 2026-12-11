@@ -14,14 +14,38 @@ rules:
   - id: label-suite-hardcoded-secret
     message: >-
       Do not hardcode secrets; read them from environment variables
-      (AGENTS.md Hard Rule 8).
+      (AGENTS.md Hard Rule 8). A real secret never belongs in the source,
+      not even temporarily. If this is not a secret (a UI sentence, a
+      test-id table, a fixture), keep the code as it is, put
+      `// nosemgrep: label-suite-hardcoded-secret` (TypeScript) or
+      `# nosemgrep: label-suite-hardcoded-secret` (Python) on the line with a
+      short reason, and say in the PR why it is not a secret. If you think the
+      rule itself is wrong, add the snippet as an `ok:` case to
+      .semgrep/tests/label-suite.ts or .semgrep/tests/label-suite.py and open
+      an issue.
     severity: ERROR
     languages: [python, typescript]
+    # TypeScript test files, and TypeScript under e2e/, have their own
+    # token-shape-only rule in label-suite-token-shape.test.yml. Python and
+    # other files under e2e/ stay on this strict rule.
+    paths:
+      exclude:
+        - "*.test.ts"
+        - "*.test.tsx"
+        - "/e2e/**/*.ts"
     # A single regex keeps one rule valid for both languages: Semgrep parses a
     # multi-language rule's AST patterns with the first language only, so an
     # AST pattern cannot cover Python keyword arguments and TypeScript object
     # keys at once. Matches a name containing api_key, secret, token or
-    # password (optionally quoted or type-annotated) assigned, or given as a
-    # keyword argument or object property, a non-empty string literal.
+    # password given a non-empty string literal by `=` (optionally with a type
+    # annotation of one type expression), or by `:` as a keyword argument or
+    # object property. A type annotation is words, `|`, and balanced
+    # `[...]` or `<...>` groups (which may hold commas, nested to any depth) that
+    # must end at the `=`. Not matched: a `type X = "..."` declaration, a string
+    # that merely ends in the keyword inside a ternary (`"a.password" : "b"`),
+    # and a property whose value is not a string literal (the regex never
+    # reads across a comma into the next key). A quoted key may hold any
+    # separator (`"auth.token"`, `"auth token"`) when it follows `{` or `,`,
+    # which keeps it apart from a ternary string.
     pattern-regex: >-
-      (?i)["']?\b\w*(?:api_?key|secret|token|password)\w*["']?(?:\s*:\s*[A-Za-z_][\w.\[\], |]*)?\s*(?::|=(?!=))\s*["'][^"']
+      (?i)(?<!type )(?:"[\w-]*(?:api_?key|secret|token|password)[\w-]*"|'[\w-]*(?:api_?key|secret|token|password)[\w-]*'|(?<=[{,])\s*"[^"\n]*(?:api_?key|secret|token|password)[^"\n]*"|(?<=[{,])\s*'[^'\n]*(?:api_?key|secret|token|password)[^'\n]*'|(?<![\w\-"'])\w*(?:api_?key|secret|token|password)\w*(?![\w"']))(?:(?:\s*:\s*[A-Za-z_](?:[\w.| ]|(?<g>\[(?:[^\[\]\n]|(?&g))*\]|<(?:[^<>\n]|(?&g))*>))*)?\s*=(?!=)|\s*:)\s*["'][^"']
