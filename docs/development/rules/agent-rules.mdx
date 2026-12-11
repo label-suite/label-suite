@@ -157,7 +157,7 @@ DRY 與 KISS 衝突時**以 KISS 為先**：重複兩次而語意不同，不是
 
 ### R8 自寫檢查器解析語法
 
-新寫的靜態檢查器依檢查對象的語法選 parser（TypeScript 與 JavaScript 用 AST、shell 指令用 shell parser、CSS 用 CSS parser），不以 regex 比對原始文字；regex 擋不住下一種寫法，審查會一個一個找到。
+新寫的靜態檢查器依檢查對象的語法選 parser（TypeScript 與 JavaScript 用 AST、shell 指令用 shell parser、CSS 用 CSS parser），不以 regex 比對原始文字。
 
 | | |
 | :--- | :--- |
@@ -315,8 +315,8 @@ DRY 與 KISS 衝突時**以 KISS 為先**：重複兩次而語意不同，不是
 
 | issue | 檢查器 | 被繞過的方式 | 修補做法 |
 | :--- | :--- | :--- | :--- |
-| [#838](https://github.com/label-suite/label-suite/issues/838) | `scripts/check-command.sh` | 算術式、heredoc、zsh 字詞、巢狀子殼層、Windows 刪除（7 個 fix commit） | 逐一補 bash／zsh 的語法規則 |
-| [#968](https://github.com/label-suite/label-suite/issues/968) | px guard（`frontend/src/components/ui/tokens-usage.test.ts`） | calc 內的 px、大寫單位、巢狀中括號、斜線行高（5 個 fix commit） | 擴大 Tailwind 4 語法涵蓋 |
+| [#838](https://github.com/label-suite/label-suite/issues/838) | `scripts/check-command.sh` | 算術式、heredoc、zsh 字詞、巢狀子殼層、Windows 刪除（6 個 fix commit 改到此檢查器） | 逐一補 bash／zsh 的語法規則 |
+| [#968](https://github.com/label-suite/label-suite/issues/968) | px guard（`frontend/src/components/ui/tokens-usage.test.ts`） | calc 內的 px、大寫單位、巢狀中括號、斜線行高（4 個 fix commit 改到此 guard） | 擴大 Tailwind 4 語法涵蓋 |
 | [#972](https://github.com/label-suite/label-suite/issues/972) | e2e route 攔截器檢查 | registrar 作為 callback、不同 `newPage()` 實例（[High] 審查意見） | 改用 TypeScript AST |
 | [#978](https://github.com/label-suite/label-suite/issues/978) | token 影響範圍比對（`scripts/compare-prototype-styles.mjs`） | shorthand、JS 與 SVG attribute（[High] 審查意見） | 比對每個 longhand 與元素樣式 |
 
@@ -330,19 +330,19 @@ DRY 與 KISS 衝突時**以 KISS 為先**：重複兩次而語意不同，不是
 | :--- | :--- | :--- |
 | `scripts/check-command.sh` | 手寫的 bash 字串分析器，檔頭 `LIMITS` 列出刻意放過的寫法 | 上表 #838；zsh 與 bash 之外的語法仍未涵蓋 |
 | `frontend/src/components/ui/tokens-usage.test.ts` | 手寫的括號掃描加 regex，讀 class 字串 | 上表 #968 |
-| `scripts/check-component-reuse.mjs` | 讀 `design/system/components/*.md` 的欄位與檔名比對 | 尚無繞過紀錄 |
+| `scripts/check-component-reuse.mjs` | 讀 `design/system/components/*.md` 的欄位與檔名比對；`importedModules()`（`scripts/check-component-reuse.mjs:258`）以 regex 掃 TSX 的 `import`／`from` | 尚無繞過紀錄；非標準的 import 寫法可能繞過 `importedModules()` |
 | `scripts/check-specs.mjs`、`check-citations.mjs`、`check-flows.mjs`、`check-er-data.mjs`、`check-scenario-coverage.mjs` | 以 regex 與逐行掃描讀 mdx 與 tsx 原始文字，沒有用 markdown 或 TypeScript parser | 尚無繞過紀錄 |
 | `scripts/check-junit-skips.mjs` | 以 regex 讀 JUnit XML 的標籤與屬性 | 尚無繞過紀錄 |
 | `scripts/check-security-headers.sh` | `curl`、`grep`、`sed`、`awk` 比對回應標頭 | 尚無繞過紀錄 |
 | `frontend/src/styles/theme.test.ts`、`token-aliases.test.ts`、`components/ui/skeleton.test.tsx`、`lib/theme.test.ts`、`lib/i18n/task-list-labels.test.ts`、`api/generated-types.test.ts`、`pages/dev-gallery/token-mapping-section.test.tsx` | 以 `?raw` 或 `readFileSync` 讀原始碼或 CSS，再用字串或 regex 判斷 | 尚無繞過紀錄；其中讀 CSS 的幾份與 #968 同類 |
 
-已經解析語法的只有 `e2e/static/e2e-static-checks.mjs`（TypeScript AST）與 `scripts/compare-prototype-styles.mjs`（瀏覽器算出的樣式）。
+分析程式碼或樣式原始檔、且已解析語法的只有 `e2e/static/e2e-static-checks.mjs`（TypeScript AST）與 `scripts/compare-prototype-styles.mjs`（瀏覽器算出的樣式）；`check-coverage.mjs`、`check-critical-coverage.mjs` 與 `check-handoff-pin.mjs` 讀的是 JSON，以 `JSON.parse` 解析，不在盤點範圍。
 
 ## 決策紀錄
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-11 | 新增 R8：自寫檢查器解析語法，測試涵蓋每個被繞過的寫法；附被繞過紀錄與仍以文字比對為主的檢查器清單（只列不改寫）；規則留在本文件，不升級進 `AGENTS.md`；維護者確認 R8 的兩項例外（單行格式可用 regex、沒有 parser 時列出放過的寫法並在 PR 說明） | — | [#1018](https://github.com/label-suite/label-suite/issues/1018) |
+| 2026-12-11 | 新增 [R8](#r8-自寫檢查器解析語法)；維護者確認 R8 與兩項例外 | — | [#1018](https://github.com/label-suite/label-suite/issues/1018) |
 | 2026-12-03 | 總覽「人工／獨立審查」的清單補上新增的 B14 與 B15，共十一條 | 清單共九條 | [#921](https://github.com/label-suite/label-suite/issues/921) |
 | 2026-11-30 | 總覽「人工／獨立審查」的清單補上 B13 與 S9，共九條 | 清單只列 R1、R3 至 R7 與 B8，共七條；S9 早已標人工／獨立審查卻沒列入 | [#849](https://github.com/label-suite/label-suite/issues/849) |
 | 2026-11-25 | 「200 行→50 行」不採用作為拆分判準，但另設 CI 上限擋極端值（[F12](frontend-agent-rules.mdx)、[B11](backend-agent-rules.mdx)）；R3、R4 的判準不變 | 兩處「不採用」只寫了不設機械行數門檻，與新增的 CI 上限字面衝突 | [#561](https://github.com/label-suite/label-suite/issues/561) |
