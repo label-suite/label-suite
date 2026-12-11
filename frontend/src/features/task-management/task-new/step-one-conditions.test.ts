@@ -69,7 +69,7 @@ describe("evaluateStepOne", () => {
     expect(evaluateStepOne(ready(overrides)).canProceed).toBe(false);
   });
 
-  it("[03-02-S06] [03-02-S07] shows no message for a blank name or no output type", () => {
+  it("[03-02-S06][03-02-S07] shows no message for a blank name or no output type", () => {
     const result = evaluateStepOne(ready({ taskName: "", outputTypeKeys: [] }));
 
     expect(result.canProceed).toBe(false);

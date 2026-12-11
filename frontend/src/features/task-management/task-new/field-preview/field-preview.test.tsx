@@ -144,7 +144,7 @@ describe("table", () => {
     expect(cell).toHaveAttribute("title", JSON.stringify({ source: "sample" }));
   });
 
-  it("[03-02-S21] [03-02-S22] guesses text as Input and leaves answer-like columns not used", async () => {
+  it("[03-02-S21][03-02-S22] guesses text as Input and leaves answer-like columns not used", async () => {
     const { upload } = renderStepOne();
 
     await upload(sample("cues"));
@@ -169,7 +169,7 @@ describe("table", () => {
     expect(roleSelect("content")).toHaveValue("input");
   });
 
-  it("[03-02-S33] [03-02-S34] guesses one of text and content, before or with 單一項目", async () => {
+  it("[03-02-S33][03-02-S34] guesses one of text and content, before or with 單一項目", async () => {
     const { upload } = renderStepOne();
     await upload(
       jsonFile("tc.json", [

@@ -84,7 +84,7 @@ describe("list title", () => {
     expect(previewLines()).toEqual(["文字 1", "文字 2", "文字 3"]);
   });
 
-  it("[03-02-S40] [03-02-S42] falls back to auto with a notice that stays until chosen again", async () => {
+  it("[03-02-S40][03-02-S42] falls back to auto with a notice that stays until chosen again", async () => {
     const { user, upload } = renderStepOne();
     await upload(jsonFile("m.json", MIXED));
     await user.selectOptions(titleSelect(), "text");

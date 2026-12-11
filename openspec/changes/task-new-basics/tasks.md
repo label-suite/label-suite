@@ -411,7 +411,7 @@
 
   驗證：`E2E_BASE_URL=http://localhost:5759 E2E_API_URL=http://localhost:8759 pnpm --filter e2e test task-management/task-new-tabs.spec.ts`。[@frontend-developer]
 
-- [ ] 6.3 ledger 的 `owner`：
+- [x] 6.3 ledger 的 `owner`：
   - 只為兩層都標了同一個 ID 的情形在 `scenario-ledger.json` 加 `owner`（例如 `07-02-S08`、`03-02-S01`、`S03`、`S04`、`S05`、`S10`、`S11`、`S12`、`S181`，以實際標註為準）。
   - 指向 #759 的 `03-01-S54` 與 `07-03-S10` 兩筆 `partial` 不在這裡動，由 `ops` 在歸檔時刪除；S47 移交 #760 的 `partial` 由 acceptance-verifier 加入（見 Workflow follow-up）。
   - 驗證：`node scripts/check-scenario-coverage.mjs --check-input` 通過；`pnpm check:scenarios --page 03-02,03-01,07-02,07-03 --kind NO_OWNER,OWNER_UNTAGGED,OWNER_NOT_NEEDED,MALFORMED,UNKNOWN_ID` 回報 0 個 finding。[@frontend-developer]

@@ -155,7 +155,7 @@ describe("OutputSelection", () => {
     );
   });
 
-  it("[03-02-S58] [03-02-S59] keeps several in a multiple-choice category and across categories", async () => {
+  it("[03-02-S58][03-02-S59] keeps several in a multiple-choice category and across categories", async () => {
     const user = renderSelection();
     await user.click(checkbox("分類"));
     await user.click(checkbox("序列"));

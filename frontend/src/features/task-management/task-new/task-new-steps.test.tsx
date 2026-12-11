@@ -105,7 +105,7 @@ describe("WizardActionBar", () => {
     expect(onNext).not.toHaveBeenCalled();
   });
 
-  it("[03-02-S04] [03-02-S05] has Cancel, Back and a disabled Next on step two; Back goes back", async () => {
+  it("[03-02-S04][03-02-S05] has Cancel, Back and a disabled Next on step two; Back goes back", async () => {
     const user = userEvent.setup();
     const onBack = vi.fn();
     render(
