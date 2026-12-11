@@ -145,7 +145,7 @@ G1 的例外清單，每一項的理由如下（clarification Q6；新增一項�
   - 列鎖只交回 `User`。
   - `LockedAccount` 要出示 `claim_minting_seal()` 只登記一次的 seal 才建得起來；`account_gate.py` 在載入時登記，並在前提全部通過後才簽發。
   - `ensure_held` 先驗型別與 seal（失敗丟 `ForgedAccountLockError`，`500`），再驗 session 與交易。
-  - 入口建構時檢查注入的鎖綁在同一個 session。
+  - 入口建構時檢查注入的鎖綁在同一個 session（**已被「D12 的後續」取代**：入口不再收 `lock=`）。
 - **為什麼**：Codex 找到的三種繞過（參數不在第一位逃出 G3、helper 回傳型別把列鎖的值洗白、以檔名豁免提早 return）都是靜態檢查的形狀問題，補規則只會再找到下一個。執行時保證讓「不經入口就拿不到合法的已鎖帳號」不再依賴檢查器看懂每一種寫法。
 - **靜態檢查的新角色**：
   - G1、G2 仍是主力，因為執行時保證只在寫入方法呼叫 `ensure_held` 時成立。
@@ -156,7 +156,23 @@ G1 的例外清單，每一項的理由如下（clarification Q6；新增一項�
   - 繼續修補 `ast` 規則：不採用，理由見上。
   - 把 `LockedAccount` 建構子改成檢查呼叫堆疊：不採用，依賴 CPython 的堆疊細節，也違反 B15。
 - **仍靠審查的**：以 `exec`／`eval`／`getattr` 動態取名取出 seal，以及完全不經 repository 的原生 SQL（sd 同節「仍要靠靜態檢查與審查的」）。
-- **測試注入**：照舊以 `AccountWriteGate(session, lock=…)` 注入列鎖子類別。子類別改回傳 `User`；`tests/support/locked.py` 改經入口取得已鎖帳號。
+- **測試注入**（已被「D12 的後續」取代，改成 `pause=`）：照舊以 `AccountWriteGate(session, lock=…)` 注入列鎖子類別。子類別改回傳 `User`；`tests/support/locked.py` 改經入口取得已鎖帳號。
+
+### D12 的後續：測試只能讓真的列鎖暫停，不能換掉它
+
+依據：system-design §測試只能讓真的列鎖暫停，不能換掉它（決議 12 的後續）；Codex 第三輪審查的 High。屬決議 12 的範圍，不需要新的維護者決議。
+
+- **問題**：只要入口收 `lock=`，同一個 session 的假鎖就能不發 `UPDATE`、交回合成的 `User`，照樣拿到帶 seal 的 `LockedAccount`。檢查 `lock.session is session` 擋不住；G5 以名稱比對也擋不住別名寫法（例如 `Gate = AccountWriteGate; Gate(db, lock=fake)`）。
+- **決策**：
+  - 入口刪除 `lock=`，一律自己建真的列鎖。測試改用 `pause=` 在 `before_admins`、`before_target`、`target_locked` 三個固定位置暫停或觀察，回傳值一律忽略。
+  - 重讀永遠在最後一個暫停點之後。列鎖在 `UPDATE` 時記下交易，重讀後確認交易仍開著，否則丟 `account_lock_released_during_pause`。
+  - `pause` 不是安全邊界：它換不掉 SQL 與重讀結果，所以不必再用靜態檢查禁止。
+- **D12 的更正**：
+  - D12 寫的「入口建構時檢查注入的鎖綁在同一個 session」與「測試注入照舊以 `lock=` 注入列鎖子類別」，都已被本節取代。
+  - G5 收斂成只守 seal；指名列鎖類別保留為輔助項。
+- **單元測試**：沒有資料庫的單元測試改成整個換掉入口：用 `GateDouble` 搭配公開的純函式 `check_requirement`，交回不帶 seal 的 `StandIn`。正式 repository 收到 `StandIn` 時，第一個敘述 `ensure_held` 就會拒絕，所以不需要測試專用的簽發後門。
+- **既有替身**：一律照 sd 的對照表改到對應的暫停點，每個交錯插入的位置不變，斷言不放寬（D10 的機械改動規則照樣適用）。
+- **替代方案**：保留 `lock=`，改用型別白名單或 `type(lock) is AccountRowLock` 檢查。不採用：子類別與替身仍可能從別的路徑混進來，而且測試需要的只是暫停，不是替換。
 
 ## Risks / Trade-offs
 
