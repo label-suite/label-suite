@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 import { analyzeDatasetBytes, PREVIEW_PAGE_CHARACTERS } from "./analyze-dataset";
 import { MISSING_REFS_CAP } from "./field-profile";
 import { datasetSamples } from "./dataset-samples.test-helper";
-import { CELL_RAW_MAX, REF_MAX } from "./record-views";
+import { CELL_RAW_MAX, CELL_TEXT_MAX, REF_MAX } from "./record-views";
+import { SUMMARY_BUDGET, payloadWeight } from "./summary-budget";
 import { MAX_CANDIDATES, MAX_COLUMNS, readWorkerMessage } from "./worker-messages";
 
 const REQUEST = 3;
@@ -116,5 +117,33 @@ describe("readWorkerMessage", () => {
       { type: "progress", requestId: 1, loaded: -1, total: 10 },
     ];
     for (const message of bent) expect(readWorkerMessage(message)).toBeNull();
+  });
+
+  it("refuses a summary over the total budget even when every list and string is within its cap", () => {
+    const { outcome, summary, source } = accepted();
+    const names = Array.from(
+      { length: MAX_COLUMNS },
+      (_, index) => `${String(index)}${"n".repeat(990)}`,
+    );
+    const cell = {
+      summary: { kind: "text", text: "t".repeat(CELL_TEXT_MAX) },
+      raw: "r".repeat(CELL_RAW_MAX),
+      truncated: true,
+    };
+    const row = names.map((name) => [name, cell]);
+    const heavy = { ...source, columns: names, tableRows: [row, row] };
+    expect(payloadWeight(heavy)).toBeGreaterThan(SUMMARY_BUDGET);
+
+    expect(
+      readWorkerMessage(result({ ...outcome, summary: { ...summary, source: heavy } })),
+    ).toBeNull();
+  });
+
+  it("passes on a file the Worker blocked as unreadable for its size", () => {
+    expect(readWorkerMessage(result({ status: "blocked", reason: "unreadable" }))).toEqual({
+      type: "result",
+      requestId: REQUEST,
+      outcome: { status: "blocked", reason: "unreadable" },
+    });
   });
 });

@@ -12,6 +12,7 @@
  * first-level key set as the files already uploaded.
  */
 import { summarizeRecords, type SourceSummary } from "./field-profile";
+import { SUMMARY_BUDGET } from "./summary-budget";
 import {
   decodeDatasetText,
   extractRecords,
@@ -44,9 +45,15 @@ export interface FileSummary {
   source: SourceSummary | null;
 }
 
+/**
+ * Why the Worker kept a file out: a check's reason, or `unreadable` when its
+ * summary would exceed the budget even with no views (summary-budget.ts).
+ */
+export type OutcomeBlockReason = DatasetBlockReason | "unreadable";
+
 /** The result of the per-file checks. */
 export type DatasetReadOutcome =
-  { status: "accepted"; summary: FileSummary } | { status: "blocked"; reason: DatasetBlockReason };
+  { status: "accepted"; summary: FileSummary } | { status: "blocked"; reason: OutcomeBlockReason };
 
 /**
  * The single-file preview's page size. The preview shows the whole first
@@ -68,8 +75,16 @@ export interface PreviewPage {
 /** How many record sources a summary lists, best first. */
 export const MAX_SOURCE_CANDIDATES = 100;
 
-/** Runs the checks on the decoded text and summarizes the requested source. */
-export function analyzeDatasetText(text: string, request: SummaryRequest): DatasetReadOutcome {
+/**
+ * Runs the checks on the decoded text and summarizes the requested source
+ * within `budget`; a source whose essentials exceed it makes the file
+ * unreadable.
+ */
+export function analyzeDatasetText(
+  text: string,
+  request: SummaryRequest,
+  budget = SUMMARY_BUDGET,
+): DatasetReadOutcome {
   const parsed = parseDatasetText(text);
   if (!parsed.ok) return { status: "blocked", reason: "notJson" };
   const { append } = request;
@@ -83,14 +98,9 @@ export function analyzeDatasetText(text: string, request: SummaryRequest): Datas
   const candidates = findRecordSources(parsed.root).slice(0, MAX_SOURCE_CANDIDATES);
   const sourcePath = request.sourcePath ?? append?.sourcePath ?? candidates[0]?.path ?? null;
   const records = sourcePath === null ? null : extractRecords(parsed.root, sourcePath);
-  return {
-    status: "accepted",
-    summary: {
-      candidates,
-      sourcePath,
-      source: records === null ? null : summarizeRecords(records),
-    },
-  };
+  const source = records === null ? null : summarizeRecords(records, budget);
+  if (records !== null && source === null) return { status: "blocked", reason: "unreadable" };
+  return { status: "accepted", summary: { candidates, sourcePath, source } };
 }
 
 /** Decodes the bytes strictly, then runs `analyzeDatasetText`. */

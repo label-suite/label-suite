@@ -12,6 +12,7 @@ import {
   mergeSummaries,
   profileFields,
   summarizeRecords,
+  type SourceSummary,
   type FieldProfile,
 } from "./field-profile";
 import { SHAPE_ROWS, TABLE_ROWS, TITLE_ROWS } from "./record-views";
@@ -127,11 +128,18 @@ describe("profileFields", () => {
   });
 });
 
+/** The summary within the budget; these small inputs always fit. */
+function summarized(records: Parameters<typeof summarizeRecords>[0]): SourceSummary {
+  const summary = summarizeRecords(records);
+  if (summary === null) throw new Error("expected the records to fit the summary budget");
+  return summary;
+}
+
 describe("summarizeRecords and mergeSummaries (the Worker's compact result)", () => {
   it("caps the missing references per column but keeps the full count", () => {
     const rows = Array.from({ length: MISSING_REFS_CAP + 30 }, () => ({ text: "" }));
 
-    const summary = summarizeRecords(rows);
+    const summary = summarized(rows);
     const column = summary.fields.find(([name]) => name === "text")?.[1];
 
     expect(column?.missing).toBe(MISSING_REFS_CAP + 30);
@@ -142,8 +150,8 @@ describe("summarizeRecords and mergeSummaries (the Worker's compact result)", ()
   });
 
   it("merges files: counts add up and row numbers continue across files", () => {
-    const first = summarizeRecords([{ text: "a" }, { text: "" }]);
-    const second = summarizeRecords([{ text: "" }, { text: 3 }, { text: "c" }]);
+    const first = summarized([{ text: "a" }, { text: "" }]);
+    const second = summarized([{ text: "" }, { text: 3 }, { text: "c" }]);
 
     const merged = mergeSummaries([first, second]);
     const text = merged.profile.fields.get("text");
@@ -162,8 +170,8 @@ describe("summarizeRecords and mergeSummaries (the Worker's compact result)", ()
   });
 
   it("counts a column one file lacks as missing in every record of that file", () => {
-    const first = summarizeRecords([{ id: "a", note: "n" }]);
-    const second = summarizeRecords([{ id: "b" }, { id: "c" }]);
+    const first = summarized([{ id: "a", note: "n" }]);
+    const second = summarized([{ id: "b" }, { id: "c" }]);
 
     const note = mergeSummaries([first, second]).profile.fields.get("note");
 
@@ -173,8 +181,8 @@ describe("summarizeRecords and mergeSummaries (the Worker's compact result)", ()
 
   it("keeps the object-array columns any file has", () => {
     const merged = mergeSummaries([
-      summarizeRecords([{ turns: "x" }]),
-      summarizeRecords([{ turns: [{ text: "t" }] }]),
+      summarized([{ turns: "x" }]),
+      summarized([{ turns: [{ text: "t" }] }]),
     ]);
 
     expect(merged.objectArrayColumns).toEqual(["turns"]);

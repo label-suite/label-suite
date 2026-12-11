@@ -24,6 +24,7 @@ import {
   type TableRow,
   type TitleRow,
 } from "./record-views";
+import { SUMMARY_BUDGET, fitSummary } from "./summary-budget";
 
 /** How many missing records a column names; its count is always exact. */
 export const MISSING_REFS_CAP = 50;
@@ -146,8 +147,15 @@ interface Tally {
   summary: ColumnSummary;
 }
 
-/** Walks every record once and keeps only the compact summary. */
-export function summarizeRecords(records: readonly DatasetRecord[]): SourceSummary {
+/**
+ * Walks every record once and keeps only the compact summary, its views
+ * fitted into `budget` (summary-budget.ts); null when the profile and the
+ * table rows alone exceed it.
+ */
+export function summarizeRecords(
+  records: readonly DatasetRecord[],
+  budget = SUMMARY_BUDGET,
+): SourceSummary | null {
   const columns = recordColumns(records);
   const hasIdColumn = columns.includes("id");
   const tallies = new Map<string, Tally>(
@@ -175,19 +183,22 @@ export function summarizeRecords(records: readonly DatasetRecord[]): SourceSumma
       }
     }
   });
-  return {
-    count: records.length,
-    columns,
-    fields: [...tallies].map(([column, { types, summary }]) => [
-      column,
-      { ...summary, types: [...types] },
-    ]),
-    firstRefs,
-    objectArrayColumns: columns.filter((column) => objectArrays.has(column)),
-    tableRows: records.slice(0, TABLE_ROWS).map(tableRow),
-    titleRows: records.slice(0, TITLE_ROWS).map(titleRow),
-    shapeRows: records.slice(0, SHAPE_ROWS).map(shapeRow),
-  };
+  return fitSummary(
+    {
+      count: records.length,
+      columns,
+      fields: [...tallies].map(([column, { types, summary }]) => [
+        column,
+        { ...summary, types: [...types] },
+      ]),
+      firstRefs,
+      objectArrayColumns: columns.filter((column) => objectArrays.has(column)),
+      tableRows: records.slice(0, TABLE_ROWS).map(tableRow),
+    },
+    records.slice(0, TITLE_ROWS).map(titleRow),
+    records.slice(0, SHAPE_ROWS).map(shapeRow),
+    budget,
+  );
 }
 
 function refText(ref: RecordRef, offset: number): string {
@@ -277,5 +288,7 @@ export function mergeSummaries(summaries: readonly SourceSummary[]): MergedSumma
 
 /** Profiles one list of records: a single file's summary, merged. */
 export function profileFields(records: readonly DatasetRecord[]): DatasetProfile {
-  return mergeSummaries([summarizeRecords(records)]).profile;
+  const summary = summarizeRecords(records);
+  if (summary === null) throw new Error("profileFields: the records exceed the summary budget");
+  return mergeSummaries([summary]).profile;
 }

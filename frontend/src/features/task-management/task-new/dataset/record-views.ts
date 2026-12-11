@@ -5,7 +5,7 @@
  * it is capped, so one enormous first record costs the page a few kilobytes:
  *
  * - the field-preview table's first 2 rows: per cell a display string
- *   (`CELL_TEXT_MAX`) and the hover's raw JSON (`CELL_RAW_MAX`) with a
+ *   (`CELL_TEXT_MAX`, 200) and the hover's raw JSON (`CELL_RAW_MAX`) with a
  *   `truncated` flag;
  * - the list title's first 3 rows: per column the chosen-field title (the
  *   40-character rule), the text auto would use and each dialogue sub-field's
@@ -16,8 +16,11 @@
  */
 import { isPlainObject, type DatasetRecord } from "./record-source";
 
-/** How many characters a table cell's display string keeps. */
-export const CELL_TEXT_MAX = 2_000;
+/**
+ * How many characters a table cell's display string keeps: the cell shows one
+ * truncated line, and the hover takes the raw JSON (`CELL_RAW_MAX`).
+ */
+export const CELL_TEXT_MAX = 200;
 /** How many characters a table cell's hover (raw JSON) keeps. */
 export const CELL_RAW_MAX = 600;
 /** How many characters an auto list title, a dialogue text or an `id` text keeps. */

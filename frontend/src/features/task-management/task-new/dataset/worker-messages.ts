@@ -13,6 +13,7 @@
  */
 import {
   MAX_SOURCE_CANDIDATES,
+  type OutcomeBlockReason,
   PREVIEW_PAGE_CHARACTERS,
   type DatasetReadOutcome,
   type FileSummary,
@@ -28,7 +29,6 @@ import {
 import {
   isPlainObject,
   type AppendContext,
-  type DatasetBlockReason,
   type RecordSourceCandidate,
   type SourcePath,
 } from "./record-source";
@@ -53,6 +53,7 @@ import {
   type TurnKeyFlags,
   type TurnShape,
 } from "./record-views";
+import { SUMMARY_BUDGET, payloadWeight } from "./summary-budget";
 
 /** What the page sends a Worker. */
 export type DatasetWorkerRequest =
@@ -92,12 +93,13 @@ export const MAX_NAME = 1_000;
 /** How many steps a record source's path may have. */
 const MAX_PATH = 16;
 
-const BLOCK_REASONS: readonly DatasetBlockReason[] = [
+const BLOCK_REASONS: readonly OutcomeBlockReason[] = [
   "format",
   "size",
   "encoding",
   "notJson",
   "columns",
+  "unreadable",
 ];
 const VALUE_TYPES: readonly ValueType[] = ["string", "number", "boolean", "array", "object"];
 
@@ -278,7 +280,8 @@ function isSourceSummary(value: unknown): value is SourceSummary {
     list(value.objectArrayColumns, MAX_COLUMNS, isName) &&
     list(value.tableRows, TABLE_ROWS, isTableRow) &&
     list(value.titleRows, TITLE_ROWS, isTitleRow) &&
-    list(value.shapeRows, SHAPE_ROWS, isShapeRow)
+    list(value.shapeRows, SHAPE_ROWS, isShapeRow) &&
+    payloadWeight(value) <= SUMMARY_BUDGET
   );
 }
 
