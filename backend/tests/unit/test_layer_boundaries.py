@@ -401,12 +401,17 @@ def test_the_repository_package_importing_the_lock_reports_the_chain(tmp_path: P
     ), result.stdout
 
 
-def test_a_service_reaching_the_lock_through_the_gate_passes(tmp_path: Path) -> None:
+def test_a_service_importing_the_gate_passes(tmp_path: Path) -> None:
+    """Importing the gate itself is allowed; naming the row lock through it is not.
+
+    import-linter only sees modules, so a service importing ``AccountRowLock`` from
+    ``account_gate`` would also pass here; the ``ast`` check's G5 reports that.
+    """
     build_tree(tmp_path)
     write(
         tmp_path,
         "app/modules/account/service/profile.py",
-        "from app.modules.account.service.account_gate import AccountRowLock\n",
+        "from app.modules.account.service.account_gate import AccountWriteGate\n",
     )
 
     result = run_lint_imports(tmp_path)

@@ -1,10 +1,12 @@
 """Architecture check: every write to an account goes through the account write gate.
 
-Parses the account module with ``ast`` (agent-rules R8) and reports four rules (issue
+Parses the account module with ``ast`` (agent-rules R8) and reports five rules (issue
 #1017, system-design §架構測試的規則):
 
-- G1: a repository method that writes must take a ``LockedAccount`` parameter and call
-  ``ensure_held`` with it. A write is: a name bound to SQLAlchemy's ``update``,
+- G1: a repository method that writes must take a ``LockedAccount`` parameter, and its
+  first statement after the docstring must be ``ensure_held(<that parameter>,
+  self._session)``; a check after a write, or on another session, does not count. A
+  write is: a name bound to SQLAlchemy's ``update``,
   ``delete`` or ``insert`` (from ``sqlalchemy`` or any ``sqlalchemy.*`` module, aliases
   included); ``sa.update(...)`` on a name bound to a SQLAlchemy module;
   ``Model.__table__.update()`` (and ``delete``, ``insert``); a module-level helper in a
@@ -18,12 +20,18 @@ Parses the account module with ``ast`` (agent-rules R8) and reports four rules (
   tables' metadata at run time; ``self.<column> = ...`` on the object itself is not one.
 - G3: a call to a write method (one whose first parameter is a ``LockedAccount``) must
   pass, as that argument, a ``LockedAccount`` parameter or a name assigned from a call
-  that returns a ``LockedAccount`` (``AccountWriteGate.enter`` and the like). Receivers
+  that returns a ``LockedAccount`` (``AccountWriteGate.enter``, or a service helper
+  annotated to return one); what the row locks' ``acquire`` hands out is never trusted,
+  even through the gate's own ``_lock``. Receivers
   resolve through ``self._x``, ``name = self._x`` in the same function, annotated
   parameters and direct ``Cls(...)``; an unresolved ``self._x`` calling a write method's
   name is a violation too.
 - G4: ``LockedAccount(...)`` is built only in ``repository/account_lock.py``; an alias
   (``LockedAccount as Held``) and ``module.LockedAccount(...)`` count.
+- G5: only ``service/account_gate.py`` and ``repository/account_lock.py`` name
+  ``AccountRowLock`` or ``SyncAccountRowLock`` (a bare name, an attribute or an import,
+  including one re-exported through the gate module), and nothing passes the gate a
+  ``lock=``: that injection point is for tests, which are not scanned.
 
 What the check lets through, by design or because ``ast`` cannot see it:
 - raw SQL, for example ``text("UPDATE users ...")`` passed to ``execute``;
@@ -51,6 +59,7 @@ from app.modules.account.models import (
 )
 from app.modules.account.models.avatar_reclaims import AccountAvatarReclaimCandidate
 from tests.support.account_write_gate_parse import (
+    LOCK_HOMES,
     SKIPPED_FILES,
     Layer,
     Module,
@@ -59,10 +68,13 @@ from tests.support.account_write_gate_parse import (
     annotation_class,
     assigned_attributes,
     calls_sql_write,
+    checks_first,
+    injects_lock,
     is_session_write,
     layer_of,
     mentions_locked,
     module_writers,
+    names_lock,
     params_of,
     parse,
     receiver_class,
@@ -149,7 +161,7 @@ class _Method:
 def _read_method(func: Function, module: Module) -> _Method:
     params = {arg.arg for arg in params_of(func)} - {"self", "cls"}
     locked = {a.arg for a in params_of(func) if mentions_locked(a.annotation)}
-    writes = held = False
+    writes = False
     calls: set[str] = set()
     for node in ast.walk(func):
         writes |= any(root_name(a) in params for a in assigned_attributes(node))
@@ -159,10 +171,7 @@ def _read_method(func: Function, module: Module) -> _Method:
         callee = node.func
         if isinstance(callee, ast.Attribute) and root_name(callee) == "self":
             calls.add(callee.attr)
-        if isinstance(callee, ast.Name) and callee.id == "ensure_held" and node.args:
-            first = node.args[0]
-            held |= isinstance(first, ast.Name) and first.id in locked
-    return _Method(writes, frozenset(calls), held and bool(locked))
+    return _Method(writes, frozenset(calls), checks_first(func, locked))
 
 
 def _writers(methods: dict[str, _Method]) -> set[str]:
@@ -309,6 +318,19 @@ def _check_g4(module: Module) -> list[Violation]:
     ]
 
 
+def _check_g5(module: Module) -> list[Violation]:
+    """Only the gate names the row lock, and nothing passes the gate a ``lock``."""
+    if module.path.name in LOCK_HOMES:
+        return []
+    found: list[Violation] = []
+    for node in ast.walk(module.tree):
+        if names_lock(node):
+            found.append(_violation("G5", module.path, node, "names the account row lock"))
+        elif injects_lock(node):
+            found.append(_violation("G5", module.path, node, "passes the gate its own lock"))
+    return found
+
+
 def check(paths: Iterable[Path], *, layer: Layer | None = None) -> list[Violation]:
     """Return every G1–G4 violation in ``paths``, in file and line order.
 
@@ -343,4 +365,5 @@ def check(paths: Iterable[Path], *, layer: Layer | None = None) -> list[Violatio
             violations += _check_g2(module, columns)
         violations += _check_g3(module, registry)
         violations += _check_g4(module)
+        violations += _check_g5(module)
     return sorted(violations, key=lambda v: (str(v.path), v.line, v.rule))

@@ -13,6 +13,8 @@ from typing import Literal
 
 __all__ = [
     "ACCOUNT_DIR",
+    "LOCK_HOMES",
+    "LOCK_CLASSES",
     "SKIPPED_FILES",
     "Layer",
     "Module",
@@ -21,11 +23,14 @@ __all__ = [
     "annotation_class",
     "assigned_attributes",
     "calls_sql_write",
+    "checks_first",
     "first_param",
+    "injects_lock",
     "is_session_write",
     "layer_of",
     "module_writers",
     "mentions_locked",
+    "names_lock",
     "params_of",
     "parse",
     "receiver_class",
@@ -38,6 +43,8 @@ ACCOUNT_DIR = Path(__file__).resolve().parents[2] / "app" / "modules" / "account
 Layer = Literal["repository", "service"]
 
 _SQL_WRITE_NAMES = {"update", "delete", "insert"}
+LOCK_CLASSES = frozenset({"AccountRowLock", "SyncAccountRowLock"})
+"""The gate's row locks: what they hand out is never trusted by G3."""
 _SESSION_WRITES = {"add", "add_all", "delete", "merge"}
 SKIPPED_FILES = {"purge_statements.py"}
 
@@ -182,7 +189,7 @@ class Registry:
             first = first_param(func)
             if first is not None and mentions_locked(first.annotation):
                 writes.add(func.name)
-            if mentions_locked(func.returns):
+            if mentions_locked(func.returns) and cls.name not in LOCK_CLASSES:
                 self.locked_returning.add(func.name)
             if func.name == "__init__":
                 attributes.update(init_attributes(func))
@@ -316,3 +323,48 @@ def receiver_class(
         held = registry.attributes.get(own_class or "", {}).get(receiver.attr)
         return held is not None, held
     return True, None
+
+
+def checks_first(func: ast.FunctionDef | ast.AsyncFunctionDef, locked: set[str]) -> bool:
+    """Return whether the first statement after the docstring is the held check.
+
+    It must be ``ensure_held(<LockedAccount parameter>, self._session)``: a check after
+    a write, or on another session, does not count.
+    """
+    body = func.body
+    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+        body = body[1:]
+    if not body or not isinstance(body[0], ast.Expr):
+        return False
+    call = body[0].value
+    return (
+        isinstance(call, ast.Call)
+        and isinstance(call.func, ast.Name)
+        and call.func.id == "ensure_held"
+        and len(call.args) == 2
+        and isinstance(call.args[0], ast.Name)
+        and call.args[0].id in locked
+        and isinstance(call.args[1], ast.Attribute)
+        and call.args[1].attr == "_session"
+        and root_name(call.args[1]) == "self"
+    )
+
+
+LOCK_HOMES = {"account_gate.py", "account_lock.py"}
+GATES = {"AccountWriteGate", "SyncAccountWriteGate"}
+
+
+def names_lock(node: ast.AST) -> bool:
+    if isinstance(node, ast.Name):
+        return node.id in LOCK_CLASSES
+    if isinstance(node, ast.Attribute):
+        return node.attr in LOCK_CLASSES
+    return isinstance(node, ast.alias) and node.name in LOCK_CLASSES
+
+
+def injects_lock(node: ast.AST) -> bool:
+    if not isinstance(node, ast.Call):
+        return False
+    func = node.func
+    name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", None)
+    return name in GATES and any(k.arg == "lock" for k in node.keywords)
