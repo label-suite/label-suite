@@ -45,6 +45,7 @@ from app.modules.account.service.account_gate import (
     AccountRequirement,
     AccountWriteGate,
     SyncAccountWriteGate,
+    sealed_service,
 )
 from tests.conftest import make_test_database_settings
 from tests.factories.accounts import add_user
@@ -253,3 +254,32 @@ async def test_a_gate_s_lock_cannot_be_rebound(gate_db: AsyncSession, sync_db: S
     ):
         with pytest.raises(AttributeError):
             gate._lock = lock  # type: ignore[assignment]
+
+
+@pytest.mark.parametrize("cls", SERVICES, ids=[c.__name__ for c in SERVICES])
+async def test_a_service_s_gate_cannot_be_deleted(
+    cls: type, gate_db: AsyncSession, sync_db: Session
+) -> None:
+    service = cls(_session_for(cls, gate_db, sync_db), **_required(cls))
+    gate = service._gate
+
+    with pytest.raises(AttributeError, match="account_gate_not_removable"):
+        del service._gate
+
+    assert service._gate is gate
+
+
+async def test_a_gate_s_lock_cannot_be_deleted(gate_db: AsyncSession, sync_db: Session) -> None:
+    for gate in (AccountWriteGate(gate_db), SyncAccountWriteGate(sync_db)):
+        lock = gate._lock
+        with pytest.raises(AttributeError, match="account_gate_lock_not_removable"):
+            del gate._lock
+        assert gate._lock is lock
+
+
+def test_a_service_class_cannot_define_its_own_gate() -> None:
+    class Shadowed:
+        _gate = None
+
+    with pytest.raises(TypeError, match="account_gate_class_attribute"):
+        sealed_service(Shadowed)
