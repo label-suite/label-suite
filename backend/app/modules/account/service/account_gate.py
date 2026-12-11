@@ -17,7 +17,10 @@ so a path that forgets to map it answers ``500`` instead of some unrelated error
 Only the gate mints a ``LockedAccount`` (ruling 12): it claims the seal at import, the
 row lock hands it a plain ``User``, and the account is minted only after every declared
 requirement held, so a refusal leaves nothing behind. The gates always build the real
-row lock themselves; a test can only pause it at its fixed points (``pause``).
+row lock themselves; a test can only pause it at its fixed points (``pause``). The account
+services build their gate themselves too and take none from outside, so the requirement
+written at each ``enter`` call is the one checked. Neither gate can be subclassed, and
+``__slots__`` keeps a method from being replaced on an instance.
 
 Not exported from ``service/__init__.py``: it is internal to the account module.
 """
@@ -51,7 +54,6 @@ __all__ = [
     "GateFailure",
     "SyncAccountWriteGate",
     "SyncLockPause",
-    "check_requirement",
     "may_sign_in",
 ]
 
@@ -96,11 +98,11 @@ class AccountGateRefused(Exception):
         self.failure: GateFailure = failure
 
 
-def check_requirement(user: User | None, requirement: AccountRequirement) -> None:
+def _check_requirement(user: User | None, requirement: AccountRequirement) -> None:
     """Compare an account against ``requirement`` in the fixed order.
 
     A pure check with no statement and no side effect; the gates run it on the account
-    they re-read inside the lock.
+    they re-read inside the lock. Private: only the gates compare requirements.
 
     Args:
         user: The account, or ``None`` when no such row exists.
@@ -139,7 +141,7 @@ def _mint(
         AccountGateRefused: A requirement does not hold; nothing is minted.
         RuntimeError: The lock handed back another account, or no transaction is open.
     """
-    check_requirement(user, requirement)
+    _check_requirement(user, requirement)
     if user is None or user.id != user_id:
         raise RuntimeError("account_lock_other_account")
     transaction = innermost_transaction(session)
@@ -156,6 +158,12 @@ class AccountWriteGate:
         pause: A test hook the real row lock awaits at its fixed points
             (testing-agent-rules T6); ``None`` in production. It cannot replace the lock.
     """
+
+    __slots__ = ("_lock", "_session")
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        """Refuse every subclass: a subclass could override the lock or the checks."""
+        raise TypeError("account_write_gate_is_final")
 
     def __init__(self, session: AsyncSession, *, pause: AsyncLockPause | None = None) -> None:
         self._session = session
@@ -200,6 +208,12 @@ class SyncAccountWriteGate:
         pause: A test hook the real row lock calls at its fixed points; ``None`` in
             production. It cannot replace the lock.
     """
+
+    __slots__ = ("_lock", "_session")
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        """Refuse every subclass: a subclass could override the lock or the checks."""
+        raise TypeError("account_write_gate_is_final")
 
     def __init__(self, session: Session, *, pause: SyncLockPause | None = None) -> None:
         self._session = session

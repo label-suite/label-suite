@@ -11,6 +11,11 @@ locks still send their own statements and re-read after the last point, so a pau
 delay the lock but never replace it. A pause that ends the transaction holding the lock
 is refused with ``RuntimeError("account_lock_released_during_pause")``.
 
+Neither lock can be subclassed, ``__slots__`` keeps a method from being replaced on an
+instance, and a lock only accepts a session whose type is exactly ``AsyncSession`` or
+``Session``: a proxy around a real session could otherwise answer the lock's ``UPDATE``
+itself while the writes reach the database (``account_lock_untrusted_session``).
+
 Only ``service/account_gate.py`` imports this module; ``repository/__init__.py`` does
 not export it, so every other caller locks through the account write gate.
 """
@@ -70,6 +75,13 @@ def _holding(session: AsyncSession | Session) -> SessionTransaction:
     return transaction
 
 
+def _trusted[S: (AsyncSession, Session)](session: S, expected: type[S]) -> S:
+    """Return ``session`` if its type is exactly ``expected``; anything else is refused."""
+    if type(session) is not expected:
+        raise RuntimeError("account_lock_untrusted_session")
+    return session
+
+
 def _still_holding(session: AsyncSession | Session, transaction: SessionTransaction) -> None:
     """Refuse when a pause ended the transaction that took the target's lock."""
     if not still_open(session, transaction):
@@ -82,10 +94,19 @@ class AccountRowLock:
     Args:
         session: The async session whose transaction the calling service owns.
         pause: A test hook awaited at each ``LockPoint``; ``None`` in production.
+
+    Raises:
+        RuntimeError: ``session`` is not exactly an ``AsyncSession``.
     """
 
+    __slots__ = ("_pause", "_session")
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        """Refuse every subclass: a subclass could override the lock or the checks."""
+        raise TypeError("account_row_lock_is_final")
+
     def __init__(self, session: AsyncSession, *, pause: AsyncLockPause | None = None) -> None:
-        self._session = session
+        self._session = _trusted(session, AsyncSession)
         self._pause = pause
 
     async def _at(self, point: LockPoint, user_id: uuid.UUID) -> None:
@@ -140,10 +161,19 @@ class SyncAccountRowLock:
     Args:
         session: The sync session whose transaction the calling job owns.
         pause: A test hook called at each ``LockPoint``; ``None`` in production.
+
+    Raises:
+        RuntimeError: ``session`` is not exactly a ``Session``.
     """
 
+    __slots__ = ("_pause", "_session")
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        """Refuse every subclass: a subclass could override the lock or the checks."""
+        raise TypeError("account_row_lock_is_final")
+
     def __init__(self, session: Session, *, pause: SyncLockPause | None = None) -> None:
-        self._session = session
+        self._session = _trusted(session, Session)
         self._pause = pause
 
     def _at(self, point: LockPoint, user_id: uuid.UUID) -> None:
