@@ -250,7 +250,7 @@ test.describe("uploading real files", () => {
 });
 
 test.describe("large files", () => {
-  test("two files near 150 MB load while the page stays responsive and holds only bounded summaries", async ({
+  test("two files near 150 MB load while the page stays responsive and retains only bounded summaries", async ({
     page,
   }) => {
     test.slow();
@@ -292,8 +292,9 @@ test.describe("large files", () => {
         type: "evidence",
         description: `longest main-thread task ${String(Math.round(longest))} ms; main heap ${String(Math.round(heap / 1048576))} MB`,
       });
-      // The bounds: no main-thread task over 300 ms, and the main thread's heap
-      // under 150 MB, far below the 300 MB of the two files' text.
+      // The bounds: no main-thread task over 300 ms, and, sampled once after the
+      // read, the main thread's heap under 150 MB, far below the 300 MB of the
+      // two files' text.
       expect(longest).toBeLessThan(300);
       expect(heap).toBeGreaterThan(0);
       expect(heap).toBeLessThan(150 * 1048576);
@@ -305,7 +306,7 @@ test.describe("large files", () => {
 });
 
 test.describe("huge records", () => {
-  test("a first record with a 50-million-character field never reaches the page's heap", async ({
+  test("a first record with a 50-million-character field is not retained after the read", async ({
     page,
   }) => {
     test.slow();
@@ -328,7 +329,9 @@ test.describe("huge records", () => {
         type: "evidence",
         description: `main heap ${String(Math.round(heap / 1048576))} MB with a 100 MB first-record field`,
       });
-      // The field alone is 100 MB as a string; the page keeps only capped views of it.
+      // The field alone is 100 MB as a string. One sample after the read shows
+      // the page does not retain it (only capped views), not that it never
+      // passed through the main thread.
       expect(heap).toBeGreaterThan(0);
       expect(heap).toBeLessThan(100 * 1048576);
     } finally {
