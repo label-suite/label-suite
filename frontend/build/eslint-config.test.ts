@@ -156,3 +156,81 @@ describe("lint zero-warning gate", () => {
     }
   }, 30_000);
 });
+
+/**
+ * The router package is `react-router`; `react-router-dom` is gone (react-
+ * router-v7 clarification Q3, Q10). Importing it again is a lint error in
+ * every file group, while `react-router` and its `react-router/dom` subpath
+ * stay allowed. Flat config replaces `no-restricted-imports` per group, so
+ * each group is probed on its own.
+ *
+ * As above, the probes are real files: the groups are chosen by path on disk.
+ */
+describe("eslint.config.js react-router-dom restriction", () => {
+  const RULE_ID = "no-restricted-imports";
+  const OLD_PACKAGE =
+    'import { useNavigate } from "react-router-dom";\nexport const probe = useNavigate;\n';
+  const NEW_PACKAGES =
+    'import { useNavigate } from "react-router";\nimport { RouterProvider } from "react-router/dom";\n' +
+    "export const probe = [useNavigate, RouterProvider];\n";
+
+  /** Lints `source` written to `relativePath` and returns the restricted-import errors. */
+  const restrictedErrors = async (relativePath: string, source: string) => {
+    const absolute = fileURLToPath(new URL(`../${relativePath}`, import.meta.url));
+    await mkdir(dirname(absolute), { recursive: true });
+    await writeFile(absolute, source, "utf8");
+    try {
+      const eslint = new ESLint({ cwd: FRONTEND_ROOT });
+      const results = await eslint.lintFiles([absolute]);
+      return results.flatMap(({ messages }) =>
+        messages
+          .filter(({ ruleId, severity }) => ruleId === RULE_ID && severity === 2)
+          .map(({ message }) => message),
+      );
+    } finally {
+      await rm(absolute, { force: true });
+    }
+  };
+
+  const PROBES = [
+    ["a source file outside the UI layers", "src/lib/router-import-probe.ts"],
+    ["a UI layer file", "src/features/router-import-probe.ts"],
+    ["a page file", "src/pages/dev-health/router-import-probe.tsx"],
+    ["a test file", "src/lib/router-import-probe.test.ts"],
+    ["a UI layer test file", "src/features/router-import-probe.test.ts"],
+    ["a page test file", "src/pages/dev-health/router-import-probe.test.tsx"],
+  ] as const;
+
+  it.each(PROBES)(
+    "rejects react-router-dom in %s",
+    async (_label, path) => {
+      const errors = await restrictedErrors(path, OLD_PACKAGE);
+
+      expect(errors).toEqual([expect.stringContaining("react-router")]);
+      expect(errors[0]).toContain("react-router-dom");
+    },
+    30_000,
+  );
+
+  it.each(PROBES)(
+    "accepts react-router and react-router/dom in %s",
+    async (_label, path) => {
+      const errors = await restrictedErrors(path, NEW_PACKAGES);
+
+      expect(errors).toEqual([]);
+    },
+    30_000,
+  );
+
+  it("rejects react-router-dom in the day.js entry file too", async () => {
+    const eslint = new ESLint({ cwd: FRONTEND_ROOT });
+
+    const config: unknown = await eslint.calculateConfigForFile("src/lib/date.ts");
+
+    expect(config).toHaveProperty(["rules", RULE_ID, 0], 2);
+    expect(config).toHaveProperty(
+      ["rules", RULE_ID, 1, "paths"],
+      expect.arrayContaining([expect.objectContaining({ name: "react-router-dom" })]),
+    );
+  });
+});

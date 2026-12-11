@@ -20,7 +20,7 @@ tags: [architecture, fastapi, react, adr]
 | 資料庫 | PostgreSQL 16（正式）／SQLite（Lite），見 [§資料庫雙層](#資料庫雙層) |
 | 快取、佇列、背景工作 | Redis 7 加 Celery |
 | 寄信 | Resend，可選，見 [§部署與維運](#部署與維運) |
-| 前端 | **React 19** 加 Vite 加 TypeScript strict；React Router v6 加 TanStack Query |
+| 前端 | **React 19** 加 Vite 加 TypeScript strict；React Router v7 加 TanStack Query |
 | 元件與圖示 | **shadcn/ui** 加 Lucide（唯一圖示來源） |
 | API client | Orval，見 [§API 契約](#api-契約) |
 | 測試 | pytest、Vitest 加 React Testing Library、Playwright |
@@ -419,7 +419,7 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 | 監控 | Prometheus、Grafana、Sentry 本期不做，與 PRD「研究原型、不是生產規模服務」的定位一致；代價是出錯時只能看 log，沒有告警 |
 | 備援 | 只做正式層：每日一次 `pg_dump -Fc`，寫到獨立的 backups volume，滾動保留 7 份。Lite 層不做自動備援：資料在具名 volume `label-suite-data`（掛在 `/app/data`），停掉服務再用 `docker compose cp` 把 `backend` 服務的 `/app/data` 複製出來，或在執行中用 `sqlite3 <db> "VACUUM INTO '<path>'"` 取一致副本 —— **不要在服務執行中直接複製檔案，會得到壞檔**。**備份只放在主資料碟上不足以災難復原，異地複製是部署者的責任**；備份檔含測試集答案與個資，存取控制比照原資料庫。為什麼這樣選見 [ADR-008 的 D9](adr/008-deployment-and-operations.mdx#d9-資料備援只做正式層備份產出到獨立-volume) |
 | 停機 | `worker` 的 `stop_grace_period` 要大於單一評分上限 300 秒，不能留在 Compose 預設的 10 秒（實際為 `330s`）；收到 SIGTERM 後不再領新任務，手上的跑完才退。`backend` 只要讓進行中的 HTTP 請求收尾，不是 300 秒等級的工作，`30s` 就夠。`scheduler` 不受 300 秒寬限約束、不設 `stop_grace_period`（Compose 預設 10 秒）：beat 不執行工作，收到 SIGTERM 同步狀態檔就退。見 [ADR-008 的 D10](adr/008-deployment-and-operations.mdx#d10-worker-收到-sigterm-先做完手上的任務) |
-| CI 安全掃描 | job `dependency-audit`：後端 `uv run pip-audit`（任何已知弱點都失敗）、前端 `pnpm audit --prod --audit-level high`。**後端比 high 嚴格**，因為 `pip-audit` 2.10.1 沒有嚴重度旗標。前端只豁免 `GHSA-x8j4-g9rr-8j87`（React Router，high），寫在 `pnpm-workspace.yaml` 的 `auditConfig.ignoreGhsas`，修補版只在 react-router 7.18.3 以上，升到 v7 後移除；嚴重度門檻不放寬，其他公告一律不豁免。job `semgrep`：官方映像 `semgrep/semgrep:1.186.0`，`semgrep --test .semgrep/` 後跑 `semgrep scan --error --config .semgrep/label-suite.yml --config .semgrep/label-suite-token-shape.test.yml backend/ frontend/ e2e/` |
+| CI 安全掃描 | job `dependency-audit`：後端 `uv run pip-audit`（任何已知弱點都失敗）、前端 `pnpm audit --prod --audit-level high`。**後端比 high 嚴格**，因為 `pip-audit` 2.10.1 沒有嚴重度旗標。前端不留任何豁免，嚴重度門檻不放寬。job `semgrep`：官方映像 `semgrep/semgrep:1.186.0`，`semgrep --test .semgrep/` 後跑 `semgrep scan --error --config .semgrep/label-suite.yml --config .semgrep/label-suite-token-shape.test.yml backend/ frontend/ e2e/` |
 | Compose 最低版本 | **v2.20.0**。`docker compose up --wait` 搭配一次性的 `migrate`（以 `service_completed_successfully` 被依賴）需要；較舊版本會把已結束的一次性容器當成 `--wait` 失敗。`.env.example`、兩份編排檔與 CI `compose` job 的版本檢查用同一個值；下限是保守值，實測在 v5.1.0（本機）與 v5.1.3（CI runner）通過 |
 | 相依套件 | dependabot 警示的升級邊界見 [相依套件政策](workflow/dependency-policy.mdx) |
 | 發版 | 版號、CHANGELOG、tag、GitHub Release 與 Zenodo DOI 見 `commit-and-release.md` |
@@ -534,6 +534,7 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-11 | 前端路由用 React Router v7，沿用資料路由（data mode）；前端 `pnpm audit` 不留任何豁免（[§技術選型](#技術選型)、[§部署與維運](#部署與維運)）；路由更新不包進 `React.startTransition`（`useTransitions={false}`），是否採用另由 [#1042](https://github.com/label-suite/label-suite/issues/1042) 評估 | 2026-12-02 前端 `pnpm audit` 暫時豁免 `GHSA-x8j4-g9rr-8j87` 的決定 | [#881](https://github.com/label-suite/label-suite/issues/881) |
 | 2026-12-07 | Google 自動綁定只限還沒連結任何 Google 帳號的帳號，在個人設定更換連結的 Google 帳號保留本地密碼（[§Google SSO](#google-sso)，理由見 [ADR-004 D5](adr/004-auth-and-security.mdx#d5-google-登入綁定既有帳號的條件)） | 自動綁定沒有看帳號是否已連結 Google，綁定一律清掉本地密碼 | [#953](https://github.com/label-suite/label-suite/issues/953#issuecomment-7469498720) |
 | 2026-12-05 | 稽核紀錄一直保留，個資值另存 `pii_values` 並於 13 個月後每日清除；清除機制的審核以維護者裁定、規劃審閱、不同模型家族的程式審查三樣 PR 證據為準（[§稽核與可追溯](#稽核與可追溯)） | 「沒有自動刪除；任何封存或清除機制都要另外經過審核」；`payload_summary` 過了保留期去識別化 | [#934](https://github.com/label-suite/label-suite/issues/934)；audit-pii-purge clarification Q2 |
 | 2026-12-04 | `audit_events` 的 `actor_role` 記系統角色快照、任務角色放 `details`；`payload_summary` 存個資原值並在註冊表標 `pii`，過了保留期去識別化（[§稽核與可追溯](#稽核與可追溯)） | `actor_role`「當時的角色」；`payload_summary`「去識別化的 JSON」 | [#757](https://github.com/label-suite/label-suite/issues/757)；audit-log-core clarification Q1、Q4 |

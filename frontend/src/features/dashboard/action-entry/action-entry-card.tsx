@@ -1,6 +1,6 @@
 import { ArrowRight, type LucideIcon } from "lucide-react";
 import { useId } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

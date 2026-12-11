@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate } from "react-router-dom";
+import { Navigate } from "react-router";
 
 import { BlockedNotice, useTaskRoleSource } from "@/features/app-shell";
 import { LOGIN_PATH, useSessionState } from "@/features/auth";

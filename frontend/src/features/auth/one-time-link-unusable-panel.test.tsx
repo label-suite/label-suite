@@ -6,7 +6,8 @@
  */
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { createMemoryRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { describe, expect, it } from "vitest";
 
 import { i18n } from "@/lib/i18n";
@@ -25,7 +26,7 @@ function renderPanel(label: string, to: string): ReturnType<typeof createMemoryR
     ],
     { initialEntries: ["/link"] },
   );
-  render(<RouterProvider router={router} />);
+  render(<RouterProvider useTransitions={false} router={router} />);
   return router;
 }
 

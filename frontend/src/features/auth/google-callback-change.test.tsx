@@ -10,7 +10,8 @@ import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { StrictMode } from "react";
-import { createMemoryRouter, RouterProvider, useLocation } from "react-router-dom";
+import { createMemoryRouter, useLocation } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
@@ -71,7 +72,7 @@ function renderCallback(search: string, client: QueryClient = createQueryClient(
   render(
     <StrictMode>
       <QueryClientProvider client={client}>
-        <RouterProvider router={router} />
+        <RouterProvider useTransitions={false} router={router} />
       </QueryClientProvider>
     </StrictMode>,
   );

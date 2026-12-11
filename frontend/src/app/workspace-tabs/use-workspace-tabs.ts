@@ -6,7 +6,7 @@
  * file only connects them to the router, the store and the translations.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useLocation, useMatches, useNavigate, useNavigationType } from "react-router-dom";
+import { useLocation, useMatches, useNavigate, useNavigationType } from "react-router";
 
 import type { ShellViewport, ShellWorkspaceTabs } from "@/components/app-shell/types";
 import {
@@ -203,7 +203,7 @@ export function useWorkspaceTabs(
     onOverviewOpenChange: setOverviewOpen,
     empty,
     onBackToDashboard: () => {
-      navigate(DASHBOARD_HREF);
+      void navigate(DASHBOARD_HREF);
     },
   });
 

@@ -7,7 +7,7 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { changeInterfaceLanguage, i18n } from "@/lib/i18n";
@@ -123,7 +123,7 @@ function ShellHarness({
   const [open, setOpen] = useState(initiallyOpen);
 
   return (
-    <MemoryRouter initialEntries={["/dashboard/dashboard"]}>
+    <MemoryRouter useTransitions={false} initialEntries={["/dashboard/dashboard"]}>
       <AppShell
         viewport="desktop"
         navItems={MEMBER_ITEMS}
@@ -617,7 +617,7 @@ interface OpenFromOutsideProps {
 function OpenFromOutside({ open }: OpenFromOutsideProps) {
   const [closed, setClosed] = useState(false);
   return (
-    <MemoryRouter>
+    <MemoryRouter useTransitions={false}>
       <AppShell
         viewport="desktop"
         collapsed={false}

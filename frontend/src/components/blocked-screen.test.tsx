@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Trans } from "react-i18next";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import { BlockedIdentifier, BlockedScreen, type BlockedScreenProps } from "./blocked-screen";
@@ -36,7 +36,7 @@ function describedWith(template: string, identifier: string): ReactNode {
 /** Renders the screen inside a router, since its way back is a router link. */
 function renderScreen(props: BlockedScreenProps) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter useTransitions={false}>
       <BlockedScreen {...props} />
     </MemoryRouter>,
   );
