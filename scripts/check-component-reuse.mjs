@@ -93,6 +93,11 @@ export const NOT_SAME = [
     reason: "新增任務的操作列（取消、上一步、下一步）；Progress Bar 是進度條",
   },
   {
+    file: "frontend/src/features/task-management/task-new/field-preview/record-source-bar.tsx",
+    component: "progress-bar",
+    reason: "欄位預覽上方的資料列來源與清單標題列；Progress Bar 是進度條",
+  },
+  {
     file: "frontend/src/features/task-management/task-new/step-two-skeleton.tsx",
     component: "skeleton",
     reason: "第二步只有標題的卡片（card.md），不是載入中的佔位骨架",

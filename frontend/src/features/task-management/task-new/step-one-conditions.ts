@@ -74,6 +74,8 @@ export interface StepOneFieldMessages {
 export interface StepOneConditions {
   /** True when all six conditions hold. */
   canProceed: boolean;
+  /** At least one file is read and none is still reading: data messages may show (Q18). */
+  settled: boolean;
   /** The first data condition not met, for the banner; null for none. */
   banner: DataCondition | null;
   /** The messages below each field. */
@@ -155,6 +157,7 @@ export function evaluateStepOne(input: StepOneInput): StepOneConditions {
     input.taskName.trim() !== "" && input.outputTypeKeys.length > 0 && settled && first === null;
   return {
     canProceed,
+    settled,
     banner: settled ? first : null,
     fields: settled ? messages : NO_MESSAGES,
   };

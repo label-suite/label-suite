@@ -308,7 +308,7 @@
     - 「擋下的說明在下一次選取檔案時換掉」
     - 「多個檔案合成一個資料集」
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/dataset/`。[@frontend-developer]
-- [ ] 4.4 欄位預覽、清單標題與對話串（ui-design §欄位預覽區、§元件樹 `FieldPreview` 以下）：
+- [x] 4.4 欄位預覽、清單標題與對話串（ui-design §欄位預覽區、§元件樹 `FieldPreview` 以下）：
   - 在 `frontend/src/features/task-management/task-new/field-preview/` 新增：`field-preview.tsx`、`record-source-bar.tsx`、`field-preview-table.tsx`、`field-role-note.tsx`、`list-title-preview.tsx`、`dialogue-fields.tsx`。
   - 輸入欄位數量的說明用 `components/field-error.tsx`。
   - 「標記清單預覽」與對話串在表格下方，清單標題下拉在資料列來源列（Q1）。
