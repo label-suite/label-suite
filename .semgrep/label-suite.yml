@@ -17,18 +17,22 @@ rules:
       (AGENTS.md Hard Rule 8). A real secret never belongs in the source,
       not even temporarily. If this is not a secret (a UI sentence, a
       test-id table, a fixture), keep the code as it is, put
-      `// nosemgrep: label-suite-hardcoded-secret` on the line with a short
-      reason, and say in the PR why it is not a secret. If you think the rule
-      itself is wrong, add the snippet as an `ok:` case to
-      .semgrep/tests/label-suite.ts and open an issue.
+      `// nosemgrep: label-suite-hardcoded-secret` (TypeScript) or
+      `# nosemgrep: label-suite-hardcoded-secret` (Python) on the line with a
+      short reason, and say in the PR why it is not a secret. If you think the
+      rule itself is wrong, add the snippet as an `ok:` case to
+      .semgrep/tests/label-suite.ts or .semgrep/tests/label-suite.py and open
+      an issue.
     severity: ERROR
     languages: [python, typescript]
-    # Test files have their own, token-shape-only rule in label-suite-token-shape.test.yml.
+    # TypeScript test files, and TypeScript under e2e/, have their own
+    # token-shape-only rule in label-suite-token-shape.test.yml. Python and
+    # other files under e2e/ stay on this strict rule.
     paths:
       exclude:
         - "*.test.ts"
         - "*.test.tsx"
-        - "e2e/"
+        - "/e2e/**/*.ts"
     # A single regex keeps one rule valid for both languages: Semgrep parses a
     # multi-language rule's AST patterns with the first language only, so an
     # AST pattern cannot cover Python keyword arguments and TypeScript object
@@ -40,4 +44,4 @@ rules:
     # and a property whose value is not a string literal (the regex never
     # reads across a comma into the next key).
     pattern-regex: >-
-      (?i)(?<!type )(?:"[\w-]*(?:api_?key|secret|token|password)[\w-]*"|'[\w-]*(?:api_?key|secret|token|password)[\w-]*'|(?<![\w.\-"'])\w*(?:api_?key|secret|token|password)\w*)(?:(?:\s*:\s*[A-Za-z_][\w.\[\]<>| ]*)?\s*=(?!=)|\s*:)\s*["'][^"']
+      (?i)(?<!type )(?:"[\w-]*(?:api_?key|secret|token|password)[\w-]*"|'[\w-]*(?:api_?key|secret|token|password)[\w-]*'|(?<![\w\-"'])\w*(?:api_?key|secret|token|password)\w*(?![\w"']))(?:(?:\s*:\s*[A-Za-z_][\w.\[\]<>| ]*)?\s*=(?!=)|\s*:)\s*["'][^"']

@@ -55,3 +55,13 @@ app_name = "label-suite"
 
 # ok: label-suite-hardcoded-secret
 connect(token=os.environ["TOKEN"])
+
+
+class Client:
+    def __init__(self):
+        # ruleid: label-suite-hardcoded-secret
+        self.api_key = "sk-live-abc123"
+
+    def reset(self):
+        # ruleid: label-suite-hardcoded-secret
+        self.client.password = "hunter2"

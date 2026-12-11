@@ -13,6 +13,6 @@ rules:
       include:
         - "*.test.ts"
         - "*.test.tsx"
-        - "e2e/"
+        - "/e2e/**/*.ts"
     pattern-regex: >-
       ["'](?:sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,})["']

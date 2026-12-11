@@ -47,3 +47,12 @@ const jwtSecret: string = "change-me-super-secret";
 
 // ruleid: label-suite-hardcoded-secret
 const dbPassword: string = "change-me";
+
+// ruleid: label-suite-hardcoded-secret
+this.apiToken = "sk-live-4f9a8c7e2b1d";
+
+// ruleid: label-suite-hardcoded-secret
+settings.auth.password = "hunter2";
+
+// ruleid: label-suite-hardcoded-secret
+const cfg = { auth: { clientSecret: "abc123" } };
