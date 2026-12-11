@@ -299,7 +299,7 @@
     - 「任務名稱最多 100 字」
     - 「名稱和既有任務相同也能前進」
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/task-new-steps.test.tsx`。[@frontend-developer]
-- [ ] 4.3 上傳、檔案列、擋下說明與單檔預覽（ui-design §上傳資料集、§Web Worker 的讀取狀態、§單檔預覽視窗；Q14、Q15）：
+- [x] 4.3 上傳、檔案列、擋下說明與單檔預覽（ui-design §上傳資料集、§Web Worker 的讀取狀態、§單檔預覽視窗；Q14、Q15）：
   - 在 `frontend/src/features/task-management/task-new/dataset/` 新增：`dataset-field.tsx`、`dataset-drop-zone.tsx`、`dataset-file-row.tsx`（Progress 來自 2.2；300 毫秒內讀完不畫）、`dataset-rejections.tsx`（FieldError 來自 2.3）、`dataset-preview-dialog.tsx`。
   - 先寫同目錄測試 `dataset-field.test.tsx`，Worker 用替身：
     - `[03-02-S08]`、`[03-02-S09]`、`[03-02-S10]`、`[03-02-S12]`、`[03-02-S13]`、`[03-02-S14]`、`[03-02-S18]`、`[03-02-S181]` 的畫面那一半
