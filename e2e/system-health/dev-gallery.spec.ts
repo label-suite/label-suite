@@ -81,8 +81,8 @@ test.describe("元件展示頁的無權限與找不到", () => {
     // One link per gallery section (variant-catalog gallerySections); #popover and #toast made
     // it 14, #switch (profile-settings task 8.2) 15, the five list primitives of user
     // management (#sheet, #content-tabs, #list-toolbar, #data-table, #pagination) 20, and
-    // #trace-id (error-trace-id task 8.1) 21.
-    await expect(nav.getByRole("link")).toHaveCount(21);
+    // #trace-id (error-trace-id task 8.1) 21, and #chip and #progress (task-new-basics task 2.4) 23.
+    await expect(nav.getByRole("link")).toHaveCount(23);
     const link = nav.getByRole("link", { name: SECTION_NAME, exact: true });
     await expect(link).toHaveAttribute("href", "#blocked");
     await expect(link).toHaveAttribute("aria-current", "location");
