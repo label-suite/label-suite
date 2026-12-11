@@ -69,6 +69,9 @@ export function FieldPreviewTable(props: FieldPreviewTableProps) {
                   </Badge>
                   <NativeSelect
                     size="sm"
+                    // The prototype's 120 px: a narrow screen scrolls the table
+                    // instead of squeezing the select to a dash.
+                    wrapperClassName="min-w-30"
                     aria-label={t("fieldPreview.roleLabel", { column })}
                     value={role}
                     onChange={(event) => {

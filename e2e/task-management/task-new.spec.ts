@@ -423,6 +423,44 @@ test.describe("頁首與頁首說明", () => {
   });
 });
 
+test.describe("欄位預覽表格", () => {
+  for (const [label, viewport] of [
+    ["390", PHONE],
+    ["1470", DESKTOP],
+  ] as const) {
+    test(`${label}: every role select keeps the prototype's 120 px and shows its whole option`, async ({
+      page,
+    }) => {
+      await arrive(page, viewport);
+      // Four short columns: the narrow screen once squeezed their selects to about 41 px.
+      const records = [1, 2, 3].map((n) => ({
+        id: `r${String(n)}`,
+        text: `第 ${String(n)} 筆`,
+        label: `L${String(n)}`,
+        meta: { k: n },
+      }));
+      await upload(page, {
+        name: "four.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(records)),
+      });
+
+      const selects = page.getByRole("combobox", { name: /^角色：/ });
+      await expect(selects.first()).toBeVisible();
+      for (const select of await selects.all()) {
+        const { width, cut } = await select.evaluate((element) => ({
+          width: element.getBoundingClientRect().width,
+          cut: element.scrollWidth > element.clientWidth,
+        }));
+        expect(width).toBeGreaterThanOrEqual(120);
+        expect(cut).toBe(false);
+      }
+      await expect(selects.first()).toHaveValue("unused");
+      await expectNoSideScroll(page);
+    });
+  }
+});
+
 test.describe("進度指示", () => {
   test("1470: four steps in a row above the card; then done and current on step two", async ({
     page,
