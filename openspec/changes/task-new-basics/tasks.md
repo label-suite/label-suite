@@ -159,7 +159,7 @@
 
 ## 3. 前端：第一步的純規則、資料集讀取與頁面內容 store
 
-- [ ] 3.1 資料集樣本的位元組組裝（決策 3）：
+- [x] 3.1 資料集樣本的位元組組裝（決策 3）：
   - 新增 `frontend/src/features/task-management/task-new/dataset/dataset-samples.test-helper.ts`，匯出案例清單；每個案例有名稱、`Uint8Array` 內容與預期結果。案例：
     - `array`：整份是 5 筆物件陣列，含 `id`、`text`、`label`、`meta`
     - `nestedTwoSources`：`train` 3 筆、`test` 2 筆
@@ -187,7 +187,7 @@
     - `replacementChar` 嚴格解碼成功，而且含 U+FFFD
   - 案例名稱以前端的 `dataset-samples.test-helper.ts` 為準，E2E 的檔案跟著它。兩個檔案各自匯出一個 `caseNames` 常數陣列；新增 `e2e/static/task-new-datasets.test.mjs`，以文字讀出兩個檔案的 `caseNames` 字面，斷言兩邊的名稱集合相同。用文字比對，是因為 e2e 與 frontend 是不同的 package，不能互相 import；這支測試由 `pnpm --filter e2e test:static` 執行。
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/dataset/dataset-samples.test-helper.test.ts`；`pnpm --filter e2e test:static` 通過（`shared/fixtures/` 底下只有 `.ts`，`task-new-datasets.test.mjs` 的名稱集合一致）。[@frontend-developer]
-- [ ] 3.2 資料列來源與欄位剖析（決策 2；sd §前端檢查的順序與規則 第 1–3 條；spec `task-creation`「資料列來源」「欄位預覽」「欄位用途與缺值回饋」「資料集至少要 2 筆」）：
+- [x] 3.2 資料列來源與欄位剖析（決策 2；sd §前端檢查的順序與規則 第 1–3 條；spec `task-creation`「資料列來源」「欄位預覽」「欄位用途與缺值回饋」「資料集至少要 2 筆」）：
   - 新增 `frontend/src/features/task-management/task-new/dataset/record-source.ts`：
     - 嚴格解碼與去 BOM
     - 整份 JSON 失敗時改一行一筆
@@ -208,7 +208,7 @@
     - 追加 `differentColumns` 判為欄位不同
     - 換到 `test` 時指名取不出紀錄的檔案
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/dataset/`。[@frontend-developer]
-- [ ] 3.3 自動猜測、清單標題與對話串偵測（決策 2；spec `task-creation`「自動猜測只指定輸入」「清單標題」「對話串欄位」）：
+- [x] 3.3 自動猜測、清單標題與對話串偵測（決策 2；spec `task-creation`「自動猜測只指定輸入」「清單標題」「對話串欄位」）：
   - 新增 `frontend/src/features/task-management/task-new/dataset/auto-input-guess.ts`：線索詞與上限取自建立選項，只猜輸入，不覆寫已指定的欄位。
   - 新增 `frontend/src/features/task-management/task-new/field-preview/list-title.ts`：選項過濾、自動標題、40 字截斷與「（空白）」、失效判斷與 `id` 例外。
   - 新增 `frontend/src/features/task-management/task-new/field-preview/dialogue-detect.ts`：提議條件、預填三個對應、回覆對象候選但不預填、失效時重新偵測、回覆對象失效只清它。「只適用單一項目」以目前輸入類型的 `inputFieldCount === 1` 判斷，不比對輸入類型的 key。
@@ -218,7 +218,7 @@
     - `[03-02-S44]`、`[03-02-S45]`、`[03-02-S46]`、`[03-02-S48]`、`[03-02-S50]` 的規則那一半、「項目對不提議對話串」（替身建立選項把項目對的 key 改成 `pair_x`、`inputFieldCount` 仍是 2，照樣不提議）
     - 「回覆對象留空就是根發言」的第一步那一半：`null` 不算缺值、對應保留
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/`。[@frontend-developer]
-- [ ] 3.4 六個條件與說明的先後（決策 7；ui-design §頁首說明與欄位下方的說明；Q18、Q22）：
+- [x] 3.4 六個條件與說明的先後（決策 7；ui-design §頁首說明與欄位下方的說明；Q18、Q22）：
   - 新增 `frontend/src/features/task-management/task-new/step-one-conditions.ts`，回傳 `canProceed`、頁首要列的第一個資料條件與各欄位下方的說明鍵與參數。
   - 輸入類型名稱以建立選項的 `name` 代入。
   - 有檔案在讀取、或沒有讀完的檔案時，不回傳任何資料條件。
@@ -230,7 +230,7 @@
     - 被擋下的檔案不進頁首
     - `[03-02-S24]`、`[03-02-S25]`、`[03-02-S179]`、`[03-02-S180]` 的規則那一半
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/step-one-conditions.test.ts`。[@frontend-developer]
-- [ ] 3.5 Web Worker 與用戶端（決策 2；ui-design §Web Worker 的讀取狀態；Q14）：
+- [x] 3.5 Web Worker 與用戶端（決策 2；ui-design §Web Worker 的讀取狀態；Q14）：
   - 新增 `frontend/src/features/task-management/task-new/dataset/dataset-worker.ts`：
     - 以 `File.stream()` 分段讀取並回報進度
     - 嚴格解碼後呼叫 3.2 的規則
@@ -248,7 +248,7 @@
     - 替身丟錯時回報無法讀取
     - 進度事件依序遞增
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/dataset/`。Worker 的建置輸出在 5.3 檢查。[@frontend-developer]
-- [ ] 3.6 頁面內容 store（決策 4；ui-design §狀態管理）：
+- [x] 3.6 頁面內容 store（決策 4；ui-design §狀態管理）：
   - 新增 `frontend/src/features/task-management/task-new/task-new-draft-store.ts`：
     - 外部 store，內容照 ui-design §狀態管理「跨掛載的頁面內容」列
     - 提供 `isTaskNewDirty()`、`clearTaskNewDraft()`（含終止所有 Worker）、`resetTaskNewDraft()`

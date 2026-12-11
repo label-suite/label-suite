@@ -1,0 +1,272 @@
+/**
+ * The New Task page's content, kept outside the component tree so it survives
+ * switching tabs (task-new-basics design D4; ui-design §狀態管理). One
+ * module-level store, read with `useSyncExternalStore`; it lives only in
+ * memory and never touches sessionStorage, localStorage or IndexedDB, since
+ * a dataset may hold answers and personal data.
+ *
+ * `clearTaskNewDraft()` empties it and terminates any Worker still reading;
+ * the app clears it once no New Task tab is left (design D4).
+ */
+import { useSyncExternalStore } from "react";
+
+import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
+
+import {
+  createDatasetReader,
+  type DatasetReader,
+  type DatasetWorkerFactory,
+} from "./dataset/dataset-worker-client";
+import { sourceKey, type SourcePath } from "./dataset/record-source";
+import {
+  acceptFile,
+  assignRole,
+  BLANK_DRAFT,
+  chooseInputType,
+  chooseSource,
+  currentRoles,
+  inputFieldCount,
+  refreshDerived,
+  removeFile,
+  type TaskNewDraft,
+} from "./draft-transitions";
+import {
+  declineDialogue,
+  detectDialogue,
+  restartDialogue,
+  setDialogueMapping,
+  type DialogueMapping,
+} from "./field-preview/dialogue-detect";
+import type { FieldRole } from "./field-role";
+
+export { currentRoles };
+export type { TaskNewDraft };
+
+let draft: TaskNewDraft = BLANK_DRAFT;
+let options: TaskCreationOptionsData | null = null;
+let nextId = 0;
+const listeners = new Set<() => void>();
+
+function update(change: (current: TaskNewDraft) => TaskNewDraft): void {
+  const next = change(draft);
+  if (next === draft) return;
+  draft = next;
+  for (const listener of listeners) listener();
+}
+
+function newId(prefix: string): string {
+  nextId += 1;
+  return `${prefix}-${String(nextId)}`;
+}
+
+function updateFile(fileId: string, change: Partial<TaskNewDraft["files"][number]>): void {
+  update((current) => ({
+    ...current,
+    files: current.files.map((file) => (file.id === fileId ? { ...file, ...change } : file)),
+  }));
+}
+
+function createReader(createWorker?: DatasetWorkerFactory): DatasetReader {
+  return createDatasetReader({
+    createWorker,
+    maxBytes: () => options?.limits.datasetFileMaxBytes ?? Number.POSITIVE_INFINITY,
+    appendContext: () => {
+      const columns = draft.dataset.profile?.columns;
+      return draft.sourcePath === null || columns === undefined
+        ? null
+        : { sourcePath: draft.sourcePath, columns };
+    },
+    events: {
+      progress: (fileId, progress) => {
+        updateFile(fileId, { status: "reading", progress });
+      },
+      analyzing: (fileId) => {
+        updateFile(fileId, { status: "analyzing", progress: 100 });
+      },
+      accepted: (fileId, dataset) => {
+        update((current) => acceptFile(current, fileId, dataset, options));
+      },
+      blocked: (fileId, reason) => {
+        update((current) => {
+          const file = current.files.find((entry) => entry.id === fileId);
+          if (file === undefined) return current;
+          return {
+            ...current,
+            files: current.files.filter((entry) => entry.id !== fileId),
+            blockedNotes: [
+              ...current.blockedNotes,
+              { id: newId("note"), fileName: file.name, reason },
+            ],
+          };
+        });
+      },
+    },
+  });
+}
+
+let reader = createReader();
+
+/** The current content. */
+export function getTaskNewDraft(): TaskNewDraft {
+  return draft;
+}
+
+/** Subscribes to changes; returns the unsubscribe function. */
+export function subscribeTaskNewDraft(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** The content, re-rendering on every change. */
+export function useTaskNewDraft(): TaskNewDraft {
+  return useSyncExternalStore(subscribeTaskNewDraft, getTaskNewDraft);
+}
+
+/** Hands the store the creation options its guesses and limits come from. */
+export function setTaskNewOptions(next: TaskCreationOptionsData): void {
+  options = next;
+}
+
+/** True when the page differs from a blank first step (ui-design §狀態管理「未儲存回報」). */
+export function isTaskNewDirty(): boolean {
+  return (
+    draft.taskName !== "" ||
+    draft.files.length > 0 ||
+    draft.categoryKeys.length > 0 ||
+    draft.inputTypeKey !== null ||
+    draft.outputTypeKeys.length > 0 ||
+    draft.step !== 1
+  );
+}
+
+/** Empties the content and terminates every Worker still reading. */
+export function clearTaskNewDraft(): void {
+  reader.cancelAll();
+  update(() => BLANK_DRAFT);
+}
+
+/** For tests: a blank store, optionally with a Worker stand-in. */
+export function resetTaskNewDraft(setup: { createWorker?: DatasetWorkerFactory } = {}): void {
+  reader.cancelAll();
+  reader = createReader(setup.createWorker);
+  options = null;
+  draft = BLANK_DRAFT;
+}
+
+/** Sets the task name. */
+export function setTaskName(taskName: string): void {
+  update((current) => ({ ...current, taskName }));
+}
+
+/** Moves to a step. */
+export function setStep(step: 1 | 2): void {
+  update((current) => ({ ...current, step }));
+}
+
+/** Sets the chosen categories; output types of a dropped category are dropped too. */
+export function setCategoryKeys(categoryKeys: readonly string[]): void {
+  const allowed = new Set(
+    (options?.categories ?? [])
+      .filter((category) => categoryKeys.includes(category.key))
+      .flatMap((category) => category.outputTypes.map((type) => type.key)),
+  );
+  update((current) => ({
+    ...current,
+    categoryKeys,
+    outputTypeKeys: current.outputTypeKeys.filter((key) => allowed.has(key)),
+  }));
+}
+
+/** Sets the chosen output types. */
+export function setOutputTypeKeys(outputTypeKeys: readonly string[]): void {
+  update((current) => ({ ...current, outputTypeKeys }));
+}
+
+/** Chooses the input type; never-assigned columns are guessed up to its count. */
+export function setInputTypeKey(key: string | null): void {
+  update((current) => chooseInputType(current, key, options));
+}
+
+/** Queues the chosen files; the previous selection's blocked notes go away. */
+export function addDatasetFiles(files: readonly File[]): void {
+  update((current) => ({ ...current, blockedNotes: [] }));
+  for (const file of files) {
+    const id = newId("file");
+    update((current) => ({
+      ...current,
+      files: [
+        ...current.files,
+        {
+          id,
+          file,
+          name: file.name,
+          size: file.size,
+          status: "queued",
+          progress: 0,
+          dataset: null,
+        },
+      ],
+    }));
+    const blocked = reader.enqueue(id, file);
+    if (blocked !== null) {
+      update((current) => ({
+        ...current,
+        files: current.files.filter((entry) => entry.id !== id),
+        blockedNotes: [
+          ...current.blockedNotes,
+          { id: newId("note"), fileName: file.name, reason: blocked },
+        ],
+      }));
+    }
+  }
+}
+
+/** Removes a file, cancelling it if it is still being read. */
+export function removeDatasetFile(fileId: string): void {
+  reader.cancel(fileId);
+  update((current) => removeFile(current, fileId, options));
+}
+
+/** Chooses a record source; a source seen before gets its roles back. */
+export function setRecordSource(path: SourcePath): void {
+  if (draft.sourcePath !== null && sourceKey(draft.sourcePath) === sourceKey(path)) return;
+  update((current) => chooseSource(current, path, options));
+}
+
+/** Sets a column's role in the current source. */
+export function setFieldRole(column: string, role: FieldRole): void {
+  update((current) => assignRole(current, column, role, options));
+}
+
+/** Chooses the list title field (null for auto); the fall-back notice goes away. */
+export function selectListTitle(field: string | null): void {
+  update((current) => ({ ...current, listTitle: { field, stale: false } }));
+}
+
+/** Ticks or unticks the dialogue proposal. */
+export function setDialogueEnabled(enabled: boolean): void {
+  update((current) => {
+    if (!enabled) return { ...current, dialogue: declineDialogue(current.dialogue) };
+    const columns = current.dataset.profile?.columns ?? [];
+    const detection = detectDialogue(
+      current.dataset.records,
+      columns,
+      currentRoles(current).roles,
+      inputFieldCount(current, options),
+    );
+    return refreshDerived(
+      { ...current, dialogue: restartDialogue(current.dialogue, detection) },
+      options,
+    );
+  });
+}
+
+/** Changes one dialogue mapping by hand. */
+export function setDialogueField(part: keyof DialogueMapping, value: string | null): void {
+  update((current) => ({
+    ...current,
+    dialogue: setDialogueMapping(current.dialogue, part, value),
+  }));
+}

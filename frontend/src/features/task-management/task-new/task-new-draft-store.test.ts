@@ -1,0 +1,410 @@
+/**
+ * The New Task draft store (task-new-basics design D4; ui-design §狀態管理;
+ * spec task-creation 「欄位用途的重設與依來源保存」「自動猜測只指定輸入」
+ * 「對話串欄位」). Files are read by a synchronous Worker stand-in that runs
+ * the same per-file checks on the sample bytes.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
+
+import { datasetSample, toFile, type CaseName } from "./dataset/dataset-samples.test-helper";
+import type { DatasetWorkerPort, DatasetWorkerRequest } from "./dataset/dataset-worker-client";
+import { analyzeDatasetBytes } from "./dataset/record-source";
+import type { FieldRole } from "./field-role";
+import {
+  addDatasetFiles,
+  clearTaskNewDraft,
+  currentRoles,
+  getTaskNewDraft,
+  isTaskNewDirty,
+  removeDatasetFile,
+  resetTaskNewDraft,
+  selectListTitle,
+  setCategoryKeys,
+  setDialogueEnabled,
+  setFieldRole,
+  setInputTypeKey,
+  setOutputTypeKeys,
+  setRecordSource,
+  setStep,
+  setTaskName,
+  setTaskNewOptions,
+} from "./task-new-draft-store";
+
+const OPTIONS: TaskCreationOptionsData = {
+  categories: [
+    {
+      key: "cat_a",
+      name: "甲類",
+      selection: "single",
+      outputTypes: [
+        { key: "out_a1", name: "甲一" },
+        { key: "out_a2", name: "甲二" },
+      ],
+    },
+    {
+      key: "cat_b",
+      name: "乙類",
+      selection: "multiple",
+      outputTypes: [{ key: "out_b1", name: "乙一" }],
+    },
+  ],
+  inputTypes: [
+    { key: "one", name: "單一甲", inputFieldCount: 1 },
+    { key: "two", name: "成對乙", inputFieldCount: 2 },
+  ],
+  autoInputGuess: {
+    cues: ["text", "content", "sentence", "passage", "document", "body", "context"],
+    limitWithoutInputType: 1,
+  },
+  limits: { taskNameMaxLength: 100, datasetFileMaxBytes: 1_000_000, datasetMinRecords: 2 },
+};
+
+/** The bytes each uploaded File stands for. */
+const contents = new Map<File, Uint8Array>();
+/** Every Worker stand-in created, in order. */
+let workers: { terminated: boolean }[] = [];
+/** When false, the stand-in never answers, so a file stays reading. */
+let answering = true;
+
+function fakeWorker(): DatasetWorkerPort {
+  const state = { terminated: false };
+  workers.push(state);
+  let deliver: (data: unknown) => void = () => {};
+  return {
+    listen: ({ message }) => {
+      deliver = message;
+    },
+    terminate: () => {
+      state.terminated = true;
+    },
+    postMessage: (request: DatasetWorkerRequest) => {
+      if (!answering) return;
+      const bytes = contents.get(request.file) ?? new Uint8Array();
+      deliver({ type: "progress", loaded: bytes.length, total: bytes.length });
+      deliver({ type: "result", outcome: analyzeDatasetBytes(bytes, request.append) });
+    },
+  };
+}
+
+function sampleFile(name: CaseName, fileName?: string): File {
+  const sample = datasetSample(name, fileName);
+  const file = toFile(sample);
+  contents.set(file, sample.bytes);
+  return file;
+}
+
+function jsonFile(fileName: string, value: unknown): File {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  const file = new File([bytes], fileName);
+  contents.set(file, bytes);
+  return file;
+}
+
+function upload(...files: File[]): void {
+  addDatasetFiles(files);
+}
+
+function role(column: string): FieldRole {
+  return currentRoles(getTaskNewDraft()).roles.get(column) ?? "unused";
+}
+
+function fileId(name: string): string {
+  const found = getTaskNewDraft().files.find((file) => file.name === name);
+  if (found === undefined) throw new Error(`no file ${name}`);
+  return found.id;
+}
+
+beforeEach(() => {
+  workers = [];
+  answering = true;
+  resetTaskNewDraft({ createWorker: fakeWorker });
+  setTaskNewOptions(OPTIONS);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("isTaskNewDirty (改過東西才回報未儲存)", () => {
+  it("is clean after typing a character and deleting it", () => {
+    setTaskName("a");
+    expect(isTaskNewDirty()).toBe(true);
+    setTaskName("");
+
+    expect(isTaskNewDirty()).toBe(false);
+  });
+
+  it("is clean when the only thing on the page is a blocked file's note", () => {
+    upload(new File(["x"], "notes.txt"));
+
+    expect(getTaskNewDraft().blockedNotes).toEqual([
+      expect.objectContaining({ fileName: "notes.txt", reason: "format" }),
+    ]);
+    expect(isTaskNewDirty()).toBe(false);
+  });
+
+  it("is dirty with a file, a chip or a later step", () => {
+    upload(sampleFile("array"));
+    expect(isTaskNewDirty()).toBe(true);
+    clearTaskNewDraft();
+    setOutputTypeKeys(["out_a1"]);
+    expect(isTaskNewDirty()).toBe(true);
+    clearTaskNewDraft();
+    setStep(2);
+    expect(isTaskNewDirty()).toBe(true);
+  });
+
+  it("counts a file that is still reading", () => {
+    answering = false;
+    upload(sampleFile("array"));
+
+    expect(getTaskNewDraft().files[0]?.status).toBe("queued");
+    expect(isTaskNewDirty()).toBe(true);
+  });
+});
+
+describe("blocked files", () => {
+  it("lists blocked files in order and clears them on the next selection", () => {
+    upload(new File(["x"], "notes.txt"), sampleFile("big5"));
+    expect(getTaskNewDraft().blockedNotes.map((note) => [note.fileName, note.reason])).toEqual([
+      ["notes.txt", "format"],
+      ["big5.json", "encoding"],
+    ]);
+    expect(getTaskNewDraft().files).toEqual([]);
+
+    upload(sampleFile("array"));
+
+    expect(getTaskNewDraft().blockedNotes).toEqual([]);
+  });
+
+  it("blocks an appended file whose columns differ, leaving the first file alone", () => {
+    upload(sampleFile("twoRecords"));
+    upload(sampleFile("differentColumns", "b.json"));
+
+    expect(getTaskNewDraft().blockedNotes[0]).toEqual(
+      expect.objectContaining({ fileName: "b.json", reason: "columns" }),
+    );
+    expect(getTaskNewDraft().dataset.records).toHaveLength(2);
+  });
+});
+
+describe("field roles", () => {
+  it("[03-02-S36] resets roles and guesses again after the files are uploaded anew", () => {
+    upload(sampleFile("array"));
+    expect(role("text")).toBe("input");
+    setFieldRole("label", "output");
+    setFieldRole("meta", "evidence");
+
+    removeDatasetFile(fileId("array.json"));
+    upload(sampleFile("array"));
+
+    expect([role("label"), role("meta"), role("text")]).toEqual(["unused", "unused", "input"]);
+  });
+
+  it("[03-02-S37] keeps each record source's roles and restores them", () => {
+    upload(sampleFile("nestedTwoSources"));
+    const [train, test] = getTaskNewDraft().dataset.candidates;
+    if (train === undefined || test === undefined) throw new Error("two sources expected");
+    setFieldRole("label", "evidence");
+
+    setRecordSource(test.path);
+    expect(role("text")).toBe("input");
+    expect(role("label")).toBe("unused");
+    setFieldRole("id", "input");
+    setRecordSource(train.path);
+
+    expect(role("label")).toBe("evidence");
+    expect(role("id")).toBe("unused");
+    setRecordSource(test.path);
+    expect(role("id")).toBe("input");
+  });
+
+  it("移除其中一個檔案也重設用途", () => {
+    upload(sampleFile("array", "a.json"), sampleFile("array", "b.json"));
+    setFieldRole("label", "output");
+    setFieldRole("text", "unused");
+
+    removeDatasetFile(fileId("b.json"));
+
+    expect([role("label"), role("text")]).toEqual(["unused", "input"]);
+  });
+
+  it("追加相容的檔案不重設用途", () => {
+    upload(sampleFile("array", "a.json"));
+    setFieldRole("label", "output");
+    setFieldRole("text", "unused");
+
+    upload(sampleFile("array", "b.json"));
+
+    expect([role("label"), role("text")]).toEqual(["output", "unused"]);
+    expect(getTaskNewDraft().dataset.profile?.total).toBe(10);
+    expect(getTaskNewDraft().dataset.profile?.fields.get("label")?.present).toBe(10);
+  });
+
+  it("選了項目對時補猜沒指定過的欄位", () => {
+    upload(sampleFile("cues"));
+    expect(role("text")).toBe("input");
+
+    setInputTypeKey("two");
+
+    expect([role("text"), role("content"), role("gold_label")]).toEqual([
+      "input",
+      "input",
+      "unused",
+    ]);
+  });
+
+  it("改回單一項目時不收回輸入", () => {
+    upload(sampleFile("cues"));
+    setInputTypeKey("two");
+
+    setInputTypeKey("one");
+
+    expect([role("text"), role("content")]).toEqual(["input", "input"]);
+  });
+
+  it("手動改成不使用的欄位不再被猜", () => {
+    upload(sampleFile("twoRecords"));
+    setFieldRole("text", "unused");
+
+    setInputTypeKey("one");
+
+    expect(role("text")).toBe("unused");
+  });
+
+  it("never guesses Evidence or Output for answer-like columns", () => {
+    upload(sampleFile("cues"));
+
+    expect([role("gold_label"), role("answer"), role("gold_entities")]).toEqual([
+      "unused",
+      "unused",
+      "unused",
+    ]);
+  });
+});
+
+describe("record sources", () => {
+  it("names the file that gives no records under the new source, and counts only the others", () => {
+    upload(sampleFile("nestedTwoSources", "a.json"));
+    upload(jsonFile("b.json", { train: [1, 2, 3].map((id) => ({ id, text: "t", label: "x" })) }));
+    const test = getTaskNewDraft().dataset.candidates.find((candidate) => candidate.count === 2);
+    if (test === undefined) throw new Error("test source expected");
+
+    setRecordSource(test.path);
+    expect(getTaskNewDraft().dataset.filesWithoutRecords).toEqual(["b.json"]);
+    expect(getTaskNewDraft().dataset.records).toHaveLength(2);
+
+    const train = getTaskNewDraft().dataset.candidates[0];
+    if (train === undefined) throw new Error("train source expected");
+    setRecordSource(train.path);
+    expect(getTaskNewDraft().dataset.filesWithoutRecords).toEqual([]);
+  });
+});
+
+describe("list title and dialogue", () => {
+  it("falls back to auto when the chosen column becomes not used, until chosen again", () => {
+    upload(sampleFile("array"));
+    selectListTitle("text");
+
+    setFieldRole("text", "unused");
+    expect(getTaskNewDraft().listTitle).toEqual({ field: null, stale: true });
+    setFieldRole("meta", "evidence");
+    expect(getTaskNewDraft().listTitle.stale).toBe(true);
+    selectListTitle(null);
+    expect(getTaskNewDraft().listTitle).toEqual({ field: null, stale: false });
+  });
+
+  it("clears the fall-back notice when every file is removed", () => {
+    upload(sampleFile("array"));
+    selectListTitle("text");
+    setFieldRole("text", "unused");
+
+    removeDatasetFile(fileId("array.json"));
+
+    expect(getTaskNewDraft().listTitle).toEqual({ field: null, stale: false });
+  });
+
+  it("proposes the dialogue column of a guessed Input", () => {
+    upload(sampleFile("dialogueNoReply"));
+    setFieldRole("turns", "input");
+
+    expect(getTaskNewDraft().dialogue.column).toBe("turns");
+    expect(getTaskNewDraft().dialogue.mapping.text).toBe("text");
+  });
+
+  it("[03-02-S49] stays declined and unfilled after the files are removed and uploaded again", () => {
+    upload(sampleFile("dialogue"));
+    setFieldRole("turns", "input");
+    setDialogueEnabled(false);
+
+    removeDatasetFile(fileId("dialogue.json"));
+    upload(sampleFile("dialogue"));
+    setFieldRole("turns", "input");
+
+    const { dialogue } = getTaskNewDraft();
+    expect(dialogue.column).toBe("turns");
+    expect(dialogue.declined).toBe(true);
+    expect(dialogue.mapping).toEqual({ text: null, speaker: null, turnId: null, replyTo: null });
+  });
+});
+
+describe("output types", () => {
+  it("drops the chosen output types of a category that is no longer chosen", () => {
+    setCategoryKeys(["cat_a", "cat_b"]);
+    setOutputTypeKeys(["out_a1", "out_b1"]);
+
+    setCategoryKeys(["cat_b"]);
+
+    expect(getTaskNewDraft().outputTypeKeys).toEqual(["out_b1"]);
+  });
+});
+
+describe("clearTaskNewDraft", () => {
+  it("returns to a blank first step and terminates the Worker still reading", () => {
+    answering = false;
+    setTaskName("名稱");
+    upload(sampleFile("array"));
+    expect(workers).toHaveLength(1);
+
+    clearTaskNewDraft();
+
+    expect(workers[0]?.terminated).toBe(true);
+    expect(isTaskNewDirty()).toBe(false);
+    expect(getTaskNewDraft().files).toEqual([]);
+    expect(getTaskNewDraft().dataset.records).toEqual([]);
+  });
+
+  it("forgets a declined dialogue proposal", () => {
+    upload(sampleFile("dialogue"));
+    setFieldRole("turns", "input");
+    setDialogueEnabled(false);
+
+    clearTaskNewDraft();
+
+    expect(getTaskNewDraft().dialogue.declined).toBe(false);
+  });
+});
+
+describe("browser storage", () => {
+  it("never touches sessionStorage, localStorage or IndexedDB", () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    const getItem = vi.spyOn(Storage.prototype, "getItem");
+    const open = vi.fn();
+    vi.stubGlobal("indexedDB", { open });
+
+    setTaskName("名稱");
+    setCategoryKeys(["cat_a"]);
+    setOutputTypeKeys(["out_a1"]);
+    setInputTypeKey("one");
+    upload(sampleFile("array"));
+    setFieldRole("label", "output");
+    clearTaskNewDraft();
+
+    expect(setItem).not.toHaveBeenCalled();
+    expect(getItem).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+  });
+});
