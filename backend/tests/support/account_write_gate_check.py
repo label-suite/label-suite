@@ -5,15 +5,14 @@ Parses the account module with ``ast`` (agent-rules R8) and reports six rules (i
 
 - G1: a repository method that writes must take a ``LockedAccount`` parameter, and its
   first statement after the docstring must be ``ensure_held(<that parameter>,
-  self._session)``; a check after a write, or on another session, does not count. A
-  write is: a name bound to SQLAlchemy's ``update``,
-  ``delete`` or ``insert`` (from ``sqlalchemy`` or any ``sqlalchemy.*`` module, aliases
-  included); ``sa.update(...)`` on a name bound to a SQLAlchemy module;
-  ``Model.__table__.update()`` (and ``delete``, ``insert``); a module-level helper in a
-  repository file that does any of these, through any chain of helpers;
-  ``self._session.add``/``add_all``/``delete``/``merge``; or an attribute set on one of
-  the method's parameters. A private method passes when every caller in its class
-  passes or is exempt. ``EXEMPTIONS`` lists the rest, each with its reason.
+  self._session)``; a check after a write, or on another session, does not count. A write
+  is: a name bound to SQLAlchemy's ``update``, ``delete`` or ``insert`` (from
+  ``sqlalchemy`` or any ``sqlalchemy.*`` module, aliases included); ``sa.update(...)`` on
+  a name bound to a SQLAlchemy module; ``Model.__table__.update()`` (and ``delete``,
+  ``insert``); a module-level helper in a repository file that does any of these, through
+  any chain of helpers; ``self._session.add``/``add_all``/``delete``/``merge``; or an
+  attribute set on one of the method's parameters. A private method passes when every
+  caller in its class passes or is exempt. ``EXEMPTIONS`` lists the rest, with reasons.
 - G2: a service, router or ``tasks.py`` may not set an account column on an object
   (``=``, ``+=``, tuple targets, ``self.user.name = ...``, ``setattr(obj, "column",
   ...)``) nor make a write as G1 defines it. Column names come from the seven account
@@ -22,10 +21,9 @@ Parses the account module with ``ast`` (agent-rules R8) and reports six rules (i
   pass, as that argument, a ``LockedAccount`` parameter or a name assigned from a call
   that returns a ``LockedAccount`` (``AccountWriteGate.enter``, or a service helper
   annotated to return one); what the row locks' ``acquire`` hands out is never trusted,
-  even through the gate's own ``_lock``. Receivers
-  resolve through ``self._x``, ``name = self._x`` in the same function, annotated
-  parameters and direct ``Cls(...)``; an unresolved ``self._x`` calling a write method's
-  name is a violation too.
+  even through the gate's own ``_lock``. Receivers resolve through ``self._x``, ``name =
+  self._x`` in the same function, annotated parameters and direct ``Cls(...)``; an
+  unresolved ``self._x`` calling a write method's name is a violation too.
 - G4: ``LockedAccount(...)`` is built only in ``app/modules/account/service/account_gate.py``
   (compared by full path); an alias (``LockedAccount as Held``) and
   ``module.LockedAccount(...)`` count. A build without the seal fails at run time
@@ -41,9 +39,8 @@ Parses the account module with ``ast`` (agent-rules R8) and reports six rules (i
   account service, ``._gate``/``._lock`` bound only in the owner's own ``__init__``, no
   attribute of the gates or row locks changed, and no subclass of an account service.
 
-At run time ``ensure_held`` already refuses a ``LockedAccount`` the gate did not mint
-(ruling 12); G1, G2 and G5 are the checks that matter, and G3 and G4 report earlier
-what would fail at run time.
+At run time ``ensure_held`` refuses a ``LockedAccount`` the gate did not mint (ruling
+12); G1, G2 and G5 matter, and G3 and G4 report earlier what would fail at run time.
 
 What the check lets through, by design or because ``ast`` cannot see it:
 - raw SQL, for example ``text("UPDATE users ...")`` passed to ``execute``, which never
@@ -56,9 +53,12 @@ What the check lets through, by design or because ``ast`` cannot see it:
 - for G6, a seam reached by a dynamic name (``getattr``/``setattr`` with a variable name,
   ``exec``/``eval``), through ``vars(service)`` or ``__dict__``, or a class bound to a
   name other than by plain assignment or ``import … as``;
-- account data written outside the account module (``Modules do not import each
-  other`` stops that import) and ``backend/alembic/`` and ``backend/app/scripts/``, which
-  are not scanned.
+- other reflection on the gates, row locks and services themselves (ruling 13): a class
+  method or attribute replaced by a dynamic name or a non-literal ``type.__setattr__`` (a
+  literal one after decoration is G6 only), metaclass tricks, ``gc``, ``ctypes``,
+  ``vars()``/``__dict__``, ``exec``/``eval``; review owns it and CI claims no coverage;
+- account data written outside the account module (``Modules do not import each other``
+  stops that import), and ``backend/alembic/`` and ``backend/app/scripts/``, not scanned.
 """
 
 import ast
