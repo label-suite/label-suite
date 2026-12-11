@@ -72,9 +72,6 @@ class Recorder:
     async def count_since(self, normalized_email: str, since: datetime) -> int:
         return 0
 
-    async def invalidate_open_for_user_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
-        return 0
-
     async def invalidate_open_for_user(self, account: LockedAccount, now: datetime) -> int:
         return 0
 

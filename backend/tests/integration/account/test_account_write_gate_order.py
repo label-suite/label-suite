@@ -21,8 +21,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.account.models import User
 from tests.factories.accounts import PLAIN, add_password_link, add_user
 from tests.support.browser import Browser
+from tests.support.email_change import add_pending, rewind, submit, verify
 from tests.support.email_change import resend as resend_change
-from tests.support.email_change import rewind, submit
 from tests.support.google_link import (
     NEW_SUB,
     change,
@@ -219,4 +219,15 @@ async def test_setting_a_password_with_a_link_locks_the_account_first(
     with recorded_writes() as writes:
         response = await redeem_link(client, raw)
     assert response.status_code == 200, response.text
+    assert_locked_first(writes, user.id)
+
+
+async def test_using_an_email_change_link_locks_the_account_first(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    user = await add_user(account_db)
+    token = await add_pending(account_db, user.id, "new@example.com")
+    with recorded_writes() as writes:
+        response = await verify(client, token)
+    assert response.status_code == 204, response.text
     assert_locked_first(writes, user.id)

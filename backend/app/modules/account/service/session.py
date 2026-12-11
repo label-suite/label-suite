@@ -279,17 +279,6 @@ class SessionService:
         """
         return await self._sessions.revoke_all_except(account, keep_session_id, now)
 
-    async def revoke_all_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
-        """End every active session of the account without recording a logout.
-
-        Side effects:
-            Stages the update; does not commit.
-
-        Returns:
-            How many sessions were ended.
-        """
-        return await self._sessions.revoke_all_for_user_by_user_id(user_id, now)
-
     async def _issue(
         self,
         user: User,

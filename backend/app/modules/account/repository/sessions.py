@@ -148,20 +148,6 @@ class AccountSessionRepository:
         )
         return rowcount(result)
 
-    async def revoke_all_for_user_by_user_id(self, user_id: uuid.UUID, at: datetime) -> int:
-        """End every active session of the account, without recording a logout.
-
-        Returns:
-            How many sessions were ended.
-        """
-        result = await self._session.execute(
-            update(AccountSession)
-            .where(AccountSession.user_id == user_id, AccountSession.revoked_at.is_(None))
-            .values(revoked_at=at)
-            .execution_options(synchronize_session=False)
-        )
-        return rowcount(result)
-
     async def clear_source_info_for_user(self, account: LockedAccount) -> int:
         """Clear the sign-in source of every session of the locked account; keep the rows.
 

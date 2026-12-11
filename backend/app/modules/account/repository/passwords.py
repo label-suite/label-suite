@@ -147,21 +147,3 @@ class PasswordTokenRepository:
             .execution_options(synchronize_session=False)
         )
         return rowcount(result)
-
-    async def invalidate_open_for_user_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
-        """Invalidate every open link of the account at ``now``, of any purpose, expired or not.
-
-        Returns:
-            How many links were invalidated.
-        """
-        result = await self._session.execute(
-            update(AccountPasswordToken)
-            .where(
-                AccountPasswordToken.user_id == user_id,
-                AccountPasswordToken.used_at.is_(None),
-                AccountPasswordToken.invalidated_at.is_(None),
-            )
-            .values(invalidated_at=now)
-            .execution_options(synchronize_session=False)
-        )
-        return rowcount(result)

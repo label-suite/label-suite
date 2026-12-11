@@ -113,16 +113,6 @@ class Recorder:
         self.events.append("use_if_usable")
         return self.usable
 
-    async def invalidate_open_for_user_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
-        self.events.append("invalidate_open_for_user")
-        return 0
-
-    async def revoke_all_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
-        self.events.append("revoke_all")
-        if self.fail_revoke:
-            raise RuntimeError("revocation failed")
-        return 1
-
     async def invalidate_open_for_user(self, account: LockedAccount, now: datetime) -> int:
         self.events.append("invalidate_open_for_user")
         return 0

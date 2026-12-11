@@ -73,10 +73,6 @@ class RevocationFailedError(RuntimeError):
 class FailingSessions(SessionService):
     """A real ``SessionService`` whose two revocations fail, the last step of each change."""
 
-    async def revoke_all_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
-        """Fail before revoking anything."""
-        raise RevocationFailedError
-
     async def revoke_all(self, account: LockedAccount, now: datetime) -> int:
         """Fail before revoking anything."""
         raise RevocationFailedError

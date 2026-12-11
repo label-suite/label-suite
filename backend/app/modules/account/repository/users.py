@@ -5,26 +5,16 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import User
 from app.modules.account.repository.locked_account import LockedAccount, ensure_held
-from app.modules.account.repository.results import rowcount
 
 __all__ = [
     "UserNameRow",
     "UserRepository",
 ]
-
-
-def _may_sign_in() -> tuple[ColumnElement[bool], ...]:
-    """The row conditions of an account that may sign in: active, never anonymised.
-
-    Every write a signed-in caller makes to their own row carries them, so a
-    deactivation or deletion committed after the caller's read makes the write miss.
-    """
-    return (User.is_active.is_(True), User.anonymized_at.is_(None))
 
 
 @dataclass(frozen=True)
@@ -83,62 +73,6 @@ class UserRepository:
         """Return how many accounts exist."""
         result = await self._session.execute(select(func.count()).select_from(User))
         return int(result.scalar_one())
-
-    async def change_email_if_unchanged(
-        self,
-        user_id: uuid.UUID,
-        *,
-        credential_version: int,
-        current_email: str,
-        new_email: str,
-    ) -> bool:
-        """Change the account's Email unless the account changed since it was read.
-
-        One conditional ``UPDATE`` that stores ``new_email`` and raises the credential
-        version, so every access token of the account stops working; it only matches
-        while ``credential_version`` and the Email still equal what the caller read and
-        the account is not deleted. Activity is not a condition: an administrator may
-        change an inactive account's Email.
-
-        Returns:
-            Whether the row was updated.
-
-        Raises:
-            sqlalchemy.exc.IntegrityError: Another account holds ``new_email``.
-        """
-        result = await self._session.execute(
-            update(User)
-            .where(
-                User.id == user_id,
-                User.credential_version == credential_version,
-                User.email == current_email,
-                User.anonymized_at.is_(None),
-            )
-            .values(email=new_email, credential_version=User.credential_version + 1)
-            .execution_options(synchronize_session=False)
-        )
-        return rowcount(result) == 1
-
-    async def lock(self, user_id: uuid.UUID) -> bool:
-        """Lock the account's row for this transaction, changing nothing.
-
-        Assigns ``updated_at`` to itself on the row. Run it before any other write of the
-        transaction, so the ``users`` row is always locked before the pending Email change.
-
-        Returns:
-            Whether the account exists; the row is locked only when ``True``.
-        """
-        return await self._lock_where(user_id)
-
-    async def _lock_where(self, user_id: uuid.UUID, *conditions: ColumnElement[bool]) -> bool:
-        """Assign ``updated_at`` to itself on the account's row if ``conditions`` hold."""
-        result = await self._session.execute(
-            update(User)
-            .where(User.id == user_id, *conditions)
-            .values(updated_at=User.updated_at)
-            .execution_options(synchronize_session=False)
-        )
-        return rowcount(result) == 1
 
     async def set_profile(self, account: LockedAccount, name: str, contact_info: str) -> None:
         """Store the locked account's name and contact information and flush.

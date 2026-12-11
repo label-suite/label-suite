@@ -42,8 +42,12 @@ from app.modules.account.repository import (
     RefreshTokenRepository,
     UserRepository,
 )
-from app.modules.account.service.account_gate import may_sign_in
-from app.modules.account.service.errors import AccountUpdateConflictError, LinkUnusableError
+from app.modules.account.service.account_gate import (
+    AccountGateRefused,
+    AccountRequirement,
+    AccountWriteGate,
+)
+from app.modules.account.service.errors import LinkUnusableError
 from app.modules.account.service.session import (
     SessionService,
     get_session_service,
@@ -76,11 +80,13 @@ class EmailChangeVerificationService:
         sessions: Revokes every session of the account; it stages the update and
             leaves the commit to this service.
         authorizer: Tells whether the account's system role has the edit cell on.
-        users: Reads and conditionally updates the account; over ``db`` when omitted.
+        users: Looks Emails up and changes the account's Email; over ``db`` when omitted.
         requests: Reads and takes the pending change; over ``db`` when omitted.
         tokens: Invalidates the one-time password links; over ``db`` when omitted.
         refresh_tokens: Tells whose session this device's refresh token is; over
             ``db`` when omitted.
+        gate: The account write gate; over ``db`` when omitted (tests pass one with a
+            pausing row lock, testing-agent-rules T6).
     """
 
     def __init__(
@@ -93,8 +99,10 @@ class EmailChangeVerificationService:
         requests: EmailChangeRequestRepository | None = None,
         tokens: PasswordTokenRepository | None = None,
         refresh_tokens: RefreshTokenRepository | None = None,
+        gate: AccountWriteGate | None = None,
     ) -> None:
         self._db = db
+        self._gate = gate or AccountWriteGate(db)
         self._sessions = sessions
         self._authorizer = authorizer
         self._users = users or UserRepository(db)
@@ -127,8 +135,6 @@ class EmailChangeVerificationService:
                 closed or missing (also when the matrix version row is missing); a new
                 Email that is the account's own or already another account's (found by
                 the lookup or the unique index).
-            AccountUpdateConflictError: The account's Email or credential version
-                changed after it was read; the link stays usable.
             Exception: Any other failure of a step, including a failed read of the
                 matrix, is re-raised after the rollback.
         """
@@ -147,33 +153,25 @@ class EmailChangeVerificationService:
         if row is None:
             raise LinkUnusableError
         user_id, new_email = row.user_id, row.pending_email
-        if not await self._users.lock(user_id):
+        try:
+            account = await self._gate.enter(user_id, AccountRequirement(state="may_sign_in"))
+        except AccountGateRefused:
+            raise LinkUnusableError from None
+        if not await self._requests.take_if_usable(account, token_hash, now):
             raise LinkUnusableError
-        if not await self._requests.take_if_usable(user_id, token_hash, now):
-            raise LinkUnusableError
-        user = await self._users.get_by_id(user_id)
-        if user is None or not may_sign_in(user):
-            raise LinkUnusableError
+        user = account.user
         if not await self._authorizer.allows_system_role(
             PermissionKey.ACCOUNT_PROFILE_EDIT, user.role, self._db
         ):
             raise LinkUnusableError
-        current_email, version = user.email, user.credential_version
-        if new_email == current_email or await self._users.get_by_email(new_email) is not None:
+        if new_email == user.email or await self._users.get_by_email(new_email) is not None:
             raise LinkUnusableError
         try:
-            changed = await self._users.change_email_if_unchanged(
-                user_id,
-                credential_version=version,
-                current_email=current_email,
-                new_email=new_email,
-            )
+            await self._users.change_email(account, new_email)
         except IntegrityError as exc:
             raise LinkUnusableError from exc
-        if not changed:
-            raise AccountUpdateConflictError
-        await self._tokens.invalidate_open_for_user_by_user_id(user_id, now)
-        await self._sessions.revoke_all_by_user_id(user_id, now)
+        await self._tokens.invalidate_open_for_user(account, now)
+        await self._sessions.revoke_all(account, now)
         signed_out = await self._is_device_of(device_refresh, user_id)
         await self._db.commit()
         return EmailChangeVerified(this_device_signed_out=signed_out)

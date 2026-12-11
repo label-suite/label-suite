@@ -10,7 +10,6 @@ real endpoints of the same app.
 """
 
 import secrets
-import uuid
 from datetime import UTC, datetime
 
 import httpx
@@ -39,10 +38,6 @@ NEW = "new@example.com"
 
 class RevocationFails(SessionService):
     """A ``SessionService`` whose ``revoke_all`` fails the way a lost database would."""
-
-    async def revoke_all_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
-        """Fail before revoking anything."""
-        raise RuntimeError("revoke_all failed")
 
     async def revoke_all(self, account: LockedAccount, now: datetime) -> int:
         """Fail before revoking anything."""

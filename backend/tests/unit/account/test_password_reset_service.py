@@ -154,11 +154,6 @@ class TokensDouble:
     def __init__(self, doubles: Doubles) -> None:
         self._d = doubles
 
-    async def invalidate_open_for_user_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
-        self._d.calls.append("invalidate_open_for_user")
-        self._d.arguments["invalidate_open_for_user"] = (user_id, now)
-        return 1
-
     async def invalidate_open_for_user(self, account: LockedAccount, now: datetime) -> int:
         self._d.calls.append("invalidate_open_for_user")
         self._d.arguments["invalidate_open_for_user"] = (account, now)

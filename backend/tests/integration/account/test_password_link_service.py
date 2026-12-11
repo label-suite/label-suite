@@ -54,9 +54,6 @@ class RevocationFailedError(RuntimeError):
 class FailingSessions(SessionService):
     """A real ``SessionService`` whose ``revoke_all`` fails after the other writes."""
 
-    async def revoke_all_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
-        raise RevocationFailedError
-
     async def revoke_all(self, account: LockedAccount, now: datetime) -> int:
         raise RevocationFailedError
 

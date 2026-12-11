@@ -388,9 +388,6 @@ async def test_an_audit_record_that_cannot_be_written_undoes_the_change(
 class FailingSessions(SessionService):
     """A real ``SessionService`` whose ``revoke_all`` fails, a late step of the change."""
 
-    async def revoke_all_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
-        raise RuntimeError("revoking failed")
-
     async def revoke_all(self, account: LockedAccount, now: datetime) -> int:
         raise RuntimeError("revoking failed")
 

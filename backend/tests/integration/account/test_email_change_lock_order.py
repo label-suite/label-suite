@@ -30,6 +30,7 @@ from app.modules.account.repository import (
     LockedAccount,
     UserRepository,
 )
+from app.modules.account.repository.account_lock import AccountRowLock
 from app.modules.account.service import (
     EmailChangeLimitService,
     EmailChangeMailComposer,
@@ -40,6 +41,7 @@ from app.modules.account.service import (
     ReauthLimitService,
     SessionService,
 )
+from app.modules.account.service.account_gate import AccountWriteGate
 from tests.conftest import TEST_AUTH_SECRET, TEST_DATABASE_URL
 from tests.factories.accounts import PLAIN, add_user, reload_user
 from tests.support.authz import matrix_authorizer
@@ -61,29 +63,30 @@ NEW = "new@example.com"
 KEYS = TokenKeys.derive(SecretStr(TEST_AUTH_SECRET))
 
 
-class RecordingUsers(UserRepository):
-    """A real ``UserRepository`` that appends the name of each write to ``calls``."""
+class RecordingLock(AccountRowLock):
+    """A real ``AccountRowLock`` that appends the lock to ``calls``."""
 
     def __init__(self, session: AsyncSession, calls: list[str]) -> None:
         super().__init__(session)
         self._calls = calls
 
-    async def lock(self, user_id: uuid.UUID) -> bool:
+    async def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
         """Record, then lock."""
         self._calls.append("lock users")
-        return await super().lock(user_id)
+        return await super().acquire(user_id)
 
-    async def change_email_if_unchanged(
-        self, user_id: uuid.UUID, *, credential_version: int, current_email: str, new_email: str
-    ) -> bool:
+
+class RecordingUsers(UserRepository):
+    """A real ``UserRepository`` that appends the Email write to ``calls``."""
+
+    def __init__(self, session: AsyncSession, calls: list[str]) -> None:
+        super().__init__(session)
+        self._calls = calls
+
+    async def change_email(self, account: LockedAccount, new_email: str) -> None:
         """Record, then change the Email."""
         self._calls.append("update users")
-        return await super().change_email_if_unchanged(
-            user_id,
-            credential_version=credential_version,
-            current_email=current_email,
-            new_email=new_email,
-        )
+        await super().change_email(account, new_email)
 
 
 class RecordingRequests(EmailChangeRequestRepository):
@@ -93,10 +96,10 @@ class RecordingRequests(EmailChangeRequestRepository):
         super().__init__(session)
         self._calls = calls
 
-    async def take_if_usable(self, user_id: uuid.UUID, token_hash: str, now: datetime) -> bool:
+    async def take_if_usable(self, account: LockedAccount, token_hash: str, now: datetime) -> bool:
         """Record, then take."""
         self._calls.append("take request")
-        return await super().take_if_usable(user_id, token_hash, now)
+        return await super().take_if_usable(account, token_hash, now)
 
 
 class StartingRequests(EmailChangeRequestRepository):
@@ -131,6 +134,7 @@ def _verification(
     db: AsyncSession,
     users: UserRepository | None = None,
     requests: EmailChangeRequestRepository | None = None,
+    lock: AccountRowLock | None = None,
 ) -> EmailChangeVerificationService:
     return EmailChangeVerificationService(
         db,
@@ -138,6 +142,7 @@ def _verification(
         authorizer=matrix_authorizer(),
         users=users,
         requests=requests,
+        gate=AccountWriteGate(db, lock=lock),
     )
 
 
@@ -150,7 +155,10 @@ async def test_using_the_link_locks_the_account_before_taking_the_pending_change
     token = await add_pending(account_db, user_id, NEW)
     calls: list[str] = []
     service = _verification(
-        account_db, RecordingUsers(account_db, calls), RecordingRequests(account_db, calls)
+        account_db,
+        RecordingUsers(account_db, calls),
+        RecordingRequests(account_db, calls),
+        RecordingLock(account_db, calls),
     )
 
     await service.verify(token, None, datetime.now(UTC))
@@ -169,14 +177,17 @@ async def test_a_link_for_a_vanished_account_is_unusable_and_kept(
     token = await add_pending(account_db, user_id, NEW)
     calls: list[str] = []
 
-    class VanishedUsers(RecordingUsers):
-        async def lock(self, user_id: uuid.UUID) -> bool:
+    class VanishedLock(RecordingLock):
+        async def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
             """Record, and find no account."""
             self._calls.append("lock users")
-            return False
+            return None
 
     service = _verification(
-        account_db, VanishedUsers(account_db, calls), RecordingRequests(account_db, calls)
+        account_db,
+        RecordingUsers(account_db, calls),
+        RecordingRequests(account_db, calls),
+        VanishedLock(account_db, calls),
     )
 
     with pytest.raises(LinkUnusableError):

@@ -178,7 +178,7 @@ class EmailChangeRequestRepository:
             .execution_options(synchronize_session=False)
         )
 
-    async def take_if_usable(self, user_id: uuid.UUID, token_hash: str, now: datetime) -> bool:
+    async def take_if_usable(self, account: LockedAccount, token_hash: str, now: datetime) -> bool:
         """Delete the row if its token is ``token_hash`` and it has not expired at ``now``.
 
         One conditional ``DELETE``: of two concurrent clicks on one link only one sees a
@@ -186,11 +186,16 @@ class EmailChangeRequestRepository:
 
         Returns:
             Whether this call took it.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
         """
+        ensure_held(account, self._session)
         result = await self._session.execute(
             delete(AccountEmailChangeRequest)
             .where(
-                AccountEmailChangeRequest.user_id == user_id,
+                AccountEmailChangeRequest.user_id == account.id,
                 AccountEmailChangeRequest.token_hash == token_hash,
                 AccountEmailChangeRequest.expires_at > now,
             )
