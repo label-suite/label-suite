@@ -484,7 +484,7 @@
     - 同步的 service 要同步的 `enter`，所以另加 `SyncGateDouble`；兩者都收測試自己的 `acquire`（沿用原本替身的記錄方式），再以 `check_requirement` 判斷前提、交回 `StandIn`。
     - `test_password_link_service.py` 的兌換會呼叫 service 自己建的正式 `UserRepository.set_password`，收到 `StandIn` 就丟 `ForgedAccountLockError`。為了讓呼叫順序與期望值不變，`PasswordLinkService` 建構子加上 `users: UserRepository | None = None`（與 `EmailChangeService`、`GoogleAuthService` 等既有的注入點同一種寫法），測試的 `Recorder` 補一個 `set_password` 替身：設定雜湊、`bump` 時版本加一，再呼叫自己的 `flush`。這是 tasks 沒有列到的正式程式改動，不影響 API。
     - `test_locked_account.py` 的 `minted` 不再注入列鎖：假 session 補 `execute`（列鎖的 `UPDATE` 回一列、重讀回那個 `User`），由真的入口與真的列鎖簽發，簽發時交易仍開著、簽發後才標成已結束，`test_ensure_held_reports_a_stale_value_as_stale` 的斷言不變。
-- [ ] 6.13 G5 收斂成只守 seal（sd §架構測試的規則 G5、同節「G5 的新範圍」）
+- [x] 6.13 G5 收斂成只守 seal（sd §架構測試的規則 G5、同節「G5 的新範圍」）
   - 改 `backend/tests/support/account_write_gate_check.py` 與 `backend/tests/support/account_write_gate_seal.py`：
     - 移除擋 `lock=` 與解析別名的部分。
     - G5 只檢查這些：只有 `app/modules/account/service/account_gate.py`（完整路徑）能呼叫 `claim_minting_seal` 或指名 `_SEAL`；任何檔都不得讀 `._seal`、`object.__new__(LockedAccount)`、在 `LockedAccount` 類別本體以外 `object.__setattr__`。
@@ -498,6 +498,8 @@
     - 新增正向樣本：入口檔裡 `LockedAccount` 類別本體內的 `object.__setattr__`、一般程式傳 `pause=`，兩者都是零違規。
     - 真實的 `backend/app/modules/account/` 零違規。
   - 驗證：`cd backend && uv run pytest tests/unit/test_account_write_gate.py tests/unit/test_account_write_gate_bypasses.py tests/unit/test_size_limits.py`。[@backend-developer]
+  - **有意的測試改動**：`backend/tests/unit/test_account_write_gate_bypasses.py` 刪除兩個 `lock=` 違規樣本：`CASES` 的 `lock-injected-into-the-gate`，以及 `test_the_gate_file_itself_is_still_checked` 的 `gate-file-injects-a-lock`（這個測試只剩 `gate-file-reads-a-seal`，不再參數化）。入口不收 `lock=` 之後這種寫法在 `mypy --strict` 與執行時就失敗，G5 不再檢查它。`test_account_write_gate.py` 沒有 `lock=` 樣本，不必改。在 PR 說明寫出理由。
+  - 實作補充：「`LockedAccount` 類別本體內的 `object.__setattr__`」這個正向樣本，`LockedAccount` 定義在 `repository/locked_account.py` 而不在入口檔，所以樣本是對真實的 `locked_account.py` 跑檢查、斷言零違規（並先確認檔內確實有 `object.__setattr__`）。G5 的各項改成各自獨立的 `if`，一個節點會對每一項都比對。
 - [ ] 6.14 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（D11）
   - §帳號寫入入口 依實作校正：入口建構子、三個暫停點、`account_lock_released_during_pause`、`check_requirement`、G5 範圍。
   - 清掉正文中已被取代的「入口簽發前確認注入的鎖同一個 session」與 `lock=` 的描述。
