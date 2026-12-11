@@ -20,7 +20,7 @@
   },
   "taskName": {
     "label": "Task name",
-    "placeholder": "Example: News headline sentiment classification",
+    "placeholder": "Example: News headline sentiment labeling",
     "count": "{{n}} / {{max}}"
   },
   "dataset": {
