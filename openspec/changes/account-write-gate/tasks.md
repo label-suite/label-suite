@@ -500,12 +500,14 @@
   - 驗證：`cd backend && uv run pytest tests/unit/test_account_write_gate.py tests/unit/test_account_write_gate_bypasses.py tests/unit/test_size_limits.py`。[@backend-developer]
   - **有意的測試改動**：`backend/tests/unit/test_account_write_gate_bypasses.py` 刪除兩個 `lock=` 違規樣本：`CASES` 的 `lock-injected-into-the-gate`，以及 `test_the_gate_file_itself_is_still_checked` 的 `gate-file-injects-a-lock`（這個測試只剩 `gate-file-reads-a-seal`，不再參數化）。入口不收 `lock=` 之後這種寫法在 `mypy --strict` 與執行時就失敗，G5 不再檢查它。`test_account_write_gate.py` 沒有 `lock=` 樣本，不必改。在 PR 說明寫出理由。
   - 實作補充：「`LockedAccount` 類別本體內的 `object.__setattr__`」這個正向樣本，`LockedAccount` 定義在 `repository/locked_account.py` 而不在入口檔，所以樣本是對真實的 `locked_account.py` 跑檢查、斷言零違規（並先確認檔內確實有 `object.__setattr__`）。G5 的各項改成各自獨立的 `if`，一個節點會對每一項都比對。
-- [ ] 6.14 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（D11）
+- [x] 6.14 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（D11）
   - §帳號寫入入口 依實作校正：入口建構子、三個暫停點、`account_lock_released_during_pause`、`check_requirement`、G5 範圍。
   - 清掉正文中已被取代的「入口簽發前確認注入的鎖同一個 session」與 `lock=` 的描述。
   - §決策紀錄 新增一列「已落地並依實作校正」，對應同日「帳號寫入入口不再接受注入的列鎖（規劃，待實作後依程式校正）」那一列，並寫明較早「已鎖帳號改由入口簽發已落地並依實作校正」那一列的「入口簽發前確認注入的鎖同一個 session」已被取代。
     - 較早那一列只把這一項改寫成「（已被取代，見 <新列日期> 那一列）」，其他內容不動。
   - 驗證：`grep -nE "lock=|account_lock_other_session|注入的鎖" docs/diagrams/architecture/backend-modules.mdx` 只剩決策紀錄的列；`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@backend-developer]
+  - **依協調者指示調整**：較早「已鎖帳號改由入口簽發已落地並依實作校正」那一列**不改寫**，維持既有決策紀錄不回頭改的慣例；只新增一列「已落地並依實作校正」，由新列寫明較早那一列的「入口簽發前確認注入的鎖同一個 session」與列鎖的唯讀 `session` 已被取代。正文全部清乾淨。
+  - 驗證結果：上面那條 grep 的 `lock=` 也會命中正文的 `clock=lambda: now`（稽核的 `AuditRecorder`，與本組無關）；以 `grep -nE "(^|[^c])lock=|account_lock_other_session|注入的鎖"` 比對時只剩決策紀錄的三列。
 - [ ] 6.15 B16 同步 D12 的後續
   - `docs/development/rules/backend-agent-rules.mdx` 的 B16 依 6.10、6.13 同步：入口不收 `lock=`，測試只能以 `pause=` 在三個固定位置暫停；暫停期間結束交易會被擋。
   - 檢查方式中的 G5 改成只守 seal，加上輔助項；「檢查放過的寫法」補 `pause=`（不是安全邊界）。
