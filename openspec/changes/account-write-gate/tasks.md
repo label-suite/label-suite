@@ -626,11 +626,12 @@
     - `SEAM_EXEMPTIONS` 有兩項：`ReauthLimitService` 的 `hasher=`（計畫原本就列為例外），以及 `service/user_directory.py` 建 `AccountChangeData(changes=…)`：那是回應 schema 的欄位，不是 service 的 repository 參數，只看關鍵字名稱會誤判。
     - **有意的測試改動**：6.13 新增的正向樣本 `test_a_pause_hook_passed_to_the_gate_is_not_reported`（一般程式傳 `pause=` 為零違規）改名為 `test_a_pause_hook_passed_to_the_gate_is_reported_only_as_a_seam`，斷言由 `== []` 改成規則集合 `== {"G6"}`。G6 讓正式程式傳 `pause=` 變成違規，G5 仍不報它。PR 說明要寫明。
     - 檢查器檔頭「放過的寫法」原本的 `pause=` 一條拿掉（G6 已擋），改寫 G6 看不到的寫法：以變數當名稱的 `getattr`／`setattr`、`exec`／`eval`，以及不是單純指派取得的類別別名。
-- [ ] 7.7 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（D11）
+- [x] 7.7 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（D11）
   - §帳號寫入入口 依實作校正：service 自己建入口、四個類別不能繼承、列鎖只認確切 session、G6、`check_requirement` 回到私有、測試替身已刪。
   - 「後端基礎建設」節的 `worker_db`：`WorkerDatabase.session()` 直接建 `Session`，並註明原因是確切型別檢查。
   - §決策紀錄 **只新增一列**「已落地並依實作校正」，對應同日的規劃列；較早的列一律不動。
   - 驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@backend-developer]
+  - 已落地的紀錄：正文的 `check_requirement` 改成模組私有的 `_check_requirement`（模組表、§前提、§持有的憑據、Class Diagram），「放過的寫法」拿掉 `pause` 一條、補 G6 看不到的寫法，G6 一段補 `__init__` 轉交 `pause=pause` 與 `SEAM_EXEMPTIONS`，規則實作的檔案列表補 `account_write_gate_seams.py` 與 `check_seams`。§後端基礎建設 的 `WorkerDatabase` 段落 sd 已寫成直接建 `Session`，與實作一致，不必再改。決策紀錄只新增一列，同時對應同日的兩列規劃列（service 不收入口、worker 的 session），較早的列都不動。
 - [ ] 7.8 B16 同步 D12 的後續之二
   - `docs/development/rules/backend-agent-rules.mdx` 的 B16 補上：service 不收入口，前提只寫在 `enter` 那一行；四個類別不能繼承；列鎖只認確切 session。
   - 檢查方式加 G6；「檢查放過的寫法」補 G6 看不到的寫法；§決策紀錄 補一列。
