@@ -20,11 +20,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.auth import AuthenticationRequiredError
 from app.modules.account.models import AccountNotificationPreference, User
-from app.modules.account.repository.account_lock import AccountRowLock
 from app.modules.account.schemas import NotificationPreferenceItem
 from app.modules.account.service.account_gate import AccountWriteGate
 from app.modules.account.service.notification_preferences import NotificationPreferenceService
 from tests.factories.accounts import add_user
+from tests.support.locked import pause_once
 
 pytestmark = pytest.mark.integration
 
@@ -37,20 +37,6 @@ ORDER = (
     "review_list_assigned",
 )
 Concurrent = Callable[[], Awaitable[None]]
-
-
-class PausingLock(AccountRowLock):
-    """Runs ``before_lock`` once, right before the account is locked."""
-
-    def __init__(self, session: AsyncSession, before_lock: Concurrent | None) -> None:
-        super().__init__(session)
-        self._before_lock = before_lock
-
-    async def acquire(self, user_id: uuid.UUID) -> User | None:
-        if self._before_lock is not None:
-            pending, self._before_lock = self._before_lock, None
-            await pending()
-        return await super().acquire(user_id)
 
 
 def _items(on: bool) -> list[NotificationPreferenceItem]:
@@ -66,7 +52,7 @@ async def _save(
     engine: AsyncEngine, user_id: uuid.UUID, on: bool, before: Concurrent | None
 ) -> None:
     async with async_sessionmaker(engine, expire_on_commit=False)() as db:
-        gate = AccountWriteGate(db, lock=PausingLock(db, before))
+        gate = AccountWriteGate(db, pause=pause_once("before_target", before))
         await NotificationPreferenceService(db, gate=gate).replace(user_id, _items(on))
 
 

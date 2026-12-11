@@ -27,7 +27,6 @@ from app.core.passwords import PasswordHasher
 from app.core.tokens import TokenKeys
 from app.mail import DispatchStatus, MailDispatch, MailMessage, MailService
 from app.modules.account.models import AccountEmailChangeRequest, User
-from app.modules.account.repository.account_lock import AccountRowLock
 from app.modules.account.service import (
     EmailChangeLimitService,
     EmailChangeMailComposer,
@@ -39,6 +38,7 @@ from app.modules.account.service.account_gate import AccountWriteGate
 from tests.factories.accounts import add_user
 from tests.support.clock import fake_utc_now
 from tests.support.email_change import add_pending, pending_of
+from tests.support.locked import pause_once
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.registration import PUBLIC_BASE_URL, mail_settings
 
@@ -46,20 +46,6 @@ pytestmark = pytest.mark.integration
 
 KEYS = TokenKeys.derive(SecretStr(secrets.token_urlsafe(48)))
 Concurrent = Callable[[], Awaitable[None]]
-
-
-class PausingLock(AccountRowLock):
-    """Runs ``before_lock`` once, right before the account is locked."""
-
-    def __init__(self, session: AsyncSession, before_lock: Concurrent) -> None:
-        super().__init__(session)
-        self._before_lock: Concurrent | None = before_lock
-
-    async def acquire(self, user_id: uuid.UUID) -> User | None:
-        if self._before_lock is not None:
-            pending, self._before_lock = self._before_lock, None
-            await pending()
-        return await super().acquire(user_id)
 
 
 class RecordingMail(MailService):
@@ -110,7 +96,7 @@ async def test_a_resend_for_an_account_just_ended_rotates_and_sends_nothing(
     principal = Principal(user_id=user.id, session_id=uuid.uuid4(), role="user")
 
     async with async_sessionmaker(migrated_engine, expire_on_commit=False)() as db:
-        lock = PausingLock(db, _ended(migrated_engine, user.id, deleted=deleted))
+        pause = pause_once("before_target", _ended(migrated_engine, user.id, deleted=deleted))
         service = EmailChangeService(
             db,
             policy=EmailChangePolicy(),
@@ -118,7 +104,7 @@ async def test_a_resend_for_an_account_just_ended_rotates_and_sends_nothing(
             limit=EmailChangeLimitService(store, KEYS.email_change_limit),
             composer=EmailChangeMailComposer(PUBLIC_BASE_URL),
             mail=mail,
-            gate=AccountWriteGate(db, lock=lock),
+            gate=AccountWriteGate(db, pause=pause),
         )
         with pytest.raises(AuthenticationRequiredError):
             await service.resend(principal, datetime.now(UTC))

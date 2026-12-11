@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from app.core.auth import Principal
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import User
-from app.modules.account.repository.account_lock import AccountRowLock
+from app.modules.account.repository.account_lock import AsyncLockPause, LockPoint
 from app.modules.account.service import (
     LinkUnusableError,
     PasswordLinkService,
@@ -34,6 +34,7 @@ from app.modules.account.service import (
 from app.modules.account.service.account_gate import AccountWriteGate
 from tests.conftest import TEST_AUTH_SECRET, TEST_DATABASE_URL
 from tests.factories.accounts import add_password_link, add_user, reload_user
+from tests.support.locked import pause_once
 from tests.support.profile import signed_in
 from tests.support.write_order import recorded_writes
 
@@ -48,26 +49,12 @@ CANDIDATE = "NewSecret123"
 Concurrent = Callable[[], Awaitable[None]]
 
 
-class PausingLock(AccountRowLock):
-    """Runs ``before_lock`` once, right before the account is locked."""
-
-    def __init__(self, session: AsyncSession, before_lock: Concurrent) -> None:
-        super().__init__(session)
-        self._before_lock: Concurrent | None = before_lock
-
-    async def acquire(self, user_id: uuid.UUID) -> User | None:
-        if self._before_lock is not None:
-            pending, self._before_lock = self._before_lock, None
-            await pending()
-        return await super().acquire(user_id)
-
-
 def _sessions(db: AsyncSession) -> SessionService:
     return SessionService(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
 
 
 def _service(db: AsyncSession, before_lock: Concurrent) -> PasswordLinkService:
-    gate = AccountWriteGate(db, lock=PausingLock(db, before_lock))
+    gate = AccountWriteGate(db, pause=pause_once("before_target", before_lock))
     return PasswordLinkService(db, sessions=_sessions(db), gate=gate)
 
 
@@ -139,6 +126,17 @@ async def test_a_google_link_before_the_lock_is_kept_and_the_version_rises_twice
     assert (await browser.me()).status_code == 401
 
 
+def _holding(holding: asyncio.Event, release: asyncio.Event) -> AsyncLockPause:
+    """The deactivation's lock: holds the account until the redemption is waiting."""
+
+    async def pause(point: LockPoint, _user_id: uuid.UUID) -> None:
+        if point == "target_locked":
+            holding.set()
+            await release.wait()
+
+    return pause
+
+
 @pytest.mark.postgres
 @requires_postgres
 async def test_a_deactivation_holding_the_account_and_a_redemption_do_not_deadlock(
@@ -153,18 +151,9 @@ async def test_a_deactivation_holding_the_account_and_a_redemption_do_not_deadlo
     holding = asyncio.Event()
     release = asyncio.Event()
 
-    class HoldingLock(AccountRowLock):
-        """The deactivation's lock: holds the account until the redemption is waiting."""
-
-        async def acquire(self, user_id: uuid.UUID) -> User | None:
-            account = await super().acquire(user_id)
-            holding.set()
-            await release.wait()
-            return account
-
     async def deactivate() -> str:
         async with factory() as db:
-            gate = AccountWriteGate(db, lock=HoldingLock(db))
+            gate = AccountWriteGate(db, pause=_holding(holding, release))
             service = UserAdminService(db, sessions=_sessions(db), mail_configured=False, gate=gate)
             data = await service.set_status(principal, user.id, active=False)
             return data.user.status

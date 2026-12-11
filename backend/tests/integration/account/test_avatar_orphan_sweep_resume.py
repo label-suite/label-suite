@@ -24,7 +24,7 @@ from app.modules.account.models import AccountAvatarReclaimCandidate, User
 from app.modules.account.repository import (
     AvatarOrphanSweepRepository,
 )
-from app.modules.account.repository.account_lock import SyncAccountRowLock
+from app.modules.account.repository.account_lock import LockPoint, SyncAccountRowLock, SyncLockPause
 from app.modules.account.service.avatar import AVATAR_POLICY
 from app.modules.account.service.avatar_orphan_sweep import (
     AvatarOrphanSweepOutcome,
@@ -302,17 +302,14 @@ async def test_a_listing_fault_stops_the_scan_without_moving_the_position(
     assert {key for _, key in sweeps.candidates()} == {*keys, *later}
 
 
-class _Interfering(SyncAccountRowLock):
+def _interfering(db: Session, owner: uuid.UUID, act: Callable[[Session], None]) -> SyncLockPause:
     """Let another connection act just before the sweep locks the second account."""
 
-    def __init__(self, session: Session, owner: uuid.UUID, act: Callable[[Session], None]) -> None:
-        super().__init__(session)
-        self.owner, self.act = owner, act
+    def pause(point: LockPoint, user_id: uuid.UUID) -> None:
+        if point == "before_target" and user_id == owner:
+            act(db)
 
-    def acquire(self, user_id: uuid.UUID) -> User | None:
-        if user_id == self.owner:
-            self.act(self.session)
-        return super().acquire(user_id)
+    return pause
 
 
 @pytest.mark.parametrize("conflict", ["moved-cursor", "write-lock"])
@@ -337,7 +334,7 @@ async def test_an_uncommittable_object_is_not_passed(
 
         outcome = sweeps.sweep(
             clock=lambda: NOW,
-            lock=lambda db: _Interfering(db, second.id, act),
+            pause=lambda db: _interfering(db, second.id, act),
         )
         other.rollback()
 

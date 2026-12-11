@@ -31,7 +31,7 @@ from app.modules.account.models import (
     User,
 )
 from app.modules.account.repository import UserRepository
-from app.modules.account.repository.account_lock import AccountRowLock
+from app.modules.account.repository.account_lock import AsyncLockPause, LockPoint
 from app.modules.account.service import (
     AccountUpdateConflictError,
     GoogleLinkFailedError,
@@ -223,23 +223,21 @@ async def test_a_google_link_after_the_deletion_writes_nothing(
     assert await world.state() == world.after_deletion
 
 
-class PausingLock(AccountRowLock):
-    """Runs ``pause`` right before the account write gate locks the account."""
+def _pausing(pause: Pause) -> AsyncLockPause:
+    """Run ``pause`` right before the account write gate locks the account."""
 
-    def __init__(self, db: AsyncSession, pause: Pause) -> None:
-        super().__init__(db)
-        self._pause = pause
+    async def hook(point: LockPoint, _user_id: uuid.UUID) -> None:
+        if point == "before_target":
+            await pause()
 
-    async def acquire(self, user_id: uuid.UUID) -> User | None:
-        await self._pause()
-        return await super().acquire(user_id)
+    return hook
 
 
 class PausingSessions(SessionService):
     """Runs ``pause`` between the refresh lookup and the lock that follows it."""
 
     def __init__(self, db: AsyncSession, pause: Pause) -> None:
-        gate = AccountWriteGate(db, lock=PausingLock(db, pause))
+        gate = AccountWriteGate(db, pause=_pausing(pause))
         super().__init__(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf, gate=gate)
 
 

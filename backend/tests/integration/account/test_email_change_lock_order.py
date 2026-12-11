@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import SecretStr
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.auth import Principal
@@ -30,7 +31,7 @@ from app.modules.account.repository import (
     LockedAccount,
     UserRepository,
 )
-from app.modules.account.repository.account_lock import AccountRowLock
+from app.modules.account.repository.account_lock import AsyncLockPause, LockPoint
 from app.modules.account.service import (
     EmailChangeLimitService,
     EmailChangeMailComposer,
@@ -63,17 +64,14 @@ NEW = "new@example.com"
 KEYS = TokenKeys.derive(SecretStr(TEST_AUTH_SECRET))
 
 
-class RecordingLock(AccountRowLock):
-    """A real ``AccountRowLock`` that appends the lock to ``calls``."""
+def _recording(calls: list[str]) -> AsyncLockPause:
+    """Pause the real row lock to append the lock to ``calls`` right before it."""
 
-    def __init__(self, session: AsyncSession, calls: list[str]) -> None:
-        super().__init__(session)
-        self._calls = calls
+    async def pause(point: LockPoint, _user_id: uuid.UUID) -> None:
+        if point == "before_target":
+            calls.append("lock users")
 
-    async def acquire(self, user_id: uuid.UUID) -> User | None:
-        """Record, then lock."""
-        self._calls.append("lock users")
-        return await super().acquire(user_id)
+    return pause
 
 
 class RecordingUsers(UserRepository):
@@ -134,7 +132,7 @@ def _verification(
     db: AsyncSession,
     users: UserRepository | None = None,
     requests: EmailChangeRequestRepository | None = None,
-    lock: AccountRowLock | None = None,
+    pause: AsyncLockPause | None = None,
 ) -> EmailChangeVerificationService:
     return EmailChangeVerificationService(
         db,
@@ -142,7 +140,7 @@ def _verification(
         authorizer=matrix_authorizer(),
         users=users,
         requests=requests,
-        gate=AccountWriteGate(db, lock=lock),
+        gate=AccountWriteGate(db, pause=pause),
     )
 
 
@@ -158,7 +156,7 @@ async def test_using_the_link_locks_the_account_before_taking_the_pending_change
         account_db,
         RecordingUsers(account_db, calls),
         RecordingRequests(account_db, calls),
-        RecordingLock(account_db, calls),
+        _recording(calls),
     )
 
     await service.verify(token, None, datetime.now(UTC))
@@ -177,17 +175,17 @@ async def test_a_link_for_a_vanished_account_is_unusable_and_kept(
     token = await add_pending(account_db, user_id, NEW)
     calls: list[str] = []
 
-    class VanishedLock(RecordingLock):
-        async def acquire(self, user_id: uuid.UUID) -> User | None:
-            """Record, and find no account."""
-            self._calls.append("lock users")
-            return None
+    async def vanished(point: LockPoint, _user_id: uuid.UUID) -> None:
+        """Record, and remove the account so the lock finds none; the failure rolls back."""
+        if point == "before_target":
+            calls.append("lock users")
+            await account_db.execute(delete(User).where(User.id == user_id))
 
     service = _verification(
         account_db,
         RecordingUsers(account_db, calls),
         RecordingRequests(account_db, calls),
-        VanishedLock(account_db, calls),
+        vanished,
     )
 
     with pytest.raises(LinkUnusableError):

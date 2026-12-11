@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.auth import Principal
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import User
-from app.modules.account.repository.account_lock import AccountRowLock
+from app.modules.account.repository.account_lock import AsyncLockPause, LockPoint
 from app.modules.account.service import LastAdminError, SessionService, UserAdminService
 from app.modules.account.service.account_gate import AccountWriteGate
 from tests.conftest import TEST_AUTH_SECRET
@@ -36,26 +36,20 @@ KEYS = TokenKeys.derive(SecretStr(TEST_AUTH_SECRET))
 HOLD_SECONDS = 0.5
 
 
-class HoldingAdmins(AccountRowLock):
-    """Runs ``while_locked`` right after the administrators are locked, then carries on."""
-
-    def __init__(self, session: AsyncSession, while_locked: Callable[[], Awaitable[None]]):
-        super().__init__(session)
-        self._while_locked = while_locked
-
-    async def acquire(self, user_id: uuid.UUID) -> User | None:
-        """Hand control to ``while_locked``, then lock the target as usual.
-
-        ``acquire_with_active_admins`` calls this right after the administrators are locked.
-        """
-        await self._while_locked()
-        return await super().acquire(user_id)
-
-
-def _service(db: AsyncSession, lock: AccountRowLock | None = None) -> UserAdminService:
+def _service(db: AsyncSession, pause: AsyncLockPause | None = None) -> UserAdminService:
     sessions = SessionService(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
-    gate = AccountWriteGate(db, lock=lock)
+    gate = AccountWriteGate(db, pause=pause)
     return UserAdminService(db, sessions=sessions, mail_configured=False, gate=gate)
+
+
+def _holding_admins(while_locked: Callable[[], Awaitable[None]]) -> AsyncLockPause:
+    """Run ``while_locked`` right after the administrators are locked, then carry on."""
+
+    async def pause(point: LockPoint, _user_id: uuid.UUID) -> None:
+        if point == "before_target":
+            await while_locked()
+
+    return pause
 
 
 def _principal(user: User) -> Principal:
@@ -78,7 +72,7 @@ async def test_only_one_of_two_crossed_deactivations_succeeds(audit_db: AsyncSes
         await asyncio.sleep(HOLD_SECONDS)
 
     async with factory() as db:
-        first = await _service(db, HoldingAdmins(db, start_b_and_wait)).set_status(
+        first = await _service(db, _holding_admins(start_b_and_wait)).set_status(
             _principal(a), b.id, active=False
         )
     (late,) = await asyncio.gather(*second, return_exceptions=True)

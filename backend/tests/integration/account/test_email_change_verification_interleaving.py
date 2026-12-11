@@ -11,7 +11,6 @@ leaves the link usable, so the Email changes (``204``). Neither is a conflict
 constructor (testing-agent-rules T6). Both tiers.
 """
 
-import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
@@ -22,7 +21,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import AccountEmailChangeRequest, User
-from app.modules.account.repository.account_lock import AccountRowLock
 from app.modules.account.service import (
     EmailChangeVerificationService,
     LinkUnusableError,
@@ -33,6 +31,7 @@ from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import add_user, reload_user
 from tests.support.authz import matrix_authorizer
 from tests.support.email_change import add_pending, pending_of
+from tests.support.locked import pause_once
 
 pytestmark = pytest.mark.integration
 
@@ -43,20 +42,6 @@ KEYS = TokenKeys.derive(SecretStr(TEST_AUTH_SECRET))
 Concurrent = Callable[[], Awaitable[None]]
 
 
-class PausingLock(AccountRowLock):
-    """Runs ``before_lock`` once, right before the account is locked."""
-
-    def __init__(self, session: AsyncSession, before_lock: Concurrent) -> None:
-        super().__init__(session)
-        self._before_lock: Concurrent | None = before_lock
-
-    async def acquire(self, user_id: uuid.UUID) -> User | None:
-        if self._before_lock is not None:
-            pending, self._before_lock = self._before_lock, None
-            await pending()
-        return await super().acquire(user_id)
-
-
 async def _verify(engine: AsyncEngine, token: str, before_lock: Concurrent) -> None:
     async with async_sessionmaker(engine, expire_on_commit=False)() as db:
         sessions = SessionService(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
@@ -64,7 +49,7 @@ async def _verify(engine: AsyncEngine, token: str, before_lock: Concurrent) -> N
             db,
             sessions=sessions,
             authorizer=matrix_authorizer(),
-            gate=AccountWriteGate(db, lock=PausingLock(db, before_lock)),
+            gate=AccountWriteGate(db, pause=pause_once("before_target", before_lock)),
         )
         await service.verify(token, None, datetime.now(UTC))
 

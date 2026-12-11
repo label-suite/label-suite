@@ -25,7 +25,7 @@ from app.core.upload_listing import ScanDirectory, UploadListCursor, UploadListi
 from app.core.upload_storage import UploadScope, UploadStorage
 from app.modules.account.models import AccountAvatarReclaimCandidate
 from app.modules.account.models.avatar_reclaims import AccountAvatarOrphanScanCursor
-from app.modules.account.repository.account_lock import SyncAccountRowLock
+from app.modules.account.repository.account_lock import SyncLockPause
 from app.modules.account.repository.avatar_orphan_sweeps import AvatarOrphanSweepRepository
 from app.modules.account.service.account_gate import SyncAccountWriteGate
 from app.modules.account.service.avatar import AVATAR_POLICY, AvatarReference
@@ -62,7 +62,7 @@ class ScanState:
 
 
 SweepRepositoryFactory = Callable[[Session], AvatarOrphanSweepRepository]
-LockFactory = Callable[[Session], SyncAccountRowLock]
+PauseFactory = Callable[[Session], SyncLockPause]
 
 
 class SweepHarness:
@@ -105,7 +105,7 @@ class SweepHarness:
         policy: AvatarOrphanSweepPolicy | None = None,
         scan_directory: ScanDirectory = os.scandir,
         repository: SweepRepositoryFactory | None = None,
-        lock: LockFactory | None = None,
+        pause: PauseFactory | None = None,
     ) -> AvatarOrphanSweepOutcome:
         """Run one sweep on a fresh worker session; ``deadline`` is a ``timer`` reading."""
         with worker_session(self.worker) as db:
@@ -116,7 +116,7 @@ class SweepHarness:
                 clock=clock,
                 timer=timer,
                 repository=None if repository is None else repository(db),
-                gate=None if lock is None else SyncAccountWriteGate(db, lock=lock(db)),
+                gate=None if pause is None else SyncAccountWriteGate(db, pause=pause(db)),
             ).sweep(deadline)
 
     def daily(
