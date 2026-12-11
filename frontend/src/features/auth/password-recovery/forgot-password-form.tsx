@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 import { BackToLoginLink } from "./back-to-login-link";
-import { FieldError } from "../field-error";
+import { FieldError } from "@/components/field-error";
 import type { ForgotPasswordController } from "./use-forgot-password-controller";
 
 /** Props of {@link ForgotPasswordForm}. */

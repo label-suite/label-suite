@@ -12,8 +12,9 @@ export interface FieldErrorProps {
 
 /**
  * A field's own message, below the field in the error colour (design/system
- * Input `.field-error`). The sign-in and register forms share it
- * (self-register ui-design §元件樹, frontend-agent-rules F5).
+ * Input `.field-error`). Shared by the auth forms and the task creation
+ * form, so it lives in components/ (frontend-agent-rules F5; task-new-basics
+ * design D8). No `role="alert"`: a page announces through its own live region.
  */
 export function FieldError({ id, testId, show, children }: FieldErrorProps) {
   if (!show) {
