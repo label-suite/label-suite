@@ -24,7 +24,7 @@ export function StepCard({ title, titleRef, children }: TitledStepCardProps) {
       <h2
         ref={titleRef}
         tabIndex={-1}
-        className="text-(length:--text-h3) font-semibold text-foreground outline-none"
+        className="border-b border-border pb-(--space-md) text-(length:--text-body) font-semibold text-foreground outline-none"
       >
         {title}
       </h2>

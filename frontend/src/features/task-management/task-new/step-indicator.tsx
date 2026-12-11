@@ -7,6 +7,21 @@ import { cn } from "@/lib/utils";
 /** The four steps, in order (spec 03-02 §四個步驟). */
 const STEPS = ["basicInfo", "labelConfig", "startup", "guidelines"] as const;
 
+/** Where a step is relative to the current one. */
+type StepState = "done" | "current" | "upcoming";
+
+const CIRCLE_CLASSES: Record<StepState, string> = {
+  done: "border-cta bg-cta text-cta-foreground",
+  current: "border-ring bg-ring text-primary-foreground",
+  upcoming: "border-border bg-card text-muted-foreground",
+};
+
+const LABEL_CLASSES: Record<StepState, string> = {
+  done: "font-medium text-cta",
+  current: "font-semibold text-primary",
+  upcoming: "font-medium text-muted-foreground",
+};
+
 /** Props of {@link StepIndicator}. */
 export interface StepIndicatorProps {
   /** The current step, 1-based. */
@@ -23,43 +38,46 @@ export function StepIndicator({ current }: StepIndicatorProps) {
   const { t } = useTranslation("taskNew");
 
   return (
-    <ol aria-label={t("steps.label")} className="flex items-center gap-(--space-sm)">
+    <ol aria-label={t("steps.label")} className="flex items-center">
       {STEPS.map((step, index) => {
         const number = index + 1;
-        const done = number < current;
-        const active = number === current;
+        const state: StepState =
+          number < current ? "done" : number === current ? "current" : "upcoming";
         return (
           <Fragment key={step}>
             {index > 0 ? (
               <li
                 aria-hidden="true"
-                className={cn("h-0.5 min-w-4 flex-1", number <= current ? "bg-cta" : "bg-border")}
+                className={cn(
+                  "mx-(--space-sm) h-0.5 min-w-4 flex-1 md:mb-4.5",
+                  number <= current ? "bg-cta" : "bg-border",
+                )}
               />
             ) : null}
             <li
-              aria-current={active ? "step" : undefined}
-              data-state={done ? "done" : active ? "current" : "upcoming"}
-              className="flex items-center gap-(--space-sm)"
+              aria-current={state === "current" ? "step" : undefined}
+              data-state={state}
+              className="flex shrink-0 flex-col items-center gap-1.5"
             >
               <span
                 aria-hidden="true"
                 className={cn(
-                  "flex size-8 shrink-0 items-center justify-center rounded-full border text-(length:--text-label) font-semibold",
-                  done && "border-cta bg-cta text-cta-foreground",
-                  active && "border-ring bg-ring text-primary-foreground",
-                  !done && !active && "border-border bg-card text-muted-foreground",
+                  "flex size-8 shrink-0 items-center justify-center rounded-full border-2 text-(length:--text-meta) font-semibold",
+                  CIRCLE_CLASSES[state],
                 )}
               >
-                {done ? <Check className="size-4" /> : number}
+                {state === "done" ? <Check className="size-4" /> : number}
               </span>
               <span
                 className={cn(
-                  "sr-only text-(length:--text-caption) font-medium md:not-sr-only",
-                  active ? "text-primary" : "text-muted-foreground",
+                  "sr-only text-(length:--text-label) whitespace-nowrap md:not-sr-only",
+                  LABEL_CLASSES[state],
                 )}
               >
                 {t(`steps.${step}`)}
-                {done ? <span className="sr-only">{` ${t("steps.completed")}`}</span> : null}
+                {state === "done" ? (
+                  <span className="sr-only">{` ${t("steps.completed")}`}</span>
+                ) : null}
               </span>
             </li>
           </Fragment>

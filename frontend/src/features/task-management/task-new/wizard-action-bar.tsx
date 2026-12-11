@@ -33,17 +33,17 @@ export function WizardActionBar({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-(--space-sm) rounded-lg border border-border bg-card p-(--space-md)">
-      <Button type="button" variant="ghost" onClick={onCancel}>
+      <Button type="button" variant="ghost" className="text-primary" onClick={onCancel}>
         {t("actions.cancel")}
       </Button>
       <div className="flex flex-wrap items-center gap-(--space-sm)">
         {step > 1 ? (
-          <Button type="button" variant="secondary" onClick={onBack}>
+          <Button type="button" variant="outline" onClick={onBack}>
             <ChevronLeft aria-hidden="true" />
             {t("actions.back")}
           </Button>
         ) : null}
-        <Button type="button" disabled={!canProceed} onClick={onNext}>
+        <Button type="button" variant="cta" disabled={!canProceed} onClick={onNext}>
           {t("actions.next")}
           <ChevronRight aria-hidden="true" />
         </Button>

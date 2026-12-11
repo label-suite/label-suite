@@ -89,7 +89,9 @@ export function deriveDataset(
   for (const file of files) {
     const found = extractRecords(file.dataset.root, sourcePath);
     if (found === null) filesWithoutRecords.push(file.name);
-    else records.push(...found);
+    // One push per record: spreading hundreds of thousands of records as
+    // arguments would exceed the call stack.
+    else for (const record of found) records.push(record);
   }
   return {
     candidates,

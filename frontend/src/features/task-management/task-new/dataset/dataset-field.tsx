@@ -23,9 +23,9 @@ export function DatasetField() {
 
   return (
     <div role="group" aria-labelledby={labelId} className="flex flex-col gap-(--space-sm)">
-      <span id={labelId} className="text-(length:--text-label) font-medium text-foreground">
+      <span id={labelId} className="text-(length:--text-meta) font-semibold text-foreground">
         {t("dataset.label")}
-        <span aria-hidden="true" className="text-error">
+        <span aria-hidden="true" className="ml-0.5 text-error">
           *
         </span>
       </span>

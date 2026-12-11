@@ -26,10 +26,10 @@ export function TaskNameField({ value, maxLength, onChange }: TaskNameFieldProps
 
   return (
     <div className="flex flex-col gap-(--space-sm)">
-      <Label htmlFor={inputId} className="text-(length:--text-label)">
+      <Label htmlFor={inputId} className="text-(length:--text-meta) font-semibold">
         <span>
           {t("taskName.label")}
-          <span aria-hidden="true" className="text-error">
+          <span aria-hidden="true" className="ml-0.5 text-error">
             *
           </span>
         </span>
