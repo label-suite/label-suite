@@ -296,7 +296,7 @@ class SessionService:
             issued_at=now,
             expires_at=expires_at,
         )
-        self._tokens.add(account, token)
+        await self._tokens.add(account, token)
         await self._db.flush()
         access = self._codec.issue(
             user_id=user.id,

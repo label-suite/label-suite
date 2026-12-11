@@ -11,7 +11,11 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import AccountPasswordResetRequest, AccountPasswordToken, User
-from app.modules.account.repository.locked_account import LockedAccount, ensure_held
+from app.modules.account.repository.locked_account import (
+    LockedAccount,
+    ensure_held,
+    ensure_owned,
+)
 from app.modules.account.repository.purge_statements import old_password_reset_requests
 from app.modules.account.repository.results import rowcount
 
@@ -81,8 +85,10 @@ class PasswordTokenRepository:
         Raises:
             StaleAccountLockError: ``account`` is not held by this session's open
                 transaction.
+            ForeignRowError: A row to write belongs to another account.
         """
         ensure_held(account, self._session)
+        ensure_owned(account, row.user_id)
         self._session.add(row)
 
     async def get_with_user(self, token_hash: str) -> tuple[AccountPasswordToken, User] | None:

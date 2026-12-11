@@ -27,9 +27,11 @@ from app.modules.account.repository.email_changes import (
 )
 from app.modules.account.repository.locked_account import (
     Credentials,
+    ForeignRowError,
     LockedAccount,
     StaleAccountLockError,
     ensure_held,
+    ensure_owned,
 )
 from app.modules.account.repository.managed_users import (
     AnonymizedValues,
@@ -63,6 +65,7 @@ __all__ = [
     "Credentials",
     "EmailChangeRequestRepository",
     "EmailChangeSnapshot",
+    "ForeignRowError",
     "LockedAccount",
     "ManagedUserRepository",
     "NotificationPreferenceRepository",
@@ -76,4 +79,5 @@ __all__ = [
     "UserNameRow",
     "UserRepository",
     "ensure_held",
+    "ensure_owned",
 ]

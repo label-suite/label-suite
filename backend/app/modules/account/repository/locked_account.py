@@ -27,15 +27,25 @@ from app.modules.account.models import User
 
 __all__ = [
     "Credentials",
+    "ForeignRowError",
     "LockedAccount",
     "StaleAccountLockError",
     "ensure_held",
+    "ensure_owned",
     "innermost_transaction",
 ]
 
 
 class StaleAccountLockError(RuntimeError):
     """A ``LockedAccount`` was used outside the session and transaction that locked it.
+
+    A programming error, not a user-facing condition: it is not an ``AppError`` and
+    surfaces as a ``500``.
+    """
+
+
+class ForeignRowError(RuntimeError):
+    """A write that holds one account's lock was aimed at a row another account owns.
 
     A programming error, not a user-facing condition: it is not an ``AppError`` and
     surfaces as a ``500``.
@@ -124,3 +134,18 @@ def ensure_held(account: LockedAccount, session: AsyncSession | Session) -> None
         current = current.parent
     if current is None or not current.is_active:
         raise StaleAccountLockError("locked_account_transaction_ended")
+
+
+def ensure_owned(account: LockedAccount, owner_id: uuid.UUID | None) -> None:
+    """Confirm a row about to be written belongs to ``account``.
+
+    Args:
+        account: The locked account the write received.
+        owner_id: The account the row names (its ``user_id``, or its session's);
+            ``None`` when no owner was found, which is refused too.
+
+    Raises:
+        ForeignRowError: The row names another account.
+    """
+    if owner_id != account.id:
+        raise ForeignRowError("row_owned_by_another_account")

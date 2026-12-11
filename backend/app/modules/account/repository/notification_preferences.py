@@ -7,7 +7,11 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import AccountNotificationPreference
-from app.modules.account.repository.locked_account import LockedAccount, ensure_held
+from app.modules.account.repository.locked_account import (
+    LockedAccount,
+    ensure_held,
+    ensure_owned,
+)
 
 __all__ = ["NotificationPreferenceRepository"]
 
@@ -39,10 +43,13 @@ class NotificationPreferenceRepository:
         Raises:
             StaleAccountLockError: ``account`` is not held by this session's open
                 transaction.
+            ForeignRowError: A row names another account.
             sqlalchemy.exc.IntegrityError: Another transaction inserted one of the same
                 primary keys first (PostgreSQL only; SQLite holds one write lock).
         """
         ensure_held(account, self._session)
+        for row in rows:
+            ensure_owned(account, row.user_id)
         await self._session.execute(
             delete(AccountNotificationPreference).where(
                 AccountNotificationPreference.user_id == account.id

@@ -15,7 +15,11 @@ from sqlalchemy import delete, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import AccountEmailChangeRequest
-from app.modules.account.repository.locked_account import LockedAccount, ensure_held
+from app.modules.account.repository.locked_account import (
+    LockedAccount,
+    ensure_held,
+    ensure_owned,
+)
 from app.modules.account.repository.results import rowcount
 
 __all__ = ["EmailChangeRequestRepository", "EmailChangeSnapshot"]
@@ -84,8 +88,10 @@ class EmailChangeRequestRepository:
         Raises:
             StaleAccountLockError: ``account`` is not held by this session's open
                 transaction.
+            ForeignRowError: A row to write belongs to another account.
         """
         ensure_held(account, self._session)
+        ensure_owned(account, row.user_id)
         await self.delete_for_user(account)
         await self._session.execute(
             insert(AccountEmailChangeRequest).values(
