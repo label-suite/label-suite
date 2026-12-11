@@ -241,7 +241,7 @@ test.describe("large files", () => {
   test("two files near 150 MB load while the page stays responsive and holds no records", async ({
     page,
   }) => {
-    test.setTimeout(240_000);
+    test.slow();
     await arrive(page);
     // Long tasks on the main thread from here on, and the largest one.
     await page.evaluate(() => {
