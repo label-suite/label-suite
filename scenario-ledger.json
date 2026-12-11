@@ -1099,12 +1099,6 @@
       "note": "The task list change verifies the message shown when the list receives the one-time denial state; being sent back from the task detail page is verified by #763, which builds that page."
     },
     {
-      "id": "03-01-S54",
-      "status": "partial",
-      "issue": 759,
-      "note": "The task list change verifies the address New Task opens on a phone; arriving on the new task page is verified by #759, which builds that page."
-    },
-    {
       "id": "03-01-S64",
       "status": "moved",
       "issue": 763,
@@ -1127,12 +1121,6 @@
       "status": "partial",
       "issue": 738,
       "note": "The task list change verifies the Task List name in English on a real tab; the Dataset Analysis List name, the only other page name the workspace-tabs change (#725) handed off for this scenario, is verified by #738, which builds that page."
-    },
-    {
-      "id": "07-03-S10",
-      "status": "partial",
-      "issue": 759,
-      "note": "The task list change verifies that a user sent back to the task list and blocked there too lands on the dashboard with the task list's own message; the first send-back from the new task page is verified by #759, which builds that page."
     },
     {
       "id": "03-02-S01",
