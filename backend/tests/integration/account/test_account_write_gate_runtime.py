@@ -26,6 +26,8 @@ from app.modules.account.repository import (
     ForgedAccountLockError,
     LockedAccount,
     NotificationPreferenceRepository,
+    StaleAccountLockError,
+    ensure_held,
 )
 from app.modules.account.repository.account_lock import AccountRowLock, LockPoint
 from app.modules.account.repository.locked_account import claim_minting_seal
@@ -284,3 +286,14 @@ async def test_the_gates_take_no_lock_argument(
     finally:
         engine.dispose()
     assert statements == []
+
+
+async def test_ensure_held_reports_a_minted_value_as_stale_once_its_transaction_ends(
+    account_db: AsyncSession, gate_db: AsyncSession
+) -> None:
+    user = await add_user(account_db)
+    account = await AccountWriteGate(gate_db).enter(user.id, AccountRequirement(state="exists"))
+    await gate_db.rollback()
+
+    with pytest.raises(StaleAccountLockError):
+        ensure_held(account, gate_db)
