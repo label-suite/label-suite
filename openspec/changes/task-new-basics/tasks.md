@@ -438,7 +438,7 @@
   - `git diff --stat origin/main -- backend/app/core backend/alembic` 沒有任何檔案。[@backend-developer]
 - [x] 7.2 前端與 E2E 整體：
   - 前端全套檢查四項與前端契約漂移檢查。
-  - `E2E_BASE_URL=http://localhost:5759 E2E_API_URL=http://localhost:8759 pnpm --filter e2e test` 全部旅程通過，含既有的 `e2e/app-shell/workspace-tabs.spec.ts` 與 `e2e/task-management/task-list*.spec.ts`。
+  - `E2E_BASE_URL=http://localhost:5759 E2E_API_URL=http://localhost:8759 pnpm --filter e2e test` 的全套旅程（含既有的 `e2e/app-shell/workspace-tabs.spec.ts` 與 `e2e/task-management/task-list*.spec.ts`）522 個中通過 521 個。唯一的失敗是本單沒有改動的儀表板旅程 `e2e/dashboard/dashboard.spec.ts:639` 的鍵盤偶發失敗，已在 #733 追蹤，單獨重跑 3 次都通過。
   - `pnpm --filter e2e test:static` 通過。
   - `node scripts/check-component-reuse.mjs`、`pnpm check:specs`、`node scripts/check-citations.mjs --strict` 通過。
   - `pnpm exec openspec validate task-new-basics --strict` 通過。[@frontend-developer]
