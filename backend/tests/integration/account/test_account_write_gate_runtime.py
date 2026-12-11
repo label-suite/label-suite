@@ -4,8 +4,9 @@ The row locks hand out a plain ``User``; a ``LockedAccount`` needs the seal that
 ``account_gate`` claimed when it was imported, so one built elsewhere fails before any
 statement. ``ensure_held`` checks the type and the seal first, so the row lock's
 ``User``, an account id or a subclass instance never reaches the database. The seal
-can be claimed only once, an injected lock must use the gate's own session, and a gate
-that refuses mints nothing.
+can be claimed only once and a gate that refuses mints nothing. The gates build the real
+row lock themselves and take no other lock; a test may only pause it at the three fixed
+points, and a pause that ends the transaction is refused.
 """
 
 import gc
@@ -26,7 +27,7 @@ from app.modules.account.repository import (
     LockedAccount,
     NotificationPreferenceRepository,
 )
-from app.modules.account.repository.account_lock import AccountRowLock, SyncAccountRowLock
+from app.modules.account.repository.account_lock import AccountRowLock, LockPoint
 from app.modules.account.repository.locked_account import claim_minting_seal
 from app.modules.account.service.account_gate import (
     AccountGateRefused,
@@ -106,26 +107,6 @@ async def test_the_seal_can_be_claimed_only_once(
     assert type(account) is LockedAccount and account.id == user.id
 
 
-async def test_a_lock_on_another_session_cannot_be_injected(
-    account_db: AsyncSession,
-    gate_db: AsyncSession,
-    migrated_engine: AsyncEngine,
-    statements: list[str],
-    tmp_path: Path,
-) -> None:
-    async with async_sessionmaker(migrated_engine)() as other:
-        with pytest.raises(RuntimeError, match="account_lock_other_session"):
-            AccountWriteGate(gate_db, lock=AccountRowLock(other))
-    engine = create_sync_engine(make_test_database_settings(tmp_path))
-    try:
-        with Session(engine) as first, Session(engine) as second:
-            with pytest.raises(RuntimeError, match="account_lock_other_session"):
-                SyncAccountWriteGate(first, lock=SyncAccountRowLock(second))
-    finally:
-        engine.dispose()
-    assert statements == []
-
-
 async def test_a_refusing_gate_mints_no_locked_account(
     account_db: AsyncSession, gate_db: AsyncSession
 ) -> None:
@@ -142,3 +123,164 @@ async def test_a_refusing_gate_mints_no_locked_account(
 
 def test_uuid_is_not_a_locked_account() -> None:
     assert not isinstance(uuid.uuid4(), LockedAccount)
+
+
+def _kind(statement: str) -> str | None:
+    flat = " ".join(statement.split())
+    if flat.startswith("UPDATE users SET updated_at=users.updated_at WHERE users.role"):
+        return "lock admins"
+    if flat.startswith("UPDATE users SET updated_at=users.updated_at WHERE users.id"):
+        return "lock target"
+    if flat.startswith("SELECT") and " FROM users " in f"{flat} ":
+        return "reread"
+    if flat.split(" ", 1)[0].upper() in {"INSERT", "UPDATE", "DELETE"}:
+        return "write"
+    return None
+
+
+def _trace(statements: list[str], points: list[str]) -> list[str]:
+    return [kind for kind in (_kind(s) if s not in points else s for s in statements) if kind]
+
+
+@pytest.mark.parametrize("admins", [False, True])
+async def test_pause_points_run_around_the_real_lock_and_the_re_read_comes_last(
+    account_db: AsyncSession, gate_db: AsyncSession, statements: list[str], admins: bool
+) -> None:
+    user = await add_user(account_db)
+    points: list[str] = []
+    seen: list[uuid.UUID] = []
+
+    async def pause(point: LockPoint, user_id: uuid.UUID) -> Any:
+        points.append(point)
+        statements.append(point)
+        seen.append(user_id)
+        return object()
+
+    statements.clear()
+    account = await AccountWriteGate(gate_db, pause=pause).enter(
+        user.id, AccountRequirement(state="exists"), with_active_admins=admins
+    )
+
+    head = ["before_admins", "lock admins"] if admins else []
+    assert _trace(statements, points) == [
+        *head,
+        "before_target",
+        "lock target",
+        "target_locked",
+        "reread",
+    ]
+    assert seen == [user.id] * len(points)
+    assert type(account) is LockedAccount and account.id == user.id
+    assert account.user is await gate_db.get(User, user.id)
+
+
+async def test_the_sync_gate_pauses_at_the_same_points(
+    account_db: AsyncSession, tmp_path: Path
+) -> None:
+    user = await add_user(account_db)
+    points: list[str] = []
+    engine = create_sync_engine(make_test_database_settings(tmp_path))
+    try:
+        with Session(engine) as db:
+            seen: list[str] = []
+
+            def record(_conn: Any, _cursor: Any, statement: str, *_args: Any) -> None:
+                seen.append(statement)
+
+            def pause(point: LockPoint, user_id: uuid.UUID) -> Any:
+                points.append(point)
+                seen.append(point)
+                return object()
+
+            event.listen(engine, "before_cursor_execute", record)
+            account = SyncAccountWriteGate(db, pause=pause).enter(
+                user.id, AccountRequirement(state="exists")
+            )
+            event.remove(engine, "before_cursor_execute", record)
+            assert _trace(seen, points) == [
+                "before_target",
+                "lock target",
+                "target_locked",
+                "reread",
+            ]
+            assert type(account) is LockedAccount and account.id == user.id
+            db.rollback()
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize("end", ["commit", "rollback"])
+async def test_ending_the_transaction_while_paused_mints_nothing(
+    account_db: AsyncSession, gate_db: AsyncSession, statements: list[str], end: str
+) -> None:
+    user = await add_user(account_db)
+
+    async def pause(point: LockPoint, _user_id: uuid.UUID) -> None:
+        if point == "target_locked":
+            await getattr(gate_db, end)()
+            statements.append("ended")
+
+    statements.clear()
+    with pytest.raises(RuntimeError, match="account_lock_released_during_pause"):
+        await AccountWriteGate(gate_db, pause=pause).enter(
+            user.id, AccountRequirement(state="exists")
+        )
+
+    after = statements[statements.index("ended") + 1 :]
+    assert [kind for kind in map(_kind, after) if kind in {"write", "lock target"}] == []
+    gc.collect()
+    minted = [o for o in gc.get_objects() if type(o) is LockedAccount and o.id == user.id]
+    assert minted == []
+
+
+async def test_the_sync_gate_refuses_a_transaction_ended_while_paused(
+    account_db: AsyncSession, tmp_path: Path
+) -> None:
+    user = await add_user(account_db)
+    engine = create_sync_engine(make_test_database_settings(tmp_path))
+    try:
+        with Session(engine) as db:
+
+            def pause(point: LockPoint, _user_id: uuid.UUID) -> None:
+                if point == "target_locked":
+                    db.commit()
+
+            with pytest.raises(RuntimeError, match="account_lock_released_during_pause"):
+                SyncAccountWriteGate(db, pause=pause).enter(
+                    user.id, AccountRequirement(state="exists")
+                )
+    finally:
+        engine.dispose()
+
+
+async def test_an_exception_raised_while_paused_propagates_unchanged(
+    account_db: AsyncSession, gate_db: AsyncSession
+) -> None:
+    user = await add_user(account_db)
+    boom = ValueError("boom")
+
+    async def pause(point: LockPoint, _user_id: uuid.UUID) -> None:
+        if point == "before_target":
+            raise boom
+
+    with pytest.raises(ValueError) as raised:
+        await AccountWriteGate(gate_db, pause=pause).enter(
+            user.id, AccountRequirement(state="exists")
+        )
+    assert raised.value is boom
+
+
+async def test_the_gates_take_no_lock_argument(
+    gate_db: AsyncSession, statements: list[str], tmp_path: Path
+) -> None:
+    lock = AccountRowLock(gate_db)
+    with pytest.raises(TypeError):
+        AccountWriteGate(gate_db, **cast(Any, {"lock": lock}))
+    engine = create_sync_engine(make_test_database_settings(tmp_path))
+    try:
+        with Session(engine) as db:
+            with pytest.raises(TypeError):
+                SyncAccountWriteGate(db, **cast(Any, {"lock": lock}))
+    finally:
+        engine.dispose()
+    assert statements == []
