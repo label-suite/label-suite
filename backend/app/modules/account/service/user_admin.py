@@ -48,6 +48,7 @@ from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,
     AccountWriteGate,
+    AsyncLockPause,
 )
 from app.modules.account.service.errors import (
     AccountUpdateConflictError,
@@ -76,8 +77,8 @@ class UserAdminService:
             ``db`` when omitted.
         tokens: Invalidates password links; built over ``db`` when omitted.
         email_changes: Cancels a pending Email change; built over ``db`` when omitted.
-        gate: The account write gate; over ``db`` when omitted (tests pass one with a
-            pausing row lock, testing-agent-rules T6).
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -92,10 +93,10 @@ class UserAdminService:
         managed: ManagedUserRepository | None = None,
         tokens: PasswordTokenRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
-        gate: AccountWriteGate | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
-        self._gate = gate or AccountWriteGate(db)
+        self._gate = AccountWriteGate(db, pause=pause)
         self._sessions = sessions
         self._mail_configured = mail_configured
         self._registry = registry

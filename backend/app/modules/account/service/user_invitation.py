@@ -49,6 +49,7 @@ from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,
     AccountWriteGate,
+    AsyncLockPause,
 )
 from app.modules.account.service.errors import (
     SetupMailFailedError,
@@ -87,8 +88,8 @@ class UserInvitationService:
         tokens: Invalidates and adds links; built over ``db`` when omitted.
         unsent_link: Receives the link when no mail service is configured;
             ``record_unsent_link`` when omitted.
-        gate: The account write gate; over ``db`` when omitted (tests pass one with a
-            pausing row lock, testing-agent-rules T6).
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -104,10 +105,10 @@ class UserInvitationService:
         managed: ManagedUserRepository | None = None,
         tokens: PasswordTokenRepository | None = None,
         unsent_link: Callable[[str, str], None] = record_unsent_link,
-        gate: AccountWriteGate | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
-        self._gate = gate or AccountWriteGate(db)
+        self._gate = AccountWriteGate(db, pause=pause)
         self._mail = mail
         self._composer = composer
         self._policy = policy

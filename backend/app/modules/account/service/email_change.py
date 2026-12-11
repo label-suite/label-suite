@@ -48,6 +48,7 @@ from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,
     AccountWriteGate,
+    AsyncLockPause,
     may_sign_in,
 )
 from app.modules.account.service.email_change_limit import (
@@ -149,8 +150,8 @@ class EmailChangeService:
         mail: The mail entry; ``enqueue`` is called only after the commit.
         users: Reads the account and looks the new Email up; over ``db`` when omitted.
         requests: Stores the pending change; over ``db`` when omitted.
-        gate: The account write gate; over ``db`` when omitted (tests pass one with a
-            pausing row lock, testing-agent-rules T6).
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -164,7 +165,7 @@ class EmailChangeService:
         mail: MailService,
         users: UserRepository | None = None,
         requests: EmailChangeRequestRepository | None = None,
-        gate: AccountWriteGate | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
         self._policy = policy
@@ -174,7 +175,7 @@ class EmailChangeService:
         self._mail = mail
         self._users = users or UserRepository(db)
         self._requests = requests or EmailChangeRequestRepository(db)
-        self._gate = gate or AccountWriteGate(db)
+        self._gate = AccountWriteGate(db, pause=pause)
 
     async def submit(
         self,

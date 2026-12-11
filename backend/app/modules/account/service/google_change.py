@@ -40,6 +40,7 @@ from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,
     AccountWriteGate,
+    AsyncLockPause,
     may_sign_in,
 )
 from app.modules.account.service.errors import (
@@ -104,8 +105,8 @@ class GoogleAccountChangeService:
         users: Reads and locks the account; over ``db`` when omitted.
         email_changes: Cancels the pending Email change; over ``db`` when omitted.
         registry: The audit registry the change's record is checked against.
-        gate: The account write gate; over ``db`` when omitted (tests pass one with a
-            pausing row lock, testing-agent-rules T6).
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -120,10 +121,10 @@ class GoogleAccountChangeService:
         users: UserRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
         registry: AuditRegistry = AUDIT_REGISTRY,
-        gate: AccountWriteGate | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
-        self._gate = gate or AccountWriteGate(db)
+        self._gate = AccountWriteGate(db, pause=pause)
         self._flow = flow
         self._sessions = sessions
         self._reauth = reauth

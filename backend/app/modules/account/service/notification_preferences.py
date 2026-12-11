@@ -24,6 +24,7 @@ from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,
     AccountWriteGate,
+    AsyncLockPause,
 )
 
 __all__ = ["NotificationPreferenceService", "get_notification_preference_service"]
@@ -39,8 +40,8 @@ class NotificationPreferenceService:
         db: The request's session.
         events: The configurable events in page order; the registry's when omitted.
         preferences: Reads and replaces the rows; over ``db`` when omitted.
-        gate: The account write gate; over ``db`` when omitted (tests pass one with a
-            pausing row lock, testing-agent-rules T6).
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -49,10 +50,10 @@ class NotificationPreferenceService:
         *,
         events: Sequence[NotificationEventKey] | None = None,
         preferences: NotificationPreferenceRepository | None = None,
-        gate: AccountWriteGate | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
-        self._gate = gate or AccountWriteGate(db)
+        self._gate = AccountWriteGate(db, pause=pause)
         self._events = tuple(events) if events is not None else configurable_events()
         self._preferences = preferences or NotificationPreferenceRepository(db)
 

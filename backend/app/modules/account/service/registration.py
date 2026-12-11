@@ -27,7 +27,11 @@ from app.mail import DispatchStatus, MailMessage, MailQueueUnavailableError, Mai
 from app.modules.account.models import AccountRegistrationRequest, User
 from app.modules.account.repository import RegistrationRequestRepository, UserRepository
 from app.modules.account.schemas import RegistrationAcceptedData
-from app.modules.account.service.account_gate import AccountRequirement, AccountWriteGate
+from app.modules.account.service.account_gate import (
+    AccountRequirement,
+    AccountWriteGate,
+    AsyncLockPause,
+)
 from app.modules.account.service.errors import (
     LinkUnusableError,
     RegistrationQueueUnavailableError,
@@ -112,8 +116,8 @@ class RegistrationService:
         hasher: Hashes the password; a default ``PasswordHasher`` when omitted.
         users: Looks the Email up; built over ``db`` when omitted.
         requests: Stores the request rows; built over ``db`` when omitted.
-        gate: The account write gate; over ``db`` when omitted (tests pass one with a
-            pausing row lock, testing-agent-rules T6).
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -127,10 +131,10 @@ class RegistrationService:
         hasher: PasswordHasher | None = None,
         users: UserRepository | None = None,
         requests: RegistrationRequestRepository | None = None,
-        gate: AccountWriteGate | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
-        self._gate = gate or AccountWriteGate(db)
+        self._gate = AccountWriteGate(db, pause=pause)
         self._policy = policy
         self._sessions = sessions
         self._composer = composer

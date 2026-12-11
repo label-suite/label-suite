@@ -29,6 +29,7 @@ from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,
     AccountWriteGate,
+    AsyncLockPause,
     may_sign_in,
 )
 from app.modules.account.service.errors import AccountUpdateConflictError
@@ -55,8 +56,8 @@ class PasswordChangeService:
         users: Reads and updates the account; over ``db`` when omitted.
         tokens: Invalidates the one-time password links; over ``db`` when omitted.
         email_changes: Cancels the pending Email change; over ``db`` when omitted.
-        gate: The account write gate; over ``db`` when omitted (tests pass one with a
-            pausing row lock, testing-agent-rules T6).
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -69,7 +70,7 @@ class PasswordChangeService:
         users: UserRepository | None = None,
         tokens: PasswordTokenRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
-        gate: AccountWriteGate | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
         self._sessions = sessions
@@ -78,7 +79,7 @@ class PasswordChangeService:
         self._users = users or UserRepository(db)
         self._tokens = tokens or PasswordTokenRepository(db)
         self._email_changes = email_changes or EmailChangeRequestRepository(db)
-        self._gate = gate or AccountWriteGate(db)
+        self._gate = AccountWriteGate(db, pause=pause)
 
     async def change(
         self,

@@ -47,6 +47,7 @@ from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,
     AccountWriteGate,
+    AsyncLockPause,
 )
 from app.modules.account.service.errors import LinkUnusableError
 from app.modules.account.service.session import (
@@ -86,8 +87,8 @@ class EmailChangeVerificationService:
         tokens: Invalidates the one-time password links; over ``db`` when omitted.
         refresh_tokens: Tells whose session this device's refresh token is; over
             ``db`` when omitted.
-        gate: The account write gate; over ``db`` when omitted (tests pass one with a
-            pausing row lock, testing-agent-rules T6).
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -100,10 +101,10 @@ class EmailChangeVerificationService:
         requests: EmailChangeRequestRepository | None = None,
         tokens: PasswordTokenRepository | None = None,
         refresh_tokens: RefreshTokenRepository | None = None,
-        gate: AccountWriteGate | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
-        self._gate = gate or AccountWriteGate(db)
+        self._gate = AccountWriteGate(db, pause=pause)
         self._sessions = sessions
         self._authorizer = authorizer
         self._users = users or UserRepository(db)

@@ -16,6 +16,7 @@ from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,
     AccountWriteGate,
+    AsyncLockPause,
     may_sign_in,
 )
 from app.modules.account.service.errors import InvalidCredentialsError
@@ -43,8 +44,8 @@ class PasswordLoginService:
         sessions: Starts the session on success.
         lockout: Admits or refuses the attempt before the account is looked up.
         hasher: Verifies the password; a default ``PasswordHasher`` when omitted.
-        gate: The account write gate; over ``db`` when omitted (tests pass one with a
-            pausing row lock, testing-agent-rules T6).
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -54,10 +55,10 @@ class PasswordLoginService:
         lockout: LoginLockoutService,
         hasher: PasswordHasher | None = None,
         *,
-        gate: AccountWriteGate | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
-        self._gate = gate or AccountWriteGate(db)
+        self._gate = AccountWriteGate(db, pause=pause)
         self._users = UserRepository(db)
         self._sessions = sessions
         self._lockout = lockout

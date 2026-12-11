@@ -36,6 +36,7 @@ from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,
     AccountWriteGate,
+    AsyncLockPause,
     may_sign_in,
 )
 from app.modules.account.service.avatar import avatar_url
@@ -65,8 +66,8 @@ class SessionService:
         codec: Issues the access JWT.
         csrf_key: ``TokenKeys.csrf``.
         policy: The limits; the defaults are the spec's.
-        gate: The account write gate; over ``db`` when omitted (tests pass one with a
-            pausing row lock, testing-agent-rules T6).
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -76,10 +77,10 @@ class SessionService:
         codec: AccessTokenCodec,
         csrf_key: bytes,
         policy: SessionPolicy | None = None,
-        gate: AccountWriteGate | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
-        self._gate = gate or AccountWriteGate(db)
+        self._gate = AccountWriteGate(db, pause=pause)
         self._sessions = AccountSessionRepository(db)
         self._tokens = RefreshTokenRepository(db)
         self._codec = codec

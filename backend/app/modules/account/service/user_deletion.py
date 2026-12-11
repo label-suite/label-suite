@@ -49,6 +49,7 @@ from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,
     AccountWriteGate,
+    AsyncLockPause,
 )
 from app.modules.account.service.avatar import AvatarReference
 from app.modules.account.service.errors import (
@@ -95,8 +96,8 @@ class UserDeletionService:
             omitted.
         deletion_requests: Records the deletion; built over ``db`` when omitted.
         changes: Clears the audit personal data; built over ``db`` when omitted.
-        gate: The account write gate; over ``db`` when omitted (tests pass one with a
-            pausing row lock, testing-agent-rules T6).
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -114,10 +115,10 @@ class UserDeletionService:
         avatar_reclaims: AsyncAvatarReclaimRepository | None = None,
         deletion_requests: UserDeletionRequestRepository | None = None,
         changes: AccountChangeRepository | None = None,
-        gate: AccountWriteGate | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
-        self._gate = gate or AccountWriteGate(db)
+        self._gate = AccountWriteGate(db, pause=pause)
         self._sessions = sessions
         self._registry = registry
         self._clock = clock

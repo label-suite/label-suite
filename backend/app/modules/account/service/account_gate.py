@@ -47,8 +47,10 @@ __all__ = [
     "AccountRequirement",
     "AccountState",
     "AccountWriteGate",
+    "AsyncLockPause",
     "GateFailure",
     "SyncAccountWriteGate",
+    "SyncLockPause",
     "check_requirement",
     "may_sign_in",
 ]

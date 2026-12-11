@@ -39,6 +39,7 @@ from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,
     AccountWriteGate,
+    AsyncLockPause,
     may_sign_in,
 )
 from app.modules.account.service.password_reset_mail import MAIL_KIND, PasswordResetMailComposer
@@ -141,8 +142,8 @@ class PasswordResetService:
         tokens: Invalidates and adds password links; built over ``db`` when omitted.
         unsent_link: Receives the link when no mail service is configured;
             ``record_unsent_link`` when omitted.
-        gate: The account write gate; over ``db`` when omitted (tests pass one with a
-            pausing row lock, testing-agent-rules T6).
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -156,10 +157,10 @@ class PasswordResetService:
         requests: PasswordResetRequestRepository | None = None,
         tokens: PasswordTokenRepository | None = None,
         unsent_link: Callable[[str, str], None] = record_unsent_link,
-        gate: AccountWriteGate | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
-        self._gate = gate or AccountWriteGate(db)
+        self._gate = AccountWriteGate(db, pause=pause)
         self._policy = policy
         self._composer = composer
         self._mail = mail

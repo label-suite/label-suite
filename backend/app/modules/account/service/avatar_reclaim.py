@@ -18,6 +18,7 @@ from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,
     SyncAccountWriteGate,
+    SyncLockPause,
 )
 from app.modules.account.service.avatar import AvatarReference, avatar_scope
 
@@ -117,8 +118,8 @@ class AvatarReclaimService:
         timer: Monotonic seconds that measure the time budget, so a wall-clock jump
             neither ends a run early nor lets it run past its budget.
         repository: Candidate data access over ``db``; constructed when omitted.
-        gate: The account write gate; over ``db`` when omitted (tests pass one with a
-            pausing row lock, testing-agent-rules T6).
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -130,10 +131,10 @@ class AvatarReclaimService:
         clock: Clock = utc_now,
         timer: MonotonicClock = time.monotonic,
         repository: AvatarReclaimRepository | None = None,
-        gate: SyncAccountWriteGate | None = None,
+        pause: SyncLockPause | None = None,
     ) -> None:
         self._db = db
-        self._gate = gate or SyncAccountWriteGate(db)
+        self._gate = SyncAccountWriteGate(db, pause=pause)
         self._storage = storage
         self._policy = policy or AvatarReclaimPolicy()
         self._clock = clock

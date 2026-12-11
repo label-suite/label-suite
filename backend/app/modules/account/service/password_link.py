@@ -38,6 +38,7 @@ from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,
     AccountWriteGate,
+    AsyncLockPause,
     may_sign_in,
 )
 from app.modules.account.service.errors import LinkUnusableError
@@ -75,8 +76,8 @@ class PasswordLinkService:
         tokens: Reads, uses and invalidates links; built over ``db`` when omitted.
         users: Sets the new password; built over ``db`` when omitted.
         email_changes: Cancels the pending Email change; built over ``db`` when omitted.
-        gate: The account write gate; over ``db`` when omitted (tests pass one with a
-            pausing row lock, testing-agent-rules T6).
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -88,10 +89,10 @@ class PasswordLinkService:
         tokens: PasswordTokenRepository | None = None,
         users: UserRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
-        gate: AccountWriteGate | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
-        self._gate = gate or AccountWriteGate(db)
+        self._gate = AccountWriteGate(db, pause=pause)
         self._sessions = sessions
         self._hasher = hasher or PasswordHasher()
         self._tokens = tokens or PasswordTokenRepository(db)

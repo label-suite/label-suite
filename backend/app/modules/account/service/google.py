@@ -29,6 +29,7 @@ from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,
     AccountWriteGate,
+    AsyncLockPause,
     may_sign_in,
 )
 from app.modules.account.service.errors import GoogleLoginRejectedError
@@ -60,8 +61,8 @@ class GoogleLoginService:
             sign-in; over ``db`` when omitted.
         users: Finds and locks the account; over ``db`` when omitted.
         registry: The audit registry a link's record is checked against.
-        gate: The account write gate; over ``db`` when omitted (tests pass one with a
-            pausing row lock, testing-agent-rules T6).
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -73,10 +74,10 @@ class GoogleLoginService:
         email_changes: EmailChangeRequestRepository | None = None,
         users: UserRepository | None = None,
         registry: AuditRegistry = AUDIT_REGISTRY,
-        gate: AccountWriteGate | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
-        self._gate = gate or AccountWriteGate(db)
+        self._gate = AccountWriteGate(db, pause=pause)
         self._registry = registry
         self._users = users or UserRepository(db)
         self._sessions = sessions

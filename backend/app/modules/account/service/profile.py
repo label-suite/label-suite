@@ -39,6 +39,7 @@ from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,
     AccountWriteGate,
+    AsyncLockPause,
     may_sign_in,
 )
 from app.modules.account.service.avatar import (
@@ -122,8 +123,8 @@ class ProfileService:
         users: Reads the account; a ``UserRepository`` over ``db`` when omitted.
         email_changes: Reads the pending Email change; over ``db`` when omitted.
         avatar_reclaims: Writes detached avatar candidates; over ``db`` when omitted.
-        gate: The account write gate; over ``db`` when omitted (tests pass one with a
-            pausing row lock, testing-agent-rules T6).
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -137,7 +138,7 @@ class ProfileService:
         users: UserRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
         avatar_reclaims: AsyncAvatarReclaimRepository | None = None,
-        gate: AccountWriteGate | None = None,
+        pause: AsyncLockPause | None = None,
     ) -> None:
         self._db = db
         self._storage = storage
@@ -147,7 +148,7 @@ class ProfileService:
         self._users = users or UserRepository(db)
         self._email_changes = email_changes or EmailChangeRequestRepository(db)
         self._avatar_reclaims = avatar_reclaims or AsyncAvatarReclaimRepository(db)
-        self._gate = gate or AccountWriteGate(db)
+        self._gate = AccountWriteGate(db, pause=pause)
 
     async def get(self, user_id: uuid.UUID, now: datetime, *, can_edit: bool) -> ProfileData:
         """Return the account's profile as of ``now``.

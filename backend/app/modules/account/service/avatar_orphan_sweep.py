@@ -30,6 +30,7 @@ from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,
     SyncAccountWriteGate,
+    SyncLockPause,
 )
 from app.modules.account.service.avatar import AvatarReference
 from app.modules.account.service.avatar_reclaim import AvatarReclaimPolicy
@@ -156,8 +157,8 @@ class AvatarOrphanSweepService:
         timer: Monotonic seconds that the shared deadline is measured against, so a
             wall-clock jump neither ends a run early nor lets it run past its budget.
         repository: Cursor and candidate access over ``db``; constructed when omitted.
-        gate: The account write gate over ``db``; constructed when omitted (tests pass
-            one with a pausing row lock, testing-agent-rules T6).
+        pause: A test hook the real row lock calls at its fixed points
+            (testing-agent-rules T6); never passed in production.
     """
 
     def __init__(
@@ -169,7 +170,7 @@ class AvatarOrphanSweepService:
         clock: Clock = utc_now,
         timer: MonotonicClock = time.monotonic,
         repository: AvatarOrphanSweepRepository | None = None,
-        gate: SyncAccountWriteGate | None = None,
+        pause: SyncLockPause | None = None,
     ) -> None:
         self._db = db
         self._listing = listing
@@ -177,7 +178,7 @@ class AvatarOrphanSweepService:
         self._clock = clock
         self._timer = timer
         self._repository = repository or AvatarOrphanSweepRepository(db)
-        self._gate = gate or SyncAccountWriteGate(db)
+        self._gate = SyncAccountWriteGate(db, pause=pause)
         self._retention = AvatarReclaimPolicy()
 
     def sweep(self, deadline: float) -> AvatarOrphanSweepOutcome:
