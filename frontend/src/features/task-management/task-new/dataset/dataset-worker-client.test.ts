@@ -256,6 +256,21 @@ describe("createDatasetReader", () => {
     expect(events.preview).not.toHaveBeenCalled();
   });
 
+  it("takes only the ending its job allows: a result for a read, a page for a preview", () => {
+    const { reader, workers, events } = setup();
+    reader.enqueue("a", file("a.json"));
+    reader.enqueue("b", file("b.json"), { kind: "preview", sourcePath: null, page: 0 });
+
+    workers[0]?.send({ type: "preview", page: { text: "{}", index: 0, count: 1 } });
+    workers[1]?.send({ type: "result", outcome: { status: "accepted", summary: SUMMARY } });
+
+    expect(events.blocked).toHaveBeenCalledWith("a", "unreadable", { kind: "read", id: 1 });
+    expect(events.accepted).not.toHaveBeenCalled();
+    expect(events.preview.mock.calls).toEqual([
+      ["b", null, { kind: "preview", sourcePath: null, page: 0, id: 2 }],
+    ]);
+  });
+
   it("refuses a message carrying another job's request id", () => {
     const { reader, workers, events } = setup();
     reader.enqueue("a", file("a.json"));
@@ -274,11 +289,13 @@ describe("createDatasetReader", () => {
     const { reader, workers, events } = setup();
     reader.enqueue("a", file("a.json"));
 
+    // The summary itself is valid; the parsed records riding along are not.
     workers[0]?.send({
       type: "result",
-      outcome: { status: "accepted", summary: { ...SUMMARY, source: { root: [] } } },
+      outcome: { status: "accepted", summary: { ...SUMMARY, records: [{ id: 1 }] } },
     });
 
+    expect(events.accepted).not.toHaveBeenCalled();
     expect(events.blocked).toHaveBeenCalledWith("a", "unreadable", { kind: "read", id: 1 });
   });
 });

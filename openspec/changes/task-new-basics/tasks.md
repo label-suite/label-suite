@@ -259,6 +259,7 @@
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/dataset/`。Worker 的建置輸出在 5.3 檢查。[@frontend-developer]
   - 實作備註（Codex 審查 714ed48b 後修改）：Worker 的請求改為 `{ kind: "summarize", file, append, sourcePath }` 或 `{ kind: "preview", file, sourcePath }`，回覆為 `progress`、`analyzing`、`{ type: "result", outcome }`（`outcome` 帶 `FileSummary`，不帶根節點）或 `{ type: "preview", text }`。用戶端的工作分 `read`（第一次讀，含追加比對）、`summarize`（換資料列來源時以新的 Worker 重讀該檔）與 `preview`（摘要裡沒有可顯示的紀錄時重讀），仍逐一排隊、答完就 `terminate()`。讀取改以串流 `TextDecoder`（`fatal: true`、`stream: true`）邊讀邊解碼，不保留分段也不拼接位元組；BOM 與嚴格 UTF-8 行為不變。design.md 決策 2 需要 planner 同步。
   - 實作備註（Codex 再審 d92b92be 後修改）：每個工作有編號，送給 Worker 作為 `requestId`，Worker 的每則訊息都帶回；編號不符的訊息當作讀不了。`enqueue` 回傳 `{ jobId }` 或 `{ blocked }`，新增 `cancelJob(jobId)`：執行中的就終止它的 Worker，排隊中的就移出佇列，兩者都不再回報。預覽工作帶頁碼 `page`，Worker 回 `{ type: "preview", requestId, page: { text, index, count } | null }`。
+  - 實作備註（Codex 再審 d92b92be 後修改，訊息驗證）：Worker 的訊息改為精確結構驗證：每個物件只能有規定的鍵，多一個就拒收；清單與字串都有上限（資料列來源最多 100 個，Worker 只送分數最高的 100 個；欄位最多 1,000 個，欄名與路徑每段最多 1,000 字，路徑最多 16 段；缺值參照最多 50 筆；表格 2 列、清單標題 3 列、偵測 20 列；預覽每頁最多 1,000,000 字）。結束訊息依工作種類限定：預覽工作只收 `preview`，讀取與摘要只收 `result`，其餘一律當作讀不了。超過 1,000 欄的資料集因此顯示為讀不了，這是實作上限。
 - [x] 3.6 頁面內容 store（決策 4；ui-design §狀態管理）：
   - 新增 `frontend/src/features/task-management/task-new/task-new-draft-store.ts`：
     - 外部 store，內容照 ui-design §狀態管理「跨掛載的頁面內容」列

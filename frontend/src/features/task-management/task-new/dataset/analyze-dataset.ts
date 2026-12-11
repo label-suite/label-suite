@@ -65,6 +65,9 @@ export interface PreviewPage {
   count: number;
 }
 
+/** How many record sources a summary lists, best first. */
+export const MAX_SOURCE_CANDIDATES = 100;
+
 /** Runs the checks on the decoded text and summarizes the requested source. */
 export function analyzeDatasetText(text: string, request: SummaryRequest): DatasetReadOutcome {
   const parsed = parseDatasetText(text);
@@ -76,7 +79,8 @@ export function analyzeDatasetText(text: string, request: SummaryRequest): Datas
       return { status: "blocked", reason: "columns" };
     }
   }
-  const candidates = findRecordSources(parsed.root);
+  // The best sources only: a document can hold any number of arrays.
+  const candidates = findRecordSources(parsed.root).slice(0, MAX_SOURCE_CANDIDATES);
   const sourcePath = request.sourcePath ?? append?.sourcePath ?? candidates[0]?.path ?? null;
   const records = sourcePath === null ? null : extractRecords(parsed.root, sourcePath);
   return {

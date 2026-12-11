@@ -163,6 +163,13 @@ function requestFor(queued: QueuedJob, append: () => AppendContext | null): Data
   return { kind: "summarize", requestId, file, append: append(), sourcePath: null };
 }
 
+/** A preview job ends only with a page, any other job only with a result. */
+function allowed(job: TrackedJob, message: DatasetWorkerMessage): boolean {
+  if (message.type === "preview") return job.kind === "preview";
+  if (message.type === "result") return job.kind !== "preview";
+  return true;
+}
+
 /**
  * Passes one validated message on as its event; true when it ends the job.
  * Progress only ever increases within a job.
@@ -220,8 +227,13 @@ export function createDatasetReader(options: DatasetReaderOptions): DatasetReade
   const handle = (current: ActiveJob, data: unknown): void => {
     if (active !== current) return;
     const message = readWorkerMessage(data);
-    if (message === null || message.requestId !== current.job.id) fail(current);
-    else if (deliver(current, message, events)) finish(current);
+    if (
+      message === null ||
+      message.requestId !== current.job.id ||
+      !allowed(current.job, message)
+    ) {
+      fail(current);
+    } else if (deliver(current, message, events)) finish(current);
   };
 
   function pump(): void {
