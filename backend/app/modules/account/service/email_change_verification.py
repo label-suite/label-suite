@@ -1,26 +1,27 @@
 """Using an Email-change link (email-change system-design D5–D8).
 
 ``EmailChangeVerificationService.verify`` owns one transaction: find the pending change
-by its token, lock the account's ``users`` row, take the pending change with a
-conditional ``DELETE`` (the token matches and has not expired), check the account
-may sign in and the new Email is neither its own nor another account's, change the Email
-with a conditional ``UPDATE`` that also raises the credential version, invalidate the
+by its token without writing, enter the account write gate (``may_sign_in``: it locks
+the account's ``users`` row and re-reads it), take the pending change with a conditional
+``DELETE`` (the token matches and has not expired), check the new Email is neither the
+account's own nor another account's, change the Email through ``UserRepository.change_email``,
+which raises the credential version from the value read inside the lock, invalidate the
 account's unused one-time password links, revoke every session without recording a
 logout, find out whether this device's refresh token belongs to the account, and commit.
 The ``users`` row is locked before the pending change, the same order as submitting a new
 Email and every credential change, so two of them never wait on each other in a cycle.
-The account's ``account.profile.edit`` cell is asked about after the account check and
-before the Email changes; a closed or missing cell is the same ``LinkUnusableError`` and
-rolls back, so the pending change and its link survive until the cell is opened again.
-Any failure rolls everything back, so the pending change and its link stay usable and
-the landing page can retry with the same link (spec 01-04 Q49).
+The account's ``account.profile.edit`` cell is asked about after the gate and before the
+Email changes; a closed or missing cell is the same ``LinkUnusableError`` and rolls back,
+so the pending change and its link survive until the cell is opened again. Any failure
+rolls everything back, so the pending change and its link stay usable and the landing
+page can retry with the same link (spec 01-04 Q49).
 
 Every reason a link cannot be used is the same ``LinkUnusableError`` (spec 01-04 Q19,
-Q30). A conditional ``UPDATE`` that finds the account changed since it was read is not
-the link's fault and answers ``AccountUpdateConflictError``. Whether mail is configured
-is not read, so a link mailed before the mail service was removed still works (Q22).
-The device's refresh cookie decides only whether this device's cookies are cleared; it
-never authorizes anything.
+Q30), including an account the gate finds missing, deactivated or deleted. A change to
+the account committed before the lock is seen inside it, so there is no conflict case.
+Whether mail is configured is not read, so a link mailed before the mail service was
+removed still works (Q22). The device's refresh cookie decides only whether this
+device's cookies are cleared; it never authorizes anything.
 """
 
 import uuid
