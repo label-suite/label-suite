@@ -245,7 +245,7 @@
     - `ManagedUserRepository.anonymize_if_deactivated_by_user_id`：刪除 `backend/tests/integration/account/test_deletion_repositories.py::test_an_unknown_account_is_not_anonymised`。它對一個沒有資料列的帳號呼叫匿名化；改簽章之後寫入方法只收得到存在的已鎖帳號，這個情況在型別上已不會發生。帳號不存在改由入口拒絕，已由 `test_account_write_gate.py::test_the_gate_reports_a_missing_account` 與 `test_acquire_returns_none_for_an_account_that_does_not_exist` 涵蓋；HTTP 層 `user-management` 的 Scenario「刪除不存在的帳號」由 `test_user_delete.py::test_an_unknown_or_malformed_account_is_refused` 驗證，不受影響。這個測試本身沒有對應任何 spec Scenario。
     - `UserDeletionRequestRepository.add_by_user_id`：改寫 `test_deletion_repositories.py::test_a_deletion_request_is_recorded`：以 `add_user` 建一個存在的帳號，用 `AccountRowLock(account_db).acquire(user.id)` 取得已鎖帳號，再呼叫 `add(account, NOW)`。斷言照舊是 `[(row.user_id, row.requested_at)] == [(user.id, NOW)]`，只有識別碼換成真實帳號的。這個測試也沒有對應任何 spec Scenario。
     - 這兩處是**有意的測試改動**，和 3.1 一樣不屬於機械改動（一個刪除、一個改在存在的帳號上測），在 PR 說明逐條寫出理由。
-  - `grep -rn "_by_user_id" backend/app/modules/account backend/tests` 為 0。
+  - `grep -rn "_by_user_id" backend/app/modules/account backend/tests/integration/account backend/tests/unit/account backend/tests/support` 為 0（`backend/tests` 其他目錄的 `archived_by_user_id`、`created_by_user_id` 是任務模組的欄位名，不算）。
   - 在 repo 根目錄執行 `pnpm api:sync`。`git diff -- backend/openapi.json docs/diagrams/architecture/api.openapi.json` 在兩個檔各只有一處差異：`paths./api/v1/email-change-verifications.post.responses` 刪掉 `"409"`（`description: "Conflict"`）。出現其他差異就停下回報。
   - `frontend/src/api/generated/label-suite.ts` 預期不變；有變時以生成結果為準，在 PR 說明。
   - 核對 `updateNotificationPreferences`、`createEmailChangeResend` 仍宣告 `401`，三個 operationId 都沒變。
@@ -253,7 +253,7 @@
 
 ## 4. 繞過入口的 CI 檢查
 
-- [ ] 4.1 import 契約（sd §import 契約；D7；spec `backend-code-boundaries`「入口以外的程式匯入帳號列鎖時檢查失敗」，以及 MODIFIED 的兩條 Requirement）
+- [x] 4.1 import 契約（sd §import 契約；D7；spec `backend-code-boundaries`「入口以外的程式匯入帳號列鎖時檢查失敗」，以及 MODIFIED 的兩條 Requirement）
   - `backend/pyproject.toml` 新增 forbidden 契約 `Only the account write gate locks account rows`：
     - `source_modules`：`app.modules.account.router`、`app.modules.account.service`、`app.modules.account.repository`、`app.modules.account.repository.*`、`app.modules.account.tasks`
     - `forbidden_modules`：`app.modules.account.repository.account_lock`
@@ -275,7 +275,7 @@
     - 測試名稱改成能反映兩條豁免的名字。
     - 對應 spec「既有設定只有一條豁免」「既有設定沒有任何豁免」。檔裡其他讀樣本設定檔的 `len(problems) == 1` 不動。
   - 驗證：`cd backend && uv run lint-imports && uv run pytest tests/unit/test_layer_boundaries.py tests/unit/test_contract_exemptions.py tests/unit/test_size_limits.py`，其他用到 `import_tree` 的測試全綠。[@backend-developer]
-- [ ] 4.2 以 `ast` 解析的架構測試 G1–G4 與四份反例（sd §架構測試的規則、§反例：修正前的程式；D6、D8；agent-rules R8；spec `backend-code-boundaries`「繞過帳號寫入入口時檢查失敗」其餘的 Scenario）
+- [x] 4.2 以 `ast` 解析的架構測試 G1–G4 與四份反例（sd §架構測試的規則、§反例：修正前的程式；D6、D8；agent-rules R8；spec `backend-code-boundaries`「繞過帳號寫入入口時檢查失敗」其餘的 Scenario）
   - 新增 `backend/tests/support/account_write_gate_check.py`：
     - `check(paths) -> list[Violation]`。`Violation` 帶規則代號、檔案、行號與說明，訊息以 `enter the account write gate first: AccountWriteGate.enter (app/modules/account/service/account_gate.py)` 結尾。
     - G1、G2 依 import 綁定判斷 SQLAlchemy 的 `update`、`delete`、`insert`（含方言的 `insert`，以及 `avatar_reclaims.py` 的 `dialect_insert`、`candidate_insert`）。
