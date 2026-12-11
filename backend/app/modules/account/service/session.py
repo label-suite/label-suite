@@ -29,7 +29,6 @@ from app.core.tokens import (
 from app.modules.account.models import AccountRefreshToken, AccountSession, User
 from app.modules.account.repository import (
     AccountSessionRepository,
-    Credentials,
     LockedAccount,
     RefreshTokenRepository,
     UserRepository,
@@ -55,7 +54,6 @@ __all__ = [
     "SessionService",
     "SourceInfo",
     "get_session_service",
-    "lock_for_sign_in",
     "session_data",
 ]
 
@@ -464,19 +462,6 @@ class SessionService:
             expires_at=expires_at,
             user=user,
         )
-
-
-async def lock_for_sign_in(users: UserRepository, user: User) -> User | None:
-    """Lock the account a sign-in read earlier and return it re-read, if it still may.
-
-    The lock matches only while the credentials are the ones read and the account may
-    sign in, so a deactivation, deletion or credential change committed since the read
-    makes it miss. Returns ``None`` then; the caller rolls back and refuses.
-    """
-    if not await users.lock_if_credentials_unchanged(user.id, Credentials.of(user)):
-        return None
-    fresh = await users.get_by_id(user.id, fresh=True)
-    return fresh if fresh is not None and may_sign_in(fresh) else None
 
 
 def _system_role(stored: str) -> SystemRole:

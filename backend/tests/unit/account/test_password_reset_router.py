@@ -23,7 +23,7 @@ from starlette.types import Message, Receive, Scope, Send
 
 from app.mail import DispatchStatus, MailDispatch, MailMessage
 from app.main import create_app
-from app.modules.account.models import AccountPasswordResetRequest, AccountPasswordToken, User
+from app.modules.account.models import AccountPasswordToken, User
 from app.modules.account.repository import LockedAccount
 from app.modules.account.service import (
     PasswordResetMailComposer,
@@ -32,6 +32,7 @@ from app.modules.account.service import (
     PendingResetMail,
     get_password_reset_service,
 )
+from app.modules.account.service.account_gate import AccountWriteGate
 from tests.conftest import make_test_settings
 
 PATH = "/api/v1/password-reset-requests"
@@ -55,8 +56,12 @@ class Recorder:
     async def get_by_email(self, normalized: str) -> User | None:
         return self.account
 
-    async def lock(self, user_id: uuid.UUID) -> bool:
-        return self.account is not None
+    async def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
+        if self.account is None:
+            return None
+        return LockedAccount(
+            id=user_id, user=self.account, session=cast(Any, self), transaction=cast(Any, None)
+        )
 
     async def get_by_id(self, user_id: uuid.UUID, *, fresh: bool = False) -> User | None:
         return self.account
@@ -73,7 +78,7 @@ class Recorder:
     async def invalidate_open_for_user(self, account: LockedAccount, now: datetime) -> int:
         return 0
 
-    def add(self, row: AccountPasswordResetRequest | AccountPasswordToken) -> None:
+    def add(self, *rows: object) -> None:
         return None
 
     def add_by_user_id(self, row: AccountPasswordToken) -> None:
@@ -96,6 +101,7 @@ class RecordingService(PasswordResetService):
             users=cast(Any, recorder),
             requests=cast(Any, recorder),
             tokens=cast(Any, recorder),
+            gate=AccountWriteGate(cast(Any, recorder), lock=cast(Any, recorder)),
         )
         self._recorder = recorder
 

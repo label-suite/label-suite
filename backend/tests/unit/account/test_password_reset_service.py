@@ -29,6 +29,7 @@ from app.modules.account.service import (
     PasswordResetService,
     PendingResetMail,
 )
+from app.modules.account.service.account_gate import AccountWriteGate
 
 NOW = datetime(2026, 11, 29, 8, 0, tzinfo=UTC)
 BASE = "https://labels.example.test"
@@ -90,13 +91,7 @@ class Doubles:
         self.arguments["get_by_email"] = normalized
         return self.account
 
-    async def lock(self, user_id: uuid.UUID) -> bool:
-        self.calls.append("lock")
-        return self.account is not None
-
-    async def get_by_id(self, user_id: uuid.UUID, *, fresh: bool = False) -> User | None:
-        self.calls.append("get_by_id")
-        return self.account
+    locked: LockedAccount | None = None
 
     # --- MailService ---
     async def enqueue(self, message: MailMessage) -> MailDispatch:
@@ -133,6 +128,26 @@ class RequestsDouble:
         self._d.requests_added.append(row)
 
 
+class LockDouble:
+    """``AccountRowLock`` writing to the shared log: the lock, then the re-read."""
+
+    def __init__(self, doubles: Doubles) -> None:
+        self._d = doubles
+
+    async def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
+        self._d.calls.append("lock")
+        if self._d.account is None:
+            return None
+        self._d.calls.append("get_by_id")
+        self._d.locked = LockedAccount(
+            id=user_id,
+            user=self._d.account,
+            session=cast(Any, self._d),
+            transaction=cast(Any, None),
+        )
+        return self._d.locked
+
+
 class TokensDouble:
     """``PasswordTokenRepository`` writing to the shared log."""
 
@@ -153,6 +168,10 @@ class TokensDouble:
         self._d.calls.append("add_token")
         self._d.links_added.append(row)
 
+    def add(self, account: LockedAccount, row: AccountPasswordToken) -> None:
+        self._d.calls.append("add_token")
+        self._d.links_added.append(row)
+
 
 def _service(doubles: Doubles, base: str | None = BASE) -> PasswordResetService:
     return PasswordResetService(
@@ -164,6 +183,7 @@ def _service(doubles: Doubles, base: str | None = BASE) -> PasswordResetService:
         requests=cast(Any, RequestsDouble(doubles)),
         tokens=cast(Any, TokensDouble(doubles)),
         unsent_link=doubles.record_unsent_link,
+        gate=AccountWriteGate(cast(Any, doubles), lock=cast(Any, LockDouble(doubles))),
     )
 
 
@@ -210,7 +230,8 @@ async def test_an_account_that_may_sign_in_gets_a_new_link_and_a_pending_mail(ki
     assert (link.used_at, link.invalidated_at) == (None, None)
     assert link.token_hash == hash_token(outcome.pending.raw_token)
     assert outcome.pending.to == EMAIL
-    assert doubles.arguments["invalidate_open_for_user"] == (account.id, NOW)
+    assert doubles.locked is not None and doubles.locked.id == account.id
+    assert doubles.arguments["invalidate_open_for_user"] == (doubles.locked, NOW)
 
 
 @pytest.mark.parametrize("kind", INELIGIBLE)

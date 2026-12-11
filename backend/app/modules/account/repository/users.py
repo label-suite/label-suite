@@ -9,7 +9,7 @@ from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import User
-from app.modules.account.repository.locked_account import Credentials, LockedAccount, ensure_held
+from app.modules.account.repository.locked_account import LockedAccount, ensure_held
 from app.modules.account.repository.results import rowcount
 
 __all__ = [
@@ -84,45 +84,6 @@ class UserRepository:
         result = await self._session.execute(select(func.count()).select_from(User))
         return int(result.scalar_one())
 
-    async def link_google_if_unchanged(
-        self,
-        user_id: uuid.UUID,
-        *,
-        credential_version: int,
-        subject: str,
-        google_email: str | None,
-    ) -> bool:
-        """Link the Google account unless the account changed since it was read.
-
-        One conditional ``UPDATE`` that stores ``subject`` and ``google_email``, clears
-        the local password and raises the credential version; it only matches while the
-        account has no Google link, ``credential_version`` still equals what the caller
-        read, and the account is active and not deleted.
-
-        Returns:
-            Whether the row was updated.
-
-        Raises:
-            sqlalchemy.exc.IntegrityError: ``subject`` is linked to another account.
-        """
-        result = await self._session.execute(
-            update(User)
-            .where(
-                User.id == user_id,
-                User.google_subject.is_(None),
-                User.credential_version == credential_version,
-                *_may_sign_in(),
-            )
-            .values(
-                google_subject=subject,
-                google_email=google_email,
-                hashed_password=None,
-                credential_version=User.credential_version + 1,
-            )
-            .execution_options(synchronize_session=False)
-        )
-        return rowcount(result) == 1
-
     async def change_email_if_unchanged(
         self,
         user_id: uuid.UUID,
@@ -161,50 +122,13 @@ class UserRepository:
     async def lock(self, user_id: uuid.UUID) -> bool:
         """Lock the account's row for this transaction, changing nothing.
 
-        The same statement as ``lock_if_credentials_unchanged`` without the credential
-        conditions. Run it before any other write of the transaction, so the ``users``
-        row is always locked before the account's pending Email change.
+        Assigns ``updated_at`` to itself on the row. Run it before any other write of the
+        transaction, so the ``users`` row is always locked before the pending Email change.
 
         Returns:
             Whether the account exists; the row is locked only when ``True``.
         """
         return await self._lock_where(user_id)
-
-    async def lock_if_credentials_unchanged(
-        self, user_id: uuid.UUID, credentials: Credentials
-    ) -> bool:
-        """Lock the account's row for this transaction if its credentials are still ``credentials``.
-
-        One conditional ``UPDATE`` that assigns ``updated_at`` to itself, so no value
-        changes. It matches only while the credential version, the password hash and the
-        Google link all equal what the caller read (``IS NULL`` where there was none)
-        and the account is active and not deleted.
-        A matching row stays locked until the transaction ends, on PostgreSQL as a row
-        lock and on SQLite as the write lock the statement opens, so a concurrent
-        credential change waits for this transaction and cannot commit in between.
-        Run it before any other write of the transaction, so the ``users`` row is
-        always locked first.
-
-        Returns:
-            Whether the credentials were unchanged; the row is locked only when ``True``.
-        """
-        same_hash = (
-            User.hashed_password.is_(None)
-            if credentials.hashed_password is None
-            else User.hashed_password == credentials.hashed_password
-        )
-        same_google = (
-            User.google_subject.is_(None)
-            if credentials.google_subject is None
-            else User.google_subject == credentials.google_subject
-        )
-        return await self._lock_where(
-            user_id,
-            User.credential_version == credentials.credential_version,
-            same_hash,
-            same_google,
-            *_may_sign_in(),
-        )
 
     async def _lock_where(self, user_id: uuid.UUID, *conditions: ColumnElement[bool]) -> bool:
         """Assign ``updated_at`` to itself on the account's row if ``conditions`` hold."""
