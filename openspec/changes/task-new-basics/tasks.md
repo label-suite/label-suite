@@ -388,7 +388,7 @@
   - 前端契約漂移沒有差異：`pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated && test -z "$(git status --porcelain -- frontend/src/api/generated)"`。
   - Worker 的建置輸出：`pnpm --filter frontend build` 後，`frontend/dist/assets/` 有一支由 `dataset-worker.ts` 產生的獨立 `.js` 檔，主程式以同源的相對路徑建立它；`grep -rn "new Worker(\"data:\|new Worker(\"blob:\|URL.createObjectURL" frontend/dist` 與 `frontend/src` 都沒有建立 Worker 的結果（`frontend/nginx.conf` 的 CSP 沒有 `worker-src`，會退回 `script-src`）。
   - `grep -rn "單一項目\|項目對\|single_item\|item_pair\|classification\|Single item\|Item pair" frontend/src --include='*.ts' --include='*.tsx' --include='*.json' | grep -v '\.test\.' | grep -v '\.test-helper\.' | grep -v 'api/generated'` 沒有結果（spec `frontend-i18n`「大分類與輸入類型的名稱不在前端語言檔」）。[@frontend-developer]
-  - 實作備註：英文任務名稱提示改為 `Example: News headline sentiment labeling`，與 ui-design §文案「任務名稱與上傳」表的英文（`Example: News headline sentiment classification`）不同。理由：規格只逐字定中文，英文是本單提案（決議 3），原句含 `classification` 會讓上面的字面 grep 失敗；ui-design 那一列待 ui-ux 同步。
+  - 實作備註：英文任務名稱提示改為 `Example: News headline sentiment labeling`，與 ui-design §文案「任務名稱與上傳」表的英文（`Example: News headline sentiment classification`）不同。理由：規格只逐字定中文，英文是本單提案（決議 3），原句含 `classification` 會讓上面的字面 grep 失敗。ui-design 那一列已同步為 `labeling`（8aa73bb0）。
 
 ## 6. E2E：真實路由的旅程與移交驗收
 
