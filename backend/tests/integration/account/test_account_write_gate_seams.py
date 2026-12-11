@@ -225,3 +225,31 @@ async def test_a_session_from_the_fixtures_mints_as_usual(
     synced = SyncAccountWriteGate(sync_db).enter(user_id, exists)
 
     assert type(synced) is LockedAccount and synced.id == user_id
+
+
+@pytest.mark.parametrize("cls", SERVICES, ids=[c.__name__ for c in SERVICES])
+def test_no_account_service_can_be_subclassed(cls: type) -> None:
+    with pytest.raises(TypeError, match="account_service_is_final"):
+        type("Wrapped", (cls,), {})
+
+
+@pytest.mark.parametrize("cls", SERVICES, ids=[c.__name__ for c in SERVICES])
+async def test_a_service_s_gate_cannot_be_rebound(
+    cls: type, gate_db: AsyncSession, sync_db: Session
+) -> None:
+    service = cls(_session_for(cls, gate_db, sync_db), **_required(cls))
+    gate = service._gate
+
+    with pytest.raises(AttributeError, match="account_gate_already_bound"):
+        service._gate = AccountWriteGate(gate_db)
+
+    assert service._gate is gate
+
+
+async def test_a_gate_s_lock_cannot_be_rebound(gate_db: AsyncSession, sync_db: Session) -> None:
+    for gate, lock in (
+        (AccountWriteGate(gate_db), AccountRowLock(gate_db)),
+        (SyncAccountWriteGate(sync_db), SyncAccountRowLock(sync_db)),
+    ):
+        with pytest.raises(AttributeError):
+            gate._lock = lock  # type: ignore[assignment]
