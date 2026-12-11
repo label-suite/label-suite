@@ -1,10 +1,13 @@
 """The locked account a write to an account receives, and the check that it is still held.
 
-``AccountRowLock`` and ``SyncAccountRowLock`` (``repository/account_lock.py``) are the
-only code that builds a ``LockedAccount``. Every repository write to an account, or to
-the data the account owns, takes one as its first argument and starts with
-``ensure_held``, so a write can only run inside the transaction that locked the account
-(issue #1017, design D3).
+Only the account write gate mints a ``LockedAccount`` (issue #1017, ruling 12): building
+one needs the seal that ``service/account_gate.py`` claims once at import through
+``claim_minting_seal``, and the gate mints only after it locked and re-read the row and
+every declared requirement held. The row locks hand out a plain ``User``. Every
+repository write to an account, or to the data the account owns, takes a
+``LockedAccount`` and starts with ``ensure_held``, which refuses anything the gate did
+not mint (``ForgedAccountLockError``) before it checks that the write runs inside the
+transaction that locked the account (``StaleAccountLockError``).
 
 The check compares ``SessionTransaction`` objects by identity, through SQLAlchemy's
 public ``Session.get_transaction``, ``Session.get_nested_transaction``,
@@ -28,8 +31,10 @@ from app.modules.account.models import User
 __all__ = [
     "Credentials",
     "ForeignRowError",
+    "ForgedAccountLockError",
     "LockedAccount",
     "StaleAccountLockError",
+    "claim_minting_seal",
     "ensure_held",
     "ensure_owned",
     "innermost_transaction",
@@ -76,25 +81,81 @@ class Credentials:
         )
 
 
-@dataclass(frozen=True)
+_seal: object | None = None
+"""The one seal ``LockedAccount`` accepts; claimed once, by ``service/account_gate.py``."""
+
+
+def claim_minting_seal() -> object:
+    """Create and return the seal that mints ``LockedAccount``; only the first call succeeds.
+
+    ``service/account_gate.py`` calls it once at import, so only the gate can mint. There
+    is no function that reads the seal back.
+
+    Raises:
+        RuntimeError: The seal was already claimed.
+    """
+    global _seal
+    if _seal is not None:
+        raise RuntimeError("locked_account_seal_already_claimed")
+    _seal = object()
+    return _seal
+
+
+class ForgedAccountLockError(RuntimeError):
+    """A ``LockedAccount`` was built without the gate's seal, or something else was passed.
+
+    A programming error, not a user-facing condition: it surfaces as a ``500``.
+    """
+
+
 class LockedAccount:
     """An account whose ``users`` row is locked by the current transaction.
 
-    Built only by ``AccountRowLock`` and ``SyncAccountRowLock``. Valid only on
-    ``session`` and only while ``transaction`` is open: it does not cross requests,
-    threads or Celery task arguments.
+    Minted only by the account write gate, after it locked and re-read the row and every
+    declared requirement held; building one needs the seal the gate claimed. Valid only
+    on ``session`` and only while ``transaction`` is open: it does not cross requests,
+    threads or Celery task arguments. Immutable once built.
 
-    Attributes:
-        id: The account's identifier.
+    Args:
+        seal: The gate's seal; anything else raises ``ForgedAccountLockError``.
         user: The account's row, re-read inside the lock.
         session: The async or sync session that took the lock.
         transaction: The innermost transaction open when the lock was taken.
+
+    Raises:
+        ForgedAccountLockError: ``seal`` is not the claimed seal (or none was claimed).
     """
 
-    id: uuid.UUID
+    __slots__ = ("_seal", "session", "transaction", "user")
+
+    _seal: object
     user: User
     session: AsyncSession | Session
     transaction: SessionTransaction
+
+    def __init__(
+        self,
+        seal: object,
+        *,
+        user: User,
+        session: AsyncSession | Session,
+        transaction: SessionTransaction,
+    ) -> None:
+        if _seal is None or seal is not _seal:
+            raise ForgedAccountLockError("locked_account_without_seal")
+        object.__setattr__(self, "_seal", seal)
+        object.__setattr__(self, "user", user)
+        object.__setattr__(self, "session", session)
+        object.__setattr__(self, "transaction", transaction)
+
+    @property
+    def id(self) -> uuid.UUID:
+        """The account's identifier."""
+        return self.user.id
+
+    def __setattr__(self, name: str, value: object) -> None:
+        """Refuse every change: a ``LockedAccount`` is immutable once built."""
+        raise AttributeError("LockedAccount is immutable")
 
 
 def _sync_session(session: AsyncSession | Session) -> Session:
@@ -124,9 +185,15 @@ def ensure_held(account: LockedAccount, session: AsyncSession | Session) -> None
         session: The session the write is about to use.
 
     Raises:
+        ForgedAccountLockError: ``account`` is not a ``LockedAccount`` the gate minted
+            (another type, a subclass, or one without the seal).
         StaleAccountLockError: ``session`` is not the session that took the lock, or
             the transaction that took it (or an enclosing one) has ended.
     """
+    if type(account) is not LockedAccount:
+        raise ForgedAccountLockError("not_a_locked_account")
+    if _seal is None or getattr(account, "_seal", None) is not _seal:
+        raise ForgedAccountLockError("locked_account_without_seal")
     if account.session is not session:
         raise StaleAccountLockError("locked_account_other_session")
     current = innermost_transaction(session)

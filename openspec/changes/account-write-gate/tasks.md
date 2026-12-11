@@ -374,6 +374,12 @@
       - `test_avatar_orphan_sweep_repository.py:36`、`test_deletion_repositories.py:179`
       - `backend/tests/unit/test_account_write_gate_bypasses.py:53,64`
     - 以 `grep -rnE "acquire(_with_active_admins)?\(" backend/tests` 與 `grep -rn "LockedAccount(" backend/tests` 找出其他呼叫點；除了 6.1 的偽造測試，測試裡不得再出現 `LockedAccount(`。
+  - **實作時記下的測試改動**（回傳型別之外）：
+    - `test_account_write_gate.py::test_acquire_rereads_the_row_inside_the_lock`：列鎖改回傳 `User`，斷言從 `account.id`、`account.user.name` 改成對 `User` 的 `reread.id`、`reread.name`；原本的 `ensure_held(account, gate_db)` 換成 `assert type(reread) is User`，因為列鎖交回的值已不能交給 `ensure_held`。
+    - `test_the_sync_lock_hands_back_a_locked_account_held_until_commit` 改名為 `test_the_sync_gate_mints_a_locked_account_held_until_commit`，改經 `SyncAccountWriteGate.enter` 取得；斷言不變。其餘鎖與生命週期的測試改經入口取得，斷言不變。
+    - `backend/tests/unit/account/test_password_reset_service.py`：記錄到的引數不再是替身自己建的 `LockedAccount`，斷言改成比較記錄到的引數的 `.id`：`(recorded.id, at) == (account.id, NOW)`（共同約定機械改動的第二種寫法）。
+    - 單元替身（`test_avatar_orphan_sweep_service.py`、`test_avatar_reclaim_service.py`、`test_password_link_service.py`、`test_password_reset_service.py`、`test_password_reset_router.py`）多了 `session` 屬性與 `get_transaction`／`get_nested_transaction`，讓真的入口能在替身 session 上簽發；`test_avatar_reclaim_service.py` 的替身在 `acquire` 開交易並回帶 `user_id` 的 `User`，對應真的列鎖。斷言不變。
+    - `test_avatar_orphan_sweep_resume.py` 的 `_Interfering` 不再自己設 `self.session`，改用列鎖的唯讀屬性 `session`。
   - 驗證：`cd backend && uv run mypy --strict app`；兩種資料庫各跑 `uv run pytest tests/integration/account/ tests/unit/account/ tests/unit/test_account_write_gate_bypasses.py tests/unit/test_size_limits.py -m 'not redis'`，6.1 的兩個檔全綠。[@backend-developer]
 - [ ] 6.4 修正前反例與並發測試的回歸確認
   - 確認 4.2 的四份反例仍各有違規。G3 退為輔助後，反例的違規規則代號照 sd 的表，不變。

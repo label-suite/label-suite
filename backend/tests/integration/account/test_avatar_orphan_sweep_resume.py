@@ -23,7 +23,6 @@ from app.core.upload_storage import UploadScope
 from app.modules.account.models import AccountAvatarReclaimCandidate, User
 from app.modules.account.repository import (
     AvatarOrphanSweepRepository,
-    LockedAccount,
 )
 from app.modules.account.repository.account_lock import SyncAccountRowLock
 from app.modules.account.service.avatar import AVATAR_POLICY
@@ -308,9 +307,9 @@ class _Interfering(SyncAccountRowLock):
 
     def __init__(self, session: Session, owner: uuid.UUID, act: Callable[[Session], None]) -> None:
         super().__init__(session)
-        self.session, self.owner, self.act = session, owner, act
+        self.owner, self.act = owner, act
 
-    def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
+    def acquire(self, user_id: uuid.UUID) -> User | None:
         if user_id == self.owner:
             self.act(self.session)
         return super().acquire(user_id)

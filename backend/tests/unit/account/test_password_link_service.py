@@ -86,8 +86,13 @@ class Recorder:
     def get_nested_transaction(self) -> None:
         return None
 
-    async def acquire(self, user_id: uuid.UUID) -> LockedAccount:
-        return LockedAccount(user_id, self.user, cast(Any, self), cast(Any, self.transaction))
+    @property
+    def session(self) -> "Recorder":
+        """The recorder is the gate's session as well as its row lock."""
+        return self
+
+    async def acquire(self, user_id: uuid.UUID) -> User:
+        return self.user
 
     async def commit(self) -> None:
         self.events.append("commit")

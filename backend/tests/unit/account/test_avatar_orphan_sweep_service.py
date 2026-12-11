@@ -107,13 +107,13 @@ class _Accounts:
     def __init__(self, avatars: dict[uuid.UUID, str | None] | None = None) -> None:
         self.avatars = {OWNER: None} if avatars is None else avatars
         self.locked: list[uuid.UUID] = []
+        self.session: object = None
 
-    def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
+    def acquire(self, user_id: uuid.UUID) -> User | None:
         self.locked.append(user_id)
         if user_id not in self.avatars:
             return None
-        user = User(id=user_id, avatar_url=self.avatars[user_id])
-        return LockedAccount(user_id, user, cast(Any, None), cast(Any, None))
+        return User(id=user_id, avatar_url=self.avatars[user_id])
 
 
 class _Db:
@@ -123,6 +123,12 @@ class _Db:
         self.commits = 0
         self.rollbacks = 0
         self.commit_error = commit_error
+
+    def get_nested_transaction(self) -> None:
+        return None
+
+    def get_transaction(self) -> object:
+        return self
 
     def commit(self) -> None:
         if self.commit_error is not None and self.commits == 1:
@@ -143,14 +149,17 @@ def _sweep(
     clock: Callable[[], datetime] = lambda: NOW,
     timer: Callable[[], float] = lambda: 0.0,
 ) -> AvatarOrphanSweepOutcome:
+    session = db or _Db()
+    lock = accounts or _Accounts()
+    lock.session = session
     return AvatarOrphanSweepService(
-        cast(Session, db or _Db()),
+        cast(Session, session),
         listing=cast(UploadListing, listing),
         policy=policy,
         clock=clock,
         timer=timer,
         repository=cast(AvatarOrphanSweepRepository, repository or _Repository()),
-        gate=SyncAccountWriteGate(cast(Session, None), lock=cast(Any, accounts or _Accounts())),
+        gate=SyncAccountWriteGate(cast(Session, session), lock=cast(Any, lock)),
     ).sweep(DEADLINE)
 
 

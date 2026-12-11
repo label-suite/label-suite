@@ -91,7 +91,11 @@ class Doubles:
         self.arguments["get_by_email"] = normalized
         return self.account
 
-    locked: LockedAccount | None = None
+    def get_nested_transaction(self) -> None:
+        return None
+
+    def get_transaction(self) -> object:
+        return self
 
     # --- MailService ---
     async def enqueue(self, message: MailMessage) -> MailDispatch:
@@ -134,18 +138,17 @@ class LockDouble:
     def __init__(self, doubles: Doubles) -> None:
         self._d = doubles
 
-    async def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
+    @property
+    def session(self) -> Doubles:
+        """The shared doubles are the gate's session."""
+        return self._d
+
+    async def acquire(self, user_id: uuid.UUID) -> User | None:
         self._d.calls.append("lock")
         if self._d.account is None:
             return None
         self._d.calls.append("get_by_id")
-        self._d.locked = LockedAccount(
-            id=user_id,
-            user=self._d.account,
-            session=cast(Any, self._d),
-            transaction=cast(Any, None),
-        )
-        return self._d.locked
+        return self._d.account
 
 
 class TokensDouble:
@@ -221,8 +224,8 @@ async def test_an_account_that_may_sign_in_gets_a_new_link_and_a_pending_mail(ki
     assert (link.used_at, link.invalidated_at) == (None, None)
     assert link.token_hash == hash_token(outcome.pending.raw_token)
     assert outcome.pending.to == EMAIL
-    assert doubles.locked is not None and doubles.locked.id == account.id
-    assert doubles.arguments["invalidate_open_for_user"] == (doubles.locked, NOW)
+    recorded, at = doubles.arguments["invalidate_open_for_user"]
+    assert (recorded.id, at) == (account.id, NOW)
 
 
 @pytest.mark.parametrize("kind", INELIGIBLE)

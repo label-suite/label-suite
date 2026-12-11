@@ -28,7 +28,6 @@ from app.modules.account.repository import (
     ManagedUserRepository,
     UserDeletionRequestRepository,
 )
-from app.modules.account.repository.account_lock import AccountRowLock
 from tests.factories.accounts import add_user, reload_user, sessions_of
 from tests.support.locked import locked
 from tests.support.profile import set_user
@@ -176,8 +175,7 @@ async def test_source_info_is_cleared_for_that_account_only(account_db: AsyncSes
 
 async def test_a_deletion_request_is_recorded(account_db: AsyncSession) -> None:
     user = await add_user(account_db)
-    account = await AccountRowLock(account_db).acquire(user.id)
-    assert account is not None
+    account = await locked(account_db, user)
 
     await UserDeletionRequestRepository(account_db).add(account, NOW)
     await account_db.commit()

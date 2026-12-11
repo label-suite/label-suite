@@ -24,7 +24,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.auth import Principal
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import User
-from app.modules.account.repository import LockedAccount
 from app.modules.account.repository.account_lock import AccountRowLock
 from app.modules.account.service import LastAdminError, SessionService, UserAdminService
 from app.modules.account.service.account_gate import AccountWriteGate
@@ -44,7 +43,7 @@ class HoldingAdmins(AccountRowLock):
         super().__init__(session)
         self._while_locked = while_locked
 
-    async def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
+    async def acquire(self, user_id: uuid.UUID) -> User | None:
         """Hand control to ``while_locked``, then lock the target as usual.
 
         ``acquire_with_active_admins`` calls this right after the administrators are locked.

@@ -30,7 +30,7 @@ from app.modules.account.models import (
     AccountRefreshToken,
     User,
 )
-from app.modules.account.repository import LockedAccount, UserRepository
+from app.modules.account.repository import UserRepository
 from app.modules.account.repository.account_lock import AccountRowLock
 from app.modules.account.service import (
     AccountUpdateConflictError,
@@ -230,7 +230,7 @@ class PausingLock(AccountRowLock):
         super().__init__(db)
         self._pause = pause
 
-    async def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
+    async def acquire(self, user_id: uuid.UUID) -> User | None:
         await self._pause()
         return await super().acquire(user_id)
 

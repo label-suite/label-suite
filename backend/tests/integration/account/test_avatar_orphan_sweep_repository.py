@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.celery_app import worker_session
 from app.core.upload_listing import UploadListCursor
 from app.modules.account.repository import AvatarOrphanSweepRepository
-from app.modules.account.repository.account_lock import SyncAccountRowLock
+from app.modules.account.service.account_gate import AccountRequirement, SyncAccountWriteGate
 from tests.factories.accounts import add_user
 from tests.support.avatar_sweeps import ScanState, SweepHarness
 
@@ -31,10 +31,9 @@ def _write(sweeps: SweepHarness, action: str, *args: object) -> bool:
 def _insert(
     sweeps: SweepHarness, user_id: uuid.UUID, key: str, confirmed: datetime, eligible: datetime
 ) -> None:
-    """Lock the account as the sweep's gate would, then insert the candidate and commit."""
+    """Lock the account through the sweep's gate, then insert the candidate and commit."""
     with worker_session(sweeps.worker) as db:
-        account = SyncAccountRowLock(db).acquire(user_id)
-        assert account is not None
+        account = SyncAccountWriteGate(db).enter(user_id, AccountRequirement(state="exists"))
         AvatarOrphanSweepRepository(db).insert_candidate_if_absent(
             account, key, confirmed, eligible
         )

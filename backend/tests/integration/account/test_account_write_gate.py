@@ -1,8 +1,9 @@
 """The account row lock and the lifetime of the locked account it hands out.
 
 ``AccountRowLock`` and ``SyncAccountRowLock`` are the only code that locks a ``users``
-row; they re-read the row inside the lock and hand back a ``LockedAccount``.
-``ensure_held`` accepts that value only on the session that took it and only while the
+row; they re-read the row inside the lock and hand back a plain ``User``. The gate
+mints the ``LockedAccount`` (ruling 12), and ``ensure_held`` accepts it only on the
+session that took it and only while the
 transaction that took it is still open (system-design §入口的介面, design D3). Runs on
 both databases: SQLite through a file under ``tmp_path``, PostgreSQL through
 ``TEST_DATABASE_URL``.
@@ -64,6 +65,11 @@ def sync_db(account_db: AsyncSession, tmp_path: Path) -> Iterator[Session]:
         engine.dispose()
 
 
+async def _enter(db: AsyncSession, user_id: uuid.UUID) -> LockedAccount:
+    """Lock the account through the gate, the only place that mints a ``LockedAccount``."""
+    return await AccountWriteGate(db).enter(user_id, AccountRequirement(state="exists"))
+
+
 async def _rename(db: AsyncSession, user_id: uuid.UUID, name: str) -> None:
     await db.execute(update(User).where(User.id == user_id).values(name=name))
     await db.commit()
@@ -77,12 +83,12 @@ async def test_acquire_rereads_the_row_inside_the_lock(
     assert stale is not None
     await _rename(account_db, user.id, "李大華")
 
-    account = await AccountRowLock(gate_db).acquire(user.id)
+    reread = await AccountRowLock(gate_db).acquire(user.id)
 
-    assert account is not None
-    assert account.id == user.id
-    assert account.user.name == "李大華"
-    ensure_held(account, gate_db)
+    assert reread is not None
+    assert reread.id == user.id
+    assert reread.name == "李大華"
+    assert type(reread) is User
 
 
 async def test_acquire_returns_none_for_an_account_that_does_not_exist(
@@ -96,8 +102,7 @@ async def test_a_locked_account_is_stale_once_its_transaction_ends(
     account_db: AsyncSession, gate_db: AsyncSession, ending: str
 ) -> None:
     user = await add_user(account_db)
-    account = await AccountRowLock(gate_db).acquire(user.id)
-    assert account is not None
+    account = await _enter(gate_db, user.id)
 
     await (gate_db.commit() if ending == "commit" else gate_db.rollback())
     # A new transaction on the same session is not the one that took the lock.
@@ -111,8 +116,7 @@ async def test_a_locked_account_is_refused_on_another_session(
     account_db: AsyncSession, gate_db: AsyncSession
 ) -> None:
     user = await add_user(account_db)
-    account = await AccountRowLock(gate_db).acquire(user.id)
-    assert account is not None
+    account = await _enter(gate_db, user.id)
 
     with pytest.raises(StaleAccountLockError):
         ensure_held(account, account_db)
@@ -122,8 +126,7 @@ async def test_a_savepoint_inside_the_locked_transaction_keeps_the_lock_held(
     account_db: AsyncSession, gate_db: AsyncSession
 ) -> None:
     user = await add_user(account_db)
-    account = await AccountRowLock(gate_db).acquire(user.id)
-    assert account is not None
+    account = await _enter(gate_db, user.id)
 
     savepoint = await gate_db.begin_nested()
     ensure_held(account, gate_db)
@@ -141,8 +144,7 @@ async def test_a_lock_taken_inside_a_savepoint_is_stale_once_the_savepoint_ends(
     user = await add_user(account_db)
     await gate_db.get(User, user.id)
     savepoint = await gate_db.begin_nested()
-    account = await AccountRowLock(gate_db).acquire(user.id)
-    assert account is not None
+    account = await _enter(gate_db, user.id)
     ensure_held(account, gate_db)
 
     await (savepoint.commit() if ending == "commit" else savepoint.rollback())
@@ -176,12 +178,12 @@ async def test_acquire_with_active_admins_locks_the_admins_before_the_target(
     assert "users.id" in statements[1]
 
 
-async def test_the_sync_lock_hands_back_a_locked_account_held_until_commit(
+async def test_the_sync_gate_mints_a_locked_account_held_until_commit(
     account_db: AsyncSession, sync_db: Session
 ) -> None:
     user = await add_user(account_db)
 
-    account = SyncAccountRowLock(sync_db).acquire(user.id)
+    account = SyncAccountWriteGate(sync_db).enter(user.id, AccountRequirement(state="exists"))
 
     assert isinstance(account, LockedAccount)
     assert account.user.email == user.email

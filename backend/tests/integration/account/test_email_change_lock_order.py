@@ -24,7 +24,7 @@ from app.core.celery_app import create_celery_app
 from app.core.passwords import PasswordHasher
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.mail import MailService
-from app.modules.account.models import AccountEmailChangeRequest
+from app.modules.account.models import AccountEmailChangeRequest, User
 from app.modules.account.repository import (
     EmailChangeRequestRepository,
     LockedAccount,
@@ -70,7 +70,7 @@ class RecordingLock(AccountRowLock):
         super().__init__(session)
         self._calls = calls
 
-    async def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
+    async def acquire(self, user_id: uuid.UUID) -> User | None:
         """Record, then lock."""
         self._calls.append("lock users")
         return await super().acquire(user_id)
@@ -178,7 +178,7 @@ async def test_a_link_for_a_vanished_account_is_unusable_and_kept(
     calls: list[str] = []
 
     class VanishedLock(RecordingLock):
-        async def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
+        async def acquire(self, user_id: uuid.UUID) -> User | None:
             """Record, and find no account."""
             self._calls.append("lock users")
             return None

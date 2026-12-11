@@ -24,8 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.auth import AuthenticationRequiredError, Principal
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.core.upload_storage import UploadStorage
-from app.modules.account.models import AccountAvatarReclaimCandidate
-from app.modules.account.repository import LockedAccount
+from app.modules.account.models import AccountAvatarReclaimCandidate, User
 from app.modules.account.repository.account_lock import AccountRowLock
 from app.modules.account.schemas import ProfileUpdateRequest
 from app.modules.account.service import SessionService, UserAdminService, UserDeletionService
@@ -49,7 +48,7 @@ class PausingLock(AccountRowLock):
         super().__init__(session)
         self._before_lock: Callable[[], Awaitable[None]] | None = before_lock
 
-    async def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
+    async def acquire(self, user_id: uuid.UUID) -> User | None:
         """Hand control to ``before_lock`` the first time, then lock."""
         if self._before_lock is not None:
             pending, self._before_lock = self._before_lock, None

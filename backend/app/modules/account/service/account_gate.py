@@ -14,6 +14,10 @@ A lock conflict (SQLite busy, PostgreSQL serialization failure) propagates uncha
 for the caller's ``is_write_conflict``. ``AccountGateRefused`` is not an ``AppError``,
 so a path that forgets to map it answers ``500`` instead of some unrelated error code.
 
+Only the gate mints a ``LockedAccount`` (ruling 12): it claims the seal at import, the
+row lock hands it a plain ``User``, and the account is minted only after every declared
+requirement held, so a refusal leaves nothing behind.
+
 Not exported from ``service/__init__.py``: it is internal to the account module.
 """
 
@@ -25,8 +29,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app.modules.account.models import User
-from app.modules.account.repository import Credentials, LockedAccount
+from app.modules.account.repository import Credentials, LockedAccount, claim_minting_seal
 from app.modules.account.repository.account_lock import AccountRowLock, SyncAccountRowLock
+from app.modules.account.repository.locked_account import innermost_transaction
 
 __all__ = [
     "AccountGateRefused",
@@ -92,13 +97,40 @@ def _first_failure(user: User, requirement: AccountRequirement) -> GateFailure |
     return None
 
 
-def _checked(account: LockedAccount | None, requirement: AccountRequirement) -> LockedAccount:
-    if account is None:
+_SEAL = claim_minting_seal()
+"""The seal that mints ``LockedAccount``; claimed here once, at import (ruling 12)."""
+
+
+def _mint(
+    user: User | None,
+    user_id: uuid.UUID,
+    requirement: AccountRequirement,
+    session: AsyncSession | Session,
+) -> LockedAccount:
+    """Check the re-read ``user`` against ``requirement`` and only then mint the account.
+
+    Raises:
+        AccountGateRefused: A requirement does not hold; nothing is minted.
+        RuntimeError: The lock handed back another account, or no transaction is open.
+    """
+    if user is None:
         raise AccountGateRefused("missing")
-    failure = _first_failure(account.user, requirement)
+    if user.id != user_id:
+        raise RuntimeError("account_lock_other_account")
+    failure = _first_failure(user, requirement)
     if failure is not None:
         raise AccountGateRefused(failure)
-    return account
+    transaction = innermost_transaction(session)
+    if transaction is None:
+        raise RuntimeError("account_lock_without_transaction")
+    return LockedAccount(_SEAL, user=user, session=session, transaction=transaction)
+
+
+def _own_lock[L: (AccountRowLock, SyncAccountRowLock)](lock: L, session: object) -> L:
+    """Return ``lock`` if it was built on ``session``; a lock on another session is refused."""
+    if lock.session is not session:
+        raise RuntimeError("account_lock_other_session")
+    return lock
 
 
 class AccountWriteGate:
@@ -107,11 +139,13 @@ class AccountWriteGate:
     Args:
         session: The async session whose transaction the calling service owns.
         lock: The row lock to use; tests pass a subclass to pause around it
-            (testing-agent-rules T6). Defaults to ``AccountRowLock(session)``.
+            (testing-agent-rules T6). Defaults to ``AccountRowLock(session)``; a lock
+            built on another session raises ``RuntimeError("account_lock_other_session")``.
     """
 
     def __init__(self, session: AsyncSession, *, lock: AccountRowLock | None = None) -> None:
-        self._lock = lock if lock is not None else AccountRowLock(session)
+        self._session = session
+        self._lock = AccountRowLock(session) if lock is None else _own_lock(lock, session)
 
     async def enter(
         self,
@@ -138,10 +172,10 @@ class AccountWriteGate:
             AccountGateRefused: A requirement does not hold; the caller rolls back.
         """
         if with_active_admins:
-            account = await self._lock.acquire_with_active_admins(user_id)
+            user = await self._lock.acquire_with_active_admins(user_id)
         else:
-            account = await self._lock.acquire(user_id)
-        return _checked(account, requirement)
+            user = await self._lock.acquire(user_id)
+        return _mint(user, user_id, requirement, self._session)
 
 
 class SyncAccountWriteGate:
@@ -150,11 +184,13 @@ class SyncAccountWriteGate:
     Args:
         session: The sync session whose transaction the calling job owns.
         lock: The row lock to use; tests pass a subclass. Defaults to
-            ``SyncAccountRowLock(session)``.
+            ``SyncAccountRowLock(session)``; a lock built on another session raises
+            ``RuntimeError("account_lock_other_session")``.
     """
 
     def __init__(self, session: Session, *, lock: SyncAccountRowLock | None = None) -> None:
-        self._lock = lock if lock is not None else SyncAccountRowLock(session)
+        self._session = session
+        self._lock = SyncAccountRowLock(session) if lock is None else _own_lock(lock, session)
 
     def enter(self, user_id: uuid.UUID, requirement: AccountRequirement) -> LockedAccount:
         """Lock the account, re-read it and check ``requirement``.
@@ -169,4 +205,4 @@ class SyncAccountWriteGate:
         Raises:
             AccountGateRefused: A requirement does not hold; the caller rolls back.
         """
-        return _checked(self._lock.acquire(user_id), requirement)
+        return _mint(self._lock.acquire(user_id), user_id, requirement, self._session)

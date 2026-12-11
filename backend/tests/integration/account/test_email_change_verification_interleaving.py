@@ -22,7 +22,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import AccountEmailChangeRequest, User
-from app.modules.account.repository import LockedAccount
 from app.modules.account.repository.account_lock import AccountRowLock
 from app.modules.account.service import (
     EmailChangeVerificationService,
@@ -51,7 +50,7 @@ class PausingLock(AccountRowLock):
         super().__init__(session)
         self._before_lock: Concurrent | None = before_lock
 
-    async def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
+    async def acquire(self, user_id: uuid.UUID) -> User | None:
         if self._before_lock is not None:
             pending, self._before_lock = self._before_lock, None
             await pending()

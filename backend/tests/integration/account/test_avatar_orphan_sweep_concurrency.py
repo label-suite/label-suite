@@ -17,7 +17,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.upload_storage import UploadStorage
-from app.modules.account.repository import LockedAccount
+from app.modules.account.models import User
 from app.modules.account.repository.account_lock import SyncAccountRowLock
 from app.modules.account.schemas import ProfileUpdateRequest
 from app.modules.account.service.avatar import AvatarReference, avatar_scope
@@ -69,7 +69,7 @@ class _Holding(SyncAccountRowLock):
     locked = threading.Event()
     release = threading.Event()
 
-    def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
+    def acquire(self, user_id: uuid.UUID) -> User | None:
         result = super().acquire(user_id)
         _Holding.locked.set()
         assert _Holding.release.wait(10)
@@ -81,7 +81,7 @@ class _Reaching(SyncAccountRowLock):
 
     reaching = threading.Event()
 
-    def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
+    def acquire(self, user_id: uuid.UUID) -> User | None:
         _Reaching.reaching.set()
         return super().acquire(user_id)
 

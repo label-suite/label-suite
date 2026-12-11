@@ -28,8 +28,10 @@ from app.modules.account.repository.email_changes import (
 from app.modules.account.repository.locked_account import (
     Credentials,
     ForeignRowError,
+    ForgedAccountLockError,
     LockedAccount,
     StaleAccountLockError,
+    claim_minting_seal,
     ensure_held,
     ensure_owned,
 )
@@ -66,6 +68,7 @@ __all__ = [
     "EmailChangeRequestRepository",
     "EmailChangeSnapshot",
     "ForeignRowError",
+    "ForgedAccountLockError",
     "LockedAccount",
     "ManagedUserRepository",
     "NotificationPreferenceRepository",
@@ -78,6 +81,7 @@ __all__ = [
     "UserFilters",
     "UserNameRow",
     "UserRepository",
+    "claim_minting_seal",
     "ensure_held",
     "ensure_owned",
 ]

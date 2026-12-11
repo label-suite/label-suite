@@ -56,12 +56,19 @@ class Recorder:
     async def get_by_email(self, normalized: str) -> User | None:
         return self.account
 
-    async def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
-        if self.account is None:
-            return None
-        return LockedAccount(
-            id=user_id, user=self.account, session=cast(Any, self), transaction=cast(Any, None)
-        )
+    @property
+    def session(self) -> "Recorder":
+        """The recorder is the gate's session as well as its row lock."""
+        return self
+
+    def get_nested_transaction(self) -> None:
+        return None
+
+    def get_transaction(self) -> object:
+        return self
+
+    async def acquire(self, user_id: uuid.UUID) -> User | None:
+        return self.account
 
     async def get_by_id(self, user_id: uuid.UUID, *, fresh: bool = False) -> User | None:
         return self.account
