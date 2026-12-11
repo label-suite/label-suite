@@ -609,6 +609,7 @@
   - `backend/tests/support/locked.py` 刪掉 `GateDouble`、`SyncGateDouble`、`StandIn`，保留 `locked(db, user)`（經真入口）與 `pause_once`，模組 docstring 同步。
   - 驗證：`grep -rnE "GateDouble|StandIn" backend/` 為 0；`grep -rnE "\bgate=" backend/tests` 為 0（7.1 的 `TypeError` 參數化測試除外）；後端全套測試在兩種資料庫全綠。[@backend-developer]
 - [x] 7.6 靜態規則 G6（sd 同節 G6 一段）
+  - **D12 後續之三更正**（不改本 task 的勾選）：下面「在宣告它們的 `__init__` 以外指派 `._gate`、`._lock`」允許任何 `__init__`，已被第 8 組 8.4 收窄成只有 18 個 service 與兩個入口自己類別本體的 `__init__`，並加上擋子類別的檢查。
   - 在 `backend/tests/support/account_write_gate_check.py` 新增 G6（必要時拆一個 `account_write_gate_seams.py`，以守住 B11）。
   - 已落地的紀錄：7.1 的執行時測試為了守住 B11，已另外拆出 `backend/tests/integration/account/test_account_write_gate_seams.py`（service 不收入口、四個類別不能繼承、session 型別的案例）。這和 G6 的檢查器檔不同，PR 說明要列出。掃描範圍是 `backend/app/`，不含 `tests/`。G6 擋：
     - 任何呼叫傳 `gate=`、`lock=`、`pause=`、`hasher=`（`ReauthLimitService` 例外）或 sd 參數盤點表裡寫入用 repository 的參數名（`users`、`managed`、`tokens`、`email_changes`、`requests`、`preferences`、`avatar_reclaims`、`deletion_requests`、`changes`、`refresh_tokens`、兩個每日工作的 `repository`）。只看關鍵字名稱，所以用別名呼叫也擋得到。
@@ -641,6 +642,81 @@
   - 另跑 semgrep，指令同 CI 的 `semgrep` job（`.github/workflows/ci.yml`）。
   - `grep -rnE "\bgate=" backend/app` 除了入口類別本身以外為 0；`grep -rnE "GateDouble|StandIn" backend/` 為 0；`grep -rn "check_requirement" backend/tests` 為 0。[@backend-developer]
   - 已落地的紀錄：`grep -rnE "(^|[^A-Za-z_])gate=" backend/tests` 剩下的都是刻意的：7.1 的 `TypeError` 參數化測試、G6 的違規樣本，以及檢查器說明文字。
+
+## 8. 帳號 service 不可繼承，入口綁定一次（決議 12 的後續之三）
+
+依據：system-design §service 自己建入口，不收外來的入口（「帳號 service 也不可繼承，`_gate` 綁定後不能換」、G6 一段、「目前繼承這 18 個 service 的類別」表）；design「D12 的後續之三」；spec `backend-code-boundaries` 的四個 Scenario：「帳號 service 不能被繼承」「service 的入口與入口的列鎖綁定後不能再換」「會建入口的 service 都在名單上且不可繼承」「繼承帳號 service 的類別在 app 與 tests 都被回報」，以及修改過的「傳替換協作者的參數或事後改入口時檢查失敗」。
+
+8.2 一套上裝飾器，測試裡繼承 service 的替身就會在 import 時失敗，所以 8.2 與 8.3 之間允許紅燈，8.3 結束時要全綠。其餘照共同約定：機械改動規則、兩種資料庫、`test_size_limits.py`。
+
+- [ ] 8.1 執行時與發現式測試（新增測試，先紅燈）
+  - 在 `backend/tests/integration/account/test_account_write_gate_seams.py` 新增下列測試，兩種資料庫都跑：
+    - 18 個 service 參數化：定義子類別丟 `TypeError`，訊息含 `account_service_is_final`。
+    - 建好的 service 再指派 `_gate`，丟 `AttributeError("account_gate_already_bound")`，原本的入口不變。
+    - 兩個入口建好後再指派 `_lock` 丟 `AttributeError`。
+  - 新增發現式測試，可放同檔，或為守 B11 另開 `backend/tests/integration/account/test_account_service_discovery.py`：
+    - 匯入 `app/modules/account/service/` 底下每個模組，以 `ast` 找出所有在 `__init__` 指派 `self._gate` 的類別。
+    - 斷言找到的集合恰等於 18 個 service 的名單，名單只寫在測試裡。
+    - 對每一個，執行時都斷言：不能定義子類別、不能重新綁定 `_gate`。
+  - 驗證：兩種資料庫各跑這些檔，紅燈原因是 service 仍可繼承、`_gate` 可重新指派。[@backend-developer]
+- [ ] 8.2 `@sealed_service` 與 18 個 service、入口的 `_lock`
+  - `backend/app/modules/account/service/account_gate.py` 新增類別裝飾器 `sealed_service`，同時套上 `typing.final`：
+    - 設 `__init_subclass__`，一律丟 `TypeError("account_service_is_final")`。
+    - 設 `__setattr__`：`_gate` 有值之後再指派，丟 `AttributeError("account_gate_already_bound")`；其他屬性照常。
+  - 在 7.2 列的 18 個 service 類別上都套 `@sealed_service`。
+  - 兩個入口加上同一種 `__setattr__`，讓 `_lock` 只能在建構時指派一次。
+  - 驗證：`cd backend && uv run mypy --strict app`（`typing.final` 讓 mypy 也擋子類別）；8.1 中不需要測試替身的那些測試轉綠。[@backend-developer]
+- [ ] 8.3 測試替身改寫（機械改動，斷言不變；sd「目前繼承這 18 個 service 的類別」表）
+  - 新增 `backend/tests/support/sessions.py` 的 `FailingRevocation`：
+    - 建構時收一個真的 `SessionService` 與要丟的錯。
+    - `revoke_all` 丟那個錯，其餘屬性以 `__getattr__` 轉給真的那一個。
+    - 用 `cast(SessionService, …)` 交給 `sessions=`。
+  - 逐檔改寫：
+
+    | 檔                                                                          | 原本的子類別                                   | 改成                                                                                                                         |
+    | :-------------------------------------------------------------------------- | :--------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------- |
+    | `backend/tests/unit/account/test_google_link_router.py:39`                  | `RefusingLinks(GoogleLinkService)`             | 不繼承的普通類別，只實作 `complete`；交給 `dependency_overrides` 時用 `cast(GoogleLinkService, …)`                           |
+    | `backend/tests/unit/account/test_google_change_router.py:40`                | `RefusingChanges(GoogleAccountChangeService)`  | 同上，用 `cast(GoogleAccountChangeService, …)`                                                                               |
+    | `backend/tests/unit/account/test_google_change_router.py:122`               | `NotifyingChanges(GoogleAccountChangeService)` | 同上，實作 `complete` 與 `notify`                                                                                            |
+    | `backend/tests/integration/account/test_password_link_service.py:54`        | `FailingSessions(SessionService)`              | `FailingRevocation(real, <原本丟的錯>)`                                                                                      |
+    | `backend/tests/integration/account/test_google_change_failures.py:388`      | `FailingSessions(SessionService)`              | 同上                                                                                                                         |
+    | `backend/tests/integration/account/test_password_change_atomicity.py:53`    | `FailingSessions(SessionService)`              | 同上                                                                                                                         |
+    | `backend/tests/integration/account/test_email_change_cancellation.py:73`    | `FailingSessions(SessionService)`              | 同上                                                                                                                         |
+    | `backend/tests/integration/account/test_email_change_atomicity.py:39`       | `RevocationFails(SessionService)`              | `FailingRevocation(real, RuntimeError("revoke_all failed"))`                                                                 |
+    | `backend/tests/integration/account/test_self_service_after_deletion.py:235` | `PausingSessions(SessionService)`              | 函式 `_pausing_sessions(db, pause) -> SessionService`，回傳 `SessionService(db, codec=…, csrf_key=…, pause=_pausing(pause))` |
+
+  - 失敗注入的位置（`revoke_all`）、時機與錯誤型別都不變；這些檔的 `assert` 行不變。
+  - 用 `grep -rnE "class \w+\((ProfileService|NotificationPreferenceService|EmailChangeService|EmailChangeVerificationService|GoogleLoginService|GoogleLinkService|GoogleAccountChangeService|PasswordLoginService|PasswordChangeService|PasswordResetService|PasswordLinkService|RegistrationService|SessionService|UserAdminService|UserDeletionService|UserInvitationService|AvatarReclaimService|AvatarOrphanSweepService)\)" backend/` 確認為 0。
+  - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/ -m 'not redis'`，全綠；`uv run pytest tests/unit/test_size_limits.py`。[@backend-developer]
+- [ ] 8.4 G6 收窄並擋子類別（sd §架構測試的規則 G6）
+  - 改 `backend/tests/support/account_write_gate_check.py` 與 7.6 拆出的 G6 檢查器檔：
+    - 只有 18 個 service 與兩個入口自己類別本體裡的 `__init__`，可以指派 `self._gate`／`self._lock`。以 `ClassDef` 名稱加所在的完整路徑判斷：子類別的 `__init__`、同名但不同路徑的類別、其他類別都不算。
+    - 新增擋 `setattr(x, "_gate", …)`、`setattr(x, "_lock", …)`、`object.__setattr__(x, "_gate"|"_lock", …)`。
+    - 新增掃描 `tests/`，擋在 `app/` 或 `tests/` 定義繼承 18 個 service 之一的類別，含以別名或 `import … as` 繼承。這一項在 `tests/` 也生效；G6 其他項仍只掃 `app/`。
+    - 檔頭 R8「放過的寫法」補上：改 `vars(service)`、`__dict__`。
+  - 先寫測試，改 `backend/tests/unit/test_account_write_gate.py`、`backend/tests/unit/test_account_write_gate_bypasses.py`。
+    - 違規樣本，每個都要回報 G6：
+      - 子類別先 `super().__init__()` 再指派 `self._gate`。
+      - 另一個路徑的同名類別在 `__init__` 指派 `self._gate`。
+      - `setattr(service, "_gate", x)`、`object.__setattr__(gate, "_lock", x)`。
+      - `tests/` 裡的 `class X(SessionService)`，以及以別名繼承。
+    - 正向樣本，都是零違規：18 個 service 自己的 `__init__` 指派、兩個入口自己的 `__init__` 指派。
+    - 真實的 `backend/app/` 與 `backend/tests/` 零違規。
+  - 驗證：`cd backend && uv run pytest tests/unit/test_account_write_gate.py tests/unit/test_account_write_gate_bypasses.py tests/unit/test_size_limits.py`。[@backend-developer]
+- [ ] 8.5 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（D11）
+  - §帳號寫入入口 依實作校正：`@sealed_service`、`typing.final`、`account_service_is_final`、`account_gate_already_bound`、入口的 `_lock` 只能綁定一次、G6 收窄與擋子類別、發現式測試。
+  - §決策紀錄 **只新增一列**「已落地並依實作校正」，較早的列一律不動。
+  - 驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@backend-developer]
+- [ ] 8.6 B16 同步 D12 的後續之三
+  - `docs/development/rules/backend-agent-rules.mdx` 的 B16 補上：18 個 service 不可繼承、`_gate` 與 `_lock` 只能綁定一次、G6 收窄並擋子類別，以及新的「放過的寫法」（`vars()`／`__dict__`）。§決策紀錄 補一列。
+  - 驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@technical-writer]
+- [ ] 8.7 收尾
+  - 跑共同約定的後端全套檢查七項，兩種資料庫都跑，PostgreSQL 0 skipped。本組不改 API，第 6、7 項要沒有差異。
+  - 跑 CI `semgrep` job 的三個步驟（`.github/workflows/ci.yml`）：
+    - `semgrep --test .semgrep/`
+    - `semgrep scan --error --config .semgrep/label-suite.yml --config .semgrep/label-suite-token-shape.test.yml backend/ frontend`
+    - `semgrep scan --error --x-ignore-semgrepignore-files --config .semgrep/test-boundaries.yml backend/`
+  - 8.3 的子類別 grep 為 0；`grep -rn "@sealed_service" backend/app/modules/account/service` 恰為 18 處。[@backend-developer]
 
 ## Workflow follow-up
 

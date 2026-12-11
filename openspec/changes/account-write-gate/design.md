@@ -201,6 +201,25 @@ G1 的例外清單，每一項的理由如下（clarification Q6；新增一項�
   - 密碼重設路由的時序測試移到真的 app 上，只在第三方邊界觀察，斷言不變。
 - **替代方案**：保留 `gate=`，改用型別白名單（`type(gate) is AccountWriteGate`）。不採用：包裝物件只要在別處持有真入口就能繞過，而且測試要的其實只是暫停。
 
+### D12 的後續之三：帳號 service 不可繼承，入口綁定一次
+
+依據：system-design §service 自己建入口，不收外來的入口（決議 12 的後續）中「帳號 service 也不可繼承，`_gate` 綁定後不能換」，以及「目前繼承這 18 個 service 的類別」表；Codex 第五輪審查的 High。屬決議 12 的範圍，不需要新的維護者決議。
+
+- **問題**：G6 允許任何 `__init__` 指派 `self._gate`。子類別可以先 `super().__init__()`，再把入口換成用較弱前提呼叫真入口的包裝物件；繼承下來的寫入方法照樣拿到帶 seal 的 `LockedAccount`。
+- **決策**：
+  - `account_gate.py` 新增類別裝飾器 `@sealed_service`，同時標 `typing.final`，套在 18 個 service 上。它做兩件事：`__init_subclass__` 丟 `TypeError("account_service_is_final")`；`_gate` 有值之後再指派，丟 `AttributeError("account_gate_already_bound")`。
+  - 兩個入口的 `_lock` 同樣只能綁定一次。
+  - G6 收窄：只有 18 個 service 與兩個入口自己類別本體的 `__init__` 可以指派，以 `ClassDef` 名稱加完整路徑判斷。另外擋兩件事：以 `setattr`／`object.__setattr__` 帶字面 `"_gate"`、`"_lock"`；在 `app/` 或 `tests/` 繼承 18 個 service。
+  - 新增一個發現式的執行時測試：自己找出所有指派 `self._gate` 的類別，和名單比對，並逐一驗證不能繼承、不能重新綁定。這樣日後新增的 service 漏了裝飾器時，測試會失敗。
+- **仍靠審查**：改 `vars(service)` 或 `__dict__`，和 `exec`／`eval` 同類，列進 B16「檢查放過的寫法」。
+- **測試替身**：照 sd 的表改寫，斷言不變：
+  - 三個 router 單元測試的子類別，改成不繼承的普通類別，再 `cast` 成 service 型別。
+  - `FailingSessions`／`RevocationFails` 改成組合的 `tests/support/sessions.py::FailingRevocation`。
+  - `PausingSessions` 改成回傳真 `SessionService(pause=…)` 的函式。
+- **替代方案**：
+  - 只靠 G6 擋子類別：不採用，執行時沒有保證。
+  - 用 metaclass：不採用，和 `__slots__`、`typing.final` 疊在一起反而更複雜；裝飾器已足夠，而且只有一個定義處。
+
 ## Risks / Trade-offs
 
 - [seal 被入口以外的程式先登記] → `account_gate.py` 載入就失敗，應用程式與每個 import 入口的測試都起不來，不會靜默；G5 擋在入口以外呼叫 `claim_minting_seal`。

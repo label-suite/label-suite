@@ -55,9 +55,9 @@
 
 ### Requirement: 已鎖帳號只由入口在前提成立後簽發
 
-寫入帳號資料的唯一憑據是已鎖帳號。系統 SHALL 只在入口鎖到列、重讀、宣告的前提全部成立之後簽發已鎖帳號；帳號列鎖本身只交回帳號資料，不交出已鎖帳號。寫入方法收到入口在這一筆交易簽發的已鎖帳號以外的任何東西時，MUST 在送出任何語句之前以程式錯誤（`500`）結束。簽發憑據 MUST 只能登記一次。帳號 service MUST 自己建入口、不收外來入口；入口與列鎖 MUST NOT 可繼承；列鎖 MUST 只接受確切的資料庫 session 型別。
+寫入帳號資料的唯一憑據是已鎖帳號。系統 SHALL 只在入口鎖到列、重讀、宣告的前提全部成立之後簽發已鎖帳號；帳號列鎖本身只交回帳號資料，不交出已鎖帳號。寫入方法收到入口在這一筆交易簽發的已鎖帳號以外的任何東西時，MUST 在送出任何語句之前以程式錯誤（`500`）結束。簽發憑據 MUST 只能登記一次。帳號 service MUST 自己建入口、不收外來入口，且 MUST NOT 可繼承、入口綁定後不可換；入口與列鎖 MUST NOT 可繼承；列鎖 MUST 只接受確切的資料庫 session 型別。
 
-來源：issue #1017 維護者決議 12（執行時保證，見 issue 決議留言）及其後續（Codex 第三輪審查：同 session 假鎖；第四輪審查：service 的入口接縫）；system-design §service 自己建入口，不收外來的入口；system-design §已鎖帳號只由入口簽發（決議 12）、§測試只能讓真的列鎖暫停，不能換掉它；backend-agent-rules B16；ADR-003 D7。
+來源：issue #1017 維護者決議 12（執行時保證，見 issue 決議留言）及其後續（Codex 第三輪審查：同 session 假鎖；第四輪審查：service 的入口接縫；第五輪審查：service 子類別換掉入口）；system-design §service 自己建入口，不收外來的入口；system-design §已鎖帳號只由入口簽發（決議 12）、§測試只能讓真的列鎖暫停，不能換掉它；backend-agent-rules B16；ADR-003 D7。
 
 #### Scenario: 自己建構的已鎖帳號在送出任何語句前被拒
 
@@ -89,6 +89,21 @@
 
 - **WHEN** 對 18 個帳號 service 的建構子傳入一個入口（不論是真的入口、入口的包裝物件，或以別名傳入）
 - **THEN** 建構以型別錯誤失敗；不傳時 service 自己建立綁在同一個 session 的真入口，`enter` 檢查的前提就是 service 原始碼裡寫在 `enter` 那一行的前提
+
+#### Scenario: 帳號 service 不能被繼承
+
+- **WHEN** 對 18 個帳號 service 之一定義子類別（例如先呼叫父類別的建構再換入口的子類別）
+- **THEN** 定義子類別時就以型別錯誤（`account_service_is_final`）失敗，沒有建出任何 service
+
+#### Scenario: service 的入口與入口的列鎖綁定後不能再換
+
+- **WHEN** 一個帳號 service 建好之後再指派它的入口，或一個入口建好之後再指派它的列鎖
+- **THEN** 以屬性錯誤失敗（service 為 `account_gate_already_bound`），原本的入口與列鎖不變，沒有送出任何語句
+
+#### Scenario: 會建入口的 service 都在名單上且不可繼承
+
+- **WHEN** 掃描帳號 service 目錄，找出每個在建構時指派入口的類別
+- **THEN** 找到的類別集合恰等於 18 個 service 的名單；每一個定義子類別都失敗、建好後再指派入口都失敗；名單與找到的不一致時測試失敗
 
 #### Scenario: 入口與列鎖不能被繼承或換掉方法
 
@@ -150,8 +165,13 @@
 
 #### Scenario: 傳替換協作者的參數或事後改入口時檢查失敗
 
-- **WHEN** `app/` 裡的樣本分別寫成：以 `gate=`、`lock=`、`pause=`、`hasher=`（限流 service 以外）或寫入用 repository 的參數名呼叫任何東西（含以別名呼叫）；在帳號 service 的建構呼叫中用 `**` 展開；在宣告它們的 `__init__` 以外指派 `._gate` 或 `._lock`；對入口、同步入口、帳號列鎖、同步帳號列鎖的類別指派屬性或 `setattr`
-- **THEN** 每個樣本各回報至少一筆違規，規則是「替換協作者與事後改入口」，訊息含 `AccountWriteGate.enter`；真實的 `app/` 零違規，`tests/` 不在這條規則的範圍
+- **WHEN** `app/` 裡的樣本分別寫成：以 `gate=`、`lock=`、`pause=`、`hasher=`（限流 service 以外）或寫入用 repository 的參數名呼叫任何東西（含以別名呼叫）；在帳號 service 的建構呼叫中用 `**` 展開；在 18 個 service 與兩個入口自己類別本體的建構子以外指派 `._gate` 或 `._lock`（含子類別的建構子、同名但不同路徑的類別）；以 `setattr` 或 `object.__setattr__` 帶字面的 `"_gate"`、`"_lock"`；對入口、同步入口、帳號列鎖、同步帳號列鎖的類別指派屬性或 `setattr`
+- **THEN** 每個樣本各回報至少一筆違規，規則是「替換協作者與事後改入口」，訊息含 `AccountWriteGate.enter`；真實的 `app/` 零違規；除了下一條的子類別檢查，`tests/` 不在這條規則的範圍
+
+#### Scenario: 繼承帳號 service 的類別在 app 與 tests 都被回報
+
+- **WHEN** `app/` 或 `tests/` 裡的樣本定義一個繼承 18 個帳號 service 之一的類別（含以別名繼承）
+- **THEN** 回報一筆「替換協作者與事後改入口」的違規；真實的 `app/` 與 `tests/` 零違規
 
 #### Scenario: 同名但不是資料庫寫入的呼叫不算違規
 
