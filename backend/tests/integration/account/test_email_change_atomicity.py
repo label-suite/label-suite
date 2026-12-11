@@ -44,10 +44,6 @@ class RevocationFails(SessionService):
         raise RuntimeError("revoke_all failed")
 
 
-def _sessions(db: AsyncSession) -> SessionService:
-    return SessionService(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
-
-
 async def _sign_in_code(client: httpx.AsyncClient, email: str) -> int:
     return (await Browser(client).sign_in(email, PLAIN)).status_code
 
