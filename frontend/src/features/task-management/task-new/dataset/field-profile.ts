@@ -5,16 +5,28 @@
  *
  * The Worker walks every record of one file once and returns a compact
  * `SourceSummary`: per column the types seen, how many records have a value,
- * how many do not and the first few of those (by `id` or row number), plus
- * the first records as a sample. The page merges the files' summaries into
- * one `DatasetProfile`; it never holds a file's records.
+ * how many do not and the first few of those (by `id`, at most `REF_MAX`
+ * characters, or row number), plus bounded views of the first records
+ * (record-views.ts). The page merges the files' summaries into one
+ * `DatasetProfile`; it never holds a record.
  */
 import { isPlainObject, recordColumns, type DatasetRecord } from "./record-source";
+import {
+  REF_MAX,
+  SHAPE_ROWS,
+  TABLE_ROWS,
+  TITLE_ROWS,
+  asText,
+  shapeRow,
+  tableRow,
+  titleRow,
+  type ShapeRow,
+  type TableRow,
+  type TitleRow,
+} from "./record-views";
 
 /** How many missing records a column names; its count is always exact. */
 export const MISSING_REFS_CAP = 50;
-/** How many leading records a summary keeps: the table's 2, the list title's 3, dialogue detection's 20. */
-export const SAMPLE_SIZE = 20;
 
 /** A column's type summary; `empty` when every record lacks a value. */
 export type FieldType = "string" | "number" | "boolean" | "array" | "object" | "mixed" | "empty";
@@ -49,8 +61,12 @@ export interface SourceSummary {
   firstRefs: RecordRef[];
   /** Columns that hold a non-empty array of objects in some record. */
   objectArrayColumns: string[];
-  /** The first `SAMPLE_SIZE` records. */
-  sample: DatasetRecord[];
+  /** The table's view of the first `TABLE_ROWS` records. */
+  tableRows: TableRow[];
+  /** The list title's view of the first `TITLE_ROWS` records. */
+  titleRows: TitleRow[];
+  /** Dialogue detection's view of the first `SHAPE_ROWS` records. */
+  shapeRows: ShapeRow[];
 }
 
 /** What the field preview and the step-one conditions need about one column. */
@@ -75,12 +91,25 @@ export interface DatasetProfile {
   fields: Map<string, FieldProfile>;
 }
 
-/** The merged dataset as the page holds it: a profile and a small sample, no records. */
+/** The views of the merged dataset's first records, every file in order. */
+export interface RecordViews {
+  /** The table's first `TABLE_ROWS` rows. */
+  tableRows: TableRow[];
+  /** The list title's first `TITLE_ROWS` rows. */
+  titleRows: TitleRow[];
+  /** Dialogue detection's first `SHAPE_ROWS` rows. */
+  shapeRows: ShapeRow[];
+}
+
+/** The views before any record. */
+export const NO_VIEWS: RecordViews = { tableRows: [], titleRows: [], shapeRows: [] };
+
+/** The merged dataset as the page holds it: a profile and bounded views, no records. */
 export interface MergedSummary {
   /** The merged profile. */
   profile: DatasetProfile;
-  /** The first `SAMPLE_SIZE` records over every file, in file order. */
-  sample: DatasetRecord[];
+  /** The views of the first records. */
+  views: RecordViews;
   /** Columns that hold an array of objects in some record of some file. */
   objectArrayColumns: string[];
 }
@@ -105,7 +134,7 @@ function valueType(value: unknown): ValueType {
 function recordRef(record: DatasetRecord, row: number, hasIdColumn: boolean): RecordRef {
   const id = record.id;
   if (!hasIdColumn || isMissingValue(id)) return { row };
-  return { id: typeof id === "string" ? id : JSON.stringify(id) };
+  return { id: asText(id, REF_MAX) };
 }
 
 function isObjectArray(value: unknown): boolean {
@@ -155,7 +184,9 @@ export function summarizeRecords(records: readonly DatasetRecord[]): SourceSumma
     ]),
     firstRefs,
     objectArrayColumns: columns.filter((column) => objectArrays.has(column)),
-    sample: records.slice(0, SAMPLE_SIZE),
+    tableRows: records.slice(0, TABLE_ROWS).map(tableRow),
+    titleRows: records.slice(0, TITLE_ROWS).map(titleRow),
+    shapeRows: records.slice(0, SHAPE_ROWS).map(shapeRow),
   };
 }
 
@@ -203,7 +234,7 @@ export function mergeSummaries(summaries: readonly SourceSummary[]): MergedSumma
   const tallies = new Map<string, MergeTally>(
     columns.map((column) => [column, { types: new Set(), present: 0, missing: 0, refs: [] }]),
   );
-  const sample: DatasetRecord[] = [];
+  const views: RecordViews = { tableRows: [], titleRows: [], shapeRows: [] };
   const objectArrays = new Set<string>();
   let offset = 0;
   for (const summary of summaries) {
@@ -220,7 +251,9 @@ export function mergeSummaries(summaries: readonly SourceSummary[]): MergedSumma
         addRefs(tally.refs, field.missingRefs, offset, field.missing);
       }
     }
-    for (const record of summary.sample) if (sample.length < SAMPLE_SIZE) sample.push(record);
+    views.tableRows.push(...summary.tableRows.slice(0, TABLE_ROWS - views.tableRows.length));
+    views.titleRows.push(...summary.titleRows.slice(0, TITLE_ROWS - views.titleRows.length));
+    views.shapeRows.push(...summary.shapeRows.slice(0, SHAPE_ROWS - views.shapeRows.length));
     for (const column of summary.objectArrayColumns) objectArrays.add(column);
     offset += summary.count;
   }
@@ -237,7 +270,7 @@ export function mergeSummaries(summaries: readonly SourceSummary[]): MergedSumma
   );
   return {
     profile: { columns, total: offset, fields },
-    sample,
+    views,
     objectArrayColumns: columns.filter((column) => objectArrays.has(column)),
   };
 }

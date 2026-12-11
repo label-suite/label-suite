@@ -2,17 +2,15 @@
  * The list title (spec 03-02 §清單標題 第 1–11 條; clarification Q1, Q16):
  * which field titles each item in the labeling list, the options offered, the
  * fall-back to auto when the chosen field stops being valid, and the first
- * three titles of the preview. Pure; the words 「（空白）」 and the row label
+ * three titles of the preview, from the Worker's bounded title rows
+ * (record-views.ts; auto's texts and ids are capped there). Pure; the words 「（空白）」 and the row label
  * are the view's.
  */
-import { isMissingValue } from "../dataset/field-profile";
-import { isPlainObject, type DatasetRecord } from "../dataset/record-source";
+import type { TitleRow } from "../dataset/record-views";
 import { roleOf, type FieldRoles } from "../field-role";
 
 /** How many titles the preview lists. */
 const PREVIEW_COUNT = 3;
-/** How many characters a chosen field's title keeps before the ellipsis. */
-const TITLE_MAX_CHARACTERS = 40;
 
 /** The chosen list title field and whether the fall-back notice shows. */
 export interface ListTitleState {
@@ -51,10 +49,6 @@ export function isListTitleCandidate(column: string, roles: FieldRoles): boolean
   return role === "input" || role === "evidence" || (column === "id" && role !== "output");
 }
 
-function isObjectArray(value: unknown): value is unknown[] {
-  return Array.isArray(value) && value.length > 0 && isPlainObject(value[0]);
-}
-
 /**
  * The options besides auto, in column order; Output columns never appear.
  * `objectArrayColumns` are the columns holding an array of objects in some
@@ -85,62 +79,31 @@ export function reconcileListTitle(
   return valid ? state : { field: null, stale: true };
 }
 
-/** A chosen object-array column's text: the first item's `text`, else its first string. */
-function firstItemText(items: readonly unknown[]): unknown {
-  const first = items[0];
-  if (!isPlainObject(first)) return undefined;
-  if (typeof first.text === "string") return first.text;
-  return Object.values(first).find((value) => typeof value === "string");
-}
-
-function asText(value: unknown): string {
-  if (typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-  return JSON.stringify(value);
-}
-
-function chosenLine(record: DatasetRecord, field: string): ListTitleLine {
-  const raw = record[field];
-  const value = isObjectArray(raw) ? firstItemText(raw) : raw;
-  if (isMissingValue(value)) return { kind: "blank" };
-  const characters = Array.from(asText(value));
-  return characters.length > TITLE_MAX_CHARACTERS
-    ? { kind: "text", text: `${characters.slice(0, TITLE_MAX_CHARACTERS).join("")}…` }
-    : { kind: "text", text: characters.join("") };
-}
-
-/** A dialogue column's text: its turns' text joined; never an object forced into text. */
-function dialogueText(value: unknown, textField: string): string {
-  if (!Array.isArray(value)) return "";
-  return value
-    .map((turn) => (isPlainObject(turn) ? turn[textField] : undefined))
-    .filter((text): text is string => typeof text === "string" && text.trim() !== "")
-    .join(" ");
-}
-
 function autoLine(
-  record: DatasetRecord,
-  row: number,
+  row: TitleRow,
+  number: number,
   columns: readonly string[],
   roles: FieldRoles,
   dialogue: ListTitleDialogue | null,
 ): ListTitleLine {
+  const cells = new Map(row.cells);
   for (const column of columns) {
     if (roleOf(roles, column) !== "input") continue;
-    const value = record[column];
+    const cell = cells.get(column);
     const text =
       dialogue?.column === column
-        ? dialogueText(value, dialogue.text)
-        : typeof value === "string"
-          ? value
-          : "";
+        ? (cell?.turns.find(([key]) => key === dialogue.text)?.[1] ?? "")
+        : (cell?.text ?? "");
     if (text.trim() !== "") return { kind: "text", text };
   }
-  const id = record.id;
-  if (columns.includes("id") && roleOf(roles, "id") !== "output" && !isMissingValue(id)) {
-    return { kind: "text", text: asText(id) };
+  if (columns.includes("id") && roleOf(roles, "id") !== "output" && row.id !== null) {
+    return { kind: "text", text: row.id };
   }
-  return { kind: "row", row };
+  return { kind: "row", row: number };
+}
+
+function chosenLine(row: TitleRow, field: string): ListTitleLine {
+  return row.cells.find(([column]) => column === field)?.[1].chosen ?? { kind: "blank" };
 }
 
 /**
@@ -149,17 +112,15 @@ function autoLine(
  * number. A chosen field is cut at 40 characters and shows blank when empty.
  */
 export function listTitlePreview(
-  records: readonly DatasetRecord[],
+  rows: readonly TitleRow[],
   field: string | null,
   columns: readonly string[],
   roles: FieldRoles,
   dialogue: ListTitleDialogue | null,
 ): ListTitleLine[] {
-  return records
+  return rows
     .slice(0, PREVIEW_COUNT)
-    .map((record, index) =>
-      field === null
-        ? autoLine(record, index + 1, columns, roles, dialogue)
-        : chosenLine(record, field),
+    .map((row, index) =>
+      field === null ? autoLine(row, index + 1, columns, roles, dialogue) : chosenLine(row, field),
     );
 }

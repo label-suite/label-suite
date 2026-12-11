@@ -12,21 +12,14 @@ import {
 import { NativeSelect } from "@/components/ui/list-toolbar";
 
 import type { DatasetProfile } from "../dataset/field-profile";
-import { isPlainObject, type DatasetRecord } from "../dataset/record-source";
+import type { PreviewCell, TableRow } from "../dataset/record-views";
 import { fieldRoleValues, roleOf, type FieldRole, type FieldRoles } from "../field-role";
 import { FieldRoleNote } from "./field-role-note";
 
-/** How many records the table shows. */
-const PREVIEW_ROWS = 2;
-/** How much of a raw value the hover title keeps. */
-const TITLE_MAX = 600;
-/** How many keys an object's summary names. */
-const SUMMARY_KEYS = 3;
-
 /** Props of {@link FieldPreviewTable}. */
 export interface FieldPreviewTableProps {
-  /** The merged records under the current source. */
-  records: readonly DatasetRecord[];
+  /** The Worker's bounded view of the first two records under the current source. */
+  rows: readonly TableRow[];
   /** Their profile. */
   profile: DatasetProfile;
   /** The current source's roles. */
@@ -43,28 +36,19 @@ function isFieldRole(value: string): value is FieldRole {
   return fieldRoleValues.some((role) => role === value);
 }
 
-function rawText(value: unknown): string {
-  return typeof value === "string" ? value : JSON.stringify(value);
-}
-
 /**
  * The table (ui-design §欄位預覽區 表格): one column per key, its header the
  * raw key, a type badge, the role select named 「角色：{欄名}」 and the role
  * feedback; the first two records below. A column not yet assigned is muted.
  */
 export function FieldPreviewTable(props: FieldPreviewTableProps) {
-  const { records, profile, roles, showFeedback, onRoleChange, labelledBy } = props;
+  const { rows, profile, roles, showFeedback, onRoleChange, labelledBy } = props;
   const { t } = useTranslation("taskNew");
 
-  const summary = (value: unknown): string => {
-    if (value === undefined || value === null) return "";
-    if (Array.isArray(value)) return t("fieldPreview.cell.array", { n: value.length });
-    if (isPlainObject(value)) {
-      const keys = Object.keys(value);
-      return `{${keys.slice(0, SUMMARY_KEYS).join(", ")}${keys.length > SUMMARY_KEYS ? ", …" : ""}}`;
-    }
-    return typeof value === "string" ? value : JSON.stringify(value);
-  };
+  const summary = (cell: PreviewCell): string =>
+    cell.summary.kind === "array"
+      ? t("fieldPreview.cell.array", { n: cell.summary.length })
+      : cell.summary.text;
 
   return (
     <DataTable labelledBy={labelledBy} className="min-w-0">
@@ -104,24 +88,27 @@ export function FieldPreviewTable(props: FieldPreviewTableProps) {
         </DataTableRow>
       </DataTableHeader>
       <DataTableBody>
-        {records.slice(0, PREVIEW_ROWS).map((record, index) => (
-          // The records have no key of their own; the row order never changes.
-          <DataTableRow key={index}>
-            {profile.columns.map((column) => {
-              const value = record[column];
-              return (
-                <DataTableCell
-                  key={column}
-                  muted={roleOf(roles, column) === "unused"}
-                  title={value === undefined ? undefined : rawText(value).slice(0, TITLE_MAX)}
-                  className="max-w-60 truncate"
-                >
-                  {summary(value)}
-                </DataTableCell>
-              );
-            })}
-          </DataTableRow>
-        ))}
+        {rows.map((row, index) => {
+          const cells = new Map(row);
+          return (
+            // The records have no key of their own; the row order never changes.
+            <DataTableRow key={index}>
+              {profile.columns.map((column) => {
+                const cell = cells.get(column);
+                return (
+                  <DataTableCell
+                    key={column}
+                    muted={roleOf(roles, column) === "unused"}
+                    title={cell === undefined ? undefined : cell.raw}
+                    className="max-w-60 truncate"
+                  >
+                    {cell === undefined ? "" : summary(cell)}
+                  </DataTableCell>
+                );
+              })}
+            </DataTableRow>
+          );
+        })}
       </DataTableBody>
     </DataTable>
   );

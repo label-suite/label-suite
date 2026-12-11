@@ -156,7 +156,7 @@ export function refreshDerived(
   const columns = draft.dataset.profile?.columns ?? [];
   const { roles } = currentRoles(draft);
   const detection = detectDialogue(
-    draft.dataset.sample,
+    draft.dataset.views.shapeRows,
     columns,
     roles,
     inputFieldCount(draft, options),

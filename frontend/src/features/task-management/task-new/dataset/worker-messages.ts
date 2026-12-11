@@ -11,7 +11,6 @@ import {
   isPlainObject,
   type AppendContext,
   type DatasetBlockReason,
-  type DatasetRecord,
   type RecordSourceCandidate,
   type SourcePath,
 } from "./record-source";
@@ -99,8 +98,9 @@ function isSourceSummary(value: unknown): value is SourceSummary {
     Array.isArray(value.firstRefs) &&
     value.firstRefs.every(isRef) &&
     isStrings(value.objectArrayColumns) &&
-    Array.isArray(value.sample) &&
-    value.sample.every((record): record is DatasetRecord => isPlainObject(record))
+    Array.isArray(value.tableRows) &&
+    Array.isArray(value.titleRows) &&
+    Array.isArray(value.shapeRows)
   );
 }
 

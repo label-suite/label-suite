@@ -2,6 +2,7 @@
  * The list title rules (spec task-creation 「清單標題」; spec 03-02 §清單標題
  * 第 1–11 條; clarification Q1, Q16).
  */
+import { titleRow } from "../dataset/record-views";
 import { describe, expect, it } from "vitest";
 
 import type { DatasetRecord } from "../dataset/record-source";
@@ -84,16 +85,17 @@ describe("listTitlePreview", () => {
   it("選定欄位的標題截斷與空白: cuts at 40 characters with an ellipsis, and marks blank", () => {
     const records = [{ text: "字".repeat(60) }, { text: "" }];
 
-    expect(listTitlePreview(records, "text", ["text"], roles([["text", "input"]]), null)).toEqual([
-      { kind: "text", text: `${"字".repeat(40)}…` },
-      { kind: "blank" },
-    ]);
+    expect(
+      listTitlePreview(records.map(titleRow), "text", ["text"], roles([["text", "input"]]), null),
+    ).toEqual([{ kind: "text", text: `${"字".repeat(40)}…` }, { kind: "blank" }]);
   });
 
   it("shows the first three records only", () => {
     const records = ["a", "b", "c", "d"].map((text) => ({ text }));
 
-    expect(listTitlePreview(records, "text", ["text"], roles([]), null)).toHaveLength(3);
+    expect(listTitlePreview(records.map(titleRow), "text", ["text"], roles([]), null)).toHaveLength(
+      3,
+    );
   });
 
   it("auto: takes the first Input with text, uncut, then a non-Output id, then the row", () => {
@@ -108,7 +110,9 @@ describe("listTitlePreview", () => {
       ["b", "input"],
     ]);
 
-    expect(listTitlePreview(records, null, ["id", "a", "b"], inputRoles, null)).toEqual([
+    expect(
+      listTitlePreview(records.map(titleRow), null, ["id", "a", "b"], inputRoles, null),
+    ).toEqual([
       { kind: "text", text: long },
       { kind: "text", text: "8" },
       { kind: "row", row: 3 },
@@ -122,27 +126,30 @@ describe("listTitlePreview", () => {
       ["gold_label", "output"],
     ]);
 
-    expect(listTitlePreview(records, null, ["id", "gold_label"], outputRoles, null)).toEqual([
-      { kind: "row", row: 1 },
-    ]);
+    expect(
+      listTitlePreview(records.map(titleRow), null, ["id", "gold_label"], outputRoles, null),
+    ).toEqual([{ kind: "row", row: 1 }]);
   });
 
   it("auto: titles a confirmed dialogue column by its turns' text, never an object as text", () => {
     const records: DatasetRecord[] = [{ turns: [{ text: "你好", who: "A" }, { text: "嗨" }] }];
     const inputRoles = roles([["turns", "input"]]);
 
-    expect(listTitlePreview(records, null, ["turns"], inputRoles, null)).toEqual([
+    expect(listTitlePreview(records.map(titleRow), null, ["turns"], inputRoles, null)).toEqual([
       { kind: "row", row: 1 },
     ]);
     expect(
-      listTitlePreview(records, null, ["turns"], inputRoles, { column: "turns", text: "text" }),
+      listTitlePreview(records.map(titleRow), null, ["turns"], inputRoles, {
+        column: "turns",
+        text: "text",
+      }),
     ).toEqual([{ kind: "text", text: "你好 嗨" }]);
   });
 
   it("a chosen object-array column shows its first item's text", () => {
     const records: DatasetRecord[] = [{ turns: [{ n: 1, say: "早安", who: "A" }] }];
 
-    expect(listTitlePreview(records, "turns", ["turns"], roles([]), null)).toEqual([
+    expect(listTitlePreview(records.map(titleRow), "turns", ["turns"], roles([]), null)).toEqual([
       { kind: "text", text: "早安" },
     ]);
   });

@@ -1,9 +1,10 @@
 /**
  * What the Worker makes of one file's text (task-new-basics design D2): the
  * per-file checks, then a compact `FileSummary` instead of the parsed file.
- * The page keeps the `File` and these summaries only; to see the file under
- * another record source, or to preview a record it has no sample of, it asks
- * a fresh Worker to read the file again.
+ * The page keeps the `File` and these summaries only (with bounded views of
+ * the first records, never a record); to see the file under another record
+ * source, or to preview its first record, it asks a fresh Worker to read the
+ * file again.
  *
  * Check order, after the main thread has checked the extension and size:
  * strict UTF-8 (BOM stripped) → whole-document JSON or one record per line →

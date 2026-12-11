@@ -4,17 +4,18 @@
  * keeps the Worker's candidates and one compact summary per record source it
  * has been read under, and the dataset is merged from those. Candidates are
  * the union of the files' sources, counted over every file and ordered by
- * their best score; under the chosen source the profile and the sample are
+ * their best score; under the chosen source the profile and the views are
  * the files' summaries merged in file order, and a file with no records there
  * is named and left out of the total.
  */
-import { mergeSummaries, type DatasetProfile, type SourceSummary } from "./dataset/field-profile";
 import {
-  sourceKey,
-  type DatasetRecord,
-  type RecordSourceCandidate,
-  type SourcePath,
-} from "./dataset/record-source";
+  NO_VIEWS,
+  mergeSummaries,
+  type DatasetProfile,
+  type RecordViews,
+  type SourceSummary,
+} from "./dataset/field-profile";
+import { sourceKey, type RecordSourceCandidate, type SourcePath } from "./dataset/record-source";
 
 /** One record source of the merged dataset. */
 export interface MergedSource {
@@ -42,8 +43,8 @@ export interface DraftDataset {
   candidates: MergedSource[];
   /** Every read file has been summarized under the chosen source. */
   complete: boolean;
-  /** The first records under the chosen source, every file in order, at most `SAMPLE_SIZE`. */
-  sample: DatasetRecord[];
+  /** Bounded views of the first records under the chosen source, every file in order. */
+  views: RecordViews;
   /** Columns holding an array of objects in some record. */
   objectArrayColumns: string[];
   /** The merged profile; null when there are no records (or the dataset is not complete). */
@@ -56,7 +57,7 @@ export interface DraftDataset {
 export const EMPTY_DATASET: DraftDataset = {
   candidates: [],
   complete: true,
-  sample: [],
+  views: NO_VIEWS,
   objectArrayColumns: [],
   profile: null,
   filesWithoutRecords: [],
@@ -106,7 +107,7 @@ export function deriveDataset(
   return {
     candidates,
     complete: true,
-    sample: merged.sample,
+    views: merged.views,
     objectArrayColumns: merged.objectArrayColumns,
     profile: merged.profile,
     filesWithoutRecords,

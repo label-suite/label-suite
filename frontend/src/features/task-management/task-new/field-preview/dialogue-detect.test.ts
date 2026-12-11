@@ -2,6 +2,7 @@
  * Proposing dialogue fields for an Input column (spec task-creation
  * 「對話串欄位」; spec 03-02 §對話串欄位 第 1–11 條).
  */
+import { shapeRow } from "../dataset/record-views";
 import { describe, expect, it } from "vitest";
 
 import { datasetSample, type CaseName } from "../dataset/dataset-samples.test-helper";
@@ -34,7 +35,12 @@ function records(name: CaseName): DatasetRecord[] {
 const TURNS_INPUT = new Map<string, FieldRole>([["turns", "input"]]);
 
 function detect(name: CaseName, inputFieldCount: number | null = 1): DialogueDetection {
-  const found = detectDialogue(records(name), ["id", "turns"], TURNS_INPUT, inputFieldCount);
+  const found = detectDialogue(
+    records(name).map(shapeRow),
+    ["id", "turns"],
+    TURNS_INPUT,
+    inputFieldCount,
+  );
   if (found === null) throw new Error(`${name} proposes no dialogue`);
   return found;
 }
@@ -56,11 +62,15 @@ describe("detectDialogue", () => {
   it("[03-02-S45] proposes nothing for a string Input", () => {
     const rows = records("twoRecords");
 
-    expect(detectDialogue(rows, ["id", "text"], new Map([["text", "input"]]), 1)).toBeNull();
+    expect(
+      detectDialogue(rows.map(shapeRow), ["id", "text"], new Map([["text", "input"]]), 1),
+    ).toBeNull();
   });
 
   it("only looks at Input columns", () => {
-    expect(detectDialogue(records("dialogue"), ["id", "turns"], new Map(), 1)).toBeNull();
+    expect(
+      detectDialogue(records("dialogue").map(shapeRow), ["id", "turns"], new Map(), 1),
+    ).toBeNull();
   });
 
   it("[03-02-S46] lists reply_to as a reply candidate but never prefills it", () => {
@@ -100,7 +110,9 @@ describe("detectDialogue", () => {
   });
 
   it("項目對不提議對話串: no proposal when the input type takes two fields, whatever its key", () => {
-    expect(detectDialogue(records("dialogue"), ["id", "turns"], TURNS_INPUT, 2)).toBeNull();
+    expect(
+      detectDialogue(records("dialogue").map(shapeRow), ["id", "turns"], TURNS_INPUT, 2),
+    ).toBeNull();
   });
 
   it("回覆對象留空就是根發言: a null reply_to keeps the mapping and is not a missing value", () => {

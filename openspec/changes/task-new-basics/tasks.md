@@ -212,6 +212,7 @@
     - 候選陣列只在陣列長度為 1 時往下找包在裡面的清單（原型是 ≤3）。理由：3 筆的對話串資料會把 `[0].turns` 誤當成第二個候選。
     - 追加的檔案在目前的資料列來源下取不出紀錄時，也以「欄位不一致：「{檔名}」…」擋下。理由：追加檔只有這一句文案（system-analysis 決議 2），「取不出紀錄」那句只用於換來源。
   - 實作備註（Codex 審查 714ed48b 後修改）：Worker 不再回傳解析後的檔案，改回傳精簡結果 `FileSummary`：所有候選資料列來源與筆數、被摘要的來源，以及該來源的 `SourceSummary`（欄位聯集、各欄型別、有值與缺值筆數、每欄最多 50 筆缺值的 `id` 或列號、前 50 筆的參照、含物件陣列的欄位、前 20 筆樣本）。頁面只保留 `File` 與這些摘要，以 `mergeSummaries` 合併多檔，列號依檔案順序接續。逐行解析不再拆出整份行陣列。理由：原本 Worker 的位元組副本、整段文字、根節點經 `postMessage` 複製到主執行緒、主執行緒再合併與剖析，兩個約 150 MB 的檔案就讓主執行緒堆積到約 386 MB。
+  - 實作備註（Codex 再審 d92b92be 後修改）：摘要不再帶前 20 筆紀錄，改帶 Worker 依用途算好的有界檢視（`dataset/record-views.ts`）：表格的前 2 列，每格是顯示字串（上限 2,000 字）與滑過時的原始 JSON（上限 600 字，附 `truncated`）；清單標題的前 3 列，每欄是指定欄位的標題（40 字規則）、自動模式取用的文字與對話串各子欄位串接的文字（各上限 2,000 字）以及 `id` 文字；對話串偵測的前 20 列只帶結構（子欄位名稱與其值的性質，每欄最多 100 個子欄位，名稱超過 200 字的不列）。紀錄參照的 `id` 上限 200 字。頁面狀態不再持有任何 `DatasetRecord`。理由：一筆極大的第一筆紀錄原本會整筆複製到主執行緒（50,000,000 字的欄位讓主執行緒堆積到 148 MB）。
 - [x] 3.3 自動猜測、清單標題與對話串偵測（決策 2；spec `task-creation`「自動猜測只指定輸入」「清單標題」「對話串欄位」）：
   - 新增 `frontend/src/features/task-management/task-new/dataset/auto-input-guess.ts`：線索詞與上限取自建立選項，只猜輸入，不覆寫已指定的欄位。
   - 新增 `frontend/src/features/task-management/task-new/field-preview/list-title.ts`：選項過濾、自動標題、40 字截斷與「（空白）」、失效判斷與 `id` 例外。
@@ -323,6 +324,7 @@
     - `[03-02-S44]`～`[03-02-S50]` 的畫面那一半
     - 「換來源後取不出紀錄的檔案被指名」
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/field-preview/`。[@frontend-developer]
+  - 實作備註（Codex 再審 d92b92be 後修改）：表格、清單標題預覽與對話串偵測改讀 3.2 的有界檢視，不再讀紀錄；自動模式的清單標題文字上限 2,000 字（原本不截），這是實作上限。
 - [x] 4.5 三組選擇與頁首說明（ui-design §三組選擇、§頁首說明與欄位下方的說明；E1、E2、E9、E10）：
   - 新增 `frontend/src/features/task-management/task-new/output-selection/output-selection.tsx`：三組都用 2.1 的 Chip，名稱只取自建立選項，選取狀態以 key 保存。
   - 新增 `frontend/src/features/task-management/task-new/step-one-blocker-banner.tsx`：Alert error、`aria-live="polite"`。

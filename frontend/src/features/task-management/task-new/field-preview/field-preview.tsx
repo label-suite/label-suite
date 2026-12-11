@@ -54,7 +54,7 @@ function previewState(draft: TaskNewDraft, options: TaskCreationOptionsData): Pr
     columns,
     conditions: draftConditions(draft, options),
     detection: detectDialogue(
-      draft.dataset.sample,
+      draft.dataset.views.shapeRows,
       columns,
       roles,
       inputFieldCount(draft, options),
@@ -79,7 +79,7 @@ export function FieldPreview({ options }: FieldPreviewProps) {
   if (!draft.files.some((file) => file.status === "ready")) return null;
 
   const { dataset } = draft;
-  const { profile, sample: records } = dataset;
+  const { profile, views } = dataset;
   const { roles, columns, conditions, detection, dialogue } = previewState(draft, options);
   const countMessage = conditions.fields.inputCount;
   const sourceMessage = conditions.fields.recordSource;
@@ -112,7 +112,7 @@ export function FieldPreview({ options }: FieldPreviewProps) {
       {profile === null ? null : (
         <>
           <FieldPreviewTable
-            records={records}
+            rows={views.tableRows}
             profile={profile}
             roles={roles}
             showFeedback={conditions.settled}
@@ -125,7 +125,13 @@ export function FieldPreview({ options }: FieldPreviewProps) {
             </FieldError>
           )}
           <ListTitlePreview
-            lines={listTitlePreview(records, draft.listTitle.field, columns, roles, dialogue)}
+            lines={listTitlePreview(
+              views.titleRows,
+              draft.listTitle.field,
+              columns,
+              roles,
+              dialogue,
+            )}
           />
           {detection === null || draft.dialogue.column === null ? null : (
             <DialogueFields

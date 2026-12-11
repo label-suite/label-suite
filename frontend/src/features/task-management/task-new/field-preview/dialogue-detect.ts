@@ -13,7 +13,7 @@
  * (第 5 條). The hint words below are those of the prototype's dialogue
  * detection (`task-config.engine.js` DIALOGUE_FIELD_NAME_HINTS).
  */
-import { isPlainObject, type DatasetRecord } from "../dataset/record-source";
+import type { ShapeRow, TurnKeyFlags } from "../dataset/record-views";
 import { roleOf, type FieldRoles } from "../field-role";
 
 /** How many leading records decide whether a column is a dialogue (「前幾筆」). */
@@ -62,42 +62,23 @@ const NO_MAPPING: DialogueMapping = { text: null, speaker: null, turnId: null, r
 /** No proposal, not declined. */
 export const EMPTY_DIALOGUE: DialogueState = { column: null, declined: false, mapping: NO_MAPPING };
 
-function turnsOf(value: unknown): DatasetRecord[] | null {
-  if (!Array.isArray(value) || value.length === 0) return null;
-  const turns = value.filter(isPlainObject);
-  return turns.length === value.length ? turns : null;
-}
-
-function subFields(turns: readonly DatasetRecord[]): string[] {
-  const keys = new Set<string>();
-  for (const turn of turns) for (const key of Object.keys(turn)) keys.add(key);
-  return [...keys];
-}
-
-function isScalarOrEmpty(value: unknown): boolean {
-  return (
-    value === undefined || value === null || typeof value === "string" || typeof value === "number"
-  );
-}
-
-function detectColumn(records: readonly DatasetRecord[], column: string): DialogueDetection | null {
-  const values = records
-    .slice(0, DETECTION_SAMPLE)
-    .map((record) => record[column])
-    .filter((value) => value !== undefined && value !== null);
-  const lists = values.map(turnsOf);
-  if (lists.length === 0 || lists.some((list) => list === null)) return null;
-  const turns = lists.flatMap((list) => list ?? []);
-  const keys = subFields(turns);
-  const textKeys = keys.filter((key) => turns.every((turn) => typeof turn[key] === "string"));
+function detectColumn(rows: readonly ShapeRow[], column: string): DialogueDetection | null {
+  const shapes = rows.slice(0, DETECTION_SAMPLE).flatMap((row) => {
+    const found = row.find(([name]) => name === column);
+    return found === undefined ? [] : [found[1]];
+  });
+  if (shapes.length === 0 || shapes.some((shape) => shape === null)) return null;
+  const described = shapes.flatMap((shape) => (shape === null ? [] : [new Map(shape.keys)]));
+  const keys = [...new Set(described.flatMap((shape) => [...shape.keys()]))];
+  // A sub-field a record's turns lack is absent there: not text, not an id, still scalar.
+  const every = (key: string, flag: keyof TurnKeyFlags, absent: boolean) =>
+    described.every((shape) => shape.get(key)?.[flag] ?? absent);
+  const textKeys = keys.filter((key) => every(key, "text", false));
   if (textKeys.length === 0) return null;
-  const turnIdKeys = keys.filter((key) =>
-    turns.every((turn) => typeof turn[key] === "string" || typeof turn[key] === "number"),
-  );
+  const turnIdKeys = keys.filter((key) => every(key, "turnId", false));
   const replyKeys = keys.filter(
     (key) =>
-      turns.every((turn) => isScalarOrEmpty(turn[key])) &&
-      turns.some((turn) => turn[key] !== undefined && turn[key] !== null && turn[key] !== ""),
+      every(key, "scalar", true) && described.some((shape) => shape.get(key)?.filled === true),
   );
   return { column, textKeys, turnIdKeys, replyKeys };
 }
@@ -107,7 +88,7 @@ function detectColumn(records: readonly DatasetRecord[], column: string): Dialog
  * does, or when the chosen input type takes more than one Input field.
  */
 export function detectDialogue(
-  records: readonly DatasetRecord[],
+  rows: readonly ShapeRow[],
   columns: readonly string[],
   roles: FieldRoles,
   inputFieldCount: number | null,
@@ -115,7 +96,7 @@ export function detectDialogue(
   if (inputFieldCount !== null && inputFieldCount !== 1) return null;
   for (const column of columns) {
     if (roleOf(roles, column) !== "input") continue;
-    const found = detectColumn(records, column);
+    const found = detectColumn(rows, column);
     if (found !== null) return found;
   }
   return null;

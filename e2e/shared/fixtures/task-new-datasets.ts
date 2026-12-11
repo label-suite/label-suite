@@ -205,6 +205,30 @@ export async function createProgressDataset(fileName = "progress.json"): Promise
   return { path: file, cleanup: () => rm(dir, { recursive: true, force: true }) };
 }
 
+/** How many characters the huge first record's `text` holds: 50 million, 150 MB in UTF-8. */
+export const HUGE_FIELD_CHARACTERS = 50_000_000;
+
+/**
+ * Writes two records whose first one has a `text` of `HUGE_FIELD_CHARACTERS`
+ * CJK characters (100 MB once in a JavaScript string), so anything that
+ * passes the first record to the page shows in the page's heap.
+ */
+export async function createHugeRecordDataset(fileName = "huge.json"): Promise<TemporaryDataset> {
+  const { file, dir } = await temporaryPath(fileName);
+  const handle = await open(file, "w");
+  try {
+    await handle.write('[{"id":"huge","text":"');
+    const chunk = Buffer.from("字".repeat(1_000_000), "utf8");
+    for (let written = 0; written < HUGE_FIELD_CHARACTERS; written += 1_000_000) {
+      await handle.write(chunk);
+    }
+    await handle.write('"},{"id":"small","text":"短"}]');
+  } finally {
+    await handle.close();
+  }
+  return { path: file, cleanup: () => rm(dir, { recursive: true, force: true }) };
+}
+
 /**
  * Creates a file one byte over the limit. Its content is never read (the page
  * blocks it by size first), so it is sparse.

@@ -11,6 +11,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { pathIs, signIn } from "../shared/fixtures/roles.ts";
 import {
+  createHugeRecordDataset,
   createOversizedDataset,
   createProgressDataset,
   datasetUpload,
@@ -249,7 +250,7 @@ test.describe("uploading real files", () => {
 });
 
 test.describe("large files", () => {
-  test("two files near 150 MB load while the page stays responsive and holds no records", async ({
+  test("two files near 150 MB load while the page stays responsive and holds only bounded summaries", async ({
     page,
   }) => {
     test.slow();
@@ -299,6 +300,39 @@ test.describe("large files", () => {
     } finally {
       await first.cleanup();
       await second.cleanup();
+    }
+  });
+});
+
+test.describe("huge records", () => {
+  test("a first record with a 50-million-character field never reaches the page's heap", async ({
+    page,
+  }) => {
+    test.slow();
+    await arrive(page);
+    const huge = await createHugeRecordDataset();
+    try {
+      await fileInput(page).setInputFiles(huge.path);
+
+      await expect(fileRows(page)).toHaveAttribute("data-status", "ready", { timeout: 180_000 });
+      await expect(page.getByText(/共 2 筆資料/)).toBeVisible();
+      // The table's cell shows the start of the text, cut by the page.
+      await expect(page.getByRole("cell", { name: /^字+/ }).first()).toBeVisible();
+      const heap = await page.evaluate(() => {
+        const memory: unknown = Reflect.get(performance, "memory");
+        return typeof memory === "object" && memory !== null
+          ? Number(Reflect.get(memory, "usedJSHeapSize"))
+          : -1;
+      });
+      test.info().annotations.push({
+        type: "evidence",
+        description: `main heap ${String(Math.round(heap / 1048576))} MB with a 100 MB first-record field`,
+      });
+      // The field alone is 100 MB as a string; the page keeps only capped views of it.
+      expect(heap).toBeGreaterThan(0);
+      expect(heap).toBeLessThan(100 * 1048576);
+    } finally {
+      await huge.cleanup();
     }
   });
 });

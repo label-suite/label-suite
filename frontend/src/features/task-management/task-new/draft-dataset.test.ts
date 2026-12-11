@@ -22,16 +22,18 @@ describe("deriveDataset", () => {
     const merged = deriveDataset([file("a.json", 2), file("b.json", 3)], []);
 
     expect(merged.complete).toBe(true);
-    expect(merged.sample).toHaveLength(5);
+    expect(merged.views.shapeRows).toHaveLength(5);
     expect(merged.candidates).toEqual([expect.objectContaining({ count: 5 })]);
     expect(merged.profile?.total).toBe(5);
   });
 
-  it("merges a file of 400,000 records from its summary, holding only a small sample", () => {
+  it("merges a file of 400,000 records from its summary, holding only bounded views", () => {
     const merged = deriveDataset([file("big.json", 400_000)], []);
 
     expect(merged.profile?.total).toBe(400_000);
-    expect(merged.sample.length).toBeLessThanOrEqual(20);
+    expect(merged.views.tableRows).toHaveLength(2);
+    expect(merged.views.titleRows).toHaveLength(3);
+    expect(merged.views.shapeRows).toHaveLength(20);
   });
 
   it("is not complete while a file lacks a summary for the source", () => {

@@ -8,13 +8,13 @@ import { describe, expect, it } from "vitest";
 import { datasetSample, type CaseName } from "./dataset-samples.test-helper";
 import {
   MISSING_REFS_CAP,
-  SAMPLE_SIZE,
   isMissingValue,
   mergeSummaries,
   profileFields,
   summarizeRecords,
   type FieldProfile,
 } from "./field-profile";
+import { SHAPE_ROWS, TABLE_ROWS, TITLE_ROWS } from "./record-views";
 import {
   decodeDatasetText,
   extractRecords,
@@ -136,7 +136,9 @@ describe("summarizeRecords and mergeSummaries (the Worker's compact result)", ()
 
     expect(column?.missing).toBe(MISSING_REFS_CAP + 30);
     expect(column?.missingRefs).toHaveLength(MISSING_REFS_CAP);
-    expect(summary.sample).toHaveLength(SAMPLE_SIZE);
+    expect(summary.tableRows).toHaveLength(TABLE_ROWS);
+    expect(summary.titleRows).toHaveLength(TITLE_ROWS);
+    expect(summary.shapeRows).toHaveLength(SHAPE_ROWS);
   });
 
   it("merges files: counts add up and row numbers continue across files", () => {
@@ -150,7 +152,13 @@ describe("summarizeRecords and mergeSummaries (the Worker's compact result)", ()
     expect(text?.missing).toBe(2);
     expect(text?.missingRefs).toEqual(["#2", "#3"]);
     expect(text?.type).toBe("mixed");
-    expect(merged.sample).toHaveLength(5);
+    // The views take the first rows over the files in order.
+    expect(merged.views.tableRows).toEqual([
+      [["text", expect.objectContaining({ raw: "a" })]],
+      [["text", expect.objectContaining({ raw: "" })]],
+    ]);
+    expect(merged.views.titleRows).toHaveLength(3);
+    expect(merged.views.shapeRows).toHaveLength(5);
   });
 
   it("counts a column one file lacks as missing in every record of that file", () => {

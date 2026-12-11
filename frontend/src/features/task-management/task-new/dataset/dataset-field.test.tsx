@@ -96,7 +96,7 @@ describe("DatasetField", () => {
     await user.click(screen.getByRole("button", { name: "移除檔案" }));
 
     expect(rows()).toEqual([]);
-    expect(getTaskNewDraft().dataset.sample).toEqual([]);
+    expect(getTaskNewDraft().dataset.views.tableRows).toEqual([]);
   });
 
   it("[03-02-S10] blocks notes.txt by name and keeps the file already there", async () => {
@@ -160,6 +160,7 @@ describe("DatasetField", () => {
     const preview = screen.getByRole("button", { name: "預覽資料集" });
 
     await user.click(preview);
+    await settle();
 
     const dialog = screen.getByRole("dialog", { name: "資料集預覽" });
     expect(within(dialog).getByText("顯示第 1 筆原始資料・僅供確認用途")).toBeInTheDocument();
@@ -179,6 +180,7 @@ describe("DatasetField", () => {
     await settle();
 
     await user.click(screen.getByText("twoRecords.json"));
+    await settle();
 
     expect(screen.getByRole("dialog", { name: "資料集預覽" })).toHaveTextContent('"text": "first"');
   });
@@ -296,6 +298,7 @@ describe("DatasetField", () => {
 
     name.focus();
     await user.keyboard("{Enter}");
+    await settle();
 
     expect(screen.getByRole("dialog", { name: "資料集預覽" })).toHaveTextContent('"text": "first"');
     await user.keyboard("{Escape}");

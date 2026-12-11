@@ -16,7 +16,6 @@ import { useSyncExternalStore } from "react";
 
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
 
-import { previewJson } from "./dataset/analyze-dataset";
 import {
   createDatasetReader,
   type DatasetJob,
@@ -299,7 +298,7 @@ export function setDialogueEnabled(enabled: boolean): void {
     if (!enabled) return { ...current, dialogue: declineDialogue(current.dialogue) };
     const columns = current.dataset.profile?.columns ?? [];
     const detection = detectDialogue(
-      current.dataset.sample,
+      current.dataset.views.shapeRows,
       columns,
       currentRoles(current).roles,
       inputFieldCount(current, options),
@@ -320,23 +319,14 @@ export function setDialogueField(part: keyof DialogueMapping, value: string | nu
 }
 
 /**
- * Opens the single-file preview. The first record under the current source
- * comes from the file's summary when it has one; otherwise a fresh Worker
- * reads the file and picks the record (the fallback of spec 「預覽單一檔案的
- * 第一筆紀錄」).
+ * Opens the single-file preview: a fresh Worker reads the file and picks the
+ * first record under the current source, else the file's own (the fallback
+ * of spec 「預覽單一檔案的第一筆紀錄」). The page holds no record to show.
  */
 export function openDatasetPreview(fileId: string): void {
   const file = draft.files.find((entry) => entry.id === fileId);
   if (file === undefined) return;
   const path = draft.sourcePath;
-  const first = path === null ? undefined : file.summaries.get(sourceKey(path))?.sample[0];
-  if (first !== undefined) {
-    update((current) => ({
-      ...current,
-      preview: { fileId, text: previewJson(first), loading: false },
-    }));
-    return;
-  }
   update((current) => ({ ...current, preview: { fileId, text: null, loading: true } }));
   reader.enqueue(fileId, file.file, { kind: "preview", sourcePath: path });
 }

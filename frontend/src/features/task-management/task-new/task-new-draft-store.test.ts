@@ -11,7 +11,6 @@ import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schema
 import { datasetSample, toFile, type CaseName } from "./dataset/dataset-samples.test-helper";
 import type { DatasetWorkerPort, DatasetWorkerRequest } from "./dataset/dataset-worker-client";
 import { analyzeDatasetBytes, previewDatasetText } from "./dataset/analyze-dataset";
-import { SAMPLE_SIZE } from "./dataset/field-profile";
 import { decodeDatasetText } from "./dataset/record-source";
 import type { FieldRole } from "./field-role";
 import {
@@ -113,6 +112,21 @@ function jsonFile(fileName: string, value: unknown): File {
   return file;
 }
 
+/** The characters of every string reachable from `value`, `File` objects skipped. */
+function heldCharacters(value: unknown, seen = new Set<object>()): number {
+  if (typeof value === "string") return value.length;
+  if (typeof value !== "object" || value === null || value instanceof File) return 0;
+  if (seen.has(value)) return 0;
+  seen.add(value);
+  const parts: unknown[] =
+    value instanceof Map
+      ? [...value.entries()]
+      : Array.isArray(value)
+        ? value
+        : Object.values(value);
+  return parts.reduce<number>((sum, part) => sum + heldCharacters(part, seen), 0);
+}
+
 function upload(...files: File[]): void {
   addDatasetFiles(files);
 }
@@ -198,7 +212,7 @@ describe("blocked files", () => {
     expect(getTaskNewDraft().blockedNotes[0]).toEqual(
       expect.objectContaining({ fileName: "b.json", reason: "columns" }),
     );
-    expect(getTaskNewDraft().dataset.sample).toHaveLength(2);
+    expect(getTaskNewDraft().dataset.profile?.total).toBe(2);
   });
 });
 
@@ -306,7 +320,7 @@ describe("record sources", () => {
 
     setRecordSource(test.path);
     expect(getTaskNewDraft().dataset.filesWithoutRecords).toEqual(["b.json"]);
-    expect(getTaskNewDraft().dataset.sample).toHaveLength(2);
+    expect(getTaskNewDraft().dataset.profile?.total).toBe(2);
 
     const train = getTaskNewDraft().dataset.candidates[0];
     if (train === undefined) throw new Error("train source expected");
@@ -385,7 +399,7 @@ describe("clearTaskNewDraft", () => {
     expect(workers[0]?.terminated).toBe(true);
     expect(isTaskNewDirty()).toBe(false);
     expect(getTaskNewDraft().files).toEqual([]);
-    expect(getTaskNewDraft().dataset.sample).toEqual([]);
+    expect(getTaskNewDraft().dataset.views.tableRows).toEqual([]);
   });
 
   it("forgets a declined dialogue proposal", () => {
@@ -419,9 +433,6 @@ describe("memory (the page holds no records)", () => {
         "status",
         "summaries",
       ]);
-      for (const summary of file.summaries.values()) {
-        expect(summary?.sample.length).toBeLessThanOrEqual(SAMPLE_SIZE);
-      }
     }
     expect(Object.keys(current.dataset).sort()).toEqual([
       "candidates",
@@ -429,10 +440,24 @@ describe("memory (the page holds no records)", () => {
       "filesWithoutRecords",
       "objectArrayColumns",
       "profile",
-      "sample",
+      "views",
     ]);
     expect(current.dataset.profile?.total).toBe(200);
-    expect(current.dataset.sample).toHaveLength(SAMPLE_SIZE);
+  });
+
+  it("keeps a few kilobytes of a first record whose fields hold 240,000 characters", () => {
+    const huge = "字".repeat(80_000);
+    upload(
+      jsonFile("huge.json", [
+        { id: huge, text: huge, turns: [{ text: huge }] },
+        { id: "b", text: "short", turns: [{ text: "x" }] },
+      ]),
+    );
+
+    const current = getTaskNewDraft();
+    expect(current.dataset.profile?.total).toBe(2);
+    // Every string the draft holds, the files themselves aside.
+    expect(heldCharacters(current)).toBeLessThan(30_000);
   });
 });
 
