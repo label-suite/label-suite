@@ -396,7 +396,7 @@
   驗證：`E2E_BASE_URL=http://localhost:5759 E2E_API_URL=http://localhost:8759 pnpm --filter e2e test task-management/task-new.spec.ts` 與 `pnpm --filter e2e test:static`。[@frontend-developer]
   - 實作備註：以真矩陣關格的旅程（`[03-02-S03]`、「重新整理後說明不再出現」、`[07-03-S10]`，以及 6.2 的 `[07-02-S26]`、`[07-02-S28]`、「點回任務列表」）放在 `e2e/task-management/task-new-matrix.spec.ts`，列入 `playwright.config.ts` 的 matrix-exclusive project，並把該 project 設成 `workers: 1`。理由：關掉平台成員的「建立新任務」與「檢視任務列表」會讓 chromium project 裡同時跑的任務列表旅程失敗，而與 `task-list-matrix.spec.ts` 同時跑又會互相改到對方要開著的格子。
 
-- [ ] 6.2 新增任務的工作頁籤旅程（#725 移交）：新增 `e2e/task-management/task-new-tabs.spec.ts`，以 `/task-management/task-new` 真實路由驗證：
+- [x] 6.2 新增任務的工作頁籤旅程（#725 移交）：新增 `e2e/task-management/task-new-tabs.spec.ts`，以 `/task-management/task-new` 真實路由驗證：
   - 開啟：在目前頁籤右邊新開
   - 去重：`[07-02-S08]`，從任務列表與網址各開一次，頁籤列只有一個新增任務
   - 切回還原：填名稱、上傳、指定用途、選三組後點側欄「儀表板」不跳確認，切回時都在、沒有骨架
