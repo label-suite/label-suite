@@ -173,6 +173,26 @@ class MirroredDirections:
         return a, b
 
 
+class TotalSecondsBudget:
+    def seconds_attribute(self, started):
+        # ruleid: label-suite-wall-clock-time-budget
+        return (self._clock() - started).total_seconds() > self._budget_seconds
+
+    def seconds_local_budget(self, started):
+        budget = self._policy.time_budget.total_seconds()
+        # ruleid: label-suite-wall-clock-time-budget
+        return (self._clock() - started).total_seconds() >= budget
+
+    def seconds_reversed(self, started, budget):
+        # ruleid: label-suite-wall-clock-time-budget
+        return budget <= (self._clock() - started).total_seconds()
+
+    def remaining(self, deadline):
+        now = self._clock()
+        # ruleid: label-suite-wall-clock-time-budget
+        return now - deadline
+
+
 class PurgeAfterFix:
     def run(self):
         # ok: label-suite-wall-clock-time-budget

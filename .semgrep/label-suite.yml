@@ -112,6 +112,15 @@ rules:
                   - pattern: $C() - $X > $D
                   - pattern: $C() - $X <= $D
                   - pattern: $C() - $X < $D
+                  # (clock() - started).total_seconds() >= budget
+                  - pattern: ($C() - $X).total_seconds() >= $D
+                  - pattern: ($C() - $X).total_seconds() > $D
+                  - pattern: ($C() - $X).total_seconds() <= $D
+                  - pattern: ($C() - $X).total_seconds() < $D
+                  - pattern: $D <= ($C() - $X).total_seconds()
+                  - pattern: $D < ($C() - $X).total_seconds()
+                  - pattern: $D >= ($C() - $X).total_seconds()
+                  - pattern: $D > ($C() - $X).total_seconds()
               - metavariable-regex:
                   metavariable: $C
                   regex: (?:.*\.)?_?clock$
@@ -135,6 +144,7 @@ rules:
                   - pattern: $D >= $S
                   - pattern: $D > $S
                   - pattern: $D - $S
+                  - pattern: $S - $D
               - metavariable-regex:
                   metavariable: $C
                   regex: (?:.*\.)?_?clock$
