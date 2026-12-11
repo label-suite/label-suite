@@ -121,9 +121,9 @@ G1 的例外清單，每一項的理由如下（clarification Q6；新增一項�
 依據：system-design §並發測試、§技術待決問題 第 3 題；backend-agent-rules B7；clarification「交給後續產出」tasks。
 
 - 既有約十個並發測試以 repository 子類別，在被刪除的方法上暫停。改成注入的 `AccountRowLock` 子類別，在鎖之前暫停，斷言的業務結果不改。
-- 寫入方法改簽章後，有些 `assert` 行本身就是呼叫那個方法（例如 `assert await repository.clear_personal_data_of(b.id) == 0`），不可能一字不動。允許的機械改動只有兩種：引數從帳號識別碼換成 `LockedAccount`，以及接收者換掉（例如 repository 子類別換成 `AccountRowLock` 子類別，或過渡期的 `_by_user_id` 方法名）。期望值與比較運算子一律不變。tasks 逐檔列出這些行。
+- 寫入方法改簽章後，有些 `assert` 行本身就是呼叫那個方法（例如 `assert await repository.clear_personal_data_of(b.id) == 0`），不可能一字不動。允許的機械改動只有兩種：引數從帳號識別碼換成 `LockedAccount`（記錄下來的期望引數換成 `.id` 等於原識別碼的 `LockedAccount`，或改比 `.id`，不得用 `ANY`），以及接收者換掉（例如 repository 子類別換成 `AccountRowLock` 子類別，或過渡期的 `_by_user_id` 方法名）。期望值與比較運算子一律不變。tasks 逐檔列出這些行。
 - 第 2 組的路徑遷移和它們的既有測試改動放在同一個 task，讓每個 task 結束時 mypy 與測試都是綠的。第 2 組另外只有一個 task 新增測試（每條路徑先鎖帳號、重查失敗的錯誤對應），放在組首當紅燈。四個缺口的新測試放在第 3 組，照 TDD 寫。
-- 過渡版本：寫入方法改簽章時，若還有尚未遷移的呼叫者（在第 2 組後面的 task，或在第 3 組的 #7、#10、#11、#12、#16），第 2 組第一個實作 task 先把舊方法改名成 `<name>_by_user_id`，所有現有呼叫者與測試跟著改名，再以原名加上收 `LockedAccount` 的新版本。之後每個遷移 task 把自己的呼叫者換到新版本，舊版本沒人用時就刪除。只有第 3 組路徑在用的方法（`replace_for_user`、`rotate_if_cooled`、`restore`、`take_if_usable`、`PasswordTokenRepository.use_if_usable`）在第 2 組不動，到第 3 組才改。3.7 與 4.2 以 `grep _by_user_id` 為 0 與零違規檢查，確認沒有殘留。
+- 過渡版本：寫入方法改簽章時，若還有尚未遷移的呼叫者（在第 2 組後面的 task，或在第 3 組的 #7、#10、#11、#12、#16），第 2 組第一個實作 task 先把舊方法改名成 `<name>_by_user_id`，所有現有呼叫者與測試跟著改名，再以原名加上收 `LockedAccount` 的新版本。之後每個遷移 task 把自己的呼叫者換到新版本，舊版本沒人用時就刪除。覆寫被改名方法的測試替身在過渡期兩個名字都覆寫，舊名的覆寫隨舊方法一起刪（tasks 共同約定「過渡期的測試替身」）。只有第 3 組路徑在用的方法（`replace_for_user`、`rotate_if_cooled`、`restore`、`take_if_usable`、`PasswordTokenRepository.use_if_usable`）在第 2 組不動，到第 3 組才改。3.6 與 4.2 以 `grep _by_user_id` 為 0 與零違規檢查，確認沒有殘留。
 - 新測試照 system-design §並發測試 的表，兩種資料庫都跑。只在 PostgreSQL 上有意義的兩條連線測試沿用 `requires_postgres`，PostgreSQL 輪不得出現 skipped。
 
 ### D11. 文件校正的分工

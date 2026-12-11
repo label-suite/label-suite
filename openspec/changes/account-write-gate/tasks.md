@@ -12,11 +12,29 @@
 - **TDD**：每個實作 task 先寫失敗的測試，確認紅燈原因是預期的缺口，再實作到通過；測試與實作在同一個 task 交付。路徑相對於 repo 根目錄，後端指令在 `backend/` 執行。測試層依 testing-agent-rules T1：要資料庫的放 `backend/tests/integration/account/`，不需要資料庫的放 `backend/tests/unit/`。
   - **例外**：第 2 組 2.2–2.7 是行為不變的重構，既有測試本來就綠，改的是暫停點與簽章，不先寫紅燈測試。第 2 組的紅燈由組首的 2.1 承擔。
 - **既有測試的機械改動**（design D10）：寫入方法改簽章或舊鎖法刪除後，既有測試只准做兩種改動：
-  - 引數裡的帳號識別碼換成 `LockedAccount`，呼叫端與記錄下來的期望引數兩邊都算。
+  - 引數裡的帳號識別碼換成 `LockedAccount`。記錄下來的期望引數二擇一：換成 `.id` 等於原識別碼的那個 `LockedAccount`，或斷言改成比較記錄到的引數的 `.id` 與原識別碼。一律不得改用 `ANY` 或其他放寬比對的寫法。
   - 接收者換掉，例如 repository 子類別的暫停點改成注入的 `AccountRowLock`／`SyncAccountRowLock` 子類別、在 `acquire` 之前暫停，或過渡期的 `_by_user_id` 方法名。
   - 期望值與比較運算子一律不變，不刪 `assert`。非改不可時停下回報。
-  - 找呼叫點用 `grep -rnE "\.(start|revoke_all|revoke_others|erase_source_info|add|touch|revoke|revoke_all_for_user|clear_source_info_for_user|revoke_all_except|consume_if_unused|reissue_if_below|invalidate_open_for_user|use_if_usable|take_if_usable|replace|rotate_if_cooled|restore|replace_for_user|clear_personal_data_of|upsert|delete|insert_candidate_if_absent|set_name|set_role|deactivate_if_active|activate_if_inactive|anonymize_if_deactivated|lock|lock_for_sign_in|lock_if_credentials_unchanged|set_password_if_unchanged|link_google_if_unchanged|change_email_if_unchanged|lock_active_admins|lock_user_and_get_avatar)\(" backend/tests`，以接收者的型別篩出帳號模組的方法。
+  - 找呼叫點用 `grep -rnE "\.(start|revoke_all|revoke_others|erase_source_info|add|touch|revoke|revoke_all_for_user|clear_source_info_for_user|revoke_all_except|consume_if_unused|reissue_if_below|invalidate_open_for_user|use_if_usable|take_if_usable|replace|rotate_if_cooled|restore|replace_for_user|clear_personal_data_of|upsert|delete|insert_candidate_if_absent|set_name|set_role|deactivate_if_active|activate_if_inactive|anonymize_if_deactivated|lock|lock_for_sign_in|lock_if_credentials_unchanged|set_password_if_unchanged|link_google_if_unchanged|change_email_if_unchanged|lock_active_admins|lock_user_and_get_avatar|delete_for_user)\(" backend/tests`，以接收者的型別篩出帳號模組的方法。
+  - 另以 `grep -rnE "def (start|revoke_all|revoke_others|erase_source_info|add|touch|revoke|revoke_all_for_user|clear_source_info_for_user|revoke_all_except|consume_if_unused|reissue_if_below|invalidate_open_for_user|delete_for_user|clear_personal_data_of|upsert|delete|insert_candidate_if_absent|set_name|set_role|deactivate_if_active|activate_if_inactive|anonymize_if_deactivated)\(" backend/tests` 找出覆寫這些方法的測試子類別（替身）。
   - tasks 列到的行號以開工時的 `main` 為準，其他呼叫點歸到改那個方法的 task。
+- **過渡期的測試替身**：覆寫被改名方法的測試子類別，過渡期間**兩個名字都要覆寫**：原名（新簽章，給已遷移的第 2 組路徑）與 `_by_user_id`（舊簽章，給還沒遷移的路徑），兩者的行為相同（同樣丟錯、同樣暫停或記錄）。只覆寫一個名字的話，注入失敗的測試會轉紅，只負責暫停的替身則會悄悄失去交錯，等於把測試放寬。舊名字的覆寫在刪除那個舊方法的 task 一併刪掉。已知的替身與分工：
+
+  | 行                                                         | 覆寫的方法                     | 加上雙名覆寫 | 刪掉 `_by_user_id` 覆寫  |
+  | :--------------------------------------------------------- | :----------------------------- | :----------- | :----------------------- |
+  | `integration/account/test_email_change_cancellation.py:74` | `SessionService.revoke_all`    | 2.2          | 3.5                      |
+  | `integration/account/test_email_change_cancellation.py:78` | `SessionService.revoke_others` | 2.2          | 2.4（#8 是最後的呼叫者） |
+  | `integration/account/test_password_link_service.py:55`     | `SessionService.revoke_all`    | 2.2          | 3.5                      |
+  | `integration/account/test_email_change_atomicity.py:50`    | `SessionService.revoke_all`    | 2.2          | 3.5                      |
+  | `integration/account/test_google_change_failures.py:390`   | `SessionService.revoke_all`    | 2.2          | 3.5                      |
+  | `unit/account/test_password_link_service.py:95`            | `invalidate_open_for_user`     | 2.2          | 3.5                      |
+  | `unit/account/test_password_link_service.py:99`            | `delete_for_user`              | 2.2          | 3.5                      |
+  | `unit/account/test_password_link_service.py:103`           | `SessionService.revoke_all`    | 2.2          | 3.5                      |
+  | `unit/account/test_password_reset_service.py:141`          | `invalidate_open_for_user`     | 2.2          | 3.5                      |
+  | `unit/account/test_password_reset_router.py:69`            | `invalidate_open_for_user`     | 2.2          | 3.5                      |
+
+  「刪掉」欄是預期最後一個呼叫者遷移的 task（`revoke_all`、`invalidate_open_for_user`、`delete_for_user` 的最後呼叫者是 #12）；實際以刪除舊方法的那個 task 為準。路徑都相對於 `backend/tests/`。
+
 - **注入**：測試替換協作者一律經建構子注入子類別（testing-agent-rules T6），不 monkeypatch `app`。各 service 建構子多收可注入的 `gate`（sd §元件清單「其餘 15 個帳號 service」列）。
 - **兩種資料庫**：會讀寫資料庫的 integration 在 SQLite（未設 `TEST_DATABASE_URL`）與 PostgreSQL 各跑一次，PostgreSQL 回合必須 0 skipped（B7）。
   - PostgreSQL 一律自己起容器：先以 `lsof -nP -iTCP:55717 -sTCP:LISTEN` 確認埠空著（被占用就換一個五位數的空埠），再執行 `docker run --rm -d --name ls1017-pg -e POSTGRES_USER=ls_test -e POSTGRES_PASSWORD=ls_test -e POSTGRES_DB=ls_test -p 55717:5432 postgres:16`，以 `TEST_DATABASE_URL=postgresql+asyncpg://ls_test:ls_test@127.0.0.1:55717/ls_test` 執行。全部做完後 `docker stop ls1017-pg`。
@@ -87,7 +105,7 @@
   - 把這些方法的舊版改名成 `<name>_by_user_id`，`backend/app/` 與 `backend/tests/` 的所有呼叫點跟著改名（純改名）。再以原名加上新版本：第一個參數是 `account: LockedAccount`，開頭呼叫 `ensure_held(account, self._session)`。
   - 新增 `UserRepository` 的 `set_profile`、`set_avatar`、`set_password`、`link_google`、`change_google`、`set_google_email`、`change_email`，以及 `AccountSessionRepository` 的 `log_out`、`end_without_logout`。
   - 只有第 3 組路徑在用的 `replace_for_user`、`rotate_if_cooled`、`restore`、`take_if_usable`、`PasswordTokenRepository.use_if_usable`，本 task 不動。
-  - 驗證：`cd backend && uv run mypy --strict app`；兩種資料庫各跑 `uv run pytest tests/integration/account/ tests/unit/account/ -m 'not redis'`，2.1 以外的通過數與開工前相同。[@backend-developer]
+  - 驗證：`cd backend && uv run mypy --strict app`；兩種資料庫各跑 `uv run pytest tests/integration/account/ tests/unit/account/ -m 'not redis'`，2.1 以外的通過數與開工前相同；上表每個替身都已覆寫兩個名字。[@backend-developer]
 - [ ] 2.3 登入與登入狀態（#1–#5、#17；sd §25 條路徑的遷移 對應列）
   - 改 `service/session.py`：
     - 刪除 `lock_for_sign_in`、`_lock_for_refresh`。
@@ -100,7 +118,7 @@
     - `backend/tests/integration/account/test_session_revoke_others.py:67`（`assert await service.revoke_others(user.id, …) == 0`）
     - `test_self_service_after_deletion.py` 延續登入狀態那一段的 `PausingSessions`
     - 以共同約定的 grep 找到、呼叫本 task 方法的其他行
-  - 驗證：`cd backend && uv run mypy --strict app`；兩種資料庫各跑 `uv run pytest tests/integration/account/ tests/unit/account/ -m 'not redis'`。[@backend-developer]
+  - 驗證：`cd backend && uv run mypy --strict app`；兩種資料庫各跑 `uv run pytest tests/integration/account/ tests/unit/account/ -m 'not redis' --ignore=tests/integration/account/test_account_write_gate_order.py --ignore=tests/integration/account/test_account_write_gate_failures.py`。2.1 的兩個檔要等 2.7 才全綠，2.3–2.6 不跑它們。[@backend-developer]
 - [ ] 2.4 個人資料、改密碼、送出新 Email（#6、#8、#9）
   - `service/profile.py`：刪除 `_locked_account`，上傳在交易外做完才 `enter`。
   - `service/password_change.py`：讀、驗、雜湊都在交易外，之後 `set_password(account, …, bump=False)`；刪除 `set_password_if_unchanged`。
@@ -112,6 +130,7 @@
     - `test_password_change_atomicity.py`
     - `test_self_service_after_deletion.py` 改密碼與送出新 Email 那兩段
     - `test_email_change_credential_recheck.py`
+    - `test_email_change_lock_order.py:107` 的 `StartingRequests.replace`（#9 送出新 Email）
     - `test_email_change_conflict.py`
     - `test_email_change_cancellation.py`
   - 驗證：同 2.3。[@backend-developer]
@@ -149,7 +168,7 @@
     - `backend/tests/support/avatar_sweeps.py`
     - `backend/tests/unit/account/test_avatar_orphan_sweep_service.py`
     - `backend/tests/unit/account/test_avatar_reclaim_service.py`
-  - 驗證：同 2.3；2.1 的兩個檔全綠。[@backend-developer]
+  - 驗證：`cd backend && uv run mypy --strict app`；兩種資料庫各跑 `uv run pytest tests/integration/account/ tests/unit/account/ -m 'not redis'`（不排除任何檔），2.1 的兩個檔全綠。[@backend-developer]
 - [ ] 2.8 本組收尾
   - `grep -rn "_by_user_id" backend/app` 的呼叫者只剩 `service/notification_preferences.py`、`service/email_change.py`（重新寄送與還原）、`service/email_change_verification.py`、`service/password_link.py`。
   - 跑共同約定的後端全套檢查七項。本組不改 API，第 6、7 項要沒有差異；`backend/openapi.json` 與 `frontend/src/api/generated/` 不變，與 api-contract 一致。[@backend-developer]
@@ -202,7 +221,7 @@
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/ tests/unit/account/ -k "password_link or write_gate" -m 'not redis'`；`uv run mypy --strict app`。[@backend-developer]
 - [ ] 3.5 #12 點換 Email 連結與拿掉 `409`（sd §點換 Email 連結拿掉的 409；D9；Q10；spec `account-email-change`「點換 Email 連結時同一帳號的其他改動先完成就依結果判斷」，以及「落地頁檢查連結沒有回應時可以重試」改寫後的「驗證時帳號剛被改過」；api-contract §createEmailChangeVerification）
   - 既有測試的機械改動：
-    - `test_email_change_lock_order.py` 的 `RecordingUsers`、`RecordingRequests`、`StartingRequests` 與覆寫的 `lock`，改成注入的 `AccountRowLock` 子類別與新簽章。
+    - `test_email_change_lock_order.py` 的 `RecordingUsers`、`RecordingRequests` 與覆寫的 `lock`，改成注入的 `AccountRowLock` 子類別與新簽章（`StartingRequests` 屬 #9，已在 2.4 改）。
     - `test_email_change_verification.py`
     - `test_email_change_atomicity.py` 的 `RevocationFails`（跟著 `revoke_all(account, …)` 改簽章）
   - 新增測試 `backend/tests/integration/account/test_email_change_verification_interleaving.py`：
@@ -230,6 +249,7 @@
   - `backend/pyproject.toml` 新增 forbidden 契約 `Only the account write gate locks account rows`：
     - `source_modules`：`app.modules.account.router`、`app.modules.account.service`、`app.modules.account.repository`、`app.modules.account.repository.*`、`app.modules.account.tasks`
     - `forbidden_modules`：`app.modules.account.repository.account_lock`
+    - 不設定 `allow_indirect_imports`（維持預設，間接到達鎖也算違規；只靠 `ignore_imports` 放行入口那一條邊）。
     - `ignore_imports`：寫成多行陣列，只放行 `app.modules.account.service.account_gate -> app.modules.account.repository.account_lock`；緊接其上的註解寫理由，並含 `#1017`。
   - 先改樣本樹 `backend/tests/unit/import_tree.py`：
     - `build_tree` 把 account 的 `service`、`repository` 從單檔改成套件，`__init__.py` 保留原本的內容。
@@ -238,7 +258,7 @@
     - 模組 docstring 補一句：說明為什麼要有這幾個檔。
   - `backend/tests/unit/test_layer_boundaries.py`：
     - `EXPECTED_CONTRACTS` 加這一條，總數十四條。
-    - 違規樣本加三列，都斷言點名這條契約 BROKEN：account 的另一個 service 子模組 import `repository.account_lock`；`repository/users.py` import 它；`repository/__init__.py` import 它。
+    - 違規樣本加三列，都斷言點名這條契約 BROKEN：account 的另一個 service 子模組 import `repository.account_lock`；`repository/users.py` import 它；`repository/__init__.py` import 它。`__init__` 那個樣本另斷言輸出含從 router 或 service 經 `app.modules.account.repository` 到 `app.modules.account.repository.account_lock` 的 import 鏈。
     - 另加一個正向樣本：只有 `account_gate` 匯入鎖、其他 service 經它間接到達時，檢查以 0 結束。
   - `backend/tests/unit/test_contract_exemptions.py::test_real_configuration_has_only_the_operation_log_exemption_and_passes`：
     - 這個測試讀的是真實的 `backend/pyproject.toml`。改成斷言有 `ignore_imports` 的契約恰為 `INDEPENDENCE` 與新契約兩條，每條各一項。
