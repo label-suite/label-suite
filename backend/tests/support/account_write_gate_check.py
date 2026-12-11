@@ -3,28 +3,34 @@
 Parses the account module with ``ast`` (agent-rules R8) and reports four rules (issue
 #1017, system-design §架構測試的規則):
 
-- G1: a repository method that writes (a SQLAlchemy ``update``/``delete``/``insert``
-  found by its import binding, the dialect ``insert``, ``dialect_insert`` or
-  ``candidate_insert``; ``self._session.add``/``add_all``/``delete``/``merge``; or an
-  attribute set on one of its parameters) must take a ``LockedAccount`` parameter and
-  call ``ensure_held`` with it. A private helper passes when every caller in its class
+- G1: a repository method that writes must take a ``LockedAccount`` parameter and call
+  ``ensure_held`` with it. A write is: a name bound to SQLAlchemy's ``update``,
+  ``delete`` or ``insert`` (from ``sqlalchemy`` or any ``sqlalchemy.*`` module, aliases
+  included); ``sa.update(...)`` on a name bound to a SQLAlchemy module;
+  ``Model.__table__.update()`` (and ``delete``, ``insert``); a module-level helper in a
+  repository file that does any of these, through any chain of helpers;
+  ``self._session.add``/``add_all``/``delete``/``merge``; or an attribute set on one of
+  the method's parameters. A private method passes when every caller in its class
   passes or is exempt. ``EXEMPTIONS`` lists the rest, each with its reason.
 - G2: a service, router or ``tasks.py`` may not set an account column on an object
-  (``=``, ``+=``, tuple targets, ``setattr(obj, "column", ...)``) nor call SQLAlchemy's
-  ``update``/``delete``/``insert``. Column names come from the seven account tables'
-  metadata at run time.
+  (``=``, ``+=``, tuple targets, ``self.user.name = ...``, ``setattr(obj, "column",
+  ...)``) nor make a write as G1 defines it. Column names come from the seven account
+  tables' metadata at run time; ``self.<column> = ...`` on the object itself is not one.
 - G3: a call to a write method (one whose first parameter is a ``LockedAccount``) must
   pass, as that argument, a ``LockedAccount`` parameter or a name assigned from a call
-  that returns a ``LockedAccount`` (``AccountWriteGate.enter`` and the like). A
-  ``self._x`` receiver whose class cannot be resolved, calling a write method's name, is
-  a violation too.
-- G4: ``LockedAccount(...)`` is built only in ``repository/account_lock.py``.
+  that returns a ``LockedAccount`` (``AccountWriteGate.enter`` and the like). Receivers
+  resolve through ``self._x``, ``name = self._x`` in the same function, annotated
+  parameters and direct ``Cls(...)``; an unresolved ``self._x`` calling a write method's
+  name is a violation too.
+- G4: ``LockedAccount(...)`` is built only in ``repository/account_lock.py``; an alias
+  (``LockedAccount as Held``) and ``module.LockedAccount(...)`` count.
 
 What the check lets through, by design or because ``ast`` cannot see it:
+- raw SQL, for example ``text("UPDATE users ...")`` passed to ``execute``;
 - attributes changed through ``exec``/``eval`` or ``__dict__``, and methods fetched with
   ``getattr`` and then called;
-- calls on a plain local variable whose class is unknown (only ``self._x`` receivers,
-  annotated parameters and direct ``Cls(...)`` receivers are resolved);
+- calls on a local variable whose class is unknown: anything other than the receivers
+  G3 resolves, such as a repository built in one statement and assigned to a name;
 - account data written outside the account module (``Modules do not import each
   other`` stops that import) and ``backend/alembic/`` and ``backend/app/scripts/``, which
   are not scanned.
@@ -56,6 +62,7 @@ from tests.support.account_write_gate_parse import (
     is_session_write,
     layer_of,
     mentions_locked,
+    module_writers,
     params_of,
     parse,
     receiver_class,
@@ -201,7 +208,8 @@ def _check_g2(module: Module, columns: frozenset[str]) -> list[Violation]:
     violations: list[Violation] = []
     for node in ast.walk(module.tree):
         for attribute in assigned_attributes(node):
-            if attribute.attr in columns and root_name(attribute) != "self":
+            own = isinstance(attribute.value, ast.Name) and attribute.value.id == "self"
+            if attribute.attr in columns and not own:
                 violations.append(
                     _violation(
                         "G2", module.path, attribute, f"sets account column '{attribute.attr}'"
@@ -246,7 +254,8 @@ def _g3_call(
         return None
     method = node.func.attr
     params = {a.arg: annotation_class(a.annotation) for a in params_of(func)}
-    resolvable, cls = receiver_class(node.func.value, own_class, params, registry)
+    receiver = _local_alias(node.func.value, func)
+    resolvable, cls = receiver_class(receiver, own_class, params, registry)
     if resolvable and (cls is None or method not in registry.write_methods.get(cls, set())):
         return None
     first = node.args[0] if node.args else None
@@ -255,6 +264,23 @@ def _g3_call(
     if not resolvable:
         return f"'{method}' is called on a receiver whose class is unknown"
     return f"'{method}' gets an account the gate did not hand out"
+
+
+def _local_alias(receiver: ast.expr, func: Function) -> ast.expr:
+    """Follow ``name = self._x`` in ``func``, so ``name.write(...)`` resolves as ``self._x``."""
+    if not isinstance(receiver, ast.Name):
+        return receiver
+    for node in ast.walk(func):
+        if (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and node.targets[0].id == receiver.id
+            and isinstance(node.value, ast.Attribute)
+            and root_name(node.value) == "self"
+        ):
+            return node.value
+    return receiver
 
 
 def _check_g3(module: Module, registry: Registry) -> list[Violation]:
@@ -276,8 +302,10 @@ def _check_g4(module: Module) -> list[Violation]:
         _violation("G4", module.path, node, "builds a LockedAccount outside the row lock")
         for node in ast.walk(module.tree)
         if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "LockedAccount"
+        and (
+            (isinstance(node.func, ast.Name) and node.func.id in module.locked_names)
+            or (isinstance(node.func, ast.Attribute) and node.func.attr == "LockedAccount")
+        )
     ]
 
 
@@ -300,7 +328,11 @@ def check(paths: Iterable[Path], *, layer: Layer | None = None) -> list[Violatio
         for path in scanned_files()
         if path.resolve() not in known and path.name not in SKIPPED_FILES
     ]
-    registry = Registry([*reference, *checked])
+    modules = [*reference, *checked]
+    writers = module_writers(m for m in modules if m.layer == "repository")
+    for module in modules:
+        module.builders = writers
+    registry = Registry(modules)
     columns = account_columns()
     violations: list[Violation] = []
     for module in checked:

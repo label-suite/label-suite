@@ -24,6 +24,7 @@ __all__ = [
     "first_param",
     "is_session_write",
     "layer_of",
+    "module_writers",
     "mentions_locked",
     "params_of",
     "parse",
@@ -36,12 +37,7 @@ ACCOUNT_DIR = Path(__file__).resolve().parents[2] / "app" / "modules" / "account
 
 Layer = Literal["repository", "service"]
 
-_SQL_WRITES = {
-    ("sqlalchemy", "update"),
-    ("sqlalchemy", "delete"),
-    ("sqlalchemy", "insert"),
-}
-_STATEMENT_BUILDERS = {"dialect_insert", "candidate_insert"}
+_SQL_WRITE_NAMES = {"update", "delete", "insert"}
 _SESSION_WRITES = {"add", "add_all", "delete", "merge"}
 SKIPPED_FILES = {"purge_statements.py"}
 
@@ -94,32 +90,71 @@ def first_param(func: ast.FunctionDef | ast.AsyncFunctionDef) -> ast.arg | None:
 
 @dataclass
 class Module:
+    """One parsed file and what its names are bound to.
+
+    Attributes:
+        sql_writes: Names bound to SQLAlchemy's ``update``, ``delete`` or ``insert``
+            (from ``sqlalchemy`` or any ``sqlalchemy.*`` module, aliases included).
+        sql_modules: Names bound to ``sqlalchemy`` or one of its modules.
+        locked_names: Names bound to ``LockedAccount``, aliases included.
+        builders: Module-level functions that build or run a write; ``check`` fills it
+            for every scanned module, so a helper imported from another file counts.
+    """
+
     path: Path
     tree: ast.Module
     layer: Layer
     sql_writes: set[str]
+    sql_modules: set[str]
+    locked_names: set[str]
     builders: set[str]
+
+
+def _is_sqlalchemy(module: str) -> bool:
+    return module == "sqlalchemy" or module.startswith("sqlalchemy.")
 
 
 def parse(path: Path, layer: Layer) -> Module:
     tree = ast.parse(path.read_text(), filename=str(path))
     sql_writes: set[str] = set()
-    builders: set[str] = set()
+    sql_modules: set[str] = set()
+    locked_names = {"LockedAccount"}
     for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if _is_sqlalchemy(alias.name):
+                    sql_modules.add(alias.asname or alias.name.split(".")[0])
         if not isinstance(node, ast.ImportFrom) or node.module is None:
             continue
         for alias in node.names:
             bound = alias.asname or alias.name
-            module = node.module
-            if (module, alias.name) in _SQL_WRITES or (
-                module.startswith("sqlalchemy.dialects.") and alias.name == "insert"
-            ):
+            if _is_sqlalchemy(node.module) and alias.name in _SQL_WRITE_NAMES:
                 sql_writes.add(bound)
-            if module.endswith("repository.avatar_reclaims") and alias.name in _STATEMENT_BUILDERS:
-                builders.add(bound)
-    if path.name == "avatar_reclaims.py":
-        builders |= _STATEMENT_BUILDERS
-    return Module(path, tree, layer, sql_writes, builders)
+            if alias.name == "LockedAccount":
+                locked_names.add(bound)
+    return Module(path, tree, layer, sql_writes, sql_modules, locked_names, set())
+
+
+def module_writers(modules: Iterable[Module]) -> set[str]:
+    """Return the module-level functions that write, through any chain of helpers."""
+    functions = [
+        (module, func)
+        for module in modules
+        for func in module.tree.body
+        if isinstance(func, ast.FunctionDef | ast.AsyncFunctionDef)
+    ]
+    writers: set[str] = set()
+    grown = True
+    while grown:
+        grown = False
+        for module, func in functions:
+            if func.name in writers:
+                continue
+            module.builders = writers
+            if any(isinstance(n, ast.Call) and calls_sql_write(n, module) for n in ast.walk(func)):
+                writers.add(func.name)
+                grown = True
+    return writers
 
 
 class Registry:
@@ -185,7 +220,20 @@ def init_attributes(func: ast.FunctionDef | ast.AsyncFunctionDef) -> dict[str, s
 
 
 def calls_sql_write(node: ast.Call, module: Module) -> bool:
-    return isinstance(node.func, ast.Name) and node.func.id in (module.sql_writes | module.builders)
+    """Return whether ``node`` builds or runs a database write.
+
+    A name bound to SQLAlchemy's ``update``/``delete``/``insert`` or to a writing
+    module-level helper; ``sa.update(...)`` on a name bound to a SQLAlchemy module; or
+    ``Model.__table__.update()`` (and ``delete``, ``insert``).
+    """
+    func = node.func
+    if isinstance(func, ast.Name):
+        return func.id in module.sql_writes or func.id in module.builders
+    if not isinstance(func, ast.Attribute) or func.attr not in _SQL_WRITE_NAMES:
+        return False
+    if isinstance(func.value, ast.Attribute) and func.value.attr == "__table__":
+        return True
+    return root_name(func) in module.sql_modules
 
 
 def is_session_write(node: ast.Call) -> bool:

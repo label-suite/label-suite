@@ -189,6 +189,133 @@ class SampleRepository:
         "G1",
     ),
     (
+        "module-attribute-update",
+        "repository",
+        """import uuid
+
+import sqlalchemy as sa
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.account.models import User
+
+
+class SampleRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def rename(self, user_id: uuid.UUID) -> None:
+        await self._session.execute(sa.update(User).where(User.id == user_id).values(name="x"))
+""",
+        "G1",
+    ),
+    (
+        "module-level-helper",
+        "repository",
+        REPOSITORY_HEADER
+        + """
+
+def _deactivate(user_id: uuid.UUID) -> object:
+    return update(User).where(User.id == user_id).values(is_active=False)
+
+
+class SampleRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def deactivate(self, user_id: uuid.UUID) -> None:
+        await self._session.execute(_deactivate(user_id))
+""",
+        "G1",
+    ),
+    (
+        "table-update",
+        "repository",
+        REPOSITORY_HEADER
+        + """
+
+class SampleRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def deactivate(self, user_id: uuid.UUID) -> None:
+        await self._session.execute(User.__table__.update().where(User.id == user_id))
+""",
+        "G1",
+    ),
+    (
+        "sql-subpackage-import",
+        "repository",
+        """import uuid
+
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql import update
+
+from app.modules.account.models import User
+
+
+class SampleRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def deactivate(self, user_id: uuid.UUID) -> None:
+        await self._session.execute(update(User).where(User.id == user_id))
+""",
+        "G1",
+    ),
+    (
+        "aliased-locked-account",
+        "service",
+        """from app.modules.account.models import User
+from app.modules.account.repository import LockedAccount as Held
+
+
+def forge(user: User, db: object) -> Held:
+    return Held(user.id, user, db, None)
+""",
+        "G4",
+    ),
+    (
+        "module-attribute-locked-account",
+        "service",
+        """from app.modules.account.models import User
+from app.modules.account.repository import locked_account as la
+
+
+def forge(user: User, db: object) -> la.LockedAccount:
+    return la.LockedAccount(user.id, user, db, None)
+""",
+        "G4",
+    ),
+    (
+        "nested-self-attribute",
+        "service",
+        SERVICE_HEADER
+        + """
+class Sample:
+    def __init__(self, user: User) -> None:
+        self.user = user
+
+    def rename(self) -> None:
+        self.user.name = "x"
+""",
+        "G2",
+    ),
+    (
+        "local-alias-receiver",
+        "service",
+        SERVICE_HEADER
+        + """
+class Sample:
+    def __init__(self, sessions: SessionService) -> None:
+        self._sessions = sessions
+
+    async def run(self, user_id: uuid.UUID, now: datetime) -> None:
+        sessions = self._sessions
+        await sessions.revoke_all(user_id, now)
+""",
+        "G3",
+    ),
+    (
         "built-locked-account",
         "service",
         SERVICE_HEADER
