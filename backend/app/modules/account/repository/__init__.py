@@ -19,7 +19,6 @@ from app.modules.account.repository.avatar_reclaims import (
     AsyncAvatarReclaimRepository,
     AvatarReclaimCursor,
     AvatarReclaimRepository,
-    LockedAvatar,
 )
 from app.modules.account.repository.deletion_requests import UserDeletionRequestRepository
 from app.modules.account.repository.email_changes import (
@@ -65,7 +64,6 @@ __all__ = [
     "EmailChangeRequestRepository",
     "EmailChangeSnapshot",
     "LockedAccount",
-    "LockedAvatar",
     "ManagedUserRepository",
     "NotificationPreferenceRepository",
     "PasswordResetRequestRepository",

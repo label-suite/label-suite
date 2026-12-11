@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import and_, case, delete, or_, select, update
+from sqlalchemy import and_, case, delete, or_, select
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.postgresql.dml import Insert as PostgreSQLInsert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app.core.db import Base
-from app.modules.account.models import AccountAvatarReclaimCandidate, User
+from app.modules.account.models import AccountAvatarReclaimCandidate
 from app.modules.account.repository.locked_account import LockedAccount, ensure_held
 from app.modules.account.repository.results import rowcount
 
@@ -21,7 +21,6 @@ __all__ = [
     "AsyncAvatarReclaimRepository",
     "AvatarReclaimCursor",
     "AvatarReclaimRepository",
-    "LockedAvatar",
     "candidate_insert",
     "dialect_insert",
 ]
@@ -78,17 +77,6 @@ class AvatarReclaimCursor:
     eligible_at: datetime
     user_id: uuid.UUID
     object_key: str
-
-
-@dataclass(frozen=True)
-class LockedAvatar:
-    """The current avatar reference read while the account row is locked.
-
-    Attributes:
-        avatar_url: Stored avatar reference, or ``None`` when the account has none.
-    """
-
-    avatar_url: str | None
 
 
 class AsyncAvatarReclaimRepository:
@@ -223,31 +211,6 @@ class AvatarReclaimRepository:
             AccountAvatarReclaimCandidate.object_key,
         ).limit(limit)
         return list(self._session.scalars(statement))
-
-    def lock_user_and_get_avatar(self, user_id: uuid.UUID) -> LockedAvatar | None:
-        """Lock an account row and freshly read its current avatar reference.
-
-        Args:
-            user_id: Candidate owner to lock.
-
-        Returns:
-            ``None`` when the account does not exist, otherwise a value object whose
-            ``avatar_url`` may itself be ``None``.
-        """
-        locked = self._session.execute(
-            update(User)
-            .where(User.id == user_id)
-            .values(updated_at=User.updated_at)
-            .execution_options(synchronize_session=False)
-        )
-        if rowcount(locked) == 0:
-            return None
-        avatar_url = self._session.execute(
-            select(User.avatar_url)
-            .where(User.id == user_id)
-            .execution_options(populate_existing=True)
-        ).scalar_one()
-        return LockedAvatar(avatar_url=avatar_url)
 
     def delete(self, account: LockedAccount, object_key: str) -> int:
         """Delete one exact candidate of the locked account without committing.

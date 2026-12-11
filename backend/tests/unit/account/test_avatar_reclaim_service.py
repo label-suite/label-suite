@@ -4,17 +4,18 @@ import uuid
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from sqlalchemy.orm import Session
 
 from app.core.upload_storage import UploadStorage
-from app.modules.account.models import AccountAvatarReclaimCandidate
+from app.modules.account.models import AccountAvatarReclaimCandidate, User
 from app.modules.account.repository import (
     AvatarReclaimCursor,
     AvatarReclaimRepository,
-    LockedAvatar,
+    LockedAccount,
 )
+from app.modules.account.service.account_gate import SyncAccountWriteGate
 from app.modules.account.service.avatar import AVATAR_POLICY, AvatarReference, avatar_scope
 from app.modules.account.service.avatar_reclaim import (
     AvatarReclaimOutcome,
@@ -38,7 +39,7 @@ class _ReclaimRepositoryStandIn:
         self,
         candidates: list[AccountAvatarReclaimCandidate],
         *,
-        locked_avatar: LockedAvatar | None,
+        locked_avatar: User | None,
     ) -> None:
         self._candidates = candidates
         self._locked_avatar = locked_avatar
@@ -59,10 +60,12 @@ class _ReclaimRepositoryStandIn:
             if candidate.eligible_at <= _now
         ]
 
-    def lock_user_and_get_avatar(self, _user_id: uuid.UUID) -> LockedAvatar | None:
-        return self._locked_avatar
+    def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
+        if self._locked_avatar is None:
+            return None
+        return LockedAccount(user_id, self._locked_avatar, cast(Any, None), cast(Any, None))
 
-    def delete_by_user_id(self, _user_id: uuid.UUID, _object_key: str) -> int:
+    def delete(self, _account: LockedAccount, _object_key: str) -> int:
         raise AssertionError("a retained failure must not delete its candidate")
 
 
@@ -96,6 +99,7 @@ def test_missing_candidate_owner_keeps_the_object_without_guessing_a_scope(tmp_p
             storage=storage,
             clock=lambda: NOW,
             repository=cast(AvatarReclaimRepository, repository),
+            gate=SyncAccountWriteGate(db, lock=cast(Any, repository)),
         ).reclaim()
 
     assert outcome == AvatarReclaimOutcome(1, 0, 0, 0, 1, 1, False)
@@ -112,7 +116,7 @@ def test_more_than_one_thousand_failures_advance_one_constant_size_cursor(tmp_pa
         )
         for index in range(1001)
     ]
-    repository = _ReclaimRepositoryStandIn(candidates, locked_avatar=LockedAvatar(None))
+    repository = _ReclaimRepositoryStandIn(candidates, locked_avatar=User(avatar_url=None))
 
     with Session() as db:
         outcome = AvatarReclaimService(
@@ -120,6 +124,7 @@ def test_more_than_one_thousand_failures_advance_one_constant_size_cursor(tmp_pa
             storage=UploadStorage(tmp_path / "missing"),
             clock=lambda: NOW,
             repository=cast(AvatarReclaimRepository, repository),
+            gate=SyncAccountWriteGate(db, lock=cast(Any, repository)),
         ).reclaim()
 
     assert outcome == AvatarReclaimOutcome(1001, 0, 0, 0, 1001, 3, False)
@@ -150,6 +155,7 @@ def test_a_shared_deadline_earlier_than_the_time_budget_stops_the_run(tmp_path: 
             clock=lambda: NOW,
             timer=lambda: next(ticks),
             repository=cast(AvatarReclaimRepository, repository),
+            gate=SyncAccountWriteGate(db, lock=cast(Any, repository)),
         ).reclaim(deadline=10.0)
 
     assert outcome == AvatarReclaimOutcome(1, 0, 0, 0, 1, 1, False)
@@ -166,6 +172,7 @@ def test_without_a_deadline_the_time_budget_still_applies(tmp_path: Path) -> Non
             clock=lambda: NOW,
             timer=lambda: next(ticks),
             repository=cast(AvatarReclaimRepository, repository),
+            gate=SyncAccountWriteGate(db, lock=cast(Any, repository)),
         ).reclaim()
 
     assert outcome == AvatarReclaimOutcome(2, 0, 0, 0, 2, 1, False)

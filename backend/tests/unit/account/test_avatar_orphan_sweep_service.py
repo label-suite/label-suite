@@ -4,7 +4,7 @@ import sqlite3
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from sqlalchemy.exc import OperationalError
@@ -18,12 +18,13 @@ from app.core.upload_listing import (
     UploadNamespace,
 )
 from app.core.upload_storage import UploadStorageError
+from app.modules.account.models import User
 from app.modules.account.models.avatar_reclaims import AccountAvatarOrphanScanCursor
 from app.modules.account.repository import (
     AvatarOrphanSweepRepository,
-    AvatarReclaimRepository,
-    LockedAvatar,
+    LockedAccount,
 )
+from app.modules.account.service.account_gate import SyncAccountWriteGate
 from app.modules.account.service.avatar import AvatarReference
 from app.modules.account.service.avatar_orphan_sweep import (
     AvatarOrphanSweepOutcome,
@@ -96,10 +97,10 @@ class _Repository:
         self.calls.append(("complete", previous, now))
         return True
 
-    def insert_candidate_if_absent_by_user_id(
-        self, user_id: uuid.UUID, key: str, confirmed: datetime, eligible: datetime
+    def insert_candidate_if_absent(
+        self, account: LockedAccount, key: str, confirmed: datetime, eligible: datetime
     ) -> None:
-        self.calls.append(("insert", user_id, key, confirmed, eligible))
+        self.calls.append(("insert", account.id, key, confirmed, eligible))
 
 
 class _Accounts:
@@ -107,11 +108,12 @@ class _Accounts:
         self.avatars = {OWNER: None} if avatars is None else avatars
         self.locked: list[uuid.UUID] = []
 
-    def lock_user_and_get_avatar(self, user_id: uuid.UUID) -> LockedAvatar | None:
+    def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
         self.locked.append(user_id)
         if user_id not in self.avatars:
             return None
-        return LockedAvatar(self.avatars[user_id])
+        user = User(id=user_id, avatar_url=self.avatars[user_id])
+        return LockedAccount(user_id, user, cast(Any, None), cast(Any, None))
 
 
 class _Db:
@@ -148,7 +150,7 @@ def _sweep(
         clock=clock,
         timer=timer,
         repository=cast(AvatarOrphanSweepRepository, repository or _Repository()),
-        reclaim_repository=cast(AvatarReclaimRepository, accounts or _Accounts()),
+        gate=SyncAccountWriteGate(cast(Session, None), lock=cast(Any, accounts or _Accounts())),
     ).sweep(DEADLINE)
 
 

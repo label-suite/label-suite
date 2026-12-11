@@ -14,6 +14,11 @@ from app.modules.account.repository import (
     AvatarReclaimCursor,
     AvatarReclaimRepository,
 )
+from app.modules.account.service.account_gate import (
+    AccountGateRefused,
+    AccountRequirement,
+    SyncAccountWriteGate,
+)
 from app.modules.account.service.avatar import AvatarReference, avatar_scope
 
 __all__ = ["AvatarReclaimOutcome", "AvatarReclaimPolicy", "AvatarReclaimService"]
@@ -112,6 +117,8 @@ class AvatarReclaimService:
         timer: Monotonic seconds that measure the time budget, so a wall-clock jump
             neither ends a run early nor lets it run past its budget.
         repository: Candidate data access over ``db``; constructed when omitted.
+        gate: The account write gate; over ``db`` when omitted (tests pass one with a
+            pausing row lock, testing-agent-rules T6).
     """
 
     def __init__(
@@ -123,8 +130,10 @@ class AvatarReclaimService:
         clock: Clock = utc_now,
         timer: MonotonicClock = time.monotonic,
         repository: AvatarReclaimRepository | None = None,
+        gate: SyncAccountWriteGate | None = None,
     ) -> None:
         self._db = db
+        self._gate = gate or SyncAccountWriteGate(db)
         self._storage = storage
         self._policy = policy or AvatarReclaimPolicy()
         self._clock = clock
@@ -175,18 +184,19 @@ class AvatarReclaimService:
     ) -> None:
         counts.processed += 1
         try:
-            current = self._repository.lock_user_and_get_avatar(candidate.user_id)
-            if current is None:
+            try:
+                account = self._gate.enter(candidate.user_id, AccountRequirement(state="exists"))
+            except AccountGateRefused:
                 self._retain_failed(counts)
                 return
-            reference = AvatarReference.parse(current.avatar_url)
+            reference = AvatarReference.parse(account.user.avatar_url)
             if reference is not None and reference.object_key == candidate.object_key:
-                self._repository.delete_by_user_id(candidate.user_id, candidate.object_key)
+                self._repository.delete(account, candidate.object_key)
                 self._db.commit()
                 counts.still_referenced += 1
                 return
             outcome = self._storage.delete(avatar_scope(candidate.user_id), candidate.object_key)
-            self._repository.delete_by_user_id(candidate.user_id, candidate.object_key)
+            self._repository.delete(account, candidate.object_key)
             self._db.commit()
             if outcome is UploadDeleteOutcome.DELETED:
                 counts.deleted += 1

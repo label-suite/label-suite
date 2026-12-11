@@ -25,7 +25,12 @@ from app.core.upload_listing import (
     UploadNamespace,
 )
 from app.core.upload_storage import UploadStorageError
-from app.modules.account.repository import AvatarOrphanSweepRepository, AvatarReclaimRepository
+from app.modules.account.repository import AvatarOrphanSweepRepository
+from app.modules.account.service.account_gate import (
+    AccountGateRefused,
+    AccountRequirement,
+    SyncAccountWriteGate,
+)
 from app.modules.account.service.avatar import AvatarReference
 from app.modules.account.service.avatar_reclaim import AvatarReclaimPolicy
 
@@ -151,7 +156,8 @@ class AvatarOrphanSweepService:
         timer: Monotonic seconds that the shared deadline is measured against, so a
             wall-clock jump neither ends a run early nor lets it run past its budget.
         repository: Cursor and candidate access over ``db``; constructed when omitted.
-        reclaim_repository: Account row lock over ``db``; constructed when omitted.
+        gate: The account write gate over ``db``; constructed when omitted (tests pass
+            one with a pausing row lock, testing-agent-rules T6).
     """
 
     def __init__(
@@ -163,7 +169,7 @@ class AvatarOrphanSweepService:
         clock: Clock = utc_now,
         timer: MonotonicClock = time.monotonic,
         repository: AvatarOrphanSweepRepository | None = None,
-        reclaim_repository: AvatarReclaimRepository | None = None,
+        gate: SyncAccountWriteGate | None = None,
     ) -> None:
         self._db = db
         self._listing = listing
@@ -171,7 +177,7 @@ class AvatarOrphanSweepService:
         self._clock = clock
         self._timer = timer
         self._repository = repository or AvatarOrphanSweepRepository(db)
-        self._accounts = reclaim_repository or AvatarReclaimRepository(db)
+        self._gate = gate or SyncAccountWriteGate(db)
         self._retention = AvatarReclaimPolicy()
 
     def sweep(self, deadline: float) -> AvatarOrphanSweepOutcome:
@@ -267,14 +273,17 @@ class AvatarOrphanSweepService:
 
     def _judge(self, item: StoredUploadObject, now: datetime) -> _Kind:
         user_id = _account_id(item.owner_key)
-        locked = None if user_id is None else self._accounts.lock_user_and_get_avatar(user_id)
-        if user_id is None or locked is None:
+        if user_id is None:
             return "unknown_owner"
-        reference = AvatarReference.parse(locked.avatar_url)
+        try:
+            account = self._gate.enter(user_id, AccountRequirement(state="exists"))
+        except AccountGateRefused:
+            return "unknown_owner"
+        reference = AvatarReference.parse(account.user.avatar_url)
         if reference is not None and reference.object_key == item.object_key:
             return "referenced"
-        self._repository.insert_candidate_if_absent_by_user_id(
-            user_id, item.object_key, now, self._retention.eligible_at(now)
+        self._repository.insert_candidate_if_absent(
+            account, item.object_key, now, self._retention.eligible_at(now)
         )
         return "confirmed"
 

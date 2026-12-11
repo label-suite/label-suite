@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.celery_app import worker_session
 from app.core.upload_listing import UploadListCursor
 from app.modules.account.repository import AvatarOrphanSweepRepository
+from app.modules.account.repository.account_lock import SyncAccountRowLock
 from tests.factories.accounts import add_user
 from tests.support.avatar_sweeps import ScanState, SweepHarness
 
@@ -25,6 +26,19 @@ def _write(sweeps: SweepHarness, action: str, *args: object) -> bool:
         written = bool(getattr(repository, action)(*args))
         db.commit()
         return written
+
+
+def _insert(
+    sweeps: SweepHarness, user_id: uuid.UUID, key: str, confirmed: datetime, eligible: datetime
+) -> None:
+    """Lock the account as the sweep's gate would, then insert the candidate and commit."""
+    with worker_session(sweeps.worker) as db:
+        account = SyncAccountRowLock(db).acquire(user_id)
+        assert account is not None
+        AvatarOrphanSweepRepository(db).insert_candidate_if_absent(
+            account, key, confirmed, eligible
+        )
+        db.commit()
 
 
 def test_the_first_cycle_creates_the_row_and_a_running_cycle_cannot_restart(
@@ -115,7 +129,7 @@ async def test_inserting_an_existing_candidate_keeps_both_times(
     first = (NOW, NOW + timedelta(hours=24))
     later = (NOW + timedelta(hours=6), NOW + timedelta(hours=30))
 
-    _write(sweeps, "insert_candidate_if_absent_by_user_id", user.id, key, *first)
-    _write(sweeps, "insert_candidate_if_absent_by_user_id", user.id, key, *later)
+    _insert(sweeps, user.id, key, *first)
+    _insert(sweeps, user.id, key, *later)
 
     assert sweeps.candidates() == {(user.id, key): first}

@@ -23,9 +23,9 @@ from app.core.upload_storage import UploadScope
 from app.modules.account.models import AccountAvatarReclaimCandidate, User
 from app.modules.account.repository import (
     AvatarOrphanSweepRepository,
-    AvatarReclaimRepository,
-    LockedAvatar,
+    LockedAccount,
 )
+from app.modules.account.repository.account_lock import SyncAccountRowLock
 from app.modules.account.service.avatar import AVATAR_POLICY
 from app.modules.account.service.avatar_orphan_sweep import (
     AvatarOrphanSweepOutcome,
@@ -303,17 +303,17 @@ async def test_a_listing_fault_stops_the_scan_without_moving_the_position(
     assert {key for _, key in sweeps.candidates()} == {*keys, *later}
 
 
-class _Interfering(AvatarReclaimRepository):
+class _Interfering(SyncAccountRowLock):
     """Let another connection act just before the sweep locks the second account."""
 
     def __init__(self, session: Session, owner: uuid.UUID, act: Callable[[Session], None]) -> None:
         super().__init__(session)
         self.session, self.owner, self.act = session, owner, act
 
-    def lock_user_and_get_avatar(self, user_id: uuid.UUID) -> LockedAvatar | None:
+    def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
         if user_id == self.owner:
             self.act(self.session)
-        return super().lock_user_and_get_avatar(user_id)
+        return super().acquire(user_id)
 
 
 @pytest.mark.parametrize("conflict", ["moved-cursor", "write-lock"])
@@ -332,13 +332,13 @@ async def test_an_uncommittable_object_is_not_passed(
                 )
                 other.commit()
                 return
-            assert AvatarReclaimRepository(other).lock_user_and_get_avatar(second.id)
+            assert SyncAccountRowLock(other).acquire(second.id)
             if session.get_bind().dialect.name == "postgresql":
                 session.execute(select(func.set_config("lock_timeout", "100ms", True)))
 
         outcome = sweeps.sweep(
             clock=lambda: NOW,
-            reclaim_repository=lambda db: _Interfering(db, second.id, act),
+            lock=lambda db: _Interfering(db, second.id, act),
         )
         other.rollback()
 

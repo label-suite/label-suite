@@ -17,7 +17,8 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.upload_storage import UploadStorage
-from app.modules.account.repository import AvatarReclaimRepository, LockedAvatar
+from app.modules.account.repository import LockedAccount
+from app.modules.account.repository.account_lock import SyncAccountRowLock
 from app.modules.account.schemas import ProfileUpdateRequest
 from app.modules.account.service.avatar import AvatarReference, avatar_scope
 from app.modules.account.service.email_change import EmailChangePolicy
@@ -26,7 +27,7 @@ from tests.factories.accounts import add_user, reload_user
 from tests.support.avatar_sweeps import (
     BUDGET,
     NAMESPACE,
-    ReclaimRepositoryFactory,
+    LockFactory,
     SweepHarness,
 )
 from tests.support.avatars import png
@@ -58,31 +59,31 @@ async def _current(db: AsyncSession, owner: uuid.UUID) -> str | None:
     return None if reference is None else reference.object_key
 
 
-def _sweep_in(sweeps: SweepHarness, repository: ReclaimRepositoryFactory | None = None) -> None:
-    sweeps.sweep(clock=lambda: SWEPT, reclaim_repository=repository)
+def _sweep_in(sweeps: SweepHarness, repository: LockFactory | None = None) -> None:
+    sweeps.sweep(clock=lambda: SWEPT, lock=repository)
 
 
-class _Holding(AvatarReclaimRepository):
+class _Holding(SyncAccountRowLock):
     """Signal once the account row is locked and keep it until released."""
 
     locked = threading.Event()
     release = threading.Event()
 
-    def lock_user_and_get_avatar(self, user_id: uuid.UUID) -> LockedAvatar | None:
-        result = super().lock_user_and_get_avatar(user_id)
+    def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
+        result = super().acquire(user_id)
         _Holding.locked.set()
         assert _Holding.release.wait(10)
         return result
 
 
-class _Reaching(AvatarReclaimRepository):
+class _Reaching(SyncAccountRowLock):
     """Signal just before the sweep asks for the account row lock."""
 
     reaching = threading.Event()
 
-    def lock_user_and_get_avatar(self, user_id: uuid.UUID) -> LockedAvatar | None:
+    def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
         _Reaching.reaching.set()
-        return super().lock_user_and_get_avatar(user_id)
+        return super().acquire(user_id)
 
 
 async def _sweep_holds_then_write(
