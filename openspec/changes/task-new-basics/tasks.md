@@ -208,6 +208,9 @@
     - 追加 `differentColumns` 判為欄位不同
     - 換到 `test` 時指名取不出紀錄的檔案
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/dataset/`。[@frontend-developer]
+  - 實作備註：
+    - 候選陣列只在陣列長度為 1 時往下找包在裡面的清單（原型是 ≤3）。理由：3 筆的對話串資料會把 `[0].turns` 誤當成第二個候選。
+    - 追加的檔案在目前的資料列來源下取不出紀錄時，也以「欄位不一致：「{檔名}」…」擋下。理由：追加檔只有這一句文案（system-analysis 決議 2），「取不出紀錄」那句只用於換來源。
 - [x] 3.3 自動猜測、清單標題與對話串偵測（決策 2；spec `task-creation`「自動猜測只指定輸入」「清單標題」「對話串欄位」）：
   - 新增 `frontend/src/features/task-management/task-new/dataset/auto-input-guess.ts`：線索詞與上限取自建立選項，只猜輸入，不覆寫已指定的欄位。
   - 新增 `frontend/src/features/task-management/task-new/field-preview/list-title.ts`：選項過濾、自動標題、40 字截斷與「（空白）」、失效判斷與 `id` 例外。
@@ -218,6 +221,10 @@
     - `[03-02-S44]`、`[03-02-S45]`、`[03-02-S46]`、`[03-02-S48]`、`[03-02-S50]` 的規則那一半、「項目對不提議對話串」（替身建立選項把項目對的 key 改成 `pair_x`、`inputFieldCount` 仍是 2，照樣不提議）
     - 「回覆對象留空就是根發言」的第一步那一半：`null` 不算缺值、對應保留
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/`。[@frontend-developer]
+  - 實作備註：
+    - 對話串預填的欄名提示詞（文字、發言者、發言編號）寫在 `dialogue-detect.ts`，照抄原型 `task-config.engine.js` 的 `DIALOGUE_FIELD_NAME_HINTS`。理由：建立選項沒有這份清單，規格只說欄名決定預填什麼；它們不是任務類型，不屬 Hard Rule 5。
+    - 還沒選輸入類型時照樣提議對話串，選了 `inputFieldCount !== 1` 的類型才不提議。理由：比照原型預設單一項目，也和還沒選時猜測上限為 1 一致。
+    - 對話串只看前 20 筆判斷（規格「前幾筆」）。理由：取足以看出形狀的樣本，又不必走訪 200 MB 的全部紀錄。
 - [x] 3.4 六個條件與說明的先後（決策 7；ui-design §頁首說明與欄位下方的說明；Q18、Q22）：
   - 新增 `frontend/src/features/task-management/task-new/step-one-conditions.ts`，回傳 `canProceed`、頁首要列的第一個資料條件與各欄位下方的說明鍵與參數。
   - 輸入類型名稱以建立選項的 `name` 代入。
@@ -264,12 +271,13 @@
     - 清除後回到空白，Worker 替身被終止
     - 以 spy 確認 `sessionStorage`、`localStorage`、`indexedDB` 都沒有被呼叫
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/`；共同約定的前端全套檢查四項。[@frontend-developer]
+  - 實作備註：取消讀取中或排隊中的檔案不重設欄位用途，只有移除已讀完的檔案才重設並重猜。理由：讀取中的檔案還沒加進資料集，重設會白白丟掉建立者已指定的用途。
 
 ## 4. 前端：新增任務的畫面（第一步與第二步骨架）
 
 本組依賴第 1 組產生的前端型別、第 2 組的 Chip、Progress 與 FieldError，以及第 3 組的規則。
 
-- [ ] 4.1 語言檔與建立選項的讀取（決策 9、10；spec `frontend-i18n`「介面文字只取自語言檔」；ui-design §文案、§資料來源）：
+- [x] 4.1 語言檔與建立選項的讀取（決策 9、10；spec `frontend-i18n`「介面文字只取自語言檔」；ui-design §文案、§資料來源）：
   - 新增 `frontend/src/lib/i18n/locales/{zh-TW,en}/taskNew.json`，逐字照 ui-design §文案 三張表，加 SA 文案提案表的字句與 Q15 的檔名前綴；輸入欄位數量的說明只有一個樣板「輸入類型是「{name}」，請恰好指定 {count} 個輸入欄位（目前 {n} 個）」（英文照 ui-design），不分單一項目與項目對兩句；不放大分類、輸入類型、輸出類型的名稱。
   - `frontend/src/lib/i18n/index.ts` 啟動時載入 `taskNew`，模組說明改成十一組。
   - 新增 `frontend/src/features/task-management/task-new/use-task-creation-options.ts`：包生成的 `useGetTaskCreationOptions`；快取鍵帶語言；`staleTime: 0`、`refetchOnMount: "always"`；換語言用前一份當佔位；以 `isAccessLoss` 分出無權限。

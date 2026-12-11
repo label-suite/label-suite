@@ -1,0 +1,138 @@
+{
+  "title": "New Task",
+  "subtitle": "Complete four steps to create an annotation task",
+  "steps": {
+    "label": "Creation steps",
+    "completed": "Completed",
+    "basicInfo": "Basic info",
+    "labelConfig": "Label config",
+    "startup": "Startup settings",
+    "guidelines": "Guidelines"
+  },
+  "cards": {
+    "basicInfo": "Basic info",
+    "labelConfig": "Label configuration"
+  },
+  "actions": {
+    "cancel": "Cancel",
+    "back": "Back",
+    "next": "Next"
+  },
+  "taskName": {
+    "label": "Task name",
+    "placeholder": "Example: News headline sentiment classification",
+    "count": "{{n}} / {{max}}"
+  },
+  "dataset": {
+    "label": "Dataset",
+    "dropZone": "Click or drag to upload dataset",
+    "hint": "JSON only · max 200 MB · UTF-8",
+    "preview": "Preview dataset",
+    "remove": "Remove file",
+    "reading": "Reading {{p}}%",
+    "analyzing": "Analyzing…",
+    "blocked": {
+      "prefixed": "\"{{name}}\": {{message}}",
+      "format": "Unsupported format. Please upload a JSON file (.json).",
+      "size": "The file exceeds the 200 MB limit.",
+      "encoding": "\"{{name}}\" is not UTF-8 encoded. Convert it to UTF-8 and upload it again.",
+      "notJson": "Unsupported format. Please upload a JSON file (.json).",
+      "columns": "Column mismatch: \"{{name}}\" has different columns from the uploaded files.",
+      "unreadable": "\"{{name}}\" couldn't be read. Upload it again."
+    },
+    "previewDialog": {
+      "title": "Dataset Preview",
+      "subtitle": "Showing the first record — for verification only",
+      "close": "Close"
+    }
+  },
+  "fieldPreview": {
+    "title": "Column preview · assign field roles",
+    "hint": "First 2 rows · assign Evidence / Input / Output role to each field · {{n}} rows total",
+    "source": {
+      "label": "Record source",
+      "option": "{{path}} · {{n}} rows",
+      "candidates": "{{n}} candidate arrays detected",
+      "unavailable": "No records found in \"{{name}}\" under record source \"{{path}}\"; its records are not counted."
+    },
+    "types": {
+      "string": "string",
+      "number": "number",
+      "boolean": "boolean",
+      "array": "array",
+      "object": "object",
+      "mixed": "mixed",
+      "empty": "—"
+    },
+    "roles": {
+      "unused": "— not used —",
+      "evidence": "Evidence",
+      "input": "Input",
+      "output": "Output"
+    },
+    "roleLabel": "Role for: {{column}}",
+    "feedback": {
+      "missing": "{{m}}/{{t}} rows empty",
+      "examples": "e.g. {{refs}}",
+      "separator": ", ",
+      "present": "All {{t}} rows present",
+      "coverage": "{{p}}/{{t}} rows pre-annotated"
+    },
+    "cell": {
+      "array": "Array · {{n}} items"
+    },
+    "listTitle": {
+      "label": "List title field",
+      "auto": "Auto (by data shape)",
+      "firstItem": "{{column}} (first item text)",
+      "reverted": "The selected field is no longer available; the list title was reset to auto.",
+      "preview": "Labeling list preview",
+      "blank": "(empty)"
+    },
+    "dialogue": {
+      "title": "Dialogue fields ({{column}})",
+      "toggle": "Show this input field as a dialogue thread",
+      "text": "Text field",
+      "speaker": "Speaker field",
+      "turnId": "Turn ID field",
+      "replyTo": "Reply-to field",
+      "noSpeaker": "Speaker: None",
+      "noTurnId": "Turn ID: Use array position",
+      "noReplyTo": "Reply-to: Not used",
+      "noText": "—"
+    }
+  },
+  "selection": {
+    "category": "Category (multi-select)",
+    "inputType": "Input type (single-select)",
+    "outputType": "Output type",
+    "chooseCategory": "Please select a category first"
+  },
+  "conditions": {
+    "inputType": "Choose an input type first.",
+    "noRecords": "No records found: the JSON contains no recognizable array of objects",
+    "tooFewRecords": "The dataset needs at least 2 records; it has {{count}}.",
+    "inputCount": "The input type is {{name}}; assign exactly {{count}} Input field(s) (currently {{current}}).",
+    "missing": "{{role}} field \"{{column}}\" is missing values in {{count}} records. Fill them in or set it to \"not used\".",
+    "roles": {
+      "input": "Input",
+      "evidence": "Evidence"
+    }
+  },
+  "leave": {
+    "title": "Leave this page?",
+    "description": "You have unsaved changes. Leaving will discard all progress.",
+    "keep": "Keep editing",
+    "leave": "Leave"
+  },
+  "denied": {
+    "title": "Can't open New Task",
+    "description": "Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.",
+    "back": "Back to task list"
+  },
+  "loadError": {
+    "title": "Couldn't load New Task",
+    "description": "Try again, or open New Task later.",
+    "retry": "Retry"
+  }
+}
