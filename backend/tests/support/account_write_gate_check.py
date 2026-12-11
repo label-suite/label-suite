@@ -1,6 +1,6 @@
 """Architecture check: every write to an account goes through the account write gate.
 
-Parses the account module with ``ast`` (agent-rules R8) and reports five rules (issue
+Parses the account module with ``ast`` (agent-rules R8) and reports six rules (issue
 #1017, system-design §架構測試的規則):
 
 - G1: a repository method that writes must take a ``LockedAccount`` parameter, and its
@@ -36,6 +36,12 @@ Parses the account module with ``ast`` (agent-rules R8) and reports five rules (
   ``LockedAccount``'s own class body. Auxiliary item: only the gate and
   ``app/modules/account/repository/account_lock.py`` (full paths) may name
   ``AccountRowLock`` or ``SyncAccountRowLock``.
+- G6 (``account_write_gate_seams.py``, run by ``check_seams`` over all of
+  ``backend/app/``): no call fills a test-only seam (``gate=``, ``lock=``, ``pause=``
+  other than an ``__init__`` forwarding its own, ``hasher=`` outside
+  ``ReauthLimitService``, or a write repository's parameter name), no ``**`` into an
+  account service, no ``._gate``/``._lock`` replaced after ``__init__``, and no attribute
+  of the gates or row locks changed.
 
 At run time ``ensure_held`` already refuses a ``LockedAccount`` the gate did not mint
 (ruling 12); G1, G2 and G5 are the checks that matter, and G3 and G4 report earlier
@@ -49,8 +55,8 @@ What the check lets through, by design or because ``ast`` cannot see it:
   ``getattr`` and then called;
 - calls on a local variable whose class is unknown: anything other than the receivers
   G3 resolves, such as a repository built in one statement and assigned to a name;
-- ``pause=`` passed to a gate: it can only delay or observe the real row lock at fixed
-  points and cannot replace its statements or re-read, so it is not a security boundary;
+- for G6, a seam reached by a dynamic name (``getattr``/``setattr`` with a variable name,
+  ``exec``/``eval``) or a class bound to a name other than by plain assignment;
 - account data written outside the account module (``Modules do not import each
   other`` stops that import) and ``backend/alembic/`` and ``backend/app/scripts/``, which
   are not scanned.
@@ -96,16 +102,22 @@ from tests.support.account_write_gate_seal import (
     g4_findings,
     g5_findings,
 )
+from tests.support.account_write_gate_seams import g6_findings
 
 __all__ = [
+    "APP_DIR",
     "EXEMPTIONS",
     "SUFFIX",
     "Layer",
     "Violation",
     "account_columns",
     "check",
+    "check_seams",
     "scanned_files",
 ]
+
+APP_DIR = Path(__file__).resolve().parents[2] / "app"
+"""``backend/app/``, the whole tree G6 reads."""
 
 SUFFIX = (
     "enter the account write gate first: AccountWriteGate.enter "
@@ -328,6 +340,18 @@ def _check_g5(module: Module, gate_path: Path, lock_path: Path) -> list[Violatio
     return [_violation("G5", module.path, n, w) for n, w in findings]
 
 
+def _check_g6(path: Path, tree: ast.Module) -> list[Violation]:
+    return [_violation("G6", path, n, w) for n, w in g6_findings(path, tree)]
+
+
+def check_seams(paths: Iterable[Path]) -> list[Violation]:
+    """Return every G6 violation in ``paths`` (any ``backend/app/`` file), in order."""
+    violations: list[Violation] = []
+    for path in paths:
+        violations += _check_g6(path, ast.parse(path.read_text(), filename=str(path)))
+    return sorted(violations, key=lambda v: (str(v.path), v.line))
+
+
 def check(
     paths: Iterable[Path],
     *,
@@ -335,7 +359,7 @@ def check(
     gate_path: Path = GATE_PATH,
     lock_path: Path = LOCK_PATH,
 ) -> list[Violation]:
-    """Return every G1–G5 violation in ``paths``, in file and line order.
+    """Return every G1–G6 violation in ``paths``, in file and line order.
 
     Args:
         paths: Files to check. Their layer comes from the parent directory
@@ -372,4 +396,5 @@ def check(
         violations += _check_g3(module, registry)
         violations += _check_g4(module, gate_path)
         violations += _check_g5(module, gate_path, lock_path)
+        violations += _check_g6(module.path, module.tree)
     return sorted(violations, key=lambda v: (str(v.path), v.line, v.rule))

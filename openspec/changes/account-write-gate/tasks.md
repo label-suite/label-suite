@@ -608,7 +608,7 @@
 - [x] 7.5 刪除測試替身
   - `backend/tests/support/locked.py` 刪掉 `GateDouble`、`SyncGateDouble`、`StandIn`，保留 `locked(db, user)`（經真入口）與 `pause_once`，模組 docstring 同步。
   - 驗證：`grep -rnE "GateDouble|StandIn" backend/` 為 0；`grep -rnE "\bgate=" backend/tests` 為 0（7.1 的 `TypeError` 參數化測試除外）；後端全套測試在兩種資料庫全綠。[@backend-developer]
-- [ ] 7.6 靜態規則 G6（sd 同節 G6 一段）
+- [x] 7.6 靜態規則 G6（sd 同節 G6 一段）
   - 在 `backend/tests/support/account_write_gate_check.py` 新增 G6（必要時拆一個 `account_write_gate_seams.py`，以守住 B11）。
   - 已落地的紀錄：7.1 的執行時測試為了守住 B11，已另外拆出 `backend/tests/integration/account/test_account_write_gate_seams.py`（service 不收入口、四個類別不能繼承、session 型別的案例）。這和 G6 的檢查器檔不同，PR 說明要列出。掃描範圍是 `backend/app/`，不含 `tests/`。G6 擋：
     - 任何呼叫傳 `gate=`、`lock=`、`pause=`、`hasher=`（`ReauthLimitService` 例外）或 sd 參數盤點表裡寫入用 repository 的參數名（`users`、`managed`、`tokens`、`email_changes`、`requests`、`preferences`、`avatar_reclaims`、`deletion_requests`、`changes`、`refresh_tokens`、兩個每日工作的 `repository`）。只看關鍵字名稱，所以用別名呼叫也擋得到。
@@ -621,6 +621,11 @@
     - 真實的 `backend/app/` 零違規。
     - 檔頭 R8「放過的寫法」補上 G6 看不到的寫法：動態取名、`getattr`／`setattr` 以變數當名稱。
   - 驗證：`cd backend && uv run pytest tests/unit/test_account_write_gate.py tests/unit/test_account_write_gate_bypasses.py tests/unit/test_size_limits.py`。[@backend-developer]
+  - 已落地的紀錄：
+    - G6 寫在新檔 `backend/tests/support/account_write_gate_seams.py`（`g6_findings`），`check()` 對它檢查的檔案也跑 G6，另加 `check_seams(paths)` 讀整個 `backend/app/`。允許的寫法有兩種：`__init__` 以 `pause=pause` 轉交自己的 `pause` 參數（service 建入口、入口建列鎖），以及 `SEAM_EXEMPTIONS` 逐項寫理由的例外。
+    - `SEAM_EXEMPTIONS` 有兩項：`ReauthLimitService` 的 `hasher=`（計畫原本就列為例外），以及 `service/user_directory.py` 建 `AccountChangeData(changes=…)`：那是回應 schema 的欄位，不是 service 的 repository 參數，只看關鍵字名稱會誤判。
+    - **有意的測試改動**：6.13 新增的正向樣本 `test_a_pause_hook_passed_to_the_gate_is_not_reported`（一般程式傳 `pause=` 為零違規）改名為 `test_a_pause_hook_passed_to_the_gate_is_reported_only_as_a_seam`，斷言由 `== []` 改成規則集合 `== {"G6"}`。G6 讓正式程式傳 `pause=` 變成違規，G5 仍不報它。PR 說明要寫明。
+    - 檢查器檔頭「放過的寫法」原本的 `pause=` 一條拿掉（G6 已擋），改寫 G6 看不到的寫法：以變數當名稱的 `getattr`／`setattr`、`exec`／`eval`，以及不是單純指派取得的類別別名。
 - [ ] 7.7 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（D11）
   - §帳號寫入入口 依實作校正：service 自己建入口、四個類別不能繼承、列鎖只認確切 session、G6、`check_requirement` 回到私有、測試替身已刪。
   - 「後端基礎建設」節的 `worker_db`：`WorkerDatabase.session()` 直接建 `Session`，並註明原因是確切型別檢查。
