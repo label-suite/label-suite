@@ -1,0 +1,174 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: 改帳號的寫入只經帳號寫入入口
+
+改一個既有帳號、或改這個帳號擁有的資料（登入狀態與 refresh token、一次性連結、待驗證的 Email 變更、通知設定、頭像回收候選）時，系統 SHALL 在同一筆交易裡先鎖住這個帳號、在鎖內重讀，確認帳號存在且仍符合這個動作宣告的前提，之後才寫入；前提不成立時 MUST 什麼都不寫，使用者看到的結果維持各路徑原本的錯誤，錯誤訊息 MUST NOT 帶入口回報的原因。新建帳號、自己登出、保留與清除、建立 Seeder 管理員不經入口。
+
+來源：issue #1017 §修改目的、§預期調整；維護者決議 1–6、10（見 clarification Q1–Q6、Q10）；規格 01-05 §每一次操作都用最新的身分判定、§帳號被改動時登入狀態失效、§卡控機制「帳號已停用 → 拒絕任何操作」；規格 06-01 §卡控機制、Q20；backend-agent-rules B4、B12、B16（新）；ADR-003 D3、D7。
+
+#### Scenario: 改帳號的寫入先鎖住帳號並在鎖內重查
+
+- **WHEN** 記錄每一條經入口的路徑（登入、延續登入狀態、改個人資料與頭像、存通知設定、改密碼、送出新 Email、重新寄送與寄不出時的還原、點換 Email 連結、連結與更換 Google 帳號、申請重設與用連結設定密碼、使用者管理的編輯、停用、啟用、刪除與重發、每日頭像回收與孤兒掃描）在 SQLite 與 PostgreSQL 上送出的語句
+- **THEN** 每條路徑在交易裡第一個寫到帳號資料表的語句，都是對目標帳號那一列的鎖定；例外只有兩種：降級與停用、啟用在它之前先鎖住所有啟用中的系統管理員，申請重設密碼在它之前可以先寫以 Email 為鍵的申請紀錄
+
+#### Scenario: 入口重查到前提不成立時不寫入
+
+- **WHEN** 分別讓帳號在鎖之前被刪除列、被匿名化、被停用、憑證版本加一、密碼被改、Google 連結被改、Email 被改，再讓宣告了對應前提的動作經過入口
+- **THEN** 入口依序回報「不存在」「已刪除」「已停用」「憑證已變」（版本、密碼、Google 連結三種都算）「Email 已變」，交易 rollback，帳號與它擁有的資料都沒有改變
+
+#### Scenario: 已刪除又憑證已變的帳號回報已刪除
+
+- **WHEN** 一個帳號已被匿名化，且憑證版本與讀到的不同，宣告「可登入」加「憑證未變」的動作經過入口
+- **THEN** 入口回報「已刪除」，不是「憑證已變」
+
+#### Scenario: 重查失敗時各路徑回原本的錯誤
+
+- **WHEN** 入口在下列路徑重查失敗：密碼登入、改密碼、使用者管理編輯一個已刪除的帳號、使用者管理編輯一個不存在的帳號
+- **THEN** 分別回覆 `401 ACCOUNT_INVALID_CREDENTIALS`、`409 ACCOUNT_UPDATE_CONFLICT`、`409 ACCOUNT_USER_DELETED`、`404 NOT_FOUND`，錯誤外層的 `data` 為 `null`，`message` 不含帳號識別碼，也不含 `missing`、`deleted`、`inactive`、`credentials_changed`、`email_changed` 任一字樣
+
+#### Scenario: 登入時帳號的憑證剛被改過
+
+- **WHEN** `POST /api/v1/sessions` 比對密碼通過之後、建立登入狀態之前，另一筆交易改掉這個帳號的密碼並 commit
+- **THEN** 回覆 `401`，`code` 為 `"ACCOUNT_INVALID_CREDENTIALS"`，沒有建立登入狀態，回應沒有設定登入 cookie
+
+#### Scenario: 入口交回的帳號在交易結束後不能再用來寫入
+
+- **WHEN** 一個動作經入口取得已鎖的帳號，交易 commit 或 rollback 之後，再以同一個已鎖帳號呼叫寫入
+- **THEN** 寫入被拒並以程式錯誤結束，資料庫沒有任何改變；以另一個 session 取得的已鎖帳號寫入時結果相同
+
+#### Scenario: 降級與停用先鎖管理員集合再鎖目標
+
+- **WHEN** 系統管理員把另一位系統管理員降級為平台成員，或停用、啟用一個帳號
+- **THEN** 交易先鎖住所有啟用中、未刪除的系統管理員，再鎖目標帳號；「至少留一位啟用中的系統管理員」的判定照舊回原本的錯誤
+
+#### Scenario: 每日頭像回收經同步入口鎖住帳號
+
+- **WHEN** 每日頭像回收處理一個到期候選，候選所屬的帳號已被匿名化
+- **THEN** 回收照常鎖住那個帳號、處理候選並 commit；候選所屬的帳號列已不存在時，這個候選記為失敗，留到下次
+
+#### Scenario: 不經入口的寫入照常
+
+- **WHEN** 使用者自己登出這一台，或系統管理員新增帳號
+- **THEN** 登出不鎖帳號列就結束這一段登入狀態並回覆原本的結果；新增帳號在建立之後才經入口寫入設定密碼連結，回應與現在相同
+
+### Requirement: 繞過帳號寫入入口時檢查失敗
+
+後端檢查 SHALL 在下列任一情況失敗，且每則違規訊息 MUST 以 `enter the account write gate first: AccountWriteGate.enter (app/modules/account/service/account_gate.py)` 結尾：入口以外的程式匯入帳號列鎖；帳號模組 repository 寫入帳號資料的方法沒有收已鎖帳號；service、router 或每日工作直接改帳號資料表的欄位或直接下寫入語句；寫入方法收到的不是入口交回的帳號；已鎖帳號在帳號列鎖以外被建構。不需收已鎖帳號的寫入方法 SHALL 列在例外清單並各帶理由。
+
+來源：issue #1017 §預期調整、§附註；維護者決議 6、11（clarification Q6、Q11）；backend-agent-rules B12、B16（新）；agent-rules R8；testing-agent-rules T6。
+
+#### Scenario: 入口以外的程式匯入帳號列鎖時檢查失敗
+
+- **WHEN** 樣本樹中帳號模組的某個 service（入口本身除外）匯入帳號列鎖，執行後端分層檢查
+- **THEN** 檢查以非 0 結束，並指出「Only the account write gate locks account rows」被違反
+
+#### Scenario: 帳號模組的現況通過入口檢查
+
+- **WHEN** 對本 change 合併時的 `app/modules/account/` 執行入口檢查與後端分層檢查
+- **THEN** 入口檢查回報零筆違規，分層檢查以結束碼 0 結束
+
+#### Scenario: 刪除後個資寫回的修正前程式使檢查失敗
+
+- **WHEN** 對 #942 修正前的個人資料 service 原始檔執行入口檢查
+- **THEN** 回報至少一筆「service 直接改帳號資料」的違規，指出 `user.name, user.contact_info = name, contact_info` 與 `user.avatar_url = reference` 所在的行，訊息含 `AccountWriteGate.enter`
+
+#### Scenario: 登入沒鎖帳號的修正前程式使檢查失敗
+
+- **WHEN** 對 #942 修正前的登入 service 原始檔執行入口檢查
+- **THEN** 回報至少一筆「寫入方法收到的不是入口交回的帳號」的違規，指出以讀取得到的帳號建立登入狀態那一行，訊息含 `AccountWriteGate.enter`
+
+#### Scenario: 送出新 Email 沒重驗憑證的修正前程式使檢查失敗
+
+- **WHEN** 對 #868 修正前的送出新 Email service 原始檔執行入口檢查
+- **THEN** 回報至少一筆「寫入方法收到的不是入口交回的帳號」的違規，指出寫入待驗證變更那一行，訊息含 `AccountWriteGate.enter`
+
+#### Scenario: 用連結時沒先鎖帳號的修正前程式使檢查失敗
+
+- **WHEN** 對 #868 修正前的換 Email 驗證 service 原始檔執行入口檢查
+- **THEN** 回報至少一筆「寫入方法收到的不是入口交回的帳號」的違規，指出以帳號識別碼取用連結那一行，訊息含 `AccountWriteGate.enter`
+
+#### Scenario: 每一種繞過寫法都被抓到
+
+- **WHEN** 樣本分別寫成：把帳號識別碼另取別名再傳進寫入方法、以 `setattr` 改帳號欄位、service 直接對帳號資料表下更新語句、新增一個寫入帳號資料卻沒收已鎖帳號的 repository 方法、在帳號列鎖以外自己建構已鎖帳號，執行入口檢查
+- **THEN** 五個樣本各回報至少一筆違規，規則各不相同，訊息都含 `AccountWriteGate.enter`
+
+#### Scenario: 例外清單的每一項都有理由
+
+- **WHEN** 讀取入口檢查的例外清單
+- **THEN** 每一項都寫明理由；清單只含新建帳號、自己登出與註冊時結束舊帳號那一段、以 Email 為鍵的申請紀錄、保留與清除、孤兒掃描的游標與週期、帳號列鎖本身
+
+## MODIFIED Requirements
+
+### Requirement: 檢查豁免必須帶理由與來源，過期即失敗
+
+契約若以 `ignore_imports` 放行某條 import，設定檔 MUST 把 `ignore_imports` 寫成多行陣列、每條放行各佔一行，且每一條放行 MUST 在緊接其上的註解寫明理由與來源（issue 編號或規則編號）；單行陣列含任一條放行，或任一條缺理由與來源，後端測試 MUST 失敗並指出該條。任何契約 MUST NOT 設定關閉「放行項已不存在」警示的選項，設定時後端測試 MUST 失敗；因此放行項在其所指的 import 不再存在時，分層檢查 MUST 以非 0 結束。目前恰有兩條豁免：「Modules do not import each other」契約一條、「Only the account write gate locks account rows」契約一條，沒有白名單。
+
+來源：issue #563 工作項 4；Epic #560；backend-agent-rules B12（新）；clarification Q6、N6；system-design §Q6；role-settings clarification Q12（#729）；issue #1017（account-write-gate system-design §CI 檢查 的 import 契約）。
+
+#### Scenario: 放行項沒有註解時測試失敗
+
+- **WHEN** 樣本設定檔的某條 `ignore_imports` 緊接其上沒有註解，執行豁免註解測試
+- **THEN** 測試失敗，訊息點名該契約與該條放行
+
+#### Scenario: 單行陣列的放行項使測試失敗
+
+- **WHEN** 樣本設定檔的某條契約把 `ignore_imports` 寫成單行陣列且含至少一條放行，執行豁免註解測試
+- **THEN** 測試失敗，訊息點名該契約，並說明要改成每條一行的多行陣列
+
+#### Scenario: 註解沒有來源時測試失敗
+
+- **WHEN** 樣本設定檔的某條放行有註解，但註解沒有 issue 編號或規則編號，執行豁免註解測試
+- **THEN** 測試失敗，訊息點名該條放行
+
+#### Scenario: 註解同時有理由與來源時通過
+
+- **WHEN** 樣本設定檔的某條放行，其上註解寫了理由並含 `#563` 或 `B12`，執行豁免註解測試
+- **THEN** 測試通過
+
+#### Scenario: 契約關閉過期警示時測試失敗
+
+- **WHEN** 樣本設定檔的某條契約設定了關閉「放行項已不存在」警示的選項（不論值為 `warn` 或 `none`），執行豁免註解測試
+- **THEN** 測試失敗，訊息點名該契約
+
+#### Scenario: 過期的放行項使分層檢查失敗
+
+- **WHEN** 樣本樹的某條契約放行一條實際不存在的 import，執行後端分層檢查
+- **THEN** 檢查以非 0 結束，並指出該放行項沒有對應的 import
+
+#### Scenario: 既有設定沒有任何豁免
+
+- **WHEN** 在本 change 合併時的 `backend/pyproject.toml` 執行豁免註解測試，檢查「Modules do not import each other」與「Only the account write gate locks account rows」以外的每一條契約
+- **THEN** 測試通過，這些契約都沒有 `ignore_imports`
+
+#### Scenario: 既有設定只有一條豁免
+
+- **WHEN** 在本 change 合併時的 `backend/pyproject.toml` 執行豁免註解測試
+- **THEN** 測試通過；有 `ignore_imports` 的契約恰為兩條，每條各只有一條豁免：「Modules do not import each other」恰為一條 `app.modules.admin.service.operation_log -> app.modules.account.service`，其上註解含 `#729` 與 `D12`；「Only the account write gate locks account rows」恰為一條 `app.modules.account.service.account_gate -> app.modules.account.repository.account_lock`，其上註解含 `#1017`
+
+### Requirement: 契約集合以數量與名稱比對，並由常駐違規樣本證明有效
+
+後端測試 SHALL 以契約數量與契約名稱集合比對 `backend/pyproject.toml` 的 import 契約，而不是寫死的數字；增、刪或改名任一契約而沒有同步更新預期名稱集合時，測試 MUST 失敗。本 change 之後契約集合為十四條，名稱見下方「契約名稱集合」Scenario。除既有四條外的每一條契約 SHALL 有常駐的違規樣本，在暫存的樣本樹證明違規時分層檢查以非 0 結束，使契約被改寬時下一次 CI 就失敗。
+
+來源：issue #563 工作項 5；Epic #560；issue #929；testing-agent-rules T6、T9；backend-agent-rules B1、B4、B12；clarification Q9；`AGENTS.md` Hard Rule 6；email-celery-worker clarification 技術預設「import 契約」；daily-scheduler clarification T5；issue #1017（account-write-gate system-design §CI 檢查）。
+
+#### Scenario: 契約名稱集合
+
+- **WHEN** 讀取 `backend/pyproject.toml` 的 import 契約名稱
+- **THEN** 名稱集合恰為既有四條、「Mail only through its entry」「Outbound HTTP only through its entry」「OIDC only through its entry」「Modules do not import each other」「Only the assembly point imports routers」、「Routers do not import the mail entry」「Mail entry does not import modules」、「Scheduler entry does not import modules」、「Only core imports database drivers」，以及「Only the account write gate locks account rows」
+
+#### Scenario: 乾淨的樣本樹通過全部契約
+
+- **WHEN** 乾淨的樣本樹執行後端分層檢查
+- **THEN** 檢查以結束碼 0 結束，輸出的契約通過數等於設定檔的契約數，且沒有被破壞的契約
+
+#### Scenario: 刪一條契約同時加一條時測試失敗
+
+- **WHEN** 設定檔刪除一條契約並新增另一條，使契約總數不變，執行契約名稱測試
+- **THEN** 測試失敗，訊息點名缺少與多出的契約名稱
+
+#### Scenario: 每條新契約都有會失敗的樣本
+
+- **WHEN** 對最初既有四條以外的十條契約各自在樣本樹加入一個違規 import，執行後端分層檢查
+- **THEN** 每一個樣本的檢查都以非 0 結束，並點名對應的契約
