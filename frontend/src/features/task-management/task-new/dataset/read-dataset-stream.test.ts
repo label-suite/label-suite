@@ -26,16 +26,20 @@ function chunked(bytes: Uint8Array, size: number) {
 }
 
 describe("readDatasetText", () => {
-  it("reports the bytes read per chunk and returns the whole text", async () => {
+  it("reports the bytes read once per whole percent and returns the whole text", async () => {
     const bytes = datasetSample("array").bytes;
     const loaded: number[] = [];
 
-    const read = await readDatasetText(chunked(bytes, 64), (n, total) => {
+    const read = await readDatasetText(chunked(bytes, 1), (n, total) => {
       loaded.push(n);
       expect(total).toBe(bytes.length);
     });
 
-    expect(loaded).toHaveLength(Math.ceil(bytes.length / 64));
+    // One byte per chunk, yet at most one report per percent: a big file's
+    // thousands of chunks must not flood the page with messages.
+    const percents = loaded.map((n) => Math.floor((n / bytes.length) * 100));
+    expect(new Set(percents).size).toBe(percents.length);
+    expect(loaded.length).toBeLessThanOrEqual(101);
     expect(loaded.at(-1)).toBe(bytes.length);
     expect(read.ok && JSON.parse(read.text)).toHaveLength(5);
   });

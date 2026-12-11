@@ -4,9 +4,9 @@
  * §單檔預覽視窗; clarification Q14, Q15). Files are read by Worker stand-ins
  * that run the real per-file checks; the store is the real one.
  */
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getTaskNewDraft, resetTaskNewDraft, setTaskNewOptions } from "../task-new-draft-store";
 import { OPTIONS_ZH } from "../task-new-fixtures.test-helper";
@@ -214,6 +214,32 @@ describe("DatasetField", () => {
     expect(screen.getByRole("button", { name: "預覽資料集" })).toBeDisabled();
   });
 
+  it("shows progress on the first update past 300 ms, even when a busy page has not run the timer", () => {
+    const { input } = setup();
+    let now = 1_000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    // A page busy with the Worker's messages may run the 300 ms timer late:
+    // fake timers that are never advanced stand for that.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.change(input, { target: { files: [sample("array")] } });
+      act(() => {
+        standIns.workers[0]?.progress(10, 100);
+      });
+      expect(screen.queryByText("讀取中 10%")).toBeNull();
+
+      now += 350;
+      act(() => {
+        standIns.workers[0]?.progress(40, 100);
+      });
+
+      expect(screen.getByText("讀取中 40%")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+      clock.mockRestore();
+    }
+  });
+
   it("讀取中按移除就取消: the row goes with no line, and the next file is read", async () => {
     const { user, input } = setup();
     await user.upload(input, [sample("array", "a.json"), sample("array", "b.json")]);
@@ -240,6 +266,40 @@ describe("DatasetField", () => {
 
     expect(rows()).toEqual([]);
     expect(rejections()).toEqual(["「a.json」無法讀取，請重新上傳"]);
+  });
+
+  it("makes the upload area a real button and each file's name a real button", async () => {
+    const { user, input } = setup();
+    await user.upload(input, sample("twoRecords"));
+    await settle();
+
+    expect(screen.getByRole("button", { name: /點擊或拖曳上傳資料集/ }).tagName).toBe("BUTTON");
+    const name = within(rows()[0] ?? document.body).getByRole("button", {
+      name: /twoRecords\.json/,
+    });
+    expect(name.tagName).toBe("BUTTON");
+    // Tailwind v4's outline-none leaves no outline unless the style is set again.
+    expect(name.className).toMatch(/focus-visible:outline-solid/);
+    expect(screen.getByRole("button", { name: /點擊或拖曳上傳資料集/ }).className).toMatch(
+      /focus-visible:outline-solid/,
+    );
+    expect(rows()[0]?.onclick).toBeNull();
+  });
+
+  it("opens the preview from the file name with the keyboard", async () => {
+    const { user, input } = setup();
+    await user.upload(input, sample("twoRecords"));
+    await settle();
+    const name = within(rows()[0] ?? document.body).getByRole("button", {
+      name: /twoRecords\.json/,
+    });
+
+    name.focus();
+    await user.keyboard("{Enter}");
+
+    expect(screen.getByRole("dialog", { name: "資料集預覽" })).toHaveTextContent('"text": "first"');
+    await user.keyboard("{Escape}");
+    expect(name).toHaveFocus();
   });
 
   it("opens the file picker from the upload area with Enter", async () => {

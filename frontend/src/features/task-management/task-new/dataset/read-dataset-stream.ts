@@ -1,6 +1,7 @@
 /**
  * The Worker's reading loop (task-new-basics design D2): read the file in
- * chunks through `stream()`, report the bytes read, and decode each chunk as
+ * chunks through `stream()`, report the bytes read (at most once per whole
+ * percent), and decode each chunk as
  * it arrives with one strict streaming `TextDecoder` (BOM dropped). No chunk
  * is kept and the bytes are never copied into one buffer, so a file is held
  * once, as text. Kept apart from the Worker entry so it can be tested without
@@ -24,6 +25,7 @@ export async function readDatasetText(
   const reader = file.stream().getReader();
   let text = "";
   let loaded = 0;
+  let reported = -1;
   // A read error is thrown on; only a decoding error means "not UTF-8".
   for (;;) {
     const { done, value } = await reader.read();
@@ -35,7 +37,13 @@ export async function readDatasetText(
     }
     text += piece;
     loaded += value.length;
-    progress(loaded, file.size);
+    // One report per whole percent: thousands of chunks would otherwise queue
+    // thousands of messages on the page's main thread.
+    const percent = file.size > 0 ? Math.floor((loaded / file.size) * 100) : 100;
+    if (percent > reported) {
+      reported = percent;
+      progress(loaded, file.size);
+    }
   }
   const rest = decodeOrNull(decoder);
   if (rest === null) return { ok: false };

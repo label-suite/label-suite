@@ -203,35 +203,46 @@ test.describe("uploading real files", () => {
     page,
   }) => {
     await arrive(page);
-    // Records every reading state the row passes through, however briefly.
+    // Records each reading state the row shows, however briefly, with the
+    // controls as they stood then; kept light so it does not slow the page.
     await page.evaluate(() => {
       const seen: string[] = [];
       Object.assign(window, { readingStates: seen });
+      const next = [...document.querySelectorAll("button")].find(
+        (button) => button.textContent.trim() === "下一步",
+      );
       new MutationObserver(() => {
-        for (const row of document.querySelectorAll("[data-testid='dataset-file-row']")) {
-          const text = /讀取中 \d+%|分析中…/.exec(row.textContent ?? "")?.[0];
-          const bar = row.querySelector("[role='progressbar']") !== null;
-          if (text !== undefined && bar && !seen.includes(text)) seen.push(text);
-        }
+        const row = document.querySelector("[data-testid='dataset-file-row']");
+        if (row === null || row.querySelector("[role='progressbar']") === null) return;
+        const text = /讀取中 \d+%|分析中…/.exec(row.textContent ?? "")?.[0];
+        if (text === undefined || seen.some((state) => state.startsWith(`${text}|`))) return;
+        const preview = row.querySelector("button[aria-label='預覽資料集']");
+        const banner = document.querySelector("[data-testid='step-one-banner']")?.textContent ?? "";
+        const previewOff = preview instanceof HTMLButtonElement && preview.disabled;
+        const nextOff = next instanceof HTMLButtonElement && next.disabled;
+        seen.push(`${text}|${String(previewOff)}|${String(nextOff)}|${banner}`);
       }).observe(document.body, { subtree: true, childList: true, characterData: true });
     });
     const big = await createProgressDataset();
+    // This machine may read 150 MB in about the 300 ms that hide progress;
+    // slow the CPU to an ordinary laptop's pace so the read takes longer.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 3 });
     try {
       await fileInput(page).setInputFiles(big.path);
 
       await expect(fileRows(page)).toHaveCount(1);
-      await expect(fileRows(page)).not.toHaveAttribute("data-status", "ready");
-      await expect(page.getByRole("button", { name: "預覽資料集" })).toBeDisabled();
-      await expect(action(page, "下一步")).toBeDisabled();
-      await expect(banner(page)).toHaveText("");
-      await expect(fileRows(page)).toHaveAttribute("data-status", "ready", { timeout: 60_000 });
+      await expect(fileRows(page)).toHaveAttribute("data-status", "ready", { timeout: 90_000 });
       const states = await page.evaluate(() =>
         "readingStates" in window && Array.isArray(window.readingStates)
           ? window.readingStates.map(String)
           : [],
       );
-      expect(states.length, `the row showed progress: ${states.join(", ")}`).toBeGreaterThan(0);
+      expect(states.length, "the row showed progress").toBeGreaterThan(0);
+      // Preview disabled, 下一步 disabled, no banner message, while reading.
+      for (const state of states) expect(state).toMatch(/^(讀取中 \d+%|分析中…)\|true\|true\|$/);
     } finally {
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
       await big.cleanup();
     }
   });
