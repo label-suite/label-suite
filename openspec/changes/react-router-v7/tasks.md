@@ -30,11 +30,11 @@
 
 只把 v6 改成 v7，不動其他內容；有決策紀錄的文件各加一列（日期欄由新到舊，正文不寫 issue 編號、不寫演變，理由最多一句），依 `openspec/config.yaml` 的常駐文件寫法約束。
 
-- [ ] 4.1 改 `docs/development/architecture.mdx`：§技術選型前端列改 React Router v7；§部署與維運「CI 安全掃描」列改為前端不留任何豁免；決策紀錄新增一列，「取代了什麼」欄寫 2026-12-02 的暫時豁免，2026-12-02 那列維持原樣（歷史紀錄）。驗證：`rg "React Router v6|ignoreGhsas|GHSA-x8j4" docs/development/architecture.mdx` 的命中只在決策紀錄表內。
-- [ ] 4.2 改 `docs/development/adr/005-frontend-architecture.mdx`（只改第 36 行的版本字樣，第 279 行不動；決策紀錄加一列）與 `docs/development/rules/frontend-agent-rules.mdx`（前提的「版本與框架」列，決策紀錄加一列）。驗證：兩檔 `rg "React Router v6"` 只剩歷史決策紀錄列。
-- [ ] 4.3 改 `openspec/config.yaml` `rules.ui-design` 的「路由 React Router v6」為 v7。驗證：`rg "React Router v6" openspec/config.yaml` 為 0。
-- [ ] 4.4 改 `.claude/agents/frontend-developer.md` 與 `.claude/agents/ui-ux.md` 的「路由 React Router v6」為 v7（只改版本字樣）。驗證：`rg "React Router v6" .claude/agents` 為 0。
-- [ ] 4.5 檢查 `frontend/nginx.conf`、`.notecraft/components/architecture-container-view.tsx`、`.github/workflows/ci.yml` 其餘註解：它們只寫 React Router 而不帶版本字樣，內容仍正確則不改。驗證：`rg "React Router v6|react-router-dom|ignoreGhsas" frontend/nginx.conf .notecraft .github pnpm-workspace.yaml` 為 0（ci.yml 註解由 3.1 負責）；`pnpm check:specs`（`node scripts/check-specs.mjs`）與 `pnpm exec prettier --check` 對所改檔案通過。
+- [x] 4.1 改 `docs/development/architecture.mdx`：§技術選型前端列改 React Router v7；§部署與維運「CI 安全掃描」列改為前端不留任何豁免；決策紀錄新增一列，「取代了什麼」欄寫 2026-12-02 的暫時豁免，2026-12-02 那列維持原樣（歷史紀錄）。驗證：`rg "React Router v6|ignoreGhsas|GHSA-x8j4" docs/development/architecture.mdx` 的命中只在決策紀錄表內。
+- [x] 4.2 改 `docs/development/adr/005-frontend-architecture.mdx`（只改第 36 行的版本字樣，第 279 行不動；決策紀錄加一列）與 `docs/development/rules/frontend-agent-rules.mdx`（前提的「版本與框架」列，決策紀錄加一列）。驗證：兩檔 `rg "React Router v6"` 只剩歷史決策紀錄列。
+- [x] 4.3 改 `openspec/config.yaml` `rules.ui-design` 的「路由 React Router v6」為 v7。驗證：`rg "React Router v6" openspec/config.yaml` 為 0。
+- [x] 4.4 改 `.claude/agents/frontend-developer.md` 與 `.claude/agents/ui-ux.md` 的「路由 React Router v6」為 v7（只改版本字樣）。驗證：`rg "React Router v6" .claude/agents` 為 0。
+- [x] 4.5 檢查 `frontend/nginx.conf`、`.notecraft/components/architecture-container-view.tsx`、`.github/workflows/ci.yml` 其餘註解：它們只寫 React Router 而不帶版本字樣，內容仍正確則不改。驗證：`rg "React Router v6|react-router-dom|ignoreGhsas" frontend/nginx.conf .notecraft .github pnpm-workspace.yaml` 為 0（ci.yml 註解由 3.1 負責）；`pnpm check:specs`（`node scripts/check-specs.mjs`）與 `pnpm exec prettier --check` 對所改檔案通過。
 
 ## 5. 整合驗證 [@frontend-developer]
 

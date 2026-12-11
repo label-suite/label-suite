@@ -33,7 +33,7 @@ tags: [adr, frontend, react, shadcn, design-token]
 
 ### 決定
 
-前端用 React 19 加 Vite 加 TypeScript strict，做成單頁應用，由 Nginx 服務建置後的靜態檔；路由用 React Router v6、伺服器狀態用 TanStack Query。React 版本是維護者選定的 19，理由沒有記錄；React Router 與 TanStack Query 沿用，來源沒有記錄比較過的其他選項。技術選型見 [architecture.mdx 的 §技術選型](../architecture.mdx#技術選型)。
+前端用 React 19 加 Vite 加 TypeScript strict，做成單頁應用，由 Nginx 服務建置後的靜態檔；路由用 React Router v7、伺服器狀態用 TanStack Query。React 版本是維護者選定的 19，理由沒有記錄；React Router 與 TanStack Query 沿用，來源沒有記錄比較過的其他選項。技術選型見 [architecture.mdx 的 §技術選型](../architecture.mdx#技術選型)。
 
 ### 後果
 
@@ -288,6 +288,7 @@ tags: [adr, frontend, react, shadcn, design-token]
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-11 | 路由用 React Router v7，沿用資料路由（data mode），路由更新不包進 `React.startTransition`（[D1](#d1-前端是-react-加-vite-的單頁應用)） | D1 的 React Router v6 | [#881](https://github.com/label-suite/label-suite/issues/881) |
 | 2026-11-28 | 語意色（shadcn 對照層）只來自 `tokens.css`；資料色（`--data-*`，角色色、圖表色）另外來自 `data-palette.css`，不進對照層，原語不讀（[D4](#d4-design-token-寫一層對照)） | D4 的「`tokens.css` 是唯一色值來源」字面 | [#722](https://github.com/label-suite/label-suite/issues/722) 的 clarification Q8 補充決議 |
 | 2026-11-23 | onboarding 選項 A 的其餘五個元件（歡迎面板、onboarding 清單、可重開的說明入口、引導狀態保存、事件追蹤）本期全部不做（[D6](#d6-onboarding-只做空狀態與情境提示)） | 原待決第 1 列：這五個元件算「情境提示」還是「導覽、漸進揭露」，裁定沒有逐項對到來源的元件 | [#514 的留言](https://github.com/label-suite/label-suite/issues/514#issuecomment-7090015171) |
 | 2026-11-20 | 不用 Storybook，改用元件展示頁（[D3](#d3-元件庫用-shadcnui)） | D3 原本寫「Storybook 還沒決定」；個人 repo ADR-016 選的 Storybook | [#503](https://github.com/label-suite/label-suite/issues/503) |
