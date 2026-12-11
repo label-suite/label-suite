@@ -38,6 +38,7 @@ __all__ = [
     "ensure_held",
     "ensure_owned",
     "innermost_transaction",
+    "still_open",
 ]
 
 
@@ -174,6 +175,23 @@ def innermost_transaction(session: AsyncSession | Session) -> SessionTransaction
     return sync.get_nested_transaction() or sync.get_transaction()
 
 
+def still_open(session: AsyncSession | Session, transaction: SessionTransaction) -> bool:
+    """Return whether ``transaction`` is still open on ``session``.
+
+    True when ``transaction`` is the innermost transaction ``session`` has open, or one
+    that encloses it, and it is still active; a commit or rollback of it (or of a
+    transaction enclosing it) makes this false.
+
+    Args:
+        session: The async or sync session to inspect; nothing is begun.
+        transaction: The transaction recorded earlier on ``session``.
+    """
+    current = innermost_transaction(session)
+    while current is not None and current is not transaction:
+        current = current.parent
+    return current is not None and current.is_active
+
+
 def ensure_held(account: LockedAccount, session: AsyncSession | Session) -> None:
     """Confirm ``account`` was locked on ``session`` by a transaction still open.
 
@@ -196,10 +214,7 @@ def ensure_held(account: LockedAccount, session: AsyncSession | Session) -> None
         raise ForgedAccountLockError("locked_account_without_seal")
     if account.session is not session:
         raise StaleAccountLockError("locked_account_other_session")
-    current = innermost_transaction(session)
-    while current is not None and current is not account.transaction:
-        current = current.parent
-    if current is None or not current.is_active:
+    if not still_open(session, account.transaction):
         raise StaleAccountLockError("locked_account_transaction_ended")
 
 

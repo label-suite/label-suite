@@ -6,21 +6,45 @@ the database write lock on SQLite. The row is then re-read with ``populate_exist
 so the ``User`` handed back carries every value committed before the lock. The locks
 never build a ``LockedAccount``: only the gate mints one, after its checks (ruling 12).
 
+A test may pass ``pause`` to wait or observe at three fixed points (``LockPoint``); the
+locks still send their own statements and re-read after the last point, so a pause can
+delay the lock but never replace it. A pause that ends the transaction holding the lock
+is refused with ``RuntimeError("account_lock_released_during_pause")``.
+
 Only ``service/account_gate.py`` imports this module; ``repository/__init__.py`` does
 not export it, so every other caller locks through the account write gate.
 """
 
 import uuid
+from collections.abc import Awaitable, Callable
+from typing import Literal
 
 from sqlalchemy import ColumnElement, Select, Update, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, SessionTransaction
 
 from app.modules.account.models import User
+from app.modules.account.repository.locked_account import innermost_transaction, still_open
 from app.modules.account.repository.managed_users import active_admin_conditions
 from app.modules.account.repository.results import rowcount
 
-__all__ = ["AccountRowLock", "SyncAccountRowLock"]
+__all__ = [
+    "AccountRowLock",
+    "AsyncLockPause",
+    "LockPoint",
+    "SyncAccountRowLock",
+    "SyncLockPause",
+]
+
+LockPoint = Literal["before_admins", "before_target", "target_locked"]
+"""Where a lock pauses: before the administrator-set lock, before the target's lock, and
+after the target's lock but before the re-read."""
+
+AsyncLockPause = Callable[[LockPoint, uuid.UUID], Awaitable[None]]
+"""A test hook the async lock awaits at each ``LockPoint``; its result is ignored."""
+
+SyncLockPause = Callable[[LockPoint, uuid.UUID], None]
+"""A test hook the sync lock calls at each ``LockPoint``; its result is ignored."""
 
 
 def _lock_rows(*conditions: ColumnElement[bool]) -> Update:
@@ -38,20 +62,35 @@ def _reread(user_id: uuid.UUID) -> Select[User]:
     return select(User).where(User.id == user_id).execution_options(populate_existing=True)
 
 
+def _holding(session: AsyncSession | Session) -> SessionTransaction:
+    """Return the transaction that just sent the target's lock."""
+    transaction = innermost_transaction(session)
+    if transaction is None:
+        raise RuntimeError("account_lock_without_transaction")
+    return transaction
+
+
+def _still_holding(session: AsyncSession | Session, transaction: SessionTransaction) -> None:
+    """Refuse when a pause ended the transaction that took the target's lock."""
+    if not still_open(session, transaction):
+        raise RuntimeError("account_lock_released_during_pause")
+
+
 class AccountRowLock:
     """Lock an account's row through an API request's async session.
 
     Args:
         session: The async session whose transaction the calling service owns.
+        pause: A test hook awaited at each ``LockPoint``; ``None`` in production.
     """
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, *, pause: AsyncLockPause | None = None) -> None:
         self._session = session
+        self._pause = pause
 
-    @property
-    def session(self) -> AsyncSession:
-        """The session this lock was built on; the gate checks it is its own."""
-        return self._session
+    async def _at(self, point: LockPoint, user_id: uuid.UUID) -> None:
+        if self._pause is not None:
+            await self._pause(point, user_id)
 
     async def acquire(self, user_id: uuid.UUID) -> User | None:
         """Lock the account's row and re-read it inside the lock.
@@ -61,11 +100,18 @@ class AccountRowLock:
 
         Returns:
             The re-read account, or ``None`` when no such row exists (nothing is locked).
+
+        Raises:
+            RuntimeError: A pause ended the transaction holding the lock.
         """
+        await self._at("before_target", user_id)
         locked = await self._session.execute(_lock_rows(User.id == user_id))
         if rowcount(locked) != 1:
             return None
+        transaction = _holding(self._session)
+        await self._at("target_locked", user_id)
         user = (await self._session.execute(_reread(user_id))).scalar_one()
+        _still_holding(self._session, transaction)
         return user
 
     async def acquire_with_active_admins(self, user_id: uuid.UUID) -> User | None:
@@ -79,7 +125,11 @@ class AccountRowLock:
 
         Returns:
             The re-read account, or ``None`` when no such row exists.
+
+        Raises:
+            RuntimeError: A pause ended the transaction holding the lock.
         """
+        await self._at("before_admins", user_id)
         await self._session.execute(_lock_rows(*active_admin_conditions()))
         return await self.acquire(user_id)
 
@@ -89,15 +139,16 @@ class SyncAccountRowLock:
 
     Args:
         session: The sync session whose transaction the calling job owns.
+        pause: A test hook called at each ``LockPoint``; ``None`` in production.
     """
 
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session, *, pause: SyncLockPause | None = None) -> None:
         self._session = session
+        self._pause = pause
 
-    @property
-    def session(self) -> Session:
-        """The session this lock was built on; the gate checks it is its own."""
-        return self._session
+    def _at(self, point: LockPoint, user_id: uuid.UUID) -> None:
+        if self._pause is not None:
+            self._pause(point, user_id)
 
     def acquire(self, user_id: uuid.UUID) -> User | None:
         """Lock the account's row and re-read it inside the lock.
@@ -107,9 +158,16 @@ class SyncAccountRowLock:
 
         Returns:
             The re-read account, or ``None`` when no such row exists (nothing is locked).
+
+        Raises:
+            RuntimeError: A pause ended the transaction holding the lock.
         """
+        self._at("before_target", user_id)
         locked = self._session.execute(_lock_rows(User.id == user_id))
         if rowcount(locked) != 1:
             return None
+        transaction = _holding(self._session)
+        self._at("target_locked", user_id)
         user = self._session.execute(_reread(user_id)).scalar_one()
+        _still_holding(self._session, transaction)
         return user
