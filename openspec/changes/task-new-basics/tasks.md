@@ -69,7 +69,7 @@
 
 ## 1. 後端：建立選項的設定與端點
 
-- [ ] 1.1 建立選項設定與啟動核對（決策 1；sd §元件清單「設定」「設定資料」列、§關鍵情境「退役的輸出類型不出現」；spec `task-creation`「建立選項由設定提供並在啟動時驗證」）：
+- [x] 1.1 建立選項設定與啟動核對（決策 1；sd §元件清單「設定」「設定資料」列、§關鍵情境「退役的輸出類型不出現」；spec `task-creation`「建立選項由設定提供並在啟動時驗證」）：
   - 新增 `backend/app/modules/task/creation_options.json`，內容逐字照 sd §分層與類別 的 JSON。
   - 新增 `backend/app/modules/task/creation_options.py`：
     - 型別：`TaskCreationOptions`（`categories()`、`input_types()`、`auto_input_guess()`）、`CategoryEntry`、`InputTypeEntry`、`AutoInputGuessEntry`、`TaskCreationOptionsError`
@@ -84,7 +84,7 @@
     - 錯誤訊息列出全部問題
     - 以只有一個大分類的替身資料加替身名單建構成功
   - 驗證：`cd backend && uv run pytest tests/unit/task/test_creation_options.py`；`uv run mypy --strict app`。[@backend-developer]
-- [ ] 1.2 `getTaskCreationOptions` 端點（決策 1；sd §元件清單 Router、Service、Schemas 列，§關鍵情境 四張 Sequence 圖，§權限檢查點；api-contract §getTaskCreationOptions；spec `task-creation` 的五條端點 Requirement）：
+- [x] 1.2 `getTaskCreationOptions` 端點（決策 1；sd §元件清單 Router、Service、Schemas 列，§關鍵情境 四張 Sequence 圖，§權限檢查點；api-contract §getTaskCreationOptions；spec `task-creation` 的五條端點 Requirement）：
   - `backend/app/modules/task/schemas.py`：加 `TaskCreationOptionsData`、`TaskCategoryOption`、`TaskCreationOutputType`、`TaskInputTypeOption`、`TaskAutoInputGuess`、`TaskCreationLimits`，以 `ResponseModel` 為底、camelCase；`selection` 用 `Literal["single", "multiple"]`。
   - 新增 `backend/app/modules/task/service/creation.py`：`TaskCreationService(options=..., catalog=...)` 與 `options(locale)`，輸出類型名稱取自 `OutputTypeCatalog.name`；依賴工廠 `get_task_creation_service`，由 `service/__init__.py` 匯出。
   - `backend/app/modules/task/router.py`：加 `get_task_creation_options`，`GET /task-creation-options`。
@@ -107,7 +107,7 @@
       - 「以標記員身分讀建立選項取不到答案」：任務資料含 `gold_label`；回應序列化後不含 `gold_label`、`answer`、`groundTruth`、`isTestItem`、任務名稱或識別碼；沿用 `backend/tests/support/task_authz.py` 的 `assert_no_answer`
       - 「名單隨設定改變而不改程式」：以 `app.dependency_overrides[get_task_creation_service]` 換成替身設定
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/task/test_task_creation_options*.py -m 'not redis'`；`uv run pytest tests/unit/task/ tests/unit/test_size_limits.py`。[@backend-developer]
-- [ ] 1.3 依實作校正常駐文件，並重新產生 openapi.json 與前端型別，確認與 api-contract 一致：
+- [x] 1.3 依實作校正常駐文件，並重新產生 openapi.json 與前端型別，確認與 api-contract 一致：
   - `docs/diagrams/architecture/backend-modules.mdx`：§模組一覽、§預定模組與資料表歸屬 的 `task` 列；§task 開頭與分層表；§task › 03-02 新增任務：端點、授權、資料集不經後端、設定檔與載入時驗證、三個上限、Class 圖、Sequence 圖。「規劃中」改成現況，§決策紀錄 新增一列。
   - `docs/diagrams/architecture/endpoint-authorization.mdx`：§端點 的總數與 `getTaskCreationOptions` 那一列照實際，§決策紀錄 新增一列。
   - `docs/diagrams/architecture/error-codes.mdx`：§通用碼 `AUTH_REQUIRED`、`PERMISSION_DENIED` 的端點欄照實際，§決策紀錄 新增一列。
