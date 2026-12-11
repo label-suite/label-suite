@@ -66,21 +66,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.modules.account.models import (
-    AccountEmailChangeRequest,
-    AccountNotificationPreference,
-    AccountPasswordToken,
-    AccountRefreshToken,
-    AccountSession,
-    User,
-)
-from app.modules.account.models.avatar_reclaims import AccountAvatarReclaimCandidate
 from tests.support.account_write_gate_parse import (
     SKIPPED_FILES,
     Layer,
     Module,
     Registry,
     accepted_names,
+    account_columns,
     annotation_class,
     assigned_attributes,
     calls_sql_write,
@@ -152,20 +144,6 @@ class Violation:
 
     def __str__(self) -> str:
         return f"{self.path}:{self.line}: {self.rule} {self.message}"
-
-
-def account_columns() -> frozenset[str]:
-    """Return every column name of the seven account tables, from their metadata."""
-    models = (
-        User,
-        AccountSession,
-        AccountRefreshToken,
-        AccountPasswordToken,
-        AccountEmailChangeRequest,
-        AccountNotificationPreference,
-        AccountAvatarReclaimCandidate,
-    )
-    return frozenset(column.name for model in models for column in model.__table__.columns)
 
 
 def _violation(rule: str, path: Path, node: ast.AST, what: str) -> Violation:
@@ -254,6 +232,8 @@ def _check_g2(module: Module, columns: frozenset[str]) -> list[Violation]:
             continue
         if calls_sql_write(node, module):
             violations.append(_violation("G2", module.path, node, "writes with SQLAlchemy"))
+        if is_session_write(node):
+            violations.append(_violation("G2", module.path, node, "writes through the session"))
         if (
             isinstance(node.func, ast.Name)
             and node.func.id == "setattr"

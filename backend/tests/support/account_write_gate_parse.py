@@ -6,10 +6,21 @@ and which classes write accounts; the rules themselves live in the check.
 """
 
 import ast
+import importlib.util
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
+
+from app.modules.account.models import (
+    AccountEmailChangeRequest,
+    AccountNotificationPreference,
+    AccountPasswordToken,
+    AccountRefreshToken,
+    AccountSession,
+    User,
+)
+from app.modules.account.models.avatar_reclaims import AccountAvatarReclaimCandidate
 
 __all__ = [
     "ACCOUNT_DIR",
@@ -19,6 +30,7 @@ __all__ = [
     "Module",
     "Registry",
     "accepted_names",
+    "account_columns",
     "annotation_class",
     "assigned_attributes",
     "calls_sql_write",
@@ -118,6 +130,21 @@ def _is_sqlalchemy(module: str) -> bool:
     return module == "sqlalchemy" or module.startswith("sqlalchemy.")
 
 
+def _is_sqlalchemy_submodule(package: str, name: str) -> bool:
+    """Return whether ``from <package> import <name>`` binds a SQLAlchemy module.
+
+    Resolved with ``importlib.util.find_spec`` on the installed SQLAlchemy, so
+    ``from sqlalchemy import sql`` or ``from sqlalchemy.sql import expression`` count and
+    a function such as ``update`` does not.
+    """
+    if not _is_sqlalchemy(package):
+        return False
+    try:
+        return importlib.util.find_spec(f"{package}.{name}") is not None
+    except (ImportError, ValueError):
+        return False
+
+
 def parse(path: Path, layer: Layer) -> Module:
     tree = ast.parse(path.read_text(), filename=str(path))
     sql_writes: set[str] = set()
@@ -134,6 +161,8 @@ def parse(path: Path, layer: Layer) -> Module:
             bound = alias.asname or alias.name
             if _is_sqlalchemy(node.module) and alias.name in _SQL_WRITE_NAMES:
                 sql_writes.add(bound)
+            elif _is_sqlalchemy_submodule(node.module, alias.name):
+                sql_modules.add(bound)
             if alias.name == "LockedAccount":
                 locked_names.add(bound)
     return Module(path, tree, layer, sql_writes, sql_modules, locked_names, set())
@@ -345,3 +374,17 @@ def checks_first(func: ast.FunctionDef | ast.AsyncFunctionDef, locked: set[str])
         and call.args[1].attr == "_session"
         and root_name(call.args[1]) == "self"
     )
+
+
+def account_columns() -> frozenset[str]:
+    """Return every column name of the seven account tables, from their metadata."""
+    models = (
+        User,
+        AccountSession,
+        AccountRefreshToken,
+        AccountPasswordToken,
+        AccountEmailChangeRequest,
+        AccountNotificationPreference,
+        AccountAvatarReclaimCandidate,
+    )
+    return frozenset(column.name for model in models for column in model.__table__.columns)

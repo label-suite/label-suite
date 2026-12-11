@@ -222,3 +222,60 @@ def test_setattr_inside_locked_account_s_own_class_body_is_not_reported() -> Non
     assert "object.__setattr__" in locked.read_text()
 
     assert [str(v) for v in check([locked], layer="repository")] == []
+
+
+@pytest.mark.parametrize("method", ["add", "add_all", "delete", "merge"])
+def test_a_session_write_in_a_service_is_reported_as_g2(tmp_path: Path, method: str) -> None:
+    path = tmp_path / "service" / "sample.py"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        "class Sample:\n"
+        "    def __init__(self, session: object) -> None:\n"
+        "        self._session = session\n\n"
+        f"    def write(self, row: object) -> None:\n"
+        f"        self._session.{method}(row)\n"
+    )
+
+    g2 = [v for v in check([path]) if v.rule == "G2"]
+
+    assert [v.line for v in g2] == [6], [str(v) for v in check([path])]
+    assert "session" in g2[0].message
+
+
+SUBMODULE_IMPORTS = [
+    "from sqlalchemy import sql as sa\n",
+    "from sqlalchemy.sql import expression as sa\n",
+]
+
+
+@pytest.mark.parametrize("imports", SUBMODULE_IMPORTS, ids=["sql-as", "expression"])
+def test_a_write_through_a_sqlalchemy_submodule_alias_is_reported_in_a_service(
+    tmp_path: Path, imports: str
+) -> None:
+    path = tmp_path / "service" / "sample.py"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        imports + "from app.modules.account.models import User\n\n\n"
+        "async def rename(db: object) -> None:\n"
+        '    await db.execute(sa.update(User).values(name="x"))\n'
+    )
+
+    assert "G2" in {v.rule for v in check([path])}, [str(v) for v in check([path])]
+
+
+@pytest.mark.parametrize("imports", SUBMODULE_IMPORTS, ids=["sql-as", "expression"])
+def test_a_repository_write_through_a_submodule_alias_needs_the_gate(
+    tmp_path: Path, imports: str
+) -> None:
+    path = tmp_path / "repository" / "sample.py"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        imports + "from app.modules.account.models import User\n\n\n"
+        "class SampleRepository:\n"
+        "    def __init__(self, session: object) -> None:\n"
+        "        self._session = session\n\n"
+        "    async def rename(self, user_id: object) -> None:\n"
+        '        await self._session.execute(sa.update(User).values(name="x"))\n'
+    )
+
+    assert "G1" in {v.rule for v in check([path])}, [str(v) for v in check([path])]
