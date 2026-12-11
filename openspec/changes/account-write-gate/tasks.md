@@ -649,7 +649,7 @@
 
 8.2 一套上裝飾器，測試裡繼承 service 的替身就會在 import 時失敗，所以 8.2 與 8.3 之間允許紅燈，8.3 結束時要全綠。其餘照共同約定：機械改動規則、兩種資料庫、`test_size_limits.py`。
 
-- [ ] 8.1 執行時與發現式測試（新增測試，先紅燈）
+- [x] 8.1 執行時與發現式測試（新增測試，先紅燈）
   - 在 `backend/tests/integration/account/test_account_write_gate_seams.py` 新增下列測試，兩種資料庫都跑：
     - 18 個 service 參數化：定義子類別丟 `TypeError`，訊息含 `account_service_is_final`。
     - 建好的 service 再指派 `_gate`，丟 `AttributeError("account_gate_already_bound")`，原本的入口不變。
@@ -659,14 +659,19 @@
     - 斷言找到的集合恰等於 18 個 service 的名單，名單只寫在測試裡。
     - 對每一個，執行時都斷言：不能定義子類別、不能重新綁定 `_gate`。
   - 驗證：兩種資料庫各跑這些檔，紅燈原因是 service 仍可繼承、`_gate` 可重新指派。[@backend-developer]
-- [ ] 8.2 `@sealed_service` 與 18 個 service、入口的 `_lock`
+  - 已落地的紀錄：發現式測試另開 `backend/tests/integration/account/test_account_service_discovery.py`；名單只寫在這個檔裡。
+- [x] 8.2 `@sealed_service` 與 18 個 service、入口的 `_lock`
   - `backend/app/modules/account/service/account_gate.py` 新增類別裝飾器 `sealed_service`，同時套上 `typing.final`：
     - 設 `__init_subclass__`，一律丟 `TypeError("account_service_is_final")`。
     - 設 `__setattr__`：`_gate` 有值之後再指派，丟 `AttributeError("account_gate_already_bound")`；其他屬性照常。
   - 在 7.2 列的 18 個 service 類別上都套 `@sealed_service`。
   - 兩個入口加上同一種 `__setattr__`，讓 `_lock` 只能在建構時指派一次。
   - 驗證：`cd backend && uv run mypy --strict app`（`typing.final` 讓 mypy 也擋子類別）；8.1 中不需要測試替身的那些測試轉綠。[@backend-developer]
-- [ ] 8.3 測試替身改寫（機械改動，斷言不變；sd「目前繼承這 18 個 service 的類別」表）
+  - 已落地的紀錄：
+    - mypy 只認字面上的 `@final`，所以 18 個類別都寫 `@final` 與 `@sealed_service` 兩個裝飾器；`sealed_service` 自己也會呼叫 `typing.final`。
+    - `sealed_service` 以 `type.__setattr__` 掛上 `__init_subclass__` 與 `__setattr__`，綁定檢查之外的指派交回類別原本的 `__setattr__`，不直接指名 `object.__setattr__`（G5 擋它）。
+    - 入口第二次指派 `_lock` 時丟的訊息是 `account_gate_lock_already_bound`。
+- [x] 8.3 測試替身改寫（機械改動，斷言不變；sd「目前繼承這 18 個 service 的類別」表）
   - 新增 `backend/tests/support/sessions.py` 的 `FailingRevocation`：
     - 建構時收一個真的 `SessionService` 與要丟的錯。
     - `revoke_all` 丟那個錯，其餘屬性以 `__getattr__` 轉給真的那一個。
@@ -688,6 +693,10 @@
   - 失敗注入的位置（`revoke_all`）、時機與錯誤型別都不變；這些檔的 `assert` 行不變。
   - 用 `grep -rnE "class \w+\((ProfileService|NotificationPreferenceService|EmailChangeService|EmailChangeVerificationService|GoogleLoginService|GoogleLinkService|GoogleAccountChangeService|PasswordLoginService|PasswordChangeService|PasswordResetService|PasswordLinkService|RegistrationService|SessionService|UserAdminService|UserDeletionService|UserInvitationService|AvatarReclaimService|AvatarOrphanSweepService)\)" backend/` 確認為 0。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/ -m 'not redis'`，全綠；`uv run pytest tests/unit/test_size_limits.py`。[@backend-developer]
+  - 已落地的紀錄：
+    - `FailingRevocation(real, error, failing=("revoke_all",))` 多收一個 `failing`，列出要失敗的方法。原本的子類別並不都只覆寫 `revoke_all`：`test_email_change_cancellation.py` 讓 `revoke_all` 與 `revoke_others` 都失敗，`test_password_change_atomicity.py` 只讓 `revoke_others` 失敗。照原本的位置注入，斷言不變。
+    - 原本以類別當工廠傳入的地方（三個檔的 `_sessions(db, cls)`，以及 `tests/support/google_link.py` 的 `direct_change(..., sessions=)`）改收 `Callable[..., SessionService]`。各檔的 `FailingSessions` 改成函式 `_failing_sessions(db, **kwargs)`，回傳 `cast(SessionService, FailingRevocation(...))`。
+    - `test_google_change_router.py` 的 `make_client` 改收 `object`，在 `dependency_overrides` 那一行 `cast(GoogleAccountChangeService, …)`。
 - [ ] 8.4 G6 收窄並擋子類別（sd §架構測試的規則 G6）
   - 改 `backend/tests/support/account_write_gate_check.py` 與 7.6 拆出的 G6 檢查器檔：
     - 只有 18 個 service 與兩個入口自己類別本體裡的 `__init__`，可以指派 `self._gate`／`self._lock`。以 `ClassDef` 名稱加所在的完整路徑判斷：子類別的 `__init__`、同名但不同路徑的類別、其他類別都不算。

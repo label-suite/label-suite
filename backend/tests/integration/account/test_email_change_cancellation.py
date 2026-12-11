@@ -14,11 +14,10 @@ second session after the service's own session has been rolled back.
 """
 
 import secrets
-import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -29,7 +28,6 @@ from app.core.auth import Principal
 from app.core.passwords import PasswordHasher
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import User
-from app.modules.account.repository import LockedAccount
 from app.modules.account.service import (
     GoogleFlowBinding,
     GoogleLinkService,
@@ -52,6 +50,7 @@ from tests.support.locked import locked
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.password_reset import CANDIDATE, redeem_link
 from tests.support.profile import assert_error, set_user, signed_in
+from tests.support.sessions import FailingRevocation
 
 pytestmark = pytest.mark.integration
 
@@ -67,21 +66,15 @@ SOURCE = SourceInfo(address="203.0.113.7", user_agent="pytest")
 
 
 class RevocationFailedError(RuntimeError):
-    """Raised by ``FailingSessions`` once the cancellation has been staged."""
+    """Raised by ``_failing_sessions`` once the cancellation has been staged."""
 
 
-class FailingSessions(SessionService):
+def _failing_sessions(db: AsyncSession, **kwargs: Any) -> SessionService:
     """A real ``SessionService`` whose two revocations fail, the last step of each change."""
-
-    async def revoke_all(self, account: LockedAccount, now: datetime) -> int:
-        """Fail before revoking anything."""
-        raise RevocationFailedError
-
-    async def revoke_others(
-        self, account: LockedAccount, keep_session_id: uuid.UUID, now: datetime
-    ) -> int:
-        """Fail before revoking anything."""
-        raise RevocationFailedError
+    failing = FailingRevocation(
+        SessionService(db, **kwargs), RevocationFailedError(), ("revoke_all", "revoke_others")
+    )
+    return cast(SessionService, failing)
 
 
 @pytest.fixture
@@ -91,7 +84,9 @@ async def reader(migrated_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
         yield session
 
 
-def _sessions(db: AsyncSession, cls: type[SessionService] = SessionService) -> SessionService:
+def _sessions(
+    db: AsyncSession, cls: Callable[..., SessionService] = SessionService
+) -> SessionService:
     return cls(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
 
 
@@ -326,7 +321,7 @@ async def test_a_failure_after_the_password_change_keeps_the_pending_change(
     await account_db.commit()
     await add_pending(account_db, user_id, NEW)
     service = PasswordChangeService(
-        account_db, sessions=_sessions(account_db, FailingSessions), reauth=_reauth()
+        account_db, sessions=_sessions(account_db, _failing_sessions), reauth=_reauth()
     )
     principal = Principal(user_id=user_id, session_id=session.session_id, role="user")
 
@@ -344,7 +339,7 @@ async def test_a_failure_after_a_link_redemption_keeps_the_pending_change(
     user_id = user.id
     reset = await add_password_link(account_db, user)
     await add_pending(account_db, user_id, NEW)
-    service = PasswordLinkService(account_db, sessions=_sessions(account_db, FailingSessions))
+    service = PasswordLinkService(account_db, sessions=_sessions(account_db, _failing_sessions))
 
     with pytest.raises(RevocationFailedError):
         await service.redeem(reset, CANDIDATE, datetime.now(UTC))
@@ -367,7 +362,7 @@ async def test_a_failure_after_the_google_link_keeps_the_pending_change(
     started = await flow.begin("link", GoogleFlowBinding(user_id, session.session_id))
     state = google.remember(started.url)["state"]
     service = GoogleLinkService(
-        account_db, flow=flow, sessions=_sessions(account_db, FailingSessions), reauth=_reauth()
+        account_db, flow=flow, sessions=_sessions(account_db, _failing_sessions), reauth=_reauth()
     )
     principal = Principal(user_id=user_id, session_id=session.session_id, role="user")
 
@@ -388,7 +383,7 @@ async def test_a_failure_after_the_automatic_google_link_keeps_the_pending_chang
     flow = _google_flow(tmp_path)
     started = await flow.begin("login")
     state = google.remember(started.url)["state"]
-    service = GoogleLoginService(account_db, _sessions(account_db, FailingSessions), flow)
+    service = GoogleLoginService(account_db, _sessions(account_db, _failing_sessions), flow)
 
     with pytest.raises(RevocationFailedError):
         await service.complete("4/c", state, started.flow_cookie, SOURCE, datetime.now(UTC))

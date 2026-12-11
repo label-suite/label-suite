@@ -232,13 +232,11 @@ def _pausing(pause: Pause) -> AsyncLockPause:
     return hook
 
 
-class PausingSessions(SessionService):
-    """Runs ``pause`` between the refresh lookup and the lock that follows it."""
-
-    def __init__(self, db: AsyncSession, pause: Pause) -> None:
-        super().__init__(
-            db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf, pause=_pausing(pause)
-        )
+def _pausing_sessions(db: AsyncSession, pause: Pause) -> SessionService:
+    """A ``SessionService`` that runs ``pause`` between the refresh lookup and the lock."""
+    return SessionService(
+        db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf, pause=_pausing(pause)
+    )
 
 
 async def test_a_refresh_after_the_deletion_rotates_nothing(audit_db: AsyncSession) -> None:
@@ -246,6 +244,6 @@ async def test_a_refresh_after_the_deletion_rotates_nothing(audit_db: AsyncSessi
     world, raw = await _world(audit_db)
     async with world.factory() as db:
         with pytest.raises(SessionInvalidError):
-            await PausingSessions(db, world.delete_ann).refresh(raw, NOW)
+            await _pausing_sessions(db, world.delete_ann).refresh(raw, NOW)
 
     assert await world.state() == world.after_deletion

@@ -11,6 +11,7 @@ real endpoints of the same app.
 
 import secrets
 from datetime import UTC, datetime
+from typing import cast
 
 import httpx
 import pytest
@@ -18,7 +19,6 @@ from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.tokens import AccessTokenCodec, TokenKeys
-from app.modules.account.repository import LockedAccount
 from app.modules.account.service import (
     EmailChangeVerificationService,
     SessionService,
@@ -28,20 +28,13 @@ from tests.support.authz import matrix_authorizer
 from tests.support.browser import Browser
 from tests.support.email_change import add_pending, pending_of, verify
 from tests.support.profile import assert_error, signed_in
+from tests.support.sessions import FailingRevocation
 
 pytestmark = pytest.mark.integration
 
 KEYS = TokenKeys.derive(SecretStr(secrets.token_urlsafe(48)))
 EMAIL = "amy@example.com"
 NEW = "new@example.com"
-
-
-class RevocationFails(SessionService):
-    """A ``SessionService`` whose ``revoke_all`` fails the way a lost database would."""
-
-    async def revoke_all(self, account: LockedAccount, now: datetime) -> int:
-        """Fail before revoking anything."""
-        raise RuntimeError("revoke_all failed")
 
 
 async def _sign_in_code(client: httpx.AsyncClient, email: str) -> int:
@@ -58,9 +51,11 @@ async def test_a_failed_revocation_leaves_everything_as_it_was(
     assert (await device_b.sign_in(EMAIL)).status_code == 201
     reset_link = await add_password_link(account_db, user)
     token = await add_pending(account_db, user_id, NEW)
-    failing = RevocationFails(account_db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
+    # A SessionService whose revoke_all fails the way a lost database would.
+    real = SessionService(account_db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
+    failing = FailingRevocation(real, RuntimeError("revoke_all failed"))
     service = EmailChangeVerificationService(
-        account_db, sessions=failing, authorizer=matrix_authorizer()
+        account_db, sessions=cast(SessionService, failing), authorizer=matrix_authorizer()
     )
 
     with pytest.raises(RuntimeError, match="revoke_all failed"):

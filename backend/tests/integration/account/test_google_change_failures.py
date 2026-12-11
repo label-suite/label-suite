@@ -13,7 +13,7 @@ import secrets
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -21,7 +21,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.cookies import OIDC_FLOW_COOKIE
 from app.core.tokens import sign_payload, verify_payload
-from app.modules.account.repository import LockedAccount
 from app.modules.account.service import SessionService
 from tests.factories.accounts import PLAIN, add_user, reload_user, sessions_of
 from tests.support.browser import Browser, cleared
@@ -44,6 +43,7 @@ from tests.support.google_link import (
 from tests.support.google_oidc import FakeGoogle
 from tests.support.mail import PublishSpy
 from tests.support.profile import assert_error, set_user, turn_off
+from tests.support.sessions import FailingRevocation
 from tests.support.users import refused_audit_writes
 
 pytestmark = pytest.mark.integration
@@ -385,11 +385,10 @@ async def test_an_audit_record_that_cannot_be_written_undoes_the_change(
     assert publish.calls == []
 
 
-class FailingSessions(SessionService):
+def _failing_sessions(db: AsyncSession, **kwargs: Any) -> SessionService:
     """A real ``SessionService`` whose ``revoke_all`` fails, a late step of the change."""
-
-    async def revoke_all(self, account: LockedAccount, now: datetime) -> int:
-        raise RuntimeError("revoking failed")
+    failing = FailingRevocation(SessionService(db, **kwargs), RuntimeError("revoking failed"))
+    return cast(SessionService, failing)
 
 
 async def test_a_failure_midway_puts_everything_back(
@@ -411,7 +410,7 @@ async def test_a_failure_midway_puts_everything_back(
             google,
             principal_of(user_id, session_id),
             T0,
-            sessions=FailingSessions,
+            sessions=_failing_sessions,
         )
 
     await _assert_unchanged(audit_db, user_id, device_a, device_b)
