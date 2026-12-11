@@ -137,9 +137,16 @@ def sealed_service[C: type](cls: C) -> C:
     """Seal an account service: no subclass, and its ``_gate`` is bound only once.
 
     Applies ``typing.final``, makes defining a subclass raise
-    ``TypeError("account_service_is_final")``, and makes a second assignment to ``_gate``
-    raise ``AttributeError("account_gate_already_bound")``; other attributes are set as
-    usual. A subclass could otherwise call ``super().__init__()`` and swap the gate.
+    ``TypeError("account_service_is_final")``, makes a second assignment to ``_gate``
+    raise ``AttributeError("account_gate_already_bound")`` and deleting it raise
+    ``AttributeError("account_gate_not_removable")``; other attributes are set and
+    deleted as usual. A class that defines ``_gate`` itself is refused here, so the
+    instance's gate is the only one there is. A subclass could otherwise call
+    ``super().__init__()`` and swap the gate.
+
+    Raises:
+        TypeError: ``cls`` defines a ``_gate`` class attribute
+            (``account_gate_class_attribute``).
 
     Args:
         cls: The service class, decorated where it is defined.
@@ -147,15 +154,24 @@ def sealed_service[C: type](cls: C) -> C:
     Returns:
         The same class, sealed.
     """
+    if "_gate" in vars(cls):
+        raise TypeError("account_gate_class_attribute")
     assign = cast(Callable[[object, str, object], None], cls.__setattr__)
+    remove = cast(Callable[[object, str], None], cls.__delattr__)
 
     def bind_once(self: object, name: str, value: object) -> None:
         if name == "_gate" and hasattr(self, "_gate"):
             raise AttributeError("account_gate_already_bound")
         assign(self, name, value)
 
+    def keep_gate(self: object, name: str) -> None:
+        if name == "_gate":
+            raise AttributeError("account_gate_not_removable")
+        remove(self, name)
+
     type.__setattr__(cls, "__init_subclass__", classmethod(_refuse_subclass))
     type.__setattr__(cls, "__setattr__", bind_once)
+    type.__setattr__(cls, "__delattr__", keep_gate)
     return final(cls)
 
 
@@ -208,6 +224,12 @@ class AccountWriteGate:
         if name == "_lock" and hasattr(self, "_lock"):
             raise AttributeError("account_gate_lock_already_bound")
         super().__setattr__(name, value)
+
+    def __delattr__(self, name: str) -> None:
+        """Refuse deleting ``_lock``; the gate keeps the lock it was built with."""
+        if name == "_lock":
+            raise AttributeError("account_gate_lock_not_removable")
+        super().__delattr__(name)
 
     async def enter(
         self,
@@ -264,6 +286,12 @@ class SyncAccountWriteGate:
         if name == "_lock" and hasattr(self, "_lock"):
             raise AttributeError("account_gate_lock_already_bound")
         super().__setattr__(name, value)
+
+    def __delattr__(self, name: str) -> None:
+        """Refuse deleting ``_lock``; the gate keeps the lock it was built with."""
+        if name == "_lock":
+            raise AttributeError("account_gate_lock_not_removable")
+        super().__delattr__(name)
 
     def enter(self, user_id: uuid.UUID, requirement: AccountRequirement) -> LockedAccount:
         """Lock the account, re-read it and check ``requirement``.
