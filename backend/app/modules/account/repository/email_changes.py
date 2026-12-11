@@ -99,7 +99,7 @@ class EmailChangeRequestRepository:
 
     async def rotate_if_cooled(
         self,
-        user_id: uuid.UUID,
+        account: LockedAccount,
         read_hash: str,
         new_hash: str,
         expires_at: datetime,
@@ -113,7 +113,7 @@ class EmailChangeRequestRepository:
         ``sent_before``. Of two concurrent resends only one sees a row count of 1.
 
         Args:
-            user_id: The account.
+            account: The locked account.
             read_hash: The token hash the caller read.
             new_hash: The hash of the new token.
             expires_at: The new link's expiry.
@@ -122,11 +122,16 @@ class EmailChangeRequestRepository:
 
         Returns:
             Whether the row was rotated.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
         """
+        ensure_held(account, self._session)
         result = await self._session.execute(
             update(AccountEmailChangeRequest)
             .where(
-                AccountEmailChangeRequest.user_id == user_id,
+                AccountEmailChangeRequest.user_id == account.id,
                 AccountEmailChangeRequest.token_hash == read_hash,
                 AccountEmailChangeRequest.expires_at > sent_at,
                 AccountEmailChangeRequest.last_sent_at <= sent_before,
@@ -137,16 +142,21 @@ class EmailChangeRequestRepository:
         return rowcount(result) == 1
 
     async def restore(
-        self, user_id: uuid.UUID, current_hash: str, previous: EmailChangeSnapshot | None
+        self, account: LockedAccount, current_hash: str, previous: EmailChangeSnapshot | None
     ) -> None:
         """Put the row back as it was before this call's write, if it is still that write.
 
         Only a row whose token is ``current_hash`` is touched, so a change written since
         by another request is left alone. With no ``previous`` the row is deleted;
         otherwise its four columns are written back.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
         """
+        ensure_held(account, self._session)
         condition = (
-            AccountEmailChangeRequest.user_id == user_id,
+            AccountEmailChangeRequest.user_id == account.id,
             AccountEmailChangeRequest.token_hash == current_hash,
         )
         if previous is None:

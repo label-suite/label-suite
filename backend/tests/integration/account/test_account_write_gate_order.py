@@ -11,6 +11,8 @@ The administrators' paths and the daily avatar jobs are in
 ``test_account_write_gate_order_admin.py``.
 """
 
+from datetime import timedelta
+
 import httpx
 import pytest
 from sqlalchemy import select
@@ -19,7 +21,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.account.models import User
 from tests.factories.accounts import PLAIN, add_user
 from tests.support.browser import Browser
-from tests.support.email_change import submit
+from tests.support.email_change import resend as resend_change
+from tests.support.email_change import rewind, submit
 from tests.support.google_link import (
     NEW_SUB,
     change,
@@ -192,4 +195,16 @@ async def test_saving_notification_preferences_locks_the_account_first(
             "PUT", "/api/v1/notification-preferences", json={"events": events}, csrf=True
         )
     assert response.status_code == 200, response.text
+    assert_locked_first(writes, user.id)
+
+
+async def test_resending_the_email_change_mail_locks_the_account_first(
+    mail_client: httpx.AsyncClient, audit_db: AsyncSession, resend: FakeResend
+) -> None:
+    browser, user = await signed_in(mail_client, audit_db)
+    assert (await submit(browser, "new@example.com")).status_code == 201
+    await rewind(audit_db, user.id, timedelta(seconds=61))
+    with recorded_writes() as writes:
+        response = await resend_change(browser)
+    assert response.status_code == 201, response.text
     assert_locked_first(writes, user.id)

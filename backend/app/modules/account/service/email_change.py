@@ -270,8 +270,12 @@ class EmailChangeService:
         raw_token = new_opaque_token()
         new_hash = hash_token(raw_token)
         try:
+            try:
+                account = await self._gate.enter(user_id, AccountRequirement(state="may_sign_in"))
+            except AccountGateRefused:
+                raise AuthenticationRequiredError from None
             rotated = await self._requests.rotate_if_cooled(
-                user_id,
+                account,
                 previous.token_hash,
                 new_hash,
                 self._policy.expires_at(now),
@@ -379,7 +383,13 @@ class EmailChangeService:
         self, user_id: uuid.UUID, current_hash: str, previous: EmailChangeSnapshot | None
     ) -> None:
         try:
-            await self._requests.restore(user_id, current_hash, previous)
+            try:
+                account = await self._gate.enter(user_id, AccountRequirement(state="exists"))
+            except AccountGateRefused:
+                # No account, so nothing to put back; the caller raises its own error.
+                await self._db.rollback()
+                return
+            await self._requests.restore(account, current_hash, previous)
             await self._db.commit()
         except BaseException:
             await self._db.rollback()
