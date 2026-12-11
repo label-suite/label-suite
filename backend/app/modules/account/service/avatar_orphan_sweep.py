@@ -10,7 +10,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal
+from typing import Literal, final
 
 from sqlalchemy.orm import Session
 
@@ -31,6 +31,7 @@ from app.modules.account.service.account_gate import (
     AccountRequirement,
     SyncAccountWriteGate,
     SyncLockPause,
+    sealed_service,
 )
 from app.modules.account.service.avatar import AvatarReference
 from app.modules.account.service.avatar_reclaim import AvatarReclaimPolicy
@@ -146,6 +147,8 @@ def _account_id(owner_key: str) -> uuid.UUID | None:
     return uuid.UUID(hex=owner_key)
 
 
+@final
+@sealed_service
 class AvatarOrphanSweepService:
     """Confirm unreferenced avatar objects, one short transaction per object.
 

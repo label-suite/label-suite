@@ -8,7 +8,7 @@ Neither reading nor saving looks at whether a mail service is configured (01-04 
 
 import uuid
 from collections.abc import Mapping, Sequence
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends
 from sqlalchemy.exc import IntegrityError
@@ -25,6 +25,7 @@ from app.modules.account.service.account_gate import (
     AccountRequirement,
     AccountWriteGate,
     AsyncLockPause,
+    sealed_service,
 )
 
 __all__ = ["NotificationPreferenceService", "get_notification_preference_service"]
@@ -33,6 +34,8 @@ _SAVE_ATTEMPTS = 2
 """A save that collides with a concurrent one on PostgreSQL is redone once (D7)."""
 
 
+@final
+@sealed_service
 class NotificationPreferenceService:
     """Reads and replaces one account's notification switches; owns the commit.
 

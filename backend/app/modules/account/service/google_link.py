@@ -14,7 +14,7 @@ record. One-time password links stay usable (01-04-S88). Every failure is the sa
 """
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends
 from sqlalchemy.exc import IntegrityError
@@ -37,6 +37,7 @@ from app.modules.account.service.account_gate import (
     AccountWriteGate,
     AsyncLockPause,
     may_sign_in,
+    sealed_service,
 )
 from app.modules.account.service.errors import (
     AccountUpdateConflictError,
@@ -63,6 +64,8 @@ from app.modules.account.service.session import (
 __all__ = ["GoogleLinkService", "get_google_link_service"]
 
 
+@final
+@sealed_service
 class GoogleLinkService:
     """Starts and finishes linking the caller's account to Google; owns the transaction.
 

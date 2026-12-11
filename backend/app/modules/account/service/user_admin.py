@@ -22,7 +22,7 @@ nothing is refused.
 import uuid
 from collections.abc import Awaitable, Mapping
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends, Request
 from sqlalchemy.exc import IntegrityError
@@ -49,6 +49,7 @@ from app.modules.account.service.account_gate import (
     AccountRequirement,
     AccountWriteGate,
     AsyncLockPause,
+    sealed_service,
 )
 from app.modules.account.service.errors import (
     AccountUpdateConflictError,
@@ -63,6 +64,8 @@ from app.modules.account.service.user_directory import managed_user_data
 __all__ = ["UserAdminService", "get_user_admin_service"]
 
 
+@final
+@sealed_service
 class UserAdminService:
     """Edits, deactivates and activates accounts for system administrators.
 

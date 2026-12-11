@@ -11,7 +11,7 @@ or none does (01-05-S21).
 """
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,6 +31,7 @@ from app.modules.account.service.account_gate import (
     AccountWriteGate,
     AsyncLockPause,
     may_sign_in,
+    sealed_service,
 )
 from app.modules.account.service.errors import AccountUpdateConflictError
 from app.modules.account.service.reauth_limit import (
@@ -45,6 +46,8 @@ from app.modules.account.service.session import (
 __all__ = ["PasswordChangeService", "get_password_change_service"]
 
 
+@final
+@sealed_service
 class PasswordChangeService:
     """Changes or sets the caller's local password; owns the transaction.
 

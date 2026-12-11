@@ -25,7 +25,7 @@ import math
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends, Request
 from sqlalchemy.exc import IntegrityError
@@ -50,6 +50,7 @@ from app.modules.account.service.account_gate import (
     AccountWriteGate,
     AsyncLockPause,
     may_sign_in,
+    sealed_service,
 )
 from app.modules.account.service.email_change_limit import (
     EmailChangeLimitService,
@@ -137,6 +138,8 @@ class _Written:
     previous: EmailChangeSnapshot | None
 
 
+@final
+@sealed_service
 class EmailChangeService:
     """Submits a new Email for the caller and resends its mail; owns both transactions.
 

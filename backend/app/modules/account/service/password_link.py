@@ -14,7 +14,7 @@ failure rolls the whole transaction back. Every refusal is the same
 """
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,6 +40,7 @@ from app.modules.account.service.account_gate import (
     AccountWriteGate,
     AsyncLockPause,
     may_sign_in,
+    sealed_service,
 )
 from app.modules.account.service.errors import LinkUnusableError
 from app.modules.account.service.session import SessionService, get_session_service
@@ -64,6 +65,8 @@ def _usable(link: AccountPasswordToken, user: User, now: datetime) -> bool:
     )
 
 
+@final
+@sealed_service
 class PasswordLinkService:
     """Checks one-time password links and sets a password with one; owns that transaction.
 

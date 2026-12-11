@@ -12,7 +12,7 @@ session (system-design §點連結：步驟與交易). The values the specificat
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends, Request
 from sqlalchemy.exc import IntegrityError
@@ -31,6 +31,7 @@ from app.modules.account.service.account_gate import (
     AccountRequirement,
     AccountWriteGate,
     AsyncLockPause,
+    sealed_service,
 )
 from app.modules.account.service.errors import (
     LinkUnusableError,
@@ -102,6 +103,8 @@ class RegistrationPolicy:
         return now - self.retention_after_expiry
 
 
+@final
+@sealed_service
 class RegistrationService:
     """Accepts self-registration submissions and their links; owns both transactions.
 

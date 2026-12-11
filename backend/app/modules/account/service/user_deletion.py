@@ -22,7 +22,7 @@ import secrets
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends
 from sqlalchemy.exc import IntegrityError
@@ -50,6 +50,7 @@ from app.modules.account.service.account_gate import (
     AccountRequirement,
     AccountWriteGate,
     AsyncLockPause,
+    sealed_service,
 )
 from app.modules.account.service.avatar import AvatarReference
 from app.modules.account.service.errors import (
@@ -78,6 +79,8 @@ def _stand_in_email(user_id: uuid.UUID) -> str:
     return f"deleted-{user_id}@invalid"
 
 
+@final
+@sealed_service
 class UserDeletionService:
     """Deletes inactive accounts for system administrators.
 

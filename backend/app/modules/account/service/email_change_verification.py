@@ -27,7 +27,7 @@ device's cookies are cleared; it never authorizes anything.
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends
 from sqlalchemy.exc import IntegrityError
@@ -48,6 +48,7 @@ from app.modules.account.service.account_gate import (
     AccountRequirement,
     AccountWriteGate,
     AsyncLockPause,
+    sealed_service,
 )
 from app.modules.account.service.errors import LinkUnusableError
 from app.modules.account.service.session import (
@@ -74,6 +75,8 @@ class EmailChangeVerified:
     this_device_signed_out: bool
 
 
+@final
+@sealed_service
 class EmailChangeVerificationService:
     """Changes an account's Email with the link from the verification mail.
 

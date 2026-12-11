@@ -16,7 +16,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends, Request
 from sqlalchemy.exc import IntegrityError
@@ -41,6 +41,7 @@ from app.modules.account.service.account_gate import (
     AccountWriteGate,
     AsyncLockPause,
     may_sign_in,
+    sealed_service,
 )
 from app.modules.account.service.password_reset_mail import MAIL_KIND, PasswordResetMailComposer
 
@@ -129,6 +130,8 @@ def _accepted(pending: PendingResetMail | None = None) -> ResetRequestOutcome:
     return ResetRequestOutcome(data=PasswordResetAcceptedData(), pending=pending)
 
 
+@final
+@sealed_service
 class PasswordResetService:
     """Accepts password-reset requests and queues their mail; owns the request transaction.
 

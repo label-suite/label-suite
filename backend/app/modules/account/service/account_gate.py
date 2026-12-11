@@ -19,15 +19,18 @@ row lock hands it a plain ``User``, and the account is minted only after every d
 requirement held, so a refusal leaves nothing behind. The gates always build the real
 row lock themselves; a test can only pause it at its fixed points (``pause``). The account
 services build their gate themselves too and take none from outside, so the requirement
-written at each ``enter`` call is the one checked. Neither gate can be subclassed, and
-``__slots__`` keeps a method from being replaced on an instance.
+written at each ``enter`` call is the one checked. Neither gate can be subclassed,
+``__slots__`` keeps a method from being replaced on an instance, and a gate's ``_lock`` is
+bound once. The ``sealed_service`` decorator does the same for the account services: none can be
+subclassed, and a service's ``_gate`` is bound once, in its own ``__init__``.
 
 Not exported from ``service/__init__.py``: it is internal to the account module.
 """
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast, final
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
@@ -55,6 +58,7 @@ __all__ = [
     "SyncAccountWriteGate",
     "SyncLockPause",
     "may_sign_in",
+    "sealed_service",
 ]
 
 AccountState = Literal["may_sign_in", "not_deleted", "exists"]
@@ -125,6 +129,36 @@ def _check_requirement(user: User | None, requirement: AccountRequirement) -> No
         raise AccountGateRefused("email_changed")
 
 
+def _refuse_subclass(cls: type, /, **kwargs: object) -> None:
+    raise TypeError("account_service_is_final")
+
+
+def sealed_service[C: type](cls: C) -> C:
+    """Seal an account service: no subclass, and its ``_gate`` is bound only once.
+
+    Applies ``typing.final``, makes defining a subclass raise
+    ``TypeError("account_service_is_final")``, and makes a second assignment to ``_gate``
+    raise ``AttributeError("account_gate_already_bound")``; other attributes are set as
+    usual. A subclass could otherwise call ``super().__init__()`` and swap the gate.
+
+    Args:
+        cls: The service class, decorated where it is defined.
+
+    Returns:
+        The same class, sealed.
+    """
+    assign = cast(Callable[[object, str, object], None], cls.__setattr__)
+
+    def bind_once(self: object, name: str, value: object) -> None:
+        if name == "_gate" and hasattr(self, "_gate"):
+            raise AttributeError("account_gate_already_bound")
+        assign(self, name, value)
+
+    type.__setattr__(cls, "__init_subclass__", classmethod(_refuse_subclass))
+    type.__setattr__(cls, "__setattr__", bind_once)
+    return final(cls)
+
+
 _SEAL = claim_minting_seal()
 """The seal that mints ``LockedAccount``; claimed here once, at import (ruling 12)."""
 
@@ -168,6 +202,12 @@ class AccountWriteGate:
     def __init__(self, session: AsyncSession, *, pause: AsyncLockPause | None = None) -> None:
         self._session = session
         self._lock = AccountRowLock(session, pause=pause)
+
+    def __setattr__(self, name: str, value: object) -> None:
+        """Bind ``_lock`` once, at construction; a second assignment is refused."""
+        if name == "_lock" and hasattr(self, "_lock"):
+            raise AttributeError("account_gate_lock_already_bound")
+        super().__setattr__(name, value)
 
     async def enter(
         self,
@@ -218,6 +258,12 @@ class SyncAccountWriteGate:
     def __init__(self, session: Session, *, pause: SyncLockPause | None = None) -> None:
         self._session = session
         self._lock = SyncAccountRowLock(session, pause=pause)
+
+    def __setattr__(self, name: str, value: object) -> None:
+        """Bind ``_lock`` once, at construction; a second assignment is refused."""
+        if name == "_lock" and hasattr(self, "_lock"):
+            raise AttributeError("account_gate_lock_already_bound")
+        super().__setattr__(name, value)
 
     def enter(self, user_id: uuid.UUID, requirement: AccountRequirement) -> LockedAccount:
         """Lock the account, re-read it and check ``requirement``.

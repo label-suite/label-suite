@@ -23,7 +23,7 @@ touches the request's session, and a notice the queue refuses is logged, not res
 import logging
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends, Request
 from sqlalchemy.exc import IntegrityError
@@ -42,6 +42,7 @@ from app.modules.account.service.account_gate import (
     AccountWriteGate,
     AsyncLockPause,
     may_sign_in,
+    sealed_service,
 )
 from app.modules.account.service.errors import (
     AccountUpdateConflictError,
@@ -92,6 +93,8 @@ class GoogleChangeNotice:
     changed_at: datetime
 
 
+@final
+@sealed_service
 class GoogleAccountChangeService:
     """Starts and finishes changing the caller's linked Google account; owns the transaction.
 

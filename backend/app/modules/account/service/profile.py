@@ -10,7 +10,7 @@ Email and the seconds until a resend, never its link, hash or expiry.
 
 import uuid
 from datetime import datetime
-from typing import Annotated, BinaryIO
+from typing import Annotated, BinaryIO, final
 
 from anyio import to_thread
 from fastapi import Depends, Request
@@ -41,6 +41,7 @@ from app.modules.account.service.account_gate import (
     AccountWriteGate,
     AsyncLockPause,
     may_sign_in,
+    sealed_service,
 )
 from app.modules.account.service.avatar import (
     AVATAR_POLICY,
@@ -110,6 +111,8 @@ def profile_data(
     )
 
 
+@final
+@sealed_service
 class ProfileService:
     """Read and atomically update the caller's profile and private avatar reference.
 

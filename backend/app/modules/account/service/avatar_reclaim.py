@@ -3,6 +3,7 @@
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import final
 
 from sqlalchemy.orm import Session
 
@@ -19,6 +20,7 @@ from app.modules.account.service.account_gate import (
     AccountRequirement,
     SyncAccountWriteGate,
     SyncLockPause,
+    sealed_service,
 )
 from app.modules.account.service.avatar import AvatarReference, avatar_scope
 
@@ -107,6 +109,8 @@ class _ReclaimCounts:
         )
 
 
+@final
+@sealed_service
 class AvatarReclaimService:
     """Reclaim due avatar objects with one short transaction per candidate.
 

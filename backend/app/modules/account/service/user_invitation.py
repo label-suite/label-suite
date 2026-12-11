@@ -18,7 +18,7 @@ cost (``backend-modules.mdx`` §已知限制).
 import uuid
 from collections.abc import Callable
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends, Request
 from sqlalchemy.exc import IntegrityError
@@ -50,6 +50,7 @@ from app.modules.account.service.account_gate import (
     AccountRequirement,
     AccountWriteGate,
     AsyncLockPause,
+    sealed_service,
 )
 from app.modules.account.service.errors import (
     SetupMailFailedError,
@@ -72,6 +73,8 @@ def _may_resend(user: User) -> bool:
     return user.is_active and password_setup_pending(user)
 
 
+@final
+@sealed_service
 class UserInvitationService:
     """Creates accounts and resends set-password mail, sending before writing.
 

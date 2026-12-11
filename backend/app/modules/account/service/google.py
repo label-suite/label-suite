@@ -9,7 +9,7 @@ before the transaction opens; a failure there opens none. Linking on sign-in wri
 """
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, final
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,6 +31,7 @@ from app.modules.account.service.account_gate import (
     AccountWriteGate,
     AsyncLockPause,
     may_sign_in,
+    sealed_service,
 )
 from app.modules.account.service.errors import GoogleLoginRejectedError
 from app.modules.account.service.google_audit import GOOGLE_LINKED_ACTION, google_link_entry
@@ -50,6 +51,8 @@ from app.oidc.google import GoogleIdentity
 __all__ = ["GoogleAuthorization", "GoogleLoginService", "get_google_login_service"]
 
 
+@final
+@sealed_service
 class GoogleLoginService:
     """Starts and completes Google sign-in; owns the completion transaction.
 
