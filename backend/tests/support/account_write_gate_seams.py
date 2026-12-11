@@ -9,9 +9,18 @@ reports, by keyword name alone so a renamed class does not hide the call:
 - a call passing ``gate=``, ``lock=``, ``pause=``, ``hasher=`` (``ReauthLimitService``
   excepted) or one of the write repositories' parameter names (``WRITE_REPOSITORIES``);
 - ``**`` unpacking in a call to an account service (``SERVICES``, aliases included);
-- assigning ``._gate`` or ``._lock`` anywhere but on ``self`` in an ``__init__``;
+- assigning ``._gate`` or ``._lock`` anywhere but on ``self`` in the ``__init__`` of the
+  class that owns it, found by its ``ClassDef`` name and its full path (``SEATS``): a
+  subclass's ``__init__``, a class of the same name elsewhere and any other class count;
+  ``setattr``/``delattr`` and ``object.__setattr__`` naming ``_gate`` or ``_lock`` count too.
+  The assignment check for ``_lock`` covers only ``app/modules/account/``, where the gates
+  live and their runtime ``__setattr__`` already binds ``_lock`` once; other classes
+  (``app/core``) hold their own threading ``_lock``. ``_gate`` is checked everywhere;
 - assigning an attribute of, or calling ``setattr``/``delattr`` on, one of the four
-  classes that cannot be subclassed (``SEALED``, aliases included).
+  classes that cannot be subclassed (``SEALED``, aliases included);
+- a class that subclasses one of the 18 services (aliases and ``import … as`` included).
+  This item also runs over ``backend/tests/`` (``subclasses_only``); the others read
+  ``backend/app/`` only.
 
 Two forms are allowed and stay allowed: forwarding an ``__init__``'s own ``pause``
 parameter as ``pause=pause`` (a service building its gate, the gate building its lock),
@@ -21,7 +30,16 @@ and the keyword exemptions in ``SEAM_EXEMPTIONS``, each with its reason.
 import ast
 from pathlib import Path
 
-__all__ = ["SEALED", "SEAM_EXEMPTIONS", "SERVICES", "WRITE_REPOSITORIES", "g6_findings"]
+__all__ = [
+    "SEALED",
+    "SEATS",
+    "SEAM_EXEMPTIONS",
+    "SERVICES",
+    "WRITE_REPOSITORIES",
+    "g6_findings",
+]
+
+_SERVICE_DIR = Path(__file__).resolve().parents[2] / "app" / "modules" / "account" / "service"
 
 SERVICES = frozenset(
     {
@@ -46,6 +64,34 @@ SERVICES = frozenset(
     }
 )
 """The 18 account services that build their own gate."""
+
+_SERVICE_FILES = {
+    "ProfileService": "profile.py",
+    "NotificationPreferenceService": "notification_preferences.py",
+    "EmailChangeService": "email_change.py",
+    "EmailChangeVerificationService": "email_change_verification.py",
+    "GoogleLoginService": "google.py",
+    "GoogleLinkService": "google_link.py",
+    "GoogleAccountChangeService": "google_change.py",
+    "PasswordLoginService": "login.py",
+    "PasswordChangeService": "password_change.py",
+    "PasswordResetService": "password_reset.py",
+    "PasswordLinkService": "password_link.py",
+    "RegistrationService": "registration.py",
+    "SessionService": "session.py",
+    "UserAdminService": "user_admin.py",
+    "UserDeletionService": "user_deletion.py",
+    "UserInvitationService": "user_invitation.py",
+    "AvatarReclaimService": "avatar_reclaim.py",
+    "AvatarOrphanSweepService": "avatar_orphan_sweep.py",
+}
+
+SEATS: dict[tuple[str, Path], str] = {
+    **{(name, _SERVICE_DIR / file): "_gate" for name, file in _SERVICE_FILES.items()},
+    ("AccountWriteGate", _SERVICE_DIR / "account_gate.py"): "_lock",
+    ("SyncAccountWriteGate", _SERVICE_DIR / "account_gate.py"): "_lock",
+}
+"""``(class name, full path)`` of each class whose own ``__init__`` binds the attribute."""
 
 SEALED = frozenset(
     {"AccountWriteGate", "SyncAccountWriteGate", "AccountRowLock", "SyncAccountRowLock"}
@@ -89,6 +135,10 @@ def _aliases(tree: ast.Module, names: frozenset[str]) -> set[str]:
     """Return ``names`` plus every plain name assigned one of them (``G = ProfileService``)."""
     found = set(names)
     for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom | ast.Import):
+            found.update(
+                a.asname for a in node.names if a.asname and a.name.split(".")[-1] in names
+            )
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Name | ast.Attribute):
             value = node.value.id if isinstance(node.value, ast.Name) else node.value.attr
             if value in found:
@@ -116,11 +166,51 @@ def _init_scopes(tree: ast.Module) -> dict[int, set[str]]:
     return scopes
 
 
-def _sets_private_seat(target: ast.expr, in_init: bool) -> bool:
-    if not (isinstance(target, ast.Attribute) and target.attr in {"_gate", "_lock"}):
+def _seat_inits(path: Path, tree: ast.Module) -> set[int]:
+    """Return the ids of the nodes inside each ``__init__`` that may bind its own seat."""
+    allowed: set[int] = set()
+    here = path.resolve()
+    for cls in tree.body:
+        if not isinstance(cls, ast.ClassDef):
+            continue
+        seat = next((a for (n, p), a in SEATS.items() if n == cls.name and p == here), None)
+        for func in cls.body:
+            if seat and isinstance(func, ast.FunctionDef) and func.name == "__init__":
+                allowed.update(
+                    id(node)
+                    for node in ast.walk(func)
+                    if isinstance(node, ast.Assign | ast.AnnAssign) and _binds(node, seat)
+                )
+    return allowed
+
+
+def _binds(node: ast.Assign | ast.AnnAssign, seat: str) -> bool:
+    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+    return all(
+        isinstance(t, ast.Attribute)
+        and t.attr == seat
+        and isinstance(t.value, ast.Name)
+        and t.value.id == "self"
+        for t in targets
+    )
+
+
+def _sets_private_seat(target: ast.expr, in_account: bool) -> bool:
+    """``_gate`` anywhere; ``_lock`` only in the account module, where the gates live."""
+    if not isinstance(target, ast.Attribute):
         return False
-    on_self = isinstance(target.value, ast.Name) and target.value.id == "self"
-    return not (in_init and on_self)
+    return target.attr == "_gate" or (target.attr == "_lock" and in_account)
+
+
+def _subclass_findings(tree: ast.Module, services: set[str]) -> list[tuple[ast.AST, str]]:
+    found: list[tuple[ast.AST, str]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef):
+            for base in node.bases:
+                name = base.id if isinstance(base, ast.Name) else getattr(base, "attr", None)
+                if name in services:
+                    found.append((node, f"subclasses the account service {name}"))
+    return found
 
 
 def _call_findings(
@@ -138,9 +228,15 @@ def _call_findings(
         if _forwarded_pause(keyword, scopes.get(id(node), set())):
             continue
         found.append((node, f"passes {keyword.arg}=, a seam only tests may fill"))
-    if callee in {"setattr", "delattr"} and node.args:
+    object_setattr = (
+        isinstance(node.func, ast.Attribute)
+        and node.func.attr == "__setattr__"
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "object"
+    )
+    if (object_setattr or callee in {"setattr", "delattr"}) and node.args:
         first = node.args[0]
-        if isinstance(first, ast.Name) and first.id in sealed:
+        if not object_setattr and isinstance(first, ast.Name) and first.id in sealed:
             found.append((node, f"changes {first.id} with {callee}"))
         if (
             len(node.args) > 1
@@ -151,13 +247,29 @@ def _call_findings(
     return found
 
 
-def g6_findings(path: Path, tree: ast.Module) -> list[tuple[ast.AST, str]]:
-    """Return every G6 finding in one parsed file of ``backend/app/``."""
-    del path
+def g6_findings(
+    path: Path,
+    tree: ast.Module,
+    *,
+    subclasses_only: bool = False,
+    account_root: Path = _SERVICE_DIR.parent,
+) -> list[tuple[ast.AST, str]]:
+    """Return every G6 finding in one parsed file.
+
+    Args:
+        path: The file's path; a seat is allowed only in its owner's full path.
+        tree: The parsed file.
+        subclasses_only: Report only subclasses of the services, for ``backend/tests/``.
+        account_root: Where ``_lock`` assignments are checked; tests point it at a sample.
+    """
     services = _aliases(tree, SERVICES)
+    found = _subclass_findings(tree, services)
+    if subclasses_only:
+        return found
     sealed = _aliases(tree, SEALED)
     scopes = _init_scopes(tree)
-    found: list[tuple[ast.AST, str]] = []
+    seated = _seat_inits(path, tree)
+    in_account = path.resolve().is_relative_to(account_root.resolve())
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             found += _call_findings(node, scopes, services, sealed)
@@ -167,7 +279,7 @@ def g6_findings(path: Path, tree: ast.Module) -> list[tuple[ast.AST, str]]:
         elif isinstance(node, ast.AnnAssign | ast.AugAssign):
             targets = [node.target]
         for target in targets:
-            if _sets_private_seat(target, id(node) in scopes):
+            if _sets_private_seat(target, in_account) and id(node) not in seated:
                 found.append((node, f"replaces {getattr(target, 'attr', '')} after construction"))
             if (
                 isinstance(target, ast.Attribute)

@@ -697,7 +697,7 @@
     - `FailingRevocation(real, error, failing=("revoke_all",))` 多收一個 `failing`，列出要失敗的方法。原本的子類別並不都只覆寫 `revoke_all`：`test_email_change_cancellation.py` 讓 `revoke_all` 與 `revoke_others` 都失敗，`test_password_change_atomicity.py` 只讓 `revoke_others` 失敗。照原本的位置注入，斷言不變。
     - 原本以類別當工廠傳入的地方（三個檔的 `_sessions(db, cls)`，以及 `tests/support/google_link.py` 的 `direct_change(..., sessions=)`）改收 `Callable[..., SessionService]`。各檔的 `FailingSessions` 改成函式 `_failing_sessions(db, **kwargs)`，回傳 `cast(SessionService, FailingRevocation(...))`。
     - `test_google_change_router.py` 的 `make_client` 改收 `object`，在 `dependency_overrides` 那一行 `cast(GoogleAccountChangeService, …)`。
-- [ ] 8.4 G6 收窄並擋子類別（sd §架構測試的規則 G6）
+- [x] 8.4 G6 收窄並擋子類別（sd §架構測試的規則 G6）
   - 改 `backend/tests/support/account_write_gate_check.py` 與 7.6 拆出的 G6 檢查器檔：
     - 只有 18 個 service 與兩個入口自己類別本體裡的 `__init__`，可以指派 `self._gate`／`self._lock`。以 `ClassDef` 名稱加所在的完整路徑判斷：子類別的 `__init__`、同名但不同路徑的類別、其他類別都不算。
     - 新增擋 `setattr(x, "_gate", …)`、`setattr(x, "_lock", …)`、`object.__setattr__(x, "_gate"|"_lock", …)`。
@@ -712,6 +712,12 @@
     - 正向樣本，都是零違規：18 個 service 自己的 `__init__` 指派、兩個入口自己的 `__init__` 指派。
     - 真實的 `backend/app/` 與 `backend/tests/` 零違規。
   - 驗證：`cd backend && uv run pytest tests/unit/test_account_write_gate.py tests/unit/test_account_write_gate_bypasses.py tests/unit/test_size_limits.py`。[@backend-developer]
+  - 已落地的紀錄：
+    - **範圍決定（協調者裁定）**：「在擁有者的 `__init__` 以外指派」對 `_lock` 只檢查 `app/modules/account/`。理由：入口在這裡，執行時的 `__setattr__` 已經讓入口的 `_lock` 只能綁定一次；`app/core/worker_db.py` 與 `app/core/upload_storage.py` 的類別在自己的 `__init__` 綁自己的 threading `_lock`，照字面全 app 檢查會誤報，`app/core` 不改。`_gate` 的指派檢查仍是全 app；`setattr`／`delattr`／`object.__setattr__` 指名 `_gate` 或 `_lock` 的檢查，兩個名字都是全 app。`g6_findings` 多收 `account_root`（預設帳號模組），讓單元測試把樣本放在暫存目錄裡也能驗這一項。
+    - 新增正向樣本：帳號模組以外、像 `app/core` 那樣在自己的 `__init__` 綁 `self._lock = Lock()` 的類別，零違規。原本 7.6 的 `gate-lock-replaced` 違規樣本（`gate._lock = x`）改成指定 `account_root` 的獨立測試，仍回報。
+    - **有意的測試改動**：7.6 的正向樣本 `service-builds-its-gate`（未列名的 `class S` 在 `__init__` 指派 `self._gate`）不再是允許的寫法，移到違規樣本，名稱改為 `unlisted-class-binds-a-gate`。8.4 起只有擁有者自己的 `__init__` 可以綁定。PR 說明要寫明。
+    - 8.3 的偏離一併記在這裡：`FailingRevocation(real, error, failing=("revoke_all",))` 多收 `failing`，因為原本的子類別不都只覆寫 `revoke_all`（`test_email_change_cancellation.py` 是 `revoke_all` 與 `revoke_others`，`test_password_change_atomicity.py` 只有 `revoke_others`），照原本的位置注入，斷言不變。
+    - G6 的測試為守 B11 拆到新檔 `backend/tests/unit/test_account_write_gate_seam_checks.py`（7.6 與 8.4 的樣本都在這裡），`test_account_write_gate_bypasses.py` 留 G1–G5 的樣本。
 - [ ] 8.5 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（D11）
   - §帳號寫入入口 依實作校正：`@sealed_service`、`typing.final`、`account_service_is_final`、`account_gate_already_bound`、入口的 `_lock` 只能綁定一次、G6 收窄與擋子類別、發現式測試。
   - §決策紀錄 **只新增一列**「已落地並依實作校正」，較早的列一律不動。

@@ -36,12 +36,10 @@ Parses the account module with ``ast`` (agent-rules R8) and reports six rules (i
   ``LockedAccount``'s own class body. Auxiliary item: only the gate and
   ``app/modules/account/repository/account_lock.py`` (full paths) may name
   ``AccountRowLock`` or ``SyncAccountRowLock``.
-- G6 (``account_write_gate_seams.py``, run by ``check_seams`` over all of
-  ``backend/app/``): no call fills a test-only seam (``gate=``, ``lock=``, ``pause=``
-  other than an ``__init__`` forwarding its own, ``hasher=`` outside
-  ``ReauthLimitService``, or a write repository's parameter name), no ``**`` into an
-  account service, no ``._gate``/``._lock`` replaced after ``__init__``, and no attribute
-  of the gates or row locks changed.
+- G6 (``account_write_gate_seams.py``; ``check_seams`` reads ``backend/app/``, and its
+  subclass item also ``backend/tests/``): no test-only seam filled, no ``**`` into an
+  account service, ``._gate``/``._lock`` bound only in the owner's own ``__init__``, no
+  attribute of the gates or row locks changed, and no subclass of an account service.
 
 At run time ``ensure_held`` already refuses a ``LockedAccount`` the gate did not mint
 (ruling 12); G1, G2 and G5 are the checks that matter, and G3 and G4 report earlier
@@ -56,7 +54,8 @@ What the check lets through, by design or because ``ast`` cannot see it:
 - calls on a local variable whose class is unknown: anything other than the receivers
   G3 resolves, such as a repository built in one statement and assigned to a name;
 - for G6, a seam reached by a dynamic name (``getattr``/``setattr`` with a variable name,
-  ``exec``/``eval``) or a class bound to a name other than by plain assignment;
+  ``exec``/``eval``), through ``vars(service)`` or ``__dict__``, or a class bound to a
+  name other than by plain assignment or ``import … as``;
 - account data written outside the account module (``Modules do not import each
   other`` stops that import) and ``backend/alembic/`` and ``backend/app/scripts/``, which
   are not scanned.
@@ -340,15 +339,16 @@ def _check_g5(module: Module, gate_path: Path, lock_path: Path) -> list[Violatio
     return [_violation("G5", module.path, n, w) for n, w in findings]
 
 
-def _check_g6(path: Path, tree: ast.Module) -> list[Violation]:
-    return [_violation("G6", path, n, w) for n, w in g6_findings(path, tree)]
+def _check_g6(path: Path, tree: ast.Module, *, only: bool = False) -> list[Violation]:
+    found = g6_findings(path, tree, subclasses_only=only)
+    return [_violation("G6", path, n, w) for n, w in found]
 
 
-def check_seams(paths: Iterable[Path]) -> list[Violation]:
-    """Return every G6 violation in ``paths`` (any ``backend/app/`` file), in order."""
+def check_seams(paths: Iterable[Path], *, subclasses_only: bool = False) -> list[Violation]:
+    """Return G6 violations in ``paths``: all of G6 for ``app/``, subclasses for ``tests/``."""
     violations: list[Violation] = []
     for path in paths:
-        violations += _check_g6(path, ast.parse(path.read_text(), filename=str(path)))
+        violations += _check_g6(path, ast.parse(path.read_text()), only=subclasses_only)
     return sorted(violations, key=lambda v: (str(v.path), v.line))
 
 
