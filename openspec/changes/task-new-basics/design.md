@@ -21,7 +21,7 @@
 
 **Goals:**
 
-- 第一步的業務規則只有一份：寫成不依賴 React 的純函式，Web Worker 與畫面共用；並用固定樣本鎖住，讓 #762 的後端重驗可以對同一批樣本。
+- 第一步的業務規則只有一份：寫成不依賴 React 的純函式，Web Worker 與畫面共用；並用一份案例清單鎖住，讓 #762 的後端重驗可以照同一份清單參數化。
 - 頁籤切換、切回、失權、取消與關閉都走同一份頁面內容與同一個確認對話。#762 接上 F5 時只換保留方式，不重做這些路徑。
 - 新增大分類、輸入類型或線索詞只改 `creation_options.json`。
 
@@ -61,7 +61,7 @@
   - 回傳的是紀錄陣列與剖析結果，不回傳整段文字。
   - 大小檢查在主執行緒、送進 Worker 之前做（spec「資料集超過上限」）。
 - **`dataset/dataset-worker-client.ts`**
-  - 每個檔案開一個 Worker，讀完就終止。
+  - 每個檔案開一個 Worker，讀完就終止。建立方式固定為 `new Worker(new URL("./dataset-worker.ts", import.meta.url), { type: "module" })`，讓 Vite 把它輸出成 `dist` 裡同源的獨立檔案。`frontend/nginx.conf` 的 CSP 沒有 `worker-src`，會退回 `script-src`，所以不得用 blob 或 data URL 建立 Worker。
   - 移除鈕與清除都呼叫 `terminate()`；檔案依選取順序排隊。
   - 追加檔要對「目前的資料列來源」與「已上傳的欄位集合」比對，這兩個值由主執行緒在送出時一起傳進 Worker。
   - 選每檔一個 Worker，而不是共用一個長駐 Worker，是因為取消一個檔案時，`terminate()` 立刻釋放它的記憶體，不必在 Worker 裡做可中斷的解析。
@@ -77,16 +77,19 @@
 - 主執行緒同步解析：200 MB 會卡住畫面（sd 技術待決第 2 列）。不採用。
 - 共用一個長駐 Worker：取消要靠協作式中斷，記憶體要等 GC。不採用。
 
-### 決策 3：固定樣本放在兩邊都讀得到的 `e2e/shared/fixtures/task-new-datasets/`
+### 決策 3：資料集樣本以 TypeScript 在測試裡組出位元組，不提交資料檔
 
-sd 技術待決第 1 列要求樣本放在「兩邊都讀得到的位置」。
+限制有兩條：`e2e/shared/fixtures/` 只能放 TypeScript（`e2e-testing`「共用 fixtures 不含資料檔」，`e2e/static/e2e-static-checks.test.mjs` 會擋）；unit 不碰檔案（testing-agent-rules T1 生命週期）。所以不設共用的樣本檔目錄。
 
-- 本單在這個目錄放小型樣本：一行一筆、帶 BOM、含 U+FFFD 的合法 UTF-8、Big5、空陣列欄、`0` 與 `false`、多候選來源、欄位集合不同、只有 1 筆、對話串、沒有紀錄清單。
-- 前端單元測試以 `node:fs` 讀原始位元組，不用 `?raw`，因為 `?raw` 會先解碼、讓 Big5 樣本失真；E2E 以 `setInputFiles` 上傳同一批檔案。
-- 200 MB 的超限檔不提交：E2E 在執行時於暫存目錄產生 `200 * 1024 * 1024 + 1` 位元組的檔案，跑完刪掉。
-- #762 的後端重驗讀同一個目錄。
+- **前端**：`frontend/src/features/task-management/task-new/dataset/dataset-samples.test-helper.ts` 匯出一份案例清單，每個案例有名稱、位元組內容與預期結果。
+  - 案例：一行一筆、帶 BOM、含 U+FFFD 的合法 UTF-8、Big5、空陣列欄、`0` 與 `false`、多候選來源、欄位集合不同、只有 1 筆、剛好 2 筆、對話串、沒有紀錄清單、線索詞與答案欄名、長標題。
+  - Big5、BOM 與 U+FFFD 以位元組陣列寫死（例如 BOM 是 `[0xEF, 0xBB, 0xBF]`），其餘以 `TextEncoder` 編出。
+  - 單元測試直接以 `new File([bytes], name)` 或 `Uint8Array` 餵給規則。
+- **E2E**：`e2e/shared/fixtures/task-new-datasets.ts` 以同一份案例名稱與內容組出 `Buffer`，透過 `setInputFiles({ name, mimeType: "application/json", buffer })` 上傳，不經過磁碟。
+- **200 MB 的超限檔**：E2E 在執行時於暫存目錄產生 `200 * 1024 * 1024 + 1` 位元組的檔案，跑完刪掉；150 MB 的進度用檔同樣在執行時產生。
+- **#762 的後端重驗**：以 pytest 的 parametrize 照同一份案例清單（名稱與預期結果）重建位元組，不承諾共用檔案。
 
-替代方案：放在 `frontend/src/` 底下。後端要跨進前端原始碼才讀得到，而且會進 Vite 的模組圖。不採用。
+替代方案：提交一個樣本檔目錄給兩邊讀。違反上面兩條限制。不採用。
 
 ### 決策 4：頁面內容放在 feature 內的記憶體 store，頁籤清單裡沒有 `taskNew` 時清掉
 
@@ -96,10 +99,18 @@ sd 技術待決第 1 列要求樣本放在「兩邊都讀得到的位置」。
   - `isTaskNewDirty()`：和空白的第一步比較，比較的項目照 ui-design §狀態管理「未儲存回報」那一段
   - `clearTaskNewDraft()`：清空內容並終止所有讀取中的 Worker
   - `resetTaskNewDraft()`：給測試用
-- 清除的觸發集中在一處：頁面層的 `use-task-new-unsaved.ts` 訂閱 `subscribeWorkspaceTabs`，快照裡沒有任何 `kind === "taskNew"` 的頁籤時呼叫 `clearTaskNewDraft()`。
-  - 這一處涵蓋確認離開、沒改過就關、全部關閉、失權畫面上關閉、登入狀態結束（外殼清空頁籤清單），不必在每條路徑各清一次（spec「新增任務的內容只在記憶體並在離開時清掉」）。
-  - 外殼本身沒有掛新增任務頁面時（例如停在儀表板頁籤），這個訂閱必須仍然有效。依 F1，`features/task-management` 不能 import `features/app-shell`，所以訂閱由 app 層建立：`frontend/src/app/app-shell-layout.tsx` 第一次掛載時呼叫 `subscribeWorkspaceTabs`，回呼裡判斷後呼叫 `features/task-management` 匯出的 `clearTaskNewDraft()`。以模組層旗標確保只建立一次，建立後不解除，外殼在登出時卸載也不影響清除。
+- 清除的觸發集中在一處：`frontend/src/app/app-root.tsx` 的一個一般 effect，訂閱 `subscribeWorkspaceTabs`、卸載時取消訂閱，緊鄰既有的「登入狀態結束時 `clearWorkspaceTabs()`」。快照裡沒有任何 `kind === "taskNew"` 的頁籤時，呼叫 `features/task-management` 匯出的 `clearTaskNewDraft()`（ui-design §狀態管理「清除時機」）。
+  - 這一處涵蓋確認離開、沒改過就關、淘汰、全部關閉、失權畫面上關閉、登入狀態結束（外殼清空頁籤清單），不必在每條路徑各清一次（spec「新增任務的內容只在記憶體並在離開時清掉」）。
+  - 依 F1，`features/task-management` 不能 import `features/app-shell`，所以訂閱放在 app 層；`app-root.tsx` 在整個應用存活期間都掛著，停在別的頁籤或外殼卸載都不影響它。
   - 這是本單除了 `router.tsx` 的路由宣告以外，唯一動到 `frontend/src/app/` 的地方。
+- 自動猜測的時點也由 store 決定（spec「自動猜測只指定輸入」「欄位用途的重設與依來源保存」）：
+  - 重新上傳（檔案清單是空的時候上傳）或移除任一檔案：清掉所有來源的用途與「指定過」紀錄，再猜一次
+  - 第一次換到某個來源：對那個來源猜一次
+  - 選擇或改變輸入類型：只對沒指定過的欄位補猜到新的數量，不收回
+  - 追加相容的檔案：不重設、不猜，只重算缺值與覆蓋率
+
+  store 為每個來源記一份「指定過的欄位」集合，自動猜過與手動選過都放進去。
+
 - store 不碰 `sessionStorage`、`localStorage` 或 IndexedDB。#762 要做 F5 時，換掉的是這個 store 的保存層，呼叫端不變（sd 技術待決第 4 列）。
 
 替代方案：
@@ -148,7 +159,7 @@ sd 技術待決第 1 列要求樣本放在「兩邊都讀得到的位置」。
   - 每個欄位下方要顯示的說明
 - 先後順序照 ui-design §頁首說明與欄位下方的說明。計算的閘門照 clarification Q18：至少一個檔案讀完、而且沒有檔案在讀取，才回傳資料條件。
 - 名稱空白與沒選輸出類型只影響 `canProceed`（Q22）。
-- 說明用的輸入類型名稱代入建立選項回傳的 `name`。語言檔只放「輸入類型是「{name}」，請恰好指定 {count} 個輸入欄位（目前 {n} 個）」這種樣板，前端不出現「單一項目」等字面（spec `frontend-i18n`「大分類與輸入類型的名稱不在前端語言檔」）。
+- 輸入欄位數量的說明只有一個樣板「輸入類型是「{name}」，請恰好指定 {count} 個輸入欄位（目前 {n} 個）」（ui-design §文案），`{name}` 與 `{count}` 代入建立選項回傳的 `name` 與 `inputFieldCount`，前端不出現「單一項目」等字面（spec `frontend-i18n`「大分類與輸入類型的名稱不在前端語言檔」）。
 - 缺值說明的「{用途}」是語言檔裡的「輸入」「背景」，不是設定值。
 
 ### 決策 8：三個共用元件照 ui-design §共用層異動；展示頁的位置由本文定
@@ -188,17 +199,21 @@ sd 技術待決第 1 列要求樣本放在「兩邊都讀得到的位置」。
 - **前端純規則與 store**：與原始碼同目錄的 `*.test.ts`。
 - **元件與互動**：`*.test.tsx`，以 MSW 回建立選項。
 - **經真 router、守門與外殼的頁面測試**：放 `frontend/src/app/task-new-page*.test.tsx`。
-- **E2E**：`e2e/task-management/task-new.spec.ts`（第一步旅程、上傳、讀取進度、預覽、權限帶回、07-03-S10）與 `e2e/task-management/task-new-tabs.spec.ts`（#725 移交：開啟、去重、切回還原、失權顯示、取消與關閉的確認、登出清除）。
+- **E2E**：`e2e/task-management/task-new.spec.ts`（第一步旅程、上傳、讀取進度、預覽、權限帶回、07-03-S10）與 `e2e/task-management/task-new-tabs.spec.ts`（#725 移交的四項：新增任務只能開一個、切到別的頁籤後仍記得未儲存、達上限時的淘汰、全部關閉跳過未儲存的；另加切回還原、失權顯示、取消與關閉的確認、登出清除）。
 - **Scenario 標籤**：完整驗證某條驗收標準 Then 的測試，在標題開頭帶 `[03-02-S<n>]`、`[03-01-S54]`、`[07-03-S10]`、`[07-02-S08]` 等 ID。spec 裡沒有規格 ID 的 Scenario 寫 spec 的 Scenario 名稱。同一個 ID 由兩層各驗一半時，兩層都標，並在 `scenario-ledger.json` 記 `owner`。
-- **ledger**：本單結清 `03-01-S54` 與 `07-03-S10` 兩筆 `partial`（刪除該筆或依 `check-scenario-coverage.mjs` 的規則改寫）。S47 的下游呈現與 §清單標題 第 6 條移交 #760，由 `ops` 在歸檔時寫入（clarification §移出本次的驗收標準）。
+- **ledger**：
+  - 實作期間只為兩層都標了同一個 ID 的情形加 `owner`（例如 `07-02-S08`、`03-02-S01`、`S03`、`S04`、`S05`、`S10`、`S11`、`S12`、`S181`）。
+  - `03-01-S54` 與 `07-03-S10` 兩筆指向 #759 的 `partial`，由 `ops` 在歸檔時直接刪除。
+  - S47 移交 #760 的 `partial` 由 acceptance-verifier 在驗收時加入（clarification §移出本次的驗收標準）。
 
 ## Risks / Trade-offs
 
-- **[前後端各有一份資料集規則]** → 用決策 3 的同一批樣本鎖住；三個上限只有後端一份，前端從回應讀。#762 的後端重驗必須跑同一批樣本（sd 技術待決第 1 列）。
+- **[前後端各有一份資料集規則]** → 用決策 3 的案例清單鎖住；三個上限只有後端一份，前端從回應讀。#762 的後端重驗以 pytest parametrize 照同一份案例清單（sd 技術待決第 1 列）。
+- **[Worker 回傳時的結構化複製]** 紀錄從 Worker 傳回主執行緒時要經過結構化複製，傳輸那一刻同一份紀錄短暫在兩邊各有一份，記憶體約為兩倍 → Worker 回傳後立刻 `terminate()`，Worker 那一份隨之釋放；不在 Worker 端另外保留紀錄。
 - **[瀏覽器記憶體]** 檔數與合計大小不設上限，多個大檔可能讓分頁記憶體不足 → 每檔一個 Worker，讀完就終止；只留紀錄，不留整段文字；讀取失敗轉成逐檔說明，不讓整頁壞掉。規格沒有寫上限，這次不設（proposal §Impact「運行」）。
 - **[正式環境到得了第二步但建立不了任務]** → clarification Q1–Q11 決議 7 已接受；第二步的「下一步」停用，不會送出任何東西。
 - **[`field-error` 搬家可能影響登入、註冊、忘記密碼、設定密碼四個表單]** → 測試跟著元件一起搬，四個表單既有的測試不改斷言、照常全綠。
-- **[清除只靠一個訂閱]** 訂閱沒有建立時，內容不會清 → `app-shell-layout.tsx` 的訂閱由頁面測試驗證：登出後再登入的人看到空白（spec「登出後下一位看不到上一位的內容」）。訂閱只建立一次，StrictMode 重跑 effect 不會重複訂閱。
+- **[清除只靠一個訂閱]** 訂閱沒有建立時，內容不會清 → `app-root.tsx` 的訂閱由頁面測試驗證：登出後再登入的人看到空白（spec「登出後下一位看不到上一位的內容」）。effect 卸載時取消訂閱，StrictMode 重跑 effect 不會留下兩個訂閱。
 - **[嚴格解碼與規格 Q6 的字面不同]** → clarification Q19 已裁定；spec 有「帶 BOM 或含替代字元的 UTF-8 照常接受」的正向 Scenario。
 - **[共用層變更]** → 本單不與其他產品單並行；只新增兩個原語並搬移一個元件，既有元件的行為不變。
 

@@ -55,7 +55,7 @@
   - 上傳、檢查、剖析與預覽全部在瀏覽器完成，建立任務之前一個位元組都不送到後端；沒有暫存上傳、沒有回收工作。
   - 剖析放 Web Worker，檔案依選取順序逐一處理、回報進度、可取消；超過上限的檔案在讀檔之前就擋。
   - 逐檔檢查順序：副檔名 → 大小 → 嚴格 UTF-8（去掉開頭 BOM）→ 整份 JSON 或一行一筆 → 追加時的資料列來源與欄位集合。
-  - 第一步的純規則（資料列來源、欄位剖析、缺值、自動猜測、清單標題、對話串偵測、六個條件）寫成 Worker 與畫面共用的模組，以固定樣本的單元測試鎖住；#762 建立任務時的後端重驗沿用同一批樣本。
+  - 第一步的純規則（資料列來源、欄位剖析、缺值、自動猜測、清單標題、對話串偵測、六個條件）寫成 Worker 與畫面共用的模組，以單元測試鎖住；測試樣本以 TypeScript 在測試裡組出位元組、不提交資料檔，#762 建立任務時的後端重驗以 pytest 照同一份案例清單參數化。
 - **共用 UI 元件**（ui-design §共用層異動）
   - 新建 `frontend/src/components/ui/chip.tsx`：選取 chip 群組，多選（`role="checkbox"`）與單選（`role="radio"`、方向鍵巡覽、整組一個 Tab 位）。
   - 新建 `frontend/src/components/ui/progress.tsx`：讀取進度條，`role="progressbar"` 與 `aria-value*`。
@@ -136,6 +136,6 @@
 - **設計系統文件**：`design/system/MASTER.md`、`chip.md`、`progress-bar.md` 的實作對照欄（不動 tokens 與 prototype）。
 - **常駐文件**：`backend-modules.mdx`、`endpoint-authorization.mdx`、`error-codes.mdx`、`frontend-routes.mdx` 依實作校正。
 - **規格**：`docs/specs/03-task-management/02-task-new.mdx`、`index.mdx` 與 `.notecraft/components/` 兩個流程元件（Q22、Q23 回寫，已在本分支）。
-- **測試**：後端單元與整合測試（端點、授權、設定載入驗證）；前端單元與元件測試（純規則以固定樣本、Worker、各區塊）；e2e 補新增任務真實路由的頁籤旅程與 `03-01-S54`、`07-03-S10`；`scenario-ledger.json` 結清兩筆並登記移交。
+- **測試**：後端單元與整合測試（端點、授權、設定載入驗證）；前端單元與元件測試（純規則以案例清單組出的位元組、Worker、各區塊）；e2e 補新增任務真實路由的頁籤旅程與 `03-01-S54`、`07-03-S10`；`scenario-ledger.json` 的兩筆 `partial` 由 `ops` 在歸檔時刪除，S47 移交 #760 由驗收時登記。
 - **依賴**：blocked-by #730、#755、#758 皆已關閉；本單 blocking #760。不新增套件：Chip 以 shadcn ToggleGroup、Progress 以 shadcn Progress 為底，兩者都在既有的 `radix-ui` 套件裡。
 - **運行**：正式環境在 #762 合併之前走得到第二步骨架，但建立不了任務（決議 7）。大檔在瀏覽器剖析的記憶體風險由 Web Worker 與讀檔前的大小檢查處理；檔數與合計大小不設上限（規格沒有寫）。

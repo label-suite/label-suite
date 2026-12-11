@@ -23,7 +23,7 @@
   - 後端 unit 放 `backend/tests/unit/task/`，integration 放 `backend/tests/integration/task/`。
   - 前端測試與原始碼同目錄；經真 router、守門與外殼的頁面測試放 `frontend/src/app/`。
   - E2E 放 `e2e/task-management/`。
-  - 資料集樣本放 `e2e/shared/fixtures/task-new-datasets/`（決策 3）。
+  - 資料集樣本不提交資料檔（決策 3）：前端以 `frontend/src/features/task-management/task-new/dataset/dataset-samples.test-helper.ts` 在測試裡組出位元組，E2E 以 `e2e/shared/fixtures/task-new-datasets.ts` 組出 `Buffer`。unit 不讀檔案（testing-agent-rules T1），`e2e/shared/fixtures/` 只放 TypeScript（`e2e-testing`「共用 fixtures 不含資料檔」）。
   - 授權結果由後端 integration 以真矩陣驗（`backend/tests/support/profile.py` 的 `set_cell`）；前端的 MSW 與 E2E 的 `page.route` 只負責畫面狀態。
 - **兩種資料庫**：會讀資料庫的 integration（這次是授權依賴讀矩陣）在 SQLite（不設 `TEST_DATABASE_URL`）與 PostgreSQL 各跑一次，PostgreSQL 回合必須 0 skipped（B7）。
   - PostgreSQL 一律自己起容器。先以 `lsof -nP -iTCP:55759 -sTCP:LISTEN` 確認埠空著（被占用就換一個五位數的空埠），再執行 `docker run --rm -d --name ls759-pg -e POSTGRES_USER=ls_test -e POSTGRES_PASSWORD=ls_test -e POSTGRES_DB=ls_test -p 55759:5432 postgres:16`。
@@ -159,26 +159,33 @@
 
 ## 3. 前端：第一步的純規則、資料集讀取與頁面內容 store
 
-- [ ] 3.1 資料集樣本（決策 3）：新增 `e2e/shared/fixtures/task-new-datasets/` 與其中的 `README.md`。README 寫明每個檔案的用途，也寫明 200 MB 檔在執行時產生、不提交。樣本檔：
-  - `array.json`：整份是 5 筆物件陣列，含 `id`、`text`、`label`、`meta`
-  - `nested-two-sources.json`：`train` 3 筆、`test` 2 筆
-  - `jsonl.json`：一行一筆，3 個非空行夾 1 個空白行
-  - `bom.json`
-  - `replacement-char.json`：合法 UTF-8，含 U+FFFD
-  - `big5.json`：Big5 編碼的合法 JSON
-  - `no-records.json`
-  - `one-record.json`
-  - `two-records.json`
-  - `different-columns.json`：`id`、`body`
-  - `missing-values.json`：含缺鍵、`null`、空字串、只有空白、空陣列、空物件、`0`、`false` 各一
-  - `mixed-type.json`
-  - `cues.json`：`text`、`content`、`gold_label`、`answer`、`gold_entities`、`context`
-  - `dialogue.json`：`turns` 物件陣列，含 `text`、`speaker`、`turn_id`、`reply_to`（有一則是 `null`）
-  - `dialogue-no-reply.json`
-  - `long-title.json`：一筆 60 字、一筆空字串
+- [ ] 3.1 資料集樣本的位元組組裝（決策 3）：
+  - 新增 `frontend/src/features/task-management/task-new/dataset/dataset-samples.test-helper.ts`，匯出案例清單；每個案例有名稱、`Uint8Array` 內容與預期結果。案例：
+    - `array`：整份是 5 筆物件陣列，含 `id`、`text`、`label`、`meta`
+    - `nestedTwoSources`：`train` 3 筆、`test` 2 筆
+    - `jsonl`：一行一筆，3 個非空行夾 1 個空白行
+    - `bom`：開頭 `[0xEF, 0xBB, 0xBF]`
+    - `replacementChar`：合法 UTF-8，字串值含 `[0xEF, 0xBF, 0xBD]`
+    - `big5`：以位元組陣列寫死的 Big5 編碼合法 JSON
+    - `noRecords`、`oneRecord`、`twoRecords`
+    - `differentColumns`：`id`、`body`
+    - `missingValues`：缺鍵、`null`、空字串、只有空白、空陣列、空物件、`0`、`false` 各一
+    - `mixedType`
+    - `cues`：`text`、`content`、`gold_label`、`answer`、`gold_entities`、`context`
+    - `dialogue`：`turns` 物件陣列，含 `text`、`speaker`、`turn_id`、`reply_to`，其中一則是 `null`
+    - `dialogueNoReply`
+    - `longTitle`：一筆 60 字、一筆空字串
 
-  驗證：`pnpm --filter e2e test:static` 通過；`file e2e/shared/fixtures/task-new-datasets/big5.json` 不是 UTF-8。[@frontend-developer]
+    `bom`、`replacementChar`、`big5` 用位元組陣列，其餘以 `TextEncoder` 編出。另匯出 `toFile(sample)`，回傳 `new File([bytes], name)`。
 
+  - 新增 `e2e/shared/fixtures/task-new-datasets.ts`：
+    - 以同樣的案例名稱與內容組出 `{ name, mimeType: "application/json", buffer }`，供 `setInputFiles` 使用，不經過磁碟
+    - 另提供兩個函式，在暫存目錄產生指定大小的檔案、跑完刪掉：150 MB 的進度用檔，`200 * 1024 * 1024 + 1` 位元組的超限用檔
+  - 先寫同目錄測試 `dataset-samples.test-helper.test.ts`：
+    - `big5` 以 `TextDecoder("utf-8", { fatal: true })` 解碼會丟錯
+    - `bom` 前三個位元組是 BOM
+    - `replacementChar` 嚴格解碼成功，而且含 U+FFFD
+  - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/dataset/dataset-samples.test-helper.test.ts`；`pnpm --filter e2e test:static` 通過（`shared/fixtures/` 底下只有 `.ts`）。[@frontend-developer]
 - [ ] 3.2 資料列來源與欄位剖析（決策 2；sd §前端檢查的順序與規則 第 1–3 條；spec `task-creation`「資料列來源」「欄位預覽」「欄位用途與缺值回饋」「資料集至少要 2 筆」）：
   - 新增 `frontend/src/features/task-management/task-new/dataset/record-source.ts`：
     - 嚴格解碼與去 BOM
@@ -193,21 +200,21 @@
     - 缺值判斷照 Q13
     - 用途回饋需要的筆數與前 3 筆的 `id` 或列號
     - 輸出的預標記覆蓋率
-  - 先寫測試 `record-source.test.ts`、`field-profile.test.ts`（同目錄），以 `node:fs` 讀 3.1 的樣本：
+  - 先寫測試 `record-source.test.ts`、`field-profile.test.ts`（同目錄），以 3.1 的 `dataset-samples.test-helper.ts` 組出的位元組餵入，不讀檔案：
     - `[03-02-S11]`、`[03-02-S15]`、`[03-02-S16]`、`[03-02-S17]` 的偵測那一半
     - `[03-02-S20]`、`[03-02-S30]`、`[03-02-S31]`、`[03-02-S32]` 的計算那一半
-    - 「帶 BOM 或含替代字元的 UTF-8 照常接受」與 `big5.json` 被判為編碼錯誤
-    - 追加 `different-columns.json` 判為欄位不同
+    - 「帶 BOM 或含替代字元的 UTF-8 照常接受」與 `big5` 被判為編碼錯誤
+    - 追加 `differentColumns` 判為欄位不同
     - 換到 `test` 時指名取不出紀錄的檔案
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/dataset/`。[@frontend-developer]
 - [ ] 3.3 自動猜測、清單標題與對話串偵測（決策 2；spec `task-creation`「自動猜測只指定輸入」「清單標題」「對話串欄位」）：
   - 新增 `frontend/src/features/task-management/task-new/dataset/auto-input-guess.ts`：線索詞與上限取自建立選項，只猜輸入，不覆寫已指定的欄位。
   - 新增 `frontend/src/features/task-management/task-new/field-preview/list-title.ts`：選項過濾、自動標題、40 字截斷與「（空白）」、失效判斷與 `id` 例外。
-  - 新增 `frontend/src/features/task-management/task-new/field-preview/dialogue-detect.ts`：提議條件、預填三個對應、回覆對象候選但不預填、失效時重新偵測、回覆對象失效只清它；輸入類型是項目對時不提議。
+  - 新增 `frontend/src/features/task-management/task-new/field-preview/dialogue-detect.ts`：提議條件、預填三個對應、回覆對象候選但不預填、失效時重新偵測、回覆對象失效只清它。「只適用單一項目」以目前輸入類型的 `inputFieldCount === 1` 判斷，不比對輸入類型的 key。
   - 先寫同目錄測試：
-    - `[03-02-S21]`、`[03-02-S22]`、`[03-02-S23]`、`[03-02-S33]`、`[03-02-S34]` 的規則那一半，含 `cues.json` 的 `gold_label`、`answer`、`gold_entities` 一律「不使用」
+    - `[03-02-S21]`、`[03-02-S22]`、`[03-02-S23]`、`[03-02-S33]`、`[03-02-S34]` 的規則那一半，含 `cues` 案例的 `gold_label`、`answer`、`gold_entities` 一律「不使用」；「選了項目對時補猜沒指定過的欄位」「改回單一項目時不收回輸入」「手動改成不使用的欄位不再被猜」的規則那一半
     - `[03-02-S38]`、`[03-02-S40]`、`[03-02-S41]`、`[03-02-S43]` 的規則那一半、「選定欄位的標題截斷與空白」
-    - `[03-02-S44]`、`[03-02-S45]`、`[03-02-S46]`、`[03-02-S48]`、`[03-02-S50]` 的規則那一半、「項目對不提議對話串」
+    - `[03-02-S44]`、`[03-02-S45]`、`[03-02-S46]`、`[03-02-S48]`、`[03-02-S50]` 的規則那一半、「項目對不提議對話串」（替身建立選項把項目對的 key 改成 `pair_x`、`inputFieldCount` 仍是 2，照樣不提議）
     - 「回覆對象留空就是根發言」的第一步那一半：`null` 不算缺值、對應保留
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/`。[@frontend-developer]
 - [ ] 3.4 六個條件與說明的先後（決策 7；ui-design §頁首說明與欄位下方的說明；Q18、Q22）：
@@ -228,7 +235,7 @@
     - 嚴格解碼後呼叫 3.2 的規則
     - 回傳紀錄與剖析，不回傳整段文字
   - 新增 `frontend/src/features/task-management/task-new/dataset/dataset-worker-client.ts`：
-    - 每檔一個 Worker，依選取順序排隊，讀完就 `terminate()`
+    - 每檔一個 Worker，建立方式固定為 `new Worker(new URL("./dataset-worker.ts", import.meta.url), { type: "module" })`；依選取順序排隊，讀完就 `terminate()`
     - 讀檔之前在主執行緒以 `limits.datasetFileMaxBytes` 擋大小、以副檔名擋格式
     - `cancel(fileId)` 終止並不產生說明
     - Worker 的 `error` 與 `messageerror` 轉成「無法讀取」
@@ -239,28 +246,30 @@
     - 取消後排隊的下一個照常處理
     - 替身丟錯時回報無法讀取
     - 進度事件依序遞增
-  - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/dataset/`；`pnpm --filter frontend build` 的輸出含 Worker 的獨立 chunk。[@frontend-developer]
+  - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/dataset/`。Worker 的建置輸出在 5.3 檢查。[@frontend-developer]
 - [ ] 3.6 頁面內容 store（決策 4；ui-design §狀態管理）：
   - 新增 `frontend/src/features/task-management/task-new/task-new-draft-store.ts`：
     - 外部 store，內容照 ui-design §狀態管理「跨掛載的頁面內容」列
     - 提供 `isTaskNewDirty()`、`clearTaskNewDraft()`（含終止所有 Worker）、`resetTaskNewDraft()`
     - 移除檔案時重新偵測、重設用途；「已取消對話串提議」旗標不清
     - 換來源時各來源的用途各自保存
+    - 自動猜測的時點照決策 4：重新上傳（清單是空的時候上傳）或移除任一檔案就重設並猜、第一次換到某個來源時猜、選擇或改變輸入類型時只對沒指定過的欄位補猜、追加相容檔案不重設也不猜；每個來源記一份「指定過的欄位」
     - 不碰任何瀏覽器儲存
   - `frontend/src/features/task-management/index.ts` 匯出 `clearTaskNewDraft`、`isTaskNewDirty`。
   - 先寫測試 `task-new-draft-store.test.ts`：
     - 「改過東西才回報未儲存」的判斷那一半：填一字再刪掉不算；被擋下的檔案說明不算
     - `[03-02-S36]`、`[03-02-S37]`、`[03-02-S49]` 的狀態那一半
+    - 「移除其中一個檔案也重設用途」「追加相容的檔案不重設用途」「選了項目對時補猜沒指定過的欄位」「改回單一項目時不收回輸入」「手動改成不使用的欄位不再被猜」
     - 清除後回到空白，Worker 替身被終止
     - 以 spy 確認 `sessionStorage`、`localStorage`、`indexedDB` 都沒有被呼叫
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/`；共同約定的前端全套檢查四項。[@frontend-developer]
 
 ## 4. 前端：新增任務的畫面（第一步與第二步骨架）
 
-本組依賴第 1 組產生的前端型別與第 3 組的規則。
+本組依賴第 1 組產生的前端型別、第 2 組的 Chip、Progress 與 FieldError，以及第 3 組的規則。
 
 - [ ] 4.1 語言檔與建立選項的讀取（決策 9、10；spec `frontend-i18n`「介面文字只取自語言檔」；ui-design §文案、§資料來源）：
-  - 新增 `frontend/src/lib/i18n/locales/{zh-TW,en}/taskNew.json`，逐字照 ui-design §文案 三張表，加 SA 文案提案表的字句與 Q15 的檔名前綴；不放大分類、輸入類型、輸出類型的名稱。
+  - 新增 `frontend/src/lib/i18n/locales/{zh-TW,en}/taskNew.json`，逐字照 ui-design §文案 三張表，加 SA 文案提案表的字句與 Q15 的檔名前綴；輸入欄位數量的說明只有一個樣板「輸入類型是「{name}」，請恰好指定 {count} 個輸入欄位（目前 {n} 個）」（英文照 ui-design），不分單一項目與項目對兩句；不放大分類、輸入類型、輸出類型的名稱。
   - `frontend/src/lib/i18n/index.ts` 啟動時載入 `taskNew`，模組說明改成十一組。
   - 新增 `frontend/src/features/task-management/task-new/use-task-creation-options.ts`：包生成的 `useGetTaskCreationOptions`；快取鍵帶語言；`staleTime: 0`、`refetchOnMount: "always"`；換語言用前一份當佔位；以 `isAccessLoss` 分出無權限。
   - 先寫測試：
@@ -296,7 +305,7 @@
   - 「標記清單預覽」與對話串在表格下方，清單標題下拉在資料列來源列（Q1）。
   - 先寫同目錄測試 `field-preview.test.tsx` 與 `list-title-dialogue.test.tsx`：
     - `[03-02-S15]`、`[03-02-S16]`、`[03-02-S17]`、`[03-02-S19]`、`[03-02-S20]` 的畫面那一半
-    - `[03-02-S21]`～`[03-02-S23]`、`[03-02-S26]`～`[03-02-S29]`、`[03-02-S32]`～`[03-02-S43]` 的畫面那一半
+    - `[03-02-S21]`～`[03-02-S23]`、`[03-02-S26]`～`[03-02-S31]`、`[03-02-S32]`～`[03-02-S43]` 的畫面那一半（`[03-02-S30]` 全部是 `0` 與另一次全部是 `false` 都是綠色確認；`[03-02-S31]` 全部是空陣列的欄位指定為輸入後顯示缺值錯誤並擋下）
     - `[03-02-S44]`～`[03-02-S50]` 的畫面那一半
     - 「換來源後取不出紀錄的檔案被指名」
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/field-preview/`。[@frontend-developer]
@@ -330,21 +339,22 @@
       - 「沒有權限的人進不來」「角色設定關掉建立新任務那一格的系統管理員也進不來」「英文介面被帶回任務列表的說明」「重新整理後說明不再出現」
       - 「切回時沒有權限」「切回已載入過的頁籤時發現失去權限」「點回任務列表」「切回時讀取失敗仍保留內容」
       - 「邊界：被權限矩陣帶回的那一頁也擋下他」的畫面那一半：MSW 讓兩個端點都回 `403`，落在儀表板，只有「無權限檢視任務列表」
-    - `frontend/src/app/router.test.tsx`：路由宣告存在且 `handle` 正確
+    - `frontend/src/app/router.test.tsx`：以 `vi.stubEnv("DEV", false)` 呼叫 `createAppRouter()`，斷言 `/task-management/task-new` 對到新增任務的路由、`handle` 正確（spec `frontend-routing`「正式建置含新增任務」的路由那一半）
   - 驗證：`pnpm --filter frontend test src/app/`。[@frontend-developer]
 - [ ] 5.2 【共用層】未儲存回報、「取消」與關閉頁籤的確認、清除訂閱（決策 4、6；Q12；spec `task-creation`「新增任務是只能開一個且會回報未儲存的工作頁籤」「取消與關閉頁籤共用離開確認」「新增任務的內容只在記憶體並在離開時清掉」）：
   - 新增 `frontend/src/pages/task-management-task-new/use-task-new-unsaved.ts`：
     - `reportUnsaved` 跟著 `isTaskNewDirty()`
     - `registerUnsavedConfirm` 登記開 `LeaveConfirmDialog` 的確認函式
     - 「取消」走同一個確認：確認後 `clearTaskNewDraft()` → `removeTab` → 以 `replace` 前往 `TASK_LIST_HREF`
-  - `frontend/src/app/app-shell-layout.tsx`：第一次掛載時建立 `subscribeWorkspaceTabs` 的清除訂閱。以模組層旗標確保只建立一次、不解除；清單裡沒有 `taskNew` 頁籤時呼叫 `clearTaskNewDraft()`。
+  - `frontend/src/app/app-root.tsx`：加一個一般 effect，訂閱 `subscribeWorkspaceTabs`、卸載時取消訂閱，緊鄰既有的登入狀態結束時 `clearWorkspaceTabs()`；清單裡沒有 `taskNew` 頁籤時呼叫 `clearTaskNewDraft()`（決策 4、ui-design §狀態管理「清除時機」）。
   - 先寫測試 `frontend/src/app/task-new-page.tabs.test.tsx`：
     - `[03-02-S61]`、`[03-02-S62]`、`[03-02-S65]`
     - 「選繼續編輯留在原處」（第二步骨架上取消）
-    - 「關閉有未儲存變更的頁籤」（`[07-02-S16]` 的新增任務那一項：先切過去、是本頁對話不是原生提示）
+    - 「關閉頁籤也會先確認」（先切過去、是本頁對話不是原生提示）
     - 「什麼都沒填就關閉新增任務的頁籤」「失權的頁籤關掉時不確認」
-    - 「新增任務只能開一個」（`[07-02-S08]` 的元件那一半）、「填了一半點側欄的其他模組」「改過東西才回報未儲存」「切回時讀取中的檔案照實際進度顯示」
-    - 「關掉頁籤後再開是空白」「登出後下一位看不到上一位的內容」「頁籤保存的資料不含資料集內容」
+    - 「新增任務只能開一個」（`[07-02-S08]` 的元件那一半）、「再點新增任務切回既有頁籤」「點側欄切頁籤不跳確認」「改過東西才回報未儲存」「切回時讀取中的檔案照實際進度顯示」
+    - 「從別的地方進來就從空白開始」「登出後下一位看不到上一位的內容」「頁籤保存的資料不含資料集內容」
+    - 「切到別的頁籤後仍記得未儲存」「有未儲存變更的頁籤不被淘汰」「達上限時淘汰最久沒用的」「全部關閉跳過未儲存的」的元件那一半
   - 驗證：`pnpm --filter frontend test src/app/ src/features/task-management/`。[@frontend-developer]
 - [ ] 5.3 依實作校正常駐文件並跑前端整組檢查：
   - 依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`：
@@ -354,12 +364,12 @@
     - 「規劃中」改成現況，§決策紀錄 新增一列
   - 跑 `pnpm check:specs`、`node scripts/check-citations.mjs --strict`；共同約定的前端全套檢查四項。
   - 前端契約漂移沒有差異：`pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated && test -z "$(git status --porcelain -- frontend/src/api/generated)"`。
-  - `pnpm --filter frontend build` 的輸出找得到「依序完成四個步驟以建立標記任務」（spec `frontend-routing`「正式建置含新增任務」的建置那一半）。
-  - `grep -rn "單一項目\|項目對\|single_item\|item_pair\|Single item\|Item pair" frontend/src --include='*.ts' --include='*.tsx' --include='*.json' | grep -v '\.test\.' | grep -v '\.test-helper\.' | grep -v 'api/generated'` 沒有結果（spec `frontend-i18n`「大分類與輸入類型的名稱不在前端語言檔」）。[@frontend-developer]
+  - Worker 的建置輸出：`pnpm --filter frontend build` 後，`frontend/dist/assets/` 有一支由 `dataset-worker.ts` 產生的獨立 `.js` 檔，主程式以同源的相對路徑建立它；`grep -rn "new Worker(\"data:\|new Worker(\"blob:\|URL.createObjectURL" frontend/dist` 與 `frontend/src` 都沒有建立 Worker 的結果（`frontend/nginx.conf` 的 CSP 沒有 `worker-src`，會退回 `script-src`）。
+  - `grep -rn "單一項目\|項目對\|single_item\|item_pair\|classification\|Single item\|Item pair" frontend/src --include='*.ts' --include='*.tsx' --include='*.json' | grep -v '\.test\.' | grep -v '\.test-helper\.' | grep -v 'api/generated'` 沒有結果（spec `frontend-i18n`「大分類與輸入類型的名稱不在前端語言檔」）。[@frontend-developer]
 
 ## 6. E2E：真實路由的旅程與移交驗收
 
-- [ ] 6.1 新增任務旅程：新增 `e2e/task-management/task-new.spec.ts`。真前後端、真瀏覽器、真 Worker；帳號以 `e2e/shared/accounts.ts` 建立，經真登入頁登入；矩陣以真實的角色設定 API 關格（比照 `e2e/admin/role-settings.spec.ts`）；資料集用 3.1 的樣本，超限檔在執行時產生。涵蓋：
+- [ ] 6.1 新增任務旅程：新增 `e2e/task-management/task-new.spec.ts`。真前後端、真瀏覽器、真 Worker；帳號以 `e2e/shared/accounts.ts` 建立，經真登入頁登入；矩陣以真實的角色設定 API 關格（比照 `e2e/admin/role-settings.spec.ts`）；資料集用 3.1 的 `e2e/shared/fixtures/task-new-datasets.ts` 以 `setInputFiles({ name, mimeType, buffer })` 上傳；150 MB 與超限檔在執行時於暫存目錄產生，跑完刪掉。涵蓋：
   - `[03-01-S54]`：手機寬度 390 點「新增任務」後到達新增任務頁，顯示主標題與停在「基本資料」的進度指示
   - `[03-02-S01]`、`[03-02-S03]`（真矩陣）
   - `[07-03-S10]`：真矩陣關掉 `task.create` 與 `task.list.view`，直接開新增任務，落在儀表板且只有「無權限檢視任務列表」
@@ -376,17 +386,20 @@
   - 去重：`[07-02-S08]`，從任務列表與網址各開一次，頁籤列只有一個新增任務
   - 切回還原：填名稱、上傳、指定用途、選三組後點側欄「儀表板」不跳確認，切回時都在、沒有骨架
   - 失權顯示：`[07-02-S26]`、`[07-02-S28]` 的新增任務那一項，以真矩陣關格
-  - 取消與關閉的確認：`[03-02-S61]`、`[03-02-S62]`、`[03-02-S65]`、「關閉有未儲存變更的頁籤」、「什麼都沒填就關閉新增任務的頁籤」
+  - 取消與關閉的確認：`[03-02-S61]`、`[03-02-S62]`、`[03-02-S65]`、「關閉頁籤也會先確認」、「什麼都沒填就關閉新增任務的頁籤」
+  - 「切到別的頁籤後仍記得未儲存」：填了名稱後切到儀表板，新增任務頁籤仍標示未儲存，從儀表板點它的關閉按鈕會先切過去再問
+  - 達上限時的淘汰：`[07-02-S13]` 的新增任務那一項（開滿 8 個、最久沒用的是有輸入的新增任務，開第 9 個時它保留、內容不變）；`[07-02-S11]` 的新增任務那一項（最久沒用的是沒填的新增任務，開第 9 個時它被淘汰，再開是空白的第一步）
+  - 全部關閉：`[07-02-S35]` 的新增任務那一項（有輸入的新增任務被跳過、沒輸入的被關掉）
   - 登出清除：「登出後下一位看不到上一位的內容」
   - 「頁籤保存的資料不含資料集內容」：讀取 `sessionStorage`、`localStorage` 與 IndexedDB
   - 英文介面頁籤名稱 `New Task`（`07-02-S65` 的新增任務那一項，不標 ID）
 
   驗證：`E2E_BASE_URL=http://localhost:5759 E2E_API_URL=http://localhost:8759 pnpm --filter e2e test task-management/task-new-tabs.spec.ts`。[@frontend-developer]
 
-- [ ] 6.3 結清 ledger：
-  - 依 6.1、6.2 的證據，在 `scenario-ledger.json` 結清 `03-01-S54` 與 `07-03-S10` 兩筆指向 #759 的 `partial`：照 `scripts/check-scenario-coverage.mjs` 的規則刪除，或改成 `owner`。
-  - 同一個 ID 有兩處以上標註的，加 `owner`。
-  - 驗證：`node scripts/check-scenario-coverage.mjs --check-input` 通過；`pnpm check:scenarios --page 03-02` 的報告裡，本單的 67 列與 `03-01-S54`、`07-03-S10` 都對得到測試。[@frontend-developer]
+- [ ] 6.3 ledger 的 `owner`：
+  - 只為兩層都標了同一個 ID 的情形在 `scenario-ledger.json` 加 `owner`（例如 `07-02-S08`、`03-02-S01`、`S03`、`S04`、`S05`、`S10`、`S11`、`S12`、`S181`，以實際標註為準）。
+  - 指向 #759 的 `03-01-S54` 與 `07-03-S10` 兩筆 `partial` 不在這裡動，由 `ops` 在歸檔時刪除；S47 移交 #760 的 `partial` 由 acceptance-verifier 加入（見 Workflow follow-up）。
+  - 驗證：`node scripts/check-scenario-coverage.mjs --check-input` 通過；`pnpm check:scenarios --page 03-02,03-01,07-02,07-03 --kind NO_OWNER,OWNER_UNTAGGED,OWNER_NOT_NEEDED,MALFORMED,UNKNOWN_ID` 回報 0 個 finding。[@frontend-developer]
 
 ## 7. 整合檢查
 
@@ -418,5 +431,6 @@
 - 「畫面對照」表以 ui-design §版面與控制項對照 的每一列，在 1470 與 390 對照原型視圖；E1–E17 是已核可例外。
 - 人工驗收步驟：以系統管理員在角色設定頁真的關掉「建立新任務」，再以平台成員走一次直接開網址被帶回、從任務列表進入、上傳樣本、切頁籤、取消與關閉頁籤。
 - 規格實作進度：歸檔時由 `ops` 依 `AGENTS.md` §Spec delivery progress 更新 `docs/specs/03-task-management/index.mdx` 的 03-02 列與 `docs/specs/07-shared/index.mdx` 的對應列。
+- ledger：acceptance-verifier 在驗收時加入 S47 移交 #760 的 `partial`；`ops` 在歸檔時直接刪除 `03-01-S54` 與 `07-03-S10` 兩筆指向 #759 的 `partial`。
 - 歸檔時由 `ops` 在 #760 加入移交驗收清單（S47 的下游呈現、§清單標題 第 6 條），在 #762 註記 S61、S62、S65 已由本單驗收（clarification Q12），並把 F5 與 `beforeunload` 列為 #762 的待辦（Q13）。
 - 驗收通過後由 `ops` 執行 `/opsx:archive`，歸檔改動進同一張 PR，在合併之前完成。
