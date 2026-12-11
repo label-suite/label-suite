@@ -55,14 +55,15 @@
 
 ### Requirement: 繞過帳號寫入入口時檢查失敗
 
-後端檢查 SHALL 在下列任一情況失敗，且每則違規訊息 MUST 以 `enter the account write gate first: AccountWriteGate.enter (app/modules/account/service/account_gate.py)` 結尾：入口以外的程式匯入帳號列鎖；帳號模組 repository 寫入帳號資料的方法沒有收已鎖帳號；service、router 或每日工作直接改帳號資料表的欄位或直接下寫入語句；寫入方法收到的不是入口交回的帳號；已鎖帳號在帳號列鎖以外被建構。不需收已鎖帳號的寫入方法 SHALL 列在例外清單並各帶理由。
+後端檢查 SHALL 在下列任一情況失敗，且每則違規訊息 MUST 以 `enter the account write gate first: AccountWriteGate.enter (app/modules/account/service/account_gate.py)` 結尾：入口以外的程式匯入帳號列鎖；帳號模組 repository 寫入帳號資料的方法沒有收已鎖帳號，或沒有確認它仍在同一筆交易；service、router 或每日工作直接改帳號資料表的欄位或直接下寫入語句；寫入方法收到的不是入口交回的帳號；已鎖帳號在帳號列鎖以外被建構。不需收已鎖帳號的寫入方法 SHALL 列在例外清單並各帶理由。
 
 來源：issue #1017 §預期調整、§附註；維護者決議 6、11（clarification Q6、Q11）；backend-agent-rules B12、B16（新）；agent-rules R8；testing-agent-rules T6。
 
 #### Scenario: 入口以外的程式匯入帳號列鎖時檢查失敗
 
-- **WHEN** 樣本樹中帳號模組的某個 service（入口本身除外）匯入帳號列鎖，執行後端分層檢查
-- **THEN** 檢查以非 0 結束，並指出「Only the account write gate locks account rows」被違反
+- **WHEN** 樣本樹中分別讓帳號模組的某個 service（入口本身除外）、另一個 repository 檔、帳號 repository 套件的 `__init__` 匯入帳號列鎖，各執行一次後端分層檢查
+- **THEN** 三次檢查都以非 0 結束，並指出「Only the account write gate locks account rows」被違反
+- **AND** 只有入口匯入帳號列鎖、其他 service 經入口間接到達時，檢查以結束碼 0 結束
 
 #### Scenario: 帳號模組的現況通過入口檢查
 
@@ -91,8 +92,13 @@
 
 #### Scenario: 每一種繞過寫法都被抓到
 
-- **WHEN** 樣本分別寫成：把帳號識別碼另取別名再傳進寫入方法、以 `setattr` 改帳號欄位、service 直接對帳號資料表下更新語句、新增一個寫入帳號資料卻沒收已鎖帳號的 repository 方法、在帳號列鎖以外自己建構已鎖帳號，執行入口檢查
-- **THEN** 五個樣本各回報至少一筆違規，規則各不相同，訊息都含 `AccountWriteGate.enter`
+- **WHEN** 樣本分別寫成：把帳號識別碼另取別名再傳進寫入方法、以 `setattr` 改帳號欄位、service 直接對帳號資料表下更新語句、把資料庫的刪除語句改名匯入後再呼叫、新增一個寫入帳號資料卻沒收已鎖帳號的 repository 方法、收了已鎖帳號卻沒確認它仍在同一筆交易的 repository 方法、以一次加入多列的寫法寫入帳號資料、在帳號列鎖以外自己建構已鎖帳號，執行入口檢查
+- **THEN** 八個樣本各回報至少一筆違規，訊息都含 `AccountWriteGate.enter`；四條規則（repository 寫入方法、上層直接改資料、寫入方法收到的帳號、已鎖帳號的建構處）每一條至少被一個樣本觸發
+
+#### Scenario: 同名但不是資料庫寫入的呼叫不算違規
+
+- **WHEN** 樣本分別以快取客戶端刪除一個鍵、以上傳儲存刪除一個物件，執行入口檢查
+- **THEN** 兩個樣本都回報零筆違規
 
 #### Scenario: 例外清單的每一項都有理由
 

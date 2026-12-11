@@ -74,7 +74,7 @@
 依據：system-design §CI 檢查 §工具的選擇、§import 契約、§架構測試的規則；agent-rules R8。
 
 - import-linter 只看得到 import 圖，用來擋「入口以外的程式 import `repository/account_lock.py`」。
-- `ast` 架構測試擋 G1–G4。帳號欄位名在測試執行時取自 model 的 metadata，寫入方法由簽章判定，所以不必手抄清單，也不會漂移。
+- `ast` 架構測試擋 G1–G4。帳號欄位名在測試執行時取自 model 的 metadata，寫入方法由簽章判定，所以不必手抄清單，也不會漂移。資料庫寫入語句依 import 綁定判斷，不比對名稱文字，所以 `self._client.delete(key)`、`self._storage.delete(...)` 不會誤報；`self._session.add_all` 也算寫入；G1 另要求方法本體以那個已鎖帳號呼叫 `ensure_held`（sd §架構測試的規則）。
 - Semgrep 不用：跨檔案要先知道寫入方法與欄位，規則得手抄一份。
 - 違規訊息一律以 `enter the account write gate first: AccountWriteGate.enter (app/modules/account/service/account_gate.py)` 結尾。
 
@@ -93,7 +93,11 @@ G1 的例外清單，每一項的理由如下（clarification Q6；新增一項�
 
 依據：system-design §import 契約；`backend-code-boundaries` 的 Requirement「檢查豁免必須帶理由與來源，過期即失敗」。
 
-system-design 的契約以 `ignore_imports` 放行 `service.account_gate -> repository.account_lock`，但現行主規格寫的是「目前恰有一條豁免」，`test_contract_exemptions.py` 也是這樣斷言。所以 specs delta 把這條 Requirement 改成「恰有兩條，每條契約各一條」，`test_real_configuration_has_only_the_operation_log_exemption_and_passes` 跟著改。放行項上面的註解要寫理由，並帶 `#1017`。契約集合從十三條變十四條，新契約也要有常駐的違規樣本。
+- 契約的來源照 sd §import 契約：`app.modules.account.router`、`service`、`repository`、`repository.*`、`tasks`。要多列 `repository.*`，是因為 import-linter 對互相包含的來源與禁止模組整對跳過；只列 `repository` 時，`repository/users.py` 直接 import 鎖不會被抓到。違規樣本因此有三個：某個 service、另一個 repository 檔、`repository/__init__.py` 各自 import 鎖；後兩個守住「有人把 `.*` 拿掉」。
+- 契約以 `ignore_imports` 放行 `service.account_gate -> repository.account_lock`，放行項上面的註解寫理由並帶 `#1017`。這是模組內的放行；independence 契約的跨模組放行仍只有 `operation_log -> account.service` 一條，B12 那一句不改。
+- `backend/tests/unit/test_contract_exemptions.py::test_real_configuration_has_only_the_operation_log_exemption_and_passes` 讀的是**真實的** `backend/pyproject.toml`（`PYPROJECT`），斷言有 `ignore_imports` 的契約恰為 independence 一條。加上新契約後它一定失敗，所以要改成「恰為兩條契約、每條一條豁免，兩條的註解各含 `#729`／`D12` 與 `#1017`」。檔裡其他 `len(problems) == 1` 的斷言讀的是暫存的樣本設定檔，不受影響。主規格「目前恰有一條豁免」也描述真實設定，所以 specs delta 修改這條 Requirement。sd §import 契約 寫的「照舊檢查」只涵蓋註解與多行寫法那幾個測試，不含這一個。
+- 樣本樹 `backend/tests/unit/import_tree.py` 的 `build_tree` 目前把 account 寫成單檔的 `service.py`、`repository.py`，也沒有 `tasks.py`。新契約的來源有 `repository.*` 與 `tasks`，`ignore_imports` 又要求那條邊存在，所以樣本樹要把 account 的 `service/`、`repository/` 改成套件，並加上 `repository/account_lock.py`、會 import 它的 `service/account_gate.py` 與 `tasks.py`。不加的話，每個用樣本樹的測試都會因為模組不存在或「放行項沒有對應的 import」失敗。
+- 契約集合從十三條變十四條。
 
 **替代方案**：把 `account_gate` 移出 `source_modules`，避開 `ignore_imports`。不採用：source 寫的是 `app.modules.account.service` 整個套件，要排除單一子模組，只能逐一列出其他 service 子模組。這樣日後新增的 service 會漏進檢查範圍之外，比一條帶理由的豁免更容易出錯。
 
@@ -110,13 +114,16 @@ system-design 的契約以 `ignore_imports` 放行 `service.account_gate -> repo
 - 後端刪掉 `AccountUpdateConflictError` 的分支，以及 router `responses` 的 `409`。`openapi.json` 只少一處。
 - **前端 `use-verify-email-change-controller.ts` 不改。**`outcomeForError` 沒有針對 `409` 的分支：只有 `422` 與 `400 ACCOUNT_LINK_UNUSABLE` 判成「連結無法使用」，其餘狀態一律判成「可重試」。`409` 只是落在這個預設，刪掉它沒有程式可刪。
 - `verify-email-change-view.test.tsx` 的 `409` 案例證明「非預期的狀態碼也給重試」，保留下來，當作預設分支的回歸測試。
-- 那段 docstring 舉了 `409 ACCOUNT_UPDATE_CONFLICT` 當例子。後端不再回 `409` 之後，這個例子就過時了；它只是註解，不影響行為，本 change 不動 `frontend/`。
+- 那段 docstring 舉了 `409 ACCOUNT_UPDATE_CONFLICT` 當例子。後端不再回 `409` 之後，這個例子就過時了；它只是註解，不影響行為，本 change 不動 `frontend/`。這一點以 Low 等級寫進 PR 說明的 Notes，留給之後碰到那個檔的 change 順手改，不排前端 task。
 
 ### D10. 並發測試：先改既有的暫停點，再加新測試
 
 依據：system-design §並發測試、§技術待決問題 第 3 題；backend-agent-rules B7；clarification「交給後續產出」tasks。
 
-- 既有約十個並發測試以 repository 子類別，在被刪除的方法上暫停。改成注入的 `AccountRowLock` 子類別，在鎖之前暫停，斷言的業務結果不改。這件事獨立成一組 task，讓審查可以逐檔比對斷言沒有被放寬。
+- 既有約十個並發測試以 repository 子類別，在被刪除的方法上暫停。改成注入的 `AccountRowLock` 子類別，在鎖之前暫停，斷言的業務結果不改。
+- 寫入方法改簽章後，有些 `assert` 行本身就是呼叫那個方法（例如 `assert await repository.clear_personal_data_of(b.id) == 0`），不可能一字不動。允許的機械改動只有兩種：引數從帳號識別碼換成 `LockedAccount`，以及接收者換掉（例如 repository 子類別換成 `AccountRowLock` 子類別，或過渡期的 `_by_user_id` 方法名）。期望值與比較運算子一律不變。tasks 逐檔列出這些行。
+- 第 2 組的路徑遷移和它們的既有測試改動放在同一個 task，讓每個 task 結束時 mypy 與測試都是綠的。第 2 組另外只有一個 task 新增測試（每條路徑先鎖帳號、重查失敗的錯誤對應），放在組首當紅燈。四個缺口的新測試放在第 3 組，照 TDD 寫。
+- 過渡版本：寫入方法改簽章時，若還有尚未遷移的呼叫者（在第 2 組後面的 task，或在第 3 組的 #7、#10、#11、#12、#16），第 2 組第一個實作 task 先把舊方法改名成 `<name>_by_user_id`，所有現有呼叫者與測試跟著改名，再以原名加上收 `LockedAccount` 的新版本。之後每個遷移 task 把自己的呼叫者換到新版本，舊版本沒人用時就刪除。只有第 3 組路徑在用的方法（`replace_for_user`、`rotate_if_cooled`、`restore`、`take_if_usable`、`PasswordTokenRepository.use_if_usable`）在第 2 組不動，到第 3 組才改。3.7 與 4.2 以 `grep _by_user_id` 為 0 與零違規檢查，確認沒有殘留。
 - 新測試照 system-design §並發測試 的表，兩種資料庫都跑。只在 PostgreSQL 上有意義的兩條連線測試沿用 `requires_postgres`，PostgreSQL 輪不得出現 skipped。
 
 ### D11. 文件校正的分工
@@ -129,8 +136,8 @@ system-design 的契約以 `ignore_imports` 放行 `service.account_gate -> repo
 
 ## Risks / Trade-offs
 
-- [改動面廣，約 25 條路徑、15 個以上的 service] → 依「入口與鎖 → 各路徑遷移（分組）→ 檢查 → 測試」的順序分組提交，每組都要能 build、兩種資料庫測試都通過。架構測試對真實程式斷言零違規，等於替遷移做完整性檢查。
-- [改寫既有測試的暫停點時放寬了斷言] → 獨立成一組 task（D10）。只改暫停點，不改 `assert`，審查時以 diff 確認。
+- [改動面廣，約 25 條路徑、15 個以上的 service] → 依「入口本體 → 行為不變的遷移 → 四個缺口與 409 → CI 檢查 → 文件」的順序分組提交；每組都要能 build、兩種資料庫測試都通過，組內每個 task 結束時 mypy 也是綠的（過渡版本見 D10）。架構測試對真實程式斷言零違規，等於替遷移做完整性檢查。
+- [改寫既有測試的暫停點時放寬了斷言] → 只允許 D10 定義的兩種機械改動（引數換成 `LockedAccount`、接收者換掉），期望值與比較運算子不變，tasks 逐檔列出會碰到的 `assert` 行，審查時以 diff 確認。唯一有意刪除的斷言（Q10 的 `409` 測試）單獨一次提交。
 - [`ensure_held` 以交易物件身分判斷，在 SQLite 或 savepoint 下不可靠] → D3 的兩種資料庫驗證；行不通時退回事件標記。
 - [G3 解析不出接收者時寧可錯殺，誤報擋住合法寫法] → 樣本測試涵蓋正例。誤報時寫法要改成檢查看得懂的形式，或依理由加進例外清單，不放寬規則。
 - [SQLite 的「鎖」是整個資料庫的寫鎖，鎖等待改成在入口發生] → 忙碌錯誤照舊由各路徑以 `is_write_conflict` 轉成原本的 `409`。#12 本來就不轉碼，仍是 `500`（`api-contract.md` §createEmailChangeVerification 錯誤 `500`）。

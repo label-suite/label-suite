@@ -96,13 +96,16 @@
 
 ### Modified Capabilities
 
-- `backend-code-boundaries`：加兩條 Requirement：「改帳號的寫入只經帳號寫入入口」與「繞過入口的寫入讓檢查失敗」，並以 #942、#868 修正前的四份反例當 Scenario。契約的數量與名稱集合多一條。
+- `backend-code-boundaries`：
+  - 加兩條 Requirement：「改帳號的寫入只經帳號寫入入口」與「繞過帳號寫入入口時檢查失敗」，並以 #942、#868 修正前的四份反例當 Scenario。
+  - 修改「契約集合以數量與名稱比對，並由常駐違規樣本證明有效」：契約從十三條變十四條。
+  - 修改「檢查豁免必須帶理由與來源，過期即失敗」：新契約帶一條模組內的 `ignore_imports`（入口 → 鎖），`pyproject.toml` 的豁免從一條變兩條。Scenario「既有設定只有一條豁免」保留原名（validate 不允許在 MODIFIED 裡改既有 Scenario 的名稱），內容改成「兩條契約，每條各只有一條豁免」。
 - `notification-preferences`：#7 加一個 Scenario：儲存時帳號剛被停用或刪除，回 `401 AUTH_REQUIRED`，不寫入。
 - `account-email-change`：
   - #10 加一個 Scenario：重新寄送時帳號剛被停用或刪除，回 `401`，不寄信、不計次。
   - #11 加一個 Scenario：寄不出時的還原先經入口，帳號被刪除時不還原。
-  - 改寫 Scenario「驗證時帳號剛被改過」，改成「另一筆改動先 commit 時，驗證等它結束後依結果回 `400` 或完成」。
-  - Requirement「落地頁檢查連結沒有回應時可以重試」拿掉 `409 ACCOUNT_UPDATE_CONFLICT`。
+  - #12 加一條 Requirement「點換 Email 連結時同一帳號的其他改動先完成就依結果判斷」：另一筆改動先 commit 時，驗證等它結束後依結果回 `400` 或完成，不回 `409`。
+  - Requirement「落地頁檢查連結沒有回應時可以重試」拿掉 `409 ACCOUNT_UPDATE_CONFLICT`；它的 Scenario「驗證時帳號剛被改過」改寫成落地頁看到的結果（失效面板或前往登入頁，不出現「重試」）。
 - `password-reset`：#16 加兩個 Scenario：「先鎖帳號再用掉連結」，以及「與連結 Google 帳號交錯時不覆蓋憑證版本」。
 
 `login-session`、`account-login`、`account-profile`、`account-password-change`、`google-account-link`、`user-management`、`self-registration` 的可觀察行為都不變。它們的條文也沒有提到舊鎖法名稱（已用 grep 核對），所以不寫 delta。
