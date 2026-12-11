@@ -51,6 +51,7 @@
 依據：system-design §元件清單、§入口的介面「`LockedAccount` 的生命週期」、§技術待決問題 第 2 題。
 
 - 帳號擁有資料的 repository 寫入方法都改成收 `account: LockedAccount`，`mypy --strict` 會擋下傳 `uuid.UUID` 的呼叫，這是第二道防線。
+- **決議 12 更正**：`LockedAccount` 改由入口簽發，`ensure_held` 先驗型別與 seal，再驗 session 與交易，見 D12。下面兩點描述的 session 與交易判斷不變。
 - 方法開頭呼叫 `ensure_held(account, session)`，以取得時的 `SessionTransaction` 物件身分判斷：是不是同一個 session、同一筆仍開著的交易。
 - 實作時在兩種資料庫各測 commit、rollback、巢狀 savepoint 之後的行為，而且只用公開 API（B15）。行不通時，退回用 session 的 `after_commit`／`after_rollback` 事件把憑據標成失效。退回不改 specs，也不改 task 拆分。
 - 有重試迴圈的路徑（#7、#9、#15）每一輪都重新 `enter`。
@@ -74,7 +75,7 @@
 依據：system-design §CI 檢查 §工具的選擇、§import 契約、§架構測試的規則；agent-rules R8。
 
 - import-linter 只看得到 import 圖，用來擋「入口以外的程式 import `repository/account_lock.py`」。
-- `ast` 架構測試擋 G1–G4。帳號欄位名在測試執行時取自 model 的 metadata，寫入方法由簽章判定，所以不必手抄清單，也不會漂移。資料庫寫入語句依 import 綁定判斷，不比對名稱文字，所以 `self._client.delete(key)`、`self._storage.delete(...)` 不會誤報；`self._session.add_all` 也算寫入；G1 另要求方法本體以那個已鎖帳號呼叫 `ensure_held`（sd §架構測試的規則）。
+- `ast` 架構測試擋 G1–G5（G5 見 D12）。帳號欄位名在測試執行時取自 model 的 metadata，寫入方法由簽章判定，所以不必手抄清單，也不會漂移。資料庫寫入語句依 import 綁定判斷，不比對名稱文字，所以 `self._client.delete(key)`、`self._storage.delete(...)` 不會誤報；`self._session.add_all` 也算寫入；G1 另要求方法本體以那個已鎖帳號呼叫 `ensure_held`（sd §架構測試的規則）。
 - Semgrep 不用：跨檔案要先知道寫入方法與欄位，規則得手抄一份。
 - 違規訊息一律以 `enter the account write gate first: AccountWriteGate.enter (app/modules/account/service/account_gate.py)` 結尾。
 
@@ -88,6 +89,8 @@ G1 的例外清單，每一項的理由如下（clarification Q6；新增一項�
 | `RetentionRepository` 全部、`purge_statements.py` 組出的語句                       | 保留與清除屬部署層，不在使用者請求的競態裡（Q6）                       |
 | `AvatarOrphanSweepRepository` 的 `start_cycle`、`advance_cursor`、`complete_cycle` | 掃描的游標與週期，不屬帳號                                             |
 | `AccountRowLock`、`SyncAccountRowLock`                                             | 入口本身的鎖                                                           |
+
+**決議 12 更正**：G3 對安全性已是多餘、只為讓三份反例在單元測試就失敗而保留；G4 的建構處由 `repository/account_lock.py` 改成 `service/account_gate.py`；G5 範圍擴大並改以完整路徑豁免、不提早 return，見 D12。
 
 ### D7. 新契約的 `ignore_imports` 讓豁免從一條變兩條
 
@@ -134,7 +137,31 @@ G1 的例外清單，每一項的理由如下（clarification Q6；新增一項�
 - clarification「交給後續產出」與 system-design §常駐文件異動 寫的是由 `technical-writer` 校正，和 `rules.tasks` 衝突，這裡依 `rules.tasks`。
 - B16 與 A07 屬規則文件，不是常駐文件，由 `technical-writer` 撰寫。
 
+### D12. 已鎖帳號只由入口簽發（決議 12）
+
+依據：issue #1017 決議 12；system-design §已鎖帳號只由入口簽發（決議 12）、§架構測試的規則 G3–G5。sd 寫過的元件職責、執行時保證的三點與 `ast` 各規則的新定位不在這裡重寫。
+
+- **決策**：「只能經入口取得已鎖帳號」從靜態檢查改成執行時保證。
+  - 列鎖只交回 `User`。
+  - `LockedAccount` 要出示 `claim_minting_seal()` 只登記一次的 seal 才建得起來；`account_gate.py` 在載入時登記，並在前提全部通過後才簽發。
+  - `ensure_held` 先驗型別與 seal（失敗丟 `ForgedAccountLockError`，`500`），再驗 session 與交易。
+  - 入口建構時檢查注入的鎖綁在同一個 session。
+- **為什麼**：Codex 找到的三種繞過（參數不在第一位逃出 G3、helper 回傳型別把列鎖的值洗白、以檔名豁免提早 return）都是靜態檢查的形狀問題，補規則只會再找到下一個。執行時保證讓「不經入口就拿不到合法的已鎖帳號」不再依賴檢查器看懂每一種寫法。
+- **靜態檢查的新角色**：
+  - G1、G2 仍是主力，因為執行時保證只在寫入方法呼叫 `ensure_held` 時成立。
+  - G3 保留給反例。
+  - G4 改指 `service/account_gate.py`。
+  - G5 守 seal，以完整路徑豁免、不提早 return，並以一個同檔名不同路徑的樣本守住。
+- **替代方案**：
+  - 繼續修補 `ast` 規則：不採用，理由見上。
+  - 把 `LockedAccount` 建構子改成檢查呼叫堆疊：不採用，依賴 CPython 的堆疊細節，也違反 B15。
+- **仍靠審查的**：以 `exec`／`eval`／`getattr` 動態取名取出 seal，以及完全不經 repository 的原生 SQL（sd 同節「仍要靠靜態檢查與審查的」）。
+- **測試注入**：照舊以 `AccountWriteGate(session, lock=…)` 注入列鎖子類別。子類別改回傳 `User`；`tests/support/locked.py` 改經入口取得已鎖帳號。
+
 ## Risks / Trade-offs
+
+- [seal 被入口以外的程式先登記] → `account_gate.py` 載入就失敗，應用程式與每個 import 入口的測試都起不來，不會靜默；G5 擋在入口以外呼叫 `claim_minting_seal`。
+- [`account_gate.py` 被 `importlib.reload`] → 第二次登記失敗；不支援重載，sd 已寫明。
 
 - [改動面廣，約 25 條路徑、15 個以上的 service] → 依「入口本體 → 行為不變的遷移 → 四個缺口與 409 → CI 檢查 → 文件」的順序分組提交；每組都要能 build、兩種資料庫測試都通過，組內每個 task 結束時 mypy 也是綠的（過渡版本見 D10）。架構測試對真實程式斷言零違規，等於替遷移做完整性檢查。
 - [改寫既有測試的暫停點時放寬了斷言] → 只允許 D10 定義的兩種機械改動（引數換成 `LockedAccount`、接收者換掉），期望值與比較運算子不變，tasks 逐檔列出會碰到的 `assert` 行，審查時以 diff 確認。唯一有意刪除的斷言（Q10 的 `409` 測試）單獨一次提交。
