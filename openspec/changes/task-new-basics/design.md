@@ -49,40 +49,52 @@
 - 沿用 `getTaskOutputTypeCatalog`：它掛 `task.list.view`，分組也不是大分類（sd §元件清單 的搜尋結果）。不採用。
 - 把大分類寫進 `output_types.json` 每一筆：03-01 讀的檔要跟著改，大分類自己的名稱與選擇方式也沒有地方放。不採用。
 
-### 決策 2：資料集只在瀏覽器處理；Worker 只回傳精簡摘要，主執行緒只留 `File` 與摘要
+### 決策 2：資料集只在瀏覽器處理；Worker 只回傳有上限的摘要與檢視，主執行緒只留 `File` 與摘要
 
-理由見 sd §為什麼資料集不送到後端。檢查順序照 sd §前端檢查的順序與規則。檔案與職責照 ui-design §元件樹 的「非畫面的程式」表，路徑都在 `frontend/src/features/task-management/task-new/` 下。訊息的完整形狀記在 tasks.md 3.2、3.5 的實作備註。
+理由見 sd §為什麼資料集不送到後端。檢查順序照 sd §前端檢查的順序與規則。檔案與職責照 ui-design §元件樹 的「非畫面的程式」表，路徑都在 `frontend/src/features/task-management/task-new/` 下。訊息的完整形狀記在 tasks.md 3.2、3.5、4.3 的實作備註。
 
 - **`dataset/dataset-worker.ts`（Worker 入口）**
-  - 一次處理一個檔案。請求有兩種：`{ kind: "summarize", file, append, sourcePath }` 與 `{ kind: "preview", file, sourcePath }`。
+  - 一次處理一個檔案。請求有兩種：`summarize`（帶 `file`、`append`、`sourcePath`）與 `preview`（帶 `file`、`sourcePath`、頁碼 `page`）。每個請求帶 `requestId`。
   - 讀取：用 `File.stream()` 分段讀取，以串流的 `TextDecoder("utf-8", { fatal: true })`（每段 `stream: true`）邊讀邊解碼，依已讀位元組回報 `progress`；不保留分段、不拼接整份位元組。開頭的 BOM 去掉後照常處理（clarification Q19）。
-  - 解析完回報 `analyzing`，再呼叫 `dataset/record-source.ts` 與 `dataset/field-profile.ts` 算出摘要。
-  - 回覆：`{ type: "result", outcome }` 或 `{ type: "preview", text }`。
-    - `outcome` 帶 `FileSummary`：所有候選資料列來源與筆數、被摘要的來源，以及該來源的 `SourceSummary`。
-    - `SourceSummary` 包含欄位聯集、各欄型別、各欄有值與缺值筆數、每欄最多 50 筆缺值紀錄的 `id` 或列號、前 50 筆的參照、含物件陣列的欄位、前 20 筆樣本。
-    - 不帶根節點、不帶全部紀錄、不帶整段文字。
+  - 解析完回報 `analyzing`，再以 `dataset/record-source.ts`、`dataset/field-profile.ts` 與 `dataset/record-views.ts` 算出結果。
+  - 回覆：`{ type: "result", requestId, outcome }` 或 `{ type: "preview", requestId, page: { text, index, count } | null }`。
+    - `outcome` 帶 `FileSummary`：候選資料列來源與筆數、被摘要的來源，以及該來源的 `SourceSummary`。`SourceSummary` 包含欄位聯集、各欄型別、各欄有值與缺值筆數、每欄最多 50 筆缺值紀錄的 `id` 或列號、含物件陣列的欄位，以及下面三種依用途算好的有界檢視。
+    - 不帶任何紀錄、根節點或整段文字。主執行緒的頁面狀態不持有任何紀錄物件。
+  - 三種有界檢視（`record-views.ts`）：
+    - 表格：前 2 列，每格是顯示字串（上限 2,000 字）與滑過時的原始 JSON（上限 600 字，附 `truncated` 旗標；超過時畫面加「…」與「完整內容請開預覽」，clarification Q20）
+    - 清單標題：前 3 列，每列帶指定欄位的標題、自動模式取用的文字、對話串各子欄位串接的文字（各上限 2,000 字）與 `id` 文字；畫面照規格的 40 字規則顯示（Q21）
+    - 對話串偵測：前 20 列，只帶結構（子欄位名稱與值的性質），每欄最多 100 個子欄位，名稱超過 200 字的不列
+  - 其他實作上限（clarification Q21）：`id` 參照最多 200 字；候選資料列來源最多 100 個（只送分數最高的 100 個）；欄位最多 1,000 個，超過時那個檔案逐檔顯示為無法讀取；欄名與路徑每段最多 1,000 字；路徑最多 16 段。
+  - 單檔預覽分頁：每一頁是一個 `preview` 工作。Worker 重讀檔案，把該檔第一筆紀錄以縮排 2 序列化，回傳第 `page` 頁，每頁最多 1,000,000 字；頁界不切開 UTF-16 代理對。三段退路照 spec「預覽單一檔案的第一筆紀錄」。
   - 追加檔：`append` 帶「目前的資料列來源」與「已上傳的欄位集合」，由 Worker 比對後在 `outcome` 回報接受或擋下。
   - 大小與副檔名在主執行緒、送進 Worker 之前檢查（spec「資料集超過上限」）。
 - **`dataset/dataset-worker-client.ts`**
   - 每個工作開一個新的 Worker，答完就 `terminate()`。建立方式固定為 `new Worker(new URL("./dataset-worker.ts", import.meta.url), { type: "module" })`，讓 Vite 把它輸出成 `dist` 裡同源的獨立檔案。`frontend/nginx.conf` 的 CSP 沒有 `worker-src`，會退回 `script-src`，所以不得用 blob 或 data URL 建立 Worker。
   - 工作有三種，全部依序排隊：
     - `read`：第一次讀，含追加比對
-    - `summarize`：換資料列來源時，對每個檔案以新的 Worker 重讀一次，取得新來源的摘要
-    - `preview`：開單檔預覽、而摘要裡沒有那個來源可顯示的紀錄時，重讀那個檔案取得預覽文字（三段退路照 spec「預覽單一檔案的第一筆紀錄」）
-  - 移除鈕與清除都呼叫 `terminate()`。選每個工作一個 Worker，而不是共用一個長駐 Worker，是因為取消時 `terminate()` 立刻釋放它的記憶體，不必在 Worker 裡做可中斷的解析。
+    - `summarize`：換到沒摘要過的資料列來源時，對每個檔案以新的 Worker 重讀一次
+    - `preview`：單檔預覽的一頁
+  - 每個工作有編號，送給 Worker 作為 `requestId`，Worker 的每則訊息都帶回；編號不符的訊息當作讀不了。
+  - `enqueue` 回傳 `{ jobId }` 或 `{ blocked }`；`cancelJob(jobId)` 對執行中的工作終止它的 Worker、對排隊中的工作移出佇列，兩者都不再回報。移除鈕、清除與關閉預覽視窗都走 `cancelJob`。
+  - 訊息驗證是精確的：每個物件只能有規定的鍵，多一個就拒收；清單與字串的上限照上面各條檢查；結束訊息依工作種類限定，`preview` 工作只收 `preview`，`read` 與 `summarize` 只收 `result`，其餘一律當作讀不了。
+  - 選每個工作一個 Worker，而不是共用一個長駐 Worker，是因為取消時 `terminate()` 立刻釋放它的記憶體，不必在 Worker 裡做可中斷的解析。
 - **主執行緒保留的內容**：每個檔案只留原始 `File` 參照與 `FileSummary`，各來源的摘要依來源記著。多檔以 `mergeSummaries` 合併，列號依檔案順序接續。
-  - 缺值、覆蓋率、輸入欄位數量與「至少 2 筆」由合併後的摘要計算。各欄的缺值筆數在摘要時就算好，與用途無關，所以改用途不必重讀檔案。
-  - 清單標題預覽、對話串偵測與表格只需要前幾筆，取自前 20 筆樣本。
-  - 換資料列來源要重讀檔案，畫面顯示同一套讀取進度；換回已摘要過的來源直接用記住的摘要。
-- **純規則**：`record-source.ts`、`field-profile.ts`、`auto-input-guess.ts`、`field-preview/list-title.ts`、`field-preview/dialogue-detect.ts`、`step-one-conditions.ts`。只吃資料、回資料，不 import React 或 i18n；Worker 與畫面共用同一份。
-- **讀取失敗與取消**：Worker 的 `error` 與 `messageerror` 事件轉成「無法讀取」；使用者取消的檔案不產生說明（spec「讀取中的檔案顯示進度並可取消」）。
+  - 缺值、覆蓋率、輸入欄位數量與「至少 2 筆」由合併後的摘要計算。各欄的缺值筆數在摘要時就算好、與用途無關，所以改用途不必重讀檔案。
+  - 表格、清單標題預覽與對話串偵測取自對應的有界檢視。
+  - 換回已摘要過的來源直接用記住的摘要；換到新來源時畫面顯示同一套讀取進度。
+- **預覽視窗**：只保留已載入的頁。捲到接近底部時以 `IntersectionObserver` 的哨兵元素載入下一頁，鍵盤使用者用「載入更多」，可以一路讀到最後一個字。關閉視窗時以 `cancelJob` 停掉等待中的頁，重開後舊的回覆一律忽略。
+- **檔案列與報讀**：檔案列只有檔名是按鈕（開預覽），大小、進度條與狀態文字在按鈕外。讀取狀態另以 `aria-live="polite"` 的隱藏區域報讀：進度條出現時報一次，之後只在進度跨進下一個四分之一或開始分析時再報。
+- **純規則**：`record-source.ts`、`field-profile.ts`、`record-views.ts`、`auto-input-guess.ts`、`field-preview/list-title.ts`、`field-preview/dialogue-detect.ts`、`step-one-conditions.ts`。只吃資料、回資料，不 import React 或 i18n；Worker 與畫面共用同一份。
+- **讀取失敗與取消**：Worker 的 `error` 與 `messageerror` 事件、驗證不過的訊息都轉成「無法讀取」；使用者取消的檔案不產生說明（spec「讀取中的檔案顯示進度並可取消」）。
 - **300 毫秒內讀完不畫進度條**：由 `dataset-file-row.tsx` 以計時器延後顯示，計時器在元件卸載時清掉。
-- **測試環境**：jsdom 沒有 Worker。Vitest 以注入的同步替身跑 client 的排隊、取消與錯誤；規則直接測純函式；真 Worker 由 E2E 驗。
+- **測試環境**：jsdom 沒有 Worker。Vitest 以注入的同步替身跑 client 的排隊、取消、編號比對與訊息驗證；規則直接測純函式；真 Worker 由 E2E 驗。
 
 替代方案：
 
 - 主執行緒同步解析：200 MB 會卡住畫面（sd 技術待決第 2 列）。不採用。
-- Worker 回傳解析後的整份紀錄或根節點，由主執行緒合併與剖析：實測兩個約 150 MB 的檔案讓主執行緒堆積到約 386 MB（Worker 的位元組副本、整段文字與根節點經 `postMessage` 複製過來）。Codex 審查後不採用。
+- Worker 回傳解析後的整份紀錄或根節點：實測兩個約 150 MB 的檔案讓主執行緒堆積到約 386 MB。Codex 審查後不採用。
+- 摘要帶前 20 筆完整紀錄：一筆有 50,000,000 字欄位的第一筆紀錄讓主執行緒堆積到 148 MB。Codex 再審後改成有界檢視，不採用。
+- 預覽一次送整筆、或截在固定字數：前者沒有記憶體上限，後者違反規格「顯示第一筆的完整原始內容」。改成分頁（Q20）。
 - 共用一個長駐 Worker：取消要靠協作式中斷，記憶體要等 GC。不採用。
 
 ### 決策 3：資料集樣本以 TypeScript 在測試裡組出位元組，不提交資料檔
@@ -218,8 +230,10 @@
 ## Risks / Trade-offs
 
 - **[前後端各有一份資料集規則]** → 用決策 3 的案例清單鎖住；三個上限只有後端一份，前端從回應讀。#762 的後端重驗以 pytest parametrize 照同一份案例清單（sd 技術待決第 1 列）。
-- **[Worker 內的記憶體]** 解析一個檔案時，Worker 裡同時有解碼後的文字與解析出的物件，單檔 200 MB 時 Worker 的堆積仍可能達數百 MB → 一次只跑一個 Worker、答完立刻 `terminate()`；經 `postMessage` 結構化複製的只有精簡摘要（每欄最多 50 筆缺值參照、前 20 筆樣本），不再有整份紀錄在兩邊各一份的情形。
-- **[換資料列來源與預覽要重讀檔案]** 換到沒摘要過的來源、或預覽摘要裡沒有的紀錄時，要再讀一次檔案，大檔要等幾秒 → 顯示同一套讀取進度；換回摘要過的來源直接用記住的摘要。這是用時間換主執行緒記憶體的取捨。
+- **[Worker 內的記憶體]** 解析一個檔案時，Worker 裡同時有解碼後的文字與解析出的物件，單檔 200 MB 時 Worker 的堆積仍可能達數百 MB → 一次只跑一個 Worker、答完立刻 `terminate()`；經 `postMessage` 結構化複製的只有有上限的摘要與檢視（決策 2 列出的各個上限），主執行緒的記憶體不隨單筆紀錄的大小成長。
+- **[換資料列來源要重讀檔案]** 換到沒摘要過的來源時要再讀一次每個檔案，大檔要等幾秒 → 顯示同一套讀取進度；換回摘要過的來源直接用記住的摘要。這是用時間換主執行緒記憶體的取捨。
+- **[預覽每一頁都重讀檔案]** 預覽的每一頁都是一個新的工作，Worker 要重讀、重新解析整個檔案再序列化第一筆紀錄；第一筆紀錄極大、需要很多頁時，每翻一頁都要付一次讀檔與解析的延遲 → 一般紀錄只有一頁；超大紀錄的翻頁延遲以「載入更多」與哨兵元素按需觸發，關閉視窗立刻取消等待中的頁。這是用延遲換主執行緒與 Worker 都不保留整筆紀錄的取捨。
+- **[實作上限會把極端檔案判為讀不了]** 超過 1,000 欄的檔案顯示為無法讀取，候選來源只列分數最高的 100 個（clarification Q21）→ 這些上限遠超過標記資料集的實際形狀，用來擋下會撐爆主執行緒的異常檔案；記在 Q21 供日後調整。
 - **[瀏覽器記憶體]** 檔數與合計大小不設上限，多個大檔可能讓分頁記憶體不足 → 主執行緒只留 `File` 參照與摘要，不留紀錄或整段文字；Worker 逐一執行；讀取失敗轉成逐檔說明，不讓整頁壞掉。規格沒有寫上限，這次不設（proposal §Impact「運行」）。
 - **[正式環境到得了第二步但建立不了任務]** → clarification Q1–Q11 決議 7 已接受；第二步的「下一步」停用，不會送出任何東西。
 - **[`field-error` 搬家可能影響登入、註冊、忘記密碼、設定密碼四個表單]** → 測試跟著元件一起搬，四個表單既有的測試不改斷言、照常全綠。
