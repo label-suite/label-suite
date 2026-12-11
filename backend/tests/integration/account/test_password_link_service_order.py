@@ -1,4 +1,4 @@
-"""Unit tests for ``PasswordLinkService`` over recording doubles (task 3.1, design D7).
+"""``PasswordLinkService`` step order over recording repositories (task 3.1, design D7).
 
 The order of the steps is what this layer checks (system-design §用連結設定密碼：步驟與
 交易): the new password is hashed before any write (clarification D17), the link is used
@@ -8,19 +8,27 @@ pending Email change is cancelled, every session is revoked and the transaction 
 once. ``check`` only reads. Any refusal or
 failure rolls back and commits nothing. Whether the rollback really undoes the writes is
 shown on both databases in ``tests/integration/account/test_password_link_service.py``.
+
+The account write gate and its row lock are real (issue #1017): the account is a row in
+the test database and the session is a real one whose ``commit`` and ``rollback`` are
+noted in the event log; a rollback reads the account back, as a later request would. The
+file is named ``_order`` because ``test_password_link_service.py`` already exists here.
 """
 
 import uuid
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.modules.account.models import AccountPasswordToken, User
 from app.modules.account.repository import LockedAccount
 from app.modules.account.service import LinkUnusableError, PasswordLinkService
-from tests.support.locked import GateDouble
+
+pytestmark = pytest.mark.integration
 
 NOW = datetime(2026, 11, 29, 8, 0, tzinfo=UTC)
 CANDIDATE = "NewSecret123"
@@ -72,14 +80,20 @@ class Recorder:
         if self.link is None:
             self.link = _link(self.user)
 
-    async def acquire(self, user_id: uuid.UUID) -> User:
-        return self.user
+    def wire(self, db: AsyncSession) -> None:
+        """Note the real session's ``commit`` and ``rollback`` in the event log."""
+        commit, rollback = db.commit, db.rollback
 
-    async def commit(self) -> None:
-        self.events.append("commit")
+        async def noted_commit() -> None:
+            self.events.append("commit")
+            await commit()
 
-    async def rollback(self) -> None:
-        self.events.append("rollback")
+        async def noted_rollback() -> None:
+            self.events.append("rollback")
+            await rollback()
+            await db.refresh(self.user)
+
+        vars(db).update(commit=noted_commit, rollback=noted_rollback)
 
     async def flush(self) -> None:
         self.events.append("flush")
@@ -120,23 +134,32 @@ class Recorder:
         return 1
 
 
-def _service(recorder: Recorder) -> PasswordLinkService:
+@pytest.fixture
+async def db(account_db: AsyncSession, migrated_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
+    async with async_sessionmaker(migrated_engine, expire_on_commit=False)() as session:
+        yield session
+        await session.rollback()
+
+
+async def _service(recorder: Recorder, db: AsyncSession) -> PasswordLinkService:
+    db.add(recorder.user)
+    await db.commit()
+    recorder.wire(db)
     double = cast(Any, recorder)
     return PasswordLinkService(
-        double,
+        db,
         sessions=double,
         hasher=double,
         tokens=double,
         users=double,
         email_changes=double,
-        gate=cast(Any, GateDouble(recorder.acquire)),
     )
 
 
-async def test_redeem_hashes_first_then_writes_in_order_and_commits_once() -> None:
+async def test_redeem_hashes_first_then_writes_in_order_and_commits_once(db: AsyncSession) -> None:
     recorder = Recorder()
 
-    data = await _service(recorder).redeem("raw-value", CANDIDATE, NOW)
+    data = await (await _service(recorder, db)).redeem("raw-value", CANDIDATE, NOW)
 
     assert data.purpose == "invite"
     assert recorder.events == [
@@ -163,11 +186,13 @@ async def test_redeem_hashes_first_then_writes_in_order_and_commits_once() -> No
     ],
     ids=["unknown", "not-usable", "disabled", "anonymised"],
 )
-async def test_redeem_refuses_after_hashing_and_rolls_back(recorder: Recorder) -> None:
+async def test_redeem_refuses_after_hashing_and_rolls_back(
+    db: AsyncSession, recorder: Recorder
+) -> None:
     version = recorder.user.credential_version
 
     with pytest.raises(LinkUnusableError):
-        await _service(recorder).redeem("raw-value", CANDIDATE, NOW)
+        await (await _service(recorder, db)).redeem("raw-value", CANDIDATE, NOW)
 
     assert recorder.events[0] == "hash"
     assert recorder.events[-1] == "rollback"
@@ -176,20 +201,20 @@ async def test_redeem_refuses_after_hashing_and_rolls_back(recorder: Recorder) -
     assert recorder.user.credential_version == version
 
 
-async def test_redeem_rolls_back_and_reraises_when_a_later_step_fails() -> None:
+async def test_redeem_rolls_back_and_reraises_when_a_later_step_fails(db: AsyncSession) -> None:
     recorder = Recorder(fail_revoke=True)
 
     with pytest.raises(RuntimeError, match="revocation failed"):
-        await _service(recorder).redeem("raw-value", CANDIDATE, NOW)
+        await (await _service(recorder, db)).redeem("raw-value", CANDIDATE, NOW)
 
     assert recorder.events[-2:] == ["revoke_all", "rollback"]
     assert "commit" not in recorder.events
 
 
-async def test_check_only_reads() -> None:
+async def test_check_only_reads(db: AsyncSession) -> None:
     recorder = Recorder()
 
-    data = await _service(recorder).check("raw-value", NOW)
+    data = await (await _service(recorder, db)).check("raw-value", NOW)
 
     assert data.purpose == "invite"
     assert recorder.events == ["get_with_user"]
@@ -205,10 +230,10 @@ async def test_check_only_reads() -> None:
     ids=["unknown", "disabled", "anonymised"],
 )
 async def test_check_refuses_an_unknown_link_or_an_account_that_may_not_sign_in(
-    recorder: Recorder,
+    db: AsyncSession, recorder: Recorder
 ) -> None:
     with pytest.raises(LinkUnusableError):
-        await _service(recorder).check("raw-value", NOW)
+        await (await _service(recorder, db)).check("raw-value", NOW)
 
     assert recorder.events == ["get_with_user"]
 
@@ -222,16 +247,18 @@ async def test_check_refuses_an_unknown_link_or_an_account_that_may_not_sign_in(
     ],
     ids=["used", "invalidated", "expired-at-now"],
 )
-async def test_check_refuses_a_closed_or_expired_link(overrides: dict[str, datetime]) -> None:
+async def test_check_refuses_a_closed_or_expired_link(
+    db: AsyncSession, overrides: dict[str, datetime]
+) -> None:
     user = _user()
     recorder = Recorder(user=user, link=_link(user, **overrides))
 
     with pytest.raises(LinkUnusableError):
-        await _service(recorder).check("raw-value", NOW)
+        await (await _service(recorder, db)).check("raw-value", NOW)
 
 
-async def test_check_accepts_a_link_one_microsecond_before_it_expires() -> None:
+async def test_check_accepts_a_link_one_microsecond_before_it_expires(db: AsyncSession) -> None:
     user = _user()
     recorder = Recorder(user=user, link=_link(user, expires_at=NOW + timedelta(microseconds=1)))
 
-    assert (await _service(recorder).check("raw-value", NOW)).purpose == "invite"
+    assert (await (await _service(recorder, db)).check("raw-value", NOW)).purpose == "invite"
