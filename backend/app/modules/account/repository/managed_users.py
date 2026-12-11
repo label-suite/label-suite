@@ -25,6 +25,7 @@ from sqlalchemy import ColumnElement, Select, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import User
+from app.modules.account.repository.locked_account import LockedAccount, ensure_held
 from app.modules.account.repository.results import rowcount
 from app.modules.account.schemas import AccountStatus
 
@@ -163,15 +164,45 @@ class ManagedUserRepository:
         )
         return int(result.scalar_one())
 
-    async def set_name(self, user_id: uuid.UUID, name: str) -> bool:
+    async def set_name(self, account: LockedAccount, name: str) -> bool:
+        """Store ``name`` on the locked account; return whether its row was updated.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        return await self.set_name_by_user_id(account.id, name)
+
+    async def set_name_by_user_id(self, user_id: uuid.UUID, name: str) -> bool:
         """Store ``name``; return whether the account's row was updated."""
         return await self._set(user_id, name=name)
 
-    async def set_role(self, user_id: uuid.UUID, role: str) -> bool:
+    async def set_role(self, account: LockedAccount, role: str) -> bool:
+        """Store ``role`` on the locked account; return whether its row was updated.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        return await self.set_role_by_user_id(account.id, role)
+
+    async def set_role_by_user_id(self, user_id: uuid.UUID, role: str) -> bool:
         """Store ``role``; return whether the account's row was updated."""
         return await self._set(user_id, role=role)
 
-    async def deactivate_if_active(self, user_id: uuid.UUID) -> bool:
+    async def deactivate_if_active(self, account: LockedAccount) -> bool:
+        """Deactivate the locked account if it is active; return whether it was.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        return await self.deactivate_if_active_by_user_id(account.id)
+
+    async def deactivate_if_active_by_user_id(self, user_id: uuid.UUID) -> bool:
         """Deactivate the account and raise its credential version, if it is active.
 
         The new credential version stops every access token of the account at once.
@@ -186,7 +217,17 @@ class ManagedUserRepository:
             credential_version=User.credential_version + 1,
         )
 
-    async def activate_if_inactive(self, user_id: uuid.UUID) -> bool:
+    async def activate_if_inactive(self, account: LockedAccount) -> bool:
+        """Activate the locked account if it is inactive; return whether it was.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        return await self.activate_if_inactive_by_user_id(account.id)
+
+    async def activate_if_inactive_by_user_id(self, user_id: uuid.UUID) -> bool:
         """Activate the account if it is inactive; return whether the row was updated."""
         return await self._set(user_id, User.is_active.is_(False), is_active=True)
 
@@ -197,7 +238,21 @@ class ManagedUserRepository:
         )
         return result.first() is not None
 
-    async def anonymize_if_deactivated(self, user_id: uuid.UUID, values: AnonymizedValues) -> bool:
+    async def anonymize_if_deactivated(
+        self, account: LockedAccount, values: AnonymizedValues
+    ) -> bool:
+        """Anonymise the locked account if it is deactivated; return whether it was.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        return await self.anonymize_if_deactivated_by_user_id(account.id, values)
+
+    async def anonymize_if_deactivated_by_user_id(
+        self, user_id: uuid.UUID, values: AnonymizedValues
+    ) -> bool:
         """Anonymise the account in place, if it is inactive, not anonymised and no Seeder.
 
         Clears the contact info, the avatar reference, the Google link and its Email and

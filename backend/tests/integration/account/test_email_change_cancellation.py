@@ -29,6 +29,7 @@ from app.core.auth import Principal
 from app.core.passwords import PasswordHasher
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import User
+from app.modules.account.repository import LockedAccount
 from app.modules.account.service import (
     GoogleFlowBinding,
     GoogleLinkService,
@@ -71,12 +72,22 @@ class RevocationFailedError(RuntimeError):
 class FailingSessions(SessionService):
     """A real ``SessionService`` whose two revocations fail, the last step of each change."""
 
-    async def revoke_all(self, user_id: uuid.UUID, now: datetime) -> int:
+    async def revoke_all_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
+        """Fail before revoking anything."""
+        raise RevocationFailedError
+
+    async def revoke_all(self, account: LockedAccount, now: datetime) -> int:
+        """Fail before revoking anything."""
+        raise RevocationFailedError
+
+    async def revoke_others_by_user_id(
+        self, user_id: uuid.UUID, keep_session_id: uuid.UUID, now: datetime
+    ) -> int:
         """Fail before revoking anything."""
         raise RevocationFailedError
 
     async def revoke_others(
-        self, user_id: uuid.UUID, keep_session_id: uuid.UUID, now: datetime
+        self, account: LockedAccount, keep_session_id: uuid.UUID, now: datetime
     ) -> int:
         """Fail before revoking anything."""
         raise RevocationFailedError
@@ -318,7 +329,7 @@ async def test_a_failure_after_the_password_change_keeps_the_pending_change(
     """The revocation fails after the cancellation: the whole change rolls back."""
     user = await add_user(account_db, email=EMAIL)
     user_id = user.id
-    session = await _sessions(account_db).start(user, SOURCE, datetime.now(UTC))
+    session = await _sessions(account_db).start_by_user_id(user, SOURCE, datetime.now(UTC))
     await account_db.commit()
     await add_pending(account_db, user_id, NEW)
     service = PasswordChangeService(
@@ -354,7 +365,7 @@ async def test_a_failure_after_the_google_link_keeps_the_pending_change(
     """The revocation fails after the cancellation: the link and the change roll back."""
     user = await add_user(account_db, email=EMAIL)
     user_id = user.id
-    session = await _sessions(account_db).start(user, SOURCE, datetime.now(UTC))
+    session = await _sessions(account_db).start_by_user_id(user, SOURCE, datetime.now(UTC))
     await account_db.commit()
     await add_pending(account_db, user_id, NEW)
     flow = _google_flow(tmp_path)

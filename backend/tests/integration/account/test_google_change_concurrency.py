@@ -107,7 +107,7 @@ async def _setup(audit_db: AsyncSession) -> tuple[User, User, uuid.UUID, str | N
     user = await add_user(audit_db, google_subject=OLD_SUB)
     await add_user(audit_db, email="other@example.com")
     sessions = _sessions(audit_db)
-    issued = await sessions.start(user, SOURCE, T0)
+    issued = await sessions.start_by_user_id(user, SOURCE, T0)
     await audit_db.commit()
     return admin, user, issued.session_id, user.hashed_password
 

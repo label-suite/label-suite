@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from app.core.tokens import AccessTokenCodec, TokenKeys, hash_token
 from app.modules.account.repository import (
     AccountSessionRepository,
+    LockedAccount,
     PasswordTokenRepository,
     UserRepository,
 )
@@ -52,7 +53,10 @@ class RevocationFailedError(RuntimeError):
 class FailingSessions(SessionService):
     """A real ``SessionService`` whose ``revoke_all`` fails after the other writes."""
 
-    async def revoke_all(self, user_id: uuid.UUID, now: datetime) -> int:
+    async def revoke_all_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
+        raise RevocationFailedError
+
+    async def revoke_all(self, account: LockedAccount, now: datetime) -> int:
         raise RevocationFailedError
 
 
@@ -102,7 +106,7 @@ async def test_a_failure_while_revoking_sessions_rolls_everything_back(
 ) -> None:
     user = await add_user(account_db)
     user_id = user.id
-    issued = await _sessions(account_db).start(user, SOURCE, T0)
+    issued = await _sessions(account_db).start_by_user_id(user, SOURCE, T0)
     await account_db.commit()
     raw = await add_password_link(account_db, user, created_at=T0)
     before = await _snapshot(reader, user_id, raw, issued.session_id)

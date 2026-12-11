@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import Base
 from app.modules.account.models import AccountAvatarReclaimCandidate, User
+from app.modules.account.repository.locked_account import LockedAccount, ensure_held
 from app.modules.account.repository.results import rowcount
 
 __all__ = [
@@ -101,6 +102,22 @@ class AsyncAvatarReclaimRepository:
         self._session = session
 
     async def upsert(
+        self,
+        account: LockedAccount,
+        object_key: str,
+        detached_at: datetime,
+        eligible_at: datetime,
+    ) -> None:
+        """Insert a candidate of the locked account or keep each timestamp's later value.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        await self.upsert_by_user_id(account.id, object_key, detached_at, eligible_at)
+
+    async def upsert_by_user_id(
         self,
         user_id: uuid.UUID,
         object_key: str,
@@ -232,7 +249,20 @@ class AvatarReclaimRepository:
         ).scalar_one()
         return LockedAvatar(avatar_url=avatar_url)
 
-    def delete(self, user_id: uuid.UUID, object_key: str) -> int:
+    def delete(self, account: LockedAccount, object_key: str) -> int:
+        """Delete one exact candidate of the locked account without committing.
+
+        Returns:
+            How many rows were deleted.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        return self.delete_by_user_id(account.id, object_key)
+
+    def delete_by_user_id(self, user_id: uuid.UUID, object_key: str) -> int:
         """Delete one exact candidate without committing.
 
         Args:

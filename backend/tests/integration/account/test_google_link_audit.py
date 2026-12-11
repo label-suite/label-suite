@@ -113,7 +113,7 @@ async def _finish_directly(
     """Start a link flow for ``user`` and finish it on a directly built service at ``T0``."""
     sessions = SessionService(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
     source = SourceInfo(address="203.0.113.7", user_agent="pytest")
-    this = await sessions.start(user, source, T0)
+    this = await sessions.start_by_user_id(user, source, T0)
     await db.commit()
     principal = Principal(user_id=user.id, session_id=this.session_id, role=role)
     flow = _google_flow(tmp_path)

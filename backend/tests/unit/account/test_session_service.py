@@ -52,7 +52,7 @@ def _service(db: AsyncSession) -> SessionService:
 
 async def _signed_in(db: AsyncSession, user: User, at: datetime = NOW) -> tuple[str, str]:
     """Start a session at ``at`` and commit; return ``(raw refresh, session id)``."""
-    issued = await _service(db).start(user, SOURCE, at)
+    issued = await _service(db).start_by_user_id(user, SOURCE, at)
     await db.commit()
     return issued.refresh_token, str(issued.session_id)
 
@@ -72,7 +72,7 @@ async def _age(db: AsyncSession, user: User, *, started: datetime, last_seen: da
 async def test_start_records_a_session_and_a_hashed_refresh_token(db: AsyncSession) -> None:
     user = await add_user(db)
 
-    issued = await _service(db).start(user, SOURCE, NOW)
+    issued = await _service(db).start_by_user_id(user, SOURCE, NOW)
     await db.commit()
 
     (row,) = await sessions_of(db, user.id)
@@ -276,7 +276,7 @@ async def test_logout_without_a_usable_token_writes_nothing(
 async def test_logout_of_an_already_ended_session_records_nothing(db: AsyncSession) -> None:
     user = await add_user(db)
     raw, _ = await _signed_in(db, user)
-    await _service(db).revoke_all(user.id, NOW + timedelta(minutes=1))
+    await _service(db).revoke_all_by_user_id(user.id, NOW + timedelta(minutes=1))
     await db.commit()
 
     await _service(db).logout(raw, NOW + timedelta(minutes=2))
@@ -346,7 +346,7 @@ async def test_replacing_this_device_without_a_known_token_writes_nothing(
 async def test_replacing_an_already_ended_session_changes_nothing(db: AsyncSession) -> None:
     user = await add_user(db)
     raw, _ = await _signed_in(db, user)
-    await _service(db).revoke_all(user.id, NOW + timedelta(minutes=1))
+    await _service(db).revoke_all_by_user_id(user.id, NOW + timedelta(minutes=1))
     await db.commit()
 
     await _service(db).end_on_this_device(raw, NOW + timedelta(minutes=2))
@@ -380,7 +380,7 @@ async def test_erasing_source_info_clears_every_session_of_the_account_only(
         await _signed_in(db, user, at)
     await _signed_in(db, other)
 
-    erased = await _service(db).erase_source_info(user.id)
+    erased = await _service(db).erase_source_info_by_user_id(user.id)
     await db.commit()
 
     assert erased == 2
@@ -393,7 +393,7 @@ async def test_erasing_source_info_does_not_commit(db: AsyncSession) -> None:
     user_id = user.id
     await _signed_in(db, user)
 
-    await _service(db).erase_source_info(user_id)
+    await _service(db).erase_source_info_by_user_id(user_id)
     await db.rollback()
 
     (row,) = await sessions_of(db, user_id)

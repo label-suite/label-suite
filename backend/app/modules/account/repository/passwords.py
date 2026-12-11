@@ -11,6 +11,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import AccountPasswordResetRequest, AccountPasswordToken, User
+from app.modules.account.repository.locked_account import LockedAccount, ensure_held
 from app.modules.account.repository.purge_statements import old_password_reset_requests
 from app.modules.account.repository.results import rowcount
 
@@ -74,7 +75,17 @@ class PasswordTokenRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    def add(self, row: AccountPasswordToken) -> None:
+    def add(self, account: LockedAccount, row: AccountPasswordToken) -> None:
+        """Stage a new one-time password link of the locked account for the next flush.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        self.add_by_user_id(row)
+
+    def add_by_user_id(self, row: AccountPasswordToken) -> None:
         """Stage a new password link for insertion at the next flush."""
         self._session.add(row)
 
@@ -110,7 +121,20 @@ class PasswordTokenRepository:
         )
         return rowcount(result) == 1
 
-    async def invalidate_open_for_user(self, user_id: uuid.UUID, now: datetime) -> int:
+    async def invalidate_open_for_user(self, account: LockedAccount, now: datetime) -> int:
+        """Invalidate every open link of the locked account at ``now``.
+
+        Returns:
+            How many links were invalidated.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        return await self.invalidate_open_for_user_by_user_id(account.id, now)
+
+    async def invalidate_open_for_user_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
         """Invalidate every open link of the account at ``now``, of any purpose, expired or not.
 
         Returns:

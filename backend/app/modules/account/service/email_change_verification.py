@@ -172,8 +172,8 @@ class EmailChangeVerificationService:
             raise LinkUnusableError from exc
         if not changed:
             raise AccountUpdateConflictError
-        await self._tokens.invalidate_open_for_user(user_id, now)
-        await self._sessions.revoke_all(user_id, now)
+        await self._tokens.invalidate_open_for_user_by_user_id(user_id, now)
+        await self._sessions.revoke_all_by_user_id(user_id, now)
         signed_out = await self._is_device_of(device_refresh, user_id)
         await self._db.commit()
         return EmailChangeVerified(this_device_signed_out=signed_out)

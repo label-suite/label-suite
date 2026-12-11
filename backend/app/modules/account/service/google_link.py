@@ -162,8 +162,8 @@ class GoogleLinkService:
             )
             if not linked:
                 raise AccountUpdateConflictError
-            await self._email_changes.delete_for_user(principal.user_id)
-            await self._sessions.revoke_all(principal.user_id, now)
+            await self._email_changes.delete_for_user_by_user_id(principal.user_id)
+            await self._sessions.revoke_all_by_user_id(principal.user_id, now)
             entry = google_link_entry(
                 GOOGLE_LINKED_ACTION, user.id, principal.role, None, result.recorded_email
             )

@@ -92,7 +92,7 @@ class PasswordLoginService:
         if locked is None:
             await self._db.rollback()
             raise InvalidCredentialsError
-        issued = await self._sessions.start(locked, source, now)
+        issued = await self._sessions.start_by_user_id(locked, source, now)
         await self._db.commit()
         await self._lockout.succeeded(ticket)
         return issued

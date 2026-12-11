@@ -96,7 +96,7 @@ class _Repository:
         self.calls.append(("complete", previous, now))
         return True
 
-    def insert_candidate_if_absent(
+    def insert_candidate_if_absent_by_user_id(
         self, user_id: uuid.UUID, key: str, confirmed: datetime, eligible: datetime
     ) -> None:
         self.calls.append(("insert", user_id, key, confirmed, eligible))

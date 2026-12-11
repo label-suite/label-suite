@@ -55,12 +55,12 @@ class CollidingRequests(EmailChangeRequestRepository):
         self.collisions = collisions
         self.replaced = 0
 
-    async def replace(self, row: AccountEmailChangeRequest) -> None:
+    async def replace_by_user_id(self, row: AccountEmailChangeRequest) -> None:
         """Collide like a concurrent insert, then behave normally."""
         self.replaced += 1
         if self.replaced <= self.collisions:
             raise IntegrityError("INSERT", {}, Exception("duplicate key"))
-        await super().replace(row)
+        await super().replace_by_user_id(row)
 
 
 def _service(

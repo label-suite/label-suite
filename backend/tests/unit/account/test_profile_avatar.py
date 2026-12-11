@@ -39,7 +39,7 @@ class _CandidateRecorder:
     def __init__(self) -> None:
         self.calls: list[tuple[uuid.UUID, str, datetime, datetime]] = []
 
-    async def upsert(
+    async def upsert_by_user_id(
         self,
         user_id: uuid.UUID,
         object_key: str,

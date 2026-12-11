@@ -46,7 +46,7 @@ def _loader(at: datetime = NOW) -> AccountPrincipalLoader:
 
 async def _claims(db: AsyncSession, user: User) -> AccessClaims:
     service = SessionService(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
-    issued = await service.start(user, SourceInfo(address="", user_agent=""), NOW)
+    issued = await service.start_by_user_id(user, SourceInfo(address="", user_agent=""), NOW)
     await db.commit()
     return AccessTokenCodec(KEYS.access).decode(issued.access_token, now=NOW)
 

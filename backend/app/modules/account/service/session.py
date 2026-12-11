@@ -30,6 +30,7 @@ from app.modules.account.models import AccountRefreshToken, AccountSession, User
 from app.modules.account.repository import (
     AccountSessionRepository,
     Credentials,
+    LockedAccount,
     RefreshTokenRepository,
     UserRepository,
 )
@@ -164,7 +165,34 @@ class SessionService:
         self._csrf_key = csrf_key
         self._policy = policy or SessionPolicy()
 
-    async def start(self, user: User, source: SourceInfo, now: datetime) -> IssuedSession:
+    async def start(
+        self, account: LockedAccount, source: SourceInfo, now: datetime
+    ) -> IssuedSession:
+        """Begin a new session for the locked account with its first refresh token.
+
+        Side effects:
+            Stages one ``account_session`` and one ``account_refresh_token`` row and
+            flushes; does not commit (the caller owns the transaction).
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        row = AccountSession(
+            id=uuid.uuid4(),
+            user_id=account.id,
+            started_at=now,
+            last_seen_at=now,
+            source_info=source.serialise(),
+        )
+        self._sessions.add(account, row)
+        # No ORM relationship orders the inserts, so the session row goes in first.
+        await self._db.flush()
+        return await self._issue(account.user, row, now, account=account)
+
+    async def start_by_user_id(
+        self, user: User, source: SourceInfo, now: datetime
+    ) -> IssuedSession:
         """Begin a new session for ``user`` with its first refresh token.
 
         Side effects:
@@ -178,7 +206,7 @@ class SessionService:
             last_seen_at=now,
             source_info=source.serialise(),
         )
-        self._sessions.add(row)
+        self._sessions.add_by_user_id(row)
         # No ORM relationship orders the inserts, so the session row goes in first.
         await self._db.flush()
         return await self._issue(user, row, now)
@@ -212,12 +240,12 @@ class SessionService:
             raise SessionInvalidError
         user, session = await self._lock_for_refresh(user, session)
         if self._policy.is_expired(session.started_at, session.last_seen_at, now):
-            await self._sessions.revoke(session.id, now, logged_out=False)
+            await self._sessions.revoke_by_user_id(session.id, now, logged_out=False)
             await self._db.commit()
             raise SessionExpiredError
-        if not await self._tokens.consume_if_unused(token.id, now):
+        if not await self._tokens.consume_if_unused_by_user_id(token.id, now):
             await self._second_use(token, user, now)
-        await self._sessions.touch(session.id, now)
+        await self._sessions.touch_by_user_id(session.id, now)
         issued = await self._issue(user, session, now)
         await self._db.commit()
         return issued
@@ -241,10 +269,12 @@ class SessionService:
     async def _second_use(self, token: AccountRefreshToken, user: User, now: datetime) -> None:
         consumed_at = await self._tokens.consumed_at(token.id)
         if consumed_at is not None and self._policy.within_grace(consumed_at, now):
-            if await self._tokens.reissue_if_below(token.id, self._policy.max_grace_reissue):
+            if await self._tokens.reissue_if_below_by_user_id(
+                token.id, self._policy.max_grace_reissue
+            ):
                 return
             raise RefreshConflictError
-        await self._sessions.revoke_all_for_user(user.id, now)
+        await self._sessions.revoke_all_for_user_by_user_id(user.id, now)
         # Committed here because get_db rolls back when the error propagates.
         await self._db.commit()
         raise SessionInvalidError
@@ -269,7 +299,7 @@ class SessionService:
             return
         if self._policy.is_expired(session.started_at, session.last_seen_at, now):
             return
-        if await self._sessions.revoke(session.id, now, logged_out=True):
+        if await self._sessions.revoke_by_user_id(session.id, now, logged_out=True):
             await self._db.commit()
 
     async def end_on_this_device(self, raw_refresh: str, now: datetime) -> None:
@@ -294,7 +324,7 @@ class SessionService:
             return
         if self._policy.is_expired(session.started_at, session.last_seen_at, now):
             return
-        await self._sessions.revoke(session.id, now, logged_out=False)
+        await self._sessions.revoke_by_user_id(session.id, now, logged_out=False)
 
     async def current(self, principal: Principal) -> SessionData:
         """Return the four response fields of the caller ``get_current_principal`` found.
@@ -308,7 +338,42 @@ class SessionService:
             raise AuthenticationRequiredError
         return session_data(user, role=principal.role)
 
-    async def revoke_all(self, user_id: uuid.UUID, now: datetime) -> int:
+    async def revoke_all(self, account: LockedAccount, now: datetime) -> int:
+        """End every active session of the locked account without recording a logout.
+
+        Side effects:
+            Stages the update; does not commit.
+
+        Returns:
+            How many sessions were ended.
+        """
+        return await self._sessions.revoke_all_for_user(account, now)
+
+    async def erase_source_info(self, account: LockedAccount) -> int:
+        """Clear the sign-in source of every session of the locked, deleted account.
+
+        Side effects:
+            Stages the update; the sessions stay, and nothing is committed.
+
+        Returns:
+            How many sessions were cleared.
+        """
+        return await self._sessions.clear_source_info_for_user(account)
+
+    async def revoke_others(
+        self, account: LockedAccount, keep_session_id: uuid.UUID, now: datetime
+    ) -> int:
+        """End every active session of the locked account except ``keep_session_id``.
+
+        Side effects:
+            Stages the update; never writes ``logged_out_at`` and does not commit.
+
+        Returns:
+            How many sessions were ended.
+        """
+        return await self._sessions.revoke_all_except(account, keep_session_id, now)
+
+    async def revoke_all_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
         """End every active session of the account without recording a logout.
 
         Side effects:
@@ -317,9 +382,9 @@ class SessionService:
         Returns:
             How many sessions were ended.
         """
-        return await self._sessions.revoke_all_for_user(user_id, now)
+        return await self._sessions.revoke_all_for_user_by_user_id(user_id, now)
 
-    async def erase_source_info(self, user_id: uuid.UUID) -> int:
+    async def erase_source_info_by_user_id(self, user_id: uuid.UUID) -> int:
         """Clear the sign-in source of every session of the account, when it is deleted.
 
         Side effects:
@@ -328,9 +393,9 @@ class SessionService:
         Returns:
             How many sessions were cleared.
         """
-        return await self._sessions.clear_source_info_for_user(user_id)
+        return await self._sessions.clear_source_info_for_user_by_user_id(user_id)
 
-    async def revoke_others(
+    async def revoke_others_by_user_id(
         self, user_id: uuid.UUID, keep_session_id: uuid.UUID, now: datetime
     ) -> int:
         """End every active session of the account except ``keep_session_id``.
@@ -344,20 +409,29 @@ class SessionService:
         Returns:
             How many sessions were ended.
         """
-        return await self._sessions.revoke_all_except(user_id, keep_session_id, now)
+        return await self._sessions.revoke_all_except_by_user_id(user_id, keep_session_id, now)
 
-    async def _issue(self, user: User, session: AccountSession, now: datetime) -> IssuedSession:
+    async def _issue(
+        self,
+        user: User,
+        session: AccountSession,
+        now: datetime,
+        *,
+        account: LockedAccount | None = None,
+    ) -> IssuedSession:
         raw = new_opaque_token()
         expires_at = self._policy.refresh_expiry(session.started_at, now)
-        self._tokens.add(
-            AccountRefreshToken(
-                id=uuid.uuid4(),
-                session_id=session.id,
-                token_hash=hash_token(raw),
-                issued_at=now,
-                expires_at=expires_at,
-            )
+        token = AccountRefreshToken(
+            id=uuid.uuid4(),
+            session_id=session.id,
+            token_hash=hash_token(raw),
+            issued_at=now,
+            expires_at=expires_at,
         )
+        if account is None:
+            self._tokens.add_by_user_id(token)
+        else:
+            self._tokens.add(account, token)
         await self._db.flush()
         access = self._codec.issue(
             user_id=user.id,

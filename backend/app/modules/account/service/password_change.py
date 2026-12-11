@@ -118,9 +118,9 @@ class PasswordChangeService:
             )
             if not stored:
                 raise AccountUpdateConflictError
-            await self._tokens.invalidate_open_for_user(user_id, now)
-            await self._email_changes.delete_for_user(user_id)
-            await self._sessions.revoke_others(user_id, principal.session_id, now)
+            await self._tokens.invalidate_open_for_user_by_user_id(user_id, now)
+            await self._email_changes.delete_for_user_by_user_id(user_id)
+            await self._sessions.revoke_others_by_user_id(user_id, principal.session_id, now)
             await self._db.commit()
         except BaseException:
             await self._db.rollback()

@@ -181,12 +181,12 @@ class AvatarReclaimService:
                 return
             reference = AvatarReference.parse(current.avatar_url)
             if reference is not None and reference.object_key == candidate.object_key:
-                self._repository.delete(candidate.user_id, candidate.object_key)
+                self._repository.delete_by_user_id(candidate.user_id, candidate.object_key)
                 self._db.commit()
                 counts.still_referenced += 1
                 return
             outcome = self._storage.delete(avatar_scope(candidate.user_id), candidate.object_key)
-            self._repository.delete(candidate.user_id, candidate.object_key)
+            self._repository.delete_by_user_id(candidate.user_id, candidate.object_key)
             self._db.commit()
             if outcome is UploadDeleteOutcome.DELETED:
                 counts.deleted += 1

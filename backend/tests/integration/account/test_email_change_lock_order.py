@@ -104,12 +104,12 @@ class StartingRequests(EmailChangeRequestRepository):
         self.task: asyncio.Task[None] | None = None
         self.finished_before_write: bool | None = None
 
-    async def replace(self, row: AccountEmailChangeRequest) -> None:
+    async def replace_by_user_id(self, row: AccountEmailChangeRequest) -> None:
         """Start the concurrent work, give it time to reach the lock, then replace."""
         self.task = asyncio.create_task(self._concurrent())
         done, _ = await asyncio.wait({self.task}, timeout=0.5)
         self.finished_before_write = bool(done)
-        await super().replace(row)
+        await super().replace_by_user_id(row)
 
 
 @pytest.fixture

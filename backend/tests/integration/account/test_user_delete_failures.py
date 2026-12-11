@@ -198,9 +198,11 @@ class _Managed(ManagedUserRepository):
     async def code_taken(self, code: str) -> bool:
         return await super().code_taken(code) if self._taken is None else self._taken
 
-    async def anonymize_if_deactivated(self, user_id: uuid.UUID, values: AnonymizedValues) -> bool:
+    async def anonymize_if_deactivated_by_user_id(
+        self, user_id: uuid.UUID, values: AnonymizedValues
+    ) -> bool:
         if self._anonymize is None:
-            return await super().anonymize_if_deactivated(user_id, values)
+            return await super().anonymize_if_deactivated_by_user_id(user_id, values)
         return self._anonymize
 
 

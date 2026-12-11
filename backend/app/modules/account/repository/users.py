@@ -9,7 +9,7 @@ from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import User
-from app.modules.account.repository.locked_account import Credentials
+from app.modules.account.repository.locked_account import Credentials, LockedAccount, ensure_held
 from app.modules.account.repository.results import rowcount
 
 __all__ = [
@@ -251,6 +251,102 @@ class UserRepository:
             .execution_options(synchronize_session=False)
         )
         return rowcount(result) == 1
+
+    async def set_profile(self, account: LockedAccount, name: str, contact_info: str) -> None:
+        """Store the locked account's name and contact information and flush.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        account.user.name, account.user.contact_info = name, contact_info
+        await self._session.flush()
+
+    async def set_avatar(self, account: LockedAccount, reference: str | None) -> None:
+        """Store the locked account's avatar reference (``None`` removes it) and flush.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        account.user.avatar_url = reference
+        await self._session.flush()
+
+    async def set_password(self, account: LockedAccount, new_hash: str, *, bump: bool) -> None:
+        """Store ``new_hash`` as the locked account's password and flush.
+
+        Args:
+            account: The locked account.
+            new_hash: The new password hash.
+            bump: Also raise the credential version by one from the value read inside
+                the lock, so every access token of the account stops working.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        account.user.hashed_password = new_hash
+        if bump:
+            account.user.credential_version += 1
+        await self._session.flush()
+
+    async def link_google(
+        self, account: LockedAccount, subject: str, google_email: str | None
+    ) -> None:
+        """Link the Google account, clear the local password, raise the version, and flush.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+            sqlalchemy.exc.IntegrityError: ``subject`` is linked to another account.
+        """
+        ensure_held(account, self._session)
+        user = account.user
+        user.google_subject, user.google_email, user.hashed_password = subject, google_email, None
+        user.credential_version += 1
+        await self._session.flush()
+
+    async def change_google(
+        self, account: LockedAccount, subject: str, google_email: str | None
+    ) -> None:
+        """Replace the linked Google account, raise the credential version, and flush.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+            sqlalchemy.exc.IntegrityError: ``subject`` is linked to another account.
+        """
+        ensure_held(account, self._session)
+        account.user.google_subject, account.user.google_email = subject, google_email
+        account.user.credential_version += 1
+        await self._session.flush()
+
+    async def set_google_email(self, account: LockedAccount, google_email: str | None) -> None:
+        """Store the Email Google reported for the linked account and flush.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        account.user.google_email = google_email
+        await self._session.flush()
+
+    async def change_email(self, account: LockedAccount, new_email: str) -> None:
+        """Store ``new_email``, raise the credential version, and flush.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+            sqlalchemy.exc.IntegrityError: Another account holds ``new_email``.
+        """
+        ensure_held(account, self._session)
+        account.user.email = new_email
+        account.user.credential_version += 1
+        await self._session.flush()
 
     def add(self, user: User) -> None:
         """Stage a new account for insertion at the next flush."""

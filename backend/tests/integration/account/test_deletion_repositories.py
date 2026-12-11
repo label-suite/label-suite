@@ -90,7 +90,7 @@ async def test_an_inactive_account_is_rewritten_in_place(account_db: AsyncSessio
     user = await _full(account_db)
     created, version = user.created_at, user.credential_version
 
-    changed = await ManagedUserRepository(account_db).anonymize_if_deactivated(
+    changed = await ManagedUserRepository(account_db).anonymize_if_deactivated_by_user_id(
         user.id, _values(user)
     )
     await account_db.commit()
@@ -133,7 +133,7 @@ async def test_an_account_that_may_not_be_anonymised_is_left_alone(
         await set_user(account_db, user.id, anonymized_at=NOW, anonymized_code="R4TW9P")
     before = _snapshot(await reload_user(account_db, user.id))
 
-    changed = await ManagedUserRepository(account_db).anonymize_if_deactivated(
+    changed = await ManagedUserRepository(account_db).anonymize_if_deactivated_by_user_id(
         user.id, _values(user)
     )
     await account_db.commit()
@@ -146,7 +146,9 @@ async def test_an_unknown_account_is_not_anonymised(account_db: AsyncSession) ->
     ghost = User(id=uuid.uuid4())
 
     assert (
-        await ManagedUserRepository(account_db).anonymize_if_deactivated(ghost.id, _values(ghost))
+        await ManagedUserRepository(account_db).anonymize_if_deactivated_by_user_id(
+            ghost.id, _values(ghost)
+        )
         is False
     )
 
@@ -172,19 +174,19 @@ async def test_source_info_is_cleared_for_that_account_only(account_db: AsyncSes
     await account_db.commit()
     repository = AccountSessionRepository(account_db)
 
-    cleared = await repository.clear_source_info_for_user(b.id)
+    cleared = await repository.clear_source_info_for_user_by_user_id(b.id)
     await account_db.commit()
 
     assert cleared == 2
     assert [s.source_info for s in await sessions_of(account_db, b.id)] == [None, None]
     assert [s.source_info for s in await sessions_of(account_db, c.id)] != [None]
-    assert await repository.clear_source_info_for_user(b.id) == 0
+    assert await repository.clear_source_info_for_user_by_user_id(b.id) == 0
 
 
 async def test_a_deletion_request_is_recorded(account_db: AsyncSession) -> None:
     user_id = uuid.uuid4()
 
-    await UserDeletionRequestRepository(account_db).add(user_id, NOW)
+    await UserDeletionRequestRepository(account_db).add_by_user_id(user_id, NOW)
     await account_db.commit()
 
     rows = list(await account_db.scalars(select(UserDeletionRequest)))
@@ -239,9 +241,9 @@ async def test_the_audit_personal_data_of_one_account_is_cleared(
     )
     repository = AccountChangeRepository(audit_db)
 
-    cleared = await repository.clear_personal_data_of(b.id)
+    cleared = await repository.clear_personal_data_of_by_user_id(b.id)
     await audit_db.commit()
 
     assert cleared == 2
     assert await _kept(audit_db) == {created: False, renamed: False, status: False, theirs: True}
-    assert await repository.clear_personal_data_of(b.id) == 0
+    assert await repository.clear_personal_data_of_by_user_id(b.id) == 0

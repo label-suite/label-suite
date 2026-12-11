@@ -186,8 +186,8 @@ async def test_01_04_s104_a_credential_change_before_the_update_is_a_conflict(
     user_id, hashed = user.id, user.hashed_password
     sessions = SessionService(account_db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
     source = SourceInfo(address="203.0.113.7", user_agent="pytest")
-    this = await sessions.start(user, source, T0)
-    await sessions.start(user, source, T0)
+    this = await sessions.start_by_user_id(user, source, T0)
+    await sessions.start_by_user_id(user, source, T0)
     await account_db.commit()
     principal = Principal(user_id=user_id, session_id=this.session_id, role="user")
     flow = _google_flow(tmp_path)

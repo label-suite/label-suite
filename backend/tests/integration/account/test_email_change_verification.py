@@ -289,7 +289,7 @@ async def test_01_04_s89_an_administrators_change_cancels_the_pending_one(
     await account_db.execute(
         update(User).where(User.id == user.id).values(email="admin-set@example.com")
     )
-    await EmailChangeRequestRepository(account_db).delete_for_user(user.id)
+    await EmailChangeRequestRepository(account_db).delete_for_user_by_user_id(user.id)
     await account_db.commit()
 
     _assert_unusable(await verify(registration_client, token))

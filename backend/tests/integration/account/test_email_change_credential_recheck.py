@@ -168,12 +168,12 @@ class StartingRequests(EmailChangeRequestRepository):
         self.task: asyncio.Task[None] | None = None
         self.finished_before_write: bool | None = None
 
-    async def replace(self, row: AccountEmailChangeRequest) -> None:
+    async def replace_by_user_id(self, row: AccountEmailChangeRequest) -> None:
         """Start the concurrent work, let it block on the lock, then replace."""
         self.task = asyncio.create_task(self._concurrent())
         done, _ = await asyncio.wait({self.task}, timeout=0.5)
         self.finished_before_write = bool(done)
-        await super().replace(row)
+        await super().replace_by_user_id(row)
 
 
 class _Case:
@@ -187,7 +187,7 @@ class _Case:
             user = await add_user(self.db, email=EMAIL, plain=None, google_subject=GOOGLE_SUBJECT)
         else:
             user = await add_user(self.db, email=EMAIL)
-        session = await _sessions(self.db).start(user, SOURCE, datetime.now(UTC))
+        session = await _sessions(self.db).start_by_user_id(user, SOURCE, datetime.now(UTC))
         await self.db.commit()
         return user, Principal(user_id=user.id, session_id=session.session_id, role="user")
 
@@ -308,7 +308,7 @@ async def test_a_resend_after_a_credential_change_cancelled_its_row_is_not_found
     """The conditional rotation finds no row: ``404``, no row comes back, no mail."""
     user = await add_user(account_db, email=EMAIL)
     user_id = user.id
-    session = await _sessions(account_db).start(user, SOURCE, datetime.now(UTC))
+    session = await _sessions(account_db).start_by_user_id(user, SOURCE, datetime.now(UTC))
     await account_db.commit()
     principal = Principal(user_id=user_id, session_id=session.session_id, role="user")
     await add_pending(account_db, user_id, OLD_PENDING)
@@ -337,7 +337,7 @@ async def test_a_credential_change_started_after_the_lock_waits_and_cancels_the_
     """The submit holds the account's row; the password change commits after it and cancels."""
     user = await add_user(account_db, email=EMAIL)
     user_id = user.id
-    session = await _sessions(account_db).start(user, SOURCE, datetime.now(UTC))
+    session = await _sessions(account_db).start_by_user_id(user, SOURCE, datetime.now(UTC))
     await account_db.commit()
     principal = Principal(user_id=user_id, session_id=session.session_id, role="user")
 

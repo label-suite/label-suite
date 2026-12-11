@@ -222,7 +222,7 @@ class UserInvitationService:
         delivery = await self._send(email, name, link)
         try:
             await self._recheck(user_id, email)
-            await self._tokens.invalidate_open_for_user(user_id, now)
+            await self._tokens.invalidate_open_for_user_by_user_id(user_id, now)
             self._add_link(user_id, raw, now)
             self._record(principal, user_id, "user.setup_mail_resent", now, {}, delivery)
             await self._db.commit()
@@ -252,7 +252,7 @@ class UserInvitationService:
             raise SetupNotPendingError
 
     def _add_link(self, user_id: uuid.UUID, raw: str, now: datetime) -> None:
-        self._tokens.add(
+        self._tokens.add_by_user_id(
             AccountPasswordToken(
                 id=uuid.uuid4(),
                 user_id=user_id,

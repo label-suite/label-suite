@@ -115,7 +115,7 @@ async def test_inserting_an_existing_candidate_keeps_both_times(
     first = (NOW, NOW + timedelta(hours=24))
     later = (NOW + timedelta(hours=6), NOW + timedelta(hours=30))
 
-    _write(sweeps, "insert_candidate_if_absent", user.id, key, *first)
-    _write(sweeps, "insert_candidate_if_absent", user.id, key, *later)
+    _write(sweeps, "insert_candidate_if_absent_by_user_id", user.id, key, *first)
+    _write(sweeps, "insert_candidate_if_absent_by_user_id", user.id, key, *later)
 
     assert sweeps.candidates() == {(user.id, key): first}

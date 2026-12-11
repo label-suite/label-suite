@@ -273,7 +273,7 @@ class AvatarOrphanSweepService:
         reference = AvatarReference.parse(locked.avatar_url)
         if reference is not None and reference.object_key == item.object_key:
             return "referenced"
-        self._repository.insert_candidate_if_absent(
+        self._repository.insert_candidate_if_absent_by_user_id(
             user_id, item.object_key, now, self._retention.eligible_at(now)
         )
         return "confirmed"

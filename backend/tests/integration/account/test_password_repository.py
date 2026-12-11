@@ -72,7 +72,7 @@ async def test_add_stages_a_link_that_the_caller_commits(account_db: AsyncSessio
     user = await add_user(account_db, email=EMAIL)
     row = _link(user)
 
-    PasswordTokenRepository(account_db).add(row)
+    PasswordTokenRepository(account_db).add_by_user_id(row)
     await account_db.commit()
 
     assert (await _fresh(account_db, row.id)).user_id == user.id
@@ -149,7 +149,9 @@ async def test_invalidation_reaches_open_links_even_when_expired(
     others = await _stored(account_db, _link(other))
     at = T0 + timedelta(minutes=3)
 
-    count = await PasswordTokenRepository(account_db).invalidate_open_for_user(user.id, at)
+    count = await PasswordTokenRepository(account_db).invalidate_open_for_user_by_user_id(
+        user.id, at
+    )
     await account_db.commit()
 
     assert count == 1
@@ -164,9 +166,9 @@ async def test_invalidation_frees_the_open_link_slot(account_db: AsyncSession) -
     first = await _stored(account_db, _link(user, purpose="invite"))
     tokens = PasswordTokenRepository(account_db)
 
-    await tokens.invalidate_open_for_user(user.id, T0)
+    await tokens.invalidate_open_for_user_by_user_id(user.id, T0)
     second = _link(user)
-    tokens.add(second)
+    tokens.add_by_user_id(second)
     await account_db.commit()
 
     assert (await _fresh(account_db, first.id)).invalidated_at == T0

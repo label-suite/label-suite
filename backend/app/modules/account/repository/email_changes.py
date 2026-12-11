@@ -15,6 +15,7 @@ from sqlalchemy import delete, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import AccountEmailChangeRequest
+from app.modules.account.repository.locked_account import LockedAccount, ensure_held
 from app.modules.account.repository.results import rowcount
 
 __all__ = ["EmailChangeRequestRepository", "EmailChangeSnapshot"]
@@ -77,7 +78,17 @@ class EmailChangeRequestRepository:
         )
         return result.scalar_one_or_none()
 
-    async def replace(self, row: AccountEmailChangeRequest) -> None:
+    async def replace(self, account: LockedAccount, row: AccountEmailChangeRequest) -> None:
+        """Replace the locked account's pending change with ``row``'s values.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        await self.replace_by_user_id(row)
+
+    async def replace_by_user_id(self, row: AccountEmailChangeRequest) -> None:
         """Delete the account's current row, if any, and insert ``row``'s values instead.
 
         Both are statements rather than unit-of-work changes, so a previously loaded row
@@ -89,7 +100,7 @@ class EmailChangeRequestRepository:
             IntegrityError: Another transaction inserted a row for the account first
                 (PostgreSQL); the caller rolls back.
         """
-        await self.delete_for_user(row.user_id)
+        await self.delete_for_user_by_user_id(row.user_id)
         await self._session.execute(
             insert(AccountEmailChangeRequest).values(
                 user_id=row.user_id,
@@ -191,7 +202,20 @@ class EmailChangeRequestRepository:
         )
         return rowcount(result) == 1
 
-    async def delete_for_user(self, user_id: uuid.UUID) -> int:
+    async def delete_for_user(self, account: LockedAccount) -> int:
+        """Delete the locked account's pending change, if any; cancelling it.
+
+        Returns:
+            How many rows were deleted.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        return await self.delete_for_user_by_user_id(account.id)
+
+    async def delete_for_user_by_user_id(self, user_id: uuid.UUID) -> int:
         """Delete the account's pending change, if any; cancelling it.
 
         Returns:

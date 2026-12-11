@@ -336,7 +336,7 @@ class EmailChangeService:
             expires_at=self._policy.expires_at(now),
             last_sent_at=now,
         )
-        await self._requests.replace(row)
+        await self._requests.replace_by_user_id(row)
         await self._db.commit()
         return _Written(raw_token=raw_token, previous=previous)
 

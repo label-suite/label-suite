@@ -207,17 +207,17 @@ class UserDeletionService:
     ) -> None:
         """Stage every write of the deletion, in order; the caller commits."""
         now = values.anonymized_at
-        if not await self._managed.anonymize_if_deactivated(user_id, values):
+        if not await self._managed.anonymize_if_deactivated_by_user_id(user_id, values):
             raise AccountUpdateConflictError
-        await self._deletion_requests.add(user_id, now)
-        await self._sessions.revoke_all(user_id, now)
-        await self._sessions.erase_source_info(user_id)
-        await self._tokens.invalidate_open_for_user(user_id, now)
-        await self._email_changes.delete_for_user(user_id)
+        await self._deletion_requests.add_by_user_id(user_id, now)
+        await self._sessions.revoke_all_by_user_id(user_id, now)
+        await self._sessions.erase_source_info_by_user_id(user_id)
+        await self._tokens.invalidate_open_for_user_by_user_id(user_id, now)
+        await self._email_changes.delete_for_user_by_user_id(user_id)
         if avatar is not None:
-            await self._avatar_reclaims.upsert(user_id, avatar.object_key, now, now)
+            await self._avatar_reclaims.upsert_by_user_id(user_id, avatar.object_key, now, now)
         self._record(principal, user_id, now)
-        await self._changes.clear_personal_data_of(user_id)
+        await self._changes.clear_personal_data_of_by_user_id(user_id)
 
     def _record(self, principal: Principal, user_id: uuid.UUID, now: datetime) -> None:
         entry = AuditEntry(

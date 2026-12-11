@@ -159,9 +159,9 @@ class PasswordLinkService:
         user.hashed_password = hashed
         user.credential_version += 1
         await self._db.flush()
-        await self._tokens.invalidate_open_for_user(user.id, now)
-        await self._email_changes.delete_for_user(user.id)
-        await self._sessions.revoke_all(user.id, now)
+        await self._tokens.invalidate_open_for_user_by_user_id(user.id, now)
+        await self._email_changes.delete_for_user_by_user_id(user.id)
+        await self._sessions.revoke_all_by_user_id(user.id, now)
         await self._db.commit()
         return purpose
 

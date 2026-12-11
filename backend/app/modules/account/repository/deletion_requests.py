@@ -11,6 +11,7 @@ from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import UserDeletionRequest
+from app.modules.account.repository.locked_account import LockedAccount, ensure_held
 
 __all__ = ["UserDeletionRequestRepository"]
 
@@ -25,7 +26,17 @@ class UserDeletionRequestRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def add(self, user_id: uuid.UUID, requested_at: datetime) -> None:
+    async def add(self, account: LockedAccount, requested_at: datetime) -> None:
+        """Stage the record of the locked, deleted account and flush it.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        await self.add_by_user_id(account.id, requested_at)
+
+    async def add_by_user_id(self, user_id: uuid.UUID, requested_at: datetime) -> None:
         """Stage the record of one deleted account and flush it.
 
         Args:

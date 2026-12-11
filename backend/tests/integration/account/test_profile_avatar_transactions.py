@@ -360,19 +360,19 @@ async def test_earlier_or_equal_retry_never_moves_the_candidate_deadline_earlier
     detached_at = datetime(2026, 12, 2, 8, 0, tzinfo=UTC)
     repository = AsyncAvatarReclaimRepository(account_db)
 
-    await repository.upsert(
+    await repository.upsert_by_user_id(
         owner,
         object_key,
         detached_at,
         detached_at + timedelta(hours=24),
     )
-    await repository.upsert(
+    await repository.upsert_by_user_id(
         owner,
         object_key,
         detached_at - timedelta(hours=5),
         detached_at + timedelta(hours=19),
     )
-    await repository.upsert(
+    await repository.upsert_by_user_id(
         owner,
         object_key,
         detached_at,

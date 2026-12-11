@@ -245,8 +245,8 @@ class GoogleAccountChangeService:
         locked.google_subject = subject
         locked.google_email = result.display_email
         locked.credential_version += 1
-        await self._email_changes.delete_for_user(locked.id)
-        await self._sessions.revoke_all(locked.id, now)
+        await self._email_changes.delete_for_user_by_user_id(locked.id)
+        await self._sessions.revoke_all_by_user_id(locked.id, now)
         entry = google_link_entry(
             GOOGLE_CHANGED_ACTION, locked.id, principal.role, previous, result.recorded_email
         )

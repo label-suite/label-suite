@@ -24,6 +24,7 @@ from starlette.types import Message, Receive, Scope, Send
 from app.mail import DispatchStatus, MailDispatch, MailMessage
 from app.main import create_app
 from app.modules.account.models import AccountPasswordResetRequest, AccountPasswordToken, User
+from app.modules.account.repository import LockedAccount
 from app.modules.account.service import (
     PasswordResetMailComposer,
     PasswordResetPolicy,
@@ -66,10 +67,16 @@ class Recorder:
     async def count_since(self, normalized_email: str, since: datetime) -> int:
         return 0
 
-    async def invalidate_open_for_user(self, user_id: uuid.UUID, now: datetime) -> int:
+    async def invalidate_open_for_user_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
+        return 0
+
+    async def invalidate_open_for_user(self, account: LockedAccount, now: datetime) -> int:
         return 0
 
     def add(self, row: AccountPasswordResetRequest | AccountPasswordToken) -> None:
+        return None
+
+    def add_by_user_id(self, row: AccountPasswordToken) -> None:
         return None
 
     async def enqueue(self, message: MailMessage) -> MailDispatch:

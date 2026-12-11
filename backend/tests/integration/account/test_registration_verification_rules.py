@@ -115,7 +115,7 @@ async def test_verify_ends_the_replaced_session_without_a_logout(
     account_db: AsyncSession, tmp_path: Path, publish: PublishSpy
 ) -> None:
     signed_in = await add_user(account_db, email="a@example.com")
-    previous = await _sessions(account_db).start(signed_in, SOURCE, T0)
+    previous = await _sessions(account_db).start_by_user_id(signed_in, SOURCE, T0)
     await account_db.commit()
     service = _service(account_db, tmp_path)
     token = await _token_at(service, publish, "fresh@example.com")
@@ -132,7 +132,7 @@ async def test_an_unusable_link_leaves_the_replaced_session_alone(
 ) -> None:
     signed_in = await add_user(account_db, email="a@example.com")
     signed_in_id = signed_in.id
-    previous = await _sessions(account_db).start(signed_in, SOURCE, T0)
+    previous = await _sessions(account_db).start_by_user_id(signed_in, SOURCE, T0)
     await account_db.commit()
     service = _service(account_db, tmp_path)
 

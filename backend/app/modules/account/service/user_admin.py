@@ -143,9 +143,9 @@ class UserAdminService:
         if email_changed:
             await self._run(self._change_email(user, email, now))
         if name != user.name:
-            await self._run(self._managed.set_name(user_id, name))
+            await self._run(self._managed.set_name_by_user_id(user_id, name))
         if role != old_role:
-            await self._run(self._managed.set_role(user_id, role))
+            await self._run(self._managed.set_role_by_user_id(user_id, role))
         self._record(recorder, "user.updated", user_id, actor, before, after)
         self._record(
             recorder, "user.role_changed", user_id, actor, {"role": old_role}, {"role": role}
@@ -189,10 +189,10 @@ class UserAdminService:
             await self._db.rollback()
             return await self._data(user_id, signed_out=False)
         if active:
-            changed = await self._run(self._managed.activate_if_inactive(user_id))
+            changed = await self._run(self._managed.activate_if_inactive_by_user_id(user_id))
         else:
             await self._run(self._check_may_lose_admin(user))
-            changed = await self._run(self._managed.deactivate_if_active(user_id))
+            changed = await self._run(self._managed.deactivate_if_active_by_user_id(user_id))
             await self._run(self._end_access(user_id, now))
         if not changed:
             await self._db.rollback()
@@ -256,9 +256,9 @@ class UserAdminService:
 
     async def _end_access(self, user_id: uuid.UUID, now: datetime) -> None:
         """End the account's sessions, password links and pending Email change."""
-        await self._sessions.revoke_all(user_id, now)
-        await self._tokens.invalidate_open_for_user(user_id, now)
-        await self._email_changes.delete_for_user(user_id)
+        await self._sessions.revoke_all_by_user_id(user_id, now)
+        await self._tokens.invalidate_open_for_user_by_user_id(user_id, now)
+        await self._email_changes.delete_for_user_by_user_id(user_id)
 
     def _record(
         self,

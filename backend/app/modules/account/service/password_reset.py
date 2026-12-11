@@ -244,9 +244,9 @@ class PasswordResetService:
         if account is not None and may_sign_in(account):
             account = await self._locked(account.id, normalized)
         if account is not None and may_sign_in(account):
-            await self._tokens.invalidate_open_for_user(account.id, now)
+            await self._tokens.invalidate_open_for_user_by_user_id(account.id, now)
             raw_token = new_opaque_token()
-            self._tokens.add(
+            self._tokens.add_by_user_id(
                 AccountPasswordToken(
                     id=uuid.uuid4(),
                     user_id=account.id,

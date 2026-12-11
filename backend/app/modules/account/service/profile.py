@@ -246,7 +246,7 @@ class ProfileService:
                 previous = AvatarReference.parse(user.avatar_url)
                 user.avatar_url = reference
                 if previous is not None and previous.encode() != reference:
-                    await self._avatar_reclaims.upsert(
+                    await self._avatar_reclaims.upsert_by_user_id(
                         user_id,
                         previous.object_key,
                         now,

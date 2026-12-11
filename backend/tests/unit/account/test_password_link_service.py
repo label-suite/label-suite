@@ -18,6 +18,7 @@ from typing import Any, cast
 import pytest
 
 from app.modules.account.models import AccountPasswordToken, User
+from app.modules.account.repository import LockedAccount
 from app.modules.account.service import LinkUnusableError, PasswordLinkService
 
 NOW = datetime(2026, 11, 29, 8, 0, tzinfo=UTC)
@@ -92,15 +93,29 @@ class Recorder:
         self.events.append("use_if_usable")
         return self.usable
 
-    async def invalidate_open_for_user(self, user_id: uuid.UUID, now: datetime) -> int:
+    async def invalidate_open_for_user_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
         self.events.append("invalidate_open_for_user")
         return 0
 
-    async def delete_for_user(self, user_id: uuid.UUID) -> int:
+    async def delete_for_user_by_user_id(self, user_id: uuid.UUID) -> int:
         self.events.append("delete_for_user")
         return 1
 
-    async def revoke_all(self, user_id: uuid.UUID, now: datetime) -> int:
+    async def revoke_all_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
+        self.events.append("revoke_all")
+        if self.fail_revoke:
+            raise RuntimeError("revocation failed")
+        return 1
+
+    async def invalidate_open_for_user(self, account: LockedAccount, now: datetime) -> int:
+        self.events.append("invalidate_open_for_user")
+        return 0
+
+    async def delete_for_user(self, account: LockedAccount) -> int:
+        self.events.append("delete_for_user")
+        return 1
+
+    async def revoke_all(self, account: LockedAccount, now: datetime) -> int:
         self.events.append("revoke_all")
         if self.fail_revoke:
             raise RuntimeError("revocation failed")

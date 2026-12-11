@@ -118,7 +118,7 @@ class _World:
 async def _world(db: AsyncSession) -> tuple[_World, str]:
     admin = await add_user(db, email="admin@example.com", role="super_admin")
     ann = await add_user(db, email="ann@example.com", name="Ann Lin")
-    issued = await _sessions(db).start(ann, SOURCE, NOW)
+    issued = await _sessions(db).start_by_user_id(ann, SOURCE, NOW)
     await db.commit()
     return _World(db, admin, ann, issued.session_id), issued.refresh_token
 

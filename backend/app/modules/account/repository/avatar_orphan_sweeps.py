@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.upload_listing import UploadListCursor
 from app.modules.account.models.avatar_reclaims import AccountAvatarOrphanScanCursor
 from app.modules.account.repository.avatar_reclaims import candidate_insert, dialect_insert
+from app.modules.account.repository.locked_account import LockedAccount, ensure_held
 from app.modules.account.repository.results import rowcount
 
 __all__ = ["AVATAR_SCAN_SCOPE", "AvatarOrphanSweepRepository"]
@@ -120,6 +121,24 @@ class AvatarOrphanSweepRepository:
         return rowcount(completed) == 1
 
     def insert_candidate_if_absent(
+        self,
+        account: LockedAccount,
+        object_key: str,
+        confirmed_at: datetime,
+        eligible_at: datetime,
+    ) -> None:
+        """Record a first confirmation for the locked account unless one already exists.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
+        """
+        ensure_held(account, self._session)
+        self.insert_candidate_if_absent_by_user_id(
+            account.id, object_key, confirmed_at, eligible_at
+        )
+
+    def insert_candidate_if_absent_by_user_id(
         self, user_id: uuid.UUID, object_key: str, confirmed_at: datetime, eligible_at: datetime
     ) -> None:
         """Record a first confirmation unless the object already has a candidate.

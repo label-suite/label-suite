@@ -112,7 +112,7 @@ class GoogleLoginService:
             user, linked = await self._account_for(result.identity, now)
             if user.google_email != result.display_email:
                 user.google_email = result.display_email
-            issued = await self._sessions.start(user, source, now)
+            issued = await self._sessions.start_by_user_id(user, source, now)
             if linked:
                 entry = google_link_entry(
                     GOOGLE_LINKED_ACTION, user.id, user.role, None, result.recorded_email
@@ -156,8 +156,8 @@ class GoogleLoginService:
         user.google_subject = identity.subject
         user.hashed_password = None
         user.credential_version += 1
-        await self._email_changes.delete_for_user(user.id)
-        await self._sessions.revoke_all(user.id, now)
+        await self._email_changes.delete_for_user_by_user_id(user.id)
+        await self._sessions.revoke_all_by_user_id(user.id, now)
         return user, True
 
 

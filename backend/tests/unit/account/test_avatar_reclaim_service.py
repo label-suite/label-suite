@@ -62,7 +62,7 @@ class _ReclaimRepositoryStandIn:
     def lock_user_and_get_avatar(self, _user_id: uuid.UUID) -> LockedAvatar | None:
         return self._locked_avatar
 
-    def delete(self, _user_id: uuid.UUID, _object_key: str) -> int:
+    def delete_by_user_id(self, _user_id: uuid.UUID, _object_key: str) -> int:
         raise AssertionError("a retained failure must not delete its candidate")
 
 

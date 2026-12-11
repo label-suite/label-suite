@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import User
-from app.modules.account.repository import UserRepository
+from app.modules.account.repository import LockedAccount, UserRepository
 from app.modules.account.service import (
     AccountUpdateConflictError,
     EmailChangeVerificationService,
@@ -47,7 +47,11 @@ NEW = "new@example.com"
 class RevocationFails(SessionService):
     """A ``SessionService`` whose ``revoke_all`` fails the way a lost database would."""
 
-    async def revoke_all(self, user_id: uuid.UUID, now: datetime) -> int:
+    async def revoke_all_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
+        """Fail before revoking anything."""
+        raise RuntimeError("revoke_all failed")
+
+    async def revoke_all(self, account: LockedAccount, now: datetime) -> int:
         """Fail before revoking anything."""
         raise RuntimeError("revoke_all failed")
 

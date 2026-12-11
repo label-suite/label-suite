@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.cookies import OIDC_FLOW_COOKIE
 from app.core.tokens import sign_payload, verify_payload
+from app.modules.account.repository import LockedAccount
 from app.modules.account.service import SessionService
 from tests.factories.accounts import PLAIN, add_user, reload_user, sessions_of
 from tests.support.browser import Browser, cleared
@@ -387,7 +388,10 @@ async def test_an_audit_record_that_cannot_be_written_undoes_the_change(
 class FailingSessions(SessionService):
     """A real ``SessionService`` whose ``revoke_all`` fails, a late step of the change."""
 
-    async def revoke_all(self, user_id: uuid.UUID, now: datetime) -> int:
+    async def revoke_all_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
+        raise RuntimeError("revoking failed")
+
+    async def revoke_all(self, account: LockedAccount, now: datetime) -> int:
         raise RuntimeError("revoking failed")
 
 

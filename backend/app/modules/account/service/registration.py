@@ -237,7 +237,7 @@ class RegistrationService:
         await self._requests.invalidate_open_for_email(user.email, now)
         if replaced_refresh:
             await self._sessions.end_on_this_device(replaced_refresh, now)
-        issued = await self._sessions.start(user, source, now)
+        issued = await self._sessions.start_by_user_id(user, source, now)
         await self._db.commit()
         return issued
 

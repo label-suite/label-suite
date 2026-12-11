@@ -52,7 +52,7 @@ class RevocationFailedError(RuntimeError):
 class FailingSessions(SessionService):
     """A real ``SessionService`` whose ``revoke_others`` fails after the other writes."""
 
-    async def revoke_others(
+    async def revoke_others_by_user_id(
         self, user_id: uuid.UUID, keep_session_id: uuid.UUID, now: datetime
     ) -> int:
         raise RevocationFailedError
@@ -143,8 +143,8 @@ async def _two_devices(db: AsyncSession) -> Setup:
     """Sign the account in on two devices; read every value before any rollback expires it."""
     user = await add_user(db)
     sessions = _sessions(db)
-    this = await sessions.start(user, SOURCE, T0)
-    await sessions.start(user, SOURCE, T0 + timedelta(seconds=1))
+    this = await sessions.start_by_user_id(user, SOURCE, T0)
+    await sessions.start_by_user_id(user, SOURCE, T0 + timedelta(seconds=1))
     await db.commit()
     raw = await add_password_link(db, user, created_at=T0)
     principal = Principal(user_id=user.id, session_id=this.session_id, role="user")
