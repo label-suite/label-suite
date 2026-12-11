@@ -300,13 +300,13 @@
 
 ## 5. 常駐文件校正與規則文件（可平行）
 
-- [ ] 5.1 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（sd §常駐文件異動；D11）
+- [x] 5.1 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（sd §常駐文件異動；D11）
   - §account 的「帳號寫入入口（規劃中）」小節：拿掉「規劃中」，前提與錯誤對照表、classDiagram、兩道 CI 檢查依實際程式校正。
   - §account 的分層表、classDiagram 與主要情境中仍提到舊鎖法（`lock_for_sign_in`、`lock_if_credentials_unchanged`、`lock_user_and_get_avatar`、`lock_active_admins` 等）的地方改成入口。
   - 1.1 採用的 `ensure_held` 判斷方式照實寫。
   - §決策紀錄 新增一列「已落地並依實作校正」。
   - 驗證：`grep -nE "lock_for_sign_in|_lock_for_refresh|lock_if_credentials_unchanged|lock_user_and_get_avatar|lock_active_admins|規劃中" docs/diagrams/architecture/backend-modules.mdx` 只剩決策紀錄的列；`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@backend-developer]
-- [ ] 5.2 依實作校正 `docs/diagrams/architecture/error-codes.mdx`（api-contract §常駐文件異動；D11）
+- [x] 5.2 依實作校正 `docs/diagrams/architecture/error-codes.mdx`（api-contract §常駐文件異動；D11）
   - §通用碼 `AUTH_REQUIRED` 的產生位置與端點欄照實際的 service 名稱校正。
   - §account `ACCOUNT_UPDATE_CONFLICT` 確認已無 `createEmailChangeVerification`。
   - 其餘 `account` 碼產生位置提到的舊鎖法改成入口。
