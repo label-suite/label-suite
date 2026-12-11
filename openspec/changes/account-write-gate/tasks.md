@@ -413,7 +413,7 @@
     - §決策紀錄 補一列。
   - `docs/diagrams/architecture/backend-modules.mdx` §決策紀錄 較早那列（`account` 加帳號寫入入口）裡的連結，文字仍是「§帳號寫入入口（規劃中）」。**已由 backend-developer 在 6.6 一併改好**（常駐文件歸寫程式的角色，`openspec/config.yaml` rules.tasks）：連結文字改成「§帳號寫入入口」，錨點 `#帳號寫入入口`。改成指向現在的 §帳號寫入入口 標題，文字與錨點一致；那一列的其他內容不改。
   - 驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過；連結在文件站錨點清單中存在。[@technical-writer]
-- [ ] 6.8 本組收尾：跑共同約定的後端全套檢查七項，兩種資料庫都跑，PostgreSQL 0 skipped。本組不改 API，第 6、7 項要沒有差異；`backend/openapi.json` 與 `frontend/src/api/generated/` 不變，與 api-contract 一致。另外確認 `grep -rn "LockedAccount(" backend/app` 只出現在 `service/account_gate.py`，`grep -rn "claim_minting_seal" backend/app` 只出現在 `repository/locked_account.py` 的定義與 `service/account_gate.py` 的那一處呼叫。[@backend-developer]
+- [x] 6.8 本組收尾：跑共同約定的後端全套檢查七項，兩種資料庫都跑，PostgreSQL 0 skipped。本組不改 API，第 6、7 項要沒有差異；`backend/openapi.json` 與 `frontend/src/api/generated/` 不變，與 api-contract 一致。另外確認 `grep -rn "LockedAccount(" backend/app` 只出現在 `service/account_gate.py`，`grep -rn "claim_minting_seal" backend/app` 只出現在 `repository/locked_account.py` 的定義與 `service/account_gate.py` 的那一處呼叫。[@backend-developer]
 
 ## Workflow follow-up
 
