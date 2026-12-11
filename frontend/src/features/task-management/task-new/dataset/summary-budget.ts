@@ -1,6 +1,8 @@
 /**
- * The total budget of one file's summary (task-new-basics design D2; Codex
- * fifth review of #759). Per-string caps alone still let a wide dataset build
+ * The total budget of one file's summary, the whole `FileSummary` with its
+ * record sources (task-new-basics design D2; Codex fifth and sixth reviews of
+ * #759). The candidates and source path are counted first; the source fills
+ * what is left. Per-string caps alone still let a wide dataset build
  * views of hundreds of megabytes, so the Worker fits the views into a budget
  * in a fixed order, and the page refuses a summary over it.
  *

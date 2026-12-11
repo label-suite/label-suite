@@ -12,7 +12,7 @@
  * first-level key set as the files already uploaded.
  */
 import { summarizeRecords, type SourceSummary } from "./field-profile";
-import { SUMMARY_BUDGET } from "./summary-budget";
+import { SUMMARY_BUDGET, payloadWeight } from "./summary-budget";
 import {
   decodeDatasetText,
   extractRecords,
@@ -23,6 +23,7 @@ import {
   sameKeySet,
   type AppendContext,
   type DatasetBlockReason,
+  type DatasetRecord,
   type RecordSourceCandidate,
   type SourcePath,
 } from "./record-source";
@@ -76,9 +77,31 @@ export interface PreviewPage {
 export const MAX_SOURCE_CANDIDATES = 100;
 
 /**
+ * The whole summary within `budget`: the candidates and the path come first
+ * (their `source: null` weighs the 1 the source then replaces), the source
+ * fills what is left; unreadable when they and its essentials do not fit.
+ */
+function fitFileSummary(
+  candidates: RecordSourceCandidate[],
+  sourcePath: SourcePath | null,
+  records: DatasetRecord[] | null,
+  budget: number,
+): DatasetReadOutcome {
+  const outer = payloadWeight({ candidates, sourcePath, source: null }) - 1;
+  if (outer > budget) return { status: "blocked", reason: "unreadable" };
+  if (records === null)
+    return { status: "accepted", summary: { candidates, sourcePath, source: null } };
+  const source = summarizeRecords(records, budget - outer);
+  return source === null
+    ? { status: "blocked", reason: "unreadable" }
+    : { status: "accepted", summary: { candidates, sourcePath, source } };
+}
+
+/**
  * Runs the checks on the decoded text and summarizes the requested source
- * within `budget`; a source whose essentials exceed it makes the file
- * unreadable.
+ * within `budget`, which covers the whole `FileSummary`: the candidates and
+ * the source path are counted first and the source fills what is left. When
+ * they and the source's essentials do not fit, the file is unreadable.
  */
 export function analyzeDatasetText(
   text: string,
@@ -98,9 +121,7 @@ export function analyzeDatasetText(
   const candidates = findRecordSources(parsed.root).slice(0, MAX_SOURCE_CANDIDATES);
   const sourcePath = request.sourcePath ?? append?.sourcePath ?? candidates[0]?.path ?? null;
   const records = sourcePath === null ? null : extractRecords(parsed.root, sourcePath);
-  const source = records === null ? null : summarizeRecords(records, budget);
-  if (records !== null && source === null) return { status: "blocked", reason: "unreadable" };
-  return { status: "accepted", summary: { candidates, sourcePath, source } };
+  return fitFileSummary(candidates, sourcePath, records, budget);
 }
 
 /** Decodes the bytes strictly, then runs `analyzeDatasetText`. */

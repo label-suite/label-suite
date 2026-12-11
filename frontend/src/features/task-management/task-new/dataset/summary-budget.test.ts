@@ -79,4 +79,34 @@ describe("summarizeRecords within the budget", () => {
       reason: "unreadable",
     });
   });
+
+  it("counts the candidates and source path in the budget: too heavy together is unreadable", () => {
+    // 100 record sources, each under a 1,000-character key.
+    const root = Object.fromEntries(
+      Array.from({ length: 100 }, (_, index) => [
+        `${String(index).padStart(3, "0")}${"k".repeat(997)}`,
+        [{ a: "x" }, { a: "y" }],
+      ]),
+    );
+    const text = JSON.stringify(root);
+    const request = { append: null, sourcePath: null };
+    const roomy = analyzeDatasetText(text, request);
+    if (roomy.status !== "accepted" || roomy.summary.source === null) {
+      throw new Error("expected an accepted summary");
+    }
+    const sourceOnly = payloadWeight(roomy.summary.source);
+    expect(payloadWeight(roomy.summary)).toBeGreaterThan(sourceOnly + 100_000);
+
+    // The source alone fits this budget; with the candidates it does not.
+    expect(analyzeDatasetText(text, request, sourceOnly + 10)).toEqual({
+      status: "blocked",
+      reason: "unreadable",
+    });
+    for (const budget of [payloadWeight(roomy.summary), payloadWeight(roomy.summary) - 5]) {
+      const fitted = analyzeDatasetText(text, request, budget);
+      expect(fitted.status === "accepted" && payloadWeight(fitted.summary)).toBeLessThanOrEqual(
+        budget,
+      );
+    }
+  });
 });

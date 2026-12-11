@@ -291,6 +291,8 @@ function readSummary(value: unknown): FileSummary | null {
   if (!list(candidates, MAX_CANDIDATES, isCandidate)) return null;
   if (sourcePath !== null && !isPath(sourcePath)) return null;
   if (source !== null && !isSourceSummary(source)) return null;
+  // The budget covers the whole summary, not only its source.
+  if (payloadWeight(value) > SUMMARY_BUDGET) return null;
   return { candidates, sourcePath, source };
 }
 

@@ -146,4 +146,25 @@ describe("readWorkerMessage", () => {
       outcome: { status: "blocked", reason: "unreadable" },
     });
   });
+
+  it("refuses a full summary over the budget when its source alone is within it", () => {
+    const { outcome, summary, source } = accepted();
+    const names = Array.from(
+      { length: MAX_COLUMNS },
+      (_, index) => `${String(index)}${"n".repeat(990)}`,
+    );
+    const cell = {
+      summary: { kind: "text", text: "t".repeat(CELL_TEXT_MAX) },
+      raw: "r".repeat(CELL_RAW_MAX),
+      truncated: true,
+    };
+    const lighter = { ...source, columns: names, tableRows: [names.map((name) => [name, cell])] };
+    const path = Array.from({ length: 16 }, (_, index) => `${String(index)}${"p".repeat(990)}`);
+    const candidates = Array.from({ length: MAX_CANDIDATES }, () => ({ path, count: 2, score: 1 }));
+    const full = { candidates, sourcePath: summary.sourcePath, source: lighter };
+    expect(payloadWeight(lighter)).toBeLessThan(SUMMARY_BUDGET);
+    expect(payloadWeight(full)).toBeGreaterThan(SUMMARY_BUDGET);
+
+    expect(readWorkerMessage(result({ ...outcome, summary: full }))).toBeNull();
+  });
 });
