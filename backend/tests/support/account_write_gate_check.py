@@ -13,10 +13,10 @@ Parses the account module with ``ast`` (agent-rules R8) and reports six rules (i
   any chain of helpers; ``self._session.add``/``add_all``/``delete``/``merge``; or an
   attribute set on one of the method's parameters. A private method passes when every
   caller in its class passes or is exempt. ``EXEMPTIONS`` lists the rest, with reasons.
-- G2: a service, router or ``tasks.py`` may not set an account column on an object
-  (``=``, ``+=``, tuple targets, ``self.user.name = ...``, ``setattr(obj, "column",
-  ...)``) nor make a write as G1 defines it. Column names come from the seven account
-  tables' metadata at run time; ``self.<column> = ...`` on the object itself is not one.
+- G2: a service, router or ``tasks.py`` may not set an account column on an object (``=``,
+  ``+=``, tuple targets, ``self.user.name = ...``, ``setattr(obj, "column", ...)``) nor
+  make a write as G1 defines it. Column names come from the seven account tables' metadata
+  at run time; ``self.<column> = ...`` on the object itself is not one.
 - G3: a call to a write method (one whose first parameter is a ``LockedAccount``) must
   pass, as that argument, a ``LockedAccount`` parameter or a name assigned from a call
   that returns a ``LockedAccount`` (``AccountWriteGate.enter``, or a service helper
@@ -24,13 +24,13 @@ Parses the account module with ``ast`` (agent-rules R8) and reports six rules (i
   even through the gate's own ``_lock``. Receivers resolve through ``self._x``, ``name =
   self._x`` in the same function, annotated parameters and direct ``Cls(...)``; an
   unresolved ``self._x`` calling a write method's name is a violation too.
-- G4: ``LockedAccount(...)`` is built only in ``app/modules/account/service/account_gate.py``
-  (compared by full path); an alias (``LockedAccount as Held``) and
-  ``module.LockedAccount(...)`` count. A build without the seal fails at run time
-  anyway; this only reports it earlier.
-- G5: only the gate (full path) may name ``_SEAL`` or ``claim_minting_seal`` (a bare
-  name, an attribute or an import). No file, the gate included, may read ``._seal``,
-  call ``object.__new__(LockedAccount)``, or call ``object.__setattr__`` outside
+- G4: ``LockedAccount(...)`` is built only in
+  ``app/modules/account/service/account_gate.py`` (compared by full path); an alias
+  (``LockedAccount as Held``) and ``module.LockedAccount(...)`` count. A build without the
+  seal fails at run time anyway; this only reports it earlier.
+- G5: only the gate (full path) may name ``_SEAL`` or ``claim_minting_seal`` (a bare name,
+  an attribute or an import). No file, the gate included, may read ``._seal``, call
+  ``object.__new__(LockedAccount)``, or call ``object.__setattr__`` outside
   ``LockedAccount``'s own class body. Auxiliary item: only the gate and
   ``app/modules/account/repository/account_lock.py`` (full paths) may name
   ``AccountRowLock`` or ``SyncAccountRowLock``.
@@ -46,17 +46,17 @@ What the check lets through, by design or because ``ast`` cannot see it:
 - raw SQL, for example ``text("UPDATE users ...")`` passed to ``execute``, which never
   goes through a repository write and so never meets ``ensure_held``;
 - the seal fetched under a dynamic name, through ``exec``, ``eval`` or ``getattr``;
-- attributes changed through ``exec``/``eval`` or ``__dict__``, and methods fetched with
-  ``getattr`` and then called;
-- calls on a local variable whose class is unknown: anything other than the receivers
-  G3 resolves, such as a repository built in one statement and assigned to a name;
+- attributes changed via ``exec``/``eval``/``__dict__``; methods got by ``getattr``, then called;
+- calls on a local variable whose class is unknown: anything other than the receivers G3
+  resolves, such as a repository built in one statement and assigned to a name;
 - for G6, a seam reached by a dynamic name (``getattr``/``setattr`` with a variable name,
-  ``exec``/``eval``), through ``vars(service)`` or ``__dict__``, or a class bound to a
-  name other than by plain assignment or ``import … as``;
-- other reflection on the gates, row locks and services themselves (ruling 13): a class
-  method or attribute replaced by a dynamic name or a non-literal ``type.__setattr__`` (a
-  literal one after decoration is G6 only), metaclass tricks, ``gc``, ``ctypes``,
-  ``vars()``/``__dict__``, ``exec``/``eval``; review owns it and CI claims no coverage;
+  ``exec``/``eval``), ``vars(service)``/``__dict__``, or a class aliased by other means
+  than plain assignment or ``import … as``;
+- other reflection on the gates, row locks and services (ruling 13): replacing or deleting
+  a class method or attribute other than ``_gate``/``_lock`` through ``type.__setattr__``
+  or ``type.__delattr__``, literal name or not, dynamic names, metaclass tricks, ``gc``,
+  ``ctypes``, ``vars()``/``__dict__`` and ``exec``/``eval``; review owns these, CI claims
+  no coverage (G6 reports those two calls only with a literal ``"_gate"``/``"_lock"``);
 - account data written outside the account module (``Modules do not import each other``
   stops that import), and ``backend/alembic/`` and ``backend/app/scripts/``, not scanned.
 """
