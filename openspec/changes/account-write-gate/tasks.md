@@ -334,7 +334,7 @@
 
 6.2 與 6.3 一改，`LockedAccount` 的建構子與列鎖的回傳型別就同時變了，兩者分不開。所以「每個 task 結束時 mypy 與測試都綠」在本組有例外：6.1 是紅燈測試，6.2、6.3 之間允許紅燈，6.3 結束時要全綠。本組其餘規則照共同約定，包括機械改動規則、兩種資料庫與 `test_size_limits.py`。
 
-- [ ] 6.1 執行時保證的測試（新增測試，紅燈；sd §已鎖帳號只由入口簽發「測試注入照舊」段列的測試）
+- [x] 6.1 執行時保證的測試（新增測試，紅燈；sd §已鎖帳號只由入口簽發「測試注入照舊」段列的測試）
   - 新增 `backend/tests/integration/account/test_account_write_gate_runtime.py`，兩種資料庫都跑，涵蓋 spec 的五個 Scenario：
     - 「自己建構的已鎖帳號在送出任何語句前被拒」：`LockedAccount(object(), user=…, session=…, transaction=…)` 與不帶 seal 的建構，都丟 `ForgedAccountLockError`。
     - 「列鎖交回的值、帳號識別碼與子類別實例都寫不進去」：把 `AccountRowLock.acquire` 交回的 `User`、`uuid.UUID`、`LockedAccount` 子類別的實例，交給一個寫入方法（例如 `NotificationPreferenceRepository.replace_for_user`）。三次都丟 `ForgedAccountLockError`；以 engine 的 `before_cursor_execute` 斷言這次呼叫沒有送出任何語句，資料不變。
@@ -345,7 +345,7 @@
     - 建構完成後設定任何屬性都丟 `AttributeError`。
     - `ensure_held` 對偽造的值丟 `ForgedAccountLockError`、對已結束交易的值丟 `StaleAccountLockError`，前者先判斷。
   - 驗證：兩種資料庫各跑這兩個檔，紅燈原因是 `ForgedAccountLockError`、`claim_minting_seal` 不存在，或列鎖仍交回 `LockedAccount`。[@backend-developer]
-- [ ] 6.2 `repository/locked_account.py` 的 seal 與 `LockedAccount`（sd §已鎖帳號只由入口簽發「誰做什麼」表的 seal、`LockedAccount`、`ensure_held` 三列）
+- [x] 6.2 `repository/locked_account.py` 的 seal 與 `LockedAccount`（sd §已鎖帳號只由入口簽發「誰做什麼」表的 seal、`LockedAccount`、`ensure_held` 三列）
   - 模組層的 `_seal: object | None` 與 `claim_minting_seal() -> object`：第一次呼叫時建立並回傳 seal，之後一律丟 `RuntimeError("locked_account_seal_already_claimed")`。不提供讀回 seal 的函式。
   - `LockedAccount` 改成一般類別：
     - `__slots__ = ("_seal", "user", "session", "transaction")`。
@@ -354,7 +354,7 @@
   - 新增 `ForgedAccountLockError`（`RuntimeError` 子類別，對外是 `500`）。
   - `ensure_held` 依序檢查：`type(account) is LockedAccount` → seal 相符 → 同一個 session → 交易仍開著。前兩項丟 `ForgedAccountLockError`，後兩項丟 `StaleAccountLockError`。
   - 驗證：`cd backend && uv run pytest tests/unit/account/test_locked_account.py tests/unit/test_size_limits.py`（6.3 完成前，整套測試允許紅燈）。[@backend-developer]
-- [ ] 6.3 列鎖改回傳 `User`、入口簽發，以及跟著改的測試（sd 同表的列鎖、`account_gate.py`、入口建構子三列）
+- [x] 6.3 列鎖改回傳 `User`、入口簽發，以及跟著改的測試（sd 同表的列鎖、`account_gate.py`、入口建構子三列）
   - `repository/account_lock.py`：
     - `AccountRowLock.acquire`、`acquire_with_active_admins`、`SyncAccountRowLock.acquire` 改回傳重讀後的 `User` 或 `None`。
     - 新增唯讀屬性 `session`。
@@ -381,11 +381,11 @@
     - 單元替身（`test_avatar_orphan_sweep_service.py`、`test_avatar_reclaim_service.py`、`test_password_link_service.py`、`test_password_reset_service.py`、`test_password_reset_router.py`）多了 `session` 屬性與 `get_transaction`／`get_nested_transaction`，讓真的入口能在替身 session 上簽發；`test_avatar_reclaim_service.py` 的替身在 `acquire` 開交易並回帶 `user_id` 的 `User`，對應真的列鎖。斷言不變。
     - `test_avatar_orphan_sweep_resume.py` 的 `_Interfering` 不再自己設 `self.session`，改用列鎖的唯讀屬性 `session`。
   - 驗證：`cd backend && uv run mypy --strict app`；兩種資料庫各跑 `uv run pytest tests/integration/account/ tests/unit/account/ tests/unit/test_account_write_gate_bypasses.py tests/unit/test_size_limits.py -m 'not redis'`，6.1 的兩個檔全綠。[@backend-developer]
-- [ ] 6.4 修正前反例與並發測試的回歸確認
+- [x] 6.4 修正前反例與並發測試的回歸確認
   - 確認 4.2 的四份反例仍各有違規。G3 退為輔助後，反例的違規規則代號照 sd 的表，不變。
   - 2.1、3.2–3.5 的順序與並發測試，在注入的列鎖回傳 `User` 之後，暫停點與斷言照舊。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/ -k "write_gate or after_deactivation or lock_order or interleaving or concurrency or after_deletion" -m 'not redis'`，以及 `uv run pytest tests/unit/test_account_write_gate.py tests/unit/test_size_limits.py`。[@backend-developer]
-- [ ] 6.5 `ast` 檢查改 G4、擴大 G5（sd §架構測試的規則 G4、G5，與「`ast` 檢查各規則的新定位」表）
+- [x] 6.5 `ast` 檢查改 G4、擴大 G5（sd §架構測試的規則 G4、G5，與「`ast` 檢查各規則的新定位」表）
   - 改 `backend/tests/support/account_write_gate_check.py` 與 `backend/tests/support/account_write_gate_parse.py`：
     - G4：`LockedAccount(` 只准出現在 `app/modules/account/service/account_gate.py`。
     - G5：
@@ -401,7 +401,7 @@
     - G4 樣本改成「在 `repository/account_lock.py` 建構 `LockedAccount` 也是違規」。
     - 真實的 `backend/app/modules/account/` 仍是零違規。
   - 驗證：`cd backend && uv run pytest tests/unit/test_account_write_gate.py tests/unit/test_account_write_gate_bypasses.py tests/unit/test_size_limits.py`。[@backend-developer]
-- [ ] 6.6 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（D11；常駐文件由寫程式的角色校正）
+- [x] 6.6 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（D11；常駐文件由寫程式的角色校正）
   - §帳號寫入入口 的列鎖回傳型別、seal、`ensure_held` 的檢查順序、G3–G5 的定位，依 6.2–6.5 的實際程式校正。
   - §決策紀錄 新增一列「已落地並依實作校正」，對應同日「已鎖帳號改由入口簽發（規劃，待實作後依程式校正）」那一列；那一列本身不改。
   - 驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@backend-developer]
@@ -411,7 +411,7 @@
     - 檢查方式改成「執行時保證為主，G1、G2、G5 為主力，G3、G4 為輔助」。
     - 「檢查放過的寫法」補上動態取名取出 seal 與原生 SQL。
     - §決策紀錄 補一列。
-  - `docs/diagrams/architecture/backend-modules.mdx` §決策紀錄 較早那列（`account` 加帳號寫入入口）裡的連結，文字仍是「§帳號寫入入口（規劃中）」。改成指向現在的 §帳號寫入入口 標題，文字與錨點一致；那一列的其他內容不改。
+  - `docs/diagrams/architecture/backend-modules.mdx` §決策紀錄 較早那列（`account` 加帳號寫入入口）裡的連結，文字仍是「§帳號寫入入口（規劃中）」。**已由 backend-developer 在 6.6 一併改好**（常駐文件歸寫程式的角色，`openspec/config.yaml` rules.tasks）：連結文字改成「§帳號寫入入口」，錨點 `#帳號寫入入口`。改成指向現在的 §帳號寫入入口 標題，文字與錨點一致；那一列的其他內容不改。
   - 驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過；連結在文件站錨點清單中存在。[@technical-writer]
 - [ ] 6.8 本組收尾：跑共同約定的後端全套檢查七項，兩種資料庫都跑，PostgreSQL 0 skipped。本組不改 API，第 6、7 項要沒有差異；`backend/openapi.json` 與 `frontend/src/api/generated/` 不變，與 api-contract 一致。另外確認 `grep -rn "LockedAccount(" backend/app` 只出現在 `service/account_gate.py`，`grep -rn "claim_minting_seal" backend/app` 只出現在 `repository/locked_account.py` 的定義與 `service/account_gate.py` 的那一處呼叫。[@backend-developer]
 
