@@ -131,6 +131,48 @@ class AuditPurgeBeforeFix:
         return clock() + budget
 
 
+class RetentionBeforeFix:
+    # d56c091f^: the start time is read in a public method and passed in.
+    def purge_registration_requests(self):
+        started = self._clock()
+        before = self._policy.registration_before(started)
+        return self._in_batches(started, lambda: (before, 0))
+
+    def _in_batches(self, started, batch):
+        while True:
+            batch_removed, batch_scrubbed = batch()
+            # ruleid: label-suite-wall-clock-time-budget
+            if self._clock() - started >= self._policy.time_budget:
+                return batch_removed
+
+    def passed_in_other_operators(self, started, budget):
+        # ruleid: label-suite-wall-clock-time-budget
+        a = self._clock() - started > budget
+        # ruleid: label-suite-wall-clock-time-budget
+        b = self._clock() - started < budget
+        return a, b
+
+
+class MirroredDirections:
+    def compare(self, deadline):
+        now = self._clock()
+        # ruleid: label-suite-wall-clock-time-budget
+        while now < deadline:
+            pass
+        # ruleid: label-suite-wall-clock-time-budget
+        left = deadline - now
+        # ruleid: label-suite-wall-clock-time-budget
+        return deadline - self._clock(), left
+
+    def mirrored_with_start(self, budget):
+        started = self._clock()
+        # ruleid: label-suite-wall-clock-time-budget
+        a = started <= budget
+        # ruleid: label-suite-wall-clock-time-budget
+        b = budget >= started
+        return a, b
+
+
 class PurgeAfterFix:
     def run(self):
         # ok: label-suite-wall-clock-time-budget
