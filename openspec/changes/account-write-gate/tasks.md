@@ -405,7 +405,7 @@
   - §帳號寫入入口 的列鎖回傳型別、seal、`ensure_held` 的檢查順序、G3–G5 的定位，依 6.2–6.5 的實際程式校正。
   - §決策紀錄 新增一列「已落地並依實作校正」，對應同日「已鎖帳號改由入口簽發（規劃，待實作後依程式校正）」那一列；那一列本身不改。
   - 驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@backend-developer]
-- [ ] 6.7 B16 同步決議 12，修正較早決策紀錄的連結（決議 11、12）
+- [x] 6.7 B16 同步決議 12，修正較早決策紀錄的連結（決議 11、12）
   - `docs/development/rules/backend-agent-rules.mdx` 的 B16 依 6.2–6.5 同步：
     - 列鎖只交回 `User`、已鎖帳號只由入口以 seal 簽發、`ensure_held` 先驗偽造再驗交易。
     - 檢查方式改成「執行時保證為主，G1、G2、G5 為主力，G3、G4 為輔助」。
