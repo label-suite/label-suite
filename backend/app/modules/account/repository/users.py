@@ -9,10 +9,10 @@ from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import User
+from app.modules.account.repository.locked_account import Credentials
 from app.modules.account.repository.results import rowcount
 
 __all__ = [
-    "Credentials",
     "UserNameRow",
     "UserRepository",
 ]
@@ -25,30 +25,6 @@ def _may_sign_in() -> tuple[ColumnElement[bool], ...]:
     deactivation or deletion committed after the caller's read makes the write miss.
     """
     return (User.is_active.is_(True), User.anonymized_at.is_(None))
-
-
-@dataclass(frozen=True)
-class Credentials:
-    """The account's sign-in credentials as read: what a later write re-checks.
-
-    Attributes:
-        credential_version: The account's credential version.
-        hashed_password: The local password hash; ``None`` when there is none.
-        google_subject: The linked Google ``sub``; ``None`` when none is linked.
-    """
-
-    credential_version: int
-    hashed_password: str | None
-    google_subject: str | None
-
-    @classmethod
-    def of(cls, user: User) -> "Credentials":
-        """Return the credentials ``user`` holds now."""
-        return cls(
-            credential_version=user.credential_version,
-            hashed_password=user.hashed_password,
-            google_subject=user.google_subject,
-        )
 
 
 @dataclass(frozen=True)

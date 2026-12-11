@@ -30,8 +30,9 @@ from app.modules.account.schemas import (
     PasswordLinkPurpose,
     PasswordLinkRedemptionData,
 )
+from app.modules.account.service.account_gate import may_sign_in
 from app.modules.account.service.errors import LinkUnusableError
-from app.modules.account.service.session import SessionService, get_session_service, may_sign_in
+from app.modules.account.service.session import SessionService, get_session_service
 
 __all__ = ["PasswordLinkService", "get_password_link_service"]
 

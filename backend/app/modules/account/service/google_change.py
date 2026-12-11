@@ -36,6 +36,7 @@ from app.core.db import get_db, is_write_conflict
 from app.mail import MailQueueUnavailableError, MailService
 from app.modules.account.models import User
 from app.modules.account.repository import EmailChangeRequestRepository, UserRepository
+from app.modules.account.service.account_gate import may_sign_in
 from app.modules.account.service.errors import (
     AccountUpdateConflictError,
     GoogleAccountUnchangedError,
@@ -60,7 +61,6 @@ from app.modules.account.service.session import (
     SessionService,
     get_session_service,
     lock_for_sign_in,
-    may_sign_in,
 )
 
 __all__ = [

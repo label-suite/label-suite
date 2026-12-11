@@ -34,6 +34,7 @@ from app.modules.account.repository import (
     UserRepository,
 )
 from app.modules.account.schemas import SessionData, SessionUserData
+from app.modules.account.service.account_gate import may_sign_in
 from app.modules.account.service.avatar import avatar_url
 from app.modules.account.service.errors import (
     RefreshConflictError,
@@ -49,7 +50,6 @@ __all__ = [
     "SourceInfo",
     "get_session_service",
     "lock_for_sign_in",
-    "may_sign_in",
     "session_data",
 ]
 
@@ -375,11 +375,6 @@ class SessionService:
             expires_at=expires_at,
             user=user,
         )
-
-
-def may_sign_in(user: User) -> bool:
-    """Return whether the account may sign in at all: active and never anonymised."""
-    return user.is_active and user.anonymized_at is None
 
 
 async def lock_for_sign_in(users: UserRepository, user: User) -> User | None:

@@ -25,6 +25,7 @@ from app.core.audit_registry import AUDIT_REGISTRY, AuditRegistry
 from app.core.auth import AuthenticationRequiredError, Principal
 from app.core.db import get_db
 from app.modules.account.repository import EmailChangeRequestRepository, UserRepository
+from app.modules.account.service.account_gate import may_sign_in
 from app.modules.account.service.errors import (
     AccountUpdateConflictError,
     GoogleFlowInvalidError,
@@ -45,7 +46,6 @@ from app.modules.account.service.reauth_limit import (
 from app.modules.account.service.session import (
     SessionService,
     get_session_service,
-    may_sign_in,
 )
 
 __all__ = ["GoogleLinkService", "get_google_link_service"]

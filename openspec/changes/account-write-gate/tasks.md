@@ -61,13 +61,13 @@
 
 ## 1. 入口本體
 
-- [ ] 1.1 已鎖帳號與帳號列鎖（sd §元件清單 `LockedAccount`、`AccountRowLock` 列、§入口的介面「`LockedAccount` 的生命週期」；D3）
+- [x] 1.1 已鎖帳號與帳號列鎖（sd §元件清單 `LockedAccount`、`AccountRowLock` 列、§入口的介面「`LockedAccount` 的生命週期」；D3）
   - 新增 `backend/app/modules/account/repository/locked_account.py`：`LockedAccount`、`ensure_held`、`StaleAccountLockError`（`RuntimeError` 子類別）。`Credentials` 由 `repository/users.py` 搬來，`users.py` 改從這裡 import。
   - 新增 `backend/app/modules/account/repository/account_lock.py`：`AccountRowLock` 有 `acquire`、`acquire_with_active_admins`，`SyncAccountRowLock` 有 `acquire`。以 `UPDATE users SET updated_at = updated_at WHERE id = :id` 鎖列，以 `populate_existing` 重讀，帳號不存在回 `None`。`repository/__init__.py` 不匯出這兩個類別。
   - `ensure_held` 以 `SessionTransaction` 的物件身分判斷，只用公開 API（B15）。先寫測試，在兩種資料庫各測 commit、rollback、巢狀 savepoint 之後的行為（sd §技術待決問題 第 2 題）。行不通時改用 session 的 `after_commit`／`after_rollback` 事件把憑據標成失效，並在 task 回報寫明採用哪一種。
   - 測試寫在 `backend/tests/integration/account/test_account_write_gate.py` 的鎖與生命週期部分：commit 或 rollback 之後再用丟 `StaleAccountLockError`；拿另一個 session 用也丟；`acquire_with_active_admins` 先鎖管理員集合再鎖目標（以 engine 的 `before_cursor_execute` 記錄語句順序）。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/test_account_write_gate.py`。[@backend-developer]
-- [ ] 1.2 入口（sd §入口的介面；D2；Q2、Q3、Q5）
+- [x] 1.2 入口（sd §入口的介面；D2；Q2、Q3、Q5）
   - 新增 `backend/app/modules/account/service/account_gate.py`，內含 `AccountRequirement`（frozen dataclass）、`GateFailure`、`AccountGateRefused`（不繼承 `AppError`）、`AccountWriteGate.enter(user_id, requirement, *, with_active_admins=False)`、`SyncAccountWriteGate.enter(user_id, requirement)`。
   - `may_sign_in` 由 `service/session.py` 搬來，`session.py`、`password_link.py` 等改從這裡 import。入口不 commit、不 rollback，不由 `service/__init__.py` 匯出。
   - 先在 `test_account_write_gate.py` 加測試，對應 spec `backend-code-boundaries` 的「入口重查到前提不成立時不寫入」「已刪除又憑證已變的帳號回報已刪除」，以及同步版的一半：
@@ -75,7 +75,7 @@
     - 比對順序固定。
     - 同步版對已匿名化的帳號照樣交回、對不存在的帳號回報 `missing`。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/test_account_write_gate.py`。[@backend-developer]
-- [ ] 1.3 本組收尾：跑共同約定的後端全套檢查七項。本組不改 API，第 6、7 項要沒有差異；`backend/openapi.json` 與 `frontend/src/api/generated/` 不變，與 api-contract 一致。[@backend-developer]
+- [x] 1.3 本組收尾：跑共同約定的後端全套檢查七項。本組不改 API，第 6、7 項要沒有差異；`backend/openapi.json` 與 `frontend/src/api/generated/` 不變，與 api-contract 一致。[@backend-developer]
 
 ## 2. 行為不變的路徑遷移
 

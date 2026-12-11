@@ -34,6 +34,7 @@ from app.modules.account.repository import (
     UserRepository,
 )
 from app.modules.account.schemas import ProfileData, ProfileUpdateRequest
+from app.modules.account.service.account_gate import may_sign_in
 from app.modules.account.service.avatar import (
     AVATAR_POLICY,
     AvatarReference,
@@ -43,7 +44,6 @@ from app.modules.account.service.avatar import (
 from app.modules.account.service.avatar_reclaim import AvatarReclaimPolicy
 from app.modules.account.service.email_change import EmailChangePolicy, pending_email_change
 from app.modules.account.service.errors import AccountUpdateConflictError
-from app.modules.account.service.session import may_sign_in
 
 __all__ = ["MASK", "ProfileService", "get_profile_service", "mask_email", "profile_data"]
 

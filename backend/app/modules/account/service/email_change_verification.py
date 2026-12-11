@@ -42,11 +42,11 @@ from app.modules.account.repository import (
     RefreshTokenRepository,
     UserRepository,
 )
+from app.modules.account.service.account_gate import may_sign_in
 from app.modules.account.service.errors import AccountUpdateConflictError, LinkUnusableError
 from app.modules.account.service.session import (
     SessionService,
     get_session_service,
-    may_sign_in,
 )
 
 __all__ = [

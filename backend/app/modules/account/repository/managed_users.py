@@ -28,7 +28,12 @@ from app.modules.account.models import User
 from app.modules.account.repository.results import rowcount
 from app.modules.account.schemas import AccountStatus
 
-__all__ = ["AnonymizedValues", "ManagedUserRepository", "UserFilters"]
+__all__ = [
+    "AnonymizedValues",
+    "ManagedUserRepository",
+    "UserFilters",
+    "active_admin_conditions",
+]
 
 _ESCAPE = "\\"
 
@@ -143,7 +148,7 @@ class ManagedUserRepository:
         """
         result = await self._session.execute(
             update(User)
-            .where(*_active_admin())
+            .where(*active_admin_conditions())
             .values(updated_at=User.updated_at)
             .execution_options(synchronize_session=False)
         )
@@ -152,7 +157,9 @@ class ManagedUserRepository:
     async def count_active_admins(self, *, excluding: uuid.UUID) -> int:
         """Return how many active, not anonymised system administrators besides ``excluding``."""
         result = await self._session.execute(
-            select(func.count()).select_from(User).where(*_active_admin(), User.id != excluding)
+            select(func.count())
+            .select_from(User)
+            .where(*active_admin_conditions(), User.id != excluding)
         )
         return int(result.scalar_one())
 
@@ -235,7 +242,8 @@ class ManagedUserRepository:
         return rowcount(result) == 1
 
 
-def _active_admin() -> tuple[ColumnElement[bool], ...]:
+def active_admin_conditions() -> tuple[ColumnElement[bool], ...]:
+    """The row conditions of an active, not anonymised system administrator."""
     return (
         User.role == "super_admin",
         User.is_active.is_(True),

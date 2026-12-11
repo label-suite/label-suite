@@ -44,6 +44,7 @@ from app.modules.account.repository import (
     UserRepository,
 )
 from app.modules.account.schemas import PendingEmailChangeData
+from app.modules.account.service.account_gate import may_sign_in
 from app.modules.account.service.email_change_limit import (
     EmailChangeLimitService,
     get_email_change_limit_service,
@@ -61,7 +62,6 @@ from app.modules.account.service.reauth_limit import (
     ReauthLimitService,
     get_reauth_limit_service,
 )
-from app.modules.account.service.session import may_sign_in
 
 __all__ = [
     "EmailChangePolicy",

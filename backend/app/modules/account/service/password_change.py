@@ -24,6 +24,7 @@ from app.modules.account.repository import (
     PasswordTokenRepository,
     UserRepository,
 )
+from app.modules.account.service.account_gate import may_sign_in
 from app.modules.account.service.errors import AccountUpdateConflictError
 from app.modules.account.service.reauth_limit import (
     ReauthLimitService,
@@ -32,7 +33,6 @@ from app.modules.account.service.reauth_limit import (
 from app.modules.account.service.session import (
     SessionService,
     get_session_service,
-    may_sign_in,
 )
 
 __all__ = ["PasswordChangeService", "get_password_change_service"]

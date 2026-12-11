@@ -20,6 +20,7 @@ from app.core.db import get_db
 from app.core.email_identity import EmailTooLongError, normalize_email
 from app.modules.account.models import User
 from app.modules.account.repository import EmailChangeRequestRepository, UserRepository
+from app.modules.account.service.account_gate import may_sign_in
 from app.modules.account.service.errors import GoogleLoginRejectedError
 from app.modules.account.service.google_audit import GOOGLE_LINKED_ACTION, google_link_entry
 from app.modules.account.service.google_flow import (
@@ -33,7 +34,6 @@ from app.modules.account.service.session import (
     SourceInfo,
     get_session_service,
     lock_for_sign_in,
-    may_sign_in,
 )
 from app.oidc.google import GoogleIdentity
 

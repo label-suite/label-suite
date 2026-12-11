@@ -1,0 +1,172 @@
+"""The account write gate: lock the account, re-read it, then check what the action needs.
+
+Every write to an existing account, or to the data the account owns, enters here first
+(issue #1017, design D2). ``enter`` always does three things: lock the ``users`` row,
+re-read it inside the lock, and confirm it exists. Everything else is what the action
+declares in an ``AccountRequirement``, compared in a fixed order so that the caller's
+error mapping is stable: ``missing`` -> ``deleted`` -> ``inactive`` ->
+``credentials_changed`` -> ``email_changed``. The first one that fails raises
+``AccountGateRefused``.
+
+The gate only reports. It never commits or rolls back and never chooses an HTTP error:
+the service that owns the transaction rolls back and maps ``failure`` to its own error.
+A lock conflict (SQLite busy, PostgreSQL serialization failure) propagates unchanged
+for the caller's ``is_write_conflict``. ``AccountGateRefused`` is not an ``AppError``,
+so a path that forgets to map it answers ``500`` instead of some unrelated error code.
+
+Not exported from ``service/__init__.py``: it is internal to the account module.
+"""
+
+import uuid
+from dataclasses import dataclass
+from typing import Literal
+
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
+
+from app.modules.account.models import User
+from app.modules.account.repository import Credentials, LockedAccount
+from app.modules.account.repository.account_lock import AccountRowLock, SyncAccountRowLock
+
+__all__ = [
+    "AccountGateRefused",
+    "AccountRequirement",
+    "AccountState",
+    "AccountWriteGate",
+    "GateFailure",
+    "SyncAccountWriteGate",
+    "may_sign_in",
+]
+
+AccountState = Literal["may_sign_in", "not_deleted", "exists"]
+"""The account state an action needs: able to sign in, not deleted, or merely present."""
+
+GateFailure = Literal["missing", "deleted", "inactive", "credentials_changed", "email_changed"]
+"""Why the gate refused: the first declared requirement that no longer holds."""
+
+
+def may_sign_in(user: User) -> bool:
+    """Return whether the account may sign in at all: active and never anonymised."""
+    return user.is_active and user.anonymized_at is None
+
+
+@dataclass(frozen=True)
+class AccountRequirement:
+    """What an action needs of the account, re-checked inside the lock.
+
+    Attributes:
+        state: ``may_sign_in`` (active and not deleted), ``not_deleted``, or ``exists``
+            (a deleted account still passes).
+        credentials: When set, the credential version, password hash and Google link
+            must all still equal these.
+        email: When set, the account's Email must still equal it.
+    """
+
+    state: AccountState
+    credentials: Credentials | None = None
+    email: str | None = None
+
+
+class AccountGateRefused(Exception):
+    """The account no longer meets the requirement the action declared.
+
+    Args:
+        failure: The first requirement that does not hold.
+    """
+
+    def __init__(self, failure: GateFailure) -> None:
+        super().__init__(failure)
+        self.failure: GateFailure = failure
+
+
+def _first_failure(user: User, requirement: AccountRequirement) -> GateFailure | None:
+    """Return the first declared requirement ``user`` fails, in the fixed order."""
+    if requirement.state != "exists" and user.anonymized_at is not None:
+        return "deleted"
+    if requirement.state == "may_sign_in" and not user.is_active:
+        return "inactive"
+    if requirement.credentials is not None and Credentials.of(user) != requirement.credentials:
+        return "credentials_changed"
+    if requirement.email is not None and user.email != requirement.email:
+        return "email_changed"
+    return None
+
+
+def _checked(account: LockedAccount | None, requirement: AccountRequirement) -> LockedAccount:
+    if account is None:
+        raise AccountGateRefused("missing")
+    failure = _first_failure(account.user, requirement)
+    if failure is not None:
+        raise AccountGateRefused(failure)
+    return account
+
+
+class AccountWriteGate:
+    """The async gate, for writes made through an API request's session.
+
+    Args:
+        session: The async session whose transaction the calling service owns.
+        lock: The row lock to use; tests pass a subclass to pause around it
+            (testing-agent-rules T6). Defaults to ``AccountRowLock(session)``.
+    """
+
+    def __init__(self, session: AsyncSession, *, lock: AccountRowLock | None = None) -> None:
+        self._lock = lock if lock is not None else AccountRowLock(session)
+
+    async def enter(
+        self,
+        user_id: uuid.UUID,
+        requirement: AccountRequirement,
+        *,
+        with_active_admins: bool = False,
+    ) -> LockedAccount:
+        """Lock the account, re-read it and check ``requirement``.
+
+        Runs inside the caller's open transaction and leaves the account locked until
+        that transaction ends; it neither commits nor rolls back.
+
+        Args:
+            user_id: The account to write.
+            requirement: What the action needs of the account.
+            with_active_admins: Lock every active system administrator first, for a
+                demotion or a status change (system-design §鎖的順序).
+
+        Returns:
+            The locked account, valid only in the caller's current transaction.
+
+        Raises:
+            AccountGateRefused: A requirement does not hold; the caller rolls back.
+        """
+        if with_active_admins:
+            account = await self._lock.acquire_with_active_admins(user_id)
+        else:
+            account = await self._lock.acquire(user_id)
+        return _checked(account, requirement)
+
+
+class SyncAccountWriteGate:
+    """The sync gate, for the daily avatar jobs on a worker's session.
+
+    Args:
+        session: The sync session whose transaction the calling job owns.
+        lock: The row lock to use; tests pass a subclass. Defaults to
+            ``SyncAccountRowLock(session)``.
+    """
+
+    def __init__(self, session: Session, *, lock: SyncAccountRowLock | None = None) -> None:
+        self._lock = lock if lock is not None else SyncAccountRowLock(session)
+
+    def enter(self, user_id: uuid.UUID, requirement: AccountRequirement) -> LockedAccount:
+        """Lock the account, re-read it and check ``requirement``.
+
+        Args:
+            user_id: The account to write.
+            requirement: What the job needs of the account.
+
+        Returns:
+            The locked account, valid only in the caller's current transaction.
+
+        Raises:
+            AccountGateRefused: A requirement does not hold; the caller rolls back.
+        """
+        return _checked(self._lock.acquire(user_id), requirement)

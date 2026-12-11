@@ -34,8 +34,8 @@ from app.modules.account.repository import (
     UserRepository,
 )
 from app.modules.account.schemas import PasswordResetAcceptedData
+from app.modules.account.service.account_gate import may_sign_in
 from app.modules.account.service.password_reset_mail import MAIL_KIND, PasswordResetMailComposer
-from app.modules.account.service.session import may_sign_in
 
 __all__ = [
     "PasswordResetPolicy",
