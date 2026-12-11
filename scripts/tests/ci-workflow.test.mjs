@@ -119,6 +119,22 @@ describe("C1: every pull request runs the always-on jobs", () => {
   });
 });
 
+describe("superseded pull request runs are cancelled (issue #1039)", () => {
+  test("concurrency groups by workflow and PR number or ref", () => {
+    const group = workflow.concurrency?.group ?? "";
+    assert.match(group, /github\.workflow/);
+    assert.match(group, /github\.event\.pull_request\.number/);
+    assert.match(group, /github\.ref/);
+  });
+
+  test("cancel-in-progress is on for pull_request events only", () => {
+    assert.equal(
+      workflow.concurrency?.["cancel-in-progress"],
+      "${{ github.event_name == 'pull_request' }}",
+    );
+  });
+});
+
 describe("conditional jobs read their own changes output (issue #823)", () => {
   test("each needs changes and has a job-level if on its output, with no continue-on-error", () => {
     for (const [name, output] of Object.entries(CONDITIONAL_JOBS)) {
