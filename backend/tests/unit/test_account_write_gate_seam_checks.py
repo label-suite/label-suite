@@ -230,3 +230,45 @@ def test_deleting_a_gate_s_lock_in_the_account_module_is_reported(tmp_path: Path
     found = g6_findings(path, ast.parse(source), account_root=tmp_path)
 
     assert [what for _, what in found] == ["deletes _lock"]
+
+
+DESTRUCTURING_SAMPLES: list[tuple[str, str]] = [
+    ("tuple-class-gate", "ProfileService._gate, other = pair\n"),
+    ("list-instance-gate", "[service._gate] = values\n"),
+    ("starred-gate", "first, *service._gate = values\n"),
+    ("nested-gate", "(a, (b, service._gate)) = values\n"),
+    ("for-gate", "for service._gate in gates:\n    pass\n"),
+    ("with-as-gate", "with factory() as (service._gate, other):\n    pass\n"),
+    ("comprehension-gate", "found = [0 for service._gate in gates]\n"),
+    ("del-tuple-gate", "del (service._gate,)\n"),
+    ("tuple-sealed-attribute", "AccountWriteGate.enter, other = pair\n"),
+]
+
+
+@pytest.mark.parametrize(
+    "source", [c[1] for c in DESTRUCTURING_SAMPLES], ids=[c[0] for c in DESTRUCTURING_SAMPLES]
+)
+def test_a_seat_inside_a_destructuring_target_is_reported(tmp_path: Path, source: str) -> None:
+    path = tmp_path / "service" / "sample.py"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        "from app.modules.account.service import ProfileService\n"
+        "from app.modules.account.service.account_gate import AccountWriteGate\n\n" + source
+    )
+
+    assert "G6" in {v.rule for v in check_seams([path])}
+
+
+@pytest.mark.parametrize(
+    "source",
+    ["gate._lock, other = pair\n", "for gate._lock in locks:\n    pass\n", "del (gate._lock,)\n"],
+    ids=["tuple-lock", "for-lock", "del-tuple-lock"],
+)
+def test_a_lock_inside_a_destructuring_target_in_the_account_module_is_reported(
+    tmp_path: Path, source: str
+) -> None:
+    path = tmp_path / "service" / "sample.py"
+
+    found = g6_findings(path, ast.parse(source), account_root=tmp_path)
+
+    assert any("_lock" in what for _, what in found), found

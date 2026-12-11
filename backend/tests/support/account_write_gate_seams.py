@@ -9,7 +9,8 @@ reports, by keyword name alone so a renamed class does not hide the call:
 - a call passing ``gate=``, ``lock=``, ``pause=``, ``hasher=`` (``ReauthLimitService``
   excepted) or one of the write repositories' parameter names (``WRITE_REPOSITORIES``);
 - ``**`` unpacking in a call to an account service (``SERVICES``, aliases included);
-- assigning ``._gate`` or ``._lock`` anywhere but on ``self`` in the ``__init__`` of the
+- assigning ``._gate`` or ``._lock`` (tuple, list and starred targets, loops, ``with … as``
+  and comprehensions included) anywhere but on ``self`` in the ``__init__`` of the
   class that owns it, found by its ``ClassDef`` name and its full path (``SEATS``): a
   subclass's ``__init__``, a class of the same name elsewhere and any other class count;
   ``setattr``/``delattr``, ``object.__setattr__``/``__delattr__`` and
@@ -205,6 +206,30 @@ def _sets_private_seat(target: ast.expr, in_account: bool) -> bool:
     return target.attr == "_gate" or (target.attr == "_lock" and in_account)
 
 
+def _leaves(target: ast.expr) -> list[ast.expr]:
+    """Return the targets inside ``target``, through tuples, lists and starred names."""
+    if isinstance(target, ast.Tuple | ast.List):
+        return [leaf for item in target.elts for leaf in _leaves(item)]
+    if isinstance(target, ast.Starred):
+        return _leaves(target.value)
+    return [target]
+
+
+def _bound_targets(node: ast.AST) -> list[ast.expr]:
+    """Return every target ``node`` binds, destructured: assignments, loops, ``as``."""
+    if isinstance(node, ast.Assign):
+        roots = list(node.targets)
+    elif isinstance(node, ast.AnnAssign | ast.AugAssign | ast.For | ast.AsyncFor):
+        roots = [node.target]
+    elif isinstance(node, ast.comprehension):
+        roots = [node.target]
+    elif isinstance(node, ast.With | ast.AsyncWith):
+        roots = [item.optional_vars for item in node.items if item.optional_vars is not None]
+    else:
+        return []
+    return [leaf for root in roots for leaf in _leaves(root)]
+
+
 def _subclass_findings(tree: ast.Module, services: set[str]) -> list[tuple[ast.AST, str]]:
     found: list[tuple[ast.AST, str]] = []
     for node in ast.walk(tree):
@@ -276,18 +301,14 @@ def g6_findings(
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             found += _call_findings(node, scopes, services, sealed)
-        targets: list[ast.expr] = []
-        if isinstance(node, ast.Assign):
-            targets = list(node.targets)
-        elif isinstance(node, ast.AnnAssign | ast.AugAssign):
-            targets = [node.target]
         if isinstance(node, ast.Delete):
             found += [
                 (node, f"deletes {t.attr}")
-                for t in node.targets
+                for root in node.targets
+                for t in _leaves(root)
                 if isinstance(t, ast.Attribute) and _sets_private_seat(t, in_account)
             ]
-        for target in targets:
+        for target in _bound_targets(node):
             if _sets_private_seat(target, in_account) and id(node) not in seated:
                 found.append((node, f"replaces {getattr(target, 'attr', '')} after construction"))
             if (
