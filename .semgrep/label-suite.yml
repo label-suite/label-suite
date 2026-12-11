@@ -60,7 +60,9 @@ rules:
       clock read (a call to a name ending in `clock` or `_clock`, such as
       `clock()`, `_clock()` or `self.clock()`) that is subtracted from another
       wall clock read, or added to, subtracted from or compared with a name
-      containing `deadline`, `budget` or `stop`. If the line really compares two
+      containing `deadline`, `budget` or `stop` (including `==`, `!=`, chained
+      comparisons, a wrapped read such as `clock().astimezone()` and
+      `operator.ge(clock(), deadline)`). If the line really compares two
       timestamps, put `# nosemgrep: label-suite-wall-clock-time-budget` on it
       with a short reason and say why in the PR.
     severity: ERROR
@@ -107,11 +109,50 @@ rules:
                   - pattern: $C() + $D
                   - pattern: $D + $C()
                   - pattern: $D - $C()
+                  - pattern: $C() - $D
+                  - pattern: $C() == $D
+                  - pattern: $C() != $D
+                  - pattern: $D == $C()
+                  - pattern: $D != $C()
+                  # lower < clock() < deadline
+                  - pattern: $L < $C() < $D
+                  - pattern: $L <= $C() <= $D
+                  - pattern: $L < $C() <= $D
+                  - pattern: $L <= $C() < $D
+                  # clock().astimezone() >= deadline, operator.ge(clock(), deadline)
+                  - pattern: $C().$M(...) >= $D
+                  - pattern: $C().$M(...) > $D
+                  - pattern: $C().$M(...) <= $D
+                  - pattern: $C().$M(...) < $D
+                  - pattern: $D >= $C().$M(...)
+                  - pattern: $D > $C().$M(...)
+                  - pattern: $D <= $C().$M(...)
+                  - pattern: $D < $C().$M(...)
+                  - pattern: $C().$M(...) == $D
+                  - pattern: $C().$M(...) != $D
+                  - pattern: $D == $C().$M(...)
+                  - pattern: $D != $C().$M(...)
+                  - pattern: $C().$M(...) + $D
+                  - pattern: $D + $C().$M(...)
+                  - pattern: $C().$M(...) - $D
+                  - pattern: $D - $C().$M(...)
                   # clock() - started >= budget, with started passed in
                   - pattern: $C() - $X >= $D
                   - pattern: $C() - $X > $D
                   - pattern: $C() - $X <= $D
                   - pattern: $C() - $X < $D
+                  - pattern: $D >= $C() - $X
+                  - pattern: $D > $C() - $X
+                  - pattern: $D <= $C() - $X
+                  - pattern: $D < $C() - $X
+                  - pattern: $C() - $X == $D
+                  - pattern: $C() - $X != $D
+                  - pattern: $D == $C() - $X
+                  - pattern: $D != $C() - $X
+                  - pattern: $C() - $X + $D
+                  - pattern: $D + ($C() - $X)
+                  - pattern: $C() - $X - $D
+                  - pattern: $D - ($C() - $X)
                   # (clock() - started).total_seconds() >= budget
                   - pattern: ($C() - $X).total_seconds() >= $D
                   - pattern: ($C() - $X).total_seconds() > $D
@@ -127,6 +168,29 @@ rules:
               - metavariable-regex:
                   metavariable: $D
                   regex: (?is).*(?:deadline|budget|(?:^|[._])stop(?:$|[._]))
+          # operator.ge(clock(), deadline)
+          - patterns:
+              - pattern-either:
+                  - pattern: operator.$F($C(), $D)
+                  - pattern: operator.$F($D, $C())
+              - metavariable-regex:
+                  metavariable: $F
+                  regex: (?:ge|gt|le|lt|eq|ne|sub|add)$
+              - metavariable-regex:
+                  metavariable: $C
+                  regex: (?:.*\.)?_?clock$
+              - metavariable-regex:
+                  metavariable: $D
+                  regex: (?is).*(?:deadline|budget|(?:^|[._])stop(?:$|[._]))
+          # self._clock() - self._clock()
+          - patterns:
+              - pattern: $C1() - $C2()
+              - metavariable-regex:
+                  metavariable: $C1
+                  regex: (?:.*\.)?_?clock$
+              - metavariable-regex:
+                  metavariable: $C2
+                  regex: (?:.*\.)?_?clock$
           # started = clock(); stop = started + budget
           - patterns:
               - pattern-inside: |
@@ -145,6 +209,10 @@ rules:
                   - pattern: $D > $S
                   - pattern: $D - $S
                   - pattern: $S - $D
+                  - pattern: $S == $D
+                  - pattern: $S != $D
+                  - pattern: $D == $S
+                  - pattern: $D != $S
               - metavariable-regex:
                   metavariable: $C
                   regex: (?:.*\.)?_?clock$

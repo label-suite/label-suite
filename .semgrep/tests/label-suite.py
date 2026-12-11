@@ -193,6 +193,89 @@ class TotalSecondsBudget:
         return now - deadline
 
 
+class DirectShapes:
+    def direct_subtract(self, deadline):
+        # ruleid: label-suite-wall-clock-time-budget
+        return self._clock() - deadline
+
+    def two_reads(self):
+        # ruleid: label-suite-wall-clock-time-budget
+        return self._clock() - self._clock()
+
+    def equality(self, deadline):
+        # ruleid: label-suite-wall-clock-time-budget
+        a = self._clock() == deadline
+        # ruleid: label-suite-wall-clock-time-budget
+        b = deadline != self._clock()
+        return a, b
+
+    def chained(self, lower, deadline):
+        # ruleid: label-suite-wall-clock-time-budget
+        return lower < self._clock() < deadline
+
+    def wrapped_read(self, deadline):
+        # ruleid: label-suite-wall-clock-time-budget
+        return self._clock().astimezone() >= deadline
+
+    def functional(self, deadline):
+        # ruleid: label-suite-wall-clock-time-budget
+        return operator.ge(self._clock(), deadline)
+
+    def wrapped_equality_and_arithmetic(self, deadline):
+        # ruleid: label-suite-wall-clock-time-budget
+        a = self._clock().astimezone() == deadline
+        # ruleid: label-suite-wall-clock-time-budget
+        b = deadline != self._clock().astimezone()
+        # ruleid: label-suite-wall-clock-time-budget
+        c = self._clock().astimezone() - deadline
+        # ruleid: label-suite-wall-clock-time-budget
+        d = deadline - self._clock().astimezone()
+        # ruleid: label-suite-wall-clock-time-budget
+        e = self._clock().astimezone() + deadline
+        # ruleid: label-suite-wall-clock-time-budget
+        f = deadline + self._clock().astimezone()
+        return a, b, c, d, e, f
+
+
+class PassedInStart:
+    def other_operators(self, started, deadline):
+        # ruleid: label-suite-wall-clock-time-budget
+        a = deadline >= self._clock() - started
+        # ruleid: label-suite-wall-clock-time-budget
+        b = self._clock() - started == deadline
+        # ruleid: label-suite-wall-clock-time-budget
+        c = deadline != self._clock() - started
+        # ruleid: label-suite-wall-clock-time-budget
+        d = (self._clock() - started) + deadline
+        # ruleid: label-suite-wall-clock-time-budget
+        e = deadline - (self._clock() - started)
+        return a, b, c, d, e
+
+
+class AssignedEquality:
+    def assigned(self, deadline):
+        now = self._clock()
+        # ruleid: label-suite-wall-clock-time-budget
+        a = now == deadline
+        # ruleid: label-suite-wall-clock-time-budget
+        b = now != deadline
+        # ruleid: label-suite-wall-clock-time-budget
+        c = deadline == now
+        # ruleid: label-suite-wall-clock-time-budget
+        d = deadline != now
+        return a, b, c, d
+
+    def shadowed_operator(self, operator, deadline):
+        # ok: label-suite-wall-clock-time-budget
+        return operator.audit(self._clock(), deadline)
+
+    def shadowed_operator_known_hit(self, operator, deadline):
+        # Known false positive: Semgrep cannot tell a parameter named
+        # `operator` from the stdlib module; exempt it with nosemgrep.
+        # todook: label-suite-wall-clock-time-budget
+        return operator.ge(self._clock(), deadline)
+
+
 class PurgeAfterFix:
     def run(self):
         # ok: label-suite-wall-clock-time-budget
@@ -223,3 +306,11 @@ class PurgeAfterFix:
             return None
         # ok: label-suite-wall-clock-time-budget
         return self._repository.complete_cycle(None, self._clock())
+
+    def direct_ok(self, other):
+        # ok: label-suite-wall-clock-time-budget
+        a = self._clock() - other
+        # ok: label-suite-wall-clock-time-budget
+        b = self._timer() - self._timer()
+        # ok: label-suite-wall-clock-time-budget
+        return a, b, self._clock().astimezone() >= self._expires_at
