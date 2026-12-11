@@ -10,7 +10,7 @@ import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schema
 
 import { datasetSample, toFile, type CaseName } from "./dataset/dataset-samples.test-helper";
 import type { DatasetWorkerPort, DatasetWorkerRequest } from "./dataset/dataset-worker-client";
-import { analyzeDatasetBytes, previewDatasetText } from "./dataset/analyze-dataset";
+import { analyzeDatasetBytes, previewDatasetPage } from "./dataset/analyze-dataset";
 import { decodeDatasetText } from "./dataset/record-source";
 import type { FieldRole } from "./field-role";
 import {
@@ -72,23 +72,28 @@ let answering = true;
 function fakeWorker(): DatasetWorkerPort {
   const state = { terminated: false };
   workers.push(state);
-  let deliver: (data: unknown) => void = () => {};
+  let send: (data: unknown) => void = () => {};
   return {
     listen: ({ message }) => {
-      deliver = message;
+      send = message;
     },
     terminate: () => {
       state.terminated = true;
     },
     postMessage: (request: DatasetWorkerRequest) => {
       if (!answering) return;
+      const deliver = (data: Record<string, unknown>): void => {
+        send({ ...data, requestId: request.requestId });
+      };
       const bytes = contents.get(request.file) ?? new Uint8Array();
       deliver({ type: "progress", loaded: bytes.length, total: bytes.length });
       if (request.kind === "preview") {
         const decoded = decodeDatasetText(bytes);
         deliver({
           type: "preview",
-          text: decoded.ok ? previewDatasetText(decoded.text, request.sourcePath) : null,
+          page: decoded.ok
+            ? previewDatasetPage(decoded.text, request.sourcePath, request.page)
+            : null,
         });
         return;
       }

@@ -149,6 +149,16 @@ describe("table", () => {
     expect(cell).toHaveAttribute("title", JSON.stringify({ source: "sample" }));
   });
 
+  it("cuts a long cell's hover at 600 characters, marks the cut and points to the preview", async () => {
+    const { upload } = renderStepOne();
+    const long = "長".repeat(700);
+
+    await upload(jsonFile("long.json", [{ text: long }, { text: "b" }]));
+
+    const cell = screen.getByRole("cell", { name: new RegExp(`^${"長".repeat(20)}`) });
+    expect(cell).toHaveAttribute("title", `${"長".repeat(600)}…\n完整內容請開預覽`);
+  });
+
   it("[03-02-S21][03-02-S22] guesses text as Input and leaves answer-like columns not used", async () => {
     const { upload } = renderStepOne();
 

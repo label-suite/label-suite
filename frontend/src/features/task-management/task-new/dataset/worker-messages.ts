@@ -5,7 +5,7 @@
  * `analyzing`, then either a compact `FileSummary` or the preview text; it
  * never sends the parsed file.
  */
-import type { DatasetReadOutcome, FileSummary } from "./analyze-dataset";
+import type { DatasetReadOutcome, FileSummary, PreviewPage } from "./analyze-dataset";
 import type { ColumnSummary, RecordRef, SourceSummary, ValueType } from "./field-profile";
 import {
   isPlainObject,
@@ -20,23 +20,29 @@ export type DatasetWorkerRequest =
   | {
       /** Read the file, check it and summarize one source. */
       kind: "summarize";
+      /** The job's id; every message back carries it. */
+      requestId: number;
       file: File;
       append: AppendContext | null;
       sourcePath: SourcePath | null;
     }
   | {
-      /** Read the file and render the single-file preview's record. */
+      /** Read the file and send one page of the single-file preview's record. */
       kind: "preview";
+      /** The job's id; every message back carries it. */
+      requestId: number;
       file: File;
       sourcePath: SourcePath | null;
+      /** The page, from 0. */
+      page: number;
     };
 
 /** What a Worker sends back. */
 export type DatasetWorkerMessage =
-  | { type: "progress"; loaded: number; total: number }
-  | { type: "analyzing" }
-  | { type: "result"; outcome: DatasetReadOutcome }
-  | { type: "preview"; text: string | null };
+  | { type: "progress"; requestId: number; loaded: number; total: number }
+  | { type: "analyzing"; requestId: number }
+  | { type: "result"; requestId: number; outcome: DatasetReadOutcome }
+  | { type: "preview"; requestId: number; page: PreviewPage | null };
 
 const BLOCK_REASONS: readonly DatasetBlockReason[] = [
   "format",
@@ -124,23 +130,33 @@ function readOutcome(value: unknown): DatasetReadOutcome | null {
   return summary === null ? null : { status: "accepted", summary };
 }
 
+function readPage(value: unknown): PreviewPage | null | undefined {
+  if (value === null) return null;
+  if (!isPlainObject(value)) return undefined;
+  const { text, index, count } = value;
+  return typeof text === "string" && isNumber(index) && isNumber(count)
+    ? { text, index, count }
+    : undefined;
+}
+
 /** Validates a Worker message; null for anything unexpected. */
 export function readWorkerMessage(data: unknown): DatasetWorkerMessage | null {
-  if (!isPlainObject(data)) return null;
+  if (!isPlainObject(data) || !isNumber(data.requestId)) return null;
+  const { requestId } = data;
   switch (data.type) {
     case "analyzing":
-      return { type: "analyzing" };
+      return { type: "analyzing", requestId };
     case "progress":
       return isNumber(data.loaded) && isNumber(data.total)
-        ? { type: "progress", loaded: data.loaded, total: data.total }
+        ? { type: "progress", requestId, loaded: data.loaded, total: data.total }
         : null;
-    case "preview":
-      return typeof data.text === "string" || data.text === null
-        ? { type: "preview", text: data.text }
-        : null;
+    case "preview": {
+      const page = readPage(data.page);
+      return page === undefined ? null : { type: "preview", requestId, page };
+    }
     case "result": {
       const outcome = readOutcome(data.outcome);
-      return outcome === null ? null : { type: "result", outcome };
+      return outcome === null ? null : { type: "result", requestId, outcome };
     }
     default:
       return null;

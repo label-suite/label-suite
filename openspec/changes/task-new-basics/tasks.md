@@ -258,6 +258,7 @@
     - 進度事件依序遞增
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/dataset/`。Worker 的建置輸出在 5.3 檢查。[@frontend-developer]
   - 實作備註（Codex 審查 714ed48b 後修改）：Worker 的請求改為 `{ kind: "summarize", file, append, sourcePath }` 或 `{ kind: "preview", file, sourcePath }`，回覆為 `progress`、`analyzing`、`{ type: "result", outcome }`（`outcome` 帶 `FileSummary`，不帶根節點）或 `{ type: "preview", text }`。用戶端的工作分 `read`（第一次讀，含追加比對）、`summarize`（換資料列來源時以新的 Worker 重讀該檔）與 `preview`（摘要裡沒有可顯示的紀錄時重讀），仍逐一排隊、答完就 `terminate()`。讀取改以串流 `TextDecoder`（`fatal: true`、`stream: true`）邊讀邊解碼，不保留分段也不拼接位元組；BOM 與嚴格 UTF-8 行為不變。design.md 決策 2 需要 planner 同步。
+  - 實作備註（Codex 再審 d92b92be 後修改）：每個工作有編號，送給 Worker 作為 `requestId`，Worker 的每則訊息都帶回；編號不符的訊息當作讀不了。`enqueue` 回傳 `{ jobId }` 或 `{ blocked }`，新增 `cancelJob(jobId)`：執行中的就終止它的 Worker，排隊中的就移出佇列，兩者都不再回報。預覽工作帶頁碼 `page`，Worker 回 `{ type: "preview", requestId, page: { text, index, count } | null }`。
 - [x] 3.6 頁面內容 store（決策 4；ui-design §狀態管理）：
   - 新增 `frontend/src/features/task-management/task-new/task-new-draft-store.ts`：
     - 外部 store，內容照 ui-design §狀態管理「跨掛載的頁面內容」列
@@ -314,6 +315,7 @@
     - 「多個檔案合成一個資料集」
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/dataset/`。[@frontend-developer]
   - 實作備註（TDD 未照做）：`dataset-samples.test-helper.test.ts` 與本 task 的元件同樣是先寫實作、後補測試；`dataset-field.test.tsx` 起的測試改為先寫，但與實作在同一輪一起跑，沒有單獨確認紅燈。
+  - 實作備註（Codex 再審 d92b92be 後修改）：單檔預覽依規格顯示第一筆紀錄的完整原始 JSON，不再截在 200,000 字。Worker 每次重讀檔案、把該筆紀錄序列化，回傳第 k 頁（每頁 1,000,000 字，頁界不切開代理對）；視窗捲到接近底部時以 `IntersectionObserver` 載入下一頁，鍵盤使用者用「載入更多」，可以一路讀到最後一個字，頁面只保留已載入的頁。關閉視窗會以 `cancelJob` 停掉等待中的頁，重開後舊的回覆一律忽略。表格儲存格滑過時的原始 JSON 上限 600 字，超過的結尾加「…」與「完整內容請開預覽」（clarification Q20，實作上限，在授權下決定）；「載入更多」與該提示的中英文字串是新增文案。
 - [x] 4.4 欄位預覽、清單標題與對話串（ui-design §欄位預覽區、§元件樹 `FieldPreview` 以下）：
   - 在 `frontend/src/features/task-management/task-new/field-preview/` 新增：`field-preview.tsx`、`record-source-bar.tsx`、`field-preview-table.tsx`、`field-role-note.tsx`、`list-title-preview.tsx`、`dialogue-fields.tsx`。
   - 輸入欄位數量的說明用 `components/field-error.tsx`。

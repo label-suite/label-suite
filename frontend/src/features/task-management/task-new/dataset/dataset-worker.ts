@@ -1,12 +1,13 @@
 /**
  * The dataset Web Worker entry (task-new-basics design D2). One Worker reads
  * one file for one job: progress while reading, `analyzing` while parsing,
- * then a compact `FileSummary` (or the preview text). The parsed file never
+ * then a compact `FileSummary` (or one page of the preview record), every
+ * message carrying the request's id. The parsed file never
  * leaves the Worker, which the page terminates after the answer. The main
  * thread creates it with
  * `new Worker(new URL("./dataset-worker.ts", import.meta.url), { type: "module" })`.
  */
-import { analyzeDatasetText, previewDatasetText } from "./analyze-dataset";
+import { analyzeDatasetText, previewDatasetPage } from "./analyze-dataset";
 import { readDatasetText } from "./read-dataset-stream";
 import { isPlainObject, type AppendContext, type SourcePath } from "./record-source";
 import type { DatasetWorkerMessage } from "./worker-messages";
@@ -31,18 +32,28 @@ function appendContext(value: unknown): AppendContext | null {
   return { sourcePath, columns: names };
 }
 
-async function run(request: Readonly<Record<string, unknown>>, file: File): Promise<void> {
+async function run(
+  request: Readonly<Record<string, unknown>>,
+  file: File,
+  requestId: number,
+): Promise<void> {
   const read = await readDatasetText(file, (loaded, total) => {
-    post({ type: "progress", loaded, total });
+    post({ type: "progress", requestId, loaded, total });
   });
-  post({ type: "analyzing" });
+  post({ type: "analyzing", requestId });
   const sourcePath = pathOf(request.sourcePath);
   if (request.kind === "preview") {
-    post({ type: "preview", text: read.ok ? previewDatasetText(read.text, sourcePath) : null });
+    const page = typeof request.page === "number" ? request.page : 0;
+    post({
+      type: "preview",
+      requestId,
+      page: read.ok ? previewDatasetPage(read.text, sourcePath, page) : null,
+    });
     return;
   }
   post({
     type: "result",
+    requestId,
     outcome: read.ok
       ? analyzeDatasetText(read.text, { append: appendContext(request.append), sourcePath })
       : { status: "blocked", reason: "encoding" },
@@ -51,13 +62,18 @@ async function run(request: Readonly<Record<string, unknown>>, file: File): Prom
 
 globalThis.addEventListener("message", (event: MessageEvent<unknown>) => {
   const request = event.data;
-  if (!isPlainObject(request) || !(request.file instanceof File)) {
-    throw new Error("dataset worker: expected a file");
+  if (
+    !isPlainObject(request) ||
+    !(request.file instanceof File) ||
+    typeof request.requestId !== "number"
+  ) {
+    throw new Error("dataset worker: expected a file and a request id");
   }
-  run(request, request.file).catch(() => {
+  const { requestId } = request;
+  run(request, request.file, requestId).catch(() => {
     // An unhandled rejection does not reach the Worker's `error` event in
     // every browser, so a failed read says so; the client reports any
     // message it does not know as unreadable.
-    globalThis.postMessage({ type: "failed" });
+    globalThis.postMessage({ type: "failed", requestId });
   });
 });

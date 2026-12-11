@@ -19,8 +19,8 @@ const SMALL_LIMIT = 1000;
 
 let standIns: WorkerStandIns;
 
-function setup() {
-  standIns = workerStandIns();
+function setup(pageSize?: number) {
+  standIns = workerStandIns(pageSize);
   resetTaskNewDraft({ createWorker: standIns.createWorker });
   setTaskNewOptions({
     ...OPTIONS_ZH,
@@ -197,6 +197,48 @@ describe("DatasetField", () => {
     expect(screen.getByTestId("dataset-preview-json").textContent).toBe(
       JSON.stringify({ title: "x", count: 3 }, null, 2),
     );
+  });
+
+  it("[03-02-S14] shows a long first record a page at a time, to its last character", async () => {
+    const { user, input } = setup(20);
+    const record = { id: 1, text: "甲乙丙丁戊己庚辛壬癸".repeat(6) };
+    const bytes = new TextEncoder().encode(JSON.stringify([record, { id: 2, text: "b" }]));
+    await user.upload(input, new File([bytes], "long.json"));
+    await settle();
+
+    await user.click(screen.getByRole("button", { name: "預覽資料集" }));
+    expect(screen.getByTestId("dataset-preview-loading")).toBeInTheDocument();
+    await settle();
+    const shown = () => screen.getByTestId("dataset-preview-json").textContent;
+    expect(shown()).toBe(JSON.stringify(record, null, 2).slice(0, 20));
+
+    // Keyboard users load the rest with the button.
+    for (let page = 1; screen.queryByRole("button", { name: "載入更多" }) !== null; page += 1) {
+      await user.click(screen.getByRole("button", { name: "載入更多" }));
+      await settle();
+      expect(page).toBeLessThan(20);
+    }
+    expect(shown()).toBe(JSON.stringify(record, null, 2));
+  });
+
+  it("closing the preview stops its Worker, and a reopened preview ignores the old answer", async () => {
+    const { user, input } = setup();
+    await user.upload(input, sample("twoRecords"));
+    await settle();
+    await user.click(screen.getByRole("button", { name: "預覽資料集" }));
+    const first = standIns.workers.at(-1);
+
+    await user.keyboard("{Escape}");
+
+    expect(first?.terminated).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "預覽資料集" }));
+    await act(async () => {
+      await first?.finish();
+    });
+    expect(screen.getByTestId("dataset-preview-loading")).toBeInTheDocument();
+    await settle();
+    expect(screen.getByTestId("dataset-preview-json")).toHaveTextContent('"text": "first"');
   });
 
   it("讀取中顯示進度: a row at once, then the bar and 讀取中 {p}%, with preview disabled", async () => {

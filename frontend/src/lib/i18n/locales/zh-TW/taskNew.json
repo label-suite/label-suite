@@ -43,7 +43,8 @@
     "previewDialog": {
       "title": "資料集預覽",
       "subtitle": "顯示第 1 筆原始資料・僅供確認用途",
-      "close": "關閉"
+      "close": "關閉",
+      "loadMore": "載入更多"
     }
   },
   "fieldPreview": {
@@ -79,7 +80,8 @@
       "coverage": "{{p}}/{{t}} 筆有預標記"
     },
     "cell": {
-      "array": "陣列 · {{n}} 筆"
+      "array": "陣列 · {{n}} 筆",
+      "fullInPreview": "完整內容請開預覽"
     },
     "listTitle": {
       "label": "標記清單標題欄位（清單標題）",

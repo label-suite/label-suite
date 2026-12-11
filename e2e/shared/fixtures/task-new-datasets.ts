@@ -209,17 +209,22 @@ export async function createProgressDataset(fileName = "progress.json"): Promise
 export const HUGE_FIELD_CHARACTERS = 50_000_000;
 
 /**
- * Writes two records whose first one has a `text` of `HUGE_FIELD_CHARACTERS`
- * CJK characters (100 MB once in a JavaScript string), so anything that
- * passes the first record to the page shows in the page's heap.
+ * Writes two records whose first one has a `text` of `characters` CJK
+ * characters (a multiple of a million, or under a million; by default
+ * `HUGE_FIELD_CHARACTERS`; 100 MB once in a JavaScript string), so anything
+ * that passes the first record to the page shows in the page's heap.
  */
-export async function createHugeRecordDataset(fileName = "huge.json"): Promise<TemporaryDataset> {
+export async function createHugeRecordDataset(
+  fileName = "huge.json",
+  characters = HUGE_FIELD_CHARACTERS,
+): Promise<TemporaryDataset> {
   const { file, dir } = await temporaryPath(fileName);
   const handle = await open(file, "w");
   try {
     await handle.write('[{"id":"huge","text":"');
-    const chunk = Buffer.from("字".repeat(1_000_000), "utf8");
-    for (let written = 0; written < HUGE_FIELD_CHARACTERS; written += 1_000_000) {
+    const step = Math.min(characters, 1_000_000);
+    const chunk = Buffer.from("字".repeat(step), "utf8");
+    for (let written = 0; written < characters; written += step) {
       await handle.write(chunk);
     }
     await handle.write('"},{"id":"small","text":"短"}]');

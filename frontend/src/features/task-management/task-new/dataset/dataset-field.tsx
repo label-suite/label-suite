@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   addDatasetFiles,
   closeDatasetPreview,
+  loadMoreDatasetPreview,
   openDatasetPreview,
   removeDatasetFile,
   useTaskNewDraft,
@@ -53,8 +54,14 @@ export function DatasetField() {
       <DatasetRejections notes={draft.blockedNotes} />
       <DatasetPreviewDialog
         open={draft.preview !== null}
-        text={draft.preview?.text ?? null}
-        loading={draft.preview?.loading ?? false}
+        pages={draft.preview?.pages ?? []}
+        loading={(draft.preview?.jobId ?? null) !== null}
+        more={
+          draft.preview !== null &&
+          draft.preview.count !== null &&
+          draft.preview.pages.length < draft.preview.count
+        }
+        onLoadMore={loadMoreDatasetPreview}
         returnFocus={returnFocus}
         onClose={closeDatasetPreview}
       />

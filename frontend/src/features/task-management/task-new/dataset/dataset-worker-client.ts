@@ -6,9 +6,13 @@
  *
  * A job is one of: the first `read` of a file (checked against the dataset's
  * current source and columns when it is appended), a `summarize` of a file
- * already read under another record source, or a `preview` of its first
- * record. Every job reads the file again from its `File`: the page keeps only
- * the Worker's compact summaries, never a parsed file.
+ * already read under another record source, or one `preview` page of its
+ * first record. Every job reads the file again from its `File`: the page
+ * keeps only the Worker's compact summaries, never a parsed file.
+ *
+ * Every job gets an id, sent to its Worker as the request id; a message that
+ * does not carry it is refused, and `cancelJob` stops one job (terminating its
+ * Worker, or dropping it from the queue) so a stale answer never arrives.
  *
  * The extension and the size are checked here, on the main thread, before a
  * first read's Worker exists: an oversized file is never read. Everything a
@@ -20,7 +24,7 @@
  * file: the CSP has no `worker-src` and falls back to `script-src`, so no blob
  * or data URL may be used.
  */
-import type { FileSummary } from "./analyze-dataset";
+import type { FileSummary, PreviewPage } from "./analyze-dataset";
 import type { AppendContext, DatasetBlockReason, SourcePath } from "./record-source";
 import {
   readWorkerMessage,
@@ -34,7 +38,16 @@ export type { DatasetWorkerMessage, DatasetWorkerRequest } from "./worker-messag
 export type DatasetJob =
   | { kind: "read" }
   | { kind: "summarize"; sourcePath: SourcePath }
-  | { kind: "preview"; sourcePath: SourcePath | null };
+  | { kind: "preview"; sourcePath: SourcePath | null; page: number };
+
+/** A job as the reader runs it: with its id. */
+export type TrackedJob = DatasetJob & {
+  /** The job's id, unique within the reader. */
+  readonly id: number;
+};
+
+/** What `enqueue` did: blocked a first read at once, or queued the job. */
+export type EnqueueResult = { blocked: "format" | "size" } | { jobId: number };
 
 /** The part of a Worker the reader uses; tests pass a stand-in. */
 export interface DatasetWorkerPort {
@@ -55,15 +68,15 @@ export type DatasetReadFailure = DatasetBlockReason | "unreadable";
 /** What the reader reports, per file id and job. */
 export interface DatasetReaderEvents {
   /** The share of bytes read, as a whole percent; only ever increases within a job. */
-  progress: (fileId: string, percent: number, job: DatasetJob) => void;
+  progress: (fileId: string, percent: number, job: TrackedJob) => void;
   /** Reading is done and the content is being parsed. */
-  analyzing: (fileId: string, job: DatasetJob) => void;
+  analyzing: (fileId: string, job: TrackedJob) => void;
   /** The file passed every check; its summary under the asked source. */
-  accepted: (fileId: string, summary: FileSummary, job: DatasetJob) => void;
+  accepted: (fileId: string, summary: FileSummary, job: TrackedJob) => void;
   /** The Worker blocked the file, or it could not be read. */
-  blocked: (fileId: string, reason: DatasetReadFailure, job: DatasetJob) => void;
-  /** The single-file preview's text; null when the file could not be shown. */
-  preview: (fileId: string, text: string | null) => void;
+  blocked: (fileId: string, reason: DatasetReadFailure, job: TrackedJob) => void;
+  /** One page of the single-file preview; null when the file could not be shown. */
+  preview: (fileId: string, page: PreviewPage | null, job: TrackedJob) => void;
 }
 
 /** How a reader is set up. */
@@ -81,12 +94,14 @@ export interface DatasetReaderOptions {
 /** The reader. */
 export interface DatasetReader {
   /**
-   * Queues a job. A first read checks the extension and size first and
-   * returns the reason when the file is blocked right away; otherwise null.
+   * Queues a job. A first read checks the extension and size first and is
+   * blocked right away when they fail; otherwise the job's id is returned.
    */
-  enqueue: (fileId: string, file: File, job?: DatasetJob) => "format" | "size" | null;
+  enqueue: (fileId: string, file: File, job?: DatasetJob) => EnqueueResult;
   /** Stops and drops every job of the file; reports nothing. */
   cancel: (fileId: string) => void;
+  /** Stops and drops one job; reports nothing. */
+  cancelJob: (jobId: number) => void;
   /** Stops and drops everything. */
   cancelAll: () => void;
 }
@@ -128,7 +143,7 @@ function percentOf(loaded: number, total: number): number {
 interface QueuedJob {
   id: string;
   file: File;
-  job: DatasetJob;
+  job: TrackedJob;
 }
 
 interface ActiveJob extends QueuedJob {
@@ -138,11 +153,14 @@ interface ActiveJob extends QueuedJob {
 
 function requestFor(queued: QueuedJob, append: () => AppendContext | null): DatasetWorkerRequest {
   const { file, job } = queued;
-  if (job.kind === "preview") return { kind: "preview", file, sourcePath: job.sourcePath };
-  if (job.kind === "summarize") {
-    return { kind: "summarize", file, append: null, sourcePath: job.sourcePath };
+  const requestId = job.id;
+  if (job.kind === "preview") {
+    return { kind: "preview", requestId, file, sourcePath: job.sourcePath, page: job.page };
   }
-  return { kind: "summarize", file, append: append(), sourcePath: null };
+  if (job.kind === "summarize") {
+    return { kind: "summarize", requestId, file, append: null, sourcePath: job.sourcePath };
+  }
+  return { kind: "summarize", requestId, file, append: append(), sourcePath: null };
 }
 
 /**
@@ -167,7 +185,7 @@ function deliver(
       events.analyzing(current.id, current.job);
       return false;
     case "preview":
-      events.preview(current.id, message.text);
+      events.preview(current.id, message.page, current.job);
       return true;
     case "result":
       if (message.outcome.status === "accepted") {
@@ -185,6 +203,7 @@ export function createDatasetReader(options: DatasetReaderOptions): DatasetReade
   const { events } = options;
   const queue: QueuedJob[] = [];
   let active: ActiveJob | null = null;
+  let lastId = 0;
 
   const finish = (current: ActiveJob): void => {
     current.worker.terminate();
@@ -193,7 +212,7 @@ export function createDatasetReader(options: DatasetReaderOptions): DatasetReade
   };
 
   const fail = (current: ActiveJob): void => {
-    if (current.job.kind === "preview") events.preview(current.id, null);
+    if (current.job.kind === "preview") events.preview(current.id, null, current.job);
     else events.blocked(current.id, "unreadable", current.job);
     finish(current);
   };
@@ -201,7 +220,7 @@ export function createDatasetReader(options: DatasetReaderOptions): DatasetReade
   const handle = (current: ActiveJob, data: unknown): void => {
     if (active !== current) return;
     const message = readWorkerMessage(data);
-    if (message === null) fail(current);
+    if (message === null || message.requestId !== current.job.id) fail(current);
     else if (deliver(current, message, events)) finish(current);
   };
 
@@ -226,17 +245,24 @@ export function createDatasetReader(options: DatasetReaderOptions): DatasetReade
     enqueue: (fileId, file, job = { kind: "read" }) => {
       if (job.kind === "read") {
         const blocked = precheckDatasetFile(file, options.maxBytes());
-        if (blocked !== null) return blocked;
+        if (blocked !== null) return { blocked };
       }
-      queue.push({ id: fileId, file, job });
+      lastId += 1;
+      const jobId = lastId;
+      queue.push({ id: fileId, file, job: { ...job, id: jobId } });
       pump();
-      return null;
+      return { jobId };
     },
     cancel: (fileId) => {
       for (let index = queue.length - 1; index >= 0; index -= 1) {
         if (queue[index]?.id === fileId) queue.splice(index, 1);
       }
       if (active?.id === fileId) finish(active);
+    },
+    cancelJob: (jobId) => {
+      const index = queue.findIndex((queued) => queued.job.id === jobId);
+      if (index >= 0) queue.splice(index, 1);
+      if (active?.job.id === jobId) finish(active);
     },
     cancelAll: () => {
       queue.length = 0;

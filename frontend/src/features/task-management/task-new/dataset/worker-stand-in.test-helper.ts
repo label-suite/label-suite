@@ -9,7 +9,11 @@ import type {
   DatasetWorkerPort,
   DatasetWorkerRequest,
 } from "./dataset-worker-client";
-import { analyzeDatasetBytes, previewDatasetText } from "./analyze-dataset";
+import {
+  PREVIEW_PAGE_CHARACTERS,
+  analyzeDatasetBytes,
+  previewDatasetPage,
+} from "./analyze-dataset";
 import { decodeDatasetText } from "./record-source";
 
 /** One stand-in the test can drive. */
@@ -36,11 +40,15 @@ export interface WorkerStandIns {
   createWorker: DatasetWorkerFactory;
 }
 
-/** Creates stand-ins that wait for the test. */
-export function workerStandIns(): WorkerStandIns {
+/** Creates stand-ins that wait for the test; `pageSize` sets the preview's page size. */
+export function workerStandIns(pageSize = PREVIEW_PAGE_CHARACTERS): WorkerStandIns {
   const workers: WorkerHandle[] = [];
   const createWorker = (): DatasetWorkerPort => {
-    let deliver: (data: unknown) => void = () => undefined;
+    let send: (data: unknown) => void = () => undefined;
+    // Every message carries the request's id, as the real Worker's do.
+    const deliver = (data: Record<string, unknown>): void => {
+      send({ ...data, requestId: handle.request?.requestId });
+    };
     let failure: () => void = () => undefined;
     const handle: WorkerHandle = {
       request: null,
@@ -60,7 +68,9 @@ export function workerStandIns(): WorkerStandIns {
           const decoded = decodeDatasetText(bytes);
           deliver({
             type: "preview",
-            text: decoded.ok ? previewDatasetText(decoded.text, request.sourcePath) : null,
+            page: decoded.ok
+              ? previewDatasetPage(decoded.text, request.sourcePath, request.page, pageSize)
+              : null,
           });
           return;
         }
@@ -74,7 +84,7 @@ export function workerStandIns(): WorkerStandIns {
     workers.push(handle);
     return {
       listen: ({ message, failure: onFailure }) => {
-        deliver = message;
+        send = message;
         failure = onFailure;
       },
       terminate: () => {

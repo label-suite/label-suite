@@ -9,8 +9,8 @@
  * the app clears it once no New Task tab is left (design D4).
  *
  * The store keeps each file's `File` and the Worker's compact summaries,
- * never a parsed file (design D2, revised): another record source or a
- * preview the summaries cannot answer is read again by a fresh Worker.
+ * never a parsed file or a record (design D2, revised): another record source
+ * or a page of the single-file preview is read again by a fresh Worker.
  */
 import { useSyncExternalStore } from "react";
 
@@ -136,12 +136,22 @@ function createReader(createWorker?: DatasetWorkerFactory): DatasetReader {
           };
         });
       },
-      preview: (fileId, text) => {
-        update((current) =>
-          current.preview?.fileId === fileId
-            ? { ...current, preview: { fileId, text, loading: false } }
-            : current,
-        );
+      preview: (fileId, page, job) => {
+        update((current) => {
+          const shown = current.preview;
+          // An answer for a preview closed or reopened since is stale.
+          if (shown?.fileId !== fileId || shown.jobId !== job.id) return current;
+          if (page === null) return { ...current, preview: { ...shown, count: 0, jobId: null } };
+          return {
+            ...current,
+            preview: {
+              ...shown,
+              pages: [...shown.pages, page.text],
+              count: page.count,
+              jobId: null,
+            },
+          };
+        });
       },
     },
   });
@@ -255,8 +265,9 @@ export function addDatasetFiles(files: readonly File[]): void {
         },
       ],
     }));
-    const blocked = reader.enqueue(id, file);
-    if (blocked !== null) {
+    const queued = reader.enqueue(id, file);
+    if ("blocked" in queued) {
+      const { blocked } = queued;
       update((current) => ({
         ...current,
         files: current.files.filter((entry) => entry.id !== id),
@@ -318,20 +329,45 @@ export function setDialogueField(part: keyof DialogueMapping, value: string | nu
   }));
 }
 
-/**
- * Opens the single-file preview: a fresh Worker reads the file and picks the
- * first record under the current source, else the file's own (the fallback
- * of spec 「預覽單一檔案的第一筆紀錄」). The page holds no record to show.
- */
-export function openDatasetPreview(fileId: string): void {
+/** Asks a Worker for page `page` of the open preview's record. */
+function askPreviewPage(fileId: string, page: number): number | null {
   const file = draft.files.find((entry) => entry.id === fileId);
-  if (file === undefined) return;
-  const path = draft.sourcePath;
-  update((current) => ({ ...current, preview: { fileId, text: null, loading: true } }));
-  reader.enqueue(fileId, file.file, { kind: "preview", sourcePath: path });
+  if (file === undefined) return null;
+  const queued = reader.enqueue(fileId, file.file, {
+    kind: "preview",
+    sourcePath: draft.sourcePath,
+    page,
+  });
+  return "jobId" in queued ? queued.jobId : null;
 }
 
-/** Closes the single-file preview. */
+/**
+ * Opens the single-file preview: a fresh Worker reads the file and sends the
+ * first page of the first record under the current source, else the file's
+ * own (the fallback of spec 「預覽單一檔案的第一筆紀錄」). The page holds no
+ * record of its own to show.
+ */
+export function openDatasetPreview(fileId: string): void {
+  const open = draft.preview;
+  if (open?.jobId != null) reader.cancelJob(open.jobId);
+  const jobId = askPreviewPage(fileId, 0);
+  update((current) => ({ ...current, preview: { fileId, pages: [], count: null, jobId } }));
+}
+
+/** Asks for the open preview's next page, unless one is on its way or none is left. */
+export function loadMoreDatasetPreview(): void {
+  const open = draft.preview;
+  if (open === null || open.jobId !== null || open.count === null) return;
+  if (open.pages.length >= open.count) return;
+  const jobId = askPreviewPage(open.fileId, open.pages.length);
+  update((current) =>
+    current.preview === null ? current : { ...current, preview: { ...current.preview, jobId } },
+  );
+}
+
+/** Closes the single-file preview and stops the page it was waiting for. */
 export function closeDatasetPreview(): void {
+  const open = draft.preview;
+  if (open?.jobId != null) reader.cancelJob(open.jobId);
   update((current) => ({ ...current, preview: null }));
 }

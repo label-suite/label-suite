@@ -40,6 +40,9 @@ function isFieldRole(value: string): value is FieldRole {
  * The table (ui-design §欄位預覽區 表格): one column per key, its header the
  * raw key, a type badge, the role select named 「角色：{欄名}」 and the role
  * feedback; the first two records below. A column not yet assigned is muted.
+ * A cell's hover shows its raw JSON up to 600 characters; a longer one is cut
+ * with 「…」 and 「完整內容請開預覽」 (clarification Q20, an implementation
+ * limit), the whole record being in the single-file preview.
  */
 export function FieldPreviewTable(props: FieldPreviewTableProps) {
   const { rows, profile, roles, showFeedback, onRoleChange, labelledBy } = props;
@@ -99,7 +102,13 @@ export function FieldPreviewTable(props: FieldPreviewTableProps) {
                   <DataTableCell
                     key={column}
                     muted={roleOf(roles, column) === "unused"}
-                    title={cell === undefined ? undefined : cell.raw}
+                    title={
+                      cell === undefined
+                        ? undefined
+                        : cell.truncated
+                          ? `${cell.raw}…\n${t("fieldPreview.cell.fullInPreview")}`
+                          : cell.raw
+                    }
                     className="max-w-60 truncate"
                   >
                     {cell === undefined ? "" : summary(cell)}

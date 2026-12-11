@@ -6,10 +6,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  PREVIEW_MAX_CHARACTERS,
+  PREVIEW_PAGE_CHARACTERS,
   analyzeDatasetBytes,
-  previewDatasetText,
-  previewJson,
+  previewDatasetPage,
 } from "./analyze-dataset";
 import { datasetSample } from "./dataset-samples.test-helper";
 import { decodeDatasetText } from "./record-source";
@@ -61,20 +60,50 @@ describe("analyzeDatasetBytes", () => {
   });
 });
 
-describe("previewDatasetText", () => {
+describe("previewDatasetPage", () => {
   it("shows the record of the current source, falling back to the raw root", () => {
-    expect(previewDatasetText(text("nestedTwoSources"), ["test"])).toBe(
-      JSON.stringify({ id: 4, text: "測試 4", label: "neg" }, null, 2),
-    );
-    expect(previewDatasetText(text("noRecords"), null)).toBe(
+    expect(previewDatasetPage(text("nestedTwoSources"), ["test"], 0)).toEqual({
+      text: JSON.stringify({ id: 4, text: "測試 4", label: "neg" }, null, 2),
+      index: 0,
+      count: 1,
+    });
+    expect(previewDatasetPage(text("noRecords"), null, 0)?.text).toBe(
       JSON.stringify({ title: "x", count: 3 }, null, 2),
     );
   });
 
-  it("cuts an enormous record at the limit", () => {
-    const shown = previewJson({ text: "x".repeat(PREVIEW_MAX_CHARACTERS) });
+  it("cuts the whole record's JSON into fixed pages that join back to every character", () => {
+    const record = { text: "x".repeat(25) };
+    const json = JSON.stringify(record, null, 2);
+    const source = JSON.stringify([record]);
+    const count = previewDatasetPage(source, null, 0, 10)?.count ?? 0;
+    const pages = Array.from({ length: count }, (_, index) =>
+      previewDatasetPage(source, null, index, 10),
+    );
 
-    expect(shown).toHaveLength(PREVIEW_MAX_CHARACTERS + 1);
-    expect(shown.endsWith("…")).toBe(true);
+    expect(count).toBe(Math.ceil(json.length / 10));
+    expect(pages.map((page) => page?.text).join("")).toBe(json);
+    expect(pages.map((page) => page?.index)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it("never splits a surrogate pair between pages", () => {
+    const source = JSON.stringify([{ t: "😀".repeat(20) }]);
+    const json = JSON.stringify({ t: "😀".repeat(20) }, null, 2);
+    const count = previewDatasetPage(source, null, 0, 7)?.count ?? 0;
+    const pages = Array.from({ length: count }, (_, index) =>
+      previewDatasetPage(source, null, index, 7),
+    );
+
+    expect(pages.map((page) => page?.text).join("")).toBe(json);
+    for (const page of pages) expect(page?.text).not.toMatch(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/);
+  });
+
+  it("gives null for a page past the end or text that does not parse", () => {
+    expect(previewDatasetPage(text("nestedTwoSources"), null, 5)).toBeNull();
+    expect(previewDatasetPage("{", null, 0)).toBeNull();
+  });
+
+  it("pages at a million characters by default", () => {
+    expect(PREVIEW_PAGE_CHARACTERS).toBe(1_000_000);
   });
 });

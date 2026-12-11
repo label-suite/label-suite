@@ -76,6 +76,21 @@ export interface SourceRoles {
   assigned: ReadonlySet<string>;
 }
 
+/**
+ * The open single-file preview. The record's JSON arrives a page at a time
+ * from a Worker; the page holds only the pages already shown.
+ */
+export interface DatasetPreview {
+  /** The file shown. */
+  fileId: string;
+  /** The pages shown so far, in order. */
+  pages: string[];
+  /** How many pages the record has; null before the first one arrives. */
+  count: number | null;
+  /** The job reading the next page; null when none is running. */
+  jobId: number | null;
+}
+
 /** Everything step one keeps across mounts (ui-design §狀態管理). */
 export interface TaskNewDraft {
   /** The current step. */
@@ -102,8 +117,8 @@ export interface TaskNewDraft {
   dialogue: DialogueState;
   /** The merged dataset under the chosen source. */
   dataset: DraftDataset;
-  /** The single-file preview: which file, its text once known. */
-  preview: { fileId: string; text: string | null; loading: boolean } | null;
+  /** The single-file preview, while it is open. */
+  preview: DatasetPreview | null;
 }
 
 const NO_ROLES: SourceRoles = { roles: new Map(), assigned: new Set() };

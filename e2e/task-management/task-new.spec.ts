@@ -337,6 +337,46 @@ test.describe("huge records", () => {
   });
 });
 
+test.describe("single-file preview of a long record", () => {
+  test("[03-02-S14] scrolling to the end loads every page, up to the record's last character", async ({
+    page,
+  }) => {
+    test.slow();
+    await arrive(page);
+    const characters = 2_000_000;
+    const long = await createHugeRecordDataset("long.json", characters);
+    try {
+      await fileInput(page).setInputFiles(long.path);
+      await expect(fileRows(page)).toHaveAttribute("data-status", "ready", { timeout: 60_000 });
+
+      await page.getByRole("button", { name: "預覽資料集" }).click();
+      const json = page.getByTestId("dataset-preview-json");
+      // The record's JSON: the id line, then the text of two million characters.
+      const whole = `{\n  "id": "huge",\n  "text": "${"字".repeat(characters)}"\n}`;
+      await expect(page.getByRole("button", { name: "載入更多" })).toBeVisible();
+      const shown = () => json.evaluate((element) => element.textContent.length);
+      expect(await shown()).toBeLessThan(whole.length);
+
+      // Scrolling near the end asks for the next page until none is left.
+      await expect
+        .poll(
+          async () => {
+            await json.evaluate((element) => {
+              element.scrollTop = element.scrollHeight;
+            });
+            return shown();
+          },
+          { timeout: 60_000 },
+        )
+        .toBe(whole.length);
+      expect(await json.evaluate((element) => element.textContent.endsWith('字"\n}'))).toBe(true);
+      await expect(page.getByRole("button", { name: "載入更多" })).toHaveCount(0);
+    } finally {
+      await long.cleanup();
+    }
+  });
+});
+
 test.describe("頁首與頁首說明", () => {
   test("1470: the header above the steps, no message on arrival, then only the first one", async ({
     page,

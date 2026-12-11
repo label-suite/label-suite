@@ -48,8 +48,22 @@ export interface FileSummary {
 export type DatasetReadOutcome =
   { status: "accepted"; summary: FileSummary } | { status: "blocked"; reason: DatasetBlockReason };
 
-/** The single-file preview's text is cut here, so one enormous record cannot flood the page. */
-export const PREVIEW_MAX_CHARACTERS = 200_000;
+/**
+ * The single-file preview's page size. The preview shows the whole first
+ * record (spec 「預覽單一檔案的第一筆紀錄」); the page asks for it a page at a
+ * time, so it holds only the pages already shown.
+ */
+export const PREVIEW_PAGE_CHARACTERS = 1_000_000;
+
+/** One page of the preview record's indented JSON. */
+export interface PreviewPage {
+  /** The page's text. */
+  text: string;
+  /** Its index, from 0. */
+  index: number;
+  /** How many pages the record has. */
+  count: number;
+}
 
 /** Runs the checks on the decoded text and summarizes the requested source. */
 export function analyzeDatasetText(text: string, request: SummaryRequest): DatasetReadOutcome {
@@ -85,19 +99,34 @@ export function analyzeDatasetBytes(
   return analyzeDatasetText(decoded.text, request);
 }
 
+/** Where page `index` starts: a multiple of `size`, moved back off a surrogate pair. */
+function pageStart(json: string, index: number, size: number): number {
+  const start = Math.min(index * size, json.length);
+  return start > 0 && start < json.length && /[\uD800-\uDBFF]/.test(json.charAt(start - 1))
+    ? start - 1
+    : start;
+}
+
 /**
- * The single-file preview: the record `previewRecord` picks, as indented
- * JSON, cut at `PREVIEW_MAX_CHARACTERS`. Text that does not parse gives null.
+ * Page `index` of the single-file preview: the record `previewRecord` picks,
+ * as indented JSON, cut into pages of `size` characters that never split a
+ * surrogate pair. Null past the last page, or when the text does not parse.
  */
-export function previewDatasetText(text: string, current: SourcePath | null): string | null {
+export function previewDatasetPage(
+  text: string,
+  current: SourcePath | null,
+  index: number,
+  size = PREVIEW_PAGE_CHARACTERS,
+): PreviewPage | null {
   const parsed = parseDatasetText(text);
   if (!parsed.ok) return null;
   const record = previewRecord(parsed.root, findRecordSources(parsed.root), current);
-  return previewJson(record);
-}
-
-/** A record as the preview shows it: indented JSON, cut at the limit. */
-export function previewJson(record: unknown): string {
   const json = JSON.stringify(record, null, 2);
-  return json.length > PREVIEW_MAX_CHARACTERS ? `${json.slice(0, PREVIEW_MAX_CHARACTERS)}…` : json;
+  const count = Math.max(1, Math.ceil(json.length / size));
+  if (!Number.isInteger(index) || index < 0 || index >= count) return null;
+  return {
+    text: json.slice(pageStart(json, index, size), pageStart(json, index + 1, size)),
+    index,
+    count,
+  };
 }
