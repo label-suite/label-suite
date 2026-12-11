@@ -76,3 +76,15 @@ slashed = {"a": 1, "auth/token": "real-secret-123"}
 spaced = {
     "auth token": "real-secret-123",
 }
+
+# ruleid: label-suite-hardcoded-secret
+api_token: dict[str, str] = "real-secret"
+
+# ruleid: label-suite-hardcoded-secret
+api_token: tuple[str, str] = "real-secret"
+
+# ruleid: label-suite-hardcoded-secret
+secret_key: Optional[dict[str, list[int]]] = "real-secret"
+
+# ruleid: label-suite-hardcoded-secret
+password: str | None = "real-secret"

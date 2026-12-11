@@ -70,3 +70,12 @@ const spaced = {
 
 // ok: label-suite-hardcoded-secret
 const label = t(isPassword ? "register.hidePassword" : "register.hideConfirmPassword");
+
+// ruleid: label-suite-hardcoded-secret
+const apiToken: Record<string, string> = "real-secret";
+
+// ruleid: label-suite-hardcoded-secret
+const authSecret: Map<string, Array<number>> = "real-secret";
+
+// ruleid: label-suite-hardcoded-secret
+const password: string | undefined = "real-secret";

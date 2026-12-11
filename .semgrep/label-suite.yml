@@ -39,11 +39,13 @@ rules:
     # keys at once. Matches a name containing api_key, secret, token or
     # password given a non-empty string literal by `=` (optionally with a type
     # annotation of one type expression), or by `:` as a keyword argument or
-    # object property. Not matched: a `type X = "..."` declaration, a string
+    # object property. A type annotation is words, `|`, and balanced
+    # `[...]` or `<...>` groups (which may hold commas, up to five deep) that
+    # must end at the `=`. Not matched: a `type X = "..."` declaration, a string
     # that merely ends in the keyword inside a ternary (`"a.password" : "b"`),
     # and a property whose value is not a string literal (the regex never
     # reads across a comma into the next key). A quoted key may hold any
     # separator (`"auth.token"`, `"auth token"`) when it follows `{` or `,`,
     # which keeps it apart from a ternary string.
     pattern-regex: >-
-      (?i)(?<!type )(?:"[\w-]*(?:api_?key|secret|token|password)[\w-]*"|'[\w-]*(?:api_?key|secret|token|password)[\w-]*'|(?<=[{,])\s*"[^"\n]*(?:api_?key|secret|token|password)[^"\n]*"|(?<=[{,])\s*'[^'\n]*(?:api_?key|secret|token|password)[^'\n]*'|(?<![\w\-"'])\w*(?:api_?key|secret|token|password)\w*(?![\w"']))(?:(?:\s*:\s*[A-Za-z_][\w.\[\]<>| ]*)?\s*=(?!=)|\s*:)\s*["'][^"']
+      (?i)(?<!type )(?:"[\w-]*(?:api_?key|secret|token|password)[\w-]*"|'[\w-]*(?:api_?key|secret|token|password)[\w-]*'|(?<=[{,])\s*"[^"\n]*(?:api_?key|secret|token|password)[^"\n]*"|(?<=[{,])\s*'[^'\n]*(?:api_?key|secret|token|password)[^'\n]*'|(?<![\w\-"'])\w*(?:api_?key|secret|token|password)\w*(?![\w"']))(?:(?:\s*:\s*[A-Za-z_](?:[\w.| ]|\[(?:[^\[\]\n]|\[(?:[^\[\]\n]|\[(?:[^\[\]\n]|\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\])*\])*\])*\]|<(?:[^<>\n]|<(?:[^<>\n]|<(?:[^<>\n]|<(?:[^<>\n]|<[^<>\n]*>)*>)*>)*>)*>)*)?\s*=(?!=)|\s*:)\s*["'][^"']
