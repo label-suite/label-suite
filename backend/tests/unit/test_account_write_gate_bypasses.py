@@ -133,3 +133,90 @@ def test_a_check_first_on_the_own_session_passes(tmp_path: Path) -> None:
     )
 
     assert [str(v) for v in check([path])] == []
+
+
+SEAL_CASES: list[tuple[str, str]] = [
+    (
+        "read-the-gate-seal",
+        "from app.modules.account.service import account_gate\n\nSEAL = account_gate._SEAL\n",
+    ),
+    (
+        "read-a-seal-attribute",
+        "def seal_of(account: object) -> object:\n    return account._seal\n",
+    ),
+    (
+        "claim-the-seal-outside-the-gate",
+        "from app.modules.account.repository.locked_account import claim_minting_seal\n\n"
+        "SEAL = claim_minting_seal()\n",
+    ),
+    (
+        "new-without-init",
+        "from app.modules.account.repository import LockedAccount\n\n"
+        "FORGED = object.__new__(LockedAccount)\n",
+    ),
+    (
+        "setattr-past-the-guard",
+        "def swap(account: object, user: object) -> None:\n"
+        '    object.__setattr__(account, "user", user)\n',
+    ),
+]
+
+
+@pytest.mark.parametrize("source", [case[1] for case in SEAL_CASES], ids=[c[0] for c in SEAL_CASES])
+def test_every_way_to_reach_the_seal_is_reported(tmp_path: Path, source: str) -> None:
+    path = tmp_path / "service" / "sample.py"
+    path.parent.mkdir(parents=True)
+    path.write_text(source)
+
+    violations = check([path])
+
+    assert "G5" in {v.rule for v in violations}, [str(v) for v in violations]
+    assert all("AccountWriteGate.enter" in v.message for v in violations)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from app.modules.account.repository.account_lock import AccountRowLock\n\n\n"
+        "def gate(db: object) -> object:\n"
+        "    return AccountWriteGate(db, lock=AccountRowLock(db))\n",
+        "def seal_of(account: object) -> object:\n    return account._seal\n",
+    ],
+    ids=["gate-file-injects-a-lock", "gate-file-reads-a-seal"],
+)
+def test_the_gate_file_itself_is_still_checked(tmp_path: Path, source: str) -> None:
+    gate = tmp_path / "app" / "modules" / "account" / "service" / "account_gate.py"
+    gate.parent.mkdir(parents=True)
+    gate.write_text(source)
+
+    violations = check([gate], gate_path=gate)
+
+    assert "G5" in {v.rule for v in violations}, [str(v) for v in violations]
+
+
+def test_a_file_named_like_the_gate_elsewhere_is_not_exempt(tmp_path: Path) -> None:
+    path = tmp_path / "app" / "modules" / "account" / "service" / "x" / "account_gate.py"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        "from app.modules.account.repository.account_lock import AccountRowLock\n"
+        "from app.modules.account.repository.locked_account import claim_minting_seal\n\n"
+        "SEAL = claim_minting_seal()\n"
+    )
+
+    violations = check([path], layer="service")
+
+    assert len([v for v in violations if v.rule == "G5"]) >= 2, [str(v) for v in violations]
+
+
+def test_building_a_locked_account_in_the_row_lock_file_is_reported(tmp_path: Path) -> None:
+    path = tmp_path / "repository" / "account_lock.py"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        "from app.modules.account.repository.locked_account import LockedAccount\n\n\n"
+        "def mint(seal: object, user: object) -> object:\n"
+        "    return LockedAccount(seal, user=user, session=None, transaction=None)\n"
+    )
+
+    violations = check([path], lock_path=path)
+
+    assert "G4" in {v.rule for v in violations}, [str(v) for v in violations]

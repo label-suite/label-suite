@@ -13,7 +13,6 @@ from typing import Literal
 
 __all__ = [
     "ACCOUNT_DIR",
-    "LOCK_HOMES",
     "LOCK_CLASSES",
     "SKIPPED_FILES",
     "Layer",
@@ -25,12 +24,10 @@ __all__ = [
     "calls_sql_write",
     "checks_first",
     "first_param",
-    "injects_lock",
     "is_session_write",
     "layer_of",
     "module_writers",
     "mentions_locked",
-    "names_lock",
     "params_of",
     "parse",
     "receiver_class",
@@ -348,23 +345,3 @@ def checks_first(func: ast.FunctionDef | ast.AsyncFunctionDef, locked: set[str])
         and call.args[1].attr == "_session"
         and root_name(call.args[1]) == "self"
     )
-
-
-LOCK_HOMES = {"account_gate.py", "account_lock.py"}
-GATES = {"AccountWriteGate", "SyncAccountWriteGate"}
-
-
-def names_lock(node: ast.AST) -> bool:
-    if isinstance(node, ast.Name):
-        return node.id in LOCK_CLASSES
-    if isinstance(node, ast.Attribute):
-        return node.attr in LOCK_CLASSES
-    return isinstance(node, ast.alias) and node.name in LOCK_CLASSES
-
-
-def injects_lock(node: ast.AST) -> bool:
-    if not isinstance(node, ast.Call):
-        return False
-    func = node.func
-    name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", None)
-    return name in GATES and any(k.arg == "lock" for k in node.keywords)

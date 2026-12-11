@@ -29,9 +29,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app.modules.account.models import User
-from app.modules.account.repository import Credentials, LockedAccount, claim_minting_seal
+from app.modules.account.repository import Credentials, LockedAccount
 from app.modules.account.repository.account_lock import AccountRowLock, SyncAccountRowLock
-from app.modules.account.repository.locked_account import innermost_transaction
+from app.modules.account.repository.locked_account import (
+    claim_minting_seal,
+    innermost_transaction,
+)
 
 __all__ = [
     "AccountGateRefused",

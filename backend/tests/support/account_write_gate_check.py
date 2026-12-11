@@ -26,15 +26,25 @@ Parses the account module with ``ast`` (agent-rules R8) and reports five rules (
   resolve through ``self._x``, ``name = self._x`` in the same function, annotated
   parameters and direct ``Cls(...)``; an unresolved ``self._x`` calling a write method's
   name is a violation too.
-- G4: ``LockedAccount(...)`` is built only in ``repository/account_lock.py``; an alias
-  (``LockedAccount as Held``) and ``module.LockedAccount(...)`` count.
-- G5: only ``service/account_gate.py`` and ``repository/account_lock.py`` name
-  ``AccountRowLock`` or ``SyncAccountRowLock`` (a bare name, an attribute or an import,
-  including one re-exported through the gate module), and nothing passes the gate a
-  ``lock=``: that injection point is for tests, which are not scanned.
+- G4: ``LockedAccount(...)`` is built only in ``app/modules/account/service/account_gate.py``
+  (compared by full path); an alias (``LockedAccount as Held``) and
+  ``module.LockedAccount(...)`` count. A build without the seal fails at run time
+  anyway; this only reports it earlier.
+- G5: only the gate and ``app/modules/account/repository/account_lock.py`` (full paths)
+  may name ``AccountRowLock`` or ``SyncAccountRowLock``, and only the gate may name
+  ``_SEAL`` or ``claim_minting_seal`` (a bare name, an attribute or an import). No file,
+  those two included, may pass the gate a ``lock=`` (an injection point for tests,
+  which are not scanned), read ``._seal``, call ``object.__new__(LockedAccount)``, or
+  call ``object.__setattr__`` outside ``LockedAccount``'s own class body.
+
+At run time ``ensure_held`` already refuses a ``LockedAccount`` the gate did not mint
+(ruling 12); G1, G2 and G5 are the checks that matter, and G3 and G4 report earlier
+what would fail at run time.
 
 What the check lets through, by design or because ``ast`` cannot see it:
-- raw SQL, for example ``text("UPDATE users ...")`` passed to ``execute``;
+- raw SQL, for example ``text("UPDATE users ...")`` passed to ``execute``, which never
+  goes through a repository write and so never meets ``ensure_held``;
+- the seal fetched under a dynamic name, through ``exec``, ``eval`` or ``getattr``;
 - attributes changed through ``exec``/``eval`` or ``__dict__``, and methods fetched with
   ``getattr`` and then called;
 - calls on a local variable whose class is unknown: anything other than the receivers
@@ -59,7 +69,6 @@ from app.modules.account.models import (
 )
 from app.modules.account.models.avatar_reclaims import AccountAvatarReclaimCandidate
 from tests.support.account_write_gate_parse import (
-    LOCK_HOMES,
     SKIPPED_FILES,
     Layer,
     Module,
@@ -69,17 +78,21 @@ from tests.support.account_write_gate_parse import (
     assigned_attributes,
     calls_sql_write,
     checks_first,
-    injects_lock,
     is_session_write,
     layer_of,
     mentions_locked,
     module_writers,
-    names_lock,
     params_of,
     parse,
     receiver_class,
     root_name,
     scanned_files,
+)
+from tests.support.account_write_gate_seal import (
+    GATE_PATH,
+    LOCK_PATH,
+    g4_findings,
+    g5_findings,
 )
 
 __all__ = [
@@ -304,40 +317,31 @@ def _check_g3(module: Module, registry: Registry) -> list[Violation]:
     return violations
 
 
-def _check_g4(module: Module) -> list[Violation]:
-    if module.path.name == "account_lock.py":
-        return []
-    return [
-        _violation("G4", module.path, node, "builds a LockedAccount outside the row lock")
-        for node in ast.walk(module.tree)
-        if isinstance(node, ast.Call)
-        and (
-            (isinstance(node.func, ast.Name) and node.func.id in module.locked_names)
-            or (isinstance(node.func, ast.Attribute) and node.func.attr == "LockedAccount")
-        )
-    ]
+def _check_g4(module: Module, gate_path: Path) -> list[Violation]:
+    return [_violation("G4", module.path, n, w) for n, w in g4_findings(module, gate_path)]
 
 
-def _check_g5(module: Module) -> list[Violation]:
-    """Only the gate names the row lock, and nothing passes the gate a ``lock``."""
-    if module.path.name in LOCK_HOMES:
-        return []
-    found: list[Violation] = []
-    for node in ast.walk(module.tree):
-        if names_lock(node):
-            found.append(_violation("G5", module.path, node, "names the account row lock"))
-        elif injects_lock(node):
-            found.append(_violation("G5", module.path, node, "passes the gate its own lock"))
-    return found
+def _check_g5(module: Module, gate_path: Path, lock_path: Path) -> list[Violation]:
+    findings = g5_findings(module, gate_path, lock_path)
+    return [_violation("G5", module.path, n, w) for n, w in findings]
 
 
-def check(paths: Iterable[Path], *, layer: Layer | None = None) -> list[Violation]:
-    """Return every G1–G4 violation in ``paths``, in file and line order.
+def check(
+    paths: Iterable[Path],
+    *,
+    layer: Layer | None = None,
+    gate_path: Path = GATE_PATH,
+    lock_path: Path = LOCK_PATH,
+) -> list[Violation]:
+    """Return every G1–G5 violation in ``paths``, in file and line order.
 
     Args:
         paths: Files to check. Their layer comes from the parent directory
             (``repository`` or not) unless ``layer`` is given.
         layer: Treat every path as this layer, for files outside the module tree.
+        gate_path: The gate's full path; tests point it at a sample to show the
+            gate file is still checked.
+        lock_path: The row lock file's full path, likewise.
 
     Returns:
         The violations; empty when every write goes through the gate.
@@ -364,6 +368,6 @@ def check(paths: Iterable[Path], *, layer: Layer | None = None) -> list[Violatio
         else:
             violations += _check_g2(module, columns)
         violations += _check_g3(module, registry)
-        violations += _check_g4(module)
-        violations += _check_g5(module)
+        violations += _check_g4(module, gate_path)
+        violations += _check_g5(module, gate_path, lock_path)
     return sorted(violations, key=lambda v: (str(v.path), v.line, v.rule))

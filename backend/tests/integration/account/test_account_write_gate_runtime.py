@@ -25,9 +25,9 @@ from app.modules.account.repository import (
     ForgedAccountLockError,
     LockedAccount,
     NotificationPreferenceRepository,
-    claim_minting_seal,
 )
 from app.modules.account.repository.account_lock import AccountRowLock, SyncAccountRowLock
+from app.modules.account.repository.locked_account import claim_minting_seal
 from app.modules.account.service.account_gate import (
     AccountGateRefused,
     AccountRequirement,

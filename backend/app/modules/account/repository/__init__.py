@@ -31,7 +31,6 @@ from app.modules.account.repository.locked_account import (
     ForgedAccountLockError,
     LockedAccount,
     StaleAccountLockError,
-    claim_minting_seal,
     ensure_held,
     ensure_owned,
 )
@@ -81,7 +80,6 @@ __all__ = [
     "UserFilters",
     "UserNameRow",
     "UserRepository",
-    "claim_minting_seal",
     "ensure_held",
     "ensure_owned",
 ]
