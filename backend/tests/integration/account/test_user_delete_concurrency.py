@@ -26,7 +26,6 @@ from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import User
 from app.modules.account.repository.account_lock import AsyncLockPause, LockPoint
 from app.modules.account.service import SessionService, UserDeletionService
-from app.modules.account.service.account_gate import AccountWriteGate
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import add_user, reload_user
 from tests.support.users import admin, audit_rows, user_path
@@ -84,7 +83,7 @@ async def test_two_deletions_at_once_both_succeed_and_delete_once(
             db,
             sessions=sessions,
             code_source=drawing,
-            gate=AccountWriteGate(db, pause=_holding_target(start_a2_and_wait)),
+            pause=_holding_target(start_a2_and_wait),
         ).delete(_principal(a1), x.id)
     (late,) = await asyncio.gather(*second, return_exceptions=True)
 

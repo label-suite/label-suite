@@ -34,7 +34,6 @@ from app.modules.account.service import (
     EmailChangeService,
     ReauthLimitService,
 )
-from app.modules.account.service.account_gate import AccountWriteGate
 from tests.factories.accounts import add_user
 from tests.support.clock import fake_utc_now
 from tests.support.email_change import add_pending, pending_of
@@ -104,7 +103,7 @@ async def test_a_resend_for_an_account_just_ended_rotates_and_sends_nothing(
             limit=EmailChangeLimitService(store, KEYS.email_change_limit),
             composer=EmailChangeMailComposer(PUBLIC_BASE_URL),
             mail=mail,
-            gate=AccountWriteGate(db, pause=pause),
+            pause=pause,
         )
         with pytest.raises(AuthenticationRequiredError):
             await service.resend(principal, datetime.now(UTC))

@@ -21,7 +21,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from app.core.auth import AuthenticationRequiredError
 from app.modules.account.models import AccountNotificationPreference, User
 from app.modules.account.schemas import NotificationPreferenceItem
-from app.modules.account.service.account_gate import AccountWriteGate
 from app.modules.account.service.notification_preferences import NotificationPreferenceService
 from tests.factories.accounts import add_user
 from tests.support.locked import pause_once
@@ -52,8 +51,8 @@ async def _save(
     engine: AsyncEngine, user_id: uuid.UUID, on: bool, before: Concurrent | None
 ) -> None:
     async with async_sessionmaker(engine, expire_on_commit=False)() as db:
-        gate = AccountWriteGate(db, pause=pause_once("before_target", before))
-        await NotificationPreferenceService(db, gate=gate).replace(user_id, _items(on))
+        pause = pause_once("before_target", before)
+        await NotificationPreferenceService(db, pause=pause).replace(user_id, _items(on))
 
 
 async def _stored(db: AsyncSession, user_id: uuid.UUID) -> list[tuple[str, bool, bool]]:

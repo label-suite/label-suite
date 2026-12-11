@@ -25,7 +25,6 @@ from app.core.upload_storage import UploadStorage
 from app.modules.account.models import AccountAvatarReclaimCandidate
 from app.modules.account.schemas import ProfileUpdateRequest
 from app.modules.account.service import SessionService, UserAdminService, UserDeletionService
-from app.modules.account.service.account_gate import AccountWriteGate
 from app.modules.account.service.email_change import EmailChangePolicy
 from app.modules.account.service.profile import ProfileService
 from tests.conftest import TEST_AUTH_SECRET
@@ -68,9 +67,7 @@ async def test_a_save_resumed_after_the_deletion_writes_nothing(
             policy=EmailChangePolicy(),
             email_change_available=False,
             storage=UploadStorage(root),
-            gate=AccountWriteGate(
-                db, pause=pause_once("before_target", admin_deactivates_and_deletes)
-            ),
+            pause=pause_once("before_target", admin_deactivates_and_deletes),
         )
         fields = ProfileUpdateRequest.model_validate({"name": "Ann L.", "contactInfo": "Line: ann"})
         with pytest.raises(AuthenticationRequiredError):

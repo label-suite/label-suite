@@ -26,7 +26,6 @@ from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import User
 from app.modules.account.repository.account_lock import AsyncLockPause, LockPoint
 from app.modules.account.service import LastAdminError, SessionService, UserAdminService
-from app.modules.account.service.account_gate import AccountWriteGate
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import add_user, reload_user
 
@@ -38,8 +37,7 @@ HOLD_SECONDS = 0.5
 
 def _service(db: AsyncSession, pause: AsyncLockPause | None = None) -> UserAdminService:
     sessions = SessionService(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
-    gate = AccountWriteGate(db, pause=pause)
-    return UserAdminService(db, sessions=sessions, mail_configured=False, gate=gate)
+    return UserAdminService(db, sessions=sessions, mail_configured=False, pause=pause)
 
 
 def _holding_admins(while_locked: Callable[[], Awaitable[None]]) -> AsyncLockPause:

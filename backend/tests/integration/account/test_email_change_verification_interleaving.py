@@ -26,7 +26,6 @@ from app.modules.account.service import (
     LinkUnusableError,
     SessionService,
 )
-from app.modules.account.service.account_gate import AccountWriteGate
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import add_user, reload_user
 from tests.support.authz import matrix_authorizer
@@ -49,7 +48,7 @@ async def _verify(engine: AsyncEngine, token: str, before_lock: Concurrent) -> N
             db,
             sessions=sessions,
             authorizer=matrix_authorizer(),
-            gate=AccountWriteGate(db, pause=pause_once("before_target", before_lock)),
+            pause=pause_once("before_target", before_lock),
         )
         await service.verify(token, None, datetime.now(UTC))
 

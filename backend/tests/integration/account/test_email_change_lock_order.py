@@ -42,7 +42,6 @@ from app.modules.account.service import (
     ReauthLimitService,
     SessionService,
 )
-from app.modules.account.service.account_gate import AccountWriteGate
 from tests.conftest import TEST_AUTH_SECRET, TEST_DATABASE_URL
 from tests.factories.accounts import PLAIN, add_user, reload_user
 from tests.support.authz import matrix_authorizer
@@ -140,7 +139,7 @@ def _verification(
         authorizer=matrix_authorizer(),
         users=users,
         requests=requests,
-        gate=AccountWriteGate(db, pause=pause),
+        pause=pause,
     )
 
 

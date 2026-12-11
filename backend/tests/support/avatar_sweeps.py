@@ -27,7 +27,6 @@ from app.modules.account.models import AccountAvatarReclaimCandidate
 from app.modules.account.models.avatar_reclaims import AccountAvatarOrphanScanCursor
 from app.modules.account.repository.account_lock import SyncLockPause
 from app.modules.account.repository.avatar_orphan_sweeps import AvatarOrphanSweepRepository
-from app.modules.account.service.account_gate import SyncAccountWriteGate
 from app.modules.account.service.avatar import AVATAR_POLICY, AvatarReference
 from app.modules.account.service.avatar_orphan_sweep import (
     AvatarOrphanSweepOutcome,
@@ -116,7 +115,7 @@ class SweepHarness:
                 clock=clock,
                 timer=timer,
                 repository=None if repository is None else repository(db),
-                gate=None if pause is None else SyncAccountWriteGate(db, pause=pause(db)),
+                pause=None if pause is None else pause(db),
             ).sweep(deadline)
 
     def daily(

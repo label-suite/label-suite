@@ -41,7 +41,6 @@ from app.modules.account.service import (
     UserAdminService,
     UserDeletionService,
 )
-from app.modules.account.service.account_gate import AccountWriteGate
 from app.modules.account.service.email_change import EmailChangePolicy, EmailChangeService
 from app.modules.account.service.email_change_limit import EmailChangeLimitService
 from app.modules.account.service.email_change_mail import EmailChangeMailComposer
@@ -237,8 +236,9 @@ class PausingSessions(SessionService):
     """Runs ``pause`` between the refresh lookup and the lock that follows it."""
 
     def __init__(self, db: AsyncSession, pause: Pause) -> None:
-        gate = AccountWriteGate(db, pause=_pausing(pause))
-        super().__init__(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf, gate=gate)
+        super().__init__(
+            db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf, pause=_pausing(pause)
+        )
 
 
 async def test_a_refresh_after_the_deletion_rotates_nothing(audit_db: AsyncSession) -> None:

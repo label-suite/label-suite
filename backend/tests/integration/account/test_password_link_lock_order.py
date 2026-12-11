@@ -31,7 +31,6 @@ from app.modules.account.service import (
     SessionService,
     UserAdminService,
 )
-from app.modules.account.service.account_gate import AccountWriteGate
 from tests.conftest import TEST_AUTH_SECRET, TEST_DATABASE_URL
 from tests.factories.accounts import add_password_link, add_user, reload_user
 from tests.support.locked import pause_once
@@ -54,8 +53,8 @@ def _sessions(db: AsyncSession) -> SessionService:
 
 
 def _service(db: AsyncSession, before_lock: Concurrent) -> PasswordLinkService:
-    gate = AccountWriteGate(db, pause=pause_once("before_target", before_lock))
-    return PasswordLinkService(db, sessions=_sessions(db), gate=gate)
+    pause = pause_once("before_target", before_lock)
+    return PasswordLinkService(db, sessions=_sessions(db), pause=pause)
 
 
 def _change_elsewhere(engine: AsyncEngine, user_id: uuid.UUID, **values: object) -> Concurrent:
@@ -153,8 +152,10 @@ async def test_a_deactivation_holding_the_account_and_a_redemption_do_not_deadlo
 
     async def deactivate() -> str:
         async with factory() as db:
-            gate = AccountWriteGate(db, pause=_holding(holding, release))
-            service = UserAdminService(db, sessions=_sessions(db), mail_configured=False, gate=gate)
+            pause = _holding(holding, release)
+            service = UserAdminService(
+                db, sessions=_sessions(db), mail_configured=False, pause=pause
+            )
             data = await service.set_status(principal, user.id, active=False)
             return data.user.status
 
