@@ -508,7 +508,7 @@
   - 驗證：`grep -nE "lock=|account_lock_other_session|注入的鎖" docs/diagrams/architecture/backend-modules.mdx` 只剩決策紀錄的列；`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@backend-developer]
   - **依協調者指示調整**：較早「已鎖帳號改由入口簽發已落地並依實作校正」那一列**不改寫**，維持既有決策紀錄不回頭改的慣例；只新增一列「已落地並依實作校正」，由新列寫明較早那一列的「入口簽發前確認注入的鎖同一個 session」與列鎖的唯讀 `session` 已被取代。正文全部清乾淨。
   - 驗證結果：上面那條 grep 的 `lock=` 也會命中正文的 `clock=lambda: now`（稽核的 `AuditRecorder`，與本組無關）；以 `grep -nE "(^|[^c])lock=|account_lock_other_session|注入的鎖"` 比對時只剩決策紀錄的三列。
-- [ ] 6.15 B16 同步 D12 的後續
+- [x] 6.15 B16 同步 D12 的後續
   - `docs/development/rules/backend-agent-rules.mdx` 的 B16 依 6.10、6.13 同步：入口不收 `lock=`，測試只能以 `pause=` 在三個固定位置暫停；暫停期間結束交易會被擋。
   - 檢查方式中的 G5 改成只守 seal，加上輔助項；「檢查放過的寫法」補 `pause=`（不是安全邊界）。
   - §決策紀錄 補一列。
