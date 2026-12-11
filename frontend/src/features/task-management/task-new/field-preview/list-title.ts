@@ -55,18 +55,19 @@ function isObjectArray(value: unknown): value is unknown[] {
   return Array.isArray(value) && value.length > 0 && isPlainObject(value[0]);
 }
 
-/** The options besides auto, in column order; Output columns never appear. */
+/**
+ * The options besides auto, in column order; Output columns never appear.
+ * `objectArrayColumns` are the columns holding an array of objects in some
+ * record (from the files' summaries), titled by their first item's text.
+ */
 export function listTitleOptions(
-  records: readonly DatasetRecord[],
+  objectArrayColumns: readonly string[],
   columns: readonly string[],
   roles: FieldRoles,
 ): ListTitleOption[] {
   return columns
     .filter((column) => isListTitleCandidate(column, roles))
-    .map((column) => ({
-      column,
-      firstItemText: records.some((record) => isObjectArray(record[column])),
-    }));
+    .map((column) => ({ column, firstItemText: objectArrayColumns.includes(column) }));
 }
 
 /**

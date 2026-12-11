@@ -237,6 +237,61 @@ test.describe("uploading real files", () => {
   });
 });
 
+test.describe("large files", () => {
+  test("two files near 150 MB load while the page stays responsive and holds no records", async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    await arrive(page);
+    // Long tasks on the main thread from here on, and the largest one.
+    await page.evaluate(() => {
+      const durations: number[] = [];
+      Object.assign(window, { longTasks: durations });
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) durations.push(entry.duration);
+      }).observe({ type: "longtask", buffered: false });
+    });
+    const first = await createProgressDataset("first.json");
+    const second = await createProgressDataset("second.json");
+    try {
+      await fileInput(page).setInputFiles([first.path, second.path]);
+
+      await expect(fileRows(page)).toHaveCount(2);
+      // While both files are read, typing still reaches the name field.
+      await nameField(page).pressSequentially("回應");
+      await expect(nameField(page)).toHaveValue("回應");
+      await expect(fileRows(page).nth(1)).toHaveAttribute("data-status", "ready", {
+        timeout: 180_000,
+      });
+      await expect(page.getByText(/共 307202 筆資料/)).toBeVisible();
+
+      const longest = await page.evaluate(() =>
+        "longTasks" in window && Array.isArray(window.longTasks)
+          ? Math.max(0, ...window.longTasks.map(Number))
+          : -1,
+      );
+      const heap = await page.evaluate(() => {
+        const memory: unknown = Reflect.get(performance, "memory");
+        return typeof memory === "object" && memory !== null
+          ? Number(Reflect.get(memory, "usedJSHeapSize"))
+          : -1;
+      });
+      test.info().annotations.push({
+        type: "evidence",
+        description: `longest main-thread task ${String(Math.round(longest))} ms; main heap ${String(Math.round(heap / 1048576))} MB`,
+      });
+      // The bounds: no main-thread task over 300 ms, and the main thread's heap
+      // under 150 MB, far below the 300 MB of the two files' text.
+      expect(longest).toBeLessThan(300);
+      expect(heap).toBeGreaterThan(0);
+      expect(heap).toBeLessThan(150 * 1048576);
+    } finally {
+      await first.cleanup();
+      await second.cleanup();
+    }
+  });
+});
+
 test.describe("頁首與頁首說明", () => {
   test("1470: the header above the steps, no message on arrival, then only the first one", async ({
     page,

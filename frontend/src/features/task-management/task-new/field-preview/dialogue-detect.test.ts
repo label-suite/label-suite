@@ -6,7 +6,12 @@ import { describe, expect, it } from "vitest";
 
 import { datasetSample, type CaseName } from "../dataset/dataset-samples.test-helper";
 import { isMissingValue } from "../dataset/field-profile";
-import { analyzeDatasetBytes, extractRecords, type DatasetRecord } from "../dataset/record-source";
+import {
+  decodeDatasetText,
+  extractRecords,
+  parseDatasetText,
+  type DatasetRecord,
+} from "../dataset/record-source";
 import type { FieldRole } from "../field-role";
 import {
   EMPTY_DIALOGUE,
@@ -19,9 +24,11 @@ import {
 } from "./dialogue-detect";
 
 function records(name: CaseName): DatasetRecord[] {
-  const outcome = analyzeDatasetBytes(datasetSample(name).bytes, null);
-  if (outcome.status !== "accepted") throw new Error(`${name} was not accepted`);
-  return extractRecords(outcome.dataset.root, []) ?? [];
+  const decoded = decodeDatasetText(datasetSample(name).bytes);
+  if (!decoded.ok) throw new Error(`${name} does not decode`);
+  const parsed = parseDatasetText(decoded.text);
+  if (!parsed.ok) throw new Error(`${name} does not parse`);
+  return extractRecords(parsed.root, []) ?? [];
 }
 
 const TURNS_INPUT = new Map<string, FieldRole>([["turns", "input"]]);

@@ -67,32 +67,37 @@ describe("record source", () => {
   });
 
   it("換來源後取不出紀錄的檔案被指名, and the line goes when every file has records", async () => {
-    const { user, upload } = renderStepOne();
+    const { user, upload, settle } = renderStepOne();
     await upload(sample("nestedTwoSources", "a.json"));
     await upload(jsonFile("b.json", { train: [{ id: 9, text: "x", label: "y" }] }));
 
     await user.selectOptions(sourceSelect(), "test · 2 筆");
+    await settle();
 
     expect(
       screen.getByText("「b.json」在資料列來源「test」下取不出紀錄，這個檔案的資料不算進總筆數"),
     ).toBeInTheDocument();
     expect(screen.getByText(/共 2 筆資料/)).toBeInTheDocument();
     await user.selectOptions(sourceSelect(), "train · 4 筆");
+    await settle();
     expect(screen.queryByText(/取不出紀錄/)).toBeNull();
   });
 
   it("[03-02-S37] keeps each source's roles and restores them", async () => {
-    const { user, upload } = renderStepOne();
+    const { user, upload, settle } = renderStepOne();
     await upload(sample("nestedTwoSources"));
 
     await user.selectOptions(roleSelect("label"), "evidence");
     await user.selectOptions(sourceSelect(), "test · 2 筆");
+    await settle();
     expect(roleSelect("label")).toHaveValue("unused");
     await user.selectOptions(roleSelect("id"), "input");
     await user.selectOptions(sourceSelect(), "train · 3 筆");
+    await settle();
 
     expect(roleSelect("label")).toHaveValue("evidence");
     await user.selectOptions(sourceSelect(), "test · 2 筆");
+    await settle();
     expect(roleSelect("id")).toHaveValue("input");
   });
 });

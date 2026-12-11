@@ -15,6 +15,9 @@ import {
 
 const MAX_BYTES = 1000;
 
+/** A compact result, as a Worker sends it. */
+const SUMMARY = { candidates: [], sourcePath: null, source: null };
+
 /** A Worker stand-in: records what it was sent and lets the test answer. */
 class FakeWorker implements DatasetWorkerPort {
   requests: DatasetWorkerRequest[] = [];
@@ -44,7 +47,7 @@ class FakeWorker implements DatasetWorkerPort {
   accept(): void {
     this.send({
       type: "result",
-      outcome: { status: "accepted", dataset: { root: [{ a: 1 }], candidates: [] } },
+      outcome: { status: "accepted", summary: SUMMARY },
     });
   }
 }
@@ -60,6 +63,7 @@ function setup() {
     analyzing: vi.fn<DatasetReaderEvents["analyzing"]>(),
     accepted: vi.fn<DatasetReaderEvents["accepted"]>(),
     blocked: vi.fn<DatasetReaderEvents["blocked"]>(),
+    preview: vi.fn<DatasetReaderEvents["preview"]>(),
   };
   const reader = createDatasetReader({
     createWorker: () => {
@@ -81,12 +85,18 @@ describe("createDatasetReader", () => {
     expect(reader.enqueue("a", file("a.json"))).toBeNull();
     expect(reader.enqueue("b", file("b.json"))).toBeNull();
     expect(workers).toHaveLength(1);
-    expect(workers[0]?.requests[0]?.file.name).toBe("a.json");
-    expect(workers[0]?.requests[0]?.append).toEqual({ sourcePath: ["train"], columns: ["id"] });
+    const [first] = workers[0]?.requests ?? [];
+    expect(first?.file.name).toBe("a.json");
+    expect({ ...first, file: null }).toEqual({
+      kind: "summarize",
+      file: null,
+      append: { sourcePath: ["train"], columns: ["id"] },
+      sourcePath: null,
+    });
 
     workers[0]?.accept();
 
-    expect(events.accepted).toHaveBeenCalledWith("a", { root: [{ a: 1 }], candidates: [] });
+    expect(events.accepted).toHaveBeenCalledWith("a", SUMMARY, { kind: "read" });
     expect(workers[0]?.terminated).toBe(true);
     expect(workers).toHaveLength(2);
     expect(workers[1]?.requests[0]?.file.name).toBe("b.json");
@@ -142,8 +152,8 @@ describe("createDatasetReader", () => {
     workers[1]?.send({ type: "nonsense" });
 
     expect(events.blocked.mock.calls).toEqual([
-      ["a", "unreadable"],
-      ["b", "unreadable"],
+      ["a", "unreadable", { kind: "read" }],
+      ["b", "unreadable", { kind: "read" }],
     ]);
     expect(workers.every((worker) => worker.terminated)).toBe(true);
   });
@@ -154,7 +164,7 @@ describe("createDatasetReader", () => {
 
     workers[0]?.send({ type: "result", outcome: { status: "blocked", reason: "encoding" } });
 
-    expect(events.blocked).toHaveBeenCalledWith("a", "encoding");
+    expect(events.blocked).toHaveBeenCalledWith("a", "encoding", { kind: "read" });
   });
 
   it("reports progress in increasing whole percents, then analyzing", () => {
@@ -167,7 +177,7 @@ describe("createDatasetReader", () => {
     workers[0]?.send({ type: "analyzing" });
 
     expect(events.progress.mock.calls.map(([, percent]) => percent)).toEqual([10, 45, 100]);
-    expect(events.analyzing).toHaveBeenCalledWith("a");
+    expect(events.analyzing).toHaveBeenCalledWith("a", { kind: "read" });
   });
 
   it("terminates everything on cancelAll", () => {
@@ -179,5 +189,56 @@ describe("createDatasetReader", () => {
 
     expect(workers[0]?.terminated).toBe(true);
     expect(workers).toHaveLength(1);
+  });
+
+  it("summarizes a file again under another source, with no append check and no size check", () => {
+    const { reader, workers, events } = setup();
+
+    expect(
+      reader.enqueue("a", file("a.json", MAX_BYTES + 1), {
+        kind: "summarize",
+        sourcePath: ["test"],
+      }),
+    ).toBeNull();
+
+    const [request] = workers[0]?.requests ?? [];
+    expect({ ...request, file: null }).toEqual({
+      kind: "summarize",
+      file: null,
+      append: null,
+      sourcePath: ["test"],
+    });
+    workers[0]?.accept();
+    expect(events.accepted).toHaveBeenCalledWith("a", SUMMARY, {
+      kind: "summarize",
+      sourcePath: ["test"],
+    });
+  });
+
+  it("asks for a preview and reports its text, or null when the Worker fails", () => {
+    const { reader, workers, events } = setup();
+
+    reader.enqueue("a", file("a.json"), { kind: "preview", sourcePath: null });
+    workers[0]?.send({ type: "preview", text: "{}" });
+    reader.enqueue("b", file("b.json"), { kind: "preview", sourcePath: null });
+    workers[1]?.fail();
+
+    expect(events.preview.mock.calls).toEqual([
+      ["a", "{}"],
+      ["b", null],
+    ]);
+    expect(events.blocked).not.toHaveBeenCalled();
+  });
+
+  it("refuses a result that carries anything but the compact summary", () => {
+    const { reader, workers, events } = setup();
+    reader.enqueue("a", file("a.json"));
+
+    workers[0]?.send({
+      type: "result",
+      outcome: { status: "accepted", summary: { ...SUMMARY, source: { root: [] } } },
+    });
+
+    expect(events.blocked).toHaveBeenCalledWith("a", "unreadable", { kind: "read" });
   });
 });

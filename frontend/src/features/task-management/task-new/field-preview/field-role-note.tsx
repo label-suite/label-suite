@@ -51,14 +51,16 @@ export function FieldRoleNote({ role, profile, total }: FieldRoleNoteProps) {
   }
   const separator = t("fieldPreview.feedback.separator");
   const listed = profile.missingRefs.slice(0, LISTED_REFS).join(separator);
-  const more = profile.missingRefs.length > LISTED_REFS ? "…" : "";
+  const more = profile.missing > LISTED_REFS ? "…" : "";
+  // The summaries name at most the first few dozen missing records.
+  const capped = profile.missing > profile.missingRefs.length ? `${separator}…` : "";
   return (
     <div data-testid="field-role-feedback" className="flex flex-col text-error">
       <span className="flex items-center gap-(--space-xs)">
         <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
         {t("fieldPreview.feedback.missing", { m: profile.missing, t: total })}
       </span>
-      <span title={profile.missingRefs.join(separator)} className="truncate">
+      <span title={`${profile.missingRefs.join(separator)}${capped}`} className="truncate">
         {t("fieldPreview.feedback.examples", { refs: `${listed}${more}` })}
       </span>
     </div>

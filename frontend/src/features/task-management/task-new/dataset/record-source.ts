@@ -1,5 +1,5 @@
 /**
- * Reading one dataset file and finding its record sources (task-new-basics
+ * Parsing one dataset file and finding its record sources (task-new-basics
  * design D2; system-design §前端檢查的順序與規則 1–3). Pure functions over
  * bytes and parsed JSON, shared by the Web Worker and the page; no React, no
  * i18n.
@@ -26,21 +26,8 @@ export interface RecordSourceCandidate {
   score: number;
 }
 
-/** A file that passed every per-file check. */
-export interface AcceptedDataset {
-  /** The parsed JSON root. */
-  root: unknown;
-  /** Its record sources, best first; empty when none was found. */
-  candidates: RecordSourceCandidate[];
-}
-
 /** Why a file was kept out of the dataset. */
 export type DatasetBlockReason = "format" | "size" | "encoding" | "notJson" | "columns";
-
-/** The result of reading one file's bytes. */
-export type DatasetReadOutcome =
-  | { status: "accepted"; dataset: AcceptedDataset }
-  | { status: "blocked"; reason: DatasetBlockReason };
 
 /** What an appended file is checked against; null for the first file. */
 export interface AppendContext {
@@ -88,15 +75,21 @@ function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
 export function parseDatasetText(text: string): { ok: true; root: unknown } | { ok: false } {
   const whole = parseJson(text);
   if (whole.ok) return { ok: true, root: whole.value };
-  const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "");
-  if (lines.length === 0) return { ok: false };
+  // One line at a time, never a second copy of the whole text as a line array.
   const rows: unknown[] = [];
-  for (const line of lines) {
-    const row = parseJson(line);
-    if (!row.ok) return { ok: false };
-    rows.push(row.value);
+  let start = 0;
+  while (start <= text.length) {
+    const end = text.indexOf("\n", start);
+    const line = text.slice(start, end === -1 ? text.length : end);
+    if (line.trim() !== "") {
+      const row = parseJson(line);
+      if (!row.ok) return { ok: false };
+      rows.push(row.value);
+    }
+    if (end === -1) break;
+    start = end + 1;
   }
-  return { ok: true, root: rows };
+  return rows.length === 0 ? { ok: false } : { ok: true, root: rows };
 }
 
 /** Average Jaccard overlap of each sampled record's keys with the first one's. */
@@ -172,35 +165,11 @@ export function recordColumns(records: readonly DatasetRecord[]): string[] {
   return [...seen];
 }
 
-function sameKeySet(a: readonly string[], b: readonly string[]): boolean {
+/** True when both lists hold the same keys, in any order. */
+export function sameKeySet(a: readonly string[], b: readonly string[]): boolean {
   const left = new Set(a);
   const right = new Set(b);
   return left.size === right.size && [...left].every((key) => right.has(key));
-}
-
-/**
- * Runs the in-Worker checks on one file's bytes. `append` is null for the
- * first file of the dataset; otherwise the file must give records under the
- * current source with exactly the same key set.
- */
-export function analyzeDatasetBytes(
-  bytes: Uint8Array,
-  append: AppendContext | null,
-): DatasetReadOutcome {
-  const decoded = decodeDatasetText(bytes);
-  if (!decoded.ok) return { status: "blocked", reason: "encoding" };
-  const parsed = parseDatasetText(decoded.text);
-  if (!parsed.ok) return { status: "blocked", reason: "notJson" };
-  if (append !== null) {
-    const records = extractRecords(parsed.root, append.sourcePath);
-    if (records === null || !sameKeySet(recordColumns(records), append.columns)) {
-      return { status: "blocked", reason: "columns" };
-    }
-  }
-  return {
-    status: "accepted",
-    dataset: { root: parsed.root, candidates: findRecordSources(parsed.root) },
-  };
 }
 
 /** A stable key for a source path, for maps and option values. */
@@ -222,10 +191,14 @@ export function sourceLabel(path: SourcePath): string {
  * current source, else under the file's own best source, else the raw root
  * (spec 「預覽單一檔案的第一筆紀錄」 fallback), so it is never empty.
  */
-export function previewRecord(dataset: AcceptedDataset, current: SourcePath | null): unknown {
-  const fromCurrent = current === null ? null : extractRecords(dataset.root, current);
+export function previewRecord(
+  root: unknown,
+  candidates: readonly RecordSourceCandidate[],
+  current: SourcePath | null,
+): unknown {
+  const fromCurrent = current === null ? null : extractRecords(root, current);
   if (fromCurrent?.[0] !== undefined) return fromCurrent[0];
-  const best = dataset.candidates[0];
-  const fromBest = best === undefined ? null : extractRecords(dataset.root, best.path);
-  return fromBest?.[0] ?? dataset.root;
+  const best = candidates[0];
+  const fromBest = best === undefined ? null : extractRecords(root, best.path);
+  return fromBest?.[0] ?? root;
 }

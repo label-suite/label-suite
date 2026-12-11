@@ -1,12 +1,17 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { addDatasetFiles, removeDatasetFile, useTaskNewDraft } from "../task-new-draft-store";
+import {
+  addDatasetFiles,
+  closeDatasetPreview,
+  openDatasetPreview,
+  removeDatasetFile,
+  useTaskNewDraft,
+} from "../task-new-draft-store";
 import { DatasetDropZone } from "./dataset-drop-zone";
 import { DatasetFileRow } from "./dataset-file-row";
 import { DatasetPreviewDialog } from "./dataset-preview-dialog";
 import { DatasetRejections } from "./dataset-rejections";
-import { previewRecord } from "./record-source";
 
 /**
  * The dataset field (ui-design §元件樹 DatasetField, §上傳資料集): the label,
@@ -17,9 +22,7 @@ export function DatasetField() {
   const { t } = useTranslation("taskNew");
   const draft = useTaskNewDraft();
   const labelId = useId();
-  const [previewId, setPreviewId] = useState<string | null>(null);
   const [returnFocus, setReturnFocus] = useState<HTMLElement | null>(null);
-  const shown = draft.files.find((file) => file.id === previewId)?.dataset ?? null;
 
   return (
     <div role="group" aria-labelledby={labelId} className="flex flex-col gap-(--space-sm)">
@@ -38,7 +41,7 @@ export function DatasetField() {
               file={file}
               onPreview={(trigger) => {
                 setReturnFocus(trigger);
-                setPreviewId(file.id);
+                openDatasetPreview(file.id);
               }}
               onRemove={() => {
                 removeDatasetFile(file.id);
@@ -49,12 +52,11 @@ export function DatasetField() {
       ) : null}
       <DatasetRejections notes={draft.blockedNotes} />
       <DatasetPreviewDialog
-        open={shown !== null}
-        record={shown === null ? null : previewRecord(shown, draft.sourcePath)}
+        open={draft.preview !== null}
+        text={draft.preview?.text ?? null}
+        loading={draft.preview?.loading ?? false}
         returnFocus={returnFocus}
-        onClose={() => {
-          setPreviewId(null);
-        }}
+        onClose={closeDatasetPreview}
       />
     </div>
   );

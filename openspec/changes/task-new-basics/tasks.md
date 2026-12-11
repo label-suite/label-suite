@@ -211,6 +211,7 @@
   - 實作備註：
     - 候選陣列只在陣列長度為 1 時往下找包在裡面的清單（原型是 ≤3）。理由：3 筆的對話串資料會把 `[0].turns` 誤當成第二個候選。
     - 追加的檔案在目前的資料列來源下取不出紀錄時，也以「欄位不一致：「{檔名}」…」擋下。理由：追加檔只有這一句文案（system-analysis 決議 2），「取不出紀錄」那句只用於換來源。
+  - 實作備註（Codex 審查 714ed48b 後修改）：Worker 不再回傳解析後的檔案，改回傳精簡結果 `FileSummary`：所有候選資料列來源與筆數、被摘要的來源，以及該來源的 `SourceSummary`（欄位聯集、各欄型別、有值與缺值筆數、每欄最多 50 筆缺值的 `id` 或列號、前 50 筆的參照、含物件陣列的欄位、前 20 筆樣本）。頁面只保留 `File` 與這些摘要，以 `mergeSummaries` 合併多檔，列號依檔案順序接續。逐行解析不再拆出整份行陣列。理由：原本 Worker 的位元組副本、整段文字、根節點經 `postMessage` 複製到主執行緒、主執行緒再合併與剖析，兩個約 150 MB 的檔案就讓主執行緒堆積到約 386 MB。
 - [x] 3.3 自動猜測、清單標題與對話串偵測（決策 2；spec `task-creation`「自動猜測只指定輸入」「清單標題」「對話串欄位」）：
   - 新增 `frontend/src/features/task-management/task-new/dataset/auto-input-guess.ts`：線索詞與上限取自建立選項，只猜輸入，不覆寫已指定的欄位。
   - 新增 `frontend/src/features/task-management/task-new/field-preview/list-title.ts`：選項過濾、自動標題、40 字截斷與「（空白）」、失效判斷與 `id` 例外。
@@ -255,6 +256,7 @@
     - 替身丟錯時回報無法讀取
     - 進度事件依序遞增
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/dataset/`。Worker 的建置輸出在 5.3 檢查。[@frontend-developer]
+  - 實作備註（Codex 審查 714ed48b 後修改）：Worker 的請求改為 `{ kind: "summarize", file, append, sourcePath }` 或 `{ kind: "preview", file, sourcePath }`，回覆為 `progress`、`analyzing`、`{ type: "result", outcome }`（`outcome` 帶 `FileSummary`，不帶根節點）或 `{ type: "preview", text }`。用戶端的工作分 `read`（第一次讀，含追加比對）、`summarize`（換資料列來源時以新的 Worker 重讀該檔）與 `preview`（摘要裡沒有可顯示的紀錄時重讀），仍逐一排隊、答完就 `terminate()`。讀取改以串流 `TextDecoder`（`fatal: true`、`stream: true`）邊讀邊解碼，不保留分段也不拼接位元組；BOM 與嚴格 UTF-8 行為不變。design.md 決策 2 需要 planner 同步。
 - [x] 3.6 頁面內容 store（決策 4；ui-design §狀態管理）：
   - 新增 `frontend/src/features/task-management/task-new/task-new-draft-store.ts`：
     - 外部 store，內容照 ui-design §狀態管理「跨掛載的頁面內容」列

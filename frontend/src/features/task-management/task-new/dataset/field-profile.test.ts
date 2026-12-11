@@ -6,14 +6,30 @@
 import { describe, expect, it } from "vitest";
 
 import { datasetSample, type CaseName } from "./dataset-samples.test-helper";
-import { isMissingValue, profileFields, type FieldProfile } from "./field-profile";
-import { analyzeDatasetBytes, extractRecords, type DatasetRecord } from "./record-source";
+import {
+  MISSING_REFS_CAP,
+  SAMPLE_SIZE,
+  isMissingValue,
+  mergeSummaries,
+  profileFields,
+  summarizeRecords,
+  type FieldProfile,
+} from "./field-profile";
+import {
+  decodeDatasetText,
+  extractRecords,
+  findRecordSources,
+  parseDatasetText,
+  type DatasetRecord,
+} from "./record-source";
 
 function records(name: CaseName): DatasetRecord[] {
-  const outcome = analyzeDatasetBytes(datasetSample(name).bytes, null);
-  if (outcome.status !== "accepted") throw new Error(`${name} was not accepted`);
-  const best = outcome.dataset.candidates[0];
-  return (best && extractRecords(outcome.dataset.root, best.path)) ?? [];
+  const decoded = decodeDatasetText(datasetSample(name).bytes);
+  if (!decoded.ok) throw new Error(`${name} does not decode`);
+  const parsed = parseDatasetText(decoded.text);
+  if (!parsed.ok) throw new Error(`${name} does not parse`);
+  const best = findRecordSources(parsed.root)[0];
+  return (best && extractRecords(parsed.root, best.path)) ?? [];
 }
 
 function field(profile: ReturnType<typeof profileFields>, column: string): FieldProfile {
@@ -108,5 +124,51 @@ describe("profileFields", () => {
 
     expect(profile.total).toBe(4);
     expect(field(profile, "label").present).toBe(2);
+  });
+});
+
+describe("summarizeRecords and mergeSummaries (the Worker's compact result)", () => {
+  it("caps the missing references per column but keeps the full count", () => {
+    const rows = Array.from({ length: MISSING_REFS_CAP + 30 }, () => ({ text: "" }));
+
+    const summary = summarizeRecords(rows);
+    const column = summary.fields.find(([name]) => name === "text")?.[1];
+
+    expect(column?.missing).toBe(MISSING_REFS_CAP + 30);
+    expect(column?.missingRefs).toHaveLength(MISSING_REFS_CAP);
+    expect(summary.sample).toHaveLength(SAMPLE_SIZE);
+  });
+
+  it("merges files: counts add up and row numbers continue across files", () => {
+    const first = summarizeRecords([{ text: "a" }, { text: "" }]);
+    const second = summarizeRecords([{ text: "" }, { text: 3 }, { text: "c" }]);
+
+    const merged = mergeSummaries([first, second]);
+    const text = merged.profile.fields.get("text");
+
+    expect(merged.profile.total).toBe(5);
+    expect(text?.missing).toBe(2);
+    expect(text?.missingRefs).toEqual(["#2", "#3"]);
+    expect(text?.type).toBe("mixed");
+    expect(merged.sample).toHaveLength(5);
+  });
+
+  it("counts a column one file lacks as missing in every record of that file", () => {
+    const first = summarizeRecords([{ id: "a", note: "n" }]);
+    const second = summarizeRecords([{ id: "b" }, { id: "c" }]);
+
+    const note = mergeSummaries([first, second]).profile.fields.get("note");
+
+    expect(note?.missing).toBe(2);
+    expect(note?.missingRefs).toEqual(["b", "c"]);
+  });
+
+  it("keeps the object-array columns any file has", () => {
+    const merged = mergeSummaries([
+      summarizeRecords([{ turns: "x" }]),
+      summarizeRecords([{ turns: [{ text: "t" }] }]),
+    ]);
+
+    expect(merged.objectArrayColumns).toEqual(["turns"]);
   });
 });

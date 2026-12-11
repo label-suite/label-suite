@@ -21,6 +21,8 @@ export interface RenderedStepOne extends RenderResult {
   user: UserEvent;
   /** Uploads files and lets every one of them finish reading. */
   upload: (...files: File[]) => Promise<void>;
+  /** Lets every queued Worker job finish (a source switch reads the files again). */
+  settle: () => Promise<void>;
 }
 
 /** A sample as a File. */
@@ -45,6 +47,11 @@ export function renderStepOne(options: TaskCreationOptionsData = OPTIONS_ZH): Re
       <FieldPreview options={options} />
     </>,
   );
+  const settle = async () => {
+    await act(async () => {
+      await finishAll(standIns);
+    });
+  };
   const upload = async (...files: File[]) => {
     const input = view.container.querySelector<HTMLInputElement>('input[type="file"]');
     if (input === null) throw new Error("no file input");
@@ -53,5 +60,5 @@ export function renderStepOne(options: TaskCreationOptionsData = OPTIONS_ZH): Re
       await finishAll(standIns);
     });
   };
-  return { ...view, user, upload };
+  return { ...view, user, upload, settle };
 }

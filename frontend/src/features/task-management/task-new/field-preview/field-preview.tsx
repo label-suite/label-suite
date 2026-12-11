@@ -54,7 +54,7 @@ function previewState(draft: TaskNewDraft, options: TaskCreationOptionsData): Pr
     columns,
     conditions: draftConditions(draft, options),
     detection: detectDialogue(
-      draft.dataset.records,
+      draft.dataset.sample,
       columns,
       roles,
       inputFieldCount(draft, options),
@@ -79,7 +79,7 @@ export function FieldPreview({ options }: FieldPreviewProps) {
   if (!draft.files.some((file) => file.status === "ready")) return null;
 
   const { dataset } = draft;
-  const { profile, records } = dataset;
+  const { profile, sample: records } = dataset;
   const { roles, columns, conditions, detection, dialogue } = previewState(draft, options);
   const countMessage = conditions.fields.inputCount;
   const sourceMessage = conditions.fields.recordSource;
@@ -103,7 +103,9 @@ export function FieldPreview({ options }: FieldPreviewProps) {
         }}
         filesWithoutRecords={dataset.filesWithoutRecords}
         message={sourceMessage === null ? null : conditionText(sourceMessage)}
-        listTitleOptions={profile === null ? null : listTitleOptions(records, columns, roles)}
+        listTitleOptions={
+          profile === null ? null : listTitleOptions(dataset.objectArrayColumns, columns, roles)
+        }
         listTitle={draft.listTitle}
         onListTitleChange={selectListTitle}
       />

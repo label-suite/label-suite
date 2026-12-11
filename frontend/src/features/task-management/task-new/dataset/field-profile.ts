@@ -1,15 +1,57 @@
 /**
- * One pass over every record of the merged dataset (task-new-basics design D2;
- * spec task-creation 「欄位預覽」「欄位用途與缺值回饋」). It gives the columns
- * (the union of first-level keys), a type summary per column, and per column
- * how many records have a value and which do not, by `id` or row number.
- * Missing follows clarification Q13: no key, null, blank text, an empty array
- * or object; 0 and false are values.
+ * Column profiling (task-new-basics design D2; spec task-creation 「欄位預覽」
+ * 「欄位用途與缺值回饋」). Missing follows clarification Q13: no key, null,
+ * blank text, an empty array or object; 0 and false are values.
+ *
+ * The Worker walks every record of one file once and returns a compact
+ * `SourceSummary`: per column the types seen, how many records have a value,
+ * how many do not and the first few of those (by `id` or row number), plus
+ * the first records as a sample. The page merges the files' summaries into
+ * one `DatasetProfile`; it never holds a file's records.
  */
 import { isPlainObject, recordColumns, type DatasetRecord } from "./record-source";
 
+/** How many missing records a column names; its count is always exact. */
+export const MISSING_REFS_CAP = 50;
+/** How many leading records a summary keeps: the table's 2, the list title's 3, dialogue detection's 20. */
+export const SAMPLE_SIZE = 20;
+
 /** A column's type summary; `empty` when every record lacks a value. */
 export type FieldType = "string" | "number" | "boolean" | "array" | "object" | "mixed" | "empty";
+
+/** The type of one present value. */
+export type ValueType = Exclude<FieldType, "mixed" | "empty">;
+
+/** A record named by its `id`, or by its 1-based row within its file. */
+export type RecordRef = { id: string } | { row: number };
+
+/** One column of one file. */
+export interface ColumnSummary {
+  /** The types of its present values. */
+  types: ValueType[];
+  /** Records with a value. */
+  present: number;
+  /** Records without a value. */
+  missing: number;
+  /** The first missing records, at most `MISSING_REFS_CAP`. */
+  missingRefs: RecordRef[];
+}
+
+/** What one file gives under one record source; plain data, so it crosses `postMessage`. */
+export interface SourceSummary {
+  /** How many records. */
+  count: number;
+  /** The union of first-level keys, in first-seen order. */
+  columns: string[];
+  /** Each column's summary, in column order. */
+  fields: [string, ColumnSummary][];
+  /** The first records' references, for a column another file has and this one lacks. */
+  firstRefs: RecordRef[];
+  /** Columns that hold a non-empty array of objects in some record. */
+  objectArrayColumns: string[];
+  /** The first `SAMPLE_SIZE` records. */
+  sample: DatasetRecord[];
+}
 
 /** What the field preview and the step-one conditions need about one column. */
 export interface FieldProfile {
@@ -19,11 +61,11 @@ export interface FieldProfile {
   present: number;
   /** Records without a value. */
   missing: number;
-  /** Each missing record's `id` (when the dataset has an `id` column and it has one) or `#row`. */
+  /** The first missing records' `id` or `#row`, at most `MISSING_REFS_CAP`. */
   missingRefs: string[];
 }
 
-/** The profile of a whole record list. */
+/** The profile of the merged dataset. */
 export interface DatasetProfile {
   /** The columns, in first-seen order. */
   columns: string[];
@@ -31,6 +73,16 @@ export interface DatasetProfile {
   total: number;
   /** Each column's profile. */
   fields: Map<string, FieldProfile>;
+}
+
+/** The merged dataset as the page holds it: a profile and a small sample, no records. */
+export interface MergedSummary {
+  /** The merged profile. */
+  profile: DatasetProfile;
+  /** The first `SAMPLE_SIZE` records over every file, in file order. */
+  sample: DatasetRecord[];
+  /** Columns that hold an array of objects in some record of some file. */
+  objectArrayColumns: string[];
 }
 
 /** Q13's missing value. */
@@ -42,9 +94,6 @@ export function isMissingValue(value: unknown): boolean {
   return false;
 }
 
-/** The type of one present value. */
-type ValueType = Exclude<FieldType, "mixed" | "empty">;
-
 function valueType(value: unknown): ValueType {
   if (Array.isArray(value)) return "array";
   if (isPlainObject(value)) return "object";
@@ -53,47 +102,147 @@ function valueType(value: unknown): ValueType {
   return "string";
 }
 
-function refText(value: unknown): string {
-  return typeof value === "string" ? value : JSON.stringify(value);
-}
-
-/** The reference a missing record is listed by. */
-function recordRef(record: DatasetRecord, row: number, hasIdColumn: boolean): string {
+function recordRef(record: DatasetRecord, row: number, hasIdColumn: boolean): RecordRef {
   const id = record.id;
-  return hasIdColumn && !isMissingValue(id) ? refText(id) : `#${String(row)}`;
+  if (!hasIdColumn || isMissingValue(id)) return { row };
+  return { id: typeof id === "string" ? id : JSON.stringify(id) };
 }
 
-/** Profiles every column over every record. */
-export function profileFields(records: readonly DatasetRecord[]): DatasetProfile {
+function isObjectArray(value: unknown): boolean {
+  return Array.isArray(value) && value.length > 0 && isPlainObject(value[0]);
+}
+
+interface Tally {
+  types: Set<ValueType>;
+  summary: ColumnSummary;
+}
+
+/** Walks every record once and keeps only the compact summary. */
+export function summarizeRecords(records: readonly DatasetRecord[]): SourceSummary {
   const columns = recordColumns(records);
   const hasIdColumn = columns.includes("id");
-  const types = new Map<string, Set<ValueType>>(
-    columns.map((column) => [column, new Set<ValueType>()]),
+  const tallies = new Map<string, Tally>(
+    columns.map((column) => [
+      column,
+      { types: new Set(), summary: { types: [], present: 0, missing: 0, missingRefs: [] } },
+    ]),
   );
-  const fields = new Map<string, FieldProfile>(
-    columns.map((column) => [column, { type: "empty", present: 0, missing: 0, missingRefs: [] }]),
-  );
+  const objectArrays = new Set<string>();
+  const firstRefs: RecordRef[] = [];
   records.forEach((record, index) => {
-    for (const column of columns) {
-      const profile = fields.get(column);
-      if (profile === undefined) continue;
+    if (firstRefs.length < MISSING_REFS_CAP)
+      firstRefs.push(recordRef(record, index + 1, hasIdColumn));
+    for (const [column, tally] of tallies) {
       const value = record[column];
       if (isMissingValue(value)) {
-        profile.missing += 1;
-        profile.missingRefs.push(recordRef(record, index + 1, hasIdColumn));
+        tally.summary.missing += 1;
+        if (tally.summary.missingRefs.length < MISSING_REFS_CAP) {
+          tally.summary.missingRefs.push(recordRef(record, index + 1, hasIdColumn));
+        }
       } else {
-        profile.present += 1;
-        types.get(column)?.add(valueType(value));
+        tally.summary.present += 1;
+        tally.types.add(valueType(value));
+        if (isObjectArray(value)) objectArrays.add(column);
       }
     }
   });
-  for (const [column, profile] of fields) {
-    profile.type = summaryType([...(types.get(column) ?? [])]);
-  }
-  return { columns, total: records.length, fields };
+  return {
+    count: records.length,
+    columns,
+    fields: [...tallies].map(([column, { types, summary }]) => [
+      column,
+      { ...summary, types: [...types] },
+    ]),
+    firstRefs,
+    objectArrayColumns: columns.filter((column) => objectArrays.has(column)),
+    sample: records.slice(0, SAMPLE_SIZE),
+  };
 }
 
-function summaryType(seen: readonly ValueType[]): FieldType {
-  if (seen.length > 1) return "mixed";
-  return seen[0] ?? "empty";
+function refText(ref: RecordRef, offset: number): string {
+  return "id" in ref ? ref.id : `#${String(ref.row + offset)}`;
+}
+
+function summaryType(seen: ReadonlySet<ValueType>): FieldType {
+  if (seen.size > 1) return "mixed";
+  const [only] = seen;
+  return only ?? "empty";
+}
+
+interface MergeTally {
+  types: Set<ValueType>;
+  present: number;
+  missing: number;
+  refs: string[];
+}
+
+function addRefs(
+  target: string[],
+  refs: readonly RecordRef[],
+  offset: number,
+  limit: number,
+): void {
+  for (const ref of refs) {
+    if (target.length >= MISSING_REFS_CAP || limit <= 0) return;
+    target.push(refText(ref, offset));
+  }
+}
+
+/** Merges the files' summaries, in file order, into one profile and sample. */
+export function mergeSummaries(summaries: readonly SourceSummary[]): MergedSummary {
+  const columns: string[] = [];
+  const seen = new Set<string>();
+  for (const summary of summaries) {
+    for (const column of summary.columns) {
+      if (!seen.has(column)) {
+        seen.add(column);
+        columns.push(column);
+      }
+    }
+  }
+  const tallies = new Map<string, MergeTally>(
+    columns.map((column) => [column, { types: new Set(), present: 0, missing: 0, refs: [] }]),
+  );
+  const sample: DatasetRecord[] = [];
+  const objectArrays = new Set<string>();
+  let offset = 0;
+  for (const summary of summaries) {
+    const fields = new Map(summary.fields);
+    for (const [column, tally] of tallies) {
+      const field = fields.get(column);
+      if (field === undefined) {
+        tally.missing += summary.count;
+        addRefs(tally.refs, summary.firstRefs, offset, summary.count);
+      } else {
+        tally.present += field.present;
+        tally.missing += field.missing;
+        for (const type of field.types) tally.types.add(type);
+        addRefs(tally.refs, field.missingRefs, offset, field.missing);
+      }
+    }
+    for (const record of summary.sample) if (sample.length < SAMPLE_SIZE) sample.push(record);
+    for (const column of summary.objectArrayColumns) objectArrays.add(column);
+    offset += summary.count;
+  }
+  const fields = new Map<string, FieldProfile>(
+    [...tallies].map(([column, tally]) => [
+      column,
+      {
+        type: summaryType(tally.types),
+        present: tally.present,
+        missing: tally.missing,
+        missingRefs: tally.refs,
+      },
+    ]),
+  );
+  return {
+    profile: { columns, total: offset, fields },
+    sample,
+    objectArrayColumns: columns.filter((column) => objectArrays.has(column)),
+  };
+}
+
+/** Profiles one list of records: a single file's summary, merged. */
+export function profileFields(records: readonly DatasetRecord[]): DatasetProfile {
+  return mergeSummaries([summarizeRecords(records)]).profile;
 }

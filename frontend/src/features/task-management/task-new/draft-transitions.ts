@@ -18,7 +18,9 @@ import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schema
 
 import { guessInputs } from "./dataset/auto-input-guess";
 import type { DatasetReadFailure } from "./dataset/dataset-worker-client";
-import { sourceKey, type AcceptedDataset, type SourcePath } from "./dataset/record-source";
+import type { FileSummary } from "./dataset/analyze-dataset";
+import type { SourceSummary } from "./dataset/field-profile";
+import { sourceKey, type RecordSourceCandidate, type SourcePath } from "./dataset/record-source";
 import { deriveDataset, EMPTY_DATASET, type DraftDataset, type ReadFile } from "./draft-dataset";
 import {
   EMPTY_DIALOGUE,
@@ -50,8 +52,10 @@ export interface DraftFile {
   status: DraftFileStatus;
   /** The share read, 0–100. */
   progress: number;
-  /** What the Worker returned, once ready. */
-  dataset: AcceptedDataset | null;
+  /** The file's record sources with counts, once it has been read; null before. */
+  candidates: RecordSourceCandidate[] | null;
+  /** Its compact summary per `sourceKey` read so far; null where it gives no records. */
+  summaries: ReadonlyMap<string, SourceSummary | null>;
 }
 
 /** One line below the file list for a file kept out of the dataset. */
@@ -98,6 +102,8 @@ export interface TaskNewDraft {
   dialogue: DialogueState;
   /** The merged dataset under the chosen source. */
   dataset: DraftDataset;
+  /** The single-file preview: which file, its text once known. */
+  preview: { fileId: string; text: string | null; loading: boolean } | null;
 }
 
 const NO_ROLES: SourceRoles = { roles: new Map(), assigned: new Set() };
@@ -116,6 +122,7 @@ export const BLANK_DRAFT: TaskNewDraft = {
   listTitle: AUTO_LIST_TITLE,
   dialogue: EMPTY_DIALOGUE,
   dataset: EMPTY_DATASET,
+  preview: null,
 };
 
 /** The current source's roles. */
@@ -135,9 +142,9 @@ export function inputFieldCount(
 
 function readFiles(files: readonly DraftFile[]): ReadFile[] {
   return files.flatMap((file) =>
-    file.status === "ready" && file.dataset !== null
-      ? [{ name: file.name, dataset: file.dataset }]
-      : [],
+    file.candidates === null
+      ? []
+      : [{ name: file.name, candidates: file.candidates, summaries: file.summaries }],
   );
 }
 
@@ -149,7 +156,7 @@ export function refreshDerived(
   const columns = draft.dataset.profile?.columns ?? [];
   const { roles } = currentRoles(draft);
   const detection = detectDialogue(
-    draft.dataset.records,
+    draft.dataset.sample,
     columns,
     roles,
     inputFieldCount(draft, options),
@@ -163,7 +170,8 @@ export function refreshDerived(
 
 /** Guesses the current source's never-assigned columns. */
 function guessCurrent(draft: TaskNewDraft, options: TaskCreationOptionsData | null): TaskNewDraft {
-  if (draft.sourcePath === null || options === null) return draft;
+  // Columns are known only once every file is summarized under the source.
+  if (draft.sourcePath === null || options === null || !draft.dataset.complete) return draft;
   const { roles, assigned } = guessInputs({
     columns: draft.dataset.profile?.columns ?? [],
     ...currentRoles(draft),
@@ -186,8 +194,24 @@ export function chooseSource(
     sourcePath: path,
     dataset: deriveDataset(readFiles(draft.files), path),
   };
-  const firstVisit = path !== null && !draft.sourceRoles.has(sourceKey(path));
-  return refreshDerived(firstVisit ? guessCurrent(chosen, options) : chosen, options);
+  return completeSource(chosen, options);
+}
+
+/**
+ * Brings the dataset up to date with the files' summaries; once every file
+ * is summarized under the source, a source visited for the first time is
+ * guessed (design D4). Summaries asked of fresh Workers arrive later, so the
+ * first visit's guess may wait for them.
+ */
+export function completeSource(
+  draft: TaskNewDraft,
+  options: TaskCreationOptionsData | null,
+): TaskNewDraft {
+  const next = { ...draft, dataset: deriveDataset(readFiles(draft.files), draft.sourcePath) };
+  const path = next.sourcePath;
+  const firstVisit =
+    path !== null && next.dataset.complete && !next.sourceRoles.has(sourceKey(path));
+  return refreshDerived(firstVisit ? guessCurrent(next, options) : next, options);
 }
 
 /** Starts the roles over: best source again, every role dropped, guessed once. */
@@ -213,23 +237,35 @@ export function redetect(
   return chooseSource({ ...draft, sourceRoles: new Map() }, best?.path ?? null, options);
 }
 
-/** A file finished reading and was accepted. */
+/**
+ * A Worker summarized a file. On a file's first read into an empty dataset
+ * (or one with no source) the roles start over; otherwise the summary joins
+ * the file's others and the dataset is brought up to date.
+ */
 export function acceptFile(
   draft: TaskNewDraft,
   fileId: string,
-  dataset: AcceptedDataset,
+  summary: FileSummary,
+  firstRead: boolean,
   options: TaskCreationOptionsData | null,
 ): TaskNewDraft {
-  const fresh = readFiles(draft.files).length === 0 || draft.sourcePath === null;
-  const files = draft.files.map((file) =>
-    file.id === fileId ? { ...file, status: "ready" as const, progress: 100, dataset } : file,
-  );
+  const others = readFiles(draft.files.filter((file) => file.id !== fileId));
+  const fresh = firstRead && (others.length === 0 || draft.sourcePath === null);
+  const key = summary.sourcePath === null ? null : sourceKey(summary.sourcePath);
+  const files = draft.files.map((file) => {
+    if (file.id !== fileId) return file;
+    const summaries = new Map(file.summaries);
+    if (key !== null) summaries.set(key, summary.source);
+    return {
+      ...file,
+      status: "ready" as const,
+      progress: 100,
+      candidates: file.candidates ?? summary.candidates,
+      summaries,
+    };
+  });
   const next = { ...draft, files };
-  if (fresh) return redetect(next, options);
-  return refreshDerived(
-    { ...next, dataset: deriveDataset(readFiles(files), draft.sourcePath) },
-    options,
-  );
+  return fresh ? redetect(next, options) : completeSource(next, options);
 }
 
 /** Removes a file row; removing a read file starts the roles over. */
@@ -241,7 +277,7 @@ export function removeFile(
   const removed = draft.files.find((file) => file.id === fileId);
   const next = { ...draft, files: draft.files.filter((file) => file.id !== fileId) };
   if (next.files.length === 0) return redetect({ ...next, blockedNotes: [] }, options);
-  return removed?.status === "ready" ? redetect(next, options) : next;
+  return removed !== undefined && removed.candidates !== null ? redetect(next, options) : next;
 }
 
 /** Sets one column's role in the current source; the column counts as assigned. */

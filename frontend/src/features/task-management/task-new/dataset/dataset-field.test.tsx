@@ -96,7 +96,7 @@ describe("DatasetField", () => {
     await user.click(screen.getByRole("button", { name: "移除檔案" }));
 
     expect(rows()).toEqual([]);
-    expect(getTaskNewDraft().dataset.records).toEqual([]);
+    expect(getTaskNewDraft().dataset.sample).toEqual([]);
   });
 
   it("[03-02-S10] blocks notes.txt by name and keeps the file already there", async () => {
@@ -189,6 +189,8 @@ describe("DatasetField", () => {
     await settle();
 
     await user.click(screen.getByRole("button", { name: "預覽資料集" }));
+    expect(screen.getByTestId("dataset-preview-loading")).toBeInTheDocument();
+    await settle();
 
     expect(screen.getByTestId("dataset-preview-json").textContent).toBe(
       JSON.stringify({ title: "x", count: 3 }, null, 2),

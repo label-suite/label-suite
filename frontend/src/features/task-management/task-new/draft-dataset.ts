@@ -1,16 +1,18 @@
 /**
  * The merged dataset of the New Task draft (spec 03-02 §上傳資料集, §資料列來源):
- * every read file counts as one dataset. Candidates are the union of each
- * file's record sources, counted over every file and ordered by their best
- * score; the records are those of every file under the chosen source, in file
- * order; a file with no records there is named and left out of the total.
+ * every read file counts as one dataset. The page holds no records: each file
+ * keeps the Worker's candidates and one compact summary per record source it
+ * has been read under, and the dataset is merged from those. Candidates are
+ * the union of the files' sources, counted over every file and ordered by
+ * their best score; under the chosen source the profile and the sample are
+ * the files' summaries merged in file order, and a file with no records there
+ * is named and left out of the total.
  */
-import { profileFields, type DatasetProfile } from "./dataset/field-profile";
+import { mergeSummaries, type DatasetProfile, type SourceSummary } from "./dataset/field-profile";
 import {
-  extractRecords,
   sourceKey,
-  type AcceptedDataset,
   type DatasetRecord,
+  type RecordSourceCandidate,
   type SourcePath,
 } from "./dataset/record-source";
 
@@ -24,21 +26,27 @@ export interface MergedSource {
   count: number;
 }
 
-/** One read file's name and content. */
+/** What the page keeps of one read file. */
 export interface ReadFile {
   /** The file name. */
   name: string;
-  /** What the Worker returned. */
-  dataset: AcceptedDataset;
+  /** The file's record sources with their counts. */
+  candidates: readonly RecordSourceCandidate[];
+  /** Its summary per `sourceKey` read so far; null where it gives no records. */
+  summaries: ReadonlyMap<string, SourceSummary | null>;
 }
 
 /** The merged dataset under the chosen source. */
 export interface DraftDataset {
   /** The record sources, best first. */
   candidates: MergedSource[];
-  /** The records under the chosen source, every file in order. */
-  records: DatasetRecord[];
-  /** Their profile; null when there are none. */
+  /** Every read file has been summarized under the chosen source. */
+  complete: boolean;
+  /** The first records under the chosen source, every file in order, at most `SAMPLE_SIZE`. */
+  sample: DatasetRecord[];
+  /** Columns holding an array of objects in some record. */
+  objectArrayColumns: string[];
+  /** The merged profile; null when there are no records (or the dataset is not complete). */
   profile: DatasetProfile | null;
   /** Read files that give no records under the chosen source. */
   filesWithoutRecords: string[];
@@ -47,33 +55,31 @@ export interface DraftDataset {
 /** The dataset before any file is read. */
 export const EMPTY_DATASET: DraftDataset = {
   candidates: [],
-  records: [],
+  complete: true,
+  sample: [],
+  objectArrayColumns: [],
   profile: null,
   filesWithoutRecords: [],
 };
 
-/** The union of the files' record sources, best score first. */
+/** The union of the files' record sources, counted over every file, best score first. */
 export function mergeSources(files: readonly ReadFile[]): MergedSource[] {
-  const best = new Map<string, { path: SourcePath; score: number }>();
-  for (const { dataset } of files) {
-    for (const candidate of dataset.candidates) {
+  const merged = new Map<string, { path: SourcePath; score: number; count: number }>();
+  for (const file of files) {
+    for (const candidate of file.candidates) {
       const key = sourceKey(candidate.path);
-      const seen = best.get(key);
-      if (seen === undefined || candidate.score > seen.score) {
-        best.set(key, { path: candidate.path, score: candidate.score });
+      const seen = merged.get(key);
+      if (seen === undefined) {
+        merged.set(key, { path: candidate.path, score: candidate.score, count: candidate.count });
+      } else {
+        seen.count += candidate.count;
+        seen.score = Math.max(seen.score, candidate.score);
       }
     }
   }
-  return [...best.entries()]
+  return [...merged.entries()]
     .sort(([, a], [, b]) => b.score - a.score)
-    .map(([key, { path }]) => ({
-      key,
-      path,
-      count: files.reduce(
-        (sum, file) => sum + (extractRecords(file.dataset.root, path)?.length ?? 0),
-        0,
-      ),
-    }));
+    .map(([key, { path, count }]) => ({ key, path, count }));
 }
 
 /** The merged dataset under `sourcePath`. */
@@ -84,19 +90,25 @@ export function deriveDataset(
   if (files.length === 0) return EMPTY_DATASET;
   const candidates = mergeSources(files);
   if (sourcePath === null) return { ...EMPTY_DATASET, candidates };
-  const records: DatasetRecord[] = [];
+  const key = sourceKey(sourcePath);
+  if (files.some((file) => !file.summaries.has(key))) {
+    return { ...EMPTY_DATASET, candidates, complete: false };
+  }
+  const summaries: SourceSummary[] = [];
   const filesWithoutRecords: string[] = [];
   for (const file of files) {
-    const found = extractRecords(file.dataset.root, sourcePath);
-    if (found === null) filesWithoutRecords.push(file.name);
-    // One push per record: spreading hundreds of thousands of records as
-    // arguments would exceed the call stack.
-    else for (const record of found) records.push(record);
+    const summary = file.summaries.get(key) ?? null;
+    if (summary === null || summary.count === 0) filesWithoutRecords.push(file.name);
+    else summaries.push(summary);
   }
+  if (summaries.length === 0) return { ...EMPTY_DATASET, candidates, filesWithoutRecords };
+  const merged = mergeSummaries(summaries);
   return {
     candidates,
-    records,
-    profile: records.length > 0 ? profileFields(records) : null,
+    complete: true,
+    sample: merged.sample,
+    objectArrayColumns: merged.objectArrayColumns,
+    profile: merged.profile,
     filesWithoutRecords,
   };
 }

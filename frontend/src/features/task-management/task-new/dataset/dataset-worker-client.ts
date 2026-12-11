@@ -1,44 +1,44 @@
 /**
- * Reads dataset files in Web Workers, one file at a time in the order chosen
+ * Reads dataset files in Web Workers, one job at a time in the order asked
  * (task-new-basics design D2; ui-design §Web Worker 的讀取狀態; clarification
- * Q14). Each file gets its own Worker, terminated as soon as it answers or is
+ * Q14). Each job gets its own Worker, terminated as soon as it answers or is
  * cancelled, so cancelling frees its memory at once.
  *
+ * A job is one of: the first `read` of a file (checked against the dataset's
+ * current source and columns when it is appended), a `summarize` of a file
+ * already read under another record source, or a `preview` of its first
+ * record. Every job reads the file again from its `File`: the page keeps only
+ * the Worker's compact summaries, never a parsed file.
+ *
  * The extension and the size are checked here, on the main thread, before a
- * Worker exists: an oversized file is never read. Everything the Worker sends
- * is validated; anything unexpected, an `error` or a `messageerror`, is
- * reported as unreadable. A cancelled file reports nothing.
+ * first read's Worker exists: an oversized file is never read. Everything a
+ * Worker sends is validated (worker-messages.ts); anything unexpected, an
+ * `error` or a `messageerror`, is reported as unreadable. A cancelled job
+ * reports nothing.
  *
  * The Worker is created from a module URL so Vite emits it as a same-origin
  * file: the CSP has no `worker-src` and falls back to `script-src`, so no blob
  * or data URL may be used.
  */
+import type { FileSummary } from "./analyze-dataset";
+import type { AppendContext, DatasetBlockReason, SourcePath } from "./record-source";
 import {
-  isPlainObject,
-  type AcceptedDataset,
-  type AppendContext,
-  type DatasetBlockReason,
-  type DatasetReadOutcome,
-  type RecordSourceCandidate,
-} from "./record-source";
+  readWorkerMessage,
+  type DatasetWorkerMessage,
+  type DatasetWorkerRequest,
+} from "./worker-messages";
 
-/** What the main thread sends a Worker. */
-export interface DatasetWorkerRequest {
-  /** The file to read. */
-  file: File;
-  /** The current source and columns for an appended file; null for the first file. */
-  append: AppendContext | null;
-}
+export type { DatasetWorkerMessage, DatasetWorkerRequest } from "./worker-messages";
 
-/** What a Worker sends back. */
-export type DatasetWorkerMessage =
-  | { type: "progress"; loaded: number; total: number }
-  | { type: "analyzing" }
-  | { type: "result"; outcome: DatasetReadOutcome };
+/** What one job asks of a file. */
+export type DatasetJob =
+  | { kind: "read" }
+  | { kind: "summarize"; sourcePath: SourcePath }
+  | { kind: "preview"; sourcePath: SourcePath | null };
 
 /** The part of a Worker the reader uses; tests pass a stand-in. */
 export interface DatasetWorkerPort {
-  /** Sends the read request. */
+  /** Sends the request. */
   postMessage: (message: DatasetWorkerRequest) => void;
   /** Stops the Worker and frees its memory. */
   terminate: () => void;
@@ -52,16 +52,18 @@ export type DatasetWorkerFactory = () => DatasetWorkerPort;
 /** A file the reader kept out, or could not read. */
 export type DatasetReadFailure = DatasetBlockReason | "unreadable";
 
-/** What the reader reports, per file id. */
+/** What the reader reports, per file id and job. */
 export interface DatasetReaderEvents {
-  /** The share of bytes read, as a whole percent; only ever increases. */
-  progress: (fileId: string, percent: number) => void;
+  /** The share of bytes read, as a whole percent; only ever increases within a job. */
+  progress: (fileId: string, percent: number, job: DatasetJob) => void;
   /** Reading is done and the content is being parsed. */
-  analyzing: (fileId: string) => void;
-  /** The file passed every check. */
-  accepted: (fileId: string, dataset: AcceptedDataset) => void;
+  analyzing: (fileId: string, job: DatasetJob) => void;
+  /** The file passed every check; its summary under the asked source. */
+  accepted: (fileId: string, summary: FileSummary, job: DatasetJob) => void;
   /** The Worker blocked the file, or it could not be read. */
-  blocked: (fileId: string, reason: DatasetReadFailure) => void;
+  blocked: (fileId: string, reason: DatasetReadFailure, job: DatasetJob) => void;
+  /** The single-file preview's text; null when the file could not be shown. */
+  preview: (fileId: string, text: string | null) => void;
 }
 
 /** How a reader is set up. */
@@ -70,7 +72,7 @@ export interface DatasetReaderOptions {
   createWorker?: DatasetWorkerFactory;
   /** The creation options' `limits.datasetFileMaxBytes`. */
   maxBytes: () => number;
-  /** The append context at the moment a file starts; null for the first file. */
+  /** The append context when a first read starts; null for the dataset's first file. */
   appendContext: () => AppendContext | null;
   /** Where results go. */
   events: DatasetReaderEvents;
@@ -79,11 +81,11 @@ export interface DatasetReaderOptions {
 /** The reader. */
 export interface DatasetReader {
   /**
-   * Checks the extension and size and queues the file; returns the reason
-   * when it is blocked right away, null when it is queued.
+   * Queues a job. A first read checks the extension and size first and
+   * returns the reason when the file is blocked right away; otherwise null.
    */
-  enqueue: (fileId: string, file: File) => "format" | "size" | null;
-  /** Stops reading or drops the queued file; reports nothing. */
+  enqueue: (fileId: string, file: File, job?: DatasetJob) => "format" | "size" | null;
+  /** Stops and drops every job of the file; reports nothing. */
   cancel: (fileId: string) => void;
   /** Stops and drops everything. */
   cancelAll: () => void;
@@ -118,133 +120,122 @@ export function precheckDatasetFile(
   return file.size > maxBytes ? "size" : null;
 }
 
-const BLOCK_REASONS: readonly DatasetBlockReason[] = [
-  "format",
-  "size",
-  "encoding",
-  "notJson",
-  "columns",
-];
-
-function isCandidate(value: unknown): value is RecordSourceCandidate {
-  return (
-    isPlainObject(value) &&
-    Array.isArray(value.path) &&
-    value.path.every((step) => typeof step === "string" || typeof step === "number") &&
-    typeof value.count === "number" &&
-    typeof value.score === "number"
-  );
-}
-
-function readOutcome(value: unknown): DatasetReadOutcome | null {
-  if (!isPlainObject(value)) return null;
-  if (value.status === "blocked") {
-    const reason = BLOCK_REASONS.find((known) => known === value.reason);
-    return reason === undefined ? null : { status: "blocked", reason };
-  }
-  const dataset = value.dataset;
-  if (value.status !== "accepted" || !isPlainObject(dataset)) return null;
-  const { candidates } = dataset;
-  if (!Array.isArray(candidates) || !candidates.every(isCandidate)) return null;
-  return { status: "accepted", dataset: { root: dataset.root, candidates } };
-}
-
-/** Validates a Worker message; null for anything unexpected. */
-export function readWorkerMessage(data: unknown): DatasetWorkerMessage | null {
-  if (!isPlainObject(data)) return null;
-  if (data.type === "analyzing") return { type: "analyzing" };
-  if (data.type === "progress") {
-    const { loaded, total } = data;
-    return typeof loaded === "number" && typeof total === "number"
-      ? { type: "progress", loaded, total }
-      : null;
-  }
-  if (data.type !== "result") return null;
-  const outcome = readOutcome(data.outcome);
-  return outcome === null ? null : { type: "result", outcome };
-}
-
 function percentOf(loaded: number, total: number): number {
   if (total <= 0) return 100;
   return Math.min(100, Math.floor((loaded / total) * 100));
 }
 
-interface QueuedFile {
+interface QueuedJob {
   id: string;
   file: File;
+  job: DatasetJob;
 }
 
-interface ActiveFile {
-  id: string;
+interface ActiveJob extends QueuedJob {
   worker: DatasetWorkerPort;
   percent: number;
+}
+
+function requestFor(queued: QueuedJob, append: () => AppendContext | null): DatasetWorkerRequest {
+  const { file, job } = queued;
+  if (job.kind === "preview") return { kind: "preview", file, sourcePath: job.sourcePath };
+  if (job.kind === "summarize") {
+    return { kind: "summarize", file, append: null, sourcePath: job.sourcePath };
+  }
+  return { kind: "summarize", file, append: append(), sourcePath: null };
+}
+
+/**
+ * Passes one validated message on as its event; true when it ends the job.
+ * Progress only ever increases within a job.
+ */
+function deliver(
+  current: ActiveJob,
+  message: DatasetWorkerMessage,
+  events: DatasetReaderEvents,
+): boolean {
+  switch (message.type) {
+    case "progress": {
+      const percent = percentOf(message.loaded, message.total);
+      if (percent > current.percent) {
+        current.percent = percent;
+        events.progress(current.id, percent, current.job);
+      }
+      return false;
+    }
+    case "analyzing":
+      events.analyzing(current.id, current.job);
+      return false;
+    case "preview":
+      events.preview(current.id, message.text);
+      return true;
+    case "result":
+      if (message.outcome.status === "accepted") {
+        events.accepted(current.id, message.outcome.summary, current.job);
+      } else {
+        events.blocked(current.id, message.outcome.reason, current.job);
+      }
+      return true;
+  }
 }
 
 /** Creates a reader with its own queue. */
 export function createDatasetReader(options: DatasetReaderOptions): DatasetReader {
   const createWorker = options.createWorker ?? createBrowserDatasetWorker;
   const { events } = options;
-  const queue: QueuedFile[] = [];
-  let active: ActiveFile | null = null;
+  const queue: QueuedJob[] = [];
+  let active: ActiveJob | null = null;
 
-  const finish = (current: ActiveFile): void => {
+  const finish = (current: ActiveJob): void => {
     current.worker.terminate();
     if (active === current) active = null;
     pump();
   };
 
-  const handle = (current: ActiveFile, data: unknown): void => {
+  const fail = (current: ActiveJob): void => {
+    if (current.job.kind === "preview") events.preview(current.id, null);
+    else events.blocked(current.id, "unreadable", current.job);
+    finish(current);
+  };
+
+  const handle = (current: ActiveJob, data: unknown): void => {
     if (active !== current) return;
     const message = readWorkerMessage(data);
-    if (message === null) {
-      events.blocked(current.id, "unreadable");
-      finish(current);
-    } else if (message.type === "progress") {
-      const percent = percentOf(message.loaded, message.total);
-      if (percent > current.percent) {
-        current.percent = percent;
-        events.progress(current.id, percent);
-      }
-    } else if (message.type === "analyzing") {
-      events.analyzing(current.id);
-    } else {
-      if (message.outcome.status === "accepted")
-        events.accepted(current.id, message.outcome.dataset);
-      else events.blocked(current.id, message.outcome.reason);
-      finish(current);
-    }
+    if (message === null) fail(current);
+    else if (deliver(current, message, events)) finish(current);
   };
 
   function pump(): void {
     if (active !== null) return;
     const next = queue.shift();
     if (next === undefined) return;
-    const current: ActiveFile = { id: next.id, worker: createWorker(), percent: 0 };
+    const current: ActiveJob = { ...next, worker: createWorker(), percent: 0 };
     active = current;
     current.worker.listen({
       message: (data) => {
         handle(current, data);
       },
       failure: () => {
-        if (active !== current) return;
-        events.blocked(current.id, "unreadable");
-        finish(current);
+        if (active === current) fail(current);
       },
     });
-    current.worker.postMessage({ file: next.file, append: options.appendContext() });
+    current.worker.postMessage(requestFor(current, options.appendContext));
   }
 
   return {
-    enqueue: (fileId, file) => {
-      const blocked = precheckDatasetFile(file, options.maxBytes());
-      if (blocked !== null) return blocked;
-      queue.push({ id: fileId, file });
+    enqueue: (fileId, file, job = { kind: "read" }) => {
+      if (job.kind === "read") {
+        const blocked = precheckDatasetFile(file, options.maxBytes());
+        if (blocked !== null) return blocked;
+      }
+      queue.push({ id: fileId, file, job });
       pump();
       return null;
     },
     cancel: (fileId) => {
-      const index = queue.findIndex((queued) => queued.id === fileId);
-      if (index !== -1) queue.splice(index, 1);
+      for (let index = queue.length - 1; index >= 0; index -= 1) {
+        if (queue[index]?.id === fileId) queue.splice(index, 1);
+      }
       if (active?.id === fileId) finish(active);
     },
     cancelAll: () => {

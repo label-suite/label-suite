@@ -7,13 +7,19 @@
  *
  * `clearTaskNewDraft()` empties it and terminates any Worker still reading;
  * the app clears it once no New Task tab is left (design D4).
+ *
+ * The store keeps each file's `File` and the Worker's compact summaries,
+ * never a parsed file (design D2, revised): another record source or a
+ * preview the summaries cannot answer is read again by a fresh Worker.
  */
 import { useSyncExternalStore } from "react";
 
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
 
+import { previewJson } from "./dataset/analyze-dataset";
 import {
   createDatasetReader,
+  type DatasetJob,
   type DatasetReader,
   type DatasetWorkerFactory,
 } from "./dataset/dataset-worker-client";
@@ -30,6 +36,7 @@ import {
   removeFile,
   type TaskNewDraft,
 } from "./draft-transitions";
+import { missingSummaries, pendingKey, type SummaryJob } from "./draft-jobs";
 import {
   declineDialogue,
   detectDialogue,
@@ -46,12 +53,35 @@ let draft: TaskNewDraft = BLANK_DRAFT;
 let options: TaskCreationOptionsData | null = null;
 let nextId = 0;
 const listeners = new Set<() => void>();
+/** Summaries asked of a Worker and not yet answered, by `pendingKey`. */
+const pending = new Set<string>();
 
+/**
+ * Applies a change, then asks for any summary the chosen source still lacks.
+ * The jobs are queued only after the change is published, since a Worker may
+ * answer at once and change the draft again.
+ */
 function update(change: (current: TaskNewDraft) => TaskNewDraft): void {
-  const next = change(draft);
+  const changed = change(draft);
+  const { draft: next, jobs } = missingSummaries(changed, pending);
   if (next === draft) return;
   draft = next;
   for (const listener of listeners) listener();
+  for (const job of jobs) askSummary(job);
+}
+
+function askSummary(job: SummaryJob): void {
+  pending.add(pendingKey(job.fileId, job.sourcePath));
+  reader.enqueue(job.fileId, job.file, { kind: "summarize", sourcePath: job.sourcePath });
+}
+
+/** The job's pending mark, cleared once it has answered. */
+function settle(fileId: string, job: DatasetJob): void {
+  if (job.kind === "summarize") pending.delete(pendingKey(fileId, job.sourcePath));
+}
+
+function forgetPending(fileId: string): void {
+  for (const key of pending) if (key.startsWith(`${fileId}|`)) pending.delete(key);
 }
 
 function newId(prefix: string): string {
@@ -77,28 +107,42 @@ function createReader(createWorker?: DatasetWorkerFactory): DatasetReader {
         : { sourcePath: draft.sourcePath, columns };
     },
     events: {
-      progress: (fileId, progress) => {
-        updateFile(fileId, { status: "reading", progress });
+      progress: (fileId, progress, job) => {
+        if (job.kind !== "preview") updateFile(fileId, { status: "reading", progress });
       },
-      analyzing: (fileId) => {
-        updateFile(fileId, { status: "analyzing", progress: 100 });
+      analyzing: (fileId, job) => {
+        if (job.kind !== "preview") updateFile(fileId, { status: "analyzing", progress: 100 });
       },
-      accepted: (fileId, dataset) => {
-        update((current) => acceptFile(current, fileId, dataset, options));
+      accepted: (fileId, summary, job) => {
+        settle(fileId, job);
+        update((current) => acceptFile(current, fileId, summary, job.kind === "read", options));
       },
-      blocked: (fileId, reason) => {
+      blocked: (fileId, reason, job) => {
+        settle(fileId, job);
+        forgetPending(fileId);
         update((current) => {
           const file = current.files.find((entry) => entry.id === fileId);
           if (file === undefined) return current;
+          // A file not read yet leaves no trace; a read one starts the roles over.
+          const removed =
+            file.candidates === null
+              ? { ...current, files: current.files.filter((entry) => entry.id !== fileId) }
+              : removeFile(current, fileId, options);
           return {
-            ...current,
-            files: current.files.filter((entry) => entry.id !== fileId),
+            ...removed,
             blockedNotes: [
-              ...current.blockedNotes,
+              ...removed.blockedNotes,
               { id: newId("note"), fileName: file.name, reason },
             ],
           };
         });
+      },
+      preview: (fileId, text) => {
+        update((current) =>
+          current.preview?.fileId === fileId
+            ? { ...current, preview: { fileId, text, loading: false } }
+            : current,
+        );
       },
     },
   });
@@ -144,12 +188,14 @@ export function isTaskNewDirty(): boolean {
 /** Empties the content and terminates every Worker still reading. */
 export function clearTaskNewDraft(): void {
   reader.cancelAll();
+  pending.clear();
   update(() => BLANK_DRAFT);
 }
 
 /** For tests: a blank store, optionally with a Worker stand-in. */
 export function resetTaskNewDraft(setup: { createWorker?: DatasetWorkerFactory } = {}): void {
   reader.cancelAll();
+  pending.clear();
   reader = createReader(setup.createWorker);
   options = null;
   draft = BLANK_DRAFT;
@@ -205,7 +251,8 @@ export function addDatasetFiles(files: readonly File[]): void {
           size: file.size,
           status: "queued",
           progress: 0,
-          dataset: null,
+          candidates: null,
+          summaries: new Map(),
         },
       ],
     }));
@@ -226,6 +273,7 @@ export function addDatasetFiles(files: readonly File[]): void {
 /** Removes a file, cancelling it if it is still being read. */
 export function removeDatasetFile(fileId: string): void {
   reader.cancel(fileId);
+  forgetPending(fileId);
   update((current) => removeFile(current, fileId, options));
 }
 
@@ -251,7 +299,7 @@ export function setDialogueEnabled(enabled: boolean): void {
     if (!enabled) return { ...current, dialogue: declineDialogue(current.dialogue) };
     const columns = current.dataset.profile?.columns ?? [];
     const detection = detectDialogue(
-      current.dataset.records,
+      current.dataset.sample,
       columns,
       currentRoles(current).roles,
       inputFieldCount(current, options),
@@ -269,4 +317,31 @@ export function setDialogueField(part: keyof DialogueMapping, value: string | nu
     ...current,
     dialogue: setDialogueMapping(current.dialogue, part, value),
   }));
+}
+
+/**
+ * Opens the single-file preview. The first record under the current source
+ * comes from the file's summary when it has one; otherwise a fresh Worker
+ * reads the file and picks the record (the fallback of spec 「預覽單一檔案的
+ * 第一筆紀錄」).
+ */
+export function openDatasetPreview(fileId: string): void {
+  const file = draft.files.find((entry) => entry.id === fileId);
+  if (file === undefined) return;
+  const path = draft.sourcePath;
+  const first = path === null ? undefined : file.summaries.get(sourceKey(path))?.sample[0];
+  if (first !== undefined) {
+    update((current) => ({
+      ...current,
+      preview: { fileId, text: previewJson(first), loading: false },
+    }));
+    return;
+  }
+  update((current) => ({ ...current, preview: { fileId, text: null, loading: true } }));
+  reader.enqueue(fileId, file.file, { kind: "preview", sourcePath: path });
+}
+
+/** Closes the single-file preview. */
+export function closeDatasetPreview(): void {
+  update((current) => ({ ...current, preview: null }));
 }

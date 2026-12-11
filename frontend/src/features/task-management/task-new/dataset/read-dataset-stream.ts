@@ -1,11 +1,11 @@
 /**
  * The Worker's reading loop (task-new-basics design D2): read the file in
- * chunks through `stream()`, report the bytes read, then run the per-file
- * checks on the whole content. Kept apart from the Worker entry so it can be
- * tested without a Worker.
+ * chunks through `stream()`, report the bytes read, and decode each chunk as
+ * it arrives with one strict streaming `TextDecoder` (BOM dropped). No chunk
+ * is kept and the bytes are never copied into one buffer, so a file is held
+ * once, as text. Kept apart from the Worker entry so it can be tested without
+ * a Worker.
  */
-import type { DatasetWorkerMessage } from "./dataset-worker-client";
-import { analyzeDatasetBytes, type AppendContext, type DatasetReadOutcome } from "./record-source";
 
 /** The part of a File the loop reads. */
 export interface StreamableFile {
@@ -15,32 +15,39 @@ export interface StreamableFile {
   stream: () => ReadableStream<Uint8Array>;
 }
 
-function concat(chunks: readonly Uint8Array[], length: number): Uint8Array {
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return bytes;
-}
-
-/** Reads `file`, reporting progress and then analyzing, and returns the checked outcome. */
-export async function readDatasetStream(
+/** Reads and decodes `file`; `{ ok: false }` when it is not valid UTF-8. */
+export async function readDatasetText(
   file: StreamableFile,
-  append: AppendContext | null,
-  report: (message: DatasetWorkerMessage) => void,
-): Promise<DatasetReadOutcome> {
+  progress: (loaded: number, total: number) => void,
+): Promise<{ ok: true; text: string } | { ok: false }> {
+  const decoder = new TextDecoder("utf-8", { fatal: true });
   const reader = file.stream().getReader();
-  const chunks: Uint8Array[] = [];
+  let text = "";
   let loaded = 0;
+  // A read error is thrown on; only a decoding error means "not UTF-8".
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    chunks.push(value);
+    const piece = decodeOrNull(decoder, value);
+    if (piece === null) {
+      await reader.cancel();
+      return { ok: false };
+    }
+    text += piece;
     loaded += value.length;
-    report({ type: "progress", loaded, total: file.size });
+    progress(loaded, file.size);
   }
-  report({ type: "analyzing" });
-  return analyzeDatasetBytes(concat(chunks, loaded), append);
+  const rest = decodeOrNull(decoder);
+  if (rest === null) return { ok: false };
+  text += rest;
+  return { ok: true, text: text.startsWith("\uFEFF") ? text.slice(1) : text };
+}
+
+/** Decodes the next chunk (or flushes with none); null when the bytes are not UTF-8. */
+function decodeOrNull(decoder: TextDecoder, chunk?: Uint8Array): string | null {
+  try {
+    return chunk === undefined ? decoder.decode() : decoder.decode(chunk, { stream: true });
+  } catch {
+    return null;
+  }
 }

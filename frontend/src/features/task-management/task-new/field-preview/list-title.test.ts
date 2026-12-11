@@ -42,9 +42,7 @@ describe("listTitleOptions", () => {
   });
 
   it("marks an object-array column as titled by its first item's text", () => {
-    const records: DatasetRecord[] = [{ turns: [{ text: "hi" }] }];
-
-    expect(listTitleOptions(records, ["turns"], roles([["turns", "input"]]))).toEqual([
+    expect(listTitleOptions(["turns"], ["turns"], roles([["turns", "input"]]))).toEqual([
       { column: "turns", firstItemText: true },
     ]);
   });

@@ -9,7 +9,8 @@ import type {
   DatasetWorkerPort,
   DatasetWorkerRequest,
 } from "./dataset-worker-client";
-import { analyzeDatasetBytes } from "./record-source";
+import { analyzeDatasetBytes, previewDatasetText } from "./analyze-dataset";
+import { decodeDatasetText } from "./record-source";
 
 /** One stand-in the test can drive. */
 export interface WorkerHandle {
@@ -55,7 +56,16 @@ export function workerStandIns(): WorkerStandIns {
         const bytes = new Uint8Array(await request.file.arrayBuffer());
         deliver({ type: "progress", loaded: bytes.length, total: bytes.length });
         deliver({ type: "analyzing" });
-        deliver({ type: "result", outcome: analyzeDatasetBytes(bytes, request.append) });
+        if (request.kind === "preview") {
+          const decoded = decodeDatasetText(bytes);
+          deliver({
+            type: "preview",
+            text: decoded.ok ? previewDatasetText(decoded.text, request.sourcePath) : null,
+          });
+          return;
+        }
+        const { append, sourcePath } = request;
+        deliver({ type: "result", outcome: analyzeDatasetBytes(bytes, { append, sourcePath }) });
       },
       fail: () => {
         failure();

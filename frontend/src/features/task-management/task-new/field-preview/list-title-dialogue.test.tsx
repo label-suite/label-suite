@@ -223,7 +223,7 @@ describe("dialogue", () => {
   });
 
   it("[03-02-S50] clears only reply-to when it stops being valid", async () => {
-    const { user, upload } = renderStepOne();
+    const { user, upload, settle } = renderStepOne();
     const turns = (reply: boolean) => [
       { text: "a", speaker: "A", turn_id: 1, ...(reply ? { reply_to: "0" } : {}) },
       { text: "b", speaker: "B", turn_id: 2 },
@@ -238,6 +238,7 @@ describe("dialogue", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: "回覆對象欄位" }), "reply_to");
 
     await user.selectOptions(screen.getByRole("combobox", { name: "資料列來源" }), "two · 2 筆");
+    await settle();
     await user.selectOptions(roleSelect("turns"), "input");
 
     const reply = screen.getByRole("combobox", { name: "回覆對象欄位" });

@@ -7,8 +7,8 @@
 import { describe, expect, it } from "vitest";
 
 import { datasetSample, type CaseName } from "./dataset-samples.test-helper";
+import { analyzeDatasetBytes } from "./analyze-dataset";
 import {
-  analyzeDatasetBytes,
   decodeDatasetText,
   extractRecords,
   findRecordSources,
@@ -16,14 +16,19 @@ import {
   previewRecord,
   sourceKey,
   sourceLabel,
-  type AcceptedDataset,
+  type RecordSourceCandidate,
 } from "./record-source";
 
-function accepted(name: CaseName): AcceptedDataset {
-  const outcome = analyzeDatasetBytes(datasetSample(name).bytes, null);
-  if (outcome.status !== "accepted") throw new Error(`${name} was not accepted`);
-  return outcome.dataset;
+/** A sample's parsed root and its record sources. */
+function accepted(name: CaseName): { root: unknown; candidates: RecordSourceCandidate[] } {
+  const decoded = decodeDatasetText(datasetSample(name).bytes);
+  if (!decoded.ok) throw new Error(`${name} does not decode`);
+  const parsed = parseDatasetText(decoded.text);
+  if (!parsed.ok) throw new Error(`${name} does not parse`);
+  return { root: parsed.root, candidates: findRecordSources(parsed.root) };
 }
+
+const FIRST_FILE = { append: null, sourcePath: null };
 
 describe("decodeDatasetText", () => {
   it("帶 BOM 或含替代字元的 UTF-8 照常接受: strips the BOM and keeps U+FFFD", () => {
@@ -102,7 +107,7 @@ describe("extractRecords", () => {
 
 describe("analyzeDatasetBytes", () => {
   it("blocks the Big5 sample as an encoding problem before parsing", () => {
-    expect(analyzeDatasetBytes(datasetSample("big5").bytes, null)).toEqual({
+    expect(analyzeDatasetBytes(datasetSample("big5").bytes, FIRST_FILE)).toEqual({
       status: "blocked",
       reason: "encoding",
     });
@@ -111,13 +116,16 @@ describe("analyzeDatasetBytes", () => {
   it("blocks text that is not JSON", () => {
     const bytes = new TextEncoder().encode("hello\nworld");
 
-    expect(analyzeDatasetBytes(bytes, null)).toEqual({ status: "blocked", reason: "notJson" });
+    expect(analyzeDatasetBytes(bytes, FIRST_FILE)).toEqual({
+      status: "blocked",
+      reason: "notJson",
+    });
   });
 
   it("[03-02-S18] 追加 differentColumns 判為欄位不同 under the current source", () => {
     const outcome = analyzeDatasetBytes(datasetSample("differentColumns").bytes, {
-      sourcePath: [],
-      columns: ["id", "text"],
+      sourcePath: null,
+      append: { sourcePath: [], columns: ["id", "text"] },
     });
 
     expect(outcome).toEqual({ status: "blocked", reason: "columns" });
@@ -125,8 +133,8 @@ describe("analyzeDatasetBytes", () => {
 
   it("accepts an appended file with the same columns under the current source", () => {
     const outcome = analyzeDatasetBytes(datasetSample("twoRecords").bytes, {
-      sourcePath: [],
-      columns: ["text", "id"],
+      sourcePath: null,
+      append: { sourcePath: [], columns: ["text", "id"] },
     });
 
     expect(outcome.status).toBe("accepted");
@@ -134,8 +142,8 @@ describe("analyzeDatasetBytes", () => {
 
   it("blocks an appended file that has no records under the current source", () => {
     const outcome = analyzeDatasetBytes(datasetSample("twoRecords").bytes, {
-      sourcePath: ["train"],
-      columns: ["id", "text"],
+      sourcePath: null,
+      append: { sourcePath: ["train"], columns: ["id", "text"] },
     });
 
     expect(outcome).toEqual({ status: "blocked", reason: "columns" });
@@ -146,15 +154,21 @@ describe("previewRecord", () => {
   it("shows the first record under the current source", () => {
     const dataset = accepted("nestedTwoSources");
 
-    expect(previewRecord(dataset, ["test"])).toEqual({ id: 4, text: "測試 4", label: "neg" });
+    expect(previewRecord(dataset.root, dataset.candidates, ["test"])).toEqual({
+      id: 4,
+      text: "測試 4",
+      label: "neg",
+    });
   });
 
   it("falls back to the file's own best source, then to the raw root", () => {
-    expect(previewRecord(accepted("twoRecords"), ["data", "items"])).toEqual({
+    const two = accepted("twoRecords");
+    expect(previewRecord(two.root, two.candidates, ["data", "items"])).toEqual({
       id: 1,
       text: "first",
     });
-    expect(previewRecord(accepted("noRecords"), ["data", "items"])).toEqual({
+    const none = accepted("noRecords");
+    expect(previewRecord(none.root, none.candidates, ["data", "items"])).toEqual({
       title: "x",
       count: 3,
     });
