@@ -328,7 +328,7 @@
     - `[03-02-S24]`、`[03-02-S25]`、`[03-02-S179]`、`[03-02-S180]` 的畫面那一半
     - 以 MSW 把「分類」的英文名回成 `CANARY Category` 時顯示 `CANARY Category`
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/output-selection/ src/features/task-management/task-new/step-one-blocker-banner.test.tsx`。[@frontend-developer]
-- [ ] 4.6 組裝 `TaskNewView` 與離開確認對話：
+- [x] 4.6 組裝 `TaskNewView` 與離開確認對話：
   - 新增 `frontend/src/features/task-management/task-new/task-new-view.tsx`（組合 4.2～4.5 與 store）與 `leave-confirm-dialog.tsx`（ui-design §離開確認視窗）。
   - `features/task-management/index.ts` 匯出 `TaskNewView`、`useTaskNew`。
   - 先寫測試 `task-new-view.test.tsx`：
