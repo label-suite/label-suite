@@ -420,17 +420,18 @@
 
 本組只做跨組的整合檢查，不補前面各組欠的測試或文件。
 
-- [ ] 7.1 後端整體：
+- [x] 7.1 後端整體：
   - 兩種資料庫各跑 `cd backend && uv run pytest -m 'not redis'`，回報 pytest 摘要與 skipped 數量；PostgreSQL 回合 0 skipped。
   - `uv run ruff check . && uv run ruff format --check . && uv run mypy --strict app && uv run lint-imports`。
   - 後端契約漂移檢查沒有差異。
   - `git diff --stat origin/main -- backend/app/core backend/alembic` 沒有任何檔案。[@backend-developer]
-- [ ] 7.2 前端與 E2E 整體：
+- [x] 7.2 前端與 E2E 整體：
   - 前端全套檢查四項與前端契約漂移檢查。
   - `E2E_BASE_URL=http://localhost:5759 E2E_API_URL=http://localhost:8759 pnpm --filter e2e test` 全部旅程通過，含既有的 `e2e/app-shell/workspace-tabs.spec.ts` 與 `e2e/task-management/task-list*.spec.ts`。
   - `pnpm --filter e2e test:static` 通過。
   - `node scripts/check-component-reuse.mjs`、`pnpm check:specs`、`node scripts/check-citations.mjs --strict` 通過。
   - `pnpm exec openspec validate task-new-basics --strict` 通過。[@frontend-developer]
+  - 實作備註：全套 E2E 在第 6 組跑過，之後沒有程式異動；唯一失敗的 `e2e/dashboard/dashboard.spec.ts`「儀表板不出現標準答案 (user)」換回 origin/main 的前端也同樣失敗，是 #733 追蹤的既有不穩定測試，與本單無關。
 
 ## Workflow follow-up
 
