@@ -11,10 +11,9 @@ only (technical default T10); Emails are stored normalised, so both databases ag
 them.
 
 The writes are conditional ``UPDATE`` statements whose row count says whether they
-matched. ``lock_active_admins`` locks every active, not anonymised system administrator
-by assigning ``updated_at`` to itself: a row lock on PostgreSQL, the database write lock
-on SQLite. A service that may change a role or a status calls it first, then locks the
-target, so two such requests always lock in the same order.
+matched, each on an account the caller locked through the account write gate.
+``active_admin_conditions`` is shared with ``AccountRowLock.acquire_with_active_admins``,
+which locks every active administrator before the target.
 """
 
 import uuid
@@ -140,20 +139,6 @@ class ManagedUserRepository:
             fresh: Reload the row even if this session already holds it.
         """
         return await self._session.get(User, user_id, populate_existing=fresh)
-
-    async def lock_active_admins(self) -> int:
-        """Lock every active, not anonymised system administrator's row; change nothing.
-
-        Returns:
-            How many rows were locked.
-        """
-        result = await self._session.execute(
-            update(User)
-            .where(*active_admin_conditions())
-            .values(updated_at=User.updated_at)
-            .execution_options(synchronize_session=False)
-        )
-        return rowcount(result)
 
     async def count_active_admins(self, *, excluding: uuid.UUID) -> int:
         """Return how many active, not anonymised system administrators besides ``excluding``."""

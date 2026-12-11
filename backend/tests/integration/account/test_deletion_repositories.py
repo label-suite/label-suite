@@ -29,6 +29,7 @@ from app.modules.account.repository import (
     UserDeletionRequestRepository,
 )
 from tests.factories.accounts import add_user, reload_user, sessions_of
+from tests.support.locked import locked
 from tests.support.profile import set_user
 
 pytestmark = pytest.mark.integration
@@ -174,13 +175,13 @@ async def test_source_info_is_cleared_for_that_account_only(account_db: AsyncSes
     await account_db.commit()
     repository = AccountSessionRepository(account_db)
 
-    cleared = await repository.clear_source_info_for_user_by_user_id(b.id)
+    cleared = await repository.clear_source_info_for_user(await locked(account_db, b))
     await account_db.commit()
 
     assert cleared == 2
     assert [s.source_info for s in await sessions_of(account_db, b.id)] == [None, None]
     assert [s.source_info for s in await sessions_of(account_db, c.id)] != [None]
-    assert await repository.clear_source_info_for_user_by_user_id(b.id) == 0
+    assert await repository.clear_source_info_for_user(await locked(account_db, b)) == 0
 
 
 async def test_a_deletion_request_is_recorded(account_db: AsyncSession) -> None:
@@ -241,9 +242,9 @@ async def test_the_audit_personal_data_of_one_account_is_cleared(
     )
     repository = AccountChangeRepository(audit_db)
 
-    cleared = await repository.clear_personal_data_of_by_user_id(b.id)
+    cleared = await repository.clear_personal_data_of(await locked(audit_db, b))
     await audit_db.commit()
 
     assert cleared == 2
     assert await _kept(audit_db) == {created: False, renamed: False, status: False, theirs: True}
-    assert await repository.clear_personal_data_of_by_user_id(b.id) == 0
+    assert await repository.clear_personal_data_of(await locked(audit_db, b)) == 0

@@ -14,6 +14,7 @@ instead; either way only one deactivation succeeds.
 """
 
 import asyncio
+import uuid
 from collections.abc import Awaitable, Callable
 
 import pytest
@@ -23,8 +24,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.auth import Principal
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import User
-from app.modules.account.repository import ManagedUserRepository
+from app.modules.account.repository import LockedAccount
+from app.modules.account.repository.account_lock import AccountRowLock
 from app.modules.account.service import LastAdminError, SessionService, UserAdminService
+from app.modules.account.service.account_gate import AccountWriteGate
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import add_user, reload_user
 
@@ -34,23 +37,26 @@ KEYS = TokenKeys.derive(SecretStr(TEST_AUTH_SECRET))
 HOLD_SECONDS = 0.5
 
 
-class HoldingAdmins(ManagedUserRepository):
+class HoldingAdmins(AccountRowLock):
     """Runs ``while_locked`` right after the administrators are locked, then carries on."""
 
     def __init__(self, session: AsyncSession, while_locked: Callable[[], Awaitable[None]]):
         super().__init__(session)
         self._while_locked = while_locked
 
-    async def lock_active_admins(self) -> int:
-        """Lock as usual, then hand control to ``while_locked`` before returning."""
-        locked = await super().lock_active_admins()
+    async def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
+        """Hand control to ``while_locked``, then lock the target as usual.
+
+        ``acquire_with_active_admins`` calls this right after the administrators are locked.
+        """
         await self._while_locked()
-        return locked
+        return await super().acquire(user_id)
 
 
-def _service(db: AsyncSession, managed: ManagedUserRepository | None = None) -> UserAdminService:
+def _service(db: AsyncSession, lock: AccountRowLock | None = None) -> UserAdminService:
     sessions = SessionService(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
-    return UserAdminService(db, sessions=sessions, mail_configured=False, managed=managed)
+    gate = AccountWriteGate(db, lock=lock)
+    return UserAdminService(db, sessions=sessions, mail_configured=False, gate=gate)
 
 
 def _principal(user: User) -> Principal:

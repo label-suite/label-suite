@@ -34,16 +34,21 @@ from app.core.auth import Principal
 from app.core.clock import Clock, utc_now
 from app.core.db import get_db, is_write_conflict
 from app.core.errors import NotFoundError
-from app.modules.account.models import User
 from app.modules.account.repository import (
     AccountChangeRepository,
     AnonymizedValues,
     AsyncAvatarReclaimRepository,
     EmailChangeRequestRepository,
+    LockedAccount,
     ManagedUserRepository,
     PasswordTokenRepository,
     UserDeletionRequestRepository,
     UserRepository,
+)
+from app.modules.account.service.account_gate import (
+    AccountGateRefused,
+    AccountRequirement,
+    AccountWriteGate,
 )
 from app.modules.account.service.avatar import AvatarReference
 from app.modules.account.service.errors import (
@@ -90,6 +95,8 @@ class UserDeletionService:
             omitted.
         deletion_requests: Records the deletion; built over ``db`` when omitted.
         changes: Clears the audit personal data; built over ``db`` when omitted.
+        gate: The account write gate; over ``db`` when omitted (tests pass one with a
+            pausing row lock, testing-agent-rules T6).
     """
 
     def __init__(
@@ -107,8 +114,10 @@ class UserDeletionService:
         avatar_reclaims: AsyncAvatarReclaimRepository | None = None,
         deletion_requests: UserDeletionRequestRepository | None = None,
         changes: AccountChangeRepository | None = None,
+        gate: AccountWriteGate | None = None,
     ) -> None:
         self._db = db
+        self._gate = gate or AccountWriteGate(db)
         self._sessions = sessions
         self._registry = registry
         self._clock = clock
@@ -146,7 +155,8 @@ class UserDeletionService:
             AuditEntryError: The record does not match its registration (a bug).
         """
         now = self._clock()
-        user = await self._run(self._lock_target(user_id))
+        account = await self._run(self._enter(user_id))
+        user = account.user
         if user.anonymized_at is not None:
             await self._db.rollback()
             return
@@ -162,7 +172,7 @@ class UserDeletionService:
             code=code, email=_stand_in_email(user_id), name=_STAND_IN_NAME, anonymized_at=now
         )
         try:
-            await self._anonymize(principal, user_id, values, avatar)
+            await self._anonymize(principal, account, values, avatar)
             await self._db.commit()
         except BaseException as exc:
             await self._db.rollback()
@@ -182,13 +192,12 @@ class UserDeletionService:
                 raise AccountUpdateConflictError from None
             raise
 
-    async def _lock_target(self, user_id: uuid.UUID) -> User:
-        if not await self._users.lock(user_id):
-            raise NotFoundError
-        user = await self._managed.get(user_id, fresh=True)
-        if user is None:
-            raise NotFoundError
-        return user
+    async def _enter(self, user_id: uuid.UUID) -> LockedAccount:
+        """Enter the gate for the target; a deleted account still passes (06-01 Q20)."""
+        try:
+            return await self._gate.enter(user_id, AccountRequirement(state="exists"))
+        except AccountGateRefused:
+            raise NotFoundError from None
 
     async def _allocate_code(self) -> str:
         """Draw codes until one is free, at most five times."""
@@ -201,23 +210,23 @@ class UserDeletionService:
     async def _anonymize(
         self,
         principal: Principal,
-        user_id: uuid.UUID,
+        account: LockedAccount,
         values: AnonymizedValues,
         avatar: AvatarReference | None,
     ) -> None:
         """Stage every write of the deletion, in order; the caller commits."""
         now = values.anonymized_at
-        if not await self._managed.anonymize_if_deactivated_by_user_id(user_id, values):
+        if not await self._managed.anonymize_if_deactivated(account, values):
             raise AccountUpdateConflictError
-        await self._deletion_requests.add_by_user_id(user_id, now)
-        await self._sessions.revoke_all_by_user_id(user_id, now)
-        await self._sessions.erase_source_info_by_user_id(user_id)
-        await self._tokens.invalidate_open_for_user_by_user_id(user_id, now)
-        await self._email_changes.delete_for_user_by_user_id(user_id)
+        await self._deletion_requests.add(account, now)
+        await self._sessions.revoke_all(account, now)
+        await self._sessions.erase_source_info(account)
+        await self._tokens.invalidate_open_for_user(account, now)
+        await self._email_changes.delete_for_user(account)
         if avatar is not None:
-            await self._avatar_reclaims.upsert_by_user_id(user_id, avatar.object_key, now, now)
-        self._record(principal, user_id, now)
-        await self._changes.clear_personal_data_of_by_user_id(user_id)
+            await self._avatar_reclaims.upsert(account, avatar.object_key, now, now)
+        self._record(principal, account.id, now)
+        await self._changes.clear_personal_data_of(account)
 
     def _record(self, principal: Principal, user_id: uuid.UUID, now: datetime) -> None:
         entry = AuditEntry(

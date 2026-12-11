@@ -35,6 +35,7 @@ from app.core.tokens import hash_token, new_opaque_token
 from app.mail import MailService, OutcomeStatus, record_unsent_link
 from app.modules.account.models import AccountPasswordToken, User
 from app.modules.account.repository import (
+    LockedAccount,
     ManagedUserRepository,
     PasswordTokenRepository,
     UserRepository,
@@ -43,6 +44,11 @@ from app.modules.account.schemas import (
     CreatedUserData,
     PasswordSetupMailData,
     SetupMailDelivery,
+)
+from app.modules.account.service.account_gate import (
+    AccountGateRefused,
+    AccountRequirement,
+    AccountWriteGate,
 )
 from app.modules.account.service.errors import (
     SetupMailFailedError,
@@ -81,6 +87,8 @@ class UserInvitationService:
         tokens: Invalidates and adds links; built over ``db`` when omitted.
         unsent_link: Receives the link when no mail service is configured;
             ``record_unsent_link`` when omitted.
+        gate: The account write gate; over ``db`` when omitted (tests pass one with a
+            pausing row lock, testing-agent-rules T6).
     """
 
     def __init__(
@@ -96,8 +104,10 @@ class UserInvitationService:
         managed: ManagedUserRepository | None = None,
         tokens: PasswordTokenRepository | None = None,
         unsent_link: Callable[[str, str], None] = record_unsent_link,
+        gate: AccountWriteGate | None = None,
     ) -> None:
         self._db = db
+        self._gate = gate or AccountWriteGate(db)
         self._mail = mail
         self._composer = composer
         self._policy = policy
@@ -165,7 +175,9 @@ class UserInvitationService:
         try:
             self._users.add(user)
             await self._db.flush()
-            self._add_link(user_id, raw, now)
+            # Just inserted, so it exists; a refusal is a programming error.
+            account = await self._gate.enter(user_id, AccountRequirement(state="exists"))
+            self._add_link(account, raw, now)
             self._record(principal, user_id, "user.created", now, after, delivery)
             await self._db.commit()
         except BaseException as exc:
@@ -221,9 +233,9 @@ class UserInvitationService:
         link = self._composer.link_for(raw)
         delivery = await self._send(email, name, link)
         try:
-            await self._recheck(user_id, email)
-            await self._tokens.invalidate_open_for_user_by_user_id(user_id, now)
-            self._add_link(user_id, raw, now)
+            account = await self._recheck(user_id, email)
+            await self._tokens.invalidate_open_for_user(account, now)
+            self._add_link(account, raw, now)
             self._record(principal, user_id, "user.setup_mail_resent", now, {}, delivery)
             await self._db.commit()
         except BaseException:
@@ -239,30 +251,35 @@ class UserInvitationService:
             raise SetupMailFailedError
         return "sent" if outcome.status is OutcomeStatus.SENT else "not_configured"
 
-    async def _recheck(self, user_id: uuid.UUID, email: str) -> None:
-        """Lock the account and refuse unless it still waits for a link at ``email``."""
-        if not await self._users.lock(user_id):
-            raise NotFoundError
-        user = await self._managed.get(user_id, fresh=True)
-        if user is None:
-            raise NotFoundError
-        if user.anonymized_at is not None:
-            raise UserDeletedError
-        if not _may_resend(user) or user.email != email:
+    async def _recheck(self, user_id: uuid.UUID, email: str) -> LockedAccount:
+        """Enter the gate and refuse unless the account still waits for a link at ``email``."""
+        try:
+            account = await self._gate.enter(
+                user_id, AccountRequirement(state="not_deleted", email=email)
+            )
+        except AccountGateRefused as refused:
+            if refused.failure == "missing":
+                raise NotFoundError from None
+            if refused.failure == "deleted":
+                raise UserDeletedError from None
+            raise SetupNotPendingError from None
+        if not _may_resend(account.user):
             raise SetupNotPendingError
+        return account
 
-    def _add_link(self, user_id: uuid.UUID, raw: str, now: datetime) -> None:
-        self._tokens.add_by_user_id(
+    def _add_link(self, account: LockedAccount, raw: str, now: datetime) -> None:
+        self._tokens.add(
+            account,
             AccountPasswordToken(
                 id=uuid.uuid4(),
-                user_id=user_id,
+                user_id=account.id,
                 purpose="invite",
                 token_hash=hash_token(raw),
                 expires_at=self._policy.expires_at(now),
                 used_at=None,
                 invalidated_at=None,
                 created_at=now,
-            )
+            ),
         )
 
     def _record(
