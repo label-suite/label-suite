@@ -21,7 +21,11 @@ import { cn } from "@/lib/utils";
  * default `--border` / `--card` / `--foreground`; hover and selected
  * `--ring` (the prototype's primary) border, `--accent` background and
  * `--primary` text; selected also bolds the text and fills the mark with
- * `--ring`. A focus ring is added (G-05). Reduced motion drops the fade.
+ * `--ring`. A focus outline is added (G-05), drawn like the Switch's. Only
+ * token or scale widths are used: the chip and its mark have a 1px outline
+ * (the prototype's 1.5px has no width token) and the check box the 4px
+ * `--radius-sm` corner (the prototype's 3px has none). Reduced motion drops
+ * the fade.
  */
 
 /** The selection modes a chip group declares (spec component-gallery). */
@@ -149,10 +153,10 @@ export interface ChipProps {
 }
 
 const CHIP_CLASSES =
-  "group/chip inline-flex cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-border bg-card px-3 py-1.5 text-(length:--text-caption) font-medium text-foreground transition-colors duration-(--dur-fast) outline-none select-none hover:border-ring hover:bg-accent hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none data-[state=on]:border-ring data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-primary";
+  "group/chip inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-(length:--text-caption) font-medium text-foreground transition-colors duration-(--dur-fast) outline-none select-none hover:border-ring hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none data-[state=on]:border-ring data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-primary";
 
 const MARK_CLASSES =
-  "inline-flex size-3.5 shrink-0 items-center justify-center border-[1.5px] border-current group-data-[state=on]/chip:border-ring group-data-[state=on]/chip:bg-ring";
+  "inline-flex size-3.5 shrink-0 items-center justify-center border border-current group-data-[state=on]/chip:border-ring group-data-[state=on]/chip:bg-ring";
 
 /** One select chip: a checkbox in a multiple group, a radio in a single one. */
 export function Chip({ value, children, className }: ChipProps) {
@@ -187,7 +191,7 @@ export function Chip({ value, children, className }: ChipProps) {
         aria-hidden="true"
         data-slot="chip-mark"
         data-shape={single ? "dot" : "check"}
-        className={cn(MARK_CLASSES, single ? "rounded-full" : "rounded-[3px]")}
+        className={cn(MARK_CLASSES, single ? "rounded-full" : "rounded-(--radius-sm)")}
       >
         {single ? (
           <span className="hidden size-1.5 rounded-full bg-primary-foreground group-data-[state=on]/chip:block" />

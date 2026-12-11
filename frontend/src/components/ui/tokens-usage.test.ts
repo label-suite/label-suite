@@ -246,22 +246,6 @@ export const PX_EXCEPTIONS: ReadonlyArray<PxException> = [
     reason: FOCUS_RING_REASON,
   },
   {
-    file: "chip.tsx",
-    literal: "border-[1.5px]",
-    reason:
-      "The chip and its mark have the 1.5px outline of chip.md .task-type-chip; there is no border width token.",
-  },
-  {
-    file: "chip.tsx",
-    literal: "rounded-[3px]",
-    reason: "The square check box has chip.md's 3px corner, below --radius-sm (4px).",
-  },
-  {
-    file: "chip.tsx",
-    literal: "ring-[3px]",
-    reason: FOCUS_RING_REASON,
-  },
-  {
     file: "empty.tsx",
     literal: "max-w-[520px]",
     reason:
