@@ -4,12 +4,12 @@ description: '跨領域的 Agent 開發規範：先搜尋再新增、依賴方�
 category: '開發說明'
 tags: [開發說明, Agent, 規範]
 createdAt: '2026-11-10'
-updatedAt: '2026-12-03'
+updatedAt: '2026-12-11'
 ---
 
 # Agent 開發規範
 
-本文說明七條不分 backend／frontend／e2e 都適用的跨領域規範，展開它們的適用路徑、例外與檢查方式。
+本文說明八條不分 backend／frontend／e2e 都適用的跨領域規範，展開它們的適用路徑、例外與檢查方式。
 `AGENTS.md` 是規則本體（single rule source），兩邊說法不同時以 `AGENTS.md` 為準並回報維護者；本 repo 不建立 `.claude/rules/` 這種第二份 canon。
 標題帶「摺疊」字樣的區塊（正例、反例、細節）預設收起，點開才看；技術基準（選型、分層、ADR 效力）在 [architecture.mdx](../architecture.mdx)，不在這裡重複。
 
@@ -27,7 +27,7 @@ updatedAt: '2026-12-03'
 | 測試分層、雙資料庫驗證、交付證據 | [testing-agent-rules.mdx](testing-agent-rules.mdx) |
 
 **大多數規範還沒有任何自動檢查**：`backend/`、`frontend/` 與 `e2e/` 都已存在，但在 CI 跑的只有 [backend-agent-rules.mdx](backend-agent-rules.mdx) 的 B1、B2、B6、B7、B11 與 B12 已建置的部分（寄信、Google OIDC、對外 HTTP 客戶端三項入口契約與兩條跨模組契約；B12 的其餘四項仍標「待建置」），[frontend-agent-rules.mdx](frontend-agent-rules.mdx) 的 F1 至 F3、F12 與 F10 的一部分，[api-agent-rules.mdx](api-agent-rules.mdx) 的 A5 與 A4、A6 的一部分，[security-agent-rules.mdx](security-agent-rules.mdx) S2 的 CORS 檢查與 S8 的 `eval`／`exec` 檢查，以及 [testing-agent-rules.mdx](testing-agent-rules.mdx) 的 T1、T4、T6、T8、T9、T10 的一部分（本文的 R2 經由 B1 與 F1 檢查）；其餘「檢查方式」大多標「待建置」，不得因為文件存在就宣稱規則已被強制。
-標「**人工／獨立審查**」的規範現在就要做，只是沒有工具代勞：本文的 R1、R3、R4、R5、R6、R7，[backend-agent-rules.mdx](backend-agent-rules.mdx) 的 B8、B13、B14、B15，與 [security-agent-rules.mdx](security-agent-rules.mdx) 的 S9，共十一條（B13 與 S9 另有一部分機械檢查待建置）。自動 gate 的清單與歸屬在 [testing-agent-rules.mdx](testing-agent-rules.mdx) 的 T9。
+標「**人工／獨立審查**」的規範現在就要做，只是沒有工具代勞：本文的 R1、R3、R4、R5、R6、R7、R8，[backend-agent-rules.mdx](backend-agent-rules.mdx) 的 B8、B13、B14、B15，與 [security-agent-rules.mdx](security-agent-rules.mdx) 的 S9，共十二條（B13 與 S9 另有一部分機械檢查待建置）。自動 gate 的清單與歸屬在 [testing-agent-rules.mdx](testing-agent-rules.mdx) 的 T9。
 
 ---
 
@@ -153,6 +153,25 @@ DRY 與 KISS 衝突時**以 KISS 為先**：重複兩次而語意不同，不是
 :::note{title="正例與反例（摺疊）" collapsible}
 - 正例：「這個 job 只能在 runner 上驗證，本機驗不到」寫進 PR 的 Test Plan 並留未勾。
 - 反例：Test Plan 全部打勾，而其中一項其實沒跑過。
+:::
+
+### R8 自寫檢查器解析語法
+
+新寫的靜態檢查器依檢查對象的語法選 parser（TypeScript 與 JavaScript 用 AST、shell 指令用 shell parser、CSS 用 CSS parser），不以 regex 比對原始文字；regex 擋不住下一種寫法，審查會一個一個找到。
+
+| | |
+| :--- | :--- |
+| **適用路徑** | 新寫或改寫的檢查器：`scripts/check-*`、前端與 e2e 的 guard 測試（讀原始碼判斷的測試） |
+| **禁止** | 用 regex 在原始文字上找 import、呼叫、屬性、單位或指令；檢查器的測試只有「正常寫法」，沒有「被繞過的寫法」 |
+| **測試** | 審查或事後找到的每一種繞過寫法，都在同一個 PR 變成一個測試案例，再修檢查器 |
+| **例外** | 檢查對象本身就是單行格式，沒有可解析的語法（commit subject、檔名、路徑）時可用 regex。目前沒有 parser 可用的語法（例如 bash 與 zsh 的完整語法），先在檢查器開頭列出它放過什麼，並在 PR 說明；不假裝涵蓋 |
+| **檢查方式** | **人工／獨立審查**。沒有自動檢查；既有檢查器的現況見 [§附錄：仍以文字比對為主的檢查器](#附錄仍以文字比對為主的檢查器) |
+
+依據是 [§附錄：檢查器被繞過的紀錄](#附錄檢查器被繞過的紀錄)：四個檢查器都因審查找到繞過方式而反覆補丁。
+
+:::note{title="正例與反例（摺疊）" collapsible}
+- 正例：檢查 e2e 的 route 攔截是否清除，用 TypeScript AST 找呼叫與回呼，不比對文字（`e2e/static/e2e-static-checks.mjs`）。
+- 反例：用 regex 找 `text-[13px]`，之後陸續冒出 `calc()` 內的 px、大寫單位、巢狀中括號與斜線行高。
 :::
 
 ---
@@ -288,11 +307,42 @@ DRY 與 KISS 衝突時**以 KISS 為先**：重複兩次而語意不同，不是
 **維護者裁定：該來源不存在或已不適用，不做對照。** 所以這一類沒有對照可做，也不再是缺口。
 
 
+---
+
+## 附錄：檢查器被繞過的紀錄
+
+四個自寫檢查器的修補紀錄（issue 與 commit 已用 `gh` 與 `git log` 逐筆確認存在）：
+
+| issue | 檢查器 | 被繞過的方式 | 修補做法 |
+| :--- | :--- | :--- | :--- |
+| [#838](https://github.com/label-suite/label-suite/issues/838) | `scripts/check-command.sh` | 算術式、heredoc、zsh 字詞、巢狀子殼層、Windows 刪除（7 個 fix commit） | 逐一補 bash／zsh 的語法規則 |
+| [#968](https://github.com/label-suite/label-suite/issues/968) | px guard（`frontend/src/components/ui/tokens-usage.test.ts`） | calc 內的 px、大寫單位、巢狀中括號、斜線行高（5 個 fix commit） | 擴大 Tailwind 4 語法涵蓋 |
+| [#972](https://github.com/label-suite/label-suite/issues/972) | e2e route 攔截器檢查 | registrar 作為 callback、不同 `newPage()` 實例（[High] 審查意見） | 改用 TypeScript AST |
+| [#978](https://github.com/label-suite/label-suite/issues/978) | token 影響範圍比對（`scripts/compare-prototype-styles.mjs`） | shorthand、JS 與 SVG attribute（[High] 審查意見） | 比對每個 longhand 與元素樣式 |
+
+---
+
+## 附錄：仍以文字比對為主的檢查器
+
+只列現況與風險，不在這裡改寫；盤點範圍是 `scripts/check-*` 與讀原始碼判斷的前端 guard 測試。「已知風險」欄只寫上表有紀錄的；其餘寫「尚無繞過紀錄」，不是「沒有風險」。
+
+| 檢查器 | 比對方式 | 已知風險 |
+| :--- | :--- | :--- |
+| `scripts/check-command.sh` | 手寫的 bash 字串分析器，檔頭 `LIMITS` 列出刻意放過的寫法 | 上表 #838；zsh 與 bash 之外的語法仍未涵蓋 |
+| `frontend/src/components/ui/tokens-usage.test.ts` | 手寫的括號掃描加 regex，讀 class 字串 | 上表 #968 |
+| `scripts/check-component-reuse.mjs` | 讀 `design/system/components/*.md` 的欄位與檔名比對 | 尚無繞過紀錄 |
+| `scripts/check-specs.mjs`、`check-citations.mjs`、`check-flows.mjs`、`check-er-data.mjs`、`check-scenario-coverage.mjs` | 以 regex 與逐行掃描讀 mdx 與 tsx 原始文字，沒有用 markdown 或 TypeScript parser | 尚無繞過紀錄 |
+| `scripts/check-junit-skips.mjs` | 以 regex 讀 JUnit XML 的標籤與屬性 | 尚無繞過紀錄 |
+| `scripts/check-security-headers.sh` | `curl`、`grep`、`sed`、`awk` 比對回應標頭 | 尚無繞過紀錄 |
+| `frontend/src/styles/theme.test.ts`、`token-aliases.test.ts`、`components/ui/skeleton.test.tsx`、`lib/theme.test.ts`、`lib/i18n/task-list-labels.test.ts`、`api/generated-types.test.ts`、`pages/dev-gallery/token-mapping-section.test.tsx` | 以 `?raw` 或 `readFileSync` 讀原始碼或 CSS，再用字串或 regex 判斷 | 尚無繞過紀錄；其中讀 CSS 的幾份與 #968 同類 |
+
+已經解析語法的只有 `e2e/static/e2e-static-checks.mjs`（TypeScript AST）與 `scripts/compare-prototype-styles.mjs`（瀏覽器算出的樣式）。
 
 ## 決策紀錄
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-11 | 新增 R8：自寫檢查器解析語法，測試涵蓋每個被繞過的寫法；附被繞過紀錄與仍以文字比對為主的檢查器清單（只列不改寫）；規則留在本文件，不升級進 `AGENTS.md` | — | [#1018](https://github.com/label-suite/label-suite/issues/1018) |
 | 2026-12-03 | 總覽「人工／獨立審查」的清單補上新增的 B14 與 B15，共十一條 | 清單共九條 | [#921](https://github.com/label-suite/label-suite/issues/921) |
 | 2026-11-30 | 總覽「人工／獨立審查」的清單補上 B13 與 S9，共九條 | 清單只列 R1、R3 至 R7 與 B8，共七條；S9 早已標人工／獨立審查卻沒列入 | [#849](https://github.com/label-suite/label-suite/issues/849) |
 | 2026-11-25 | 「200 行→50 行」不採用作為拆分判準，但另設 CI 上限擋極端值（[F12](frontend-agent-rules.mdx)、[B11](backend-agent-rules.mdx)）；R3、R4 的判準不變 | 兩處「不採用」只寫了不設機械行數門檻，與新增的 CI 上限字面衝突 | [#561](https://github.com/label-suite/label-suite/issues/561) |
