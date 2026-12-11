@@ -983,6 +983,76 @@ classDiagram
 - 登出只在 refresh token 對得到、登入狀態仍有效且未過期時才撤銷並記 `logged_out_at`；其他情況什麼都不寫，回應一律 `204`
 :::
 
+### 帳號寫入入口（規劃中）
+
+改一個既有帳號，或改這個帳號擁有的資料（登入狀態與 refresh token、一次性設定密碼連結、待驗證的 Email 變更、通知設定、頭像回收候選、刪除請求紀錄、以這個帳號為對象的稽核個資），一律先經 `AccountWriteGate.enter`（`service/account_gate.py`）：鎖住 `users` 那一列、在鎖內重讀、確認帳號存在，再依呼叫端宣告的前提逐項比對，全部成立才交回 `LockedAccount`。每日頭像回收與孤兒掃描用同一支的同步版 `SyncAccountWriteGate`。新建帳號（自行註冊、新增帳號、Seeder 初始化）、自己登出這一台、註冊時結束這台裝置上舊帳號的那一段登入狀態，以及每日的保留與清除不經入口；新建帳號之後要寫它擁有的資料時，對剛插入的那一列照樣經入口。
+
+- **鎖**：`repository/account_lock.py` 的 `AccountRowLock`（async）與 `SyncAccountRowLock`（sync）以 `UPDATE users SET updated_at = updated_at WHERE id = :id` 鎖列，不改任何值；PostgreSQL 上是列鎖，SQLite 上是資料庫寫鎖，都持有到交易結束。鎖之後以 `populate_existing` 重讀。只有入口用得到它們，由 import 契約 `Only the account write gate locks account rows` 擋住其他 import。
+- **前提**：`AccountRequirement` 宣告三種帳號狀態之一（`may_sign_in`：啟用且未刪除；`not_deleted`；`exists`），可另加 `credentials`（讀到的 `Credentials`：憑證版本、密碼雜湊、Google 連結三者都比）與 `email`（仍是讀到的 Email）。不成立時丟 `AccountGateRefused`，`failure` 是 `missing`、`deleted`、`inactive`、`credentials_changed`、`email_changed` 之一，依這個順序判斷；入口不 rollback、不轉成 HTTP 錯誤，由呼叫的 service rollback 並換成它原本回給使用者的錯誤。
+- **持有的憑據**：`LockedAccount`（`repository/locked_account.py`）帶著重讀後的 `User`、取得它的 session 與當時的 `SessionTransaction`。每個寫帳號或帳號擁有資料的 repository 方法都以它為第一個參數，先以 `ensure_held` 確認它屬於同一個 session、同一筆還開著的交易，不是就丟 `StaleAccountLockError`（程式錯誤，回 `500`）；commit 或 rollback 之後要寫就重新經入口。`users` 的欄位只由 repository 方法改 `LockedAccount.user` 的屬性再 flush，service 不直接改。
+- **鎖的順序**：可能拿掉系統管理員的操作以 `enter(..., with_active_admins=True)` 先鎖全部啟用中的系統管理員，再鎖目標；其餘一律先鎖目標的 `users` 列，再寫它擁有的任何一列。除管理員集合之外，一筆交易只鎖一個帳號。不經入口的寫入（登出、保留與清除、結束舊帳號這一台的登入狀態）都不碰 `users` 列，不會與入口形成循環等待。
+- **交易外的步驟**：上傳頭像、驗現有密碼與雜湊新密碼、Google 往返、06-01 的先寄後寫，都在 `enter` 之前做完；入口只管寫入那一段。
+- **寫入衝突**：鎖列遇到 SQLite 忙碌或 PostgreSQL 序列化失敗時，入口不攔，原樣往上丟，呼叫端照舊以 `is_write_conflict` 換成自己的錯誤。
+
+| 寫入路徑 | 呼叫端 | 宣告的前提 | 前提不成立時呼叫端回的錯誤 |
+| :--- | :--- | :--- | :--- |
+| Email 與密碼登入 | `PasswordLoginService.login` | `may_sign_in` + `credentials` | `401 ACCOUNT_INVALID_CREDENTIALS` |
+| Google 登入（已連結、自動連結） | `GoogleLoginService.complete` | `may_sign_in` + `credentials`；自動連結另加 `email` | `401 ACCOUNT_GOOGLE_REJECTED` |
+| 延續登入狀態 | `SessionService.refresh` | `may_sign_in` | `401 ACCOUNT_SESSION_INVALID` |
+| 改個人資料與頭像 | `ProfileService` | `may_sign_in` | `401 AUTH_REQUIRED` |
+| 存通知設定 | `NotificationPreferenceService.replace` | `may_sign_in` | `401 AUTH_REQUIRED` |
+| 改密碼、補設密碼 | `PasswordChangeService.change` | `may_sign_in` + `credentials` | `409 ACCOUNT_UPDATE_CONFLICT` |
+| 送出新 Email | `EmailChangeService.submit` | `may_sign_in` + `credentials` | `409 ACCOUNT_UPDATE_CONFLICT` |
+| 重新寄送驗證信 | `EmailChangeService.resend` | `may_sign_in` | `401 AUTH_REQUIRED` |
+| 寄不出驗證信時還原 | `EmailChangeService` 的還原 | `exists` | 不還原，照舊回原本的寄送錯誤 |
+| 點換 Email 驗證連結 | `EmailChangeVerificationService.verify` | `may_sign_in`（先鎖帳號，再用掉連結） | `400 ACCOUNT_LINK_UNUSABLE` |
+| 連結 Google 帳號 | `GoogleLinkService.complete` | `may_sign_in` + `credentials` | `409 ACCOUNT_UPDATE_CONFLICT` |
+| 更換 Google 帳號 | `GoogleAccountChangeService.complete` | `may_sign_in` + `credentials` | `409 ACCOUNT_UPDATE_CONFLICT` |
+| 申請重設密碼 | `PasswordResetService.request` | `may_sign_in` + `email` | 不產生連結，回應不變 |
+| 用連結設定密碼 | `PasswordLinkService.redeem` | `may_sign_in`（先鎖帳號，再用掉連結） | `400 ACCOUNT_LINK_UNUSABLE` |
+| 新增帳號後寫設定密碼連結、註冊後開始登入狀態 | `UserInvitationService.create`、`RegistrationService.verify` | `exists`（剛插入的列） | 不會發生；發生時是程式錯誤 |
+| 重發設定密碼信 | `UserInvitationService.resend` | `not_deleted` + `email` | `404 NOT_FOUND`、`409 ACCOUNT_USER_DELETED`、`409 ACCOUNT_SETUP_NOT_PENDING` |
+| 編輯帳號、停用與啟用 | `UserAdminService` | `not_deleted`；降級與狀態變更加 `with_active_admins` | `404 NOT_FOUND`、`409 ACCOUNT_USER_DELETED` |
+| 刪除帳號 | `UserDeletionService.delete` | `exists`（已刪除由呼叫端當成已完成） | `404 NOT_FOUND` |
+| 每日頭像回收、孤兒掃描 | `AvatarReclaimService`、`AvatarOrphanSweepService` | `exists`（同步版） | 留到下次、記為未知擁有者 |
+
+繞過入口由兩道檢查擋下。import 契約擋「入口以外的程式拿到鎖」。`backend/tests/unit/test_account_write_gate.py` 以 Python `ast` 讀 `app/modules/account/` 的原始碼，擋四件事：repository 裡寫入帳號資料的方法沒有 `LockedAccount` 參數、也不在例外清單（例外清單逐項寫理由）；service、router 與 `tasks.py` 直接改帳號資料表欄位的屬性（欄位名取自 model 的 metadata）；呼叫那些寫入方法時傳的不是入口交回、或參數型別標成 `LockedAccount` 的名稱；`LockedAccount` 在 `repository/locked_account.py` 以外被建構。失敗訊息寫出檔案、行號與該用的 `AccountWriteGate.enter`。這個測試另以修正前的程式當反例，證明檢查真的會失敗。
+
+```mermaid
+classDiagram
+  class AccountWriteGate {
+    +enter(user_id UUID, requirement AccountRequirement, *, with_active_admins bool) LockedAccount
+  }
+  class SyncAccountWriteGate {
+    +enter(user_id UUID, requirement AccountRequirement) LockedAccount
+  }
+  class AccountRequirement {
+    +state Literal~may_sign_in, not_deleted, exists~
+    +credentials Credentials optional
+    +email str optional
+  }
+  class AccountGateRefused {
+    +failure GateFailure
+  }
+  class AccountRowLock {
+    +acquire(user_id UUID) LockedAccount optional
+    +acquire_with_active_admins(user_id UUID) LockedAccount optional
+  }
+  class SyncAccountRowLock {
+    +acquire(user_id UUID) LockedAccount optional
+  }
+  class LockedAccount {
+    +id UUID
+    +user User
+  }
+  AccountWriteGate --> AccountRowLock
+  SyncAccountWriteGate --> SyncAccountRowLock
+  AccountWriteGate ..> AccountRequirement
+  AccountWriteGate ..> AccountGateRefused : 前提不成立時丟
+  AccountRowLock ..> LockedAccount : 唯一的建構處
+  SyncAccountRowLock ..> LockedAccount : 唯一的建構處
+```
+
 ### 主要情境
 
 #### 登入成功進入儀表板
@@ -3347,6 +3417,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-11 | `account` 加帳號寫入入口（規劃，待實作後依程式校正）：改既有帳號與它擁有的資料一律先經 `AccountWriteGate.enter`（同步版 `SyncAccountWriteGate` 給每日頭像工作）鎖 `users` 列、重讀、確認存在，再比對各路徑宣告的前提；寫入方法以 `LockedAccount` 為第一個參數；先鎖目標的 `users` 列再寫它擁有的列，用連結設定密碼改成先鎖帳號再用掉連結；import 契約 `Only the account write gate locks account rows` 與 `ast` 架構測試擋繞過；新建帳號、登出與保留清除不經入口（[§帳號寫入入口（規劃中）](#帳號寫入入口規劃中)） | 各流程各自的鎖法：`lock_for_sign_in`、`_lock_for_refresh`、`lock_if_credentials_unchanged`、`lock`、兩份 `_lock_target`、`lock_user_and_get_avatar`、`lock_active_admins` 與三個以條件式 `UPDATE` 代替鎖的寫入 | [ADR-003 的 D7](../../development/adr/003-backend-architecture.mdx#d7-資料庫分兩層)、[backend-agent-rules B4](../../development/rules/backend-agent-rules.mdx#b4-交易的擁有層)、[B7](../../development/rules/backend-agent-rules.mdx#b7-雙資料庫的測試要求)、[agent-rules R8](../../development/rules/agent-rules.mdx#r8-自寫檢查器解析語法) |
 | 2026-12-11 | 任務層 PRD 上限外的 23 格成為固定關已落地並依實作校正：`_task` 以 `ceiling` 推出 `fixed`（上限外的角色記為 `False`、上限內的不放進去），簽章不變；`matrix_rules` 的儲存檢查與可信判斷、`RoleSettingsService` 回應的 `fixed` 與 `AdminPermissionMatrixProvider` 的 WARNING 都只讀登錄表，沒有改程式；資料修正 revision 為 `62c090bfe99d`。§admin、§`core/` 各模組 與 §已知限制 與規劃相同，正文不改（[§admin](#admin)、[§`core/` 各模組](#core-各模組)） | 同日規劃列的「待實作後依程式校正」 | [#1022](https://github.com/label-suite/label-suite/issues/1022) |
 | 2026-12-11 | 任務層 PRD 上限外的 23 格成為固定關（規劃，待實作後依程式校正）：`permissions.py` 的 `_task` 由 `ceiling` 推出 `fixed`，角色設定的儲存檢查、已儲存矩陣的可信判斷、回應的 `fixed` 與授權讀矩陣時的 WARNING 都跟著登錄表涵蓋這 23 格，程式不另寫清單；不加資料庫 CHECK；加一個資料修正 revision 把已存成開的格改成關，有改到才把版本加一、不寫稽核、`downgrade` 不還原（[§admin](#admin)、[§`core/` 各模組](#core-各模組)、[§已知限制](#已知限制)） | §已知限制「角色設定還擋不住 PRD 上限外的任務層格」；§admin「固定格由資料庫 CHECK 擋住」不分平台層與任務層 | [#1022](https://github.com/label-suite/label-suite/issues/1022)；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
 | 2026-12-10 | 03-01 刪除草稿任務已落地並依實作校正：`deleteTask` 掛進 `/api/v1`，`TaskArchiveService.archive` 以 `archive_draft` 的條件式 `UPDATE` 封存，沒更新到列時以 `find_for_archive`（回 `ArchiveTarget`）與 `TaskRoleReader.active_roles` 依 `404`、`404`、`403`、`409` 回錯誤，任何例外都先 rollback；建構子多收可注入的 `tasks`，依賴工廠 `get_task_archive_service` 只用 `get_db`；`errors.py` 的兩個錯誤與訊息鍵 `task.delete_forbidden`、`task.not_draft`；兩個語句之間任務又變回草稿時回 `409`、重試即可；測試輔助多 `delete_task`、`user_id_of`（[§模組一覽](#模組一覽)、[§預定模組與資料表歸屬](#預定模組與資料表歸屬)、[§task](#task)、[§03-01 任務列表](#03-01-任務列表)、[§測試輔助](#測試輔助)） | 同日規劃列中刪除的「待實作後依程式校正」與同日三個讀取端點落地列的「刪除仍規劃中」 | [#730](https://github.com/label-suite/label-suite/issues/730) |
