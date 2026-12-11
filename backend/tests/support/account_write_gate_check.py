@@ -30,12 +30,12 @@ Parses the account module with ``ast`` (agent-rules R8) and reports five rules (
   (compared by full path); an alias (``LockedAccount as Held``) and
   ``module.LockedAccount(...)`` count. A build without the seal fails at run time
   anyway; this only reports it earlier.
-- G5: only the gate and ``app/modules/account/repository/account_lock.py`` (full paths)
-  may name ``AccountRowLock`` or ``SyncAccountRowLock``, and only the gate may name
-  ``_SEAL`` or ``claim_minting_seal`` (a bare name, an attribute or an import). No file,
-  those two included, may pass the gate a ``lock=`` (an injection point for tests,
-  which are not scanned), read ``._seal``, call ``object.__new__(LockedAccount)``, or
-  call ``object.__setattr__`` outside ``LockedAccount``'s own class body.
+- G5: only the gate (full path) may name ``_SEAL`` or ``claim_minting_seal`` (a bare
+  name, an attribute or an import). No file, the gate included, may read ``._seal``,
+  call ``object.__new__(LockedAccount)``, or call ``object.__setattr__`` outside
+  ``LockedAccount``'s own class body. Auxiliary item: only the gate and
+  ``app/modules/account/repository/account_lock.py`` (full paths) may name
+  ``AccountRowLock`` or ``SyncAccountRowLock``.
 
 At run time ``ensure_held`` already refuses a ``LockedAccount`` the gate did not mint
 (ruling 12); G1, G2 and G5 are the checks that matter, and G3 and G4 report earlier
@@ -49,6 +49,8 @@ What the check lets through, by design or because ``ast`` cannot see it:
   ``getattr`` and then called;
 - calls on a local variable whose class is unknown: anything other than the receivers
   G3 resolves, such as a repository built in one statement and assigned to a name;
+- ``pause=`` passed to a gate: it can only delay or observe the real row lock at fixed
+  points and cannot replace its statements or re-read, so it is not a security boundary;
 - account data written outside the account module (``Modules do not import each
   other`` stops that import) and ``backend/alembic/`` and ``backend/app/scripts/``, which
   are not scanned.

@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from tests.support.account_write_gate_check import SUFFIX, Layer, check
+from tests.support.account_write_gate_seal import LOCKED_PATH
 
 SERVICE = """\
 import uuid
@@ -65,16 +66,6 @@ CASES: list[tuple[str, Layer, str, set[str]]] = [
         await self._users.set_profile(account, "x", "")
 """,
         {"G3"},
-    ),
-    (
-        "lock-injected-into-the-gate",
-        "service",
-        SERVICE
-        + """
-    def with_lock(self) -> AccountWriteGate:
-        return AccountWriteGate(self._db, lock=AccountRowLock(self._db))
-""",
-        {"G5"},
     ),
     (
         "write-before-check",
@@ -174,20 +165,10 @@ def test_every_way_to_reach_the_seal_is_reported(tmp_path: Path, source: str) ->
     assert all("AccountWriteGate.enter" in v.message for v in violations)
 
 
-@pytest.mark.parametrize(
-    "source",
-    [
-        "from app.modules.account.repository.account_lock import AccountRowLock\n\n\n"
-        "def gate(db: object) -> object:\n"
-        "    return AccountWriteGate(db, lock=AccountRowLock(db))\n",
-        "def seal_of(account: object) -> object:\n    return account._seal\n",
-    ],
-    ids=["gate-file-injects-a-lock", "gate-file-reads-a-seal"],
-)
-def test_the_gate_file_itself_is_still_checked(tmp_path: Path, source: str) -> None:
+def test_the_gate_file_itself_is_still_checked(tmp_path: Path) -> None:
     gate = tmp_path / "app" / "modules" / "account" / "service" / "account_gate.py"
     gate.parent.mkdir(parents=True)
-    gate.write_text(source)
+    gate.write_text("def seal_of(account: object) -> object:\n    return account._seal\n")
 
     violations = check([gate], gate_path=gate)
 
@@ -220,3 +201,24 @@ def test_building_a_locked_account_in_the_row_lock_file_is_reported(tmp_path: Pa
     violations = check([path], lock_path=path)
 
     assert "G4" in {v.rule for v in violations}, [str(v) for v in violations]
+
+
+def test_a_pause_hook_passed_to_the_gate_is_not_reported(tmp_path: Path) -> None:
+    path = tmp_path / "service" / "sample.py"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        SERVICE.replace("AccountRowLock, ", "")
+        + """
+    def paused(self, hook: object) -> AccountWriteGate:
+        return AccountWriteGate(self._db, pause=hook)
+"""
+    )
+
+    assert [str(v) for v in check([path])] == []
+
+
+def test_setattr_inside_locked_account_s_own_class_body_is_not_reported() -> None:
+    locked = LOCKED_PATH
+    assert "object.__setattr__" in locked.read_text()
+
+    assert [str(v) for v in check([locked], layer="repository")] == []
