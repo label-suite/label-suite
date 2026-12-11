@@ -722,7 +722,7 @@
   - §帳號寫入入口 依實作校正：`@sealed_service`、`typing.final`、`account_service_is_final`、`account_gate_already_bound`、入口的 `_lock` 只能綁定一次、G6 收窄與擋子類別、發現式測試。
   - §決策紀錄 **只新增一列**「已落地並依實作校正」，較早的列一律不動。
   - 驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@backend-developer]
-- [ ] 8.6 B16 同步 D12 的後續之三
+- [x] 8.6 B16 同步 D12 的後續之三
   - `docs/development/rules/backend-agent-rules.mdx` 的 B16 補上：18 個 service 不可繼承、`_gate` 與 `_lock` 只能綁定一次、G6 收窄並擋子類別，以及新的「放過的寫法」（`vars()`／`__dict__`）。§決策紀錄 補一列。
   - 驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@technical-writer]
 - [x] 8.7 收尾
