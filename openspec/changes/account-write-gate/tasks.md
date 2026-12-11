@@ -718,7 +718,7 @@
     - **有意的測試改動**：7.6 的正向樣本 `service-builds-its-gate`（未列名的 `class S` 在 `__init__` 指派 `self._gate`）不再是允許的寫法，移到違規樣本，名稱改為 `unlisted-class-binds-a-gate`。8.4 起只有擁有者自己的 `__init__` 可以綁定。PR 說明要寫明。
     - 8.3 的偏離一併記在這裡：`FailingRevocation(real, error, failing=("revoke_all",))` 多收 `failing`，因為原本的子類別不都只覆寫 `revoke_all`（`test_email_change_cancellation.py` 是 `revoke_all` 與 `revoke_others`，`test_password_change_atomicity.py` 只有 `revoke_others`），照原本的位置注入，斷言不變。
     - G6 的測試為守 B11 拆到新檔 `backend/tests/unit/test_account_write_gate_seam_checks.py`（7.6 與 8.4 的樣本都在這裡），`test_account_write_gate_bypasses.py` 留 G1–G5 的樣本。
-- [ ] 8.5 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（D11）
+- [x] 8.5 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（D11）
   - §帳號寫入入口 依實作校正：`@sealed_service`、`typing.final`、`account_service_is_final`、`account_gate_already_bound`、入口的 `_lock` 只能綁定一次、G6 收窄與擋子類別、發現式測試。
   - §決策紀錄 **只新增一列**「已落地並依實作校正」，較早的列一律不動。
   - 驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@backend-developer]
