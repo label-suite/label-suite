@@ -341,7 +341,7 @@ AI 輔助流程記在只新增、不更新也不刪除的 `ai_runs` 與 `ai_run_
 CI 有兩個安全 job，DAST 與 API fuzzing 先不做。
 
 - **相依套件掃描**（job `dependency-audit`）：後端 `uv run pip-audit`，任何已知弱點都失敗；前端 `pnpm audit --prod --audit-level high`，正式依賴有 high 以上弱點才失敗。**後端門檻比 high 嚴格**，因為 `pip-audit` 2.10.1 沒有嚴重度旗標（維護者 2026-11-22 裁定），所以不加 `--fail-on`、也不另寫嚴重度腳本。
-- **Semgrep**（job `semgrep`）：用固定版本的官方映像 `semgrep/semgrep:1.186.0`，免得新版釋出就改變 PR 的判準；先跑 `semgrep --test .semgrep/` 驗規則對得上回歸樣本，再跑 `semgrep scan --error --config .semgrep/label-suite.yml backend/ frontend/ e2e/`。目前蓋兩條專案禁令：CORS 的 `allow_origins=["*"]`、寫死的 API key 與 secret（`AGENTS.md` 硬性規則 7、8），沒有註冊表規則集。
+- **Semgrep**（job `semgrep`）：用固定版本的官方映像 `semgrep/semgrep:1.186.0`，免得新版釋出就改變 PR 的判準；先跑 `semgrep --test .semgrep/` 驗規則對得上回歸樣本，再跑 `semgrep scan --error --config .semgrep/label-suite.yml --config .semgrep/label-suite-token-shape.test.yml backend/ frontend/ e2e/`。目前蓋兩條專案禁令：CORS 的 `allow_origins=["*"]`、寫死的 API key 與 secret（`AGENTS.md` 硬性規則 7、8），沒有註冊表規則集。
 
 做法見 [architecture.mdx 的 §部署與維運](../architecture.mdx#部署與維運)，相依套件警示的升級邊界見 [dependency-policy.mdx](../workflow/dependency-policy.mdx)。
 
