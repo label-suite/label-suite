@@ -238,6 +238,26 @@ type = "forbidden"
 source_modules = ["app.scheduler"]
 forbidden_modules = ["app.modules"]
 
+# Only the account write gate locks account rows (issue #1017). The row lock is the
+# first step of every write to an account; any other importer would skip the re-check.
+# The repository package and each of its submodules are listed, because import-linter
+# skips a source that contains the forbidden module.
+[[tool.importlinter.contracts]]
+name = "Only the account write gate locks account rows"
+type = "forbidden"
+source_modules = [
+    "app.modules.account.router",
+    "app.modules.account.service",
+    "app.modules.account.repository",
+    "app.modules.account.repository.*",
+    "app.modules.account.tasks",
+]
+forbidden_modules = ["app.modules.account.repository.account_lock"]
+ignore_imports = [
+    # The account write gate is the one place that takes the account row lock (#1017).
+    "app.modules.account.service.account_gate -> app.modules.account.repository.account_lock",
+]
+
 [tool.coverage.run]
 source = ["app"]
 branch = true

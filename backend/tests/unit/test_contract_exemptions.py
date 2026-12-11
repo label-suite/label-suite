@@ -13,6 +13,8 @@ from pathlib import Path
 import pytest
 
 from tests.unit.import_tree import (
+    ACCOUNT_GATE,
+    ACCOUNT_GATE_EXEMPTION,
     INDEPENDENCE,
     OPERATION_LOG_EXEMPTION,
     PYPROJECT,
@@ -165,17 +167,21 @@ def test_contract_that_silences_stale_ignores_is_named(tmp_path: Path, mode: str
     assert "unmatched_ignore_imports_alerting" in problems[0]
 
 
-def test_real_configuration_has_only_the_operation_log_exemption_and_passes() -> None:
+def test_real_configuration_has_only_the_operation_log_and_account_gate_exemptions() -> None:
     with PYPROJECT.open("rb") as handle:
         contracts = tomllib.load(handle)["tool"]["importlinter"]["contracts"]
 
-    exempting = [c for c in contracts if c.get("ignore_imports")]
-    assert [c["name"] for c in exempting] == [INDEPENDENCE]
-    assert exempting[0]["ignore_imports"] == [OPERATION_LOG_EXEMPTION]
+    exempting = {c["name"]: c["ignore_imports"] for c in contracts if c.get("ignore_imports")}
+    assert exempting == {
+        INDEPENDENCE: [OPERATION_LOG_EXEMPTION],
+        ACCOUNT_GATE: [ACCOUNT_GATE_EXEMPTION],
+    }
     lines = PYPROJECT.read_text().splitlines()
     entry = next(i for i, line in enumerate(lines) if OPERATION_LOG_EXEMPTION in line)
     assert "#729" in lines[entry - 1]
     assert "D12" in lines[entry - 1]
+    gate_entry = next(i for i, line in enumerate(lines) if ACCOUNT_GATE_EXEMPTION in line)
+    assert "#1017" in lines[gate_entry - 1]
     assert find_bad_exemptions(PYPROJECT) == []
 
 

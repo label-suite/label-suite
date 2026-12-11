@@ -6,7 +6,11 @@ package that an entry contract lists in ``source_modules``, because ``lint-impor
 exits with ``Module 'app.scripts' does not exist.`` when one is missing. It also holds the
 one import the independence contract lets through (``OPERATION_LOG_EXEMPTION``): an
 ignored import that matches nothing fails the run, so a tree without it would fail every
-test for a reason none of them is about.
+test for a reason none of them is about. For the same reason ``account`` keeps its
+``service`` and ``repository`` as packages, with ``repository/account_lock.py``, the
+``service/account_gate.py`` that imports it (the one import the account write gate
+contract lets through, ``ACCOUNT_GATE_EXEMPTION``) and ``tasks.py``, all of which that
+contract names.
 """
 
 import os
@@ -37,6 +41,12 @@ SCHEDULER_MODULES = "Scheduler entry does not import modules"
 
 OPERATION_LOG_EXEMPTION = "app.modules.admin.service.operation_log -> app.modules.account.service"
 """The one cross-module import ``pyproject.toml`` lets through (#729, ADR-003 D12)."""
+
+ACCOUNT_GATE = "Only the account write gate locks account rows"
+ACCOUNT_GATE_EXEMPTION = (
+    "app.modules.account.service.account_gate -> app.modules.account.repository.account_lock"
+)
+"""The one import of the account row lock ``pyproject.toml`` lets through (#1017)."""
 
 # Third-party packages each entry owns; must equal that contract's forbidden_modules (design D4).
 ENTRY_THIRD_PARTY: dict[str, set[str]] = {
@@ -83,6 +93,7 @@ def build_tree(root: Path, modules: tuple[str, ...] = ("health", "other")) -> No
     imports = "".join(f"from app.modules.{m}.router import router as {m}_router\n" for m in modules)
     write(root, "app/main.py", imports)
     write_operation_log_exemption(root)
+    write_account_gate(root)
 
 
 def write_operation_log_exemption(root: Path) -> None:
@@ -102,6 +113,27 @@ def write_operation_log_exemption(root: Path) -> None:
         "app/modules/admin/service/operation_log.py",
         "import app.modules.account.service as account_service\n",
     )
+
+
+def write_account_gate(root: Path) -> None:
+    """Turn ``account`` into packages that hold the row lock and the gate importing it.
+
+    ``service`` and ``repository`` keep their single-file content as ``__init__.py``;
+    ``repository/account_lock.py`` is the lock, ``service/account_gate.py`` the one
+    importer the contract lets through, and ``tasks.py`` exists because it is a source.
+    """
+    base = root / "app/modules/account"
+    for package in ("service", "repository"):
+        single = base / f"{package}.py"
+        write(root, f"app/modules/account/{package}/__init__.py", single.read_text())
+        single.unlink()
+    write(root, "app/modules/account/repository/account_lock.py", "class AccountRowLock: ...\n")
+    write(
+        root,
+        "app/modules/account/service/account_gate.py",
+        "from app.modules.account.repository.account_lock import AccountRowLock\n",
+    )
+    write(root, "app/modules/account/tasks.py", "")
 
 
 def run_lint_imports(cwd: Path) -> subprocess.CompletedProcess[str]:

@@ -16,6 +16,7 @@ import pytest
 import app
 import app.modules
 from tests.unit.import_tree import (
+    ACCOUNT_GATE,
     BACKEND_DIR,
     DB_DRIVERS,
     HTTP_CLIENT,
@@ -54,6 +55,7 @@ EXPECTED_CONTRACTS = {
     ROUTER_MAIL,
     MAIL_MODULES,
     SCHEDULER_MODULES,
+    ACCOUNT_GATE,
 }
 
 
@@ -354,5 +356,60 @@ def test_scheduler_package_reaching_a_module_through_a_relay_package_fails(
     assert f"{SCHEDULER_MODULES} BROKEN" in result.stdout
 
 
-def test_the_real_backend_has_thirteen_contracts() -> None:
-    assert len(load_contracts()) == 13
+def test_the_real_backend_has_fourteen_contracts() -> None:
+    assert len(load_contracts()) == 14
+
+
+LOCK_IMPORT = "from app.modules.account.repository.account_lock import AccountRowLock"
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "app/modules/account/service/profile.py",
+        "app/modules/account/repository/users.py",
+        "app/modules/account/repository/__init__.py",
+    ],
+    ids=["another-service", "another-repository-file", "repository-package"],
+)
+def test_importing_the_account_row_lock_outside_the_gate_fails(
+    tmp_path: Path, relative: str
+) -> None:
+    build_tree(tmp_path)
+    if not (tmp_path / relative).exists():
+        write(tmp_path, relative, "")
+    append(tmp_path, relative, LOCK_IMPORT)
+
+    result = run_lint_imports(tmp_path)
+
+    assert result.returncode != 0
+    assert f"{ACCOUNT_GATE} BROKEN" in result.stdout
+
+
+def test_the_repository_package_importing_the_lock_reports_the_chain(tmp_path: Path) -> None:
+    build_tree(tmp_path)
+    append(tmp_path, "app/modules/account/repository/__init__.py", LOCK_IMPORT)
+
+    result = run_lint_imports(tmp_path)
+
+    assert (
+        "app.modules.account.repository -> app.modules.account.repository.account_lock"
+        in result.stdout
+    ), result.stdout
+    assert "app.modules.account.service" in result.stdout or (
+        "app.modules.account.router" in result.stdout
+    ), result.stdout
+
+
+def test_a_service_reaching_the_lock_through_the_gate_passes(tmp_path: Path) -> None:
+    build_tree(tmp_path)
+    write(
+        tmp_path,
+        "app/modules/account/service/profile.py",
+        "from app.modules.account.service.account_gate import AccountRowLock\n",
+    )
+
+    result = run_lint_imports(tmp_path)
+
+    assert result.returncode == 0, result.stdout
+    assert f"{ACCOUNT_GATE} KEPT" in result.stdout
