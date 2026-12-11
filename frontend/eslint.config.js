@@ -103,6 +103,14 @@ const THEME_RAW_RESTRICTION = {
   patterns: [{ group: ["**/styles/theme.css?raw"], message: THEME_RAW_MESSAGE }],
 };
 
+const ROUTER_DOM_MESSAGE =
+  "Import routing from react-router (RouterProvider from react-router/dom); react-router-dom is not a dependency since React Router v7.";
+
+const ROUTER_DOM_RESTRICTION = {
+  paths: [{ name: "react-router-dom", message: ROUTER_DOM_MESSAGE }],
+  patterns: [{ group: ["react-router-dom/*"], message: ROUTER_DOM_MESSAGE }],
+};
+
 /**
  * Merges restriction sets into one `no-restricted-imports` entry. Flat config
  * replaces (does not merge) a rule's options when several config objects match
@@ -344,7 +352,11 @@ export default defineConfig(
   {
     files: SOURCE_FILES,
     rules: {
-      "no-restricted-imports": restrictedImports(DAYJS_RESTRICTION, TEST_DOUBLE_RESTRICTION),
+      "no-restricted-imports": restrictedImports(
+        DAYJS_RESTRICTION,
+        TEST_DOUBLE_RESTRICTION,
+        ROUTER_DOM_RESTRICTION,
+      ),
     },
   },
   {
@@ -354,6 +366,7 @@ export default defineConfig(
         DAYJS_RESTRICTION,
         AXIOS_RESTRICTION,
         TEST_DOUBLE_RESTRICTION,
+        ROUTER_DOM_RESTRICTION,
       ),
       "no-restricted-globals": FETCH_GLOBAL,
       "no-restricted-properties": FETCH_PROPERTIES,
@@ -368,25 +381,30 @@ export default defineConfig(
         AXIOS_RESTRICTION,
         TEST_DOUBLE_RESTRICTION,
         THEME_RAW_RESTRICTION,
+        ROUTER_DOM_RESTRICTION,
       ),
     },
   },
   {
     files: [DATE_ENTRY],
     rules: {
-      "no-restricted-imports": restrictedImports(TEST_DOUBLE_RESTRICTION),
+      "no-restricted-imports": restrictedImports(TEST_DOUBLE_RESTRICTION, ROUTER_DOM_RESTRICTION),
     },
   },
   {
     files: TEST_FILES,
     rules: {
-      "no-restricted-imports": restrictedImports(DAYJS_RESTRICTION),
+      "no-restricted-imports": restrictedImports(DAYJS_RESTRICTION, ROUTER_DOM_RESTRICTION),
     },
   },
   {
     files: UI_TEST_FILES,
     rules: {
-      "no-restricted-imports": restrictedImports(DAYJS_RESTRICTION, AXIOS_RESTRICTION),
+      "no-restricted-imports": restrictedImports(
+        DAYJS_RESTRICTION,
+        AXIOS_RESTRICTION,
+        ROUTER_DOM_RESTRICTION,
+      ),
     },
   },
   {
@@ -397,6 +415,7 @@ export default defineConfig(
         DAYJS_RESTRICTION,
         AXIOS_RESTRICTION,
         THEME_RAW_RESTRICTION,
+        ROUTER_DOM_RESTRICTION,
       ),
     },
   },

@@ -19,7 +19,7 @@
 
 ## 2. 防止回到 `react-router-dom` [@frontend-developer]
 
-- [ ] 2.1 在 `frontend/build/eslint-config.test.ts` 新增一組探針（該檔目前沒有 restricted-import 探針），沿用檔內 layer classification 說明（約第 44 至 60 行）的做法：用磁碟上真實存在的檔案，不用虛擬路徑的 `lintText`。至少涵蓋 `src/` 一般檔案、`src/pages/**` 與測試檔，每一組都驗證匯入 `react-router-dom` 報錯、匯入 `react-router` 與 `react-router/dom` 不報錯；先確認紅的原因是規則尚未存在。再在 `frontend/eslint.config.js` 新增 `ROUTER_DOM_RESTRICTION` 常數（寫法比照第 100 至 103 行的 `THEME_RAW_RESTRICTION`，訊息指向 `react-router`，只禁 `react-router-dom`，`react-router/dom` 維持可用），並加進 `restrictedImports(...)` 的全部 7 個群組，因為 flat config 不合併、各群組須各自列全：`SOURCE_FILES`（約第 347 行）、`UI_LAYERS`（353）、`src/pages/**`（366）、`DATE_ENTRY`（377）、`TEST_FILES`（383）、`UI_TEST_FILES`（389）、`src/pages/**/*.test.{ts,tsx}`（396）。驗證：`pnpm --filter frontend test`（含 `frontend/build/eslint-config.test.ts`）與 `pnpm --filter frontend lint` 全過。
+- [x] 2.1 在 `frontend/build/eslint-config.test.ts` 新增一組探針（該檔目前沒有 restricted-import 探針），沿用檔內 layer classification 說明（約第 44 至 60 行）的做法：用磁碟上真實存在的檔案，不用虛擬路徑的 `lintText`。至少涵蓋 `src/` 一般檔案、`src/pages/**` 與測試檔，每一組都驗證匯入 `react-router-dom` 報錯、匯入 `react-router` 與 `react-router/dom` 不報錯；先確認紅的原因是規則尚未存在。再在 `frontend/eslint.config.js` 新增 `ROUTER_DOM_RESTRICTION` 常數（寫法比照第 100 至 103 行的 `THEME_RAW_RESTRICTION`，訊息指向 `react-router`，只禁 `react-router-dom`，`react-router/dom` 維持可用），並加進 `restrictedImports(...)` 的全部 7 個群組，因為 flat config 不合併、各群組須各自列全：`SOURCE_FILES`（約第 347 行）、`UI_LAYERS`（353）、`src/pages/**`（366）、`DATE_ENTRY`（377）、`TEST_FILES`（383）、`UI_TEST_FILES`（389）、`src/pages/**/*.test.{ts,tsx}`（396）。驗證：`pnpm --filter frontend test`（含 `frontend/build/eslint-config.test.ts`）與 `pnpm --filter frontend lint` 全過。
 
 ## 3. 稽核豁免移除 [@frontend-developer]
 
