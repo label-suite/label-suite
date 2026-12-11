@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type MouseEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Outlet, useLocation, useMatches, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useMatches, useNavigate } from "react-router";
 
 import { AppShell } from "@/components/app-shell/app-shell";
 import type { ShellNavClickHandler } from "@/components/app-shell/types";
@@ -54,7 +54,7 @@ function useBlockedClick(model: SidebarNavModel): ShellNavClickHandler {
       }
       event.preventDefault();
       noteSidebarLink(block.landing);
-      navigate(block.landing, {
+      void navigate(block.landing, {
         state: blockedNoticeState(block.kind),
         replace: pathname === block.landing,
       });

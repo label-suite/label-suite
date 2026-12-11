@@ -14,7 +14,8 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { StrictMode } from "react";
-import { createMemoryRouter, RouterProvider, useLocation } from "react-router-dom";
+import { createMemoryRouter, useLocation } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PasswordLinkCheckDataPurpose } from "@/api/generated/label-suite.schemas";
@@ -103,7 +104,7 @@ function renderPage(entry: string): Router {
   render(
     <StrictMode>
       <QueryClientProvider client={createQueryClient()}>
-        <RouterProvider router={router} />
+        <RouterProvider useTransitions={false} router={router} />
       </QueryClientProvider>
     </StrictMode>,
   );

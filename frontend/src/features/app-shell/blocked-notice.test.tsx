@@ -6,7 +6,8 @@
  */
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { StrictMode, type ReactNode } from "react";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { createMemoryRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { changeInterfaceLanguage } from "@/lib/i18n";
@@ -51,7 +52,7 @@ function open(entries: Entry[], strict = false): Router {
   router?.dispose();
   const current = createMemoryRouter(routes(), { initialEntries: entries });
   router = current;
-  const tree: ReactNode = <RouterProvider router={current} />;
+  const tree: ReactNode = <RouterProvider useTransitions={false} router={current} />;
   render(strict ? <StrictMode>{tree}</StrictMode> : tree);
   return current;
 }

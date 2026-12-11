@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router";
 
 import { useGetAuthOptions } from "@/api/generated/label-suite";
 
@@ -58,7 +58,7 @@ export function LoginView() {
   const hasCarriedState = location.state !== null && location.state !== undefined;
   useEffect(() => {
     if (hasCarriedState) {
-      navigate(location.pathname, { replace: true, state: null });
+      void navigate(location.pathname, { replace: true, state: null });
     }
   }, [hasCarriedState, location.pathname, navigate]);
 

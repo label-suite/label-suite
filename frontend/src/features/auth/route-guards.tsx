@@ -6,7 +6,7 @@
  * All of them read the same "current session" query. Until it answers, only
  * the page background is drawn, so no page flashes before a redirect.
  */
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet } from "react-router";
 
 import { LANDING_PATH, LOGIN_PATH } from "./paths";
 import { useSessionState } from "./session-query";

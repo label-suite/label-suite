@@ -13,7 +13,7 @@
  * pause; the URL's `q` is the result of applying it, never its source.
  */
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router";
 
 import { ManagedUserDataRole, ManagedUserDataStatus } from "@/api/generated/label-suite.schemas";
 

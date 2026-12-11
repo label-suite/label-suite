@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 
 import { ContentTab, ContentTabs } from "@/components/ui/content-tabs";
 import { ROLE_SETTINGS_HREF, USER_MANAGEMENT_HREF } from "@/lib/route-paths";

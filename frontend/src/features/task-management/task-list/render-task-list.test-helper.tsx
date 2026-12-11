@@ -8,7 +8,7 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { render, type RenderResult } from "@testing-library/react";
 import { useState } from "react";
-import { MemoryRouter, useLocation, useNavigate, useNavigationType } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate, useNavigationType } from "react-router";
 
 import { createQueryClient } from "@/app/query-client";
 import { Toast, ToastProvider, ToastViewport, type ToastNotice } from "@/components/ui/toast";
@@ -63,7 +63,10 @@ export function renderTaskList(options: RenderTaskListOptions = {}): RenderedTas
     location = `${current.pathname}${current.search}`;
     state = current.state;
     navigation = useNavigationType();
-    navigate = useNavigate();
+    const routerNavigate = useNavigate();
+    navigate = (to) => {
+      void routerNavigate(to);
+    };
     return null;
   }
 
@@ -104,7 +107,7 @@ export function renderTaskList(options: RenderTaskListOptions = {}): RenderedTas
   const entry = { pathname, search: query === undefined ? "" : `?${query}`, state: options.state };
   const result = render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[entry]}>
+      <MemoryRouter useTransitions={false} initialEntries={[entry]}>
         <LocationProbe />
         <Host />
       </MemoryRouter>

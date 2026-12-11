@@ -1,3 +1,4 @@
+import { defaultServerConditions } from "vite";
 import { defineConfig, mergeConfig } from "vitest/config";
 
 import viteConfig from "./vite.config.ts";
@@ -5,6 +6,10 @@ import viteConfig from "./vite.config.ts";
 export default mergeConfig(
   viteConfig,
   defineConfig({
+    // Match Node's `module-sync` so react-router and react-router/dom load one ESM instance, not CJS and ESM.
+    resolve: {
+      conditions: [...defaultServerConditions.filter((c) => c !== "module"), "module-sync"],
+    },
     test: {
       environment: "jsdom",
       // apiFetch always sends absolute URLs in tests, so MSW handlers match on them.

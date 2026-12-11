@@ -17,7 +17,7 @@
  * `false`, so Vite drops the branch, the lazy page chunks and the page
  * namespaces they register.
  */
-import { createBrowserRouter, Navigate, type RouteObject } from "react-router-dom";
+import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
 
 import {
   GOOGLE_CALLBACK_PATH,

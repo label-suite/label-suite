@@ -7,14 +7,14 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { MemoryRouter, Link } from "react-router-dom";
+import { MemoryRouter, Link } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import { ContentTab, ContentTabButton, ContentTabs } from "./content-tabs";
 
 function Sample() {
   return (
-    <MemoryRouter>
+    <MemoryRouter useTransitions={false}>
       <ContentTabs aria-label="管理功能分頁">
         <ContentTab active asChild>
           <Link to="/admin/user-management">使用者管理</Link>

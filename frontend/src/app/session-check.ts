@@ -11,7 +11,7 @@
  * route and that only a full page load resets.
  */
 import { createContext, useContext, useEffect, type RefObject } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation } from "react-router";
 
 /** The shell's last session check, and whether the router has been elsewhere since. */
 export interface SessionCheckMark {

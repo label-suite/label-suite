@@ -1,5 +1,5 @@
 import { ArrowLeft } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 
 import { guardLink } from "../guard-link";
 import { LOGIN_PATH } from "../paths";

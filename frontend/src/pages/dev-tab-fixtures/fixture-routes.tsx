@@ -7,7 +7,7 @@
  * import time: a production build drops this module, its strings and the
  * lazy page chunk with the dead branch.
  */
-import type { RouteObject } from "react-router-dom";
+import type { RouteObject } from "react-router";
 
 import { registerNamespace } from "@/lib/i18n";
 import en from "@/lib/i18n/locales/en/devTabFixtures.json";

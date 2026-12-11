@@ -12,7 +12,7 @@
  * link without one. The value goes to the backend only, never shown or logged.
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router";
 
 import { isApiError, traceIdOf } from "@/api/api-error";
 import { createPasswordLinkCheck, createPasswordLinkRedemption } from "@/api/generated/label-suite";
@@ -187,7 +187,7 @@ function useLinkCheck(): LinkCheckState {
     started.current = true;
     const value = readOneTimeLinkToken(location.hash);
     if (location.hash !== "" || location.search !== "") {
-      navigate(RESET_PASSWORD_PATH, { replace: true });
+      void navigate(RESET_PASSWORD_PATH, { replace: true });
     }
     if (value === null) {
       setOutcome("unusable");

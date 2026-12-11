@@ -9,7 +9,7 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { render, type RenderResult } from "@testing-library/react";
 import { useState } from "react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 
 import { getCurrentSession } from "@/api/generated/label-suite";
 import { createQueryClient } from "@/app/query-client";
@@ -101,7 +101,7 @@ export function renderRoleSettings(options: RenderRoleSettingsOptions = {}): Ren
 
   const result = render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/admin/role-settings"]}>
+      <MemoryRouter useTransitions={false} initialEntries={["/admin/role-settings"]}>
         <LocationProbe />
         <Routes>
           <Route path="/admin/role-settings" element={<Host />} />

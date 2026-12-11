@@ -6,8 +6,9 @@
  * It sits under pages/ because components/ may only import lib/.
  */
 import { render, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { Trans } from "react-i18next";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import { ApiError, classifyRejection } from "@/api/api-error";
@@ -104,8 +105,19 @@ function IllustrativeTaskPage({ error }: IllustrativeTaskPageProps) {
   );
 }
 
+/** Props of {@link RouterWrapper}. */
+interface RouterWrapperProps {
+  /** The tree to render inside the router. */
+  children: ReactNode;
+}
+
+/** A memory router that keeps the v6 timing (no startTransition), like the app. */
+function RouterWrapper({ children }: RouterWrapperProps) {
+  return <MemoryRouter useTransitions={false}>{children}</MemoryRouter>;
+}
+
 function renderPage(error: unknown) {
-  return render(<IllustrativeTaskPage error={error} />, { wrapper: MemoryRouter });
+  return render(<IllustrativeTaskPage error={error} />, { wrapper: RouterWrapper });
 }
 
 /** Markup with React's generated heading ids blanked, which differ between two renders. */

@@ -9,7 +9,7 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { render, type RenderResult } from "@testing-library/react";
 import { useState } from "react";
-import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { vi, type Mock } from "vitest";
 
 import { createQueryClient } from "@/app/query-client";
@@ -55,7 +55,10 @@ export function renderUserManagement(options: RenderOptions = {}): RenderedView 
   function LocationProbe() {
     const current = useLocation();
     location = `${current.pathname}${current.search}`;
-    navigate = useNavigate();
+    const routerNavigate = useNavigate();
+    navigate = (to) => {
+      void routerNavigate(to);
+    };
     return null;
   }
 
@@ -92,7 +95,10 @@ export function renderUserManagement(options: RenderOptions = {}): RenderedView 
 
   const result = render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[options.url ?? "/admin/user-management"]}>
+      <MemoryRouter
+        useTransitions={false}
+        initialEntries={[options.url ?? "/admin/user-management"]}
+      >
         <LocationProbe />
         <Host />
       </MemoryRouter>

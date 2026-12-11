@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { useMatches, useParams } from "react-router-dom";
+import { useMatches, useParams } from "react-router";
 
 import { reportBlocked, reportTaskName } from "@/features/app-shell";
 

@@ -1,7 +1,7 @@
 import { Info } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
@@ -53,7 +53,7 @@ export function BlockedNotice() {
       return;
     }
     clearedKey.current = location.key;
-    navigate(
+    void navigate(
       { pathname: location.pathname, search: location.search, hash: location.hash },
       { replace: true, state: null },
     );
