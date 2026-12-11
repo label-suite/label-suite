@@ -120,7 +120,7 @@
   - 修改 15 個以上的帳號 service，以及帳號擁有資料的 repository 寫入方法簽章。
   - `router/auth.py` 的 `create_email_change_verification` 拿掉 `409` 宣告。
   - `may_sign_in` 從 `service/session.py` 搬到入口檔。
-  - 不動 `backend/app/core/`。
+  - 不動 `backend/app/core/`，唯一例外是 `app/core/worker_db.py`：worker 的 session 改成直接建 `Session`，讓列鎖的確切型別檢查認得它（決議 12 的後續，system-design §worker 的 session 與其餘測試的搬遷）。
 - **檢查**
   - `backend/pyproject.toml` 新增 import-linter 契約。
   - `backend/tests/unit/test_layer_boundaries.py` 的契約名稱集合加一條。

@@ -98,7 +98,8 @@
 #### Scenario: 列鎖拒絕不是確切資料庫 session 型別的 session
 
 - **WHEN** 以一個包住真 session 的代理物件，或資料庫 session 型別的子類別實例，建立帳號列鎖或經它建立入口
-- **THEN** 以「session 不可信」的程式錯誤失敗，沒有送出任何語句、沒有簽發任何已鎖帳號；以專案正式取得的 session 建立時照常運作
+- **THEN** 建立列鎖時就以「session 不可信」的程式錯誤失敗，沒有送出任何語句、沒有簽發任何已鎖帳號
+- **AND** 以 API 請求取得的 async session，以及每日工作的 worker session（確切是資料庫 session 型別本身，不是工廠產生的子類別）建立時照常運作，每日頭像回收與孤兒掃描照常完成
 
 #### Scenario: 前提不成立時入口沒有簽發任何已鎖帳號
 

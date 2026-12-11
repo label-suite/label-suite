@@ -7,7 +7,7 @@
 - **開工前**：在此 worktree 執行一次 `pnpm install`。Python 用 `uv`，JavaScript 用 `pnpm`；不得出現 `npm install` 或 `pip install`。
 - **範圍**：
   - 只改 `backend/app/modules/account/`、`backend/pyproject.toml`、`backend/tests/`、`backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json`、`docs/diagrams/architecture/backend-modules.mdx`、`docs/diagrams/architecture/error-codes.mdx`，以及兩份規則文件 `docs/development/rules/backend-agent-rules.mdx`、`docs/development/rules/security-agent-rules.mdx`。
-  - 不改 `backend/app/core/`、`docs/specs/`、`docs/specs/00-prd.mdx`、`design/`，沒有 migration。
+  - 不改 `backend/app/core/`、`docs/specs/`、`docs/specs/00-prd.mdx`、`design/`，沒有 migration。**唯一例外**：7.3 改 `backend/app/core/worker_db.py`（sd §worker 的 session 與其餘測試的搬遷 第 1 點）。這是共用層的改動，依 AGENTS.md Dispatch，本單在 7.3 落地前後都不和其他會動共用層的產品單並行。
   - **前端不改**（D9）：`frontend/src/features/auth/email-verification/use-verify-email-change-controller.ts` 沒有針對 `409` 的分支，`verify-email-change-view.test.tsx` 的 `409` 案例保留，當作預設分支的回歸測試。所以本 change 沒有 `[@frontend-developer]` 的 task。
 - **TDD**：每個實作 task 先寫失敗的測試，確認紅燈原因是預期的缺口，再實作到通過；測試與實作在同一個 task 交付。路徑相對於 repo 根目錄，後端指令在 `backend/` 執行。測試層依 testing-agent-rules T1：要資料庫的放 `backend/tests/integration/account/`，不需要資料庫的放 `backend/tests/unit/`。
   - **例外**：第 2 組 2.2–2.7 是行為不變的重構，既有測試本來就綠，改的是暫停點與簽章，不先寫紅燈測試。第 2 組的紅燈由組首的 2.1 承擔。
@@ -552,28 +552,52 @@
     - `check_requirement` 改回模組私有（`_check_requirement`）。
   - `repository/account_lock.py`：
     - `AccountRowLock`、`SyncAccountRowLock` 同樣加 `__init_subclass__` 與 `__slots__`。
-    - 建構時要求 `type(session) is AsyncSession`／`type(session) is Session`，否則丟 `RuntimeError("account_lock_untrusted_session")`。
-  - 驗證：`cd backend && uv run mypy --strict app`；7.1 中不需要 service 的那些測試轉綠。[@backend-developer]
+    - 在 `AccountRowLock.__init__`／`SyncAccountRowLock.__init__` 要求 `type(session) is AsyncSession`／`type(session) is Session`，否則丟 `RuntimeError("account_lock_untrusted_session")`。入口一建好就失敗，不必等到第一次 `enter`。
+  - `backend/app/core/worker_db.py`（共用層，見共同約定的範圍例外）：
+    - `WorkerDatabase` 不再保存 `sessionmaker`，只保存這個行程的 engine。
+    - `session()` 每次以 `Session(self._engine, expire_on_commit=False)` 建立。原因是同步的 `sessionmaker` 產生的是動態子類別，會被確切型別的檢查拒絕。
+    - engine 的建立、跨行程丟棄、`dispose`，以及 `session()` 的 rollback 與 close 都不變。
+    - 介面說明照 system-design 補的那一段。
+  - `backend/tests/integration/test_worker_session.py` 加一條斷言 `type(session) is Session`，之後有人改回 `sessionmaker` 就在這裡失敗。
+  - `docs/diagrams/architecture/backend-modules.mdx` 的「後端基礎建設」節，`worker_db` 那一列依實作校正，留在 7.7 一起做。
+  - 驗證：`cd backend && uv run mypy --strict app`；兩種資料庫各跑 `uv run pytest tests/integration/test_worker_session.py tests/integration/test_worker_db.py tests/integration/account/ -k "worker or avatar or write_gate" -m 'not redis'`；7.1 中不需要 service 的那些測試轉綠。[@backend-developer]
 - [ ] 7.4 測試改經 service 傳 `pause`，五個單元測試檔移到整合測試（sd 同節「沒有資料庫的單元測試」表）
   - **整合測試傳 `gate=` 的地方改成經 service 的 `pause=` 傳入**，屬於機械改動，斷言不變：暫停替身沿用 6.11 的對照表，只是交給 service 而不是入口。涉及的檔：
     - `backend/tests/integration/account/` 下：`test_email_change_lock_order.py`、`test_email_change_resend_after_deactivation.py`、`test_email_change_verification_interleaving.py`、`test_notification_preferences_after_deactivation.py`、`test_password_link_lock_order.py`、`test_profile_write_after_deletion.py`、`test_self_service_after_deletion.py`（含 `SessionService(db, …, pause=…)` 的延續那段）、`test_user_account_status_concurrency.py`、`test_user_delete_concurrency.py`
     - `backend/tests/support/avatar_sweeps.py`：改成 `AvatarOrphanSweepService(db, listing=…, pause=pause(db))` 與 `AvatarReclaimService(…, pause=…)`，不再自己建入口。
-  - **五個單元測試檔移到 `backend/tests/integration/account/`**（`git mv`，檔名不變）：
+  - **五個單元測試檔移到 `backend/tests/integration/account/`**（`git mv`，檔名不變；撞名時改名並記錄，見下）：
     - 假 session 換成既有 fixture 的真 session，兩種資料庫都跑。
     - repository 替身仍可經建構子傳入，只有入口與列鎖是真的。
     - 移動的檔：
-      - `test_password_reset_service.py`、`test_password_reset_router.py`、`test_password_link_service.py`：呼叫順序裡的 `"lock"` 改由 `pause` 在 `before_target` 記錄，`"get_by_id"` 從期望的序列中拿掉。**這是有意的斷言改動**，理由是重讀已在列鎖裡，不再是替身的呼叫（sd 同表），要寫進 PR 說明；除此之外，期望值與比較運算子不變。
+      - `test_password_reset_service.py`、`test_password_link_service.py`：呼叫順序裡的 `"lock"` 改由 `pause` 在 `before_target` 記錄，`"get_by_id"` 從期望的序列中拿掉。**這是有意的斷言改動**，理由是重讀已在列鎖裡，不再是替身的呼叫（sd 同表），要寫進 PR 說明；除此之外，期望值與比較運算子不變。
+        - 已落地的紀錄：`test_password_reset_service.py` 已拿掉 `"get_by_id"`。`test_password_link_service.py` 移過去時，和整合測試裡既有的同名檔撞名，所以改名為 `backend/tests/integration/account/test_password_link_service_order.py`，PR 說明要寫明這次改名。
+      - `test_password_reset_router.py` 改由 7.4b 處理，不照這裡的做法移。
       - `test_avatar_reclaim_service.py`、`test_avatar_orphan_sweep_service.py`：改用 worker 的 sync session，拿掉 `SyncGateDouble`，斷言不變。
   - **拆開 `backend/tests/unit/account/test_locked_account.py`**：
     - 不需要簽發的留在原檔：手建 `LockedAccount` 丟 `ForgedAccountLockError`、`ensure_held` 先驗偽造再驗過期、建構後不能改屬性、四個類別不能繼承。
     - 需要真簽發的過期判斷移到 `test_account_write_gate_runtime.py`。
-    - 刪掉「正式 repository 拒絕 `StandIn`」那一個測試，因為 `StandIn` 不再存在。這也是有意的改動。
+    - 刪掉「正式 repository 拒絕 `StandIn`」那一個測試，因為 `StandIn` 不再存在。這也是有意的改動，已落地，PR 說明要寫明。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/ tests/unit/account/ -m 'not redis'`；`uv run pytest tests/unit/test_size_limits.py`。[@backend-developer]
+- [ ] 7.4b 其餘三個建在假 session 上的測試，移到整合測試（sd §worker 的 session 與其餘測試的搬遷 第 2、3 點）
+  - `backend/tests/unit/account/test_registration_service.py` 整檔移到 `backend/tests/integration/account/test_registration_service.py`，兩種資料庫都跑。
+    - 驗證連結的案例改用真的 `UserRepository`。
+    - 原本對呼叫紀錄的斷言，`users.add` 與重讀的呼叫，改成直接檢查資料：帳號列確實建立、這一台的登入狀態列確實建立。期望的結果（建了哪個帳號、登入狀態屬於誰）不變。
+    - **這是有意的斷言改動**，因為重讀已在列鎖裡、新增帳號走真的 repository，不再有可記錄的替身呼叫。要寫進 PR 說明。
+  - `backend/tests/unit/account/test_google_flow_clock.py` 拆開：
+    - 只測 `GoogleOidcFlow` 的兩個測試留在原檔。
+    - 要建 `GoogleLoginService` 的兩個測試移到新檔 `backend/tests/integration/account/test_google_login_clock.py`，兩種資料庫都跑，斷言不變。
+  - `backend/tests/unit/account/test_password_reset_router.py` 移成 `backend/tests/integration/account/test_password_reset_request_after_response.py`：
+    - 用真的 `create_app`、service、入口、資料庫與 `MailService`，不用 `dependency_overrides`。
+    - 時序只在第三方套件的邊界觀察，各包一層記錄：SQLAlchemy 的 commit listener、ASGI 的 `send`、`starlette.background.BackgroundTask.__call__`、kombu 的 `Producer.publish`。
+    - 斷言不變，不加 `nosemgrep`。
+    - 這個檔要通過 CI `semgrep` job 的 `test-boundaries.yml` 那條指令。
+  - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/test_registration_service.py tests/integration/account/test_google_login_clock.py tests/integration/account/test_password_reset_request_after_response.py tests/unit/account/test_google_flow_clock.py tests/unit/test_size_limits.py`；另跑 `semgrep scan --error --x-ignore-semgrepignore-files --config .semgrep/test-boundaries.yml backend/`。[@backend-developer]
 - [ ] 7.5 刪除測試替身
   - `backend/tests/support/locked.py` 刪掉 `GateDouble`、`SyncGateDouble`、`StandIn`，保留 `locked(db, user)`（經真入口）與 `pause_once`，模組 docstring 同步。
   - 驗證：`grep -rnE "GateDouble|StandIn" backend/` 為 0；`grep -rnE "\bgate=" backend/tests` 為 0（7.1 的 `TypeError` 參數化測試除外）；後端全套測試在兩種資料庫全綠。[@backend-developer]
 - [ ] 7.6 靜態規則 G6（sd 同節 G6 一段）
-  - 在 `backend/tests/support/account_write_gate_check.py` 新增 G6（必要時拆一個 `account_write_gate_seams.py`，以守住 B11）。掃描範圍是 `backend/app/`，不含 `tests/`。G6 擋：
+  - 在 `backend/tests/support/account_write_gate_check.py` 新增 G6（必要時拆一個 `account_write_gate_seams.py`，以守住 B11）。
+  - 已落地的紀錄：7.1 的執行時測試為了守住 B11，已另外拆出 `backend/tests/integration/account/test_account_write_gate_seams.py`（service 不收入口、四個類別不能繼承、session 型別的案例）。這和 G6 的檢查器檔不同，PR 說明要列出。掃描範圍是 `backend/app/`，不含 `tests/`。G6 擋：
     - 任何呼叫傳 `gate=`、`lock=`、`pause=`、`hasher=`（`ReauthLimitService` 例外）或 sd 參數盤點表裡寫入用 repository 的參數名（`users`、`managed`、`tokens`、`email_changes`、`requests`、`preferences`、`avatar_reclaims`、`deletion_requests`、`changes`、`refresh_tokens`、兩個每日工作的 `repository`）。只看關鍵字名稱，所以用別名呼叫也擋得到。
     - 帳號 service 的建構呼叫裡出現 `**` 展開。
     - 在宣告它們的 `__init__` 以外指派 `._gate`、`._lock`。
@@ -586,6 +610,7 @@
   - 驗證：`cd backend && uv run pytest tests/unit/test_account_write_gate.py tests/unit/test_account_write_gate_bypasses.py tests/unit/test_size_limits.py`。[@backend-developer]
 - [ ] 7.7 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（D11）
   - §帳號寫入入口 依實作校正：service 自己建入口、四個類別不能繼承、列鎖只認確切 session、G6、`check_requirement` 回到私有、測試替身已刪。
+  - 「後端基礎建設」節的 `worker_db`：`WorkerDatabase.session()` 直接建 `Session`，並註明原因是確切型別檢查。
   - §決策紀錄 **只新增一列**「已落地並依實作校正」，對應同日的規劃列；較早的列一律不動。
   - 驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@backend-developer]
 - [ ] 7.8 B16 同步 D12 的後續之二

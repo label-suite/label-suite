@@ -21,7 +21,7 @@
 
 **Non-Goals:**
 
-- 不改 `backend/app/core/`，不新增資料表、欄位、索引或 migration。
+- 不改 `backend/app/core/`，不新增資料表、欄位、索引或 migration。唯一例外是 `app/core/worker_db.py`，見「D12 的後續之二」的 worker session。
 - 不改兩處持鎖時做外部步驟的既有設計：#10 在鎖內以 Redis 計次，#23 在鎖內刪儲存物件。原因見 system-design §技術待決問題 第 1 題。
 - 不碰 06-02 角色設定的樂觀鎖與 #723（clarification Q7），不補規格書缺的業務流程（Q9）。
 - 前端程式不改，理由見下面 D9。
@@ -190,6 +190,15 @@ G1 的例外清單，每一項的理由如下（clarification Q6；新增一項�
   - 不採用 (b) 假 session：它和「列鎖只認確切型別」衝突。
   - 不採用 (c) 測試專用的簽發路徑：等於開一個新的接縫。
   - 唯一有意改的斷言：記錄下來的呼叫順序中，`"lock"` 改由 `pause` 在 `before_target` 記錄，`"get_by_id"` 拿掉，因為重讀已在列鎖裡，不再是替身的呼叫。
+- **worker 的 session**（sd §worker 的 session 與其餘測試的搬遷）：
+  - 同步的 `sessionmaker` 產生的是動態子類別，會被確切型別的檢查拒絕，每日頭像工作因此全部失敗。
+  - 採 (a)：`app/core/worker_db.py` 的 `WorkerDatabase.session()` 改成直接建 `Session(engine, expire_on_commit=False)`。這是共用層的改動，介面說明已由 sd 補上；`test_worker_session.py` 加斷言 `type(session) is Session` 守住。
+  - 不採 (b)「登記這個工廠的動態類別為可信」，因為會多一個可以被冒用的接縫；不採 (c)「放寬成 `isinstance`」，因為子類別可以覆寫 `execute`。
+  - 型別檢查放在列鎖的建構子。
+- **其餘測試的搬遷**：
+  - `test_registration_service.py` 整檔移到整合測試，對呼叫紀錄的斷言改成檢查帳號與登入狀態的資料列。這是有意的斷言改動。
+  - `test_google_flow_clock.py` 拆開，要建 service 的兩個測試移到整合測試。
+  - 密碼重設路由的時序測試移到真的 app 上，只在第三方邊界觀察，斷言不變。
 - **替代方案**：保留 `gate=`，改用型別白名單（`type(gate) is AccountWriteGate`）。不採用：包裝物件只要在別處持有真入口就能繞過，而且測試要的其實只是暫停。
 
 ## Risks / Trade-offs
