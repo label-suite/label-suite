@@ -13,6 +13,7 @@
 - 決議 9：規格書缺的業務流程另用 spec-writing 補，不在本 change。
 - 決議 10：#12 點換 Email 連結與 #16 用連結設定密碼只宣告「可登入」，不比對讀到的憑證；一次性連結即憑證，已在鎖內檢查。`account-email-change` 的「驗證時帳號剛被改過」`409` 分支在先鎖再讀下不會發生，拿掉，由 planner 在 delta 改寫該情境；`docs/specs/` 規格頁不動。
 - 決議 11：「改帳號的寫入先經入口」寫成 `docs/development/rules/backend-agent-rules.mdx` 新增的 B16（附 CI 檢查方式），同時依決議 8 改正 `security-agent-rules.mdx` 的 A07 列。
+- 決議 12：「只能經入口取得已鎖帳號」改成執行時保證：帳號列鎖只交出一般的 `User`；`LockedAccount` 只能由入口在重查前提通過後以私有憑據建構，`ensure_held` 一併驗證憑據；繞過入口就拿不到合法的已鎖帳號、執行時直接失敗；`ast` 檢查保留作為輔助（見 [§已鎖帳號只由入口簽發](#已鎖帳號只由入口簽發決議-12)）。
 
 不新增端點、request／response 欄位、錯誤碼或資料表；使用者可觀察的差異見 [§四個缺口的修法](#四個缺口的修法) 的 #7、#10，以及 #12 點換 Email 連結不再宣告 `409`（決議 10，見 [§點換 Email 連結拿掉的 409](#點換-email-連結拿掉的-409)）。路徑編號沿用 `system-analysis.md` §寫入路徑盤點 的 #1–#25。
 
@@ -24,8 +25,8 @@
 | `SyncAccountWriteGate`（同檔）                                                                                                                                                                                          | Service    | 新增                                     | 同步版，給每日頭像回收與孤兒掃描的 sync session（#23）。`enter(user_id, requirement) -> LockedAccount`                                                                                                                                                                                                                                                                   |
 | `AccountRequirement`、`GateFailure`、`AccountGateRefused`（同檔）                                                                                                                                                       | Service    | 新增                                     | 前提的宣告值物件、五種失敗原因（`missing`、`deleted`、`inactive`、`credentials_changed`、`email_changed`）、帶 `failure` 的例外。`AccountGateRefused` 不繼承 `AppError`，漏接時是 `500`，不會變成某個錯誤碼                                                                                                                                                              |
 | `may_sign_in(user)`（同檔）                                                                                                                                                                                             | Service    | 搬移                                     | 由 `service/session.py` 搬來（`session.py` 要 import 入口，留在原處會循環 import）；`session.py`、`password_link.py` 等改從這裡取                                                                                                                                                                                                                                        |
-| `AccountRowLock`、`SyncAccountRowLock`（`repository/account_lock.py`）                                                                                                                                                  | Repository | 新增                                     | 唯一發出帳號鎖的地方：`acquire(user_id)` 以 `UPDATE users SET updated_at = updated_at WHERE id = :id` 鎖列、`populate_existing` 重讀；`acquire_with_active_admins(user_id)` 先鎖全部啟用中的系統管理員再鎖目標。回 `LockedAccount` 或 `None`（帳號不存在）。不由 `repository/__init__.py` 匯出                                                                           |
-| `LockedAccount`、`Credentials`、`ensure_held`、`StaleAccountLockError`（`repository/locked_account.py`）                                                                                                                | Repository | 新增（`Credentials` 由 `users.py` 搬來） | `LockedAccount` 帶 `id`、重讀後的 `user`、取得它的 session 與當時的 `SessionTransaction`；`ensure_held(account, session)` 確認同一個 session、同一筆仍開著的交易，否則丟 `StaleAccountLockError`（`RuntimeError` 子類）                                                                                                                                                  |
+| `AccountRowLock`、`SyncAccountRowLock`（`repository/account_lock.py`）                                                                                                                                                  | Repository | 新增                                     | 唯一發出帳號鎖的地方：`acquire(user_id)` 以 `UPDATE users SET updated_at = updated_at WHERE id = :id` 鎖列、`populate_existing` 重讀；`acquire_with_active_admins(user_id)` 先鎖全部啟用中的系統管理員再鎖目標。回重讀後的一般 `User` 或 `None`（帳號不存在），**不交出 `LockedAccount`**（決議 12）；唯讀屬性 `session`。不由 `repository/__init__.py` 匯出             |
+| `LockedAccount`、`Credentials`、`ensure_held`、`StaleAccountLockError`、`ForgedAccountLockError`、`claim_minting_seal`（`repository/locked_account.py`）                                                                | Repository | 新增（`Credentials` 由 `users.py` 搬來） | `LockedAccount` 帶 `id`、重讀後的 `user`、取得它的 session 與當時的 `SessionTransaction`，建構時要出示只登記一次的 seal（決議 12）；`ensure_held(account, session)` 先驗型別與 seal（不符丟 `ForgedAccountLockError`），再確認同一個 session、同一筆仍開著的交易（否則丟 `StaleAccountLockError`），兩者都是 `RuntimeError` 子類                                         |
 | 帳號擁有資料的 repository 寫入方法                                                                                                                                                                                      | Repository | 修改簽章                                 | 第一個參數改成 `account: LockedAccount`，方法開頭呼叫 `ensure_held`，以 `account.id` 取代原本的 `user_id`；逐一列在 [§分層與類別](#分層與類別)                                                                                                                                                                                                                           |
 | `UserRepository` 的 `users` 寫入                                                                                                                                                                                        | Repository | 新增、刪除                               | 新增 `set_profile`、`set_avatar`、`set_password`、`link_google`、`change_google`、`set_google_email`、`change_email`：都改 `account.user` 的屬性再 flush，`credential_version` 以鎖內讀到的值加一。刪除 `lock`、`lock_if_credentials_unchanged`、`_lock_where`、`set_password_if_unchanged`、`link_google_if_unchanged`、`change_email_if_unchanged` 與 `_may_sign_in()` |
 | `ManagedUserRepository`                                                                                                                                                                                                 | Repository | 修改、刪除                               | `set_name`、`set_role`、`deactivate_if_active`、`activate_if_inactive`、`anonymize_if_deactivated` 改收 `LockedAccount`（條件式 `UPDATE` 的狀態條件保留，它們是動作自己的前提）；`lock_active_admins` 搬進 `AccountRowLock`                                                                                                                                              |
@@ -67,6 +68,48 @@ class SyncAccountWriteGate:
 - **`LockedAccount` 的生命週期**：只在取得它的那一個 session、那一筆交易內有效。每個寫入方法開頭以 `ensure_held` 檢查；commit 或 rollback 之後再用，丟 `StaleAccountLockError`（程式錯誤，`500`）。有重試迴圈的路徑（#7、#9、#15）每一輪都重新 `enter`。它不跨 request、不跨 thread、不放進 Celery 任務參數；`to_thread` 裡的上傳步驟不碰它。
 - **`users` 欄位的寫法**：service 不改 `account.user` 的屬性，只呼叫 repository 的寫入方法；repository 改 `account.user` 的屬性再 flush，所以同一筆交易之後讀 `account.user.credential_version`（例如 Google 自動連結後 `SessionService.start` 簽 access token）拿到的是新值。
 - **一筆交易只鎖一個帳號**，唯一的例外是 `with_active_admins=True` 先鎖的管理員集合（決議 2 的「至少留一位」仍由 `UserAdminService` 自己數）。
+
+### 已鎖帳號只由入口簽發（決議 12）
+
+`LockedAccount` 是寫入帳號資料的唯一憑據，所以「繞過入口就寫不進去」等於「入口以外拿不到合法的 `LockedAccount`」。這件事改在執行時保證，`ast` 檢查退為輔助。
+
+**誰做什麼**
+
+| 元件                                                                                                                 | 做什麼                                                                                                                                                                                                                                                                                                                                                                                                                     | 不做什麼                          |
+| :------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------- |
+| `AccountRowLock.acquire`、`acquire_with_active_admins`、`SyncAccountRowLock.acquire`（`repository/account_lock.py`） | 鎖列、以 `populate_existing` 重讀，回重讀後的一般 `User`；鎖不到回 `None`。另以唯讀屬性 `session` 交出建構時的 session                                                                                                                                                                                                                                                                                                     | 不 import、不建構 `LockedAccount` |
+| `locked_account.py` 的簽章（seal）                                                                                   | 模組層的 `_seal: object \| None`，初值 `None`。`claim_minting_seal() -> object` 第一次呼叫時建立一個新的 `object()`、記下並回傳；之後再呼叫一律丟 `RuntimeError("locked_account_seal_already_claimed")`                                                                                                                                                                                                                    | 不提供讀回 seal 的函式            |
+| `LockedAccount`                                                                                                      | 一般類別（不是 dataclass），`__slots__ = ("_seal", "user", "session", "transaction")`；`__init__(self, seal, *, user, session, transaction)` 在 `seal is not` 已登記的 seal（含尚未有人登記）時丟 `ForgedAccountLockError`（`RuntimeError` 子類，`500`）；`id` 是 `user.id` 的唯讀屬性；`__setattr__` 在建構完成後一律丟 `AttributeError`。不是 dataclass，`dataclasses.replace` 與 `copy.replace` 無從換掉 `user` 或 `id` | —                                 |
+| `account_gate.py`                                                                                                    | 模組載入時 `_SEAL = claim_minting_seal()`，全專案唯一一處呼叫。`enter` 先以 `self._lock.acquire(...)` 拿到 `User`，確認 `user.id == user_id`（不符丟 `RuntimeError`，代表注入的鎖有錯），依序比對前提，**全部成立之後**才以 `innermost_transaction(self._session)` 記下目前的交易、`LockedAccount(_SEAL, user=…, session=self._session, transaction=…)` 簽發。前提不成立時什麼都不簽發                                     | —                                 |
+| `AccountWriteGate.__init__(session, *, lock=None)`、`SyncAccountWriteGate.__init__`                                  | 有傳 `lock` 時檢查 `lock.session is session`，不是就丟 `RuntimeError("account_lock_other_session")`，讓注入的鎖不能把另一個 session 的列鎖冒充成這一筆交易的                                                                                                                                                                                                                                                               | —                                 |
+| `ensure_held(account, session)`                                                                                      | 依序確認：`type(account) is LockedAccount`；`account._seal` 就是已登記的 seal；`account.session is session`；取得時的交易仍是目前交易鏈上、還開著的一筆。前兩項不成立丟 `ForgedAccountLockError`，後兩項丟 `StaleAccountLockError`                                                                                                                                                                                         | —                                 |
+
+seal 只登記一次，所以哪一段程式先呼叫 `claim_minting_seal`，就只有它能簽發；入口以外的程式先搶走時，`account_gate.py` 載入就失敗，應用程式與每一個 import 入口的測試都起不來，不會靜默地讓別人簽發。`account_gate.py` 不可 `importlib.reload`：第二次載入也會因為 seal 已登記而失敗。
+
+**執行時保證的**
+
+1. 每個以 `ensure_held` 開頭的寫入方法，收到下列任一種都在第一個 SQL 語句之前失敗：`uuid.UUID`、一般 `User`、列鎖交回的值、`LockedAccount` 以外的型別（含子類別與鴨子型別）、不帶 seal 或帶錯 seal 而建不起來的物件、另一個 session 或已結束交易的 `LockedAccount`。
+2. 合法的 `LockedAccount` 只會在入口裡、這筆交易鎖到列並重讀之後、宣告的前提全部成立時產生；前提不成立時沒有任何 `LockedAccount` 存在，呼叫端只拿到 `AccountGateRefused`。
+3. 搭配既有的 `ensure_owned` 與擁有者條件，持有 A 的 `LockedAccount` 寫不到 B 擁有的列。
+
+**仍要靠靜態檢查與審查的**（Python 沒有真正的私有）
+
+- 寫入方法真的以 `ensure_held` 開頭、沒有不收 `LockedAccount` 就寫的方法：G1。
+- service、router、`tasks.py` 不自己改欄位或下 SQL：G2。
+- 刻意取出 seal：讀 `account_gate._SEAL`、讀任何物件的 `._seal`、在 `account_gate.py` 以外呼叫 `claim_minting_seal`；以 `object.__new__(LockedAccount)`、`object.__setattr__` 繞過 `__init__` 與 `__setattr__`；以 `lock=` 注入一個不發 `UPDATE` 的鎖。這些都要寫出明確的名稱，由 G5 擋下，`exec`／`eval`／`getattr` 動態取名仍是放過的寫法，靠審查。
+- 原生 SQL（`text("UPDATE users …")`）完全不經 repository 的寫入方法，執行時保證管不到，靠審查（B16 已列為檢查放過的寫法）。
+
+**`ast` 檢查各規則的新定位**
+
+| 規則 | 決議 12 之後                                                                                                                                                                                                         | 三個 Codex 繞過的處理                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| :--- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G1   | 仍是主力：執行時保證只在寫入方法呼叫 `ensure_held` 時成立。要求不變：寫入方法收 `LockedAccount` 參數（不限第一個位置）且 docstring 之後的第一個敘述是 `ensure_held(<那個參數>, self._session)`                       | 「`LockedAccount` 參數不在第一位騙過 G1、逃出 G3 的名單」：G1 已要求對那個參數呼叫 `ensure_held`，執行時照樣擋；不再修 G3 的名單                                                                                                                                                                                                                                                                                                          |
+| G2   | 仍是主力，不變                                                                                                                                                                                                       | —                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| G3   | 對安全性**多餘**：傳進寫入方法的不是入口簽發的值，執行時就失敗（也過不了 `mypy --strict`）。保留它，只為了讓三份修正前的反例在 CI 的單元測試就失敗、訊息指向入口，不必真的跑舊程式                                   | 「helper 標成回傳 `LockedAccount` 就被信任、把列鎖的值洗白」：列鎖不再交出 `LockedAccount`，helper 拿到的是 `User`，要變成 `LockedAccount` 只能持有 seal；不修                                                                                                                                                                                                                                                                            |
+| G4   | 輔助：建構處改成只准 `service/account_gate.py`（`repository/account_lock.py` 不再建構）。少了 seal 的建構在執行時就失敗，G4 只是讓這種錯誤在 CI 更早出現                                                             | —                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| G5   | 仍是主力，範圍擴大：除了 `AccountRowLock`、`SyncAccountRowLock` 的指名與 `lock=` 注入，另擋 `_SEAL`、`._seal`、`claim_minting_seal`、`object.__new__(LockedAccount)`、對 `LockedAccount` 實例的 `object.__setattr__` | 「以檔名豁免並提早 return，`account_gate.py` 裡的注入不受檢」：G5 現在守著 seal，這個豁免要修。改成以完整路徑 `app/modules/account/service/account_gate.py`、`app/modules/account/repository/account_lock.py` 豁免，且只豁免「指名鎖類別」與「`claim_minting_seal`、`_SEAL`」這兩項，不提早 return；入口檔裡的 `lock=` 注入、`._seal` 讀取與 G1–G4 照常檢查。另加一個同名但不同路徑的樣本（例如 `service/x/account_gate.py`）斷言不被豁免 |
+
+**測試注入照舊**：測試以 `AccountWriteGate(session, lock=PausingLock(session))` 注入 `AccountRowLock` 子類別，在 `acquire` 前後暫停；子類別回的是 `User`，簽發仍由入口做，所以暫停點與交錯測試不受影響。測試要直接呼叫 repository 寫入方法時，`tests/support/locked.py` 的 `locked(db, user)` 改成經 `AccountWriteGate(db).enter(user.id, AccountRequirement(state="exists"))` 取得，不再自己呼叫列鎖。新增的執行時測試（兩種資料庫）：手建 `LockedAccount` 丟 `ForgedAccountLockError`；列鎖交回的 `User`、`uuid.UUID`、`LockedAccount` 子類別的實例交給一個寫入方法時丟 `ForgedAccountLockError` 且沒有任何 SQL 送出；第二次 `claim_minting_seal` 丟 `RuntimeError`；注入另一個 session 的鎖時建構入口就失敗；前提不成立時入口沒有簽發任何 `LockedAccount`。
 
 ## 25 條路徑的遷移
 
@@ -199,11 +242,13 @@ classDiagram
     +failure GateFailure
   }
   class AccountRowLock {
-    +acquire(user_id UUID) LockedAccount optional
-    +acquire_with_active_admins(user_id UUID) LockedAccount optional
+    +session AsyncSession
+    +acquire(user_id UUID) User optional
+    +acquire_with_active_admins(user_id UUID) User optional
   }
   class SyncAccountRowLock {
-    +acquire(user_id UUID) LockedAccount optional
+    +session Session
+    +acquire(user_id UUID) User optional
   }
   class LockedAccount {
     +id UUID
@@ -278,8 +323,8 @@ classDiagram
   AccountWriteGate ..> AccountRequirement
   AccountWriteGate ..> AccountGateRefused : 前提不成立
   AccountRequirement --> Credentials
-  AccountRowLock ..> LockedAccount : 唯一的建構處
-  SyncAccountRowLock ..> LockedAccount : 唯一的建構處
+  AccountWriteGate ..> LockedAccount : 前提通過後以 seal 簽發（唯一的建構處）
+  SyncAccountWriteGate ..> LockedAccount : 同上
   LockedAccount --> User
   AccountRowLock ..> User : UPDATE users SET updated_at = updated_at
 ```
@@ -320,7 +365,8 @@ sequenceDiagram
   G->>L: acquire(user_id)
   L->>DB: UPDATE users SET updated_at = updated_at WHERE id = :id
   L->>DB: SELECT users（populate_existing）
-  L-->>G: LockedAccount 或 None
+  L-->>G: User 或 None
+  Note over G: 前提全部成立後才以 seal 簽發 LockedAccount
   alt 帳號不存在、已刪除或已停用
     G-->>S: AccountGateRefused(missing／deleted／inactive)
     S->>DB: ROLLBACK（丟掉上傳批次）
@@ -620,7 +666,7 @@ ignore_imports = [
 - 已在 import-linter 2.17 以暫存副本實測：`repository/users.py`、`repository/__init__.py`、`service/profile.py` 直接 import `account_lock` 時契約都 BROKEN；service 經 `account_gate` 間接到達鎖時 KEPT（被放行的只有 `account_gate -> account_lock` 那一條邊）。
 - 其他模組本來就被 `Modules do not import each other` 擋在帳號模組之外，不必列進來源。
 - 這條契約帶一條**模組內**的 `ignore_imports`（入口 → 鎖），不是跨模組的放行；加上 independence 契約既有的 `operation_log -> account.service`，`backend/pyproject.toml` 的 `ignore_imports` 共兩條。`backend/tests/unit/test_contract_exemptions.py` 照舊檢查兩條都有理由與來源的註解與多行寫法、契約不得關閉過期警示；B12「`Modules do not import each other` 目前恰有一條放行」說的是跨模組放行，仍是一條，不必改。
-- `repository/__init__.py` 不匯出 `AccountRowLock`；`LockedAccount` 放在另一個檔 `locked_account.py`，所以各層要用這個型別時 import 它，不會碰到鎖。
+- `repository/__init__.py` 不匯出 `AccountRowLock`；`LockedAccount` 放在另一個檔 `locked_account.py`，所以各層要用這個型別時 import 它，不會碰到鎖；import 契約只管「誰能鎖列」，誰能簽發 `LockedAccount` 由執行時的 seal 保證（決議 12）。
 - `backend/tests/unit/test_layer_boundaries.py` 的預期契約名稱集合加這一條，並加違規樣本「另一個 repository 檔 import `account_lock`」（例如暫存的 `repository/users.py` 加一行 import），斷言契約 BROKEN；再加一個「`repository/__init__.py` import `account_lock`」的樣本。兩個樣本守住上面的重疊陷阱，將來有人把 `.*` 拿掉時測試失敗。
 
 ### 架構測試的規則
@@ -631,8 +677,9 @@ ignore_imports = [
 | :--- | :--------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | G1   | repository 裡寫入帳號資料的方法沒有 `LockedAccount` 參數，或沒有呼叫 `ensure_held` | 「寫入」依 import 綁定判斷，不比對名稱文字：先讀該檔的 `import`，只有綁定到 `sqlalchemy.update`、`sqlalchemy.delete`、`sqlalchemy.insert`、`sqlalchemy.dialects.*.insert`，以及綁定到 `repository/avatar_reclaims.py` 的 `dialect_insert`、`candidate_insert` 的名稱被呼叫時才算（`self._client.delete(key)`、`self._storage.delete(...)` 這類同名方法不算）；另外是 `self._session` 的 `add`、`add_all`、`delete`、`merge`，以及改某個參數的屬性。方法有這類寫入時，參數裡要有一個型別標成 `LockedAccount`，而且方法本體要以那個參數呼叫 `ensure_held`；例外清單（下表）以「類別.方法」列出，每項帶理由 |
 | G2   | service、router、`tasks.py` 直接改帳號資料                                         | 屬性指派（`=`、`+=`、`a.x, a.y = …`、`setattr(obj, "x", …)`）的屬性名是帳號資料表的欄位；欄位名在測試執行時取自 `users`、`account_session`、`account_refresh_token`、`account_password_token`、`account_email_change_request`、`account_notification_preference`、`account_avatar_reclaim_candidate` 的 metadata，不手抄。這幾層也不得呼叫 SQLAlchemy 的 `update`、`delete`、`insert`，同樣依 import 綁定判斷（`RedisLoginFailureStore` 的 `self._client.delete(key)` 與 `UploadStorage.delete` 不算）                                                                                                   |
-| G3   | 呼叫寫入方法時傳的不是入口交回的帳號                                               | 「寫入方法」是所有第一個參數標成 `LockedAccount` 的方法（repository 與 service 都算，含 `SessionService.start`）；呼叫端以建構子的參數型別與 `self._x = … or Cls(db)` 解析接收者的類別，第一個引數必須是本函式裡由 `AccountWriteGate.enter`／`SyncAccountWriteGate.enter` 或回傳型別標成 `LockedAccount` 的方法賦值的名稱，或型別標成 `LockedAccount` 的參數。解析不出接收者、方法名又是某個寫入方法時，判為違規（寧可錯殺）                                                                                                                                                                             |
-| G4   | `LockedAccount` 在別處被建構                                                       | `LockedAccount(` 只准出現在 `repository/account_lock.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| G3   | 呼叫寫入方法時傳的不是入口交回的帳號（決議 12 之後只是輔助，見上節）               | 「寫入方法」是所有第一個參數標成 `LockedAccount` 的方法（repository 與 service 都算，含 `SessionService.start`）；呼叫端以建構子的參數型別與 `self._x = … or Cls(db)` 解析接收者的類別，第一個引數必須是本函式裡由 `AccountWriteGate.enter`／`SyncAccountWriteGate.enter` 或回傳型別標成 `LockedAccount` 的方法賦值的名稱，或型別標成 `LockedAccount` 的參數。解析不出接收者、方法名又是某個寫入方法時，判為違規（寧可錯殺）                                                                                                                                                                             |
+| G4   | `LockedAccount` 在別處被建構                                                       | `LockedAccount(` 只准出現在 `service/account_gate.py`（決議 12 之後列鎖不再建構）；執行時少了 seal 本來就建不起來，這條只讓錯誤在 CI 更早出現                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| G5   | 入口以外指名列鎖、注入鎖或取用 seal                                                | 只有 `app/modules/account/service/account_gate.py` 與 `app/modules/account/repository/account_lock.py`（完整路徑，不以檔名比對）可以指名 `AccountRowLock`、`SyncAccountRowLock`，只有前者可以呼叫 `claim_minting_seal` 或指名 `_SEAL`；任何檔（含這兩個）都不得對入口傳 `lock=`、讀 `._seal`、`object.__new__(LockedAccount)`、對 `LockedAccount` 實例 `object.__setattr__`。豁免只針對前兩項，不提早 return，見 [§已鎖帳號只由入口簽發](#已鎖帳號只由入口簽發決議-12)                                                                                                                                   |
 
 例外清單（G1；新增一項要寫理由，審查時看）：
 
