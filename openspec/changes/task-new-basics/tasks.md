@@ -341,7 +341,7 @@
 
 ## 5. 前端：頁面、路由與工作頁籤
 
-- [ ] 5.1 頁面、路由與失權（決策 5、10；ui-design §頁面與路由、§工作頁籤的行為、§畫面狀態「無權限」）：
+- [x] 5.1 頁面、路由與失權（決策 5、10；ui-design §頁面與路由、§工作頁籤的行為、§畫面狀態「無權限」）：
   - 新增 `frontend/src/pages/task-management-task-new/index.ts`、`task-new-page.tsx`、`use-task-new-tab-marks.ts`（照 `pages/task-management-task-list/use-task-list-tab-marks.ts`）。
   - 頁面設定瀏覽器標題「Label Suite — 新增任務」。失權時畫 `components/blocked-screen.tsx`：kind `denied`，字面與「回任務列表」由頁面傳入（Q16）。
   - `frontend/src/app/router.tsx`【共用層】以 lazy import 註冊 `/task-management/task-new`，`handle` 照 ui-design §路由 handle。
@@ -353,7 +353,7 @@
       - 「邊界：被權限矩陣帶回的那一頁也擋下他」的畫面那一半：MSW 讓兩個端點都回 `403`，落在儀表板，只有「無權限檢視任務列表」
     - `frontend/src/app/router.test.tsx`：以 `vi.stubEnv("DEV", false)` 呼叫 `createAppRouter()`，斷言 `/task-management/task-new` 對到新增任務的路由、`handle` 正確（spec `frontend-routing`「正式建置含新增任務」的路由那一半）
   - 驗證：`pnpm --filter frontend test src/app/`。[@frontend-developer]
-- [ ] 5.2 【共用層】未儲存回報、「取消」與關閉頁籤的確認、清除訂閱（決策 4、6；Q12；spec `task-creation`「新增任務是只能開一個且會回報未儲存的工作頁籤」「取消與關閉頁籤共用離開確認」「新增任務的內容只在記憶體並在離開時清掉」）：
+- [x] 5.2 【共用層】未儲存回報、「取消」與關閉頁籤的確認、清除訂閱（決策 4、6；Q12；spec `task-creation`「新增任務是只能開一個且會回報未儲存的工作頁籤」「取消與關閉頁籤共用離開確認」「新增任務的內容只在記憶體並在離開時清掉」）：
   - 新增 `frontend/src/pages/task-management-task-new/use-task-new-unsaved.ts`：
     - `reportUnsaved` 跟著 `isTaskNewDirty()`
     - `registerUnsavedConfirm` 登記開 `LeaveConfirmDialog` 的確認函式

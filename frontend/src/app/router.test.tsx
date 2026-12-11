@@ -8,6 +8,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { isValidElement, type ReactNode } from "react";
+import { matchRoutes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -1167,6 +1168,24 @@ describe("createAppRouter in a production build", () => {
     expect(screen.queryByRole("tab", { name: "頁籤夾具" })).not.toBeInTheDocument();
   });
 
+  it("正式建置含新增任務: /task-management/task-new matches New Task with its declaration", () => {
+    const current = createAppRouter();
+    router = current;
+
+    const matches = matchRoutes(current.routes, "/task-management/task-new") ?? [];
+    const page = matches.at(-1)?.route;
+    expect(page?.path).toBe("/task-management/task-new");
+    expect(page?.lazy).toBeDefined();
+    expect(readRouteDeclaration([page?.handle])).toEqual({ navKey: "taskManagement" });
+    expect(readWorkspaceTabDeclaration([page?.handle])).toEqual({
+      kind: "taskNew",
+      title: "workspaceTabs.pageName.taskNew",
+      iconNavKey: "taskManagement",
+      identity: "single",
+      reportsUnsaved: true,
+    });
+  });
+
   it.each(["/dev/health", "/dev/gallery", "/dev/tabs"])("does not register %s", async (path) => {
     const current = openAt(path);
 
@@ -1346,8 +1365,8 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
       .find(drawsShell);
     const children = shell?.children ?? [];
     const [landing, profile] = children;
-    // The third child, the task list, is checked in its own test below.
-    const [adminGuard, ...fixtures] = children.slice(3);
+    // The third and fourth children, the task list and New Task, are checked in their own tests below.
+    const [adminGuard, ...fixtures] = children.slice(4);
     expect([landing?.path, readRouteDeclaration([landing?.handle])]).toEqual([
       "/dashboard/dashboard",
       { navKey: "dashboard" },
@@ -1396,6 +1415,28 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
     });
   });
 
+  it("declares New Task's sidebar item and its single, unsaved-reporting workspace tab", () => {
+    const current = createAppRouter();
+    router = current;
+
+    const shell = current.routes
+      .flatMap((route) => route.children ?? [])
+      .flatMap((route) => route.children ?? [])
+      .find(drawsShell);
+    const taskNew = shell?.children?.[3];
+    expect([taskNew?.path, readRouteDeclaration([taskNew?.handle])]).toEqual([
+      "/task-management/task-new",
+      { navKey: "taskManagement" },
+    ]);
+    expect(readWorkspaceTabDeclaration([taskNew?.handle])).toEqual({
+      kind: "taskNew",
+      title: "workspaceTabs.pageName.taskNew",
+      iconNavKey: "taskManagement",
+      identity: "single",
+      reportsUnsaved: true,
+    });
+  });
+
   it("puts the role settings page beside user management under the system-admin guard", () => {
     const current = createAppRouter();
     router = current;
@@ -1404,7 +1445,7 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
       .flatMap((route) => route.children ?? [])
       .flatMap((route) => route.children ?? [])
       .find(drawsShell);
-    const adminGuard = shell?.children?.[3];
+    const adminGuard = shell?.children?.[4];
     const roleSettings = adminGuard?.children?.[1];
     expect([roleSettings?.path, readRouteDeclaration([roleSettings?.handle])]).toEqual([
       "/admin/role-settings",
