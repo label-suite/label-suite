@@ -15,13 +15,13 @@ from app.modules.account.repository import (
     AvatarReclaimRepository,
     LockedAccount,
 )
-from app.modules.account.service.account_gate import SyncAccountWriteGate
 from app.modules.account.service.avatar import AVATAR_POLICY, AvatarReference, avatar_scope
 from app.modules.account.service.avatar_reclaim import (
     AvatarReclaimOutcome,
     AvatarReclaimService,
 )
 from tests.support.avatars import png
+from tests.support.locked import SyncGateDouble
 
 NOW = datetime(2026, 12, 3, 12, 0, tzinfo=UTC)
 
@@ -60,17 +60,9 @@ class _ReclaimRepositoryStandIn:
             if candidate.eligible_at <= _now
         ]
 
-    def on(self, session: Session) -> "_ReclaimRepositoryStandIn":
-        """Act as the gate's row lock on ``session``."""
-        self.session = session
-        return self
-
     def acquire(self, user_id: uuid.UUID) -> User | None:
         if self._locked_avatar is None:
             return None
-        # A real lock's UPDATE begins the transaction the gate mints against.
-        if self.session.get_transaction() is None:
-            self.session.begin()
         return User(id=user_id, avatar_url=self._locked_avatar.avatar_url)
 
     def delete(self, _account: LockedAccount, _object_key: str) -> int:
@@ -107,7 +99,7 @@ def test_missing_candidate_owner_keeps_the_object_without_guessing_a_scope(tmp_p
             storage=storage,
             clock=lambda: NOW,
             repository=cast(AvatarReclaimRepository, repository),
-            gate=SyncAccountWriteGate(db, lock=cast(Any, repository.on(db))),
+            gate=cast(Any, SyncGateDouble(repository.acquire)),
         ).reclaim()
 
     assert outcome == AvatarReclaimOutcome(1, 0, 0, 0, 1, 1, False)
@@ -132,7 +124,7 @@ def test_more_than_one_thousand_failures_advance_one_constant_size_cursor(tmp_pa
             storage=UploadStorage(tmp_path / "missing"),
             clock=lambda: NOW,
             repository=cast(AvatarReclaimRepository, repository),
-            gate=SyncAccountWriteGate(db, lock=cast(Any, repository.on(db))),
+            gate=cast(Any, SyncGateDouble(repository.acquire)),
         ).reclaim()
 
     assert outcome == AvatarReclaimOutcome(1001, 0, 0, 0, 1001, 3, False)
@@ -163,7 +155,7 @@ def test_a_shared_deadline_earlier_than_the_time_budget_stops_the_run(tmp_path: 
             clock=lambda: NOW,
             timer=lambda: next(ticks),
             repository=cast(AvatarReclaimRepository, repository),
-            gate=SyncAccountWriteGate(db, lock=cast(Any, repository.on(db))),
+            gate=cast(Any, SyncGateDouble(repository.acquire)),
         ).reclaim(deadline=10.0)
 
     assert outcome == AvatarReclaimOutcome(1, 0, 0, 0, 1, 1, False)
@@ -180,7 +172,7 @@ def test_without_a_deadline_the_time_budget_still_applies(tmp_path: Path) -> Non
             clock=lambda: NOW,
             timer=lambda: next(ticks),
             repository=cast(AvatarReclaimRepository, repository),
-            gate=SyncAccountWriteGate(db, lock=cast(Any, repository.on(db))),
+            gate=cast(Any, SyncGateDouble(repository.acquire)),
         ).reclaim()
 
     assert outcome == AvatarReclaimOutcome(2, 0, 0, 0, 2, 1, False)

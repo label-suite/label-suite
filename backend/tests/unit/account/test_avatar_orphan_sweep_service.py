@@ -24,13 +24,13 @@ from app.modules.account.repository import (
     AvatarOrphanSweepRepository,
     LockedAccount,
 )
-from app.modules.account.service.account_gate import SyncAccountWriteGate
 from app.modules.account.service.avatar import AvatarReference
 from app.modules.account.service.avatar_orphan_sweep import (
     AvatarOrphanSweepOutcome,
     AvatarOrphanSweepPolicy,
     AvatarOrphanSweepService,
 )
+from tests.support.locked import SyncGateDouble
 
 NOW = datetime(2026, 12, 3, 12, 0, tzinfo=UTC)
 DEADLINE = 240.0
@@ -107,7 +107,6 @@ class _Accounts:
     def __init__(self, avatars: dict[uuid.UUID, str | None] | None = None) -> None:
         self.avatars = {OWNER: None} if avatars is None else avatars
         self.locked: list[uuid.UUID] = []
-        self.session: object = None
 
     def acquire(self, user_id: uuid.UUID) -> User | None:
         self.locked.append(user_id)
@@ -151,7 +150,6 @@ def _sweep(
 ) -> AvatarOrphanSweepOutcome:
     session = db or _Db()
     lock = accounts or _Accounts()
-    lock.session = session
     return AvatarOrphanSweepService(
         cast(Session, session),
         listing=cast(UploadListing, listing),
@@ -159,7 +157,7 @@ def _sweep(
         clock=clock,
         timer=timer,
         repository=cast(AvatarOrphanSweepRepository, repository or _Repository()),
-        gate=SyncAccountWriteGate(cast(Session, session), lock=cast(Any, lock)),
+        gate=cast(Any, SyncGateDouble(lock.acquire)),
     ).sweep(DEADLINE)
 
 

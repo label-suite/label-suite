@@ -29,7 +29,7 @@ from app.modules.account.service import (
     PasswordResetService,
     PendingResetMail,
 )
-from app.modules.account.service.account_gate import AccountWriteGate
+from tests.support.locked import GateDouble
 
 NOW = datetime(2026, 11, 29, 8, 0, tzinfo=UTC)
 BASE = "https://labels.example.test"
@@ -133,15 +133,10 @@ class RequestsDouble:
 
 
 class LockDouble:
-    """``AccountRowLock`` writing to the shared log: the lock, then the re-read."""
+    """The gate's lock writing to the shared log: the lock, then the re-read."""
 
     def __init__(self, doubles: Doubles) -> None:
         self._d = doubles
-
-    @property
-    def session(self) -> Doubles:
-        """The shared doubles are the gate's session."""
-        return self._d
 
     async def acquire(self, user_id: uuid.UUID) -> User | None:
         self._d.calls.append("lock")
@@ -177,7 +172,7 @@ def _service(doubles: Doubles, base: str | None = BASE) -> PasswordResetService:
         requests=cast(Any, RequestsDouble(doubles)),
         tokens=cast(Any, TokensDouble(doubles)),
         unsent_link=doubles.record_unsent_link,
-        gate=AccountWriteGate(cast(Any, doubles), lock=cast(Any, LockDouble(doubles))),
+        gate=cast(Any, GateDouble(LockDouble(doubles).acquire)),
     )
 
 

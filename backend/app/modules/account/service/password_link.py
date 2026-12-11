@@ -73,6 +73,7 @@ class PasswordLinkService:
             the commit to this service.
         hasher: Hashes the new password; a default ``PasswordHasher`` when omitted.
         tokens: Reads, uses and invalidates links; built over ``db`` when omitted.
+        users: Sets the new password; built over ``db`` when omitted.
         email_changes: Cancels the pending Email change; built over ``db`` when omitted.
         gate: The account write gate; over ``db`` when omitted (tests pass one with a
             pausing row lock, testing-agent-rules T6).
@@ -85,6 +86,7 @@ class PasswordLinkService:
         sessions: SessionService,
         hasher: PasswordHasher | None = None,
         tokens: PasswordTokenRepository | None = None,
+        users: UserRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
         gate: AccountWriteGate | None = None,
     ) -> None:
@@ -93,7 +95,7 @@ class PasswordLinkService:
         self._sessions = sessions
         self._hasher = hasher or PasswordHasher()
         self._tokens = tokens or PasswordTokenRepository(db)
-        self._users = UserRepository(db)
+        self._users = users or UserRepository(db)
         self._email_changes = email_changes or EmailChangeRequestRepository(db)
 
     async def check(self, raw_token: str, now: datetime) -> PasswordLinkCheckData:

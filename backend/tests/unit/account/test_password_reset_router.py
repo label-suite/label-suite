@@ -32,8 +32,8 @@ from app.modules.account.service import (
     PendingResetMail,
     get_password_reset_service,
 )
-from app.modules.account.service.account_gate import AccountWriteGate
 from tests.conftest import make_test_settings
+from tests.support.locked import GateDouble
 
 PATH = "/api/v1/password-reset-requests"
 EMAIL = "owner@example.com"
@@ -55,17 +55,6 @@ class Recorder:
 
     async def get_by_email(self, normalized: str) -> User | None:
         return self.account
-
-    @property
-    def session(self) -> "Recorder":
-        """The recorder is the gate's session as well as its row lock."""
-        return self
-
-    def get_nested_transaction(self) -> None:
-        return None
-
-    def get_transaction(self) -> object:
-        return self
 
     async def acquire(self, user_id: uuid.UUID) -> User | None:
         return self.account
@@ -102,7 +91,7 @@ class RecordingService(PasswordResetService):
             users=cast(Any, recorder),
             requests=cast(Any, recorder),
             tokens=cast(Any, recorder),
-            gate=AccountWriteGate(cast(Any, recorder), lock=cast(Any, recorder)),
+            gate=cast(Any, GateDouble(recorder.acquire)),
         )
         self._recorder = recorder
 

@@ -424,7 +424,7 @@
 
 6.10 刪掉 `lock=` 之後，所有用 `lock=` 的測試會同時壞掉，所以 6.10–6.12 之間允許紅燈，6.12 結束時必須全綠。這幾個 task 的其餘規則照共同約定：機械改動規則、兩種資料庫、`test_size_limits.py`。
 
-- [ ] 6.9 新行為的執行時測試（新增測試，紅燈）
+- [x] 6.9 新行為的執行時測試（新增測試，紅燈）
   - 在 `backend/tests/integration/account/test_account_write_gate_runtime.py` 刪掉「注入另一個 session 的列鎖」那個測試。依 spec 改寫這個 Scenario 是有意的測試改動，要寫進 PR 說明。
   - 在同一個檔新增測試，兩種資料庫都跑：
     - `AccountWriteGate(db, lock=…)` 與 `SyncAccountWriteGate(db, lock=…)` 都丟 `TypeError`，沒有送出任何語句。
@@ -432,7 +432,9 @@
     - 暫停點在 `target_locked` 時 commit 與 rollback 各一次：都丟 `RuntimeError("account_lock_released_during_pause")`，沒有簽發（`gc.get_objects()` 裡沒有這個帳號的 `LockedAccount`），之後沒有寫入。
     - 暫停點丟出的例外原樣往上傳。
   - 驗證：兩種資料庫各跑這個檔。紅燈原因是入口仍收 `lock=`，以及 `pause=` 不存在。[@backend-developer]
-- [ ] 6.10 入口與列鎖改成 `pause=`，`check_requirement` 公開（sd 同節「介面」）
+  - **有意的測試改動**：刪除 `test_a_lock_on_another_session_cannot_be_injected`。它守的是「注入的列鎖必須用入口自己的 session」，入口不再接受注入的列鎖之後這個 Scenario 不存在，改由 `test_the_gates_take_no_lock_argument`（兩個入口傳 `lock=` 都丟 `TypeError`、沒有送出語句）取代。在 PR 說明寫出理由。
+  - 同步入口的暫停點與「暫停中結束交易」各另加一個測試（`test_the_sync_gate_pauses_at_the_same_points`、`test_the_sync_gate_refuses_a_transaction_ended_while_paused`），讓 `SyncAccountRowLock` 的三個暫停點與交易檢查也在兩種資料庫跑過。
+- [x] 6.10 入口與列鎖改成 `pause=`，`check_requirement` 公開（sd 同節「介面」）
   - `repository/account_lock.py`：
     - `AccountRowLock(session, *, pause=None)` 與 `SyncAccountRowLock` 在三個固定位置呼叫 `pause(point, user_id)`，忽略回傳值。
     - 發出目標 `UPDATE` 時記下最內層的交易；最後一個暫停點之後才重讀。重讀後用和 `ensure_held` 相同的交易鏈確認那筆交易仍開著，否則丟 `RuntimeError("account_lock_released_during_pause")`。
@@ -441,7 +443,8 @@
     - `AccountWriteGate.__init__(session, *, pause=None)` 與同步版一律自己建 `AccountRowLock(session, pause=pause)`，刪除 `lock=`、`_own_lock` 與 `RuntimeError("account_lock_other_session")`。
     - 把前提比對抽成公開的純函式 `check_requirement(user, requirement) -> None`：不成立時丟 `AccountGateRefused`，比對順序照 D2；`enter` 改呼叫它。
   - 驗證：`cd backend && uv run mypy --strict app`；6.9 的測試全綠（其他用 `lock=` 的測試等 6.11、6.12 改完才會綠）。[@backend-developer]
-- [ ] 6.11 整合測試的暫停替身改用 `pause=`（機械改動，斷言不變；sd 同節「既有測試替身怎麼改」對照表）
+  - 實作補充：交易鏈比對抽成 `repository/locked_account.py` 的 `still_open(session, transaction)`，`ensure_held` 與列鎖共用同一段；列鎖不再有 `session` 屬性（入口不再比對）。`_mint` 改成先 `check_requirement` 再比對 `user.id == user_id`。
+- [x] 6.11 整合測試的暫停替身改用 `pause=`（機械改動，斷言不變；sd 同節「既有測試替身怎麼改」對照表）
   - 對照規則：原本在 `super().acquire` 之前做的事改到 `before_target`，之後做的事改到 `target_locked`；有管理員集合的路徑，第一次暫停改在 `before_admins`。
   - 先在 `backend/tests/support/locked.py` 新增共用的 `pause_once(point, action)`。
   - 逐檔對照：
@@ -461,7 +464,12 @@
     - 上面兩個 avatar 檔的呼叫端改傳 `pause=`。
   - 每個替身插入交錯的位置不變；`git diff` 中這些檔的 `assert` 行不變（只有接收者換掉，見共同約定）。`grep -rnE "(^|[^c])lock=" backend/tests/integration` 只剩 6.9 的 `TypeError` 測試。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/ -m 'not redis'`；`uv run pytest tests/unit/test_size_limits.py`。[@backend-developer]
-- [ ] 6.12 沒有資料庫的單元測試改用 `GateDouble`／`StandIn`（sd 同節「沒有資料庫的單元測試怎麼取得 `LockedAccount`」）
+  - 實作補充（斷言都不變）：
+    - 六個檔的 `PausingLock` 都只出現在不鎖管理員集合的路徑，原本的觸發時機就是 `before_target`，所以一律用 `pause_once("before_target", …)`。`test_self_service_after_deletion.py` 的 `PausingLock` 每次鎖都暫停（不是只一次），改成檔內每次到 `before_target` 都呼叫 `pause` 的 hook，保持原本的次數。
+    - `test_password_link_lock_order.py` 的 `HoldingLock` 改成模組層級的 `_holding(holding, release)`，避免測試函式超過 ruff `PLR0915` 的敘述數。
+    - `test_email_change_lock_order.py` 的 `VanishedLock`（記一筆 `lock users` 後交回 `None`）沒辦法只記錄：真的列鎖換不掉結果。改成在 `before_target` 記錄之後，以同一個 session 刪掉那個帳號，讓真的 `UPDATE` 鎖不到列而交回 `None`；入口丟 `missing`、service 回 `LinkUnusableError` 並 rollback，刪除與連帶刪掉的待驗證 Email 變更一起還原，所以「`calls == ["lock users"]`」與「待驗證的變更仍在」兩條斷言照舊成立。sd 對照表只寫了「記錄」，這是依實作補的做法。
+    - `_Holding`／`_Reaching` 改成可呼叫的類別（`__init__(db)` 加 `__call__(point, user_id)`），類別層級的 `Event` 與呼叫端傳類別本身的寫法不變。
+- [x] 6.12 沒有資料庫的單元測試改用 `GateDouble`／`StandIn`（sd 同節「沒有資料庫的單元測試怎麼取得 `LockedAccount`」）
   - `backend/tests/support/locked.py` 新增：
     - `GateDouble`：記下 `"lock"`、`"get_by_id"` 這類呼叫，用 `account_gate.check_requirement` 判斷前提。
     - `StandIn`：只有 `id` 與 `user`，不是 `LockedAccount`，不帶 seal。
@@ -472,6 +480,10 @@
   - 新增一個單元測試，放在 `backend/tests/unit/account/test_locked_account.py`：把 `StandIn` 交給一個正式 repository 的寫入方法，丟 `ForgedAccountLockError`。
   - `grep -rnE "(^|[^c])lock=" backend/tests/unit` 為 0（`test_locked_account.py` 若有 `lock=` 的 `TypeError` 斷言則除外）。
   - 驗證：`cd backend && uv run pytest tests/unit/ tests/unit/test_size_limits.py`；兩種資料庫各跑 `uv run pytest tests/integration/account/ -m 'not redis'`，全綠。[@backend-developer]
+  - 實作補充：
+    - 同步的 service 要同步的 `enter`，所以另加 `SyncGateDouble`；兩者都收測試自己的 `acquire`（沿用原本替身的記錄方式），再以 `check_requirement` 判斷前提、交回 `StandIn`。
+    - `test_password_link_service.py` 的兌換會呼叫 service 自己建的正式 `UserRepository.set_password`，收到 `StandIn` 就丟 `ForgedAccountLockError`。為了讓呼叫順序與期望值不變，`PasswordLinkService` 建構子加上 `users: UserRepository | None = None`（與 `EmailChangeService`、`GoogleAuthService` 等既有的注入點同一種寫法），測試的 `Recorder` 補一個 `set_password` 替身：設定雜湊、`bump` 時版本加一，再呼叫自己的 `flush`。這是 tasks 沒有列到的正式程式改動，不影響 API。
+    - `test_locked_account.py` 的 `minted` 不再注入列鎖：假 session 補 `execute`（列鎖的 `UPDATE` 回一列、重讀回那個 `User`），由真的入口與真的列鎖簽發，簽發時交易仍開著、簽發後才標成已結束，`test_ensure_held_reports_a_stale_value_as_stale` 的斷言不變。
 - [ ] 6.13 G5 收斂成只守 seal（sd §架構測試的規則 G5、同節「G5 的新範圍」）
   - 改 `backend/tests/support/account_write_gate_check.py` 與 `backend/tests/support/account_write_gate_seal.py`：
     - 移除擋 `lock=` 與解析別名的部分。

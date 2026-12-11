@@ -20,7 +20,7 @@ import pytest
 from app.modules.account.models import AccountPasswordToken, User
 from app.modules.account.repository import LockedAccount
 from app.modules.account.service import LinkUnusableError, PasswordLinkService
-from app.modules.account.service.account_gate import AccountWriteGate
+from tests.support.locked import GateDouble
 
 NOW = datetime(2026, 11, 29, 8, 0, tzinfo=UTC)
 CANDIDATE = "NewSecret123"
@@ -57,13 +57,6 @@ def _link(user: User, **overrides: Any) -> AccountPasswordToken:
     return AccountPasswordToken(**values)
 
 
-class _Transaction:
-    """The one open transaction of the ``Recorder`` session double."""
-
-    parent = None
-    is_active = True
-
-
 @dataclass
 class Recorder:
     """Session, repository, hasher and session-service doubles sharing one event log."""
@@ -78,18 +71,6 @@ class Recorder:
     def __post_init__(self) -> None:
         if self.link is None:
             self.link = _link(self.user)
-        self.transaction = _Transaction()
-
-    def get_transaction(self) -> "_Transaction":
-        return self.transaction
-
-    def get_nested_transaction(self) -> None:
-        return None
-
-    @property
-    def session(self) -> "Recorder":
-        """The recorder is the gate's session as well as its row lock."""
-        return self
 
     async def acquire(self, user_id: uuid.UUID) -> User:
         return self.user
@@ -118,6 +99,12 @@ class Recorder:
         self.events.append("use_if_usable")
         return self.usable
 
+    async def set_password(self, account: LockedAccount, new_hash: str, *, bump: bool) -> None:
+        account.user.hashed_password = new_hash
+        if bump:
+            account.user.credential_version += 1
+        await self.flush()
+
     async def invalidate_open_for_user(self, account: LockedAccount, now: datetime) -> int:
         self.events.append("invalidate_open_for_user")
         return 0
@@ -140,8 +127,9 @@ def _service(recorder: Recorder) -> PasswordLinkService:
         sessions=double,
         hasher=double,
         tokens=double,
+        users=double,
         email_changes=double,
-        gate=AccountWriteGate(double, lock=double),
+        gate=cast(Any, GateDouble(recorder.acquire)),
     )
 
 
