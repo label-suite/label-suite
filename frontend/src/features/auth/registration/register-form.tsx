@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { FieldError } from "../field-error";
+import { FieldError } from "@/components/field-error";
 import { PasswordInput } from "@/components/password-input";
 import { LOGIN_PATH } from "../paths";
 import type { RegisterField } from "./register-rules";

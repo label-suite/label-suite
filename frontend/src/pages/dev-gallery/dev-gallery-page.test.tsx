@@ -137,3 +137,30 @@ describe("DevGalleryPage appearance switch (component-gallery, clarification Q5)
     expect(dataTheme()).toBe("dark");
   });
 });
+
+describe("DevGalleryPage Chip and Progress samples (component-gallery, Chip 與 Progress 區塊)", () => {
+  it("Chip 與 Progress 區塊: single then multiple chips, and one named progress bar", () => {
+    renderGallery();
+
+    const chip = screen.getByRole("region", { name: "Chip" });
+    expect(within(chip).getByText("selection × 2")).toBeVisible();
+    const samples = Array.from(
+      chip.querySelectorAll<HTMLElement>("[data-gallery-item]"),
+      (item) => item.dataset.galleryItem,
+    );
+    expect(samples).toEqual(["chip:selection:single", "chip:selection:multiple"]);
+    const single = within(chip).getByRole("radiogroup");
+    const multiple = within(chip).getByRole("group");
+    expect(
+      single.compareDocumentPosition(multiple) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(within(single).getAllByRole("radio").length).toBeGreaterThan(1);
+    expect(within(multiple).getAllByRole("checkbox").length).toBeGreaterThan(1);
+
+    const progress = screen.getByRole("region", { name: "Progress" });
+    const bars = within(progress).getAllByRole("progressbar");
+    expect(bars).toHaveLength(1);
+    expect(bars[0]).toHaveAttribute("aria-valuenow");
+    expect(bars[0]).toHaveAccessibleName();
+  });
+});

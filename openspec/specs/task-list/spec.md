@@ -84,7 +84,7 @@
 
 「檢視任務列表」那一格缺列或關掉、使用者沒有依規格 07-02 會被切到的任務列表頁籤時，從側欄、網址或其他頁面進入 SHALL 以取代歷史紀錄的方式回到 `/dashboard/dashboard`，頁首下方顯示一次「無權限檢視任務列表」（`No permission to view the task list`），這次新開的頁籤不留下；過程中 MUST NOT 顯示任何任務。只開著帶查詢條件的任務列表頁籤也算沒有。
 
-來源：規格 03-01 §誰看得到哪些任務 第 7 條、§卡控機制、Q23、Q27、Q35；規格 07-02 §開啟頁籤與去重；規格 07-03 §返回操作的去處 第 3 條；clarification Q2、D6。
+來源：規格 03-01 §誰看得到哪些任務 第 7 條、§卡控機制、Q23、Q27、Q35；規格 07-02 §開啟頁籤與去重；規格 07-03 §返回操作的去處 第 3 條、07-03-S10；規格 03-02 §卡控機制 第 1 列；clarification Q2、D6；task-new-basics proposal（從新增任務被帶回的那一半）。
 
 #### Scenario: 那一格關掉就進不來
 
@@ -113,6 +113,12 @@
 
 - **WHEN** 沒有任務角色的平台成員的 `task.list.view` 被關掉，沒有開著任務列表頁籤，他從側欄點「資料集分析」
 - **THEN** 他停在 `/dashboard/dashboard`，頁首下方只顯示「無權限檢視任務列表」一則說明，沒有「資料集分析需要你在這個任務擔任專案負責人或審核員。」，也沒有顯示無權限或找不到的畫面
+
+#### Scenario: 邊界：被權限矩陣帶回的那一頁也擋下他
+
+- **WHEN** 平台成員的 `task.create` 與 `task.list.view` 都被關掉，他沒有開著任務列表頁籤，在網址列直接開 `/task-management/task-new`
+- **THEN** 他停在 `/dashboard/dashboard`，頁首下方只顯示「無權限檢視任務列表」一則說明，沒有「無權限建立任務」，也沒有顯示無權限或找不到的畫面
+- **AND** 工作頁籤列沒有新增任務頁籤，也沒有任務列表頁籤；過程中沒有顯示精靈的進度指示或表單
 
 ### Requirement: 已開著的任務列表頁籤在那一格關掉後換成無權限畫面
 
@@ -536,7 +542,7 @@
 
 整頁 SHALL 只有工具列最右端一個「新增任務」，連到 `/task-management/task-new`；呼叫者系統角色的「建立新任務」（`task.create`）那一格不允許時整頁都不顯示它，空狀態的說明只留第一句。`GET /api/v1/task-list-access` 回 `200`、`private, no-store`，`data` 恰好是 `{"canCreateTask": <布林>}`；那一格關掉是 `false`、不是拒絕。它獨立於列表，列表載入失敗時按鈕照實顯示。
 
-來源：規格 03-01 §頁面的內容 第 2、7 條、§新增任務 第 1～3 條、§空狀態與載入失敗 第 9 條、§卡控機制「建立新任務那一格對使用者的角色不允許」、Q32；api-contract §getTaskListAccess；clarification D7（到達新增任務移交 #759）；位址依 `docs/prototype/navigation.mdx`。
+來源：規格 03-01 §頁面的內容 第 2、7 條、§新增任務 第 1～3 條、§空狀態與載入失敗 第 9 條、§卡控機制「建立新任務那一格對使用者的角色不允許」、Q32；api-contract §getTaskListAccess；clarification D7；task-new-basics proposal（到達新增任務）；位址依 `docs/prototype/navigation.mdx`。
 
 #### Scenario: 尚無任務時只有一顆新增
 
@@ -552,7 +558,7 @@
 #### Scenario: 點新增任務
 
 - **WHEN** 使用者在寬度 390px 的視窗、有建立任務的權限，點「新增任務」
-- **THEN** 網址變成 `/task-management/task-new`（本單驗位址；到達新增任務移交 #759）
+- **THEN** 網址變成 `/task-management/task-new`，畫面到達新增任務：顯示主標題「新增任務」與停在「基本資料」的四步進度指示
 
 #### Scenario: 新增任務入口的權限回報
 

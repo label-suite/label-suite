@@ -1,8 +1,15 @@
 /**
  * The task management feature's public boundary (frontend-agent-rules F1).
- * Today it holds the task list flow (spec 03-01); New Task and Task Detail
- * join as their own sub-folders.
+ * It holds the task list flow (spec 03-01) and New Task (spec 03-02); Task
+ * Detail joins as its own sub-folder.
  */
 export { TaskListView, type TaskListViewProps } from "./task-list/task-list-view";
 export { useTaskList, type TaskListModel, type TaskListOptions } from "./task-list/use-task-list";
 export { releaseTaskListCaches } from "./task-list/task-list-cache";
+export {
+  clearTaskNewDraft,
+  isTaskNewDirty,
+  subscribeTaskNewDraft,
+} from "./task-new/task-new-draft-store";
+export { TaskNewView, type TaskNewViewProps } from "./task-new/task-new-view";
+export { useTaskNew, type TaskNewModel } from "./task-new/use-task-new";

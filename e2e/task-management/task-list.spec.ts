@@ -286,7 +286,7 @@ test.describe("tags, notices and phones", () => {
     await expect(create).toHaveAttribute("href", "/task-management/task-new");
     await create.click();
 
-    // New Task has no page yet (#759): the address is followed, then the unknown path goes home.
+    // The New Task page itself is checked in task-new.spec.ts (03-01-S54).
     await expect.poll(() => reached).toContain("/task-management/task-new");
   });
 });

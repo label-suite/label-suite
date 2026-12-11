@@ -11,6 +11,7 @@
     "label": "Label",
     "switch": "Switch",
     "badge": "Badge",
+    "chip": "Chip",
     "alert": "Alert",
     "card": "Card",
     "metric": "Metric",
@@ -19,6 +20,7 @@
     "popover": "Popover",
     "toast": "Toast",
     "states": "Skeleton · Empty",
+    "progress": "Progress",
     "blocked": "Denied and not found",
     "trace-id": "Trace ID",
     "tokens": "Token mapping",
@@ -31,7 +33,8 @@
   "count": {
     "variants": "variant × {{n}}",
     "states": "state × {{n}}",
-    "samples": "samples × {{n}}"
+    "samples": "samples × {{n}}",
+    "selection": "selection × {{n}}"
   },
   "button": {
     "count": "variant × {{variants}} · size × {{sizes}} · state × {{states}}"
@@ -183,5 +186,27 @@
     "toastTitle": "This is the error toast's title",
     "toastDescription": "This is the error toast's supporting line.",
     "retry": "Retry"
+  },
+  "chip": {
+    "single": {
+      "title": "Size (single choice)",
+      "options": {
+        "small": "Small",
+        "medium": "Medium",
+        "large": "Large"
+      }
+    },
+    "multiple": {
+      "title": "Fruit (multiple choice)",
+      "options": {
+        "apple": "Apple",
+        "banana": "Banana",
+        "cherry": "Cherry"
+      }
+    }
+  },
+  "progress": {
+    "meta": "The fill is always the CTA colour; the caller names it",
+    "label": "Reading sample.json"
   }
 }

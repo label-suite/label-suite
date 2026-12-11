@@ -87,6 +87,21 @@ export const NOT_SAME = [
     component: "list-toolbar",
     reason: "角色權限矩陣區塊的標題、說明與編輯／儲存動作；List Toolbar 是列表上方的搜尋與篩選列",
   },
+  {
+    file: "frontend/src/features/task-management/task-new/wizard-action-bar.tsx",
+    component: "progress-bar",
+    reason: "新增任務的操作列（取消、上一步、下一步）；Progress Bar 是進度條",
+  },
+  {
+    file: "frontend/src/features/task-management/task-new/field-preview/record-source-bar.tsx",
+    component: "progress-bar",
+    reason: "欄位預覽上方的資料列來源與清單標題列；Progress Bar 是進度條",
+  },
+  {
+    file: "frontend/src/features/task-management/task-new/step-two-skeleton.tsx",
+    component: "skeleton",
+    reason: "第二步只有標題的卡片（card.md），不是載入中的佔位骨架",
+  },
 ];
 
 const toPosix = (p) => p.split(sep).join("/");

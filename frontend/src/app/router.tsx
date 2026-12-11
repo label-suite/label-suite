@@ -38,6 +38,7 @@ import {
   PROFILE_HREF,
   ROLE_SETTINGS_HREF,
   TASK_LIST_HREF,
+  TASK_NEW_HREF,
   USER_MANAGEMENT_HREF,
 } from "@/lib/route-paths";
 import { ForgotPasswordPage } from "@/pages/account-forgot-password";
@@ -78,6 +79,49 @@ function devRoutes(): RouteObject[] {
       lazy: async () => {
         const { DevGalleryPage } = await import("@/pages/dev-gallery");
         return { Component: DevGalleryPage };
+      },
+    },
+  ];
+}
+
+/**
+ * The task management pages: the task list (task-list ui-design §頁面與路由)
+ * and New Task, loaded on first use (task-new-basics design 決策 10).
+ */
+function taskManagementRoutes(): RouteObject[] {
+  return [
+    {
+      path: TASK_LIST_HREF,
+      element: <TaskListPage />,
+      handle: {
+        navKey: "taskManagement",
+        // 07-02: no chip, one tab per view state (the six conditions); no unsaved work.
+        workspaceTab: {
+          kind: "taskList",
+          title: "workspaceTabs.pageName.taskList",
+          iconNavKey: "taskManagement",
+          identity: "viewState",
+          reportsUnsaved: false,
+        },
+      },
+    },
+    {
+      path: TASK_NEW_HREF,
+      // Loaded on first use: the page brings the dataset Worker and its rules.
+      lazy: async () => {
+        const { TaskNewPage } = await import("@/pages/task-management-task-new");
+        return { Component: TaskNewPage };
+      },
+      handle: {
+        navKey: "taskManagement",
+        // 07-02: no chip, only ever one New Task tab, and it reports unsaved work.
+        workspaceTab: {
+          kind: "taskNew",
+          title: "workspaceTabs.pageName.taskNew",
+          iconNavKey: "taskManagement",
+          identity: "single",
+          reportsUnsaved: true,
+        },
       },
     },
   ];
@@ -198,21 +242,7 @@ function appRoutes(devShellRoutes: RouteObject[]): RouteObject[] {
                 },
               },
             },
-            {
-              path: TASK_LIST_HREF,
-              element: <TaskListPage />,
-              handle: {
-                navKey: "taskManagement",
-                // 07-02: no chip, one tab per view state (the six conditions); no unsaved work.
-                workspaceTab: {
-                  kind: "taskList",
-                  title: "workspaceTabs.pageName.taskList",
-                  iconNavKey: "taskManagement",
-                  identity: "viewState",
-                  reportsUnsaved: false,
-                },
-              },
-            },
+            ...taskManagementRoutes(),
             adminRoutes(),
             ...devShellRoutes,
           ],

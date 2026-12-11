@@ -11,6 +11,7 @@
     "label": "Label",
     "switch": "Switch",
     "badge": "Badge",
+    "chip": "Chip",
     "alert": "Alert",
     "card": "Card",
     "metric": "Metric",
@@ -19,6 +20,7 @@
     "popover": "Popover",
     "toast": "Toast",
     "states": "Skeleton · Empty",
+    "progress": "Progress",
     "blocked": "無權限與找不到",
     "trace-id": "追蹤碼",
     "tokens": "Token 對照",
@@ -31,7 +33,8 @@
   "count": {
     "variants": "variant × {{n}}",
     "states": "狀態 × {{n}}",
-    "samples": "樣本 × {{n}}"
+    "samples": "樣本 × {{n}}",
+    "selection": "selection × {{n}}"
   },
   "button": {
     "count": "variant × {{variants}} · size × {{sizes}} · 狀態 × {{states}}"
@@ -183,5 +186,27 @@
     "toastTitle": "這是錯誤提示的標題",
     "toastDescription": "這是錯誤提示的補充說明。",
     "retry": "重試"
+  },
+  "chip": {
+    "single": {
+      "title": "尺寸（單選）",
+      "options": {
+        "small": "小",
+        "medium": "中",
+        "large": "大"
+      }
+    },
+    "multiple": {
+      "title": "水果（可多選）",
+      "options": {
+        "apple": "蘋果",
+        "banana": "香蕉",
+        "cherry": "櫻桃"
+      }
+    }
+  },
+  "progress": {
+    "meta": "填充一律 CTA 色，名稱由使用處提供",
+    "label": "讀取 sample.json"
   }
 }

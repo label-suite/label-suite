@@ -1,8 +1,13 @@
 import { useEffect, useRef } from "react";
 import { Outlet, useLocation } from "react-router";
 
-import { clearWorkspaceTabs } from "@/features/app-shell";
+import {
+  clearWorkspaceTabs,
+  getWorkspaceTabsSnapshot,
+  subscribeWorkspaceTabs,
+} from "@/features/app-shell";
 import { useCachedSessionState } from "@/features/auth";
+import { clearTaskNewDraft } from "@/features/task-management";
 
 import { SessionCheckContext, createSessionCheckMark } from "./session-check";
 
@@ -22,6 +27,12 @@ import { SessionCheckContext, createSessionCheckMark } from "./session-check";
  * ended (workspace-tabs design D10): signing out, an expired or revoked
  * session found by a later check, or one already gone on a reload. It only
  * reads the cached answer, so no page gains a session request.
+ *
+ * And it empties New Task's kept content once no New Task tab is left
+ * (task-new-basics design 決策 4): after leaving it through the question,
+ * closing it untouched, closing it on the blocked screen, an eviction, Close
+ * all, or the session's end emptying the tab list. One subscription here
+ * covers every path, and features/task-management never reads the tabs.
  */
 export function AppRoot() {
   const mark = useRef(createSessionCheckMark());
@@ -31,6 +42,15 @@ export function AppRoot() {
   useEffect(() => {
     if (session?.kind === "signedOut") clearWorkspaceTabs();
   }, [session]);
+
+  useEffect(
+    () =>
+      subscribeWorkspaceTabs(() => {
+        const { tabs } = getWorkspaceTabsSnapshot().state;
+        if (!tabs.some((tab) => tab.display.kind === "taskNew")) clearTaskNewDraft();
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (pathname !== mark.current.checkedPathname) {

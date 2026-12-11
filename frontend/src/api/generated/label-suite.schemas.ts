@@ -1206,6 +1206,113 @@ export interface SessionDataResponse {
 }
 
 /**
+ * The rule for guessing input fields from column names; nothing else is guessed.
+ *
+ * Attributes:
+ *     cues: Lower-case words; a column whose name contains one, ignoring case, matches.
+ *     limit_without_input_type: How many input fields are guessed before an input type
+ *         is chosen; afterwards the input type's ``input_field_count`` is the limit.
+ */
+export interface TaskAutoInputGuess {
+  cues: string[];
+  limitWithoutInputType: number;
+}
+
+export type TaskCategoryOptionSelection = typeof TaskCategoryOptionSelection[keyof typeof TaskCategoryOptionSelection];
+
+
+export const TaskCategoryOptionSelection = {
+  single: 'single',
+  multiple: 'multiple',
+} as const;
+
+/**
+ * One output type offered under a New Task category, named in one language.
+ *
+ * It carries no tag ``group``: that belongs to the task list, not to the categories.
+ *
+ * Attributes:
+ *     key: The output-type catalog key.
+ *     name: The catalog name of the key in the request's language.
+ */
+export interface TaskCreationOutputType {
+  key: string;
+  name: string;
+}
+
+/**
+ * One New Task category and the output types under it, in configuration order.
+ *
+ * Attributes:
+ *     key: The stable key, lower-case letters and underscores only.
+ *     name: The name in the request's language.
+ *     selection: ``single`` when one of its output types may be chosen, ``multiple``
+ *         when any number may.
+ *     output_types: Its output types; each output type sits in exactly one category.
+ */
+export interface TaskCategoryOption {
+  key: string;
+  name: string;
+  outputTypes: TaskCreationOutputType[];
+  selection: TaskCategoryOptionSelection;
+}
+
+/**
+ * The three limits of the first New Task step.
+ *
+ * Attributes:
+ *     task_name_max_length: The most characters a task name may have.
+ *     dataset_file_max_bytes: The largest dataset file, in bytes.
+ *     dataset_min_records: The fewest records the merged dataset may have.
+ */
+export interface TaskCreationLimits {
+  datasetFileMaxBytes: number;
+  datasetMinRecords: number;
+  taskNameMaxLength: number;
+}
+
+/**
+ * One input type of a new task.
+ *
+ * Attributes:
+ *     key: The stable key, the task configuration's ``input_type``.
+ *     name: The name in the request's language.
+ *     input_field_count: How many input fields it takes exactly; positive.
+ */
+export interface TaskInputTypeOption {
+  inputFieldCount: number;
+  key: string;
+  name: string;
+}
+
+/**
+ * What the New Task page offers, from the platform's configuration only.
+ *
+ * No user, task, dataset or permission-matrix content is part of it.
+ *
+ * Attributes:
+ *     categories: The categories, in configuration order.
+ *     input_types: The input types, in configuration order.
+ *     auto_input_guess: The rule for guessing input fields.
+ *     limits: The three limits.
+ */
+export interface TaskCreationOptionsData {
+  autoInputGuess: TaskAutoInputGuess;
+  categories: TaskCategoryOption[];
+  inputTypes: TaskInputTypeOption[];
+  limits: TaskCreationLimits;
+}
+
+export interface TaskCreationOptionsDataResponse {
+  code: string;
+  data: TaskCreationOptionsData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
  * The caller's own ``task.create`` cell, which decides whether New Task is shown.
  *
  * Nothing else about the matrix is part of it: no other cell, role or matrix version.

@@ -25,9 +25,11 @@ import { GallerySection } from "./gallery-section";
 import { ListPrimitiveSections } from "./list-sections";
 import { PopoverSection, ToastSection } from "./overlay-sections";
 import {
+  ChipSection,
   DialogSection,
   LabelSection,
   MetricSection,
+  ProgressSection,
   SeparatorSection,
   StatesSection,
   SwitchSection,
@@ -202,31 +204,33 @@ export function DevGalleryPage() {
               ))}
             </GallerySection>
 
-            <GallerySection
-              id="alert"
-              title={t("sections.alert")}
-              meta={t("count.variants", { n: alertVariantValues.length })}
-              className="gap-(--space-sm)"
-            >
-              {catalogEntries(catalog.alert.variant).map(([variant, demo]) => (
-                // Static samples, not messages: role="note" keeps them out of the
-                // live region, so a screen reader does not announce all four on load.
-                <Alert
-                  key={variant}
-                  variant={variant}
-                  role="note"
-                  data-gallery-item={galleryItem("alert", "variant", variant)}
-                >
-                  <AlertDescription>
-                    {t("alert.sample", {
-                      variant,
-                      message: t(demo.sampleKey ?? variant),
-                    })}
-                  </AlertDescription>
-                </Alert>
-              ))}
-            </GallerySection>
+            <ChipSection />
           </div>
+
+          <GallerySection
+            id="alert"
+            title={t("sections.alert")}
+            meta={t("count.variants", { n: alertVariantValues.length })}
+            className="gap-(--space-sm)"
+          >
+            {catalogEntries(catalog.alert.variant).map(([variant, demo]) => (
+              // Static samples, not messages: role="note" keeps them out of the
+              // live region, so a screen reader does not announce all four on load.
+              <Alert
+                key={variant}
+                variant={variant}
+                role="note"
+                data-gallery-item={galleryItem("alert", "variant", variant)}
+              >
+                <AlertDescription>
+                  {t("alert.sample", {
+                    variant,
+                    message: t(demo.sampleKey ?? variant),
+                  })}
+                </AlertDescription>
+              </Alert>
+            ))}
+          </GallerySection>
 
           <div className="grid grid-cols-1 gap-(--space-lg) lg:grid-cols-2">
             <GallerySection id="card" title={t("sections.card")} meta={cardPartValues.join(" · ")}>
@@ -270,6 +274,8 @@ export function DevGalleryPage() {
           <ToastSection />
 
           <StatesSection />
+
+          <ProgressSection />
 
           <ListPrimitiveSections />
 

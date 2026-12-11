@@ -1,0 +1,40 @@
+{
+  "categories": [
+    {
+      "key": "classification",
+      "name": { "zh-TW": "分類", "en": "Classification" },
+      "selection": "single",
+      "outputTypes": ["single_label", "multi_label"]
+    },
+    {
+      "key": "regression",
+      "name": { "zh-TW": "回歸", "en": "Regression" },
+      "selection": "single",
+      "outputTypes": ["single_dimension", "multi_dimension"]
+    },
+    {
+      "key": "sequence",
+      "name": { "zh-TW": "序列", "en": "Sequence" },
+      "selection": "multiple",
+      "outputTypes": ["sequence_tagging", "entity_recognition", "relation_identification"]
+    },
+    {
+      "key": "generation",
+      "name": { "zh-TW": "生成", "en": "Generation" },
+      "selection": "multiple",
+      "outputTypes": ["free_text"]
+    }
+  ],
+  "inputTypes": [
+    {
+      "key": "single_item",
+      "name": { "zh-TW": "單一項目", "en": "Single item" },
+      "inputFieldCount": 1
+    },
+    { "key": "item_pair", "name": { "zh-TW": "項目對", "en": "Item pair" }, "inputFieldCount": 2 }
+  ],
+  "autoInputGuess": {
+    "cues": ["text", "content", "sentence", "passage", "document", "body", "context"],
+    "limitWithoutInputType": 1
+  }
+}

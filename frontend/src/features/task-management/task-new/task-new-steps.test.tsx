@@ -1,0 +1,192 @@
+/**
+ * The page frame of New Task (ui-design §元件樹, §操作列, §第二步骨架,
+ * §任務名稱, §畫面狀態; spec task-creation 「四個步驟的操作列與第二步骨架」
+ * 「任務名稱」「建立選項讀取失敗時顯示可重試的面板」). The whole page is
+ * exercised in task-new-view.test.tsx.
+ */
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+
+import { BasicInfoCard } from "./basic-info-card";
+import { StepIndicator } from "./step-indicator";
+import { StepTwoSkeleton } from "./step-two-skeleton";
+import { TaskNameField } from "./task-name-field";
+import { TaskNewHeader } from "./task-new-header";
+import { TaskNewLoadError } from "./task-new-load-error";
+import { TaskNewSkeleton } from "./task-new-skeleton";
+import { WizardActionBar } from "./wizard-action-bar";
+
+function steps(): HTMLElement[] {
+  return within(screen.getByRole("list", { name: "建立步驟" })).getAllByRole("listitem");
+}
+
+function namedSteps(): HTMLElement[] {
+  return steps().filter((item) => item.getAttribute("aria-hidden") !== "true");
+}
+
+function NameHarness() {
+  const [value, setValue] = useState("");
+  return <TaskNameField value={value} maxLength={100} onChange={setValue} />;
+}
+
+describe("header and step progress", () => {
+  it("[03-02-S01] shows 新增任務 and the four steps in order, on step one", () => {
+    render(
+      <>
+        <TaskNewHeader />
+        <StepIndicator current={1} />
+        <BasicInfoCard />
+      </>,
+    );
+
+    expect(screen.getByRole("heading", { level: 1, name: "新增任務" })).toBeInTheDocument();
+    expect(screen.getByText("依序完成四個步驟以建立標記任務")).toBeInTheDocument();
+    expect(namedSteps().map((step) => step.textContent.replace(/^\d/, ""))).toEqual([
+      "基本資料",
+      "標記設定檔",
+      "啟動設定",
+      "標記說明",
+    ]);
+    expect(namedSteps()[0]).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("heading", { level: 2, name: "基本資料" })).toBeInTheDocument();
+  });
+
+  it("[03-02-S05] marks step one done and step two current on step two", () => {
+    render(
+      <>
+        <StepIndicator current={2} />
+        <StepTwoSkeleton />
+      </>,
+    );
+
+    const [first, second] = namedSteps();
+    expect(first).toHaveTextContent("基本資料 已完成");
+    expect(first).not.toHaveAttribute("aria-current");
+    expect(second).toHaveAttribute("aria-current", "step");
+    const card = screen.getByRole("heading", { level: 2, name: "標記設定檔" });
+    expect(card.parentElement?.children).toHaveLength(1);
+  });
+});
+
+describe("WizardActionBar", () => {
+  it("[03-02-S02] shows only Cancel and Next on step one", () => {
+    render(
+      <WizardActionBar step={1} canProceed onCancel={vi.fn()} onBack={vi.fn()} onNext={vi.fn()} />,
+    );
+
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "取消",
+      "下一步",
+    ]);
+  });
+
+  it("不能點的下一步用鍵盤也按不到", async () => {
+    const user = userEvent.setup();
+    const onNext = vi.fn();
+    render(
+      <WizardActionBar
+        step={1}
+        canProceed={false}
+        onCancel={vi.fn()}
+        onBack={vi.fn()}
+        onNext={onNext}
+      />,
+    );
+    const next = screen.getByRole("button", { name: "下一步" });
+
+    expect(next).toBeDisabled();
+    await user.tab();
+    await user.tab();
+    expect(next).not.toHaveFocus();
+    await user.keyboard("{Enter}");
+    await user.click(next);
+    expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it("[03-02-S04][03-02-S05] has Cancel, Back and a disabled Next on step two; Back goes back", async () => {
+    const user = userEvent.setup();
+    const onBack = vi.fn();
+    render(
+      <WizardActionBar
+        step={2}
+        canProceed={false}
+        onCancel={vi.fn()}
+        onBack={onBack}
+        onNext={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "取消",
+      "上一步",
+      "下一步",
+    ]);
+    expect(screen.getByRole("button", { name: "下一步" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "上一步" }));
+    expect(onBack).toHaveBeenCalledOnce();
+  });
+});
+
+describe("loading and failure", () => {
+  it("建立選項回來之前只有骨架: no step progress, field or button", () => {
+    render(<TaskNewSkeleton />);
+
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByTestId("task-new-skeleton")).toBeInTheDocument();
+  });
+
+  it("第一次到達時讀取失敗: a retry panel whose button is disabled while retrying", async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+    const { rerender } = render(<TaskNewLoadError onRetry={onRetry} retrying={false} />);
+
+    expect(screen.getByText("新增任務載入失敗")).toBeInTheDocument();
+    expect(screen.getByText("請重試或稍後再開啟新增任務。")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "重試" }));
+    expect(onRetry).toHaveBeenCalledOnce();
+
+    rerender(<TaskNewLoadError onRetry={onRetry} retrying />);
+    await user.click(screen.getByRole("button", { name: "重試" }));
+    expect(screen.getByRole("button", { name: "重試" })).toHaveAttribute("aria-disabled", "true");
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+});
+
+describe("TaskNameField", () => {
+  it("任務名稱空白時不能前進: a blank name shows no red and no error state", () => {
+    render(<NameHarness />);
+
+    const input = screen.getByRole("textbox", { name: "任務名稱" });
+    expect(input).toHaveAttribute("aria-required", "true");
+    expect(input).not.toHaveAttribute("aria-invalid");
+    expect(input).toHaveAttribute("placeholder", "例：新聞標題情感分類");
+    expect(input).toHaveAccessibleDescription("0 / 100");
+  });
+
+  it("任務名稱最多 100 字: keeps the first 100 characters of a 101-character paste", async () => {
+    const user = userEvent.setup();
+    render(<NameHarness />);
+    const input = screen.getByRole("textbox", { name: "任務名稱" });
+
+    await user.click(input);
+    await user.paste("字".repeat(101));
+
+    expect(input).toHaveValue("字".repeat(100));
+    expect(screen.getByText("100 / 100")).toBeInTheDocument();
+  });
+
+  it("名稱和既有任務相同也能前進: takes any name without a duplicate notice", async () => {
+    const user = userEvent.setup();
+    render(<NameHarness />);
+
+    await user.type(screen.getByRole("textbox", { name: "任務名稱" }), "情感分類");
+
+    expect(screen.getByRole("textbox", { name: "任務名稱" })).toHaveValue("情感分類");
+    expect(screen.getByText("4 / 100")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});

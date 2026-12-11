@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
 import { BackToLoginLink } from "./back-to-login-link";
-import { FieldError } from "../field-error";
+import { FieldError } from "@/components/field-error";
 import { PasswordInput } from "@/components/password-input";
 import { setPasswordErrorKey, type SetPasswordField } from "./set-password-rules";
 import type { SetPasswordCopy } from "./set-password-variant";

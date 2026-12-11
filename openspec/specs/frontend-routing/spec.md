@@ -8,9 +8,9 @@
 
 ### Requirement: 每頁設定瀏覽器標題
 
-每個有畫面的頁面 SHALL 設定瀏覽器標題，格式為「Label Suite — <頁名>」，頁名取自目前介面語言的翻譯，切換語言時跟著換：健康檢查頁、元件展示頁、登入頁（「登入」／`Sign In`）、儀表板（「儀表板」／`Dashboard`）、註冊頁（「建立帳號」／`Create Account`）、驗證連結落地頁（「完成註冊」／`Finish Signing Up`）、申請頁（「忘記密碼」／`Forgot Password`）設定密碼頁（「重設密碼」／`Reset Password`；只有開頁檢查確認是可用的受邀者設定密碼連結後為「設定密碼」／`Set Password`，檢查中、檢查沒有回應與連結不能用時一律為「重設密碼」）、個人設定頁（「個人設定」／`Profile Settings`）、使用者管理頁（「使用者管理」／`User Management`）、角色設定頁（「角色設定」／`Role Settings`）與任務列表（「任務列表」／`Task List`）。
+每個有畫面的頁面 SHALL 設定瀏覽器標題，格式為「Label Suite — <頁名>」，頁名取自目前介面語言的翻譯，切換語言時跟著換：健康檢查頁、元件展示頁、登入頁（「登入」／`Sign In`）、儀表板（「儀表板」／`Dashboard`）、註冊頁（「建立帳號」／`Create Account`）、驗證連結落地頁（「完成註冊」／`Finish Signing Up`）、申請頁（「忘記密碼」／`Forgot Password`）設定密碼頁（「重設密碼」／`Reset Password`；只有開頁檢查確認是可用的受邀者設定密碼連結後為「設定密碼」／`Set Password`，檢查中、檢查沒有回應與連結不能用時一律為「重設密碼」）、個人設定頁（「個人設定」／`Profile Settings`）、使用者管理頁（「使用者管理」／`User Management`）、角色設定頁（「角色設定」／`Role Settings`）、任務列表（「任務列表」／`Task List`）與新增任務（「新增任務」／`New Task`）。
 
-來源：frontend-agent-rules F9；規格 01-01 §語言切換 第 1 條；規格 02-01 §這一頁顯示哪一種版面 第 6 條；`ui-design.md` §無障礙；畫面 artifact 第 4 版 Main.dc.html、Gallery.dc.html；dashboard-shell `ui-design.md` §元件樹、§文案；規格 01-02 §語言切換 第 1 條；self-register `ui-design.md` §i18n 字串（`register.pageName`、`verifyEmail.pageName`）；規格 01-03 §語言切換 第 1 條、§設定新密碼 第 13 條、§資料欄位「連結的種類」、§已確認決議 Q14；reset-password clarification D24；reset-password `ui-design.md` §i18n 字串（`forgotPassword.pageName`、`resetPassword.pageName`、`setPassword.pageName`）；規格 01-04 §頁面的內容 第 1 條；`design/prototype/pages/account/profile.html` 的 `<title>` 與 `pageTitle`；profile-settings clarification P2；規格 06-01、06-02 的頁名（D23 補齊列舉）；規格 03-01 §頁面的內容 第 1 條、Q31；task-list clarification D23。
+來源：frontend-agent-rules F9；規格 01-01 §語言切換 第 1 條；規格 02-01 §這一頁顯示哪一種版面 第 6 條；`ui-design.md` §無障礙；畫面 artifact 第 4 版 Main.dc.html、Gallery.dc.html；dashboard-shell `ui-design.md` §元件樹、§文案；規格 01-02 §語言切換 第 1 條；self-register `ui-design.md` §i18n 字串（`register.pageName`、`verifyEmail.pageName`）；規格 01-03 §語言切換 第 1 條、§設定新密碼 第 13 條、§資料欄位「連結的種類」、§已確認決議 Q14；reset-password clarification D24；reset-password `ui-design.md` §i18n 字串（`forgotPassword.pageName`、`resetPassword.pageName`、`setPassword.pageName`）；規格 01-04 §頁面的內容 第 1 條；`design/prototype/pages/account/profile.html` 的 `<title>` 與 `pageTitle`；profile-settings clarification P2；規格 06-01、06-02 的頁名（D23 補齊列舉）；規格 03-01 §頁面的內容 第 1 條、Q31；task-list clarification D23；規格 03-02 §四個步驟 第 1 條；規格 07-02 §頁籤的標題（英文頁面名稱 `New Task`）；task-new-basics `ui-design.md` §文案。
 
 #### Scenario: 健康檢查頁的瀏覽器標題
 
@@ -73,6 +73,12 @@
 - **THEN** 瀏覽器標題為「Label Suite — 任務列表」；切換為英文後為「Label Suite — Task List」
 - **AND** 列表讀取中與讀取失敗時，瀏覽器標題同樣是「Label Suite — 任務列表」
 
+#### Scenario: 新增任務的瀏覽器標題
+
+- **WHEN** 介面語言為 `zh-TW`，已登入的平台成員開啟 `/task-management/task-new`
+- **THEN** 瀏覽器標題為「Label Suite — 新增任務」；切換為英文後為「Label Suite — New Task」
+- **AND** 建立選項讀取中、讀取失敗與第二步骨架時，瀏覽器標題同樣是「Label Suite — 新增任務」
+
 ### Requirement: 開發頁只在開發模式註冊且不經過守門
 
 前端 SHALL 只在開發模式註冊 `/dev/health`（健康檢查頁）與 `/dev/gallery`（元件展示頁）兩條路由，兩頁不經過登入守門。工作頁籤的開發用夾具頁（`/dev/tabs` 與其下的夾具頁）是唯一的例外：同樣只在開發模式註冊，但 SHALL 經過登入守門、畫在登入後外殼裡，未登入時與其他需要登入的路由一樣導向登入頁。`/` 與任何未註冊的路徑在開發模式與正式建置都 SHALL 依登入狀態導向（見 `auth-guard`），不再導向 `/dev/health`。
@@ -106,9 +112,9 @@
 
 ### Requirement: 正式建置含登入相關頁面且不含開發頁與測試替身
 
-正式建置 SHALL 含登入頁、Google 回調、註冊頁、驗證連結落地頁、申請頁、設定密碼頁、儀表板、個人設定頁、使用者管理頁、角色設定頁、任務列表與依登入狀態導向的根路徑；建置輸出 MUST NOT 含兩個開發頁與工作頁籤夾具頁的程式碼、`/dev/` 路徑字串、模擬伺服器或假資料產生器的程式碼。
+正式建置 SHALL 含登入頁、Google 回調、註冊頁、驗證連結落地頁、申請頁、設定密碼頁、儀表板、個人設定頁、使用者管理頁、角色設定頁、任務列表、新增任務與依登入狀態導向的根路徑；建置輸出 MUST NOT 含兩個開發頁與工作頁籤夾具頁的程式碼、`/dev/` 路徑字串、模擬伺服器或假資料產生器的程式碼。
 
-來源：ADR-005 D1；testing-agent-rules T6；clarification Q1、Q6、Q14；login-auth-guard PL4；dashboard-shell clarification「交給後續產出」（暫時落點由儀表板取代）；規格 01-02 §註冊頁、§註冊成功；self-register `ui-design.md` §頁面與路由；規格 01-03 §申請重設密碼、§設定新密碼；reset-password `ui-design.md` §頁面與路由；workspace-tabs clarification Q1；規格 01-04、06-01、06-02 已上線的頁面（D23 補齊列舉）；規格 03-01；task-list clarification D23。
+來源：ADR-005 D1；testing-agent-rules T6；clarification Q1、Q6、Q14；login-auth-guard PL4；dashboard-shell clarification「交給後續產出」（暫時落點由儀表板取代）；規格 01-02 §註冊頁、§註冊成功；self-register `ui-design.md` §頁面與路由；規格 01-03 §申請重設密碼、§設定新密碼；reset-password `ui-design.md` §頁面與路由；workspace-tabs clarification Q1；規格 01-04、06-01、06-02 已上線的頁面（D23 補齊列舉）；規格 03-01；task-list clarification D23；規格 03-02 §四個步驟；task-new-basics `ui-design.md` §頁面與路由。
 
 #### Scenario: 正式建置剪除開發頁
 
@@ -153,6 +159,11 @@
 
 - **WHEN** 以正式建置的輸出，已登入的系統管理員依序開啟 `/account/profile`、`/admin/user-management`、`/admin/role-settings` 與 `/task-management/task-list`
 - **THEN** 網址都停在原路徑，主標題依序是「個人設定」「使用者管理」「角色設定」「任務列表」，沒有被導回 `/dashboard/dashboard`
+
+#### Scenario: 正式建置含新增任務
+
+- **WHEN** 以正式建置的輸出，已登入的平台成員（`task.create` 開著）開啟 `/task-management/task-new`
+- **THEN** 網址停在 `/task-management/task-new`，主標題是「新增任務」，沒有被導回 `/dashboard/dashboard`
 
 ### Requirement: 換 Email 驗證連結落地頁的瀏覽器標題
 

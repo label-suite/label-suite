@@ -1,0 +1,170 @@
+/**
+ * What the page accepts from a dataset Worker (task-new-basics design D2;
+ * Codex re-review of d92b92be): exact shapes, no key beyond the schema, and
+ * every list and string within its cap. Anything else is unreadable.
+ */
+import { describe, expect, it } from "vitest";
+
+import { analyzeDatasetBytes, PREVIEW_PAGE_CHARACTERS } from "./analyze-dataset";
+import { MISSING_REFS_CAP } from "./field-profile";
+import { datasetSamples } from "./dataset-samples.test-helper";
+import { CELL_RAW_MAX, CELL_TEXT_MAX, REF_MAX } from "./record-views";
+import { SUMMARY_BUDGET, payloadWeight } from "./summary-budget";
+import { MAX_CANDIDATES, MAX_COLUMNS, readWorkerMessage } from "./worker-messages";
+
+const REQUEST = 3;
+
+function result(outcome: unknown): unknown {
+  return { type: "result", requestId: REQUEST, outcome };
+}
+
+/** A real accepted outcome, as the Worker builds it, to bend in each test. */
+function accepted(records: unknown[] = [{ id: "a", text: "x", turns: [{ text: "hi" }] }]) {
+  const bytes = new TextEncoder().encode(JSON.stringify(records));
+  const outcome = analyzeDatasetBytes(bytes, { append: null, sourcePath: null });
+  if (outcome.status !== "accepted" || outcome.summary.source === null) {
+    throw new Error("expected an accepted outcome with a source");
+  }
+  return { outcome, summary: outcome.summary, source: outcome.summary.source };
+}
+
+describe("readWorkerMessage", () => {
+  it("accepts what the Worker builds for every dataset sample", () => {
+    for (const sample of datasetSamples()) {
+      const outcome = analyzeDatasetBytes(sample.bytes, { append: null, sourcePath: null });
+      expect(readWorkerMessage(result(outcome)), sample.fileName).not.toBeNull();
+    }
+  });
+
+  it("accepts the small messages exactly as specified", () => {
+    expect(readWorkerMessage({ type: "progress", requestId: 1, loaded: 5, total: 10 })).toEqual({
+      type: "progress",
+      requestId: 1,
+      loaded: 5,
+      total: 10,
+    });
+    expect(readWorkerMessage({ type: "analyzing", requestId: 1 })).not.toBeNull();
+    expect(
+      readWorkerMessage({
+        type: "preview",
+        requestId: 1,
+        page: { text: "{}", index: 0, count: 1 },
+      }),
+    ).not.toBeNull();
+    expect(readWorkerMessage({ type: "preview", requestId: 1, page: null })).not.toBeNull();
+  });
+
+  it("refuses a key beyond the schema at any level", () => {
+    const { outcome, summary, source } = accepted();
+    const [column, cell] = source.tableRows[0]?.[0] ?? ["", null];
+    const bent = [
+      { type: "analyzing", requestId: 1, extra: true },
+      result({ ...outcome, extra: true }),
+      result({ ...outcome, summary: { ...summary, root: [] } }),
+      result({ ...outcome, summary: { ...summary, source: { ...source, records: [] } } }),
+      result({
+        ...outcome,
+        summary: {
+          ...summary,
+          source: { ...source, tableRows: [[[column, { ...cell, value: "x" }]]] },
+        },
+      }),
+      result({
+        ...outcome,
+        summary: {
+          ...summary,
+          candidates: summary.candidates.map((candidate) => ({ ...candidate, root: {} })),
+        },
+      }),
+      { type: "preview", requestId: 1, page: { text: "", index: 0, count: 1, record: {} } },
+    ];
+    for (const message of bent) expect(readWorkerMessage(message)).toBeNull();
+  });
+
+  it("refuses lists and strings over their caps", () => {
+    const { outcome, summary, source } = accepted();
+    const withSource = (patch: Record<string, unknown>) =>
+      result({ ...outcome, summary: { ...summary, source: { ...source, ...patch } } });
+    const refs = Array.from({ length: MISSING_REFS_CAP + 1 }, (_, index) => ({ row: index + 1 }));
+    const [field] = source.fields;
+    const [column, cell] = source.tableRows[0]?.[0] ?? ["", null];
+    const bent = [
+      withSource({ firstRefs: refs }),
+      withSource({ firstRefs: [{ id: "x".repeat(REF_MAX + 2) }] }),
+      withSource({
+        fields: field === undefined ? [] : [[field[0], { ...field[1], missingRefs: refs }]],
+      }),
+      withSource({ tableRows: [source.tableRows[0], source.tableRows[0], source.tableRows[0]] }),
+      withSource({
+        tableRows: [[[column, { ...cell, raw: "x".repeat(CELL_RAW_MAX + 1) }]]],
+      }),
+      withSource({
+        columns: Array.from({ length: MAX_COLUMNS + 1 }, (_, index) => `c${String(index)}`),
+      }),
+      result({
+        ...outcome,
+        summary: {
+          ...summary,
+          candidates: Array.from({ length: MAX_CANDIDATES + 1 }, () => summary.candidates[0]),
+        },
+      }),
+      {
+        type: "preview",
+        requestId: 1,
+        page: { text: "x".repeat(PREVIEW_PAGE_CHARACTERS + 1), index: 0, count: 1 },
+      },
+      { type: "preview", requestId: 1, page: { text: "", index: 1, count: 1 } },
+      { type: "progress", requestId: 1, loaded: -1, total: 10 },
+    ];
+    for (const message of bent) expect(readWorkerMessage(message)).toBeNull();
+  });
+
+  it("refuses a summary over the total budget even when every list and string is within its cap", () => {
+    const { outcome, summary, source } = accepted();
+    const names = Array.from(
+      { length: MAX_COLUMNS },
+      (_, index) => `${String(index)}${"n".repeat(990)}`,
+    );
+    const cell = {
+      summary: { kind: "text", text: "t".repeat(CELL_TEXT_MAX) },
+      raw: "r".repeat(CELL_RAW_MAX),
+      truncated: true,
+    };
+    const row = names.map((name) => [name, cell]);
+    const heavy = { ...source, columns: names, tableRows: [row, row] };
+    expect(payloadWeight(heavy)).toBeGreaterThan(SUMMARY_BUDGET);
+
+    expect(
+      readWorkerMessage(result({ ...outcome, summary: { ...summary, source: heavy } })),
+    ).toBeNull();
+  });
+
+  it("passes on a file the Worker blocked as unreadable for its size", () => {
+    expect(readWorkerMessage(result({ status: "blocked", reason: "unreadable" }))).toEqual({
+      type: "result",
+      requestId: REQUEST,
+      outcome: { status: "blocked", reason: "unreadable" },
+    });
+  });
+
+  it("refuses a full summary over the budget when its source alone is within it", () => {
+    const { outcome, summary, source } = accepted();
+    const names = Array.from(
+      { length: MAX_COLUMNS },
+      (_, index) => `${String(index)}${"n".repeat(990)}`,
+    );
+    const cell = {
+      summary: { kind: "text", text: "t".repeat(CELL_TEXT_MAX) },
+      raw: "r".repeat(CELL_RAW_MAX),
+      truncated: true,
+    };
+    const lighter = { ...source, columns: names, tableRows: [names.map((name) => [name, cell])] };
+    const path = Array.from({ length: 16 }, (_, index) => `${String(index)}${"p".repeat(990)}`);
+    const candidates = Array.from({ length: MAX_CANDIDATES }, () => ({ path, count: 2, score: 1 }));
+    const full = { candidates, sourcePath: summary.sourcePath, source: lighter };
+    expect(payloadWeight(lighter)).toBeLessThan(SUMMARY_BUDGET);
+    expect(payloadWeight(full)).toBeGreaterThan(SUMMARY_BUDGET);
+
+    expect(readWorkerMessage(result({ ...outcome, summary: full }))).toBeNull();
+  });
+});

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { FieldError } from "../field-error";
+import { FieldError } from "@/components/field-error";
 import { guardLink } from "../guard-link";
 import { PasswordInput } from "@/components/password-input";
 import { RESET_REQUEST_PATH, REGISTER_PATH } from "../paths";

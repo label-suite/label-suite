@@ -6,14 +6,16 @@
 
 /**
  * The explanations: one per blocked sidebar item, one for a profile page that
- * could not be entered, and one for a task list that could not be entered
- * (task-list clarification D6).
+ * could not be entered, one for a task list that could not be entered
+ * (task-list clarification D6), and one for a task creation page that could
+ * not be entered (task-new-basics design D5).
  */
 export const blockedNoticeKinds = [
   "annotation",
   "datasetAnalysis",
   "profileView",
   "taskListView",
+  "taskCreate",
 ] as const;
 
 /** Which explanation the landing page shows. */

@@ -1099,12 +1099,6 @@
       "note": "The task list change verifies the message shown when the list receives the one-time denial state; being sent back from the task detail page is verified by #763, which builds that page."
     },
     {
-      "id": "03-01-S54",
-      "status": "partial",
-      "issue": 759,
-      "note": "The task list change verifies the address New Task opens on a phone; arriving on the new task page is verified by #759, which builds that page."
-    },
-    {
       "id": "03-01-S64",
       "status": "moved",
       "issue": 763,
@@ -1129,10 +1123,75 @@
       "note": "The task list change verifies the Task List name in English on a real tab; the Dataset Analysis List name, the only other page name the workspace-tabs change (#725) handed off for this scenario, is verified by #738, which builds that page."
     },
     {
-      "id": "07-03-S10",
+      "id": "03-02-S01",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the four steps and the sidebar's place are what the signed-in user sees after the real options read."
+    },
+    {
+      "id": "03-02-S04",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because going to step two and back with the real Worker-read file is a browser journey."
+    },
+    {
+      "id": "03-02-S05",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because reaching step two needs a real file read by the real Web Worker."
+    },
+    {
+      "id": "03-02-S10",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the file is chosen through the real file input and kept out before any Worker starts."
+    },
+    {
+      "id": "03-02-S11",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the one-record-per-line file is read by the real Web Worker in the browser."
+    },
+    {
+      "id": "03-02-S12",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because only the browser journey uses a real file one byte over 200 MB."
+    },
+    {
+      "id": "03-02-S14",
+      "owner": "e2e",
+      "note": "Both layers verify the first record's raw content, read-only; e2e owns it because only the browser journey reads it through the real Worker, measures the nearly full window and scrolls every page to the record's last character."
+    },
+    {
+      "id": "03-02-S47",
       "status": "partial",
-      "issue": 759,
-      "note": "The task list change verifies that a user sent back to the task list and blocked there too lands on the dashboard with the task list's own message; the first send-back from the new task page is verified by #759, which builds that page."
+      "issue": 760,
+      "note": "The new task basics change verifies step one keeps the reply-to mapping and counts a null reply_to as no missing value; showing that utterance downstream as a root, not indented, is verified by #760."
+    },
+    {
+      "id": "03-02-S57",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because which output types the creation options offer is decided by the backend's configuration against its output type catalog."
+    },
+    {
+      "id": "03-02-S61",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the leave question is the page's own dialog over the real router and shell."
+    },
+    {
+      "id": "03-02-S62",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because leaving removes the real workspace tab and lands on the real task list with no task created."
+    },
+    {
+      "id": "03-02-S65",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because leaving at once for the real task list is a browser journey."
+    },
+    {
+      "id": "03-02-S181",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because strict UTF-8 decoding of the Big5 bytes runs in the real Web Worker."
+    },
+    {
+      "id": "07-02-S08",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because deduplication across the address bar and the task list entry is only fully observable on the real route."
     }
   ]
 }

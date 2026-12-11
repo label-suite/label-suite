@@ -1,12 +1,18 @@
-"""Routes of the task module (router layer; spec 03-01, api-contract.md).
+"""Routes of the task module (router layer; specs 03-01 and 03-02, api-contract.md).
 
-Every route authorizes with ``task.list.view``, the caller's system-role cell, before any
-parameter is validated: FastAPI runs the dependencies first and validates the route's own
-query and path parameters afterwards, and ``outputType`` is checked against the catalog by
-a dependency declared after the grant (clarification P6). Query parameters are declared
-one by one, so an undeclared one is ignored (A2). The router only turns HTTP into service
-calls and wraps the result in the envelope. Handler docstrings become the published
-operation descriptions, so they stay free of internal names.
+Every route authorizes with one system-role cell of the caller, read on every request:
+
+- The task-list routes (``listTasks``, ``getTaskListAccess``, ``getTaskOutputTypeCatalog``
+  and ``deleteTask``) use ``task.list.view``.
+- The New Task route (``getTaskCreationOptions``) uses ``task.create``; task roles and
+  ``task.list.view`` play no part in it.
+
+The grant comes before any parameter is validated: FastAPI runs the dependencies first and
+validates the route's own query and path parameters afterwards, and ``outputType`` is
+checked against the catalog by a dependency declared after the grant (clarification P6).
+Query parameters are declared one by one, so an undeclared one is ignored (A2). The router
+only turns HTTP into service calls and wraps the result in the envelope. Handler docstrings
+become the published operation descriptions, so they stay free of internal names.
 """
 
 import uuid
@@ -24,6 +30,7 @@ from app.core.schemas import ApiResponse, ErrorResponse, PaginatedResponse
 from app.modules.task.output_types import OutputTypeCatalog, get_output_type_catalog
 from app.modules.task.schemas import (
     MAX_TASK_LIST_LIMIT,
+    TaskCreationOptionsData,
     TaskListAccessData,
     TaskListItem,
     TaskListKeyword,
@@ -32,8 +39,10 @@ from app.modules.task.schemas import (
 )
 from app.modules.task.service import (
     TaskArchiveService,
+    TaskCreationService,
     TaskListService,
     get_task_archive_service,
+    get_task_creation_service,
     get_task_list_service,
 )
 from app.modules.task.statuses import AnnotationStage, TaskStatus
@@ -44,11 +53,14 @@ router = APIRouter()
 
 _ERROR: dict[str, object] = {"model": ErrorResponse}
 REQUIRE_VIEW = require_permission(PermissionKey.TASK_LIST_VIEW)
+REQUIRE_CREATE = require_permission(PermissionKey.TASK_CREATE)
 
 ViewGrant = Annotated[AccessGrant, Depends(REQUIRE_VIEW)]
 Listing = Annotated[TaskListService, Depends(get_task_list_service)]
 Catalog = Annotated[OutputTypeCatalog, Depends(get_output_type_catalog)]
 Archiving = Annotated[TaskArchiveService, Depends(get_task_archive_service)]
+CreateGrant = Annotated[AccessGrant, Depends(REQUIRE_CREATE)]
+Creation = Annotated[TaskCreationService, Depends(get_task_creation_service)]
 TaskId = Annotated[uuid.UUID, Path(alias="taskId", description="The task ID.")]
 
 NO_STORE = "private, no-store"
@@ -174,6 +186,24 @@ async def get_task_output_type_catalog(
     The list, its order and its names come from the platform's configuration.
     """
     data = service.output_type_catalog(_locale(request))
+    _no_store(response, by_language=True)
+    return ok(data, request)
+
+
+@router.get(
+    "/task-creation-options",
+    responses=_headers(**{"Cache-Control": _NO_STORE_HEADER, "Vary": _VARY_HEADER}),
+)
+async def get_task_creation_options(
+    request: Request, response: Response, _grant: CreateGrant, service: Creation
+) -> ApiResponse[TaskCreationOptionsData]:
+    """Return what the New Task page offers, named in the request's language.
+
+    The categories with their output types, the input types, the rule for guessing input
+    fields and the limits of the first step all come from the platform's configuration.
+    Only callers who may create tasks receive them; the decision is made on every call.
+    """
+    data = service.options(_locale(request))
     _no_store(response, by_language=True)
     return ok(data, request)
 

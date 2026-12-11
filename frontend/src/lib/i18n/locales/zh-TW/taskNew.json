@@ -1,0 +1,140 @@
+{
+  "title": "新增任務",
+  "subtitle": "依序完成四個步驟以建立標記任務",
+  "steps": {
+    "label": "建立步驟",
+    "completed": "已完成",
+    "basicInfo": "基本資料",
+    "labelConfig": "標記設定檔",
+    "startup": "啟動設定",
+    "guidelines": "標記說明"
+  },
+  "cards": {
+    "basicInfo": "基本資料",
+    "labelConfig": "標記設定檔"
+  },
+  "actions": {
+    "cancel": "取消",
+    "back": "上一步",
+    "next": "下一步"
+  },
+  "taskName": {
+    "label": "任務名稱",
+    "placeholder": "例：新聞標題情感分類",
+    "count": "{{n}} / {{max}}"
+  },
+  "dataset": {
+    "label": "資料集",
+    "dropZone": "點擊或拖曳上傳資料集",
+    "hint": "僅支援 JSON · 最大 200 MB · UTF-8",
+    "preview": "預覽資料集",
+    "remove": "移除檔案",
+    "reading": "讀取中 {{p}}%",
+    "analyzing": "分析中…",
+    "blocked": {
+      "prefixed": "「{{name}}」：{{message}}",
+      "format": "不支援此格式，請上傳 JSON 檔案（.json）",
+      "size": "檔案超過 200 MB 上限",
+      "encoding": "「{{name}}」不是 UTF-8 編碼，請轉成 UTF-8 後重新上傳",
+      "notJson": "不支援此格式，請上傳 JSON 檔案（.json）",
+      "columns": "欄位不一致：「{{name}}」的欄位與已上傳的檔案不同",
+      "unreadable": "「{{name}}」無法讀取，請重新上傳"
+    },
+    "previewDialog": {
+      "title": "資料集預覽",
+      "subtitle": "顯示第 1 筆原始資料・僅供確認用途",
+      "close": "關閉",
+      "loadMore": "載入更多"
+    }
+  },
+  "fieldPreview": {
+    "title": "欄位預覽・指定欄位角色",
+    "hint": "前 2 筆資料・為每個欄位指定 Evidence / Input / Output 角色・共 {{n}} 筆資料",
+    "source": {
+      "label": "資料列來源",
+      "option": "{{path}} · {{n}} 筆",
+      "candidates": "偵測到 {{n}} 個候選陣列",
+      "unavailable": "「{{name}}」在資料列來源「{{path}}」下取不出紀錄，這個檔案的資料不算進總筆數"
+    },
+    "types": {
+      "string": "字串",
+      "number": "數字",
+      "boolean": "布林",
+      "array": "陣列",
+      "object": "物件",
+      "mixed": "混合",
+      "empty": "—"
+    },
+    "roles": {
+      "unused": "— 不使用 —",
+      "evidence": "Evidence（背景）",
+      "input": "Input（輸入）",
+      "output": "Output（輸出）"
+    },
+    "roleLabel": "角色：{{column}}",
+    "feedback": {
+      "missing": "{{m}}/{{t}} 筆缺值",
+      "examples": "如：{{refs}}",
+      "separator": "、",
+      "present": "全部 {{t}} 筆有值",
+      "coverage": "{{p}}/{{t}} 筆有預標記"
+    },
+    "cell": {
+      "array": "陣列 · {{n}} 筆",
+      "fullInPreview": "完整內容請開預覽"
+    },
+    "listTitle": {
+      "label": "標記清單標題欄位（清單標題）",
+      "auto": "自動（依資料形狀）",
+      "firstItem": "{{column}}（取第 1 則的文字）",
+      "reverted": "原本選定的欄位已不可用，清單標題已改回自動。",
+      "preview": "標記清單預覽",
+      "blank": "（空白）"
+    },
+    "dialogue": {
+      "title": "對話串欄位 ({{column}})",
+      "toggle": "以對話串呈現此輸入欄位",
+      "text": "文字欄位",
+      "speaker": "發言者欄位",
+      "turnId": "發言編號欄位",
+      "replyTo": "回覆對象欄位",
+      "noSpeaker": "發言者：不使用",
+      "noTurnId": "發言編號：使用陣列序號",
+      "noReplyTo": "回覆對象：不使用",
+      "noText": "—"
+    }
+  },
+  "selection": {
+    "category": "大分類（可多選）",
+    "inputType": "輸入類型（單選）",
+    "outputType": "輸出類型",
+    "chooseCategory": "請先選擇大分類"
+  },
+  "conditions": {
+    "inputType": "請先選擇輸入類型",
+    "noRecords": "找不到資料列：JSON 中沒有可辨識的物件陣列",
+    "tooFewRecords": "資料集至少要 2 筆資料，目前只有 {{count}} 筆",
+    "inputCount": "輸入類型是「{{name}}」，請恰好指定 {{count}} 個輸入欄位（目前 {{current}} 個）",
+    "missing": "{{role}}欄位「{{column}}」有 {{count}} 筆缺值，請補齊資料或把它改成「不使用」",
+    "roles": {
+      "input": "輸入",
+      "evidence": "背景"
+    }
+  },
+  "leave": {
+    "title": "離開此頁面？",
+    "description": "你有尚未儲存的變更，離開將會遺失所有已填寫的內容。",
+    "keep": "繼續編輯",
+    "leave": "離開"
+  },
+  "denied": {
+    "title": "無法開啟新增任務",
+    "description": "目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。",
+    "back": "回任務列表"
+  },
+  "loadError": {
+    "title": "新增任務載入失敗",
+    "description": "請重試或稍後再開啟新增任務。",
+    "retry": "重試"
+  }
+}

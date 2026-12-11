@@ -2470,6 +2470,209 @@
         "title": "SessionUserData",
         "type": "object"
       },
+      "TaskAutoInputGuess": {
+        "additionalProperties": false,
+        "description": "The rule for guessing input fields from column names; nothing else is guessed.\n\nAttributes:\n    cues: Lower-case words; a column whose name contains one, ignoring case, matches.\n    limit_without_input_type: How many input fields are guessed before an input type\n        is chosen; afterwards the input type's ``input_field_count`` is the limit.",
+        "properties": {
+          "cues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cues",
+            "type": "array"
+          },
+          "limitWithoutInputType": {
+            "title": "Limitwithoutinputtype",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cues",
+          "limitWithoutInputType"
+        ],
+        "title": "TaskAutoInputGuess",
+        "type": "object"
+      },
+      "TaskCategoryOption": {
+        "additionalProperties": false,
+        "description": "One New Task category and the output types under it, in configuration order.\n\nAttributes:\n    key: The stable key, lower-case letters and underscores only.\n    name: The name in the request's language.\n    selection: ``single`` when one of its output types may be chosen, ``multiple``\n        when any number may.\n    output_types: Its output types; each output type sits in exactly one category.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outputTypes": {
+            "items": {
+              "$ref": "#/components/schemas/TaskCreationOutputType"
+            },
+            "title": "Outputtypes",
+            "type": "array"
+          },
+          "selection": {
+            "enum": [
+              "single",
+              "multiple"
+            ],
+            "title": "Selection",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "selection",
+          "outputTypes"
+        ],
+        "title": "TaskCategoryOption",
+        "type": "object"
+      },
+      "TaskCreationLimits": {
+        "additionalProperties": false,
+        "description": "The three limits of the first New Task step.\n\nAttributes:\n    task_name_max_length: The most characters a task name may have.\n    dataset_file_max_bytes: The largest dataset file, in bytes.\n    dataset_min_records: The fewest records the merged dataset may have.",
+        "properties": {
+          "datasetFileMaxBytes": {
+            "title": "Datasetfilemaxbytes",
+            "type": "integer"
+          },
+          "datasetMinRecords": {
+            "title": "Datasetminrecords",
+            "type": "integer"
+          },
+          "taskNameMaxLength": {
+            "title": "Tasknamemaxlength",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "taskNameMaxLength",
+          "datasetFileMaxBytes",
+          "datasetMinRecords"
+        ],
+        "title": "TaskCreationLimits",
+        "type": "object"
+      },
+      "TaskCreationOptionsData": {
+        "additionalProperties": false,
+        "description": "What the New Task page offers, from the platform's configuration only.\n\nNo user, task, dataset or permission-matrix content is part of it.\n\nAttributes:\n    categories: The categories, in configuration order.\n    input_types: The input types, in configuration order.\n    auto_input_guess: The rule for guessing input fields.\n    limits: The three limits.",
+        "properties": {
+          "autoInputGuess": {
+            "$ref": "#/components/schemas/TaskAutoInputGuess"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/TaskCategoryOption"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "inputTypes": {
+            "items": {
+              "$ref": "#/components/schemas/TaskInputTypeOption"
+            },
+            "title": "Inputtypes",
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/TaskCreationLimits"
+          }
+        },
+        "required": [
+          "categories",
+          "inputTypes",
+          "autoInputGuess",
+          "limits"
+        ],
+        "title": "TaskCreationOptionsData",
+        "type": "object"
+      },
+      "TaskCreationOptionsDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskCreationOptionsData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskCreationOptionsDataResponse",
+        "type": "object"
+      },
+      "TaskCreationOutputType": {
+        "additionalProperties": false,
+        "description": "One output type offered under a New Task category, named in one language.\n\nIt carries no tag ``group``: that belongs to the task list, not to the categories.\n\nAttributes:\n    key: The output-type catalog key.\n    name: The catalog name of the key in the request's language.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "TaskCreationOutputType",
+        "type": "object"
+      },
+      "TaskInputTypeOption": {
+        "additionalProperties": false,
+        "description": "One input type of a new task.\n\nAttributes:\n    key: The stable key, the task configuration's ``input_type``.\n    name: The name in the request's language.\n    input_field_count: How many input fields it takes exactly; positive.",
+        "properties": {
+          "inputFieldCount": {
+            "title": "Inputfieldcount",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "inputFieldCount"
+        ],
+        "title": "TaskInputTypeOption",
+        "type": "object"
+      },
       "TaskListAccessData": {
         "additionalProperties": false,
         "description": "The caller's own ``task.create`` cell, which decides whether New Task is shown.\n\nNothing else about the matrix is part of it: no other cell, role or matrix version.\n\nAttributes:\n    can_create_task: Whether the caller's system role has ``task.create`` on.",
@@ -6144,6 +6347,102 @@
         "summary": "Create Session",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/api/v1/task-creation-options": {
+      "get": {
+        "description": "Return what the New Task page offers, named in the request's language.\n\nThe categories with their output types, the input types, the rule for guessing input\nfields and the limits of the first step all come from the platform's configuration.\nOnly callers who may create tasks receive them; the decision is made on every call.",
+        "operationId": "getTaskCreationOptions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCreationOptionsDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task Creation Options",
+        "tags": [
+          "task"
         ]
       }
     },

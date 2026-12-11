@@ -36,8 +36,9 @@
  * - Three groups of journeys change the matrix in a way another journey would
  *   notice, so each runs in its own project, chained after the chromium
  *   project in this order (task-list design decision 13; role-ceiling-fixed-cells
- *   design decision 7): task-management/task-list-matrix.spec.ts closes the
- *   task list's viewing cell for a whole system role (matrix-exclusive);
+ *   design decision 7): task-management/task-list-matrix.spec.ts and
+ *   task-new-matrix.spec.ts close the task list's viewing cell and the create
+ *   cell for a whole system role, one spec at a time (matrix-exclusive);
  *   admin/role-settings-ceiling-save.spec.ts saves the whole matrix, which
  *   would hand a version conflict to any save running beside it
  *   (matrix-ceiling); admin/role-settings-stored-ceiling.spec.ts writes a
@@ -74,8 +75,15 @@ const isCI = Boolean(process.env.CI);
 /** What the default run never collects as specs. */
 const DEV_IGNORE = ["shared/**", "node_modules/**", "public-entry/**"];
 
-/** The spec whose journeys close permission cells for a whole system role. */
-const MATRIX_EXCLUSIVE = ["task-management/task-list-matrix.spec.ts"];
+/**
+ * The specs whose journeys close permission cells for a whole system role.
+ * They run one at a time (the project's `workers: 1`): each closes cells the
+ * other's journeys need open.
+ */
+const MATRIX_EXCLUSIVE = [
+  "task-management/task-list-matrix.spec.ts",
+  "task-management/task-new-matrix.spec.ts",
+];
 /** The spec whose journeys save the whole matrix around the PRD ceiling. */
 const MATRIX_CEILING = ["admin/role-settings-ceiling-save.spec.ts"];
 /** The spec whose journey stores a task cell outside the ceiling on: the matrix is refused meanwhile. */
@@ -187,6 +195,7 @@ function devServerConfig(): Config {
       {
         name: "matrix-exclusive",
         testMatch: MATRIX_EXCLUSIVE,
+        workers: 1,
         testIgnore: [...DEV_IGNORE, ...MATRIX_CEILING, ...MATRIX_CORRUPT],
         use: { ...devices["Desktop Chrome"] },
         dependencies: ["chromium"],

@@ -115,6 +115,33 @@ describe("任務列表的語言檔啟動時就在 (task-list 5.4)", () => {
   });
 });
 
+describe("新增任務的語言檔啟動時就在 (task-new-basics 4.1)", () => {
+  it("has the subtitle, the leave title and the category prompt at start-up, in both languages", () => {
+    const instance = mod.initI18n();
+
+    expect(instance.t("subtitle", { ns: "taskNew", lng: "zh-TW" })).toBe(
+      "依序完成四個步驟以建立標記任務",
+    );
+    expect(instance.t("subtitle", { ns: "taskNew", lng: "en" })).toBe(
+      "Complete four steps to create an annotation task",
+    );
+    expect(instance.t("leave.title", { ns: "taskNew", lng: "zh-TW" })).toBe("離開此頁面？");
+    expect(instance.t("leave.title", { ns: "taskNew", lng: "en" })).toBe("Leave this page?");
+    expect(instance.t("selection.chooseCategory", { ns: "taskNew", lng: "zh-TW" })).toBe(
+      "請先選擇大分類",
+    );
+    expect(instance.t("selection.chooseCategory", { ns: "taskNew", lng: "en" })).toBe(
+      "Please select a category first",
+    );
+    expect(instance.t("blocked.taskCreate", { ns: "appShell", lng: "zh-TW" })).toBe(
+      "無權限建立任務",
+    );
+    expect(instance.t("blocked.taskCreate", { ns: "appShell", lng: "en" })).toBe(
+      "You don't have permission to create tasks.",
+    );
+  });
+});
+
 describe("註冊頁與落地頁的文字在 auth 語言檔 (the register page's half)", () => {
   it("has the register title and the closed notice's title at start-up, in both languages", () => {
     const instance = mod.initI18n();

@@ -13,6 +13,7 @@ const NAMESPACES = [
   "profile",
   "systemHealth",
   "taskList",
+  "taskNew",
 ];
 const LANGUAGES = ["en", "zh-TW"];
 
