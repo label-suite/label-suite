@@ -20,9 +20,8 @@ from app.core.upload_storage import UploadStorage, UploadStorageError
 from app.modules.account.models import AccountAvatarReclaimCandidate, User
 from app.modules.account.repository import (
     AsyncAvatarReclaimRepository,
-    AvatarReclaimRepository,
-    UserRepository,
 )
+from app.modules.account.repository.account_lock import AccountRowLock, SyncAccountRowLock
 from app.modules.account.schemas import ProfileUpdateRequest
 from app.modules.account.service.avatar import AvatarReference, avatar_scope
 from app.modules.account.service.avatar_reclaim import AvatarReclaimOutcome, AvatarReclaimService
@@ -220,7 +219,7 @@ async def test_database_lock_rejection_discards_only_the_losing_batch(
     owner = (await add_user(account_db)).id
     await write(service(account_db, tmp_path), owner, "original", png())
     async with AsyncSession(migrated_engine) as locker:
-        assert await UserRepository(locker).lock(owner)
+        assert await AccountRowLock(locker).acquire(owner)
         if migrated_engine.dialect.name == "postgresql":
             await account_db.execute(select(func.set_config("lock_timeout", "100ms", True)))
         with pytest.raises(AccountUpdateConflictError):
@@ -239,7 +238,7 @@ async def test_worker_lock_timeout_keeps_the_current_avatar_readable(
     await write(service(account_db, tmp_path), owner, "current", png())
 
     with worker_session(worker) as db:
-        locked = AvatarReclaimRepository(db).lock_user_and_get_avatar(owner)
+        locked = SyncAccountRowLock(db).acquire(owner)
         assert locked is not None
         if migrated_engine.dialect.name == "postgresql":
             await account_db.execute(select(func.set_config("lock_timeout", "100ms", True)))

@@ -20,11 +20,17 @@ from app.core.auth import AuthenticationRequiredError, Principal
 from app.core.db import get_db
 from app.core.passwords import PasswordHasher
 from app.modules.account.repository import (
+    Credentials,
     EmailChangeRequestRepository,
     PasswordTokenRepository,
     UserRepository,
 )
-from app.modules.account.service.account_gate import may_sign_in
+from app.modules.account.service.account_gate import (
+    AccountGateRefused,
+    AccountRequirement,
+    AccountWriteGate,
+    may_sign_in,
+)
 from app.modules.account.service.errors import AccountUpdateConflictError
 from app.modules.account.service.reauth_limit import (
     ReauthLimitService,
@@ -46,9 +52,11 @@ class PasswordChangeService:
         sessions: Ends the other sessions in the same transaction.
         reauth: Checks the current password under the per-session attempt limit.
         hasher: Hashes the new password; a ``PasswordHasher`` when omitted.
-        users: Reads and conditionally updates the account; over ``db`` when omitted.
+        users: Reads and updates the account; over ``db`` when omitted.
         tokens: Invalidates the one-time password links; over ``db`` when omitted.
         email_changes: Cancels the pending Email change; over ``db`` when omitted.
+        gate: The account write gate; over ``db`` when omitted (tests pass one with a
+            pausing row lock, testing-agent-rules T6).
     """
 
     def __init__(
@@ -61,6 +69,7 @@ class PasswordChangeService:
         users: UserRepository | None = None,
         tokens: PasswordTokenRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,
+        gate: AccountWriteGate | None = None,
     ) -> None:
         self._db = db
         self._sessions = sessions
@@ -69,6 +78,7 @@ class PasswordChangeService:
         self._users = users or UserRepository(db)
         self._tokens = tokens or PasswordTokenRepository(db)
         self._email_changes = email_changes or EmailChangeRequestRepository(db)
+        self._gate = gate or AccountWriteGate(db)
 
     async def change(
         self,
@@ -104,23 +114,23 @@ class PasswordChangeService:
         if user is None or not may_sign_in(user):
             raise AuthenticationRequiredError
         user_id = user.id
-        read_version = user.credential_version
-        read_hash = user.hashed_password
-        if read_hash is not None:
-            await self._reauth.verify_current_password(principal, read_hash, current_password)
+        read = Credentials.of(user)
+        if read.hashed_password is not None:
+            await self._reauth.verify_current_password(
+                principal, read.hashed_password, current_password
+            )
         new_hash = await self._hasher.hash(new_password)
         try:
-            stored = await self._users.set_password_if_unchanged(
-                user_id,
-                credential_version=read_version,
-                current_hash=read_hash,
-                new_hash=new_hash,
-            )
-            if not stored:
-                raise AccountUpdateConflictError
-            await self._tokens.invalidate_open_for_user_by_user_id(user_id, now)
-            await self._email_changes.delete_for_user_by_user_id(user_id)
-            await self._sessions.revoke_others_by_user_id(user_id, principal.session_id, now)
+            try:
+                account = await self._gate.enter(
+                    user_id, AccountRequirement(state="may_sign_in", credentials=read)
+                )
+            except AccountGateRefused:
+                raise AccountUpdateConflictError from None
+            await self._users.set_password(account, new_hash, bump=False)
+            await self._tokens.invalidate_open_for_user(account, now)
+            await self._email_changes.delete_for_user(account)
+            await self._sessions.revoke_others(account, principal.session_id, now)
             await self._db.commit()
         except BaseException:
             await self._db.rollback()

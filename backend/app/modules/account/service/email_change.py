@@ -44,7 +44,12 @@ from app.modules.account.repository import (
     UserRepository,
 )
 from app.modules.account.schemas import PendingEmailChangeData
-from app.modules.account.service.account_gate import may_sign_in
+from app.modules.account.service.account_gate import (
+    AccountGateRefused,
+    AccountRequirement,
+    AccountWriteGate,
+    may_sign_in,
+)
 from app.modules.account.service.email_change_limit import (
     EmailChangeLimitService,
     get_email_change_limit_service,
@@ -144,6 +149,8 @@ class EmailChangeService:
         mail: The mail entry; ``enqueue`` is called only after the commit.
         users: Reads the account and looks the new Email up; over ``db`` when omitted.
         requests: Stores the pending change; over ``db`` when omitted.
+        gate: The account write gate; over ``db`` when omitted (tests pass one with a
+            pausing row lock, testing-agent-rules T6).
     """
 
     def __init__(
@@ -157,6 +164,7 @@ class EmailChangeService:
         mail: MailService,
         users: UserRepository | None = None,
         requests: EmailChangeRequestRepository | None = None,
+        gate: AccountWriteGate | None = None,
     ) -> None:
         self._db = db
         self._policy = policy
@@ -166,6 +174,7 @@ class EmailChangeService:
         self._mail = mail
         self._users = users or UserRepository(db)
         self._requests = requests or EmailChangeRequestRepository(db)
+        self._gate = gate or AccountWriteGate(db)
 
     async def submit(
         self,
@@ -315,17 +324,21 @@ class EmailChangeService:
     async def _write(
         self, user_id: uuid.UUID, credentials: Credentials, new_email: str, now: datetime
     ) -> _Written:
-        """Lock the account if its credentials are unchanged, replace the change, commit.
+        """Enter the gate with the credentials read, replace the change, commit.
 
         The ``users`` row is locked before the pending change, as in every credential
-        change that cancels it.
+        change that cancels it. Each attempt enters the gate again.
 
         Raises:
-            AccountUpdateConflictError: The credentials are no longer ``credentials``.
+            AccountUpdateConflictError: The credentials are no longer ``credentials``, or
+                the account may no longer sign in.
             IntegrityError: A concurrent submit inserted the account's row first.
         """
-        if not await self._users.lock_if_credentials_unchanged(user_id, credentials):
-            raise AccountUpdateConflictError
+        requirement = AccountRequirement(state="may_sign_in", credentials=credentials)
+        try:
+            account = await self._gate.enter(user_id, requirement)
+        except AccountGateRefused:
+            raise AccountUpdateConflictError from None
         current = await self._requests.get_for_user(user_id)
         previous = None if current is None else EmailChangeSnapshot.of(current)
         raw_token = new_opaque_token()
@@ -336,7 +349,7 @@ class EmailChangeService:
             expires_at=self._policy.expires_at(now),
             last_sent_at=now,
         )
-        await self._requests.replace_by_user_id(row)
+        await self._requests.replace(account, row)
         await self._db.commit()
         return _Written(raw_token=raw_token, previous=previous)
 

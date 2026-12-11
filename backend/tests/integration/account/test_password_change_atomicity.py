@@ -22,7 +22,7 @@ from app.core.auth import Principal
 from app.core.passwords import PasswordHasher
 from app.core.tokens import AccessTokenCodec, TokenKeys, hash_token
 from app.modules.account.models import User
-from app.modules.account.repository import PasswordTokenRepository, UserRepository
+from app.modules.account.repository import LockedAccount, PasswordTokenRepository, UserRepository
 from app.modules.account.service import (
     AccountUpdateConflictError,
     CurrentPasswordInvalidError,
@@ -53,8 +53,8 @@ class RevocationFailedError(RuntimeError):
 class FailingSessions(SessionService):
     """A real ``SessionService`` whose ``revoke_others`` fails after the other writes."""
 
-    async def revoke_others_by_user_id(
-        self, user_id: uuid.UUID, keep_session_id: uuid.UUID, now: datetime
+    async def revoke_others(
+        self, account: LockedAccount, keep_session_id: uuid.UUID, now: datetime
     ) -> int:
         raise RevocationFailedError
 

@@ -25,7 +25,11 @@ from app.core.passwords import PasswordHasher
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.mail import MailService
 from app.modules.account.models import AccountEmailChangeRequest
-from app.modules.account.repository import EmailChangeRequestRepository, UserRepository
+from app.modules.account.repository import (
+    EmailChangeRequestRepository,
+    LockedAccount,
+    UserRepository,
+)
 from app.modules.account.service import (
     EmailChangeLimitService,
     EmailChangeMailComposer,
@@ -104,12 +108,12 @@ class StartingRequests(EmailChangeRequestRepository):
         self.task: asyncio.Task[None] | None = None
         self.finished_before_write: bool | None = None
 
-    async def replace_by_user_id(self, row: AccountEmailChangeRequest) -> None:
+    async def replace(self, account: LockedAccount, row: AccountEmailChangeRequest) -> None:
         """Start the concurrent work, give it time to reach the lock, then replace."""
         self.task = asyncio.create_task(self._concurrent())
         done, _ = await asyncio.wait({self.task}, timeout=0.5)
         self.finished_before_write = bool(done)
-        await super().replace_by_user_id(row)
+        await super().replace(account, row)
 
 
 @pytest.fixture

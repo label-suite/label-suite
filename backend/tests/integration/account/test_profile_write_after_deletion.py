@@ -5,8 +5,8 @@ profile save locks the ``users`` row, after any avatar upload was staged and pub
 Meanwhile an administrator deactivates and deletes the account. When the save resumes it
 locks and re-reads a row that may no longer sign in, so it must refuse with ``401
 AUTH_REQUIRED``, write no personal data back over the anonymised row and discard the
-uploaded avatar, leaving no object outside the reclaim candidates. The pause is a
-``UserRepository`` subclass handed to the service's constructor; the administrator's
+uploaded avatar, leaving no object outside the reclaim candidates. The pause is an
+``AccountRowLock`` subclass handed to the service's gate; the administrator's
 writes run on their own session; nothing in ``app`` is patched.
 """
 
@@ -25,9 +25,11 @@ from app.core.auth import AuthenticationRequiredError, Principal
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.core.upload_storage import UploadStorage
 from app.modules.account.models import AccountAvatarReclaimCandidate
-from app.modules.account.repository import UserRepository
+from app.modules.account.repository import LockedAccount
+from app.modules.account.repository.account_lock import AccountRowLock
 from app.modules.account.schemas import ProfileUpdateRequest
 from app.modules.account.service import SessionService, UserAdminService, UserDeletionService
+from app.modules.account.service.account_gate import AccountWriteGate
 from app.modules.account.service.email_change import EmailChangePolicy
 from app.modules.account.service.profile import ProfileService
 from tests.conftest import TEST_AUTH_SECRET
@@ -40,19 +42,19 @@ KEYS = TokenKeys.derive(SecretStr(TEST_AUTH_SECRET))
 NOW = datetime(2026, 12, 7, 3, 0, tzinfo=UTC)
 
 
-class PausingUsers(UserRepository):
+class PausingLock(AccountRowLock):
     """Runs ``before_lock`` once, right before the first lock, then locks as usual."""
 
     def __init__(self, session: AsyncSession, before_lock: Callable[[], Awaitable[None]]):
         super().__init__(session)
         self._before_lock: Callable[[], Awaitable[None]] | None = before_lock
 
-    async def lock(self, user_id: uuid.UUID) -> bool:
+    async def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
         """Hand control to ``before_lock`` the first time, then lock."""
         if self._before_lock is not None:
             pending, self._before_lock = self._before_lock, None
             await pending()
-        return await super().lock(user_id)
+        return await super().acquire(user_id)
 
 
 def _files(root: Path) -> list[Path]:
@@ -84,7 +86,7 @@ async def test_a_save_resumed_after_the_deletion_writes_nothing(
             policy=EmailChangePolicy(),
             email_change_available=False,
             storage=UploadStorage(root),
-            users=PausingUsers(db, admin_deactivates_and_deletes),
+            gate=AccountWriteGate(db, lock=PausingLock(db, admin_deactivates_and_deletes)),
         )
         fields = ProfileUpdateRequest.model_validate({"name": "Ann L.", "contactInfo": "Line: ann"})
         with pytest.raises(AuthenticationRequiredError):

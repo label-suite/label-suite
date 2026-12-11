@@ -25,7 +25,7 @@ from app.core.passwords import PasswordHasher
 from app.core.tokens import TokenKeys
 from app.mail import MailService
 from app.modules.account.models import AccountEmailChangeRequest
-from app.modules.account.repository import EmailChangeRequestRepository
+from app.modules.account.repository import EmailChangeRequestRepository, LockedAccount
 from app.modules.account.service import (
     AccountUpdateConflictError,
     EmailChangeLimitService,
@@ -55,12 +55,12 @@ class CollidingRequests(EmailChangeRequestRepository):
         self.collisions = collisions
         self.replaced = 0
 
-    async def replace_by_user_id(self, row: AccountEmailChangeRequest) -> None:
+    async def replace(self, account: LockedAccount, row: AccountEmailChangeRequest) -> None:
         """Collide like a concurrent insert, then behave normally."""
         self.replaced += 1
         if self.replaced <= self.collisions:
             raise IntegrityError("INSERT", {}, Exception("duplicate key"))
-        await super().replace_by_user_id(row)
+        await super().replace(account, row)
 
 
 def _service(

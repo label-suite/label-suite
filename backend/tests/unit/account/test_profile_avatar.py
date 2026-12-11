@@ -23,7 +23,7 @@ from app.core.upload_storage import (
     UploadValidationError,
 )
 from app.modules.account.models import AccountAvatarReclaimCandidate
-from app.modules.account.repository import AsyncAvatarReclaimRepository
+from app.modules.account.repository import AsyncAvatarReclaimRepository, LockedAccount
 from app.modules.account.schemas import ProfileUpdateRequest
 from app.modules.account.service import avatar
 from app.modules.account.service.avatar_reclaim import AvatarReclaimPolicy
@@ -37,16 +37,16 @@ LIMIT = 5 * 1024 * 1024
 
 class _CandidateRecorder:
     def __init__(self) -> None:
-        self.calls: list[tuple[uuid.UUID, str, datetime, datetime]] = []
+        self.calls: list[tuple[LockedAccount, str, datetime, datetime]] = []
 
-    async def upsert_by_user_id(
+    async def upsert(
         self,
-        user_id: uuid.UUID,
+        account: LockedAccount,
         object_key: str,
         detached_at: datetime,
         eligible_at: datetime,
     ) -> None:
-        self.calls.append((user_id, object_key, detached_at, eligible_at))
+        self.calls.append((account, object_key, detached_at, eligible_at))
 
 
 @pytest.mark.parametrize(
@@ -217,7 +217,7 @@ async def test_profile_uses_the_injected_avatar_reclaim_retention(tmp_path: Path
             await profile.update_avatar(owner, fields, (BytesIO(png(7)), "new.png"), detached_at)
 
         [(candidate_owner, _object_key, recorded_detached_at, eligible_at)] = recorder.calls
-        assert candidate_owner == owner
+        assert candidate_owner.id == owner
         assert recorded_detached_at == detached_at
         assert eligible_at == detached_at + timedelta(hours=6)
     finally:
