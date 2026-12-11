@@ -14,11 +14,17 @@ from fastapi import Depends
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth import AuthenticationRequiredError
 from app.core.db import get_db
 from app.core.notification_events import NotificationEventKey, configurable_events
 from app.modules.account.models import AccountNotificationPreference
-from app.modules.account.repository import NotificationPreferenceRepository
+from app.modules.account.repository import LockedAccount, NotificationPreferenceRepository
 from app.modules.account.schemas import NotificationPreferenceItem, NotificationPreferencesData
+from app.modules.account.service.account_gate import (
+    AccountGateRefused,
+    AccountRequirement,
+    AccountWriteGate,
+)
 
 __all__ = ["NotificationPreferenceService", "get_notification_preference_service"]
 
@@ -33,6 +39,8 @@ class NotificationPreferenceService:
         db: The request's session.
         events: The configurable events in page order; the registry's when omitted.
         preferences: Reads and replaces the rows; over ``db`` when omitted.
+        gate: The account write gate; over ``db`` when omitted (tests pass one with a
+            pausing row lock, testing-agent-rules T6).
     """
 
     def __init__(
@@ -41,8 +49,10 @@ class NotificationPreferenceService:
         *,
         events: Sequence[NotificationEventKey] | None = None,
         preferences: NotificationPreferenceRepository | None = None,
+        gate: AccountWriteGate | None = None,
     ) -> None:
         self._db = db
+        self._gate = gate or AccountWriteGate(db)
         self._events = tuple(events) if events is not None else configurable_events()
         self._preferences = preferences or NotificationPreferenceRepository(db)
 
@@ -64,10 +74,13 @@ class NotificationPreferenceService:
             items: Already validated: every configurable event exactly once.
 
         Side effects:
-            Deletes the account's rows and inserts one per item; commits. On a primary
-            key collision with a concurrent save, rolls back and redoes it once.
+            Enters the account write gate, then deletes the account's rows and inserts
+            one per item; commits. On a primary key collision with a concurrent save,
+            rolls back and redoes it once, entering the gate again.
 
         Raises:
+            AuthenticationRequiredError: The account was deactivated or deleted after
+                authorization; nothing is written.
             sqlalchemy.exc.IntegrityError: The redo collided as well.
         """
         wanted = {str(item.event_key): (item.in_app_enabled, item.email_enabled) for item in items}
@@ -82,7 +95,8 @@ class NotificationPreferenceService:
                 for key, (in_app, email) in wanted.items()
             ]
             try:
-                await self._preferences.replace_for_user(user_id, rows)
+                account = await self._enter(user_id)
+                await self._preferences.replace_for_user(account, rows)
                 await self._db.commit()
             except IntegrityError:
                 await self._db.rollback()
@@ -91,6 +105,14 @@ class NotificationPreferenceService:
             else:
                 break
         return self._data(wanted)
+
+    async def _enter(self, user_id: uuid.UUID) -> LockedAccount:
+        """Enter the gate for the caller; refuse one deactivated or deleted meanwhile."""
+        try:
+            return await self._gate.enter(user_id, AccountRequirement(state="may_sign_in"))
+        except AccountGateRefused:
+            await self._db.rollback()
+            raise AuthenticationRequiredError from None
 
     def _data(self, stored: Mapping[str, tuple[bool, bool]]) -> NotificationPreferencesData:
         events = [

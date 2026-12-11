@@ -7,6 +7,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import AccountNotificationPreference
+from app.modules.account.repository.locked_account import LockedAccount, ensure_held
 
 __all__ = ["NotificationPreferenceRepository"]
 
@@ -31,17 +32,20 @@ class NotificationPreferenceRepository:
         return list(result.scalars())
 
     async def replace_for_user(
-        self, user_id: uuid.UUID, rows: Sequence[AccountNotificationPreference]
+        self, account: LockedAccount, rows: Sequence[AccountNotificationPreference]
     ) -> None:
-        """Delete the account's rows, then stage and flush ``rows`` in their place.
+        """Delete the locked account's rows, then stage and flush ``rows`` in their place.
 
         Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
             sqlalchemy.exc.IntegrityError: Another transaction inserted one of the same
                 primary keys first (PostgreSQL only; SQLite holds one write lock).
         """
+        ensure_held(account, self._session)
         await self._session.execute(
             delete(AccountNotificationPreference).where(
-                AccountNotificationPreference.user_id == user_id
+                AccountNotificationPreference.user_id == account.id
             )
         )
         self._session.add_all(rows)

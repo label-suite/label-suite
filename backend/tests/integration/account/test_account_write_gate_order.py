@@ -172,3 +172,24 @@ async def test_completing_a_registration_locks_the_new_account_before_its_sessio
     started = verbs.index(("INSERT INTO", "account_session"))
     locks = [i for i, write in enumerate(writes) if is_lock_of(write, user_id)]
     assert locks and inserted < locks[0] < started, [write.statement for write in writes]
+
+
+async def test_saving_notification_preferences_locks_the_account_first(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    browser, user = await signed_in(client, account_db)
+    keys = (
+        "annotation_completed",
+        "review_completed",
+        "trial_completed",
+        "formal_annotation_completed",
+        "annotation_list_assigned",
+        "review_list_assigned",
+    )
+    events = [{"eventKey": key, "inAppEnabled": False, "emailEnabled": True} for key in keys]
+    with recorded_writes() as writes:
+        response = await browser.request(
+            "PUT", "/api/v1/notification-preferences", json={"events": events}, csrf=True
+        )
+    assert response.status_code == 200, response.text
+    assert_locked_first(writes, user.id)
