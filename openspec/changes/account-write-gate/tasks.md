@@ -734,6 +734,17 @@
   - 8.3 的子類別 grep 為 0；`grep -rn "@sealed_service" backend/app/modules/account/service` 恰為 18 處。[@backend-developer]
   - 已落地的紀錄：8.4 的子類別違規樣本是字串，原本字面含 `class X(SessionService)`，會被這條 grep 命中。樣本改以 `SERVICE = "SessionService"` 組字串，檢查內容不變，grep 只看真正的類別定義，結果為 0。
 
+- [x] 8.8 入口與列鎖不能刪除，也不能被類別屬性遮住（Codex 第六次審查；維護者裁定 13：修這一輪後劃定信任邊界）
+  - 依據：Codex 第六次審查（c0072ee3）找到 `type.__setattr__(ProfileService, "_gate", weaker)` 之後 `object.__delattr__(service, "_gate")`，`service._gate` 就解析到類別屬性，執行時與 G6 都沒擋。維護者裁定 13：這一輪修掉，之後劃定信任邊界，更深的反射手法交給審查。
+  - 執行時（先寫測試，`backend/tests/integration/account/test_account_write_gate_seams.py`，兩種資料庫）：
+    - `sealed_service` 另掛 `__delattr__`：刪除 `_gate` 丟 `AttributeError("account_gate_not_removable")`（選新訊息，和「重新綁定」分開），其他屬性照常刪。
+    - 兩個入口的 `__delattr__`：刪除 `_lock` 丟 `AttributeError("account_gate_lock_not_removable")`。
+    - 讓實例的 `_gate` 一定勝過類別屬性：選最簡單的做法，裝飾時類別本身定義 `_gate` 就丟 `TypeError("account_gate_class_attribute")`；不寫 `__getattribute__`，因為刪除已經擋下。執行時擋不了直接呼叫 `type.__setattr__` 事後在類別上放 `_gate` 再以 `object.__delattr__` 刪實例的，這一段由 G6 擋。
+  - G6（先寫測試，`backend/tests/unit/test_account_write_gate_seam_checks.py`）：全 `app/` 擋 `type.__setattr__`／`type.__delattr__`／`object.__delattr__` 帶字面 `"_gate"`、`"_lock"`；`del x._gate` 全 `app/` 擋，`del x._lock` 照 8.4 的範圍只在 `app/modules/account/` 擋。Codex 的兩步寫法列為違規樣本。
+  - 文件：`backend-modules.mdx` 新增一列決策紀錄、較早的列不動，正文補三個訊息與 G6 新項；B16 裡發現式測試的路徑改正為 `backend/tests/integration/account/test_account_service_discovery.py`。
+  - **接下來由 technical-writer 同步 B16 的「只靠審查」清單**（信任邊界之外的反射手法）。
+  - 驗證：後端全套檢查七項兩種資料庫（PostgreSQL 0 skipped）、CI `semgrep` job 的三個步驟。[@backend-developer]
+
 ## Workflow follow-up
 
 - 全部 task 完成且工作區乾淨後，交由 code-reviewer 審查（Codex，`codex exec`）；修正由實作角色另開 commit。
