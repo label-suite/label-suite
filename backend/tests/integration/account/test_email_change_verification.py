@@ -32,6 +32,7 @@ from tests.support.email_change import (
     submit,
     verify,
 )
+from tests.support.locked import locked
 from tests.support.mail import PublishSpy
 from tests.support.profile import assert_error, set_user, signed_in
 
@@ -289,7 +290,7 @@ async def test_01_04_s89_an_administrators_change_cancels_the_pending_one(
     await account_db.execute(
         update(User).where(User.id == user.id).values(email="admin-set@example.com")
     )
-    await EmailChangeRequestRepository(account_db).delete_for_user_by_user_id(user.id)
+    await EmailChangeRequestRepository(account_db).delete_for_user(await locked(account_db, user))
     await account_db.commit()
 
     _assert_unusable(await verify(registration_client, token))

@@ -100,8 +100,9 @@ async def test_the_conditional_use_succeeds_only_once(account_db: AsyncSession) 
     tokens = PasswordTokenRepository(account_db)
     at = T0 + timedelta(minutes=5)
 
-    first = await tokens.use_if_usable(row.id, at)
-    second = await tokens.use_if_usable(row.id, at + timedelta(seconds=1))
+    account = await locked(account_db, user)
+    first = await tokens.use_if_usable(account, row.id, at)
+    second = await tokens.use_if_usable(account, row.id, at + timedelta(seconds=1))
     await account_db.commit()
 
     assert (first, second) == (True, False)
@@ -131,7 +132,9 @@ async def test_the_conditional_use_refuses_a_link_that_is_not_usable(
         ),
     )
 
-    used = await PasswordTokenRepository(account_db).use_if_usable(row.id, now)
+    used = await PasswordTokenRepository(account_db).use_if_usable(
+        await locked(account_db, user), row.id, now
+    )
     await account_db.commit()
 
     assert used is False

@@ -215,16 +215,3 @@ class EmailChangeRequestRepository:
             .execution_options(synchronize_session=False)
         )
         return rowcount(result)
-
-    async def delete_for_user_by_user_id(self, user_id: uuid.UUID) -> int:
-        """Delete the account's pending change, if any; cancelling it.
-
-        Returns:
-            How many rows were deleted (0 or 1).
-        """
-        result = await self._session.execute(
-            delete(AccountEmailChangeRequest)
-            .where(AccountEmailChangeRequest.user_id == user_id)
-            .execution_options(synchronize_session=False)
-        )
-        return rowcount(result)

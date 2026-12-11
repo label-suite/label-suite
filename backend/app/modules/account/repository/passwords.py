@@ -95,19 +95,27 @@ class PasswordTokenRepository:
         row = result.one_or_none()
         return None if row is None else (row[0], row[1])
 
-    async def use_if_usable(self, token_id: uuid.UUID, now: datetime) -> bool:
-        """Mark the link used at ``now`` if it is open and not yet expired.
+    async def use_if_usable(
+        self, account: LockedAccount, token_id: uuid.UUID, now: datetime
+    ) -> bool:
+        """Mark the locked account's link used at ``now`` if it is open and not expired.
 
         One conditional ``UPDATE``: of two concurrent calls only one sees a row count of 1.
-        Whether the account may sign in is not checked here.
+        Whether the account may sign in is checked by the gate that locked it.
 
         Returns:
             Whether this call used it.
+
+        Raises:
+            StaleAccountLockError: ``account`` is not held by this session's open
+                transaction.
         """
+        ensure_held(account, self._session)
         result = await self._session.execute(
             update(AccountPasswordToken)
             .where(
                 AccountPasswordToken.id == token_id,
+                AccountPasswordToken.user_id == account.id,
                 AccountPasswordToken.used_at.is_(None),
                 AccountPasswordToken.invalidated_at.is_(None),
                 AccountPasswordToken.expires_at > now,

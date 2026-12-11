@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import User
-from tests.factories.accounts import PLAIN, add_user
+from tests.factories.accounts import PLAIN, add_password_link, add_user
 from tests.support.browser import Browser
 from tests.support.email_change import resend as resend_change
 from tests.support.email_change import rewind, submit
@@ -34,6 +34,7 @@ from tests.support.google_link import (
 )
 from tests.support.google_oidc import FakeGoogle
 from tests.support.mail import PublishSpy
+from tests.support.password_reset import redeem_link
 from tests.support.profile import signed_in
 from tests.support.registration import VERIFICATIONS_PATH, submitted_token
 from tests.support.resend import FakeResend
@@ -207,4 +208,15 @@ async def test_resending_the_email_change_mail_locks_the_account_first(
     with recorded_writes() as writes:
         response = await resend_change(browser)
     assert response.status_code == 201, response.text
+    assert_locked_first(writes, user.id)
+
+
+async def test_setting_a_password_with_a_link_locks_the_account_first(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    user = await add_user(account_db)
+    raw = await add_password_link(account_db, user)
+    with recorded_writes() as writes:
+        response = await redeem_link(client, raw)
+    assert response.status_code == 200, response.text
     assert_locked_first(writes, user.id)

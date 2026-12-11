@@ -20,6 +20,7 @@ import pytest
 from app.modules.account.models import AccountPasswordToken, User
 from app.modules.account.repository import LockedAccount
 from app.modules.account.service import LinkUnusableError, PasswordLinkService
+from app.modules.account.service.account_gate import AccountWriteGate
 
 NOW = datetime(2026, 11, 29, 8, 0, tzinfo=UTC)
 CANDIDATE = "NewSecret123"
@@ -56,6 +57,13 @@ def _link(user: User, **overrides: Any) -> AccountPasswordToken:
     return AccountPasswordToken(**values)
 
 
+class _Transaction:
+    """The one open transaction of the ``Recorder`` session double."""
+
+    parent = None
+    is_active = True
+
+
 @dataclass
 class Recorder:
     """Session, repository, hasher and session-service doubles sharing one event log."""
@@ -70,6 +78,16 @@ class Recorder:
     def __post_init__(self) -> None:
         if self.link is None:
             self.link = _link(self.user)
+        self.transaction = _Transaction()
+
+    def get_transaction(self) -> "_Transaction":
+        return self.transaction
+
+    def get_nested_transaction(self) -> None:
+        return None
+
+    async def acquire(self, user_id: uuid.UUID) -> LockedAccount:
+        return LockedAccount(user_id, self.user, cast(Any, self), cast(Any, self.transaction))
 
     async def commit(self) -> None:
         self.events.append("commit")
@@ -89,17 +107,15 @@ class Recorder:
         assert self.link is not None
         return (self.link, self.user) if self.known else None
 
-    async def use_if_usable(self, token_id: uuid.UUID, now: datetime) -> bool:
+    async def use_if_usable(
+        self, account: LockedAccount, token_id: uuid.UUID, now: datetime
+    ) -> bool:
         self.events.append("use_if_usable")
         return self.usable
 
     async def invalidate_open_for_user_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
         self.events.append("invalidate_open_for_user")
         return 0
-
-    async def delete_for_user_by_user_id(self, user_id: uuid.UUID) -> int:
-        self.events.append("delete_for_user")
-        return 1
 
     async def revoke_all_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
         self.events.append("revoke_all")
@@ -125,7 +141,12 @@ class Recorder:
 def _service(recorder: Recorder) -> PasswordLinkService:
     double = cast(Any, recorder)
     return PasswordLinkService(
-        double, sessions=double, hasher=double, tokens=double, email_changes=double
+        double,
+        sessions=double,
+        hasher=double,
+        tokens=double,
+        email_changes=double,
+        gate=AccountWriteGate(double, lock=double),
     )
 
 
