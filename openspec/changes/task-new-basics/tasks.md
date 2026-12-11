@@ -286,7 +286,7 @@
     - `frontend/src/lib/i18n/locales.test.ts`：鍵集一致涵蓋十一組
     - `use-task-creation-options.test.tsx`：每次掛載都送請求、`403` 回報無權限、換語言時舊名稱留到新的回來
   - 驗證：`pnpm --filter frontend test src/lib/i18n/ src/features/task-management/task-new/`。[@frontend-developer]
-- [ ] 4.2 頁首、進度指示、骨架、載入失敗、操作列、第二步骨架與任務名稱（ui-design §元件樹、§操作列、§第二步骨架、§任務名稱、§畫面狀態；Q17）：
+- [x] 4.2 頁首、進度指示、骨架、載入失敗、操作列、第二步骨架與任務名稱（ui-design §元件樹、§操作列、§第二步骨架、§任務名稱、§畫面狀態；Q17）：
   - 在 `frontend/src/features/task-management/task-new/` 新增：`task-new-header.tsx`、`step-indicator.tsx`、`task-new-skeleton.tsx`、`task-new-load-error.tsx`、`wizard-action-bar.tsx`、`step-two-skeleton.tsx`、`basic-info-card.tsx`、`task-name-field.tsx`。
   - 「下一步」不能點時用原生 `disabled`；換步時焦點移到新卡片標題。
   - 先寫同目錄測試 `task-new-steps.test.tsx`：
