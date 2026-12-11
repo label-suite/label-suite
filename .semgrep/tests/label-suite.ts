@@ -18,3 +18,32 @@ const password = "";
 
 // ok: label-suite-hardcoded-secret
 const appName = "label-suite";
+
+// Structural false positives that forced agents to contort code (#1015). Each
+// snippet is the pre-fix text from the commit named beside it.
+
+// ok: label-suite-hardcoded-secret
+const showLabel = t(isPassword ? "register.hidePassword" : "register.hideConfirmPassword"); // fb2fdfe4 (#723): i18n ternary
+
+// ok: label-suite-hardcoded-secret
+export type CurrentPasswordError = "password.wrongCurrent" | "reauth.limited"; // 544b71fd (#867): type name and string union
+
+// ok: label-suite-hardcoded-secret
+const row = expect.objectContaining({ email, passwordSetupPending: false, status: "active" }); // 9e592958 (#728): next key's value read as this key's
+
+// Real hardcoded secrets that must keep being caught.
+
+// ruleid: label-suite-hardcoded-secret
+const client = new ApiClient({ baseUrl, apiKey: "sk-live-4f9a8c7e2b1d" });
+
+// ruleid: label-suite-hardcoded-secret
+export const DB_PASSWORD = "Pr0d-hunter2!";
+
+// ruleid: label-suite-hardcoded-secret
+const headers = { "x-api-token": "ghp_16C7e42F292c6912E7710c838347Ae178B4a" };
+
+// ruleid: label-suite-hardcoded-secret
+const jwtSecret: string = "change-me-super-secret";
+
+// ruleid: label-suite-hardcoded-secret
+const dbPassword: string = "change-me";
