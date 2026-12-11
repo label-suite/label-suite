@@ -6,11 +6,9 @@ in ``SessionPolicy``. ``SessionService.start`` leaves the commit to the sign-in 
 that owns the transaction; ``refresh`` and ``logout`` own theirs and commit.
 """
 
-import json
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Annotated, get_args
 
 from fastapi import Depends, Request
@@ -46,6 +44,7 @@ from app.modules.account.service.errors import (
     SessionExpiredError,
     SessionInvalidError,
 )
+from app.modules.account.service.session_values import IssuedSession, SessionPolicy, SourceInfo
 
 __all__ = [
     "AccountPrincipalLoader",
@@ -56,91 +55,6 @@ __all__ = [
     "get_session_service",
     "session_data",
 ]
-
-_ADDRESS_LIMIT = 64
-_USER_AGENT_LIMIT = 512
-_ROLES: frozenset[str] = frozenset(get_args(SystemRole))
-
-
-@dataclass(frozen=True)
-class SessionPolicy:
-    """The session limits (spec 01-05 §登入狀態能撐多久; system-design T5).
-
-    Attributes:
-        absolute_limit: How long a session lasts from sign-in, whatever happens.
-        idle_limit: How long a session survives without a refresh.
-        access_ttl: How long one access token lasts.
-        refresh_grace: How long after a refresh token's first use a second use still
-            counts as another tab of the same browser.
-        max_grace_reissue: How many extra tokens one refresh token may give within the
-            grace period.
-    """
-
-    absolute_limit: timedelta = timedelta(days=90)
-    idle_limit: timedelta = timedelta(days=7)
-    access_ttl: timedelta = timedelta(minutes=15)
-    refresh_grace: timedelta = timedelta(seconds=30)
-    max_grace_reissue: int = 1
-
-    def is_expired(self, started_at: datetime, last_seen_at: datetime, now: datetime) -> bool:
-        """Return whether either limit has been reached at ``now``."""
-        return now >= started_at + self.absolute_limit or now >= last_seen_at + self.idle_limit
-
-    def refresh_expiry(self, started_at: datetime, now: datetime) -> datetime:
-        """Return when a refresh token issued at ``now`` expires; never past 90 days."""
-        return min(now + self.idle_limit, started_at + self.absolute_limit)
-
-    def access_expiry(self, started_at: datetime, now: datetime) -> datetime:
-        """Return when an access token issued at ``now`` expires; never past 90 days."""
-        return min(now + self.access_ttl, started_at + self.absolute_limit)
-
-    def within_grace(self, consumed_at: datetime, now: datetime) -> bool:
-        """Return whether ``now`` is within the grace period after ``consumed_at``."""
-        return now - consumed_at <= self.refresh_grace
-
-
-@dataclass(frozen=True)
-class SourceInfo:
-    """Where a sign-in came from; stored as personal data on the session.
-
-    Attributes:
-        address: The client address as seen by the API (after trusted proxies).
-        user_agent: The ``User-Agent`` header, possibly empty.
-    """
-
-    address: str
-    user_agent: str
-
-    def serialise(self) -> str:
-        """Return the truncated JSON text stored in ``account_session.source_info``."""
-        return json.dumps(
-            {
-                "address": self.address[:_ADDRESS_LIMIT],
-                "userAgent": self.user_agent[:_USER_AGENT_LIMIT],
-            },
-            ensure_ascii=False,
-        )
-
-
-@dataclass(frozen=True)
-class IssuedSession:
-    """The credentials of a session just started or refreshed; the router sets the cookies.
-
-    Attributes:
-        session_id: The login session.
-        access_token: The access JWT.
-        refresh_token: The raw refresh token; only its hash is stored.
-        csrf_token: The CSRF value bound to the session.
-        expires_at: When the refresh token expires; the cookies live until then.
-        user: The account, so the router can build the four response fields.
-    """
-
-    session_id: uuid.UUID
-    access_token: str
-    refresh_token: str
-    csrf_token: str
-    expires_at: datetime
-    user: User
 
 
 class SessionService:
@@ -196,27 +110,6 @@ class SessionService:
         # No ORM relationship orders the inserts, so the session row goes in first.
         await self._db.flush()
         return await self._issue(account.user, row, now, account=account)
-
-    async def start_by_user_id(
-        self, user: User, source: SourceInfo, now: datetime
-    ) -> IssuedSession:
-        """Begin a new session for ``user`` with its first refresh token.
-
-        Side effects:
-            Stages one ``account_session`` and one ``account_refresh_token`` row and
-            flushes; does not commit (the caller owns the transaction).
-        """
-        row = AccountSession(
-            id=uuid.uuid4(),
-            user_id=user.id,
-            started_at=now,
-            last_seen_at=now,
-            source_info=source.serialise(),
-        )
-        self._sessions.add_by_user_id(row)
-        # No ORM relationship orders the inserts, so the session row goes in first.
-        await self._db.flush()
-        return await self._issue(user, row, now)
 
     async def refresh(self, raw_refresh: str, now: datetime) -> IssuedSession:
         """Extend the session that ``raw_refresh`` belongs to and rotate the token.
@@ -397,40 +290,13 @@ class SessionService:
         """
         return await self._sessions.revoke_all_for_user_by_user_id(user_id, now)
 
-    async def erase_source_info_by_user_id(self, user_id: uuid.UUID) -> int:
-        """Clear the sign-in source of every session of the account, when it is deleted.
-
-        Side effects:
-            Stages the update; the sessions stay, and nothing is committed.
-
-        Returns:
-            How many sessions were cleared.
-        """
-        return await self._sessions.clear_source_info_for_user_by_user_id(user_id)
-
-    async def revoke_others_by_user_id(
-        self, user_id: uuid.UUID, keep_session_id: uuid.UUID, now: datetime
-    ) -> int:
-        """End every active session of the account except ``keep_session_id``.
-
-        Used when the caller changes the password from the profile: this device stays
-        signed in, every other one must sign in again (spec 01-05 Q9). Not a logout.
-
-        Side effects:
-            Stages the update; never writes ``logged_out_at`` and does not commit.
-
-        Returns:
-            How many sessions were ended.
-        """
-        return await self._sessions.revoke_all_except_by_user_id(user_id, keep_session_id, now)
-
     async def _issue(
         self,
         user: User,
         session: AccountSession,
         now: datetime,
         *,
-        account: LockedAccount | None = None,
+        account: LockedAccount,
     ) -> IssuedSession:
         raw = new_opaque_token()
         expires_at = self._policy.refresh_expiry(session.started_at, now)
@@ -441,10 +307,7 @@ class SessionService:
             issued_at=now,
             expires_at=expires_at,
         )
-        if account is None:
-            self._tokens.add_by_user_id(token)
-        else:
-            self._tokens.add(account, token)
+        self._tokens.add(account, token)
         await self._db.flush()
         access = self._codec.issue(
             user_id=user.id,
@@ -462,6 +325,9 @@ class SessionService:
             expires_at=expires_at,
             user=user,
         )
+
+
+_ROLES: frozenset[str] = frozenset(get_args(SystemRole))
 
 
 def _system_role(stored: str) -> SystemRole:

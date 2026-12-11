@@ -103,31 +103,8 @@ class AsyncAvatarReclaimRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        await self.upsert_by_user_id(account.id, object_key, detached_at, eligible_at)
-
-    async def upsert_by_user_id(
-        self,
-        user_id: uuid.UUID,
-        object_key: str,
-        detached_at: datetime,
-        eligible_at: datetime,
-    ) -> None:
-        """Insert a candidate or atomically keep each timestamp's later value.
-
-        Args:
-            user_id: Account that owns the private avatar object.
-            object_key: Complete opaque key of that object.
-            detached_at: Time of the committed profile detachment.
-            eligible_at: Earliest allowed reclamation time.
-
-        Returns:
-            None. The statement is staged in the caller's transaction.
-
-        Raises:
-            RuntimeError: The session uses a database tier unsupported by the app.
-        """
         values: dict[str, object] = {
-            "user_id": user_id,
+            "user_id": account.id,
             "object_key": object_key,
             "detached_at": detached_at,
             "eligible_at": eligible_at,
@@ -223,22 +200,10 @@ class AvatarReclaimRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        return self.delete_by_user_id(account.id, object_key)
-
-    def delete_by_user_id(self, user_id: uuid.UUID, object_key: str) -> int:
-        """Delete one exact candidate without committing.
-
-        Args:
-            user_id: Candidate owner.
-            object_key: Candidate's complete opaque object key.
-
-        Returns:
-            Number of deleted rows, zero or one.
-        """
         result = self._session.execute(
             delete(AccountAvatarReclaimCandidate)
             .where(
-                AccountAvatarReclaimCandidate.user_id == user_id,
+                AccountAvatarReclaimCandidate.user_id == account.id,
                 AccountAvatarReclaimCandidate.object_key == object_key,
             )
             .execution_options(synchronize_session=False)

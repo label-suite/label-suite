@@ -157,11 +157,7 @@ class ManagedUserRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        return await self.set_name_by_user_id(account.id, name)
-
-    async def set_name_by_user_id(self, user_id: uuid.UUID, name: str) -> bool:
-        """Store ``name``; return whether the account's row was updated."""
-        return await self._set(user_id, name=name)
+        return await self._set(account.id, name=name)
 
     async def set_role(self, account: LockedAccount, role: str) -> bool:
         """Store ``role`` on the locked account; return whether its row was updated.
@@ -171,11 +167,7 @@ class ManagedUserRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        return await self.set_role_by_user_id(account.id, role)
-
-    async def set_role_by_user_id(self, user_id: uuid.UUID, role: str) -> bool:
-        """Store ``role``; return whether the account's row was updated."""
-        return await self._set(user_id, role=role)
+        return await self._set(account.id, role=role)
 
     async def deactivate_if_active(self, account: LockedAccount) -> bool:
         """Deactivate the locked account if it is active; return whether it was.
@@ -185,18 +177,8 @@ class ManagedUserRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        return await self.deactivate_if_active_by_user_id(account.id)
-
-    async def deactivate_if_active_by_user_id(self, user_id: uuid.UUID) -> bool:
-        """Deactivate the account and raise its credential version, if it is active.
-
-        The new credential version stops every access token of the account at once.
-
-        Returns:
-            Whether the row was updated.
-        """
         return await self._set(
-            user_id,
+            account.id,
             User.is_active.is_(True),
             is_active=False,
             credential_version=User.credential_version + 1,
@@ -210,11 +192,7 @@ class ManagedUserRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        return await self.activate_if_inactive_by_user_id(account.id)
-
-    async def activate_if_inactive_by_user_id(self, user_id: uuid.UUID) -> bool:
-        """Activate the account if it is inactive; return whether the row was updated."""
-        return await self._set(user_id, User.is_active.is_(False), is_active=True)
+        return await self._set(account.id, User.is_active.is_(False), is_active=True)
 
     async def code_taken(self, code: str) -> bool:
         """Return whether another account already holds the deletion code ``code``."""
@@ -233,7 +211,23 @@ class ManagedUserRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        return await self.anonymize_if_deactivated_by_user_id(account.id, values)
+        return await self._set(
+            account.id,
+            User.is_active.is_(False),
+            User.anonymized_at.is_(None),
+            User.is_seeder.is_(False),
+            anonymized_at=values.anonymized_at,
+            anonymized_code=values.code,
+            name=values.name,
+            email=values.email,
+            contact_info="",
+            avatar_url=None,
+            google_subject=None,
+            google_email=None,
+            hashed_password=None,
+            credential_version=User.credential_version + 1,
+            updated_at=values.anonymized_at,
+        )
 
     async def anonymize_if_deactivated_by_user_id(
         self, user_id: uuid.UUID, values: AnonymizedValues

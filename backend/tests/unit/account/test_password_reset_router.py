@@ -23,7 +23,7 @@ from starlette.types import Message, Receive, Scope, Send
 
 from app.mail import DispatchStatus, MailDispatch, MailMessage
 from app.main import create_app
-from app.modules.account.models import AccountPasswordToken, User
+from app.modules.account.models import User
 from app.modules.account.repository import LockedAccount
 from app.modules.account.service import (
     PasswordResetMailComposer,
@@ -79,9 +79,6 @@ class Recorder:
         return 0
 
     def add(self, *rows: object) -> None:
-        return None
-
-    def add_by_user_id(self, row: AccountPasswordToken) -> None:
         return None
 
     async def enqueue(self, message: MailMessage) -> MailDispatch:

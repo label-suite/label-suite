@@ -31,6 +31,7 @@ from app.modules.account.service.profile import ProfileService
 from tests.conftest import make_test_database_settings
 from tests.factories.accounts import add_user, reload_user
 from tests.support.avatars import png
+from tests.support.locked import locked
 
 pytestmark = pytest.mark.integration
 
@@ -358,21 +359,22 @@ async def test_earlier_or_equal_retry_never_moves_the_candidate_deadline_earlier
     object_key = f"{'a' * 32}-{'b' * 32}"
     detached_at = datetime(2026, 12, 2, 8, 0, tzinfo=UTC)
     repository = AsyncAvatarReclaimRepository(account_db)
+    account = await locked(account_db, owner)
 
-    await repository.upsert_by_user_id(
-        owner,
+    await repository.upsert(
+        account,
         object_key,
         detached_at,
         detached_at + timedelta(hours=24),
     )
-    await repository.upsert_by_user_id(
-        owner,
+    await repository.upsert(
+        account,
         object_key,
         detached_at - timedelta(hours=5),
         detached_at + timedelta(hours=19),
     )
-    await repository.upsert_by_user_id(
-        owner,
+    await repository.upsert(
+        account,
         object_key,
         detached_at,
         detached_at + timedelta(hours=24),

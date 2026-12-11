@@ -91,8 +91,8 @@ async def test_an_inactive_account_is_rewritten_in_place(account_db: AsyncSessio
     user = await _full(account_db)
     created, version = user.created_at, user.credential_version
 
-    changed = await ManagedUserRepository(account_db).anonymize_if_deactivated_by_user_id(
-        user.id, _values(user)
+    changed = await ManagedUserRepository(account_db).anonymize_if_deactivated(
+        await locked(account_db, user), _values(user)
     )
     await account_db.commit()
 
@@ -134,8 +134,8 @@ async def test_an_account_that_may_not_be_anonymised_is_left_alone(
         await set_user(account_db, user.id, anonymized_at=NOW, anonymized_code="R4TW9P")
     before = _snapshot(await reload_user(account_db, user.id))
 
-    changed = await ManagedUserRepository(account_db).anonymize_if_deactivated_by_user_id(
-        user.id, _values(user)
+    changed = await ManagedUserRepository(account_db).anonymize_if_deactivated(
+        await locked(account_db, user), _values(user)
     )
     await account_db.commit()
 

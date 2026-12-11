@@ -85,7 +85,7 @@
 - 2.2–2.7 是遷移，各自把自己的既有測試照共同約定「既有測試的機械改動」改完，每個 task 結束時 mypy 與測試都是綠的。
 - 過渡做法照 design D10：舊方法先改名 `_by_user_id`，每個 task 把自己的呼叫者換到新版本。
 
-- [ ] 2.1 每條路徑先鎖帳號、重查失敗的錯誤對應（新增測試，紅燈；spec `backend-code-boundaries`「改帳號的寫入先鎖住帳號並在鎖內重查」「重查失敗時各路徑回原本的錯誤」「登入時帳號的憑證剛被改過」「降級與停用先鎖管理員集合再鎖目標」「每日頭像回收經同步入口鎖住帳號」「不經入口的寫入照常」；sd §並發測試 表第 2 列）
+- [x] 2.1 每條路徑先鎖帳號、重查失敗的錯誤對應（新增測試，紅燈；spec `backend-code-boundaries`「改帳號的寫入先鎖住帳號並在鎖內重查」「重查失敗時各路徑回原本的錯誤」「登入時帳號的憑證剛被改過」「降級與停用先鎖管理員集合再鎖目標」「每日頭像回收經同步入口鎖住帳號」「不經入口的寫入照常」；sd §並發測試 表第 2 列）
   - 新增 `backend/tests/integration/account/test_account_write_gate_order.py`：
     - 以 engine 的 `before_cursor_execute` 記錄語句。對本組的經入口路徑（#1–#4、#6、#8、#9、#13–#15、#19–#23）斷言：交易裡第一個寫到帳號資料表的語句，是對目標帳號列的鎖定。
     - #20 降級與 #21 前面多管理員集合。#15 前面允許重設申請紀錄。
@@ -100,13 +100,13 @@
     - 同步版對已匿名化的帳號照常回收。
     - 這些行為現在已成立，所以這個檔是回歸防護，開工時不必是紅燈。
   - 驗證：兩種資料庫各跑這兩個檔。順序測試在遷移前因為第一個寫入不是鎖定而紅燈；2.7 結束時兩個檔都要全綠。[@backend-developer]
-- [ ] 2.2 寫入方法的新簽章與過渡版本（sd §元件清單「帳號擁有資料的 repository 寫入方法」與 `UserRepository`、`ManagedUserRepository`、`AvatarReclaimRepository`、`AvatarOrphanSweepRepository`、`AccountSessionRepository`／`RefreshTokenRepository`、`PasswordTokenRepository`、`SessionService` 列；design D10）
+- [x] 2.2 寫入方法的新簽章與過渡版本（sd §元件清單「帳號擁有資料的 repository 寫入方法」與 `UserRepository`、`ManagedUserRepository`、`AvatarReclaimRepository`、`AvatarOrphanSweepRepository`、`AccountSessionRepository`／`RefreshTokenRepository`、`PasswordTokenRepository`、`SessionService` 列；design D10）
   - 適用範圍：sd 表列的寫入方法中，第一個參數要改成 `account: LockedAccount`、而且第 2 組有呼叫者的方法。
   - 把這些方法的舊版改名成 `<name>_by_user_id`，`backend/app/` 與 `backend/tests/` 的所有呼叫點跟著改名（純改名）。再以原名加上新版本：第一個參數是 `account: LockedAccount`，開頭呼叫 `ensure_held(account, self._session)`。
   - 新增 `UserRepository` 的 `set_profile`、`set_avatar`、`set_password`、`link_google`、`change_google`、`set_google_email`、`change_email`，以及 `AccountSessionRepository` 的 `log_out`、`end_without_logout`。
   - 只有第 3 組路徑在用的 `replace_for_user`、`rotate_if_cooled`、`restore`、`take_if_usable`、`PasswordTokenRepository.use_if_usable`，本 task 不動。
   - 驗證：`cd backend && uv run mypy --strict app`；兩種資料庫各跑 `uv run pytest tests/integration/account/ tests/unit/account/ -m 'not redis'`，2.1 以外的通過數與開工前相同；上表每個替身都已覆寫兩個名字。[@backend-developer]
-- [ ] 2.3 登入與登入狀態（#1–#5、#17；sd §25 條路徑的遷移 對應列）
+- [x] 2.3 登入與登入狀態（#1–#5、#17；sd §25 條路徑的遷移 對應列）
   - 改 `service/session.py`：
     - 刪除 `lock_for_sign_in`、`_lock_for_refresh`。
     - `start`、`revoke_all`、`revoke_others`、`erase_source_info` 改成收 `LockedAccount` 的新版本；這四個方法照 2.2 的做法保留過渡版本。
@@ -119,7 +119,7 @@
     - `test_self_service_after_deletion.py` 延續登入狀態那一段的 `PausingSessions`
     - 以共同約定的 grep 找到、呼叫本 task 方法的其他行
   - 驗證：`cd backend && uv run mypy --strict app`；兩種資料庫各跑 `uv run pytest tests/integration/account/ tests/unit/account/ -m 'not redis' --ignore=tests/integration/account/test_account_write_gate_order.py --ignore=tests/integration/account/test_account_write_gate_failures.py`。2.1 的兩個檔要等 2.7 才全綠，2.3–2.6 不跑它們。[@backend-developer]
-- [ ] 2.4 個人資料、改密碼、送出新 Email（#6、#8、#9）
+- [x] 2.4 個人資料、改密碼、送出新 Email（#6、#8、#9）
   - `service/profile.py`：刪除 `_locked_account`，上傳在交易外做完才 `enter`。
   - `service/password_change.py`：讀、驗、雜湊都在交易外，之後 `set_password(account, …, bump=False)`；刪除 `set_password_if_unchanged`。
   - `service/email_change.py` 的送出：每一輪 `enter`；刪除 `lock_if_credentials_unchanged`。
@@ -134,7 +134,7 @@
     - `test_email_change_conflict.py`
     - `test_email_change_cancellation.py`
   - 驗證：同 2.3。[@backend-developer]
-- [ ] 2.5 連結與更換 Google 帳號、申請重設密碼（#13、#14、#15）
+- [x] 2.5 連結與更換 Google 帳號、申請重設密碼（#13、#14、#15）
   - `service/google_link.py`、`service/google_change.py`：Google 往返在交易外；刪除 `link_google_if_unchanged`。
   - `service/password_reset.py`：刪除 `_locked`，每一輪 `enter(account_id, S, email=normalized)`。
   - 既有測試的機械改動：
@@ -147,7 +147,7 @@
     - `backend/tests/unit/account/test_password_reset_service.py:207`（記錄的引數 `(account.id, NOW)` 兩邊都換成已鎖帳號）
     - `backend/tests/unit/account/test_password_reset_router.py`
   - 驗證：同 2.3。[@backend-developer]
-- [ ] 2.6 使用者管理（#18–#22；sd §鎖的順序）
+- [x] 2.6 使用者管理（#18–#22；sd §鎖的順序）
   - `service/user_admin.py`：刪除 `_lock_target`，改成 `enter(user_id, N, with_active_admins=…)`。
   - `service/user_deletion.py`：刪除 `_lock_target`，改成 `enter(user_id, E)`；帳號已刪除時 rollback 並回成功（06-01 Q20）。
   - `service/user_invitation.py`：刪除 `_recheck` 的鎖；新增帳號 `flush` 之後才 `enter(new.id, E)`。
@@ -158,7 +158,7 @@
     - `test_user_delete_failures.py`（`_Managed`）
     - `test_deletion_repositories.py:181`（`clear_source_info_for_user(b.id)`）、`:247`（`clear_personal_data_of(b.id)`）
   - 驗證：同 2.3。[@backend-developer]
-- [ ] 2.7 每日頭像回收與孤兒掃描（#23）
+- [x] 2.7 每日頭像回收與孤兒掃描（#23）
   - `service/avatar_reclaim.py`、`service/avatar_orphan_sweep.py` 改經 `SyncAccountWriteGate.enter(user_id, E)`。
   - 刪除 `AvatarReclaimRepository.lock_user_and_get_avatar` 與 `LockedAvatar`。
   - 既有測試的機械改動：
@@ -169,7 +169,7 @@
     - `backend/tests/unit/account/test_avatar_orphan_sweep_service.py`
     - `backend/tests/unit/account/test_avatar_reclaim_service.py`
   - 驗證：`cd backend && uv run mypy --strict app`；兩種資料庫各跑 `uv run pytest tests/integration/account/ tests/unit/account/ -m 'not redis'`（不排除任何檔），2.1 的兩個檔全綠。[@backend-developer]
-- [ ] 2.8 本組收尾
+- [x] 2.8 本組收尾
   - `grep -rn "_by_user_id" backend/app` 的呼叫者只剩 `service/notification_preferences.py`、`service/email_change.py`（重新寄送與還原）、`service/email_change_verification.py`、`service/password_link.py`。
   - 跑共同約定的後端全套檢查七項。本組不改 API，第 6、7 項要沒有差異；`backend/openapi.json` 與 `frontend/src/api/generated/` 不變，與 api-contract 一致。[@backend-developer]
 

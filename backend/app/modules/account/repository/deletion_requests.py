@@ -34,7 +34,8 @@ class UserDeletionRequestRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        await self.add_by_user_id(account.id, requested_at)
+        self._session.add(UserDeletionRequest(user_id=account.id, requested_at=requested_at))
+        await self._session.flush()
 
     async def add_by_user_id(self, user_id: uuid.UUID, requested_at: datetime) -> None:
         """Stage the record of one deleted account and flush it.

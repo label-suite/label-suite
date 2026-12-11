@@ -86,21 +86,7 @@ class EmailChangeRequestRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        await self.replace_by_user_id(row)
-
-    async def replace_by_user_id(self, row: AccountEmailChangeRequest) -> None:
-        """Delete the account's current row, if any, and insert ``row``'s values instead.
-
-        Both are statements rather than unit-of-work changes, so a previously loaded row
-        of the same account in the session does not clash with the new one, and a
-        concurrent insert for the same account fails here rather than at commit.
-        ``row`` itself is not added to the session.
-
-        Raises:
-            IntegrityError: Another transaction inserted a row for the account first
-                (PostgreSQL); the caller rolls back.
-        """
-        await self.delete_for_user_by_user_id(row.user_id)
+        await self.delete_for_user(account)
         await self._session.execute(
             insert(AccountEmailChangeRequest).values(
                 user_id=row.user_id,
@@ -213,7 +199,12 @@ class EmailChangeRequestRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        return await self.delete_for_user_by_user_id(account.id)
+        result = await self._session.execute(
+            delete(AccountEmailChangeRequest)
+            .where(AccountEmailChangeRequest.user_id == account.id)
+            .execution_options(synchronize_session=False)
+        )
+        return rowcount(result)
 
     async def delete_for_user_by_user_id(self, user_id: uuid.UUID) -> int:
         """Delete the account's pending change, if any; cancelling it.

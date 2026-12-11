@@ -105,25 +105,10 @@ class AccountChangeRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        return await self.clear_personal_data_of_by_user_id(account.id)
-
-    async def clear_personal_data_of_by_user_id(self, user_id: uuid.UUID) -> int:
-        """Clear the personal data of every audit record about the account.
-
-        Any record whose target is this account, whatever its age or action, is cleared
-        in batches of at most ``MAX_BATCH_SIZE`` until none is left; records already
-        cleared are skipped, so running it again clears nothing.
-
-        Returns:
-            How many records were cleared.
-
-        Raises:
-            IntegrityError: The database refused a clearing (a broken trigger).
-        """
         cleared = 0
         while ids := list(
             await self._session.scalars(
-                personal_data_of_target("user", str(user_id), MAX_BATCH_SIZE)
+                personal_data_of_target("user", str(account.id), MAX_BATCH_SIZE)
             )
         ):
             cleared += rowcount(await self._session.execute(clear_personal_data(ids)))

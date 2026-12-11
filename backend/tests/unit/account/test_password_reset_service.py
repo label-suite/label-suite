@@ -164,10 +164,6 @@ class TokensDouble:
         self._d.arguments["invalidate_open_for_user"] = (account, now)
         return 1
 
-    def add_by_user_id(self, row: AccountPasswordToken) -> None:
-        self._d.calls.append("add_token")
-        self._d.links_added.append(row)
-
     def add(self, account: LockedAccount, row: AccountPasswordToken) -> None:
         self._d.calls.append("add_token")
         self._d.links_added.append(row)

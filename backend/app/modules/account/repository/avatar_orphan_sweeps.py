@@ -5,7 +5,6 @@ Used by the worker's sync session only. Every cursor write is a conditional ``UP
 whether its expected previous state still held; nothing here commits.
 """
 
-import uuid
 from datetime import datetime
 
 from sqlalchemy import ColumnElement, and_, select, update
@@ -134,22 +133,10 @@ class AvatarOrphanSweepRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        self.insert_candidate_if_absent_by_user_id(
-            account.id, object_key, confirmed_at, eligible_at
-        )
-
-    def insert_candidate_if_absent_by_user_id(
-        self, user_id: uuid.UUID, object_key: str, confirmed_at: datetime, eligible_at: datetime
-    ) -> None:
-        """Record a first confirmation unless the object already has a candidate.
-
-        An existing candidate keeps both of its times. ``IntegrityError`` from a missing
-        account propagates to the caller.
-        """
         statement = candidate_insert(
             self._session,
             {
-                "user_id": user_id,
+                "user_id": account.id,
                 "object_key": object_key,
                 "detached_at": confirmed_at,
                 "eligible_at": eligible_at,

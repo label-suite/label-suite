@@ -39,10 +39,6 @@ class AccountSessionRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        self.add_by_user_id(row)
-
-    def add_by_user_id(self, row: AccountSession) -> None:
-        """Stage a new login session for insertion at the next flush."""
         self._session.add(row)
 
     async def get_with_user(self, session_id: uuid.UUID) -> tuple[AccountSession, User] | None:
@@ -67,7 +63,12 @@ class AccountSessionRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        await self.touch_by_user_id(session_id, at)
+        await self._session.execute(
+            update(AccountSession)
+            .where(AccountSession.id == session_id)
+            .values(last_seen_at=at)
+            .execution_options(synchronize_session=False)
+        )
 
     async def revoke(
         self, account: LockedAccount, session_id: uuid.UUID, at: datetime, *, logged_out: bool
@@ -82,7 +83,7 @@ class AccountSessionRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        return await self.revoke_by_user_id(session_id, at, logged_out=logged_out)
+        return await self._end(session_id, at, logged_out=logged_out)
 
     async def log_out(self, session_id: uuid.UUID, at: datetime) -> bool:
         """End one still-active session as an explicit logout, without the account lock.
@@ -93,7 +94,7 @@ class AccountSessionRepository:
         Returns:
             Whether a still-active session was ended.
         """
-        return await self.revoke_by_user_id(session_id, at, logged_out=True)
+        return await self._end(session_id, at, logged_out=True)
 
     async def end_without_logout(self, session_id: uuid.UUID, at: datetime) -> bool:
         """End one still-active session without recording a logout or locking its account.
@@ -103,20 +104,9 @@ class AccountSessionRepository:
         Returns:
             Whether a still-active session was ended.
         """
-        return await self.revoke_by_user_id(session_id, at, logged_out=False)
+        return await self._end(session_id, at, logged_out=False)
 
-    async def touch_by_user_id(self, session_id: uuid.UUID, at: datetime) -> None:
-        """Set ``last_seen_at`` of the session to ``at``."""
-        await self._session.execute(
-            update(AccountSession)
-            .where(AccountSession.id == session_id)
-            .values(last_seen_at=at)
-            .execution_options(synchronize_session=False)
-        )
-
-    async def revoke_by_user_id(
-        self, session_id: uuid.UUID, at: datetime, *, logged_out: bool
-    ) -> bool:
+    async def _end(self, session_id: uuid.UUID, at: datetime, *, logged_out: bool) -> bool:
         """End one session that is still active.
 
         Args:
@@ -150,7 +140,13 @@ class AccountSessionRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        return await self.revoke_all_for_user_by_user_id(account.id, at)
+        result = await self._session.execute(
+            update(AccountSession)
+            .where(AccountSession.user_id == account.id, AccountSession.revoked_at.is_(None))
+            .values(revoked_at=at)
+            .execution_options(synchronize_session=False)
+        )
+        return rowcount(result)
 
     async def revoke_all_for_user_by_user_id(self, user_id: uuid.UUID, at: datetime) -> int:
         """End every active session of the account, without recording a logout.
@@ -177,17 +173,9 @@ class AccountSessionRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        return await self.clear_source_info_for_user_by_user_id(account.id)
-
-    async def clear_source_info_for_user_by_user_id(self, user_id: uuid.UUID) -> int:
-        """Clear the sign-in source of every session of the account; keep the rows.
-
-        Returns:
-            How many sessions still held a source and were cleared.
-        """
         result = await self._session.execute(
             update(AccountSession)
-            .where(AccountSession.user_id == user_id, AccountSession.source_info.is_not(None))
+            .where(AccountSession.user_id == account.id, AccountSession.source_info.is_not(None))
             .values(source_info=None)
             .execution_options(synchronize_session=False)
         )
@@ -206,22 +194,10 @@ class AccountSessionRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        return await self.revoke_all_except_by_user_id(account.id, keep_session_id, at)
-
-    async def revoke_all_except_by_user_id(
-        self, user_id: uuid.UUID, keep_session_id: uuid.UUID, at: datetime
-    ) -> int:
-        """End every active session of the account but ``keep_session_id``.
-
-        One conditional ``UPDATE``; ``logged_out_at`` is never written.
-
-        Returns:
-            How many sessions were ended.
-        """
         result = await self._session.execute(
             update(AccountSession)
             .where(
-                AccountSession.user_id == user_id,
+                AccountSession.user_id == account.id,
                 AccountSession.id != keep_session_id,
                 AccountSession.revoked_at.is_(None),
             )
@@ -249,10 +225,6 @@ class RefreshTokenRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        self.add_by_user_id(row)
-
-    def add_by_user_id(self, row: AccountRefreshToken) -> None:
-        """Stage a new refresh token for insertion at the next flush."""
         self._session.add(row)
 
     async def get_with_session(
@@ -281,14 +253,6 @@ class RefreshTokenRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        return await self.consume_if_unused_by_user_id(token_id, at)
-
-    async def consume_if_unused_by_user_id(self, token_id: uuid.UUID, at: datetime) -> bool:
-        """Mark the token consumed at ``at`` unless someone already did.
-
-        Returns:
-            Whether this call consumed it.
-        """
         result = await self._session.execute(
             update(AccountRefreshToken)
             .where(AccountRefreshToken.id == token_id, AccountRefreshToken.consumed_at.is_(None))
@@ -317,14 +281,6 @@ class RefreshTokenRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        return await self.reissue_if_below_by_user_id(token_id, limit)
-
-    async def reissue_if_below_by_user_id(self, token_id: uuid.UUID, limit: int) -> bool:
-        """Count one more grace-period reissue unless the token already had ``limit``.
-
-        Returns:
-            Whether this call may reissue.
-        """
         result = await self._session.execute(
             update(AccountRefreshToken)
             .where(AccountRefreshToken.id == token_id, AccountRefreshToken.reissue_count < limit)

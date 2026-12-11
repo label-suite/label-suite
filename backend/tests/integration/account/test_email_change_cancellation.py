@@ -81,12 +81,6 @@ class FailingSessions(SessionService):
         """Fail before revoking anything."""
         raise RevocationFailedError
 
-    async def revoke_others_by_user_id(
-        self, user_id: uuid.UUID, keep_session_id: uuid.UUID, now: datetime
-    ) -> int:
-        """Fail before revoking anything."""
-        raise RevocationFailedError
-
     async def revoke_others(
         self, account: LockedAccount, keep_session_id: uuid.UUID, now: datetime
     ) -> int:

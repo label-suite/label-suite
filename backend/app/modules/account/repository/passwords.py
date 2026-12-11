@@ -83,10 +83,6 @@ class PasswordTokenRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        self.add_by_user_id(row)
-
-    def add_by_user_id(self, row: AccountPasswordToken) -> None:
-        """Stage a new password link for insertion at the next flush."""
         self._session.add(row)
 
     async def get_with_user(self, token_hash: str) -> tuple[AccountPasswordToken, User] | None:
@@ -132,7 +128,17 @@ class PasswordTokenRepository:
                 transaction.
         """
         ensure_held(account, self._session)
-        return await self.invalidate_open_for_user_by_user_id(account.id, now)
+        result = await self._session.execute(
+            update(AccountPasswordToken)
+            .where(
+                AccountPasswordToken.user_id == account.id,
+                AccountPasswordToken.used_at.is_(None),
+                AccountPasswordToken.invalidated_at.is_(None),
+            )
+            .values(invalidated_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        return rowcount(result)
 
     async def invalidate_open_for_user_by_user_id(self, user_id: uuid.UUID, now: datetime) -> int:
         """Invalidate every open link of the account at ``now``, of any purpose, expired or not.
