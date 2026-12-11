@@ -185,7 +185,8 @@
     - `big5` 以 `TextDecoder("utf-8", { fatal: true })` 解碼會丟錯
     - `bom` 前三個位元組是 BOM
     - `replacementChar` 嚴格解碼成功，而且含 U+FFFD
-  - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/dataset/dataset-samples.test-helper.test.ts`；`pnpm --filter e2e test:static` 通過（`shared/fixtures/` 底下只有 `.ts`）。[@frontend-developer]
+  - 案例名稱以前端的 `dataset-samples.test-helper.ts` 為準，E2E 的檔案跟著它。兩個檔案各自匯出一個 `caseNames` 常數陣列；新增 `e2e/static/task-new-datasets.test.mjs`，以文字讀出兩個檔案的 `caseNames` 字面，斷言兩邊的名稱集合相同。用文字比對，是因為 e2e 與 frontend 是不同的 package，不能互相 import；這支測試由 `pnpm --filter e2e test:static` 執行。
+  - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/dataset/dataset-samples.test-helper.test.ts`；`pnpm --filter e2e test:static` 通過（`shared/fixtures/` 底下只有 `.ts`，`task-new-datasets.test.mjs` 的名稱集合一致）。[@frontend-developer]
 - [ ] 3.2 資料列來源與欄位剖析（決策 2；sd §前端檢查的順序與規則 第 1–3 條；spec `task-creation`「資料列來源」「欄位預覽」「欄位用途與缺值回饋」「資料集至少要 2 筆」）：
   - 新增 `frontend/src/features/task-management/task-new/dataset/record-source.ts`：
     - 嚴格解碼與去 BOM
@@ -361,6 +362,7 @@
     - §路由 開頭一段、表格的 `/task-management/task-new` 列與 `/task-management/task-list` 列的 `taskCreate`
     - §頁面與功能元件 的 `TaskNewPage` 列
     - §已知限制 兩列
+    - `AppRoot` 列補上清除新增任務內容的訂閱（5.2 加在 `app-root.tsx` 的 effect）
     - 「規劃中」改成現況，§決策紀錄 新增一列
   - 跑 `pnpm check:specs`、`node scripts/check-citations.mjs --strict`；共同約定的前端全套檢查四項。
   - 前端契約漂移沒有差異：`pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated && test -z "$(git status --porcelain -- frontend/src/api/generated)"`。
