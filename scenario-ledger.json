@@ -1165,6 +1165,12 @@
       "note": "Both layers fully verify the Then; e2e owns it because only the browser journey uses a real file one byte over 200 MB."
     },
     {
+      "id": "03-02-S47",
+      "status": "partial",
+      "issue": 760,
+      "note": "The new task basics change verifies step one keeps the reply-to mapping and counts a null reply_to as no missing value; showing that utterance downstream as a root, not indented, is verified by #760."
+    },
+    {
       "id": "03-02-S57",
       "owner": "integration",
       "note": "Both layers fully verify the Then; integration owns it because which output types the creation options offer is decided by the backend's configuration against its output type catalog."
