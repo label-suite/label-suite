@@ -632,7 +632,7 @@
   - §決策紀錄 **只新增一列**「已落地並依實作校正」，對應同日的規劃列；較早的列一律不動。
   - 驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@backend-developer]
   - 已落地的紀錄：正文的 `check_requirement` 改成模組私有的 `_check_requirement`（模組表、§前提、§持有的憑據、Class Diagram），「放過的寫法」拿掉 `pause` 一條、補 G6 看不到的寫法，G6 一段補 `__init__` 轉交 `pause=pause` 與 `SEAM_EXEMPTIONS`，規則實作的檔案列表補 `account_write_gate_seams.py` 與 `check_seams`。§後端基礎建設 的 `WorkerDatabase` 段落 sd 已寫成直接建 `Session`，與實作一致，不必再改。決策紀錄只新增一列，同時對應同日的兩列規劃列（service 不收入口、worker 的 session），較早的列都不動。
-- [ ] 7.8 B16 同步 D12 的後續之二
+- [x] 7.8 B16 同步 D12 的後續之二
   - `docs/development/rules/backend-agent-rules.mdx` 的 B16 補上：service 不收入口，前提只寫在 `enter` 那一行；四個類別不能繼承；列鎖只認確切 session。
   - 檢查方式加 G6；「檢查放過的寫法」補 G6 看不到的寫法；§決策紀錄 補一列。
   - 驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@technical-writer]
