@@ -1,0 +1,112 @@
+/**
+ * Column profiling over every record (task-new-basics design D2; spec
+ * task-creation 「欄位預覽」「欄位用途與缺值回饋」; clarification Q13 on what is
+ * missing). Samples come from the in-memory sample builder.
+ */
+import { describe, expect, it } from "vitest";
+
+import { datasetSample, type CaseName } from "./dataset-samples.test-helper";
+import { isMissingValue, profileFields, type FieldProfile } from "./field-profile";
+import { analyzeDatasetBytes, extractRecords, type DatasetRecord } from "./record-source";
+
+function records(name: CaseName): DatasetRecord[] {
+  const outcome = analyzeDatasetBytes(datasetSample(name).bytes, null);
+  if (outcome.status !== "accepted") throw new Error(`${name} was not accepted`);
+  const best = outcome.dataset.candidates[0];
+  return (best && extractRecords(outcome.dataset.root, best.path)) ?? [];
+}
+
+function field(profile: ReturnType<typeof profileFields>, column: string): FieldProfile {
+  const found = profile.fields.get(column);
+  if (found === undefined) throw new Error(`no column ${column}`);
+  return found;
+}
+
+describe("isMissingValue", () => {
+  it("counts a missing key, null, blank text, [] and {} as missing; 0 and false as present", () => {
+    expect([undefined, null, "", "   ", [], {}].map(isMissingValue)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect([0, false, "a", [0], { a: 1 }].map(isMissingValue)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+});
+
+describe("profileFields", () => {
+  it("[03-02-S20] makes a key only some records have a column, missing where absent", () => {
+    const rows = [
+      { id: "a", text: "x" },
+      { id: "b", text: "y" },
+      { id: "c", text: "z", note: "n" },
+    ];
+
+    const profile = profileFields(rows);
+
+    expect(profile.columns).toEqual(["id", "text", "note"]);
+    expect(field(profile, "note").missing).toBe(2);
+    expect(field(profile, "note").missingRefs).toEqual(["a", "b"]);
+  });
+
+  it("[03-02-S30] counts 0 and false as values", () => {
+    const zeros = profileFields([{ v: 0 }, { v: 0 }]);
+    const falses = profileFields([{ v: false }, { v: false }]);
+
+    expect(field(zeros, "v").missing).toBe(0);
+    expect(field(falses, "v").missing).toBe(0);
+  });
+
+  it("[03-02-S31] counts empty arrays as missing", () => {
+    expect(field(profileFields([{ v: [] }, { v: [] }]), "v").missing).toBe(2);
+  });
+
+  it("finds six missing of eight in the missing-values sample, by id", () => {
+    const note = field(profileFields(records("missingValues")), "note");
+
+    expect(note.missing).toBe(6);
+    expect(note.missingRefs).toEqual(["1", "2", "3", "4", "5", "6"]);
+    expect(note.present).toBe(2);
+  });
+
+  it("names missing records by row number when the dataset has no id column", () => {
+    const rows = [{ text: "a" }, { text: "" }, { text: "c" }, {}, { text: null }];
+
+    expect(field(profileFields(rows), "text").missingRefs).toEqual(["#2", "#4", "#5"]);
+  });
+
+  it("[03-02-S32] summarises a string-or-number column as mixed", () => {
+    expect(field(profileFields(records("mixedType")), "value").type).toBe("mixed");
+  });
+
+  it("summarises each type, and an all-empty column as empty", () => {
+    const profile = profileFields([
+      { s: "a", n: 1, b: true, a: [1], o: { k: 1 }, e: null },
+      { s: "b", n: 2, b: false, a: [2], o: { k: 2 }, e: "" },
+    ]);
+
+    expect(["s", "n", "b", "a", "o", "e"].map((column) => field(profile, column).type)).toEqual([
+      "string",
+      "number",
+      "boolean",
+      "array",
+      "object",
+      "empty",
+    ]);
+  });
+
+  it("counts the records and the present values that make an output's coverage", () => {
+    const profile = profileFields([{ label: "x" }, {}, { label: "y" }, { label: "" }]);
+
+    expect(profile.total).toBe(4);
+    expect(field(profile, "label").present).toBe(2);
+  });
+});
