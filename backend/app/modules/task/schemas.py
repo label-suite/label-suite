@@ -10,7 +10,7 @@ share and ``TaskListQuery``, the service's input, live here.
 
 import uuid
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import StringConstraints
 
@@ -20,6 +20,12 @@ from app.modules.task.statuses import AnnotationStage, TaskStatus
 __all__ = [
     "MAX_TASK_LIST_LIMIT",
     "OutputTypeOption",
+    "TaskAutoInputGuess",
+    "TaskCategoryOption",
+    "TaskCreationLimits",
+    "TaskCreationOptionsData",
+    "TaskCreationOutputType",
+    "TaskInputTypeOption",
     "TaskListAccessData",
     "TaskListItem",
     "TaskListKeyword",
@@ -113,3 +119,93 @@ class TaskOutputTypeCatalogData(ResponseModel):
     """
 
     output_types: list[OutputTypeOption]
+
+
+class TaskCreationOutputType(ResponseModel):
+    """One output type offered under a New Task category, named in one language.
+
+    It carries no tag ``group``: that belongs to the task list, not to the categories.
+
+    Attributes:
+        key: The output-type catalog key.
+        name: The catalog name of the key in the request's language.
+    """
+
+    key: str
+    name: str
+
+
+class TaskCategoryOption(ResponseModel):
+    """One New Task category and the output types under it, in configuration order.
+
+    Attributes:
+        key: The stable key, lower-case letters and underscores only.
+        name: The name in the request's language.
+        selection: ``single`` when one of its output types may be chosen, ``multiple``
+            when any number may.
+        output_types: Its output types; each output type sits in exactly one category.
+    """
+
+    key: str
+    name: str
+    selection: Literal["single", "multiple"]
+    output_types: list[TaskCreationOutputType]
+
+
+class TaskInputTypeOption(ResponseModel):
+    """One input type of a new task.
+
+    Attributes:
+        key: The stable key, the task configuration's ``input_type``.
+        name: The name in the request's language.
+        input_field_count: How many input fields it takes exactly; positive.
+    """
+
+    key: str
+    name: str
+    input_field_count: int
+
+
+class TaskAutoInputGuess(ResponseModel):
+    """The rule for guessing input fields from column names; nothing else is guessed.
+
+    Attributes:
+        cues: Lower-case words; a column whose name contains one, ignoring case, matches.
+        limit_without_input_type: How many input fields are guessed before an input type
+            is chosen; afterwards the input type's ``input_field_count`` is the limit.
+    """
+
+    cues: list[str]
+    limit_without_input_type: int
+
+
+class TaskCreationLimits(ResponseModel):
+    """The three limits of the first New Task step.
+
+    Attributes:
+        task_name_max_length: The most characters a task name may have.
+        dataset_file_max_bytes: The largest dataset file, in bytes.
+        dataset_min_records: The fewest records the merged dataset may have.
+    """
+
+    task_name_max_length: int
+    dataset_file_max_bytes: int
+    dataset_min_records: int
+
+
+class TaskCreationOptionsData(ResponseModel):
+    """What the New Task page offers, from the platform's configuration only.
+
+    No user, task, dataset or permission-matrix content is part of it.
+
+    Attributes:
+        categories: The categories, in configuration order.
+        input_types: The input types, in configuration order.
+        auto_input_guess: The rule for guessing input fields.
+        limits: The three limits.
+    """
+
+    categories: list[TaskCategoryOption]
+    input_types: list[TaskInputTypeOption]
+    auto_input_guess: TaskAutoInputGuess
+    limits: TaskCreationLimits

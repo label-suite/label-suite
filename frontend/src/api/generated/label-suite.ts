@@ -73,6 +73,7 @@ import type {
   RoleMatrixUpdateDataResponse,
   RoleMatrixUpdateRequest,
   SessionDataResponse,
+  TaskCreationOptionsDataResponse,
   TaskListAccessDataResponse,
   TaskListItemPageResponse,
   TaskOutputTypeCatalogDataResponse,
@@ -2741,6 +2742,132 @@ export const useCreateSession = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getCreateSessionMutationOptions(options), queryClient);
     }
+
+/**
+ * Return what the New Task page offers, named in the request's language.
+ *
+ * The categories with their output types, the input types, the rule for guessing input
+ * fields and the limits of the first step all come from the platform's configuration.
+ * Only callers who may create tasks receive them; the decision is made on every call.
+ * @summary Get Task Creation Options
+ */
+export const getTaskCreationOptions = (
+
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskCreationOptionsDataResponse>(
+      {url: `/api/v1/task-creation-options`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskCreationOptionsQueryKey = () => {
+    return [
+    `/api/v1/task-creation-options`
+    ] as const;
+    }
+
+
+export const getGetTaskCreationOptionsQueryOptions = <TData = Awaited<ReturnType<typeof getTaskCreationOptions>>, TError = ErrorType<ErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskCreationOptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskCreationOptionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskCreationOptions>>> = ({ signal }) => getTaskCreationOptions(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskCreationOptions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskCreationOptionsQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskCreationOptions>>>
+export type GetTaskCreationOptionsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return what the New Task page offers, named in the request's language.
+ *
+ * The categories with their output types, the input types, the rule for guessing input
+ * fields and the limits of the first step all come from the platform's configuration.
+ * Only callers who may create tasks receive them; the decision is made on every call.
+ * @summary Get Task Creation Options
+ */
+export function useGetTaskCreationOptions<TData = Awaited<ReturnType<typeof getTaskCreationOptions>>, TError = ErrorType<ErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskCreationOptions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskCreationOptions>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskCreationOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return what the New Task page offers, named in the request's language.
+ *
+ * The categories with their output types, the input types, the rule for guessing input
+ * fields and the limits of the first step all come from the platform's configuration.
+ * Only callers who may create tasks receive them; the decision is made on every call.
+ * @summary Get Task Creation Options
+ */
+export function useGetTaskCreationOptions<TData = Awaited<ReturnType<typeof getTaskCreationOptions>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskCreationOptions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskCreationOptions>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskCreationOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return what the New Task page offers, named in the request's language.
+ *
+ * The categories with their output types, the input types, the rule for guessing input
+ * fields and the limits of the first step all come from the platform's configuration.
+ * Only callers who may create tasks receive them; the decision is made on every call.
+ * @summary Get Task Creation Options
+ */
+export function useGetTaskCreationOptions<TData = Awaited<ReturnType<typeof getTaskCreationOptions>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskCreationOptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return what the New Task page offers, named in the request's language.
+ *
+ * The categories with their output types, the input types, the rule for guessing input
+ * fields and the limits of the first step all come from the platform's configuration.
+ * Only callers who may create tasks receive them; the decision is made on every call.
+ * @summary Get Task Creation Options
+ */
+export function useGetTaskCreationOptions<TData = Awaited<ReturnType<typeof getTaskCreationOptions>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskCreationOptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskCreationOptionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * Report whether the caller may create tasks, for showing New Task on the task list.
