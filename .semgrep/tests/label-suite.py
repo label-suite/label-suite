@@ -91,3 +91,73 @@ password: str | None = "real-secret"
 
 # ruleid: label-suite-hardcoded-secret
 api_token: list[list[list[list[list[list[list[str]]]]]]] = "real-secret"
+
+
+# Pre-fix code of #934 and #944, plus the current correct shape of each.
+class AuditPurgeBeforeFix:
+    def run(self):
+        started = self._clock()
+        cutoff = self._policy.cutoff(started)
+        while True:
+            # ruleid: label-suite-wall-clock-time-budget
+            if self._clock() - started >= self._policy.time_budget:
+                return cutoff
+
+    def sweep_before_fix(self, deadline):
+        # ruleid: label-suite-wall-clock-time-budget
+        if self._clock() >= deadline:
+            return None
+        # ruleid: label-suite-wall-clock-time-budget
+        while self._clock() < deadline:
+            pass
+        # ruleid: label-suite-wall-clock-time-budget
+        return deadline > self._clock()
+
+    def reclaim_before_fix(self, deadline=None):
+        started = self._clock()
+        # ruleid: label-suite-wall-clock-time-budget
+        stop = started + self._policy.time_budget if deadline is None else deadline
+        # ruleid: label-suite-wall-clock-time-budget
+        return self._clock() >= stop
+
+    def end_minus_start(self):
+        begin = self._clock()
+        end = self._clock()
+        # ruleid: label-suite-wall-clock-time-budget
+        return end - begin
+
+    def plain_callable(self, clock, budget):
+        # ruleid: label-suite-wall-clock-time-budget
+        return clock() + budget
+
+
+class PurgeAfterFix:
+    def run(self):
+        # ok: label-suite-wall-clock-time-budget
+        cutoff = self._policy.cutoff(self._clock())
+        budget = self._policy.time_budget.total_seconds()
+        started = self._timer()
+        while True:
+            # ok: label-suite-wall-clock-time-budget
+            if self._timer() - started >= budget:
+                return cutoff
+
+    def reclaim(self, deadline=None):
+        budget = self._policy.time_budget.total_seconds()
+        # ok: label-suite-wall-clock-time-budget
+        stop = self._timer() + budget if deadline is None else deadline
+        # ok: label-suite-wall-clock-time-budget
+        return self._timer() >= stop
+
+    def timestamp_only(self):
+        # ok: label-suite-wall-clock-time-budget
+        now = self._clock()
+        # ok: label-suite-wall-clock-time-budget
+        return now >= self._expires_at
+
+    def sweep(self, deadline):
+        # ok: label-suite-wall-clock-time-budget
+        if self._timer() >= deadline:
+            return None
+        # ok: label-suite-wall-clock-time-budget
+        return self._repository.complete_cycle(None, self._clock())

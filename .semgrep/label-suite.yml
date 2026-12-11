@@ -49,3 +49,83 @@ rules:
     # which keeps it apart from a ternary string.
     pattern-regex: >-
       (?i)(?<!type )(?:"[\w-]*(?:api_?key|secret|token|password)[\w-]*"|'[\w-]*(?:api_?key|secret|token|password)[\w-]*'|(?<=[{,])\s*"[^"\n]*(?:api_?key|secret|token|password)[^"\n]*"|(?<=[{,])\s*'[^'\n]*(?:api_?key|secret|token|password)[^'\n]*'|(?<![\w\-"'])\w*(?:api_?key|secret|token|password)\w*(?![\w"']))(?:(?:\s*:\s*[A-Za-z_](?:[\w.| ]|(?<g>\[(?:[^\[\]\n]|(?&g))*\]|<(?:[^<>\n]|(?&g))*>))*)?\s*=(?!=)|\s*:)\s*["'][^"']
+
+  - id: label-suite-wall-clock-time-budget
+    message: >-
+      Do not measure a time budget or deadline with the wall clock: a clock
+      jump would end the run early or let it overrun. Take a
+      `timer: app.core.clock.MonotonicClock = time.monotonic` next to the
+      `Clock` and subtract or compare its readings; keep the `Clock` for
+      timestamps and cutoffs (backend-agent-rules B13). The rule finds a wall
+      clock read (a call to `clock` or `<obj>._clock`) that is subtracted from
+      another wall clock read, or added to or compared with a name containing
+      `deadline`, `budget` or `stop`. If the line really compares two
+      timestamps, put `# nosemgrep: label-suite-wall-clock-time-budget` on it
+      with a short reason and say why in the PR.
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern-either:
+          # started = clock(); ... clock() - started
+          - patterns:
+              - pattern-inside: |
+                  $S = $C1()
+                  ...
+              - pattern: $C2() - $S
+              - metavariable-regex:
+                  metavariable: $C1
+                  regex: (?:.*\.)?_?clock$
+              - metavariable-regex:
+                  metavariable: $C2
+                  regex: (?:.*\.)?_?clock$
+          # started = clock(); ended = clock(); ended - started
+          - patterns:
+              - pattern-inside: |
+                  $S = $C1()
+                  ...
+                  $E = $C2()
+                  ...
+              - pattern: $E - $S
+              - metavariable-regex:
+                  metavariable: $C1
+                  regex: (?:.*\.)?_?clock$
+              - metavariable-regex:
+                  metavariable: $C2
+                  regex: (?:.*\.)?_?clock$
+          # clock() >= deadline, deadline > clock(), clock() + budget
+          - patterns:
+              - pattern-either:
+                  - pattern: $C() >= $D
+                  - pattern: $C() > $D
+                  - pattern: $C() <= $D
+                  - pattern: $C() < $D
+                  - pattern: $D >= $C()
+                  - pattern: $D > $C()
+                  - pattern: $D <= $C()
+                  - pattern: $D < $C()
+                  - pattern: $C() + $D
+                  - pattern: $D + $C()
+              - metavariable-regex:
+                  metavariable: $C
+                  regex: (?:.*\.)?_?clock$
+              - metavariable-regex:
+                  metavariable: $D
+                  regex: (?is).*(?:deadline|budget|(?:^|[._])stop(?:$|[._]))
+          # started = clock(); stop = started + budget
+          - patterns:
+              - pattern-inside: |
+                  $S = $C()
+                  ...
+              - pattern-either:
+                  - pattern: $S + $D
+                  - pattern: $D + $S
+                  - pattern: $S >= $D
+                  - pattern: $S > $D
+                  - pattern: $D <= $S
+                  - pattern: $D < $S
+              - metavariable-regex:
+                  metavariable: $C
+                  regex: (?:.*\.)?_?clock$
+              - metavariable-regex:
+                  metavariable: $D
+                  regex: (?is).*(?:deadline|budget|(?:^|[._])stop(?:$|[._]))
