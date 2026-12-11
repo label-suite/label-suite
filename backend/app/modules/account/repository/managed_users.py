@@ -170,7 +170,12 @@ class ManagedUserRepository:
         return await self._set(account.id, role=role)
 
     async def deactivate_if_active(self, account: LockedAccount) -> bool:
-        """Deactivate the locked account if it is active; return whether it was.
+        """Deactivate the locked account and raise its credential version, if it is active.
+
+        The new credential version stops every access token of the account at once.
+
+        Returns:
+            Whether the row was updated.
 
         Raises:
             StaleAccountLockError: ``account`` is not held by this session's open
@@ -204,11 +209,21 @@ class ManagedUserRepository:
     async def anonymize_if_deactivated(
         self, account: LockedAccount, values: AnonymizedValues
     ) -> bool:
-        """Anonymise the locked account if it is deactivated; return whether it was.
+        """Anonymise the locked account in place, if it is inactive, not anonymised and no Seeder.
+
+        Clears the contact info, the avatar reference, the Google link and its Email and
+        the local password, writes the stand-in name and Email, the code and the time,
+        and raises the credential version. The role, ``is_active``, ``created_at``, the
+        Seeder flag and the notification switches are left as they are.
+
+        Returns:
+            Whether the row was updated.
 
         Raises:
             StaleAccountLockError: ``account`` is not held by this session's open
                 transaction.
+            IntegrityError: Another account already holds ``values.code`` (the unique
+                index ``ix_users_anonymized_code``).
         """
         ensure_held(account, self._session)
         return await self._set(
