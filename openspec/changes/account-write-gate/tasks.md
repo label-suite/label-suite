@@ -636,10 +636,11 @@
   - `docs/development/rules/backend-agent-rules.mdx` 的 B16 補上：service 不收入口，前提只寫在 `enter` 那一行；四個類別不能繼承；列鎖只認確切 session。
   - 檢查方式加 G6；「檢查放過的寫法」補 G6 看不到的寫法；§決策紀錄 補一列。
   - 驗證：`pnpm check:specs` 與 `node scripts/check-citations.mjs --strict` 通過。[@technical-writer]
-- [ ] 7.9 收尾
+- [x] 7.9 收尾
   - 跑共同約定的後端全套檢查七項，兩種資料庫都跑，PostgreSQL 0 skipped。本組不改 API，第 6、7 項要沒有差異。
   - 另跑 semgrep，指令同 CI 的 `semgrep` job（`.github/workflows/ci.yml`）。
   - `grep -rnE "\bgate=" backend/app` 除了入口類別本身以外為 0；`grep -rnE "GateDouble|StandIn" backend/` 為 0；`grep -rn "check_requirement" backend/tests` 為 0。[@backend-developer]
+  - 已落地的紀錄：`grep -rnE "(^|[^A-Za-z_])gate=" backend/tests` 剩下的都是刻意的：7.1 的 `TypeError` 參數化測試、G6 的違規樣本，以及檢查器說明文字。
 
 ## Workflow follow-up
 
