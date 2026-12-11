@@ -330,6 +330,46 @@ describe("DatasetField", () => {
     expect(rows()[0]?.onclick).toBeNull();
   });
 
+  it("makes only the file name the button, with progress beside it, not inside", async () => {
+    const { user, input } = setup();
+    await user.upload(input, sample("array"));
+    act(() => {
+      standIns.workers[0]?.progress(40, 100);
+    });
+    await screen.findByText("讀取中 40%");
+
+    const name = within(rows()[0] ?? document.body).getByRole("button", { name: "array.json" });
+    expect(name).toHaveTextContent(/^array\.json$/);
+    expect(within(name).queryByRole("progressbar")).toBeNull();
+  });
+
+  it("announces reading progress politely, at most once per quarter", async () => {
+    const { user, input } = setup();
+    await user.upload(input, sample("array"));
+    const live = () =>
+      within(rows()[0] ?? document.body).getByTestId("dataset-progress-announcement");
+    const send = (loaded: number) => {
+      act(() => {
+        standIns.workers[0]?.progress(loaded, 100);
+      });
+    };
+
+    send(10);
+    await screen.findByText("讀取中 10%");
+    expect(live()).toHaveAttribute("aria-live", "polite");
+    expect(live()).toHaveTextContent("array.json 讀取中 10%");
+    send(20);
+    expect(live()).toHaveTextContent("array.json 讀取中 10%");
+    send(30);
+    expect(live()).toHaveTextContent("array.json 讀取中 30%");
+    send(45);
+    expect(live()).toHaveTextContent("array.json 讀取中 30%");
+    await act(async () => {
+      await standIns.workers[0]?.finish();
+    });
+    expect(rows()[0]).toHaveAttribute("data-status", "ready");
+  });
+
   it("opens the preview from the file name with the keyboard", async () => {
     const { user, input } = setup();
     await user.upload(input, sample("twoRecords"));
