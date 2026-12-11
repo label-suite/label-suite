@@ -38,8 +38,8 @@
 
 ## 5. 整合驗證 [@frontend-developer]
 
-- [ ] 5.1 跑完整 e2e：`pnpm --filter e2e test:static` 與 `pnpm --filter e2e test`，在空閒埠上單獨執行；驗證：全部旅程通過，重點 `e2e/account/session-guard.spec.ts`、`e2e/app-shell/workspace-tabs.spec.ts`、`e2e/app-shell/sidebar.spec.ts`、`e2e/admin/role-settings.spec.ts`、`e2e/admin/user-management.spec.ts`、`e2e/task-management/task-list-tabs.spec.ts`、`e2e/system-health/dev-gallery.spec.ts`、`e2e/system-health/dev-health.spec.ts`、`e2e/system-health/dev-pages.spec.ts`；沒有任何 e2e 斷言被修改。
-- [ ] 5.2 把 ui-design R1 至 R13 逐條對到既有測試或瀏覽器比對，結果記進 `acceptance.md` 的覆蓋表（Q6、Q7）；找不到覆蓋的才補回歸測試（不改既有斷言）。對照如下，驗證：每條都有通過的測試或比對紀錄：
+- [x] 5.1 跑完整 e2e：`pnpm --filter e2e test:static` 與 `pnpm --filter e2e test`，在空閒埠上單獨執行；驗證：全部旅程通過，重點 `e2e/account/session-guard.spec.ts`、`e2e/app-shell/workspace-tabs.spec.ts`、`e2e/app-shell/sidebar.spec.ts`、`e2e/admin/role-settings.spec.ts`、`e2e/admin/user-management.spec.ts`、`e2e/task-management/task-list-tabs.spec.ts`、`e2e/system-health/dev-gallery.spec.ts`、`e2e/system-health/dev-health.spec.ts`、`e2e/system-health/dev-pages.spec.ts`；沒有任何 e2e 斷言被修改。
+- [x] 5.2 把 ui-design R1 至 R13 逐條對到既有測試或瀏覽器比對，結果記進 `acceptance.md` 的覆蓋表（Q6、Q7）；找不到覆蓋的才補回歸測試（不改既有斷言）。對照如下，驗證：每條都有通過的測試或比對紀錄：
   - R1 路由表與萬用路徑導向：`frontend/src/app/router.test.tsx`；瀏覽器開未知路徑。
   - R2 判定中只畫底色：`router.test.tsx`；網路節流開 `/dashboard/dashboard`。
   - R3 未登入守門與上一頁：`router.test.tsx`、`e2e/account/session-guard.spec.ts`。
@@ -53,4 +53,4 @@
   - R11 焦點與捲動：以 Playwright 錄影或逐幀截圖（不憑肉眼）記錄側欄換頁與頁籤切換，確認無空白一幀、焦點遺失或捲動跳動，並用鍵盤操作確認焦點；`e2e/app-shell/workspace-tabs.spec.ts`。
   - R12 開發頁只在開發模式：`frontend/src/app/dev-tab-fixtures.test.tsx`、`e2e/system-health/dev-*.spec.ts`、1.4 的建置輸出檢查。
   - R13 展示頁返回連結與 `renderGallery()`：`frontend/src/pages/dev-gallery/blocked-flow.test.tsx`、`e2e/system-health/dev-gallery.spec.ts`。
-- [ ] 5.3 最後彙整驗證：`rg "react-router-dom" frontend/ e2e/ package.json pnpm-lock.yaml .github docs openspec/config.yaml .claude` 只剩防護本身（`frontend/eslint.config.js` 的限制、`frontend/build/eslint-config.test.ts` 的探針）與決策紀錄列；`pnpm --filter frontend lint`、`typecheck`、`test`、`build` 全過；`pnpm audit --prod --audit-level high` 通過；`pnpm exec openspec validate react-router-v7 --strict` 通過。
+- [x] 5.3 最後彙整驗證：`rg "react-router-dom" frontend/ e2e/ package.json pnpm-lock.yaml .github docs openspec/config.yaml .claude` 只剩防護本身（`frontend/eslint.config.js` 的限制、`frontend/build/eslint-config.test.ts` 的探針）與決策紀錄列；`pnpm --filter frontend lint`、`typecheck`、`test`、`build` 全過；`pnpm audit --prod --audit-level high` 通過；`pnpm exec openspec validate react-router-v7 --strict` 通過。
