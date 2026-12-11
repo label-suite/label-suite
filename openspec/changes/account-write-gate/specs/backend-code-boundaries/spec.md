@@ -4,7 +4,7 @@
 
 ### Requirement: 改帳號的寫入只經帳號寫入入口
 
-改一個既有帳號、或改這個帳號擁有的資料（登入狀態與 refresh token、一次性連結、待驗證的 Email 變更、通知設定、頭像回收候選）時，系統 SHALL 在同一筆交易裡先鎖住這個帳號、在鎖內重讀，確認帳號存在且仍符合這個動作宣告的前提，之後才寫入；前提不成立時 MUST 什麼都不寫，使用者看到的結果維持各路徑原本的錯誤，錯誤訊息 MUST NOT 帶入口回報的原因。新建帳號、自己登出、保留與清除、建立 Seeder 管理員不經入口。
+改一個既有帳號、或改這個帳號擁有的資料（登入狀態與 refresh token、一次性連結、待驗證的 Email 變更、通知設定、頭像回收候選）時，系統 SHALL 在同一筆交易裡先鎖住這個帳號、在鎖內重讀，確認帳號存在且仍符合這個動作宣告的前提，之後才寫入；前提不成立時 MUST 什麼都不寫，使用者看到的結果維持各路徑原本的錯誤與訊息，回應 MUST NOT 帶入口內部的失敗原因值。新建帳號、自己登出、保留與清除、建立 Seeder 管理員不經入口。
 
 來源：issue #1017 §修改目的、§預期調整；維護者決議 1–6、10（見 clarification Q1–Q6、Q10）；規格 01-05 §每一次操作都用最新的身分判定、§帳號被改動時登入狀態失效、§卡控機制「帳號已停用 → 拒絕任何操作」；規格 06-01 §卡控機制、Q20；backend-agent-rules B4、B12、B16（新）；ADR-003 D3、D7。
 
@@ -26,7 +26,7 @@
 #### Scenario: 重查失敗時各路徑回原本的錯誤
 
 - **WHEN** 入口在下列路徑重查失敗：密碼登入、改密碼、使用者管理編輯一個已刪除的帳號、使用者管理編輯一個不存在的帳號
-- **THEN** 分別回覆 `401 ACCOUNT_INVALID_CREDENTIALS`、`409 ACCOUNT_UPDATE_CONFLICT`、`409 ACCOUNT_USER_DELETED`、`404 NOT_FOUND`，錯誤外層的 `data` 為 `null`，`message` 不含帳號識別碼，也不含 `missing`、`deleted`、`inactive`、`credentials_changed`、`email_changed` 任一字樣
+- **THEN** 分別回覆 `401 ACCOUNT_INVALID_CREDENTIALS`、`409 ACCOUNT_UPDATE_CONFLICT`、`409 ACCOUNT_USER_DELETED`、`404 NOT_FOUND`，錯誤外層的 `data` 為 `null`；`message` 是該路徑原本訊息目錄裡的句子（例如 `ACCOUNT_USER_DELETED` 照舊是 "Account deleted"），不含帳號識別碼，也不帶入口內部的失敗原因值（`missing`、`deleted`、`inactive`、`credentials_changed`、`email_changed`，也就是不以這些值當作訊息、訊息鍵或額外欄位）
 
 #### Scenario: 登入時帳號的憑證剛被改過
 

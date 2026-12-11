@@ -28,12 +28,12 @@
   | `integration/account/test_email_change_atomicity.py:50`    | `SessionService.revoke_all`    | 2.2          | 3.5                      |
   | `integration/account/test_google_change_failures.py:390`   | `SessionService.revoke_all`    | 2.2          | 3.5                      |
   | `unit/account/test_password_link_service.py:95`            | `invalidate_open_for_user`     | 2.2          | 3.5                      |
-  | `unit/account/test_password_link_service.py:99`            | `delete_for_user`              | 2.2          | 3.5                      |
+  | `unit/account/test_password_link_service.py:99`            | `delete_for_user`              | 2.2          | 3.4                      |
   | `unit/account/test_password_link_service.py:103`           | `SessionService.revoke_all`    | 2.2          | 3.5                      |
   | `unit/account/test_password_reset_service.py:141`          | `invalidate_open_for_user`     | 2.2          | 3.5                      |
   | `unit/account/test_password_reset_router.py:69`            | `invalidate_open_for_user`     | 2.2          | 3.5                      |
 
-  「刪掉」欄是預期最後一個呼叫者遷移的 task（`revoke_all`、`invalidate_open_for_user`、`delete_for_user` 的最後呼叫者是 #12）；實際以刪除舊方法的那個 task 為準。路徑都相對於 `backend/tests/`。
+  「刪掉」欄是預期最後一個呼叫者遷移的 task（`revoke_all`、`invalidate_open_for_user` 的最後呼叫者是 #12，`delete_for_user` 的是 #16）；實際以刪除舊方法的那個 task 為準。路徑都相對於 `backend/tests/`。
 
 - **注入**：測試替換協作者一律經建構子注入子類別（testing-agent-rules T6），不 monkeypatch `app`。各 service 建構子多收可注入的 `gate`（sd §元件清單「其餘 15 個帳號 service」列）。
 - **兩種資料庫**：會讀寫資料庫的 integration 在 SQLite（未設 `TEST_DATABASE_URL`）與 PostgreSQL 各跑一次，PostgreSQL 回合必須 0 skipped（B7）。
@@ -48,7 +48,7 @@
   5. `cd backend && uv run lint-imports`
   6. 契約漂移：`cd backend && uv run python -m app.scripts.export_openapi && git diff --exit-code -- openapi.json ../docs/diagrams/architecture/api.openapi.json && test -z "$(git status --porcelain -- openapi.json ../docs/diagrams/architecture/api.openapi.json)"`
   7. 前端型別漂移（repo 根目錄）：`pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated && test -z "$(git status --porcelain -- frontend/src/api/generated)"`
-- **檔案大小**：後端檔案（含測試）守 B11（`backend/tests/unit/test_size_limits.py`），不新增 `EXEMPTIONS`；測試檔接近上限時依主題拆檔。
+- **檔案大小**：後端檔案（含測試）守 B11（`backend/tests/unit/test_size_limits.py`），不新增 `EXEMPTIONS`；測試檔接近上限時依主題拆檔。**每個 task 的驗證都要加跑 `cd backend && uv run pytest tests/unit/test_size_limits.py`**，不留到群組收尾（第 2 組在 2.2 就超過上限，到 2.8 才發現）。
 - **常駐文件**：
   - `backend-modules.mdx`、`error-codes.mdx` 已在規劃階段寫進規劃中的部分。第 5 組的「依實作校正」是把與實際程式不符的地方改成實際，並把「規劃中」改成現況。
   - 照 `openspec/config.yaml` context 的四條寫法約束。校正在 §決策紀錄 **新增一列**（日期為實作當天，寫「已落地並依實作校正」與改了哪幾節），不改 2026-12-11 的規劃列。
@@ -170,7 +170,9 @@
     - `backend/tests/unit/account/test_avatar_reclaim_service.py`
   - 驗證：`cd backend && uv run mypy --strict app`；兩種資料庫各跑 `uv run pytest tests/integration/account/ tests/unit/account/ -m 'not redis'`（不排除任何檔），2.1 的兩個檔全綠。[@backend-developer]
 - [x] 2.8 本組收尾
-  - `grep -rn "_by_user_id" backend/app` 的呼叫者只剩 `service/notification_preferences.py`、`service/email_change.py`（重新寄送與還原）、`service/email_change_verification.py`、`service/password_link.py`。
+  - `grep -rn "_by_user_id" backend/app/modules/account` 的呼叫者只剩 `service/password_link.py`（`invalidate_open_for_user_by_user_id`、`delete_for_user_by_user_id`、`revoke_all_by_user_id`）、`service/email_change_verification.py`（`invalidate_open_for_user_by_user_id`、`revoke_all_by_user_id`），以及 `service/session.py` 的過渡版本 `revoke_all_by_user_id` 本身（它呼叫 `AccountSessionRepository.revoke_all_for_user_by_user_id`）。`replace_for_user`、`rotate_if_cooled`、`restore` 在第 2 組從未改名，不在清單裡。
+  - 另有兩個沒有 app 呼叫者、只剩測試在用的過渡版本：`ManagedUserRepository.anonymize_if_deactivated_by_user_id`、`UserDeletionRequestRepository.add_by_user_id`，由 3.6 處理。
+  - （本段於規劃更正時改寫；原文誤把 `notification_preferences.py`、`email_change.py` 列為過渡版本的呼叫者。）
   - 跑共同約定的後端全套檢查七項。本組不改 API，第 6、7 項要沒有差異；`backend/openapi.json` 與 `frontend/src/api/generated/` 不變，與 api-contract 一致。[@backend-developer]
 
 ## 3. 四個缺口、點換 Email 連結拿掉 409
@@ -180,15 +182,15 @@
 - [ ] 3.1 依 Q10 刪除點換 Email 連結的 `409` 測試（單獨提交）
   - 刪除 `backend/tests/integration/account/test_email_change_atomicity.py` 的 `test_an_account_changed_after_the_read_is_a_conflict_and_the_link_stays` 與 `ChangedAfterRead`。
   - 模組 docstring 講 `409` 的那一句一併刪掉；同一個檔的其他內容不動。
-  - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/test_email_change_atomicity.py`；`git diff` 只有這個測試、這個類別與那一句 docstring。以 `git commit -o backend/tests/integration/account/test_email_change_atomicity.py` 單獨提交。[@backend-developer]
+  - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/test_email_change_atomicity.py`；`git diff` 只有這個測試、這個類別與那一句 docstring；`uv run pytest tests/unit/test_size_limits.py` 通過。以 `git commit -o backend/tests/integration/account/test_email_change_atomicity.py` 單獨提交。[@backend-developer]
 - [ ] 3.2 #7 存通知設定（sd §四個缺口的修法 #7；spec `notification-preferences`「儲存通知偏好時帳號剛被停用或刪除就不寫入」；api-contract §updateNotificationPreferences）
   - 新增測試 `backend/tests/integration/account/test_notification_preferences_after_deactivation.py`，涵蓋三個 Scenario：
     - 「停用與儲存通知設定同時發生時不寫入停用的帳號」：以注入的 `AccountRowLock` 子類別在鎖之前暫停，另一條連線停用並 commit。斷言回 `401`、`code` 為 `"AUTH_REQUIRED"`、`data` 為 `null`，`account_notification_preference` 的列數與內容都不變。
     - 「刪除與儲存通知設定同時發生時不寫入」
     - 「儲存通知設定時帳號仍可用就照常寫入」
-  - 在 `test_account_write_gate_order.py` 加 #7。
+  - 把 #7 加進 `test_account_write_gate_order.py`（本人的路徑）或 `test_account_write_gate_order_admin.py`（管理員的路徑），依檔案的主題放。
   - 實作：`backend/app/modules/account/service/notification_preferences.py` 每一輪先 `enter(user_id, S)`，再 `replace_for_user(account, rows)`。`replace_for_user` 在 `repository/notification_preferences.py` 改簽章並呼叫 `ensure_held`。`AccountGateRefused` 轉成 `AuthenticationRequiredError`。主鍵衝突重做的那一輪要重新 `enter`。
-  - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/ -k "notification or write_gate" -m 'not redis'`；`uv run mypy --strict app`。[@backend-developer]
+  - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/ -k "notification or write_gate" -m 'not redis'`；`uv run mypy --strict app && uv run pytest tests/unit/test_size_limits.py`。[@backend-developer]
 - [ ] 3.3 #10 重新寄送與 #11 寄不出時的還原（sd §四個缺口的修法 #10、#11；spec `account-email-change`「重新寄送時帳號剛被停用或刪除就不寄」「寄不出驗證信時的還原不寫回已刪除的帳號」；api-contract §createEmailChangeResend）
   - 新增測試 `backend/tests/integration/account/test_email_change_resend_after_deactivation.py`：
     - 涵蓋「重新寄送驗證信時帳號剛被停用」「重新寄送驗證信時帳號剛被刪除」。
@@ -198,27 +200,28 @@
     - 涵蓋「寄不出驗證信時的還原也先鎖住帳號」：寄信失敗與還原之間刪除帳號（匿名化，帳號列仍在，待驗證變更被取消）。斷言回 `503 ACCOUNT_EMAIL_CHANGE_QUEUE_UNAVAILABLE`、帳號仍是匿名化後的樣子、沒有任何待驗證的變更、沒有其他錯誤。
     - 以 `before_cursor_execute` 記錄還原那筆交易的語句，斷言對 `users` 的鎖定排在任何寫到 `account_email_change_request` 的語句之前。這一條在修正前是紅燈。
     - 涵蓋「寄不出驗證信時帳號仍在就照常還原」。
-  - 在 `test_account_write_gate_order.py` 加 #10、#11。
+  - 把 #10、#11 加進 `test_account_write_gate_order.py`（本人的路徑）或 `test_account_write_gate_order_admin.py`（管理員的路徑），依檔案的主題放。
   - 實作：
     - `backend/app/modules/account/service/email_change.py` 的 `resend` 先 `enter(user_id, S)`，再 `rotate_if_cooled(account, …)`。
     - 還原的交易先 `enter(user_id, E)`，再 `restore(account, …)`。
     - `repository/email_changes.py` 的這兩個方法改簽章。
     - 這兩條路徑改用新版本之後，刪除只剩它們在用的 `_by_user_id` 過渡版本。
     - #10 在鎖內以 Redis 計次的既有順序不改（design Non-Goals）。
-  - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/ -k "email_change or write_gate" -m 'not redis'`；`uv run mypy --strict app`。[@backend-developer]
+  - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/ -k "email_change or write_gate" -m 'not redis'`；`uv run mypy --strict app && uv run pytest tests/unit/test_size_limits.py`。[@backend-developer]
 - [ ] 3.4 #16 用連結設定密碼（sd §四個缺口的修法 #16、§鎖的順序；D4；spec `password-reset`「用連結設定密碼與同一帳號的其他改動依先後生效」）
   - 既有測試的機械改動：`backend/tests/integration/account/test_password_link_service.py` 的 `FailingSessions`，跟著 `revoke_all(account, …)` 改簽章。
   - 新增測試 `backend/tests/integration/account/test_password_link_lock_order.py`：
     - 「用連結設定密碼時先鎖帳號再用掉連結」：語句順序是 `users` 先於 `account_password_token`；讀連結與入口之間停用並 commit，回 `400`。
     - 「與連結 Google 帳號交錯時不覆蓋憑證版本」：讀連結與入口之間 commit 一次連結 Google 帳號。斷言 `credential_version` 是原值加二、Google 連結保留、兩者之前簽的 access token 都被拒。
     - 「停用帳號與用連結設定密碼同時進行時不會互相等待成死結」：標 `requires_postgres`，用兩條連線。斷言停用回 `200`、設定回 `400 ACCOUNT_LINK_UNUSABLE`，沒有 `DeadlockDetectedError`，兩邊都在逾時內結束。
-  - 在 `test_account_write_gate_order.py` 加 #16。
+  - 把 #16 加進 `test_account_write_gate_order.py`（本人的路徑）或 `test_account_write_gate_order_admin.py`（管理員的路徑），依檔案的主題放。
   - 實作：
     - `backend/app/modules/account/service/password_link.py` 的順序是：讀連結（不寫）→ `enter(link.user_id, S)` → `use_if_usable(account, link.id, now)` → `set_password(account, hash, bump=True)` → 作廢其餘連結、取消 Email 變更、`revoke_all(account)`。
     - 帳號不可登入時回 `LinkUnusableError`。
     - `PasswordTokenRepository.use_if_usable` 改簽章。
-    - 刪除只剩這條路徑在用的過渡版本。
-  - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/ tests/unit/account/ -k "password_link or write_gate" -m 'not redis'`；`uv run mypy --strict app`。[@backend-developer]
+    - `service/password_link.py` 的三個呼叫改用新版本：`invalidate_open_for_user(account, now)`、`delete_for_user(account)`、`revoke_all(account, now)`。
+    - 刪除只剩這條路徑在用的 `EmailChangeRequestRepository.delete_for_user_by_user_id`，以及共同約定替身表中它的舊名覆寫。`invalidate_open_for_user_by_user_id` 與 `revoke_all_by_user_id` 還有 #12 在用，留到 3.5。
+  - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/ tests/unit/account/ -k "password_link or write_gate" -m 'not redis'`；`uv run mypy --strict app && uv run pytest tests/unit/test_size_limits.py`。[@backend-developer]
 - [ ] 3.5 #12 點換 Email 連結與拿掉 `409`（sd §點換 Email 連結拿掉的 409；D9；Q10；spec `account-email-change`「點換 Email 連結時同一帳號的其他改動先完成就依結果判斷」，以及「落地頁檢查連結沒有回應時可以重試」改寫後的「驗證時帳號剛被改過」；api-contract §createEmailChangeVerification）
   - 既有測試的機械改動：
     - `test_email_change_lock_order.py` 的 `RecordingUsers`、`RecordingRequests` 與覆寫的 `lock`，改成注入的 `AccountRowLock` 子類別與新簽章（`StartingRequests` 屬 #9，已在 2.4 改）。
@@ -230,14 +233,19 @@
     - 本人只改了姓名：回 `204`，Email 換成新的。
     - 兩種情況都不是 `409`。
     - 落地頁那條 Scenario「驗證時帳號剛被改過」，由這兩個 API 結果加上前端既有的 `400`→失效面板、`204`→前往登入頁兩個測試共同涵蓋，不另寫前端測試。
-  - 在 `test_account_write_gate_order.py` 加 #12。
+  - 把 #12 加進 `test_account_write_gate_order.py`（本人的路徑）或 `test_account_write_gate_order_admin.py`（管理員的路徑），依檔案的主題放。
   - 實作：
     - `backend/app/modules/account/service/email_change_verification.py` 的順序是：讀連結列（不寫）→ `enter(row.user_id, S)` → `take_if_usable(account, …)` → `change_email(account, new)`。刪除 `AccountUpdateConflictError` 分支與 docstring 裡講它的那一句。
     - `backend/app/modules/account/router/auth.py` 的 `create_email_change_verification`：`responses` 改成 `{400: _ERROR}`。
-    - 刪除已經沒有使用者的 `UserRepository.lock`、`change_email_if_unchanged`、`_lock_where`、`_may_sign_in()`（sd §元件清單 `UserRepository` 列），以及剩下的過渡版本。
-  - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/ -k "email_change or verification or write_gate" -m 'not redis'`；`uv run mypy --strict app`。[@backend-developer]
+    - 刪除已經沒有使用者的 `UserRepository.lock`、`change_email_if_unchanged`、`_lock_where`、`_may_sign_in()`（sd §元件清單 `UserRepository` 列）。
+    - `service/email_change_verification.py` 的兩個呼叫改用 `invalidate_open_for_user(account, now)`、`revoke_all(account, now)`；之後刪除 `PasswordTokenRepository.invalidate_open_for_user_by_user_id`、`SessionService.revoke_all_by_user_id`、`AccountSessionRepository.revoke_all_for_user_by_user_id`，以及替身表中它們的舊名覆寫。
+  - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/ -k "email_change or verification or write_gate" -m 'not redis'`；`uv run mypy --strict app && uv run pytest tests/unit/test_size_limits.py`。[@backend-developer]
 - [ ] 3.6 本組收尾：重新產生 openapi.json 與前端型別，確認與 api-contract 一致（Q「交給後續產出」tasks 第 2 點）
-  - `grep -rn "_by_user_id" backend/` 為 0。
+  - 兩個只剩測試在用的過渡版本（2.8），處理完測試後刪除方法本身：
+    - `ManagedUserRepository.anonymize_if_deactivated_by_user_id`：刪除 `backend/tests/integration/account/test_deletion_repositories.py::test_an_unknown_account_is_not_anonymised`。它對一個沒有資料列的帳號呼叫匿名化；改簽章之後寫入方法只收得到存在的已鎖帳號，這個情況在型別上已不會發生。帳號不存在改由入口拒絕，已由 `test_account_write_gate.py::test_the_gate_reports_a_missing_account` 與 `test_acquire_returns_none_for_an_account_that_does_not_exist` 涵蓋；HTTP 層 `user-management` 的 Scenario「刪除不存在的帳號」由 `test_user_delete.py::test_an_unknown_or_malformed_account_is_refused` 驗證，不受影響。這個測試本身沒有對應任何 spec Scenario。
+    - `UserDeletionRequestRepository.add_by_user_id`：改寫 `test_deletion_repositories.py::test_a_deletion_request_is_recorded`：以 `add_user` 建一個存在的帳號，用 `AccountRowLock(account_db).acquire(user.id)` 取得已鎖帳號，再呼叫 `add(account, NOW)`。斷言照舊是 `[(row.user_id, row.requested_at)] == [(user.id, NOW)]`，只有識別碼換成真實帳號的。這個測試也沒有對應任何 spec Scenario。
+    - 這兩處是**有意的測試改動**，和 3.1 一樣不屬於機械改動（一個刪除、一個改在存在的帳號上測），在 PR 說明逐條寫出理由。
+  - `grep -rn "_by_user_id" backend/app/modules/account backend/tests` 為 0。
   - 在 repo 根目錄執行 `pnpm api:sync`。`git diff -- backend/openapi.json docs/diagrams/architecture/api.openapi.json` 在兩個檔各只有一處差異：`paths./api/v1/email-change-verifications.post.responses` 刪掉 `"409"`（`description: "Conflict"`）。出現其他差異就停下回報。
   - `frontend/src/api/generated/label-suite.ts` 預期不變；有變時以生成結果為準，在 PR 說明。
   - 核對 `updateNotificationPreferences`、`createEmailChangeResend` 仍宣告 `401`，三個 operationId 都沒變。
@@ -266,7 +274,7 @@
     - 保留 `find_bad_exemptions(PYPROJECT) == []`。
     - 測試名稱改成能反映兩條豁免的名字。
     - 對應 spec「既有設定只有一條豁免」「既有設定沒有任何豁免」。檔裡其他讀樣本設定檔的 `len(problems) == 1` 不動。
-  - 驗證：`cd backend && uv run lint-imports && uv run pytest tests/unit/test_layer_boundaries.py tests/unit/test_contract_exemptions.py`，其他用到 `import_tree` 的測試全綠。[@backend-developer]
+  - 驗證：`cd backend && uv run lint-imports && uv run pytest tests/unit/test_layer_boundaries.py tests/unit/test_contract_exemptions.py tests/unit/test_size_limits.py`，其他用到 `import_tree` 的測試全綠。[@backend-developer]
 - [ ] 4.2 以 `ast` 解析的架構測試 G1–G4 與四份反例（sd §架構測試的規則、§反例：修正前的程式；D6、D8；agent-rules R8；spec `backend-code-boundaries`「繞過帳號寫入入口時檢查失敗」其餘的 Scenario）
   - 新增 `backend/tests/support/account_write_gate_check.py`：
     - `check(paths) -> list[Violation]`。`Violation` 帶規則代號、檔案、行號與說明，訊息以 `enter the account write gate first: AccountWriteGate.enter (app/modules/account/service/account_gate.py)` 結尾。
@@ -286,7 +294,7 @@
     - 例外清單每一項的理由都不是空的。
     - 真實的 `backend/app/modules/account/` 零違規。
   - 確認 `.py.txt` 不會被 pytest、ruff、mypy、Semgrep 收到：`cd backend && uv run ruff check . && uv run mypy --strict app` 都沒有提到這四份。
-  - 驗證：`cd backend && uv run pytest tests/unit/test_account_write_gate.py`。[@backend-developer]
+  - 驗證：`cd backend && uv run pytest tests/unit/test_account_write_gate.py tests/unit/test_size_limits.py`。[@backend-developer]
 - [ ] 4.3 本組收尾：跑共同約定的後端全套檢查七項。本組不改 API，第 6、7 項要沒有差異；`backend/openapi.json` 與 `frontend/src/api/generated/` 不變，與 api-contract 一致。[@backend-developer]
 
 ## 5. 常駐文件校正與規則文件（可平行）
