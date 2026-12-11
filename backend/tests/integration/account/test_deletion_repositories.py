@@ -28,6 +28,7 @@ from app.modules.account.repository import (
     ManagedUserRepository,
     UserDeletionRequestRepository,
 )
+from app.modules.account.repository.account_lock import AccountRowLock
 from tests.factories.accounts import add_user, reload_user, sessions_of
 from tests.support.locked import locked
 from tests.support.profile import set_user
@@ -143,17 +144,6 @@ async def test_an_account_that_may_not_be_anonymised_is_left_alone(
     assert _snapshot(await reload_user(account_db, user.id)) == before
 
 
-async def test_an_unknown_account_is_not_anonymised(account_db: AsyncSession) -> None:
-    ghost = User(id=uuid.uuid4())
-
-    assert (
-        await ManagedUserRepository(account_db).anonymize_if_deactivated_by_user_id(
-            ghost.id, _values(ghost)
-        )
-        is False
-    )
-
-
 async def test_code_taken_tells_whether_a_code_is_in_use(account_db: AsyncSession) -> None:
     await add_user(account_db, is_active=False, anonymized=True, deleted_code="7KQ2MX")
     repository = ManagedUserRepository(account_db)
@@ -185,13 +175,15 @@ async def test_source_info_is_cleared_for_that_account_only(account_db: AsyncSes
 
 
 async def test_a_deletion_request_is_recorded(account_db: AsyncSession) -> None:
-    user_id = uuid.uuid4()
+    user = await add_user(account_db)
+    account = await AccountRowLock(account_db).acquire(user.id)
+    assert account is not None
 
-    await UserDeletionRequestRepository(account_db).add_by_user_id(user_id, NOW)
+    await UserDeletionRequestRepository(account_db).add(account, NOW)
     await account_db.commit()
 
     rows = list(await account_db.scalars(select(UserDeletionRequest)))
-    assert [(row.user_id, row.requested_at) for row in rows] == [(user_id, NOW)]
+    assert [(row.user_id, row.requested_at) for row in rows] == [(user.id, NOW)]
 
 
 async def _record(

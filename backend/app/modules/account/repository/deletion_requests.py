@@ -5,7 +5,6 @@ restore from a backup taken before the deletion knows to delete the account agai
 Rows are only ever added.
 """
 
-import uuid
 from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -35,17 +34,4 @@ class UserDeletionRequestRepository:
         """
         ensure_held(account, self._session)
         self._session.add(UserDeletionRequest(user_id=account.id, requested_at=requested_at))
-        await self._session.flush()
-
-    async def add_by_user_id(self, user_id: uuid.UUID, requested_at: datetime) -> None:
-        """Stage the record of one deleted account and flush it.
-
-        Args:
-            user_id: The deleted account.
-            requested_at: When it was deleted, timezone-aware.
-
-        Raises:
-            IntegrityError: The account already has a record (it was deleted before).
-        """
-        self._session.add(UserDeletionRequest(user_id=user_id, requested_at=requested_at))
         await self._session.flush()

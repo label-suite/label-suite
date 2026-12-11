@@ -229,41 +229,6 @@ class ManagedUserRepository:
             updated_at=values.anonymized_at,
         )
 
-    async def anonymize_if_deactivated_by_user_id(
-        self, user_id: uuid.UUID, values: AnonymizedValues
-    ) -> bool:
-        """Anonymise the account in place, if it is inactive, not anonymised and no Seeder.
-
-        Clears the contact info, the avatar reference, the Google link and its Email and
-        the local password, writes the stand-in name and Email, the code and the time,
-        and raises the credential version. The role, ``is_active``, ``created_at``, the
-        Seeder flag and the notification switches are left as they are.
-
-        Returns:
-            Whether the row was updated.
-
-        Raises:
-            IntegrityError: Another account already holds ``values.code`` (the unique
-                index ``ix_users_anonymized_code``).
-        """
-        return await self._set(
-            user_id,
-            User.is_active.is_(False),
-            User.anonymized_at.is_(None),
-            User.is_seeder.is_(False),
-            anonymized_at=values.anonymized_at,
-            anonymized_code=values.code,
-            name=values.name,
-            email=values.email,
-            contact_info="",
-            avatar_url=None,
-            google_subject=None,
-            google_email=None,
-            hashed_password=None,
-            credential_version=User.credential_version + 1,
-            updated_at=values.anonymized_at,
-        )
-
     async def _set(
         self, user_id: uuid.UUID, *conditions: ColumnElement[bool], **values: object
     ) -> bool:

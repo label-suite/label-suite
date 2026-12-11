@@ -179,11 +179,11 @@
 
 每個 task 先寫失敗的新測試，再實作；同一個 task 裡「既有測試的機械改動」與「新增測試」分開列。3.1 依 Q10 刪除一個既有測試，是唯一有意刪除斷言的地方，**單獨一次提交**，排在本組其他改動之前（也早於同一個檔的機械改動）；本組其餘 task 一起再提交一次。
 
-- [ ] 3.1 依 Q10 刪除點換 Email 連結的 `409` 測試（單獨提交）
+- [x] 3.1 依 Q10 刪除點換 Email 連結的 `409` 測試（單獨提交）
   - 刪除 `backend/tests/integration/account/test_email_change_atomicity.py` 的 `test_an_account_changed_after_the_read_is_a_conflict_and_the_link_stays` 與 `ChangedAfterRead`。
   - 模組 docstring 講 `409` 的那一句一併刪掉；同一個檔的其他內容不動。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/test_email_change_atomicity.py`；`git diff` 只有這個測試、這個類別與那一句 docstring；`uv run pytest tests/unit/test_size_limits.py` 通過。以 `git commit -o backend/tests/integration/account/test_email_change_atomicity.py` 單獨提交。[@backend-developer]
-- [ ] 3.2 #7 存通知設定（sd §四個缺口的修法 #7；spec `notification-preferences`「儲存通知偏好時帳號剛被停用或刪除就不寫入」；api-contract §updateNotificationPreferences）
+- [x] 3.2 #7 存通知設定（sd §四個缺口的修法 #7；spec `notification-preferences`「儲存通知偏好時帳號剛被停用或刪除就不寫入」；api-contract §updateNotificationPreferences）
   - 新增測試 `backend/tests/integration/account/test_notification_preferences_after_deactivation.py`，涵蓋三個 Scenario：
     - 「停用與儲存通知設定同時發生時不寫入停用的帳號」：以注入的 `AccountRowLock` 子類別在鎖之前暫停，另一條連線停用並 commit。斷言回 `401`、`code` 為 `"AUTH_REQUIRED"`、`data` 為 `null`，`account_notification_preference` 的列數與內容都不變。
     - 「刪除與儲存通知設定同時發生時不寫入」
@@ -191,7 +191,7 @@
   - 把 #7 加進 `test_account_write_gate_order.py`（本人的路徑）或 `test_account_write_gate_order_admin.py`（管理員的路徑），依檔案的主題放。
   - 實作：`backend/app/modules/account/service/notification_preferences.py` 每一輪先 `enter(user_id, S)`，再 `replace_for_user(account, rows)`。`replace_for_user` 在 `repository/notification_preferences.py` 改簽章並呼叫 `ensure_held`。`AccountGateRefused` 轉成 `AuthenticationRequiredError`。主鍵衝突重做的那一輪要重新 `enter`。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/ -k "notification or write_gate" -m 'not redis'`；`uv run mypy --strict app && uv run pytest tests/unit/test_size_limits.py`。[@backend-developer]
-- [ ] 3.3 #10 重新寄送與 #11 寄不出時的還原（sd §四個缺口的修法 #10、#11；spec `account-email-change`「重新寄送時帳號剛被停用或刪除就不寄」「寄不出驗證信時的還原不寫回已刪除的帳號」；api-contract §createEmailChangeResend）
+- [x] 3.3 #10 重新寄送與 #11 寄不出時的還原（sd §四個缺口的修法 #10、#11；spec `account-email-change`「重新寄送時帳號剛被停用或刪除就不寄」「寄不出驗證信時的還原不寫回已刪除的帳號」；api-contract §createEmailChangeResend）
   - 新增測試 `backend/tests/integration/account/test_email_change_resend_after_deactivation.py`：
     - 涵蓋「重新寄送驗證信時帳號剛被停用」「重新寄送驗證信時帳號剛被刪除」。
     - 暫停點在讀過待驗證變更之後、鎖之前。
@@ -208,7 +208,7 @@
     - 這兩條路徑改用新版本之後，刪除只剩它們在用的 `_by_user_id` 過渡版本。
     - #10 在鎖內以 Redis 計次的既有順序不改（design Non-Goals）。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/ -k "email_change or write_gate" -m 'not redis'`；`uv run mypy --strict app && uv run pytest tests/unit/test_size_limits.py`。[@backend-developer]
-- [ ] 3.4 #16 用連結設定密碼（sd §四個缺口的修法 #16、§鎖的順序；D4；spec `password-reset`「用連結設定密碼與同一帳號的其他改動依先後生效」）
+- [x] 3.4 #16 用連結設定密碼（sd §四個缺口的修法 #16、§鎖的順序；D4；spec `password-reset`「用連結設定密碼與同一帳號的其他改動依先後生效」）
   - 既有測試的機械改動：`backend/tests/integration/account/test_password_link_service.py` 的 `FailingSessions`，跟著 `revoke_all(account, …)` 改簽章。
   - 新增測試 `backend/tests/integration/account/test_password_link_lock_order.py`：
     - 「用連結設定密碼時先鎖帳號再用掉連結」：語句順序是 `users` 先於 `account_password_token`；讀連結與入口之間停用並 commit，回 `400`。
@@ -222,7 +222,7 @@
     - `service/password_link.py` 的三個呼叫改用新版本：`invalidate_open_for_user(account, now)`、`delete_for_user(account)`、`revoke_all(account, now)`。
     - 刪除只剩這條路徑在用的 `EmailChangeRequestRepository.delete_for_user_by_user_id`，以及共同約定替身表中它的舊名覆寫。`invalidate_open_for_user_by_user_id` 與 `revoke_all_by_user_id` 還有 #12 在用，留到 3.5。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/ tests/unit/account/ -k "password_link or write_gate" -m 'not redis'`；`uv run mypy --strict app && uv run pytest tests/unit/test_size_limits.py`。[@backend-developer]
-- [ ] 3.5 #12 點換 Email 連結與拿掉 `409`（sd §點換 Email 連結拿掉的 409；D9；Q10；spec `account-email-change`「點換 Email 連結時同一帳號的其他改動先完成就依結果判斷」，以及「落地頁檢查連結沒有回應時可以重試」改寫後的「驗證時帳號剛被改過」；api-contract §createEmailChangeVerification）
+- [x] 3.5 #12 點換 Email 連結與拿掉 `409`（sd §點換 Email 連結拿掉的 409；D9；Q10；spec `account-email-change`「點換 Email 連結時同一帳號的其他改動先完成就依結果判斷」，以及「落地頁檢查連結沒有回應時可以重試」改寫後的「驗證時帳號剛被改過」；api-contract §createEmailChangeVerification）
   - 既有測試的機械改動：
     - `test_email_change_lock_order.py` 的 `RecordingUsers`、`RecordingRequests` 與覆寫的 `lock`，改成注入的 `AccountRowLock` 子類別與新簽章（`StartingRequests` 屬 #9，已在 2.4 改）。
     - `test_email_change_verification.py`
@@ -240,7 +240,7 @@
     - 刪除已經沒有使用者的 `UserRepository.lock`、`change_email_if_unchanged`、`_lock_where`、`_may_sign_in()`（sd §元件清單 `UserRepository` 列）。
     - `service/email_change_verification.py` 的兩個呼叫改用 `invalidate_open_for_user(account, now)`、`revoke_all(account, now)`；之後刪除 `PasswordTokenRepository.invalidate_open_for_user_by_user_id`、`SessionService.revoke_all_by_user_id`、`AccountSessionRepository.revoke_all_for_user_by_user_id`，以及替身表中它們的舊名覆寫。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/account/ -k "email_change or verification or write_gate" -m 'not redis'`；`uv run mypy --strict app && uv run pytest tests/unit/test_size_limits.py`。[@backend-developer]
-- [ ] 3.6 本組收尾：重新產生 openapi.json 與前端型別，確認與 api-contract 一致（Q「交給後續產出」tasks 第 2 點）
+- [x] 3.6 本組收尾：重新產生 openapi.json 與前端型別，確認與 api-contract 一致（Q「交給後續產出」tasks 第 2 點）
   - 兩個只剩測試在用的過渡版本（2.8），處理完測試後刪除方法本身：
     - `ManagedUserRepository.anonymize_if_deactivated_by_user_id`：刪除 `backend/tests/integration/account/test_deletion_repositories.py::test_an_unknown_account_is_not_anonymised`。它對一個沒有資料列的帳號呼叫匿名化；改簽章之後寫入方法只收得到存在的已鎖帳號，這個情況在型別上已不會發生。帳號不存在改由入口拒絕，已由 `test_account_write_gate.py::test_the_gate_reports_a_missing_account` 與 `test_acquire_returns_none_for_an_account_that_does_not_exist` 涵蓋；HTTP 層 `user-management` 的 Scenario「刪除不存在的帳號」由 `test_user_delete.py::test_an_unknown_or_malformed_account_is_refused` 驗證，不受影響。這個測試本身沒有對應任何 spec Scenario。
     - `UserDeletionRequestRepository.add_by_user_id`：改寫 `test_deletion_repositories.py::test_a_deletion_request_is_recorded`：以 `add_user` 建一個存在的帳號，用 `AccountRowLock(account_db).acquire(user.id)` 取得已鎖帳號，再呼叫 `add(account, NOW)`。斷言照舊是 `[(row.user_id, row.requested_at)] == [(user.id, NOW)]`，只有識別碼換成真實帳號的。這個測試也沒有對應任何 spec Scenario。
