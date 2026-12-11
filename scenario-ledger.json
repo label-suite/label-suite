@@ -1165,6 +1165,11 @@
       "note": "Both layers fully verify the Then; e2e owns it because only the browser journey uses a real file one byte over 200 MB."
     },
     {
+      "id": "03-02-S14",
+      "owner": "e2e",
+      "note": "Both layers verify the first record's raw content, read-only; e2e owns it because only the browser journey reads it through the real Worker, measures the nearly full window and scrolls every page to the record's last character."
+    },
+    {
       "id": "03-02-S47",
       "status": "partial",
       "issue": 760,

@@ -353,6 +353,11 @@ test.describe("single-file preview of a long record", () => {
       await expect(fileRows(page)).toHaveAttribute("data-status", "ready", { timeout: 60_000 });
 
       await page.getByRole("button", { name: "預覽資料集" }).click();
+      // Nearly the whole window, read-only.
+      const dialog = page.getByRole("dialog", { name: "資料集預覽" });
+      const frame = await boxOf(dialog);
+      expect(frame.width).toBeGreaterThan(DESKTOP.width * 0.85);
+      await expect(dialog.getByRole("textbox")).toHaveCount(0);
       const json = page.getByTestId("dataset-preview-json");
       // The record's JSON: the id line, then the text of two million characters.
       const whole = `{\n  "id": "huge",\n  "text": "${"字".repeat(characters)}"\n}`;
