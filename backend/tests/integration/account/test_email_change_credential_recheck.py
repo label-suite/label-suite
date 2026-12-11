@@ -56,6 +56,7 @@ from tests.factories.accounts import PLAIN, add_password_link, add_user, reload_
 from tests.support.clock import fake_utc_now
 from tests.support.email_change import add_pending, pending_of, rewind
 from tests.support.google_oidc import CLIENT_ID, REDIRECT_URI, FakeGoogle
+from tests.support.locked import locked
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.mail import PublishSpy
 from tests.support.password_reset import CANDIDATE
@@ -187,7 +188,9 @@ class _Case:
             user = await add_user(self.db, email=EMAIL, plain=None, google_subject=GOOGLE_SUBJECT)
         else:
             user = await add_user(self.db, email=EMAIL)
-        session = await _sessions(self.db).start_by_user_id(user, SOURCE, datetime.now(UTC))
+        session = await _sessions(self.db).start(
+            await locked(self.db, user), SOURCE, datetime.now(UTC)
+        )
         await self.db.commit()
         return user, Principal(user_id=user.id, session_id=session.session_id, role="user")
 
@@ -308,7 +311,9 @@ async def test_a_resend_after_a_credential_change_cancelled_its_row_is_not_found
     """The conditional rotation finds no row: ``404``, no row comes back, no mail."""
     user = await add_user(account_db, email=EMAIL)
     user_id = user.id
-    session = await _sessions(account_db).start_by_user_id(user, SOURCE, datetime.now(UTC))
+    session = await _sessions(account_db).start(
+        await locked(account_db, user), SOURCE, datetime.now(UTC)
+    )
     await account_db.commit()
     principal = Principal(user_id=user_id, session_id=session.session_id, role="user")
     await add_pending(account_db, user_id, OLD_PENDING)
@@ -337,7 +342,9 @@ async def test_a_credential_change_started_after_the_lock_waits_and_cancels_the_
     """The submit holds the account's row; the password change commits after it and cancels."""
     user = await add_user(account_db, email=EMAIL)
     user_id = user.id
-    session = await _sessions(account_db).start_by_user_id(user, SOURCE, datetime.now(UTC))
+    session = await _sessions(account_db).start(
+        await locked(account_db, user), SOURCE, datetime.now(UTC)
+    )
     await account_db.commit()
     principal = Principal(user_id=user_id, session_id=session.session_id, role="user")
 

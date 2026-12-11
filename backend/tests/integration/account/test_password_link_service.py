@@ -37,6 +37,7 @@ from app.modules.account.service import (
 )
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import PLAIN, add_password_link, add_user
+from tests.support.locked import locked
 
 pytestmark = pytest.mark.integration
 
@@ -106,7 +107,7 @@ async def test_a_failure_while_revoking_sessions_rolls_everything_back(
 ) -> None:
     user = await add_user(account_db)
     user_id = user.id
-    issued = await _sessions(account_db).start_by_user_id(user, SOURCE, T0)
+    issued = await _sessions(account_db).start(await locked(account_db, user), SOURCE, T0)
     await account_db.commit()
     raw = await add_password_link(account_db, user, created_at=T0)
     before = await _snapshot(reader, user_id, raw, issued.session_id)

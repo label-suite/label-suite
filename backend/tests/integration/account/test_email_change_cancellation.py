@@ -48,6 +48,7 @@ from tests.support.clock import fake_utc_now
 from tests.support.email_change import add_pending, pending_of, verify
 from tests.support.google_link import finish_link, link
 from tests.support.google_oidc import CLIENT_ID, REDIRECT_URI, FakeGoogle
+from tests.support.locked import locked
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.password_reset import CANDIDATE, redeem_link
 from tests.support.profile import assert_error, set_user, signed_in
@@ -329,7 +330,9 @@ async def test_a_failure_after_the_password_change_keeps_the_pending_change(
     """The revocation fails after the cancellation: the whole change rolls back."""
     user = await add_user(account_db, email=EMAIL)
     user_id = user.id
-    session = await _sessions(account_db).start_by_user_id(user, SOURCE, datetime.now(UTC))
+    session = await _sessions(account_db).start(
+        await locked(account_db, user), SOURCE, datetime.now(UTC)
+    )
     await account_db.commit()
     await add_pending(account_db, user_id, NEW)
     service = PasswordChangeService(
@@ -365,7 +368,9 @@ async def test_a_failure_after_the_google_link_keeps_the_pending_change(
     """The revocation fails after the cancellation: the link and the change roll back."""
     user = await add_user(account_db, email=EMAIL)
     user_id = user.id
-    session = await _sessions(account_db).start_by_user_id(user, SOURCE, datetime.now(UTC))
+    session = await _sessions(account_db).start(
+        await locked(account_db, user), SOURCE, datetime.now(UTC)
+    )
     await account_db.commit()
     await add_pending(account_db, user_id, NEW)
     flow = _google_flow(tmp_path)

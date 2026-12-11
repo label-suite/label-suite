@@ -52,6 +52,7 @@ from tests.support.google_link import (
     start_change,
 )
 from tests.support.google_oidc import CLIENT_ID, REDIRECT_URI, FakeGoogle
+from tests.support.locked import locked
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.profile import PROFILE_KEYS, assert_error, signed_in
 from tests.support.users import admin, user_path
@@ -113,7 +114,7 @@ async def _finish_directly(
     """Start a link flow for ``user`` and finish it on a directly built service at ``T0``."""
     sessions = SessionService(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
     source = SourceInfo(address="203.0.113.7", user_agent="pytest")
-    this = await sessions.start_by_user_id(user, source, T0)
+    this = await sessions.start(await locked(db, user), source, T0)
     await db.commit()
     principal = Principal(user_id=user.id, session_id=this.session_id, role=role)
     flow = _google_flow(tmp_path)

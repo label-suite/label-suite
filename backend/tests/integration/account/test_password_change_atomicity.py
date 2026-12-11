@@ -35,6 +35,7 @@ from app.modules.account.service import (
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import PLAIN, add_password_link, add_user, sessions_of
 from tests.support.clock import fake_utc_now
+from tests.support.locked import locked
 from tests.support.lockout import FakeLoginFailureStore
 
 pytestmark = pytest.mark.integration
@@ -143,8 +144,8 @@ async def _two_devices(db: AsyncSession) -> Setup:
     """Sign the account in on two devices; read every value before any rollback expires it."""
     user = await add_user(db)
     sessions = _sessions(db)
-    this = await sessions.start_by_user_id(user, SOURCE, T0)
-    await sessions.start_by_user_id(user, SOURCE, T0 + timedelta(seconds=1))
+    this = await sessions.start(await locked(db, user), SOURCE, T0)
+    await sessions.start(await locked(db, user), SOURCE, T0 + timedelta(seconds=1))
     await db.commit()
     raw = await add_password_link(db, user, created_at=T0)
     principal = Principal(user_id=user.id, session_id=this.session_id, role="user")

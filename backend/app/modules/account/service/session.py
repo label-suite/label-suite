@@ -35,7 +35,12 @@ from app.modules.account.repository import (
     UserRepository,
 )
 from app.modules.account.schemas import SessionData, SessionUserData
-from app.modules.account.service.account_gate import may_sign_in
+from app.modules.account.service.account_gate import (
+    AccountGateRefused,
+    AccountRequirement,
+    AccountWriteGate,
+    may_sign_in,
+)
 from app.modules.account.service.avatar import avatar_url
 from app.modules.account.service.errors import (
     RefreshConflictError,
@@ -148,6 +153,8 @@ class SessionService:
         codec: Issues the access JWT.
         csrf_key: ``TokenKeys.csrf``.
         policy: The limits; the defaults are the spec's.
+        gate: The account write gate; over ``db`` when omitted (tests pass one with a
+            pausing row lock, testing-agent-rules T6).
     """
 
     def __init__(
@@ -157,8 +164,10 @@ class SessionService:
         codec: AccessTokenCodec,
         csrf_key: bytes,
         policy: SessionPolicy | None = None,
+        gate: AccountWriteGate | None = None,
     ) -> None:
         self._db = db
+        self._gate = gate or AccountWriteGate(db)
         self._sessions = AccountSessionRepository(db)
         self._tokens = RefreshTokenRepository(db)
         self._codec = codec
@@ -238,43 +247,49 @@ class SessionService:
         token, session, user = found
         if session.revoked_at is not None or not may_sign_in(user):
             raise SessionInvalidError
-        user, session = await self._lock_for_refresh(user, session)
+        account, session = await self._enter_for_refresh(user, session)
+        user = account.user
         if self._policy.is_expired(session.started_at, session.last_seen_at, now):
-            await self._sessions.revoke_by_user_id(session.id, now, logged_out=False)
+            await self._sessions.revoke(account, session.id, now, logged_out=False)
             await self._db.commit()
             raise SessionExpiredError
-        if not await self._tokens.consume_if_unused_by_user_id(token.id, now):
-            await self._second_use(token, user, now)
-        await self._sessions.touch_by_user_id(session.id, now)
-        issued = await self._issue(user, session, now)
+        if not await self._tokens.consume_if_unused(account, token.id, now):
+            await self._second_use(token, account, now)
+        await self._sessions.touch(account, session.id, now)
+        issued = await self._issue(user, session, now, account=account)
         await self._db.commit()
         return issued
 
-    async def _lock_for_refresh(
+    async def _enter_for_refresh(
         self, user: User, session: AccountSession
-    ) -> tuple[User, AccountSession]:
-        """Lock the account and re-read it and the session; roll back and refuse if ended.
+    ) -> tuple[LockedAccount, AccountSession]:
+        """Enter the gate and re-read the session; roll back and refuse if either ended.
 
         Raises:
             SessionInvalidError: The account may no longer sign in or the session ended.
         """
-        users = UserRepository(self._db)
-        locked = await users.get_by_id(user.id, fresh=True) if await users.lock(user.id) else None
+        try:
+            account = await self._gate.enter(user.id, AccountRequirement(state="may_sign_in"))
+        except AccountGateRefused:
+            await self._db.rollback()
+            raise SessionInvalidError from None
         current = await self._sessions.get(session.id, fresh=True)
-        if locked is None or not may_sign_in(locked) or current is None or current.revoked_at:
+        if current is None or current.revoked_at:
             await self._db.rollback()
             raise SessionInvalidError
-        return locked, current
+        return account, current
 
-    async def _second_use(self, token: AccountRefreshToken, user: User, now: datetime) -> None:
+    async def _second_use(
+        self, token: AccountRefreshToken, account: LockedAccount, now: datetime
+    ) -> None:
         consumed_at = await self._tokens.consumed_at(token.id)
         if consumed_at is not None and self._policy.within_grace(consumed_at, now):
-            if await self._tokens.reissue_if_below_by_user_id(
-                token.id, self._policy.max_grace_reissue
+            if await self._tokens.reissue_if_below(
+                account, token.id, self._policy.max_grace_reissue
             ):
                 return
             raise RefreshConflictError
-        await self._sessions.revoke_all_for_user_by_user_id(user.id, now)
+        await self._sessions.revoke_all_for_user(account, now)
         # Committed here because get_db rolls back when the error propagates.
         await self._db.commit()
         raise SessionInvalidError
@@ -299,7 +314,7 @@ class SessionService:
             return
         if self._policy.is_expired(session.started_at, session.last_seen_at, now):
             return
-        if await self._sessions.revoke_by_user_id(session.id, now, logged_out=True):
+        if await self._sessions.log_out(session.id, now):
             await self._db.commit()
 
     async def end_on_this_device(self, raw_refresh: str, now: datetime) -> None:
@@ -324,7 +339,7 @@ class SessionService:
             return
         if self._policy.is_expired(session.started_at, session.last_seen_at, now):
             return
-        await self._sessions.revoke_by_user_id(session.id, now, logged_out=False)
+        await self._sessions.end_without_logout(session.id, now)
 
     async def current(self, principal: Principal) -> SessionData:
         """Return the four response fields of the caller ``get_current_principal`` found.

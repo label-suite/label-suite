@@ -28,10 +28,10 @@ from app.mail import MailService
 from app.modules.account.models import (
     AccountEmailChangeRequest,
     AccountRefreshToken,
-    AccountSession,
     User,
 )
-from app.modules.account.repository import UserRepository
+from app.modules.account.repository import LockedAccount, UserRepository
+from app.modules.account.repository.account_lock import AccountRowLock
 from app.modules.account.service import (
     AccountUpdateConflictError,
     GoogleLinkFailedError,
@@ -41,6 +41,7 @@ from app.modules.account.service import (
     UserAdminService,
     UserDeletionService,
 )
+from app.modules.account.service.account_gate import AccountWriteGate
 from app.modules.account.service.email_change import EmailChangePolicy, EmailChangeService
 from app.modules.account.service.email_change_limit import EmailChangeLimitService
 from app.modules.account.service.email_change_mail import EmailChangeMailComposer
@@ -51,6 +52,7 @@ from app.modules.account.service.reauth_limit import ReauthLimitService
 from app.oidc.google import GoogleIdentity
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import PLAIN, add_user
+from tests.support.locked import locked
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.registration import PUBLIC_BASE_URL, mail_settings
 
@@ -118,7 +120,7 @@ class _World:
 async def _world(db: AsyncSession) -> tuple[_World, str]:
     admin = await add_user(db, email="admin@example.com", role="super_admin")
     ann = await add_user(db, email="ann@example.com", name="Ann Lin")
-    issued = await _sessions(db).start_by_user_id(ann, SOURCE, NOW)
+    issued = await _sessions(db).start(await locked(db, ann), SOURCE, NOW)
     await db.commit()
     return _World(db, admin, ann, issued.session_id), issued.refresh_token
 
@@ -221,18 +223,24 @@ async def test_a_google_link_after_the_deletion_writes_nothing(
     assert await world.state() == world.after_deletion
 
 
+class PausingLock(AccountRowLock):
+    """Runs ``pause`` right before the account write gate locks the account."""
+
+    def __init__(self, db: AsyncSession, pause: Pause) -> None:
+        super().__init__(db)
+        self._pause = pause
+
+    async def acquire(self, user_id: uuid.UUID) -> LockedAccount | None:
+        await self._pause()
+        return await super().acquire(user_id)
+
+
 class PausingSessions(SessionService):
     """Runs ``pause`` between the refresh lookup and the lock that follows it."""
 
     def __init__(self, db: AsyncSession, pause: Pause) -> None:
-        super().__init__(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
-        self._pause = pause
-
-    async def _lock_for_refresh(
-        self, user: User, session: AccountSession
-    ) -> tuple[User, AccountSession]:
-        await self._pause()
-        return await super()._lock_for_refresh(user, session)
+        gate = AccountWriteGate(db, lock=PausingLock(db, pause))
+        super().__init__(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf, gate=gate)
 
 
 async def test_a_refresh_after_the_deletion_rotates_nothing(audit_db: AsyncSession) -> None:
