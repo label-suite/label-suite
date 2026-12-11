@@ -605,6 +605,7 @@ source_modules = [
     "app.modules.account.router",
     "app.modules.account.service",
     "app.modules.account.repository",
+    "app.modules.account.repository.*",
     "app.modules.account.tasks",
 ]
 forbidden_modules = ["app.modules.account.repository.account_lock"]
@@ -614,20 +615,24 @@ ignore_imports = [
 ]
 ```
 
+- 來源要同時列 `app.modules.account.repository` 與 `app.modules.account.repository.*`。import-linter 2.x 的 forbidden 契約預設把來源與禁止模組都當成套件（`as_packages = true`），來源與禁止模組互相包含時那一對直接跳過（`_modules_overlap`，以 `--verbose` 才看得到 `Skipping overlapping modules`）：只列 `app.modules.account.repository` 時它包含 `account_lock`，整個 repository 套件對它的直接 import 都不檢查，`repository/users.py` 直接 import 鎖只在剛好有別的來源經它間接到達時才會被抓到。加上 `.*` 之後每個 repository 子模組各自是一個來源，只有 `account_lock` 對自己那一對被跳過；套件本身（`repository/__init__.py`）仍由第一項涵蓋，它若 import 鎖，router 與 service 經它到達鎖的鏈會讓契約失敗。
+- `app.modules.account.service`、`router`、`tasks` 與 `app.modules.account.repository.account_lock` 互不包含，不會被跳過，所以不需要 `.*`（service 底下全是單檔，套件來源已涵蓋每個子模組）。
+- 已在 import-linter 2.17 以暫存副本實測：`repository/users.py`、`repository/__init__.py`、`service/profile.py` 直接 import `account_lock` 時契約都 BROKEN；service 經 `account_gate` 間接到達鎖時 KEPT（被放行的只有 `account_gate -> account_lock` 那一條邊）。
 - 其他模組本來就被 `Modules do not import each other` 擋在帳號模組之外，不必列進來源。
+- 這條契約帶一條**模組內**的 `ignore_imports`（入口 → 鎖），不是跨模組的放行；加上 independence 契約既有的 `operation_log -> account.service`，`backend/pyproject.toml` 的 `ignore_imports` 共兩條。`backend/tests/unit/test_contract_exemptions.py` 照舊檢查兩條都有理由與來源的註解與多行寫法、契約不得關閉過期警示；B12「`Modules do not import each other` 目前恰有一條放行」說的是跨模組放行，仍是一條，不必改。
 - `repository/__init__.py` 不匯出 `AccountRowLock`；`LockedAccount` 放在另一個檔 `locked_account.py`，所以各層要用這個型別時 import 它，不會碰到鎖。
-- `backend/tests/unit/test_layer_boundaries.py` 的預期契約名稱集合加這一條；`test_contract_exemptions.py` 照舊檢查註解與多行寫法。
+- `backend/tests/unit/test_layer_boundaries.py` 的預期契約名稱集合加這一條，並加違規樣本「另一個 repository 檔 import `account_lock`」（例如暫存的 `repository/users.py` 加一行 import），斷言契約 BROKEN；再加一個「`repository/__init__.py` import `account_lock`」的樣本。兩個樣本守住上面的重疊陷阱，將來有人把 `.*` 拿掉時測試失敗。
 
 ### 架構測試的規則
 
 `backend/tests/unit/test_account_write_gate.py`（unit，不需資料庫，兩個資料庫 job 都跑）呼叫 `backend/tests/support/account_write_gate_check.py` 的 `check(paths) -> list[Violation]`，掃 `app/modules/account/` 底下的 `repository/`、`service/`、`router/` 與 `tasks.py`。每個 `Violation` 帶規則代號、檔案、行號與一句說明，訊息一律以「enter the account write gate first: AccountWriteGate.enter (app/modules/account/service/account_gate.py)」結尾。
 
-| 代號 | 擋什麼                                                   | 怎麼判斷                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| :--- | :------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| G1   | repository 裡寫入帳號資料的方法沒有 `LockedAccount` 參數 | 方法本體出現 `update(`、`delete(`、`insert(`、`dialect_insert(`、`candidate_insert(`，或 `self._session` 的 `add`、`delete`、`merge`，或改某個參數的屬性時，參數裡要有型別標成 `LockedAccount` 的一個；例外清單（下表）以「類別.方法」列出，每項帶理由                                                                                                                                                                       |
-| G2   | service、router、`tasks.py` 直接改帳號資料               | 屬性指派（`=`、`+=`、`a.x, a.y = …`、`setattr(obj, "x", …)`）的屬性名是帳號資料表的欄位；欄位名在測試執行時取自 `users`、`account_session`、`account_refresh_token`、`account_password_token`、`account_email_change_request`、`account_notification_preference`、`account_avatar_reclaim_candidate` 的 metadata，不手抄。這幾層也不得呼叫 SQLAlchemy 的 `update`、`delete`、`insert`                                        |
-| G3   | 呼叫寫入方法時傳的不是入口交回的帳號                     | 「寫入方法」是所有第一個參數標成 `LockedAccount` 的方法（repository 與 service 都算，含 `SessionService.start`）；呼叫端以建構子的參數型別與 `self._x = … or Cls(db)` 解析接收者的類別，第一個引數必須是本函式裡由 `AccountWriteGate.enter`／`SyncAccountWriteGate.enter` 或回傳型別標成 `LockedAccount` 的方法賦值的名稱，或型別標成 `LockedAccount` 的參數。解析不出接收者、方法名又是某個寫入方法時，判為違規（寧可錯殺） |
-| G4   | `LockedAccount` 在別處被建構                             | `LockedAccount(` 只准出現在 `repository/account_lock.py`                                                                                                                                                                                                                                                                                                                                                                     |
+| 代號 | 擋什麼                                                                             | 怎麼判斷                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| :--- | :--------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G1   | repository 裡寫入帳號資料的方法沒有 `LockedAccount` 參數，或沒有呼叫 `ensure_held` | 「寫入」依 import 綁定判斷，不比對名稱文字：先讀該檔的 `import`，只有綁定到 `sqlalchemy.update`、`sqlalchemy.delete`、`sqlalchemy.insert`、`sqlalchemy.dialects.*.insert`，以及綁定到 `repository/avatar_reclaims.py` 的 `dialect_insert`、`candidate_insert` 的名稱被呼叫時才算（`self._client.delete(key)`、`self._storage.delete(...)` 這類同名方法不算）；另外是 `self._session` 的 `add`、`add_all`、`delete`、`merge`，以及改某個參數的屬性。方法有這類寫入時，參數裡要有一個型別標成 `LockedAccount`，而且方法本體要以那個參數呼叫 `ensure_held`；例外清單（下表）以「類別.方法」列出，每項帶理由 |
+| G2   | service、router、`tasks.py` 直接改帳號資料                                         | 屬性指派（`=`、`+=`、`a.x, a.y = …`、`setattr(obj, "x", …)`）的屬性名是帳號資料表的欄位；欄位名在測試執行時取自 `users`、`account_session`、`account_refresh_token`、`account_password_token`、`account_email_change_request`、`account_notification_preference`、`account_avatar_reclaim_candidate` 的 metadata，不手抄。這幾層也不得呼叫 SQLAlchemy 的 `update`、`delete`、`insert`，同樣依 import 綁定判斷（`RedisLoginFailureStore` 的 `self._client.delete(key)` 與 `UploadStorage.delete` 不算）                                                                                                   |
+| G3   | 呼叫寫入方法時傳的不是入口交回的帳號                                               | 「寫入方法」是所有第一個參數標成 `LockedAccount` 的方法（repository 與 service 都算，含 `SessionService.start`）；呼叫端以建構子的參數型別與 `self._x = … or Cls(db)` 解析接收者的類別，第一個引數必須是本函式裡由 `AccountWriteGate.enter`／`SyncAccountWriteGate.enter` 或回傳型別標成 `LockedAccount` 的方法賦值的名稱，或型別標成 `LockedAccount` 的參數。解析不出接收者、方法名又是某個寫入方法時，判為違規（寧可錯殺）                                                                                                                                                                             |
+| G4   | `LockedAccount` 在別處被建構                                                       | `LockedAccount(` 只准出現在 `repository/account_lock.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 例外清單（G1；新增一項要寫理由，審查時看）：
 
@@ -653,7 +658,7 @@ ignore_imports = [
 | `pre_868_email_change_submit.py.txt`       | `1826e0c2^:backend/app/modules/account/service/email_change.py`（#868：寫入交易內沒重驗憑證）            | G3：`self._requests.replace(row)`                                                      |
 | `pre_868_email_change_verification.py.txt` | `675e1673^:backend/app/modules/account/service/email_change_verification.py`（#868：用連結時沒先鎖帳號） | G3：`self._requests.take_if_usable(user_id, …)`                                        |
 
-測試對每份反例斷言：至少一筆違規、違規的規則代號與行號如表、訊息含 `AccountWriteGate.enter`。另外對真實的 `app/modules/account/` 斷言零違規，並逐條規則各給一個「被繞過的寫法」樣本（別名 `acct = user_id` 再傳入、`setattr` 改屬性、service 直接 `update(User)`、新 repository 方法忘了參數、`LockedAccount(...)` 自己建），R8 要求的測試案例由這些樣本承擔。
+測試對每份反例斷言：至少一筆違規、違規的規則代號與行號如表、訊息含 `AccountWriteGate.enter`。另外對真實的 `app/modules/account/` 斷言零違規，並逐條規則各給一個「被繞過的寫法」樣本（別名 `acct = user_id` 再傳入、`setattr` 改屬性、service 直接 `update(User)`、以 `from sqlalchemy import delete as remove` 改名之後呼叫、新 repository 方法忘了參數、有參數卻沒呼叫 `ensure_held`、以 `self._session.add_all` 寫入、`LockedAccount(...)` 自己建），另給兩個不該報的樣本（`self._client.delete(key)`、`self._storage.delete(...)`），R8 要求的測試案例由這些樣本承擔。
 
 ## 並發測試
 
@@ -695,7 +700,7 @@ ignore_imports = [
 
 ## 跨模組取用
 
-- 入口與 `LockedAccount` 只在 `account` 模組內使用，不由 `service/__init__.py` 匯出；`admin`、`task` 等模組要改帳號時，照 [ADR-003 的 D12](../../../docs/development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式) 呼叫 `account` service 的公開函式，由那個函式在裡面經入口。這次沒有這種呼叫，**不加 `ignore_imports`**。
+- 入口與 `LockedAccount` 只在 `account` 模組內使用，不由 `service/__init__.py` 匯出；`admin`、`task` 等模組要改帳號時，照 [ADR-003 的 D12](../../../docs/development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式) 呼叫 `account` service 的公開函式，由那個函式在裡面經入口。這次沒有這種呼叫，**不加跨模組的 `ignore_imports`**（independence 契約維持只有 `operation_log -> account.service` 一條）；新契約 `Only the account write gate locks account rows` 另帶一條模組內的 `ignore_imports`（`account_gate -> account_lock`），所以 `backend/pyproject.toml` 的 `ignore_imports` 共兩條，見 [§import 契約](#import-契約)。
 - 06-01 的編輯、停用、刪除、新增與重發本來就在 `account` 模組（`service/user_admin.py`、`user_deletion.py`、`user_invitation.py`），直接使用入口，不碰任何跨模組契約。`admin` 模組現有的唯一跨模組呼叫 `operation_log -> account.service`（`actor_names`）只讀，不受影響。
 - 稽核照 [ADR-003 的 D13](../../../docs/development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core) 走 `app/core/audit.py`，在入口之後、同一筆交易寫；權限檢查照 ADR-004 D6 走 `app/core/` 的依賴。
 - 表與能力的歸屬和 `backend-modules.mdx` §預定模組與資料表歸屬 一致：入口涵蓋的七張表都歸 `account`；`audit_events` 歸 `core`，只有刪除時的「清除以這個帳號為對象的個資」經 `AccountChangeRepository.clear_personal_data_of(account)`，在入口之後做。

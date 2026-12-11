@@ -1016,7 +1016,7 @@ classDiagram
 | 刪除帳號 | `UserDeletionService.delete` | `exists`（已刪除由呼叫端當成已完成） | `404 NOT_FOUND` |
 | 每日頭像回收、孤兒掃描 | `AvatarReclaimService`、`AvatarOrphanSweepService` | `exists`（同步版） | 留到下次、記為未知擁有者 |
 
-繞過入口由兩道檢查擋下。import 契約擋「入口以外的程式拿到鎖」。`backend/tests/unit/test_account_write_gate.py` 以 Python `ast` 讀 `app/modules/account/` 的原始碼，擋四件事：repository 裡寫入帳號資料的方法沒有 `LockedAccount` 參數、也不在例外清單（例外清單逐項寫理由）；service、router 與 `tasks.py` 直接改帳號資料表欄位的屬性（欄位名取自 model 的 metadata）；呼叫那些寫入方法時傳的不是入口交回、或參數型別標成 `LockedAccount` 的名稱；`LockedAccount` 在 `repository/locked_account.py` 以外被建構。失敗訊息寫出檔案、行號與該用的 `AccountWriteGate.enter`。這個測試另以修正前的程式當反例，證明檢查真的會失敗。
+繞過入口由兩道檢查擋下。import 契約擋「入口以外的程式拿到鎖」：來源同時列 `app.modules.account.repository` 與 `app.modules.account.repository.*`，因為 import-linter 的 forbidden 契約會跳過與禁止模組互相包含的來源，只列套件時 repository 子模組直接 import 鎖不會被檢查；契約帶一條模組內的 `ignore_imports`（`account_gate -> account_lock`）。`backend/tests/unit/test_account_write_gate.py` 以 Python `ast` 讀 `app/modules/account/` 的原始碼，擋四件事：repository 裡寫入帳號資料的方法沒有 `LockedAccount` 參數或沒有以它呼叫 `ensure_held`、也不在例外清單（例外清單逐項寫理由；「寫入」依 import 綁定認 SQLAlchemy 的 `update`、`delete`、`insert` 與 session 的 `add`、`add_all`、`delete`、`merge`，不比對名稱文字）；service、router 與 `tasks.py` 直接改帳號資料表欄位的屬性（欄位名取自 model 的 metadata）；呼叫那些寫入方法時傳的不是入口交回、或參數型別標成 `LockedAccount` 的名稱；`LockedAccount` 在 `repository/account_lock.py` 以外被建構（型別定義在 `repository/locked_account.py`）。失敗訊息寫出檔案、行號與該用的 `AccountWriteGate.enter`。這個測試另以修正前的程式當反例，證明檢查真的會失敗。
 
 ```mermaid
 classDiagram
