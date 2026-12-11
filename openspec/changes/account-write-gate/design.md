@@ -170,9 +170,27 @@ G1 的例外清單，每一項的理由如下（clarification Q6；新增一項�
 - **D12 的更正**：
   - D12 寫的「入口建構時檢查注入的鎖綁在同一個 session」與「測試注入照舊以 `lock=` 注入列鎖子類別」，都已被本節取代。
   - G5 收斂成只守 seal；指名列鎖類別保留為輔助項。
-- **單元測試**：沒有資料庫的單元測試改成整個換掉入口：用 `GateDouble` 搭配公開的純函式 `check_requirement`，交回不帶 seal 的 `StandIn`。正式 repository 收到 `StandIn` 時，第一個敘述 `ensure_held` 就會拒絕，所以不需要測試專用的簽發後門。
+- **單元測試**（**已被下面「D12 的後續之二」取代**：`GateDouble`／`StandIn` 刪除，五個檔移到整合測試，`check_requirement` 回到私有）：沒有資料庫的單元測試改成整個換掉入口：用 `GateDouble` 搭配公開的純函式 `check_requirement`，交回不帶 seal 的 `StandIn`。正式 repository 收到 `StandIn` 時，第一個敘述 `ensure_held` 就會拒絕，所以不需要測試專用的簽發後門。
 - **既有替身**：一律照 sd 的對照表改到對應的暫停點，每個交錯插入的位置不變，斷言不放寬（D10 的機械改動規則照樣適用）。
 - **替代方案**：保留 `lock=`，改用型別白名單或 `type(lock) is AccountRowLock` 檢查。不採用：子類別與替身仍可能從別的路徑混進來，而且測試需要的只是暫停，不是替換。
+
+### D12 的後續之二：service 自己建入口，不收外來的入口
+
+依據：system-design §service 自己建入口，不收外來的入口（決議 12 的後續）與其中的參數盤點表；Codex 第四輪審查的 High。屬決議 12 的範圍，不需要新的維護者決議。
+
+- **問題**：18 個 service 收 `gate=`。一個包住真入口的物件可以用較弱的前提呼叫真入口，照樣拿到帶 seal 的 `LockedAccount`。毛病出在組合，不在繼承，所以只禁止子類別不夠，接縫本身要拿掉。
+- **決策**：
+  - 18 個 service 刪掉 `gate`，改收 `pause`，並在 `__init__` 一律自己建 `AccountWriteGate(db, pause=pause)`（同步版亦同）。
+  - 四個類別（兩個入口、兩個列鎖）以 `__init_subclass__` 丟 `TypeError`，並設 `__slots__`。
+  - 列鎖只認確切的 `AsyncSession`／`Session`，否則丟 `account_lock_untrusted_session`。
+  - 新增靜態規則 G6，以關鍵字與屬性名稱判斷：`app/` 裡不得傳 `gate=`、`lock=`、`pause=`、`hasher=`（`ReauthLimitService` 例外）或寫入用 repository 的參數名；帳號 service 的建構呼叫不得用 `**` 展開；`__init__` 以外不得指派 `._gate`、`._lock`；不得對四個類別指派屬性。
+  - `check_requirement` 回到私有。
+- **執行時保證的範圍**：service 原始碼裡寫在 `enter` 那一行的前提，就是被檢查的前提。那一行寫得對不對，仍靠審查與各路徑的測試。讀取用的 repository 替身只能改入口的「輸入」，改不了「檢查」（sd 參數盤點表），列為靜態保證，由 G6 擋正式程式傳入。
+- **單元測試**：五個沒有資料庫的單元測試檔移到整合測試，改用真的 session（sd 的選項 (a)）。
+  - 不採用 (b) 假 session：它和「列鎖只認確切型別」衝突。
+  - 不採用 (c) 測試專用的簽發路徑：等於開一個新的接縫。
+  - 唯一有意改的斷言：記錄下來的呼叫順序中，`"lock"` 改由 `pause` 在 `before_target` 記錄，`"get_by_id"` 拿掉，因為重讀已在列鎖裡，不再是替身的呼叫。
+- **替代方案**：保留 `gate=`，改用型別白名單（`type(gate) is AccountWriteGate`）。不採用：包裝物件只要在別處持有真入口就能繞過，而且測試要的其實只是暫停。
 
 ## Risks / Trade-offs
 
