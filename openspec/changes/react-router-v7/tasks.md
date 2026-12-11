@@ -23,7 +23,7 @@
 
 ## 3. 稽核豁免移除 [@frontend-developer]
 
-- [ ] 3.1 移除 `pnpm-workspace.yaml` 的 `auditConfig.ignoreGhsas` 區塊與其上方註解，不新增任何豁免；同時改 `.github/workflows/ci.yml` 第 777 至 779 行 `dependency-audit` 上方註解，刪掉「except the advisory exempted in pnpm-workspace.yaml (auditConfig.ignoreGhsas)」一句（job 指令本身不動，註解改為只說明 production 依賴 high 以上失敗）。驗證：`pnpm audit --prod --audit-level high` 退出碼 0；若因其他公告失敗，不加豁免，停下回報（Q8）。
+- [x] 3.1 移除 `pnpm-workspace.yaml` 的 `auditConfig.ignoreGhsas` 區塊與其上方註解，不新增任何豁免；同時改 `.github/workflows/ci.yml` 第 777 至 779 行 `dependency-audit` 上方註解，刪掉「except the advisory exempted in pnpm-workspace.yaml (auditConfig.ignoreGhsas)」一句（job 指令本身不動，註解改為只說明 production 依賴 high 以上失敗）。驗證：`pnpm audit --prod --audit-level high` 退出碼 0；若因其他公告失敗，不加豁免，停下回報（Q8）。
 
 ## 4. 文件與設定版本字樣同步（可平行）[@technical-writer]
 
