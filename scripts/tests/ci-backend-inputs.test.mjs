@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -293,7 +293,7 @@ describe("the CLI", () => {
   });
 
   test("hash appends to GITHUB_OUTPUT when it is set", () => {
-    const output = join(dir, "..", `${dir.split("/").pop()}-output`);
+    const output = join(dir, "..", `${basename(dir)}-output`);
     writeFileSync(output, "");
     const result = runIn(["hash", "--job", "backend-sqlite"], { GITHUB_OUTPUT: output });
     assert.equal(result.code, 0, result.stderr);
@@ -362,7 +362,7 @@ describe("the CLI", () => {
     );
 
   test("write-record then check-record accepts the same job and hash and rejects another", () => {
-    const record = join(dir, "..", `${dir.split("/").pop()}-record.json`);
+    const record = join(dir, "..", `${basename(dir)}-record.json`);
     const env = { GITHUB_RUN_ID: "7", GITHUB_RUN_ATTEMPT: "2", GITHUB_SHA: "abc" };
     const hash = currentHash();
     const written = writeRecord(hash, record, env);
@@ -385,7 +385,7 @@ describe("the CLI", () => {
     let out;
     let hash;
     before(() => {
-      out = join(dir, "..", `${dir.split("/").pop()}-refused.json`);
+      out = join(dir, "..", `${basename(dir)}-refused.json`);
       hash = currentHash();
     });
     const refused = (pattern) => {
