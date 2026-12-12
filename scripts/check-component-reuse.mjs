@@ -98,6 +98,12 @@ export const NOT_SAME = [
     reason: "欄位預覽上方的資料列來源與清單標題列；Progress Bar 是進度條",
   },
   {
+    file: "frontend/src/features/task-management/task-new/label-config/settings/toggle-card.tsx",
+    component: "card",
+    reason:
+      "第二步的開關欄位（原型 `.schema-toggle-card`，整張是一個 label 加 Switch）；Card 是頁面上的區塊容器",
+  },
+  {
     file: "frontend/src/features/task-management/task-new/step-two-skeleton.tsx",
     component: "skeleton",
     reason: "第二步只有標題的卡片（card.md），不是載入中的佔位骨架",
