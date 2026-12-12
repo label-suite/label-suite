@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CELL_RAW_MAX,
   CELL_TEXT_MAX,
+  KEY_NAME_MAX,
   TITLE_TEXT_MAX,
   PREVIEW_TEXT_MAX,
   PREVIEW_TURNS_MAX,
@@ -180,6 +181,24 @@ describe("firstRecordView (the step-two preview's first record, design D4)", () 
       ],
       truncated: false,
     });
+  });
+
+  it("marks the turns cut when a turn is not an object, a key is too long or there are too many keys", () => {
+    const longKey = "k".repeat(KEY_NAME_MAX + 1);
+    const manyKeys = Object.fromEntries(
+      Array.from({ length: TURN_KEYS_MAX + 5 }, (_, i) => [`f${String(i)}`, "v"]),
+    );
+
+    for (const turns of [
+      [{ text: "a" }, "not a turn"],
+      [{ text: "a", [longKey]: "x" }],
+      [manyKeys],
+    ]) {
+      const [cell] = firstRecordView({ turns }, ["turns"]).cells;
+      expect(cell?.kind === "raw" ? cell.turns?.truncated : null).toBe(true);
+    }
+    const [wide] = firstRecordView({ turns: [manyKeys] }, ["turns"]).cells;
+    expect(wide?.kind === "raw" ? wide.turns?.turns[0] : null).toHaveLength(TURN_KEYS_MAX);
   });
 
   it("counts every turn of an 80-turn dialogue but keeps the first 50", () => {

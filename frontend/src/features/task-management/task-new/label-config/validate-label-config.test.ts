@@ -91,6 +91,54 @@ describe("validateLabelConfig: values JSON cannot carry", () => {
   });
 });
 
+describe("validateLabelConfig: shapes the shared list leaves to each checker", () => {
+  it("treats a label tree, a tag list and a dimension list that are not arrays as wrong_type", () => {
+    expect(
+      validateLabelConfig("multi_label", declarationOf("multi_label"), { label_options: {} }),
+    ).toEqual([{ outputType: "multi_label", path: ["label_options"], code: "wrong_type" }]);
+    expect(
+      validateLabelConfig("relation_identification", declarationOf("relation_identification"), {
+        relation_types: "causes",
+      }),
+    ).toEqual([
+      { outputType: "relation_identification", path: ["relation_types"], code: "wrong_type" },
+    ]);
+  });
+
+  it("treats a tree node that is not an object as wrong_type at that node", () => {
+    expect(
+      validateLabelConfig("multi_label", declarationOf("multi_label"), {
+        label_options: [{ id: "a", name: "a", color: null, children: ["x"] }],
+      }),
+    ).toEqual([
+      { outputType: "multi_label", path: ["label_options", 0, "children", 0], code: "wrong_type" },
+    ]);
+  });
+
+  it("treats a dimension name that is not text as wrong_type", () => {
+    expect(
+      validateLabelConfig("single_dimension", declarationOf("single_dimension"), {
+        dimension_name: 5,
+        min: 1,
+        max: 5,
+        step: 1,
+      }),
+    ).toEqual([{ outputType: "single_dimension", path: ["dimension_name"], code: "wrong_type" }]);
+  });
+
+  it("does not check an optional dimension the settings leave out", () => {
+    const single = declarationOf("single_dimension");
+    const optional = {
+      ...single,
+      fields: single.fields.map((field) =>
+        field.kind === "dimension" ? { ...field, required: false } : field,
+      ),
+    };
+
+    expect(validateLabelConfig("single_dimension", optional, {})).toEqual([]);
+  });
+});
+
 describe("validateLabelConfig: the shipped declarations", () => {
   it("[03-02-S150] rejects allow_overlapping on sequence tagging instead of turning it off", () => {
     const settings = {

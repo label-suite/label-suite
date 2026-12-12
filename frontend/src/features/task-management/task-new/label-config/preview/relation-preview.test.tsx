@@ -135,4 +135,35 @@ describe("RelationPreview", () => {
     expect(screen.getByRole("button", { name: "E2/Arg2" })).toBeDisabled();
     expect(screen.getByText("E1：—")).toHaveAttribute("data-current", "true");
   });
+
+  it("deletes a triple from the list", async () => {
+    render(relation([]));
+
+    await userEvent
+      .setup()
+      .click(
+        within(screen.getByTestId("relation-triple-row")).getByRole("button", { name: "刪除" }),
+      );
+
+    expect(screen.queryByTestId("relation-triple-row")).toBeNull();
+    expect(screen.getByText("（尚無三元組，請從上方新增）")).toBeInTheDocument();
+  });
+
+  it("shows the notice instead of the text when the source was omitted", () => {
+    const values = defaultValues(["relation_identification"]);
+    const chosen = chosenOf(["relation_identification"], values);
+    const [type] = chosen;
+    if (type === undefined) throw new Error("expected relation identification");
+    render(
+      <RelationPreview
+        type={type}
+        chosen={chosen}
+        record={{ ...RECORD, firstRecord: { columns: ["text"], view: null } }}
+        locale="zh-TW"
+      />,
+    );
+
+    expect(screen.getByText("這一欄內容太大，無法預覽")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "E1/Arg1" })).toBeEnabled();
+  });
 });

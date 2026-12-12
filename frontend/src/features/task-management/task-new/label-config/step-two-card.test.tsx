@@ -2,7 +2,7 @@
  * Step two's card, its checks and the blocker (spec task-label-config
  * 「第二步的設定檢查」「阻擋訊息即時出現且只列第一個」「第二步分成標記設定與標記預覽兩塊」).
  */
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -167,5 +167,35 @@ describe("StepTwoCard", () => {
     expect(blocker()).toHaveTextContent(
       "1. 序列標註：序列標註永遠不重疊，不接受「允許重疊標記」，請移除這個設定。",
     );
+  });
+
+  it("names the list dimension in a range message, and edits stay on that card", async () => {
+    const { user, next } = renderCard({ keys: ["multi_dimension"] });
+    const [valence] = screen.getAllByTestId("regression-dimension-settings-card");
+    if (valence === undefined) throw new Error("two cards expected");
+    const min = within(valence).getByRole("spinbutton", { name: "最小值" });
+
+    await user.clear(min);
+    await user.type(min, "9");
+
+    expect(next()).toBeDisabled();
+    expect(blocker()).toHaveTextContent("1. 多維度：「valence」的最小值要小於最大值");
+    expect(min).toHaveAttribute("aria-invalid", "true");
+
+    const step = within(valence).getByRole("spinbutton", { name: "間距" });
+    await user.clear(min);
+    await user.type(min, "1");
+    await user.clear(step);
+    await user.type(step, "0");
+    expect(blocker()).toHaveTextContent("1. 多維度：「valence」的間距要大於 0");
+    await user.clear(within(valence).getByRole("textbox", { name: "維度名稱" }));
+    await user.type(within(valence).getByRole("textbox", { name: "維度名稱" }), "愉悅");
+    expect(blocker()).toHaveTextContent("「愉悅」的間距要大於 0");
+  });
+
+  it("shows the required message for any other problem, such as a value of the wrong type", () => {
+    renderCard({ keys: ["multi_label"], patch: { multi_label: { max_selections: "two" } } });
+
+    expect(blocker()).toHaveTextContent("1. 多標籤：請完成所有必填欄位");
   });
 });
