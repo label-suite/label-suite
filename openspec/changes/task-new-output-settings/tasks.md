@@ -139,7 +139,7 @@
 
 ## 6. 開發文件：任務設定的片段表
 
-- [ ] 6.1 校正 `docs/development/architecture.mdx` §任務設定 的片段表（clarification Q13）：key 改成 `single_dimension`、`multi_dimension`；實體辨識補 `snap_unit`；自由文字補 `input_instruction`、`output_instruction`；補共通的 `allow_bypass`，寫明由平台統一附加；照 1.1 落地的 `output_settings.json` 核對每一列。依 doc-writing 只寫現況，在文末決策紀錄加一列。驗證：`pnpm check:specs`、`node scripts/check-citations.mjs --strict`。[@technical-writer]
+- [x] 6.1 校正 `docs/development/architecture.mdx` §任務設定 的片段表（clarification Q13）：key 改成 `single_dimension`、`multi_dimension`；實體辨識補 `snap_unit`；自由文字補 `input_instruction`、`output_instruction`；補共通的 `allow_bypass`，寫明由平台統一附加；照 1.1 落地的 `output_settings.json` 核對每一列。依 doc-writing 只寫現況，在文末決策紀錄加一列。驗證：`pnpm check:specs`、`node scripts/check-citations.mjs --strict`。[@technical-writer]
 
 ## 7. 整合檢查
 
