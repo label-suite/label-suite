@@ -63,10 +63,23 @@ const SYSTEM_ROLES: { label: string; icon: RoleIcon; note: string }[] = [
   { label: "系統管理員", icon: ShieldCheck, note: "管理帳號與角色權限" },
 ];
 
-const TASK_SAMPLES: { task: string; role: string; icon: RoleIcon; note: string }[] = [
-  { task: "任務 A", role: "專案負責人", icon: Crown, note: "建立任務的人自動取得" },
-  { task: "任務 B", role: "標記員", icon: PenLine, note: "看不到標準答案" },
-  { task: "任務 C", role: "審核員", icon: ClipboardCheck, note: "同時擔任仲裁者" },
+// 圖示圓沿用原型 dashboard 的 role-avatar / step-icon：實心淡色底、無外框、圖示用前景色。
+// 三個任務角色的配色取自 design/system/tokens/data-palette.css 的 --data-role-*；
+// docs 站不載入那份 CSS，所以這裡照抄亮色與暗色兩組值，token 改了要一起改。
+type RoleHue = "emerald" | "violet" | "indigo";
+
+const ROLE_HUES: Record<RoleHue, { light: { fg: string; soft: string }; dark: { fg: string; soft: string } }> = {
+  emerald: { light: { fg: "#065F46", soft: "#D1FAE5" }, dark: { fg: "#D1FAE5", soft: "#059669" } },
+  violet: { light: { fg: "#7C3AED", soft: "#EDE9FE" }, dark: { fg: "#EDE9FE", soft: "#6D28D9" } },
+  indigo: { light: { fg: "#4F46E5", soft: "#E0E7FF" }, dark: { fg: "#E0E7FF", soft: "#4338CA" } },
+};
+
+const roleHue = (hue: RoleHue, dark: boolean) => (dark ? ROLE_HUES[hue].dark : ROLE_HUES[hue].light);
+
+const TASK_SAMPLES: { task: string; role: string; icon: RoleIcon; hue: RoleHue; note: string }[] = [
+  { task: "任務 A", role: "專案負責人", icon: Crown, hue: "emerald", note: "建立任務的人自動取得" },
+  { task: "任務 B", role: "標記員", icon: PenLine, hue: "violet", note: "看不到標準答案" },
+  { task: "任務 C", role: "審核員", icon: ClipboardCheck, hue: "indigo", note: "同時擔任仲裁者" },
 ];
 
 function RolesPage({ dark }: CustomSlideProps) {
@@ -161,8 +174,7 @@ function RolesPage({ dark }: CustomSlideProps) {
             width: 132,
             height: 132,
             borderRadius: 999,
-            background: c.slide,
-            border: `3px solid ${c.ink}`,
+            background: c.sunken,
             color: c.ink,
           }}
         >
@@ -195,7 +207,7 @@ function RolesPage({ dark }: CustomSlideProps) {
                 {it.task}
               </span>
               <span style={{ flex: "none", width: 24, borderTop: `2px solid ${task.fg}` }} />
-              {chip(task, it.icon, it.role, it.note)}
+              {chip(roleHue(it.hue, dark), it.icon, it.role, it.note)}
             </div>
           ))}
         </div>
@@ -308,11 +320,12 @@ function ProgressPage({ dark }: CustomSlideProps) {
                   width: 120,
                   height: 120,
                   borderRadius: 999,
+                  // 與 dashboard 的圖示圓同款：實心淡色底、無外框。
                   // 先鋪不透明的投影片底，軌道才不會從半透明的 soft 底透出來
-                  background: p.state === "todo" ? c.slide : `linear-gradient(${t.soft}, ${t.soft}), ${c.slide}`,
+                  background: `linear-gradient(${p.state === "todo" ? c.sunken : t.soft}, ${p.state === "todo" ? c.sunken : t.soft}), ${c.slide}`,
                   color: t.fg,
-                  border: p.state === "todo" ? `3px dashed ${c.border}` : `3px solid ${t.fg}`,
-                  boxShadow: p.state === "active" ? `0 0 0 10px ${now.soft}` : undefined,
+                  // 用投影片底色的外圈把圓與軌道隔開，進行中多一圈淡色光暈
+                  boxShadow: p.state === "active" ? `0 0 0 6px ${c.slide}, 0 0 0 14px ${now.soft}` : `0 0 0 6px ${c.slide}`,
                 }}
               >
                 <Icon size={54} strokeWidth={2} />
