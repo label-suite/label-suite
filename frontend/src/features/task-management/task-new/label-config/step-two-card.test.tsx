@@ -1,0 +1,161 @@
+/**
+ * Step two's card, its checks and the blocker (spec task-label-config
+ * 「第二步的設定檢查」「阻擋訊息即時出現且只列第一個」「第二步分成標記設定與標記預覽兩塊」).
+ */
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import { StepTwoHost, type StepTwoHostProps } from "./step-two-card-host.test-helper";
+
+function renderCard(props: StepTwoHostProps) {
+  render(<StepTwoHost {...props} />);
+  return { user: userEvent.setup(), next: () => screen.getByRole("button", { name: "下一步" }) };
+}
+
+const blocker = () => screen.queryByTestId("step-two-blocker");
+
+describe("StepTwoCard", () => {
+  it("用預設值進來沒有紅字: no message, no invalid field, Next enabled", () => {
+    const { next } = renderCard({ keys: ["sequence_tagging", "single_label", "free_text"] });
+
+    expect(screen.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeInTheDocument();
+    expect(blocker()).toBeNull();
+    expect(document.querySelector("[aria-invalid]")).toBeNull();
+    expect(next()).toBeEnabled();
+  });
+
+  it("這次沒有設定檔工具卡: only the two columns in the card", () => {
+    renderCard({ keys: ["single_label"] });
+
+    expect(screen.getByRole("heading", { name: "標記設定" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "標記預覽" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /儲存|範本|上傳/ })).toBeNull();
+    expect(screen.queryByText(/Code/)).toBeNull();
+  });
+
+  it("[03-02-S77] disables Next and names the cleared label, pointing the field at the message", async () => {
+    const { user, next } = renderCard({ keys: ["single_label"] });
+    const name = screen.getByRole("textbox", { name: "標籤選項 1" });
+
+    await user.clear(name);
+
+    expect(next()).toBeDisabled();
+    expect(blocker()).toHaveTextContent("1. 單一標籤：請完成所有必填欄位");
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    expect(name).toHaveAccessibleDescription("1. 單一標籤：請完成所有必填欄位");
+  });
+
+  it("[03-02-S144] stops a minimum not below the maximum, naming the dimension", async () => {
+    const { user, next } = renderCard({ keys: ["single_dimension"] });
+    const min = screen.getByRole("spinbutton", { name: "最小值" });
+
+    await user.clear(min);
+    await user.type(min, "5");
+    const max = screen.getByRole("spinbutton", { name: "最大值" });
+    await user.clear(max);
+    await user.type(max, "1");
+
+    expect(next()).toBeDisabled();
+    expect(blocker()).toHaveTextContent("1. 單維度：「score」的最小值要小於最大值");
+    expect(min).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("[03-02-S145] stops a step not above 0", async () => {
+    const { user, next } = renderCard({ keys: ["single_dimension"] });
+    const step = screen.getByRole("spinbutton", { name: "間距" });
+
+    await user.clear(step);
+    await user.type(step, "0");
+
+    expect(next()).toBeDisabled();
+    expect(blocker()).toHaveTextContent("「score」的間距要大於 0");
+    expect(step).toHaveAccessibleDescription(/間距要大於 0/);
+  });
+
+  it("[03-02-S146] stops a multi dimension with no dimension, describing the group and the add button", async () => {
+    const { user, next } = renderCard({ keys: ["multi_dimension"] });
+
+    await user.click(screen.getAllByRole("button", { name: "移除維度" })[0] ?? document.body);
+    await user.click(screen.getByRole("button", { name: "移除維度" }));
+
+    expect(next()).toBeDisabled();
+    expect(blocker()).toHaveTextContent("1. 多維度：多維度至少要有一個維度");
+    expect(screen.getByRole("group", { name: "維度設定" })).toHaveAccessibleDescription(
+      /至少要有一個維度/,
+    );
+    expect(screen.getByRole("button", { name: /新增維度/ })).toHaveAccessibleDescription(
+      /至少要有一個維度/,
+    );
+  });
+
+  it("[03-02-S147] stops a blank label name", async () => {
+    const { user, next } = renderCard({ keys: ["sequence_tagging"] });
+    const name = screen.getByRole("textbox", { name: "標籤類型 2" });
+
+    await user.clear(name);
+    await user.type(name, "   ");
+
+    expect(next()).toBeDisabled();
+    expect(blocker()).toHaveTextContent("請完成所有必填欄位");
+    expect(name).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("[03-02-S148] keeps all 101 characters of an instruction and stops it", async () => {
+    const { user, next } = renderCard({ keys: ["free_text"] });
+    const output = screen.getByRole("textbox", { name: "作答區說明" });
+
+    await user.clear(output);
+    await user.click(output);
+    await user.paste("字".repeat(101));
+
+    expect(output).toHaveValue("字".repeat(101));
+    expect(next()).toBeDisabled();
+    expect(blocker()).toHaveTextContent("1. 自由文字：「作答區說明」不可超過 100 字");
+    expect(output).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("[03-02-S149] stops a blank instruction", async () => {
+    const { user, next } = renderCard({ keys: ["free_text"] });
+
+    await user.clear(screen.getByRole("textbox", { name: "輸入區說明" }));
+
+    expect(next()).toBeDisabled();
+    expect(blocker()).toHaveTextContent("1. 自由文字：請完成所有必填欄位");
+  });
+
+  it("兩個面板都有問題時只列第一個: names only the first panel's problem", async () => {
+    const { user } = renderCard({ keys: ["single_label", "free_text"] });
+
+    await user.clear(screen.getByRole("textbox", { name: "輸入區說明" }));
+    await user.clear(screen.getByRole("textbox", { name: "標籤選項 1" }));
+
+    expect(blocker()).toHaveTextContent("1. 單一標籤：請完成所有必填欄位");
+    expect(screen.getAllByTestId("step-two-blocker")).toHaveLength(1);
+  });
+
+  it("收合的面板有問題時訊息照樣出現: the message shows and the collapsed panel stays closed", () => {
+    const { next } = renderCard({
+      keys: ["single_label", "single_dimension", "free_text"],
+      patch: { free_text: { input_instruction: "" } },
+    });
+
+    expect(blocker()).toHaveTextContent("3. 自由文字：請完成所有必填欄位");
+    expect(screen.getByRole("button", { name: "3. 自由文字" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(next()).toBeDisabled();
+  });
+
+  it("[03-02-S150] (rule half on screen) shows the declaration's message for allow_overlapping", () => {
+    renderCard({
+      keys: ["sequence_tagging"],
+      patch: { sequence_tagging: { allow_overlapping: false } },
+    });
+
+    expect(blocker()).toHaveTextContent(
+      "1. 序列標註：序列標註永遠不重疊，不接受「允許重疊標記」，請移除這個設定。",
+    );
+  });
+});

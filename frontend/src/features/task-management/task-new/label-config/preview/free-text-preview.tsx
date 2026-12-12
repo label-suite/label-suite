@@ -54,7 +54,7 @@ export function FreeTextPreview(props: OutputPreviewProps) {
             <PreviewContentView
               key={index}
               content={block.content}
-              sample={t("labelConfig.preview.freeTextSample")}
+              sample={t("labelConfig.preview.freeTextSample", { name: props.type.name })}
             />
           ))}
         </div>

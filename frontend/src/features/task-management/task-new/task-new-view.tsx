@@ -5,14 +5,16 @@ import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schema
 import { BasicInfoCard } from "./basic-info-card";
 import { DatasetField } from "./dataset/dataset-field";
 import { FieldPreview } from "./field-preview/field-preview";
+import { previewRecordOf, stepTwoModel } from "./label-config/draft-preview";
+import { StepTwoCard } from "./label-config/step-two-card";
 import { LeaveConfirmDialog, type LeaveConfirmDialogProps } from "./leave-confirm-dialog";
 import { OutputSelection } from "./output-selection/output-selection";
 import type { StepOneConditions } from "./step-one-conditions";
 import { StepIndicator } from "./step-indicator";
 import { StepOneBlockerBanner } from "./step-one-blocker-banner";
-import { StepTwoSkeleton } from "./step-two-skeleton";
 import { TaskNameField } from "./task-name-field";
-import { setStep, setTaskName } from "./task-new-draft-store";
+import { StepThreeSkeleton } from "./step-three-skeleton";
+import { setOutputSetting, setStep, setTaskName } from "./task-new-draft-store";
 import { TaskNewHeader } from "./task-new-header";
 import { TaskNewLoadError } from "./task-new-load-error";
 import { TaskNewSkeleton } from "./task-new-skeleton";
@@ -60,6 +62,7 @@ function Wizard({ model, options, conditions, onCancel, leave }: WizardProps) {
   const { draft } = model;
   const titleRef = useStepFocus(draft.step);
   const inputTypeMessage = conditions.fields.inputType;
+  const stepTwo = stepTwoModel(draft, options);
 
   return (
     <>
@@ -84,18 +87,30 @@ function Wizard({ model, options, conditions, onCancel, leave }: WizardProps) {
             inputTypeMessage={inputTypeMessage === null ? null : text(inputTypeMessage)}
           />
         </BasicInfoCard>
-      ) : (
-        <StepTwoSkeleton titleRef={titleRef} />
-      )}
+      ) : null}
+      {draft.step === 2 ? (
+        <StepTwoCard
+          titleRef={titleRef}
+          chosen={stepTwo.chosen}
+          conditions={stepTwo.conditions}
+          record={previewRecordOf(draft)}
+          inputFieldCount={stepTwo.inputFieldCount}
+          onChange={setOutputSetting}
+        />
+      ) : null}
+      {draft.step === 3 ? <StepThreeSkeleton titleRef={titleRef} /> : null}
       <WizardActionBar
         step={draft.step}
-        canProceed={draft.step === 1 && conditions.canProceed}
+        canProceed={
+          (draft.step === 1 && conditions.canProceed) ||
+          (draft.step === 2 && stepTwo.conditions.canProceed)
+        }
         onCancel={onCancel}
         onBack={() => {
-          setStep(1);
+          setStep(draft.step === 3 ? 2 : 1);
         }}
         onNext={() => {
-          setStep(2);
+          setStep(draft.step === 1 ? 2 : 3);
         }}
       />
       <LeaveConfirmDialog {...leave} />

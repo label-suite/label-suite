@@ -275,7 +275,7 @@ export function RelationPreview({
         </p>
       )}
       <h5 className="text-(length:--text-label) font-semibold text-muted-foreground">
-        {t("labelConfig.preview.triples")}
+        {t("labelConfig.preview.triples", { name: props.type.name })}
       </h5>
       {builder.triples.length === 0 ? (
         <p className="text-(length:--text-label) text-muted-foreground">

@@ -88,3 +88,20 @@ describe("DimensionPreview", () => {
     expect(screen.getByText("(unnamed)")).toBeInTheDocument();
   });
 });
+
+describe("RegressionSlider keyboard", () => {
+  it("moves by the step on the arrow keys and to the ends on Home and End", async () => {
+    const user = userEvent.setup();
+    panel(["single_dimension"]);
+    slider().focus();
+
+    await user.keyboard("{ArrowRight}");
+    expect(box()).toHaveValue(4);
+    await user.keyboard("{Home}");
+    expect(box()).toHaveValue(1);
+    await user.keyboard("{End}");
+    expect(box()).toHaveValue(5);
+    await user.keyboard("{ArrowLeft}");
+    expect(box()).toHaveValue(4);
+  });
+});

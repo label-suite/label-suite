@@ -5,14 +5,9 @@
  * For JSON success responses, `message` is always `"Success"` with `Content-Language: en`. Error responses use `Accept-Language` and default to English when the header is missing or blank. A selected wildcard prefers English when English is acceptable. `Content-Language` identifies the language of the top-level error message. `406 NOT_ACCEPTABLE` uses Traditional Chinese (`zh-TW`). Field messages in `422` responses are in English. `204` responses have no body.
  * OpenAPI spec version: 0.0.0
  */
-import {
-  faker
-} from '@faker-js/faker';
+import { faker } from "@faker-js/faker";
 
-import {
-  HealthStatus,
-  NotificationEventKey
-} from './label-suite.schemas';
+import { HealthStatus, NotificationEventKey } from "./label-suite.schemas";
 import type {
   AccountChangeDataPageResponse,
   BooleanField,
@@ -47,99 +42,1178 @@ import type {
   TaskListItemPageResponse,
   TaskOutputTypeCatalogDataResponse,
   TextField,
-  UpdatedUserDataResponse
-} from './label-suite.schemas';
+  UpdatedUserDataResponse,
+} from "./label-suite.schemas";
 
+export const getGetAuthOptionsResponseMock = (
+  overrideResponse: Partial<Extract<LoginOptionsDataResponse, object>> = {},
+): LoginOptionsDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    googleEnabled: faker.datatype.boolean(),
+    selfRegistrationEnabled: faker.datatype.boolean(),
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getGetAuthOptionsResponseMock = (overrideResponse: Partial<Extract<LoginOptionsDataResponse, object>> = {}): LoginOptionsDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {googleEnabled: faker.datatype.boolean(), selfRegistrationEnabled: faker.datatype.boolean()}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getGetCurrentProfileResponseMock = (
+  overrideResponse: Partial<Extract<ProfileDataResponse, object>> = {},
+): ProfileDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    avatarUrl: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    canEdit: faker.datatype.boolean(),
+    contactInfo: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    emailChangeAvailable: faker.datatype.boolean(),
+    googleEmail: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    googleLinked: faker.datatype.boolean(),
+    hasPassword: faker.datatype.boolean(),
+    maskedEmail: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    pendingEmailChange: faker.helpers.arrayElement([
+      {
+        email: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        resendAvailableInSeconds: faker.number.int({ min: 0, max: 60 }),
+      },
+      null,
+    ]),
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getGetCurrentProfileResponseMock = (overrideResponse: Partial<Extract<ProfileDataResponse, object>> = {}): ProfileDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {avatarUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), canEdit: faker.datatype.boolean(), contactInfo: faker.string.alpha({length: {min: 10, max: 20}}), emailChangeAvailable: faker.datatype.boolean(), googleEmail: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), googleLinked: faker.datatype.boolean(), hasPassword: faker.datatype.boolean(), maskedEmail: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), pendingEmailChange: faker.helpers.arrayElement([{email: faker.string.alpha({length: {min: 10, max: 20}}), resendAvailableInSeconds: faker.number.int({min: 0, max: 60})},null,])}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getUpdateCurrentProfileResponseMock = (
+  overrideResponse: Partial<Extract<ProfileDataResponse, object>> = {},
+): ProfileDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    avatarUrl: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    canEdit: faker.datatype.boolean(),
+    contactInfo: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    emailChangeAvailable: faker.datatype.boolean(),
+    googleEmail: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    googleLinked: faker.datatype.boolean(),
+    hasPassword: faker.datatype.boolean(),
+    maskedEmail: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    pendingEmailChange: faker.helpers.arrayElement([
+      {
+        email: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        resendAvailableInSeconds: faker.number.int({ min: 0, max: 60 }),
+      },
+      null,
+    ]),
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getUpdateCurrentProfileResponseMock = (overrideResponse: Partial<Extract<ProfileDataResponse, object>> = {}): ProfileDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {avatarUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), canEdit: faker.datatype.boolean(), contactInfo: faker.string.alpha({length: {min: 10, max: 20}}), emailChangeAvailable: faker.datatype.boolean(), googleEmail: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), googleLinked: faker.datatype.boolean(), hasPassword: faker.datatype.boolean(), maskedEmail: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), pendingEmailChange: faker.helpers.arrayElement([{email: faker.string.alpha({length: {min: 10, max: 20}}), resendAvailableInSeconds: faker.number.int({min: 0, max: 60})},null,])}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getGetCurrentProfileAvatarResponseMock = (): Blob =>
+  faker.helpers.arrayElement([
+    new Blob([new Uint8Array(faker.number.int({ min: 1, max: 64 }))]),
+    new Blob([new Uint8Array(faker.number.int({ min: 1, max: 64 }))]),
+    new Blob([new Uint8Array(faker.number.int({ min: 1, max: 64 }))]),
+  ]);
 
-export const getGetCurrentProfileAvatarResponseMock = (): Blob => (faker.helpers.arrayElement([new Blob([new Uint8Array(faker.number.int({ min: 1, max: 64 }))]), new Blob([new Uint8Array(faker.number.int({ min: 1, max: 64 }))]), new Blob([new Uint8Array(faker.number.int({ min: 1, max: 64 }))])]))
+export const getUpdateCurrentProfileAvatarResponseMock = (
+  overrideResponse: Partial<Extract<ProfileDataResponse, object>> = {},
+): ProfileDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    avatarUrl: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    canEdit: faker.datatype.boolean(),
+    contactInfo: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    emailChangeAvailable: faker.datatype.boolean(),
+    googleEmail: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    googleLinked: faker.datatype.boolean(),
+    hasPassword: faker.datatype.boolean(),
+    maskedEmail: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    pendingEmailChange: faker.helpers.arrayElement([
+      {
+        email: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        resendAvailableInSeconds: faker.number.int({ min: 0, max: 60 }),
+      },
+      null,
+    ]),
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getUpdateCurrentProfileAvatarResponseMock = (overrideResponse: Partial<Extract<ProfileDataResponse, object>> = {}): ProfileDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {avatarUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), canEdit: faker.datatype.boolean(), contactInfo: faker.string.alpha({length: {min: 10, max: 20}}), emailChangeAvailable: faker.datatype.boolean(), googleEmail: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), googleLinked: faker.datatype.boolean(), hasPassword: faker.datatype.boolean(), maskedEmail: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), pendingEmailChange: faker.helpers.arrayElement([{email: faker.string.alpha({length: {min: 10, max: 20}}), resendAvailableInSeconds: faker.number.int({min: 0, max: 60})},null,])}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getGetCurrentSessionResponseMock = (
+  overrideResponse: Partial<Extract<SessionDataResponse, object>> = {},
+): SessionDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    user: {
+      avatarUrl: faker.helpers.arrayElement([
+        faker.string.alpha({ length: { min: 10, max: 20 } }),
+        null,
+      ]),
+      email: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      id: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      role: faker.helpers.arrayElement(["user", "super_admin"] as const),
+    },
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getGetCurrentSessionResponseMock = (overrideResponse: Partial<Extract<SessionDataResponse, object>> = {}): SessionDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {user: {avatarUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), email: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(['user','super_admin'] as const)}}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getGetDashboardEntryAccessResponseMock = (
+  overrideResponse: Partial<Extract<DashboardEntryAccessDataResponse, object>> = {},
+): DashboardEntryAccessDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: { canCreateTask: faker.datatype.boolean(), canViewTaskList: faker.datatype.boolean() },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getGetDashboardEntryAccessResponseMock = (overrideResponse: Partial<Extract<DashboardEntryAccessDataResponse, object>> = {}): DashboardEntryAccessDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {canCreateTask: faker.datatype.boolean(), canViewTaskList: faker.datatype.boolean()}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getCreateEmailChangeResendResponseMock = (
+  overrideResponse: Partial<Extract<PendingEmailChangeDataResponse, object>> = {},
+): PendingEmailChangeDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    email: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    resendAvailableInSeconds: faker.number.int({ min: 0, max: 60 }),
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getCreateEmailChangeResendResponseMock = (overrideResponse: Partial<Extract<PendingEmailChangeDataResponse, object>> = {}): PendingEmailChangeDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {email: faker.string.alpha({length: {min: 10, max: 20}}), resendAvailableInSeconds: faker.number.int({min: 0, max: 60})}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getCreateEmailChangeResponseMock = (
+  overrideResponse: Partial<Extract<PendingEmailChangeDataResponse, object>> = {},
+): PendingEmailChangeDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    email: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    resendAvailableInSeconds: faker.number.int({ min: 0, max: 60 }),
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getCreateEmailChangeResponseMock = (overrideResponse: Partial<Extract<PendingEmailChangeDataResponse, object>> = {}): PendingEmailChangeDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {email: faker.string.alpha({length: {min: 10, max: 20}}), resendAvailableInSeconds: faker.number.int({min: 0, max: 60})}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getGetGoogleAuthorizationResponseMock = (
+  overrideResponse: Partial<Extract<GoogleAuthorizationDataResponse, object>> = {},
+): GoogleAuthorizationDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: { authorizationUrl: faker.string.alpha({ length: { min: 10, max: 20 } }) },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getGetGoogleAuthorizationResponseMock = (overrideResponse: Partial<Extract<GoogleAuthorizationDataResponse, object>> = {}): GoogleAuthorizationDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {authorizationUrl: faker.string.alpha({length: {min: 10, max: 20}})}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getCreateGoogleLinkAuthorizationResponseMock = (
+  overrideResponse: Partial<Extract<GoogleAuthorizationDataResponse, object>> = {},
+): GoogleAuthorizationDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: { authorizationUrl: faker.string.alpha({ length: { min: 10, max: 20 } }) },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getCreateGoogleLinkAuthorizationResponseMock = (overrideResponse: Partial<Extract<GoogleAuthorizationDataResponse, object>> = {}): GoogleAuthorizationDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {authorizationUrl: faker.string.alpha({length: {min: 10, max: 20}})}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getCreateGoogleLinkChangeAuthorizationResponseMock = (
+  overrideResponse: Partial<Extract<GoogleAuthorizationDataResponse, object>> = {},
+): GoogleAuthorizationDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: { authorizationUrl: faker.string.alpha({ length: { min: 10, max: 20 } }) },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getCreateGoogleLinkChangeAuthorizationResponseMock = (overrideResponse: Partial<Extract<GoogleAuthorizationDataResponse, object>> = {}): GoogleAuthorizationDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {authorizationUrl: faker.string.alpha({length: {min: 10, max: 20}})}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getCreateGoogleSessionResponseMock = (
+  overrideResponse: Partial<Extract<SessionDataResponse, object>> = {},
+): SessionDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    user: {
+      avatarUrl: faker.helpers.arrayElement([
+        faker.string.alpha({ length: { min: 10, max: 20 } }),
+        null,
+      ]),
+      email: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      id: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      role: faker.helpers.arrayElement(["user", "super_admin"] as const),
+    },
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getCreateGoogleSessionResponseMock = (overrideResponse: Partial<Extract<SessionDataResponse, object>> = {}): SessionDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {user: {avatarUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), email: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(['user','super_admin'] as const)}}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getGetHealthResponseMock = (
+  overrideResponse: Partial<Extract<HealthDataResponse, object>> = {},
+): HealthDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    database: faker.helpers.arrayElement(Object.values(HealthStatus)),
+    status: faker.helpers.arrayElement(Object.values(HealthStatus)),
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getGetHealthResponseMock = (overrideResponse: Partial<Extract<HealthDataResponse, object>> = {}): HealthDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {database: faker.helpers.arrayElement(Object.values(HealthStatus)), status: faker.helpers.arrayElement(Object.values(HealthStatus))}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getGetNotificationPreferencesResponseMock = (
+  overrideResponse: Partial<Extract<NotificationPreferencesDataResponse, object>> = {},
+): NotificationPreferencesDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    events: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => ({
+        emailEnabled: faker.datatype.boolean(),
+        eventKey: faker.helpers.arrayElement(Object.values(NotificationEventKey)),
+        inAppEnabled: faker.datatype.boolean(),
+      }),
+    ),
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getGetNotificationPreferencesResponseMock = (overrideResponse: Partial<Extract<NotificationPreferencesDataResponse, object>> = {}): NotificationPreferencesDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {events: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({emailEnabled: faker.datatype.boolean(), eventKey: faker.helpers.arrayElement(Object.values(NotificationEventKey)), inAppEnabled: faker.datatype.boolean()}))}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getUpdateNotificationPreferencesResponseMock = (
+  overrideResponse: Partial<Extract<NotificationPreferencesDataResponse, object>> = {},
+): NotificationPreferencesDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    events: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => ({
+        emailEnabled: faker.datatype.boolean(),
+        eventKey: faker.helpers.arrayElement(Object.values(NotificationEventKey)),
+        inAppEnabled: faker.datatype.boolean(),
+      }),
+    ),
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getUpdateNotificationPreferencesResponseMock = (overrideResponse: Partial<Extract<NotificationPreferencesDataResponse, object>> = {}): NotificationPreferencesDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {events: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({emailEnabled: faker.datatype.boolean(), eventKey: faker.helpers.arrayElement(Object.values(NotificationEventKey)), inAppEnabled: faker.datatype.boolean()}))}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getCreatePasswordLinkCheckResponseMock = (
+  overrideResponse: Partial<Extract<PasswordLinkCheckDataResponse, object>> = {},
+): PasswordLinkCheckDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: { purpose: faker.helpers.arrayElement(["reset", "invite"] as const) },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getCreatePasswordLinkCheckResponseMock = (overrideResponse: Partial<Extract<PasswordLinkCheckDataResponse, object>> = {}): PasswordLinkCheckDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {purpose: faker.helpers.arrayElement(['reset','invite'] as const)}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getCreatePasswordLinkRedemptionResponseMock = (
+  overrideResponse: Partial<Extract<PasswordLinkRedemptionDataResponse, object>> = {},
+): PasswordLinkRedemptionDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: { purpose: faker.helpers.arrayElement(["reset", "invite"] as const) },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getCreatePasswordLinkRedemptionResponseMock = (overrideResponse: Partial<Extract<PasswordLinkRedemptionDataResponse, object>> = {}): PasswordLinkRedemptionDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {purpose: faker.helpers.arrayElement(['reset','invite'] as const)}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getCreatePasswordResetRequestResponseMock = (
+  overrideResponse: Partial<Extract<PasswordResetAcceptedDataResponse, object>> = {},
+): PasswordResetAcceptedDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {},
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getCreatePasswordResetRequestResponseMock = (overrideResponse: Partial<Extract<PasswordResetAcceptedDataResponse, object>> = {}): PasswordResetAcceptedDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getCreateRegistrationVerificationResponseMock = (
+  overrideResponse: Partial<Extract<SessionDataResponse, object>> = {},
+): SessionDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    user: {
+      avatarUrl: faker.helpers.arrayElement([
+        faker.string.alpha({ length: { min: 10, max: 20 } }),
+        null,
+      ]),
+      email: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      id: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      role: faker.helpers.arrayElement(["user", "super_admin"] as const),
+    },
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getCreateRegistrationVerificationResponseMock = (overrideResponse: Partial<Extract<SessionDataResponse, object>> = {}): SessionDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {user: {avatarUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), email: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(['user','super_admin'] as const)}}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getCreateRegistrationResponseMock = (
+  overrideResponse: Partial<Extract<RegistrationAcceptedDataResponse, object>> = {},
+): RegistrationAcceptedDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: { email: faker.string.alpha({ length: { min: 10, max: 20 } }) },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getCreateRegistrationResponseMock = (overrideResponse: Partial<Extract<RegistrationAcceptedDataResponse, object>> = {}): RegistrationAcceptedDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {email: faker.string.alpha({length: {min: 10, max: 20}})}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getGetRoleMatrixResponseMock = (
+  overrideResponse: Partial<Extract<RoleMatrixDataResponse, object>> = {},
+): RoleMatrixDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    cells: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => ({
+        allowed: faker.datatype.boolean(),
+        fixed: faker.datatype.boolean(),
+        permissionKey: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        roleKey: faker.helpers.arrayElement([
+          "user",
+          "super_admin",
+          "project_leader",
+          "reviewer",
+          "annotator",
+        ] as const),
+      }),
+    ),
+    keys: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => ({
+        enabled: faker.datatype.boolean(),
+        key: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        layer: faker.helpers.arrayElement(["system", "task"] as const),
+        section: faker.helpers.arrayElement([
+          "account",
+          "dashboard",
+          "task_management",
+          "annotation",
+          "dataset",
+          "admin",
+        ] as const),
+      }),
+    ),
+    roles: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => ({
+        key: faker.helpers.arrayElement([
+          "user",
+          "super_admin",
+          "project_leader",
+          "reviewer",
+          "annotator",
+        ] as const),
+        layer: faker.helpers.arrayElement(["system", "task"] as const),
+      }),
+    ),
+    version: faker.number.int(),
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getGetRoleMatrixResponseMock = (overrideResponse: Partial<Extract<RoleMatrixDataResponse, object>> = {}): RoleMatrixDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {cells: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({allowed: faker.datatype.boolean(), fixed: faker.datatype.boolean(), permissionKey: faker.string.alpha({length: {min: 10, max: 20}}), roleKey: faker.helpers.arrayElement(['user','super_admin','project_leader','reviewer','annotator'] as const)})), keys: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({enabled: faker.datatype.boolean(), key: faker.string.alpha({length: {min: 10, max: 20}}), layer: faker.helpers.arrayElement(['system','task'] as const), section: faker.helpers.arrayElement(['account','dashboard','task_management','annotation','dataset','admin'] as const)})), roles: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({key: faker.helpers.arrayElement(['user','super_admin','project_leader','reviewer','annotator'] as const), layer: faker.helpers.arrayElement(['system','task'] as const)})), version: faker.number.int()}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getUpdateRoleMatrixResponseMock = (
+  overrideResponse: Partial<Extract<RoleMatrixUpdateDataResponse, object>> = {},
+): RoleMatrixUpdateDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    changed: faker.datatype.boolean(),
+    matrix: {
+      cells: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+        () => ({
+          allowed: faker.datatype.boolean(),
+          fixed: faker.datatype.boolean(),
+          permissionKey: faker.string.alpha({ length: { min: 10, max: 20 } }),
+          roleKey: faker.helpers.arrayElement([
+            "user",
+            "super_admin",
+            "project_leader",
+            "reviewer",
+            "annotator",
+          ] as const),
+        }),
+      ),
+      keys: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+        () => ({
+          enabled: faker.datatype.boolean(),
+          key: faker.string.alpha({ length: { min: 10, max: 20 } }),
+          layer: faker.helpers.arrayElement(["system", "task"] as const),
+          section: faker.helpers.arrayElement([
+            "account",
+            "dashboard",
+            "task_management",
+            "annotation",
+            "dataset",
+            "admin",
+          ] as const),
+        }),
+      ),
+      roles: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+        () => ({
+          key: faker.helpers.arrayElement([
+            "user",
+            "super_admin",
+            "project_leader",
+            "reviewer",
+            "annotator",
+          ] as const),
+          layer: faker.helpers.arrayElement(["system", "task"] as const),
+        }),
+      ),
+      version: faker.number.int(),
+    },
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getUpdateRoleMatrixResponseMock = (overrideResponse: Partial<Extract<RoleMatrixUpdateDataResponse, object>> = {}): RoleMatrixUpdateDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {changed: faker.datatype.boolean(), matrix: {cells: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({allowed: faker.datatype.boolean(), fixed: faker.datatype.boolean(), permissionKey: faker.string.alpha({length: {min: 10, max: 20}}), roleKey: faker.helpers.arrayElement(['user','super_admin','project_leader','reviewer','annotator'] as const)})), keys: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({enabled: faker.datatype.boolean(), key: faker.string.alpha({length: {min: 10, max: 20}}), layer: faker.helpers.arrayElement(['system','task'] as const), section: faker.helpers.arrayElement(['account','dashboard','task_management','annotation','dataset','admin'] as const)})), roles: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({key: faker.helpers.arrayElement(['user','super_admin','project_leader','reviewer','annotator'] as const), layer: faker.helpers.arrayElement(['system','task'] as const)})), version: faker.number.int()}}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getListRoleMatrixChangesResponseMock = (
+  overrideResponse: Partial<Extract<RoleMatrixChangeDataPageResponse, object>> = {},
+): RoleMatrixChangeDataPageResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    hasMore: faker.datatype.boolean(),
+    items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => ({
+        action: "permissionUpdated",
+        actor: faker.helpers.arrayElement([
+          {
+            deletedCode: faker.helpers.arrayElement([
+              faker.string.alpha({ length: { min: 10, max: 20 } }),
+              null,
+            ]),
+            name: faker.helpers.arrayElement([
+              faker.string.alpha({ length: { min: 10, max: 20 } }),
+              null,
+            ]),
+          },
+          null,
+        ]),
+        cells: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+          () => ({
+            after: faker.datatype.boolean(),
+            before: faker.datatype.boolean(),
+            permissionKey: faker.string.alpha({ length: { min: 10, max: 20 } }),
+            roleKey: faker.string.alpha({ length: { min: 10, max: 20 } }),
+          }),
+        ),
+        id: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        occurredAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+        versionAfter: faker.number.int(),
+        versionBefore: faker.number.int(),
+      }),
+    ),
+    limit: faker.number.int({ min: 1 }),
+    nextOffset: faker.helpers.arrayElement([faker.number.int(), null]),
+    offset: faker.number.int({ min: 0 }),
+    total: faker.number.int({ min: 0 }),
+    totalPages: faker.number.int(),
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getListRoleMatrixChangesResponseMock = (overrideResponse: Partial<Extract<RoleMatrixChangeDataPageResponse, object>> = {}): RoleMatrixChangeDataPageResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {hasMore: faker.datatype.boolean(), items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({action: "permissionUpdated", actor: faker.helpers.arrayElement([{deletedCode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,])},null,]), cells: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({after: faker.datatype.boolean(), before: faker.datatype.boolean(), permissionKey: faker.string.alpha({length: {min: 10, max: 20}}), roleKey: faker.string.alpha({length: {min: 10, max: 20}})})), id: faker.string.alpha({length: {min: 10, max: 20}}), occurredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', versionAfter: faker.number.int(), versionBefore: faker.number.int()})), limit: faker.number.int({min: 1}), nextOffset: faker.helpers.arrayElement([faker.number.int(),null,]), offset: faker.number.int({min: 0}), total: faker.number.int({min: 0}), totalPages: faker.number.int()}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getCreateSessionRefreshResponseMock = (
+  overrideResponse: Partial<Extract<SessionDataResponse, object>> = {},
+): SessionDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    user: {
+      avatarUrl: faker.helpers.arrayElement([
+        faker.string.alpha({ length: { min: 10, max: 20 } }),
+        null,
+      ]),
+      email: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      id: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      role: faker.helpers.arrayElement(["user", "super_admin"] as const),
+    },
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getCreateSessionRefreshResponseMock = (overrideResponse: Partial<Extract<SessionDataResponse, object>> = {}): SessionDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {user: {avatarUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), email: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(['user','super_admin'] as const)}}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getCreateSessionResponseMock = (
+  overrideResponse: Partial<Extract<SessionDataResponse, object>> = {},
+): SessionDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    user: {
+      avatarUrl: faker.helpers.arrayElement([
+        faker.string.alpha({ length: { min: 10, max: 20 } }),
+        null,
+      ]),
+      email: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      id: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      role: faker.helpers.arrayElement(["user", "super_admin"] as const),
+    },
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getCreateSessionResponseMock = (overrideResponse: Partial<Extract<SessionDataResponse, object>> = {}): SessionDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {user: {avatarUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), email: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(['user','super_admin'] as const)}}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getGetTaskCreationOptionsResponseLabelListFieldMock = (
+  overrideResponse: Partial<LabelListField> = {},
+): LabelListField => ({
+  ...{
+    addLabel: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    default: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => ({
+        color: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      }),
+    ),
+    hint: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    key: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    kind: "label_list",
+    label: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    required: faker.datatype.boolean(),
+  },
+  ...overrideResponse,
+});
 
-export const getGetTaskCreationOptionsResponseLabelListFieldMock = (overrideResponse: Partial<LabelListField> = {}): LabelListField => ({...{addLabel: faker.string.alpha({length: {min: 10, max: 20}}), default: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({color: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})})), hint: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), key: faker.string.alpha({length: {min: 10, max: 20}}), kind: "label_list", label: faker.string.alpha({length: {min: 10, max: 20}}), required: faker.datatype.boolean()}, ...overrideResponse});
+export const getGetTaskCreationOptionsResponseLabelTreeFieldMock = (
+  overrideResponse: Partial<LabelTreeField> = {},
+): LabelTreeField => ({
+  ...{
+    addLabel: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    default: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => ({
+        children: [],
+        color: faker.helpers.arrayElement([
+          faker.string.alpha({ length: { min: 10, max: 20 } }),
+          null,
+        ]),
+        id: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      }),
+    ),
+    hint: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    key: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    kind: "label_tree",
+    label: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    required: faker.datatype.boolean(),
+  },
+  ...overrideResponse,
+});
 
-export const getGetTaskCreationOptionsResponseLabelTreeFieldMock = (overrideResponse: Partial<LabelTreeField> = {}): LabelTreeField => ({...{addLabel: faker.string.alpha({length: {min: 10, max: 20}}), default: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({children: [], color: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})})), hint: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), key: faker.string.alpha({length: {min: 10, max: 20}}), kind: "label_tree", label: faker.string.alpha({length: {min: 10, max: 20}}), required: faker.datatype.boolean()}, ...overrideResponse});
+export const getGetTaskCreationOptionsResponseTagListFieldMock = (
+  overrideResponse: Partial<TagListField> = {},
+): TagListField => ({
+  ...{
+    default: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => faker.string.alpha({ length: { min: 10, max: 20 } }),
+    ),
+    hint: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    key: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    kind: "tag_list",
+    label: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    placeholder: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    required: faker.datatype.boolean(),
+  },
+  ...overrideResponse,
+});
 
-export const getGetTaskCreationOptionsResponseTagListFieldMock = (overrideResponse: Partial<TagListField> = {}): TagListField => ({...{default: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), hint: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), key: faker.string.alpha({length: {min: 10, max: 20}}), kind: "tag_list", label: faker.string.alpha({length: {min: 10, max: 20}}), placeholder: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), required: faker.datatype.boolean()}, ...overrideResponse});
+export const getGetTaskCreationOptionsResponseChoiceFieldMock = (
+  overrideResponse: Partial<ChoiceField> = {},
+): ChoiceField => ({
+  ...{
+    default: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    hint: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    key: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    kind: "choice",
+    label: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    options: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => ({
+        label: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        value: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      }),
+    ),
+    required: faker.datatype.boolean(),
+  },
+  ...overrideResponse,
+});
 
-export const getGetTaskCreationOptionsResponseChoiceFieldMock = (overrideResponse: Partial<ChoiceField> = {}): ChoiceField => ({...{default: faker.string.alpha({length: {min: 10, max: 20}}), hint: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), key: faker.string.alpha({length: {min: 10, max: 20}}), kind: "choice", label: faker.string.alpha({length: {min: 10, max: 20}}), options: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({label: faker.string.alpha({length: {min: 10, max: 20}}), value: faker.string.alpha({length: {min: 10, max: 20}})})), required: faker.datatype.boolean()}, ...overrideResponse});
+export const getGetTaskCreationOptionsResponseBooleanFieldMock = (
+  overrideResponse: Partial<BooleanField> = {},
+): BooleanField => ({
+  ...{
+    default: faker.datatype.boolean(),
+    hint: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    key: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    kind: "boolean",
+    label: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    required: faker.datatype.boolean(),
+  },
+  ...overrideResponse,
+});
 
-export const getGetTaskCreationOptionsResponseBooleanFieldMock = (overrideResponse: Partial<BooleanField> = {}): BooleanField => ({...{default: faker.datatype.boolean(), hint: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), key: faker.string.alpha({length: {min: 10, max: 20}}), kind: "boolean", label: faker.string.alpha({length: {min: 10, max: 20}}), required: faker.datatype.boolean()}, ...overrideResponse});
+export const getGetTaskCreationOptionsResponseNumberFieldMock = (
+  overrideResponse: Partial<NumberField> = {},
+): NumberField => ({
+  ...{
+    default: faker.helpers.arrayElement([faker.number.float({ fractionDigits: 2 }), null]),
+    hint: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    integer: faker.datatype.boolean(),
+    key: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    kind: "number",
+    label: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    minimum: faker.helpers.arrayElement([faker.number.float({ fractionDigits: 2 }), null]),
+    required: faker.datatype.boolean(),
+  },
+  ...overrideResponse,
+});
 
-export const getGetTaskCreationOptionsResponseNumberFieldMock = (overrideResponse: Partial<NumberField> = {}): NumberField => ({...{default: faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}),null,]), hint: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), integer: faker.datatype.boolean(), key: faker.string.alpha({length: {min: 10, max: 20}}), kind: "number", label: faker.string.alpha({length: {min: 10, max: 20}}), minimum: faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}),null,]), required: faker.datatype.boolean()}, ...overrideResponse});
+export const getGetTaskCreationOptionsResponseTextFieldMock = (
+  overrideResponse: Partial<TextField> = {},
+): TextField => ({
+  ...{
+    default: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    hint: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    key: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    kind: "text",
+    label: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    maxLength: faker.helpers.arrayElement([faker.number.int(), null]),
+    required: faker.datatype.boolean(),
+  },
+  ...overrideResponse,
+});
 
-export const getGetTaskCreationOptionsResponseTextFieldMock = (overrideResponse: Partial<TextField> = {}): TextField => ({...{default: faker.string.alpha({length: {min: 10, max: 20}}), hint: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), key: faker.string.alpha({length: {min: 10, max: 20}}), kind: "text", label: faker.string.alpha({length: {min: 10, max: 20}}), maxLength: faker.helpers.arrayElement([faker.number.int(),null,]), required: faker.datatype.boolean()}, ...overrideResponse});
+export const getGetTaskCreationOptionsResponseDimensionFieldMock = (
+  overrideResponse: Partial<DimensionField> = {},
+): DimensionField => ({
+  ...{
+    default: {
+      max: faker.number.float({ fractionDigits: 2 }),
+      min: faker.number.float({ fractionDigits: 2 }),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      step: faker.number.float({ fractionDigits: 2 }),
+    },
+    dimensionKeys: {
+      max: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      min: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      step: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    },
+    hint: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    key: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    kind: "dimension",
+    label: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    required: faker.datatype.boolean(),
+  },
+  ...overrideResponse,
+});
 
-export const getGetTaskCreationOptionsResponseDimensionFieldMock = (overrideResponse: Partial<DimensionField> = {}): DimensionField => ({...{default: {max: faker.number.float({fractionDigits: 2}), min: faker.number.float({fractionDigits: 2}), name: faker.string.alpha({length: {min: 10, max: 20}}), step: faker.number.float({fractionDigits: 2})}, dimensionKeys: {max: faker.string.alpha({length: {min: 10, max: 20}}), min: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), step: faker.string.alpha({length: {min: 10, max: 20}})}, hint: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), key: faker.string.alpha({length: {min: 10, max: 20}}), kind: "dimension", label: faker.string.alpha({length: {min: 10, max: 20}}), required: faker.datatype.boolean()}, ...overrideResponse});
+export const getGetTaskCreationOptionsResponseDimensionListFieldMock = (
+  overrideResponse: Partial<DimensionListField> = {},
+): DimensionListField => ({
+  ...{
+    default: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => ({
+        max: faker.number.float({ fractionDigits: 2 }),
+        min: faker.number.float({ fractionDigits: 2 }),
+        name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        step: faker.number.float({ fractionDigits: 2 }),
+      }),
+    ),
+    hint: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    key: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    kind: "dimension_list",
+    label: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    minItems: faker.number.int(),
+    required: faker.datatype.boolean(),
+  },
+  ...overrideResponse,
+});
 
-export const getGetTaskCreationOptionsResponseDimensionListFieldMock = (overrideResponse: Partial<DimensionListField> = {}): DimensionListField => ({...{default: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({max: faker.number.float({fractionDigits: 2}), min: faker.number.float({fractionDigits: 2}), name: faker.string.alpha({length: {min: 10, max: 20}}), step: faker.number.float({fractionDigits: 2})})), hint: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), key: faker.string.alpha({length: {min: 10, max: 20}}), kind: "dimension_list", label: faker.string.alpha({length: {min: 10, max: 20}}), minItems: faker.number.int(), required: faker.datatype.boolean()}, ...overrideResponse});
+export const getGetTaskCreationOptionsResponseMock = (
+  overrideResponse: Partial<Extract<TaskCreationOptionsDataResponse, object>> = {},
+): TaskCreationOptionsDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    autoInputGuess: {
+      cues: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() =>
+        faker.string.alpha({ length: { min: 10, max: 20 } }),
+      ),
+      limitWithoutInputType: faker.number.int(),
+    },
+    categories: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => ({
+        key: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        outputTypes: Array.from(
+          { length: faker.number.int({ min: 1, max: 10 }) },
+          (_, i) => i + 1,
+        ).map(() => ({
+          key: faker.string.alpha({ length: { min: 10, max: 20 } }),
+          name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+          settings: {
+            fields: Array.from(
+              { length: faker.number.int({ min: 1, max: 10 }) },
+              (_, i) => i + 1,
+            ).map(() =>
+              faker.helpers.arrayElement([
+                { ...getGetTaskCreationOptionsResponseLabelListFieldMock() },
+                { ...getGetTaskCreationOptionsResponseLabelTreeFieldMock() },
+                { ...getGetTaskCreationOptionsResponseTagListFieldMock() },
+                { ...getGetTaskCreationOptionsResponseChoiceFieldMock() },
+                { ...getGetTaskCreationOptionsResponseBooleanFieldMock() },
+                { ...getGetTaskCreationOptionsResponseNumberFieldMock() },
+                { ...getGetTaskCreationOptionsResponseTextFieldMock() },
+                { ...getGetTaskCreationOptionsResponseDimensionFieldMock() },
+                { ...getGetTaskCreationOptionsResponseDimensionListFieldMock() },
+              ]),
+            ),
+            preview: faker.helpers.arrayElement([
+              "span_tagging",
+              "entity_spans",
+              "relation_triples",
+              "single_choice",
+              "tree_choice",
+              "slider",
+              "slider_list",
+              "free_text",
+            ] as const),
+            previewOrder: faker.number.int(),
+            rejectedKeys: Array.from(
+              { length: faker.number.int({ min: 1, max: 10 }) },
+              (_, i) => i + 1,
+            ).map(() => ({
+              key: faker.string.alpha({ length: { min: 10, max: 20 } }),
+              message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+            })),
+            rendersEvidence: faker.datatype.boolean(),
+            rendersInput: faker.datatype.boolean(),
+            retiredKeys: Array.from(
+              { length: faker.number.int({ min: 1, max: 10 }) },
+              (_, i) => i + 1,
+            ).map(() => faker.string.alpha({ length: { min: 10, max: 20 } })),
+            showsPreviewTitle: faker.datatype.boolean(),
+          },
+        })),
+        selection: faker.helpers.arrayElement(["single", "multiple"] as const),
+      }),
+    ),
+    inputTypes: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => ({
+        inputFieldCount: faker.number.int(),
+        key: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      }),
+    ),
+    limits: {
+      datasetFileMaxBytes: faker.number.int(),
+      datasetMinRecords: faker.number.int(),
+      taskNameMaxLength: faker.number.int(),
+    },
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getGetTaskCreationOptionsResponseMock = (overrideResponse: Partial<Extract<TaskCreationOptionsDataResponse, object>> = {}): TaskCreationOptionsDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {autoInputGuess: {cues: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), limitWithoutInputType: faker.number.int()}, categories: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), outputTypes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), settings: {fields: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.arrayElement([{...getGetTaskCreationOptionsResponseLabelListFieldMock()},{...getGetTaskCreationOptionsResponseLabelTreeFieldMock()},{...getGetTaskCreationOptionsResponseTagListFieldMock()},{...getGetTaskCreationOptionsResponseChoiceFieldMock()},{...getGetTaskCreationOptionsResponseBooleanFieldMock()},{...getGetTaskCreationOptionsResponseNumberFieldMock()},{...getGetTaskCreationOptionsResponseTextFieldMock()},{...getGetTaskCreationOptionsResponseDimensionFieldMock()},{...getGetTaskCreationOptionsResponseDimensionListFieldMock()},]))), preview: faker.helpers.arrayElement(['span_tagging','entity_spans','relation_triples','single_choice','tree_choice','slider','slider_list','free_text'] as const), previewOrder: faker.number.int(), rejectedKeys: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({key: faker.string.alpha({length: {min: 10, max: 20}}), message: faker.string.alpha({length: {min: 10, max: 20}})})), rendersEvidence: faker.datatype.boolean(), rendersInput: faker.datatype.boolean(), retiredKeys: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), showsPreviewTitle: faker.datatype.boolean()}})), selection: faker.helpers.arrayElement(['single','multiple'] as const)})), inputTypes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({inputFieldCount: faker.number.int(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})})), limits: {datasetFileMaxBytes: faker.number.int(), datasetMinRecords: faker.number.int(), taskNameMaxLength: faker.number.int()}}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getGetTaskListAccessResponseMock = (
+  overrideResponse: Partial<Extract<TaskListAccessDataResponse, object>> = {},
+): TaskListAccessDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: { canCreateTask: faker.datatype.boolean() },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getGetTaskListAccessResponseMock = (overrideResponse: Partial<Extract<TaskListAccessDataResponse, object>> = {}): TaskListAccessDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {canCreateTask: faker.datatype.boolean()}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getGetTaskOutputTypeCatalogResponseMock = (
+  overrideResponse: Partial<Extract<TaskOutputTypeCatalogDataResponse, object>> = {},
+): TaskOutputTypeCatalogDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    outputTypes: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => ({
+        group: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        key: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      }),
+    ),
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getGetTaskOutputTypeCatalogResponseMock = (overrideResponse: Partial<Extract<TaskOutputTypeCatalogDataResponse, object>> = {}): TaskOutputTypeCatalogDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {outputTypes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({group: faker.string.alpha({length: {min: 10, max: 20}}), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})}))}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getListTasksResponseMock = (
+  overrideResponse: Partial<Extract<TaskListItemPageResponse, object>> = {},
+): TaskListItemPageResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    hasMore: faker.datatype.boolean(),
+    items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => ({
+        annotationStage: faker.helpers.arrayElement([
+          faker.helpers.arrayElement(["dry_run", "official_run"] as const),
+          null,
+        ]),
+        canDelete: faker.datatype.boolean(),
+        canViewDetail: faker.datatype.boolean(),
+        id: faker.string.uuid(),
+        name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        outputTypes: Array.from(
+          { length: faker.number.int({ min: 1, max: 10 }) },
+          (_, i) => i + 1,
+        ).map(() => faker.string.alpha({ length: { min: 10, max: 20 } })),
+        status: faker.helpers.arrayElement([
+          "draft",
+          "dry_run_in_progress",
+          "waiting_iaa_confirmation",
+          "official_run_in_progress",
+          "completed",
+        ] as const),
+        updatedAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+      }),
+    ),
+    limit: faker.number.int({ min: 1 }),
+    nextOffset: faker.helpers.arrayElement([faker.number.int(), null]),
+    offset: faker.number.int({ min: 0 }),
+    total: faker.number.int({ min: 0 }),
+    totalPages: faker.number.int(),
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getListTasksResponseMock = (overrideResponse: Partial<Extract<TaskListItemPageResponse, object>> = {}): TaskListItemPageResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {hasMore: faker.datatype.boolean(), items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({annotationStage: faker.helpers.arrayElement([faker.helpers.arrayElement(['dry_run','official_run'] as const),null,]), canDelete: faker.datatype.boolean(), canViewDetail: faker.datatype.boolean(), id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), outputTypes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), status: faker.helpers.arrayElement(['draft','dry_run_in_progress','waiting_iaa_confirmation','official_run_in_progress','completed'] as const), updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), limit: faker.number.int({min: 1}), nextOffset: faker.helpers.arrayElement([faker.number.int(),null,]), offset: faker.number.int({min: 0}), total: faker.number.int({min: 0}), totalPages: faker.number.int()}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getListUsersResponseMock = (
+  overrideResponse: Partial<Extract<ManagedUserDataPageResponse, object>> = {},
+): ManagedUserDataPageResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    hasMore: faker.datatype.boolean(),
+    items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => ({
+        createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+        deletedCode: faker.helpers.arrayElement([
+          faker.string.alpha({ length: { min: 10, max: 20 } }),
+          null,
+        ]),
+        email: faker.helpers.arrayElement([
+          faker.string.alpha({ length: { min: 10, max: 20 } }),
+          null,
+        ]),
+        id: faker.string.uuid(),
+        isSeeder: faker.datatype.boolean(),
+        name: faker.helpers.arrayElement([
+          faker.string.alpha({ length: { min: 10, max: 20 } }),
+          null,
+        ]),
+        passwordSetupPending: faker.datatype.boolean(),
+        role: faker.helpers.arrayElement(["user", "super_admin"] as const),
+        setupMailUnsent: faker.datatype.boolean(),
+        status: faker.helpers.arrayElement(["active", "inactive", "deleted"] as const),
+      }),
+    ),
+    limit: faker.number.int({ min: 1 }),
+    nextOffset: faker.helpers.arrayElement([faker.number.int(), null]),
+    offset: faker.number.int({ min: 0 }),
+    total: faker.number.int({ min: 0 }),
+    totalPages: faker.number.int(),
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getListUsersResponseMock = (overrideResponse: Partial<Extract<ManagedUserDataPageResponse, object>> = {}): ManagedUserDataPageResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {hasMore: faker.datatype.boolean(), items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', deletedCode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid(), isSeeder: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), passwordSetupPending: faker.datatype.boolean(), role: faker.helpers.arrayElement(['user','super_admin'] as const), setupMailUnsent: faker.datatype.boolean(), status: faker.helpers.arrayElement(['active','inactive','deleted'] as const)})), limit: faker.number.int({min: 1}), nextOffset: faker.helpers.arrayElement([faker.number.int(),null,]), offset: faker.number.int({min: 0}), total: faker.number.int({min: 0}), totalPages: faker.number.int()}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getCreateUserResponseMock = (
+  overrideResponse: Partial<Extract<CreatedUserDataResponse, object>> = {},
+): CreatedUserDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    setupMail: faker.helpers.arrayElement(["sent", "not_configured"] as const),
+    user: {
+      createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+      deletedCode: faker.helpers.arrayElement([
+        faker.string.alpha({ length: { min: 10, max: 20 } }),
+        null,
+      ]),
+      email: faker.helpers.arrayElement([
+        faker.string.alpha({ length: { min: 10, max: 20 } }),
+        null,
+      ]),
+      id: faker.string.uuid(),
+      isSeeder: faker.datatype.boolean(),
+      name: faker.helpers.arrayElement([
+        faker.string.alpha({ length: { min: 10, max: 20 } }),
+        null,
+      ]),
+      passwordSetupPending: faker.datatype.boolean(),
+      role: faker.helpers.arrayElement(["user", "super_admin"] as const),
+      setupMailUnsent: faker.datatype.boolean(),
+      status: faker.helpers.arrayElement(["active", "inactive", "deleted"] as const),
+    },
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getCreateUserResponseMock = (overrideResponse: Partial<Extract<CreatedUserDataResponse, object>> = {}): CreatedUserDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {setupMail: faker.helpers.arrayElement(['sent','not_configured'] as const), user: {createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', deletedCode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid(), isSeeder: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), passwordSetupPending: faker.datatype.boolean(), role: faker.helpers.arrayElement(['user','super_admin'] as const), setupMailUnsent: faker.datatype.boolean(), status: faker.helpers.arrayElement(['active','inactive','deleted'] as const)}}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getGetUserResponseMock = (
+  overrideResponse: Partial<Extract<ManagedUserDataResponse, object>> = {},
+): ManagedUserDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+    deletedCode: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    email: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    id: faker.string.uuid(),
+    isSeeder: faker.datatype.boolean(),
+    name: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    passwordSetupPending: faker.datatype.boolean(),
+    role: faker.helpers.arrayElement(["user", "super_admin"] as const),
+    setupMailUnsent: faker.datatype.boolean(),
+    status: faker.helpers.arrayElement(["active", "inactive", "deleted"] as const),
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getGetUserResponseMock = (overrideResponse: Partial<Extract<ManagedUserDataResponse, object>> = {}): ManagedUserDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', deletedCode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid(), isSeeder: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), passwordSetupPending: faker.datatype.boolean(), role: faker.helpers.arrayElement(['user','super_admin'] as const), setupMailUnsent: faker.datatype.boolean(), status: faker.helpers.arrayElement(['active','inactive','deleted'] as const)}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getUpdateUserResponseMock = (
+  overrideResponse: Partial<Extract<UpdatedUserDataResponse, object>> = {},
+): UpdatedUserDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    thisDeviceSignedOut: faker.datatype.boolean(),
+    user: {
+      createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+      deletedCode: faker.helpers.arrayElement([
+        faker.string.alpha({ length: { min: 10, max: 20 } }),
+        null,
+      ]),
+      email: faker.helpers.arrayElement([
+        faker.string.alpha({ length: { min: 10, max: 20 } }),
+        null,
+      ]),
+      id: faker.string.uuid(),
+      isSeeder: faker.datatype.boolean(),
+      name: faker.helpers.arrayElement([
+        faker.string.alpha({ length: { min: 10, max: 20 } }),
+        null,
+      ]),
+      passwordSetupPending: faker.datatype.boolean(),
+      role: faker.helpers.arrayElement(["user", "super_admin"] as const),
+      setupMailUnsent: faker.datatype.boolean(),
+      status: faker.helpers.arrayElement(["active", "inactive", "deleted"] as const),
+    },
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getUpdateUserResponseMock = (overrideResponse: Partial<Extract<UpdatedUserDataResponse, object>> = {}): UpdatedUserDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {thisDeviceSignedOut: faker.datatype.boolean(), user: {createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', deletedCode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid(), isSeeder: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), passwordSetupPending: faker.datatype.boolean(), role: faker.helpers.arrayElement(['user','super_admin'] as const), setupMailUnsent: faker.datatype.boolean(), status: faker.helpers.arrayElement(['active','inactive','deleted'] as const)}}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getListAccountChangesResponseMock = (
+  overrideResponse: Partial<Extract<AccountChangeDataPageResponse, object>> = {},
+): AccountChangeDataPageResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    hasMore: faker.datatype.boolean(),
+    items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => ({
+        action: faker.helpers.arrayElement([
+          "created",
+          "updated",
+          "deactivated",
+          "activated",
+          "roleChanged",
+          "setupMailResent",
+          "deleted",
+        ] as const),
+        actor: faker.helpers.arrayElement([
+          {
+            deletedCode: faker.helpers.arrayElement([
+              faker.string.alpha({ length: { min: 10, max: 20 } }),
+              null,
+            ]),
+            id: faker.string.uuid(),
+            name: faker.helpers.arrayElement([
+              faker.string.alpha({ length: { min: 10, max: 20 } }),
+              null,
+            ]),
+          },
+          null,
+        ]),
+        changes: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+          () => ({
+            after: faker.helpers.arrayElement([
+              faker.string.alpha({ length: { min: 10, max: 20 } }),
+              null,
+            ]),
+            afterRemoved: faker.datatype.boolean(),
+            before: faker.helpers.arrayElement([
+              faker.string.alpha({ length: { min: 10, max: 20 } }),
+              null,
+            ]),
+            beforeRemoved: faker.datatype.boolean(),
+            field: faker.helpers.arrayElement(["name", "email", "role", "status"] as const),
+          }),
+        ),
+        id: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        occurredAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+      }),
+    ),
+    limit: faker.number.int({ min: 1 }),
+    nextOffset: faker.helpers.arrayElement([faker.number.int(), null]),
+    offset: faker.number.int({ min: 0 }),
+    total: faker.number.int({ min: 0 }),
+    totalPages: faker.number.int(),
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getListAccountChangesResponseMock = (overrideResponse: Partial<Extract<AccountChangeDataPageResponse, object>> = {}): AccountChangeDataPageResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {hasMore: faker.datatype.boolean(), items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({action: faker.helpers.arrayElement(['created','updated','deactivated','activated','roleChanged','setupMailResent','deleted'] as const), actor: faker.helpers.arrayElement([{deletedCode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,])},null,]), changes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({after: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), afterRemoved: faker.datatype.boolean(), before: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), beforeRemoved: faker.datatype.boolean(), field: faker.helpers.arrayElement(['name','email','role','status'] as const)})), id: faker.string.alpha({length: {min: 10, max: 20}}), occurredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), limit: faker.number.int({min: 1}), nextOffset: faker.helpers.arrayElement([faker.number.int(),null,]), offset: faker.number.int({min: 0}), total: faker.number.int({min: 0}), totalPages: faker.number.int()}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getUpdateAccountStatusResponseMock = (
+  overrideResponse: Partial<Extract<UpdatedUserDataResponse, object>> = {},
+): UpdatedUserDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: {
+    thisDeviceSignedOut: faker.datatype.boolean(),
+    user: {
+      createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+      deletedCode: faker.helpers.arrayElement([
+        faker.string.alpha({ length: { min: 10, max: 20 } }),
+        null,
+      ]),
+      email: faker.helpers.arrayElement([
+        faker.string.alpha({ length: { min: 10, max: 20 } }),
+        null,
+      ]),
+      id: faker.string.uuid(),
+      isSeeder: faker.datatype.boolean(),
+      name: faker.helpers.arrayElement([
+        faker.string.alpha({ length: { min: 10, max: 20 } }),
+        null,
+      ]),
+      passwordSetupPending: faker.datatype.boolean(),
+      role: faker.helpers.arrayElement(["user", "super_admin"] as const),
+      setupMailUnsent: faker.datatype.boolean(),
+      status: faker.helpers.arrayElement(["active", "inactive", "deleted"] as const),
+    },
+  },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
 
-export const getUpdateAccountStatusResponseMock = (overrideResponse: Partial<Extract<UpdatedUserDataResponse, object>> = {}): UpdatedUserDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {thisDeviceSignedOut: faker.datatype.boolean(), user: {createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', deletedCode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid(), isSeeder: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), passwordSetupPending: faker.datatype.boolean(), role: faker.helpers.arrayElement(['user','super_admin'] as const), setupMailUnsent: faker.datatype.boolean(), status: faker.helpers.arrayElement(['active','inactive','deleted'] as const)}}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
-
-export const getCreatePasswordSetupMailResponseMock = (overrideResponse: Partial<Extract<PasswordSetupMailDataResponse, object>> = {}): PasswordSetupMailDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {setupMail: faker.helpers.arrayElement(['sent','not_configured'] as const)}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
-
+export const getCreatePasswordSetupMailResponseMock = (
+  overrideResponse: Partial<Extract<PasswordSetupMailDataResponse, object>> = {},
+): PasswordSetupMailDataResponse => ({
+  code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  data: { setupMail: faker.helpers.arrayElement(["sent", "not_configured"] as const) },
+  message: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  success: faker.datatype.boolean(),
+  timestamp: faker.date.past().toISOString().slice(0, 19) + "Z",
+  traceId: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});

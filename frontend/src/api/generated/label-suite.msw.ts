@@ -5,15 +5,8 @@
  * For JSON success responses, `message` is always `"Success"` with `Content-Language: en`. Error responses use `Accept-Language` and default to English when the header is missing or blank. A selected wildcard prefers English when English is acceptable. `Content-Language` identifies the language of the top-level error message. `406 NOT_ACCEPTABLE` uses Traditional Chinese (`zh-TW`). Field messages in `422` responses are in English. `204` responses have no body.
  * OpenAPI spec version: 0.0.0
  */
-import {
-  HttpResponse,
-  http
-} from 'msw';
-import type {
-  HttpResponseResolver,
-  PathParams,
-  RequestHandlerOptions
-} from 'msw';
+import { HttpResponse, http } from "msw";
+import type { HttpResponseResolver, PathParams, RequestHandlerOptions } from "msw";
 
 import {
   getCreateEmailChangeResendResponseMock,
@@ -52,8 +45,8 @@ import {
   getUpdateCurrentProfileResponseMock,
   getUpdateNotificationPreferencesResponseMock,
   getUpdateRoleMatrixResponseMock,
-  getUpdateUserResponseMock
-} from './label-suite.faker.ts';
+  getUpdateUserResponseMock,
+} from "./label-suite.faker.ts";
 
 import type {
   AccountChangeDataPageResponse,
@@ -104,526 +97,1091 @@ import type {
   UpdateCurrentProfileAvatarBody,
   UpdatedUserDataResponse,
   UserCreateRequest,
-  UserUpdateRequest
-} from './label-suite.schemas';
-
-export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getGetDashboardEntryAccessResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleLinkChangeAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getGetRoleMatrixResponseMock, getUpdateRoleMatrixResponseMock, getListRoleMatrixChangesResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock, getGetTaskCreationOptionsResponseMock, getGetTaskListAccessResponseMock, getGetTaskOutputTypeCatalogResponseMock, getListTasksResponseMock, getListUsersResponseMock, getCreateUserResponseMock, getGetUserResponseMock, getUpdateUserResponseMock, getListAccountChangesResponseMock, getUpdateAccountStatusResponseMock, getCreatePasswordSetupMailResponseMock } from './label-suite.faker.ts';
-
-
-export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<LoginOptionsDataResponse> | LoginOptionsDataResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/auth-options', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetAuthOptionsResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getUpdateCurrentPasswordMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, PasswordUpdateRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.put<PathParams, PasswordUpdateRequest>('*/api/v1/current-password', async (info: Parameters<HttpResponseResolver<PathParams, PasswordUpdateRequest>>[0]) => {
-  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
-
-    return new HttpResponse(null,
-      { status: 204
-      })
-  }, options)
-}
-
-export const getGetCurrentProfileMockHandler = (overrideResponse?: ProfileDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ProfileDataResponse> | ProfileDataResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/current-profile', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetCurrentProfileResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getUpdateCurrentProfileMockHandler = (overrideResponse?: ProfileDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, ProfileUpdateRequest>>[0]) => Promise<ProfileDataResponse> | ProfileDataResponse), options?: RequestHandlerOptions) => {
-  return http.patch<PathParams, ProfileUpdateRequest>('*/api/v1/current-profile', async (info: Parameters<HttpResponseResolver<PathParams, ProfileUpdateRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getUpdateCurrentProfileResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getGetCurrentProfileAvatarMockHandler = (overrideResponse?: Blob | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Blob> | Blob), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/current-profile-avatar', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-  const binaryBody = overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetCurrentProfileAvatarResponseMock();
-    return new HttpResponse(binaryBody,
-      { status: 200,
-        headers: { 'Content-Type': 'image/jpeg' }
-      })
-  }, options)
-}
-
-export const getUpdateCurrentProfileAvatarMockHandler = (overrideResponse?: ProfileDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, UpdateCurrentProfileAvatarBody>>[0]) => Promise<ProfileDataResponse> | ProfileDataResponse), options?: RequestHandlerOptions) => {
-  return http.put<PathParams, UpdateCurrentProfileAvatarBody>('*/api/v1/current-profile-avatar', async (info: Parameters<HttpResponseResolver<PathParams, UpdateCurrentProfileAvatarBody>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getUpdateCurrentProfileAvatarResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getDeleteCurrentSessionMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete('*/api/v1/current-session', async (info: Parameters<HttpResponseResolver>[0]) => {
-  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
-
-    return new HttpResponse(null,
-      { status: 204
-      })
-  }, options)
-}
-
-export const getGetCurrentSessionMockHandler = (overrideResponse?: SessionDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<SessionDataResponse> | SessionDataResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/current-session', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetCurrentSessionResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getGetDashboardEntryAccessMockHandler = (overrideResponse?: DashboardEntryAccessDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<DashboardEntryAccessDataResponse> | DashboardEntryAccessDataResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/dashboard-entry-access', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetDashboardEntryAccessResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getCreateEmailChangeResendMockHandler = (overrideResponse?: PendingEmailChangeDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, EmailChangeResendRequest>>[0]) => Promise<PendingEmailChangeDataResponse> | PendingEmailChangeDataResponse), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, EmailChangeResendRequest>('*/api/v1/email-change-resends', async (info: Parameters<HttpResponseResolver<PathParams, EmailChangeResendRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getCreateEmailChangeResendResponseMock(),
-      { status: 201
-      })
-  }, options)
-}
-
-export const getCreateEmailChangeVerificationMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, EmailChangeVerificationRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, EmailChangeVerificationRequest>('*/api/v1/email-change-verifications', async (info: Parameters<HttpResponseResolver<PathParams, EmailChangeVerificationRequest>>[0]) => {
-  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
-
-    return new HttpResponse(null,
-      { status: 204
-      })
-  }, options)
-}
-
-export const getCreateEmailChangeMockHandler = (overrideResponse?: PendingEmailChangeDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, EmailChangeRequest>>[0]) => Promise<PendingEmailChangeDataResponse> | PendingEmailChangeDataResponse), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, EmailChangeRequest>('*/api/v1/email-changes', async (info: Parameters<HttpResponseResolver<PathParams, EmailChangeRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getCreateEmailChangeResponseMock(),
-      { status: 201
-      })
-  }, options)
-}
-
-export const getGetGoogleAuthorizationMockHandler = (overrideResponse?: GoogleAuthorizationDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<GoogleAuthorizationDataResponse> | GoogleAuthorizationDataResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/google-authorization', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetGoogleAuthorizationResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getCreateGoogleLinkAuthorizationMockHandler = (overrideResponse?: GoogleAuthorizationDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, GoogleLinkAuthorizationRequest>>[0]) => Promise<GoogleAuthorizationDataResponse> | GoogleAuthorizationDataResponse), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, GoogleLinkAuthorizationRequest>('*/api/v1/google-link-authorizations', async (info: Parameters<HttpResponseResolver<PathParams, GoogleLinkAuthorizationRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getCreateGoogleLinkAuthorizationResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getCreateGoogleLinkChangeAuthorizationMockHandler = (overrideResponse?: GoogleAuthorizationDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, GoogleLinkChangeAuthorizationRequest>>[0]) => Promise<GoogleAuthorizationDataResponse> | GoogleAuthorizationDataResponse), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, GoogleLinkChangeAuthorizationRequest>('*/api/v1/google-link-change-authorizations', async (info: Parameters<HttpResponseResolver<PathParams, GoogleLinkChangeAuthorizationRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getCreateGoogleLinkChangeAuthorizationResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getCreateGoogleLinkChangeMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, GoogleLinkChangeRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, GoogleLinkChangeRequest>('*/api/v1/google-link-changes', async (info: Parameters<HttpResponseResolver<PathParams, GoogleLinkChangeRequest>>[0]) => {
-  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
-
-    return new HttpResponse(null,
-      { status: 204
-      })
-  }, options)
-}
-
-export const getCreateGoogleLinkMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, GoogleLinkRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, GoogleLinkRequest>('*/api/v1/google-links', async (info: Parameters<HttpResponseResolver<PathParams, GoogleLinkRequest>>[0]) => {
-  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
-
-    return new HttpResponse(null,
-      { status: 204
-      })
-  }, options)
-}
-
-export const getCreateGoogleSessionMockHandler = (overrideResponse?: SessionDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, GoogleSessionRequest>>[0]) => Promise<SessionDataResponse> | SessionDataResponse), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, GoogleSessionRequest>('*/api/v1/google-sessions', async (info: Parameters<HttpResponseResolver<PathParams, GoogleSessionRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getCreateGoogleSessionResponseMock(),
-      { status: 201
-      })
-  }, options)
-}
-
-export const getGetHealthMockHandler = (overrideResponse?: HealthDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<HealthDataResponse> | HealthDataResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/health', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetHealthResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getGetNotificationPreferencesMockHandler = (overrideResponse?: NotificationPreferencesDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<NotificationPreferencesDataResponse> | NotificationPreferencesDataResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/notification-preferences', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetNotificationPreferencesResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getUpdateNotificationPreferencesMockHandler = (overrideResponse?: NotificationPreferencesDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, NotificationPreferencesUpdateRequest>>[0]) => Promise<NotificationPreferencesDataResponse> | NotificationPreferencesDataResponse), options?: RequestHandlerOptions) => {
-  return http.put<PathParams, NotificationPreferencesUpdateRequest>('*/api/v1/notification-preferences', async (info: Parameters<HttpResponseResolver<PathParams, NotificationPreferencesUpdateRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getUpdateNotificationPreferencesResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getCreatePasswordLinkCheckMockHandler = (overrideResponse?: PasswordLinkCheckDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, PasswordLinkCheckRequest>>[0]) => Promise<PasswordLinkCheckDataResponse> | PasswordLinkCheckDataResponse), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, PasswordLinkCheckRequest>('*/api/v1/password-link-checks', async (info: Parameters<HttpResponseResolver<PathParams, PasswordLinkCheckRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getCreatePasswordLinkCheckResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getCreatePasswordLinkRedemptionMockHandler = (overrideResponse?: PasswordLinkRedemptionDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, PasswordLinkRedemptionRequest>>[0]) => Promise<PasswordLinkRedemptionDataResponse> | PasswordLinkRedemptionDataResponse), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, PasswordLinkRedemptionRequest>('*/api/v1/password-link-redemptions', async (info: Parameters<HttpResponseResolver<PathParams, PasswordLinkRedemptionRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getCreatePasswordLinkRedemptionResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getCreatePasswordResetRequestMockHandler = (overrideResponse?: PasswordResetAcceptedDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, PasswordResetRequest>>[0]) => Promise<PasswordResetAcceptedDataResponse> | PasswordResetAcceptedDataResponse), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, PasswordResetRequest>('*/api/v1/password-reset-requests', async (info: Parameters<HttpResponseResolver<PathParams, PasswordResetRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getCreatePasswordResetRequestResponseMock(),
-      { status: 202
-      })
-  }, options)
-}
-
-export const getCreateRegistrationVerificationMockHandler = (overrideResponse?: SessionDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, RegistrationVerificationRequest>>[0]) => Promise<SessionDataResponse> | SessionDataResponse), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, RegistrationVerificationRequest>('*/api/v1/registration-verifications', async (info: Parameters<HttpResponseResolver<PathParams, RegistrationVerificationRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getCreateRegistrationVerificationResponseMock(),
-      { status: 201
-      })
-  }, options)
-}
-
-export const getCreateRegistrationMockHandler = (overrideResponse?: RegistrationAcceptedDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, RegistrationRequest>>[0]) => Promise<RegistrationAcceptedDataResponse> | RegistrationAcceptedDataResponse), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, RegistrationRequest>('*/api/v1/registrations', async (info: Parameters<HttpResponseResolver<PathParams, RegistrationRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getCreateRegistrationResponseMock(),
-      { status: 202
-      })
-  }, options)
-}
-
-export const getGetRoleMatrixMockHandler = (overrideResponse?: RoleMatrixDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<RoleMatrixDataResponse> | RoleMatrixDataResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/role-matrix', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetRoleMatrixResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getUpdateRoleMatrixMockHandler = (overrideResponse?: RoleMatrixUpdateDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, RoleMatrixUpdateRequest>>[0]) => Promise<RoleMatrixUpdateDataResponse> | RoleMatrixUpdateDataResponse), options?: RequestHandlerOptions) => {
-  return http.put<PathParams, RoleMatrixUpdateRequest>('*/api/v1/role-matrix', async (info: Parameters<HttpResponseResolver<PathParams, RoleMatrixUpdateRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getUpdateRoleMatrixResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getListRoleMatrixChangesMockHandler = (overrideResponse?: RoleMatrixChangeDataPageResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<RoleMatrixChangeDataPageResponse> | RoleMatrixChangeDataPageResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/role-matrix-changes', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getListRoleMatrixChangesResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getCreateSessionRefreshMockHandler = (overrideResponse?: SessionDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, RefreshRequest>>[0]) => Promise<SessionDataResponse> | SessionDataResponse), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, RefreshRequest>('*/api/v1/session-refreshes', async (info: Parameters<HttpResponseResolver<PathParams, RefreshRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getCreateSessionRefreshResponseMock(),
-      { status: 201
-      })
-  }, options)
-}
-
-export const getCreateSessionMockHandler = (overrideResponse?: SessionDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, LoginRequest>>[0]) => Promise<SessionDataResponse> | SessionDataResponse), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, LoginRequest>('*/api/v1/sessions', async (info: Parameters<HttpResponseResolver<PathParams, LoginRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getCreateSessionResponseMock(),
-      { status: 201
-      })
-  }, options)
-}
-
-export const getGetTaskCreationOptionsMockHandler = (overrideResponse?: TaskCreationOptionsDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<TaskCreationOptionsDataResponse> | TaskCreationOptionsDataResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/task-creation-options', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetTaskCreationOptionsResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getGetTaskListAccessMockHandler = (overrideResponse?: TaskListAccessDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<TaskListAccessDataResponse> | TaskListAccessDataResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/task-list-access', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetTaskListAccessResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getGetTaskOutputTypeCatalogMockHandler = (overrideResponse?: TaskOutputTypeCatalogDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<TaskOutputTypeCatalogDataResponse> | TaskOutputTypeCatalogDataResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/task-output-type-catalog', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetTaskOutputTypeCatalogResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getListTasksMockHandler = (overrideResponse?: TaskListItemPageResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<TaskListItemPageResponse> | TaskListItemPageResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/tasks', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getListTasksResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getDeleteTaskMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ taskId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ taskId: string }>('*/api/v1/tasks/:taskId', async (info: Parameters<HttpResponseResolver<{ taskId: string }>>[0]) => {
-  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
-
-    return new HttpResponse(null,
-      { status: 204
-      })
-  }, options)
-}
-
-export const getListUsersMockHandler = (overrideResponse?: ManagedUserDataPageResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ManagedUserDataPageResponse> | ManagedUserDataPageResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/users', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getListUsersResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getCreateUserMockHandler = (overrideResponse?: CreatedUserDataResponse | ((info: Parameters<HttpResponseResolver<PathParams, UserCreateRequest>>[0]) => Promise<CreatedUserDataResponse> | CreatedUserDataResponse), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, UserCreateRequest>('*/api/v1/users', async (info: Parameters<HttpResponseResolver<PathParams, UserCreateRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getCreateUserResponseMock(),
-      { status: 201
-      })
-  }, options)
-}
-
-export const getDeleteUserMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ userId: string }>('*/api/v1/users/:userId', async (info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => {
-  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
-
-    return new HttpResponse(null,
-      { status: 204
-      })
-  }, options)
-}
-
-export const getGetUserMockHandler = (overrideResponse?: ManagedUserDataResponse | ((info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => Promise<ManagedUserDataResponse> | ManagedUserDataResponse), options?: RequestHandlerOptions) => {
-  return http.get<{ userId: string }>('*/api/v1/users/:userId', async (info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetUserResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getUpdateUserMockHandler = (overrideResponse?: UpdatedUserDataResponse | ((info: Parameters<HttpResponseResolver<{ userId: string }, UserUpdateRequest>>[0]) => Promise<UpdatedUserDataResponse> | UpdatedUserDataResponse), options?: RequestHandlerOptions) => {
-  return http.put<{ userId: string }, UserUpdateRequest>('*/api/v1/users/:userId', async (info: Parameters<HttpResponseResolver<{ userId: string }, UserUpdateRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getUpdateUserResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getListAccountChangesMockHandler = (overrideResponse?: AccountChangeDataPageResponse | ((info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => Promise<AccountChangeDataPageResponse> | AccountChangeDataPageResponse), options?: RequestHandlerOptions) => {
-  return http.get<{ userId: string }>('*/api/v1/users/:userId/account-changes', async (info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getListAccountChangesResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getUpdateAccountStatusMockHandler = (overrideResponse?: UpdatedUserDataResponse | ((info: Parameters<HttpResponseResolver<{ userId: string }, AccountStatusUpdateRequest>>[0]) => Promise<UpdatedUserDataResponse> | UpdatedUserDataResponse), options?: RequestHandlerOptions) => {
-  return http.put<{ userId: string }, AccountStatusUpdateRequest>('*/api/v1/users/:userId/account-status', async (info: Parameters<HttpResponseResolver<{ userId: string }, AccountStatusUpdateRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getUpdateAccountStatusResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getCreatePasswordSetupMailMockHandler = (overrideResponse?: PasswordSetupMailDataResponse | ((info: Parameters<HttpResponseResolver<{ userId: string }, PasswordSetupMailRequest>>[0]) => Promise<PasswordSetupMailDataResponse> | PasswordSetupMailDataResponse), options?: RequestHandlerOptions) => {
-  return http.post<{ userId: string }, PasswordSetupMailRequest>('*/api/v1/users/:userId/password-setup-mails', async (info: Parameters<HttpResponseResolver<{ userId: string }, PasswordSetupMailRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getCreatePasswordSetupMailResponseMock(),
-      { status: 201
-      })
-  }, options)
-}
+  UserUpdateRequest,
+} from "./label-suite.schemas";
+
+export {
+  getGetAuthOptionsResponseMock,
+  getGetCurrentProfileResponseMock,
+  getUpdateCurrentProfileResponseMock,
+  getGetCurrentProfileAvatarResponseMock,
+  getUpdateCurrentProfileAvatarResponseMock,
+  getGetCurrentSessionResponseMock,
+  getGetDashboardEntryAccessResponseMock,
+  getCreateEmailChangeResendResponseMock,
+  getCreateEmailChangeResponseMock,
+  getGetGoogleAuthorizationResponseMock,
+  getCreateGoogleLinkAuthorizationResponseMock,
+  getCreateGoogleLinkChangeAuthorizationResponseMock,
+  getCreateGoogleSessionResponseMock,
+  getGetHealthResponseMock,
+  getGetNotificationPreferencesResponseMock,
+  getUpdateNotificationPreferencesResponseMock,
+  getCreatePasswordLinkCheckResponseMock,
+  getCreatePasswordLinkRedemptionResponseMock,
+  getCreatePasswordResetRequestResponseMock,
+  getCreateRegistrationVerificationResponseMock,
+  getCreateRegistrationResponseMock,
+  getGetRoleMatrixResponseMock,
+  getUpdateRoleMatrixResponseMock,
+  getListRoleMatrixChangesResponseMock,
+  getCreateSessionRefreshResponseMock,
+  getCreateSessionResponseMock,
+  getGetTaskCreationOptionsResponseMock,
+  getGetTaskListAccessResponseMock,
+  getGetTaskOutputTypeCatalogResponseMock,
+  getListTasksResponseMock,
+  getListUsersResponseMock,
+  getCreateUserResponseMock,
+  getGetUserResponseMock,
+  getUpdateUserResponseMock,
+  getListAccountChangesResponseMock,
+  getUpdateAccountStatusResponseMock,
+  getCreatePasswordSetupMailResponseMock,
+} from "./label-suite.faker.ts";
+
+export const getGetAuthOptionsMockHandler = (
+  overrideResponse?:
+    | LoginOptionsDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<LoginOptionsDataResponse> | LoginOptionsDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/v1/auth-options",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetAuthOptionsResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getUpdateCurrentPasswordMockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, PasswordUpdateRequest>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<PathParams, PasswordUpdateRequest>(
+    "*/api/v1/current-password",
+    async (info: Parameters<HttpResponseResolver<PathParams, PasswordUpdateRequest>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getGetCurrentProfileMockHandler = (
+  overrideResponse?:
+    | ProfileDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<ProfileDataResponse> | ProfileDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/v1/current-profile",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetCurrentProfileResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getUpdateCurrentProfileMockHandler = (
+  overrideResponse?:
+    | ProfileDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, ProfileUpdateRequest>>[0],
+      ) => Promise<ProfileDataResponse> | ProfileDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.patch<PathParams, ProfileUpdateRequest>(
+    "*/api/v1/current-profile",
+    async (info: Parameters<HttpResponseResolver<PathParams, ProfileUpdateRequest>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getUpdateCurrentProfileResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetCurrentProfileAvatarMockHandler = (
+  overrideResponse?: Blob | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Blob> | Blob),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/v1/current-profile-avatar",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      const binaryBody =
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetCurrentProfileAvatarResponseMock();
+      return new HttpResponse(binaryBody, {
+        status: 200,
+        headers: { "Content-Type": "image/jpeg" },
+      });
+    },
+    options,
+  );
+};
+
+export const getUpdateCurrentProfileAvatarMockHandler = (
+  overrideResponse?:
+    | ProfileDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, UpdateCurrentProfileAvatarBody>>[0],
+      ) => Promise<ProfileDataResponse> | ProfileDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<PathParams, UpdateCurrentProfileAvatarBody>(
+    "*/api/v1/current-profile-avatar",
+    async (
+      info: Parameters<HttpResponseResolver<PathParams, UpdateCurrentProfileAvatarBody>>[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getUpdateCurrentProfileAvatarResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getDeleteCurrentSessionMockHandler = (
+  overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete(
+    "*/api/v1/current-session",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getGetCurrentSessionMockHandler = (
+  overrideResponse?:
+    | SessionDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<SessionDataResponse> | SessionDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/v1/current-session",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetCurrentSessionResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetDashboardEntryAccessMockHandler = (
+  overrideResponse?:
+    | DashboardEntryAccessDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<DashboardEntryAccessDataResponse> | DashboardEntryAccessDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/v1/dashboard-entry-access",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetDashboardEntryAccessResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getCreateEmailChangeResendMockHandler = (
+  overrideResponse?:
+    | PendingEmailChangeDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, EmailChangeResendRequest>>[0],
+      ) => Promise<PendingEmailChangeDataResponse> | PendingEmailChangeDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, EmailChangeResendRequest>(
+    "*/api/v1/email-change-resends",
+    async (info: Parameters<HttpResponseResolver<PathParams, EmailChangeResendRequest>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getCreateEmailChangeResendResponseMock(),
+        { status: 201 },
+      );
+    },
+    options,
+  );
+};
+
+export const getCreateEmailChangeVerificationMockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, EmailChangeVerificationRequest>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, EmailChangeVerificationRequest>(
+    "*/api/v1/email-change-verifications",
+    async (
+      info: Parameters<HttpResponseResolver<PathParams, EmailChangeVerificationRequest>>[0],
+    ) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getCreateEmailChangeMockHandler = (
+  overrideResponse?:
+    | PendingEmailChangeDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, EmailChangeRequest>>[0],
+      ) => Promise<PendingEmailChangeDataResponse> | PendingEmailChangeDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, EmailChangeRequest>(
+    "*/api/v1/email-changes",
+    async (info: Parameters<HttpResponseResolver<PathParams, EmailChangeRequest>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getCreateEmailChangeResponseMock(),
+        { status: 201 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetGoogleAuthorizationMockHandler = (
+  overrideResponse?:
+    | GoogleAuthorizationDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<GoogleAuthorizationDataResponse> | GoogleAuthorizationDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/v1/google-authorization",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetGoogleAuthorizationResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getCreateGoogleLinkAuthorizationMockHandler = (
+  overrideResponse?:
+    | GoogleAuthorizationDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, GoogleLinkAuthorizationRequest>>[0],
+      ) => Promise<GoogleAuthorizationDataResponse> | GoogleAuthorizationDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, GoogleLinkAuthorizationRequest>(
+    "*/api/v1/google-link-authorizations",
+    async (
+      info: Parameters<HttpResponseResolver<PathParams, GoogleLinkAuthorizationRequest>>[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getCreateGoogleLinkAuthorizationResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getCreateGoogleLinkChangeAuthorizationMockHandler = (
+  overrideResponse?:
+    | GoogleAuthorizationDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, GoogleLinkChangeAuthorizationRequest>>[0],
+      ) => Promise<GoogleAuthorizationDataResponse> | GoogleAuthorizationDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, GoogleLinkChangeAuthorizationRequest>(
+    "*/api/v1/google-link-change-authorizations",
+    async (
+      info: Parameters<HttpResponseResolver<PathParams, GoogleLinkChangeAuthorizationRequest>>[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getCreateGoogleLinkChangeAuthorizationResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getCreateGoogleLinkChangeMockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, GoogleLinkChangeRequest>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, GoogleLinkChangeRequest>(
+    "*/api/v1/google-link-changes",
+    async (info: Parameters<HttpResponseResolver<PathParams, GoogleLinkChangeRequest>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getCreateGoogleLinkMockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, GoogleLinkRequest>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, GoogleLinkRequest>(
+    "*/api/v1/google-links",
+    async (info: Parameters<HttpResponseResolver<PathParams, GoogleLinkRequest>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getCreateGoogleSessionMockHandler = (
+  overrideResponse?:
+    | SessionDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, GoogleSessionRequest>>[0],
+      ) => Promise<SessionDataResponse> | SessionDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, GoogleSessionRequest>(
+    "*/api/v1/google-sessions",
+    async (info: Parameters<HttpResponseResolver<PathParams, GoogleSessionRequest>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getCreateGoogleSessionResponseMock(),
+        { status: 201 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetHealthMockHandler = (
+  overrideResponse?:
+    | HealthDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<HealthDataResponse> | HealthDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/v1/health",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetHealthResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetNotificationPreferencesMockHandler = (
+  overrideResponse?:
+    | NotificationPreferencesDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<NotificationPreferencesDataResponse> | NotificationPreferencesDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/v1/notification-preferences",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetNotificationPreferencesResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getUpdateNotificationPreferencesMockHandler = (
+  overrideResponse?:
+    | NotificationPreferencesDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, NotificationPreferencesUpdateRequest>>[0],
+      ) => Promise<NotificationPreferencesDataResponse> | NotificationPreferencesDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<PathParams, NotificationPreferencesUpdateRequest>(
+    "*/api/v1/notification-preferences",
+    async (
+      info: Parameters<HttpResponseResolver<PathParams, NotificationPreferencesUpdateRequest>>[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getUpdateNotificationPreferencesResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getCreatePasswordLinkCheckMockHandler = (
+  overrideResponse?:
+    | PasswordLinkCheckDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, PasswordLinkCheckRequest>>[0],
+      ) => Promise<PasswordLinkCheckDataResponse> | PasswordLinkCheckDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, PasswordLinkCheckRequest>(
+    "*/api/v1/password-link-checks",
+    async (info: Parameters<HttpResponseResolver<PathParams, PasswordLinkCheckRequest>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getCreatePasswordLinkCheckResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getCreatePasswordLinkRedemptionMockHandler = (
+  overrideResponse?:
+    | PasswordLinkRedemptionDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, PasswordLinkRedemptionRequest>>[0],
+      ) => Promise<PasswordLinkRedemptionDataResponse> | PasswordLinkRedemptionDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, PasswordLinkRedemptionRequest>(
+    "*/api/v1/password-link-redemptions",
+    async (
+      info: Parameters<HttpResponseResolver<PathParams, PasswordLinkRedemptionRequest>>[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getCreatePasswordLinkRedemptionResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getCreatePasswordResetRequestMockHandler = (
+  overrideResponse?:
+    | PasswordResetAcceptedDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, PasswordResetRequest>>[0],
+      ) => Promise<PasswordResetAcceptedDataResponse> | PasswordResetAcceptedDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, PasswordResetRequest>(
+    "*/api/v1/password-reset-requests",
+    async (info: Parameters<HttpResponseResolver<PathParams, PasswordResetRequest>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getCreatePasswordResetRequestResponseMock(),
+        { status: 202 },
+      );
+    },
+    options,
+  );
+};
+
+export const getCreateRegistrationVerificationMockHandler = (
+  overrideResponse?:
+    | SessionDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, RegistrationVerificationRequest>>[0],
+      ) => Promise<SessionDataResponse> | SessionDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, RegistrationVerificationRequest>(
+    "*/api/v1/registration-verifications",
+    async (
+      info: Parameters<HttpResponseResolver<PathParams, RegistrationVerificationRequest>>[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getCreateRegistrationVerificationResponseMock(),
+        { status: 201 },
+      );
+    },
+    options,
+  );
+};
+
+export const getCreateRegistrationMockHandler = (
+  overrideResponse?:
+    | RegistrationAcceptedDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, RegistrationRequest>>[0],
+      ) => Promise<RegistrationAcceptedDataResponse> | RegistrationAcceptedDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, RegistrationRequest>(
+    "*/api/v1/registrations",
+    async (info: Parameters<HttpResponseResolver<PathParams, RegistrationRequest>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getCreateRegistrationResponseMock(),
+        { status: 202 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetRoleMatrixMockHandler = (
+  overrideResponse?:
+    | RoleMatrixDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<RoleMatrixDataResponse> | RoleMatrixDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/v1/role-matrix",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetRoleMatrixResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getUpdateRoleMatrixMockHandler = (
+  overrideResponse?:
+    | RoleMatrixUpdateDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, RoleMatrixUpdateRequest>>[0],
+      ) => Promise<RoleMatrixUpdateDataResponse> | RoleMatrixUpdateDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<PathParams, RoleMatrixUpdateRequest>(
+    "*/api/v1/role-matrix",
+    async (info: Parameters<HttpResponseResolver<PathParams, RoleMatrixUpdateRequest>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getUpdateRoleMatrixResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getListRoleMatrixChangesMockHandler = (
+  overrideResponse?:
+    | RoleMatrixChangeDataPageResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<RoleMatrixChangeDataPageResponse> | RoleMatrixChangeDataPageResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/v1/role-matrix-changes",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getListRoleMatrixChangesResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getCreateSessionRefreshMockHandler = (
+  overrideResponse?:
+    | SessionDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, RefreshRequest>>[0],
+      ) => Promise<SessionDataResponse> | SessionDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, RefreshRequest>(
+    "*/api/v1/session-refreshes",
+    async (info: Parameters<HttpResponseResolver<PathParams, RefreshRequest>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getCreateSessionRefreshResponseMock(),
+        { status: 201 },
+      );
+    },
+    options,
+  );
+};
+
+export const getCreateSessionMockHandler = (
+  overrideResponse?:
+    | SessionDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, LoginRequest>>[0],
+      ) => Promise<SessionDataResponse> | SessionDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, LoginRequest>(
+    "*/api/v1/sessions",
+    async (info: Parameters<HttpResponseResolver<PathParams, LoginRequest>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getCreateSessionResponseMock(),
+        { status: 201 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetTaskCreationOptionsMockHandler = (
+  overrideResponse?:
+    | TaskCreationOptionsDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<TaskCreationOptionsDataResponse> | TaskCreationOptionsDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/v1/task-creation-options",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetTaskCreationOptionsResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetTaskListAccessMockHandler = (
+  overrideResponse?:
+    | TaskListAccessDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<TaskListAccessDataResponse> | TaskListAccessDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/v1/task-list-access",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetTaskListAccessResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetTaskOutputTypeCatalogMockHandler = (
+  overrideResponse?:
+    | TaskOutputTypeCatalogDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<TaskOutputTypeCatalogDataResponse> | TaskOutputTypeCatalogDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/v1/task-output-type-catalog",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetTaskOutputTypeCatalogResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getListTasksMockHandler = (
+  overrideResponse?:
+    | TaskListItemPageResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<TaskListItemPageResponse> | TaskListItemPageResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/v1/tasks",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getListTasksResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getDeleteTaskMockHandler = (
+  overrideResponse?:
+    | void
+    | ((info: Parameters<HttpResponseResolver<{ taskId: string }>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ taskId: string }>(
+    "*/api/v1/tasks/:taskId",
+    async (info: Parameters<HttpResponseResolver<{ taskId: string }>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getListUsersMockHandler = (
+  overrideResponse?:
+    | ManagedUserDataPageResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<ManagedUserDataPageResponse> | ManagedUserDataPageResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/v1/users",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getListUsersResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getCreateUserMockHandler = (
+  overrideResponse?:
+    | CreatedUserDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, UserCreateRequest>>[0],
+      ) => Promise<CreatedUserDataResponse> | CreatedUserDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, UserCreateRequest>(
+    "*/api/v1/users",
+    async (info: Parameters<HttpResponseResolver<PathParams, UserCreateRequest>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getCreateUserResponseMock(),
+        { status: 201 },
+      );
+    },
+    options,
+  );
+};
+
+export const getDeleteUserMockHandler = (
+  overrideResponse?:
+    | void
+    | ((info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ userId: string }>(
+    "*/api/v1/users/:userId",
+    async (info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getGetUserMockHandler = (
+  overrideResponse?:
+    | ManagedUserDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<{ userId: string }>>[0],
+      ) => Promise<ManagedUserDataResponse> | ManagedUserDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ userId: string }>(
+    "*/api/v1/users/:userId",
+    async (info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetUserResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getUpdateUserMockHandler = (
+  overrideResponse?:
+    | UpdatedUserDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<{ userId: string }, UserUpdateRequest>>[0],
+      ) => Promise<UpdatedUserDataResponse> | UpdatedUserDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ userId: string }, UserUpdateRequest>(
+    "*/api/v1/users/:userId",
+    async (info: Parameters<HttpResponseResolver<{ userId: string }, UserUpdateRequest>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getUpdateUserResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getListAccountChangesMockHandler = (
+  overrideResponse?:
+    | AccountChangeDataPageResponse
+    | ((
+        info: Parameters<HttpResponseResolver<{ userId: string }>>[0],
+      ) => Promise<AccountChangeDataPageResponse> | AccountChangeDataPageResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ userId: string }>(
+    "*/api/v1/users/:userId/account-changes",
+    async (info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getListAccountChangesResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getUpdateAccountStatusMockHandler = (
+  overrideResponse?:
+    | UpdatedUserDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<{ userId: string }, AccountStatusUpdateRequest>>[0],
+      ) => Promise<UpdatedUserDataResponse> | UpdatedUserDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ userId: string }, AccountStatusUpdateRequest>(
+    "*/api/v1/users/:userId/account-status",
+    async (
+      info: Parameters<HttpResponseResolver<{ userId: string }, AccountStatusUpdateRequest>>[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getUpdateAccountStatusResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getCreatePasswordSetupMailMockHandler = (
+  overrideResponse?:
+    | PasswordSetupMailDataResponse
+    | ((
+        info: Parameters<HttpResponseResolver<{ userId: string }, PasswordSetupMailRequest>>[0],
+      ) => Promise<PasswordSetupMailDataResponse> | PasswordSetupMailDataResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<{ userId: string }, PasswordSetupMailRequest>(
+    "*/api/v1/users/:userId/password-setup-mails",
+    async (
+      info: Parameters<HttpResponseResolver<{ userId: string }, PasswordSetupMailRequest>>[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getCreatePasswordSetupMailResponseMock(),
+        { status: 201 },
+      );
+    },
+    options,
+  );
+};
 export const getLabelSuiteAPIMock = () => [
   getGetAuthOptionsMockHandler(),
   getUpdateCurrentPasswordMockHandler(),
@@ -668,5 +1226,5 @@ export const getLabelSuiteAPIMock = () => [
   getUpdateUserMockHandler(),
   getListAccountChangesMockHandler(),
   getUpdateAccountStatusMockHandler(),
-  getCreatePasswordSetupMailMockHandler()
-]
+  getCreatePasswordSetupMailMockHandler(),
+];

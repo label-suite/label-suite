@@ -1,6 +1,6 @@
 /**
- * The page frame of New Task (ui-design §元件樹, §操作列, §第二步骨架,
- * §任務名稱, §畫面狀態; spec task-creation 「四個步驟的操作列與第二步骨架」
+ * The page frame of New Task (ui-design §元件樹, §操作列, §第三步骨架,
+ * §任務名稱, §畫面狀態; spec task-creation 「四個步驟的操作列與第三步骨架」
  * 「任務名稱」「建立選項讀取失敗時顯示可重試的面板」). The whole page is
  * exercised in task-new-view.test.tsx.
  */
@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { BasicInfoCard } from "./basic-info-card";
 import { StepIndicator } from "./step-indicator";
-import { StepTwoSkeleton } from "./step-two-skeleton";
+import { StepThreeSkeleton } from "./step-three-skeleton";
 import { TaskNameField } from "./task-name-field";
 import { TaskNewHeader } from "./task-new-header";
 import { TaskNewLoadError } from "./task-new-load-error";
@@ -53,19 +53,19 @@ describe("header and step progress", () => {
     expect(screen.getByRole("heading", { level: 2, name: "基本資料" })).toBeInTheDocument();
   });
 
-  it("[03-02-S05] marks step one done and step two current on step two", () => {
+  it("第二步過關進第三步骨架: two steps done, 啟動設定 current, and a card with only its title", () => {
     render(
       <>
-        <StepIndicator current={2} />
-        <StepTwoSkeleton />
+        <StepIndicator current={3} />
+        <StepThreeSkeleton />
       </>,
     );
 
-    const [first, second] = namedSteps();
+    const [first, second, third] = namedSteps();
     expect(first).toHaveTextContent("基本資料 已完成");
-    expect(first).not.toHaveAttribute("aria-current");
-    expect(second).toHaveAttribute("aria-current", "step");
-    const card = screen.getByRole("heading", { level: 2, name: "標記設定檔" });
+    expect(second).toHaveTextContent("標記設定檔 已完成");
+    expect(third).toHaveAttribute("aria-current", "step");
+    const card = screen.getByRole("heading", { level: 2, name: "啟動設定" });
     expect(card.parentElement?.children).toHaveLength(1);
   });
 });

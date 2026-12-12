@@ -11,7 +11,8 @@
   },
   "cards": {
     "basicInfo": "基本資料",
-    "labelConfig": "標記設定檔"
+    "labelConfig": "標記設定檔",
+    "startup": "啟動設定"
   },
   "actions": {
     "cancel": "取消",
@@ -161,7 +162,7 @@
       "text": "原始文本",
       "sample": "這是一段範例文本，請依目前設定完成標記。",
       "sequenceSample": "台積電董事長魏哲家今天出席台北產業論壇",
-      "freeTextSample": "這是一段範例文字，用於預覽自由文字作答介面。",
+      "freeTextSample": "這是一段範例文字，用於預覽{{name}}作答介面。",
       "pairSample": {
         "first": "句子 A",
         "second": "句子 B"
@@ -204,7 +205,7 @@
       "tooLong": "「{{field}}」不可超過 {{max}} 字",
       "minNotBelowMax": "「{{name}}」的最小值要小於最大值",
       "stepNotPositive": "「{{name}}」的間距要大於 0",
-      "tooFewItems": "多維度至少要有一個維度",
+      "tooFewItems": "{{name}}至少要有一個維度",
       "prefix": "{{n}}. {{name}}：{{message}}"
     }
   }

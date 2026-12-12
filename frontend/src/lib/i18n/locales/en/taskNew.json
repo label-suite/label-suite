@@ -11,7 +11,8 @@
   },
   "cards": {
     "basicInfo": "Basic info",
-    "labelConfig": "Label configuration"
+    "labelConfig": "Label configuration",
+    "startup": "Startup settings"
   },
   "actions": {
     "cancel": "Cancel",
@@ -189,7 +190,7 @@
       "undo": "Undo",
       "add": "Add",
       "selectFirst": "Select text first",
-      "triples": "Relation Identification",
+      "triples": "{{name}}",
       "noTriples": "(No triples yet — add above)",
       "typeButton": "type",
       "typeBadge": "type: {{type}}",
@@ -204,7 +205,7 @@
       "tooLong": "\"{{field}}\" cannot exceed {{max}} characters",
       "minNotBelowMax": "The minimum of \"{{name}}\" must be less than its maximum.",
       "stepNotPositive": "The step of \"{{name}}\" must be greater than 0.",
-      "tooFewItems": "Multi-dimensional regression needs at least one dimension.",
+      "tooFewItems": "{{name}} needs at least one dimension.",
       "prefix": "{{n}}. {{name}}: {{message}}"
     }
   }
