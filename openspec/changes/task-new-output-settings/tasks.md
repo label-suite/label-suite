@@ -51,7 +51,7 @@
     - `backend/tests/unit/task/test_output_settings.py`：正式宣告載入成功、八種恰好各一份、每一種 `fields` 最後是 `allow_bypass`；spec「設定宣告不合規則時服務起不來」的八種違規各一例、錯誤列出全部問題；「無法判定只宣告一處」；`[03-02-S152]` 的宣告那一半（`free_text` 的欄位不含 `show_reference`、`show_reference_to_annotator`，兩者在 `retiredKeys`）；`[03-02-S151]` 的宣告那一半（`sequence_tagging` 的欄位 key 只有 `entities`、`snap_unit`、`allow_bypass`）；「預設設定都沒有問題」（中英文各八份）。
     - `backend/tests/unit/task/test_output_settings_cases.py`：讀案例清單，經 `entry_from_case` 轉換後以 parametrize 逐筆比對 `validate_output_settings` 的結果；`[03-02-S150]` 的規則那一半；確認檢查後的輸入沒有被改動。
   - 驗證：`cd backend && uv run pytest tests/unit/task/test_output_settings.py tests/unit/task/test_output_settings_cases.py tests/unit/test_size_limits.py`；`uv run mypy --strict app`。[@backend-developer]
-- [ ] 1.2 回應帶上 `settings`（sd §元件清單 Service、Schemas 列、§關鍵情境「設定欄位由平台的清單產生」；api-contract §Response、§TaskSettingField；spec `task-creation`「建立選項的內容、語言與標頭」「第一步不送出資料集且建立選項碰不到答案」）：
+- [x] 1.2 回應帶上 `settings`（sd §元件清單 Service、Schemas 列、§關鍵情境「設定欄位由平台的清單產生」；api-contract §Response、§TaskSettingField；spec `task-creation`「建立選項的內容、語言與標頭」「第一步不送出資料集且建立選項碰不到答案」）：
   - `backend/app/modules/task/schemas.py`：`TaskCreationOutputType` 加 `settings: TaskOutputSettings`；新增 `TaskOutputSettings`、`TaskRejectedKey`、以 `kind` 為 discriminator 的九種欄位與子型別（`TaskLabelItem`、`TaskLabelNode`、`TaskSettingChoice`、`TaskDimension`、`TaskDimensionKeys`），以 `ResponseModel` 為底、camelCase，不用 `Any`。
   - `backend/app/modules/task/service/creation.py`：`TaskCreationService` 多注入 `OutputSettingsCatalog`，組輸出類型時附 `settings`，共通欄位附加在最後，字與 `text` 的預設值取請求語言；`get_task_creation_service` 以三個模組常數組出。
   - 先寫測試（擴充既有檔）：

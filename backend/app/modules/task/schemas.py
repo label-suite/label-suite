@@ -12,7 +12,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from pydantic import StringConstraints
+from pydantic import Field, StringConstraints, WithJsonSchema
 
 from app.core.schemas import ResponseModel, Timestamp
 from app.modules.task.statuses import AnnotationStage, TaskStatus
@@ -26,8 +26,25 @@ __all__ = [
     "TaskCategoryOption",
     "TaskCreationLimits",
     "TaskCreationOptionsData",
+    "BooleanField",
+    "ChoiceField",
+    "DimensionField",
+    "DimensionListField",
+    "LabelListField",
+    "LabelTreeField",
+    "NumberField",
+    "TagListField",
     "TaskCreationOutputType",
+    "TaskDimension",
+    "TaskDimensionKeys",
     "TaskInputTypeOption",
+    "TaskLabelItem",
+    "TaskLabelNode",
+    "TaskOutputSettings",
+    "TaskRejectedKey",
+    "TaskSettingChoice",
+    "TaskSettingField",
+    "TextField",
     "TaskListAccessData",
     "TaskListItem",
     "TaskListKeyword",
@@ -148,6 +165,179 @@ class TaskOutputTypeCatalogData(ResponseModel):
     output_types: list[OutputTypeOption]
 
 
+JsonNumber = Annotated[int | float, WithJsonSchema({"type": "number"})]
+"""A JSON number: an integer stays an integer, a fraction stays a fraction."""
+
+
+class TaskLabelItem(ResponseModel):
+    """One item of a label list: its name and its ``#RRGGBB`` colour."""
+
+    name: str
+    color: str
+
+
+class TaskLabelNode(ResponseModel):
+    """One node of a label tree; ``id`` is unique in the tree, ``children`` may be empty."""
+
+    id: str
+    name: str
+    color: str | None
+    children: list["TaskLabelNode"]
+
+
+class TaskSettingChoice(ResponseModel):
+    """One option of a ``choice`` field: the stored value and its label in one language."""
+
+    value: str
+    label: str
+
+
+class TaskDimension(ResponseModel):
+    """One dimension: its name and its bounds and step, which may be fractions."""
+
+    name: str
+    min: JsonNumber
+    max: JsonNumber
+    step: JsonNumber
+
+
+class TaskDimensionKeys(ResponseModel):
+    """The four settings keys a ``dimension`` field spreads into."""
+
+    name: str
+    min: str
+    max: str
+    step: str
+
+
+class _SettingField(ResponseModel):
+    """What every settings field has; ``label`` and ``hint`` are in one language."""
+
+    key: str
+    kind: FieldKind
+    label: str
+    required: bool
+    hint: str | None
+
+
+class LabelListField(_SettingField):
+    """A list of named, coloured labels; ``add_label`` names its add button."""
+
+    kind: Literal["label_list"]
+    add_label: str
+    default: list[TaskLabelItem]
+
+
+class LabelTreeField(_SettingField):
+    """A tree of labels; ``add_label`` names its add-root button."""
+
+    kind: Literal["label_tree"]
+    add_label: str
+    default: list[TaskLabelNode]
+
+
+class TagListField(_SettingField):
+    """A list of free tags."""
+
+    kind: Literal["tag_list"]
+    placeholder: str | None
+    default: list[str]
+
+
+class ChoiceField(_SettingField):
+    """One value out of at least two options; ``default`` is one of their values."""
+
+    kind: Literal["choice"]
+    options: list[TaskSettingChoice]
+    default: str
+
+
+class BooleanField(_SettingField):
+    """A switch."""
+
+    kind: Literal["boolean"]
+    default: bool
+
+
+class NumberField(_SettingField):
+    """A number, at least ``minimum`` when set, whole when ``integer``; may be null if optional."""
+
+    kind: Literal["number"]
+    minimum: JsonNumber | None
+    integer: bool
+    default: JsonNumber | None
+
+
+class TextField(_SettingField):
+    """A text of at most ``max_length`` code points when set; ``default`` in one language."""
+
+    kind: Literal["text"]
+    max_length: int | None
+    default: str
+
+
+class DimensionField(_SettingField):
+    """One dimension spread into the four settings keys ``dimension_keys`` names."""
+
+    kind: Literal["dimension"]
+    dimension_keys: TaskDimensionKeys
+    default: TaskDimension
+
+
+class DimensionListField(_SettingField):
+    """A list of at least ``min_items`` dimensions."""
+
+    kind: Literal["dimension_list"]
+    min_items: int
+    default: list[TaskDimension]
+
+
+TaskSettingField = Annotated[
+    LabelListField
+    | LabelTreeField
+    | TagListField
+    | ChoiceField
+    | BooleanField
+    | NumberField
+    | TextField
+    | DimensionField
+    | DimensionListField,
+    Field(discriminator="kind"),
+]
+"""One settings field, told apart by ``kind``."""
+
+
+class TaskRejectedKey(ResponseModel):
+    """A key a settings fragment must not carry, with what to tell the creator."""
+
+    key: str
+    message: str
+
+
+class TaskOutputSettings(ResponseModel):
+    """One output type's settings declaration in the request's language.
+
+    Attributes:
+        preview: The preview interaction; the frontend picks the component by it.
+        renders_input: Whether its preview shows the input itself.
+        renders_evidence: Whether its preview shows the background reference on top.
+        shows_preview_title: Whether its preview card has the output type's name.
+        preview_order: Its place among the previews, smaller first; never tied.
+        fields: The panel fields in order; the shared ``allow_bypass`` comes last.
+        rejected_keys: Keys a fragment carrying them is wrong for.
+        retired_keys: Old keys removed when settings are read in; never a field key.
+    """
+
+    preview: PreviewKind
+    renders_input: bool
+    renders_evidence: bool
+    shows_preview_title: bool
+    preview_order: int
+    fields: list[TaskSettingField]
+    rejected_keys: list[TaskRejectedKey]
+    retired_keys: list[str]
+
+
 class TaskCreationOutputType(ResponseModel):
     """One output type offered under a New Task category, named in one language.
 
@@ -156,10 +346,12 @@ class TaskCreationOutputType(ResponseModel):
     Attributes:
         key: The output-type catalog key.
         name: The catalog name of the key in the request's language.
+        settings: Its settings declaration.
     """
 
     key: str
     name: str
+    settings: TaskOutputSettings
 
 
 class TaskCategoryOption(ResponseModel):
