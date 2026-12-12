@@ -146,7 +146,7 @@
 本組只做跨組的整合檢查，不補前面各組欠的測試或文件。
 
 - [x] 7.1 後端整體：兩種資料庫各跑 `cd backend && uv run pytest -m 'not redis'`，回報摘要與 skipped 數，PostgreSQL 回合 0 skipped；`uv run ruff check . && uv run ruff format --check . && uv run mypy --strict app && uv run lint-imports`；後端契約漂移沒有差異；`git diff --stat origin/main -- backend/app/core backend/alembic` 沒有任何檔案。[@backend-developer]
-- [ ] 7.2 前端與 E2E 整體：前端全套檢查四項與前端契約漂移檢查；`E2E_BASE_URL=http://localhost:5760 E2E_API_URL=http://localhost:8760 pnpm --filter e2e test` 全套旅程（含既有的 `e2e/task-management/task-new*.spec.ts`）；`pnpm --filter e2e test:static`；`node scripts/check-component-reuse.mjs`、`pnpm check:specs`、`node scripts/check-citations.mjs --strict`、`pnpm exec openspec validate task-new-output-settings --strict` 都通過；`git diff --stat origin/main -- design/prototype design/system/tokens docs/specs` 沒有任何檔案。[@frontend-developer]
+- [x] 7.2 前端與 E2E 整體：前端全套檢查四項與前端契約漂移檢查；`E2E_BASE_URL=http://localhost:5760 E2E_API_URL=http://localhost:8760 pnpm --filter e2e test` 全套旅程（含既有的 `e2e/task-management/task-new*.spec.ts`）；`pnpm --filter e2e test:static`；`node scripts/check-component-reuse.mjs`、`pnpm check:specs`、`node scripts/check-citations.mjs --strict`、`pnpm exec openspec validate task-new-output-settings --strict` 都通過；`git diff --stat origin/main -- design/prototype design/system/tokens docs/specs` 沒有任何檔案。[@frontend-developer]
 
 ## Workflow follow-up
 
