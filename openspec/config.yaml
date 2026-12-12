@@ -78,6 +78,10 @@ rules:
     - 元件樹的每個元件都引用 design/system/components/<元件>.md，寫明「沿用 <路徑>」（照該規格的「程式實作」）或「新建，放 <路徑>」；業務元件位置依 docs/development/rules/frontend-agent-rules.mdx F1 的 feature 分組；共用元件（定義見 docs/development/rules/frontend-agent-rules.mdx F5）只能放 frontend/src/components/，不得寫「由 design.md 決定」或留到實作再定
     - loading／error／empty／無權限四種狀態都要寫；有遮蔽欄位時寫出呈現方式
     - 「版面與控制項對照」：受影響的每個區塊、每個適用斷點（依 design/system/brand.md）寫 2 到 5 條在瀏覽器看得出對錯的版面與控制項狀態預期，標出原型視圖（design/system/handoff/manifest.json 的視圖 ID，或 Ready gate 核可的 artifact）；與原型不同但已核可的寫進「已核可例外」並附依據，沒有依據的差異列為待決問題
+    # 按鈕的原型 class 與前端變體對照表由 #1040 補進 design/system/components/button.md；其他元件的對照寫在各自的 components/<元件>.md。
+    - 「版面與控制項對照」也要比對控制項的**元件變體與底色**：主要按鈕、危險按鈕等有變體的控制項，每顆寫出原型 class、照 design/system/components/<元件>.md 的原型 class 與前端變體對照得到的前端變體、底色的語意 token（例：原型 `.btn-primary` → `cta` 變體、底色 `--color-cta`），須與原型一致；元件樹寫的變體也要與這裡相同。與原型不同的變體或底色只能以例外處理，不得在元件樹或 token 對應裡直接改
+    - 「已核可例外」的依據只認四種：docs/specs/ 的規格條文（規格編號加條號或 Q 編號）、design/system/design-gaps.md 的條目、clarification.md 中維護者的決議、維護者核可的 artifact 或留言（附連結）。ui-design 自己的選擇（本份的元件樹、token 對應等章節）、沿用既有元件比較方便、別的 change 的 ui-design 都不算依據；依據繞回 ui-design 自己就是循環引用，那筆差異改列為待決問題
+    - 主 session 依維護者的概括授權代為裁定的例外，標「待維護者確認」，寫在另一張「待維護者確認」表，不得列進「已核可例外」；每筆寫出偏離原型的理由（「維持 ui-design 的選擇」不是理由）、裁定者與日期。這一類**不擋合併**：主 session 在 PR 本文與 issue 留言列出，由維護者事後確認；維護者確認後才算已核可，已封存的 change 不回頭改
     - 畫面長相以 design/prototype/pages/ 為準；token 只用 design/system/tokens/tokens.css 與 label-suite-design skill 的語意名稱，不寫色碼，不自行定義色值或間距
     - 框架依 ADR-005 與 docs/development/architecture.mdx §前端（React 19 加 Vite 加 TypeScript strict，路由 React Router v7、伺服器狀態 TanStack Query，元件庫 shadcn/ui 放 components/ui/，目錄分層 pages/ 加 features/）；**不用 Storybook，改用元件展示頁**。元件以語意描述為主（例如「主要按鈕」「資料表」），需要時可指名 shadcn/ui 的元件，不貼實作程式碼
     - 沒有 UI 變更就只寫一行「本次無 UI 變更」
@@ -150,6 +154,7 @@ operations:
       - 驗收者在列 Scenario 清單前，依 .claude/agents/acceptance-verifier.md 步驟 1 查本單移交與 scenario-ledger.json。覆蓋表納入接手的原規格頁、Scenario ID（舊規格用完整名稱）、驗收證據及尚未完成的範圍。沒有影響規格交付或接手情境時，在覆蓋表寫不適用並附原因
       - "acceptance.md 要附「規格頁驗收標準覆蓋」表。依 .claude/agents/acceptance-verifier.md 步驟 1 列出本次直接涵蓋的全部驗收標準和接手情境。沒有去處的記為缺陷，結論不通過。Then 的控制項依部署設定才出現時，要在它出現的設定下驗證。只能在部分設定下驗的標「部分驗證 → #N」。依驗收者步驟 1 選擇接手 issue 並按 Scenario ID 更新唯一 ledger 項目。本單會隨 PR 關閉時，仍待驗的範圍要交給另一張符合條件的 issue。"
       - "涉及 UI 的 change，acceptance.md 要附「畫面對照」表：在瀏覽器（Playwright）以 ui-design.md「版面與控制項對照」寫的視窗寬度與畫面狀態，比對實作與對應的原型視圖或 Ready gate 核可的 artifact，一條預期一列，記來源、視窗寬度、畫面狀態、預期、實際、證據（量測值與可重跑的指令，截圖不提交）。本次範圍內的差異記為缺陷、結論不通過，交回 frontend-developer 修正後重驗；「已核可例外」不算差異；範圍外、既有的差異只記進「觀察」。業務行為仍以 Scenario 驗收，畫面對照不取代 Scenario"
+      - "畫面對照要以 `getComputedStyle` 量測本次範圍內控制項的底色（原型與實作、淺色與深色主題各量一次），與元件變體一起比對；ui-design 沒寫到的受影響控制項也要比。兩張例外表都沒有登記的變體或底色差異記為缺陷。依據不屬於 rules.ui-design 四種有效依據的「已核可例外」不算核可，照差異處理。「待維護者確認」的例外結果欄寫「待維護者確認」，不記為「相符」或「已核可例外」，也不算缺陷、不擋結論；acceptance.md 另列一節，主 session 把它們列進 PR 本文與 issue 留言"
       - acceptance.md 要附**人工驗收步驟**：啟動指令、用哪個角色登入、點哪幾頁、每一步預期看到什麼。它留作紀錄，不是停下來等維護者簽收的交付物
       - 驗收通過後步驟結束時自動提交，**不停**；接著由 ops 執行 /opsx:archive，歸檔改動進同一張 PR，再走合併條件（CI 每個 job 都 completed 且 success、審查無阻斷意見、PR 可合併）
   # 與 scaffold 刻意不同：archive 在合併之前執行，與程式同一張 PR；這裡不重做驗收。
