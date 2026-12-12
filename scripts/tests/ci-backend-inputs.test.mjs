@@ -1,0 +1,367 @@
+// Regression tests for scripts/ci-backend-inputs.mjs. Run: node --test scripts/tests/*.test.mjs
+//
+// The backend pass record lets a backend job skip tests whose exact inputs already passed
+// (issue #1039, item 3). A hit is only correct when every input of the job is in the hash, so
+// the input list is checked path by path against the backend group of ci-changed-paths.mjs and
+// against every script the backend jobs run.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { after, before, describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { parse } from "yaml";
+
+import {
+  HASH_VERSION,
+  computeHash,
+  dirtyInputs,
+  isRecordInput,
+  main,
+  makeRecord,
+  parseLsTree,
+  recordProblems,
+} from "../ci-backend-inputs.mjs";
+import { BACKEND_GROUP, BACKEND_RECORD_INPUTS, touchesGlobal } from "../ci-changed-paths.mjs";
+
+const WORKFLOW = parse(
+  readFileSync(fileURLToPath(new URL("../../.github/workflows/ci.yml", import.meta.url)), "utf8"),
+);
+const BACKEND_JOBS = ["backend-sqlite", "backend-postgres", "backend-redis"];
+
+/** One concrete file for every exact path and every prefix of a matcher. */
+const samplePaths = ({ exact, prefixes }) => [
+  ...exact,
+  ...prefixes.map((prefix) => `${prefix}any/file.txt`),
+];
+
+const BASE = {
+  job: "backend-sqlite",
+  node: "v26.0.0",
+  runner: "ubuntu24/20261201.1",
+  identities: ["python=Python 3.12.8"],
+};
+const blob = (n) => n.toString(16).padStart(40, "0");
+const entry = (path, id = blob(1), mode = "100644") => ({ mode, type: "blob", id, path });
+
+/** A tree with one file at every input path and a few files that are not inputs. */
+const OUTSIDE = [
+  "docs/index.mdx",
+  "frontend/src/main.tsx",
+  "e2e/package.json",
+  "pnpm-lock.yaml",
+  "README.md",
+  ".github/PULL_REQUEST_TEMPLATE.md",
+  "scripts/check-specs.mjs",
+];
+const TREE = [...samplePaths(BACKEND_RECORD_INPUTS), ...OUTSIDE].map((path) => entry(path));
+const hashOf = (overrides = {}) => computeHash({ ...BASE, entries: TREE, ...overrides }).hash;
+const withChanged = (path, change) =>
+  TREE.map((item) => (item.path === path ? { ...item, ...change } : item));
+
+describe("the hashed input list", () => {
+  test("covers every path of the backend group, exactly as the changes job routes it", () => {
+    const paths = samplePaths(BACKEND_GROUP);
+    assert.ok(paths.length > 0, "the backend group lists nothing");
+    for (const path of paths) {
+      assert.equal(isRecordInput(path), true, path);
+      assert.ok(BACKEND_RECORD_INPUTS.exact.includes(path) || !BACKEND_GROUP.exact.includes(path));
+    }
+    for (const prefix of BACKEND_GROUP.prefixes) {
+      assert.ok(BACKEND_RECORD_INPUTS.prefixes.includes(prefix), prefix);
+    }
+  });
+
+  test("a change to any single input changes the hash", () => {
+    const before = hashOf();
+    for (const path of samplePaths(BACKEND_RECORD_INPUTS)) {
+      assert.notEqual(hashOf({ entries: withChanged(path, { id: blob(2) }) }), before, path);
+      assert.notEqual(hashOf({ entries: withChanged(path, { mode: "100755" }) }), before, path);
+      assert.notEqual(
+        hashOf({ entries: TREE.filter((item) => item.path !== path) }),
+        before,
+        `removing ${path}`,
+      );
+    }
+    assert.notEqual(
+      hashOf({ entries: [...TREE, entry("backend/app/new_module.py")] }),
+      before,
+      "adding a file under backend/",
+    );
+  });
+
+  test("a change outside the inputs keeps the hash", () => {
+    const before = hashOf();
+    for (const path of OUTSIDE) {
+      assert.equal(isRecordInput(path), false, path);
+      assert.equal(hashOf({ entries: withChanged(path, { id: blob(2) }) }), before, path);
+    }
+  });
+
+  test("includes the workflow, .nvmrc, .gitignore and the two routing scripts", () => {
+    for (const path of [
+      ".github/workflows/ci.yml",
+      ".nvmrc",
+      ".gitignore",
+      "scripts/ci-changed-paths.mjs",
+      "scripts/ci-backend-inputs.mjs",
+      "backend/uv.lock",
+      "backend/.python-version",
+      "backend/pyproject.toml",
+      ".python-version",
+      "frontend/src/lib/i18n/locales/en.json",
+    ]) {
+      assert.equal(isRecordInput(path), true, path);
+    }
+  });
+
+  test("every input outside the backend group is a global trigger, so changing it reruns the group", () => {
+    for (const path of BACKEND_RECORD_INPUTS.exact) {
+      if (BACKEND_GROUP.exact.includes(path)) continue;
+      assert.equal(touchesGlobal([path]), true, path);
+    }
+    assert.deepEqual(BACKEND_RECORD_INPUTS.prefixes, BACKEND_GROUP.prefixes);
+  });
+
+  test("every repository script a backend job runs is an input", () => {
+    for (const name of BACKEND_JOBS) {
+      const scripts = new Set();
+      for (const step of WORKFLOW.jobs[name].steps) {
+        for (const match of String(step.run ?? "").matchAll(/(?:\.\.\/)?(scripts\/[\w./-]+)/g)) {
+          scripts.add(match[1]);
+        }
+      }
+      assert.ok(scripts.size > 0, `${name} runs no repository script`);
+      for (const path of scripts) assert.equal(isRecordInput(path), true, `${name}: ${path}`);
+    }
+  });
+
+  test("the job, Node version, runner image and each identity are in the hash", () => {
+    const before = hashOf();
+    assert.notEqual(hashOf({ job: "backend-postgres" }), before);
+    assert.notEqual(hashOf({ node: "v26.0.1" }), before);
+    assert.notEqual(hashOf({ runner: "ubuntu24/20261208.1" }), before);
+    assert.notEqual(hashOf({ identities: ["python=Python 3.12.9"] }), before);
+    assert.notEqual(hashOf({ identities: [...BASE.identities, "service=sha256:abc"] }), before);
+    assert.notEqual(
+      hashOf({ identities: [...BASE.identities, "service=sha256:abc"] }),
+      hashOf({ identities: [...BASE.identities, "service=sha256:abd"] }),
+    );
+  });
+
+  test("the identity order and the tree order do not matter", () => {
+    const identities = ["service=sha256:abc", "python=Python 3.12.8"];
+    assert.equal(hashOf({ identities }), hashOf({ identities: [...identities].reverse() }));
+    assert.equal(hashOf({ entries: [...TREE].reverse() }), hashOf());
+  });
+
+  test("reports which paths it hashed", () => {
+    const { inputs, hash } = computeHash({ ...BASE, entries: TREE });
+    assert.match(hash, /^[0-9a-f]{64}$/);
+    assert.deepEqual(inputs, [...samplePaths(BACKEND_RECORD_INPUTS)].sort());
+  });
+});
+
+describe("parseLsTree and dirtyInputs", () => {
+  test("parses NUL-separated ls-tree records, paths with spaces included", () => {
+    const output = `100644 blob ${blob(1)}\tbackend/a b.py\u0000100755 blob ${blob(2)}\tscripts/x.sh\u0000`;
+    assert.deepEqual(parseLsTree(output), [
+      { mode: "100644", type: "blob", id: blob(1), path: "backend/a b.py" },
+      { mode: "100755", type: "blob", id: blob(2), path: "scripts/x.sh" },
+    ]);
+  });
+
+  test("lists modified and untracked inputs, and both paths of a rename, but no other file", () => {
+    const porcelain = [
+      " M backend/app/main.py",
+      "?? backend/stray.py",
+      " M docs/index.mdx",
+      "?? frontend/src/new.tsx",
+      "R  docs/moved.py",
+      "backend/app/old.py",
+    ].join("\u0000");
+    assert.deepEqual(dirtyInputs(`${porcelain}\u0000`), [
+      "backend/app/main.py",
+      "backend/stray.py",
+    ]);
+    assert.deepEqual(dirtyInputs(`R  backend/app/new.py\u0000docs/old.py\u0000`), [
+      "backend/app/new.py",
+    ]);
+  });
+});
+
+describe("the record", () => {
+  const env = { GITHUB_RUN_ID: "42", GITHUB_RUN_ATTEMPT: "1", GITHUB_SHA: "abc" };
+
+  test("names its version, job, hash and the run that wrote it", () => {
+    assert.deepEqual(makeRecord({ job: "backend-redis", hash: "h", env }), {
+      version: HASH_VERSION,
+      job: "backend-redis",
+      hash: "h",
+      runId: "42",
+      runAttempt: "1",
+      sha: "abc",
+    });
+  });
+
+  test("a record of another job, another hash or another version is rejected", () => {
+    const record = makeRecord({ job: "backend-redis", hash: "h", env });
+    assert.deepEqual(recordProblems(record, { job: "backend-redis", hash: "h" }), []);
+    assert.equal(recordProblems(record, { job: "backend-sqlite", hash: "h" }).length, 1);
+    assert.equal(recordProblems(record, { job: "backend-redis", hash: "g" }).length, 1);
+    assert.equal(
+      recordProblems({ ...record, version: "old" }, { job: "backend-redis", hash: "h" }).length,
+      1,
+    );
+    assert.equal(recordProblems(null, { job: "backend-redis", hash: "h" }).length, 3);
+  });
+});
+
+describe("the CLI", () => {
+  let dir;
+  const sink = () => {
+    const chunks = [];
+    return { write: (chunk) => chunks.push(chunk), text: () => chunks.join("") };
+  };
+  const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+  const write = (path, text) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
+  const runIn = (argv, env = {}) => {
+    const stdout = sink();
+    const stderr = sink();
+    const code = main(argv, {
+      stdout,
+      stderr,
+      env,
+      run: (args) =>
+        execFileSync("git", ["-C", dir, ...args], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+        }),
+    });
+    return { code, stdout: stdout.text(), stderr: stderr.text() };
+  };
+  const hashLine = (result) => result.stdout.match(/^hash=([0-9a-f]{64})$/m)?.[1];
+
+  before(() => {
+    dir = mkdtempSync(join(tmpdir(), "ci-backend-inputs-"));
+    git("init", "-q");
+    git("config", "user.email", "test@example.com");
+    git("config", "user.name", "test");
+    write("backend/app/main.py", "print(1)\n");
+    write("backend/.gitignore", ".coverage*\n");
+    write("docs/index.mdx", "# docs\n");
+    write(".github/workflows/ci.yml", "name: CI\n");
+    git("add", "-A");
+    git("commit", "-q", "-m", "init");
+  });
+  after(() => rmSync(dir, { recursive: true, force: true }));
+
+  test("hash prints one sha256 line and what it covered", () => {
+    const result = runIn(["hash", "--job", "backend-sqlite", "--identity", "python=Python 3"]);
+    assert.equal(result.code, 0, result.stderr);
+    assert.ok(hashLine(result));
+    assert.match(result.stdout, /backend-sqlite hashes 3 file\(s\)/);
+  });
+
+  test("hash appends to GITHUB_OUTPUT when it is set", () => {
+    const output = join(dir, "..", `${dir.split("/").pop()}-output`);
+    writeFileSync(output, "");
+    const result = runIn(["hash", "--job", "backend-sqlite"], { GITHUB_OUTPUT: output });
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(readFileSync(output, "utf8"), /^hash=[0-9a-f]{64}\n$/);
+    rmSync(output);
+  });
+
+  test("hash follows the committed content of an input and ignores other commits", () => {
+    const first = hashLine(runIn(["hash", "--job", "backend-sqlite"]));
+    write("docs/index.mdx", "# docs, changed\n");
+    git("commit", "-q", "-am", "docs");
+    assert.equal(hashLine(runIn(["hash", "--job", "backend-sqlite"])), first);
+    write("backend/app/main.py", "print(2)\n");
+    git("commit", "-q", "-am", "backend");
+    assert.notEqual(hashLine(runIn(["hash", "--job", "backend-sqlite"])), first);
+  });
+
+  test("hash fails when an input in the checkout is modified or untracked", () => {
+    write("backend/app/main.py", "print(3)\n");
+    let result = runIn(["hash", "--job", "backend-sqlite"]);
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /backend\/app\/main\.py/);
+    git("checkout", "--", "backend/app/main.py");
+
+    write("backend/app/stray.py", "x = 1\n");
+    result = runIn(["hash", "--job", "backend-sqlite"]);
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /backend\/app\/stray\.py/);
+    rmSync(join(dir, "backend/app/stray.py"));
+  });
+
+  test("hash ignores an ignored file and a dirty file that is not an input", () => {
+    write("backend/.coverage.sqlite", "data");
+    write("docs/index.mdx", "# dirty\n");
+    const result = runIn(["hash", "--job", "backend-sqlite"]);
+    assert.equal(result.code, 0, result.stderr);
+    git("checkout", "--", "docs/index.mdx");
+  });
+
+  test("hash rejects an identity that is not <key>=<value>, such as an empty command output", () => {
+    const result = runIn(["hash", "--job", "backend-sqlite", "--identity", "python="]);
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /--identity python=/);
+  });
+
+  test("write-record then check-record accepts the same job and hash and rejects another", () => {
+    const record = join(dir, "record.json");
+    const env = { GITHUB_RUN_ID: "7", GITHUB_RUN_ATTEMPT: "2", GITHUB_SHA: "abc" };
+    assert.equal(
+      runIn(["write-record", "--job", "backend-postgres", "--hash", "h1", "--out", record], env)
+        .code,
+      0,
+    );
+    const hit = runIn([
+      "check-record",
+      "--job",
+      "backend-postgres",
+      "--hash",
+      "h1",
+      "--record",
+      record,
+    ]);
+    assert.equal(hit.code, 0, hit.stderr);
+    assert.match(hit.stdout, /^::notice::backend-postgres: .*run 7 attempt 2/);
+    const wrong = runIn([
+      "check-record",
+      "--job",
+      "backend-postgres",
+      "--hash",
+      "h2",
+      "--record",
+      record,
+    ]);
+    assert.equal(wrong.code, 1);
+    assert.match(wrong.stderr, /hash is h1, not h2/);
+    const missing = runIn([
+      "check-record",
+      "--job",
+      "backend-postgres",
+      "--hash",
+      "h1",
+      "--record",
+      join(dir, "none.json"),
+    ]);
+    assert.equal(missing.code, 1);
+  });
+
+  test("an unknown command or a missing option prints the usage and exits 2", () => {
+    for (const argv of [[], ["hash"], ["nope", "--job", "x"], ["write-record", "--job", "x"]]) {
+      const result = runIn(argv);
+      assert.equal(result.code, 2, argv.join(" "));
+      assert.match(result.stderr, /^usage:/);
+    }
+  });
+});

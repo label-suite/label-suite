@@ -380,6 +380,12 @@ jobs:
   # combines them. upload-artifact v4.4.0 and later skip hidden files by default, and
   # .coverage.* is hidden, so the uploads set include-hidden-files and fail when
   # the file is missing instead of silently uploading nothing.
+  #
+  # Each backend job also keeps a pass record (issue #1039): an actions/cache entry keyed by the
+  # job and the hash of its inputs, saved only after every check of the job passed, holding the
+  # job's coverage data. A run whose inputs hash to a saved record skips the checks, uploads the
+  # stored coverage data and succeeds, so the required check stays green and coverage still
+  # combines three measured files. Why a record cannot be forged is in agent-hook-contract §H7.
   backend-sqlite:
     name: backend-sqlite
     needs: changes
@@ -403,21 +409,54 @@ jobs:
       - name: Install the locked dependencies
         run: uv sync --locked
 
+      # The pass record (issue #1039): the hash covers every input of this job, read from the
+      # merge commit CI checked out (scripts/ci-backend-inputs.mjs). When the same inputs already
+      # passed, the job skips its checks and reuses that run's coverage data, so it still
+      # reports success and coverage still measures the backend.
+      - name: Hash the inputs of the tests
+        id: inputs
+        run: node ../scripts/ci-backend-inputs.mjs hash --job backend-sqlite --identity "python=$(uv run --locked python -VV)"
+
+      # Only a pull request from a branch of this repository reads a record. A record lives in
+      # the pull request's own cache scope, so only that pull request's earlier runs can have
+      # written it; a fork's head is code nobody with write access wrote, so a fork always runs
+      # every test.
+      - name: Restore the pass record
+        id: record
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            backend/.coverage.sqlite
+            backend/.ci-pass-record.json
+          key: backend-pass-backend-sqlite-${{ steps.inputs.outputs.hash }}
+
+      - name: Use the pass record
+        if: steps.record.outputs.cache-hit == 'true'
+        env:
+          HASH: ${{ steps.inputs.outputs.hash }}
+        run: node ../scripts/ci-backend-inputs.mjs check-record --job backend-sqlite --hash "$HASH" --record .ci-pass-record.json
+
       - name: Lint
+        if: steps.record.outputs.cache-hit != 'true'
         run: uv run ruff check .
 
       - name: Check formatting
+        if: steps.record.outputs.cache-hit != 'true'
         run: uv run ruff format --check .
 
       - name: Check types
+        if: steps.record.outputs.cache-hit != 'true'
         run: uv run mypy --strict app
 
       - name: Check the import contracts
+        if: steps.record.outputs.cache-hit != 'true'
         run: uv run lint-imports
 
       # TEST_DATABASE_URL is deliberately not set: this is the SQLite round, and
       # tests marked postgres skip here. Tests marked redis run in backend-redis.
       - name: Test on SQLite
+        if: steps.record.outputs.cache-hit != 'true'
         env:
           COVERAGE_FILE: .coverage.sqlite
           # Prints the 30 slowest phases for #936; the command stays identical to check.mjs.
@@ -427,7 +466,24 @@ jobs:
       # Reports how many tests skipped; it never fails on a skip, because the
       # postgres-marked tests are meant to skip in this round.
       - name: Report the skipped count
+        if: steps.record.outputs.cache-hit != 'true'
         run: node ../scripts/check-junit-skips.mjs --summary test-results/junit-sqlite.xml >> "$GITHUB_STEP_SUMMARY"
+
+      # Written only when every step above passed on a miss, the skip check included.
+      - name: Write the pass record
+        if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          HASH: ${{ steps.inputs.outputs.hash }}
+        run: node ../scripts/ci-backend-inputs.mjs write-record --job backend-sqlite --hash "$HASH" --out .ci-pass-record.json
+
+      - name: Save the pass record
+        if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            backend/.coverage.sqlite
+            backend/.ci-pass-record.json
+          key: backend-pass-backend-sqlite-${{ steps.inputs.outputs.hash }}
 
       - name: Upload the coverage data
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -437,9 +493,10 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
-      # Keeps per-test timings for #936 even when the test step fails.
+      # Keeps per-test timings for #936 even when the test step fails. A hit ran no tests and
+      # has no report.
       - name: Upload the JUnit report
-        if: always()
+        if: always() && steps.record.outputs.cache-hit != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: junit-backend-sqlite
@@ -483,7 +540,38 @@ jobs:
       - name: Install the locked dependencies
         run: uv sync --locked
 
+      # The pass record (issue #1039): the hash covers every input of this job, read from the
+      # merge commit CI checked out (scripts/ci-backend-inputs.mjs). When the same inputs already
+      # passed, the job skips its checks and reuses that run's coverage data, so it still
+      # reports success and coverage still measures the backend.
+      - name: Hash the inputs of the tests
+        id: inputs
+        env:
+          SERVICE: ${{ job.services.postgres.id }}
+        run: node ../scripts/ci-backend-inputs.mjs hash --job backend-postgres --identity "python=$(uv run --locked python -VV)" --identity "service=$(docker inspect --format '{{.Image}}' "$SERVICE")"
+
+      # Only a pull request from a branch of this repository reads a record. A record lives in
+      # the pull request's own cache scope, so only that pull request's earlier runs can have
+      # written it; a fork's head is code nobody with write access wrote, so a fork always runs
+      # every test.
+      - name: Restore the pass record
+        id: record
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            backend/.coverage.postgres
+            backend/.ci-pass-record.json
+          key: backend-pass-backend-postgres-${{ steps.inputs.outputs.hash }}
+
+      - name: Use the pass record
+        if: steps.record.outputs.cache-hit == 'true'
+        env:
+          HASH: ${{ steps.inputs.outputs.hash }}
+        run: node ../scripts/ci-backend-inputs.mjs check-record --job backend-postgres --hash "$HASH" --record .ci-pass-record.json
+
       - name: Test on PostgreSQL
+        if: steps.record.outputs.cache-hit != 'true'
         env:
           COVERAGE_FILE: .coverage.postgres
           # Prints the 30 slowest phases for #936; the command stays identical to check.mjs.
@@ -494,7 +582,24 @@ jobs:
       # Fails when any test skipped, so a postgres-marked test cannot silently
       # stop running in this round.
       - name: Fail on skipped tests
+        if: steps.record.outputs.cache-hit != 'true'
         run: node ../scripts/check-junit-skips.mjs test-results/junit-postgres.xml
+
+      # Written only when every step above passed on a miss, the skip check included.
+      - name: Write the pass record
+        if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          HASH: ${{ steps.inputs.outputs.hash }}
+        run: node ../scripts/ci-backend-inputs.mjs write-record --job backend-postgres --hash "$HASH" --out .ci-pass-record.json
+
+      - name: Save the pass record
+        if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            backend/.coverage.postgres
+            backend/.ci-pass-record.json
+          key: backend-pass-backend-postgres-${{ steps.inputs.outputs.hash }}
 
       - name: Upload the coverage data
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -504,9 +609,10 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
-      # Keeps per-test timings for #936 even when the test step fails.
+      # Keeps per-test timings for #936 even when the test step fails. A hit ran no tests and
+      # has no report.
       - name: Upload the JUnit report
-        if: always()
+        if: always() && steps.record.outputs.cache-hit != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: junit-backend-postgres
@@ -549,7 +655,38 @@ jobs:
       - name: Install the locked dependencies
         run: uv sync --locked
 
+      # The pass record (issue #1039): the hash covers every input of this job, read from the
+      # merge commit CI checked out (scripts/ci-backend-inputs.mjs). When the same inputs already
+      # passed, the job skips its checks and reuses that run's coverage data, so it still
+      # reports success and coverage still measures the backend.
+      - name: Hash the inputs of the tests
+        id: inputs
+        env:
+          SERVICE: ${{ job.services.redis.id }}
+        run: node ../scripts/ci-backend-inputs.mjs hash --job backend-redis --identity "python=$(uv run --locked python -VV)" --identity "service=$(docker inspect --format '{{.Image}}' "$SERVICE")"
+
+      # Only a pull request from a branch of this repository reads a record. A record lives in
+      # the pull request's own cache scope, so only that pull request's earlier runs can have
+      # written it; a fork's head is code nobody with write access wrote, so a fork always runs
+      # every test.
+      - name: Restore the pass record
+        id: record
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            backend/.coverage.redis
+            backend/.ci-pass-record.json
+          key: backend-pass-backend-redis-${{ steps.inputs.outputs.hash }}
+
+      - name: Use the pass record
+        if: steps.record.outputs.cache-hit == 'true'
+        env:
+          HASH: ${{ steps.inputs.outputs.hash }}
+        run: node ../scripts/ci-backend-inputs.mjs check-record --job backend-redis --hash "$HASH" --record .ci-pass-record.json
+
       - name: Test against Redis
+        if: steps.record.outputs.cache-hit != 'true'
         env:
           COVERAGE_FILE: .coverage.redis
           TEST_REDIS_URL: redis://localhost:6380/2
@@ -558,7 +695,24 @@ jobs:
       # Fails when any test skipped, so the redis-marked tests cannot silently
       # stop running.
       - name: Fail on skipped tests
+        if: steps.record.outputs.cache-hit != 'true'
         run: node ../scripts/check-junit-skips.mjs test-results/junit-redis.xml
+
+      # Written only when every step above passed on a miss, the skip check included.
+      - name: Write the pass record
+        if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          HASH: ${{ steps.inputs.outputs.hash }}
+        run: node ../scripts/ci-backend-inputs.mjs write-record --job backend-redis --hash "$HASH" --out .ci-pass-record.json
+
+      - name: Save the pass record
+        if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            backend/.coverage.redis
+            backend/.ci-pass-record.json
+          key: backend-pass-backend-redis-${{ steps.inputs.outputs.hash }}
 
       - name: Upload the coverage data
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1707,6 +1861,7 @@ jobs:
             scripts/tests/check-junit-skips.test.mjs \
             scripts/tests/check-security-headers.test.mjs \
             scripts/tests/ci-changed-paths.test.mjs \
+            scripts/tests/ci-backend-inputs.test.mjs \
             scripts/tests/check.test.mjs \
             scripts/tests/dev.test.mjs \
             scripts/tests/ci-workflow.test.mjs \
@@ -1745,6 +1900,7 @@ jobs:
             scripts/tests/check-junit-skips.test.mjs \
             scripts/tests/check-security-headers.test.mjs \
             scripts/tests/ci-changed-paths.test.mjs \
+            scripts/tests/ci-backend-inputs.test.mjs \
             scripts/tests/check.test.mjs \
             scripts/tests/dev.test.mjs \
             scripts/tests/ci-workflow.test.mjs \
