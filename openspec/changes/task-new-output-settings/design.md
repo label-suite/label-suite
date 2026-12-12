@@ -1,0 +1,181 @@
+# Design
+
+## Context
+
+動機見 `proposal.md` §Why；行為見本 change 的三份 spec delta（`task-label-config`、`task-creation`、`component-gallery`）。這份只寫實作要先決定的做法，下列已寫過的不重寫：
+
+- 後端的宣告、載入驗證、`validate_output_settings` 與分層：`system-design.md` §第二步要後端做什麼、§元件清單、§分層與類別、§欄位種類、限制與規則、§載入時的驗證。
+- 回應形狀、八種宣告的值、檢查代碼：`api-contract.md` §getTaskCreationOptions、§八種輸出類型的宣告、§共用的檢查規則。
+- 元件位置、狀態、文案與 token：`ui-design.md` §元件樹、§狀態管理、§文案、§元件與 design token、§版面與控制項對照。
+- 裁定：`clarification.md` Q1–Q16、P1–P6。
+
+現況的限制：
+
+- #759 的第二步是 `frontend/src/features/task-management/task-new/step-two-skeleton.tsx`；`task-new-draft-store.ts` 的 `setStep` 只收 `1 | 2`。
+- 第一步 Worker 的摘要（`dataset/record-views.ts`、`dataset/summary-budget.ts`、`dataset/field-profile.ts` 的 `SourceSummary`）為第一步的表格與清單標題設計，上限與預算不夠第二步用（api-contract §預覽的資料不經 API）。
+- 本單動到 `frontend/src/components/`，依 `AGENTS.md` Dispatch 不和其他產品程式單並行。
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- 一套檢查規則、三個入口共用，前後端判斷一致。
+- 第二步的面板與預覽只讀宣告，新增一種沿用既有欄位種類與互動種類的輸出類型不改前端程式。
+- 預覽讀到的資料與「真的是空的」分得開，S154 的負向規則不會被截斷誤觸。
+- #761、#762 接手時不必改本單的資料形狀或檢查規則。
+
+**Non-Goals:**
+
+- 設定內容區、上傳、範本、整合預覽、階層樹、無法判定的預覽行為、自動帶入（#761）。
+- 第三步以後、建立任務與它的後端重驗端點、F5 還原（#762）。
+- 標記工作區讀同一份宣告的端點（#778）。
+
+## Decisions
+
+### D1. 一套規則、三個入口
+
+規則參數只在宣告一份（system-design §為什麼宣告放在後端的設定），實作分兩份：後端 `backend/app/modules/task/output_settings.py` 的 `validate_output_settings`，前端 `label-config/validate-label-config.ts`。三個入口是本單第二步的「下一步」、#761 的設定內容區與上傳、#762 建立前的重驗（03-03 任務詳情沿用前端那一份）。
+
+兩份實作用同一份**案例清單**鎖住：
+
+- 清單是一份 JSON，放模組的測試目錄 `backend/tests/unit/task/output_settings_cases.json`。每一筆是 `{ name, outputType, declaration, settings, expected: [{ path, code }] }`，含每一種 `kind` 的每一條規則各一正一反，加上 `unknown_key`、`rejected_key`、`retired_key`、路徑與排序。`declaration` 是那一筆要用的宣告片段，兩邊都用它，不各自再抄一份宣告。
+- 後端 `backend/tests/unit/task/test_output_settings_cases.py` 讀它並以 pytest parametrize 展開；前端 `label-config/validate-label-config.test.ts` 以相對路徑 import 同一個檔，再以 Vitest `each` 展開。兩種做法都有前例：後端 unit 讀已提交的檔案（`backend/tests/unit/test_openapi.py` 讀 `pyproject.toml`），前端測試 import 後端檔案（`task-new/limits-copy.test.ts` 以 `?raw` 讀 `creation_options.py`）。
+- 前端另有一個測試以 `?raw` 讀 `backend/app/modules/task/output_settings.json`，核對前端測試替身用的宣告（`task-new-fixtures.test-helper.ts`）與正式宣告一致。
+
+替代方案：前端以產生的型別加 Zod 重寫一份 schema。沒採用：規則會變成第三份，而且 Zod 的錯誤路徑與排序要再對一次。
+
+`min_not_below_max` 的 `path` 指向最小值那一格（單維度 `["min"]`、多維度 `["dimensions", i, "min"]`），因為阻擋訊息叫建立者改的是最小值；api-contract 只給了 `step` 的例子，這裡補定。`blank_text` 指向那一欄，`too_few_items` 指向清單本身（`["dimensions"]`）。
+
+### D2. 面板依 `fields[].kind` 分派，預覽依 `settings.preview` 查表（Q9）
+
+- `settings/config-field.tsx` 對 `kind` 做窮舉 `switch`，九種各對一個編輯元件；`default` 分支以 `never` 讓型別檢查擋下漏掉的種類。
+- `preview/output-preview-registry.ts` 是 `Record<PreviewKind, Component>`，鍵是 `settings.preview`，不是輸出類型 key。`tree_choice` 這次對到一層勾選的 `MultiLabelPreview`（Q3）。
+- 程式裡不出現 `outputType === "free_text"` 這類分支：通用輸入區塊看 `rendersInput`，背景看 `rendersEvidence`，卡片標題看 `showsPreviewTitle`。「自由文字和實體辨識一起選時不畫輸入內容卡」由自由文字預覽讀「已選的其他類型裡有沒有 `rendersInput` 的」決定，不寫死實體辨識。
+- 「依賴：實體辨識」那一行是關係識別面板自己的版面（ui-design §設定面板），這次照原型寫在 `relation_triples` 那一種預覽與面板的組合裡；#761 的整合預覽會接手，宣告不另加欄位。
+
+### D3. 面板順序與預覽順序分開（Q8、Q16）
+
+| 對象             | 依據                                   | 實作                                                           |
+| :--------------- | :------------------------------------- | :------------------------------------------------------------- |
+| 面板的順序與序號 | 第一步的勾選順序（Q16）                | store 的 `outputTypeKeys` 原本就依勾選順序累加；面板直接照它排 |
+| 預覽的順序       | `settings.previewOrder` 由小到大（Q8） | `label-config/preview-order.ts` 只排已選的那幾種，不讀勾選順序 |
+
+`previewOrder` 的值（api-contract §八種輸出類型的宣告）：
+
+| 輸出類型                  | `previewOrder` |
+| :------------------------ | :------------- |
+| `sequence_tagging`        | 10             |
+| `entity_recognition`      | 20             |
+| `relation_identification` | 30             |
+| `single_label`            | 40             |
+| `multi_label`             | 50             |
+| `single_dimension`        | 60             |
+| `multi_dimension`         | 70             |
+| `free_text`               | 90             |
+
+數值留間隔，之後插一種新類型只改設定。載入時檢查不重複（system-design §載入時的驗證 第 6 條）。
+
+### D4. Worker 的「第一筆預覽」檢視（P1）
+
+在 `dataset/record-views.ts` 加一個檢視，Worker 為每個檔案、每個資料列來源產生一份，放進 `SourceSummary` 的新欄位 `firstRecord`：
+
+```ts
+interface FirstRecordView {
+  cells: [string, FirstRecordCell][]; // 第一筆紀錄的每一欄，依欄位順序
+}
+type FirstRecordCell =
+  | { kind: "text"; text: string; length: number; truncated: boolean } // 字串，最多 PREVIEW_TEXT_MAX = 500
+  | { kind: "turns"; turns: FirstRecordTurn[]; count: number; truncated: boolean }
+  | { kind: "other"; summary: CellSummary }; // 其他形狀照 cellSummary
+interface FirstRecordTurn {
+  index: string;
+  speaker: string;
+  text: string;
+  replyTo: string | null;
+}
+```
+
+- **依欄產生、不依用途**：第一步改欄位用途時不必重讀檔案；用途在畫面端由 `preview-text.ts` 套上。
+- **對話串**：非空物件陣列的欄位帶逐則的四個子欄位值，子欄位由畫面依第一步已確認的對應挑選；Worker 不知道對應，所以每則帶全部字串子欄位（上限 `TURN_KEYS_MAX`），則數上限 `PREVIEW_TURNS_MAX = 50`、每則字數上限 500。`index`、`speaker`、`replyTo` 由畫面依對應取出，這裡的型別寫的是取出後的形狀，Worker 送的是 `[key, text][]`。
+- **預算**：`firstRecord` 放進 `summary-budget.ts` 的第 1 步「必要部分」。上限是一筆紀錄乘欄數上限（#759 clarification Q21）乘 500 字，有界，不會被截掉。所以「是空的」只代表資料本身是空的。
+- **多檔**：預覽用合併後的第一筆，也就是檔案清單裡第一個取得出紀錄的檔案、在目前資料列來源下的 `firstRecord`。換資料列來源或移除檔案時跟著換。
+- **截斷**：畫面在 500 字（項目對每塊 300 字）加「…」；`length` 留給 #761 的 S162 判斷預標記位置。
+- 不送後端、不進頁籤層，清除時機與其他摘要相同（`task-creation`「新增任務的內容只在記憶體並在離開時清掉」）。
+
+替代方案：預覽時再開一個 Worker 依用途讀第一筆。沒採用：換步或改用途都要重讀檔案，大檔時預覽會延遲。
+
+### D5. store 的擴充與第三步骨架
+
+`task-new-draft-store.ts`：
+
+- 多一個 `outputSettings: Record<string, OutputSettingsValue>`，鍵是輸出類型 key。
+- `setOutputTypeKeys` 時，新加的類型以宣告 `default` 深拷貝建一份（`label-config/output-config.ts` 的 `defaultSettings`）；被取消的那一份刪掉；保留的不動。
+- 文字預設值取**進第二步當時**的語言；換語言不改已建立的值（system-design §前端要遵守的技術約束 第 7 條）。
+- `setStep` 改收 `1 | 2 | 3`；第三步只在第二步三個條件都成立時可進。
+- `isTaskNewDirty` 不必改：進第二步代表第一步已經不是空白。
+- 試標不進 store：放在各預覽元件的本地 state，換步或切回頁籤時重新初始化（ui-design §狀態管理）。
+
+離開第二步的三個條件寫成 `label-config/step-two-conditions.ts` 的純函式：輸入是檢查結果與設定內容區的狀態 `{ hasError: boolean; hasUnsaved: boolean }`。本單沒有設定內容區，呼叫端固定傳 `{ hasError: false, hasUnsaved: false }`；S76 與「設定內容有錯」兩個 Scenario 以這個函式的單元測試與元件測試的替身狀態驗（Q2）。#761 只要把真的狀態接進來。
+
+第三步骨架是 `frontend/src/features/task-management/task-new/step-three-skeleton.tsx`，比照 #759 刪掉前的 `step-two-skeleton.tsx`：卡片標題「啟動設定」，`WizardActionBar` 的「下一步」固定停用。#762 換成真的第三步時刪掉它。
+
+### D6. 讀進舊設定的整理放在前端（S153 規則那一半）
+
+`output-config.ts` 的 `normalizeLoadedSettings(declaration, settings, locale)`：
+
+1. 移除 `retiredKeys` 列的鍵。
+2. 只為**缺少**的欄位補宣告的預設值（`text` 取 locale 那一份）；存在但空白的不補，照樣以 `blank_text` 擋下。
+3. 不碰 `rejectedKeys`：留給檢查判為 `rejected_key`（S150）。
+
+本單只有單元測試呼叫它；#761 的上傳與設定內容區接上。後端不做整理，只在 #762 重驗時把殘留的舊鍵判為 `retired_key`（system-design 技術待決第 6 列）。
+
+### D7. 共用原語與元件展示頁
+
+- 四個原語照 ui-design §共用層異動。Accordion、Tooltip 以既有 `radix-ui` 的 shadcn 元件為底，不新增套件。
+- 元件展示頁新增 Color Dot、Accordion、Tooltip 三個區塊，Textarea 放在 Input 區塊（`input.md` 的 `.input-textarea` 是 Input 規格的多行形態）；`completeness.test.tsx` 的 `PRIMITIVE_SECTIONS` 把 `textarea.tsx` 對到 `input`。區塊順序見 spec `component-gallery`：Color Dot 接在 Chip 後（同是小型展示元件）、Accordion 接在 Card 後（容器類）、Tooltip 接在 Popover 後（浮層類）。共二十六個。
+- `design/system/` 的補登依 clarification Q15 更正：`MASTER.md` 規格與實作對照、`accordion.md`、`color-dot.md`、`tooltip.md`、`input.md` 的「程式實作」、`design-gaps.md` 新增 `--color-danger*` 缺口、`button.md` 的五列對照。`design/prototype/` 與 `design/system/tokens/` 不動。
+
+### D8. 測試分層與驗收 ID
+
+依 testing-agent-rules T1：
+
+| 層               | 位置                                                                                                                      | 驗什麼                                         |
+| :--------------- | :------------------------------------------------------------------------------------------------------------------------ | :--------------------------------------------- |
+| 後端 unit        | `backend/tests/unit/task/test_output_settings.py`、`test_output_settings_cases.py`                                        | 宣告載入驗證、案例清單                         |
+| 後端 integration | `backend/tests/integration/task/test_task_creation_options.py`（擴充）、`test_task_creation_options_isolation.py`（擴充） | `settings` 形狀、語言、宣告不帶參考答案鍵      |
+| 前端 unit／元件  | 與原始碼同目錄                                                                                                            | 規則、預覽文字、相交、吸附、順序、各面板與預覽 |
+| 前端頁面         | `frontend/src/app/task-new-page.step-two.test.tsx`                                                                        | 經真 router 的換步、保留、切回                 |
+| E2E              | `e2e/task-management/task-new-step-two.spec.ts`                                                                           | 第一步到第三步骨架的旅程、瀏覽器儲存、不送出   |
+
+- 完整驗證某條驗收標準 Then 的測試，標題開頭帶 `[03-02-S<n>]`；兩層都完整驗同一個 ID 時在 `scenario-ledger.json` 加 `owner`。
+- S76、S150、S152、S153 只驗規則那一半，測試照樣帶 ID；ledger 的 `partial` 由 ops 在驗收後加（clarification §移出本次的驗收標準）。
+- S79 只以元件測試驗（Q10），E2E 不驗。
+
+## Risks / Trade-offs
+
+- [前後端兩份規則實作判斷不同] → D1 的共用案例清單；任何一邊新增規則都要先加案例，另一邊的測試會紅。
+- [宣告寫錯讓服務起不來] → 載入時一次列出全部問題（system-design §載入時的驗證）；正式設定由 unit 測試在 CI 先載入一次，不會等到部署。
+- [多檔資料集的第一筆來自哪個檔] → D4 固定為檔案清單第一個取得出紀錄的檔案；E2E 以兩個檔案驗一次。
+- [`Intl.Segmenter` 的詞界依瀏覽器而不同] → 只影響落點，存下來的一律是半開字元 offset（ADR-006 D3）；沒有時退回不吸附且不改設定值（S93），測試以移除 `Intl.Segmenter` 模擬。
+- [多標籤這次存成深度 1 的樹（`label_tree`）而編輯器只有一層] → #761 擴成樹時不轉換資料；`hint` 是 `null`，避免一層清單出現講父子節點的提示（api-contract §八種輸出類型的宣告）。
+- [回應每次進頁多數 KB] → 可接受，宣告固定大小（system-design 技術待決第 7 列）。
+- [`addLabel` 對多標籤是「新增根標籤」] → 規格 §每一種輸出類型的設定欄位 第 6 條只為序列標註、實體辨識、單一標籤命名新增鈕，沒有為多標籤命名；照原型用「新增根標籤」，列進 PR 的「待維護者確認」，與 ui-design M1–M10 一起。
+
+## Migration Plan
+
+- 沒有資料表、欄位或 Alembic migration；不寫任何資料。
+- 回應只新增欄位，前端與後端同一個 PR 合併；舊前端讀新回應只是多一個沒用到的欄位。
+- 回滾：還原這個 PR 即可，沒有資料要清。還原後第二步回到 #759 的骨架。
+
+## #761、#762 的銜接點
+
+| 接手                      | 接在哪裡                                                                                                      | 本單留下的                                                 |
+| :------------------------ | :------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------- |
+| #761 設定檔工具           | `step-two-conditions.ts` 的 `{ hasError, hasUnsaved }`；`normalizeLoadedSettings`；`validate-label-config.ts` | 規則與整理都已有測試，只接畫面（Q2）                       |
+| #761 階層標籤             | `label_tree` 的資料形狀、`tree_choice` 的登錄表項目                                                           | 一層清單就是根層，換編輯器與預覽元件即可（Q3）             |
+| #761 整合預覽             | `preview-order.ts` 與登錄表                                                                                   | 實體辨識與關係識別目前是兩塊，依 `previewOrder` 相鄰（Q4） |
+| #761 無法判定             | 每一種的 `allow_bypass` 值                                                                                    | 開關與值已存在，預覽底部的勾選另加（Q5）                   |
+| #761 自動帶入、項目對名稱 | `preview-text.ts`、`FirstRecordView`                                                                          | 自由文字已預填第一筆輸出值；項目對小標用欄位原名（Q6）     |
+| #762 第三步               | `step-three-skeleton.tsx`、`setStep(3)`                                                                       | 刪掉骨架換成真的第三步，第二步不用改（Q7）                 |
+| #762 建立前重驗           | `validate_output_settings`、`SettingsProblem`                                                                 | 錯誤回應沿用 api-contract §共用的檢查規則 的形狀           |
+| #762 F5 還原              | `outputSettings`                                                                                              | 跟第一步內容一起持久化                                     |
