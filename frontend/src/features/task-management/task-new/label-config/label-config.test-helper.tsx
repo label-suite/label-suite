@@ -6,8 +6,12 @@ import { render } from "@testing-library/react";
 
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
 
+import { firstRecordView } from "../dataset/record-views";
+import { EMPTY_DIALOGUE, type DialogueState } from "../field-preview/dialogue-detect";
+import type { FieldRole } from "../field-role";
 import { OPTIONS_ZH } from "../task-new-fixtures.test-helper";
 import { defaultSettings, type OutputSettingsValue } from "./output-config";
+import type { PreviewRecord } from "./preview-text";
 import { chosenOutputTypes, type ChosenOutputType } from "./step-two-state";
 import { StatefulSettings, type StatefulSettingsProps } from "./stateful-settings.test-helper";
 
@@ -43,3 +47,25 @@ export function chosenOf(
 export function renderSettings(props: StatefulSettingsProps) {
   return render(<StatefulSettings {...props} />);
 }
+
+/** A preview record of one first record; the columns are `roles`' keys in order. */
+export function previewRecord(
+  first: Record<string, unknown>,
+  roles: Record<string, FieldRole>,
+  dialogue: DialogueState = EMPTY_DIALOGUE,
+): PreviewRecord {
+  const columns = Object.keys(roles);
+  return {
+    firstRecord: { columns, view: firstRecordView(first, columns) },
+    columns,
+    roles: new Map(Object.entries(roles)),
+    dialogue,
+  };
+}
+
+/** A confirmed dialogue on the `turns` column with all four mappings. */
+export const CONFIRMED_DIALOGUE: DialogueState = {
+  column: "turns",
+  declined: false,
+  mapping: { text: "text", speaker: "speaker", turnId: "utt_id", replyTo: "reply_to" },
+};

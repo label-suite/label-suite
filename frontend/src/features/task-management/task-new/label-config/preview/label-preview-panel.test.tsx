@@ -1,0 +1,227 @@
+/**
+ * The preview's shared parts (spec task-label-config 「預覽的文字只取輸入欄位」
+ * 「通用輸入區塊與背景依輸出類型的宣告」「預覽的先後與標題固定」).
+ */
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { CONFIRMED_DIALOGUE, chosenOf, previewRecord } from "../label-config.test-helper";
+import type { PreviewRecord } from "../preview-text";
+import { LabelPreviewPanel } from "./label-preview-panel";
+
+function renderPreview(keys: string[], record: PreviewRecord | null = null, inputFieldCount = 1) {
+  return render(
+    <LabelPreviewPanel
+      chosen={chosenOf(keys)}
+      record={record}
+      inputFieldCount={inputFieldCount}
+      locale="zh-TW"
+    />,
+  );
+}
+
+function genericBlock(): HTMLElement {
+  return screen.getByTestId("generation-input-preview");
+}
+
+function previewKinds(): (string | null)[] {
+  return Array.from(document.querySelectorAll("[data-preview]"), (node) =>
+    node.getAttribute("data-preview"),
+  );
+}
+
+describe("LabelPreviewPanel", () => {
+  it("[03-02-S79] shows the sample text under 原始文本 before any dataset", () => {
+    renderPreview(["single_label"]);
+
+    expect(screen.getByRole("heading", { name: "標記預覽" })).toBeInTheDocument();
+    expect(within(genericBlock()).getByRole("heading", { name: "原始文本" })).toBeInTheDocument();
+    expect(
+      within(genericBlock()).getByText("這是一段範例文本，請依目前設定完成標記。"),
+    ).toBeInTheDocument();
+  });
+
+  it("[03-02-S80] shows the Input column's first value", () => {
+    renderPreview(
+      ["single_label"],
+      previewRecord({ text: "這家餐廳的服務很好" }, { text: "input" }),
+    );
+
+    expect(within(genericBlock()).getByText("這家餐廳的服務很好")).toBeInTheDocument();
+  });
+
+  it("[03-02-S82] has no generic block when a chosen type shows the input itself", () => {
+    renderPreview(["free_text"], previewRecord({ text: "原文" }, { text: "input" }));
+
+    expect(screen.queryByTestId("generation-input-preview")).toBeNull();
+  });
+
+  it("[03-02-S83] puts the generic block on top, a rule, then the single label preview", () => {
+    renderPreview(["single_label"], previewRecord({ text: "原文" }, { text: "input" }));
+
+    const frame = genericBlock().parentElement;
+    const children = Array.from(frame?.children ?? []);
+    expect(children[0]).toBe(genericBlock());
+    expect(children[1]).toHaveAttribute("data-slot", "separator");
+    expect(children[2]).toHaveAttribute("data-preview", "single_choice");
+    expect(
+      within(children[2] as HTMLElement).getByRole("heading", { name: "單一標籤" }),
+    ).toBeInTheDocument();
+  });
+
+  it("[03-02-S84] shows no background for single label even with an Evidence column", () => {
+    renderPreview(
+      ["single_label"],
+      previewRecord({ text: "t", context: "背景" }, { text: "input", context: "evidence" }),
+    );
+
+    expect(screen.queryByText("背景參考 (Evidence)")).toBeNull();
+    expect(screen.queryByText("背景")).toBeNull();
+  });
+
+  it("[03-02-S85] shows free text's background on top, one titled block per Evidence column", () => {
+    renderPreview(
+      ["free_text"],
+      previewRecord(
+        { text: "t", context: "背景一", source: "背景二" },
+        { text: "input", context: "evidence", source: "evidence" },
+      ),
+    );
+
+    const evidence = screen.getByTestId("generation-evidence-preview");
+    expect(evidence.parentElement?.firstElementChild).toBe(evidence);
+    expect(
+      within(evidence).getByRole("heading", { name: "背景參考 (Evidence)" }),
+    ).toBeInTheDocument();
+    expect(within(evidence).getByText("context")).toBeInTheDocument();
+    expect(within(evidence).getByText("背景一")).toBeInTheDocument();
+    expect(within(evidence).getByText("source")).toBeInTheDocument();
+    expect(within(evidence).getByText("背景二")).toBeInTheDocument();
+  });
+
+  it("[03-02-S86] draws no background block without an Evidence column", () => {
+    renderPreview(["free_text"], previewRecord({ text: "t" }, { text: "input" }));
+
+    expect(screen.queryByTestId("generation-evidence-preview")).toBeNull();
+    expect(screen.queryByText("背景參考 (Evidence)")).toBeNull();
+  });
+
+  it("[03-02-S173] orders single label before free text whatever the tick order", () => {
+    renderPreview(["free_text", "single_label"]);
+
+    expect(previewKinds()).toEqual(["single_choice", "free_text"]);
+  });
+
+  it("序列標註與自由文字沒有卡片標題: only single label has a title", () => {
+    renderPreview(["free_text", "single_label", "sequence_tagging"]);
+
+    expect(previewKinds()).toEqual(["span_tagging", "single_choice", "free_text"]);
+    expect(
+      screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent),
+    ).toEqual(["單一標籤"]);
+  });
+
+  it("實體辨識與關係識別是兩塊獨立預覽: two separate previews, free text last", () => {
+    renderPreview(["free_text", "relation_identification", "entity_recognition"]);
+
+    expect(previewKinds()).toEqual(["entity_spans", "relation_triples", "free_text"]);
+    expect(screen.getByRole("region", { name: "實體辨識" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "關係識別" })).toBeInTheDocument();
+  });
+
+  it("項目對的兩個小標: shows 原始文本 once, the two blocks titled by their columns", () => {
+    renderPreview(
+      ["single_label"],
+      previewRecord(
+        { premise: "前提", hypothesis: "假設" },
+        { premise: "input", hypothesis: "input" },
+      ),
+      2,
+    );
+
+    expect(within(genericBlock()).getAllByRole("heading", { name: "原始文本" })).toHaveLength(1);
+    const titles = within(genericBlock()).getAllByText(/^(premise|hypothesis)$/);
+    expect(titles.map((title) => title.textContent)).toEqual(["premise", "hypothesis"]);
+  });
+
+  it("titles an item pair 句子 A and 句子 B before any dataset", () => {
+    renderPreview(["single_label"], null, 2);
+
+    expect(within(genericBlock()).getByText("句子 A")).toBeInTheDocument();
+    expect(within(genericBlock()).getByText("句子 B")).toBeInTheDocument();
+  });
+
+  it("對話串一則一列且根發言不縮排: one row per turn, a reply indented, a null reply a root", () => {
+    const turns = [
+      { utt_id: "u1", speaker: "A", text: "你好", reply_to: null },
+      { utt_id: "u2", speaker: "B", text: "嗨", reply_to: null },
+      { utt_id: "u3", speaker: "A", text: "最近好嗎", reply_to: "u2" },
+    ];
+    renderPreview(
+      ["single_label"],
+      previewRecord({ turns }, { turns: "input" }, CONFIRMED_DIALOGUE),
+    );
+
+    const rows = screen.getAllByTestId("dialogue-thread-row");
+    expect(rows.map((row) => row.textContent)).toEqual(["u1A你好", "u2B嗨", "u3A最近好嗎"]);
+    expect(rows.map((row) => row.getAttribute("data-root"))).toEqual(["true", "true", "false"]);
+    expect(rows[1]?.className).toBe(rows[0]?.className);
+  });
+
+  it("對話串超過 50 則時註明只顯示前 50 則: 50 rows and 「…還有 30 則發言未顯示」", () => {
+    const turns = Array.from({ length: 80 }, (_, i) => ({
+      utt_id: `u${String(i)}`,
+      speaker: "A",
+      text: `t${String(i)}`,
+      reply_to: null,
+    }));
+    renderPreview(
+      ["single_label"],
+      previewRecord({ turns }, { turns: "input" }, CONFIRMED_DIALOGUE),
+    );
+
+    expect(screen.getAllByTestId("dialogue-thread-row")).toHaveLength(50);
+    expect(screen.getByText("…還有 30 則發言未顯示")).toBeInTheDocument();
+  });
+
+  it("沒有確認成對話串的物件陣列照原始內容呈現: a declined dialogue shows the JSON, not 「你好」 alone", () => {
+    const turns = [{ speaker: "A", text: "你好" }];
+    renderPreview(
+      ["single_label"],
+      previewRecord({ turns }, { turns: "input" }, { ...CONFIRMED_DIALOGUE, declined: true }),
+    );
+
+    expect(
+      within(genericBlock()).getByText(JSON.stringify(turns, null, 2), {
+        normalizer: (text) => text,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("dialogue-thread-row")).toBeNull();
+  });
+
+  it("偵測不到對話串的物件陣列照原始內容呈現: shows the formatted JSON", () => {
+    renderPreview(["single_label"], previewRecord({ meta: [{ score: 1 }] }, { meta: "input" }));
+
+    expect(
+      within(genericBlock()).getByText(JSON.stringify([{ score: 1 }], null, 2), {
+        normalizer: (text) => text,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("放不下的欄位明說無法預覽: an omitted input says it cannot be previewed", () => {
+    const record = previewRecord({ text: "有值" }, { text: "input" });
+    renderPreview(["single_label"], { ...record, firstRecord: { columns: ["text"], view: null } });
+
+    expect(within(genericBlock()).getByText("這一欄內容太大，無法預覽")).toBeInTheDocument();
+    expect(
+      within(genericBlock()).queryByText("這是一段範例文本，請依目前設定完成標記。"),
+    ).toBeNull();
+  });
+
+  it("長文字截斷: shows the first 500 characters and 「…」", () => {
+    renderPreview(["single_label"], previewRecord({ text: "字".repeat(800) }, { text: "input" }));
+
+    expect(within(genericBlock()).getByText(`${"字".repeat(500)}…`)).toBeInTheDocument();
+  });
+});
