@@ -38,6 +38,7 @@ const PRIMITIVES = [
   "./button.tsx",
   "./card.tsx",
   "./chip.tsx",
+  "./color-dot.tsx",
   "./content-tabs.tsx",
   "./data-table.tsx",
   "./dialog.tsx",
@@ -61,7 +62,7 @@ describe("components/ui uses only semantic variables", () => {
     .filter((path) => !path.endsWith(".test.tsx"))
     .sort();
 
-  it("holds exactly the twenty-two primitives", () => {
+  it("holds exactly the twenty-three primitives", () => {
     expect(primitives).toEqual(PRIMITIVES);
   });
 
