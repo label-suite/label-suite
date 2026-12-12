@@ -132,7 +132,7 @@ describe("matchOutputs: one positive and one negative example per output", () =>
     ["docs_site", ".notecraft/components/x.tsx", "scripts/check-specs.mjs"],
     ["docs_site", "design/prototype/pages/login.html", "openspec/config.yaml"],
     ["scripts", "scripts/check-specs.mjs", "docs/index.mdx"],
-    ["scripts", ".gitignore", ".gitattributes"],
+    ["scripts", "scripts/check-specs.mjs", ".gitattributes"],
     ["hooks", "docs/index.mdx", "design/prototype/pages/login.html"],
     ["hooks", "AGENTS.md", "README.md"],
     ["hooks", ".claude/settings.json", "openspec/config.yaml"],
@@ -201,6 +201,36 @@ describe("matchOutputs: one positive and one negative example per output", () =>
     assert.equal(outputs.e2e, true);
   });
 
+  test("the root .gitignore runs the backend jobs (ruff respects it)", () => {
+    assert.equal(matchOutputs([".gitignore"]).backend, true);
+  });
+
+  // None of these exist today. ruff, mypy, pytest and uv look for them in the parent
+  // directories of backend/ as well, so creating one could change what the backend jobs do.
+  test("a Python tool config at the repository root runs the backend jobs", () => {
+    for (const path of [
+      "pyproject.toml",
+      "ruff.toml",
+      ".ruff.toml",
+      "mypy.ini",
+      ".mypy.ini",
+      "setup.cfg",
+      "pytest.ini",
+      "tox.ini",
+      ".importlinter",
+      "uv.toml",
+      ".python-version",
+    ]) {
+      assert.equal(matchOutputs([path]).backend, true, path);
+    }
+  });
+
+  test("look-alikes of the root Python configs do not run the backend jobs", () => {
+    for (const path of ["docs/pyproject.toml", "e2e/ruff.toml", "frontend/.python-version"]) {
+      assert.equal(matchOutputs([path]).backend, false, path);
+    }
+  });
+
   // coverage reads `frontend` and needs the backend jobs' result, so every path that runs the
   // backend group must run the frontend group too, or a backend-only change would skip coverage.
   test("every path that turns backend on also turns frontend and e2e on", () => {
@@ -240,6 +270,9 @@ describe("global triggers", () => {
     "critical-coverage.json",
     "scripts/ci-changed-paths.mjs",
     ".nvmrc",
+    // ruff check reads every .gitignore up to the repository root, and the scripts tests run
+    // `git check-ignore`, so the root .gitignore changes what the backend and scripts jobs do.
+    ".gitignore",
   ];
 
   for (const path of GLOBAL) {

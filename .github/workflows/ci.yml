@@ -1529,26 +1529,19 @@ jobs:
     name: coverage
     runs-on: ubuntu-latest
     needs: [changes, backend-sqlite, backend-postgres, backend-redis, frontend]
-    # frontend must have succeeded. The three backend jobs must have succeeded,
-    # or all been skipped because `changes` succeeded and said the backend group
-    # did not change; a failed backend job is already a red check, and its
-    # coverage data is missing anyway. The frontend group holds every path of the
-    # backend group, so this runs whenever either group changed.
+    # Starts whenever frontend succeeded on a relevant change, whatever the
+    # backend jobs did: a job skipped by its `if` counts as passing, so the
+    # backend results are judged by the first step, which fails the job unless
+    # all three succeeded or all three were skipped because `changes` succeeded
+    # and said the backend group did not change. The frontend group holds every
+    # path of the backend group, so this runs whenever either group changed.
     if: >-
       ${{ !cancelled()
       && needs.frontend.result == 'success'
-      && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true')
-      && ((needs.backend-sqlite.result == 'success'
-      && needs.backend-postgres.result == 'success'
-      && needs.backend-redis.result == 'success')
-      || (needs.changes.result == 'success'
-      && needs.changes.outputs.backend == 'false'
-      && needs.backend-sqlite.result == 'skipped'
-      && needs.backend-postgres.result == 'skipped'
-      && needs.backend-redis.result == 'skipped')) }}
+      && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}
     steps:
-      # Restates the job condition as one output the steps below read, and fails
-      # on any other combination rather than guessing.
+      # The backend gate: one output the steps below read, and a red job for any
+      # other combination (a failed, cancelled or partly skipped backend).
       - name: Decide whether the backend was measured
         id: backend
         env:

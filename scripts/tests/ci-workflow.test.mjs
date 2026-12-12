@@ -167,21 +167,17 @@ describe("conditional jobs read their own changes output (issue #823)", () => {
     }
   });
 
-  test("coverage runs after frontend, with the backend jobs succeeded or skipped for no backend change", () => {
+  // The job-level if must not filter on the backend results: a job skipped by its if reports
+  // as passing to the ruleset, so an illegal mix (one backend job skipped, or failed) has to
+  // reach the first step, which fails the job (issue #1039 review).
+  test("coverage starts whenever frontend succeeded on a relevant change, whatever the backend did", () => {
     const condition = String(job("coverage").if).replace(/\s+/g, " ").trim();
     assert.equal(
       condition,
       "${{ !cancelled() && needs.frontend.result == 'success'" +
-        " && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true')" +
-        " && ((needs.backend-sqlite.result == 'success'" +
-        " && needs.backend-postgres.result == 'success'" +
-        " && needs.backend-redis.result == 'success')" +
-        " || (needs.changes.result == 'success'" +
-        " && needs.changes.outputs.backend == 'false'" +
-        " && needs.backend-sqlite.result == 'skipped'" +
-        " && needs.backend-postgres.result == 'skipped'" +
-        " && needs.backend-redis.result == 'skipped')) }}",
+        " && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}",
     );
+    assert.doesNotMatch(condition, /backend/);
   });
 
   test("the three backend jobs share the backend condition (issue #1039)", () => {
@@ -1364,6 +1360,14 @@ describe("C3: coverage", () => {
     [
       "a backend job failed",
       { ...SUCCESS, POSTGRES: "failure", CHANGES: "success", BACKEND_CHANGED: "true" },
+    ],
+    [
+      "a backend job was cancelled",
+      { ...SUCCESS, SQLITE: "cancelled", CHANGES: "success", BACKEND_CHANGED: "true" },
+    ],
+    [
+      "one skipped and one failed while the backend group did not change",
+      { ...SKIPPED, REDIS: "failure", CHANGES: "success", BACKEND_CHANGED: "false" },
     ],
   ]) {
     test(`decide: ${label} fails the job`, () => {

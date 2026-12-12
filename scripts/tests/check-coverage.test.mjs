@@ -220,6 +220,27 @@ test("--skip-backend still fails a baseline lowered below base", () => {
   assert.match(r.output, /frontend statements.*base 90\.0.*PR baseline 88\.0/);
 });
 
+test("--skip-backend still fails a backend baseline lowered below base (95.0 to 94.0)", () => {
+  const r = run({
+    backend: null,
+    frontend: "frontend-90.0-85.0.json",
+    baseline: "baseline-backend-lowered.json",
+  });
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /backend percentCovered was lowered: base 95\.0, PR baseline 94\.0/);
+  assert.match(r.output, /coverage-baseline-lower/);
+});
+
+test("--skip-backend still fails a tolerance loosened from 0.1 to 0.5", () => {
+  const r = run({
+    backend: null,
+    frontend: "frontend-90.0-85.0.json",
+    baseline: "baseline-tolerance-loosened.json",
+  });
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /tolerance.*loosened.*base 0\.1.*PR baseline 0\.5/);
+});
+
 test("--skip-backend still fails a PR baseline that is missing a field", () => {
   const r = run({
     backend: null,

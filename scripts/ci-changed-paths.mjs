@@ -39,6 +39,9 @@ const GLOBAL_EXACT = new Set([
   "scripts/ci-changed-paths.mjs",
   // Every job that sets up Node reads its version from here, the backend jobs included.
   ".nvmrc",
+  // ruff check (backend jobs) honours every .gitignore up to the repository root, and
+  // scripts/tests/check.test.mjs runs `git check-ignore`.
+  ".gitignore",
 ]);
 const GLOBAL_PREFIXES = [".github/"];
 
@@ -69,7 +72,24 @@ const GATE_SCRIPTS = [
  * backend's labels with the frontend's locale files. The workflow, the lockfiles and the Node
  * version (.nvmrc) are global triggers, which run this group too.
  */
-const BACKEND_EXACT = GATE_SCRIPTS;
+/**
+ * Python tool configs at the repository root. None exists today; ruff, mypy, pytest and uv also
+ * look in the parent directories of backend/, so creating one could change the backend jobs.
+ */
+const ROOT_PYTHON_CONFIGS = [
+  "pyproject.toml",
+  "ruff.toml",
+  ".ruff.toml",
+  "mypy.ini",
+  ".mypy.ini",
+  "setup.cfg",
+  "pytest.ini",
+  "tox.ini",
+  ".importlinter",
+  "uv.toml",
+  ".python-version",
+];
+const BACKEND_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS];
 const BACKEND_PREFIXES = ["backend/", "frontend/src/lib/i18n/locales/"];
 /** The frontend group (frontend, coverage) and the base of the e2e group. */
 const CODE_EXACT = GATE_SCRIPTS;
@@ -103,8 +123,8 @@ const TABLE = {
     prefixes: ["backend/", "frontend/src/api/"],
   },
   docs_site: { exact: [], prefixes: ["docs/", ".notecraft/", "design/"] },
-  // scripts/tests/check.test.mjs runs `git check-ignore`, so .gitignore is a scripts input.
-  scripts: { exact: [".gitignore"], prefixes: ["scripts/"] },
+  // .gitignore, a scripts input too, is a global trigger.
+  scripts: { exact: [], prefixes: ["scripts/"] },
   hooks: {
     exact: ["AGENTS.md", "CLAUDE.md"],
     prefixes: [

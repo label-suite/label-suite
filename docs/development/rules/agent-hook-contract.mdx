@@ -141,13 +141,13 @@ updatedAt: '2026-11-28'
 
 | job | 觸發路徑 |
 | :--- | :--- |
-| 全域觸發（全部都跑） | `.github/**`、lockfile、根目錄的 `package.json` 與 `pnpm-workspace.yaml`、`backend/pyproject.toml`、Prettier 與 lint-staged 設定、兩份覆蓋率基準、`scripts/ci-changed-paths.mjs`、`.nvmrc` |
-| `backend-sqlite`、`backend-postgres`、`backend-redis` | `backend/**`、`frontend/src/lib/i18n/locales/**`，以及覆蓋率與 skip 的三支檢查腳本 |
+| 全域觸發（全部都跑） | `.github/**`、lockfile、根目錄的 `package.json` 與 `pnpm-workspace.yaml`、`backend/pyproject.toml`、Prettier 與 lint-staged 設定、兩份覆蓋率基準、`scripts/ci-changed-paths.mjs`、`.nvmrc`、根目錄的 `.gitignore` |
+| `backend-sqlite`、`backend-postgres`、`backend-redis` | `backend/**`、`frontend/src/lib/i18n/locales/**`、覆蓋率與 skip 的三支檢查腳本，以及根目錄的 Python 工具設定檔（`pyproject.toml`、`ruff.toml`、`mypy.ini`、`setup.cfg`、`pytest.ini`、`uv.toml`、`.python-version` 等，目前都不存在） |
 | `frontend`、`coverage` | `backend/**`、`frontend/**`、`design/system/tokens/**`，以及同樣三支檢查腳本 |
 | `e2e` | 同上，另加 `e2e/**` 與樣式比對的三支腳本 |
 | `api-contract` | `backend/**`、`frontend/src/api/**`、`frontend/orval.config.ts`、`frontend/package.json`、`docs/diagrams/architecture/api.openapi.json` |
 | `docs-site` | `docs/**`、`.notecraft/**`、`design/**` |
-| `scripts-tests`、`scripts-tests-windows` | `scripts/**`、`.gitignore` |
+| `scripts-tests`、`scripts-tests-windows` | `scripts/**` |
 | `hooks` | `scripts/**`、`.claude/**`、`.codex/**`、`.semgrep/**`、`AGENTS.md`、`CLAUDE.md`、`backend/**`、`frontend/**`、`e2e/**`、`docs/**` |
 | `compose` | 編排檔、Dockerfile、`.dockerignore`、`frontend/nginx.conf`、`scripts/check-security-headers.sh`、`e2e/playwright.config.ts`、`backend/**`、`frontend/**`、`e2e/public-entry/**`、`e2e/shared/**` |
 
@@ -358,7 +358,7 @@ Codex 的 `command` 欄位是**字串，不是陣列**——官方文件的範�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-12 | 三個後端 job 改讀只含後端測試輸入的 `backend` 路徑群組，只改前端的 PR 不跑後端測試；`.nvmrc` 列入全域觸發（[§H7](#h7-ci重跑必要檢查)） | 後端 job、`frontend` 與 `coverage` 共用 `backend/**` 加 `frontend/**` 的 `code` 群組 | [#1039](https://github.com/label-suite/label-suite/issues/1039) |
+| 2026-12-12 | 三個後端 job 改讀只含後端測試輸入的 `backend` 路徑群組，只改前端的 PR 不跑後端測試；`.nvmrc` 與 `.gitignore` 列入全域觸發（[§H7](#h7-ci重跑必要檢查)） | 後端 job、`frontend` 與 `coverage` 共用 `backend/**` 加 `frontend/**` 的 `code` 群組 | [#1039](https://github.com/label-suite/label-suite/issues/1039) |
 | 2026-11-28 | CI 新增不列入必過的 `scripts-tests-windows` job，`hooks` 維持 ubuntu 與 macOS，hook 檢查器移植到 Windows 另案處理，e2e 不跑 Windows（[§H7](#h7-ci重跑必要檢查)） | `scripts-tests` 與 `hooks` 都沒有 Windows 平台 | [#824](https://github.com/label-suite/label-suite/issues/824)、[#830](https://github.com/label-suite/label-suite/issues/830) |
 | 2026-11-28 | CI 的條件 job 依 `changes` job 的路徑表略過，只改文件的 PR 不跑後端、前端、`coverage` 與 `e2e`（[§H7](#h7-ci重跑必要檢查)） | 除 `compose` 外每個 job 每次都跑 | [#823](https://github.com/label-suite/label-suite/issues/823) |
 | 2026-11-28 | `hooks` 加跑 Windows（Git Bash），三個平台都不列入必過（[§H7](#h7-ci重跑必要檢查)） | `hooks` 只跑 ubuntu 與 macOS，hook 檢查器的 Windows 移植另案處理 | [#830](https://github.com/label-suite/label-suite/issues/830) |
