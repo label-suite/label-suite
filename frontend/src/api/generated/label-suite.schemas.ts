@@ -22,27 +22,27 @@ export interface AccountChangeActorData {
   name: string | null;
 }
 
-export type AccountChangeDataAction =
-  (typeof AccountChangeDataAction)[keyof typeof AccountChangeDataAction];
+export type AccountChangeDataAction = typeof AccountChangeDataAction[keyof typeof AccountChangeDataAction];
+
 
 export const AccountChangeDataAction = {
-  created: "created",
-  updated: "updated",
-  deactivated: "deactivated",
-  activated: "activated",
-  roleChanged: "roleChanged",
-  setupMailResent: "setupMailResent",
-  deleted: "deleted",
+  created: 'created',
+  updated: 'updated',
+  deactivated: 'deactivated',
+  activated: 'activated',
+  roleChanged: 'roleChanged',
+  setupMailResent: 'setupMailResent',
+  deleted: 'deleted',
 } as const;
 
-export type AccountChangeFieldDataField =
-  (typeof AccountChangeFieldDataField)[keyof typeof AccountChangeFieldDataField];
+export type AccountChangeFieldDataField = typeof AccountChangeFieldDataField[keyof typeof AccountChangeFieldDataField];
+
 
 export const AccountChangeFieldDataField = {
-  name: "name",
-  email: "email",
-  role: "role",
-  status: "status",
+  name: 'name',
+  email: 'email',
+  role: 'role',
+  status: 'status',
 } as const;
 
 /**
@@ -107,12 +107,12 @@ export interface AccountChangeDataPageResponse {
   traceId: string;
 }
 
-export type AccountStatusUpdateRequestStatus =
-  (typeof AccountStatusUpdateRequestStatus)[keyof typeof AccountStatusUpdateRequestStatus];
+export type AccountStatusUpdateRequestStatus = typeof AccountStatusUpdateRequestStatus[keyof typeof AccountStatusUpdateRequestStatus];
+
 
 export const AccountStatusUpdateRequestStatus = {
-  active: "active",
-  inactive: "inactive",
+  active: 'active',
+  inactive: 'inactive',
 } as const;
 
 /**
@@ -132,7 +132,7 @@ export interface BooleanField {
   default: boolean;
   hint: string | null;
   key: string;
-  kind: "boolean";
+  kind: 'boolean';
   label: string;
   required: boolean;
 }
@@ -152,34 +152,35 @@ export interface ChoiceField {
   default: string;
   hint: string | null;
   key: string;
-  kind: "choice";
+  kind: 'choice';
   label: string;
   options: TaskSettingChoice[];
   required: boolean;
 }
 
-export type CreatedUserDataSetupMail =
-  (typeof CreatedUserDataSetupMail)[keyof typeof CreatedUserDataSetupMail];
+export type CreatedUserDataSetupMail = typeof CreatedUserDataSetupMail[keyof typeof CreatedUserDataSetupMail];
+
 
 export const CreatedUserDataSetupMail = {
-  sent: "sent",
-  not_configured: "not_configured",
+  sent: 'sent',
+  not_configured: 'not_configured',
 } as const;
 
-export type ManagedUserDataRole = (typeof ManagedUserDataRole)[keyof typeof ManagedUserDataRole];
+export type ManagedUserDataRole = typeof ManagedUserDataRole[keyof typeof ManagedUserDataRole];
+
 
 export const ManagedUserDataRole = {
-  user: "user",
-  super_admin: "super_admin",
+  user: 'user',
+  super_admin: 'super_admin',
 } as const;
 
-export type ManagedUserDataStatus =
-  (typeof ManagedUserDataStatus)[keyof typeof ManagedUserDataStatus];
+export type ManagedUserDataStatus = typeof ManagedUserDataStatus[keyof typeof ManagedUserDataStatus];
+
 
 export const ManagedUserDataStatus = {
-  active: "active",
-  inactive: "inactive",
-  deleted: "deleted",
+  active: 'active',
+  inactive: 'inactive',
+  deleted: 'deleted',
 } as const;
 
 /**
@@ -287,7 +288,7 @@ export interface DimensionField {
   dimensionKeys: TaskDimensionKeys;
   hint: string | null;
   key: string;
-  kind: "dimension";
+  kind: 'dimension';
   label: string;
   required: boolean;
 }
@@ -299,7 +300,7 @@ export interface DimensionListField {
   default: TaskDimension[];
   hint: string | null;
   key: string;
-  kind: "dimension_list";
+  kind: 'dimension_list';
   label: string;
   minItems: number;
   required: boolean;
@@ -319,18 +320,16 @@ export interface DimensionListField {
 export interface EmailChangeRequest {
   currentPassword?: string | null;
   /**
-   * @minLength 1
-   * @maxLength 320
-   */
+     * @minLength 1
+     * @maxLength 320
+     */
   newEmail: string;
 }
 
 /**
  * The body of a resend: always the empty object ``{}``.
  */
-export interface EmailChangeResendRequest {
-  [key: string]: never;
-}
+export interface EmailChangeResendRequest { [key: string]: never }
 
 /**
  * Using an Email-change link from the verification mail.
@@ -342,9 +341,9 @@ export interface EmailChangeResendRequest {
  */
 export interface EmailChangeVerificationRequest {
   /**
-   * @minLength 1
-   * @maxLength 512
-   */
+     * @minLength 1
+     * @maxLength 512
+     */
   token: string;
 }
 
@@ -423,9 +422,9 @@ export interface GoogleLinkAuthorizationRequest {
  */
 export interface GoogleLinkChangeAuthorizationRequest {
   /**
-   * @minLength 1
-   * @maxLength 1024
-   */
+     * @minLength 1
+     * @maxLength 1024
+     */
   currentPassword: string;
 }
 
@@ -438,14 +437,14 @@ export interface GoogleLinkChangeAuthorizationRequest {
  */
 export interface GoogleLinkChangeRequest {
   /**
-   * @minLength 1
-   * @maxLength 2048
-   */
+     * @minLength 1
+     * @maxLength 2048
+     */
   code: string;
   /**
-   * @minLength 1
-   * @maxLength 512
-   */
+     * @minLength 1
+     * @maxLength 512
+     */
   state: string;
 }
 
@@ -458,14 +457,14 @@ export interface GoogleLinkChangeRequest {
  */
 export interface GoogleLinkRequest {
   /**
-   * @minLength 1
-   * @maxLength 2048
-   */
+     * @minLength 1
+     * @maxLength 2048
+     */
   code: string;
   /**
-   * @minLength 1
-   * @maxLength 512
-   */
+     * @minLength 1
+     * @maxLength 512
+     */
   state: string;
 }
 
@@ -478,24 +477,25 @@ export interface GoogleLinkRequest {
  */
 export interface GoogleSessionRequest {
   /**
-   * @minLength 1
-   * @maxLength 2048
-   */
+     * @minLength 1
+     * @maxLength 2048
+     */
   code: string;
   /**
-   * @minLength 1
-   * @maxLength 512
-   */
+     * @minLength 1
+     * @maxLength 512
+     */
   state: string;
 }
 
 /**
  * The only reported state. Adding a value is a breaking change (A10).
  */
-export type HealthStatus = (typeof HealthStatus)[keyof typeof HealthStatus];
+export type HealthStatus = typeof HealthStatus[keyof typeof HealthStatus];
+
 
 export const HealthStatus = {
-  ok: "ok",
+  ok: 'ok',
 } as const;
 
 /**
@@ -535,7 +535,7 @@ export interface LabelListField {
   default: TaskLabelItem[];
   hint: string | null;
   key: string;
-  kind: "label_list";
+  kind: 'label_list';
   label: string;
   required: boolean;
 }
@@ -558,7 +558,7 @@ export interface LabelTreeField {
   default: TaskLabelNode[];
   hint: string | null;
   key: string;
-  kind: "label_tree";
+  kind: 'label_tree';
   label: string;
   required: boolean;
 }
@@ -595,14 +595,14 @@ export interface LoginOptionsDataResponse {
  */
 export interface LoginRequest {
   /**
-   * @minLength 1
-   * @maxLength 320
-   */
+     * @minLength 1
+     * @maxLength 320
+     */
   email: string;
   /**
-   * @minLength 1
-   * @maxLength 1024
-   */
+     * @minLength 1
+     * @maxLength 1024
+     */
   password: string;
 }
 
@@ -643,15 +643,16 @@ export interface ManagedUserDataResponse {
 /**
  * The event keys; stored in ``account_notification_preference.event_key``.
  */
-export type NotificationEventKey = (typeof NotificationEventKey)[keyof typeof NotificationEventKey];
+export type NotificationEventKey = typeof NotificationEventKey[keyof typeof NotificationEventKey];
+
 
 export const NotificationEventKey = {
-  annotation_completed: "annotation_completed",
-  review_completed: "review_completed",
-  trial_completed: "trial_completed",
-  formal_annotation_completed: "formal_annotation_completed",
-  annotation_list_assigned: "annotation_list_assigned",
-  review_list_assigned: "review_list_assigned",
+  annotation_completed: 'annotation_completed',
+  review_completed: 'review_completed',
+  trial_completed: 'trial_completed',
+  formal_annotation_completed: 'formal_annotation_completed',
+  annotation_list_assigned: 'annotation_list_assigned',
+  review_list_assigned: 'review_list_assigned',
 } as const;
 
 /**
@@ -711,7 +712,7 @@ export interface NumberField {
   hint: string | null;
   integer: boolean;
   key: string;
-  kind: "number";
+  kind: 'number';
   label: string;
   minimum: number | null;
   required: boolean;
@@ -731,12 +732,12 @@ export interface OutputTypeOption {
   name: string;
 }
 
-export type PasswordLinkCheckDataPurpose =
-  (typeof PasswordLinkCheckDataPurpose)[keyof typeof PasswordLinkCheckDataPurpose];
+export type PasswordLinkCheckDataPurpose = typeof PasswordLinkCheckDataPurpose[keyof typeof PasswordLinkCheckDataPurpose];
+
 
 export const PasswordLinkCheckDataPurpose = {
-  reset: "reset",
-  invite: "invite",
+  reset: 'reset',
+  invite: 'invite',
 } as const;
 
 /**
@@ -768,18 +769,18 @@ export interface PasswordLinkCheckDataResponse {
  */
 export interface PasswordLinkCheckRequest {
   /**
-   * @minLength 1
-   * @maxLength 512
-   */
+     * @minLength 1
+     * @maxLength 512
+     */
   token: string;
 }
 
-export type PasswordLinkRedemptionDataPurpose =
-  (typeof PasswordLinkRedemptionDataPurpose)[keyof typeof PasswordLinkRedemptionDataPurpose];
+export type PasswordLinkRedemptionDataPurpose = typeof PasswordLinkRedemptionDataPurpose[keyof typeof PasswordLinkRedemptionDataPurpose];
+
 
 export const PasswordLinkRedemptionDataPurpose = {
-  reset: "reset",
-  invite: "invite",
+  reset: 'reset',
+  invite: 'invite',
 } as const;
 
 /**
@@ -815,14 +816,14 @@ export interface PasswordLinkRedemptionDataResponse {
  */
 export interface PasswordLinkRedemptionRequest {
   /**
-   * @minLength 8
-   * @maxLength 1024
-   */
+     * @minLength 8
+     * @maxLength 1024
+     */
   password: string;
   /**
-   * @minLength 1
-   * @maxLength 512
-   */
+     * @minLength 1
+     * @maxLength 512
+     */
   token: string;
 }
 
@@ -832,9 +833,7 @@ export interface PasswordLinkRedemptionRequest {
  * Nothing says whether the Email has an account, whether the request was counted or
  * whether a mail was queued.
  */
-export interface PasswordResetAcceptedData {
-  [key: string]: never;
-}
+export interface PasswordResetAcceptedData { [key: string]: never }
 
 export interface PasswordResetAcceptedDataResponse {
   code: string;
@@ -857,18 +856,18 @@ export interface PasswordResetAcceptedDataResponse {
  */
 export interface PasswordResetRequest {
   /**
-   * @minLength 1
-   * @maxLength 1024
-   */
+     * @minLength 1
+     * @maxLength 1024
+     */
   email: string;
 }
 
-export type PasswordSetupMailDataSetupMail =
-  (typeof PasswordSetupMailDataSetupMail)[keyof typeof PasswordSetupMailDataSetupMail];
+export type PasswordSetupMailDataSetupMail = typeof PasswordSetupMailDataSetupMail[keyof typeof PasswordSetupMailDataSetupMail];
+
 
 export const PasswordSetupMailDataSetupMail = {
-  sent: "sent",
-  not_configured: "not_configured",
+  sent: 'sent',
+  not_configured: 'not_configured',
 } as const;
 
 /**
@@ -894,9 +893,7 @@ export interface PasswordSetupMailDataResponse {
 /**
  * Resending a set-password mail: always the empty object ``{}``.
  */
-export interface PasswordSetupMailRequest {
-  [key: string]: never;
-}
+export interface PasswordSetupMailRequest { [key: string]: never }
 
 /**
  * Changing the caller's password, or setting a first one.
@@ -914,9 +911,9 @@ export interface PasswordSetupMailRequest {
 export interface PasswordUpdateRequest {
   currentPassword?: string | null;
   /**
-   * @minLength 8
-   * @maxLength 1024
-   */
+     * @minLength 8
+     * @maxLength 1024
+     */
   newPassword: string;
 }
 
@@ -932,9 +929,9 @@ export interface PasswordUpdateRequest {
 export interface PendingEmailChangeData {
   email: string;
   /**
-   * @minimum 0
-   * @maximum 60
-   */
+     * @minimum 0
+     * @maximum 60
+     */
   resendAvailableInSeconds: number;
 }
 
@@ -947,24 +944,24 @@ export interface PendingEmailChangeDataResponse {
   traceId: string;
 }
 
-export type PermissionKeyDataLayer =
-  (typeof PermissionKeyDataLayer)[keyof typeof PermissionKeyDataLayer];
+export type PermissionKeyDataLayer = typeof PermissionKeyDataLayer[keyof typeof PermissionKeyDataLayer];
+
 
 export const PermissionKeyDataLayer = {
-  system: "system",
-  task: "task",
+  system: 'system',
+  task: 'task',
 } as const;
 
-export type PermissionKeyDataSection =
-  (typeof PermissionKeyDataSection)[keyof typeof PermissionKeyDataSection];
+export type PermissionKeyDataSection = typeof PermissionKeyDataSection[keyof typeof PermissionKeyDataSection];
+
 
 export const PermissionKeyDataSection = {
-  account: "account",
-  dashboard: "dashboard",
-  task_management: "task_management",
-  annotation: "annotation",
-  dataset: "dataset",
-  admin: "admin",
+  account: 'account',
+  dashboard: 'dashboard',
+  task_management: 'task_management',
+  annotation: 'annotation',
+  dataset: 'dataset',
+  admin: 'admin',
 } as const;
 
 /**
@@ -1034,18 +1031,16 @@ export interface ProfileUpdateRequest {
   /** @maxLength 255 */
   contactInfo: string;
   /**
-   * @minLength 1
-   * @maxLength 100
-   */
+     * @minLength 1
+     * @maxLength 100
+     */
   name: string;
 }
 
 /**
  * The body of a refresh: always the empty object ``{}``.
  */
-export interface RefreshRequest {
-  [key: string]: never;
-}
+export interface RefreshRequest { [key: string]: never }
 
 /**
  * ``data`` of an accepted registration; the same for every Email.
@@ -1083,19 +1078,19 @@ export interface RegistrationAcceptedDataResponse {
  */
 export interface RegistrationRequest {
   /**
-   * @minLength 1
-   * @maxLength 320
-   */
+     * @minLength 1
+     * @maxLength 320
+     */
   email: string;
   /**
-   * @minLength 1
-   * @maxLength 100
-   */
+     * @minLength 1
+     * @maxLength 100
+     */
   name: string;
   /**
-   * @minLength 8
-   * @maxLength 1024
-   */
+     * @minLength 8
+     * @maxLength 1024
+     */
   password: string;
 }
 
@@ -1109,9 +1104,9 @@ export interface RegistrationRequest {
  */
 export interface RegistrationVerificationRequest {
   /**
-   * @minLength 1
-   * @maxLength 512
-   */
+     * @minLength 1
+     * @maxLength 512
+     */
   token: string;
 }
 
@@ -1133,15 +1128,15 @@ export interface RoleMatrixCellChangeData {
   roleKey: string;
 }
 
-export type RoleMatrixCellDataRoleKey =
-  (typeof RoleMatrixCellDataRoleKey)[keyof typeof RoleMatrixCellDataRoleKey];
+export type RoleMatrixCellDataRoleKey = typeof RoleMatrixCellDataRoleKey[keyof typeof RoleMatrixCellDataRoleKey];
+
 
 export const RoleMatrixCellDataRoleKey = {
-  user: "user",
-  super_admin: "super_admin",
-  project_leader: "project_leader",
-  reviewer: "reviewer",
-  annotator: "annotator",
+  user: 'user',
+  super_admin: 'super_admin',
+  project_leader: 'project_leader',
+  reviewer: 'reviewer',
+  annotator: 'annotator',
 } as const;
 
 /**
@@ -1154,15 +1149,15 @@ export interface RoleMatrixCellData {
   roleKey: RoleMatrixCellDataRoleKey;
 }
 
-export type RoleMatrixCellInputRoleKey =
-  (typeof RoleMatrixCellInputRoleKey)[keyof typeof RoleMatrixCellInputRoleKey];
+export type RoleMatrixCellInputRoleKey = typeof RoleMatrixCellInputRoleKey[keyof typeof RoleMatrixCellInputRoleKey];
+
 
 export const RoleMatrixCellInputRoleKey = {
-  user: "user",
-  super_admin: "super_admin",
-  project_leader: "project_leader",
-  reviewer: "reviewer",
-  annotator: "annotator",
+  user: 'user',
+  super_admin: 'super_admin',
+  project_leader: 'project_leader',
+  reviewer: 'reviewer',
+  annotator: 'annotator',
 } as const;
 
 /**
@@ -1171,10 +1166,10 @@ export const RoleMatrixCellInputRoleKey = {
 export interface RoleMatrixCellInput {
   allowed: boolean;
   /**
-   * @minLength 1
-   * @maxLength 64
-   * @pattern ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$
-   */
+     * @minLength 1
+     * @maxLength 64
+     * @pattern ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$
+     */
   permissionKey: string;
   roleKey: RoleMatrixCellInputRoleKey;
 }
@@ -1192,7 +1187,7 @@ export interface RoleMatrixCellInput {
  *     cells: The changed cells in display order; at least one.
  */
 export interface RoleMatrixChangeData {
-  action: "permissionUpdated";
+  action: 'permissionUpdated';
   actor: RoleMatrixActorData | null;
   cells: RoleMatrixCellChangeData[];
   id: string;
@@ -1226,23 +1221,23 @@ export interface RoleMatrixChangeDataPageResponse {
   traceId: string;
 }
 
-export type RoleMatrixRoleDataKey =
-  (typeof RoleMatrixRoleDataKey)[keyof typeof RoleMatrixRoleDataKey];
+export type RoleMatrixRoleDataKey = typeof RoleMatrixRoleDataKey[keyof typeof RoleMatrixRoleDataKey];
+
 
 export const RoleMatrixRoleDataKey = {
-  user: "user",
-  super_admin: "super_admin",
-  project_leader: "project_leader",
-  reviewer: "reviewer",
-  annotator: "annotator",
+  user: 'user',
+  super_admin: 'super_admin',
+  project_leader: 'project_leader',
+  reviewer: 'reviewer',
+  annotator: 'annotator',
 } as const;
 
-export type RoleMatrixRoleDataLayer =
-  (typeof RoleMatrixRoleDataLayer)[keyof typeof RoleMatrixRoleDataLayer];
+export type RoleMatrixRoleDataLayer = typeof RoleMatrixRoleDataLayer[keyof typeof RoleMatrixRoleDataLayer];
+
 
 export const RoleMatrixRoleDataLayer = {
-  system: "system",
-  task: "task",
+  system: 'system',
+  task: 'task',
 } as const;
 
 /**
@@ -1294,22 +1289,23 @@ export interface RoleMatrixUpdateDataResponse {
  */
 export interface RoleMatrixUpdateRequest {
   /**
-   * @minItems 1
-   * @maxItems 200
-   */
+     * @minItems 1
+     * @maxItems 200
+     */
   cells: RoleMatrixCellInput[];
   /**
-   * @minimum 1
-   * @maximum 2147483647
-   */
+     * @minimum 1
+     * @maximum 2147483647
+     */
   version: number;
 }
 
-export type SessionUserDataRole = (typeof SessionUserDataRole)[keyof typeof SessionUserDataRole];
+export type SessionUserDataRole = typeof SessionUserDataRole[keyof typeof SessionUserDataRole];
+
 
 export const SessionUserDataRole = {
-  user: "user",
-  super_admin: "super_admin",
+  user: 'user',
+  super_admin: 'super_admin',
 } as const;
 
 /**
@@ -1353,7 +1349,7 @@ export interface TagListField {
   default: string[];
   hint: string | null;
   key: string;
-  kind: "tag_list";
+  kind: 'tag_list';
   label: string;
   placeholder: string | null;
   required: boolean;
@@ -1372,12 +1368,12 @@ export interface TaskAutoInputGuess {
   limitWithoutInputType: number;
 }
 
-export type TaskCategoryOptionSelection =
-  (typeof TaskCategoryOptionSelection)[keyof typeof TaskCategoryOptionSelection];
+export type TaskCategoryOptionSelection = typeof TaskCategoryOptionSelection[keyof typeof TaskCategoryOptionSelection];
+
 
 export const TaskCategoryOptionSelection = {
-  single: "single",
-  multiple: "multiple",
+  single: 'single',
+  multiple: 'multiple',
 } as const;
 
 /**
@@ -1387,24 +1383,24 @@ export interface TextField {
   default: string;
   hint: string | null;
   key: string;
-  kind: "text";
+  kind: 'text';
   label: string;
   maxLength: number | null;
   required: boolean;
 }
 
-export type TaskOutputSettingsPreview =
-  (typeof TaskOutputSettingsPreview)[keyof typeof TaskOutputSettingsPreview];
+export type TaskOutputSettingsPreview = typeof TaskOutputSettingsPreview[keyof typeof TaskOutputSettingsPreview];
+
 
 export const TaskOutputSettingsPreview = {
-  span_tagging: "span_tagging",
-  entity_spans: "entity_spans",
-  relation_triples: "relation_triples",
-  single_choice: "single_choice",
-  tree_choice: "tree_choice",
-  slider: "slider",
-  slider_list: "slider_list",
-  free_text: "free_text",
+  span_tagging: 'span_tagging',
+  entity_spans: 'entity_spans',
+  relation_triples: 'relation_triples',
+  single_choice: 'single_choice',
+  tree_choice: 'tree_choice',
+  slider: 'slider',
+  slider_list: 'slider_list',
+  free_text: 'free_text',
 } as const;
 
 /**
@@ -1429,17 +1425,7 @@ export interface TaskRejectedKey {
  *     retired_keys: Old keys removed when settings are read in; never a field key.
  */
 export interface TaskOutputSettings {
-  fields: (
-    | LabelListField
-    | LabelTreeField
-    | TagListField
-    | ChoiceField
-    | BooleanField
-    | NumberField
-    | TextField
-    | DimensionField
-    | DimensionListField
-  )[];
+  fields: (LabelListField | LabelTreeField | TagListField | ChoiceField | BooleanField | NumberField | TextField | DimensionField | DimensionListField)[];
   preview: TaskOutputSettingsPreview;
   previewOrder: number;
   rejectedKeys: TaskRejectedKey[];
@@ -1558,22 +1544,23 @@ export interface TaskListAccessDataResponse {
   traceId: string;
 }
 
-export type TaskListItemAnnotationStage =
-  (typeof TaskListItemAnnotationStage)[keyof typeof TaskListItemAnnotationStage] | null;
+export type TaskListItemAnnotationStage = typeof TaskListItemAnnotationStage[keyof typeof TaskListItemAnnotationStage] | null;
+
 
 export const TaskListItemAnnotationStage = {
-  dry_run: "dry_run",
-  official_run: "official_run",
+  dry_run: 'dry_run',
+  official_run: 'official_run',
 } as const;
 
-export type TaskListItemStatus = (typeof TaskListItemStatus)[keyof typeof TaskListItemStatus];
+export type TaskListItemStatus = typeof TaskListItemStatus[keyof typeof TaskListItemStatus];
+
 
 export const TaskListItemStatus = {
-  draft: "draft",
-  dry_run_in_progress: "dry_run_in_progress",
-  waiting_iaa_confirmation: "waiting_iaa_confirmation",
-  official_run_in_progress: "official_run_in_progress",
-  completed: "completed",
+  draft: 'draft',
+  dry_run_in_progress: 'dry_run_in_progress',
+  waiting_iaa_confirmation: 'waiting_iaa_confirmation',
+  official_run_in_progress: 'official_run_in_progress',
+  completed: 'completed',
 } as const;
 
 /**
@@ -1666,12 +1653,12 @@ export interface UpdatedUserDataResponse {
   traceId: string;
 }
 
-export type UserCreateRequestRole =
-  (typeof UserCreateRequestRole)[keyof typeof UserCreateRequestRole];
+export type UserCreateRequestRole = typeof UserCreateRequestRole[keyof typeof UserCreateRequestRole];
+
 
 export const UserCreateRequestRole = {
-  user: "user",
-  super_admin: "super_admin",
+  user: 'user',
+  super_admin: 'super_admin',
 } as const;
 
 /**
@@ -1687,24 +1674,24 @@ export const UserCreateRequestRole = {
  */
 export interface UserCreateRequest {
   /**
-   * @minLength 1
-   * @maxLength 320
-   */
+     * @minLength 1
+     * @maxLength 320
+     */
   email: string;
   /**
-   * @minLength 1
-   * @maxLength 100
-   */
+     * @minLength 1
+     * @maxLength 100
+     */
   name: string;
   role: UserCreateRequestRole;
 }
 
-export type UserUpdateRequestRole =
-  (typeof UserUpdateRequestRole)[keyof typeof UserUpdateRequestRole];
+export type UserUpdateRequestRole = typeof UserUpdateRequestRole[keyof typeof UserUpdateRequestRole];
+
 
 export const UserUpdateRequestRole = {
-  user: "user",
-  super_admin: "super_admin",
+  user: 'user',
+  super_admin: 'super_admin',
 } as const;
 
 /**
@@ -1720,26 +1707,26 @@ export const UserUpdateRequestRole = {
  */
 export interface UserUpdateRequest {
   /**
-   * @minLength 1
-   * @maxLength 320
-   */
+     * @minLength 1
+     * @maxLength 320
+     */
   email: string;
   /**
-   * @minLength 1
-   * @maxLength 100
-   */
+     * @minLength 1
+     * @maxLength 100
+     */
   name: string;
   role: UserUpdateRequestRole;
 }
 
 export type GetCurrentProfileHeaders = {
   /** Account that opened the profile form. */
-  "X-Expected-Account-Id"?: string;
+  'X-Expected-Account-Id'?: string;
 };
 
 export type UpdateCurrentProfileHeaders = {
   /** Account that opened the profile form. */
-  "X-Expected-Account-Id"?: string;
+  'X-Expected-Account-Id'?: string;
 };
 
 export type GetCurrentProfileAvatarParams = {
@@ -1753,15 +1740,15 @@ export type GetCurrentProfileAvatarParams = {
 
 export type UpdateCurrentProfileAvatarHeaders = {
   /** Account that opened the profile form. */
-  "X-Expected-Account-Id"?: string;
+  'X-Expected-Account-Id'?: string;
 };
 
-export type UpdateCurrentProfileAvatarBodyAvatarAction =
-  (typeof UpdateCurrentProfileAvatarBodyAvatarAction)[keyof typeof UpdateCurrentProfileAvatarBodyAvatarAction];
+export type UpdateCurrentProfileAvatarBodyAvatarAction = typeof UpdateCurrentProfileAvatarBodyAvatarAction[keyof typeof UpdateCurrentProfileAvatarBodyAvatarAction];
+
 
 export const UpdateCurrentProfileAvatarBodyAvatarAction = {
-  replace: "replace",
-  remove: "remove",
+  replace: 'replace',
+  remove: 'remove',
 } as const;
 
 /**
@@ -1773,9 +1760,9 @@ export type UpdateCurrentProfileAvatarBody = {
   /** @maxLength 255 */
   contactInfo: string;
   /**
-   * @minLength 1
-   * @maxLength 100
-   */
+     * @minLength 1
+     * @maxLength 100
+     */
   name: string;
 };
 
@@ -1815,22 +1802,23 @@ export type ListTasksParams = {
   outputType?: string | null;
 };
 
-export type ListTasksAnnotationStage =
-  (typeof ListTasksAnnotationStage)[keyof typeof ListTasksAnnotationStage] | null;
+export type ListTasksAnnotationStage = typeof ListTasksAnnotationStage[keyof typeof ListTasksAnnotationStage] | null;
+
 
 export const ListTasksAnnotationStage = {
-  dry_run: "dry_run",
-  official_run: "official_run",
+  dry_run: 'dry_run',
+  official_run: 'official_run',
 } as const;
 
-export type ListTasksStatus = (typeof ListTasksStatus)[keyof typeof ListTasksStatus] | null;
+export type ListTasksStatus = typeof ListTasksStatus[keyof typeof ListTasksStatus] | null;
+
 
 export const ListTasksStatus = {
-  draft: "draft",
-  dry_run_in_progress: "dry_run_in_progress",
-  waiting_iaa_confirmation: "waiting_iaa_confirmation",
-  official_run_in_progress: "official_run_in_progress",
-  completed: "completed",
+  draft: 'draft',
+  dry_run_in_progress: 'dry_run_in_progress',
+  waiting_iaa_confirmation: 'waiting_iaa_confirmation',
+  official_run_in_progress: 'official_run_in_progress',
+  completed: 'completed',
 } as const;
 
 export type ListUsersParams = {
@@ -1853,19 +1841,21 @@ export type ListUsersParams = {
   offset?: number;
 };
 
-export type ListUsersRole = (typeof ListUsersRole)[keyof typeof ListUsersRole] | null;
+export type ListUsersRole = typeof ListUsersRole[keyof typeof ListUsersRole] | null;
+
 
 export const ListUsersRole = {
-  user: "user",
-  super_admin: "super_admin",
+  user: 'user',
+  super_admin: 'super_admin',
 } as const;
 
-export type ListUsersStatus = (typeof ListUsersStatus)[keyof typeof ListUsersStatus] | null;
+export type ListUsersStatus = typeof ListUsersStatus[keyof typeof ListUsersStatus] | null;
+
 
 export const ListUsersStatus = {
-  active: "active",
-  inactive: "inactive",
-  deleted: "deleted",
+  active: 'active',
+  inactive: 'inactive',
+  deleted: 'deleted',
 } as const;
 
 export type ListAccountChangesParams = {
@@ -1881,3 +1871,4 @@ export type ListAccountChangesParams = {
    */
   offset?: number;
 };
+
