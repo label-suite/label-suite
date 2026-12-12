@@ -12,7 +12,6 @@ import copy
 import json
 from collections.abc import Iterator
 from typing import Any
-from unittest.mock import ANY
 
 import httpx
 import pytest
@@ -115,16 +114,26 @@ async def test_the_options_follow_the_configuration_without_code_changes(
 
     assert response.status_code == 200, response.text
     data = response.json()["data"]
-    output_type = data["categories"][0]["outputTypes"][0]
-    assert data["categories"] == [
+    output_types = data["categories"][0]["outputTypes"]
+    categories = [{**c, "outputTypes": None} for c in data["categories"]]
+    assert categories == [
         {
             "key": "classification",
             "name": "Classification",
             "selection": "single",
-            "outputTypes": [{"key": "single_label", "name": "One", "settings": ANY}],
+            "outputTypes": None,
         }
     ]
-    assert output_type["settings"]["preview"] == "single_choice"
+    assert [{k: v for k, v in o.items() if k != "settings"} for o in output_types] == [
+        {"key": "single_label", "name": "One"}
+    ]
+    settings = output_types[0]["settings"]
+    assert settings["preview"] == "single_choice"
+    assert settings["previewOrder"] == 40
+    assert [(f["key"], f["kind"]) for f in settings["fields"]] == [
+        ("label_options", "label_list"),
+        ("allow_bypass", "boolean"),
+    ]
     assert data["inputTypes"] == [{"key": "single_item", "name": "One", "inputFieldCount": 1}]
     assert data["autoInputGuess"] == {"cues": ["text"], "limitWithoutInputType": 1}
 
