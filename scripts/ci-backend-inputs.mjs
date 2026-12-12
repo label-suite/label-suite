@@ -11,8 +11,8 @@
 //     `changes` job routes the backend group with (scripts/ci-changed-paths.mjs), so the two
 //     cannot drift apart;
 //   - the job name, the Node version this script runs on, the runner image (ImageOS and
-//     ImageVersion), and every --identity the workflow passes: the Python version and the
-//     image id of the job's database or Redis service.
+//     ImageVersion), and every --identity the workflow passes: the uv version setup-uv
+//     resolved, the Python version, and the image id of the job's database or Redis service.
 // It appends `hash=<sha256>` to $GITHUB_OUTPUT (or prints it), and fails when an input file in
 // the checkout differs from the commit or is untracked, because the hash would then not describe
 // what the tests read.
@@ -91,6 +91,7 @@ export function computeHash({ entries, job, node, runner, identities }) {
 
 /**
  * The input paths whose checkout differs from the commit, or that are untracked and not ignored.
+ * For a rename or copy, the destination and the source are both checked.
  *
  * @param {string} porcelain `git status --porcelain=v1 -z` output
  * @returns {string[]}
@@ -100,10 +101,14 @@ export function dirtyInputs(porcelain) {
   const records = porcelain.split("\0").filter((record) => record !== "");
   for (let i = 0; i < records.length; i += 1) {
     const status = records[i].slice(0, 2);
-    const path = records[i].slice(3);
-    // A rename or copy carries its source path as the next record.
-    if (status.includes("R") || status.includes("C")) i += 1;
-    if (isRecordInput(path)) dirty.push(path);
+    const paths = [records[i].slice(3)];
+    // A rename or copy carries its source path as the next record; both sides count, so moving
+    // an input out of the inputs is caught as well as moving a file in.
+    if (status.includes("R") || status.includes("C")) {
+      i += 1;
+      if (i < records.length) paths.push(records[i]);
+    }
+    for (const path of paths) if (isRecordInput(path)) dirty.push(path);
   }
   return dirty;
 }

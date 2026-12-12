@@ -497,6 +497,12 @@ describe("the backend pass record (issue #1039)", () => {
         assert.ok(hash > requireStep(name, /\buv sync --locked\b/), "hash after uv sync");
         assert.match(step.run, new RegExp(`--job ${name}(\\s|$)`));
         assert.match(step.run, /--identity "python=\$\(uv run --locked python -VV\)"/);
+        // setup-uv installs the latest uv, so its resolved version is part of the identity.
+        const setupUv = usesIndex(name, "astral-sh/setup-uv");
+        assert.equal(job(name).steps[setupUv].id, "setup-uv");
+        assert.ok(setupUv < hash, "setup-uv before the hash");
+        assert.equal(step.env?.UV_VERSION, "${{ steps.setup-uv.outputs.uv-version }}");
+        assert.match(step.run, /--identity "uv=\$UV_VERSION"/);
         if (service) {
           assert.match(
             step.run,
@@ -507,6 +513,32 @@ describe("the backend pass record (issue #1039)", () => {
           assert.doesNotMatch(step.run, /service=/);
         }
         assert.equal(step.if, undefined, "the hash is computed on every run");
+      });
+
+      test("every tool resolved at run time is pinned or named in the identity", () => {
+        // Actions are pinned to a commit; of those, setup-node resolves Node (hashed as the
+        // script's own version) and setup-uv resolves uv (the uv identity). Python comes from uv
+        // (the python identity), Python packages from uv.lock, the service from its image id.
+        const covered = new Set([
+          "actions/checkout",
+          "actions/setup-node",
+          "astral-sh/setup-uv",
+          "actions/cache/restore",
+          "actions/cache/save",
+          "actions/upload-artifact",
+        ]);
+        for (const step of job(name).steps) {
+          if (typeof step.uses === "string") {
+            const [action, ref] = step.uses.split("@");
+            assert.match(ref, /^[0-9a-f]{40}$/, `${step.uses} is pinned to a commit`);
+            assert.ok(covered.has(action), `${action} resolves something the hash does not name`);
+          }
+          assert.doesNotMatch(
+            String(step.run ?? ""),
+            /\b(pip3? install|pipx|apt-get|apt install|brew install|curl|wget|npm install|uv tool|uvx)\b/,
+            "a run step installs a tool the hash does not name",
+          );
+        }
       });
 
       test("restores only an exact key of this job and hash, and only for a branch of this repository", () => {

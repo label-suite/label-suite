@@ -404,7 +404,9 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      # The id names the uv version it resolved, which the pass record hashes.
+      - id: setup-uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
       - name: Install the locked dependencies
         run: uv sync --locked
@@ -415,7 +417,9 @@ jobs:
       # reports success and coverage still measures the backend.
       - name: Hash the inputs of the tests
         id: inputs
-        run: node ../scripts/ci-backend-inputs.mjs hash --job backend-sqlite --identity "python=$(uv run --locked python -VV)"
+        env:
+          UV_VERSION: ${{ steps.setup-uv.outputs.uv-version }}
+        run: node ../scripts/ci-backend-inputs.mjs hash --job backend-sqlite --identity "uv=$UV_VERSION" --identity "python=$(uv run --locked python -VV)"
 
       # Only a pull request from a branch of this repository reads a record. A record lives in
       # the pull request's own cache scope, so only that pull request's earlier runs can have
@@ -535,7 +539,9 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      # The id names the uv version it resolved, which the pass record hashes.
+      - id: setup-uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
       - name: Install the locked dependencies
         run: uv sync --locked
@@ -548,7 +554,8 @@ jobs:
         id: inputs
         env:
           SERVICE: ${{ job.services.postgres.id }}
-        run: node ../scripts/ci-backend-inputs.mjs hash --job backend-postgres --identity "python=$(uv run --locked python -VV)" --identity "service=$(docker inspect --format '{{.Image}}' "$SERVICE")"
+          UV_VERSION: ${{ steps.setup-uv.outputs.uv-version }}
+        run: node ../scripts/ci-backend-inputs.mjs hash --job backend-postgres --identity "uv=$UV_VERSION" --identity "python=$(uv run --locked python -VV)" --identity "service=$(docker inspect --format '{{.Image}}' "$SERVICE")"
 
       # Only a pull request from a branch of this repository reads a record. A record lives in
       # the pull request's own cache scope, so only that pull request's earlier runs can have
@@ -650,7 +657,9 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      # The id names the uv version it resolved, which the pass record hashes.
+      - id: setup-uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
       - name: Install the locked dependencies
         run: uv sync --locked
@@ -663,7 +672,8 @@ jobs:
         id: inputs
         env:
           SERVICE: ${{ job.services.redis.id }}
-        run: node ../scripts/ci-backend-inputs.mjs hash --job backend-redis --identity "python=$(uv run --locked python -VV)" --identity "service=$(docker inspect --format '{{.Image}}' "$SERVICE")"
+          UV_VERSION: ${{ steps.setup-uv.outputs.uv-version }}
+        run: node ../scripts/ci-backend-inputs.mjs hash --job backend-redis --identity "uv=$UV_VERSION" --identity "python=$(uv run --locked python -VV)" --identity "service=$(docker inspect --format '{{.Image}}' "$SERVICE")"
 
       # Only a pull request from a branch of this repository reads a record. A record lives in
       # the pull request's own cache scope, so only that pull request's earlier runs can have

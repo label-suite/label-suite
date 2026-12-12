@@ -173,21 +173,45 @@ describe("parseLsTree and dirtyInputs", () => {
     ]);
   });
 
-  test("lists modified and untracked inputs, and both paths of a rename, but no other file", () => {
+  test("lists modified and untracked inputs, but no other file", () => {
     const porcelain = [
       " M backend/app/main.py",
       "?? backend/stray.py",
       " M docs/index.mdx",
       "?? frontend/src/new.tsx",
-      "R  docs/moved.py",
-      "backend/app/old.py",
     ].join("\u0000");
     assert.deepEqual(dirtyInputs(`${porcelain}\u0000`), [
       "backend/app/main.py",
       "backend/stray.py",
     ]);
-    assert.deepEqual(dirtyInputs(`R  backend/app/new.py\u0000docs/old.py\u0000`), [
+  });
+
+  // Porcelain -z writes a rename or copy as the destination, then the source in its own record.
+  test("a rename out of the inputs reports the input source", () => {
+    assert.deepEqual(dirtyInputs("R  docs/moved.py\u0000backend/app/original.py\u0000"), [
+      "backend/app/original.py",
+    ]);
+  });
+
+  test("a rename into the inputs reports the input destination", () => {
+    assert.deepEqual(dirtyInputs("R  backend/app/new.py\u0000docs/old.py\u0000"), [
       "backend/app/new.py",
+    ]);
+  });
+
+  test("a copy reports every input among its destination and source", () => {
+    assert.deepEqual(dirtyInputs("C  backend/app/copy.py\u0000backend/app/main.py\u0000"), [
+      "backend/app/copy.py",
+      "backend/app/main.py",
+    ]);
+    assert.deepEqual(dirtyInputs("C  docs/copy.py\u0000backend/app/main.py\u0000"), [
+      "backend/app/main.py",
+    ]);
+  });
+
+  test("a rename or copy outside the inputs reports nothing, and the next record is still read", () => {
+    assert.deepEqual(dirtyInputs("R  docs/a.md\u0000docs/b.md\u0000 M backend/app/main.py\u0000"), [
+      "backend/app/main.py",
     ]);
   });
 });
