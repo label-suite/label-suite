@@ -373,10 +373,10 @@ jobs:
       - name: Check the design handoff pins the current prototype
         run: node scripts/check-handoff-pin.mjs --base HEAD^1
 
-  # The two backend jobs, frontend, coverage and e2e share the `code` condition
-  # from `changes` (frontend and e2e widen it with their own paths), so a
-  # docs-only pull request skips them; GitHub reports a job skipped by its `if`
-  # as passing. Each job writes its own coverage data file and the coverage job
+  # The three backend jobs read the `backend` output of `changes` (every file the
+  # backend tests read); frontend, coverage and e2e read wider outputs, so a
+  # frontend-only pull request skips only the backend jobs and a docs-only one
+  # skips them all. GitHub reports a job skipped by its `if` as passing. Each job writes its own coverage data file and the coverage job
   # combines them. upload-artifact v4.4.0 and later skip hidden files by default, and
   # .coverage.* is hidden, so the uploads set include-hidden-files and fail when
   # the file is missing instead of silently uploading nothing.
