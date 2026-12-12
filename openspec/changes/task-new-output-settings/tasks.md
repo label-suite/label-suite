@@ -125,12 +125,12 @@
 
 ## 5. E2E：真實路由的第二步旅程
 
-- [ ] 5.1 新增 `e2e/task-management/task-new-step-two.spec.ts`（資料集以 `e2e/shared/fixtures/task-new-datasets.ts` 組出 `Buffer`；授權用既有 `storageState`）：
+- [x] 5.1 新增 `e2e/task-management/task-new-step-two.spec.ts`（資料集以 `e2e/shared/fixtures/task-new-datasets.ts` 組出 `Buffer`；授權用既有 `storageState`）：
   - 主要旅程：上傳兩個檔案、指定輸入與輸出、選序列標註與單一標籤、進第二步，面板與預覽照 spec；把 PER 改名、在預覽上圈選並點類型；進第三步骨架再回第二步，設定在、試標清空。
   - 「第二步設定與試標都不送出」：記錄期間所有請求，除了 `GET /api/v1/task-creation-options` 與外殼本來就有的，沒有其他對 `/api/v1/` 的請求；之後任務數不變。
   - 「第二步的設定與試標不進瀏覽器儲存」：讀 `sessionStorage`、`localStorage` 與 IndexedDB。
   - 「切回頁籤還原第二步的設定」：點側欄「儀表板」不跳確認，切回停在第二步。
-  - `[03-02-S154]`：第一筆輸入值是空字串、背景與輸出有值，選自由文字，輸入內容卡是空的。
+  - S154 不在 E2E 驗：第一步把空的輸入當成缺值，真實路由進不了第二步。依 clarification Q19 只以元件測試驗（`preview-text.test.ts` 驗值、`free-text-preview.test.tsx` 驗畫面）。
   - 視窗 1470 與 390 各跑一次版面（兩欄並排與上下排列）。
 
   驗證：`E2E_BASE_URL=http://localhost:5760 E2E_API_URL=http://localhost:8760 pnpm --filter e2e test task-management/task-new-step-two.spec.ts`。[@frontend-developer]
