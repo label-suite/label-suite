@@ -139,7 +139,7 @@ updatedAt: '2026-11-28'
 
 **後端測試的通過紀錄**：三個後端 job 執行時先以 `scripts/ci-backend-inputs.mjs` 算出輸入雜湊，同樣的雜湊先前已通過時略過檢查步驟、上傳當時存下的覆蓋率檔並以成功結束，必要檢查照樣是綠的，`coverage` 照常合併三份實測資料（[testing-agent-rules T10](testing-agent-rules.mdx#t10-覆蓋率)）。紀錄是 `actions/cache` 的一筆項目，鍵為 job 名稱加雜湊，只在該 job 的檢查全部通過後寫入；沒有命中時檢查照常全跑，PostgreSQL 與 Redis 輪的「不得有 skipped」也照常判定。
 
-- **雜湊範圍**：CI 取出的合併後 commit 裡，`ci-changed-paths.mjs` 的 `BACKEND_RECORD_INPUTS` 列出的每個檔案（`backend` 群組全部路徑，加上 `.github/workflows/ci.yml`、`.nvmrc`、`.gitignore` 與兩支路由腳本）的模式與 blob；再加 job 名稱、Node 版本、runner 映像（`ImageOS`、`ImageVersion`）、`setup-uv` 解析出的 uv 版本、Python 版本，以及 PostgreSQL 或 Redis 服務容器的映像 id。`uv.lock` 與 `.python-version` 在 `backend/` 裡。路徑清單與 `changes` 的 `backend` 群組同一個來源，不會各自漂移；取出的檔案與 commit 不一致時（改名與複製的來源和目的都算）雜湊步驟失敗
+- **雜湊範圍**：CI 取出的合併後 commit 裡，`ci-changed-paths.mjs` 的 `BACKEND_RECORD_INPUTS` 列出的每個檔案（`backend` 群組全部路徑，加上 `.github/workflows/ci.yml`、`.nvmrc`、`.gitignore` 與兩支路由腳本）的模式與 blob；再加 job 名稱、Node 版本、runner 映像（`ImageOS`、`ImageVersion`）、`setup-uv` 解析出的 uv 版本、Python 版本，以及 PostgreSQL 或 Redis 服務容器的映像 id。`uv.lock` 與 `.python-version` 在 `backend/` 裡。路徑清單與 `changes` 的 `backend` 群組同一個來源，不會各自漂移；取出的檔案與 commit 不一致時（改名與複製的來源和目的都算）雜湊步驟失敗；寫入紀錄前再查一次並重算雜湊，檢查步驟改到任何輸入時不寫紀錄、job 失敗
 - **為什麼偽造不了**：GitHub 的快取範圍規則下，PR 的執行寫入的快取屬於該 PR 的合併 ref（`refs/pull/N/merge`），只有同一張 PR 之後的執行讀得到，base 分支與其他 PR 都讀不到；PR 的執行能讀的另外只有 base 分支與預設分支的快取，而本 workflow 只在 `pull_request` 觸發，那兩個範圍沒有通過紀錄，要寫進去得先合併程式。fork 的 PR 不讀也不寫紀錄、每次全跑，因為它的程式不是有寫入權的人寫的。剩下能寫紀錄的只有同一張同 repo PR 自己先前的執行，也就是已有寫入權、本來就能改 workflow 的人；他要偽造得在 PR 裡放一個中間 commit，以 merge commit 合併時那個 commit 會留在歷史裡
 
 :::note{title="路徑表摘要（以 scripts/ci-changed-paths.mjs 為準）" collapsible}

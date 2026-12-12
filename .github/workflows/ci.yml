@@ -473,12 +473,14 @@ jobs:
         if: steps.record.outputs.cache-hit != 'true'
         run: node ../scripts/check-junit-skips.mjs --summary test-results/junit-sqlite.xml >> "$GITHUB_STEP_SUMMARY"
 
-      # Written only when every step above passed on a miss, the skip check included.
+      # Written only when every step above passed on a miss, the skip check included, and only
+      # when the inputs still hash as they did before the checks ran (the same identities).
       - name: Write the pass record
         if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           HASH: ${{ steps.inputs.outputs.hash }}
-        run: node ../scripts/ci-backend-inputs.mjs write-record --job backend-sqlite --hash "$HASH" --out .ci-pass-record.json
+          UV_VERSION: ${{ steps.setup-uv.outputs.uv-version }}
+        run: node ../scripts/ci-backend-inputs.mjs write-record --job backend-sqlite --hash "$HASH" --out .ci-pass-record.json --identity "uv=$UV_VERSION" --identity "python=$(uv run --locked python -VV)"
 
       - name: Save the pass record
         if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
@@ -592,12 +594,15 @@ jobs:
         if: steps.record.outputs.cache-hit != 'true'
         run: node ../scripts/check-junit-skips.mjs test-results/junit-postgres.xml
 
-      # Written only when every step above passed on a miss, the skip check included.
+      # Written only when every step above passed on a miss, the skip check included, and only
+      # when the inputs still hash as they did before the checks ran (the same identities).
       - name: Write the pass record
         if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           HASH: ${{ steps.inputs.outputs.hash }}
-        run: node ../scripts/ci-backend-inputs.mjs write-record --job backend-postgres --hash "$HASH" --out .ci-pass-record.json
+          SERVICE: ${{ job.services.postgres.id }}
+          UV_VERSION: ${{ steps.setup-uv.outputs.uv-version }}
+        run: node ../scripts/ci-backend-inputs.mjs write-record --job backend-postgres --hash "$HASH" --out .ci-pass-record.json --identity "uv=$UV_VERSION" --identity "python=$(uv run --locked python -VV)" --identity "service=$(docker inspect --format '{{.Image}}' "$SERVICE")"
 
       - name: Save the pass record
         if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
@@ -708,12 +713,15 @@ jobs:
         if: steps.record.outputs.cache-hit != 'true'
         run: node ../scripts/check-junit-skips.mjs test-results/junit-redis.xml
 
-      # Written only when every step above passed on a miss, the skip check included.
+      # Written only when every step above passed on a miss, the skip check included, and only
+      # when the inputs still hash as they did before the checks ran (the same identities).
       - name: Write the pass record
         if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           HASH: ${{ steps.inputs.outputs.hash }}
-        run: node ../scripts/ci-backend-inputs.mjs write-record --job backend-redis --hash "$HASH" --out .ci-pass-record.json
+          SERVICE: ${{ job.services.redis.id }}
+          UV_VERSION: ${{ steps.setup-uv.outputs.uv-version }}
+        run: node ../scripts/ci-backend-inputs.mjs write-record --job backend-redis --hash "$HASH" --out .ci-pass-record.json --identity "uv=$UV_VERSION" --identity "python=$(uv run --locked python -VV)" --identity "service=$(docker inspect --format '{{.Image}}' "$SERVICE")"
 
       - name: Save the pass record
         if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository

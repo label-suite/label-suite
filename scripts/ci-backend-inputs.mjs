@@ -3,6 +3,7 @@
 //
 //   node scripts/ci-backend-inputs.mjs hash --job <name> [--identity <key>=<value>]...
 //   node scripts/ci-backend-inputs.mjs write-record --job <name> --hash <hex> --out <file>
+//                                      [--identity <key>=<value>]...
 //   node scripts/ci-backend-inputs.mjs check-record --job <name> --hash <hex> --record <file>
 //
 // `hash` hashes every input a backend job's result depends on, read from the commit CI checked
@@ -18,10 +19,12 @@
 // what the tests read.
 //
 // `write-record` writes the record file that is cached under that hash once the job's tests have
-// fully passed; `check-record` confirms a restored record names this job and this hash before
-// the job skips its tests. The cache key already holds both, so check-record guards against a
-// workflow bug, not an attacker: who can write a record is decided by the cache scope (see
-// agent-hook-contract §H7).
+// fully passed. It takes the same identities, checks the inputs again and recomputes the hash,
+// and writes nothing (failing the job) when either changed since `hash`, because a step in
+// between may have changed what the tests read. `check-record` confirms a restored record names
+// this job and this hash before the job skips its tests. The cache key already holds both, so
+// check-record guards against a workflow bug, not an attacker: who can write a record is decided
+// by the cache scope (see agent-hook-contract §H7).
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -159,9 +162,35 @@ function parseOptions(argv) {
   return options;
 }
 
+function runnerOf(env) {
+  return `${env.ImageOS ?? "unknown"}/${env.ImageVersion ?? "unknown"}`;
+}
+
+/** The dirty inputs and the hash of the checkout as it is now. */
+function inspectCheckout(options, env, run) {
+  const dirty = dirtyInputs(
+    run([
+      "-c",
+      "status.relativePaths=false",
+      "status",
+      "--porcelain=v1",
+      "-z",
+      "--untracked-files=all",
+    ]),
+  );
+  const { hash, inputs } = computeHash({
+    entries: parseLsTree(run(["ls-tree", "-r", "-z", "--full-tree", "HEAD"])),
+    job: options.job,
+    node: process.version,
+    runner: runnerOf(env),
+    identities: options.identity,
+  });
+  return { dirty, hash, inputs };
+}
+
 const USAGE =
   "usage: ci-backend-inputs.mjs hash --job <name> [--identity <key>=<value>]...\n" +
-  "       ci-backend-inputs.mjs write-record --job <name> --hash <hex> --out <file>\n" +
+  "       ci-backend-inputs.mjs write-record --job <name> --hash <hex> --out <file> [--identity <key>=<value>]...\n" +
   "       ci-backend-inputs.mjs check-record --job <name> --hash <hex> --record <file>\n";
 
 /** Run the CLI; return the exit code. */
@@ -176,49 +205,51 @@ export function main(
     return 2;
   }
 
-  if (command === "hash") {
-    for (const identity of options.identity) {
-      if (!/^[a-z][a-z0-9_-]*=\S/.test(identity)) {
-        stderr.write(`ci-backend-inputs: --identity ${identity} is not <key>=<value>\n`);
-        return 2;
-      }
+  for (const identity of options.identity) {
+    if (!/^[a-z][a-z0-9_-]*=\S/.test(identity)) {
+      stderr.write(`ci-backend-inputs: --identity ${identity} is not <key>=<value>\n`);
+      return 2;
     }
-    const dirty = dirtyInputs(
-      run([
-        "-c",
-        "status.relativePaths=false",
-        "status",
-        "--porcelain=v1",
-        "-z",
-        "--untracked-files=all",
-      ]),
-    );
-    if (dirty.length > 0) {
+  }
+
+  if (command === "hash") {
+    const current = inspectCheckout(options, env, run);
+    if (current.dirty.length > 0) {
       stderr.write(
         `ci-backend-inputs: these inputs differ from the commit, so the hash would not describe ` +
-          `what the tests read:\n${dirty.map((path) => `  ${path}\n`).join("")}`,
+          `what the tests read:\n${current.dirty.map((path) => `  ${path}\n`).join("")}`,
       );
       return 1;
     }
-    const { hash, inputs } = computeHash({
-      entries: parseLsTree(run(["ls-tree", "-r", "-z", "--full-tree", "HEAD"])),
-      job: options.job,
-      node: process.version,
-      runner: `${env.ImageOS ?? "unknown"}/${env.ImageVersion ?? "unknown"}`,
-      identities: options.identity,
-    });
     stdout.write(
-      `ci-backend-inputs: ${options.job} hashes ${inputs.length} file(s), node ${process.version}, ` +
-        `runner ${env.ImageOS ?? "unknown"}/${env.ImageVersion ?? "unknown"}` +
-        `${options.identity.map((identity) => `, ${identity}`).join("")}\n`,
+      `ci-backend-inputs: ${options.job} hashes ${current.inputs.length} file(s), node ${process.version}, ` +
+        `runner ${runnerOf(env)}${options.identity.map((identity) => `, ${identity}`).join("")}\n`,
     );
-    const line = `hash=${hash}\n`;
+    const line = `hash=${current.hash}\n`;
     if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, line);
     else stdout.write(line);
     return 0;
   }
 
+  // The checks ran between `hash` and here; a step that changed an input would have passed
+  // against content the hash does not describe, so the inputs are checked again before a record
+  // is written, and nothing is written when they changed.
   if (command === "write-record" && options.hash && options.out) {
+    const current = inspectCheckout(options, env, run);
+    if (current.dirty.length > 0) {
+      stderr.write(
+        `ci-backend-inputs: refusing to write the pass record: these inputs changed after the ` +
+          `hash was taken:\n${current.dirty.map((path) => `  ${path}\n`).join("")}`,
+      );
+      return 1;
+    }
+    if (current.hash !== options.hash) {
+      stderr.write(
+        `ci-backend-inputs: refusing to write the pass record: the inputs now hash to ` +
+          `${current.hash}, which does not match ${options.hash}\n`,
+      );
+      return 1;
+    }
     const record = makeRecord({ job: options.job, hash: options.hash, env });
     writeFileSync(options.out, `${JSON.stringify(record, null, 2)}\n`);
     stdout.write(`ci-backend-inputs: wrote the pass record for ${options.job} ${options.hash}\n`);

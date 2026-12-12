@@ -586,6 +586,15 @@ describe("the backend pass record (issue #1039)", () => {
         assert.equal(steps[write].if, SAVE_IF);
         assert.equal(steps[save].if, SAVE_IF);
         assert.match(steps[write].run, /--out \.ci-pass-record\.json/);
+        // write-record recomputes the hash, so it gets the same identities and environment.
+        const hashStep = steps[requireStep(name, /ci-backend-inputs\.mjs hash\b/)];
+        const after = (run, marker) => run.slice(run.indexOf(marker) + marker.length);
+        const hashIdentities = after(hashStep.run, `--job ${name} `);
+        assert.match(hashIdentities, /^--identity /);
+        assert.equal(after(steps[write].run, "--out .ci-pass-record.json "), hashIdentities);
+        for (const [key, value] of Object.entries(hashStep.env ?? {})) {
+          assert.equal(steps[write].env?.[key], value, key);
+        }
         assert.ok(save > write, "the record file exists before it is saved");
         for (const pattern of checks)
           assert.ok(write > requireStep(name, pattern), String(pattern));

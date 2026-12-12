@@ -6,7 +6,7 @@
 // against every script the backend jobs run.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -339,46 +339,107 @@ describe("the CLI", () => {
     assert.match(result.stderr, /--identity python=/);
   });
 
-  test("write-record then check-record accepts the same job and hash and rejects another", () => {
-    const record = join(dir, "record.json");
-    const env = { GITHUB_RUN_ID: "7", GITHUB_RUN_ATTEMPT: "2", GITHUB_SHA: "abc" };
-    assert.equal(
-      runIn(["write-record", "--job", "backend-postgres", "--hash", "h1", "--out", record], env)
-        .code,
-      0,
+  /** The hash `hash` prints for the checkout as it is now. */
+  const currentHash = () => {
+    const result = runIn(["hash", "--job", "backend-postgres", "--identity", "python=Python 3"]);
+    assert.equal(result.code, 0, result.stderr);
+    return hashLine(result);
+  };
+  const writeRecord = (hash, out, env = {}, identity = "python=Python 3") =>
+    runIn(
+      [
+        "write-record",
+        "--job",
+        "backend-postgres",
+        "--hash",
+        hash,
+        "--identity",
+        identity,
+        "--out",
+        out,
+      ],
+      env,
     );
-    const hit = runIn([
-      "check-record",
-      "--job",
-      "backend-postgres",
-      "--hash",
-      "h1",
-      "--record",
-      record,
-    ]);
+
+  test("write-record then check-record accepts the same job and hash and rejects another", () => {
+    const record = join(dir, "..", `${dir.split("/").pop()}-record.json`);
+    const env = { GITHUB_RUN_ID: "7", GITHUB_RUN_ATTEMPT: "2", GITHUB_SHA: "abc" };
+    const hash = currentHash();
+    const written = writeRecord(hash, record, env);
+    assert.equal(written.code, 0, written.stderr);
+    const check = (h, file = record) =>
+      runIn(["check-record", "--job", "backend-postgres", "--hash", h, "--record", file]);
+    const hit = check(hash);
     assert.equal(hit.code, 0, hit.stderr);
     assert.match(hit.stdout, /^::notice::backend-postgres: .*run 7 attempt 2/);
-    const wrong = runIn([
-      "check-record",
-      "--job",
-      "backend-postgres",
-      "--hash",
-      "h2",
-      "--record",
-      record,
-    ]);
+    const wrong = check("h2");
     assert.equal(wrong.code, 1);
-    assert.match(wrong.stderr, /hash is h1, not h2/);
-    const missing = runIn([
-      "check-record",
-      "--job",
-      "backend-postgres",
-      "--hash",
-      "h1",
-      "--record",
-      join(dir, "none.json"),
-    ]);
-    assert.equal(missing.code, 1);
+    assert.match(wrong.stderr, new RegExp(`hash is ${hash}, not h2`));
+    assert.equal(check(hash, join(dir, "none.json")).code, 1);
+    rmSync(record);
+  });
+
+  // A step between `hash` and `write-record` (ruff, mypy, pytest) could change an input; the
+  // tests would then have passed against content the hash does not describe.
+  describe("write-record refuses when the inputs changed after hash", () => {
+    let out;
+    let hash;
+    before(() => {
+      out = join(dir, "..", `${dir.split("/").pop()}-refused.json`);
+      hash = currentHash();
+    });
+    const refused = (pattern) => {
+      const result = writeRecord(hash, out);
+      assert.equal(result.code, 1, result.stdout);
+      assert.match(result.stderr, pattern);
+      assert.equal(existsSync(out), false, "no record file is written");
+    };
+
+    test("a modified input", () => {
+      write("backend/app/main.py", "print('changed by a step')\n");
+      refused(/backend\/app\/main\.py/);
+      git("checkout", "--", "backend/app/main.py");
+    });
+
+    test("an untracked input", () => {
+      write("backend/app/generated.py", "x = 1\n");
+      refused(/backend\/app\/generated\.py/);
+      rmSync(join(dir, "backend/app/generated.py"));
+    });
+
+    test("a deleted input", () => {
+      rmSync(join(dir, "backend/app/main.py"));
+      refused(/backend\/app\/main\.py/);
+      git("checkout", "--", "backend/app/main.py");
+    });
+
+    test("an input renamed out of the inputs", () => {
+      git("mv", "backend/app/main.py", "docs/main.py");
+      refused(/backend\/app\/main\.py/);
+      git("mv", "docs/main.py", "backend/app/main.py");
+      git("reset", "-q");
+    });
+
+    test("a new commit that changes an input", () => {
+      write("backend/app/main.py", "print('committed by a step')\n");
+      git("commit", "-q", "-am", "a step committed");
+      refused(/does not match/);
+      git("reset", "-q", "--hard", "HEAD~1");
+    });
+
+    test("a different identity", () => {
+      const result = writeRecord(hash, out, {}, "python=Python 4");
+      assert.equal(result.code, 1);
+      assert.match(result.stderr, /does not match/);
+      assert.equal(existsSync(out), false);
+    });
+
+    test("the unchanged checkout is written", () => {
+      const result = writeRecord(hash, out);
+      assert.equal(result.code, 0, result.stderr);
+      assert.equal(JSON.parse(readFileSync(out, "utf8")).hash, hash);
+      rmSync(out);
+    });
   });
 
   test("an unknown command or a missing option prints the usage and exits 2", () => {
