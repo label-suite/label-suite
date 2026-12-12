@@ -274,6 +274,8 @@ describe("global triggers", () => {
     "coverage-baseline.json",
     "critical-coverage.json",
     "scripts/ci-changed-paths.mjs",
+    // Computes the backend pass record's key (issue #1039).
+    "scripts/ci-backend-inputs.mjs",
     ".nvmrc",
     // ruff check reads every .gitignore up to the repository root, and the scripts tests run
     // `git check-ignore`, so the root .gitignore changes what the backend and scripts jobs do.

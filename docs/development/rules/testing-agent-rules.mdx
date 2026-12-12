@@ -241,6 +241,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 - **反例**：把 `src/api/generated/` 算進分母（產物是工具產生的，覆蓋它沒有意義，而且會讓整體數字看起來很高）；為了讓百分比好看而刪掉一個會紅的測試
 - **檢查方式**：CI 的 `coverage` job 在 `backend-sqlite`、`backend-postgres`、`backend-redis`、`frontend` 都完成後執行：合併三個後端 job 的覆蓋率檔，連同前端的 `coverage-summary.json`，交給 `node scripts/check-coverage.mjs`，和 repo 根目錄的 `coverage-baseline.json`（後端 `percentCovered`，前端 `statements` 與 `branches`，容許誤差 0.1 個百分點）比。依序檢查：（1）PR 的基準不得低於 base 分支的基準（任何一項較低或容許誤差變大即失敗）；（2）實測值不得低於「PR 的基準減容許誤差」。只能持平或上升。要調低基準，須由維護者在 PR 加 `coverage-baseline-lower` 標籤，第（1）步才放行
 - **後端測試沒跑時**：PR 沒動到後端測試讀的任何檔案（`scripts/ci-changed-paths.mjs` 的 `backend` 群組）時，三個後端 job 被略過，`coverage` 照樣在 `frontend` 完成後執行，兩支檢查腳本改帶 `--skip-backend`：後端不重新量測、沿用基準值，前端照常比對，第（1）步照常比對全部欄位，關鍵路徑只判前端一層並為後端印 `SKIP`。兩份基準檔都是全域觸發，改到它們的 PR 一定會跑後端測試。`coverage` 只要 `frontend` 成功、workflow 沒有被取消就啟動，不看後端 job 的結果，由第一步判斷：三個後端 job 不是「都成功」或「因 `backend` 群組沒改而都略過」時（失敗、只略過一部分，或 workflow 繼續跑而單一 job 以 cancelled 結束）`coverage` 失敗，因為被 `if:` 略過的 job 在必要檢查裡算通過。整個 workflow 被取消時 `coverage` 不啟動，這時必要的後端檢查是 cancelled 而不是成功或略過，合併照樣被擋下
+- **後端測試的輸入已全綠時**：每個後端 job 在測試全部通過（含 PostgreSQL 與 Redis 輪的「不得有 skipped」檢查）後，以 `actions/cache` 存一筆通過紀錄，鍵是 job 名稱加上 `scripts/ci-backend-inputs.mjs` 算出的輸入雜湊，內容含該 job 的覆蓋率檔。之後同樣輸入的執行還原這筆紀錄、略過檢查步驟、上傳還原的覆蓋率檔並以成功結束，所以 `coverage` 仍判定後端「都成功」、照常合併三份實測資料，不走 `--skip-backend`。雜湊範圍與防偽造的理由見 [agent-hook-contract §H7](agent-hook-contract.mdx#h7-ci重跑必要檢查)
 - **更新基準是選擇性的**：實測上升時不失敗，`coverage` job 印出完整的建議基準檔並上傳為 artifact `coverage-baseline-suggested`；想把基準往上收，就把這個 artifact 原樣提交成 `coverage-baseline.json`，不收也照樣通過。數字只以 CI 的為準：腳本沒有 `--update`、不寫回 repo，本機的 `check` 指令不產出並合併三份 CI coverage，數字對不上
 - **分母**：後端只量 `app/`（Alembic 不在其中）；前端量 `src/**`，排除 `src/api/generated/`、測試與設定檔
 - **關鍵路徑 90% 分支覆蓋**：「認證」（`authentication`）與「授權與權限檢查」（`authorization`）兩項已建立。repo 根的 `critical-coverage.json` 列出每一項在後端與前端各算哪些檔案；同一個 `coverage` job 再執行 `node scripts/check-critical-coverage.mjs`，讀合併後的後端 `coverage.json` 與前端 `coverage-summary.json`，每項每層把分支數加總後算百分比，低於 90.0 就失敗；清單列到不存在的檔案也失敗。「不得下降」那一項檢查不受影響
@@ -377,6 +378,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-12 | 後端 job 的輸入雜湊已有通過紀錄時略過檢查步驟、重用當時的覆蓋率檔並以成功結束；紀錄只在測試全部通過（含不得有 skipped 的檢查）後寫入，`coverage` 照常合併三份實測資料（[T10](#t10-覆蓋率)） | 每次都重跑後端測試 | [#1039](https://github.com/label-suite/label-suite/issues/1039) |
 | 2026-12-12 | 只改前端的 PR 不跑後端測試，`coverage` 以 `--skip-backend` 只比前端、後端沿用基準值，基準檔仍須不低於 base；後端 job 失敗或只略過一部分時 `coverage` 失敗（[T10](#t10-覆蓋率)） | `coverage` 一律等三個後端 job 成功才執行，後端 job 失敗時 `coverage` 略過 | [#1039](https://github.com/label-suite/label-suite/issues/1039) |
 | 2026-12-04 | 後端兩個資料庫 job 以 `pytest-xdist` 的 `-n auto` 平行執行，PostgreSQL 輪每個行程使用自己的 `<基底>_gw<n>` 資料庫，`backend-redis` 維持單一行程；T5 的平行安全性改由 CI 檢查（[T4](#t4-integration-的真實邊界)、[T5](#t5-隔離清理與生命週期)、[T9](#t9-開發前要落實的自動-gate)） | 兩個資料庫 job 單一行程執行，T5 的檢查方式標「待建置」 | [#938](https://github.com/label-suite/label-suite/issues/938) |
 | 2026-12-02 | [T1](#t1-三層的範圍位置指令與生命週期) 定義後端業務測試按層級和模組放置，共用測試及 fixture 各有固定位置 | 測試層級之下的放置方式未明定 | [#885](https://github.com/label-suite/label-suite/issues/885) |
