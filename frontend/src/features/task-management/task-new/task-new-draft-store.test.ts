@@ -6,7 +6,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
+import type {
+  TaskCreationOptionsData,
+  TaskOutputSettings,
+} from "@/api/generated/label-suite.schemas";
 
 import { datasetSample, toFile, type CaseName } from "./dataset/dataset-samples.test-helper";
 import type { DatasetWorkerPort, DatasetWorkerRequest } from "./dataset/dataset-worker-client";
@@ -33,6 +36,27 @@ import {
   setTaskNewOptions,
 } from "./task-new-draft-store";
 
+/** A stand-in declaration; the first step reads only the key and name. */
+const SETTINGS: TaskOutputSettings = {
+  preview: "single_choice",
+  rendersInput: false,
+  rendersEvidence: false,
+  showsPreviewTitle: true,
+  previewOrder: 1,
+  fields: [
+    {
+      key: "allow_bypass",
+      kind: "boolean",
+      label: "B",
+      required: false,
+      hint: null,
+      default: true,
+    },
+  ],
+  rejectedKeys: [],
+  retiredKeys: [],
+};
+
 const OPTIONS: TaskCreationOptionsData = {
   categories: [
     {
@@ -40,15 +64,15 @@ const OPTIONS: TaskCreationOptionsData = {
       name: "甲類",
       selection: "single",
       outputTypes: [
-        { key: "out_a1", name: "甲一" },
-        { key: "out_a2", name: "甲二" },
+        { key: "out_a1", name: "甲一", settings: SETTINGS },
+        { key: "out_a2", name: "甲二", settings: SETTINGS },
       ],
     },
     {
       key: "cat_b",
       name: "乙類",
       selection: "multiple",
-      outputTypes: [{ key: "out_b1", name: "乙一" }],
+      outputTypes: [{ key: "out_b1", name: "乙一", settings: SETTINGS }],
     },
   ],
   inputTypes: [

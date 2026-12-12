@@ -59,7 +59,7 @@
     - `backend/tests/integration/task/test_task_creation_options_isolation.py`：「以標記員身分讀建立選項取不到答案」加上「任何 `fields` 都沒有參考答案的鍵」；「名單隨設定改變而不改程式」的替身設定加上替身宣告。
     - 新增 `[03-02-S143]` 的後端那一半：以替身名單、替身大分類與替身宣告多一種 `sentiment_score`（`kind` 與 `preview` 同單維度），經 `app.dependency_overrides[get_task_creation_service]` 讀取，回應帶它與它的 `settings`。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/task/test_task_creation_options*.py -m 'not redis'`。[@backend-developer]
-- [ ] 1.3 依實作校正常駐文件，並重新產生 openapi.json 與前端型別，確認與 api-contract 一致：
+- [x] 1.3 依實作校正常駐文件，並重新產生 openapi.json 與前端型別，確認與 api-contract 一致：
   - `docs/diagrams/architecture/backend-modules.mdx`：§預定模組與資料表歸屬 的 `task` 列、§task 的分層表、§03-02 新增任務 的設定宣告一條、Class 圖與 Sequence 圖，照實作校正，§決策紀錄 新增一列。
   - `docs/diagrams/architecture/endpoint-authorization.mdx`：`getTaskCreationOptions` 那一列的遮蔽欄與來源欄照實作，§決策紀錄 新增一列。
   - 在 repo 根目錄執行 `pnpm api:sync`。預期差異只有：`TaskCreationOutputType` 多必有的 `settings`；新元件 `TaskOutputSettings`、`TaskRejectedKey`、九種欄位元件（`kind` 為單值 enum，`fields.items` 是帶 `discriminator.mapping` 的 `oneOf`）、`TaskLabelItem`、`TaskLabelNode`（遞迴）、`TaskSettingChoice`、`TaskDimension`、`TaskDimensionKeys`；`preview` 是八值 enum；路徑、method、`operationId`、`tags`、回應碼與其餘元件沒有差異；`frontend/src/api/generated/` 多出對應型別與 MSW mock。逐一核對後提交。

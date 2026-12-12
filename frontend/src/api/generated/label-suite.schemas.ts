@@ -125,6 +125,39 @@ export interface AccountStatusUpdateRequest {
   status: AccountStatusUpdateRequestStatus;
 }
 
+/**
+ * A switch.
+ */
+export interface BooleanField {
+  default: boolean;
+  hint: string | null;
+  key: string;
+  kind: 'boolean';
+  label: string;
+  required: boolean;
+}
+
+/**
+ * One option of a ``choice`` field: the stored value and its label in one language.
+ */
+export interface TaskSettingChoice {
+  label: string;
+  value: string;
+}
+
+/**
+ * One value out of at least two options; ``default`` is one of their values.
+ */
+export interface ChoiceField {
+  default: string;
+  hint: string | null;
+  key: string;
+  kind: 'choice';
+  label: string;
+  options: TaskSettingChoice[];
+  required: boolean;
+}
+
 export type CreatedUserDataSetupMail = typeof CreatedUserDataSetupMail[keyof typeof CreatedUserDataSetupMail];
 
 
@@ -225,6 +258,52 @@ export interface DashboardEntryAccessDataResponse {
   success: boolean;
   timestamp: string;
   traceId: string;
+}
+
+/**
+ * One dimension: its name and its bounds and step, which may be fractions.
+ */
+export interface TaskDimension {
+  max: number;
+  min: number;
+  name: string;
+  step: number;
+}
+
+/**
+ * The four settings keys a ``dimension`` field spreads into.
+ */
+export interface TaskDimensionKeys {
+  max: string;
+  min: string;
+  name: string;
+  step: string;
+}
+
+/**
+ * One dimension spread into the four settings keys ``dimension_keys`` names.
+ */
+export interface DimensionField {
+  default: TaskDimension;
+  dimensionKeys: TaskDimensionKeys;
+  hint: string | null;
+  key: string;
+  kind: 'dimension';
+  label: string;
+  required: boolean;
+}
+
+/**
+ * A list of at least ``min_items`` dimensions.
+ */
+export interface DimensionListField {
+  default: TaskDimension[];
+  hint: string | null;
+  key: string;
+  kind: 'dimension_list';
+  label: string;
+  minItems: number;
+  required: boolean;
 }
 
 /**
@@ -441,6 +520,50 @@ export interface HealthDataResponse {
 }
 
 /**
+ * One item of a label list: its name and its ``#RRGGBB`` colour.
+ */
+export interface TaskLabelItem {
+  color: string;
+  name: string;
+}
+
+/**
+ * A list of named, coloured labels; ``add_label`` names its add button.
+ */
+export interface LabelListField {
+  addLabel: string;
+  default: TaskLabelItem[];
+  hint: string | null;
+  key: string;
+  kind: 'label_list';
+  label: string;
+  required: boolean;
+}
+
+/**
+ * One node of a label tree; ``id`` is unique in the tree, ``children`` may be empty.
+ */
+export interface TaskLabelNode {
+  children: TaskLabelNode[];
+  color: string | null;
+  id: string;
+  name: string;
+}
+
+/**
+ * A tree of labels; ``add_label`` names its add-root button.
+ */
+export interface LabelTreeField {
+  addLabel: string;
+  default: TaskLabelNode[];
+  hint: string | null;
+  key: string;
+  kind: 'label_tree';
+  label: string;
+  required: boolean;
+}
+
+/**
  * What the sign-in page offers on this deployment.
  *
  * Attributes:
@@ -579,6 +702,20 @@ export interface NotificationPreferencesDataResponse {
  */
 export interface NotificationPreferencesUpdateRequest {
   events: NotificationPreferenceItem[];
+}
+
+/**
+ * A number, at least ``minimum`` when set, whole when ``integer``; may be null if optional.
+ */
+export interface NumberField {
+  default: number | null;
+  hint: string | null;
+  integer: boolean;
+  key: string;
+  kind: 'number';
+  label: string;
+  minimum: number | null;
+  required: boolean;
 }
 
 /**
@@ -1206,6 +1343,19 @@ export interface SessionDataResponse {
 }
 
 /**
+ * A list of free tags.
+ */
+export interface TagListField {
+  default: string[];
+  hint: string | null;
+  key: string;
+  kind: 'tag_list';
+  label: string;
+  placeholder: string | null;
+  required: boolean;
+}
+
+/**
  * The rule for guessing input fields from column names; nothing else is guessed.
  *
  * Attributes:
@@ -1227,6 +1377,65 @@ export const TaskCategoryOptionSelection = {
 } as const;
 
 /**
+ * A text of at most ``max_length`` code points when set; ``default`` in one language.
+ */
+export interface TextField {
+  default: string;
+  hint: string | null;
+  key: string;
+  kind: 'text';
+  label: string;
+  maxLength: number | null;
+  required: boolean;
+}
+
+export type TaskOutputSettingsPreview = typeof TaskOutputSettingsPreview[keyof typeof TaskOutputSettingsPreview];
+
+
+export const TaskOutputSettingsPreview = {
+  span_tagging: 'span_tagging',
+  entity_spans: 'entity_spans',
+  relation_triples: 'relation_triples',
+  single_choice: 'single_choice',
+  tree_choice: 'tree_choice',
+  slider: 'slider',
+  slider_list: 'slider_list',
+  free_text: 'free_text',
+} as const;
+
+/**
+ * A key a settings fragment must not carry, with what to tell the creator.
+ */
+export interface TaskRejectedKey {
+  key: string;
+  message: string;
+}
+
+/**
+ * One output type's settings declaration in the request's language.
+ *
+ * Attributes:
+ *     preview: The preview interaction; the frontend picks the component by it.
+ *     renders_input: Whether its preview shows the input itself.
+ *     renders_evidence: Whether its preview shows the background reference on top.
+ *     shows_preview_title: Whether its preview card has the output type's name.
+ *     preview_order: Its place among the previews, smaller first; never tied.
+ *     fields: The panel fields in order; the shared ``allow_bypass`` comes last.
+ *     rejected_keys: Keys a fragment carrying them is wrong for.
+ *     retired_keys: Old keys removed when settings are read in; never a field key.
+ */
+export interface TaskOutputSettings {
+  fields: (LabelListField | LabelTreeField | TagListField | ChoiceField | BooleanField | NumberField | TextField | DimensionField | DimensionListField)[];
+  preview: TaskOutputSettingsPreview;
+  previewOrder: number;
+  rejectedKeys: TaskRejectedKey[];
+  rendersEvidence: boolean;
+  rendersInput: boolean;
+  retiredKeys: string[];
+  showsPreviewTitle: boolean;
+}
+
+/**
  * One output type offered under a New Task category, named in one language.
  *
  * It carries no tag ``group``: that belongs to the task list, not to the categories.
@@ -1234,10 +1443,12 @@ export const TaskCategoryOptionSelection = {
  * Attributes:
  *     key: The output-type catalog key.
  *     name: The catalog name of the key in the request's language.
+ *     settings: Its settings declaration.
  */
 export interface TaskCreationOutputType {
   key: string;
   name: string;
+  settings: TaskOutputSettings;
 }
 
 /**

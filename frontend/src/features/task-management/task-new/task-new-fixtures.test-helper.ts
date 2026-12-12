@@ -4,14 +4,20 @@
  * only drive the screen states; who may read the options is verified by the
  * backend integration tests. The category, input type and output type names
  * live here, in test code, because the app takes them only from the backend
- * (Hard Rule 5). No dataset or answer data (Hard Rule 6).
+ * (Hard Rule 5). The settings declarations copy
+ * `backend/app/modules/task/output_settings.json` in each language. No dataset
+ * or answer data (Hard Rule 6).
  */
 import { http, HttpResponse, type HttpHandler } from "msw";
 
 import type {
+  BooleanField,
   ErrorResponse,
+  LabelListField,
   TaskCreationOptionsData,
   TaskCreationOptionsDataResponse,
+  TaskCreationOutputType,
+  TaskOutputSettings,
 } from "@/api/generated/label-suite.schemas";
 import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
 
@@ -25,6 +31,313 @@ const AUTO_INPUT_GUESS = {
 
 const LIMITS = { taskNameMaxLength: 100, datasetFileMaxBytes: 209715200, datasetMinRecords: 2 };
 
+type Locale = "zh-TW" | "en";
+type Words = readonly [zh: string, en: string];
+
+const word = (words: Words, locale: Locale): string => (locale === "en" ? words[1] : words[0]);
+
+const SNAP_HINT: Words = [
+  "只影響拖曳圈選的落點，不影響儲存的字元 offset；切換不會使既有標記失效。",
+  "Affects only where a drag selection lands, never the stored character offsets; switching never invalidates existing spans.",
+];
+const DIMENSION_LABEL: Words = ["維度設定", "Dimension settings"];
+const COLORS = ["#EC4899", "#14B8A6", "#0EA5E9"];
+
+function bypass(locale: Locale): BooleanField {
+  const label: Words = ["允許無法判定 (Bypass)", 'Allow "Unable to determine (Bypass)"'];
+  return {
+    key: "allow_bypass",
+    kind: "boolean",
+    label: word(label, locale),
+    required: false,
+    hint: null,
+    default: true,
+  };
+}
+
+function labels(locale: Locale, label: Words, add: Words, names: string[]): LabelListField {
+  return {
+    key: "entities",
+    kind: "label_list",
+    label: word(label, locale),
+    required: true,
+    hint: null,
+    addLabel: word(add, locale),
+    default: names.map((name, i) => ({ name, color: COLORS[i] ?? "#000000" })),
+  };
+}
+
+function snap(locale: Locale): TaskOutputSettings["fields"][number] {
+  return {
+    key: "snap_unit",
+    kind: "choice",
+    label: word(["選取吸附", "Selection snapping"], locale),
+    required: true,
+    hint: word(SNAP_HINT, locale),
+    options: [
+      { value: "character", label: word(["字元（Character）", "Character"], locale) },
+      { value: "word", label: word(["詞（Word）", "Word"], locale) },
+    ],
+    default: "character",
+  };
+}
+
+function instruction(
+  locale: Locale,
+  key: string,
+  label: Words,
+  hint: Words,
+  value: Words,
+): TaskOutputSettings["fields"][number] {
+  return {
+    key,
+    kind: "text",
+    label: word(label, locale),
+    required: true,
+    hint: word(hint, locale),
+    maxLength: 100,
+    default: word(value, locale),
+  };
+}
+
+const FLAGS = { rendersInput: false, rendersEvidence: false, showsPreviewTitle: true };
+
+/** Every output type's settings declaration in `locale`, as the backend sends it. */
+function outputSettings(locale: Locale): Record<string, TaskOutputSettings> {
+  const own: Record<string, TaskOutputSettings> = {
+    sequence_tagging: {
+      preview: "span_tagging",
+      rendersInput: true,
+      rendersEvidence: false,
+      showsPreviewTitle: false,
+      previewOrder: 10,
+      fields: [
+        labels(
+          locale,
+          ["標籤類型", "Label types"],
+          ["新增標籤類型", "Add label type"],
+          ["PER", "ORG", "LOC"],
+        ),
+        snap(locale),
+      ],
+      rejectedKeys: [
+        {
+          key: "allow_overlapping",
+          message: word(
+            [
+              "序列標註永遠不重疊，不接受「允許重疊標記」，請移除這個設定。",
+              "Sequence tagging never overlaps and does not accept allow_overlapping. Remove the key.",
+            ],
+            locale,
+          ),
+        },
+      ],
+      retiredKeys: [],
+    },
+    entity_recognition: {
+      preview: "entity_spans",
+      ...FLAGS,
+      rendersInput: true,
+      previewOrder: 20,
+      fields: [
+        labels(
+          locale,
+          ["實體類型", "Entity types"],
+          ["新增實體類型", "Add entity type"],
+          ["target", "aspect", "opinion"],
+        ),
+        snap(locale),
+        {
+          key: "allow_overlapping",
+          kind: "boolean",
+          label: word(["允許重疊標記", "Allow overlapping spans"], locale),
+          required: false,
+          hint: null,
+          default: false,
+        },
+      ],
+      rejectedKeys: [],
+      retiredKeys: [],
+    },
+    relation_identification: {
+      preview: "relation_triples",
+      ...FLAGS,
+      rendersInput: true,
+      previewOrder: 30,
+      fields: [
+        {
+          key: "relation_types",
+          kind: "tag_list",
+          label: word(["語意類型標籤", "Semantic relation types"], locale),
+          required: false,
+          hint: word(
+            [
+              "輸入語意類型（如 causes、bodyLocation）後按 Enter",
+              "Type semantic relation type (e.g. causes, bodyLocation) and press Enter",
+            ],
+            locale,
+          ),
+          placeholder: null,
+          default: [],
+        },
+      ],
+      rejectedKeys: [],
+      retiredKeys: [],
+    },
+    single_label: {
+      preview: "single_choice",
+      ...FLAGS,
+      previewOrder: 40,
+      fields: [
+        {
+          key: "label_options",
+          kind: "label_list",
+          label: word(["標籤選項", "Label options"], locale),
+          required: true,
+          hint: null,
+          addLabel: word(["新增標籤", "Add label"], locale),
+          default: [
+            { name: "positive", color: "#10B981" },
+            { name: "neutral", color: "#F59E0B" },
+            { name: "negative", color: "#EC4899" },
+          ],
+        },
+      ],
+      rejectedKeys: [],
+      retiredKeys: [],
+    },
+    multi_label: {
+      preview: "tree_choice",
+      ...FLAGS,
+      previewOrder: 50,
+      fields: [
+        {
+          key: "label_options",
+          kind: "label_tree",
+          label: word(["標籤選項", "Label options"], locale),
+          required: true,
+          hint: null,
+          addLabel: word(["新增根標籤", "Add root label"], locale),
+          default: [
+            { id: "emotion", name: "emotion", color: null, children: [] },
+            { id: "surprise", name: "surprise", color: "#F59E0B", children: [] },
+          ],
+        },
+        {
+          key: "max_selections",
+          kind: "number",
+          label: word(["最多可選數量（0 = 不限）", "Max selections (0 = unlimited)"], locale),
+          required: false,
+          hint: null,
+          minimum: 0,
+          integer: true,
+          default: 0,
+        },
+      ],
+      rejectedKeys: [],
+      retiredKeys: [],
+    },
+    single_dimension: {
+      preview: "slider",
+      ...FLAGS,
+      previewOrder: 60,
+      fields: [
+        {
+          key: "dimension",
+          kind: "dimension",
+          label: word(DIMENSION_LABEL, locale),
+          required: true,
+          hint: null,
+          dimensionKeys: { name: "dimension_name", min: "min", max: "max", step: "step" },
+          default: { name: "score", min: 1, max: 5, step: 1 },
+        },
+      ],
+      rejectedKeys: [],
+      retiredKeys: [],
+    },
+    multi_dimension: {
+      preview: "slider_list",
+      ...FLAGS,
+      previewOrder: 70,
+      fields: [
+        {
+          key: "dimensions",
+          kind: "dimension_list",
+          label: word(DIMENSION_LABEL, locale),
+          required: true,
+          hint: null,
+          minItems: 1,
+          default: [
+            { name: "valence", min: 1, max: 9, step: 1 },
+            { name: "arousal", min: 1, max: 9, step: 1 },
+          ],
+        },
+      ],
+      rejectedKeys: [],
+      retiredKeys: [],
+    },
+    free_text: {
+      preview: "free_text",
+      rendersInput: true,
+      rendersEvidence: true,
+      showsPreviewTitle: false,
+      previewOrder: 90,
+      fields: [
+        instruction(
+          locale,
+          "input_instruction",
+          ["輸入區說明", "Input section instruction"],
+          [
+            "顯示在輸入內容上方，告訴標記員要閱讀或處理什麼。例：請閱讀以下文章",
+            "Shown above the input content to explain what annotators should read or process. Example: Read the following article",
+          ],
+          ["請閱讀以下內容", "Read the following content"],
+        ),
+        instruction(
+          locale,
+          "output_instruction",
+          ["作答區說明", "Response section instruction"],
+          [
+            "顯示在自由文字欄位上方，告訴標記員要輸入什麼。例：請用一句話摘要文章重點",
+            "Shown above the free-text field to explain what annotators should enter. Example: Summarize the article in one sentence",
+          ],
+          ["請輸入回答", "Enter your response"],
+        ),
+        {
+          key: "max_length",
+          kind: "number",
+          label: word(["最大字數", "Max length"], locale),
+          required: false,
+          hint: null,
+          minimum: 1,
+          integer: true,
+          default: 512,
+        },
+      ],
+      rejectedKeys: [],
+      retiredKeys: ["show_reference", "show_reference_to_annotator"],
+    },
+  };
+  return Object.fromEntries(
+    Object.entries(own).map(([key, entry]) => [
+      key,
+      { ...entry, fields: [...entry.fields, bypass(locale)] },
+    ]),
+  );
+}
+
+const SETTINGS: Record<Locale, Record<string, TaskOutputSettings>> = {
+  "zh-TW": outputSettings("zh-TW"),
+  en: outputSettings("en"),
+};
+
+/** One output type with its name and its shipped settings declaration in `locale`. */
+function outputType(key: string, name: string, locale: Locale): TaskCreationOutputType {
+  const settings = SETTINGS[locale][key];
+  if (settings === undefined) throw new Error(`no stand-in settings for ${key}`);
+  return { key, name, settings };
+}
+
 /** The options in Traditional Chinese, in the backend's configuration order. */
 export const OPTIONS_ZH: TaskCreationOptionsData = {
   categories: [
@@ -33,8 +346,8 @@ export const OPTIONS_ZH: TaskCreationOptionsData = {
       name: "分類",
       selection: "single",
       outputTypes: [
-        { key: "single_label", name: "單一標籤" },
-        { key: "multi_label", name: "多標籤" },
+        outputType("single_label", "單一標籤", "zh-TW"),
+        outputType("multi_label", "多標籤", "zh-TW"),
       ],
     },
     {
@@ -42,8 +355,8 @@ export const OPTIONS_ZH: TaskCreationOptionsData = {
       name: "回歸",
       selection: "single",
       outputTypes: [
-        { key: "single_dimension", name: "單維度" },
-        { key: "multi_dimension", name: "多維度" },
+        outputType("single_dimension", "單維度", "zh-TW"),
+        outputType("multi_dimension", "多維度", "zh-TW"),
       ],
     },
     {
@@ -51,16 +364,16 @@ export const OPTIONS_ZH: TaskCreationOptionsData = {
       name: "序列",
       selection: "multiple",
       outputTypes: [
-        { key: "sequence_tagging", name: "序列標註" },
-        { key: "entity_recognition", name: "實體辨識" },
-        { key: "relation_identification", name: "關係識別" },
+        outputType("sequence_tagging", "序列標註", "zh-TW"),
+        outputType("entity_recognition", "實體辨識", "zh-TW"),
+        outputType("relation_identification", "關係識別", "zh-TW"),
       ],
     },
     {
       key: "generation",
       name: "生成",
       selection: "multiple",
-      outputTypes: [{ key: "free_text", name: "自由文字" }],
+      outputTypes: [outputType("free_text", "自由文字", "zh-TW")],
     },
   ],
   inputTypes: [
@@ -79,8 +392,8 @@ export const OPTIONS_EN: TaskCreationOptionsData = {
       name: "Classification",
       selection: "single",
       outputTypes: [
-        { key: "single_label", name: "Single Label" },
-        { key: "multi_label", name: "Multi-Label" },
+        outputType("single_label", "Single Label", "en"),
+        outputType("multi_label", "Multi-Label", "en"),
       ],
     },
     {
@@ -88,8 +401,8 @@ export const OPTIONS_EN: TaskCreationOptionsData = {
       name: "Regression",
       selection: "single",
       outputTypes: [
-        { key: "single_dimension", name: "Single Dimension" },
-        { key: "multi_dimension", name: "Multi-Dimension" },
+        outputType("single_dimension", "Single Dimension", "en"),
+        outputType("multi_dimension", "Multi-Dimension", "en"),
       ],
     },
     {
@@ -97,16 +410,16 @@ export const OPTIONS_EN: TaskCreationOptionsData = {
       name: "Sequence",
       selection: "multiple",
       outputTypes: [
-        { key: "sequence_tagging", name: "Sequence Tagging" },
-        { key: "entity_recognition", name: "Entity Recognition" },
-        { key: "relation_identification", name: "Relation Identification" },
+        outputType("sequence_tagging", "Sequence Tagging", "en"),
+        outputType("entity_recognition", "Entity Recognition", "en"),
+        outputType("relation_identification", "Relation Identification", "en"),
       ],
     },
     {
       key: "generation",
       name: "Generation",
       selection: "multiple",
-      outputTypes: [{ key: "free_text", name: "Free Text" }],
+      outputTypes: [outputType("free_text", "Free Text", "en")],
     },
   ],
   inputTypes: [

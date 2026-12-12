@@ -50,7 +50,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | :--- | :--- | ---: | :--- |
 | `account` | [01-01](../../specs/01-account/01-login.mdx)～[01-05](../../specs/01-account/05-login-state.mdx)、[06-01 使用者管理](../../specs/06-admin/01-user-management.mdx) | 10 | 已有程式，見 [§account](#account)：model 有 `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`user_deletion_request` 10 張 |
 | `dashboard` | [02-01 儀表板](../../specs/02-dashboard/01-dashboard.mdx) | 0 | 部分有程式，見 [§dashboard](#dashboard)：只有讀取「建立新任務」「檢視任務列表」兩格的一個端點；任務角色摘要與任務列未實作 |
-| `task` | [03-01](../../specs/03-task-management/01-task-list.mdx)～[03-03](../../specs/03-task-management/03-task-detail.mdx)、[04-01](../../specs/04-annotation/01-annotation-list.mdx)、[04-02](../../specs/04-annotation/02-annotation-workspace.mdx) | 25 | 部分有程式，見 [§task](#task)：`task`（分批落地，第一批九欄）、`task_config_version`、`task_membership` 三張表、授權用的任務成員身分讀取，03-01 任務列表的四個端點，以及 03-02 新增任務的建立選項端點（第一步的三組選擇與上限已實作；第二步的輸出類型設定宣告規劃中）；其餘 22 張表與 03、04 的其他功能未實作 |
+| `task` | [03-01](../../specs/03-task-management/01-task-list.mdx)～[03-03](../../specs/03-task-management/03-task-detail.mdx)、[04-01](../../specs/04-annotation/01-annotation-list.mdx)、[04-02](../../specs/04-annotation/02-annotation-workspace.mdx) | 25 | 部分有程式，見 [§task](#task)：`task`（分批落地，第一批九欄）、`task_config_version`、`task_membership` 三張表、授權用的任務成員身分讀取，03-01 任務列表的四個端點，以及 03-02 新增任務的建立選項端點（第一步的三組選擇與上限、第二步每一種輸出類型的設定宣告）；其餘 22 張表與 03、04 的其他功能未實作 |
 | `dataset` | [05-01](../../specs/05-dataset/01-analysis-list.mdx)～[05-03](../../specs/05-dataset/03-ingestion-lineage.mdx) | 5 | 未實作 |
 | `admin` | [06-02 角色設定](../../specs/06-admin/02-role-settings.mdx) | 4 | 部分有程式，見 [§admin](#admin)：`admin_role_permission`、`admin_role_permission_version` 兩張表、初始矩陣、授權用的讀矩陣，以及 06-02 的讀整份矩陣、帶版本儲存與操作紀錄；`ai_runs`、`ai_run_events` 未實作 |
 | `app/core/`（不是業務模組） | — | 1 | `audit_events`，[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)；model 與寫入見 [§稽核紀錄](#稽核紀錄) |
@@ -2058,7 +2058,7 @@ sequenceDiagram
 | 常數 | `statuses.py` | 五個任務狀態的 key：`TaskStatus`（`Literal`）與 `TASK_STATUSES`；兩個標記階段 `AnnotationStage`、`ANNOTATION_STAGES`，`stage_of`、`statuses_in_stage`，以及狀態、標記階段與「未建立清單」的中英文名稱（`status_name`、`stage_name`、`no_list_yet_name`，只供關鍵字比對） |
 | 設定 | `output_types.py`、`output_types.json` | 輸出類型名單，見 [§03-01 任務列表](#03-01-任務列表) |
 | 設定 | `creation_options.py`、`creation_options.json` | 新增任務的大分類、輸入類型、自動猜測輸入欄位的線索詞與三個上限，見 [§03-02 新增任務](#03-02-新增任務) |
-| 設定 | `output_settings.py`、`output_settings.json` | 每一種輸出類型的設定欄位宣告、預設值與檢查規則（規劃中），見 [§03-02 新增任務](#03-02-新增任務) |
+| 設定 | `output_settings.py`、`output_settings_rules.py`、`output_settings.json` | 每一種輸出類型的設定欄位宣告、預設值與檢查規則，見 [§03-02 新增任務](#03-02-新增任務) |
 | 錯誤 | `errors.py` | 刪除草稿任務的兩種拒絕，見 [§03-01 任務列表](#03-01-任務列表) |
 
 ### 分層與類別
@@ -2414,16 +2414,17 @@ sequenceDiagram
 - **資料集不經後端**：第一步的上傳、格式與大小檢查、UTF-8 檢查、資料列來源偵測、欄位剖析、缺值判斷與至少 2 筆，全部在瀏覽器完成；建立任務之前沒有任何資料集內容送到後端，所以沒有暫存的上傳、沒有暫存表，也沒有要回收的檔案。建立任務時後端要以同一套規則重驗，那是建立任務的端點的事，不在本節。
 - **設定**：`creation_options.json` 依序列出大分類（`key`、兩種語言的名稱、`selection` 為 `single` 或 `multiple`、依序列出它底下的輸出類型 key）、輸入類型（`key`、兩種語言的名稱、`inputFieldCount`），以及自動猜測輸入欄位的線索詞與還沒選輸入類型時的上限。`creation_options.py` 在模組載入時讀檔並對照輸出類型名單驗證：大分類與輸入類型的清單都不是空的、key 只含小寫字母與底線而且同一層不重複、兩種語言都有名稱、`selection` 只有兩種值、每個輸出類型 key 都在名單裡、名單裡的每一個輸出類型恰好屬於一個大分類、`inputFieldCount` 與上限是正整數（布林不算）、線索詞是不重複的小寫非空字串；所有問題收集完才一起放進 `TaskCreationOptionsError` 丟出，服務起不來。輸出類型名單的 `group` 不是大分類，本節不讀它。
 - **上限**：任務名稱字數上限、單檔位元組上限（`200 * 1024 * 1024`）與資料集最少筆數（2）是 `creation_options.py` 的常數，回應原樣帶出，讓前端與之後建立任務的重驗用同一份值。
-- **第二步的設定宣告（規劃中）**：同一個回應裡每一個輸出類型多帶一份設定宣告 `settings`，內容來自 `output_settings.json`：預覽的互動種類 `preview`（封閉集合，前端以它選預覽元件）、`rendersInput`（自己呈現輸入）、`rendersEvidence`（顯示背景參考）、`showsPreviewTitle`、`previewOrder`（預覽的固定先後），以及依序的設定欄位。每個欄位有 `key`、`kind`（`label_list`、`label_tree`、`tag_list`、`choice`、`boolean`、`number`、`text`、`dimension`、`dimension_list` 之一）、必填、依請求語言的標籤與說明、該種類的限制（字數上限、下限、選項、維度的四個鍵）與預設值；「允許無法判定」寫在檔案的 `commonFields` 一處，由 service 附加到每一種的欄位最後。`rejectedKeys` 列出帶著就判為錯誤的鍵（序列標註的 `allow_overlapping`），`retiredKeys` 列出讀進時要移除的舊鍵（自由文字的「顯示參考答案給標記者」）。`output_settings.py` 在模組載入時讀檔並對照輸出類型名單驗證：名單裡每一個輸出類型恰好一份宣告、種類與互動種類都在封閉集合裡、欄位 key 不重複也不與共通欄位或 `retiredKeys` 撞名、兩種語言都有字、`previewOrder` 不重複，而且每一份預設值在每一種語言下都通過 `validate_output_settings`；所有問題一起放進 `OutputSettingsError` 丟出，服務起不來。`validate_output_settings` 是依宣告檢查一份設定的唯一後端實作，回傳問題清單（輸出類型、路徑、規則代碼），建立任務的重驗也用它。新增一種沿用既有欄位種類與互動種類的輸出類型只改三個 JSON 檔，不改程式；新的欄位種類或互動種類是程式工作（[ADR-006 的 D1](../../development/adr/006-task-config-and-answer-isolation.mdx#d1-任務類型由設定決定核心不寫任務專屬邏輯)）。
+- **第二步的設定宣告**：同一個回應裡每一個輸出類型帶一份設定宣告 `settings`，內容來自 `output_settings.json`：預覽的互動種類 `preview`（封閉集合，前端以它選預覽元件）、`rendersInput`（自己呈現輸入）、`rendersEvidence`（顯示背景參考）、`showsPreviewTitle`、`previewOrder`（預覽的固定先後），以及依序的設定欄位。每個欄位有 `key`、`kind`（`label_list`、`label_tree`、`tag_list`、`choice`、`boolean`、`number`、`text`、`dimension`、`dimension_list` 之一）、必填、依請求語言的標籤與說明、該種類的參數（`addLabel`、`placeholder`、`options`、`minimum` 與 `integer`、`maxLength`、`dimensionKeys`、`minItems`）與預設值；`text` 的預設值依語言。「允許無法判定」寫在檔案的 `commonFields` 一處，由 service 附加到每一種的欄位最後。`rejectedKeys` 列出帶著就判為錯誤的鍵與依語言的說明（序列標註的 `allow_overlapping`），`retiredKeys` 列出讀進時要移除的舊鍵（自由文字的 `show_reference`、`show_reference_to_annotator`）。`output_settings.py` 在模組載入時讀檔並對照輸出類型名單驗證：名單裡每一個輸出類型恰好一份宣告、沒有名單外的宣告、種類與互動種類都在封閉集合裡、每一種欄位只帶自己種類的參數而且參數的型別正確、欄位 key（`dimension` 以它的四個鍵計）不重複也不與共通欄位、`rejectedKeys`、`retiredKeys` 撞名、兩種語言都有字、`previewOrder` 是整數而且不重複，而且每一份預設值（`default_settings` 組出）在每一種語言下都通過 `validate_output_settings`；所有問題一起放進 `OutputSettingsError` 丟出，服務起不來。`validate_output_settings` 在 `output_settings_rules.py`，是依宣告檢查一份設定的唯一後端實作，規則依欄位種類而不是輸出類型；它不改輸入、不丟例外，回傳問題清單（輸出類型、從片段的鍵開始的路徑、規則代碼），依欄位宣告的順序、同一個欄位依代碼的順序，最後是 `rejected_key`、`retired_key`、`unknown_key`。前端的檢查以 `tests/unit/task/output_settings_cases.json` 這份共用案例清單和它對齊；建立任務的重驗也用它。新增一種沿用既有欄位種類與互動種類的輸出類型只改三個 JSON 檔，不改程式；新的欄位種類或互動種類是程式工作（[ADR-006 的 D1](../../development/adr/006-task-config-and-answer-isolation.mdx#d1-任務類型由設定決定核心不寫任務專屬邏輯)）。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
 | Router | `router.py` | `get_task_creation_options`：授權依賴 `require_permission(task.create)`，以 `MessageCatalog.effective_locale` 取請求已解析的語言交給 service，設定 `Cache-Control` 與 `Vary`，包 envelope |
-| Service | `service/creation.py` | `TaskCreationService.options(locale)`：把建立選項、輸出類型名單與設定宣告組成 `TaskCreationOptionsData`，輸出類型的名稱取自 `OutputTypeCatalog.name`，設定宣告取自 `OutputSettingsCatalog.declaration`（規劃中）；同步、不讀資料庫。依賴工廠 `get_task_creation_service` 不收參數，以 `TASK_CREATION_OPTIONS`、`OUTPUT_TYPE_CATALOG` 與 `OUTPUT_SETTINGS_CATALOG` 組出，讓設定與名單永遠是載入時互相驗證過的同一組；測試以 `app.dependency_overrides` 換成替身設定與替身名單建的 service；呼叫端只從 `service/__init__.py` import |
+| Service | `service/creation.py` | `TaskCreationService.options(locale)`：把建立選項、輸出類型名單與設定宣告組成 `TaskCreationOptionsData`，輸出類型的名稱取自 `OutputTypeCatalog.name`，設定宣告取自 `OutputSettingsCatalog.declaration` 與 `common_fields`，每個欄位不分種類都以宣告裡和回應同名的參數組出，再經 `TaskSettingField` 的聯集驗證；同步、不讀資料庫。依賴工廠 `get_task_creation_service` 不收參數，以 `TASK_CREATION_OPTIONS`、`OUTPUT_TYPE_CATALOG` 與 `OUTPUT_SETTINGS_CATALOG` 組出，讓設定與名單永遠是載入時互相驗證過的同一組；測試以 `app.dependency_overrides` 換成替身設定與替身名單建的 service；呼叫端只從 `service/__init__.py` import |
 | Repository | — | 沒有；這個端點不讀業務表 |
-| Schemas | `schemas.py` | `TaskCreationOptionsData`、`TaskCategoryOption`、`TaskCreationOutputType`、`TaskInputTypeOption`、`TaskAutoInputGuess`、`TaskCreationLimits`（回應）；規劃中的 `TaskOutputSettings`、以 `kind` 區分的欄位宣告 `TaskSettingField`（九種）與它們的子型別 |
+| Schemas | `schemas.py` | `TaskCreationOptionsData`、`TaskCategoryOption`、`TaskCreationOutputType`、`TaskInputTypeOption`、`TaskAutoInputGuess`、`TaskCreationLimits`（回應）；`TaskOutputSettings`、`TaskRejectedKey`、以 `kind` 區分的欄位宣告 `TaskSettingField`（`LabelListField`、`LabelTreeField`、`TagListField`、`ChoiceField`、`BooleanField`、`NumberField`、`TextField`、`DimensionField`、`DimensionListField`）與子型別 `TaskLabelItem`、`TaskLabelNode`（遞迴）、`TaskSettingChoice`、`TaskDimension`、`TaskDimensionKeys`；兩個封閉集合 `FieldKind`、`PreviewKind`（`Literal`）也在這裡，`output_settings.py` 轉出 |
 | 設定 | `creation_options.py`、`creation_options.json` | `TaskCreationOptions`（`load`、`from_data`、`categories`、`input_types`、`auto_input_guess`）與它回的 `CategoryEntry`、`InputTypeEntry`、`AutoInputGuessEntry`（不可變的 dataclass，名稱以 `name(locale)` 取）、`Selection`（`Literal["single", "multiple"]`）、`CREATION_OPTIONS_FILE`、`TASK_CREATION_OPTIONS`、`TaskCreationOptionsError` 與三個上限常數 `TASK_NAME_MAX_LENGTH`、`DATASET_FILE_MAX_BYTES`、`DATASET_MIN_RECORDS` |
-| 設定 | `output_settings.py`、`output_settings.json` | 規劃中：`OutputSettingsCatalog`（`load`、`from_data`、`declaration`、`common_fields`）、不可變的 `OutputSettingsEntry` 與 `FieldEntry`、`FieldKind`、`PreviewKind`（`Literal`）、`SettingsProblem`、`validate_output_settings`、`OUTPUT_SETTINGS_FILE`、`OUTPUT_SETTINGS_CATALOG`、`OutputSettingsError` |
+| 設定 | `output_settings.py`、`output_settings.json` | `OutputSettingsCatalog`（`load`、`from_data`、`declaration`、`common_fields`）、`default_settings(entry, common, locale)`、`OUTPUT_SETTINGS_FILE`、`OUTPUT_SETTINGS_CATALOG`、`OutputSettingsError`；並轉出 `output_settings_rules.py` 的全部公開名稱 |
+| 設定 | `output_settings_rules.py` | 不可變的 `OutputSettingsEntry`、`FieldEntry`（`default_for(locale)`、`settings_keys()`）、`RejectedKeyEntry` 與 `SettingsProblem`，`ProblemCode`（`Literal`，順序就是同一個欄位內的排列順序），`validate_output_settings`；為了讓兩個檔案各自在 400 行內，從 `output_settings.py` 分出 |
 
 ```mermaid
 classDiagram
@@ -2438,15 +2439,15 @@ classDiagram
     +options(locale str) TaskCreationOptionsData
   }
   class OutputSettingsCatalog {
-    <<config output_settings.py 規劃中>>
+    <<config output_settings.py>>
     +load(path Path, catalog OutputTypeCatalog) OutputSettingsCatalog$
     +from_data(data Any, catalog OutputTypeCatalog) OutputSettingsCatalog$
     +declaration(key str) OutputSettingsEntry
     +common_fields() tuple~FieldEntry~
   }
   class validate_output_settings {
-    <<function output_settings.py 規劃中>>
-    +validate_output_settings(entry OutputSettingsEntry, common tuple~FieldEntry~, settings Mapping) list~SettingsProblem~
+    <<function output_settings_rules.py>>
+    +validate_output_settings(entry OutputSettingsEntry, common tuple~FieldEntry~, settings object) list~SettingsProblem~
   }
   class TaskCreationOptions {
     <<config creation_options.py>>
@@ -3542,6 +3543,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-12 | 03-02 新增任務第二步的輸出類型設定宣告已落地並依實作校正：§預定模組與資料表歸屬 的 `task` 列、§task 的分層表、§03-02 新增任務 的設定宣告一條、Service、Schemas 與設定三列、Class 圖拿掉「規劃中」；`validate_output_settings` 與不可變的宣告類別分到 `output_settings_rules.py`（兩個檔案各自守 400 行），由 `output_settings.py` 轉出；`FieldKind`、`PreviewKind` 放在 `schemas.py` 以免循環 import；多了 `default_settings` 與 `RejectedKeyEntry`；service 不分種類組出欄位再經 `TaskSettingField` 驗證；載入時也擋欄位 key 與 `rejectedKeys` 撞名 | 同日規劃列的「規劃中」 | [#760](https://github.com/label-suite/label-suite/issues/760) |
 | 2026-12-12 | 03-02 新增任務第二步的輸出類型設定宣告（規劃，待實作後依程式校正）：`getTaskCreationOptions` 的每一個輸出類型多帶 `settings`（互動種類、自己呈現輸入、背景參考、預覽標題、預覽先後與依序的欄位宣告），內容來自新的 `output_settings.json`；`output_settings.py` 載入時對照輸出類型名單驗證，並以 `validate_output_settings` 驗每一份預設值；「允許無法判定」只寫在 `commonFields` 一處；沒有新端點、新表或 `ignore_imports`（[§預定模組與資料表歸屬](#預定模組與資料表歸屬)、[§task](#task)、[§03-02 新增任務](#03-02-新增任務)） | §03-02 新增任務只有第一步的建立選項；「新增一種輸出類型只改兩個 JSON 檔」 | [#760](https://github.com/label-suite/label-suite/issues/760)；[ADR-006 的 D1](../../development/adr/006-task-config-and-answer-isolation.mdx#d1-任務類型由設定決定核心不寫任務專屬邏輯) |
 | 2026-12-12 | 03-02 新增任務的建立選項端點已落地並依實作校正：`getTaskCreationOptions` 掛進 `/api/v1`（tag `task`），授權、標頭、分層與 Sequence 圖和規劃相同；依賴工廠 `get_task_creation_service` 不收參數，直接以 `TASK_CREATION_OPTIONS` 與 `OUTPUT_TYPE_CATALOG` 組出，`creation_options.py` 沒有另一個設定依賴；設定層多 `CategoryEntry`、`InputTypeEntry`、`AutoInputGuessEntry`、`Selection` 與 `CREATION_OPTIONS_FILE`，驗證另含清單非空與 key 格式，所有問題一起丟出；同日規劃列連到本節的錨點跟著標題改（[§模組一覽](#模組一覽)、[§預定模組與資料表歸屬](#預定模組與資料表歸屬)、[§task](#task)、[§03-02 新增任務](#03-02-新增任務)） | 同日規劃列的「待實作後依程式校正」；§03-02 新增任務的「規劃中」與依賴工廠以兩個依賴組出的寫法 | [#759](https://github.com/label-suite/label-suite/issues/759) |
 | 2026-12-12 | §task 加「03-02 新增任務（規劃中）」一小節（規劃，待實作後依程式校正）：第一步只新增 `getTaskCreationOptions` 一個端點，掛 `require_permission(task.create)`，回大分類、輸入類型、自動猜測輸入欄位的線索詞與三個上限；大分類與輸入類型放 `creation_options.json`，載入時對照輸出類型名單驗證；資料集在瀏覽器剖析，建立任務之前不送到後端，沒有暫存上傳、暫存表或回收工作；沒有新增 `ignore_imports`（[§模組一覽](#模組一覽)、[§預定模組與資料表歸屬](#預定模組與資料表歸屬)、[§task](#task)、[§03-02 新增任務](#03-02-新增任務)） | §task 只有 03-01 的四個端點 | [#759](https://github.com/label-suite/label-suite/issues/759)；[ADR-006 的 D1](../../development/adr/006-task-config-and-answer-isolation.mdx#d1-任務類型由設定決定核心不寫任務專屬邏輯) |
