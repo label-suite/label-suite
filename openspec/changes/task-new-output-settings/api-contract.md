@@ -125,18 +125,18 @@ JSON 型別：所有數值都是 JSON number，沒有大整數，不必以字串
 
 #### 八種輸出類型的宣告
 
-先後值是 system-design 依待決問題 8 的假設；`entity_recognition` 的 `allow_overlapping` 預設值是 system-design 技術待決第 3 列的提案。兩者都等 clarification。標籤與預設的字照原型（M4 裁定），最終字面以 ui-design 為準。
+先後值照 clarification Q8：序列標註、實體辨識、關係識別在前，其餘照輸出類型名單的順序，自由文字最後，各類型不重複。`entity_recognition` 的 `allow_overlapping` 預設 `false`，照 clarification P3。多標籤本單的編輯器與預覽只做一層，資料形狀仍是 `label_tree`（Q3）。標籤與預設的字照原型（M4 裁定），最終字面以 ui-design 為準。
 
-| 輸出類型（`key`）         | `preview`          | `rendersInput` | `rendersEvidence` | `showsPreviewTitle` | `previewOrder` | `fields`（不含最後的 `allow_bypass`）與預設值                                                                                                         | `rejectedKeys`      | `retiredKeys`                                   |
-| :------------------------ | :----------------- | :------------- | :---------------- | :------------------ | :------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------ | :---------------------------------------------- |
-| `sequence_tagging`        | `span_tagging`     | true           | false             | false               | 10             | `entities`（`label_list`，必填；PER、ORG、LOC）、`snap_unit`（`choice`，必填；`character`）                                                           | `allow_overlapping` | —                                               |
-| `entity_recognition`      | `entity_spans`     | true           | false             | true                | 20             | `entities`（`label_list`，必填；target、aspect、opinion）、`snap_unit`（`choice`，必填；`character`）、`allow_overlapping`（`boolean`，選填；`true`） | —                   | —                                               |
-| `relation_identification` | `relation_triples` | true           | false             | true                | 30             | `relation_types`（`tag_list`，選填；空陣列）                                                                                                          | —                   | —                                               |
-| `single_label`            | `single_choice`    | false          | false             | true                | 40             | `label_options`（`label_list`，必填；positive、neutral、negative）                                                                                    | —                   | —                                               |
-| `multi_label`             | `tree_choice`      | false          | false             | true                | 50             | `label_options`（`label_tree`，必填；原型的 emotion 樹與 surprise）、`max_selections`（`number`，選填，整數，下限 0；`0` 代表不限）                   | —                   | —                                               |
-| `single_dimension`        | `slider`           | false          | false             | true                | 60             | `dimension`（`dimension`，必填；`dimensionKeys` 為 `dimension_name`、`min`、`max`、`step`；預設 score、1、5、1）                                      | —                   | —                                               |
-| `multi_dimension`         | `slider_list`      | false          | false             | true                | 70             | `dimensions`（`dimension_list`，必填，`minItems` 1；valence 1–9 間距 1、arousal 1–9 間距 1）                                                          | —                   | —                                               |
-| `free_text`               | `free_text`        | true           | true              | false               | 90             | `input_instruction`（`text`，必填，100 字）、`output_instruction`（`text`，必填，100 字）、`max_length`（`number`，選填，整數，下限 1；512）          | —                   | `show_reference`、`show_reference_to_annotator` |
+| 輸出類型（`key`）         | `preview`          | `rendersInput` | `rendersEvidence` | `showsPreviewTitle` | `previewOrder` | `fields`（不含最後的 `allow_bypass`）與預設值                                                                                                          | `rejectedKeys`      | `retiredKeys`                                   |
+| :------------------------ | :----------------- | :------------- | :---------------- | :------------------ | :------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------ | :---------------------------------------------- |
+| `sequence_tagging`        | `span_tagging`     | true           | false             | false               | 10             | `entities`（`label_list`，必填；PER、ORG、LOC）、`snap_unit`（`choice`，必填；`character`）                                                            | `allow_overlapping` | —                                               |
+| `entity_recognition`      | `entity_spans`     | true           | false             | true                | 20             | `entities`（`label_list`，必填；target、aspect、opinion）、`snap_unit`（`choice`，必填；`character`）、`allow_overlapping`（`boolean`，選填；`false`） | —                   | —                                               |
+| `relation_identification` | `relation_triples` | true           | false             | true                | 30             | `relation_types`（`tag_list`，選填；空陣列）                                                                                                           | —                   | —                                               |
+| `single_label`            | `single_choice`    | false          | false             | true                | 40             | `label_options`（`label_list`，必填；positive、neutral、negative）                                                                                     | —                   | —                                               |
+| `multi_label`             | `tree_choice`      | false          | false             | true                | 50             | `label_options`（`label_tree`，必填；原型的 emotion 樹與 surprise）、`max_selections`（`number`，選填，整數，下限 0；`0` 代表不限）                    | —                   | —                                               |
+| `single_dimension`        | `slider`           | false          | false             | true                | 60             | `dimension`（`dimension`，必填；`dimensionKeys` 為 `dimension_name`、`min`、`max`、`step`；預設 score、1、5、1）                                       | —                   | —                                               |
+| `multi_dimension`         | `slider_list`      | false          | false             | true                | 70             | `dimensions`（`dimension_list`，必填，`minItems` 1；valence 1–9 間距 1、arousal 1–9 間距 1）                                                           | —                   | —                                               |
+| `free_text`               | `free_text`        | true           | true              | false               | 90             | `input_instruction`（`text`，必填，100 字）、`output_instruction`（`text`，必填，100 字）、`max_length`（`number`，選填，整數，下限 1；512）           | —                   | `show_reference`、`show_reference_to_annotator` |
 
 每一種的 `fields` 最後都是同一個 `allow_bypass`（`boolean`，選填，預設 `true`），由後端從 `commonFields` 附加。
 
@@ -327,7 +327,7 @@ JSON 型別：所有數值都是 JSON number，沒有大整數，不必以字串
 
 ### 共用的檢查規則
 
-U7 的答覆：**檢查規則後端也有一份。** `system-design.md` 已設計 `task/output_settings.py` 的 `validate_output_settings`，它是依宣告檢查一份設定片段的唯一後端實作：
+U7 的答覆（clarification P5）：**檢查規則後端也有一份。** `system-design.md` 已設計 `task/output_settings.py` 的 `validate_output_settings`，它是依宣告檢查一份設定片段的唯一後端實作：
 
 - 本單用它在服務啟動時驗每一份預設值。
 - #762 建立任務前的重驗也呼叫它。
@@ -398,7 +398,7 @@ U7 的答覆：**檢查規則後端也有一份。** `system-design.md` 已設�
 
 ## 預覽的資料不經 API：Worker 摘要的字串上限
 
-ui-design §資料來源 問：第一步 Worker 摘要的字串上限，會不會截掉第二步預覽要的文字？**會。現有的摘要不夠第二步用，要加一個專給預覽的檢視**。這是前端的資料，不影響本契約，交給 design 與 tasks。
+ui-design §資料來源 問：第一步 Worker 摘要的字串上限，會不會截掉第二步預覽要的文字？**會。現有的摘要不夠第二步用，要加一個專給預覽的檢視**。這是前端的資料，不影響本契約；clarification P1 已採下面的提案，交給 design 與 tasks。
 
 現有的上限與它們對第二步的影響：
 
@@ -413,7 +413,7 @@ ui-design §資料來源 問：第一步 Worker 摘要的字串上限，會不�
 
 - 在 Worker 產生摘要時，多產生一個**預覽檢視**：目前資料列來源的第一筆紀錄，每一欄一份有上限的值。
   - 字串取到 500 字，並帶原長度與 `truncated`。原長度留給 #761 的 S162 判斷預標記位置有沒有超出原文。
-  - 對話串欄位帶逐則的「發言編號、發言者、文字、回覆對象」，則數與每則字數都有上限，給待決問題 10 的選項（a）用。
+  - 對話串欄位帶逐則的「發言編號、發言者、文字、回覆對象」，則數與每則字數都有上限，給第二步預覽的對話串呈現用（clarification Q14）。
   - 其他形狀照現有的 `cellSummary` 呈現。
 - 依「每一欄」產生、不依用途產生，所以第一步改欄位用途時不必重讀檔案。
 - 預覽檢視放進 `fitSummary` 的必要部分：一筆紀錄乘上欄數上限（#759 clarification Q21）是有界的大小，不會被預算截掉。這樣「是空的」只代表資料本身是空的。
@@ -453,20 +453,10 @@ ui-design §資料來源 問：第一步 Worker 摘要的字串上限，會不�
 | Bypass 由平台統一附加                                                        | 回應裡已附加在每一種 `fields` 的最後（`key` 為 `allow_bypass`）；後端的設定只寫一處                                                                |
 | `validate-label-config.ts` 要不要放後端（U7）                                | 後端有 `validate_output_settings`，代碼見「共用的檢查規則」                                                                                        |
 
-有三處和 ui-design 的寫法不同，交給 clarification 一起處理（都不改本契約的欄位）：
+有三處和 ui-design 的寫法不同，都已由 clarification 決議，本契約的欄位不變：
 
-1. **預覽的先後**：
-   - ui-design 寫「先後等級」，同一級內依第一步的勾選順序。
-   - 本契約的 `previewOrder` 在各輸出類型之間不重複，沒有平手，所以用不到勾選順序。
-   - 照本契約，各型的順序固定是：序列標註、實體辨識、關係識別、單一標籤、多標籤、單維度、多維度、自由文字。
-   - 若 clarification 在待決問題 8 選「同一級內依勾選順序」，就把 `previewOrder` 改成可重複的等級，並把「不重複」的載入檢查拿掉。這只改值與載入檢查，欄位名不變。
-2. **預覽元件的登錄表**：
-   - ui-design 的 Q9 建議寫「預覽依輸出類型 key 查表」。
-   - 本契約用 `preview`（互動種類）查表，新的輸出類型沿用既有互動時才能只改設定（S143）。
-   - 請 ui-design 的 `output-preview-registry.ts` 以 `preview` 為鍵。
-3. **檢查的回傳**：
-   - ui-design 寫回傳第一個沒過的項目。
-   - 本契約的規則回傳完整清單，而且排序固定。
-   - 前端取第一個當阻擋訊息即可，兩者相容。
+1. **預覽的先後（Q8）**：`previewOrder` 各類型不重複、不平手，順序固定是序列標註、實體辨識、關係識別、單一標籤、多標籤、單維度、多維度、自由文字。ui-design 的「同一級內照勾選順序」拿掉。
+2. **預覽元件的登錄表（Q9）**：以 `preview`（互動種類）為鍵，不用輸出類型的 key，新的輸出類型沿用既有互動時才能只改設定（S143）。ui-design 的 `output-preview-registry.ts` 照這個改。
+3. **檢查的回傳（P2）**：規則回傳完整清單、排序固定，畫面只顯示第一筆。
 
 `entity_recognition` 的 `showsPreviewTitle` 是 `true`，`relation_identification` 單獨使用時不顯示內層重複標題（ui-design §八種預覽互動），這是元件內的版面，不是另一個宣告。
