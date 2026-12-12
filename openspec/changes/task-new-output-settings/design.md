@@ -129,7 +129,7 @@ interface FirstRecordTurns {
 ```
 
 - **依欄產生、不依用途**：第一步改欄位用途時不必重讀檔案；用途在畫面端由 `preview-text.ts` 套上。
-- **非字串的值一律帶原始 JSON**（`kind: "raw"`）：Worker 以 `JSON.stringify(value, null, 2)` 取前 `PREVIEW_TEXT_MAX = 500` 字，帶原長度與 `truncated`。沒有確認成對話串的物件陣列、偵測不到對話串的物件陣列、物件、數字、布林，畫面都顯示這段 JSON 加「…」（規格 §對話串欄位 第 4 條與補充條、ui-design §預覽的共通規則），**不從物件硬取字串**。
+- **非字串的值一律帶原始 JSON**（`kind: "raw"`）：Worker 取 `JSON.stringify(value, null, 2)` 的前 `PREVIEW_TEXT_MAX = 500` 字與 `truncated`，但不產生整段 JSON：`dataset/bounded-json.ts` 依序寫出縮排 JSON，寫滿 501 字就停，很大的巢狀值也不會耗盡 Worker 的記憶體。所以 `raw` 的 `length` 在沒被截斷時是整段 JSON 的長度，被截斷時只是「至少這麼長」（501）；需要原文位置的是字串值，`text` 的 `length` 仍是原長度。沒有確認成對話串的物件陣列、偵測不到對話串的物件陣列、物件、數字、布林，畫面都顯示這段 JSON 加「…」（規格 §對話串欄位 第 4 條與補充條、ui-design §預覽的共通規則），**不從物件硬取字串**。
 - **對話串**：值是非空物件陣列時，`raw` 另帶 `turns`：`count` 是總則數；`turns` 最多取前 `PREVIEW_TURNS_MAX = 50` 則，每則帶值是字串、數字、`null` 的子欄位（數字轉成字串；鍵數本來就受 `TURN_KEYS_MAX = 100` 限制），每個值最多 `PREVIEW_TURN_TEXT_MAX = 500` 字。這些正是規格 §對話串欄位 第 1、8 條四個對應的候選，所以畫面依第一步確認的對應一定挑得到要的子欄位。`count` 大於實際帶回的則數時，畫面顯示「…還有 {n} 則發言未顯示」（`n = count − 帶回的則數`；一般情況就是 `count − 50`，ui-design §文案）。
 - **預算**：`firstRecord` **不屬於必要部分**，只用剩下的預算，所以永遠不會讓檔案變成讀不出來。`summary-budget.ts` 的填入順序變成（前四步就是 #759 的順序，不動）：
   1. 必要部分（剖析資料與表格的列），不變；放不下就是讀不出來，和 #759 相同。

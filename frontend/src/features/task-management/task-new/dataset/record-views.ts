@@ -19,6 +19,7 @@
  *   `PREVIEW_TURNS_MAX` turns. Built per column, not per role, so changing a
  *   role in step one never reads the file again.
  */
+import { boundedJson } from "./bounded-json";
 import { isPlainObject, type DatasetRecord } from "./record-source";
 
 /**
@@ -334,13 +335,15 @@ function firstRecordCell(value: unknown): FirstRecordCell {
     const text = headOf(value, PREVIEW_TEXT_MAX);
     return { kind: "text", text, length: value.length, truncated: text.length < value.length };
   }
-  const full = JSON.stringify(value, null, 2);
-  const json = headOf(full, PREVIEW_TEXT_MAX);
+  // Never the whole JSON: a huge nested value would cost the Worker its memory.
+  const { text, truncated } = boundedJson(value, PREVIEW_TEXT_MAX);
+  const json = headOf(text, PREVIEW_TEXT_MAX);
   return {
     kind: "raw",
     json,
-    length: full.length,
-    truncated: json.length < full.length,
+    // Exact when the whole JSON fit; when cut, at least the characters read (design D4).
+    length: text.length,
+    truncated,
     turns: isObjectArray(value) ? previewTurns(value) : null,
   };
 }

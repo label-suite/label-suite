@@ -2,7 +2,7 @@
  * The bounded views the Worker builds of a file's first records: every
  * string is capped, so an enormous record costs the page a few kilobytes.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   CELL_RAW_MAX,
@@ -141,7 +141,8 @@ describe("firstRecordView (the step-two preview's first record, design D4)", () 
       {
         kind: "raw",
         json: json.slice(0, PREVIEW_TEXT_MAX),
-        length: json.length,
+        // Cut: at least the characters read, never the whole JSON's length (design D4).
+        length: PREVIEW_TEXT_MAX + 1,
         truncated: true,
         turns: null,
       },
@@ -224,5 +225,56 @@ describe("firstRecordView (the step-two preview's first record, design D4)", () 
     const view = firstRecordView({ text: HUGE, turns: [{ text: HUGE }] }, ["text", "turns"]);
 
     expect(JSON.stringify(view).length).toBeLessThan(5_000);
+  });
+});
+
+describe("firstRecordView: a large non-string value is never serialized whole", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("matches the indented JSON of small values exactly", () => {
+    const values: unknown[] = [
+      { a: 1, b: [true, false, null], c: { d: 'x\n"y' }, e: [], f: {} },
+      [1.5, -0, 1e21, "😀"],
+      42,
+      false,
+    ];
+    for (const value of values) {
+      const [cell] = firstRecordView({ v: value }, ["v"]).cells;
+      expect(cell).toMatchObject({
+        kind: "raw",
+        json: JSON.stringify(value, null, 2),
+        truncated: false,
+      });
+    }
+  });
+
+  it("cuts a large nested value after the first 500 characters without building its whole JSON", () => {
+    const huge = Array.from({ length: 200_000 }, (_, i) => ({
+      id: i,
+      text: "字".repeat(50),
+      tags: ["a", "b"],
+    }));
+    const expected = JSON.stringify(huge.slice(0, 20), null, 2).slice(0, PREVIEW_TEXT_MAX);
+    const stringify = vi.spyOn(JSON, "stringify");
+
+    const [cell] = firstRecordView({ v: huge }, ["v"]).cells;
+
+    expect(cell?.kind === "raw" ? cell.json : null).toBe(expected);
+    expect(cell).toMatchObject({ kind: "raw", truncated: true });
+    // Only short strings are ever handed to JSON.stringify: never the value or a large part of it.
+    for (const [argument] of stringify.mock.calls) {
+      expect(typeof argument === "string" && argument.length <= PREVIEW_TEXT_MAX + 2).toBe(true);
+    }
+  });
+
+  it("reports at least the characters it read for a cut value", () => {
+    const [cell] = firstRecordView({ v: { long: "x".repeat(10_000) } }, ["v"]).cells;
+
+    expect(cell?.kind === "raw" ? cell.length : 0).toBeGreaterThan(PREVIEW_TEXT_MAX);
+    expect(cell?.kind === "raw" ? cell.json : "").toBe(
+      `{\n  "long": "${"x".repeat(PREVIEW_TEXT_MAX - 13)}`,
+    );
   });
 });
