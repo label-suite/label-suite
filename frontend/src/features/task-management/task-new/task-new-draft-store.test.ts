@@ -16,6 +16,7 @@ import type { DatasetWorkerPort, DatasetWorkerRequest } from "./dataset/dataset-
 import { analyzeDatasetBytes, previewDatasetPage } from "./dataset/analyze-dataset";
 import { decodeDatasetText } from "./dataset/record-source";
 import type { FieldRole } from "./field-role";
+import { OPTIONS_EN, OPTIONS_ZH } from "./task-new-fixtures.test-helper";
 import {
   addDatasetFiles,
   clearTaskNewDraft,
@@ -29,6 +30,7 @@ import {
   setDialogueEnabled,
   setFieldRole,
   setInputTypeKey,
+  setOutputSetting,
   setOutputTypeKeys,
   setRecordSource,
   setStep,
@@ -413,6 +415,101 @@ describe("output types", () => {
     setCategoryKeys(["cat_b"]);
 
     expect(getTaskNewDraft().outputTypeKeys).toEqual(["out_b1"]);
+  });
+});
+
+describe("step-two settings (第二步的設定在換步與切換頁籤時保留)", () => {
+  beforeEach(() => {
+    setTaskNewOptions(OPTIONS_ZH);
+    setCategoryKeys(["sequence", "generation"]);
+  });
+
+  it("builds each chosen output type's defaults on entering step two", () => {
+    setOutputTypeKeys(["sequence_tagging", "free_text"]);
+    expect(getTaskNewDraft().outputSettings).toEqual({});
+
+    setStep(2);
+
+    const settings = getTaskNewDraft().outputSettings;
+    expect(Object.keys(settings)).toEqual(["sequence_tagging", "free_text"]);
+    expect(settings.free_text).toEqual({
+      input_instruction: "請閱讀以下內容",
+      output_instruction: "請輸入回答",
+      max_length: 512,
+      allow_bypass: true,
+    });
+  });
+
+  it("取消一種只移除那一種: dropping one output type removes only its settings", () => {
+    setOutputTypeKeys(["sequence_tagging", "free_text"]);
+    setStep(2);
+    setOutputSetting("sequence_tagging", "snap_unit", "word");
+    setStep(1);
+
+    setOutputTypeKeys(["sequence_tagging"]);
+
+    expect(Object.keys(getTaskNewDraft().outputSettings)).toEqual(["sequence_tagging"]);
+    expect(getTaskNewDraft().outputSettings.sequence_tagging?.snap_unit).toBe("word");
+  });
+
+  it("drops the settings of a category's output types when the category is dropped", () => {
+    setOutputTypeKeys(["sequence_tagging", "free_text"]);
+    setStep(2);
+    setStep(1);
+
+    setCategoryKeys(["generation"]);
+
+    expect(Object.keys(getTaskNewDraft().outputSettings)).toEqual(["free_text"]);
+  });
+
+  it("回第一步再回來保留: keeps edited settings when going back to step one and on again", () => {
+    setOutputTypeKeys(["free_text"]);
+    setStep(2);
+    setOutputSetting("free_text", "input_instruction", "請讀文章");
+
+    setStep(1);
+    setOutputTypeKeys(["free_text", "sequence_tagging"]);
+    setStep(2);
+
+    const settings = getTaskNewDraft().outputSettings;
+    expect(settings.free_text?.input_instruction).toBe("請讀文章");
+    expect(settings.sequence_tagging?.snap_unit).toBe("character");
+  });
+
+  it("takes default texts in the language of entering step two, and keeps them after a switch", () => {
+    setOutputTypeKeys(["free_text"]);
+    setTaskNewOptions(OPTIONS_EN);
+
+    setStep(2);
+    expect(getTaskNewDraft().outputSettings.free_text?.input_instruction).toBe(
+      "Read the following content",
+    );
+
+    setTaskNewOptions(OPTIONS_ZH);
+    setStep(1);
+    setStep(2);
+    expect(getTaskNewDraft().outputSettings.free_text?.input_instruction).toBe(
+      "Read the following content",
+    );
+  });
+
+  it("moves on to step three", () => {
+    setOutputTypeKeys(["free_text"]);
+    setStep(2);
+
+    setStep(3);
+
+    expect(getTaskNewDraft().step).toBe(3);
+  });
+
+  it("清除後是空的: clearing empties the settings", () => {
+    setOutputTypeKeys(["free_text"]);
+    setStep(2);
+
+    clearTaskNewDraft();
+
+    expect(getTaskNewDraft().outputSettings).toEqual({});
+    expect(getTaskNewDraft().step).toBe(1);
   });
 });
 

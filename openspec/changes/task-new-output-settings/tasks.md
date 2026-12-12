@@ -83,7 +83,7 @@
 ## 3. 前端：第二步的純規則、Worker 檢視與 store
 
 - [x] 3.1 檢查規則（D1；ui-design §元件樹 非畫面程式 `validate-label-config.ts`；api-contract §共用的檢查規則；spec `task-label-config`「第二步的設定檢查」「檢查結果有固定的代碼與位置」「序列標註不接受允許重疊」）：新增 `frontend/src/features/task-management/task-new/label-config/validate-label-config.ts`（輸入宣告與一份設定，回 `{ outputType, path, code }[]`，排序同後端；不改輸入）。先寫轉換輔助 `label-config/validation-cases.test-helper.ts` 的 `declarationFromCase(declaration)`（D1），再寫 `validate-label-config.test.ts`：以相對路徑 import `backend/tests/unit/task/output_settings_cases.json`，經 `declarationFromCase` 轉換後以 `each` 逐筆比對；另以 `?raw` 讀 `backend/app/modules/task/output_settings.json` 核對 `task-new-fixtures.test-helper.ts` 的替身宣告與正式宣告一致；`[03-02-S150]` 的規則那一半；「標籤名稱重複不擋」。驗證：`pnpm --filter frontend test src/features/task-management/task-new/label-config/validate-label-config.test.ts`。[@frontend-developer]
-- [ ] 3.2 設定值、讀進舊設定與 store（D5、D6；ui-design §狀態管理；spec `task-creation`「第二步的設定在換步與切換頁籤時保留」、`task-label-config`「讀進帶舊設定的設定會清掉它」「自由文字沒有顯示參考答案的設定」）：
+- [x] 3.2 設定值、讀進舊設定與 store（D5、D6；ui-design §狀態管理；spec `task-creation`「第二步的設定在換步與切換頁籤時保留」、`task-label-config`「讀進帶舊設定的設定會清掉它」「自由文字沒有顯示參考答案的設定」）：
   - 新增 `label-config/output-config.ts`：`defaultSettings(declaration, locale)`（深拷貝）、`normalizeLoadedSettings(declaration, settings, locale)`。
   - 修改 `task-new/task-new-draft-store.ts`：加 `outputSettings`；`setOutputTypeKeys` 時新加的用預設值、取消的刪掉、保留的不動；`setOutputSetting(outputType, key, value)`；`setStep` 收 `1 | 2 | 3`；清除時一併清掉。
   - 先寫測試：`label-config/output-config.test.ts`（`[03-02-S153]` 的規則那一半：讀進舊設定被移除並補說明預設值、檢查沒有問題；「空白的說明不被補值」；`[03-02-S152]` 的設定那一半：預設的自由文字設定恰好四個鍵）；`task-new/task-new-draft-store.test.ts` 擴充（取消一種只移除那一種、回第一步再回來保留、清除後是空的、預設文字取進第二步時的語言）。
