@@ -107,6 +107,26 @@
       "note": "Both layers fully verify the Then; e2e owns it because being taken back to the sign-in page is something only the browser journey can observe."
     },
     {
+      "id": "03-02-S143",
+      "owner": "unit",
+      "note": "The backend integration test serves a stand-in eighth output type from configuration and the frontend page test (through the real router) shows it in step one and step two; unit owns it because the Then is what the creator sees on screen."
+    },
+    {
+      "id": "03-02-S150",
+      "owner": "unit",
+      "note": "Both checkers verify the rule on the shared case list (backend output_settings_cases, frontend validate-label-config); unit owns it. The settings-content-area trigger is #761's (partial, added by ops after acceptance)."
+    },
+    {
+      "id": "03-02-S151",
+      "owner": "unit",
+      "note": "The backend unit test checks the declaration has no allow_overlapping field and the frontend panel test checks the panel has no such switch; unit owns it, both are unit-level."
+    },
+    {
+      "id": "03-02-S152",
+      "owner": "unit",
+      "note": "The backend unit test checks the reference-answer keys are only retired keys and the frontend tests check the panel and the default settings carry none; unit owns it."
+    },
+    {
       "id": "07-01-S69",
       "owner": "e2e",
       "note": "Both layers fully verify the Then; e2e owns it because the Then is what the browser shows after a real sidebar navigation re-checks the session and lands on the sign-in page, with the trace id line and no internal code or path (error-trace-id #941)."
