@@ -109,6 +109,16 @@ test.describe("第二步的主要旅程", () => {
     ).toEqual(["span_tagging", "single_choice"]);
     await expect(sourceText(page)).toHaveText("句子 1");
     await expect(action(page, "下一步")).toBeEnabled();
+    // 1470: settings left and preview right, top-aligned, no red with the defaults.
+    const settingsTitle = await boxOf(page.getByRole("heading", { name: "標記設定", exact: true }));
+    const previewTitle = await boxOf(page.getByRole("heading", { name: "標記預覽", exact: true }));
+    expect(previewTitle.x).toBeGreaterThan(settingsTitle.x + settingsTitle.width);
+    expect(Math.abs(previewTitle.y - settingsTitle.y)).toBeLessThan(1);
+    await expect(page.getByTestId("label-config-workspace")).toHaveAttribute(
+      "data-layout",
+      "columns",
+    );
+    await expect(page.getByTestId("step-two-blocker")).toHaveCount(0);
 
     const per = page.getByRole("textbox", { name: "標籤類型 1" });
     await per.fill("PERSON");
@@ -153,7 +163,7 @@ test.describe("第二步的主要旅程", () => {
     await expect(page.getByText("尚無任務")).toBeVisible();
   });
 
-  test("第二步的設定與試標不進瀏覽器儲存: no label name or trial answer in any storage", async ({
+  test("第二步的設定與試標不進瀏覽器儲存, 切回頁籤還原第二步的設定: nothing stored, and the settings come back after the dashboard", async ({
     page,
   }) => {
     await arrive(page);
@@ -216,23 +226,16 @@ test.describe("第二步的主要旅程", () => {
     expect(stored).not.toContain("機密標籤");
     expect(stored).not.toContain("試答");
     await expect(page).toHaveURL(pathIs("/task-management/task-new"));
-  });
 
-  test("切回頁籤還原第二步的設定: the dashboard asks nothing, and back on New Task step two is kept", async ({
-    page,
-  }) => {
-    await arrive(page);
-    await reachStepTwo(page, [["分類", "radio", "單一標籤"]], datasetUpload("array"));
-    await page.getByRole("textbox", { name: "標籤選項 1" }).fill("正面");
+    // Switching to the dashboard asks nothing; back on New Task, step two and its settings are kept.
     await page.getByRole("button", { name: "neutral", exact: true }).click();
-
     await mainNav(page).getByRole("link", { name: "儀表板" }).click();
     await expect(page).toHaveURL(pathIs(LANDING_PATH));
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await newTaskTab(page).click();
 
     await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "標籤選項 1" })).toHaveValue("正面");
+    await expect(page.getByRole("textbox", { name: "標籤選項 1" })).toHaveValue("機密標籤");
     await expect(page.getByRole("button", { name: "neutral", exact: true })).toHaveAttribute(
       "aria-pressed",
       "false",
@@ -241,21 +244,6 @@ test.describe("第二步的主要旅程", () => {
 });
 
 test.describe("第二步的版面", () => {
-  test("1470: settings left and preview right, equal and top-aligned, no red", async ({ page }) => {
-    await arrive(page);
-    await reachStepTwo(page, [["分類", "radio", "單一標籤"]], datasetUpload("array"));
-
-    const settings = await boxOf(page.getByRole("heading", { name: "標記設定", exact: true }));
-    const preview = await boxOf(page.getByRole("heading", { name: "標記預覽", exact: true }));
-    expect(preview.x).toBeGreaterThan(settings.x + settings.width);
-    expect(Math.abs(preview.y - settings.y)).toBeLessThan(1);
-    await expect(page.getByTestId("label-config-workspace")).toHaveAttribute(
-      "data-layout",
-      "columns",
-    );
-    await expect(page.getByTestId("step-two-blocker")).toHaveCount(0);
-  });
-
   test("390: settings above the preview, both full width, no side scroll", async ({ page }) => {
     await arrive(page, PHONE);
     await reachStepTwo(page, [["分類", "radio", "單一標籤"]], datasetUpload("array"));
