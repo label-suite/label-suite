@@ -593,6 +593,7 @@ namespace：`taskNew`（沿用）。第二步的字放在 `taskNew` 的 `labelCo
 | M11  | 對話串預覽               | 最多列 50 則（預算不夠時更少），有沒列出的則時最後一列顯示「…還有 {n} 則發言未顯示」；原型 `renderDialogueThread` 列 20 則後無聲截斷                                                     | 上限依 design D4；規格補充條不允許讓建立者以為內容就這麼多，無聲截斷會誤導；文案原型沒有，採本份提案                                               | 主 session（planning review），2026-12-12    |
 | M12  | 關係識別預覽             | 產品畫面畫空的建構器，沒有高亮實體；原型以資料集帶入的實體高亮                                                                                                                           | 實體來源屬 #761 的預填；本單不另造規格沒有的示範實體                                                                                               | 主 session，clarification Q17，2026-12-12    |
 | M13  | 預覽                     | 第一筆的某一欄太大而被省略時，顯示「這一欄內容太大，無法預覽」；原型沒有這個狀態                                                                                                         | design D4 的預算只能放剩下的空間，放不下的欄位不帶內容；畫成空白會和「資料是空的」混淆，也可能讓建立者以為輸入欄位沒有值。文案原型沒有，採本份提案 | 主 session（planning re-review），2026-12-12 |
+| M14  | 面板序號徽章             | 徽章數字字級是 12px（`--text-label`）；原型 `.output-type-index-badge` 是 11px。其餘相同：20px 圓形、`--color-primary` 底、`--color-on-cta` 字（尺寸量測見 `acceptance.md`，9e124a66）   | `tokens.css` 沒有 11px 的字級，依 frontend-skeleton clarification Q17 取最近的既有刻度，不寫死值                                                   | 主 session，2026-12-12                       |
 
 ## clarification 決議
 
