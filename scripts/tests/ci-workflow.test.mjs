@@ -8,7 +8,10 @@
 // plus the scenario-coverage wiring of #820.
 // C7 includes the header comparison, the production browser check and the failure-only report upload.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -33,17 +36,18 @@ const ALWAYS_RUN_JOBS = [
 
 /**
  * Jobs that run only when `changes` says their paths changed, and the output each
- * reads (issue #823). The five code-group jobs read `code` or a widening of it.
+ * reads (issue #823). The three backend jobs read `backend` (issue #1039); coverage reads
+ * `frontend`, whose paths include every path of `backend`, plus the backend jobs' results.
  */
 const CONDITIONAL_JOBS = {
   hooks: "hooks",
   "docs-site": "docs_site",
-  "backend-sqlite": "code",
-  "backend-postgres": "code",
-  "backend-redis": "code",
+  "backend-sqlite": "backend",
+  "backend-postgres": "backend",
+  "backend-redis": "backend",
   frontend: "frontend",
   e2e: "e2e",
-  coverage: "code",
+  coverage: "frontend",
   "api-contract": "api_contract",
   "scripts-tests": "scripts",
   "scripts-tests-windows": "scripts",
@@ -163,29 +167,39 @@ describe("conditional jobs read their own changes output (issue #823)", () => {
     }
   });
 
-  test("coverage runs when the four test jobs succeeded and changes failed or said code", () => {
+  // The job-level if must not filter on the backend results: a job skipped by its if reports
+  // as passing to the ruleset, so an illegal mix (one backend job skipped, or failed) has to
+  // reach the first step, which fails the job (issue #1039 review).
+  test("coverage starts whenever frontend succeeded on a relevant change, whatever the backend did", () => {
     const condition = String(job("coverage").if).replace(/\s+/g, " ").trim();
     assert.equal(
       condition,
-      "${{ !cancelled() && needs.backend-sqlite.result == 'success'" +
-        " && needs.backend-postgres.result == 'success'" +
-        " && needs.backend-redis.result == 'success'" +
-        " && needs.frontend.result == 'success'" +
-        " && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}",
+      "${{ !cancelled() && needs.frontend.result == 'success'" +
+        " && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}",
     );
+    assert.doesNotMatch(condition, /backend/);
   });
 
-  test("the six code-group jobs share the code condition, widened only for frontend and e2e", () => {
-    for (const name of [
-      "backend-sqlite",
-      "backend-postgres",
-      "backend-redis",
-      "frontend",
-      "e2e",
-      "coverage",
-    ]) {
-      assert.match(String(job(name).if), /needs\.changes\.outputs\.(code|frontend|e2e) == 'true'/);
+  // A cancelled workflow never reaches coverage's first step. That is safe: the required backend
+  // checks then report cancelled, not success or skipped, so the ruleset still blocks the merge.
+  test("coverage does not start in a cancelled workflow, so it never reports a pass there", () => {
+    assert.match(String(job("coverage").if), /^\$\{\{ !cancelled\(\)/);
+    assert.doesNotMatch(String(job("coverage").if), /always\(\)/);
+  });
+
+  test("the three backend jobs share the backend condition (issue #1039)", () => {
+    for (const name of ["backend-sqlite", "backend-postgres", "backend-redis"]) {
+      assert.equal(job(name).if, changesCondition("backend"), name);
     }
+  });
+
+  test("frontend and e2e keep their own wider conditions, so a frontend-only change still runs them", () => {
+    assert.equal(job("frontend").if, changesCondition("frontend"));
+    assert.equal(job("e2e").if, changesCondition("e2e"));
+  });
+
+  test("no job reads the removed code output", () => {
+    assert.doesNotMatch(JSON.stringify(workflow), /outputs\.code\b/);
   });
 });
 
@@ -1275,6 +1289,148 @@ describe("C3: coverage", () => {
     assert.equal("working-directory" in step, false, "it runs from the repository root");
     assert.equal("continue-on-error" in step, false);
     assert.equal("if" in step, false);
+  });
+
+  // Issue #1039 item 2: when the backend jobs were skipped, the backend is not re-measured.
+  const MEASURED = "steps.backend.outputs.measured == 'true'";
+  const decideStep = () => job("coverage").steps.find((step) => step.id === "backend");
+
+  /** Run the decide step's script under bash with the given needs results; return outputs. */
+  function decide(env) {
+    const dir = mkdtempSync(join(tmpdir(), "coverage-decide-"));
+    const output = join(dir, "output.txt");
+    writeFileSync(output, "");
+    try {
+      const r = spawnSync("bash", ["-c", decideStep().run], {
+        encoding: "utf8",
+        env: { ...process.env, ...env, GITHUB_OUTPUT: output },
+      });
+      return { status: r.status, out: r.stdout + r.stderr, written: readFileSync(output, "utf8") };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  test("the first step decides whether the backend was measured, from the needs results", () => {
+    const step = decideStep();
+    assert.ok(step, "coverage has no step with id backend");
+    assert.equal(job("coverage").steps.indexOf(step), 0);
+    assert.equal("if" in step, false);
+    assert.deepEqual(step.env, {
+      SQLITE: "${{ needs.backend-sqlite.result }}",
+      POSTGRES: "${{ needs.backend-postgres.result }}",
+      REDIS: "${{ needs.backend-redis.result }}",
+      CHANGES: "${{ needs.changes.result }}",
+      BACKEND_CHANGED: "${{ needs.changes.outputs.backend }}",
+    });
+  });
+
+  const SUCCESS = { SQLITE: "success", POSTGRES: "success", REDIS: "success" };
+  const SKIPPED = { SQLITE: "skipped", POSTGRES: "skipped", REDIS: "skipped" };
+  for (const [label, env, expected] of [
+    [
+      "all three backend jobs succeeded",
+      { ...SUCCESS, CHANGES: "success", BACKEND_CHANGED: "true" },
+      "true",
+    ],
+    [
+      "changes failed and the backend jobs ran",
+      { ...SUCCESS, CHANGES: "failure", BACKEND_CHANGED: "" },
+      "true",
+    ],
+    [
+      "all three skipped because the backend group did not change",
+      { ...SKIPPED, CHANGES: "success", BACKEND_CHANGED: "false" },
+      "false",
+    ],
+  ]) {
+    test(`decide: ${label} gives measured=${expected}`, () => {
+      const r = decide(env);
+      assert.equal(r.status, 0, r.out);
+      assert.equal(r.written, `measured=${expected}\n`);
+    });
+  }
+
+  for (const [label, env] of [
+    [
+      "one backend job skipped, the others succeeded",
+      { ...SUCCESS, REDIS: "skipped", CHANGES: "success", BACKEND_CHANGED: "true" },
+    ],
+    [
+      "all skipped although the backend group changed",
+      { ...SKIPPED, CHANGES: "success", BACKEND_CHANGED: "true" },
+    ],
+    [
+      "all skipped while changes did not succeed",
+      { ...SKIPPED, CHANGES: "failure", BACKEND_CHANGED: "" },
+    ],
+    [
+      "a backend job failed",
+      { ...SUCCESS, POSTGRES: "failure", CHANGES: "success", BACKEND_CHANGED: "true" },
+    ],
+    // Not a cancelled workflow: coverage's `!cancelled()` keeps it from starting then (see the
+    // job-level condition test). This is one job ending cancelled while the run goes on; GitHub
+    // has no per-job cancel, so a job-level timeout is the only route, and it is illegal anyway.
+    [
+      "a single backend job ended cancelled while the workflow continued",
+      { ...SUCCESS, SQLITE: "cancelled", CHANGES: "success", BACKEND_CHANGED: "true" },
+    ],
+    [
+      "one skipped and one failed while the backend group did not change",
+      { ...SKIPPED, REDIS: "failure", CHANGES: "success", BACKEND_CHANGED: "false" },
+    ],
+  ]) {
+    test(`decide: ${label} fails the job`, () => {
+      const r = decide(env);
+      assert.notEqual(r.status, 0);
+      assert.equal(r.written, "");
+      assert.match(r.out, /::error::Unexpected backend results/);
+    });
+  }
+
+  test("every backend-only step runs only when the backend was measured", () => {
+    const steps = job("coverage").steps;
+    const backendOnly = [
+      steps.find((step) => String(step.uses).startsWith("astral-sh/setup-uv@")),
+      steps[requireStep("coverage", /\buv sync --locked\b/)],
+      ...steps.filter(
+        (step) =>
+          String(step.uses).startsWith("actions/download-artifact@") &&
+          String(step.with?.name).startsWith("coverage-backend-"),
+      ),
+      steps[requireStep("coverage", combine)],
+      steps[requireStep("coverage", /\bcoverage json\b/)],
+    ];
+    assert.equal(backendOnly.length, 7);
+    for (const step of backendOnly) assert.equal(step?.if, MEASURED, JSON.stringify(step));
+  });
+
+  test("the frontend download, the base baseline and both checks run either way", () => {
+    const steps = job("coverage").steps;
+    const always = [
+      steps.find((step) => step.with?.name === "coverage-frontend"),
+      steps[
+        requireStep("coverage", /git show "?origin\/\$\{?BASE_REF\}?"?:coverage-baseline\.json/)
+      ],
+      steps[requireStep("coverage", /check-coverage\.mjs\b/)],
+      steps[requireStep("coverage", /node scripts\/check-critical-coverage\.mjs\b/)],
+    ];
+    for (const step of always) assert.equal("if" in step, false, JSON.stringify(step));
+  });
+
+  test("both checks pass --backend when measured and --skip-backend otherwise", () => {
+    const steps = job("coverage").steps;
+    for (const pattern of [
+      /check-coverage\.mjs\b/,
+      /node scripts\/check-critical-coverage\.mjs\b/,
+    ]) {
+      const step = steps[requireStep("coverage", pattern)];
+      assert.equal(step.env?.BACKEND_MEASURED, "${{ steps.backend.outputs.measured }}");
+      assert.match(
+        step.run,
+        /if \[ "\$BACKEND_MEASURED" = "true" \]; then\s+\w+\+?=\(--backend backend\/coverage\.json\)\s+else\s+\w+\+?=\(--skip-backend\)\s+fi/,
+      );
+    }
   });
 
   test("the job asks for no permission beyond the workflow's contents: read", () => {

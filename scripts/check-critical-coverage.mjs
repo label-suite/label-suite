@@ -4,7 +4,7 @@
 //
 //   node scripts/check-critical-coverage.mjs \
 //     --list critical-coverage.json \
-//     --backend backend/coverage.json \
+//     (--backend backend/coverage.json | --skip-backend) \
 //     --frontend frontend/coverage/coverage-summary.json \
 //     [--root <repository root, default: the current directory>]
 //
@@ -21,6 +21,11 @@
 // a listed file or directory is not in the report (a missing file is not in it);
 // the list holds anything but the authentication and authorization items.
 //
+// --skip-backend is for a run whose backend tests were skipped because no file the backend
+// tests read changed (scripts/ci-changed-paths.mjs, the backend group): the backend tier is
+// then not re-measured and each item prints a SKIP line for it; the frontend tier is judged
+// as usual, and the list is still validated for both tiers.
+//
 // Exit codes: 0 every item and tier meets the threshold; 1 at least one failure;
 // 2 usage error or an unreadable input file.
 import { existsSync, readFileSync } from "node:fs";
@@ -31,7 +36,7 @@ import { fileURLToPath } from "node:url";
 export const ITEMS = ["authentication", "authorization"];
 const TIERS = ["backend", "frontend"];
 const OPTIONS = ["--list", "--backend", "--frontend", "--root"];
-const REQUIRED = ["--list", "--backend", "--frontend"];
+const REQUIRED = ["--list", "--frontend"];
 
 /** Float slack so a value sitting exactly on the threshold passes. */
 const EPSILON = 1e-9;
@@ -40,9 +45,13 @@ class UsageError extends Error {}
 
 /** Parse argv into an options object; throw UsageError on unknown or incomplete options. */
 export function parseArgs(argv) {
-  const options = {};
+  const options = { skipBackend: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
+    if (arg === "--skip-backend") {
+      options.skipBackend = true;
+      continue;
+    }
     if (!OPTIONS.includes(arg)) throw new UsageError(`unknown option ${arg}`);
     const value = argv[i + 1];
     if (value === undefined || value.startsWith("--")) throw new UsageError(`${arg} needs a value`);
@@ -50,6 +59,10 @@ export function parseArgs(argv) {
     i += 1;
   }
   const missing = REQUIRED.filter((name) => options[name] === undefined);
+  if (options.skipBackend && options["--backend"] !== undefined) {
+    throw new UsageError("--backend and --skip-backend cannot be used together");
+  }
+  if (!options.skipBackend && options["--backend"] === undefined) missing.splice(1, 0, "--backend");
   if (missing.length > 0) throw new UsageError(`missing ${missing.join(", ")}`);
   return options;
 }
@@ -129,13 +142,20 @@ function matching(entry, files) {
   return [...files.entries()].filter(([path]) => path.startsWith(directory)).map(([, v]) => v);
 }
 
-/** Judge every item and tier. Returns { lines, failed } with one line per result or problem. */
+/**
+ * Judge every item and tier. Returns { lines, failed } with one line per result or problem.
+ * A tier whose report is absent from `reports` was not re-measured and gets a SKIP line.
+ */
 export function evaluate(list, reports) {
   const lines = [];
   let failed = false;
   for (const item of list.items) {
     for (const tier of TIERS) {
       const files = reports[tier];
+      if (files === undefined) {
+        lines.push(`SKIP ${item.id} ${tier}: not re-measured (--skip-${tier})`);
+        continue;
+      }
       let total = 0;
       let covered = 0;
       let incomplete = false;
@@ -179,9 +199,11 @@ export function main(argv, { stdout = process.stdout, stderr = process.stderr } 
       return 1;
     }
     reports = {
-      backend: backendBranches(readJson(options["--backend"], "backend coverage report")),
       frontend: frontendBranches(readJson(options["--frontend"], "frontend coverage report"), root),
     };
+    if (!options.skipBackend) {
+      reports.backend = backendBranches(readJson(options["--backend"], "backend coverage report"));
+    }
   } catch (error) {
     if (!(error instanceof UsageError)) throw error;
     stderr.write(`check-critical-coverage: ${error.message}\n`);

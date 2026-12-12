@@ -37,6 +37,11 @@ const GLOBAL_EXACT = new Set([
   "coverage-baseline.json",
   "critical-coverage.json",
   "scripts/ci-changed-paths.mjs",
+  // Every job that sets up Node reads its version from here, the backend jobs included.
+  ".nvmrc",
+  // ruff check (backend jobs) honours every .gitignore up to the repository root, and
+  // scripts/tests/check.test.mjs runs `git check-ignore`.
+  ".gitignore",
 ]);
 const GLOBAL_PREFIXES = [".github/"];
 
@@ -53,15 +58,47 @@ const COMPOSE_BASENAMES = new Set(["Dockerfile", ".dockerignore"]);
 const COMPOSE_PREFIXES = ["backend/", "frontend/", "e2e/public-entry/", "e2e/shared/"];
 
 /**
- * The code group: backend-sqlite, backend-postgres, backend-redis, frontend, coverage
- * and e2e share it. The three coverage and skip gates are in it so a change to one runs the real
- * gate, not only its unit tests.
+ * The three coverage and skip gates. Every job in the backend and frontend groups runs one of
+ * them, so a change to one runs the real gate, not only its unit tests.
  */
-const CODE_EXACT = [
+const GATE_SCRIPTS = [
   "scripts/check-coverage.mjs",
   "scripts/check-critical-coverage.mjs",
   "scripts/check-junit-skips.mjs",
 ];
+/**
+ * The backend group: backend-sqlite, backend-postgres and backend-redis. It lists every file the
+ * backend jobs read, including the ones outside backend/: the status-label test compares the
+ * backend's labels with the frontend's locale files. The workflow, the lockfiles and the Node
+ * version (.nvmrc) are global triggers, which run this group too.
+ */
+/**
+ * Python tool configs at the repository root. None exists today; ruff, mypy, pytest and uv also
+ * look in the parent directories of backend/, so creating one could change the backend jobs.
+ */
+const ROOT_PYTHON_CONFIGS = [
+  "pyproject.toml",
+  "ruff.toml",
+  ".ruff.toml",
+  "mypy.ini",
+  ".mypy.ini",
+  "setup.cfg",
+  "pytest.ini",
+  "tox.ini",
+  ".importlinter",
+  "uv.toml",
+  ".python-version",
+];
+const BACKEND_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS];
+const BACKEND_PREFIXES = ["backend/", "frontend/src/lib/i18n/locales/"];
+/** The backend matcher, exported so the tests can check every path of it. */
+export const BACKEND_GROUP = { exact: BACKEND_EXACT, prefixes: BACKEND_PREFIXES };
+/**
+ * The frontend group (frontend, coverage) and the base of the e2e group. It holds every path of
+ * the backend group, because coverage reads `frontend` and also judges the backend jobs' result:
+ * a path that ran only the backend would skip coverage.
+ */
+const CODE_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS];
 const CODE_PREFIXES = ["backend/", "frontend/"];
 /** The token source, read by the frontend's token extraction and by the dashboard e2e journey. */
 const DESIGN_TOKENS = "design/system/tokens/";
@@ -77,7 +114,7 @@ const STYLE_COMPARISON = [
  * `exact` or starts with one of `prefixes`; `compose` keeps its own matcher.
  */
 const TABLE = {
-  code: { exact: CODE_EXACT, prefixes: CODE_PREFIXES },
+  backend: BACKEND_GROUP,
   frontend: { exact: CODE_EXACT, prefixes: [...CODE_PREFIXES, DESIGN_TOKENS] },
   e2e: {
     exact: [...CODE_EXACT, ...STYLE_COMPARISON],
@@ -92,8 +129,8 @@ const TABLE = {
     prefixes: ["backend/", "frontend/src/api/"],
   },
   docs_site: { exact: [], prefixes: ["docs/", ".notecraft/", "design/"] },
-  // scripts/tests/check.test.mjs runs `git check-ignore`, so .gitignore is a scripts input.
-  scripts: { exact: [".gitignore"], prefixes: ["scripts/"] },
+  // .gitignore, a scripts input too, is a global trigger.
+  scripts: { exact: [], prefixes: ["scripts/"] },
   hooks: {
     exact: ["AGENTS.md", "CLAUDE.md"],
     prefixes: [

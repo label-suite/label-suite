@@ -222,3 +222,47 @@ test("a missing option or an unreadable report is a usage error, exit 2", () => 
   assert.equal(missingReport.status, 2);
   assert.match(missingReport.output, /backend coverage report not found/);
 });
+
+// --skip-backend: the backend tests were skipped because no file they read changed
+// (scripts/ci-changed-paths.mjs, the backend group), so the backend tier is not re-measured.
+
+const skipBackendArgs = () => [
+  "--list",
+  join(dir, "critical-coverage.json"),
+  "--skip-backend",
+  "--frontend",
+  join(dir, "reports/frontend.json"),
+  "--root",
+  dir,
+];
+
+test("--skip-backend judges the frontend tier only and prints a SKIP line for each backend tier", () => {
+  const { status, output } = run({ args: skipBackendArgs() });
+
+  assert.equal(status, 0, output);
+  for (const item of ["authentication", "authorization"]) {
+    assert.match(output, new RegExp(`SKIP ${item} backend: not re-measured`));
+    assert.match(output, new RegExp(`OK ${item} frontend: branch coverage`));
+  }
+});
+
+test("--skip-backend still fails a frontend tier below the threshold", () => {
+  const { status, output } = run({
+    frontendFiles: {
+      "src/features/auth/login-form.tsx": [30, 42],
+      "src/features/auth/route-guards.tsx": [12, 12],
+    },
+    args: skipBackendArgs(),
+  });
+
+  assert.equal(status, 1);
+  assert.match(output, /FAIL authentication frontend/);
+});
+
+test("--skip-backend with --backend is a usage error, exit 2", () => {
+  const { status, output } = run({
+    args: [...skipBackendArgs(), "--backend", join(dir, "reports/backend.json")],
+  });
+  assert.equal(status, 2);
+  assert.match(output, /cannot be used together/);
+});
