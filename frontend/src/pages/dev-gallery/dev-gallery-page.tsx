@@ -20,6 +20,12 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
+import {
+  AccordionSection,
+  ColorDotSection,
+  TextareaSample,
+  TooltipSection,
+} from "./disclosure-sections";
 import { GalleryNav } from "./gallery-nav";
 import { GallerySection } from "./gallery-section";
 import { ListPrimitiveSections } from "./list-sections";
@@ -180,6 +186,7 @@ export function DevGalleryPage() {
             {catalogEntries(catalog.input.state).map(([state, demo]) => (
               <InputSample key={state} state={state} label={t(demo.labelKey ?? state)} />
             ))}
+            <TextareaSample />
           </GallerySection>
 
           <LabelSection />
@@ -206,6 +213,8 @@ export function DevGalleryPage() {
 
             <ChipSection />
           </div>
+
+          <ColorDotSection />
 
           <GallerySection
             id="alert"
@@ -267,11 +276,15 @@ export function DevGalleryPage() {
 
           <SeparatorSection />
 
+          <AccordionSection />
+
           <DialogSection />
 
           <PopoverSection />
 
           <ToastSection />
+
+          <TooltipSection />
 
           <StatesSection />
 

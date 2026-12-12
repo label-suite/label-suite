@@ -5,8 +5,9 @@
  * these records, and the completeness test compares their keys with the
  * arrays at run time. The values below without a primitive array (Button
  * states, Input states, Switch states, Card parts, the Metric, Dialog, Popover,
- * Empty, Progress, Content Tabs, List Toolbar, Data Table and Pagination samples) are
- * declared by the catalog itself.
+ * Empty, Progress, Content Tabs, List Toolbar, Data Table, Pagination, Color
+ * Dot, Accordion, Tooltip and Textarea samples) are declared by the catalog
+ * itself.
  */
 import type { AlertVariant } from "@/components/ui/alert";
 import type { BadgeVariant } from "@/components/ui/badge";
@@ -29,18 +30,26 @@ export interface Demo {
 export const buttonStateValues = ["disabled", "loading"] as const;
 /** The three Input samples. */
 export const inputStateValues = ["default", "invalid", "disabled"] as const;
+/** The Textarea sample, shown in the Input section: one labelled multi-line field. */
+export const textareaSampleValues = ["field"] as const;
 /** The Label sample: one label tied to an Input. */
 export const labelSampleValues = ["field"] as const;
 /** The Switch states (profile-settings task 8.2): off, on, disabled, and the focus outline. */
 export const switchStateValues = ["off", "on", "disabled", "focus"] as const;
+/** The Color Dot sample: one dot in a fixed sample colour (task-new-output-settings D7). */
+export const colorDotSampleValues = ["swatch"] as const;
 /** The Card sample's parts; the section count is these names joined. */
 export const cardPartValues = ["header", "content", "footer"] as const;
 /** The Metric sample: one tile with fixed label and value text (dashboard-shell D7). */
 export const metricSampleValues = ["tile"] as const;
+/** The Accordion sample: two panels that open independently (task-new-output-settings D7). */
+export const accordionSampleValues = ["panels"] as const;
 /** The Dialog sample: one button that opens a sample dialog. */
 export const dialogSampleValues = ["basic"] as const;
 /** The Popover sample: one button that opens a sample popover (workspace-tabs D11). */
 export const popoverSampleValues = ["basic"] as const;
+/** The Tooltip sample: one help button and its bubble (task-new-output-settings D7). */
+export const tooltipSampleValues = ["help"] as const;
 /**
  * The Empty samples: the panel-sized empty state, the compact one-line notice
  * and the table-cell size (empty-state.md `.empty-state-cell`).
@@ -85,12 +94,16 @@ export const traceIdLongSample = "0123456789abcdef".repeat(4);
 
 export type ButtonState = (typeof buttonStateValues)[number];
 export type InputState = (typeof inputStateValues)[number];
+export type TextareaSample = (typeof textareaSampleValues)[number];
 export type LabelSample = (typeof labelSampleValues)[number];
 export type SwitchState = (typeof switchStateValues)[number];
+export type ColorDotSample = (typeof colorDotSampleValues)[number];
 export type CardPart = (typeof cardPartValues)[number];
 export type MetricSample = (typeof metricSampleValues)[number];
+export type AccordionSample = (typeof accordionSampleValues)[number];
 export type DialogSample = (typeof dialogSampleValues)[number];
 export type PopoverSample = (typeof popoverSampleValues)[number];
+export type TooltipSample = (typeof tooltipSampleValues)[number];
 export type EmptySample = (typeof emptySampleValues)[number];
 export type ProgressSample = (typeof progressSampleValues)[number];
 export type BlockedSample = (typeof blockedSampleValues)[number];
@@ -124,6 +137,9 @@ export const variantCatalog = {
       disabled: { labelKey: "input.states.disabled" },
     } satisfies Record<InputState, Demo>,
   },
+  textarea: {
+    sample: { field: { labelKey: "textarea.label" } } satisfies Record<TextareaSample, Demo>,
+  },
   label: {
     sample: { field: { labelKey: "label.field" } } satisfies Record<LabelSample, Demo>,
   },
@@ -149,6 +165,9 @@ export const variantCatalog = {
   chip: {
     selection: { single: {}, multiple: {} } satisfies Record<ChipSelection, Demo>,
   },
+  colorDot: {
+    sample: { swatch: {} } satisfies Record<ColorDotSample, Demo>,
+  },
   alert: {
     variant: {
       info: { sampleKey: "alert.samples.info" },
@@ -166,6 +185,9 @@ export const variantCatalog = {
   separator: {
     orientation: { horizontal: {}, vertical: {} } satisfies Record<SeparatorOrientation, Demo>,
   },
+  accordion: {
+    sample: { panels: {} } satisfies Record<AccordionSample, Demo>,
+  },
   dialog: {
     sample: { basic: {} } satisfies Record<DialogSample, Demo>,
   },
@@ -179,6 +201,9 @@ export const variantCatalog = {
       warning: { sampleKey: "toast.samples.warning" },
       error: { sampleKey: "toast.samples.error" },
     } satisfies Record<ToastVariant, Demo>,
+  },
+  tooltip: {
+    sample: { help: {} } satisfies Record<TooltipSample, Demo>,
   },
   skeleton: {
     animation: { pulse: {}, shimmer: {} } satisfies Record<SkeletonAnimation, Demo>,
@@ -221,8 +246,10 @@ export function galleryItem(component: string, axis: string, value: string): str
 }
 
 /**
- * The twenty-three sections, in page order; ids are the anchors the nav links
- * to. Chip follows Badge and Progress follows Skeleton · Empty (task-new-basics D8).
+ * The twenty-six sections, in page order; ids are the anchors the nav links
+ * to. Chip follows Badge and Progress follows Skeleton · Empty (task-new-basics
+ * D8); Color Dot follows Chip, Accordion follows Separator and Tooltip follows
+ * Toast (task-new-output-settings D7).
  */
 export const gallerySections = [
   "button",
@@ -231,13 +258,16 @@ export const gallerySections = [
   "switch",
   "badge",
   "chip",
+  "color-dot",
   "alert",
   "card",
   "metric",
   "separator",
+  "accordion",
   "dialog",
   "popover",
   "toast",
+  "tooltip",
   "states",
   "progress",
   "sheet",
