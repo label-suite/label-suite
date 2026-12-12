@@ -49,7 +49,7 @@ model: opus
 - [ ] system-design 的 Sequence Diagram 與 contract 一致（路徑、欄位、錯誤）
 - [ ] ui-design 的每個資料區塊都對得到 contract 的 operationId，四種狀態齊全
 - [ ] **UI 變更有「版面與控制項對照」**：每一列都能在瀏覽器驗證，並標明原型視圖（handoff manifest 的 view ID 或 Ready gate 核可的 artifact）
-- [ ] **控制項的變體與底色與原型一致**：受影響的每顆有變體的控制項（主要按鈕、危險按鈕等）都寫了原型 class、前端變體與底色 token；照 `design/system/components/<元件>.md` 的對照（按鈕在 `button.md`）核對原型 class 與前端變體，元件樹與 token 對應寫的變體與它相同。不一致又沒有登記例外的，列「必須修正」
+- [ ] **控制項的變體與底色與原型一致**：受影響的每顆有變體的控制項（主要按鈕、危險按鈕等）都寫了原型 class、前端變體與底色 token；照 `design/system/components/<元件>.md` 的對照（按鈕在 `button.md`）核對原型 class 與前端變體，元件樹與 token 對應寫的變體與它相同；元件規格還沒有對照時，直接比對原型 CSS 用的語意 token 與前端變體用的 token，不因此停審。不一致又沒有登記例外的，列「必須修正」
 - [ ] **例外的依據有效，不只是有寫**：逐筆打開「已核可例外」的依據，確認它是 `rules.ui-design` 的四種有效依據之一（規格條文、`design-gaps.md` 條目、clarification 中維護者的決議、維護者核可的 artifact 或留言），而且那一條真的允許這個差異。**依據指回 ui-design 自己（元件樹、token 對應或其他章節）是循環引用**；以沿用既有元件、別的 change 的 ui-design 為依據也無效。這兩種都列「必須修正」，修正方向是把差異改列待決問題或照原型改
 - [ ] **代為裁定的例外分開列**：依據寫著主 session 依維護者授權裁定的，必須在「待維護者確認」表而不在「已核可例外」，否則列「必須修正」；「待維護者確認」每筆有偏離原型的理由（「維持 ui-design 的選擇」不算）、裁定者與日期。這一類本身不擋實作與合併
 - [ ] **元件樹每個元件都對到設計系統與程式位置**：引用了 `design/system/components/<元件>.md`，寫明沿用的路徑（與該規格的「程式實作」一致）或新建的位置；共用元件放 `frontend/src/components/`，沒有「由 design.md 決定」這類延後決定的位置

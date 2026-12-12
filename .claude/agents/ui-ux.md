@@ -55,7 +55,7 @@ model: opus
 - 低保真 wireframe（ASCII 或結構化描述）——**只在 prototype 沒有對應畫面時才畫**，有畫面就指過去
 - design token 對應：用途 → 語意 token
 - 響應式斷點行為與 a11y 要點（鍵盤操作、focus、label、對比）
-- **版面與控制項對照**：受本次影響的每個區塊，在每個適用斷點寫 2 到 5 條**在瀏覽器裡看得出對錯**的預期——對齊、排列、相對位置、寬度上限、顯示或隱藏、停用或唯讀（例：「桌面 1470：『儲存』在卡片內靠右」）。每條標出對應的原型視圖（`design/system/handoff/manifest.json` 的視圖 ID，或 Ready gate 核可的 artifact），與原型不同但已核可的寫進「已核可例外」並附依據。**有變體的控制項（主要按鈕、危險按鈕等）另寫元件變體與底色**：原型 class、照 `design/system/components/<元件>.md` 的原型 class 與前端變體對照得到的前端變體、底色的語意 token（例：「『新增任務』原型 `.btn-primary` → `cta` 變體，底色 `--color-cta`」；按鈕的對照表在 `design/system/components/button.md`），要與原型一致，也要與元件樹寫的變體相同。`frontend-developer` 交付前照它自檢，`acceptance-verifier` 照它在瀏覽器比對，所以寫不出可驗證預期的區塊要寫明原因，不留空
+- **版面與控制項對照**：受本次影響的每個區塊，在每個適用斷點寫 2 到 5 條**在瀏覽器裡看得出對錯**的預期——對齊、排列、相對位置、寬度上限、顯示或隱藏、停用或唯讀（例：「桌面 1470：『儲存』在卡片內靠右」）。每條標出對應的原型視圖（`design/system/handoff/manifest.json` 的視圖 ID，或 Ready gate 核可的 artifact），與原型不同但已核可的寫進「已核可例外」並附依據。**有變體的控制項（主要按鈕、危險按鈕等）另寫元件變體與底色**：原型 class、照 `design/system/components/<元件>.md` 的原型 class 與前端變體對照得到的前端變體、底色的語意 token（例：「『新增任務』原型 `.btn-primary` → `cta` 變體，底色 `--color-cta`」；按鈕的對照表在 `design/system/components/button.md`），要與原型一致，也要與元件樹寫的變體相同。元件規格還沒有對照時不停下，直接比對原型 CSS 用的語意 token 與前端變體用的 token。`frontend-developer` 交付前照它自檢，`acceptance-verifier` 照它在瀏覽器比對，所以寫不出可驗證預期的區塊要寫明原因，不留空
 - **例外分兩張表**（規則本體在 `openspec/config.yaml` 的 `rules.ui-design`）：
   - 「已核可例外」的依據只認四種：`docs/specs/` 的規格條文（規格編號加條號或 Q 編號）、`design/system/design-gaps.md` 的條目、`clarification.md` 中維護者的決議、維護者核可的 artifact 或留言（附連結）。**本份自己的元件樹、token 對應不是依據**，沿用既有元件比較方便、別的 change 的 ui-design 也不是；依據繞回本份就是循環引用，那筆差異改列待決問題
   - 主 session 依維護者概括授權代為裁定的例外寫進「待維護者確認」表，不寫進「已核可例外」；每筆寫出偏離原型的理由（「維持 ui-design 的選擇」不是理由）、裁定者與日期。你自己不能裁定例外，沒有依據也沒有主 session 裁定的差異一律列為待決問題
