@@ -37,6 +37,8 @@ const GLOBAL_EXACT = new Set([
   "coverage-baseline.json",
   "critical-coverage.json",
   "scripts/ci-changed-paths.mjs",
+  // Every job that sets up Node reads its version from here, the backend jobs included.
+  ".nvmrc",
 ]);
 const GLOBAL_PREFIXES = [".github/"];
 
@@ -53,15 +55,24 @@ const COMPOSE_BASENAMES = new Set(["Dockerfile", ".dockerignore"]);
 const COMPOSE_PREFIXES = ["backend/", "frontend/", "e2e/public-entry/", "e2e/shared/"];
 
 /**
- * The code group: backend-sqlite, backend-postgres, backend-redis, frontend, coverage
- * and e2e share it. The three coverage and skip gates are in it so a change to one runs the real
- * gate, not only its unit tests.
+ * The three coverage and skip gates. Every job in the backend and frontend groups runs one of
+ * them, so a change to one runs the real gate, not only its unit tests.
  */
-const CODE_EXACT = [
+const GATE_SCRIPTS = [
   "scripts/check-coverage.mjs",
   "scripts/check-critical-coverage.mjs",
   "scripts/check-junit-skips.mjs",
 ];
+/**
+ * The backend group: backend-sqlite, backend-postgres and backend-redis. It lists every file the
+ * backend jobs read, including the ones outside backend/: the status-label test compares the
+ * backend's labels with the frontend's locale files. The workflow, the lockfiles and the Node
+ * version (.nvmrc) are global triggers, which run this group too.
+ */
+const BACKEND_EXACT = GATE_SCRIPTS;
+const BACKEND_PREFIXES = ["backend/", "frontend/src/lib/i18n/locales/"];
+/** The frontend group (frontend, coverage) and the base of the e2e group. */
+const CODE_EXACT = GATE_SCRIPTS;
 const CODE_PREFIXES = ["backend/", "frontend/"];
 /** The token source, read by the frontend's token extraction and by the dashboard e2e journey. */
 const DESIGN_TOKENS = "design/system/tokens/";
@@ -77,7 +88,7 @@ const STYLE_COMPARISON = [
  * `exact` or starts with one of `prefixes`; `compose` keeps its own matcher.
  */
 const TABLE = {
-  code: { exact: CODE_EXACT, prefixes: CODE_PREFIXES },
+  backend: { exact: BACKEND_EXACT, prefixes: BACKEND_PREFIXES },
   frontend: { exact: CODE_EXACT, prefixes: [...CODE_PREFIXES, DESIGN_TOKENS] },
   e2e: {
     exact: [...CODE_EXACT, ...STYLE_COMPARISON],

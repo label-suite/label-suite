@@ -383,7 +383,7 @@ jobs:
   backend-sqlite:
     name: backend-sqlite
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true') }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -449,7 +449,7 @@ jobs:
   backend-postgres:
     name: backend-postgres
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true') }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -521,7 +521,7 @@ jobs:
   backend-redis:
     name: backend-redis
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true') }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -610,7 +610,7 @@ jobs:
           path: frontend/coverage/coverage-summary.json
           if-no-files-found: error
 
-  # Runs when the code group or e2e/ changed, against the development servers
+  # Runs when backend/, frontend/ or e2e/ changed, against the development servers
   # and a SQLite file; CI=true (set by Actions) makes Playwright start fresh
   # servers and retry once. The report is uploaded only when a journey fails.
   e2e:
@@ -821,7 +821,7 @@ jobs:
     name: changes
     runs-on: ubuntu-latest
     outputs:
-      code: ${{ steps.paths.outputs.code }}
+      backend: ${{ steps.paths.outputs.backend }}
       frontend: ${{ steps.paths.outputs.frontend }}
       e2e: ${{ steps.paths.outputs.e2e }}
       api_contract: ${{ steps.paths.outputs.api_contract }}
@@ -1511,27 +1511,64 @@ jobs:
           path: e2e/playwright-report
           if-no-files-found: ignore
 
-  # Combines the two backend rounds (a path only PostgreSQL reaches would count
+  # Combines the backend rounds (a path only PostgreSQL reaches would count
   # as uncovered in one round) and compares the result with the baseline file.
   # It also compares the PR's baseline with the base branch's, so a PR cannot
   # lower coverage by editing the baseline; a maintainer's coverage-baseline-lower
   # label is the one exception. Adding or removing the label reruns the workflow
   # (on.pull_request.types). The job only reads the repository: the suggested
   # baseline is uploaded, never committed.
+  #
+  # When no file the backend tests read changed, the three backend jobs are
+  # skipped and the backend is not re-measured: the frontend is compared with the
+  # baseline, the backend's baseline value is kept, and the PR's baseline is still
+  # compared with the base branch's. coverage-baseline.json and
+  # critical-coverage.json are global triggers, so a PR that edits either always
+  # runs the backend tests.
   coverage:
     name: coverage
     runs-on: ubuntu-latest
     needs: [changes, backend-sqlite, backend-postgres, backend-redis, frontend]
-    # The four test jobs must have succeeded; a failed one is already a red
-    # check, and its coverage data is missing anyway.
+    # frontend must have succeeded. The three backend jobs must have succeeded,
+    # or all been skipped because `changes` succeeded and said the backend group
+    # did not change; a failed backend job is already a red check, and its
+    # coverage data is missing anyway. The frontend group holds every path of the
+    # backend group, so this runs whenever either group changed.
     if: >-
       ${{ !cancelled()
-      && needs.backend-sqlite.result == 'success'
-      && needs.backend-postgres.result == 'success'
-      && needs.backend-redis.result == 'success'
       && needs.frontend.result == 'success'
-      && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+      && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true')
+      && ((needs.backend-sqlite.result == 'success'
+      && needs.backend-postgres.result == 'success'
+      && needs.backend-redis.result == 'success')
+      || (needs.changes.result == 'success'
+      && needs.changes.outputs.backend == 'false'
+      && needs.backend-sqlite.result == 'skipped'
+      && needs.backend-postgres.result == 'skipped'
+      && needs.backend-redis.result == 'skipped')) }}
     steps:
+      # Restates the job condition as one output the steps below read, and fails
+      # on any other combination rather than guessing.
+      - name: Decide whether the backend was measured
+        id: backend
+        env:
+          SQLITE: ${{ needs.backend-sqlite.result }}
+          POSTGRES: ${{ needs.backend-postgres.result }}
+          REDIS: ${{ needs.backend-redis.result }}
+          CHANGES: ${{ needs.changes.result }}
+          BACKEND_CHANGED: ${{ needs.changes.outputs.backend }}
+        run: |
+          if [ "$SQLITE" = success ] && [ "$POSTGRES" = success ] && [ "$REDIS" = success ]; then
+            echo "measured=true" >> "$GITHUB_OUTPUT"
+          elif [ "$SQLITE" = skipped ] && [ "$POSTGRES" = skipped ] && [ "$REDIS" = skipped ] \
+            && [ "$CHANGES" = success ] && [ "$BACKEND_CHANGED" = false ]; then
+            echo "measured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No file the backend tests read changed, so they were skipped and backend coverage is not re-measured; the backend baseline is kept."
+          else
+            echo "::error::Unexpected backend results: sqlite=$SQLITE postgres=$POSTGRES redis=$REDIS changes=$CHANGES backend=$BACKEND_CHANGED"
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -1542,8 +1579,10 @@ jobs:
           package-manager-cache: false
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        if: steps.backend.outputs.measured == 'true'
 
       - name: Install the locked backend dependencies
+        if: steps.backend.outputs.measured == 'true'
         run: cd backend && uv sync --locked
 
       # The base branch has no baseline file only in the pull request that creates
@@ -1560,18 +1599,21 @@ jobs:
           fi
 
       - name: Download the SQLite coverage data
+        if: steps.backend.outputs.measured == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-backend-sqlite
           path: backend
 
       - name: Download the PostgreSQL coverage data
+        if: steps.backend.outputs.measured == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-backend-postgres
           path: backend
 
       - name: Download the Redis coverage data
+        if: steps.backend.outputs.measured == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-backend-redis
@@ -1586,23 +1628,30 @@ jobs:
       # The three data files record paths under backend/ of the runner's checkout,
       # which is where this job checks out too, so the sources resolve.
       - name: Combine the backend coverage data
+        if: steps.backend.outputs.measured == 'true'
         working-directory: backend
         run: uv run coverage combine .coverage.sqlite .coverage.postgres .coverage.redis
 
       - name: Export the backend coverage as JSON
+        if: steps.backend.outputs.measured == 'true'
         working-directory: backend
         run: uv run coverage json -o coverage.json
 
       - name: Compare with the coverage baseline
         env:
           ALLOW_LOWER: ${{ contains(github.event.pull_request.labels.*.name, 'coverage-baseline-lower') }}
+          BACKEND_MEASURED: ${{ steps.backend.outputs.measured }}
         run: |
           args=(
-            --backend backend/coverage.json
             --frontend frontend/coverage/coverage-summary.json
             --baseline coverage-baseline.json
             --suggested-out coverage-baseline-suggested.json
           )
+          if [ "$BACKEND_MEASURED" = "true" ]; then
+            args+=(--backend backend/coverage.json)
+          else
+            args+=(--skip-backend)
+          fi
           if [ -f "$RUNNER_TEMP/base-coverage-baseline.json" ]; then
             args+=(--base-baseline "$RUNNER_TEMP/base-coverage-baseline.json")
           fi
@@ -1615,7 +1664,15 @@ jobs:
       # tier, from the same combined backend data and frontend summary
       # (login-auth-guard task 9.1, design D10; the list is critical-coverage.json).
       - name: Check the critical-path branch coverage
-        run: node scripts/check-critical-coverage.mjs --list critical-coverage.json --backend backend/coverage.json --frontend frontend/coverage/coverage-summary.json
+        env:
+          BACKEND_MEASURED: ${{ steps.backend.outputs.measured }}
+        run: |
+          if [ "$BACKEND_MEASURED" = "true" ]; then
+            backend=(--backend backend/coverage.json)
+          else
+            backend=(--skip-backend)
+          fi
+          node scripts/check-critical-coverage.mjs --list critical-coverage.json "${backend[@]}" --frontend frontend/coverage/coverage-summary.json
 
       # Uploaded after a failure too: a missing baseline fails the comparison but
       # still writes the suggested file, which is how the first baseline is made.

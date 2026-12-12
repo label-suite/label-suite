@@ -39,15 +39,15 @@ afterEach(() => {
 });
 
 /**
- * Run the script. `base` is a fixture name, `null` for "no --base-baseline",
+ * Run the script. `backend` is a fixture name, or null for --skip-backend. `base` is a fixture name, `null` for "no --base-baseline",
  * or "missing" for a path that does not exist (base branch has no file).
  */
 function run({ backend, frontend, baseline, base = "baseline.json", allowLower = false }) {
   const suggested = join(outDir, "coverage-baseline.suggested.json");
+  // backend: null stands for a run whose backend tests were skipped (--skip-backend).
   const args = [
     SCRIPT,
-    "--backend",
-    fixture(backend),
+    ...(backend === null ? ["--skip-backend"] : ["--backend", fixture(backend)]),
     "--frontend",
     fixture(frontend),
     "--baseline",
@@ -191,4 +191,72 @@ test("the script has no --update flag and never writes the baseline it reads", (
   const r = spawnSync(process.execPath, [SCRIPT, "--update"], { encoding: "utf8" });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /unknown option --update/);
+});
+
+// --skip-backend: the backend tests were skipped because no file they read changed
+// (scripts/ci-changed-paths.mjs, the backend group), so the backend is not re-measured.
+
+test("--skip-backend passes on the frontend alone and says the backend was not re-measured", () => {
+  const r = run({ backend: null, frontend: "frontend-90.0-85.0.json", baseline: "baseline.json" });
+  assert.equal(r.status, 0, r.output);
+  assert.match(r.output, /backend percentCovered: not re-measured.*baseline 95\.0 kept/);
+  assert.match(r.output, /frontend statements: baseline 90\.0, measured 90\.0/);
+  assert.equal(existsSync(r.suggested), false, "no rise, so no suggested baseline");
+});
+
+test("--skip-backend still fails a frontend drop below the baseline", () => {
+  const r = run({ backend: null, frontend: "frontend-89.8-85.0.json", baseline: "baseline.json" });
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /frontend statements.*baseline 90\.0.*measured 89\.8/);
+});
+
+test("--skip-backend still fails a baseline lowered below base", () => {
+  const r = run({
+    backend: null,
+    frontend: "frontend-88.5-85.0.json",
+    baseline: "baseline-statements-lowered.json",
+  });
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /frontend statements.*base 90\.0.*PR baseline 88\.0/);
+});
+
+test("--skip-backend still fails a PR baseline that is missing a field", () => {
+  const r = run({
+    backend: null,
+    frontend: "frontend-90.0-85.0.json",
+    baseline: "baseline-missing-branches.json",
+  });
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /frontend\.branches/);
+});
+
+test("--skip-backend keeps the PR baseline's backend value in the suggested baseline", () => {
+  const r = run({ backend: null, frontend: "frontend-90.0-86.0.json", baseline: "baseline.json" });
+  assert.equal(r.status, 0, r.output);
+  assert.deepEqual(JSON.parse(readFileSync(r.suggested, "utf8")), {
+    backend: { percentCovered: 95 },
+    frontend: { statements: 90, branches: 86 },
+    tolerance: 0.1,
+  });
+});
+
+test("--backend and --skip-backend together, or neither, is a usage error", () => {
+  const common = [
+    "--frontend",
+    fixture("frontend-90.0-85.0.json"),
+    "--baseline",
+    fixture("baseline.json"),
+    "--suggested-out",
+    join(outDir, "suggested.json"),
+  ];
+  const both = spawnSync(
+    process.execPath,
+    [SCRIPT, "--backend", fixture("backend-95.0.json"), "--skip-backend", ...common],
+    { encoding: "utf8" },
+  );
+  assert.equal(both.status, 2);
+  assert.match(both.stderr, /cannot be used together/);
+  const neither = spawnSync(process.execPath, [SCRIPT, ...common], { encoding: "utf8" });
+  assert.equal(neither.status, 2);
+  assert.match(neither.stderr, /missing --backend/);
 });

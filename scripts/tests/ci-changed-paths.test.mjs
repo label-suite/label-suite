@@ -97,8 +97,10 @@ describe("touchesCompose", () => {
 describe("matchOutputs: one positive and one negative example per output", () => {
   // [output, a path that turns it on, a path that leaves it off]
   const CASES = [
-    ["code", "backend/app/main.py", "e2e/system-health/dev-health.spec.ts"],
-    ["code", "frontend/src/main.tsx", "design/system/tokens/tokens.css"],
+    ["backend", "backend/app/main.py", "e2e/system-health/dev-health.spec.ts"],
+    // backend/tests/unit/task/test_status_labels.py reads the frontend's locale files.
+    ["backend", "frontend/src/lib/i18n/locales/en.json", "frontend/src/main.tsx"],
+    ["backend", "frontend/src/lib/i18n/locales/zh-TW.json", "frontend/src/lib/i18n/index.ts"],
     ["frontend", "design/system/tokens/tokens.css", "design/prototype/assets/tokens.css"],
     ["frontend", "frontend/src/main.tsx", "e2e/x.spec.ts"],
     ["e2e", "e2e/system-health/dev-health.spec.ts", "design/prototype/assets/data-palette.css"],
@@ -122,9 +124,10 @@ describe("matchOutputs: one positive and one negative example per output", () =>
     ["api_contract", "backend/app/main.py", "e2e/x.spec.ts"],
     ["api_contract", "frontend/orval.config.ts", "frontend/vite.config.ts"],
     ["api_contract", "frontend/package.json", "frontend/tsconfig.json"],
-    ["code", "scripts/check-coverage.mjs", "scripts/check-specs.mjs"],
-    ["code", "scripts/check-critical-coverage.mjs", "scripts/tests/check-coverage.test.mjs"],
-    ["code", "scripts/check-junit-skips.mjs", "scripts/dev.mjs"],
+    ["backend", "scripts/check-coverage.mjs", "scripts/check-specs.mjs"],
+    ["backend", "scripts/check-critical-coverage.mjs", "scripts/tests/check-coverage.test.mjs"],
+    ["backend", "scripts/check-junit-skips.mjs", "scripts/dev.mjs"],
+    ["frontend", "scripts/check-coverage.mjs", "scripts/check-specs.mjs"],
     ["docs_site", "docs/index.mdx", "backend/app/main.py"],
     ["docs_site", ".notecraft/components/x.tsx", "scripts/check-specs.mjs"],
     ["docs_site", "design/prototype/pages/login.html", "openspec/config.yaml"],
@@ -155,10 +158,10 @@ describe("matchOutputs: one positive and one negative example per output", () =>
     }
   });
 
-  test("a docs-only change runs docs-site and hooks, and nothing in the code group", () => {
+  test("a docs-only change runs docs-site and hooks, and no backend, frontend or e2e job", () => {
     const outputs = matchOutputs(["docs/development/architecture.mdx"]);
     assert.deepEqual(outputs, {
-      code: false,
+      backend: false,
       frontend: false,
       e2e: false,
       api_contract: false,
@@ -167,6 +170,53 @@ describe("matchOutputs: one positive and one negative example per output", () =>
       hooks: true,
       compose: false,
     });
+  });
+
+  // Issue #1039 item 2: backend-sqlite, backend-postgres and backend-redis read `backend`.
+  test("a frontend-only change skips the backend jobs and still runs frontend and e2e", () => {
+    const outputs = matchOutputs(["frontend/src/main.tsx", "frontend/src/pages/Login.tsx"]);
+    assert.equal(outputs.backend, false);
+    assert.equal(outputs.frontend, true);
+    assert.equal(outputs.e2e, true);
+  });
+
+  test("a design-token-only change skips the backend jobs and runs frontend and e2e", () => {
+    const outputs = matchOutputs(["design/system/tokens/tokens.css"]);
+    assert.equal(outputs.backend, false);
+    assert.equal(outputs.frontend, true);
+    assert.equal(outputs.e2e, true);
+  });
+
+  test("a locale change runs the backend jobs as well as frontend and e2e", () => {
+    const outputs = matchOutputs(["frontend/src/lib/i18n/locales/zh-TW.json"]);
+    assert.equal(outputs.backend, true);
+    assert.equal(outputs.frontend, true);
+    assert.equal(outputs.e2e, true);
+  });
+
+  test("a backend change runs the backend jobs, and frontend and e2e as well", () => {
+    const outputs = matchOutputs(["backend/app/main.py"]);
+    assert.equal(outputs.backend, true);
+    assert.equal(outputs.frontend, true);
+    assert.equal(outputs.e2e, true);
+  });
+
+  // coverage reads `frontend` and needs the backend jobs' result, so every path that runs the
+  // backend group must run the frontend group too, or a backend-only change would skip coverage.
+  test("every path that turns backend on also turns frontend and e2e on", () => {
+    for (const path of [
+      "backend/app/main.py",
+      "backend/tests/conftest.py",
+      "frontend/src/lib/i18n/locales/en.json",
+      "scripts/check-coverage.mjs",
+      "scripts/check-critical-coverage.mjs",
+      "scripts/check-junit-skips.mjs",
+    ]) {
+      const outputs = matchOutputs([path]);
+      assert.equal(outputs.backend, true, path);
+      assert.equal(outputs.frontend, true, path);
+      assert.equal(outputs.e2e, true, path);
+    }
   });
 
   test("no changed files: every output is false", () => {
@@ -189,6 +239,7 @@ describe("global triggers", () => {
     "coverage-baseline.json",
     "critical-coverage.json",
     "scripts/ci-changed-paths.mjs",
+    ".nvmrc",
   ];
 
   for (const path of GLOBAL) {
@@ -218,6 +269,9 @@ describe("CLI", () => {
   let backendHead;
   let lockHead;
   let renameHead;
+  let frontendHead;
+  let localeHead;
+  let workflowHead;
 
   const git = (...args) =>
     execFileSync(
@@ -254,6 +308,9 @@ describe("CLI", () => {
     git("mv", "backend/app/main.py", "docs/main.py");
     git("commit", "-q", "-m", "move main.py out of backend/");
     renameHead = git("rev-parse", "HEAD");
+    frontendHead = commitFile("frontend/src/main.tsx", "export {};\n");
+    localeHead = commitFile("frontend/src/lib/i18n/locales/en.json", "{}\n");
+    workflowHead = commitFile(".github/workflows/ci.yml", "name: CI\n");
   });
 
   after(() => rmSync(repo, { recursive: true, force: true }));
@@ -281,13 +338,33 @@ describe("CLI", () => {
     assert.equal(r.written, expected("docs_site", "hooks"));
   });
 
-  test("a range that touches backend/ writes the code group, api_contract, hooks and compose", () => {
+  test("a range that touches backend/ writes backend, frontend, e2e, api_contract, hooks and compose", () => {
     const r = run(["--base", docsHead, "--head", backendHead]);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(
       r.written,
-      expected("code", "frontend", "e2e", "api_contract", "hooks", "compose"),
+      expected("backend", "frontend", "e2e", "api_contract", "hooks", "compose"),
     );
+  });
+
+  test("a range that touches only frontend/ writes backend=false", () => {
+    const r = run(["--base", renameHead, "--head", frontendHead]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.written, expected("frontend", "e2e", "hooks", "compose"));
+    assert.match(r.stdout, /skipping backend,/);
+  });
+
+  test("a range that touches a locale file writes backend=true", () => {
+    const r = run(["--base", frontendHead, "--head", localeHead]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.written, expected("backend", "frontend", "e2e", "hooks", "compose"));
+  });
+
+  test("a range that touches the workflow writes every output true", () => {
+    const r = run(["--base", localeHead, "--head", workflowHead]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.written, expected(...OUTPUTS));
+    assert.match(r.stdout, /global-trigger list/);
   });
 
   test("a range that touches a global trigger writes every output true and says why", () => {
@@ -297,10 +374,10 @@ describe("CLI", () => {
     assert.match(r.stdout, /global-trigger list/);
   });
 
-  test("a file moved out of backend/ into docs/ still runs the code group", () => {
+  test("a file moved out of backend/ into docs/ still runs the backend group", () => {
     const r = run(["--base", lockHead, "--head", renameHead]);
     assert.equal(r.status, 0, r.stderr);
-    assert.match(r.written, /^code=true$/m);
+    assert.match(r.written, /^backend=true$/m);
     assert.match(r.written, /^docs_site=true$/m);
   });
 
