@@ -17,9 +17,11 @@ import {
   TABLE_ROWS,
   TITLE_ROWS,
   asText,
+  firstRecordView,
   shapeRow,
   tableRow,
   titleRow,
+  type FirstRecordView,
   type ShapeRow,
   type TableRow,
   type TitleRow,
@@ -68,6 +70,11 @@ export interface SourceSummary {
   titleRows: TitleRow[];
   /** Dialogue detection's view of the first `SHAPE_ROWS` records. */
   shapeRows: ShapeRow[];
+  /**
+   * Step two's view of the first record, one cell per column; null when there
+   * is no record or not even its skeleton fits (summary-budget.ts step 5).
+   */
+  firstRecord: FirstRecordView | null;
 }
 
 /** What the field preview and the step-one conditions need about one column. */
@@ -150,11 +157,13 @@ interface Tally {
 /**
  * Walks every record once and keeps only the compact summary, its views
  * fitted into `budget` (summary-budget.ts); null when the profile and the
- * table rows alone exceed it.
+ * table rows alone exceed it. `withFirstRecord` false leaves step two's view
+ * out (null), which step one's outputs never depend on.
  */
 export function summarizeRecords(
   records: readonly DatasetRecord[],
   budget = SUMMARY_BUDGET,
+  withFirstRecord = true,
 ): SourceSummary | null {
   const columns = recordColumns(records);
   const hasIdColumn = columns.includes("id");
@@ -166,6 +175,7 @@ export function summarizeRecords(
   );
   const objectArrays = new Set<string>();
   const firstRefs: RecordRef[] = [];
+  const [first] = records;
   records.forEach((record, index) => {
     if (firstRefs.length < MISSING_REFS_CAP)
       firstRefs.push(recordRef(record, index + 1, hasIdColumn));
@@ -198,6 +208,7 @@ export function summarizeRecords(
     records.slice(0, TITLE_ROWS).map(titleRow),
     records.slice(0, SHAPE_ROWS).map(shapeRow),
     budget,
+    first === undefined || !withFirstRecord ? null : firstRecordView(first, columns),
   );
 }
 

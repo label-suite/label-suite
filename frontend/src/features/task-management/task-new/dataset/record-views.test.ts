@@ -8,8 +8,12 @@ import {
   CELL_RAW_MAX,
   CELL_TEXT_MAX,
   TITLE_TEXT_MAX,
+  PREVIEW_TEXT_MAX,
+  PREVIEW_TURNS_MAX,
+  PREVIEW_TURN_TEXT_MAX,
   TURN_KEYS_MAX,
   capText,
+  firstRecordView,
   shapeRow,
   tableRow,
   titleRow,
@@ -109,5 +113,116 @@ describe("shapeRow", () => {
     expect(row.get("plain")).toBeNull();
     expect(row.has("gone")).toBe(false);
     expect(JSON.stringify([...row])).not.toContain("字");
+  });
+});
+
+describe("firstRecordView (the step-two preview's first record, design D4)", () => {
+  it("keeps 500 characters of an 800-character string, with its length and truncated", () => {
+    const view = firstRecordView({ text: "a".repeat(800) }, ["text"]);
+
+    expect(view.cells).toEqual([
+      { kind: "text", text: "a".repeat(PREVIEW_TEXT_MAX), length: 800, truncated: true },
+    ]);
+  });
+
+  it("keeps a short string whole", () => {
+    expect(firstRecordView({ text: "short" }, ["text"]).cells).toEqual([
+      { kind: "text", text: "short", length: 5, truncated: false },
+    ]);
+  });
+
+  it("gives objects, numbers and booleans as raw JSON, the first 500 characters of the indented text", () => {
+    const meta = { source: "x".repeat(600), lang: "zh" };
+    const json = JSON.stringify(meta, null, 2);
+
+    const view = firstRecordView({ meta, score: 4.5, flag: true }, ["meta", "score", "flag"]);
+
+    expect(view.cells).toEqual([
+      {
+        kind: "raw",
+        json: json.slice(0, PREVIEW_TEXT_MAX),
+        length: json.length,
+        truncated: true,
+        turns: null,
+      },
+      { kind: "raw", json: "4.5", length: 3, truncated: false, turns: null },
+      { kind: "raw", json: "true", length: 4, truncated: false, turns: null },
+    ]);
+  });
+
+  it("adds the turns of an object array, keeping only string, number and null sub-fields", () => {
+    const turns = [
+      { utt_id: 1, speaker: "A", text: "hi", reply_to: null, meta: { x: 1 }, ok: true },
+      { utt_id: 2, speaker: "B", text: "yo", reply_to: 1 },
+    ];
+
+    const [cell] = firstRecordView({ turns }, ["turns"]).cells;
+
+    expect(cell?.kind).toBe("raw");
+    if (cell?.kind !== "raw") return;
+    expect(cell.json).toBe(JSON.stringify(turns, null, 2).slice(0, PREVIEW_TEXT_MAX));
+    expect(cell.turns).toEqual({
+      count: 2,
+      turns: [
+        [
+          ["utt_id", "1"],
+          ["speaker", "A"],
+          ["text", "hi"],
+          ["reply_to", null],
+        ],
+        [
+          ["utt_id", "2"],
+          ["speaker", "B"],
+          ["text", "yo"],
+          ["reply_to", "1"],
+        ],
+      ],
+      truncated: false,
+    });
+  });
+
+  it("counts every turn of an 80-turn dialogue but keeps the first 50", () => {
+    const turns = Array.from({ length: 80 }, (_, i) => ({ text: `t${String(i)}` }));
+
+    const [cell] = firstRecordView({ turns }, ["turns"]).cells;
+
+    expect(cell?.kind === "raw" ? cell.turns?.count : null).toBe(80);
+    expect(cell?.kind === "raw" ? cell.turns?.turns : null).toHaveLength(PREVIEW_TURNS_MAX);
+  });
+
+  it("cuts a long turn text and says so", () => {
+    const [cell] = firstRecordView({ turns: [{ text: "b".repeat(900) }] }, ["turns"]).cells;
+
+    expect(cell?.kind === "raw" ? cell.turns : null).toEqual({
+      count: 1,
+      turns: [[["text", "b".repeat(PREVIEW_TURN_TEXT_MAX)]]],
+      truncated: true,
+    });
+  });
+
+  it("is empty for a missing key or null, in the columns' order", () => {
+    expect(firstRecordView({ b: null, c: "" }, ["a", "b", "c"]).cells).toEqual([
+      { kind: "empty" },
+      { kind: "empty" },
+      { kind: "text", text: "", length: 0, truncated: false },
+    ]);
+  });
+
+  it("gives an array that is not of objects as raw JSON without turns", () => {
+    expect(firstRecordView({ tags: ["a", "b"] }, ["tags"]).cells).toEqual([
+      {
+        kind: "raw",
+        json: JSON.stringify(["a", "b"], null, 2),
+        length: JSON.stringify(["a", "b"], null, 2).length,
+        truncated: false,
+        turns: null,
+      },
+    ]);
+  });
+
+  it("costs a few kilobytes for an enormous first record", () => {
+    const view = firstRecordView({ text: HUGE, turns: [{ text: HUGE }] }, ["text", "turns"]);
+
+    expect(JSON.stringify(view).length).toBeLessThan(5_000);
   });
 });

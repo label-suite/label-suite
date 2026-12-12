@@ -564,6 +564,7 @@ describe("memory (the page holds no records)", () => {
       "candidates",
       "complete",
       "filesWithoutRecords",
+      "firstRecord",
       "objectArrayColumns",
       "profile",
       "views",

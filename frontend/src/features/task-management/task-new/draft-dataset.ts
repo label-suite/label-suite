@@ -16,6 +16,7 @@ import {
   type SourceSummary,
 } from "./dataset/field-profile";
 import { sourceKey, type RecordSourceCandidate, type SourcePath } from "./dataset/record-source";
+import type { FirstRecordView } from "./dataset/record-views";
 
 /** One record source of the merged dataset. */
 export interface MergedSource {
@@ -37,6 +38,18 @@ export interface ReadFile {
   summaries: ReadonlyMap<string, SourceSummary | null>;
 }
 
+/**
+ * Step two's preview record (task-new-output-settings design D4): the first
+ * record of the first file that gives records under the chosen source, with
+ * that file's columns, since the view's cells follow them.
+ */
+export interface DatasetFirstRecord {
+  /** The columns the view's cells follow, in order. */
+  columns: string[];
+  /** The view; null when the file's summary had no room for it (every cell omitted). */
+  view: FirstRecordView | null;
+}
+
 /** The merged dataset under the chosen source. */
 export interface DraftDataset {
   /** The record sources, best first. */
@@ -51,6 +64,8 @@ export interface DraftDataset {
   profile: DatasetProfile | null;
   /** Read files that give no records under the chosen source. */
   filesWithoutRecords: string[];
+  /** Step two's preview record; null when there are no records. */
+  firstRecord: DatasetFirstRecord | null;
 }
 
 /** The dataset before any file is read. */
@@ -61,6 +76,7 @@ export const EMPTY_DATASET: DraftDataset = {
   objectArrayColumns: [],
   profile: null,
   filesWithoutRecords: [],
+  firstRecord: null,
 };
 
 /** The union of the files' record sources, counted over every file, best score first. */
@@ -104,6 +120,7 @@ export function deriveDataset(
   }
   if (summaries.length === 0) return { ...EMPTY_DATASET, candidates, filesWithoutRecords };
   const merged = mergeSummaries(summaries);
+  const [first] = summaries;
   return {
     candidates,
     complete: true,
@@ -111,5 +128,6 @@ export function deriveDataset(
     objectArrayColumns: merged.objectArrayColumns,
     profile: merged.profile,
     filesWithoutRecords,
+    firstRecord: first === undefined ? null : { columns: first.columns, view: first.firstRecord },
   };
 }
