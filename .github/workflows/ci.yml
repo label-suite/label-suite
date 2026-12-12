@@ -404,9 +404,14 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      # The id names the uv version it resolved, which the pass record hashes.
+      # uv is pinned here, unlike the other jobs: the pass record hashes the uv version and the
+      # uv-managed Python build that version picks, so a floating "latest" would change the hash
+      # with every uv release and the record would almost never hit. Bump all three backend jobs
+      # together; a bump invalidates every record, which is intended.
       - id: setup-uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.15"
 
       - name: Install the locked dependencies
         run: uv sync --locked
@@ -541,9 +546,14 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      # The id names the uv version it resolved, which the pass record hashes.
+      # uv is pinned here, unlike the other jobs: the pass record hashes the uv version and the
+      # uv-managed Python build that version picks, so a floating "latest" would change the hash
+      # with every uv release and the record would almost never hit. Bump all three backend jobs
+      # together; a bump invalidates every record, which is intended.
       - id: setup-uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.15"
 
       - name: Install the locked dependencies
         run: uv sync --locked
@@ -662,9 +672,14 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      # The id names the uv version it resolved, which the pass record hashes.
+      # uv is pinned here, unlike the other jobs: the pass record hashes the uv version and the
+      # uv-managed Python build that version picks, so a floating "latest" would change the hash
+      # with every uv release and the record would almost never hit. Bump all three backend jobs
+      # together; a bump invalidates every record, which is intended.
       - id: setup-uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.15"
 
       - name: Install the locked dependencies
         run: uv sync --locked

@@ -292,6 +292,52 @@ describe("the CLI", () => {
     assert.match(result.stdout, /backend-sqlite hashes 3 file\(s\)/);
   });
 
+  // A miss must be diagnosable from the CI log: each part of the hash is printed on its own line.
+  test("hash prints each part of the hash separately, the file digest included", () => {
+    const result = runIn(
+      [
+        "hash",
+        "--job",
+        "backend-sqlite",
+        "--identity",
+        "uv=0.13.15",
+        "--identity",
+        "python=Python 3",
+      ],
+      {
+        ImageOS: "ubuntu26",
+        ImageVersion: "20261129.15.1",
+      },
+    );
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /^ {2}files: 3 file\(s\), digest [0-9a-f]{64}$/m);
+    assert.match(result.stdout, /^ {2}job: backend-sqlite$/m);
+    assert.match(
+      result.stdout,
+      new RegExp(`^ {2}node: ${process.version.replace(/\./g, "\\.")}$`, "m"),
+    );
+    assert.match(result.stdout, /^ {2}runner: ubuntu26\/20261129\.15\.1$/m);
+    assert.match(result.stdout, /^ {2}identity: uv=0\.13\.15$/m);
+    assert.match(result.stdout, /^ {2}identity: python=Python 3$/m);
+  });
+
+  test("the file digest changes with an input and nothing else does", () => {
+    const digest = () =>
+      runIn(["hash", "--job", "backend-sqlite"]).stdout.match(/digest ([0-9a-f]{64})/)[1];
+    const before = digest();
+    assert.equal(
+      runIn(["hash", "--job", "backend-redis", "--identity", "uv=1"]).stdout.match(
+        /digest ([0-9a-f]{64})/,
+      )[1],
+      before,
+      "the job and the identities are not in the file digest",
+    );
+    write("backend/app/digest.py", "x = 1\n");
+    git("add", "backend/app/digest.py");
+    git("commit", "-q", "-m", "digest");
+    assert.notEqual(digest(), before);
+  });
+
   test("hash appends to GITHUB_OUTPUT when it is set", () => {
     const output = join(dir, "..", `${basename(dir)}-output`);
     writeFileSync(output, "");
@@ -299,6 +345,33 @@ describe("the CLI", () => {
     assert.equal(result.code, 0, result.stderr);
     assert.match(readFileSync(output, "utf8"), /^hash=[0-9a-f]{64}\n$/);
     rmSync(output);
+  });
+
+  // The record must hit on the next push of the same backend content: no commit id, parent or
+  // merge base may reach the hash, only the content of the inputs.
+  test("two commits with the same inputs but different HEADs hash the same", () => {
+    const first = hashLine(runIn(["hash", "--job", "backend-sqlite"]));
+    const firstHead = git("rev-parse", "HEAD").trim();
+    git("commit", "-q", "--allow-empty", "-m", "an empty commit");
+    assert.notEqual(git("rev-parse", "HEAD").trim(), firstHead);
+    assert.equal(hashLine(runIn(["hash", "--job", "backend-sqlite"])), first);
+
+    // A merge commit whose other parent changed only a file outside the inputs, as when the base
+    // branch moves with a docs-only merge.
+    git("checkout", "-q", "-b", "side", firstHead);
+    write("docs/side.mdx", "# side\n");
+    git("add", "docs/side.mdx");
+    git("commit", "-q", "-m", "side");
+    git("checkout", "-q", "-");
+    git("merge", "-q", "--no-ff", "-m", "merge side", "side");
+    assert.equal(hashLine(runIn(["hash", "--job", "backend-sqlite"])), first);
+  });
+
+  test("a commit that changes an input changes the hash", () => {
+    const first = hashLine(runIn(["hash", "--job", "backend-sqlite"]));
+    write("backend/app/main.py", "print('another')\n");
+    git("commit", "-q", "-am", "change an input");
+    assert.notEqual(hashLine(runIn(["hash", "--job", "backend-sqlite"])), first);
   });
 
   test("hash follows the committed content of an input and ignores other commits", () => {

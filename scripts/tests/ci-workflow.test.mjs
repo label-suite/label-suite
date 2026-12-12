@@ -497,9 +497,11 @@ describe("the backend pass record (issue #1039)", () => {
         assert.ok(hash > requireStep(name, /\buv sync --locked\b/), "hash after uv sync");
         assert.match(step.run, new RegExp(`--job ${name}(\\s|$)`));
         assert.match(step.run, /--identity "python=\$\(uv run --locked python -VV\)"/);
-        // setup-uv installs the latest uv, so its resolved version is part of the identity.
+        // The resolved uv version is part of the identity, and uv is pinned so that it (and the
+        // uv-managed Python build it picks) cannot change between two pushes of the same content.
         const setupUv = usesIndex(name, "astral-sh/setup-uv");
         assert.equal(job(name).steps[setupUv].id, "setup-uv");
+        assert.match(String(job(name).steps[setupUv].with?.version), /^\d+\.\d+\.\d+$/);
         assert.ok(setupUv < hash, "setup-uv before the hash");
         assert.equal(step.env?.UV_VERSION, "${{ steps.setup-uv.outputs.uv-version }}");
         assert.match(step.run, /--identity "uv=\$UV_VERSION"/);
@@ -642,6 +644,13 @@ describe("the backend pass record (issue #1039)", () => {
       });
     });
   }
+
+  test("the three backend jobs pin the same uv version", () => {
+    const versions = Object.keys(JOBS).map(
+      (name) => job(name).steps[usesIndex(name, "astral-sh/setup-uv")].with?.version,
+    );
+    assert.equal(new Set(versions).size, 1, versions.join(", "));
+  });
 
   test("the PostgreSQL skip check still fails the job on a miss, before the record is written", () => {
     const steps = plan("backend-postgres", { hit: false, sameRepo: true });

@@ -74,22 +74,26 @@ export function parseLsTree(output) {
  * @param {string} input.node the Node version
  * @param {string} input.runner the runner image
  * @param {string[]} input.identities `<key>=<value>` strings from --identity
- * @returns {{hash: string, inputs: string[]}} the hash and the input paths it covers
+ * @returns {{hash: string, filesDigest: string, inputs: string[]}} the hash, the digest of the
+ *   input files alone, and the input paths it covers
  */
 export function computeHash({ entries, job, node, runner, identities }) {
   const inputs = entries
     .filter((entry) => isRecordInput(entry.path))
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const fileLines = inputs.map((entry) => JSON.stringify([entry.mode, entry.id, entry.path]));
   const lines = [
     HASH_VERSION,
     `job=${job}`,
     `node=${node}`,
     `runner=${runner}`,
     ...[...identities].sort().map((identity) => `identity=${identity}`),
-    ...inputs.map((entry) => JSON.stringify([entry.mode, entry.id, entry.path])),
+    ...fileLines,
   ];
   const hash = createHash("sha256").update(lines.join("\n")).digest("hex");
-  return { hash, inputs: inputs.map((entry) => entry.path) };
+  // The files alone, so a log can tell a content change from an identity change.
+  const filesDigest = createHash("sha256").update(fileLines.join("\n")).digest("hex");
+  return { hash, filesDigest, inputs: inputs.map((entry) => entry.path) };
 }
 
 /**
@@ -166,6 +170,22 @@ function runnerOf(env) {
   return `${env.ImageOS ?? "unknown"}/${env.ImageVersion ?? "unknown"}`;
 }
 
+/**
+ * Every part of the hash on its own line, so a miss can be traced in the CI log to the part that
+ * changed. None of it is secret: file digests, versions and image ids.
+ */
+function explain(options, env, current) {
+  return [
+    `  files: ${current.inputs.length} file(s), digest ${current.filesDigest}`,
+    `  job: ${options.job}`,
+    `  node: ${process.version}`,
+    `  runner: ${runnerOf(env)}`,
+    ...[...options.identity].sort().map((identity) => `  identity: ${identity}`),
+  ]
+    .map((line) => `${line}\n`)
+    .join("");
+}
+
 /** The dirty inputs and the hash of the checkout as it is now. */
 function inspectCheckout(options, env, run) {
   const dirty = dirtyInputs(
@@ -178,14 +198,14 @@ function inspectCheckout(options, env, run) {
       "--untracked-files=all",
     ]),
   );
-  const { hash, inputs } = computeHash({
+  const { hash, filesDigest, inputs } = computeHash({
     entries: parseLsTree(run(["ls-tree", "-r", "-z", "--full-tree", "HEAD"])),
     job: options.job,
     node: process.version,
     runner: runnerOf(env),
     identities: options.identity,
   });
-  return { dirty, hash, inputs };
+  return { dirty, hash, filesDigest, inputs };
 }
 
 const USAGE =
@@ -222,8 +242,8 @@ export function main(
       return 1;
     }
     stdout.write(
-      `ci-backend-inputs: ${options.job} hashes ${current.inputs.length} file(s), node ${process.version}, ` +
-        `runner ${runnerOf(env)}${options.identity.map((identity) => `, ${identity}`).join("")}\n`,
+      `ci-backend-inputs: ${options.job} hashes ${current.inputs.length} file(s) to ` +
+        `${current.hash}\n${explain(options, env, current)}`,
     );
     const line = `hash=${current.hash}\n`;
     if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, line);
@@ -246,7 +266,7 @@ export function main(
     if (current.hash !== options.hash) {
       stderr.write(
         `ci-backend-inputs: refusing to write the pass record: the inputs now hash to ` +
-          `${current.hash}, which does not match ${options.hash}\n`,
+          `${current.hash}, which does not match ${options.hash}\n${explain(options, env, current)}`,
       );
       return 1;
     }
