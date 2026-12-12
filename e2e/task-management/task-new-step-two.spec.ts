@@ -170,11 +170,47 @@ test.describe("第二步的主要旅程", () => {
     await page.getByTestId("generation-answer-input").fill("試答");
 
     const stored = await page.evaluate(async () => {
+      /** Every value of every object store of one database, as JSON. */
+      const dump = (name: string) =>
+        new Promise<string[]>((resolve, reject) => {
+          const opening = indexedDB.open(name);
+          opening.onerror = () => {
+            reject(opening.error ?? new Error(`cannot open ${name}`));
+          };
+          opening.onsuccess = () => {
+            const db = opening.result;
+            const stores = Array.from(db.objectStoreNames);
+            if (stores.length === 0) {
+              db.close();
+              resolve([]);
+              return;
+            }
+            const transaction = db.transaction(stores, "readonly");
+            const values: string[] = [];
+            for (const store of stores) {
+              const all = transaction.objectStore(store).getAll();
+              all.onsuccess = () => {
+                values.push(JSON.stringify(all.result));
+              };
+            }
+            transaction.oncomplete = () => {
+              db.close();
+              resolve(values);
+            };
+            transaction.onerror = () => {
+              reject(transaction.error ?? new Error(`cannot read ${name}`));
+            };
+          };
+        });
       const databases = "databases" in indexedDB ? await indexedDB.databases() : [];
+      const contents = await Promise.all(
+        databases.flatMap((database) => (database.name === undefined ? [] : [dump(database.name)])),
+      );
       return [
         JSON.stringify({ ...window.sessionStorage }),
         JSON.stringify({ ...window.localStorage }),
         JSON.stringify(databases),
+        ...contents.flat(),
       ].join("\n");
     });
     expect(stored).not.toContain("機密標籤");
