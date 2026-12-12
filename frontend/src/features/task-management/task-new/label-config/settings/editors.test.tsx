@@ -138,5 +138,9 @@ describe("toggle card", () => {
 
     expect(overlap).toBeChecked();
     expect(overlap).toHaveAccessibleDescription("已啟用");
+    // The prototype's .schema-toggle-card.is-on: a primary 38% border (primary-border in dark).
+    const card = overlap.closest("label");
+    expect(card?.className).toMatch(/(?:^|\s)border-ring\/38(?:\s|$)/);
+    expect(card?.className).toMatch(/(?:^|\s)dark:border-primary-border(?:\s|$)/);
   });
 });

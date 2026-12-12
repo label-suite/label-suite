@@ -23,6 +23,9 @@ describe("LabelSettingsPanel", () => {
     ]);
     expect(screen.getByRole("button", { name: "1. 序列標註" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "2. 單一標籤" })).toBeInTheDocument();
+    // The prototype's .output-type-index-badge is a 20px circle.
+    const badge = triggers()[0]?.querySelector("span");
+    expect(badge?.className).toMatch(/(?:^|\s)size-5(?:\s|$)/);
   });
 
   it("opens every panel when two or fewer are chosen", () => {

@@ -9,8 +9,9 @@ import { invalidProps, type FieldEditorProps } from "./field-a11y";
 /**
  * A `boolean` field as a switch card (ui-design §設定面板「開關欄位」; the
  * prototype's `.schema-toggle-card`): the whole card is the label, with the
- * name and its state word on the left and the switch on the right; the card
- * turns the primary soft fill when on. The state word describes the switch.
+ * name and its state word on the left and the switch on the right; when on,
+ * the card turns the primary soft fill with a primary 38% border (the
+ * primary border colour in dark), as `.schema-toggle-card.is-on` does. The state word describes the switch.
  */
 export function ToggleCard({
   field,
@@ -29,7 +30,7 @@ export function ToggleCard({
       data-state={on ? "on" : "off"}
       className={cn(
         "mt-(--space-sm) flex cursor-pointer items-center justify-between gap-(--space-md) rounded-(--radius-md) border border-border px-(--space-md) py-3 transition-colors duration-(--dur-fast) motion-reduce:transition-none",
-        on ? "bg-accent" : "bg-card",
+        on ? "border-ring/38 bg-accent dark:border-primary-border" : "bg-card",
       )}
     >
       <span className="flex flex-col gap-0.5">

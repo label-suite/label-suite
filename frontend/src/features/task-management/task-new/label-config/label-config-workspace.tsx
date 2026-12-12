@@ -45,7 +45,7 @@ export function LabelConfigWorkspace({ settings, preview }: LabelConfigWorkspace
     <div
       data-testid="label-config-workspace"
       data-layout={columns ? "columns" : "stacked"}
-      className={cn("grid items-start gap-(--space-lg)", columns ? "grid-cols-2" : "grid-cols-1")}
+      className={cn("grid items-start gap-(--space-md)", columns ? "grid-cols-2" : "grid-cols-1")}
     >
       {settings}
       {preview}

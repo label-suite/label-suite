@@ -42,7 +42,7 @@ export function OutputTypePanel({ type, dependsOn, onChange, blocker }: OutputTy
       >
         <span
           aria-hidden="true"
-          className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-ring text-(length:--text-label) font-semibold text-primary-foreground"
+          className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-ring text-(length:--text-label) font-bold text-primary-foreground"
         >
           {type.number}
         </span>

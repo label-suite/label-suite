@@ -30,6 +30,10 @@ describe("StepTwoCard", () => {
 
     expect(screen.getByRole("heading", { name: "標記設定" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "標記預覽" })).toBeInTheDocument();
+    // The prototype's .s2-layout gap is --space-md (16px).
+    expect(screen.getByTestId("label-config-workspace").className).toMatch(
+      /(?:^|\s)gap-\(--space-md\)(?:\s|$)/,
+    );
     expect(screen.queryByRole("button", { name: /儲存|範本|上傳/ })).toBeNull();
     expect(screen.queryByText(/Code/)).toBeNull();
   });
