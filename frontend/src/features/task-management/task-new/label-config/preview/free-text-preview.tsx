@@ -39,6 +39,7 @@ export function FreeTextPreview(props: OutputPreviewProps) {
   const withEntities = props.chosen.some((type) => type.declaration.preview === "entity_spans");
   const prefill = outputPrefill(props.record);
   const [answer, setAnswer] = useState(prefill.kind === "text" ? prefill.text : "");
+  const characters = Array.from(answer).length;
 
   return (
     <div className="flex flex-col gap-(--space-sm)">
@@ -76,16 +77,17 @@ export function FreeTextPreview(props: OutputPreviewProps) {
           data-testid="generation-answer-input"
           aria-labelledby={`${id}-output`}
           placeholder={t("labelConfig.preview.answerPlaceholder")}
-          maxLength={maxLength ?? undefined}
           value={answer}
           onChange={(event) => {
-            setAnswer(event.target.value);
+            // The limit counts characters (code points), as the checker does, not UTF-16 units.
+            const typed = Array.from(event.target.value);
+            setAnswer(maxLength === null ? event.target.value : typed.slice(0, maxLength).join(""));
           }}
         />
         <span className="self-end text-(length:--text-label) text-muted-foreground">
           {maxLength === null
-            ? String(answer.length)
-            : t("labelConfig.preview.count", { count: answer.length, max: maxLength })}
+            ? String(characters)
+            : t("labelConfig.preview.count", { count: characters, max: maxLength })}
         </span>
       </div>
     </div>

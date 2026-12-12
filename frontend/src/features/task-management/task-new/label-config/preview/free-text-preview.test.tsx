@@ -37,7 +37,7 @@ describe("FreeTextPreview", () => {
     ).toBeInTheDocument();
     expect(screen.getByTestId("free-text-output-instruction")).toHaveTextContent("請輸入回答");
     expect(answer()).toHaveAttribute("placeholder", "在此輸入回答…");
-    expect(answer()).toHaveAttribute("maxlength", "512");
+    expect(answer()).not.toHaveAttribute("maxlength");
     expect(screen.getByText("0 / 512")).toBeInTheDocument();
     expect(screen.queryByText("回答")).toBeNull();
   });
@@ -153,5 +153,16 @@ describe("FreeTextPreview", () => {
     await userEvent.setup().type(answer(), "你好");
 
     expect(screen.getByText("2 / 512")).toBeInTheDocument();
+  });
+
+  it("counts and limits the answer in characters, so an emoji is one", async () => {
+    const values = defaultValues(["free_text"]);
+    panel(["free_text"], null, { free_text: { ...values.free_text, max_length: 3 } });
+
+    await userEvent.setup().type(answer(), "😀😀😀😀");
+
+    expect(answer()).toHaveValue("😀😀😀");
+    expect(answer()).not.toHaveAttribute("maxlength");
+    expect(screen.getByText("3 / 3")).toBeInTheDocument();
   });
 });
