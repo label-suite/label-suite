@@ -57,10 +57,10 @@
 - **決議**：在 `button.md` 的對照節加一句備註：原型 `.btn-primary` 一律對應 `cta`，日後 task-detail 實作照用。不另開 issue。
 - **日期**：2026-12-12
 
-### Q7. `.mini-btn-log` 對應到 `info-soft` 的查證
+### Q7. 對照表各列的一致程度與查證
 
-- **來源**：`proposal.md` 待決 4。
-- **決議**：實作者在 `/dev/gallery` 比對一次計算後的樣式。若不一致，對照表就標「近似」並附上差異，不改 `Button`。
+- **來源**：`proposal.md` 待決 4；規劃審閱（必須修正 1、建議 2）。
+- **決議**：對照表每一列加「一致程度」欄（一致／近似並寫出差異）。實作者在 `/dev/gallery` 對所有列比對計算後樣式（不只 `.mini-btn-log`），不一致的標「近似」並附差異，不改 `Button`。規劃審閱已查出 `.mini-btn-primary` → `default`（前端 `--color-primary-strong`、原型 `--color-primary`）、`.btn-secondary` → `outline`、`.btn-ghost` → `ghost`、`.mini-btn` → `neutral-outline` 屬近似。
 - **日期**：2026-12-12
 
 ## 已修正（P）
