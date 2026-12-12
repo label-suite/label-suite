@@ -39,6 +39,16 @@ if (hasDom) {
       releasePointerCapture: () => undefined,
     });
   }
+  // jsdom has no ResizeObserver; Radix measures a floating element's arrow
+  // with it (the Tooltip's), and there is no layout to observe anyway.
+  if (!("ResizeObserver" in window)) {
+    class NoLayoutResizeObserver {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    Object.assign(window, { ResizeObserver: NoLayoutResizeObserver });
+  }
 }
 
 beforeAll(() => {

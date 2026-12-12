@@ -55,6 +55,7 @@ const PRIMITIVES = [
   "./skeleton.tsx",
   "./switch.tsx",
   "./toast.tsx",
+  "./tooltip.tsx",
 ];
 
 describe("components/ui uses only semantic variables", () => {
@@ -62,7 +63,7 @@ describe("components/ui uses only semantic variables", () => {
     .filter((path) => !path.endsWith(".test.tsx"))
     .sort();
 
-  it("holds exactly the twenty-three primitives", () => {
+  it("holds exactly the twenty-four primitives", () => {
     expect(primitives).toEqual(PRIMITIVES);
   });
 
@@ -300,6 +301,12 @@ export const PX_EXCEPTIONS: ReadonlyArray<PxException> = [
     file: "toast.tsx",
     literal: "ring-[3px]",
     reason: FOCUS_RING_REASON,
+  },
+  {
+    file: "tooltip.tsx",
+    literal: "text-[11px]",
+    reason:
+      'The help button\'s "?" is 11px (tooltip.md, task-config.css .field-help-tooltip) and the type scale starts at 12px, which would crowd the 16px circle.',
   },
   {
     file: "toast.tsx",
