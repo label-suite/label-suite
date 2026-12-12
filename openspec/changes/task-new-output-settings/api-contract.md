@@ -363,24 +363,24 @@ U7 的答覆（clarification P5）：**檢查規則後端也有一份。** `syst
 
 `SettingsProblemCode` 的值與觸發條件：
 
-| `code`              | 觸發條件                                                                 | 適用的 `kind`                          | 對到的驗收               |
-| :------------------ | :----------------------------------------------------------------------- | :------------------------------------- | :----------------------- |
-| `required`          | 必填欄位沒有值，或清單是空的                                             | 全部                                   | S77                      |
-| `wrong_type`        | 值的型別不對（含布林冒充數字、`NaN`、`Infinity`）                        | 全部                                   | —                        |
-| `blank_item`        | 清單項目或樹節點的名稱、標籤列的項目，去掉空白後是空的                   | `label_list`、`label_tree`、`tag_list` | S147                     |
-| `invalid_color`     | 顏色不是 `#RRGGBB`                                                       | `label_list`、`label_tree`             | —                        |
-| `duplicate_id`      | 樹節點的 `id` 在整棵樹內重複                                             | `label_tree`                           | —                        |
-| `not_an_option`     | 值不是任何一個選項的 `value`                                             | `choice`                               | —                        |
-| `below_minimum`     | 小於 `minimum`                                                           | `number`                               | —                        |
-| `not_an_integer`    | `integer` 為 `true` 卻有小數                                             | `number`                               | —                        |
-| `blank_text`        | 必填文字、維度名稱去掉空白後是空的                                       | `text`、`dimension`、`dimension_list`  | S149                     |
-| `too_long`          | 超過 `maxLength`                                                         | `text`                                 | S148                     |
-| `min_not_below_max` | 最小值不小於最大值                                                       | `dimension`、`dimension_list`          | S144                     |
-| `step_not_positive` | 間距不大於 0                                                             | `dimension`、`dimension_list`          | S145                     |
-| `too_few_items`     | 維度少於 `minItems`                                                      | `dimension_list`                       | S146                     |
-| `rejected_key`      | 帶著 `rejectedKeys` 列的鍵；前端顯示那一列的 `message`                   | 片段層                                 | S150                     |
-| `retired_key`       | 帶著 `retiredKeys` 列的鍵。前端讀進設定時應已移除，還出現就代表漏了一步  | 片段層                                 | S152、S153（後端那一道） |
-| `unknown_key`       | 帶著宣告以外的鍵（`rejectedKeys` 列的鍵判為 `rejected_key`，不判這一條） | 片段層                                 | —                        |
+| `code`              | 觸發條件                                                                     | 適用的 `kind`                          | 對到的驗收               |
+| :------------------ | :--------------------------------------------------------------------------- | :------------------------------------- | :----------------------- |
+| `required`          | 必填欄位沒有值，或清單是空的                                                 | `dimension_list` 以外的全部            | S77                      |
+| `wrong_type`        | 值的型別不對（含布林冒充數字、`NaN`、`Infinity`）                            | 全部                                   | —                        |
+| `blank_item`        | 清單項目或樹節點的名稱、標籤列的項目，去掉空白後是空的                       | `label_list`、`label_tree`、`tag_list` | S147                     |
+| `invalid_color`     | 顏色不是 `#RRGGBB`                                                           | `label_list`、`label_tree`             | —                        |
+| `duplicate_id`      | 樹節點的 `id` 在整棵樹內重複                                                 | `label_tree`                           | —                        |
+| `not_an_option`     | 值不是任何一個選項的 `value`                                                 | `choice`                               | —                        |
+| `below_minimum`     | 小於 `minimum`                                                               | `number`                               | —                        |
+| `not_an_integer`    | `integer` 為 `true` 卻有小數                                                 | `number`                               | —                        |
+| `blank_text`        | 必填文字、維度名稱去掉空白後是空的                                           | `text`、`dimension`、`dimension_list`  | S149                     |
+| `too_long`          | 超過 `maxLength`                                                             | `text`                                 | S148                     |
+| `min_not_below_max` | 最小值不小於最大值                                                           | `dimension`、`dimension_list`          | S144                     |
+| `step_not_positive` | 間距不大於 0                                                                 | `dimension`、`dimension_list`          | S145                     |
+| `too_few_items`     | 維度少於 `minItems`，含沒有這個鍵與空陣列；這時只回這一條，不另回 `required` | `dimension_list`                       | S146                     |
+| `rejected_key`      | 帶著 `rejectedKeys` 列的鍵；前端顯示那一列的 `message`                       | 片段層                                 | S150                     |
+| `retired_key`       | 帶著 `retiredKeys` 列的鍵。前端讀進設定時應已移除，還出現就代表漏了一步      | 片段層                                 | S152、S153（後端那一道） |
+| `unknown_key`       | 帶著宣告以外的鍵（`rejectedKeys` 列的鍵判為 `rejected_key`，不判這一條）     | 片段層                                 | —                        |
 
 排序：依欄位宣告的順序，同一個欄位依上表的順序。片段層的三條排在所有欄位之後。阻擋訊息的字面由前端依 `code` 與欄位的 `label` 組出（ui-design §文案）。後端不回訊息文字。
 
