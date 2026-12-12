@@ -8,10 +8,10 @@ permissions:
   contents: read
 
 # A new push to a pull request cancels the superseded run of the same PR.
-# Only pull_request events cancel; the group key still carries the ref so
-# unrelated PRs never share a group.
+# Only pull_request events cancel; any other event gets a group of its own
+# (run_id), so runs on main never queue behind or replace one another.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

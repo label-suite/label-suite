@@ -120,11 +120,11 @@ describe("C1: every pull request runs the always-on jobs", () => {
 });
 
 describe("superseded pull request runs are cancelled (issue #1039)", () => {
-  test("concurrency groups by workflow and PR number or ref", () => {
-    const group = workflow.concurrency?.group ?? "";
-    assert.match(group, /github\.workflow/);
-    assert.match(group, /github\.event\.pull_request\.number/);
-    assert.match(group, /github\.ref/);
+  test("concurrency group is the workflow plus the PR number, or the run id outside a PR", () => {
+    assert.equal(
+      workflow.concurrency?.group,
+      "${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}",
+    );
   });
 
   test("cancel-in-progress is on for pull_request events only", () => {

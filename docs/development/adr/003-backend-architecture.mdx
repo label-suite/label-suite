@@ -714,7 +714,7 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-12 | `ci.yml` 設 `concurrency`，群組以 workflow 加 PR 編號（無則用 ref）為鍵，只有 `pull_request` 事件取消進行中的執行，推送到 `main` 不取消（[D1](#d1-前後端放在同一個-repo)） | D1 寫以 cancel-in-progress 緩解 CI 時間，但 `ci.yml` 並未設定 | [#1039](https://github.com/label-suite/label-suite/issues/1039) |
+| 2026-12-12 | `ci.yml` 設 `concurrency`，群組以 workflow 加 PR 編號為鍵，只有 `pull_request` 事件的執行會被取消；非 PR 的執行以 `run_id` 各自成組，不互相取消或排擠（[D1](#d1-前後端放在同一個-repo)） | D1 寫以 cancel-in-progress 緩解 CI 時間，但 `ci.yml` 並未設定 | [#1039](https://github.com/label-suite/label-suite/issues/1039) |
 | 2026-12-08 | 跨模組呼叫的回傳型別放被呼叫端 service 層的公開介面，由 `service/__init__.py` 匯出，呼叫端不 import 對方的 `schemas`（[D12](#d12-跨模組呼叫只走-service-對-service-的公開函式)）；型別跟著提供者走 | 原待決第 2 列：型別放對方的 `schemas` 會讓放行右邊超出 `service` | [#729](https://github.com/label-suite/label-suite/issues/729)；role-settings clarification Q11 |
 | 2026-12-08 | `ignore_imports` 寫到呼叫端實際做 import 的 service 子模組，一處一條（[D12](#d12-跨模組呼叫只走-service-對-service-的公開函式)）；放行範圍最小。第一條為 `app.modules.admin.service.operation_log -> app.modules.account.service` | 原待決第 1 列：計算單位未決（一個有向模組對一條，或每個子模組、每個公開函式各一條） | [#729](https://github.com/label-suite/label-suite/issues/729)；role-settings clarification Q12 |
 | 2026-12-02 | 將成功訊息固定英文，錯誤依請求語言協商（[D11](#d11-i18n-分前端與後端兩層)） | 成功與錯誤共用語言協商 | [#910](https://github.com/label-suite/label-suite/issues/910) |
