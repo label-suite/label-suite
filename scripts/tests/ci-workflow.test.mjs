@@ -180,6 +180,13 @@ describe("conditional jobs read their own changes output (issue #823)", () => {
     assert.doesNotMatch(condition, /backend/);
   });
 
+  // A cancelled workflow never reaches coverage's first step. That is safe: the required backend
+  // checks then report cancelled, not success or skipped, so the ruleset still blocks the merge.
+  test("coverage does not start in a cancelled workflow, so it never reports a pass there", () => {
+    assert.match(String(job("coverage").if), /^\$\{\{ !cancelled\(\)/);
+    assert.doesNotMatch(String(job("coverage").if), /always\(\)/);
+  });
+
   test("the three backend jobs share the backend condition (issue #1039)", () => {
     for (const name of ["backend-sqlite", "backend-postgres", "backend-redis"]) {
       assert.equal(job(name).if, changesCondition("backend"), name);
@@ -1361,8 +1368,11 @@ describe("C3: coverage", () => {
       "a backend job failed",
       { ...SUCCESS, POSTGRES: "failure", CHANGES: "success", BACKEND_CHANGED: "true" },
     ],
+    // Not a cancelled workflow: coverage's `!cancelled()` keeps it from starting then (see the
+    // job-level condition test). This is one job ending cancelled while the run goes on; GitHub
+    // has no per-job cancel, so a job-level timeout is the only route, and it is illegal anyway.
     [
-      "a backend job was cancelled",
+      "a single backend job ended cancelled while the workflow continued",
       { ...SUCCESS, SQLITE: "cancelled", CHANGES: "success", BACKEND_CHANGED: "true" },
     ],
     [

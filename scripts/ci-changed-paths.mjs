@@ -91,8 +91,14 @@ const ROOT_PYTHON_CONFIGS = [
 ];
 const BACKEND_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS];
 const BACKEND_PREFIXES = ["backend/", "frontend/src/lib/i18n/locales/"];
-/** The frontend group (frontend, coverage) and the base of the e2e group. */
-const CODE_EXACT = GATE_SCRIPTS;
+/** The backend matcher, exported so the tests can check every path of it. */
+export const BACKEND_GROUP = { exact: BACKEND_EXACT, prefixes: BACKEND_PREFIXES };
+/**
+ * The frontend group (frontend, coverage) and the base of the e2e group. It holds every path of
+ * the backend group, because coverage reads `frontend` and also judges the backend jobs' result:
+ * a path that ran only the backend would skip coverage.
+ */
+const CODE_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS];
 const CODE_PREFIXES = ["backend/", "frontend/"];
 /** The token source, read by the frontend's token extraction and by the dashboard e2e journey. */
 const DESIGN_TOKENS = "design/system/tokens/";
@@ -108,7 +114,7 @@ const STYLE_COMPARISON = [
  * `exact` or starts with one of `prefixes`; `compose` keeps its own matcher.
  */
 const TABLE = {
-  backend: { exact: BACKEND_EXACT, prefixes: BACKEND_PREFIXES },
+  backend: BACKEND_GROUP,
   frontend: { exact: CODE_EXACT, prefixes: [...CODE_PREFIXES, DESIGN_TOKENS] },
   e2e: {
     exact: [...CODE_EXACT, ...STYLE_COMPARISON],

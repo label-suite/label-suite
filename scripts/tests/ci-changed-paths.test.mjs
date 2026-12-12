@@ -12,7 +12,13 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, before, describe, test } from "node:test";
 
-import { OUTPUTS, matchOutputs, touchesCompose, touchesGlobal } from "../ci-changed-paths.mjs";
+import {
+  BACKEND_GROUP,
+  OUTPUTS,
+  matchOutputs,
+  touchesCompose,
+  touchesGlobal,
+} from "../ci-changed-paths.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../ci-changed-paths.mjs", import.meta.url));
 
@@ -233,19 +239,18 @@ describe("matchOutputs: one positive and one negative example per output", () =>
 
   // coverage reads `frontend` and needs the backend jobs' result, so every path that runs the
   // backend group must run the frontend group too, or a backend-only change would skip coverage.
-  test("every path that turns backend on also turns frontend and e2e on", () => {
-    for (const path of [
-      "backend/app/main.py",
-      "backend/tests/conftest.py",
-      "frontend/src/lib/i18n/locales/en.json",
-      "scripts/check-coverage.mjs",
-      "scripts/check-critical-coverage.mjs",
-      "scripts/check-junit-skips.mjs",
-    ]) {
+  // The cases come from the backend matcher itself, so a path added to it later is covered.
+  test("every path the backend matcher accepts also turns frontend and e2e on", () => {
+    const paths = [
+      ...BACKEND_GROUP.exact,
+      ...BACKEND_GROUP.prefixes.map((prefix) => `${prefix}any/file.txt`),
+    ];
+    assert.ok(paths.length > 0, "the backend matcher lists nothing");
+    for (const path of paths) {
       const outputs = matchOutputs([path]);
       assert.equal(outputs.backend, true, path);
-      assert.equal(outputs.frontend, true, path);
-      assert.equal(outputs.e2e, true, path);
+      assert.equal(outputs.frontend, true, `${path} turns backend on but not frontend`);
+      assert.equal(outputs.e2e, true, `${path} turns backend on but not e2e`);
     }
   });
 

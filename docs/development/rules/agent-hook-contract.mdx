@@ -143,7 +143,7 @@ updatedAt: '2026-11-28'
 | :--- | :--- |
 | 全域觸發（全部都跑） | `.github/**`、lockfile、根目錄的 `package.json` 與 `pnpm-workspace.yaml`、`backend/pyproject.toml`、Prettier 與 lint-staged 設定、兩份覆蓋率基準、`scripts/ci-changed-paths.mjs`、`.nvmrc`、根目錄的 `.gitignore` |
 | `backend-sqlite`、`backend-postgres`、`backend-redis` | `backend/**`、`frontend/src/lib/i18n/locales/**`、覆蓋率與 skip 的三支檢查腳本，以及根目錄的 Python 工具設定檔（`pyproject.toml`、`ruff.toml`、`mypy.ini`、`setup.cfg`、`pytest.ini`、`uv.toml`、`.python-version` 等，目前都不存在） |
-| `frontend`、`coverage` | `backend/**`、`frontend/**`、`design/system/tokens/**`，以及同樣三支檢查腳本 |
+| `frontend`、`coverage` | `backend/**`、`frontend/**`、`design/system/tokens/**`，以及同樣三支檢查腳本與根目錄的 Python 工具設定檔（涵蓋後端群組的每條路徑，`coverage` 才不會在只跑後端時被略過） |
 | `e2e` | 同上，另加 `e2e/**` 與樣式比對的三支腳本 |
 | `api-contract` | `backend/**`、`frontend/src/api/**`、`frontend/orval.config.ts`、`frontend/package.json`、`docs/diagrams/architecture/api.openapi.json` |
 | `docs-site` | `docs/**`、`.notecraft/**`、`design/**` |
