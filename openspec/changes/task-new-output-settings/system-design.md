@@ -298,7 +298,8 @@ classDiagram
 - 設定片段的鍵沿用 `architecture.mdx` §任務設定 的片段名（`entities`、`snap_unit`、`allow_overlapping`、`relation_types`、`label_options`、`max_selections`、`dimension_name`、`min`、`max`、`step`、`dimensions`、`max_length`）；自由文字的兩段說明 `input_instruction`、`output_instruction` 與共通的 `allow_bypass` 是那張表沒列、本單照原型加的鍵；那張表的 key 名與缺漏由本單實作階段校正（clarification Q13）
 - 回應裡的字只帶請求語言的那一份：`label`、`hint`、`addLabel`、`placeholder`、選項的 `label`、`rejectedKeys` 的 `message`，以及 `text` 種類的 `default`。key、種類、限制、數值預設值與順序不隨語言改變
 - 欄位在回應裡的順序就是面板裡的順序；共通欄位排在每一種自己的欄位之後
-- `previewOrder` 只決定預覽的先後；面板的先後照第一步選的輸出類型在大分類裡的順序，不讀它
+- `previewOrder` 只決定預覽的先後（Q8）；面板的先後與序號照第一步的勾選順序，不讀它（Q16）
+- 多標籤的預設 `label_options` 是一層清單：原型的兩個根節點 `emotion`（沒有顏色，`color` 為 `null`）與 `surprise`，不帶子節點（P6）
 
 ### 載入時的驗證
 
