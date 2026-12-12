@@ -269,6 +269,34 @@ describe("firstRecordView: a large non-string value is never serialized whole", 
     }
   });
 
+  it("walks a wide object key by key, stopping without listing every key", () => {
+    const wide: Record<string, unknown> = {};
+    for (let i = 0; i < 300_000; i += 1)
+      wide[`key_${String(i)}`] = i % 3 === 0 ? undefined : `v${String(i)}`;
+    const expected = JSON.stringify(wide, null, 2).slice(0, PREVIEW_TEXT_MAX);
+    const entries = vi.spyOn(Object, "entries");
+    const keys = vi.spyOn(Object, "keys");
+
+    const [cell] = firstRecordView({ v: wide }, ["v"]).cells;
+    // Counted before any assertion: the matchers list keys themselves.
+    const listed = entries.mock.calls.length + keys.mock.calls.length;
+    vi.restoreAllMocks();
+
+    expect(listed).toBe(0);
+    expect(cell).toMatchObject({ kind: "raw", json: expected, truncated: true });
+  });
+
+  it("keeps JSON.stringify's key order and skips undefined values", () => {
+    const value = { b: 1, 2: "two", a: undefined, 1: "one", c: { z: undefined } };
+    const [cell] = firstRecordView({ v: value }, ["v"]).cells;
+
+    expect(cell).toMatchObject({
+      kind: "raw",
+      json: JSON.stringify(value, null, 2),
+      truncated: false,
+    });
+  });
+
   it("reports at least the characters it read for a cut value", () => {
     const [cell] = firstRecordView({ v: { long: "x".repeat(10_000) } }, ["v"]).cells;
 

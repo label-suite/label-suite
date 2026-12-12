@@ -79,26 +79,30 @@ function writeArray(writer: Writer, items: readonly unknown[], indent: string, r
   writer.write(`\n${indent}]`);
 }
 
+/**
+ * An object, entry by entry in JSON.stringify's order (own enumerable keys,
+ * as `for...in` visits them on a parsed object), skipping undefined values.
+ * No key list is built, so a wide object stops as soon as the writer is full.
+ */
 function writeObject(
   writer: Writer,
   value: Readonly<Record<string, unknown>>,
   indent: string,
   room: number,
 ): void {
-  const entries = Object.entries(value).filter(([, item]) => item !== undefined);
-  if (entries.length === 0) {
-    writer.write("{}");
-    return;
-  }
   const inner = `${indent}  `;
-  writer.write("{\n");
-  entries.forEach(([key, item], index) => {
-    writer.write(index === 0 ? inner : `,\n${inner}`);
+  let written = 0;
+  for (const key in value) {
+    if (!Object.hasOwn(value, key)) continue;
+    const item = value[key];
+    if (item === undefined) continue;
+    writer.write(written === 0 ? `{\n${inner}` : `,\n${inner}`);
+    written += 1;
     writeString(writer, key, room);
     writer.write(": ");
     writeValue(writer, item, inner, room);
-  });
-  writer.write(`\n${indent}}`);
+  }
+  writer.write(written === 0 ? "{}" : `\n${indent}}`);
 }
 
 /** The head of a value's indented JSON: at most `max` characters, and whether more followed. */
