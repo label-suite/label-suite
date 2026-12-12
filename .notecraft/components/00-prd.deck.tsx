@@ -63,9 +63,9 @@ const SYSTEM_ROLES: { label: string; icon: RoleIcon; note: string }[] = [
   { label: "系統管理員", icon: ShieldCheck, note: "管理帳號與角色權限" },
 ];
 
-// 圖示圓沿用原型 dashboard 的 role-avatar / step-icon：實心淡色底、無外框、圖示用前景色。
-// 三個任務角色的配色取自 design/system/tokens/data-palette.css 的 --data-role-*；
-// docs 站不載入那份 CSS，所以這裡照抄亮色與暗色兩組值，token 改了要一起改。
+// Icon circles follow the dashboard prototype's role-avatar / step-icon: solid soft fill, no outline, icon in the foreground color.
+// Task-role colors come from --data-role-* in design/system/tokens/data-palette.css. The docs site does not
+// load that file, so both the light and dark values are copied here; update them together with the token.
 type RoleHue = "emerald" | "violet" | "indigo";
 
 const ROLE_HUES: Record<RoleHue, { light: { fg: string; soft: string }; dark: { fg: string; soft: string } }> = {
@@ -320,11 +320,11 @@ function ProgressPage({ dark }: CustomSlideProps) {
                   width: 120,
                   height: 120,
                   borderRadius: 999,
-                  // 與 dashboard 的圖示圓同款：實心淡色底、無外框。
+                  // Same as the dashboard icon circles: solid soft fill, no outline.
                   // 先鋪不透明的投影片底，軌道才不會從半透明的 soft 底透出來
                   background: `linear-gradient(${p.state === "todo" ? c.sunken : t.soft}, ${p.state === "todo" ? c.sunken : t.soft}), ${c.slide}`,
                   color: t.fg,
-                  // 用投影片底色的外圈把圓與軌道隔開，進行中多一圈淡色光暈
+                  // A ring in the slide color separates the circle from the track; the active phase adds a soft halo.
                   boxShadow: p.state === "active" ? `0 0 0 6px ${c.slide}, 0 0 0 14px ${now.soft}` : `0 0 0 6px ${c.slide}`,
                 }}
               >
