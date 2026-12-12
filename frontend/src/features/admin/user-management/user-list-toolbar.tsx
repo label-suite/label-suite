@@ -91,7 +91,7 @@ export function UserListToolbar(props: UserListToolbarProps) {
         ))}
       </NativeSelect>
       <ListToolbarActions>
-        <Button type="button" onClick={props.onAdd}>
+        <Button type="button" variant="cta" onClick={props.onAdd}>
           <UserPlus aria-hidden="true" />
           {t("toolbar.add")}
         </Button>

@@ -97,7 +97,7 @@ export function UserFormDialog({
             <Button type="button" variant="ghost" disabled={submitting} onClick={onClose}>
               {t("form.cancel")}
             </Button>
-            <Button ref={submitRef} type="submit" loading={submitting}>
+            <Button ref={submitRef} type="submit" variant="cta" loading={submitting}>
               <Save aria-hidden="true" />
               {t("form.save")}
             </Button>

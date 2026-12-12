@@ -30,6 +30,34 @@
 
 `.btn.btn-danger` 另有一條還原規則（`modal.css:99`）：`.btn-danger` 的 (0,1,0) 會蓋掉 `:where(.btn)` 的零特異性，所以要把 `10px 20px` 的內距與 1px 透明邊框補回來，讓確認鈕和旁邊的「取消」等高。
 
+## 與前端 `Button` 變體的對照
+
+原型 class 與前端 `Button`（`frontend/src/components/ui/button.tsx` 的 `variantClasses`，`:38`–`:49`）名稱相近但意思不同：前端 `default` 用 `--color-primary-strong`（`frontend/src/styles/theme.css:21`），對應原型 `.mini-btn-primary`，**不是** `.btn-primary`。原型 `.btn-primary`（含別名 `.btn-cta`）一律對應前端 `variant="cta"`；日後 `task-management/task-detail` 各面板的 `.btn-primary` 實作時照用，不可沿用預設變體。
+
+「一致程度」先依 token 層級逐項核對，再以 `/dev/gallery` 與原型在淺色與深色主題量測計算後的底色、文字色、框線與 hover，與 token 層級判定不同者改標「近似」並寫出差異。
+
+| 原型 class | 前端 `Button` | 一致程度 | 依據 |
+| :--- | :--- | :--- | :--- |
+| `.btn-primary`、`.btn-cta` | `variant="cta"`（`--color-cta` 底、`--color-on-cta` 字） | 近似：靜態底色與字色一致（淺色 `#047857`／`#FFFFFF`，深色 `#34D399`／`#1E1B4B`）；hover 不同，原型是透明度 .9 加上移 1px、底色不變，前端是 `--color-cta-hover` 底、不上移，見下方 E-1 | `button.css:4`、`:17`；`button.tsx:40` |
+| `.mini-btn-primary` | `variant="default"` 加 `size="xs"`（`--color-primary-strong` 底） | 近似：`--color-primary-strong` 對 `--color-primary`，同為靛藍系，色值不同（淺色前端 `#4F46E5`、原型 `#6366F1`；深色前端 `#A5B4FC`、原型 `#818CF8`）；框線不同，原型框為 `--color-primary`（與底同色），前端 `default` 框透明；hover 前端只讓底色變為 90% 不透明度（`hover:bg-primary/90`），原型是整顆元件透明度 .9 | `button.css:100`；`theme.css:21`；`button.tsx:39` |
+| `.btn-secondary` | `variant="outline"` | 近似：原型透明底、`--color-border` 框；前端 `bg-card` 底、`--color-primary-border` 框（深色底 `#16161F`、框 `#3730A3`，原型透明底、框 `#2A2A35`）。文字（`--color-primary-strong`）與 hover 底色（`--color-primary-soft-bg`）一致 | `button.css:30`、`:42`；`button.tsx:41` |
+| `.btn-ghost` | `variant="ghost"` | 近似：原型文字 `--color-primary-strong`、hover 加底線；前端文字 `--color-ink`（`text-foreground`）、hover 換 `--color-primary-soft-bg` 底與靛藍字 | `button.css:46`、`:58`；`button.tsx:44` |
+| `.btn-danger` | `variant="destructive"` | 近似：靜態底色與字色一致（淺色 `#B91C1C`／`#FFFFFF`，深色 `#F87171`／`#1E1B4B`）；hover 原型是整顆元件透明度 .9（文字也淡），前端只讓底色變為 90% 不透明度（`hover:bg-destructive/90`）、文字維持不透明 | `modal.css:80`、`:94`；`button.tsx:45` |
+| `.mini-btn`（無色彩 class） | `variant="neutral-outline"` 加 `size="xs"` | 近似：底、字、框與 hover 的框色與字色量測一致（兩個主題）；focus 不同，原型 2px `--color-primary` 外框，前端 3px ring | `button.css:66`、`:84`、`:89`；`button.tsx:49` |
+| `.mini-btn-success` | `variant="success-soft"` 加 `size="xs"` | 一致：兩個主題的靜態與 hover 量測相同 | `button.css:109`、`:115`；`button.tsx:46` |
+| `.mini-btn-danger` | `variant="error-soft"` 加 `size="xs"` | 一致：兩個主題的靜態與 hover 量測相同 | `button.css:133`、`:139`；`button.tsx:47` |
+| `.mini-btn-log` | `variant="info-soft"` 加 `size="xs"` | 一致：兩個主題的靜態與 hover 量測相同（底色為 info 系） | `button.css:146`、`:152`；`button.tsx:48` |
+| `.mini-btn-warning` | 尚無對應變體，前端尚未使用（`buttonVariantValues` 沒有 warning） | 不適用 | `button.css:121` |
+| `.btn-oauth`、`.btn-icon`、`.btn-language` | 不屬 `Button` 變體，各有自己的元件或寫法 | 不適用 | 本檔 §變體 |
+
+`.mini-btn-icon` 是縮內距的修飾，不是獨立變體，不列入對照。
+
+### 待維護者確認
+
+| 編號 | 與原型的差異 | 理由 | 狀態 |
+| :--- | :--- | :--- | :--- |
+| E-1 | `cta` 的 hover：原型 `.btn-primary:hover` 是透明度 .9 加上移 1px、底色不變；前端 `cta` 是 `bg-cta-hover`（`--color-cta-hover`），沒有上移 | `Button` 所有變體統一用 hover token 表達，`tokens.css` 另有 `--color-cta-hover`；為對齊原型而改共用元件超出 #1040 範圍 | 待維護者確認，不視為已核可例外 |
+
 ## 適用狀態
 
 | 狀態 | 有沒有 | 依據 |
