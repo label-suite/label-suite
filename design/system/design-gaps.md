@@ -1,6 +1,6 @@
 # Design Gaps
 
-> 批次 `b1-shared-account` 建立、`b2-admin-dashboard-task`、`b3-annotation-review`、`b4-dataset-sweep` 補寫 ｜交付包 commit `b1fd43c` → `eb9a884`、prototype tree `815b853`；G-57～G-60 依交付包 `b16b294`（#608）；G-62～G-65 為 #719 新增；G-66 為 #720 新增；G-67、G-68 為 #721 新增；G-69 與 G-10、G-60、G-61、G-63 的補記依交付包 `503bafa` 第十四次重跑（#854）
+> 批次 `b1-shared-account` 建立、`b2-admin-dashboard-task`、`b3-annotation-review`、`b4-dataset-sweep` 補寫 ｜交付包 commit `b1fd43c` → `eb9a884`、prototype tree `815b853`；G-57～G-60 依交付包 `b16b294`（#608）；G-62～G-65 為 #719 新增；G-66 為 #720 新增；G-67、G-68 為 #721 新增；G-70 為 #760 新增；G-69 與 G-10、G-60、G-61、G-63 的補記依交付包 `503bafa` 第十四次重跑（#854）
 
 每一筆四欄齊全：**重現方式**（不截圖）、**受影響範圍**、**依據**（兩邊原文都引出來）、**待決問題**。
 分三類：原型與業務規格差異 ／ 缺少狀態證據 ／ 待重新設計。
@@ -425,6 +425,17 @@
 | **受影響範圍** | [Card](components/card.md)、[Empty State](components/empty-state.md)；`task-management/task-detail`（`#sim-403`、`taskNotFound`）、`annotation/annotation-list`（`#state-task-not-found`、`#state-no-task`）；[規格 07-03](../../docs/specs/07-shared/03-denied-and-not-found.mdx) §畫面的組成 |
 | **依據** | 任務詳情：`task-detail.html:1912`「`<div id="taskNotFound" class="panel hidden" role="alert" aria-live="polite">`」、`:1918`「`<div id="taskForbidden" class="panel hidden" role="alert" aria-live="polite" data-testid="task-forbidden-pane">`」；`.panel` 定義在 `shared/card.css:8`–`:15`「`border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-white); padding: var(--space-lg);`」。標記清單：`annotation-list.html:480`「`<section class="empty-state empty-state-panel hidden" id="taskNotFound" data-testid="list-task-not-found"></section>`」；`shared/empty-state.css:4`「`.empty-state { text-align: center; }`」、`:24`–`:29`「`.empty-state-panel { padding: 20px; border: 1px dashed var(--color-border); border-radius: var(--radius-lg); background: var(--color-slate-50); }`」。規格 07-03 §畫面的組成：「兩種畫面用同一個骨架，使用者才不必在每個模組重新學一次。」§不在本頁範圍 第 3 條：「**空狀態**（有權限、那一筆也在，只是還沒有內容）與**載入失敗**都不是這兩種畫面」。[State Panel](components/state-panel.md) §用到它的畫面 只註明兩者是「各自的實作」，沒有登記這個差異。 |
 | **待決問題** | 已裁定（2026-11-27，#721 clarification Q7）：以任務詳情的 Card 為準（實線框、白底、靠左），不用 Empty State 面板，因為 07-03 明說這兩種畫面不是空狀態；到達時焦點移到標題，不用 `role="alert"`，避免讀兩次。原型不改；標記清單的實作（#773）照 Card 做，與自己的原型不同。原題保留：兩種畫面共用一個骨架時，容器以哪一個原型為準？朗讀要照任務詳情的 `role="alert"`，還是照標記清單不加？ |
+
+### G-70 序列標註預覽的拒絕回饋用了 tokens.css 沒有的 `--color-danger*`
+
+> #760 新增（clarification Q15，主 session 依維護者的概括授權代為裁定，待維護者確認；`design/prototype/` 與 `design/system/tokens/` 不改）。
+
+| 欄 | 內容 |
+| :--- | :--- |
+| **重現方式** | 開 `pages/task-management/task-new.html`，第一步選「序列標註」進第二步，在預覽圈一段文字標成 PER，再圈一段與它相交的範圍：被拒絕的圈選（`data-testid="sequence-span-selection-error"`）沒有紅底、底線與紅字，下方的說明列（`sequence-span-overlap-error`）也沒有紅框、紅底與紅字，看起來和一般文字一樣。用開發者工具看這兩個元素的計算樣式，`background`、`border` 與 `color` 都落回預設值。 |
+| **受影響範圍** | `task-management/task-new`（`#state-step2`）、`task-management/task-detail`（同一份 `task-config.engine.js`）；[規格 03-02](../../docs/specs/03-task-management/02-task-new.mdx) 序列標註預覽的拒絕回饋；前端第二步的序列標註預覽（改用 `--color-error*`） |
+| **依據** | 原型：`pages/task-management/task-config.engine.js:3292`（`buildSequenceSpanAlertRow`）「`border:1px solid var(--color-danger);…background:var(--color-danger-bg);color:var(--color-danger);`」；`:3366`（`renderSpanTaggingPreview`）「`el.style.outline = '2px dashed var(--color-danger)';`」；`:3372`「`background:var(--color-danger-bg);border-bottom:2px solid var(--color-danger);color:var(--color-danger);`」。`tokens/tokens.css` 全檔沒有 `--color-danger`，錯誤色族是 `:47`–`:49` 的 `--color-error`、`--color-error-bg`、`--color-error-border`；`var()` 引用不存在的變數又沒有後備值，屬性就失效。 |
+| **待決問題** | 主 session 代為裁定（2026-12-12，#760 clarification Q15），待維護者確認：前端用 `--color-error`、`--color-error-bg`、`--color-error-border` 畫拒絕回饋（ui-design M4）；原型不改。原題保留：要在 `tokens.css` 補一組 `--color-danger*`，還是把原型這三處改成 `--color-error*`？兩者都屬**畫面修正**，走 Ready gate。 |
 
 ## 二、缺少狀態證據
 

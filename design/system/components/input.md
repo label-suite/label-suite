@@ -2,7 +2,7 @@
 
 > 正典章節：`MASTER.md` §Inputs ｜批次 `b1-shared-account` ｜交付包 commit `b1fd43c`
 >
-> 程式實作：`frontend/src/components/ui/input.tsx`
+> 程式實作：`frontend/src/components/ui/input.tsx`、`frontend/src/components/ui/textarea.tsx`（`.input-textarea`）
 
 ## 結構
 
