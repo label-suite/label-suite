@@ -28,9 +28,11 @@ const PALETTE_CLASS =
  * (login-auth-guard 6.3), dialog (sidebar-nav D9), metric (dashboard-shell D7),
  * popover and toast (workspace-tabs D11), switch (profile-settings P-D8), and
  * content-tabs, data-table, list-toolbar, pagination and sheet (user-management D11),
- * and chip and progress (task-new-basics D8).
+ * chip and progress (task-new-basics D8), and accordion, color-dot, tooltip and
+ * textarea (task-new-output-settings D7).
  */
 const PRIMITIVES = [
+  "./accordion.tsx",
   "./alert.tsx",
   "./badge.tsx",
   "./button.tsx",
@@ -59,7 +61,7 @@ describe("components/ui uses only semantic variables", () => {
     .filter((path) => !path.endsWith(".test.tsx"))
     .sort();
 
-  it("holds exactly the twenty-one primitives", () => {
+  it("holds exactly the twenty-two primitives", () => {
     expect(primitives).toEqual(PRIMITIVES);
   });
 
