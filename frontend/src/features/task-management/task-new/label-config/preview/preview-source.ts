@@ -68,3 +68,11 @@ export function snapUnitOf(props: OutputPreviewProps): string {
   const value = snap === null ? undefined : props.type.settings[snap];
   return typeof value === "string" ? value : "character";
 }
+
+/** The value of the declaration's first label field (list or tree roots). */
+export function labelOptions(props: OutputPreviewProps) {
+  const key = props.type.declaration.fields.find(
+    (field) => field.kind === "label_list" || field.kind === "label_tree",
+  )?.key;
+  return labelsOf(key === undefined ? undefined : props.type.settings[key]);
+}
