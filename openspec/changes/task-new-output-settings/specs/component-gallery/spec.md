@@ -17,7 +17,7 @@
 #### Scenario: 新原語各有一個區塊
 
 - **WHEN** 渲染元件展示頁
-- **THEN** 頁面有 Label、Separator、Dialog、Metric、Popover、Toast、Chip、Progress、Color Dot、Accordion、Tooltip 十一個原語區塊，以及「無權限與找不到」區塊，區塊共二十六個，順序依序為 Button、Input、Label、Switch、Badge、Chip、Color Dot、Alert、Card、Accordion、Metric、Separator、Dialog、Popover、Tooltip、Toast、Skeleton · Empty、Progress、Sheet、Content Tabs、List Toolbar、Data Table、Pagination、無權限與找不到、追蹤碼、Token 對照
+- **THEN** 頁面有 Label、Separator、Dialog、Metric、Popover、Toast、Chip、Progress、Color Dot、Accordion、Tooltip 十一個原語區塊，以及「無權限與找不到」區塊，區塊共二十六個，順序依序為 Button、Input、Label、Switch、Badge、Chip、Color Dot、Alert、Card、Metric、Separator、Accordion、Dialog、Popover、Toast、Tooltip、Skeleton · Empty、Progress、Sheet、Content Tabs、List Toolbar、Data Table、Pagination、無權限與找不到、追蹤碼、Token 對照
 - **AND** 按下 Dialog 區塊的開啟按鈕後出現一個對話框，按 `Esc` 關閉後焦點回到該按鈕
 - **AND** 按下 Popover 區塊的開啟按鈕後出現一個錨定在按鈕旁的浮層，按 `Esc` 關閉後焦點回到該按鈕
 - **AND** 依序按下 Toast 區塊 `info` 與 `warning` 的觸發按鈕後，畫面上恰有一則 `warning` 的提示
@@ -63,6 +63,47 @@
 - **WHEN** 渲染元件展示頁的 Chip 與 Progress 區塊
 - **THEN** Chip 區塊依序有 `single` 與 `multiple` 兩個樣本，標頭顯示「selection × 2」；Progress 區塊有一個帶 `role="progressbar"`、`aria-valuenow` 與可存取名稱的樣本
 - **AND** 兩個樣本只用固定的示意文字，頁面沒有對後端發出任何請求
+
+### Requirement: 目錄依網址錨點標示目前區塊
+
+元件展示頁的元件目錄 SHALL 是名稱為「元件目錄」的導覽地標，含二十六個指向各區塊的錨點連結，與 `gallerySections` 的區塊數量及順序相同；網址錨點對應的連結 SHALL 帶 `aria-current`，其他連結不帶。視窗寬度 767px 以下時目錄位於內容上方。
+
+來源：frontend-agent-rules F4、F9；clarification Q19（UI-6）；畫面 artifact 第 4 版 Gallery.dc.html §元件目錄；denied-and-not-found clarification Q8（目錄多一個「無權限與找不到」錨點；原條文的「七個」在 sidebar-nav 加入三個區塊後未同步，一併更正）；dashboard-shell `ui-design.md` §元件樹（多一個 Metric 錨點）；workspace-tabs `ui-design.md` §元件樹（多 Popover、Toast 兩個錨點）；task-new-basics `ui-design.md` §共用層異動（多 Chip、Progress 兩個錨點）；task-new-output-settings `ui-design.md` §共用層異動（多 Color Dot、Accordion、Tooltip 三個錨點）。
+
+#### Scenario: 開啟帶錨點的網址時目錄標示該區塊
+
+- **WHEN** 開啟 `/dev/gallery#badge`
+- **THEN** 目錄中的「Badge」連結帶 `aria-current`，其餘二十五個連結不帶
+
+#### Scenario: 目錄有指向無權限與找不到的錨點
+
+- **WHEN** 開啟 `/dev/gallery#blocked`
+- **THEN** 目錄共有二十六個連結，「無權限與找不到」連結帶 `aria-current`，它指向的區塊是以「無權限與找不到」命名的 `section`
+
+#### Scenario: 目錄有指向 Metric 的錨點
+
+- **WHEN** 開啟 `/dev/gallery#metric`
+- **THEN** 目錄中的「Metric」連結帶 `aria-current`，它排在「Card」與「Separator」之間，指向的區塊是以「Metric」命名的 `section`
+
+#### Scenario: 目錄有指向 Popover 與 Toast 的錨點
+
+- **WHEN** 分別開啟 `/dev/gallery#popover` 與 `/dev/gallery#toast`
+- **THEN** 目錄中的「Popover」與「Toast」連結各自帶 `aria-current`，兩者依序排在「Dialog」與「Skeleton · Empty」之間、彼此相鄰，指向的區塊分別是以「Popover」「Toast」命名的 `section`
+
+#### Scenario: 窄視窗時目錄在內容上方
+
+- **WHEN** 視窗寬度為 767px，開啟元件展示頁
+- **THEN** 元件目錄位於頁面標題「元件展示」的上方
+
+#### Scenario: 目錄有指向 Chip 與 Progress 的錨點
+
+- **WHEN** 分別開啟 `/dev/gallery#chip` 與 `/dev/gallery#progress`
+- **THEN** 目錄中的「Chip」與「Progress」連結各自帶 `aria-current`；「Chip」緊接在「Badge」之後，「Progress」緊接在「Skeleton · Empty」之後，指向的區塊分別是以「Chip」「Progress」命名的 `section`
+
+#### Scenario: 目錄有指向 Color Dot、Accordion 與 Tooltip 的錨點
+
+- **WHEN** 分別開啟 `/dev/gallery#color-dot`、`/dev/gallery#accordion` 與 `/dev/gallery#tooltip`
+- **THEN** 目錄中的「Color Dot」「Accordion」「Tooltip」連結各自帶 `aria-current`，其餘二十五個連結不帶；「Color Dot」緊接在「Chip」之後，「Accordion」緊接在「Separator」之後，「Tooltip」緊接在「Toast」之後，指向的區塊分別是以「Color Dot」「Accordion」「Tooltip」命名的 `section`
 
 ## ADDED Requirements
 

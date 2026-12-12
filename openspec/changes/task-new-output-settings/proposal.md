@@ -4,7 +4,7 @@
 
 #759 交付了新增任務的四步框架與第一步，第二步「標記設定檔」只有骨架，「下一步」不能點。第二步決定「要標什麼、怎麼作答」：設定之後原樣成為任務設定，再交給標記作業與資料集（PRD §跨模組流程「任務從建立到匯出」、§模組依賴「03 任務設定 → 04 標記作業、05 資料集」）。沒有它，#761（第二步其餘六個小節）與 #762（第三、四步與建立任務）都無法開工。
 
-本單（#760）由 #753 依 Size gate 從 #731 拆出，實作規格 03-02 §規格 › 設定標記方式 的五個小節，驗收標準 03-02-S70–S72、S76–S77、S79–S93、S101–S102、S115–S120、S122、S143–S155、S163–S165、S173、S214，共 **47** 列（≤ 75；system-analysis §範圍 已依目前 `main` 重數，沒有漂移）。其中 S76、S150、S152、S153 依 clarification Q2 為 partial：本單驗規則，設定內容區的畫面那一半移交 #761。#759 移交的兩條依 Q14 轉交 #779、#775，本單不驗。
+本單（#760）由 #753 依 Size gate 從 #731 拆出，實作規格 03-02 §規格 › 設定標記方式 的五個小節，驗收標準 03-02-S70–S72、S76–S77、S79–S93、S101–S102、S115–S120、S122、S143–S155、S163–S165、S173、S214，共 **47** 列（≤ 75；system-analysis §範圍 已依目前 `main` 重數，沒有漂移）。其中 S76、S150、S152、S153 依 clarification Q2 為 partial：本單驗規則，設定內容區的畫面那一半移交 #761；S101、S102 依 Q17 為 partial：本單以元件測試驗，產品畫面上由資料集帶入實體的那一半移交 #761。#759 移交的兩條依 Q14 轉交 #779、#775，本單不驗。
 
 需求依據（依 `openspec/config.yaml` 的需求依據順序）：
 
@@ -42,7 +42,7 @@
   - 八種預覽互動：
     - 序列標註的圈選與相交拒絕（S91、S163–S165），拒絕回饋用 `--color-error` 系列（Q15）；選取吸附的落點與退回（S92、S93）。
     - 實體辨識先圈後選與類型保持作用中（S87–S90）；與關係識別同時選時畫成兩塊獨立的預覽，依固定先後排列（Q4）。
-    - 關係識別語意類型與「類型」鈕（S101、S102）。
+    - 關係識別的建構器與「類型」鈕（S101、S102）：既有實體由元件外傳入，這次沒有實體來源，產品畫面上是空的建構器（Q17）。
     - 多標籤一層的勾選，勾的數量不超過上限（Q3）。
     - 滑桿與數字欄位雙向同步（S115–S117）。
     - 自由文字的說明與空值（S122、S155）；作答框預填第一筆的輸出值（S120），「只做一次」「手改後不再覆蓋」屬 #761（Q6）。
@@ -63,11 +63,11 @@
   - 重新匯出 `backend/openapi.json` 與 `docs/diagrams/architecture/api.openapi.json`，重新產生 `frontend/src/api/generated/`。
 - **Worker 的「第一筆預覽」檢視**（clarification P1；api-contract §預覽的資料不經 API）
   - 現有 Worker 摘要不夠第二步用：表格格子 200 字就截斷、對話串只剩筆數，清單標題文字會被總預算截成 `""`，與「這一欄真的是空的」分不出來。
-  - Worker 多產生一份檢視：目前資料列來源的第一筆紀錄，每欄最多 500 字並帶原始長度與是否截斷；對話串逐則帶發言編號、發言者、文字與回覆對象。放在摘要的必要部分，不受預算裁切；只在記憶體，不送後端、不進頁籤層，清除時機與其他摘要相同。
+  - Worker 多產生一份檢視：目前資料列來源的第一筆紀錄，字串最多 500 字、非字串的值帶原始 JSON 最多 500 字，都帶原始長度與是否截斷；物件陣列另帶總則數與前 50 則的子欄位值。放在摘要的必要部分並有自己的總上限，依序填入，放不下的則數照實計數、畫面註明「…還有 {n} 則發言未顯示」，不默默截掉（design D4）。沒有確認成對話串的物件陣列照原始 JSON 呈現，不從物件硬取字串。只在記憶體，不送後端、不進頁籤層，確認離開時與第二步的設定一起清掉。
 - **共用 UI 元件**（ui-design §共用層異動）
   - 新建 `frontend/src/components/ui/accordion.tsx`、`color-dot.tsx`、`tooltip.tsx`、`textarea.tsx`，元件展示頁 `frontend/src/pages/dev-gallery/variant-catalog.ts` 加對應區塊。
   - 五顆在 `button.md` 沒有對照的按鈕採 ui-design 建議的既有變體（Q15）。
-  - `design/system/` 的文件隨程式更新（Q15 更正）：`MASTER.md` 規格與實作對照、`accordion.md`、`color-dot.md`、`tooltip.md`、`input.md` 的「程式實作」，`design-gaps.md` 登記 `--color-danger*` 不存在，`button.md` 補五顆按鈕的對照列。
+  - `design/system/` 的七個檔案隨程式更新（Q15 更正）：`MASTER.md` 規格與實作對照、`accordion.md`、`color-dot.md`、`tooltip.md`、`input.md` 的「程式實作」，`design-gaps.md` 登記 `--color-danger*` 不存在，`button.md` 補五顆按鈕的對照列。
   - 動到 `frontend/src/components/`，依 `AGENTS.md` Dispatch 本單不和其他產品程式單並行。
 - **文件**
   - 常駐文件（規劃時已先寫入「規劃中」，實作後由寫那段程式的角色依程式校正）：`backend-modules.mdx`（`3ceb3182`）、`endpoint-authorization.mdx`（`34bb279a`）、`frontend-routes.mdx`（`6ad25920`）。`error-codes.mdx` 不改；字典與 ER 不動。
@@ -78,7 +78,7 @@
 
 ### 範圍外與移交
 
-- **partial，畫面那一半移交 #761**（Q2；clarification §移出本次的驗收標準）：S76 的設定內容那一半、S150 在設定內容區貼上並按「儲存」、S152 在設定內容區移除舊鍵、S153 上傳設定檔並儲存套用。
+- **partial，畫面那一半移交 #761**（Q2；clarification §移出本次的驗收標準）：S76 的設定內容那一半、S150 在設定內容區貼上並按「儲存」、S152 在設定內容區移除舊鍵、S153 上傳設定檔並儲存套用；S101、S102 在產品畫面上由資料集帶入實體的那一半（Q17）。
 - **#759 移交的兩條轉交**（Q14）：S47 的下游標記清單呈現 → #779；§清單標題 第 6 條在標記清單上的呈現 → #775。03-02 與 04-01 兩頁規則的不一致（M5、M6）本單不裁定，#775 開工前由維護者以 spec-writing 統一。
 - **#761**：本單小節裡劃給它的 S94、S95、S121、S172、S174、S182，以及六個小節的 S73–S75、S78、S96–S100、S103–S114、S123–S142、S156–S162、S166–S171、S183。銜接點：
   - 多標籤的一層清單與勾選擴成樹狀編輯與可搜尋的階層選擇器（Q3）。
@@ -88,13 +88,13 @@
   - 設定檔工具接上本單的檢查規則與「離開第二步」第 2、3 條（Q2）。
 - **#762**：第三步骨架換成真的第三步（Q7）、第四步與建立任務（含建立前以 `validate_output_settings` 再驗一次）、F5 還原第二步的設定、深色模式與動畫的驗收。
 - 標記工作區讀同一份宣告（#778，system-design 技術待決第 8 列）。
-- 不改 PRD、`docs/specs/`、`design/prototype/`、`design/system/tokens/`。Q11 的文案、Q15 的 token 與按鈕變體、多標籤新增鈕的「新增根標籤」列進 PR 的「待維護者確認」。
+- 不改 PRD、`docs/specs/`、`design/prototype/`、`design/system/tokens/`。Q11 的文案、Q15 的 token 與按鈕變體列進 PR 的「待維護者確認」。多標籤新增鈕的「新增根標籤」照維護者「文案沿用原型」的裁定，不另列。
 
 ### 釐清決議
 
-規劃階段的待決問題已在 `clarification.md`（Q1–Q16、P1–P6）全部決議，本 proposal 照決議寫：
+規劃階段的待決問題已在 `clarification.md`（Q1–Q18、P1–P6）全部決議，本 proposal 照決議寫：
 
-- Q1 阻擋方式（不能點、訊息即時）；Q2 設定內容區的 partial；Q3 多標籤一層清單；Q4 兩塊獨立預覽；Q5 Bypass 開關出現；Q6 預填與項目對小標；Q7 第三步骨架；Q8 預覽先後與 `previewOrder` 不平手；Q9 設定驅動的界線與以 `preview` 查表；Q10 S79 以元件測試驗；Q11 原型沒有的文案；Q12 名稱重複不擋；Q13 `architecture.mdx` 片段表校正；Q14 G3 轉交 #779、#775；Q15 拒絕回饋 token、按鈕變體與 `design/system/` 的對照補登；Q16 面板順序。
+- Q1 阻擋方式（不能點、訊息即時）；Q2 設定內容區的 partial；Q3 多標籤一層清單；Q4 兩塊獨立預覽；Q5 Bypass 開關出現；Q6 預填與項目對小標；Q7 第三步骨架；Q8 預覽先後與 `previewOrder` 不平手；Q9 設定驅動的界線與以 `preview` 查表；Q10 S79 以元件測試驗；Q11 原型沒有的文案；Q12 名稱重複不擋；Q13 `architecture.mdx` 片段表校正；Q14 G3 轉交 #779、#775；Q15 拒絕回饋 token、按鈕變體與 `design/system/` 的對照補登；Q16 面板順序；Q17 關係識別的實體由外傳入、S101 與 S102 部分移交；Q18 自由文字只在和實體辨識一起選時不畫輸入內容卡。
 - 已修正 P1（Worker 第一筆預覽）、P2（檢查回完整清單）、P3（實體辨識允許重疊預設為否）、P4（`--color-ink-muted`）、P5（後端有 `validate_output_settings`）、P6（多標籤一層預設清單）。
 
 ## Capabilities
@@ -131,8 +131,8 @@
   - `frontend/src/features/task-management/task-new/label-config/`（新建：`settings/`、`preview/` 的元件，與 `output-config.ts`、`validate-label-config.ts`、`preview-order.ts`、`snap-selection.ts`、`span-rules.ts`、`preview-text.ts`）；`task-new-view.tsx`、`task-new-draft-store.ts` 修改；`step-two-skeleton.tsx` 刪除；第三步骨架（Q7）。
   - `frontend/src/features/task-management/task-new/dataset/` 的 Worker 摘要多一份第一筆預覽檢視（P1，細節由 design 定）。
   - 共用層：`frontend/src/components/ui/accordion.tsx`、`color-dot.tsx`、`tooltip.tsx`、`textarea.tsx`（新建）；`frontend/src/pages/dev-gallery/variant-catalog.ts`；`frontend/src/api/generated/`；`taskNew` 語言檔（`zh-TW`、`en`）。
-- **文件**：`backend-modules.mdx`、`endpoint-authorization.mdx`、`frontend-routes.mdx` 依實作校正；`docs/development/architecture.mdx` §任務設定（Q13）；`design/system/` 的五份對照文件（Q15 更正）。`design/prototype/` 與 `design/system/tokens/` 不動。
+- **文件**：`backend-modules.mdx`、`endpoint-authorization.mdx`、`frontend-routes.mdx` 依實作校正；`docs/development/architecture.mdx` §任務設定（Q13）；`design/system/` 的七個檔案（Q15 更正）。`design/prototype/` 與 `design/system/tokens/` 不動。
 - **測試**：後端單元測試（宣告載入驗證、`validate_output_settings` 依案例清單參數化）與端點整合測試（`settings` 的形狀、語言、授權不變）；前端單元測試（檢查規則照同一份案例清單、預覽文字選取與答案不外流的三個負向測試、相交判斷、選取吸附的退回、第一筆預覽檢視）、元件測試（面板、預覽、離開條件、S79 的範例文字）；e2e 走第一步到第二步再到第三步骨架的主要旅程。
-- **驗收移交**：`ops` 在 `scenario-ledger.json` 加 `03-02-S76`、`S150`、`S152`、`S153`（`partial`，`issue: 761`），把 `03-02-S47` 的 `issue` 從 760 改為 779；在 #761、#775、#779 寫移交清單，#775 那份註明 M5、M6 須先由維護者統一（clarification §移出本次的驗收標準、Q14）。
+- **驗收移交**：`ops` 在 `scenario-ledger.json` 加 `03-02-S76`、`S150`、`S152`、`S153`、`S101`、`S102`（`partial`，`issue: 761`），把 `03-02-S47` 的 `issue` 從 760 改為 779；在 #761、#775、#779 寫移交清單，#775 那份註明 M5、M6 須先由維護者統一（clarification §移出本次的驗收標準、Q14）。
 - **依賴**：blocked-by #759 已關閉；本單 blocking #761。不新增套件：Accordion、Tooltip 以既有 `radix-ui` 的 shadcn 元件為底，選取吸附用瀏覽器內建的 `Intl.Segmenter`。
 - **運行**：合併後到 #762 完成之前，正式環境走得到第三步骨架，但建立不了任務。回應每次進頁多傳數 KB 的宣告，不隨資料成長（system-design 技術待決第 7 列）。
