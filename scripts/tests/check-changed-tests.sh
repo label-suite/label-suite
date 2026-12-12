@@ -161,6 +161,31 @@ harness_calls | grep -q -- '--fix' && fail "eslint was invoked in a mode that re
 grep -q 'PASS: node scripts/check-component-reuse.mjs' "$TMP/err" \
   || fail "a .ts change did not run the component reuse check: $(cat "$TMP/err")"
 
+# Many changed files: Windows runs `pnpm exec eslint` through cmd.exe, whose
+# command line stops at 8,191 characters ("The command line is too long"), so
+# eslint gets the files in batches, every file exactly once.
+mkdir -p "$REPO/frontend/src/features/a-rather-long-feature-directory-name/nested"
+many=()
+for n in $(seq 1 150); do
+  rel="frontend/src/features/a-rather-long-feature-directory-name/nested/component-file-number-$n.tsx"
+  seed "$rel" 'export const x = 1;'
+  many+=("$rel")
+done
+harness_reset_calls
+rc=$(files "${many[@]}")
+[ "$rc" = "0" ] || fail "a 150-file .tsx change did not exit 0 (got $rc)"
+eslint_calls=$(harness_calls | grep 'exec eslint -- ')
+[ "$(printf '%s\n' "$eslint_calls" | wc -l | tr -d ' ')" -gt 1 ] \
+  || fail "150 long paths went to eslint in one command line"
+while IFS= read -r call; do
+  [ "${#call}" -le 6000 ] || fail "an eslint command line is ${#call} characters, past the cmd.exe budget"
+done <<<"$eslint_calls"
+for n in 1 75 150; do
+  [ "$(printf '%s\n' "$eslint_calls" | grep -c "component-file-number-$n.tsx")" = "1" ] \
+    || fail "component-file-number-$n.tsx was not linted exactly once"
+done
+for rel in "${many[@]}"; do rm -f "$REPO/$rel"; done
+
 # An enabled layer whose runner is missing is an explicit failure, not NA.
 harness_reset_calls
 rc=$( ( cd "$REPO" && PATH="$NODE_ONLY:/usr/bin:/bin" "$CHECKER" --files frontend/src/a.ts >"$TMP/out" 2>"$TMP/err" ); echo $? )
