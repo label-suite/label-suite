@@ -42,7 +42,7 @@
 
 ## 1. 後端：輸出類型的設定宣告與回應
 
-- [ ] 1.1 設定宣告與載入驗證（sd §元件清單「設定」「設定資料」列、§欄位種類、限制與規則、§載入時的驗證；api-contract §八種輸出類型的宣告；D1；spec `task-creation`「建立選項由設定提供並在啟動時驗證」、`task-label-config`「檢查結果有固定的代碼與位置」「序列標註不接受允許重疊」）：
+- [x] 1.1 設定宣告與載入驗證（sd §元件清單「設定」「設定資料」列、§欄位種類、限制與規則、§載入時的驗證；api-contract §八種輸出類型的宣告；D1；spec `task-creation`「建立選項由設定提供並在啟動時驗證」、`task-label-config`「檢查結果有固定的代碼與位置」「序列標註不接受允許重疊」）：
   - 新增 `backend/app/modules/task/output_settings.json`：`commonFields`（`allow_bypass`）與八種宣告，值照 api-contract §八種輸出類型的宣告（`entity_recognition` 的 `allow_overlapping` 預設 `false`，P3；多標籤一層預設清單、`hint` 為 `null`、`addLabel`「新增根標籤」／`Add root label`（文案沿用原型），P6；`previewOrder` 照 D3）。
   - 新增 `backend/app/modules/task/output_settings.py`：`OutputSettingsCatalog`（`load`、`from_data`、`declaration`、`common_fields`）、`OutputSettingsEntry`、`FieldEntry`、`RejectedKeyEntry`、`FieldKind`、`PreviewKind`、`SettingsProblem`、`ProblemCode`、`OutputSettingsError`、`validate_output_settings`，模組層常數 `OUTPUT_SETTINGS_CATALOG = OutputSettingsCatalog.load(OUTPUT_SETTINGS_FILE, OUTPUT_TYPE_CATALOG)`。`min_not_below_max` 的 `path` 指向最小值、`too_few_items` 指向清單本身（D1）。
   - 新增案例清單 `backend/tests/unit/task/output_settings_cases.json`，形狀照 D1：`declaration` 只帶檢查會用到的屬性，共通的 `allow_bypass` 寫在 `fields` 最後。每一種 `kind` 的每一條規則各一正一反；D1 的缺值判定各一例（必填的鍵不存在、`null`、空清單 → `required`；`dimension_list` 空陣列只回 `too_few_items`；`""` 與只有空白的文字 → `blank_text`；`choice` 的 `""` → `not_an_option`；選填的鍵不存在與選填 `number` 的 `null` → 沒有問題）；`wrong_type` 的布林冒充數字與 `NaN`；`unknown_key`、`rejected_key`、`retired_key`、路徑與排序；含 spec「問題清單的形狀與排序」與「序列標註不接受允許重疊」兩例。

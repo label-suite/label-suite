@@ -19,6 +19,8 @@ from app.modules.task.statuses import AnnotationStage, TaskStatus
 
 __all__ = [
     "MAX_TASK_LIST_LIMIT",
+    "FieldKind",
+    "PreviewKind",
     "OutputTypeOption",
     "TaskAutoInputGuess",
     "TaskCategoryOption",
@@ -35,6 +37,31 @@ __all__ = [
 
 MAX_TASK_LIST_LIMIT = 100
 """The largest page of the task list; one batch read of task roles covers it."""
+
+FieldKind = Literal[
+    "label_list",
+    "label_tree",
+    "tag_list",
+    "choice",
+    "boolean",
+    "number",
+    "text",
+    "dimension",
+    "dimension_list",
+]
+"""The closed set of settings-field kinds; each kind has its own editor, value and checks."""
+
+PreviewKind = Literal[
+    "span_tagging",
+    "entity_spans",
+    "relation_triples",
+    "single_choice",
+    "tree_choice",
+    "slider",
+    "slider_list",
+    "free_text",
+]
+"""The closed set of preview interactions; the frontend picks a preview component by it."""
 
 TaskListKeyword = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 """The list keyword: 0 to 200 characters once surrounding whitespace is removed."""
