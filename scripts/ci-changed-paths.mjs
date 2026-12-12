@@ -37,6 +37,8 @@ const GLOBAL_EXACT = new Set([
   "coverage-baseline.json",
   "critical-coverage.json",
   "scripts/ci-changed-paths.mjs",
+  // Computes the backend pass record's key (issue #1039); a change to it must rerun the tests.
+  "scripts/ci-backend-inputs.mjs",
   // Every job that sets up Node reads its version from here, the backend jobs included.
   ".nvmrc",
   // ruff check (backend jobs) honours every .gitignore up to the repository root, and
@@ -93,6 +95,28 @@ const BACKEND_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS];
 const BACKEND_PREFIXES = ["backend/", "frontend/src/lib/i18n/locales/"];
 /** The backend matcher, exported so the tests can check every path of it. */
 export const BACKEND_GROUP = { exact: BACKEND_EXACT, prefixes: BACKEND_PREFIXES };
+/**
+ * Global triggers the backend jobs also read. A change to one already runs the backend group, but
+ * the pass record (scripts/ci-backend-inputs.mjs) must hash them too: the workflow that runs the
+ * tests, the Node version the gate script runs on, the .gitignore ruff honours, and the two
+ * scripts that decide the group and compute the hash.
+ */
+const BACKEND_GLOBAL_INPUTS = [
+  ".github/workflows/ci.yml",
+  ".nvmrc",
+  ".gitignore",
+  "scripts/ci-changed-paths.mjs",
+  "scripts/ci-backend-inputs.mjs",
+];
+/**
+ * Every repository file whose content a backend job's result depends on: the backend group plus
+ * the global triggers above. The pass record hashes exactly these paths, so the group and the
+ * hash cannot drift apart.
+ */
+export const BACKEND_RECORD_INPUTS = {
+  exact: [...BACKEND_EXACT, ...BACKEND_GLOBAL_INPUTS],
+  prefixes: BACKEND_PREFIXES,
+};
 /**
  * The frontend group (frontend, coverage) and the base of the e2e group. It holds every path of
  * the backend group, because coverage reads `frontend` and also judges the backend jobs' result:
