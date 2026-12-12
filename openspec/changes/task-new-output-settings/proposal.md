@@ -29,7 +29,7 @@
   - 每一種已選輸出類型一個面板，依第一步的勾選順序編號；選三種以上只展開第一個，可用鍵盤開合（S70、S71）。
   - 面板欄位由平台的輸出類型清單宣告產生（S72），各型欄位見 ui-design §設定面板：
     - 單維度一張卡、沒有新增與移除（S118）；多維度沒有重複的「維度設定」標題（S119）。
-    - 序列標註沒有「允許重疊標記」（S151）；實體辨識的「允許重疊標記」預設為否（P3，以規格為準）。
+    - 序列標註沒有「允許重疊標記」（S151）；實體辨識的「允許重疊標記」預設為否（P3：規格沒寫預設值，依原型欄位定義）。
     - 自由文字沒有「顯示參考答案給標記者」（S152）。
     - 多標籤先做一層的標籤清單（新增、移除、空白項目擋下）與「最多可選數量（0 = 不限）」（Q3）。
     - 「允許無法判定 (Bypass)」開關出現在每一種的最後，預設開啟，由平台統一附加（Q5）。
@@ -67,6 +67,7 @@
 - **共用 UI 元件**（ui-design §共用層異動）
   - 新建 `frontend/src/components/ui/accordion.tsx`、`color-dot.tsx`、`tooltip.tsx`、`textarea.tsx`，元件展示頁 `frontend/src/pages/dev-gallery/variant-catalog.ts` 加對應區塊。
   - 五顆在 `button.md` 沒有對照的按鈕採 ui-design 建議的既有變體（Q15）。
+  - `design/system/` 的文件隨程式更新（Q15 更正）：`MASTER.md` 規格與實作對照、`accordion.md`、`color-dot.md`、`tooltip.md`、`input.md` 的「程式實作」，`design-gaps.md` 登記 `--color-danger*` 不存在，`button.md` 補五顆按鈕的對照列。
   - 動到 `frontend/src/components/`，依 `AGENTS.md` Dispatch 本單不和其他產品程式單並行。
 - **文件**
   - 常駐文件（規劃時已先寫入「規劃中」，實作後由寫那段程式的角色依程式校正）：`backend-modules.mdx`（`3ceb3182`）、`endpoint-authorization.mdx`（`34bb279a`）、`frontend-routes.mdx`（`6ad25920`）。`error-codes.mdx` 不改；字典與 ER 不動。
@@ -87,14 +88,14 @@
   - 設定檔工具接上本單的檢查規則與「離開第二步」第 2、3 條（Q2）。
 - **#762**：第三步骨架換成真的第三步（Q7）、第四步與建立任務（含建立前以 `validate_output_settings` 再驗一次）、F5 還原第二步的設定、深色模式與動畫的驗收。
 - 標記工作區讀同一份宣告（#778，system-design 技術待決第 8 列）。
-- 不改 PRD、`docs/specs/`、`design/`（含 prototype、tokens、`MASTER.md`、`button.md`、`design-gaps.md`）。Q11 的文案、Q15 的 token 與按鈕變體列進 PR 的「待維護者確認」，`design-gaps.md` 與 `button.md` 是否另開單補登由維護者決定。
+- 不改 PRD、`docs/specs/`、`design/prototype/`、`design/system/tokens/`。Q11 的文案、Q15 的 token 與按鈕變體、多標籤新增鈕的「新增根標籤」列進 PR 的「待維護者確認」。
 
 ### 釐清決議
 
-規劃階段的待決問題已在 `clarification.md` 全部決議，本 proposal 照決議寫：
+規劃階段的待決問題已在 `clarification.md`（Q1–Q16、P1–P6）全部決議，本 proposal 照決議寫：
 
-- Q1 阻擋方式（不能點、訊息即時）；Q2 設定內容區的 partial；Q3 多標籤一層清單；Q4 兩塊獨立預覽；Q5 Bypass 開關出現；Q6 預填與項目對小標；Q7 第三步骨架；Q8 預覽先後與 `previewOrder` 不平手；Q9 設定驅動的界線與以 `preview` 查表；Q10 S79 以元件測試驗；Q11 原型沒有的文案；Q12 名稱重複不擋；Q13 `architecture.mdx` 片段表校正；Q14 G3 轉交 #779、#775；Q15 拒絕回饋 token 與按鈕變體。
-- 已修正 P1（Worker 第一筆預覽）、P2（檢查回完整清單）、P3（實體辨識允許重疊預設為否）、P4（`--color-ink-muted`）、P5（後端有 `validate_output_settings`）。
+- Q1 阻擋方式（不能點、訊息即時）；Q2 設定內容區的 partial；Q3 多標籤一層清單；Q4 兩塊獨立預覽；Q5 Bypass 開關出現；Q6 預填與項目對小標；Q7 第三步骨架；Q8 預覽先後與 `previewOrder` 不平手；Q9 設定驅動的界線與以 `preview` 查表；Q10 S79 以元件測試驗；Q11 原型沒有的文案；Q12 名稱重複不擋；Q13 `architecture.mdx` 片段表校正；Q14 G3 轉交 #779、#775；Q15 拒絕回饋 token、按鈕變體與 `design/system/` 的對照補登；Q16 面板順序。
+- 已修正 P1（Worker 第一筆預覽）、P2（檢查回完整清單）、P3（實體辨識允許重疊預設為否）、P4（`--color-ink-muted`）、P5（後端有 `validate_output_settings`）、P6（多標籤一層預設清單）。
 
 ## Capabilities
 
@@ -130,7 +131,7 @@
   - `frontend/src/features/task-management/task-new/label-config/`（新建：`settings/`、`preview/` 的元件，與 `output-config.ts`、`validate-label-config.ts`、`preview-order.ts`、`snap-selection.ts`、`span-rules.ts`、`preview-text.ts`）；`task-new-view.tsx`、`task-new-draft-store.ts` 修改；`step-two-skeleton.tsx` 刪除；第三步骨架（Q7）。
   - `frontend/src/features/task-management/task-new/dataset/` 的 Worker 摘要多一份第一筆預覽檢視（P1，細節由 design 定）。
   - 共用層：`frontend/src/components/ui/accordion.tsx`、`color-dot.tsx`、`tooltip.tsx`、`textarea.tsx`（新建）；`frontend/src/pages/dev-gallery/variant-catalog.ts`；`frontend/src/api/generated/`；`taskNew` 語言檔（`zh-TW`、`en`）。
-- **文件**：`backend-modules.mdx`、`endpoint-authorization.mdx`、`frontend-routes.mdx` 依實作校正；`docs/development/architecture.mdx` §任務設定（Q13）。`design/` 不動。
+- **文件**：`backend-modules.mdx`、`endpoint-authorization.mdx`、`frontend-routes.mdx` 依實作校正；`docs/development/architecture.mdx` §任務設定（Q13）；`design/system/` 的五份對照文件（Q15 更正）。`design/prototype/` 與 `design/system/tokens/` 不動。
 - **測試**：後端單元測試（宣告載入驗證、`validate_output_settings` 依案例清單參數化）與端點整合測試（`settings` 的形狀、語言、授權不變）；前端單元測試（檢查規則照同一份案例清單、預覽文字選取與答案不外流的三個負向測試、相交判斷、選取吸附的退回、第一筆預覽檢視）、元件測試（面板、預覽、離開條件、S79 的範例文字）；e2e 走第一步到第二步再到第三步骨架的主要旅程。
 - **驗收移交**：`ops` 在 `scenario-ledger.json` 加 `03-02-S76`、`S150`、`S152`、`S153`（`partial`，`issue: 761`），把 `03-02-S47` 的 `issue` 從 760 改為 779；在 #761、#775、#779 寫移交清單，#775 那份註明 M5、M6 須先由維護者統一（clarification §移出本次的驗收標準、Q14）。
 - **依賴**：blocked-by #759 已關閉；本單 blocking #761。不新增套件：Accordion、Tooltip 以既有 `radix-ui` 的 shadcn 元件為底，選取吸附用瀏覽器內建的 `Intl.Segmenter`。
