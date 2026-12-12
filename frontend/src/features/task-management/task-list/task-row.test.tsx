@@ -156,6 +156,16 @@ describe("每列的兩個旗標", () => {
   });
 });
 
+describe("列上編輯的外觀", () => {
+  it("stays the default xs button, not the cta primary action", async () => {
+    await showRows(taskItem({ name: "我的草稿" }));
+
+    const edit = within(rowOf("我的草稿")).getByRole("link", { name: "編輯" });
+    expect(edit).toHaveAttribute("data-variant", "default");
+    expect(edit).toHaveAttribute("data-size", "xs");
+  });
+});
+
 describe("點任務列或編輯", () => {
   it("點任務列進入任務詳情 (list end): the going-to notice at the bottom right, then the detail address", async () => {
     const user = userEvent.setup();

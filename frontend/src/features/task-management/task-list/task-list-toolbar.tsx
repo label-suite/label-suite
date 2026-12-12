@@ -87,7 +87,7 @@ export function TaskListToolbar(props: TaskListToolbarProps) {
       />
       {props.canCreateTask ? (
         <ListToolbarActions className="max-[420px]:[&>a]:w-full">
-          <Button asChild>
+          <Button asChild variant="cta">
             <Link to={TASK_NEW_HREF}>
               <Plus aria-hidden="true" />
               {t("toolbar.newTask")}

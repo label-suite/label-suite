@@ -252,6 +252,16 @@ describe("新增任務", () => {
       }),
     ).toBe(link);
   });
+
+  it("uses the cta variant, the primary action of the page", async () => {
+    serveList();
+    renderTaskList();
+
+    expect(await screen.findByRole("link", { name: "新增任務" })).toHaveAttribute(
+      "data-variant",
+      "cta",
+    );
+  });
 });
 
 describe("語言切換", () => {
