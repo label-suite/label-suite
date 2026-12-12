@@ -54,6 +54,7 @@ const PRIMITIVES = [
   "./sheet.tsx",
   "./skeleton.tsx",
   "./switch.tsx",
+  "./textarea.tsx",
   "./toast.tsx",
   "./tooltip.tsx",
 ];
@@ -63,7 +64,7 @@ describe("components/ui uses only semantic variables", () => {
     .filter((path) => !path.endsWith(".test.tsx"))
     .sort();
 
-  it("holds exactly the twenty-four primitives", () => {
+  it("holds exactly the twenty-five primitives", () => {
     expect(primitives).toEqual(PRIMITIVES);
   });
 
@@ -299,6 +300,11 @@ export const PX_EXCEPTIONS: ReadonlyArray<PxException> = [
   },
   {
     file: "toast.tsx",
+    literal: "ring-[3px]",
+    reason: FOCUS_RING_REASON,
+  },
+  {
+    file: "textarea.tsx",
     literal: "ring-[3px]",
     reason: FOCUS_RING_REASON,
   },
