@@ -1,13 +1,13 @@
 /**
  * The Color Dot primitive (design/system color-dot.md; task-new-output-settings
  * ui-design §共用層異動, F6): the caller hands in the colour, which is painted
- * as given; the dot only knows its size and is hidden from assistive
- * technology, since the text beside it carries the meaning.
+ * as given, and may resize the dot; the dot keeps its corner and is hidden
+ * from assistive technology, since the text beside it carries the meaning.
  */
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { ColorDot, colorDotSizeValues } from "./color-dot";
+import { ColorDot } from "./color-dot";
 
 /** A user-picked colour outside the palette, built at run time (no literal in source). */
 const PICKED = ["#", "12ab9f"].join("");
@@ -38,19 +38,17 @@ describe("ColorDot", () => {
     expect(dot(container)).not.toHaveAttribute("tabindex");
   });
 
-  it("declares two sizes, 20px for list rows and 12px for previews", () => {
-    expect(colorDotSizeValues).toEqual(["md", "sm"]);
+  it("is the 20px list-row square unless the caller sizes it, as a preview does", () => {
     const { container, rerender } = render(<ColorDot color="rebeccapurple" />);
-    expect(dot(container)).toHaveAttribute("data-size", "md");
     expect(dot(container).className).toMatch(/(?:^|\s)size-5(?:\s|$)/);
 
-    rerender(<ColorDot color="rebeccapurple" size="sm" />);
-    expect(dot(container)).toHaveAttribute("data-size", "sm");
+    rerender(<ColorDot color="rebeccapurple" className="size-3" />);
     expect(dot(container).className).toMatch(/(?:^|\s)size-3(?:\s|$)/);
+    expect(dot(container).className).not.toMatch(/(?:^|\s)size-5(?:\s|$)/);
   });
 
-  it.each(colorDotSizeValues)("uses only the --radius-sm corner at size %s", (size) => {
-    const { container } = render(<ColorDot color="rebeccapurple" size={size} />);
+  it.each([undefined, "size-3"])("uses only the --radius-sm corner (className %s)", (className) => {
+    const { container } = render(<ColorDot color="rebeccapurple" className={className} />);
     const classes = dot(container).className.split(/\s+/);
 
     expect(classes.filter((name) => name.startsWith("rounded"))).toEqual(["rounded-(--radius-sm)"]);
