@@ -23,7 +23,9 @@ export interface OutputTypePanelProps {
  * One output type's panel (ui-design §設定面板): the title row is the round
  * number badge, the name and the chevron, with 「依賴：…」 below it when the
  * type depends on another; the body is the declared fields in order, the
- * shared Bypass switch last.
+ * shared Bypass switch last. While the panel holds the step's blocking
+ * problem, its title describes itself with the blocker line, so the problem
+ * is announced even when the panel is collapsed and its field is hidden.
  */
 export function OutputTypePanel({ type, dependsOn, onChange, blocker }: OutputTypePanelProps) {
   const { t } = useTranslation("taskNew");
@@ -34,7 +36,10 @@ export function OutputTypePanel({ type, dependsOn, onChange, blocker }: OutputTy
 
   return (
     <AccordionItem value={type.key}>
-      <AccordionTrigger data-testid="output-accordion-toggle">
+      <AccordionTrigger
+        data-testid="output-accordion-toggle"
+        aria-describedby={own.problem === null ? undefined : own.blockerId}
+      >
         <span
           aria-hidden="true"
           className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-ring text-(length:--text-label) font-semibold text-primary-foreground"

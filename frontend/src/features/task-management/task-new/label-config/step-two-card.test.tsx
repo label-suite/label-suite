@@ -145,6 +145,12 @@ describe("StepTwoCard", () => {
       "aria-expanded",
       "false",
     );
+    expect(screen.getByRole("button", { name: "3. 自由文字" })).toHaveAccessibleDescription(
+      "3. 自由文字：請完成所有必填欄位",
+    );
+    expect(screen.getByRole("button", { name: "1. 單一標籤" })).not.toHaveAttribute(
+      "aria-describedby",
+    );
     expect(next()).toBeDisabled();
   });
 
