@@ -95,14 +95,14 @@
   - `snap-selection.test.ts`：「詞」對齊到詞界；移除 `Intl.Segmenter` 時退回不吸附，回傳的設定值不變。
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/label-config/`。[@frontend-developer]
 - [ ] 3.4 Worker 的第一筆預覽檢視（D4；P1；api-contract §預覽的資料不經 API）：
-  - 修改 `task-new/dataset/record-views.ts`（加 `firstRecordView`、`FirstRecordCell` 的 `text`／`raw`／`empty`／`omitted` 四種、`PREVIEW_TEXT_MAX = 500`、`PREVIEW_TURNS_MAX = 50`、`PREVIEW_TURN_TEXT_MAX = 500`）、`dataset/field-profile.ts`（`SourceSummary` 加 `firstRecord: FirstRecordView | null`）、`dataset/summary-budget.ts`（`firstRecord` 不屬於必要部分，排在第 1 步之後、原本的第 2 步之前，只用剩下的預算並以 `FIRST_RECORD_BUDGET = 1_000_000` 為上限；先放每欄一個 `omitted` 的骨架，放不下就是 `null`；再依欄位順序換成實際內容，放不下的那一格與之後的留 `omitted`；最後一則一則填 `turns`，`count` 照實）、`dataset/dataset-worker.ts` 與 `dataset/worker-messages.ts`（帶上新欄位並驗證訊息形狀）。
+  - 修改 `task-new/dataset/record-views.ts`（加 `firstRecordView`、`FirstRecordCell` 的 `text`／`raw`／`empty`／`omitted` 四種、`PREVIEW_TEXT_MAX = 500`、`PREVIEW_TURNS_MAX = 50`、`PREVIEW_TURN_TEXT_MAX = 500`）、`dataset/field-profile.ts`（`SourceSummary` 加 `firstRecord: FirstRecordView | null`）、`dataset/summary-budget.ts`（`firstRecord` 不屬於必要部分，排在 #759 的第 1–4 步**之後**、最後才填，只用剩下的預算並以 `FIRST_RECORD_BUDGET = 1_000_000` 為上限；先放每欄一個 `omitted` 的骨架，放不下就是 `null`；再依欄位順序換成實際內容，放不下的那一格與之後的留 `omitted`；最後一則一則填 `turns`，`count` 照實）、`dataset/dataset-worker.ts` 與 `dataset/worker-messages.ts`（帶上新欄位並驗證訊息形狀）。
   - 先寫測試（擴充同目錄既有檔）：
     - `record-views.test.ts`：800 字字串回 500 字、原長度 800、`truncated: true`；物件與數字回 `raw.json`（`JSON.stringify(value, null, 2)` 的前 500 字）；物件陣列另帶 `turns`，每則只帶字串、數字（轉字串）與 `null` 的子欄位；80 則的對話串 `count` 是 80、`turns` 是 50 則；沒有鍵或 `null` 回 `empty`。
     - `summary-budget.test.ts`：
       1. 必要部分剛好放進 `SUMMARY_BUDGET` 的檔案：仍讀得出來；`firstRecord` 放不下的格子是 `omitted`，不是 `empty`；連骨架都放不下時 `firstRecord` 是 `null`。
       2. 剩下的預算足夠時：`firstRecord` 完整，每一格都是 `text`、`raw` 或 `empty`，對話串的 `turns` 有前 50 則、`count` 是實際則數。
       3. 剩下的預算只夠一部分對話串時：`turns` 截在整則、`truncated: true`、`count` 不變。
-      4. #759 既有的清單標題與對話串偵測測試在加上 `firstRecord` 後照樣通過。
+      4. 以 #759 讀得出來的最寬檔案（必要部分剛好放進 `SUMMARY_BUDGET`，清單標題的列、對話串偵測的列與自動文字都盡量填滿）分別產生有與沒有 `firstRecord` 的摘要：除了 `firstRecord` 這個欄位，兩份摘要序列化後**逐位元相同**，也就是第一步的表格列、清單標題的列、對話串偵測的列與自動文字都沒有因 `firstRecord` 少掉任何東西；#759 既有的清單標題與對話串偵測測試照樣通過。
     - `worker-messages.test.ts`：缺 `firstRecord` 或形狀不對的訊息被拒。
     - `draft-dataset.test.ts`：多檔時取第一個取得出紀錄的檔案、換資料列來源時跟著換。
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/dataset/ src/features/task-management/task-new/draft-dataset.test.ts`；前端全套檢查。[@frontend-developer]
