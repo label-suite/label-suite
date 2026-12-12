@@ -88,7 +88,7 @@
   - 修改 `task-new/task-new-draft-store.ts`：加 `outputSettings`；`setOutputTypeKeys` 時新加的用預設值、取消的刪掉、保留的不動；`setOutputSetting(outputType, key, value)`；`setStep` 收 `1 | 2 | 3`；清除時一併清掉。
   - 先寫測試：`label-config/output-config.test.ts`（`[03-02-S153]` 的規則那一半：讀進舊設定被移除並補說明預設值、檢查沒有問題；「空白的說明不被補值」；`[03-02-S152]` 的設定那一半：預設的自由文字設定恰好四個鍵）；`task-new/task-new-draft-store.test.ts` 擴充（取消一種只移除那一種、回第一步再回來保留、清除後是空的、預設文字取進第二步時的語言）。
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/label-config/output-config.test.ts src/features/task-management/task-new/task-new-draft-store.test.ts`。[@frontend-developer]
-- [ ] 3.3 預覽的純規則（D3；ui-design §元件樹 非畫面程式；spec `task-label-config`「預覽的先後與標題固定」「預覽的文字只取輸入欄位」「序列標註預覽的圈選」「選取吸附只影響落點」）：新增 `label-config/preview-order.ts`、`preview-text.ts`、`span-rules.ts`、`snap-selection.ts`，各配同名 `*.test.ts`：
+- [x] 3.3 預覽的純規則（D3；ui-design §元件樹 非畫面程式；spec `task-label-config`「預覽的先後與標題固定」「預覽的文字只取輸入欄位」「序列標註預覽的圈選」「選取吸附只影響落點」）：新增 `label-config/preview-order.ts`、`preview-text.ts`、`span-rules.ts`、`snap-selection.ts`，各配同名 `*.test.ts`：
   - `preview-order.test.ts`：`[03-02-S173]` 的順序那一半；勾選順序不影響；只排已選的。
   - `preview-text.test.ts`：`[03-02-S154]` 的取值那一半（輸入是空字串時是空的，不回退到背景、輸出或範例文字）；沒有資料集時回範例文字；500 字與項目對 300 字截斷；項目對小標用欄位原名；對話串依對應組出逐則的發言編號、發言者、文字，回覆對象為空值時標為根發言；`count` 大於帶回的則數時回傳未顯示的則數。正反兩組物件陣列：已確認的對話串回逐則；偵測到但取消提議、偵測不到（沒有字串子欄位）、確認前的物件陣列都回 `raw.json`，**不**回任何子欄位的字串（規格 §對話串欄位 第 4 條與補充條）；物件與數字也回 `raw.json`。輸入欄位的格子是 `omitted`、或 `firstRecord` 是 `null` 時回「無法預覽」的狀態，不當成空的，也不換成範例文字；`empty` 才是空的。
   - `span-rules.test.ts`：相交拒絕、完全落在內拒絕、相鄰允許（半開區間）。
