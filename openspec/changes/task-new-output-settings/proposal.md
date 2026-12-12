@@ -20,7 +20,7 @@
 - `AGENTS.md` Hard Rule 5、6、9；ADR-006 D1、D3、D4；security-agent-rules S7、S8
 - #760 本文、Ready gate 對照留言（G1–G3 與文案落差）、2026-12-12 維護者裁定（G1、G2 以規格為準、原型不動；規格沒逐字定義的文案沿用原型；G3 交 clarification）
 - `openspec/changes/archive/2026-12-12-task-new-basics/`（#759 決議 4–10、Q22）；`scenario-ledger.json` `03-02-S47`
-- 規劃產出：`system-analysis.md`、`system-design.md`、`ui-design.md`、`api-contract.md`、`clarification.md`（決議 Q1–Q15、已修正 P1–P5、移出本次的驗收標準）
+- 規劃產出：`system-analysis.md`、`system-design.md`、`ui-design.md`、`api-contract.md`、`clarification.md`（決議 Q1–Q18、已修正 P1–P6、移出本次的驗收標準）
 
 ## What Changes
 
@@ -63,7 +63,7 @@
   - 重新匯出 `backend/openapi.json` 與 `docs/diagrams/architecture/api.openapi.json`，重新產生 `frontend/src/api/generated/`。
 - **Worker 的「第一筆預覽」檢視**（clarification P1；api-contract §預覽的資料不經 API）
   - 現有 Worker 摘要不夠第二步用：表格格子 200 字就截斷、對話串只剩筆數，清單標題文字會被總預算截成 `""`，與「這一欄真的是空的」分不出來。
-  - Worker 多產生一份檢視：目前資料列來源的第一筆紀錄，字串最多 500 字、非字串的值帶原始 JSON 最多 500 字，都帶原始長度與是否截斷；物件陣列另帶總則數與前 50 則的子欄位值。放在摘要的必要部分並有自己的總上限，依序填入，放不下的則數照實計數、畫面註明「…還有 {n} 則發言未顯示」，不默默截掉（design D4）。沒有確認成對話串的物件陣列照原始 JSON 呈現，不從物件硬取字串。只在記憶體，不送後端、不進頁籤層，確認離開時與第二步的設定一起清掉。
+  - Worker 多產生一份檢視：目前資料列來源的第一筆紀錄，字串最多 500 字、非字串的值帶原始 JSON 最多 500 字，都帶原始長度與是否截斷；物件陣列另帶總則數與前 50 則的子欄位值。不屬於必要部分，只用必要部分之後剩下的預算依序填入，所以不會讓檔案讀不出來；放不下的欄位標為「無法預覽」並在畫面明說，放不下的則數照實計數、畫面註明「…還有 {n} 則發言未顯示」，不默默截掉（design D4）。沒有確認成對話串的物件陣列照原始 JSON 呈現，不從物件硬取字串。只在記憶體，不送後端、不進頁籤層，確認離開時與第二步的設定一起清掉。
 - **共用 UI 元件**（ui-design §共用層異動）
   - 新建 `frontend/src/components/ui/accordion.tsx`、`color-dot.tsx`、`tooltip.tsx`、`textarea.tsx`，元件展示頁 `frontend/src/pages/dev-gallery/variant-catalog.ts` 加對應區塊。
   - 五顆在 `button.md` 沒有對照的按鈕採 ui-design 建議的既有變體（Q15）。

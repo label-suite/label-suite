@@ -104,11 +104,11 @@
 
 ### D4. Worker 的「第一筆預覽」檢視（P1）
 
-在 `dataset/record-views.ts` 加一個檢視，Worker 為每個檔案、每個資料列來源產生一份，放進 `SourceSummary` 的新欄位 `firstRecord`：
+在 `dataset/record-views.ts` 加一個檢視，Worker 為每個檔案、每個資料列來源產生一份，放進 `SourceSummary` 的新欄位 `firstRecord: FirstRecordView | null`：
 
 ```ts
 interface FirstRecordView {
-  cells: [string, FirstRecordCell][]; // 第一筆紀錄有的每一欄，依欄位順序
+  cells: FirstRecordCell[]; // 與 SourceSummary.columns 一一對應、同順序；欄名不重複帶
 }
 type FirstRecordCell =
   | { kind: "text"; text: string; length: number; truncated: boolean } // 字串值，最多 500 字
@@ -119,7 +119,8 @@ type FirstRecordCell =
       truncated: boolean;
       turns: FirstRecordTurns | null;
     }
-  | { kind: "empty" }; // 沒有這個鍵、null
+  | { kind: "empty" } // 第一筆沒有這個鍵或是 null：資料本身是空的
+  | { kind: "omitted" }; // 預算放不下：不是空的，只是沒有帶回來
 interface FirstRecordTurns {
   count: number; // 這一欄的總則數
   turns: [string, string | null][][]; // 最多前 PREVIEW_TURNS_MAX 則，每則是 [子欄位, 值] 的清單
@@ -130,11 +131,18 @@ interface FirstRecordTurns {
 - **依欄產生、不依用途**：第一步改欄位用途時不必重讀檔案；用途在畫面端由 `preview-text.ts` 套上。
 - **非字串的值一律帶原始 JSON**（`kind: "raw"`）：Worker 以 `JSON.stringify(value, null, 2)` 取前 `PREVIEW_TEXT_MAX = 500` 字，帶原長度與 `truncated`。沒有確認成對話串的物件陣列、偵測不到對話串的物件陣列、物件、數字、布林，畫面都顯示這段 JSON 加「…」（規格 §對話串欄位 第 4 條與補充條、ui-design §預覽的共通規則），**不從物件硬取字串**。
 - **對話串**：值是非空物件陣列時，`raw` 另帶 `turns`：`count` 是總則數；`turns` 最多取前 `PREVIEW_TURNS_MAX = 50` 則，每則帶值是字串、數字、`null` 的子欄位（數字轉成字串；鍵數本來就受 `TURN_KEYS_MAX = 100` 限制），每個值最多 `PREVIEW_TURN_TEXT_MAX = 500` 字。這些正是規格 §對話串欄位 第 1、8 條四個對應的候選，所以畫面依第一步確認的對應一定挑得到要的子欄位。`count` 大於實際帶回的則數時，畫面顯示「…還有 {n} 則發言未顯示」（`n = count − 帶回的則數`；一般情況就是 `count − 50`，ui-design §文案）。
-- **預算**：`firstRecord` 放進 `summary-budget.ts` 的第 1 步「必要部分」，另設總上限 `FIRST_RECORD_BUDGET = 1_000_000`：
-  - 最壞情況：欄數上限 `MAX_COLUMNS = 1_000`。每欄的 `text` 或 `raw.json` 最多 500 字加鍵名最多 `KEY_NAME_MAX = 200` 與固定的鍵，約 750，1,000 欄約 0.75M。對話串一欄最壞是 100 個子欄位 × 50 則 × (500 字 + 鍵名 200) ≈ 3.5M，單欄就放不下，所以 `turns` 必須受總上限管。
-  - 填入順序：先填每一欄的 `text`、`raw.json` 與 `empty`（不含 `turns`），這一輪最多約 0.75M，一定放得下；再依欄位順序填各欄的 `turns`，一則一則填，放不下的那一則與之後的都不放，`turns` 只留已放的、`truncated: true`，`count` 照實。畫面依 `count` 與實際則數顯示未顯示的則數，**不會默默少掉**。
-  - 現有必要部分的最壞值估計：表格 2 列 × 1,000 欄 × 每格約 1,050（顯示 200、原始 600、鍵名 200 與固定鍵）≈ 2.1M，加剖析資料約 0.7M，合計約 2.8M；加上 `FIRST_RECORD_BUDGET` 約 3.8M，小於 `SUMMARY_BUDGET = 4_000_000`。3.4 的測試以 #759 上限內的最寬檔案實際算出必要部分加 `firstRecord` 的重量並斷言不超過 `SUMMARY_BUDGET`；若實測超過，是規劃錯了，停下來回報，不在實作時自行調小。
-  - 結果：#759 上限內讀得出來的檔案，加上 `firstRecord` 之後仍讀得出來；「是空的」只代表資料本身是空的。
+- **預算**：`firstRecord` **不屬於必要部分**，只用剩下的預算，所以永遠不會讓檔案變成讀不出來。`summary-budget.ts` 的填入順序變成：
+  1. 必要部分（剖析資料與表格的列），不變；放不下就是讀不出來，和 #759 相同。
+  2. **`firstRecord`**，只用第 1 步之後剩下的預算，再以 `FIRST_RECORD_BUDGET = 1_000_000` 為上限，留預算給清單標題：
+     1. 先放 `cells` 的骨架：每一欄一個 `{ kind: "omitted" }`。連骨架都放不下時 `firstRecord` 是 `null`，畫面把每一欄都當成 `omitted`。
+     2. 依欄位順序把每一格換成實際內容（`text`、`raw.json`、`empty`，不含 `turns`）。放不下的那一格與之後的格子都留 `omitted`。
+     3. 依欄位順序填各欄的 `turns`，一則一則填，放不下的那一則與之後的都不放；`turns` 只留已放的、`truncated: true`，`count` 照實。
+  3. 清單標題的列（原本的第 2 步）。
+  4. 對話串偵測的列（原本的第 3 步）。
+  5. 清單標題的自動文字（原本的第 4 步）。
+- **`omitted` 與 `empty` 分開**：`empty` 只代表資料本身是空的，S154 的「取不到就是空的」只看它；`omitted` 的格子在預覽上顯示明確的說明「這一欄內容太大，無法預覽」（字面由 ui-design §文案 定），不顯示成空的，也不換成範例文字。`turns` 被預算截掉時照上一條顯示「…還有 {n} 則發言未顯示」。沒有任何東西被默默截掉。
+- **代價**：`firstRecord` 排在原本的第 2–4 步之前，很寬的檔案裡清單標題的列、對話串偵測的列與清單標題的自動文字比 #759 更早放不下。這三步原本就是「整列或整格放得下才放」，截斷規則不變，只是門檻變低；`FIRST_RECORD_BUDGET` 的上限讓它們至少還有第 1 步剩下的預算減 1M 可用。3.4 的測試要確認 #759 的清單標題與對話串偵測測試在加上 `firstRecord` 後仍通過。
+
 - **多檔**：預覽用合併後的第一筆，也就是檔案清單裡第一個取得出紀錄的檔案、在目前資料列來源下的 `firstRecord`。換資料列來源或移除檔案時跟著換。
 - **截斷**：畫面在 500 字（項目對每塊 300 字）加「…」；`length` 留給 #761 的 S162 判斷預標記位置。
 - 不送後端、不進頁籤層，清除時機與其他摘要相同：確認離開、關掉頁籤、登入狀態結束時與第二步的設定一起清掉（`task-creation`「確認離開後第二步的設定與預覽資料一起清掉」）。
@@ -196,7 +204,8 @@ interface FirstRecordTurns {
 - [`Intl.Segmenter` 的詞界依瀏覽器而不同] → 只影響落點，存下來的一律是半開字元 offset（ADR-006 D3）；沒有時退回不吸附且不改設定值（S93），測試以移除 `Intl.Segmenter` 模擬。
 - [多標籤這次存成深度 1 的樹（`label_tree`）而編輯器只有一層] → #761 擴成樹時不轉換資料；`hint` 是 `null`，避免一層清單出現講父子節點的提示（api-contract §八種輸出類型的宣告）。
 - [回應每次進頁多數 KB] → 可接受，宣告固定大小（system-design 技術待決第 7 列）。
-- [對話串的子欄位很多或很長，填不滿 50 則] → `turns` 依序填到 `FIRST_RECORD_BUDGET` 為止，`count` 照實，畫面註明未顯示的則數，沒有任何部分被默默截掉（D4）。
+- [很寬或對話串很長的檔案，剩下的預算放不下 `firstRecord`] → 放不下的格子是 `omitted`、畫面明說無法預覽；`turns` 依序填、`count` 照實、畫面註明未顯示的則數；檔案本身照樣讀得出來（D4）。
+- [清單標題的自動文字更早被截掉] → 見 D4 §代價；那一步的截斷規則不變。
 
 ## Migration Plan
 
