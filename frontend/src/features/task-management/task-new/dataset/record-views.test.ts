@@ -271,9 +271,14 @@ describe("firstRecordView: a large non-string value is never serialized whole", 
 
   it("walks a wide object key by key, stopping without listing every key", () => {
     const wide: Record<string, unknown> = {};
-    for (let i = 0; i < 300_000; i += 1)
-      wide[`key_${String(i)}`] = i % 3 === 0 ? undefined : `v${String(i)}`;
-    const expected = JSON.stringify(wide, null, 2).slice(0, PREVIEW_TEXT_MAX);
+    const shown: string[] = [];
+    for (let i = 0; i < 300_000; i += 1) {
+      const value = i % 3 === 0 ? undefined : `v${String(i)}`;
+      wide[`key_${String(i)}`] = value;
+      // The expected text from the first keys inserted, never from the whole object.
+      if (value !== undefined && shown.length < 100) shown.push(`  "key_${String(i)}": "${value}"`);
+    }
+    const expected = `{\n${shown.join(",\n")}`.slice(0, PREVIEW_TEXT_MAX);
     const entries = vi.spyOn(Object, "entries");
     const keys = vi.spyOn(Object, "keys");
 

@@ -82,7 +82,11 @@ function writeArray(writer: Writer, items: readonly unknown[], indent: string, r
 /**
  * An object, entry by entry in JSON.stringify's order (own enumerable keys,
  * as `for...in` visits them on a parsed object), skipping undefined values.
- * No key list is built, so a wide object stops as soon as the writer is full.
+ * No entries array of [key, value] pairs is built and nothing is filtered up
+ * front, so writing stops as soon as the writer is full. `for...in` still
+ * makes the engine list the own keys internally: one more array of
+ * references the length of the object, a constant factor against an object
+ * `JSON.parse` already holds in memory with every key and value.
  */
 function writeObject(
   writer: Writer,
