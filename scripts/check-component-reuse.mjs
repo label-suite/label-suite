@@ -98,6 +98,12 @@ export const NOT_SAME = [
     reason: "欄位預覽上方的資料列來源與清單標題列；Progress Bar 是進度條",
   },
   {
+    file: "frontend/src/features/task-management/task-new/label-config/preview/answer-chip.tsx",
+    component: "chip",
+    reason:
+      "預覽上的作答 chip（原型 `.chip`，design-gaps G-50 登記不併入 Chip）；Chip 是第一步的選取 chip 群組",
+  },
+  {
     file: "frontend/src/features/task-management/task-new/label-config/settings/toggle-card.tsx",
     component: "card",
     reason:

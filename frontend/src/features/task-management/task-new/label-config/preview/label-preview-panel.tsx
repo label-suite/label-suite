@@ -28,8 +28,8 @@ export interface LabelPreviewPanelProps {
  * generic 「原始文本」 when no chosen type shows the input itself; then each
  * type's preview in `previewOrder`, separated by rules. Everything is read
  * from the declarations (`rendersEvidence`, `rendersInput`), never from keys.
- * A type's preview is keyed by its settings, so changing them redraws only
- * that preview; another type's trial marks stay.
+ * Each type's preview keeps its own trial state and reads its settings live,
+ * so changing one type's settings redraws only that preview.
  */
 export function LabelPreviewPanel({
   chosen,
@@ -74,7 +74,7 @@ export function LabelPreviewPanel({
           <Fragment key={type.key}>
             {index > 0 ? <Separator /> : null}
             <OutputPreview
-              key={`${type.key}:${JSON.stringify(type.settings)}`}
+              key={type.key}
               type={type}
               chosen={chosen}
               record={record}
