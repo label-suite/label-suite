@@ -373,17 +373,23 @@ jobs:
       - name: Check the design handoff pins the current prototype
         run: node scripts/check-handoff-pin.mjs --base HEAD^1
 
-  # The two backend jobs, frontend, coverage and e2e share the `code` condition
-  # from `changes` (frontend and e2e widen it with their own paths), so a
-  # docs-only pull request skips them; GitHub reports a job skipped by its `if`
-  # as passing. Each job writes its own coverage data file and the coverage job
+  # The three backend jobs read the `backend` output of `changes` (every file the
+  # backend tests read); frontend, coverage and e2e read wider outputs, so a
+  # frontend-only pull request skips only the backend jobs and a docs-only one
+  # skips them all. GitHub reports a job skipped by its `if` as passing. Each job writes its own coverage data file and the coverage job
   # combines them. upload-artifact v4.4.0 and later skip hidden files by default, and
   # .coverage.* is hidden, so the uploads set include-hidden-files and fail when
   # the file is missing instead of silently uploading nothing.
+  #
+  # Each backend job also keeps a pass record (issue #1039): an actions/cache entry keyed by the
+  # job and the hash of its inputs, saved only after every check of the job passed, holding the
+  # job's coverage data. A run whose inputs hash to a saved record skips the checks, uploads the
+  # stored coverage data and succeeds, so the required check stays green and coverage still
+  # combines three measured files. Why a record cannot be forged is in agent-hook-contract §H7.
   backend-sqlite:
     name: backend-sqlite
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true') }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -398,26 +404,68 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      # uv is pinned here, unlike the other jobs: the pass record hashes the uv version and the
+      # uv-managed Python build that version picks, so a floating "latest" would change the hash
+      # with every uv release and the record would almost never hit. Bump all three backend jobs
+      # together; a bump invalidates every record, which is intended.
+      - id: setup-uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.15"
 
       - name: Install the locked dependencies
         run: uv sync --locked
 
+      # The pass record (issue #1039): the hash covers every input of this job, read from the
+      # merge commit CI checked out (scripts/ci-backend-inputs.mjs). When the same inputs already
+      # passed, the job skips its checks and reuses that run's coverage data, so it still
+      # reports success and coverage still measures the backend.
+      - name: Hash the inputs of the tests
+        id: inputs
+        env:
+          UV_VERSION: ${{ steps.setup-uv.outputs.uv-version }}
+        run: node ../scripts/ci-backend-inputs.mjs hash --job backend-sqlite --identity "uv=$UV_VERSION" --identity "python=$(uv run --locked python -VV)"
+
+      # Only a pull request from a branch of this repository reads a record. A record lives in
+      # the pull request's own cache scope, so only that pull request's earlier runs can have
+      # written it; a fork's head is code nobody with write access wrote, so a fork always runs
+      # every test.
+      - name: Restore the pass record
+        id: record
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            backend/.coverage.sqlite
+            backend/.ci-pass-record.json
+          key: backend-pass-backend-sqlite-${{ steps.inputs.outputs.hash }}
+
+      - name: Use the pass record
+        if: steps.record.outputs.cache-hit == 'true'
+        env:
+          HASH: ${{ steps.inputs.outputs.hash }}
+        run: node ../scripts/ci-backend-inputs.mjs check-record --job backend-sqlite --hash "$HASH" --record .ci-pass-record.json
+
       - name: Lint
+        if: steps.record.outputs.cache-hit != 'true'
         run: uv run ruff check .
 
       - name: Check formatting
+        if: steps.record.outputs.cache-hit != 'true'
         run: uv run ruff format --check .
 
       - name: Check types
+        if: steps.record.outputs.cache-hit != 'true'
         run: uv run mypy --strict app
 
       - name: Check the import contracts
+        if: steps.record.outputs.cache-hit != 'true'
         run: uv run lint-imports
 
       # TEST_DATABASE_URL is deliberately not set: this is the SQLite round, and
       # tests marked postgres skip here. Tests marked redis run in backend-redis.
       - name: Test on SQLite
+        if: steps.record.outputs.cache-hit != 'true'
         env:
           COVERAGE_FILE: .coverage.sqlite
           # Prints the 30 slowest phases for #936; the command stays identical to check.mjs.
@@ -427,7 +475,26 @@ jobs:
       # Reports how many tests skipped; it never fails on a skip, because the
       # postgres-marked tests are meant to skip in this round.
       - name: Report the skipped count
+        if: steps.record.outputs.cache-hit != 'true'
         run: node ../scripts/check-junit-skips.mjs --summary test-results/junit-sqlite.xml >> "$GITHUB_STEP_SUMMARY"
+
+      # Written only when every step above passed on a miss, the skip check included, and only
+      # when the inputs still hash as they did before the checks ran (the same identities).
+      - name: Write the pass record
+        if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          HASH: ${{ steps.inputs.outputs.hash }}
+          UV_VERSION: ${{ steps.setup-uv.outputs.uv-version }}
+        run: node ../scripts/ci-backend-inputs.mjs write-record --job backend-sqlite --hash "$HASH" --out .ci-pass-record.json --identity "uv=$UV_VERSION" --identity "python=$(uv run --locked python -VV)"
+
+      - name: Save the pass record
+        if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            backend/.coverage.sqlite
+            backend/.ci-pass-record.json
+          key: backend-pass-backend-sqlite-${{ steps.inputs.outputs.hash }}
 
       - name: Upload the coverage data
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -437,9 +504,10 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
-      # Keeps per-test timings for #936 even when the test step fails.
+      # Keeps per-test timings for #936 even when the test step fails. A hit ran no tests and
+      # has no report.
       - name: Upload the JUnit report
-        if: always()
+        if: always() && steps.record.outputs.cache-hit != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: junit-backend-sqlite
@@ -449,7 +517,7 @@ jobs:
   backend-postgres:
     name: backend-postgres
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true') }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -478,12 +546,51 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      # uv is pinned here, unlike the other jobs: the pass record hashes the uv version and the
+      # uv-managed Python build that version picks, so a floating "latest" would change the hash
+      # with every uv release and the record would almost never hit. Bump all three backend jobs
+      # together; a bump invalidates every record, which is intended.
+      - id: setup-uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.15"
 
       - name: Install the locked dependencies
         run: uv sync --locked
 
+      # The pass record (issue #1039): the hash covers every input of this job, read from the
+      # merge commit CI checked out (scripts/ci-backend-inputs.mjs). When the same inputs already
+      # passed, the job skips its checks and reuses that run's coverage data, so it still
+      # reports success and coverage still measures the backend.
+      - name: Hash the inputs of the tests
+        id: inputs
+        env:
+          SERVICE: ${{ job.services.postgres.id }}
+          UV_VERSION: ${{ steps.setup-uv.outputs.uv-version }}
+        run: node ../scripts/ci-backend-inputs.mjs hash --job backend-postgres --identity "uv=$UV_VERSION" --identity "python=$(uv run --locked python -VV)" --identity "service=$(docker inspect --format '{{.Image}}' "$SERVICE")"
+
+      # Only a pull request from a branch of this repository reads a record. A record lives in
+      # the pull request's own cache scope, so only that pull request's earlier runs can have
+      # written it; a fork's head is code nobody with write access wrote, so a fork always runs
+      # every test.
+      - name: Restore the pass record
+        id: record
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            backend/.coverage.postgres
+            backend/.ci-pass-record.json
+          key: backend-pass-backend-postgres-${{ steps.inputs.outputs.hash }}
+
+      - name: Use the pass record
+        if: steps.record.outputs.cache-hit == 'true'
+        env:
+          HASH: ${{ steps.inputs.outputs.hash }}
+        run: node ../scripts/ci-backend-inputs.mjs check-record --job backend-postgres --hash "$HASH" --record .ci-pass-record.json
+
       - name: Test on PostgreSQL
+        if: steps.record.outputs.cache-hit != 'true'
         env:
           COVERAGE_FILE: .coverage.postgres
           # Prints the 30 slowest phases for #936; the command stays identical to check.mjs.
@@ -494,7 +601,27 @@ jobs:
       # Fails when any test skipped, so a postgres-marked test cannot silently
       # stop running in this round.
       - name: Fail on skipped tests
+        if: steps.record.outputs.cache-hit != 'true'
         run: node ../scripts/check-junit-skips.mjs test-results/junit-postgres.xml
+
+      # Written only when every step above passed on a miss, the skip check included, and only
+      # when the inputs still hash as they did before the checks ran (the same identities).
+      - name: Write the pass record
+        if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          HASH: ${{ steps.inputs.outputs.hash }}
+          SERVICE: ${{ job.services.postgres.id }}
+          UV_VERSION: ${{ steps.setup-uv.outputs.uv-version }}
+        run: node ../scripts/ci-backend-inputs.mjs write-record --job backend-postgres --hash "$HASH" --out .ci-pass-record.json --identity "uv=$UV_VERSION" --identity "python=$(uv run --locked python -VV)" --identity "service=$(docker inspect --format '{{.Image}}' "$SERVICE")"
+
+      - name: Save the pass record
+        if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            backend/.coverage.postgres
+            backend/.ci-pass-record.json
+          key: backend-pass-backend-postgres-${{ steps.inputs.outputs.hash }}
 
       - name: Upload the coverage data
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -504,9 +631,10 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
-      # Keeps per-test timings for #936 even when the test step fails.
+      # Keeps per-test timings for #936 even when the test step fails. A hit ran no tests and
+      # has no report.
       - name: Upload the JUnit report
-        if: always()
+        if: always() && steps.record.outputs.cache-hit != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: junit-backend-postgres
@@ -521,7 +649,7 @@ jobs:
   backend-redis:
     name: backend-redis
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true') }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -544,12 +672,51 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      # uv is pinned here, unlike the other jobs: the pass record hashes the uv version and the
+      # uv-managed Python build that version picks, so a floating "latest" would change the hash
+      # with every uv release and the record would almost never hit. Bump all three backend jobs
+      # together; a bump invalidates every record, which is intended.
+      - id: setup-uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.15"
 
       - name: Install the locked dependencies
         run: uv sync --locked
 
+      # The pass record (issue #1039): the hash covers every input of this job, read from the
+      # merge commit CI checked out (scripts/ci-backend-inputs.mjs). When the same inputs already
+      # passed, the job skips its checks and reuses that run's coverage data, so it still
+      # reports success and coverage still measures the backend.
+      - name: Hash the inputs of the tests
+        id: inputs
+        env:
+          SERVICE: ${{ job.services.redis.id }}
+          UV_VERSION: ${{ steps.setup-uv.outputs.uv-version }}
+        run: node ../scripts/ci-backend-inputs.mjs hash --job backend-redis --identity "uv=$UV_VERSION" --identity "python=$(uv run --locked python -VV)" --identity "service=$(docker inspect --format '{{.Image}}' "$SERVICE")"
+
+      # Only a pull request from a branch of this repository reads a record. A record lives in
+      # the pull request's own cache scope, so only that pull request's earlier runs can have
+      # written it; a fork's head is code nobody with write access wrote, so a fork always runs
+      # every test.
+      - name: Restore the pass record
+        id: record
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            backend/.coverage.redis
+            backend/.ci-pass-record.json
+          key: backend-pass-backend-redis-${{ steps.inputs.outputs.hash }}
+
+      - name: Use the pass record
+        if: steps.record.outputs.cache-hit == 'true'
+        env:
+          HASH: ${{ steps.inputs.outputs.hash }}
+        run: node ../scripts/ci-backend-inputs.mjs check-record --job backend-redis --hash "$HASH" --record .ci-pass-record.json
+
       - name: Test against Redis
+        if: steps.record.outputs.cache-hit != 'true'
         env:
           COVERAGE_FILE: .coverage.redis
           TEST_REDIS_URL: redis://localhost:6380/2
@@ -558,7 +725,27 @@ jobs:
       # Fails when any test skipped, so the redis-marked tests cannot silently
       # stop running.
       - name: Fail on skipped tests
+        if: steps.record.outputs.cache-hit != 'true'
         run: node ../scripts/check-junit-skips.mjs test-results/junit-redis.xml
+
+      # Written only when every step above passed on a miss, the skip check included, and only
+      # when the inputs still hash as they did before the checks ran (the same identities).
+      - name: Write the pass record
+        if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          HASH: ${{ steps.inputs.outputs.hash }}
+          SERVICE: ${{ job.services.redis.id }}
+          UV_VERSION: ${{ steps.setup-uv.outputs.uv-version }}
+        run: node ../scripts/ci-backend-inputs.mjs write-record --job backend-redis --hash "$HASH" --out .ci-pass-record.json --identity "uv=$UV_VERSION" --identity "python=$(uv run --locked python -VV)" --identity "service=$(docker inspect --format '{{.Image}}' "$SERVICE")"
+
+      - name: Save the pass record
+        if: success() && steps.record.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            backend/.coverage.redis
+            backend/.ci-pass-record.json
+          key: backend-pass-backend-redis-${{ steps.inputs.outputs.hash }}
 
       - name: Upload the coverage data
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -610,7 +797,7 @@ jobs:
           path: frontend/coverage/coverage-summary.json
           if-no-files-found: error
 
-  # Runs when the code group or e2e/ changed, against the development servers
+  # Runs when backend/, frontend/ or e2e/ changed, against the development servers
   # and a SQLite file; CI=true (set by Actions) makes Playwright start fresh
   # servers and retry once. The report is uploaded only when a journey fails.
   e2e:
@@ -822,7 +1009,7 @@ jobs:
     name: changes
     runs-on: ubuntu-latest
     outputs:
-      code: ${{ steps.paths.outputs.code }}
+      backend: ${{ steps.paths.outputs.backend }}
       frontend: ${{ steps.paths.outputs.frontend }}
       e2e: ${{ steps.paths.outputs.e2e }}
       api_contract: ${{ steps.paths.outputs.api_contract }}
@@ -1512,27 +1699,57 @@ jobs:
           path: e2e/playwright-report
           if-no-files-found: ignore
 
-  # Combines the two backend rounds (a path only PostgreSQL reaches would count
+  # Combines the backend rounds (a path only PostgreSQL reaches would count
   # as uncovered in one round) and compares the result with the baseline file.
   # It also compares the PR's baseline with the base branch's, so a PR cannot
   # lower coverage by editing the baseline; a maintainer's coverage-baseline-lower
   # label is the one exception. Adding or removing the label reruns the workflow
   # (on.pull_request.types). The job only reads the repository: the suggested
   # baseline is uploaded, never committed.
+  #
+  # When no file the backend tests read changed, the three backend jobs are
+  # skipped and the backend is not re-measured: the frontend is compared with the
+  # baseline, the backend's baseline value is kept, and the PR's baseline is still
+  # compared with the base branch's. coverage-baseline.json and
+  # critical-coverage.json are global triggers, so a PR that edits either always
+  # runs the backend tests.
   coverage:
     name: coverage
     runs-on: ubuntu-latest
     needs: [changes, backend-sqlite, backend-postgres, backend-redis, frontend]
-    # The four test jobs must have succeeded; a failed one is already a red
-    # check, and its coverage data is missing anyway.
+    # Starts whenever frontend succeeded on a relevant change, whatever the
+    # backend jobs did: a job skipped by its `if` counts as passing, so the
+    # backend results are judged by the first step, which fails the job unless
+    # all three succeeded or all three were skipped because `changes` succeeded
+    # and said the backend group did not change. The frontend group holds every
+    # path of the backend group, so this runs whenever either group changed.
     if: >-
       ${{ !cancelled()
-      && needs.backend-sqlite.result == 'success'
-      && needs.backend-postgres.result == 'success'
-      && needs.backend-redis.result == 'success'
       && needs.frontend.result == 'success'
-      && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+      && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}
     steps:
+      # The backend gate: one output the steps below read, and a red job for any
+      # other combination (a failed, cancelled or partly skipped backend).
+      - name: Decide whether the backend was measured
+        id: backend
+        env:
+          SQLITE: ${{ needs.backend-sqlite.result }}
+          POSTGRES: ${{ needs.backend-postgres.result }}
+          REDIS: ${{ needs.backend-redis.result }}
+          CHANGES: ${{ needs.changes.result }}
+          BACKEND_CHANGED: ${{ needs.changes.outputs.backend }}
+        run: |
+          if [ "$SQLITE" = success ] && [ "$POSTGRES" = success ] && [ "$REDIS" = success ]; then
+            echo "measured=true" >> "$GITHUB_OUTPUT"
+          elif [ "$SQLITE" = skipped ] && [ "$POSTGRES" = skipped ] && [ "$REDIS" = skipped ] \
+            && [ "$CHANGES" = success ] && [ "$BACKEND_CHANGED" = false ]; then
+            echo "measured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No file the backend tests read changed, so they were skipped and backend coverage is not re-measured; the backend baseline is kept."
+          else
+            echo "::error::Unexpected backend results: sqlite=$SQLITE postgres=$POSTGRES redis=$REDIS changes=$CHANGES backend=$BACKEND_CHANGED"
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -1543,8 +1760,10 @@ jobs:
           package-manager-cache: false
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        if: steps.backend.outputs.measured == 'true'
 
       - name: Install the locked backend dependencies
+        if: steps.backend.outputs.measured == 'true'
         run: cd backend && uv sync --locked
 
       # The base branch has no baseline file only in the pull request that creates
@@ -1561,18 +1780,21 @@ jobs:
           fi
 
       - name: Download the SQLite coverage data
+        if: steps.backend.outputs.measured == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-backend-sqlite
           path: backend
 
       - name: Download the PostgreSQL coverage data
+        if: steps.backend.outputs.measured == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-backend-postgres
           path: backend
 
       - name: Download the Redis coverage data
+        if: steps.backend.outputs.measured == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-backend-redis
@@ -1587,23 +1809,30 @@ jobs:
       # The three data files record paths under backend/ of the runner's checkout,
       # which is where this job checks out too, so the sources resolve.
       - name: Combine the backend coverage data
+        if: steps.backend.outputs.measured == 'true'
         working-directory: backend
         run: uv run coverage combine .coverage.sqlite .coverage.postgres .coverage.redis
 
       - name: Export the backend coverage as JSON
+        if: steps.backend.outputs.measured == 'true'
         working-directory: backend
         run: uv run coverage json -o coverage.json
 
       - name: Compare with the coverage baseline
         env:
           ALLOW_LOWER: ${{ contains(github.event.pull_request.labels.*.name, 'coverage-baseline-lower') }}
+          BACKEND_MEASURED: ${{ steps.backend.outputs.measured }}
         run: |
           args=(
-            --backend backend/coverage.json
             --frontend frontend/coverage/coverage-summary.json
             --baseline coverage-baseline.json
             --suggested-out coverage-baseline-suggested.json
           )
+          if [ "$BACKEND_MEASURED" = "true" ]; then
+            args+=(--backend backend/coverage.json)
+          else
+            args+=(--skip-backend)
+          fi
           if [ -f "$RUNNER_TEMP/base-coverage-baseline.json" ]; then
             args+=(--base-baseline "$RUNNER_TEMP/base-coverage-baseline.json")
           fi
@@ -1616,7 +1845,15 @@ jobs:
       # tier, from the same combined backend data and frontend summary
       # (login-auth-guard task 9.1, design D10; the list is critical-coverage.json).
       - name: Check the critical-path branch coverage
-        run: node scripts/check-critical-coverage.mjs --list critical-coverage.json --backend backend/coverage.json --frontend frontend/coverage/coverage-summary.json
+        env:
+          BACKEND_MEASURED: ${{ steps.backend.outputs.measured }}
+        run: |
+          if [ "$BACKEND_MEASURED" = "true" ]; then
+            backend=(--backend backend/coverage.json)
+          else
+            backend=(--skip-backend)
+          fi
+          node scripts/check-critical-coverage.mjs --list critical-coverage.json "${backend[@]}" --frontend frontend/coverage/coverage-summary.json
 
       # Uploaded after a failure too: a missing baseline fails the comparison but
       # still writes the suggested file, which is how the first baseline is made.
@@ -1658,6 +1895,7 @@ jobs:
             scripts/tests/check-junit-skips.test.mjs \
             scripts/tests/check-security-headers.test.mjs \
             scripts/tests/ci-changed-paths.test.mjs \
+            scripts/tests/ci-backend-inputs.test.mjs \
             scripts/tests/check.test.mjs \
             scripts/tests/dev.test.mjs \
             scripts/tests/ci-workflow.test.mjs \
@@ -1696,6 +1934,7 @@ jobs:
             scripts/tests/check-junit-skips.test.mjs \
             scripts/tests/check-security-headers.test.mjs \
             scripts/tests/ci-changed-paths.test.mjs \
+            scripts/tests/ci-backend-inputs.test.mjs \
             scripts/tests/check.test.mjs \
             scripts/tests/dev.test.mjs \
             scripts/tests/ci-workflow.test.mjs \

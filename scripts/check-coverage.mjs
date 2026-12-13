@@ -2,7 +2,7 @@
 // check-coverage.mjs — compare measured coverage with coverage-baseline.json (system-design D12, design D6).
 //
 //   node scripts/check-coverage.mjs \
-//     --backend backend/coverage.json \
+//     (--backend backend/coverage.json | --skip-backend) \
 //     --frontend frontend/coverage/coverage-summary.json \
 //     --baseline coverage-baseline.json \
 //     [--base-baseline <base branch's coverage-baseline.json>] \
@@ -15,6 +15,13 @@
 //   2. The PR baseline must not go below base: any metric lower, or a larger
 //      tolerance, fails unless --allow-lower (the coverage-baseline-lower label).
 //   3. Measured must not drop: any metric below "PR baseline - tolerance" fails.
+//
+// --skip-backend is for a run whose backend tests were skipped because no file the
+// backend tests read changed (scripts/ci-changed-paths.mjs, the backend group). The
+// backend metric is then not re-measured: step 3 compares the frontend metrics only and
+// the suggested baseline keeps the PR baseline's backend value. Steps 1 and 2 still
+// cover every metric, and coverage-baseline.json is a global trigger, so a PR that edits
+// the baseline always runs the backend tests and never reaches this mode.
 //
 // A rise beyond the tolerance never fails: the full suggested baseline (raised
 // metrics replaced by the measured value) is printed and written to
@@ -52,15 +59,17 @@ const OPTIONS_WITH_VALUE = [
   "--base-baseline",
   "--suggested-out",
 ];
-const REQUIRED = ["--backend", "--frontend", "--baseline", "--suggested-out"];
+const REQUIRED = ["--frontend", "--baseline", "--suggested-out"];
 
 /** Parse argv into an options object; throw on unknown or incomplete options. */
 export function parseArgs(argv) {
-  const options = { allowLower: false };
+  const options = { allowLower: false, skipBackend: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--allow-lower") {
       options.allowLower = true;
+    } else if (arg === "--skip-backend") {
+      options.skipBackend = true;
     } else if (OPTIONS_WITH_VALUE.includes(arg)) {
       const value = argv[i + 1];
       if (value === undefined || value.startsWith("--")) throw new Error(`${arg} needs a value`);
@@ -71,6 +80,10 @@ export function parseArgs(argv) {
     }
   }
   const missing = REQUIRED.filter((name) => options[name] === undefined);
+  if (options.skipBackend && options["--backend"] !== undefined) {
+    throw new Error("--backend and --skip-backend cannot be used together");
+  }
+  if (!options.skipBackend && options["--backend"] === undefined) missing.unshift("--backend");
   if (missing.length > 0) throw new Error(`missing ${missing.join(", ")}`);
   return options;
 }
@@ -101,16 +114,25 @@ export function missingFields(baseline) {
  * @param {object | null} input.baseline parsed PR baseline, or null when the file is missing
  * @param {object | null} input.baseBaseline parsed base-branch baseline, or null when there is none
  * @param {boolean} input.allowLower skip step 2
+ * @param {boolean} [input.skipBackend] the backend metric was not re-measured: leave it out of step 3
  * @returns {{errors: string[], notices: string[], info: string[], suggested: object | null}}
  *   suggested is null when nothing rose and the PR baseline is complete
  */
-export function compareCoverage({ measured, baseline, baseBaseline, allowLower }) {
+export function compareCoverage({
+  measured,
+  baseline,
+  baseBaseline,
+  allowLower,
+  skipBackend = false,
+}) {
   const errors = [];
   const notices = [];
   const info = [];
+  const skipped = ({ layer }) => skipBackend && layer === "backend";
 
   const values = {};
   for (const { layer, metric, measured: read } of METRICS) {
+    if (skipped({ layer })) continue;
     const value = read(measured);
     if (!isNumber(value))
       errors.push(`measured ${layer} ${metric} is missing from the coverage report`);
@@ -164,6 +186,13 @@ export function compareCoverage({ measured, baseline, baseBaseline, allowLower }
   for (const { layer, metric } of METRICS) {
     const value = values[`${layer}.${metric}`];
     const base = baseline?.[layer]?.[metric];
+    if (skipped({ layer })) {
+      info.push(
+        `${layer} ${metric}: not re-measured (--skip-backend: no file the backend tests read changed); ` +
+          `baseline ${isNumber(base) ? pct(base) : "missing"} kept`,
+      );
+      continue;
+    }
     if (!isNumber(value) || !isNumber(base) || tolerance === null) continue;
     info.push(`${layer} ${metric}: baseline ${pct(base)}, measured ${pct(value)}`);
     if (value < base - tolerance - EPSILON) {
@@ -211,10 +240,9 @@ export function main(argv, { stdout = process.stdout, stderr = process.stderr } 
 
   const errors = [];
   const measured = {};
-  for (const [key, flag] of [
-    ["backend", "--backend"],
-    ["frontend", "--frontend"],
-  ]) {
+  const reports = [["frontend", "--frontend"]];
+  if (!options.skipBackend) reports.unshift(["backend", "--backend"]);
+  for (const [key, flag] of reports) {
     try {
       measured[key] = readJson(options[flag], `${key} coverage report`);
     } catch (error) {
@@ -244,6 +272,7 @@ export function main(argv, { stdout = process.stdout, stderr = process.stderr } 
     baseline,
     baseBaseline,
     allowLower: options.allowLower,
+    skipBackend: options.skipBackend,
   });
   errors.push(...result.errors);
 

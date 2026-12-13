@@ -8,7 +8,10 @@
 // plus the scenario-coverage wiring of #820.
 // C7 includes the header comparison, the production browser check and the failure-only report upload.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -33,17 +36,18 @@ const ALWAYS_RUN_JOBS = [
 
 /**
  * Jobs that run only when `changes` says their paths changed, and the output each
- * reads (issue #823). The five code-group jobs read `code` or a widening of it.
+ * reads (issue #823). The three backend jobs read `backend` (issue #1039); coverage reads
+ * `frontend`, whose paths include every path of `backend`, plus the backend jobs' results.
  */
 const CONDITIONAL_JOBS = {
   hooks: "hooks",
   "docs-site": "docs_site",
-  "backend-sqlite": "code",
-  "backend-postgres": "code",
-  "backend-redis": "code",
+  "backend-sqlite": "backend",
+  "backend-postgres": "backend",
+  "backend-redis": "backend",
   frontend: "frontend",
   e2e: "e2e",
-  coverage: "code",
+  coverage: "frontend",
   "api-contract": "api_contract",
   "scripts-tests": "scripts",
   "scripts-tests-windows": "scripts",
@@ -163,29 +167,39 @@ describe("conditional jobs read their own changes output (issue #823)", () => {
     }
   });
 
-  test("coverage runs when the four test jobs succeeded and changes failed or said code", () => {
+  // The job-level if must not filter on the backend results: a job skipped by its if reports
+  // as passing to the ruleset, so an illegal mix (one backend job skipped, or failed) has to
+  // reach the first step, which fails the job (issue #1039 review).
+  test("coverage starts whenever frontend succeeded on a relevant change, whatever the backend did", () => {
     const condition = String(job("coverage").if).replace(/\s+/g, " ").trim();
     assert.equal(
       condition,
-      "${{ !cancelled() && needs.backend-sqlite.result == 'success'" +
-        " && needs.backend-postgres.result == 'success'" +
-        " && needs.backend-redis.result == 'success'" +
-        " && needs.frontend.result == 'success'" +
-        " && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}",
+      "${{ !cancelled() && needs.frontend.result == 'success'" +
+        " && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}",
     );
+    assert.doesNotMatch(condition, /backend/);
   });
 
-  test("the six code-group jobs share the code condition, widened only for frontend and e2e", () => {
-    for (const name of [
-      "backend-sqlite",
-      "backend-postgres",
-      "backend-redis",
-      "frontend",
-      "e2e",
-      "coverage",
-    ]) {
-      assert.match(String(job(name).if), /needs\.changes\.outputs\.(code|frontend|e2e) == 'true'/);
+  // A cancelled workflow never reaches coverage's first step. That is safe: the required backend
+  // checks then report cancelled, not success or skipped, so the ruleset still blocks the merge.
+  test("coverage does not start in a cancelled workflow, so it never reports a pass there", () => {
+    assert.match(String(job("coverage").if), /^\$\{\{ !cancelled\(\)/);
+    assert.doesNotMatch(String(job("coverage").if), /always\(\)/);
+  });
+
+  test("the three backend jobs share the backend condition (issue #1039)", () => {
+    for (const name of ["backend-sqlite", "backend-postgres", "backend-redis"]) {
+      assert.equal(job(name).if, changesCondition("backend"), name);
     }
+  });
+
+  test("frontend and e2e keep their own wider conditions, so a frontend-only change still runs them", () => {
+    assert.equal(job("frontend").if, changesCondition("frontend"));
+    assert.equal(job("e2e").if, changesCondition("e2e"));
+  });
+
+  test("no job reads the removed code output", () => {
+    assert.doesNotMatch(JSON.stringify(workflow), /outputs\.code\b/);
   });
 });
 
@@ -243,7 +257,8 @@ describe("C4: backend-sqlite", () => {
     assert.equal(junit.length, 1);
     assert.equal(junit[0].with.name, "junit-backend-sqlite");
     assert.equal(junit[0].with.path, "backend/test-results/junit-sqlite.xml");
-    assert.equal(junit[0].if, "always()");
+    // A pass-record hit ran no tests and has no report (issue #1039).
+    assert.equal(junit[0].if, "always() && steps.record.outputs.cache-hit != 'true'");
     assert.equal(junit[0].with["if-no-files-found"], "warn");
   });
 });
@@ -307,7 +322,8 @@ describe("C4: backend-postgres", () => {
     assert.equal(junit.length, 1);
     assert.equal(junit[0].with.name, "junit-backend-postgres");
     assert.equal(junit[0].with.path, "backend/test-results/junit-postgres.xml");
-    assert.equal(junit[0].if, "always()");
+    // A pass-record hit ran no tests and has no report (issue #1039).
+    assert.equal(junit[0].if, "always() && steps.record.outputs.cache-hit != 'true'");
     assert.equal(junit[0].with["if-no-files-found"], "warn");
   });
 });
@@ -399,6 +415,258 @@ describe("C4: the three backend jobs do not collide", () => {
       const pytest = runs.filter((run) => /\bpytest\b/.test(run));
       assert.equal(pytest.length, 1, name);
       assert.match(pytest[0], /-m "not redis"/, name);
+    }
+  });
+});
+
+describe("the backend pass record (issue #1039)", () => {
+  const MISS = "steps.record.outputs.cache-hit != 'true'";
+  const HIT = "steps.record.outputs.cache-hit == 'true'";
+  const SAME_REPO = "github.event.pull_request.head.repo.full_name == github.repository";
+  const SAVE_IF = `success() && ${MISS} && ${SAME_REPO}`;
+  const RECORD = "backend/.ci-pass-record.json";
+  /** Each job, its coverage file, the service its identity names, and the commands it checks with. */
+  const JOBS = {
+    "backend-sqlite": {
+      coverage: "backend/.coverage.sqlite",
+      service: null,
+      checks: [
+        /\bruff check\b/,
+        /\bruff format --check\b/,
+        /\bmypy --strict app\b/,
+        /\blint-imports\b/,
+        /\bpytest\b/,
+        /check-junit-skips\.mjs --summary\b/,
+      ],
+    },
+    "backend-postgres": {
+      coverage: "backend/.coverage.postgres",
+      service: "postgres",
+      checks: [/\bpytest\b/, /check-junit-skips\.mjs test-results\/junit-postgres\.xml/],
+    },
+    "backend-redis": {
+      coverage: "backend/.coverage.redis",
+      service: "redis",
+      checks: [/\bpytest\b/, /check-junit-skips\.mjs test-results\/junit-redis\.xml/],
+    },
+  };
+  const usesIndex = (name, action) =>
+    job(name).steps.findIndex(
+      (step) => typeof step.uses === "string" && step.uses.startsWith(`${action}@`),
+    );
+  const pathsOf = (step) => String(step.with.path).trim().split("\n").sort();
+
+  /**
+   * The steps that run, given whether the record was hit, whether the pull request comes from a
+   * branch of this repository, and that every step so far passed. Only the condition forms the
+   * jobs use are understood; any other condition fails the test, so a new form is reviewed here.
+   */
+  function plan(name, { hit, sameRepo }) {
+    const restored = hit && sameRepo;
+    const runs = (condition) => {
+      switch (condition) {
+        case undefined:
+          return true;
+        case MISS:
+          return !restored;
+        case HIT:
+          return restored;
+        case SAME_REPO:
+          return sameRepo;
+        case SAVE_IF:
+          return !restored && sameRepo;
+        case `always() && ${MISS}`:
+          return !restored;
+        default:
+          throw new Error(`${name}: unexpected step condition ${condition}`);
+      }
+    };
+    return job(name).steps.filter((step) => runs(step.if));
+  }
+  const runsCommand = (steps, pattern) =>
+    steps.some((step) => typeof step.run === "string" && pattern.test(step.run));
+  const usesAction = (steps, action) =>
+    steps.some((step) => typeof step.uses === "string" && step.uses.startsWith(`${action}@`));
+
+  for (const [name, { coverage, service, checks }] of Object.entries(JOBS)) {
+    describe(name, () => {
+      test("hashes its inputs after uv sync, naming the job, the Python version and its service", () => {
+        const hash = requireStep(name, /ci-backend-inputs\.mjs hash\b/);
+        const step = job(name).steps[hash];
+        assert.equal(step.id, "inputs");
+        assert.ok(hash > requireStep(name, /\buv sync --locked\b/), "hash after uv sync");
+        assert.match(step.run, new RegExp(`--job ${name}(\\s|$)`));
+        assert.match(step.run, /--identity "python=\$\(uv run --locked python -VV\)"/);
+        // The resolved uv version is part of the identity, and uv is pinned so that it (and the
+        // uv-managed Python build it picks) cannot change between two pushes of the same content.
+        const setupUv = usesIndex(name, "astral-sh/setup-uv");
+        assert.equal(job(name).steps[setupUv].id, "setup-uv");
+        assert.match(String(job(name).steps[setupUv].with?.version), /^\d+\.\d+\.\d+$/);
+        assert.ok(setupUv < hash, "setup-uv before the hash");
+        assert.equal(step.env?.UV_VERSION, "${{ steps.setup-uv.outputs.uv-version }}");
+        assert.match(step.run, /--identity "uv=\$UV_VERSION"/);
+        if (service) {
+          assert.match(
+            step.run,
+            /--identity "service=\$\(docker inspect --format '\{\{\.Image\}\}' "\$SERVICE"\)"/,
+          );
+          assert.equal(step.env?.SERVICE, `\${{ job.services.${service}.id }}`);
+        } else {
+          assert.doesNotMatch(step.run, /service=/);
+        }
+        assert.equal(step.if, undefined, "the hash is computed on every run");
+      });
+
+      test("every tool resolved at run time is pinned or named in the identity", () => {
+        // Actions are pinned to a commit; of those, setup-node resolves Node (hashed as the
+        // script's own version) and setup-uv resolves uv (the uv identity). Python comes from uv
+        // (the python identity), Python packages from uv.lock, the service from its image id.
+        const covered = new Set([
+          "actions/checkout",
+          "actions/setup-node",
+          "astral-sh/setup-uv",
+          "actions/cache/restore",
+          "actions/cache/save",
+          "actions/upload-artifact",
+        ]);
+        for (const step of job(name).steps) {
+          if (typeof step.uses === "string") {
+            const [action, ref] = step.uses.split("@");
+            assert.match(ref, /^[0-9a-f]{40}$/, `${step.uses} is pinned to a commit`);
+            assert.ok(covered.has(action), `${action} resolves something the hash does not name`);
+          }
+          assert.doesNotMatch(
+            String(step.run ?? ""),
+            /\b(pip3? install|pipx|apt-get|apt install|brew install|curl|wget|npm install|uv tool|uvx)\b/,
+            "a run step installs a tool the hash does not name",
+          );
+        }
+      });
+
+      test("restores only an exact key of this job and hash, and only for a branch of this repository", () => {
+        const index = usesIndex(name, "actions/cache/restore");
+        assert.ok(index > requireStep(name, /ci-backend-inputs\.mjs hash\b/));
+        const step = job(name).steps[index];
+        assert.equal(step.id, "record");
+        assert.equal(step.if, SAME_REPO);
+        assert.equal(step.with.key, `backend-pass-${name}-\${{ steps.inputs.outputs.hash }}`);
+        assert.equal("restore-keys" in step.with, false, "a partial key match is never a pass");
+        assert.equal(step["continue-on-error"], undefined);
+        assert.deepEqual(pathsOf(step), [coverage, RECORD].sort());
+      });
+
+      test("a hit is checked against the record before anything is skipped", () => {
+        const check = requireStep(name, /ci-backend-inputs\.mjs check-record\b/);
+        const step = job(name).steps[check];
+        assert.equal(step.if, HIT);
+        assert.match(
+          step.run,
+          new RegExp(`--job ${name} --hash "\\$HASH" --record \\.ci-pass-record\\.json`),
+        );
+        assert.equal(step.env?.HASH, "${{ steps.inputs.outputs.hash }}");
+        assert.ok(check > usesIndex(name, "actions/cache/restore"));
+        for (const pattern of checks)
+          assert.ok(check < requireStep(name, pattern), String(pattern));
+      });
+
+      test("every check step runs exactly when the record was not hit", () => {
+        for (const pattern of checks) {
+          const step = job(name).steps[requireStep(name, pattern)];
+          assert.equal(step.if, MISS, String(pattern));
+          assert.equal(step["continue-on-error"], undefined, String(pattern));
+        }
+      });
+
+      test("the record is written and saved only after every check passed, under the restored key and paths", () => {
+        const steps = job(name).steps;
+        const write = requireStep(name, /ci-backend-inputs\.mjs write-record\b/);
+        const save = usesIndex(name, "actions/cache/save");
+        assert.equal(
+          steps.filter((step) => String(step.uses ?? "").startsWith("actions/cache/save@")).length,
+          1,
+        );
+        assert.equal(steps[write].if, SAVE_IF);
+        assert.equal(steps[save].if, SAVE_IF);
+        assert.match(steps[write].run, /--out \.ci-pass-record\.json/);
+        // write-record recomputes the hash, so it gets the same identities and environment.
+        const hashStep = steps[requireStep(name, /ci-backend-inputs\.mjs hash\b/)];
+        const after = (run, marker) => run.slice(run.indexOf(marker) + marker.length);
+        const hashIdentities = after(hashStep.run, `--job ${name} `);
+        assert.match(hashIdentities, /^--identity /);
+        assert.equal(after(steps[write].run, "--out .ci-pass-record.json "), hashIdentities);
+        for (const [key, value] of Object.entries(hashStep.env ?? {})) {
+          assert.equal(steps[write].env?.[key], value, key);
+        }
+        assert.ok(save > write, "the record file exists before it is saved");
+        for (const pattern of checks)
+          assert.ok(write > requireStep(name, pattern), String(pattern));
+        const restore = steps[usesIndex(name, "actions/cache/restore")];
+        assert.equal(steps[save].with.key, restore.with.key);
+        assert.deepEqual(pathsOf(steps[save]), pathsOf(restore));
+        for (const step of steps) assert.equal(step["continue-on-error"], undefined);
+      });
+
+      test("a miss runs every check, writes and saves the record, and uploads fresh coverage", () => {
+        const steps = plan(name, { hit: false, sameRepo: true });
+        for (const pattern of checks) assert.ok(runsCommand(steps, pattern), String(pattern));
+        assert.ok(runsCommand(steps, /ci-backend-inputs\.mjs write-record\b/));
+        assert.ok(usesAction(steps, "actions/cache/save"));
+        assert.equal(runsCommand(steps, /check-record\b/), false);
+      });
+
+      test("a hit runs no check, saves nothing, and uploads the restored coverage data", () => {
+        const steps = plan(name, { hit: true, sameRepo: true });
+        for (const pattern of checks)
+          assert.equal(runsCommand(steps, pattern), false, String(pattern));
+        assert.ok(runsCommand(steps, /ci-backend-inputs\.mjs check-record\b/));
+        assert.equal(usesAction(steps, "actions/cache/save"), false);
+        const uploads = steps.filter(
+          (step) =>
+            String(step.uses ?? "").startsWith("actions/upload-artifact@") &&
+            step.with.name.startsWith("coverage-"),
+        );
+        assert.equal(uploads.length, 1);
+        assert.equal(uploads[0].with.path, coverage);
+        assert.equal(uploads[0].with["if-no-files-found"], "error");
+        const restore = job(name).steps[usesIndex(name, "actions/cache/restore")];
+        assert.ok(
+          pathsOf(restore).includes(uploads[0].with.path),
+          "the upload reads a restored file",
+        );
+      });
+
+      test("a fork neither reads nor writes a record and runs every check", () => {
+        const steps = plan(name, { hit: true, sameRepo: false });
+        assert.equal(usesAction(steps, "actions/cache/restore"), false);
+        assert.equal(usesAction(steps, "actions/cache/save"), false);
+        assert.equal(runsCommand(steps, /write-record\b/), false);
+        for (const pattern of checks) assert.ok(runsCommand(steps, pattern), String(pattern));
+      });
+    });
+  }
+
+  test("the three backend jobs pin the same uv version", () => {
+    const versions = Object.keys(JOBS).map(
+      (name) => job(name).steps[usesIndex(name, "astral-sh/setup-uv")].with?.version,
+    );
+    assert.equal(new Set(versions).size, 1, versions.join(", "));
+  });
+
+  test("the PostgreSQL skip check still fails the job on a miss, before the record is written", () => {
+    const steps = plan("backend-postgres", { hit: false, sameRepo: true });
+    const check = steps.findIndex(
+      (step) => typeof step.run === "string" && /check-junit-skips\.mjs\b/.test(step.run),
+    );
+    assert.notEqual(check, -1, "the skip check runs on a miss");
+    assert.doesNotMatch(steps[check].run, /--summary/);
+    const write = steps.findIndex((step) => /write-record\b/.test(String(step.run ?? "")));
+    assert.ok(check < write);
+  });
+
+  test("no other job reads or writes a backend pass record", () => {
+    for (const [name, found] of Object.entries(workflow.jobs)) {
+      if (name in JOBS) continue;
+      assert.doesNotMatch(JSON.stringify(found), /backend-pass-|ci-backend-inputs\.mjs /, name);
     }
   });
 });
@@ -1280,6 +1548,148 @@ describe("C3: coverage", () => {
     assert.equal("working-directory" in step, false, "it runs from the repository root");
     assert.equal("continue-on-error" in step, false);
     assert.equal("if" in step, false);
+  });
+
+  // Issue #1039 item 2: when the backend jobs were skipped, the backend is not re-measured.
+  const MEASURED = "steps.backend.outputs.measured == 'true'";
+  const decideStep = () => job("coverage").steps.find((step) => step.id === "backend");
+
+  /** Run the decide step's script under bash with the given needs results; return outputs. */
+  function decide(env) {
+    const dir = mkdtempSync(join(tmpdir(), "coverage-decide-"));
+    const output = join(dir, "output.txt");
+    writeFileSync(output, "");
+    try {
+      const r = spawnSync("bash", ["-c", decideStep().run], {
+        encoding: "utf8",
+        env: { ...process.env, ...env, GITHUB_OUTPUT: output },
+      });
+      return { status: r.status, out: r.stdout + r.stderr, written: readFileSync(output, "utf8") };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  test("the first step decides whether the backend was measured, from the needs results", () => {
+    const step = decideStep();
+    assert.ok(step, "coverage has no step with id backend");
+    assert.equal(job("coverage").steps.indexOf(step), 0);
+    assert.equal("if" in step, false);
+    assert.deepEqual(step.env, {
+      SQLITE: "${{ needs.backend-sqlite.result }}",
+      POSTGRES: "${{ needs.backend-postgres.result }}",
+      REDIS: "${{ needs.backend-redis.result }}",
+      CHANGES: "${{ needs.changes.result }}",
+      BACKEND_CHANGED: "${{ needs.changes.outputs.backend }}",
+    });
+  });
+
+  const SUCCESS = { SQLITE: "success", POSTGRES: "success", REDIS: "success" };
+  const SKIPPED = { SQLITE: "skipped", POSTGRES: "skipped", REDIS: "skipped" };
+  for (const [label, env, expected] of [
+    [
+      "all three backend jobs succeeded",
+      { ...SUCCESS, CHANGES: "success", BACKEND_CHANGED: "true" },
+      "true",
+    ],
+    [
+      "changes failed and the backend jobs ran",
+      { ...SUCCESS, CHANGES: "failure", BACKEND_CHANGED: "" },
+      "true",
+    ],
+    [
+      "all three skipped because the backend group did not change",
+      { ...SKIPPED, CHANGES: "success", BACKEND_CHANGED: "false" },
+      "false",
+    ],
+  ]) {
+    test(`decide: ${label} gives measured=${expected}`, () => {
+      const r = decide(env);
+      assert.equal(r.status, 0, r.out);
+      assert.equal(r.written, `measured=${expected}\n`);
+    });
+  }
+
+  for (const [label, env] of [
+    [
+      "one backend job skipped, the others succeeded",
+      { ...SUCCESS, REDIS: "skipped", CHANGES: "success", BACKEND_CHANGED: "true" },
+    ],
+    [
+      "all skipped although the backend group changed",
+      { ...SKIPPED, CHANGES: "success", BACKEND_CHANGED: "true" },
+    ],
+    [
+      "all skipped while changes did not succeed",
+      { ...SKIPPED, CHANGES: "failure", BACKEND_CHANGED: "" },
+    ],
+    [
+      "a backend job failed",
+      { ...SUCCESS, POSTGRES: "failure", CHANGES: "success", BACKEND_CHANGED: "true" },
+    ],
+    // Not a cancelled workflow: coverage's `!cancelled()` keeps it from starting then (see the
+    // job-level condition test). This is one job ending cancelled while the run goes on; GitHub
+    // has no per-job cancel, so a job-level timeout is the only route, and it is illegal anyway.
+    [
+      "a single backend job ended cancelled while the workflow continued",
+      { ...SUCCESS, SQLITE: "cancelled", CHANGES: "success", BACKEND_CHANGED: "true" },
+    ],
+    [
+      "one skipped and one failed while the backend group did not change",
+      { ...SKIPPED, REDIS: "failure", CHANGES: "success", BACKEND_CHANGED: "false" },
+    ],
+  ]) {
+    test(`decide: ${label} fails the job`, () => {
+      const r = decide(env);
+      assert.notEqual(r.status, 0);
+      assert.equal(r.written, "");
+      assert.match(r.out, /::error::Unexpected backend results/);
+    });
+  }
+
+  test("every backend-only step runs only when the backend was measured", () => {
+    const steps = job("coverage").steps;
+    const backendOnly = [
+      steps.find((step) => String(step.uses).startsWith("astral-sh/setup-uv@")),
+      steps[requireStep("coverage", /\buv sync --locked\b/)],
+      ...steps.filter(
+        (step) =>
+          String(step.uses).startsWith("actions/download-artifact@") &&
+          String(step.with?.name).startsWith("coverage-backend-"),
+      ),
+      steps[requireStep("coverage", combine)],
+      steps[requireStep("coverage", /\bcoverage json\b/)],
+    ];
+    assert.equal(backendOnly.length, 7);
+    for (const step of backendOnly) assert.equal(step?.if, MEASURED, JSON.stringify(step));
+  });
+
+  test("the frontend download, the base baseline and both checks run either way", () => {
+    const steps = job("coverage").steps;
+    const always = [
+      steps.find((step) => step.with?.name === "coverage-frontend"),
+      steps[
+        requireStep("coverage", /git show "?origin\/\$\{?BASE_REF\}?"?:coverage-baseline\.json/)
+      ],
+      steps[requireStep("coverage", /check-coverage\.mjs\b/)],
+      steps[requireStep("coverage", /node scripts\/check-critical-coverage\.mjs\b/)],
+    ];
+    for (const step of always) assert.equal("if" in step, false, JSON.stringify(step));
+  });
+
+  test("both checks pass --backend when measured and --skip-backend otherwise", () => {
+    const steps = job("coverage").steps;
+    for (const pattern of [
+      /check-coverage\.mjs\b/,
+      /node scripts\/check-critical-coverage\.mjs\b/,
+    ]) {
+      const step = steps[requireStep("coverage", pattern)];
+      assert.equal(step.env?.BACKEND_MEASURED, "${{ steps.backend.outputs.measured }}");
+      assert.match(
+        step.run,
+        /if \[ "\$BACKEND_MEASURED" = "true" \]; then\s+\w+\+?=\(--backend backend\/coverage\.json\)\s+else\s+\w+\+?=\(--skip-backend\)\s+fi/,
+      );
+    }
   });
 
   test("the job asks for no permission beyond the workflow's contents: read", () => {
