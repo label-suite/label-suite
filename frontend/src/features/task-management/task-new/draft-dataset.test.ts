@@ -43,3 +43,62 @@ describe("deriveDataset", () => {
     expect(merged.profile).toBeNull();
   });
 });
+
+describe("deriveDataset: step two's first record (task-new-output-settings design D4)", () => {
+  function recordsFile(name: string, root: Record<string, Record<string, unknown>[]>): ReadFile {
+    const candidates = findRecordSources(root);
+    return {
+      name,
+      candidates,
+      summaries: new Map(
+        candidates.map((candidate) => {
+          const records = root[String(candidate.path[0])] ?? [];
+          return [sourceKey(candidate.path), summarizeRecords(records)];
+        }),
+      ),
+    };
+  }
+
+  it("takes the first file that gives records, with that file's columns", () => {
+    const empty: ReadFile = {
+      name: "empty.json",
+      candidates: findRecordSources([]),
+      summaries: new Map([[sourceKey([]), summarizeRecords([])]]),
+    };
+    const second: ReadFile = {
+      name: "b.json",
+      candidates: findRecordSources([{ text: "第一筆", extra: 1 }]),
+      summaries: new Map([[sourceKey([]), summarizeRecords([{ text: "第一筆", extra: 1 }])]]),
+    };
+
+    const merged = deriveDataset([empty, second, file("c.json", 2)], []);
+
+    expect(merged.firstRecord?.columns).toEqual(["text", "extra"]);
+    expect(merged.firstRecord?.view?.cells[0]).toEqual({
+      kind: "text",
+      text: "第一筆",
+      length: 3,
+      truncated: false,
+    });
+  });
+
+  it("follows the chosen record source", () => {
+    const both = recordsFile("both.json", {
+      train: [{ text: "訓練一" }, { text: "訓練二" }],
+      test: [{ text: "測試一" }, { text: "測試二" }],
+    });
+
+    const first = (path: string) => {
+      const cell = deriveDataset([both], [path]).firstRecord?.view?.cells[0];
+      return cell?.kind === "text" ? cell.text : null;
+    };
+
+    expect(first("train")).toBe("訓練一");
+    expect(first("test")).toBe("測試一");
+  });
+
+  it("has no first record before any record", () => {
+    expect(deriveDataset([], null).firstRecord).toBeNull();
+    expect(deriveDataset([file("a.json", 2)], ["test"]).firstRecord).toBeNull();
+  });
+});

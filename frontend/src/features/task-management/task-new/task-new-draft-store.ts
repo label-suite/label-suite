@@ -34,7 +34,9 @@ import {
   refreshDerived,
   removeFile,
   type TaskNewDraft,
+  type TaskNewStep,
 } from "./draft-transitions";
+import { keepChosenSettings, moveToStep, withOutputSetting } from "./draft-settings";
 import { missingSummaries, pendingKey, type SummaryJob } from "./draft-jobs";
 import {
   declineDialogue,
@@ -46,7 +48,7 @@ import {
 import type { FieldRole } from "./field-role";
 
 export { currentRoles };
-export type { TaskNewDraft };
+export type { TaskNewDraft, TaskNewStep };
 
 let draft: TaskNewDraft = BLANK_DRAFT;
 let options: TaskCreationOptionsData | null = null;
@@ -215,9 +217,17 @@ export function setTaskName(taskName: string): void {
   update((current) => ({ ...current, taskName }));
 }
 
-/** Moves to a step. */
-export function setStep(step: 1 | 2): void {
-  update((current) => ({ ...current, step }));
+/**
+ * Moves to a step. Entering step two gives each chosen output type without
+ * settings its defaults, in the language of that moment (design D5).
+ */
+export function setStep(step: TaskNewStep): void {
+  update((current) => moveToStep(current, step, options));
+}
+
+/** Sets one key of an output type's settings; the others are kept. */
+export function setOutputSetting(outputType: string, key: string, value: unknown): void {
+  update((current) => withOutputSetting(current, outputType, key, value));
 }
 
 /** Sets the chosen categories; output types of a dropped category are dropped too. */
@@ -227,16 +237,21 @@ export function setCategoryKeys(categoryKeys: readonly string[]): void {
       .filter((category) => categoryKeys.includes(category.key))
       .flatMap((category) => category.outputTypes.map((type) => type.key)),
   );
-  update((current) => ({
-    ...current,
-    categoryKeys,
-    outputTypeKeys: current.outputTypeKeys.filter((key) => allowed.has(key)),
-  }));
+  update((current) =>
+    keepChosenSettings({
+      ...current,
+      categoryKeys,
+      outputTypeKeys: current.outputTypeKeys.filter((key) => allowed.has(key)),
+    }),
+  );
 }
 
-/** Sets the chosen output types. */
+/**
+ * Sets the chosen output types. A dropped type's settings go; a kept type's
+ * stay as they are; a new type gets its defaults on entering step two.
+ */
 export function setOutputTypeKeys(outputTypeKeys: readonly string[]): void {
-  update((current) => ({ ...current, outputTypeKeys }));
+  update((current) => keepChosenSettings({ ...current, outputTypeKeys }));
 }
 
 /** Chooses the input type; never-assigned columns are guessed up to its count. */

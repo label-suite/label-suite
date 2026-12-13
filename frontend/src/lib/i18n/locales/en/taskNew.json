@@ -11,7 +11,8 @@
   },
   "cards": {
     "basicInfo": "Basic info",
-    "labelConfig": "Label configuration"
+    "labelConfig": "Label configuration",
+    "startup": "Startup settings"
   },
   "actions": {
     "cancel": "Cancel",
@@ -136,5 +137,76 @@
     "title": "Couldn't load New Task",
     "description": "Try again, or open New Task later.",
     "retry": "Retry"
+  },
+  "labelConfig": {
+    "settingsTitle": "Label settings",
+    "previewTitle": "Annotation preview",
+    "dependsOn": "Depends on: {{name}}",
+    "itemPlaceholder": "Entity name",
+    "itemName": "{{list}} {{n}}",
+    "remove": "Remove",
+    "help": "Help: {{field}}",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "dimension": {
+      "name": "Dimension name",
+      "min": "Min value",
+      "max": "Max value",
+      "step": "Step",
+      "add": "Add dimension",
+      "remove": "Remove dimension",
+      "unnamed": "Unnamed dimension"
+    },
+    "preview": {
+      "evidence": "Background reference (Evidence)",
+      "text": "Text",
+      "sample": "This is a sample text. Apply annotations with the current settings.",
+      "sequenceSample": "The chairman of TSMC attended the forum in Taipei today.",
+      "freeTextSample": "This is sample text for the free-text response preview.",
+      "pairSample": {
+        "first": "Sentence A",
+        "second": "Sentence B"
+      },
+      "omitted": "This column is too large to preview",
+      "moreTurns": "…{{count}} more turns not shown",
+      "labelTypes": "Label types",
+      "markedSpans": "Marked spans",
+      "overlap": "The new selection overlaps existing mark(s): {{list}}. Please reselect.",
+      "overlapItem": "{{label}} \"{{text}}\"",
+      "entityTypes": "Entity Type",
+      "entityList": "Entity List",
+      "delete": "Del",
+      "relationType": "Relation Type",
+      "relationHelp": "Select text above, then click in order: entity → E1/Arg1, trigger word → Relation, entity → E2/Arg2, then Add.",
+      "slotE1": "E1: {{value}}",
+      "slotRel": "Rel: {{value}}",
+      "slotE2": "E2: {{value}}",
+      "selection": "Selection: {{value}}",
+      "none": "(none)",
+      "empty": "—",
+      "stepE1": "E1/Arg1",
+      "stepRel": "Relation",
+      "stepE2": "E2/Arg2",
+      "undo": "Undo",
+      "add": "Add",
+      "selectFirst": "Select text first",
+      "triples": "{{name}}",
+      "noTriples": "(No triples yet — add above)",
+      "typeButton": "type",
+      "typeBadge": "type: {{type}}",
+      "noDimensions": "Add dimensions first",
+      "unnamed": "(unnamed)",
+      "valueInput": "{{name}} value input",
+      "answerPlaceholder": "Type your answer here…",
+      "count": "{{count}} / {{max}}"
+    },
+    "blocker": {
+      "required": "Please complete all required fields",
+      "tooLong": "\"{{field}}\" cannot exceed {{max}} characters",
+      "minNotBelowMax": "The minimum of \"{{name}}\" must be less than its maximum.",
+      "stepNotPositive": "The step of \"{{name}}\" must be greater than 0.",
+      "tooFewItems": "{{name}} needs at least one dimension.",
+      "prefix": "{{n}}. {{name}}: {{message}}"
+    }
   }
 }

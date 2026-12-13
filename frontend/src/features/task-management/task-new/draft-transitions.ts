@@ -34,6 +34,7 @@ import {
   type ListTitleState,
 } from "./field-preview/list-title";
 import type { FieldRole } from "./field-role";
+import type { OutputSettingsValue } from "./label-config/output-config";
 
 /** Where one accepted file is in its reading. */
 export type DraftFileStatus = "queued" | "reading" | "analyzing" | "ready";
@@ -91,10 +92,13 @@ export interface DatasetPreview {
   jobId: number | null;
 }
 
-/** Everything step one keeps across mounts (ui-design §狀態管理). */
+/** The steps the page has so far; the third is a skeleton (design D5). */
+export type TaskNewStep = 1 | 2 | 3;
+
+/** Everything the page keeps across mounts (ui-design §狀態管理). */
 export interface TaskNewDraft {
   /** The current step. */
-  step: 1 | 2;
+  step: TaskNewStep;
   /** The task name as typed. */
   taskName: string;
   /** The chosen category keys. */
@@ -119,6 +123,8 @@ export interface TaskNewDraft {
   dataset: DraftDataset;
   /** The single-file preview, while it is open. */
   preview: DatasetPreview | null;
+  /** Each chosen output type's step-two settings, by output type key (design D5). */
+  outputSettings: Readonly<Record<string, OutputSettingsValue>>;
 }
 
 const NO_ROLES: SourceRoles = { roles: new Map(), assigned: new Set() };
@@ -138,6 +144,7 @@ export const BLANK_DRAFT: TaskNewDraft = {
   dialogue: EMPTY_DIALOGUE,
   dataset: EMPTY_DATASET,
   preview: null,
+  outputSettings: {},
 };
 
 /** The current source's roles. */

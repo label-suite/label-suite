@@ -12,13 +12,16 @@
     "switch": "Switch",
     "badge": "Badge",
     "chip": "Chip",
+    "color-dot": "Color Dot",
     "alert": "Alert",
     "card": "Card",
     "metric": "Metric",
     "separator": "Separator",
+    "accordion": "Accordion",
     "dialog": "Dialog",
     "popover": "Popover",
     "toast": "Toast",
+    "tooltip": "Tooltip",
     "states": "Skeleton · Empty",
     "progress": "Progress",
     "blocked": "Denied and not found",
@@ -208,5 +211,30 @@
   "progress": {
     "meta": "The fill is always the CTA colour; the caller names it",
     "label": "Reading sample.json"
+  },
+  "textarea": {
+    "label": "Multi-line text",
+    "placeholder": "Line breaks allowed; drag down to make it taller"
+  },
+  "colorDot": {
+    "meta": "The colour comes from the caller",
+    "name": "PER"
+  },
+  "accordion": {
+    "meta": "Several panels open at once; Enter or Space toggles",
+    "first": {
+      "title": "First panel",
+      "body": "Only while it is open are the fields here in the Tab order."
+    },
+    "second": {
+      "title": "Second panel",
+      "body": "Opens and closes independently of the first panel."
+    }
+  },
+  "tooltip": {
+    "meta": "Shows on hover or focus; Esc hides it",
+    "field": "Input instructions",
+    "trigger": "Help",
+    "body": "The bubble sits above its trigger; press Esc to hide it."
   }
 }

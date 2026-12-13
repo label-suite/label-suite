@@ -8,7 +8,14 @@ import { describe, expect, it } from "vitest";
 import { analyzeDatasetBytes, PREVIEW_PAGE_CHARACTERS } from "./analyze-dataset";
 import { MISSING_REFS_CAP } from "./field-profile";
 import { datasetSamples } from "./dataset-samples.test-helper";
-import { CELL_RAW_MAX, CELL_TEXT_MAX, REF_MAX } from "./record-views";
+import {
+  CELL_RAW_MAX,
+  CELL_TEXT_MAX,
+  PREVIEW_TEXT_MAX,
+  PREVIEW_TURNS_MAX,
+  PREVIEW_TURN_TEXT_MAX,
+  REF_MAX,
+} from "./record-views";
 import { SUMMARY_BUDGET, payloadWeight } from "./summary-budget";
 import { MAX_CANDIDATES, MAX_COLUMNS, readWorkerMessage } from "./worker-messages";
 
@@ -115,6 +122,69 @@ describe("readWorkerMessage", () => {
       },
       { type: "preview", requestId: 1, page: { text: "", index: 1, count: 1 } },
       { type: "progress", requestId: 1, loaded: -1, total: 10 },
+    ];
+    for (const message of bent) expect(readWorkerMessage(message)).toBeNull();
+  });
+
+  it("carries step two's first record, and accepts it null", () => {
+    const { outcome, summary, source } = accepted();
+    expect(source.firstRecord?.cells).toHaveLength(source.columns.length);
+
+    const message = readWorkerMessage(result(outcome));
+    expect(
+      message?.type === "result" && message.outcome.status === "accepted"
+        ? message.outcome.summary.source?.firstRecord
+        : undefined,
+    ).toEqual(source.firstRecord);
+    expect(
+      readWorkerMessage(
+        result({ ...outcome, summary: { ...summary, source: { ...source, firstRecord: null } } }),
+      ),
+    ).not.toBeNull();
+  });
+
+  it("refuses a summary without firstRecord or with a first record of the wrong shape", () => {
+    const { outcome, summary, source } = accepted();
+    const withoutView = Object.fromEntries(
+      Object.entries(source).filter(([key]) => key !== "firstRecord"),
+    );
+    const withView = (firstRecord: unknown) =>
+      result({ ...outcome, summary: { ...summary, source: { ...source, firstRecord } } });
+    const cells = source.firstRecord?.cells ?? [];
+    const turnsCell = (turns: unknown) => ({
+      kind: "raw",
+      json: "[]",
+      length: 2,
+      truncated: false,
+      turns,
+    });
+    const swap = (cell: unknown) => withView({ cells: [cell, ...cells.slice(1)] });
+    const bent = [
+      result({ ...outcome, summary: { ...summary, source: withoutView } }),
+      withView({ cells: cells.slice(1) }),
+      withView({ cells, extra: 1 }),
+      withView([]),
+      swap({ kind: "blank" }),
+      swap({ kind: "omitted", text: "" }),
+      swap({ kind: "text", text: "x".repeat(PREVIEW_TEXT_MAX + 1), length: 900, truncated: true }),
+      swap({ kind: "text", text: "abc", length: 2, truncated: false }),
+      swap({ kind: "raw", json: "{}", length: 2, truncated: false }),
+      swap(
+        turnsCell({
+          count: 1,
+          turns: [[["text", "x".repeat(PREVIEW_TURN_TEXT_MAX + 1)]]],
+          truncated: true,
+        }),
+      ),
+      swap(turnsCell({ count: 1, turns: [[["text", 5]]], truncated: false })),
+      swap(turnsCell({ count: 0, turns: [[["text", "a"]]], truncated: false })),
+      swap(
+        turnsCell({
+          count: 100,
+          turns: Array.from({ length: PREVIEW_TURNS_MAX + 1 }, () => [["text", "a"]]),
+          truncated: false,
+        }),
+      ),
     ];
     for (const message of bent) expect(readWorkerMessage(message)).toBeNull();
   });

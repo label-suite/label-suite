@@ -10,7 +10,7 @@
  */
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { alertVariantValues } from "@/components/ui/alert";
 import { badgeVariantValues } from "@/components/ui/badge";
@@ -20,12 +20,15 @@ import { separatorOrientationValues } from "@/components/ui/separator";
 import { sheetSideValues } from "@/components/ui/sheet";
 import { skeletonAnimationValues } from "@/components/ui/skeleton";
 import { toastVariantValues } from "@/components/ui/toast";
+import { server } from "@/test/msw-server";
 
 import { renderGallery } from "./render-gallery.test-helper";
 import {
+  accordionSampleValues,
   blockedSampleValues,
   buttonStateValues,
   cardPartValues,
+  colorDotSampleValues,
   contentTabsSampleValues,
   dataTableSampleValues,
   dialogSampleValues,
@@ -38,6 +41,8 @@ import {
   popoverSampleValues,
   progressSampleValues,
   switchStateValues,
+  textareaSampleValues,
+  tooltipSampleValues,
   traceIdSampleValues,
   variantCatalog,
 } from "./variant-catalog";
@@ -53,6 +58,7 @@ const PRIMITIVE_SECTIONS: Record<string, string> = {
   "switch.tsx": "switch",
   "badge.tsx": "badge",
   "chip.tsx": "chip",
+  "color-dot.tsx": "color-dot",
   "alert.tsx": "alert",
   "card.tsx": "card",
   "content-tabs.tsx": "content-tabs",
@@ -62,9 +68,12 @@ const PRIMITIVE_SECTIONS: Record<string, string> = {
   "sheet.tsx": "sheet",
   "metric.tsx": "metric",
   "separator.tsx": "separator",
+  "accordion.tsx": "accordion",
   "dialog.tsx": "dialog",
   "popover.tsx": "popover",
   "toast.tsx": "toast",
+  "tooltip.tsx": "tooltip",
+  "textarea.tsx": "input",
   "skeleton.tsx": "states",
   "empty.tsx": "states",
   "progress.tsx": "progress",
@@ -100,17 +109,21 @@ const DECLARED: Declared[] = [
   { component: "button", axis: "size", values: buttonSizeValues },
   { component: "button", axis: "state", values: buttonStateValues },
   { component: "input", axis: "state", values: inputStateValues },
+  { component: "textarea", axis: "sample", values: textareaSampleValues },
   { component: "label", axis: "sample", values: labelSampleValues },
   { component: "switch", axis: "state", values: switchStateValues },
   { component: "badge", axis: "variant", values: badgeVariantValues },
   { component: "chip", axis: "selection", values: chipSelectionValues },
+  { component: "color-dot", axis: "sample", values: colorDotSampleValues },
   { component: "alert", axis: "variant", values: alertVariantValues },
   { component: "card", axis: "part", values: cardPartValues },
   { component: "metric", axis: "sample", values: metricSampleValues },
   { component: "separator", axis: "orientation", values: separatorOrientationValues },
+  { component: "accordion", axis: "sample", values: accordionSampleValues },
   { component: "dialog", axis: "sample", values: dialogSampleValues },
   { component: "popover", axis: "sample", values: popoverSampleValues },
   { component: "toast", axis: "variant", values: toastVariantValues },
+  { component: "tooltip", axis: "sample", values: tooltipSampleValues },
   { component: "sheet", axis: "side", values: sheetSideValues },
   { component: "content-tabs", axis: "sample", values: contentTabsSampleValues },
   { component: "list-toolbar", axis: "sample", values: listToolbarSampleValues },
@@ -161,17 +174,21 @@ describe("variant catalog (layer 1)", () => {
     ["button size", variantCatalog.button.size, buttonSizeValues],
     ["button state", variantCatalog.button.state, buttonStateValues],
     ["input state", variantCatalog.input.state, inputStateValues],
+    ["textarea sample", variantCatalog.textarea.sample, textareaSampleValues],
     ["label sample", variantCatalog.label.sample, labelSampleValues],
     ["switch state", variantCatalog.switch.state, switchStateValues],
     ["badge variant", variantCatalog.badge.variant, badgeVariantValues],
     ["chip selection", variantCatalog.chip.selection, chipSelectionValues],
+    ["color-dot sample", variantCatalog.colorDot.sample, colorDotSampleValues],
     ["alert variant", variantCatalog.alert.variant, alertVariantValues],
     ["card part", variantCatalog.card.part, cardPartValues],
     ["metric sample", variantCatalog.metric.sample, metricSampleValues],
     ["separator orientation", variantCatalog.separator.orientation, separatorOrientationValues],
+    ["accordion sample", variantCatalog.accordion.sample, accordionSampleValues],
     ["dialog sample", variantCatalog.dialog.sample, dialogSampleValues],
     ["popover sample", variantCatalog.popover.sample, popoverSampleValues],
     ["toast variant", variantCatalog.toast.variant, toastVariantValues],
+    ["tooltip sample", variantCatalog.tooltip.sample, tooltipSampleValues],
     ["sheet side", variantCatalog.sheet.side, sheetSideValues],
     ["content-tabs sample", variantCatalog.contentTabs.sample, contentTabsSampleValues],
     ["list-toolbar sample", variantCatalog.listToolbar.sample, listToolbarSampleValues],
@@ -306,7 +323,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     }
   });
 
-  it("新原語各有一個區塊: names each of the twenty-three sections with an h2, in order", () => {
+  it("新原語各有一個區塊: names each of the twenty-six sections with an h2, in order", () => {
     renderGallery();
 
     const titles = [
@@ -316,13 +333,16 @@ describe("DevGalleryPage completeness (layer 2)", () => {
       "Switch",
       "Badge",
       "Chip",
+      "Color Dot",
       "Alert",
       "Card",
       "Metric",
       "Separator",
+      "Accordion",
       "Dialog",
       "Popover",
       "Toast",
+      "Tooltip",
       "Skeleton · Empty",
       "Progress",
       "Sheet",
@@ -345,6 +365,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
         (section) => within(section).getAllByRole("heading", { level: 2 })[0]?.textContent,
       ),
     ).toEqual(titles);
+    expect(titles).toHaveLength(26);
     for (const title of titles) {
       const region = screen.getByRole("region", { name: title });
       expect(region.tagName).toBe("SECTION");
@@ -461,5 +482,86 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     expect(screen.getByRole("searchbox", { name: "搜尋範例" })).toBeInTheDocument();
     expect(screen.getByRole("table", { name: "範例表格" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "範例分頁器" })).toBeInTheDocument();
+  });
+});
+
+describe("展示頁展示 Accordion、Color Dot、Tooltip 與 Textarea", () => {
+  let requests: string[] = [];
+
+  beforeEach(() => {
+    requests = [];
+    server.events.on("request:start", ({ request }) => {
+      requests.push(`${request.method} ${request.url}`);
+    });
+  });
+
+  afterEach(() => {
+    server.events.removeAllListeners();
+  });
+
+  it("Accordion 區塊可多個同時展開: both panels open, each trigger controls its region, and the first closes alone", async () => {
+    const user = userEvent.setup();
+    renderGallery();
+    const section = screen.getByRole("region", { name: "Accordion" });
+    expect(section.querySelectorAll("[data-gallery-item]")).toHaveLength(1);
+    const [first, second] = within(section).getAllByRole("button");
+    if (first === undefined || second === undefined) throw new Error("two triggers expected");
+    expect(first).toHaveAttribute("aria-expanded", "false");
+    expect(second).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(first);
+    await user.click(second);
+
+    for (const trigger of [first, second]) {
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+      const region = document.getElementById(trigger.getAttribute("aria-controls") ?? "");
+      expect(region).toHaveAttribute("role", "region");
+      expect(region).toBeVisible();
+    }
+
+    await user.click(first);
+
+    expect(first).toHaveAttribute("aria-expanded", "false");
+    expect(second).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("Tooltip 區塊以鍵盤開關: Tab shows the bubble that describes the trigger, Esc hides it and keeps focus", async () => {
+    const user = userEvent.setup();
+    renderGallery();
+    const section = screen.getByRole("region", { name: "Tooltip" });
+    expect(section.querySelectorAll("[data-gallery-item]")).toHaveLength(1);
+    const trigger = within(section).getByRole("button", { name: "說明" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+
+    // Tab through the page from the top until the trigger has focus.
+    for (let presses = 0; presses < 300 && document.activeElement !== trigger; presses += 1) {
+      await user.tab();
+    }
+    expect(trigger).toHaveFocus();
+
+    const bubble = await screen.findByRole("tooltip");
+    expect(bubble).toHaveTextContent("說明泡泡在觸發鈕上方，按 Esc 收起。");
+    expect(trigger).toHaveAttribute("aria-describedby", bubble.id);
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("Color Dot 與 Textarea 的樣本: one dot in a sample colour, a labelled Textarea in Input, no request", () => {
+    renderGallery();
+
+    const colorDot = screen.getByRole("region", { name: "Color Dot" });
+    expect(colorDot.querySelectorAll("[data-gallery-item]")).toHaveLength(1);
+    const dots = colorDot.querySelectorAll<HTMLElement>(`[data-slot="color-dot"]`);
+    expect(dots).toHaveLength(1);
+    expect(dots[0]?.style.backgroundColor).not.toBe("");
+
+    const input = screen.getByRole("region", { name: "Input" });
+    const textarea = within(input).getByRole("textbox", { name: "多行文字" });
+    expect(textarea.tagName).toBe("TEXTAREA");
+    expect(within(input).getByText("狀態 × 3")).toBeVisible();
+    expect(requests).toEqual([]);
   });
 });

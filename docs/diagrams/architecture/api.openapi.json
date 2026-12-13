@@ -271,6 +271,110 @@
         "title": "AccountStatusUpdateRequest",
         "type": "object"
       },
+      "BooleanField": {
+        "additionalProperties": false,
+        "description": "A switch.",
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "boolean"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "const": "boolean",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "label",
+          "required",
+          "hint",
+          "default"
+        ],
+        "title": "BooleanField",
+        "type": "object"
+      },
+      "ChoiceField": {
+        "additionalProperties": false,
+        "description": "One value out of at least two options; ``default`` is one of their values.",
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "string"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "const": "choice",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/TaskSettingChoice"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "label",
+          "required",
+          "hint",
+          "options",
+          "default"
+        ],
+        "title": "ChoiceField",
+        "type": "object"
+      },
       "CreatedUserData": {
         "additionalProperties": false,
         "description": "A new account and what became of its set-password mail; never the link.\n\nAttributes:\n    user: The new account: active and waiting for a password.\n    setup_mail: ``sent``, or ``not_configured`` when this deployment has no mail\n        service and the link went to the server's log.",
@@ -390,6 +494,113 @@
           "traceId"
         ],
         "title": "DashboardEntryAccessDataResponse",
+        "type": "object"
+      },
+      "DimensionField": {
+        "additionalProperties": false,
+        "description": "One dimension spread into the four settings keys ``dimension_keys`` names.",
+        "properties": {
+          "default": {
+            "$ref": "#/components/schemas/TaskDimension"
+          },
+          "dimensionKeys": {
+            "$ref": "#/components/schemas/TaskDimensionKeys"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "const": "dimension",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "label",
+          "required",
+          "hint",
+          "dimensionKeys",
+          "default"
+        ],
+        "title": "DimensionField",
+        "type": "object"
+      },
+      "DimensionListField": {
+        "additionalProperties": false,
+        "description": "A list of at least ``min_items`` dimensions.",
+        "properties": {
+          "default": {
+            "items": {
+              "$ref": "#/components/schemas/TaskDimension"
+            },
+            "title": "Default",
+            "type": "array"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "const": "dimension_list",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "minItems": {
+            "title": "Minitems",
+            "type": "integer"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "label",
+          "required",
+          "hint",
+          "minItems",
+          "default"
+        ],
+        "title": "DimensionListField",
         "type": "object"
       },
       "EmailChangeRequest": {
@@ -760,6 +971,118 @@
         ],
         "title": "HealthStatus",
         "type": "string"
+      },
+      "LabelListField": {
+        "additionalProperties": false,
+        "description": "A list of named, coloured labels; ``add_label`` names its add button.",
+        "properties": {
+          "addLabel": {
+            "title": "Addlabel",
+            "type": "string"
+          },
+          "default": {
+            "items": {
+              "$ref": "#/components/schemas/TaskLabelItem"
+            },
+            "title": "Default",
+            "type": "array"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "const": "label_list",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "label",
+          "required",
+          "hint",
+          "addLabel",
+          "default"
+        ],
+        "title": "LabelListField",
+        "type": "object"
+      },
+      "LabelTreeField": {
+        "additionalProperties": false,
+        "description": "A tree of labels; ``add_label`` names its add-root button.",
+        "properties": {
+          "addLabel": {
+            "title": "Addlabel",
+            "type": "string"
+          },
+          "default": {
+            "items": {
+              "$ref": "#/components/schemas/TaskLabelNode"
+            },
+            "title": "Default",
+            "type": "array"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "const": "label_tree",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "label",
+          "required",
+          "hint",
+          "addLabel",
+          "default"
+        ],
+        "title": "LabelTreeField",
+        "type": "object"
       },
       "LoginOptionsData": {
         "additionalProperties": false,
@@ -1187,6 +1510,78 @@
           "events"
         ],
         "title": "NotificationPreferencesUpdateRequest",
+        "type": "object"
+      },
+      "NumberField": {
+        "additionalProperties": false,
+        "description": "A number, at least ``minimum`` when set, whole when ``integer``; may be null if optional.",
+        "properties": {
+          "default": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "integer": {
+            "title": "Integer",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "const": "number",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "minimum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "label",
+          "required",
+          "hint",
+          "minimum",
+          "integer",
+          "default"
+        ],
+        "title": "NumberField",
         "type": "object"
       },
       "OutputTypeOption": {
@@ -2470,6 +2865,69 @@
         "title": "SessionUserData",
         "type": "object"
       },
+      "TagListField": {
+        "additionalProperties": false,
+        "description": "A list of free tags.",
+        "properties": {
+          "default": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Default",
+            "type": "array"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "const": "tag_list",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "placeholder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeholder"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "label",
+          "required",
+          "hint",
+          "placeholder",
+          "default"
+        ],
+        "title": "TagListField",
+        "type": "object"
+      },
       "TaskAutoInputGuess": {
         "additionalProperties": false,
         "description": "The rule for guessing input fields from column names; nothing else is guessed.\n\nAttributes:\n    cues: Lower-case words; a column whose name contains one, ignoring case, matches.\n    limit_without_input_type: How many input fields are guessed before an input type\n        is chosen; afterwards the input type's ``input_field_count`` is the limit.",
@@ -2630,7 +3088,7 @@
       },
       "TaskCreationOutputType": {
         "additionalProperties": false,
-        "description": "One output type offered under a New Task category, named in one language.\n\nIt carries no tag ``group``: that belongs to the task list, not to the categories.\n\nAttributes:\n    key: The output-type catalog key.\n    name: The catalog name of the key in the request's language.",
+        "description": "One output type offered under a New Task category, named in one language.\n\nIt carries no tag ``group``: that belongs to the task list, not to the categories.\n\nAttributes:\n    key: The output-type catalog key.\n    name: The catalog name of the key in the request's language.\n    settings: Its settings declaration.",
         "properties": {
           "key": {
             "title": "Key",
@@ -2639,13 +3097,77 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/TaskOutputSettings"
           }
         },
         "required": [
           "key",
-          "name"
+          "name",
+          "settings"
         ],
         "title": "TaskCreationOutputType",
+        "type": "object"
+      },
+      "TaskDimension": {
+        "additionalProperties": false,
+        "description": "One dimension: its name and its bounds and step, which may be fractions.",
+        "properties": {
+          "max": {
+            "title": "Max",
+            "type": "number"
+          },
+          "min": {
+            "title": "Min",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "min",
+          "max",
+          "step"
+        ],
+        "title": "TaskDimension",
+        "type": "object"
+      },
+      "TaskDimensionKeys": {
+        "additionalProperties": false,
+        "description": "The four settings keys a ``dimension`` field spreads into.",
+        "properties": {
+          "max": {
+            "title": "Max",
+            "type": "string"
+          },
+          "min": {
+            "title": "Min",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "min",
+          "max",
+          "step"
+        ],
+        "title": "TaskDimensionKeys",
         "type": "object"
       },
       "TaskInputTypeOption": {
@@ -2671,6 +3193,66 @@
           "inputFieldCount"
         ],
         "title": "TaskInputTypeOption",
+        "type": "object"
+      },
+      "TaskLabelItem": {
+        "additionalProperties": false,
+        "description": "One item of a label list: its name and its ``#RRGGBB`` colour.",
+        "properties": {
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "color"
+        ],
+        "title": "TaskLabelItem",
+        "type": "object"
+      },
+      "TaskLabelNode": {
+        "additionalProperties": false,
+        "description": "One node of a label tree; ``id`` is unique in the tree, ``children`` may be empty.",
+        "properties": {
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/TaskLabelNode"
+            },
+            "title": "Children",
+            "type": "array"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color",
+          "children"
+        ],
+        "title": "TaskLabelNode",
         "type": "object"
       },
       "TaskListAccessData": {
@@ -2902,6 +3484,117 @@
         "title": "TaskListItemPageResponse",
         "type": "object"
       },
+      "TaskOutputSettings": {
+        "additionalProperties": false,
+        "description": "One output type's settings declaration in the request's language.\n\nAttributes:\n    preview: The preview interaction; the frontend picks the component by it.\n    renders_input: Whether its preview shows the input itself.\n    renders_evidence: Whether its preview shows the background reference on top.\n    shows_preview_title: Whether its preview card has the output type's name.\n    preview_order: Its place among the previews, smaller first; never tied.\n    fields: The panel fields in order; the shared ``allow_bypass`` comes last.\n    rejected_keys: Keys a fragment carrying them is wrong for.\n    retired_keys: Old keys removed when settings are read in; never a field key.",
+        "properties": {
+          "fields": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "boolean": "#/components/schemas/BooleanField",
+                  "choice": "#/components/schemas/ChoiceField",
+                  "dimension": "#/components/schemas/DimensionField",
+                  "dimension_list": "#/components/schemas/DimensionListField",
+                  "label_list": "#/components/schemas/LabelListField",
+                  "label_tree": "#/components/schemas/LabelTreeField",
+                  "number": "#/components/schemas/NumberField",
+                  "tag_list": "#/components/schemas/TagListField",
+                  "text": "#/components/schemas/TextField"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/LabelListField"
+                },
+                {
+                  "$ref": "#/components/schemas/LabelTreeField"
+                },
+                {
+                  "$ref": "#/components/schemas/TagListField"
+                },
+                {
+                  "$ref": "#/components/schemas/ChoiceField"
+                },
+                {
+                  "$ref": "#/components/schemas/BooleanField"
+                },
+                {
+                  "$ref": "#/components/schemas/NumberField"
+                },
+                {
+                  "$ref": "#/components/schemas/TextField"
+                },
+                {
+                  "$ref": "#/components/schemas/DimensionField"
+                },
+                {
+                  "$ref": "#/components/schemas/DimensionListField"
+                }
+              ]
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "preview": {
+            "enum": [
+              "span_tagging",
+              "entity_spans",
+              "relation_triples",
+              "single_choice",
+              "tree_choice",
+              "slider",
+              "slider_list",
+              "free_text"
+            ],
+            "title": "Preview",
+            "type": "string"
+          },
+          "previewOrder": {
+            "title": "Previeworder",
+            "type": "integer"
+          },
+          "rejectedKeys": {
+            "items": {
+              "$ref": "#/components/schemas/TaskRejectedKey"
+            },
+            "title": "Rejectedkeys",
+            "type": "array"
+          },
+          "rendersEvidence": {
+            "title": "Rendersevidence",
+            "type": "boolean"
+          },
+          "rendersInput": {
+            "title": "Rendersinput",
+            "type": "boolean"
+          },
+          "retiredKeys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Retiredkeys",
+            "type": "array"
+          },
+          "showsPreviewTitle": {
+            "title": "Showspreviewtitle",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "preview",
+          "rendersInput",
+          "rendersEvidence",
+          "showsPreviewTitle",
+          "previewOrder",
+          "fields",
+          "rejectedKeys",
+          "retiredKeys"
+        ],
+        "title": "TaskOutputSettings",
+        "type": "object"
+      },
       "TaskOutputTypeCatalogData": {
         "additionalProperties": false,
         "description": "The platform's output-type catalog in the request's language; no task data.\n\nAttributes:\n    output_types: Every output type, in catalog order.",
@@ -2957,6 +3650,106 @@
           "traceId"
         ],
         "title": "TaskOutputTypeCatalogDataResponse",
+        "type": "object"
+      },
+      "TaskRejectedKey": {
+        "additionalProperties": false,
+        "description": "A key a settings fragment must not carry, with what to tell the creator.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "message"
+        ],
+        "title": "TaskRejectedKey",
+        "type": "object"
+      },
+      "TaskSettingChoice": {
+        "additionalProperties": false,
+        "description": "One option of a ``choice`` field: the stored value and its label in one language.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "TaskSettingChoice",
+        "type": "object"
+      },
+      "TextField": {
+        "additionalProperties": false,
+        "description": "A text of at most ``max_length`` code points when set; ``default`` in one language.",
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "string"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "const": "text",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "maxLength": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxlength"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "label",
+          "required",
+          "hint",
+          "maxLength",
+          "default"
+        ],
+        "title": "TextField",
         "type": "object"
       },
       "UpdatedUserData": {

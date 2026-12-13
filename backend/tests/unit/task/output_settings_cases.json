@@ -1,0 +1,3440 @@
+[
+  {
+    "name": "label_list: a valid list has no problem",
+    "outputType": "sequence_tagging",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": ["allow_overlapping"],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "PER",
+          "color": "#EC4899"
+        },
+        {
+          "name": "ORG",
+          "color": "#14B8A6"
+        }
+      ],
+      "snap_unit": "character",
+      "allow_bypass": true
+    },
+    "expected": []
+  },
+  {
+    "name": "label_list: a required list whose key is missing is required",
+    "outputType": "sequence_tagging",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": ["allow_overlapping"],
+      "retiredKeys": []
+    },
+    "settings": {
+      "snap_unit": "character"
+    },
+    "expected": [
+      {
+        "path": ["entities"],
+        "code": "required"
+      }
+    ]
+  },
+  {
+    "name": "label_list: a required list that is null is required",
+    "outputType": "sequence_tagging",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": ["allow_overlapping"],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": null,
+      "snap_unit": "character"
+    },
+    "expected": [
+      {
+        "path": ["entities"],
+        "code": "required"
+      }
+    ]
+  },
+  {
+    "name": "label_list: a required empty list is required",
+    "outputType": "single_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": []
+    },
+    "expected": [
+      {
+        "path": ["label_options"],
+        "code": "required"
+      }
+    ]
+  },
+  {
+    "name": "label_list: an optional empty list has no problem",
+    "outputType": "single_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_list",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": []
+    },
+    "expected": []
+  },
+  {
+    "name": "label_list: a list that is not an array is wrong_type",
+    "outputType": "single_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": "positive"
+    },
+    "expected": [
+      {
+        "path": ["label_options"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "label_list: an item that is not an object is wrong_type",
+    "outputType": "single_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        "positive",
+        {
+          "name": "neutral",
+          "color": "#EC4899"
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["label_options", 0],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "label_list: a name that is not a string is wrong_type",
+    "outputType": "single_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "name": 1,
+          "color": "#EC4899"
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["label_options", 0, "name"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "label_list: an item without a colour is wrong_type",
+    "outputType": "single_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "name": "positive"
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["label_options", 0, "color"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "label_list: a blank name is blank_item",
+    "outputType": "single_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "name": "positive",
+          "color": "#EC4899"
+        },
+        {
+          "name": "   ",
+          "color": "#EC4899"
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["label_options", 1, "name"],
+        "code": "blank_item"
+      }
+    ]
+  },
+  {
+    "name": "label_list: an empty name is blank_item",
+    "outputType": "single_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "name": "",
+          "color": "#EC4899"
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["label_options", 0, "name"],
+        "code": "blank_item"
+      }
+    ]
+  },
+  {
+    "name": "label_list: a colour that is not #RRGGBB is invalid_color",
+    "outputType": "single_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "name": "positive",
+          "color": "red"
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["label_options", 0, "color"],
+        "code": "invalid_color"
+      }
+    ]
+  },
+  {
+    "name": "label_list: a short hex colour is invalid_color",
+    "outputType": "single_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "name": "positive",
+          "color": "#FFF"
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["label_options", 0, "color"],
+        "code": "invalid_color"
+      }
+    ]
+  },
+  {
+    "name": "label_list: a lower-case #rrggbb colour has no problem",
+    "outputType": "single_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "name": "positive",
+          "color": "#ec4899"
+        }
+      ]
+    },
+    "expected": []
+  },
+  {
+    "name": "label_list: repeated names have no problem",
+    "outputType": "single_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "name": "positive",
+          "color": "#EC4899"
+        },
+        {
+          "name": "positive",
+          "color": "#F59E0B"
+        }
+      ]
+    },
+    "expected": []
+  },
+  {
+    "name": "label_list: problems of one field follow the rule order, then the item order",
+    "outputType": "single_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "name": " ",
+          "color": "red"
+        },
+        {
+          "name": "",
+          "color": "#000000"
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["label_options", 0, "name"],
+        "code": "blank_item"
+      },
+      {
+        "path": ["label_options", 1, "name"],
+        "code": "blank_item"
+      },
+      {
+        "path": ["label_options", 0, "color"],
+        "code": "invalid_color"
+      }
+    ]
+  },
+  {
+    "name": "label_tree: a valid tree has no problem",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "emotion",
+          "name": "emotion",
+          "color": null,
+          "children": [
+            {
+              "id": "positive",
+              "name": "positive",
+              "color": "#10B981",
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "surprise",
+          "name": "surprise",
+          "color": "#F59E0B",
+          "children": []
+        }
+      ],
+      "max_selections": 0
+    },
+    "expected": []
+  },
+  {
+    "name": "label_tree: a required empty tree is required",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": []
+    },
+    "expected": [
+      {
+        "path": ["label_options"],
+        "code": "required"
+      }
+    ]
+  },
+  {
+    "name": "label_tree: a blank nested name is blank_item",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "emotion",
+          "name": "emotion",
+          "color": null,
+          "children": [
+            {
+              "id": "happy",
+              "name": " ",
+              "color": null,
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["label_options", 0, "children", 0, "name"],
+        "code": "blank_item"
+      }
+    ]
+  },
+  {
+    "name": "label_tree: an invalid nested colour is invalid_color",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "emotion",
+          "name": "emotion",
+          "color": null,
+          "children": [
+            {
+              "id": "happy",
+              "name": "happy",
+              "color": "green",
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["label_options", 0, "children", 0, "color"],
+        "code": "invalid_color"
+      }
+    ]
+  },
+  {
+    "name": "label_tree: a repeated id anywhere in the tree is duplicate_id at the later node",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "emotion",
+          "name": "emotion",
+          "color": null,
+          "children": [
+            {
+              "id": "joy",
+              "name": "joy",
+              "color": null,
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "joy",
+          "name": "joy",
+          "color": null,
+          "children": []
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["label_options", 1, "id"],
+        "code": "duplicate_id"
+      }
+    ]
+  },
+  {
+    "name": "label_tree: children that are not an array are wrong_type",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "emotion",
+          "name": "emotion",
+          "color": null,
+          "children": null
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["label_options", 0, "children"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "label_tree: an id that is not a string is wrong_type",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": 7,
+          "name": "emotion",
+          "color": null,
+          "children": []
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["label_options", 0, "id"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "tag_list: valid tags have no problem",
+    "outputType": "relation_identification",
+    "declaration": {
+      "fields": [
+        {
+          "key": "relation_types",
+          "kind": "tag_list",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "relation_types": ["causes", "bodyLocation"]
+    },
+    "expected": []
+  },
+  {
+    "name": "tag_list: an optional empty list has no problem",
+    "outputType": "relation_identification",
+    "declaration": {
+      "fields": [
+        {
+          "key": "relation_types",
+          "kind": "tag_list",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "relation_types": []
+    },
+    "expected": []
+  },
+  {
+    "name": "tag_list: an optional list whose key is missing has no problem",
+    "outputType": "relation_identification",
+    "declaration": {
+      "fields": [
+        {
+          "key": "relation_types",
+          "kind": "tag_list",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {},
+    "expected": []
+  },
+  {
+    "name": "tag_list: a required empty list is required",
+    "outputType": "relation_identification",
+    "declaration": {
+      "fields": [
+        {
+          "key": "relation_types",
+          "kind": "tag_list",
+          "required": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "relation_types": []
+    },
+    "expected": [
+      {
+        "path": ["relation_types"],
+        "code": "required"
+      }
+    ]
+  },
+  {
+    "name": "tag_list: a blank tag is blank_item",
+    "outputType": "relation_identification",
+    "declaration": {
+      "fields": [
+        {
+          "key": "relation_types",
+          "kind": "tag_list",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "relation_types": ["causes", "  "]
+    },
+    "expected": [
+      {
+        "path": ["relation_types", 1],
+        "code": "blank_item"
+      }
+    ]
+  },
+  {
+    "name": "tag_list: a tag that is not a string is wrong_type",
+    "outputType": "relation_identification",
+    "declaration": {
+      "fields": [
+        {
+          "key": "relation_types",
+          "kind": "tag_list",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "relation_types": [1]
+    },
+    "expected": [
+      {
+        "path": ["relation_types", 0],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "choice: a declared option has no problem",
+    "outputType": "sequence_tagging",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": ["allow_overlapping"],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "PER",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": "word"
+    },
+    "expected": []
+  },
+  {
+    "name": "choice: a value outside the options is not_an_option",
+    "outputType": "sequence_tagging",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": ["allow_overlapping"],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "PER",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": "sentence"
+    },
+    "expected": [
+      {
+        "path": ["snap_unit"],
+        "code": "not_an_option"
+      }
+    ]
+  },
+  {
+    "name": "choice: an empty string is not_an_option",
+    "outputType": "sequence_tagging",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": ["allow_overlapping"],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "PER",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": ""
+    },
+    "expected": [
+      {
+        "path": ["snap_unit"],
+        "code": "not_an_option"
+      }
+    ]
+  },
+  {
+    "name": "choice: a value that is not a string is wrong_type",
+    "outputType": "sequence_tagging",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": ["allow_overlapping"],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "PER",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": 1
+    },
+    "expected": [
+      {
+        "path": ["snap_unit"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "choice: a required choice that is null is required",
+    "outputType": "sequence_tagging",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": ["allow_overlapping"],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "PER",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": null
+    },
+    "expected": [
+      {
+        "path": ["snap_unit"],
+        "code": "required"
+      }
+    ]
+  },
+  {
+    "name": "boolean: true and false have no problem",
+    "outputType": "entity_recognition",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_overlapping",
+          "kind": "boolean",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "target",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": "character",
+      "allow_overlapping": false,
+      "allow_bypass": true
+    },
+    "expected": []
+  },
+  {
+    "name": "boolean: a string is wrong_type",
+    "outputType": "entity_recognition",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_overlapping",
+          "kind": "boolean",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "target",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": "character",
+      "allow_overlapping": "true"
+    },
+    "expected": [
+      {
+        "path": ["allow_overlapping"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "boolean: a number is wrong_type",
+    "outputType": "entity_recognition",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_overlapping",
+          "kind": "boolean",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "target",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": "character",
+      "allow_overlapping": 0
+    },
+    "expected": [
+      {
+        "path": ["allow_overlapping"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "boolean: an optional boolean that is null is wrong_type",
+    "outputType": "entity_recognition",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_overlapping",
+          "kind": "boolean",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "target",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": "character",
+      "allow_overlapping": null
+    },
+    "expected": [
+      {
+        "path": ["allow_overlapping"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "boolean: an optional boolean whose key is missing has no problem",
+    "outputType": "entity_recognition",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_overlapping",
+          "kind": "boolean",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "target",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": "character"
+    },
+    "expected": []
+  },
+  {
+    "name": "boolean: the shared allow_bypass is checked like any field",
+    "outputType": "single_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "name": "positive",
+          "color": "#EC4899"
+        }
+      ],
+      "allow_bypass": "yes"
+    },
+    "expected": [
+      {
+        "path": ["allow_bypass"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "number: the minimum itself has no problem",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "emotion",
+          "name": "emotion",
+          "color": null,
+          "children": []
+        }
+      ],
+      "max_selections": 0
+    },
+    "expected": []
+  },
+  {
+    "name": "number: below the minimum is below_minimum",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "emotion",
+          "name": "emotion",
+          "color": null,
+          "children": []
+        }
+      ],
+      "max_selections": -1
+    },
+    "expected": [
+      {
+        "path": ["max_selections"],
+        "code": "below_minimum"
+      }
+    ]
+  },
+  {
+    "name": "number: a fraction where an integer is required is not_an_integer",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "emotion",
+          "name": "emotion",
+          "color": null,
+          "children": []
+        }
+      ],
+      "max_selections": 1.5
+    },
+    "expected": [
+      {
+        "path": ["max_selections"],
+        "code": "not_an_integer"
+      }
+    ]
+  },
+  {
+    "name": "number: a whole number written with a decimal point has no problem",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "emotion",
+          "name": "emotion",
+          "color": null,
+          "children": []
+        }
+      ],
+      "max_selections": 2.0
+    },
+    "expected": []
+  },
+  {
+    "name": "number: below the minimum and a fraction reports both in rule order",
+    "outputType": "free_text",
+    "declaration": {
+      "fields": [
+        {
+          "key": "input_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "output_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "max_length",
+          "kind": "number",
+          "required": false,
+          "minimum": 1,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": ["show_reference", "show_reference_to_annotator"]
+    },
+    "settings": {
+      "input_instruction": "a",
+      "output_instruction": "b",
+      "max_length": 0.5
+    },
+    "expected": [
+      {
+        "path": ["max_length"],
+        "code": "below_minimum"
+      },
+      {
+        "path": ["max_length"],
+        "code": "not_an_integer"
+      }
+    ]
+  },
+  {
+    "name": "number: a boolean posing as a number is wrong_type",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "emotion",
+          "name": "emotion",
+          "color": null,
+          "children": []
+        }
+      ],
+      "max_selections": true
+    },
+    "expected": [
+      {
+        "path": ["max_selections"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "number: a numeric string is wrong_type",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "emotion",
+          "name": "emotion",
+          "color": null,
+          "children": []
+        }
+      ],
+      "max_selections": "3"
+    },
+    "expected": [
+      {
+        "path": ["max_selections"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "number: an optional number that is null has no problem",
+    "outputType": "free_text",
+    "declaration": {
+      "fields": [
+        {
+          "key": "input_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "output_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "max_length",
+          "kind": "number",
+          "required": false,
+          "minimum": 1,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": ["show_reference", "show_reference_to_annotator"]
+    },
+    "settings": {
+      "input_instruction": "a",
+      "output_instruction": "b",
+      "max_length": null
+    },
+    "expected": []
+  },
+  {
+    "name": "number: a required number whose key is missing is required",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": true,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "emotion",
+          "name": "emotion",
+          "color": null,
+          "children": []
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["max_selections"],
+        "code": "required"
+      }
+    ]
+  },
+  {
+    "name": "number: without a minimum or the integer rule any finite number has no problem",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": null,
+          "integer": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "emotion",
+          "name": "emotion",
+          "color": null,
+          "children": []
+        }
+      ],
+      "max_selections": -3.5
+    },
+    "expected": []
+  },
+  {
+    "name": "text: a filled text has no problem",
+    "outputType": "free_text",
+    "declaration": {
+      "fields": [
+        {
+          "key": "input_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "output_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "max_length",
+          "kind": "number",
+          "required": false,
+          "minimum": 1,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": ["show_reference", "show_reference_to_annotator"]
+    },
+    "settings": {
+      "input_instruction": "Read the text",
+      "output_instruction": "Answer briefly"
+    },
+    "expected": []
+  },
+  {
+    "name": "text: an empty required text is blank_text, not required",
+    "outputType": "free_text",
+    "declaration": {
+      "fields": [
+        {
+          "key": "input_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "output_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "max_length",
+          "kind": "number",
+          "required": false,
+          "minimum": 1,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": ["show_reference", "show_reference_to_annotator"]
+    },
+    "settings": {
+      "input_instruction": "",
+      "output_instruction": "b"
+    },
+    "expected": [
+      {
+        "path": ["input_instruction"],
+        "code": "blank_text"
+      }
+    ]
+  },
+  {
+    "name": "text: a required text of only spaces is blank_text",
+    "outputType": "free_text",
+    "declaration": {
+      "fields": [
+        {
+          "key": "input_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "output_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "max_length",
+          "kind": "number",
+          "required": false,
+          "minimum": 1,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": ["show_reference", "show_reference_to_annotator"]
+    },
+    "settings": {
+      "input_instruction": "a",
+      "output_instruction": "   "
+    },
+    "expected": [
+      {
+        "path": ["output_instruction"],
+        "code": "blank_text"
+      }
+    ]
+  },
+  {
+    "name": "text: a required text whose key is missing is required",
+    "outputType": "free_text",
+    "declaration": {
+      "fields": [
+        {
+          "key": "input_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "output_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "max_length",
+          "kind": "number",
+          "required": false,
+          "minimum": 1,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": ["show_reference", "show_reference_to_annotator"]
+    },
+    "settings": {
+      "output_instruction": "b"
+    },
+    "expected": [
+      {
+        "path": ["input_instruction"],
+        "code": "required"
+      }
+    ]
+  },
+  {
+    "name": "text: a required text that is null is required",
+    "outputType": "free_text",
+    "declaration": {
+      "fields": [
+        {
+          "key": "input_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "output_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "max_length",
+          "kind": "number",
+          "required": false,
+          "minimum": 1,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": ["show_reference", "show_reference_to_annotator"]
+    },
+    "settings": {
+      "input_instruction": null,
+      "output_instruction": "b"
+    },
+    "expected": [
+      {
+        "path": ["input_instruction"],
+        "code": "required"
+      }
+    ]
+  },
+  {
+    "name": "text: a text that is not a string is wrong_type",
+    "outputType": "free_text",
+    "declaration": {
+      "fields": [
+        {
+          "key": "input_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "output_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "max_length",
+          "kind": "number",
+          "required": false,
+          "minimum": 1,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": ["show_reference", "show_reference_to_annotator"]
+    },
+    "settings": {
+      "input_instruction": 5,
+      "output_instruction": "b"
+    },
+    "expected": [
+      {
+        "path": ["input_instruction"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "text: exactly the maximum length has no problem",
+    "outputType": "free_text",
+    "declaration": {
+      "fields": [
+        {
+          "key": "input_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "output_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "max_length",
+          "kind": "number",
+          "required": false,
+          "minimum": 1,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": ["show_reference", "show_reference_to_annotator"]
+    },
+    "settings": {
+      "input_instruction": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字",
+      "output_instruction": "b"
+    },
+    "expected": []
+  },
+  {
+    "name": "text: one character over the maximum is too_long",
+    "outputType": "free_text",
+    "declaration": {
+      "fields": [
+        {
+          "key": "input_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "output_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "max_length",
+          "kind": "number",
+          "required": false,
+          "minimum": 1,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": ["show_reference", "show_reference_to_annotator"]
+    },
+    "settings": {
+      "input_instruction": "a",
+      "output_instruction": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+    },
+    "expected": [
+      {
+        "path": ["output_instruction"],
+        "code": "too_long"
+      }
+    ]
+  },
+  {
+    "name": "text: the length counts code points, not UTF-16 units",
+    "outputType": "free_text",
+    "declaration": {
+      "fields": [
+        {
+          "key": "input_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "output_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "max_length",
+          "kind": "number",
+          "required": false,
+          "minimum": 1,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": ["show_reference", "show_reference_to_annotator"]
+    },
+    "settings": {
+      "input_instruction": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "output_instruction": "b"
+    },
+    "expected": []
+  },
+  {
+    "name": "text: an optional blank text has no problem",
+    "outputType": "free_text",
+    "declaration": {
+      "fields": [
+        {
+          "key": "input_instruction",
+          "kind": "text",
+          "required": false,
+          "maxLength": 100
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "input_instruction": ""
+    },
+    "expected": []
+  },
+  {
+    "name": "text: without a maximum a long text has no problem",
+    "outputType": "free_text",
+    "declaration": {
+      "fields": [
+        {
+          "key": "input_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": null
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "input_instruction": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "expected": []
+  },
+  {
+    "name": "dimension: a valid dimension has no problem",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 1,
+      "max": 5,
+      "step": 1
+    },
+    "expected": []
+  },
+  {
+    "name": "dimension: fractional bounds and step have no problem",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 0.5,
+      "max": 0.75,
+      "step": 0.05
+    },
+    "expected": []
+  },
+  {
+    "name": "dimension: a blank name is blank_text",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "  ",
+      "min": 1,
+      "max": 5,
+      "step": 1
+    },
+    "expected": [
+      {
+        "path": ["dimension_name"],
+        "code": "blank_text"
+      }
+    ]
+  },
+  {
+    "name": "dimension: min above max is min_not_below_max at min",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 5,
+      "max": 1,
+      "step": 1
+    },
+    "expected": [
+      {
+        "path": ["min"],
+        "code": "min_not_below_max"
+      }
+    ]
+  },
+  {
+    "name": "dimension: min equal to max is min_not_below_max",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 3,
+      "max": 3,
+      "step": 1
+    },
+    "expected": [
+      {
+        "path": ["min"],
+        "code": "min_not_below_max"
+      }
+    ]
+  },
+  {
+    "name": "dimension: a zero step is step_not_positive",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 1,
+      "max": 5,
+      "step": 0
+    },
+    "expected": [
+      {
+        "path": ["step"],
+        "code": "step_not_positive"
+      }
+    ]
+  },
+  {
+    "name": "dimension: a negative step is step_not_positive",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 1,
+      "max": 5,
+      "step": -1
+    },
+    "expected": [
+      {
+        "path": ["step"],
+        "code": "step_not_positive"
+      }
+    ]
+  },
+  {
+    "name": "dimension: a missing bound is required",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "max": 5,
+      "step": 1
+    },
+    "expected": [
+      {
+        "path": ["min"],
+        "code": "required"
+      }
+    ]
+  },
+  {
+    "name": "dimension: a bound that is a string is wrong_type",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 1,
+      "max": "5",
+      "step": 1
+    },
+    "expected": [
+      {
+        "path": ["max"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "dimension: a boolean posing as a bound is wrong_type",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": true,
+      "max": 5,
+      "step": 1
+    },
+    "expected": [
+      {
+        "path": ["min"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "dimension: several problems follow the rule order",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "",
+      "min": 9,
+      "max": 1,
+      "step": 0
+    },
+    "expected": [
+      {
+        "path": ["dimension_name"],
+        "code": "blank_text"
+      },
+      {
+        "path": ["min"],
+        "code": "min_not_below_max"
+      },
+      {
+        "path": ["step"],
+        "code": "step_not_positive"
+      }
+    ]
+  },
+  {
+    "name": "dimension: the field key itself is not a settings key",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 1,
+      "max": 5,
+      "step": 1,
+      "dimension": {
+        "name": "score"
+      }
+    },
+    "expected": [
+      {
+        "path": ["dimension"],
+        "code": "unknown_key"
+      }
+    ]
+  },
+  {
+    "name": "dimension_list: a valid list has no problem",
+    "outputType": "multi_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimensions",
+          "kind": "dimension_list",
+          "required": true,
+          "minItems": 1
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimensions": [
+        {
+          "name": "valence",
+          "min": 1,
+          "max": 9,
+          "step": 1
+        },
+        {
+          "name": "arousal",
+          "min": 1,
+          "max": 9,
+          "step": 1
+        }
+      ]
+    },
+    "expected": []
+  },
+  {
+    "name": "dimension_list: an empty list is only too_few_items",
+    "outputType": "multi_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimensions",
+          "kind": "dimension_list",
+          "required": true,
+          "minItems": 1
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimensions": []
+    },
+    "expected": [
+      {
+        "path": ["dimensions"],
+        "code": "too_few_items"
+      }
+    ]
+  },
+  {
+    "name": "dimension_list: a missing key is only too_few_items",
+    "outputType": "multi_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimensions",
+          "kind": "dimension_list",
+          "required": true,
+          "minItems": 1
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {},
+    "expected": [
+      {
+        "path": ["dimensions"],
+        "code": "too_few_items"
+      }
+    ]
+  },
+  {
+    "name": "dimension_list: null is only too_few_items",
+    "outputType": "multi_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimensions",
+          "kind": "dimension_list",
+          "required": true,
+          "minItems": 1
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimensions": null
+    },
+    "expected": [
+      {
+        "path": ["dimensions"],
+        "code": "too_few_items"
+      }
+    ]
+  },
+  {
+    "name": "dimension_list: fewer items than minItems is too_few_items",
+    "outputType": "multi_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimensions",
+          "kind": "dimension_list",
+          "required": true,
+          "minItems": 2
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimensions": [
+        {
+          "name": "valence",
+          "min": 1,
+          "max": 9,
+          "step": 1
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["dimensions"],
+        "code": "too_few_items"
+      }
+    ]
+  },
+  {
+    "name": "dimension_list: a value that is not an array is wrong_type",
+    "outputType": "multi_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimensions",
+          "kind": "dimension_list",
+          "required": true,
+          "minItems": 1
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimensions": {
+        "name": "valence"
+      }
+    },
+    "expected": [
+      {
+        "path": ["dimensions"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "dimension_list: an item that is not an object is wrong_type",
+    "outputType": "multi_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimensions",
+          "kind": "dimension_list",
+          "required": true,
+          "minItems": 1
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimensions": ["valence"]
+    },
+    "expected": [
+      {
+        "path": ["dimensions", 0],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "dimension_list: a blank item name is blank_text",
+    "outputType": "multi_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimensions",
+          "kind": "dimension_list",
+          "required": true,
+          "minItems": 1
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimensions": [
+        {
+          "name": " ",
+          "min": 1,
+          "max": 9,
+          "step": 1
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["dimensions", 0, "name"],
+        "code": "blank_text"
+      }
+    ]
+  },
+  {
+    "name": "dimension_list: an item without a step is required",
+    "outputType": "multi_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimensions",
+          "kind": "dimension_list",
+          "required": true,
+          "minItems": 1
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimensions": [
+        {
+          "name": "valence",
+          "min": 1,
+          "max": 9
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["dimensions", 0, "step"],
+        "code": "required"
+      }
+    ]
+  },
+  {
+    "name": "dimension_list: problems follow the rule order before the item order",
+    "outputType": "multi_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimensions",
+          "kind": "dimension_list",
+          "required": true,
+          "minItems": 1
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimensions": [
+        {
+          "name": "valence",
+          "min": 1,
+          "max": 9,
+          "step": 0
+        },
+        {
+          "name": "arousal",
+          "min": 9,
+          "max": 1,
+          "step": 1
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["dimensions", 1, "min"],
+        "code": "min_not_below_max"
+      },
+      {
+        "path": ["dimensions", 0, "step"],
+        "code": "step_not_positive"
+      }
+    ]
+  },
+  {
+    "name": "問題清單的形狀與排序",
+    "outputType": "multi_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimensions",
+          "kind": "dimension_list",
+          "required": true,
+          "minItems": 1
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimensions": [
+        {
+          "name": "valence",
+          "min": 9,
+          "max": 1,
+          "step": 1
+        },
+        {
+          "name": "arousal",
+          "min": 1,
+          "max": 9,
+          "step": 0
+        }
+      ],
+      "allow_bypass": true,
+      "legacy": 1
+    },
+    "expected": [
+      {
+        "path": ["dimensions", 0, "min"],
+        "code": "min_not_below_max"
+      },
+      {
+        "path": ["dimensions", 1, "step"],
+        "code": "step_not_positive"
+      },
+      {
+        "path": ["legacy"],
+        "code": "unknown_key"
+      }
+    ]
+  },
+  {
+    "name": "序列標註不接受允許重疊",
+    "outputType": "sequence_tagging",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": ["allow_overlapping"],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "PER",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": "character",
+      "allow_overlapping": false,
+      "allow_bypass": true
+    },
+    "expected": [
+      {
+        "path": ["allow_overlapping"],
+        "code": "rejected_key"
+      }
+    ]
+  },
+  {
+    "name": "retired_key: a retired key is retired_key",
+    "outputType": "free_text",
+    "declaration": {
+      "fields": [
+        {
+          "key": "input_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "output_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "max_length",
+          "kind": "number",
+          "required": false,
+          "minimum": 1,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": ["show_reference", "show_reference_to_annotator"]
+    },
+    "settings": {
+      "input_instruction": "a",
+      "output_instruction": "b",
+      "show_reference": true
+    },
+    "expected": [
+      {
+        "path": ["show_reference"],
+        "code": "retired_key"
+      }
+    ]
+  },
+  {
+    "name": "unknown_key: a key outside the declaration is unknown_key",
+    "outputType": "single_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "name": "positive",
+          "color": "#EC4899"
+        }
+      ],
+      "colour": "red"
+    },
+    "expected": [
+      {
+        "path": ["colour"],
+        "code": "unknown_key"
+      }
+    ]
+  },
+  {
+    "name": "settings-level problems follow rejected, retired, unknown, each in settings order",
+    "outputType": "sequence_tagging",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": ["allow_overlapping"],
+      "retiredKeys": ["show_reference"]
+    },
+    "settings": {
+      "zzz": 1,
+      "show_reference": true,
+      "entities": [
+        {
+          "name": "PER",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": "word",
+      "allow_overlapping": true,
+      "aaa": 2
+    },
+    "expected": [
+      {
+        "path": ["allow_overlapping"],
+        "code": "rejected_key"
+      },
+      {
+        "path": ["show_reference"],
+        "code": "retired_key"
+      },
+      {
+        "path": ["zzz"],
+        "code": "unknown_key"
+      },
+      {
+        "path": ["aaa"],
+        "code": "unknown_key"
+      }
+    ]
+  },
+  {
+    "name": "field problems follow the declaration order, not the settings order",
+    "outputType": "free_text",
+    "declaration": {
+      "fields": [
+        {
+          "key": "input_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "output_instruction",
+          "kind": "text",
+          "required": true,
+          "maxLength": 100
+        },
+        {
+          "key": "max_length",
+          "kind": "number",
+          "required": false,
+          "minimum": 1,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": ["show_reference", "show_reference_to_annotator"]
+    },
+    "settings": {
+      "legacy": 1,
+      "max_length": -1,
+      "output_instruction": "",
+      "input_instruction": null
+    },
+    "expected": [
+      {
+        "path": ["input_instruction"],
+        "code": "required"
+      },
+      {
+        "path": ["output_instruction"],
+        "code": "blank_text"
+      },
+      {
+        "path": ["max_length"],
+        "code": "below_minimum"
+      },
+      {
+        "path": ["legacy"],
+        "code": "unknown_key"
+      }
+    ]
+  }
+]

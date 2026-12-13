@@ -727,6 +727,11 @@ describe("C5: frontend", () => {
 });
 
 describe("C8: e2e", () => {
+  test("gives the whole suite forty minutes", () => {
+    // About 27 min in CI by #760, plus a few minutes of runner variance.
+    assert.equal(job("e2e")["timeout-minutes"], 40);
+  });
+
   test("runs test:static before the Playwright run", () => {
     const order = [
       requireStep("e2e", /\bpnpm install --frozen-lockfile\b/),

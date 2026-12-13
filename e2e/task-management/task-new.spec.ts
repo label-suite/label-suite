@@ -102,7 +102,7 @@ test.describe("steps one and two", () => {
     await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeFocused();
     await expect(stepItems(page).nth(0)).toHaveAttribute("data-state", "done");
     await expect(stepItems(page).nth(1)).toHaveAttribute("aria-current", "step");
-    await expect(action(page, "下一步")).toBeDisabled();
+    await expect(action(page, "下一步")).toBeEnabled();
 
     await action(page, "上一步").click();
 
@@ -775,6 +775,9 @@ test.describe("操作列", () => {
 
     const back = await boxOf(action(page, "上一步"));
     expect(back.x).toBeLessThan((await boxOf(action(page, "下一步"))).x);
+    await expect(action(page, "下一步")).toBeEnabled();
+    await action(page, "下一步").click();
+    await expect(page.getByRole("heading", { level: 2, name: "啟動設定" })).toBeFocused();
     await expect(action(page, "下一步")).toBeDisabled();
   });
 
@@ -792,33 +795,38 @@ test.describe("操作列", () => {
   });
 });
 
-test.describe("第二步骨架", () => {
-  test("1470: only the card title; Back brings step one back as it was", async ({ page }) => {
+test.describe("第三步骨架", () => {
+  test("1470: step two passes on the defaults; step three has only its title, and Back returns to step two", async ({
+    page,
+  }) => {
     await arrive(page);
     await fillStepOne(page, datasetUpload("twoRecords"));
     await action(page, "下一步").click();
+    await action(page, "下一步").click();
 
-    const title = page.getByRole("heading", { level: 2, name: "標記設定檔" });
+    const title = page.getByRole("heading", { level: 2, name: "啟動設定" });
+    await expect(title).toBeFocused();
     expect(await title.evaluate((element) => element.parentElement?.children.length)).toBe(1);
+    await expect(stepItems(page).nth(2)).toHaveAttribute("aria-current", "step");
+    await expect(action(page, "下一步")).toBeDisabled();
     await action(page, "上一步").click();
 
+    await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeFocused();
+    await action(page, "上一步").click();
     await expect(nameField(page)).toHaveValue("情感分類");
     await expect(fileRows(page)).toHaveCount(1);
-    await expect(page.getByRole("checkbox", { name: "分類" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
   });
 
-  test("390: the card title below the steps, and Back can be pressed", async ({ page }) => {
+  test("390: the step-three title below the steps, and Back can be pressed", async ({ page }) => {
     await arrive(page, PHONE);
     await fillStepOne(page, datasetUpload("twoRecords"));
     await action(page, "下一步").click();
+    await action(page, "下一步").click();
 
-    const title = await boxOf(page.getByRole("heading", { level: 2, name: "標記設定檔" }));
+    const title = await boxOf(page.getByRole("heading", { level: 2, name: "啟動設定" }));
     expect((await boxOf(steps(page))).y).toBeLessThan(title.y);
     await action(page, "上一步").click();
-    await expect(nameField(page)).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeVisible();
   });
 });
 

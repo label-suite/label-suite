@@ -1,0 +1,95 @@
+import { useId, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Textarea } from "@/components/ui/textarea";
+
+import { inputBlocks, outputPrefill } from "../preview-text";
+import type { OutputPreviewProps } from "./output-preview-props";
+import { PreviewContentView } from "./preview-content";
+
+/** The declaration's two instruction texts (in field order) and its length limit. */
+function freeTextSettings(props: OutputPreviewProps) {
+  const { fields } = props.type.declaration;
+  const { settings } = props.type;
+  const texts = fields.filter((field) => field.kind === "text").map((field) => settings[field.key]);
+  const limitKey = fields.find((field) => field.kind === "number")?.key;
+  const limit = limitKey === undefined ? undefined : settings[limitKey];
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  return {
+    input: text(texts[0]),
+    output: text(texts[1]),
+    maxLength: typeof limit === "number" && limit > 0 ? limit : null,
+  };
+}
+
+/**
+ * The free text preview (ui-design §八種預覽互動「自由文字」), top to bottom:
+ * the input instruction as a heading, the input card, the response
+ * instruction, the answer box and its count. The headings are the creator's
+ * words, never column names (S122), and a cleared one stays empty (S155).
+ * The input card is left out only beside an `entity_spans` preview, read from
+ * the interaction kind (Q18; E6). The answer box is prefilled from the first
+ * Output column only (S120); without one it is empty, and when that value
+ * was too large it is empty under the 「無法預覽」 notice (M13).
+ */
+export function FreeTextPreview(props: OutputPreviewProps) {
+  const { t } = useTranslation("taskNew");
+  const id = useId();
+  const { input, output, maxLength } = freeTextSettings(props);
+  const withEntities = props.chosen.some((type) => type.declaration.preview === "entity_spans");
+  const prefill = outputPrefill(props.record);
+  const [answer, setAnswer] = useState(prefill.kind === "text" ? prefill.text : "");
+  const characters = Array.from(answer).length;
+
+  return (
+    <div className="flex flex-col gap-(--space-sm)">
+      <h5
+        data-testid="free-text-input-instruction"
+        className="min-h-5 text-(length:--text-caption) font-semibold text-foreground"
+      >
+        {input}
+      </h5>
+      {withEntities ? null : (
+        <div data-testid="free-text-input-content" className="flex flex-col gap-(--space-xs)">
+          {inputBlocks(props.record).map((block, index) => (
+            <PreviewContentView
+              key={index}
+              content={block.content}
+              sample={t("labelConfig.preview.freeTextSample", { name: props.type.name })}
+            />
+          ))}
+        </div>
+      )}
+      <h5
+        id={`${id}-output`}
+        data-testid="free-text-output-instruction"
+        className="min-h-5 text-(length:--text-caption) font-semibold text-foreground"
+      >
+        {output}
+      </h5>
+      {prefill.kind === "omitted" ? (
+        <p className="text-(length:--text-meta) text-muted-foreground">
+          {t("labelConfig.preview.omitted")}
+        </p>
+      ) : null}
+      <div data-testid="free-text-response-area" className="flex flex-col gap-(--space-xs)">
+        <Textarea
+          data-testid="generation-answer-input"
+          aria-labelledby={`${id}-output`}
+          placeholder={t("labelConfig.preview.answerPlaceholder")}
+          value={answer}
+          onChange={(event) => {
+            // The limit counts characters (code points), as the checker does, not UTF-16 units.
+            const typed = Array.from(event.target.value);
+            setAnswer(maxLength === null ? event.target.value : typed.slice(0, maxLength).join(""));
+          }}
+        />
+        <span className="self-end text-(length:--text-label) text-muted-foreground">
+          {maxLength === null
+            ? String(characters)
+            : t("labelConfig.preview.count", { count: characters, max: maxLength })}
+        </span>
+      </div>
+    </div>
+  );
+}

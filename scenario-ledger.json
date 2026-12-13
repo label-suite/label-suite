@@ -107,6 +107,54 @@
       "note": "Both layers fully verify the Then; e2e owns it because being taken back to the sign-in page is something only the browser journey can observe."
     },
     {
+      "id": "03-02-S143",
+      "owner": "unit",
+      "note": "The backend integration test serves a stand-in eighth output type from configuration and the frontend page test (through the real router) shows it in step one and step two; unit owns it because the Then is what the creator sees on screen."
+    },
+    {
+      "id": "03-02-S150",
+      "owner": "unit",
+      "status": "partial",
+      "issue": 761,
+      "note": "Both checkers verify the rule on the shared case list (backend output_settings_cases, frontend validate-label-config); unit owns it. The rule half is verified by #760 (the shared checker and its tests); the settings-content-area trigger on screen (paste, save or upload in the settings content area) is verified by #761."
+    },
+    {
+      "id": "03-02-S151",
+      "owner": "unit",
+      "note": "The backend unit test checks the declaration has no allow_overlapping field and the frontend panel test checks the panel has no such switch; unit owns it, both are unit-level."
+    },
+    {
+      "id": "03-02-S152",
+      "owner": "unit",
+      "status": "partial",
+      "issue": 761,
+      "note": "The backend unit test checks the reference-answer keys are only retired keys and the frontend tests check the panel and the default settings carry none; unit owns it. The settings content area showing no such key is verified by #761."
+    },
+    {
+      "id": "03-02-S76",
+      "status": "partial",
+      "issue": 761,
+      "note": "The rule half is verified by #760 (the shared checker and its tests); the settings-content-area trigger on screen (paste, save or upload in the settings content area) is verified by #761."
+    },
+    {
+      "id": "03-02-S153",
+      "status": "partial",
+      "issue": 761,
+      "note": "The rule half is verified by #760 (the shared checker and its tests); the settings-content-area trigger on screen (uploading a settings file and saving it) is verified by #761."
+    },
+    {
+      "id": "03-02-S101",
+      "status": "partial",
+      "issue": 761,
+      "note": "The component half is verified by #760 with component tests that pass fixed entities and a triple; the product screen with entities brought in from the dataset is verified by #761, whose prefill supplies them."
+    },
+    {
+      "id": "03-02-S102",
+      "status": "partial",
+      "issue": 761,
+      "note": "The component half is verified by #760 with component tests that pass fixed entities and a triple; the product screen with entities brought in from the dataset is verified by #761, whose prefill supplies them."
+    },
+    {
       "id": "07-01-S69",
       "owner": "e2e",
       "note": "Both layers fully verify the Then; e2e owns it because the Then is what the browser shows after a real sidebar navigation re-checks the session and lands on the sign-in page, with the trace id line and no internal code or path (error-trace-id #941)."
@@ -1160,8 +1208,8 @@
     {
       "id": "03-02-S47",
       "status": "partial",
-      "issue": 760,
-      "note": "The new task basics change verifies step one keeps the reply-to mapping and counts a null reply_to as no missing value; showing that utterance downstream as a root, not indented, is verified by #760."
+      "issue": 779,
+      "note": "The new task basics change verifies step one keeps the reply-to mapping and counts a null reply_to as no missing value. #760 draws the step-two preview's thread (a null reply_to as an unindented root) but does not tag S47; the annotation list showing that utterance as a root, not indented and with no reply relation, is verified by #779."
     },
     {
       "id": "03-02-S57",

@@ -11,7 +11,8 @@
   },
   "cards": {
     "basicInfo": "基本資料",
-    "labelConfig": "標記設定檔"
+    "labelConfig": "標記設定檔",
+    "startup": "啟動設定"
   },
   "actions": {
     "cancel": "取消",
@@ -136,5 +137,76 @@
     "title": "新增任務載入失敗",
     "description": "請重試或稍後再開啟新增任務。",
     "retry": "重試"
+  },
+  "labelConfig": {
+    "settingsTitle": "標記設定",
+    "previewTitle": "標記預覽",
+    "dependsOn": "依賴：{{name}}",
+    "itemPlaceholder": "實體名稱",
+    "itemName": "{{list}} {{n}}",
+    "remove": "移除",
+    "help": "說明：{{field}}",
+    "enabled": "已啟用",
+    "disabled": "已停用",
+    "dimension": {
+      "name": "維度名稱",
+      "min": "最小值",
+      "max": "最大值",
+      "step": "間距",
+      "add": "新增維度",
+      "remove": "移除維度",
+      "unnamed": "未命名維度"
+    },
+    "preview": {
+      "evidence": "背景參考 (Evidence)",
+      "text": "原始文本",
+      "sample": "這是一段範例文本，請依目前設定完成標記。",
+      "sequenceSample": "台積電董事長魏哲家今天出席台北產業論壇",
+      "freeTextSample": "這是一段範例文字，用於預覽{{name}}作答介面。",
+      "pairSample": {
+        "first": "句子 A",
+        "second": "句子 B"
+      },
+      "omitted": "這一欄內容太大，無法預覽",
+      "moreTurns": "…還有 {{count}} 則發言未顯示",
+      "labelTypes": "標籤類型",
+      "markedSpans": "已標記清單",
+      "overlap": "新圈選範圍與既有標記重疊：{{list}}，請重新選取。",
+      "overlapItem": "{{label}}「{{text}}」",
+      "entityTypes": "實體類型",
+      "entityList": "已標記實體",
+      "delete": "刪除",
+      "relationType": "關係類型",
+      "relationHelp": "在上方文字中反白選取後，依序按下按鈕：實體 → E1/Arg1、關係觸發詞 → Relation、實體 → E2/Arg2，最後按「新增」。",
+      "slotE1": "E1：{{value}}",
+      "slotRel": "Rel：{{value}}",
+      "slotE2": "E2：{{value}}",
+      "selection": "目前選取：{{value}}",
+      "none": "（無）",
+      "empty": "—",
+      "stepE1": "E1/Arg1",
+      "stepRel": "Relation",
+      "stepE2": "E2/Arg2",
+      "undo": "退回",
+      "add": "新增",
+      "selectFirst": "請先在文字中選取",
+      "triples": "已建立的三元組",
+      "noTriples": "（尚無三元組，請從上方新增）",
+      "typeButton": "類型",
+      "typeBadge": "類型：{{type}}",
+      "noDimensions": "請先新增維度",
+      "unnamed": "(unnamed)",
+      "valueInput": "{{name}} 數值輸入",
+      "answerPlaceholder": "在此輸入回答…",
+      "count": "{{count}} / {{max}}"
+    },
+    "blocker": {
+      "required": "請完成所有必填欄位",
+      "tooLong": "「{{field}}」不可超過 {{max}} 字",
+      "minNotBelowMax": "「{{name}}」的最小值要小於最大值",
+      "stepNotPositive": "「{{name}}」的間距要大於 0",
+      "tooFewItems": "{{name}}至少要有一個維度",
+      "prefix": "{{n}}. {{name}}：{{message}}"
+    }
   }
 }

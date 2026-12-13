@@ -212,13 +212,15 @@ import TaskConfigToAnnotation from '@notes/components/task-config-to-annotation'
 | Output type | 設定片段 | 標記 UI | 評分指標 |
 | :--- | :--- | :--- | :--- |
 | `single_label` | `label_options[]` | 單選群組 | accuracy、f1_macro、cohen_kappa |
-| `multi_label` | `label_options[]`、`max_selections` | 可搜尋的階層多選 | f1_micro、f1_macro、hamming_loss |
-| `single_dim` | `dimension_name`、`min`、`max`、`step` | 滑桿 | pearson_r、spearman_rho、mse |
-| `multi_dim` | `dimensions[]` | 多個滑桿 | pearson_r（逐維）、mean_mse |
+| `multi_label` | `label_options[]`（階層）、`max_selections` | 可搜尋的階層多選 | f1_micro、f1_macro、hamming_loss |
+| `single_dimension` | `dimension`（`dimension_name`、`min`、`max`、`step`） | 滑桿 | pearson_r、spearman_rho、mse |
+| `multi_dimension` | `dimensions[]`（每項 `name`、`min`、`max`、`step`，至少一項） | 多個滑桿 | pearson_r（逐維）、mean_mse |
 | `sequence_tagging` | `entities[]`、`snap_unit` | 不重疊的整段切分（每個字元最多屬於一個 span，例如斷詞、分句） | span 級指標 |
-| `entity_recognition` | `entities[]` 或 `polarity_options[]`、`allow_overlapping`、`scheme` | 挑出部分片段（可重疊、可帶極性） | entity_f1、span_f1 |
-| `relation_identification` | `relation_types[]`、`source_output` | 實體加關係連線 | triple_f1 |
-| `free_text` | `max_length` | 文字區塊 | ROUGE、BERTScore、BLEU |
+| `entity_recognition` | `entities[]`、`snap_unit`、`allow_overlapping` | 挑出部分片段（可重疊、可帶極性） | entity_f1、span_f1 |
+| `relation_identification` | `relation_types[]` | 實體加關係連線 | triple_f1 |
+| `free_text` | `input_instruction`、`output_instruction`、`max_length` | 文字區塊 | ROUGE、BERTScore、BLEU |
+
+設定片段由 `backend/app/modules/task/output_settings.json` 宣告，key 與 `output_types.json` 的目錄一致；每個 output type 另外附上共通的 `allow_bypass`（允許無法判定，預設開）。`allow_bypass` 由平台統一附加，不寫進各 output type 的片段，在設定面板排在最後。`free_text` 的兩段說明各最多 100 字；`sequence_tagging` 拒收 `allow_overlapping`；`show_reference`、`show_reference_to_annotator` 是已移除的舊鍵，讀進舊設定時會被移除。
 
 :::note{title="組合規則與 sequence_tagging 細節" collapsible}
 - 依賴以 `source_output` 宣告，被依賴的 output 要先完成；沒有依賴的 output 可任意順序完成
@@ -534,6 +536,7 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-12 | 任務設定的片段表對齊 `output_settings.json`：`single_dim`、`multi_dim` 改為 `single_dimension`、`multi_dimension`；實體辨識列出 `snap_unit`，拿掉 `polarity_options[]`、`scheme`；關係識別拿掉 `source_output`；自由文字補兩段說明；補共通的 `allow_bypass`（[§任務設定](#任務設定input_type-加-outputs)） | 片段表沿用規劃階段的 key 與欄位，與程式不符 | [#760](https://github.com/label-suite/label-suite/issues/760) |
 | 2026-12-11 | 前端路由用 React Router v7，沿用資料路由（data mode）；前端 `pnpm audit` 不留任何豁免（[§技術選型](#技術選型)、[§部署與維運](#部署與維運)）；路由更新不包進 `React.startTransition`（`useTransitions={false}`），是否採用另由 [#1042](https://github.com/label-suite/label-suite/issues/1042) 評估 | 2026-12-02 前端 `pnpm audit` 暫時豁免 `GHSA-x8j4-g9rr-8j87` 的決定 | [#881](https://github.com/label-suite/label-suite/issues/881) |
 | 2026-12-07 | Google 自動綁定只限還沒連結任何 Google 帳號的帳號，在個人設定更換連結的 Google 帳號保留本地密碼（[§Google SSO](#google-sso)，理由見 [ADR-004 D5](adr/004-auth-and-security.mdx#d5-google-登入綁定既有帳號的條件)） | 自動綁定沒有看帳號是否已連結 Google，綁定一律清掉本地密碼 | [#953](https://github.com/label-suite/label-suite/issues/953#issuecomment-7469498720) |
 | 2026-12-05 | 稽核紀錄一直保留，個資值另存 `pii_values` 並於 13 個月後每日清除；清除機制的審核以維護者裁定、規劃審閱、不同模型家族的程式審查三樣 PR 證據為準（[§稽核與可追溯](#稽核與可追溯)） | 「沒有自動刪除；任何封存或清除機制都要另外經過審核」；`payload_summary` 過了保留期去識別化 | [#934](https://github.com/label-suite/label-suite/issues/934)；audit-pii-purge clarification Q2 |

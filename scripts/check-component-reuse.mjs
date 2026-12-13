@@ -98,9 +98,27 @@ export const NOT_SAME = [
     reason: "欄位預覽上方的資料列來源與清單標題列；Progress Bar 是進度條",
   },
   {
-    file: "frontend/src/features/task-management/task-new/step-two-skeleton.tsx",
+    file: "frontend/src/features/task-management/task-new/label-config/preview/answer-chip.tsx",
+    component: "chip",
+    reason:
+      "預覽上的作答 chip（原型 `.chip`，design-gaps G-50 登記不併入 Chip）；Chip 是第一步的選取 chip 群組",
+  },
+  {
+    file: "frontend/src/features/task-management/task-new/label-config/settings/toggle-card.tsx",
+    component: "card",
+    reason:
+      "第二步的開關欄位（原型 `.schema-toggle-card`，整張是一個 label 加 Switch）；Card 是頁面上的區塊容器",
+  },
+  {
+    file: "frontend/src/features/task-management/task-new/step-three-skeleton.tsx",
     component: "skeleton",
-    reason: "第二步只有標題的卡片（card.md），不是載入中的佔位骨架",
+    reason: "第三步只有標題的卡片（card.md），不是載入中的佔位骨架",
+  },
+  {
+    file: "frontend/src/features/task-management/task-new/label-config/step-two-card.tsx",
+    component: "card",
+    reason:
+      "第二步的步驟卡片，經 basic-info-card.tsx 的 StepCard 沿用 components/ui/card；名稱裡的 card 不是另一份 Card",
   },
 ];
 

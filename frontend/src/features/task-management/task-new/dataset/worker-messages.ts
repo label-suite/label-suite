@@ -53,7 +53,9 @@ import {
   type TurnKeyFlags,
   type TurnShape,
 } from "./record-views";
-import { SUMMARY_BUDGET, payloadWeight } from "./summary-budget";
+import { isFirstRecord } from "./first-record-check";
+import { MAX_COLUMNS, count, exact, finite, list, pair, text } from "./message-guards";
+import { SUMMARY_BUDGET, summaryWeight } from "./summary-budget";
 
 /** What the page sends a Worker. */
 export type DatasetWorkerRequest =
@@ -87,7 +89,7 @@ export type DatasetWorkerMessage =
 /** How many record sources a summary may list (the Worker keeps the best ones). */
 export const MAX_CANDIDATES = MAX_SOURCE_CANDIDATES;
 /** How many columns a summary may describe; a wider dataset is unreadable. */
-export const MAX_COLUMNS = 1_000;
+export { MAX_COLUMNS };
 /** How many characters a column name or a path step may have. */
 export const MAX_NAME = 1_000;
 /** How many steps a record source's path may have. */
@@ -102,43 +104,6 @@ const BLOCK_REASONS: readonly OutcomeBlockReason[] = [
   "unreadable",
 ];
 const VALUE_TYPES: readonly ValueType[] = ["string", "number", "boolean", "array", "object"];
-
-/** A plain object with exactly `keys`. */
-function exact(
-  value: unknown,
-  keys: readonly string[],
-): value is Readonly<Record<string, unknown>> {
-  if (!isPlainObject(value)) return false;
-  const own = Object.keys(value);
-  return own.length === keys.length && keys.every((key) => Object.hasOwn(value, key));
-}
-
-/** A string of at most `max` characters; a cut text adds its ellipsis. */
-function text(value: unknown, max: number): value is string {
-  return typeof value === "string" && value.length <= max + 1;
-}
-
-function count(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-}
-
-function finite(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
-
-/** An array of at most `max` items, each passing `item`. */
-function list<T>(value: unknown, max: number, item: (entry: unknown) => entry is T): value is T[] {
-  return Array.isArray(value) && value.length <= max && value.every(item);
-}
-
-/** A `[name, value]` pair. */
-function pair<T>(
-  value: unknown,
-  nameMax: number,
-  item: (entry: unknown) => entry is T,
-): value is [string, T] {
-  return Array.isArray(value) && value.length === 2 && text(value[0], nameMax) && item(value[1]);
-}
 
 function isName(value: unknown): value is string {
   return typeof value === "string" && value.length <= MAX_NAME;
@@ -272,6 +237,7 @@ function isSourceSummary(value: unknown): value is SourceSummary {
       "tableRows",
       "titleRows",
       "shapeRows",
+      "firstRecord",
     ]) &&
     count(value.count) &&
     list(value.columns, MAX_COLUMNS, isName) &&
@@ -281,7 +247,8 @@ function isSourceSummary(value: unknown): value is SourceSummary {
     list(value.tableRows, TABLE_ROWS, isTableRow) &&
     list(value.titleRows, TITLE_ROWS, isTitleRow) &&
     list(value.shapeRows, SHAPE_ROWS, isShapeRow) &&
-    payloadWeight(value) <= SUMMARY_BUDGET
+    isFirstRecord(value.firstRecord, value.columns.length) &&
+    summaryWeight(value) <= SUMMARY_BUDGET
   );
 }
 
@@ -292,7 +259,7 @@ function readSummary(value: unknown): FileSummary | null {
   if (sourcePath !== null && !isPath(sourcePath)) return null;
   if (source !== null && !isSourceSummary(source)) return null;
   // The budget covers the whole summary, not only its source.
-  if (payloadWeight(value) > SUMMARY_BUDGET) return null;
+  if (summaryWeight(value) > SUMMARY_BUDGET) return null;
   return { candidates, sourcePath, source };
 }
 

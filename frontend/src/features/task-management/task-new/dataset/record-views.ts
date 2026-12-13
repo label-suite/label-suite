@@ -12,8 +12,14 @@
  *   joined text (`TITLE_TEXT_MAX`), and the `id` text;
  * - dialogue detection's first 20 rows: per column only the structure of its
  *   turns (sub-field names and what their values are), at most
- *   `TURN_KEYS_MAX` sub-fields.
+ *   `TURN_KEYS_MAX` sub-fields;
+ * - step two's preview of the first record (task-new-output-settings design
+ *   D4): per column a string's first `PREVIEW_TEXT_MAX` characters, any other
+ *   value's indented JSON as far, and an object array's first
+ *   `PREVIEW_TURNS_MAX` turns. Built per column, not per role, so changing a
+ *   role in step one never reads the file again.
  */
+import { boundedJson } from "./bounded-json";
 import { isPlainObject, type DatasetRecord } from "./record-source";
 
 /**
@@ -37,6 +43,12 @@ export const KEY_NAME_MAX = 200;
 export const TABLE_ROWS = 2;
 export const TITLE_ROWS = 3;
 export const SHAPE_ROWS = 20;
+/** How many characters of a first-record value step two's preview keeps. */
+export const PREVIEW_TEXT_MAX = 500;
+/** How many turns of a first-record dialogue the preview keeps. */
+export const PREVIEW_TURNS_MAX = 50;
+/** How many characters of one turn's sub-field value the preview keeps. */
+export const PREVIEW_TURN_TEXT_MAX = 500;
 
 /** What a table cell shows: an array's length (worded by the page) or a text. */
 export type CellSummary = { kind: "array"; length: number } | { kind: "text"; text: string };
@@ -92,6 +104,40 @@ export type TurnShape = { keys: [string, TurnKeyFlags][] } | null;
 
 /** One detection row: the columns whose value is neither absent nor null. */
 export type ShapeRow = [string, TurnShape][];
+
+/** A dialogue column's turns in the first record. */
+export interface FirstRecordTurns {
+  /** How many turns the column has. */
+  count: number;
+  /** The first turns, each its string, number (as text) and null sub-fields. */
+  turns: [string, string | null][][];
+  /** Some turn lost a sub-field or characters, or the budget dropped turns. */
+  truncated: boolean;
+}
+
+/**
+ * One column's value in the first record: a string (`text`), any other value
+ * as indented JSON (`raw`, with `turns` for an object array), `empty` when the
+ * record lacks it or holds null, or `omitted` when the summary had no room for
+ * it (summary-budget.ts). `omitted` is not empty: the value is only not here.
+ */
+export type FirstRecordCell =
+  | { kind: "text"; text: string; length: number; truncated: boolean }
+  | {
+      kind: "raw";
+      json: string;
+      length: number;
+      truncated: boolean;
+      turns: FirstRecordTurns | null;
+    }
+  | { kind: "empty" }
+  | { kind: "omitted" };
+
+/** The first record for step two's preview: one cell per `SourceSummary.columns` entry. */
+export interface FirstRecordView {
+  /** The cells, in the columns' order; the names are not repeated. */
+  cells: FirstRecordCell[];
+}
 
 /** `text` cut at `max` characters with an ellipsis, never splitting a surrogate pair. */
 export function capText(text: string, max: number): string {
@@ -244,4 +290,72 @@ export function shapeRow(record: DatasetRecord): ShapeRow {
   return Object.entries(record)
     .filter(([, value]) => value !== undefined && value !== null)
     .map(([column, value]) => [column, turnShape(value)]);
+}
+
+/** `text`'s first `max` UTF-16 units, never ending inside a surrogate pair. */
+export function headOf(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const end = /[\uD800-\uDBFF]/.test(text.charAt(max - 1)) ? max - 1 : max;
+  return text.slice(0, end);
+}
+
+/** One turn's string, number and null sub-fields; whether any was dropped or cut. */
+function previewTurn(turn: unknown): { entries: [string, string | null][]; cut: boolean } {
+  if (!isPlainObject(turn)) return { entries: [], cut: true };
+  const entries: [string, string | null][] = [];
+  let cut = false;
+  for (const [key, value] of Object.entries(turn)) {
+    if (entries.length >= TURN_KEYS_MAX || key.length > KEY_NAME_MAX) {
+      cut = true;
+      continue;
+    }
+    if (value === null) entries.push([key, null]);
+    else if (typeof value === "string" || typeof value === "number") {
+      const text = String(value);
+      const kept = headOf(text, PREVIEW_TURN_TEXT_MAX);
+      if (kept.length < text.length) cut = true;
+      entries.push([key, kept]);
+    }
+  }
+  return { entries, cut };
+}
+
+function previewTurns(items: readonly unknown[]): FirstRecordTurns {
+  const kept = items.slice(0, PREVIEW_TURNS_MAX).map(previewTurn);
+  return {
+    count: items.length,
+    turns: kept.map((turn) => turn.entries),
+    truncated: kept.some((turn) => turn.cut),
+  };
+}
+
+function firstRecordCell(value: unknown): FirstRecordCell {
+  if (value === undefined || value === null) return { kind: "empty" };
+  if (typeof value === "string") {
+    const text = headOf(value, PREVIEW_TEXT_MAX);
+    return { kind: "text", text, length: value.length, truncated: text.length < value.length };
+  }
+  // Never the whole JSON: a huge nested value would cost the Worker its memory.
+  const { text, truncated } = boundedJson(value, PREVIEW_TEXT_MAX);
+  const json = headOf(text, PREVIEW_TEXT_MAX);
+  return {
+    kind: "raw",
+    json,
+    // Exact when the whole JSON fit; when cut, at least the characters read (design D4).
+    length: text.length,
+    truncated,
+    turns: isObjectArray(value) ? previewTurns(value) : null,
+  };
+}
+
+/** Step two's view of a source's first record, one cell per column of `columns`. */
+export function firstRecordView(
+  record: DatasetRecord,
+  columns: readonly string[],
+): FirstRecordView {
+  return {
+    cells: columns.map((column) =>
+      firstRecordCell(Object.hasOwn(record, column) ? record[column] : undefined),
+    ),
+  };
 }

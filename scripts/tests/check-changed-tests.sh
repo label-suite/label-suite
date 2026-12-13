@@ -161,6 +161,56 @@ harness_calls | grep -q -- '--fix' && fail "eslint was invoked in a mode that re
 grep -q 'PASS: node scripts/check-component-reuse.mjs' "$TMP/err" \
   || fail "a .ts change did not run the component reuse check: $(cat "$TMP/err")"
 
+# Many changed files: Windows runs `pnpm exec eslint` through cmd.exe, whose
+# command line stops at 8,191 characters ("The command line is too long"), so
+# eslint gets the files in batches, every file exactly once.
+mkdir -p "$REPO/frontend/src/features/a-rather-long-feature-directory-name/nested"
+many=()
+for n in $(seq 1 150); do
+  rel="frontend/src/features/a-rather-long-feature-directory-name/nested/component-file-number-$n.tsx"
+  seed "$rel" 'export const x = 1;'
+  many+=("$rel")
+done
+harness_reset_calls
+rc=$(files "${many[@]}")
+[ "$rc" = "0" ] || fail "a 150-file .tsx change did not exit 0 (got $rc)"
+eslint_calls=$(harness_calls | grep 'exec eslint -- ')
+[ "$(printf '%s\n' "$eslint_calls" | wc -l | tr -d ' ')" -gt 1 ] \
+  || fail "150 long paths went to eslint in one command line"
+while IFS= read -r call; do
+  [ "${#call}" -le 6000 ] || fail "an eslint command line is ${#call} characters, past the cmd.exe budget"
+done <<<"$eslint_calls"
+for n in $(seq 1 150); do
+  [ "$(printf '%s\n' "$eslint_calls" | grep -oF "/component-file-number-$n.tsx" | wc -l | tr -d ' ')" = "1" ] \
+    || fail "component-file-number-$n.tsx was not linted exactly once"
+done
+batch_count=$(printf '%s\n' "$eslint_calls" | wc -l | tr -d ' ')
+
+# A failing middle batch fails the run, and every batch still runs. The fake
+# pnpm is wrapped so only the batch holding file 75 exits 1.
+# The fake keeps its own name (it reads its settings by it), in a side directory.
+mkdir -p "$TMP/real-pnpm"
+mv "$HARNESS_BIN/pnpm" "$TMP/real-pnpm/pnpm"
+cat > "$HARNESS_BIN/pnpm" <<WRAP
+#!/usr/bin/env bash
+"$TMP/real-pnpm/pnpm" "\$@"
+code=\$?
+case " \$* " in *eslint*component-file-number-75.tsx*) exit 1 ;; esac
+exit "\$code"
+WRAP
+chmod +x "$HARNESS_BIN/pnpm"
+harness_reset_calls
+rc=$(files "${many[@]}")
+[ "$rc" = "1" ] || fail "a failing middle eslint batch did not make the run exit 1 (got $rc)"
+failed_calls=$(harness_calls | grep -c 'exec eslint -- ')
+[ "$failed_calls" = "$batch_count" ] \
+  || fail "after a failing batch only $failed_calls of $batch_count eslint batches ran"
+grep -qE '^FAIL: eslint \([0-9]+/[0-9]+\)' "$TMP/err" || fail "the failing batch was not reported: $(cat "$TMP/err")"
+[ "$(grep -cE '^PASS: eslint \([0-9]+/[0-9]+\)' "$TMP/err")" = "$((batch_count - 1))" ] \
+  || fail "the other batches were not all reported as passing: $(grep eslint "$TMP/err")"
+mv "$TMP/real-pnpm/pnpm" "$HARNESS_BIN/pnpm"
+for rel in "${many[@]}"; do rm -f "$REPO/$rel"; done
+
 # An enabled layer whose runner is missing is an explicit failure, not NA.
 harness_reset_calls
 rc=$( ( cd "$REPO" && PATH="$NODE_ONLY:/usr/bin:/bin" "$CHECKER" --files frontend/src/a.ts >"$TMP/out" 2>"$TMP/err" ); echo $? )

@@ -367,7 +367,33 @@ if [ "${#TS_FILES[@]}" -gt 0 ]; then
       fi
       TS_RUN=(pnpm -C "$CONTENT_ROOT/frontend" exec)
       run_tool "tsc -b" "${TS_RUN[@]}" tsc -b
-      run_tool "eslint" "${TS_RUN[@]}" eslint -- "${TS_REL[@]}"
+      # Batches, not one call: on Windows `pnpm exec` runs eslint through
+      # cmd.exe, whose command line stops at 8,191 characters ("The command
+      # line is too long"), and a change of a hundred files passes that. Each
+      # batch keeps its file arguments under ESLINT_ARG_BUDGET characters, well
+      # inside the limit with the runner's own prefix; every file is in exactly
+      # one batch, so the verdict is the same as one call's.
+      # Batches are index ranges of TS_REL (bash 3.2 has no mapfile).
+      ESLINT_ARG_BUDGET=4000
+      starts=(0)
+      size=0
+      for i in "${!TS_REL[@]}"; do
+        rel="${TS_REL[$i]}"
+        if [ "$size" -gt 0 ] && [ $((size + ${#rel} + 1)) -gt "$ESLINT_ARG_BUDGET" ]; then
+          starts+=("$i")
+          size=0
+        fi
+        size=$((size + ${#rel} + 1))
+      done
+      starts+=("${#TS_REL[@]}")
+      batch_count=$(( ${#starts[@]} - 1 ))
+      for ((b = 0; b < batch_count; b++)); do
+        from=${starts[$b]}
+        count=$(( ${starts[$((b + 1))]} - from ))
+        label="eslint"
+        [ "$batch_count" -gt 1 ] && label="eslint ($((b + 1))/$batch_count)"
+        run_tool "$label" "${TS_RUN[@]}" eslint -- "${TS_REL[@]:$from:$count}"
+      done
     fi
     # A whole-tree check, like tsc -b: a component file is judged against
     # every design-system spec, not only against the files that changed. It

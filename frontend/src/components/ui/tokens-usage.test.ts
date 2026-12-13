@@ -28,14 +28,17 @@ const PALETTE_CLASS =
  * (login-auth-guard 6.3), dialog (sidebar-nav D9), metric (dashboard-shell D7),
  * popover and toast (workspace-tabs D11), switch (profile-settings P-D8), and
  * content-tabs, data-table, list-toolbar, pagination and sheet (user-management D11),
- * and chip and progress (task-new-basics D8).
+ * chip and progress (task-new-basics D8), and accordion, color-dot, tooltip and
+ * textarea (task-new-output-settings D7).
  */
 const PRIMITIVES = [
+  "./accordion.tsx",
   "./alert.tsx",
   "./badge.tsx",
   "./button.tsx",
   "./card.tsx",
   "./chip.tsx",
+  "./color-dot.tsx",
   "./content-tabs.tsx",
   "./data-table.tsx",
   "./dialog.tsx",
@@ -51,7 +54,9 @@ const PRIMITIVES = [
   "./sheet.tsx",
   "./skeleton.tsx",
   "./switch.tsx",
+  "./textarea.tsx",
   "./toast.tsx",
+  "./tooltip.tsx",
 ];
 
 describe("components/ui uses only semantic variables", () => {
@@ -59,7 +64,7 @@ describe("components/ui uses only semantic variables", () => {
     .filter((path) => !path.endsWith(".test.tsx"))
     .sort();
 
-  it("holds exactly the twenty-one primitives", () => {
+  it("holds exactly the twenty-five primitives", () => {
     expect(primitives).toEqual(PRIMITIVES);
   });
 
@@ -297,6 +302,17 @@ export const PX_EXCEPTIONS: ReadonlyArray<PxException> = [
     file: "toast.tsx",
     literal: "ring-[3px]",
     reason: FOCUS_RING_REASON,
+  },
+  {
+    file: "textarea.tsx",
+    literal: "ring-[3px]",
+    reason: FOCUS_RING_REASON,
+  },
+  {
+    file: "tooltip.tsx",
+    literal: "text-[11px]",
+    reason:
+      'The help button\'s "?" is 11px (tooltip.md, task-config.css .field-help-tooltip) and the type scale starts at 12px, which would crowd the 16px circle.',
   },
   {
     file: "toast.tsx",

@@ -1,0 +1,418 @@
+{
+  "commonFields": [
+    {
+      "key": "allow_bypass",
+      "kind": "boolean",
+      "required": false,
+      "label": {
+        "zh-TW": "允許無法判定 (Bypass)",
+        "en": "Allow \"Unable to determine (Bypass)\""
+      },
+      "default": true
+    }
+  ],
+  "outputTypes": [
+    {
+      "key": "sequence_tagging",
+      "preview": "span_tagging",
+      "rendersInput": true,
+      "rendersEvidence": false,
+      "showsPreviewTitle": false,
+      "previewOrder": 10,
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true,
+          "label": {
+            "zh-TW": "標籤類型",
+            "en": "Label types"
+          },
+          "addLabel": {
+            "zh-TW": "新增標籤類型",
+            "en": "Add label type"
+          },
+          "default": [
+            {
+              "name": "PER",
+              "color": "#EC4899"
+            },
+            {
+              "name": "ORG",
+              "color": "#14B8A6"
+            },
+            {
+              "name": "LOC",
+              "color": "#0EA5E9"
+            }
+          ]
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "label": {
+            "zh-TW": "選取吸附",
+            "en": "Selection snapping"
+          },
+          "hint": {
+            "zh-TW": "只影響拖曳圈選的落點，不影響儲存的字元 offset；切換不會使既有標記失效。",
+            "en": "Affects only where a drag selection lands, never the stored character offsets; switching never invalidates existing spans."
+          },
+          "options": [
+            {
+              "value": "character",
+              "label": {
+                "zh-TW": "字元（Character）",
+                "en": "Character"
+              }
+            },
+            {
+              "value": "word",
+              "label": {
+                "zh-TW": "詞（Word）",
+                "en": "Word"
+              }
+            }
+          ],
+          "default": "character"
+        }
+      ],
+      "rejectedKeys": [
+        {
+          "key": "allow_overlapping",
+          "message": {
+            "zh-TW": "序列標註永遠不重疊，不接受「允許重疊標記」，請移除這個設定。",
+            "en": "Sequence tagging never overlaps and does not accept allow_overlapping. Remove the key."
+          }
+        }
+      ],
+      "retiredKeys": []
+    },
+    {
+      "key": "entity_recognition",
+      "preview": "entity_spans",
+      "rendersInput": true,
+      "rendersEvidence": false,
+      "showsPreviewTitle": true,
+      "previewOrder": 20,
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true,
+          "label": {
+            "zh-TW": "實體類型",
+            "en": "Entity types"
+          },
+          "addLabel": {
+            "zh-TW": "新增實體類型",
+            "en": "Add entity type"
+          },
+          "default": [
+            {
+              "name": "target",
+              "color": "#EC4899"
+            },
+            {
+              "name": "aspect",
+              "color": "#14B8A6"
+            },
+            {
+              "name": "opinion",
+              "color": "#0EA5E9"
+            }
+          ]
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "label": {
+            "zh-TW": "選取吸附",
+            "en": "Selection snapping"
+          },
+          "hint": {
+            "zh-TW": "只影響拖曳圈選的落點，不影響儲存的字元 offset；切換不會使既有標記失效。",
+            "en": "Affects only where a drag selection lands, never the stored character offsets; switching never invalidates existing spans."
+          },
+          "options": [
+            {
+              "value": "character",
+              "label": {
+                "zh-TW": "字元（Character）",
+                "en": "Character"
+              }
+            },
+            {
+              "value": "word",
+              "label": {
+                "zh-TW": "詞（Word）",
+                "en": "Word"
+              }
+            }
+          ],
+          "default": "character"
+        },
+        {
+          "key": "allow_overlapping",
+          "kind": "boolean",
+          "required": false,
+          "label": {
+            "zh-TW": "允許重疊標記",
+            "en": "Allow overlapping spans"
+          },
+          "default": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    {
+      "key": "relation_identification",
+      "preview": "relation_triples",
+      "rendersInput": true,
+      "rendersEvidence": false,
+      "showsPreviewTitle": true,
+      "previewOrder": 30,
+      "fields": [
+        {
+          "key": "relation_types",
+          "kind": "tag_list",
+          "required": false,
+          "label": {
+            "zh-TW": "語意類型標籤",
+            "en": "Semantic relation types"
+          },
+          "hint": {
+            "zh-TW": "輸入語意類型（如 causes、bodyLocation）後按 Enter",
+            "en": "Type semantic relation type (e.g. causes, bodyLocation) and press Enter"
+          },
+          "placeholder": null,
+          "default": []
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    {
+      "key": "single_label",
+      "preview": "single_choice",
+      "rendersInput": false,
+      "rendersEvidence": false,
+      "showsPreviewTitle": true,
+      "previewOrder": 40,
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_list",
+          "required": true,
+          "label": {
+            "zh-TW": "標籤選項",
+            "en": "Label options"
+          },
+          "addLabel": {
+            "zh-TW": "新增標籤",
+            "en": "Add label"
+          },
+          "default": [
+            {
+              "name": "positive",
+              "color": "#10B981"
+            },
+            {
+              "name": "neutral",
+              "color": "#F59E0B"
+            },
+            {
+              "name": "negative",
+              "color": "#EC4899"
+            }
+          ]
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    {
+      "key": "multi_label",
+      "preview": "tree_choice",
+      "rendersInput": false,
+      "rendersEvidence": false,
+      "showsPreviewTitle": true,
+      "previewOrder": 50,
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true,
+          "label": {
+            "zh-TW": "標籤選項",
+            "en": "Label options"
+          },
+          "addLabel": {
+            "zh-TW": "新增根標籤",
+            "en": "Add root label"
+          },
+          "default": [
+            {
+              "id": "emotion",
+              "name": "emotion",
+              "color": null,
+              "children": []
+            },
+            {
+              "id": "surprise",
+              "name": "surprise",
+              "color": "#F59E0B",
+              "children": []
+            }
+          ]
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "label": {
+            "zh-TW": "最多可選數量（0 = 不限）",
+            "en": "Max selections (0 = unlimited)"
+          },
+          "minimum": 0,
+          "integer": true,
+          "default": 0
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    {
+      "key": "single_dimension",
+      "preview": "slider",
+      "rendersInput": false,
+      "rendersEvidence": false,
+      "showsPreviewTitle": true,
+      "previewOrder": 60,
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "label": {
+            "zh-TW": "維度設定",
+            "en": "Dimension settings"
+          },
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          },
+          "default": {
+            "name": "score",
+            "min": 1,
+            "max": 5,
+            "step": 1
+          }
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    {
+      "key": "multi_dimension",
+      "preview": "slider_list",
+      "rendersInput": false,
+      "rendersEvidence": false,
+      "showsPreviewTitle": true,
+      "previewOrder": 70,
+      "fields": [
+        {
+          "key": "dimensions",
+          "kind": "dimension_list",
+          "required": true,
+          "label": {
+            "zh-TW": "維度設定",
+            "en": "Dimension settings"
+          },
+          "minItems": 1,
+          "default": [
+            {
+              "name": "valence",
+              "min": 1,
+              "max": 9,
+              "step": 1
+            },
+            {
+              "name": "arousal",
+              "min": 1,
+              "max": 9,
+              "step": 1
+            }
+          ]
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    {
+      "key": "free_text",
+      "preview": "free_text",
+      "rendersInput": true,
+      "rendersEvidence": true,
+      "showsPreviewTitle": false,
+      "previewOrder": 90,
+      "fields": [
+        {
+          "key": "input_instruction",
+          "kind": "text",
+          "required": true,
+          "label": {
+            "zh-TW": "輸入區說明",
+            "en": "Input section instruction"
+          },
+          "hint": {
+            "zh-TW": "顯示在輸入內容上方，告訴標記員要閱讀或處理什麼。例：請閱讀以下文章",
+            "en": "Shown above the input content to explain what annotators should read or process. Example: Read the following article"
+          },
+          "maxLength": 100,
+          "default": {
+            "zh-TW": "請閱讀以下內容",
+            "en": "Read the following content"
+          }
+        },
+        {
+          "key": "output_instruction",
+          "kind": "text",
+          "required": true,
+          "label": {
+            "zh-TW": "作答區說明",
+            "en": "Response section instruction"
+          },
+          "hint": {
+            "zh-TW": "顯示在自由文字欄位上方，告訴標記員要輸入什麼。例：請用一句話摘要文章重點",
+            "en": "Shown above the free-text field to explain what annotators should enter. Example: Summarize the article in one sentence"
+          },
+          "maxLength": 100,
+          "default": {
+            "zh-TW": "請輸入回答",
+            "en": "Enter your response"
+          }
+        },
+        {
+          "key": "max_length",
+          "kind": "number",
+          "required": false,
+          "label": {
+            "zh-TW": "最大字數",
+            "en": "Max length"
+          },
+          "minimum": 1,
+          "integer": true,
+          "default": 512
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": ["show_reference", "show_reference_to_annotator"]
+    }
+  ]
+}

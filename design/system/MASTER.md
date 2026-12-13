@@ -55,7 +55,7 @@
 
 | 規格檔 | React 檔案（`frontend/src/` 底下） | dev-gallery 錨點 |
 | :--- | :--- | :--- |
-| [accordion.md](components/accordion.md) | 未實作 | 無 |
+| [accordion.md](components/accordion.md) | `components/ui/accordion.tsx` | `#accordion` |
 | [alert-banner.md](components/alert-banner.md) | `components/ui/alert.tsx` | `#alert` |
 | [app-shell.md](components/app-shell.md) | `components/app-shell/app-shell.tsx` | 無 |
 | [auth-card.md](components/auth-card.md) | `features/auth/auth-card.tsx` | 無 |
@@ -67,13 +67,13 @@
 | [button.md](components/button.md) | `components/ui/button.tsx` | `#button` |
 | [card.md](components/card.md) | `components/ui/card.tsx` | `#card` |
 | [chip.md](components/chip.md) | `components/ui/chip.tsx` | `#chip` |
-| [color-dot.md](components/color-dot.md) | 未實作 | 無 |
+| [color-dot.md](components/color-dot.md) | `components/ui/color-dot.tsx` | `#color-dot` |
 | [content-tabs.md](components/content-tabs.md) | `components/ui/content-tabs.tsx` | `#content-tabs` |
 | [data-table.md](components/data-table.md) | `components/ui/data-table.tsx` | `#data-table` |
 | [date-range-picker.md](components/date-range-picker.md) | 未實作 | 無 |
 | [divider.md](components/divider.md) | `components/ui/separator.tsx` | `#separator` |
 | [empty-state.md](components/empty-state.md) | `components/ui/empty.tsx` | `#states` |
-| [input.md](components/input.md) | `components/ui/input.tsx` | `#input` |
+| [input.md](components/input.md) | `components/ui/input.tsx`、`components/ui/textarea.tsx`（`.input-textarea`） | `#input` |
 | [lang-toggle.md](components/lang-toggle.md) | `components/language-toggle.tsx` | 無 |
 | [list-toolbar.md](components/list-toolbar.md) | `components/ui/list-toolbar.tsx` | `#list-toolbar` |
 | [metric.md](components/metric.md) | `components/ui/metric.tsx` | `#metric` |
@@ -92,7 +92,7 @@
 | [theme-toggle.md](components/theme-toggle.md) | `components/theme-toggle.tsx` | 無 |
 | [toast.md](components/toast.md) | `components/ui/toast.tsx` | `#toast` |
 | [toggle-switch.md](components/toggle-switch.md) | `components/ui/switch.tsx` | `#switch` |
-| [tooltip.md](components/tooltip.md) | 未實作 | 無 |
+| [tooltip.md](components/tooltip.md) | `components/ui/tooltip.tsx` | `#tooltip` |
 
 `components/ui/label.tsx` 與 `components/ui/popover.tsx` 在展示頁有區塊（`#label`、`#popover`），但目前沒有對應的規格檔。
 

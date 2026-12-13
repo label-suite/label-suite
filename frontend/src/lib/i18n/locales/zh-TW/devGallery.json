@@ -12,13 +12,16 @@
     "switch": "Switch",
     "badge": "Badge",
     "chip": "Chip",
+    "color-dot": "Color Dot",
     "alert": "Alert",
     "card": "Card",
     "metric": "Metric",
     "separator": "Separator",
+    "accordion": "Accordion",
     "dialog": "Dialog",
     "popover": "Popover",
     "toast": "Toast",
+    "tooltip": "Tooltip",
     "states": "Skeleton · Empty",
     "progress": "Progress",
     "blocked": "無權限與找不到",
@@ -208,5 +211,30 @@
   "progress": {
     "meta": "填充一律 CTA 色，名稱由使用處提供",
     "label": "讀取 sample.json"
+  },
+  "textarea": {
+    "label": "多行文字",
+    "placeholder": "可以換行，往下拉可加高"
+  },
+  "colorDot": {
+    "meta": "顏色由使用處傳入",
+    "name": "PER"
+  },
+  "accordion": {
+    "meta": "多個面板可同時展開；Enter 或 Space 切換",
+    "first": {
+      "title": "第一個面板",
+      "body": "展開時，這裡的欄位才在 Tab 順序裡。"
+    },
+    "second": {
+      "title": "第二個面板",
+      "body": "和第一個面板各自展開、收合。"
+    }
+  },
+  "tooltip": {
+    "meta": "滑過或聚焦時出現，Esc 收起",
+    "field": "輸入區說明",
+    "trigger": "說明",
+    "body": "說明泡泡在觸發鈕上方，按 Esc 收起。"
   }
 }

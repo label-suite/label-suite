@@ -378,6 +378,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-12 | CI 的 `e2e` job 上限由 30 分鐘改為 40 分鐘（[T8](#t8-e2e-的選擇器設定與等待)）；理由是全套旅程在 CI 已跑到約 27 分鐘，加上執行機約 3 分鐘的快慢差異就會在上限前被取消 | `e2e` job 上限 30 分鐘 | [#760](https://github.com/label-suite/label-suite/issues/760) |
 | 2026-12-12 | 後端 job 的輸入雜湊已有通過紀錄時略過檢查步驟、重用當時的覆蓋率檔並以成功結束；紀錄只在測試全部通過（含不得有 skipped 的檢查）後寫入，`coverage` 照常合併三份實測資料（[T10](#t10-覆蓋率)） | 每次都重跑後端測試 | [#1039](https://github.com/label-suite/label-suite/issues/1039) |
 | 2026-12-12 | 只改前端的 PR 不跑後端測試，`coverage` 以 `--skip-backend` 只比前端、後端沿用基準值，基準檔仍須不低於 base；後端 job 失敗或只略過一部分時 `coverage` 失敗（[T10](#t10-覆蓋率)） | `coverage` 一律等三個後端 job 成功才執行，後端 job 失敗時 `coverage` 略過 | [#1039](https://github.com/label-suite/label-suite/issues/1039) |
 | 2026-12-04 | 後端兩個資料庫 job 以 `pytest-xdist` 的 `-n auto` 平行執行，PostgreSQL 輪每個行程使用自己的 `<基底>_gw<n>` 資料庫，`backend-redis` 維持單一行程；T5 的平行安全性改由 CI 檢查（[T4](#t4-integration-的真實邊界)、[T5](#t5-隔離清理與生命週期)、[T9](#t9-開發前要落實的自動-gate)） | 兩個資料庫 job 單一行程執行，T5 的檢查方式標「待建置」 | [#938](https://github.com/label-suite/label-suite/issues/938) |

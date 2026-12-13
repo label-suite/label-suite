@@ -1,6 +1,6 @@
 /**
  * The whole New Task body (ui-design §元件樹 TaskNewView, §離開確認視窗; spec
- * task-creation 「四個步驟的操作列與第二步骨架」「進入新增任務時先確認權限再顯示精靈」
+ * task-creation 「四個步驟的操作列與第三步骨架」「進入新增任務時先確認權限再顯示精靈」
  * 「建立選項讀取失敗時顯示可重試的面板」「取消與關閉頁籤共用離開確認」). The page
  * layer (tab marks, the blocked screen, leaving) is group 5's.
  */
@@ -146,7 +146,7 @@ describe("TaskNewView", () => {
 
     const stepTwo = screen.getByRole("heading", { level: 2, name: "標記設定檔" });
     expect(stepTwo).toHaveFocus();
-    expect(screen.getByRole("button", { name: "下一步" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "下一步" })).toBeEnabled();
     expect(screen.queryByRole("textbox", { name: "任務名稱" })).toBeNull();
     const steps = within(screen.getByRole("list", { name: "建立步驟" })).getAllByRole("listitem");
     expect(steps.find((step) => step.getAttribute("aria-current") === "step")).toHaveTextContent(

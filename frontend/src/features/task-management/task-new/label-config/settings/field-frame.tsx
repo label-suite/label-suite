@@ -1,0 +1,80 @@
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Label } from "@/components/ui/label";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+
+/** Props of {@link FieldFrame}. */
+export interface FieldFrameProps {
+  /** The control's id; the label points at it. Null for a group without one control. */
+  htmlFor: string | null;
+  /** The label's id, for a group named by it. */
+  labelId: string;
+  /** The field's label from the declaration. */
+  label: string;
+  /** Required fields show a star. */
+  required: boolean;
+  /** The hint from the declaration, shown below the control. */
+  hint: string | null;
+  /** The hint's id, for the control's description. */
+  hintId: string;
+  /** Show the hint in a 「?」 tooltip beside the label instead of below the control. */
+  hintAsHelp?: boolean;
+  /** The control. */
+  children: ReactNode;
+}
+
+const LABEL_CLASSES = "text-(length:--text-label) font-medium text-foreground";
+
+/**
+ * One settings field (ui-design §設定面板, §元件與 design token「欄位標籤、必填星號、提示」):
+ * the label with a required star (and, for the instructions, a 「?」 help
+ * button), the control, and the hint in the muted meta size below it.
+ */
+export function FieldFrame({
+  htmlFor,
+  labelId,
+  label,
+  required,
+  hint,
+  hintId,
+  hintAsHelp = false,
+  children,
+}: FieldFrameProps) {
+  const { t } = useTranslation("taskNew");
+  const star = required ? (
+    <span aria-hidden="true" className="text-error">
+      *
+    </span>
+  ) : null;
+
+  return (
+    <div className="flex flex-col gap-(--space-xs)">
+      <div className="flex items-center gap-(--space-xs)">
+        {htmlFor === null ? (
+          <span id={labelId} className={LABEL_CLASSES}>
+            {label}
+            {star}
+          </span>
+        ) : (
+          <Label id={labelId} htmlFor={htmlFor} className={`gap-0.5 ${LABEL_CLASSES}`}>
+            {label}
+            {star}
+          </Label>
+        )}
+        {hintAsHelp && hint !== null ? (
+          <Tooltip>
+            <TooltipTrigger aria-label={t("labelConfig.help", { field: label })}>?</TooltipTrigger>
+            <TooltipContent>{hint}</TooltipContent>
+          </Tooltip>
+        ) : null}
+      </div>
+      {children}
+      {!hintAsHelp && hint !== null ? (
+        <p id={hintId} className="text-(length:--text-meta) text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
