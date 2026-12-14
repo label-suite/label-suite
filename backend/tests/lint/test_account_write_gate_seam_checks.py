@@ -316,6 +316,47 @@ REVOCATION_SAMPLES: list[tuple[str, str, str]] = [
         "        return 0\n",
     ),
     (
+        "assigned-revoke-all",
+        "sample.py",
+        "from app.modules.account.service.session import SessionRevocation\n\n\n"
+        "async def quiet(self: object, account: object, now: object) -> int:\n"
+        "    return 0\n\n\n"
+        "class Quiet(SessionRevocation):\n"
+        "    revoke_all = quiet\n",
+    ),
+    (
+        "annotated-revoke-others",
+        "sample.py",
+        "from collections.abc import Callable\n\n\n"
+        "class Quiet:\n"
+        "    revoke_others: Callable[..., object] = print\n",
+    ),
+    (
+        "tuple-assigned-revoke-all",
+        "sample.py",
+        "class Quiet:\n    revoke_all, other = print, print\n",
+    ),
+    (
+        "revoke-all-bound-under-if",
+        "sample.py",
+        "class Quiet:\n    if True:\n        revoke_all = print\n",
+    ),
+    (
+        "revoke-all-imported-into-a-class",
+        "sample.py",
+        "class Quiet:\n    from builtins import print as revoke_all\n",
+    ),
+    (
+        "attribute-set-from-outside",
+        "sample.py",
+        "class Quiet: ...\n\n\nQuiet.revoke_all = print\n",
+    ),
+    (
+        "setattr-literal",
+        "sample.py",
+        'class Quiet: ...\n\n\nsetattr(Quiet, "revoke_others", print)\n',
+    ),
+    (
         "protocol-outside-the-session-file",
         "sample.py",
         "from typing import Protocol\n\n\n"
@@ -371,8 +412,17 @@ def test_a_class_inheriting_an_interface_in_the_session_file_is_reported() -> No
         "class GoogleSignInSessions(typing.Protocol):\n"
         "    async def revoke_all(self, account: object, now: object) -> int: ...\n\n"
         "    async def revoke_others(self, account: object, now: object) -> int: ...\n",
+        "class SessionService:\n"
+        "    async def _revoke(self, account: object, now: object) -> int:\n"
+        "        return 0\n\n"
+        "    revoke_all = _revoke\n",
     ],
-    ids=["session-service", "protocol-from-import", "protocol-module-attribute"],
+    ids=[
+        "session-service",
+        "protocol-from-import",
+        "protocol-module-attribute",
+        "session-service-assigns",
+    ],
 )
 def test_the_session_file_s_service_and_protocols_may_define_revocation(source: str) -> None:
     assert g6_findings(SESSION_FILE, ast.parse(source)) == []
