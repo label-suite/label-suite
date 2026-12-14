@@ -4,12 +4,12 @@ description: '讓學術 NLP 研究團隊用設定建立標記任務，在同一�
 category: '產品'
 tags: [PRD, 定稿]
 createdAt: '2026-11-04'
-updatedAt: '2026-12-09'
+updatedAt: '2026-12-14'
 ---
 
 # Label Suite PRD
 
-:badge[定稿]{variant="success"} :badge[變更 #989]{variant="warning" href="https://github.com/label-suite/label-suite/issues/989"}
+:badge[定稿]{variant="success"} :badge[變更 #1070]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1070"}
 
 Label Suite 是給學術 NLP 研究團隊用的資料標記與品質評估平台：研究人員用設定組出標記任務，再由團隊在同一個平台完成試標、正式標記、審核與資料品質分析。
 
@@ -22,7 +22,7 @@ Label Suite 是給學術 NLP 研究團隊用的資料標記與品質評估平台
 | 專案 | Label Suite（`label-suite`） |
 | 文件狀態 | 定稿 |
 | 負責人 | 論文作者（專案維護者） |
-| 最後更新 | 2026-12-09 |
+| 最後更新 | 2026-12-14 |
 
 ### 章節完成度
 
@@ -93,7 +93,9 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 | 03 新增任務 | C | C |
 | 06 使用者管理 | — | R/C/E/D |
 | 06 角色設定 | — | R/E |
+| <mark>06 回報管理</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | — | R/E |
 | 07 共用介面 | R/E (o) | R/E (o) |
+| <mark>07 問題回報</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | R/C (o) | R/C (o) |
 
 **依任務角色**（只限自己參與的任務）
 
@@ -107,13 +109,14 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 | 05 資料集分析 | R | R | — |
 | 05 資料匯入與版本 | R/C | R | — |
 
-- 這兩張表是預設值，也是上限：系統管理員在角色設定（[規格 06-02](./06-admin/02-role-settings.mdx)）只能在表內收窄權限，不能放寬；「06 系統管理」兩列固定，系統管理員可用、平台成員不可用
+- 這兩張表是預設值，也是上限：系統管理員在角色設定（[規格 06-02](./06-admin/02-role-settings.mdx)）只能在表內收窄權限，不能放寬；「06 系統管理」<mark>三列</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>固定，系統管理員可用、平台成員不可用
 - 平台成員在任務列表與儀表板只看得到自己參與的任務；系統管理員看得到所有任務的列表，但沒有任務角色時，進不了該任務的詳情、標記與分析
 - :ref[帳號刪除]{id="term.account-deletion"}只由系統管理員代為執行（使用者向管理員提出請求），而且只能刪除已經停用的帳號。刪除不可復原：帳號不能再登入，姓名與 Email 被清掉，稽核紀錄裡這個帳號的個資也當下清除；這個人留下的標記、審核與稽核紀錄照舊保留、仍然串得起來，只是不再顯示身分。原本的 Email 釋出，可以再拿來註冊或建立新帳號，新帳號與被刪除的帳號互不相連（見 [規格 06-01](./06-admin/01-user-management.mdx)）。那說的是**帳號**；任務的刪除是上表的「03 刪除草稿任務」，兩者不衝突
 - 標記員只看得到被指派給自己的資料；標記員能接觸到的任何地方，都看不到標準答案與測試集資訊
 - 專案負責人在標記工作區只處理審核員無法收斂的例外，不產出標記；他的 `E` 只用在[最終例外池](./04-annotation/02-annotation-workspace.mdx#最終例外池是最後一道出口)的逐筆收尾
 - 「07 共用介面」的 `E (o)` **只作用在使用者自己的偏好與狀態**：語言、外觀、側欄收合狀態、通知已讀狀態、工作頁籤。**上限不含任何業務資料**——共用介面本身不持有業務資料，也不得用這一格去編輯別處的資料
 - 匯出只在任務「已完成」後開放
+- <mark>「07 問題回報」的 `C (o)` 是送出自己的回報、`R (o)` 是看自己送出的回報；系統管理員看所有人的回報、重送與刪除錄製，走的是「06 回報管理」那一列（見 [規格 07-05](./07-shared/05-issue-report.mdx)、[規格 06-03](./06-admin/03-report-management.mdx)）</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
 
 **矩陣之外的平台硬邊界**：系統管理員可以刪除任何一個草稿任務，**不經任務層格**——他在那個任務有沒有任務角色都一樣。這是資料治理動作，不是任務內的工作，所以會出現「看不了內容卻能刪掉」。它不寫成上面任何一格，因為兩張表一張依系統角色、一張只限自己參與的任務，而這條權限兩邊都不屬。
 
@@ -134,8 +137,8 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 - 任務管理：用任務設定建立任務（上傳 JSON 資料集），管理成員，推進 :ref[試標]{id="term.dry-run"} 與 :ref[正式標記]{id="term.official-run"}，刪除還是草稿的任務，任務完成後匯出 JSON／JSON-MIN
 - 標記作業：標記員依任務設定作答，審核員審核、處理爭議與仲裁
 - 資料集：資料統計、品質監控（含 :ref[IAA]{id="term.iaa"}）、資料匯入的來源與版本追溯
-- 系統管理：使用者管理、角色權限設定
-- 共用介面：側欄導覽、工作頁籤、繁體中文與英文切換、外觀切換（淺色／深色）、通知、快捷鍵總覽、側欄收合
+- 系統管理：使用者管理、角色權限設定、<mark>問題回報管理</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
+- 共用介面：側欄導覽、工作頁籤、繁體中文與英文切換、外觀切換（淺色／深色）、通知、快捷鍵總覽、側欄收合、<mark>問題回報（可附操作錄製，轉成議題追蹤上的一張單）</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
 
 ### 範圍外
 
@@ -144,7 +147,7 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 - 大規模並發壓力測試：平台定位是研究原型，不是生產規模服務
 - CoNLL／BIO／JSON-L 等標準格式匯出：列為未來工作
 - 第三種以上的介面語言與翻譯營運：繁體中文與英文切換已在範圍內
-- 開放其他系統串接與第三方整合：這期以展示平台能力為主
+- 開放其他系統串接與第三方整合：這期以展示平台能力為主<mark>；問題回報轉到議題追蹤（GitHub）是例外，見 [§系統情境](#系統情境)</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
 - 手機原生 App：平台是網頁應用，行動裝置用瀏覽器操作
 - 說明按鈕（平台說明入口）：最新的 prototype 沒有這個入口，這期不做；下一期依 SUS 問卷是否反映需要說明入口再決定
 - AI 小幫手（以自然語言詢問並跳轉到相關功能頁）：列為未來工作，下一期與說明入口一起依 SUS 問卷結果再決定；它能讀到的資料與標記員相同，不得接觸正確答案
@@ -164,13 +167,13 @@ type: diagram
 prompt: |
   核心洞察：一張圖看完整個系統有哪些頁面、每一頁有哪些功能，不必逐頁打開規格；查角色權限用下方的互動圖。
   互動：點模組或頁面展開、收合（預設只展開到頁面層）；「全部展開」「全部收合」；搜尋功能名稱，自動展開所在的模組與頁面並高亮符合的功能；頁面節點連到該頁規格，功能節點連到規格裡那一節的錨點；全螢幕沿用 GeneratedFrame 的「放大檢視」，不另做縮放與平移。
-  圖形：由左到右的樹狀圖，根節點「入口」→ 七個模組 → 20 頁 → 各頁的功能；第一次 render 就是預設收合後的高度。
+  圖形：由左到右的樹狀圖，根節點「入口」→ 七個模組 → 22 頁 → 各頁的功能；第一次 render 就是預設收合後的高度。
   資料：
     來源：.notecraft/components/site-map-data.ts，由 scripts/gen-site-map-data.mjs 從本章條列與各規格「## 規格」底下的 ### 小節產生；CI 檢查它是否過期，元件不手寫資料
     MODULES：01 帳號、02 儀表板、03 任務管理、04 標記作業、05 資料集、06 系統管理、07 共用介面（模組色依 prd-writing 的 visualize.md）
     PAGES：與本章條列逐項一致，模組歸屬依規格編號；每個節點標規格編號
     FEATURES：各規格「## 規格」底下的 ### 小節，排除資料欄位、螢幕寬度、這一頁定什麼不定什麼、載入中／空的／載入失敗等畫面狀態、網址與畫面狀態同步、語言切換、導向其他頁面這些通用小節（清單在產生腳本裡）
-    不是獨立頁面：01-05、07-01、07-02、07-03、07-04 用另一種圖示與虛線框，並附圖例
+    不是獨立頁面：01-05、07-01、07-02、07-03、07-04、07-05 用另一種圖示與虛線框，並附圖例
 caption: 全站頁面與功能一覽；點模組或頁面展開，點頁面或功能開啟規格
 status: generated
 */}
@@ -178,7 +181,7 @@ status: generated
 import GeneratedFrame from '@/components/GeneratedFrame.astro'
 import PrdSiteMapTree from '@notes/components/prd-site-map-tree'
 
-<GeneratedFrame id="prd-site-map-tree" type="diagram" prompt={"核心洞察：一張圖看完整個系統有哪些頁面、每一頁有哪些功能，不必逐頁打開規格；查角色權限用下方的互動圖。\n互動：點模組或頁面展開、收合（預設只展開到頁面層）；「全部展開」「全部收合」；搜尋功能名稱，自動展開所在的模組與頁面並高亮符合的功能；頁面節點連到該頁規格，功能節點連到規格裡那一節的錨點；全螢幕沿用 GeneratedFrame 的「放大檢視」，不另做縮放與平移。\n圖形：由左到右的樹狀圖，根節點「入口」→ 七個模組 → 20 頁 → 各頁的功能；第一次 render 就是預設收合後的高度。\n資料：\n  來源：.notecraft/components/site-map-data.ts，由 scripts/gen-site-map-data.mjs 從本章條列與各規格「## 規格」底下的 ### 小節產生；CI 檢查它是否過期，元件不手寫資料\n  MODULES：01 帳號、02 儀表板、03 任務管理、04 標記作業、05 資料集、06 系統管理、07 共用介面（模組色依 prd-writing 的 visualize.md）\n  PAGES：與本章條列逐項一致，模組歸屬依規格編號；每個節點標規格編號\n  FEATURES：各規格「## 規格」底下的 ### 小節，排除資料欄位、螢幕寬度、這一頁定什麼不定什麼、載入中／空的／載入失敗等畫面狀態、網址與畫面狀態同步、語言切換、導向其他頁面這些通用小節（清單在產生腳本裡）\n  不是獨立頁面：01-05、07-01、07-02、07-03、07-04 用另一種圖示與虛線框，並附圖例\n"} caption="全站頁面與功能一覽；點模組或頁面展開，點頁面或功能開啟規格">
+<GeneratedFrame id="prd-site-map-tree" type="diagram" prompt={"核心洞察：一張圖看完整個系統有哪些頁面、每一頁有哪些功能，不必逐頁打開規格；查角色權限用下方的互動圖。\n互動：點模組或頁面展開、收合（預設只展開到頁面層）；「全部展開」「全部收合」；搜尋功能名稱，自動展開所在的模組與頁面並高亮符合的功能；頁面節點連到該頁規格，功能節點連到規格裡那一節的錨點；全螢幕沿用 GeneratedFrame 的「放大檢視」，不另做縮放與平移。\n圖形：由左到右的樹狀圖，根節點「入口」→ 七個模組 → 22 頁 → 各頁的功能；第一次 render 就是預設收合後的高度。\n資料：\n  來源：.notecraft/components/site-map-data.ts，由 scripts/gen-site-map-data.mjs 從本章條列與各規格「## 規格」底下的 ### 小節產生；CI 檢查它是否過期，元件不手寫資料\n  MODULES：01 帳號、02 儀表板、03 任務管理、04 標記作業、05 資料集、06 系統管理、07 共用介面（模組色依 prd-writing 的 visualize.md）\n  PAGES：與本章條列逐項一致，模組歸屬依規格編號；每個節點標規格編號\n  FEATURES：各規格「## 規格」底下的 ### 小節，排除資料欄位、螢幕寬度、這一頁定什麼不定什麼、載入中／空的／載入失敗等畫面狀態、網址與畫面狀態同步、語言切換、導向其他頁面這些通用小節（清單在產生腳本裡）\n  不是獨立頁面：01-05、07-01、07-02、07-03、07-04、07-05 用另一種圖示與虛線框，並附圖例\n"} caption="全站頁面與功能一覽；點模組或頁面展開，點頁面或功能開啟規格">
   <PrdSiteMapTree client:visible />
 </GeneratedFrame>
 
@@ -194,7 +197,7 @@ prompt: |
     ROLES：平台成員（User）、系統管理員（ShieldCheck）、Seeder 管理員（KeyRound）、專案負責人（Crown）、審核員（ClipboardCheck）、標記員（PenLine）
     MODULES：入口（灰）、01 帳號、02 儀表板、03 任務管理、04 標記作業、05 資料集、06 系統管理、07 共用介面
     GROUPS：無
-    PAGES 與 access：與本章條列逐項一致（含 07-03、07-04）；20 頁 specState 全部 written；權限依 §權限矩陣
+    PAGES 與 access：與本章條列逐項一致（含 07-03、07-04、07-05、06-03）；22 頁 specState 全部 written；權限依 §權限矩陣
   DEFAULT_SELECTED：01-01 登入
 caption: 切換模組看頁面；用角色篩選看誰進得去
 status: generated
@@ -202,7 +205,7 @@ status: generated
 
 import PrdSiteMap from '@notes/components/prd-site-map'
 
-<GeneratedFrame id="prd-site-map" type="interactive" prompt={"骨架：.claude/skills/prd-writing/references/site-map-skeleton.tsx（複製後只改【資料】）。\n核心洞察：系統角色決定進不進得了平台與系統管理，任務角色決定進不進得了任務詳情、標記與分析。\n互動：模組切換、角色篩選、點頁面看詳情面板（依骨架，不加更多）。\n圖形：縱向主幹樹＋右側詳情面板。\n資料：\n  ROLES：平台成員（User）、系統管理員（ShieldCheck）、Seeder 管理員（KeyRound）、專案負責人（Crown）、審核員（ClipboardCheck）、標記員（PenLine）\n  MODULES：入口（灰）、01 帳號、02 儀表板、03 任務管理、04 標記作業、05 資料集、06 系統管理、07 共用介面\n  GROUPS：無\n  PAGES 與 access：與本章條列逐項一致（含 07-03、07-04）；20 頁 specState 全部 written；權限依 §權限矩陣\nDEFAULT_SELECTED：01-01 登入\n"} caption="切換模組看頁面；用角色篩選看誰進得去">
+<GeneratedFrame id="prd-site-map" type="interactive" prompt={"骨架：.claude/skills/prd-writing/references/site-map-skeleton.tsx（複製後只改【資料】）。\n核心洞察：系統角色決定進不進得了平台與系統管理，任務角色決定進不進得了任務詳情、標記與分析。\n互動：模組切換、角色篩選、點頁面看詳情面板（依骨架，不加更多）。\n圖形：縱向主幹樹＋右側詳情面板。\n資料：\n  ROLES：平台成員（User）、系統管理員（ShieldCheck）、Seeder 管理員（KeyRound）、專案負責人（Crown）、審核員（ClipboardCheck）、標記員（PenLine）\n  MODULES：入口（灰）、01 帳號、02 儀表板、03 任務管理、04 標記作業、05 資料集、06 系統管理、07 共用介面\n  GROUPS：無\n  PAGES 與 access：與本章條列逐項一致（含 07-03、07-04、07-05、06-03）；22 頁 specState 全部 written；權限依 §權限矩陣\nDEFAULT_SELECTED：01-01 登入\n"} caption="切換模組看頁面；用角色篩選看誰進得去">
   <PrdSiteMap client:visible />
 </GeneratedFrame>
 
@@ -223,12 +226,14 @@ import PrdSiteMap from '@notes/components/prd-site-map'
   - 個人設定（所有登入的使用者 (o)）：見 [規格 01-04](./01-account/04-profile.mdx)
   - 使用者管理（系統管理員）：見 [規格 06-01](./06-admin/01-user-management.mdx)
   - 角色設定（系統管理員）：見 [規格 06-02](./06-admin/02-role-settings.mdx)
+  - 回報管理（<mark>系統管理員）：見 [規格 06-03](./06-admin/03-report-management.mdx)</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
 - 不是獨立頁面
   - 登入狀態與安全（所有登入的使用者）：見 [規格 01-05](./01-account/05-login-state.mdx)
   - 側欄導覽（所有登入的使用者）：見 [規格 07-01](./07-shared/01-sidebar.mdx)
   - 工作頁籤（所有登入的使用者）：見 [規格 07-02](./07-shared/02-workspace-tabs.mdx)
   - 無權限與找不到（所有登入的使用者）：見 [規格 07-03](./07-shared/03-denied-and-not-found.mdx)
   - 通知事件（所有登入的使用者）：見 [規格 07-04](./07-shared/04-notification-events.mdx)。這一項連畫面都沒有，是一份跨模組的事件清單
+  - 問題回報（<mark>所有登入的使用者；這個部署有設定議題追蹤時）：見 [規格 07-05](./07-shared/05-issue-report.mdx)。從任何一頁打開的視窗，不換頁</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
 
 ## 模組架構與串接
 
@@ -240,9 +245,9 @@ C4 model 第一層：把 Label Suite 當成一個整體，只看誰使用它、�
 id: prd-system-context
 type: interactive
 prompt: |
-  核心洞察：Label Suite 對外只有兩個依賴，而且都是可選的；兩個都沒設定時平台照樣能跑，只是 Google 按鈕退回 no-op、設定密碼連結改由部署者從伺服器 log 轉交、自行註冊與自行換 Email 關閉。
-  互動：點人或系統看說明與關係（其餘連線壓暗）；「部署設定」切換 Google OIDC、Resend 是否設定，未設定的連線變灰虛線，Resend 未設定時亮出黃色虛線的替代路徑。
-  圖形：C4 第一層。上排三種人（部署者、系統管理員、平台成員），中間 Label Suite，下排兩個可選外部系統（Google OIDC、Resend，虛線框）；Resend 寄信給使用者的線沿右側繞到平台成員。
+  核心洞察：Label Suite 對外只有三個依賴，而且都是可選的；都沒設定時平台照樣能跑，只是 Google 按鈕退回 no-op、設定密碼連結改由部署者從伺服器 log 轉交、自行註冊與自行換 Email 關閉、「回報問題」入口不顯示。
+  互動：點人或系統看說明與關係（其餘連線壓暗）；「部署設定」切換 Google OIDC、Resend、GitHub 是否設定，未設定的連線變灰虛線，Resend 未設定時亮出黃色虛線的替代路徑。
+  圖形：C4 第一層。上排三種人（部署者、系統管理員、平台成員），中間 Label Suite，下排三個可選外部系統（Google OIDC、Resend、GitHub 議題追蹤，虛線框）；Resend 寄信給使用者的線沿右側繞到平台成員。
   資料：與本節表格逐項一致（對象、類型、關係）；不畫第二層的內部元件。
 caption: 點對象看關係；切換「部署設定」看外部整合沒設定時的樣子
 status: generated
@@ -250,19 +255,20 @@ status: generated
 
 import PrdSystemContext from '@notes/components/prd-system-context'
 
-<GeneratedFrame id="prd-system-context" type="interactive" prompt={"核心洞察：Label Suite 對外只有兩個依賴，而且都是可選的；兩個都沒設定時平台照樣能跑，只是 Google 按鈕退回 no-op、設定密碼連結改由部署者從伺服器 log 轉交、自行註冊與自行換 Email 關閉。\n互動：點人或系統看說明與關係（其餘連線壓暗）；「部署設定」切換 Google OIDC、Resend 是否設定，未設定的連線變灰虛線，Resend 未設定時亮出黃色虛線的替代路徑。\n圖形：C4 第一層。上排三種人（部署者、系統管理員、平台成員），中間 Label Suite，下排兩個可選外部系統（Google OIDC、Resend，虛線框）；Resend 寄信給使用者的線沿右側繞到平台成員。\n資料：與本節表格逐項一致（對象、類型、關係）；不畫第二層的內部元件。\n"} caption="點對象看關係；切換「部署設定」看外部整合沒設定時的樣子">
+<GeneratedFrame id="prd-system-context" type="interactive" prompt={"核心洞察：Label Suite 對外只有三個依賴，而且都是可選的；都沒設定時平台照樣能跑，只是 Google 按鈕退回 no-op、設定密碼連結改由部署者從伺服器 log 轉交、自行註冊與自行換 Email 關閉、「回報問題」入口不顯示。\n互動：點人或系統看說明與關係（其餘連線壓暗）；「部署設定」切換 Google OIDC、Resend、GitHub 是否設定，未設定的連線變灰虛線，Resend 未設定時亮出黃色虛線的替代路徑。\n圖形：C4 第一層。上排三種人（部署者、系統管理員、平台成員），中間 Label Suite，下排三個可選外部系統（Google OIDC、Resend、GitHub 議題追蹤，虛線框）；Resend 寄信給使用者的線沿右側繞到平台成員。\n資料：與本節表格逐項一致（對象、類型、關係）；不畫第二層的內部元件。\n"} caption="點對象看關係；切換「部署設定」看外部整合沒設定時的樣子">
   <PrdSystemContext client:visible />
 </GeneratedFrame>
 
 | 對象 | 類型 | 和 Label Suite 的關係 |
 | :--- | :--- | :--- |
-| :ref[平台成員]{id="term.platform-member"} | 人 | 註冊（這個部署有設定寄信服務時）與登入；依任務角色建立任務、標記、審核、匯出標記結果 |
-| :ref[系統管理員]{id="term.system-admin"} | 人 | 管理平台帳號、系統角色與角色權限；包含部署時建立的 :ref[Seeder 管理員]{id="term.seeder-admin"} |
+| :ref[平台成員]{id="term.platform-member"} | 人 | 註冊（這個部署有設定寄信服務時）與登入；依任務角色建立任務、標記、審核、匯出標記結果<mark>；回報系統問題</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| :ref[系統管理員]{id="term.system-admin"} | 人 | 管理平台帳號、系統角色與角色權限<mark>，處理使用者的問題回報</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>；包含部署時建立的 :ref[Seeder 管理員]{id="term.seeder-admin"} |
 | 部署者 | 人，不是系統角色 | 部署平台、建立 Seeder 管理員、直接匯入批次資料；Resend 未設定時，從伺服器 log 取得設定密碼連結轉給使用者 |
 | Google（OIDC） | 外部系統，可選 | 登入頁的 Google SSO；`GOOGLE_CLIENT_ID` 沒設定時按鈕退回 no-op，Email 與密碼登入照常可用 |
+| <mark>GitHub（議題追蹤）</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>外部系統，可選</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>使用者送出的問題回報轉成一張議題，平台讀回它的狀態給「我的回報」與回報管理；沒有設定時不顯示「回報問題」入口，其他功能照常（見 [規格 07-05](./07-shared/05-issue-report.mdx)）</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
 | Resend | 外部系統，可選 | 寄出註冊驗證信、忘記密碼信、設定密碼信與任務邀請信（專案負責人在任務的成員管理以 Email 邀請成員，見[規格 03-03](./03-task-management/03-task-detail.mdx#成員管理)）；沒有設定 key 時，設定密碼連結改印在伺服器 log，由部署者轉給使用者，並且關閉自行註冊（驗證信寄不出去，訪客也沒有人能轉交連結），這種部署只能由系統管理員邀請帳號；也不開放自行換 Email（驗證信寄不出去），個人設定的「變更」不可點，要換請系統管理員改 |
 
-- 範圍外的「開放其他系統串接與第三方整合」不在圖上：這期除了上面兩個可選整合，沒有其他外部系統
+- 範圍外的「開放其他系統串接與第三方整合」不在圖上：這期除了上面<mark>三個</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>可選整合，沒有其他外部系統
 - 平台內部的元件（前端、API、背景工作、資料庫）屬於 C4 第二層，見 [技術架構](../development/architecture.mdx)
 
 ### 模組地圖
@@ -364,7 +370,8 @@ import PrdTaskState from '@notes/components/prd-task-state'
 | :--- | :--- | :--- | :--- |
 | 06 系統管理 | 停用帳號、變更系統角色 | 01、02、03、04、05 | 停用後該帳號登入狀態失效；角色變更從下一次操作起生效 |
 | 06 系統管理 | 刪除帳號 | 01、02、03、04、05、06 | 該帳號不能再登入；各模組顯示這個人的地方不再顯示他的身分，他留下的紀錄照舊保留 |
-| 06 系統管理 | 修改角色權限 | <mark>01、02、03、04、05</mark><sup>[#989](https://github.com/label-suite/label-suite/issues/989)</sup> | 各模組依新的權限顯示與擋下操作 |
+| 06 系統管理 | 修改角色權限 | 01、02、03、04、05 | 各模組依新的權限顯示與擋下操作 |
+| <mark>07 共用介面</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>送出問題回報</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>06 系統管理</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>回報管理多一筆，系統管理員收到通知（回報者自己除外）</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
 | 03 任務管理 | 任務設定、成員指派 | 04 標記作業、05 資料集 | 決定標記員看到什麼資料與作答方式、分析依哪些標籤統計 |
 | 03 任務管理 | 任務狀態改變 | 02 儀表板、04 標記作業 | 儀表板與標記清單顯示新的狀態與可做的事 |
 

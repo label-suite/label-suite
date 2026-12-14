@@ -162,7 +162,7 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；有 Cloudflare 時用�
 
 ### 決定
 
-觀測性只做 `ai_runs`，Prometheus、Grafana 與 Sentry 本期不做；代價是出錯時只能看 log、沒有告警。落地的寫法見 [architecture.mdx 的 §部署與維運](../architecture.mdx#部署與維運)。
+觀測性只做 `ai_runs`，Prometheus、Grafana 與 Sentry 本期不做；代價是出錯時只能看 log、沒有告警。使用者主動送出的問題回報（[規格 07-05](../../specs/07-shared/05-issue-report.mdx)）不算錯誤追蹤：它是使用者按下才送、內容由使用者填寫的產品功能，不自動收集錯誤，所以不推翻本節；它怎麼串議題追蹤、錄製怎麼保存，等實作時另寫一節。落地的寫法見 [architecture.mdx 的 §部署與維運](../architecture.mdx#部署與維運)。
 
 ### 後果
 
@@ -534,6 +534,7 @@ Celery worker 維持 warm shutdown：收到 SIGTERM 後不再領新任務，把�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-14 | 使用者主動送出的問題回報不算錯誤追蹤，D4 的「錯誤追蹤本期不做」不變；議題追蹤串接與錄製保存另寫一節（[D4](#d4-觀測性只做-ai_runs監控與錯誤追蹤本期不做)） | — | [#1070](https://github.com/label-suite/label-suite/issues/1070) |
 | 2026-12-07 | 短碼定為 6 個字元、去除易混淆字元的大寫英數、唯一索引、撞號重抽；刪除請求的記錄表兩層資料庫都建，備份之外那一份與還原後重新套用留待正式部署的 change（[D7](#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)） | D7 的「短碼怎麼產生未定」與「另記在同一個 PostgreSQL 裡」 | [#942](https://github.com/label-suite/label-suite/issues/942)；account-deletion clarification T1、T2 |
 | 2026-12-05 | 稽核紀錄一直保留，標 `pii` 的值另存 `pii_values`、自寫下起 13 個月由每日工作清除，刪除請求時當下清除；觸發器只放行清除個資的更新（[D6](#d6-使用者行為記在單一只新增的-audit_events-表)、[D7](#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)） | D6 的「過了保留期再去識別化標記為個資的欄位」；D7 的「不自動刪除」與「只能把 PII 欄位墓碑化」 | [#934](https://github.com/label-suite/label-suite/issues/934)；audit-pii-purge design D12 |
 | 2026-12-04 | 稽核摘要存個資原值，每個欄位在註冊表標 `pii`，過了保留期去識別化；`actor_role` 記系統角色快照，任務角色放 `details`（[D6](#d6-使用者行為記在單一只新增的-audit_events-表)） | D6 的「`payload_summary` 只放去識別化的內容」；`actor_role` 沒有指定記哪一層角色 | [#757](https://github.com/label-suite/label-suite/issues/757)；audit-log-core clarification Q1、Q4 |

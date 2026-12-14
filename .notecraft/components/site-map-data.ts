@@ -277,6 +277,22 @@ export const SITE_MAP_PAGES: SiteMapPage[] = [
     ],
   },
   {
+    spec: "06-03",
+    label: "回報管理",
+    path: "06-admin/03-report-management",
+    standalone: true,
+    features: [
+      { title: "存取與分頁切換", anchor: "存取與分頁切換" },
+      { title: "回報清單", anchor: "回報清單" },
+      { title: "回報詳情", anchor: "回報詳情" },
+      { title: "回放錄製", anchor: "回放錄製" },
+      { title: "手動重送", anchor: "手動重送" },
+      { title: "刪除錄製", anchor: "刪除錄製" },
+      { title: "處理紀錄", anchor: "處理紀錄" },
+      { title: "新回報通知", anchor: "新回報通知" },
+    ],
+  },
+  {
     spec: "07-01",
     label: "側欄導覽",
     path: "07-shared/01-sidebar",
@@ -287,6 +303,7 @@ export const SITE_MAP_PAGES: SiteMapPage[] = [
       { title: "切換語言與外觀", anchor: "切換語言與外觀" },
       { title: "通知", anchor: "通知" },
       { title: "快捷鍵總覽", anchor: "快捷鍵總覽" },
+      { title: "回報問題", anchor: "回報問題" },
       { title: "登出", anchor: "登出" },
       { title: "工作頁籤的位置", anchor: "工作頁籤的位置" },
       { title: "在不同裝置上使用側欄", anchor: "在不同裝置上使用側欄" },
@@ -326,6 +343,19 @@ export const SITE_MAP_PAGES: SiteMapPage[] = [
     features: [
       { title: "查出哪些事會通知誰、出現在哪裡", anchor: "查出哪些事會通知誰出現在哪裡" },
       { title: "不在本頁範圍", anchor: "不在本頁範圍" },
+    ],
+  },
+  {
+    spec: "07-05",
+    label: "問題回報",
+    path: "07-shared/05-issue-report",
+    standalone: false,
+    features: [
+      { title: "開啟回報視窗", anchor: "開啟回報視窗" },
+      { title: "填寫回報", anchor: "填寫回報" },
+      { title: "錄製操作", anchor: "錄製操作" },
+      { title: "送出回報", anchor: "送出回報" },
+      { title: "查看我的回報", anchor: "查看我的回報" },
     ],
   },
 ];
