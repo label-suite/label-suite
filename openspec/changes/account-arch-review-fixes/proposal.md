@@ -30,7 +30,7 @@ Epic #1014 結束時，對 PR #1045（#1017，帳號寫入入口）做的架構�
   - `SessionService` 的類別定義不動，以結構相容實作兩個介面。依賴注入仍交出真的 `SessionService`。
   - 失敗替身改為明示繼承介面，刪掉 `__getattr__`、`Any` 與五個測試檔的 `cast`。
   - 嚴格型別檢查的範圍從 `backend/app` 擴到 `backend/app` 加 `backend/tests/support`，並修掉那裡既有的 6 個型別錯誤（只改標註與窄化，不改斷言）。
-  - 為了不讓「改收介面」打開一條替換協作者的接縫，G6 新增一項：`backend/app/` 裡任何類別本體都不得定義撤銷登入狀態的方法，只豁免 `app/modules/account/service/session.py` 裡的 `SessionService`，以及同一檔裡自己的基底直接列出 `typing.Protocol` 的類別；並補 R8 樣本。
+  - 為了不讓「改收介面」打開一條替換協作者的接縫，G6 新增一項：`backend/app/` 裡任何類別本體都不得以任何形式繫結撤銷登入狀態的方法（`def`、賦值、匯入等），類別外也不得設定或刪除這兩個名字，只豁免 `app/modules/account/service/session.py` 裡的 `SessionService`，以及同一檔裡自己的基底直接列出 `typing.Protocol` 的類別；並補 R8 樣本。
 - **隨程式同步的規則與常駐文件**（範圍同 design D9）：
   - `backend-agent-rules.mdx`：B2 的型別檢查範圍、B6／B7 的 `-m` 字串、B16「檢查方式」與反例的樣本路徑。
   - `testing-agent-rules.mdx`：T1 位置表、T3「檢查方式」（`backend/tests/lint/` 已建置）、T4、T5 的 `-m` 字串、T9 表第 1、3、4 列。

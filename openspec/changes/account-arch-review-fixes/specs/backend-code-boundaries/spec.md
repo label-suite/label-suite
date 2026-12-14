@@ -116,13 +116,13 @@
 
 #### Scenario: 傳替換協作者的參數或事後改入口時檢查失敗
 
-- **WHEN** `app/` 裡的樣本分別寫成：以 `gate=`、`lock=`、`pause=`、`hasher=`（限流 service 以外）或寫入用 repository 的參數名呼叫任何東西（含以別名呼叫）；在帳號 service 的建構呼叫中用 `**` 展開；在 18 個 service 與兩個入口自己類別本體的建構子以外指派 `._gate` 或 `._lock`（含子類別的建構子、同名但不同路徑的類別）；以 `setattr` 或 `object.__setattr__` 帶字面的 `"_gate"`、`"_lock"`；對入口、同步入口、帳號列鎖、同步帳號列鎖的類別指派屬性或 `setattr`；在 `app/` 的任何類別本體定義 `revoke_all` 或 `revoke_others`，豁免只有帳號登入狀態 service 那支原始檔（`app/modules/account/service/session.py`）裡的登入狀態 service，以及同一檔裡自己的基底直接列出 `typing.Protocol` 的介面類別（含同名但不同路徑的登入狀態 service、明示繼承撤銷介面或「開始登入狀態加撤銷」介面並實作 `revoke_all` 的類別、放在那支檔以外而基底列出 `typing.Protocol` 的類別，都不豁免）
+- **WHEN** `app/` 裡的樣本分別寫成：以 `gate=`、`lock=`、`pause=`、`hasher=`（限流 service 以外）或寫入用 repository 的參數名呼叫任何東西（含以別名呼叫）；在帳號 service 的建構呼叫中用 `**` 展開；在 18 個 service 與兩個入口自己類別本體的建構子以外指派 `._gate` 或 `._lock`（含子類別的建構子、同名但不同路徑的類別）；以 `setattr` 或 `object.__setattr__` 帶字面的 `"_gate"`、`"_lock"`；對入口、同步入口、帳號列鎖、同步帳號列鎖的類別指派屬性或 `setattr`；在 `app/` 的任何類別本體繫結 `revoke_all` 或 `revoke_others`（以 `def` 定義、一般／帶型別標註／擴增／解構賦值、`for` 與 `with … as` 的目標、匯入時取的名字、巢狀類別、海象運算子，含寫在類別本體的 `if`、`for`、`while`、`with`、`try`、`match` 區塊裡）；在類別本體以外以屬性賦值或 `del` 設定、刪除這兩個名字的屬性（例如 `Quiet.revoke_all = f`），或以 `setattr`、`delattr`、`object.__setattr__`、`type.__setattr__` 帶字面的 `"revoke_all"`、`"revoke_others"`；類別本體的豁免只有帳號登入狀態 service 那支原始檔（`app/modules/account/service/session.py`）裡的登入狀態 service，以及同一檔裡自己的基底直接列出 `typing.Protocol` 的介面類別（含同名但不同路徑的登入狀態 service、明示繼承撤銷介面或「開始登入狀態加撤銷」介面並實作 `revoke_all` 的類別、放在那支檔以外而基底列出 `typing.Protocol` 的類別，都不豁免；從類別本體以外設定或刪除這兩個名字沒有豁免）
 - **THEN** 每個樣本各回報至少一筆違規，規則是「替換協作者與事後改入口」，訊息含 `AccountWriteGate.enter`；真實的 `app/` 零違規；除了下一條的子類別檢查，`tests/` 不在這條規則的範圍
 
 #### Scenario: 撤銷介面與登入狀態 service 本身定義撤銷方法不算違規
 
-- **WHEN** 樣本分別為：`app/modules/account/service/session.py` 裡的登入狀態 service 在自己的類別本體定義 `revoke_all` 與 `revoke_others`；同一檔裡一個自己的基底直接列出 `typing.Protocol` 的介面類別定義這兩個方法；`tests/` 裡的測試替身定義這兩個方法；`app/` 裡的類別只定義 `start`，執行入口檢查
-- **THEN** 四個樣本都回報零筆「替換協作者與事後改入口」的違規
+- **WHEN** 樣本分別為：`app/modules/account/service/session.py` 裡的登入狀態 service 在自己的類別本體定義 `revoke_all` 與 `revoke_others`，以及同一個類別本體以賦值繫結 `revoke_all`；同一檔裡一個自己的基底直接列出 `typing.Protocol` 的介面類別定義這兩個方法；`tests/` 裡的測試替身定義這兩個方法；`app/` 裡的類別只定義 `start`，執行入口檢查
+- **THEN** 這些樣本都回報零筆「替換協作者與事後改入口」的違規
 
 #### Scenario: 繼承帳號 service 的類別在 app 與 tests 都被回報
 
