@@ -166,6 +166,7 @@
     /* Fixed cells（規格 06-02 §固定格不能改）：兩種系統角色欄的固定格都有鎖頭（Q21）。
        data-lock 是這一格固定成的值，JS 依它把鎖頭的 title 與 aria-label
        設成「固定開啟，不能修改」或「固定關閉，不能修改」。 */
+    /* 任務層三欄的 23 格（上限外，Q40）也用這組樣式，data-lock="off"。 */
     .locked-cell { background: var(--color-slate-50) !important; cursor: not-allowed; }
     .locked-wrapper { display: inline-flex; align-items: center; justify-content: center; gap: 3px; color: var(--color-ink-muted); }
 
@@ -628,8 +629,11 @@
                   <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.view" data-role="reviewer" checked onchange="onCheckboxChange()" />
                   <span class="readonly-note" id="readonlyNote_task_detail_view">（唯讀）</span>
                 </td>
-                <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.view" data-role="annotator" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg last-col locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.view" data-role="annotator" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
               </tr>
               <tr class="perm-row">
@@ -645,11 +649,17 @@
                 <td class="check-cell task-bg">
                   <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.edit" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
-                <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.edit" data-role="reviewer" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.edit" data-role="reviewer" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
-                <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.edit" data-role="annotator" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg last-col locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="task.detail.edit" data-role="annotator" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
               </tr>
               <tr class="perm-row">
@@ -665,11 +675,17 @@
                 <td class="check-cell task-bg">
                   <input type="checkbox" class="matrix-checkbox task-check" data-key="task.members.manage" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
-                <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.members.manage" data-role="reviewer" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="task.members.manage" data-role="reviewer" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
-                <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.members.manage" data-role="annotator" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg last-col locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="task.members.manage" data-role="annotator" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
               </tr>
               <tr class="perm-row">
@@ -685,11 +701,17 @@
                 <td class="check-cell task-bg">
                   <input type="checkbox" class="matrix-checkbox task-check" data-key="task.lifecycle.manage" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
-                <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.lifecycle.manage" data-role="reviewer" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="task.lifecycle.manage" data-role="reviewer" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
-                <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.lifecycle.manage" data-role="annotator" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg last-col locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="task.lifecycle.manage" data-role="annotator" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
               </tr>
               <tr class="perm-row">
@@ -705,11 +727,17 @@
                 <td class="check-cell task-bg">
                   <input type="checkbox" class="matrix-checkbox task-check" data-key="task.delete" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
-                <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.delete" data-role="reviewer" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="task.delete" data-role="reviewer" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
-                <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="task.delete" data-role="annotator" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg last-col locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="task.delete" data-role="annotator" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
               </tr>
 
@@ -727,11 +755,17 @@
                 <td class="check-cell sys-bg sa-col">
                   <span class="task-role-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span class="trb-text">需任務角色</span></span>
                 </td>
-                <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.annotate" data-role="project_leader" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.annotate" data-role="project_leader" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
-                <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.annotate" data-role="reviewer" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.annotate" data-role="reviewer" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
                 <td class="check-cell task-bg last-col">
                   <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.annotate" data-role="annotator" checked onchange="onCheckboxChange()" />
@@ -753,8 +787,11 @@
                 <td class="check-cell task-bg">
                   <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.review" data-role="reviewer" checked onchange="onCheckboxChange()" />
                 </td>
-                <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.review" data-role="annotator" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg last-col locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.workspace.review" data-role="annotator" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
               </tr>
               <tr class="perm-row">
@@ -770,11 +807,17 @@
                 <td class="check-cell task-bg">
                   <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.exception.resolve" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
-                <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.exception.resolve" data-role="reviewer" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.exception.resolve" data-role="reviewer" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
-                <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.exception.resolve" data-role="annotator" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg last-col locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.exception.resolve" data-role="annotator" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
               </tr>
               <tr class="perm-row">
@@ -790,11 +833,17 @@
                 <td class="check-cell task-bg">
                   <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.dispute.adjudicate" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
-                <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.dispute.adjudicate" data-role="reviewer" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.dispute.adjudicate" data-role="reviewer" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
-                <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.dispute.adjudicate" data-role="annotator" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg last-col locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="annotation.dispute.adjudicate" data-role="annotator" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
               </tr>
 
@@ -818,8 +867,11 @@
                 <td class="check-cell task-bg">
                   <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.stats.view" data-role="reviewer" checked onchange="onCheckboxChange()" />
                 </td>
-                <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.stats.view" data-role="annotator" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg last-col locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.stats.view" data-role="annotator" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
               </tr>
               <tr class="perm-row">
@@ -838,8 +890,11 @@
                 <td class="check-cell task-bg">
                   <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.quality.view" data-role="reviewer" checked onchange="onCheckboxChange()" />
                 </td>
-                <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.quality.view" data-role="annotator" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg last-col locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.quality.view" data-role="annotator" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
               </tr>
               <tr class="perm-row">
@@ -855,11 +910,17 @@
                 <td class="check-cell task-bg">
                   <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.export" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
-                <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.export" data-role="reviewer" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.export" data-role="reviewer" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
-                <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.export" data-role="annotator" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg last-col locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.export" data-role="annotator" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
               </tr>
               <tr class="perm-row">
@@ -878,8 +939,11 @@
                 <td class="check-cell task-bg">
                   <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.ingestion.view" data-role="reviewer" checked onchange="onCheckboxChange()" />
                 </td>
-                <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.ingestion.view" data-role="annotator" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg last-col locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.ingestion.view" data-role="annotator" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
               </tr>
               <tr class="perm-row">
@@ -895,11 +959,17 @@
                 <td class="check-cell task-bg">
                   <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.ingestion.create" data-role="project_leader" checked onchange="onCheckboxChange()" />
                 </td>
-                <td class="check-cell task-bg">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.ingestion.create" data-role="reviewer" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.ingestion.create" data-role="reviewer" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
-                <td class="check-cell task-bg last-col">
-                  <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.ingestion.create" data-role="annotator" onchange="onCheckboxChange()" />
+                <td class="check-cell task-bg last-col locked-cell">
+                  <div class="locked-wrapper" data-lock="off">
+                    <input type="checkbox" class="matrix-checkbox task-check" data-key="dataset.ingestion.create" data-role="annotator" data-fixed="true" onchange="onCheckboxChange()" />
+                    <svg class="fixed-lock" role="img" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
                 </td>
               </tr>
 
@@ -1277,6 +1347,8 @@
 
     const MATRIX_STORAGE_KEY = 'labelsuite.roleSettings.matrix';
     const MATRIX_VERSION_KEY = 'labelsuite.roleSettings.version';
+    /* 任務層 PRD 上限外的 23 格是固定關閉格（規格 06-02 §固定格不能改 第 6 條、Q40），
+       初始值與永久值都是關；HTML 上以 data-fixed="true" 標示，儲存內容裡被打開就整份拒絕。 */
     const DEFAULT_MATRIX = {
       'account.profile.view__user': true, 'account.profile.edit__user': true,
       'dashboard.view__user': true,

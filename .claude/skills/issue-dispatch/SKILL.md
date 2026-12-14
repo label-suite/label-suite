@@ -118,7 +118,7 @@ gh pr list --state all --search "${N}" --json number,title,state,headRefName
 
 拿不準屬於哪一類，就當作範圍外——**但碰 `backend/`、`frontend/`、`e2e/` 的一律歸 SDD 派工**，不因為它會改到畫面就改判範圍外。
 
-**實作畫面的 `frontend/` issue 歸 SDD 派工，不是範圍外。** 「範圍外」擋的是改 `design/` 底下那份設計來源，不是擋實作它的程式。畫面改動的那道關卡在 `AGENTS.md` 的 Ready gate（主 session 先比對規格與 prototype 並留下對照紀錄；有落差的部分要維護者看過 artifact 才移 Ready）——卡片已經在 Ready，那道關卡就已經過了；這個 skill 不重判，也不替它畫 artifact。
+**實作畫面的 `frontend/` issue 歸 SDD 派工，不是範圍外。** 「範圍外」擋的是改 `design/` 底下那份設計來源，不是擋實作它的程式。畫面改動的那道關卡在 `AGENTS.md` 的 Ready gate（主 session 先比對規格與 prototype 並留下對照紀錄；有落差的部分要維護者看過 artifact 才移 Ready）——卡片已經在 Ready，那道關卡就已經過了；這個 skill 不重判，也不替它畫 artifact。裁定「以規格為準、與原型不同」時，`AGENTS.md` 的 Prototype sync 要求當場開 `[UI] <頁面>: 原型照 #N 裁定更新`；裁定寫明不擋 Ready 的 [UI] 單，必須在卡片進 Ready 前就已存在。合併前（[步驟 7](#步驟-7-合併)）順手確認這張單存在、凍結頁（清單只在 `AGENTS.md` Prototype sync）沒有被開單；缺了就停下來回報維護者，不自己補。
 
 ### 產品程式碼單的大小檢查
 
@@ -439,6 +439,7 @@ gh project item-edit --project-id PVT_kwDOEWdNqs4BoCOI --id "$ITEM" \
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-14 | 裁定「以規格為準、與原型不同」時當場開原型同步單，不擋 Ready 的 [UI] 單要在卡片進 Ready 前就已存在；凍結頁不開單（[步驟 3](#步驟-3-分類) 的畫面說明；`AGENTS.md` Prototype sync） | 裁定「[UI] 不擋 Ready」後沒有任何一步開原型同步單，原型停在舊樣 | [#1061](https://github.com/label-suite/label-suite/issues/1061) |
 | 2026-12-09 | 產品程式一波最多排兩張，條件在 `AGENTS.md` Dispatch；兩張各有 worktree、一次只合併一張（[步驟 4](#步驟-4-排波次)、[步驟 5](#步驟-5-派工) 的 §SDD 類、[步驟 7](#步驟-7-合併)） | 產品程式一波只排一張 | [#1001](https://github.com/label-suite/label-suite/issues/1001) |
 | 2026-12-09 | 查看板卡片的 `gh project item-list` 一律 `--limit 1000`，並以 `.totalCount` 比對回傳筆數，漏卡時報錯（停滯卡、只給編號、[看板 ID](#看板-id)） | `--limit 400`，看板超過 400 張後靜默漏卡 | [#1000](https://github.com/label-suite/label-suite/issues/1000) |
 | 2026-12-08 | 被擋住的 Ready 卡移回 Todo 並留言；每一波開始時列出最後一則進度超過 3 天的 In Progress 卡、結束時列出孤兒 worktree，都只回報不處理；Codex 審查以 `codex exec` 為準，GitHub Codex 自動審查的 Critical／High 要修或在 PR 寫明不採納；審查留言的檔案連結用 repo 相對路徑或 GitHub blob 連結；換手時交出方與接手方各留檢查點（[步驟 1](#步驟-1-掃描)、[步驟 2](#步驟-2-撞車檢查)、[步驟 6](#步驟-6-審查與開-pr)、[步驟 7](#步驟-7-合併)、[步驟 10](#步驟-10-循環)；`AGENTS.md` Claiming、Card moves、Dispatch） | 被擋住的 Ready 卡只跳過不回報；停滯卡與殘留 worktree 沒人盤點；審查管道以哪條為準沒寫；審查留言貼本機絕對路徑；換手沒有交接紀錄 | [#982](https://github.com/label-suite/label-suite/issues/982) |
