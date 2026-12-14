@@ -50,7 +50,7 @@
 
 ### D3. 帳號入口三個檔整組搬到 `backend/tests/lint/`（Q3，system-design §待決 3 候選 (b)）
 
-`git mv` 三個檔，檔名不變；反例樣本目錄 `backend/tests/unit/fixtures/account_write_gate/`（四份 `.py.txt`）一併 `git mv` 到 `backend/tests/lint/fixtures/account_write_gate/`，因為 `test_account_write_gate.py:23` 以 `Path(__file__).parent / "fixtures" / "account_write_gate"` 相對自己的位置找它，只搬測試檔會讓四份反例的測試找不到檔。檢查器本體 `backend/tests/support/account_write_gate_{check,parse,seal,seams}.py` 留在原處。搬移不改任何斷言、樣本或違規訊息，搬移本身不增減測試：搬前以 `--collect-only` 記下 105 個測試，搬完（4.2 補樣本之前）lint 步驟收集到的數目必須相同；最終數目等於 105 加 G6 新增的樣本數（4.2 的 12 個與 code review 第 1 輪修正的 8 個，共 125），由 tasks 7.2 核對。引用舊樣本路徑的兩份文件（`backend-agent-rules.mdx` B16 反例、`backend-modules.mdx` §account §帳號寫入入口）在 D9 的同步範圍內。
+`git mv` 三個檔，檔名不變；反例樣本目錄 `backend/tests/unit/fixtures/account_write_gate/`（四份 `.py.txt`）一併 `git mv` 到 `backend/tests/lint/fixtures/account_write_gate/`，因為 `test_account_write_gate.py:23` 以 `Path(__file__).parent / "fixtures" / "account_write_gate"` 相對自己的位置找它，只搬測試檔會讓四份反例的測試找不到檔。檢查器本體 `backend/tests/support/account_write_gate_{check,parse,seal,seams}.py` 留在原處。搬移不改任何斷言、樣本或違規訊息，搬移本身不增減測試：搬前以 `--collect-only` 記下 105 個測試，搬完（4.2 補樣本之前）lint 步驟收集到的數目必須相同；最終數目等於 105 加 G6 新增的樣本數（4.2 的 12 個、code review 第 1 輪修正的 8 個與第 2 輪修正的 8 個，共 133），由 tasks 7.2 核對。引用舊樣本路徑的兩份文件（`backend-agent-rules.mdx` B16 反例、`backend-modules.mdx` §account §帳號寫入入口）在 D9 的同步範圍內。
 
 ### D4. 一份來源、兩個視圖，放在測試支援（Q4、Q5，system-design §待決 4、5 候選甲）
 
@@ -68,16 +68,16 @@
 
 ### D7. G6 禁止在 `app/` 另外提供撤銷方法（Q8，system-design §待決 8 候選丙）
 
-G6 新增一項（code review 第 1 輪後從 `backend/tests/support/account_write_gate_seams.py` 拆到 `backend/tests/support/account_write_gate_revocation.py`，B11 的 400 行上限）：`backend/app/` 裡任何類別本體不得繫結 `revoke_all` 或 `revoke_others`，繫結包含 `def`、一般／帶型別標註／擴增／解構賦值、`for` 與 `with … as` 的目標、匯入、巢狀類別、海象運算子，以及寫在類別本體 `if`、`for`、`while`、`with`、`try`、`match` 區塊裡的同樣寫法；在類別本體以外以屬性賦值或 `del` 設定、刪除這兩個名字，或以 `setattr`、`delattr`、`object.__setattr__`、`type.__setattr__` 帶字面名稱設定、刪除，也一律回報。只看 `def` 會漏掉「繼承 `SessionRevocation` 再把相容函式賦值給 `revoke_all`」這條同時通過 mypy 與 G6 的接縫（Codex 審查第 1 輪）。類別本體的豁免只有兩種，而且都只在完整路徑 `app/modules/account/service/session.py`：
+G6 新增一項（code review 第 1 輪後從 `backend/tests/support/account_write_gate_seams.py` 拆到 `backend/tests/support/account_write_gate_revocation.py`，B11 的 400 行上限）：`backend/app/` 裡任何類別範圍不得繫結 `revoke_all` 或 `revoke_others`。範圍規則（code review 第 2 輪後改為依 Python 的範圍判定）：回報在類別範圍執行的繫結：`def` 與 `class`、一般／帶型別標註／擴增／解構賦值、`for`、`with … as` 與 `except … as` 的目標、匯入、型別別名、`match` 的捕捉（含 `as`、`*rest`、`**rest`）、類別範圍內任何運算式裡的海象運算子（含巢狀 `def` 的裝飾器、預設值、型別標註，以及巢狀類別的裝飾器、基底與關鍵字參數），寫在類別本體的 `if`、`for`、`while`、`with`、`try`、`match` 區塊裡也算；函式、lambda、生成式與巢狀類別的本體是另一個範圍，不讀。只看語法位置會兩頭出錯：巢狀 `def` 的裝飾器與預設值實際在類別範圍執行卻被漏掉，lambda 與生成式的區域名稱不在類別範圍卻被誤報（Codex 審查第 2 輪）；在類別本體以外以屬性賦值或 `del` 設定、刪除這兩個名字，或以 `setattr`、`delattr`、`object.__setattr__`、`type.__setattr__` 帶字面名稱設定、刪除，也一律回報。只看 `def` 會漏掉「繼承 `SessionRevocation` 再把相容函式賦值給 `revoke_all`」這條同時通過 mypy 與 G6 的接縫（Codex 審查第 1 輪）。類別範圍的豁免只有兩種，而且都只在完整路徑 `app/modules/account/service/session.py` 的**模組頂層**類別：
 
 - 類別名稱為 `SessionService` 的類別。
-- 自己的基底**直接**列出 `typing.Protocol`（含 `from typing import Protocol` 與 `typing.Protocol` 兩種寫法）的類別，也就是 `SessionRevocation`、`GoogleSignInSessions` 本身。
+- 自己的基底**直接**列出 `typing.Protocol`（含 `from typing import Protocol [as X]` 與 `import typing [as t]` 後寫 `typing.Protocol` 兩種寫法）的類別，也就是 `SessionRevocation`、`GoogleSignInSessions` 本身。`Protocol` 與 `typing` 只從模組範圍的繫結解析，而且該名字在模組範圍的每一個繫結都必須是這個匯入；只在函式內匯入，或在模組範圍另以其他方式重新繫結的名字不算。
 
-繼承這兩個介面、但基底沒有直接列出 `typing.Protocol` 的類別（例如 `class X(SessionRevocation)`）不豁免；其他路徑裡基底列出 `typing.Protocol` 的類別也不豁免。違規訊息照舊以入口那句結尾。從類別本體以外設定或刪除沒有豁免。`start` 不列入。R8 樣本：`app/` 裡另寫 `revoke_all` 的類別、另寫 `revoke_others` 的類別、與真 `SessionService` 同名但不同路徑的類別、明示繼承 `SessionRevocation` 或 `GoogleSignInSessions` 並實作 `revoke_all` 的類別、放在 `session.py` 以外而基底列出 `typing.Protocol` 的類別，以及在類別本體以一般賦值、帶型別標註賦值、解構賦值、`if` 區塊內賦值、匯入繫結 `revoke_all`，從類別外以屬性賦值或 `setattr` 設定它，各回報一筆；`session.py` 裡的 `SessionService`（含它以賦值繫結 `revoke_all`）與兩個 Protocol 本身、`tests/` 裡的替身、只定義 `start` 的類別不回報。
+巢狀在其他類別內的同名類別（例如 `Holder.SessionService`）不豁免；繼承這兩個介面、但基底沒有直接列出 `typing.Protocol` 的類別（例如 `class X(SessionRevocation)`）不豁免；其他路徑裡基底列出 `typing.Protocol` 的類別也不豁免。違規訊息照舊以入口那句結尾。從類別本體以外設定或刪除沒有豁免。`start` 不列入。R8 樣本：`app/` 裡另寫 `revoke_all` 的類別、另寫 `revoke_others` 的類別、與真 `SessionService` 同名但不同路徑的類別、明示繼承 `SessionRevocation` 或 `GoogleSignInSessions` 並實作 `revoke_all` 的類別、放在 `session.py` 以外而基底列出 `typing.Protocol` 的類別，以及在類別本體以一般賦值、帶型別標註賦值、解構賦值、`if` 區塊內賦值、匯入繫結 `revoke_all`，從類別外以屬性賦值或 `setattr` 設定它，以及 code review 第 2 輪補的：`match` 以 `case revoke_all` 捕捉、巢狀 `def` 裝飾器裡的海象運算子、預設值裡的海象運算子、`session.py` 裡巢狀的 `Holder.SessionService`、只在函式內匯入的 `Protocol`、在模組範圍被重新繫結的 `Protocol` 名稱，各回報一筆；`session.py` 模組頂層的 `SessionService`（含它以賦值繫結 `revoke_all`）與兩個 Protocol 本身、`tests/` 裡的替身、只定義 `start` 的類別、lambda 內的海象運算子區域名稱、生成式內的區域名稱不回報。
 
 - **決議 12 為什麼不變弱**：建構子改收 Protocol 後，任何結構相容的物件都能過 mypy；這條檢查讓 `app/` 裡唯一能滿足介面的就是真的 `SessionService`，靜態保證回到現況（現況要寫 `cast` 才繞得過）。撤銷本身仍要已鎖帳號，執行時保證不受影響。
-- **決議 13 為什麼不變**：以 `SimpleNamespace` 之類動態組出物件屬於動態手法，與現有 G6 放過的寫法同類，仍由審查負責；信任邊界沒有移動。
-- **殘留風險（只靠審查）**：Protocol 方法若帶預設本體，`app/` 裡明示繼承介面的類別不必自己定義 `revoke_all` 就能繼承到它；G6 只看繫結與以字面名稱設定，看不到這種情形；以變數名稱經 `getattr`／`setattr`、`exec`／`eval`、`__dict__` 取得或設定撤銷方法同樣只靠審查。`SessionRevocation`、`GoogleSignInSessions` 的方法本體只寫 `...`，審查時確認沒有預設實作。這一項與 `SimpleNamespace` 那項都寫進檢查器開頭與 B16 放過的寫法（tasks 4.2、6.2）。
+- **決議 13 為什麼不變**：以 `SimpleNamespace` 之類動態組出物件屬於動態手法，與現有 G6 放過的寫法同類，仍由審查負責；以別名取得的 `setattr`／`delattr`（例如 `from builtins import setattr as bind`）依維護者 2026-12-14 在 #1049 的裁定，屬 #1017 決議 13 信任邊界內的反射，同樣由審查負責；信任邊界沒有移動。
+- **殘留風險（只靠審查）**：Protocol 方法若帶預設本體，`app/` 裡明示繼承介面的類別不必自己定義 `revoke_all` 就能繼承到它；G6 只看繫結與以字面名稱設定，看不到這種情形；以變數名稱經 `getattr`／`setattr`、`exec`／`eval`、`__dict__` 取得或設定撤銷方法，以及經別名呼叫的 `setattr`／`delattr`，同樣只靠審查。`SessionRevocation`、`GoogleSignInSessions` 的方法本體只寫 `...`，審查時確認沒有預設實作。這幾項與 `SimpleNamespace` 那項都寫進檢查器開頭與 B16 放過的寫法（tasks 4.2、6.2）。
 - 替代方案：只靠審查（甲）靜態保證比現況弱；檢查 `sessions` 引數來源（乙）要解析位置引數，樣本多。
 
 ### D8. 覆蓋率的量測範圍不受影響（system-design §技術待決問題 1）
@@ -101,7 +101,7 @@ system-design 列了 B16、T1、T9 第 1、3 列與 `openspec/config.yaml`。實
 
 - [lint 測試移出資料庫 job 後覆蓋率下降] → D8：以 CI `coverage` 實測，下降就停下回報，不調基準。
 - [兩個資料庫 job 漏測或多排除] → 驗證 task 比對兩個 job 的 JUnit 測試數：與 `main` 相比只少 105 個（搬走的 lint 測試）；PostgreSQL 輪仍 0 skipped。
-- [lint 步驟因通過紀錄命中而沒有實際執行] → 本 PR 第一次執行時雜湊是新的，驗證 task 確認 `backend-sqlite` log 有 `Check the architecture lint` 執行且 125 passed（105 個搬來的測試加 20 個 G6 樣本）。
+- [lint 步驟因通過紀錄命中而沒有實際執行] → 本 PR 第一次執行時雜湊是新的，驗證 task 確認 `backend-sqlite` log 有 `Check the architecture lint` 執行且 133 passed（105 個搬來的測試加 28 個 G6 樣本）。
 - [修 `tests/support` 型別錯誤時改到斷言] → D5：只改標註與窄化；做不到就停下回報。
 - [core 日後放寬 `is_core_session`，account 不察覺] → D1：拒絕代理與子類別的既有測試保留。
 - [建構子改收 Protocol 打開替換協作者的接縫] → D7 的 G6 新項。
