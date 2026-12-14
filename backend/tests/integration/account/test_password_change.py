@@ -23,6 +23,7 @@ CHANGE_URL = "/api/v1/current-password"
 LINK_CHECK = "/api/v1/password-link-checks"
 EMAIL = "user@example.com"
 NEW = "NewPass456"
+_LOW_COST_PREFIX = "$argon2id$v=19$m=8,t=1,p=1$"
 
 
 async def _change(browser: Browser, body: dict[str, Any], *, csrf: bool = True) -> httpx.Response:
@@ -250,3 +251,20 @@ async def test_changing_with_the_edit_cell_off_is_refused(
 
     assert_error(response, 403, "PERMISSION_DENIED")
     assert await _sign_in_code(client, PLAIN) == 201
+
+
+async def test_hashes_made_in_the_test_process_use_the_low_cost_parameters(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """The process-wide harness setting reaches the endpoint, and the account still signs in."""
+    device, user = await signed_in(client, account_db)
+    seeded = (await reload_user(account_db, user.id)).hashed_password
+    assert seeded is not None and seeded.startswith(_LOW_COST_PREFIX)
+
+    response = await _change(device, {"currentPassword": PLAIN, "newPassword": NEW})
+
+    assert response.status_code == 204
+    stored = (await reload_user(account_db, user.id)).hashed_password
+    assert stored is not None and stored.startswith(_LOW_COST_PREFIX)
+    assert await _sign_in_code(client, NEW) == 201
+    assert await _sign_in_code(client, "Wrong-Horse-7") == 401
