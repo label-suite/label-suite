@@ -8,8 +8,9 @@ providing one: it reports ``revoke_all`` or ``revoke_others`` bound in a class b
 (``scope_bindings``: ``def``, ``class``, plain, annotated, augmented or destructured
 assignment, loop, ``with … as`` and ``except … as`` targets, imports, ``match`` captures, the
 walrus operator, and the decorators, defaults and annotations of a nested ``def``, all also
-inside the body's control blocks; a function, lambda, comprehension or nested class body is
-its own scope and is not read), an attribute of that name assigned or deleted anywhere
+inside the body's control blocks; a function, lambda or nested class body is its own scope
+and is not read, and a comprehension's iteration targets are local to it while a ``:=``
+inside it binds the enclosing scope), an attribute of that name assigned or deleted anywhere
 (``Quiet.revoke_all = f``), and ``setattr``/``delattr``,
 ``object.__setattr__``/``type.__setattr__`` naming it as a literal.
 
@@ -69,22 +70,16 @@ def bound_targets(node: ast.AST) -> list[ast.expr]:
     return [leaf for root in roots for leaf in leaves(root)]
 
 
-_NEW_SCOPES = (
-    ast.Lambda,
-    ast.ListComp,
-    ast.SetComp,
-    ast.DictComp,
-    ast.GeneratorExp,
-    ast.FunctionDef,
-    ast.AsyncFunctionDef,
-    ast.ClassDef,
-)
+_NEW_SCOPES = (ast.Lambda, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+"""Scopes a ``:=`` inside them binds in; a comprehension is not one (PEP 572)."""
 
 
 def _walrus_targets(expr: ast.AST) -> list[tuple[ast.AST, str]]:
     """Return the ``:=`` names ``expr`` binds in the scope evaluating it.
 
-    A lambda or a comprehension has its own scope, so its inside is not read.
+    A lambda, function or class has its own scope, so its inside is not read. A
+    comprehension is read: its iteration targets are local to it and are never collected,
+    but a ``:=`` inside it binds in the enclosing scope (PEP 572).
     """
     found: list[tuple[ast.AST, str]] = []
     stack = [] if isinstance(expr, _NEW_SCOPES) else [expr]
@@ -125,7 +120,8 @@ def scope_bindings(body: list[ast.stmt]) -> list[tuple[ast.AST, str]]:
     Control blocks (``if``, ``for``, ``while``, ``with``, ``try``, ``match``) bind in the same
     scope, so they are entered; the decorators, defaults and annotations of a nested ``def``
     and the decorators, bases and keywords of a nested ``class`` run in this scope too. A
-    function, lambda, comprehension or nested class body has its own scope and is not read.
+    function, lambda or nested class body has its own scope and is not read; in a
+    comprehension only a ``:=`` counts, since its iteration targets are local to it.
     """
     found: list[tuple[ast.AST, str]] = []
     for stmt in body:

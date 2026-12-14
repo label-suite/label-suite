@@ -416,8 +416,18 @@ def test_a_revocation_method_defined_outside_session_service_is_reported(
         "class Quiet(Base):\n"
         "    async def revoke_all(self, account: object, now: object) -> int:\n"
         "        return 0\n",
+        "from typing import Protocol as Base\n\n"
+        "[(Base := object) for _ in (0,)]\n\n\n"
+        "class Quiet(Base):\n"
+        "    async def revoke_all(self, account: object, now: object) -> int:\n"
+        "        return 0\n",
     ],
-    ids=["nested-session-service", "protocol-imported-in-a-function", "protocol-name-rebound"],
+    ids=[
+        "nested-session-service",
+        "protocol-imported-in-a-function",
+        "protocol-name-rebound",
+        "protocol-name-rebound-by-a-comprehension-walrus",
+    ],
 )
 def test_the_session_file_exempts_only_its_top_level_classes(source: str) -> None:
     found = g6_findings(SESSION_FILE, ast.parse(source))
