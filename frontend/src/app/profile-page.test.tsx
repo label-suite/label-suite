@@ -321,10 +321,11 @@ describe("private avatar account ownership", () => {
         response,
       );
       expect(client.getQueryData(getGetCurrentSessionQueryKey())).toEqual(session);
+      // The new account's tab re-reads and shows the skeleton until both reads settle.
+      expect(await screen.findByDisplayValue(b.name)).toBeInTheDocument();
       expect(screen.queryByText("儲存成功")).toBeNull();
       expect(screen.queryByText(UNAVAILABLE)).toBeNull();
       expect(screen.queryByDisplayValue("Late A")).toBeNull();
-      expect(screen.getByDisplayValue(b.name)).toBeInTheDocument();
     },
   );
 });
