@@ -698,10 +698,20 @@
     return OUTPUT_TYPES.find(function (item) { return item.key === outputType; }) || null;
   }
 
+  /* 英文輸出類型名稱依規格 03-01 Q31 每個字的字首大寫（與 backend output_types.json 一致）。
+     task-list.data.js 是任務詳情、儀表板、標記頁與 sidebar.js 共用的種子，不在本頁改它，
+     只在這裡覆寫；沒列到的 key 退回種子的寫法。 */
+  var OUTPUT_TYPE_LABEL_EN = {
+    single_label: 'Single Label', multi_label: 'Multi-Label',
+    single_dim: 'Single Dimension', multi_dim: 'Multi-Dimension',
+    sequence_tagging: 'Sequence Tagging', entity_recognition: 'Entity Recognition',
+    relation_identification: 'Relation Identification', free_text: 'Free Text',
+  };
+
   function getOutputTypeLabel(outputType) {
     var meta = getOutputTypeMeta(outputType);
     if (!meta) return outputType;
-    return state.lang === 'en' ? meta.en : meta.zh;
+    return state.lang === 'en' ? (OUTPUT_TYPE_LABEL_EN[meta.key] || meta.en) : meta.zh;
   }
 
   function getTaskSearchText(task) {
@@ -1311,7 +1321,7 @@
     OUTPUT_TYPES.forEach(function(outputType) {
       var opt = document.createElement('option');
       opt.value = outputType.key;
-      opt.textContent = state.lang === 'en' ? outputType.en : outputType.zh;
+      opt.textContent = getOutputTypeLabel(outputType.key);
       if (outputType.key === state.outputType) opt.selected = true;
       outputTypeSel.appendChild(opt);
     });

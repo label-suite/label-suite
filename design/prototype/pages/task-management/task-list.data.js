@@ -5,25 +5,25 @@
     {
       key: 'single_label',
       zh: '單一標籤',
-      en: 'Single Label',
+      en: 'Single label',
       badgeClass: 'badge-task-type-single'
     },
     {
       key: 'multi_label',
       zh: '多標籤',
-      en: 'Multi-Label',
+      en: 'Multi-label',
       badgeClass: 'badge-task-type-single'
     },
     {
       key: 'single_dim',
       zh: '單維度',
-      en: 'Single Dimension',
+      en: 'Single dimension',
       badgeClass: 'badge-task-type-scoring'
     },
     {
       key: 'multi_dim',
       zh: '多維度',
-      en: 'Multi-Dimension',
+      en: 'Multi-dimension',
       badgeClass: 'badge-task-type-scoring'
     },
     {
@@ -47,7 +47,7 @@
     {
       key: 'free_text',
       zh: '自由文字',
-      en: 'Free Text',
+      en: 'Free text',
       badgeClass: 'badge-task-type-pairs'
     }
   ];
