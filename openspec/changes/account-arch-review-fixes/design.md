@@ -24,7 +24,7 @@
 - 不搬其他同類的 unit `ast` 掃描（`test_password_parameters_boundary.py`、`test_layer_boundaries.py` 等），Q3。
 - 不改帳號寫入範圍（刪除申請不納入 G2），Q4。
 - 不收斂 `test_account_schema.py`、`test_admin_permission_schema.py` 兩份同名 `ACCOUNT_TABLES`（語意是「遷移建了哪些表」），Q5。
-- 型別檢查不擴到整個 `backend/tests/`（130 個錯誤），Q6。
+- 型別檢查不擴到整個 `backend/tests/`（130 個錯誤），Q6。主規格 Scenario「型別檢查範圍是 backend/app」的名稱已不精確（範圍多了 `tests/support`），但不改名：OpenSpec 歸檔 MODIFIED 時，若主規格的 Scenario 名稱不在 delta 裡就拒絕歸檔（避免漏掉 Scenario），改名會讓歸檔失敗；只改它的內容，標題維持原樣。
 - `UserDeletionService`、`PasswordLoginService`、`RegistrationService` 仍收 `SessionService`；`test_google_login_clock.py:61` 的 `cast(SessionService, None)` 不是失敗替身，不在發現三的範圍，不改，Q7。
 - 本機 pre-commit 不加架構 lint，`check-changed.sh` 的路由文字不變，Q2。
 
@@ -50,7 +50,7 @@
 
 ### D3. 帳號入口三個檔整組搬到 `backend/tests/lint/`（Q3，system-design §待決 3 候選 (b)）
 
-`git mv` 三個檔，檔名不變；檢查器本體 `backend/tests/support/account_write_gate_{check,parse,seal,seams}.py` 留在原處。搬移不改任何斷言、樣本或違規訊息；搬前以 `--collect-only` 記下 105 個測試，搬後 lint 步驟收集到的數目必須相同。
+`git mv` 三個檔，檔名不變；反例樣本目錄 `backend/tests/unit/fixtures/account_write_gate/`（四份 `.py.txt`）一併 `git mv` 到 `backend/tests/lint/fixtures/account_write_gate/`，因為 `test_account_write_gate.py:23` 以 `Path(__file__).parent / "fixtures" / "account_write_gate"` 相對自己的位置找它，只搬測試檔會讓四份反例的測試找不到檔。檢查器本體 `backend/tests/support/account_write_gate_{check,parse,seal,seams}.py` 留在原處。搬移不改任何斷言、樣本或違規訊息，搬移本身不增減測試：搬前以 `--collect-only` 記下 105 個測試，搬完（4.2 補樣本之前）lint 步驟收集到的數目必須相同；最終數目等於 105 加 4.2 新增的 G6 樣本數，由 tasks 7.2 核對。引用舊樣本路徑的兩份文件（`backend-agent-rules.mdx` B16 反例、`backend-modules.mdx` §account §帳號寫入入口）在 D9 的同步範圍內。
 
 ### D4. 一份來源、兩個視圖，放在測試支援（Q4、Q5，system-design §待決 4、5 候選甲）
 
@@ -68,7 +68,12 @@
 
 ### D7. G6 禁止在 `app/` 另寫撤銷方法（Q8，system-design §待決 8 候選丙）
 
-`backend/tests/support/account_write_gate_seams.py` 新增一項：`backend/app/` 裡除了 `SessionService`（以類別名稱加完整路徑 `app/modules/account/service/session.py` 判斷）與繼承 `typing.Protocol` 的類別，任何類別本體不得定義 `revoke_all` 或 `revoke_others`；違規訊息照舊以入口那句結尾。`start` 不列入。R8 樣本至少兩個：另寫 `revoke_all` 的類別被回報、Protocol 類別與 `SessionService` 不被回報（另加同名不同路徑的 `SessionService` 被回報）。
+`backend/tests/support/account_write_gate_seams.py` 新增一項：`backend/app/` 裡任何類別本體不得定義 `revoke_all` 或 `revoke_others`，豁免只有兩種，而且都只在完整路徑 `app/modules/account/service/session.py`：
+
+- 類別名稱為 `SessionService` 的類別。
+- 自己的基底**直接**列出 `typing.Protocol`（含 `from typing import Protocol` 與 `typing.Protocol` 兩種寫法）的類別，也就是 `SessionRevocation`、`GoogleSignInSessions` 本身。
+
+繼承這兩個介面、但基底沒有直接列出 `typing.Protocol` 的類別（例如 `class X(SessionRevocation)`）不豁免；其他路徑裡基底列出 `typing.Protocol` 的類別也不豁免。違規訊息照舊以入口那句結尾。`start` 不列入。R8 樣本：`app/` 裡另寫 `revoke_all` 的類別、另寫 `revoke_others` 的類別、與真 `SessionService` 同名但不同路徑的類別、明示繼承 `SessionRevocation` 或 `GoogleSignInSessions` 並實作 `revoke_all` 的類別、放在 `session.py` 以外而基底列出 `typing.Protocol` 的類別，各回報一筆；`session.py` 裡的 `SessionService` 與兩個 Protocol 本身、`tests/` 裡的替身、只定義 `start` 的類別不回報。
 
 - **決議 12 為什麼不變弱**：建構子改收 Protocol 後，任何結構相容的物件都能過 mypy；這條檢查讓 `app/` 裡唯一能滿足介面的就是真的 `SessionService`，靜態保證回到現況（現況要寫 `cast` 才繞得過）。撤銷本身仍要已鎖帳號，執行時保證不受影響。
 - **決議 13 為什麼不變**：以 `SimpleNamespace` 之類動態組出物件屬於動態手法，與現有 G6 放過的寫法同類，仍由審查負責；信任邊界沒有移動。
@@ -80,12 +85,16 @@
 
 ### D9. 引用指令的規則文件一併同步（system-design §常駐文件異動 末段）
 
-system-design 列了 B16、T1、T9 第 1、3 列與 `openspec/config.yaml`。實際 grep 另有幾處逐字引用了會改的指令，跟著同步，避免規則文件與 CI 不一致：
+system-design 列了 B16、T1、T9 第 1、3 列與 `openspec/config.yaml`。實際以 grep 掃過整個 `docs/`，另有幾處逐字引用了會改的指令、範圍或路徑，跟著同步，避免規則文件與 CI 不一致：
 
-- `backend-agent-rules.mdx`：B2 的「型別檢查的範圍只有 `app`」，以及 B6／B7 的 `-m "not redis"`。
-- `testing-agent-rules.mdx`：T4、T5 的 `-m "not redis"`，以及 T9 表第 4 列。
+- `docs/development/rules/backend-agent-rules.mdx`：B2 的「型別檢查的範圍只有 `app`」與 `mypy --strict app`；B6／B7 的 `-m "not redis"`；B16 反例的樣本路徑 `backend/tests/unit/fixtures/account_write_gate/`（約第 322 行）。
+- `docs/development/rules/testing-agent-rules.mdx`：T3「檢查方式」寫 lint 類與行為類的區分「待建置」、舉例 `backend/tests/lint/`（約第 83 行），改寫成已建置並指出位置與 `lint` 標記；T4、T5 的 `-m "not redis"`；T9 表第 1 列（`mypy --strict app`）、第 3 列（加架構 lint 步驟）、第 4 列（`-m` 字串）。
+- `docs/development/rules/agent-hook-contract.mdx` §H3「適用路徑／角色」寫 `mypy --strict`「只有 `app/`」（約第 68 行），改成 `app/` 與 `tests/support/`；決策紀錄 2026-11-20 那列是歷史紀錄，不改，另加一列。
+- `docs/development/architecture.mdx` §部署與維運「本機與 CI」列的 `-m "not redis"`（約第 412 行）。
+- `docs/development/workflow/local-development.mdx` §跑測試兩條本機重現指令的 `-m "not redis"`（約第 215、219 行），並補一條架構 lint 的本機指令。
+- `docs/diagrams/architecture/backend-modules.mdx` §account §帳號寫入入口引用 `backend/tests/unit/test_account_write_gate.py` 與 `backend/tests/unit/fixtures/account_write_gate/`（約第 1021 行），由寫程式的 `[@backend-developer]` 在 6.1 校正。
 
-`agent-rules.mdx` 只引用 `lint-imports`，不變。
+各文件決策紀錄裡記載過去做法的列是歷史，不改寫，只新增一列。`agent-rules.mdx` 只引用 `lint-imports`，不變。
 
 ## Risks / Trade-offs
 
@@ -96,10 +105,13 @@ system-design 列了 B16、T1、T9 第 1、3 列與 `openspec/config.yaml`。實
 - [core 日後放寬 `is_core_session`，account 不察覺] → D1：拒絕代理與子類別的既有測試保留。
 - [建構子改收 Protocol 打開替換協作者的接縫] → D7 的 G6 新項。
 - [`scripts/tests/ci-workflow.test.mjs` 以 `-m "not redis"` 的 regex 比對指令] → 改指令的同一個 task 先改這些 regex 與步驟順序斷言（TDD），`pnpm test:scripts` 通過。
-- [`pytest-xdist` 的 ADDED Requirement「兩個資料庫 job 平行執行後端測試」字面寫 `-m "not redis"`] → 見 Migration Plan 第 3 點。
+- [`pytest-xdist` 的兩條 Requirement 字面與本 change 的指令不符，歸檔後主規格自相矛盾] → Migration Plan 第 3 點：歸檔前必須補兩份 MODIFIED delta，缺一就停下回報（tasks 8.1）。
 
 ## Migration Plan
 
 1. 無資料庫遷移、無 API 或前端變更，部署不需特別步驟；Alembic 不動，SQLite 與 PostgreSQL 都無差異。
 2. 回滾：revert 本 PR 的 merge commit 即可恢復；三處指令（`ci.yml`、`check.mjs`、`openspec/config.yaml`）在同一個 PR 內改，revert 時一起回去，不會出現一半同步的狀態。
-3. 歸檔順序（clarification「交給後續產出」）：主 session 先以另一張小 PR 歸檔 `openspec/changes/pytest-xdist/`；本 change 歸檔時，以合併後的主規格為基準。屆時 pytest-xdist 加入的 Scenario「兩個資料庫 job 依 CPU 數決定行程數」寫的「仍帶 `-m "not redis"`」與本 change 的指令字面不符，本 change 在歸檔前須補一份該 Requirement 的 MODIFIED delta，把字面改成 `-m "not redis and not lint"`。本份不先寫，因為該 Requirement 還不在主規格，現在寫 MODIFIED 會讓歸檔失敗。
+3. 歸檔順序（clarification「交給後續產出」）：主 session 以另一張 PR 把 `openspec/changes/pytest-xdist/` 歸檔進 `main`，合併後再把 `main` 合進本分支。本 change 歸檔前的前提（tasks 8.1，由主 session 與 `ops` 負責）：
+   - `main` 上的 `openspec/specs/ci-quality-gates/spec.md` 已含 pytest-xdist 的 Requirement「兩個資料庫 job 平行執行後端測試」與「測試結果不受行程數與分配順序影響」。
+   - 本 change 的 `specs/ci-quality-gates/spec.md` 帶這兩條 Requirement 的 MODIFIED delta：前者把 Scenario「兩個資料庫 job 依 CPU 數決定行程數」的 `-m "not redis"` 改成 `-m "not redis and not lint"`；後者寫明單一用途的 `lint`、`redis` 標記搭配 `-p no:xdist` 執行，不是 Scenario「不以重跑或排除平行掩蓋不穩」禁止的「排除在平行之外以掩蓋不穩」。兩份 delta 保留主規格每一個 Scenario 名稱。
+   - 任一項不成立就停下回報，不歸檔。這兩份 delta 現在不寫，因為兩條 Requirement 還不在主規格，現在寫 MODIFIED 會讓歸檔失敗；`main` 合進來後由主 session 另派 planner 撰寫。

@@ -113,8 +113,9 @@ CI SHALL 以 SQLite 與 PostgreSQL 各執行一次後端測試，兩輪都包含
 #### Scenario: 帳號入口的架構檢查都在 lint 步驟執行
 
 - **WHEN** 在同一個 commit 以後端架構 lint 那一步的指令執行
-- **THEN** 收集到的測試恰好是帳號寫入入口的三個架構檢查測試檔的全部測試，數目與它們搬移之前相同，全部通過
-- **AND** `backend/tests/unit/` 底下不再有這三個檔
+- **THEN** 收集到的測試恰好是 `backend/tests/lint/` 底下帳號寫入入口三個架構檢查測試檔的全部測試，全部通過
+- **AND** `backend/tests/unit/` 底下不再有這三個檔，也不再有它們的反例樣本目錄
+- **AND** 搬移本身不增減測試：收集數等於搬移之前這三個檔的測試數，加上本 change 為撤銷方法新增的檢查樣本數
 
 #### Scenario: 本機 check 與 CI 的 lint 指令逐字相同
 
