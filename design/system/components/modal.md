@@ -81,7 +81,7 @@
 | 畫面 | 怎麼用 |
 | :--- | :--- |
 | 無（b1） | — |
-| `task-management/task-list#sim-delete-error` | `#deleteTaskModal`（`task-list.html:280`–`:288`）；**有接** `modal-focus.js`（`:701`、`:710`）；點遮罩不關（UXC-10，#423 起）→ `../design-gaps.md` G-45 |
+| `task-management/task-list#sim-delete-error` | `#deleteTaskModal`（`task-list.html:379`–`:387`）；**有接** `modal-focus.js`（`:898`、`:907`）；點遮罩不關（UXC-10，#423 起）→ `../design-gaps.md` G-45 |
 | `task-management/task-new`（`#modal-dataset-preview`、`#modal-leave-confirm`） | `datasetPreviewModal`（`.modal-xl`，`task-new.html:557`）、`leaveModal`（`:533`）、`taxonomyDeleteModal`（`:545`）；**沒有接** `modal-focus.js` |
 | `task-management/task-detail`（`#tab-*`、`#param-status`、`#param-section-labeling`） | 八個 modal（`task-detail.html:1925`–`:2026`、`annotation-results.html:138`），只有四個接了 `modal-focus.js` → `../design-gaps.md` G-43 |
 | `admin/user-management`（`#modal-invite`、`#toast-action`） | `addModal`（`user-management.html:477`）、`editModal`（`:530`）、`disableModal`（`:581`），帶 `role="dialog"`／`aria-modal`；**沒有接** `modal-focus.js` |
