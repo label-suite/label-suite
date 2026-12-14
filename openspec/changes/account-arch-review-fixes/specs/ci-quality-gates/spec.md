@@ -86,6 +86,54 @@ CI SHALL 以 SQLite 與 PostgreSQL 各執行一次後端測試，兩輪都包含
 - **THEN** 兩份報告都沒有 `backend/tests/lint/` 底下的測試案例
 - **AND** 兩輪的測試案例數，各等於同一個 commit 不排除 `lint` 標記時收集到的數目減去 `lint` 標記的測試數
 
+### Requirement: 兩個資料庫 job 平行執行後端測試
+
+CI 的 `backend-sqlite` 與 `backend-postgres` SHALL 以多個行程平行執行後端測試，行程數 SHALL 依 runner 的 CPU 數決定；平行執行選到的測試 MUST 與單一行程執行相同（仍排除 `redis` 與 `lint` 標記的測試）。`backend-redis` SHALL 維持單一行程。本機 `check` 的 SQLite、PostgreSQL 兩輪 MUST 使用與這兩個 job 逐字相同的指令。
+
+來源：issue #938 §任務項目第 1 條；#936 調查結論 §方案比較 A 與維護者裁定（2026-12-04）；testing-agent-rules T4、T9；backend-agent-rules B7；issue #1049 工作項 2（clarification Q2、Q3）；本 change design D2、Migration Plan 第 3 點。
+
+#### Scenario: 兩個資料庫 job 依 CPU 數決定行程數
+
+- **WHEN** 讀取 `.github/workflows/ci.yml` 中 `backend-sqlite` 與 `backend-postgres` 執行 pytest 的步驟
+- **THEN** 兩者的指令都帶 `-n auto`，並仍帶 `-m "not redis and not lint"`、`--cov=app --cov-branch` 與各自的 `--junitxml` 路徑
+
+#### Scenario: backend-redis 不平行執行
+
+- **WHEN** 讀取 `backend-redis` 執行 pytest 的步驟
+- **THEN** 指令沒有 `-n` 參數並以 `-p no:xdist` 停用平行外掛，仍以 `-m redis` 只選 `redis` 標記的測試；`backend-redis` 的 workflow、job 與步驟都不設 `PYTEST_ADDOPTS`
+
+#### Scenario: check 的 Redis 輪不受呼叫者的 PYTEST_ADDOPTS 影響
+
+- **WHEN** 呼叫 `pnpm run check` 的 shell 設了 `PYTEST_ADDOPTS="-n auto"` 與 `TEST_REDIS_URL`
+- **THEN** Redis 輪的 pytest 拿不到這個 `PYTEST_ADDOPTS`，指令帶 `-p no:xdist`，以單一行程執行
+
+#### Scenario: 平行與單一行程選到相同的測試
+
+- **WHEN** 在同一個 commit 以 SQLite 那一輪的選擇分別以平行與單一行程各執行一次
+- **THEN** 兩份 JUnit 報告的測試案例名稱集合相同，被跳過的測試名稱集合也相同
+
+#### Scenario: check 的兩輪與 CI 指令逐字相同
+
+- **WHEN** 比對 `pnpm run check` 的 SQLite、PostgreSQL 兩輪 pytest 指令與 `backend-sqlite`、`backend-postgres` 的 pytest 步驟
+- **THEN** 兩邊的指令與參數逐字相同，都含 `-n auto`
+
+### Requirement: 測試結果不受行程數與分配順序影響
+
+後端測試 SHALL 在任何行程數與測試分配下都得到相同結果；平行下不穩的測試 MUST 修測試本身的隔離，MUST NOT 以失敗重跑、把測試排除在平行之外或固定分配到同一個行程來掩蓋。單一用途的 `lint` 與 `redis` 標記不屬於這種掩蓋：它們依檢查的性質（讀原始碼的架構檢查、共用同一個 Redis DB index 的整合測試）把測試分到自己的步驟，並在該步驟以 `-p no:xdist` 單一行程執行，不是因為測試在平行下不穩而排除。
+
+來源：issue #938 §任務項目第 3 條；testing-agent-rules T5、T11（不得為了讓 CI 變綠而關規則或加 skip）；issue #1049 工作項 2（clarification Q2、Q3）；本 change design D2、Migration Plan 第 3 點；主規格本檔「Redis 整合測試在獨立的 backend-redis job 執行」。
+
+#### Scenario: 不同行程數結果相同
+
+- **WHEN** 在同一個 commit 對 SQLite 與 PostgreSQL 兩輪各以 2 個行程、4 個行程與依 CPU 數決定的行程數執行
+- **THEN** 每一次都全部通過，測試數與跳過數都與單一行程執行相同
+
+#### Scenario: 不以重跑或排除平行掩蓋不穩
+
+- **WHEN** 讀取 `backend/pyproject.toml`、`backend/tests/` 與 `.github/workflows/ci.yml`
+- **THEN** 沒有失敗重跑的設定或套件，沒有把測試固定到單一行程或排除在平行執行之外的標記
+- **AND** 單一用途的 `lint` 標記（`backend-sqlite` 後端架構 lint 那一步以 `-m lint -p no:xdist` 執行）與 `redis` 標記（`backend-redis` 以 `-m redis -p no:xdist` 執行）不算這種標記；除了這兩個，`backend/pyproject.toml` 的 `markers` 沒有其他會讓測試在單一行程執行的標記
+
 ## ADDED Requirements
 
 ### Requirement: 後端架構 lint 在 CI 以獨立步驟執行一次
