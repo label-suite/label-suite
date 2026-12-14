@@ -230,6 +230,12 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 
 - 回報的文字內容永久保存；只有錄製有 90 天的保存期限（Q17）
 
+:::note{title="資料規劃入口"}
+這一頁的「資料欄位」還沒有進[資料欄位盤點總帳](../../diagrams/architecture/data-field-inventory.mdx)逐列分類（要不要存、存在哪一層）。字典裡**沒有任何一張表把本頁列為規格來源**，所以這裡沒有表清單；全站的候選表與關聯見[候選資料表字典](../../diagrams/architecture/data-table-dictionary.mdx)與 [ER 圖](/view/diagrams/architecture/database-schema.er)。
+
+**那是候選規劃，不是已落地的資料庫**；而且規格是它的依據，兩邊不一致時以規格為準（共用表的權威頁寫在字典各組開頭）。
+:::
+
 ## 卡控機制
 
 | 條件 | 結果 |
