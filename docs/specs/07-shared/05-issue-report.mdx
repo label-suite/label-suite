@@ -11,8 +11,8 @@ updatedAt: '2026-12-14'
 
 :badge[草稿]{variant="warning"} :badge[共用介面]{variant="neutral"}
 
-> 來源：[#1069](https://github.com/label-suite/label-suite/issues/1069)、[#1070](https://github.com/label-suite/label-suite/issues/1070)，維護者 2026-12-14 逐題裁定（[§已確認決議](#已確認決議) Q1～Q20）。**沒有舊來源**，不走搬移流程，所以沒有「附錄：舊編號對照」。
-> 參考畫面：無。`design/prototype/pages/` 還沒有這個畫面，先以畫面草稿給維護者審閱（[§待釐清](#待釐清) Q21）。
+> 來源：[#1069](https://github.com/label-suite/label-suite/issues/1069)、[#1070](https://github.com/label-suite/label-suite/issues/1070)，維護者 2026-12-14 逐題裁定（[§已確認決議](#已確認決議) Q1～Q21）。**沒有舊來源**，不走搬移流程，所以沒有「附錄：舊編號對照」。
+> 參考畫面：無。`design/prototype/pages/` 還沒有這個畫面，以維護者核可的畫面草稿為準，原型由 [#1073](https://github.com/label-suite/label-suite/issues/1073) 補上（[§已確認決議](#已確認決議) Q21）。
 > 相關規格：[規格 07-01 側欄導覽](./01-sidebar.mdx)（入口與追蹤碼那一行）、[規格 07-02 工作頁籤](./02-workspace-tabs.mdx)、[規格 06-03 回報管理](../06-admin/03-report-management.mdx)（系統管理員查看、回放、重送與刪除錄製）
 
 ## 目標
@@ -323,14 +323,6 @@ status: pending
 
 ## 待釐清
 
-### Q21. 原型還沒有這個畫面，以什麼為準？
-
-- [ ] 依畫面草稿（artifact）審閱後，另開 `[UI]` issue 補進 `design/prototype/`
-- [ ] 其他（請說明）
-
-> 建議：先依[#1070](https://github.com/label-suite/label-suite/issues/1070) 畫的草稿審閱回報入口、表單、錄製中標示、送出結果與「我的回報」；核可後開 `[UI]` 補原型，再把 `PrototypeFrame` 嵌進 [§規格](#規格)。
-> 需要決定的人：維護者
-
 ### Q22. PRD 的範圍與權限矩陣怎麼補？
 
 - [ ] §範圍內「共用介面」加上問題回報；§範圍外「開放其他系統串接與第三方整合」註明問題回報對議題追蹤的串接除外；§權限矩陣 依系統角色加一列「07 問題回報」，平台成員與系統管理員都是 `R/C (o)`，另加「06 回報管理」系統管理員 `R/E`
@@ -492,11 +484,19 @@ status: pending
 
 > 理由：與桌機一致，試用者用手機時也回報得了。
 
+### Q21. 原型還沒有這個畫面，以什麼為準？（已定案，維護者裁定 2026-12-14）
+
+- [x] **依畫面草稿（artifact）元素 1–15 全部照做，另開 `[UI]` issue 補進 `design/prototype/`**
+- [ ] 其他
+
+> 理由：維護者 2026-12-14 審閱[畫面草稿](https://claude.ai/artifact/TNdhV4qMgzpe4MQf7QA7SR)，元素 1–15 與草稿上提案的文案全部同意，手機入口放在上方品牌列（[規格 07-01 §回報問題](./01-sidebar.mdx#回報問題)）。原型補進 [#1073](https://github.com/label-suite/label-suite/issues/1073)，那張單擋住實作；原型補好後把 `PrototypeFrame` 嵌進 [§規格](#規格)。
+> 來源：[Issue #1070](https://github.com/label-suite/label-suite/issues/1070)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 初版 | 2026-12-14 | 全部 | — | — | Q1–Q20 |
+| 初版 | 2026-12-14 | 全部 | — | — | Q1–Q21 |
 
 ## Q&A
 

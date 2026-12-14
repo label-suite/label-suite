@@ -11,8 +11,8 @@ updatedAt: '2026-12-14'
 
 :badge[草稿]{variant="warning"} :badge[系統管理]{variant="neutral"}
 
-> 來源：[#1069](https://github.com/label-suite/label-suite/issues/1069)、[#1070](https://github.com/label-suite/label-suite/issues/1070)；[規格 07-05 §已確認決議](../07-shared/05-issue-report.mdx#已確認決議) Q18 裁定把系統管理員的畫面拆成這一頁，本頁的題目由維護者 2026-12-14 逐題裁定（[§已確認決議](#已確認決議) Q1～Q10）。**沒有舊來源**，所以沒有「附錄：舊編號對照」。
-> 參考畫面：無。`design/prototype/pages/admin/` 還沒有這一頁（[§待釐清](#待釐清) Q11）。
+> 來源：[#1069](https://github.com/label-suite/label-suite/issues/1069)、[#1070](https://github.com/label-suite/label-suite/issues/1070)；[規格 07-05 §已確認決議](../07-shared/05-issue-report.mdx#已確認決議) Q18 裁定把系統管理員的畫面拆成這一頁，本頁的題目由維護者 2026-12-14 逐題裁定（[§已確認決議](#已確認決議) Q1～Q11）。**沒有舊來源**，所以沒有「附錄：舊編號對照」。
+> 參考畫面：無。`design/prototype/pages/admin/` 還沒有這一頁；以維護者核可的畫面草稿為準，原型由 [#1073](https://github.com/label-suite/label-suite/issues/1073) 補上（[§已確認決議](#已確認決議) Q11）。
 > 相關規格：[規格 07-05 問題回報](../07-shared/05-issue-report.mdx)、[規格 06-01 使用者管理](./01-user-management.mdx)、[規格 06-02 角色設定](./02-role-settings.mdx)、[規格 07-04 通知事件](../07-shared/04-notification-events.mdx)
 
 ## 目標
@@ -286,14 +286,6 @@ status: pending
 
 ## 待釐清
 
-### Q11. 原型還沒有這一頁，以什麼為準？
-
-- [ ] 依畫面草稿（artifact）審閱後，另開 `[UI]` issue 補進 `design/prototype/pages/admin/`
-- [ ] 其他（請說明）
-
-> 建議：和[規格 07-05 §待釐清](../07-shared/05-issue-report.mdx#待釐清) Q21 同一份畫面草稿一起審閱；核可後補原型，再把 `PrototypeFrame` 嵌進 [§規格](#規格)。
-> 需要決定的人：維護者
-
 ### Q12. PRD 權限矩陣的「06 回報管理」怎麼寫？
 
 - [ ] 依系統角色加一列「06 回報管理」：平台成員 `—`、系統管理員 `R/E`，與「06 系統管理」兩列一樣固定
@@ -378,11 +370,19 @@ status: pending
 
 > 理由：讓回報者分得出錄製是被刪除，不是過期。要連帶修改[規格 07-05](../07-shared/05-issue-report.mdx#查看我的回報)。
 
+### Q11. 原型還沒有這一頁，以什麼為準？（已定案，維護者裁定 2026-12-14）
+
+- [x] **依畫面草稿（artifact）元素 16–22 全部照做，與規格 07-05 同一張 `[UI]` issue 補進 `design/prototype/pages/admin/`**
+- [ ] 其他
+
+> 理由：維護者 2026-12-14 審閱[畫面草稿](https://claude.ai/artifact/TNdhV4qMgzpe4MQf7QA7SR)，元素 16–22 與草稿上提案的文案全部同意。原型補進 [#1073](https://github.com/label-suite/label-suite/issues/1073)，那張單擋住實作；原型補好後把 `PrototypeFrame` 嵌進 [§規格](#規格)。
+> 來源：[Issue #1070](https://github.com/label-suite/label-suite/issues/1070)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 初版 | 2026-12-14 | 全部 | — | — | Q1–Q10 |
+| 初版 | 2026-12-14 | 全部 | — | — | Q1–Q11 |
 
 ## Q&A
 
