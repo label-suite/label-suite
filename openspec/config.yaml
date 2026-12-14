@@ -79,7 +79,7 @@ rules:
     - loading／error／empty／無權限四種狀態都要寫；有遮蔽欄位時寫出呈現方式
     - 「版面與控制項對照」：受影響的每個區塊、每個適用斷點（依 design/system/brand.md）寫 2 到 5 條在瀏覽器看得出對錯的版面與控制項狀態預期，標出原型視圖（design/system/handoff/manifest.json 的視圖 ID，或 Ready gate 核可的 artifact）；與原型不同但已核可的寫進「已核可例外」並附依據，沒有依據的差異列為待決問題
     # 按鈕的原型 class 與前端變體對照表由 #1040 補進 design/system/components/button.md；其他元件的對照寫在各自的 components/<元件>.md。
-    - 「版面與控制項對照」也要比對控制項的**元件變體與底色**：主要按鈕、危險按鈕等有變體的控制項，每顆寫出原型 class、照 design/system/components/<元件>.md 的原型 class 與前端變體對照得到的前端變體、底色的語意 token（例：原型 `.btn-primary` → `cta` 變體、底色 `--color-cta`），須與原型一致；元件樹寫的變體也要與這裡相同。與原型不同的變體或底色只能以例外處理，不得在元件樹或 token 對應裡直接改。元件規格還沒有這份對照時不停下：直接比對原型 CSS 用的語意 token（例：`.btn-primary` 的 `background: var(--color-cta)`）與前端變體實際用的 token
+    - "「版面與控制項對照」也要比對控制項的**元件變體與底色**：主要按鈕、危險按鈕等有變體的控制項，每顆寫出原型 class、照 design/system/components/<元件>.md 的原型 class 與前端變體對照得到的前端變體、底色的語意 token（例：原型 `.btn-primary` → `cta` 變體、底色 `--color-cta`），須與原型一致；元件樹寫的變體也要與這裡相同。與原型不同的變體或底色只能以例外處理，不得在元件樹或 token 對應裡直接改。元件規格還沒有這份對照時不停下：直接比對原型 CSS 用的語意 token（例：`.btn-primary` 的 `background: var(--color-cta)`）與前端變體實際用的 token"
     - 「已核可例外」的依據只認四種：docs/specs/ 的規格條文（規格編號加條號或 Q 編號）、design/system/design-gaps.md 的條目、clarification.md 中維護者的決議、維護者核可的 artifact 或留言（附連結）。ui-design 自己的選擇（本份的元件樹、token 對應等章節）、沿用既有元件比較方便、別的 change 的 ui-design 都不算依據；依據繞回 ui-design 自己就是循環引用，那筆差異改列為待決問題
     - 主 session 依維護者的概括授權代為裁定的例外，標「待維護者確認」，寫在另一張「待維護者確認」表，不得列進「已核可例外」；每筆寫出偏離原型的理由（「維持 ui-design 的選擇」不是理由）、裁定者與日期。這一類**不擋合併**：主 session 在 PR 本文與 issue 留言列出，由維護者事後確認；維護者確認後才算已核可，已封存的 change 不回頭改
     - 畫面長相以 design/prototype/pages/ 為準；token 只用 design/system/tokens/tokens.css 與 label-suite-design skill 的語意名稱，不寫色碼，不自行定義色值或間距
