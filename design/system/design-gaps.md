@@ -278,7 +278,7 @@
 
 **狀態（#423）**：原型已修正；規格由 #434 對齊（`01-task-list.mdx` Q22）。`task-list.html` 刪除確認的遮罩點擊關閉整段刪除；另在遮罩的 `mousedown` 取消預設動作，因為 `modal-focus.js` 的 Esc 監聽掛在視窗上，焦點一掉到 `body` Esc 就失效。淺深色實測：點遮罩不關、焦點留在「取消」，Esc、「取消」、「刪除」都能關。規格 `01-task-list.mdx` §刪除任務 第 5 條與 A1 替代流程原本寫「點視窗外面 → 視窗關閉」，#434 已改成點視窗外不關閉。上文的行號指的是修正前。
 
-**複核（#608，交付包 `b16b294`）**：規格 `01-task-list.mdx` §刪除任務 第 5 條與業務流程 A1 已寫「點視窗外面**不關閉**視窗」（Q22）；原型 `task-list.html:1491`–`:1496` 的遮罩 `mousedown` 處理仍在，兩邊一致，沒有新落差。
+**複核（#608，交付包 `b16b294`）**：規格 `01-task-list.mdx` §刪除任務 第 5 條與業務流程 A1 已寫「點視窗外面**不關閉**視窗」（Q22）；原型 `task-list.html:1508`–`:1513` 的遮罩 `mousedown` 處理仍在，兩邊一致，沒有新落差。
 
 ### G-46 指引閘門按 Esc 就能不確認直接開始
 
@@ -715,7 +715,7 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1364`），�
 
 > b2 新增。延伸 G-23。
 
-`admin/user-management`、`admin/role-settings`、`task-management/task-new` 三頁全檔 `modal-focus`／`ModalFocus` 0 次；`task-detail` 八個 modal 在 b2 時只有四個接上；現在全部接上，`LabelSuiteModalFocus.open` 在 `task-detail.html:6147`、`:7995`、`:8444`、`:11140`、`:11514`、`:11568`，類別刪除與資料集預覽在 `task-config.engine.js:6216`、`:6143`。只有 `task-list` 全部接上 `modal-focus.js`（`task-list.html:898`）。沒接的那些開啟後焦點不進視窗、關閉後不回觸發鈕，Esc 由各頁自己的 `keydown` 處理。
+`admin/user-management`、`admin/role-settings`、`task-management/task-new` 三頁全檔 `modal-focus`／`ModalFocus` 0 次；`task-detail` 八個 modal 在 b2 時只有四個接上；現在全部接上，`LabelSuiteModalFocus.open` 在 `task-detail.html:6147`、`:7995`、`:8444`、`:11140`、`:11514`、`:11568`，類別刪除與資料集預覽在 `task-config.engine.js:6216`、`:6143`。只有 `task-list` 全部接上 `modal-focus.js`（`task-list.html:915`）。沒接的那些開啟後焦點不進視窗、關閉後不回觸發鈕，Esc 由各頁自己的 `keydown` 處理。
 
 **b3 核對**：`annotation-workspace` 全部接上（見 G-23 的 b3 核對）。
 

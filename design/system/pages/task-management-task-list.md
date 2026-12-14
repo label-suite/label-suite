@@ -12,12 +12,12 @@
 
 | 視圖 | 怎麼走到 | 用到的元件 |
 | :--- | :--- | :--- |
-| `#state-default` | 開 `pages/task-management/task-list.html` | [App Shell](../components/app-shell.md)、[List Toolbar](../components/list-toolbar.md)（`:291`–`:324`）、[Data Table](../components/data-table.md)（`.task-table`，`:333`–`:336`）、[Badge](../components/badge.md)（`:95`–`:104`）、[Pagination](../components/pagination.md)（`:352`–`:368`）、[Button](../components/button.md) |
-| `#state-filtered-empty` | `?keyword=`／`?status=`／`?output_type=`／`?run_stage=` 篩到 0 列 | [Empty State](../components/empty-state.md)（表格內一列，`createEmptyRow(true)`，`:1048`–`:1075`，含「清除所有篩選」） |
+| `#state-default` | 開 `pages/task-management/task-list.html` | [App Shell](../components/app-shell.md)、[List Toolbar](../components/list-toolbar.md)（`:308`–`:341`）、[Data Table](../components/data-table.md)（`.task-table`，`:350`–`:353`）、[Badge](../components/badge.md)（`:95`–`:104`）、[Pagination](../components/pagination.md)（`:369`–`:385`）、[Button](../components/button.md) |
+| `#state-filtered-empty` | `?keyword=`／`?status=`／`?output_type=`／`?run_stage=` 篩到 0 列 | [Empty State](../components/empty-state.md)（表格內一列，`createEmptyRow(true)`，`:1065`–`:1092`，含「清除所有篩選」） |
 | `#param-view-empty` | `?view=empty`：不載種子資料 | [Empty State](../components/empty-state.md)（`createEmptyRow(false)`，**沒有**第二顆「新增任務」） |
-| `#param-view-error` | `?view=error`（`:1505`） | 表格內的錯誤列（`:1079`–`:1117`），「重試」用 `.clear-btn` |
-| `#param-unauthorized` | `?unauthorized=1`（`:1518`） | [Toast](../components/toast.md)（本頁版） |
-| `#sim-delete-error` | `?sim_delete_error=1`（`:1519`）後刪除一個草稿任務 | [Modal](../components/modal.md)（`#deleteTaskModal`，`:380`–`:389`）、[Button](../components/button.md)（`.btn-secondary`＋`.btn-danger`）、[Toast](../components/toast.md) |
+| `#param-view-error` | `?view=error`（`:1522`） | 表格內的錯誤列（`:1096`–`:1134`），「重試」用 `.clear-btn` |
+| `#param-unauthorized` | `?unauthorized=1`（`:258`） | [Toast](../components/toast.md)（本頁版） |
+| `#sim-delete-error` | `?sim_delete_error=1`（`:1538`）後刪除一個草稿任務 | [Modal](../components/modal.md)（`#deleteTaskModal`，`:397`–`:406`）、[Button](../components/button.md)（`.btn-secondary`＋`.btn-danger`）、[Toast](../components/toast.md) |
 | `#role-task-role` | `?task_role=project_leader`／`reviewer`／`annotator` | 同 `#state-default`，操作欄依角色減少 |
 
 ## 這一頁專屬的
@@ -28,7 +28,7 @@
 | `.task-table` | 名字與用途對不上 → G-26 |
 | 錯誤列 | 和 [Empty State](../components/empty-state.md) 同一個位置、不同一份 markup；規格要求的三種情況（無任務／篩選無結果／載入失敗）都**保留表頭** |
 
-本頁的 modal **有**接 `modal-focus.js`（`:898`、`:907`），是 b2 六頁裡唯一一頁所有 modal 都接的。Esc 交給它（`:1499` 的註解）；點遮罩**不關**（UXC-10，#423 起），本頁只在遮罩的 `mousedown` 取消預設動作，讓焦點留在視窗裡、Esc 仍有效（`:1496`）→ `../design-gaps.md` G-45。
+本頁的 modal **有**接 `modal-focus.js`（`:915`、`:924`），是 b2 六頁裡唯一一頁所有 modal 都接的。Esc 交給它（`:1516` 的註解）；點遮罩**不關**（UXC-10，#423 起），本頁只在遮罩的 `mousedown` 取消預設動作，讓焦點留在視窗裡、Esc 仍有效（`:1513`）→ `../design-gaps.md` G-45。
 
 ## 業務行為
 
