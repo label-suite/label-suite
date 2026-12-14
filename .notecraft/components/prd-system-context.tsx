@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import { useReducedMotion } from "motion/react";
-import { Boxes, KeyRound, Mail, Server, ShieldCheck, User } from "lucide-react";
+import { Boxes, CircleDot, KeyRound, Mail, Server, ShieldCheck, User } from "lucide-react";
 
 // C4 model level 1 (System Context) for Label Suite.
 // Source of truth: docs/specs/00-prd.mdx §系統情境 table; every node and edge below matches a row there.
@@ -25,9 +25,9 @@ const FONT = "'Inter', 'Noto Sans TC', 'PingFang TC', -apple-system, sans-serif"
 const W = 640;
 const H = 520;
 
-type Integration = "google" | "resend";
+type Integration = "google" | "resend" | "github";
 type Kind = "person" | "system" | "external";
-type NodeId = "deployer" | "admin" | "member" | "system" | "google" | "resend";
+type NodeId = "deployer" | "admin" | "member" | "system" | "google" | "resend" | "github";
 
 type CtxNode = {
   id: NodeId;
@@ -77,7 +77,7 @@ const NODES: CtxNode[] = [
     typeLabel: "人",
     title: "系統管理員",
     short: "含 Seeder 管理員",
-    desc: "管理平台帳號、系統角色與角色權限；可以看到所有任務的列表。部署時建立的 Seeder 管理員權限相同，但不能被停用、降級或移除。",
+    desc: "管理平台帳號、系統角色與角色權限，處理使用者的問題回報；可以看到所有任務的列表。部署時建立的 Seeder 管理員權限相同，但不能被停用、降級或移除。",
     icon: <ShieldCheck size={18} />,
     x: 228,
     y: 24,
@@ -90,7 +90,7 @@ const NODES: CtxNode[] = [
     typeLabel: "人",
     title: "平台成員",
     short: "負責人、審核員、標記員",
-    desc: "自行註冊（這個部署有設定寄信服務時；沒有設定時關閉自行註冊）或由系統管理員邀請加入；建立自己的任務、參與被指派的任務。在各任務裡另有任務角色：專案負責人、審核員、標記員。",
+    desc: "自行註冊（這個部署有設定寄信服務時；沒有設定時關閉自行註冊）或由系統管理員邀請加入；建立自己的任務、參與被指派的任務，遇到問題時從平台內回報。在各任務裡另有任務角色：專案負責人、審核員、標記員。",
     icon: <User size={18} />,
     x: 432,
     y: 24,
@@ -118,9 +118,9 @@ const NODES: CtxNode[] = [
     short: "登入頁的 Google SSO",
     desc: "登入頁的 Google SSO 走直接 OIDC 整合。GOOGLE_CLIENT_ID 沒設定時按鈕退回 no-op，Email 與密碼登入照常可用。",
     icon: <KeyRound size={18} />,
-    x: 90,
+    x: 222,
     y: 420,
-    w: 200,
+    w: 186,
     h: 84,
     optional: "google",
   },
@@ -132,11 +132,25 @@ const NODES: CtxNode[] = [
     short: "寄出帳號與任務邀請信",
     desc: "寄出註冊驗證信、忘記密碼信、設定密碼信與任務邀請信。沒有設定 key 時，設定密碼連結改印在伺服器 log，由部署者轉給使用者，畫面要讓管理員知道信沒有寄出去，並且關閉自行註冊（驗證信寄不出去，訪客也沒有人能轉交連結），這種部署只能由系統管理員邀請帳號，個人設定也不開放自行換 Email，要換請系統管理員改。",
     icon: <Mail size={18} />,
-    x: 350,
+    x: 424,
     y: 420,
-    w: 200,
+    w: 186,
     h: 84,
     optional: "resend",
+  },
+  {
+    id: "github",
+    kind: "external",
+    typeLabel: "外部系統・可選",
+    title: "GitHub（議題追蹤）",
+    short: "問題回報轉成議題",
+    desc: "使用者送出的問題回報轉成一張議題，平台讀回它的狀態給「我的回報」與回報管理；錄製與回報者的姓名、Email 不送過去。沒有設定時不顯示任何「回報問題」入口，其他功能照常，已送出的回報在回報管理照常看得到。",
+    icon: <CircleDot size={18} />,
+    x: 20,
+    y: 420,
+    w: 186,
+    h: 84,
+    optional: "github",
   },
 ];
 
@@ -146,7 +160,7 @@ const EDGES: CtxEdge[] = [
     from: "member",
     to: "system",
     short: "建立任務與標記審核",
-    full: "註冊（這個部署有設定寄信服務時）與登入；依任務角色建立任務、標記、審核、匯出標記結果",
+    full: "註冊（這個部署有設定寄信服務時）與登入；依任務角色建立任務、標記、審核、匯出標記結果；回報系統問題",
     points: [
       [524, 112],
       [380, 210],
@@ -157,8 +171,8 @@ const EDGES: CtxEdge[] = [
     id: "admin-system",
     from: "admin",
     to: "system",
-    short: "管理帳號與角色權限",
-    full: "管理平台帳號、系統角色與角色權限",
+    short: "管理帳號、權限與回報",
+    full: "管理平台帳號、系統角色與角色權限，處理使用者的問題回報",
     points: [
       [320, 112],
       [320, 210],
@@ -197,10 +211,10 @@ const EDGES: CtxEdge[] = [
     short: "OIDC 驗證 Google 登入",
     full: "以 OIDC 驗證使用者的 Google 帳號",
     points: [
-      [270, 314],
-      [190, 420],
+      [315, 314],
+      [315, 420],
     ],
-    label: { x: 216, y: 367, anchor: "end" },
+    label: { x: 308, y: 384, anchor: "end" },
     requires: "google",
   },
   {
@@ -210,10 +224,10 @@ const EDGES: CtxEdge[] = [
     short: "寄帳號信與任務邀請信",
     full: "交寄註冊驗證信、忘記密碼信、設定密碼信與任務邀請信",
     points: [
-      [370, 314],
-      [450, 420],
+      [400, 314],
+      [517, 420],
     ],
-    label: { x: 424, y: 367, anchor: "start" },
+    label: { x: 468, y: 367, anchor: "start" },
     requires: "resend",
   },
   {
@@ -223,7 +237,7 @@ const EDGES: CtxEdge[] = [
     short: "寄到使用者信箱",
     full: "把信送到使用者的信箱",
     points: [
-      [550, 462],
+      [610, 462],
       [630, 462],
       [630, 62],
       [616, 62],
@@ -231,12 +245,26 @@ const EDGES: CtxEdge[] = [
     label: { x: 622, y: 290, anchor: "end" },
     requires: "resend",
   },
+  {
+    id: "system-github",
+    from: "system",
+    to: "github",
+    short: "轉成議題、讀回狀態",
+    full: "把使用者送出的問題回報轉成一張議題，並讀回它的狀態",
+    points: [
+      [228, 314],
+      [113, 420],
+    ],
+    label: { x: 184, y: 348, anchor: "end" },
+    requires: "github",
+  },
 ];
 
 const DEFAULT_NODE: NodeId = "system";
 const INTEGRATIONS: { id: Integration; label: string }[] = [
   { id: "google", label: "Google OIDC" },
   { id: "resend", label: "Resend" },
+  { id: "github", label: "GitHub" },
 ];
 // ---------- end data ----------
 
@@ -261,7 +289,7 @@ export default function PrdSystemContext() {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const reduce = useReducedMotion();
   const [selected, setSelected] = useState<NodeId>(DEFAULT_NODE);
-  const [cfg, setCfg] = useState<Record<Integration, boolean>>({ google: true, resend: true });
+  const [cfg, setCfg] = useState<Record<Integration, boolean>>({ google: true, resend: true, github: true });
 
   const fade = reduce ? undefined : "opacity 200ms cubic-bezier(0.4, 0, 0.2, 1)";
   const marker = (s: EdgeState) => `url(#${uid}-arrow-${s === "fallback" ? "warn" : s === "off" ? "off" : "on"})`;
@@ -330,7 +358,7 @@ export default function PrdSystemContext() {
           viewBox={`0 0 ${W} ${H}`}
           width="100%"
           role="img"
-          aria-label="Label Suite 的系統情境圖：上方是平台成員、系統管理員與部署者三種人，都直接使用 Label Suite；下方是兩個可選的外部系統，Label Suite 以 OIDC 向 Google 驗證登入，並透過 Resend 寄信到使用者信箱。Resend 未設定時，設定密碼連結改印在伺服器 log 由部署者轉交。"
+          aria-label="Label Suite 的系統情境圖：上方是平台成員、系統管理員與部署者三種人，都直接使用 Label Suite；下方是三個可選的外部系統，Label Suite 把問題回報轉成 GitHub 上的議題並讀回狀態，以 OIDC 向 Google 驗證登入，並透過 Resend 寄信到使用者信箱。Resend 未設定時，設定密碼連結改印在伺服器 log 由部署者轉交。"
           style={{ minWidth: 560, fontFamily: FONT }}
         >
           <defs>

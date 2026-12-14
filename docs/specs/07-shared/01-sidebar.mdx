@@ -4,12 +4,12 @@ description: '所有登入後的使用者在每一頁都用同一套側欄知道
 category: '規格書'
 tags: [規格書, 共用介面, 已定案]
 createdAt: '2026-11-04'
-updatedAt: '2026-12-06'
+updatedAt: '2026-12-14'
 ---
 
 # 07-01 側欄導覽
 
-:badge[已定案]{variant="success"} :badge[變更 #941]{variant="warning" href="https://github.com/label-suite/label-suite/issues/941"} :badge[共用介面]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #1070]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1070"} :badge[共用介面]{variant="neutral"}
 
 > 來源：舊 repo `specs/shared/008-sidebar-navbar-shared/spec.md`（100 條）、`specs/foundation/000-foundation/spec.md` 的 6 條業務規則（依 [搬移設計文件](../../development/workflow/spec-migration.mdx) 的 D4）
 > 參考畫面：無獨立頁面，不嵌入 `PrototypeFrame`。側欄出現在每一個登入後頁面裡，畫面以 `design/prototype/pages/shared/sidebar.js` 與 `sidebar.css` 為準（[§已確認決議](#已確認決議) Q5）
@@ -127,7 +127,7 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 - 第三個導覽項的名稱依任務角色變化（[§已確認決議](#已確認決議) Q3），但它指向的模組不變，都是 04；切換語言時三個名稱各有對應的英文
 - 使用者晶片上的角色標示也依任務角色解析：審核員讀作「審核員」、專案負責人讀作「專案負責人」、標記員讀作「標記員」、完全沒有任務角色時讀作「一般使用者」（[§已確認決議](#已確認決議) Q2）
 - **頁面另有明確指定的角色標示時以該指定為優先**，不受上一條影響；例如系統管理的頁面固定顯示「系統管理員」（`shared:FR-020A` 明文保留這個覆寫入口）
-- 「系統管理」展開的次選單子項（使用者管理、角色設定）不算在導覽項的數量裡，見 [§系統管理的次選單](#系統管理的次選單)
+- 「系統管理」展開的次選單子項（使用者管理、角色設定、<mark>回報管理</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>）不算在導覽項的數量裡，見 [§系統管理的次選單](#系統管理的次選單)
 - 側欄的版面、圖示、顏色、使用者名稱與縮寫的呈現以 prototype 為準，不寫進規格
 
 #### 目前位置
@@ -137,12 +137,12 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 1. 使用者停在某個頁面 → 側欄把該頁所屬的模組標成目前位置，而且全站同一時間只有一個
 2. 使用者停在新增任務或任務詳情 → 目前位置是「任務管理」
 3. 使用者停在資料集分析列表或資料集分析詳情 → 目前位置是「資料集分析」
-4. 使用者停在使用者管理或角色設定 → 目前位置是「系統管理」
-5. 系統管理員展開次選單、停在角色設定 → 次選單裡「角色設定」也標成目前項，與「系統管理」的目前位置並存，不互相取代
+4. 使用者停在<mark>使用者管理、角色設定或回報管理</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> → 目前位置是「系統管理」
+5. 系統管理員展開次選單、<mark>停在角色設定或回報管理 → 次選單裡那一項也標成目前項</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>，與「系統管理」的目前位置並存，不互相取代
 
 ### 從側欄進入模組
 
-「標記作業」與「資料集分析」要有對應的任務角色才進得去，沒有的時候系統擋下並把使用者帶到一個講得通的落點；系統管理員在桌機、側欄未收合時，可以從「系統管理」一次點到角色設定，不必先落在使用者管理。
+「標記作業」與「資料集分析」要有對應的任務角色才進得去，沒有的時候系統擋下並把使用者帶到一個講得通的落點；系統管理員在桌機、側欄未收合時，可以從「系統管理」一次點到角色設定<mark>或回報管理</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>，不必先落在使用者管理。
 
 #### 進入模組的條件
 
@@ -165,10 +165,10 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 
 #### 系統管理的次選單
 
-系統管理員在桌機、側欄未收合時，可以從「系統管理」一次點到角色設定，不必先落在使用者管理。
+系統管理員在桌機、側欄未收合時，可以從「系統管理」一次點到角色設定<mark>或回報管理</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>，不必先落在使用者管理。
 
-1. 系統管理員點「系統管理」→ 展開次選單，內容恰為「使用者管理」與「角色設定」兩項
-2. 系統管理員點「角色設定」→ 直接進入角色設定頁；點「使用者管理」→ 進入[規格 06-01 使用者管理](../06-admin/01-user-management.mdx)（[§已確認決議](#已確認決議) Q21）
+1. 系統管理員點「系統管理」→ 展開次選單，<mark>內容恰為「使用者管理」、「角色設定」與「回報管理」三項</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
+2. 系統管理員點「角色設定」→ 直接進入角色設定頁；點「使用者管理」→ 進入[規格 06-01 使用者管理](../06-admin/01-user-management.mdx)（[§已確認決議](#已確認決議) Q21）；<mark>點「回報管理」→ 進入[規格 06-03 回報管理](../06-admin/03-report-management.mdx)（該頁[§已確認決議](../06-admin/03-report-management.mdx#已確認決議) Q1）</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
 3. 系統管理員再點一次「系統管理」、點次選單以外的地方，或按 `Esc` → 次選單收起
 4. 次選單可以用鍵盤打開、移動與關閉，而且使用者看得出目前焦點在哪一項
 5. 使用者在手機，或在桌機已把側欄收合 → 點「系統管理」直接進入使用者管理，不展開次選單
@@ -215,7 +215,7 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 3. 使用者沒有未讀通知 → 不顯示數量
 4. 使用者點通知入口 → 展開通知清單，清單上有「全部標為已讀」
 5. 使用者點「全部標為已讀」→ 未讀數量歸零、不再顯示
-6. 每一則通知顯示發生了什麼事、相關的任務、是誰做的，以及多久以前發生（相對時間）。**例外**：系統自己產生、沒有操作者的事件沒有「是誰做的」那一行（[規格 07-04 §已確認決議](./04-notification-events.mdx#已確認決議) Q5，維護者 2026-11-15）
+6. 每一則通知顯示發生了什麼事、相關的任務、是誰做的，以及多久以前發生（相對時間）。**例外**：系統自己產生、沒有操作者的事件沒有「是誰做的」那一行（[規格 07-04 §已確認決議](./04-notification-events.mdx#已確認決議) Q5，維護者 2026-11-15）<mark>；與任務無關的事件（[規格 07-04 §事件清單](./04-notification-events.mdx#事件清單)第 9 列）沒有「相關的任務」那一行，改顯示是哪一筆回報</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
 7. 使用者再點一次入口或點清單以外的地方 → 清單收起
 
 - 通知清單不提供通知偏好設定的入口；偏好設定在 [規格 01-04 個人設定](../01-account/04-profile.mdx)
@@ -229,7 +229,7 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 1. 使用者在桌機、側欄未收合 → 側欄底部有快捷鍵總覽的入口
 2. 使用者點該入口或按 `?` → 顯示目前頁面實際可用的快捷鍵清單，這個頁面沒有的快捷鍵不列（[§已確認決議](#已確認決議) Q19）
 3. 使用者按 `Esc` 或點清單以外的地方 → 關閉
-4. 使用者在桌機把側欄收合 → 快捷鍵入口隱藏，外觀與通知入口仍然看得到
+4. 使用者在桌機把側欄收合 → 快捷鍵入口隱藏，<mark>外觀、通知與回報問題入口仍然看得到</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
 5. 使用者在手機 → 沒有這個入口，按 `?` 也不會打開
 
 - 清單只列跨任務共用的快捷鍵，不列某一種標記類型專屬的作答快捷鍵
@@ -237,6 +237,21 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 - 「工作區」那一組列出[規格 04-02 §鍵盤快捷鍵](../04-annotation/02-annotation-workspace.mdx#鍵盤快捷鍵)的四個快捷鍵，組名與那一頁一致
 - 「審核」那一組只有「通過」（`A`）與「無法裁決」（`B`）兩列，沒有整批通過或整批退回——一次審核只涉及一位標記員，沒有可以整批處理的對象；這兩個鍵的規則以[規格 04-02 §決策快捷鍵](../04-annotation/02-annotation-workspace.mdx#決策快捷鍵)為準
 - 「頁籤」那一組列出切換頁籤、關閉作用中的頁籤、重開剛關閉的頁籤三列；這些快捷鍵按下去會發生什麼由 [規格 07-02 工作頁籤](./02-workspace-tabs.mdx) 定義，本節只規範總覽上列出什麼
+
+### 回報問題
+
+<mark>所有登入的使用者在任何一頁都能從側欄打開回報視窗；畫面上的錯誤帶有追蹤碼時，也能從那一行直接回報。回報視窗本身的行為由[規格 07-05 問題回報](./05-issue-report.mdx)定義，本節只規範入口放在哪裡</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>。
+
+1. 使用者在桌機、側欄未收合 → 側欄底部、快捷鍵總覽旁有「回報問題」（[規格 07-05 §已確認決議](./05-issue-report.mdx#已確認決議) Q19）
+2. 使用者在桌機把側欄收合 → 「回報問題」只剩圖示，無障礙名稱是「回報問題」；快捷鍵總覽的入口隱藏時它仍在
+3. 使用者在手機 → 上方品牌列有「回報問題」圖示，與語言、外觀、通知、登出並列（[規格 07-05 §已確認決議](./05-issue-report.mdx#已確認決議) Q20）
+4. 使用者點「回報問題」 → 打開回報視窗，停在「新回報」
+5. 畫面上的錯誤帶有追蹤碼 → 追蹤碼那一行在「複製」旁多一個「回報問題」；點它 → 打開回報視窗，類別預設為「系統錯誤」，這個追蹤碼已勾選
+6. 錯誤沒有追蹤碼 → 沒有追蹤碼那一行，也就沒有那一個「回報問題」；使用者仍可以從側欄回報
+7. <mark>這個部署沒有設定議題追蹤 → 側欄、手機品牌列與追蹤碼那一行都沒有「回報問題」（[規格 07-05 §已確認決議](./05-issue-report.mdx#已確認決議) Q23）</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
+
+- 平台成員與系統管理員都有這個入口，不受系統角色或任務角色影響
+- 同一個畫面有兩則以上帶追蹤碼的錯誤時，每一則的「回報問題」只帶入自己的追蹤碼
 
 ### 登出
 
@@ -265,7 +280,7 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 使用者在手機、平板或桌機都拿到同樣的導覽能力。
 
 1. 使用者在較寬的螢幕 → 左側固定側欄，含品牌、導覽項、底部的工具入口與使用者資訊
-2. 使用者在較窄的螢幕 → 上方品牌列（含語言、外觀、通知與登出）加下方主導覽；品牌列不顯示使用者姓名，也沒有快捷鍵入口
+2. 使用者在較窄的螢幕 → 上方品牌列（<mark>含語言、外觀、通知、回報問題與登出</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>）加下方主導覽；品牌列不顯示使用者姓名，也沒有快捷鍵入口
 3. 任何螢幕寬度下，頁面的主要內容不被導覽遮擋，文字不重疊也不被截斷到看不懂，而且不需要左右滑動
 4. 每個控制項都能用鍵盤操作，而且使用者看得出目前焦點在哪裡
 
@@ -314,11 +329,13 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 | 使用者在目前任務不是專案負責人也不是審核員 | 擋下進入資料集分析，回到任務列表並顯示說明 |
 | 同一頁同時有兩個以上導覽項想標成目前位置 | 只標一個，依 [§目前位置](#目前位置) 的模組對應 |
 | 使用者在手機 | 不提供快捷鍵總覽入口，按 `?` 也不開啟 |
-| 使用者在桌機已收合側欄 | 隱藏快捷鍵入口，保留外觀、通知與登出入口；使用者姓名不佔用登出的位置 |
+| 使用者在桌機已收合側欄 | 隱藏快捷鍵入口，保留外觀、通知、<mark>回報問題</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>與登出入口；使用者姓名不佔用登出的位置 |
 | 使用者在手機或已收合側欄時點「系統管理」 | 不展開次選單，直接進入使用者管理 |
-| 系統要向使用者顯示錯誤 | 只顯示使用者看得懂的說明，不出現系統內部的資料結構、路徑或原始錯誤內容；<mark>追蹤碼不算系統內部資訊（[§已確認決議](#已確認決議) Q25）</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
-| <mark>畫面顯示「平台暫時沒有回應」這類通用錯誤，而這次失敗帶有追蹤碼</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>說明下方多一行次要文字色的「追蹤碼：\{追蹤碼\}」，追蹤碼完整顯示，旁邊有「複製」按鈕（無障礙名稱「複製追蹤碼」），按下後按鈕字變「已複製」約 2 秒；表單錯誤、區塊載入失敗、區段錯誤訊息與錯誤提示都用同一行（[§已確認決議](#已確認決議) Q26）</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
-| <mark>通用錯誤的這次失敗沒有追蹤碼（請求沒有送達，例如斷線或逾時）</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>不顯示追蹤碼那一行，只有說明（[§已確認決議](#已確認決議) Q26）</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
+| 系統要向使用者顯示錯誤 | 只顯示使用者看得懂的說明，不出現系統內部的資料結構、路徑或原始錯誤內容；追蹤碼不算系統內部資訊（[§已確認決議](#已確認決議) Q25） |
+| 畫面顯示「平台暫時沒有回應」這類通用錯誤，而這次失敗帶有追蹤碼 | 說明下方多一行次要文字色的「追蹤碼：\{追蹤碼\}」，追蹤碼完整顯示，旁邊有「複製」按鈕（無障礙名稱「複製追蹤碼」），按下後按鈕字變「已複製」約 2 秒；表單錯誤、區塊載入失敗、區段錯誤訊息與錯誤提示都用同一行（[§已確認決議](#已確認決議) Q26） |
+| 通用錯誤的這次失敗沒有追蹤碼（請求沒有送達，例如斷線或逾時） | 不顯示追蹤碼那一行，只有說明（[§已確認決議](#已確認決議) Q26） |
+| <mark>通用錯誤的這次失敗帶有追蹤碼</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>追蹤碼那一行在「複製」旁多一個「回報問題」，點它打開回報視窗並帶入這個追蹤碼（[規格 07-05 §已確認決議](./05-issue-report.mdx#已確認決議) Q19）</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| <mark>任何登入的使用者</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>這個部署有設定議題追蹤時，側欄都有「回報問題」，不受系統角色或任務角色影響</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
 
 ## 邊界情況（Edge Case）
 
@@ -339,7 +356,8 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 | 手機的下方主導覽與頁面的主要操作重疊 | 主要操作不被遮擋，使用者點得到 |
 | 關閉後已經沒有任何工作頁籤 | 頁籤列寫「沒有開啟的頁籤」，內容區顯示同一句、說明與「回儀表板」，網址不變，沒有焦點要移動 |
 | 使用者只用鍵盤操作側欄 | 可以走到每一個控制項，而且看得出目前焦點在哪裡 |
-| <mark>按「複製」時瀏覽器不允許寫入剪貼簿</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>改為選取追蹤碼文字，讓使用者自己複製；按鈕字不變成「已複製」（[§已確認決議](#已確認決議) Q26）</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
+| 按「複製」時瀏覽器不允許寫入剪貼簿 | 改為選取追蹤碼文字，讓使用者自己複製；按鈕字不變成「已複製」（[§已確認決議](#已確認決議) Q26） |
+| <mark>同一個畫面有兩則帶追蹤碼的錯誤</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>每一則的「回報問題」只帶入自己的追蹤碼</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
 
 ## 驗收標準
 
@@ -364,7 +382,7 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 | 07-01-S17 | 點標記作業進到的是清單頁 | 使用者在目前任務是標記員，而且之前標記過 | 點「標記作業」 | 進入標記清單，沒有預先選定任何任務或輸出類型，網址帶著入口標記 |
 | 07-01-S18 | 只當專案負責人的人看到例外處置 | 使用者在任何一個任務都不是標記員或審核員，只在某個任務是專案負責人，目前沒有任務的上下文 | 點第三個導覽項 | 它讀作「例外處置」，進到任務列表，沒有進入標記清單 |
 | 07-01-S19 | 沒有任務角色時點擊資料集分析 | 使用者在目前任務不是專案負責人也不是審核員 | 點「資料集分析」 | 回到任務列表，頁首下方、頁面內容之上顯示「資料集分析需要你在這個任務擔任專案負責人或審核員。」，沒有進入資料集分析列表 |
-| 07-01-S20 | 展開系統管理次選單 | 系統管理員在桌機、側欄未收合 | 點「系統管理」 | 展開次選單，內容恰為「使用者管理」與「角色設定」 |
+| 07-01-S20 | 展開系統管理次選單 | 系統管理員在桌機、側欄未收合 | 點「系統管理」 | <mark>展開次選單，內容恰為「使用者管理」、「角色設定」與「回報管理」</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
 | 07-01-S21 | 展開系統管理次選單直達角色設定 | 次選單已展開 | 點「角色設定」 | 直接進入角色設定頁，沒有經過使用者管理頁 |
 | 07-01-S22 | 展開系統管理次選單點使用者管理 | 次選單已展開 | 點「使用者管理」 | 進入使用者管理頁 |
 | 07-01-S23 | 按 Esc 關閉系統管理次選單 | 次選單已展開 | 按 `Esc` | 次選單收起 |
@@ -418,15 +436,27 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 | 07-01-S71 | 桌機能完整導覽 | 使用者在桌機 | 查看並操作側欄 | 拿得到完整導覽，內容不被遮擋、不重疊、不需左右滑動 |
 | 07-01-S72 | 平板能完整導覽 | 使用者在平板 | 查看並操作側欄 | 同上 |
 | 07-01-S73 | 手機能完整導覽 | 使用者在手機 | 查看並操作下方主導覽 | 同上 |
-| 07-01-S74 | 通用錯誤附上追蹤碼 | <mark>某個操作失敗，平台回應帶有追蹤碼 `9c1d7e2a`</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>查看畫面上的錯誤說明</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>說明下方以次要文字色顯示「追蹤碼：9c1d7e2a」與「複製」按鈕，沒有資料結構、路徑或原始錯誤內容</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
-| 07-01-S75 | 沒有追蹤碼時不顯示那一行 | <mark>某個操作因斷線失敗，沒有收到回應</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>查看畫面上的錯誤說明</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>只有通用說明，沒有「追蹤碼」那一行</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
-| 07-01-S76 | 複製追蹤碼 | <mark>畫面顯示「追蹤碼：9c1d7e2a」</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>點擊「複製」</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>剪貼簿內容是 `9c1d7e2a`，按鈕字變「已複製」，約 2 秒後變回「複製」</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
-| 07-01-S77 | 剪貼簿不允許寫入 | <mark>畫面顯示追蹤碼，瀏覽器不允許寫入剪貼簿</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>點擊「複製」</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>追蹤碼文字被選取，按鈕字維持「複製」</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
-| 07-01-S78 | 表單錯誤附上追蹤碼 | <mark>登入時平台沒有回應，回應帶有追蹤碼</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>查看登入表單上方的錯誤說明</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>「平台暫時沒有回應，請稍後再試。」下方有追蹤碼那一行</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
-| 07-01-S79 | 區塊載入失敗附上追蹤碼 | <mark>系統管理員開啟使用者管理，帳號列表載入失敗，回應帶有追蹤碼</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>查看列表位置的錯誤說明</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>錯誤說明下方有追蹤碼那一行，「重試」照常可點</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
-| 07-01-S80 | 區段錯誤訊息附上追蹤碼 | <mark>使用者在個人設定儲存某個區段時平台沒有回應，回應帶有追蹤碼</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>查看該區段的錯誤訊息</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>錯誤訊息下方有追蹤碼那一行</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
-| 07-01-S81 | 錯誤提示附上追蹤碼 | <mark>系統管理員停用帳號時平台沒有回應，回應帶有追蹤碼</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>查看跳出的錯誤提示</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>「這次的變更沒有儲存」提示內有追蹤碼那一行</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
-| 07-01-S82 | 螢幕閱讀器讀出複製按鈕 | <mark>使用螢幕閱讀器，畫面顯示追蹤碼</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>移到「複製」按鈕</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> | <mark>讀出「複製追蹤碼」</mark><sup>[#941](https://github.com/label-suite/label-suite/issues/941)</sup> |
+| 07-01-S74 | 通用錯誤附上追蹤碼 | 某個操作失敗，平台回應帶有追蹤碼 `9c1d7e2a` | 查看畫面上的錯誤說明 | 說明下方以次要文字色顯示「追蹤碼：9c1d7e2a」與「複製」按鈕，沒有資料結構、路徑或原始錯誤內容 |
+| 07-01-S75 | 沒有追蹤碼時不顯示那一行 | 某個操作因斷線失敗，沒有收到回應 | 查看畫面上的錯誤說明 | 只有通用說明，沒有「追蹤碼」那一行 |
+| 07-01-S76 | 複製追蹤碼 | 畫面顯示「追蹤碼：9c1d7e2a」 | 點擊「複製」 | 剪貼簿內容是 `9c1d7e2a`，按鈕字變「已複製」，約 2 秒後變回「複製」 |
+| 07-01-S77 | 剪貼簿不允許寫入 | 畫面顯示追蹤碼，瀏覽器不允許寫入剪貼簿 | 點擊「複製」 | 追蹤碼文字被選取，按鈕字維持「複製」 |
+| 07-01-S78 | 表單錯誤附上追蹤碼 | 登入時平台沒有回應，回應帶有追蹤碼 | 查看登入表單上方的錯誤說明 | 「平台暫時沒有回應，請稍後再試。」下方有追蹤碼那一行 |
+| 07-01-S79 | 區塊載入失敗附上追蹤碼 | 系統管理員開啟使用者管理，帳號列表載入失敗，回應帶有追蹤碼 | 查看列表位置的錯誤說明 | 錯誤說明下方有追蹤碼那一行，「重試」照常可點 |
+| 07-01-S80 | 區段錯誤訊息附上追蹤碼 | 使用者在個人設定儲存某個區段時平台沒有回應，回應帶有追蹤碼 | 查看該區段的錯誤訊息 | 錯誤訊息下方有追蹤碼那一行 |
+| 07-01-S81 | 錯誤提示附上追蹤碼 | 系統管理員停用帳號時平台沒有回應，回應帶有追蹤碼 | 查看跳出的錯誤提示 | 「這次的變更沒有儲存」提示內有追蹤碼那一行 |
+| 07-01-S82 | 螢幕閱讀器讀出複製按鈕 | 使用螢幕閱讀器，畫面顯示追蹤碼 | 移到「複製」按鈕 | 讀出「複製追蹤碼」 |
+| 07-01-S83 | 平台成員看到回報問題 | <mark>以平台成員登入，桌機、側欄未收合</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>查看側欄底部</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>快捷鍵總覽旁有「回報問題」</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| 07-01-S84 | 系統管理員看到回報問題 | <mark>以系統管理員登入，桌機、側欄未收合</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>查看側欄底部</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>快捷鍵總覽旁有「回報問題」</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| 07-01-S85 | 收合後回報問題只剩圖示 | <mark>使用者在桌機把側欄收合，使用螢幕閱讀器</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>移到回報入口</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>只有圖示，讀出「回報問題」；快捷鍵入口隱藏</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| 07-01-S86 | 手機品牌列有回報問題 | <mark>使用者在手機</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>查看上方品牌列</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>有「回報問題」圖示，與語言、外觀、通知、登出並列</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| 07-01-S87 | 點側欄回報問題 | <mark>使用者在任一頁</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>點「回報問題」</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>打開回報視窗，停在「新回報」</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| 07-01-S88 | 從追蹤碼那一行回報 | <mark>畫面顯示「追蹤碼：9c1d7e2a」</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>點那一行的「回報問題」</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>回報視窗打開，類別是「系統錯誤」，9c1d7e2a 已勾選</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| 07-01-S89 | 沒有追蹤碼時那一行沒有回報問題 | <mark>某個操作因斷線失敗，沒有收到回應</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>查看畫面上的錯誤說明</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>沒有追蹤碼那一行與它的「回報問題」；側欄的「回報問題」照常可點</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| 07-01-S90 | 兩則錯誤各帶各的追蹤碼 | <mark>畫面上有兩則錯誤，追蹤碼分別是 `9c1d7e2a` 與 `4b2f0c91`</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>點第二則的「回報問題」</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>回報視窗只勾選 `4b2f0c91`</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| 07-01-S91 | 展開系統管理次選單點回報管理 | <mark>次選單已展開</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>點「回報管理」</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>進入回報管理頁</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| 07-01-S92 | 在回報管理頁時系統管理是目前位置 | <mark>系統管理員停在回報管理</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>查看側欄</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>目前位置是「系統管理」，次選單內「回報管理」也是目前項</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| 07-01-S93 | 與任務無關的通知沒有任務那一行 | <mark>系統管理員收到「有新的問題回報」</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>打開通知清單</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>那一則有回報編號、回報者與多久以前，沒有相關的任務那一行</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| 07-01-S94 | 沒有設定議題追蹤時沒有回報入口 | <mark>這個部署沒有設定議題追蹤，以平台成員登入</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>查看側欄底部</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>沒有「回報問題」</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
 
 ## 待釐清
 
@@ -680,6 +710,7 @@ import Spec0701SidebarNavigationFlow from '@notes/components/spec-07-01-sidebar-
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#1070](https://github.com/label-suite/label-suite/issues/1070) | 2026-12-14 | 頁首、§規格（導覽項目與可見性、目前位置第 4、5 條、系統管理的次選單摘要句與第 1、2 條、快捷鍵總覽第 4 條、**新增 §回報問題**（標題不加標示以免改掉錨點，改標摘要句）、通知第 6 條、不同螢幕寬度的呈現第 2 條）、§卡控機制、§邊界情況、§驗收標準（S20 與新增 `07-01-S83`～`S94`）；清掉上一輪（#941）的變更標示，內容不變 | 側欄沒有回報入口；系統管理次選單只有使用者管理與角色設定；每一則通知都有相關的任務 | 側欄底部（收合時只剩圖示、手機在品牌列）與追蹤碼那一行各有「回報問題」，這個部署沒有設定議題追蹤時都不顯示；次選單多「回報管理」；與任務無關的通知沒有任務那一行 | 無本頁新決議；依[規格 07-05 §已確認決議](./05-issue-report.mdx#已確認決議) Q19、Q20、Q23 與[規格 06-03 §已確認決議](../06-admin/03-report-management.mdx#已確認決議) Q1、Q6 |
 | [#941](https://github.com/label-suite/label-suite/issues/941) | 2026-12-06 | 頁首、§卡控機制、§邊界情況、§驗收標準、§已確認決議；清掉上一輪（#725）的變更標示，內容不變 | 「系統要向使用者顯示錯誤」只寫不出現系統內部資料，沒有說追蹤碼算不算；通用錯誤沒有追蹤碼 | 追蹤碼不算系統內部資訊；通用錯誤下方附「追蹤碼」一行與「複製」，沒有追蹤碼時不顯示，剪貼簿不允許時改為選取文字；新增 Scenario `07-01-S74`～`07-01-S82` | **新增 Q25、Q26**（維護者裁定 2026-12-06） |
 | [#897](https://github.com/label-suite/label-suite/issues/897) | 2026-12-02 | §變更紀錄 | 既有紀錄未按日期一致排列 | 依日期由新到舊排列，同日紀錄維持原相對順序 | 無新決議，規則一條未改 |
 | [#820](https://github.com/label-suite/label-suite/issues/820) | 2026-11-30 | §驗收標準 | 表格四欄（Scenario／Given／When／Then），沒有編號 | 表格最前面加一欄 ID，73 列依現有列序從 1 起填號；只增不重排，之後新增列接在後面，刪除的 ID 記入本表。Scenario、Given、When、Then 的文字一字未改 | **無新決議，條文一字未改** |
