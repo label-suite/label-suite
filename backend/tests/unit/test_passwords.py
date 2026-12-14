@@ -27,7 +27,7 @@ DEFAULT_PREFIX = "$argon2id$v=19$m=65536,t=3,p=4$"
 LOW_PREFIX = "$argon2id$v=19$m=8,t=1,p=1$"
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def library_default_parameters() -> Iterator[None]:
     """Run each test under the library defaults; the process-wide low cost returns after."""
     set_hashing_parameters(None)
@@ -108,6 +108,7 @@ async def test_verify_dummy_runs_one_full_argon2_verification(
 # --- hashing parameters (test-argon2-params) -------------------------------------------
 
 
+@pytest.mark.usefixtures("library_default_parameters")
 async def test_unconfigured_hash_carries_the_library_default_parameters() -> None:
     hashed = await PasswordHasher().hash(PLAIN)
 
@@ -115,6 +116,7 @@ async def test_unconfigured_hash_carries_the_library_default_parameters() -> Non
     assert PLAIN not in hashed
 
 
+@pytest.mark.usefixtures("library_default_parameters")
 async def test_the_dummy_verification_hash_uses_the_default_parameters(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -132,6 +134,7 @@ async def test_the_dummy_verification_hash_uses_the_default_parameters(
     assert calls[0].startswith(DEFAULT_PREFIX)
 
 
+@pytest.mark.usefixtures("library_default_parameters")
 async def test_environment_variables_do_not_change_the_parameters(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -142,6 +145,7 @@ async def test_environment_variables_do_not_change_the_parameters(
     assert (await PasswordHasher().hash(PLAIN)).startswith(DEFAULT_PREFIX)
 
 
+@pytest.mark.usefixtures("library_default_parameters")
 async def test_low_cost_parameters_apply_and_the_hash_verifies() -> None:
     set_hashing_parameters(LOW_COST_HASHING)
     hasher = PasswordHasher()
@@ -153,6 +157,7 @@ async def test_low_cost_parameters_apply_and_the_hash_verifies() -> None:
     assert await hasher.verify(hashed, "Wrong-Horse-7") is False
 
 
+@pytest.mark.usefixtures("library_default_parameters")
 async def test_the_dummy_verification_hash_follows_the_parameters(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -173,6 +178,7 @@ async def test_the_dummy_verification_hash_follows_the_parameters(
     assert calls[0].startswith(LOW_PREFIX)
 
 
+@pytest.mark.usefixtures("library_default_parameters")
 async def test_clearing_the_override_returns_to_the_library_default() -> None:
     set_hashing_parameters(LOW_COST_HASHING)
     set_hashing_parameters(None)
@@ -180,6 +186,7 @@ async def test_clearing_the_override_returns_to_the_library_default() -> None:
     assert (await PasswordHasher().hash(PLAIN)).startswith(DEFAULT_PREFIX)
 
 
+@pytest.mark.usefixtures("library_default_parameters")
 async def test_a_default_hash_still_verifies_under_low_cost_parameters() -> None:
     hasher = PasswordHasher()
     hashed = await hasher.hash(PLAIN)
@@ -188,6 +195,7 @@ async def test_a_default_hash_still_verifies_under_low_cost_parameters() -> None
     assert await hasher.verify(hashed, PLAIN) is True
 
 
+@pytest.mark.usefixtures("library_default_parameters")
 async def test_a_low_cost_hash_still_verifies_after_the_override_is_cleared() -> None:
     hasher = PasswordHasher()
     set_hashing_parameters(LOW_COST_HASHING)
@@ -198,6 +206,7 @@ async def test_a_low_cost_hash_still_verifies_after_the_override_is_cleared() ->
 
 
 @pytest.mark.parametrize("low_cost", [False, True])
+@pytest.mark.usefixtures("library_default_parameters")
 async def test_a_non_argon2_hash_fails_verification_under_either_parameters(
     low_cost: bool,
 ) -> None:

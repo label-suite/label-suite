@@ -86,12 +86,15 @@ async def test_a_usable_link_creates_the_account_and_answers_201(
     assert user is not None
     assert str(user.id) == data["user"]["id"]
     assert (user.role, user.is_active, user.is_seeder) == ("user", True, False)
-    assert user.hashed_password is not None and user.hashed_password.startswith("$argon2id$")
+    assert user.hashed_password is not None
+    assert user.hashed_password.startswith("$argon2id$v=19$m=8,t=1,p=1$")  # low-cost test process
     [row] = await registration_rows(account_db)
     assert row.used_at is not None
     assert row.hashed_password == user.hashed_password
     signed_in = await Browser(registration_client).sign_in("user@example.com", BODY["password"])
     assert signed_in.status_code == 201
+    wrong = await Browser(registration_client).sign_in("user@example.com", "Wrong-Horse-7")
+    assert wrong.status_code == 401
     [session, _] = await sessions_of(account_db, user.id)
     text = response.text
     for absent in (
