@@ -11,9 +11,9 @@
 
 ## 3. 驗證與量測
 
-- [ ] 3.1 在 `backend/` 執行 `uv run ruff check . && uv run ruff format --check . && uv run mypy --strict app`，再跑 SQLite（`uv run pytest -m 'not redis'`）與 PostgreSQL（`TEST_DATABASE_URL=… uv run pytest -m 'not redis'`，0 skipped）兩輪，並以 `TEST_REDIS_URL=… uv run pytest -m redis` 跑 Redis 測試，全部通過；跑測試替身邊界檢查與 harness 組裝比對（`scripts/` 的 Semgrep 檢查，指令見 testing-agent-rules T4 的檢查方式）確認沒有新增違規 [@backend-developer]
-- [ ] 3.2 套用改動後以同一組指令（同 1.0）再量一次，把前後總時間與差異寫進 PR 本文；再各以完整 `uv run pytest -m 'not redis'` 量一次整合測試套件前後的總時間（前者以 1.0 同時間點的基準為準）[@backend-developer]
+- [x] 3.1 在 `backend/` 執行 `uv run ruff check . && uv run ruff format --check . && uv run mypy --strict app`，再跑 SQLite（`uv run pytest -m 'not redis'`）與 PostgreSQL（`TEST_DATABASE_URL=… uv run pytest -m 'not redis'`，0 skipped）兩輪，並以 `TEST_REDIS_URL=… uv run pytest -m redis` 跑 Redis 測試，全部通過；跑測試替身邊界檢查與 harness 組裝比對（`scripts/` 的 Semgrep 檢查，指令見 testing-agent-rules T4 的檢查方式）確認沒有新增違規 [@backend-developer]
+- [x] 3.2 套用改動後以同一組指令（同 1.0）再量一次，把前後總時間與差異寫進 PR 本文；再各以完整 `uv run pytest -m 'not redis'` 量一次整合測試套件前後的總時間（前者以 1.0 同時間點的基準為準）[@backend-developer]
 
 ## 4. 契約與文件
 
-- [ ] 4.1 確認沒有 API 異動：執行 `cd backend && uv run python -m app.scripts.export_openapi` 後 `git diff --exit-code -- openapi.json ../docs/diagrams/architecture/api.openapi.json` 為空 [@backend-developer]
+- [x] 4.1 確認沒有 API 異動：執行 `cd backend && uv run python -m app.scripts.export_openapi` 後 `git diff --exit-code -- openapi.json ../docs/diagrams/architecture/api.openapi.json` 為空 [@backend-developer]
