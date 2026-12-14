@@ -9,12 +9,16 @@ here is a module-level global (backend-agent-rules B3).
 
 Transactions belong to the service layer: ``get_db`` opens one session per
 request and rolls back on an exception, but never commits (backend-agent-rules B4).
+
+Core declares the two session types it hands out: ``get_db`` yields exactly ``AsyncSession``
+and ``WorkerDatabase.session()`` yields exactly ``Session``, never a subclass.
+``is_core_session`` is the one place that decides whether an object is such a session.
 """
 
 import sqlite3
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Request
 from sqlalchemy import DateTime, Engine, MetaData, event
@@ -27,7 +31,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, Session
 from sqlalchemy.types import TypeDecorator
 
 from app.core.config import DatabaseSettings
@@ -42,6 +46,7 @@ __all__ = [
     "create_sessionmaker",
     "create_sync_engine",
     "get_db",
+    "is_core_session",
     "is_write_conflict",
 ]
 
@@ -92,6 +97,30 @@ def is_write_conflict(exc: BaseException) -> bool:
     if sqlstate is None:
         sqlstate = getattr(exc.orig, "pgcode", None)
     return sqlstate in {"40001", "40P01", "55P03"}
+
+
+def is_core_session(session: object, kind: Literal["request", "worker"]) -> bool:
+    """Return whether ``session`` is exactly the kind of session core hands out.
+
+    Core's session contract: the request session ``get_db`` yields is exactly
+    ``AsyncSession``, and the worker session ``WorkerDatabase.session()`` yields is exactly
+    ``Session``; neither is a generated subclass. The check compares the exact type, so a
+    proxy around a real session, a subclass instance or any other object is refused. Callers
+    that must only trust core's sessions call this instead of comparing types themselves.
+
+    Args:
+        session: The object to check.
+        kind: ``"request"`` for the API request session, ``"worker"`` for the worker session.
+
+    Returns:
+        ``True`` only when the type of ``session`` is exactly the one core hands out for
+        ``kind``. Never raises and performs no I/O.
+    """
+    if kind == "request":
+        return type(session) is AsyncSession
+    if kind == "worker":
+        return type(session) is Session
+    return False
 
 
 class Base(DeclarativeBase):

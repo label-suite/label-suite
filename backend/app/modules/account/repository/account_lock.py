@@ -12,9 +12,10 @@ delay the lock but never replace it. A pause that ends the transaction holding t
 is refused with ``RuntimeError("account_lock_released_during_pause")``.
 
 Neither lock can be subclassed, ``__slots__`` keeps a method from being replaced on an
-instance, and a lock only accepts a session whose type is exactly ``AsyncSession`` or
-``Session``: a proxy around a real session could otherwise answer the lock's ``UPDATE``
-itself while the writes reach the database (``account_lock_untrusted_session``).
+instance, and a lock only accepts the session core hands out, as ``app.core.db``'s
+``is_core_session`` decides (exactly ``AsyncSession`` for a request, exactly ``Session`` for
+a worker): a proxy around a real session could otherwise answer the lock's ``UPDATE`` itself
+while the writes reach the database (``account_lock_untrusted_session``).
 
 Only ``service/account_gate.py`` imports this module; ``repository/__init__.py`` does
 not export it, so every other caller locks through the account write gate.
@@ -28,6 +29,7 @@ from sqlalchemy import ColumnElement, Select, Update, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session, SessionTransaction
 
+from app.core.db import is_core_session
 from app.modules.account.models import User
 from app.modules.account.repository.locked_account import innermost_transaction, still_open
 from app.modules.account.repository.managed_users import active_admin_conditions
@@ -75,9 +77,9 @@ def _holding(session: AsyncSession | Session) -> SessionTransaction:
     return transaction
 
 
-def _trusted[S: (AsyncSession, Session)](session: S, expected: type[S]) -> S:
-    """Return ``session`` if its type is exactly ``expected``; anything else is refused."""
-    if type(session) is not expected:
+def _trusted[S: (AsyncSession, Session)](session: S, kind: Literal["request", "worker"]) -> S:
+    """Return ``session`` if core hands out exactly this kind of session; refuse anything else."""
+    if not is_core_session(session, kind):
         raise RuntimeError("account_lock_untrusted_session")
     return session
 
@@ -106,7 +108,7 @@ class AccountRowLock:
         raise TypeError("account_row_lock_is_final")
 
     def __init__(self, session: AsyncSession, *, pause: AsyncLockPause | None = None) -> None:
-        self._session = _trusted(session, AsyncSession)
+        self._session = _trusted(session, "request")
         self._pause = pause
 
     async def _at(self, point: LockPoint, user_id: uuid.UUID) -> None:
@@ -173,7 +175,7 @@ class SyncAccountRowLock:
         raise TypeError("account_row_lock_is_final")
 
     def __init__(self, session: Session, *, pause: SyncLockPause | None = None) -> None:
-        self._session = _trusted(session, Session)
+        self._session = _trusted(session, "worker")
         self._pause = pause
 
     def _at(self, point: LockPoint, user_id: uuid.UUID) -> None:

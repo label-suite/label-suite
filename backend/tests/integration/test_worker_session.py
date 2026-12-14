@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from app.core.celery_app import LabelSuiteCelery, create_celery_app, database_of, worker_session
 from app.core.config import WorkerSettings
+from app.core.db import is_core_session
 from app.core.worker_db import WorkerDatabase
 from app.modules.account.models import User
 from tests.conftest import make_test_database_settings
@@ -87,9 +88,11 @@ def _emails(app: LabelSuiteCelery) -> list[str]:
 
 
 def test_a_worker_session_is_exactly_a_session(celery_app: LabelSuiteCelery) -> None:
-    """The account row lock refuses anything but ``Session`` itself (issue #1017)."""
+    """Core declares the worker session as exactly ``Session``, never a subclass."""
     with worker_session(celery_app) as session:
         assert type(session) is Session
+        assert is_core_session(session, "worker") is True
+        assert is_core_session(session, "request") is False
 
 
 def test_a_task_writes_commits_and_reads_back_then_returns_the_connection(

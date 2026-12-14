@@ -1,19 +1,28 @@
 """Unit tests for shared database infrastructure (backend-agent-rules B1, B4)."""
 
 import sqlite3
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Literal
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.engine import Dialect
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.core.config import DatabaseSettings
-from app.core.db import UtcDateTime, create_engine, get_db, is_write_conflict
+from app.core.db import (
+    UtcDateTime,
+    create_engine,
+    get_db,
+    is_core_session,
+    is_write_conflict,
+)
 
 
 class DriverError(Exception):
@@ -210,3 +219,61 @@ def test_utc_datetime_passes_none_through(dialect: Dialect) -> None:
 
 def test_utc_datetime_is_a_timezone_aware_column_type() -> None:
     assert UtcDateTime().impl.timezone is True
+
+
+class _AsyncSessionSubclass(AsyncSession):
+    """A subclass of ``AsyncSession``; core never hands one out."""
+
+
+class _SessionSubclass(Session):
+    """A subclass of ``Session``; core never hands one out."""
+
+
+class _SessionProxy:
+    """Forwards every attribute to a real session, as a wrapper might."""
+
+    def __init__(self, inner: object) -> None:
+        self._inner = inner
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+
+def test_is_core_session_accepts_an_async_session_only_as_a_request_session() -> None:
+    session = AsyncSession()
+
+    assert is_core_session(session, "request") is True
+    assert is_core_session(session, "worker") is False
+
+
+def test_is_core_session_accepts_a_sync_session_only_as_a_worker_session() -> None:
+    session = Session()
+
+    assert is_core_session(session, "worker") is True
+    assert is_core_session(session, "request") is False
+
+
+@pytest.mark.parametrize(
+    "candidate",
+    [
+        pytest.param(lambda: _SessionProxy(AsyncSession()), id="proxy-around-async-session"),
+        pytest.param(lambda: _SessionProxy(Session()), id="proxy-around-sync-session"),
+        pytest.param(_AsyncSessionSubclass, id="async-session-subclass"),
+        pytest.param(_SessionSubclass, id="sync-session-subclass"),
+        pytest.param(object, id="arbitrary-object"),
+        pytest.param(lambda: None, id="none"),
+    ],
+)
+@pytest.mark.parametrize("kind", ["request", "worker"])
+def test_is_core_session_refuses_proxies_subclasses_and_other_objects(
+    candidate: Callable[[], object], kind: Literal["request", "worker"]
+) -> None:
+    assert is_core_session(candidate(), kind) is False
+
+
+def test_is_core_session_sends_no_statement() -> None:
+    bind = MagicMock()
+    session = Session(bind=bind)
+
+    assert is_core_session(session, "worker") is True
+    assert bind.mock_calls == []
