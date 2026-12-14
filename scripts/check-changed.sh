@@ -310,17 +310,17 @@ if [ "${#PY_FILES[@]}" -gt 0 ]; then
     # where the environment lives.
     # The two tools do not cover the same files, and `openspec/config.yaml` is
     # where that is settled: `ruff check .` is the whole of `backend/`, while
-    # `mypy --strict app` is the application package only. Running `--strict`
-    # over `backend/tests/` as well reports errors on code the repository has
-    # never type-checked -- measured: 12 of them on files this change never
-    # touched -- so the per-file form keeps each tool to its own scope.
+    # `mypy --strict app tests/support` is the application package and the test
+    # support package only. Running `--strict` over the rest of `backend/tests/`
+    # reports errors on code the repository has never type-checked, so the
+    # per-file form keeps each tool to its own scope.
     PY_REL=(); PY_APP=()
     for rel in "${PY_FILES[@]}"; do
       case "$rel" in
         backend/*) PY_REL+=("${rel#backend/}") ;;
         *)         PY_REL+=("../$rel") ;;
       esac
-      case "$rel" in backend/app/*) PY_APP+=("${rel#backend/}") ;; esac
+      case "$rel" in backend/app/*|backend/tests/support/*) PY_APP+=("${rel#backend/}") ;; esac
     done
     if need_tool uv; then
       PY_RUN=(uv run --directory "$CONTENT_ROOT/backend" --project "$REPO/backend" --no-sync)
@@ -328,7 +328,7 @@ if [ "${#PY_FILES[@]}" -gt 0 ]; then
       if [ "${#PY_APP[@]}" -gt 0 ]; then
         run_tool "mypy --strict" "${PY_RUN[@]}" mypy --strict -- "${PY_APP[@]}"
       else
-        emit_err "NA: 本次沒有 backend/app/ 底下的檔案，而 mypy --strict 的範圍是 app（openspec/config.yaml）"
+        emit_err "NA: 本次沒有 backend/app/ 或 backend/tests/support/ 底下的檔案，而 mypy --strict 的範圍是 app 與 tests/support（openspec/config.yaml）"
       fi
     fi
   fi

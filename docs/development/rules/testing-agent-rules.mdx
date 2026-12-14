@@ -35,7 +35,7 @@ updatedAt: '2026-11-30'
 | integration | pytest 加 httpx（後端）／Vitest 加 RTL 加 MSW（前端） | 真實路由、認證與授權、真 test DB；前端到網路邊界為止 | `backend/tests/integration/<module>/`；前端同上 | `uv run pytest -m integration`／`pnpm test` |
 | e2e | Playwright | 跨頁、跨角色的使用者旅程，真前後端加真瀏覽器 | 根目錄 `e2e/[module]/[page].spec.ts` | `pnpm exec playwright test` |
 
-後端測試的 `<module>` 對應主責的 `backend/app/modules/<module>/`。共用基礎設施與驗證多模組組裝的測試放在各層根目錄。跨測試層的 fixture 放在 `backend/tests/conftest.py`，整合層共用的 fixture 放在 `backend/tests/integration/conftest.py`，模組專用的 fixture 放在模組測試目錄。資料工廠放在 `backend/tests/factories/`，跨模組的支援函式放在 `backend/tests/support/`。
+後端測試的 `<module>` 對應主責的 `backend/app/modules/<module>/`。共用基礎設施與驗證多模組組裝的測試放在各層根目錄。跨測試層的 fixture 放在 `backend/tests/conftest.py`，整合層共用的 fixture 放在 `backend/tests/integration/conftest.py`，模組專用的 fixture 放在模組測試目錄。資料工廠放在 `backend/tests/factories/`，跨模組的支援函式放在 `backend/tests/support/`。架構 lint（只讀原始碼的靜態檢查，標 `lint`）放在 `backend/tests/lint/`，不屬三層，不計入三層的測試數。
 
 新測試直接依此放置。既有測試隨目錄遷移歸位，搬移時同步匯入、fixture 範圍及現行文件引用。
 
@@ -80,7 +80,7 @@ updatedAt: '2026-11-30'
 
 :::note{title="T3 的反例與檢查方式" collapsible}
 - **反例**：`assert "credentials" in Path("frontend/src/api/mutator.ts").read_text()`（證明的是字串存在，不是 cookie 真的被送出）；`assert hasattr(service, "anonymize_user")`；把「每個 router 都有 `response_model=`」寫成一個 `test_api_contract` 放進功能測試的計數裡
-- **檢查方式**：自證測試的區分**待建置**。可用命名與目錄把 lint 類與行為類分開（例如 `backend/tests/lint/`），讓計數與報表分得清楚；判斷某個測試是不是自證仍要靠審查。Scenario ID 的對照由 `scenario-coverage` job 執行 `node scripts/check-scenario-coverage.mjs` 印報告（沒對到、重複標註缺 `owner`、豁免失效等），印出報告就以 0 結束；`specs` job 的 `node scripts/check-scenario-coverage.mjs --check-input` 只在規格 ID、ledger 結構或測試位置讀不懂時失敗
+- **檢查方式**：lint 類與行為類的區分在後端已建置：架構 lint 放在 `backend/tests/lint/`、帶 `lint` 標記，只在 `backend-sqlite` 的「Check the architecture lint」步驟以 `uv run pytest -m lint -p no:xdist tests/lint` 執行，兩個資料庫輪以 `-m "not redis and not lint"` 排除它，所以功能測試的計數不含它；判斷某個測試是不是自證仍要靠審查。Scenario ID 的對照由 `scenario-coverage` job 執行 `node scripts/check-scenario-coverage.mjs` 印報告（沒對到、重複標註缺 `owner`、豁免失效等），印出報告就以 0 結束；`specs` job 的 `node scripts/check-scenario-coverage.mjs --check-input` 只在規格 ID、ledger 結構或測試位置讀不懂時失敗
 - **哪些測試要標**：只標完整驗證該條 Then 的測試，判斷靠實作角色與 `code-reviewer`
 :::
 
@@ -125,7 +125,7 @@ integration 測試走真實路由、真認證授權、真 test DB，harness 不�
 
 :::note{title="T4 的反例與檢查方式" collapsible}
 - **反例**：`monkeypatch` 掉授權 dependency 以免準備成員資格——那會讓最該被測的那一段永遠沒被測到；用 SQLite 的結果宣稱 PostgreSQL 也可以
-- **檢查方式**：雙資料庫由 CI 的 `backend-sqlite` 與 `backend-postgres` 兩個 job 各以多個行程平行跑一輪 `uv run pytest -n auto -m "not redis"`，兩個 job 都不起 Redis；`redis` 標記的測試由 `backend-redis` 以 Redis service 與單一行程的 `uv run pytest -m redis` 執行，任何 skipped 都失敗（見 [backend-agent-rules.mdx](backend-agent-rules.mdx) 的 B6、B7）。測試替身邊界檢查與 harness 組裝比對已建置：
+- **檢查方式**：雙資料庫由 CI 的 `backend-sqlite` 與 `backend-postgres` 兩個 job 各以多個行程平行跑一輪 `uv run pytest -n auto -m "not redis and not lint"`，兩個 job 都不起 Redis；`redis` 標記的測試由 `backend-redis` 以 Redis service 與單一行程的 `uv run pytest -m redis` 執行，任何 skipped 都失敗（見 [backend-agent-rules.mdx](backend-agent-rules.mdx) 的 B6、B7）。測試替身邊界檢查與 harness 組裝比對已建置：
   - **靜態掃描**：CI `semgrep` job 在規則樣本驗證與既有專案禁令掃描之後多一步，指令是 `semgrep scan --error --x-ignore-semgrepignore-files --config .semgrep/test-boundaries.yml backend/`；本機用 `pnpm run check --with-semgrep`，其中的「Semgrep test boundaries」步驟跑同一個指令。規則在 `.semgrep/test-boundaries.yml`，範圍是上面四個適用路徑，擋下以字串指名替換 `app` 模組、替換從 `app` 匯入的物件、寫入 `dependency_overrides`、使用 mock 物件（含匯入 `unittest.mock`）與另建應用程式；`backend/tests/unit/` 不在範圍。Semgrep 預設會略過 `tests/`，所以指令帶 `--x-ignore-semgrepignore-files`；這個實驗旗標只由 CI 釘住的 `semgrep/semgrep` 映像版本保證，**升級映像版本時要在同一個 PR 重驗範圍**（暫時在 `conftest.py`、`probe.py` 與 `tests/integration/` 的檔案各放一行違規，確認被擋再還原，並重跑 `semgrep --test .semgrep/`）
   - **組裝比對**：`backend/tests/integration/test_harness_parity.py` 比對 production 的 `create_app(...)` 與 `conftest.py` 的 `app` fixture，兩者的中介層類別與順序、例外處理器的鍵、OpenAPI 的路徑必須相同，harness 只准多出探針路由的路徑；比對不跑 lifespan、不連資料庫，所以兩輪資料庫結果一致
   - **例外記法**：不得改的寫法只能以單行註解放行，格式為 `# nosemgrep: <rule-id> -- T4|T6 <理由>`；`backend/tests/unit/test_semgrep_exemptions.py` 檢查 `backend/tests/` 底下每個 `nosemgrep` 標記都指名 `label-suite-test-*` 規則並引用 T4 或 T6，裸標記與缺理由的標記都會失敗
@@ -144,7 +144,7 @@ integration 測試走真實路由、真認證授權、真 test DB，harness 不�
 
 :::note{title="T5 的反例與檢查方式" collapsible}
 - **反例**：`conftest.py` 在 session 層建一筆任務讓二十個測試共用並各自改它；`await conn.execute("TRUNCATE tasks")`；`pytest ... | head -50` 之後以為 exit 0 就是過了（EPIPE 會截斷輸出並讓退出碼失真）
-- **檢查方式**：平行執行已在 CI 跑：`backend-sqlite`、`backend-postgres` 以 `uv run pytest -n auto -m "not redis"` 執行，PostgreSQL 輪每個行程連自己的 `<基底>_gw<n>` 資料庫，建不了庫就失敗、不跳過；`backend-redis` 維持單一行程。「只清自己的資料」仍靠審查
+- **檢查方式**：平行執行已在 CI 跑：`backend-sqlite`、`backend-postgres` 以 `uv run pytest -n auto -m "not redis and not lint"` 執行，PostgreSQL 輪每個行程連自己的 `<基底>_gw<n>` 資料庫，建不了庫就失敗、不跳過；`backend-redis` 維持單一行程。「只清自己的資料」仍靠審查
 :::
 
 ### T6 外部替身設在邊界上
@@ -212,11 +212,11 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 
 | gate | 政策寫在哪 | CI 的實作 |
 | :--- | :--- | :--- |
-| Python lint 與型別檢查 | [backend-agent-rules.mdx](backend-agent-rules.mdx) B2（`mypy --strict`、`ruff`）、B11（函式複雜度與檔案行數上限） | `backend-sqlite`：`uv run ruff check .`、`uv run ruff format --check .`、`uv run mypy --strict app` |
+| Python lint 與型別檢查 | [backend-agent-rules.mdx](backend-agent-rules.mdx) B2（`mypy --strict`、`ruff`）、B11（函式複雜度與檔案行數上限） | `backend-sqlite`：`uv run ruff check .`、`uv run ruff format --check .`、`uv run mypy --strict app tests/support` |
 | TypeScript strict 與 React Hooks | [frontend-agent-rules.mdx](frontend-agent-rules.mdx) F2、F3、F12 | `frontend`：`pnpm --filter frontend lint`、`pnpm --filter frontend typecheck` |
-| import 邊界（前端分層、後端分層與單一入口） | F1、B1 與 B12 已建置的契約 | `backend-sqlite`：`uv run lint-imports`；`frontend`：同上的 lint |
+| import 邊界（前端分層、後端分層與單一入口） | F1、B1 與 B12 已建置的契約 | `backend-sqlite`：`uv run lint-imports`，另有「Check the architecture lint」步驟 `uv run pytest -m lint -p no:xdist tests/lint`（帳號寫入入口的靜態檢查，見 B16）；`frontend`：同上的 lint |
 | OpenAPI 與前端 client 的 drift | [api-agent-rules.mdx](api-agent-rules.mdx) A5 | `api-contract` |
-| migration 在 SQLite 與 PostgreSQL 兩層都能跑 | B6、B7 與本文 T4 | `backend-sqlite`、`backend-postgres` 以 `uv run pytest -n auto -m "not redis"` 平行執行且都不起 Redis（後者任何 skipped 即失敗）；`backend-redis` 以 Redis service 單一行程執行 `uv run pytest -m redis`（任何 skipped 即失敗） |
+| migration 在 SQLite 與 PostgreSQL 兩層都能跑 | B6、B7 與本文 T4 | `backend-sqlite`、`backend-postgres` 以 `uv run pytest -n auto -m "not redis and not lint"` 平行執行且都不起 Redis（後者任何 skipped 即失敗）；`backend-redis` 以 Redis service 單一行程執行 `uv run pytest -m redis`（任何 skipped 即失敗） |
 | 授權與答案隔離的回歸 | [security-agent-rules.mdx](security-agent-rules.mdx) S5、S10 與本文 T7 | 未建成 |
 | 依賴、secret 與 CORS 掃描 | `AGENTS.md` 硬性規則 7、8 與 ADR-028（SCA 加延後 SAST、Semgrep 擋 `allow_origins=["*"]`；ADR-028 已定方向） | `dependency-audit`（`uv run pip-audit`、`pnpm audit --prod --audit-level high`）與 `semgrep`（CORS 萬用來源、寫死的 secret） |
 
@@ -378,6 +378,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-14 | 架構 lint 放 `backend/tests/lint/`、不屬三層，T3 的 lint 與行為區分改為已建置；T4、T5、T9 的測試指令改為 `-m "not redis and not lint"`，T9 的型別檢查範圍加 `tests/support`、import 邊界列加架構 lint 步驟 | T3 的區分標「待建置」；兩個資料庫輪都收 lint 測試 | [#1049](https://github.com/label-suite/label-suite/issues/1049) |
 | 2026-12-12 | CI 的 `e2e` job 上限由 30 分鐘改為 40 分鐘（[T8](#t8-e2e-的選擇器設定與等待)）；理由是全套旅程在 CI 已跑到約 27 分鐘，加上執行機約 3 分鐘的快慢差異就會在上限前被取消 | `e2e` job 上限 30 分鐘 | [#760](https://github.com/label-suite/label-suite/issues/760) |
 | 2026-12-12 | 後端 job 的輸入雜湊已有通過紀錄時略過檢查步驟、重用當時的覆蓋率檔並以成功結束；紀錄只在測試全部通過（含不得有 skipped 的檢查）後寫入，`coverage` 照常合併三份實測資料（[T10](#t10-覆蓋率)） | 每次都重跑後端測試 | [#1039](https://github.com/label-suite/label-suite/issues/1039) |
 | 2026-12-12 | 只改前端的 PR 不跑後端測試，`coverage` 以 `--skip-backend` 只比前端、後端沿用基準值，基準檔仍須不低於 base；後端 job 失敗或只略過一部分時 `coverage` 失敗（[T10](#t10-覆蓋率)） | `coverage` 一律等三個後端 job 成功才執行，後端 job 失敗時 `coverage` 略過 | [#1039](https://github.com/label-suite/label-suite/issues/1039) |

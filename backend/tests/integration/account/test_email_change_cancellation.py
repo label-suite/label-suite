@@ -17,7 +17,7 @@ import secrets
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import httpx
 import pytest
@@ -33,6 +33,7 @@ from app.modules.account.service import (
     GoogleLinkService,
     GoogleLoginService,
     GoogleOidcFlow,
+    GoogleSignInSessions,
     PasswordChangeService,
     PasswordLinkService,
     ReauthLimitService,
@@ -69,12 +70,12 @@ class RevocationFailedError(RuntimeError):
     """Raised by ``_failing_sessions`` once the cancellation has been staged."""
 
 
-def _failing_sessions(db: AsyncSession, **kwargs: Any) -> SessionService:
+def _failing_sessions(db: AsyncSession, **kwargs: Any) -> FailingRevocation:
     """A real ``SessionService`` whose two revocations fail, the last step of each change."""
     failing = FailingRevocation(
         SessionService(db, **kwargs), RevocationFailedError(), ("revoke_all", "revoke_others")
     )
-    return cast(SessionService, failing)
+    return failing
 
 
 @pytest.fixture
@@ -85,8 +86,8 @@ async def reader(migrated_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
 
 
 def _sessions(
-    db: AsyncSession, cls: Callable[..., SessionService] = SessionService
-) -> SessionService:
+    db: AsyncSession, cls: Callable[..., GoogleSignInSessions] = SessionService
+) -> GoogleSignInSessions:
     return cls(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
 
 

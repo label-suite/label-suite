@@ -52,6 +52,7 @@ from app.modules.account.service.account_gate import (
 )
 from app.modules.account.service.errors import LinkUnusableError
 from app.modules.account.service.session import (
+    SessionRevocation,
     SessionService,
     get_session_service,
 )
@@ -98,7 +99,7 @@ class EmailChangeVerificationService:
         self,
         db: AsyncSession,
         *,
-        sessions: SessionService,
+        sessions: SessionRevocation,
         authorizer: Authorizer,
         users: UserRepository | None = None,
         requests: EmailChangeRequestRepository | None = None,

@@ -39,6 +39,7 @@ from app.modules.account.service.reauth_limit import (
     get_reauth_limit_service,
 )
 from app.modules.account.service.session import (
+    SessionRevocation,
     SessionService,
     get_session_service,
 )
@@ -67,7 +68,7 @@ class PasswordChangeService:
         self,
         db: AsyncSession,
         *,
-        sessions: SessionService,
+        sessions: SessionRevocation,
         reauth: ReauthLimitService,
         hasher: PasswordHasher | None = None,
         users: UserRepository | None = None,

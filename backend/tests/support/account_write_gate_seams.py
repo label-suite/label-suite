@@ -22,6 +22,10 @@ reports, by keyword name alone so a renamed class does not hide the call:
   (``app/core``) hold their own threading ``_lock``. ``_gate`` is checked everywhere;
 - assigning an attribute of, or calling ``setattr``/``delattr`` on, one of the four
   classes that cannot be subclassed (``SEALED``, aliases included);
+- ``revoke_all`` or ``revoke_others`` bound in ``app/`` outside ``SessionService`` and the
+  revocation protocols of ``app/modules/account/service/session.py`` (``REVOCATION_OWNER``);
+  the rule, its exemption and what it leaves to review are in
+  ``account_write_gate_revocation.py``;
 - a class that subclasses one of the 18 services (aliases and ``import … as`` included).
   This item also runs over ``backend/tests/`` (``subclasses_only``); the others read
   ``backend/app/`` only.
@@ -29,12 +33,26 @@ reports, by keyword name alone so a renamed class does not hide the call:
 Two forms are allowed and stay allowed: forwarding an ``__init__``'s own ``pause``
 parameter as ``pause=pause`` (a service building its gate, the gate building its lock),
 and the keyword exemptions in ``SEAM_EXEMPTIONS``, each with its reason.
+
+Three ways around the revocation item are left to review, as ``account_write_gate_check.py``
+also lists: ``setattr``/``delattr`` reached under another name (reflection inside the trust
+boundary of ruling 13), an object built at run time (``SimpleNamespace`` and the like)
+passed as ``sessions``, and a revocation protocol method with a default body, which a class
+that inherits the protocol gets without binding ``revoke_all`` itself.
 """
 
 import ast
 from pathlib import Path
 
+from tests.support.account_write_gate_revocation import (
+    REVOCATION_OWNER,
+    bound_targets,
+    leaves,
+    revocation_findings,
+)
+
 __all__ = [
+    "REVOCATION_OWNER",
     "SEALED",
     "SEATS",
     "SEAM_EXEMPTIONS",
@@ -206,30 +224,6 @@ def _sets_private_seat(target: ast.expr, in_account: bool) -> bool:
     return target.attr == "_gate" or (target.attr == "_lock" and in_account)
 
 
-def _leaves(target: ast.expr) -> list[ast.expr]:
-    """Return the targets inside ``target``, through tuples, lists and starred names."""
-    if isinstance(target, ast.Tuple | ast.List):
-        return [leaf for item in target.elts for leaf in _leaves(item)]
-    if isinstance(target, ast.Starred):
-        return _leaves(target.value)
-    return [target]
-
-
-def _bound_targets(node: ast.AST) -> list[ast.expr]:
-    """Return every target ``node`` binds, destructured: assignments, loops, ``as``."""
-    if isinstance(node, ast.Assign):
-        roots = list(node.targets)
-    elif isinstance(node, ast.AnnAssign | ast.AugAssign | ast.For | ast.AsyncFor):
-        roots = [node.target]
-    elif isinstance(node, ast.comprehension):
-        roots = [node.target]
-    elif isinstance(node, ast.With | ast.AsyncWith):
-        roots = [item.optional_vars for item in node.items if item.optional_vars is not None]
-    else:
-        return []
-    return [leaf for root in roots for leaf in _leaves(root)]
-
-
 def _subclass_findings(tree: ast.Module, services: set[str]) -> list[tuple[ast.AST, str]]:
     found: list[tuple[ast.AST, str]] = []
     for node in ast.walk(tree):
@@ -294,6 +288,7 @@ def g6_findings(
     found = _subclass_findings(tree, services)
     if subclasses_only:
         return found
+    found += revocation_findings(path, tree)
     sealed = _aliases(tree, SEALED)
     scopes = _init_scopes(tree)
     seated = _seat_inits(path, tree)
@@ -305,10 +300,10 @@ def g6_findings(
             found += [
                 (node, f"deletes {t.attr}")
                 for root in node.targets
-                for t in _leaves(root)
+                for t in leaves(root)
                 if isinstance(t, ast.Attribute) and _sets_private_seat(t, in_account)
             ]
-        for target in _bound_targets(node):
+        for target in bound_targets(node):
             if _sets_private_seat(target, in_account) and id(node) not in seated:
                 found.append((node, f"replaces {getattr(target, 'attr', '')} after construction"))
             if (

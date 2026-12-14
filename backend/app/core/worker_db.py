@@ -7,9 +7,10 @@ task, never connect. The engine belongs to the process that built it; a forked c
 finds a different process id drops the inherited pool without closing the parent's
 connections and builds its own.
 
-Each session is built as ``Session(engine, expire_on_commit=False)`` itself, not through a
-``sessionmaker``: a sync ``sessionmaker`` builds a generated subclass, and the account row
-lock accepts only a session whose type is exactly ``Session``.
+Core's contract is that a worker session is exactly ``Session``, never a subclass, and
+``app.core.db.is_core_session(session, "worker")`` is where that is decided. So each session
+is built as ``Session(engine, expire_on_commit=False)`` itself, not through a
+``sessionmaker``, which would build a generated subclass.
 
 Tasks reach it through ``app.core.celery_app.worker_session(self.app)``. This module does not
 import Celery.

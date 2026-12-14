@@ -11,7 +11,6 @@ real endpoints of the same app.
 
 import secrets
 from datetime import UTC, datetime
-from typing import cast
 
 import httpx
 import pytest
@@ -55,7 +54,7 @@ async def test_a_failed_revocation_leaves_everything_as_it_was(
     real = SessionService(account_db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
     failing = FailingRevocation(real, RuntimeError("revoke_all failed"))
     service = EmailChangeVerificationService(
-        account_db, sessions=cast(SessionService, failing), authorizer=matrix_authorizer()
+        account_db, sessions=failing, authorizer=matrix_authorizer()
     )
 
     with pytest.raises(RuntimeError, match="revoke_all failed"):

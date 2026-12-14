@@ -54,9 +54,9 @@ const PG_SKIP_MESSAGE = "PostgreSQL 那一輪已跳過：未設 TEST_DATABASE_UR
 const REDIS_SKIP_MESSAGE = "Redis 那一輪已跳過：未設 TEST_REDIS_URL";
 
 /**
- * The thirteen default steps, in order. A step either runs `commands` (one after
+ * The fourteen default steps, in order. A step either runs `commands` (one after
  * another in `cwd`, stopping at the first non-zero exit) or is a `kind`
- * implemented below. Steps 11 to 13 use CI's exact pytest arguments.
+ * implemented below. Steps 12 to 14 use CI's exact pytest arguments.
  */
 export const STEPS = [
   { id: "probe", name: "Leftover boundary probe", kind: "probe" },
@@ -89,13 +89,20 @@ export const STEPS = [
     id: "backend-typecheck",
     name: "Backend typecheck",
     cwd: "backend",
-    commands: ["uv run mypy --strict app"],
+    commands: ["uv run mypy --strict app tests/support"],
   },
   {
     id: "backend-imports",
     name: "Backend import contracts",
     cwd: "backend",
     commands: ["uv run lint-imports"],
+  },
+  {
+    // The architecture lint (backend/tests/lint), as backend-sqlite runs it in CI.
+    id: "backend-arch-lint",
+    name: "Backend architecture lint",
+    cwd: "backend",
+    commands: ["uv run pytest -m lint -p no:xdist tests/lint"],
   },
   {
     id: "backend-sqlite",
@@ -105,7 +112,7 @@ export const STEPS = [
     // The SQLite round must not pick up a PostgreSQL URL from the developer's shell.
     unsetEnv: ["TEST_DATABASE_URL"],
     commands: [
-      'uv run pytest -n auto -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-sqlite.xml',
+      'uv run pytest -n auto -m "not redis and not lint" --cov=app --cov-branch --junitxml=test-results/junit-sqlite.xml',
       "node ../scripts/check-junit-skips.mjs --summary test-results/junit-sqlite.xml",
     ],
   },
@@ -117,7 +124,7 @@ export const STEPS = [
     requiresEnv: "TEST_DATABASE_URL",
     skipMessage: PG_SKIP_MESSAGE,
     commands: [
-      'uv run pytest -n auto -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml',
+      'uv run pytest -n auto -m "not redis and not lint" --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml',
       "node ../scripts/check-junit-skips.mjs test-results/junit-postgres.xml",
     ],
   },

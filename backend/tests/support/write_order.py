@@ -18,6 +18,8 @@ from typing import Any
 
 from sqlalchemy import Engine, event
 
+from tests.support.account_scope import ACCOUNT_TABLES
+
 __all__ = [
     "ACCOUNT_TABLES",
     "Write",
@@ -27,20 +29,6 @@ __all__ = [
     "recorded_writes",
 ]
 
-ACCOUNT_TABLES = frozenset(
-    {
-        "users",
-        "account_session",
-        "account_refresh_token",
-        "account_password_token",
-        "account_email_change_request",
-        "account_notification_preference",
-        "account_avatar_reclaim_candidate",
-        "user_deletion_request",
-        "audit_events",
-    }
-)
-"""The account's own row and the rows it owns, plus the audit records naming it."""
 
 _WRITE = re.compile(r"^\s*(INSERT INTO|UPDATE|DELETE FROM)\s+\"?(\w+)\"?", re.IGNORECASE)
 _PARAM = r"(\?|\$\d+|%\(\w+\)s)(::\w+)?"

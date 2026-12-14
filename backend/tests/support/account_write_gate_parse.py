@@ -12,15 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from app.modules.account.models import (
-    AccountEmailChangeRequest,
-    AccountNotificationPreference,
-    AccountPasswordToken,
-    AccountRefreshToken,
-    AccountSession,
-    User,
-)
-from app.modules.account.models.avatar_reclaims import AccountAvatarReclaimCandidate
+from tests.support.account_scope import account_columns
 
 __all__ = [
     "ACCOUNT_DIR",
@@ -374,17 +366,3 @@ def checks_first(func: ast.FunctionDef | ast.AsyncFunctionDef, locked: set[str])
         and call.args[1].attr == "_session"
         and root_name(call.args[1]) == "self"
     )
-
-
-def account_columns() -> frozenset[str]:
-    """Return every column name of the seven account tables, from their metadata."""
-    models = (
-        User,
-        AccountSession,
-        AccountRefreshToken,
-        AccountPasswordToken,
-        AccountEmailChangeRequest,
-        AccountNotificationPreference,
-        AccountAvatarReclaimCandidate,
-    )
-    return frozenset(column.name for model in models for column in model.__table__.columns)

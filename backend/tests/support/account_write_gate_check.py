@@ -44,7 +44,8 @@ Parses the account module with ``ast`` (agent-rules R8) and reports six rules (i
 - G6 (``account_write_gate_seams.py``; ``check_seams`` reads ``backend/app/``, and its
   subclass item also ``backend/tests/``): no test-only seam filled, no ``**`` into an
   account service, ``._gate``/``._lock`` bound only in the owner's own ``__init__``, no
-  attribute of the gates or row locks changed, and no subclass of an account service.
+  attribute of the gates or row locks changed, no ``revoke_all``/``revoke_others`` defined
+  outside ``SessionService`` and its protocols, and no subclass of an account service.
 
 At run time ``ensure_held`` refuses a ``LockedAccount`` the gate did not mint (ruling
 12); G1, G2 and G5 matter, and G3 and G4 report earlier what would fail at run time.
@@ -59,6 +60,11 @@ What the check lets through, by design or because ``ast`` cannot see it:
 - for G6, a seam reached by a dynamic name (``getattr``/``setattr`` with a variable name,
   ``exec``/``eval``), ``vars(service)``/``__dict__``, or a class aliased by other means
   than plain assignment or ``import … as``;
+- an object built at run time (``SimpleNamespace`` and the like) passed as ``sessions``, and
+  ``setattr``/``delattr`` reached under another name to set ``revoke_all``/``revoke_others``
+  (reflection inside ruling 13's trust boundary, below);
+- a revocation protocol method with a default body: a class that inherits the protocol gets
+  ``revoke_all`` without defining it, so G6 does not see it (the protocols only write ``...``);
 - other reflection on the gates, row locks and services (ruling 13): replacing or deleting
   a class method or attribute other than ``_gate``/``_lock`` through ``type.__setattr__``
   or ``type.__delattr__``, literal name or not, dynamic names, metaclass tricks, ``gc``,

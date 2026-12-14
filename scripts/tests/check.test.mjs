@@ -4,7 +4,7 @@
 // the stop-at-first-failure rule and the steps that check.mjs implements itself
 // (the probe check and the contract comparison) without running the real tools
 // (spec workspace-commands, system-design §本機自查的步驟, design D10).
-// The last two describe blocks assert that steps 11 to 13 run the same pytest and skip-check
+// The last two describe blocks assert that steps 12 to 14 run the same pytest and skip-check
 // commands as ci.yml, and that the --with-semgrep steps run the same commands as the semgrep job.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -68,7 +68,7 @@ async function check({ flags = [], env = { PATH: process.env.PATH }, runner }) {
 }
 
 describe("the step list", () => {
-  test("is the thirteen steps of system-design §本機自查的步驟, in order, with CI's commands", () => {
+  test("is the fourteen steps of system-design §本機自查的步驟, in order, with CI's commands", () => {
     assert.deepEqual(
       STEPS.map((step) => [step.id, step.cwd ?? ".", step.commands ?? []]),
       [
@@ -80,13 +80,14 @@ describe("the step list", () => {
         ["frontend-test", ".", ["pnpm --filter frontend test:coverage"]],
         ["api-contract", ".", ["pnpm run api:sync"]],
         ["backend-lint", "backend", ["uv run ruff check .", "uv run ruff format --check ."]],
-        ["backend-typecheck", "backend", ["uv run mypy --strict app"]],
+        ["backend-typecheck", "backend", ["uv run mypy --strict app tests/support"]],
         ["backend-imports", "backend", ["uv run lint-imports"]],
+        ["backend-arch-lint", "backend", ["uv run pytest -m lint -p no:xdist tests/lint"]],
         [
           "backend-sqlite",
           "backend",
           [
-            'uv run pytest -n auto -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-sqlite.xml',
+            'uv run pytest -n auto -m "not redis and not lint" --cov=app --cov-branch --junitxml=test-results/junit-sqlite.xml',
             "node ../scripts/check-junit-skips.mjs --summary test-results/junit-sqlite.xml",
           ],
         ],
@@ -94,7 +95,7 @@ describe("the step list", () => {
           "backend-postgres",
           "backend",
           [
-            'uv run pytest -n auto -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml',
+            'uv run pytest -n auto -m "not redis and not lint" --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml',
             "node ../scripts/check-junit-skips.mjs test-results/junit-postgres.xml",
           ],
         ],
@@ -124,7 +125,7 @@ describe("runCheck", () => {
     const { code, output } = await check({ runner: fake.runner });
     assert.equal(code, 0, output);
     for (const step of STEPS) assert.ok(output.includes(`] ${step.name}\n`), step.name);
-    assert.equal((output.match(/^PASS /gm) ?? []).length, 11);
+    assert.equal((output.match(/^PASS /gm) ?? []).length, 12);
     assert.match(output, /^SKIP .*PostgreSQL/m);
     assert.match(output, /^SKIP .*Redis/m);
   });
@@ -165,7 +166,7 @@ describe("runCheck", () => {
     assert.match(output, /^PASS e2e/m);
     assert.match(output, /^PASS Semgrep/m);
     assert.match(output, /^PASS Semgrep test boundaries/m);
-    assert.match(output, /all 16 steps done/);
+    assert.match(output, /all 17 steps done/);
   });
 
   // T4, T6 and #562: the test-boundary check is a step of its own after Semgrep.
@@ -235,7 +236,7 @@ describe("the PostgreSQL round", () => {
       readFileSync(join(ROOT, "scripts/check-junit-skips.mjs"), "utf8"),
     );
     const pytest =
-      'uv run pytest -n auto -m "not redis" --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml';
+      'uv run pytest -n auto -m "not redis and not lint" --cov=app --cov-branch --junitxml=test-results/junit-postgres.xml';
     const skips = "node ../scripts/check-junit-skips.mjs test-results/junit-postgres.xml";
     const fake = fakeRunner({
       effects: { [pytest]: () => write("backend/test-results/junit-postgres.xml", junit) },
@@ -516,7 +517,7 @@ describe("root package.json commands", () => {
   });
 });
 
-describe("steps 11 to 13 match ci.yml", () => {
+describe("steps 12 to 14 match ci.yml", () => {
   const workflow = parse(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8"));
 
   /** The run commands and env of one CI job, with the `uv run ` prefix check.mjs adds stripped later. */
@@ -544,15 +545,15 @@ describe("steps 11 to 13 match ci.yml", () => {
     assert.ok(ciSkip, `${jobName} has no step running: ${skipCommand}`);
   }
 
-  test("step 11 (SQLite) runs the same pytest and skip summary commands as backend-sqlite", () => {
+  test("step 12 (SQLite) runs the same pytest and skip summary commands as backend-sqlite", () => {
     assertSameAsCi("backend-sqlite", "backend-sqlite");
   });
 
-  test("step 12 (PostgreSQL) runs the same pytest and skip check commands as backend-postgres", () => {
+  test("step 13 (PostgreSQL) runs the same pytest and skip check commands as backend-postgres", () => {
     assertSameAsCi("backend-postgres", "backend-postgres");
   });
 
-  test("step 13 (Redis) runs the same pytest and skip check commands as backend-redis", () => {
+  test("step 14 (Redis) runs the same pytest and skip check commands as backend-redis", () => {
     assertSameAsCi("backend-redis", "backend-redis");
     const ciPytest = ciSteps("backend-redis").find((step) => /\bpytest\b/.test(step.run));
     assert.equal(
@@ -569,9 +570,27 @@ describe("steps 11 to 13 match ci.yml", () => {
         "junit-X",
       );
     assert.equal(normalize("backend-sqlite"), normalize("backend-postgres"));
-    assert.match(normalize("backend-sqlite"), /-m "not redis"/);
+    assert.match(normalize("backend-sqlite"), /-m "not redis and not lint"/);
     // Both database rounds run in parallel, one process per CPU (#938).
     assert.match(normalize("backend-sqlite"), /^uv run pytest -n auto /);
+  });
+
+  test("the architecture lint step runs the same command as backend-sqlite, right after the import contracts", () => {
+    const ids = STEPS.map((step) => step.id);
+    assert.equal(ids.indexOf("backend-arch-lint"), ids.indexOf("backend-imports") + 1);
+    const local = STEPS.find((step) => step.id === "backend-arch-lint");
+    assert.deepEqual(local.commands, ["uv run pytest -m lint -p no:xdist tests/lint"]);
+    const ci = ciSteps("backend-sqlite").find(
+      (step) => step.name === "Check the architecture lint",
+    );
+    assert.ok(ci, "backend-sqlite has no step named Check the architecture lint");
+    assert.equal(ci.run.trim(), local.commands[0]);
+  });
+
+  test("the backend typecheck step runs the same command as backend-sqlite", () => {
+    const local = STEPS.find((step) => step.id === "backend-typecheck");
+    const ci = ciSteps("backend-sqlite").find((step) => step.name === "Check types");
+    assert.equal(ci.run.trim(), local.commands[0]);
   });
 
   test("the Redis round runs only the redis-marked tests and needs TEST_REDIS_URL", () => {
