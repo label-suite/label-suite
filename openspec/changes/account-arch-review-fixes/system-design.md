@@ -1,12 +1,14 @@
 # System Design
 
-本 change 是 #1049 的技術重構，處理三條架構審查發現，不改任何使用者看得到的行為、端點、錯誤碼或資料表。system-analysis 的八個待決問題在本份逐題給出候選設計、對 #1017 決議 12（執行時保證）與決議 13（反射的信任邊界）的影響、對主規格 `backend-code-boundaries` 的影響，並標出建議案；**每一題都仍是待決**，由主 session 在 clarification 拍板。下面「分層與類別」與「關鍵情境」畫的是**建議案**，若 clarification 選了別的候選，planner 依該題的候選說明改寫 specs、design 與 tasks，並把本份對應段落列為 P 交回 sd 回修。
+本 change 是 #1049 的技術重構，處理三條架構審查發現，不改任何使用者看得到的行為、端點、錯誤碼或資料表。system-analysis 的八個待決問題在本份逐題給出候選設計、對 #1017 決議 12（執行時保證）與決議 13（反射的信任邊界）的影響、對主規格 `backend-code-boundaries` 的影響，並標出建議案。**八題已於 clarification Q1–Q8 全部決議，皆採本份標出的建議案**（依授權採建議案，維護者可事後推翻）；「分層與類別」與「關鍵情境」畫的就是決議後的設計。各題下的「已決」標記只記決議，候選分析保留供推翻時回查；若維護者日後推翻某題，planner 依該題的候選說明改寫 specs、design 與 tasks，並把本份對應段落列為 P 交回 sd 回修。
 
 現況行號以 `origin/main` 的 `25b43b5f` 為準（與 system-analysis 相同）。
 
 ## 待決問題的候選設計
 
 ### 待決 1：core 的 worker session 與帳號列鎖之間的依賴方向（發現一）
+
+> 已決（clarification Q1，採 A）
 
 現況：`backend/app/core/worker_db.py` 為了讓 `backend/app/modules/account/repository/account_lock.py` 的 `_trusted`（`type(session) is not expected`）認得，直接建 `Session(engine, expire_on_commit=False)`，docstring 寫明理由是「帳號的列鎖只接受確切的 `Session`」。判斷式在 account，core 只能配合；import 圖沒有違規，`import-linter` 看不到這條語意依賴。
 
@@ -22,6 +24,8 @@
 
 ### 待決 2：專用 lint 入口的形狀（發現二之一）
 
+> 已決（clarification Q2，採 甲）
+
 T3 只說「放在獨立的 lint 工作並標成 lint」，檢查方式舉 `backend/tests/lint/` 為例；#1049 只說「移到專用的 lint 入口」。
 
 | 候選                                                                                         | 設計                                                                                                                                                                                                                                                                                                                                                                                                                                       | 對 CI 與本機檢查                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 對主規格                                                                                                                                                                                                                                                            | 代價                                                                                                      |
@@ -36,6 +40,8 @@ T3 只說「放在獨立的 lint 工作並標成 lint」，檢查方式舉 `back
 
 ### 待決 3：搬到 lint 入口的範圍（發現二之一）
 
+> 已決（clarification Q3，採 (b)）
+
 | 候選                                | 範圍                                                                                                                                                                                                                                                              | 影響                                                                                                                                                                 |
 | :---------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | (a) 只搬對真實程式斷言零違規的測試  | `test_the_real_account_module_has_no_violation`、`test_the_real_app_fills_no_seam`、`test_the_real_tests_define_no_service_subclass`、`test_each_counter_example_*` 這類讀真實 `app/` 或反例檔的測試                                                              | 樣本測試（在 `tmp_path` 寫樣本再檢查）留在 unit，仍違反 T1「unit 不碰檔案」；同一個檢查器的測試分散兩處                                                              |
@@ -45,6 +51,8 @@ T3 只說「放在獨立的 lint 工作並標成 lint」，檢查方式舉 `back
 **sd 的建議：(b)。** 甲的 lint 入口建好之後，(c) 裡的 `test_password_parameters_boundary.py`（57 行、整檔都讀真實 `app/`）只是一次搬檔；若維護者同意擴範圍，建議只加這一個，其餘三檔的拆分另行處理。
 
 ### 待決 4：單一的帳號寫入範圍以哪個為準（發現二之二）
+
+> 已決（clarification Q4，採 甲）
 
 現況兩份清單的語意其實不同：G2 要的是「上層不得直接改的**欄名**」，取自七個帳號擁有資料的 model；寫入順序檢查要的是「鎖帳號之前不得寫的**表名**」，九張表，多了 `user_deletion_request` 與 `audit_events`。兩者重疊的七張表各自手抄，這是會漂移的部分。
 
@@ -58,6 +66,8 @@ T3 只說「放在獨立的 lint 工作並標成 lint」，檢查方式舉 `back
 
 ### 待決 5：清單放在哪一層
 
+> 已決（clarification Q5，採 甲）
+
 | 候選                   | 位置                                                                                                                                                                                                                                                                                                                                                  | 影響                                                                                                                          |
 | :--------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
 | **甲（建議）測試支援** | 新檔 `backend/tests/support/account_scope.py`，匯出 `ACCOUNT_OWNED_MODELS`、`LOCK_ORDERED_EXTRA_MODELS`、`account_columns()`、`ACCOUNT_TABLES`；`account_write_gate_parse.py` 的 `account_columns` 與 `write_order.py` 的 `ACCOUNT_TABLES` 改成從這裡 import（`write_order.py` 原本不 import `app`，改後會 import model，屬測試支援內部，無分層問題） | 正式程式不多任何只給檢查用的公開常數；`backend-modules.mdx` 的帳號模組介面不變                                                |
@@ -68,6 +78,8 @@ T3 只說「放在獨立的 lint 工作並標成 lint」，檢查方式舉 `back
 **sd 的建議：甲。**
 
 ### 待決 6：發現三的介面靠什麼保證「漂移時會失敗」
+
+> 已決（clarification Q6，採 甲）
 
 現況：CI、`scripts/check.mjs` 與 `openspec/config.yaml` 的 apply guidance 都是 `uv run mypy --strict app`；`scripts/check-changed.sh` 只把 `backend/app/` 底下的檔交給 mypy。實測（本 worktree，`25b43b5f`）：`mypy --strict tests/support` 有 6 個既有錯誤、分布在 3 個檔；`mypy --strict tests` 有 130 個錯誤、54 個檔；`tests/support/sessions.py` 單檔目前 0 錯（因為 `__getattr__` 回 `Any`）。
 
@@ -81,6 +93,8 @@ T3 只說「放在獨立的 lint 工作並標成 lint」，檢查方式舉 `back
 **sd 的建議：甲。** 6 個錯誤的工作量小，`tests/support` 是所有測試共用的替身與 harness 所在，納入型別檢查本身就是 T4「harness 不得比 production 寬鬆」的落實；乙只解這一檔，下一個替身又回到沒人檢查。若 `pytest-xdist` change 尚未歸檔，它的 delta 也改 `ci-quality-gates`，兩份 delta 的歸檔順序由主 session 安排（不是維護者決策）。
 
 ### 待決 7：介面的範圍（發現三）
+
+> 已決（clarification Q7，採 甲）
 
 十個依賴 `SessionService` 的 service 實際呼叫的方法（`self._sessions.<method>`）：
 
@@ -108,6 +122,8 @@ T3 只說「放在獨立的 lint 工作並標成 lint」，檢查方式舉 `back
 
 ### 待決 8：收介面之後算不算決議 12 要擋的「替換協作者」接縫
 
+> 已決（clarification Q8，採 丙）
+
 現況：`SessionService` 是 `@final`，`app/` 裡要把別的物件交給這七個 service 的 `sessions`，只能用 `cast`，審查看得到。改收 Protocol 之後，任何寫了同名方法的類別都能通過 mypy。撤銷本身仍要已鎖帳號、寫不了別人的資料，但一個什麼都不做的實作可以讓「撤銷所有登入狀態」被跳過。依賴工廠一律以 `sessions=` 傳真的 `SessionService`，所以 G6 不能直接禁止 `sessions=` 這個關鍵字。
 
 | 候選                                        | 設計                                                                                                                                                                                                                                                                                                                                                                                                             | 決議 12                                                                                                                                         | 決議 13                | 主規格 Scenario「傳替換協作者的參數或事後改入口時檢查失敗」                                        |
@@ -120,7 +136,7 @@ T3 只說「放在獨立的 lint 工作並標成 lint」，檢查方式舉 `back
 
 ## 分層與類別
 
-以下依各題建議案（A、甲、(b)、甲、甲、甲、甲、丙）畫。只畫這次新增或修改的類別；沿用的 `app/core/` 元件標 `<<core 沿用>>`，新增的標 `<<新增>>`。新增共用元件只有 `app/core/db.py` 的 `is_core_session`：已搜過 `app/core/db.py`、`app/core/worker_db.py`、`app/core/celery_app.py`（`worker_session`）、`app/modules/account/repository/locked_account.py`（`innermost_transaction`、`still_open`），沒有既有的「判斷 session 是不是 core 交出的」函式；`authz_types.py` 與 `auth.py` 的 Protocol 寫法是 Protocol 放置方式的先例（R1）。
+以下依 clarification Q1–Q8 的決議（A、甲、(b)、甲、甲、甲、甲、丙）畫。只畫這次新增或修改的類別；沿用的 `app/core/` 元件標 `<<core 沿用>>`，新增的標 `<<新增>>`。新增共用元件只有 `app/core/db.py` 的 `is_core_session`：已搜過 `app/core/db.py`、`app/core/worker_db.py`、`app/core/celery_app.py`（`worker_session`）、`app/modules/account/repository/locked_account.py`（`innermost_transaction`、`still_open`），沒有既有的「判斷 session 是不是 core 交出的」函式；`authz_types.py` 與 `auth.py` 的 Protocol 寫法是 Protocol 放置方式的先例（R1）。
 
 ```mermaid
 classDiagram
@@ -250,7 +266,7 @@ classDiagram
 
 ## 關鍵情境
 
-本單沒有 `docs/specs/` 的新 Scenario；下列三張的標題取自本次要守住的既有 Scenario（主規格 `backend-code-boundaries` 兩條、規格 01-05 驗收標準一條），畫的是建議案下的路徑。
+本單沒有 `docs/specs/` 的新 Scenario；下列三張的標題取自本次要守住的既有 Scenario（主規格 `backend-code-boundaries` 兩條、規格 01-05 驗收標準一條），畫的是 clarification 決議（Q1–Q8）下的路徑。
 
 ### Scenario: 列鎖拒絕不是確切資料庫 session 型別的 session
 
@@ -342,7 +358,7 @@ sequenceDiagram
 
 ### Scenario: 帳號模組的現況通過入口檢查
 
-架構 lint 的執行路徑（建議案甲加 (b)）。它不經 HTTP，參與者到 lint 步驟回報結果為止。
+架構 lint 的執行路徑（clarification Q2 採甲、Q3 採 (b)）。它不經 HTTP，參與者到 lint 步驟回報結果為止。
 
 ```mermaid
 sequenceDiagram
@@ -374,19 +390,27 @@ sequenceDiagram
 
 ## 常駐文件異動
 
-本份**不先改**常駐文件：八個待決問題都還沒定案，`backend-modules.mdx` 的寫法取決於待決 1、7、8 的結論，先依建議案改了，clarification 選別的候選時又要改回去。主 session 指示本角色這一輪只提交 system-design 與 api-contract。clarification 定案後，由 planner 在 tasks 列出下表的異動，實作角色依程式校正（依 `openspec/config.yaml` rules.tasks「依實作校正常駐文件由寫那段程式的實作角色在自己的 task 內完成」）。
+八題已由 clarification Q1–Q8 決議（皆採建議案），`backend-modules.mdx` 的寫法隨之確定，下表即為依決議要做的異動。本角色這一輪只提交 system-design 與 api-contract；由 planner 在 tasks 列出下表的異動，實作角色依程式校正（依 `openspec/config.yaml` rules.tasks「依實作校正常駐文件由寫那段程式的實作角色在自己的 task 內完成」）。
 
 - 常駐文件：`docs/diagrams/architecture/backend-modules.mdx`
 
-| 節                                              | 異動（依建議案） | 摘要                                                                                                                                                                                                               |
-| :---------------------------------------------- | :--------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| §後端基礎建設 §`core/` 各模組 `db.py` 列        | 修改             | 公開名稱加 `is_core_session`                                                                                                                                                                                       |
-| §後端基礎建設 `WorkerDatabase` 段（約 2596 行） | 修改             | 「不經 `sessionmaker`，因為帳號的列鎖只接受 `Session` 本身」改成 core 自己的契約：worker session 型別恰為 `Session`，由 `is_core_session` 判斷                                                                     |
-| §account §帳號寫入入口（約 994 行）             | 修改             | 列鎖改以 `is_core_session` 判斷；`FailingRevocation` 改成明示實作 `GoogleSignInSessions`；G6 多一項（`app/` 只有 `SessionService` 能定義 `revoke_all`、`revoke_others`）；架構檢查的位置改為 `backend/tests/lint/` |
-| §account §分層與類別                            | 修改             | 七個 service 的建構子 `sessions` 型別、新增兩個 Protocol 與 `SessionService` 的結構相容關係                                                                                                                        |
-| 決策紀錄                                        | 新增一列         | 依據與異動；正文不寫 issue 編號                                                                                                                                                                                    |
+| 節                                              | 異動（依決議） | 摘要                                                                                                                                                                                                               |
+| :---------------------------------------------- | :------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| §後端基礎建設 §`core/` 各模組 `db.py` 列        | 修改           | 公開名稱加 `is_core_session`                                                                                                                                                                                       |
+| §後端基礎建設 `WorkerDatabase` 段（約 2596 行） | 修改           | 「不經 `sessionmaker`，因為帳號的列鎖只接受 `Session` 本身」改成 core 自己的契約：worker session 型別恰為 `Session`，由 `is_core_session` 判斷                                                                     |
+| §account §帳號寫入入口（約 994 行）             | 修改           | 列鎖改以 `is_core_session` 判斷；`FailingRevocation` 改成明示實作 `GoogleSignInSessions`；G6 多一項（`app/` 只有 `SessionService` 能定義 `revoke_all`、`revoke_others`）；架構檢查的位置改為 `backend/tests/lint/` |
+| §account §分層與類別                            | 修改           | 七個 service 的建構子 `sessions` 型別、新增兩個 Protocol 與 `SessionService` 的結構相容關係                                                                                                                        |
+| 決策紀錄                                        | 新增一列       | 依據與異動；正文不寫 issue 編號                                                                                                                                                                                    |
 
-同時要跟著改的規則與設定（不是 `docs/diagrams/architecture/` 的常駐文件，列出供 tasks 參考）：`docs/development/rules/backend-agent-rules.mdx` B16「檢查方式」（執行位置、G6 新項、清單位置）、`docs/development/rules/testing-agent-rules.mdx` T1 位置表與 T9 表第 1、3 列、`openspec/config.yaml` apply guidance 的 mypy 與資料庫測試指令、`.github/workflows/ci.yml`、`scripts/check.mjs`、`scripts/check-changed.sh`、`backend/pyproject.toml` 的 `markers`。
+同時要跟著改的規則與設定（不是 `docs/diagrams/architecture/` 的常駐文件，列出供 tasks 參考；對應決議為 Q1–Q8）：
+
+- `docs/development/rules/backend-agent-rules.mdx`：B2（`app/core/` 的依賴方向，Q1）、B7（worker session 的建法與 core 契約，Q1）、B16「檢查方式」（執行位置、G6 新項、清單位置，Q2–Q5、Q8）
+- `docs/development/rules/testing-agent-rules.mdx`：T1 位置表、T3（lint 入口）、T4（`tests/support` 納入型別檢查）、T5（lint 標記與兩個資料庫 job 的排除）、T9 表第 1、3 列（Q2、Q3、Q6）
+- `docs/development/rules/agent-hook-contract.mdx` §H3（hook 的 mypy 範圍與路由，Q6）
+- `docs/development/architecture.mdx`（CI 的 pytest 改為 `-m "not redis and not lint"` 並新增 lint 步驟，Q2）
+- `docs/development/workflow/local-development.mdx`（本機重現指令：lint 入口與 `mypy --strict app tests/support`，Q2、Q6）
+- `docs/diagrams/architecture/backend-modules.mdx`（上表所列各節）
+- `openspec/config.yaml` apply guidance 的 mypy 與資料庫測試指令、`.github/workflows/ci.yml`、`scripts/check.mjs`、`scripts/check-changed.sh`、`backend/pyproject.toml` 的 `markers`（Q2、Q6）
 
 ## 資料模型異動
 
@@ -394,7 +418,7 @@ sequenceDiagram
 
 ## 給使用者的介面說明
 
-依建議案 A，`backend/app/core/db.py` 新增 `is_core_session`；`backend/app/core/worker_db.py` 只改 docstring，行為不變。若 clarification 選 C，本節作廢、改寫成「本次無共用元件異動」。
+依 clarification Q1 採 A，`backend/app/core/db.py` 新增 `is_core_session`；`backend/app/core/worker_db.py` 只改 docstring，行為不變。
 
 | 欄位               | 說明                                                                                                                                                                                                                                                                                                 |
 | :----------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -410,9 +434,9 @@ sequenceDiagram
 
 ## 技術待決問題
 
-| #   | 問題                                                                                                | 處理                                                                                                                                  |
-| :-- | :-------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | 架構 lint 拿出兩個資料庫 job 後，覆蓋率是否下降（T10 不得下降）                                     | 實作時以 CI 的 `coverage` job 確認；下降就停下回報，不得調基準                                                                        |
-| 2   | `pytest-xdist` change 尚未歸檔，它的 delta 與本 change（待決 2、6 的建議案）都改 `ci-quality-gates` | 主 session 確認歸檔順序，非維護者決策                                                                                                 |
-| 3   | 待決 6 甲要修的 6 個既有型別錯誤分在 3 個 `tests/support` 檔；修法若需改斷言，違反「斷言不放寬」    | 實作時只改型別標註與窄化，不改斷言；做不到就停下回報                                                                                  |
-| 4   | 交易邊界、async 與 sync session 分離                                                                | 不變：request 端 async session 由 `get_db` 擁有、交易由 service 擁有；worker 端 sync session 由 `WorkerDatabase` 擁有、交易由工作擁有 |
+| #   | 問題                                                                                                              | 處理                                                                                                                                  |
+| :-- | :---------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | 架構 lint 拿出兩個資料庫 job 後，覆蓋率是否下降（T10 不得下降）                                                   | 實作時以 CI 的 `coverage` job 確認；下降就停下回報，不得調基準                                                                        |
+| 2   | `pytest-xdist` change 尚未歸檔，它的 delta 與本 change（待決 2、6，已決 Q2 採甲、Q6 採甲）都改 `ci-quality-gates` | 主 session 確認歸檔順序，非維護者決策                                                                                                 |
+| 3   | 待決 6 甲要修的 6 個既有型別錯誤分在 3 個 `tests/support` 檔；修法若需改斷言，違反「斷言不放寬」                  | 實作時只改型別標註與窄化，不改斷言；做不到就停下回報                                                                                  |
+| 4   | 交易邊界、async 與 sync session 分離                                                                              | 不變：request 端 async session 由 `get_db` 擁有、交易由 service 擁有；worker 端 sync session 由 `WorkerDatabase` 擁有、交易由工作擁有 |
