@@ -58,7 +58,11 @@ from app.modules.account.service.errors import (
     UserDeletedError,
     UserEmailExistsError,
 )
-from app.modules.account.service.session import SessionService, get_session_service
+from app.modules.account.service.session import (
+    SessionRevocation,
+    SessionService,
+    get_session_service,
+)
 from app.modules.account.service.user_directory import managed_user_data
 
 __all__ = ["UserAdminService", "get_user_admin_service"]
@@ -88,7 +92,7 @@ class UserAdminService:
         self,
         db: AsyncSession,
         *,
-        sessions: SessionService,
+        sessions: SessionRevocation,
         mail_configured: bool,
         registry: AuditRegistry = AUDIT_REGISTRY,
         clock: Clock = utc_now,

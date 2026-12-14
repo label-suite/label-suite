@@ -22,6 +22,12 @@ reports, by keyword name alone so a renamed class does not hide the call:
   (``app/core``) hold their own threading ``_lock``. ``_gate`` is checked everywhere;
 - assigning an attribute of, or calling ``setattr``/``delattr`` on, one of the four
   classes that cannot be subclassed (``SEALED``, aliases included);
+- a class whose own body defines ``revoke_all`` or ``revoke_others``, so no other object in
+  ``app/`` can stand in for the session service where a service takes the revocation
+  interface. Only ``app/modules/account/service/session.py`` (``REVOCATION_OWNER``, full
+  path) is exempt, and only for its ``SessionService`` and for a class whose own bases
+  list ``typing.Protocol`` directly (``Protocol`` from ``from typing import Protocol``, or
+  ``typing.Protocol``); a class that inherits one of those interfaces is not exempt;
 - a class that subclasses one of the 18 services (aliases and ``import … as`` included).
   This item also runs over ``backend/tests/`` (``subclasses_only``); the others read
   ``backend/app/`` only.
@@ -35,6 +41,7 @@ import ast
 from pathlib import Path
 
 __all__ = [
+    "REVOCATION_OWNER",
     "SEALED",
     "SEATS",
     "SEAM_EXEMPTIONS",
@@ -96,6 +103,11 @@ SEATS: dict[tuple[str, Path], str] = {
     ("SyncAccountWriteGate", _SERVICE_DIR / "account_gate.py"): "_lock",
 }
 """``(class name, full path)`` of each class whose own ``__init__`` binds the attribute."""
+
+REVOCATION_OWNER = _SERVICE_DIR / "session.py"
+"""The one full path whose ``SessionService`` and protocols may define a revocation method."""
+
+_REVOCATION_METHODS = frozenset({"revoke_all", "revoke_others"})
 
 SEALED = frozenset(
     {"AccountWriteGate", "SyncAccountWriteGate", "AccountRowLock", "SyncAccountRowLock"}
@@ -241,6 +253,51 @@ def _subclass_findings(tree: ast.Module, services: set[str]) -> list[tuple[ast.A
     return found
 
 
+def _protocol_names(tree: ast.Module) -> tuple[set[str], set[str]]:
+    """Return the names bound to ``typing.Protocol`` and the names bound to ``typing``."""
+    protocols: set[str] = set()
+    modules: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "typing":
+            protocols.update(a.asname or a.name for a in node.names if a.name == "Protocol")
+        if isinstance(node, ast.Import):
+            modules.update(a.asname or a.name for a in node.names if a.name == "typing")
+    return protocols, modules
+
+
+def _lists_protocol(cls: ast.ClassDef, protocols: set[str], modules: set[str]) -> bool:
+    """Whether the class's own bases name ``typing.Protocol`` directly."""
+    for base in cls.bases:
+        if isinstance(base, ast.Name) and base.id in protocols:
+            return True
+        if (
+            isinstance(base, ast.Attribute)
+            and base.attr == "Protocol"
+            and isinstance(base.value, ast.Name)
+            and base.value.id in modules
+        ):
+            return True
+    return False
+
+
+def _revocation_findings(path: Path, tree: ast.Module) -> list[tuple[ast.AST, str]]:
+    owner = path.resolve() == REVOCATION_OWNER
+    protocols, modules = _protocol_names(tree)
+    found: list[tuple[ast.AST, str]] = []
+    for cls in ast.walk(tree):
+        if not isinstance(cls, ast.ClassDef):
+            continue
+        if owner and (cls.name == "SessionService" or _lists_protocol(cls, protocols, modules)):
+            continue
+        found += [
+            (func, f"defines {func.name} outside SessionService")
+            for func in cls.body
+            if isinstance(func, ast.FunctionDef | ast.AsyncFunctionDef)
+            and func.name in _REVOCATION_METHODS
+        ]
+    return found
+
+
 def _call_findings(
     node: ast.Call, scopes: dict[int, set[str]], services: set[str], sealed: set[str]
 ) -> list[tuple[ast.AST, str]]:
@@ -294,6 +351,7 @@ def g6_findings(
     found = _subclass_findings(tree, services)
     if subclasses_only:
         return found
+    found += _revocation_findings(path, tree)
     sealed = _aliases(tree, SEALED)
     scopes = _init_scopes(tree)
     seated = _seat_inits(path, tree)

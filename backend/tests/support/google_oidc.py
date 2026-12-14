@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 from joserfc import jwt
-from joserfc.jwk import KeySet, RSAKey
+from joserfc.jwk import KeySet, KeySetSerialization, RSAKey
 
 GOOGLE_EXCHANGE_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_KEYS_URL = "https://www.googleapis.com/oauth2/v3/certs"
@@ -79,7 +79,7 @@ class FakeGoogle:
 
         monkeypatch.setattr(httpx.AsyncClient, "send", send)
 
-    def _jwks(self) -> dict[str, Any]:
+    def _jwks(self) -> KeySetSerialization:
         return KeySet([self.key]).as_dict(private=False)
 
     def _exchange(self, request: httpx.Request) -> httpx.Response:

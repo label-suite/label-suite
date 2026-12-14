@@ -34,6 +34,7 @@ from app.modules.account.service import (
     GoogleFlowBinding,
     GoogleOidcFlow,
     ReauthLimitService,
+    SessionRevocation,
     SessionService,
 )
 from app.modules.account.service.google_change_mail import GoogleChangeMailComposer
@@ -189,7 +190,7 @@ async def direct_change(
     principal: Principal,
     now: datetime,
     *,
-    sessions: Callable[..., SessionService] = SessionService,
+    sessions: Callable[..., SessionRevocation] = SessionService,
     users: UserRepository | None = None,
 ) -> GoogleChangeNotice:
     """Start a change flow for ``principal`` and finish it on a directly built service.

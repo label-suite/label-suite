@@ -57,6 +57,7 @@ from app.modules.account.service.reauth_limit import (
     get_reauth_limit_service,
 )
 from app.modules.account.service.session import (
+    SessionRevocation,
     SessionService,
     get_session_service,
 )
@@ -86,7 +87,7 @@ class GoogleLinkService:
         db: AsyncSession,
         *,
         flow: GoogleOidcFlow,
-        sessions: SessionService,
+        sessions: SessionRevocation,
         reauth: ReauthLimitService,
         users: UserRepository | None = None,
         email_changes: EmailChangeRequestRepository | None = None,

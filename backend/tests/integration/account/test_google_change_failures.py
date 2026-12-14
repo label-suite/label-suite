@@ -13,7 +13,7 @@ import secrets
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import httpx
 import pytest
@@ -385,10 +385,10 @@ async def test_an_audit_record_that_cannot_be_written_undoes_the_change(
     assert publish.calls == []
 
 
-def _failing_sessions(db: AsyncSession, **kwargs: Any) -> SessionService:
+def _failing_sessions(db: AsyncSession, **kwargs: Any) -> FailingRevocation:
     """A real ``SessionService`` whose ``revoke_all`` fails, a late step of the change."""
     failing = FailingRevocation(SessionService(db, **kwargs), RuntimeError("revoking failed"))
-    return cast(SessionService, failing)
+    return failing
 
 
 async def test_a_failure_midway_puts_everything_back(

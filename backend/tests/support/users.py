@@ -137,7 +137,11 @@ async def refused_inserts(db: AsyncSession, table: str) -> AsyncIterator[None]:
     this suite's literal table names, never input.
     """
     name = f"test_refuse_{table}"
-    postgres = db.bind.dialect.name == "postgresql"
+    bind = db.bind
+    if bind is None:
+        raise RuntimeError("refused_inserts needs a session bound to an engine")
+    postgres = bind.dialect.name == "postgresql"
+    statements: tuple[str, ...]
     if postgres:
         statements = (
             f"CREATE OR REPLACE FUNCTION {name}() RETURNS trigger LANGUAGE plpgsql AS"

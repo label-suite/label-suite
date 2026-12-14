@@ -8,6 +8,7 @@ into the existing ``users`` table.
 """
 
 import uuid
+from typing import Any
 
 from celery import Task, shared_task
 from sqlalchemy import select
@@ -41,7 +42,7 @@ def new_user(email: str) -> User:
 
 
 @shared_task(bind=True, name=WRITE_AND_READ_TASK_NAME)
-def write_and_read(self: Task, email: str) -> str:
+def write_and_read(self: Task[Any, Any], email: str) -> str:
     """Write one account, commit, and return its e-mail read back in the same session."""
     with worker_session(self.app) as db:
         db.add(new_user(email))
@@ -50,7 +51,9 @@ def write_and_read(self: Task, email: str) -> str:
 
 
 @shared_task(bind=True, name=FAILING_TASK_NAME)
-def write_then_fail(self: Task, committed: list[str], uncommitted: str, message: str) -> None:
+def write_then_fail(
+    self: Task[Any, Any], committed: list[str], uncommitted: str, message: str
+) -> None:
     """Commit ``committed``, write ``uncommitted`` without committing, then raise."""
     with worker_session(self.app) as db:
         db.add_all(new_user(email) for email in committed)
@@ -61,7 +64,7 @@ def write_then_fail(self: Task, committed: list[str], uncommitted: str, message:
 
 
 @shared_task(bind=True, name=BATCHES_TASK_NAME)
-def write_in_batches(self: Task, batches: list[list[str]]) -> list[str]:
+def write_in_batches(self: Task[Any, Any], batches: list[list[str]]) -> list[str]:
     """Commit each batch in turn and return every e-mail read from the committed objects."""
     seen: list[str] = []
     with worker_session(self.app) as db:

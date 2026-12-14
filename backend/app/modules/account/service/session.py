@@ -9,7 +9,7 @@ that owns the transaction; ``refresh`` and ``logout`` own theirs and commit.
 import uuid
 from collections.abc import Callable
 from datetime import datetime
-from typing import Annotated, final, get_args
+from typing import Annotated, Protocol, final, get_args
 
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,13 +50,48 @@ from app.modules.account.service.session_values import IssuedSession, SessionPol
 
 __all__ = [
     "AccountPrincipalLoader",
+    "GoogleSignInSessions",
     "IssuedSession",
     "SessionPolicy",
+    "SessionRevocation",
     "SessionService",
     "SourceInfo",
     "get_session_service",
     "session_data",
 ]
+
+
+class SessionRevocation(Protocol):
+    """Ends an account's sessions inside the caller's transaction.
+
+    A service that only revokes sessions declares its collaborator with this protocol;
+    production always passes ``SessionService``. The methods have no default body, so a
+    class that names this protocol as a base must define both itself.
+    """
+
+    async def revoke_all(self, account: LockedAccount, now: datetime) -> int:
+        """End every active session of the locked account; stage only, never commit."""
+        ...
+
+    async def revoke_others(
+        self, account: LockedAccount, keep_session_id: uuid.UUID, now: datetime
+    ) -> int:
+        """End every active session of the locked account but one; stage only, never commit."""
+        ...
+
+
+class GoogleSignInSessions(SessionRevocation, Protocol):
+    """Starts a session and ends an account's sessions, for Google sign-in.
+
+    Production always passes ``SessionService``. Like ``SessionRevocation``, the methods
+    have no default body.
+    """
+
+    async def start(
+        self, account: LockedAccount, source: SourceInfo, now: datetime
+    ) -> IssuedSession:
+        """Begin a new session for the locked account; stage only, never commit."""
+        ...
 
 
 @final

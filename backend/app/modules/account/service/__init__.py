@@ -151,8 +151,10 @@ from app.modules.account.service.seeder import (
 )
 from app.modules.account.service.session import (
     AccountPrincipalLoader,
+    GoogleSignInSessions,
     IssuedSession,
     SessionPolicy,
+    SessionRevocation,
     SessionService,
     SourceInfo,
     get_session_service,
@@ -216,6 +218,7 @@ __all__ = [
     "GoogleLoginRejectedError",
     "GoogleLoginService",
     "GoogleOidcFlow",
+    "GoogleSignInSessions",
     "GoogleUnavailableError",
     "InvalidCredentialsError",
     "IssuedSession",
@@ -254,6 +257,7 @@ __all__ = [
     "SessionExpiredError",
     "SessionInvalidError",
     "SessionPolicy",
+    "SessionRevocation",
     "SessionService",
     "SetupMailFailedError",
     "SetupNotPendingError",

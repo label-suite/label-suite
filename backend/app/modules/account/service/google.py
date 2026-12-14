@@ -41,6 +41,7 @@ from app.modules.account.service.google_flow import (
     get_google_oidc_flow,
 )
 from app.modules.account.service.session import (
+    GoogleSignInSessions,
     IssuedSession,
     SessionService,
     SourceInfo,
@@ -71,7 +72,7 @@ class GoogleLoginService:
     def __init__(
         self,
         db: AsyncSession,
-        sessions: SessionService,
+        sessions: GoogleSignInSessions,
         flow: GoogleOidcFlow,
         *,
         email_changes: EmailChangeRequestRepository | None = None,

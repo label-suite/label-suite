@@ -16,7 +16,7 @@ import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, cast
+from typing import Any
 
 import pytest
 from pydantic import SecretStr
@@ -30,6 +30,7 @@ from app.modules.account.repository import (
 )
 from app.modules.account.schemas import PasswordLinkPurpose
 from app.modules.account.service import (
+    GoogleSignInSessions,
     LinkUnusableError,
     PasswordLinkService,
     SessionService,
@@ -52,15 +53,15 @@ class RevocationFailedError(RuntimeError):
     """Raised by the ``revoke_all`` of ``_failing_sessions``."""
 
 
-def _failing_sessions(db: AsyncSession, **kwargs: Any) -> SessionService:
+def _failing_sessions(db: AsyncSession, **kwargs: Any) -> FailingRevocation:
     """A real ``SessionService`` whose ``revoke_all`` fails after the other writes."""
     failing = FailingRevocation(SessionService(db, **kwargs), RevocationFailedError())
-    return cast(SessionService, failing)
+    return failing
 
 
 def _sessions(
-    db: AsyncSession, cls: Callable[..., SessionService] = SessionService
-) -> SessionService:
+    db: AsyncSession, cls: Callable[..., GoogleSignInSessions] = SessionService
+) -> GoogleSignInSessions:
     return cls(db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf)
 
 

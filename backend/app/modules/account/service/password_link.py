@@ -43,7 +43,11 @@ from app.modules.account.service.account_gate import (
     sealed_service,
 )
 from app.modules.account.service.errors import LinkUnusableError
-from app.modules.account.service.session import SessionService, get_session_service
+from app.modules.account.service.session import (
+    SessionRevocation,
+    SessionService,
+    get_session_service,
+)
 
 __all__ = ["PasswordLinkService", "get_password_link_service"]
 
@@ -87,7 +91,7 @@ class PasswordLinkService:
         self,
         db: AsyncSession,
         *,
-        sessions: SessionService,
+        sessions: SessionRevocation,
         hasher: PasswordHasher | None = None,
         tokens: PasswordTokenRepository | None = None,
         users: UserRepository | None = None,
