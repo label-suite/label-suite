@@ -404,11 +404,11 @@ sequenceDiagram
 
 同時要跟著改的規則與設定（不是 `docs/diagrams/architecture/` 的常駐文件，列出供 tasks 參考；對應決議為 Q1–Q8）：
 
-- `docs/development/rules/backend-agent-rules.mdx`：B2（`app/core/` 的依賴方向，Q1）、B7（worker session 的建法與 core 契約，Q1）、B16「檢查方式」（執行位置、G6 新項、清單位置，Q2–Q5、Q8）
-- `docs/development/rules/testing-agent-rules.mdx`：T1 位置表、T3（lint 入口）、T4（`tests/support` 納入型別檢查）、T5（lint 標記與兩個資料庫 job 的排除）、T9 表第 1、3 列（Q2、Q3、Q6）
-- `docs/development/rules/agent-hook-contract.mdx` §H3（hook 的 mypy 範圍與路由，Q6）
-- `docs/development/architecture.mdx`（CI 的 pytest 改為 `-m "not redis and not lint"` 並新增 lint 步驟，Q2）
-- `docs/development/workflow/local-development.mdx`（本機重現指令：lint 入口與 `mypy --strict app tests/support`，Q2、Q6）
+- `docs/development/rules/backend-agent-rules.mdx`：B2「檢查方式」的 `mypy --strict app` 與「型別檢查的範圍只有 `app`」改為 `app` 與 `tests/support`（Q6）；B6／B7「檢查方式」的 `-m` 字串改為 `"not redis and not lint"`（Q2）；B16「檢查方式」（執行位置、G6 新項、清單位置，Q2–Q5、Q8）、B16 正文補一句列鎖判準來自 core 的 `is_core_session`（Q1）、B16 反例的樣本路徑改為 `backend/tests/lint/fixtures/account_write_gate/`（Q3）
+- `docs/development/rules/testing-agent-rules.mdx`：T1 位置表補架構 lint 位置（Q2）、T3「檢查方式」由「待建置」改為已建置（Q2、Q3）、T4、T5「檢查方式」的 `-m` 字串（Q2）、T9 表第 1 列（mypy 範圍，Q6）、第 3 列（加架構 lint 步驟，Q2）、第 4 列（`-m` 字串，Q2）
+- `docs/development/rules/agent-hook-contract.mdx` §H3「適用路徑／角色」的 mypy 範圍由「只有 `app/`」改為 `app/` 與 `tests/support/`（Q6）
+- `docs/development/architecture.mdx` §部署與維運「本機與 CI」的 `-m "not redis"` 改為 `-m "not redis and not lint"`，並補一句架構 lint 在 `backend-sqlite` 執行（Q2）
+- `docs/development/workflow/local-development.mdx` §跑測試：兩條本機重現指令的 `-m` 改為 `"not redis and not lint"`，並補一條架構 lint 的本機指令（Q2）
 - `docs/diagrams/architecture/backend-modules.mdx`（上表所列各節）
 - `openspec/config.yaml` apply guidance 的 mypy 與資料庫測試指令、`.github/workflows/ci.yml`、`scripts/check.mjs`、`scripts/check-changed.sh`、`backend/pyproject.toml` 的 `markers`（Q2、Q6）
 
