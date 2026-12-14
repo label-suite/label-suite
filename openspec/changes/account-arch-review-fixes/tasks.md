@@ -38,7 +38,7 @@
 ## 6. 常駐文件與規則文件（design D9）
 
 - [x] 6.1 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（依 `system-design.md` §常駐文件異動）：§後端基礎建設 `db.py` 列加 `is_core_session`；同節 `WorkerDatabase` 段改成 core 自己的契約；§account §帳號寫入入口改寫列鎖的判準來源、`FailingRevocation` 明示實作 `GoogleSignInSessions`、G6 新項、架構檢查位置改為 `backend/tests/lint/test_account_write_gate.py`、反例樣本改為 `backend/tests/lint/fixtures/account_write_gate/`（約第 1021 行的兩處舊路徑），範圍來源 `backend/tests/support/account_scope.py`；§account §分層與類別改七個建構子的 `sessions` 型別並加兩個 Protocol 與 `SessionService` 的結構相容關係；決策紀錄加一列（日期由新到舊、理由一句、正文不寫 issue 編號）。驗證：`pnpm exec notecraftapp build docs --rebuild` 成功 [@backend-developer]
-- [ ] 6.2 同步規則與開發文件（design D9）：
+- [x] 6.2 同步規則與開發文件（design D9）：
   - `docs/development/rules/backend-agent-rules.mdx`：B2「檢查方式」的 `mypy --strict app` 與「型別檢查的範圍只有 `app`」改為 `app` 與 `tests/support`；B6／B7「檢查方式」的 `-m` 字串改為 `"not redis and not lint"`；B16「檢查方式」（執行位置改為 `backend-sqlite` 的架構 lint 步驟與 `backend/tests/lint/`、G6 新項、帳號寫入範圍清單在 `backend/tests/support/account_scope.py`）；B16 正文（約第 312 行）補一句：列鎖判斷 session 可不可信的判準來自 core 的 `is_core_session`；B16「檢查方式」放過的寫法補上 design D7 的兩項只靠審查的情形（以 `SimpleNamespace` 之類動態物件當 `sessions` 傳入；Protocol 方法帶預設本體時，明示繼承的類別不必定義 `revoke_all` 就能繼承，G6 看不到）；B16「反例」的樣本路徑改為 `backend/tests/lint/fixtures/account_write_gate/`（約第 322 行）。
   - `docs/development/rules/testing-agent-rules.mdx`：T1 位置表補「架構 lint 放 `backend/tests/lint/`，不屬三層」；T3「檢查方式」把 lint 類與行為類的區分由「待建置」改為已建置（`backend/tests/lint/` 加 `lint` 標記、在 `backend-sqlite` 的架構 lint 步驟執行；判斷是不是自證仍靠審查，約第 83 行）；T4、T5「檢查方式」的 `-m` 字串；T9 表第 1 列（mypy 範圍）、第 3 列（加架構 lint 步驟）、第 4 列（`-m` 字串）。
   - `docs/development/rules/agent-hook-contract.mdx` §H3「適用路徑／角色」的 mypy 範圍由「只有 `app/`」改為 `app/` 與 `tests/support/`（約第 68 行）；決策紀錄 2026-11-20 那列不改。

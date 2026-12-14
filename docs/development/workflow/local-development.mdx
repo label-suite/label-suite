@@ -208,16 +208,19 @@ worker 只讀自己終端機的環境變數，不讀 `.env`；`REDIS_URL` 沒設
 
 ## 跑測試
 
-後端測試分三輪：SQLite 與 PostgreSQL 兩輪都排除 `redis` 標記、以 `-n auto` 平行執行，Redis 輪只跑 `redis` 標記、單一行程執行；三輪都要通過，對應 CI 的 `backend-sqlite`、`backend-postgres` 與 `backend-redis`。
+後端測試分三輪：SQLite 與 PostgreSQL 兩輪都排除 `redis` 與 `lint` 標記、以 `-n auto` 平行執行，Redis 輪只跑 `redis` 標記、單一行程執行；三輪都要通過，對應 CI 的 `backend-sqlite`、`backend-postgres` 與 `backend-redis`。
 
 ```bash
 # SQLite 輪（沒設 TEST_DATABASE_URL；postgres 標記的測試會跳過）
-(cd backend && uv run pytest -n auto -m "not redis")
+(cd backend && uv run pytest -n auto -m "not redis and not lint")
 
 # PostgreSQL 輪：先起一個拋棄式的資料庫，埠選一個沒被占用的
 docker run -d --name label-suite-test-pg -e POSTGRES_PASSWORD=devpass -p 55432:5432 postgres:16
-(cd backend && TEST_DATABASE_URL=postgresql+asyncpg://postgres:devpass@localhost:55432/postgres uv run pytest -n auto -m "not redis")
+(cd backend && TEST_DATABASE_URL=postgresql+asyncpg://postgres:devpass@localhost:55432/postgres uv run pytest -n auto -m "not redis and not lint")
 docker rm -f label-suite-test-pg
+
+# 架構 lint：只讀原始碼、單一行程，對應 `backend-sqlite` 的「Check the architecture lint」步驟
+(cd backend && uv run pytest -m lint -p no:xdist tests/lint)
 
 # Redis 輪：主機埠固定用 6380，只有明確讀 TEST_REDIS_URL 的測試會連到它
 docker rm -f label-suite-test-redis 2>/dev/null
