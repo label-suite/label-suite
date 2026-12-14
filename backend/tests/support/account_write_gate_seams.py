@@ -34,10 +34,11 @@ Two forms are allowed and stay allowed: forwarding an ``__init__``'s own ``pause
 parameter as ``pause=pause`` (a service building its gate, the gate building its lock),
 and the keyword exemptions in ``SEAM_EXEMPTIONS``, each with its reason.
 
-Two ways around the revocation item are left to review, as ``account_write_gate_check.py``
-also lists: an object built at run time (``SimpleNamespace`` and the like) passed as
-``sessions``, and a revocation protocol method with a default body, which a class that
-inherits the protocol gets without binding ``revoke_all`` itself.
+Three ways around the revocation item are left to review, as ``account_write_gate_check.py``
+also lists: ``setattr``/``delattr`` reached under another name (reflection inside the trust
+boundary of ruling 13), an object built at run time (``SimpleNamespace`` and the like)
+passed as ``sessions``, and a revocation protocol method with a default body, which a class
+that inherits the protocol gets without binding ``revoke_all`` itself.
 """
 
 import ast

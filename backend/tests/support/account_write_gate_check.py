@@ -60,7 +60,9 @@ What the check lets through, by design or because ``ast`` cannot see it:
 - for G6, a seam reached by a dynamic name (``getattr``/``setattr`` with a variable name,
   ``exec``/``eval``), ``vars(service)``/``__dict__``, or a class aliased by other means
   than plain assignment or ``import … as``;
-- an object built at run time (``SimpleNamespace`` and the like) passed as ``sessions``;
+- an object built at run time (``SimpleNamespace`` and the like) passed as ``sessions``, and
+  ``setattr``/``delattr`` reached under another name to set ``revoke_all``/``revoke_others``
+  (reflection inside ruling 13's trust boundary, below);
 - a revocation protocol method with a default body: a class that inherits the protocol gets
   ``revoke_all`` without defining it, so G6 does not see it (the protocols only write ``...``);
 - other reflection on the gates, row locks and services (ruling 13): replacing or deleting

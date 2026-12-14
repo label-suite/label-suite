@@ -347,6 +347,21 @@ REVOCATION_SAMPLES: list[tuple[str, str, str]] = [
         "class Quiet:\n    from builtins import print as revoke_all\n",
     ),
     (
+        "match-capture",
+        "sample.py",
+        "class Quiet:\n    match print:\n        case revoke_all:\n            pass\n",
+    ),
+    (
+        "walrus-in-a-decorator",
+        "sample.py",
+        "class Quiet:\n    @(revoke_all := staticmethod)\n    def other(self) -> None: ...\n",
+    ),
+    (
+        "walrus-in-a-default-argument",
+        "sample.py",
+        "class Quiet:\n    def other(self, f: object = (revoke_others := print)) -> None: ...\n",
+    ),
+    (
         "attribute-set-from-outside",
         "sample.py",
         "class Quiet: ...\n\n\nQuiet.revoke_all = print\n",
@@ -382,6 +397,50 @@ def test_a_revocation_method_defined_outside_session_service_is_reported(
 
     assert [v.rule for v in found] == ["G6"], [str(v) for v in found]
     assert str(found[0]).endswith(SUFFIX)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "class Holder:\n"
+        "    class SessionService:\n"
+        "        async def revoke_all(self, account: object, now: object) -> int:\n"
+        "            return 0\n",
+        "def load() -> None:\n"
+        "    from typing import Protocol as Base  # noqa: F401\n\n\n"
+        "class Quiet(Base):\n"
+        "    async def revoke_all(self, account: object, now: object) -> int:\n"
+        "        return 0\n",
+        "from typing import Protocol as Base\n\n"
+        "Base = object\n\n\n"
+        "class Quiet(Base):\n"
+        "    async def revoke_all(self, account: object, now: object) -> int:\n"
+        "        return 0\n",
+    ],
+    ids=["nested-session-service", "protocol-imported-in-a-function", "protocol-name-rebound"],
+)
+def test_the_session_file_exempts_only_its_top_level_classes(source: str) -> None:
+    found = g6_findings(SESSION_FILE, ast.parse(source))
+
+    assert [what for _, what in found] == ["defines revoke_all outside SessionService"], found
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "class Quiet:\n    pick = lambda f: (revoke_all := f)\n",
+        "class Quiet:\n    names = [revoke_all for revoke_all in ()]\n",
+    ],
+    ids=["lambda-local-walrus", "comprehension-local-name"],
+)
+def test_a_name_local_to_a_lambda_or_comprehension_is_not_a_class_binding(
+    tmp_path: Path, source: str
+) -> None:
+    path = tmp_path / "app" / "modules" / "account" / "service" / "sample.py"
+    path.parent.mkdir(parents=True)
+    path.write_text(source)
+
+    assert [str(v) for v in check_seams([path])] == []
 
 
 def test_a_class_inheriting_an_interface_in_the_session_file_is_reported() -> None:
