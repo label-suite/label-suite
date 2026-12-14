@@ -110,7 +110,7 @@ PRD §權限矩陣 給「07 共用介面」的上限是 `R／E (o)`；這裡的 
 | 欄位 | 型別 | 必填 | 規則 | 使用者看到 |
 | :--- | :--- | :--- | :--- | :--- |
 | 事件種類 | 選項 | 是 | 取自[§規格 › 事件清單](#事件清單)那<mark>九個</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>事件 | 以「發生了什麼事」的敘述呈現 |
-| 相關的任務 | 文字 | <mark>否</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | 依[規格 07-01 §規格 › 通知](./01-sidebar.mdx#通知)第 6 條，每一則通知都要顯示相關的任務<mark>；第 9 列與任務無關，沒有這一欄，改顯示回報編號</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | 任務名稱 |
+| 相關的任務 | 文字 | <mark>否</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | 依[規格 07-01 §規格 › 通知](./01-sidebar.mdx#通知)第 6 條，每一則通知都要顯示相關的任務<mark>；第 9 列與任務無關，沒有這一欄，改顯示回報編號</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | 任務名稱<mark>；第 9 列為回報編號</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
 | 是誰做的 | 文字 | 否 | 同上第 6 條，但**系統自己產生、沒有操作者的事件**（第 7、8 列）沒有這一欄 | 那個人的姓名；沒有操作者時這一行不出現 |
 | 發生時間 | 時間 | 是 | 畫面上以相對時間呈現（[規格 07-01 §規格 › 通知](./01-sidebar.mdx#通知)第 6 條） | 多久以前 |
 | 已讀狀態 | 是／否 | 是 | 每個收件者各自一份；「全部標為已讀」一次清掉自己的未讀（同上第 5 條） | 未讀數量 |
@@ -137,7 +137,7 @@ PRD §權限矩陣 給「07 共用介面」的上限是 `R／E (o)`；這裡的 
 - **收件者的狀態變了**
   - 事件發生後，收件者在那個任務上的角色被移除 → 那一則通知**留在他的清單上**，不回收；點進去之後的畫面由[規格 07-03 無權限與找不到](./03-denied-and-not-found.mdx)定義（[§已確認決議](#已確認決議) Q3）
   - 事件相關的任務被刪掉 → 同上，點進去之後的畫面由 07-03 定義
-  - <mark>收到第 9 列之後被降級成平台成員 → 那一則留在清單上；點進去被導向儀表板（[規格 06-03 §邊界情況](../06-admin/03-report-management.mdx#邊界情況edge-case)）</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
+  - <mark>收到第 9 列之後被降級成平台成員 → 這是上一條的例外：第 9 列從他的清單消失，也不算進未讀數量；再升回系統管理員時重新出現（[規格 06-03 §已確認決議](../06-admin/03-report-management.mdx#已確認決議) Q13）</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
 - **同一件事通知很多人**
   - 一個事件有多個收件者 → 每個人各自一份已讀狀態，一個人標為已讀不影響其他人
 
@@ -158,6 +158,7 @@ PRD §權限矩陣 給「07 共用介面」的上限是 `R／E (o)`；這裡的 
 | 07-04-S11 | 第 9 列不送給回報者自己 | <mark>系統管理員 A 送出一筆問題回報</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>A 與另一位系統管理員 B 查看側欄通知</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>B 有那一則，A 沒有</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
 | 07-04-S12 | 系統管理員可以關掉第 9 列 | <mark>系統管理員在個人設定查看通知設定</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>查看那張表</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>有七列，最後一列是「有新的問題回報」，有開關；匯出完成與 IAA 待確認不在上面</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
 | 07-04-S13 | 第 9 列沒有相關的任務 | <mark>系統管理員收到「有新的問題回報」</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>在側欄查看那一則</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>有回報編號、回報者與多久以前，沒有相關的任務那一行</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| 07-04-S14 | 第 9 列降級後消失 | <mark>系統管理員收到「有新的問題回報」後被降級成平台成員</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>查看自己的通知清單</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>那一則不在清單上，未讀數量也不算它</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
 
 ## 待釐清
 
@@ -244,7 +245,7 @@ PRD §權限矩陣 給「07 共用介面」的上限是 `R／E (o)`；這裡的 
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1070](https://github.com/label-suite/label-suite/issues/1070) | 2026-12-14 | 頁首、§目標、§規格（兩個消費端、事件清單新增第 9 列與表下第 1、2 條）、§卡控機制、§邊界情況、§資料欄位、§驗收標準（S08 與新增 `07-04-S10`～`S13`）；清掉上一輪（#188）的變更標示，內容不變 | 清單八個事件；每一則都有相關的任務；可以關掉的只有第 1 到 6 列 | 加第 9 列「有新的問題回報」：只進側欄、通知系統管理員（回報者自己除外）、沒有相關的任務、可以在個人設定關掉 | 無本頁新決議；依[規格 06-03 §已確認決議](../06-admin/03-report-management.mdx#已確認決議) Q6～Q8 |
+| [#1070](https://github.com/label-suite/label-suite/issues/1070) | 2026-12-14 | 頁首、§目標、§規格（兩個消費端、事件清單新增第 9 列與表下第 1、2 條）、§卡控機制、§邊界情況、§資料欄位、§驗收標準（S08 與新增 `07-04-S10`～`S14`）；清掉上一輪（#188）的變更標示，內容不變 | 清單八個事件；每一則都有相關的任務；可以關掉的只有第 1 到 6 列 | 加第 9 列「有新的問題回報」：只進側欄、通知系統管理員（回報者自己除外）、沒有相關的任務、可以在個人設定關掉；收件者被降級成平台成員後從他的清單消失 | 無本頁新決議；依[規格 06-03 §已確認決議](../06-admin/03-report-management.mdx#已確認決議) Q6～Q8、Q13 |
 | [#820](https://github.com/label-suite/label-suite/issues/820) | 2026-11-30 | §驗收標準 | 表格四欄（Scenario／Given／When／Then），沒有編號 | 表格最前面加一欄 ID，9 列依現有列序從 1 起填號；只增不重排，之後新增列接在後面，刪除的 ID 記入本表。Scenario、Given、When、Then 的文字一字未改 | **無新決議，條文一字未改** |
 | [#656](https://github.com/label-suite/label-suite/issues/656) | 2026-11-26 | §使用角色、§規格、§卡控機制、本表 #85 那一列（變更章節誤寫的 Q1 更正為 Q6） | §規格 有 5 個 `###`（含資料欄位）；§使用角色 的上限句帶著「2026-11-16 依 #85 放寬」、§資料欄位 帶著 07-01 第 6 條「同步加上」例外這兩句演變說明；§事件清單 開頭重引 Q2、§資料欄位 重引 Q1 與 Q5（連同「維護者 2026-11-15 裁定」）、§卡控機制 重引 Q4。 | 依使用者任務合成 4 個 `###`（含資料欄位；新群組「查出哪些事會通知誰、出現在哪裡」把兩個消費端與事件清單收成 `####`，標題、錨點與列號都不變），兩句演變說明拿掉（分別已記在下方 #85 那一列與 Q5 的理由），重複的決議引用只留第一處（裁定者與日期仍在各題決議）。 | 無新決議，規則一條未改 |
 | [#415](https://github.com/label-suite/label-suite/issues/415) | 2026-11-18 | §使用角色 | 角色、權限與條件寫成條列 | 改成正典的三欄表格（角色／這一頁能做什麼／PRD §權限矩陣的上限），條件、理由與跨頁連結移到表格下方的條列。第三欄是**新增的資訊**：逐列指出 PRD §權限矩陣 的哪一列，對不到的寫出原因。形狀依 `spec-writing` 範本（[PR #417](https://github.com/label-suite/label-suite/pull/417)） | **無新決議，條文一字未改** |
