@@ -77,6 +77,7 @@
 
 - **決議 12 為什麼不變弱**：建構子改收 Protocol 後，任何結構相容的物件都能過 mypy；這條檢查讓 `app/` 裡唯一能滿足介面的就是真的 `SessionService`，靜態保證回到現況（現況要寫 `cast` 才繞得過）。撤銷本身仍要已鎖帳號，執行時保證不受影響。
 - **決議 13 為什麼不變**：以 `SimpleNamespace` 之類動態組出物件屬於動態手法，與現有 G6 放過的寫法同類，仍由審查負責；信任邊界沒有移動。
+- **殘留風險（只靠審查）**：Protocol 方法若帶預設本體，`app/` 裡明示繼承介面的類別不必自己定義 `revoke_all` 就能繼承到它；G6 只看類別本體裡的定義，看不到這種情形。`SessionRevocation`、`GoogleSignInSessions` 的方法本體只寫 `...`，審查時確認沒有預設實作。這一項與 `SimpleNamespace` 那項都寫進檢查器開頭與 B16 放過的寫法（tasks 4.2、6.2）。
 - 替代方案：只靠審查（甲）靜態保證比現況弱；檢查 `sessions` 引數來源（乙）要解析位置引數，樣本多。
 
 ### D8. 覆蓋率的量測範圍不受影響（system-design §技術待決問題 1）
@@ -105,13 +106,14 @@ system-design 列了 B16、T1、T9 第 1、3 列與 `openspec/config.yaml`。實
 - [core 日後放寬 `is_core_session`，account 不察覺] → D1：拒絕代理與子類別的既有測試保留。
 - [建構子改收 Protocol 打開替換協作者的接縫] → D7 的 G6 新項。
 - [`scripts/tests/ci-workflow.test.mjs` 以 `-m "not redis"` 的 regex 比對指令] → 改指令的同一個 task 先改這些 regex 與步驟順序斷言（TDD），`pnpm test:scripts` 通過。
-- [`pytest-xdist` 的兩條 Requirement 字面與本 change 的指令不符，歸檔後主規格自相矛盾] → Migration Plan 第 3 點：歸檔前必須補兩份 MODIFIED delta，缺一就停下回報（tasks 8.1）。
+- [`pytest-xdist` 的兩條 Requirement 字面與本 change 的指令不符，歸檔後主規格自相矛盾] → Migration Plan 第 3 點：code review 前補兩份 MODIFIED delta 並重審（tasks 8.1），歸檔前再過一次閘門（tasks 8.2），缺一就停下回報。
 
 ## Migration Plan
 
 1. 無資料庫遷移、無 API 或前端變更，部署不需特別步驟；Alembic 不動，SQLite 與 PostgreSQL 都無差異。
 2. 回滾：revert 本 PR 的 merge commit 即可恢復；三處指令（`ci.yml`、`check.mjs`、`openspec/config.yaml`）在同一個 PR 內改，revert 時一起回去，不會出現一半同步的狀態。
-3. 歸檔順序（clarification「交給後續產出」）：主 session 以另一張 PR 把 `openspec/changes/pytest-xdist/` 歸檔進 `main`，合併後再把 `main` 合進本分支。本 change 歸檔前的前提（tasks 8.1，由主 session 與 `ops` 負責）：
-   - `main` 上的 `openspec/specs/ci-quality-gates/spec.md` 已含 pytest-xdist 的 Requirement「兩個資料庫 job 平行執行後端測試」與「測試結果不受行程數與分配順序影響」。
-   - 本 change 的 `specs/ci-quality-gates/spec.md` 帶這兩條 Requirement 的 MODIFIED delta：前者把 Scenario「兩個資料庫 job 依 CPU 數決定行程數」的 `-m "not redis"` 改成 `-m "not redis and not lint"`；後者寫明單一用途的 `lint`、`redis` 標記搭配 `-p no:xdist` 執行，不是 Scenario「不以重跑或排除平行掩蓋不穩」禁止的「排除在平行之外以掩蓋不穩」。兩份 delta 保留主規格每一個 Scenario 名稱。
-   - 任一項不成立就停下回報，不歸檔。這兩份 delta 現在不寫，因為兩條 Requirement 還不在主規格，現在寫 MODIFIED 會讓歸檔失敗；`main` 合進來後由主 session 另派 planner 撰寫。
+3. 歸檔順序（clarification「交給後續產出」）：主 session 以另一張 PR 把 `openspec/changes/pytest-xdist/` 歸檔進 `main`。本 change 分兩道閘門處理它與 pytest-xdist 的重疊：
+   - **tasks 8.1（群組 7 之後、code review 之前）**：確認 pytest-xdist 已歸檔進 `main`，把 `main` 合進本分支，由 planner 寫兩份 MODIFIED delta：「兩個資料庫 job 平行執行後端測試」的 Requirement 本文「平行執行選到的測試 MUST 與單一行程執行相同（仍排除 `redis` 標記的測試）」改為也排除 `lint` 標記，Scenario「兩個資料庫 job 依 CPU 數決定行程數」改成 `-m "not redis and not lint"`；「測試結果不受行程數與分配順序影響」寫明單一用途的 `lint`、`redis` 標記搭配 `-p no:xdist` 執行，不是 Scenario「不以重跑或排除平行掩蓋不穩」禁止的掩蓋不穩。兩份 delta 保留主規格每一個 Scenario 名稱。之後由 design-reviewer 重審，acceptance-verifier 驗的是改寫後的 Scenario。
+   - **tasks 8.2（歸檔前）**：再確認兩份 delta 仍在、`main` 沒有再改這兩條 Requirement；歸檔後主規格裡每一個 `not redis` 都寫成 `not redis and not lint`。
+   - 任一項不成立就停下回報，不歸檔。兩份 delta 現在不寫，因為兩條 Requirement 還不在主規格，現在寫 MODIFIED 會讓歸檔失敗。
+   - 8.1、8.2 刻意不帶 `rules.tasks` 要求的實作角色標記：它們由主 session 與 `ops` 執行，不屬 apply 的四個實作角色；保留勾選框是因為歸檔會拒絕有未勾 task 的 change。

@@ -123,7 +123,6 @@
 
 - **WHEN** 樣本分別為：`app/modules/account/service/session.py` 裡的登入狀態 service 在自己的類別本體定義 `revoke_all` 與 `revoke_others`；同一檔裡一個自己的基底直接列出 `typing.Protocol` 的介面類別定義這兩個方法；`tests/` 裡的測試替身定義這兩個方法；`app/` 裡的類別只定義 `start`，執行入口檢查
 - **THEN** 四個樣本都回報零筆「替換協作者與事後改入口」的違規
-- **AND** 在 `app/` 裡明示繼承撤銷介面或「開始登入狀態加撤銷」介面、並實作 `revoke_all` 的類別，回報一筆「替換協作者與事後改入口」的違規
 
 #### Scenario: 繼承帳號 service 的類別在 app 與 tests 都被回報
 
