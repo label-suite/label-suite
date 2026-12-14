@@ -618,7 +618,7 @@ const FLOWS: Flow[] = [
     id: "submit",
     label: "送出回報",
     trigger: "回報者填好表單",
-    result: "回報存在系統裡；議題追蹤上有一張只含摘要與連結的單，不含錄製、回報者姓名與 Email",
+    result: "回報存在系統裡；議題追蹤上有一張只有標題、回報編號與連結的單，不含錄製、回報者姓名與 Email",
     lanes: ["平台成員或系統管理員", "系統"],
     nodes: [
       { id: "s", lane: 0, col: 0, kind: "start", label: [] },
@@ -628,7 +628,7 @@ const FLOWS: Flow[] = [
       { id: "n8", lane: 0, col: 2, kind: "system", exception: true, end: true, label: ["回報太頻繁", "內容保留"] },
       { id: "n4", lane: 1, col: 3, kind: "system", label: ["已收到回報", "等待送出"] },
       { id: "n5", lane: 1, col: 4, kind: "decision", label: ["開單", "成功？"] },
-      { id: "n6", lane: 1, col: 5, kind: "system", label: ["一張單", "摘要與連結"] },
+      { id: "n6", lane: 1, col: 5, kind: "system", label: ["一張單", "編號與連結"] },
       { id: "n7", lane: 1, col: 6, kind: "system", end: true, label: ["狀態變成", "已送出"] },
     ],
     edges: [
@@ -674,7 +674,7 @@ const FLOWS: Flow[] = [
       },
       {
         title: "在議題追蹤開一張單",
-        body: "系統在議題追蹤（GitHub）開一張單，只放摘要與回到平台的連結，不放錄製、回報者姓名與 Email；開單成功就往下走。",
+        body: "系統在議題追蹤（GitHub）開一張單，標題帶摘要，內容只放回報編號與回到平台的連結，不放問題描述、追蹤碼、錄製、回報者姓名與 Email；開單成功就往下走。",
         scenarios: ["議題追蹤上的單內容"],
         ref: "主流程 3",
         highlight: ["a4", "n5", "a5", "n6"],
