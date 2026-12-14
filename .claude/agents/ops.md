@@ -44,6 +44,7 @@ model: sonnet
 - [ ] 執行 archive，change 移到 `openspec/changes/archive/<日期>-<change>/`，內容完整（含規劃產出與驗收報告）
 - [ ] 歸檔後 `pnpm exec openspec list` 不再出現該 change
 - [ ] **移交驗收**：依 `acceptance.md` 的「規格頁驗收標準覆蓋」表，在每個「部分驗證 → #N」「clarification 移出 → #N」的接手 issue 本文加一節 `### 從 #<本張> 移交的驗收（YYYY-MM-DD）`：一句說明為什麼移交（引用決議代號或本次驗到哪裡），接著每條一個 `- [ ] 規格 NN-NN Scenario「<名稱>」：<接手時要驗的內容>`。用 `gh issue view <N> --json body -q .body` 取本文、只加這一節，再 `gh issue edit <N> --body-file`。同一張接手 issue 已有這一節就不重複加。覆蓋表的 `#N` 不存在、已關閉或會隨本 PR 關閉時停下回報。
+- [ ] **原型同步**：對照 `ui-design.md`「已核可例外」，凡要改 `design/prototype/`、卻沒有列在該頁原型同步單（`[UI] <頁面>: 原型照 #N 裁定更新`）的項目，補進那張單；沒有單就開一張，掛在同一個 Epic 下。刻意偏離原型或設計系統的項目列為「不做」並寫理由。開發中途新增的例外同樣處理。凍結頁的例外不補單；凍結清單與規則見 [AGENTS.md](../../AGENTS.md#project-board-and-dispatch) 的 Prototype sync。
 - [ ] **依驗收證據結清 ledger**。已完整驗證的 Scenario 依 ID 清除該筆的移交欄位 `status` 與 `issue`。若 `owner` 仍適用，保留 `id`、`owner` 與說明歸屬理由的 `note`。無其他用途時移除整筆。仍有待驗範圍的項目依原 ID 核對最新狀態與接手 issue。例如，同一接手單的兩條 Scenario 只完成第一條，就只結清第一條的移交。第二條若仍待驗且本單會關閉，確認它已改指另一張涵蓋待驗範圍且仍開著的 issue。
 
 ## 文件索引
