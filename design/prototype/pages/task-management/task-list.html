@@ -83,6 +83,11 @@
     .task-table tbody tr:hover { background: var(--color-slate-50); }
     .task-table tbody tr:last-child td { border-bottom: none; }
     .task-name-cell { font-weight: 600; line-height: 1.4; color: var(--color-ink); }
+    /* 名稱與「編輯」是連結，Ctrl／⌘／中鍵交給瀏覽器開新分頁（#730 Ready gate「照規格實作」第 3 項；
+       07-02 §開啟頁籤與去重 第 5 條）。 */
+    .task-name-link { color: inherit; }
+    .task-name-link:hover { color: var(--color-primary); }
+    .task-name-link:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: var(--radius-sm); }
     .updated-cell { color: var(--color-text-soft); font-size: 13px; white-space: nowrap; }
     .actions-cell { min-width: 150px; }
     .inline-actions { display: inline-flex; gap: 8px; align-items: center; }
@@ -110,6 +115,78 @@
 
     /* ── Pagination ──────────────────────────────────────────── */
     .page-btn.active { color: var(--color-on-cta); }
+    /* 規格 03-01 §排序與分頁 第 2 條、Q31：下拉前面寫「每頁顯示」。 */
+    .page-size-label { display: inline-flex; align-items: center; gap: var(--space-sm); font-size: 13px; color: var(--color-ink-muted); }
+
+    /* ── Skeleton rows（規格 03-01 §空狀態與載入失敗 第 7 條、Q30）───────────
+       沿用 skeleton.md 的 shimmer 變體（與 dashboard.components.css 同一組 token）；
+       五列，灰條寬度貼近該欄的文字，操作欄是兩顆小按鈕大小（UXC-08）。 */
+    .skeleton-row td { padding: 14px 20px; }
+    .skeleton-row:hover { background: transparent !important; cursor: default !important; }
+    .skeleton {
+      display: inline-block; vertical-align: middle;
+      background: linear-gradient(90deg, var(--color-border) 25%, var(--color-border-muted) 50%, var(--color-border) 75%);
+      background-size: 200% 100%;
+      animation: task-list-skeleton-shimmer 1.5s infinite;
+      border-radius: var(--radius-md);
+    }
+    @keyframes task-list-skeleton-shimmer {
+      0%   { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    .skel-bar { height: 16px; }
+    .skel-btn { width: 56px; height: 30px; }
+    .skel-actions { display: inline-flex; gap: var(--space-sm); }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+    /* ── Blocked notice（規格 03-01 §頁面的內容 第 6 條、Q30；03-02 S03、Q18）──
+       頁首下方、工具列之上一則 info 樣式的說明；Alert Banner 的 info 變體
+       （design-gaps G-07：正典只有 error，前端補齊四色）。只出現一次，重新整理後不再出現。 */
+    .blocked-notice {
+      display: flex; align-items: flex-start; gap: var(--space-sm);
+      padding: 12px 16px; margin-bottom: var(--space-md);
+      border: 1px solid var(--color-info-border); border-radius: var(--radius-md);
+      background: var(--color-info-bg); color: var(--color-info);
+      font-size: 14px; line-height: 1.6;
+    }
+    .blocked-notice svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 3px; }
+
+    /* ── Denied screen（規格 03-01 §誰看得到哪些任務 第 10、11 條、Q27、Q33；07-03 §無權限的畫面）──
+       頁籤內容區只剩一張卡：標題、說明、「回儀表板」；頁首、工具列、表格、分頁列都不畫。 */
+    .denied-panel { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-md); }
+    .denied-title { font-family: var(--font-sans); font-size: var(--text-body); font-weight: 700; line-height: 1.4; color: var(--color-ink); outline: none; }
+    .denied-desc { font-size: var(--text-caption); color: var(--color-ink-muted); }
+    .denied-back {
+      display: inline-flex; align-items: center; height: 32px; padding: 0 12px;
+      border-radius: var(--radius-md); background: var(--color-primary); color: var(--color-on-cta);
+      font-size: var(--text-caption); font-weight: 600;
+    }
+    .denied-back:hover { opacity: 0.9; }
+    .denied-back:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+    /* ── Prototype state toggle bar（proto-toggle-bar.md）─────────────────────
+       原型鷹架，不是產品介面：叫出第一次載入、無權限畫面、兩種擋下說明與
+       「建立新任務」被關掉這幾個正常操作走不到的狀態。樣式與 role-settings.html 同一組。 */
+    .layout { padding-bottom: 96px; }
+    .proto-toggle-bar {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+      max-width: calc(100vw - 32px);
+      background: rgba(30,27,75,0.92); border-radius: 20px; padding: 8px 16px;
+      /* 壓在 Toast 底下：窄螢幕時兩者會疊在一起，要看得到的是通知 */
+      z-index: calc(var(--z-toast) - 1);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    }
+    .proto-toggle-bar span { font-size: 11px; color: rgba(255,255,255,0.5); line-height: 28px; white-space: nowrap; }
+    .proto-btn {
+      height: 28px; padding: 0 12px; border-radius: 12px; border: none;
+      font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap;
+      transition: background 0.15s, color 0.15s;
+    }
+    .proto-btn.active  { background: var(--color-primary); color: var(--color-on-cta); }
+    .proto-btn.inactive { background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.7); }
+    .proto-btn.inactive:hover { background: rgba(255,255,255,0.2); }
+    @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
 
     /* ── Toast ───────────────────────────────────────────────── */
     .toast-container { position: fixed; bottom: 24px; right: 24px; display: flex; flex-direction: column; gap: 8px; z-index: 400; pointer-events: none; }
@@ -135,7 +212,8 @@
 
     /* ── Responsive ──────────────────────────────────────────── */
     @media (max-width: 767px) {
-      .layout { padding: var(--space-md) var(--space-md) var(--space-xl); }
+      .layout { padding: var(--space-md) var(--space-md) 180px; }
+      .proto-toggle-bar { bottom: 92px; padding: 6px 12px; }
       .page-header { flex-direction: column; align-items: flex-start; }
       .page-header-actions { width: 100%; }
       .toolbar { flex-direction: column; align-items: stretch; }
@@ -169,6 +247,23 @@
 <script src="../shared/sidebar.js"></script>
 <script src="../shared/modal-focus.js"></script>
 <script>
+  /* 一次性的參數（`blocked` 擋下說明、`unauthorized` 無權限通知）要在 mountSidebar() 記下
+     工作頁籤的網址之前就從網址拿掉，只留在這個變數裡：sidebar.js 在掛載當下記住網址，
+     之後頁面自己的 replaceState 在頁籤列就緒前不會同步回頁籤紀錄。若留在網址上，切到別的
+     頁籤再切回時會重載帶參數的網址，說明或通知就會再出現一次，違反「只出現一次」
+     （規格 03-01 §頁面的內容 第 6 條；07-01 §進入模組的條件 第 3 條）。
+     `blocked=task_create` 同時代表沒有建立任務權限，改寫成會保留的 `can_create=0`（03-01 Q32）。 */
+  window.TaskListOneShotParams = (function () {
+    var params = new URLSearchParams(window.location.search);
+    var consumed = { blocked: params.get('blocked'), unauthorized: params.get('unauthorized') };
+    if (consumed.blocked === null && consumed.unauthorized === null) return consumed;
+    if (consumed.blocked === 'task_create') params.set('can_create', '0');
+    params.delete('blocked');
+    params.delete('unauthorized');
+    var search = params.toString();
+    history.replaceState(history.state, '', location.pathname + (search ? '?' + search : '') + location.hash);
+    return consumed;
+  }());
   window.LabelSuiteSharedSidebar.mountSidebar({
     mountId: 'sharedSidebarMount',
     activeNav: 'task-management',
@@ -184,7 +279,15 @@
 <!-- ══ MAIN ════════════════════════════════════════════════════ -->
 <main>
   <div class="layout">
-    <section class="page">
+    <!-- 頁籤內的無權限畫面（規格 03-01 §誰看得到哪些任務 第 10、11 條、Q27、Q33；07-03 §無權限的畫面）。
+         版型同 frontend/src/components/blocked-screen.tsx：一張卡、標題、說明、唯一的出口「回儀表板」。 -->
+    <section class="panel denied-panel hidden" id="deniedScreen" aria-labelledby="deniedTitle">
+      <h1 class="denied-title" id="deniedTitle" tabindex="-1">無法開啟任務列表</h1>
+      <p class="denied-desc" id="deniedDesc">目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。</p>
+      <a class="denied-back" id="deniedBack" href="../dashboard/dashboard.html">回儀表板</a>
+    </section>
+
+    <section class="page" id="pageContent">
 
       <!-- Page header -->
       <header class="page-header">
@@ -194,8 +297,16 @@
         </div>
       </header>
 
+      <!-- 擋下說明：頁首下方、工具列之上（規格 03-01 §頁面的內容 第 6 條；03-02 S03、Q18） -->
+      <div class="blocked-notice hidden" id="blockedNotice" role="alert">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+        </svg>
+        <span id="blockedNoticeText"></span>
+      </div>
+
       <!-- Toolbar -->
-      <div class="toolbar" role="search" aria-label="任務搜尋與篩選">
+      <div class="toolbar" id="toolbar" role="search" aria-label="任務搜尋與篩選">
         <div class="toolbar-left">
           <select class="filter-select" id="outputTypeFilter" aria-label="依輸出類型篩選">
             <option value="">全部輸出類型</option>
@@ -222,21 +333,23 @@
               <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
             </svg>
             <input type="search" class="search-input" id="searchInput"
-              placeholder="搜尋" aria-label="搜尋" />
+              placeholder="搜尋" aria-label="搜尋任務名稱、輸出類型、標記階段與狀態" />
           </div>
         </div>
-        <div class="toolbar-right">
-          <button class="btn btn-primary" id="newTaskBtn">
+        <!-- 「新增任務」是連結（Ctrl／⌘／中鍵開新分頁）；「建立新任務」那一格不允許時整顆不畫（規格 03-01 Q32） -->
+        <div class="toolbar-right" id="newTaskWrap">
+          <a class="btn btn-primary" id="newTaskBtn" href="./task-new.html">
             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
             <span id="newTaskBtnLabel">新增任務</span>
-          </button>
+          </a>
         </div>
       </div>
 
       <!-- Task panel -->
-      <div class="table-container">
+      <div class="table-container" id="tableContainer">
+        <span class="sr-only hidden" id="loadingStatus" role="status">載入中</span>
         <div class="task-table-wrap" id="tableWrap">
           <table class="task-table" aria-label="任務列表" id="taskTable">
             <thead>
@@ -257,11 +370,14 @@
         <div class="pagination" id="paginationBar">
           <div class="pagination-left">
             <span class="pagination-info" id="paginationInfo"></span>
-            <select class="page-size-select" id="pageSizeSelect" aria-label="每頁筆數">
-              <option value="20" selected>20 / 頁</option>
-              <option value="50">50 / 頁</option>
-              <option value="100">100 / 頁</option>
-            </select>
+            <label class="page-size-label">
+              <span id="pageSizeLabel">每頁顯示</span>
+              <select class="page-size-select" id="pageSizeSelect">
+                <option value="20" selected>20 筆/頁</option>
+                <option value="50">50 筆/頁</option>
+                <option value="100">100 筆/頁</option>
+              </select>
+            </label>
           </div>
           <div class="pagination-controls" id="paginationControls">
             <button class="page-btn" id="prevPageBtn" aria-label="上一頁" disabled>
@@ -301,17 +417,32 @@
   </div>
 </div>
 
+<!-- ══ PROTOTYPE STATE TOGGLE BAR（原型鷹架，不是產品介面）══════════ -->
+<div class="proto-toggle-bar" role="group" aria-label="原型狀態切換">
+  <span>原型狀態：</span>
+  <button class="proto-btn active" type="button" data-proto-state="normal">正常</button>
+  <button class="proto-btn inactive" type="button" data-proto-state="skeleton">第一次載入（骨架列）</button>
+  <button class="proto-btn inactive" type="button" data-proto-state="no-create">不能建立任務</button>
+  <button class="proto-btn inactive" type="button" data-proto-state="blocked-dataset">資料集分析被擋下</button>
+  <button class="proto-btn inactive" type="button" data-proto-state="blocked-create">從新增任務被帶回</button>
+  <button class="proto-btn inactive" type="button" data-proto-state="denied">無權限畫面</button>
+</div>
+
 <script src="../../assets/theme.js"></script>
 <script src="../../assets/analytics.js"></script>
 <script src="./task-list.data.js"></script>
 <script>
   /* ── i18n ────────────────────────────────────────────────────── */
+  /* 文案逐字依規格 03-01 Q31，並與已上線的 frontend/src/lib/i18n/locales/{zh-TW,en}/taskList.json
+     （擋下說明是 appShell.json 的 blocked.*）一致。所有 aria-label 都走這裡，不寫死中文。 */
   var I18N = {
     zh: {
-      docTitle: '任務列表 — Label Suite（原型）',
+      docTitle: 'Label Suite — 任務列表',
       pageTitle: '任務列表', pageSubtitle: '查看與管理所有標記任務',
       langCode: 'ZH', langToggleAria: '切換語言', logoutAria: '登出',
       newTaskBtnLabel: '新增任務',
+      toolbarAria: '任務搜尋與篩選',
+      tableAria: '任務列表',
       thTaskName: '任務名稱', thTaskType: '輸出類型', thRunType: '標記階段',
       thStatus: '狀態', thUpdatedAt: '更新時間', thActions: '操作',
       actionEdit: '編輯',
@@ -319,17 +450,22 @@
       clearFiltersLabel: '清除篩選',
       emptyNoTasksTitle: '尚無任務',
       emptyNoTasksDesc: '你目前沒有任何任務。建立第一個任務以開始標記工作流程。',
+      emptyNoTasksDescNoCreate: '你目前沒有任何任務。',
       emptyNoResultsTitle: '找不到符合條件的任務',
       emptyNoResultsDesc: '請調整搜尋條件或清除篩選，重新查詢。',
       emptyClearBtnLabel: '清除所有篩選',
       errorLoadTitle: '任務列表載入失敗',
       errorLoadDesc: '請重試或稍後再回到任務列表。',
       errorRetryLabel: '重試',
+      loadingStatus: '載入中',
       searchPlaceholder: '搜尋',
       searchAriaLabel: '搜尋任務名稱、輸出類型、標記階段與狀態',
       allOutputTypes: '全部輸出類型',
       outputTypeFilterAria: '依輸出類型篩選',
+      runTypeFilterAria: '依標記階段篩選',
+      statusFilterAria: '依狀態篩選',
       outputTypeGroupAriaTpl: '輸出類型：{types}',
+      outputTypeSeparator: '、',
       runTypeOptions: [
         { value: '', label: '全部標記階段' },
         { value: 'dry_run', label: '試標' },
@@ -343,21 +479,30 @@
         { value: 'official_run_in_progress', label: '正式標記中' },
         { value: 'completed', label: '已完成' },
       ],
-      pageSizeLabel: ' 筆/頁',
+      pageSizeLabel: '每頁顯示',
+      pageSizeOptionTpl: '{size} 筆/頁',
       paginationTpl: '共 {total} 筆 · 第 {page} / {totalPages} 頁',
+      prevPageAria: '上一頁',
+      nextPageAria: '下一頁',
       toastNoPermission: '無權限檢視任務詳情',
       toastNavigating: '前往任務詳情…',
       toastClose: '關閉通知',
-      toastTaskSoftDeleted: '任務已移至封存（軟刪除）',
+      toastTaskSoftDeleted: '任務已移至封存',
       toastDeleteNotAllowed: '此任務狀態不允許刪除',
       toastDeleteForbidden: '無權限刪除任務',
       toastDeleteFailed: '刪除未完成，任務仍在列表上，請重試',
-      toastNewTask: '已建立新任務',
       deleteModalTitle: '確認刪除任務',
       deleteModalBodyDefault: '移到封存？移到封存後不會再出現在任務列表。',
       deleteModalBodyTpl: '將「{name}」移到封存？移到封存後不會再出現在任務列表。',
       deleteModalCancel: '取消',
       deleteModalConfirm: '刪除',
+      blockedNotice: {
+        dataset_analysis: '資料集分析需要你在這個任務擔任專案負責人或審核員。',
+        task_create: '無權限建立任務',
+      },
+      deniedTitle: '無法開啟任務列表',
+      deniedDesc: '目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。',
+      deniedBack: '回儀表板',
       roleLabel: { user: '一般使用者', super_admin: '系統管理員', project_leader: '專案負責人' },
       userName: { user: 'Iris Tsai', super_admin: 'Super Admin', project_leader: 'Iris Tsai' },
       statusBadge: {
@@ -368,64 +513,80 @@
       runBadge: { unmaterialized: '未建立清單', dry_run: '試標', official_run: '正式標記' },
     },
     en: {
-      docTitle: 'Task List — Label Suite (Prototype)',
-      pageTitle: 'Task list', pageSubtitle: 'View and manage all annotation tasks',
+      docTitle: 'Label Suite — Task List',
+      pageTitle: 'Task List', pageSubtitle: 'View and manage all annotation tasks',
       langCode: 'EN', langToggleAria: 'Switch language', logoutAria: 'Sign out',
-      newTaskBtnLabel: 'New task',
-      thTaskName: 'Task Name', thTaskType: 'Output types', thRunType: 'Annotation Stage',
+      newTaskBtnLabel: 'New Task',
+      toolbarAria: 'Task search and filters',
+      tableAria: 'Task list',
+      thTaskName: 'Task Name', thTaskType: 'Output Types', thRunType: 'Annotation Stage',
       thStatus: 'Status', thUpdatedAt: 'Updated', thActions: 'Actions',
       actionEdit: 'Edit',
       actionDelete: 'Delete',
-      clearFiltersLabel: 'Clear filters',
+      clearFiltersLabel: 'Clear Filters',
       emptyNoTasksTitle: 'No tasks yet',
-      emptyNoTasksDesc: "You don't have any tasks. Create your first task to start the annotation workflow.",
+      emptyNoTasksDesc: "You don't have any tasks yet. Create your first task to start annotating.",
+      emptyNoTasksDescNoCreate: "You don't have any tasks yet.",
       emptyNoResultsTitle: 'No matching tasks',
-      emptyNoResultsDesc: 'Try adjusting your search or clearing the filters.',
-      emptyClearBtnLabel: 'Clear all filters',
-      errorLoadTitle: 'Task list failed to load',
-      errorLoadDesc: 'Retry or return to the task list later.',
+      emptyNoResultsDesc: 'Try changing your search or clearing the filters.',
+      emptyClearBtnLabel: 'Clear All Filters',
+      errorLoadTitle: "Couldn't load the task list",
+      errorLoadDesc: 'Retry, or come back to the task list later.',
       errorRetryLabel: 'Retry',
+      loadingStatus: 'Loading',
       searchPlaceholder: 'Search',
-      searchAriaLabel: 'Search task name, output type, annotation stage and status',
+      searchAriaLabel: 'Search by task name, output type, annotation stage or status',
       allOutputTypes: 'All output types',
       outputTypeFilterAria: 'Filter by output type',
+      runTypeFilterAria: 'Filter by annotation stage',
+      statusFilterAria: 'Filter by status',
       outputTypeGroupAriaTpl: 'Output types: {types}',
+      outputTypeSeparator: ', ',
       runTypeOptions: [
         { value: '', label: 'All annotation stages' },
         { value: 'dry_run', label: 'Dry Run' },
-        { value: 'official_run', label: 'Official' },
+        { value: 'official_run', label: 'Official Run' },
       ],
       statusOptions: [
         { value: '', label: 'All statuses' },
         { value: 'draft', label: 'Draft' },
-        { value: 'dry_run_in_progress', label: 'Dry run in progress' },
-        { value: 'waiting_iaa_confirmation', label: 'Waiting IAA confirmation' },
-        { value: 'official_run_in_progress', label: 'Official run in progress' },
+        { value: 'dry_run_in_progress', label: 'Dry Run in Progress' },
+        { value: 'waiting_iaa_confirmation', label: 'Awaiting IAA Confirmation' },
+        { value: 'official_run_in_progress', label: 'Official Run in Progress' },
         { value: 'completed', label: 'Completed' },
       ],
-      pageSizeLabel: ' / page',
-      paginationTpl: 'Total {total} · Page {page} / {totalPages}',
-      toastNoPermission: 'No permission to view task detail',
-      toastNavigating: 'Navigating to task detail…',
+      pageSizeLabel: 'Rows per page',
+      pageSizeOptionTpl: '{size} / page',
+      paginationTpl: '{total} records · Page {page} / {totalPages}',
+      prevPageAria: 'Previous page',
+      nextPageAria: 'Next page',
+      toastNoPermission: 'No permission to view task details',
+      toastNavigating: 'Opening task details…',
       toastClose: 'Dismiss notification',
-      toastTaskSoftDeleted: 'Task moved to archive (soft deleted)',
-      toastDeleteNotAllowed: 'This task status cannot be deleted',
-      toastDeleteForbidden: 'No permission to delete task',
-      toastDeleteFailed: 'Delete did not complete, the task is still in the list, please retry',
-      toastNewTask: 'Task created',
-      deleteModalTitle: 'Confirm task deletion',
+      toastTaskSoftDeleted: 'Task moved to archive',
+      toastDeleteNotAllowed: "This task can't be deleted in its current status",
+      toastDeleteForbidden: 'No permission to delete this task',
+      toastDeleteFailed: "The task wasn't deleted and is still in the list. Try again.",
+      deleteModalTitle: 'Delete Task',
       deleteModalBodyDefault: 'Move this task to archive? It will no longer appear in the task list.',
       deleteModalBodyTpl: 'Move "{name}" to archive? It will no longer appear in the task list.',
       deleteModalCancel: 'Cancel',
       deleteModalConfirm: 'Delete',
+      blockedNotice: {
+        dataset_analysis: 'Dataset Analytics requires you to be the project leader or a reviewer on this task.',
+        task_create: "You don't have permission to create tasks.",
+      },
+      deniedTitle: "Can't open the task list",
+      deniedDesc: "Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.",
+      deniedBack: 'Back to Dashboard',
       roleLabel: { user: 'User', super_admin: 'System Admin', project_leader: 'Project Leader' },
       userName: { user: 'User', super_admin: 'Super Admin', project_leader: 'Iris Tsai' },
       statusBadge: {
-        draft: 'Draft', dry_run_in_progress: 'Dry run in progress',
-        waiting_iaa_confirmation: 'Waiting IAA confirmation',
-        official_run_in_progress: 'Official run in progress', completed: 'Completed',
+        draft: 'Draft', dry_run_in_progress: 'Dry Run in Progress',
+        waiting_iaa_confirmation: 'Awaiting IAA Confirmation',
+        official_run_in_progress: 'Official Run in Progress', completed: 'Completed',
       },
-      runBadge: { unmaterialized: 'No list yet', dry_run: 'Dry Run', official_run: 'Official' },
+      runBadge: { unmaterialized: 'No List Yet', dry_run: 'Dry Run', official_run: 'Official Run' },
     },
   };
 
@@ -441,8 +602,11 @@
     TASKS = seedTasks.map(function (task) {
       return {
         id: task.id,
-        nameZh: task.nameZh,
-        nameEn: task.nameEn,
+        /* 任務只有一個名稱，不分語言，切換語言也不變（規格 03-01 Q34；task-list
+           clarification Q1，維護者 2026-12-10）。task-list.data.js 的種子仍帶
+           nameZh／nameEn，因為任務詳情、儀表板等其他原型頁還在讀；本頁只取一個，
+           以建立者填的那一個（種子是中文名）為準。 */
+        name: task.name || task.nameZh || task.nameEn || '',
         sourceFile: task.sourceFile,
         outputTypes: Array.isArray(task.outputTypes) ? task.outputTypes.slice() : [],
         runType: task.runType,
@@ -465,12 +629,22 @@
   var RUN_BADGE_CLS = { unmaterialized: 'badge-run-unmaterialized', dry_run: 'badge-dry-run', official_run: 'badge-official' };
 
   /* ── State ───────────────────────────────────────────────────── */
-  var state = { lang: 'zh', keyword: '', outputType: '', runType: '', status: '', limit: 20, offset: 0, loadFailed: !TASK_LIST_DATA_READY };
+  /* 網址記頁次 `page`（從 1 起算），不記偏移量 `offset`（#730 Ready gate「照規格實作」第 2 項；
+     task-list clarification D8）。 */
+  var state = { lang: 'zh', keyword: '', outputType: '', runType: '', status: '', limit: 20, page: 1, loadFailed: !TASK_LIST_DATA_READY };
   var pendingDeleteTaskId = null;
   var simulateDeleteFailure = false;
   var toastTimer = null;
   var pageTaskRole = 'user';
   var pendingUnauthorizedToast = false;
+  /* 原型才有的畫面狀態（由底部的原型狀態切換列或網址切出）：
+     - loading：第一次載入的骨架列（`?view=skeleton`，停在載入中方便檢視）
+     - denied：頁籤內的無權限畫面（`?view=denied`）
+     - canCreate：權限矩陣「建立新任務」那一格是否允許（`?can_create=0` 為不允許，Q32）
+     - blockedNotice：一次性的擋下說明（`?blocked=dataset_analysis｜task_create`），
+       讀到後就從網址拿掉，重新整理不再出現。 */
+  var protoUi = { loading: false, denied: false, canCreate: true, blockedNotice: '' };
+  var BLOCKED_NOTICE_KINDS = ['dataset_analysis', 'task_create'];
 
   /* ── Helpers ─────────────────────────────────────────────────── */
   function t(key) { return (I18N[state.lang] || I18N.zh)[key] || key; }
@@ -504,14 +678,57 @@
     return task.status === 'draft' ? 'unmaterialized' : task.runType;
   }
 
+  /* 更新時間只顯示到日（YYYY-MM-DD），依瀏覽者裝置的時區（規格 03-01 Q29；
+     與前端 formatLocalDate 同一規則）。帶時間的 ISO 時刻（例如 2026-07-29T16:30:00Z）
+     換成本地時區的日期；種子只有日期（YYYY-MM-DD）時那就是日曆日，原樣顯示。 */
+  function formatLocalDate(value) {
+    var raw = String(value || '');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    var date = new Date(raw);
+    if (isNaN(date.getTime())) return raw.slice(0, 10);
+    function pad(n) { return n < 10 ? '0' + n : String(n); }
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+  }
+
+  function getUpdatedTime(task) {
+    var raw = String(task.updatedAt || '');
+    var time = new Date(/^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw + 'T00:00:00' : raw).getTime();
+    return isNaN(time) ? 0 : time;
+  }
+
+  function getTaskDetailHref(task) {
+    /* issue singyichen/label-suite#1266: only a project leader / super admin viewer carries
+       project_leader on; anyone else sends no role and task-detail fails
+       closed. ponytail: per-task role resolution (member data) is a follow-up. */
+    var viewerRole = getDisplayedTaskRole();
+    var roleQuery = viewerRole === 'project_leader' || viewerRole === 'super_admin' ? '&task_role=project_leader' : '';
+    return './task-detail.html?task_id=' + encodeURIComponent(task.id) + roleQuery;
+  }
+
+  /* Ctrl、⌘、Shift、Alt 或非左鍵的點擊交給瀏覽器（開新分頁），頁面不攔截、
+     也不顯示「前往任務詳情…」（task-list ui-design §列上的操作「修飾鍵點擊」）。 */
+  function isBrowserClick(e) {
+    return e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey;
+  }
+
   function getOutputTypeMeta(outputType) {
     return OUTPUT_TYPES.find(function (item) { return item.key === outputType; }) || null;
   }
 
+  /* 英文輸出類型名稱依規格 03-01 Q31 每個字的字首大寫（與 backend output_types.json 一致）。
+     task-list.data.js 是任務詳情、儀表板、標記頁與 sidebar.js 共用的種子，不在本頁改它，
+     只在這裡覆寫；沒列到的 key 退回種子的寫法。 */
+  var OUTPUT_TYPE_LABEL_EN = {
+    single_label: 'Single Label', multi_label: 'Multi-Label',
+    single_dim: 'Single Dimension', multi_dim: 'Multi-Dimension',
+    sequence_tagging: 'Sequence Tagging', entity_recognition: 'Entity Recognition',
+    relation_identification: 'Relation Identification', free_text: 'Free Text',
+  };
+
   function getOutputTypeLabel(outputType) {
     var meta = getOutputTypeMeta(outputType);
     if (!meta) return outputType;
-    return state.lang === 'en' ? meta.en : meta.zh;
+    return state.lang === 'en' ? (OUTPUT_TYPE_LABEL_EN[meta.key] || meta.en) : meta.zh;
   }
 
   function getTaskSearchText(task) {
@@ -530,8 +747,9 @@
        docs/specs/03-task-management/01-task-list.mdx) requires the output
        type, run stage and status columns to match the internal value AND the
        current-language label, and FR-004ad says the same. */
+    /* 任務只有一個名稱（Q34），不再依語言挑 nameZh／nameEn。 */
     return [
-      state.lang === 'en' ? task.nameEn : task.nameZh,
+      task.name,
       outputTypeKeys.join(' '),
       outputTypeLabels.join(' '),
       runStage,
@@ -565,11 +783,10 @@
     /* Q9 (label-suite/label-suite#170): DEFAULT_SORT = updated_at desc
        (FR-004b). This page has no sort control, so the source default is
        the only order there is. Copy first -- `tasks` is still TASKS itself
-       when no filter ran. updatedAt is YYYY-MM-DD, so string order is
-       chronological order. */
+       when no filter ran. Compare instants, so a date-only seed and an ISO
+       timestamp still sort chronologically. */
     return tasks.slice().sort(function (a, b) {
-      if (a.updatedAt === b.updatedAt) return 0;
-      return a.updatedAt < b.updatedAt ? 1 : -1;
+      return getUpdatedTime(b) - getUpdatedTime(a);
     });
   }
 
@@ -603,7 +820,7 @@
       run_type: state.runType,
       status: state.status,
       limit: state.limit,
-      offset: state.offset,
+      page: state.page,
       task_count: getFilteredTasks().length,
     };
   }
@@ -618,7 +835,10 @@
 
   function syncUrl() {
     var p = new URLSearchParams();
-    if (state.loadFailed) p.set('view', 'error');
+    if (protoUi.denied) p.set('view', 'denied');
+    else if (protoUi.loading) p.set('view', 'skeleton');
+    else if (state.loadFailed) p.set('view', 'error');
+    if (!protoUi.canCreate) p.set('can_create', '0');
     /* Keep the prototype-only delete-failure simulation in the URL so a
        refresh or a shared link reproduces it, the way `view=error` does. */
     if (simulateDeleteFailure) p.set('sim_delete_error', '1');
@@ -628,7 +848,7 @@
     if (state.runType) p.set('run_stage', state.runType);
     if (state.status) p.set('status', state.status);
     if (state.limit !== 20) p.set('limit', String(state.limit));
-    if (state.offset > 0) p.set('offset', String(state.offset));
+    if (state.page > 1) p.set('page', String(state.page));
     history.replaceState(null, '', p.toString() ? location.pathname + '?' + p.toString() : location.pathname);
   }
 
@@ -637,12 +857,7 @@
       trackAnalytics('prototype_task_row_clicked', { allowed: true, task_id: task.id, source: source || 'row' });
       showToast(t('toastNavigating'), 'info');
       window.setTimeout(function () {
-        /* issue singyichen/label-suite#1266: only a project leader / super admin viewer carries
-           project_leader on; anyone else sends no role and task-detail fails
-           closed. ponytail: per-task role resolution (member data) is a follow-up. */
-        var viewerRole = getDisplayedTaskRole();
-        var roleQuery = viewerRole === 'project_leader' || viewerRole === 'super_admin' ? '&task_role=project_leader' : '';
-        window.location.href = './task-detail.html?task_id=' + encodeURIComponent(task.id) + roleQuery;
+        window.location.href = getTaskDetailHref(task);
       }, 220);
     } else {
       trackAnalytics('prototype_task_row_clicked', { allowed: false, task_id: task.id, source: source || 'row' });
@@ -676,7 +891,7 @@
       return;
     }
     task.deletedAt = new Date().toISOString();
-    state.offset = 0;
+    state.page = 1;
     trackAnalytics('prototype_task_soft_deleted', { task_id: task.id });
     showToast(t('toastTaskSoftDeleted'));
     render();
@@ -692,8 +907,7 @@
       return;
     }
     pendingDeleteTaskId = task.id;
-    var taskName = state.lang === 'en' ? task.nameEn : task.nameZh;
-    document.getElementById('deleteTaskModalBody').textContent = t('deleteModalBodyTpl').replace('{name}', taskName);
+    document.getElementById('deleteTaskModalBody').textContent = t('deleteModalBodyTpl').replace('{name}', task.name);
     var modal = document.getElementById('deleteTaskModal');
     modal.classList.add('show');
     modal.setAttribute('aria-hidden', 'false');
@@ -719,14 +933,17 @@
 
   /* ── Render task rows via DOM (no innerHTML with user data) ──── */
   function createTaskRow(task) {
+    /* 整列可點是滑鼠的方便，不佔 Tab；鍵盤用名稱連結與「編輯」（task-list ui-design §響應式與 a11y「鍵盤」）。 */
     var tr = document.createElement('tr');
-    tr.setAttribute('tabindex', '0');
-    tr.setAttribute('role', 'button');
     tr.dataset.sourceFile = task.sourceFile || '';
+    tr.dataset.taskId = task.id;
 
     var statusInfo = I18N[state.lang].statusBadge;
     var runInfo = I18N[state.lang].runBadge;
-    var taskName = state.lang === 'en' ? task.nameEn : task.nameZh;
+    var detailHref = getTaskDetailHref(task);
+    var nameId = 'task-name-' + task.id;
+    /* 草稿還沒有標記清單，標記階段欄顯示「未建立清單」；它是顯示值不是階段，
+       不在標記階段篩選器裡（規格 03-01 Q2）。 */
     var runStage = getTaskRunStage(task);
     var statusLabel = statusInfo[task.status] || task.status;
     var runLabel = runInfo[runStage] || runStage;
@@ -735,10 +952,24 @@
     var outputTypeKeys = Array.isArray(task.outputTypes) ? task.outputTypes : [];
     var outputTypeLabels = outputTypeKeys.map(getOutputTypeLabel);
 
-    // Task name cell
+    function followDetailLink(e) {
+      e.stopPropagation();
+      if (isBrowserClick(e)) return;
+      e.preventDefault();
+      navigateToTaskDetail(task, e.currentTarget.dataset.source);
+    }
+
+    // Task name cell: a link to the task's detail page
     var tdName = document.createElement('td');
     tdName.className = 'task-name-cell';
-    tdName.textContent = taskName;
+    tdName.id = nameId;
+    var nameLink = document.createElement('a');
+    nameLink.className = 'task-name-link';
+    nameLink.href = detailHref;
+    nameLink.dataset.source = 'name_link';
+    nameLink.textContent = task.name;
+    nameLink.addEventListener('click', followDetailLink);
+    tdName.appendChild(nameLink);
 
     // Output types cell
     var tdType = document.createElement('td');
@@ -748,7 +979,7 @@
     outputTypeTags.setAttribute('role', 'group');
     outputTypeTags.setAttribute(
       'aria-label',
-      t('outputTypeGroupAriaTpl').replace('{types}', outputTypeLabels.join(', '))
+      t('outputTypeGroupAriaTpl').replace('{types}', outputTypeLabels.join(t('outputTypeSeparator')))
     );
     outputTypeKeys.forEach(function (outputType, index) {
       var meta = getOutputTypeMeta(outputType);
@@ -776,7 +1007,7 @@
     // Updated at cell
     var tdDate = document.createElement('td');
     tdDate.className = 'updated-cell';
-    tdDate.textContent = task.updatedAt;
+    tdDate.textContent = formatLocalDate(task.updatedAt);
 
     // Actions cell
     var tdActions = document.createElement('td');
@@ -784,17 +1015,13 @@
     var actionWrap = document.createElement('div');
     actionWrap.className = 'inline-actions';
 
-    var editBtn = document.createElement('button');
+    var editBtn = document.createElement('a');
     editBtn.className = 'mini-btn mini-btn-primary';
-    editBtn.type = 'button';
+    editBtn.href = detailHref;
+    editBtn.dataset.source = 'action_edit';
+    editBtn.setAttribute('aria-describedby', nameId);
     editBtn.textContent = t('actionEdit');
-    editBtn.addEventListener('click', function(e) {
-      e.stopPropagation();
-      navigateToTaskDetail(task, 'action_edit');
-    });
-    editBtn.addEventListener('keydown', function(e) {
-      if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
-    });
+    editBtn.addEventListener('click', followDetailLink);
 
     var deleteBtn = document.createElement('button');
     var canDelete = (getDisplayedTaskRole() === 'super_admin' || getDisplayedTaskRole() === 'project_leader') && task.status === 'draft';
@@ -802,12 +1029,10 @@
       deleteBtn.className = 'mini-btn mini-btn-danger';
       deleteBtn.type = 'button';
       deleteBtn.textContent = t('actionDelete');
+      deleteBtn.setAttribute('aria-describedby', nameId);
       deleteBtn.addEventListener('click', function(e) {
         e.stopPropagation();
-        openDeleteModal(task, e.target);
-      });
-      deleteBtn.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+        openDeleteModal(task, e.currentTarget);
       });
       actionWrap.appendChild(deleteBtn);
     }
@@ -821,10 +1046,10 @@
     tr.appendChild(tdDate);
     tr.appendChild(tdActions);
 
-    function handleRowClick() { navigateToTaskDetail(task, 'row'); }
-    tr.addEventListener('click', handleRowClick);
-    tr.addEventListener('keydown', function(e) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleRowClick(); }
+    tr.addEventListener('click', function(e) {
+      // A link or a button in the row handles its own click.
+      if (e.target instanceof Element && e.target.closest('a, button')) return;
+      navigateToTaskDetail(task, 'row');
     });
 
     return tr;
@@ -847,7 +1072,10 @@
 
     var desc = document.createElement('p');
     desc.className = 'empty-state-desc';
-    desc.textContent = isNoResults ? t('emptyNoResultsDesc') : t('emptyNoTasksDesc');
+    /* 「建立新任務」那一格不允許時，說明只留第一句（規格 03-01 §空狀態與載入失敗 第 9 條、Q32）。 */
+    desc.textContent = isNoResults
+      ? t('emptyNoResultsDesc')
+      : (protoUi.canCreate ? t('emptyNoTasksDesc') : t('emptyNoTasksDescNoCreate'));
 
     wrap.appendChild(title);
     wrap.appendChild(desc);
@@ -905,23 +1133,84 @@
     return tr;
   }
 
+  /* 第一次載入：五列骨架，每格灰條寬度貼近該欄的文字，操作欄兩顆小按鈕大小；
+     灰條對輔助技術隱藏，改由表格容器上的「載入中」讀出（規格 03-01 §空狀態與載入失敗 第 7 條、Q30）。 */
+  var SKELETON_BAR_WIDTHS = [144, 112, 64, 64, 80];
+  function createSkeletonRow() {
+    var tr = document.createElement('tr');
+    tr.className = 'skeleton-row';
+    tr.setAttribute('aria-hidden', 'true');
+    SKELETON_BAR_WIDTHS.forEach(function (width) {
+      var td = document.createElement('td');
+      var bar = document.createElement('span');
+      bar.className = 'skeleton skel-bar';
+      bar.style.width = width + 'px';
+      td.appendChild(bar);
+      tr.appendChild(td);
+    });
+    var tdActions = document.createElement('td');
+    var actions = document.createElement('span');
+    actions.className = 'skel-actions';
+    for (var i = 0; i < 2; i++) {
+      var btn = document.createElement('span');
+      btn.className = 'skeleton skel-btn';
+      actions.appendChild(btn);
+    }
+    tdActions.appendChild(actions);
+    tr.appendChild(tdActions);
+    return tr;
+  }
+
   /* ── Main render ─────────────────────────────────────────────── */
   function render() {
+    var pageContent = document.getElementById('pageContent');
+    var deniedScreen = document.getElementById('deniedScreen');
+    /* 頁籤內的無權限畫面取代整個內容區：頁首、擋下說明、工具列、表格與分頁列都不畫，
+       也看不到任何任務（規格 03-01 §誰看得到哪些任務 第 10、11 條；D22 無權限畫面優先於擋下說明）。 */
+    var wasDenied = !deniedScreen.classList.contains('hidden');
+    pageContent.classList.toggle('hidden', protoUi.denied);
+    deniedScreen.classList.toggle('hidden', !protoUi.denied);
+    if (protoUi.denied) {
+      if (!wasDenied) document.getElementById('deniedTitle').focus();
+      syncUrl();
+      return;
+    }
+
+    var notice = document.getElementById('blockedNotice');
+    notice.classList.toggle('hidden', !protoUi.blockedNotice);
+    if (protoUi.blockedNotice) {
+      setTextContent('blockedNoticeText', (t('blockedNotice') || {})[protoUi.blockedNotice] || '');
+    }
+    /* 「建立新任務」那一格不允許時整頁不畫「新增任務」（規格 03-01 Q32）。 */
+    document.getElementById('newTaskWrap').classList.toggle('hidden', !protoUi.canCreate);
+
     var filtered = state.loadFailed ? [] : getFilteredTasks();
     var total = filtered.length;
     var totalPages = Math.max(1, Math.ceil(total / state.limit));
-    var lastPageOffset = Math.max(0, (totalPages - 1) * state.limit);
-    if (state.offset > lastPageOffset) state.offset = lastPageOffset;
-    var currentPage = Math.floor(state.offset / state.limit) + 1;
+    /* 頁次原本有效、重新比對後結果變少而超出（例如切換語言）→ 停在新結果的最後一頁
+       （規格 03-01 Q25）；網址帶進來的無效頁次在 initStateFromUrl() 已改回第 1 頁。 */
+    if (state.page > totalPages) state.page = totalPages;
+    if (state.page < 1) state.page = 1;
+    var currentPage = state.page;
+    var startIndex = (currentPage - 1) * state.limit;
 
     var tableWrap = document.getElementById('tableWrap');
     var paginationBar = document.getElementById('paginationBar');
     var tbody = document.getElementById('taskTableBody');
+    var tableContainer = document.getElementById('tableContainer');
+    var loadingStatus = document.getElementById('loadingStatus');
+    tableContainer.setAttribute('aria-busy', protoUi.loading ? 'true' : 'false');
+    loadingStatus.classList.toggle('hidden', !protoUi.loading);
 
     var showEmpty = total === 0 && !state.keyword && !state.outputType && !state.runType && !state.status;
     var showNoResults = total === 0 && (state.keyword || state.outputType || state.runType || state.status);
 
-    if (state.loadFailed) {
+    if (protoUi.loading) {
+      tableWrap.classList.remove('hidden');
+      paginationBar.classList.add('hidden');
+      while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+      for (var s = 0; s < 5; s++) tbody.appendChild(createSkeletonRow());
+    } else if (state.loadFailed) {
       tableWrap.classList.remove('hidden');
       paginationBar.classList.add('hidden');
       while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
@@ -941,7 +1230,7 @@
       paginationBar.classList.remove('hidden');
 
       // Build rows using DOM methods
-      var paged = filtered.slice(state.offset, state.offset + state.limit);
+      var paged = filtered.slice(startIndex, startIndex + state.limit);
       while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
       paged.forEach(function(task) { tbody.appendChild(createTaskRow(task)); });
     }
@@ -956,15 +1245,16 @@
         .replace('{totalPages}', totalPages)
     );
 
-    // Page size options label
+    // Page size label and options（規格 03-01 §排序與分頁 第 2 條、Q31）
+    setTextContent('pageSizeLabel', t('pageSizeLabel'));
     var psSel = document.getElementById('pageSizeSelect');
     Array.prototype.forEach.call(psSel.options, function(opt) {
-      opt.textContent = opt.value + t('pageSizeLabel');
+      opt.textContent = t('pageSizeOptionTpl').replace('{size}', opt.value);
     });
 
     // Prev/Next buttons
-    document.getElementById('prevPageBtn').disabled = state.offset <= 0;
-    document.getElementById('nextPageBtn').disabled = state.offset + state.limit >= total;
+    document.getElementById('prevPageBtn').disabled = currentPage <= 1;
+    document.getElementById('nextPageBtn').disabled = currentPage >= totalPages;
 
     // Numbered page buttons
     var controls = document.getElementById('paginationControls');
@@ -981,8 +1271,7 @@
         btn.dataset.page = pg;
         btn.textContent = pg;
         btn.addEventListener('click', function() {
-          state.offset = (pg - 1) * state.limit;
-          syncUrl();
+          state.page = pg;
           render();
         });
         nextBtn.insertAdjacentElement('beforebegin', btn);
@@ -1022,6 +1311,17 @@
         langToggleAria: t('langToggleAria'),
       });
     }
+    /* 只聽文字的人聽到的各區名稱逐字依 Q31，切換語言時一起換（規格 03-01 §語言切換 第 1 條）。 */
+    document.getElementById('toolbar').setAttribute('aria-label', t('toolbarAria'));
+    document.getElementById('taskTable').setAttribute('aria-label', t('tableAria'));
+    document.getElementById('runTypeFilter').setAttribute('aria-label', t('runTypeFilterAria'));
+    document.getElementById('statusFilter').setAttribute('aria-label', t('statusFilterAria'));
+    document.getElementById('prevPageBtn').setAttribute('aria-label', t('prevPageAria'));
+    document.getElementById('nextPageBtn').setAttribute('aria-label', t('nextPageAria'));
+    setTextContent('loadingStatus', t('loadingStatus'));
+    setTextContent('deniedTitle', t('deniedTitle'));
+    setTextContent('deniedDesc', t('deniedDesc'));
+    setTextContent('deniedBack', t('deniedBack'));
     document.getElementById('searchInput').placeholder = t('searchPlaceholder');
     document.getElementById('searchInput').setAttribute('aria-label', t('searchAriaLabel'));
     document.getElementById('searchInput').value = state.keyword;
@@ -1038,7 +1338,7 @@
     OUTPUT_TYPES.forEach(function(outputType) {
       var opt = document.createElement('option');
       opt.value = outputType.key;
-      opt.textContent = state.lang === 'en' ? outputType.en : outputType.zh;
+      opt.textContent = getOutputTypeLabel(outputType.key);
       if (outputType.key === state.outputType) opt.selected = true;
       outputTypeSel.appendChild(opt);
     });
@@ -1084,8 +1384,7 @@
     if (pendingDeleteTaskId) {
       var pendingTask = TASKS.find(function(item) { return item.id === pendingDeleteTaskId; });
       if (pendingTask) {
-        var pendingName = state.lang === 'en' ? pendingTask.nameEn : pendingTask.nameZh;
-        setTextContent('deleteTaskModalBody', t('deleteModalBodyTpl').replace('{name}', pendingName));
+        setTextContent('deleteTaskModalBody', t('deleteModalBodyTpl').replace('{name}', pendingTask.name));
       }
     } else {
       setTextContent('deleteTaskModalBody', t('deleteModalBodyDefault'));
@@ -1098,28 +1397,28 @@
 
   document.getElementById('searchInput').addEventListener('input', function(e) {
     state.keyword = e.target.value;
-    state.offset = 0;
+    state.page = 1;
     trackAnalytics('prototype_task_list_search_changed', { keyword: state.keyword });
     render();
   });
 
   document.getElementById('outputTypeFilter').addEventListener('change', function(e) {
     state.outputType = e.target.value;
-    state.offset = 0;
+    state.page = 1;
     trackAnalytics('prototype_task_list_filter_changed', { filter: 'output_type', value: state.outputType || '__all__' });
     render();
   });
 
   document.getElementById('runTypeFilter').addEventListener('change', function(e) {
     state.runType = e.target.value;
-    state.offset = 0;
+    state.page = 1;
     trackAnalytics('prototype_task_list_filter_changed', { filter: 'run_stage', value: state.runType || '__all__' });
     render();
   });
 
   document.getElementById('statusFilter').addEventListener('change', function(e) {
     state.status = e.target.value;
-    state.offset = 0;
+    state.page = 1;
     trackAnalytics('prototype_task_list_filter_changed', { filter: 'status', value: state.status || '__all__' });
     render();
   });
@@ -1129,47 +1428,70 @@
     state.outputType = '';
     state.runType = '';
     state.status = '';
-    state.offset = 0;
+    state.page = 1;
     document.getElementById('searchInput').value = '';
     trackAnalytics('prototype_task_list_filters_cleared');
     applyLang(state.lang);
   }
   document.getElementById('clearFiltersBtn').addEventListener('click', clearFilters);
 
+  /* 「新增任務」是連結：一般點擊照連結前往，Ctrl／⌘／中鍵交給瀏覽器開新分頁。 */
   document.getElementById('newTaskBtn').addEventListener('click', function() {
     trackAnalytics('prototype_cta_clicked', { cta: 'new_task', destination: 'task-new' });
-    window.location.href = './task-new.html';
   });
 
+  function getTotalPages() {
+    return Math.max(1, Math.ceil(getFilteredTasks().length / state.limit));
+  }
   document.getElementById('prevPageBtn').addEventListener('click', function() {
-    if (state.offset > 0) {
-      state.offset = Math.max(0, state.offset - state.limit);
-      trackAnalytics('prototype_task_list_page_changed', {
-        source: 'prev',
-        to_page: Math.floor(state.offset / state.limit) + 1,
-        offset: state.offset,
-      });
+    if (state.page > 1) {
+      state.page -= 1;
+      trackAnalytics('prototype_task_list_page_changed', { source: 'prev', to_page: state.page });
       render();
     }
   });
   document.getElementById('nextPageBtn').addEventListener('click', function() {
-    var total = getFilteredTasks().length;
-    if (state.offset + state.limit < total) {
-      state.offset += state.limit;
-      trackAnalytics('prototype_task_list_page_changed', {
-        source: 'next',
-        to_page: Math.floor(state.offset / state.limit) + 1,
-        offset: state.offset,
-      });
+    if (state.page < getTotalPages()) {
+      state.page += 1;
+      trackAnalytics('prototype_task_list_page_changed', { source: 'next', to_page: state.page });
       render();
     }
   });
 
   document.getElementById('pageSizeSelect').addEventListener('change', function(e) {
     state.limit = parseInt(e.target.value, 10);
-    state.offset = 0;
-    trackAnalytics('prototype_task_list_limit_changed', { limit: state.limit, offset: state.offset });
+    state.page = 1;
+    trackAnalytics('prototype_task_list_limit_changed', { limit: state.limit, page: state.page });
     render();
+  });
+
+  /* ── Prototype state toggle bar ──────────────────────────────── */
+  function updateProtoBar() {
+    var active = protoUi.denied ? 'denied'
+      : protoUi.loading ? 'skeleton'
+      : protoUi.blockedNotice === 'task_create' ? 'blocked-create'
+      : protoUi.blockedNotice === 'dataset_analysis' ? 'blocked-dataset'
+      : !protoUi.canCreate ? 'no-create'
+      : 'normal';
+    document.querySelectorAll('.proto-btn').forEach(function (btn) {
+      var on = btn.dataset.protoState === active;
+      btn.classList.toggle('active', on);
+      btn.classList.toggle('inactive', !on);
+    });
+  }
+  function showProtoState(next) {
+    protoUi.loading = next === 'skeleton';
+    protoUi.denied = next === 'denied';
+    /* 從新增任務被帶回的人就是沒有建立任務權限的人，所以同時不畫「新增任務」（03-02 Q18；03-01 Q32）。 */
+    protoUi.canCreate = next !== 'no-create' && next !== 'blocked-create';
+    protoUi.blockedNotice = next === 'blocked-dataset' ? 'dataset_analysis'
+      : next === 'blocked-create' ? 'task_create' : '';
+    updateProtoBar();
+    trackAnalytics('prototype_task_list_state_switched', { state: next });
+    render();
+  }
+  document.querySelectorAll('.proto-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { showProtoState(btn.dataset.protoState); });
   });
 
   function handleLangToggle(source) {
@@ -1207,12 +1529,22 @@
     var runStage = q.get('run_stage');
     var status = q.get('status');
     var limitQuery = q.get('limit');
-    var offsetQuery = q.get('offset');
+    var pageQuery = q.get('page');
     var limit = limitQuery !== null && /^\d+$/.test(limitQuery) ? Number(limitQuery) : NaN;
-    var offset = offsetQuery !== null && /^\d+$/.test(offsetQuery) ? Number(offsetQuery) : NaN;
-    pendingUnauthorizedToast = !!q.get('unauthorized');
+    var page = pageQuery !== null && /^[1-9]\d*$/.test(pageQuery) ? Number(pageQuery) : NaN;
+    /* `unauthorized` 與 `blocked` 在掛載側欄之前已從網址拿掉（見 TaskListOneShotParams）。 */
+    var oneShot = window.TaskListOneShotParams || {};
+    pendingUnauthorizedToast = !!oneShot.unauthorized;
     simulateDeleteFailure = q.get('sim_delete_error') === '1';
     pageTaskRole = taskRole;
+    protoUi.loading = view === 'skeleton';
+    protoUi.denied = view === 'denied';
+    var blocked = oneShot.blocked;
+    protoUi.blockedNotice = BLOCKED_NOTICE_KINDS.indexOf(blocked) !== -1 ? blocked : '';
+    /* 從新增任務被帶回（`blocked=task_create`）的人沒有建立任務權限，`can_create=0` 留在網址上，
+       重新整理或切回頁籤後說明不再出現、但「新增任務」仍然不畫（03-02 S03、Q18；03-01 Q32）。 */
+    protoUi.canCreate = q.get('can_create') !== '0' && protoUi.blockedNotice !== 'task_create';
+    updateProtoBar();
     var validOutputTypes = OUTPUT_TYPES.map(function(item) { return item.key; });
     var validRunStages = I18N.zh.runTypeOptions.map(function(item) { return item.value; });
     var validStatuses = I18N.zh.statusOptions.map(function(item) { return item.value; });
@@ -1222,18 +1554,18 @@
     if (runStage && validRunStages.indexOf(runStage) !== -1) state.runType = runStage;
     if (status && validStatuses.indexOf(status) !== -1) state.status = status;
     if (!isNaN(limit) && [20, 50, 100].indexOf(limit) !== -1) state.limit = limit;
-    /* Q9 (label-suite/label-suite#170): an out-of-range `offset` is an
-       invalid value -- fall back to the first page and let syncUrl() rewrite
-       the URL, instead of clamping to the last page. render() still clamps
-       when a filter shrinks the result set; that is an adjustment to a valid
-       state, not a bad input. */
+    /* 網址帶進來的頁次不是正整數、或超出結果的頁數 → 無效值，回第一頁並讓 syncUrl()
+       把 `page` 從網址拿掉，不停在最後一頁（規格 03-01 §查詢條件保留在網址 第 4 條；
+       task-list ui-design「頁次超出」P1）。render() 只在切換語言等重新比對後結果變少時
+       停在新結果的最後一頁（Q25），那是原本有效的頁次。 */
     /* getFilteredTasks() filters on language-specific search text, so settle
        the language first; applyLang() runs below and sets the same value. */
     state.lang = window.LabelSuiteSharedSidebar
       ? window.LabelSuiteSharedSidebar.getStoredLang()
       : 'zh';
     var availableTotal = state.loadFailed ? 0 : getFilteredTasks().length;
-    if (!isNaN(offset) && offset >= 0 && offset < availableTotal) state.offset = offset;
+    var availablePages = Math.max(1, Math.ceil(availableTotal / state.limit));
+    if (!isNaN(page) && page <= availablePages) state.page = page;
   }());
 
   if (window.LabelSuiteSharedSidebar) {
@@ -1243,9 +1575,9 @@
   }
 
   if (pendingUnauthorizedToast) {
-    /* render() (called from applyLang() above) already ran syncUrl(),
-       which drops `unauthorized` since it is not part of `state` --
-       nothing left to clean up here, and a refresh cannot re-trigger it. */
+    /* `unauthorized` left the URL before the sidebar recorded this tab
+       (TaskListOneShotParams), so neither a refresh nor switching back to
+       this workspace tab can re-trigger it. */
     pendingUnauthorizedToast = false;
     showToast(t('toastNoPermission'), true);
   }
