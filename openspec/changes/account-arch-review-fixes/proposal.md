@@ -72,7 +72,7 @@ Epic #1014 結束時，對 PR #1045（#1017，帳號寫入入口）做的架構�
   - 介面定義：`backend/app/modules/account/service/session.py`。
   - 建構子型別要改的七個 service：`email_change_verification.py`、`google_change.py`、`google_link.py`、`password_link.py`、`password_change.py`、`user_admin.py`、`google.py`。
 - 測試：
-  - 搬移：`backend/tests/unit/test_account_write_gate{,_bypasses,_seam_checks}.py` 與反例樣本目錄 `backend/tests/unit/fixtures/account_write_gate/` 移到 `backend/tests/lint/`，新增該目錄的 `conftest.py`。
+  - 搬移：`backend/tests/unit/test_account_write_gate{,_bypasses,_seam_checks}.py` 與反例樣本目錄 `backend/tests/unit/fixtures/account_write_gate/` 移到 `backend/tests/lint/`，新增該目錄的 `conftest.py`；撤銷方法的 G6 樣本為守 B11 的 400 行上限，從 `_seam_checks` 拆到同目錄新增的 `test_account_write_gate_revocation_checks.py`。
   - 新增：`backend/tests/support/account_scope.py`；測試 `backend/tests/unit/test_account_scope.py`、`backend/tests/integration/test_request_session.py`、`backend/tests/integration/account/test_session_collaborators.py`；`backend/tests/unit/test_db.py` 加 `is_core_session` 的測試。
   - 改寫：`backend/tests/support/account_write_gate_parse.py`、`account_write_gate_seams.py`（G6）、`write_order.py`、`sessions.py`；五個使用失敗替身的整合測試檔；`backend/tests/integration/test_worker_session.py`；`tests/support` 內修型別錯誤的三個檔。
 - CI 與工具：`.github/workflows/ci.yml`（新增 lint 步驟、兩個資料庫 job 的 `-m`、「Check types」範圍）、`scripts/check.mjs`、`scripts/check-changed.sh`（mypy 過濾納入 `backend/tests/support/`，路由文字不變）、`backend/pyproject.toml`（登記 `lint` 標記）、`openspec/config.yaml` apply guidance；腳本測試 `scripts/tests/ci-workflow.test.mjs`、`scripts/tests/check.test.mjs`、`scripts/tests/check-changed-tests.sh`。

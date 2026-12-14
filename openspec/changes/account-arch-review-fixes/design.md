@@ -15,7 +15,7 @@
 **Goals:**
 
 - 依賴方向回到「帳號依賴 core」，判斷 session 可不可信的判準只在 core 一處。
-- 帳號寫入入口的三個架構檢查測試檔只在 `backend-sqlite` 的獨立 lint 步驟執行一次，帳號寫入範圍只有一份來源。
+- 帳號寫入入口的架構檢查測試檔（搬來的三個，加上之後拆出的撤銷方法檢查檔）只在 `backend-sqlite` 的獨立 lint 步驟執行一次，帳號寫入範圍只有一份來源。
 - 讓撤銷失敗的測試替身受型別檢查約束，介面變了就失敗。
 - 決議 12（執行時保證）與決議 13（反射的信任邊界）都不變弱。
 
@@ -50,7 +50,7 @@
 
 ### D3. 帳號入口三個檔整組搬到 `backend/tests/lint/`（Q3，system-design §待決 3 候選 (b)）
 
-`git mv` 三個檔，檔名不變；反例樣本目錄 `backend/tests/unit/fixtures/account_write_gate/`（四份 `.py.txt`）一併 `git mv` 到 `backend/tests/lint/fixtures/account_write_gate/`，因為 `test_account_write_gate.py:23` 以 `Path(__file__).parent / "fixtures" / "account_write_gate"` 相對自己的位置找它，只搬測試檔會讓四份反例的測試找不到檔。檢查器本體 `backend/tests/support/account_write_gate_{check,parse,seal,seams}.py` 留在原處。搬移不改任何斷言、樣本或違規訊息，搬移本身不增減測試：搬前以 `--collect-only` 記下 105 個測試，搬完（4.2 補樣本之前）lint 步驟收集到的數目必須相同；最終數目等於 105 加 G6 新增的樣本數（4.2 的 12 個、code review 第 1 輪修正的 8 個與第 2 輪修正的 8 個與第 3 輪修正的 1 個，共 134），由 tasks 7.2 核對。引用舊樣本路徑的兩份文件（`backend-agent-rules.mdx` B16 反例、`backend-modules.mdx` §account §帳號寫入入口）在 D9 的同步範圍內。
+`git mv` 三個檔，檔名不變；反例樣本目錄 `backend/tests/unit/fixtures/account_write_gate/`（四份 `.py.txt`）一併 `git mv` 到 `backend/tests/lint/fixtures/account_write_gate/`，因為 `test_account_write_gate.py:23` 以 `Path(__file__).parent / "fixtures" / "account_write_gate"` 相對自己的位置找它，只搬測試檔會讓四份反例的測試找不到檔。檢查器本體 `backend/tests/support/account_write_gate_{check,parse,seal,seams}.py` 留在原處。搬移不改任何斷言、樣本或違規訊息，搬移本身不增減測試：搬前以 `--collect-only` 記下 105 個測試，搬完（4.2 補樣本之前）lint 步驟收集到的數目必須相同；最終數目等於 105 加 G6 新增的樣本數（4.2 的 12 個、code review 第 1 輪修正的 8 個與第 2 輪修正的 8 個與第 3 輪修正的 1 個，共 134），由 tasks 7.2 核對。apply 期間 `test_account_write_gate_seam_checks.py` 因 G6 樣本超過 B11 的 400 行上限，撤銷方法的樣本與測試原樣拆到 `backend/tests/lint/test_account_write_gate_revocation_checks.py`；拆分不增減測試，lint 步驟收集的仍是 `backend/tests/lint/` 底下全部四個測試檔，總數仍是 134。引用舊樣本路徑的兩份文件（`backend-agent-rules.mdx` B16 反例、`backend-modules.mdx` §account §帳號寫入入口）在 D9 的同步範圍內。
 
 ### D4. 一份來源、兩個視圖，放在測試支援（Q4、Q5，system-design §待決 4、5 候選甲）
 
