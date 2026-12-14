@@ -247,6 +247,23 @@
 <script src="../shared/sidebar.js"></script>
 <script src="../shared/modal-focus.js"></script>
 <script>
+  /* 一次性的參數（`blocked` 擋下說明、`unauthorized` 無權限通知）要在 mountSidebar() 記下
+     工作頁籤的網址之前就從網址拿掉，只留在這個變數裡：sidebar.js 在掛載當下記住網址，
+     之後頁面自己的 replaceState 在頁籤列就緒前不會同步回頁籤紀錄。若留在網址上，切到別的
+     頁籤再切回時會重載帶參數的網址，說明或通知就會再出現一次，違反「只出現一次」
+     （規格 03-01 §頁面的內容 第 6 條；07-01 §進入模組的條件 第 3 條）。
+     `blocked=task_create` 同時代表沒有建立任務權限，改寫成會保留的 `can_create=0`（03-01 Q32）。 */
+  window.TaskListOneShotParams = (function () {
+    var params = new URLSearchParams(window.location.search);
+    var consumed = { blocked: params.get('blocked'), unauthorized: params.get('unauthorized') };
+    if (consumed.blocked === null && consumed.unauthorized === null) return consumed;
+    if (consumed.blocked === 'task_create') params.set('can_create', '0');
+    params.delete('blocked');
+    params.delete('unauthorized');
+    var search = params.toString();
+    history.replaceState(history.state, '', location.pathname + (search ? '?' + search : '') + location.hash);
+    return consumed;
+  }());
   window.LabelSuiteSharedSidebar.mountSidebar({
     mountId: 'sharedSidebarMount',
     activeNav: 'task-management',
@@ -1515,15 +1532,17 @@
     var pageQuery = q.get('page');
     var limit = limitQuery !== null && /^\d+$/.test(limitQuery) ? Number(limitQuery) : NaN;
     var page = pageQuery !== null && /^[1-9]\d*$/.test(pageQuery) ? Number(pageQuery) : NaN;
-    pendingUnauthorizedToast = !!q.get('unauthorized');
+    /* `unauthorized` 與 `blocked` 在掛載側欄之前已從網址拿掉（見 TaskListOneShotParams）。 */
+    var oneShot = window.TaskListOneShotParams || {};
+    pendingUnauthorizedToast = !!oneShot.unauthorized;
     simulateDeleteFailure = q.get('sim_delete_error') === '1';
     pageTaskRole = taskRole;
     protoUi.loading = view === 'skeleton';
     protoUi.denied = view === 'denied';
-    var blocked = q.get('blocked');
+    var blocked = oneShot.blocked;
     protoUi.blockedNotice = BLOCKED_NOTICE_KINDS.indexOf(blocked) !== -1 ? blocked : '';
-    /* 從新增任務被帶回（`blocked=task_create`）的人沒有建立任務權限，`can_create=0` 也留在網址上，
-       重新整理後說明不再出現、但「新增任務」仍然不畫（03-02 S03、Q18；03-01 Q32）。 */
+    /* 從新增任務被帶回（`blocked=task_create`）的人沒有建立任務權限，`can_create=0` 留在網址上，
+       重新整理或切回頁籤後說明不再出現、但「新增任務」仍然不畫（03-02 S03、Q18；03-01 Q32）。 */
     protoUi.canCreate = q.get('can_create') !== '0' && protoUi.blockedNotice !== 'task_create';
     updateProtoBar();
     var validOutputTypes = OUTPUT_TYPES.map(function(item) { return item.key; });
@@ -1556,9 +1575,9 @@
   }
 
   if (pendingUnauthorizedToast) {
-    /* render() (called from applyLang() above) already ran syncUrl(),
-       which drops `unauthorized` since it is not part of `state` --
-       nothing left to clean up here, and a refresh cannot re-trigger it. */
+    /* `unauthorized` left the URL before the sidebar recorded this tab
+       (TaskListOneShotParams), so neither a refresh nor switching back to
+       this workspace tab can re-trigger it. */
     pendingUnauthorizedToast = false;
     showToast(t('toastNoPermission'), true);
   }
