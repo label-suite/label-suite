@@ -14,11 +14,18 @@ import asyncio
 import functools
 import re
 import secrets
+from dataclasses import dataclass
 
 from argon2 import PasswordHasher as Argon2Hasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
-__all__ = ["MAX_PASSWORD_LENGTH", "PasswordHasher", "password_meets_policy"]
+__all__ = [
+    "MAX_PASSWORD_LENGTH",
+    "HashingParameters",
+    "PasswordHasher",
+    "password_meets_policy",
+    "set_hashing_parameters",
+]
 
 _MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 1024
@@ -39,10 +46,56 @@ def password_meets_policy(raw: str) -> bool:
     )
 
 
+@dataclass(frozen=True)
+class HashingParameters:
+    """The three argon2id cost parameters.
+
+    Attributes:
+        time_cost: Number of passes, at least 1.
+        memory_cost: Memory in KiB, at least ``8 * parallelism``.
+        parallelism: Number of lanes, at least 1.
+    """
+
+    time_cost: int
+    memory_cost: int
+    parallelism: int
+
+
+_override: HashingParameters | None = None
+
+
+def set_hashing_parameters(parameters: HashingParameters | None) -> None:
+    """Replace the argon2id cost parameters for this process, or clear the replacement.
+
+    Production never calls this: the parameters are the library defaults (argon2id, RFC 9106
+    low memory profile) and no environment variable or setting changes them. Only the test
+    process does, to make hashing cheap. Hashes made under other parameters still verify,
+    because verification reads the parameters from the stored hash.
+
+    Args:
+        parameters: The cost to use from now on, or ``None`` for the library defaults.
+
+    Side effects:
+        Drops the cached hasher and stand-in hash, so the next hash or dummy verification
+        is built with the new parameters. Not safe to call while a hash is running in
+        another thread of the same process.
+    """
+    global _override
+    _override = parameters
+    _argon2.cache_clear()
+    _dummy_hash.cache_clear()
+
+
 @functools.cache
 def _argon2() -> Argon2Hasher:
-    """Return the shared argon2id hasher with the library's RFC 9106 defaults."""
-    return Argon2Hasher()
+    """Return the shared argon2id hasher: the library defaults unless overridden."""
+    if _override is None:
+        return Argon2Hasher()
+    return Argon2Hasher(
+        time_cost=_override.time_cost,
+        memory_cost=_override.memory_cost,
+        parallelism=_override.parallelism,
+    )
 
 
 @functools.cache
@@ -61,8 +114,8 @@ def _verify(stored: str, attempt: str) -> bool:
 class PasswordHasher:
     """Hash and verify passwords with argon2id, off the event loop.
 
-    Stateless; the argon2 parameters are the library defaults (argon2id, RFC 9106 low
-    memory profile).
+    The argon2 parameters are the library defaults (argon2id, RFC 9106 low memory
+    profile) unless the test process has called ``set_hashing_parameters``.
     """
 
     async def hash(self, raw: str) -> str:

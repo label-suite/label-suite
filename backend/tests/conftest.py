@@ -47,9 +47,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.core.config import DatabaseSettings, Settings
 from app.core.db import create_engine, create_sync_engine
 from app.core.log_config import configure_logging, is_repo_handler
+from app.core.passwords import set_hashing_parameters
 from app.main import create_api_router, create_app
 from tests.probe import probe_router
 from tests.support.database import owned_worker_database, worker_database_url
+from tests.support.hashing import LOW_COST_HASHING
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.mail import CLOSED_PORT_REDIS_URL
 
@@ -125,6 +127,19 @@ def capture_logs() -> Callable[[Settings], io.StringIO]:
 
 def _admin_engine_settings(base_url: str, tmp_path: Path) -> DatabaseSettings:
     return DatabaseSettings(database_url=base_url, sqlite_path=tmp_path / "unused.db")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def low_cost_password_hashing() -> Iterator[None]:
+    """Hash and verify passwords with the cheapest argon2 parameters for the whole process.
+
+    Production never calls ``set_hashing_parameters``; each pytest-xdist worker is its own
+    process and applies this once (test-argon2-params D2). The library defaults return at
+    the end of the session.
+    """
+    set_hashing_parameters(LOW_COST_HASHING)
+    yield
+    set_hashing_parameters(None)
 
 
 @pytest.fixture(scope="session", autouse=True)
