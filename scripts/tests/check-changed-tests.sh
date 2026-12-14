@@ -76,26 +76,37 @@ harness_calls | grep -q 'ruff check -- app/x.py' \
   || fail "the file was not named relative to backend/: $(harness_calls | head -1)"
 
 # The two tools have different scopes, and `openspec/config.yaml` settles them:
-# `ruff check .` is all of backend/, `mypy --strict app` is the app package. A
-# change confined to backend/tests/ gets ruff and an explicit NA for mypy, not
-# `--strict` over code this repository has never type-checked.
-mkdir -p "$REPO/backend/tests"
-seed backend/tests/test_x.py 'print(1)'
+# `ruff check .` is all of backend/, `mypy --strict app tests/support` is the app
+# package and the test support package. A change confined to the rest of
+# backend/tests/ gets ruff and an explicit NA for mypy, not `--strict` over code
+# this repository has never type-checked.
+mkdir -p "$REPO/backend/tests/unit"
+seed backend/tests/unit/test_x.py 'print(1)'
 harness_reset_calls
-rc=$(files backend/tests/test_x.py)
+rc=$(files backend/tests/unit/test_x.py)
 [ "$rc" = "0" ] || fail "a tests-only Python change did not exit 0 (got $rc)"
 harness_calls | grep -q 'uv run .* ruff check' || fail "ruff did not run on a tests-only change"
 harness_calls | grep -q 'mypy' && fail "mypy --strict ran outside the app package"
 grep -q '^NA:.*mypy --strict' "$TMP/err" \
   || fail "mypy being out of scope was not reported: $(grep -E '^(NA|FAIL)' "$TMP/err" | head -2)"
 
+# backend/tests/support/ is inside the mypy scope: a change there alone is
+# type-checked, named relative to backend/.
+mkdir -p "$REPO/backend/tests/support"
+seed backend/tests/support/x.py 'print(1)'
+harness_reset_calls
+rc=$(files backend/tests/support/x.py)
+[ "$rc" = "0" ] || fail "a tests/support Python change did not exit 0 (got $rc)"
+harness_calls | grep -q 'mypy --strict -- tests/support/x.py$' \
+  || fail "mypy did not run on tests/support: $(harness_calls | grep mypy | head -1)"
+
 # The discriminating case is a change that touches both: ruff must see both
 # files and mypy must see only the one inside the package. A tests-only change
 # cannot tell the scope split apart from the guard in front of it.
 harness_reset_calls
-rc=$( ( cd "$REPO" && "$CHECKER" --files backend/app/x.py backend/tests/test_x.py >"$TMP/out" 2>"$TMP/err" ); echo $? )
+rc=$( ( cd "$REPO" && "$CHECKER" --files backend/app/x.py backend/tests/unit/test_x.py >"$TMP/out" 2>"$TMP/err" ); echo $? )
 [ "$rc" = "0" ] || fail "a mixed Python change did not exit 0 (got $rc)"
-harness_calls | grep -q 'ruff check -- app/x.py tests/test_x.py' \
+harness_calls | grep -q 'ruff check -- app/x.py tests/unit/test_x.py' \
   || fail "ruff did not see both files: $(harness_calls | grep ruff | head -1)"
 harness_calls | grep -q 'mypy --strict -- app/x.py$' \
   || fail "mypy saw something outside the app package: $(harness_calls | grep mypy | head -1)"

@@ -205,15 +205,18 @@ describe("conditional jobs read their own changes output (issue #823)", () => {
 
 describe("C4: backend-sqlite", () => {
   const pytest =
-    /pytest -n auto -m "not redis" --cov=app --cov-branch --junitxml=test-results\/junit-sqlite\.xml/;
+    /pytest -n auto -m "not redis and not lint" --cov=app --cov-branch --junitxml=test-results\/junit-sqlite\.xml/;
 
-  test("steps run in the order ruff check, ruff format, mypy, lint-imports, pytest, skip summary", () => {
+  const archLint = /^uv run pytest -m lint -p no:xdist tests\/lint$/;
+
+  test("steps run in the order ruff check, ruff format, mypy, lint-imports, architecture lint, pytest, skip summary", () => {
     const order = [
       requireStep("backend-sqlite", /\buv sync --locked\b/),
       requireStep("backend-sqlite", /\bruff check\b/),
       requireStep("backend-sqlite", /\bruff format --check\b/),
-      requireStep("backend-sqlite", /\bmypy --strict app\b/),
+      requireStep("backend-sqlite", /^uv run mypy --strict app tests\/support$/),
       requireStep("backend-sqlite", /\blint-imports\b/),
+      requireStep("backend-sqlite", archLint),
       requireStep("backend-sqlite", pytest),
       requireStep("backend-sqlite", /check-junit-skips\.mjs --summary\b/),
     ];
@@ -222,6 +225,16 @@ describe("C4: backend-sqlite", () => {
       [...order].sort((a, b) => a - b),
     );
     assert.equal(new Set(order).size, order.length, "each command is its own step");
+  });
+
+  test("the architecture lint step is named, follows the pass record and takes no coverage", () => {
+    const steps = job("backend-sqlite").steps;
+    const lintIndex = requireStep("backend-sqlite", archLint);
+    const step = steps[lintIndex];
+    assert.equal(step.name, "Check the architecture lint");
+    assert.equal(step.if, "steps.record.outputs.cache-hit != 'true'");
+    assert.doesNotMatch(step.run, /--cov|--junitxml|(^|\s)-n\s/);
+    assert.equal(lintIndex, requireStep("backend-sqlite", /\blint-imports\b/) + 1);
   });
 
   test("the skipped count goes to the job summary and reads the SQLite report", () => {
@@ -265,7 +278,7 @@ describe("C4: backend-sqlite", () => {
 
 describe("C4: backend-postgres", () => {
   const pytest =
-    /pytest -n auto -m "not redis" --cov=app --cov-branch --junitxml=test-results\/junit-postgres\.xml/;
+    /pytest -n auto -m "not redis and not lint" --cov=app --cov-branch --junitxml=test-results\/junit-postgres\.xml/;
 
   test("uses a postgres:16 service container", () => {
     const services = Object.values(job("backend-postgres").services ?? {});
@@ -325,6 +338,16 @@ describe("C4: backend-postgres", () => {
     // A pass-record hit ran no tests and has no report (issue #1039).
     assert.equal(junit[0].if, "always() && steps.record.outputs.cache-hit != 'true'");
     assert.equal(junit[0].with["if-no-files-found"], "warn");
+  });
+});
+
+describe("C4: the architecture lint runs only in backend-sqlite", () => {
+  test("backend-postgres and backend-redis have no step selecting the lint marker", () => {
+    for (const name of ["backend-postgres", "backend-redis"]) {
+      for (const step of job(name).steps) {
+        assert.doesNotMatch(String(step.run ?? ""), /-m lint\b/, name);
+      }
+    }
   });
 });
 
@@ -409,12 +432,12 @@ describe("C4: the three backend jobs do not collide", () => {
     assert.equal(new Set(names.map((name) => uploadSteps(name)[0].with.name)).size, 3);
   });
 
-  test("the SQLite and PostgreSQL jobs leave the redis-marked tests to backend-redis", () => {
+  test("the SQLite and PostgreSQL jobs leave the redis- and lint-marked tests to their own steps", () => {
     for (const name of ["backend-sqlite", "backend-postgres"]) {
       const runs = job(name).steps.map((step) => String(step.run ?? ""));
-      const pytest = runs.filter((run) => /\bpytest\b/.test(run));
+      const pytest = runs.filter((run) => /\bpytest\b/.test(run) && !/-m lint\b/.test(run));
       assert.equal(pytest.length, 1, name);
-      assert.match(pytest[0], /-m "not redis"/, name);
+      assert.match(pytest[0], /-m "not redis and not lint"/, name);
     }
   });
 });
