@@ -582,7 +582,7 @@ const FLOWS: Flow[] = [
         body: "重新載入後接續錄製，已錄的時間照算，回到第 3 步。",
         scenarios: ["重新整理後接續錄製"],
         ref: "A3",
-        highlight: ["n5", "a4", "n4"],
+        highlight: ["n5"],
       },
       {
         title: "替代：錄滿 5 分鐘",
