@@ -49,7 +49,7 @@
 
 ## 7. 整合驗證（T4、T9、T10）
 
-- [ ] 7.1 本機全套：`cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy --strict app tests/support && uv run lint-imports && uv run pytest -m lint -p no:xdist tests/lint`，再跑 SQLite（`uv run pytest -n auto -m "not redis and not lint"`）、PostgreSQL（設 `TEST_DATABASE_URL` 的同一指令，0 skipped）與 Redis（`TEST_REDIS_URL=… uv run pytest -m redis -p no:xdist`），全部通過；兩輪收集數相對 1.0 的記錄，等於減去搬走的 105 個、再加上本次在 `test_db.py`、`test_request_session.py`、`test_worker_session.py`、`test_account_scope.py`、`test_session_collaborators.py` 新增的測試數，差額明細寫進 PR 本文 [@backend-developer]
+- [x] 7.1 本機全套：`cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy --strict app tests/support && uv run lint-imports && uv run pytest -m lint -p no:xdist tests/lint`，再跑 SQLite（`uv run pytest -n auto -m "not redis and not lint"`）、PostgreSQL（設 `TEST_DATABASE_URL` 的同一指令，0 skipped）與 Redis（`TEST_REDIS_URL=… uv run pytest -m redis -p no:xdist`），全部通過；兩輪收集數相對 1.0 的記錄，等於減去搬走的 105 個、再加上本次在 `test_db.py`、`test_request_session.py`、`test_worker_session.py`、`test_account_scope.py`、`test_session_collaborators.py` 新增的測試數，差額明細寫進 PR 本文 [@backend-developer]
 - [ ] 7.2 PR 的 CI 跑完後核對並寫進 PR 本文：`backend-sqlite` 的 log 有 `Check the architecture lint` 實際執行（不是因通過紀錄略過）且 lint 測試數等於 105 加 4.2 新增的樣本數、全部 passed；`junit-sqlite.xml` 與 `junit-postgres.xml` 的測試案例數相對 `main` 只少掉搬走的 105 個（扣除本次新增的測試），PostgreSQL 輪 0 skipped；`coverage` job 成功，後端百分比不低於 `main` 最近一次的實測值（T10），未調基準、未加 `coverage-baseline-lower` 標籤。任一項不符就停下回報 [@backend-developer]
 
 ## 8. pytest-xdist 的 delta 與歸檔前提（design Migration Plan 第 3 點）
