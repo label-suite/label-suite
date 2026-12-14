@@ -142,11 +142,12 @@ operations:
       - "動到 frontend/ 時，測試：`pnpm --filter frontend test`；要附覆蓋率報告時改用 `pnpm --filter frontend test:coverage`"
       - "動到 frontend/ 時，建置：`pnpm --filter frontend build`"
       - '動到 frontend/ 時，契約漂移：`pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated && test -z "$(git status --porcelain -- frontend/src/api/generated)"`；在 repo 根目錄執行，`git status` 那段抓第一次產生還沒提交的檔案'
-      - "動到 backend/ 時，SQLite 測試依 `backend-sqlite` 的選擇執行 `cd backend && uv run pytest -m 'not redis'`，回報 pytest 摘要與 skipped 數量。"
-      - "動到 backend/ 時，PostgreSQL 測試依 `backend-postgres` 的選擇執行 `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://... uv run pytest -m 'not redis'`。`TEST_DATABASE_URL` 指向本機 `docker run postgres:16` 提供的測試資料庫，確認 0 skipped。"
+      - "動到 backend/ 時，SQLite 測試依 `backend-sqlite` 的選擇執行 `cd backend && uv run pytest -m 'not redis and not lint'`，回報 pytest 摘要與 skipped 數量。"
+      - "動到 backend/ 時，PostgreSQL 測試依 `backend-postgres` 的選擇執行 `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://... uv run pytest -m 'not redis and not lint'`。`TEST_DATABASE_URL` 指向本機 `docker run postgres:16` 提供的測試資料庫，確認 0 skipped。"
       - "Redis 專用測試以 CI 的 `backend-redis` 驗證。本機重現時使用 `cd backend && TEST_REDIS_URL=redis://... uv run pytest -m redis`，只連到隔離的 Redis 測試服務。"
       - "動到 backend/ 時，lint 與格式：`cd backend && uv run ruff check . && uv run ruff format --check .`"
-      - "動到 backend/ 時，型別檢查：`cd backend && uv run mypy --strict app`"
+      - "動到 backend/ 時，型別檢查：`cd backend && uv run mypy --strict app tests/support`"
+      - "動到 backend/ 時，架構 lint：`cd backend && uv run pytest -m lint -p no:xdist tests/lint`"
       - '動到 backend/ 時，契約漂移：`cd backend && uv run python -m app.scripts.export_openapi && git diff --exit-code -- openapi.json ../docs/diagrams/architecture/api.openapi.json && test -z "$(git status --porcelain -- openapi.json ../docs/diagrams/architecture/api.openapi.json)"`；路徑相對於 backend/，`git status` 那段抓第一次匯出還沒提交的檔案，兩個檔（後端契約與文件站副本）一起比對'
       - 後端 API 有變動時，同一個群組內重新產生 openapi.json 與前端型別，並確認與 api-contract 一致
       - 全部 task 完成且工作區乾淨後，交由 code-reviewer 審查；修正由實作角色另開 commit
