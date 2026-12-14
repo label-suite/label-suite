@@ -340,6 +340,20 @@ const PAGES: PageNode[] = [
     },
   },
   {
+    id: "report-management",
+    parent: null,
+    label: "回報管理",
+    module: "m06",
+    spec: "06-03",
+    specState: "written",
+    desc: "查看全平台的問題回報，回放錄製、手動重送還沒送到議題追蹤的回報、提早刪除錄製。",
+    entry: "側欄",
+    access: {
+      admin: { level: "op", note: "R/E：E 只有重送與刪除錄製" },
+      seeder: { level: "op", note: "R/E（同系統管理員）" },
+    },
+  },
+  {
     id: "sidebar",
     parent: null,
     label: "側欄導覽",
@@ -382,6 +396,17 @@ const PAGES: PageNode[] = [
     desc: "連畫面都沒有：平台層的事件清單，定義哪些事會通知人、誰收得到、出現在側欄還是儀表板。",
     entry: "側欄的通知清單與儀表板的最近提醒",
     access: SIGNED_IN("op", "R/E (o)：沒有自己的畫面；E 只作用在自己的已讀狀態"),
+  },
+  {
+    id: "issue-report",
+    parent: null,
+    label: "問題回報",
+    module: "m07",
+    spec: "07-05",
+    specState: "written",
+    desc: "不是獨立頁面：從任何一頁打開的視窗，回報系統問題並可附操作錄製；部署有設定議題追蹤時才有入口。",
+    entry: "側欄底部與錯誤訊息的追蹤碼那一行",
+    access: SIGNED_IN("op", "R/C (o)：送出與查看自己的回報"),
   },
 ];
 
