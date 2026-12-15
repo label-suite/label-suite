@@ -35,7 +35,7 @@
 - [Spinner](components/spinner.md)：取代送出鈕的文字，帶 `aria-label="載入中"`（`design/prototype/pages/account/login.html:703`）
 - [Button](components/button.md)：`.btn-loading` 以 `opacity: .7` ＋ `pointer-events: none` 表示送出中（`design/prototype/components-showcase.html:214`）
 
-引用處：`design/prototype/pages/account/profile.html:355`（「UXC-06 / MASTER Loading state: opacity-70 + spinner while pending」）、`:1540`（「loading state + double-submission guard while the (simulated) request runs」）、`:1583`。
+引用處：`design/prototype/pages/account/profile.html:355`（「UXC-06 / MASTER Loading state: opacity-70 + spinner while pending」）、`:1562`（「loading state + double-submission guard while the (simulated) request runs」）、`:1605`。
 
 **已知缺口**：`.btn-loading` 只關掉滑鼠（`pointer-events: none`），**沒有加 `disabled`**，所以鍵盤仍然按得動——防護只擋得住一半（[`design-gaps.md`](design-gaps.md) G-06）。
 
@@ -54,7 +54,7 @@
 
 遵守它的元件：[Toast](components/toast.md) 本身，以及 [App Shell](components/app-shell.md) 的通知（待 b2 核對是否同一套）。
 
-**b2 核對**：`admin/role-settings`（`role-settings.html:2062`）與 `admin/user-management`（`user-management.html:1461`）照抄 `TOAST_DURATIONS`，遵守；`task-management/task-list`（3000 ms）、`task-new`（3500 ms）、`task-detail`（2400 ms）原本一律固定秒數、錯誤也會自己消失，**不遵守** → [`design-gaps.md`](design-gaps.md) G-39；#423 起三頁都改用 `TOAST_DURATIONS`，error 只能手動關，已遵守。App Shell 的通知是 `sidebar.js` 的下拉選單，不是 toast，不適用。
+**b2 核對**：`admin/role-settings`（`role-settings.html:2065`）與 `admin/user-management`（`user-management.html:1464`）照抄 `TOAST_DURATIONS`，遵守；`task-management/task-list`（3000 ms）、`task-new`（3500 ms）、`task-detail`（2400 ms）原本一律固定秒數、錯誤也會自己消失，**不遵守** → [`design-gaps.md`](design-gaps.md) G-39；#423 起三頁都改用 `TOAST_DURATIONS`，error 只能手動關，已遵守。App Shell 的通知是 `sidebar.js` 的下拉選單，不是 toast，不適用。
 
 **b3 核對**：`annotation/annotation-workspace` 照抄 `TOAST_DURATIONS`（`annotation-workspace.config.js:426`–`:443`），遵守。`annotation-list` 沒有 toast。
 
@@ -79,7 +79,7 @@
 
 清單頁的 `q`／`keyword`、`status`、`limit`／`offset` 這類狀態寫進網址，重新整理與分享連結都能回到同一個畫面。
 
-依據：`design/prototype/pages/admin/user-management.html:957`（「URL state (UXC-11): q / role / status / limit / offset」）、`pages/annotation/annotation-list.html:1086`（「filter/search/pagination live in the URL (limit/offset…」）、`components-showcase.html:1181`（「行為契約見 UXC-11（limit/offset、URL 同步）」）。
+依據：`design/prototype/pages/admin/user-management.html:960`（「URL state (UXC-11): q / role / status / limit / offset」）、`pages/annotation/annotation-list.html:1086`（「filter/search/pagination live in the URL (limit/offset…」）、`components-showcase.html:1181`（「行為契約見 UXC-11（limit/offset、URL 同步）」）。
 
 遵守它的元件：[Pagination](components/pagination.md)、[List Toolbar](components/list-toolbar.md)。兩者在 b1 都**沒有可重現的視圖**（showcase 只展示版面、不展示網址行為），所以這一條在本批次只記到契約層。
 

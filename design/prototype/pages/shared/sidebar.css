@@ -619,6 +619,8 @@ body.sidebar-collapsed .nav-caret {
 
 body.sidebar-collapsed .sidebar-utility-row {
   justify-content: center;
+  /* 收合後寬度只剩 68px：外觀、通知與回報問題（#1073）三顆直向排，各保有 40px。 */
+  flex-direction: column;
 }
 
 body.sidebar-collapsed .sidebar-utility-btn {
@@ -786,6 +788,26 @@ html[data-theme="dark"] .shortcut-help-dialog {
 
 .notif-item.is-read .notif-item-text { color: var(--color-ink-muted); }
 
+/* 規格 07-04 第 9 列「有新的問題回報」（#1073）：整則是連結，點它進回報管理並打開那一筆。 */
+a.notif-item-link { color: inherit; text-decoration: none; }
+a.notif-item-link:hover { background: var(--color-slate-50); }
+a.notif-item-link:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--color-primary);
+}
+.notif-icon-report {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+.notif-item-sub {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text-soft);
+  margin: 0 0 3px;
+  word-break: break-word;
+}
+.notif-item-mono { font-family: var(--font-mono); font-size: 11px; color: var(--color-ink); }
+
 .notif-item-time {
   font-size: 11px;
   color: var(--color-ink-muted);
@@ -800,7 +822,8 @@ html[data-theme="dark"] .shortcut-help-dialog {
   margin-top: 5px;
 }
 
-.mobile-notification-bell-btn {
+.mobile-notification-bell-btn,
+.mobile-issue-report-btn {
   display: none;
   align-items: center;
   justify-content: center;
@@ -816,7 +839,8 @@ html[data-theme="dark"] .shortcut-help-dialog {
   transition: color var(--dur-fast, 150ms), border-color var(--dur-fast, 150ms), background var(--dur-fast, 150ms);
 }
 
-.mobile-notification-bell-btn:hover {
+.mobile-notification-bell-btn:hover,
+.mobile-issue-report-btn:hover {
   color: var(--color-primary);
   border-color: var(--color-primary);
   background: var(--color-primary-soft-bg);
@@ -856,7 +880,9 @@ body.sidebar-collapsed .notif-dropdown { left: 88px; }
     right: 0;
     height: var(--navbar-mobile-top-height);
     margin: 0;
-    padding: 0 var(--space-md);
+    /* 品牌列多了「回報問題」（#1073，07-05 Q20）：間距收到 4px、左右 12px，375px 寬仍排得下七樣、不壓到 logo。 */
+    padding: 0 12px;
+    gap: 4px;
     border-bottom: 1px solid var(--color-border);
     background: var(--color-white);
     display: flex;
@@ -867,7 +893,7 @@ body.sidebar-collapsed .notif-dropdown { left: 88px; }
   .navbar-brand {
     width: auto;
     flex: 1;
-    min-width: 0;
+    min-width: 36px;
   }
 
   .navbar-wordmark {
@@ -884,7 +910,8 @@ body.sidebar-collapsed .notif-dropdown { left: 88px; }
     padding: 6px 8px;
   }
 
-  .mobile-notification-bell-btn {
+  .mobile-notification-bell-btn,
+  .mobile-issue-report-btn {
     display: inline-flex;
   }
 

@@ -15,7 +15,7 @@
 | `#state-default` | 開 `pages/account/profile.html` | [App Shell](../components/app-shell.md)、[Button](../components/button.md)（`.btn-primary`，`:813`）、[Input](../components/input.md)（`.field-hint`／`.field-error`）、[Toggle Switch](../components/toggle-switch.md)（通知設定，共 36 處）、[Avatar](../components/avatar.md)、[Password Eye Toggle](../components/password-eye-toggle.md)（`:881`）、[Skeleton](../components/skeleton.md)（49 處） |
 | `#state-avatar-preview` | 選一張圖或點「移除頭像」：**只改預覽，要按儲存才生效** | [Avatar](../components/avatar.md) ＋ `.avatar-remove-btn`（`:751`） |
 | `#state-google-linked` | 點「連結 Google 帳號」：第五個區塊切成已連結狀態 | `.google-account`／`.google-linked-row`／`.google-linked-check`／`.google-no-unlink`／`.google-status` |
-| `#sim-no-mail` | 加 `?sim_no_mail=1`（`profile.html:1618`）：Email 列的「變更」設成 `aria-disabled="true"`（`:1878`），點了不開換 Email 表單（`handleEmailChangeOpen`，`:1620`–`:1623`）；列下方多一行說明 `#emailNoMailHint`（`:809`） | 同 `#state-default`；`.email-change-btn[aria-disabled="true"]`（`:256`–`:260`，文字色 `--color-text-soft`、`cursor: not-allowed`、hover 不加底色）、[Input](../components/input.md) 的 `.field-hint`（說明那一行） |
+| `#sim-no-mail` | 加 `?sim_no_mail=1`（`profile.html:1640`）：Email 列的「變更」設成 `aria-disabled="true"`（`:1900`），點了不開換 Email 表單（`handleEmailChangeOpen`，`:1642`–`:1645`）；列下方多一行說明 `#emailNoMailHint`（`:809`） | 同 `#state-default`；`.email-change-btn[aria-disabled="true"]`（`:256`–`:260`，文字色 `--color-text-soft`、`cursor: not-allowed`、hover 不加底色）、[Input](../components/input.md) 的 `.field-hint`（說明那一行） |
 | `#toast-saved` | 改個人資料或通知設定後儲存 | [Toast](../components/toast.md)（本頁自己的 `.toast*`，見下） |
 
 ## 這一頁專屬的
@@ -37,4 +37,4 @@
 
 ## 業務行為
 
-連回規格 [`01-account/04-profile.mdx`](../../../docs/specs/01-account/04-profile.mdx)。UXC-06（送出中的載入態與重複送出防護）在本頁有三處註解標記（`:355`、`:1540`、`:1583`），是全 prototype 引用 UXC-06 的唯一一頁。
+連回規格 [`01-account/04-profile.mdx`](../../../docs/specs/01-account/04-profile.mdx)。UXC-06（送出中的載入態與重複送出防護）在本頁有三處註解標記（`:355`、`:1562`、`:1605`），是全 prototype 引用 UXC-06 的唯一一頁。
