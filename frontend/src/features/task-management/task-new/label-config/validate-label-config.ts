@@ -8,18 +8,22 @@
  * case list `backend/tests/unit/task/output_settings_cases.json`.
  *
  * Order: field by field in declaration order, the problems of one field in
- * the code order below (stable, so items keep their order); then the
- * fragment-level rejected, retired and unknown keys, each in the fragment's
- * key order. A pure function: it never changes its input.
+ * the code order below (stable, so items keep their order); then an
+ * entity-source key not holding the source output type (`not_an_option`); then
+ * the fragment-level rejected, retired and unknown keys, each in the
+ * fragment's key order. Nothing is normalised before it is checked. A pure function: it never changes its input.
  */
 import type {
   ChoiceField,
   DimensionListField,
+  LabelTreeField,
   NumberField,
   TaskDimensionKeys,
   TaskOutputSettings,
   TextField,
 } from "@/api/generated/label-suite.schemas";
+
+import { LABEL_COLOR, validateLabelTree } from "./label-tree-rules";
 
 /** The problem codes, in the order the problems of one field are listed. */
 export const settingsProblemCodes = [
@@ -28,6 +32,9 @@ export const settingsProblemCodes = [
   "blank_item",
   "invalid_color",
   "duplicate_id",
+  "too_deep",
+  "too_many_nodes",
+  "branch_color",
   "not_an_option",
   "below_minimum",
   "not_an_integer",
@@ -60,7 +67,6 @@ type SettingField = TaskOutputSettings["fields"][number];
 type Found = [SettingsPath, SettingsProblemCode][];
 
 const RANK = new Map<SettingsProblemCode, number>(settingsProblemCodes.map((code, i) => [code, i]));
-const COLOR = /^#[0-9A-Fa-f]{6}$/;
 const DIMENSION_PARTS = ["name", "min", "max", "step"] as const;
 const PLAIN_KEYS: TaskDimensionKeys = { name: "name", min: "min", max: "max", step: "step" };
 
@@ -92,63 +98,23 @@ function nameProblems(
   return isBlank(name) ? [[[...path, "name"], blank]] : [];
 }
 
-function labelProblems(path: SettingsPath, item: unknown, nullableColor: boolean): Found {
+function labelProblems(path: SettingsPath, item: unknown): Found {
   if (!isRecord(item)) return [[path, "wrong_type"]];
   const found = nameProblems(path, item, "blank_item");
   const color = item.color;
-  if ((color === null || color === undefined) && nullableColor) return found;
   if (typeof color !== "string") return [...found, [[...path, "color"], "wrong_type"]];
-  return COLOR.test(color) ? found : [...found, [[...path, "color"], "invalid_color"]];
+  return LABEL_COLOR.test(color) ? found : [...found, [[...path, "color"], "invalid_color"]];
 }
 
 function labelList(field: SettingField, path: SettingsPath, value: unknown): Found {
   if (!Array.isArray(value)) return [[path, "wrong_type"]];
-  const found = value.flatMap((item: unknown, i) => labelProblems([...path, i], item, false));
+  const found = value.flatMap((item: unknown, i) => labelProblems([...path, i], item));
   return value.length > 0 ? found : empty(field, path);
 }
 
-function nodeProblems(
-  path: SettingsPath,
-  node: Readonly<Record<string, unknown>>,
-  seen: Set<string>,
-): Found {
-  const found = labelProblems(path, node, true);
-  const id = node.id;
-  if (typeof id !== "string") found.push([[...path, "id"], "wrong_type"]);
-  else if (seen.has(id)) found.push([[...path, "id"], "duplicate_id"]);
-  seen.add(String(id));
-  if (!Array.isArray(node.children)) found.push([[...path, "children"], "wrong_type"]);
-  return found;
-}
-
-/** Walks the tree in pre-order, so a repeated id is reported at the later node. */
-function labelTree(field: SettingField, path: SettingsPath, value: unknown): Found {
-  if (!Array.isArray(value)) return [[path, "wrong_type"]];
-  const found: Found = [];
-  const seen = new Set<string>();
-  const stack: [SettingsPath, unknown][] = value
-    .map((node: unknown, i): [SettingsPath, unknown] => [[...path, i], node])
-    .reverse();
-  for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
-    const [nodePath, node] = next;
-    if (!isRecord(node)) {
-      found.push([nodePath, "wrong_type"]);
-      continue;
-    }
-    found.push(...nodeProblems(nodePath, node, seen));
-    const children = node.children;
-    if (Array.isArray(children)) {
-      stack.push(
-        ...children
-          .map((child: unknown, i): [SettingsPath, unknown] => [
-            [...nodePath, "children", i],
-            child,
-          ])
-          .reverse(),
-      );
-    }
-  }
-  return value.length > 0 ? found : empty(field, path);
+function labelTree(field: LabelTreeField, path: SettingsPath, value: unknown): Found {
+  const found = validateLabelTree(field, path, value);
+  return Array.isArray(value) && value.length === 0 ? empty(field, path) : found;
 }
 
 function tagList(field: SettingField, path: SettingsPath, value: unknown): Found {
@@ -276,11 +242,22 @@ function settingsKeys(field: SettingField): string[] {
   return [field.key];
 }
 
+/** The entity-source key, when present, must hold the source output type. */
+function entitySourceProblems(
+  declaration: TaskOutputSettings,
+  settings: Readonly<Record<string, unknown>>,
+): Found {
+  const source = declaration.entitySource;
+  if (source === null || !Object.hasOwn(settings, source.key)) return [];
+  return settings[source.key] === source.outputType ? [] : [[[source.key], "not_an_option"]];
+}
+
 function settingsLevel(
   declaration: TaskOutputSettings,
   settings: Readonly<Record<string, unknown>>,
 ): Found {
   const declared = new Set(declaration.fields.flatMap(settingsKeys));
+  if (declaration.entitySource !== null) declared.add(declaration.entitySource.key);
   const rejected = new Set(declaration.rejectedKeys.map((item) => item.key));
   const retired = new Set(declaration.retiredKeys);
   const extra = Object.keys(settings).filter((key) => !declared.has(key));
@@ -317,6 +294,7 @@ export function validateLabelConfig(
   if (!isRecord(settings)) return [{ outputType, path: [], code: "wrong_type" }];
   const found: Found = [
     ...declaration.fields.flatMap((field) => checkField(field, settings).sort(byRank)),
+    ...entitySourceProblems(declaration, settings),
     ...settingsLevel(declaration, settings),
   ];
   return found.map(([path, code]) => ({ outputType, path, code }));

@@ -71,7 +71,7 @@
     - `backend/tests/integration/task/test_task_creation_options_isolation.py`：「以標記員身分讀建立選項取不到答案」加「任何 `template` 都沒有參考答案的鍵」。
     - 新增「範本以輸出類型為鍵」：以替身名單與替身宣告多一種 `sentiment_score`（帶一份範本），經 `app.dependency_overrides[get_task_creation_service]` 讀取，回應帶它的 `template`。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/integration/task/test_task_creation_options*.py -m 'not redis'`。[@backend-developer]
-- [ ] 1.6 依實作校正常駐文件，並重新產生 openapi.json 與前端型別，確認與 api-contract 一致：
+- [x] 1.6 依實作校正常駐文件，並重新產生 openapi.json 與前端型別，確認與 api-contract 一致：
   - `docs/diagrams/architecture/backend-modules.mdx`：§預定模組與資料表歸屬 的 `task` 列、§task 的分層表（`output_settings_parts.py`、`label_tree_rules.py`、`task_config_rules.py`）、§03-02 新增任務 的進階宣告一條（註明 `validate_task_config` 的呼叫端屬建立任務）、Class 圖與 Sequence 圖，照實作校正，§決策紀錄 新增一列。
   - `docs/diagrams/architecture/endpoint-authorization.mdx`：`getTaskCreationOptions` 那一列的遮蔽欄照實作，§決策紀錄 新增一列。
   - 在 repo 根目錄執行 `pnpm api:sync`。預期差異只有 api-contract §預期的 openapi.json 與前端型別異動 列的那些：`LabelTreeField` 三個必有的 integer；`TaskOutputSettings` 的 `template`（`additionalProperties: true` 或 `null`）、`prefill`、`entitySource`；`TaskInputTypeOption.itemNameFallbacks`；`TaskCreationLimits` 三個上限；新元件 `TaskPrefillDeclaration`、`TaskEntitySource`、八值 enum `PrefillShape`；路徑、method、`operationId`、`tags`、回應碼不變；`frontend/src/api/generated/` 多出對應型別與 MSW mock。逐一核對後提交。
@@ -80,7 +80,7 @@
 ## 2. 前端：相依套件、純規則、Worker 與 store
 
 - [x] 2.1 新增 YAML 解析器（D1；clarification「交給後續產出」design）：在 repo 根目錄執行 `pnpm --filter frontend add yaml`，`frontend/package.json` 與 `pnpm-lock.yaml` 一起提交。驗證：`pnpm install --frozen-lockfile` 通過；`pnpm --filter frontend typecheck` 通過。[@frontend-developer]
-- [ ] 2.2 前端的檢查規則（D5；sd §元件清單 前端 `validate-label-config.ts`、`validate-task-config.ts` 列；spec `task-label-config`「階層標籤的上限與三個入口共用的檢查」「整份設定的檢查」）：
+- [x] 2.2 前端的檢查規則（D5；sd §元件清單 前端 `validate-label-config.ts`、`validate-task-config.ts` 列；spec `task-label-config`「階層標籤的上限與三個入口共用的檢查」「整份設定的檢查」）：
   - 修改 `frontend/src/features/task-management/task-new/label-config/validate-label-config.ts`：加四條樹規則與 `source_output`，不先正規化；修改 `label-config/validation-cases.test-helper.ts` 讓 `declarationFromCase` 帶三個上限與 `entitySource`。
   - 新增 `label-config/validate-task-config.ts` 與 `label-config/task-config-cases.test-helper.ts`。
   - 先寫測試：`validate-label-config.test.ts` 照擴充後的 `backend/tests/unit/task/output_settings_cases.json` 跑；新增 `validate-task-config.test.ts`，以相對路徑 import `backend/tests/unit/task/task_config_cases.json` 後以 `each` 逐筆比對；另以 `?raw` 讀 `backend/app/modules/task/output_settings.json` 核對 `task-new-fixtures.test-helper.ts` 的替身宣告與正式宣告一致（含新欄位）。

@@ -220,6 +220,20 @@ function localizedField(raw: unknown, locale: Locale): unknown {
   return field;
 }
 
+/** A shipped template with each `text` field's value picked for `locale`, as the backend sends it. */
+function localizedTemplate(template: unknown, fields: unknown[], locale: Locale): unknown {
+  if (!isRecord(template)) return template;
+  const textKeys = new Set(
+    fields.flatMap((field) => (isRecord(field) && field.kind === "text" ? [field.key] : [])),
+  );
+  return Object.fromEntries(
+    Object.entries(template).map(([key, value]) => [
+      key,
+      textKeys.has(key) ? pick(value, locale) : value,
+    ]),
+  );
+}
+
 function shippedDeclarations(locale: Locale): Record<string, unknown> {
   const file: unknown = JSON.parse(shipped);
   if (!isRecord(file) || !Array.isArray(file.outputTypes) || !Array.isArray(file.commonFields)) {
@@ -237,6 +251,7 @@ function shippedDeclarations(locale: Locale): Record<string, unknown> {
         key,
         {
           ...rest,
+          template: localizedTemplate(entry.template, entry.fields, locale),
           fields: [
             ...entry.fields.map((field: unknown) => localizedField(field, locale)),
             ...common,
