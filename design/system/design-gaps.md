@@ -445,7 +445,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/task-management/task-new.html`，第一步選「多標籤」進第二步，在「標籤選項」樹上給 `emotion` 新增一個子節點，再點 `emotion` 的「刪除」：跳出「刪除標籤分支？」確認視窗後，點視窗外的遮罩，視窗關閉。 |
 | **受影響範圍** | `task-management/task-new`（`#state-step2`）、`task-management/task-detail`（同一個 `#taxonomyDeleteModal`）；[Modal](components/modal.md)、[`ux-conventions.md`](ux-conventions.md) UXC-10；前端第二步的 `TaxonomyDeleteDialog`（點遮罩不關） |
-| **依據** | 原型：`pages/task-management/task-new.html:1707`「`el('taxonomyDeleteModal').addEventListener('click', function(e) { if (e.target === el('taxonomyDeleteModal')) hideTaxonomyDeleteModal(); });`」，`task-detail.config.js:288`–`:289` 同一段。UXC-10 要求破壞性確認不因點遮罩而關，`user-management.html:1357`「`/* UXC-10: a destructive confirmation must not dismiss on overlay click */`」。規格 [03-02](../../docs/specs/03-task-management/02-task-new.mdx) §階層標籤的編輯與選取 第 7 條沒有寫遮罩的行為；本單 spec delta「刪除階層標籤的節點」寫「可以取消，點遮罩不關」。 |
+| **依據** | 原型：`pages/task-management/task-new.html:1707`「`el('taxonomyDeleteModal').addEventListener('click', function(e) { if (e.target === el('taxonomyDeleteModal')) hideTaxonomyDeleteModal(); });`」，`task-detail.config.js:288`–`:289` 同一段。UXC-10 要求破壞性確認不因點遮罩而關，`user-management.html:1247`「`/* UXC-10: a destructive confirmation must not dismiss on overlay click */`」。規格 [03-02](../../docs/specs/03-task-management/02-task-new.mdx) §階層標籤的編輯與選取 第 7 條沒有寫遮罩的行為；本單 spec delta「刪除階層標籤的節點」寫「可以取消，點遮罩不關」。 |
 | **待決問題** | 主 session 代為裁定（2026-12-15，#761 clarification Q21），待維護者確認：前端照 UXC-10，點遮罩不關、Esc 與「取消」才關；原型不改。原題保留：原型這兩處要不要改成點遮罩不關？屬**畫面修正**，走 Ready gate。 |
 
 ## 二、缺少狀態證據
