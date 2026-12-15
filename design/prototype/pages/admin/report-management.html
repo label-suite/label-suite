@@ -123,6 +123,8 @@
       transform: translateX(100%); transition: transform var(--dur-normal) var(--ease-standard), visibility 0s var(--dur-normal);
       border-left: 1px solid var(--color-border); box-shadow: var(--shadow-xl);
     }
+    /* 刪除錄製的確認框疊在詳情面板（310）之上；共用 .modal-overlay 是 300，手機上會被佔滿寬度的面板蓋住。 */
+    #deleteRecordingModal { z-index: 330; }
     .rp-drawer.open { transform: translateX(0); visibility: visible; transition: transform var(--dur-normal) var(--ease-standard); }
     .rp-header {
       display: flex; align-items: center; justify-content: space-between; gap: var(--space-md);
@@ -665,6 +667,11 @@
     function fmt(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
     function nowTime() { var d = new Date(); return '今天 ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
 
+    function trackerConfigured() {
+      var sidebar = window.LabelSuiteSharedSidebar;
+      return !sidebar || !sidebar.isIssueTrackerConfigured || sidebar.isIssueTrackerConfigured();
+    }
+
     function resend(r) {
       if (r.resending) return;
       r.resending = true;
@@ -676,7 +683,8 @@
           /* 06-03 §邊界情況：按之前已被自動送出，或另一位管理員先按 → 「這筆已經送出」，詳情更新成已送出。 */
           r.status = 'sent';
           showToast('這筆已經送出', 'info');
-        } else if (proto === 'resend-fail') {
+        } else if (proto === 'resend-fail' || !trackerConfigured()) {
+          /* 沒有設定議題追蹤時（tracker=off），按「重送」與議題追蹤沒有回應相同（07-05 Q23）。 */
           r.attempts += 1;
           r.lastFail = nowTime().slice(3);
           r.log.unshift({ time: nowTime(), action: '手動重送 · 失敗', actor: ADMIN_NAME });
