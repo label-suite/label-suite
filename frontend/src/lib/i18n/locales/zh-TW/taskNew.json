@@ -273,6 +273,19 @@
         "not_from_root": "路徑沒有從根開始，對不上任何一條完整路徑",
         "too_many_values": "不重複的值超過 500 個"
       }
+    },
+    "selector": {
+      "trigger": "選擇標籤",
+      "triggerCount": "已選 {{count}} 個 — 選擇標籤",
+      "title": "選擇階層標籤",
+      "close": "關閉標籤選擇器",
+      "search": "搜尋標籤名稱（含上層分類）",
+      "options": "可選標籤",
+      "noMatch": "找不到符合的標籤。",
+      "remove": "移除 {{path}}",
+      "added": "已新增 {{name}}，共已選 {{count}} 個",
+      "removed": "已移除 {{name}}，共已選 {{count}} 個",
+      "overLimit": "最多可選數量（{{max}}）大於可選節點數（{{count}}），視為不限。"
     }
   }
 }

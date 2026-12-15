@@ -273,6 +273,19 @@
         "not_from_root": "path doesn't start at a root and matches no full path",
         "too_many_values": "has more than 500 distinct values"
       }
+    },
+    "selector": {
+      "trigger": "Choose labels",
+      "triggerCount": "{{count}} selected — choose labels",
+      "title": "Choose hierarchical labels",
+      "close": "Close label selector",
+      "search": "Search label names (matches parent categories too)",
+      "options": "Available labels",
+      "noMatch": "No matching labels.",
+      "remove": "Remove {{path}}",
+      "added": "Added {{name}}, {{count}} selected",
+      "removed": "Removed {{name}}, {{count}} selected",
+      "overLimit": "Max selections ({{max}}) exceeds the {{count}} selectable nodes; treated as unlimited."
     }
   }
 }

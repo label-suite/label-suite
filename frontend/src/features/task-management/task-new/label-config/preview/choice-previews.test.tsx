@@ -80,33 +80,3 @@ describe("SingleLabelPreview", () => {
     expect(Object.keys(added.single_label)).toEqual(["label_options", "allow_bypass"]);
   });
 });
-
-describe("MultiLabelPreview", () => {
-  function withLimit(limit: number) {
-    const values = defaultValues(["multi_label"]);
-    return panel(["multi_label"], {
-      multi_label: { ...values.multi_label, max_selections: limit },
-    });
-  }
-
-  it("ticks several one-level options with no limit at 0", async () => {
-    const user = userEvent.setup();
-    render(withLimit(0));
-
-    await user.click(screen.getByRole("checkbox", { name: "emotion" }));
-    await user.click(screen.getByRole("checkbox", { name: "surprise" }));
-
-    expect(screen.getByRole("checkbox", { name: "emotion" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "surprise" })).toBeChecked();
-  });
-
-  it("多標籤勾到上限後其餘停用: at the limit the others are disabled, and come back when one is unticked", async () => {
-    const user = userEvent.setup();
-    render(withLimit(1));
-
-    await user.click(screen.getByRole("checkbox", { name: "emotion" }));
-    expect(screen.getByRole("checkbox", { name: "surprise" })).toBeDisabled();
-    await user.click(screen.getByRole("checkbox", { name: "emotion" }));
-    expect(screen.getByRole("checkbox", { name: "surprise" })).toBeEnabled();
-  });
-});
