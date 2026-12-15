@@ -139,7 +139,7 @@
 
   驗證：`E2E_BASE_URL=http://localhost:5761 E2E_API_URL=http://localhost:8761 pnpm --filter e2e test task-management/task-new-step-two.spec.ts`。[@frontend-developer]
 
-- [ ] 6.2 ledger 的 `owner`：只為兩層都完整驗同一個 ID 的情形在 `scenario-ledger.json` 加 `owner`（以實際標註為準；`03-02-S131`–`S134` 在 2.5 與 4.4 兩層都帶 ID，兩層都完整驗時要加，D9）。六條 `partial` 不在這裡動，由 ops 在驗收後處理（見 Workflow follow-up）。驗證：`node scripts/check-scenario-coverage.mjs --check-input` 通過；`pnpm check:scenarios --page 03-02 --kind NO_OWNER,OWNER_UNTAGGED,OWNER_NOT_NEEDED,MALFORMED,UNKNOWN_ID` 回報 0 個 finding。[@frontend-developer]
+- [x] 6.2 ledger 的 `owner`：只為兩層都完整驗同一個 ID 的情形在 `scenario-ledger.json` 加 `owner`（以實際標註為準；`03-02-S131`–`S134` 在 2.5 與 4.4 兩層都帶 ID，兩層都完整驗時要加，D9）。六條 `partial` 不在這裡動，由 ops 在驗收後處理（見 Workflow follow-up）。驗證：`node scripts/check-scenario-coverage.mjs --check-input` 通過；`pnpm check:scenarios --page 03-02 --kind NO_OWNER,OWNER_UNTAGGED,OWNER_NOT_NEEDED,MALFORMED,UNKNOWN_ID` 回報 0 個 finding。[@frontend-developer]
 
 ## 7. 開發文件：任務設定的片段表
 

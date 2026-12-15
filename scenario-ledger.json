@@ -1237,6 +1237,16 @@
       "note": "Both layers fully verify the Then; e2e owns it because strict UTF-8 decoding of the Big5 bytes runs in the real Web Worker."
     },
     {
+      "id": "03-02-S112",
+      "owner": "unit",
+      "note": "The backend case list verifies only the rule half; the frontend unit and component tests verify all three entry points (manual edit, settings content, dataset prefill), so unit owns it."
+    },
+    {
+      "id": "03-02-S160",
+      "owner": "unit",
+      "note": "The backend case list verifies only the rule half; the frontend component test verifies the settings-content entry refusing an empty tree and a coloured branch, so unit owns it."
+    },
+    {
       "id": "07-02-S08",
       "owner": "e2e",
       "note": "Both layers fully verify the Then; e2e owns it because deduplication across the address bar and the task list entry is only fully observable on the real route."
