@@ -50,7 +50,7 @@
 - **離開第二步的第 2、3 條接上真的設定內容區**（規格 03-02 §什麼時候才能離開第二步 第 2、3 條）
   - 取代 #760 Q2 的替身狀態，結清 S76 的畫面那一半；設定內容區的未儲存改動算進「改過東西」。第一步取消一種輸出類型只移除那一種的設定（S169）沿用既有行為。
 - **建立選項的宣告與整份設定的檢查**（system-design §這一單要後端做什麼；api-contract §getTaskCreationOptions、§共用的檢查規則）
-  - 不新增端點。`GET /api/v1/task-creation-options`（`getTaskCreationOptions`）回應**新增**必有欄位：`LabelTreeField` 的 `maxDepth`、`maxNodes`、`maxTextLength`；`TaskOutputSettings` 的 `templates`、`prefill`、`entitySource`；`TaskInputTypeOption` 的 `itemNameFallbacks`；新元件 `TaskSettingsTemplate`、`TaskPrefillDeclaration`、`TaskEntitySource` 與 `PrefillShape`。授權、標頭與錯誤（`401`、`403`、`405`、`406`、`500`）不變，沒有新錯誤碼。
+  - 不新增端點。`GET /api/v1/task-creation-options`（`getTaskCreationOptions`）回應**新增**必有欄位：`LabelTreeField` 的 `maxDepth`、`maxNodes`、`maxTextLength`；`TaskOutputSettings` 的 `template`、`prefill`、`entitySource`；`TaskCreationLimits` 的 `configFileMaxBytes`、`itemNameMaxLength`、`prefillDistinctValuesMax`；`TaskInputTypeOption` 的 `itemNameFallbacks`；新元件 `TaskSettingsTemplate`、`TaskPrefillDeclaration`、`TaskEntitySource` 與 `PrefillShape`。授權、標頭與錯誤（`401`、`403`、`405`、`406`、`500`）不變，沒有新錯誤碼。
   - 新宣告放在 `task` 模組既有的 `output_settings.json` 與 `creation_options.json`，以輸出類型或輸入類型為鍵（Hard Rule 5）；每份範本在每一種語言下都要通過檢查、帶著舊鍵（例如「顯示參考答案給標記者」）的範本讓服務起不來（Hard Rule 6）。
   - `SettingsProblemCode` 新增 `too_deep`、`too_many_nodes`、`branch_color`；新增檢查整份設定的純函式與 `ConfigProblemCode`（`selection_mismatch`、`item_names_invalid`、`source_mismatch` 等）。前後端以共用案例清單對齊；本單沒有端點回傳它們，建立任務前的重驗由 #762 呼叫。
   - 重新匯出 `backend/openapi.json` 與 `docs/diagrams/architecture/api.openapi.json`，重新產生 `frontend/src/api/generated/`。
@@ -70,7 +70,7 @@
 
 ### 會影響範圍的待決問題
 
-規劃階段的待決問題（system-analysis 待決 1–13 與矛盾 M1–M4、system-design 技術待決第 1–14 列、ui-design U1–U6）都由 clarification 決議，本 proposal 不替它們選邊。下列答案會改變範圍或 Capabilities，specs、design、tasks 依決議寫：
+規劃階段的待決問題（system-analysis 待決 1–13 與矛盾 M1–M4、system-design 技術待決第 1–14 列、ui-design U1–U6）已由 `clarification.md` Q1–Q25 決議（2026-12-15）：SA-3 選 a（Q2），範本每種一份、不保留組合範本（Q6），範圍與 Capabilities 都沒有因此改變。下列是撰寫 proposal 時標出的影響，specs、design、tasks 依決議寫：
 
 - **SA-3／M2**（單獨使用時既有實體的來源）：選 a、b 只改宣告的值；選 c 超出本單範圍（見上）。
 - **SA-4**（範本的內容與數量）：保留「實體辨識＋關係識別」組合範本時，回應要多一個跨輸出類型的範本宣告（純新增）。
@@ -89,20 +89,18 @@
 ### Modified Capabilities
 
 - `task-label-config`：來源：規格 03-02 §規格 › 設定標記方式 六個小節、§卡控機制 第二步各列、§邊界情況、§已確認決議 Q7、Q8。
-  - 修改「預覽的先後與標題固定」：實體辨識與關係識別同時選時是一塊整合預覽，不再是兩塊獨立預覽（S94–S100、S172、S174）。
-  - 修改「關係識別預覽的建構器」：實體由資料集帶入、唯讀高亮、選到非實體時提示、沒有既有實體時的 Q7 提示（S95、S101、S102、S182）。
-  - 修改「單一標籤與多標籤預覽」：多標籤改用可搜尋的階層選擇器（S113、S114）。
-  - 修改「面板的設定欄位依輸出類型的宣告產生」：多標籤的標籤選項是一棵樹，面板上方多項目對名稱卡（S103–S111、S136–S140）。
-  - 修改「第二步的設定檢查」與「檢查結果有固定的代碼與位置」：加上階層樹的上限與規則、整份設定的檢查與從根開始的位置（S112、S160、S75、S161）。
-  - 修改「自由文字預覽」：作答框的預填改由帶入統一處理，只做一次、手改後不再覆蓋（S121、S135）。
+  - 換名重寫（REMOVED 加 ADDED，因為舊的 Scenario 不再成立）：「面板的設定欄位依輸出類型的宣告產生」改為「面板的欄位依輸出類型的宣告產生」，多標籤的標籤選項是一棵樹；「預覽的先後與標題固定」改為「預覽依固定先後排列」，實體辨識與關係識別同時選時是一塊整合預覽。
+  - 修改「關係識別預覽的建構器」：實體來自資料集、S101、S102 在產品畫面上驗。
+  - 修改「單一標籤與多標籤預覽」：多標籤改用階層選擇器。
+  - 修改「自由文字預覽」：作答框的預填由帶入處理（S121）。
   - 修改「讀進帶舊設定的設定會清掉它」「自由文字沒有顯示參考答案的設定」「序列標註不接受允許重疊」：補上在設定內容區貼上、上傳並儲存的畫面那一半（S150、S152、S153）。
-  - 新增：階層樹的編輯、上限、鍵盤與播報；無法判定的預覽勾選；從資料集帶入預設值與資料錯誤；項目對名稱；設定檔工具（範本、上傳、兩種格式、儲存、錯誤位置、語言切換、來回不失真）；帶入的答案不外流負向規則。
-- `task-creation`：來源：規格 03-02 §什麼時候才能離開第二步 第 2、3 條、§業務流程「中途離開或重新整理」、§從資料集帶入 警示框；PRD §權限矩陣「03 新增任務」。
-  - 修改「離開第二步的三個條件」：第 2、3 條由真的設定內容區判斷，拿掉替身 Scenario（S76）。
-  - 修改「第二步的設定在換步與切換頁籤時保留」：把 S169 掛到既有的「取消一種輸出類型只移除那一種」，保留範圍加上項目對名稱、無法判定設定與實體來源記錄。
+  - 新增：整合預覽與實體來源記錄（S96–S100、S172）；單獨使用關係識別時實體唯讀（S94、S95、S174、S182）；階層標籤樹的編輯、刪除、上限與三個入口共用的檢查（S103、S109–S112、S160、S167）；階層選擇器（S104–S108、S113、S114、S166）；無法判定的預覽勾選與整合預覽的無法判定（S123–S130、S156）；從資料集帶入、形狀對應、只做一次與重帶、資料錯誤、位置超出、只讀輸出欄位、讀取中與失敗（S121、S131–S135、S157–S159、S162）；項目對名稱（S136–S140、S161、S168）；範本、上傳、設定內容、語言切換、來回不失真（S73–S75、S78、S141、S142、S170、S171、S183）；整份設定的檢查。
+- `task-creation`：來源：規格 03-02 §什麼時候才能離開第二步 第 2、3 條、§從資料集帶入 警示框；PRD §權限矩陣「03 新增任務」。
+  - 換名重寫：「離開第二步的三個條件」改為「第二步的下一步由三個條件決定」，第 2、3 條由真的設定內容區判斷，拿掉替身 Scenario（S76）。
+  - 修改「第二步的設定在換步與切換頁籤時保留」：保留範圍加上樹、項目對名稱、實體來源記錄與設定內容區的草稿；S169 另寫一個以設定內容驗的 Scenario，既有的「取消一種輸出類型只移除那一種」保留。
   - 修改「建立選項的內容、語言與標頭」與「建立選項由設定提供並在啟動時驗證」：回應多帶上限、範本、帶入形狀、實體來源與退回名稱，啟動時驗證新宣告。
-  - 修改「新增任務的內容只在記憶體並在離開時清掉」與「第一步不送出資料集且建立選項碰不到答案」：範圍擴到帶入的彙總與設定內容區的文字，帶入只讀用途是輸出的欄位。
-  - 修改「新增任務是只能開一個且會回報未儲存的工作頁籤」的「改過東西才回報未儲存」：設定內容區的未儲存改動也算。
+  - 修改「新增任務的內容只在記憶體並在離開時清掉」與「第一步不送出資料集且建立選項碰不到答案」：範圍擴到帶入的彙總、設定檔與設定內容區的草稿。
+  - 不修改「新增任務是只能開一個且會回報未儲存的工作頁籤」：能進第二步時第一步已經改過東西，設定內容區的未儲存改動不會改變它的判斷結果。
 
 不列為修改的既有 capability：
 
@@ -116,7 +114,7 @@
 
 - **後端**：`backend/app/modules/task/` 的 `service/creation.py`、`schemas.py`、`output_settings.json`、`creation_options.json` 修改，檢查規則擴充並新增整份設定的檢查（檔名依 system-design §元件清單）；`router.py` 不變。不動 `backend/app/core/`，沒有 migration、Celery 工作、稽核或跨模組取用。共用案例清單 `output_settings_cases.json` 擴充、新增 `task_config_cases.json`。
 - **前端**：`frontend/src/features/task-management/task-new/label-config/` 的 `settings/`、`preview/` 新增與修改元件，新開 `config-tools/`；`dataset/` 的 Worker 多一種「帶入」工作與訊息契約；`task-new-draft-store.ts`、`step-two-conditions.ts` 修改；`frontend/src/api/generated/` 重新產生；`taskNew` 語言檔（`zh-TW`、`en`）。元件位置照 ui-design §元件樹；不動共用層。
-- **相依套件**：視技術待決第 4 列決議，前端可能以 `pnpm add yaml` 新增一個 YAML 解析器。
+- **相依套件**：前端以 `pnpm add yaml` 新增 YAML 解析器（clarification「交給後續產出」，見 design）。
 - **文件**：常駐文件依實作校正：`backend-modules.mdx`（system-design §常駐文件異動）、`endpoint-authorization.mdx`（api-contract §常駐文件異動）、`frontend-routes.mdx`（ui-design §常駐文件異動，規劃時已先寫入）；`error-codes.mdx` 不改，字典與 ER 不動。`docs/development/architecture.mdx` §任務設定 的片段表補回關係識別的實體來源記錄並註明只在整合模式。`design/system/components/button.md`、`design/system/design-gaps.md` 視 U1、U2 決議更新。
 - **測試**：後端單元測試（新宣告的載入驗證、範本逐語言檢查、階層樹與整份設定的檢查依案例清單參數化）與端點整合測試（新欄位的形狀、語言、授權不變）；前端單元測試（同一份案例清單、帶入的合併與對應、答案不外流負向測試、兩種格式來回不失真的性質測試）、元件測試（樹、選擇器、無法判定、名稱卡、工具卡、離開條件）；e2e 走第一步到第二步的設定與帶入主要旅程。
 - **驗收移交**：`ops` 把 `scenario-ledger.json` 的 `03-02-S76`、`S150`、`S152`、`S153`、`S101`、`S102` 由本單結清。
