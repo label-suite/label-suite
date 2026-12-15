@@ -68,7 +68,7 @@ export interface TaxonomyTreeRowProps {
 }
 
 const ACTIONS_CLASSES =
-  "flex shrink-0 items-center gap-1 opacity-0 transition-opacity duration-(--dur-fast) group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none";
+  "flex shrink-0 items-center gap-1 max-[480px]:flex-wrap opacity-0 transition-opacity duration-(--dur-fast) group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none";
 
 /** Props of {@link RowLead}. */
 interface RowLeadProps {
@@ -219,7 +219,7 @@ export function TaxonomyTreeRow({
         if (event.target === event.currentTarget) actions.onKeyDown(event);
       }}
     >
-      <div className="group/row flex items-center gap-(--space-xs) rounded-(--radius-sm) px-1 py-1 hover:bg-muted">
+      <div className="group/row flex items-center gap-(--space-xs) rounded-(--radius-sm) px-1 py-1 hover:bg-muted max-[480px]:flex-wrap">
         <RowLead
           node={node}
           label={label}
@@ -227,7 +227,7 @@ export function TaxonomyTreeRow({
           descendants={descendants}
           actions={actions}
         />
-        <span className="flex min-w-0 flex-1 items-center gap-(--space-xs)">
+        <span className="flex min-w-0 flex-1 items-center gap-(--space-xs) max-[480px]:basis-0">
           <Input
             value={node.name}
             placeholder={t("labelConfig.tree.namePlaceholder")}
@@ -249,7 +249,7 @@ export function TaxonomyTreeRow({
           placeholder={t("labelConfig.tree.idPlaceholder")}
           aria-label={t("labelConfig.tree.idLabel", { name: node.name })}
           data-testid="taxonomy-node-id-input"
-          className="h-8 w-32 border-transparent font-mono text-(length:--text-label) text-muted-foreground hover:border-input"
+          className="h-8 w-32 max-[480px]:w-full border-transparent font-mono text-(length:--text-label) text-muted-foreground hover:border-input"
           onChange={(event) => {
             actions.onSetId(event.target.value);
           }}
@@ -282,7 +282,7 @@ function RowButton({ label, testId, disabled = false, onClick, children }: RowBu
       type="button"
       variant="neutral-outline"
       size="xs"
-      className="size-7 p-0"
+      className="size-7 p-0 max-[480px]:size-9"
       aria-label={label}
       title={label}
       data-testid={testId}

@@ -570,4 +570,26 @@ test.describe("工具卡與選擇器的版面", () => {
       await panel.getByTestId("taxonomy-preview-option").last().click({ trial: true });
     });
   }
+
+  test("390: a tree row wraps to the name, then the id, then 36px buttons, without overlap", async ({
+    page,
+  }) => {
+    await arrive(page, PHONE);
+    await reachStepTwo(page, [["分類", "radio", "多標籤"]], datasetUpload("array"));
+
+    const row = page.getByTestId("taxonomy-treeitem").first();
+    const name = await boxOf(row.getByTestId("taxonomy-node-name-input"));
+    const id = await boxOf(row.getByTestId("taxonomy-node-id-input"));
+    expect(name.width).toBeGreaterThan(100);
+    expect(id.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
+    const buttons = row.getByRole("button", {
+      name: /^(新增子標籤至|在後方新增同層標籤|上移|下移|刪除) /,
+    });
+    for (const button of await buttons.all()) {
+      const box = await boxOf(button);
+      expect(box.width).toBeCloseTo(36, 0);
+      expect(box.height).toBeCloseTo(36, 0);
+      expect(box.y).toBeGreaterThanOrEqual(id.y + id.height - 1);
+    }
+  });
 });

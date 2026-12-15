@@ -68,6 +68,21 @@ describe("TaxonomyTreeField", () => {
     expect(screen.getByRole("button", { name: "新增根標籤" })).toBeInTheDocument();
   });
 
+  it("樹的節點列 手機 390: the row wraps, the id and the 36px buttons drop below the name", () => {
+    setup();
+
+    const row = within(item("emotion")).getByTestId("taxonomy-node-name-input").closest("div");
+    expect(row).toHaveClass("max-[480px]:flex-wrap");
+    expect(screen.getByRole("textbox", { name: "節點 ID emotion" })).toHaveClass(
+      "max-[480px]:w-full",
+    );
+    for (const name of ["新增子標籤至", "在後方新增同層標籤", "上移", "下移", "刪除"]) {
+      expect(within(item("emotion")).getByRole("button", { name: `${name} emotion` })).toHaveClass(
+        "max-[480px]:size-9",
+      );
+    }
+  });
+
   it("[03-02-S103] builds three levels with unique ids and announces each step", async () => {
     const { user, tree } = setup([]);
     const announced: string[] = [];
