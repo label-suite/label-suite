@@ -53,7 +53,7 @@
   - 擴充 `output_settings_cases.json`：`source_output` 的兩條各一正一反。
   - 先寫測試：`backend/tests/unit/task/test_output_settings.py` 加 spec「進階宣告不合規則時服務起不來」的 `output_settings.json` 那幾例（9 層範本、範本帶 `show_reference_to_annotator`、範本英文說明空字串、`maxNodes` 為 0、`sentence` 形狀、`seeds` 指向不存在的欄位、`entitySource.outputType` 是自己、`entitySource.key` 撞欄位 key）各一例且錯誤列出全部問題；正式宣告載入成功、每一份範本在兩種語言下都沒有問題、只有 `relation_identification` 有 `entitySource` 且它的 `prefill.shapes` 有 `triples`；「宣告裡的參考答案鍵只是要移除的舊鍵」加上 `free_text` 的範本不含 `show_reference`、`show_reference_to_annotator`。
   - 驗證：`cd backend && uv run pytest tests/unit/task/test_output_settings.py tests/unit/task/test_output_settings_cases.py tests/unit/test_size_limits.py`；`uv run mypy --strict app`。[@backend-developer]
-- [ ] 1.3 項目對的退回名稱與三個新上限（sd §這一單要後端做什麼 第 5、10 列、§載入時多加的驗證 最後一段；api-contract §`TaskInputTypeOption`、§`TaskCreationLimits`；Q15、Q17、Q18）：
+- [x] 1.3 項目對的退回名稱與三個新上限（sd §這一單要後端做什麼 第 5、10 列、§載入時多加的驗證 最後一段；api-contract §`TaskInputTypeOption`、§`TaskCreationLimits`；Q15、Q17、Q18）：
   - 修改 `backend/app/modules/task/creation_options.py`：`InputTypeEntry` 多 `item_name_fallbacks`（依語言），`from_data` 驗證個數等於 `inputFieldCount`、每一種語言都有非空的字、`inputFieldCount` 大於 1 時一定要有；常數 `CONFIG_FILE_MAX_BYTES = 1_048_576`、`ITEM_NAME_MAX_LENGTH = 100`、`PREFILL_DISTINCT_VALUES_MAX = 500`。
   - 修改 `backend/app/modules/task/creation_options.json`：`item_pair` 的 `itemNames` 是「句子 A」「句子 B」／`Sentence A`、`Sentence B`。
   - 先寫測試：`backend/tests/unit/task/test_creation_options.py` 加「`item_pair` 的 `itemNames` 只有一個時建構失敗」「缺英文時建構失敗」「`inputFieldCount` 為 2 卻沒有 `itemNames` 時建構失敗」；正式設定建構成功。

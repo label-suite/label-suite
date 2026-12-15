@@ -15,8 +15,11 @@ from typing import Any
 import pytest
 
 from app.modules.task.creation_options import (
+    CONFIG_FILE_MAX_BYTES,
     DATASET_FILE_MAX_BYTES,
     DATASET_MIN_RECORDS,
+    ITEM_NAME_MAX_LENGTH,
+    PREFILL_DISTINCT_VALUES_MAX,
     TASK_CREATION_OPTIONS,
     TASK_NAME_MAX_LENGTH,
     TaskCreationOptions,
@@ -212,3 +215,51 @@ def test_the_error_names_every_problem_at_once() -> None:
     message = str(raised.value)
     for named in ("legacy_type", "selection", "inputFieldCount", "Text", "body"):
         assert named in message
+
+
+def test_the_shipped_item_name_fallbacks_and_new_limits() -> None:
+    single, pair = TASK_CREATION_OPTIONS.input_types()
+
+    assert single.item_name_fallbacks is None
+    assert single.item_names("en") is None
+    assert pair.item_names("zh-TW") == ("句子 A", "句子 B")
+    assert pair.item_names("en") == ("Sentence A", "Sentence B")
+    assert (CONFIG_FILE_MAX_BYTES, ITEM_NAME_MAX_LENGTH, PREFILL_DISTINCT_VALUES_MAX) == (
+        1_048_576,
+        100,
+        500,
+    )
+
+
+def _pair(item_names: Any) -> dict[str, Any]:
+    data = copy.deepcopy(_valid())
+    pair: dict[str, Any] = {"key": "pair", "name": _names(), "inputFieldCount": 2}
+    if item_names is not None:
+        pair["itemNames"] = item_names
+    data["inputTypes"].append(pair)
+    return data
+
+
+@pytest.mark.parametrize(
+    ("item_names", "named"),
+    [
+        ([_names("甲", "A")], "inputTypes[1] itemNames is not a list of 2"),
+        ([_names("甲", "A"), {"zh-TW": "乙"}], "inputTypes[1] itemNames[1] has no en name"),
+        ([_names("甲", "A"), _names("乙", "")], "inputTypes[1] itemNames[1] has no en name"),
+        (None, "inputTypes[1] takes 2 input fields but has no itemNames"),
+        ("A, B", "inputTypes[1] itemNames is not a list of 2"),
+    ],
+)
+def test_item_names_that_break_a_rule_refuse_to_build(item_names: Any, named: str) -> None:
+    """Scenario: 進階宣告不合規則時服務起不來 (creation_options.json)."""
+    with pytest.raises(TaskCreationOptionsError) as raised:
+        TaskCreationOptions.from_data(_pair(item_names), STAND_IN)
+
+    assert named in str(raised.value)
+
+
+def test_item_names_build_and_follow_the_language() -> None:
+    options = TaskCreationOptions.from_data(_pair([_names("甲", "A"), _names("乙", "B")]), STAND_IN)
+
+    assert options.input_types()[1].item_names("en") == ("A", "B")
+    assert options.input_types()[0].item_names("en") is None

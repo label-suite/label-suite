@@ -22,9 +22,12 @@ from app.core.i18n import SUPPORTED_LOCALES
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG, OutputTypeCatalog
 
 __all__ = [
+    "CONFIG_FILE_MAX_BYTES",
     "CREATION_OPTIONS_FILE",
     "DATASET_FILE_MAX_BYTES",
     "DATASET_MIN_RECORDS",
+    "ITEM_NAME_MAX_LENGTH",
+    "PREFILL_DISTINCT_VALUES_MAX",
     "TASK_CREATION_OPTIONS",
     "TASK_NAME_MAX_LENGTH",
     "AutoInputGuessEntry",
@@ -46,6 +49,15 @@ DATASET_FILE_MAX_BYTES = 200 * 1024 * 1024
 
 DATASET_MIN_RECORDS = 2
 """The fewest records the merged dataset may have."""
+
+CONFIG_FILE_MAX_BYTES = 1_048_576
+"""The largest settings file step two reads, in bytes; a larger one is not read."""
+
+ITEM_NAME_MAX_LENGTH = 100
+"""The most code points of each item-pair name in the task settings."""
+
+PREFILL_DISTINCT_VALUES_MAX = 500
+"""The most distinct values a single-label column may seed; one more is a data error."""
 
 Selection = Literal["single", "multiple"]
 """How the output types of one category are chosen: one of them, or any number."""
@@ -87,15 +99,29 @@ class InputTypeEntry:
         key: The stable key, the task configuration's ``input_type``.
         names: The name in each supported language.
         input_field_count: How many input fields it takes exactly; positive.
+        item_name_fallbacks: One name per input field, each in every supported language,
+            used when the dataset gives none; ``None`` when the input type has no item
+            names. Present whenever it takes more than one input field.
     """
 
     key: str
     names: Mapping[str, str]
     input_field_count: int
+    item_name_fallbacks: tuple[Mapping[str, str], ...] | None = None
 
     def name(self, locale: str) -> str:
         """Return the name in ``locale``; ``KeyError`` for an unsupported one."""
         return self.names[locale]
+
+    def item_names(self, locale: str) -> tuple[str, ...] | None:
+        """Return the fallback item names in ``locale``, or ``None`` when it has none.
+
+        Raises:
+            KeyError: ``locale`` is not supported.
+        """
+        if self.item_name_fallbacks is None:
+            return None
+        return tuple(names[locale] for names in self.item_name_fallbacks)
 
 
 @dataclass(frozen=True)
@@ -178,6 +204,27 @@ def _check_categories(
     return entries
 
 
+def _names_in_every_language(where: str, names: object, problems: list[str]) -> None:
+    for locale in SUPPORTED_LOCALES:
+        name = names.get(locale) if isinstance(names, Mapping) else None
+        if not isinstance(name, str) or not name.strip():
+            problems.append(f"{where} has no {locale} name")
+
+
+def _check_item_names(where: str, entry: Mapping[str, Any], problems: list[str]) -> None:
+    count = entry.get("inputFieldCount")
+    names = entry.get("itemNames")
+    if names is None:
+        if isinstance(count, int) and count > 1:
+            problems.append(f"{where} takes {count} input fields but has no itemNames")
+        return
+    if not isinstance(names, list) or len(names) != count:
+        problems.append(f"{where} itemNames is not a list of {count} names")
+        return
+    for index, item in enumerate(names):
+        _names_in_every_language(f"{where} itemNames[{index}]", item, problems)
+
+
 def _check_input_types(raw: list[Any], problems: list[str]) -> list[Mapping[str, Any]]:
     entries: list[Mapping[str, Any]] = []
     for index, item in enumerate(raw):
@@ -188,6 +235,7 @@ def _check_input_types(raw: list[Any], problems: list[str]) -> list[Mapping[str,
         entries.append(entry)
         if not _is_positive(entry.get("inputFieldCount")):
             problems.append(f"{where} inputFieldCount is not a positive integer")
+        _check_item_names(where, entry, problems)
     _repeats("inputTypes", [entry.get("key") for entry in entries], problems)
     return entries
 
@@ -215,6 +263,13 @@ def _check_guess(raw: object, problems: list[str]) -> Mapping[str, Any]:
 
 def _names(entry: Mapping[str, Any]) -> Mapping[str, str]:
     return {locale: str(entry["name"][locale]) for locale in SUPPORTED_LOCALES}
+
+
+def _item_names(entry: Mapping[str, Any]) -> tuple[Mapping[str, str], ...] | None:
+    names = entry.get("itemNames")
+    if names is None:
+        return None
+    return tuple({locale: str(item[locale]) for locale in SUPPORTED_LOCALES} for item in names)
 
 
 def _selection(value: object) -> Selection:
@@ -257,8 +312,10 @@ class TaskCreationOptions:
                 supported language has no name; a selection is not ``single`` or
                 ``multiple``; a category refers to a key outside the catalog; a catalog key
                 is in no category or in more than one; a count is not a positive integer;
-                or a cue is empty, not lower-case or repeated. The message names every
-                problem found.
+                a cue is empty, not lower-case or repeated; or an input type's
+                ``itemNames`` is missing while it takes more than one input field, is not
+                one name per input field, or misses a supported language. The message
+                names every problem found.
         """
         if not isinstance(data, Mapping):
             raise TaskCreationOptionsError("the creation options are not an object")
@@ -283,6 +340,7 @@ class TaskCreationOptions:
                     key=str(entry["key"]),
                     names=_names(entry),
                     input_field_count=int(entry["inputFieldCount"]),
+                    item_name_fallbacks=_item_names(entry),
                 )
                 for entry in input_types
             ),
