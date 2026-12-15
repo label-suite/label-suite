@@ -8,6 +8,8 @@ import { BypassChip, BypassRow } from "./bypass-tick";
 import { MarkedSpanList } from "./marked-span-list";
 import { BYPASS_KEY } from "./output-preview-registry";
 import { prefillWhile, type OutputPreviewProps } from "./output-preview-props";
+import { PrefillErrorList } from "./prefill-error-list";
+import { prefilledSpans } from "./prefill-values";
 import { colorFor, labelsOf, snapUnitOf, sourceText, spanFieldKeys } from "./preview-source";
 import { RelationBuilder } from "./relation-builder";
 import { prefilledTriples, relationTypesOf, type TextSlot } from "./relation-triples";
@@ -22,6 +24,11 @@ export interface EntityRelationPreviewProps {
   entity: OutputPreviewProps;
   /** The preview props of the type taking its entities (relation identification). */
   relation: OutputPreviewProps;
+}
+
+/** The props without the prefilled value while the entity tick is on (S128). */
+function prefillOff(props: OutputPreviewProps, bypassed: boolean): OutputPreviewProps {
+  return { ...props, prefill: prefillWhile(props.prefill, bypassed) };
 }
 
 /** Props of {@link UnifiedBody}. */
@@ -40,7 +47,12 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
   const labels = labelsOf(entity.type.settings[spanFieldKeys(entity).labels]);
   const source = sourceText(entity.record, t("labelConfig.preview.sequenceSample"));
   const text = source.kind === "text" ? source.text : "";
-  const marks = useEntityMarks(text, snapUnitOf(entity), entity.locale);
+  const marks = useEntityMarks(
+    text,
+    snapUnitOf(entity),
+    entity.locale,
+    prefilledSpans(entity.prefill?.value),
+  );
   const [selection, setSelection] = useState<TextSlot | null>(null);
   const relationPrefill = prefillWhile(relation.prefill, relationTick.on);
 
@@ -60,6 +72,9 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
           testId="sequence-source-text"
         />
       )}
+      <PrefillErrorList
+        rejected={[...(entity.prefill?.rejected ?? []), ...(relation.prefill?.rejected ?? [])]}
+      />
       <TypeChips
         title={t("labelConfig.preview.entityTypes")}
         labels={labels}
@@ -122,8 +137,8 @@ export function EntityRelationPreview({ entity, relation }: EntityRelationPrevie
       <h4 className="text-(length:--text-caption) font-bold text-foreground">{title}</h4>
       <BypassRegion tick={entityTick}>
         <UnifiedBody
-          entity={entity}
-          relation={entityTick.on ? { ...relation, prefill: undefined } : relation}
+          entity={prefillOff(entity, entityTick.on)}
+          relation={prefillOff(relation, entityTick.on)}
           relationTick={relationTick}
         />
       </BypassRegion>

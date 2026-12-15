@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useDataProblemMessage } from "../use-data-problem-message";
 import type { OutputPreviewProps } from "./output-preview-props";
+import { prefilledSelection } from "./prefill-values";
 import { selectorNodes } from "./selector-nodes";
 import { TaxonomySelector } from "./taxonomy-selector";
 
@@ -12,28 +14,22 @@ function limitOf(props: OutputPreviewProps): number {
   return typeof value === "number" && value > 0 ? value : 0;
 }
 
-/** Props of {@link MultiLabelPreview}. */
-export interface MultiLabelPreviewProps extends OutputPreviewProps {
-  /** The ids selected when the preview starts; the prefill's first record (#761). */
-  initialSelected?: readonly string[];
-  /** Lines below the trigger: the prefill's data errors and S157's sentence. */
-  errors?: readonly string[];
-}
-
 /**
  * The multi-label preview (ui-design §階層選擇器; spec task-label-config
  * 「單一標籤與多標籤預覽」「階層選擇器」): the searchable tree selector. The
  * selection is trial state of this preview only; it follows nodes by id, so
  * a leaf that becomes a branch stays selected (S109) and a deleted node drops
- * out of the selection (S167).
+ * out of the selection (S167). It starts on the preview record's prefilled
+ * selection, never cut to the limit (S157); the prefill's data problems are
+ * the lines below the trigger (S158, S159, E4).
  */
-export function MultiLabelPreview({
-  initialSelected = [],
-  errors = [],
-  ...props
-}: MultiLabelPreviewProps) {
+export function MultiLabelPreview(props: OutputPreviewProps) {
   const { t } = useTranslation("taskNew");
-  const [selected, setSelected] = useState<readonly string[]>(initialSelected);
+  const message = useDataProblemMessage();
+  const errors = (props.prefill?.problems ?? []).map(message);
+  const [selected, setSelected] = useState<readonly string[]>(() =>
+    prefilledSelection(props.prefill?.value),
+  );
   const nodes = selectorNodes(props);
   const known = new Set(nodes.map((node) => node.id));
   const live = selected.filter((id) => known.has(id));

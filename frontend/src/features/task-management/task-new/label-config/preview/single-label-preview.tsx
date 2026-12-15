@@ -3,18 +3,24 @@ import { useState } from "react";
 import { paintColor } from "../entity-palette";
 import { AnswerChip } from "./answer-chip";
 import type { OutputPreviewProps } from "./output-preview-props";
+import { prefilledText } from "./prefill-values";
 import { labelOptions } from "./preview-source";
 
 /**
  * The single label preview (ui-design §八種預覽互動「單一標籤」): a row of large
  * chips with a round mark; one at most is chosen, and pressing the chosen
  * one clears it. The choice is trial state only, never written to settings.
+ * It starts on the prefilled value when that is one of the options (S131).
  */
 export function SingleLabelPreview(props: OutputPreviewProps) {
-  const [chosen, setChosen] = useState<string | null>(null);
+  const options = labelOptions(props);
+  const [chosen, setChosen] = useState<string | null>(() => {
+    const prefilled = prefilledText(props.prefill?.value);
+    return options.some((label) => label.name === prefilled) ? prefilled : null;
+  });
   return (
     <div role="group" aria-label={props.type.name} className="flex flex-wrap gap-(--space-sm)">
-      {labelOptions(props).map((label) => (
+      {options.map((label) => (
         <AnswerChip
           key={label.name}
           color={paintColor(label.color)}

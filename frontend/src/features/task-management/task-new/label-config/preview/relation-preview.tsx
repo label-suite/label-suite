@@ -5,6 +5,7 @@ import { Separator } from "@/components/ui/separator";
 
 import type { SpanRange } from "../span-rules";
 import type { OutputPreviewProps } from "./output-preview-props";
+import { PrefillErrorList } from "./prefill-error-list";
 import { sourceText } from "./preview-source";
 import { RelationBuilder } from "./relation-builder";
 import { RelationEntityNotice } from "./relation-entity-notice";
@@ -66,6 +67,7 @@ export function RelationPreview(props: OutputPreviewProps) {
           }}
         />
       )}
+      <PrefillErrorList rejected={props.prefill?.rejected ?? []} />
       <Separator />
       <RelationBuilder
         name={props.type.name}

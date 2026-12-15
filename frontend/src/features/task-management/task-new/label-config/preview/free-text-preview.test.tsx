@@ -5,7 +5,12 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { chosenOf, defaultValues, previewRecord } from "../label-config.test-helper";
+import {
+  chosenOf,
+  defaultValues,
+  previewPrefillOf,
+  previewRecord,
+} from "../label-config.test-helper";
 import type { OutputSettingsValue } from "../output-config";
 import type { PreviewRecord } from "../preview-text";
 import { LabelPreviewPanel } from "./label-preview-panel";
@@ -65,13 +70,18 @@ describe("FreeTextPreview", () => {
     expect(screen.queryByText("請閱讀以下內容")).toBeNull();
   });
 
-  it("[03-02-S120] prefills the answer from the first Output column only", () => {
-    panel(
-      ["free_text"],
-      previewRecord(
-        { text: "輸入", context: "背景", answer: "標準回答" },
-        { text: "input", context: "evidence", answer: "output" },
-      ),
+  it("[03-02-S120] prefills the answer from the prefilled Output column", () => {
+    render(
+      <LabelPreviewPanel
+        chosen={chosenOf(["free_text"])}
+        record={previewRecord(
+          { text: "輸入", context: "背景", answer: "標準回答" },
+          { text: "input", context: "evidence", answer: "output" },
+        )}
+        inputFieldCount={1}
+        locale="zh-TW"
+        prefill={previewPrefillOf({ free_text: { value: { shape: "label", value: "標準回答" } } })}
+      />,
     );
 
     expect(answer()).toHaveValue("標準回答");

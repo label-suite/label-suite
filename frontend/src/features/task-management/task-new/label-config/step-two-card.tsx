@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import { StepCard, type StepCardProps } from "../basic-info-card";
+import type { PreviewPrefill } from "./draft-preview";
 import type { PreviewRecord } from "./preview-text";
 import { LabelConfigWorkspace } from "./label-config-workspace";
 import { PrefillStatus } from "./prefill-status";
@@ -33,6 +34,8 @@ export interface StepTwoCardProps {
   itemNames?: ItemPairNamesCardProps | null;
   /** The dataset prefill's status and progress; idle when absent. */
   prefill?: { status: PrefillState; progress: number };
+  /** What the previews start from after a prefill; absent, the defaults. */
+  previewPrefill?: PreviewPrefill;
 }
 
 /**
@@ -50,6 +53,7 @@ export function StepTwoCard({
   onChange,
   itemNames = null,
   prefill = IDLE,
+  previewPrefill,
 }: StepTwoCardProps) {
   const { t, i18n } = useTranslation("taskNew");
   const reading = prefill.status === "reading";
@@ -78,6 +82,7 @@ export function StepTwoCard({
               inputFieldCount={inputFieldCount}
               locale={i18n.language}
               itemNames={itemNames?.names ?? []}
+              prefill={previewPrefill}
             />
           }
         />

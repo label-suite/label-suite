@@ -2,8 +2,9 @@ import { useTranslation } from "react-i18next";
 
 import { FieldError } from "@/components/field-error";
 
-import type { DataProblem, StepTwoReason } from "../step-two-conditions";
+import type { StepTwoReason } from "../step-two-conditions";
 import type { ChosenOutputType } from "../step-two-state";
+import { useDataProblemMessage } from "../use-data-problem-message";
 import type { SettingsProblem } from "../validate-label-config";
 
 /** Props of {@link StepTwoBlocker}. */
@@ -62,24 +63,11 @@ function useProblemMessage() {
   };
 }
 
-/** The data problem's sentence (ui-design §文案「資料錯誤」「超過最多可選數量」; Q7). */
-function useDataMessage() {
-  const { t } = useTranslation("taskNew");
-  return (problem: DataProblem): string =>
-    problem.kind === "too_many_selected"
-      ? t("labelConfig.dataError.tooManySelected", problem)
-      : t("labelConfig.dataError.row", {
-          row: problem.row,
-          column: problem.column,
-          reason: t(`labelConfig.dataError.reasons.${problem.code}`),
-        });
-}
-
 /** The sentence for a reason, before the panel prefix; and the type it belongs to. */
 function useReasonMessage(chosen: readonly ChosenOutputType[]) {
   const { t } = useTranslation("taskNew");
   const problemMessage = useProblemMessage();
-  const dataMessage = useDataMessage();
+  const dataMessage = useDataProblemMessage();
   return (reason: StepTwoReason): { message: string; type: ChosenOutputType | undefined } => {
     const typeOf = (key: string | null) => chosen.find((entry) => entry.key === key);
     switch (reason.kind) {

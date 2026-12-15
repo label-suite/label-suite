@@ -85,6 +85,31 @@ describe("BypassArea", () => {
     );
   });
 
+  it("[03-02-S125] (prefill half) unticking applies the prefilled preselection again", async () => {
+    const user = userEvent.setup();
+    render(
+      <LabelPreviewPanel
+        chosen={chosenOf(["single_label"])}
+        record={RECORD}
+        inputFieldCount={1}
+        locale="zh-TW"
+        prefill={previewPrefillOf({
+          single_label: { value: { shape: "label", value: "positive" } },
+        })}
+      />,
+    );
+    const positive = () =>
+      within(region("單一標籤")).getByRole("button", { name: "positive", hidden: true });
+    expect(positive()).toHaveAttribute("aria-pressed", "true");
+    const tick = within(region("單一標籤")).getByRole("button", { name: "無法判定 (Bypass)" });
+
+    await user.click(tick);
+    expect(positive()).toHaveAttribute("aria-pressed", "false");
+    await user.click(tick);
+
+    expect(positive()).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("[03-02-S126] turning the switch off removes the tick and frees the preview", async () => {
     const user = userEvent.setup();
     const values = defaultValues(["single_label"]);

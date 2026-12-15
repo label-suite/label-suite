@@ -17,6 +17,8 @@ export interface RegressionSliderProps {
   step: number;
   /** The dimension's data colour. */
   color: string;
+  /** Where it starts, the prefilled value (clamped); null starts in the middle. */
+  initial?: number | null;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -43,9 +45,10 @@ const MOVES: Readonly<Record<string, number>> = {
  * while dragged; otherwise its step is "any", so a typed fraction shows as
  * typed (the prototype's `regression-slider-input`).
  */
-function useSliderValue(min: number, max: number, step: number) {
-  const [value, setValue] = useState((min + max) / 2);
-  const [typed, setTyped] = useState(String((min + max) / 2));
+function useSliderValue(min: number, max: number, step: number, initial: number | null) {
+  const start = initial === null ? (min + max) / 2 : clamp(initial, min, max);
+  const [value, setValue] = useState(start);
+  const [typed, setTyped] = useState(String(start));
   const [dragging, setDragging] = useState(false);
   const show = (next: number) => {
     setValue(next);
@@ -89,11 +92,18 @@ function useSliderValue(min: number, max: number, step: number) {
 /**
  * One dimension's slider row (ui-design §八種預覽互動「單維度」): the minimum,
  * a native range slider with the current value above its thumb, and a number
- * box. It starts in the middle.
+ * box. It starts at the prefilled value, or in the middle without one.
  */
-export function RegressionSlider({ name, min, max, step, color }: RegressionSliderProps) {
+export function RegressionSlider({
+  name,
+  min,
+  max,
+  step,
+  color,
+  initial = null,
+}: RegressionSliderProps) {
   const { t } = useTranslation("taskNew");
-  const slider = useSliderValue(min, max, step);
+  const slider = useSliderValue(min, max, step, initial);
   const share = ((slider.value - min) / (max - min)) * 100;
 
   return (

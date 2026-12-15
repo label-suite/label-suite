@@ -2,6 +2,8 @@ import { useTranslation } from "react-i18next";
 
 import { MarkedSpanList } from "./marked-span-list";
 import type { OutputPreviewProps } from "./output-preview-props";
+import { PrefillErrorList } from "./prefill-error-list";
+import { prefilledSpans } from "./prefill-values";
 import { colorFor, labelsOf, snapUnitOf, sourceText, spanFieldKeys } from "./preview-source";
 import { OmittedSource, TypeChips } from "./span-parts";
 import { SpanText } from "./span-text";
@@ -19,7 +21,12 @@ export function EntityRecognitionPreview(props: OutputPreviewProps) {
   const labels = labelsOf(props.type.settings[spanFieldKeys(props).labels]);
   const source = sourceText(props.record, t("labelConfig.preview.sequenceSample"));
   const text = source.kind === "text" ? source.text : "";
-  const marks = useEntityMarks(text, snapUnitOf(props), props.locale);
+  const marks = useEntityMarks(
+    text,
+    snapUnitOf(props),
+    props.locale,
+    prefilledSpans(props.prefill?.value),
+  );
 
   return (
     <div className="flex flex-col gap-(--space-sm)">
@@ -37,6 +44,7 @@ export function EntityRecognitionPreview(props: OutputPreviewProps) {
           testId="sequence-source-text"
         />
       )}
+      <PrefillErrorList rejected={props.prefill?.rejected ?? []} />
       <TypeChips
         title={t("labelConfig.preview.entityTypes")}
         labels={labels}
