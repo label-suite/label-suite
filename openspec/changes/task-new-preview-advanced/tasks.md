@@ -63,7 +63,7 @@
   - 新增 `backend/tests/unit/task/task_config_cases.json`（形狀照 D5：`selection`、`declarations`、`itemNameFallbacks`、`document`、`expected`）：八個 `ConfigProblemCode` 各一正一反；`item_names` 101 字判 `item_names_invalid`、`""` 不是錯誤；包住片段問題時路徑接在 `["outputs", i, "config"]` 之後；spec「問題清單從整份設定的根開始」「實體來源記錄與選擇不一致時判錯」「同一種輸出類型出現兩次時判錯」三例。新增轉換輔助 `backend/tests/unit/task/task_config_case_support.py`。
   - 先寫測試：`backend/tests/unit/task/test_task_config_cases.py` 以 parametrize 逐筆比對；確認檢查後輸入沒有被改動。
   - 驗證：`cd backend && uv run pytest tests/unit/task/test_task_config_cases.py tests/unit/test_size_limits.py`；`uv run mypy --strict app`。[@backend-developer]
-- [ ] 1.5 回應帶上進階宣告（sd §元件清單 Service、Schemas 列；api-contract §Response、§範例；spec `task-creation`「建立選項的內容、語言與標頭」「建立選項由設定提供並在啟動時驗證」「第一步不送出資料集且建立選項碰不到答案」）：
+- [x] 1.5 回應帶上進階宣告（sd §元件清單 Service、Schemas 列；api-contract §Response、§範例；spec `task-creation`「建立選項的內容、語言與標頭」「建立選項由設定提供並在啟動時驗證」「第一步不送出資料集且建立選項碰不到答案」）：
   - `backend/app/modules/task/schemas.py`：`LabelTreeField` 多三個上限；`TaskOutputSettings` 多 `template`（`dict[str, object] | None`，不用 `Any`）、`prefill`、`entity_source`；新增 `TaskPrefillDeclaration`、`TaskEntitySource`、`PrefillShape`；`TaskInputTypeOption` 多 `item_name_fallbacks`；`TaskCreationLimits` 多三個上限。
   - `backend/app/modules/task/service/creation.py`：組 `TaskOutputSettings` 時帶 `template`（`text` 值取請求語言）、`prefill`、`entity_source`；組輸入類型時帶 `item_name_fallbacks`；`limits` 帶三個常數。
   - 先寫測試（擴充既有檔）：

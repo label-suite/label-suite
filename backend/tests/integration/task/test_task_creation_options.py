@@ -2,7 +2,8 @@
 "建立選項的內容、語言與標頭", "建立選項端點的其他錯誤"; api-contract §getTaskCreationOptions).
 
 Real login and real matrix. The names follow ``Accept-Language``; every key, the order,
-the selections, the input-field counts, the cues and the three limits do not. The outer
+the selections, the input-field counts, the cues, the six limits, the tree limits, the
+prefill shapes and the entity sources do not. The outer
 ``message`` stays ``Success`` in English (A8).
 """
 
@@ -58,7 +59,14 @@ AUTO_INPUT_GUESS = {
     "cues": ["text", "content", "sentence", "passage", "document", "body", "context"],
     "limitWithoutInputType": 1,
 }
-LIMITS = {"taskNameMaxLength": 100, "datasetFileMaxBytes": 209715200, "datasetMinRecords": 2}
+LIMITS = {
+    "taskNameMaxLength": 100,
+    "datasetFileMaxBytes": 209715200,
+    "datasetMinRecords": 2,
+    "configFileMaxBytes": 1048576,
+    "itemNameMaxLength": 100,
+    "prefillDistinctValuesMax": 500,
+}
 
 
 async def _options(
@@ -72,11 +80,18 @@ LOCALIZED = ("label", "hint", "addLabel", "placeholder", "message")
 
 
 def _without_text(value: Any) -> Any:
-    """Return ``value`` without the words that follow the language, to compare the rest."""
+    """Return ``value`` without the words that follow the language, to compare the rest.
+
+    A template's ``text`` values follow the language too; they are the fragment keys of
+    the declaration's ``text`` fields.
+    """
     if isinstance(value, dict):
         kept = {k: _without_text(v) for k, v in value.items() if k not in LOCALIZED}
         if kept.get("kind") == "text":
             kept.pop("default", None)
+        if isinstance(value.get("template"), dict):
+            texts = {f["key"] for f in value["fields"] if f["kind"] == "text"}
+            kept["template"] = {k: v for k, v in value["template"].items() if k not in texts}
         return kept
     if isinstance(value, list):
         return [_without_text(item) for item in value]
@@ -111,7 +126,12 @@ def _without_names(data: dict[str, Any]) -> dict[str, Any]:
             for c in data["categories"]
         ],
         "inputTypes": [
-            {"key": i["key"], "inputFieldCount": i["inputFieldCount"]} for i in data["inputTypes"]
+            {
+                "key": i["key"],
+                "inputFieldCount": i["inputFieldCount"],
+                "itemNameFallbacks": i["itemNameFallbacks"] is not None,
+            }
+            for i in data["inputTypes"]
         ],
         "autoInputGuess": data["autoInputGuess"],
         "limits": data["limits"],
@@ -134,8 +154,13 @@ async def test_the_chinese_creation_options(
     assert set(data) == {"categories", "inputTypes", "autoInputGuess", "limits"}
     assert _without_settings(data["categories"]) == CATEGORIES_ZH
     assert data["inputTypes"] == [
-        {"key": "single_item", "name": "單一項目", "inputFieldCount": 1},
-        {"key": "item_pair", "name": "項目對", "inputFieldCount": 2},
+        {"key": "single_item", "name": "單一項目", "inputFieldCount": 1, "itemNameFallbacks": None},
+        {
+            "key": "item_pair",
+            "name": "項目對",
+            "inputFieldCount": 2,
+            "itemNameFallbacks": ["句子 A", "句子 B"],
+        },
     ]
     assert data["autoInputGuess"] == AUTO_INPUT_GUESS
     assert data["limits"] == LIMITS
@@ -160,6 +185,7 @@ async def test_the_english_creation_options(
         "Generation",
     ]
     assert [i["name"] for i in data["inputTypes"]] == ["Single item", "Item pair"]
+    assert data["inputTypes"][1]["itemNameFallbacks"] == ["Sentence A", "Sentence B"]
     names = {o["key"]: o["name"] for c in data["categories"] for o in c["outputTypes"]}
     assert names["entity_recognition"] == "Entity Recognition"
     assert names["free_text"] == "Free Text"
@@ -240,7 +266,8 @@ async def test_every_output_type_carries_its_settings_declaration(
     assert response.status_code == 200, response.text
     settings = _settings(response.json()["data"])
     sequence = settings["sequence_tagging"]
-    assert {k: v for k, v in sequence.items() if k not in ("fields", "rejectedKeys")} == {
+    advanced = ("fields", "rejectedKeys", "template", "prefill", "entitySource")
+    assert {k: v for k, v in sequence.items() if k not in advanced} == {
         "preview": "span_tagging",
         "rendersInput": True,
         "rendersEvidence": False,
@@ -292,6 +319,9 @@ async def test_the_settings_declaration_keeps_each_kind_shape(
         "required": True,
         "hint": None,
         "addLabel": "新增根標籤",
+        "maxDepth": 8,
+        "maxNodes": 500,
+        "maxTextLength": 100,
         "default": [
             {"id": "emotion", "name": "emotion", "color": None, "children": []},
             {"id": "surprise", "name": "surprise", "color": "#F59E0B", "children": []},
@@ -333,4 +363,51 @@ async def test_the_settings_words_follow_the_language(
     assert _field(settings["free_text"], "output_instruction")["default"] == "Enter your response"
     assert _field(settings["free_text"], "max_length")["label"] == "Max length"
     assert settings["single_label"]["fields"][-1]["label"] == 'Allow "Unable to determine (Bypass)"'
+    template = settings["free_text"]["template"]
+    assert (template["input_instruction"], template["output_instruction"]) == (
+        "Read the following content",
+        "Enter your response",
+    )
+    zh_template = _settings(zh.json()["data"])["free_text"]["template"]
+    assert zh_template["input_instruction"] == "請閱讀以下內容"
+    assert en.json()["data"]["inputTypes"][1]["itemNameFallbacks"] == ["Sentence A", "Sentence B"]
+    assert zh.json()["data"]["inputTypes"][1]["itemNameFallbacks"] == ["句子 A", "句子 B"]
     assert _without_text(settings) == _without_text(_settings(zh.json()["data"]))
+
+
+PREFILL = {
+    "sequence_tagging": {"shapes": ["spans"], "seeds": None},
+    "entity_recognition": {"shapes": ["spans"], "seeds": None},
+    "relation_identification": {"shapes": ["triples"], "seeds": "relation_types"},
+    "single_label": {"shapes": ["label"], "seeds": "label_options"},
+    "multi_label": {"shapes": ["label_list", "label_paths"], "seeds": "label_options"},
+    "single_dimension": {"shapes": ["number"], "seeds": None},
+    "multi_dimension": {"shapes": ["number_map"], "seeds": "dimensions"},
+    "free_text": {"shapes": ["text"], "seeds": None},
+}
+
+
+async def test_the_options_carry_the_step_two_advanced_declarations(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 建立選項帶第二步的進階宣告."""
+    response = await _options(client, account_db, "zh-TW")
+
+    assert response.status_code == 200, response.text
+    settings = _settings(response.json()["data"])
+    for value in settings.values():
+        assert {"template", "prefill", "entitySource"} <= set(value)
+        assert value["template"] is None or isinstance(value["template"], dict)
+    tree = _field(settings["multi_label"], "label_options")
+    assert (tree["maxDepth"], tree["maxNodes"], tree["maxTextLength"]) == (8, 500, 100)
+    assert {key: value["prefill"] for key, value in settings.items()} == PREFILL
+    sources = {key: value["entitySource"] for key, value in settings.items()}
+    assert sources.pop("relation_identification") == {
+        "key": "source_output",
+        "outputType": "entity_recognition",
+    }
+    assert set(map(str, sources.values())) == {"None"}
+    others = [
+        f for value in settings.values() for f in value["fields"] if f["kind"] != "label_tree"
+    ]
+    assert not any("maxDepth" in field for field in others)

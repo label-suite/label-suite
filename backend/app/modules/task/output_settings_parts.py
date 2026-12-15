@@ -33,7 +33,7 @@ __all__ = [
     "read_template",
 ]
 
-_SHAPES: tuple[str, ...] = get_args(PrefillShape)
+_SHAPES: tuple[str, ...] = get_args(PrefillShape.__value__)
 _SEEDABLE: Mapping[str, str] = {
     "label": "label_list",
     "label_list": "label_tree",

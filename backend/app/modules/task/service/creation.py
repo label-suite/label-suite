@@ -12,10 +12,14 @@ from typing import Any
 from pydantic import TypeAdapter
 
 from app.modules.task.creation_options import (
+    CONFIG_FILE_MAX_BYTES,
     DATASET_FILE_MAX_BYTES,
     DATASET_MIN_RECORDS,
+    ITEM_NAME_MAX_LENGTH,
+    PREFILL_DISTINCT_VALUES_MAX,
     TASK_CREATION_OPTIONS,
     TASK_NAME_MAX_LENGTH,
+    InputTypeEntry,
     TaskCreationOptions,
 )
 from app.modules.task.output_settings import (
@@ -30,8 +34,10 @@ from app.modules.task.schemas import (
     TaskCreationLimits,
     TaskCreationOptionsData,
     TaskCreationOutputType,
+    TaskEntitySource,
     TaskInputTypeOption,
     TaskOutputSettings,
+    TaskPrefillDeclaration,
     TaskRejectedKey,
     TaskSettingField,
 )
@@ -56,6 +62,12 @@ def _field(field: FieldEntry, locale: str) -> TaskSettingField:
         },
         "default": field.default_for(locale),
     }
+    if field.kind == "label_tree":
+        payload.update(
+            maxDepth=field.max_depth,
+            maxNodes=field.max_nodes,
+            maxTextLength=field.max_text_length,
+        )
     if field.options:
         payload["options"] = [
             {"value": value, "label": labels[locale]} for value, labels in field.options.items()
@@ -87,9 +99,14 @@ class TaskCreationService:
         self._settings_catalog = settings
 
     def _settings(self, key: str, locale: str) -> TaskOutputSettings:
-        """Return the settings declaration of ``key`` in ``locale``, shared fields last."""
+        """Return the settings declaration of ``key`` in ``locale``, shared fields last.
+
+        The template's ``text`` values are in ``locale``; the prefill shapes and the
+        entity source do not follow the language.
+        """
         entry = self._settings_catalog.declaration(key)
         fields = (*entry.fields, *self._settings_catalog.common_fields())
+        prefill, source = entry.prefill, entry.entity_source
         return TaskOutputSettings(
             preview=entry.preview,
             renders_input=entry.renders_input,
@@ -102,6 +119,24 @@ class TaskCreationService:
                 for item in entry.rejected_keys
             ],
             retired_keys=list(entry.retired_keys),
+            template=entry.template.settings_for(locale) if entry.template else None,
+            prefill=TaskPrefillDeclaration(shapes=list(prefill.shapes), seeds=prefill.seeds)
+            if prefill
+            else None,
+            entity_source=TaskEntitySource(key=source.key, output_type=source.output_type)
+            if source
+            else None,
+        )
+
+    @staticmethod
+    def _input_type(entry: InputTypeEntry, locale: str) -> TaskInputTypeOption:
+        """Return one input type in ``locale`` with its fallback item names, if any."""
+        names = entry.item_names(locale)
+        return TaskInputTypeOption(
+            key=entry.key,
+            name=entry.name(locale),
+            input_field_count=entry.input_field_count,
+            item_name_fallbacks=list(names) if names is not None else None,
         )
 
     def options(self, locale: str) -> TaskCreationOptionsData:
@@ -112,7 +147,7 @@ class TaskCreationService:
 
         Returns:
             The categories with their output types and their settings declarations, the
-            input types, the guess rule and the three limits.
+            input types with their fallback item names, the guess rule and the limits.
 
         Raises:
             KeyError: ``locale`` is not supported, or the options refer to a key the
@@ -136,14 +171,7 @@ class TaskCreationService:
                 )
                 for category in self._options.categories()
             ],
-            input_types=[
-                TaskInputTypeOption(
-                    key=entry.key,
-                    name=entry.name(locale),
-                    input_field_count=entry.input_field_count,
-                )
-                for entry in self._options.input_types()
-            ],
+            input_types=[self._input_type(entry, locale) for entry in self._options.input_types()],
             auto_input_guess=TaskAutoInputGuess(
                 cues=list(guess.cues), limit_without_input_type=guess.limit_without_input_type
             ),
@@ -151,6 +179,9 @@ class TaskCreationService:
                 task_name_max_length=TASK_NAME_MAX_LENGTH,
                 dataset_file_max_bytes=DATASET_FILE_MAX_BYTES,
                 dataset_min_records=DATASET_MIN_RECORDS,
+                config_file_max_bytes=CONFIG_FILE_MAX_BYTES,
+                item_name_max_length=ITEM_NAME_MAX_LENGTH,
+                prefill_distinct_values_max=PREFILL_DISTINCT_VALUES_MAX,
             ),
         )
 

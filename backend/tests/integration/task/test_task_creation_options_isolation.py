@@ -70,6 +70,14 @@ async def test_an_annotator_reads_the_options_without_any_answer(
     ]
     assert fields
     assert not {f["key"] for f in fields} & {"show_reference", "show_reference_to_annotator"}
+    templates = [
+        output_type["settings"]["template"]
+        for category in body["data"]["categories"]
+        for output_type in category["outputTypes"]
+    ]
+    assert any(templates)
+    for template in filter(None, templates):
+        assert not set(template) & {"show_reference", "show_reference_to_annotator"}
 
 
 @pytest.fixture
@@ -134,8 +142,20 @@ async def test_the_options_follow_the_configuration_without_code_changes(
         ("label_options", "label_list"),
         ("allow_bypass", "boolean"),
     ]
-    assert data["inputTypes"] == [{"key": "single_item", "name": "One", "inputFieldCount": 1}]
+    assert data["inputTypes"] == [
+        {"key": "single_item", "name": "One", "inputFieldCount": 1, "itemNameFallbacks": None}
+    ]
     assert data["autoInputGuess"] == {"cues": ["text"], "limitWithoutInputType": 1}
+
+
+SENTIMENT_TEMPLATE = {
+    "dimension_name": "sentiment",
+    "min": -2,
+    "max": 2,
+    "step": 1,
+    "allow_bypass": True,
+}
+"""The stand-in ``sentiment_score``'s own template."""
 
 
 @pytest.fixture
@@ -164,7 +184,9 @@ def sentiment_score(app: FastAPI) -> Iterator[None]:
     )
     data = _shipped_settings("single_dimension")
     added = copy.deepcopy(data["outputTypes"][0])
-    data["outputTypes"].append({**added, "key": "sentiment_score", "previewOrder": 65})
+    data["outputTypes"].append(
+        {**added, "key": "sentiment_score", "previewOrder": 65, "template": SENTIMENT_TEMPLATE}
+    )
     settings = OutputSettingsCatalog.from_data(data, catalog)
     service = TaskCreationService(options=options, catalog=catalog, settings=settings)
     # nosemgrep: label-suite-test-dependency-overrides -- T4 options are config, swapped on purpose
@@ -194,3 +216,20 @@ async def test_a_new_output_type_needs_no_code_change(
         ("allow_bypass", "boolean"),
     ]
     assert added["fields"] == single["fields"]
+
+
+@pytest.mark.usefixtures("sentiment_score")
+async def test_templates_are_keyed_by_output_type(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 範本以輸出類型為鍵."""
+    member = await sign_in(client, account_db, "a@example.com")
+
+    response = await member.request("GET", OPTIONS, headers={"Accept-Language": "zh-TW"})
+
+    assert response.status_code == 200, response.text
+    data = response.json()["data"]
+    settings = {o["key"]: o["settings"] for c in data["categories"] for o in c["outputTypes"]}
+    assert settings["sentiment_score"]["template"] == SENTIMENT_TEMPLATE
+    assert settings["single_dimension"]["template"] is None
+    assert set(data) == {"categories", "inputTypes", "autoInputGuess", "limits"}
