@@ -234,6 +234,23 @@ async function signInAs(page: Page, role: "user" | "super_admin"): Promise<TestA
   return account;
 }
 
+/**
+ * Collapses the entry-access reads to one, after checking there were one or two.
+ * Dev-mode StrictMode mounts the page twice, so the first copy is aborted, or
+ * finishes first when the response wins the race; either way a finished copy
+ * plus an aborted one never exceeds two.
+ */
+function collapseEntryAccess(finished: string[], aborted: number): string[] {
+  const own = `GET ${ENTRY_ACCESS}`;
+  const count = finished.filter((each) => each === own).length;
+  expect(count, "entry-access finished at least once").toBeGreaterThanOrEqual(1);
+  expect(
+    count + aborted,
+    `entry-access finished ${String(count)} + aborted ${String(aborted)}, at most two`,
+  ).toBeLessThanOrEqual(2);
+  return finished.filter((each, index) => each !== own || index === finished.indexOf(own));
+}
+
 /** The dashboard header: a region named by its h1. */
 function header(page: Page) {
   return page.getByRole("region", { name: "儀表板", exact: true });
@@ -640,6 +657,9 @@ test.describe("acceptance: keyboard", () => {
     await page.setViewportSize(DESKTOP);
     await recordHistory(page);
     await signInAs(page, "user");
+    // The cards (and their CTAs) draw only after the entry-access read; Tab before that finds nothing.
+    await expect(entrySection(page)).toBeVisible();
+    await expect(page.getByRole("link", { name: CARD_CTAS[0] ?? "" })).toBeVisible();
 
     // Leave the sidebar: its last control is 登出; the next Tabs cross the
     // workspace tab strip (the tab, its close button, the overview trigger)
@@ -769,8 +789,12 @@ test.describe("acceptance: requests and answers", () => {
       page,
     }) => {
       const account = await signInAs(page, role);
+      // Sign-in already landed on the dashboard; let its own reads settle so none leaks into the counts below.
+      await expect(role === "user" ? entrySection(page) : statsBlock(page)).toBeVisible();
+      await page.evaluate(() => fetch("/theme-init.js", { cache: "no-store" }));
       const finished: Request[] = [];
       const failures: string[] = [];
+      let abortedEntryAccess = 0;
       const consoleErrors: string[] = [];
       page.on("requestfinished", (request) => {
         if (new URL(request.url()).pathname.startsWith("/api/")) finished.push(request);
@@ -779,6 +803,8 @@ test.describe("acceptance: requests and answers", () => {
         // Dev-mode StrictMode aborts the first copy of each mount query (design D6).
         if (request.failure()?.errorText !== "net::ERR_ABORTED") {
           failures.push(`${request.method()} ${request.url()}`);
+        } else if (new URL(request.url()).pathname === ENTRY_ACCESS) {
+          abortedEntryAccess += 1;
         }
       });
       page.on("pageerror", (error) => consoleErrors.push(error.message));
@@ -794,7 +820,10 @@ test.describe("acceptance: requests and answers", () => {
 
       // A platform member with no task role also reads the two entry cells; an administrator does not.
       expect(
-        finished.map((each) => `${each.method()} ${new URL(each.url()).pathname}`).sort(),
+        (role === "user" ? collapseEntryAccess : (each: string[]) => each)(
+          finished.map((each) => `${each.method()} ${new URL(each.url()).pathname}`),
+          abortedEntryAccess,
+        ).sort(),
       ).toEqual(role === "user" ? [`GET ${CURRENT}`, `GET ${ENTRY_ACCESS}`] : [`GET ${CURRENT}`]);
       const request = finished.find((each) => new URL(each.url()).pathname === CURRENT);
       if (!request) throw new Error("the session query finished");
@@ -951,8 +980,18 @@ test("a saved avatar adds only its private download when the dashboard sidebar s
     if (url.pathname.startsWith("/api/"))
       finished.push(request.method() + " " + url.pathname + url.search);
   });
+  let abortedEntryAccess = 0;
+  page.on("requestfailed", (request) => {
+    if (
+      new URL(request.url()).pathname === ENTRY_ACCESS &&
+      request.failure()?.errorText === "net::ERR_ABORTED"
+    ) {
+      abortedEntryAccess += 1;
+    }
+  });
   async function checkDashboard(visible: boolean) {
     finished.length = 0;
+    abortedEntryAccess = 0;
     await page.goto(LANDING_PATH);
     await expect(entrySection(page)).toBeVisible();
     if (visible)
@@ -963,7 +1002,8 @@ test("a saved avatar adds only its private download when the dashboard sidebar s
     await page.evaluate(() => fetch("/theme-init.js", { cache: "no-store" }));
     // These requests finish in no fixed order; the avatar download is told apart by its path.
     const downloads = finished.filter((each) => each.includes("current-profile-avatar"));
-    expect(finished.filter((each) => !downloads.includes(each)).sort()).toEqual([
+    const others = finished.filter((each) => !downloads.includes(each));
+    expect(collapseEntryAccess(others, abortedEntryAccess).sort()).toEqual([
       "GET " + CURRENT,
       "GET " + ENTRY_ACCESS,
     ]);
