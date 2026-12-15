@@ -201,6 +201,7 @@
       "count": "{{count}} / {{max}}",
       "unifiedTitle": "Unified preview",
       "notEntity": "Selection is not an existing entity — select a highlighted entity",
+      "notMarked": "That selection isn't a marked entity. Mark the entity above first.",
       "entityNotice": "{{name}} needs entities already in the dataset. To mark entities yourself, go back to Step 1 and also select {{source}}.",
       "prefillRejected": "Pre-annotation offset ({{start}}, {{end}}) falls outside the text and was skipped."
     },

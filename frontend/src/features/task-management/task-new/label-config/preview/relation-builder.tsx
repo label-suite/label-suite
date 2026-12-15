@@ -25,6 +25,7 @@ function useRelationBuilder(
   initial: readonly Triple[],
   selection: TextSlot | null,
   resolve: ResolveEntity,
+  refusal: string,
 ) {
   const { t } = useTranslation("taskNew");
   const [draft, setDraft] = useState<Draft>(EMPTY);
@@ -47,7 +48,7 @@ function useRelationBuilder(
       }
       const value = slot === "rel" ? selection : resolve(selection);
       if (value === null) {
-        setError({ message: t("labelConfig.preview.notEntity"), at: selection });
+        setError({ message: refusal, at: selection });
         return;
       }
       setError(null);
@@ -219,6 +220,8 @@ export interface RelationBuilderProps {
   selection: TextSlot | null;
   /** How E1 and E2 take the selection; the relation slot takes any text. */
   resolve: ResolveEntity;
+  /** The refusal shown when E1 or E2 names no entity. */
+  refusal: string;
 }
 
 /**
@@ -234,9 +237,10 @@ export function RelationBuilder({
   initialTriples,
   selection,
   resolve,
+  refusal,
 }: RelationBuilderProps) {
   const { t } = useTranslation("taskNew");
-  const builder = useRelationBuilder(initialTriples, selection, resolve);
+  const builder = useRelationBuilder(initialTriples, selection, resolve, refusal);
   return (
     <div className="flex flex-col gap-(--space-sm)">
       <h5 className="text-(length:--text-label) font-semibold text-muted-foreground">

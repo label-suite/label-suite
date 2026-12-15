@@ -41,3 +41,13 @@ export function relationTypesOf(props: OutputPreviewProps): string[] {
   const value = key === undefined ? undefined : props.type.settings[key];
   return Array.isArray(value) ? value.filter((tag): tag is string => typeof tag === "string") : [];
 }
+
+/**
+ * The entity a selection names: the one at the same place, else the first
+ * with the same text (the prototype's `findEntitySlot`); null for none.
+ */
+export function entityAt(entities: readonly TextSlot[], selection: TextSlot): TextSlot | null {
+  const same = (entity: SpanRange) =>
+    entity.start === selection.start && entity.end === selection.end;
+  return entities.find(same) ?? entities.find((entity) => entity.text === selection.text) ?? null;
+}

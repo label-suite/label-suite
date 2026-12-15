@@ -3,13 +3,18 @@ import { useTranslation } from "react-i18next";
 
 import { Separator } from "@/components/ui/separator";
 
-import type { SpanRange } from "../span-rules";
 import type { OutputPreviewProps } from "./output-preview-props";
 import { PrefillErrorList } from "./prefill-error-list";
 import { sourceText } from "./preview-source";
 import { RelationBuilder } from "./relation-builder";
 import { RelationEntityNotice } from "./relation-entity-notice";
-import { prefilledTriples, relationTypesOf, type TextSlot, type Triple } from "./relation-triples";
+import {
+  entityAt,
+  prefilledTriples,
+  relationTypesOf,
+  type TextSlot,
+  type Triple,
+} from "./relation-triples";
 import { OmittedSource } from "./span-parts";
 import { SpanText } from "./span-text";
 
@@ -21,16 +26,6 @@ function entitiesOf(triples: readonly Triple[]): TextSlot[] {
     if (!seen.has(key)) seen.set(key, end);
   }
   return [...seen.values()];
-}
-
-/**
- * The entity a selection names: the one at the same place, else the first
- * with the same text (the prototype's `findEntitySlot`); null for none.
- */
-function entityAt(entities: readonly TextSlot[], selection: TextSlot): TextSlot | null {
-  const same = (entity: SpanRange) =>
-    entity.start === selection.start && entity.end === selection.end;
-  return entities.find(same) ?? entities.find((entity) => entity.text === selection.text) ?? null;
 }
 
 /**
@@ -75,6 +70,7 @@ export function RelationPreview(props: OutputPreviewProps) {
         initialTriples={initial}
         selection={selection}
         resolve={(selected) => entityAt(entities, selected)}
+        refusal={t("labelConfig.preview.notEntity")}
       />
     </div>
   );

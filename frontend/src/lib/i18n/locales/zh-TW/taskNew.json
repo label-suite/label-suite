@@ -201,6 +201,7 @@
       "count": "{{count}} / {{max}}",
       "unifiedTitle": "整合預覽",
       "notEntity": "該選取不是資料中的既有實體，請選取已高亮的實體",
+      "notMarked": "該選取不是已標記的實體，請先在上方標記實體",
       "entityNotice": "{{name}}需要資料集裡已有實體才能建立關係。若要自己標出實體，請回到第一步同時選擇「{{source}}」。",
       "prefillRejected": "預標記 offset ({{start}}, {{end}}) 超出文本範圍，已略過該筆。"
     },

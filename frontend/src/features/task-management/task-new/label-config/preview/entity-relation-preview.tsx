@@ -12,7 +12,7 @@ import { PrefillErrorList } from "./prefill-error-list";
 import { prefilledSpans } from "./prefill-values";
 import { colorFor, labelsOf, snapUnitOf, sourceText, spanFieldKeys } from "./preview-source";
 import { RelationBuilder } from "./relation-builder";
-import { prefilledTriples, relationTypesOf, type TextSlot } from "./relation-triples";
+import { entityAt, prefilledTriples, relationTypesOf, type TextSlot } from "./relation-triples";
 import { OmittedSource, TypeChips } from "./span-parts";
 import { SpanText } from "./span-text";
 import { type BypassTickState, useBypassTick } from "./use-bypass-tick";
@@ -39,8 +39,8 @@ interface UnifiedBodyProps extends EntityRelationPreviewProps {
 
 /**
  * The shared text, the entity part and the relation part. One drag is both
- * the entity selection and the relation draft's selection (第 2 條); the
- * relation part starts over on its own tick, leaving the entities (S129).
+ * the entity selection and the relation draft's selection (第 2 條); E1 and
+ * E2 must be a marked entity, as in the prototype; the relation part starts over on its own tick, leaving the entities (S129).
  */
 function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
   const { t } = useTranslation("taskNew");
@@ -97,7 +97,13 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
           types={relationTypesOf(relation)}
           initialTriples={prefilledTriples(relationPrefill?.value)}
           selection={selection}
-          resolve={(selected) => selected}
+          resolve={(selected) =>
+            entityAt(
+              marks.entities.map((item) => ({ ...item, text: text.slice(item.start, item.end) })),
+              selected,
+            )
+          }
+          refusal={t("labelConfig.preview.notMarked")}
         />
       </BypassRegion>
     </div>

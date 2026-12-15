@@ -5,7 +5,9 @@
  */
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { i18n } from "@/lib/i18n";
 
 import { chosenOf, previewPrefillOf, previewRecord } from "../label-config.test-helper";
 import { LabelPreviewPanel } from "./label-preview-panel";
@@ -62,6 +64,10 @@ function areaOf(tick: HTMLElement): HTMLElement | null {
   return document.getElementById(tick.getAttribute("aria-controls") ?? "");
 }
 
+afterEach(async () => {
+  await i18n.changeLanguage("zh-TW");
+});
+
 describe("EntityRelationPreview", () => {
   it("[03-02-S96] merges both into one block: entities first, the relation built from the same drag", async () => {
     renderUnified();
@@ -80,6 +86,45 @@ describe("EntityRelationPreview", () => {
     expect(row).toHaveTextContent("吸菸導致肺癌");
     expect(row).toHaveAttribute("data-e1", "0,2");
     expect(row).toHaveAttribute("data-e2", "4,6");
+  });
+
+  it("refuses an unmarked selection as E1, keeping the slot empty", async () => {
+    renderUnified();
+
+    dragSelect(source(), 2, 4);
+    await userEvent.setup().click(screen.getByRole("button", { name: "E1/Arg1" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "該選取不是已標記的實體，請先在上方標記實體",
+    );
+    expect(screen.getByText("E1：—")).toBeInTheDocument();
+  });
+
+  it("takes any selection as the relation trigger, marked or not", async () => {
+    const user = userEvent.setup();
+    renderUnified();
+    dragSelect(source(), 0, 2);
+    await user.click(screen.getByRole("button", { name: "target" }));
+    await user.click(screen.getByRole("button", { name: "E1/Arg1" }));
+    await user.click(screen.getByRole("button", { name: "target" }));
+
+    dragSelect(source(), 2, 4);
+    await user.click(screen.getByRole("button", { name: "Relation" }));
+
+    expect(screen.getByText("Rel：導致")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("words the unmarked refusal in English", async () => {
+    await i18n.changeLanguage("en");
+    renderUnified();
+
+    dragSelect(source(), 2, 4);
+    await userEvent.setup().click(screen.getByRole("button", { name: "E1/Arg1" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "That selection isn't a marked entity. Mark the entity above first.",
+    );
   });
 
   it("整合模式從沒有預標記也能開始標: starts with no entity and no triple", () => {
