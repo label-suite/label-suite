@@ -74,15 +74,14 @@ describe("ConfigField", () => {
     expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
   });
 
-  it("多標籤這次是一層清單: one level of labels and the max-selection number, default 0", () => {
+  it("多標籤的標籤選項是一棵樹: a tree, then the max-selection number, default 0", () => {
     renderSettings({ keys: ["multi_label"] });
     const region = panel(/多標籤/);
 
-    expect(within(region).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(region).getByRole("tree", { name: "標籤分類樹" })).toBeInTheDocument();
     expect(
       within(region).getByRole("spinbutton", { name: "最多可選數量（0 = 不限）" }),
     ).toHaveValue(0);
-    expect(within(region).queryByRole("tree")).toBeNull();
   });
 
   it.each([

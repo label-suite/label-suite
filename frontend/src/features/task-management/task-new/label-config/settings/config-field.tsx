@@ -7,6 +7,7 @@ import { LabelListEditor } from "./label-list-field";
 import { NumberEditor } from "./number-field";
 import { SnapUnitField } from "./snap-unit-field";
 import { TagListEditor } from "./tag-list-field";
+import { TaxonomyTreeField } from "./taxonomy-tree-field";
 import { ToggleCard } from "./toggle-card";
 
 /** One declared field of any kind. */
@@ -21,8 +22,9 @@ export function ConfigField(props: FieldEditorProps<SettingField>) {
   const { field } = props;
   switch (field.kind) {
     case "label_list":
-    case "label_tree":
       return <LabelListEditor {...props} field={field} />;
+    case "label_tree":
+      return <TaxonomyTreeField {...props} field={field} />;
     case "tag_list":
       return <TagListEditor {...props} field={field} />;
     case "choice":

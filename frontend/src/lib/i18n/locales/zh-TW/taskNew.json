@@ -207,6 +207,46 @@
       "stepNotPositive": "「{{name}}」的間距要大於 0",
       "tooFewItems": "{{name}}至少要有一個維度",
       "prefix": "{{n}}. {{name}}：{{message}}"
+    },
+    "tree": {
+      "name": "標籤分類樹",
+      "newLabel": "新標籤",
+      "namePlaceholder": "顯示名稱",
+      "idPlaceholder": "node_id",
+      "nameLabel": "顯示名稱 {{id}}",
+      "idLabel": "節點 ID {{name}}",
+      "addChild": "新增子標籤至 {{name}}",
+      "addSibling": "在後方新增同層標籤 {{name}}",
+      "moveUp": "上移 {{name}}",
+      "moveDown": "下移 {{name}}",
+      "delete": "刪除 {{name}}",
+      "collapse": "收合 {{name}}",
+      "expand": "展開 {{name}}，含 {{count}} 個子標籤",
+      "color": "顏色：{{name}}",
+      "errors": {
+        "empty": "請至少新增一個標籤。",
+        "tooManyNodes": "標籤樹不可超過 {{max}} 個節點。",
+        "blank": "每個節點都需要 ID 與顯示名稱。",
+        "tooLong": "節點 ID 與名稱不得超過 {{max}} 字。",
+        "duplicateId": "節點 ID 必須在整棵樹中唯一。",
+        "tooDeep": "標籤樹深度不可超過 {{max}} 層。",
+        "branchColor": "只有葉節點可以設定顏色。",
+        "children": "子節點必須是節點清單。"
+      },
+      "announce": {
+        "root": "已新增根標籤。",
+        "child": "已新增子標籤。",
+        "sibling": "已新增同層標籤。",
+        "deleted": "已刪除標籤。",
+        "limit": "已達標籤樹限制。",
+        "deletedBranch": "已刪除「{{name}}」與底下 {{count}} 個子標籤。"
+      },
+      "deleteDialog": {
+        "title": "刪除標籤分支？",
+        "description": "將一併刪除此分支與其 {{count}} 個子節點，此操作無法復原。",
+        "cancel": "取消",
+        "confirm": "刪除"
+      }
     }
   }
 }

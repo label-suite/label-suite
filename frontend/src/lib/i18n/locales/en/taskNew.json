@@ -207,6 +207,46 @@
       "stepNotPositive": "The step of \"{{name}}\" must be greater than 0.",
       "tooFewItems": "{{name}} needs at least one dimension.",
       "prefix": "{{n}}. {{name}}: {{message}}"
+    },
+    "tree": {
+      "name": "Label taxonomy",
+      "newLabel": "New label",
+      "namePlaceholder": "Display name",
+      "idPlaceholder": "node_id",
+      "nameLabel": "Display name {{id}}",
+      "idLabel": "Node ID {{name}}",
+      "addChild": "Add child to {{name}}",
+      "addSibling": "Add sibling after {{name}}",
+      "moveUp": "Move up {{name}}",
+      "moveDown": "Move down {{name}}",
+      "delete": "Delete {{name}}",
+      "collapse": "Collapse {{name}}",
+      "expand": "Expand {{name}}, {{count}} labels inside",
+      "color": "Color for {{name}}",
+      "errors": {
+        "empty": "Add at least one label.",
+        "tooManyNodes": "Taxonomy exceeds {{max}} nodes.",
+        "blank": "Every node needs an ID and name.",
+        "tooLong": "Node ID and name must be {{max}} characters or fewer.",
+        "duplicateId": "Node IDs must be unique across the tree.",
+        "tooDeep": "Taxonomy depth cannot exceed {{max}} levels.",
+        "branchColor": "Only leaf nodes may define a color.",
+        "children": "Children must be a list of nodes."
+      },
+      "announce": {
+        "root": "Root label added.",
+        "child": "Child label added.",
+        "sibling": "Sibling label added.",
+        "deleted": "Label deleted.",
+        "limit": "The taxonomy limit has been reached.",
+        "deletedBranch": "Deleted \"{{name}}\" and its {{count}} child labels."
+      },
+      "deleteDialog": {
+        "title": "Delete label branch?",
+        "description": "This deletes the branch and its {{count}} descendant labels. This action cannot be undone.",
+        "cancel": "Cancel",
+        "confirm": "Delete"
+      }
     }
   }
 }
