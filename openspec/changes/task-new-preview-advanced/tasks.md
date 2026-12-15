@@ -143,7 +143,7 @@
 
 ## 7. 開發文件：任務設定的片段表
 
-- [ ] 7.1 校正 `docs/development/architecture.mdx` §任務設定 的片段表（D10；sd §常駐文件異動 最後一段；clarification「交給後續產出」tasks）：`relation_identification` 那一列補回 `source_output`，寫明只在實體辨識與關係識別同時選時由平台寫入、值是 `entity_recognition`；`multi_label` 那一列寫明樹的三個上限；照 1.2 落地的 `output_settings.json` 核對。依 doc-writing 只寫現況，在文末決策紀錄加一列。驗證：`pnpm check:specs`、`node scripts/check-citations.mjs --strict`。[@technical-writer]
+- [x] 7.1 校正 `docs/development/architecture.mdx` §任務設定 的片段表（D10；sd §常駐文件異動 最後一段；clarification「交給後續產出」tasks）：`relation_identification` 那一列補回 `source_output`，寫明只在實體辨識與關係識別同時選時由平台寫入、值是 `entity_recognition`；`multi_label` 那一列寫明樹的三個上限；照 1.2 落地的 `output_settings.json` 核對。依 doc-writing 只寫現況，在文末決策紀錄加一列。驗證：`pnpm check:specs`、`node scripts/check-citations.mjs --strict`。[@technical-writer]
 
 ## 8. 整合檢查
 
