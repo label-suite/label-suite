@@ -42,10 +42,11 @@ const LIMITS = {
 /** The step-two declarations without the fields, as `output_settings.json` declares them. */
 type Advanced = Pick<TaskOutputSettings, "template" | "prefill" | "entitySource">;
 
-const prefill = (shapes: PrefillShape[], seeds: string | null = null): Advanced["prefill"] => ({
-  shapes,
-  seeds,
-});
+const prefill = (
+  shapes: PrefillShape[],
+  seeds: string | null = null,
+  selectionLimit: string | null = null,
+): Advanced["prefill"] => ({ shapes, seeds, selectionLimit });
 
 /** Every output type's template, prefill shapes and entity source in `locale`. */
 function advanced(locale: Locale): Record<string, Advanced> {
@@ -87,7 +88,10 @@ function advanced(locale: Locale): Record<string, Advanced> {
       entitySource: { key: "source_output", outputType: "entity_recognition" },
     },
     single_label: { ...none, prefill: prefill(["label"], "label_options") },
-    multi_label: { ...none, prefill: prefill(["label_list", "label_paths"], "label_options") },
+    multi_label: {
+      ...none,
+      prefill: prefill(["label_list", "label_paths"], "label_options", "max_selections"),
+    },
     single_dimension: { ...none, prefill: prefill(["number"]) },
     multi_dimension: {
       template: {

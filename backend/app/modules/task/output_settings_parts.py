@@ -34,6 +34,8 @@ __all__ = [
 ]
 
 _SHAPES: tuple[str, ...] = get_args(PrefillShape.__value__)
+_LIMITED = frozenset({"label_list", "label_paths"})
+"""The shapes whose records select nodes, so a selection limit can apply to them."""
 _SEEDABLE: Mapping[str, str] = {
     "label": "label_list",
     "label_list": "label_tree",
@@ -77,10 +79,13 @@ class PrefillEntry:
     Attributes:
         shapes: The dataset shapes it takes, at least one, none repeated.
         seeds: The own field key the shapes seed, or ``None`` when they seed no setting.
+        selection_limit: The own ``number`` field holding how many nodes one record may
+            select, or ``None`` when the data is not checked against such a limit.
     """
 
     shapes: tuple[PrefillShape, ...]
     seeds: str | None
+    selection_limit: str | None = None
 
 
 @dataclass(frozen=True)
@@ -141,26 +146,47 @@ def read_prefill(
     """Read a ``prefill``; ``None`` when it is absent or not an object (a problem).
 
     ``seeds`` must be ``None`` or one of the output type's own field keys, and every
-    declared shape must be able to seed that field's kind.
+    declared shape must be able to seed that field's kind. ``selectionLimit`` must be
+    ``None`` or one of its own ``number`` field keys, and only with a list shape.
     """
     if raw is None:
         return None
     if not isinstance(raw, Mapping):
         problems.append(f"{where} prefill is not an object")
         return None
-    _keys(f"{where} prefill", raw, {"shapes", "seeds"}, problems)
+    _keys(f"{where} prefill", raw, {"shapes", "seeds", "selectionLimit"}, problems)
     shapes = _shapes(where, raw.get("shapes"), problems)
+    kinds = {field.key: field.kind for field in fields}
+    limit = _selection_limit(where, raw.get("selectionLimit"), shapes, kinds, problems)
     seeds = raw.get("seeds")
     if seeds is None:
-        return PrefillEntry(shapes=shapes, seeds=None)
-    kinds = {field.key: field.kind for field in fields}
+        return PrefillEntry(shapes=shapes, seeds=None, selection_limit=limit)
     if not isinstance(seeds, str) or seeds not in kinds:
         problems.append(f"{where} prefill seeds {seeds!r} is not one of its own field keys")
-        return PrefillEntry(shapes=shapes, seeds=None)
+        return PrefillEntry(shapes=shapes, seeds=None, selection_limit=limit)
     for shape in shapes:
         if _SEEDABLE.get(shape) != kinds[seeds]:
             problems.append(f"{where} prefill shape {shape!r} cannot seed {kinds[seeds]} {seeds!r}")
-    return PrefillEntry(shapes=shapes, seeds=seeds)
+    return PrefillEntry(shapes=shapes, seeds=seeds, selection_limit=limit)
+
+
+def _selection_limit(
+    where: str,
+    raw: object,
+    shapes: tuple[PrefillShape, ...],
+    kinds: Mapping[str, str],
+    problems: list[str],
+) -> str | None:
+    if raw is None:
+        return None
+    before = len(problems)
+    if not isinstance(raw, str) or kinds.get(raw) != "number":
+        problems.append(
+            f"{where} prefill selectionLimit {raw!r} is not one of its own number field keys"
+        )
+    if not _LIMITED & set(shapes):
+        problems.append(f"{where} prefill selectionLimit needs the label_list or label_paths shape")
+    return str(raw) if len(problems) == before else None
 
 
 def read_entity_source(where: str, raw: object, problems: list[str]) -> EntitySourceEntry | None:

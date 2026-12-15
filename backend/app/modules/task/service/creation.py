@@ -120,7 +120,11 @@ class TaskCreationService:
             ],
             retired_keys=list(entry.retired_keys),
             template=entry.template.settings_for(locale) if entry.template else None,
-            prefill=TaskPrefillDeclaration(shapes=list(prefill.shapes), seeds=prefill.seeds)
+            prefill=TaskPrefillDeclaration(
+                shapes=list(prefill.shapes),
+                seeds=prefill.seeds,
+                selection_limit=prefill.selection_limit,
+            )
             if prefill
             else None,
             entity_source=TaskEntitySource(key=source.key, output_type=source.output_type)

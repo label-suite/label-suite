@@ -376,14 +376,22 @@ async def test_the_settings_words_follow_the_language(
 
 
 PREFILL = {
-    "sequence_tagging": {"shapes": ["spans"], "seeds": None},
-    "entity_recognition": {"shapes": ["spans"], "seeds": None},
-    "relation_identification": {"shapes": ["triples"], "seeds": "relation_types"},
-    "single_label": {"shapes": ["label"], "seeds": "label_options"},
-    "multi_label": {"shapes": ["label_list", "label_paths"], "seeds": "label_options"},
-    "single_dimension": {"shapes": ["number"], "seeds": None},
-    "multi_dimension": {"shapes": ["number_map"], "seeds": "dimensions"},
-    "free_text": {"shapes": ["text"], "seeds": None},
+    "sequence_tagging": {"shapes": ["spans"], "seeds": None, "selectionLimit": None},
+    "entity_recognition": {"shapes": ["spans"], "seeds": None, "selectionLimit": None},
+    "relation_identification": {
+        "shapes": ["triples"],
+        "seeds": "relation_types",
+        "selectionLimit": None,
+    },
+    "single_label": {"shapes": ["label"], "seeds": "label_options", "selectionLimit": None},
+    "multi_label": {
+        "shapes": ["label_list", "label_paths"],
+        "seeds": "label_options",
+        "selectionLimit": "max_selections",
+    },
+    "single_dimension": {"shapes": ["number"], "seeds": None, "selectionLimit": None},
+    "multi_dimension": {"shapes": ["number_map"], "seeds": "dimensions", "selectionLimit": None},
+    "free_text": {"shapes": ["text"], "seeds": None, "selectionLimit": None},
 }
 
 

@@ -3767,7 +3767,7 @@
       },
       "TaskPrefillDeclaration": {
         "additionalProperties": false,
-        "description": "What an output type takes from a dataset in step two.\n\nAttributes:\n    shapes: The dataset shapes it takes, at least one, none repeated.\n    seeds: The field key the data seeds, or ``None`` when only the preview starts\n        from the data.",
+        "description": "What an output type takes from a dataset in step two.\n\nAttributes:\n    shapes: The dataset shapes it takes, at least one, none repeated.\n    seeds: The field key the data seeds, or ``None`` when only the preview starts\n        from the data.\n    selection_limit: The own ``number`` field key holding how many nodes one record\n        may select; a record selecting more blocks the step. ``None`` when there is\n        no such check.",
         "properties": {
           "seeds": {
             "anyOf": [
@@ -3780,6 +3780,17 @@
             ],
             "title": "Seeds"
           },
+          "selectionLimit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selectionlimit"
+          },
           "shapes": {
             "items": {
               "$ref": "#/components/schemas/PrefillShape"
@@ -3790,7 +3801,8 @@
         },
         "required": [
           "shapes",
-          "seeds"
+          "seeds",
+          "selectionLimit"
         ],
         "title": "TaskPrefillDeclaration",
         "type": "object"

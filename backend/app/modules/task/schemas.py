@@ -347,10 +347,14 @@ class TaskPrefillDeclaration(ResponseModel):
         shapes: The dataset shapes it takes, at least one, none repeated.
         seeds: The field key the data seeds, or ``None`` when only the preview starts
             from the data.
+        selection_limit: The own ``number`` field key holding how many nodes one record
+            may select; a record selecting more blocks the step. ``None`` when there is
+            no such check.
     """
 
     shapes: list[PrefillShape]
     seeds: str | None
+    selection_limit: str | None
 
 
 class TaskEntitySource(ResponseModel):

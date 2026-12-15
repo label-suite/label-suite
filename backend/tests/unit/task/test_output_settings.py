@@ -446,14 +446,14 @@ def test_an_entity_source_needs_triples_and_a_spans_source() -> None:
 
 
 PREFILL = {
-    "sequence_tagging": (("spans",), None),
-    "entity_recognition": (("spans",), None),
-    "relation_identification": (("triples",), "relation_types"),
-    "single_label": (("label",), "label_options"),
-    "multi_label": (("label_list", "label_paths"), "label_options"),
-    "single_dimension": (("number",), None),
-    "multi_dimension": (("number_map",), "dimensions"),
-    "free_text": (("text",), None),
+    "sequence_tagging": (("spans",), None, None),
+    "entity_recognition": (("spans",), None, None),
+    "relation_identification": (("triples",), "relation_types", None),
+    "single_label": (("label",), "label_options", None),
+    "multi_label": (("label_list", "label_paths"), "label_options", "max_selections"),
+    "single_dimension": (("number",), None, None),
+    "multi_dimension": (("number_map",), "dimensions", None),
+    "free_text": (("text",), None, None),
 }
 
 
@@ -461,10 +461,10 @@ def test_the_shipped_advanced_declarations() -> None:
     tree = OUTPUT_SETTINGS_CATALOG.declaration("multi_label").fields[0]
 
     assert (tree.max_depth, tree.max_nodes, tree.max_text_length) == (8, 500, 100)
-    for key, (shapes, seeds) in PREFILL.items():
+    for key, (shapes, seeds, limit) in PREFILL.items():
         prefill = OUTPUT_SETTINGS_CATALOG.declaration(key).prefill
         assert prefill is not None
-        assert (prefill.shapes, prefill.seeds) == (shapes, seeds)
+        assert (prefill.shapes, prefill.seeds, prefill.selection_limit) == (shapes, seeds, limit)
     sources = {
         key: OUTPUT_SETTINGS_CATALOG.declaration(key).entity_source
         for key in OUTPUT_TYPE_CATALOG.keys()

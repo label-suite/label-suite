@@ -108,7 +108,8 @@
       },
       "prefill": {
         "shapes": ["spans"],
-        "seeds": null
+        "seeds": null,
+        "selectionLimit": null
       },
       "entitySource": null
     },
@@ -211,7 +212,8 @@
       },
       "prefill": {
         "shapes": ["spans"],
-        "seeds": null
+        "seeds": null,
+        "selectionLimit": null
       },
       "entitySource": null
     },
@@ -247,7 +249,8 @@
       },
       "prefill": {
         "shapes": ["triples"],
-        "seeds": "relation_types"
+        "seeds": "relation_types",
+        "selectionLimit": null
       },
       "entitySource": {
         "key": "source_output",
@@ -295,7 +298,8 @@
       "template": null,
       "prefill": {
         "shapes": ["label"],
-        "seeds": "label_options"
+        "seeds": "label_options",
+        "selectionLimit": null
       },
       "entitySource": null
     },
@@ -355,7 +359,8 @@
       "template": null,
       "prefill": {
         "shapes": ["label_list", "label_paths"],
-        "seeds": "label_options"
+        "seeds": "label_options",
+        "selectionLimit": "max_selections"
       },
       "entitySource": null
     },
@@ -394,7 +399,8 @@
       "template": null,
       "prefill": {
         "shapes": ["number"],
-        "seeds": null
+        "seeds": null,
+        "selectionLimit": null
       },
       "entitySource": null
     },
@@ -452,7 +458,8 @@
       },
       "prefill": {
         "shapes": ["number_map"],
-        "seeds": "dimensions"
+        "seeds": "dimensions",
+        "selectionLimit": null
       },
       "entitySource": null
     },
@@ -529,7 +536,8 @@
       },
       "prefill": {
         "shapes": ["text"],
-        "seeds": null
+        "seeds": null,
+        "selectionLimit": null
       },
       "entitySource": null
     }
