@@ -4,7 +4,7 @@
  */
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { chosenOf, defaultValues, previewRecord } from "../label-config.test-helper";
 import type { TreeNode } from "../settings/taxonomy-tree-model";
@@ -196,5 +196,44 @@ describe("TaxonomySelector", () => {
 
     expect(screen.queryByTestId("taxonomy-selected-path")).toBeNull();
     expect(screen.getByTestId("taxonomy-selector-trigger")).toHaveTextContent(/^選擇標籤$/);
+  });
+
+  describe("on a phone (≤480px)", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    /** Makes `matchMedia` answer as a window `width` pixels wide for max-width queries. */
+    function windowWidth(width: number) {
+      vi.stubGlobal("matchMedia", (query: string) => {
+        const max = /max-width:\s*(\d+)px/.exec(query);
+        return {
+          matches: max === null ? false : width <= Number(max[1]),
+          media: query,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        };
+      });
+    }
+
+    it("階層選擇器 手機 390: the panel is a sheet anchored to the window's bottom, with a handle", async () => {
+      windowWidth(390);
+      await open();
+
+      const sheet = screen.getByRole("dialog", { name: /選擇階層標籤/ });
+      expect(sheet).toHaveAttribute("data-placement", "sheet");
+      expect(within(sheet).getByTestId("taxonomy-selector-handle")).toBeInTheDocument();
+      expect(screen.getByTestId("taxonomy-selector-sheet-anchor")).toHaveClass("fixed", "bottom-0");
+    });
+
+    it("stays a dropdown under the trigger on a wide window", async () => {
+      windowWidth(1470);
+      await open();
+
+      const panel = screen.getByRole("dialog", { name: /選擇階層標籤/ });
+      expect(panel).toHaveAttribute("data-placement", "dropdown");
+      expect(within(panel).queryByTestId("taxonomy-selector-handle")).toBeNull();
+      expect(screen.queryByTestId("taxonomy-selector-sheet-anchor")).toBeNull();
+    });
   });
 });

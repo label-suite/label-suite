@@ -1,16 +1,46 @@
 import { ChevronDown, X } from "lucide-react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FieldError } from "@/components/field-error";
 import { Button } from "@/components/ui/button";
 import { EmptyCompact } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverClose,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 import { cssVar } from "./css-vars";
 import { TaxonomySelectedTag } from "./taxonomy-selected-tag";
+
+/** At or below this width the panel is a sheet on the window's bottom (task-new.html:192). */
+const PHONE_QUERY = "(max-width: 480px)";
+
+function phoneQuery(): MediaQueryList | null {
+  return typeof window.matchMedia === "function" ? window.matchMedia(PHONE_QUERY) : null;
+}
+
+function subscribePhone(onChange: () => void): () => void {
+  const query = phoneQuery();
+  query?.addEventListener("change", onChange);
+  return () => {
+    query?.removeEventListener("change", onChange);
+  };
+}
+
+/** True on a phone-wide window; false without matchMedia. */
+function usePhone(): boolean {
+  return useSyncExternalStore(
+    subscribePhone,
+    () => phoneQuery()?.matches === true,
+    () => false,
+  );
+}
 
 /** One node of the flattened tree. */
 export interface SelectorNode {
@@ -101,14 +131,23 @@ interface SelectorPanelProps extends SelectorOptionsProps {
   query: string;
   /** The search text was typed. */
   onQuery: (query: string) => void;
+  /** Drawn as a sheet on the window's bottom (≤480px). */
+  sheet: boolean;
 }
 
-/** The panel: a fixed title, close button and search over the list. */
-function SelectorPanel({ query, onQuery, ...options }: SelectorPanelProps) {
+/** The panel: a fixed title, close button and search over the list; a handle on a phone. */
+function SelectorPanel({ query, onQuery, sheet, ...options }: SelectorPanelProps) {
   const { t } = useTranslation("taskNew");
   return (
     <>
       <div className="flex flex-col gap-(--space-sm) border-b border-border p-(--space-sm)">
+        {sheet ? (
+          <span
+            aria-hidden="true"
+            data-testid="taxonomy-selector-handle"
+            className="mx-auto h-1 w-11 rounded-full bg-border"
+          />
+        ) : null}
         <div className="flex items-center justify-between">
           <span className="text-(length:--text-caption) font-bold text-foreground">
             {t("labelConfig.selector.title")}
@@ -172,12 +211,42 @@ function SelectorNotes({ errors, hint }: SelectorNotesProps) {
   );
 }
 
+/** Where the panel opens: under the trigger, or as a sheet on the window's bottom. */
+function placement(phone: boolean) {
+  return {
+    "data-placement": phone ? "sheet" : "dropdown",
+    align: "start" as const,
+    side: phone ? ("top" as const) : ("bottom" as const),
+    sideOffset: phone ? 0 : undefined,
+    avoidCollisions: !phone,
+    className: cn(
+      "flex w-(--radix-popover-trigger-width) flex-col gap-0 p-0 shadow-xl",
+      phone ? "max-h-[78vh] rounded-t-(--radius-xl) rounded-b-none" : "max-h-[min(70vh,480px)]",
+    ),
+  };
+}
+
+/** A zero-height, full-width anchor on the window's bottom edge for the phone sheet. */
+function SheetAnchor() {
+  return (
+    <PopoverAnchor asChild>
+      <div
+        aria-hidden="true"
+        data-testid="taxonomy-selector-sheet-anchor"
+        className="pointer-events-none fixed inset-x-0 bottom-0 h-0"
+      />
+    </PopoverAnchor>
+  );
+}
+
 /**
  * The multi-label preview's selector (ui-design §階層選擇器; spec
  * task-label-config 「階層選擇器」): the selected pills, a trigger shaped like
  * an input, the error lines below it, and a non-modal popover with a fixed
  * title, close button and search over a flat, indented list. Ticking keeps it
- * open and focus on the box; at the limit the unticked are not selectable.
+ * open and focus on the box; at the limit the unticked are not selectable. At
+ * 480px and below the panel is a sheet on the window's bottom, full width,
+ * with a handle (ui-design 版面與控制項對照「階層選擇器 手機 390」).
  */
 export function TaxonomySelector(props: TaxonomySelectorProps) {
   const { nodes, selected, onToggle, limit, errors, label } = props;
@@ -185,6 +254,7 @@ export function TaxonomySelector(props: TaxonomySelectorProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [said, setSaid] = useState("");
+  const phone = usePhone();
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const chosen = selected.filter((id) => byId.has(id));
   const unlimited = limit <= 0 || limit > nodes.length;
@@ -227,11 +297,11 @@ export function TaxonomySelector(props: TaxonomySelectorProps) {
             <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground" />
           </button>
         </PopoverTrigger>
+        {phone ? <SheetAnchor /> : null}
         <PopoverContent
           role="dialog"
           aria-label={`${label} ${t("labelConfig.selector.title")}`}
-          align="start"
-          className="flex max-h-[min(70vh,480px)] w-(--radix-popover-trigger-width) flex-col gap-0 p-0 shadow-xl max-[480px]:max-h-[78vh] max-[480px]:rounded-t-(--radius-xl)"
+          {...placement(phone)}
         >
           <SelectorPanel
             nodes={nodes}
@@ -240,6 +310,7 @@ export function TaxonomySelector(props: TaxonomySelectorProps) {
             full={!unlimited && chosen.length >= limit}
             query={query}
             onQuery={setQuery}
+            sheet={phone}
           />
         </PopoverContent>
       </Popover>
