@@ -234,7 +234,8 @@
         "duplicateId": "Node IDs must be unique across the tree.",
         "tooDeep": "Taxonomy depth cannot exceed {{max}} levels.",
         "branchColor": "Only leaf nodes may define a color.",
-        "children": "Children must be a list of nodes."
+        "children": "Children must be a list of nodes.",
+        "invalidColor": "Color is not valid."
       },
       "announce": {
         "root": "Root label added.",
@@ -246,7 +247,8 @@
       },
       "deleteDialog": {
         "title": "Delete label branch?",
-        "description": "This deletes the branch and its {{count}} descendant labels. This action cannot be undone.",
+        "description_one": "This deletes the branch and its {{count}} descendant label. This action cannot be undone.",
+        "description_other": "This deletes the branch and its {{count}} descendant labels. This action cannot be undone.",
         "cancel": "Cancel",
         "confirm": "Delete"
       }
@@ -258,7 +260,8 @@
     },
     "prefill": {
       "reading": "Filling in defaults from the dataset…",
-      "failed": "Couldn't fill defaults from the dataset; using the default settings."
+      "failed": "Couldn't fill defaults from the dataset; using the default settings.",
+      "done": "Defaults filled in from the dataset."
     },
     "dataError": {
       "row": "Row {{row}}, column \"{{column}}\": {{reason}}",

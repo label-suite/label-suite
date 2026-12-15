@@ -234,7 +234,8 @@
         "duplicateId": "節點 ID 必須在整棵樹中唯一。",
         "tooDeep": "標籤樹深度不可超過 {{max}} 層。",
         "branchColor": "只有葉節點可以設定顏色。",
-        "children": "子節點必須是節點清單。"
+        "children": "子節點必須是節點清單。",
+        "invalidColor": "顏色格式不正確。"
       },
       "announce": {
         "root": "已新增根標籤。",
@@ -246,7 +247,8 @@
       },
       "deleteDialog": {
         "title": "刪除標籤分支？",
-        "description": "將一併刪除此分支與其 {{count}} 個子節點，此操作無法復原。",
+        "description_one": "將一併刪除此分支與其 {{count}} 個子節點，此操作無法復原。",
+        "description_other": "將一併刪除此分支與其 {{count}} 個子節點，此操作無法復原。",
         "cancel": "取消",
         "confirm": "刪除"
       }
@@ -258,7 +260,8 @@
     },
     "prefill": {
       "reading": "正在從資料集帶入預設值…",
-      "failed": "無法從資料集帶入預設值，已改用預設設定。"
+      "failed": "無法從資料集帶入預設值，已改用預設設定。",
+      "done": "已從資料集帶入預設值。"
     },
     "dataError": {
       "row": "第 {{row}} 列「{{column}}」：{{reason}}",

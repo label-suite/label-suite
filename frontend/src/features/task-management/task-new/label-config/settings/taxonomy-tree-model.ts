@@ -166,6 +166,7 @@ export type TreeMessage =
   | "duplicateId"
   | "tooDeep"
   | "branchColor"
+  | "invalidColor"
   | "children";
 
 const RANK = new Map<SettingsProblemCode, number>(settingsProblemCodes.map((code, i) => [code, i]));
@@ -186,7 +187,10 @@ function messageOf(path: SettingsPath, code: SettingsProblemCode): TreeMessage |
       return "tooDeep";
     case "branch_color":
       return "branchColor";
+    case "invalid_color":
+      return "invalidColor";
     case "wrong_type":
+      if (path.at(-1) === "color") return "invalidColor";
       return path.at(-1) === "children" ? "children" : "blank";
     default:
       return null;

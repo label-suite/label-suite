@@ -17,27 +17,36 @@ export interface PrefillStatusProps {
  * The dataset prefill's line under the card title (ui-design §帶入讀取中、取消與失敗;
  * clarification Q25): while reading, a status line with a full-width bar;
  * when a file could not be read, an error alert that stays until step two is
- * left, with no retry. Nothing otherwise: no 「已帶入」 mark, and a cancel
- * says nothing.
+ * left, with no retry. The status region stays mounted, so the end of the
+ * reading is announced too, visually hidden: no 「已帶入」 mark on screen, and a
+ * cancel says nothing.
  */
 export function PrefillStatus({ status, progress }: PrefillStatusProps) {
   const { t } = useTranslation("taskNew");
-  if (status === "reading") {
-    return (
-      <div role="status" data-testid="prefill-status" className="flex flex-col gap-(--space-xs)">
-        <span className="text-(length:--text-label) text-muted-foreground">
-          {t("labelConfig.prefill.reading")}
-        </span>
-        <Progress value={progress} aria-label={t("labelConfig.prefill.reading")} />
+  const reading = status === "reading";
+  return (
+    <>
+      {/* One live region for the start and the end of the reading, so both are announced. */}
+      <div role="status" className={reading ? "flex flex-col gap-(--space-xs)" : "sr-only"}>
+        {reading ? (
+          <span
+            data-testid="prefill-status"
+            className="text-(length:--text-label) text-muted-foreground"
+          >
+            {t("labelConfig.prefill.reading")}
+          </span>
+        ) : status === "done" || status === "failed" ? (
+          t("labelConfig.prefill.done")
+        ) : null}
+        {reading ? (
+          <Progress value={progress} aria-label={t("labelConfig.prefill.reading")} />
+        ) : null}
       </div>
-    );
-  }
-  if (status === "unreadable") {
-    return (
-      <Alert variant="error" data-testid="prefill-status">
-        <AlertDescription>{t("labelConfig.prefill.failed")}</AlertDescription>
-      </Alert>
-    );
-  }
-  return null;
+      {status === "unreadable" ? (
+        <Alert variant="error" data-testid="prefill-status">
+          <AlertDescription>{t("labelConfig.prefill.failed")}</AlertDescription>
+        </Alert>
+      ) : null}
+    </>
+  );
 }

@@ -102,6 +102,7 @@ describe("treeMessage", () => {
     ["a blank name", [{ ...leaf("a"), name: " " }], "blank"],
     ["a name over 100 characters", [{ ...leaf("a"), name: "x".repeat(101) }], "tooLong"],
     ["a coloured branch", [{ ...leaf("a"), children: [leaf("b")] }], "branchColor"],
+    ["an invalid leaf colour", [{ ...leaf("a"), color: "green" }], "invalidColor"],
     [
       "children that are not a list",
       [{ id: "a", name: "a", color: null, children: "joy" }],

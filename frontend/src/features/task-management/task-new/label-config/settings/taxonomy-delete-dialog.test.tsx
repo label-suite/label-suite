@@ -6,6 +6,8 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { i18n } from "@/lib/i18n";
+
 import { renderSettings } from "../label-config.test-helper";
 import type { OutputSettingsValue } from "../output-config";
 import type { TreeNode } from "./taxonomy-tree-model";
@@ -61,6 +63,20 @@ describe("deleting taxonomy nodes", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(ids()).toBeNull();
     expect(remove).toHaveFocus();
+  });
+
+  it("says label or labels in English by the count", async () => {
+    await i18n.changeLanguage("en");
+    try {
+      const { user } = setup([branch("emotion", [leaf("joy")])]);
+      await user.click(screen.getByRole("button", { name: "Delete emotion" }));
+
+      expect(screen.getByRole("alertdialog")).toHaveTextContent(
+        "This deletes the branch and its 1 descendant label. This action cannot be undone.",
+      );
+    } finally {
+      await i18n.changeLanguage("zh-TW");
+    }
   });
 
   it("[03-02-S111] a leaf goes at once and is announced", async () => {

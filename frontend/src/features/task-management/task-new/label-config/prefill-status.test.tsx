@@ -100,10 +100,16 @@ describe("PrefillStatus and the step-two reasons", () => {
     expect(next()).toBeEnabled();
   });
 
-  it("shows nothing when idle or done", () => {
-    render(<Host keys={["single_label"]} status="done" />);
+  it("shows nothing when idle, and only announces the end when done", () => {
+    const { rerender } = render(<Host keys={["single_label"]} status="reading" />);
+
+    rerender(<Host keys={["single_label"]} status="done" />);
 
     expect(screen.queryByTestId("prefill-status")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("已從資料集帶入預設值。");
+    expect(screen.getByRole("status")).toHaveClass("sr-only");
+    rerender(<Host keys={["single_label"]} status="idle" />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
   it("[03-02-S157] (blocker half) a row over the limit blocks with its sentence until the limit is raised", async () => {
