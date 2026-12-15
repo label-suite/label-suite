@@ -22,6 +22,9 @@ import { OPTIONS_EN, OPTIONS_ZH } from "./task-new-fixtures.test-helper";
 import {
   addDatasetFiles,
   clearTaskNewDraft,
+  closeDatasetPreview,
+  loadMoreDatasetPreview,
+  openDatasetPreview,
   editConfigText,
   loadConfigText,
   saveConfigText,
@@ -113,6 +116,14 @@ let workers: { terminated: boolean }[] = [];
 let answering = true;
 /** Every request a stand-in was sent, in order. */
 let requests: DatasetWorkerRequest[] = [];
+/** When set, preview answers wait here until released, like a real Worker's. */
+let heldAnswers: (() => void)[] | null = null;
+
+function releaseAnswers(): void {
+  const waiting = heldAnswers ?? [];
+  heldAnswers = null;
+  for (const answer of waiting) answer();
+}
 
 function fakeWorker(): DatasetWorkerPort {
   const state = { terminated: false };
@@ -135,12 +146,16 @@ function fakeWorker(): DatasetWorkerPort {
       deliver({ type: "progress", loaded: bytes.length, total: bytes.length });
       if (request.kind === "preview") {
         const decoded = decodeDatasetText(bytes);
-        deliver({
-          type: "preview",
-          page: decoded.ok
-            ? previewDatasetPage(decoded.text, request.sourcePath, request.page)
-            : null,
-        });
+        const answer = () => {
+          deliver({
+            type: "preview",
+            page: decoded.ok
+              ? previewDatasetPage(decoded.text, request.sourcePath, request.page)
+              : null,
+          });
+        };
+        if (heldAnswers === null) answer();
+        else heldAnswers.push(answer);
         return;
       }
       if (request.kind === "prefill") {
@@ -200,6 +215,7 @@ beforeEach(() => {
   workers = [];
   requests = [];
   answering = true;
+  heldAnswers = null;
   resetTaskNewDraft({ createWorker: fakeWorker });
   setTaskNewOptions(OPTIONS);
 });
@@ -991,5 +1007,105 @@ describe("step two's prefill, editor and item names (#761)", () => {
     });
     expect(held).not.toContain("SECRET-CTX");
     expect(held).not.toContain("context");
+  });
+});
+
+describe("the single-file preview", () => {
+  /** A file whose first record runs over one preview page of 1,000,000 characters. */
+  function longFile(): File {
+    setTaskNewOptions({
+      ...OPTIONS,
+      limits: { ...OPTIONS.limits, datasetFileMaxBytes: 5_000_000 },
+    });
+    return jsonFile("rows.json", [{ text: "a".repeat(1_500_000) }, { text: "b" }]);
+  }
+
+  it("opens on the first page, loads the next one and closes", () => {
+    upload(longFile());
+    const id = fileId("rows.json");
+    heldAnswers = [];
+
+    openDatasetPreview(id);
+    releaseAnswers();
+    const first = getTaskNewDraft().preview;
+    expect(first).toMatchObject({ fileId: id, jobId: null });
+    expect(first?.pages).toHaveLength(1);
+    expect(first?.count).toBeGreaterThan(1);
+
+    heldAnswers = [];
+    loadMoreDatasetPreview();
+    releaseAnswers();
+    expect(getTaskNewDraft().preview?.pages).toHaveLength(2);
+
+    closeDatasetPreview();
+    expect(getTaskNewDraft().preview).toBeNull();
+  });
+
+  it("asks for nothing more once every record is shown or while a page is on its way", () => {
+    upload(longFile());
+    const id = fileId("rows.json");
+    heldAnswers = [];
+    openDatasetPreview(id);
+    releaseAnswers();
+    const total = getTaskNewDraft().preview?.count ?? 0;
+    for (let page = 1; page < total; page += 1) {
+      heldAnswers = [];
+      loadMoreDatasetPreview();
+      releaseAnswers();
+    }
+    const before = requests.length;
+
+    loadMoreDatasetPreview();
+
+    expect(getTaskNewDraft().preview?.pages).toHaveLength(total);
+    expect(requests).toHaveLength(before);
+  });
+
+  it("does nothing to load more when no preview is open", () => {
+    loadMoreDatasetPreview();
+
+    expect(getTaskNewDraft().preview).toBeNull();
+    expect(requests).toHaveLength(0);
+  });
+
+  it("keeps the preview waiting for a page that is still on its way", () => {
+    upload(longFile());
+    const id = fileId("rows.json");
+    answering = false;
+
+    openDatasetPreview(id);
+    const waiting = getTaskNewDraft().preview;
+    const before = requests.length;
+    loadMoreDatasetPreview();
+
+    expect(waiting?.jobId).not.toBeNull();
+    expect(waiting?.pages).toEqual([]);
+    expect(requests).toHaveLength(before);
+  });
+
+  it("replaces a preview still waiting, and closing one stops its page", () => {
+    upload(longFile());
+    const id = fileId("rows.json");
+    answering = false;
+
+    openDatasetPreview(id);
+    const first = getTaskNewDraft().preview?.jobId;
+    openDatasetPreview(id);
+    const second = getTaskNewDraft().preview?.jobId;
+    closeDatasetPreview();
+
+    expect(second).not.toBe(first);
+    expect(getTaskNewDraft().preview).toBeNull();
+  });
+
+  it("opens a preview for a file that is gone without a job", () => {
+    openDatasetPreview("file-missing");
+
+    expect(getTaskNewDraft().preview).toEqual({
+      fileId: "file-missing",
+      pages: [],
+      count: null,
+      jobId: null,
+    });
   });
 });

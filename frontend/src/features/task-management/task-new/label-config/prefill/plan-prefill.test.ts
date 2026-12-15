@@ -326,3 +326,44 @@ describe("selectionOverflow: [03-02-S157] from selectionCounts, without reading 
     expect(selectionOverflow(counts, 3, 2)).toBeNull();
   });
 });
+
+describe("planPrefill: types and columns it cannot use", () => {
+  it("skips a chosen type the catalog does not declare", () => {
+    const merged = mergePrefillSummaries(
+      [fileOf([{ sentiment: "pos" }, { sentiment: "neg" }], ["sentiment"])],
+      PREFILL_LIMITS,
+    );
+    const draft = {
+      ...draftOf(["single_label"]),
+      outputTypeKeys: ["single_label", "no_such_type"],
+    };
+
+    const result = planPrefill(merged, draft, CATALOG);
+
+    expect(result.sources).toEqual([["single_label", "sentiment"]]);
+  });
+
+  it("matches a list column of flat labels to a type that takes labels or text", () => {
+    const { result } = plan(
+      [{ labels: ["joy", "anger"] }, { labels: ["joy"] }],
+      ["labels"],
+      ["multi_label"],
+    );
+
+    expect(result.sources).toEqual([["multi_label", "labels"]]);
+    expect(result.selectionCounts).toHaveLength(1);
+  });
+
+  it("leaves an empty column and a draft without settings for the type alone", () => {
+    const merged = mergePrefillSummaries(
+      [fileOf([{ sentiment: null }, { sentiment: null }], ["sentiment"])],
+      PREFILL_LIMITS,
+    );
+    const draft: ConfigDraft = { ...draftOf(["single_label"]), outputSettings: {} };
+
+    const result = planPrefill(merged, draft, CATALOG);
+
+    expect(result.seeded).toEqual([]);
+    expect(result.errors).toEqual([]);
+  });
+});
