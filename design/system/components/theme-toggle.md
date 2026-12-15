@@ -10,18 +10,18 @@
 
 | 部分 | 必填 | 依據 |
 | :--- | :--- | :--- |
-| `<button type="button">`，`aria-label` 與 `title` 同一句 | 必填 | `pages/shared/sidebar.js:2087`（側欄）、`:2061`（手機品牌列） |
-| 月亮圖示 `data-theme-toggle-icon="moon"` | 必填 | `sidebar.js:2088`、`:2062` |
-| 太陽圖示 `data-theme-toggle-icon="sun"` | 必填 | `sidebar.js:2089`、`:2063` |
+| `<button type="button">`，`aria-label` 與 `title` 同一句 | 必填 | `pages/shared/sidebar.js:2176`（側欄）、`:2138`（手機品牌列） |
+| 月亮圖示 `data-theme-toggle-icon="moon"` | 必填 | `sidebar.js:2177`、`:2139` |
+| 太陽圖示 `data-theme-toggle-icon="sun"` | 必填 | `sidebar.js:2178`、`:2140` |
 
-顯示哪一個由 `.is-dark` 決定（`sidebar.css:243`–`:256`）；`.is-dark` 依**實際生效**的外觀設定（`syncSidebarThemeToggle`，`sidebar.js:378`–`:388`），所以「跟隨系統」而作業系統是深色時，顯示的是太陽。
+顯示哪一個由 `.is-dark` 決定（`sidebar.css:243`–`:256`）；`.is-dark` 依**實際生效**的外觀設定（`syncSidebarThemeToggle`，`sidebar.js:433`–`:443`），所以「跟隨系統」而作業系統是深色時，顯示的是太陽。
 
 ## 變體
 
 | 變體 | 用在 | 依據 |
 | :--- | :--- | :--- |
 | 工具列 | 桌機側欄底部工具列，與快捷鍵、通知並排、等寬 | `.sidebar-utility-btn`（`sidebar.css:208`–`:228`）、`.sidebar-theme-toggle-btn` |
-| 精簡 | 手機上方品牌列 | `.mobile-theme-toggle-btn`（`sidebar.css:378`–`:395`、`:898`） |
+| 精簡 | 手機上方品牌列 | `.mobile-theme-toggle-btn`（`sidebar.css:378`–`:395`、`:925`） |
 
 兩者行為與文案相同，只差尺寸；實作是同一個元件的兩種尺寸，不建兩份。
 
@@ -41,7 +41,7 @@
 
 ## 鍵盤與焦點
 
-原生按鈕，Enter／空白鍵觸發。可存取名稱說出**切過去的方向**：「切換為深色模式」／「切換為淺色模式」，英文「Switch to dark mode」／「Switch to light mode」（`sidebar.js:255`–`:256`、`:277`–`:278`），切換語言時跟著換（`updateSidebarThemeToggleLanguage`，`:390`–`:399`）。
+原生按鈕，Enter／空白鍵觸發。可存取名稱說出**切過去的方向**：「切換為深色模式」／「切換為淺色模式」，英文「Switch to dark mode」／「Switch to light mode」（`sidebar.js:255`–`:256`、`:330`–`:331`），切換語言時跟著換（`updateSidebarThemeToggleLanguage`，`:390`–`:399`）。
 
 點了立即切換、寫入外觀偏好（`label-suite-theme`，`assets/theme.js:3`），換頁與重新整理都維持；它只寫「淺色」或「深色」兩種明確值，「跟隨系統」由個人設定的三選一負責（規格 07-01 §外觀切換）。
 

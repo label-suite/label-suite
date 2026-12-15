@@ -8,7 +8,7 @@
 
 載入：`assets/tokens.css`、`assets/data-palette.css`（#420）、`pages/shared/modal.css`、`sidebar.css`、`button.css`、`empty-state.css`、`content-tabs.css`、`input.css`、`task-management/task-config.css`；腳本 `sidebar.js`、`annotation-history.js`、`modal-focus.js`（`:1107`）、`theme.js`、`analytics.js`、`task-list.data.js`、`task-detail.data.js`、`task-config.data.js`、`task-config.yaml.js`、`task-config.dataset.js`、`task-config.engine.js`（`:1341`）、`annotation-workspace.data.js`、`annotation-workspace.config.js`。
 
-本頁**沒有定義** `--navbar-mobile-height`／`--navbar-mobile-top-height`，而 `sidebar.css:828`–`:837` 在窄螢幕用到它們且沒有後備值 → `../design-gaps.md` G-24。
+本頁**沒有定義** `--navbar-mobile-height`／`--navbar-mobile-top-height`，而 `sidebar.css:852`–`:861` 在窄螢幕用到它們且沒有後備值 → `../design-gaps.md` G-24。
 
 ## 視圖與元件
 
