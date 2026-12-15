@@ -41,7 +41,7 @@
 
 ## 1. 後端：進階宣告、檢查規則與回應
 
-- [ ] 1.1 階層樹的檢查規則（sd §`validate_output_settings` 對 `label_tree` 的規則、§元件清單「設定」`label_tree_rules.py` 列；api-contract §`SettingsProblemCode` 新增的三個值；D5；spec `task-label-config`「階層標籤的上限與三個入口共用的檢查」）：
+- [x] 1.1 階層樹的檢查規則（sd §`validate_output_settings` 對 `label_tree` 的規則、§元件清單「設定」`label_tree_rules.py` 列；api-contract §`SettingsProblemCode` 新增的三個值；D5；spec `task-label-config`「階層標籤的上限與三個入口共用的檢查」）：
   - 新增 `backend/app/modules/task/label_tree_rules.py` 的 `validate_label_tree`（迴圈走訪、數到 `maxNodes + 1` 就停、同一條分支只回最淺的 `too_deep`、不先正規化）。
   - 修改 `backend/app/modules/task/output_settings_rules.py`：`ProblemCode` 加 `too_deep`、`too_many_nodes`、`branch_color`（排在 `duplicate_id` 之後）；`label_tree` 改呼叫 `validate_label_tree`；`FieldEntry` 帶 `max_depth`、`max_nodes`、`max_text_length`。
   - 擴充 `backend/tests/unit/task/output_settings_cases.json`：四條新規則與 `blank_item`、`required`、`wrong_type`（`children` 不是清單）在樹上的用法各一正一反；`too_long` 以 code point 計的一例。必要時擴充 `backend/tests/unit/task/output_settings_case_support.py` 讓 `entry_from_case` 帶三個上限。

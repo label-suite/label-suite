@@ -3,7 +3,8 @@
 ``output_settings_cases.json`` is shared with the frontend checker, so each case carries
 only what the rules read: ``key``, ``kind``, ``required`` and the check parameters named as
 in api-contract §TaskSettingField (``maxLength``, ``minimum``, ``integer``, ``minItems``,
-``dimensionKeys``; a ``choice``'s ``options`` as plain values). The shared ``allow_bypass``
+``dimensionKeys``, a ``label_tree``'s ``maxDepth``, ``maxNodes`` and ``maxTextLength``; a
+``choice``'s ``options`` as plain values). The shared ``allow_bypass``
 comes last in ``fields``, as the response lists it. Everything filled in here (names,
 preview kind and flags, defaults) is never read by ``validate_output_settings``.
 """
@@ -32,6 +33,9 @@ def _field(raw: Mapping[str, Any]) -> FieldEntry:
         labels=_names(raw["key"]),
         constraints={name: raw[name] for name in _CONSTRAINTS if name in raw},
         options={value: _names(value) for value in raw.get("options", ())},
+        max_depth=raw.get("maxDepth"),
+        max_nodes=raw.get("maxNodes"),
+        max_text_length=raw.get("maxTextLength"),
     )
 
 

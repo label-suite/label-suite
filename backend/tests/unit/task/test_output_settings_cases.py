@@ -77,6 +77,9 @@ def test_every_kind_and_every_code_is_covered() -> None:
         "blank_item",
         "invalid_color",
         "duplicate_id",
+        "too_deep",
+        "too_many_nodes",
+        "branch_color",
         "not_an_option",
         "below_minimum",
         "not_an_integer",
@@ -103,6 +106,43 @@ def test_sequence_tagging_does_not_accept_overlapping() -> None:
         ("sequence_tagging", ["allow_overlapping"], "rejected_key")
     ]
     assert settings["allow_overlapping"] is False
+
+
+def _tree(case_name: str, tree: list[Any]) -> list[dict[str, Any]]:
+    case = _case(case_name)
+    return _problems(case, {**case["settings"], "label_options": tree})
+
+
+def test_a_tree_of_501_nodes_has_one_too_many_nodes_only() -> None:
+    """[03-02-S112] (rule half) Scenario: 超過上限時三個入口一起擋."""
+    valid = "label_tree: a valid tree has no problem"
+    leaves = [{"id": f"n{i}", "name": f"n{i}", "color": None, "children": []} for i in range(501)]
+    tree = [{"id": "root", "name": "root", "color": None, "children": leaves[:499]}]
+    before = copy.deepcopy(tree)
+
+    assert _tree(valid, tree) == []
+    tree[0]["children"].append(leaves[499])
+    assert _tree(valid, tree) == [{"path": ["label_options"], "code": "too_many_nodes"}]
+    assert tree[0]["children"][:499] == before[0]["children"]
+
+
+def test_an_empty_tree_and_a_coloured_branch_are_blocked_as_they_are() -> None:
+    """[03-02-S160] (rule half) Scenario: 沒有根節點或分支被設顏色時擋下."""
+    valid = "label_tree: a valid tree has no problem"
+    branch = [
+        {
+            "id": "a",
+            "name": "A",
+            "color": "#10B981",
+            "children": [{"id": "b", "name": "B", "color": None, "children": []}],
+        }
+    ]
+    before = copy.deepcopy(branch)
+
+    assert _tree(valid, []) == [{"path": ["label_options"], "code": "required"}]
+    assert _tree(valid, branch) == [{"path": ["label_options", 0, "color"], "code": "branch_color"}]
+    assert branch == before
+    assert branch[0]["color"] == "#10B981"
 
 
 def test_the_shape_and_order_of_the_problem_list() -> None:

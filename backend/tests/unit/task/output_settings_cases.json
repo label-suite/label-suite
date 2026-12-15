@@ -551,7 +551,10 @@
         {
           "key": "label_options",
           "kind": "label_tree",
-          "required": true
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
         },
         {
           "key": "max_selections",
@@ -603,7 +606,10 @@
         {
           "key": "label_options",
           "kind": "label_tree",
-          "required": true
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
         },
         {
           "key": "max_selections",
@@ -639,7 +645,10 @@
         {
           "key": "label_options",
           "kind": "label_tree",
-          "required": true
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
         },
         {
           "key": "max_selections",
@@ -689,7 +698,10 @@
         {
           "key": "label_options",
           "kind": "label_tree",
-          "required": true
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
         },
         {
           "key": "max_selections",
@@ -739,7 +751,10 @@
         {
           "key": "label_options",
           "kind": "label_tree",
-          "required": true
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
         },
         {
           "key": "max_selections",
@@ -795,7 +810,10 @@
         {
           "key": "label_options",
           "kind": "label_tree",
-          "required": true
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
         },
         {
           "key": "max_selections",
@@ -838,7 +856,10 @@
         {
           "key": "label_options",
           "kind": "label_tree",
-          "required": true
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
         },
         {
           "key": "max_selections",
@@ -870,6 +891,761 @@
       {
         "path": ["label_options", 0, "id"],
         "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "label_tree: a blank id is blank_item",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "emotion",
+          "name": "emotion",
+          "color": null,
+          "children": []
+        },
+        {
+          "id": "  ",
+          "name": "joy",
+          "color": null,
+          "children": []
+        }
+      ],
+      "max_selections": 0
+    },
+    "expected": [
+      {
+        "path": ["label_options", 1, "id"],
+        "code": "blank_item"
+      }
+    ]
+  },
+  {
+    "name": "label_tree: an optional empty tree has no problem",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": false,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [],
+      "max_selections": 0
+    },
+    "expected": []
+  },
+  {
+    "name": "label_tree: children that are a string are wrong_type, not a leaf",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "emotion",
+          "name": "emotion",
+          "color": null,
+          "children": "joy"
+        }
+      ],
+      "max_selections": 0
+    },
+    "expected": [
+      {
+        "path": ["label_options", 0, "children"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "label_tree: a node at the deepest allowed level has no problem",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true,
+          "maxDepth": 2,
+          "maxNodes": 500,
+          "maxTextLength": 100
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "a",
+          "name": "a",
+          "color": null,
+          "children": [
+            {
+              "id": "b",
+              "name": "b",
+              "color": "#10B981",
+              "children": []
+            }
+          ]
+        }
+      ],
+      "max_selections": 0
+    },
+    "expected": []
+  },
+  {
+    "name": "label_tree: a node one level too deep is too_deep, only the shallowest of its branch",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true,
+          "maxDepth": 2,
+          "maxNodes": 500,
+          "maxTextLength": 100
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "a",
+          "name": "a",
+          "color": null,
+          "children": [
+            {
+              "id": "b",
+              "name": "b",
+              "color": null,
+              "children": [
+                {
+                  "id": "c",
+                  "name": "c",
+                  "color": null,
+                  "children": [
+                    {
+                      "id": "d",
+                      "name": "d",
+                      "color": null,
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "e",
+          "name": "e",
+          "color": null,
+          "children": []
+        }
+      ],
+      "max_selections": 0
+    },
+    "expected": [
+      {
+        "path": ["label_options", 0, "children", 0, "children", 0],
+        "code": "too_deep"
+      }
+    ]
+  },
+  {
+    "name": "label_tree: exactly maxNodes nodes has no problem",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 3,
+          "maxTextLength": 100
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "a",
+          "name": "a",
+          "color": null,
+          "children": [
+            {
+              "id": "b",
+              "name": "b",
+              "color": null,
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "name": "c",
+          "color": null,
+          "children": []
+        }
+      ],
+      "max_selections": 0
+    },
+    "expected": []
+  },
+  {
+    "name": "label_tree: one node over maxNodes is too_many_nodes once and stops the walk",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 3,
+          "maxTextLength": 100
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "a",
+          "name": " ",
+          "color": null,
+          "children": []
+        },
+        {
+          "id": "b",
+          "name": "b",
+          "color": null,
+          "children": [
+            {
+              "id": "c",
+              "name": "c",
+              "color": null,
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "d",
+          "name": "d",
+          "color": null,
+          "children": []
+        },
+        {
+          "id": "e",
+          "name": " ",
+          "color": null,
+          "children": []
+        }
+      ],
+      "max_selections": 0
+    },
+    "expected": [
+      {
+        "path": ["label_options", 0, "name"],
+        "code": "blank_item"
+      },
+      {
+        "path": ["label_options"],
+        "code": "too_many_nodes"
+      }
+    ]
+  },
+  {
+    "name": "label_tree: a branch without a colour and a coloured leaf have no problem",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "emotion",
+          "name": "emotion",
+          "color": null,
+          "children": [
+            {
+              "id": "joy",
+              "name": "joy",
+              "color": "#10B981",
+              "children": []
+            }
+          ]
+        }
+      ],
+      "max_selections": 0
+    },
+    "expected": []
+  },
+  {
+    "name": "label_tree: a branch with a colour is branch_color, the colour is kept",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "a",
+          "name": "A",
+          "color": "#10B981",
+          "children": [
+            {
+              "id": "b",
+              "name": "B",
+              "color": null,
+              "children": []
+            }
+          ]
+        }
+      ],
+      "max_selections": 0
+    },
+    "expected": [
+      {
+        "path": ["label_options", 0, "color"],
+        "code": "branch_color"
+      }
+    ]
+  },
+  {
+    "name": "label_tree: a branch with an invalid colour is only branch_color",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "a",
+          "name": "a",
+          "color": "green",
+          "children": [
+            {
+              "id": "b",
+              "name": "b",
+              "color": null,
+              "children": []
+            }
+          ]
+        }
+      ],
+      "max_selections": 0
+    },
+    "expected": [
+      {
+        "path": ["label_options", 0, "color"],
+        "code": "branch_color"
+      }
+    ]
+  },
+  {
+    "name": "label_tree: an id and a name of exactly maxTextLength have no problem",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+          "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "color": null,
+          "children": []
+        }
+      ],
+      "max_selections": 0
+    },
+    "expected": []
+  },
+  {
+    "name": "label_tree: an id or a name over maxTextLength is too_long",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+          "name": "a",
+          "color": null,
+          "children": []
+        },
+        {
+          "id": "b",
+          "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "color": null,
+          "children": []
+        }
+      ],
+      "max_selections": 0
+    },
+    "expected": [
+      {
+        "path": ["label_options", 0, "id"],
+        "code": "too_long"
+      },
+      {
+        "path": ["label_options", 1, "name"],
+        "code": "too_long"
+      }
+    ]
+  },
+  {
+    "name": "label_tree: the length counts code points, not UTF-16 units",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "emoji",
+          "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+          "color": null,
+          "children": []
+        }
+      ],
+      "max_selections": 0
+    },
+    "expected": []
+  },
+  {
+    "name": "label_tree: problems of one tree follow the rule order, then the walk order",
+    "outputType": "multi_label",
+    "declaration": {
+      "fields": [
+        {
+          "key": "label_options",
+          "kind": "label_tree",
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
+        },
+        {
+          "key": "max_selections",
+          "kind": "number",
+          "required": false,
+          "minimum": 0,
+          "integer": true
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "label_options": [
+        {
+          "id": "a",
+          "name": "a",
+          "color": "#10B981",
+          "children": [
+            {
+              "id": "a",
+              "name": "a",
+              "color": null,
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "name": "",
+          "color": null,
+          "children": []
+        }
+      ],
+      "max_selections": 0
+    },
+    "expected": [
+      {
+        "path": ["label_options", 1, "name"],
+        "code": "blank_item"
+      },
+      {
+        "path": ["label_options", 0, "children", 0, "id"],
+        "code": "duplicate_id"
+      },
+      {
+        "path": ["label_options", 0, "color"],
+        "code": "branch_color"
       }
     ]
   },
@@ -1498,7 +2274,10 @@
         {
           "key": "label_options",
           "kind": "label_tree",
-          "required": true
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
         },
         {
           "key": "max_selections",
@@ -1537,7 +2316,10 @@
         {
           "key": "label_options",
           "kind": "label_tree",
-          "required": true
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
         },
         {
           "key": "max_selections",
@@ -1581,7 +2363,10 @@
         {
           "key": "label_options",
           "kind": "label_tree",
-          "required": true
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
         },
         {
           "key": "max_selections",
@@ -1625,7 +2410,10 @@
         {
           "key": "label_options",
           "kind": "label_tree",
-          "required": true
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
         },
         {
           "key": "max_selections",
@@ -1713,7 +2501,10 @@
         {
           "key": "label_options",
           "kind": "label_tree",
-          "required": true
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
         },
         {
           "key": "max_selections",
@@ -1757,7 +2548,10 @@
         {
           "key": "label_options",
           "kind": "label_tree",
-          "required": true
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
         },
         {
           "key": "max_selections",
@@ -1841,7 +2635,10 @@
         {
           "key": "label_options",
           "kind": "label_tree",
-          "required": true
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
         },
         {
           "key": "max_selections",
@@ -1884,7 +2681,10 @@
         {
           "key": "label_options",
           "kind": "label_tree",
-          "required": true
+          "required": true,
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100
         },
         {
           "key": "max_selections",
