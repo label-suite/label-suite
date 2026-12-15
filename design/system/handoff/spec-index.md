@@ -1,6 +1,6 @@
 # 規格章節索引
 
-交付包版本：commit `580c1ea5c844`，prototype tree `013eed4de23f`。
+交付包版本：commit `44109874d8c1`，prototype tree `33a9ca2a6a49`。
 
 由 `manifest.json` 反轉而成：規格頁 → 指向它的視圖。「規格有、畫面沒有」一眼看得出來——沒有出現在下表的規格頁，就是沒有任何視圖指向它。
 
@@ -53,6 +53,7 @@
 | `#換-email` | `account/profile#sim-no-mail` |
 | `#規格` | `account/profile#state-default` |
 | `#規格` | `account/profile#toast-saved` |
+| `#通知設定` | `account/profile#role-super-admin` |
 | `#連結-google-帳號` | `account/profile#state-google-linked` |
 | `#頭像` | `account/profile#state-avatar-preview` |
 
@@ -77,12 +78,17 @@
 
 | 章節錨點 | 視圖 |
 | :--- | :--- |
+| `#新增任務` | `task-management/task-list#param-can-create-0` |
+| `#空狀態與載入失敗` | `task-management/task-list#param-view-skeleton` |
 | `#規格` | `task-management/task-list#state-default` |
+| `#誰看得到哪些任務` | `task-management/task-list#param-view-denied` |
 | `#誰看得到哪些任務` | `task-management/task-list#role-task-role` |
 | `#邊界情況edge-case` | `task-management/task-list#param-view-empty` |
 | `#邊界情況edge-case` | `task-management/task-list#param-view-error` |
 | `#邊界情況edge-case` | `task-management/task-list#sim-delete-error` |
 | `#邊界情況edge-case` | `task-management/task-list#state-filtered-empty` |
+| `#頁面的內容` | `task-management/task-list#param-blocked-dataset-analysis` |
+| `#頁面的內容` | `task-management/task-list#param-blocked-task-create` |
 
 ## `docs/specs/03-task-management/02-task-new.mdx`
 
@@ -230,10 +236,33 @@
 | `#邊界情況edge-case` | `admin/role-settings#proto-load-error` |
 | `#邊界情況edge-case` | `admin/role-settings#state-conflict` |
 
+## `docs/specs/06-admin/03-report-management.mdx`
+
+| 章節錨點 | 視圖 |
+| :--- | :--- |
+| `#刪除錄製` | `admin/report-management#modal-delete-recording` |
+| `#刪除錄製` | `admin/report-management#toast-recording-deleted` |
+| `#回報清單` | `admin/report-management#proto-empty` |
+| `#回報清單` | `admin/report-management#proto-stale` |
+| `#回報清單` | `admin/report-management#state-filtered-empty` |
+| `#回報詳情` | `admin/report-management#modal-detail` |
+| `#回放錄製` | `admin/report-management#state-replay` |
+| `#存取與分頁切換` | `admin/report-management#state-mobile` |
+| `#手動重送` | `admin/report-management#modal-detail-pending` |
+| `#手動重送` | `admin/report-management#proto-resend-fail` |
+| `#手動重送` | `admin/report-management#toast-resent` |
+| `#新回報通知` | `admin/report-management#param-report` |
+| `#新回報通知` | `shared/app-shell#role-super-admin-report-notification` |
+| `#規格` | `admin/report-management#state-default` |
+| `#邊界情況edge-case` | `admin/report-management#param-tracker-off` |
+| `#邊界情況edge-case` | `admin/report-management#proto-already-sent` |
+| `#邊界情況edge-case` | `admin/report-management#proto-load-error` |
+
 ## `docs/specs/07-shared/01-sidebar.mdx`
 
 | 章節錨點 | 視圖 |
 | :--- | :--- |
+| `#回報問題` | `shared/app-shell#param-tracker-off` |
 | `#規格` | `shared/app-shell#modal-shortcut` |
 | `#規格` | `shared/app-shell#role-super-admin` |
 | `#規格` | `shared/app-shell#state-active-task-type` |
@@ -264,3 +293,27 @@
 | 章節錨點 | 視圖 |
 | :--- | :--- |
 | `#規格` | `shared/app-shell#modal-notification` |
+
+## `docs/specs/07-shared/05-issue-report.mdx`
+
+| 章節錨點 | 視圖 |
+| :--- | :--- |
+| `#卡控機制` | `shared/issue-report#proto-rate-limit` |
+| `#填寫回報` | `shared/issue-report#proto-no-errors` |
+| `#填寫回報` | `shared/issue-report#state-form-errors` |
+| `#填寫回報` | `shared/issue-report#state-new` |
+| `#查看我的回報` | `shared/issue-report#proto-no-reports` |
+| `#查看我的回報` | `shared/issue-report#tab-mine` |
+| `#查看我的回報` | `shared/issue-report#tab-mine-detail` |
+| `#送出回報` | `shared/issue-report#state-success` |
+| `#邊界情況edge-case` | `shared/issue-report#proto-offline` |
+| `#邊界情況edge-case` | `shared/issue-report#proto-server-error` |
+| `#邊界情況edge-case` | `shared/issue-report#proto-stale` |
+| `#邊界情況edge-case` | `shared/issue-report#proto-tracker-down` |
+| `#錄製操作` | `shared/issue-report#modal-record-explain` |
+| `#錄製操作` | `shared/issue-report#state-mobile` |
+| `#錄製操作` | `shared/issue-report#state-recording` |
+| `#錄製操作` | `shared/issue-report#state-recording-attached` |
+| `#錄製操作` | `shared/issue-report#state-recording-limit` |
+| `#錄製操作` | `shared/issue-report#state-replay` |
+| `#開啟回報視窗` | `shared/issue-report#state-from-trace` |

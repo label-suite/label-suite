@@ -1,14 +1,14 @@
 # 覆蓋核對
 
-交付包版本：commit `580c1ea5c844cb7479c92294bc74b1bf0e05f92e`，prototype tree `013eed4de23f49a1caa7317ce8bbcdfcfd6e54d7`。
+交付包版本：commit `44109874d8c1f00ffb4b277f366864efd1947be5`，prototype tree `33a9ca2a6a493012ccff5d7689b33942e1a380b5`。
 產生依據：[`design-handoff` skill](../../../.claude/skills/design-handoff/SKILL.md) 的步驟 4。工作源頭是 [Issue #248](https://github.com/label-suite/label-suite/issues/248)。
 
-**本次是第十七版**（第十六次重跑）。差異見 §九。
+**本次是第十八版**（第十七次重跑）。差異見 §九。
 
 | 項目 | 數 |
 | :--- | ---: |
-| 條目 | 19（18 個畫面 ＋ 1 個共用外殼） |
-| 視圖 | 165 |
+| 條目 | 21（19 個畫面 ＋ 2 個共用外殼） |
+| 視圖 | 208 |
 | 批次 | 5（`b0` 本 skill 做完，`b1`–`b4` 交給 `design-system-setup`） |
 | 無法重現的視圖 | 3 |
 | 沒有規格可連的視圖 | 2 |
@@ -17,7 +17,7 @@
 
 ## 一、`navigation.mdx` 的頁面 vs `pages/**/*.html`
 
-**完全一致，0 筆差異。** 兩邊各 18 個：`docs/prototype/navigation.mdx` 的 18 個 `### \`/…\`` 小節，對上 `design/prototype/pages/**/*.html` 的 16 個檔加兩個根層入口（`index.html`、`components-showcase.html`）。
+**完全一致，0 筆差異。** 兩邊各 19 個：`docs/prototype/navigation.mdx` 的 19 個頁面小節（`### \`/…\``，不含 `### \`/task-management/task-detail\` 的畫面狀態參數` 那一節），對上 `design/prototype/pages/**/*.html` 的 17 個檔加兩個根層入口（`index.html`、`components-showcase.html`）。第十七次重跑多的一頁是 `/admin/report-management`（#1073），兩邊同時補上。
 
 `pages/` 底下另有 **22 個 HTML 不是畫面**，是別的畫面注入的片段，所以不列為畫面而列在那個畫面的 `loads`：
 
@@ -26,17 +26,17 @@
 | `task-management/task-detail.panels/` | 6 | `task-detail.html` | 分頁名（`overview`、`settings`、`member-management`、`annotation-progress`、`annotation-results`、`work-log`） |
 | `dataset/dataset-analysis-detail.partials/` | 16 | `dataset-analysis-detail.html` | 「統計／品質」× 八種輸出類型 |
 
-`pages/shared/` **一個 HTML 都沒有**（15 個 CSS 與 JS），所以它不產生「畫面」——但它產生一個**共用外殼條目** `shared/app-shell`，見 §八。加上它，交付包共 **19 個條目**。
+`pages/shared/` **一個 HTML 都沒有**（20 個 CSS 與 JS），所以它不產生「畫面」——但它產生兩個**共用外殼條目**：`shared/app-shell`（側欄）與 `shared/issue-report`（回報視窗，#1073），見 §八。加上它們，交付包共 **21 個條目**。
 
 ---
 
 ## 二、`navigation.mdx` 的 `Inline` 列 vs 展開出來的視圖
 
-`navigation.mdx` 共 **27 列 `Inline`**，分佈在 16 個頁面（`index.html` 與 `components-showcase.html` 沒有）。**每一列都對得到至少一個視圖**——視圖就是從那些列加上掃出來的 URL 參數展開的。
+`navigation.mdx` 共 **31 列 `Inline`**，分佈在 17 個頁面（`index.html` 與 `components-showcase.html` 沒有）。**每一列都對得到至少一個視圖**——視圖就是從那些列加上掃出來的 URL 參數展開的。第十七次重跑新增的四列都在 `/admin/report-management`：搜尋與篩選 → `#state-filtered-empty`；點一列 → `#modal-detail`、`#modal-detail-pending`；回放、重送、刪除錄製 → `#state-replay`、`#toast-resent`、`#modal-delete-recording`；原型狀態切換列 → 五個 `#proto-*`。
 
 這是一個**刻意寬鬆**的斷言：「至少一個」不等於逐項涵蓋。逐列看，`task-detail` 的「設定、抽樣、guideline、run control、成員操作、匯出」整列對到六個分頁、五個設定區段（`#param-section-*`，第二次重跑才補上）與 `state-panel-load-failed`，但「run control、成員操作、匯出」三項仍然沒有各自的視圖——一個 12,501 行、6 個 panel、含日期區間選擇器與分類刪除彈窗的畫面只收 17 個視圖，`modal-`／`toast-` 一個都沒有。`design-system-setup` 在 `b2` 會吃到這個缺口。
 
-視圖數比 `Inline` 列多很多（165 vs 27），因為 `Inline` 把「搜尋／篩選／排序／分頁」這類寫成一列，而 URL 參數掃描把它們拆成可個別重現的狀態。
+視圖數比 `Inline` 列多很多（208 vs 31），因為 `Inline` 把「搜尋／篩選／排序／分頁」這類寫成一列，而 URL 參數掃描把它們拆成可個別重現的狀態。
 
 ### 另一道對照：網址參數契約 vs 掃出來的全集
 
@@ -52,6 +52,22 @@
 兩個都是 `sim_` 模擬旗標，規格 01-01 §用 Google 帳號登入 也點名了 `?sim_google_no_account=1`，但契約沒有跟上。維護者 2026-11-30 裁定在同一張 PR 補進 `navigation.mdx`（1.3.2：§模擬旗標 `sim_*` 表與 §各頁專屬 的三列帳號頁），交付包因此釘在補完的那個 commit，**兩個方向各 0 筆**。四個視圖已收為 `#sim-no-mail`（login、register、profile）與 `account/login#sim-google-no-account`。
 
 同一期間新增的 `entry`（只認 `nav`）與 `annotation-list` 的 `view`（只認 `empty`）**契約已經有**（#610 同一張單補進 `navigation.mdx`），收為 `annotation/annotation-list#param-entry-nav`、`#param-view-empty`；`navigation.mdx` 新增的那一列 `Inline`（可挑的任務卡或「進入」）對到前者。
+
+**第十七次重跑（本版）：契約有、程式沒有 1 筆；程式有、契約沒有 3 筆，另有 1 個參數多了兩個值。** 兩步掃描與上一版相比，多了 4 行、少了 2 行，其餘逐字相同（以變數讀的四處都沒動）：
+
+| 參數 | 讀它的程式 | 契約現況 |
+| :--- | :--- | :--- |
+| `tracker` | `sidebar.js:67`（#1073） | **有**：1.4.0 寫進 §網址參數 的共用腳本表 |
+| `report` | `report-management.html:209`（#1073） | **有**：1.4.0 寫進 §各頁專屬 |
+| `page` | `task-list.html:1532`（#1063，取代 `offset`） | **沒有**：§各頁專屬 的 `/task-management/task-list` 那一列仍寫 `offset`，沒有 `page` |
+| `blocked` | `task-list.html:258`（#1063，只認 `dataset_analysis`、`task_create`，讀完就從網址拿掉） | **沒有** |
+| `can_create` | `task-list.html:1546`（#1063，只認 `0`） | **沒有** |
+| `view` | `task-list.html:1522`：多認 `skeleton` 與 `denied`（#1063） | 那一列仍寫「只認 `empty` 與 `error`」 |
+| `offset` | `task-list.html` 已經不讀（#1063 改成 `page`） | **契約有、程式沒有**：同一列仍列 `offset` |
+
+`/task-management/task-list` 這幾筆都出自 #1063，它改了程式卻沒有改 `navigation.mdx`。**建議**把 §各頁專屬 的 task-list 那一列改成 `page`（取代 `offset`）、補上 `blocked`、`can_create` 與 `view` 的兩個新值，並在「不靠網址的兩種狀態」的頁內原型開關補上這一頁的原型狀態切換列（`normal`、`skeleton`、`no-create`、`blocked-dataset`、`blocked-create`、`denied`，每一個都另有網址叫法）。本 skill 不改那份文件；`params` 欄照程式記，五個視圖已收為 `task-management/task-list#param-view-skeleton`、`#param-view-denied`、`#param-can-create-0`、`#param-blocked-dataset-analysis`、`#param-blocked-task-create`。
+
+`tracker` 由 `sidebar.js` 讀，所以載入它的 18 個條目的 `params` 都多了這一個，與 `ap_stage`、`role` 等共用腳本參數同一個記法。
 
 第十六次重跑時，`design/prototype/` 裡所有 `.get(...)` 的讀取（字面量與變數兩種）與上一版逐字相同（改動的檔只有 `role-settings.html` 與四個頁的英文字串，沒有一行碰到 `.get`），`navigation.mdx` 只多 `/admin/role-settings` 的兩列 `Inline` 與 §頁內原型開關 的五個值，不是網址參數，兩個方向仍各 0 筆。
 
@@ -88,7 +104,7 @@
 
 ## 三、`docs/specs/` 的頁面 vs 畫面
 
-20 份規格頁（不含 `index.mdx`、`glossary.mdx`、`00-prd.mdx`、`open-questions.mdx`），**18 份有視圖指向它**，2 份沒有。逐頁對照見 [`spec-index.md`](./spec-index.md)。
+22 份規格頁（不含 `index.mdx`、`glossary.mdx`、`00-prd.mdx`、`open-questions.mdx`），**20 份有視圖指向它**，2 份沒有。逐頁對照見 [`spec-index.md`](./spec-index.md)。第十七次重跑多的兩份（#1070）都有畫面：`06-admin/03-report-management.mdx` ← `admin/report-management` 的 16 個視圖與 `shared/app-shell#role-super-admin-report-notification`；`07-shared/05-issue-report.mdx` ← `shared/issue-report` 的 19 個視圖。
 
 ### 規格有、畫面沒有：**2 筆**，兩筆都有紀錄
 
@@ -120,13 +136,13 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 **22 個動態片段全部存在**（6 個 panel ＋ 16 個 partial），路徑是從兩個畫面的路徑對應表讀出來的、不是用檔名猜的。
 `task-detail.html` 自己的註解寫明降級行為：某個 panel 載入失敗時只留下它的佔位符，其餘 panel 仍載入、其他分頁仍可用——已收為 `task-management/task-detail#state-panel-load-failed`。
 
-`manifest.json` 一共指到 **565 個檔案路徑**（`loads` 301、`views[].evidence` 245、`screens[].file` 19），逐一確認存在，**0 筆缺失**。`loads` 裡有兩個檔不在 `design/prototype/`：token 正本 `design/system/tokens/tokens.css` 與 `data-palette.css`，由 prototype 的兩個入口檔 `@import` 進來（#967），所以也算畫面載入的檔。
+`manifest.json` 一共指到 **675 個檔案路徑**（`loads` 339、`views[].evidence` 315、`screens[].file` 21），逐一確認存在，**0 筆缺失**。`loads` 一向收畫面間接載入的檔：`sidebar.js` 在掛側欄的 11 個畫面上注入 `issue-report.css` 與 `issue-report.js`（`loadIssueReportModule()`，`sidebar.js:93`），所以那 11 個畫面的 `loads` 都多這兩個檔；`admin/report-management` 是直接引用。`loads` 裡有兩個檔不在 `design/prototype/`：token 正本 `design/system/tokens/tokens.css` 與 `data-palette.css`，由 prototype 的兩個入口檔 `@import` 進來（#967），所以也算畫面載入的檔。
 
 > **注入片段的素材路徑是相對於宿主文件寫的，不是相對於片段自己的目錄。** `task-detail.panels/work-log.html:85` 寫 `../../assets/icons/clock.svg`，那個相對路徑只有從 `pages/task-management/` 解得開。本檔第一版用片段自己的目錄當基準，所以 `clock.svg` 與 `file-text.svg`（`annotation-results.html:165`）被靜默丟掉，連帶讓下面那個「全文搜不到」的斷言變成假的。獨立審查抓到，已修。
 
 ### 本次抽取沒有碰到的 27 個檔
 
-`design/prototype` 在版控裡共 128 個檔，本次抽取到 **101 個**。剩下 27 個（上一版仍寫 119／22，沒有跟上 #418 在 2026-11-18 新增的圖示；本次重數）：
+`design/prototype` 在版控裡共 131 個檔，本次抽取到 **104 個**（第十七次重跑多的 3 個檔 `report-management.html`、`issue-report.css`、`issue-report.js` 都抽到了）。剩下 27 個，與上一版同一批：
 
 | 類 | 數 | 檔 |
 | :--- | ---: | :--- |
@@ -195,23 +211,25 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 ## 八、共用外殼 `shared/app-shell`
 
-`design/prototype/pages/shared/sidebar.js` 被 18 個畫面裡的 **16 個**載入（只有 `index.html` 與 `components-showcase.html` 沒有），而它自己有 **13 個狀態**：
+`design/prototype/pages/shared/sidebar.js` 被 19 個畫面裡的 **17 個**載入（只有 `index.html` 與 `components-showcase.html` 沒有），而它自己有 **15 個狀態**（第十七次重跑多了最後兩列）：
 
 | 視圖 | 證據（摘要） |
 | :--- | :--- |
-| `#state-theme-dark` | 主題鈕 `sidebar.js:2176`／`:2138`；載入 `theme.js` 的 11 頁走它的 `setChoice()`（`sidebar.js:419`–`:422` 提前 return），其餘 5 個帳號頁走 `:425`／`:429` |
+| `#state-theme-dark` | 主題鈕 `sidebar.js:2176`／`:2138`；載入 `theme.js` 的 12 頁走它的 `setChoice()`（`sidebar.js:419`–`:422` 提前 return），其餘 5 個帳號頁走 `:425`／`:429` |
 | `#state-lang-en` | `#langToggle` `sidebar.js:2130`／`#mobileLangToggle` `:2134` → `applyGlobalLanguage()` `:482` |
 | `#state-sidebar-collapsed` | **桌機**（`sidebar.js:569` 的 `min-width: 768px`）收合 → `body.sidebar-collapsed` `:2704` |
-| `#state-mobile` | `sidebar.css` 的 `@media (max-width: 767px)`：另一套版面，另有 `#mobileLangToggle`／`#mobileThemeToggleBtn`／`#mobileLogoutBtn` |
+| `#state-mobile` | `sidebar.css` 的 `@media (max-width: 767px)`：另一套版面，另有 `#mobileLangToggle`／`#mobileThemeToggleBtn`／`#mobileIssueReportBtn`／`#mobileLogoutBtn` |
 | `#state-user-chip` | `#userAvatar` `sidebar.js:2193`、`#userName`、`#roleIndicator` `:2196`；頭像取自 `label-suite-profile-avatar` `:58` |
-| `#state-logout` | `#logoutBtn` `sidebar.js:2199`／`#mobileLogoutBtn` `:2154`，一次清掉 7 個 storage 鍵 |
+| `#state-logout` | `#logoutBtn` `sidebar.js:2199`／`#mobileLogoutBtn` `:2154`，一次清掉 7 個 storage 鍵，再加問題回報的 3 個 sessionStorage 鍵（`:2302`） |
 | `#modal-notification` | `#notificationDropdown` `sidebar.js:2362`、`#notifMarkAllBtn` `:2377`、`#notificationBadge` |
 | `#modal-shortcut` | `#shortcutHelpModal` `sidebar.js:2204`，開關在 `:2311` |
 | `#role-super-admin` | `sidebar.js:592` 在不是 `super_admin` 時隱藏 `#navAdminItem` `:697` |
-| `#state-admin-submenu-open` | `sidebar.js:595`–`:597` 的 `System Administration` 子選單：桌機且未收合才展開成兩個連結 |
+| `#state-admin-submenu-open` | `sidebar.js:595`–`:597` 的 `System Administration` 子選單：桌機且未收合才展開成三個連結（第三個是回報管理，`#navAdminSubReports` `:748`） |
 | `#state-active-task-type` | `labelsuite.activeTaskType` `sidebar.js:7` 決定標記作業那一項的標籤與 `#roleIndicator`；那一項的連結另帶 `entry=nav`（`sidebar.js:2045`–`:2047`，#610） |
 | `#state-workspace-tabs` | 頁籤列 `workspace-tab-bar` `sidebar.js:1600`、總覽選單、重開、全部關閉與三種通知；6 個 sessionStorage 鍵 |
 | `#param-ap-stage` | **任務詳情**才讀（`pageKind`，`sidebar.js:838`）：`:845`／`:848` 設 `stageBadge` → `data-stage-badge` `:1328` |
+| `#param-tracker-off` | `isIssueTrackerConfigured()` `sidebar.js:65`：`?tracker=off` 記進 sessionStorage，`#issueReportBtn` `:2173`／`#mobileIssueReportBtn` `:2151` 不畫、回報視窗不載入 `:2280` |
+| `#role-super-admin-report-notification` | 系統管理員才看得到的通知「有新的問題回報」：模擬通知 `report-R-0043` `sidebar.js:2452`，`visibleNotifs()` `:2462` 依角色過濾，`renderIssueReportNotif()` `:2544` |
 
 ### 為什麼它自成一個條目
 
@@ -219,7 +237,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 代價是它**不是 HTML 入口**，所以 `design-handoff` 的「畫面＝一個 HTML 入口」定義跟著放寬了——skill 的 §穩定 ID 新增一段寫明判準是**「這組狀態由誰擁有」**，不是「它出現在幾個畫面上」。
 
-條目帶一個 `hosts` 欄位列出載入它的 16 個畫面，所以 `sidebar.js` 改動時，受影響的範圍查得到。
+條目帶一個 `hosts` 欄位列出載入它的 17 個畫面，所以 `sidebar.js` 改動時，受影響的範圍查得到。
 
 ### 這個條目改過兩次，兩次都是審查抓的
 
@@ -232,13 +250,102 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 ### 一個仍然成立的觀察
 
-`b1` 的另外八個條目（兩個根層入口與六個帳號頁）**都不算繪側欄**——帳號頁載入 `sidebar.js` 只是為了那段登入導向判斷。所以 `b1` 要定的共用元件裡最大的一組，只靠這個外殼條目承載。
+`b1` 的另外八個條目裡，**只有 `account/profile` 算繪側欄**；其餘七個（兩個根層入口與五個帳號頁）都不算繪——那五個帳號頁載入 `sidebar.js` 只是為了那段登入導向判斷。所以 `b1` 要定的共用元件裡最大的一組，主要靠這個外殼條目承載。（第十七次重跑前這裡寫「六個帳號頁都不算繪側欄」，那是錯的：`profile.html` 從匯入起就呼叫 `mountSidebar()`。核對回報視窗的 `hosts` 時查出，已改。）
+
+### 第二個共用外殼 `shared/issue-report`（第十七次重跑新增）
+
+回報視窗（規格 07-05）的程式與樣式是 `pages/shared/issue-report.js` 與 `.css`。它**不由任何一頁定義**：`sidebar.js` 在掛側欄的 11 個畫面上注入它（`loadIssueReportModule()`，`sidebar.js:93`），`admin/report-management` 另外直接引用它來畫追蹤碼那一行與回放。依 §穩定 ID 的判準（「這組狀態由誰擁有」），它自成一個條目，`hosts` 是那 12 個畫面。
+
+它和 `shared/app-shell` 分開，而不是併進側欄的條目：回報視窗的狀態都在 `issue-report.js` 裡（側欄只放兩顆入口鈕與 `tracker` 開關），而且它另有一個不經側欄的宿主（`report-management` 的追蹤碼那一行與回放）。入口鈕本身與 `?tracker=off` 收在 `shared/app-shell`。
+
+19 個視圖：
+
+| 類 | 視圖 |
+| :--- | :--- |
+| 新回報 | `#state-new`、`#state-form-errors`、`#state-success`、`#state-from-trace`（從追蹤碼那一行打開；目前只有 `report-management` 的「讀不到清單」那一行叫得出來） |
+| 我的回報 | `#tab-mine`、`#tab-mine-detail` |
+| 錄製 | `#modal-record-explain`、`#state-recording`（錄製中標示，以及錄製中再打開視窗的警告）、`#state-recording-attached`、`#state-recording-limit`（以改 sessionStorage 叫出 5 分鐘上限）、`#state-replay` |
+| 視窗最下方原型狀態列的 7 個非「正常」值 | `#proto-rate-limit`、`#proto-offline`、`#proto-server-error`、`#proto-tracker-down`、`#proto-stale`、`#proto-no-reports`、`#proto-no-errors` |
+| 版面 | `#state-mobile` |
+
+送出中（「送出中」約 0.7 秒）與重送中（`report-management` 的「重送中…」約 0.9 秒）是計時器裡的過渡態，不各自成一個視圖，寫在它們所屬視圖的重現步驟裡。
 
 ---
 
 ## 九、重跑紀錄
 
-### 第十六次（本版）
+### 第十七次（本版）
+
+上一版釘在 `580c1ea5`（2026-12-08，#986）。之後 `design/prototype/` 有 3 張單、9 個檔：
+
+| 檔 | 改了什麼 | 單 |
+| :--- | :--- | :--- |
+| `admin/report-management.html`（新） | 回報管理頁：清單、詳情面板、回放、重送、刪除錄製的確認、處理紀錄、`?report=`、頁面底部的原型狀態切換列（五個值） | #1073 |
+| `shared/issue-report.js`、`.css`（新） | 回報視窗：新回報、我的回報、錄製、回放、追蹤碼那一行、視窗最下方的原型狀態列（七個值） | #1073 |
+| `shared/sidebar.js`、`.css` | 「回報問題」入口（桌機在快捷鍵總覽旁、手機在品牌列）、`?tracker=` 開關、注入回報視窗、系統管理次選單第三項「回報管理」、系統管理員的「有新的問題回報」通知、登出多清 3 個 sessionStorage 鍵。行號整個下移 | #1073 |
+| `account/profile.html` | 通知設定第七列「有新的問題回報」，只有系統管理員看得到 | #1073 |
+| `admin/user-management.html` | 管理分頁多「回報管理」 | #1073 |
+| `admin/role-settings.html` | 管理分頁多「回報管理」；任務角色層 23 格改成鎖住的固定格（`data-lock="off"`）。行號下移 | #1073、#1064 |
+| `task-management/task-list.html` | 原型狀態切換列（骨架列、不能建立任務、兩種擋下說明、無權限畫面），`page` 取代 `offset`，`blocked`／`can_create` 參數，`view` 多 `skeleton`／`denied`，英文字串照 03-01 Q31，任務只顯示單一名稱。行號整個下移 | #1063 |
+
+`docs/specs/` 有 20 個檔變了，含新增的 `06-admin/03-report-management.mdx` 與 `07-shared/05-issue-report.mdx`（#1070），其餘出自 #1070、#730、#729、#759、#760、#761、#989、#995、#996、#1004、#1012、#1019、#1022、#1073；`navigation.mdx` 升到 1.4.0。本次由 [Issue #1081](https://github.com/label-suite/label-suite/issues/1081) 觸發：PR #1078（#1073）合併後 `check-handoff-pin` 開始警告。
+
+| 欄位 | 第十七版 | 本版 | |
+| :--- | :--- | :--- | :--- |
+| `commit` | `580c1ea5c844` | `44109874d8c1` | 必然變（合併 #1082 的 commit，當時的 main） |
+| `prototypeTree` | `013eed4de23f` | `33a9ca2a6a49` | **變了** |
+| `specsTree` | `4943fcfc6fec` | `8bd4995b97cb` | **變了** |
+| `navigationBlob` | `ca864544c018` | `2cc2f7afd697` | **變了**（1.4.0：新增 `/admin/report-management` 一節與四列 `Inline`、兩個管理頁的分頁轉場、§Shared Sidebar 導覽的次選單與回報入口、§網址參數 的 `tracker` 與 `report`、頁內原型開關與 4 個 sessionStorage 鍵） |
+
+| 類 | 數 | 內容 |
+| :--- | ---: | :--- |
+| 新增條目 | 2 | `admin/report-management`（b2，16 個視圖）、`shared/issue-report`（b1，19 個視圖，見 §八） |
+| 新增視圖（既有條目） | 8 | `shared/app-shell#param-tracker-off`、`#role-super-admin-report-notification`；`account/profile#role-super-admin`（通知設定第七列）；`task-management/task-list#param-view-skeleton`、`#param-view-denied`、`#param-can-create-0`、`#param-blocked-dataset-analysis`、`#param-blocked-task-create`（task-list 的五個視圖也各自對到原型狀態切換列的一個值） |
+| 移除 | 0 | |
+| 改寫 | 23 | 只換行號為主：`shared/app-shell` 的 13 個視圖全部（`sidebar.js` 行號下移；`#state-admin-submenu-open` 另改成三個連結、`#state-logout` 補上 3 個 sessionStorage 鍵、`#state-mobile` 補上 `#mobileIssueReportBtn`、`#state-theme-dark` 的 11 頁改 12 頁、`#state-workspace-tabs` 的 `workspace-tab` 出現次數由 45 更正為 46——這一處早在 `f036f42b` 就是 46，上一版沒有跟上）；四個帳號頁的 `#sim-logged-out`（`sidebar.js` 的註解行）；`account/profile#sim-no-mail`；`admin/role-settings` 的 `#modal-dirty`、`#proto-load-error`、`#state-stored-invalid`；`admin/user-management#modal-edit`；`task-management/task-list#param-view-error`。舊行號逐一以 diff 的 hunk 換算、再以新行的內容比對過，ID 都不變 |
+| `loads` 欄 | 11 | 掛側欄的 11 個畫面各加 `issue-report.css`、`issue-report.js`（`sidebar.js` 注入） |
+| `params` 欄 | 18 | 載入 `sidebar.js` 的 18 個條目加 `tracker`；`task-management/task-list` 另外去掉 `offset`、加 `blocked`、`can_create`、`page` |
+| `hosts` 欄 | 1 | `shared/app-shell` 加 `admin/report-management` |
+| 受影響（畫面自己的檔變了） | 17 個條目 | 載入 `sidebar.js` 的 16 個舊畫面與 `shared/app-shell`。內容真的變了的是 `account/profile`、`admin/role-settings`、`admin/user-management`、`task-management/task-list`；其餘 12 個只因為 `sidebar.js`／`.css` 變了 |
+| 受影響（依 `evidence` 規則） | 73／165 | b1 39、b2 29、b3 5、b4 0（舊視圖；多數是因為 `navigation.mdx` 與 `sidebar.js` 是它們的 `evidence`） |
+| 受影響（規格） | 57／165 | b1 18、b2 39、b3 0、b4 0（舊視圖）。新的 43 個視圖另外指向 06-03、07-05、01-04、03-01 與 07-01。**所有 `spec` 錨點仍然解得到**（209 個，以 `scripts/check-specs.mjs` 的 `slug()` 逐一核對） |
+
+**逐頁比對。** 以 `node scripts/compare-prototype-styles.mjs --base 580c1ea5 --limit 0`（18 頁 × 淺色與深色）對上一版釘選比對：**掛側欄的 11 頁都有差異，帳號頁五頁與 `components-showcase` 0 差異**，`admin/report-management` 在舊版不存在（元素數 0 → 425）。差異的來源逐頁看新出現的元素 id：
+
+| 頁 | 元素數 | 新出現的元素 |
+| :--- | :--- | :--- |
+| `annotation-list`、`annotation-workspace`、`dashboard`、`dataset-analysis-list`、`dataset-analysis-detail`、`task-new` | 各 +14 | 只有側欄的 `#issueReportBtn`、`#mobileIssueReportBtn`、注入的 `#issueReportScript` 與次選單的 `#navAdminSubReports`；其餘差異是元素序號整列位移 |
+| `admin/user-management` | +15 | 同上，加管理分頁 `#tabReports` |
+| `account/profile` | +29 | 同上，加通知設定第七列（`#notifE7Row`，預設隱藏） |
+| `admin/role-settings` | +107 | 同上，加 `#tabReports` 與任務角色層 23 格的鎖住外框（#1064） |
+| `task-management/task-list` | +52 | 同上，加擋下說明、無權限畫面、骨架列的載入狀態與原型狀態切換列（#1063） |
+| `task-management/task-detail` | +52 | 比對腳本不帶參數開這一頁，預設角色會被導到 `task-list`（見 `#role-annotator`），所以量到的是 task-list 的差異，不是任務詳情本身 |
+
+token 宣告的差異 194 筆全部是「`report-management` 這一頁新增」（舊版沒有這一頁），舊頁 0 筆。
+
+規格這一側的改動：
+
+| 性質 | 單 | 頁 |
+| :--- | :--- | :--- |
+| **與本次 prototype 改動同一件事** | #1070（新增 06-03、07-05，並接進 PRD、01-04、06-01、06-02、07-01、07-04）↔ #1073；`5d5b3c8f`（#1073）只跟著改 07-01 引用的行號 | 06-03、07-05 與接入的各頁 |
+| **與本次 prototype 改動同一件事** | 03-01 與 07-02 的任務列表裁定（#730）↔ #1063；06-02 任務角色層固定格（#1019）↔ #1064 | 03-01、07-02、06-02 |
+| 規格改了、prototype 沒有跟著改 | #759、#760、#761（03-02 新增任務）、#989（01-04、02-01 權限收窄）、#729（06-02 的裁定與無權限畫面）、#995／#996（06-02 稽核時區）、#1012（06-01、06-02 的 Esc 規則） | 03-02、01-04、02-01、06-01、06-02 |
+| 只改交付進度欄、詞彙表或摘要 | #1004、#1022 與上列各單的 index、glossary、open-questions 改動 | 各模組 index、glossary、open-questions |
+
+「規格改了、prototype 沒有跟著改」那一類依維護者 2026-11-30 的裁定處理：不在重跑時逐條核對，改在各功能的 Ready gate 對照規格與 prototype 時處理。
+
+### 應重驗的批次（第十七次）
+
+| 批次 | 畫面自己的檔變了 | 新增視圖 | 受影響視圖（規格） | 判斷 |
+| :--- | :--- | ---: | ---: | :--- |
+| `b1-shared-account` | `shared/app-shell`（`sidebar.js`／`.css`）、`account/profile`；新條目 `shared/issue-report` | 22 | 18／47 | **應重驗 `shared/app-shell`**（回報問題入口、次選單第三項、系統管理員的新回報通知、`tracker=off`）、**`account/profile`**（通知設定第七列），**並新建 `shared/issue-report` 的元件規格**；其餘五個帳號頁與兩個根層入口 0 差異，不必重驗 |
+| `b2-admin-dashboard-task` | 三個管理頁、`dashboard/dashboard`、三個任務頁；新條目 `admin/report-management` | 21 | 39／59 | **應重驗 `admin/role-settings`、`admin/user-management`**（管理分頁多一個；role-settings 另有任務角色層的固定格）、**新建 `admin/report-management`**，以及 **`task-management/task-list`**（#1063 的原型狀態切換列與五個新視圖，不在 #1081 原本列的範圍裡，但畫面確實變了）；`dashboard`、`task-new`、`task-detail` 只多側欄的入口，跟著 `shared/app-shell` 的重驗即可 |
+| `b3-annotation-review` | `annotation-list`、`annotation-workspace`（只因 `sidebar.js`） | 0 | 0／27 | **不必重驗畫面**：差異只有側欄的回報入口，由 `b1` 的 `shared/app-shell` 重驗承接 |
+| `b4-dataset-sweep` | `dataset-analysis-list`、`dataset-analysis-detail`（只因 `sidebar.js`） | 0 | 0／32 | **不必重驗畫面**：同上 |
+
+**要重驗的是 `b1` 的 `shared/app-shell`、`account/profile` 與新的 `shared/issue-report`，`b2` 的 `admin/role-settings`、`admin/user-management`、新的 `admin/report-management` 與 `task-management/task-list`。** `design-system-setup` 另要跟上的文字：引用 `sidebar.js` 行號的頁面與元件規格已由 `5d5b3c8f` 對齊，這次不再動。
+
+### 第十六次
 
 上一版釘在 `0fe9ed8`（2026-12-08，#978）。之後 `design/prototype/` 有 1 張單、5 個檔：[#980](https://github.com/label-suite/label-suite/issues/980)（PR #984）改了 `admin/role-settings.html`（+721／−144 行），並把英文的系統管理員標示由 `Super Admin` 改成 `System Admin`，連帶改了四個頁的英文字串。`docs/specs/` 只有 `06-admin/02-role-settings.mdx` 變了（[#979](https://github.com/label-suite/label-suite/issues/979)，新增 Q15–Q22）；`navigation.mdx` 升到 1.3.3。本次由 [Issue #986](https://github.com/label-suite/label-suite/issues/986) 觸發：#978 的交付包釘在 #984 之前。
 
