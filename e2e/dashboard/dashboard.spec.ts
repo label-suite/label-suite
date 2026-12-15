@@ -238,7 +238,11 @@ async function signInAs(page: Page, role: "user" | "super_admin"): Promise<TestA
  * Collapses the entry-access reads to one, after checking there were one or two.
  * Dev-mode StrictMode mounts the page twice, so the first copy is aborted, or
  * finishes first when the response wins the race; either way a finished copy
- * plus an aborted one never exceeds two.
+ * plus an aborted one never exceeds two. This tolerance cannot tell that apart
+ * from a real duplicate in production; the guarantee that a visit reads once
+ * (no StrictMode) is the Vitest test in
+ * frontend/src/pages/dashboard/dashboard-page.test.tsx ("儀表板不出現標準答案"
+ * at line 441 and "沒有任務角色的平台成員只讀一次" at line 574).
  */
 function collapseEntryAccess(finished: string[], aborted: number): string[] {
   const own = `GET ${ENTRY_ACCESS}`;
@@ -249,6 +253,34 @@ function collapseEntryAccess(finished: string[], aborted: number): string[] {
     `entry-access finished ${String(count)} + aborted ${String(aborted)}, at most two`,
   ).toBeLessThanOrEqual(2);
   return finished.filter((each, index) => each !== own || index === finished.indexOf(own));
+}
+
+/**
+ * Follows every API request of the page, from the moment it is called. The API
+ * is on another origin, so a round trip to the page's own origin proves nothing
+ * about it; `idle` waits until no API request is in flight, and stays so.
+ */
+function trackApi(page: Page) {
+  const inFlight = new Set<Request>();
+  const isApi = (request: Request) => new URL(request.url()).pathname.startsWith("/api/");
+  page.on("request", (request) => {
+    if (isApi(request)) inFlight.add(request);
+  });
+  page.on("requestfinished", (request) => inFlight.delete(request));
+  page.on("requestfailed", (request) => inFlight.delete(request));
+  return {
+    idle: () =>
+      expect
+        .poll(
+          async () => {
+            if (inFlight.size > 0) return inFlight.size;
+            await page.waitForTimeout(100);
+            return inFlight.size;
+          },
+          { message: "every API request has been reported" },
+        )
+        .toBe(0),
+  };
 }
 
 /** The dashboard header: a region named by its h1. */
@@ -788,10 +820,11 @@ test.describe("acceptance: requests and answers", () => {
     test(`儀表板不出現標準答案 / the identity query, plus the two entry cells for a member (${role})`, async ({
       page,
     }) => {
+      const api = trackApi(page);
       const account = await signInAs(page, role);
       // Sign-in already landed on the dashboard; let its own reads settle so none leaks into the counts below.
       await expect(role === "user" ? entrySection(page) : statsBlock(page)).toBeVisible();
-      await page.evaluate(() => fetch("/theme-init.js", { cache: "no-store" }));
+      await api.idle();
       const finished: Request[] = [];
       const failures: string[] = [];
       let abortedEntryAccess = 0;
@@ -815,8 +848,8 @@ test.describe("acceptance: requests and answers", () => {
       await page.goto(LANDING_PATH);
       await expect(header(page)).toBeVisible();
       await expect(role === "user" ? entrySection(page) : statsBlock(page)).toBeVisible();
-      // Let every request the page started be reported: one more round trip to its own origin.
-      await page.evaluate(() => fetch("/theme-init.js", { cache: "no-store" }));
+      // Let every request the page started be reported.
+      await api.idle();
 
       // A platform member with no task role also reads the two entry cells; an administrator does not.
       expect(
@@ -846,16 +879,20 @@ test.describe("acceptance: requests and answers", () => {
       expect(JSON.stringify(body)).not.toMatch(ANSWER_NAMES);
       expect(JSON.stringify(body)).not.toMatch(/task|dataset|item/i);
       if (role === "user") {
-        const access = finished.find((each) => new URL(each.url()).pathname === ENTRY_ACCESS);
-        const accessBody = (await (await access?.response())?.json()) as {
-          data: Record<string, unknown>;
-        };
-        // Exactly the caller's own two cells, as booleans, and nothing about any task.
-        expect(Object.keys(accessBody.data).sort()).toEqual(["canCreateTask", "canViewTaskList"]);
-        expect(Object.values(accessBody.data).every((value) => typeof value === "boolean")).toBe(
-          true,
-        );
-        expect(JSON.stringify(accessBody)).not.toMatch(ANSWER_NAMES);
+        const accesses = finished.filter((each) => new URL(each.url()).pathname === ENTRY_ACCESS);
+        expect(accesses.length).toBeGreaterThanOrEqual(1);
+        // Every copy that finished, not only the first.
+        for (const access of accesses) {
+          const accessBody = (await (await access.response())?.json()) as {
+            data: Record<string, unknown>;
+          };
+          // Exactly the caller's own two cells, as booleans, and nothing about any task.
+          expect(Object.keys(accessBody.data).sort()).toEqual(["canCreateTask", "canViewTaskList"]);
+          expect(Object.values(accessBody.data).every((value) => typeof value === "boolean")).toBe(
+            true,
+          );
+          expect(JSON.stringify(accessBody)).not.toMatch(ANSWER_NAMES);
+        }
       }
 
       const text = await page.locator("body").innerText();
@@ -974,6 +1011,7 @@ test("a saved avatar adds only its private download when the dashboard sidebar s
     "src",
     /^blob:/,
   );
+  const api = trackApi(page);
   const finished: string[] = [];
   page.on("requestfinished", (request) => {
     const url = new URL(request.url());
@@ -990,6 +1028,7 @@ test("a saved avatar adds only its private download when the dashboard sidebar s
     }
   });
   async function checkDashboard(visible: boolean) {
+    await api.idle();
     finished.length = 0;
     abortedEntryAccess = 0;
     await page.goto(LANDING_PATH);
@@ -999,7 +1038,7 @@ test("a saved avatar adds only its private download when the dashboard sidebar s
         "src",
         /^blob:/,
       );
-    await page.evaluate(() => fetch("/theme-init.js", { cache: "no-store" }));
+    await api.idle();
     // These requests finish in no fixed order; the avatar download is told apart by its path.
     const downloads = finished.filter((each) => each.includes("current-profile-avatar"));
     const others = finished.filter((each) => !downloads.includes(each));
