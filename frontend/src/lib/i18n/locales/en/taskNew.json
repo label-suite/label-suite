@@ -198,7 +198,11 @@
       "unnamed": "(unnamed)",
       "valueInput": "{{name}} value input",
       "answerPlaceholder": "Type your answer here…",
-      "count": "{{count}} / {{max}}"
+      "count": "{{count}} / {{max}}",
+      "unifiedTitle": "Unified preview",
+      "notEntity": "Selection is not an existing entity — select a highlighted entity",
+      "entityNotice": "{{name}} needs entities already in the dataset. To mark entities yourself, go back to Step 1 and also select {{source}}.",
+      "prefillRejected": "Pre-annotation offset ({{start}}, {{end}}) falls outside the text and was skipped."
     },
     "blocker": {
       "required": "Please complete all required fields",

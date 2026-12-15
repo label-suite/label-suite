@@ -1,0 +1,280 @@
+/**
+ * The relation builder shared by relation identification alone and the
+ * unified preview (ui-design §八種預覽互動「關係識別」, §整合預覽 第 6 條): the
+ * three slots, the step buttons, 「退回」 and 「新增」, and the triple list.
+ * The selection comes from the text above, which the caller owns.
+ */
+import { ArrowRight, Check } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+
+import type { ResolveEntity, TextSlot, Triple } from "./relation-triples";
+
+const SLOTS = ["e1", "rel", "e2"] as const;
+type SlotName = (typeof SLOTS)[number];
+type Draft = Record<SlotName, TextSlot | null>;
+const EMPTY: Draft = { e1: null, rel: null, e2: null };
+const SLOT_KEY = { e1: "E1", rel: "Rel", e2: "E2" } as const;
+
+/** The builder's state over a selection the caller owns. */
+function useRelationBuilder(
+  initial: readonly Triple[],
+  selection: TextSlot | null,
+  resolve: ResolveEntity,
+) {
+  const { t } = useTranslation("taskNew");
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [triples, setTriples] = useState<Triple[]>([...initial]);
+  const [error, setError] = useState<{ message: string; at: TextSlot | null } | null>(null);
+  const next = SLOTS.find((slot) => draft[slot] === null) ?? null;
+  const filled = [...SLOTS].reverse().find((slot) => draft[slot] !== null) ?? null;
+
+  return {
+    selection,
+    draft,
+    triples,
+    error: error !== null && error.at === selection ? error.message : null,
+    next,
+    filled,
+    fill: (slot: SlotName) => {
+      if (selection === null) {
+        setError({ message: t("labelConfig.preview.selectFirst"), at: selection });
+        return;
+      }
+      const value = slot === "rel" ? selection : resolve(selection);
+      if (value === null) {
+        setError({ message: t("labelConfig.preview.notEntity"), at: selection });
+        return;
+      }
+      setError(null);
+      setDraft({ ...draft, [slot]: value });
+    },
+    undo: () => {
+      if (filled !== null) setDraft({ ...draft, [filled]: null });
+    },
+    add: () => {
+      const { e1, rel, e2 } = draft;
+      if (e1 === null || rel === null || e2 === null) return;
+      setTriples([...triples, { e1, rel, e2, type: null }]);
+      setDraft(EMPTY);
+    },
+    setType: (index: number, type: string) => {
+      setTriples(triples.map((entry, i) => (i === index ? { ...entry, type } : entry)));
+    },
+    remove: (index: number) => {
+      setTriples(triples.filter((_, i) => i !== index));
+    },
+  };
+}
+
+type RelationBuilderState = ReturnType<typeof useRelationBuilder>;
+
+/** Props of {@link TripleRow}. */
+interface TripleRowProps {
+  /** The triple. */
+  triple: Triple;
+  /** The current semantic types; none hides the type badge and button (S101). */
+  types: readonly string[];
+  /** Chose a type. */
+  onType: (type: string) => void;
+  /** Delete the triple. */
+  onDelete: () => void;
+}
+
+/** The 「類型」 menu of a triple: exactly the current semantic types (S102). */
+function TypeMenu({ triple, types, onType }: Omit<TripleRowProps, "onDelete">) {
+  const { t } = useTranslation("taskNew");
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" size="xs">
+          {t("labelConfig.preview.typeButton")}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        className="flex w-48 flex-col gap-1 p-(--space-xs)"
+        aria-label={t("labelConfig.preview.typeButton")}
+      >
+        {types.map((type) => (
+          <button
+            key={type}
+            type="button"
+            aria-pressed={triple.type === type}
+            className="flex cursor-pointer items-center justify-between rounded-(--radius-sm) px-2 py-1 text-left text-(length:--text-caption) text-foreground outline-none hover:bg-accent focus-visible:bg-accent"
+            onClick={() => {
+              onType(type);
+            }}
+          >
+            {type}
+            {triple.type === type ? <Check aria-hidden="true" className="size-3.5" /> : null}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function TripleRow({ triple, types, onType, onDelete }: TripleRowProps) {
+  const { t } = useTranslation("taskNew");
+  return (
+    <li
+      data-testid="relation-triple-row"
+      data-e1={`${String(triple.e1.start)},${String(triple.e1.end)}`}
+      data-e2={`${String(triple.e2.start)},${String(triple.e2.end)}`}
+      className="flex flex-wrap items-center gap-(--space-xs) rounded-(--radius-md) border border-border bg-card px-(--space-sm) py-1 text-(length:--text-label)"
+    >
+      <span className="font-semibold text-foreground">{triple.e1.text}</span>
+      <ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" />
+      <span className="rounded-full bg-accent px-2 py-0.5 font-semibold text-accent-foreground">
+        {triple.rel.text}
+      </span>
+      <ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" />
+      <span className="font-semibold text-foreground">{triple.e2.text}</span>
+      {types.length > 0 && triple.type !== null ? (
+        <span className="rounded-full bg-success-bg px-2 py-0.5 font-semibold text-success">
+          {t("labelConfig.preview.typeBadge", { type: triple.type })}
+        </span>
+      ) : null}
+      <span className="ml-auto flex gap-(--space-xs)">
+        {types.length > 0 ? <TypeMenu triple={triple} types={types} onType={onType} /> : null}
+        <Button type="button" variant="error-soft" size="xs" onClick={onDelete}>
+          {t("labelConfig.preview.delete")}
+        </Button>
+      </span>
+    </li>
+  );
+}
+
+/** The three slots, the current selection and the step buttons. */
+function RelationSteps({ builder }: { builder: RelationBuilderState }) {
+  const { t } = useTranslation("taskNew");
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-(--space-xs) text-(length:--text-label)">
+        {SLOTS.map((slot) => (
+          <span
+            key={slot}
+            data-current={builder.next === slot ? "true" : undefined}
+            className={cn(
+              "rounded-(--radius-sm) border bg-card px-2 py-0.5",
+              builder.next === slot ? "border-ring" : "border-border",
+            )}
+          >
+            {t(`labelConfig.preview.slot${SLOT_KEY[slot]}`, {
+              value: builder.draft[slot]?.text ?? t("labelConfig.preview.empty"),
+            })}
+          </span>
+        ))}
+        <span className="ml-auto text-muted-foreground">
+          {t("labelConfig.preview.selection", {
+            value: builder.selection?.text ?? t("labelConfig.preview.none"),
+          })}
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-(--space-xs)">
+        {SLOTS.map((slot) => (
+          <Button
+            key={slot}
+            type="button"
+            size="xs"
+            disabled={builder.next !== slot}
+            onClick={() => {
+              builder.fill(slot);
+            }}
+          >
+            {t(`labelConfig.preview.step${SLOT_KEY[slot]}`)}
+          </Button>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          disabled={builder.filled === null}
+          onClick={builder.undo}
+        >
+          {t("labelConfig.preview.undo")}
+        </Button>
+        <Button type="button" size="xs" disabled={builder.next !== null} onClick={builder.add}>
+          {t("labelConfig.preview.add")}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/** Props of {@link RelationBuilder}. */
+export interface RelationBuilderProps {
+  /** The type's name, for the triple list's heading. */
+  name: string;
+  /** The current semantic types. */
+  types: readonly string[];
+  /** The triples to start with: the prefilled ones. */
+  initialTriples: readonly Triple[];
+  /** The selection on the text above; null before any drag. */
+  selection: TextSlot | null;
+  /** How E1 and E2 take the selection; the relation slot takes any text. */
+  resolve: ResolveEntity;
+}
+
+/**
+ * The relation part of a preview: 「關係類型」 and its help, the slots and
+ * steps, the refusal, and 「已建立的三元組」. Fill E1, Relation and E2 in
+ * order; 「新增」 needs all three and 「退回」 undoes the last. Without
+ * semantic types a triple has no type badge or button (S101); with them its
+ * menu lists exactly the current ones (S102).
+ */
+export function RelationBuilder({
+  name,
+  types,
+  initialTriples,
+  selection,
+  resolve,
+}: RelationBuilderProps) {
+  const { t } = useTranslation("taskNew");
+  const builder = useRelationBuilder(initialTriples, selection, resolve);
+  return (
+    <div className="flex flex-col gap-(--space-sm)">
+      <h5 className="text-(length:--text-label) font-semibold text-muted-foreground">
+        {t("labelConfig.preview.relationType")}
+      </h5>
+      <p className="text-(length:--text-meta) text-muted-foreground">
+        {t("labelConfig.preview.relationHelp")}
+      </p>
+      <RelationSteps builder={builder} />
+      {builder.error === null ? null : (
+        <p role="alert" className="text-(length:--text-label) text-error">
+          {builder.error}
+        </p>
+      )}
+      <h5 className="text-(length:--text-label) font-semibold text-muted-foreground">
+        {t("labelConfig.preview.triples", { name })}
+      </h5>
+      {builder.triples.length === 0 ? (
+        <p className="text-(length:--text-label) text-muted-foreground">
+          {t("labelConfig.preview.noTriples")}
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-(--space-xs)">
+          {builder.triples.map((triple, index) => (
+            <TripleRow
+              key={index}
+              triple={triple}
+              types={types}
+              onType={(type) => {
+                builder.setType(index, type);
+              }}
+              onDelete={() => {
+                builder.remove(index);
+              }}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

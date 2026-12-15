@@ -1,0 +1,213 @@
+/**
+ * The unified preview of entity recognition and relation identification
+ * (spec task-label-config 「整合預覽」「整合預覽的無法判定」「預覽依固定先後排列」;
+ * ui-design §整合預覽; design D8).
+ */
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import { chosenOf, previewPrefillOf, previewRecord } from "../label-config.test-helper";
+import { LabelPreviewPanel } from "./label-preview-panel";
+import { dragSelect } from "./span-previews.test-helper";
+
+const TEXT = "吸菸導致肺癌";
+const RECORD = previewRecord({ text: TEXT }, { text: "input" });
+const KEYS = ["entity_recognition", "relation_identification"];
+const ENTITY_TICK = "實體辨識：無法判定 (Bypass)";
+const RELATION_TICK = "關係識別：無法判定 (Bypass)";
+
+function renderUnified(keys: string[] = KEYS) {
+  return render(
+    <LabelPreviewPanel
+      chosen={chosenOf(keys)}
+      record={RECORD}
+      inputFieldCount={1}
+      locale="zh-TW"
+    />,
+  );
+}
+
+function previewKinds(): (string | null)[] {
+  return Array.from(document.querySelectorAll("[data-preview]"), (node) =>
+    node.getAttribute("data-preview"),
+  );
+}
+
+function source(): HTMLElement {
+  return screen.getByText((_, node) => node?.tagName === "P" && node.textContent === TEXT);
+}
+
+/**
+ * Marks 吸菸 and 肺癌 as `target` and builds 吸菸 → 導致 → 肺癌 from the same
+ * drags. `target` stays active after a mark (S90), so it is pressed again to
+ * turn it off before the relation trigger is dragged.
+ */
+async function buildOneTriple() {
+  const user = userEvent.setup();
+  const press = (name: string) => user.click(screen.getByRole("button", { name }));
+  dragSelect(source(), 0, 2);
+  await press("target");
+  await press("E1/Arg1");
+  await press("target");
+  dragSelect(source(), 2, 4);
+  await press("Relation");
+  dragSelect(source(), 4, 6);
+  await press("target");
+  await press("E2/Arg2");
+  await press("新增");
+}
+
+function areaOf(tick: HTMLElement): HTMLElement | null {
+  return document.getElementById(tick.getAttribute("aria-controls") ?? "");
+}
+
+describe("EntityRelationPreview", () => {
+  it("[03-02-S96] merges both into one block: entities first, the relation built from the same drag", async () => {
+    renderUnified();
+    const block = screen.getByRole("region", { name: "整合預覽" });
+
+    await buildOneTriple();
+
+    expect(previewKinds()).toEqual(["entity_relation"]);
+    expect(
+      within(block)
+        .getAllByRole("heading")
+        .map((heading) => heading.textContent),
+    ).toEqual(["整合預覽", "實體類型", "已標記實體", "關係類型", "已建立的三元組"]);
+    expect(within(block).getAllByTestId("sequence-span").length).toBeGreaterThan(0);
+    const row = within(block).getByTestId("relation-triple-row");
+    expect(row).toHaveTextContent("吸菸導致肺癌");
+    expect(row).toHaveAttribute("data-e1", "0,2");
+    expect(row).toHaveAttribute("data-e2", "4,6");
+  });
+
+  it("整合模式從沒有預標記也能開始標: starts with no entity and no triple", () => {
+    renderUnified();
+
+    expect(screen.queryByTestId("sequence-span")).toBeNull();
+    expect(screen.getByText("（尚無三元組，請從上方新增）")).toBeInTheDocument();
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  it("[03-02-S172] titles the block 整合預覽, with no 實體辨識 or 關係識別 card title", () => {
+    renderUnified();
+
+    expect(
+      screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent),
+    ).toEqual(["整合預覽"]);
+    expect(screen.queryByRole("region", { name: "實體辨識" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "關係識別" })).toBeNull();
+  });
+
+  it("[03-02-S127] ends with two ticks named by their types", () => {
+    renderUnified();
+
+    const ticks = screen.getAllByTestId("bypass-toggle").map((tick) => tick.textContent);
+    expect(ticks).toEqual([ENTITY_TICK, RELATION_TICK]);
+  });
+
+  it("[03-02-S128] ticking entity recognition clears and disables the whole block, both ticks still usable", async () => {
+    const user = userEvent.setup();
+    renderUnified();
+    await buildOneTriple();
+
+    const tick = screen.getByRole("button", { name: ENTITY_TICK });
+    await user.click(tick);
+
+    const area = areaOf(tick);
+    expect(area).toHaveAttribute("inert");
+    expect(area).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByTestId("sequence-span")).toBeNull();
+    expect(screen.queryByTestId("relation-triple-row")).toBeNull();
+    expect(screen.getByRole("button", { name: "target", hidden: true }).closest("[inert]")).toBe(
+      area,
+    );
+    expect(
+      screen.getByRole("button", { name: "E1/Arg1", hidden: true }).closest("[inert]"),
+    ).not.toBeNull();
+    expect(tick.closest("[inert]")).toBeNull();
+    expect(screen.getByRole("button", { name: RELATION_TICK }).closest("[inert]")).toBeNull();
+  });
+
+  it("[03-02-S129] ticking relation identification clears only the relation part; the entities stay", async () => {
+    const user = userEvent.setup();
+    renderUnified();
+    await buildOneTriple();
+    const marks = screen.getAllByTestId("sequence-span").length;
+
+    const tick = screen.getByRole("button", { name: RELATION_TICK });
+    await user.click(tick);
+
+    const area = areaOf(tick);
+    expect(area).toHaveAttribute("inert");
+    expect(screen.queryByTestId("relation-triple-row")).toBeNull();
+    expect(screen.getByRole("button", { name: "E1/Arg1", hidden: true }).closest("[inert]")).toBe(
+      area,
+    );
+    expect(screen.getAllByTestId("sequence-span")).toHaveLength(marks);
+    expect(screen.getByRole("button", { name: "target" }).closest("[inert]")).toBeNull();
+  });
+
+  it("unticking starts the block over with the prefilled triples", async () => {
+    const user = userEvent.setup();
+    render(
+      <LabelPreviewPanel
+        chosen={chosenOf(KEYS)}
+        record={RECORD}
+        inputFieldCount={1}
+        locale="zh-TW"
+        prefill={previewPrefillOf({
+          relation_identification: {
+            value: {
+              shape: "triples",
+              value: [
+                {
+                  e1: { start: 0, end: 2, text: "吸菸" },
+                  rel: "導致",
+                  e2: { start: 4, end: 6, text: "肺癌" },
+                  relationType: null,
+                },
+              ],
+            },
+          },
+        })}
+      />,
+    );
+    const tick = screen.getByRole("button", { name: RELATION_TICK });
+
+    await user.click(tick);
+    expect(screen.queryByTestId("relation-triple-row")).toBeNull();
+    await user.click(tick);
+
+    expect(screen.getByTestId("relation-triple-row")).toHaveTextContent("吸菸導致肺癌");
+  });
+
+  it("shows only the ticks whose switch is on", () => {
+    const values = chosenOf(KEYS).map((type) => [type.key, type.settings] as const);
+    const settings = Object.fromEntries(values);
+    render(
+      <LabelPreviewPanel
+        chosen={chosenOf(KEYS, {
+          ...settings,
+          relation_identification: { ...settings.relation_identification, allow_bypass: false },
+        })}
+        record={RECORD}
+        inputFieldCount={1}
+        locale="zh-TW"
+      />,
+    );
+
+    expect(screen.getAllByTestId("bypass-toggle").map((tick) => tick.textContent)).toEqual([
+      ENTITY_TICK,
+    ]);
+  });
+
+  it("整合預覽佔實體辨識的位置: the unified block, then free text without its input card", () => {
+    renderUnified(["free_text", "relation_identification", "entity_recognition"]);
+
+    expect(previewKinds()).toEqual(["entity_relation", "free_text"]);
+    expect(screen.queryByTestId("free-text-input-content")).toBeNull();
+    expect(screen.getByText("請閱讀以下內容")).toBeInTheDocument();
+  });
+});

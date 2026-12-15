@@ -2,11 +2,8 @@ import { useTranslation } from "react-i18next";
 
 import { BypassArea } from "./bypass-area";
 import { BypassTick } from "./bypass-tick";
-import { OUTPUT_PREVIEWS, SELF_BYPASS } from "./output-preview-registry";
-import type { OutputPreviewProps } from "./output-preview-props";
-
-/** The shared switch every declaration ends with, 「允許無法判定 (Bypass)」. */
-const BYPASS_KEY = "allow_bypass";
+import { BYPASS_KEY, OUTPUT_PREVIEWS, SELF_BYPASS } from "./output-preview-registry";
+import { prefillWhile, type OutputPreviewProps } from "./output-preview-props";
 
 /**
  * One output type's preview (ui-design §預覽的共通規則 第 3 條, §無法判定勾選):
@@ -33,7 +30,9 @@ export function OutputPreview(props: OutputPreviewProps) {
         selfBypass={SELF_BYPASS.has(type.declaration.preview)}
         toggle={(state) => <BypassTick label={label} {...state} />}
       >
-        {(bypassed) => <Preview {...props} bypassed={bypassed} />}
+        {(bypassed) => (
+          <Preview {...props} bypassed={bypassed} prefill={prefillWhile(props.prefill, bypassed)} />
+        )}
       </BypassArea>
     </section>
   );

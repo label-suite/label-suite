@@ -1,0 +1,145 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Separator } from "@/components/ui/separator";
+
+import { BypassRegion } from "./bypass-area";
+import { BypassChip, BypassRow } from "./bypass-tick";
+import { MarkedSpanList } from "./marked-span-list";
+import { BYPASS_KEY } from "./output-preview-registry";
+import { prefillWhile, type OutputPreviewProps } from "./output-preview-props";
+import { colorFor, labelsOf, snapUnitOf, sourceText, spanFieldKeys } from "./preview-source";
+import { RelationBuilder } from "./relation-builder";
+import { prefilledTriples, relationTypesOf, type TextSlot } from "./relation-triples";
+import { OmittedSource, TypeChips } from "./span-parts";
+import { SpanText } from "./span-text";
+import { type BypassTickState, useBypassTick } from "./use-bypass-tick";
+import { useEntityMarks } from "./use-entity-marks";
+
+/** Props of {@link EntityRelationPreview}. */
+export interface EntityRelationPreviewProps {
+  /** The entity source's preview props (entity recognition). */
+  entity: OutputPreviewProps;
+  /** The preview props of the type taking its entities (relation identification). */
+  relation: OutputPreviewProps;
+}
+
+/** Props of {@link UnifiedBody}. */
+interface UnifiedBodyProps extends EntityRelationPreviewProps {
+  /** The relation part's 「無法判定」 tick. */
+  relationTick: BypassTickState;
+}
+
+/**
+ * The shared text, the entity part and the relation part. One drag is both
+ * the entity selection and the relation draft's selection (第 2 條); the
+ * relation part starts over on its own tick, leaving the entities (S129).
+ */
+function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
+  const { t } = useTranslation("taskNew");
+  const labels = labelsOf(entity.type.settings[spanFieldKeys(entity).labels]);
+  const source = sourceText(entity.record, t("labelConfig.preview.sequenceSample"));
+  const text = source.kind === "text" ? source.text : "";
+  const marks = useEntityMarks(text, snapUnitOf(entity), entity.locale);
+  const [selection, setSelection] = useState<TextSlot | null>(null);
+  const relationPrefill = prefillWhile(relation.prefill, relationTick.on);
+
+  return (
+    <div className="flex flex-col gap-(--space-sm)">
+      {source.kind === "omitted" ? (
+        <OmittedSource />
+      ) : (
+        <SpanText
+          text={text}
+          marks={marks.entities.map((item) => ({ ...item, color: colorFor(labels, item.label) }))}
+          highlight={marks.pending === null ? null : { ...marks.pending, tone: "pending" }}
+          onSelect={(range) => {
+            const snapped = marks.onSelect(range);
+            setSelection({ ...snapped, text: text.slice(snapped.start, snapped.end) });
+          }}
+          testId="sequence-source-text"
+        />
+      )}
+      <TypeChips
+        title={t("labelConfig.preview.entityTypes")}
+        labels={labels}
+        pressed={(name) => marks.active === name}
+        onPress={marks.onType}
+      />
+      <MarkedSpanList
+        title={t("labelConfig.preview.entityList")}
+        spans={marks.entities.map((item) => ({
+          ...item,
+          text: text.slice(item.start, item.end),
+          color: colorFor(labels, item.label),
+        }))}
+        onDelete={marks.onDelete}
+      />
+      <Separator />
+      <BypassRegion tick={relationTick}>
+        <RelationBuilder
+          name={relation.type.name}
+          types={relationTypesOf(relation)}
+          initialTriples={prefilledTriples(relationPrefill?.value)}
+          selection={selection}
+          resolve={(selected) => selected}
+        />
+      </BypassRegion>
+    </div>
+  );
+}
+
+/**
+ * The unified preview (ui-design §整合預覽; design D8; spec task-label-config
+ * 「整合預覽」「整合預覽的無法判定」): when the type declaring an `entitySource`
+ * and its source are both chosen, one block titled 「整合預覽」 takes the
+ * source's place. Top to bottom: the text, 「實體類型」 and its chips, the
+ * entity list, a rule, the relation part, then one row with each type's
+ * prefixed 「無法判定」 tick (S127). The entity tick clears and disables the
+ * whole block, relation part included (S128); the relation tick only the
+ * relation part (S129).
+ */
+export function EntityRelationPreview({ entity, relation }: EntityRelationPreviewProps) {
+  const { t } = useTranslation("taskNew");
+  const title = t("labelConfig.preview.unifiedTitle");
+  const entityTick = useBypassTick(entity.type.settings[BYPASS_KEY] === true);
+  const relationTick = useBypassTick(relation.type.settings[BYPASS_KEY] === true);
+  const ticks = [
+    { name: entity.type.name, tick: entityTick, shown: entity.type.settings[BYPASS_KEY] === true },
+    {
+      name: relation.type.name,
+      tick: relationTick,
+      shown: relation.type.settings[BYPASS_KEY] === true,
+    },
+  ].filter((entry) => entry.shown);
+
+  return (
+    <section
+      aria-label={title}
+      data-preview="entity_relation"
+      className="flex flex-col gap-(--space-sm)"
+    >
+      <h4 className="text-(length:--text-caption) font-bold text-foreground">{title}</h4>
+      <BypassRegion tick={entityTick}>
+        <UnifiedBody
+          entity={entity}
+          relation={entityTick.on ? { ...relation, prefill: undefined } : relation}
+          relationTick={relationTick}
+        />
+      </BypassRegion>
+      {ticks.length > 0 ? (
+        <BypassRow>
+          {ticks.map(({ name, tick }) => (
+            <BypassChip
+              key={tick.id}
+              label={t("labelConfig.bypass.prefixed", { name })}
+              pressed={tick.on}
+              controls={tick.id}
+              onToggle={tick.onToggle}
+            />
+          ))}
+        </BypassRow>
+      ) : null}
+    </section>
+  );
+}

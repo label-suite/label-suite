@@ -1,31 +1,45 @@
 /**
- * The relation identification builder (spec task-label-config 「關係識別預覽的建構器」).
- * The entities come in as props (Q17): these tests pass two fixed entities and
- * one triple; the product screen passes none.
+ * Relation identification used alone (spec task-label-config 「關係識別預覽的建構器」
+ * 「單獨使用關係識別時實體唯讀」): the existing entities are the two ends of the
+ * relation column's triples in the preview record, highlighted read-only.
  */
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
+import { i18n } from "@/lib/i18n";
+
+import type { PrefillTriple, PrefillValue } from "../../dataset/prefill-scan";
+import { OPTIONS_EN } from "../../task-new-fixtures.test-helper";
 import { chosenOf, defaultValues, previewRecord } from "../label-config.test-helper";
+import { StepTwoHost } from "../step-two-card-host.test-helper";
 import { LabelPreviewPanel } from "./label-preview-panel";
-import { RelationPreview, type Triple } from "./relation-preview";
+import { RelationPreview } from "./relation-preview";
 import { dragSelect } from "./span-previews.test-helper";
 
 const TEXT = "吸菸導致肺癌";
 const RECORD = previewRecord({ text: TEXT }, { text: "input" });
-const ENTITIES = [
-  { start: 0, end: 2 },
-  { start: 4, end: 6 },
-];
-const TRIPLE: Triple = {
+const TRIPLE: PrefillTriple = {
   e1: { start: 0, end: 2, text: "吸菸" },
-  rel: { start: 2, end: 4, text: "導致" },
+  rel: "導致",
   e2: { start: 4, end: 6, text: "肺癌" },
-  type: null,
+  relationType: null,
+};
+const SERVICE = "這家餐廳的服務很好";
+const SERVICE_TRIPLE: PrefillTriple = {
+  e1: { start: 5, end: 7, text: "服務" },
+  rel: "is",
+  e2: { start: 7, end: 9, text: "很好" },
+  relationType: null,
 };
 
-function relation(types: string[]) {
+const triples = (...items: PrefillTriple[]): PrefillValue => ({ shape: "triples", value: items });
+
+afterEach(async () => {
+  await i18n.changeLanguage("zh-TW");
+});
+
+function relation(types: string[], value: PrefillValue | null = triples(TRIPLE), record = RECORD) {
   const values = defaultValues(["relation_identification"]);
   const chosen = chosenOf(["relation_identification"], {
     relation_identification: { ...values.relation_identification, relation_types: types },
@@ -36,15 +50,78 @@ function relation(types: string[]) {
     <RelationPreview
       type={type}
       chosen={chosen}
-      record={RECORD}
+      record={record}
       locale="zh-TW"
-      entities={ENTITIES}
-      initialTriples={[TRIPLE]}
+      prefill={{ value, rejected: [], problems: [] }}
     />
   );
 }
 
+function sourceText(text: string): HTMLElement {
+  return screen.getByText((_, node) => node?.tagName === "P" && node.textContent === text);
+}
+
+function highlighted(): string[] {
+  return screen.getAllByTestId("sequence-span").map((node) => node.textContent);
+}
+
+const NOTICE =
+  "關係識別需要資料集裡已有實體才能建立關係。若要自己標出實體，請回到第一步同時選擇「實體辨識」。";
+
 describe("RelationPreview", () => {
+  it("[03-02-S94] highlights the triples' ends read-only, with no entity chips, list or controls", () => {
+    render(
+      relation([], triples(SERVICE_TRIPLE), previewRecord({ text: SERVICE }, { text: "input" })),
+    );
+
+    expect(highlighted()).toEqual(["服務", "很好"]);
+    expect(screen.queryByText("實體類型")).toBeNull();
+    expect(screen.queryByText("已標記實體")).toBeNull();
+    const buttons = screen
+      .getAllByRole("button")
+      .filter((button) => button.closest("[data-testid='relation-triple-row']") === null)
+      .map((button) => button.textContent);
+    expect(buttons).toEqual(["E1/Arg1", "Relation", "E2/Arg2", "退回", "新增"]);
+    expect(screen.queryByText(NOTICE)).toBeNull();
+  });
+
+  it("[03-02-S95] refuses a selection that is not an existing entity", async () => {
+    render(
+      relation([], triples(SERVICE_TRIPLE), previewRecord({ text: SERVICE }, { text: "input" })),
+    );
+
+    dragSelect(sourceText(SERVICE), 2, 4);
+    await userEvent.setup().click(screen.getByRole("button", { name: "E1/Arg1" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "該選取不是資料中的既有實體，請選取已高亮的實體",
+    );
+    expect(screen.getByText("E1：—")).toBeInTheDocument();
+  });
+
+  it("takes a highlighted entity as E1", async () => {
+    render(
+      relation([], triples(SERVICE_TRIPLE), previewRecord({ text: SERVICE }, { text: "input" })),
+    );
+
+    dragSelect(sourceText(SERVICE), 5, 7);
+    await userEvent.setup().click(screen.getByRole("button", { name: "E1/Arg1" }));
+
+    expect(screen.getByText("E1：服務")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("兩種三元組寫法都帶得進來: the prefilled triple is listed with both ends highlighted", () => {
+    render(
+      relation([], triples(SERVICE_TRIPLE), previewRecord({ text: SERVICE }, { text: "input" })),
+    );
+
+    const row = screen.getByTestId("relation-triple-row");
+    expect(row).toHaveTextContent("服務is很好");
+    expect(row).toHaveAttribute("data-e1", "5,7");
+    expect(row).toHaveAttribute("data-e2", "7,9");
+  });
+
   it("[03-02-S101] has no type badge or 類型 button while the semantic types are empty", () => {
     render(relation([]));
 
@@ -73,15 +150,19 @@ describe("RelationPreview", () => {
     expect(screen.getByTestId("relation-triple-row")).toHaveTextContent("類型：causes");
   });
 
+  it("shows the prefilled semantic type as the triple's badge", () => {
+    render(relation(["causes"], triples({ ...TRIPLE, relationType: "causes" })));
+
+    expect(screen.getByTestId("relation-triple-row")).toHaveTextContent("類型：causes");
+  });
+
   it("退回取消上一步: undo clears Rel, keeps E1, and Add stays disabled", async () => {
     const user = userEvent.setup();
     render(relation([]));
-    const text = () =>
-      screen.getByText((_, node) => node?.tagName === "P" && node.textContent === TEXT);
 
-    dragSelect(text(), 0, 2);
+    dragSelect(sourceText(TEXT), 0, 2);
     await user.click(screen.getByRole("button", { name: "E1/Arg1" }));
-    dragSelect(text(), 2, 4);
+    dragSelect(sourceText(TEXT), 2, 4);
     await user.click(screen.getByRole("button", { name: "Relation" }));
     await user.click(screen.getByRole("button", { name: "退回" }));
 
@@ -94,20 +175,20 @@ describe("RelationPreview", () => {
   it("adds a triple once E1, Relation and E2 are filled", async () => {
     const user = userEvent.setup();
     render(relation([]));
-    const text = () =>
-      screen.getByText((_, node) => node?.tagName === "P" && node.textContent === TEXT);
 
     for (const [start, end, step] of [
-      [0, 2, "E1/Arg1"],
+      [4, 6, "E1/Arg1"],
       [2, 4, "Relation"],
-      [4, 6, "E2/Arg2"],
+      [0, 2, "E2/Arg2"],
     ] as const) {
-      dragSelect(text(), start, end);
+      dragSelect(sourceText(TEXT), start, end);
       await user.click(screen.getByRole("button", { name: step }));
     }
     await user.click(screen.getByRole("button", { name: "新增" }));
 
-    expect(screen.getAllByTestId("relation-triple-row")).toHaveLength(2);
+    const rows = screen.getAllByTestId("relation-triple-row");
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toHaveAttribute("data-e1", "4,6");
   });
 
   it("asks for a selection before a step is filled", async () => {
@@ -118,7 +199,7 @@ describe("RelationPreview", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("請先在文字中選取");
   });
 
-  it("沒有實體來源時是空的建構器: the product screen shows no entity and no triple", () => {
+  it("沒有實體來源時是空的建構器: no entity, no triple and no demo entity", () => {
     render(
       <LabelPreviewPanel
         chosen={chosenOf(["relation_identification"])}
@@ -136,32 +217,69 @@ describe("RelationPreview", () => {
     expect(screen.getByText("E1：—")).toHaveAttribute("data-current", "true");
   });
 
-  it("deletes a triple from the list", async () => {
-    render(relation([]));
+  it("[03-02-S182] tells why there are no entities above the text, with no button, and does not block 下一步", () => {
+    render(<StepTwoHost keys={["relation_identification"]} />);
 
-    await userEvent
-      .setup()
-      .click(
-        within(screen.getByTestId("relation-triple-row")).getByRole("button", { name: "刪除" }),
-      );
-
-    expect(screen.queryByTestId("relation-triple-row")).toBeNull();
-    expect(screen.getByText("（尚無三元組，請從上方新增）")).toBeInTheDocument();
+    const notice = screen.getByRole("note");
+    expect(notice).toHaveTextContent(NOTICE);
+    expect(within(notice).queryByRole("button")).toBeNull();
+    expect(screen.queryByTestId("sequence-span")).toBeNull();
+    expect(screen.getByRole("button", { name: "下一步" })).toBeEnabled();
   });
 
-  it("shows the notice instead of the text when the source was omitted", () => {
-    const values = defaultValues(["relation_identification"]);
-    const chosen = chosenOf(["relation_identification"], values);
+  it("[03-02-S182] (English) words the notice in English", async () => {
+    await i18n.changeLanguage("en");
+    const chosen = chosenOf(
+      ["relation_identification"],
+      defaultValues(["relation_identification"], OPTIONS_EN),
+      OPTIONS_EN,
+    );
     const [type] = chosen;
     if (type === undefined) throw new Error("expected relation identification");
+    render(<RelationPreview type={type} chosen={chosen} record={RECORD} locale="en" />);
+
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "Relation Identification needs entities already in the dataset. To mark entities yourself, go back to Step 1 and also select Entity Recognition.",
+    );
+  });
+
+  it("第一筆沒有三元組而後面的紀錄有時仍提示: the notice shows, nothing is highlighted, the types stay", () => {
+    render(relation(["causes"], triples()));
+
+    expect(screen.getByRole("note")).toHaveTextContent(NOTICE);
+    expect(screen.queryByTestId("sequence-span")).toBeNull();
+  });
+
+  it("[03-02-S174] has only the 關係識別 card title, no inner 關係識別預覽 title", () => {
     render(
-      <RelationPreview
-        type={type}
-        chosen={chosen}
-        record={{ ...RECORD, firstRecord: { columns: ["text"], view: null } }}
+      <LabelPreviewPanel
+        chosen={chosenOf(["relation_identification"])}
+        record={RECORD}
+        inputFieldCount={1}
         locale="zh-TW"
       />,
     );
+
+    const block = screen.getByRole("region", { name: "關係識別" });
+    expect(
+      within(block)
+        .getAllByRole("heading")
+        .map((heading) => heading.textContent),
+    ).toEqual(["關係識別", "關係類型", "已建立的三元組"]);
+    expect(screen.queryByText(/關係識別預覽/)).toBeNull();
+  });
+
+  it("[03-02-S99] choosing relation identification alone adds no entity recognition", () => {
+    render(<StepTwoHost keys={["relation_identification"]} />);
+
+    expect(screen.queryByRole("region", { name: "實體辨識" })).toBeNull();
+    expect(screen.queryByText("整合預覽")).toBeNull();
+    expect(screen.queryByText(/依賴：/)).toBeNull();
+    expect(screen.getByRole("region", { name: "關係識別" })).toBeInTheDocument();
+  });
+
+  it("shows the notice instead of the text when the source was omitted", () => {
+    render(relation([], null, { ...RECORD, firstRecord: { columns: ["text"], view: null } }));
 
     expect(screen.getByText("這一欄內容太大，無法預覽")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "E1/Arg1" })).toBeEnabled();

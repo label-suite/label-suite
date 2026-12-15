@@ -34,3 +34,6 @@ export const OUTPUT_PREVIEWS = {
  * 第 12 條; S156); every other kind is disabled as a whole.
  */
 export const SELF_BYPASS: ReadonlySet<TaskOutputSettingsPreview> = new Set(["free_text"]);
+
+/** The shared switch every declaration ends with, 「允許無法判定 (Bypass)」. */
+export const BYPASS_KEY = "allow_bypass";

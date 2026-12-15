@@ -1,6 +1,30 @@
 /** What every output type's preview component receives (design D2). */
+import type { PrefillValue } from "../../dataset/prefill-scan";
+import type { RejectedAnnotation } from "../prefill/check-prefill-positions";
 import type { PreviewRecord } from "../preview-text";
+import type { DataProblem } from "../step-two-conditions";
 import type { ChosenOutputType } from "../step-two-state";
+
+/** What the dataset prefill gives one output type's preview (ui-design §從資料集帶入). */
+export interface TypePrefill {
+  /** The preview record's value, positions checked; null when nothing was prefilled. */
+  value: PrefillValue | null;
+  /** The pre-annotations the position check rejected (S162). */
+  rejected: readonly RejectedAnnotation[];
+  /** The data problems blocking this type's prefill (S157–S159). */
+  problems: readonly DataProblem[];
+}
+
+/** No prefill: the defaults, nothing rejected, no problem. */
+export const NO_PREFILL: TypePrefill = { value: null, rejected: [], problems: [] };
+
+/** The prefill a preview starts from: without its value while 「無法判定」 is ticked (S124). */
+export function prefillWhile(
+  prefill: TypePrefill | undefined,
+  bypassed: boolean,
+): TypePrefill | undefined {
+  return bypassed && prefill !== undefined ? { ...prefill, value: null } : prefill;
+}
 
 /** Props of an output type's preview. */
 export interface OutputPreviewProps {
@@ -17,4 +41,9 @@ export interface OutputPreviewProps {
    * part reads it (`SELF_BYPASS`); every other one is made inert around it.
    */
   bypassed?: boolean;
+  /**
+   * What the dataset prefill gives this type; read once, when the preview
+   * starts, so a restart (unticking 「無法判定」, a new prefill) applies it again.
+   */
+  prefill?: TypePrefill;
 }

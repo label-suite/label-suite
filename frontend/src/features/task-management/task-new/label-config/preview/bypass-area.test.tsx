@@ -6,7 +6,12 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { chosenOf, defaultValues, previewRecord } from "../label-config.test-helper";
+import {
+  chosenOf,
+  defaultValues,
+  previewPrefillOf,
+  previewRecord,
+} from "../label-config.test-helper";
 import type { OutputSettingsValue } from "../output-config";
 import { LabelPreviewPanel } from "./label-preview-panel";
 
@@ -119,7 +124,7 @@ describe("BypassArea", () => {
         record={RECORD}
         inputFieldCount={1}
         locale="zh-TW"
-        prefillVersion={version}
+        prefill={previewPrefillOf({}, version)}
       />
     );
     const { rerender } = render(view(1));
