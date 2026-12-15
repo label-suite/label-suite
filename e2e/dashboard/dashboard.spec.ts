@@ -268,18 +268,21 @@ function trackApi(page: Page) {
   });
   page.on("requestfinished", (request) => inFlight.delete(request));
   page.on("requestfailed", (request) => inFlight.delete(request));
+  let quietPolls = 0;
   return {
-    idle: () =>
-      expect
+    // Idle once three polls in a row (the poll interval is the gap) saw nothing in flight.
+    idle: () => {
+      quietPolls = 0;
+      return expect
         .poll(
-          async () => {
-            if (inFlight.size > 0) return inFlight.size;
-            await page.waitForTimeout(100);
-            return inFlight.size;
+          () => {
+            quietPolls = inFlight.size === 0 ? quietPolls + 1 : 0;
+            return quietPolls;
           },
-          { message: "every API request has been reported" },
+          { message: "every API request has been reported", timeout: 10_000 },
         )
-        .toBe(0),
+        .toBeGreaterThanOrEqual(3);
+    },
   };
 }
 
