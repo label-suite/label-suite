@@ -114,7 +114,7 @@
 
 ## 5. 前端：設定檔工具卡與頁面接線
 
-- [ ] 5.1 設定檔工具卡（D1–D3；ud §元件樹 `ConfigToolsCard` 子樹、§設定檔工具卡、§文案 工具卡各列；Q3、Q6、Q8、Q14、Q15、Q20、Q22；spec `task-label-config`「範本按鈕」「上傳設定檔」「設定內容與設定欄位共用同一份設定」「兩種格式來回不失真」「自由文字沒有顯示參考答案的設定」「讀進帶舊設定的設定會清掉它」「序列標註不接受允許重疊」）：
+- [x] 5.1 設定檔工具卡（D1–D3；ud §元件樹 `ConfigToolsCard` 子樹、§設定檔工具卡、§文案 工具卡各列；Q3、Q6、Q8、Q14、Q15、Q20、Q22；spec `task-label-config`「範本按鈕」「上傳設定檔」「設定內容與設定欄位共用同一份設定」「兩種格式來回不失真」「自由文字沒有顯示參考答案的設定」「讀進帶舊設定的設定會清掉它」「序列標註不接受允許重疊」）：
   - 新增 `label-config/config-tools/config-tools-card.tsx`、`template-row.tsx`、`config-editor.tsx`、`config-format-toggle.tsx`、`config-error-text.ts`（`ConfigProblem.path` 與語法錯誤組成 Q8 的字，欄位以標籤、節點以識別碼指出）；修改 `label-config/step-two-card.tsx`（卡片底部掛工具卡）；`taskNew` 語言檔加工具卡的字。
   - 先寫同名 `*.test.tsx`：`[03-02-S183]`、「點範本只載入不套用」、「有未儲存改動時範本直接取代草稿」、`[03-02-S78]`、「副檔名不對時不讀」、「超過 1 MB 時不讀」、`[03-02-S73]`、`[03-02-S74]`、`[03-02-S75]`、「設定內容不能改第一步的選擇」、`[03-02-S170]`（`aria-disabled` 與 `aria-describedby`）、「有未儲存改動時設定欄位不覆寫內容」、`[03-02-S171]` 的畫面那一半、`[03-02-S150]`、`[03-02-S152]`、「在設定內容區移除舊參考答案鍵」、`[03-02-S153]`、`[03-02-S161]`、「項目對名稱超過 100 字時不套用」、`[03-02-S112]` 與 `[03-02-S160]` 的設定內容那一半、「子節點不是清單時擋下」、「第 9 層不能新增」的設定內容那一半。
   - 在 `design/system/components/button.md`「與前端 `Button` 變體的對照」補五列：`.template-btn`、`.taxonomy-action-btn`、`.taxonomy-disclosure`、`.taxonomy-selector-close`、已選標籤的移除鈕，變體照 ud §待維護者確認 M1，「一致程度」照實寫出底色、框線與 hover 的差異（Q20）。

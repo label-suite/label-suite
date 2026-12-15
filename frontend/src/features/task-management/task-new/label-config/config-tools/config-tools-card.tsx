@@ -1,0 +1,115 @@
+import { useTranslation } from "react-i18next";
+
+import { Card } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import type { ToastNotice } from "@/components/ui/toast";
+
+import { parseConfigText, type ConfigFormat } from "../config-document";
+import type { ConfigEditor } from "../config-editor";
+import type { TaskConfigCatalog } from "../validate-task-config";
+import { useConfigErrorText, type NamedOutputType } from "./config-error-text";
+import { ConfigEditorPanel } from "./config-editor";
+import type { UploadResult } from "./read-config-file";
+import { TemplateRow } from "./template-row";
+
+/** Props of {@link ConfigToolsCard}. */
+export interface ConfigToolsCardProps {
+  /** The settings editor's text, format and state. */
+  editor: ConfigEditor;
+  /** The chosen output types, in tick order. */
+  types: readonly NamedOutputType[];
+  /** The declarations the error line reads fields and limits from. */
+  catalog: TaskConfigCatalog;
+  /** The largest config file read, in bytes. */
+  maxFileBytes: number;
+  /** Loads one type's template into the editor, unsaved (Q3). */
+  onTemplate: (key: string) => void;
+  /** Loads an uploaded file's text into the editor, unsaved (Q3). */
+  onLoad: (text: string, format: ConfigFormat) => void;
+  /** The editor's text was typed. */
+  onEdit: (text: string) => void;
+  /** Switches a synced editor's format (S170). */
+  onFormat: (format: ConfigFormat) => void;
+  /** Saves the editor; true when everything was applied. */
+  onSave: () => boolean;
+  /** Raises a notice (the shell's toast). */
+  notify: (notice: ToastNotice) => void;
+}
+
+const BYTES_PER_MB = 1024 * 1024;
+
+/**
+ * The config tool card under step two's columns (ui-design §設定檔工具卡; spec
+ * 03-02 §設定檔工具): one frame with the template and upload row, a divider,
+ * and the settings editor. Templates and uploads only load the editor; 「儲存」
+ * applies it or shows the first problem where it is (Q3, Q8). It holds no
+ * state of its own: the editor lives in the draft store.
+ */
+export function ConfigToolsCard({
+  editor,
+  types,
+  catalog,
+  maxFileBytes,
+  onTemplate,
+  onLoad,
+  onEdit,
+  onFormat,
+  onSave,
+  notify,
+}: ConfigToolsCardProps) {
+  const { t } = useTranslation("taskNew");
+  const errorText = useConfigErrorText();
+  const problem = editor.problem;
+  const parsed = problem?.kind === "config" ? parseConfigText(editor.text, editor.format) : null;
+  const error =
+    problem === null
+      ? null
+      : errorText(problem, {
+          catalog,
+          types,
+          document: parsed !== null && "value" in parsed ? parsed.value : null,
+        });
+
+  const upload = (result: UploadResult) => {
+    if ("refused" in result) {
+      const message = {
+        format: t("labelConfig.configTools.badFormat"),
+        size: t("labelConfig.configTools.tooLarge", {
+          mb: Math.round((maxFileBytes / BYTES_PER_MB) * 10) / 10,
+        }),
+        read: t("labelConfig.configTools.readFailed"),
+      }[result.refused];
+      notify({ variant: "error", message });
+      return;
+    }
+    onLoad(result.text, result.format);
+    notify({ variant: "success", message: t("labelConfig.configTools.uploaded") });
+  };
+
+  return (
+    <Card
+      data-testid="step2-supporting-tools"
+      className="gap-0 rounded-md p-(--space-md) shadow-none"
+    >
+      <TemplateRow
+        types={types}
+        maxFileBytes={maxFileBytes}
+        onTemplate={(key) => {
+          onTemplate(key);
+          notify({ variant: "success", message: t("labelConfig.configTools.templateLoaded") });
+        }}
+        onUpload={upload}
+      />
+      <Separator className="my-(--space-md)" />
+      <ConfigEditorPanel
+        editor={editor}
+        error={error}
+        onEdit={onEdit}
+        onFormat={onFormat}
+        onSave={() => {
+          if (onSave()) notify({ variant: "success", message: t("labelConfig.configTools.saved") });
+        }}
+      />
+    </Card>
+  );
+}

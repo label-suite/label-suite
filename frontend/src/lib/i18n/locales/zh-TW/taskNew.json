@@ -295,6 +295,42 @@
     "bypass": {
       "label": "無法判定 (Bypass)",
       "prefixed": "{{name}}：無法判定 (Bypass)"
+    },
+    "configTools": {
+      "title": "從範本開始或者上傳設定檔",
+      "template": "套用預設範本：{{name}}",
+      "upload": "上傳設定檔（YAML / JSON）",
+      "code": "Code",
+      "editorLabel": "YAML / JSON 設定",
+      "save": "儲存",
+      "uploaded": "設定檔已載入，請按「儲存」套用",
+      "templateLoaded": "範本已載入，請按「儲存」套用",
+      "saved": "Code 設定已同步",
+      "badFormat": "設定檔格式錯誤，請上傳 YAML / YML / JSON",
+      "tooLarge": "設定檔超過 {{mb}} MB 上限",
+      "readFailed": "讀取設定檔失敗，請重試",
+      "syntaxAt": "第 {{line}} 行第 {{col}} 字：{{reason}}",
+      "problemAt": "{{type}} › {{path}}：{{reason}}",
+      "pathOnly": "{{path}}：{{reason}}",
+      "reasons": {
+        "syntax": "格式錯誤",
+        "duplicateKey": "重複的鍵",
+        "alias": "別名超過上限",
+        "tag": "不支援的標記",
+        "wrongType": "型別不正確",
+        "required": "缺少必填項目",
+        "unknownKey": "不認得的設定鍵",
+        "unknownOutputType": "不認得的輸出類型",
+        "duplicateOutput": "同一種輸出類型出現兩次",
+        "itemNamesInvalid": "項目對名稱要是兩個不超過 {{max}} 字的文字",
+        "sourceMismatch": "實體來源與選擇不一致",
+        "blankItem": "不能有空白項目",
+        "notAnOption": "不是可選的值",
+        "belowMinimum": "小於最小值",
+        "notAnInteger": "要是整數",
+        "blankText": "不能空白",
+        "retiredKey": "已停用的設定鍵"
+      }
     }
   }
 }

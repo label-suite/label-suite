@@ -295,6 +295,42 @@
     "bypass": {
       "label": "Unable to determine (Bypass)",
       "prefixed": "{{name}}: Unable to determine (Bypass)"
+    },
+    "configTools": {
+      "title": "Start from a template or upload a config file",
+      "template": "Apply default template: {{name}}",
+      "upload": "Upload config (YAML / JSON)",
+      "code": "Code",
+      "editorLabel": "YAML / JSON config",
+      "save": "Save",
+      "uploaded": "Config loaded. Click Save to apply",
+      "templateLoaded": "Template loaded. Click \"Save\" to apply.",
+      "saved": "Code configuration synced",
+      "badFormat": "Invalid config file type. Upload YAML / YML / JSON",
+      "tooLarge": "Config file exceeds the {{mb}} MB limit",
+      "readFailed": "Failed to read config file. Please try again",
+      "syntaxAt": "Line {{line}}, column {{col}}: {{reason}}",
+      "problemAt": "{{type}} › {{path}}: {{reason}}",
+      "pathOnly": "{{path}}: {{reason}}",
+      "reasons": {
+        "syntax": "invalid syntax",
+        "duplicateKey": "duplicate key",
+        "alias": "too many aliases",
+        "tag": "unsupported tag",
+        "wrongType": "wrong type",
+        "required": "required",
+        "unknownKey": "unknown key",
+        "unknownOutputType": "unknown output type",
+        "duplicateOutput": "output type listed twice",
+        "itemNamesInvalid": "item names must be two texts of at most {{max}} characters",
+        "sourceMismatch": "entity source doesn't match the selection",
+        "blankItem": "blank item",
+        "notAnOption": "not an allowed value",
+        "belowMinimum": "below the minimum",
+        "notAnInteger": "must be an integer",
+        "blankText": "must not be blank",
+        "retiredKey": "retired key"
+      }
     }
   }
 }

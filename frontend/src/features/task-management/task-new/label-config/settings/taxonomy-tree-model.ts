@@ -171,7 +171,12 @@ export type TreeMessage =
 
 const RANK = new Map<SettingsProblemCode, number>(settingsProblemCodes.map((code, i) => [code, i]));
 
-function messageOf(path: SettingsPath, code: SettingsProblemCode): TreeMessage | null {
+/**
+ * The tree error line a problem of a `label_tree` field reads as; null for a
+ * code the tree has no sentence for. The settings editor words its tree
+ * problems with the same sentences (clarification Q28).
+ */
+export function treeMessageOf(path: SettingsPath, code: SettingsProblemCode): TreeMessage | null {
   switch (code) {
     case "required":
       return "empty";
@@ -207,5 +212,5 @@ export function treeMessage(field: LabelTreeField, value: unknown): TreeMessage 
   const [first] = validateLabelTree(field, [field.key], value).sort(
     (a, b) => (RANK.get(a[1]) ?? 0) - (RANK.get(b[1]) ?? 0),
   );
-  return first === undefined ? null : messageOf(first[0], first[1]);
+  return first === undefined ? null : treeMessageOf(first[0], first[1]);
 }

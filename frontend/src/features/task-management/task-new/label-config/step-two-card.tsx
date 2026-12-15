@@ -1,6 +1,9 @@
 import { useTranslation } from "react-i18next";
 
+import { cn } from "@/lib/utils";
+
 import { StepCard, type StepCardProps } from "../basic-info-card";
+import { ConfigToolsCard, type ConfigToolsCardProps } from "./config-tools/config-tools-card";
 import type { PreviewPrefill } from "./draft-preview";
 import type { PreviewRecord } from "./preview-text";
 import { LabelConfigWorkspace } from "./label-config-workspace";
@@ -36,13 +39,16 @@ export interface StepTwoCardProps {
   prefill?: { status: PrefillState; progress: number };
   /** What the previews start from after a prefill; absent, the defaults. */
   previewPrefill?: PreviewPrefill;
+  /** The config tool card under the columns; null (the default) leaves it out. */
+  configTools?: ConfigToolsCardProps | null;
 }
 
 /**
  * Step two's card 「標記設定檔」 (ui-design §第二步各區塊): the two-column
  * workspace of settings and preview, the blocker line below the panels, and
- * the dataset prefill's line under the title. While the prefill reads, the
- * workspace is inert and faded so nothing typed is overwritten (Q25).
+ * the dataset prefill's line under the title, and the config tool card under
+ * the columns. While the prefill reads, the workspace and the tool card are
+ * inert and faded so nothing typed is overwritten (Q25).
  */
 export function StepTwoCard({
   titleRef,
@@ -54,6 +60,7 @@ export function StepTwoCard({
   itemNames = null,
   prefill = IDLE,
   previewPrefill,
+  configTools = null,
 }: StepTwoCardProps) {
   const { t, i18n } = useTranslation("taskNew");
   const reading = prefill.status === "reading";
@@ -63,7 +70,10 @@ export function StepTwoCard({
       <div
         inert={reading}
         data-testid="step-two-body"
-        className={reading ? "opacity-60 motion-safe:transition-opacity" : undefined}
+        className={cn(
+          "flex flex-col gap-(--space-md)",
+          reading && "opacity-60 motion-safe:transition-opacity",
+        )}
       >
         <LabelConfigWorkspace
           settings={
@@ -86,6 +96,7 @@ export function StepTwoCard({
             />
           }
         />
+        {configTools === null ? null : <ConfigToolsCard {...configTools} />}
       </div>
     </StepCard>
   );
