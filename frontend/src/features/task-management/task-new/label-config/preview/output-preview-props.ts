@@ -12,4 +12,9 @@ export interface OutputPreviewProps {
   record: PreviewRecord | null;
   /** The interface language, for word snapping. */
   locale: string;
+  /**
+   * The 「無法判定」 tick is on. Only a preview that disables its own answer
+   * part reads it (`SELF_BYPASS`); every other one is made inert around it.
+   */
+  bypassed?: boolean;
 }

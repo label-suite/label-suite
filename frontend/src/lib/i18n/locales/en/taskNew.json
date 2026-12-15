@@ -286,6 +286,10 @@
       "added": "Added {{name}}, {{count}} selected",
       "removed": "Removed {{name}}, {{count}} selected",
       "overLimit": "Max selections ({{max}}) exceeds the {{count}} selectable nodes; treated as unlimited."
+    },
+    "bypass": {
+      "label": "Unable to determine (Bypass)",
+      "prefixed": "{{name}}: Unable to determine (Bypass)"
     }
   }
 }

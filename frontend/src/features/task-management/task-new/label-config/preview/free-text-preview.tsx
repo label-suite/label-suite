@@ -77,7 +77,8 @@ export function FreeTextPreview(props: OutputPreviewProps) {
           data-testid="generation-answer-input"
           aria-labelledby={`${id}-output`}
           placeholder={t("labelConfig.preview.answerPlaceholder")}
-          value={answer}
+          value={props.bypassed === true ? "" : answer}
+          disabled={props.bypassed === true}
           onChange={(event) => {
             // The limit counts characters (code points), as the checker does, not UTF-16 units.
             const typed = Array.from(event.target.value);

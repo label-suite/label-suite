@@ -286,6 +286,10 @@
       "added": "已新增 {{name}}，共已選 {{count}} 個",
       "removed": "已移除 {{name}}，共已選 {{count}} 個",
       "overLimit": "最多可選數量（{{max}}）大於可選節點數（{{count}}），視為不限。"
+    },
+    "bypass": {
+      "label": "無法判定 (Bypass)",
+      "prefixed": "{{name}}：無法判定 (Bypass)"
     }
   }
 }

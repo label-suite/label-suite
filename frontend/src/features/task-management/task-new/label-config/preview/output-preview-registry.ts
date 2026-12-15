@@ -27,3 +27,10 @@ export const OUTPUT_PREVIEWS = {
   slider_list: DimensionPreview,
   free_text: FreeTextPreview,
 } satisfies Record<TaskOutputSettingsPreview, ComponentType<OutputPreviewProps>>;
+
+/**
+ * The kinds that disable only their own answer part when 「無法判定」 is
+ * ticked, keeping the instructions and input readable (spec 03-02 §八種輸出類型的預覽互動
+ * 第 12 條; S156); every other kind is disabled as a whole.
+ */
+export const SELF_BYPASS: ReadonlySet<TaskOutputSettingsPreview> = new Set(["free_text"]);

@@ -22,6 +22,8 @@ export interface LabelPreviewPanelProps {
   locale: string;
   /** The item-name card's names as typed, for the pair's small titles. */
   itemNames?: readonly string[];
+  /** Grows with each finished prefill; every preview, its 無法判定 tick too, starts over (S130). */
+  prefillVersion?: number;
 }
 
 /**
@@ -39,6 +41,7 @@ export function LabelPreviewPanel({
   inputFieldCount,
   locale,
   itemNames = [],
+  prefillVersion = 0,
 }: LabelPreviewPanelProps) {
   const { t } = useTranslation("taskNew");
   const evidence = chosen.some((type) => type.declaration.rendersEvidence)
@@ -81,7 +84,7 @@ export function LabelPreviewPanel({
           <Fragment key={type.key}>
             {index > 0 ? <Separator /> : null}
             <OutputPreview
-              key={type.key}
+              key={`${type.key}-${String(prefillVersion)}`}
               type={type}
               chosen={chosen}
               record={record}
