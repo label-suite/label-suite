@@ -66,7 +66,11 @@ function countNodes(value: unknown): number {
   }, 0);
 }
 
-/** S157: the first row of a tree type selecting more than its number field allows. */
+/**
+ * S157: the first row selecting more nodes than the field the declaration's
+ * `prefill.selectionLimit` names allows (clarification Q26), counted against
+ * the tree in its `prefill.seeds` field; null when the type declares no limit.
+ */
 function overflowOf(
   draft: TaskNewDraft,
   plan: PrefillPlan,
@@ -75,11 +79,11 @@ function overflowOf(
   counts: readonly number[],
 ): DataProblem | null {
   const settings = draft.outputSettings[type] ?? {};
-  const limit = declaration.fields.find((field) => field.kind === "number");
-  const tree = declaration.fields.find((field) => field.kind === "label_tree");
-  const max = limit === undefined ? 0 : settings[limit.key];
-  if (typeof max !== "number" || tree === undefined) return null;
-  const found = selectionOverflow(counts, max, countNodes(settings[tree.key]));
+  const limitKey = declaration.prefill?.selectionLimit ?? null;
+  const treeKey = declaration.prefill?.seeds ?? null;
+  const max = limitKey === null ? undefined : settings[limitKey];
+  if (typeof max !== "number" || treeKey === null) return null;
+  const found = selectionOverflow(counts, max, countNodes(settings[treeKey]));
   const column = plan.sources.find(([key]) => key === type)?.[1] ?? "";
   return found === null
     ? null

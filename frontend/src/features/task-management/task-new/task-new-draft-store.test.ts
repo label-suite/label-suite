@@ -929,6 +929,43 @@ describe("step two's prefill, editor and item names (#761)", () => {
     expect(prefillRequests()).toHaveLength(1);
   });
 
+  it("[03-02-S157] reads the limit only from prefill.selectionLimit; without one there is no check", () => {
+    const noLimit: TaskCreationOptionsData = {
+      ...OPTIONS_ZH,
+      categories: OPTIONS_ZH.categories.map((category) => ({
+        ...category,
+        outputTypes: category.outputTypes.map((type) =>
+          type.settings.prefill === null
+            ? type
+            : {
+                ...type,
+                settings: {
+                  ...type.settings,
+                  prefill: { ...type.settings.prefill, selectionLimit: null },
+                },
+              },
+        ),
+      })),
+    };
+    setCategoryKeys(["classification"]);
+    setOutputTypeKeys(["multi_label"]);
+    upload(
+      jsonFile("a.json", [
+        { text: "a", labels: ["joy", "fear", "calm"] },
+        { text: "b", labels: ["joy"] },
+      ]),
+    );
+    setFieldRole("labels", "output");
+    setStep(2);
+    setOutputSetting("multi_label", "max_selections", 1);
+
+    expect(stepTwoModel(getTaskNewDraft(), OPTIONS_ZH).conditions.reason).toMatchObject({
+      kind: "data",
+      problem: { kind: "too_many_selected", row: 1, count: 3, max: 1 },
+    });
+    expect(stepTwoModel(getTaskNewDraft(), noLimit).conditions.canProceed).toBe(true);
+  });
+
   it("帶入讀取中下一步不能點: the model reports the reading prefill first", () => {
     upload(jsonFile("a.json", sentiments(["neg", "pos"])));
     setFieldRole("sentiment", "output");

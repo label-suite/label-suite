@@ -196,7 +196,14 @@ describe("scanPrefill: mixed columns", () => {
 });
 
 describe("scanPrefill: tree errors and limits", () => {
-  it("路徑對不上既有路徑時擋下: a path starting below the root is not_from_root", () => {
+  it("a path stopping at a branch selects that branch and is no error (Q27)", () => {
+    const found = column([[["emotion", "joy"]], [["emotion"]]]);
+
+    expect(found.errors).toEqual([]);
+    expect(found.selectionCounts).toEqual([1]);
+  });
+
+  it("路徑對不上既有路徑時擋下 (Worker half): the trailing part of a full path is not_from_root (Q27)", () => {
     const found = column([[["emotion", "joy"]], [["topic"]], [["sport"]], [["joy"]]]);
 
     expect(found.errors).toEqual([{ row: 4, code: "not_from_root" }]);
