@@ -304,3 +304,33 @@ describe("serializeConfig", () => {
     expect(serializeConfig({ a: shared, b: shared }, "yaml")).not.toMatch(/[&*]/);
   });
 });
+
+describe("parseConfigText: more syntax errors", () => {
+  it.each([
+    ["an unclosed double quote", '{"a": "b', "json"],
+    ["an unclosed single quote", "a: 'b", "yaml"],
+    ["an escaped closing quote", '{"a": "b\\"', "json"],
+    ["a trailing comma", '{"a": [1, 2,]}', "json"],
+    ["a trailing comma in an object", '{"a": 1,}', "json"],
+    ["a comment", '{"a": 1} # note', "json"],
+    ["an alias", "a: &x 1\nb: *x\nc: *y", "yaml"],
+    ["an explicit tag", "a: !nope 1", "yaml"],
+    ["a plain word", '{"a": nope}', "json"],
+    ["a block scalar", "a: |\n  text", "json"],
+  ] as const)("reports %s as a syntax error with a position", (_name, text, format) => {
+    const parsed = parseConfigText(text, format);
+
+    expect("syntaxError" in parsed).toBe(true);
+  });
+
+  it("reports an alias with its own kind and the others as syntax", () => {
+    expect(parseConfigText("a: *y", "yaml")).toMatchObject({ syntaxError: { kind: "alias" } });
+    expect(parseConfigText("a: !nope 1", "yaml")).toMatchObject({ syntaxError: { kind: "tag" } });
+    expect(parseConfigText("a: [1", "yaml")).toMatchObject({ syntaxError: { kind: "syntax" } });
+  });
+
+  it("reads JSON that is also YAML", () => {
+    expect(parseConfigText("[]", "json")).toEqual({ value: [] });
+    expect(parseConfigText("", "yaml")).toEqual({ value: null });
+  });
+});

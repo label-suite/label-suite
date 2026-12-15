@@ -159,3 +159,69 @@ describe("useConfigErrorText", () => {
     expect(word(config({ path: [], code: "wrong_type", outputType: null }))).toBe("型別不正確");
   });
 });
+
+describe("useConfigErrorText edges", () => {
+  const at = (path: (string | number)[], code: ConfigProblem["code"], outputType: string | null) =>
+    config({ path, code, outputType });
+
+  it("names the output type alone when the problem is the whole config", () => {
+    expect(word(at(["outputs", 0, "config"], "required", "multi_label"))).toBe(
+      "多標籤：缺少必填項目",
+    );
+  });
+
+  it("falls back to the generic sentence where the tree has none", () => {
+    expect(word(at([...label], "wrong_type", "multi_label"))).toBe("多標籤 › 標籤選項：型別不正確");
+    expect(word(at([...label, 0, "name"], "not_an_option", "multi_label"))).toBe(
+      "多標籤 › 標籤選項 › emotion › name：不是可選的值",
+    );
+    expect(word(at([...label, 0, "name"], "unknown_key", "multi_label"))).toMatch(/^多標籤 › /);
+  });
+
+  it("names a key the declaration does not have by the key itself", () => {
+    expect(word(at(["outputs", 0, "config", "mystery", 2], "unknown_key", "multi_label"))).toBe(
+      "多標籤 › mystery › 3：不認得的設定鍵",
+    );
+  });
+
+  it("names an output type outside the chosen ones by its key and a missing one as a root problem", () => {
+    expect(
+      word(at(["outputs", 0, "config", "max_length"], "wrong_type", "free_text"), {
+        outputs: [{ type: "free_text", config: { max_length: "x" } }],
+      }),
+    ).toMatch(/^free_text › /);
+    expect(word(at(["outputs", 0, "type"], "unknown_output_type", "no_such_type"))).toBe(
+      "outputs › 1 › type：不認得的輸出類型",
+    );
+  });
+
+  it("reuses the blocker's sentence for a text over its limit and an invalid colour", () => {
+    const text = word(at(["outputs", 0, "config", "input_instruction"], "too_long", "free_text"), {
+      outputs: [{ type: "free_text", config: { input_instruction: "x" } }],
+    });
+    expect(text).toContain("輸入區說明");
+    expect(word(at([...label, 0, "color"], "invalid_color", "multi_label"))).toContain("emotion");
+  });
+
+  it("names a single dimension by its name, or by nothing when it has none", () => {
+    const step = at(["outputs", 0, "config", "step"], "step_not_positive", "single_dimension");
+
+    expect(
+      word(step, { outputs: [{ type: "single_dimension", config: { dimension_name: "score" } }] }),
+    ).toContain("score");
+    expect(word(step, { outputs: [{ type: "single_dimension", config: {} }] })).toContain("「」");
+  });
+
+  it("names a dimension list item by its place when it has no name", () => {
+    const problem = at(
+      ["outputs", 2, "config", "dimensions", 1, "step"],
+      "step_not_positive",
+      "multi_dimension",
+    );
+
+    expect(word(problem)).toContain("多維度 › 維度設定 › 2 › step");
+    expect(
+      word(at(["outputs", 2, "config", "dimensions", 0], "too_few_items", "multi_dimension")),
+    ).toContain("多維度");
+  });
+});
