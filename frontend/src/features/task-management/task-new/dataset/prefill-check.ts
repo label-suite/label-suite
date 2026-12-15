@@ -37,6 +37,7 @@ const SHAPES = [
   "number_map",
   "mixed",
   "unknown",
+  "empty",
 ] as const;
 const ERROR_CODES = [
   "mixed_shapes",

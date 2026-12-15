@@ -161,6 +161,10 @@ describe("scanPrefill: one shape per D6 row", () => {
     expect(column([{ valence: "high" }]).shape).toBe("unknown");
   });
 
+  it("a column with only missing values is empty", () => {
+    expect(column([null, ""]).shape).toBe("empty");
+  });
+
   it("missing values are skipped by every shape", () => {
     const found = column([null, "", [], {}, "pos"]);
 
@@ -294,7 +298,7 @@ describe("scanPrefill: the first record", () => {
 
     expect(summary.recordCount).toBe(0);
     expect(summary.firstRecord).toBeNull();
-    expect(summary.columns[0]?.[1].shape).toBe("unknown");
+    expect(summary.columns[0]?.[1].shape).toBe("empty");
   });
 
   it("firstPrefillRecord takes the first file that has records under the source", () => {

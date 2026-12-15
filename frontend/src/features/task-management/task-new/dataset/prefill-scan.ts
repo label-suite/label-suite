@@ -35,7 +35,10 @@ export const PREFILL_TEXT_MAX = 10_000;
 /** How many keys a number map aggregates. */
 export const PREFILL_KEYS_MAX = 1_000;
 
-/** A column's shape: one the declarations name, or `mixed`, or `unknown`. */
+/**
+ * A column's shape: one the declarations name, `mixed`, `unknown`, or `empty`
+ * when no record holds a value (so a later file decides the shape).
+ */
 export type PrefillColumnShape =
   | "label"
   | "label_list"
@@ -45,7 +48,8 @@ export type PrefillColumnShape =
   | "number"
   | "number_map"
   | "mixed"
-  | "unknown";
+  | "unknown"
+  | "empty";
 
 /** Why a row's value cannot be prefilled. */
 export type PrefillErrorCode =
@@ -241,7 +245,7 @@ class ColumnScan {
 
   summary(): PrefillColumnSummary {
     return {
-      shape: this.mixed ? "mixed" : (this.first ?? "unknown"),
+      shape: this.mixed ? "mixed" : (this.first ?? "empty"),
       values: [...this.values],
       tree: [...this.tree.nodes],
       ranges: [...this.ranges.values()].map((range) => ({ ...range })),
