@@ -100,14 +100,20 @@ Worker 的 `prefill-scan.ts` 逐欄、逐筆判斷形狀，一欄所有非缺值
 
 字串同時符合 `label` 與 `text`：Worker 回 `label`，`planPrefill` 把 `label` 與 `text` 視為同一個候選集合來對應；選了單一標籤與自由文字、只有一欄字串時就是 Q11 的「對到多種」，兩種都不帶入。`relation_type` 只在是非空字串時算語意類型（§從資料集帶入 第 7 條）。位置是 JavaScript 字串索引、半開區間（system-design 技術決定第 11 列，ADR-006 D3）。
 
-### D7. 項目對的位置對到第一個輸入欄位（Q19）
+### D7. 預標記位置以預覽那一格的長度檢查，項目對對到第一個輸入欄位（Q19）
 
-#760 的 span 預覽在項目對時只畫第一個輸入欄位：`frontend/src/features/task-management/task-new/label-config/preview/preview-source.ts` 的 `sourceText` 取 `inputBlocks(record)` 的第一塊，註解寫明「the first Input column's first value」，依據是 #760 `ui-design.md` §預覽的共通規則「文字來源」。本單照這個呈現：
+**依據**：已交付的 #760 程式。`frontend/src/features/task-management/task-new/label-config/preview/preview-source.ts` 的 `sourceText` 取 `inputBlocks(record)` 的第一塊，也就是 `columnsWithRole(record.columns, record.roles, "input")` 順序的第一個輸入欄位；項目對時 span 預覽只畫這一欄。維護者 2026-12-15 裁定把這個已交付的行為當成 #760 在項目對時的呈現（Q19 的停止條件因此解除）；規格沒有寫項目對的 span 對到哪一段，這個缺口記在 #1079。
 
-- 序列標註、實體辨識、關係識別（含整合預覽與單獨模式的唯讀實體）的預標記位置都是**第一個輸入欄位**的字串索引。
-- Worker 的位置檢查（S162）以第一個輸入欄位第一筆的完整長度為準；`inputColumns` 仍帶兩個欄位名稱，只取第一個的長度。
+本單照它做：
 
-這是沿用 #760 已交付的畫面，#760 的文件與測試沒有一條專門寫項目對的 span；風險見下。
+- 序列標註、實體辨識、關係識別（含整合預覽與單獨模式的唯讀實體）的預標記位置，都是**第一個輸入欄位**的 JavaScript 字串索引、半開區間。
+- **「第一筆」**沿用 #760 design D4「多檔」那一條：檔案清單裡第一個取得出紀錄的檔案、在目前資料列來源下的第一筆。帶入的 `firstRecord` 必須取自同一筆，不是固定取第一個檔案；第一個檔案在目前資料列來源下沒有紀錄時往下一個檔案找。
+- **原文長度 L**：取 #760 第一筆預覽那一格的 `FirstRecordCell.length`（`dataset/record-views.ts` 的 `FirstRecordCell`；#760 design.md「截斷」那一條已把 `length` 保留給 S162）。這是截斷前的完整長度。位置檢查是主執行緒的純函式 `checkPrefillPositions(firstRecord, firstRecordView)`（system-design §從資料集帶入的資料從哪裡來 第 3 條、api-contract §帶入的資料不經 API）：`end > L` 或 `start >= end` 的那一個放進 `rejected`，其餘照常（S162、Q12）。Worker 不讀輸入欄位、不檢查位置，只回第一筆完整的預標記。
+- **各種格子**：
+  - `text`：L 是它的 `length`。
+  - `empty`（第一筆沒有這個鍵或是 `null`）：L 是 0，所有預標記都超出，逐一拒絕並列在錯誤清單；與 #760 預覽把它畫成空的一致。
+  - `raw`（含已確認的對話串）與 `omitted`（第一筆預覽放不下；第一筆預覽整份是 `null` 時也是）：**不做位置檢查，預標記全部照常載入**、錯誤清單不列。理由：`raw` 在 #760 預覽上是 JSON 原文，對話串是逐則文字以換行接起來（`preview-source.ts` 的 `dialogue` 分支），都不是資料裡的原文，位置對不上；`omitted` 沒有長度可比。
+- **截斷之外的合法位置**：畫面上單一項目截在 500 字、項目對每塊截在 300 字（#760）；起訖合法但落在截斷之後的預標記保留在設定與預覽狀態裡、不算拒絕，只列在已標記清單（序列標註的「已標記清單」、實體辨識的「已標記實體」、關係識別的三元組清單），原文上不畫高亮（ui-design §從資料集帶入；system-design 技術決定第 7 列）。
 
 ### D8. 整合預覽與無法判定的組成（ui-design §整合預覽、§無法判定勾選；system-design 約束第 1 條）
 
@@ -130,7 +136,8 @@ Worker 的 `prefill-scan.ts` 逐欄、逐筆判斷形狀，一欄所有非缺值
 
 ## Risks / Trade-offs
 
-- [項目對時第二個輸入欄位不能被標記，預標記若指向第二段會被當成超出原文而拒絕] → 本單照 Q19 沿用 #760 的呈現（D7），不另定規則；PR 本文列出這一點，若維護者要讓兩段都能標，另開 issue 由 spec-writing 定規則。
+- [項目對時第二個輸入欄位不能被標記，預標記若指向第二段會被當成超出原文而拒絕] → 照維護者 2026-12-15 的 Q19 裁定沿用已交付的 #760 行為（D7），規格缺口由 #1079 追蹤；PR 本文列出這一點。
+- [第一個輸入欄位的第一筆是物件、對話串或放不下時，位置超出原文的預標記不會被擋] → 這幾種預覽上沒有資料的原文可對照（D7）；位置要等標記工作區（#778）讀完整資料時再驗。
 - [帶入要重讀整份資料集，多個 200 MB 的檔案時進第二步要等] → 沿用第一步的佇列與進度；讀取中唯讀、「下一步」不能點（Q25）；讀不出不擋前進。
 - [`validate_task_config` 到 #762 之前只有測試呼叫] → 前後端共用案例清單，#762 只要接上端點；本單在 `backend-modules.mdx` 註明它的呼叫端屬 #762。
 - [JSON 模式先經 `yaml` 解析，錯誤訊息的「原因」是套件的英文字] → 原因字由前端依錯誤種類（語法、重複鍵、alias、tag）對到 `taskNew` 的字，不直接顯示套件訊息。

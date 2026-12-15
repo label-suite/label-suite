@@ -329,18 +329,19 @@ JSON 欄位用 camelCase（`ResponseModel`）；`template` 與整份設定裡的
 | `kind`          | `"prefill"`                                                           | 工作種類                                                                                                    |
 | `sourcePath`    | `SourcePath`                                                          | 目前的資料列來源                                                                                            |
 | `outputColumns` | string[]                                                              | 用途是輸出的欄位名稱；**只有這些欄位的值會被讀進彙總**                                                      |
-| `inputColumns`  | string[]                                                              | 用途是輸入的欄位名稱；Worker 只回它們的字串長度，不回內容                                                   |
 | `limits`        | `{ maxDepth, maxNodes, maxTextLength, distinctValuesMax, errorsMax }` | 取自 `LabelTreeField`、`TaskCreationLimits.prefillDistinctValuesMax` 與前端常數 `PREFILL_ERRORS_MAX`（100） |
 
 **回應** `PrefillFileSummary`（全部有上限，照 `summary-budget.ts` 的預算檢查，超出就判為資料錯誤）：
 
-| 欄位          | 型別                               | 說明                                                                                                                                                   |
-| :------------ | :--------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `recordCount` | integer                            | 這個檔案在資料列來源下的筆數，給跨檔連續編號                                                                                                           |
-| `columns`     | `[string, PrefillColumnSummary][]` | 每一個輸出欄位一份                                                                                                                                     |
-| `firstRecord` | `PrefillFirstRecord \| null`       | 只有第一個檔案有：第一筆（預覽用的那一筆）每個輸出欄位的完整預標記，以完整原文長度檢查過，分成 `accepted` 與 `rejected`；位置只檢查這一筆（S162、Q12） |
+| 欄位          | 型別                               | 說明                                                                                                                                                                                                    |
+| :------------ | :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `recordCount` | integer                            | 這個檔案在資料列來源下的筆數，給跨檔連續編號                                                                                                                                                            |
+| `columns`     | `[string, PrefillColumnSummary][]` | 每一個輸出欄位一份                                                                                                                                                                                      |
+| `firstRecord` | `PrefillFirstRecord \| null`       | 只有含預覽那一筆的檔案有：#760 D4 的「第一筆」，也就是檔案清單裡第一個取得出紀錄的檔案、在目前資料列來源下的第一筆。內容是每個輸出欄位的完整預標記，**不含任何輸入欄位的內容或長度**，Worker 不檢查位置 |
 
 `PrefillColumnSummary`：`shape`（`PrefillShape`、`"mixed"` 或 `"unknown"`）；依形狀的彙總（不重複值、合併的樹、每個鍵的最小值最大值與有沒有小數、不重複的語意類型，各依出現順序）；`selectionCounts`（integer[]，第 c 個是「選了至少 c 個的第一列」，長度不超過 `maxNodes`，給 S157 不重讀就能指出列）；`errors`（`{ row, code }[]`，`row` 從 1 起算，最多 `errorsMax` 筆；路徑段不是字串也是資料錯誤）與 `errorCount`。
+
+位置檢查（S162、Q12）在頁面以 `checkPrefillPositions` 做：原文長度取 #760 `FirstRecordView` 裡第一個輸入欄位那一格的 `length`（完整長度；畫面上單一項目截在 500 字、項目對每塊截在 300 字）；項目對也只看第一個輸入欄位（維護者 2026-12-15 裁定，規格缺口記在 #1079）；那一格是對話串或 `omitted` 時不檢查位置。超出的放進 `rejected`，其餘照常。
 
 頁面以 `mergePrefillSummaries` 依檔案順序合併（列號加上前面檔案的 `recordCount`），再以 `planPrefill` 依 `TaskPrefillDeclaration` 對到輸出類型並種出設定，最後經 `validateTaskConfig`。合併後列號跨檔連續（Q7）；資料錯誤併進第二步的問題清單、排在設定問題之後，「下一步」因此不能點（Q1）；讀不出檔案或被取消不擋前進（Q25）。換資料集、資料列來源或欄位用途時清掉「已帶過」的依據，再進第二步重新帶入並覆蓋上次帶入的值（Q4）。結果只在新增任務的記憶體 store。
 

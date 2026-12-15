@@ -34,7 +34,7 @@
 
 ## 從資料集帶入的資料從哪裡來
 
-這是本單唯一新的資料流，規則有兩條要同時守住：第一步規定**資料集不送出、本頁內容只在記憶體**（`task-creation`「新增任務的內容只在記憶體並在離開時清掉」、#759 決議 10）；而帶入有幾條要讀**所有紀錄**（S131 出現過的值、S132 所有紀錄的合併、S133 依實際資料推斷範圍、S134 出現過的類型、S157–S159 指出哪一列），預標記位置的檢查（S162）要對照**完整原文**。#760 的第一筆檢視（`FirstRecordView`）每欄只留 500 字，不夠用。
+這是本單唯一新的資料流，規則有兩條要同時守住：第一步規定**資料集不送出、本頁內容只在記憶體**（`task-creation`「新增任務的內容只在記憶體並在離開時清掉」、#759 決議 10）；而帶入有幾條要讀**所有紀錄**（S131 出現過的值、S132 所有紀錄的合併、S133 依實際資料推斷範圍、S134 出現過的類型、S157–S159 指出哪一列），預標記位置的檢查（S162）要對照**完整原文長度**。#760 的第一筆檢視（`FirstRecordView`）只有第一筆、每欄只留 500 字（項目對每塊 300 字），不夠讀所有紀錄；但它的文字格已帶**完整長度** `length`（#760 design D4 為 S162 預留），位置檢查用它就夠，不必再讀輸入欄位。
 
 候選做法：
 
@@ -48,13 +48,14 @@
 做法：
 
 1. **觸發**：進第二步時，若第一步有用途是輸出的欄位、而且「帶入的依據」（檔案 id 的清單、資料列來源、輸出欄位與輸入欄位的清單）還沒有帶過，就為**每一個檔案**排一個 `prefill` 工作，依檔案順序跑在既有的佇列裡（一次一個）。「已帶過」記在 store 的 `prefill.basis`。換資料集、資料列來源或欄位用途時清掉 `basis`，下一次進第二步就對新資料重新帶入，覆蓋上次帶入的值；「只做一次」指同一份資料只帶一次（Q4）。
-2. **Worker 讀什麼**：請求帶目前的資料列來源、**輸出欄位的名稱清單**與**輸入欄位的名稱清單**。Worker 從 `File` 重新讀，逐筆只取輸出欄位的值；輸入欄位只取**字串長度**（給位置檢查），不取內容。用途是背景、不使用的欄位**不讀進任何彙總**（Hard Rule 6；負向測試見「前端要遵守的技術約束」第 6 條）。
+2. **Worker 讀什麼**：請求帶目前的資料列來源與**輸出欄位的名稱清單**。Worker 從 `File` 重新讀，逐筆只取輸出欄位的值；輸入欄位不讀（位置檢查用 #760 第一筆檢視的 `length`，見第 3 條）。用途是背景、不使用的欄位**不讀進任何彙總**（Hard Rule 6；負向測試見「前端要遵守的技術約束」第 6 條）。
 3. **Worker 回什麼**：每一個輸出欄位一份 `PrefillColumnSummary`，全部有上限：
    - `shape`：辨識出的形狀（`PrefillShape` 之一），或 `mixed`、`unknown`；
    - 依形狀的彙總：`label` 的不重複值（出現順序；超過 `prefillDistinctValuesMax`（500）就停，記一筆資料錯誤，列號是第 501 個值第一次出現的那一列，Q18）、`label_list` 與 `label_paths` 合併出的樹（出現順序、合併共同前綴；走訪時套 `maxDepth`、`maxNodes`、`maxTextLength`，超過即停並記錯誤）、`number_map` 每個鍵的最小值、最大值與有沒有小數（鍵的順序取第一筆）、`triples` 的不重複語意類型（出現順序）；
    - `selectionCounts`：每一列選了幾個節點時，「選了至少 c 個的第一列」的陣列（長度不超過 `maxNodes`），讓 S157 在建立者改「最多可選數量」之後**不必重讀檔案**就能指出是哪一列；
    - `errors`：資料錯誤，每一筆是 `{ row, column, code }`，`row` 是這個檔案在資料列來源下的第幾筆（從 1 起算，合併後跨檔連續，Q7），路徑段不是字串（含數字）判資料錯誤，每個檔案最多留前 `PREFILL_ERRORS_MAX` 筆，另回總數；
-   - `firstRecord`：只對第一個檔案的第一筆（預覽用的那一筆），回每一個輸出欄位的**完整預標記**（span 與三元組的位置、標籤、文字；作答框的文字依 `max_length` 截斷），以及用**完整原文長度**檢查過的結果：超出原文的 span 或三元組放進 `rejected`，其餘照常。位置檢查只做這一筆，其餘紀錄不檢查位置（S162、Q12）。
+   - `firstRecord`：只對預覽用的那一筆，也就是 #760 D4 的「第一筆」——檔案清單裡第一個取得出紀錄的檔案、在目前資料列來源下的第一筆——回每一個輸出欄位的**完整預標記**（span 與三元組的位置、標籤、文字；作答框的文字依 `max_length` 截斷），不在 Worker 裡檢查位置。
+   - 位置檢查在主執行緒以純函式 `checkPrefillPositions(firstRecord, firstRecordView)` 做：原文長度取 #760 `FirstRecordView` 裡**第一個輸入欄位**那一格的 `length`（`text` 格；項目對時也只看第一個輸入欄位，維護者 2026-12-15 裁定，規格缺口記在 #1079）；超出的 span 或三元組放進 `rejected`，其餘照常。那一格是對話串（`raw` 帶 `turns`）或 `omitted` 時**不做位置檢查**、全部照常載入。位置檢查只做這一筆，其餘紀錄不檢查位置（S162、Q12）。
 4. **合併**：主執行緒以純函式 `mergePrefillSummaries(files)` 依檔案順序合併：列號加上前面檔案在同一個資料列來源下的筆數（彙總裡已有），所以跨檔連續編號；樹、不重複值與語意類型依檔案順序接續出現順序。合併的結果與一次讀完所有紀錄相同。
 5. **對應與種出**：純函式 `planPrefill(columns, chosen)` 依每一種已選輸出類型宣告的 `prefill.shapes` 把欄位對到類型：一欄只在形狀**恰好對到一種**已選類型時帶入；對不上或對到多種就不帶入那一欄，也不顯示錯誤；兩欄對到同一種類型時兩欄都不帶入（Q11）。再依「形狀 × 欄位種類」把彙總種進 `prefill.seeds` 指的那個欄位，最後**以 `validate_task_config` 檢查種出來的整份設定**；有任何問題就整份不套用、保留原來的設定。資料錯誤（S157–S159）併進第二步的問題清單，排在設定問題之後，「下一步」因此不能點、原因顯示在設定面板最下方（Q1）；文字是「第 {列} 列「{欄名}」：{原因}」（Q7）。讀不出檔案或被取消不算資料錯誤，不擋前進（Q25）（§階層標籤 第 12 條、S112、S158、S159）。
 6. **生命週期**：彙總與帶入結果放在新增任務的記憶體 store，和第一步的彙總一樣不寫 `sessionStorage`、`localStorage` 或 IndexedDB，`clearTaskNewDraft()` 時一併清除並終止還在跑的 Worker；換資料集、換資料列來源或改欄位用途時取消還在跑的帶入工作（沿用 `cancelJob`），舊的結果不會晚到。
@@ -88,7 +89,7 @@
 
 | 元件                                                                                               | 職責                                                                                                                                       | 新增或修改 |
 | :------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- | :--------- |
-| `dataset/dataset-worker.ts`、`dataset-worker-client.ts`、`worker-messages.ts`、`message-guards.ts` | 多一種工作 `{ kind: "prefill", sourcePath, outputColumns, inputColumns }` 與它的訊息；Worker 回的訊息照既有做法逐欄驗證                    | 修改       |
+| `dataset/dataset-worker.ts`、`dataset-worker-client.ts`、`worker-messages.ts`、`message-guards.ts` | 多一種工作 `{ kind: "prefill", sourcePath, outputColumns }` 與它的訊息；Worker 回的訊息照既有做法逐欄驗證                                  | 修改       |
 | `dataset/prefill-scan.ts`（新）                                                                    | Worker 內：形狀辨識、彙總、資料錯誤與 `selectionCounts`，全部有上限                                                                        | 新增       |
 | `label-config/prefill/merge-prefill.ts`、`plan-prefill.ts`（新）                                   | 主執行緒：跨檔合併、對應到輸出類型、依「形狀 × 欄位種類」種出設定                                                                          | 新增       |
 | `label-config/validate-label-config.ts`                                                            | 跟後端一起多四條階層樹規則與 `source_output`                                                                                               | 修改       |
@@ -104,7 +105,7 @@
 - **把樹的規則留在 `output_settings_rules.py`**：那份檔案已 392 行，加上四條規則會超過專案守的 400 行；#760 已用同一個理由分出它，本單照樣分出 `label_tree_rules.py`。
 - **範本另放一份 JSON**：範本是某一種輸出類型的設定片段，要用它的欄位宣告驗證；放在同一份宣告裡、以 key 對到輸出類型，和 `default` 是同一種東西，不另開檔案與載入器。每種最多一份（Q6），所以是單一的 `template`，不是清單。
 - **`creation_options.json` 的輸入類型已有 `inputFieldCount`**：項目對名稱的退回名稱屬於輸入類型，放在同一筆裡；不另開設定檔。三個新上限照既有的 `TASK_NAME_MAX_LENGTH` 等常數放在 `creation_options.py`，經 `TaskCreationLimits` 回傳。
-- **前端的 `FirstRecordView`、`previewDatasetPage`**：前者每欄只留 500 字、只有第一筆；後者是單檔預覽的整筆原始 JSON 分頁，給人看的，不辨識形狀。帶入另開一種 Worker 工作，重用 `read-dataset-stream.ts`、`record-source.ts` 的讀檔與取紀錄，不重寫。
+- **前端的 `FirstRecordView`、`previewDatasetPage`**：前者只有第一筆、每欄只留 500 字（項目對每塊 300 字），讀不到所有紀錄，但它的 `length` 是完整長度，S162 的位置檢查直接用它；後者是單檔預覽的整筆原始 JSON 分頁，給人看的，不辨識形狀。帶入另開一種 Worker 工作，重用 `read-dataset-stream.ts`、`record-source.ts` 的讀檔與取紀錄，不重寫。
 - **`app/core/` 沒有可用的元件**：宣告、規則與整份設定都只屬於 `task`，不放 `core`。
 
 ## 分層與類別
@@ -433,9 +434,9 @@ sequenceDiagram
   Page->>Store: 進第二步
   Store->>Store: 有輸出欄位，而且 prefill.basis 不等於目前的（檔案、資料列來源、欄位用途）
   loop 每一個檔案（依上傳順序）
-    Store->>Reader: enqueue(fileId, { kind: prefill, sourcePath, outputColumns, inputColumns })
+    Store->>Reader: enqueue(fileId, { kind: prefill, sourcePath, outputColumns })
     Reader->>Worker: 新的 Worker，帶 request id
-    Worker->>Worker: 從 File 重讀；逐筆只取輸出欄位的值與輸入欄位的長度
+    Worker->>Worker: 從 File 重讀；逐筆只取輸出欄位的值
     Worker->>Worker: 辨識形狀；合併路徑樹（套 maxDepth、maxNodes、maxTextLength）；記錯誤的列與欄（上限內）
     Worker-->>Reader: PrefillFileSummary（有上限，無任何背景或未使用欄位的值）
     Reader->>Reader: 終止 Worker
@@ -480,25 +481,33 @@ sequenceDiagram
 
 ### Scenario: 預標記位置超出原文只拒那一筆
 
-S162。照 Q12：只檢查預覽用的那一筆；錯誤清單文字「預標記 offset ({起}, {迄}) 超出文本範圍，已略過該筆。」。
+S162。照 Q12：只檢查預覽用的那一筆（#760 D4 的第一筆）；錯誤清單文字「預標記 offset ({起}, {迄}) 超出文本範圍，已略過該筆。」。
 
 ```mermaid
 sequenceDiagram
   participant Worker as Dataset Worker（prefill 工作）
   participant Store as 新增任務 store
+  participant Check as checkPrefillPositions
   participant Preview as 預覽元件
 
-  Worker->>Worker: 第一個檔案的第一筆：輸入欄位的完整長度 L（不是預覽的 500 字）
-  loop 每一個 span 或三元組的每一端
-    alt 0 ≤ start < end ≤ L
-      Worker->>Worker: 放進 firstRecord.accepted
-    else 超出原文
-      Worker->>Worker: 放進 firstRecord.rejected（位置、欄）
+  Worker-->>Store: firstRecord（預覽那一筆的完整預標記，未檢查位置）
+  Store->>Check: firstRecord、#760 的 FirstRecordView
+  Check->>Check: 取第一個輸入欄位那一格（項目對也只看第一個）
+  alt 那一格是 text
+    Check->>Check: L = 那一格的 length（完整長度，不是畫面上的 500 字或項目對的 300 字）
+    loop 每一個 span 或三元組的每一端
+      alt 0 ≤ start < end ≤ L
+        Check->>Check: 放進 accepted
+      else 超出原文
+        Check->>Check: 放進 rejected（位置、欄）
+      end
     end
+  else 對話串（raw 帶 turns）或 omitted
+    Check->>Check: 不檢查位置，全部放進 accepted
   end
-  Worker-->>Store: firstRecord
+  Check-->>Store: accepted、rejected
   Store->>Preview: accepted 落位；rejected 列在預覽的錯誤清單
-  Note over Preview: rejected 不算阻擋，可以繼續前進；落在 500 字之外但合法的位置見「技術決定」第 7 列
+  Note over Preview: rejected 不算阻擋，可以繼續前進；合法但落在畫面截斷之外的位置見「技術決定」第 7 列
 ```
 
 ### Scenario: 整合模式記下實體的來源
@@ -568,7 +577,7 @@ stateDiagram-v2
 3. **整份寫回、不寫一半**：檢查不通過時 store 一個欄位都不改（§階層標籤 第 12 條「不會只建出一半的樹」）。
 4. **識別碼穩定**：改節點名稱不改 `id`；新增節點的 `id` 由前端產生、在樹裡唯一；兩種格式的序列化保留節點順序、`id`、名稱、葉節點顏色與 `max_selections`，以 `fromConfigDocument(parse(serialize(x)))` 等於 `x` 的性質測試鎖住 S171（YAML 一律以核心 schema 序列化，`"001"`、`"yes"` 這類值加引號）。
 5. **YAML 解析的安全**：只用核心 schema、不接受自訂 tag、重複的鍵判錯、限制 alias 展開的數量；解析器見「交給 design」第 1 列。
-6. **答案不外流**：帶入的 Worker 請求只列輸出欄位與輸入欄位；Worker 對輸入欄位只回長度。負向測試：一份資料集的背景欄位與未使用欄位放了可辨識的值，帶入的彙總、種出的設定與預覽裡都找不到它（Hard Rule 6；system-analysis「給後續角色的注意事項」planner 一條）。單獨使用關係識別時，唯讀實體只取它自己那一欄（用途是輸出）三元組的兩端，不讀其他欄位（Q2）；資料集裡沒有任何三元組時就是 Q7 的提示情形（S182）。
+6. **答案不外流**：帶入的 Worker 請求只列輸出欄位，輸入欄位也不讀；位置檢查用的長度來自 #760 已有的第一筆檢視。負向測試：一份資料集的背景欄位與未使用欄位放了可辨識的值，帶入的彙總、種出的設定與預覽裡都找不到它（Hard Rule 6；system-analysis「給後續角色的注意事項」planner 一條）。單獨使用關係識別時，唯讀實體只取它自己那一欄（用途是輸出）三元組的兩端，不讀其他欄位（Q2）；資料集裡沒有任何三元組時就是 Q7 的提示情形（S182）。
 7. **記憶體與取消**：帶入彙總、設定內容區的文字與錯誤、無法判定的勾選狀態都只在記憶體 store；上傳的設定檔以 `File.text()` 讀進內容區後不保留 `File`。
 8. **語言切換**：切換語言時前端保留切換前的建立選項，對照上一個語言的預設字（欄位預設與範本），逐欄判斷：某一欄仍等於上一個語言的預設值才換成新語言的預設，帶入的值不換（Q13）；設定內容區在「未儲存」或「有錯誤」時一律不換。
 9. **錯誤的位置**：語法錯誤「第 {行} 行第 {字} 字：{原因}」，結構錯誤由 `ConfigProblem.path` 組成「{輸出類型名稱} › {欄位路徑}：{原因}」，樹節點以識別碼指出；一次只顯示第一筆，內容保留（Q8）。
@@ -638,7 +647,7 @@ system-analysis 的待決 1–13 與 M1–M4 都已由 clarification 決議；�
 | 2   | 共用案例清單的擴充                          | `output_settings_cases.json` 加階層樹與 `source_output` 的案例；整份設定另開 `task_config_cases.json`（每一條 `ConfigProblemCode` 一正一反，加上包住的片段問題與路徑），前端以 Vitest `each` 讀同一份 | 技術選擇                            |
 | 3   | 整份設定的形狀與內容區能不能改第一步        | 形狀 `{ input_type, item_names?, outputs: [{ type, config }] }`；`input_type` 與輸出類型集合是第一步的鏡像，改了就以 `selection_mismatch` 擋下                                                        | Q14                                 |
 | 5   | 上傳設定檔的副檔名與上限                    | `.yaml`、`.yml`、`.json`；1 MB（`configFileMaxBytes`），超過不讀並提示                                                                                                                                | Q15                                 |
-| 7   | 合法但落在預覽 500 字之外的預標記           | 保留在設定與預覽狀態裡、不算拒絕；要不要另外說明由 ui-design 定                                                                                                                                       | 技術選擇                            |
+| 7   | 合法但落在預覽截斷之外的預標記              | 畫面上單一項目截在 500 字、項目對每塊截在 300 字，位置仍以完整長度 `length` 檢查；合法但落在截斷之外的保留在設定與預覽狀態裡、不算拒絕，要不要另外說明由 ui-design 定                                 | 技術選擇                            |
 | 8   | 項目對名稱的字數上限                        | 100 字（`itemNameMaxLength`），超過以 `item_names_invalid` 擋下                                                                                                                                       | Q17                                 |
 | 9   | 單一標籤帶入的不重複值上限                  | 500（`prefillDistinctValuesMax`），超過判資料錯誤、不帶入，指出第 501 個值出現的列                                                                                                                    | Q18                                 |
 | 10  | 帶入要重讀整份資料集                        | 沿用一次一個 Worker 的佇列與進度；讀取中「下一步」不能點；讀不出或取消不影響手動設定、不擋前進                                                                                                        | Q25；技術選擇                       |
@@ -654,6 +663,6 @@ clarification 交給 design 的三件事；列號沿用原本的技術待決。
 | :-- | :------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------- |
 | 4   | 前端的 YAML 與 JSON 解析器       | 寫明新增相依套件 `yaml`（`pnpm add yaml`，eemeli/yaml）與解析選項：核心 schema、`uniqueKeys`、`maxAliasCount`；JSON 用同一套件的 JSON 相容模式或 `JSON.parse` 加自行換算行與字，由 design 選定 | clarification「交給後續產出」 |
 | 6   | 資料集裡 span 與三元組的鍵名     | 列出鍵名表：span `{ start, end, label }`；三元組 `{ e1, rel, e2, relation_type? }`（各端帶 `start`、`end`、`text`）與 `{ subj, rel, obj }`；各寫一正一反的 Scenario                            | Q16                           |
-| 12  | 項目對任務的 span 對到哪一段輸入 | 照 #760 預覽在項目對時的呈現，design 引用 #760 的出處；#760 沒有涵蓋就是故障，停下回報                                                                                                         | Q19                           |
+| 12  | 項目對任務的 span 對到哪一段輸入 | 只對第一個輸入欄位（維護者 2026-12-15 裁定；規格缺口記在 #1079）；位置檢查與預覽落位都照這一條，design 寫明並引用 #760 項目對預覽的出處                                                        | Q19；維護者 2026-12-15        |
 
 session 生命週期與交易：這個端點不開交易、不寫資料庫，只有授權依賴經 `get_db` 讀矩陣（API 的 async session）；沒有 worker 工作。宣告在模組匯入時載入一次、之後不可變，跨請求共用沒有並發問題。瀏覽器的 Web Worker 與後端的 Celery worker 無關。
