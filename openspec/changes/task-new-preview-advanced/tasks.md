@@ -79,7 +79,7 @@
 
 ## 2. 前端：相依套件、純規則、Worker 與 store
 
-- [ ] 2.1 新增 YAML 解析器（D1；clarification「交給後續產出」design）：在 repo 根目錄執行 `pnpm --filter frontend add yaml`，`frontend/package.json` 與 `pnpm-lock.yaml` 一起提交。驗證：`pnpm install --frozen-lockfile` 通過；`pnpm --filter frontend typecheck` 通過。[@frontend-developer]
+- [x] 2.1 新增 YAML 解析器（D1；clarification「交給後續產出」design）：在 repo 根目錄執行 `pnpm --filter frontend add yaml`，`frontend/package.json` 與 `pnpm-lock.yaml` 一起提交。驗證：`pnpm install --frozen-lockfile` 通過；`pnpm --filter frontend typecheck` 通過。[@frontend-developer]
 - [ ] 2.2 前端的檢查規則（D5；sd §元件清單 前端 `validate-label-config.ts`、`validate-task-config.ts` 列；spec `task-label-config`「階層標籤的上限與三個入口共用的檢查」「整份設定的檢查」）：
   - 修改 `frontend/src/features/task-management/task-new/label-config/validate-label-config.ts`：加四條樹規則與 `source_output`，不先正規化；修改 `label-config/validation-cases.test-helper.ts` 讓 `declarationFromCase` 帶三個上限與 `entitySource`。
   - 新增 `label-config/validate-task-config.ts` 與 `label-config/task-config-cases.test-helper.ts`。
