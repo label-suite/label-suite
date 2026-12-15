@@ -8,7 +8,11 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "../shared/fixtures/index.ts";
 import { LANDING_PATH, pathIs, signIn } from "../shared/fixtures/roles.ts";
-import { datasetUpload } from "../shared/fixtures/task-new-datasets.ts";
+import {
+  datasetUpload,
+  prefillUploads,
+  type UploadPayload,
+} from "../shared/fixtures/task-new-datasets.ts";
 import { DESKTOP, PHONE, boxOf, mainNav, member, openList } from "../shared/task-list-page.ts";
 import {
   action,
@@ -258,4 +262,303 @@ test.describe("第二步的版面", () => {
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
   });
+});
+
+/** Every value of sessionStorage, localStorage and every IndexedDB store, as one text. */
+async function browserStorage(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    const dump = (name: string) =>
+      new Promise<string[]>((resolve, reject) => {
+        const opening = indexedDB.open(name);
+        opening.onerror = () => {
+          reject(opening.error ?? new Error(`cannot open ${name}`));
+        };
+        opening.onsuccess = () => {
+          const db = opening.result;
+          const stores = Array.from(db.objectStoreNames);
+          if (stores.length === 0) {
+            db.close();
+            resolve([]);
+            return;
+          }
+          const transaction = db.transaction(stores, "readonly");
+          const values: string[] = [];
+          for (const store of stores) {
+            const all = transaction.objectStore(store).getAll();
+            all.onsuccess = () => {
+              values.push(JSON.stringify(all.result));
+            };
+          }
+          transaction.oncomplete = () => {
+            db.close();
+            resolve(values);
+          };
+          transaction.onerror = () => {
+            reject(transaction.error ?? new Error(`cannot read ${name}`));
+          };
+        };
+      });
+    const databases = "databases" in indexedDB ? await indexedDB.databases() : [];
+    const contents = await Promise.all(
+      databases.flatMap((database) => (database.name === undefined ? [] : [dump(database.name)])),
+    );
+    return [
+      JSON.stringify({ ...window.sessionStorage }),
+      JSON.stringify({ ...window.localStorage }),
+      JSON.stringify(databases),
+      ...contents.flat(),
+    ].join("\n");
+  });
+}
+
+/** The settings editor of the config tool card. */
+function configEditor(page: Page): Locator {
+  return page.getByRole("textbox", { name: "YAML / JSON 設定" });
+}
+
+/** Marks <html> once the prefill's reading line has been on screen, however briefly. */
+async function watchForReading(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const seen = () => {
+      if (document.body.textContent?.includes("正在從資料集帶入預設值") === true) {
+        document.documentElement.dataset.sawReading = "yes";
+      }
+    };
+    new MutationObserver(seen).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  });
+}
+
+/** Step one with `files`, the given column roles and `chips` (single item); then 下一步. */
+async function enterWithRoles(
+  page: Page,
+  files: UploadPayload[],
+  roles: Record<string, string>,
+  chips: Chips,
+): Promise<void> {
+  await nameField(page).fill("帶入旅程");
+  await upload(page, ...files);
+  for (const [column, role] of Object.entries(roles)) await roleOf(page, column).selectOption(role);
+  for (const [category, kind, ...types] of chips) {
+    await page.getByRole("checkbox", { name: category, exact: true }).click();
+    for (const type of types) await page.getByRole(kind, { name: type, exact: true }).click();
+  }
+  await page.getByRole("radio", { name: "單一項目" }).click();
+  await watchForReading(page);
+  await action(page, "下一步").click();
+  await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeFocused();
+}
+
+const PREFILL_CHIPS: Chips = [
+  ["分類", "radio", "多標籤"],
+  ["序列", "checkbox", "關係識別"],
+  ["生成", "checkbox", "自由文字"],
+];
+
+test.describe("從資料集帶入", () => {
+  test("two files: reading, then the tree, semantic types and preselection; row 3 of the second file blocks Next; nothing stored", async ({
+    page,
+  }) => {
+    await arrive(page);
+    await enterWithRoles(
+      page,
+      prefillUploads(),
+      {
+        tags: "output",
+        relations: "output",
+        note: "output",
+        context: "evidence",
+        gold_label: "unused",
+      },
+      PREFILL_CHIPS,
+    );
+
+    await expect(page.locator("html")).toHaveAttribute("data-saw-reading", "yes");
+    await expect(page.getByText("正在從資料集帶入預設值…")).toHaveCount(0);
+    for (const id of ["weather", "rain", "sun", "wind"]) {
+      await expect(page.getByRole("textbox", { name: `顯示名稱 ${id}` })).toHaveValue(id);
+    }
+    // With three types only the first panel starts open.
+    await page.getByRole("button", { name: /^2\. ?關係識別/ }).click();
+    await expect(page.getByRole("button", { name: "移除 causes" })).toBeVisible();
+    await expect(page.getByTestId("taxonomy-selected-path")).toHaveText(["rain"]);
+    await expect(page.getByTestId("relation-triple-row")).toContainText(["雨"]);
+    await expect(page.getByTestId("generation-answer-input")).toHaveValue("下雨");
+    await expect(configEditor(page)).toHaveValue(/relation_types:\n\s+- causes/);
+    await expect(action(page, "下一步")).toBeEnabled();
+
+    await page.getByRole("spinbutton", { name: "最多可選數量（0 = 不限）" }).fill("1");
+
+    await expect(page.getByTestId("step-two-blocker")).toHaveText(
+      "1. 多標籤：第 3 列「tags」預選 2 個標籤，超過最多可選數量（1），請調整資料或上限。",
+    );
+    await expect(action(page, "下一步")).toBeDisabled();
+
+    const stored = await browserStorage(page);
+    for (const value of ["weather", "causes", "下雨", "input_type", "SECRET"]) {
+      expect(stored).not.toContain(value);
+    }
+  });
+
+  test("不是輸出的欄位不會成為預填或實體來源: SECRET-CTX and SECRET-GOLD reach no option, type, triple, answer or config; only the options are asked for", async ({
+    page,
+  }) => {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, member("新增任務帶入不送出"));
+    const sent = apiRequests(page);
+    await openNew(page);
+    const [first] = prefillUploads();
+    const before = sent.length;
+    await enterWithRoles(
+      page,
+      [first],
+      {
+        tags: "unused",
+        relations: "output",
+        note: "unused",
+        context: "evidence",
+        gold_label: "unused",
+      },
+      [
+        ["分類", "radio", "單一標籤"],
+        ["序列", "checkbox", "關係識別"],
+        ["生成", "checkbox", "自由文字"],
+      ],
+    );
+    await expect(page.getByText("正在從資料集帶入預設值…")).toHaveCount(0);
+    await expect(page.getByTestId("relation-triple-row")).toHaveCount(1);
+
+    const options = await page
+      .getByRole("textbox", { name: /^標籤選項 \d+$/ })
+      .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
+    const places = [
+      options.join("\n"),
+      await configEditor(page).inputValue(),
+      await page.getByTestId("generation-answer-input").inputValue(),
+      (await page.getByTestId("relation-triple-row").allTextContents()).join("\n"),
+      (await page.locator("[data-preview]").allTextContents()).join("\n"),
+    ];
+    for (const place of places) expect(place).not.toContain("SECRET-GOLD");
+    for (const place of places.slice(0, 4)) expect(place).not.toContain("SECRET-CTX");
+    await expect(page.getByTestId("relation-triple-row")).toContainText("causes");
+
+    const during = sent
+      .slice(before)
+      .map((request) => `${request.method()} ${new URL(request.url()).pathname}`);
+    expect(during.filter((line) => !line.endsWith("/api/v1/task-creation-options"))).toEqual([]);
+  });
+});
+
+test.describe("設定檔工具卡", () => {
+  test("template, save, an uploaded JSON config, format round trip, step three and back: draft and settings kept", async ({
+    page,
+  }) => {
+    await arrive(page);
+    await reachStepTwo(page, [["分類", "radio", "單一標籤"]], datasetUpload("array"));
+    const first = page.getByRole("textbox", { name: "標籤選項 1" });
+    await first.fill("正向");
+    await expect(configEditor(page)).toHaveValue(/name: 正向/);
+
+    await page.getByRole("button", { name: "套用預設範本：單一標籤" }).click();
+    await expect(configEditor(page)).toHaveValue(/name: positive/);
+    await expect(first).toHaveValue("正向");
+    await expect(action(page, "下一步")).toBeDisabled();
+    await page.getByRole("button", { name: "儲存" }).click();
+    await expect(first).toHaveValue("positive");
+    await expect(page.getByText("Code 設定已同步", { exact: true })).toBeVisible();
+
+    const config = {
+      input_type: "single_item",
+      outputs: [
+        {
+          type: "single_label",
+          config: {
+            label_options: [
+              { name: "好", color: "#10B981" },
+              { name: "壞", color: "#EC4899" },
+            ],
+            allow_bypass: true,
+          },
+        },
+      ],
+    };
+    await page.locator('input[type="file"][accept*=".yaml"]').setInputFiles({
+      name: "config.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(config, null, 2)),
+    });
+    await expect(page.getByRole("button", { name: "JSON", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.getByText("設定檔已載入，請按「儲存」套用", { exact: true })).toBeVisible();
+    await expect(first).toHaveValue("positive");
+    await page.getByRole("button", { name: "儲存" }).click();
+    await expect(first).toHaveValue("好");
+
+    await page.getByRole("button", { name: "YAML", exact: true }).click();
+    await expect(configEditor(page)).toHaveValue(/name: 好/);
+    await page.getByRole("button", { name: "JSON", exact: true }).click();
+    await expect(configEditor(page)).toHaveValue(/"name": "壞"/);
+    const saved = await configEditor(page).inputValue();
+
+    await action(page, "下一步").click();
+    await expect(page.getByRole("heading", { level: 2, name: "啟動設定" })).toBeFocused();
+    await action(page, "上一步").click();
+
+    await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeFocused();
+    await expect(first).toHaveValue("好");
+    await expect(configEditor(page)).toHaveValue(saved);
+    await expect(page.getByRole("button", { name: "儲存" })).toBeDisabled();
+  });
+});
+
+test.describe("工具卡與選擇器的版面", () => {
+  for (const viewport of [DESKTOP, PHONE]) {
+    test(`${String(viewport.width)}: the tool card's first row and the selector's place`, async ({
+      page,
+    }) => {
+      await arrive(page, viewport);
+      await reachStepTwo(page, [["分類", "radio", "多標籤"]], datasetUpload("array"));
+
+      const card = page.getByTestId("step2-supporting-tools");
+      const title = await boxOf(card.getByText("從範本開始或者上傳設定檔"));
+      const uploadButton = await boxOf(
+        card.getByRole("button", { name: "上傳設定檔（YAML / JSON）" }),
+      );
+      const workspace = await boxOf(page.getByTestId("label-config-workspace"));
+      const cardBox = await boxOf(card);
+      expect(cardBox.y).toBeGreaterThan(workspace.y + workspace.height - 1);
+      if (viewport.width > 480) {
+        expect(uploadButton.x).toBeGreaterThan(title.x + title.width);
+        expect(
+          Math.abs(uploadButton.y + uploadButton.height / 2 - (title.y + title.height / 2)),
+        ).toBeLessThan(4);
+      } else {
+        expect(uploadButton.y).toBeGreaterThan(title.y + title.height - 1);
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+
+      const trigger = page.getByTestId("taxonomy-selector-trigger");
+      await trigger.click();
+      const panel = page.getByRole("dialog", { name: /選擇階層標籤/ });
+      await expect(panel).toBeVisible();
+      await expect(panel).toBeInViewport();
+      const panelBox = await boxOf(panel);
+      if (viewport.width > 480) {
+        const triggerBox = await boxOf(trigger);
+        expect(panelBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height - 1);
+        expect(panelBox.y - (triggerBox.y + triggerBox.height)).toBeLessThan(16);
+        expect(Math.abs(panelBox.width - triggerBox.width)).toBeLessThan(2);
+      } else {
+        expect(Math.abs(panelBox.y + panelBox.height - viewport.height)).toBeLessThan(2);
+        expect(Math.abs(panelBox.width - viewport.width)).toBeLessThan(2);
+      }
+    });
+  }
 });

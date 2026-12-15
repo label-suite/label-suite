@@ -130,7 +130,7 @@
 
 ## 6. E2E：真實路由的第二步旅程
 
-- [ ] 6.1 擴充 `e2e/task-management/task-new-step-two.spec.ts`（資料集以 `e2e/shared/fixtures/task-new-datasets.ts` 組出 `Buffer`，必要時加新的樣本產生函式並更新 `e2e/static/task-new-datasets.test.mjs`；授權用既有 `storageState`）：
+- [x] 6.1 擴充 `e2e/task-management/task-new-step-two.spec.ts`（資料集以 `e2e/shared/fixtures/task-new-datasets.ts` 組出 `Buffer`，必要時加新的樣本產生函式並更新 `e2e/static/task-new-datasets.test.mjs`；授權用既有 `storageState`）：
   - 帶入旅程：上傳兩個檔案（多標籤路徑清單、關係三元組、單一標籤字串各一個輸出欄位），進第二步看到讀取中再看到帶入的樹、語意類型與預選；第二個檔案讓列號跨檔連續的資料錯誤擋下「下一步」。
   - 設定檔工具旅程：點範本、按「儲存」、上傳 JSON 設定檔並儲存，切格式來回，「下一步」進第三步骨架再回來，草稿與設定都在。
   - 「不是輸出的欄位不會成為預填或實體來源」的頁面那一半：背景與不使用欄位的「SECRET-CTX」「SECRET-GOLD」不在畫面文字與設定內容裡；記錄期間除了 `GET /api/v1/task-creation-options` 與外殼本來就有的請求，沒有其他對 `/api/v1/` 的請求（spec `task-creation`「第二步設定與試標都不送出」）。

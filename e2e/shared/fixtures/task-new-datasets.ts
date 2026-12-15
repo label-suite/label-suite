@@ -163,6 +163,58 @@ export function datasetUpload(name: CaseName, fileName = `${name}.json`): Upload
   return { name: fileName, mimeType: "application/json", buffer: Buffer.from(BYTES[name]) };
 }
 
+/** One triple end `{ start, end, text }` of `text`, found where `part` first appears. */
+function end(text: string, part: string) {
+  const start = text.indexOf(part);
+  return { start, end: start + part.length, text: part };
+}
+
+/** A record for the prefill journeys: an Input `text`, a background and an unused column. */
+function prefillRecord(text: string, tags: unknown, cause: string, effect: string, note: string) {
+  return {
+    text,
+    tags,
+    relations: [
+      { e1: end(text, cause), rel: "causes", e2: end(text, effect), relation_type: "causes" },
+    ],
+    note,
+    context: "SECRET-CTX",
+    gold_label: [{ e1: end(text, cause), rel: "SECRET-GOLD", e2: end(text, effect) }],
+  };
+}
+
+/**
+ * The two files of the prefill journey (task-new-preview-advanced tasks 6.1):
+ * Output columns `tags` (label paths), `relations` (triples) and `note`
+ * (strings); `context` and `gold_label` hold SECRET-CTX and SECRET-GOLD and
+ * are never Output. The first file has rows 1 and 2, each with one path; the
+ * second file's only row (row 3 across both files) preselects two paths.
+ */
+export function prefillUploads(): [UploadPayload, UploadPayload] {
+  const first = [
+    prefillRecord("雨讓地面濕滑", [["weather", "rain"]], "雨", "地面濕滑", "下雨"),
+    prefillRecord("陽光使人開心", [["weather", "sun"]], "陽光", "人開心", "晴天"),
+  ];
+  const second = [
+    prefillRecord(
+      "風雨導致停電",
+      [
+        ["weather", "rain"],
+        ["weather", "wind"],
+      ],
+      "風雨",
+      "停電",
+      "颱風",
+    ),
+  ];
+  const payload = (name: string, records: unknown[]): UploadPayload => ({
+    name,
+    mimeType: "application/json",
+    buffer: Buffer.from(json(records)),
+  });
+  return [payload("prefill-a.json", first), payload("prefill-b.json", second)];
+}
+
 /** A file written for one journey, and how to remove it. */
 export interface TemporaryDataset {
   /** Absolute path of the file, for `setInputFiles(path)`. */
